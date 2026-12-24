@@ -279,3 +279,22 @@ means we can remove code").
 - So the full Rust source, the parity harness and the shared vectors
   stay until the last Rust-only target goes; every fix lands in both;
   removal happens per target as Blood adds each one.
+
+## The watch: SwiftUI stays, Blood for the logic
+
+Decided by the owner on 2026-12-24 (relayed from a side session; their
+words: "ok so swiftui stays for watch, blood for the logic").
+
+- The watch app's interface stays SwiftUI. No Blood UI work is planned
+  for the watch.
+- Only the logic behind the screens moves to Blood (list contents,
+  order, search, code generation), through the same `vb_<module>_<op>`
+  seam and the generated Swift bindings.
+- On the `arm64_32` watches that logic is the Rust core until Blood has
+  the target; the SwiftUI layer is the same on both.
+- Keep the SwiftUI layer thin, so no logic is written a third time in
+  Swift.
+
+Basis, none of it built: `blood guide ui` lists desktop, iOS and web
+surfaces and no watch surface. That watchOS gives third-party apps no
+general drawing surface is unchecked.
