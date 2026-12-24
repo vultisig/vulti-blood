@@ -4,7 +4,8 @@
 //! `cargo run --release -p vb-behind --bin baseline`
 
 use std::hint::black_box;
-use vb_behind::frames::{read_contents, read_seen, write_behind, write_entries, write_seen, write_times};
+use vb_behind::frames::{read_contents, write_behind, write_deleted, write_entries, write_read, write_times};
+use vb_behind::reference::behind::Seen;
 use vb_behind::gen::{entry, record, Case, MARKS, NOW};
 use vb_behind::{Behind, RustRef, Seam};
 use vb_kit::{fmt_ms, time, Rng, Timing};
@@ -36,13 +37,12 @@ fn main() {
         vault.push(record(i as u8 + 1, NOW - i as u64 * 9 * 86_400, *m, newest, "{\"w\":"));
     }
     let entries = write_entries(&vault);
-    let c = read_contents(&RustRef.of_entries(&entries).unwrap()).unwrap();
-    let devices = write_seen(&c.devices);
-    assert!(read_seen(&devices).is_some());
+    let c = read_contents(&RustRef.of_entries(&entries, &write_deleted(&[]), NOW).unwrap()).unwrap();
+    let devices = write_read(&c.devices.iter().map(|d| Seen { device: d.clone(), unknown: false }).collect::<Vec<_>>());
     let sets = [
         ("unseen_devices, 8 devices, 10,000 calls", 10_000, Case::Unseen { behind: write_behind(&c.behind), me: 1, roster: (1..=8).collect(), now: NOW }),
         ("of_devices, 8 devices, 10,000 changes", 1, Case::OfDevices { devices, changes: write_times(&times) }),
-        ("of_entries, 10,000 logins, 8 devices", 1, Case::OfEntries { entries }),
+        ("of_entries, 10,000 logins, 8 devices", 1, Case::OfEntries { entries, deleted: write_deleted(&[]), now: NOW }),
     ];
     let blood = Seam::blood_or_skip();
     println!("behind seam, {} {}, median and fastest of {RUNS} runs after {WARM} warm-up", std::env::consts::OS, std::env::consts::ARCH);

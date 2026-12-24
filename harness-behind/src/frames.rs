@@ -1,6 +1,6 @@
 //! The layouts of seam/behind.h.
 
-use crate::reference::behind::DeviceBehind;
+use crate::reference::behind::{DeviceBehind, Seen};
 use crate::reference::lib_rs::{Contents, DeviceSeen, Entry};
 use vb_kit::{Frame, Reader};
 
@@ -27,7 +27,17 @@ fn behind(r: &mut Reader) -> Option<DeviceBehind> {
         last_seen: r.u64()?,
         missing: r.u32()?,
         oldest_missing: r.u64()?,
+        unknown: flag(r)?,
     })
+}
+
+/// 0 or 1.
+fn flag(r: &mut Reader) -> Option<bool> {
+    match r.u8()? {
+        0 => Some(false),
+        1 => Some(true),
+        _ => None,
+    }
 }
 
 fn seen(r: &mut Reader) -> Option<DeviceSeen> {
@@ -45,6 +55,14 @@ pub fn read_behind(src: &[u8]) -> Option<Vec<DeviceBehind>> {
 
 pub fn read_seen(src: &[u8]) -> Option<Vec<DeviceSeen>> {
     whole(src, seen)
+}
+
+pub fn read_read(src: &[u8]) -> Option<Vec<Seen>> {
+    whole(src, |r| Some(Seen { device: seen(r)?, unknown: flag(r)? }))
+}
+
+pub fn read_deleted(src: &[u8]) -> Option<Vec<(String, u64)>> {
+    whole(src, |r| Some((r.str()?.to_owned(), r.u64()?)))
 }
 
 pub fn read_times(src: &[u8]) -> Option<Vec<u64>> {
@@ -75,7 +93,7 @@ pub fn read_contents(src: &[u8]) -> Option<Contents> {
 fn put_behind(f: &mut Frame, v: &[DeviceBehind]) {
     f.count(v.len() as u32);
     for d in v {
-        f.u8(d.id).str(&d.name).u64(d.last_seen).u32(d.missing).u64(d.oldest_missing);
+        f.u8(d.id).str(&d.name).u64(d.last_seen).u32(d.missing).u64(d.oldest_missing).u8(d.unknown as u8);
     }
 }
 
@@ -95,6 +113,25 @@ pub fn write_behind(v: &[DeviceBehind]) -> Vec<u8> {
 pub fn write_seen(v: &[DeviceSeen]) -> Vec<u8> {
     let mut f = Frame::new();
     put_seen(&mut f, v);
+    f.into_vec()
+}
+
+pub fn write_read(v: &[Seen]) -> Vec<u8> {
+    let mut f = Frame::new();
+    f.count(v.len() as u32);
+    for s in v {
+        let d = &s.device;
+        f.u8(d.id).str(&d.name).u64(d.synced_at).u64(d.watermark).u8(s.unknown as u8);
+    }
+    f.into_vec()
+}
+
+pub fn write_deleted(v: &[(String, u64)]) -> Vec<u8> {
+    let mut f = Frame::new();
+    f.count(v.len() as u32);
+    for (id, at) in v {
+        f.str(id).u64(*at);
+    }
     f.into_vec()
 }
 

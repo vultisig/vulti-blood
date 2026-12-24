@@ -1,6 +1,7 @@
 Package {
     name: "behind"
     version: "0.1.0"
-    // The three functions of ../../seam/behind.h, and nothing else of C.
-    ffi: Ffi { symbols: ["vb_behind_unseen_devices", "vb_behind_of_devices", "vb_behind_of_entries"] }
+    // The five functions of ../../seam/behind.h, and nothing else of C.
+    ffi: Ffi { symbols: ["vb_behind_unseen_devices", "vb_behind_of_devices", "vb_behind_of_entries",
+        "vb_behind_unrecorded_devices", "vb_behind_written_over"] }
 }

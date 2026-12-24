@@ -22,7 +22,9 @@ pub fn line(c: &Case, out: Option<&[u8]>) -> String {
     let args = match c {
         Case::Unseen { behind, me, roster, now } => format!("{}\t{me}\t{}\t{now}", hex(behind), hex(roster)),
         Case::OfDevices { devices, changes } => format!("{}\t{}", hex(devices), hex(changes)),
-        Case::OfEntries { entries } => hex(entries),
+        Case::OfEntries { entries, deleted, now } => format!("{}\t{}\t{now}", hex(entries), hex(deleted)),
+        Case::Unrecorded { devices, roster } => format!("{}\t{}", hex(devices), hex(roster)),
+        Case::WrittenOver { updated_at, notes, held } => format!("{updated_at}\t{}\t{held}", hex(notes)),
     };
     format!("{}\t{args}\t{}\n", c.op(), out.map_or("-".into(), hex))
 }
@@ -42,7 +44,15 @@ pub fn read() -> Vec<(Case, Option<Vec<u8>>)> {
                     now: now.parse().expect("now"),
                 },
                 ["of_devices", d, c] => Case::OfDevices { devices: unhex(d), changes: unhex(c) },
-                ["of_entries", e] => Case::OfEntries { entries: unhex(e) },
+                ["of_entries", e, d, now] => {
+                    Case::OfEntries { entries: unhex(e), deleted: unhex(d), now: now.parse().expect("now") }
+                }
+                ["unrecorded_devices", d, r] => Case::Unrecorded { devices: unhex(d), roster: unhex(r) },
+                ["written_over", at, n, held] => Case::WrittenOver {
+                    updated_at: at.parse().expect("a time"),
+                    notes: unhex(n),
+                    held: held.parse().expect("a time"),
+                },
                 _ => panic!("not a vectors line: {l}"),
             };
             (c, (out != "-").then(|| unhex(out)))

@@ -3,7 +3,7 @@
 //! Deterministic.
 
 use crate::frames::*;
-use crate::reference::behind::{DeviceBehind, UNSEEN_ASK};
+use crate::reference::behind::{DeviceBehind, Seen, CLOCK_SLACK, LAST_TIME, UNSEEN_ASK};
 use crate::reference::lib_rs::{DeviceSeen, Entry};
 use crate::Behind;
 use vb_kit::Rng;
@@ -12,7 +12,9 @@ use vb_kit::Rng;
 pub enum Case {
     Unseen { behind: Vec<u8>, me: u64, roster: Vec<u8>, now: u64 },
     OfDevices { devices: Vec<u8>, changes: Vec<u8> },
-    OfEntries { entries: Vec<u8> },
+    OfEntries { entries: Vec<u8>, deleted: Vec<u8>, now: u64 },
+    Unrecorded { devices: Vec<u8>, roster: Vec<u8> },
+    WrittenOver { updated_at: u64, notes: Vec<u8>, held: u64 },
 }
 
 impl Case {
@@ -21,6 +23,8 @@ impl Case {
             Case::Unseen { .. } => "unseen_devices",
             Case::OfDevices { .. } => "of_devices",
             Case::OfEntries { .. } => "of_entries",
+            Case::Unrecorded { .. } => "unrecorded_devices",
+            Case::WrittenOver { .. } => "written_over",
         }
     }
 
@@ -28,7 +32,9 @@ impl Case {
         match self {
             Case::Unseen { behind, me, roster, now } => u.unseen_devices(behind, *me, roster, *now),
             Case::OfDevices { devices, changes } => u.of_devices(devices, changes),
-            Case::OfEntries { entries } => u.of_entries(entries),
+            Case::OfEntries { entries, deleted, now } => u.of_entries(entries, deleted, *now),
+            Case::Unrecorded { devices, roster } => u.unrecorded_devices(devices, roster),
+            Case::WrittenOver { updated_at, notes, held } => u.written_over(*updated_at, notes, *held),
         }
     }
 }
@@ -133,7 +139,11 @@ pub fn marks(n: usize, mut k: u64) -> Vec<Mark> {
 }
 
 fn of_entries(v: &[Entry]) -> Case {
-    Case::OfEntries { entries: write_entries(v) }
+    of_all(v, &[], NOW)
+}
+
+fn of_all(v: &[Entry], deleted: &[(String, u64)], now: u64) -> Case {
+    Case::OfEntries { entries: write_entries(v), deleted: write_deleted(deleted), now }
 }
 
 fn unseen(v: &[DeviceBehind], me: u64, roster: &[u8], now: u64) -> Case {
@@ -141,11 +151,20 @@ fn unseen(v: &[DeviceBehind], me: u64, roster: &[u8], now: u64) -> Case {
 }
 
 fn of_devices(d: &[DeviceSeen], c: &[u64]) -> Case {
-    Case::OfDevices { devices: write_seen(d), changes: write_times(c) }
+    of_read(d, false, c)
+}
+
+fn read(d: &DeviceSeen, unknown: bool) -> Seen {
+    Seen { device: d.clone(), unknown }
+}
+
+fn of_read(d: &[DeviceSeen], unknown: bool, c: &[u64]) -> Case {
+    let d: Vec<Seen> = d.iter().map(|d| read(d, unknown)).collect();
+    Case::OfDevices { devices: write_read(&d), changes: write_times(c) }
 }
 
 fn b(id: u8, last_seen: u64) -> DeviceBehind {
-    DeviceBehind { id, name: format!("D{id}"), last_seen, missing: id as u32, oldest_missing: last_seen / 2 }
+    DeviceBehind { id, name: format!("D{id}"), last_seen, missing: id as u32, oldest_missing: last_seen / 2, unknown: id % 2 == 0 }
 }
 
 /// Every prefix of `f` and `f` with a byte too many, through `case`.
@@ -186,6 +205,7 @@ pub fn cases() -> Vec<Case> {
     for id in IDS {
         v.push(of_entries(&[entry(id, "N", 7, "{\"w\":5}"), entry("x", "", 6, "")]));
     }
+    hardened(&mut v);
     // One device twice, as nothing in the Rust rules out.
     let twice = [entry("vulti-device-2", "new", 9, ""), entry("vulti-device-02", "old", 4, "{\"w\":3}"), entry("x", "", 8, "")];
     v.push(of_entries(&twice));
@@ -196,7 +216,8 @@ pub fn cases() -> Vec<Case> {
     for synced_at in ends {
         for watermark in ends {
             let d = DeviceSeen { id: 1, name: "D1".into(), synced_at, watermark };
-            v.push(of_devices(&[d], &ends));
+            v.push(of_devices(&[d.clone()], &ends));
+            v.push(of_read(&[d], true, &ends));
         }
     }
     let d = |id: u8, name: &str| DeviceSeen { id, name: name.into(), synced_at: 5, watermark: 0 };
@@ -232,10 +253,21 @@ pub fn cases() -> Vec<Case> {
     // Frames cut short, too long, with a wrong count, or not UTF-8.
     let two = write_behind(&old[..2]);
     cut(&mut v, &two, |behind| Case::Unseen { behind, me: 9, roster: vec![1, 2], now: NOW });
-    let seen = write_seen(&[d(1, "ab"), d(2, "")]);
+    let two_seen = write_seen(&[d(1, "ab"), d(2, "")]);
+    cut(&mut v, &two_seen, |devices| Case::Unrecorded { devices, roster: vec![1, 2, 3] });
+    let seen = write_read(&[read(&d(1, "ab"), true), read(&d(2, ""), false)]);
     cut(&mut v, &seen, |devices| Case::OfDevices { devices, changes: write_times(&[9]) });
     cut(&mut v, &write_times(&[9, 10]), |changes| Case::OfDevices { devices: seen.clone(), changes });
-    cut(&mut v, &write_entries(&[entry("vulti-device-1", "D", 4, "{\"w\":3}")]), |entries| Case::OfEntries { entries });
+    cut(&mut v, &write_entries(&[entry("vulti-device-1", "D", 4, "{\"w\":3}")]), |entries| Case::OfEntries { entries, deleted: write_deleted(&[]), now: NOW });
+    cut(&mut v, &write_deleted(&[("a".into(), 4), ("".into(), 5)]), |deleted| Case::OfEntries { entries: write_entries(&[]), deleted, now: NOW });
+    for flag in [0, 1, 2, 255] {
+        let mut f = two.clone();
+        *f.last_mut().unwrap() = flag;
+        v.push(Case::Unseen { behind: f, me: 9, roster: vec![1, 2], now: NOW });
+        let mut f = seen.clone();
+        *f.last_mut().unwrap() = flag;
+        v.push(Case::OfDevices { devices: f, changes: write_times(&[9]) });
+    }
     for n in [0u32, 1, 3, u32::MAX] {
         let mut f = two.clone();
         f[..4].copy_from_slice(&n.to_le_bytes());
@@ -246,21 +278,115 @@ pub fn cases() -> Vec<Case> {
     }
     for bad in [&b"\xff\xff"[..], b"\xc3a", b"\xc0\xaf", b"\xed\xa0\x80", b"\xf4\x90\x80\x80", b"a\xe2\x82"] {
         let mut f = vb_kit::Frame::new();
-        f.count(1).u8(2).bytes(bad).u64(0).u32(0).u64(0);
+        f.count(1).u8(2).bytes(bad).u64(0).u32(0).u64(0).u8(0);
         v.push(Case::Unseen { behind: f.into_vec(), me: 1, roster: vec![2], now: NOW });
         let mut f = vb_kit::Frame::new();
-        f.count(1).u8(2).bytes(bad).u64(0).u64(0);
+        f.count(1).u8(2).bytes(bad).u64(0).u64(0).u8(0);
         v.push(Case::OfDevices { devices: f.into_vec(), changes: write_times(&[]) });
         for at in 0..3 {
             let mut f = vb_kit::Frame::new();
             let part = |i: usize, s: &'static [u8]| if i == at { bad } else { s };
             f.count(1).bytes(part(0, b"vulti-device-1")).bytes(part(1, b"D")).u64(0).bytes(part(2, b""));
-            v.push(Case::OfEntries { entries: f.into_vec() });
+            v.push(Case::OfEntries { entries: f.into_vec(), deleted: write_deleted(&[]), now: NOW });
+        }
+        let mut f = vb_kit::Frame::new();
+        f.count(1).bytes(bad).u64(0);
+        v.push(Case::OfEntries { entries: write_entries(&[]), deleted: f.into_vec(), now: NOW });
+        for held in [0, 9] {
+            v.push(Case::WrittenOver { updated_at: 5, notes: bad.to_vec(), held });
         }
     }
     v.extend(random_cases(0xBE41, 300));
     v
 }
+
+/// The cases of the hardening (blood/behind/HARDENING.md).
+fn hardened(v: &mut Vec<Case>) {
+    let w = |w: u64| format!("{{\"w\":{w}}}");
+    let ws = |w: u64, s: u64| format!("{{\"w\":{w},\"s\":{s}}}");
+    let held = NOW - 40 * DAY;
+    let two = |notes: &str, at: u64| [entry("a", "", held, ""), record(1, NOW - DAY, Mark::Equal, held, ""), entry("vulti-device-2", "D2", at, notes)];
+    // One clock wrong: how far, and what its record holds besides.
+    let times = [
+        0, 1, held - DAY - 1, held - DAY, held, NOW - UNSEEN_ASK, NOW, NOW + 1, NOW + CLOCK_SLACK, NOW + CLOCK_SLACK + 1,
+        NOW + 3650 * DAY, LAST_TIME, LAST_TIME + 1, u64::MAX - 1, u64::MAX,
+    ];
+    for at in times {
+        for notes in ["".to_string(), "{".into(), w(0), w(held), w(NOW), w(NOW + CLOCK_SLACK), w(NOW + CLOCK_SLACK + 1), w(u64::MAX)] {
+            v.push(of_all(&two(&notes, at), &[], NOW));
+        }
+        for s in times {
+            v.push(of_all(&two(&ws(held, s), at), &[], NOW));
+        }
+        // This device's clock, against one, two and three records of NOW.
+        for n in 1..=3u8 {
+            let e: Vec<Entry> = (1..=n).map(|id| entry(&format!("vulti-device-{id}"), "D", NOW - id as u64, &w(held))).collect();
+            v.push(of_all(&e, &[], at));
+        }
+        for held in times {
+            v.push(Case::WrittenOver { updated_at: at, notes: w(7).into_bytes(), held });
+        }
+    }
+    // Two ahead, and one last seen on each side of a month ago.
+    for ago in [0, 5, UNSEEN_ASK - 1, UNSEEN_ASK, UNSEEN_ASK + 1] {
+        let e = [record(1, NOW + 9 * DAY, Mark::Missing, 0, ""), record(2, NOW + 9 * DAY, Mark::Behind, NOW, ""), record(3, NOW - ago, Mark::Missing, 0, "")];
+        v.push(of_all(&e, &[], NOW));
+    }
+    // A watermark of the far future that the vault has, or has not.
+    for newest in [NOW + 9 * DAY - 1, NOW + 9 * DAY, NOW + 9 * DAY + 1] {
+        v.push(of_all(&[entry("a", "", newest, ""), entry("vulti-device-2", "D2", NOW, &w(NOW + 9 * DAY))], &[], NOW));
+    }
+    // Deletions: the newest change, none, and bookkeeping records'.
+    for id in ["b", "vulti-uses-3", "vulti-", "vulti", "vulti-device-3", ""] {
+        for at in [0, held, held + 1, NOW, u64::MAX] {
+            v.push(of_all(&two(&w(held), NOW), &[(id.into(), at), ("c".into(), 5)], NOW));
+        }
+    }
+    for notes in NOTES.iter().chain(SYNCED) {
+        v.push(of_all(&two(notes, NOW + 9 * DAY), &[], NOW));
+        v.push(Case::WrittenOver { updated_at: 9, notes: notes.as_bytes().to_vec(), held: 9 });
+        v.push(Case::WrittenOver { updated_at: 9, notes: notes.as_bytes().to_vec(), held: 8 });
+    }
+    // Who can be asked about, and who has no record.
+    let every: Vec<u8> = (0..=255).collect();
+    let all: Vec<DeviceBehind> = every.iter().map(|&i| b(i, 0)).collect();
+    v.push(unseen(&all, 1, &every, NOW));
+    let d = |id: u8| DeviceSeen { id, name: String::new(), synced_at: 0, watermark: 0 };
+    for have in [&[][..], &[1], &[2], &[1, 2, 3], &[3, 1], &[9, 4], &[2, 2]] {
+        let devices = write_seen(&have.iter().map(|&i| d(i)).collect::<Vec<_>>());
+        for roster in [&[][..], &[1], &[3, 1, 2], &[2, 2, 3], &[4, 5, 6, 0, 255], &every] {
+            v.push(Case::Unrecorded { devices: devices.clone(), roster: roster.to_vec() });
+        }
+    }
+    // Two records of a device, in both orders, one field apart at a time.
+    let one = b(2, 5);
+    let others = [
+        b(2, 6), DeviceBehind { name: "E".into(), ..one.clone() }, DeviceBehind { missing: 1, ..one.clone() },
+        DeviceBehind { oldest_missing: 1, ..one.clone() }, DeviceBehind { unknown: false, ..one.clone() }, b(2, NOW),
+    ];
+    for o in others {
+        v.push(unseen(&[one.clone(), o.clone()], 1, &[2], NOW));
+        v.push(unseen(&[o, one.clone()], 1, &[2], NOW));
+    }
+    let recs = [
+        entry("vulti-device-2", "A", 5, "{\"w\":3}"), entry("vulti-device-02", "A", 6, "{\"w\":3}"), entry("vulti-device-02", "A", 5, "{\"w\":4}"),
+        entry("vulti-device-02", "B", 5, "{\"w\":3}"), entry("vulti-device-02", "A", 5, ""), entry("vulti-device-02", "A", 5, "x"),
+    ];
+    for x in &recs {
+        for y in &recs {
+            v.push(of_all(&[x.clone(), y.clone(), entry("a", "", 9, "")], &[], 10));
+        }
+    }
+}
+
+/// Notes with the time of the sync in them, well and badly.
+const SYNCED: &[&str] = &[
+    "{\"w\":5,\"s\":7}", "{\"s\":7,\"w\":5}", "{\"s\":7}", "{\"w\":5,\"s\":null}", "{\"w\":5,\"s\":null,\"s\":7}", "{\"w\":5,\"s\":7,\"s\":7}",
+    "{\"w\":5,\"s\":-0}", "{\"w\":5,\"s\":-1}", "{\"w\":5,\"s\":7.0}", "{\"w\":5,\"s\":\"7\"}", "{\"w\":5,\"s\":[7]}", "{\"w\":5,\"s\":{}}",
+    "{\"w\":5,\"s\":true}", "{\"w\":5,\"\\u0073\":7}", "{\"w\":5,\"S\":7}", "{\"w\":0,\"s\":0}", "{\"w\":5,\"s\":18446744073709551615}",
+    "{\"w\":5,\"s\":18446744073709551616}", "{\"w\":5,\"s\":1e400}", "[5,7]", "[5,null]", "[5,\"7\"]", "[5,7,8]", "[null,7]", "[5,7", "[5,-0]",
+    "{\"v\":\"\\ud800\",\"w\":5,\"s\":7}", "{\"\\ud800\":0,\"w\":5,\"s\":7}", "{\"w\":null,\"s\":7}",
+];
 
 fn time(r: &mut Rng) -> u64 {
     match r.below(12) {
@@ -289,7 +415,7 @@ fn soup(r: &mut Rng) -> String {
         "5", "0", "-0", "1e400", "null", "\"\\ud800\"", "\"\\u0041\"", "[1,[2]]", "{\"w\":1}", "1.5", "[]", "{}",
         "18446744073709551615", "1766500000", "true", "\"w\"", "-3",
     ];
-    const NAMES: &[&str] = &["w", "w", "w", "\\u0077", "v", "", "\\ud800", "\\\"", "\u{e9}", "W", "\u{fffd}"];
+    const NAMES: &[&str] = &["w", "w", "w", "s", "s", "\\u0077", "v", "", "\\ud800", "\\\"", "\u{e9}", "W", "\u{fffd}"];
     let n = r.range(1, 4);
     let parts: Vec<String> = (0..n)
         .map(|_| {
@@ -308,6 +434,7 @@ fn notes(r: &mut Rng, newest: u64) -> String {
         6 => "{\"w\":0}".into(),
         7 => format!("{{\"w\":{}}}", u64::MAX),
         8 => format!("{{\"w\":{newest}}}"),
+        9 | 10 => format!("{{\"w\":{},\"s\":{}}}", time(r), time(r)),
         _ => format!("{{\"w\":{}}}", time(r)),
     };
     if r.chance(1, 12) {
@@ -377,6 +504,21 @@ pub fn random_seen(r: &mut Rng) -> Vec<DeviceSeen> {
         .collect()
 }
 
+pub fn random_read(r: &mut Rng) -> Vec<Seen> {
+    random_seen(r).iter().map(|d| read(d, r.chance(1, 4))).collect()
+}
+
+/// Deletion markers, one in eight of a bookkeeping record.
+pub fn random_deleted(r: &mut Rng) -> Vec<(String, u64)> {
+    let n = if r.chance(1, 2) { 0 } else { r.below(6) };
+    (0..n).map(|i| (if r.chance(1, 8) { format!("vulti-uses-{i}") } else { format!("d{i}") }, time(r))).collect()
+}
+
+/// The reader's clock: mostly right.
+pub fn clock(r: &mut Rng) -> u64 {
+    if r.chance(1, 5) { time(r) } else { NOW }
+}
+
 pub fn random_times(r: &mut Rng) -> Vec<u64> {
     let n = if r.chance(1, 10) { r.below(200) } else { r.below(12) };
     (0..n).map(|_| time(r)).collect()
@@ -387,7 +529,7 @@ pub fn random_ask(r: &mut Rng) -> (Vec<DeviceBehind>, u8, Vec<u8>, u64) {
     let ids = device_ids(r);
     let records: Vec<DeviceBehind> = ids
         .iter()
-        .map(|&id| DeviceBehind { id, name: name(r), last_seen: time(r), missing: r.next_u64() as u32, oldest_missing: time(r) })
+        .map(|&id| DeviceBehind { id, name: name(r), last_seen: time(r), missing: r.next_u64() as u32, oldest_missing: time(r), unknown: r.chance(1, 4) })
         .collect();
     let me = if r.chance(1, 8) { r.next_u64() as u8 } else { *r.pick(&ids) };
     let roster = roster(r, &ids);
@@ -409,15 +551,26 @@ pub fn random_cases(seed: u64, n: usize) -> Vec<Case> {
     let mut r = Rng::new(seed);
     let r = &mut r;
     (0..n)
-        .map(|_| match r.below(4) {
+        .map(|_| match r.below(6) {
             0 => {
                 let (records, me, roster, now) = random_ask(r);
                 let me = if r.chance(1, 40) { r.next_u64() } else { me as u64 };
                 Case::Unseen { behind: hostile(r, write_behind(&records)), me, roster, now }
             }
             1 => {
-                let (d, c) = (random_seen(r), random_times(r));
-                Case::OfDevices { devices: hostile(r, write_seen(&d)), changes: hostile(r, write_times(&c)) }
+                let (d, c) = (random_read(r), random_times(r));
+                Case::OfDevices { devices: hostile(r, write_read(&d)), changes: hostile(r, write_times(&c)) }
+            }
+            2 => {
+                let mut d = random_seen(r);
+                d.truncate(r.below(4) as usize);
+                let ids = device_ids(r);
+                Case::Unrecorded { devices: hostile(r, write_seen(&d)), roster: roster(r, &ids) }
+            }
+            3 => {
+                let held = time(r);
+                let notes = notes(r, held).into_bytes();
+                Case::WrittenOver { updated_at: time(r), notes: hostile(r, notes), held }
             }
             _ => {
                 let mut e = random_vault(r);
@@ -426,7 +579,8 @@ pub fn random_cases(seed: u64, n: usize) -> Vec<Case> {
                     let i = r.below(e.len() as u64) as usize;
                     e[i].id = r.pick(IDS).to_string();
                 }
-                Case::OfEntries { entries: hostile(r, write_entries(&e)) }
+                let deleted = random_deleted(r);
+                Case::OfEntries { entries: hostile(r, write_entries(&e)), deleted: hostile(r, write_deleted(&deleted)), now: clock(r) }
             }
         })
         .collect()

@@ -3,13 +3,28 @@
 // others do about it. One place decides, so every device decides the same.
 //
 // A port of vulti-ffi's behind.rs (see ../../PORTING.md for the pin), kept
-// in its order and its words so the two can be read side by side.
+// in its order and its words so the two can be read side by side. The notes
+// of a sync record are read in lib.blood (`seen_note`).
 namespace behind
 
 /// A day, in seconds.
 const DAY: u64 = 86400
 /// Not seen for this long: ask on the other devices whether it is lost.
 pub const UNSEEN_ASK: u64 = 30 * DAY
+/// How far ahead of this device's clock a time may be and still be believed:
+/// a clock in the wrong time zone, not one set to another week.
+pub const CLOCK_SLACK: u64 = DAY
+/// The last second of the year 9999. No sync is said to be later, so the
+/// apps can add to it.
+pub const LAST_TIME: u64 = 253402300799
+
+/// Whether member `id` is one of the owner's devices, which sync: not an
+/// emergency key (4, 5) nor a co-signer (6 to 15), which never do
+/// (SPEC.md 6.35).
+fn syncs(id: u8) -> bool { holds(OWNERS, id) }
+
+/// The owner's devices, sorted (vulti-ffi's `MEMBERS`).
+const OWNERS: [u8; 3] = [1, 2, 3]
 
 /// What one device of the vault is missing, as the vault's records show it.
 @derive(Eq, Show) pub struct DeviceBehind {
@@ -21,14 +36,144 @@ pub const UNSEEN_ASK: u64 = 30 * DAY
     missing: u32
     /// When the oldest of them was made (Unix seconds); 0 when none.
     oldest_missing: u64
+    /// Its watermark cannot be read, so what it has is not known: `missing`
+    /// counts every change of the vault, the most it can be.
+    unknown: bool
 }
 
-/// `changes`: the `updated_at` of every entry version the vault holds
-/// (bookkeeping records left out).
-pub fn of_devices(devices: [DeviceSeen], changes: [u64]) -> Vec<DeviceBehind> {
+/// The notes of a sync record.
+@derive(Copy)
+pub struct SeenNote {
+    w: u64
+    /// When it synced, in a record whose `updated_at` is not that time but
+    /// only later than the record it replaces (`written_over`).
+    s: Option<u64>
+}
+
+/// The time of the sync a record tells of.
+fn synced_at(updated_at: u64, note: Option<SeenNote>) -> u64 {
+    let t = updated_at
+    if note is .Some(n) {
+        if n.s is .Some(s) { t = std.num.min(s, updated_at) }
+    }
+    std.num.min(t, LAST_TIME)
+}
+
+/// A sync record as it must be written.
+pub struct Written { updated_at: u64, notes: str }
+
+/// A sync record, `updated_at` and `notes`, as it must be written to
+/// replace the vault's own of `held`. The newest `updated_at` wins on every
+/// device, so a record written while a clock was years ahead would win for
+/// years: the new one goes just past it and keeps its real time in its
+/// notes. A device from before this reads the `updated_at`, as it did.
+pub fn written_over(updated_at: u64, notes: str, held: u64) -> Written {
+    if updated_at > held { return Written { updated_at, notes: notes.clone() } }
+    let note = seen_note(notes)
+    let s = synced_at(updated_at, note)
+    let w: u64 = 0
+    if note is .Some(n) { w = n.w }
+    Written { updated_at: std.u64.saturating_add(held, 1), notes: "{\"w\":$w,\"s\":$s}" }
+}
+
+/// Whether `t` is too far ahead of `now` to be true.
+fn ahead(t: u64, now: u64) -> bool { t > std.u64.saturating_add(now, CLOCK_SLACK) }
+
+/// Whether `now` can judge records that say they synced at `times`. Two
+/// ahead of it and none lately mean that this device's own clock is behind,
+/// not that theirs were ahead.
+fn can_judge(times: [u64], now: u64) -> bool {
+    let early: u64 = 0
+    let lately = false
+    for t in times {
+        if ahead(t, now) { early = early + 1 } else if std.u64.saturating_sub(now, t) < UNSEEN_ASK { lately = true }
+    }
+    early < 2 || lately
+}
+
+/// When a device last synced: `said`, unless its clock was wrong then, ahead
+/// of `now` or behind a change it already held (`watermark`). That change is
+/// the latest it is known to have synced since; with none it is not known, 0.
+fn believed(said: u64, watermark: u64, now: u64) -> u64 {
+    if !ahead(said, now) && !ahead(watermark, said) { return said }
+    if !ahead(watermark, now) { return watermark }
+    if !ahead(said, now) { return said }
+    0
+}
+
+/// A device's sync record as the vault holds it.
+pub struct SeenRecord { id: u8, name: str, updated_at: u64, notes: str }
+
+/// A sync record, read.
+pub struct Seen {
+    device: DeviceSeen
+    /// Its watermark is damaged (`device.watermark` is 0 then).
+    unknown: bool
+}
+
+/// The vault's sync records, read, by device id: each device once, its
+/// newest record, whatever order they come in. `newest`: the vault's newest
+/// change; `now`: this device's clock.
+pub fn read_records(records: [SeenRecord], newest: u64, now: u64) -> Vec<Seen> {
+    let times: Vec<u64> = []
+    for r in records { times.push(synced_at(r.updated_at, seen_note(r.notes))) }
+    let judge = can_judge(times, now)
+    let seen: Vec<Seen> = []
+    for r in records {
+        // No notes: a record from before watermarks. Any others hold one.
+        let note = seen_note(r.notes)
+        let unknown = note.is_none() && !r.notes.is_empty()
+        let at = synced_at(r.updated_at, note)
+        let watermark: u64 = 0
+        if note is .Some(n) { watermark = n.w }
+        if judge {
+            // A change of the far future that the vault has not got.
+            if watermark > newest && ahead(watermark, now) {
+                watermark = 0
+                unknown = true
+            }
+            let told = at
+            at = believed(told, watermark, now)
+            // From before watermarks, and its time is no use either.
+            if watermark == 0 && at != told { unknown = true }
+        }
+        seen.push(Seen { device: DeviceSeen { id: r.id, name: r.name.clone(), synced_at: at, watermark }, unknown })
+    }
+    seen.sort_by { (a: Seen, b: Seen) -> Ordering => newest_seen_first(a, b) }
+    let once: Vec<Seen> = []
+    for s in seen {
+        if once.is_empty() || once[once.len() - 1].device.id != s.device.id {
+            once.push(Seen { device: s.device.clone(), unknown: s.unknown })
+        }
+    }
+    once
+}
+
+fn newest_seen_first(a: Seen, b: Seen) -> Ordering {
+    let x = a.device
+    let y = b.device
+    if x.id != y.id { return x.id.cmp(y.id) }
+    if x.synced_at != y.synced_at { return y.synced_at.cmp(x.synced_at) }
+    if x.watermark != y.watermark { return y.watermark.cmp(x.watermark) }
+    if x.name != y.name { return x.name.cmp(y.name) }
+    bit(a.unknown).cmp(bit(b.unknown))
+}
+
+/// Rust's order of `bool`: false first.
+fn bit(b: bool) -> u8 { if b { 1 } else { 0 } }
+
+/// A count as the record holds it: past the most a u32 holds it stays there.
+fn capped(count: u64) -> u32 { std.num.min(count, std.u32.MAX_U64).to_u32() }
+
+/// `changes`: the `updated_at` of every entry the vault holds, a deleted
+/// one's being when it was deleted (bookkeeping records left out).
+pub fn of_devices(devices: [Seen], changes: [u64]) -> Vec<DeviceBehind> {
     let out: Vec<DeviceBehind> = Vec.with_capacity(devices.len())
-    for d in devices {
-        let has = if d.watermark > 0 { d.watermark } else { d.synced_at }
+    for s in devices {
+        let d = s.device
+        // Unknown: nothing for certain. Too many missing is a needless sync;
+        // too few hides that the device needs one.
+        let has = if s.unknown { 0 } else if d.watermark > 0 { d.watermark } else { d.synced_at }
         let newer: Vec<u64> = []
         for t in changes {
             if t > has { newer.push(t) }
@@ -37,8 +182,9 @@ pub fn of_devices(devices: [DeviceSeen], changes: [u64]) -> Vec<DeviceBehind> {
             id: d.id,
             name: d.name.clone(),
             last_seen: d.synced_at,
-            missing: std.num.min(newer.len(), std.u32.MAX_U64).to_u32(),
+            missing: capped(newer.len()),
             oldest_missing: least(newer) ?? 0,
+            unknown: s.unknown,
         })
     }
     out
@@ -56,10 +202,46 @@ fn least(times: [u64]) -> Option<u64> {
 /// `VaultContents.behind`: those not seen for `UNSEEN_ASK`, for "<name>
 /// hasn't synced in a month. Still have it?" with Replace device. Every
 /// other device asks the same. `roster`: the vault's device ids now (a
-/// record of a device no longer in the roster is ignored).
+/// record of a device no longer in the roster is ignored); a co-signer or an
+/// emergency key in it is never asked about. Sorted by id, each device
+/// once (its newest record counts), whatever order they come in.
 pub fn unseen_devices(move behind: Vec<DeviceBehind>, me: u8, roster: [u8], now: u64) -> Vec<DeviceBehind> {
-    behind.retain { d => d.id != me && holds(roster, d.id) && std.u64.saturating_sub(now, d.last_seen) >= UNSEEN_ASK }
-    behind
+    behind.sort_by { (a: DeviceBehind, b: DeviceBehind) -> Ordering => newest_first(a, b) }
+    let asked: Vec<DeviceBehind> = []
+    let last: Option<u8> = .None
+    for d in behind {
+        if last == .Some(d.id) { continue }
+        last = .Some(d.id)
+        if d.id == me || !syncs(d.id) || !holds(roster, d.id) { continue }
+        if std.u64.saturating_sub(now, d.last_seen) >= UNSEEN_ASK { asked.push(d.clone()) }
+    }
+    asked
+}
+
+fn newest_first(a: DeviceBehind, b: DeviceBehind) -> Ordering {
+    if a.id != b.id { return a.id.cmp(b.id) }
+    if a.last_seen != b.last_seen { return b.last_seen.cmp(a.last_seen) }
+    if a.name != b.name { return a.name.cmp(b.name) }
+    if a.missing != b.missing { return a.missing.cmp(b.missing) }
+    if a.oldest_missing != b.oldest_missing { return a.oldest_missing.cmp(b.oldest_missing) }
+    bit(b.unknown).cmp(bit(a.unknown))
+}
+
+/// The devices of `roster` that have no sync record in `devices`
+/// (`VaultContents.devices`), sorted by id: one that joined and never
+/// synced, so that nothing says when it was last seen. An app writes each
+/// a record (`device_entry`) dated now, as it does for a locked device it
+/// hosts, and `unseen_devices` asks about it a month on; the device's own
+/// first sync replaces the record.
+pub fn unrecorded_devices(devices: [DeviceSeen], roster: [u8]) -> Vec<u8> {
+    let ids: Vec<u8> = []
+    for id in OWNERS {
+        if !holds(roster, id) { continue }
+        let recorded = false
+        for d in devices { if d.id == id { recorded = true } }
+        if !recorded { ids.push(id) }
+    }
+    ids
 }
 
 /// Rust's `[u8]::contains`.

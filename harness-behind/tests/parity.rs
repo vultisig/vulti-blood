@@ -77,11 +77,12 @@ fn blood_agrees_with_the_reference_on_random_cases() {
 #[test]
 fn blood_agrees_on_every_combination_of_watermarks() {
     let Some(blood) = Seam::blood_or_skip() else { return };
+    let none = vb_behind::frames::write_deleted(&[]);
     let mut tally = Tally::new();
     for n in 1..=6usize {
         for k in 0..8u64.pow(n as u32) {
             let entries = vb_behind::frames::write_entries(&gen::vault(&gen::marks(n, k)));
-            let (want, got) = (RustRef.of_entries(&entries), blood.of_entries(&entries));
+            let (want, got) = (RustRef.of_entries(&entries, &none, gen::NOW), blood.of_entries(&entries, &none, gen::NOW));
             tally.case("of_entries", k as usize, want.as_deref(), got.as_deref(), blood.take_trap().as_ref());
         }
     }

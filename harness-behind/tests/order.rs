@@ -26,19 +26,29 @@ fn order_does_not_matter(u: &dyn Behind, name: &str) {
         // The whole path: one record a device, the entries in any order,
         // the same bytes out.
         let mut entries = gen::random_vault(r);
-        let first = u.of_entries(&write_entries(&entries)).expect("well formed");
+        let mut gone = gen::random_deleted(r);
+        let clock = gen::clock(r);
+        // One device under two ids, at times.
+        if r.chance(1, 4) {
+            entries.push(gen::entry("vulti-device-01", "twin", gen::NOW - 5, "{\"w\":7}"));
+        }
+        let first = u.of_entries(&write_entries(&entries), &write_deleted(&gone), clock).expect("well formed");
 
         // of_devices: the changes' order changes nothing; the devices'
         // order is the answer's, and each device's answer stays.
-        let mut seen = gen::random_seen(r);
+        let mut seen = gen::random_read(r);
         let mut times = gen::random_times(r);
         let of = |u: &dyn Behind, s: &[_], t: &[u64]| {
-            read_behind(&u.of_devices(&write_seen(s), &write_times(t)).expect("well formed")).unwrap()
+            read_behind(&u.of_devices(&write_read(s), &write_times(t)).expect("well formed")).unwrap()
         };
         let per_device = of(u, &seen, &times);
 
         // unseen_devices: the same devices asked about.
         let (mut records, me, mut roster, now) = gen::random_ask(r);
+        if r.chance(1, 4) {
+            let twin = DeviceBehind { last_seen: gen::NOW - 5, ..records[0].clone() };
+            records.push(twin);
+        }
         let ask = |u: &dyn Behind, b: &[DeviceBehind], roster: &[u8]| {
             read_behind(&u.unseen_devices(&write_behind(b), me as u64, roster, now).expect("well formed")).unwrap()
         };
@@ -48,7 +58,8 @@ fn order_does_not_matter(u: &dyn Behind, name: &str) {
         for _ in 0..ORDERS {
             orders += 1;
             shuffle(r, &mut entries);
-            assert_eq!(u.of_entries(&write_entries(&entries)).as_ref(), Some(&first), "{name}: {entries:?}");
+            shuffle(r, &mut gone);
+            assert_eq!(u.of_entries(&write_entries(&entries), &write_deleted(&gone), clock).as_ref(), Some(&first), "{name}: {entries:?}");
 
             shuffle(r, &mut times);
             assert_eq!(of(u, &seen, &times), per_device, "{name}: changes {times:?}");
@@ -56,16 +67,15 @@ fn order_does_not_matter(u: &dyn Behind, name: &str) {
             shuffle(r, &mut other);
             let got = of(u, &other, &times);
             assert_eq!(as_set(&got), as_set(&per_device), "{name}: devices {other:?}");
-            assert!(got.iter().map(|d| d.id).eq(other.iter().map(|d| d.id)), "{name}: in the order given");
+            assert!(got.iter().map(|d| d.id).eq(other.iter().map(|d| d.device.id)), "{name}: in the order given");
 
             shuffle(r, &mut roster);
             assert_eq!(ask(u, &records, &roster), who, "{name}: roster {roster:?}");
             let mut other = records.clone();
             shuffle(r, &mut other);
             let got = ask(u, &other, &roster);
-            assert_eq!(as_set(&got), as_set(&who), "{name}: records {other:?}");
-            let kept: Vec<_> = other.iter().filter(|d| who.contains(d)).cloned().collect();
-            assert_eq!(got, kept, "{name}: in the order given");
+            assert_eq!(got, who, "{name}: records {other:?}");
+            assert!(got.windows(2).all(|w| w[0].id < w[1].id), "{name}: sorted by id");
         }
         shuffle(r, &mut seen);
         shuffle(r, &mut records);
@@ -86,21 +96,19 @@ fn blood_does_not_depend_on_order() {
     assert_eq!(blood.traps(), 0);
 }
 
-/// Where the Rust does depend on it: two records whose ids name one device
-/// ("vulti-device-2", "vulti-device-02") stay in the order they came in.
-/// Nothing in Vulti writes the second form, and reconcile sorts its
-/// entries by host, username and id first. Blood does the same.
+/// Two records whose ids name one device ("vulti-device-2",
+/// "vulti-device-02") are one device, the newest, in either order.
 #[test]
-fn two_records_of_one_device_keep_the_order_given() {
+fn two_records_of_one_device_are_one() {
     let a = gen::entry("vulti-device-2", "A", 9, "");
     let b = gen::entry("vulti-device-02", "B", 4, "{\"w\":3}");
     let check = |u: &dyn Behind| {
         let names = |e: &[_]| -> Vec<String> {
-            let c = read_contents(&u.of_entries(&write_entries(e)).unwrap()).unwrap();
+            let c = read_contents(&u.of_entries(&write_entries(e), &write_deleted(&[]), 10).unwrap()).unwrap();
             c.behind.into_iter().map(|d| d.name).collect()
         };
-        assert_eq!(names(&[a.clone(), b.clone()]), ["A", "B"]);
-        assert_eq!(names(&[b.clone(), a.clone()]), ["B", "A"]);
+        assert_eq!(names(&[a.clone(), b.clone()]), ["A"]);
+        assert_eq!(names(&[b.clone(), a.clone()]), ["A"]);
     };
     check(&RustRef);
     if let Some(blood) = Seam::blood_or_skip() {

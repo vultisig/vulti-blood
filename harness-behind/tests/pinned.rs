@@ -10,7 +10,7 @@ use vb_kit::Rng;
 use vulti_ffi as ffi;
 
 fn theirs(d: &behind::DeviceBehind) -> ffi::DeviceBehind {
-    ffi::DeviceBehind { id: d.id, name: d.name.clone(), last_seen: d.last_seen, missing: d.missing, oldest_missing: d.oldest_missing }
+    ffi::DeviceBehind { id: d.id, name: d.name.clone(), last_seen: d.last_seen, missing: d.missing, oldest_missing: d.oldest_missing, unknown: d.unknown }
 }
 
 fn all_theirs(v: &[behind::DeviceBehind]) -> Vec<ffi::DeviceBehind> {
@@ -66,8 +66,12 @@ fn the_vault_counts_what_a_device_misses_from_its_record() {
     assert_eq!(got.watermark, 300);
     assert_eq!(
         got.behind,
-        vec![ffi::DeviceBehind { id: 2, name: "Pixel".into(), last_seen: 150, missing: 2, oldest_missing: 200 }]
+        vec![ffi::DeviceBehind { id: 2, name: "Pixel".into(), last_seen: 150, missing: 2, oldest_missing: 200, unknown: false }]
     );
+}
+
+fn is_device(id: &str) -> bool {
+    id.strip_prefix("vulti-device-").is_some_and(|n| n.parse::<u8>().is_ok())
 }
 
 /// Random vaults, sealed and reconciled by Vulti, against the copied
@@ -77,11 +81,14 @@ fn the_vault_counts_what_a_device_misses_from_its_record() {
 fn the_copied_statements_are_reconciles() {
     let v = vault();
     let mut r = Rng::new(11);
-    let (mut devices, mut damaged) = (0, 0);
+    let (mut devices, mut damaged, mut rewritten, mut gone) = (0, 0, 0, 0);
+    // The device records' times at the last reconcile, as the vault keeps them.
+    let mut held: HashMap<String, u64> = HashMap::new();
     for round in 0..60 {
         let mut entries = gen::random_vault(&mut r);
         if round % 10 == 0 {
             // One device under two ids: the order is reconcile's own.
+            entries.retain(|e| e.id != "vulti-device-1");
             entries.push(gen::entry("vulti-device-1", "one", 5, ""));
             entries.push(gen::entry("vulti-device-01", "ONE", 6, "{\"w\":4}"));
         }
@@ -89,7 +96,12 @@ fn the_copied_statements_are_reconciles() {
         // merging adds to at the end of its range.
         let mut ids = std::collections::HashSet::new();
         entries.retain(|e| ids.insert(e.id.clone()) && e.updated_at < u64::MAX - 1 && e.updated_at > 0);
-        let sealed: Vec<Vec<u8>> = entries
+        let now = gen::clock(&mut r);
+        let mut deleted = gen::random_deleted(&mut r);
+        deleted.retain(|(_, at)| *at < u64::MAX - 1 && *at > 0);
+        gone += deleted.len();
+        let markers = deleted.iter().map(|(id, at)| ffi::Entry { id: id.clone(), created_at: 1, updated_at: *at, deleted: true, ..ffi::Entry::default() });
+        let mut sealed: Vec<Vec<u8>> = entries
             .iter()
             .map(|e| {
                 let e = ffi::Entry {
@@ -105,19 +117,27 @@ fn the_copied_statements_are_reconciles() {
                 v.unlocked.seal_entry(&v.vault, e).unwrap()
             })
             .collect();
+        sealed.extend(markers.map(|e| v.unlocked.seal_entry(&v.vault, e).unwrap()));
+        // What sealing did to a device's record: the copy's written_over.
+        for e in &mut entries {
+            if let Some(&h) = held.get(&e.id) {
+                let was = e.clone();
+                (e.updated_at, e.notes) = behind::written_over(e.updated_at, e.notes.clone(), h);
+                rewritten += (*e != was) as usize;
+            }
+        }
+        held = entries.iter().filter(|e| is_device(&e.id)).map(|e| (e.id.clone(), e.updated_at)).collect();
         let reconcile = |order: &[usize]| {
             let log = ffi::VaultLog::new();
             for &i in order {
                 log.add(sealed[i].clone());
             }
-            v.unlocked.reconcile(&v.vault, &log, gen::NOW).unwrap()
+            v.unlocked.reconcile(&v.vault, &log, now).unwrap()
         };
         let mut order: Vec<usize> = (0..sealed.len()).collect();
         let got = reconcile(&order);
         assert_eq!(got.dropped, 0);
-        // Bookkeeping has no host: reconcile's order is by username, then id.
-        entries.sort_by(|a, b| (&a.username, &a.id).cmp(&(&b.username, &b.id)));
-        let ours = lib_rs::of_entries(entries.clone());
+        let ours = lib_rs::of_entries(entries.clone(), &deleted, now);
         assert_eq!(got.watermark, ours.watermark, "{entries:?}");
         assert_eq!(got.behind, all_theirs(&ours.behind), "{entries:?}");
         let seen: Vec<lib_rs::DeviceSeen> = got
@@ -126,6 +146,11 @@ fn the_copied_statements_are_reconciles() {
             .map(|d| lib_rs::DeviceSeen { id: d.id, name: d.name.clone(), synced_at: d.synced_at, watermark: d.watermark })
             .collect();
         assert_eq!(seen, ours.devices, "{entries:?}");
+        let roster: Vec<u8> = (0..=9).rev().collect();
+        assert_eq!(
+            ffi::unrecorded_devices(got.devices.clone(), roster.clone()),
+            behind::unrecorded_devices(ours.devices.clone(), roster)
+        );
         devices += seen.len();
         damaged += seen.iter().filter(|d| d.watermark == 0).count();
 
@@ -133,5 +158,6 @@ fn the_copied_statements_are_reconciles() {
         let again = reconcile(&order);
         assert_eq!((again.behind, again.watermark, again.devices), (got.behind, got.watermark, got.devices));
     }
-    println!("60 sealed vaults, {devices} device records, {damaged} with no watermark: reconcile and the copy agree, in two orders");
+    assert!(rewritten > 20 && gone > 20);
+    println!("60 sealed vaults, {devices} device records, {damaged} with no watermark, {rewritten} written over a later one, {gone} deletions: reconcile and the copy agree, in two orders");
 }

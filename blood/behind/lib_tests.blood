@@ -11,26 +11,35 @@ test "a device record's id" {
     for id in not { assert device_of(id).is_none() }
 }
 
+fn w_of(notes: str) -> Option<u64> {
+    let n = seen_note(notes)?
+    .Some(n.w)
+}
+
+fn s_of(notes: str) -> Option<u64> { seen_note(notes)?.s }
+
 test "a watermark in a record's notes" {
     let five: Vec<str> = ["{\"w\":5}", " { \"x\" : [1e400,{}], \"w\" : 5 , \"x\":null } ", "[5]", "{\"\\u0077\":5}",
         "{\"x\":\"\\ud800\",\"w\":5}", "{\"x\":{\"\\ud800\":1},\"w\":5,\"y\\\"\":\"\\udc00\"}"]
-    for n in five { assert seen_note(n) == .Some(5) }
-    assert seen_note("{\"w\":18446744073709551615}") == .Some(18446744073709551615)
-    let not: Vec<str> = ["", "{}", "[]", "[5,6]", "5", "null", "{\"w\":5,\"w\":5}", "{\"w\":-1}", "{\"w\":-0}", "{\"w\":5.0}",
+    for n in five { assert w_of(n) == .Some(5) }
+    assert w_of("{\"w\":18446744073709551615}") == .Some(18446744073709551615)
+    assert s_of("{\"w\":5,\"s\":7}") == .Some(7) && s_of("[5,7]") == .Some(7)
+    assert s_of("{\"s\":null,\"w\":5}") == .None && w_of("{\"s\":null,\"w\":5}") == .Some(5)
+    let not: Vec<str> = ["", "{}", "[]", "5", "null", "[5,6,7]", "{\"w\":5,\"s\":1,\"s\":1}", "{\"w\":5,\"s\":-1}", "{\"s\":5}", "{\"w\":5,\"w\":5}", "{\"w\":-1}", "{\"w\":-0}", "{\"w\":5.0}",
         "{\"w\":5e0}", "{\"w\":\"5\"}", "{\"w\":null}", "{\"w\":18446744073709551616}", "{\"w\":1e400}", "{\"W\":5}",
         "{\"w\":5", "{\"w\":5}x", "{\"w\":5,}", "{\"w\":05}", "{\"\\ud800\":1,\"w\":5}", "{\"x\":\"\\ud800\",\"\\udc00\":1,\"w\":5}"]
     for n in not { assert seen_note(n).is_none() }
 }
 
-test "two records of one device keep the order they came in" {
+test "two records of one device are one device" {
     let entries: Vec<Entry> = [
         Entry { id: "vulti-device-3", username: "C", updated_at: 9, notes: "" },
         Entry { id: "vulti-device-02", username: "B", updated_at: 8, notes: "{\"w\":7}" },
         Entry { id: "vulti-device-2", username: "A", updated_at: 7, notes: "damaged" },
         Entry { id: "x", username: "", updated_at: 8, notes: "" },
     ]
-    let got = of_entries(entries)
-    assert got.devices[0].name == "B" && got.devices[1].name == "A" && got.devices[2].name == "C"
-    assert got.behind[0].missing == 1 && got.behind[1].missing == 1 && got.behind[2].missing == 0
+    let got = of_entries(entries, [], 10)
+    assert got.devices.len() == 2 && got.devices[0].name == "B" && got.devices[1].name == "C"
+    assert got.behind[0].missing == 1 && got.behind[1].missing == 0
     assert got.watermark == 8
 }

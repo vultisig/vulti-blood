@@ -6,6 +6,8 @@
 
 use super::behind::{self, DeviceBehind};
 
+/// The owner's devices.
+pub const MEMBERS: [u8; 3] = [1, 2, 3];
 const DEVICE_ENTRY_PREFIX: &str = "vulti-device-";
 
 /// The four fields of `vulti_core::vault::Entry` the statements read.
@@ -30,11 +32,6 @@ pub struct DeviceSeen {
     pub watermark: u64,
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
-struct SeenNote {
-    w: u64,
-}
-
 /// The three fields of `VaultContents`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Contents {
@@ -43,29 +40,33 @@ pub struct Contents {
     pub behind: Vec<DeviceBehind>,
 }
 
-pub fn of_entries(mut entries: Vec<Entry>) -> Contents {
-    let mut devices: Vec<DeviceSeen> = entries
+/// `deleted`: `got.deleted`, each deleted entry's id and when it went.
+pub fn of_entries(mut entries: Vec<Entry>, deleted: &[(String, u64)], now: u64) -> Contents {
+    let records: Vec<behind::SeenRecord> = entries
         .iter()
         .filter_map(|e| {
-            device_of(&e.id).map(|id| DeviceSeen {
+            device_of(&e.id).map(|id| behind::SeenRecord {
                 id,
                 name: e.username.clone(),
-                synced_at: e.updated_at,
-                watermark: serde_json::from_str::<SeenNote>(&e.notes).map_or(0, |n| n.w),
+                updated_at: e.updated_at,
+                notes: e.notes.clone(),
             })
         })
         .collect();
-    devices.sort_by_key(|d| d.id);
     entries.retain(|e| device_of(&e.id).is_none());
     // (Here reconcile takes out its other bookkeeping records; the ids of
     // all of them start with `vulti-`, so the filter below drops them too.)
     let changes: Vec<u64> = entries
         .iter()
-        .filter(|e| !e.id.starts_with("vulti-"))
-        .map(|e| e.updated_at)
+        .map(|e| (&e.id, e.updated_at))
+        .chain(deleted.iter().map(|(id, at)| (id, *at)))
+        .filter(|(id, _)| !id.starts_with("vulti-"))
+        .map(|(_, at)| at)
         .collect();
     let watermark = changes.iter().copied().max().unwrap_or(0);
-    let behind = behind::of_devices(&devices, &changes);
+    let seen = behind::read_records(&records, watermark, now);
+    let behind = behind::of_devices(&seen, &changes);
+    let devices = seen.into_iter().map(|s| s.device).collect();
     Contents {
         devices,
         watermark,

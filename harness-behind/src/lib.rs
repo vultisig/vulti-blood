@@ -17,7 +17,9 @@ use reference::{behind, lib_rs};
 pub trait Behind {
     fn unseen_devices(&self, records: &[u8], me: u64, roster: &[u8], now: u64) -> Option<Vec<u8>>;
     fn of_devices(&self, devices: &[u8], changes: &[u8]) -> Option<Vec<u8>>;
-    fn of_entries(&self, entries: &[u8]) -> Option<Vec<u8>>;
+    fn of_entries(&self, entries: &[u8], deleted: &[u8], now: u64) -> Option<Vec<u8>>;
+    fn unrecorded_devices(&self, devices: &[u8], roster: &[u8]) -> Option<Vec<u8>>;
+    fn written_over(&self, updated_at: u64, notes: &[u8], held: u64) -> Option<Vec<u8>>;
 }
 
 /// Vulti's own code at the pin (src/reference).
@@ -31,10 +33,23 @@ impl Behind for RustRef {
     }
 
     fn of_devices(&self, devices: &[u8], changes: &[u8]) -> Option<Vec<u8>> {
-        Some(write_behind(&behind::of_devices(&read_seen(devices)?, &read_times(changes)?)))
+        Some(write_behind(&behind::of_devices(&read_read(devices)?, &read_times(changes)?)))
     }
 
-    fn of_entries(&self, entries: &[u8]) -> Option<Vec<u8>> {
-        Some(write_contents(&lib_rs::of_entries(read_entries(entries)?)))
+    fn of_entries(&self, entries: &[u8], deleted: &[u8], now: u64) -> Option<Vec<u8>> {
+        Some(write_contents(&lib_rs::of_entries(read_entries(entries)?, &read_deleted(deleted)?, now)))
+    }
+
+    fn unrecorded_devices(&self, devices: &[u8], roster: &[u8]) -> Option<Vec<u8>> {
+        let ids = behind::unrecorded_devices(read_seen(devices)?, roster.to_vec());
+        Some(vb_kit::Frame::new().bytes(&ids).clone().into_vec())
+    }
+
+    fn written_over(&self, updated_at: u64, notes: &[u8], held: u64) -> Option<Vec<u8>> {
+        let notes = std::str::from_utf8(notes).ok()?.to_owned();
+        let (at, notes) = behind::written_over(updated_at, notes, held);
+        let mut f = vb_kit::Frame::new();
+        f.u64(at).str(&notes);
+        Some(f.into_vec())
     }
 }

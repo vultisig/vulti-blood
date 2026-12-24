@@ -15,7 +15,9 @@ const DEVICE_ENTRY_PREFIX: str = "vulti-device-"
     id: u8
     /// The name it gives itself, as shown when linking.
     name: str
-    /// Unix seconds of its last sync.
+    /// Unix seconds of its last sync. As `of_entries` gives it: never more
+    /// than a day ahead of this device's clock unless that clock is behind,
+    /// and 0 when a wrong clock left it unknown (SPEC.md 6.36).
     synced_at: u64
     /// The newest change it holds (`VaultContents.watermark` when it
     /// synced), so the others can count what it is missing (SPEC.md 6.36).
@@ -48,11 +50,12 @@ fn parse_u8(digits: [u8]) -> Option<u8> {
     .Some(n.to_u8())
 }
 
-/// The watermark in a device record's notes, `{"w":<seconds>}`: the Rust's
-/// `serde_json::from_str::<SeenNote>`, `.None` where that is an error. An
-/// unknown member is skipped, `w` given twice is refused, and serde takes
-/// the struct as an array (`[5]`) too.
-fn seen_note(notes: str) -> Option<u64> {
+/// A device record's notes, `{"w":<seconds>}` or `{"w":<seconds>,"s":<seconds>}`:
+/// the Rust's `serde_json::from_str::<SeenNote>`, `.None` where that is an
+/// error. An unknown member is skipped, `w` or `s` given twice is refused,
+/// `s` may be null, and serde takes the struct as an array (`[5]`, `[5,6]`)
+/// too. (The recipe for any such read: SERDE.md.)
+fn seen_note(notes: str) -> Option<SeenNote> {
     // serde_json does not count the depth of a value it skips, nor mind
     // half of a surrogate pair in one; in a member's name it does.
     let doc = std.json.Doc.new()
@@ -62,19 +65,31 @@ fn seen_note(notes: str) -> Option<u64> {
         if !names_are_whole(doc) { return .None }
     }
     let root = doc.root()
+    let w: Option<u64> = .None
+    let s: Option<u64> = .None
     if root.is_array() {
-        if root.len() != 1 { return .None }
-        return root.at(0)?.as_u64()
+        if root.len() == 0 || root.len() > 2 { return .None }
+        w = root.at(0)?.as_u64()
+        if root.len() == 2 {
+            let v = root.at(1)?
+            if !v.is_null() { s = .Some(v.as_u64()?) }
+        }
+        return .Some(SeenNote { w: w?, s })
     }
     // A value that is no object has no fields, so no `w`.
-    let w: Option<u64> = .None
+    let s_given = false
     let it = root.fields()
     while it.next(root) is .Some(f) {
-        if !f.key_eq("w") { continue }
-        if w.is_some() { return .None }
-        w = .Some(f.value.as_u64()?)
+        if f.key_eq("w") {
+            if w.is_some() { return .None }
+            w = .Some(f.value.as_u64()?)
+        } else if f.key_eq("s") {
+            if s_given { return .None }
+            s_given = true
+            if !f.value.is_null() { s = .Some(f.value.as_u64()?) }
+        }
     }
-    w
+    .Some(SeenNote { w: w?, s })
 }
 
 fn options(surrogates: std.json.Surrogates) -> std.json.ParseOptions {
@@ -110,29 +125,33 @@ fn names_are_whole(doc: std.json.Doc) -> bool {
 /// What `reconcile` puts in `VaultContents` of all this.
 pub struct Contents { devices: Vec<DeviceSeen>, watermark: u64, behind: Vec<DeviceBehind> }
 
+/// A deleted entry: its id, and when it was deleted.
+pub struct Deleted { id: str, at: u64 }
+
 /// The lines of `UnlockedVault::reconcile` that fill `devices`, `watermark`
-/// and `behind`, from the vault's live entries, opened.
-pub fn of_entries(entries: [Entry]) -> Contents {
+/// and `behind`, from the vault's live entries, opened, its deleted ones and
+/// this device's clock.
+pub fn of_entries(entries: [Entry], deleted: [Deleted], now: u64) -> Contents {
     // Device records too: which device last synced when, never logins.
-    let devices: Vec<DeviceSeen> = []
-    for e in entries {
-        let .Some(id) = device_of(e.id) else { continue }
-        devices.push(DeviceSeen {
-            id,
-            name: e.username.clone(),
-            synced_at: e.updated_at,
-            watermark: seen_note(e.notes) ?? 0,
-        })
-    }
-    devices.sort_by { (a: DeviceSeen, b: DeviceSeen) -> Ordering => a.id.cmp(b.id) }
+    let records: Vec<SeenRecord> = []
     // What each device has (SPEC.md 6.36): the vault's changes newer than
-    // its watermark. Bookkeeping records (ids `vulti-…`) are not changes.
+    // its watermark, a deletion being one. Bookkeeping records (ids
+    // `vulti-…`) are not changes.
     let changes: Vec<u64> = []
     for e in entries {
+        if device_of(e.id) is .Some(id) {
+            records.push(SeenRecord { id, name: e.username.clone(), updated_at: e.updated_at, notes: e.notes.clone() })
+        }
         if !e.id.starts_with("vulti-") { changes.push(e.updated_at) }
+    }
+    for d in deleted {
+        if !d.id.starts_with("vulti-") { changes.push(d.at) }
     }
     let watermark: u64 = 0
     for t in changes { watermark = std.num.max(watermark, t) }
-    let behind = of_devices(devices, changes)
+    let seen = read_records(records, watermark, now)
+    let behind = of_devices(seen, changes)
+    let devices: Vec<DeviceSeen> = []
+    for s in seen { devices.push(s.device.clone()) }
     Contents { devices, watermark, behind }
 }

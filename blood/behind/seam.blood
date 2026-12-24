@@ -21,8 +21,20 @@ pub fn vb_behind_of_devices(devices: [u8], changes: [u8], mut out: [u8]) -> i32 
 
 /// of_entries.
 @export("vb_behind_of_entries")
-pub fn vb_behind_of_entries(entries: [u8], mut out: [u8]) -> i32 {
-    put(contents(entries), mut out)
+pub fn vb_behind_of_entries(entries: [u8], deleted: [u8], now: u64, mut out: [u8]) -> i32 {
+    put(contents(entries, deleted, now), mut out)
+}
+
+/// unrecorded_devices.
+@export("vb_behind_unrecorded_devices")
+pub fn vb_behind_unrecorded_devices(devices: [u8], roster: [u8], mut out: [u8]) -> i32 {
+    put(unrecorded(devices, roster), mut out)
+}
+
+/// written_over.
+@export("vb_behind_written_over")
+pub fn vb_behind_written_over(updated_at: u64, notes: [u8], held: u64, mut out: [u8]) -> i32 {
+    put(written(updated_at, notes, held), mut out)
 }
 
 /// A result into the caller's buffer: its length, or why not.
@@ -40,6 +52,13 @@ fn text(mut r: std.bytes.Reader) -> Option<str> {
     try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
 }
 
+/// A yes or no: 1 or 0, nothing else.
+fn flag(mut r: std.bytes.Reader) -> Option<bool> {
+    let b = r.u8()?
+    if b > 1 { return .None }
+    .Some(b == 1)
+}
+
 /// BEHIND, read. Anything short, or with bytes left over, is not a frame.
 fn read_behind(src: [u8]) -> Option<Vec<behind.DeviceBehind>> {
     let r = std.bytes.Reader.new(src)
@@ -52,7 +71,8 @@ fn read_behind(src: [u8]) -> Option<Vec<behind.DeviceBehind>> {
         let last_seen = r.u64_le()?
         let missing = r.u32_le()?
         let oldest_missing = r.u64_le()?
-        v.push(behind.DeviceBehind { id, name, last_seen, missing, oldest_missing })
+        let unknown = flag(mut r)?
+        v.push(behind.DeviceBehind { id, name, last_seen, missing, oldest_missing, unknown })
         i = i + 1
     }
     if !r.is_empty() { return .None }
@@ -67,12 +87,21 @@ fn write_behind(v: [behind.DeviceBehind], mut out: std.bytes.Bytes) {
         out.push_u64_le(d.last_seen)
         out.push_u32_le(d.missing)
         out.push_u64_le(d.oldest_missing)
+        out.push_byte(if d.unknown { 1 } else { 0 })
     }
 }
 
 fn push_text(mut out: std.bytes.Bytes, s: str) {
     out.push_u32_le(s.len().to_u32())
     out.push_str(s)
+}
+
+fn one_seen(mut r: std.bytes.Reader) -> Option<behind.DeviceSeen> {
+    let id = r.u8()?
+    let name = text(mut r)?
+    let synced_at = r.u64_le()?
+    let watermark = r.u64_le()?
+    .Some(behind.DeviceSeen { id, name, synced_at, watermark })
 }
 
 /// SEEN, read.
@@ -82,11 +111,39 @@ fn read_seen(src: [u8]) -> Option<Vec<behind.DeviceSeen>> {
     let v: Vec<behind.DeviceSeen> = []
     let i: u32 = 0
     while i < n {
-        let id = r.u8()?
-        let name = text(mut r)?
-        let synced_at = r.u64_le()?
-        let watermark = r.u64_le()?
-        v.push(behind.DeviceSeen { id, name, synced_at, watermark })
+        v.push(one_seen(mut r)?)
+        i = i + 1
+    }
+    if !r.is_empty() { return .None }
+    .Some(v)
+}
+
+/// READ, read.
+fn read_read(src: [u8]) -> Option<Vec<behind.Seen>> {
+    let r = std.bytes.Reader.new(src)
+    let n = r.u32_le()?
+    let v: Vec<behind.Seen> = []
+    let i: u32 = 0
+    while i < n {
+        let device = one_seen(mut r)?
+        let unknown = flag(mut r)?
+        v.push(behind.Seen { device, unknown })
+        i = i + 1
+    }
+    if !r.is_empty() { return .None }
+    .Some(v)
+}
+
+/// DELETED, read.
+fn read_deleted(src: [u8]) -> Option<Vec<behind.Deleted>> {
+    let r = std.bytes.Reader.new(src)
+    let n = r.u32_le()?
+    let v: Vec<behind.Deleted> = []
+    let i: u32 = 0
+    while i < n {
+        let id = text(mut r)?
+        let at = r.u64_le()?
+        v.push(behind.Deleted { id, at })
         i = i + 1
     }
     if !r.is_empty() { return .None }
@@ -133,14 +190,31 @@ fn unseen(records: [u8], me: u64, roster: [u8], now: u64) -> Option<std.bytes.By
 }
 
 fn of(devices: [u8], changes: [u8]) -> Option<std.bytes.Bytes> {
-    let v = behind.of_devices(read_seen(devices)?, read_times(changes)?)
+    let v = behind.of_devices(read_read(devices)?, read_times(changes)?)
     let out = std.bytes.Bytes.new()
     write_behind(v, mut out)
     .Some(out)
 }
 
-fn contents(entries: [u8]) -> Option<std.bytes.Bytes> {
-    let c = behind.of_entries(read_entries(entries)?)
+fn unrecorded(devices: [u8], roster: [u8]) -> Option<std.bytes.Bytes> {
+    let ids = behind.unrecorded_devices(read_seen(devices)?, roster)
+    let out = std.bytes.Bytes.new()
+    out.push_u32_le(ids.len().to_u32())
+    for id in ids { out.push_byte(id) }
+    .Some(out)
+}
+
+fn written(updated_at: u64, notes: [u8], held: u64) -> Option<std.bytes.Bytes> {
+    let n = try { std.text.from_utf8_slice(notes)? } catch { std.Malformed { .. } => return .None }
+    let w = behind.written_over(updated_at, n, held)
+    let out = std.bytes.Bytes.new()
+    out.push_u64_le(w.updated_at)
+    push_text(mut out, w.notes)
+    .Some(out)
+}
+
+fn contents(entries: [u8], deleted: [u8], now: u64) -> Option<std.bytes.Bytes> {
+    let c = behind.of_entries(read_entries(entries)?, read_deleted(deleted)?, now)
     let out = std.bytes.Bytes.new()
     out.push_u32_le(c.devices.len().to_u32())
     for d in c.devices {

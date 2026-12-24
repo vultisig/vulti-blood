@@ -8,7 +8,8 @@
  *
  * Return value: the number of bytes written to `out` (at least 4), or
  *   VB_NONE       an input that does not read: a frame cut short or with
- *                 bytes left over, text that is not UTF-8, `me` over 255
+ *                 bytes left over, text that is not UTF-8, a flag that is
+ *                 neither 0 nor 1, `me` over 255
  *   VB_TOO_SMALL  `out_cap` is too small; nothing was written
  *   0             the call trapped (Blood only; blood_last_trap_code())
  * VB_NONE wins over VB_TOO_SMALL. A buffer of exactly the result's size
@@ -20,14 +21,17 @@
  * between or after them.
  *
  *   BEHIND  a list of DeviceBehind: u8 id, TEXT name, u64 last_seen,
- *           u32 missing, u64 oldest_missing
+ *           u32 missing, u64 oldest_missing, u8 unknown (0 or 1)
  *   SEEN    a list of DeviceSeen: u8 id, TEXT name, u64 synced_at,
  *           u64 watermark
+ *   READ    a list of: a DeviceSeen as in SEEN, u8 unknown (0 or 1)
  *   TIMES   a list of u64 (Unix seconds)
  *   ENTRIES a list of: TEXT id, TEXT username, u64 updated_at, TEXT notes
+ *   DELETED a list of: TEXT id, u64 updated_at (when it was deleted)
  *
- * Order: every list written follows the order of the list it came from.
- * The order of `roster` and of TIMES changes nothing.
+ * Order: of_devices writes in the order of its list. Every other list is
+ * written sorted by device id, each device once, and the order of an input
+ * changes nothing.
  */
 #ifndef VB_BEHIND_H
 #define VB_BEHIND_H
@@ -54,7 +58,7 @@ int32_t vb_behind_unseen_devices(const uint8_t *behind, size_t behind_len,
                                  uint64_t now,
                                  uint8_t *out, size_t out_cap);
 
-/* behind::of_devices, which reconcile calls. `devices`: SEEN. `changes`:
+/* behind::of_devices, which reconcile calls. `devices`: READ. `changes`:
  * TIMES. Writes BEHIND, one for each device. */
 int32_t vb_behind_of_devices(const uint8_t *devices, size_t devices_len,
                              const uint8_t *changes, size_t changes_len,
@@ -63,16 +67,34 @@ int32_t vb_behind_of_devices(const uint8_t *devices, size_t devices_len,
 /* The lines of UnlockedVault::reconcile (vulti-ffi lib.rs) that fill
  * VaultContents.devices, .watermark and .behind. `entries`: ENTRIES, four
  * fields of each live entry of the vault, bookkeeping records included, in
- * reconcile's order (host, username, id).
+ * any order. `deleted`: DELETED, its deletion markers. `now`: this
+ * device's clock.
  *
  * CRYPTOGRAPHY STAYS OUTSIDE: the caller opens and merges the sealed
  * records (vulti-core's reconcile) and passes what came out. No password
  * or other secret field crosses.
  *
- * Writes SEEN (sorted by id; two records of one id keep their order), then
- * u64 watermark, then BEHIND. */
+ * Writes SEEN, then u64 watermark, then BEHIND. */
 int32_t vb_behind_of_entries(const uint8_t *entries, size_t entries_len,
+                             const uint8_t *deleted, size_t deleted_len,
+                             uint64_t now,
                              uint8_t *out, size_t out_cap);
+
+/* behind::unrecorded_devices. `devices`: SEEN, as VaultContents.devices has
+ * it. `roster`: as above. Writes a u32 count and that many device ids, one
+ * byte each: the owner's devices that never synced. */
+int32_t vb_behind_unrecorded_devices(const uint8_t *devices, size_t devices_len,
+                                     const uint8_t *roster, size_t roster_len,
+                                     uint8_t *out, size_t out_cap);
+
+/* behind::written_over, which seal_entry calls for a device's sync record
+ * before it seals it. `notes`: the record's notes, bare UTF-8 (no length in
+ * front). `held`: the updated_at of the record it replaces. Writes u64
+ * updated_at, TEXT notes. */
+int32_t vb_behind_written_over(uint64_t updated_at,
+                               const uint8_t *notes, size_t notes_len,
+                               uint64_t held,
+                               uint8_t *out, size_t out_cap);
 
 #ifdef __cplusplus
 }
