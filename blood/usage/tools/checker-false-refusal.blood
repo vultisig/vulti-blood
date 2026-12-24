@@ -1,0 +1,37 @@
+// A false refusal by the access checker of Blood 0.0.22, reduced from
+// `find` in ../usage.blood. To see it: run `blood check` in this folder
+// (package.blood here makes it a package of its own, so the `usage`
+// package beside it does not take this file in).
+//
+// `below` hands its view parameter `id` to the closure given to
+// `std.slice.partition_point` and returns a `u64`, which can hold no
+// view. Its caller is refused all the same, as if the result kept `id`
+// (and so `names`) alive past the call:
+//
+//   [access] rejected view_escapes: borrowed view (borrowed at expr 1) (repro:repro.count) at checker-false-refusal.blood:36:5 (expr 4)
+//     |     below(xs, id)
+//    at checker-false-refusal.blood:35:24 (expr 1): `id` borrows `names` here
+//     |     let id: view str = names[0]
+//     hint: `id` holds a view of `names` past its lender: return `-> view T from { names }` to hand it back, write `.clone()` where the view is kept, take `move` if the caller can give it up, or declare `from {}` on the service or trait op when its result owns what it returns
+//   error: 1 definition(s) refused
+//
+// Each of these alone makes it pass, and none changes what is borrowed:
+//   - calling `below(xs, names[0])` without naming the view first;
+//   - reading `id.len()` into a local before the closure, so the closure
+//     captures a number and not the view;
+//   - a `for` loop in `below` in place of `partition_point`;
+//   - another closure-taking function: `xs.retain { x => x < id.len() }`
+//     with `mut xs: Vec<u64>` is accepted.
+// So it is the pair "closure that captures a view parameter" and
+// `std.slice.partition_point` that the checker takes for an escape.
+// usage.blood keeps a hand-written binary search in `find` because of it.
+namespace repro
+
+fn below(xs: [u64], id: str) -> u64 {
+    std.slice.partition_point(xs) { x => x < id.len() }
+}
+
+pub fn count(names: [str], xs: [u64]) -> u64 {
+    let id: view str = names[0]
+    below(xs, id)
+}

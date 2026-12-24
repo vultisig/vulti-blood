@@ -81,11 +81,47 @@ test "times at the end of their range do not wrap" {
     let recs: Vec<Device> = [Device { id: 1, record: r }]
     assert entry_usage(recs, "a", U64_MAX).total == 1
     assert summary(recs, U64_MAX).entries[0].recent == 1
-    // A last use at the end of time: every use is within its hour, so
-    // nothing new is counted (wrapped, the hour ended at the start of time).
+    // A last use an hour ahead at the end of time: a use within its hour
+    // is not counted (wrapped, the hour ended at the start of time).
     let prev = record(20000, "a", U64_MAX - 5, [cell(20000, 1)])
-    let now_use: Vec<Own> = [Own { id: "a", at: NOW }]
-    assert add(.Some(prev), now_use, NOW).is_none()
+    let now_use: Vec<Own> = [Own { id: "a", at: U64_MAX - 9 }]
+    assert add(.Some(prev), now_use, U64_MAX - 3000).is_none()
+}
+
+fn one(id: str, at: u64) -> Vec<Own> { [Own { id: id.clone(), at }] }
+
+/// Where `id` is in `r`, if it is.
+fn at_id(r: Record, id: str) -> Option<u64> {
+    match find(r.uses, id) {
+        .Ok(i) => .Some(i),
+        .Err(_) => .None,
+    }
+}
+
+// A device whose clock was once ahead left a last use in the future, and
+// no use of that entry was counted on it again until that time came.
+test "a last use from the future does not hold uses back" {
+    let fars: Vec<u64> = [NOW + 3601, NOW + 400 * D, U64_MAX - 5]
+    for far in fars {
+        let prev = record(19000, "a", far, [cell(19990, 2)])
+        let .Some(r) = add(.Some(prev.clone()), one("a", NOW), NOW) else { assert false; return }
+        assert r.uses == [Use { id: "a", last: NOW, days: [cell(19990, 2), cell(20000, 1)] }]
+        // Counted once: the same use again, and one within the hour, add nothing.
+        assert add(.Some(r.clone()), one("a", NOW), NOW).is_none()
+        assert add(.Some(r), one("a", NOW + 60), NOW + 60).is_none()
+        // Read, such a last use is none, on its device only.
+        let recs: Vec<Device> = [
+            Device { id: 1, record: prev },
+            Device { id: 2, record: record(19000, "a", NOW - D, [cell(19999, 1)]) },
+        ]
+        assert entry_usage(recs, "a", NOW).last_used == NOW - D
+        assert summary(recs, NOW).entries == [Totals { id: "a", recent: 3, last_used: NOW - D }]
+    }
+    // Within the hour a clock may be ahead, it still is the last use.
+    let prev = record(19000, "a", NOW + 3600, [cell(20000, 1)])
+    assert add(.Some(prev.clone()), one("a", NOW), NOW).is_none()
+    let recs: Vec<Device> = [Device { id: 1, record: prev }]
+    assert entry_usage(recs, "a", NOW).last_used == NOW + 3600
 }
 
 test "counts stay at their most" {
@@ -104,6 +140,194 @@ test "counts stay at their most" {
     assert u.devices == [DeviceUses { device: 1, count: U32_MAX }, DeviceUses { device: 2, count: U32_MAX }]
     assert u.months[MONTHS - 1] == U32_MAX
     assert summary(recs, NOW).entries[0].recent == U32_MAX
+}
+
+// NOW is 1728043200; two hours before it 1728036000, a day before 1727956800.
+
+// A number too large for a day or a count used to be cut down to its low
+// 32 bits (day 2^32 + 5 read as day 5), and one damaged number made the
+// whole record unreadable, so the device's next use started it afresh.
+test "a damaged number is left out and nothing else" {
+    let notes = "{\"v\":1,\"since\":19000,\"u\":{\"a\":[1728043200,20000,2,4294967301,7,19999,4294967297,19998,3],\"b\":[1728043200,19990,1.5,19991,-1,19992,\"2\",19993,4],\"c\":[-3,20000,1],\"d\":7,\"e\":[],\"f\":[1728043200,20000,1]}}"
+    let .Some(r) = Record.parse(notes) else { assert false; return }
+    assert r.since == 19000
+    assert r.uses == [
+        Use { id: "a", last: NOW, days: [cell(19998, 3), cell(20000, 2)] },
+        Use { id: "b", last: NOW, days: [cell(19993, 4)] },
+        Use { id: "c", last: 0, days: [cell(20000, 1)] },
+        Use { id: "f", last: NOW, days: [cell(20000, 1)] },
+    ]
+    let recs: Vec<Device> = [Device { id: 1, record: r }]
+    assert entry_usage(recs, "a", NOW).total == 5
+    // A `since` out of range or of the wrong kind is no day, not an early one.
+    let sinces: Vec<str> = ["4294967301", "-1", "\"x\"", "1.5"]
+    for since in sinces {
+        let b = std.bytes.Bytes.new()
+        b.push_str("{\"v\":1,\"since\":")
+        b.push_str(since)
+        b.push_str(",\"u\":{\"a\":[1728043200,20000,1]}}")
+        let .Some(r) = Record.parse(b.view_of()) else { assert false; return }
+        assert r.since == NO_DAY && r.uses.len() == 1
+    }
+    let .Some(bare) = Record.parse("{\"v\":1,\"u\":{}}") else { assert false; return }
+    assert bare.since == NO_DAY
+    // Not a record at all: still none.
+    let not: Vec<str> = ["", "[]", "{\"v\":2,\"since\":1,\"u\":{}}", "{\"v\":1,\"since\":1}", "{\"v\":1,\"since\":1,\"u\":[]}"]
+    for notes in not { assert Record.parse(notes).is_none() }
+}
+
+// A day listed twice stayed two cells: both counted towards the most a
+// record keeps, and which of them the next use raised was not defined.
+test "a day listed twice is one day" {
+    let .Some(r) = Record.parse("{\"v\":1,\"since\":19000,\"u\":{\"a\":[1728036000,20000,1,19999,4,20000,2,20000,4294967295]}}") else { assert false; return }
+    assert r.uses[0].days == [cell(19999, 4), cell(20000, U32_MAX)]
+    let prev = Record.parse("{\"v\":1,\"since\":19000,\"u\":{\"a\":[1728036000,20000,1,20000,2]}}")
+    let .Some(r) = add(move prev, one("a", NOW), NOW) else { assert false; return }
+    assert r.uses == [Use { id: "a", last: NOW, days: [cell(20000, 4)] }]
+    assert r.to_notes() == "{\"since\":19000,\"u\":{\"a\":[1728043200,20000,4]},\"v\":1}"
+}
+
+fn cells(r: Record) -> u64 {
+    let n: u64 = 0
+    for u in r.uses { n = n + u.days.len() }
+    n
+}
+
+/// `e` and five digits.
+fn eid(i: u64) -> str {
+    let b = std.bytes.Bytes.new()
+    b.push_byte(101)
+    let div: u64 = 10000
+    while div > 0 {
+        b.push_byte((48 + (i / div) % 10).to_u8())
+        div = div / 10
+    }
+    b.to_str() ?? ""
+}
+
+/// `n` entries (`e00000`...) each used once on `day`.
+fn many(n: u64, day: u32) -> Record {
+    let uses: Vec<Use> = Vec.with_capacity(n)
+    for i in 0..n {
+        uses.push(Use { id: eid(i), last: day.to_u64() * D, days: [cell(day, 1)] })
+    }
+    Record { since: 19000, uses }
+}
+
+// Over the most a record keeps, every count of the day the cut fell on
+// went, however many that was: with more entries used on one day than a
+// record keeps, all of them, the use just counted too.
+test "over the most only as many go as are over" {
+    // One over, all on the same day as the new use: one goes, the first by id.
+    let .Some(r) = add(.Some(many(MAX_CELLS, 20000)), one("x", NOW), NOW) else { assert false; return }
+    assert cells(r) == MAX_CELLS
+    assert r.uses[0].id == "e00000" && r.uses[0].days.is_empty()
+    assert r.uses[1].id == "e00001" && r.uses[1].days == [cell(20000, 1)]
+    assert r.uses[r.uses.len() - 1] == Use { id: "x", last: NOW, days: [cell(20000, 1)] }
+    // Three over, on two old days: the oldest day's first, then by id.
+    let prev = many(MAX_CELLS, 19500)
+    prev.uses[7].days = [cell(19400, 1), cell(19500, 1)]
+    prev.uses[3].days = [cell(19400, 2), cell(19500, 1)]
+    let .Some(r) = add(.Some(prev), one("x", NOW), NOW) else { assert false; return }
+    assert cells(r) == MAX_CELLS
+    assert r.uses[3].days == [cell(19500, 1)]
+    assert r.uses[7].days == [cell(19500, 1)]
+    assert r.uses[0].days.is_empty()
+    assert r.uses[1].days == [cell(19500, 1)]
+}
+
+// An entry whose only day went as over the most was forgotten with its
+// last use, so the same use, still in the device's Recent, was counted
+// again at the next call, and pushed another count out.
+test "a use whose day went is not counted again" {
+    let both: Vec<Own> = [Own { id: "e00000", at: 19500 * D }, Own { id: "x", at: NOW }]
+    let .Some(r) = add(.Some(many(MAX_CELLS, 19500)), both, NOW) else { assert false; return }
+    assert r.uses[0] == Use { id: "e00000", last: 19500 * D, days: [] }
+    assert cells(r) == MAX_CELLS
+    // It is written, and read back, without a day.
+    let .Some(r) = Record.parse(r.to_notes()) else { assert false; return }
+    assert r.uses[0] == Use { id: "e00000", last: 19500 * D, days: [] }
+    let recs: Vec<Device> = [Device { id: 1, record: r.clone() }]
+    assert entry_usage(recs, "e00000", NOW).last_used == 19500 * D
+    // The same uses again: nothing new, nothing written.
+    assert add(.Some(r.clone()), both, NOW).is_none()
+    // Used again, it is counted; two years after its last use it goes.
+    let .Some(r2) = add(.Some(r.clone()), one("e00000", NOW), NOW) else { assert false; return }
+    assert r2.uses[0] == Use { id: "e00000", last: NOW, days: [cell(20000, 1)] }
+    let later = 19500 * D + 731 * D
+    let .Some(r3) = add(.Some(r), one("y", later), later) else { assert false; return }
+    assert at_id(r3, "e00000").is_none()
+    // One whose last use is none or from the future goes with its days.
+    let prev = many(3, 19000)
+    prev.uses[1].last = 0
+    prev.uses[2].last = NOW + 9 * D
+    let .Some(r) = add(.Some(prev), one("x", NOW), NOW) else { assert false; return }
+    assert r.uses.len() == 1 && r.uses[0].id == "x"
+    let none = record(0, "a", 0, [])
+    let .Some(r) = add(.Some(none), one("x", 5 * D), 5 * D) else { assert false; return }
+    assert r.uses.len() == 1 && r.uses[0].id == "x"
+}
+
+// The summary is in the order of the ids, whatever the order of the records.
+test "the summary is in the order of the ids" {
+    let r = many(60, 19990)
+    r.uses.insert(0, Use { id: "Z", last: NOW, days: [] }) ?? ()
+    let recs: Vec<Device> = [Device { id: 2, record: r.clone() }, Device { id: 1, record: many(30, 19995) }]
+    let s = summary(recs, NOW)
+    assert s.entries.len() == 61
+    for i in 0..61 { assert s.entries[i].id == r.uses[i].id }
+    assert s.entries[0] == Totals { id: "Z", recent: 0, last_used: NOW }
+    assert s.entries[30].recent == 2 && s.entries[31].recent == 1
+    let back: Vec<Device> = [Device { id: 1, record: many(30, 19995) }, Device { id: 2, record: r }]
+    assert s == summary(back, NOW)
+}
+
+// A record whose `since` could not be read never said since when it
+// counted, so with only that record health never called a login unused.
+test "a since that could not be read is set again" {
+    let .Some(prev) = Record.parse("{\"v\":1,\"since\":4294967301,\"u\":{\"a\":[1727956800,19800,2,19700,1],\"b\":[1,20900,1]}}") else { assert false; return }
+    let recs: Vec<Device> = [Device { id: 1, record: prev.clone() }]
+    assert summary(recs, NOW).since == .Some(U32_MAX.to_u64() * D)
+    let .Some(r) = add(.Some(prev), one("a", NOW), NOW) else { assert false; return }
+    assert r.since == 19700
+    let recs: Vec<Device> = [Device { id: 1, record: r }]
+    assert summary(recs, NOW).since == .Some(19700 * D)
+    // With no older day, today; and a `since` that was read stays.
+    let bare = Record.parse("{\"v\":1,\"u\":{\"b\":[1,20900,1]}}")
+    let .Some(r) = add(move bare, one("a", NOW), NOW) else { assert false; return }
+    assert r.since == 20000
+    let prev = record(20600, "b", 1, [cell(19000, 1)])
+    let .Some(r) = add(.Some(prev), one("a", NOW), NOW) else { assert false; return }
+    assert r.since == 20600
+}
+
+// Days yet to come were never the oldest, so they kept their places
+// among the most a record keeps while the days counted went.
+test "over the most days yet to come go first" {
+    let prev = many(MAX_CELLS - 4, 19500)
+    // Tomorrow is not yet to come: a clock may be a little ahead.
+    prev.uses[0].days = [cell(19500, 1), cell(20001, 1)]
+    prev.uses.insert(0, Use { id: "a", last: NOW - D, days: [cell(19500, 1), cell(20002, 5), cell(20700, 5), cell(U32_MAX, 5)] }) ?? ()
+    // Two over: the two farthest go, and no day that was counted.
+    let .Some(r) = add(.Some(prev), one("x", NOW), NOW) else { assert false; return }
+    assert cells(r) == MAX_CELLS
+    assert r.uses[0].days == [cell(19500, 1), cell(20002, 5)]
+    assert r.uses[1].days == [cell(19500, 1), cell(20001, 1)]
+    assert r.uses[2].days == [cell(19500, 1)]
+    // Under the most, nothing goes on the clock's word.
+    let prev = record(19000, "a", NOW - D, [cell(20700, 5), cell(U32_MAX, 5)])
+    let .Some(r) = add(.Some(prev), one("a", NOW), NOW) else { assert false; return }
+    assert r.uses[0].days == [cell(20000, 1), cell(20700, 5), cell(U32_MAX, 5)]
+}
+
+test "a time past the last day is the last day" {
+    assert day(U32_MAX.to_u64() * D + 5) == U32_MAX
+    assert day((U32_MAX.to_u64() + 9) * D) == U32_MAX
+    assert day(U64_MAX) == U32_MAX
+    // Such a use is not counted on an early day (2^32 + 5 days was day 5).
+    let t = (U32_MAX.to_u64() + 6) * D
+    let .Some(r) = add(.None, one("a", t), t) else { assert false; return }
+    assert r.since == U32_MAX && r.uses[0].days == [cell(U32_MAX, 1)]
 }
 
 test "months follow the calendar" {

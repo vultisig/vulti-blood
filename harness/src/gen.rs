@@ -342,7 +342,8 @@ pub fn cases() -> Vec<Case> {
         ("\u{0}\u{1f}/<>&'\u{2028}", NOW - 7),
     ]);
     out.push(Case::add("", &odd_ids, NOW));
-    // The cap: a record over 20,000 cells loses its oldest days.
+    // The cap: a record over 20,000 cells loses exactly what is over, the
+    // oldest days first, by id within a day.
     let over = notes(&mut rng, 2_100, 10, NOW);
     out.push(Case::add(&over, frame::own(&own_recent(&mut rng, 5, 2_100, NOW)), NOW));
     let full = notes(&mut rng, 2_000, 10, NOW);
@@ -367,7 +368,7 @@ pub fn cases() -> Vec<Case> {
         out.push(Case::add(&prev, own1("k", u64::MAX), u64::MAX));
     }
     // A count at its most; a day at the end of its range and past it (a
-    // day or a count past 32 bits is cut to 32); since at its most.
+    // day or a count past 32 bits is left out); since at its most.
     for (day, count) in [
         (today, U32_MAX),
         (today, U32_MAX + 1),
@@ -547,6 +548,173 @@ pub fn cases() -> Vec<Case> {
         let recs = records(&mut rng, devices, entries, days, made);
         out.push(Case::summary(&recs, now));
     }
+    out.extend(hardening_cases());
+    out
+}
+
+/// The cases that show each fix of blood/usage/HARDENING.md: what the
+/// reference did wrong before it, at the size a vectors file can hold.
+fn hardening_cases() -> Vec<Case> {
+    let mut out = Vec::new();
+    let today = NOW / DAY;
+    let (d1, d2, d3) = (today - 1, today - 2, today - 3);
+    let recs = |notes: &str| frame::records(&[(1u8, notes), (2u8, &format!("{{\"v\":1,\"since\":{d3},\"u\":{{\"a\":[{},{d1},1]}}}}", NOW - DAY))]);
+
+    // 1. A damaged number is left out alone, never read as a smaller one.
+    let damaged = format!(
+        "{{\"v\":1,\"since\":19000,\"u\":{{\"a\":[{l},{today},2,{},7,{d1},{},{d2},3],\
+         \"b\":[{l},{d3},1.5,{d2},-1,{d1},\"2\",{today},4],\"c\":[-3,{today},1],\"d\":7,\"e\":[],\
+         \"f\":[{l},{today},1],\"g\":[null],\"h\":[{l},{today}],\"i\":[{l},[{today},1],{d1},2,{today},{{}}]}}}}",
+        U32_MAX + 1 + today,
+        U32_MAX + 2,
+        l = NOW - 7_200
+    );
+    for id in ["a", "b", "c", "d", "e", "f", "g", "h", "i", "new"] {
+        out.push(Case::add(&damaged, own1(id, NOW), NOW));
+        out.push(Case::entry(recs(&damaged), id, NOW));
+    }
+    out.push(Case::summary(recs(&damaged), NOW));
+    // `since` damaged or missing: no day, set again by the next use.
+    for since in ["4294967301", "4294967296", "4294967295", "4294967294", "-1", "\"x\"", "1.5", "null", "[]", "1e3", "18446744073709551616"] {
+        for u in [format!("\"a\":[{},{d2},2,{d3},1],\"b\":[1,{},1]", NOW - DAY, today + 900), format!("\"b\":[1,{},1]", today + 900), String::new()] {
+            let notes = format!("{{\"v\":1,\"since\":{since},\"u\":{{{u}}}}}");
+            out.push(Case::add(&notes, own1("a", NOW), NOW));
+            out.push(Case::summary(frame::records(&[(1u8, &notes)]), NOW));
+        }
+    }
+    for notes in [format!("{{\"v\":1,\"u\":{{\"a\":[{},{d2},2]}}}}", NOW - DAY), "{\"v\":1,\"u\":{}}".to_string(), "{\"v\":1,\"since\":5}".to_string(), "{\"v\":1,\"since\":5,\"u\":[]}".to_string()] {
+        out.push(Case::add(&notes, own1("a", NOW), NOW));
+        out.push(Case::summary(frame::records(&[(1u8, &notes)]), NOW));
+    }
+    // A time past the last day there is.
+    for t in [U32_MAX * DAY + 5, (U32_MAX + 6) * DAY, (U32_MAX + 1 + today) * DAY] {
+        out.push(Case::add("", own1("a", t), t));
+        out.push(Case::add("", own1("a", t), t.saturating_add(3 * DAY)));
+        out.push(Case::add(&damaged, own1("a", t), t));
+        out.push(Case::entry(recs(&damaged), "a", t));
+    }
+
+    // 2. A day listed twice is one day.
+    let twice = format!("{{\"v\":1,\"since\":19000,\"u\":{{\"a\":[{},{today},1,{d1},4,{today},2,{today},{U32_MAX},{d1},1]}}}}", NOW - 7_200);
+    out.push(Case::add(&twice, own1("a", NOW), NOW));
+    out.push(Case::add(&twice, own1("b", NOW), NOW));
+    out.push(Case::entry(recs(&twice), "a", NOW));
+    out.push(Case::summary(recs(&twice), NOW));
+
+    // 3. A last use from the future holds nothing back, and is not shown.
+    for far in [NOW + 3_599, NOW + 3_600, NOW + 3_601, NOW + 400 * DAY, u64::MAX - 5, u64::MAX] {
+        let stuck = format!("{{\"v\":1,\"since\":19000,\"u\":{{\"a\":[{far},{d3},2],\"k\":[{far}]}}}}");
+        out.push(Case::add(&stuck, own1("a", NOW), NOW));
+        out.push(Case::add(&stuck, own1("k", NOW), NOW));
+        out.push(Case::add(&stuck, own1("other", NOW), NOW));
+        out.push(Case::add(&stuck, frame::own(&[("a", NOW - 60), ("a", NOW), ("a", NOW + 3_600)]), NOW));
+        out.push(Case::entry(recs(&stuck), "a", NOW));
+        out.push(Case::entry(frame::records(&[(1u8, &stuck)]), "a", NOW));
+        out.push(Case::summary(recs(&stuck), NOW));
+        out.push(Case::summary(frame::records(&[(1u8, &stuck)]), NOW));
+    }
+
+    // 4 and 5. Over the most a record keeps: exactly as many go as are
+    // over, days yet to come first, then the oldest, by id within a day;
+    // an entry left with no day keeps its last use and is not counted again.
+    let full = full_record();
+    for own in [
+        frame::own(&[("new", NOW)]),
+        frame::own(&[("new", NOW), ("only", (today - 300) * DAY + 7)]),
+    ] {
+        out.push(Case::add(&full, own, NOW));
+    }
+    // An entry with a last use and no day: within the two years it stays
+    // and holds a repeat back; past them, none or from the future, it goes.
+    let bare = format!(
+        "{{\"v\":1,\"since\":19000,\"u\":{{\"in\":[{}],\"edge\":[{}],\"old\":[{}],\"none\":[0],\"far\":[{}],\"x\":[{},{d1},1]}}}}",
+        NOW - 100,
+        (today - 730) * DAY,
+        (today - 731) * DAY + DAY - 1,
+        NOW + 9 * DAY,
+        NOW - DAY
+    );
+    for own in [own1("in", NOW), own1("in", NOW - 100), own1("in", NOW + 3_500), own1("x", NOW), own1("edge", (today - 730) * DAY), own1("old", NOW), own1("none", NOW), own1("far", NOW)] {
+        out.push(Case::add(&bare, own, NOW));
+    }
+    out.push(Case::add(&bare, own1("in", NOW + 2 * 3_600), NOW + 2 * 3_600));
+    for id in ["in", "old", "none", "far", "x"] {
+        out.push(Case::entry(recs(&bare), id, NOW));
+    }
+    out.push(Case::summary(recs(&bare), NOW));
+
+    // 6. The summary is in the order of the ids, whatever the records' order.
+    let a = format!("{{\"v\":1,\"since\":{d3},\"u\":{{\"b\":[{NOW},{today},1],\"Z\":[{NOW}],\"\u{00e9}\":[5,{d1},2],\"a\":[9,{d2},3],\"\":[1,{today},1]}}}}");
+    let b = format!("{{\"v\":1,\"since\":{d2},\"u\":{{\"z\":[7,{d1},1],\"a\":[{NOW},{today},4],\"B\":[3,{d3},1]}}}}");
+    out.push(Case::summary(frame::records(&[(1u8, &a), (2u8, &b)]), NOW));
+    out.push(Case::summary(frame::records(&[(2u8, &b), (1u8, &a)]), NOW));
+    out.push(Case::summary(frame::records(&[(9u8, &b), (9u8, &b), (1u8, &a)]), NOW));
+    out
+}
+
+/// A record over the most it keeps before anything is added: 2,000
+/// entries of ten days each, every entry sharing the oldest day, one
+/// entry with only that day, and one with days yet to come.
+fn full_record() -> String {
+    let today = NOW / DAY;
+    let mut u = Map::new();
+    for e in 0..2_000usize {
+        let mut a = vec![Value::from((today - 300) * DAY + e as u64)];
+        // Ten days each; the oldest day is shared by every entry.
+        for k in 0..10u64 {
+            a.push((today - 300 + k * (1 + e as u64 % 3)).into());
+            a.push((1 + e as u64 % 4).into());
+        }
+        u.insert(id(e), Value::Array(a));
+    }
+    u.insert("only".into(), json!([(today - 300) * DAY + 7, today - 300, 9]));
+    u.insert("ahead".into(), json!([NOW - DAY, today + 1, 1, today + 2, 2, today + 400, 3, U32_MAX, 4]));
+    json!({"v": 1, "since": today - 400, "u": u}).to_string()
+}
+
+/// Cases too large for the vectors file, for comparing two
+/// implementations directly: more entries used on one day than a record
+/// keeps, and a full record of entries with one day each.
+pub fn heavy_cases() -> Vec<Case> {
+    let mut out = Vec::new();
+    let today = NOW / DAY;
+    let record = |n: usize, day: u64, extra: &[(&str, Value)]| {
+        let mut u = Map::new();
+        for e in 0..n {
+            u.insert(format!("e{e:05}"), json!([day * DAY + e as u64 % 1_000, day, 1 + e as u64 % 3]));
+        }
+        for (id, v) in extra {
+            u.insert(id.to_string(), v.clone());
+        }
+        json!({"v": 1, "since": today - 500, "u": u}).to_string()
+    };
+    // The full record of the vectors, with more uses.
+    let full = full_record();
+    let first = id(0);
+    let mut by_id: Vec<String> = (0..2_000).map(id).collect();
+    by_id.sort();
+    out.push(Case::add(&full, frame::own(&[("n1", NOW), ("n2", NOW - 1), ("n3", NOW - 2), ("n4", NOW - 3), ("n5", NOW - 4), (&first, NOW)]), NOW));
+    out.push(Case::add(&full, frame::own(&by_id[..40].iter().map(|i| (i.as_str(), NOW - 9)).collect::<Vec<_>>()), NOW));
+    // One over, all on today; then far over.
+    out.push(Case::add(record(20_000, today, &[]), own1("x", NOW), NOW));
+    out.push(Case::add(record(20_500, today, &[]), own1("x", NOW), NOW));
+    // A full record of old days, and uses whose day is about to go.
+    let old = record(20_000, today - 200, &[]);
+    out.push(Case::add(&old, frame::own(&[("e00000", (today - 200) * DAY), ("x", NOW)]), NOW));
+    out.push(Case::add(&old, frame::own(&[("e00003", NOW), ("e00001", NOW - 5), ("x", NOW), ("y", NOW - DAY)]), NOW));
+    // Days yet to come, and one that never comes, go before any counted.
+    let ahead = record(
+        19_996,
+        today - 200,
+        &[("ahead", json!([NOW - DAY, today - 200, 1, today + 1, 1, today + 2, 2, today + 400, 3, U32_MAX, 4])), ("e00000", json!([5, today - 200, 1, today + 3, 1]))],
+    );
+    for n in 1..=7u64 {
+        let own: Vec<(String, u64)> = (0..n).map(|i| (format!("n{i}"), NOW - i)).collect();
+        out.push(Case::add(&ahead, frame::own(&own), NOW));
+    }
+    // A clock behind the record: every day is yet to come.
+    out.push(Case::add(&old, own1("x", 19_000 * DAY), 19_000 * DAY));
+    out.push(Case::add(&ahead, own1("x", 19_000 * DAY), 19_000 * DAY));
     out
 }
 
@@ -645,6 +813,67 @@ fn damage(rng: &mut Rng, s: String) -> String {
     }
 }
 
+/// Bends a record the ways the hardening is about, about one time in
+/// three: a last use or a day from the future, a day listed twice, an
+/// entry with no day, a `since` out of range or missing.
+fn skew(rng: &mut Rng, notes: String, now: u64) -> String {
+    if rng.below(3) != 0 {
+        return notes;
+    }
+    let Ok(mut v) = serde_json::from_str::<Value>(&notes) else {
+        return notes;
+    };
+    let today = now / DAY;
+    let far = |rng: &mut Rng| match rng.below(5) {
+        0 => now.saturating_add(3_600),
+        1 => now.saturating_add(3_601),
+        2 => now.saturating_add(rng.below(900 * DAY)),
+        3 => u64::MAX - rng.below(4_000),
+        _ => now.saturating_sub(rng.below(800 * DAY)),
+    };
+    if let Some(u) = v.get_mut("u").and_then(Value::as_object_mut) {
+        for (_, a) in u.iter_mut() {
+            let Some(a) = a.as_array_mut() else { continue };
+            match rng.below(8) {
+                0 => a[0] = far(rng).into(),
+                1 => {
+                    a.push(today.saturating_add(rng.below(4)).into());
+                    a.push((1 + rng.below(3)).into());
+                }
+                2 => {
+                    a.push(today.saturating_add(2 + rng.below(1_000)).into());
+                    a.push((1 + rng.below(3)).into());
+                }
+                3 if a.len() > 2 => {
+                    let (d, c) = (a[1].clone(), a[2].clone());
+                    a.push(d);
+                    a.push(c);
+                }
+                4 => {
+                    a.truncate(1);
+                    if rng.one_in(2) {
+                        a[0] = far(rng).into();
+                    }
+                }
+                5 => {
+                    a.push((u32::MAX as u64 + rng.below(3) * today).into());
+                    a.push((u32::MAX as u64 - 1 + rng.below(3)).into());
+                }
+                _ => {}
+            }
+        }
+    }
+    match rng.below(8) {
+        0 => v["since"] = (u32::MAX as u64 + rng.below(2)).into(),
+        1 => v["since"] = today.saturating_add(rng.below(500)).into(),
+        2 => {
+            v.as_object_mut().map(|o| o.remove("since"));
+        }
+        _ => {}
+    }
+    v.to_string()
+}
+
 /// Damages a frame: most often not at all, else cut short, a byte
 /// changed, or bytes added.
 fn damage_frame(rng: &mut Rng, mut f: Vec<u8>) -> Vec<u8> {
@@ -697,6 +926,7 @@ pub fn random_cases(seed: u64, n: usize) -> Vec<Case> {
                     String::new()
                 } else {
                     let p = notes(&mut rng, entries, days, made);
+                    let p = skew(&mut rng, p, now);
                     damage(&mut rng, p)
                 };
                 let uses = rng.below(24) as usize;
@@ -709,6 +939,7 @@ pub fn random_cases(seed: u64, n: usize) -> Vec<Case> {
                     .into_iter()
                     .map(|(d, notes)| {
                         let d = if rng.one_in(6) { rng.next() as u8 } else { d };
+                        let notes = skew(&mut rng, notes, now);
                         (d, damage(&mut rng, notes))
                     })
                     .collect();

@@ -208,13 +208,13 @@ impl Usage for RustRef {
 
     fn summary(&self, recs: &[u8], now: u64) -> Option<Vec<u8>> {
         let s = usage::summary(&records(recs)?, now);
-        // The two maps hold the same ids, entered together.
-        let mut entries: Vec<(Vec<u8>, u32, u64)> = s
+        // The two maps hold the same ids, entered together, in the order
+        // of the ids: the reference's own order is what crosses.
+        let entries: Vec<(Vec<u8>, u32, u64)> = s
             .last_used
             .iter()
             .map(|(id, last)| (id.clone().into_bytes(), s.recent.get(id).copied().unwrap_or(0), *last))
             .collect();
-        entries.sort();
         Some(frame::SummaryOut { since: s.since, entries }.write())
     }
 }

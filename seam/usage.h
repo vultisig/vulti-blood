@@ -44,7 +44,10 @@
 /* usage::add: `prev` with this device's own uses added at `now`.
  *
  *   prev  notes, or empty for none. Notes that are not a record (not
- *         UTF-8, not JSON, another version or shape): VB_NONE.
+ *         UTF-8, not JSON, not version 1, no `u` object): VB_NONE.
+ *         Damage inside a record (a day, a count, a last use or a
+ *         `since` that is not a whole number in its range, an entry that
+ *         is not a list) is left out alone and the rest is read.
  *   own   list of { u64 use (Unix seconds); byte string entry id }.
  *         An id that is not UTF-8: VB_NONE.
  *   out   the new notes.

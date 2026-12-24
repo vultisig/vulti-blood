@@ -26,12 +26,15 @@ fn env_u64(name: &str, default: u64) -> u64 {
 fn blood_agrees_with_the_reference_on_random_cases() {
     let n = env_u64("VB_DIFF_CASES", 5_000) as usize;
     let seed = env_u64("VB_DIFF_SEED", 1);
-    let cases = gen::random_cases(seed, n);
+    // The cases too large for the vectors file come first, every run.
+    let mut cases = gen::heavy_cases();
+    let heavy = cases.len();
+    cases.extend(gen::random_cases(seed, n));
     // The reference first, library or not: this build checks overflow,
     // so every case is also a test of the reference's arithmetic.
     let wants: Vec<Option<Vec<u8>>> = cases.iter().map(|c| c.run(&RustRef)).collect();
     let with_result = wants.iter().filter(|w| w.is_some()).count();
-    println!("the Rust reference: {n} random cases, seed {seed}, no panic ({with_result} with a result)");
+    println!("the Rust reference: {heavy} large and {n} random cases, seed {seed}, no panic ({with_result} with a result)");
 
     let Some(blood) = BloodSeam::load_or_skip() else {
         return;
@@ -43,7 +46,7 @@ fn blood_agrees_with_the_reference_on_random_cases() {
         tally.case(&format!("seed {seed} case {}", i + 1), c.op, want, &got, trap);
     }
     println!(
-        "Blood library against the Rust reference, {n} random cases, seed {seed} \
+        "Blood library against the Rust reference, {heavy} large and {n} random cases, seed {seed} \
          ({with_result} with a result):\n{}",
         tally.report()
     );
