@@ -1,0 +1,6 @@
+Package {
+    name: "login_page"
+    version: "0.1.0"
+    // The three functions of ../../seam/login_page.h, and nothing else of C.
+    ffi: Ffi { symbols: ["vb_login_page_normalize", "vb_login_page_open", "vb_login_page_of_proposal"] }
+}

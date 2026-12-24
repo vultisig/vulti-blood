@@ -1,0 +1,21 @@
+// From vulti-core's health.rs: only `change_password_url`, which
+// login_page.rs falls back to.
+namespace login_page.health_url
+
+/// Where "Change password on site" goes: the site itself, `https://<host>/`.
+/// `.None` for an entry without a usable host.
+pub fn change_password_url(host: str) -> Option<str> {
+    let h = login_page.text.to_lower(login_page.text.trim_end_dots(login_page.text.trim(host)))
+    if h.is_empty() || h.len() > 253 { return .None }
+    let site = false
+    for i in 0..h.len() {
+        let c = h.byte(i)
+        if c == '.' || c == ':' || c == '[' {
+            site = true
+        } else if c != '-' && c != ']' && !login_page.text.is_alphanumeric(c) {
+            return .None
+        }
+    }
+    if !site { return .None }
+    .Some("https://$h/")
+}

@@ -1,0 +1,37 @@
+// change_password_urls is health.rs's own test; the rest checks the
+// helpers against what Rust's standard library does.
+namespace login_page
+
+test "change password urls" {
+    assert login_page.health_url.change_password_url("bank.com") == .Some("https://bank.com/")
+    assert login_page.health_url.change_password_url("Login.Bank.co.uk.") == .Some("https://login.bank.co.uk/")
+    assert login_page.health_url.change_password_url("192.168.1.10:8443") == .Some("https://192.168.1.10:8443/")
+    let all: Vec<str> = ["", "My bank", "evil.com/path?x", "user@evil.com"]
+    for bad in all { assert login_page.health_url.change_password_url(bad).is_none() }
+}
+
+test "addresses as Rust reads them" {
+    let good: Vec<str> = [
+        "1.2.3.4", "0.0.0.0", "255.255.255.255", "::", "::1", "1::", "1:2:3:4:5:6:7:8", "1:2:3:4:5:6:7::",
+        "::2:3:4:5:6:7:8", "::ffff:1.2.3.4", "1:2:3:4:5:6:1.2.3.4", "fe80::ABCD", "1::0002:3",
+    ]
+    for s in good { assert login_page.quick_host.is_ip(s) }
+    let bad: Vec<str> = [
+        "", ":", "1", "1.2.3", "1.2.3.4.5", "256.1.1.1", "01.2.3.4", "1.2.3.4 ", ":::", "1:2", "1:2:3:4:5:6:7:8:9",
+        "1:2:3:4:5:6:7:8::", "::1::", "12345::", "1.2.3.4::", "1:2:3:4:5:6:7:1.2.3.4", "fe80::1%1", "::g",
+    ]
+    for s in bad { assert !login_page.quick_host.is_ip(s) }
+}
+
+test "hosts" {
+    let good: Vec<str> = ["a", "-", "Example.COM..", " a.b ", "[::1]", "::1", "[1.2.3.4]", "256.1.1.1", "xn--mnchen-3ya.de"]
+    for s in good { assert login_page.quick_host.is_host(s) }
+    let bad: Vec<str> = ["", ".", "a..b", ".a", "[", "[]", "[a]", "[[::1]]", "a_b", "ä.de", "a:1"]
+    for s in bad { assert !login_page.quick_host.is_host(s) }
+}
+
+test "trims Unicode whitespace" {
+    assert login_page.text.trim("\u{a0}\u{3000} é\u{2028}\t") == "é"
+    assert login_page.text.trim("\u{85}") == ""
+    assert login_page.text.trim("\u{200b}a") == "\u{200b}a"
+}

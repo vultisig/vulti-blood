@@ -1,0 +1,1721 @@
+normalize	https://accounts.example.com/signin	example.com	\x01https://accounts.example.com/signin
+normalize	  HTTPS://Accounts.Example.COM/SignIn  	example.com	\x01https://accounts.example.com/SignIn
+normalize	http://example.com/login	example.com	\x01http://example.com/login
+normalize	https://example.com/a/b/	example.com	\x01https://example.com/a/b/
+normalize	https://example.com./login	example.com	\x01https://example.com/login
+normalize	https://example.com/login?next=/home&token=abc#top	example.com	\x01https://example.com/login
+normalize	https://example.com/login#frag?x	example.com	\x01https://example.com/login
+normalize	https://jo:secret@example.com/login	example.com	\x01https://example.com/login
+normalize	https://jo@example.com/login?u=jo	example.com	\x01https://example.com/login
+normalize	https://bitcointalk.org/index.php?action=login	example.com	\x01https://bitcointalk.org/index.php?action=login
+normalize	https://example.com/index.php?Action=Login&sid=9f8e7d6c5b4a&email=jo@x.com#top	example.com	\x01https://example.com/index.php?Action=Login
+normalize	https://example.com/index.php?login&next=%2Fhome	example.com	\x01https://example.com/index.php?login
+normalize	https://example.com/?mode=a-very-long-value-that-is-not-a-page-name-at-all	example.com	\x00
+normalize	https://example.com?session=1	example.com	\x00
+normalize	https://example.com/#/login	example.com	\x00
+normalize	https://example.com	example.com	\x00
+normalize	https://example.com/	example.com	\x00
+normalize	https://EXAMPLE.com:443/	example.com	\x00
+normalize	example.com	example.com	\x00
+normalize	https://login.example.com/	example.com	\x01https://login.example.com/
+normalize	http://example.com/	example.com	\x01http://example.com/
+normalize	https://example.com:8443/	example.com	\x01https://example.com:8443/
+normalize	http://example.com:80/x	example.com	\x01http://example.com/x
+normalize	http://192.168.1.10:8080/admin	example.com	\x01http://192.168.1.10:8080/admin
+normalize	https://[::1]:8443/x	example.com	\x01https://[::1]:8443/x
+normalize	https://[::1]/x	example.com	\x01https://[::1]/x
+normalize	http://localhost:3000/login	example.com	\x01http://localhost:3000/login
+normalize	https://example.com:0/x	example.com	\x00
+normalize	https://example.com:99999/x	example.com	\x00
+normalize	https://example.com:/x	example.com	\x00
+normalize	https://example.com:80a/x	example.com	\x00
+normalize	https://[::1]x/y	example.com	\x00
+normalize	accounts.example.com/signin	example.com	\x01https://accounts.example.com/signin
+normalize	example.com/login?x=1	example.com	\x01https://example.com/login
+normalize	example.com:8443/login	example.com	\x01https://example.com:8443/login
+normalize		example.com	\x00
+normalize	   	example.com	\x00
+normalize	ftp://example.com/x	example.com	\x00
+normalize	file:///etc/passwd	example.com	\x00
+normalize	javascript:alert(1)	example.com	\x00
+normalize	javascript://example.com/%0aalert(1)	example.com	\x00
+normalize	data:text/html,<p>	example.com	\x00
+normalize	mailto:jo@example.com	example.com	\x00
+normalize	tel:123	example.com	\x00
+normalize	otpauth://totp/x?secret=abc	example.com	\x00
+normalize	vulti://example.com/x	example.com	\x00
+normalize	https://	example.com	\x00
+normalize	https:///x	example.com	\x00
+normalize	https://exa mple.com/x	example.com	\x00
+normalize	https://example.com/a b	example.com	\x00
+normalize	https://example.com\\@evil.com/x	example.com	\x00
+normalize	https://example.com/\xc3\xa9	example.com	\x00
+normalize	https://ex\xc3\xa4mple.com/x	example.com	\x00
+normalize	https://example.com/<script>	example.com	\x00
+normalize	https://exa_mple.com/x	example.com	\x00
+normalize	https://example.com/x\ny	example.com	\x00
+normalize	login	example.com	\x00
+normalize	/login	example.com	\x00
+normalize	//example.com/login	example.com	\x00
+normalize	https://example.com/x	example.com	\x01https://example.com/x
+normalize	example.com:8443/x	example.com	\x01https://example.com:8443/x
+open	example.com		\x01https://example.com/
+of_proposal	https://login.example.com/x	example.com	example.com	example.com	\x01https://login.example.com/x
+normalize	https://Example.COM/x	example.com	\x01https://example.com/x
+normalize	Example.COM:8443/x	example.com	\x01https://example.com:8443/x
+open	Example.COM		\x01https://example.com/
+of_proposal	https://login.Example.COM/x	Example.COM	example.com	example.com	\x01https://login.example.com/x
+normalize	https://accounts.example.com/x	example.com	\x01https://accounts.example.com/x
+normalize	accounts.example.com:8443/x	example.com	\x01https://accounts.example.com:8443/x
+open	accounts.example.com		\x01https://accounts.example.com/
+of_proposal	https://login.accounts.example.com/x	accounts.example.com	example.com	example.com	\x01https://login.accounts.example.com/x
+normalize	https://example.com./x	example.com	\x01https://example.com/x
+normalize	example.com.:8443/x	example.com	\x01https://example.com:8443/x
+open	example.com.		\x01https://example.com/
+of_proposal	https://login.example.com./x	example.com.	example.com	example.com	\x01https://login.example.com/x
+normalize	https://example.com.../x	example.com	\x01https://example.com/x
+normalize	example.com...:8443/x	example.com	\x01https://example.com:8443/x
+open	example.com...		\x01https://example.com/
+of_proposal	https://login.example.com.../x	example.com...	example.com	example.com	\x01https://login.example.com/x
+normalize	https://.example.com/x	example.com	\x00
+normalize	.example.com:8443/x	example.com	\x00
+open	.example.com		\x01https://.example.com/
+of_proposal	https://login..example.com/x	.example.com			\x00
+normalize	https://example..com/x	example.com	\x00
+normalize	example..com:8443/x	example.com	\x00
+open	example..com		\x01https://example..com/
+of_proposal	https://login.example..com/x	example..com			\x00
+normalize	https://a.b.c.example.co.uk/x	example.com	\x01https://a.b.c.example.co.uk/x
+normalize	a.b.c.example.co.uk:8443/x	example.com	\x01https://a.b.c.example.co.uk:8443/x
+open	a.b.c.example.co.uk		\x01https://a.b.c.example.co.uk/
+of_proposal	https://login.a.b.c.example.co.uk/x	a.b.c.example.co.uk	example.co.uk	example.co.uk	\x01https://login.a.b.c.example.co.uk/x
+normalize	https://example.co.uk/x	example.com	\x01https://example.co.uk/x
+normalize	example.co.uk:8443/x	example.com	\x01https://example.co.uk:8443/x
+open	example.co.uk		\x01https://example.co.uk/
+of_proposal	https://login.example.co.uk/x	example.co.uk	example.co.uk	example.co.uk	\x01https://login.example.co.uk/x
+normalize	https://co.uk/x	example.com	\x01https://co.uk/x
+normalize	co.uk:8443/x	example.com	\x01https://co.uk:8443/x
+open	co.uk		\x01https://co.uk/
+of_proposal	https://login.co.uk/x	co.uk	co.uk	login.co.uk	\x00
+normalize	https://uk/x	example.com	\x01https://uk/x
+normalize	uk:8443/x	example.com	\x00
+open	uk		\x00
+of_proposal	https://login.uk/x	uk	uk	login.uk	\x00
+normalize	https://com/x	example.com	\x01https://com/x
+normalize	com:8443/x	example.com	\x00
+open	com		\x00
+of_proposal	https://login.com/x	com	com	login.com	\x00
+normalize	https://me.github.io/x	example.com	\x01https://me.github.io/x
+normalize	me.github.io:8443/x	example.com	\x01https://me.github.io:8443/x
+open	me.github.io		\x01https://me.github.io/
+of_proposal	https://login.me.github.io/x	me.github.io	me.github.io	me.github.io	\x01https://login.me.github.io/x
+normalize	https://github.io/x	example.com	\x01https://github.io/x
+normalize	github.io:8443/x	example.com	\x01https://github.io:8443/x
+open	github.io		\x01https://github.io/
+of_proposal	https://login.github.io/x	github.io	github.io	login.github.io	\x00
+normalize	https://x.y.blogspot.com/x	example.com	\x01https://x.y.blogspot.com/x
+normalize	x.y.blogspot.com:8443/x	example.com	\x01https://x.y.blogspot.com:8443/x
+open	x.y.blogspot.com		\x01https://x.y.blogspot.com/
+of_proposal	https://login.x.y.blogspot.com/x	x.y.blogspot.com	y.blogspot.com	y.blogspot.com	\x01https://login.x.y.blogspot.com/x
+normalize	https://localhost/x	example.com	\x01https://localhost/x
+normalize	localhost:8443/x	example.com	\x00
+open	localhost		\x00
+of_proposal	https://login.localhost/x	localhost	localhost	login.localhost	\x00
+normalize	https://router/x	example.com	\x01https://router/x
+normalize	router:8443/x	example.com	\x00
+open	router		\x00
+of_proposal	https://login.router/x	router	router	login.router	\x00
+normalize	https://xn--mnchen-3ya.de/x	example.com	\x01https://xn--mnchen-3ya.de/x
+normalize	xn--mnchen-3ya.de:8443/x	example.com	\x01https://xn--mnchen-3ya.de:8443/x
+open	xn--mnchen-3ya.de		\x01https://xn--mnchen-3ya.de/
+of_proposal	https://login.xn--mnchen-3ya.de/x	xn--mnchen-3ya.de	xn--mnchen-3ya.de	xn--mnchen-3ya.de	\x01https://login.xn--mnchen-3ya.de/x
+normalize	https://XN--MNCHEN-3YA.DE/x	example.com	\x01https://xn--mnchen-3ya.de/x
+normalize	XN--MNCHEN-3YA.DE:8443/x	example.com	\x01https://xn--mnchen-3ya.de:8443/x
+open	XN--MNCHEN-3YA.DE		\x01https://xn--mnchen-3ya.de/
+of_proposal	https://login.XN--MNCHEN-3YA.DE/x	XN--MNCHEN-3YA.DE	xn--mnchen-3ya.de	xn--mnchen-3ya.de	\x01https://login.xn--mnchen-3ya.de/x
+normalize	https://m\xc3\xbcnchen.de/x	example.com	\x00
+normalize	m\xc3\xbcnchen.de:8443/x	example.com	\x00
+open	m\xc3\xbcnchen.de		\x00
+of_proposal	https://login.m\xc3\xbcnchen.de/x	m\xc3\xbcnchen.de			\x00
+normalize	https://\xe4\xbe\x8b\xe3\x81\x88.jp/x	example.com	\x00
+normalize	\xe4\xbe\x8b\xe3\x81\x88.jp:8443/x	example.com	\x00
+open	\xe4\xbe\x8b\xe3\x81\x88.jp		\x00
+of_proposal	https://login.\xe4\xbe\x8b\xe3\x81\x88.jp/x	\xe4\xbe\x8b\xe3\x81\x88.jp			\x00
+normalize	https://xn--fsqu00a.xn--0zwm56d/x	example.com	\x01https://xn--fsqu00a.xn--0zwm56d/x
+normalize	xn--fsqu00a.xn--0zwm56d:8443/x	example.com	\x01https://xn--fsqu00a.xn--0zwm56d:8443/x
+open	xn--fsqu00a.xn--0zwm56d		\x01https://xn--fsqu00a.xn--0zwm56d/
+of_proposal	https://login.xn--fsqu00a.xn--0zwm56d/x	xn--fsqu00a.xn--0zwm56d	xn--fsqu00a.xn--0zwm56d	xn--fsqu00a.xn--0zwm56d	\x01https://login.xn--fsqu00a.xn--0zwm56d/x
+normalize	https://exa_mple.com/x	example.com	\x00
+normalize	exa_mple.com:8443/x	example.com	\x00
+open	exa_mple.com		\x00
+of_proposal	https://login.exa_mple.com/x	exa_mple.com			\x00
+normalize	https://-a-.com/x	example.com	\x01https://-a-.com/x
+normalize	-a-.com:8443/x	example.com	\x01https://-a-.com:8443/x
+open	-a-.com		\x01https://-a-.com/
+of_proposal	https://login.-a-.com/x	-a-.com	-a-.com	-a-.com	\x01https://login.-a-.com/x
+normalize	https://-/x	example.com	\x01https://-/x
+normalize	-:8443/x	example.com	\x00
+open	-		\x00
+of_proposal	https://login.-/x	-	-	login.-	\x00
+normalize	https://a/x	example.com	\x01https://a/x
+normalize	a:8443/x	example.com	\x00
+open	a		\x00
+of_proposal	https://login.a/x	a	a	login.a	\x00
+normalize	https://./x	example.com	\x00
+normalize	.:8443/x	example.com	\x00
+open	.		\x00
+of_proposal	https://login../x	.		login	\x00
+normalize	https://../x	example.com	\x00
+normalize	..:8443/x	example.com	\x00
+open	..		\x00
+of_proposal	https://login.../x	..		login	\x00
+normalize	https:///x	example.com	\x00
+normalize	:8443/x	example.com	\x00
+open			\x00
+of_proposal	https://login./x			login	\x00
+normalize	https://192.168.1.10/x	example.com	\x01https://192.168.1.10/x
+normalize	192.168.1.10:8443/x	example.com	\x01https://192.168.1.10:8443/x
+open	192.168.1.10		\x01https://192.168.1.10/
+of_proposal	https://login.192.168.1.10/x	192.168.1.10	192.168.1.10	1.10	\x00
+normalize	https://10.0.1.10/x	example.com	\x01https://10.0.1.10/x
+normalize	10.0.1.10:8443/x	example.com	\x01https://10.0.1.10:8443/x
+open	10.0.1.10		\x01https://10.0.1.10/
+of_proposal	https://login.10.0.1.10/x	10.0.1.10	10.0.1.10	1.10	\x00
+normalize	https://127.0.0.1/x	example.com	\x01https://127.0.0.1/x
+normalize	127.0.0.1:8443/x	example.com	\x01https://127.0.0.1:8443/x
+open	127.0.0.1		\x01https://127.0.0.1/
+of_proposal	https://login.127.0.0.1/x	127.0.0.1	127.0.0.1	0.1	\x00
+normalize	https://127.1/x	example.com	\x01https://127.1/x
+normalize	127.1:8443/x	example.com	\x01https://127.1:8443/x
+open	127.1		\x01https://127.1/
+of_proposal	https://login.127.1/x	127.1	127.1	127.1	\x01https://login.127.1/x
+normalize	https://2130706433/x	example.com	\x01https://2130706433/x
+normalize	2130706433:8443/x	example.com	\x00
+open	2130706433		\x00
+of_proposal	https://login.2130706433/x	2130706433	2130706433	login.2130706433	\x00
+normalize	https://0x7f.0.0.1/x	example.com	\x01https://0x7f.0.0.1/x
+normalize	0x7f.0.0.1:8443/x	example.com	\x01https://0x7f.0.0.1:8443/x
+open	0x7f.0.0.1		\x01https://0x7f.0.0.1/
+of_proposal	https://login.0x7f.0.0.1/x	0x7f.0.0.1	0.1	0.1	\x01https://login.0x7f.0.0.1/x
+normalize	https://0177.0.0.1/x	example.com	\x01https://0177.0.0.1/x
+normalize	0177.0.0.1:8443/x	example.com	\x01https://0177.0.0.1:8443/x
+open	0177.0.0.1		\x01https://0177.0.0.1/
+of_proposal	https://login.0177.0.0.1/x	0177.0.0.1	0.1	0.1	\x01https://login.0177.0.0.1/x
+normalize	https://01.2.3.4/x	example.com	\x01https://01.2.3.4/x
+normalize	01.2.3.4:8443/x	example.com	\x01https://01.2.3.4:8443/x
+open	01.2.3.4		\x01https://01.2.3.4/
+of_proposal	https://login.01.2.3.4/x	01.2.3.4	3.4	3.4	\x01https://login.01.2.3.4/x
+normalize	https://256.256.256.256/x	example.com	\x01https://256.256.256.256/x
+normalize	256.256.256.256:8443/x	example.com	\x01https://256.256.256.256:8443/x
+open	256.256.256.256		\x01https://256.256.256.256/
+of_proposal	https://login.256.256.256.256/x	256.256.256.256	256.256	256.256	\x01https://login.256.256.256.256/x
+normalize	https://1.2.3.4.5/x	example.com	\x01https://1.2.3.4.5/x
+normalize	1.2.3.4.5:8443/x	example.com	\x01https://1.2.3.4.5:8443/x
+open	1.2.3.4.5		\x01https://1.2.3.4.5/
+of_proposal	https://login.1.2.3.4.5/x	1.2.3.4.5	4.5	4.5	\x01https://login.1.2.3.4.5/x
+normalize	https://1.2.3.4./x	example.com	\x01https://1.2.3.4/x
+normalize	1.2.3.4.:8443/x	example.com	\x01https://1.2.3.4:8443/x
+open	1.2.3.4.		\x01https://1.2.3.4/
+of_proposal	https://login.1.2.3.4./x	1.2.3.4.	1.2.3.4	3.4	\x00
+normalize	https://[1.2.3.4]/x	example.com	\x01https://[1.2.3.4]/x
+normalize	[1.2.3.4]:8443/x	example.com	\x01https://[1.2.3.4]:8443/x
+open	[1.2.3.4]		\x01https://[1.2.3.4]/
+of_proposal	https://login.[1.2.3.4]/x	[1.2.3.4]	1.2.3.4		\x00
+normalize	https://[01.2.3.4]/x	example.com	\x00
+normalize	[01.2.3.4]:8443/x	example.com	\x00
+open	[01.2.3.4]		\x01https://[01.2.3.4]/
+of_proposal	https://login.[01.2.3.4]/x	[01.2.3.4]			\x00
+normalize	https://[256.1.1.1]/x	example.com	\x00
+normalize	[256.1.1.1]:8443/x	example.com	\x00
+open	[256.1.1.1]		\x01https://[256.1.1.1]/
+of_proposal	https://login.[256.1.1.1]/x	[256.1.1.1]			\x00
+normalize	https://::1/x	example.com	\x00
+normalize	::1:8443/x	example.com	\x00
+open	::1		\x01https://::1/
+of_proposal	https://login.::1/x	::1	::1		\x00
+normalize	https://1::2/x	example.com	\x00
+normalize	1::2:8443/x	example.com	\x00
+open	1::2		\x01https://1::2/
+of_proposal	https://login.1::2/x	1::2	1::2		\x00
+normalize	https://[::1]/x	example.com	\x01https://[::1]/x
+normalize	[::1]:8443/x	example.com	\x01https://[::1]:8443/x
+open	[::1]		\x01https://[::1]/
+of_proposal	https://login.[::1]/x	[::1]	::1		\x00
+normalize	https://[::]/x	example.com	\x01https://[::]/x
+normalize	[::]:8443/x	example.com	\x01https://[::]:8443/x
+open	[::]		\x01https://[::]/
+of_proposal	https://login.[::]/x	[::]	::		\x00
+normalize	https://[::1]./x	example.com	\x00
+normalize	[::1].:8443/x	example.com	\x00
+open	[::1].		\x01https://[::1]/
+of_proposal	https://login.[::1]./x	[::1].	::1		\x00
+normalize	https://[::1/x	example.com	\x00
+normalize	[::1:8443/x	example.com	\x00
+open	[::1		\x01https://[::1/
+of_proposal	https://login.[::1/x	[::1			\x00
+normalize	https://::1]/x	example.com	\x00
+normalize	::1]:8443/x	example.com	\x00
+open	::1]		\x01https://::1]/
+of_proposal	https://login.::1]/x	::1]			\x00
+normalize	https://[]/x	example.com	\x00
+normalize	[]:8443/x	example.com	\x00
+open	[]		\x01https://[]/
+of_proposal	https://login.[]/x	[]			\x00
+normalize	https://[/x	example.com	\x00
+normalize	[:8443/x	example.com	\x00
+open	[		\x01https://[/
+of_proposal	https://login.[/x	[			\x00
+normalize	https://]/x	example.com	\x00
+normalize	]:8443/x	example.com	\x00
+open	]		\x00
+of_proposal	https://login.]/x	]			\x00
+normalize	https://[[::1]]/x	example.com	\x00
+normalize	[[::1]]:8443/x	example.com	\x00
+open	[[::1]]		\x01https://[[::1]]/
+of_proposal	https://login.[[::1]]/x	[[::1]]			\x00
+normalize	https://[2001:DB8::1]/x	example.com	\x01https://[2001:db8::1]/x
+normalize	[2001:DB8::1]:8443/x	example.com	\x01https://[2001:db8::1]:8443/x
+open	[2001:DB8::1]		\x01https://[2001:db8::1]/
+of_proposal	https://login.[2001:DB8::1]/x	[2001:DB8::1]	2001:db8::1		\x00
+normalize	https://[2001:db8:0:0:0:0:0:1]/x	example.com	\x01https://[2001:db8:0:0:0:0:0:1]/x
+normalize	[2001:db8:0:0:0:0:0:1]:8443/x	example.com	\x01https://[2001:db8:0:0:0:0:0:1]:8443/x
+open	[2001:db8:0:0:0:0:0:1]		\x01https://[2001:db8:0:0:0:0:0:1]/
+of_proposal	https://login.[2001:db8:0:0:0:0:0:1]/x	[2001:db8:0:0:0:0:0:1]	2001:db8::1		\x00
+normalize	https://[1:2:3:4:5:6:7:8]/x	example.com	\x01https://[1:2:3:4:5:6:7:8]/x
+normalize	[1:2:3:4:5:6:7:8]:8443/x	example.com	\x01https://[1:2:3:4:5:6:7:8]:8443/x
+open	[1:2:3:4:5:6:7:8]		\x01https://[1:2:3:4:5:6:7:8]/
+of_proposal	https://login.[1:2:3:4:5:6:7:8]/x	[1:2:3:4:5:6:7:8]	1:2:3:4:5:6:7:8		\x00
+normalize	https://[1:2:3:4:5:6:7:8:9]/x	example.com	\x00
+normalize	[1:2:3:4:5:6:7:8:9]:8443/x	example.com	\x00
+open	[1:2:3:4:5:6:7:8:9]		\x01https://[1:2:3:4:5:6:7:8:9]/
+of_proposal	https://login.[1:2:3:4:5:6:7:8:9]/x	[1:2:3:4:5:6:7:8:9]			\x00
+normalize	https://[1:2:3:4:5:6:7::]/x	example.com	\x01https://[1:2:3:4:5:6:7::]/x
+normalize	[1:2:3:4:5:6:7::]:8443/x	example.com	\x01https://[1:2:3:4:5:6:7::]:8443/x
+open	[1:2:3:4:5:6:7::]		\x01https://[1:2:3:4:5:6:7::]/
+of_proposal	https://login.[1:2:3:4:5:6:7::]/x	[1:2:3:4:5:6:7::]	1:2:3:4:5:6:7:0		\x00
+normalize	https://[::2:3:4:5:6:7:8]/x	example.com	\x01https://[::2:3:4:5:6:7:8]/x
+normalize	[::2:3:4:5:6:7:8]:8443/x	example.com	\x01https://[::2:3:4:5:6:7:8]:8443/x
+open	[::2:3:4:5:6:7:8]		\x01https://[::2:3:4:5:6:7:8]/
+of_proposal	https://login.[::2:3:4:5:6:7:8]/x	[::2:3:4:5:6:7:8]	0:2:3:4:5:6:7:8		\x00
+normalize	https://[1:2:3:4:5:6:7:8::]/x	example.com	\x00
+normalize	[1:2:3:4:5:6:7:8::]:8443/x	example.com	\x00
+open	[1:2:3:4:5:6:7:8::]		\x01https://[1:2:3:4:5:6:7:8::]/
+of_proposal	https://login.[1:2:3:4:5:6:7:8::]/x	[1:2:3:4:5:6:7:8::]			\x00
+normalize	https://[1:2:3:4::5:6:7:8]/x	example.com	\x00
+normalize	[1:2:3:4::5:6:7:8]:8443/x	example.com	\x00
+open	[1:2:3:4::5:6:7:8]		\x01https://[1:2:3:4::5:6:7:8]/
+of_proposal	https://login.[1:2:3:4::5:6:7:8]/x	[1:2:3:4::5:6:7:8]			\x00
+normalize	https://[::ffff:1.2.3.4]/x	example.com	\x01https://[::ffff:1.2.3.4]/x
+normalize	[::ffff:1.2.3.4]:8443/x	example.com	\x01https://[::ffff:1.2.3.4]:8443/x
+open	[::ffff:1.2.3.4]		\x01https://[::ffff:1.2.3.4]/
+of_proposal	https://login.[::ffff:1.2.3.4]/x	[::ffff:1.2.3.4]	::ffff:1.2.3.4		\x00
+normalize	https://[1:2:3:4:5:6:1.2.3.4]/x	example.com	\x01https://[1:2:3:4:5:6:1.2.3.4]/x
+normalize	[1:2:3:4:5:6:1.2.3.4]:8443/x	example.com	\x01https://[1:2:3:4:5:6:1.2.3.4]:8443/x
+open	[1:2:3:4:5:6:1.2.3.4]		\x01https://[1:2:3:4:5:6:1.2.3.4]/
+of_proposal	https://login.[1:2:3:4:5:6:1.2.3.4]/x	[1:2:3:4:5:6:1.2.3.4]	1:2:3:4:5:6:102:304		\x00
+normalize	https://[1:2:3:4:5:6:7:1.2.3.4]/x	example.com	\x00
+normalize	[1:2:3:4:5:6:7:1.2.3.4]:8443/x	example.com	\x00
+open	[1:2:3:4:5:6:7:1.2.3.4]		\x01https://[1:2:3:4:5:6:7:1.2.3.4]/
+of_proposal	https://login.[1:2:3:4:5:6:7:1.2.3.4]/x	[1:2:3:4:5:6:7:1.2.3.4]			\x00
+normalize	https://[1.2.3.4::]/x	example.com	\x00
+normalize	[1.2.3.4::]:8443/x	example.com	\x00
+open	[1.2.3.4::]		\x01https://[1.2.3.4::]/
+of_proposal	https://login.[1.2.3.4::]/x	[1.2.3.4::]			\x00
+normalize	https://[::1.2.3.4:5]/x	example.com	\x00
+normalize	[::1.2.3.4:5]:8443/x	example.com	\x00
+open	[::1.2.3.4:5]		\x01https://[::1.2.3.4:5]/
+of_proposal	https://login.[::1.2.3.4:5]/x	[::1.2.3.4:5]			\x00
+normalize	https://[1:1.2.3.4::]/x	example.com	\x00
+normalize	[1:1.2.3.4::]:8443/x	example.com	\x00
+open	[1:1.2.3.4::]		\x01https://[1:1.2.3.4::]/
+of_proposal	https://login.[1:1.2.3.4::]/x	[1:1.2.3.4::]			\x00
+normalize	https://[1:1.2.3.4::5]/x	example.com	\x00
+normalize	[1:1.2.3.4::5]:8443/x	example.com	\x00
+open	[1:1.2.3.4::5]		\x01https://[1:1.2.3.4::5]/
+of_proposal	https://login.[1:1.2.3.4::5]/x	[1:1.2.3.4::5]			\x00
+normalize	https://[1::2::3]/x	example.com	\x00
+normalize	[1::2::3]:8443/x	example.com	\x00
+open	[1::2::3]		\x01https://[1::2::3]/
+of_proposal	https://login.[1::2::3]/x	[1::2::3]			\x00
+normalize	https://[:::]/x	example.com	\x00
+normalize	[:::]:8443/x	example.com	\x00
+open	[:::]		\x01https://[:::]/
+of_proposal	https://login.[:::]/x	[:::]			\x00
+normalize	https://[:]/x	example.com	\x00
+normalize	[:]:8443/x	example.com	\x00
+open	[:]		\x01https://[:]/
+of_proposal	https://login.[:]/x	[:]			\x00
+normalize	https://[12345::]/x	example.com	\x00
+normalize	[12345::]:8443/x	example.com	\x00
+open	[12345::]		\x01https://[12345::]/
+of_proposal	https://login.[12345::]/x	[12345::]			\x00
+normalize	https://[0001::00002]/x	example.com	\x00
+normalize	[0001::00002]:8443/x	example.com	\x00
+open	[0001::00002]		\x01https://[0001::00002]/
+of_proposal	https://login.[0001::00002]/x	[0001::00002]			\x00
+normalize	https://[g::]/x	example.com	\x00
+normalize	[g::]:8443/x	example.com	\x00
+open	[g::]		\x01https://[g::]/
+of_proposal	https://login.[g::]/x	[g::]			\x00
+normalize	https://[fe80::1%25en0]/x	example.com	\x00
+normalize	[fe80::1%25en0]:8443/x	example.com	\x00
+open	[fe80::1%25en0]		\x00
+of_proposal	https://login.[fe80::1%25en0]/x	[fe80::1%25en0]			\x00
+normalize	https://[fe80::1%1]/x	example.com	\x00
+normalize	[fe80::1%1]:8443/x	example.com	\x00
+open	[fe80::1%1]		\x00
+of_proposal	https://login.[fe80::1%1]/x	[fe80::1%1]			\x00
+normalize	https://[v1.x]/x	example.com	\x00
+normalize	[v1.x]:8443/x	example.com	\x00
+open	[v1.x]		\x01https://[v1.x]/
+of_proposal	https://login.[v1.x]/x	[v1.x]			\x00
+normalize	https://[::1.2.3]/x	example.com	\x00
+normalize	[::1.2.3]:8443/x	example.com	\x00
+open	[::1.2.3]		\x01https://[::1.2.3]/
+of_proposal	https://login.[::1.2.3]/x	[::1.2.3]			\x00
+normalize	https://[::1.2.3.256]/x	example.com	\x00
+normalize	[::1.2.3.256]:8443/x	example.com	\x00
+open	[::1.2.3.256]		\x01https://[::1.2.3.256]/
+of_proposal	https://login.[::1.2.3.256]/x	[::1.2.3.256]			\x00
+normalize	https://[::01.2.3.4]/x	example.com	\x00
+normalize	[::01.2.3.4]:8443/x	example.com	\x00
+open	[::01.2.3.4]		\x01https://[::01.2.3.4]/
+of_proposal	https://login.[::01.2.3.4]/x	[::01.2.3.4]			\x00
+normalize	https://[a.com]/x	example.com	\x00
+normalize	[a.com]:8443/x	example.com	\x00
+open	[a.com]		\x01https://[a.com]/
+of_proposal	https://login.[a.com]/x	[a.com]			\x00
+normalize	https://a:b/x	example.com	\x00
+normalize	a:b:8443/x	example.com	\x00
+open	a:b		\x01https://a:b/
+of_proposal	https://login.a:b/x	a:b			\x00
+normalize	https://a%2ecom/x	example.com	\x00
+normalize	a%2ecom:8443/x	example.com	\x00
+open	a%2ecom		\x00
+of_proposal	https://login.a%2ecom/x	a%2ecom			\x00
+normalize	https://example.com%00/x	example.com	\x00
+normalize	example.com%00:8443/x	example.com	\x00
+open	example.com%00		\x00
+of_proposal	https://login.example.com%00/x	example.com%00			\x00
+normalize	https://a,b.com/x	example.com	\x00
+normalize	a,b.com:8443/x	example.com	\x00
+open	a,b.com		\x00
+of_proposal	https://login.a,b.com/x	a,b.com			\x00
+normalize	https://a+b.com/x	example.com	\x00
+normalize	a+b.com:8443/x	example.com	\x00
+open	a+b.com		\x00
+of_proposal	https://login.a+b.com/x	a+b.com			\x00
+normalize	https://example.com/	example.com	\x00
+normalize	http://example.com	example.com	\x01http://example.com/
+normalize	https://[::1]/x	example.com	\x01https://[::1]/x
+open	example.com		\x01https://example.com/
+normalize	https://example.com:443/	example.com	\x00
+normalize	http://example.com:443	example.com	\x01http://example.com:443/
+normalize	https://[::1]:443/x	example.com	\x01https://[::1]/x
+open	example.com:443		\x01https://example.com:443/
+normalize	https://example.com:80/	example.com	\x01https://example.com:80/
+normalize	http://example.com:80	example.com	\x01http://example.com/
+normalize	https://[::1]:80/x	example.com	\x01https://[::1]:80/x
+open	example.com:80		\x01https://example.com:80/
+normalize	https://example.com:8080/	example.com	\x01https://example.com:8080/
+normalize	http://example.com:8080	example.com	\x01http://example.com:8080/
+normalize	https://[::1]:8080/x	example.com	\x01https://[::1]:8080/x
+open	example.com:8080		\x01https://example.com:8080/
+normalize	https://example.com:1/	example.com	\x01https://example.com:1/
+normalize	http://example.com:1	example.com	\x01http://example.com:1/
+normalize	https://[::1]:1/x	example.com	\x01https://[::1]:1/x
+open	example.com:1		\x01https://example.com:1/
+normalize	https://example.com:65535/	example.com	\x01https://example.com:65535/
+normalize	http://example.com:65535	example.com	\x01http://example.com:65535/
+normalize	https://[::1]:65535/x	example.com	\x01https://[::1]:65535/x
+open	example.com:65535		\x01https://example.com:65535/
+normalize	https://example.com:65536/	example.com	\x00
+normalize	http://example.com:65536	example.com	\x00
+normalize	https://[::1]:65536/x	example.com	\x00
+open	example.com:65536		\x01https://example.com:65536/
+normalize	https://example.com:99999/	example.com	\x00
+normalize	http://example.com:99999	example.com	\x00
+normalize	https://[::1]:99999/x	example.com	\x00
+open	example.com:99999		\x01https://example.com:99999/
+normalize	https://example.com:100000/	example.com	\x00
+normalize	http://example.com:100000	example.com	\x00
+normalize	https://[::1]:100000/x	example.com	\x00
+open	example.com:100000		\x01https://example.com:100000/
+normalize	https://example.com:0/	example.com	\x00
+normalize	http://example.com:0	example.com	\x00
+normalize	https://[::1]:0/x	example.com	\x00
+open	example.com:0		\x01https://example.com:0/
+normalize	https://example.com:00000/	example.com	\x00
+normalize	http://example.com:00000	example.com	\x00
+normalize	https://[::1]:00000/x	example.com	\x00
+open	example.com:00000		\x01https://example.com:00000/
+normalize	https://example.com:00080/	example.com	\x01https://example.com:80/
+normalize	http://example.com:00080	example.com	\x01http://example.com/
+normalize	https://[::1]:00080/x	example.com	\x01https://[::1]:80/x
+open	example.com:00080		\x01https://example.com:00080/
+normalize	https://example.com:0443/	example.com	\x00
+normalize	http://example.com:0443	example.com	\x01http://example.com:443/
+normalize	https://[::1]:0443/x	example.com	\x01https://[::1]/x
+open	example.com:0443		\x01https://example.com:0443/
+normalize	https://example.com:00443/	example.com	\x00
+normalize	http://example.com:00443	example.com	\x01http://example.com:443/
+normalize	https://[::1]:00443/x	example.com	\x01https://[::1]/x
+open	example.com:00443		\x01https://example.com:00443/
+normalize	https://example.com:000443/	example.com	\x00
+normalize	http://example.com:000443	example.com	\x00
+normalize	https://[::1]:000443/x	example.com	\x00
+open	example.com:000443		\x01https://example.com:000443/
+normalize	https://example.com:/	example.com	\x00
+normalize	http://example.com:	example.com	\x00
+normalize	https://[::1]:/x	example.com	\x00
+open	example.com:		\x01https://example.com:/
+normalize	https://example.com::/	example.com	\x00
+normalize	http://example.com::	example.com	\x00
+normalize	https://[::1]::/x	example.com	\x00
+open	example.com::		\x01https://example.com::/
+normalize	https://example.com:80:80/	example.com	\x00
+normalize	http://example.com:80:80	example.com	\x00
+normalize	https://[::1]:80:80/x	example.com	\x00
+open	example.com:80:80		\x01https://example.com:80:80/
+normalize	https://example.com:80a/	example.com	\x00
+normalize	http://example.com:80a	example.com	\x00
+normalize	https://[::1]:80a/x	example.com	\x00
+open	example.com:80a		\x01https://example.com:80a/
+normalize	https://example.com:+80/	example.com	\x00
+normalize	http://example.com:+80	example.com	\x00
+normalize	https://[::1]:+80/x	example.com	\x00
+open	example.com:+80		\x00
+normalize	https://example.com:-1/	example.com	\x00
+normalize	http://example.com:-1	example.com	\x00
+normalize	https://[::1]:-1/x	example.com	\x00
+open	example.com:-1		\x01https://example.com:-1/
+normalize	https://example.com: 80/	example.com	\x00
+normalize	http://example.com: 80	example.com	\x00
+normalize	https://[::1]: 80/x	example.com	\x00
+open	example.com: 80		\x00
+normalize	https://example.com:\xd9\xa3/	example.com	\x00
+normalize	http://example.com:\xd9\xa3	example.com	\x00
+normalize	https://[::1]:\xd9\xa3/x	example.com	\x00
+open	example.com:\xd9\xa3		\x00
+normalize	 https://example.com/x 	a.com	\x01https://example.com/x
+normalize	https://example.com/	 Example.com. 	\x00
+open	 Example.com. 		\x01https://example.com/
+normalize	 	 	\x00
+normalize	\thttps://example.com/x\t	a.com	\x01https://example.com/x
+normalize	https://example.com/	\tExample.com.\t	\x00
+open	\tExample.com.\t		\x01https://example.com/
+normalize	\t	\t	\x00
+normalize	\nhttps://example.com/x\n	a.com	\x01https://example.com/x
+normalize	https://example.com/	\nExample.com.\n	\x00
+open	\nExample.com.\n		\x01https://example.com/
+normalize	\n	\n	\x00
+normalize	\r\nhttps://example.com/x\r\n	a.com	\x01https://example.com/x
+normalize	https://example.com/	\r\nExample.com.\r\n	\x00
+open	\r\nExample.com.\r\n		\x01https://example.com/
+normalize	\r\n	\r\n	\x00
+normalize	\x0bhttps://example.com/x\x0b	a.com	\x01https://example.com/x
+normalize	https://example.com/	\x0bExample.com.\x0b	\x00
+open	\x0bExample.com.\x0b		\x01https://example.com/
+normalize	\x0b	\x0b	\x00
+normalize	\x0chttps://example.com/x\x0c	a.com	\x01https://example.com/x
+normalize	https://example.com/	\x0cExample.com.\x0c	\x00
+open	\x0cExample.com.\x0c		\x01https://example.com/
+normalize	\x0c	\x0c	\x00
+normalize	\xc2\x85https://example.com/x\xc2\x85	a.com	\x01https://example.com/x
+normalize	https://example.com/	\xc2\x85Example.com.\xc2\x85	\x00
+open	\xc2\x85Example.com.\xc2\x85		\x01https://example.com/
+normalize	\xc2\x85	\xc2\x85	\x00
+normalize	\xc2\xa0https://example.com/x\xc2\xa0	a.com	\x01https://example.com/x
+normalize	https://example.com/	\xc2\xa0Example.com.\xc2\xa0	\x00
+open	\xc2\xa0Example.com.\xc2\xa0		\x01https://example.com/
+normalize	\xc2\xa0	\xc2\xa0	\x00
+normalize	\xe1\x9a\x80https://example.com/x\xe1\x9a\x80	a.com	\x01https://example.com/x
+normalize	https://example.com/	\xe1\x9a\x80Example.com.\xe1\x9a\x80	\x00
+open	\xe1\x9a\x80Example.com.\xe1\x9a\x80		\x01https://example.com/
+normalize	\xe1\x9a\x80	\xe1\x9a\x80	\x00
+normalize	\xe2\x80\x80https://example.com/x\xe2\x80\x80	a.com	\x01https://example.com/x
+normalize	https://example.com/	\xe2\x80\x80Example.com.\xe2\x80\x80	\x00
+open	\xe2\x80\x80Example.com.\xe2\x80\x80		\x01https://example.com/
+normalize	\xe2\x80\x80	\xe2\x80\x80	\x00
+normalize	\xe2\x80\x8ahttps://example.com/x\xe2\x80\x8a	a.com	\x01https://example.com/x
+normalize	https://example.com/	\xe2\x80\x8aExample.com.\xe2\x80\x8a	\x00
+open	\xe2\x80\x8aExample.com.\xe2\x80\x8a		\x01https://example.com/
+normalize	\xe2\x80\x8a	\xe2\x80\x8a	\x00
+normalize	\xe2\x80\xa8https://example.com/x\xe2\x80\xa8	a.com	\x01https://example.com/x
+normalize	https://example.com/	\xe2\x80\xa8Example.com.\xe2\x80\xa8	\x00
+open	\xe2\x80\xa8Example.com.\xe2\x80\xa8		\x01https://example.com/
+normalize	\xe2\x80\xa8	\xe2\x80\xa8	\x00
+normalize	\xe2\x80\xa9https://example.com/x\xe2\x80\xa9	a.com	\x01https://example.com/x
+normalize	https://example.com/	\xe2\x80\xa9Example.com.\xe2\x80\xa9	\x00
+open	\xe2\x80\xa9Example.com.\xe2\x80\xa9		\x01https://example.com/
+normalize	\xe2\x80\xa9	\xe2\x80\xa9	\x00
+normalize	\xe2\x80\xafhttps://example.com/x\xe2\x80\xaf	a.com	\x01https://example.com/x
+normalize	https://example.com/	\xe2\x80\xafExample.com.\xe2\x80\xaf	\x00
+open	\xe2\x80\xafExample.com.\xe2\x80\xaf		\x01https://example.com/
+normalize	\xe2\x80\xaf	\xe2\x80\xaf	\x00
+normalize	\xe2\x81\x9fhttps://example.com/x\xe2\x81\x9f	a.com	\x01https://example.com/x
+normalize	https://example.com/	\xe2\x81\x9fExample.com.\xe2\x81\x9f	\x00
+open	\xe2\x81\x9fExample.com.\xe2\x81\x9f		\x01https://example.com/
+normalize	\xe2\x81\x9f	\xe2\x81\x9f	\x00
+normalize	\xe3\x80\x80https://example.com/x\xe3\x80\x80	a.com	\x01https://example.com/x
+normalize	https://example.com/	\xe3\x80\x80Example.com.\xe3\x80\x80	\x00
+open	\xe3\x80\x80Example.com.\xe3\x80\x80		\x01https://example.com/
+normalize	\xe3\x80\x80	\xe3\x80\x80	\x00
+normalize	 \xc2\xa0\t\xe3\x80\x80https://example.com/x \xc2\xa0\t\xe3\x80\x80	a.com	\x01https://example.com/x
+normalize	https://example.com/	 \xc2\xa0\t\xe3\x80\x80Example.com. \xc2\xa0\t\xe3\x80\x80	\x00
+open	 \xc2\xa0\t\xe3\x80\x80Example.com. \xc2\xa0\t\xe3\x80\x80		\x01https://example.com/
+normalize	 \xc2\xa0\t\xe3\x80\x80	 \xc2\xa0\t\xe3\x80\x80	\x00
+normalize	\x1chttps://example.com/x\x1c	a.com	\x00
+normalize	https://example.com/	\x1cExample.com.\x1c	\x01https://example.com/
+open	\x1cExample.com.\x1c		\x00
+normalize	\x1c	\x1c	\x00
+normalize	\x1fhttps://example.com/x\x1f	a.com	\x00
+normalize	https://example.com/	\x1fExample.com.\x1f	\x01https://example.com/
+open	\x1fExample.com.\x1f		\x00
+normalize	\x1f	\x1f	\x00
+normalize	\x00https://example.com/x\x00	a.com	\x00
+normalize	https://example.com/	\x00Example.com.\x00	\x01https://example.com/
+open	\x00Example.com.\x00		\x00
+normalize	\x00	\x00	\x00
+normalize	\xe1\xa0\x8ehttps://example.com/x\xe1\xa0\x8e	a.com	\x00
+normalize	https://example.com/	\xe1\xa0\x8eExample.com.\xe1\xa0\x8e	\x01https://example.com/
+open	\xe1\xa0\x8eExample.com.\xe1\xa0\x8e		\x00
+normalize	\xe1\xa0\x8e	\xe1\xa0\x8e	\x00
+normalize	\xe2\x80\x8bhttps://example.com/x\xe2\x80\x8b	a.com	\x00
+normalize	https://example.com/	\xe2\x80\x8bExample.com.\xe2\x80\x8b	\x01https://example.com/
+open	\xe2\x80\x8bExample.com.\xe2\x80\x8b		\x00
+normalize	\xe2\x80\x8b	\xe2\x80\x8b	\x00
+normalize	\xe2\x81\xa0https://example.com/x\xe2\x81\xa0	a.com	\x00
+normalize	https://example.com/	\xe2\x81\xa0Example.com.\xe2\x81\xa0	\x01https://example.com/
+open	\xe2\x81\xa0Example.com.\xe2\x81\xa0		\x00
+normalize	\xe2\x81\xa0	\xe2\x81\xa0	\x00
+normalize	\xef\xbb\xbfhttps://example.com/x\xef\xbb\xbf	a.com	\x00
+normalize	https://example.com/	\xef\xbb\xbfExample.com.\xef\xbb\xbf	\x01https://example.com/
+open	\xef\xbb\xbfExample.com.\xef\xbb\xbf		\x00
+normalize	\xef\xbb\xbf	\xef\xbb\xbf	\x00
+normalize	\xc2\x84https://example.com/x\xc2\x84	a.com	\x00
+normalize	https://example.com/	\xc2\x84Example.com.\xc2\x84	\x01https://example.com/
+open	\xc2\x84Example.com.\xc2\x84		\x00
+normalize	\xc2\x84	\xc2\x84	\x00
+normalize	\xe2\x80\x87https://example.com/x\xe2\x80\x87	a.com	\x01https://example.com/x
+normalize	https://example.com/	\xe2\x80\x87Example.com.\xe2\x80\x87	\x00
+open	\xe2\x80\x87Example.com.\xe2\x80\x87		\x01https://example.com/
+normalize	\xe2\x80\x87	\xe2\x80\x87	\x00
+normalize	\xe2\x80\x8b https://example.com/x\xe2\x80\x8b 	a.com	\x00
+normalize	https://example.com/	\xe2\x80\x8b Example.com.\xe2\x80\x8b 	\x01https://example.com/
+open	\xe2\x80\x8b Example.com.\xe2\x80\x8b 		\x00
+normalize	\xe2\x80\x8b 	\xe2\x80\x8b 	\x00
+normalize	https://example.com/a\x00b		\x00
+normalize	https://exa\x00mple.com/login		\x00
+normalize	https://example.com/x?page=a\x00b		\x00
+open	exa\x00mple.com		\x00
+normalize	https://example.com/a\x01b		\x00
+normalize	https://exa\x01mple.com/login		\x00
+normalize	https://example.com/x?page=a\x01b		\x00
+open	exa\x01mple.com		\x00
+normalize	https://example.com/a\x02b		\x00
+normalize	https://exa\x02mple.com/login		\x00
+normalize	https://example.com/x?page=a\x02b		\x00
+open	exa\x02mple.com		\x00
+normalize	https://example.com/a\x03b		\x00
+normalize	https://exa\x03mple.com/login		\x00
+normalize	https://example.com/x?page=a\x03b		\x00
+open	exa\x03mple.com		\x00
+normalize	https://example.com/a\x04b		\x00
+normalize	https://exa\x04mple.com/login		\x00
+normalize	https://example.com/x?page=a\x04b		\x00
+open	exa\x04mple.com		\x00
+normalize	https://example.com/a\x05b		\x00
+normalize	https://exa\x05mple.com/login		\x00
+normalize	https://example.com/x?page=a\x05b		\x00
+open	exa\x05mple.com		\x00
+normalize	https://example.com/a\x06b		\x00
+normalize	https://exa\x06mple.com/login		\x00
+normalize	https://example.com/x?page=a\x06b		\x00
+open	exa\x06mple.com		\x00
+normalize	https://example.com/a\x07b		\x00
+normalize	https://exa\x07mple.com/login		\x00
+normalize	https://example.com/x?page=a\x07b		\x00
+open	exa\x07mple.com		\x00
+normalize	https://example.com/a\x08b		\x00
+normalize	https://exa\x08mple.com/login		\x00
+normalize	https://example.com/x?page=a\x08b		\x00
+open	exa\x08mple.com		\x00
+normalize	https://example.com/a\tb		\x00
+normalize	https://exa\tmple.com/login		\x00
+normalize	https://example.com/x?page=a\tb		\x00
+open	exa\tmple.com		\x00
+normalize	https://example.com/a\nb		\x00
+normalize	https://exa\nmple.com/login		\x00
+normalize	https://example.com/x?page=a\nb		\x00
+open	exa\nmple.com		\x00
+normalize	https://example.com/a\x0bb		\x00
+normalize	https://exa\x0bmple.com/login		\x00
+normalize	https://example.com/x?page=a\x0bb		\x00
+open	exa\x0bmple.com		\x00
+normalize	https://example.com/a\x0cb		\x00
+normalize	https://exa\x0cmple.com/login		\x00
+normalize	https://example.com/x?page=a\x0cb		\x00
+open	exa\x0cmple.com		\x00
+normalize	https://example.com/a\rb		\x00
+normalize	https://exa\rmple.com/login		\x00
+normalize	https://example.com/x?page=a\rb		\x00
+open	exa\rmple.com		\x00
+normalize	https://example.com/a\x0eb		\x00
+normalize	https://exa\x0emple.com/login		\x00
+normalize	https://example.com/x?page=a\x0eb		\x00
+open	exa\x0emple.com		\x00
+normalize	https://example.com/a\x0fb		\x00
+normalize	https://exa\x0fmple.com/login		\x00
+normalize	https://example.com/x?page=a\x0fb		\x00
+open	exa\x0fmple.com		\x00
+normalize	https://example.com/a\x10b		\x00
+normalize	https://exa\x10mple.com/login		\x00
+normalize	https://example.com/x?page=a\x10b		\x00
+open	exa\x10mple.com		\x00
+normalize	https://example.com/a\x11b		\x00
+normalize	https://exa\x11mple.com/login		\x00
+normalize	https://example.com/x?page=a\x11b		\x00
+open	exa\x11mple.com		\x00
+normalize	https://example.com/a\x12b		\x00
+normalize	https://exa\x12mple.com/login		\x00
+normalize	https://example.com/x?page=a\x12b		\x00
+open	exa\x12mple.com		\x00
+normalize	https://example.com/a\x13b		\x00
+normalize	https://exa\x13mple.com/login		\x00
+normalize	https://example.com/x?page=a\x13b		\x00
+open	exa\x13mple.com		\x00
+normalize	https://example.com/a\x14b		\x00
+normalize	https://exa\x14mple.com/login		\x00
+normalize	https://example.com/x?page=a\x14b		\x00
+open	exa\x14mple.com		\x00
+normalize	https://example.com/a\x15b		\x00
+normalize	https://exa\x15mple.com/login		\x00
+normalize	https://example.com/x?page=a\x15b		\x00
+open	exa\x15mple.com		\x00
+normalize	https://example.com/a\x16b		\x00
+normalize	https://exa\x16mple.com/login		\x00
+normalize	https://example.com/x?page=a\x16b		\x00
+open	exa\x16mple.com		\x00
+normalize	https://example.com/a\x17b		\x00
+normalize	https://exa\x17mple.com/login		\x00
+normalize	https://example.com/x?page=a\x17b		\x00
+open	exa\x17mple.com		\x00
+normalize	https://example.com/a\x18b		\x00
+normalize	https://exa\x18mple.com/login		\x00
+normalize	https://example.com/x?page=a\x18b		\x00
+open	exa\x18mple.com		\x00
+normalize	https://example.com/a\x19b		\x00
+normalize	https://exa\x19mple.com/login		\x00
+normalize	https://example.com/x?page=a\x19b		\x00
+open	exa\x19mple.com		\x00
+normalize	https://example.com/a\x1ab		\x00
+normalize	https://exa\x1ample.com/login		\x00
+normalize	https://example.com/x?page=a\x1ab		\x00
+open	exa\x1ample.com		\x00
+normalize	https://example.com/a\x1bb		\x00
+normalize	https://exa\x1bmple.com/login		\x00
+normalize	https://example.com/x?page=a\x1bb		\x00
+open	exa\x1bmple.com		\x00
+normalize	https://example.com/a\x1cb		\x00
+normalize	https://exa\x1cmple.com/login		\x00
+normalize	https://example.com/x?page=a\x1cb		\x00
+open	exa\x1cmple.com		\x00
+normalize	https://example.com/a\x1db		\x00
+normalize	https://exa\x1dmple.com/login		\x00
+normalize	https://example.com/x?page=a\x1db		\x00
+open	exa\x1dmple.com		\x00
+normalize	https://example.com/a\x1eb		\x00
+normalize	https://exa\x1emple.com/login		\x00
+normalize	https://example.com/x?page=a\x1eb		\x00
+open	exa\x1emple.com		\x00
+normalize	https://example.com/a\x1fb		\x00
+normalize	https://exa\x1fmple.com/login		\x00
+normalize	https://example.com/x?page=a\x1fb		\x00
+open	exa\x1fmple.com		\x00
+normalize	https://example.com/a b		\x00
+normalize	https://exa mple.com/login		\x00
+normalize	https://example.com/x?page=a b		\x00
+open	exa mple.com		\x00
+normalize	https://example.com/a!b		\x01https://example.com/a!b
+normalize	https://exa!mple.com/login		\x00
+normalize	https://example.com/x?page=a!b		\x01https://example.com/x
+open	exa!mple.com		\x00
+normalize	https://example.com/a\"b		\x00
+normalize	https://exa\"mple.com/login		\x00
+normalize	https://example.com/x?page=a\"b		\x01https://example.com/x
+open	exa\"mple.com		\x00
+normalize	https://example.com/a#b		\x01https://example.com/a
+normalize	https://exa#mple.com/login		\x01https://exa/
+normalize	https://example.com/x?page=a#b		\x01https://example.com/x?page=a
+open	exa#mple.com		\x00
+normalize	https://example.com/a$b		\x01https://example.com/a$b
+normalize	https://exa$mple.com/login		\x00
+normalize	https://example.com/x?page=a$b		\x01https://example.com/x
+open	exa$mple.com		\x00
+normalize	https://example.com/a%b		\x01https://example.com/a%b
+normalize	https://exa%mple.com/login		\x00
+normalize	https://example.com/x?page=a%b		\x01https://example.com/x
+open	exa%mple.com		\x00
+normalize	https://example.com/a&b		\x01https://example.com/a&b
+normalize	https://exa&mple.com/login		\x00
+normalize	https://example.com/x?page=a&b		\x01https://example.com/x?page=a
+open	exa&mple.com		\x00
+normalize	https://example.com/a\'b		\x01https://example.com/a\'b
+normalize	https://exa\'mple.com/login		\x00
+normalize	https://example.com/x?page=a\'b		\x01https://example.com/x
+open	exa\'mple.com		\x00
+normalize	https://example.com/a(b		\x01https://example.com/a(b
+normalize	https://exa(mple.com/login		\x00
+normalize	https://example.com/x?page=a(b		\x01https://example.com/x
+open	exa(mple.com		\x00
+normalize	https://example.com/a)b		\x01https://example.com/a)b
+normalize	https://exa)mple.com/login		\x00
+normalize	https://example.com/x?page=a)b		\x01https://example.com/x
+open	exa)mple.com		\x00
+normalize	https://example.com/a*b		\x01https://example.com/a*b
+normalize	https://exa*mple.com/login		\x00
+normalize	https://example.com/x?page=a*b		\x01https://example.com/x
+open	exa*mple.com		\x00
+normalize	https://example.com/a+b		\x01https://example.com/a+b
+normalize	https://exa+mple.com/login		\x00
+normalize	https://example.com/x?page=a+b		\x01https://example.com/x
+open	exa+mple.com		\x00
+normalize	https://example.com/a,b		\x01https://example.com/a,b
+normalize	https://exa,mple.com/login		\x00
+normalize	https://example.com/x?page=a,b		\x01https://example.com/x
+open	exa,mple.com		\x00
+normalize	https://example.com/a-b		\x01https://example.com/a-b
+normalize	https://exa-mple.com/login		\x01https://exa-mple.com/login
+normalize	https://example.com/x?page=a-b		\x01https://example.com/x?page=a-b
+open	exa-mple.com		\x01https://exa-mple.com/
+normalize	https://example.com/a.b		\x01https://example.com/a.b
+normalize	https://exa.mple.com/login		\x01https://exa.mple.com/login
+normalize	https://example.com/x?page=a.b		\x01https://example.com/x?page=a.b
+open	exa.mple.com		\x01https://exa.mple.com/
+normalize	https://example.com/a/b		\x01https://example.com/a/b
+normalize	https://exa/mple.com/login		\x01https://exa/mple.com/login
+normalize	https://example.com/x?page=a/b		\x01https://example.com/x?page=a/b
+open	exa/mple.com		\x00
+normalize	https://example.com/a0b		\x01https://example.com/a0b
+normalize	https://exa0mple.com/login		\x01https://exa0mple.com/login
+normalize	https://example.com/x?page=a0b		\x01https://example.com/x?page=a0b
+open	exa0mple.com		\x01https://exa0mple.com/
+normalize	https://example.com/a1b		\x01https://example.com/a1b
+normalize	https://exa1mple.com/login		\x01https://exa1mple.com/login
+normalize	https://example.com/x?page=a1b		\x01https://example.com/x?page=a1b
+open	exa1mple.com		\x01https://exa1mple.com/
+normalize	https://example.com/a2b		\x01https://example.com/a2b
+normalize	https://exa2mple.com/login		\x01https://exa2mple.com/login
+normalize	https://example.com/x?page=a2b		\x01https://example.com/x?page=a2b
+open	exa2mple.com		\x01https://exa2mple.com/
+normalize	https://example.com/a3b		\x01https://example.com/a3b
+normalize	https://exa3mple.com/login		\x01https://exa3mple.com/login
+normalize	https://example.com/x?page=a3b		\x01https://example.com/x?page=a3b
+open	exa3mple.com		\x01https://exa3mple.com/
+normalize	https://example.com/a4b		\x01https://example.com/a4b
+normalize	https://exa4mple.com/login		\x01https://exa4mple.com/login
+normalize	https://example.com/x?page=a4b		\x01https://example.com/x?page=a4b
+open	exa4mple.com		\x01https://exa4mple.com/
+normalize	https://example.com/a5b		\x01https://example.com/a5b
+normalize	https://exa5mple.com/login		\x01https://exa5mple.com/login
+normalize	https://example.com/x?page=a5b		\x01https://example.com/x?page=a5b
+open	exa5mple.com		\x01https://exa5mple.com/
+normalize	https://example.com/a6b		\x01https://example.com/a6b
+normalize	https://exa6mple.com/login		\x01https://exa6mple.com/login
+normalize	https://example.com/x?page=a6b		\x01https://example.com/x?page=a6b
+open	exa6mple.com		\x01https://exa6mple.com/
+normalize	https://example.com/a7b		\x01https://example.com/a7b
+normalize	https://exa7mple.com/login		\x01https://exa7mple.com/login
+normalize	https://example.com/x?page=a7b		\x01https://example.com/x?page=a7b
+open	exa7mple.com		\x01https://exa7mple.com/
+normalize	https://example.com/a8b		\x01https://example.com/a8b
+normalize	https://exa8mple.com/login		\x01https://exa8mple.com/login
+normalize	https://example.com/x?page=a8b		\x01https://example.com/x?page=a8b
+open	exa8mple.com		\x01https://exa8mple.com/
+normalize	https://example.com/a9b		\x01https://example.com/a9b
+normalize	https://exa9mple.com/login		\x01https://exa9mple.com/login
+normalize	https://example.com/x?page=a9b		\x01https://example.com/x?page=a9b
+open	exa9mple.com		\x01https://exa9mple.com/
+normalize	https://example.com/a:b		\x01https://example.com/a:b
+normalize	https://exa:mple.com/login		\x00
+normalize	https://example.com/x?page=a:b		\x01https://example.com/x
+open	exa:mple.com		\x01https://exa:mple.com/
+normalize	https://example.com/a;b		\x01https://example.com/a;b
+normalize	https://exa;mple.com/login		\x00
+normalize	https://example.com/x?page=a;b		\x01https://example.com/x
+open	exa;mple.com		\x00
+normalize	https://example.com/a<b		\x00
+normalize	https://exa<mple.com/login		\x00
+normalize	https://example.com/x?page=a<b		\x01https://example.com/x
+open	exa<mple.com		\x00
+normalize	https://example.com/a=b		\x01https://example.com/a=b
+normalize	https://exa=mple.com/login		\x00
+normalize	https://example.com/x?page=a=b		\x01https://example.com/x
+open	exa=mple.com		\x00
+normalize	https://example.com/a>b		\x00
+normalize	https://exa>mple.com/login		\x00
+normalize	https://example.com/x?page=a>b		\x01https://example.com/x
+open	exa>mple.com		\x00
+normalize	https://example.com/a?b		\x01https://example.com/a
+normalize	https://exa?mple.com/login		\x01https://exa/
+normalize	https://example.com/x?page=a?b		\x01https://example.com/x
+open	exa?mple.com		\x00
+normalize	https://example.com/a@b		\x01https://example.com/a@b
+normalize	https://exa@mple.com/login		\x01https://mple.com/login
+normalize	https://example.com/x?page=a@b		\x01https://example.com/x
+open	exa@mple.com		\x00
+normalize	https://example.com/aAb		\x01https://example.com/aAb
+normalize	https://exaAmple.com/login		\x01https://exaample.com/login
+normalize	https://example.com/x?page=aAb		\x01https://example.com/x?page=aAb
+open	exaAmple.com		\x01https://exaample.com/
+normalize	https://example.com/aBb		\x01https://example.com/aBb
+normalize	https://exaBmple.com/login		\x01https://exabmple.com/login
+normalize	https://example.com/x?page=aBb		\x01https://example.com/x?page=aBb
+open	exaBmple.com		\x01https://exabmple.com/
+normalize	https://example.com/aCb		\x01https://example.com/aCb
+normalize	https://exaCmple.com/login		\x01https://exacmple.com/login
+normalize	https://example.com/x?page=aCb		\x01https://example.com/x?page=aCb
+open	exaCmple.com		\x01https://exacmple.com/
+normalize	https://example.com/aDb		\x01https://example.com/aDb
+normalize	https://exaDmple.com/login		\x01https://exadmple.com/login
+normalize	https://example.com/x?page=aDb		\x01https://example.com/x?page=aDb
+open	exaDmple.com		\x01https://exadmple.com/
+normalize	https://example.com/aEb		\x01https://example.com/aEb
+normalize	https://exaEmple.com/login		\x01https://exaemple.com/login
+normalize	https://example.com/x?page=aEb		\x01https://example.com/x?page=aEb
+open	exaEmple.com		\x01https://exaemple.com/
+normalize	https://example.com/aFb		\x01https://example.com/aFb
+normalize	https://exaFmple.com/login		\x01https://exafmple.com/login
+normalize	https://example.com/x?page=aFb		\x01https://example.com/x?page=aFb
+open	exaFmple.com		\x01https://exafmple.com/
+normalize	https://example.com/aGb		\x01https://example.com/aGb
+normalize	https://exaGmple.com/login		\x01https://exagmple.com/login
+normalize	https://example.com/x?page=aGb		\x01https://example.com/x?page=aGb
+open	exaGmple.com		\x01https://exagmple.com/
+normalize	https://example.com/aHb		\x01https://example.com/aHb
+normalize	https://exaHmple.com/login		\x01https://exahmple.com/login
+normalize	https://example.com/x?page=aHb		\x01https://example.com/x?page=aHb
+open	exaHmple.com		\x01https://exahmple.com/
+normalize	https://example.com/aIb		\x01https://example.com/aIb
+normalize	https://exaImple.com/login		\x01https://exaimple.com/login
+normalize	https://example.com/x?page=aIb		\x01https://example.com/x?page=aIb
+open	exaImple.com		\x01https://exaimple.com/
+normalize	https://example.com/aJb		\x01https://example.com/aJb
+normalize	https://exaJmple.com/login		\x01https://exajmple.com/login
+normalize	https://example.com/x?page=aJb		\x01https://example.com/x?page=aJb
+open	exaJmple.com		\x01https://exajmple.com/
+normalize	https://example.com/aKb		\x01https://example.com/aKb
+normalize	https://exaKmple.com/login		\x01https://exakmple.com/login
+normalize	https://example.com/x?page=aKb		\x01https://example.com/x?page=aKb
+open	exaKmple.com		\x01https://exakmple.com/
+normalize	https://example.com/aLb		\x01https://example.com/aLb
+normalize	https://exaLmple.com/login		\x01https://exalmple.com/login
+normalize	https://example.com/x?page=aLb		\x01https://example.com/x?page=aLb
+open	exaLmple.com		\x01https://exalmple.com/
+normalize	https://example.com/aMb		\x01https://example.com/aMb
+normalize	https://exaMmple.com/login		\x01https://exammple.com/login
+normalize	https://example.com/x?page=aMb		\x01https://example.com/x?page=aMb
+open	exaMmple.com		\x01https://exammple.com/
+normalize	https://example.com/aNb		\x01https://example.com/aNb
+normalize	https://exaNmple.com/login		\x01https://exanmple.com/login
+normalize	https://example.com/x?page=aNb		\x01https://example.com/x?page=aNb
+open	exaNmple.com		\x01https://exanmple.com/
+normalize	https://example.com/aOb		\x01https://example.com/aOb
+normalize	https://exaOmple.com/login		\x01https://exaomple.com/login
+normalize	https://example.com/x?page=aOb		\x01https://example.com/x?page=aOb
+open	exaOmple.com		\x01https://exaomple.com/
+normalize	https://example.com/aPb		\x01https://example.com/aPb
+normalize	https://exaPmple.com/login		\x01https://exapmple.com/login
+normalize	https://example.com/x?page=aPb		\x01https://example.com/x?page=aPb
+open	exaPmple.com		\x01https://exapmple.com/
+normalize	https://example.com/aQb		\x01https://example.com/aQb
+normalize	https://exaQmple.com/login		\x01https://exaqmple.com/login
+normalize	https://example.com/x?page=aQb		\x01https://example.com/x?page=aQb
+open	exaQmple.com		\x01https://exaqmple.com/
+normalize	https://example.com/aRb		\x01https://example.com/aRb
+normalize	https://exaRmple.com/login		\x01https://exarmple.com/login
+normalize	https://example.com/x?page=aRb		\x01https://example.com/x?page=aRb
+open	exaRmple.com		\x01https://exarmple.com/
+normalize	https://example.com/aSb		\x01https://example.com/aSb
+normalize	https://exaSmple.com/login		\x01https://exasmple.com/login
+normalize	https://example.com/x?page=aSb		\x01https://example.com/x?page=aSb
+open	exaSmple.com		\x01https://exasmple.com/
+normalize	https://example.com/aTb		\x01https://example.com/aTb
+normalize	https://exaTmple.com/login		\x01https://exatmple.com/login
+normalize	https://example.com/x?page=aTb		\x01https://example.com/x?page=aTb
+open	exaTmple.com		\x01https://exatmple.com/
+normalize	https://example.com/aUb		\x01https://example.com/aUb
+normalize	https://exaUmple.com/login		\x01https://exaumple.com/login
+normalize	https://example.com/x?page=aUb		\x01https://example.com/x?page=aUb
+open	exaUmple.com		\x01https://exaumple.com/
+normalize	https://example.com/aVb		\x01https://example.com/aVb
+normalize	https://exaVmple.com/login		\x01https://exavmple.com/login
+normalize	https://example.com/x?page=aVb		\x01https://example.com/x?page=aVb
+open	exaVmple.com		\x01https://exavmple.com/
+normalize	https://example.com/aWb		\x01https://example.com/aWb
+normalize	https://exaWmple.com/login		\x01https://exawmple.com/login
+normalize	https://example.com/x?page=aWb		\x01https://example.com/x?page=aWb
+open	exaWmple.com		\x01https://exawmple.com/
+normalize	https://example.com/aXb		\x01https://example.com/aXb
+normalize	https://exaXmple.com/login		\x01https://exaxmple.com/login
+normalize	https://example.com/x?page=aXb		\x01https://example.com/x?page=aXb
+open	exaXmple.com		\x01https://exaxmple.com/
+normalize	https://example.com/aYb		\x01https://example.com/aYb
+normalize	https://exaYmple.com/login		\x01https://exaymple.com/login
+normalize	https://example.com/x?page=aYb		\x01https://example.com/x?page=aYb
+open	exaYmple.com		\x01https://exaymple.com/
+normalize	https://example.com/aZb		\x01https://example.com/aZb
+normalize	https://exaZmple.com/login		\x01https://exazmple.com/login
+normalize	https://example.com/x?page=aZb		\x01https://example.com/x?page=aZb
+open	exaZmple.com		\x01https://exazmple.com/
+normalize	https://example.com/a[b		\x01https://example.com/a[b
+normalize	https://exa[mple.com/login		\x00
+normalize	https://example.com/x?page=a[b		\x01https://example.com/x
+open	exa[mple.com		\x01https://exa[mple.com/
+normalize	https://example.com/a\\b		\x00
+normalize	https://exa\\mple.com/login		\x00
+normalize	https://example.com/x?page=a\\b		\x00
+open	exa\\mple.com		\x00
+normalize	https://example.com/a]b		\x01https://example.com/a]b
+normalize	https://exa]mple.com/login		\x00
+normalize	https://example.com/x?page=a]b		\x01https://example.com/x
+open	exa]mple.com		\x01https://exa]mple.com/
+normalize	https://example.com/a^b		\x00
+normalize	https://exa^mple.com/login		\x00
+normalize	https://example.com/x?page=a^b		\x01https://example.com/x
+open	exa^mple.com		\x00
+normalize	https://example.com/a_b		\x01https://example.com/a_b
+normalize	https://exa_mple.com/login		\x00
+normalize	https://example.com/x?page=a_b		\x01https://example.com/x?page=a_b
+open	exa_mple.com		\x00
+normalize	https://example.com/a`b		\x00
+normalize	https://exa`mple.com/login		\x00
+normalize	https://example.com/x?page=a`b		\x01https://example.com/x
+open	exa`mple.com		\x00
+normalize	https://example.com/aab		\x01https://example.com/aab
+normalize	https://exaample.com/login		\x01https://exaample.com/login
+normalize	https://example.com/x?page=aab		\x01https://example.com/x?page=aab
+open	exaample.com		\x01https://exaample.com/
+normalize	https://example.com/abb		\x01https://example.com/abb
+normalize	https://exabmple.com/login		\x01https://exabmple.com/login
+normalize	https://example.com/x?page=abb		\x01https://example.com/x?page=abb
+open	exabmple.com		\x01https://exabmple.com/
+normalize	https://example.com/acb		\x01https://example.com/acb
+normalize	https://exacmple.com/login		\x01https://exacmple.com/login
+normalize	https://example.com/x?page=acb		\x01https://example.com/x?page=acb
+open	exacmple.com		\x01https://exacmple.com/
+normalize	https://example.com/adb		\x01https://example.com/adb
+normalize	https://exadmple.com/login		\x01https://exadmple.com/login
+normalize	https://example.com/x?page=adb		\x01https://example.com/x?page=adb
+open	exadmple.com		\x01https://exadmple.com/
+normalize	https://example.com/aeb		\x01https://example.com/aeb
+normalize	https://exaemple.com/login		\x01https://exaemple.com/login
+normalize	https://example.com/x?page=aeb		\x01https://example.com/x?page=aeb
+open	exaemple.com		\x01https://exaemple.com/
+normalize	https://example.com/afb		\x01https://example.com/afb
+normalize	https://exafmple.com/login		\x01https://exafmple.com/login
+normalize	https://example.com/x?page=afb		\x01https://example.com/x?page=afb
+open	exafmple.com		\x01https://exafmple.com/
+normalize	https://example.com/agb		\x01https://example.com/agb
+normalize	https://exagmple.com/login		\x01https://exagmple.com/login
+normalize	https://example.com/x?page=agb		\x01https://example.com/x?page=agb
+open	exagmple.com		\x01https://exagmple.com/
+normalize	https://example.com/ahb		\x01https://example.com/ahb
+normalize	https://exahmple.com/login		\x01https://exahmple.com/login
+normalize	https://example.com/x?page=ahb		\x01https://example.com/x?page=ahb
+open	exahmple.com		\x01https://exahmple.com/
+normalize	https://example.com/aib		\x01https://example.com/aib
+normalize	https://exaimple.com/login		\x01https://exaimple.com/login
+normalize	https://example.com/x?page=aib		\x01https://example.com/x?page=aib
+open	exaimple.com		\x01https://exaimple.com/
+normalize	https://example.com/ajb		\x01https://example.com/ajb
+normalize	https://exajmple.com/login		\x01https://exajmple.com/login
+normalize	https://example.com/x?page=ajb		\x01https://example.com/x?page=ajb
+open	exajmple.com		\x01https://exajmple.com/
+normalize	https://example.com/akb		\x01https://example.com/akb
+normalize	https://exakmple.com/login		\x01https://exakmple.com/login
+normalize	https://example.com/x?page=akb		\x01https://example.com/x?page=akb
+open	exakmple.com		\x01https://exakmple.com/
+normalize	https://example.com/alb		\x01https://example.com/alb
+normalize	https://exalmple.com/login		\x01https://exalmple.com/login
+normalize	https://example.com/x?page=alb		\x01https://example.com/x?page=alb
+open	exalmple.com		\x01https://exalmple.com/
+normalize	https://example.com/amb		\x01https://example.com/amb
+normalize	https://exammple.com/login		\x01https://exammple.com/login
+normalize	https://example.com/x?page=amb		\x01https://example.com/x?page=amb
+open	exammple.com		\x01https://exammple.com/
+normalize	https://example.com/anb		\x01https://example.com/anb
+normalize	https://exanmple.com/login		\x01https://exanmple.com/login
+normalize	https://example.com/x?page=anb		\x01https://example.com/x?page=anb
+open	exanmple.com		\x01https://exanmple.com/
+normalize	https://example.com/aob		\x01https://example.com/aob
+normalize	https://exaomple.com/login		\x01https://exaomple.com/login
+normalize	https://example.com/x?page=aob		\x01https://example.com/x?page=aob
+open	exaomple.com		\x01https://exaomple.com/
+normalize	https://example.com/apb		\x01https://example.com/apb
+normalize	https://exapmple.com/login		\x01https://exapmple.com/login
+normalize	https://example.com/x?page=apb		\x01https://example.com/x?page=apb
+open	exapmple.com		\x01https://exapmple.com/
+normalize	https://example.com/aqb		\x01https://example.com/aqb
+normalize	https://exaqmple.com/login		\x01https://exaqmple.com/login
+normalize	https://example.com/x?page=aqb		\x01https://example.com/x?page=aqb
+open	exaqmple.com		\x01https://exaqmple.com/
+normalize	https://example.com/arb		\x01https://example.com/arb
+normalize	https://exarmple.com/login		\x01https://exarmple.com/login
+normalize	https://example.com/x?page=arb		\x01https://example.com/x?page=arb
+open	exarmple.com		\x01https://exarmple.com/
+normalize	https://example.com/asb		\x01https://example.com/asb
+normalize	https://exasmple.com/login		\x01https://exasmple.com/login
+normalize	https://example.com/x?page=asb		\x01https://example.com/x?page=asb
+open	exasmple.com		\x01https://exasmple.com/
+normalize	https://example.com/atb		\x01https://example.com/atb
+normalize	https://exatmple.com/login		\x01https://exatmple.com/login
+normalize	https://example.com/x?page=atb		\x01https://example.com/x?page=atb
+open	exatmple.com		\x01https://exatmple.com/
+normalize	https://example.com/aub		\x01https://example.com/aub
+normalize	https://exaumple.com/login		\x01https://exaumple.com/login
+normalize	https://example.com/x?page=aub		\x01https://example.com/x?page=aub
+open	exaumple.com		\x01https://exaumple.com/
+normalize	https://example.com/avb		\x01https://example.com/avb
+normalize	https://exavmple.com/login		\x01https://exavmple.com/login
+normalize	https://example.com/x?page=avb		\x01https://example.com/x?page=avb
+open	exavmple.com		\x01https://exavmple.com/
+normalize	https://example.com/awb		\x01https://example.com/awb
+normalize	https://exawmple.com/login		\x01https://exawmple.com/login
+normalize	https://example.com/x?page=awb		\x01https://example.com/x?page=awb
+open	exawmple.com		\x01https://exawmple.com/
+normalize	https://example.com/axb		\x01https://example.com/axb
+normalize	https://exaxmple.com/login		\x01https://exaxmple.com/login
+normalize	https://example.com/x?page=axb		\x01https://example.com/x?page=axb
+open	exaxmple.com		\x01https://exaxmple.com/
+normalize	https://example.com/ayb		\x01https://example.com/ayb
+normalize	https://exaymple.com/login		\x01https://exaymple.com/login
+normalize	https://example.com/x?page=ayb		\x01https://example.com/x?page=ayb
+open	exaymple.com		\x01https://exaymple.com/
+normalize	https://example.com/azb		\x01https://example.com/azb
+normalize	https://exazmple.com/login		\x01https://exazmple.com/login
+normalize	https://example.com/x?page=azb		\x01https://example.com/x?page=azb
+open	exazmple.com		\x01https://exazmple.com/
+normalize	https://example.com/a{b		\x00
+normalize	https://exa{mple.com/login		\x00
+normalize	https://example.com/x?page=a{b		\x01https://example.com/x
+open	exa{mple.com		\x00
+normalize	https://example.com/a|b		\x00
+normalize	https://exa|mple.com/login		\x00
+normalize	https://example.com/x?page=a|b		\x01https://example.com/x
+open	exa|mple.com		\x00
+normalize	https://example.com/a}b		\x00
+normalize	https://exa}mple.com/login		\x00
+normalize	https://example.com/x?page=a}b		\x01https://example.com/x
+open	exa}mple.com		\x00
+normalize	https://example.com/a~b		\x01https://example.com/a~b
+normalize	https://exa~mple.com/login		\x00
+normalize	https://example.com/x?page=a~b		\x01https://example.com/x
+open	exa~mple.com		\x00
+normalize	https://example.com/a\x7fb		\x00
+normalize	https://exa\x7fmple.com/login		\x00
+normalize	https://example.com/x?page=a\x7fb		\x00
+open	exa\x7fmple.com		\x00
+normalize	https://example.com/a\xc2\x80b		\x00
+normalize	https://exa\xc2\x80mple.com/login		\x00
+normalize	https://example.com/x?page=a\xc2\x80b		\x00
+open	exa\xc2\x80mple.com		\x00
+normalize	https://example.com/i.php?a=x1&A=Y&a&A&a=		\x01https://example.com/i.php?a=x1&A=Y
+normalize	https://example.com/i.php?act=x1&ACT=Y&act&ACT&act=		\x01https://example.com/i.php?act=x1&ACT=Y
+normalize	https://example.com/i.php?action=x1&ACTION=Y&action&ACTION&action=		\x01https://example.com/i.php?action=x1&ACTION=Y
+normalize	https://example.com/i.php?cmd=x1&CMD=Y&cmd&CMD&cmd=		\x01https://example.com/i.php?cmd=x1&CMD=Y
+normalize	https://example.com/i.php?controller=x1&CONTROLLER=Y&controller&CONTROLLER&controller=		\x01https://example.com/i.php?controller=x1&CONTROLLER=Y
+normalize	https://example.com/i.php?do=x1&DO=Y&do&DO&do=		\x01https://example.com/i.php?do=x1&DO=Y
+normalize	https://example.com/i.php?flow=x1&FLOW=Y&flow&FLOW&flow=		\x01https://example.com/i.php?flow=x1&FLOW=Y
+normalize	https://example.com/i.php?form=x1&FORM=Y&form&FORM&form=		\x01https://example.com/i.php?form=x1&FORM=Y
+normalize	https://example.com/i.php?m=x1&M=Y&m&M&m=		\x01https://example.com/i.php?m=x1&M=Y
+normalize	https://example.com/i.php?mode=x1&MODE=Y&mode&MODE&mode=		\x01https://example.com/i.php?mode=x1&MODE=Y
+normalize	https://example.com/i.php?module=x1&MODULE=Y&module&MODULE&module=		\x01https://example.com/i.php?module=x1&MODULE=Y
+normalize	https://example.com/i.php?op=x1&OP=Y&op&OP&op=		\x01https://example.com/i.php?op=x1&OP=Y
+normalize	https://example.com/i.php?option=x1&OPTION=Y&option&OPTION&option=		\x01https://example.com/i.php?option=x1&OPTION=Y
+normalize	https://example.com/i.php?p=x1&P=Y&p&P&p=		\x01https://example.com/i.php?p=x1&P=Y
+normalize	https://example.com/i.php?page=x1&PAGE=Y&page&PAGE&page=		\x01https://example.com/i.php?page=x1&PAGE=Y
+normalize	https://example.com/i.php?route=x1&ROUTE=Y&route&ROUTE&route=		\x01https://example.com/i.php?route=x1&ROUTE=Y
+normalize	https://example.com/i.php?screen=x1&SCREEN=Y&screen&SCREEN&screen=		\x01https://example.com/i.php?screen=x1&SCREEN=Y
+normalize	https://example.com/i.php?section=x1&SECTION=Y&section&SECTION&section=		\x01https://example.com/i.php?section=x1&SECTION=Y
+normalize	https://example.com/i.php?step=x1&STEP=Y&step&STEP&step=		\x01https://example.com/i.php?step=x1&STEP=Y
+normalize	https://example.com/i.php?tab=x1&TAB=Y&tab&TAB&tab=		\x01https://example.com/i.php?tab=x1&TAB=Y
+normalize	https://example.com/i.php?task=x1&TASK=Y&task&TASK&task=		\x01https://example.com/i.php?task=x1&TASK=Y
+normalize	https://example.com/i.php?type=x1&TYPE=Y&type&TYPE&type=		\x01https://example.com/i.php?type=x1&TYPE=Y
+normalize	https://example.com/i.php?view=x1&VIEW=Y&view&VIEW&view=		\x01https://example.com/i.php?view=x1&VIEW=Y
+normalize	https://example.com/i.php?account=x1&ACCOUNT=Y&account&ACCOUNT&account=		\x01https://example.com/i.php?account&ACCOUNT
+normalize	https://example.com/i.php?auth=x1&AUTH=Y&auth&AUTH&auth=		\x01https://example.com/i.php?auth&AUTH
+normalize	https://example.com/i.php?login=x1&LOGIN=Y&login&LOGIN&login=		\x01https://example.com/i.php?login&LOGIN
+normalize	https://example.com/i.php?logon=x1&LOGON=Y&logon&LOGON&logon=		\x01https://example.com/i.php?logon&LOGON
+normalize	https://example.com/i.php?signin=x1&SIGNIN=Y&signin&SIGNIN&signin=		\x01https://example.com/i.php?signin&SIGNIN
+normalize	https://example.com/i.php?sign_in=x1&SIGN_IN=Y&sign_in&SIGN_IN&sign_in=		\x01https://example.com/i.php?sign_in&SIGN_IN
+normalize	https://example.com/i.php?sign-in=x1&SIGN-IN=Y&sign-in&SIGN-IN&sign-in=		\x01https://example.com/i.php?sign-in&SIGN-IN
+normalize	https://example.com/i.php?token=x1&TOKEN=Y&token&TOKEN&token=		\x01https://example.com/i.php
+normalize	https://example.com/i.php?sid=x1&SID=Y&sid&SID&sid=		\x01https://example.com/i.php
+normalize	https://example.com/i.php?PHPSESSID=x1&PHPSESSID=Y&PHPSESSID&PHPSESSID&PHPSESSID=		\x01https://example.com/i.php
+normalize	https://example.com/i.php?utm_source=x1&UTM_SOURCE=Y&utm_source&UTM_SOURCE&utm_source=		\x01https://example.com/i.php
+normalize	https://example.com/i.php?utm_medium=x1&UTM_MEDIUM=Y&utm_medium&UTM_MEDIUM&utm_medium=		\x01https://example.com/i.php
+normalize	https://example.com/i.php?fbclid=x1&FBCLID=Y&fbclid&FBCLID&fbclid=		\x01https://example.com/i.php
+normalize	https://example.com/i.php?gclid=x1&GCLID=Y&gclid&GCLID&gclid=		\x01https://example.com/i.php
+normalize	https://example.com/i.php?next=x1&NEXT=Y&next&NEXT&next=		\x01https://example.com/i.php
+normalize	https://example.com/i.php?return_to=x1&RETURN_TO=Y&return_to&RETURN_TO&return_to=		\x01https://example.com/i.php
+normalize	https://example.com/i.php?email=x1&EMAIL=Y&email&EMAIL&email=		\x01https://example.com/i.php
+normalize	https://example.com/i.php?code=x1&CODE=Y&code&CODE&code=		\x01https://example.com/i.php
+normalize	https://example.com/i.php?state=x1&STATE=Y&state&STATE&state=		\x01https://example.com/i.php
+normalize	https://example.com/i.php?ac=x1&AC=Y&ac&AC&ac=		\x01https://example.com/i.php
+normalize	https://example.com/i.php?actions=x1&ACTIONS=Y&actions&ACTIONS&actions=		\x01https://example.com/i.php
+normalize	https://example.com/i.php?=x1&=Y&&&=		\x01https://example.com/i.php
+normalize	https://example.com/i.php?id=x1&ID=Y&id&ID&id=		\x01https://example.com/i.php
+normalize	https://example.com/i.php?%61ction=x1&%61CTION=Y&%61ction&%61CTION&%61ction=		\x01https://example.com/i.php
+normalize	https://example.com/i.php?action =x1&ACTION =Y&action &ACTION &action =		\x00
+normalize	https://example.com/i.php?\xc5\xbftep=x1&\xc5\xbfTEP=Y&\xc5\xbftep&\xc5\xbfTEP&\xc5\xbftep=		\x00
+normalize	https://example.com/i.php?tas\xe2\x84\xaa=x1&TAS\xe2\x84\xaa=Y&tas\xe2\x84\xaa&TAS\xe2\x84\xaa&tas\xe2\x84\xaa=		\x00
+normalize	https://example.com/?	example.com	\x00
+normalize	https://example.com?	example.com	\x00
+normalize	example.com#x?	example.com	\x00
+normalize	https://example.com/??	example.com	\x00
+normalize	https://example.com??	example.com	\x00
+normalize	example.com#x??	example.com	\x00
+normalize	https://example.com/?&	example.com	\x00
+normalize	https://example.com?&	example.com	\x00
+normalize	example.com#x?&	example.com	\x00
+normalize	https://example.com/?&&	example.com	\x00
+normalize	https://example.com?&&	example.com	\x00
+normalize	example.com#x?&&	example.com	\x00
+normalize	https://example.com/?=	example.com	\x00
+normalize	https://example.com?=	example.com	\x00
+normalize	example.com#x?=	example.com	\x00
+normalize	https://example.com/?==	example.com	\x00
+normalize	https://example.com?==	example.com	\x00
+normalize	example.com#x?==	example.com	\x00
+normalize	https://example.com/?=a	example.com	\x00
+normalize	https://example.com?=a	example.com	\x00
+normalize	example.com#x?=a	example.com	\x00
+normalize	https://example.com/?a=	example.com	\x00
+normalize	https://example.com?a=	example.com	\x00
+normalize	example.com#x?a=	example.com	\x00
+normalize	https://example.com/?a==	example.com	\x00
+normalize	https://example.com?a==	example.com	\x00
+normalize	example.com#x?a==	example.com	\x00
+normalize	https://example.com/?a=b=c	example.com	\x00
+normalize	https://example.com?a=b=c	example.com	\x00
+normalize	example.com#x?a=b=c	example.com	\x00
+normalize	https://example.com/?a=b&&login&	example.com	\x01https://example.com/?a=b&login
+normalize	https://example.com?a=b&&login&	example.com	\x01https://example.com/?a=b&login
+normalize	example.com#x?a=b&&login&	example.com	\x00
+normalize	https://example.com/?&a=b	example.com	\x01https://example.com/?a=b
+normalize	https://example.com?&a=b	example.com	\x01https://example.com/?a=b
+normalize	example.com#x?&a=b	example.com	\x00
+normalize	https://example.com/??a=b	example.com	\x00
+normalize	https://example.com??a=b	example.com	\x00
+normalize	example.com#x??a=b	example.com	\x00
+normalize	https://example.com/?a=b?c	example.com	\x00
+normalize	https://example.com?a=b?c	example.com	\x00
+normalize	example.com#x?a=b?c	example.com	\x00
+normalize	https://example.com/?a=b&a=c	example.com	\x01https://example.com/?a=b&a=c
+normalize	https://example.com?a=b&a=c	example.com	\x01https://example.com/?a=b&a=c
+normalize	example.com#x?a=b&a=c	example.com	\x00
+normalize	https://example.com/?login=	example.com	\x00
+normalize	https://example.com?login=	example.com	\x00
+normalize	example.com#x?login=	example.com	\x00
+normalize	https://example.com/?login=1	example.com	\x00
+normalize	https://example.com?login=1	example.com	\x00
+normalize	example.com#x?login=1	example.com	\x00
+normalize	https://example.com/?a=b;m=c	example.com	\x00
+normalize	https://example.com?a=b;m=c	example.com	\x00
+normalize	example.com#x?a=b;m=c	example.com	\x00
+normalize	https://example.com/?a=b/../c	example.com	\x01https://example.com/?a=b/../c
+normalize	https://example.com?a=b/../c	example.com	\x01https://example.com/?a=b/../c
+normalize	example.com#x?a=b/../c	example.com	\x00
+normalize	https://example.com/?a=%20	example.com	\x00
+normalize	https://example.com?a=%20	example.com	\x00
+normalize	example.com#x?a=%20	example.com	\x00
+normalize	https://example.com/?a=b#	example.com	\x01https://example.com/?a=b
+normalize	https://example.com?a=b#	example.com	\x01https://example.com/?a=b
+normalize	example.com#x?a=b#	example.com	\x00
+normalize	https://example.com/?a=b#&m=c	example.com	\x01https://example.com/?a=b
+normalize	https://example.com?a=b#&m=c	example.com	\x01https://example.com/?a=b
+normalize	example.com#x?a=b#&m=c	example.com	\x00
+normalize	https://example.com/?login#login	example.com	\x01https://example.com/?login
+normalize	https://example.com?login#login	example.com	\x01https://example.com/?login
+normalize	example.com#x?login#login	example.com	\x00
+normalize	https://example.com/?#?a=b	example.com	\x00
+normalize	https://example.com?#?a=b	example.com	\x00
+normalize	example.com#x?#?a=b	example.com	\x00
+normalize	https://example.com/?sid=1&a=b&token=2&login&x	example.com	\x01https://example.com/?a=b&login
+normalize	https://example.com?sid=1&a=b&token=2&login&x	example.com	\x01https://example.com/?a=b&login
+normalize	example.com#x?sid=1&a=b&token=2&login&x	example.com	\x00
+normalize	https://example.com/?a=x	example.com	\x01https://example.com/?a=x
+normalize	https://example.com/?a=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	example.com	\x01https://example.com/?a=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+normalize	https://example.com/?a=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	example.com	\x01https://example.com/?a=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+normalize	https://example.com/?a=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	example.com	\x00
+normalize	https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa		\x01https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+normalize	  https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\xe3\x80\x80		\x01https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+open	example.com	https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	\x01https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+normalize	https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa		\x01https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+normalize	  https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\xe3\x80\x80		\x01https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+open	example.com	https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	\x01https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+normalize	https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa		\x00
+normalize	  https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\xe3\x80\x80		\x00
+open	example.com	https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	\x01https://example.com/
+normalize	https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa		\x00
+normalize	  https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\xe3\x80\x80		\x00
+open	example.com	https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	\x01https://example.com/
+normalize	https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x		\x01https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x
+normalize	https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa./x		\x01https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x
+open	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa		\x00
+of_proposal	https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	\x01https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x
+normalize	https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x		\x01https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x
+normalize	https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa./x		\x01https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x
+open	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa		\x01https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/
+of_proposal	https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	\x01https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x
+normalize	https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x		\x01https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x
+normalize	https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa./x		\x01https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x
+open	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa		\x01https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/
+of_proposal	https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	\x01https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x
+normalize	https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x		\x00
+normalize	https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa./x		\x00
+open	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa		\x00
+of_proposal	https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa			\x00
+normalize	https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x		\x00
+normalize	https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa./x		\x00
+open	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa		\x00
+of_proposal	https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa			\x00
+normalize	https://a@b@example.com/x	example.com	\x01https://example.com/x
+normalize	https://a@b@example.com/x	[::1]	\x01https://example.com/x
+normalize	https://a@b@example.com/x		\x01https://example.com/x
+open	example.com	https://a@b@example.com/x	\x01https://example.com/x
+normalize	https://@example.com/x	example.com	\x01https://example.com/x
+normalize	https://@example.com/x	[::1]	\x01https://example.com/x
+normalize	https://@example.com/x		\x01https://example.com/x
+open	example.com	https://@example.com/x	\x01https://example.com/x
+normalize	https://a:b:c@example.com:81/x	example.com	\x01https://example.com:81/x
+normalize	https://a:b:c@example.com:81/x	[::1]	\x01https://example.com:81/x
+normalize	https://a:b:c@example.com:81/x		\x01https://example.com:81/x
+open	example.com	https://a:b:c@example.com:81/x	\x01https://example.com:81/x
+normalize	https://example.com@/x	example.com	\x00
+normalize	https://example.com@/x	[::1]	\x00
+normalize	https://example.com@/x		\x00
+open	example.com	https://example.com@/x	\x01https://example.com/
+normalize	https://a/b@example.com/x	example.com	\x01https://a/b@example.com/x
+normalize	https://a/b@example.com/x	[::1]	\x01https://a/b@example.com/x
+normalize	https://a/b@example.com/x		\x01https://a/b@example.com/x
+open	example.com	https://a/b@example.com/x	\x01https://a/b@example.com/x
+normalize	https://a?b@example.com/x	example.com	\x01https://a/
+normalize	https://a?b@example.com/x	[::1]	\x01https://a/
+normalize	https://a?b@example.com/x		\x01https://a/
+open	example.com	https://a?b@example.com/x	\x01https://a/
+normalize	https://[::1]@example.com/x	example.com	\x01https://example.com/x
+normalize	https://[::1]@example.com/x	[::1]	\x01https://example.com/x
+normalize	https://[::1]@example.com/x		\x01https://example.com/x
+open	example.com	https://[::1]@example.com/x	\x01https://example.com/x
+normalize	https://a@[::1]:1/x	example.com	\x01https://[::1]:1/x
+normalize	https://a@[::1]:1/x	[::1]	\x01https://[::1]:1/x
+normalize	https://a@[::1]:1/x		\x01https://[::1]:1/x
+open	example.com	https://a@[::1]:1/x	\x01https://[::1]:1/x
+normalize	jo@example.com/x	example.com	\x01https://example.com/x
+normalize	jo@example.com/x	[::1]	\x01https://example.com/x
+normalize	jo@example.com/x		\x01https://example.com/x
+open	example.com	jo@example.com/x	\x01https://example.com/x
+normalize	jo:pw@example.com/x	example.com	\x01https://example.com/x
+normalize	jo:pw@example.com/x	[::1]	\x01https://example.com/x
+normalize	jo:pw@example.com/x		\x01https://example.com/x
+open	example.com	jo:pw@example.com/x	\x01https://example.com/x
+normalize	https:example.com/x	example.com	\x00
+normalize	https:example.com/x	[::1]	\x00
+normalize	https:example.com/x		\x00
+open	example.com	https:example.com/x	\x01https://example.com/
+normalize	https:/example.com/x	example.com	\x00
+normalize	https:/example.com/x	[::1]	\x00
+normalize	https:/example.com/x		\x00
+open	example.com	https:/example.com/x	\x01https://example.com/
+normalize	https:////example.com/x	example.com	\x00
+normalize	https:////example.com/x	[::1]	\x00
+normalize	https:////example.com/x		\x00
+open	example.com	https:////example.com/x	\x01https://example.com/
+normalize	://example.com/x	example.com	\x00
+normalize	://example.com/x	[::1]	\x00
+normalize	://example.com/x		\x00
+open	example.com	://example.com/x	\x01https://example.com/
+normalize	https://https://example.com/x	example.com	\x00
+normalize	https://https://example.com/x	[::1]	\x00
+normalize	https://https://example.com/x		\x00
+open	example.com	https://https://example.com/x	\x01https://example.com/
+normalize	a?://example.com/x	example.com	\x00
+normalize	a?://example.com/x	[::1]	\x00
+normalize	a?://example.com/x		\x00
+open	example.com	a?://example.com/x	\x01https://example.com/
+normalize	a.b?u=https://example.com	example.com	\x01https://a.b/
+normalize	a.b?u=https://example.com	[::1]	\x01https://a.b/
+normalize	a.b?u=https://example.com		\x01https://a.b/
+open	example.com	a.b?u=https://example.com	\x01https://a.b/
+normalize	http s://example.com	example.com	\x00
+normalize	http s://example.com	[::1]	\x00
+normalize	http s://example.com		\x00
+open	example.com	http s://example.com	\x01https://example.com/
+normalize	HTTP://EXAMPLE.COM/A?ACTION=B	example.com	\x01http://example.com/A?ACTION=B
+normalize	HTTP://EXAMPLE.COM/A?ACTION=B	[::1]	\x01http://example.com/A?ACTION=B
+normalize	HTTP://EXAMPLE.COM/A?ACTION=B		\x01http://example.com/A?ACTION=B
+open	example.com	HTTP://EXAMPLE.COM/A?ACTION=B	\x01http://example.com/A?ACTION=B
+normalize	https://example.com/%2e%2e/%zz	example.com	\x01https://example.com/%2e%2e/%zz
+normalize	https://example.com/%2e%2e/%zz	[::1]	\x01https://example.com/%2e%2e/%zz
+normalize	https://example.com/%2e%2e/%zz		\x01https://example.com/%2e%2e/%zz
+open	example.com	https://example.com/%2e%2e/%zz	\x01https://example.com/%2e%2e/%zz
+normalize	https://example.com/x;jsessionid=1?a=b	example.com	\x01https://example.com/x;jsessionid=1?a=b
+normalize	https://example.com/x;jsessionid=1?a=b	[::1]	\x01https://example.com/x;jsessionid=1?a=b
+normalize	https://example.com/x;jsessionid=1?a=b		\x01https://example.com/x;jsessionid=1?a=b
+open	example.com	https://example.com/x;jsessionid=1?a=b	\x01https://example.com/x;jsessionid=1?a=b
+normalize	https://example.com/a//b/../c	example.com	\x01https://example.com/a//b/../c
+normalize	https://example.com/a//b/../c	[::1]	\x01https://example.com/a//b/../c
+normalize	https://example.com/a//b/../c		\x01https://example.com/a//b/../c
+open	example.com	https://example.com/a//b/../c	\x01https://example.com/a//b/../c
+normalize	https://[::1]:443/	example.com	\x01https://[::1]/
+normalize	https://[::1]:443/	[::1]	\x00
+normalize	https://[::1]:443/		\x01https://[::1]/
+open	example.com	https://[::1]:443/	\x01https://[::1]/
+normalize	[::1]	example.com	\x01https://[::1]/
+normalize	[::1]	[::1]	\x00
+normalize	[::1]		\x01https://[::1]/
+open	example.com	[::1]	\x01https://[::1]/
+normalize	[::1]/x	example.com	\x01https://[::1]/x
+normalize	[::1]/x	[::1]	\x01https://[::1]/x
+normalize	[::1]/x		\x01https://[::1]/x
+open	example.com	[::1]/x	\x01https://[::1]/x
+normalize	1::2:80/x	example.com	\x00
+normalize	1::2:80/x	[::1]	\x00
+normalize	1::2:80/x		\x00
+open	example.com	1::2:80/x	\x01https://example.com/
+normalize	https://1::2:80/x	example.com	\x01https://1::2:80/x
+normalize	https://1::2:80/x	[::1]	\x01https://1::2:80/x
+normalize	https://1::2:80/x		\x01https://1::2:80/x
+open	example.com	https://1::2:80/x	\x01https://1::2:80/x
+normalize	https://::1/x	example.com	\x00
+normalize	https://::1/x	[::1]	\x00
+normalize	https://::1/x		\x00
+open	example.com	https://::1/x	\x01https://example.com/
+normalize	HTTPS\xc5\xbf://a.com/x	example.com	\x00
+normalize	HTTPS\xc5\xbf://a.com/x	[::1]	\x00
+normalize	HTTPS\xc5\xbf://a.com/x		\x00
+open	example.com	HTTPS\xc5\xbf://a.com/x	\x01https://example.com/
+of_proposal	https://accounts.example.com/x	example.com	example.com	example.com	\x01https://accounts.example.com/x
+of_proposal	https://example.com/x	www.example.com	example.com	example.com	\x01https://example.com/x
+of_proposal	https://example.com/	example.com	example.com	example.com	\x00
+of_proposal	https://www.example.com/	example.com	example.com	example.com	\x01https://www.example.com/
+of_proposal	https://a.co.uk/x	b.co.uk	b.co.uk	a.co.uk	\x00
+of_proposal	https://x.a.co.uk/x	y.a.co.uk	a.co.uk	a.co.uk	\x01https://x.a.co.uk/x
+of_proposal	https://co.uk/x	co.uk	co.uk	co.uk	\x01https://co.uk/x
+of_proposal	https://a.github.io/x	b.github.io	b.github.io	a.github.io	\x00
+of_proposal	https://b.a.github.io/x	a.github.io	a.github.io	a.github.io	\x01https://b.a.github.io/x
+of_proposal	https://evil.com/x	example.com	example.com	evil.com	\x00
+of_proposal	https://192.168.1.10/x	10.0.1.10	10.0.1.10	192.168.1.10	\x00
+of_proposal	http://192.168.1.10/	192.168.1.10	192.168.1.10	192.168.1.10	\x01http://192.168.1.10/
+of_proposal	https://[::1]/x	::1	::1	::1	\x01https://[::1]/x
+of_proposal	https://[0:0::1]/x	[::1]	::1	::1	\x01https://[0:0::1]/x
+of_proposal	https://[::ffff:1.2.3.4]/x	[::ffff:102:304]	::ffff:1.2.3.4	::ffff:1.2.3.4	\x01https://[::ffff:1.2.3.4]/x
+of_proposal	http://localhost:1/x	localhost	localhost	localhost	\x01http://localhost:1/x
+of_proposal		example.com	example.com		\x00
+of_proposal	https://example.com/x			example.com	\x00
+of_proposal	https://example.com/x	My bank		example.com	\x00
+of_proposal	nonsense	example.com	example.com		\x00
+of_proposal	https://example.com/x?token=1&action=login#f	Example.com.	example.com	example.com	\x01https://example.com/x?action=login
+normalize	\xff	example.com	-
+normalize	https://example.com/x	\xff	-
+open	\xff	https://example.com/x	-
+open	example.com	\xff	-
+of_proposal	\xff	example.com	example.com	example.com	-
+of_proposal	https://example.com/x	\xff	example.com	example.com	-
+of_proposal	https://example.com/x	example.com	\xff	example.com	-
+of_proposal	https://example.com/x	example.com	example.com	\xff	-
+normalize	https://example.com/\xc3	example.com	-
+normalize	https://example.com/x	https://example.com/\xc3	-
+open	https://example.com/\xc3	https://example.com/x	-
+open	example.com	https://example.com/\xc3	-
+of_proposal	https://example.com/\xc3	example.com	example.com	example.com	-
+of_proposal	https://example.com/x	https://example.com/\xc3	example.com	example.com	-
+of_proposal	https://example.com/x	example.com	https://example.com/\xc3	example.com	-
+of_proposal	https://example.com/x	example.com	example.com	https://example.com/\xc3	-
+normalize	\xed\xa0\x80	example.com	-
+normalize	https://example.com/x	\xed\xa0\x80	-
+open	\xed\xa0\x80	https://example.com/x	-
+open	example.com	\xed\xa0\x80	-
+of_proposal	\xed\xa0\x80	example.com	example.com	example.com	-
+of_proposal	https://example.com/x	\xed\xa0\x80	example.com	example.com	-
+of_proposal	https://example.com/x	example.com	\xed\xa0\x80	example.com	-
+of_proposal	https://example.com/x	example.com	example.com	\xed\xa0\x80	-
+normalize	\xc0\xaf	example.com	-
+normalize	https://example.com/x	\xc0\xaf	-
+open	\xc0\xaf	https://example.com/x	-
+open	example.com	\xc0\xaf	-
+of_proposal	\xc0\xaf	example.com	example.com	example.com	-
+of_proposal	https://example.com/x	\xc0\xaf	example.com	example.com	-
+of_proposal	https://example.com/x	example.com	\xc0\xaf	example.com	-
+of_proposal	https://example.com/x	example.com	example.com	\xc0\xaf	-
+normalize	\xf4\x90\x80\x80	example.com	-
+normalize	https://example.com/x	\xf4\x90\x80\x80	-
+open	\xf4\x90\x80\x80	https://example.com/x	-
+open	example.com	\xf4\x90\x80\x80	-
+of_proposal	\xf4\x90\x80\x80	example.com	example.com	example.com	-
+of_proposal	https://example.com/x	\xf4\x90\x80\x80	example.com	example.com	-
+of_proposal	https://example.com/x	example.com	\xf4\x90\x80\x80	example.com	-
+of_proposal	https://example.com/x	example.com	example.com	\xf4\x90\x80\x80	-
+normalize	\x00https:/jo@41.105.222.75/|b?do=-X.Z_\r\n	41.105.222.75	\x00
+normalize	https://144.186.149:80a/?sign_	1	\x00
+open	login.eu.example.com	login.eu.example.com?sign-in&sid=-&do	\x01https://login.eu.example.com/?sign-in
+normalize	//github.io/a@b:1	github.io	\x00
+normalize	https://[1.2.3.4::]	www.[1.2.3.4::]	\x00
+normalize	http://aAAAaaaaaAaAaAAaAaaAaAaaaaAaaaAAaAAaAaAAaaaaAaaaaaaaaaaaAaaAaaA.aaaaAAAaaaaaaaaAaaAaaAaAaAaaaaaAAaaaaaaaaaaaaaaaAaaAaaAaaaaaAaa.aAaAaaaaAaAaaAaaaaAaaaaaaaaaaaaAaaAaAaaaaaAAAaAaaaaAaaAAaaaaaAa.AaAAAAAAAaaaAAaaAAAaaAaaAaaaAAAaaaaaaaAaAaaaAaaAaaa::?state&next=c9cXZ9c/	D:A38:F0:B2::eE2d:3F5D	\x00
+normalize	xN--mnchEn-3ya.DE?stAte=0-.9-a_Z&tab=1_090/Z-	xn--bcher\xdd-kva.a1.internal.	-
+open	[1:1.2.3.4::5]	https://[1:1.2.3.4::5]?auth=/1YY-ZZY01-//-c/0./00Z.-XYa10ZX	\x01https://[1:1.2.3.4::5]/
+normalize	https://xN--bchEr-KvA.examplE.dE./caf\xc3\xa9?StEp=abZ0X9X0.a.-1-_-9bXb9bX/bYY9bZ_a0c-c-_0a/9ca1_Z9./a.1/Z9.XX.&token=&tOkEn=-91c9.b1_YZXcZ_/-X0-/aaYXc0YbZX0.&Login=#top	xN--bchEr-\xfeKvA.examplE.dE.	-
+normalize	me.github.io:80a/users/sign_in?act=1_Z0a_c-Z0ca_9b0_1aY/c.c99cYa_ZY/&act#top	xn--bcher-kva.a1.com.br	\x00
+of_proposal	accounts.example.com/x;sid=1	Cb83:f:b::4Fa:226.240.30.99	cb83:f:b::4fa:e2f0:1e63	example.com	\x00
+normalize	https://login.eu.example.de/e!Wynr?next=1bX1Y&sign_in=cY/9ZcX/._9/9Y_0X/-/.Y_YXaa.bZXY1	login.eu.example.de	\x01https://login.eu.example.de/e!Wynr
+open	b:f:E:E:0Ce9::	https//accounts.a1.git`ub.io/caf\xc3\xa9?	\x01https://b:f:e:e:0ce9::/
+open	xn--bcher-kva.example.de	https://xn--bcher-kva.example.de:00000/=&h\\/L?a=/ac9.0/a&OP=-&login&secTion&SEcTion===%?ab*=#a#b	\x01https://xn--bcher-kva.example.de/
+of_proposal	https://14:2B:1E0:5ba7:E:e92E:A7ee/login	example.com...	example.com		\x00
+open	www.example.co.uk	https://:@example.co.uk/a@b:1?signin=/b-/9X.a9Z11_0X/b09/aY/-Y/00-99X	\x01https://example.co.uk/a@b:1
+of_proposal	\xe2\x80\x8a[@uk/x;sid=1?form=_1/9.ZX9-a-001b-./X-a1.0._/YcY///b_0ba.90.XaZ_Yba-Y_XZ-/0-b.&token&token=a+~*@~a@==+cc%c*a:?@cba!c~:*%*+%a?:cbc!+ca*!c=a*=b+a=~:b%c:=\xe3\x80\x80	uk	uk		\x00
+normalize	http://[bF5c:c40:9A:8DC::3c55]:0443	www.[bF5c:c40:9A:8DC::3c55]	\x01http://[bf5c:c40:9a:8dc::3c55]:443/
+normalize	[9:9Fb:217D:7D5:19:35c:A115:CA].	www.[9:9Fb:217D:7D5:19:35c:A115:CA].	\x00
+of_proposal		E\x1f5\xf4\x8f\xbf\xbf!Z\xf0\x9f\x98\x80\xf0\x9d\x84\x9e\xf0\x9f\x98\x80\x1f\x1f\xe2\x80\x8d~M(g\xc3\x9fi			\x00
+normalize	https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa./giS&PB	\xe2\x80\x8b www.aaaaaaaaaaaaaaaaaaaaaaa!aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..	\x00
+open	a1.com.br		\x01https://a1.com.br/
+normalize	me.github.io/q7I/^##a#b	me.github.io	\x00
+normalize	://jo@1:2:3:$:5:6:7:1.2.3.4]?sIgn-In=XaccYcX1Y1YX_./XXc.aZ-.11_cXY1c&sIgNiN&login=/9ZZ1bY/&fbclid=&email	com	\x00
+normalize	https://login.eu.a1.github.io#top	example.com00	\x01https://login.eu.a1.github.io/
+normalize	e}\xf0\x9d\x84\x9e\xed\x95\x9c\xd0\x96\xe6\x97\xa5i\xf0\x9f\x98\x80M\xd0\x96!\xc3\x9fyq\n{YDtkgL\'\xd0\x96\n\xf0\x9f\x98\x80w\xf4\x8f\xbf\xbfF\xe6\x97\xa5	341.180.0231.09	\x00
+normalize	https://login.eu.example.de/	www.login.eu.example.de	\x01https://login.eu.example.de/
+open	example.co.uk	https://:@example.com%00/?signin&op=X/09X90.bX1c/bX_.aYa9Y//XZ-Z./._	\x01https://example.co.uk/
+of_proposal	\xc2\x84https://]/a|b\xe2\x80\xaf	www.]			\x00
+normalize	\thttps://logIn.Eu.a1.c	www.logIn.Eu.a1.co.Uk	\x01https://login.eu.a1.c/
+of_proposal	http://[3fEb:AeA:1eEA:eF9:97:7:e]/	[3fEb:AeA:1eEA:eF9:97:7:e]			\x00
+open	www.xN--bChEr-KVa.My-bAnk.Com	http://xN--bChEr-KVa.My-bAnk.Com:65536/a@b:1?module=_.Z10_X9a.XYY_/9YZ9c-/9Ya1--.Z1-a&foRM=+	\x01https://www.xn--bcher-kva.my-bank.com/
+open	WwW.examplE.cO.Uk	javascript:WwW.examplE.cO.Uk:\xd9\xa3/`?I-ym#top	\x01https://www.example.co.uk/
+normalize	example..com/index.php	www.example..com	\x00
+normalize	::1]/{x\xc7}?tye&tas\xe2\x84\xaa&controller&step=a&actions=~ac!:+@a?*a@?!*=@	xn--bcher-kva.example.de	-
+normalize	\xe3\x80\x80http://Xn--Bcher-KVa.my-bank.com/caf\xc3\xa9?sign-in=bX_X90c99009YYb9/Z/c_1XYY--Y0Z_b1&tYpe=/Zb990Z/c_a09X.ZY._cbZX-/-101Ybb&ne	\xe2\x80\xafwww.Xn--Bcher-KVa.my-bank.com.	\x00
+normalize	https://a@b@accoUNts.a1.internaL/a@b:1?cmd=	www.accoUNts.a1.internaL	\x01https://accounts.a1.internal/a@b:1
+open	k\rf\"rd	https://a1.com/caf\xc3\xa9?state=-/aa_.--&logon=&Id=//-/c._1&email&%61ction=/ca-Z__c9X_-c_XXZaZbc-/-YXZ-/Y9.	\x00
+open	a%2ecom		\x00
+of_proposal	https://Xn--bchEr-Kva.exAmpLe.coM:<080/x;sd=1#top	\xe2\x80\xafb6:d52d:4F:94:fE:cf7:0FD:59Af:0.			\x00
+open	8E9::c:00F:72F2:80aE:4D:F8CC:57.297.215.220	https://8E9::c:00F:72F2:80aE:4D:F8CC:57.297.215.220/[:EU`J?RoUte&iD	\x01https://8e9::c:00f:72f2:80ae:4d:f8cc:57.297.215.220/
+normalize	https://107.22.90.202/a\"b	D9:86E1:B025::91Ce	\x00
+of_proposal	http://[bd:7CFc:Dc:e:68EB:d:7:D]#?	www.[bd:7CFc:Dc:e:68EB:d:7:D]		bd:7cfc:dc:e:68eb:d:7:d	\x00
+open	www.a1.co.uk		\x01https://www.a1.co.uk/
+of_proposal	accounts.my-bank.xn--p1ai/x;sid=1?	accounts.my-bank.xn--p1ai	my-bank.xn--p1ai	my-bank.xn--p1ai	\x01https://accounts.my-bank.xn--p1ai/x;sid=1
+normalize	https://a@b@[1:2:3:4:5:6:7:1.2.3.4]/caf\xc3\xa9?code&token=.Z0-1	www.[1:2:3:4:5:6:7:1.2.3.4]	\x00
+normalize	https://:@example.com/{x}?siGNin&Ac=/-Z19/b.1-YaZac/Za/1b/1bb_bX9ac&flow=%+aaba*b+:bc!%++%!@a::?+:!+%%:~@c:c=+%@@@+!%*?:==!?!:a*ab?b*	example.com	\x00
+open	xn--bcher-kva.my-bank.co.uk.		\x01https://xn--bcher-kva.my-bank.co.uk/
+normalize	http://my-bank.de:80:80/../..?p=@!~~~?:@%%!c:bbbb@?~?!*c=:bbb*~:+&login=Y&signin=XYbc-b.YbZX9Z-X-_c-_a_Y_bac-Z_..c&acTions=b~b!=!*@@:=@c?a~a?c%%??*a+*!!?bc	\xd5n\xfe\x0b\xc5\x1d\xa9\x80\xe3\x08\xd4p\xe5>l\xd3C\xa7D-	-
+open	www.[dCF:2C8C:E:dc:7FC:b:9]	https://[dCF:2C8C:E:dc:7FC:b:9]//x?	\x01https://www.[dcf:2c8c:e:dc:7fc:b:9]/
+of_proposal	http://9.126.58.244.77.151/a@b:1?	www.9.126.58.244.77.151	77.151	77.151	\x01http://9.126.58.244.77.151/a@b:1
+of_proposal	http://aAaaaAaaAaAaaaAAaaAaAaaaaaaAaaAAaAAaAaaaAaaaaAaaaaaaaAaaaAAaaAA.aaaaaaaaAaaAaaaAaaaaaAaaAaaAAaAAaaAAaaaAaaaAaAaaAAaaaaaaaAaAaaa.AaAaaAAaaaAaaaaaaAaaaaaaaaaaaaaaaaaaaaAAaaaAAaAAAaaAaAaaaaaAaaa.aAaaaAaaaaaaAaaAaaAaaAaaaaAaAaaAAAaAaaaaAaaaaaAaaAAaaaaaaaaaaaa./a\"b#??do	aAaaaAaaAaAaaaAAaaAaAaaaaaaAaaAAaAAaAaaaAaaaaAaaaaaaaAaaaAAaaAA.aaaaaaaaAaaAaaaAaaaaaAaaAaaAAaAAaaAAaaaAaaaAaAaaAAaaaaaaaAaAaaa.AaAaaAAaaaAaaaaaaAaaaaaaaaaaaaaaaaaaaaAAaaaAAaAAAaaAaAaaaaaAaaa.aAaaaAaaaaaaAaaAaaAaaAaaaaAaAaaAAAaAaaaaAaaaaaAaaAAaaaaaaaaaaaa.			\x00
+open		https://github.io/users/sign_in?state=&controller	\x01https://github.io/users/sign_in
+normalize	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa//x?	www.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaAaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	\x01https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa//x
+normalize	a\x1f!f(\xc3\xa9\xe6\x97\xa56\xf0\x9d\x84\x9eE(89ezs_\"I\t\xf0\x9f\x94\x91\xf0\x9f\x98\x80O\xf4\x8f\xbf\xbfmh`-WWR&8\xcc\x81S	6E:c29:F:CbCE:b9:1:E28	\x00
+normalize	https://\xfclOg	www.lOgin.eu.mY-BAnk.com.BR	-
+of_proposal	https://https://login.eu.example.internal/index.php?uTm_mEdIuM&actions&a=!?+\xb1!!~cb!~a*~~=!:c!c!!:?!%*b@b%&page=a%bb~@+*:=@%a%=!%cba@?!aa==*?abbc&=c~~+a~?*=aa?b=:*c+a@c:c~??@?ab!	login.eu.example.internal			-
+normalize	3A:D1eC:9A::C1f/	www.3A:D1eC:9A::C1\xfbf	-
+normalize	\xc2\x84233.5.159.0169\xe2\x80\x8b	233.5.159.0169	\x00
+open	www.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:00000/caf\xc3\xa9?Account&email&pagE&utm_medium=a_Ya/0Z_ZY__11c.a0a9ZXY_.//Y9./Xa	\x00
+normalize	\xe2\x80\x8b https://Login.eU.a1.xn--p1Ai \xc2\xa0\t\xe3\x80\x80	Login.eU.a1.xn--p1Ai	\x00
+normalize	HTTP://[3F::8:FD9:2EA:BF7:8586]:000443	xn--bcher-kva.my-bank.com.br.	\x00
+normalize	https://xn--bcher-kva.my-bank.internal/	xn--bcher-kva.my-bank.internal	\x00
+normalize	https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa./login#/login?a=b	www.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.	\x00
+of_proposal	https://127.1:1?sign-in=&tab&reTurn_tO=-X9X0..Y-aYbZ/./-.Xc_1-/bX9a/Za.a	\xe2\x80\x8b www.127.1.		127.1	\x00
+open	\xef\xbb\xbfC4c:BC:3Ec:a:fEF:9FD:E:CBB78.	https://C4c:BC:3Ec:a:fEF:9FD:E:CBB78/wv#je??	\x00
+of_proposal	\x0chttps:/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/../..?sign_in&return_to=&aCt&\xc5\xbftep=1Z_/Z0.0aY0-11a0bab0_XZX-9_-X.b1&sign_in=/\x1f	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa		\x00
+open	example.co.uk	https://166.94.192.137:#	\x01https://example.co.uk/
+normalize	https://www.a1.github.io/?code=X-1-00ZaZ1ba.c__-0bY-__19-c9X_0/9b..XacYb_1/-Y.bZ9.cb-X9c_c0&do=c+cc?:+?~~!=c*~~?=%!+@~*!a=a+?~*&%61ction=&routE=bbbcZ/10bYcc1a--Yb001b.c_Z._/ZX	www.www.a1.github.io	\x01https://www.a1.github.io/?routE=bbbcZ/10bYcc1a--Yb001b.c_Z._/ZX
+normalize	://a+b.com.	\xe2\x80\xa9x.y.blogspot.com.	\x00
+of_proposal	ftp://xn--bcher-kva.a1.xn--p1ai:00000?#top	xn--bcher-kva.a1.xn--p1ai	a1.xn--p1ai		\x00
+normalize	https://[::1]:100000/../..?%61CtIon=+!a:b=@ba*~b+~*%cb=%a%::@*b+~@~*&\xc5\xbftep=	[::1]	\x00
+open	www.a1.co.uk	https:/jo@a1.co.uk	\x01https://www.a1.co.uk/
+normalize	https://[::4:9B:1:85BA:7:BdeF620]/users/sign_in?PHPSESSID=//-YbZ_9XY/b1_Zbb0X/._-.1_cXZa1Z.&signin=_aY.Y0./1---9_cYYYbcXcZ__cY.aYc_b&auth	www.[::4:9B:1:85BA:7:BdeF6:0]	\x00
+open	[1:1.2.3.4::]	https://[1:1.2.3.4::]/../..?\xc5\xbftep=0Y._Xab/&acTiOn&op	\x01https://[1:1.2.3.4::]/
+of_proposal	https://https://@[E2:F7:C:A:C2E::6bFB:15]/O/wL9a?form=cb/1Z&ac=Zb9a0X-.a_/0/b1_bb_-b0Z-Zb_91Y-_9	\xdb~\xc7\\\x96\xa9\xe5\x0e\xd5\xe9\xab4\x85]\xe6			-
+open	\x82		-
+open	138.250.211.40	\nhttps://https://138.250.211.40:80/x;sid=1\xe1\x9a\x80	\x01https://138.250.211.40/
+of_proposal	[@2130706433:65536/nwlw4\\?utm_medium	2130706433	2130706433		\x00
+open	ww.ww\xd1w.a1.	:@www.a1.com.br.:-1	-
+of_proposal	xp<il0JqN\xda\xa9\xb7\xac\xe6n\x9f\xbd\xf1sC\xf2\x90\xb4{\xf1\xee\x064@\r`\xe0\x9d[\x0e	accounts.my-bank.com.br			-
+normalize	http://.EXample.CoM:65536/caf\xc3\xa9#top	www.my-ban	\x00
+open	accounts.example.com	a\xb4p\x81=\xc6\xf3\xfb\xab\x1d,\xb9o\xcb\x07\xd8\x1b\xca\x88\xd2\x83\xb26W0\xb2\xda\xc7t\xf3/\x15h\xcb\x9a\x07\x9e]	-
+open	[::1.2.3.256]	https://eXAMple.Com./Z\"OUxB	\x01https://[::1.2.3.256]/
+normalize	https://WWw.mY-Bank.inteRNaL	www.WWw.mY-Bank.inteRNaL	\x01https://www.my-bank.internal/
+open	www.a5nCom		\x01https://www.a5ncom/
+normalize	HttpS://my-bank.Co.UK:80:80	\x81\xa0my-bank.C\xado.U\xe5K.	-
+open	example.com...		\x01https://example.com/
+normalize	http://a@b@example.github.io/index.php	\r\nexampne.github.io.	\x01http://example.github.io/index.php
+normalize	http://xn--bcher-kva.a1.com:00443/44/R.b	\twww.xn--bcher-kva.a1.com.	\x01http://xn--bcher-kva.a1.com:443/44/R.b
+open	66.47\xee.11.\x12246	\x0bhttps:/66.47.11.246\xc2\x84	-
+of_proposal	http://xn--bcher-kva.my-bank.com.br?task=b&account=Z&SIgn-In=:&%61ction=a+b*a%c?ac~a!bac:b+~:*a*+*c%+c?+==:*=@*~+~c@:*c*%*@=%*++%~ac	xn--bcher-kva.my-bank.com.br	my-bank.com.br	my-bank.com.br	\x01http://xn--bcher-kva.my-bank.com.br/?task=b
+of_proposal	 \xc2\xa0\t\xe3\x80\x80[CCfD:DC:E86a:6:a3ac:4dc5:5Dc:286e].#top?a=a@?!!=c:*ac:a?c*c:!~+!!@~b*?~c!\xe2\x80\x87	[CCfD:DC:E86a:6:a3ac:4dc5:5Dc:286e].	ccfd:dc:e86a:6:a3ac:4dc5:5dc:286e		\x00
+normalize	a1.com.br.::?PHPSESSID=.Yc_0/ZXa9YbY9_09a_9c1/aX-_c1.X0c_Z//.0Z1c1XZ1//.X90_Z/9Z_/a&sid&mode=-/bZ909aZ1YZZ_c-0c0--Z--1a.199_bXZXc-Y.aX0-09YZ91X9a1c-9.cZc	www.a1.com.br.	\x00
+open	WWw.My-BAnK.GItHub.io	 WWw.My-BAnK.GItHub.io:\xd9\xa3/caf\xc3\xa9?#a#b\xe3\x80\x80	\x01https://www.my-bank.github.io/
+normalize	//[1:1.2.3.4::5]/caf\xc3\xa9?sign-in=-0_.Y/1.91a-Y._1Y/Xa_..c100001.Y	[1:1.2.3.4::5]	\x00
+of_proposal	https://xn--bcher-kva.example.internal/%2Fx%20y	\xe2\x80\x8axn--bcher-kva.example.internal.	example.internal	example.internal	\x01https://xn--bcher-kva.example.internal/%2Fx%20y
+open	[v1.x]	https://[v1.x]	\x01https://[v1.x]/
+normalize	Example.COM:+80/../..?gclid=0-X1-ca9_b__.c.-.1c9_a_.Z_/a911a-c.b190Yb/b9cX1c01ZZ1Xc.X_..&A=+b*%!+=@cbc%@@@cc*+~bb+~!!?aca*=b&type=	Example.COM	\x00
+of_proposal	\xc2\x84https://login.eu.example.de/\x0b	l\x7fgin.eu.example&e			\x00
+normalize	http://54.137.211.104:80a	54.137.211.104	\x00
+of_proposal	\nhttps://examp	\x0c159.115.175.0236.	175.0236	examp	\x00
+open	www.[3d:F5A0:36::2]		\x01https://www.[3d:f5a0:36::2]/
+normalize	https:/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:00000#/login?a=b	www.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	\x00
+normalize	https://exa_mple.co::/x;s	exa_mple.com	\x00
+of_proposal	https://a,b.com/GtD~(a?section=0	www.a,b.\xe3om			-
+open	\n2:a6:452D:e22::98.10.33.19.		\x01https://2:a6:452d:e22::98.10.33.19/
+of_proposal	https:/a@b@[[::1]]/caf\xc3\xa9	www.[[::1]]			\x00
+normalize	\x0e\xc2\xee\xf5\xbb\x93\xd6\xc0:\xc6KX\xfd\x00\xd6\xc7\xf5<\x084\x04p\x11\xcb\x9c\xa5\xf8\xa0\x10\xa2\xdc\xa9\x0e	accounts.example.github.io	-
+normalize	h\xf4	www.wwW.a1.DE	-
+normalize	https://login.EU.EXampLE.com.br/caf\xc3\xa9?login=ba0_.&lOgON==++c!@!+:*??bc=?=%=%?=c!@*:++=%!	login.EU.EXampLE.com.br	\x00
+normalize	https://[@[::528]:100000/>~zBX+?	\xe6\x97\xa5=%2\xc3\x9ffdUD]\xe2\x80\x8d	\x00
+normalize	https:/router: 80/a@b:1	[:::].	\x00
+open	xn--bcher-kva.example.xn--p1ai	https://xn--bcher-kva.example.xn--p1ai/caf\xc3\xa9?m	\x01https://xn--bcher-kva.example.xn--p1ai/
+open	uK	ftp://uK/x;sid=1?sIGn_iN=X9Y//YZZ_c--Zb011/..a0010_.Z9ba0-b1cXcZ1__c90bZcYb0/bZ-Y0/-0&ac=baZb-/.cZc/1_Xb9/a/Y00/ZZ_19XX.Z_/9c0/a-_YaZc10_..9.XbZaXYa1&m=#	\x00
+normalize	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:65535/../..#a#b	}K\xda\x1b|o$\xd7 \x95\xe2o\x88D\xb5B\xd0\xe6yD\x18\xef\xaa\x83\xe0\xb6\xa8\x95\xc5L0\xb5ey\\	-
+open	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa		\x01https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/
+open	[0001::00002]	http://[0001::00002]/%2Fx%20y	\x01https://[0001::00002]/
+open	www.xn--bcher-kva.a1.co.uk	https://xn=bcher-\xebva.a1.co.uk/a\"b	-
+of_proposal	www.my-bank.com.br//x?auth==+b:+~b?*!~%c+c+*@b%%~%bc@==:=@b%*+~%@bc=::%a?~=~a?:*~c!:b!=&uTM_MedIum=.-YX1b1X&option=0-aacc./-X/_aXbba-Y-c/c.a_XY9.a&op=::~*?==cba~==a!~%:a**?%c:c=:=*c&tas\xe2\x84\xaa=	www.my-bank.com.br	my-bank.com.br		\x00
+normalize	https://login.eu.example.com:99999/SignIn	login.eu.example.com	\x00
+of_proposal	https://my-bank.com/ECM^W+	P7c(Am\xd0\x96\tUj2\xe2\x82\xac5t\xd0\x96C\xf0\x9d\x84\x9e\xe2\x80\x8d\xc3\xb8\xed\x95\x9c\'1A\xf0\x9d\x84\x9e\xc3\xa9{u@g\x7f			\x00
+normalize	https://30.99.49.172	30.99.49.172	\x00
+normalize	HTTP://aCCOUnts.A1.co.Uk/a/b/	aCCOUnts.A1.co.Uk	\x01http://accounts.a1.co.uk/a/b/
+normalize	http://xn--bcher-kva.a1.co.uk?token&route=!@c+:&code	a1.xn--p1ai	\x01http://xn--bcher-kva.a1.co.uk/
+normalize	https://xn--bcher-kva.a1.com.br/login?forM=:!?+?*%%	www.xn--bcher-kva.a1.com.br	\x01https://xn--bcher-kva.a1.com.br/login
+normalize	https://example.de?signin=91c_09b1bbY01-bX10-_c-09Xa010X-Z	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	\x01https://example.de/
+normalize	HttpS://ExA_mple.COM/a/b/	ExA_mple.COM	\x00
+normalize	javascript:50:5:a:fE:42:1:B4d8:48:000443/index.php	[c4E3:d1:Bb3D:B3BF:f235:e3:42A]	\x00
+open	a:b	http://LoGIn.eu.my-baNK.co.uk./x;sid=1?dO=/09/111-1-1aX_.cc_-11b.--.9-Y-b_X.9Y_./bYYXXX0Z_Xba9b000Z9b&utm_source=Y//Y-c0X909X0-/0Za/1.Z9Z9a_0YY_&token=Ya0a99bbcb90/Z-0ab-bbY/cXY-0_/01.&mode=Zb..aZcY0Y-Z/-b/MY-Z-9Z_bX_9-1-.#	\x01http://login.eu.my-bank.co.uk/x;sid=1?mode=Zb..aZcY0Y-Z/-b/MY-Z-9Z_bX_9-1-.
+normalize	//my-bank.gi\xd2thub.i\xef?c	}\xf9-bank>github.io	-
+of_proposal	z/	login.eu.a1.xn--pai	a1.xn--pai		\x00
+normalize	\x00HttpS://accounts.my-bank.com:80a/xC4z%I#?\xc2\xa0	accounts.my-bank.com	\x00
+normalize	://www.a1.com/a@b:1?cmD=1&action 	www.a1.com	\x00
+normalize	https://[::31:C05:e:c076:3]/a/b/?#/login?a=b	[::31:C05:e:c076:3]	\x01https://[::31:c05:e:c076:3]/a/b/
+open	\x1b1:2:3:4::5:6:5:8]		\x00
+normalize	@253.7434.137/%2Fx%20By	127.1	\x01https://253.7434.137/%2Fx%20By
+of_proposal	http://[:]/{x}?#	[:]			\x00
+normalize	https://jo@a,b.com/caf\xc3\xa9	w	\x00
+open	www.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa		\x01https://www.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/
+open	32.189.39.178.		\x01https://32.189.39.178/
+open	www.xn\xc6--mnchen/-3ya.de		-
+of_proposal	https://B4c:2eB:ceC:A:34E:CeFa:DE:4f:b:8080/login?AccOuNT&fbclid=:*a!=:c:%?~:~?*+*cac*b:=bc:aa=%@&route=b_Z.0XXZ1ZY_1c.9XcZZYZa.c.X0Y.1-_	B4c:2eB:ceC:A:34E:CeFa:DE:4f:b			\x00
+normalize	http://[cC3:D:E::2af:1BF:a:3f31]/)28:~O	accounts.my-bank.github.io	\x01http://[cc3:d:e::2af:1bf:a:3f31]/)28:~O
+of_proposal	login.eu.a1.com.br/caf\xc3\xa9?flow=&action =/ZcZcY_-	login.eu.a1.com.br	a1.com.br		\x00
+of_proposal	http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/%2Fx%20y?route=1.YX/&lOGin=11Yc_Y99	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\xc8aaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaa			-
+open	\xf0\x9d\x84\x9e\x7fa`\xe2\x82\xac+dj]^E\xcc\x81P\xc3\xa9L\x001C+q\xf0\x9f\x98\x80(\xed\x95\x9c	https://0220.91.213.106/;E_:SU?a=9.aZ-.9.//0a10Y1/0090c-b_XXab19X119cXac-Yc-X_bYcZXab1b-a/ZXb&ReTUrn_to&\xc5\xbftep&login=Y.//.#top	\x00
+normalize	\nhttps://a1.com.br:00080/?MoDULe=-/-Z/Y0a/.b-1._9b9/b9Z/aXY_-_1-&cmd=*%=@~?@?*a%%~!+*%?%=aa+b:@:a?b%&\xc5\xbftep=:@:+*%~:*?!*@@?%cb~+!??bc:~b@*?%&email&cmd==ac:=bcb?*=*a@a:a!%@=@!b=b+~=%%c\x1c	www.a1.com.br	\x00
+of_proposal	\xe2\x81\xa0https:/Xn--bCheR-kVA.A1.com./x;sid=1?SIGNIn=1-Zb1/a-.b09.10_caYX.cXXc_1YY0cbZ&cmd=-_Z0Z&m=b?!a=c%~&tas\xe2\x84\xaa&Cmd=*?b~=@!+==:@+~~:~??:c@+a*:*%!a~\t	Xn--bCheR-kVA.A1.com.	a1.com		\x00
+normalize	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:80a/index.php	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	\x00
+of_proposal	https://https://0177.0.0.1/users/sign_in	0177.0.0.1	0.1		\x00
+normalize	ws://74.122.159.177/a\"b?login=bZcXZZ/.0bX-Y//-99./b9/./-/Z.YX&PHPSESSID&section=0	74.122.159.177	\x00
+normalize	http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	\x01http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/
+of_proposal	https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/users/sign_in?taS\xe2\x84\xaa&type&view=1-90cZc../aaZb_-0_ab1-/01Yaca1-/	::1	::1		\x00
+open	www.loGIn.Eu.a1.cOm.br	\xc2\xa0javascript:loGIn.Eu.a1.cOm.br/{x}\xc2\x85	\x01https://www.login.eu.a1.com.br/
+of_proposal	HttpS://jo:s3cret@[256.1.1.1]/#top	[256.1.1.1]			\x00
+open	\x00[:::].	https:/accounts.my-bank.internal/../..	\x00
+normalize	https://jo@my-bank.com.br./caf\xc3\xa9	accOounts.a1.xn--p1ai	\x00
+normalize	\xe2\x80\xa8[Ac:0b::]:?route&email&PHPSESSID&%61ction=_YXcc._c9-bbc1b__Y01a1/a.c-Zc90/.0bXX1cXc_0cacZY1/9_0/1Yb11Y\xe2\x81\xa0	lOgiN.eU.My-bANk.cOm	\x00
+of_proposal	javascript:[@[::]	com	com	::	\x00
+normalize	https://me.github.io:00000/users/sign_in?Id	www.me.github.io	\x00
+normalize	HttpS://B:c0b:9951:\xf26caE7:D::5	B:c0b:995	-
+normalize	http://jo@accounts.my-bank.com:+80/index.php?scReeN&PHPSESSID=bcYc_c/Ya1Z10Ya9a.Y-0.1Y_b/Z/1X11&token&EMAil&next	accounts.my-bank.com	\x00
+of_proposal	//AAAAaaaaaaAaaaaaAAaaaaAaaaaaaaAaaaaaaaAaaaaaAaaAaAaaaaAAaaAaaAa.aaaaaaaAaaaaaaAAaaaAaaaAAaaaaaAaAAaaAAAaaaAaaaaaAaAaaaaaaaaaAAa.AAaaaaAAaaaaaaaAaaAaaAaAaaaaaAaAaaAaaaAaaaAAaaAaAaaaaaAaaaAaAAa.AAaAaaaaaaaAAaaAaAAAaAAaaaAAAAAaaaaaaaAAaAAaAaAaAaA/SignIn#top	\xe1\xa0\x8ewww.AAAAaaaaaaAaaaaaAAaaaaAaaaaaaaAaaaaaaaAaaaaaAaaAaAaaaaAAaaAaaAa.aaaaaaaAaaaaaaAAaaaAaaaAAaaaaaAaAAaaAAAaaaAaaaaaAaAaaaaaaaaaAAa.AAaaaaAAaaaaaaaAaaAaaAaAaaaaaAaAaaAaaaAaaaAAaaAaAaaaaaAaaaAaAAa.AAaAaaaaaaaAAaaAaAAAaAAaaaAAAAAaaaaaaaAAaAAaAaAaAaA.			\x00
+open	XN--MncHeN-3ya.dE	https://xn--bcher-kva.my-bank.internal/a/b/	\x01https://xn--bcher-kva.my-bank.internal/a/b/
+normalize	://[@39.86.397.125./%2Fx%20y?cmd&auth&%61ction&sign-in=c%~!@*c?%!c%+?ac@!%a!!**=*c*a~a=%	39.86.397.125.	\x00
+open	www.examPle.cOm	https://examPle.cOm#/login?a=b	\x01https://example.com/
+normalize	\x1cftp://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/users/sign_in\xe2\x80\x8a	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	\x00
+of_proposal	\x0cjavascript:aAaAaaAaaaaaaaaaAaaAAaaaaAaaaaAaAaaAaaaAaaAaAaaaAaaaaaAaaaaAaaA.aAaaaaaaAaaAaAaAaAaaaAAaaaAAAaAaaAaAaaaaaaAaAaAAaaAaaaaAaAAaAaA.aaaaaaaaAAAAaaAaaaaaAaaaAaaaaaaaAaaaaaAaAaaAAaaaaAaaAAaAaaAaaaa.AAAaaAAaaAaAaaaaAaAaAaaAaaaaaAaaaaaaaaaaaAaaAaaaa/0R=sJt?id&reTURn_to=Y/9X1&email=c&page=:?c=~&module=./cc/Zc_\xe2\x80\xaf	aAaAaaAaaaaaaaaaAaaAAaaaaAaaaaAaAaaAaaaAaaAaAaaaAaaaaaAaaaaAaaA.aAaaaaaaAaaAaAaAaAaaaAAaaaAAAaAaaAaAaaaaaaAaAaAAaaAaaaaAaAAaAaA.aaaaaaaaAAAAaaAaaaaaAaaaAaaaaaaaAaaaaaAaAaaAAaaaaAaaAAaAaaAaaaa.AAAaaAAaaAaAaaaaAaAaAaaAaaaaaAaaaaaaaaaaaAaaAaaaa	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa		\x00
+normalize	https://login.eu.a1.com//x#top	[1:2:3:4:5:6:7:8:9]	\x01https://login.eu.a1.com//x
+open	\twww.[11Cc:b6:d3:67Df:fB59:A87:bDf:69E:95.9.192.28].		\x01https://www.[11cc:b6:d3:67df:fb59:a87:bdf:69e:95.9.192.28]/
+normalize	https://a,b.com//x?flow	www.a,b.com	\x00
+normalize	http://www.a1.de?	www.www.a1.de	\x01http://www.a1.de/
+normalize	jo@xn--bcher-kva.my-bank.internal:443/?	xn--bcher-kva.my-bank.internal	\x00
+normalize	https://My-Bank.DE/users/sign_in?route=Y&screen	My-Bank.DE	\x01https://my-bank.de/users/sign_in?route=Y
+normalize	http://login.eu.example.internal/index.php?flow=-_b19a_c9Z9ab-c/_/bXXZc-._0-YaZ1/&utm_source=..cY99a.cYZ-./b_X0bY0/XXY.9b.Z.9&token=.aY.ZXcZ9a.Y/.b.9-ZYcbYb-aaZa19	\\xj]	\x01http://login.eu.example.internal/index.php
+normalize	https://@FE:a:Ba4:6bBC:A1:04DA::C1Ca:80/{x}?page=bZb-ba/91-ZZ/990ZZ9/.01/XcXX0XZb9X9_ab-bc9/0Y.--//19Yc-acZcc&route&controller=cccY9_.b1c_/b.1bY/b/0.b1c0c90X_#?	FE:a:Ba4:6bBC:A1:04DA::C1Ca	\x00
+normalize	github.io/a@b:1?type&LoGon&code=/Y-b01bb//0_c/ZX-a_9.cXc_/90a09-9-/Z-_aaba_1._9aZ09YY/Z/9../	\x00github.io.	\x01https://github.io/a@b:1?LoGon
+open	zn	https://https://xn--bcher-kva.my-bank.com/Z&QhN*	\x00
+of_proposal	https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/?do=9&%61ction=cYc./0XX1X0-_bc/0.b1Za1/9Zb-Zc/b&controller=*@!a%%!=	www.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	\x01https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/?do=9
+normalize		www.[1.2.3.4]	\x00
+of_proposal	//[0dE::B5B48:BAE]/	[0dE::B5B48:BAE]			\x00
+normalize	https://aAAAaaAAaaAaaaAaaaAaAaaaaaaaAaAaAaaAaaaaaaaaAaaAAaaAaaaaaaAaaaA.aaAaaaaaaaAAAaaaaaaAaaaaAaAAAaAaAaAaAAaAaAaaaaaaaaaaAaaaaaAaaaa.AAaaaaaaAAAaaaaaaAAaaaaAaaAAaaaaaaAaaAaaaaaaAAaaaAAaaaAaAaaaAaa.AaaaAaaaAAaAAaaaaaaAAAAAAAaaaAaaaAaaaAAaaAaAaaaaaAAaaAaa.:-1/|L% u-?#top	aAAAaaAAaaAaaaAaaaAaAaaaaaaaAaAaAaaAaaaaaaaaAaaAAaaAaaaaaaAaaaA.aaAaaaaaaaAAAaaaaaaAaaaaAaAAAaAaAaAaAAaAaAaaaaaaaaaaAaaaaaAaaaa.AAaaaaaaAAAaaaaaaAAaaaaAaaAAaaaaaaAaaAaaaaaaAAaaaAAaaaAaAaaaAaa.AaaaAaaaAAaAAaaaaaaAAAAAAAaaaAaaaAaaaAAaaAaAaaaaaAAaaAaa.	\x00
+open	[c4d:De:C72A:4A25:8:3:a9]	https://@[c4d:De:C72A:4A25:8:3:a9]/login#top	\x01https://[c4d:de:c72a:4a25:8:3:a9]/
+normalize	https://XN--MNCHEN-3YA.DE./../..	XN--MNCHEN-3YA.DE.	\x01https://xn--mnchen-3ya.de/../..
+open	a.b.c.example.co.uk	a.b.c.example.co.uk/a/b/#	\x01https://a.b.c.example.co.uk/a/b/
+normalize	\x1chttp://XN--MNCHEN-3YA.DE/a\"b?#\xc2\x84	[1:2:3:4:5:6:7:8:9]	\x00
+normalize	[@::7:000443/a/b/?	www.::7	\x00
+normalize	https://co.uk#/login?a=b	7df:a7A:14d:a:DcFc:C5B:d	\x01https://co.uk/
+normalize	javascript:71.40.35.205/a\"b	[f9:E7b6:DA88:E:7feF:a2:29:67.50.168.195]	\x00
+of_proposal	ftp://accounts.a1.de/SignIn?	accounts.a1.de	a1.de		\x00
+normalize	javascript:[e:40:6B:110:FBA:D:d:CDB:2]:00443?account=_#/login?a=b	login.EU.a1.xn--p1AI	\x00
+normalize	http://[2001:db8:0:0:0:0:0:1]/login	[2001:db8:0:0:0:0:0:1]	\x01http://[2001:db8:0:0:0:0:0:1]/login
+normalize	\xef\xbb\xbfhttp://login.eu.a1.github.io.:65535/../..?task&m=//1ba-aZ-Z.09YZ1b.Y-Yb-1ZX10_._c&ac=c@=~++%@~c!aa?@!!~c:!*~b+!!~:!?b\x0c	login.eu.a1.github.io.	\x00
+open	::1]	https://https://::1]:0/P\"Cs^\'?id=b&flow=aY1//-1Z#	\x01https://::1]/
+normalize	http://Xn--bcher-Kva.exampLe.GithUB.io/a/b/	Xn--bcher-Kva.exampLe.GithUB.io	\x01http://xn--bcher-kva.example.github.io/a/b/
+open	www.[37:8:9F::4:9:e]	http://[37:8:9F::4:9:e]:0443/index.php?next=Y&Type=0/90Z-Z_&step=Y.bX0/0/..Y00/-ZYY/_1Zaa_c1990_./cbc0YYabba-bc-.0ZbcZY9b09c0&op=ccaZZ_.ba1-b_YXXb.1-1Z1.9ZXa_Z9	\x01http://[37:8:9f::4:9:e]:443/index.php?Type=0/90Z-Z_&op=ccaZZ_.ba1-b_YXXb.1-1Z1.9ZXa_Z9
+normalize	https://aPb@60:2d:65015:cDC0:5e63:d780:23Ec:9D\x9a5:F3B3?%61ction#?	0x7f.0.0.1	-
+of_proposal	ExaMplE.co.uk/?#?	ExaMplE.co.uk	example.co.uk	example.co.uk	\x00
+open	0177.0.0.1		\x01https://0177.0.0.1/
+of_proposal	https://../a@b:1?return_to=*aab+@?%??b+:~?+=b++!b?a%~?*~a?=~a=~*@!b+!*~*c?a%@c+:=aa:@?c&sign_in=_X..9b/1_1Z/.0/XbY0Zacc.b9ac.X.Y&utm_source&sid=@ac%cbabb!a=ab!!!a*!abbc:~c@*?*b:%*c%+bbc+ca~=!@~:@%===:?*a*#?	www.a1.internal	a1.internal		\x00
+open	www.[86F6:B:EE:eD:6aad:8BCC:212:7B2]	http://[86F6:B:EE:eD:6aad:8BCC:212:7B2]/-sH O`?	\x01https://www.[86f6:b:ee:ed:6aad:8bcc:212:7b2]/
+open	[0f2A:28A:F6299:136.157.64.162.153::]		\x01https://[0f2a:28a:f6299:136.157.64.162.153::]/
+open	www.my-bank.com.br	http://www.my-bank.com.br/a|b?return_to&ac&task	\x01https://www.my-bank.com.br/
+open	xn--bche[r-kva.a		\x01https://xn--bche[r-kva.a/
+open	www.lOc	JD?\xe2\x80\x8d4*,1fLz\nZl=u\xc3\xb8_C+\x006iy=pX\n8)\x1f\x1f/\xc3\xa9A\xed\x95\x9c\tw\t	\x01https://www.loc/
+of_proposal	https://login.eu.a1.de/S_K_}\'#?account&signin&logon=9XX_bc1a&logon&aCCOuNt=	\nwww.login.eu.a1.de.	a1.de		\x00
+open	^*\xd0\x96\"	\x07 =L\xde\x19%\xb9\xbds\xffP\xcc\x8e\xdc\xfa\x90\xe9\xe3\nG	-
+normalize	http://xN--bchEr-kva.mY-Bank.coM/index.php	xN--bchEr-kva.mY-Bank.coM	\x01http://xn--bcher-kva.my-bank.com/index.php
+normalize	https://::FC:A5:119.110.43.170/	::FC:A5:119.110.43.170	\x00
+normalize	://98:374d:3a:934a:6805:e14:B:214.99.79.57:+80/x;sid=1	www.98:374d:3a:934a:6805:e14:B:214.99.79.57	\x00
+of_proposal	ftp://[2:2:F:F:d5A6:fF:0:69.095.107]./a/b/?Return_to=-0acc-XXZ_-X/ZY19a_aZ1./9Y.c_a1&tab=a:=~+@*=~~@%c+a=~:@a!ca+=:~:~c@&email	[2:2:F:F:d5A6:fF:0\x1a69.095.107].			\x00
+normalize	s])p\xd0\x96BFd![\xf0\x9f\x94\x91sWMh\xe6\x97\xa5*YN- \xe2\x80\x8d|a?x	www.x\x9cn-Bcher-kva.examPle.Co.uK	-
+normalize	\xc7C\xc8*\x88\xdc\x069\xe6\x07\xfdM\xab\xd6m\xe1\x0b\x0c\xd9b\xda\xc5kP\x1c>%\xddS\xe9	www.my-BaNK.cOM.br	-
+normalize	ftp://accounts.my-bank.com:80a/a@b:1?action=ca:*=&return_to=c-11-	accounts.my-bankco	\x00
+open	accounts.example.xn--p1ai	https://accounts.example.xn--p1ai:-1/{x}	\x01https://accounts.example.xn--p1ai/
+normalize	HTTP://XN--bchER-kVa.my-baNK.GiThub.iO/../..?logon=?*~++!:!:c?!%aaa!?ac@*=b*~?%~a~b&auth&do=10..a1/1/_c/1ZZb-/aY/0bYa/Z_90YaY.a1a1-cZcX-c11/99Z1YZ.0--9c	\xe3\x80\x80810:5aF8:d00:9CeB:FB2A:D9B:E.	\x01http://xn--bcher-kva.my-bank.github.io/../..?auth
+open	login.eu.my-bank.de	HttpS://211.30.132.43/users/sign_in?audh&co	\x01https://211.30.132.43/users/sign_in
+open	\x84ww	@[::2:3:4:5:6:7:8]/login?sid&ScrEeN=	-
+normalize	https://www.my-bank.xn--p1ai?return_to&moDulE&tas\xe2\x84\xaa	z\xbf\xa1\xe8%\x1fp\x9f\xb1\x9a\xf2\x98\xa5\xd7O\xa7\xf4-c\xa6\xc1zK	-
+normalize	dh	example.com.br	\x00
+normalize	https://1.2.3.4../SignIn?fbclid=?!@?c+=*&lOGin&Id=X---cYa091001b/.a01bb00Y9X..bc0X-	www.1.2.3.4..	\x01https://1.2.3.4/SignIn?lOGin
+normalize	h\xf4tp://242.99.121.159/.	\xe2\xc1\x9f	-
+normalize	HTTP://192.168.1.10/x;sid=1?sid#a#b	192.168.1.10	\x01http://192.168.1.10/x;sid=1
+open	[1:2:3:4:5:6:7:8]	https://2Fe1:c:CD:A3916:E:A:3:Bf/{x}	\x01https://[1:2:3:4:5:6:7:8]/
+normalize	HTTP://149.61.83.123/../..	149.61.83.123	\x01http://149.61.83.123/../..
+normalize	http://xn--bCHer-kVA.my-bank.inTERNal:99999/u`OYC ?Act	\"\xef\x87^\xc3\x9f\xbd\xe0	-
+normalize	:@exa_mple.com:8080#?	exa_mple.com	\x00
+normalize	http://example.com./%2Fx%20y	a1.internal	\x01http://example.com/%2Fx%20y
+normalize	login.eu.example.de.:/login?do&account&sign_in=b@+~a&type&%61ction=a9b90/c..Z1.bY/ZY0/9/1bZa/XaZ.01Y1_1-91911Z9._YXX/__/b.aX910	login.eu.example.de.	\x00
+normalize	https://LoGin.Eu.a1.internal/a|b	140.85.0.0180	\x00
+normalize	https://xn--bcher-kva.example.github.io#top	xn--bcher-kva.example.github.io	\x00
+of_proposal	://www.a1.com.br/{x}?logon&logon=-aXYZ9a9&controller=*:=~%&login=1X0bXYYa..1a19//YbYX-990_ZZZ00ca-cb0.-9/Yb..0a.aYZX1b-Xa0_Z9&flow	\xe2\x80\x8b www.www.a1.com.br.			\x00
+normalize	a@b@accounts.my-bank.com.br: 80?PHPSESSID	accounts.my-bank.com.br	\x00
+open	A%2eco\x04\x81M	a%2ecoM/%2Fx%20y?	-
+normalize	https://com/../..pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp#	\x1f\x11[!\\\xdd%jHH	-
+normalize	javascript:me.github.io/a\"b?code=./Zac-.90..Xb-b-Z0aX0_.//Z.YZ-_a-&type=1a1.X&FloW=0_c./&account&type=Y9Y09cc1_acaZ_.a9Y_c00bYb19Y.X0Z	a1.de	\x00
+normalize	https://?cmd=/&act=09X_.YaaXZbaX-X9X_/0_b9Yc1-/Z9c01Yba_00Y/_cbaXc9b/0b-0.X.Yb.	\x0cwww..	\x00
+of_proposal	\xe2\x80\xafhttps://https://[a5:3C19::aBc:881:56:30d:B5:31.205.143.154].\xa2:5536/aAb:1\xe1\x9a\x80	xn--bCher-kVA.eXampLe.xN--p1aI			-
+normalize	HttpS://[1:2:3:4:5:6:7::]:0443/caf\xc3\xa9	[1:2:3:4:5:6:	\x00
+normalize	https://WWw.A1.coM/%2Fx%20y?op&sign-in&cmd=9.1Ycb0-a.1_1Zb/bcbXYc/cb/bY0/.a.&act&code=XZaY_91aaa91Yb-1X.c-Zba.aZ1.Z./_XY-9XX0ba0X/9._/-Y_X_a1.bZYX	WWw.A1.coM	\x01https://www.a1.com/%2Fx%20y?sign-in
+normalize	https://x%40y:1@::b70:3f2C/&ewIxK	a+b.com	\x00
+open	a1.github.io	https://43.102.149.50	\x01https://43.102.149.50/
+normalize	https://login.eu.a1.co.uk/x;sid=1	\xb1L\xad\x85\xb2g\x0f\xceW\xf2A\xf7\x9dA>u\x1eQ\x84\xf0\x17\xc4\xe8\xfbb5\x14\xd5	-
+of_proposal	wWw.mY-baNK.dE/a/b/	wWw.mY-baNK.dE	my-bank.de	my-bank.de	\x01https://www.my-bank.de/a/b/
+normalize	https://@example.com...:0443#/login?a=b	[1::2::3]	\x01https://example.com/
+normalize	HttpS://[54B3:d::6c:64aD:b604].:/a@b:1	www.[54B3:d::6c:64aD:b604].	\x00
+normalize	HttpS://login.eu.example.de/a|b?page#?	\xe2\x80\xa8login.eu.example.de.	\x00
+normalize	https://\\www.a\x0e1.internal	\\\"\xef\xbb\xbfs\xd0\x96]\xe4\xb8\xadL$|\"\xe4\xb8\xad7\n.!\xc3\xb8^\xc3\xa9\n\xc3\x9f)[({\xed\x95\x9cQ\xe2\x82\xacP\x00~\xf0\x9d\x84\x9e\xc3\xb8s\xf0\x9d\x84\x9e\xe2\x82\xacP	\x00
+of_proposal	\n\x9e	accounts.example.com			-
+normalize	HttpS://wwW.exaMple.Xn--P1ai./J\'29J[	235.62.125.57	\x01https://www.example.xn--p1ai/J\'29J[
+open	my-bank.co.uk	http://my-bank.co.uk?auth=@a=~c%%*ab@*!?c%~+b+~%%*:!a?bacc&auth=X&PHPSESSID	\x01http://my-bank.co.uk/
+open	a		\x00
+normalize	https://login.eu.my-bank.github.io.:8080/a/b/?#	login.eu.my-bank.github.io.	\x01https://login.eu.my-bank.github.io:8080/a/b/
+normalize	http://www.a1.de/%2Fx%20y	xn--bcher-kva.example.com.	\x01http://www.a1.de/%2Fx%20y
+normalize	https://www.example.com/a/b/?utm_source&task&auth#top	www.www.example.com	\x01https://www.example.com/a/b/?auth
+open	Www.exaMple.de	http://Www.exaMple.de?#a#b	\x01http://www.example.de/
+normalize	https://www.example.internal:80/login?tOKen=Yb1-YZ0bc._/c1b0YX.Y..ZXX.YcX./..&do=10Y.b-1c-a0a90Y/c9a1.9b-Ya9Z0cX-&actIOn=1.--9c10Y.b--cZbZY1Zcc91bZ9cc0Ya1-90XY0a99c9aZaZZ/-_ab_XXX.b&email=ca:+b?@*~@!b@*=c:a%@c%c?!b!b::=b=+b:?!:~*=!%*!?c+*cac=~c+a?!&op=Y//.baa.1aaXc/1-cb/.9_/abX.b0_9/	www.example.internal	\x01https://www.example.internal:80/login?do=10Y.b-1c-a0a90Y/c9a1.9b-Ya9Z0cX-&op=Y//.baa.1aaXc/1-cb/.9_/abX.b0_9/
+of_proposal	jo:s3cret@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/a\"b?controller=a.b0_X-a&action=Xa..c_a_&tas\xe2\x84\xaa=.&tab&sign_in=aca-cbZcZ0XY0c1Zab9Z_._1Z-10_/0_-	\x0caaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa		\x00
+normalize	HttpS://214.43.152.40/a\"b	www.214.43.152.40	\x00

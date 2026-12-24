@@ -1,0 +1,118 @@
+// The tests of login_page.rs, in its order; then of_proposal, which has
+// none there.
+namespace login_page
+
+/// What the address is stored as, for example.com's login; "none" for none.
+fn n(address: str) -> str {
+    normalize_login_url(address, "example.com").unwrap_or("none")
+}
+
+fn o(host: str, login_url: Option<str>) -> str {
+    open_url(host, login_url).unwrap_or("none")
+}
+
+test "keeps scheme host and path" {
+    assert n("https://accounts.example.com/signin") == "https://accounts.example.com/signin"
+    assert n("  HTTPS://Accounts.Example.COM/SignIn  ") == "https://accounts.example.com/SignIn"
+    assert n("http://example.com/login") == "http://example.com/login"
+    assert n("https://example.com/a/b/") == "https://example.com/a/b/"
+    assert n("https://example.com./login") == "https://example.com/login"
+}
+
+test "drops query fragment and credentials" {
+    assert n("https://example.com/login?next=/home&token=abc#top") == "https://example.com/login"
+    assert n("https://example.com/login#frag?x") == "https://example.com/login"
+    assert n("https://jo:secret@example.com/login") == "https://example.com/login"
+    assert n("https://jo@example.com/login?u=jo") == "https://example.com/login"
+    // A page's own parameters stay; a token, a return address or a
+    // username beside them does not.
+    assert n("https://bitcointalk.org/index.php?action=login") == "https://bitcointalk.org/index.php?action=login"
+    assert n("https://example.com/index.php?Action=Login&sid=9f8e7d6c5b4a&email=jo@x.com#top") == "https://example.com/index.php?Action=Login"
+    assert n("https://example.com/index.php?login&next=%2Fhome") == "https://example.com/index.php?login"
+    assert n("https://example.com/?mode=a-very-long-value-that-is-not-a-page-name-at-all") == "none"
+    // Only a query: nothing is left but the site.
+    assert n("https://example.com?session=1") == "none"
+    assert n("https://example.com/#/login") == "none"
+}
+
+test "the site alone is not stored" {
+    assert n("https://example.com") == "none"
+    assert n("https://example.com/") == "none"
+    assert n("https://EXAMPLE.com:443/") == "none"
+    assert n("example.com") == "none"
+    // Another host, http or a port does say something.
+    assert n("https://login.example.com/") == "https://login.example.com/"
+    assert n("http://example.com/") == "http://example.com/"
+    assert n("https://example.com:8443/") == "https://example.com:8443/"
+    assert normalize_login_url("https://example.com/", "other.com") == .Some("https://example.com/")
+}
+
+test "ports and addresses" {
+    assert n("http://example.com:80/x") == "http://example.com/x"
+    assert n("http://192.168.1.10:8080/admin") == "http://192.168.1.10:8080/admin"
+    assert n("https://[::1]:8443/x") == "https://[::1]:8443/x"
+    assert n("https://[::1]/x") == "https://[::1]/x"
+    assert n("http://localhost:3000/login") == "http://localhost:3000/login"
+    assert n("https://example.com:0/x") == "none"
+    assert n("https://example.com:99999/x") == "none"
+    assert n("https://example.com:/x") == "none"
+    assert n("https://example.com:80a/x") == "none"
+    assert n("https://[::1]x/y") == "none"
+}
+
+test "typed without a scheme is https" {
+    assert n("accounts.example.com/signin") == "https://accounts.example.com/signin"
+    assert n("example.com/login?x=1") == "https://example.com/login"
+    assert n("example.com:8443/login") == "https://example.com:8443/login"
+}
+
+test "nothing else is taken" {
+    let all: Vec<str> = [
+        "",
+        "   ",
+        "ftp://example.com/x",
+        "file:///etc/passwd",
+        "javascript:alert(1)",
+        "javascript://example.com/%0aalert(1)",
+        "data:text/html,<p>",
+        "mailto:jo@example.com",
+        "tel:123",
+        "otpauth://totp/x?secret=abc",
+        "vulti://example.com/x",
+        "https://",
+        "https:///x",
+        "https://exa mple.com/x",
+        "https://example.com/a b",
+        "https://example.com\\@evil.com/x",
+        "https://example.com/é",
+        "https://exämple.com/x",
+        "https://example.com/<script>",
+        "https://exa_mple.com/x",
+        "https://example.com/x\ny",
+        "login",
+        "/login",
+        "//example.com/login",
+    ]
+    for bad in all { assert n(bad) == "none" }
+    let long = "a".repeat(MAX_LEN)
+    assert n("https://example.com/$long") == "none"
+}
+
+test "open_url prefers the login page" {
+    assert o("example.com", .Some("https://accounts.example.com/signin")) == "https://accounts.example.com/signin"
+    assert o("example.com", .None) == "https://example.com/"
+    // A stored value that is not an address is never opened.
+    assert o("example.com", .Some("javascript:alert(1)")) == "https://example.com/"
+    assert o("example.com", .Some("https://a.example.com/x?y=1")) == "https://a.example.com/x"
+    assert o("", .None) == "none"
+    assert o("", .Some("https://example.com/login")) == "https://example.com/login"
+}
+
+test "of_proposal stays on the login's own site" {
+    let page = "https://accounts.example.com/signin?token=1"
+    assert of_proposal(.Some(page.clone()), "example.com", .Some("example.com"), .Some("example.com")) == .Some("https://accounts.example.com/signin")
+    assert of_proposal(.Some(page.clone()), "evil.com", .Some("evil.com"), .Some("example.com")).is_none()
+    assert of_proposal(.Some(page.clone()), "", .None, .Some("example.com")).is_none()
+    assert of_proposal(.None, "example.com", .Some("example.com"), .None).is_none()
+    assert of_proposal(.Some("https://example.com/"), "example.com", .Some("example.com"), .Some("example.com")).is_none()
+}
