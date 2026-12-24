@@ -100,8 +100,9 @@ int32_t vb_list_model_used(const uint8_t *vault, size_t vault_len, const uint8_t
                            uint8_t *out, size_t out_cap);
 
 /* A row's small texts. VAULT is read but not used. ASK: TEXT title, TEXT
- * file name, u64 file size. Result: u8 1; u8 the title's letter; TEXT the
- * file's type ("PDF", "FILE"); TEXT its size ("1.2 MB"); TEXT the title's
+ * file name, u64 file size, TEXT the language's decimal mark ("."). Result:
+ * u8 1; u8 the title's letter; TEXT the file's type ("PDF"; "FILE" when it
+ * has none, for the caller to put into words); TEXT its size ("1.2 MB"); TEXT the title's
  * key (what texts are compared by); TEXT the title trimmed. */
 int32_t vb_list_model_text(const uint8_t *vault, size_t vault_len, const uint8_t *ask, size_t ask_len,
                            uint8_t *out, size_t out_cap);

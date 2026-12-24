@@ -19,7 +19,7 @@ fn main() {
     let data = gen::everyday(5000);
     let existing = (0..500).map(|i| gen::login(&format!("old{i}.example"), &format!("user{i}"), &format!("pw{i}"))).collect();
     let c = Case { name: "everyday".into(), data, existing, later: vec![] };
-    let want = Reference::Documented.run(std::slice::from_ref(&c)).remove(0).answer;
+    let want = Reference::Kotlin.run(std::slice::from_ref(&c)).remove(0).answer;
     let Some(Answer::Plan { entries, .. }) = Answer::read(&want) else { panic!("a plan") };
     println!("{} logins, {} bytes, {} in the vault; {RUNS} runs after {WARM} to warm up", entries.len(), c.data.len(), c.existing.len());
     assert_eq!(entries.len(), 5000);

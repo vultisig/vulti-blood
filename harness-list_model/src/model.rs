@@ -69,7 +69,7 @@ pub enum Ask {
     Site { host: String, used: Used },
     Files { folder: String, query: String, extra: Vec<String>, from: String, to: String, parent: String, name: String, same: Option<String> },
     Used { used: Used, id: String, at: u64, other: Used },
-    Text { title: String, file: String, size: u64 },
+    Text { title: String, file: String, size: u64, point: String },
 }
 
 #[derive(Clone, Debug)]
@@ -137,8 +137,8 @@ impl Ask {
                 f.str(id).u64(*at);
                 put_used(&mut f, other);
             }
-            Ask::Text { title, file, size } => {
-                f.str(title).str(file).u64(*size);
+            Ask::Text { title, file, size, point } => {
+                f.str(title).str(file).u64(*size).str(point);
             }
         }
         f.into_vec()

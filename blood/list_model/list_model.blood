@@ -62,10 +62,11 @@ pub struct Entry {
     second: Option<Second> = .None,
     file: Option<File> = .None,
     item: Option<Item> = .None,
-    /// What the row is called (`title_of`), its key and the username's: made
-    /// once, not at every comparison.
+    /// What the row is called (`title_of`), its key, its site's and the
+    /// username's: made once, not at every comparison.
     title: str = "",
     title_key: str = "",
+    site_key: str = "",
     user_key: str = "",
 }
 
@@ -78,6 +79,7 @@ pub fn Entry.named(mut e: Entry, root: str) {
         else if e.item is .Some(i) { i.shown.clone() }
         else { shown_site(e.host, root).to_owned() }
     e.title_key = list_model.text.key(e.title)
+    e.site_key = list_model.text.site_key(e.title)
     e.user_key = list_model.text.key(e.username)
 }
 
@@ -106,7 +108,7 @@ fn Entry.by_factor(e: Entry, f: Factor) -> bool {
         return f.way == NO_2FA && !e.totp && e.of_kind(PASSWORDS)
     }
     match f.way {
-        EMAIL => s.method == "email" && list_model.text.key(list_model.text.trim(s.detail)) == f.key,
+        EMAIL => s.method == "email" && list_model.text.address(s.detail) == f.key,
         NUMBER => s.method == "sms" && list_model.text.digits(s.detail) == f.key,
         OTHER => s.method != "email" && s.method != "sms",
         _ => false,
@@ -133,18 +135,16 @@ pub fn shown_site(host: str, root: str) -> view str {
 /// What search matches a login's site by: the registrable domain without
 /// its public suffix. An address or "localhost" is matched whole.
 fn root_name(site_key: str) -> view str {
-    let dot = site_key.len()
+    if site_key.contains(":") { return site_key }
+    let at: u64 = 0
     let number = true
-    for i in 0..site_key.len() {
-        let b = site_key.byte(i)
-        if b == ':' { return site_key }
-        if b == '.' {
-            if dot == site_key.len() { dot = i }
-        } else if b < '0' || b > '9' {
-            number = false
-        }
+    while at < site_key.len() {
+        let d = std.text.decode_char(site_key, at)
+        if d.c != '.' && !list_model.text.is_digit(d.c) { number = false }
+        at += d.len
     }
-    if number { site_key } else { site_key[0..dot] }
+    if number { return site_key }
+    site_key[0..site_key.find(".") ?? site_key.len()]
 }
 
 /// A search: the key of what was typed, and its digits when it can be a
@@ -154,11 +154,18 @@ struct Query { key: str, number: str }
 fn Query.new(typed: str) -> Query {
     let key = list_model.text.key(list_model.text.trim(typed))
     let number = list_model.text.digits(key)
-    let typed_key: [u8] = key
-    for b in typed_key {
-        if (b < '0' || b > '9') && b != ' ' && b != '+' && b != '-' && b != '(' && b != ')' && b != '.' { number = "" }
+    let at: u64 = 0
+    let long: u64 = 0
+    while at < key.len() {
+        let d = std.text.decode_char(key, at)
+        at += d.len
+        if list_model.text.is_digit(d.c) {
+            long += 1
+        } else if d.c != ' ' && d.c != '+' && d.c != '-' && d.c != '(' && d.c != ')' && d.c != '.' {
+            number = ""
+        }
     }
-    if number.len() < 4 { number = "" }
+    if long < 4 { number = "" }
     Query { key, number }
 }
 
@@ -179,13 +186,13 @@ fn Query.is_in(q: Query, s: str) -> bool { list_model.text.key(s).contains(q.key
 
 /// Name order: the title, the username, the id.
 fn by_name(a: Entry, b: Entry) -> std.Ordering {
-    let o = std.text.cmp(a.title_key, b.title_key)
+    let o = list_model.text.cmp(a.title_key, b.title_key)
     if o == .Equal { by_username(a, b) } else { o }
 }
 
 fn by_username(a: Entry, b: Entry) -> std.Ordering {
-    let o = std.text.cmp(a.user_key, b.user_key)
-    if o == .Equal { std.text.cmp(a.id, b.id) } else { o }
+    let o = list_model.text.cmp(a.user_key, b.user_key)
+    if o == .Equal { list_model.text.cmp(a.id, b.id) } else { o }
 }
 
 fn later(a: u64, b: u64) -> std.Ordering { b.cmp(a) }
@@ -234,7 +241,7 @@ fn then(o: std.Ordering, v: [Entry], x: u64, y: u64) -> std.Ordering {
 /// Headings A to Z, the one without a name last.
 fn headings(a: str, b: str) -> std.Ordering {
     if a.is_empty() || b.is_empty() { return a.is_empty().cmp(b.is_empty()) }
-    std.text.cmp(a, b)
+    list_model.text.cmp(a, b)
 }
 
 // ----------------------------------------------------------------- groups
@@ -245,18 +252,17 @@ pub struct Group { key: str, heading: str, rows: Vec<u64> }
 const OWN: u64 = 10
 const NO_LABEL: u64 = 12
 
-/// A label's place in the menu: the built-ins, the user's own (all OWN: by
-/// key among themselves), Other, No label.
+/// A label's place in the core's `label_menu`: the built-ins, the user's
+/// own (all OWN: by key among themselves), Other, No label.
 struct Place { at: u64, key: str, row: u64 }
 
 fn Place.of(v: [Entry], row: u64) -> Place {
     let label = v[row].label_of()
     if label.is_empty() { return Place { at: NO_LABEL, key: "", row } }
-    let key = list_model.text.key(label)
     for i in 0..LABELS.len() {
-        if key == LABELS[i] { return Place { at: if i < OWN { i } else { OWN + 1 }, key, row } }
+        if label == LABELS[i] { return Place { at: if i < OWN { i } else { OWN + 1 }, key: "", row } }
     }
-    Place { at: OWN, key, row }
+    Place { at: OWN, key: list_model.text.label_key(label), row }
 }
 
 fn Place.cmp(a: Place, b: Place) -> std.Ordering {
@@ -278,8 +284,8 @@ pub fn label_groups(v: [Entry], rows: [u64]) -> Vec<Group> {
     for i in rows {
         let p = Place.of(v, i)
         if p.cmp(last) != .Equal {
-            // A built-in by its own name, the user's own as first typed.
-            let name = if p.at == OWN { v[i].label.clone() } else { p.key.clone() }
+            // One of the user's own is as its first row has it.
+            let name = v[i].label_of().to_owned()
             out.push(Group { key: name.clone(), heading: name, rows: [] })
         }
         out[out.len() - 1].rows.push(i)
@@ -354,8 +360,8 @@ pub fn factors(v: [Entry]) -> Vec<Factor> {
         if e.retired != 0 || !e.is_login() { continue }
         let .Some(s) = e.second else { continue }
         let way = if s.method == "email" { EMAIL } else if s.method == "sms" { NUMBER } else { continue }
-        let shown = list_model.text.trim(s.detail)
-        let key = if way == EMAIL { list_model.text.key(shown) } else { list_model.text.digits(shown) }
+        let shown = list_model.text.trim_blank(s.detail)
+        let key = if way == EMAIL { list_model.text.address(shown) } else { list_model.text.digits(shown) }
         // As the first login has a number; an address is shown lowercase.
         if seen.insert("$way ${key}") {
             found.push(Factor { way, key: key.clone(), shown: if way == EMAIL { key } else { shown.to_owned() } })
@@ -392,23 +398,30 @@ pub fn sections(v: [Entry], rows: [u64]) -> Vec<Section> {
     for _ in 0..27 { by_letter.push([]) }
     let at: u64 = 0
     while at < rows.len() {
-        // In Name order a site's logins follow one another, but for a file
-        // or an item of the same title between them.
+        // In Name order a site's logins follow one another, but for a row of
+        // the same title key that is not of that site.
         let end = at + 1
         while end < rows.len() && v[rows[end]].title_key == v[rows[at]].title_key { end += 1 }
-        let same: Vec<u64> = []
-        for n in at..end { if v[rows[n]].groupable() { same.push(rows[n]) } }
-        let placed = false
+        let placed: Vec<bool> = []
+        for _ in at..end { placed.push(false) }
         for n in at..end {
+            if placed[n - at] { continue }
             let e = v[rows[n]]
+            let same: Vec<u64> = []
+            if e.groupable() {
+                for m in n..end {
+                    if !v[rows[m]].groupable() || v[rows[m]].site_key != e.site_key { continue }
+                    same.push(rows[m])
+                    placed[m - at] = true
+                }
+            }
             let l = list_model.text.letter(e.title)
             let to = if l == '#' { 0 } else { (l - 'A').to_u64() + 1 }
-            if !e.groupable() || same.len() < 2 {
+            if same.len() < 2 {
                 by_letter[to].push(.One { row: rows[n] })
-            } else if !placed {
-                placed = true
+            } else {
                 same.sort_by(|x, y| by_username(v[x], v[y]))
-                by_letter[to].push(.Site { host: e.title.clone(), rows: same.clone() })
+                by_letter[to].push(.Site { host: e.title.clone(), rows: same })
             }
         }
         at = end
@@ -433,10 +446,10 @@ pub fn row_count(s: [Section]) -> u64 {
 /// A site page: the live logins of a site, those used first, newest first,
 /// then the rest by username.
 pub fn site_logins(v: [Entry], host: str, root: str, used: std.Map<str, u64>) -> Vec<u64> {
-    let site = list_model.text.key(shown_site(host, root))
+    let site = list_model.text.site_key(shown_site(host, root))
     let rows: Vec<u64> = []
     for i in 0..v.len() {
-        if v[i].groupable() && v[i].retired == 0 && v[i].title_key == site { rows.push(i) }
+        if v[i].groupable() && v[i].retired == 0 && v[i].site_key == site { rows.push(i) }
     }
     rows.sort_by(|x, y| {
         let o = by_use(used, v[x].id, v[y].id)
@@ -459,7 +472,7 @@ pub fn recent(v: [Entry], rows: [u64], used: std.Map<str, u64>) -> Vec<u64> {
     for i in rows { if used.contains_str(v[i].id) { out.push(i) } }
     out.sort_by(|x, y| {
         let o = by_use(used, v[x].id, v[y].id)
-        if o == .Equal { std.text.cmp(v[x].id, v[y].id) } else { o }
+        if o == .Equal { list_model.text.cmp(v[x].id, v[y].id) } else { o }
     })
     out.truncate(RECENT_SHOWN)
     out
@@ -506,7 +519,7 @@ fn newest(move m: std.Map<str, u64>) -> std.Map<str, u64> {
     let ids = m.keys()
     ids.sort_by(|a, b| {
         let o = by_use(m, a, b)
-        if o == .Equal { std.text.cmp(a, b) } else { o }
+        if o == .Equal { list_model.text.cmp(a, b) } else { o }
     })
     let out: std.Map<str, u64> = std.Map.new()
     for i in 0..RECENT_KEPT {
@@ -521,20 +534,16 @@ fn newest(move m: std.Map<str, u64>) -> std.Map<str, u64> {
 pub fn file_kind(name: str) -> str {
     let dot = name.rfind(".") ?? 0
     if dot == 0 || dot + 1 == name.len() { return "FILE" }
-    let out = ""
-    let at = dot + 1
-    while at < name.len() {
-        let d = std.text.decode_char(name, at)
-        out.push_scalar(std.text.upper_char(d.c))
-        at += d.len
-    }
-    out
+    list_model.text.upper(name[dot + 1..])
 }
 
 /// "512 B", "340 KB", "1.2 MB": decimal units.
-pub fn file_size(bytes: u64) -> str {
+pub fn file_size(bytes: u64) -> str { file_size_with(bytes, ".") }
+
+/// The same with the language's own decimal mark: "1,2 MB".
+pub fn file_size_with(bytes: u64, mark: str) -> str {
     if bytes < 1000 { return "$bytes B" }
     if bytes < 999500 { return "${(bytes + 500) / 1000} KB" }
     let tenths = bytes / 100000 + (if bytes % 100000 >= 50000 { 1 } else { 0 })
-    "${tenths / 10}.${tenths % 10} MB"
+    "${tenths / 10}${mark}${tenths % 10} MB"
 }

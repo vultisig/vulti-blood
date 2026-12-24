@@ -125,8 +125,8 @@ fun question(op: Int, v: List<Entry>, at: Map<Entry, Int>, i: In): Pair<() -> An
             }
         }
         else -> {
-            val title = i.str(); val file = i.str(); val size = i.u64()
-            return Pair({ listOf(letterOf(title), fileType(file), fileSize(size), title.lowercase(), title.trim()) }) { x, o ->
+            val title = i.str(); val file = i.str(); val size = i.u64(); i.str() // the decimal mark: the app asks its language
+            return Pair({ listOf(letterOf(title), fileType(file), fileSize(size), Sites.fold(title), Sites.trim(title)) }) { x, o ->
                 @Suppress("UNCHECKED_CAST")
                 val r = x as List<String>
                 o.u8(r[0].single().code); r.drop(1).forEach(o::str)

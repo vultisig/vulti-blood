@@ -13,8 +13,7 @@
  *   3. plan(rows, answers, vault)   the new logins and the counts
  * and, when the user says Import, not_in(vault now, those logins).
  * The caller adds what a new entry has besides: a random id, the dates,
- * the code's own object, and on Apple the login page
- * (normalizeLoginUrl(page, host)). An exchange (Apple) starts at 2 with
+ * the code's own object, and the login page (normalizeLoginUrl(page, host)). An exchange (Apple) starts at 2 with
  * rows of its own.
  *
  * Buffers are the caller's; nothing is allocated across the boundary and
@@ -66,8 +65,8 @@ int32_t vb_password_import_ask(const uint8_t *rows, size_t rows_len, uint8_t *ou
  * item for each line asked about, MAYBE its secret, 0 where it does not
  * read. Result: u8 1, or 4 when nothing is new, known or repeated (for a
  * CSV: there are no logins in it); u32 already in the vault, u32 empty
- * rows, u32 repeated in the file; a list of the new logins: u32 its row,
- * TEXT host, username, password, notes; u8 quick; u32 which of the row's
+ * rows, u32 repeated in the file, u8 1 when not one row has a password (the
+ * sheet says so), else 0; a list of the new logins: u32 its row, TEXT host, username, password, notes; u8 quick; u32 which of the row's
  * lines is its code, 0xFFFFFFFF for none; TEXT page, the address its login
  * page is read from (empty: none). */
 int32_t vb_password_import_plan(const uint8_t *rows, size_t rows_len, const uint8_t *answers,

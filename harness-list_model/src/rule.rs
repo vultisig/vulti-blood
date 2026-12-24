@@ -7,9 +7,68 @@ use std::cmp::{Ordering, Reverse};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use vulti_core::vault::LABELS;
 
-/// The text key: each character's own lowercase, with final sigma as sigma.
+/// The text key (`Sites.fold`): each character's own lowercase, with final
+/// sigma as sigma.
 pub fn key(s: &str) -> String {
     s.chars().flat_map(char::to_lowercase).map(|c| if c == 'ς' { 'σ' } else { c }).collect()
+}
+
+/// `Sites.lower`: only Latin, Greek, Cyrillic, Armenian and full-width
+/// letters, one by one; what tells sites apart.
+fn site_key(s: &str) -> String {
+    s.chars()
+        .flat_map(|c| if matches!(c, '\0'..'\u{590}' | '\u{1E00}'..='\u{1FFF}' | 'Ａ'..='Ｚ') { c.to_lowercase().collect::<Vec<_>>() } else { vec![c] })
+        .collect()
+}
+
+/// `Sites.trim`.
+pub fn trim(s: &str) -> &str {
+    s.trim_matches(|c: char| c.is_whitespace() || matches!(c, '\u{1C}'..='\u{1F}' | '\u{200B}' | '\u{FEFF}'))
+}
+
+/// Swift's `.whitespaces`.
+fn trim_blank(s: &str) -> &str {
+    s.trim_matches(|c: char| c == '\t' || c == '\u{200B}' || (c.is_whitespace() && !matches!(c, '\n'..='\r' | '\u{85}' | '\u{2028}' | '\u{2029}')))
+}
+
+/// Kotlin's order of strings: by UTF-16 unit.
+fn units(s: &str) -> Vec<u16> {
+    s.encode_utf16().collect()
+}
+
+/// Kotlin's CASE_INSENSITIVE_ORDER: each character's capital's small letter.
+fn caseless(s: &str) -> String {
+    s.chars()
+        .map(|c| {
+            let u = upper(c);
+            if u == 'İ' { 'i' } else { u.to_lowercase().next().unwrap() }
+        })
+        .collect()
+}
+
+/// Of names equal but for case, the one with a small letter first is first:
+/// Swift's order. Kotlin's is its HashSet's, which is none.
+fn small_first(a: &str, b: &str) -> Ordering {
+    let capital = |c: char| c.to_lowercase().next() != Some(c);
+    match a.chars().zip(b.chars()).find(|(x, y)| x != y) {
+        Some((x, y)) => capital(x).cmp(&capital(y)).then(x.cmp(&y)),
+        None => Ordering::Equal,
+    }
+}
+
+/// `Char.isDigit`: the zeros of the decimal digits up to U+FFFF.
+const ZEROS: [u32; 37] = [
+    0x30, 0x660, 0x6f0, 0x7c0, 0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66, 0xde6, 0xe50, 0xed0, 0xf20, 0x1040, 0x1090,
+    0x17e0, 0x1810, 0x1946, 0x19d0, 0x1a80, 0x1a90, 0x1b50, 0x1bb0, 0x1c40, 0x1c50, 0xa620, 0xa8d0, 0xa900, 0xa9d0, 0xa9f0, 0xaa50, 0xabf0, 0xff10,
+];
+
+fn digit(c: char) -> bool {
+    ZEROS.iter().any(|z| (*z..z + 10).contains(&(c as u32)))
+}
+
+/// For src/bin/tables.rs: what is written as an escape.
+pub fn is_mark(c: char) -> bool {
+    matches!(c as u32, 0x300..=0x36F | 0x1AB0..=0x1AFF | 0x1DC0..=0x1DFF | 0x20D0..=0x20FF)
 }
 
 /// An entry with its keys.
@@ -17,6 +76,7 @@ struct E<'a> {
     e: &'a Entry,
     at: u32,
     shown: String,
+    site: String,
     title: String,
     user: String,
 }
@@ -45,12 +105,12 @@ fn title_of(e: &Entry) -> String {
 }
 
 fn digits(s: &str) -> String {
-    s.chars().filter(char::is_ascii_digit).collect()
+    s.chars().filter(|c| digit(*c)).collect()
 }
 
 fn root_name(shown: &str) -> String {
     let r = key(shown);
-    if r.contains(':') || r.split('.').all(|p| p.bytes().all(|b| b.is_ascii_digit())) {
+    if r.contains(':') || r.chars().all(|c| c == '.' || digit(c)) {
         return r;
     }
     r.split('.').next().unwrap().to_string()
@@ -74,12 +134,17 @@ fn of_kind(e: &Entry, filter: u8) -> bool {
     }
 }
 
+/// An address as 2FA by kind has it: Swift's `lowercased()`.
+fn address(s: &str) -> String {
+    trim_blank(s).chars().flat_map(char::to_lowercase).collect()
+}
+
 fn by_factor(e: &Entry, f: &Factor) -> bool {
     let m = |want: &str| e.second.as_ref().is_some_and(|s| s.0 == want);
     let d = || &e.second.as_ref().unwrap().1;
     match f.0 {
         1 => e.totp,
-        2 => m("email") && key(d().trim()) == f.1,
+        2 => m("email") && address(d()) == f.1,
         3 => m("sms") && digits(d()) == f.1,
         4 => e.second.is_some() && !m("email") && !m("sms"),
         _ => !e.totp && e.second.is_none() && of_kind(e, PASSWORDS),
@@ -100,11 +165,12 @@ fn found(x: &E, q: &str) -> bool {
     }
     let Some((_, d)) = &e.second else { return false };
     let n = digits(q);
-    has(d) || (n.len() >= 4 && q.chars().all(|c| c.is_ascii_digit() || " +-().".contains(c)) && digits(d).contains(&n))
+    has(d) || (n.chars().count() >= 4 && q.chars().all(|c| digit(c) || " +-().".contains(c)) && digits(d).contains(&n))
 }
 
 fn name_order(a: &E, b: &E) -> Ordering {
-    (&a.title, &a.user, &a.e.id).cmp(&(&b.title, &b.user, &b.e.id))
+    let by = |x: &E| [units(&x.title), units(&x.user), units(&x.e.id)];
+    by(a).cmp(&by(b))
 }
 
 fn label_of(e: &Entry) -> &str {
@@ -112,24 +178,16 @@ fn label_of(e: &Entry) -> &str {
 }
 
 fn label_groups<'a>(rows: &[&'a E<'a>]) -> Vec<(String, String, Vec<&'a E<'a>>)> {
-    let mut own: Vec<&str> = vec![];
-    for r in rows {
-        let l = label_of(r.e);
-        if !l.is_empty() && !LABELS.contains(&l) && !own.iter().any(|o| key(o) == key(l)) {
-            own.push(l);
-        }
-    }
-    own.sort_by_key(|o| key(o));
-    let mut menu: Vec<&str> = LABELS[..LABELS.len() - 1].to_vec();
-    menu.extend(own);
-    menu.push("other");
+    // Which labels there are, and which are one, is the core's to say.
+    let mut menu = vulti_core::vault::label_menu(rows.iter().map(|r| label_of(r.e)));
     let mut by: Vec<Vec<&E>> = vec![vec![]; menu.len() + 1];
     for r in rows {
         let l = label_of(r.e);
-        let at = if l.is_empty() { menu.len() } else { menu.iter().position(|m| key(m) == key(l)).unwrap() };
+        let own = |m: &String| !LABELS.contains(&m.as_str()) && m.to_lowercase() == l.to_lowercase();
+        let at = if l.is_empty() { menu.len() } else { menu.iter().position(|m| m == l).or(menu.iter().position(own)).unwrap() };
         by[at].push(r);
     }
-    menu.push("");
+    menu.push(String::new());
     menu.iter()
         .zip(by)
         .filter(|(_, g)| !g.is_empty())
@@ -141,17 +199,17 @@ fn label_groups<'a>(rows: &[&'a E<'a>]) -> Vec<(String, String, Vec<&'a E<'a>>)>
 }
 
 fn username_groups<'a>(rows: &[&'a E<'a>]) -> Vec<(String, String, Vec<&'a E<'a>>)> {
-    let mut by: BTreeMap<String, Vec<&E>> = BTreeMap::new();
+    let mut by: BTreeMap<Vec<u16>, Vec<&E>> = BTreeMap::new();
     for r in rows {
-        by.entry(if login(r.e) { key(r.e.username.trim()) } else { String::new() }).or_default().push(r);
+        by.entry(units(&if login(r.e) { key(trim(&r.e.username)) } else { String::new() })).or_default().push(r);
     }
-    let none = by.remove("");
+    let none = by.remove(&vec![]);
     let mut out: Vec<_> = by
         .into_iter()
         .map(|(k, mut g)| {
             g.sort_by(|a, b| name_order(a, b));
-            let head = g[0].e.username.trim().to_string();
-            (format!("user:{k}"), head, g)
+            let head = trim(&g[0].e.username).to_string();
+            (format!("user:{}", String::from_utf16(&k).unwrap()), head, g)
         })
         .collect();
     if let Some(mut g) = none {
@@ -161,15 +219,18 @@ fn username_groups<'a>(rows: &[&'a E<'a>]) -> Vec<(String, String, Vec<&'a E<'a>
     out
 }
 
-/// The base letters of the accented Latin blocks, as DIFFERENCES.md says:
-/// by compatibility decomposition, marks dropped, uppercased.
+/// Swift's letter: the first character without accent, case or width.
 pub fn letter(title: &str) -> u8 {
-    let Some(c) = title.trim().chars().next() else { return b'#' };
+    let Some(c) = trim_blank(title).chars().next() else { return b'#' };
     let c = c as u32;
     let base = match c {
         0..=0x7F => c as u8,
         0xC0..=0x24F => LATIN[(c - 0xC0) as usize],
         0x1E00..=0x1EFF => LATIN_MORE[(c - 0x1E00) as usize],
+        0x212A => b'K',
+        0x212B => b'A',
+        0xFB00..=0xFB04 => b'F',
+        0xFB05 | 0xFB06 => b'S',
         0xFF21..=0xFF3A => (c - 0xFF21) as u8 + b'A',
         0xFF41..=0xFF5A => (c - 0xFF41) as u8 + b'A',
         _ => b'#',
@@ -186,18 +247,18 @@ fn groupable(e: &Entry) -> bool {
 fn sections(rows: &[&E]) -> Vec<(u8, Vec<Row>)> {
     let mut site: HashMap<String, Vec<&E>> = HashMap::new();
     for r in rows.iter().filter(|r| groupable(r.e)) {
-        site.entry(key(&r.shown)).or_default().push(r);
+        site.entry(r.site.clone()).or_default().push(r);
     }
     let mut out: BTreeMap<u8, Vec<Row>> = BTreeMap::new();
     let mut placed = HashSet::new();
     for r in rows {
-        let row = match site.get(&key(&r.shown)) {
+        let row = match site.get(&r.site) {
             Some(same) if groupable(r.e) && same.len() > 1 => {
-                if !placed.insert(key(&r.shown)) {
+                if !placed.insert(r.site.clone()) {
                     continue;
                 }
                 let mut s = same.clone();
-                s.sort_by(|a, b| (&a.user, &a.e.id).cmp(&(&b.user, &b.e.id)));
+                s.sort_by_key(|x| (units(&x.user), units(&x.e.id)));
                 Row::Site(r.shown.clone(), s.iter().map(|x| x.at).collect())
             }
             _ => Row::One(r.at),
@@ -211,7 +272,7 @@ fn sections(rows: &[&E]) -> Vec<(u8, Vec<Row>)> {
 fn keyed(v: &[Entry]) -> Vec<E<'_>> {
     v.iter()
         .enumerate()
-        .map(|(i, e)| E { e, at: i as u32, shown: shown_site(&e.host), title: key(&title_of(e)), user: key(&e.username) })
+        .map(|(i, e)| E { e, at: i as u32, shown: shown_site(&e.host), site: site_key(&shown_site(&e.host)), title: key(&title_of(e)), user: key(&e.username) })
         .collect()
 }
 
@@ -230,10 +291,10 @@ fn factors(v: &[Entry]) -> Vec<(u8, String, String)> {
     for e in &live {
         match &e.second {
             Some((m, d)) if m == "email" => {
-                emails.insert(key(d.trim()));
+                emails.insert(address(d));
             }
             Some((m, d)) if m == "sms" => {
-                numbers.entry(digits(d)).or_insert_with(|| d.trim().to_string());
+                numbers.entry(digits(d)).or_insert_with(|| trim_blank(d).to_string());
             }
             _ => {}
         }
@@ -250,7 +311,7 @@ fn factors(v: &[Entry]) -> Vec<(u8, String, String)> {
 
 fn view(v: &[Entry], query: &str, sort: u8, filter: u8, factor: &Factor, only: Option<&[String]>, used: &Used) -> View {
     let all = keyed(v);
-    let q = key(query.trim());
+    let q = key(trim(query));
     let mut m: Vec<&E> = all
         .iter()
         .filter(|x| only.is_none_or(|o| o.contains(&x.e.id)))
@@ -279,7 +340,7 @@ fn view(v: &[Entry], query: &str, sort: u8, filter: u8, factor: &Factor, only: O
     }
     let when = recents(used);
     let mut recent: Vec<&E> = m.iter().copied().filter(|x| when.contains_key(x.e.id.as_str())).collect();
-    recent.sort_by_key(|x| (Reverse(when[x.e.id.as_str()]), &x.e.id));
+    recent.sort_by_key(|x| (Reverse(when[x.e.id.as_str()]), units(&x.e.id)));
     recent.truncate(5);
     let first: HashSet<&str> = recent.iter().map(|x| x.e.id.as_str()).collect();
     let flat = recent.iter().chain(m.iter().filter(|x| !first.contains(x.e.id.as_str()))).map(|x| x.at).collect();
@@ -340,15 +401,15 @@ fn files(v: &[Entry], a: &Ask) -> Files {
         }
     }
     let sorted = |mut x: Vec<&(u32, &Entry, &str, &str)>| -> Vec<u32> {
-        x.sort_by_key(|f| (key(f.3), &f.1.id));
+        x.sort_by_key(|f| (caseless(f.3), units(&f.1.id)));
         x.iter().map(|f| f.0).collect()
     };
     let mut sub: Vec<&str> = all.iter().copied().filter(|p| parent(p) == folder).collect();
-    sub.sort_by_key(|p| (key(name(p)), *p));
+    sub.sort_by(|a, b| caseless(name(a)).cmp(&caseless(name(b))).then(small_first(a, b)));
     let mut targets: Vec<&str> = all.iter().copied().collect();
-    targets.sort_by_key(|p| (key(p), *p));
+    targets.sort_by(|a, b| caseless(a).cmp(&caseless(b)).then(small_first(a, b)));
     targets.insert(0, "");
-    let q = key(query.trim());
+    let q = key(trim(query));
     let path = folder_path(&if up.is_empty() { named.replace('/', "-") } else { format!("{up}/{}", named.replace('/', "-")) });
     let ok = !path.is_empty() && parent(&path) == up && (same.as_deref() == Some(&path) || !all.contains(path.as_str()));
     Files {
@@ -379,7 +440,7 @@ fn files(v: &[Entry], a: &Ask) -> Files {
 fn newest(m: BTreeMap<String, u64>) -> Used {
     let mut v: Used = m.into_iter().collect();
     if v.len() > 20 {
-        v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        v.sort_by_key(|x| (Reverse(x.1), units(&x.0)));
         v.truncate(20);
         v.sort();
     }
@@ -406,18 +467,18 @@ fn upper(c: char) -> char {
 fn file_kind(n: &str) -> String {
     match n.rfind('.') {
         // An extension, and something before its dot.
-        Some(i) if i > 0 && i + 1 < n.len() => n[i + 1..].chars().map(upper).collect(),
+        Some(i) if i > 0 && i + 1 < n.len() => n[i + 1..].to_uppercase(),
         _ => "FILE".into(),
     }
 }
 
-fn file_size(n: u64) -> String {
+fn file_size(n: u64, point: &str) -> String {
     match n {
         0..=999 => format!("{n} B"),
         1000..=999_499 => format!("{} KB", (n + 500) / 1000),
         _ => {
             let t = n / 100_000 + (n % 100_000 >= 50_000) as u64;
-            format!("{}.{} MB", t / 10, t % 10)
+            format!("{}{point}{} MB", t / 10, t % 10)
         }
     }
 }
@@ -431,9 +492,9 @@ pub fn answer(c: &Case) -> Answer {
         Ask::Site { host, used } => {
             let all = keyed(v);
             let when = recents(used);
-            let site = key(&shown_site(host));
-            let mut m: Vec<&E> = all.iter().filter(|x| groupable(x.e) && x.e.retired == 0 && key(&x.shown) == site).collect();
-            m.sort_by_key(|x| (Reverse(when.get(x.e.id.as_str()).copied()), &x.user, &x.e.id));
+            let site = site_key(&shown_site(host));
+            let mut m: Vec<&E> = all.iter().filter(|x| groupable(x.e) && x.e.retired == 0 && x.site == site).collect();
+            m.sort_by_key(|x| (Reverse(when.get(x.e.id.as_str()).copied()), units(&x.user), units(&x.e.id)));
             Answer::Site(m.iter().map(|x| x.at).collect())
         }
         a @ Ask::Files { .. } => Answer::Files(files(v, a)),
@@ -451,12 +512,12 @@ pub fn answer(c: &Case) -> Answer {
             by.sort_by_key(|i| Reverse(when.get(v[*i as usize].id.as_str()).copied()));
             Answer::Used { noted: newest(noted), merged: Some(newest(merged)), by_recent: by }
         }
-        Ask::Text { title, file, size } => Answer::Text {
+        Ask::Text { title, file, size, point } => Answer::Text {
             letter: letter(title),
             kind: file_kind(file),
-            size: file_size(*size),
+            size: file_size(*size, point),
             key: key(title),
-            trimmed: title.trim().to_string(),
+            trimmed: trim(title).to_string(),
         },
     }
 }

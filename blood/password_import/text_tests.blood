@@ -1,9 +1,9 @@
-// What Java 17 answers for the same (DIFFERENCES.md, rows 2, 4, 8, 11, 14).
 namespace password_import.text
 
 test "white space" {
     assert trim(" \t\u{A0}\u{1F}x\u{2028}\u{3000}\r\n") == "x"
-    assert trim("\u{85}x\u{200B}") == "\u{85}x\u{200B}"
+    assert trim("\u{85}\u{FEFF}x\u{200B}") == "x"
+    assert trim("\u{180E}x\u{200D}") == "\u{180E}x\u{200D}"
     assert trim(" \n ") == ""
     assert trim_line_ends("\r\n  p \u{2028}\n") == "  p \u{2028}"
 }
@@ -14,27 +14,15 @@ test "lines" {
 }
 
 test "digits" {
-    assert all_digits("") && all_digits("8٣\u{FF19}")
-    assert !all_digits("½") && !all_digits("\u{1D7D8}") && !all_digits("8\u{301}")
+    assert all_digits("") && all_digits("8080")
+    assert !all_digits("٣") && !all_digits("\u{FF19}") && !all_digits("½") && !all_digits("8\u{301}")
 }
 
-test "lower case" {
-    assert lowercase("WWW.ÄÖ.Com") == "www.äö.com"
-    assert lowercase("İ") == "i\u{307}"
-    assert lowercase("Σ") == "σ"
-    assert lowercase("ΟΔΟΣ ΟΔΟΣ") == "οδος οδος"
-    assert lowercase("ΑΣ.GR") == "ασ.gr"
-    assert lowercase("ΑΣ. GR") == "ας. gr"
-    assert lowercase("ΑΣ@GR") == "ας@gr"
-    assert lowercase("ΑΣΣ") == "ασς"
-    assert lowercase("ΑΣ6.GR ΑΣ6GR ΑΣ-GR ΑΣ--GR") == "ας6.gr ασ6gr ασ-gr ας--gr"
-    assert lowercase("ßΣ ΐΣ") == "ßς ΐς"
-    assert lowercase("Α\u{301}Σ\u{301}") == "α\u{301}ς\u{301}"
-}
-
-test "equal but for case" {
-    assert eq_ignore_case("tfc:kEEPER", "TFC:Keeper")
-    assert eq_ignore_case("$$onet\u{131}mecode", "$$oneTimeCode")
-    assert eq_ignore_case("$$oneT\u{130}meCode", "$$oneTimeCode")
-    assert !eq_ignore_case("TFC:Keepe", "TFC:Keeper") && !eq_ignore_case("TFC:Keeperr", "TFC:Keeper")
+test "lower case, letter by letter" {
+    assert lower("WWW.ÄÖ.Com") == "www.äö.com"
+    assert lower("İI ẞ ＡＺ \u{1F88}") == "i\u{307}i ß ａｚ \u{1F80}"
+    // A sigma is never made final, and a typed final one stays.
+    assert lower("Σ ΟΔΟΣ οδος ΑΣ.GR") == "σ οδοσ οδος ασ.gr"
+    // Letters outside those scripts stay as they are.
+    assert lower("\u{10A0}\u{212A}\u{A7C0}\u{10400}") == "\u{10A0}\u{212A}\u{A7C0}\u{10400}"
 }

@@ -12,7 +12,7 @@ fn listed(e: &Entry, query: &str, sort: u8, filter: u8) -> Why {
     if filter == CODES && !e.totp && e.second.is_some() {
         return "2FA filter: a second factor kept elsewhere";
     }
-    if query.trim().is_empty() {
+    if rule::trim(query).is_empty() {
         return if !query.is_empty() {
             "query of line breaks or odd spaces"
         } else if sort == LABEL {
@@ -21,7 +21,7 @@ fn listed(e: &Entry, query: &str, sort: u8, filter: u8) -> Why {
             "filter"
         };
     }
-    let q = rule::key(query.trim());
+    let q = rule::key(rule::trim(query));
     let has = |s: &str| rule::key(s).contains(&q);
     if let Some((_, d)) = &e.second {
         let n: String = q.chars().filter(char::is_ascii_digit).collect();
@@ -64,6 +64,58 @@ fn first<'a, T: PartialEq>(x: &'a [T], y: &'a [T]) -> Option<(&'a T, &'a T)> {
     x.iter().zip(y).find(|(a, b)| a != b)
 }
 
+/// The parts of an answer, each with its name.
+fn parts(a: &Answer) -> Vec<(Why, String)> {
+    macro_rules! p { ($($n:literal: $x:expr),* $(,)?) => { vec![$(($n, format!("{:?}", $x))),*] } }
+    match a {
+        Answer::View(v) => p!["rows": v.visible, "grouped": v.grouped, "groups": v.groups, "recent": v.recent, "recent first": v.flat, "long": v.long,
+            "sections": v.sections, "section rows": v.rows, "sorts": v.sorts, "filters": v.filters, "filter offered": v.filtered, "2FA by kind": v.factors],
+        Answer::Site(v) => p!["site page": v],
+        Answer::Files(f) => p!["folders": f.folders, "subfolders": f.subfolders, "files": f.inside, "count": f.count, "found files": f.search,
+            "move targets": f.targets, "moved": f.moved, "new folder": f.named],
+        Answer::Used { noted, by_recent, .. } => p!["noted": noted, "by recent": by_recent],
+        Answer::Text { letter, kind, size, key, trimmed } => p!["letter": letter, "file type": kind, "file size": size, "key": key, "trimmed": trimmed],
+    }
+}
+
+/// The parts in which `a` and `b` are not the same.
+pub fn changed(a: &Answer, b: &Answer) -> Vec<Why> {
+    parts(a).iter().zip(parts(b)).filter(|(x, y)| x.1 != y.1).map(|(x, _)| x.0).collect()
+}
+
+/// The lists of an answer that are in an order.
+fn orders(a: &Answer) -> Vec<Vec<String>> {
+    let s = |v: &[u32]| v.iter().map(u32::to_string).collect::<Vec<_>>();
+    match a {
+        Answer::View(v) => vec![s(&v.visible), v.groups.iter().map(|g| g.1.clone()).collect()],
+        Answer::Site(v) => vec![s(v)],
+        Answer::Files(f) => vec![f.subfolders.clone(), f.targets.clone(), s(&f.inside), s(&f.search)],
+        _ => vec![],
+    }
+}
+
+/// Where the two apps answer alike and `port` does not: the parts of the
+/// answer, and any two things the port alone has the other way round, though
+/// the apps differ elsewhere in the same list.
+pub fn overruled(kotlin: &Answer, swift: &Answer, port: &Answer) -> BTreeSet<Why> {
+    let mut out: BTreeSet<Why> =
+        parts(kotlin).iter().zip(parts(swift)).zip(parts(port)).filter(|((k, s), p)| k.1 == s.1 && k.1 != p.1).map(|((k, _), _)| k.0).collect();
+    for ((k, s), p) in orders(kotlin).iter().zip(orders(swift)).zip(orders(port)) {
+        let at = |l: &[String]| l.iter().enumerate().map(|(i, x)| (x.clone(), i)).collect::<BTreeMap<_, _>>();
+        let (k, s) = (at(k), at(&s));
+        for (i, x) in p.iter().enumerate() {
+            for y in &p[i + 1..] {
+                if let (Some(a), Some(b), Some(c), Some(d)) = (k.get(x), k.get(y), s.get(x), s.get(y)) {
+                    if a > b && c > d {
+                        out.insert("the order of two");
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
 pub fn why(c: &Case, a: &Answer, b: &Answer) -> BTreeSet<Why> {
     let mut out = BTreeSet::new();
     if a == b {
@@ -78,7 +130,7 @@ pub fn why(c: &Case, a: &Answer, b: &Answer) -> BTreeSet<Why> {
         (Answer::View(x), Answer::View(y), Ask::View { query, sort, filter, .. }) => {
             let (p, q): (BTreeSet<u32>, BTreeSet<u32>) = (x.visible.iter().copied().collect(), y.visible.iter().copied().collect());
             // Line breaks searched for find nothing at all.
-            let odd = query.trim().is_empty() && query.chars().any(|c| c != ' ') && (p.is_empty() || q.is_empty());
+            let odd = rule::trim(query).is_empty() && query.chars().any(|c| c != ' ') && (p.is_empty() || q.is_empty());
             for i in p.symmetric_difference(&q) {
                 out.insert(if odd { "query of line breaks or odd spaces" } else { listed(&c.vault[*i as usize], query, *sort, *filter) });
             }

@@ -62,6 +62,7 @@ pub fn vb_password_import_plan(rows_in: [u8], answers_in: [u8], existing_in: [u8
     r.push_u32_le(p.duplicates)
     r.push_u32_le(p.unusable)
     r.push_u32_le(p.repeated)
+    r.push_byte(if p.no_passwords { 1 } else { 0 })
     r.push_u32_le(p.entries.len().to_u32())
     for e in p.entries {
         r.push_u32_le(e.row.to_u32())

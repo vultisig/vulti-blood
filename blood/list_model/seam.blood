@@ -134,7 +134,7 @@ pub fn vb_list_model_text(vault: [u8], ask: [u8], mut out: [u8]) -> i32 {
     let b = answer()
     b.push_byte(list_model.text.letter(q.title))
     put_text(mut b, list_model.file_kind(q.file))
-    put_text(mut b, list_model.file_size(q.size))
+    put_text(mut b, list_model.file_size_with(q.size, q.mark))
     put_text(mut b, list_model.text.key(q.title))
     put_text(mut b, list_model.text.trim(q.title))
     put(b, mut out)
@@ -146,7 +146,7 @@ struct ViewAsk { ask: list_model.Ask, used: std.Map<str, u64> }
 struct SiteAsk { host: str, root: str, used: std.Map<str, u64> }
 struct FilesAsk { folder: str, query: str, extra: Vec<str>, from: str, to: str, parent: str, name: str, same: Option<str> }
 struct UsedAsk { used: std.Map<str, u64>, id: str, at: u64, other: std.Map<str, u64> }
-struct TextAsk { title: str, file: str, size: u64 }
+struct TextAsk { title: str, file: str, size: u64, mark: str }
 
 fn entries(src: [u8]) -> Option<Vec<list_model.Entry>> {
     let r = std.bytes.Reader.new(src)
@@ -248,7 +248,7 @@ fn used_ask(src: [u8]) -> Option<UsedAsk> {
 
 fn text_ask(src: [u8]) -> Option<TextAsk> {
     let r = std.bytes.Reader.new(src)
-    let q = TextAsk { title: text(mut r)?, file: text(mut r)?, size: r.u64_le()? }
+    let q = TextAsk { title: text(mut r)?, file: text(mut r)?, size: r.u64_le()?, mark: text(mut r)? }
     if r.remaining() > 0 { return .None }
     .Some(q)
 }

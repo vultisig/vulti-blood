@@ -11,7 +11,7 @@ fn sweep() {
     let none = Rc::new(vec![]);
     let cases: Vec<Case> = all
         .iter()
-        .map(|c| Case { vault_no: 0, vault: none.clone(), ask: Ask::Text { title: c.to_string(), file: format!("a.{c}"), size: 1 } })
+        .map(|c| Case { vault_no: 0, vault: none.clone(), ask: Ask::Text { title: c.to_string(), file: format!("a.{c}"), size: 1, point: ".".into() } })
         .collect();
     let blood = Blood::load();
     let parse = |b: &[u8]| Answer::parse(4, b).unwrap();
@@ -26,6 +26,12 @@ fn sweep() {
         sides.push(("Blood", "rule", &b, &r));
     }
     println!("sweep of {} characters", all.len());
+    for i in 0..all.len() {
+        let not = compare::overruled(&k[i], &s[i], sides.last().unwrap().2.get(i).unwrap());
+        if !not.is_empty() {
+            println!("  THE APPS AGREE AND {} DIFFERS: U+{:04X} {not:?}", sides.last().unwrap().0, all[i] as u32);
+        }
+    }
     for (x, y, p, q) in sides {
         for (n, what) in ["letter", "lowercase", "trim", "capital"].iter().enumerate() {
             let part = |a: &Answer| match a {

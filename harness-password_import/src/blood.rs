@@ -42,9 +42,10 @@ pub fn vault(l: &[Login]) -> Vec<u8> {
     f.into_vec()
 }
 
-/// The plan as the app holds it, and each entry's login page (Apple).
+/// The plan as the app holds it, and each entry's login page.
 pub struct Planned {
     pub counts: (u32, u32, u32),
+    pub no_passwords: bool,
     pub entries: Vec<New>,
     pub pages: Vec<Option<String>>,
 }
@@ -132,6 +133,7 @@ impl Blood {
         let mut r = Reader::new(&plan);
         let tag = r.u8()?;
         let counts = (r.u32()?, r.u32()?, r.u32()?);
+        let no_passwords = r.u8()? == 1;
         let (mut entries, mut pages) = (vec![], vec![]);
         for _ in 0..r.count()? {
             let row = r.u32()? as usize;
@@ -155,7 +157,7 @@ impl Blood {
             });
         }
         assert!(r.finished());
-        Some(if tag == 1 { Ok(Planned { counts, entries, pages }) } else { Err(tag) })
+        Some(if tag == 1 { Ok(Planned { counts, no_passwords, entries, pages }) } else { Err(tag) })
     }
 
     /// A case's answer as the reference runners give it, and the pages.
@@ -174,6 +176,6 @@ impl Blood {
         let fresh = (0..r.count()?).map(|_| r.u32()).collect::<Option<_>>()?;
         assert!(r.finished());
         let (duplicates, unusable, repeated) = p.counts;
-        Some((Answer::Plan { duplicates, unusable, repeated, entries: p.entries, fresh }, p.pages))
+        Some((Answer::Plan { duplicates, unusable, repeated, no_passwords: p.no_passwords, entries: p.entries, fresh }, p.pages))
     }
 }

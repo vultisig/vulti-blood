@@ -313,10 +313,11 @@ test "K S letters fold accents, case and width" {
     assert list_model.text.letter("ｚ") == 'Z'
     assert list_model.text.letter("zoo") == 'Z'
     assert list_model.text.letter("ế") == 'E'
-    assert list_model.text.letter("ǆ") == 'D'
-    // Its capital is "SS".
+    assert list_model.text.letter("ẞ") == 'S'
+    assert list_model.text.letter("ﬁle") == 'F'
+    assert list_model.text.letter("\u{212A}elvin") == 'K'
     assert list_model.text.letter("ßtore") == 'S'
-    for s in ["1password.example", "_x", "", "  ", "Ωmega", "Øre", "😀", "[", "@", "{"] { assert list_model.text.letter(s) == '#' }
+    for s in ["1password.example", "_x", "", "  ", "Ωmega", "Øre", "ǆ", "①", "😀", "[", "@", "{"] { assert list_model.text.letter(s) == '#' }
 }
 
 test "K S sections: # first, then A to Z, a site's logins one row" {
@@ -395,6 +396,20 @@ test "the rule: keys" {
     assert list_model.text.key("ẞ ı ſ") == "ß ı ſ"
     assert list_model.text.trim("\u{a0}\n x y \u{2003}") == "x y"
     assert list_model.text.trim(" \t ") == ""
+    assert list_model.text.trim("\u{feff}\u{200b}x\u{1c}\n") == "x"
+    assert list_model.text.trim_blank("\u{200b} x\n") == "x\n"
+    // Sites: the scripts a name is told apart by; a typed final sigma stays.
+    assert list_model.text.site_key("BÜCHER.de ΟΔΟΣ οδος Ａ İ \u{10A0}") == "bücher.de οδοσ οδος ａ i\u{307} \u{10A0}"
+    // The core's labels: a final sigma, by the letters around it.
+    assert list_model.text.label_key("ΟΔΟΣ Σ ΑΣ.Β ΑΣ. A\u{301}Σ") == "οδος σ ασ.β ας. a\u{301}ς"
+    assert list_model.text.digits("٠4½१") == "٠4१"
+}
+
+test "K S a file's type in full capitals, its size with the language's mark" {
+    assert file_kind("a.straße") == "STRASSE"
+    assert file_kind("a.ﬃ") == "FFI"
+    assert file_size(1234567) == "1.2 MB"
+    assert file_size_with(1234567, ",") == "1,2 MB"
 }
 
 test "the rule: no label is lost, none joined that the menu keeps apart" {
@@ -402,10 +417,10 @@ test "the rule: no label is lost, none joined that the menu keeps apart" {
         labelled("a", "a.com", "İx"), labelled("b", "b.com", "i\u{307}x"), labelled("c", "c.com", "ΟΔΟΣ"), labelled("d", "d.com", "οδος"),
         labelled("e", "e.com", "ı"), labelled("f", "f.com", "i"), labelled("g", "g.com", "Finance"),
     ]
-    assert grouped(v, LABEL) == "finance: g | i: f | İx: a b | ı: e | ΟΔΟΣ: c d"
+    assert grouped(v, LABEL) == "Finance: g | i: f | İx: a b | ı: e | ΟΔΟΣ: c d"
 }
 
-test "the rule: order by code point" {
+test "the rule: order by UTF-16 unit" {
     let v: Vec<Entry> = [at("1", "x.com", "😀"), at("2", "x.com", "Ａ"), at("3", "x.com", "é"), at("4", "x.com", "z"), at("5", "x.com", "e\u{301}")]
-    assert list(v, "", NAME, ALL) == "5 4 3 2 1"
+    assert list(v, "", NAME, ALL) == "5 4 3 1 2"
 }

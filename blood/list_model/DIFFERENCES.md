@@ -1,186 +1,135 @@
-# The list model: Kotlin against Swift
+# The list model: Kotlin, Swift and the port
 
 What the vault's main list shows is written twice in Vulti, once for
-Android and desktop and once for the iPhone and Mac. This compares the two,
-then defines the one behaviour the Blood port has.
+Android and desktop and once for the iPhone and Mac. The two apps are the
+specification: **where they give one answer, the port gives it**. Where they
+part, this says which side the port takes and why.
 
-- **K** is `android/vault/src/main/java/com/vulti/engine/ListModel.kt`
-  (`Items.kt` beside it). **S** is `apple/Shared/Core/EntryList.swift`
-  (`Items.swift` beside it; `QuickTier` is `QuickTier.swift`). **UI** is
-  `docs/APP-UI.md`, **SPEC** is `docs/SPEC.md`. All as in the worktree
-  `usage-overflow`.
-- Every difference below was seen by running both unmodified sources,
-  unless it is marked *(read)*: then it is from the source only. The
-  examples of parts 1 and 2, the bugs and the file orders are a test
-  (`the_examples_in_differences_md` in harness-list_model).
-- Counts are from `differences 1200 53759` (harness-list_model): 12,000
-  generated cases, English, macOS 26, JDK 27. 331 of them ask for one kind
-  of 2FA, which Kotlin does not have, so 11,669 compare Kotlin with Swift.
-  The generator prefers awkward text: the counts say how often a cause
-  shows there, not how often a user meets it. A case can count under
-  several causes.
+- **K** is `android/vault/src/main/java/com/vulti/engine/ListModel.kt`,
+  **S** is `apple/Shared/Core/EntryList.swift`; their text rules are `Sites`
+  in `PasswordImport.kt` and `QuickTier.swift`. Both unmodified, at the
+  commit in `harness-list_model/APPS_COMMIT` (Vulti's branch `harden-apps`),
+  built and run by the harness. Java 17, which the desktop app ships (JDK 27
+  gives the same counts); macOS 26; English.
+- An earlier version was written against the apps before that branch and held
+  the port to a rule of its author's. Its answers are kept in
+  `vectors/list_model.before.bin`; the test
+  `what_changed_since_the_first_rule` names the 46 of 720 that changed, and why.
 
-**Kotlin and Swift differ on 2,564 of 11,669 cases**: 526 of 2,920 with
-ASCII text only, 640 of 2,924 with accented Latin, 657 of 2,920 with other
-scripts, 741 of 2,905 with text chosen to be hard.
+## What is checked
 
-## 1. What is listed, found and offered
+`blood_answers_as_the_apps_where_they_agree` asks Kotlin, Swift and Blood 5
+seeds of 10,000 generated cases and fails when the two apps agree on any part
+of an answer, or on which of two rows, files or folders comes first, and Blood
+does not:
 
-| # | Kotlin | Swift | Input that shows it | Documentation | Cases |
-|---|---|---|---|---|---|
-| 1 | 2FA filter: one-time codes only (K:64) | also a login whose second factor is kept elsewhere (S:55) | a login with "text message to 0400 111 222" and no code; filter 2FA: missing on Android | UI 1001-1003 "or a login whose Other two-factor is set": **Swift** | 19 |
-| 2 | search does not look at the second factor (K:139-145) | finds its address or number, a number however spaced (S:194-202) | search `0400111222`: found on Apple only | UI 1014-1015: **Swift** | 80 |
-| 3 | notes are searched for items only (K:143) | notes of logins and files too (S:198) | a login with the note "old bank", search `bank` | UI 829-834, 1287 name site, username, label, file name; notes only for items (1498): **Kotlin** | 323 |
-| 4 | the filter is offered for a file, a code or an item (K:217) | for a second factor kept elsewhere too (S:62) | a vault whose only 2FA is by text message | UI 1000: **Kotlin**. But then #1's logins cannot be filtered in such a vault; the text looks unfinished | 19 |
-| 5 | no 2FA by kind | `TwoFactor` (S:74-131) | - | UI 1008 "(Mac and iPhone)": both right | - |
-| 6 | a query of only line breaks is no query (K:132, 278: `trim`, `isBlank`) | it is searched for, and finds nothing (S:189, `.whitespaces`) | search "\n" (a paste) | silent; the rule trims all white space | 97 |
-| 7 | a missing title is the kind's name in the device's language (Items.kt:30-36), for sort and letter too | the core's English name (Items.swift:13) | an untitled Wi-Fi item with the app in German: another place and letter | silent. Kotlin sorts by what the row says | 0 in English; Kotlin in German against English: 109 of 4,000 |
+| Seed | All alike | Blood as Kotlin | as Swift | All differ | **Apps agree, Blood differs** | 2FA by kind |
+|---|---|---|---|---|---|---|
+| 3340 | 8,229 | 714 | 278 | 508 | **0** | 271 |
+| 424242 | 8,218 | 691 | 282 | 538 | **0** | 271 |
+| 1 | 8,225 | 764 | 278 | 465 | **0** | 268 |
+| 2 | 8,207 | 726 | 307 | 497 | **0** | 263 |
+| 3 | 8,202 | 748 | 277 | 515 | **0** | 258 |
 
-## 2. Text: comparing and matching
+"All differ" is mostly a folder list with two causes in it: Blood is with
+Kotlin on one and with Swift on the other. 2FA by kind is only in Swift, and
+Blood is held to it: 1,324 of the 1,331 are the same, the other 7 are classes
+7, 9 and 11 below.
 
-| # | Kotlin | Swift | Input | Documentation | Cases |
-|---|---|---|---|---|---|
-| 8 | `<` on strings: UTF-16 units (K:120) | `<` on `String`: code points after canonical composition (S:207-211) | "😀" and "Ａ" (full width): Kotlin 😀 first, Swift Ａ first | silent | 54 |
-| 9 | as stored | "e◌́" (two characters) equals "é" | "e◌́clair" and "f": Kotlin éclair first, Swift f first. Also site rows, labels and usernames: one group or two | silent | 30 (order); part of the 38 groups put together or apart |
-| 10 | `contains` on UTF-16 units (K:142-144) | `contains` on whole visible characters (S:198-202) | search `👍` in "👍🏽", `👩` in "👨‍👩‍👧", `❤` in "❤️": Kotlin finds, Swift does not | "case-insensitive" only | 16 |
-| 11 | "ΟΔΟΣ" in lower case is "οδος" (final sigma) | "οδοσ" | both sort and group "ΟΔΟΣ" and "οδος": Kotlin one group, Swift two. Neither finds "οδοσ…" from "οδος" | SPEC 6.29: labels that differ only in case are one | 13 (text); part of the groups |
-| 12 | `trim()`: line breaks and U+001C-1F too, not U+200B | `.whitespaces`: U+200B too, no line break | " bob" with U+200B in front | silent | 2 |
-| 13 | label groups match by `equals(ignoreCase)` (K:212), the menu by the core's lower case | both by its own lower case (S:243-270) | see "Bugs" 1 and 2 | SPEC 6.29 | 12 + part of the groups |
-| 14 | first letter: compatibility form, marks dropped (K:281-286) | `folding` without case, accents, width (S:362-367) | "ﬁle", "①": see below | UI "folded": silent | 4 + 23 |
-| 15 | a host's parts: an empty part counts, ASCII and other *digits* (K:108-112) | empty parts dropped, anything *numeric* (QuickTier:1189-1194) | host ".hidden": searched as "" / "hidden"; host "½.¼" is a number to Swift, searched whole | UI 829: neither is a domain, so silent | part of 16 |
+**The one exception**, checked character by character over all 1,112,064: 41
+letters (U+0277, U+027C, U+AB4B, U+AB4C, and 37 first assigned in Unicode 18)
+got their other case in Unicode 18. Blood has those tables; the apps' systems
+do not yet, so the apps leave the letters as they are. Nothing to change: the
+apps will answer the same once their systems have Unicode 18.
 
-Letters: of all 1,112,064 characters, 1,033 fall under another letter:
-1,025 compatibility characters that Kotlin files under a letter and Swift
-mostly under "#" (ª º ǆ ʰ ℀ Ⓐ 𝐀), and "ẞ", the Kelvin and Ångström signs
-and the ff ligatures go one way or the other. Lower case of one character on
-its own is the same on both for every character.
+## Where the apps differ, and whom the port follows
 
-## 3. Files
+Counts are from `differences 1200 53759` (harness-list_model): 11,675 cases, of
+which **1,793 differ** between Kotlin and Swift (327 of 2,924 with ASCII text
+only). The generator prefers awkward text: a count says how often a cause
+shows there, not how often a user meets it. A case can count under several.
+(Before it also made folders alike but for case, it gave 1,690 of 11,669.)
 
-| # | Kotlin | Swift | Input | Documentation | Cases |
-|---|---|---|---|---|---|
-| 16 | labels and folders by `CASE_INSENSITIVE_ORDER` (K:420, 462, 509) | by `localizedStandardCompare`, as Finder does (S:574, 595; `moveTargets` in AppModel.swift:2432) | "file10", "file2": Kotlin in that order, Swift 2 before 10 | UI 1256 "by name", 1257 "by label": silent on numbers | 29 files, 103 folders |
-| 17 | é after z | é beside e, by the device's language | "École" and "Taxes": Kotlin École last, Swift first | silent | 369 files, 843 folders |
-| 18 | `_`, `-` and space by code | by the system's rules | "a-b", "a_b": Kotlin in that order, Swift the other | silent | 91 files |
-| 19 | equal but for case: files by id; folders in the hash set's order *(read)* | "tax" before "Tax"; files equal in full keep vault order *(read)* | "Taxes", "taxes" | silent | 56 files, 281 folders |
-| 20 | "512 B", "1.0 MB" (K:386-390) | "512 bytes", "1 MB", "Zero bytes", "1,5 MB" by the device's language (S:170-175) | a file of 512 bytes | UI "PDF · 1.2 MB"; K:385 says it is as the Apple apps show it: **Kotlin** nearer | 351 |
-| 21 | anything after the last dot (K:374) | `pathExtension`: none if it has a space (S:165-168) | "scan.a b": "A B" / "FILE" | silent | 128 |
-| 22 | - | search of files trims as #6 | search "\n" | silent | 71 |
+| # | Class | Cases | Kotlin | Swift | Port | Why |
+|---|---|---|---|---|---|---|
+| 1 | Folder order: other scripts, accents | 801 | "Taxes", "École" | "École", "Taxes" | Kotlin | Swift asks the system for the language's order (`localizedStandardCompare`); Blood has no collation |
+| | File order: the same | 363 | | | Kotlin | |
+| 2 | Folder order: numbers | 77 | "Year 10", "Year 9" | "Year 9", "Year 10" | Kotlin | the same |
+| | File order: numbers | 46 | | | Kotlin | |
+| 3 | File order: spaces and punctuation | 59 | "a-b", "a_b" | "a_b", "a-b" | Kotlin | the same |
+| 4 | Folder order: one text but for case | 512 | the order of a hash set, so none | "taxes", "Taxes" | **Swift** | Kotlin's is arbitrary: of 5,000 random triples it gave all six orders. In byte order Blood would differ from both apps wherever Kotlin's chance order is Swift's |
+| | File order: the same | 52 | by id | "tax", "Tax" | Kotlin | a defined order on both sides; the port's file order is Kotlin's throughout |
+| 5 | File type | 124 | "scan.a b" is "A B" | "FILE" | Kotlin | Swift's `pathExtension` refuses a space, "/" and marks of direction |
+| 6 | Letter sections; letter of a title | 23; 11 | "ª", "①…", "Ⓐ", "𝐀", "Ǆ" by their compatibility form | "#" | **Swift** | 1,002 characters. Kotlin needs compatibility decomposition, which Blood has not; Swift's are a small table |
+| 7 | Row order above U+FFFF | 76 | "😀" before "Ａ" | "Ａ" before "😀" | Kotlin | by UTF-16 unit. Taking Kotlin's row order whole is what makes the promise above hold for every pair |
+| 8 | Row order: decomposed accents | 36 | "e◌́clair" before "f" | after "f" | Kotlin | Swift compares after composing; Blood has no normalisation |
+| | File order: the same | 10 | | | Kotlin | |
+| 9 | Groups: order or heading | 39 | 7 and 8, in headings | | Kotlin | |
+| 10 | Groups: rows put together or apart | 2 | "éa" and "e◌́a" are two usernames | one | Kotlin | as 8 |
+| 11 | Search; search of files | 21; 5 | `👍` finds "👍🏽", `👩` "👨‍👩‍👧", `❤` "❤️", `e` "e◌́clair" | not found: whole visible characters only | Kotlin | finding is the more useful, and 8 |
+| 12 | (in 11) a host's parts | | ".hidden" is searched as "" | as "hidden" | Kotlin | not domains either way |
+| | | | "½.¼" is not an address | is one, searched whole | Kotlin | |
+| 13 | Row order: other letters; site page order | 1; 1 | 7, met another way | | Kotlin | |
 
-## 4. Shape only (no difference in an answer)
+So Blood differs from Kotlin only in classes 4 (folders) and 6, and from Swift
+in the others; `apps_depart_from_the_rule_only_as_documented` holds that.
+The examples are a test too (`the_examples_in_differences_md`).
 
-- `siteLogins` takes a host in Kotlin (K:335), a root key in Swift (S:428).
+Worth fixing in the app: Android's folders that differ only in case come in
+no order (class 4); sorting the paths before `sortedWith` would do.
+
+## Not compared by the harness
+
+- A missing title is the kind's name in the device's language in Kotlin, the
+  core's English name in Swift. The port takes titles from its caller.
+- The size's decimal mark ("1.2 MB", "1,2 MB") is the language's in both
+  apps. The caller passes it. "FILE" is a word for the caller to translate.
 - `mergeRecent`, `isLongList`, `FileTree.named` and `moveTargets` are in the
   Kotlin model; in Swift the first is the core's and the others are in the
-  view model and view (AppModel.swift:2392-2432, VaultViews.swift:542). The
-  Swift runner has those few expressions copied, not compiled from the app.
-- Which rows reach the model (files hidden, notes only when searching) is
-  decided in the screens on both sides, not here.
+  view model and views. The Swift runner has those few expressions copied.
 - Swift turns times into `Int64` and would stop on one of 2^63 or more
-  (S:420, 430) *(read)*. The generator stays below 2^62.
-
-## Bugs this turned up
-
-1. **Kotlin loses logins from sort Label.** The core's menu holds one label
-   of "İx" and "i̇x" (they are equal in lower case) but Kotlin's
-   `equals(ignoreCase)` says they differ, so the second is grouped under a
-   key that is not in the menu and is never shown (K:212-213). 12 cases.
-   Needs two such labels in one vault.
-2. **Swift puts such a login under No label.** Labels "ΟΔΟΣ" and "οδος": the
-   core's lower case has the final sigma, Swift's has not, so the one the
-   menu dropped is not found (S:243-247, 268-270). Kotlin joins them.
-3. **Kotlin's sort Label joins "ı" with "i"** and "ſ" with "s", which the
-   core keeps as two labels; the second is then under the first's heading.
-4. **Android's 2FA filter and search** miss what the documentation says
-   (#1, #2), and **Apple's search** finds logins by notes, which it does not
-   say (#3).
-5. **Item search on Apple in Greek capitals.** The core's search text has the
-   final sigma, Swift's query has not: "ΟΔΟΣ" does not find a note titled
-   "ΟΔΟΣ". Kotlin does.
-
-## Which platform text calls they use
-
-- Kotlin: `String.lowercase()`/`uppercase()` (root locale, full mappings),
-  `compareTo`, `contains`, `startsWith(ignoreCase)`, `equals(ignoreCase)`,
-  `CASE_INSENSITIVE_ORDER` (each UTF-16 unit, upper then lower), `trim`,
-  `isBlank`, `Char.isDigit`, `java.text.Normalizer` NFKD, `Regex \p{M}`,
-  `String.format(Locale.US)`. None depends on the device's language.
-- Swift: `lowercased()`, `uppercased()`, `<`, `==`, `contains`, `hasPrefix`,
-  `split`, `trimmingCharacters(in: .whitespaces)`, `Character.isNumber`,
-  `folding(options:locale: nil)`, `NSString.pathExtension`, and two that
-  follow the device's language: `localizedStandardCompare` and
-  `ByteCountFormatter`. (Both translate the words "FILE" and "No label".)
-  The same 4,000 cases in Swedish differ from English
-  in 247, in Turkish 180, in German 173 (sizes in all three: 173).
+  *(read, not run)*. The generator stays below 2^62.
 
 ## The rule
 
-One rule, the same on every device and in every language, from what Blood
-has. Where the documentation decides (#1-#4, #20), it is followed.
+The same on every device and in every language.
 
-1. **Key.** A text's key is each character's own lower case (Unicode's
-   simple mapping), "İ" as "i" and U+0307 as both platforms have it, and
-   final sigma "ς" as "σ". Two texts are the same (label, username, site)
-   when their keys are.
-2. **Order** is by key, code point by code point. Name order: title,
-   username, id (the id as it is). Newest, Recently changed and Retired:
-   the later time first, then name order. Files and folders: key, then id
-   or the path itself. So "file10" is before "file2", and "é" after "z".
-3. **Matching** is the key of the query, trimmed, as a part of the key.
-   No accents are dropped: "e" does not find "é", as on both platforms.
-4. **Trimming** and "blank" are Unicode White_Space.
-5. **Digits** are 0-9: a searched number is digits and ` +-().`, four digits
-   or more; a host of only digits and dots is an address.
-6. **Labels**: the built-ins in the core's order, the user's own by key
-   (first spelling kept), Other, then No label. Every row is in a group.
-7. **Letter**: the first character after trimming; A-Z; an accented Latin
-   letter (U+00C0-024F, U+1E00-1EFF) and a full-width one by its base letter
-   (Kotlin's answer for these: "ß" is under S, "Ø" and "Æ" have none);
-   "#" for anything else.
-8. **File type** is what follows the last dot, in capitals one character at a
-   time; "FILE" if nothing does, or nothing is before the dot. **Size**: B,
-   whole KB, MB with one decimal, halves up, always a point.
-9. **Titles** are the ones the caller passes (the core's), so #7 is the
-   caller's choice.
-
-How often each platform departs from it:
-
-| Cause | Kotlin (of 11,669) | Swift (of 12,000) |
-|---|---|---|
-| any | 370 | 2,460 |
-| 2FA filter; second factor in search | 19; 80 | 0; 0 |
-| notes of logins and files searched | 0 | 328 |
-| filter offered for a second factor alone | 0 | 19 |
-| query of line breaks (list; files) | 0; 0 | 102; most of 73 |
-| row order above U+FFFF; decomposed accents; other | 67; 0; 2 | 0; 34; 15 |
-| groups: put together or apart; order or heading; a row lost | 25; 25; 12 | 28; 18; 0 |
-| groups: only the hidden key (final sigma) | 64 | 42 |
-| search, other text matching | 3 + 2 (files) | 19 |
-| letter (text; sections) | 3; 18 | 3; 24 |
-| file order (accents; marks; numbers; case; punctuation) | 28; 0; 0; 0; 0 | 366; 11; 29; 56; 91 |
-| folder order (accents; numbers; case) | 0; 0; 3 | 843; 103; 281 |
-| file size words; file type | 0; 0 | 351; 128 |
-
-By script, any cause: Kotlin 34 ASCII, 27 Latin, 96 other scripts, 213 hard;
-Swift 507, 622, 657, 674. Kotlin's 34 on ASCII are the 2FA filter and search
-alone: for ASCII text its order is the rule's.
-
-What a user would notice if both apps took the rule: Finder-like order of
-files and folders goes on Apple (#16-#18); that needs collation, which Blood
-does not have, or the app sorting that one list itself.
+1. **Key** (`Sites.fold`), for titles, usernames and searching: each
+   character's own lower case, "İ" as "i" and U+0307, final sigma "ς" as "σ".
+2. **Sites** (`Sites.lower`) are one when they are alike with only Latin,
+   Greek, Cyrillic, Armenian and full-width letters made lower case.
+3. **Order** is by key and UTF-16 unit: title, username, id. Newest, Recently
+   changed and Retired: the later time first, then the same. Files and
+   folders: by each character's capital's lower case (so "ı" is as "i", "ſ" as
+   "s"), then a file's id; of two folders, the one with a small letter first.
+4. **Matching** is the key of the query, trimmed, as a part of the key. No
+   accents are dropped: "e" does not find "é", on either platform.
+5. **Trimming** (`Sites.trim`): Unicode White_Space, U+001C-1F, U+200B, U+FEFF.
+   For a title's letter and a second factor's address it is Swift's
+   `.whitespaces`, which leaves line breaks.
+6. **Digits** are the decimal digits of any script up to U+FFFF: a searched
+   number is digits and ` +-().`, four or more; a host of only digits and dots
+   is an address.
+7. **Labels** are the core's `label_menu`: the built-ins by their exact
+   key; the user's own, one whatever the case, by Rust's `to_lowercase`; Other;
+   then No label. That is the one place where a sigma can be a final one,
+   which takes the tables in `tables.blood`. An own label spelled "Finance"
+   (only an import can make one) is not the built-in, in both apps.
+8. **Letter**: the first character without accent, case or width, A-Z; "ß",
+   "ẞ" S; "ﬁ" F; "Ø", "Æ" and the rest "#".
+9. **File type**: what follows the last dot, in full capitals ("ß" is "SS");
+   "FILE" if nothing does, or nothing is before the dot. **Size**: B, whole KB,
+   MB with one decimal, halves up.
 
 ## What Blood's std has for Unicode (0.0.22, Unicode 18 tables)
 
-Has: simple lower, upper and title case of a character, simple case folding
-(`fold_char`, `eq_fold`), white space, alphabetic and alphanumeric, word and
-grapheme breaks, display width, UTF-8 decoding and checking.
+Has: simple lower and upper case of a character, simple case folding, white
+space, alphabetic and alphanumeric, word and grapheme breaks, UTF-8.
 
 Lacks, and what was done instead:
 
-- normalisation (NFC, NFD, NFKC, NFKD; one private form inside its IDNA):
-  so "é" and "e◌́" stay two texts (names of files made on a Mac can be the
-  second), and the letters come from a table in the port;
-- full case mapping (İ, ß, ligatures) and final sigma: rule 1;
-- combining-class or general-category lookups (`\p{M}`);
-- a numeric or decimal-digit property: rule 5;
-- any collation, language tailoring or number-aware comparison: rule 2.
+- Cased, Case_Ignorable and capitals of several letters: `tables.blood`,
+  written from Rust's std (Unicode 18 too) by the harness's `tables` binary;
+- decimal digits: the 37 zeros, in `text.blood`;
+- normalisation: "é" and "e◌́" stay two texts; the letters come from a table;
+- collation and number-aware order: classes 1 to 3.

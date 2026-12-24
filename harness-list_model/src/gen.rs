@@ -209,7 +209,12 @@ pub fn ask(r: &mut Rng, v: &[Entry], s: Script) -> Ask {
             Ask::Site { host, used: used(r, v) }
         }
         1 | 2 => {
-            let extra: Vec<String> = (0..r.below(4)).map(|_| folder(r, s)).collect();
+            let mut extra: Vec<String> = (0..r.below(4)).map(|_| folder(r, s)).collect();
+            if r.below(3) == 0 {
+                // The same names in other cases: what only a tie decides.
+                let word: String = (0..2 + r.below(5)).map(|_| (b'a' + r.below(26) as u8) as char).collect();
+                extra.extend((0..3).map(|k| word.char_indices().map(|(i, c)| if i + 1 == k { c.to_ascii_uppercase() } else { c }).collect()));
+            }
             let from = folder(r, s);
             let to = r.pick(&["", "Tax", "Photos/New", " Taxes / ", "Moved"]).to_string();
             let name = if r.chance(1, 4) { r.pick(&["a/b", "  ", " 2026 ", "..", "2025"]).to_string() } else { folder(r, s) };
@@ -226,7 +231,7 @@ pub fn ask(r: &mut Rng, v: &[Entry], s: Script) -> Ask {
                 _ => r.below(2_000_000),
             };
             let ext = *r.pick(&["", ".pdf", ".Txt", ".", ".tar.gz", ".a b"]);
-            Ask::Text { title: word(r, s), file: format!("{}{ext}", maybe(r, s)), size }
+            Ask::Text { title: word(r, s), file: format!("{}{ext}", maybe(r, s)), size, point: ".".into() }
         }
         _ => {
             let sort = r.below(6) as u8;

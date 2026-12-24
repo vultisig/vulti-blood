@@ -97,8 +97,8 @@ test "K S notes sit in folders beside files" {
     assert ids(v, search(v, "")) == "n "
 }
 
-test "the rule: by key, then as they are" {
+test "the rule: whatever the case, a small letter first in a tie" {
     let v: Vec<list_model.Entry> = []
     let all = folders(v, ["taxes", "Taxes", "École", "Year 10", "Year 9", "b"])
-    assert joined(subfolders("", all)) == "b;Taxes;taxes;Year 10;Year 9;École;"
+    assert joined(subfolders("", all)) == "b;taxes;Taxes;Year 10;Year 9;École;"
 }

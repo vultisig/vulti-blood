@@ -14,6 +14,7 @@ class VultiException(message: String) : Exception(message)
 data class Entry(
     var id: String, var host: String, var username: String, var password: String, var notes: String, var quick: Boolean,
     var createdAt: ULong, var updatedAt: ULong, var deleted: Boolean, var file: Any? = null, var totp: Totp? = null,
+    var loginUrl: String? = null,
 )
 
 /** The binding's Totp without `piece`, `alone` and `fixed`, which no import sets; algorithm 0, 1, 2 for SHA-1, 256, 512. */
@@ -21,6 +22,7 @@ data class Totp(var secret: String, var issuer: String, var account: String, var
 
 object Core {
     @JvmStatic external fun vb_pi_normalize_host(a: ByteArray, an: Long, out: ByteArray, cap: Long): Int
+    @JvmStatic external fun vb_pi_normalize_login_url(a: ByteArray, an: Long, b: ByteArray, bn: Long, out: ByteArray, cap: Long): Int
     @JvmStatic external fun vb_pi_parse_otpauth(a: ByteArray, an: Long, out: ByteArray, cap: Long): Int
     @JvmStatic external fun vb_pi_totp_from_secret(a: ByteArray, an: Long, b: ByteArray, bn: Long, c: ByteArray, cn: Long, out: ByteArray, cap: Long): Int
 
@@ -40,6 +42,14 @@ object Core {
 fun normalizeHost(host: String): String {
     val a = host.toByteArray()
     return String(Core.call("bad host") { Core.vb_pi_normalize_host(a, a.size.toLong(), it, it.size.toLong()) }, Charsets.UTF_8)
+}
+
+/** null: nothing to store. */
+fun normalizeLoginUrl(address: String, site: String): String? {
+    val a = address.toByteArray(); val b = site.toByteArray()
+    return try {
+        String(Core.call("no page") { Core.vb_pi_normalize_login_url(a, a.size.toLong(), b, b.size.toLong(), it, it.size.toLong()) }, Charsets.UTF_8)
+    } catch (e: VultiException) { null }
 }
 
 fun parseOtpauth(uri: String): Totp {

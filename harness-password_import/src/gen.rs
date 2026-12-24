@@ -15,8 +15,8 @@ fn case(name: &str, data: impl Into<Vec<u8>>) -> Case {
     Case { name: name.into(), data: data.into(), ..Case::default() }
 }
 
-/// An input for each row of blood/password_import/DIFFERENCES.md, named
-/// after it.
+/// The inputs on which the two apps answered differently before they were
+/// made to agree (blood/password_import/DIFFERENCES.md, "What was").
 pub fn witnesses() -> Vec<Case> {
     let h = "url,username,password,notes,otpauth\n";
     let w = |n: &str, rows: &str| case(&format!("difference {n}"), format!("{h}{rows}"));
@@ -337,6 +337,116 @@ pub fn randoms(seed: u64, n: usize) -> Vec<Case> {
         .collect()
 }
 
+/// What breaks lower-casing: sigma and what may stand round it, letters
+/// whose other case is several letters or in another block, marks,
+/// characters that do not show, and pairs of surrogates.
+const CASING: &[&str] = &[
+    "Σ", "Σ", "Σ", "Σ", "σ", "ς", "Α", "α", "Ο", "İ", "I", "ı", "i", "i\u{307}", "ß", "ẞ", "SS", "ss", "ŉ", "ǰ", "ΐ", "ΰ", "ﬁ", "ﬀ", "ﬅ", "ſ", "s", "S",
+    "\u{212A}", "K", "k", "\u{212B}", "Å", "å", "A\u{30A}", "Ω", "\u{2126}", "ω", "Ǆ", "ǅ", "ǆ", "ᾈ", "ᾀ", "ᾼ", "\u{345}", "\u{301}", "\u{307}", "\u{308}",
+    "É", "é", "E\u{301}", "e\u{301}", "Ж", "ж", "Ա", "ա", "\u{587}", "\u{10A0}", "\u{2D00}", "\u{1C90}", "\u{10D0}", "\u{13A0}", "\u{AB70}", "Ⓐ", "Ａ", "ａ",
+    "\u{A7C0}", "\u{1C89}", "\u{10400}", "\u{10428}", "\u{1E900}", "𝐀", "🔑", "\u{200B}", "\u{200C}", "\u{200D}", "\u{2060}", "\u{FEFF}", "\u{AD}", "\u{180E}",
+    "_", "-", ".", "'", ":", "/", "@", " ", "1", "\u{B7}", "\u{2019}", "\u{660}", "א", "中", "a", "A", "b", "B",
+];
+
+fn casing(r: &mut Rng, most: u64) -> String {
+    let mut s = String::new();
+    for _ in 0..1 + r.below(most) {
+        s += r.pick(CASING);
+    }
+    s
+}
+
+/// The same text as another export may have it.
+fn recased(r: &mut Rng, s: &str) -> String {
+    match r.below(5) {
+        0 => s.to_uppercase(),
+        1 => s.to_lowercase(),
+        2 => s.chars().flat_map(char::to_lowercase).collect(),
+        3 => s.replace('ς', "σ").replace('Σ', "σ"),
+        _ => s.into(),
+    }
+}
+
+/// `n` files whose sites, usernames, titles, column and field names are of
+/// [`CASING`], with rows and a vault that hold the same again in other
+/// cases. One in forty has an unpaired surrogate, as its three bytes.
+pub fn casings(seed: u64, n: usize) -> Vec<Case> {
+    let mut r = Rng::new(seed ^ 0xCA5E);
+    let r = &mut r;
+    (0..n)
+        .map(|i| {
+            let keeper = r.chance(1, 4);
+            let mut rows: Vec<Vec<String>> = vec![];
+            for _ in 0..1 + r.below(6) {
+                if !rows.is_empty() && r.chance(1, 2) {
+                    let from = r.below(rows.len() as u64) as usize;
+                    let mut again = rows[from].clone();
+                    for c in [0, 1, 2, 4] {
+                        if r.chance(1, 2) {
+                            again[c] = recased(r, &again[c]);
+                        }
+                    }
+                    rows.push(again);
+                    continue;
+                }
+                let url = match r.below(5) {
+                    0 => casing(r, 8),
+                    1 => format!("https://{}/{}", casing(r, 8), casing(r, 2)),
+                    2 => format!("www.{}.{}", casing(r, 4), casing(r, 3)),
+                    3 => format!("{}.example.com", casing(r, 4)),
+                    _ => String::new(),
+                };
+                let title = if r.chance(1, 2) { casing(r, 6) } else { "Bank".into() };
+                let password = if r.chance(1, 4) { casing(r, 3) } else { r.pick(&["pw", ""]).to_string() };
+                let notes = if r.chance(1, 4) { casing(r, 3) } else { String::new() };
+                rows.push(vec![title, url, casing(r, 6), password, notes]);
+            }
+            let (existing, later) = {
+                let mut some = || {
+                    let mut v = vec![];
+                    for _ in 0..r.below(4) {
+                        let row = rows[r.below(rows.len() as u64) as usize].clone();
+                        let host = row[1].trim_start_matches("https://").split('/').next().unwrap().to_string();
+                        v.push(Login { notes: row[4].clone(), ..login(&recased(r, &host), &recased(r, &row[2]), &row[3]) });
+                    }
+                    v
+                };
+                (some(), some())
+            };
+            if keeper {
+                for x in &mut rows {
+                    let field = r.pick(&["TFC:Keeper", "$oneTimeCode", "TFC:\u{212A}eeper", "$oneT\u{130}meCode", "$oneT\u{131}meCode", "Σ"]).to_string();
+                    let field = recased(r, &field);
+                    *x = vec!["F".into(), x[0].clone(), x[2].clone(), x[3].clone(), x[1].clone(), x[4].clone(), String::new(), field, "GEZDGNBVGY3TQOJQ".into()];
+                }
+            } else {
+                let mut header: Vec<String> = ["title", "url", "username", "password", "notes"].map(String::from).to_vec();
+                for h in &mut header {
+                    if !r.chance(1, 6) {
+                        continue;
+                    }
+                    *h = match r.below(4) {
+                        0 => h.to_uppercase(),
+                        1 => h.replace('i', "\u{130}").replace('s', "\u{17F}"),
+                        2 => format!("\u{FEFF}{h}\u{200B}"),
+                        _ => format!("{h}\u{200D}"),
+                    };
+                }
+                rows.insert(0, header);
+            }
+            let style = Style { all: r.chance(1, 2), eol: r.pick(&["\n", "\r\n", "\r"]), bom: r.chance(1, 5), last_eol: true };
+            let mut data = write(&rows, &style).into_bytes();
+            if r.chance(1, 40) {
+                let text = String::from_utf8(data.clone()).unwrap();
+                let at: Vec<usize> = text.char_indices().map(|c| c.0).collect();
+                let at = *r.pick(&at);
+                data.splice(at..at, *r.pick(&[[0xED, 0xA0, 0x80], [0xED, 0xBF, 0xBF]]));
+            }
+            Case { name: format!("casing {i}{}", if keeper { " keeper" } else { "" }), data, existing, later }
+        })
+        .collect()
+}
+
 /// `n` everyday logins as Apple Passwords writes them, all different; one
 /// in five with a code, one in ten with a note.
 pub fn everyday(n: usize) -> Vec<u8> {
@@ -415,6 +525,10 @@ fn edges() -> Vec<Case> {
         ("keeper empty code then code", "F,Bank,me,pw,a.com,n,,TFC:Keeper,,$oneTimeCode,JBSWY3DPEHPK3PXP\n"),
         ("keeper half a pair", "F,Bank,me,pw,a.com,n,,PIN\n"),
         ("keeper header that is a row", "username,Bank,me,pw,a.com,n\n"),
+        ("greek after characters that do not show", "url,username,password\nhttps://\u{130}\u{FEFF}_\u{200D}\u{200D}Σ/,Α_Σ,1\nhttps://A\u{AD}Σ,A\u{200D}Σ,2\n"),
+        ("port after brackets", "url,password\nhttp://[2001:db8::1]:8443/x,1\n[::1]:,2\n[::1]:x,3\n[::1,4\n2001:db8::1:443,5\ng::1:443,6\n"),
+        ("spaces kept", "url,password,notes,username2\na.com, p , n , u \nb.com,\"\r\n p\n\",\" \u{200B}\",\na.com, p , n ,\n,,x ,\n,, x,\n"),
+        ("no passwords", "url,username,passwort\na.com,me,1\nb.com,you,2\n"),
         ("greek", "url,username,password\nhttps://ΑΣ.GR,ΑΣ ΑΣ,1\nhttps://ΑΣ-GR,Σ,2\nhttps://ΑΣ.,AΣ1,3\n"),
     ] {
         add(n, d);

@@ -4,13 +4,44 @@
 //! of answers in the seam's own frames.
 
 use crate::model::*;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
+use std::sync::OnceLock;
 use vb_kit::{Frame, Reader, Timing};
 
-fn dir() -> PathBuf {
-    vb_kit::repo_root().join("target/m-list_model/refs")
+/// Where the runners are: `VB_LM_REFS`, else the folder build-refs.sh makes
+/// for the commit named in APPS_COMMIT.
+fn dir() -> &'static Path {
+    static DIR: OnceLock<PathBuf> = OnceLock::new();
+    DIR.get_or_init(|| match std::env::var_os("VB_LM_REFS") {
+        Some(d) => d.into(),
+        None => vb_kit::repo_root().join("target/m-list_model").join(format!("refs-{}", &include_str!("../APPS_COMMIT")[..8])),
+    })
+}
+
+/// Whether the runners are there, built first when they are missing or older
+/// than what they are built from. When they cannot be built, says so, and
+/// panics under VB_REQUIRE_BLOOD=1.
+pub fn ready() -> bool {
+    static DONE: OnceLock<bool> = OnceLock::new();
+    *DONE.get_or_init(|| {
+        let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let at = |p: PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+        let made = ["engine.jar", "runner.jar", "runner-swift"].iter().map(|f| at(dir().join(f))).min().flatten();
+        let from = ["APPS_COMMIT", "build-refs.sh", "kotlin/Runner.kt", "swift/main.swift"].iter().map(|f| at(here.join(f))).max().flatten();
+        if made >= from || std::env::var_os("VB_LM_REFS").is_some() {
+            return true;
+        }
+        println!("building the apps' runners (harness-list_model/build-refs.sh), about a minute");
+        if Command::new("sh").arg(here.join("build-refs.sh")).arg(dir()).status().is_ok_and(|s| s.success()) {
+            return true;
+        }
+        let why = "harness-list_model/build-refs.sh failed (it needs kotlinc, swiftc, cargo and Vulti's clone): not compared with the apps";
+        assert!(std::env::var("VB_REQUIRE_BLOOD").as_deref() != Ok("1"), "{why}");
+        println!("{why}");
+        false
+    })
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -22,24 +53,20 @@ pub enum Ref {
 pub const REFS: [Ref; 2] = [Ref::Kotlin, Ref::Swift];
 
 impl Ref {
-    pub fn built(self) -> bool {
-        dir().join(if self == Ref::Kotlin { "runner.jar" } else { "runner-swift" }).is_file()
-    }
-
     fn command(self, locale: &str) -> Command {
         let d = dir();
         match self {
             Ref::Kotlin => {
-                let java = std::env::var("VB_JAVA").unwrap_or_else(|_| "/opt/homebrew/opt/openjdk/bin/java".into());
+                // 17 is the runtime the desktop app ships (its jvmToolchain).
+                let java = std::env::var("VB_JAVA").unwrap_or_else(|_| "/opt/homebrew/opt/openjdk@17/bin/java".into());
                 let jna = std::fs::read_to_string(d.join("jna-path")).expect("build-refs.sh wrote it");
                 let mut c = Command::new(java);
                 let (lang, country) = locale.split_once('_').unwrap();
                 c.arg(format!("-Duser.language={lang}")).arg(format!("-Duser.country={country}"));
                 c.arg(format!("-Djna.library.path={}", d.display()));
-                c.args(["--enable-native-access=ALL-UNNAMED", "-Xss16m", "-cp"]);
+                c.args(["-Xss16m", "-cp"]);
                 // The app's words in other languages (i18n/), read from where they are; English needs none.
-                let w = std::env::var("VULTI_WORKTREE").unwrap_or_else(|_| "/Users/dev/Dev/Vulti/worktrees/usage-overflow".into());
-                c.arg(format!("{}:{}:{}:{w}/i18n", d.join("runner.jar").display(), d.join("engine.jar").display(), jna.trim()));
+                c.arg(format!("{}:{}:{}:{}/src/i18n", d.join("runner.jar").display(), d.join("engine.jar").display(), jna.trim(), d.display()));
                 c.arg("RunnerKt");
                 c
             }
@@ -52,6 +79,7 @@ impl Ref {
     }
 
     fn start(self, cases: &[Case], locale: &str, more: &[String]) -> Vec<Vec<u8>> {
+        assert!(ready(), "the apps' runners are not built");
         let mut f = Frame::new();
         f.count(cases.len() as u32);
         let mut last = usize::MAX;

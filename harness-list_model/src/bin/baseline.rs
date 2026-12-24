@@ -33,13 +33,13 @@ fn main() {
         }
     }
     // What the seam itself costs: the frame read and every key made, no more.
-    let read = Case { vault_no: 0, vault: mixed.clone(), ask: Ask::Text { title: "a".into(), file: "b".into(), size: 1 } };
+    let read = Case { vault_no: 0, vault: mixed.clone(), ask: Ask::Text { title: "a".into(), file: "b".into(), size: 1, point: ".".into() } };
     let cases: Vec<Case> = list.iter().map(|c| c.1.clone()).collect();
     let rows = |c: &Case| match rule::answer(c) {
         Answer::View(v) => v.visible.len(),
         _ => 0,
     };
-    let refs: Vec<Option<Vec<Timing>>> = REFS.iter().map(|r: &Ref| r.built().then(|| r.time(&cases, 40, runs))).collect();
+    let refs: Vec<Option<Vec<Timing>>> = REFS.iter().map(|r: &Ref| Some(r.time(&cases, 40, runs))).collect();
     println!("5,000 entries, {runs} runs after 40 of warm-up; median (fastest), ms");
     println!("{:<34} {:>6} {:>18} {:>18} {:>18}", "", "rows", "Kotlin", "Swift", "Blood");
     let show = |t: Timing| format!("{} ({})", fmt_ms(t.median_ns), fmt_ms(t.fastest_ns));

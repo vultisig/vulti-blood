@@ -1,6 +1,6 @@
 //! The harness for `password_import` (seam/password_import.h). Two
-//! references, each the app's own source file run by a small program
-//! (kotlin/, swift/, built by build-runners.sh), and the Blood library
+//! references, each the app's own source file, unmodified, run by a small
+//! program (kotlin/, swift/, built by build-runners.sh), and the Blood library
 //! through its C seam (blood.rs). They are compared by [`Answer`]s.
 //!
 //! The cases file a runner reads, in the seam's framing: u32 count, then
@@ -8,7 +8,7 @@
 //! logins later (for `notIn`). Logins: u32 count, then host, username,
 //! password, notes, u8 1 and the code's secret or u8 0, u8 is a file, u8
 //! deleted. What it writes: u32 count, then for each case the answer as a
-//! byte string ([`Answer`]) and the login pages (Swift; none for Kotlin):
+//! byte string ([`Answer`]) and the new logins' login pages:
 //! u32 count, each u8 0 or u8 1 and the address.
 
 pub mod blood;
@@ -95,12 +95,12 @@ pub struct New {
 
 /// What an import comes to. As bytes: u8 1 for a plan, 2 `notText`, 3
 /// `noColumns`, 4 `empty`, 5 `tooLarge`; for a plan then u32 duplicates,
-/// unusable, repeated, the entries, and what `notIn` keeps of them as u32
-/// indexes.
+/// unusable, repeated, u8 whether not one row has a password, the entries,
+/// and what `notIn` keeps of them as u32 indexes.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Answer {
     Refused(u8),
-    Plan { duplicates: u32, unusable: u32, repeated: u32, entries: Vec<New>, fresh: Vec<u32> },
+    Plan { duplicates: u32, unusable: u32, repeated: u32, no_passwords: bool, entries: Vec<New>, fresh: Vec<u32> },
 }
 
 impl Answer {
@@ -110,8 +110,8 @@ impl Answer {
             Answer::Refused(tag) => {
                 f.u8(*tag);
             }
-            Answer::Plan { duplicates, unusable, repeated, entries, fresh } => {
-                f.u8(1).u32(*duplicates).u32(*unusable).u32(*repeated).count(entries.len() as u32);
+            Answer::Plan { duplicates, unusable, repeated, no_passwords, entries, fresh } => {
+                f.u8(1).u32(*duplicates).u32(*unusable).u32(*repeated).u8(*no_passwords as u8).count(entries.len() as u32);
                 for e in entries {
                     f.str(&e.host).str(&e.username).str(&e.password).str(&e.notes).u8(e.quick as u8);
                     match &e.totp {
@@ -134,7 +134,7 @@ impl Answer {
         if tag != 1 {
             return r.finished().then_some(Answer::Refused(tag));
         }
-        let (duplicates, unusable, repeated) = (r.u32()?, r.u32()?, r.u32()?);
+        let (duplicates, unusable, repeated, no_passwords) = (r.u32()?, r.u32()?, r.u32()?, r.u8()? == 1);
         let mut entries = vec![];
         for _ in 0..r.count()? {
             entries.push(New {
@@ -150,16 +150,22 @@ impl Answer {
             });
         }
         let fresh = (0..r.count()?).map(|_| r.u32()).collect::<Option<_>>()?;
-        r.finished().then_some(Answer::Plan { duplicates, unusable, repeated, entries, fresh })
+        r.finished().then_some(Answer::Plan { duplicates, unusable, repeated, no_passwords, entries, fresh })
     }
 
     /// The first thing two answers differ in, for sorting differences.
     pub fn aspect(&self, other: &Answer) -> &'static str {
         match (self, other) {
             (a, b) if a == b => "same",
-            (Answer::Plan { duplicates: d, unusable: u, repeated: r, entries: e, .. }, Answer::Plan { duplicates: d2, unusable: u2, repeated: r2, entries: e2, .. }) => {
+            (
+                Answer::Plan { duplicates: d, unusable: u, repeated: r, no_passwords: n, entries: e, .. },
+                Answer::Plan { duplicates: d2, unusable: u2, repeated: r2, no_passwords: n2, entries: e2, .. },
+            ) => {
                 if (d, u, r, e.len()) != (d2, u2, r2, e2.len()) {
                     return "counts";
+                }
+                if n != n2 {
+                    return "no passwords";
                 }
                 for (a, b) in e.iter().zip(e2) {
                     for (same, what) in [
@@ -186,15 +192,14 @@ impl Answer {
 pub enum Reference {
     /// PasswordImport.kt as it is.
     Kotlin,
-    /// PasswordImport.kt with the documentation's answer for Keeper
-    /// passwords: one line changed (build-runners.sh). The chosen
-    /// reference (blood/password_import/DIFFERENCES.md).
-    Documented,
     /// PasswordImport.swift as it is.
     Swift,
+    /// No reference: Swift with two functions changed, which shows why the
+    /// two above part (build-runners.sh).
+    SwiftExact,
 }
 
-/// One case's answer, and the login pages (Swift).
+/// One case's answer, and the login pages.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ran {
     pub answer: Vec<u8>,
@@ -203,34 +208,59 @@ pub struct Ran {
 
 const JNA: &str = "/Users/dev/Dev/Vulti/vulti-new/bindings/kotlin-smoke/lib/jna-5.17.0.jar";
 
+const CORE: &str = "libvb_password_import.dylib";
+
+/// The folder cargo builds this profile into, from where this program is.
+fn profile() -> PathBuf {
+    let exe = std::env::current_exe().unwrap();
+    let is = |d: &&Path| d.join(".cargo-lock").is_file() || d.join(".cargo-build-lock").is_file();
+    exe.ancestors().skip(1).find(is).unwrap_or_else(|| panic!("{} is not in a folder cargo builds into: run it with cargo", exe.display())).into()
+}
+
+/// The newest of this crate's own cdylib. `cargo run --bin` and `cargo test`
+/// build it, but only `cargo build` puts it at the top of the folder.
+fn built_core(profile: &Path) -> Option<PathBuf> {
+    let list = |d: PathBuf| std::fs::read_dir(d).into_iter().flatten().flatten().map(|e| e.path());
+    let outs = list(profile.join("build").join(env!("CARGO_PKG_NAME"))).map(|d| d.join("out").join(CORE));
+    [profile.join(CORE), profile.join("deps").join(CORE)]
+        .into_iter()
+        .chain(outs)
+        .filter_map(|f| Some((std::fs::metadata(&f).ok()?.modified().ok()?, f)))
+        .max()
+        .map(|x| x.1)
+}
+
+/// The same, built when it is nowhere.
+fn core(profile: &Path) -> PathBuf {
+    if let Some(f) = built_core(profile) {
+        return f;
+    }
+    let mut c = Command::new(std::env::var_os("CARGO").unwrap_or("cargo".into()));
+    c.args(["build", "--offline", "--locked", "--lib", "-p", env!("CARGO_PKG_NAME"), "--profile"]);
+    c.arg(if profile.ends_with("debug") { "dev".as_ref() } else { profile.file_name().unwrap() });
+    c.arg("--target-dir").arg(profile.parent().unwrap()).current_dir(env!("CARGO_MANIFEST_DIR"));
+    println!("{CORE} is not built yet: {c:?}");
+    let ok = c.status().is_ok_and(|s| s.success());
+    built_core(profile).filter(|_| ok).unwrap_or_else(|| panic!("no {CORE} under {}: run `cargo build -p {}` first", profile.display(), env!("CARGO_PKG_NAME")))
+}
+
 /// The folder of the built runners. Builds them when a source is newer.
 pub fn runners() -> &'static Path {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
         let here = Path::new(env!("CARGO_MANIFEST_DIR"));
-        // Beside this program or in a folder above it; `cargo test` alone
-        // leaves it in the `out` of a build folder beside the test's own.
-        const CORE: &str = "libvb_password_import.dylib";
-        let exe = std::env::current_exe().unwrap();
-        let (profile, core) = exe
-            .ancestors()
-            .skip(1)
-            .flat_map(|d| {
-                let outs = std::fs::read_dir(d).into_iter().flatten().flatten().map(|e| e.path().join("out").join(CORE));
-                [d.join(CORE), d.join("deps").join(CORE)].into_iter().chain(outs).map(move |f| (d, f))
-            })
-            .find(|(_, f)| f.is_file())
-            .expect("the crate's cdylib: cargo build first");
+        let profile = profile();
         let dir = profile.join("password_import-runners");
         let made = |f: &str| std::fs::metadata(dir.join(f)).and_then(|m| m.modified()).ok();
-        let oldest = ["kotlin.jar", "documented.jar", "swift", "core.dylib"].iter().map(|f| made(f)).min().flatten();
-        let newest = ["build-runners.sh", "kotlin/ffi.kt", "kotlin/Main.kt", "swift/main.swift", "swift/Standins.swift", "src/core_c.rs"]
+        let oldest = ["kotlin.jar", "swift", "swift-exact", "core.dylib"].iter().map(|f| made(f)).min().flatten();
+        let newest = ["APPS_COMMIT", "build-runners.sh", "kotlin/ffi.kt", "kotlin/Main.kt", "swift/main.swift", "swift/Standins.swift", "src/core_c.rs"]
             .iter()
             .map(|f| std::fs::metadata(here.join(f)).unwrap().modified().unwrap())
             .max();
         if oldest < newest {
-            let s = Command::new(here.join("build-runners.sh")).arg(&dir).arg(core).status().unwrap();
-            assert!(s.success(), "build-runners.sh failed");
+            println!("building the apps' runners (build-runners.sh), about half a minute");
+            let s = Command::new(here.join("build-runners.sh")).arg(&dir).arg(core(&profile)).status().unwrap();
+            assert!(s.success(), "build-runners.sh failed: it needs kotlinc, swiftc and Vulti's clone");
         }
         dir
     })
@@ -241,13 +271,13 @@ impl Reference {
         let dir = runners();
         let mut c = match self {
             Reference::Swift => Command::new(dir.join("swift")),
-            _ => {
+            Reference::SwiftExact => Command::new(dir.join("swift-exact")),
+            Reference::Kotlin => {
                 // 17 is the runtime the desktop app ships (its jvmToolchain).
                 let java = std::env::var("VB_PI_JAVA").unwrap_or("/opt/homebrew/opt/openjdk@17/bin/java".into());
-                let jar = if self == Reference::Kotlin { "kotlin.jar" } else { "documented.jar" };
                 let jna = std::env::var("VB_PI_JNA").unwrap_or(JNA.into());
                 let mut c = Command::new(java);
-                c.arg("-Xss8m").arg("-cp").arg(format!("{}:{jna}", dir.join(jar).display())).arg("MainKt");
+                c.arg("-Xss8m").arg("-cp").arg(format!("{}:{jna}", dir.join("kotlin.jar").display())).arg("MainKt");
                 c
             }
         };
@@ -308,13 +338,14 @@ fn unhex(s: &str) -> Vec<u8> {
 }
 
 /// vectors/password_import.tsv (src/bin/vectors.rs says the format).
-pub fn to_lines(cases: &[Case], k: &[Ran], d: &[Ran], s: &[Ran]) -> String {
+pub fn to_lines(cases: &[Case], k: &[Ran], s: &[Ran]) -> String {
     let mut t = String::new();
+    let pages = |r: &Ran| r.pages.iter().map(|p| p.as_ref().map_or("-".into(), |p| hex(p.as_bytes()))).collect::<Vec<_>>().join(",");
     for (i, c) in cases.iter().enumerate() {
-        let or_same = |r: &Ran| if r.answer == k[i].answer { "=".into() } else { hex(&r.answer) };
-        let pages: Vec<String> = s[i].pages.iter().map(|p| p.as_ref().map_or("-".into(), |p| hex(p.as_bytes()))).collect();
+        let or_same = |a: String, b: String| if a == b { "=".into() } else { a };
         assert!(!c.name.contains(['\t', '\n']));
-        t += &[c.name.clone(), hex(&c.frame()), hex(&k[i].answer), or_same(&d[i]), or_same(&s[i]), pages.join(",")].join("\t");
+        let (kotlin, of_k) = (hex(&k[i].answer), pages(&k[i]));
+        t += &[c.name.clone(), hex(&c.frame()), kotlin.clone(), of_k.clone(), or_same(hex(&s[i].answer), kotlin), or_same(pages(&s[i]), of_k)].join("\t");
         t.push('\n');
     }
     t
@@ -322,10 +353,8 @@ pub fn to_lines(cases: &[Case], k: &[Ran], d: &[Ran], s: &[Ran]) -> String {
 
 pub struct Vector {
     pub case: Case,
-    pub kotlin: Vec<u8>,
-    pub documented: Vec<u8>,
-    pub swift: Vec<u8>,
-    pub pages: Vec<Option<String>>,
+    pub kotlin: Ran,
+    pub swift: Ran,
 }
 
 pub fn vectors() -> Vec<Vector> {
@@ -333,16 +362,10 @@ pub fn vectors() -> Vec<Vector> {
     text.lines()
         .map(|l| {
             let f: Vec<&str> = l.split('\t').collect();
-            let kotlin = unhex(f[2]);
-            let or_same = |s: &str| if s == "=" { kotlin.clone() } else { unhex(s) };
             let page = |p: &str| (p != "-").then(|| String::from_utf8(unhex(p)).unwrap());
-            Vector {
-                case: Case::read(f[0], &unhex(f[1])).expect("a case"),
-                documented: or_same(f[3]),
-                swift: or_same(f[4]),
-                pages: if f[5].is_empty() { vec![] } else { f[5].split(',').map(page).collect() },
-                kotlin,
-            }
+            let ran = |a: &str, p: &str| Ran { answer: unhex(a), pages: if p.is_empty() { vec![] } else { p.split(',').map(page).collect() } };
+            let or = |i: usize| if f[i] == "=" { f[i - 2] } else { f[i] };
+            Vector { case: Case::read(f[0], &unhex(f[1])).expect("a case"), kotlin: ran(f[2], f[3]), swift: ran(or(4), or(5)) }
         })
         .collect()
 }

@@ -40,7 +40,7 @@ class Case(val data: ByteArray, val existing: List<Entry>, val later: List<Entry
 
 const val NOW = 1000L
 
-fun answer(c: Case): ByteArray {
+fun answer(c: Case): Pair<ByteArray, List<String?>> {
     val o = Out()
     val p = try {
         PasswordImport.plan(c.data, c.existing, NOW)
@@ -52,9 +52,9 @@ fun answer(c: Case): ByteArray {
             ImportException.tooLarge -> 5
             else -> error("another ImportException")
         })
-        return o.o.toByteArray()
+        return Pair(o.o.toByteArray(), emptyList())
     }
-    o.u8(1); o.u32(p.duplicates); o.u32(p.unusable); o.u32(p.repeated)
+    o.u8(1); o.u32(p.duplicates); o.u32(p.unusable); o.u32(p.repeated); o.u8(if (p.noPasswords) 1 else 0)
     o.u32(p.entries.size)
     for (e in p.entries) {
         check(e.createdAt == NOW.toULong() && e.updatedAt == NOW.toULong() && !e.deleted && e.file == null && e.id.length == 32)
@@ -68,7 +68,7 @@ fun answer(c: Case): ByteArray {
     val at = p.entries.withIndex().associate { it.value.id to it.index }
     o.u32(fresh.size)
     for (e in fresh) o.u32(at.getValue(e.id))
-    return o.o.toByteArray()
+    return Pair(o.o.toByteArray(), p.entries.map { it.loginUrl })
 }
 
 fun main(args: Array<String>) {
@@ -78,7 +78,12 @@ fun main(args: Array<String>) {
         "run" -> {
             val o = Out()
             o.u32(cases.size)
-            for (c in cases) { o.bytes(answer(c)); o.u32(0) }
+            for (c in cases) {
+                val (a, pages) = answer(c)
+                o.bytes(a)
+                o.u32(pages.size)
+                for (p in pages) { o.u8(if (p == null) 0 else 1); if (p != null) o.str(p) }
+            }
             File(args[2]).writeBytes(o.o.toByteArray())
         }
         "bench" -> {

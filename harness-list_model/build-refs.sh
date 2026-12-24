@@ -1,33 +1,37 @@
 #!/bin/sh
-# Builds the two reference runners into target/m-list_model/refs from the
-# apps' unmodified sources in the pinned worktree (read only) and the core at
-# the pin. Offline. Nothing is written outside this repo's target/.
+# Builds the two reference runners into $1 (default: the folder src/refs.rs
+# looks in, target/m-list_model/refs-<commit>) from the apps' unmodified
+# sources at one commit of Vulti, branch `harden-apps`, taken out of the
+# local clone with `git archive`: no worktree is read or written, and what
+# runs is what the commit holds. Offline. src/refs.rs runs this when the
+# runners are missing.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$here")
-W=${VULTI_WORKTREE:-/Users/dev/Dev/Vulti/worktrees/usage-overflow}
 REPO=${VULTI_REPO:-/Users/dev/Dev/Vulti/vulti-new}
 JNA=${VB_JNA:-$REPO/bindings/kotlin-smoke/lib/jna-5.17.0.jar}
-pin=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf
-T=$root/target/m-list_model
-R=$T/refs
-mkdir -p "$R/mod"
+apps=${VB_APPS_COMMIT:-$(cat "$here/APPS_COMMIT")}
+R=${1:-$root/target/m-list_model/refs-$(printf %.8s "$apps")}
+for t in git cargo kotlinc swiftc; do
+  command -v $t > /dev/null || { echo "build-refs: $t is not installed" >&2; exit 1; }
+done
+[ -f "$JNA" ] || { echo "build-refs: no JNA at $JNA (VB_JNA)" >&2; exit 1; }
+W=$R/src
+mkdir -p "$W" "$R/mod"
+(cd "$REPO" && git archive "$apps" Cargo.toml Cargo.lock crates bindings/kotlin bindings/swift i18n \
+  android/vault/src/main/java/com/vulti/engine apple/Shared/Core) | tar x -C "$W"
 
-# The core, from the pinned commit's files.
-if [ ! -f "$R/libvulti_ffi.dylib" ]; then
-  mkdir -p "$T/vulti-src"
-  (cd "$REPO" && git archive $pin Cargo.toml Cargo.lock crates) | tar x -C "$T/vulti-src"
-  (cd "$T/vulti-src" && CARGO_TARGET_DIR=$T cargo build --release --offline --locked -p vulti-ffi)
-  cp "$T/release/libvulti_ffi.dylib" "$T/release/libvulti_ffi.a" "$R/"
+# The core, from the same commit's files.
+if [ ! -f "$R/libvulti_ffi.a" ]; then
+  (cd "$W" && CARGO_TARGET_DIR=$R/core cargo build --release --offline --locked -p vulti-ffi)
+  cp "$R/core/release/libvulti_ffi.dylib" "$R/core/release/libvulti_ffi.a" "$R/"
 fi
 
-# Kotlin: the whole engine and the UniFFI bindings, from where they are.
+# Kotlin: the whole engine and the UniFFI bindings.
 printf '%s' "$JNA" > "$R/jna-path"
-if [ ! -f "$R/engine.jar" ]; then
-  kotlinc "$W/bindings/kotlin/uniffi/vulti_ffi/vulti_ffi.kt" "$W"/android/vault/src/main/java/com/vulti/engine/*.kt \
-    -nowarn -cp "$JNA" -include-runtime -d "$R/engine.jar"
-fi
-kotlinc "$here/kotlin/Runner.kt" -nowarn -cp "$R/engine.jar:$JNA" -d "$R/runner.jar"
+kotlinc "$W/bindings/kotlin/uniffi/vulti_ffi/vulti_ffi.kt" "$W"/android/vault/src/main/java/com/vulti/engine/*.kt \
+  -nowarn -jvm-target 17 -cp "$JNA" -include-runtime -d "$R/engine.jar"
+kotlinc "$here/kotlin/Runner.kt" -nowarn -jvm-target 17 -cp "$R/engine.jar:$JNA" -d "$R/runner.jar"
 
 # Swift: the three files whole; from QuickTier.swift and VaultOps.swift (the
 # locked tier and the sealed log, which need the keychain) only the

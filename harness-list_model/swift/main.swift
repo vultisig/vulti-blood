@@ -60,7 +60,7 @@ struct Shown {
 func view(_ v: [Entry], _ q: String, _ sort: EntrySort, _ filter: EntryFilter, _ factor: TwoFactor?, _ only: Set<String>?, _ used: [String: UInt64]) -> Shown {
     let visible = EntryList.visible(v, query: q, sort: sort, filter: filter, factor: factor, only: only)
     // VaultViews.swift `sectioned`.
-    let long = sort == .name && q.trimmingCharacters(in: .whitespaces).isEmpty && only == nil
+    let long = sort == .name && Sites.trim(q).isEmpty && only == nil
     let secs = long ? EntryList.sections(visible) : []
     let recent = EntryList.recent(visible, used: used)
     let groups: [(String, String, [Entry])] = sort == .label ? EntryList.labelGroups(visible).map { ($0.label, $0.label, $0.entries) }
@@ -145,9 +145,9 @@ func question(_ op: UInt8, _ v: [Entry], _ i: inout In) -> () -> (inout Out) -> 
             return { $0.used(noted); $0.u32(0xffff_ffff); $0.ids(by) } // merging is the core's here
         }
     default:
-        let title = i.str(), file = i.str(), size = i.u64()
+        let title = i.str(), file = i.str(), size = i.u64(); _ = i.str() // the decimal mark: the app asks its language
         return {
-            let r = [EntryList.fileKind(file), EntryList.fileSize(size), title.lowercased(), title.trimmingCharacters(in: .whitespaces)]
+            let r = [EntryList.fileKind(file), EntryList.fileSize(size), Sites.fold(title), Sites.trim(title)]
             let l = EntryList.letter(title)
             return { o in o.u8(l.utf8.first!); r.forEach { o.str($0) } }
         }

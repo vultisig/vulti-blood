@@ -1,5 +1,6 @@
 // Text as the list compares it: one rule on every device, in every
-// language (DIFFERENCES.md, "The rule").
+// language (DIFFERENCES.md, "The rule"). `key`, `site_key` and `trim` are
+// the apps' `Sites.fold`, `Sites.lower` and `Sites.trim`.
 namespace list_model.text
 
 /// What two texts are compared by: each character's own lower case; "İ" as
@@ -28,37 +29,223 @@ pub fn key(s: view str) -> str {
     out
 }
 
-/// Without the white space (Unicode's) at both ends.
+/// What two sites are compared by: the lower case of Latin, Greek, Cyrillic,
+/// Armenian and full-width letters, each on its own; others as they are.
+pub fn site_key(s: view str) -> str {
+    lowered(s, |c| c < 0x590 || (c >= 0x1E00 && c <= 0x1FFF) || (c >= 0xFF21 && c <= 0xFF3A))
+}
+
+/// An address of a second factor, as compared and shown.
+pub fn address(s: view str) -> str { lowered(trim_blank(s), |c| c >= 0) }
+
+fn lowered(s: view str, takes: |std.text.Char| -> bool) -> str {
+    let out = std.text.with_capacity(s.len())
+    let at: u64 = 0
+    while at < s.len() {
+        let d = std.text.decode_char(s, at)
+        if takes(d.c) { push_lower(mut out, d.c) } else { out.push_scalar(d.c) }
+        at += d.len
+    }
+    out
+}
+
+fn push_lower(mut out: str, c: std.text.Char) {
+    if c == 0x130 {
+        out.push_scalar(0x69)
+        out.push_scalar(0x307)
+    } else {
+        out.push_scalar(std.text.lower_char(c))
+    }
+}
+
+/// What tells two of the user's own labels apart, and orders them: the
+/// core's `label_menu` does it by Rust's `to_lowercase`, the one place
+/// where a sigma at a word's end is a final one.
+pub fn label_key(s: str) -> str {
+    let out = std.text.with_capacity(s.len())
+    let at: u64 = 0
+    while at < s.len() {
+        let d = std.text.decode_char(s, at)
+        if d.c == 0x3A3 && ends_word(s, at, at + d.len) { out.push_scalar(0x3C2) } else { push_lower(mut out, d.c) }
+        at += d.len
+    }
+    out
+}
+
+/// Unicode's Final_Sigma: a cased letter before `from` and none after `to`,
+/// case-ignorable characters skipped.
+fn ends_word(s: str, from: u64, to: u64) -> bool {
+    let before = false
+    let at = from
+    while at > 0 {
+        at = std.text.char_start_before(s, at)
+        let c = std.text.decode_char(s, at).c
+        if !is_ignored(c) {
+            before = is_cased(c)
+            break
+        }
+    }
+    if !before { return false }
+    at = to
+    while at < s.len() {
+        let d = std.text.decode_char(s, at)
+        if !is_ignored(d.c) { return !is_cased(d.c) }
+        at += d.len
+    }
+    true
+}
+
+fn is_ignored(c: std.text.Char) -> bool {
+    if c < 0x80 { return c == 0x27 || c == 0x2E || c == 0x3A || c == 0x5E || c == 0x60 }
+    is_within(list_model.tables.IGNORED, c)
+}
+
+fn is_cased(c: std.text.Char) -> bool {
+    if c < 0x80 { return std.text.lower_char(c) != c || std.text.upper_char(c) != c }
+    is_within(list_model.tables.CASED, c)
+}
+
+/// Whether `c` is in one of the runs `table` gives the ends of.
+fn is_within(table: [u32], c: std.text.Char) -> bool {
+    let low: u64 = 0
+    let high = table.len() / 2
+    while low < high {
+        let mid = (low + high) / 2
+        if c > table[mid * 2 + 1] { low = mid + 1 } else { high = mid }
+    }
+    low < table.len() / 2 && c >= table[low * 2]
+}
+
+/// What files and folders are ordered by: each character's capital's small
+/// letter, so that "ı" is as "i" and "ſ" as "s".
+pub fn caseless(s: view str) -> str {
+    let out = std.text.with_capacity(s.len())
+    let at: u64 = 0
+    while at < s.len() {
+        let d = std.text.decode_char(s, at)
+        let up = std.text.upper_char(d.c)
+        out.push_scalar(if up == 0x130 { 0x69 } else { std.text.lower_char(up) })
+        at += d.len
+    }
+    out
+}
+
+/// Of two names one but for case, the one with a small letter first is
+/// first.
+pub fn small_first(a: str, b: str) -> std.Ordering {
+    let at: u64 = 0
+    let bt: u64 = 0
+    while at < a.len() && bt < b.len() {
+        let x = std.text.decode_char(a, at)
+        let y = std.text.decode_char(b, bt)
+        if x.c != y.c {
+            let o = (std.text.lower_char(x.c) != x.c).cmp(std.text.lower_char(y.c) != y.c)
+            return if o == .Equal { (if x.c < y.c { .Less } else { .Greater }) } else { o }
+        }
+        at += x.len
+        bt += y.len
+    }
+    .Equal
+}
+
+/// By UTF-16 unit, as Kotlin orders text: as by byte, but that characters
+/// above U+FFFF come before U+E000 to U+FFFF.
+pub fn cmp(a: view str, b: view str) -> std.Ordering {
+    let n = if a.len() < b.len() { a.len() } else { b.len() }
+    for i in 0..n {
+        let x = a.byte(i)
+        let y = b.byte(i)
+        if x == y { continue }
+        if x >= 0xF0 && (y == 0xEE || y == 0xEF) { return .Less }
+        if y >= 0xF0 && (x == 0xEE || x == 0xEF) { return .Greater }
+        return x.cmp(y)
+    }
+    a.len().cmp(b.len())
+}
+
+/// In capitals, "ß" as "SS".
+pub fn upper(s: view str) -> str {
+    let out = std.text.with_capacity(s.len())
+    let at: u64 = 0
+    while at < s.len() {
+        let d = std.text.decode_char(s, at)
+        at += d.len
+        let several = false
+        if d.c >= 0x80 {
+            for i in 0..list_model.tables.UPPER.len() {
+                let row = list_model.tables.UPPER[i]
+                let first = std.text.decode_char(row, 0)
+                if first.c == d.c {
+                    out.push(row[first.len..])
+                    several = true
+                }
+            }
+        }
+        if !several { out.push_scalar(std.text.upper_char(d.c)) }
+    }
+    out
+}
+
+/// Without the spaces at both ends: Unicode's white space, the four
+/// separators U+001C to U+001F, the zero-width space and the byte order mark.
 pub fn trim(s: view str) -> view str {
+    trimmed(s, |c| std.text.is_whitespace(c) || (c >= 0x1C && c <= 0x1F) || c == 0x200B || c == 0xFEFF)
+}
+
+/// Without the blanks at both ends, but with any line break: Swift's
+/// `.whitespaces`.
+pub fn trim_blank(s: view str) -> view str {
+    trimmed(s, |c| {
+        let line = (c >= 0xA && c <= 0xD) || c == 0x85 || c == 0x2028 || c == 0x2029
+        c == 0x200B || (std.text.is_whitespace(c) && !line)
+    })
+}
+
+fn trimmed(s: view str, goes: |std.text.Char| -> bool) -> view str {
     let from: u64 = 0
     while from < s.len() {
         let d = std.text.decode_char(s, from)
-        if !std.text.is_whitespace(d.c) { break }
+        if !goes(d.c) { break }
         from += d.len
     }
     let to = s.len()
     while to > from {
         let at = std.text.char_start_before(s, to)
-        if !std.text.is_whitespace(std.text.decode_char(s, at).c) { break }
+        if !goes(std.text.decode_char(s, at).c) { break }
         to = at
     }
     s[from..to]
 }
 
-/// The digits 0-9 of `s`.
+/// The decimal digits of `s`, of any script (up to U+FFFF).
 pub fn digits(s: view str) -> str {
     let out = ""
-    let bytes: [u8] = s
-    for b in bytes {
-        if b >= '0' && b <= '9' { out.push_byte(b) }
+    let at: u64 = 0
+    while at < s.len() {
+        let d = std.text.decode_char(s, at)
+        if is_digit(d.c) { out.push_scalar(d.c) }
+        at += d.len
     }
     out
 }
 
+pub fn is_digit(c: std.text.Char) -> bool {
+    if c < 0x80 { return c >= '0' && c <= '9' }
+    for zero in ZEROS { if c >= zero && c < zero + 10 { return true } }
+    false
+}
+
+/// Each script's zero, but ASCII's.
+const ZEROS: [u32; 36] = [
+    0x660, 0x6F0, 0x7C0, 0x966, 0x9E6, 0xA66, 0xAE6, 0xB66, 0xBE6, 0xC66, 0xCE6, 0xD66,
+    0xDE6, 0xE50, 0xED0, 0xF20, 0x1040, 0x1090, 0x17E0, 0x1810, 0x1946, 0x19D0, 0x1A80, 0x1A90,
+    0x1B50, 0x1BB0, 0x1C40, 0x1C50, 0xA620, 0xA8D0, 0xA900, 0xA9D0, 0xA9F0, 0xAA50, 0xABF0, 0xFF10,
+]
+
 /// The section of a row titled `title`: its first letter, folded (accents,
-/// case, width), A-Z; "#" for anything else.
+/// case, width; "ﬁ" is F), A-Z; "#" for anything else.
 pub fn letter(title: str) -> u8 {
-    let t = trim(title)
+    let t = trim_blank(title)
     if t.is_empty() { return '#' }
     let c = std.text.decode_char(t, 0).c
     let b: u8 = '#'
@@ -68,6 +255,12 @@ pub fn letter(title: str) -> u8 {
         b = base(LATIN, (c - 0xC0).to_u64())
     } else if c >= 0x1E00 && c <= 0x1EFF {
         b = base(LATIN_MORE, (c - 0x1E00).to_u64())
+    } else if c == 0x212A {
+        b = 'K'
+    } else if c == 0x212B {
+        b = 'A'
+    } else if c >= 0xFB00 && c <= 0xFB06 {
+        b = if c < 0xFB05 { 'F' } else { 'S' }
     } else if c >= 0xFF21 && c <= 0xFF3A {
         b = (c - 0xFF21).to_u8() + 'A'
     } else if c >= 0xFF41 && c <= 0xFF5A {
@@ -78,20 +271,20 @@ pub fn letter(title: str) -> u8 {
 
 fn base(table: [str], n: u64) -> u8 { table[n / 80].byte(n % 80) }
 
-// The base letters of the accented Latin blocks (compatibility
-// decomposition, marks dropped, capitals), as std has no normalisation.
+// The base letters of the accented Latin blocks, as Swift's `folding` has
+// them (std has no normalisation); "#" where that is not one of A-Z.
 /// U+00C0 to U+024F.
 const LATIN: [str; 5] = [
     "AAAAAA#CEEEEIIII#NOOOOO##UUUUY#SAAAAAA#CEEEEIIII#NOOOOO##UUUUY#YAAAAAACCCCCCCCDD",
-    "##EEEEEEEEEEGGGGGGGGHH##IIIIIIIIIIIIJJKK#LLLLLLLL##NNNNNN###OOOOOO##RRRRRRSSSSSS",
+    "##EEEEEEEEEEGGGGGGGGHH##IIIIIIIIII##JJKK#LLLLLL####NNNNNN###OOOOOO##RRRRRRSSSSSS",
     "SSTTTT##UUUUUUUUUUUUWWYYYZZZZZZS################################OO#############U",
-    "U###################DDDLLLNNNAAIIOOUUUUUUUUUU#AAAA####GGKKOOOO##JDDDGG##NNAA####",
+    "U############################AAIIOOUUUUUUUUUU#AAAA####GGKKOOOO##J###GG##NNAA####",
     "AAAAEEEEIIIIOOOORRRRUUUUSSTT##HH######AAEEOOOOOOOOYY############################",
 ]
 /// U+1E00 to U+1EFF.
 const LATIN_MORE: [str; 4] = [
     "AABBBBBBCCDDDDDDDDDDEEEEEEEEEEFFGGHHHHHHHHHHIIIIKKKKKKLLLLLLLLMMMMMMNNNNNNNNOOOO",
-    "OOOOPPPPRRRRRRRRSSSSSSSSSSTTTTTTTTUUUUUUUUUUVVVVWWWWWWWWWWXXXXYYZZZZZZHTWYAS####",
+    "OOOOPPPPRRRRRRRRSSSSSSSSSSTTTTTTTTUUUUUUUUUUVVVVWWWWWWWWWWXXXXYYZZZZZZHTWYAS##S#",
     "AAAAAAAAAAAAAAAAAAAAAAAAEEEEEEEEEEEEEEEEIIIIOOOOOOOOOOOOOOOOOOOOOOOOUUUUUUUUUUUU",
     "UUYYYYYYYY######",
 ]

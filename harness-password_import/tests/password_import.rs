@@ -11,10 +11,6 @@ fn env(name: &str, default: u64) -> u64 {
     std::env::var(name).map_or(default, |v| v.parse().expect(name))
 }
 
-fn randoms() -> Vec<Case> {
-    gen::randoms(env("VB_DIFF_SEED", 0xD1FF), env("VB_DIFF_CASES", 5000) as usize)
-}
-
 fn read(b: &[u8]) -> Answer {
     Answer::read(b).expect("an answer")
 }
@@ -24,117 +20,121 @@ fn says(b: &[u8]) -> String {
 }
 
 /// Kotlin beside Swift: counted by what differs first, one example of each.
-fn differences(title: &str, cases: &[Case], k: &[Vec<u8>], s: &[Vec<u8>]) -> usize {
+fn differences(title: &str, cases: &[Case], k: &[Vec<u8>], s: &[Vec<u8>]) {
     let mut by: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
     for i in 0..cases.len() {
         if k[i] != s[i] {
             by.entry(read(&k[i]).aspect(&read(&s[i]))).or_default().push(i);
         }
     }
-    let total = by.values().map(Vec::len).sum();
+    let total: usize = by.values().map(Vec::len).sum();
     println!("{title}: {total} of {} differ", cases.len());
     for (what, at) in &by {
         println!("  {what}: {}, first in \"{}\"", at.len(), cases[at[0]].name);
     }
-    total
 }
 
-/// Blood against the documented reference, and its login pages against
-/// Swift's wherever Swift's logins are the same.
-fn compare(title: &str, cases: &[Case], want: &[Vec<u8>], swift: &[Vec<u8>], pages: &[Vec<Option<String>>]) {
-    let Some(blood) = Blood::load() else { return };
+/// Three ways: the apps beside each other, and Blood, answers and login
+/// pages, against Kotlin's. Returns the cases on which the apps part.
+fn compare(title: &str, cases: &[Case], k: &[Ran], s: &[Ran]) -> Vec<usize> {
+    let answers = |r: &[Ran]| r.iter().map(|r| r.answer.clone()).collect::<Vec<_>>();
+    let (ka, sa) = (answers(k), answers(s));
+    differences(&format!("Kotlin and Swift, {title}"), cases, &ka, &sa);
+    let parted: Vec<usize> = (0..cases.len()).filter(|i| k[*i] != s[*i]).collect();
+    println!("  with login pages: {}; {} are refused files", parted.len(), ka.iter().filter(|a| a[0] != 1).count());
+    let Some(blood) = Blood::load() else { return parted };
     let mut t = Tally::new();
-    let (mut paged, mut some, mut odd) = (0, 0, 0);
+    let (mut logins, mut paged) = (0, 0);
     for (i, c) in cases.iter().enumerate() {
         let got = blood.run(c);
-        let bytes = got.as_ref().map(|g| g.0.bytes());
-        t.case("import", i, Some(&want[i]), bytes.as_deref(), blood.take_trap().as_ref());
-        if bytes.as_ref() != Some(&want[i]) {
-            println!("{}: {:?}\n  want {}\n  got  {:?}", c.name, String::from_utf8_lossy(&c.data), says(&want[i]), got.as_ref().map(|g| &g.0));
+        let whole = |a: &[u8], p: &[Option<String>]| {
+            let mut a = a.to_vec();
+            a.extend(format!("{p:?}").bytes());
+            a
+        };
+        let bytes = got.as_ref().map(|g| whole(&g.0.bytes(), &g.1));
+        let want = whole(&k[i].answer, &k[i].pages);
+        t.case("import", i, Some(&want), bytes.as_deref(), blood.take_trap().as_ref());
+        if bytes.as_ref() != Some(&want) {
+            println!("{}: {:?}\n  want {} {:?}\n  got  {:?}", c.name, String::from_utf8_lossy(&c.data), says(&ka[i]), k[i].pages, got);
         }
-        if bytes.as_ref() == Some(&swift[i]) {
-            let p = &got.as_ref().unwrap().1;
-            // White space Swift alone trims from the URL (DIFFERENCES.md 8)
-            // leaves the site the same and the address not.
-            let trims = ['\u{85}', '\u{200B}', '\u{1C}', '\u{1D}', '\u{1E}', '\u{1F}'];
-            if p != &pages[i] && String::from_utf8_lossy(&c.data).contains(trims) {
-                odd += 1;
-                continue;
-            }
-            assert_eq!(p, &pages[i], "{}: login pages", c.name);
-            paged += p.len();
-            some += p.iter().flatten().count();
-        }
+        logins += k[i].pages.len();
+        paged += k[i].pages.iter().flatten().count();
     }
-    println!("{title}: {} cases, {} mismatches, {} traps; login pages of {paged} logins as Swift's ({some} have one), {odd} cases' not\n{}", t.cases(), t.mismatches(), blood.lib.traps(), t.report());
+    println!("Blood and Kotlin, {title}: {} cases, {} mismatches, {} traps ({logins} new logins, {paged} with a login page)\n", t.cases(), t.mismatches(), blood.lib.traps());
     t.assert_clean();
+    parted
+}
+
+fn both(cases: &[Case]) -> [Vec<Ran>; 2] {
+    [Reference::Kotlin, Reference::Swift].map(|r| r.run(cases))
 }
 
 #[test]
 fn vectors_are_the_references() {
     let cases = gen::cases();
-    let [k, d, s] = [Reference::Kotlin, Reference::Documented, Reference::Swift].map(|r| r.run(&cases));
+    let [k, s] = both(&cases);
     let kept = std::fs::read_to_string(vb_kit::repo_root().join("vectors/password_import.tsv")).unwrap();
-    assert!(kept == to_lines(&cases, &k, &d, &s), "stale: run the vectors binary");
+    assert!(kept == to_lines(&cases, &k, &s), "stale: run the vectors binary");
     assert!(cases.len() >= 600);
 }
 
+/// The apps agree on every vector, those they once differed on too.
 #[test]
-fn kotlin_beside_swift_on_the_vectors() {
-    let v = vectors();
-    let cases: Vec<Case> = v.iter().map(|v| v.case.clone()).collect();
-    let k: Vec<_> = v.iter().map(|v| v.kotlin.clone()).collect();
-    let s: Vec<_> = v.iter().map(|v| v.swift.clone()).collect();
-    differences("Kotlin and Swift on the vectors", &cases, &k, &s);
-    // Each witness shows its difference (15 is in the pages, and one mark
-    // makes none).
-    for v in v.iter().filter(|v| v.case.name.starts_with("difference ")) {
-        let same = v.case.name.contains(" 15 ") || v.case.name.ends_with("after the colon");
-        assert_eq!(v.kotlin == v.swift, same, "{}", v.case.name);
-    }
+fn all_three_on_the_vectors() {
+    let (cases, runs): (Vec<Case>, Vec<_>) = vectors().into_iter().map(|v| (v.case, (v.kotlin, v.swift))).unzip();
+    let (k, s): (Vec<Ran>, Vec<Ran>) = runs.into_iter().unzip();
+    assert_eq!(compare("the vectors", &cases, &k, &s), [0; 0]);
 }
 
-#[test]
-fn blood_on_the_vectors() {
-    let v = vectors();
-    let cases: Vec<Case> = v.iter().filter(|v| !known(&v.case)).map(|v| v.case.clone()).collect();
-    let of = |f: fn(&vb_password_import::Vector) -> Vec<u8>| v.iter().filter(|v| !known(&v.case)).map(f).collect::<Vec<_>>();
-    let pages: Vec<_> = v.iter().filter(|v| !known(&v.case)).map(|v| v.pages.clone()).collect();
-    compare("Blood on the vectors", &cases, &of(|v| v.documented.clone()), &of(|v| v.swift.clone()), &pages);
-    let keeper = v.iter().filter(|v| v.documented != v.kotlin).count();
-    println!("(the reference is the documented Kotlin: it differs from the Kotlin as it is on {keeper} of them)");
-}
-
-/// The one vector Blood does not follow the Kotlin on, kept apart and
-/// checked below.
-fn known(c: &Case) -> bool {
-    c.name == "difference 5 username newer capital"
-}
-
-/// Java 17's Unicode is 13.0, Blood's 18.0: a capital letter added between
-/// them has a lower case in one only. Blood answers as Swift.
-#[test]
-fn known_difference_newer_capitals() {
-    let Some(blood) = Blood::load() else { return };
-    let v = vectors().into_iter().find(|v| known(&v.case)).unwrap();
-    let got = blood.run(&v.case).unwrap().0.bytes();
-    assert!(got != v.kotlin && got == v.swift);
-}
-
+/// Five seeds, each of VB_DIFF_CASES random files and as many more of the
+/// characters lower-casing breaks on (5,000 unless set). Blood is Kotlin on
+/// all; where Swift is not, two of its functions are why, and no other:
+/// with those changed it is Kotlin there too.
 #[test]
 fn all_three_on_random_cases() {
-    let cases = randoms();
-    let [k, d, s]: [Vec<Ran>; 3] = [Reference::Kotlin, Reference::Documented, Reference::Swift].map(|r| r.run(&cases));
-    let answers = |r: &[Ran]| r.iter().map(|r| r.answer.clone()).collect::<Vec<_>>();
-    differences("Kotlin and Swift on random cases", &cases, &answers(&k), &answers(&s));
-    differences("The Kotlin as it is and as documented", &cases, &answers(&k), &answers(&d));
-    let refused = k.iter().filter(|r| r.answer[0] != 1).count();
-    println!("{refused} of {} are refused files", cases.len());
-    let pages: Vec<_> = s.iter().map(|r| r.pages.clone()).collect();
-    compare("Blood on random cases", &cases, &answers(&d), &answers(&s), &pages);
+    let n = env("VB_DIFF_CASES", 5000) as usize;
+    let seeds = std::env::var("VB_DIFF_SEED").map_or(vec![0xD1FF, 24681357, 1, 2, 3], |s| vec![s.parse().expect("VB_DIFF_SEED")]);
+    let (mut all, mut parted) = (0, BTreeMap::from([("random", 0), ("casing", 0)]));
+    for seed in seeds {
+        for (what, cases) in [("random", gen::randoms(seed, n)), ("casing", gen::casings(seed, n))] {
+            for (at, part) in cases.chunks(10_000).enumerate() {
+                let [k, s] = both(part);
+                let where_parted = compare(&format!("{what}, seed {seed}, from {}", at * 10_000), part, &k, &s);
+                all += part.len();
+                *parted.get_mut(what).unwrap() += where_parted.len();
+                if where_parted.is_empty() {
+                    continue;
+                }
+                assert!(Reference::SwiftExact.run(part) == k, "the apps part for another reason");
+            }
+        }
+    }
+    println!("{all} cases; the apps part on {parted:?}, all for the two reasons known");
 }
 
-/// One byte over the limit, and the limit. Swift's own check is in the app.
+/// Every character as part of a site and of a username, in files of 400.
+#[test]
+fn all_three_on_every_character() {
+    let all: Vec<char> = (0..=0x10FFFF).filter_map(char::from_u32).collect();
+    let cases: Vec<Case> = all
+        .chunks(400)
+        .map(|part| {
+            let mut data = String::from("url,username,password\n");
+            for c in part {
+                let c = if *c == '"' { "\"\"".to_string() } else { c.to_string() };
+                data += &format!("\"a{c}Σ\",\"{c}Σb{c}\",1\n");
+            }
+            Case { name: format!("characters from U+{:04X}", part[0] as u32), data: data.into(), ..Case::default() }
+        })
+        .collect();
+    let [k, s] = both(&cases);
+    // One file: two Greek letters in it are canonically equivalent.
+    assert_eq!(compare("every character", &cases, &k, &s).len(), 1);
+    assert!(Reference::SwiftExact.run(&cases) == k);
+}
+
+/// One byte over the limit, and the limit.
 #[test]
 fn too_large() {
     let mut data = b"url,password\na.com,1\nb.com,".to_vec();
@@ -143,10 +143,9 @@ fn too_large() {
     data.push(b'x');
     let over = Case { name: "over".into(), data, ..Case::default() };
     let cases = [at, over];
-    let k = Reference::Documented.run(&cases);
-    let s = Reference::Swift.run(&cases);
-    assert_eq!(k[1].answer, [5]);
-    assert_eq!((k[0].answer[0], s[0].answer[0], s[1].answer[0]), (1, 1, 1));
+    let [k, s] = both(&cases);
+    assert!(k == s);
+    assert_eq!((k[0].answer[0], &k[1].answer[..]), (1, &[5][..]));
     let Some(blood) = Blood::load() else { return };
     for (c, k) in cases.iter().zip(&k) {
         assert!(blood.run(c).unwrap().0.bytes() == k.answer, "{}", c.name);

@@ -50,6 +50,7 @@ func answer(_ c: Case) -> (answer: [UInt8], pages: [String?]) {
         return (o.o, [])
     }
     o.u8(1); o.u32(UInt32(p.duplicates)); o.u32(UInt32(p.unusable)); o.u32(UInt32(p.repeated))
+    o.u8(p.noPasswords ? 1 : 0)
     o.u32(UInt32(p.entries.count))
     for e in p.entries {
         precondition(e.createdAt == now && e.updatedAt == now && !e.deleted && e.file == nil && e.id.utf8.count == 32)

@@ -57,10 +57,10 @@ pub fn files(v: [list_model.Entry]) -> Vec<u64> {
 /// By label, then by id.
 fn sort_by_label(v: [list_model.Entry], mut rows: Vec<u64>) {
     let keyed: Vec<Keyed> = []
-    for i in rows { keyed.push(Keyed { key: list_model.text.key(label(v[i])), row: i }) }
+    for i in rows { keyed.push(Keyed { key: list_model.text.caseless(label(v[i])), row: i }) }
     keyed.sort_by(|a, b| {
         let o = std.text.cmp(a.key, b.key)
-        if o == .Equal { std.text.cmp(v[a.row].id, v[b.row].id) } else { o }
+        if o == .Equal { list_model.text.cmp(v[a.row].id, v[b.row].id) } else { o }
     })
     for i in 0..keyed.len() { rows[i] = keyed[i].row }
 }
@@ -84,15 +84,17 @@ fn add(mut all: std.Set<str>, path: view str) {
     while !p.is_empty() && all.insert(p.clone()) { p = parent(p).to_owned() }
 }
 
-/// `paths`, themselves in order, by the key of their names (`by_name`) or
-/// of all of each.
+/// `paths` by name (`by_name`) or by all of each, whatever the case.
 fn by_key(paths: Vec<str>, by_name: bool) -> Vec<str> {
     let keyed: Vec<Keyed> = []
     for i in 0..paths.len() {
-        let key = list_model.text.key(paths[i])
+        let key = list_model.text.caseless(paths[i])
         keyed.push(Keyed { key: if by_name { name(key).to_owned() } else { key }, row: i })
     }
-    keyed.sort_by(|a, b| std.text.cmp(a.key, b.key))
+    keyed.sort_by(|a, b| {
+        let o = std.text.cmp(a.key, b.key)
+        if o == .Equal { list_model.text.small_first(paths[a.row], paths[b.row]) } else { o }
+    })
     let out: Vec<str> = []
     for k in keyed { out.push(paths[k.row].clone()) }
     out
