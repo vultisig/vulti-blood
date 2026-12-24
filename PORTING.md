@@ -8,12 +8,12 @@ files that are yours.
 ## The reference
 
 Vulti's Rust at the pin: commit `336499a3f89d4d6bc3a84789e0e01a0dee2b19cf`
-of the local clone `/Users/dev/Dev/Vulti/vulti-new` (branch
+of the local clone `/Users/dev/Dev/Vulti/vulti` (branch
 `usage-overflow`: Vulti's main plus the `usage.rs` overflow fix). Read it
 in the worktree `/Users/dev/Dev/Vulti/worktrees/usage-overflow` (read
 only; never edit or build there). A harness crate depends on it as
 
-    vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }
+    vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }
 
 If what you need from `vulti-core` is not `pub`, do not patch Vulti: copy
 the needed Rust into your harness crate under `src/reference/`, unchanged
@@ -179,7 +179,7 @@ once).
 How, so the comparison stays strict:
 
 1. **Fix the reference first.** In your own worktree and branch of
-   Vulti: `git -C /Users/dev/Dev/Vulti/vulti-new worktree add -b
+   Vulti: `git -C /Users/dev/Dev/Vulti/vulti worktree add -b
    harden-<module> /Users/dev/Dev/Vulti/worktrees/harden-<module>
    336499a3f89d4d6bc3a84789e0e01a0dee2b19cf`. Edit only the files of your
    module there (and its tests, and the spec or app doc sentence the fix
@@ -255,3 +255,27 @@ These replace what earlier sections say where they disagree.
   not share a name in one namespace; `blood test` can pass while
   `blood check` refuses code no test reaches: run both.
 - **Scratch files.** Each agent uses its own scratchpad subfolder.
+
+## Device coverage: no device is dropped
+
+Decided by the owner on 2026-12-24 (relayed from a side session; their
+words: "maintain coverage of the same devices today, at a cost of
+duplicated core (narrowly focussed) and as blood targets improve, it
+means we can remove code").
+
+- The port drops no device Vulti supports today and raises no OS minimum
+  to make the port easier.
+- Where Blood has no target, the Rust core ships for that slice only,
+  behind the same `vb_<module>_<op>` C seam. Gaps in Blood 0.0.22, from
+  its docs and not from builds: watchOS `arm64_32` (Series 6 to 8, SE 2,
+  the first Ultra), Android x86_64, 32-bit Android. Windows is
+  unverified. Found by the phase 5 scout: the Blood libraries built here
+  are arm64 with minimum macOS 15.0, while the Mac app targets macOS 14
+  and also ships for Intel.
+- App Store Connect refuses a watch app without `arm64_32` below
+  watchOS 27 (`apple/project.yml`), so the watch library would be a
+  Blood arm64 slice and a Rust arm64_32 slice joined with `lipo`. That
+  mix, and any Blood watchOS build, is untried.
+- So the full Rust source, the parity harness and the shared vectors
+  stay until the last Rust-only target goes; every fix lands in both;
+  removal happens per target as Blood adds each one.
