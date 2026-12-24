@@ -1,0 +1,8 @@
+Package {
+    name: "imports"
+    entry: "imports.main"
+    deps: [
+        Dep { name: "genpass", source: .Path { path: "../../genpass" }, caps: [.Random], allow_ffi: true }
+        Dep { name: "list_model", source: .Path { path: "../../list_model" }, allow_ffi: true }
+    ]
+}

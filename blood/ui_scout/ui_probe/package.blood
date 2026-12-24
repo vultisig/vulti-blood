@@ -1,0 +1,12 @@
+// NEVER COMPILED (2026-12-24): `ui` is not part of the toolchain, and
+// fetching it needs the network. Written from share/skill/pkg.sig and
+// `blood guide ui`; expect to correct it on the first build.
+Package {
+    name: "ui_probe"
+    entry: "ui_probe.counter"
+    deps: [
+        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+        Dep { name: "ui.app", source: .Blood, allow_ffi: true }
+        Dep { name: "ui.tokens", source: .Blood }
+    ]
+}

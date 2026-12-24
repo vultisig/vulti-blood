@@ -1,0 +1,19 @@
+// A Blood program calling the Rust genpass through its C export
+// (../../seam/genpass.h). strength_line takes no secret and makes none.
+namespace rust_core
+
+extern service RustGenpass {
+    fn strength_line(words: u64, digits: u64, special: u64, mut out: [u8]) -> i32 = "vb_genpass_strength_line";
+}
+
+pub fn main() -> u8 {
+    let room = std.bytes.Bytes.new()
+    for i in 0..128 { room.push_byte(0) }
+    let n = provide { RustGenpass } { RustGenpass.strength_line(4, 1, 1, mut room.slice_mut(0, 128)) }
+    if n < 1 { return 1 }
+    provide { std.sys.Host } {
+        try { std.sys.Stdio.write_out(room.view_of()[0..n.to_u64()])? } catch { std.sys.IoError { .. } => () }
+        try { std.sys.Stdio.write_out("\n")? } catch { std.sys.IoError { .. } => () }
+    }
+    0
+}

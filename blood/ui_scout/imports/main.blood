@@ -1,0 +1,12 @@
+// Calls two of the ported modules as packages, with no C between.
+namespace imports
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let st = genpass.PasswordStyle { words: 4, digits: true, special: true }
+        let line = genpass.strength_line(st)
+        let size = list_model.file_size(1536)
+        try { std.sys.Stdio.write_out("${line}\n${size}\n")? } catch { std.sys.IoError { .. } => () }
+    }
+    0
+}

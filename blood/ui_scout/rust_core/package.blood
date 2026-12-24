@@ -1,0 +1,10 @@
+Package {
+    name: "rust_core"
+    entry: "rust_core.main"
+    // native/ holds a copy of the Rust reference's library, made by
+    // ../run.sh: Blood refuses a lib_dirs path outside the package.
+    ffi: Ffi {
+        symbols: ["vb_genpass_strength_line"]
+        macos: Link { libs: ["rust_genpass"], lib_dirs: ["native"], ld_flags: ["-Wl,-rpath,@executable_path"] }
+    }
+}
