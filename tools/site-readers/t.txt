@@ -1,0 +1,7 @@
+bank.com:abc
+[::1
+[::1]x
+a@b:c
+bank.com:
+://bank.com
+x@bank.com:80a
