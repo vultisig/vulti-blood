@@ -13,6 +13,9 @@ from its schema (SCHEMA.md).
 Options: --package NAME (Kotlin, default com.vulti.blood), --native jna|jni|both
 (Kotlin, default both; the first of jna, jni is the default backing),
 --link static (Swift: archives built with --rt-prefix vb_<module>),
+--rt-prefix NAME (Swift, static: one archive of several modules built with that
+prefix, so one runtime for all of them), --condition NAME (Swift: the files are
+empty unless that compilation condition is set),
 --codec all (read and write every type, for tests; default: what is used).
 """
 
@@ -84,10 +87,10 @@ def parse_type(s, types, where):
 KEYS = {
     "module": {"module", "doc", "types", "functions"},
     "type": {"kind", "doc", "fields", "values", "cases"},
-    "field": {"name", "type", "doc"},
+    "field": {"name", "type", "doc", "bit"},
     "value": {"name", "code", "doc"},
     "case": {"name", "tag", "doc", "fields"},
-    "function": {"name", "symbol", "doc", "params", "result", "none", "throws", "ok_tag"},
+    "function": {"name", "symbol", "doc", "params", "result", "none", "throws", "ok_tag", "room"},
     "param": {"name", "type", "pass", "c_name", "doc"},
 }
 
@@ -106,7 +109,11 @@ class Field:
     def __init__(self, d, types, where):
         keys(d, "field", where)
         self.name, self.doc = d["name"], d.get("doc", "")
-        self.type = parse_type(d.get("type", ""), types, f"{where}.{self.name}")
+        self.type = t = parse_type(d.get("type", ""), types, f"{where}.{self.name}")
+        self.bit = d.get("bit")
+        if self.bit is not None:
+            if self.bit not in (1, 2, 4, 8, 16, 32, 64, 128) or t.kind not in ("bool", "optional"):
+                fail(f"{where}.{self.name}: bit is 1, 2, 4 ... 128, for a bool or an optional")
 
 
 class Case:
@@ -129,6 +136,10 @@ class Type:
         if self.kind == "record":
             self.fields = [Field(f, types, name) for f in d["fields"]]
             unique([f.name for f in self.fields], name)
+            # A leading u8 of flags: a bool is only its bit, an optional its
+            # bit and, when set, the value with no byte in front.
+            self.bits = [f for f in self.fields if f.bit is not None]
+            unique([f.bit for f in self.bits], f"{name}: bits")
         elif self.kind == "enum":
             for v in d["values"]:
                 keys(v, "value", name)
@@ -193,6 +204,12 @@ class Function:
         if self.none not in ("error", "nil"):
             fail(f"{where}: none is \"error\" or \"nil\"")
         self.throws, self.ok_tag = d.get("throws"), d.get("ok_tag", 0)
+        # An ok_tag without errors: the byte every result starts with.
+        self.leads = "ok_tag" in d and not self.throws
+        # The parameter a result is about as long as: the first buffer has room.
+        self.room = d.get("room")
+        if self.room and not any(p.name == self.room and p.c[0][0] == "slice" for p in self.params):
+            fail(f"{where}: room names a parameter passed as bytes")
         if self.throws:
             e = m.types.get(self.throws)
             if not e or e.kind != "error":
@@ -367,7 +384,7 @@ def fold(proto, width=80):
 RUNTIME = "int32_t {0}_thread_enter(void);\nvoid {0}_thread_leave(void);\nint32_t {0}_last_trap_code(void);\nconst char *{0}_last_trap_msg(void);"
 
 
-def gen_c(m, static=False):
+def gen_c(m, static=False, prefix=None):
     guard = f"VB_{m.name.upper()}_SCHEMA_H"
     o = [f"/* {MARK.format(Path(m.path).name)} */", f"#ifndef {guard}", f"#define {guard}", ""]
     o += ["#include <stddef.h>", "#include <stdint.h>", "", "#ifndef VB_NONE"]
@@ -376,7 +393,8 @@ def gen_c(m, static=False):
     for f in m.symbols:
         o += [fold(prototype(f, m)), ""]
     if static:
-        o += [f"/* blood build --rt-prefix vb_{m.name} */", RUNTIME.format(f"vb_{m.name}"), ""]
+        prefix = prefix or f"vb_{m.name}"
+        o += [f"/* blood build --rt-prefix {prefix} */", RUNTIME.format(prefix), ""]
     o += ["#ifdef __cplusplus", "}", "#endif", "", "#endif", ""]
     return "\n".join(o)
 
@@ -499,9 +517,15 @@ def sw_codec(o, m, t):
     if t.name in m.read:
         o("init(from r: inout VBReader) throws {")
         if t.kind == "record":
+            if t.bits:
+                o("let vbB = try r.u8()")
+                o(f"guard vbB & ~{sum(f.bit for f in t.bits)} == 0 else {{ throw VBMalformed() }}")
             o("self.init(")
             for i, f in enumerate(t.fields):
-                o(f"{sw_label(f.name)}: try {sw_read(f.type, 'r', ns + '.')}" + ("," if i < len(t.fields) - 1 else ""))
+                v = f"try {sw_read(f.type, 'r', ns + '.')}"
+                if f.bit:
+                    v = f"vbB & {f.bit} != 0" + (f" ? try {sw_read(f.type.arg, 'r', ns + '.')} : nil" if f.type.arg else "")
+                o(f"{sw_label(f.name)}: {v}" + ("," if i < len(t.fields) - 1 else ""))
             o(")")
         elif t.kind == "enum":
             o("guard let v = Self(rawValue: try r.u8()) else { throw VBMalformed() }")
@@ -518,8 +542,16 @@ def sw_codec(o, m, t):
     if t.name in m.write:
         o("func write(to vbW: VBFrame) throws {")
         if t.kind == "record":
+            if t.bits:
+                o("var vbB: UInt8 = 0")
+                for f in t.bits:
+                    o(f"if {sw(f.name)}{' != nil' if f.type.arg else ''} {{ vbB |= {f.bit} }}")
+                o("vbW.u8(vbB)")
             for f in t.fields:
-                o(sw_write(f.type, sw(f.name)))
+                if not f.bit:
+                    o(sw_write(f.type, sw(f.name)))
+                elif f.type.arg:
+                    o(f"if let vbO = {sw(f.name)} {{ {sw_write(f.type.arg, 'vbO')} }}")
         elif t.kind == "enum":
             o("vbW.u8(rawValue)")
         else:
@@ -562,7 +594,11 @@ def sw_function(o, m, f):
         o.depth += 1
     call = "call" if f.none == "nil" else "require"
     ret = "" if slices else "return "
-    o(f'{ret}try library.{call}("{f.symbol}") {{')
+    room = ""
+    if f.room:
+        i = [p.name for p in f.params if p.c[0][0] == "slice"].index(f.room)
+        room = f", room: vbN{i}"
+    o(f'{ret}try library.{call}("{f.symbol}"{room}) {{')
     o(f"{f.symbol}({', '.join(args + ['$0', '$1'])})")
     o.depth -= 1
     o.lines.append("    " * o.depth + "} read: { r in")
@@ -575,6 +611,9 @@ def sw_function(o, m, f):
         o("throw error")
         o("}")
         o(f"return try {sw_read(f.result, 'r')}")
+    elif f.leads:
+        o(f"guard try r.u8() == {f.ok_tag} else {{ throw VBMalformed() }}")
+        o(f"return try {sw_read(f.result, 'r')}")
     else:
         o(f"try {sw_read(f.result, 'r')}")
     flat = " ?? nil" if f.none == "nil" and f.result.kind.startswith("optional") else ""
@@ -584,15 +623,15 @@ def sw_function(o, m, f):
     o("}\n")
 
 
-def gen_swift(m, static=False):
+def gen_swift(m, static=False, prefix=None):
     o, ns = Out(), f"VB{pascal(m.name)}"
     o(f"// {MARK.format(Path(m.path).name)}\n\nimport CVb{pascal(m.name)}\nimport Foundation\n")
     docs(o, m.doc)
     o(f"public enum {ns} {{")
     if static:
-        rt = f"vb_{m.name}"
-        o("static let library = VBLibrary(")
-        o(f'module: "{m.name}", threadEnter: {rt}_thread_enter, threadLeave: {rt}_thread_leave,')
+        rt = prefix or f"vb_{m.name}"
+        o("static let library = " + ("VBLibrary.shared(" if prefix else "VBLibrary("))
+        o(f'module: "{rt if prefix else m.name}", threadEnter: {rt}_thread_enter, threadLeave: {rt}_thread_leave,')
         o(f"trapCode: {rt}_last_trap_code, trapMessage: {rt}_last_trap_msg")
         o(")\n")
     elif m.functions:
@@ -713,15 +752,26 @@ def kt_class(o, m, t):
         kt_ctor(o, m, t.fields, ") {")
         if writes:
             o("internal fun write(vbW: VbFrame) {")
+            if t.bits:
+                on = [f"(if ({kt(f.name)}{' != null' if f.type.arg else ''}) {f.bit} else 0)" for f in t.bits]
+                o(f"vbW.u8(({' + '.join(on)}).toUByte())")
             for f in t.fields:
-                o(kt_write(f.type, kt(f.name)))
+                if not f.bit:
+                    o(kt_write(f.type, kt(f.name)))
+                elif f.type.arg:
+                    o(f"{kt(f.name)}?.let {{ vbO -> {kt_write(f.type.arg, 'vbO')} }}")
             o("}\n")
         if reads:
             o("companion object {")
-            o(f"internal fun read(r: VbReader) = {name}(")
+            if t.bits:
+                o(f"internal fun read(r: VbReader): {name} {{\nval vbB = r.u8().toInt()")
+                o(f"if (vbB and {sum(f.bit for f in t.bits)}.inv() != 0) throw VbMalformed()\nreturn {name}(")
+            else:
+                o(f"internal fun read(r: VbReader) = {name}(")
             for f in t.fields:
-                o(kt_read(f.type) + ",")
-            o(")\n}")
+                on = f"vbB and {f.bit} != 0"
+                o((kt_read(f.type) if not f.bit else f"if ({on}) {kt_read(f.type.arg)} else null" if f.type.arg else on) + ",")
+            o(")\n}" + ("\n}" if t.bits else ""))
         kt_close(o)
     elif t.kind == "enum":
         o(f"enum class {name}(val code: UByte) {{")
@@ -807,6 +857,8 @@ def kt_function(o, m, f):
         o("val tag = r.u8()")
         o(f"if (tag != {f.ok_tag}.toUByte()) {{")
         o(f"val error = {kt_name(m, f.throws)}.read(r, tag)\nr.finish()\nthrow error\n}}")
+    elif f.leads:
+        o(f"if (r.u8() != {f.ok_tag}.toUByte()) throw VbMalformed()")
     o(kt_read(f.result))
     o("}")
     if wipe:
@@ -935,6 +987,8 @@ def main():
         p.add_argument("--native", choices=("jna", "jni", "both"), default="both")
         p.add_argument("--link", choices=("dynamic", "static"), default="dynamic")
         p.add_argument("--codec", choices=("used", "all"), default="used")
+        p.add_argument("--rt-prefix")
+        p.add_argument("--condition")
     p = sub.add_parser("check")
     p.add_argument("schema")
     p.add_argument("header")
@@ -961,16 +1015,23 @@ def main():
         print(f"{p}: {text.count(chr(10))} lines")
 
     def runtime(name, to=None):
-        text = (HERE / "runtime" / name).read_text()
+        text = only((HERE / "runtime" / name).read_text())
         put(to or name, text.replace("package com.vulti.blood\n", f"package {a.package}\n"))
 
+    def only(text):
+        return f"#if {a.condition}\n{text}#endif\n" if a.condition else text
+
     n = f"Vb{pascal(m.name)}"
+    if a.rt_prefix and not (a.cmd == "swift" and a.link == "static"):
+        fail("--rt-prefix is for swift with --link static")
+    if a.condition and a.cmd != "swift":
+        fail("--condition is for swift")
     if a.cmd == "c":
         put(f"vb_{m.name}.h", gen_c(m))
     elif a.cmd == "swift":
         static = a.link == "static"
-        put(f"{n}.swift", gen_swift(m, static))
-        put(f"C{n}/vb_{m.name}.h", gen_c(m, static))
+        put(f"{n}.swift", only(gen_swift(m, static, a.rt_prefix)))
+        put(f"C{n}/vb_{m.name}.h", gen_c(m, static, a.rt_prefix))
         put(f"C{n}/module.modulemap", f'module C{n} {{\n    header "vb_{m.name}.h"\n    export *\n}}\n')
         runtime("VBRuntime.swift")
     else:

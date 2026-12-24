@@ -147,6 +147,27 @@ final class VBLibrary: @unchecked Sendable {
         self.trapMessage = trapMessage
     }
 
+    nonisolated(unsafe) private static var runtimes: [String: VBLibrary] = [:]
+
+    /// One archive with several modules in it (`vbgen swift --rt-prefix NAME`):
+    /// they share a runtime and its trap record, so a thread enters it once.
+    static func shared(
+        module: String,
+        threadEnter: @escaping @convention(c) () -> Int32,
+        threadLeave: @escaping @convention(c) () -> Void,
+        trapCode: @escaping @convention(c) () -> Int32,
+        trapMessage: @escaping @convention(c) () -> UnsafePointer<CChar>?
+    ) -> VBLibrary {
+        // Outside the lock: `init` takes it too.
+        let new = VBLibrary(module: module, threadEnter: threadEnter, threadLeave: threadLeave,
+                            trapCode: trapCode, trapMessage: trapMessage)
+        return lock.withLock {
+            if let there = runtimes[module] { return there }
+            runtimes[module] = new
+            return new
+        }
+    }
+
     private func enter(_ t: VBThread, _ function: String) throws {
         while t.entered.count <= index { t.entered.append(false) }
         if let threadEnter {
@@ -161,13 +182,17 @@ final class VBLibrary: @unchecked Sendable {
     /// with a bigger one while it says VB_TOO_SMALL, then `read` on what it
     /// wrote. `nil` for VB_NONE. The buffer is wiped of the result.
     /// `body` and `read` must not make a seam call themselves.
+    /// `room`: how long the result may well be, so that the first call has it
+    /// (a call that is told VB_TOO_SMALL has done its work for nothing).
     func call<R>(
         _ function: String,
+        room: Int = 0,
         _ body: (UnsafeMutablePointer<UInt8>, Int) -> Int32,
         read: (inout VBReader) throws -> R
     ) throws -> R? {
         let t = VBThread.current
         if t.entered.count <= index || !t.entered[index] { try enter(t, function) }
+        if t.capacity < room { t.resize(to: min(room, Self.maxCapacity)) }
         while true {
             let n = Int(body(t.buffer, t.capacity))
             let code = trapCode?() ?? 0
@@ -202,10 +227,11 @@ final class VBLibrary: @unchecked Sendable {
     @inline(__always)
     func require<R>(
         _ function: String,
+        room: Int = 0,
         _ body: (UnsafeMutablePointer<UInt8>, Int) -> Int32,
         read: (inout VBReader) throws -> R
     ) throws -> R {
-        guard let r = try call(function, body, read: read) else { throw VBError.noResult(function: function) }
+        guard let r = try call(function, room: room, body, read: read) else { throw VBError.noResult(function: function) }
         return r
     }
 }
@@ -250,6 +276,19 @@ final class VBFrame {
     }
 
     var data: Data { Data(bytes: bytes, count: count) }
+
+    /// The bytes written so far, handed over without a copy: they are wiped
+    /// when the last `Data` that shares them goes. The frame is empty after.
+    func handOver() -> Data {
+        let n = count, room = capacity
+        let d = Data(bytesNoCopy: bytes, count: n, deallocator: .custom { p, _ in
+            vbWipe(p, n)
+            p.deallocate()
+        })
+        bytes = .allocate(capacity: room)
+        count = 0
+        return d
+    }
 
     @inline(__always)
     private func room(_ n: Int) -> UnsafeMutableRawPointer {

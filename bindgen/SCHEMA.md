@@ -58,6 +58,11 @@ field of a record there, or inside an `optional` there.
 | `variant` | `cases` (`name`, `tag`, `doc`, `fields`) | u8 tag, the case's fields | enum with payloads | sealed class |
 | `error` | as `variant`; only for `throws` | the same | `Error` enum | sealed `Exception` (`XError` becomes `XException`) |
 
+A record's field may have a `bit` (1, 2, 4 ... 128), for a `bool` or an
+`optional<T>`: the record then starts with a u8 of those bits. The bool is only
+its bit; the optional is its bit and, where that is set, the value in its place
+with no byte in front. A bit no field has is malformed.
+
 ## Functions
 
 | Key | Meaning |
@@ -68,6 +73,8 @@ field of a record there, or inside an `optional` there.
 | `result` | The type of the bytes written. Bytes left over are malformed. |
 | `none` | What `-1` (VB_NONE) is. `"error"` (default): throws `VBError.noResult` / `VbNoResult`. `"nil"`: the operation's own "none", so the result is optional. |
 | `throws` | A type of kind `error`. The result then starts with a byte: `ok_tag` (default 0) and the result, or an error's tag and its fields, thrown. |
+| `ok_tag` | Without `throws`: a byte every result starts with (`list_model`'s 1); any other is malformed. |
+| `room` | A parameter passed as bytes that the result may be as long as: the Swift runtime's first buffer holds that much, as a call told VB_TOO_SMALL does its work twice. Kotlin does not use it yet. |
 
 How a parameter crosses, `pass` (the default follows from the type):
 

@@ -1,0 +1,58 @@
+# seam/totp.h. Every TOTP is JSON in the vault's form and holds a secret.
+module = "totp"
+doc = "One-time codes."
+
+[types.Code]
+kind = "record"
+fields = [{ name = "seconds_remaining", type = "u32" }, { name = "code", type = "string" }]
+
+[types.CodeError]
+kind = "error"
+cases = [{ name = "needs_two_devices", tag = 2 }, { name = "with_owner", tag = 3 }]
+
+[[functions]]
+name = "code_at"
+doc = "The code at `unix_seconds`."
+params = [
+  { name = "totp", type = "bytes", doc = "Its JSON. The caller wipes it." },
+  { name = "unix_seconds", type = "u64" },
+]
+result = "Code"
+throws = "CodeError"
+ok_tag = 1
+
+[[functions]]
+name = "parse_otpauth"
+doc = "The one byte 4 for a code Vulti does not make; else its JSON."
+params = [{ name = "uri", type = "string" }]
+result = "rest<bytes>"
+
+[[functions]]
+name = "from_secret"
+params = [{ name = "secret", type = "string" }, { name = "issuer", type = "string" }, { name = "account", type = "string" }]
+result = "rest<bytes>"
+
+[[functions]]
+name = "fixed_value"
+params = [{ name = "value", type = "string" }]
+result = "rest<bytes>"
+none = "nil"
+
+[[functions]]
+name = "owner_marker"
+result = "rest<bytes>"
+
+[[functions]]
+name = "is_owner_marker"
+params = [{ name = "totp", type = "bytes" }]
+result = "bool"
+
+[[functions]]
+name = "piece_for"
+params = [{ name = "totp", type = "bytes" }, { name = "x", type = "u64" }, { name = "key", type = "bytes" }]
+result = "rest<bytes>"
+
+[[functions]]
+name = "join"
+params = [{ name = "a", type = "bytes" }, { name = "b", type = "bytes" }]
+result = "rest<bytes>"

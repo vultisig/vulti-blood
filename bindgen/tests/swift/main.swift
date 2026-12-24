@@ -272,6 +272,14 @@ func echo() throws {
     expectError(VBEcho.EchoError.refused(code: 513, why: "no"), "echo: an error with a payload") {
         _ = try VBEcho.reply(raw: Data([0, 1, 2, 0, 0, 110, 111]), more: nil)
     }
+    let flags = VBEcho.Flags(on: true, count: 7, off: false, text: "hi", color: nil)
+    let bits = Data([65, 7, 0, 0, 0, 2, 0, 0, 0, 104, 105])
+    expect(try VBEcho.flagged(flags: flags) == bits, "echo: flags written")
+    expect(try VBEcho.flags(raw: Data([1]) + bits) == flags, "echo: flags read, after the byte every result starts with")
+    expect(try VBEcho.flags(raw: Data([1, 130, 0, 0, 0, 0, 200])) == .init(on: false, count: 0, off: true, text: nil, color: .default), "echo: flags")
+    for bad in [[0, 0, 0, 0, 0, 0], [1, 4, 0, 0, 0, 0], [1, 0, 0, 0, 0]] as [[UInt8]] {
+        expectError(VBError.malformedResult(function: "vb_echo_frame"), "echo: flags \(bad)") { _ = try VBEcho.flags(raw: Data(bad)) }
+    }
     let malformed = VBError.malformedResult(function: "vb_echo_reply")
     for bad: [UInt8] in [[1, 2], [1, 0, 0], [1, 1, 8], [1, 1, 9, 1, 0, 0, 0, 4], [5], [2, 0], [1, 1, 9, 255, 255, 255, 255]] {
         expectError(malformed, "echo: \(bad)") { _ = try VBEcho.reply(raw: Data(bad), more: nil) }

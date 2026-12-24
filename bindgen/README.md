@@ -24,13 +24,21 @@ run-tests.sh                                     # generate, build, test (macOS;
 run-tests.sh bench                               # the overhead per call
 ```
 
-Schemas exist for `genpass`, `usage`, `login_page` and `code_import`.
+Schemas exist for `genpass`, `usage`, `login_page`, `code_import`, `behind`,
+`list_model`, `health`, `totp` and `item`. `run-tests.sh` runs the first four;
+the others are used in Vulti's Mac app and tested there (`VultiHarness
+--blood`, reports/phase-5/slice.md).
 
 **Swift.** Compile the `.swift` files into one target with `-I out/CVbUsage`
 and link the library. Vulti's Apple apps link the core statically. Then build
 each module with `blood build m --emit staticlib --rt-prefix vb_m` and
 generate with `--link static`. Without the prefix two Blood archives cannot be
 linked into one program (601 duplicate symbols for `genpass` and `usage`).
+
+An app that uses several modules is better off with one archive of them all,
+one runtime in it: `scripts/build-apple.sh` makes it, with `--rt-prefix NAME`
+here and there. The modules then share a `VBLibrary`, so a thread enters the
+runtime once. `--condition NAME` puts every Swift file inside `#if NAME`.
 
 **Kotlin.** `--native jna|jni|both`, `--package NAME`. JNA finds
 `libvb_usage` by `jna.library.path` (or `-Dvb.library.usage=<path>`). JNI needs

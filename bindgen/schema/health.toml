@@ -1,0 +1,82 @@
+# seam/health.h. These calls carry passwords in the clear: never log one.
+module = "health"
+doc = "Password health."
+
+[types.BreachRange]
+kind = "record"
+fields = [{ name = "prefix", type = "string" }, { name = "reply", type = "string" }]
+
+[types.LoginHealth]
+kind = "record"
+fields = [
+  { name = "id", type = "string" },
+  { name = "reused", type = "u32" },
+  { name = "weak", type = "optional<string>", doc = "The line that says how long guessing it takes." },
+  { name = "no_totp", type = "bool" },
+  { name = "old", type = "bool" },
+  { name = "breaches", type = "u64" },
+  { name = "uses", type = "u32" },
+  { name = "unused_since", type = "u64" },
+]
+
+[types.Report]
+kind = "record"
+fields = [
+  { name = "logins", type = "list<LoginHealth>" },
+  { name = "reused", type = "u32" },
+  { name = "weak", type = "u32" },
+  { name = "no_totp", type = "u32" },
+  { name = "old", type = "u32" },
+  { name = "breached", type = "u32" },
+  { name = "unused", type = "u32" },
+  { name = "checked", type = "u32" },
+  { name = "at_risk", type = "u32" },
+]
+
+[[functions]]
+name = "breach_prefix"
+params = [{ name = "password", type = "string" }]
+result = "rest<string>"
+
+[[functions]]
+name = "breach_count"
+params = [{ name = "password", type = "string" }, { name = "range", type = "string" }]
+result = "u64"
+
+[[functions]]
+name = "breach_prefixes"
+params = [{ name = "entries", type = "list<bytes>", doc = "Each the JSON of one entry as the vault stores it." }]
+result = "list<string>"
+
+[[functions]]
+name = "analyze"
+params = [
+  { name = "entries", type = "list<bytes>" },
+  { name = "now", type = "u64" },
+  { name = "ranges", type = "list<BreachRange>" },
+]
+result = "Report"
+
+[[functions]]
+name = "analyze_with_usage"
+doc = "The report at `now`, with each login's uses."
+params = [
+  { name = "entries", type = "list<bytes>", doc = "Each the JSON of one entry as the vault stores it." },
+  { name = "now", type = "u64" },
+  { name = "ranges", type = "list<BreachRange>", doc = "The breach check's replies by prefix." },
+  { name = "usage", type = "list<string>", doc = "Each device's use record: its notes." },
+]
+result = "Report"
+room = "entries"
+
+[[functions]]
+name = "change_password_url"
+params = [{ name = "host", type = "string" }]
+result = "rest<string>"
+none = "nil"
+
+[[functions]]
+name = "estimate_bits"
+doc = "In 2^-20ths of a bit; to compare the arithmetic only."
+params = [{ name = "password", type = "string" }]
+result = "u64"

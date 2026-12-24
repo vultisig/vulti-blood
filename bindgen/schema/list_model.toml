@@ -1,0 +1,202 @@
+# seam/list_model.h
+module = "list_model"
+doc = "What the vault's main list shows. Rows are positions in the vault passed in."
+
+[types.SecondFactor]
+kind = "record"
+fields = [{ name = "method", type = "string" }, { name = "detail", type = "string" }]
+
+[types.File]
+kind = "record"
+fields = [{ name = "label", type = "string" }, { name = "name", type = "string" }, { name = "folder", type = "string" }]
+
+[types.Item]
+kind = "record"
+fields = [
+  { name = "kind", type = "string" },
+  { name = "group", type = "string", doc = "Its kind's group, else the kind." },
+  { name = "title", type = "string", doc = "As typed." },
+  { name = "shown", type = "string", doc = "The core's itemTitle." },
+  { name = "folder", type = "string" },
+  { name = "search", type = "string", doc = "The core's itemSearchText." },
+]
+
+[types.Entry]
+kind = "record"
+doc = "What the list needs of an entry. No password or code: only whether there is one."
+fields = [
+  { name = "has_password", type = "bool", bit = 1 },
+  { name = "has_totp", type = "bool", bit = 2 },
+  { name = "deleted", type = "bool", bit = 4 },
+  { name = "created", type = "u64" },
+  { name = "updated", type = "u64" },
+  { name = "retired", type = "u64", doc = "0: not." },
+  { name = "id", type = "string" },
+  { name = "host", type = "string" },
+  { name = "root", type = "string", doc = "The core's normalizeHost of `host`; empty where it refuses." },
+  { name = "username", type = "string" },
+  { name = "notes", type = "string" },
+  { name = "label", type = "string" },
+  { name = "second", type = "optional<SecondFactor>", bit = 8 },
+  { name = "file", type = "optional<File>", bit = 16 },
+  { name = "item", type = "optional<Item>", bit = 32 },
+]
+
+[types.Used]
+kind = "record"
+fields = [{ name = "id", type = "string" }, { name = "at", type = "u64" }]
+
+[types.ViewAsk]
+kind = "record"
+fields = [
+  { name = "query", type = "string" },
+  { name = "sort", type = "u8", doc = "0 Name, 1 Newest, 2 Recently changed, 3 Label, 4 Username, 5 Retired." },
+  { name = "filter", type = "u8", doc = "0 Passwords, 1 Files, 2 2FA, 3 Cards, 4 IDs, 5 Wi-Fi, 6 Notes, 7 Secret keys, 8 All." },
+  { name = "factor", type = "u8", doc = "With 2FA: 0 any, 1 Vulti code, 2 the address `key`, 3 the number `key`, 4 another way, 5 none." },
+  { name = "key", type = "string" },
+  { name = "only", type = "bool", doc = "Only `ids`, a pill's own set." },
+  { name = "ids", type = "list<string>" },
+  { name = "used", type = "list<Used>" },
+]
+
+[types.Group]
+kind = "record"
+fields = [
+  { name = "key", type = "string" },
+  { name = "heading", type = "string", doc = "Empty: No label or No username." },
+  { name = "rows", type = "list<u32>" },
+]
+
+[types.Row]
+kind = "variant"
+cases = [
+  { name = "entry", tag = 0, fields = [{ name = "row", type = "u32" }] },
+  { name = "site", tag = 1, fields = [{ name = "host", type = "string" }, { name = "rows", type = "list<u32>" }] },
+]
+
+[types.Section]
+kind = "record"
+fields = [{ name = "letter", type = "u8", doc = "'#' or 'A' to 'Z'." }, { name = "rows", type = "list<Row>" }]
+
+[types.Factor]
+kind = "record"
+fields = [{ name = "way", type = "u8" }, { name = "key", type = "string" }, { name = "shown", type = "string" }]
+
+[types.ListView]
+kind = "record"
+fields = [
+  { name = "rows", type = "list<u32>" },
+  { name = "grouped", type = "u8", doc = "0 no, 1 by label, 2 by username." },
+  { name = "groups", type = "list<Group>" },
+  { name = "recent", type = "list<u32>" },
+  { name = "recent_first", type = "list<u32>" },
+  { name = "long", type = "bool", doc = "Letter sections apply." },
+  { name = "sections", type = "list<Section>" },
+  { name = "section_rows", type = "u32" },
+  { name = "sorts", type = "list<u8>" },
+  { name = "filters", type = "list<u8>" },
+  { name = "has_filter", type = "bool" },
+  { name = "factors", type = "list<Factor>" },
+]
+
+[types.SiteAsk]
+kind = "record"
+fields = [{ name = "host", type = "string" }, { name = "root", type = "string" }, { name = "used", type = "list<Used>" }]
+
+[types.FilesAsk]
+kind = "record"
+fields = [
+  { name = "folder", type = "string", doc = "The one open." },
+  { name = "query", type = "string" },
+  { name = "extra", type = "list<string>", doc = "Empty folders this device keeps." },
+  { name = "from", type = "string", doc = "A rename or move: from here." },
+  { name = "to", type = "string" },
+  { name = "parent", type = "string", doc = "A new folder: in here." },
+  { name = "name", type = "string" },
+  { name = "renaming", type = "bool" },
+  { name = "same", type = "string", doc = "With `renaming`: the folder renamed, which may keep its name." },
+]
+
+[types.MovedFile]
+kind = "record"
+fields = [{ name = "row", type = "u32" }, { name = "folder", type = "string" }]
+
+[types.FilesView]
+kind = "record"
+fields = [
+  { name = "folders", type = "list<string>", doc = "Every folder, by its bytes." },
+  { name = "subfolders", type = "list<string>" },
+  { name = "files", type = "list<u32>" },
+  { name = "count", type = "u32", doc = "Files at any depth." },
+  { name = "found", type = "list<u32>", doc = "The search's." },
+  { name = "targets", type = "list<string>", doc = "Where a file may move to." },
+  { name = "moved", type = "list<MovedFile>" },
+  { name = "allowed", type = "bool", doc = "The new folder may be." },
+  { name = "path", type = "string", doc = "With `allowed`: its path." },
+]
+
+[types.UsedAsk]
+kind = "record"
+fields = [
+  { name = "used", type = "list<Used>" },
+  { name = "id", type = "string" },
+  { name = "at", type = "u64" },
+  { name = "other", type = "list<Used>" },
+]
+
+[types.UsedView]
+kind = "record"
+fields = [
+  { name = "noted", type = "list<Used>", doc = "`used` with `id` opened at `at`, the newest 20." },
+  { name = "merged", type = "list<Used>", doc = "`used` and `other`, the newest 20." },
+  { name = "rows", type = "list<u32>", doc = "The vault, last used first." },
+]
+
+[types.TextAsk]
+kind = "record"
+fields = [{ name = "title", type = "string" }, { name = "file", type = "string" }, { name = "size", type = "u64" }]
+
+[types.TextView]
+kind = "record"
+fields = [
+  { name = "letter", type = "u8" },
+  { name = "file_kind", type = "string" },
+  { name = "file_size", type = "string" },
+  { name = "key", type = "string" },
+  { name = "trimmed", type = "string" },
+]
+
+[[functions]]
+name = "view"
+doc = "The list: rows, groups, Recent, sections and the menus' choices."
+params = [{ name = "vault", type = "list<Entry>" }, { name = "ask", type = "ViewAsk" }]
+result = "ListView"
+ok_tag = 1
+room = "vault"
+
+[[functions]]
+name = "site"
+doc = "A site page: its live logins."
+params = [{ name = "vault", type = "list<Entry>" }, { name = "ask", type = "SiteAsk" }]
+result = "list<u32>"
+ok_tag = 1
+
+[[functions]]
+name = "files"
+doc = "The file explorer."
+params = [{ name = "vault", type = "list<Entry>" }, { name = "ask", type = "FilesAsk" }]
+result = "FilesView"
+ok_tag = 1
+room = "vault"
+
+[[functions]]
+name = "used"
+params = [{ name = "vault", type = "list<Entry>" }, { name = "ask", type = "UsedAsk" }]
+result = "UsedView"
+ok_tag = 1
+
+[[functions]]
+name = "text"
+params = [{ name = "vault", type = "list<Entry>" }, { name = "ask", type = "TextAsk" }]
+result = "TextView"
+ok_tag = 1

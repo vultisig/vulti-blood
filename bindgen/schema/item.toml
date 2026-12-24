@@ -1,0 +1,119 @@
+# seam/item.h. An item is JSON in the vault's form and may hold secrets.
+module = "item"
+doc = "Typed items: cards, IDs, Wi-Fi networks, notes, secret keys, SSH keys."
+
+[types.Field]
+kind = "record"
+fields = [
+  { name = "key", type = "string" },
+  { name = "label", type = "string" },
+  { name = "hint", type = "string" },
+  { name = "secret", type = "bool" },
+  { name = "multiline", type = "bool" },
+  { name = "date", type = "bool" },
+  { name = "choices", type = "list<string>" },
+]
+
+[types.Kind]
+kind = "record"
+fields = [
+  { name = "kind", type = "string" },
+  { name = "name", type = "string" },
+  { name = "plural", type = "string" },
+  { name = "group", type = "string" },
+  { name = "titled", type = "bool" },
+  { name = "types", type = "list<string>" },
+  { name = "fields", type = "list<Field>" },
+]
+
+[types.Constants]
+kind = "record"
+fields = [
+  { name = "card", type = "string" },
+  { name = "identity", type = "string" },
+  { name = "wifi", type = "string" },
+  { name = "note", type = "string" },
+  { name = "ssh", type = "string" },
+  { name = "secret", type = "string" },
+  { name = "photos", type = "string" },
+  { name = "secret_types", type = "list<string>" },
+  { name = "card_networks", type = "list<string>" },
+  { name = "card_digits", type = "u32" },
+]
+
+[[functions]]
+name = "kinds"
+result = "list<Kind>"
+
+[[functions]]
+name = "constants"
+result = "Constants"
+
+[[functions]]
+name = "kind"
+params = [{ name = "kind", type = "string" }]
+result = "Kind"
+none = "nil"
+
+[[functions]]
+name = "card_network"
+params = [{ name = "number", type = "string" }]
+result = "rest<string>"
+none = "nil"
+
+[[functions]]
+name = "json"
+params = [{ name = "item", type = "bytes" }]
+result = "rest<bytes>"
+
+[[functions]]
+name = "field"
+params = [{ name = "item", type = "bytes" }, { name = "key", type = "string" }]
+result = "string"
+
+[[functions]]
+name = "photos"
+params = [{ name = "item", type = "bytes" }]
+result = "list<string>"
+
+[[functions]]
+name = "with_photos"
+params = [{ name = "item", type = "bytes" }, { name = "ids", type = "list<string>" }]
+result = "rest<bytes>"
+
+[[functions]]
+name = "id_name"
+params = [{ name = "item", type = "bytes" }]
+result = "string"
+
+[[functions]]
+name = "photo_label"
+params = [{ name = "item", type = "bytes" }]
+result = "string"
+
+[[functions]]
+name = "display_title"
+params = [{ name = "item", type = "bytes" }]
+result = "string"
+
+[[functions]]
+name = "auto_title"
+params = [{ name = "item", type = "bytes" }]
+result = "string"
+
+[[functions]]
+name = "search_text"
+params = [{ name = "item", type = "bytes" }]
+result = "string"
+
+[[functions]]
+name = "wifi_qr"
+params = [{ name = "item", type = "bytes" }]
+result = "rest<string>"
+none = "nil"
+
+[[functions]]
+name = "from_wifi_qr"
+params = [{ name = "text", type = "string" }]
+result = "rest<bytes>"
+none = "nil"

@@ -214,6 +214,14 @@ fun echo() {
     expect(VbEcho.numbers(numbers) contentEquals framed) { "echo: a record as scalars" }
     expect(VbEcho.scalars(255u, 0xDEADBEEFu, ULong.MAX_VALUE, true, -1.5f, Double.POSITIVE_INFINITY) contentEquals framed) { "echo: scalars" }
     expect(VbEcho.nothing() == 42u) { "echo: no arguments" }
+    val flags = VbEcho.Flags(true, 7u, false, "hi", null)
+    val bits = byteArrayOf(65, 7, 0, 0, 0, 2, 0, 0, 0, 104, 105)
+    expect(VbEcho.flagged(flags) contentEquals bits) { "echo: flags written" }
+    expect(VbEcho.flags(byteArrayOf(1) + bits) == flags) { "echo: flags read, after the byte every result starts with" }
+    expect(VbEcho.flags(byteArrayOf(1, -126, 0, 0, 0, 0, -56)) == VbEcho.Flags(false, 0u, true, null, VbEcho.Color.DEFAULT)) { "echo: flags" }
+    for (bad in listOf(byteArrayOf(0, 0, 0, 0, 0, 0), byteArrayOf(1, 4, 0, 0, 0, 0), byteArrayOf(1, 0, 0, 0, 0))) {
+        expectError<VbMalformedResult>("echo: flags ${bad.toList()}") { VbEcho.flags(bad) }
+    }
     fun reply(vararg b: Int, more: ByteArray? = null) = VbEcho.reply(ByteArray(b.size) { b[it].toByte() }, more)
     expect(reply(1, 1, 9, 1, 0, 0, 0, 3) == VbEcho.Shape.Many(listOf(VbEcho.Color.RED))) { "echo: ok tag" }
     expect(reply(1, 0) == null) { "echo: none by its tag" }

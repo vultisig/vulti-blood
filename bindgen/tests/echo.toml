@@ -35,6 +35,16 @@ fields = [
   { name = "none", type = "optional_fixed<f64>" },
 ]
 
+[types.Flags]
+kind = "record"
+fields = [
+  { name = "on", type = "bool", bit = 1 },
+  { name = "count", type = "u32" },
+  { name = "off", type = "bool", bit = 2 },
+  { name = "text", type = "optional<string>", bit = 64 },
+  { name = "color", type = "optional<Color>", bit = 128 },
+]
+
 [types.EchoError]
 kind = "error"
 cases = [
@@ -78,3 +88,19 @@ ok_tag = 1
 name = "nothing"
 symbol = "vb_echo_no_args"
 result = "u32"
+
+[[functions]]
+name = "flags"
+doc = "A record that starts with its flags; as `raw`, led by a byte 1."
+symbol = "vb_echo_frame"
+params = [{ name = "raw", type = "bytes", c_name = "new" }]
+result = "Flags"
+ok_tag = 1
+room = "raw"
+
+[[functions]]
+name = "flagged"
+doc = "What `flags` reads, written."
+symbol = "vb_echo_frame"
+params = [{ name = "flags", type = "Flags", c_name = "new" }]
+result = "rest<bytes>"

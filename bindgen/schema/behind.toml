@@ -1,0 +1,89 @@
+# seam/behind.h
+module = "behind"
+doc = "Which devices of a vault have fallen behind, and which the others ask about."
+
+[types.DeviceBehind]
+kind = "record"
+fields = [
+  { name = "id", type = "u8" },
+  { name = "name", type = "string" },
+  { name = "last_seen", type = "u64", doc = "Unix seconds of its last sync." },
+  { name = "missing", type = "u32", doc = "Changes newer than its watermark." },
+  { name = "oldest_missing", type = "u64", doc = "When the oldest of them was made; 0 when none." },
+  { name = "unknown", type = "bool", doc = "Its watermark cannot be read: `missing` counts every change." },
+]
+
+[types.DeviceSeen]
+kind = "record"
+fields = [
+  { name = "id", type = "u8" },
+  { name = "name", type = "string" },
+  { name = "synced_at", type = "u64" },
+  { name = "watermark", type = "u64" },
+]
+
+[types.DeviceRead]
+kind = "record"
+fields = [{ name = "device", type = "DeviceSeen" }, { name = "unknown", type = "bool" }]
+
+[types.LiveEntry]
+kind = "record"
+fields = [
+  { name = "id", type = "string" },
+  { name = "username", type = "string" },
+  { name = "updated_at", type = "u64" },
+  { name = "notes", type = "string" },
+]
+
+[types.DeletedEntry]
+kind = "record"
+fields = [{ name = "id", type = "string" }, { name = "updated_at", type = "u64", doc = "When it was deleted." }]
+
+[types.Contents]
+kind = "record"
+fields = [
+  { name = "devices", type = "list<DeviceSeen>" },
+  { name = "watermark", type = "u64" },
+  { name = "behind", type = "list<DeviceBehind>" },
+]
+
+[types.WrittenRecord]
+kind = "record"
+fields = [{ name = "updated_at", type = "u64" }, { name = "notes", type = "string" }]
+
+[[functions]]
+name = "unseen_devices"
+doc = "The devices to ask about at `now`: not seen for 30 days. By id, each once, the owner's devices only."
+params = [
+  { name = "behind", type = "list<DeviceBehind>" },
+  { name = "me", type = "u8" },
+  { name = "roster", type = "bytes", doc = "The vault's device ids, one byte each." },
+  { name = "now", type = "u64" },
+]
+result = "list<DeviceBehind>"
+
+[[functions]]
+name = "of_devices"
+params = [{ name = "devices", type = "list<DeviceRead>" }, { name = "changes", type = "list<u64>" }]
+result = "list<DeviceBehind>"
+
+[[functions]]
+name = "of_entries"
+params = [
+  { name = "entries", type = "list<LiveEntry>" },
+  { name = "deleted", type = "list<DeletedEntry>" },
+  { name = "now", type = "u64" },
+]
+result = "Contents"
+
+[[functions]]
+name = "unrecorded_devices"
+doc = "The owner's devices that never synced."
+params = [{ name = "devices", type = "list<DeviceSeen>" }, { name = "roster", type = "bytes" }]
+result = "bytes"
+
+[[functions]]
+name = "written_over"
+doc = "A device's sync record as it must be written to replace one of `held`."
+params = [{ name = "updated_at", type = "u64" }, { name = "notes", type = "string" }, { name = "held", type = "u64" }]
+result = "WrittenRecord"
