@@ -154,13 +154,18 @@ fields = [
 
 [types.TextAsk]
 kind = "record"
-fields = [{ name = "title", type = "string" }, { name = "file", type = "string" }, { name = "size", type = "u64" }]
+fields = [
+  { name = "title", type = "string" },
+  { name = "file", type = "string", doc = "Its name." },
+  { name = "size", type = "u64" },
+  { name = "point", type = "string", doc = "The language's decimal mark." },
+]
 
 [types.TextView]
 kind = "record"
 fields = [
   { name = "letter", type = "u8" },
-  { name = "file_kind", type = "string" },
+  { name = "file_kind", type = "string", doc = "\"FILE\" when it has none: the caller's to translate." },
   { name = "file_size", type = "string" },
   { name = "key", type = "string" },
   { name = "trimmed", type = "string" },

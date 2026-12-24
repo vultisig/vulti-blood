@@ -666,6 +666,66 @@ def gen_swift(m, static=False, prefix=None):
     return o.text()
 
 
+def gen_answers(modules):
+    """For tests/vectors: `vbAnswer`, a case of the seam (the C function's
+    inputs as they are) through the typed wrapper, and its answer framed
+    again. An input the types do not take is NotExpressible."""
+    o = Out()
+    o(f"// {MARK.format(' '.join(Path(m.path).name for m in modules))}\n\nimport Foundation\n")
+    o("func vbAnswer(_ symbol: String, _ a: [String]) throws -> Data? {\nswitch symbol {")
+    label = lambda s: o.lines.append("    " * (o.depth - 1) + s)
+    for m in modules:
+        ns = f"VB{pascal(m.name)}"
+        for f in m.symbols:
+            if f.none == "nil" and f.result.kind.startswith("optional"):
+                fail(f"{m.name}.{f.name}: VB_NONE and an optional's none are one in Swift")
+            label(f'case "{f.symbol}":')
+            args, at = [], 0
+            for p in f.params:
+                raw = f"hex(a[{at}])"
+                at += len(p.c)
+                if p.how == "scalar":
+                    v = f"scalar{pascal(p.type.kind)}(a[{at - 1}])"
+                elif p.how == "scalars":
+                    fields = m.named(p.type).fields
+                    v = f"{ns}.{p.type.name}(" + ", ".join(
+                        f"{sw_label(x.name)}: scalar{pascal(x.type.kind)}(a[{at - len(fields) + i}])" for i, x in enumerate(fields)) + ")"
+                elif p.how == "frame":
+                    v = f"parse({raw}) {{ r in try {sw_read(p.type, 'r', ns + '.')} }}"
+                else:
+                    one = raw if (p.type.arg or p.type).kind == "bytes" else f"text({raw})"
+                    v = f"(a[{at - 1}].isEmpty ? nil : {one})" if p.type.arg else one
+                args.append(f"{sw(p.name)}: {v}")
+            o(f"guard a.count == {at} else {{ throw NotExpressible() }}")
+            call = f"try {ns}.{sw(f.name)}({', '.join(args)})"
+            if f.throws:
+                o("do {")
+            o(f"guard let v = Optional({call}) else {{ return nil }}" if f.none != "nil" else f"guard let v = {call} else {{ return nil }}")
+            o("let w = VBFrame()")
+            if f.throws or f.leads:
+                o(f"w.u8({f.ok_tag})")
+            o(sw_write(f.result, "v", "w"))
+            o("return w.data")
+            if f.throws:
+                o(f"}} catch let e as {ns}.{f.throws} {{")
+                o("let w = VBFrame()\nswitch e {")
+                for c in m.types[f.throws].cases:
+                    names = [f"x{i}" for i in range(len(c.fields))]
+                    label(f"case .{sw(c.name)}" + (f"(let {', let '.join(names)})" if names else "") + f": w.u8({c.tag})")
+                    for x, y in zip(names, c.fields):
+                        o(sw_write(y.type, x, "w"))
+                o("}\nreturn w.data\n}")
+    label("default: throw NoSuchFunction()")
+    o("}\n}\n")
+    o("let vbSymbols: [String] = [")
+    for m in modules:
+        for f in m.symbols:
+            o(f'"{f.symbol}",')
+    o.depth -= 1
+    o.lines.append("]")
+    return o.text()
+
+
 # ----------------------------------------------------------------- Kotlin
 
 
@@ -992,8 +1052,14 @@ def main():
     p = sub.add_parser("check")
     p.add_argument("schema")
     p.add_argument("header")
+    p = sub.add_parser("answers", help="the driver of tests/vectors (check-vectors.sh)")
+    p.add_argument("schemas", nargs="+")
+    p.add_argument("-o", dest="file", required=True)
     a = ap.parse_args()
 
+    if a.cmd == "answers":
+        Path(a.file).write_text(gen_answers([Module(s) for s in a.schemas]))
+        return 0
     m = Module(a.schema)
     if a.cmd == "check":
         bad = check(m, a.header)

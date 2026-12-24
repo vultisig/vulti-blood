@@ -1,8 +1,8 @@
 # Phase 5, first slice: Vulti's Mac app over Blood logic
 
 Date: 2026-12-24. Blood 0.0.22, Xcode 27.2, macOS 26.6, arm64. The app is the
-branch `blood-mac-slice` of Vulti (from 0740d38, four local commits, not
-pushed). The Blood is the committed modules of `a7ebfdc`. **The app was built,
+branch `blood-mac-slice` of Vulti (from 0740d38, five local commits, not
+pushed). The Blood is the committed modules of `64a9449`. **The app was built,
 not launched** (see "Launch").
 
 ## Answer
@@ -74,10 +74,21 @@ ports of the `harden-*` branches, which are **not merged** into this branch:
 
 **The list is not equal for awkward text.** A second list run uses accents
 stored as two characters, joined emoji, invisible spaces and Greek final sigma.
-Of 4,000 cases 297 gave other rows; then 16 of 218 sections, 2 of 1,191 groups
-and 9 of 3,703 site pages differed. This is how Swift compares text, not a fault found in
-Blood; `blood/list_model/DIFFERENCES.md` has the rule. The counts are fixed in
-the test, so a new difference fails it.
+On such text the Android and Mac apps differ too, and Blood takes Android's
+side (`blood/list_model/DIFFERENCES.md`, classes 7, 8, 11 and 12). The same
+counts with both cores:
+
+| Awkward text, apart | List model of `a7ebfdc` (app's core) | Now |
+|---|---|---|
+| rows | 297 of 4,000 | 314 of 4,000 |
+| letter sections | 16 of 218 | 0 of 211 |
+| groups | 2 of 1,191 | 0 of 1,125 |
+| site pages | 9 of 3,703 | 12 of 3,686 |
+
+Of the 314, 267 are the same rows in another order and 47 are searches (for
+"e", "é" or ".") that find other rows. A third run is the same without an accent on its own, "Ａ",
+"ﬁle", ".hidden" and "½.¼": **0 of 4,000 apart**, so these explain all of it.
+The counts are fixed in the test, so a new difference fails it.
 
 **What a user would see change today**, with the unmerged core: another order in
 Password health, some passwords newly weak or no longer weak, other times in
@@ -113,29 +124,30 @@ Release, unsigned, arm64.
 
 | | Off | On | Added |
 |---|---|---|---|
-| program | 59,417,368 | 61,370,088 | 1,952,720 (3.3%) |
-| program without symbols | 43,109,064 | 44,543,672 | 1,434,608 |
-| app folder | 73,220 KB | 75,124 KB | 1,904 KB |
+| program | 59,417,368 | 61,396,024 | 1,978,656 (3.3%) |
+| program without symbols | 43,109,064 | 44,560,584 | 1,451,520 |
+| app folder | 73,220 KB | 75,152 KB | 1,932 KB |
 
 In the program, by the linker's map: library 1,011,509 bytes, generated
-bindings 254,689, adapters 37,425. The archive is 2,410,976 bytes.
+bindings 254,689, adapters 37,425. The archive is 2,445,384 bytes. (The map is
+of the build before the list model changed; the table is of this one.)
 
 Times in ms on a made-up vault of 5,000, each the median of nine processes.
 "First" is a call's first in its process; the calls ran in this order, so only
 the first row has a cold runtime. "Again" is the middle of nine more. Blood's
 times include the adapter: framing the vault and building Swift's rows. The
-Mac was busy (load 9 to 15).
+Mac was busy (load about 10).
 
 | Call | Blood first | Old first | Blood again | Old again |
 |---|---|---|---|---|
-| list, sort Name | 6.5 | 25.0 | 5.9 | 25.3 |
-| list, search "bank" | 2.8 | 12.5 | 2.7 | 12.7 |
-| list, Recently changed | 4.0 | 5.3 | 3.9 | 5.3 |
-| list, Label | 5.2 | 7.6 | 5.2 | 7.3 |
-| list, Username | 5.5 | 23.2 | 6.3 | 23.5 |
-| **site page** | **2.1** | **0.8** | **2.2** | **0.8** |
-| password health | 37 | 99 | 37 | 95 |
-| **breach prefixes** | **5.8** | **4.7** | **5.6** | **4.7** |
+| list, sort Name | 8.1 | 27.4 | 7.2 | 27.7 |
+| list, search "bank" | 3.8 | 14.2 | 3.6 | 13.8 |
+| list, Recently changed | 5.7 | 5.9 | 4.8 | 5.8 |
+| list, Label | 6.1 | 8.3 | 6.2 | 8.0 |
+| list, Username | 7.8 | 24.9 | 7.8 | 24.6 |
+| **site page** | **2.6** | **0.9** | **2.7** | **0.9** |
+| password health | 39 | 102 | 40 | 100 |
+| **breach prefixes** | **6.3** | **5.1** | **6.2** | **4.9** |
 | devices, login page, code, generator, strength | under 0.02 | under 0.04 | under 0.002 | under 0.03 |
 
 The site page is slower because the whole vault is framed for a few rows, and
@@ -148,9 +160,9 @@ suffix list.
 | Swift list logic not used with the switch on (kept as the fallback) | 128 |
 | adapters (`apple/Blood`) | 307 |
 | added at call sites | 77 |
-| generated Swift, with the 430-line runtime | 2,151 |
+| generated Swift, with the 430-line runtime | 2,157 |
 | Blood of the seven modules, without tests | 11,898 |
-| tests and timing in the harness | 502 |
+| tests and timing in the harness | 510 |
 
 So this slice adds far more Swift than it retires. It would pay only where
 Blood replaces the Rust and the Kotlin copy as well.
@@ -193,9 +205,6 @@ and `[vulti] ... blood:` on stderr, which must not appear.
 
 ## Open
 
-- `blood/list_model` is being changed (its seam's `text` gets a decimal mark).
-  When that is committed, `list_model.toml` needs the new field, and the app
-  the new bindings. The script checks the C signatures, which would not show it.
 - The rest of the vault list still in Rust or Swift: item titles, sites, menus,
   files.
 
@@ -205,5 +214,12 @@ New: five schemas (`behind`, `list_model`, `health`, `totp`, `item`), fields
 that are a bit of a flags byte, a result's constant first byte, `room` for the
 first buffer, `--rt-prefix` and `--condition`. `run-tests.sh` passes: 6,315 or
 6,316 checks in each of six runs, 0 failed. The five new schemas are tested
-only through Swift in the app; no Kotlin was built from them. `behind` has one
-of its five functions called, `list_model` two of five.
+only through Swift; no Kotlin was built from them. `behind` has one of its five
+functions called by the app, `list_model` two of five.
+
+A field added inside a frame does not show in the C signatures, which is all
+`vbgen check` compares. So `build-apple.sh` now also runs the golden vectors of
+the commit it builds through the generated Swift (`bindgen/check-vectors.sh`):
+11,725 cases of 48 functions, all right; the 49th draws its own random bytes and
+has none. With the list model's old schema the build fails: 68 cases of `text`
+whose input the schema does not take.

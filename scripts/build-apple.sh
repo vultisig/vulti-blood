@@ -80,6 +80,16 @@ sed -n 's/^int32_t \(vb_[a-z0-9_]*\)(.*/\1/p' "$out"/bindings/CVb*/vb_*.h | sort
 diff "$out/declared" "$out/exports"
 minos=$(otool -l "$lib" | awk '$1 == "minos" { print $2 }' | sort -u)
 [ "$minos" = "$MACOSX_DEPLOYMENT_TARGET" ] || { echo "build-apple: built for macOS $minos" >&2; exit 1; }
+
+# And each schema says what its seam does, inside the frames too: that
+# commit's golden vectors through the generated Swift.
+mkdir -p "$out/vectors"
+for m in "$@"; do
+    v=$(git ls-tree --name-only "$rev" vectors/ | grep -E "^vectors/$m\.(tsv|jsonl|txt|bin)$") ||
+        { echo "build-apple: $m has no vectors in $rev" >&2; exit 1; }
+    git show "$rev:$v" > "$out/$v"
+done
+bindgen/check-vectors.sh "$lib" $prefix "$out/vectors" "$out/check" "$@"
 echo "$rev" > "$out/revision"
 
 if [ -n "$into" ]; then

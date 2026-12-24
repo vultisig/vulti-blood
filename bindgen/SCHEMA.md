@@ -5,8 +5,9 @@ module's C header and its Swift and Kotlin wrappers. It says in types what
 `seam/<module>.h` says in prose. `vbgen check schema/m.toml seam/m.h` fails
 when the two have different functions, argument types, orders or names. It
 compares C signatures only: the layout inside a slice is checked by running
-the golden vectors through the wrappers (`run-tests.sh`). That is how a field
-added to `code_import`'s result (`missing_parts`) was found: `check` passed.
+the golden vectors through the wrappers (`run-tests.sh`, `check-vectors.sh`).
+That is how fields added to `code_import`'s result (`missing_parts`) and to
+`list_model`'s text ask (the decimal mark) show: `check` passed.
 
 ```toml
 module = "usage"                       # vb_usage_*, VBUsage, VbUsage

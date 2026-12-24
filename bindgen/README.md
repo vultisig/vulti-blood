@@ -22,12 +22,13 @@ vbgen swift  schema/usage.toml -o out            # VbUsage.swift, VBRuntime.swif
 vbgen kotlin schema/usage.toml -o out            # VbUsage.kt, VbUsageJna.kt, VbUsageJni.kt, jni/...
 run-tests.sh                                     # generate, build, test (macOS; build/ holds it all)
 run-tests.sh bench                               # the overhead per call
+check-vectors.sh <lib.a> <prefix> <vectors> <work> <module> ...   # do the schemas still say what the seams do?
 ```
 
 Schemas exist for `genpass`, `usage`, `login_page`, `code_import`, `behind`,
-`list_model`, `health`, `totp` and `item`. `run-tests.sh` runs the first four;
-the others are used in Vulti's Mac app and tested there (`VultiHarness
---blood`, reports/phase-5/slice.md).
+`list_model`, `health`, `totp` and `item`. `run-tests.sh` runs the first four.
+`scripts/build-apple.sh` runs `check-vectors.sh` on every build, for the seven
+modules in the Mac app's library: all but `usage` and `code_import`.
 
 **Swift.** Compile the `.swift` files into one target with `-I out/CVbUsage`
 and link the library. Vulti's Apple apps link the core statically. Then build
@@ -81,7 +82,12 @@ shim is linked to one library.
 
 `tests/cases.py` turns the four modules' golden vectors into one list. Both
 test programs run every case the types can express through the typed wrappers,
-frame the answer again and compare it with the golden bytes. Then:
+frame the answer again and compare it with the golden bytes.
+`check-vectors.sh` does the same for any module, in Swift only and with a driver
+that is generated (`vbgen answers`), so a new schema needs only a reader of its
+vectors in `cases.py`. It fails on a wrong answer, on a case that has a result
+but whose input the schema does not take, and on a function no case ran.
+`run-tests.sh` goes on:
 
 - answers written out by hand, so that a mistake made the same way in reading
   and writing does not pass;
