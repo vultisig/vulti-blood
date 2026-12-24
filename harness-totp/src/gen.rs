@@ -252,6 +252,23 @@ pub fn edges() -> Vec<Case> {
     for p in ["0", "1", "60", "4294967295", "4294967296", "18446744073709551616", "+60", "00060", "", "x", "-30", "6 0"] {
         v.push(Case::ParseOtpauth(format!("otpauth://totp/a?secret=MY&period={p}").into()));
     }
+    // Lengths base32 does not have, bits left over, dashes and look-alikes:
+    // typed and in a link.
+    for n in 0..=34 {
+        for c in ["7", "G", "a"] {
+            v.push(Case::FromSecret(c.repeat(n).into(), "".into(), "".into()));
+            v.push(Case::ParseOtpauth(format!("otpauth://totp/a?secret={}", c.repeat(n)).into()));
+        }
+    }
+    for s in ["M10W", "0", "10", "m1-0w", "M8", "M9ZQ", "GE-ZD", "-", "--MY--", "GE\u{2013}ZD", "GE_ZD", "G=E-Z D"] {
+        v.push(Case::FromSecret(s.into(), "".into(), "".into()));
+        v.push(Case::ParseOtpauth(format!("otpauth://totp/a?secret={s}").into()));
+        v.push(Case::CodeAt(format!(r#"{{"secret":"{s}","issuer":"","account":"","digits":6,"period":30}}"#).into(), 59));
+    }
+    // Names, as the CSV export writes them and as others do.
+    for l in ["a%20b:c?issuer=a%3Ab", "a%3Ab:c?issuer=a%3Ab", ":%3Ac?x", "%20:c?issuer=%20", "a:%20c%20?issuer=%20a%20", "%20%20c?x", "a%3A%20c?x", "a::c?issuer=", "%C2%A0a:%E3%80%80c?issuer=%C2%A0a"] {
+        v.push(Case::ParseOtpauth(format!("otpauth://totp/{l}&secret=MY").into()));
+    }
     // Given twice.
     for m in ["secret=MY", "secret=", "Secret=MZXQ", "period=30&period=60", "digits=6&digits=6", "digits=9&digits=6",
               "algorithm=SHA1&algorithm=", "issuer=a&issuer=b", "x=1&x=2", "period=&period="] {

@@ -169,29 +169,53 @@ test "a link that gives its key twice is refused" {
     assert link("&issuer=A&issuer=B") is .Ok(t) && t.issuer == "B"
 }
 
-test "a setup key with letters missing is refused" {
-    // No base32 has 1, 3 or 6 letters in its last group of 8, and the bits
-    // left over in the last letter are zero ("MY", never "MZ").
-    for bad in ["G", "MZX", "MZXW6Y", "GEZDGNBVGY3TQOJQG", "MZ", "GEZDGNBVG5", "JBSWY3DPEHPK3PX"] {
+test "a setup key of any length gives google authenticator's codes" {
+    // Its Base32String.decode: floor(5n / 8) bytes, the bits left over
+    // ignored; its own documentation has the example of 16 and 17 sevens.
+    for p in [("7777777777777777", "7777777777777777"), ("77777777777777777", "7777777777777777"),
+              ("GEZDGNBVGY3TQOJQG", "GEZDGNBVGY3TQOJQ"), ("GEZDGNBVGY3TQOJQGEZ", "GEZDGNBVGY3TQOJQGE"),
+              ("GEZDGNBVGY3TQOJQGEZDGN", "GEZDGNBVGY3TQOJQGEZDG"), ("JBSWY3DPEHPK3PX", "JBSWY3DPEHPK3PQ"),
+              ("MZ", "MY")] {
+        assert Totp.from_secret(p.0, "", "")?.secret == p.1
+        assert parse_otpauth("otpauth://totp/x?secret=${p.0}")?.secret == p.1
+        // Stored as entered, by an earlier version: the same codes.
+        assert code(p.0, .Sha1, 59) == code(p.1, .Sha1, 59)
+    }
+    // Not one whole byte, or a letter base32 does not have.
+    for bad in ["", "A", "-", " = ", "MZXW8", "MZXW9", "MZ_W", "MZXWÉ"] {
         assert error_of(try Totp.from_secret(bad, "", "")) == .Some(.BadOtpauth)
         assert error_of(try parse_otpauth("otpauth://totp/x?secret=$bad")) == .Some(.BadOtpauth)
     }
-    for good in ["MY", "MZXQ", "MZXW6", "MZXW6YQ", "MZXW6YTB", "mzxw 6yq=", RFC_SECRET] {
-        assert (try Totp.from_secret(good, "", "")).is_ok()
+}
+
+test "dashes and typed look alikes are as in google authenticator" {
+    assert Totp.from_secret("gezd-gnbv-gy3t-qojq", "", "")?.secret == "GEZDGNBVGY3TQOJQ"
+    assert parse_otpauth("otpauth://totp/x?secret=GEZD-GNBV-GY3T-QOJQ")?.secret == "GEZDGNBVGY3TQOJQ"
+    // Typed by hand only.
+    assert Totp.from_secret("M10W", "", "")?.secret == "MIOQ"
+    assert error_of(try parse_otpauth("otpauth://totp/x?secret=M10W")) == .Some(.BadOtpauth)
+    // No version stored a secret with a dash.
+    assert dec("GEZD-GNBV") == "refused"
+}
+
+test "labels: the first colon parts the names, the issuer is taken as it is" {
+    for p in [("Shop:bob", "Shop", "bob"), ("Shop%3Abob", "Shop", "bob"), ("Shop%3a%20bob", "Shop", "bob"),
+              ("Shop:%20%20bob%20", "Shop", "bob"), ("%20bob", "", "bob"), ("a:b:c", "a", "b:c")] {
+        let t = parse_otpauth("otpauth://totp/${p.0}?secret=MY")?
+        assert t.issuer == p.1 && t.account == p.2
     }
-    // One an earlier version stored still gives its codes.
-    assert code("GEZDGNBVGY3TQOJQG", .Sha1, 59) == code("GEZDGNBVGY3TQOJQ", .Sha1, 59)
-    assert code("JBSWY3DPEHPK3PZ", .Sha1, 59) == code("JBSWY3DPEHPK3PY", .Sha1, 59)
+    // As the CSV export writes an issuer with a colon, and one of spaces.
+    let t = parse_otpauth("otpauth://totp/a%20b:c%3Ad?secret=MY&issuer=a%3Ab")?
+    assert t.issuer == "a:b" && t.account == "c:d"
+    assert parse_otpauth("otpauth://totp/%20:c?secret=MY&issuer=%20")?.issuer == " "
 }
 
 test "one key is stored one way however it came in" {
     let typed = Totp.from_secret(" gezd gnbv\tgy3t qojq== ", "Shop", "bob")?
     assert typed.secret == "GEZDGNBVGY3TQOJQ"
     for secret in ["GEZDGNBVGY3TQOJQ", "gezdgnbvgy3tqojq", "GEZD%20GNBV%20gy3tqojq%3D%3D"] {
-        assert same(parse_otpauth("otpauth://totp/Shop:bob?secret=$secret&issuer=%20Shop%20")?, typed)
+        assert same(parse_otpauth("otpauth://totp/Shop:bob?secret=$secret&issuer=Shop")?, typed)
     }
-    // A blank issuer is none: the label's stands.
-    assert same(parse_otpauth("otpauth://totp/Shop:bob?secret=GEZDGNBVGY3TQOJQ&issuer=%20")?, typed)
     // One stored in another form gives the same code and stays as it is.
     let old = Totp { secret: "gezd gnbv gy3t qojq=" }
     assert old.code_at(59)?.code == typed.code_at(59)?.code

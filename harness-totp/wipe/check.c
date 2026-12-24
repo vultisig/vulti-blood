@@ -143,8 +143,8 @@ int main(int argc, char **argv) {
           f_vb_totp_code_at(U("{\"secret\":\"" TEXT "\",\"issuer\":\"\",\"account\":\"\",\"digits\":6,\"period\":30,\"x\":\"\\ud800\"}"), 59, own.out, sizeof own.out), 1);
     WATCH("is_owner_marker", f_vb_totp_is_owner_marker(U(whole), own.out, sizeof own.out), 0);
     WATCH("from_secret", f_vb_totp_from_secret(U("kf2w s3dmg5dgu33smqzfoylyhfbhk3lq="), U("Shop"), U("bob"), own.out, sizeof own.out), 1);
-    WATCH("from_secret, a letter too many", f_vb_totp_from_secret(U(TEXT "G"), U(""), U(""), own.out, sizeof own.out), 0);
-    WATCH("from_secret, a wrong letter", f_vb_totp_from_secret(U(TEXT "1"), U(""), U(""), own.out, sizeof own.out), 0);
+    WATCH("from_secret, a letter too many", f_vb_totp_from_secret(U(TEXT "-G"), U(""), U(""), own.out, sizeof own.out), 1);
+    WATCH("from_secret, a wrong letter", f_vb_totp_from_secret(U(TEXT "8"), U(""), U(""), own.out, sizeof own.out), 0);
     snprintf(own.link, sizeof own.link, "otpauth://totp/Shop:bob?secret=%s&issuer=Shop", TEXT);
     WATCH("parse_otpauth", f_vb_totp_parse_otpauth(U(own.link), own.out, sizeof own.out), 1);
     snprintf(own.link, sizeof own.link, "otpauth://totp/Shop:bob?secret=%s&digits=9", TEXT);

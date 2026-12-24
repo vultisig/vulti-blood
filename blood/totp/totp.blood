@@ -103,10 +103,10 @@ pub fn Totp.fixed_value(value: str) -> Option<Totp> {
 pub fn Totp.is_owner_marker(t: Totp) -> bool { t.secret.is_empty() && t.piece == 0 }
 
 /// Build from a base32 setup key typed by hand, with the usual defaults.
-/// Validates that the secret decodes, with nothing missing.
+/// Validates that the secret decodes.
 pub fn Totp.from_secret(secret: str, issuer: str, account: str) -> Totp fails { Error } {
     Totp {
-        secret: canonical_secret(secret)?,
+        secret: canonical_secret(secret, .Typed)?,
         issuer: totp.text.trim(issuer).to_owned(),
         account: totp.text.trim(account).to_owned(),
     }
@@ -298,48 +298,54 @@ fn truncate(mac: [u8], digits: u64) -> str {
     code
 }
 
-/// A setup key as it comes in, typed or scanned, in the one form a new code is
-/// stored in: upper case, with no white space and no padding. Refused if it is
-/// not whole: a length no base32 has, or bits left over in the last letter,
-/// means that letters are missing or wrong.
-fn canonical_secret(entered: str) -> str fails { Error } {
-    let key = decode_secret(entered)?
+/// A setup key as it comes in, in the one form a new code is stored in: upper
+/// case, with no white space, dashes or padding.
+///
+/// Some sites make keys of a length base32 does not have, or with bits left
+/// over in the last letter. They are taken as Google Authenticator takes them,
+/// so that both show the same codes: what makes no whole byte at the end is
+/// dropped. That leaves a key cut short or mistyped to be found out by its
+/// first code, which the site refuses. No other app has a least length for
+/// every key, so the least here is one byte.
+///
+/// A key typed by hand may have 1 for I and 0 for O, as in Google
+/// Authenticator; base32 has neither digit. Not in a link, there or here.
+fn canonical_secret(entered: str, from: Source) -> str fails { Error } {
+    let key = decode_letters(entered, from)?
     defer key.zeroize()
-    let secret = encode_secret(key)
-    // What is dropped in decoding does not come back.
-    let at: u64 = 0
-    let same = true
-    for c in entered.chars() {
-        let .Some(l) = letter(c) else { continue }
-        if at >= secret.len() || secret.byte(at) != l { same = false }
-        at += 1
-    }
-    if !same || at != secret.len() {
-        std.text.zeroize(mut secret)
-        fail .BadOtpauth
-    }
-    secret
+    encode_secret(key)
+}
+
+/// Where the text of a secret comes from.
+@derive(Copy, Eq) enum Source {
+    Stored,
+    Link,
+    Typed,
 }
 
 /// A letter of a base32 secret in upper case, tolerating whitespace, lowercase
 /// and padding, as people paste setup keys by hand: `.None` for what is passed
 /// over, 0 for what is not ASCII.
-fn letter(c: std.text.Char) -> Option<u8> {
+fn letter(c: std.text.Char, from: Source) -> Option<u8> {
     if std.text.is_whitespace(c) || c == '=' { return .None }
+    if c == '-' && from != Source.Stored { return .None }
+    if c == '1' && from == Source.Typed { return .Some('I') }
+    if c == '0' && from == Source.Typed { return .Some('O') }
     .Some(if c < 128 { std.text.ascii_upper(c.to_u8()) } else { 0 })
 }
 
-/// Decode a secret as stored, so as earlier versions took it: letters or bits
-/// that make no whole byte at the end are dropped (`canonical_secret` refuses
-/// them in a new one).
-fn decode_secret(secret: str) -> Vec<u8> fails { Error } {
+/// Decode a secret as stored, by this version or an earlier one: letters or
+/// bits that make no whole byte at the end are dropped.
+fn decode_secret(secret: str) -> Vec<u8> fails { Error } { decode_letters(secret, .Stored)? }
+
+fn decode_letters(secret: str, from: Source) -> Vec<u8> fails { Error } {
     // Room for all of it, so that it never moves and leaves a copy behind.
     let key: Vec<u8> = Vec.with_capacity(secret.len() * 5 / 8)
     errdefer key.zeroize()
     let bits: u32 = 0
     let held: u32 = 0
     for c in secret.chars() {
-        let .Some(l) = letter(c) else { continue }
+        let .Some(l) = letter(c, from) else { continue }
         let value: u8 = 0
         if l >= 'A' && l <= 'Z' {
             value = l - 'A'
@@ -361,8 +367,12 @@ fn decode_secret(secret: str) -> Vec<u8> fails { Error } {
 }
 
 /// Parse an `otpauth://totp/LABEL?secret=..&issuer=..&digits=..&period=..&algorithm=..`
-/// URI, as scanned from a QR. The LABEL is `Issuer:Account` or just `Account`;
-/// an explicit `issuer=` parameter wins over the label's issuer. HOTP URIs and
+/// URI, as scanned from a QR. The LABEL is `Issuer:Account` or just `Account`,
+/// and its first colon parts them, written as `:` or `%3A`: the Key URI format
+/// allows either, and a colon in neither name. White space around the two is
+/// passed over, as the format has it for the account. An explicit `issuer=`
+/// parameter wins over the label's issuer, and is taken exactly as it is. So
+/// the links the CSV export writes read back with the names they had. HOTP URIs and
 /// anything without a valid secret are rejected, and so is a link that asks for
 /// a code Vulti does not make (`CodeNotSupported`): with another algorithm,
 /// length or period in its place every code would be wrong, and nothing would
@@ -415,7 +425,7 @@ pub fn parse_otpauth(uri: str) -> Totp fails { Error } {
         }
         match key {
             "secret" => { secret = std.mem.take(mut value) },
-            "issuer" => { issuer = totp.text.trim(value).to_owned() },
+            "issuer" => { issuer = std.mem.take(mut value) },
             "digits" => { digits = number(value, 255, DEFAULT_DIGITS.to_u32())?.to_u8() },
             "period" => { period = number(value, 4294967295, DEFAULT_PERIOD)? },
             "algorithm" => {
@@ -433,7 +443,7 @@ pub fn parse_otpauth(uri: str) -> Totp fails { Error } {
     if digits < 6 || digits > 8 || period == 0 { fail .CodeNotSupported }
 
     Totp {
-        secret: canonical_secret(secret)?,
+        secret: canonical_secret(secret, .Link)?,
         issuer: if issuer.is_empty() { label_issuer } else { issuer },
         account,
         digits,
