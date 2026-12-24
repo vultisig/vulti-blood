@@ -780,6 +780,59 @@ pub fn cases() -> Vec<Case> {
         out.push(c);
     }
 
+    // ---- what hardening changed (blood/merge/HARDENING.md) ----
+    let made = |at: u64, f: &dyn Fn(&mut Entry)| {
+        let mut e = Entry { updated_at: at, ..base.clone() };
+        f(&mut e);
+        e.carry_password_history(&base, at);
+        vulti_core::merge::compact(stamped(&e, Some(&base)))
+    };
+    let mut merge = |all: &[&Entry]| {
+        out.push(Case::new("versions", all.iter().map(|e| j(e)).collect()));
+    };
+    // Only the password, on two devices.
+    let (a, b) = (made(400, &|e| e.password = "pw2".into()), made(300, &|e| e.password = "pw3".into()));
+    merge(&[&a, &b]);
+    merge(&[&a, &b, &base]);
+    // The same value from two times.
+    let (b, c) = (made(243, &|e| e.label = "home".into()), made(304, &|e| e.label = "home".into()));
+    merge(&[&c, &b]);
+    merge(&[&made(400, &|e| e.notes = "n".into()), &c, &b]);
+    merge(&[&Entry { updated_at: 500, ..b.clone() }, &c]);
+    // An earlier date added; none is not earlier.
+    for (new, old) in [(200, 100), (100, 200), (0, 100), (100, 0), (100, 100)] {
+        let (new, old) = (Entry { created_at: new, ..a.clone() }, Entry { created_at: old, ..base.clone() });
+        merge(&[&new, &old]);
+        // Not for the app's own records.
+        let id = || "vulti-uses-2".to_string();
+        merge(&[&Entry { id: id(), ..new }, &Entry { id: id(), ..old }]);
+    }
+    // Change times and history dates past their version's own.
+    let mut late = made(300, &|e| e.password = "pw3".into());
+    late.stamps.insert("password".into(), 900);
+    late.password_history.push(PastPassword { password: "pw9".into(), replaced_at: 900 });
+    merge(&[&a, &late]);
+    merge(&[&late, &a]);
+    let mut c = Case::new("stamp", vec![j(&late)]);
+    c.field = "password".into();
+    out.push(c);
+    out.push(Case::new("combine", vec![]));
+    // Each field changed on both in one second, the newer version either's.
+    for f in FIELDS {
+        for (x, y) in [(300, 300), (301, 300), (300, 301), (301, 300), (300, 301), (300, 300)] {
+            let mut both = Vec::new();
+            for at in [x, y] {
+                let mut e = Entry { updated_at: 300, ..base.clone() };
+                change(&mut r, &mut e, f);
+                let mut e = stamped(&e, Some(&base));
+                e.updated_at = at;
+                e.stamps.insert(f.to_string(), 300);
+                both.push(j(&e));
+            }
+            out.push(Case::new("versions", both));
+        }
+    }
+
     // ---- entries as other builds wrote them ----
     let old = r#"{"id":"x","host":"h.com","username":"u","password":"p","notes":"","quick":true,"updated_at":1}"#;
     for doc in [

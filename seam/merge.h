@@ -15,7 +15,9 @@
  * DOMAINS  u32 count, then per name: u32 length, the name; u32 length, its
  *          registrable domain. (Integers are little-endian.)
  *
- * Entries hold secrets: nothing here logs or keeps them.
+ * Entries hold secrets: nothing here logs or keeps them. What a function
+ * reads and makes it wipes; the caller wipes the buffers it passed.
+ * The caller dates what `versions` and `combine` give (merge.rs `after`).
  */
 #ifndef VB_MERGE_H
 #define VB_MERGE_H
@@ -49,8 +51,8 @@ int32_t vb_merge_stamped(const uint8_t *entry, size_t entry_len,
 int32_t vb_merge_versions(const uint8_t *versions, size_t versions_len,
                           uint8_t *out, size_t out_cap);
 
-/* combine(logins). `logins`: ENTRIES, at least one (else VB_NONE; Rust
- * panics on none). Out: ENTRY.
+/* combine(logins). `logins`: ENTRIES, at least one (else VB_NONE, Rust's
+ * None). Out: ENTRY.
  * `domains`: DOMAINS, what the public suffix list says (the list is not
  * ported). It must have every `host` and alternate host of the logins that
  * is a valid name and not an IP address, spelled trimmed, without dots at

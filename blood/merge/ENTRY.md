@@ -85,6 +85,8 @@ SPEC.md 6.34 relies on it ("An older build reads `stamps` as an unknown
 field and drops it when it writes the entry"). What is kept are unknown
 keys inside the two maps, `item.fields` and `stamps` (`merge_versions`,
 `combine` and `stamped` rebuild `stamps` with the known fields only).
+Why it stays so: HARDENING.md, issue 6. The code that reads as serde does:
+SERDE.md.
 
 ## What reading takes
 

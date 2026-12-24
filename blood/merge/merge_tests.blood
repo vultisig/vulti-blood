@@ -37,7 +37,7 @@ fn reconciled(versions: [merge.entry.Entry]) -> merge.entry.Entry {
     for i in 0..versions.len() {
         if i != newest { others.push(versions[i].clone()) }
     }
-    compact(merge_versions(versions[newest], others) ?? versions[newest].clone())
+    normal(merge_versions(versions[newest], others) ?? versions[newest].clone())
 }
 
 test "edits of different fields on two devices both survive" {
@@ -88,15 +88,19 @@ test "the same import on two devices gives one login" {
     phone.notes = "from the phone"
     phone.label = "work"
     let none: Vec<merge.quick.Domain> = [merge.quick.Domain { name: "bank.com", domain: "bank.com" }]
-    let one = combine([phone.clone(), mac.clone()], none)?
+    let .Some(one) = combine([phone.clone(), mac.clone()], none)? else { assert false; return }
     assert one.id == "b" && one.created_at == 20
     assert one.label == "work"
     assert one.notes == "from the mac\n\nfrom the phone"
     // Whatever order they are read in.
-    assert combine([mac.clone(), phone.clone()], none)? == one
+    assert combine([mac.clone(), phone.clone()], none)? == .Some(one.clone())
     // Notes one of which holds the other are kept once.
     phone.notes = "from the mac, and more"
-    assert combine([phone.clone(), mac.clone()], none)?.notes == "from the mac, and more"
+    let .Some(once) = combine([phone.clone(), mac.clone()], none)? else { assert false; return }
+    assert once.notes == "from the mac, and more"
+    // Nothing to put together is no login.
+    let nobody: Vec<merge.entry.Entry> = []
+    assert combine(nobody, none)?.is_none()
 }
 
 test "a combined login keeps every other site once, and not its own" {
@@ -110,7 +114,8 @@ test "a combined login keeps every other site once, and not its own" {
         merge.quick.Domain { name: "b.org", domain: "b.org" },
         merge.quick.Domain { name: "www.b.org", domain: "b.org" },
     ]
-    assert combine([a.clone(), b.clone()], known)?.alt_hosts == ["b.org", "10.0.0.1", "2001:db8::1"]
+    let .Some(one) = combine([a.clone(), b.clone()], known)? else { assert false; return }
+    assert one.alt_hosts == ["b.org", "10.0.0.1", "2001:db8::1"]
     // A name the list was not asked about is not guessed at.
     let nothing: Vec<merge.quick.Domain> = []
     assert try { let _ = combine([a.clone(), b.clone()], nothing)?; false } catch { merge.quick.UnknownDomain { .. } => true }
@@ -131,18 +136,91 @@ test "a password that loses goes into the history, newest first" {
     let y = stamped(b, .Some(base.clone()))
     let .Some(got) = merge_versions(x, [y.clone()]) else { assert false; return }
     assert got.password == "pw2" && got.label == "work"
-    // Two at one time are in the order of their text.
-    assert got.password_history == [past("pw1", 100), past("pw3", 100), past("pw0", 5)]
+    // The one that lost is dated when it was set.
+    assert got.password_history == [past("pw1", 100), past("pw3", 90), past("pw0", 5)]
     // At most PASSWORD_HISTORY.
-    for i in 0..20 { y.password_history.push(past("old$i", 200 + i)) }
+    for i in 0..20 { y.password_history.push(past("old$i", 20 + i)) }
     let .Some(many) = merge_versions(x, [y.clone()]) else { assert false; return }
     assert many.password_history.len() == merge.entry.PASSWORD_HISTORY
-    assert many.password_history[0] == past("old19", 219)
-    // A file has none.
-    y.file = .Some(merge.entry.FileRef { label: "f", name: "f", mime: "", size: 1, blob: "", key: "", folder: "" })
-    y.stamps.clear()
-    let .Some(g) = merge_versions(x, [y.clone()]) else { assert false; return }
-    assert g.file.is_some() && g.password_history.is_empty()
+    assert many.password_history[0] == past("pw1", 100) && many.password_history[2] == past("old19", 39)
+}
+
+test "a password changed on two devices is in the history" {
+    let base = stamped(login("a", "pw1", 100), .None)
+    let a = base.clone()
+    a.password = "pw2"
+    a.password_history = [past("pw1", 400)]
+    a.updated_at = 400
+    let b = base.clone()
+    b.password = "pw3"
+    b.password_history = [past("pw1", 300)]
+    b.updated_at = 300
+    let x = compact(stamped(a, .Some(base.clone())))
+    let y = compact(stamped(b, .Some(base.clone())))
+    let .Some(got) = merge_versions(x, [y.clone(), base.clone()]) else { assert false; return }
+    assert got.password == "pw2"
+    assert got.password_history == [past("pw1", 400), past("pw3", 300)]
+    // Once: the merge holds all of it.
+    got.updated_at = after(400)
+    assert got.updated_at == 402
+    assert merge_versions(compact(move got), [x.clone(), y.clone(), base.clone()]).is_none()
+    assert after(18446744073709551614) == 18446744073709551615
+}
+
+test "ordinary saves write no merge" {
+    let one = login("a", "pw1", 100)
+    one.created_at = 100
+    let two = one.clone()
+    two.password = "pw2"
+    two.password_history = [past("pw1", 200)]
+    two.updated_at = 200
+    let next = compact(stamped(two, .Some(one.clone())))
+    assert merge_versions(next, [one.clone()]).is_none()
+    // The app's own records are written anew each time.
+    let u = login("vulti-uses-2", "", 10)
+    u.created_at = 10
+    let v = login("vulti-uses-2", "", 20)
+    v.created_at = 20
+    v.notes = "[20]"
+    assert merge_versions(v, [u]).is_none()
+}
+
+test "a tie is settled by the values" {
+    let a = login("a", "pw1", 300)
+    let b = a.clone()
+    a.notes = "zz"
+    b.notes = "longer"
+    b.quick = false
+    b.second_factor = .Some(merge.entry.SecondFactor { method: "sms", detail: "" })
+    a.updated_at = 301
+    for f in FIELDS { a.stamps.insert(f.clone(), 300) }
+    let .Some(got) = merge_versions(a, [b]) else { assert false; return }
+    assert got.notes == "longer" && !got.quick && got.second_factor.is_some()
+    // A change time past its version's date counts as that date.
+    let c = login("a", "pw9", 200)
+    c.stamps.insert("password", 900)
+    assert stamp(c, "password") == 200
+    let .Some(kept) = merge_versions(a, [c]) else { assert false; return }
+    assert kept.password == "pw1" && kept.password_history == [past("pw9", 200)]
+}
+
+test "wiping leaves nothing secret in the entry" {
+    let e = login("a", "a password longer than a short text", 10)
+    e.notes = "n"
+    e.password_history = [past("old", 1)]
+    e.totp = .Some(merge.entry.Totp {
+        secret: "JBSWY3DP", issuer: "", account: "", digits: 6, period: 30,
+        algorithm: .Sha1, piece: 0, alone: false, fixed: false,
+    })
+    e.passkey = .Some(merge.entry.Passkey {
+        rp_id: "a", credential_id: [1], user_handle: [], user_name: "", user_display_name: "",
+        private_key: [7, 7], created_at: 0,
+    })
+    let copy = e.clone()
+    e.wipe()
+    assert e == merge.entry.Entry { id: "a", host: "bank.com", username: "alice", quick: true, created_at: 1, updated_at: 10 }
+    // A copy is its own.
+    assert copy.password == "a password longer than a short text" && copy.password_history.len() == 1
 }
 
 test "a delete beats an older edit and loses to a newer one" {
@@ -166,7 +244,10 @@ test "versions of an older build merge whole, the newest winning" {
     a.notes = "a"
     let b = login("a", "pw1", 10)
     b.label = "work"
-    assert merge_versions(a, [b.clone()]).is_none()
+    // But for the password that lost.
+    let .Some(whole) = merge_versions(a, [b.clone()]) else { assert false; return }
+    assert whole.password == "pw2" && whole.notes == "a" && whole.label.is_empty()
+    assert whole.password_history == [past("pw1", 10)]
     // Another entry's version is no version of this one.
     let c = login("c", "pw3", 30)
     assert merge_versions(a, [c]).is_none()
@@ -249,7 +330,7 @@ test "merging is the same in any order, and of a version with itself is that ver
         let b = some_edit(mut s, base)
         let c = some_edit(mut s, a)
         assert reconciled([a.clone(), b.clone()]) == reconciled([b.clone(), a.clone()])
-        assert reconciled([a.clone(), a.clone()]) == compact(a.clone())
+        assert reconciled([a.clone(), a.clone()]) == normal(a)
         let all = reconciled([a.clone(), b.clone(), c.clone()])
         assert reconciled([c.clone(), b.clone(), a.clone()]) == all
         assert reconciled([b.clone(), a.clone(), c.clone()]) == all
@@ -257,27 +338,26 @@ test "merging is the same in any order, and of a version with itself is that ver
     }
 }
 
-test "edits made apart at times of their own come to the same values whatever is merged first" (seed: u64) {
+test "whatever is merged first, the merge is the same" (seed: u64) {
     let s = seed * 1000 + 7
     for _ in 0..100 {
-        let base = stamped(login("a", "pw1", 100), .None)
+        let base = stamped(login("a", "pw1", 10), .None)
         let v: Vec<merge.entry.Entry> = []
-        for i in 0..3 {
+        for _ in 0..3 {
             let e = some_edit(mut s, base)
+            // A deletion marker keeps nothing of what it deleted, so there
+            // the order can matter (SPEC.md 6.34).
             e.deleted = false
-            e.updated_at = 200 + i * 100 + next(mut s, 50)
-            v.push(compact(stamped(e, .Some(base.clone()))))
+            v.push(move e)
         }
-        let left = reconciled([reconciled([v[0].clone(), v[1].clone()]), v[2].clone()])
-        let right = reconciled([v[0].clone(), reconciled([v[1].clone(), v[2].clone()])])
-        for f in FIELDS { assert same(left, right, f) }
+        let all = reconciled([v[0].clone(), v[1].clone(), v[2].clone()])
+        assert reconciled([reconciled([v[0].clone(), v[1].clone()]), v[2].clone()]) == all
+        assert reconciled([v[0].clone(), reconciled([v[1].clone(), v[2].clone()])]) == all
+        assert reconciled([v[1].clone(), reconciled([v[2].clone(), v[0].clone()])]) == all
     }
 }
 
-// Not so for every member: merge.rs says None when the newest version's
-// values are the merge's, and what else the others had goes with them.
-// As the reference (harness-merge/tests/properties.rs).
-test "a later change to the same value is forgotten, as in the reference" {
+test "the last change counts though it set the same value" {
     let base = stamped(login("a", "pw1", 100), .None)
     let a = base.clone()
     a.notes = "n"
@@ -287,9 +367,14 @@ test "a later change to the same value is forgotten, as in the reference" {
     b.updated_at = 243
     let c = b.clone()
     c.updated_at = 304
+    let d = base.clone()
+    d.label = "work"
+    d.updated_at = 270
     let x = compact(stamped(a, .Some(base.clone())))
     let y = compact(stamped(b, .Some(base.clone())))
     let z = compact(stamped(c, .Some(base.clone())))
-    assert stamp(reconciled([reconciled([x.clone(), y.clone()]), z.clone()]), "label") == 243
-    assert stamp(reconciled([x.clone(), reconciled([y.clone(), z.clone()])]), "label") == 304
+    let w = compact(stamped(d, .Some(base.clone())))
+    let xyz = reconciled([reconciled([x.clone(), y.clone()]), z.clone()])
+    assert stamp(xyz, "label") == 304
+    assert reconciled([xyz.clone(), w.clone()]).label == "home"
 }

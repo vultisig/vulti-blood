@@ -91,7 +91,7 @@ pub const PASSWORD_HISTORY: u64 = 10
     fixed: bool
 }
 
-/// One passkey (passkey.rs). Rust wipes `private_key` when it drops one.
+/// One passkey (passkey.rs).
 @derive(Eq) pub struct Passkey {
     rp_id: str
     credential_id: Vec<u8>
@@ -118,6 +118,87 @@ pub const PASSWORD_HISTORY: u64 = 10
     password: str
     /// Unix seconds when it stopped being the login's password.
     replaced_at: u64
+}
+
+// ----------------------------------------------------------------- wiping
+//
+// Rust wipes a passkey's private key when it drops one; Blood has no drop to
+// hang that on, so whoever is done with an entry calls `wipe`. A short text
+// lies in the entry itself, not in a block of its own: a move leaves its
+// bytes where it was, which only the caller's own care can reach.
+
+/// Wipes what is secret in the entry: the passwords, the notes, the code's
+/// secret, the passkey's key, an item's fields and a file's key. What held
+/// one is gone from the entry with it; sites, names and dates stay.
+pub fn Entry.wipe(mut e: Entry) {
+    std.text.zeroize(mut e.password)
+    std.text.zeroize(mut e.notes)
+    std.text.zeroize(mut e.note_line)
+    e.wipe_totp()
+    e.wipe_passkey()
+    e.wipe_item()
+    e.wipe_file()
+    e.wipe_history()
+}
+
+// Each of these leaves an empty one in the entry's place first: taking the
+// old one out only copies it, and a short text's bytes would stay behind.
+
+pub fn Entry.wipe_totp(mut e: Entry) {
+    if e.totp.is_none() { return }
+    let blank = Totp {
+        secret: "",
+        issuer: "",
+        account: "",
+        digits: 0,
+        period: 0,
+        algorithm: .Sha1,
+        piece: 0,
+        alone: false,
+        fixed: false,
+    }
+    let old = std.mem.replace(mut e.totp, .Some(move blank))
+    if move old is .Some(t) {
+        let it = move t
+        std.text.zeroize(mut it.secret)
+    }
+    e.totp = .None
+}
+
+pub fn Entry.wipe_passkey(mut e: Entry) {
+    let old = std.mem.replace(mut e.passkey, .None)
+    if move old is .Some(p) {
+        let it = move p
+        std.Vec.zeroize(mut it.private_key)
+    }
+}
+
+pub fn Entry.wipe_item(mut e: Entry) {
+    let old = std.mem.replace(mut e.item, .None)
+    if move old is .Some(i) {
+        let it = move i
+        while it.fields.pop_first() is .Some(f) {
+            let (_, value) = move f
+            let v = move value
+            std.text.zeroize(mut v)
+        }
+    }
+}
+
+pub fn Entry.wipe_file(mut e: Entry) {
+    if e.file.is_none() { return }
+    let blank = FileRef { label: "", name: "", mime: "", size: 0, blob: "", key: "", folder: "" }
+    let old = std.mem.replace(mut e.file, .Some(move blank))
+    if move old is .Some(f) {
+        let it = move f
+        std.text.zeroize(mut it.key)
+    }
+    e.file = .None
+}
+
+pub fn Entry.wipe_history(mut e: Entry) {
+    for p in mut e.password_history { std.text.zeroize(mut p.password) }
+    e.password_history.clear()
 }
 
 // ---------------------------------------------------------------- reading

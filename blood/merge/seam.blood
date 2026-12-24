@@ -11,7 +11,7 @@ const TOO_SMALL: i32 = -2
 @export("vb_merge_entry")
 pub fn vb_merge_entry(entry: [u8], mut out: [u8]) -> i32 {
     let .Some(e) = merge.entry.Entry.parse(entry) else { return NONE }
-    put(e.to_json(), mut out)
+    put_entry(move e, mut out)
 }
 
 /// merge.stamp.
@@ -21,6 +21,7 @@ pub fn vb_merge_stamp(entry: [u8], field: [u8], mut out: [u8]) -> i32 {
     let .Some(f) = text(field) else { return NONE }
     let b = std.bytes.Bytes.new()
     b.push_u64_le(merge.stamp(e, f))
+    e.wipe()
     put(b, mut out)
 }
 
@@ -28,7 +29,7 @@ pub fn vb_merge_stamp(entry: [u8], field: [u8], mut out: [u8]) -> i32 {
 @export("vb_merge_compact")
 pub fn vb_merge_compact(entry: [u8], mut out: [u8]) -> i32 {
     let .Some(e) = merge.entry.Entry.parse(entry) else { return NONE }
-    put(merge.compact(move e).to_json(), mut out)
+    put_entry(merge.compact(move e), mut out)
 }
 
 /// merge.stamped. `previous` empty is none.
@@ -38,9 +39,18 @@ pub fn vb_merge_stamped(entry: [u8], previous: [u8], mut out: [u8]) -> i32 {
     let p: Option<merge.entry.Entry> = .None
     if previous.len() > 0 {
         p = merge.entry.Entry.parse(previous)
-        if p.is_none() { return NONE }
+        if p.is_none() {
+            e.wipe()
+            return NONE
+        }
     }
-    put(merge.stamped(e, p).to_json(), mut out)
+    let made = merge.stamped(e, p)
+    e.wipe()
+    if move p is .Some(before) {
+        let b = move before
+        b.wipe()
+    }
+    put_entry(move made, mut out)
 }
 
 /// merge.merge_versions. The first of `versions` is the newest.
@@ -48,15 +58,13 @@ pub fn vb_merge_stamped(entry: [u8], previous: [u8], mut out: [u8]) -> i32 {
 pub fn vb_merge_versions(versions: [u8], mut out: [u8]) -> i32 {
     let .Some(list) = entries(versions) else { return NONE }
     if list.len() == 0 { return NONE }
-    let b = std.bytes.Bytes.new()
-    match merge.merge_versions(list[0], list.view_of()[1..]) {
-        .Some(e) => {
-            b.push_byte(1)
-            e.write_json(mut b)
-        },
-        .None => { b.push_byte(0) },
-    }
-    put(b, mut out)
+    let made = merge.merge_versions(list[0], list.view_of()[1..])
+    wipe_all(mut list)
+    let .Some(e) = move made else { return put([0], mut out) }
+    let n = if out.len() == 0 { merge.entry.Entry.wipe(mut e); TOO_SMALL } else { put_entry(move e, mut out[1..]) }
+    if n < 0 { return n }
+    out[0] = 1
+    n + 1
 }
 
 /// merge.combine.
@@ -64,9 +72,10 @@ pub fn vb_merge_versions(versions: [u8], mut out: [u8]) -> i32 {
 pub fn vb_merge_combine(logins: [u8], domains: [u8], mut out: [u8]) -> i32 {
     let .Some(list) = entries(logins) else { return NONE }
     let .Some(known) = names(domains) else { return NONE }
-    if list.len() == 0 { return NONE }
-    let e = try { merge.combine(list, known)? } catch { merge.quick.UnknownDomain { .. } => return NONE }
-    put(e.to_json(), mut out)
+    let made = try { merge.combine(list, known)? } catch { merge.quick.UnknownDomain { .. } => .None }
+    wipe_all(mut list)
+    let .Some(e) = move made else { return NONE }
+    put_entry(move e, mut out)
 }
 
 fn text(b: [u8]) -> Option<str> {
@@ -79,11 +88,33 @@ fn entries(src: [u8]) -> Option<Vec<merge.entry.Entry>> {
     let n = r.u32_le()?
     let out: Vec<merge.entry.Entry> = []
     for _ in 0..n {
-        let len = r.u32_le()?
-        out.push(merge.entry.Entry.parse(r.take(len.to_u64())?)?)
+        let .Some(len) = r.u32_le() else { wipe_all(mut out); return .None }
+        let .Some(json) = r.take(len.to_u64()) else { wipe_all(mut out); return .None }
+        let .Some(e) = merge.entry.Entry.parse(json) else { wipe_all(mut out); return .None }
+        out.push(move e)
     }
-    if r.remaining() > 0 { return .None }
+    if r.remaining() > 0 {
+        wipe_all(mut out)
+        return .None
+    }
     .Some(out)
+}
+
+/// Wipes what was read of the caller's entries.
+fn wipe_all(mut list: Vec<merge.entry.Entry>) {
+    for e in mut list { e.wipe() }
+}
+
+/// An entry's JSON into the caller's buffer; the entry and the text made on
+/// the way are wiped. The caller wipes its buffers.
+fn put_entry(move e: merge.entry.Entry, mut out: [u8]) -> i32 {
+    // Room for all that fits, so that it does not move and leave copies.
+    let b = std.bytes.Bytes.with_capacity(out.len())
+    e.write_json(mut b)
+    e.wipe()
+    let n = put(b, mut out)
+    b.zeroize()
+    n
 }
 
 /// A framed list of names and their registrable domains.

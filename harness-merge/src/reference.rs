@@ -75,9 +75,6 @@ impl Merge for RustRef {
     fn combine(&self, logins: &[u8], names: &[u8]) -> Option<Vec<u8>> {
         let list = entries(logins)?;
         domains(names)?;
-        if list.is_empty() {
-            return None;
-        }
-        Some(write(&merge::combine(&list)))
+        Some(write(&merge::combine(&list)?))
     }
 }

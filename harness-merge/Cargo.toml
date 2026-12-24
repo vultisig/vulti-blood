@@ -10,7 +10,9 @@ publish = false
 crate-type = ["lib", "cdylib"]
 
 [dependencies]
-# THE PIN (PORTING.md).
-vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }
+# THE PIN (PORTING.md): the last commit of Vulti's branch harden-merge.
+vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "f20e784a2b7b257c1c3a31df6af47d34f3cd4f42" }
 vb-kit = { path = "../harness-kit" }
 serde_json = "1"
+# The public suffix list normalize_host asks, as Vulti's Cargo.lock has it.
+psl = "=2.1.265"
