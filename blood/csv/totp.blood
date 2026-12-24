@@ -1,0 +1,53 @@
+// From vulti-core's totp.rs: the type of a one-time code with the fields
+// the CSV's URI writer reads, and its stored (serde) form. The URI writer
+// itself, `otpauth_uri`, is csv.rs's own and is in csv.blood.
+//
+// Not here: `piece`, `alone` and `fixed` (csv.rs reads none of them) and
+// every function of totp.rs.
+namespace csv.totp
+
+/// The HMAC hash a TOTP uses. SHA-1 is near-universal and the default when a
+/// QR does not say.
+@derive(Copy, Eq, Show) pub enum Algorithm { Sha1, Sha256, Sha512 }
+
+/// A time-based one-time-code generator: the shared secret plus its
+/// parameters.
+@derive(Eq) pub struct Totp {
+    /// The shared secret, base32 (RFC 4648) as it appears in the QR / setup key.
+    secret: str
+    /// Who the code is for, e.g. "Northbank". May be empty.
+    issuer: str
+    /// The specific account, e.g. an email or username. May be empty.
+    account: str
+    /// Digits in the code, 6 to 8. 6 is near-universal.
+    digits: u8
+    /// Seconds per step. 30 is near-universal.
+    period: u32
+    algorithm: Algorithm
+}
+
+/// The stored form; `.None` for anything else.
+pub fn Totp.from_json(n: std.json.DocNode) -> Option<Totp> {
+    let digits = n.get("digits")?.as_u64()?
+    let period = n.get("period")?.as_u64()?
+    if digits > 255 || period > 4294967295 { return .None }
+    let algorithm: Algorithm = .Sha1
+    if n.get("algorithm") is .Some(a) {
+        let name = a.as_str()?
+        if name == "Sha256" {
+            algorithm = .Sha256
+        } else if name == "Sha512" {
+            algorithm = .Sha512
+        } else if name != "Sha1" {
+            return .None
+        }
+    }
+    .Some(Totp {
+        secret: n.get("secret")?.as_str()?,
+        issuer: n.get("issuer")?.as_str()?,
+        account: n.get("account")?.as_str()?,
+        digits: digits.to_u8(),
+        period: period.to_u32(),
+        algorithm,
+    })
+}

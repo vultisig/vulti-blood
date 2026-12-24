@@ -1,0 +1,50 @@
+// The test of login_page.rs for `open_url`, and those of its tests that go
+// through `parse` (there by way of `normalize_login_url`).
+namespace csv.login_page
+
+fn o(address: str) -> str { open_url(.Some(address.clone())) ?? "none" }
+
+test "open_url gives the login page" {
+    assert o("https://accounts.example.com/signin") == "https://accounts.example.com/signin"
+    assert open_url(.None).is_none()
+    // A stored value that is not an address is never opened.
+    assert o("javascript:alert(1)") == "none"
+    assert o("https://a.example.com/x?y=1") == "https://a.example.com/x"
+}
+
+test "scheme host path and page parameters" {
+    assert o("  HTTPS://Accounts.Example.COM/SignIn  ") == "https://accounts.example.com/SignIn"
+    assert o("\u{3000}https://example.com./login\u{85}") == "https://example.com/login"
+    assert o("https://jo:secret@example.com/login?u=jo#x") == "https://example.com/login"
+    assert o("https://example.com/index.php?Action=Login&sid=9f8e7d6c5b4a&login") == "https://example.com/index.php?Action=Login&login"
+    assert o("https://example.com/login#frag?login") == "https://example.com/login"
+    assert o("https://example.com") == "https://example.com/"
+}
+
+test "ports and addresses" {
+    assert o("http://example.com:80/x") == "http://example.com/x"
+    assert o("https://example.com:80/x") == "https://example.com:80/x"
+    assert o("https://[::1]:8443/x") == "https://[::1]:8443/x"
+    assert o("http://localhost:3000/login") == "http://localhost:3000/login"
+    let all: Vec<str> = [
+        "https://example.com:0/x", "https://example.com:99999/x", "https://example.com:/x",
+        "https://example.com:80a/x", "https://[::1]x/y",
+    ]
+    for bad in all { assert o(bad) == "none" }
+}
+
+test "nothing else is taken" {
+    let all: Vec<str> = [
+        "", "   ", "ftp://example.com/x", "file:///etc/passwd", "javascript://example.com/%0aalert(1)",
+        "data:text/html,<p>", "mailto:jo", "tel:123", "https://", "https:///x",
+        "https://exa mple.com/x", "https://example.com\\@evil.com/x", "https://example.com/é",
+        "https://example.com/<script>", "https://exa_mple.com/x", "https://example.com/x\ny", "login", "/login",
+        "//example.com/login",
+    ]
+    for bad in all { assert o(bad) == "none" }
+    // As in Rust: `mailto:jo` reads as credentials, dropped, before a typed
+    // host (Rust's own test passes there only because the host is the site).
+    assert o("mailto:jo@example.com") == "https://example.com/"
+    let long = "a".repeat(MAX_LEN)
+    assert o("https://example.com/$long") == "none"
+}

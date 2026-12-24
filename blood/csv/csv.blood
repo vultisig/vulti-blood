@@ -1,0 +1,115 @@
+// Plain-text export of logins, as a CSV other password managers import.
+//
+// A port of vulti-core's csv.rs (see ../../PORTING.md for the pin), kept in
+// its order and its words so the two can be read side by side.
+//
+// Columns: `Title,URL,Username,Password,Notes,OTPAuth`, the layout Apple
+// Passwords and Safari export, which Chrome, Firefox, 1Password and
+// Bitwarden read by column name. Fields are quoted as RFC 4180 says when
+// they hold a comma, a quote, a line break or a leading or trailing space;
+// lines end in CRLF. Nothing is encrypted: the file holds every password.
+namespace csv
+
+/// The header row.
+const HEADER: [str; 6] = ["Title", "URL", "Username", "Password", "Notes", "OTPAuth"]
+
+/// True for what the export calls a login: not a file, not deleted, with
+/// a site, a password or a one-time code. A note alone is left out.
+fn is_login(e: csv.entry.Entry) -> bool {
+    // Not an item (a card, a key, ...) and not a passkey alone: a CSV cannot carry either.
+    let passkey_only = e.passkey && e.password.is_empty() && e.totp.is_none()
+    !e.deleted
+        && !e.file
+        && !e.item
+        && !passkey_only
+        && (!e.host.is_empty() || !e.password.is_empty() || e.totp.is_some())
+}
+
+fn field(mut out: std.bytes.Bytes, s: str) {
+    let quote = s.contains(",") || s.contains("\"") || s.contains("\r") || s.contains("\n")
+        || s.starts_with(" ") || s.ends_with(" ")
+    if !quote {
+        out.push_str(s)
+        return
+    }
+    out.push_byte('"')
+    out.push_str(s.replace("\"", "\"\""))
+    out.push_byte('"')
+}
+
+fn percent(s: str) -> str {
+    let out = ""
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
+            || b == '-' || b == '.' || b == '_' || b == '~' {
+            out.push_byte(b)
+        } else {
+            out.push_byte('%')
+            out.push_byte(std.enc.hex_digit_upper((b >> 4).to_u64()) & 127)
+            out.push_byte(std.enc.hex_digit_upper(b.to_u64()) & 127)
+        }
+    }
+    out
+}
+
+/// The `otpauth://totp/` URI for a one-time code, as an authenticator app
+/// or another password manager reads it back.
+fn otpauth_uri(t: csv.totp.Totp) -> str {
+    let kept = ""
+    for c in t.secret.chars() {
+        if !std.text.is_whitespace(c) && c != '=' { kept.push_char(c) }
+    }
+    let secret = std.text.ascii_upper_str(kept)
+    let label = if t.issuer.is_empty() {
+        percent(t.account)
+    } else {
+        "${percent(t.issuer)}:${percent(t.account)}"
+    }
+    let algorithm = match t.algorithm {
+        .Sha1 => "SHA1",
+        .Sha256 => "SHA256",
+        .Sha512 => "SHA512",
+    }
+    let uri = "otpauth://totp/$label?secret=${percent(secret)}"
+    if !t.issuer.is_empty() {
+        uri.push("&issuer=${percent(t.issuer)}")
+    }
+    uri.push("&algorithm=$algorithm&digits=${t.digits}&period=${t.period}")
+    uri
+}
+
+/// Every login in `entries` as CSV text, header first, in the order given.
+pub fn logins_csv(entries: [csv.entry.Entry]) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    for i in 0..HEADER.len() {
+        if i > 0 { out.push_byte(',') }
+        out.push_str(HEADER[i])
+    }
+    out.push_str("\r\n")
+    for e in entries {
+        if !is_login(e) { continue }
+        // The login page when the login has one, otherwise the site.
+        let url = match csv.login_page.open_url(e.login_url) {
+            .Some(page) => page,
+            .None => if e.host.is_empty() { "" } else { "https://${e.host}" },
+        }
+        let otp = match e.totp {
+            .Some(t) => otpauth_uri(t),
+            .None => "",
+        }
+        field(mut out, e.host)
+        out.push_byte(',')
+        field(mut out, url)
+        out.push_byte(',')
+        field(mut out, e.username)
+        out.push_byte(',')
+        field(mut out, e.password)
+        out.push_byte(',')
+        field(mut out, e.notes)
+        out.push_byte(',')
+        field(mut out, otp)
+        out.push_str("\r\n")
+    }
+    out
+}

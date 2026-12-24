@@ -1,0 +1,38 @@
+// The seam (../../seam/csv.h): `logins_csv` as a C function. The glue
+// between the port (csv.blood) and whatever calls it; the Rust side's twin
+// is harness-csv/src/seam_c.rs.
+namespace csv.seam
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+
+/// csv.logins_csv. `entries`: a u32 count, then each entry's stored JSON
+/// behind its u32 length.
+@export("vb_csv_logins_csv")
+pub fn vb_csv_logins_csv(entries: [u8], mut out: [u8]) -> i32 {
+    let .Some(list) = read_entries(entries) else { return NONE }
+    let text = csv.logins_csv(list)
+    // A length the i32 result cannot carry has no buffer large enough.
+    if text.len() > out.len() || text.len() > 2147483647 { return TOO_SMALL }
+    std.slice.copy_bytes(mut out, text.view_of()).to_i32()
+}
+
+fn read_entries(src: [u8]) -> Option<Vec<csv.entry.Entry>> {
+    let r = std.bytes.Reader.new(src)
+    let count = r.u32_le()?
+    let list: Vec<csv.entry.Entry> = []
+    // One document's buffers serve them all.
+    let doc = std.json.Doc.new()
+    for _ in 0..count {
+        let n = r.u32_le()?
+        let json = r.take(n.to_u64())?
+        let ok = try {
+            std.json.Doc.parse_bytes_into_with(mut doc, json, std.json.ParseOptions { max_depth: 127, surrogates: .Reject })?
+            true
+        } catch { std.json.Bad { .. } => false }
+        if !ok { return .None }
+        list.push(csv.entry.Entry.from_json(doc.root())?)
+    }
+    if r.remaining() > 0 { return .None }
+    .Some(list)
+}

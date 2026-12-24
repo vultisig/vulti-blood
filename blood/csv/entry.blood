@@ -1,0 +1,64 @@
+// From vulti-core's vault.rs: `Entry` with only the fields csv.rs reads,
+// and its stored (serde) form.
+//
+// csv.rs asks of `file` (blob.rs), `item` (item.rs) and `passkey`
+// (passkey.rs) only whether they are there, so they are flags here and
+// what is inside them is not looked at.
+namespace csv.entry
+
+pub struct Entry {
+    /// Host the entry belongs to (empty for a pure note).
+    host: str
+    username: str
+    password: str
+    notes: str
+    /// A deletion marker.
+    deleted: bool
+    /// The entry is a file.
+    file: bool
+    /// A time-based one-time code attached to this entry.
+    totp: Option<csv.totp.Totp>
+    /// The entry holds a passkey.
+    passkey: bool
+    /// The entry is a typed item (a card, an ID, a Wi-Fi network, ...).
+    item: bool
+    /// The login page: the true sign-in address, when the user gave one.
+    login_url: Option<str>
+}
+
+/// The stored form; `.None` when it is not an object, or a field read here
+/// is missing or of the wrong type. The entry's other fields are not
+/// checked.
+pub fn Entry.from_json(n: std.json.DocNode) -> Option<Entry> {
+    if !n.is_object() { return .None }
+    let deleted = false
+    if n.get("deleted") is .Some(d) { deleted = d.as_bool()? }
+    let totp: Option<csv.totp.Totp> = .None
+    if n.get("totp") is .Some(t) && !t.is_null() {
+        totp = .Some(csv.totp.Totp.from_json(t)?)
+    }
+    let login_url: Option<str> = .None
+    if n.get("login_url") is .Some(u) && !u.is_null() {
+        login_url = .Some(u.as_str()?)
+    }
+    .Some(Entry {
+        host: n.get("host")?.as_str()?,
+        username: n.get("username")?.as_str()?,
+        password: n.get("password")?.as_str()?,
+        notes: n.get("notes")?.as_str()?,
+        deleted,
+        file: present(n, "file"),
+        totp,
+        passkey: present(n, "passkey"),
+        item: present(n, "item"),
+        login_url,
+    })
+}
+
+/// Whether an optional field is there: absent and `null` are none.
+fn present(n: std.json.DocNode, key: str) -> bool {
+    match n.get(key) {
+        .Some(v) => !v.is_null(),
+        .None => false,
+    }
+}

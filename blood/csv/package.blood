@@ -1,0 +1,6 @@
+Package {
+    name: "csv"
+    version: "0.1.0"
+    // The one function of ../../seam/csv.h, and nothing else of C.
+    ffi: Ffi { symbols: ["vb_csv_logins_csv"] }
+}

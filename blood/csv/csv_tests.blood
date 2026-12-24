@@ -1,0 +1,173 @@
+// The tests of csv.rs, in its order; then what its own tests leave out.
+namespace csv
+
+/// RFC 4180, as the apps' importers read it.
+fn parse(text: str) -> Vec<Vec<str>> {
+    let rows: Vec<Vec<str>> = []
+    let row: Vec<str> = []
+    let field = ""
+    let quoted = false
+    let i: u64 = 0
+    while i < text.len() {
+        let d = std.text.decode_char(text, i)
+        i = i + d.len
+        if quoted {
+            if d.c != '"' {
+                field.push_char(d.c)
+            } else if i < text.len() && text.byte(i) == '"' {
+                field.push("\"")
+                i = i + 1
+            } else {
+                quoted = false
+            }
+            continue
+        }
+        if d.c == '"' {
+            quoted = true
+        } else if d.c == ',' {
+            row.push(std.mem.replace(mut field, ""))
+        } else if d.c == '\n' {
+            row.push(std.mem.replace(mut field, ""))
+            rows.push(std.mem.replace(mut row, []))
+        } else if d.c != '\r' {
+            field.push_char(d.c)
+        }
+    }
+    rows
+}
+
+fn login(host: str, user: str, pw: str, notes: str) -> csv.entry.Entry {
+    csv.entry.Entry {
+        host: host.clone(),
+        username: user.clone(),
+        password: pw.clone(),
+        notes: notes.clone(),
+        deleted: false,
+        file: false,
+        totp: .None,
+        passkey: false,
+        item: false,
+        login_url: .None,
+    }
+}
+
+fn code(secret: str, issuer: str, account: str) -> csv.totp.Totp {
+    csv.totp.Totp {
+        secret: secret.clone(),
+        issuer: issuer.clone(),
+        account: account.clone(),
+        digits: 6,
+        period: 30,
+        algorithm: .Sha1,
+    }
+}
+
+fn text(entries: [csv.entry.Entry]) -> str {
+    logins_csv(entries).to_str() ?? "not UTF-8"
+}
+
+const HEAD: str = "Title,URL,Username,Password,Notes,OTPAuth\r\n"
+
+test "awkward fields round trip" {
+    let a = login("example.com", "a,b", "p\"w,\"x\" y", "line 1\nline 2, \"quoted\"\r\nend")
+    a.totp = .Some(code("JBSW Y3DP EHPK 3PXP", "Ex ample & Co", "me@x.com"))
+    let b = login("", "", " leading and trailing ", "")
+    let note = login("", "", "", "just a note")
+    let gone = login("gone.com", "u", "p", "")
+    gone.deleted = true
+    let all: Vec<csv.entry.Entry> = [a.clone(), b.clone(), move note, move gone]
+    let csv = text(all)
+    let rows = parse(csv)
+    // Header and two logins: the note and the deleted one are left out.
+    assert rows.len() == 3
+    let header: Vec<str> = ["Title", "URL", "Username", "Password", "Notes", "OTPAuth"]
+    assert rows[0] == header
+    assert rows[1][0] == "example.com"
+    assert rows[1][1] == "https://example.com"
+    assert rows[1][2] == a.username
+    assert rows[1][3] == a.password
+    assert rows[1][4] == a.notes
+    // The Rust test reads the URI back with parse_otpauth, which is not
+    // ported here: the URI itself instead.
+    assert rows[1][5] == "otpauth://totp/Ex%20ample%20%26%20Co:me%40x.com?secret=JBSWY3DPEHPK3PXP&issuer=Ex%20ample%20%26%20Co&algorithm=SHA1&digits=6&period=30"
+    assert rows[2][3] == b.password
+    assert csv.ends_with("\r\n")
+}
+
+test "the url column is the login page when there is one" {
+    let a = login("example.com", "u", "p", "")
+    a.login_url = .Some("https://accounts.example.com/signin")
+    let b = login("plain.com", "u", "p", "")
+    let both: Vec<csv.entry.Entry> = [move a, move b]
+    let rows = parse(text(both))
+    assert rows[1][0] == "example.com"
+    assert rows[1][1] == "https://accounts.example.com/signin"
+    assert rows[2][0] == "plain.com"
+    assert rows[2][1] == "https://plain.com"
+}
+
+test "files are not logins" {
+    let f = login("", "", "", "")
+    f.file = true
+    assert !is_login(f)
+    let one: Vec<csv.entry.Entry> = [move f]
+    assert text(one) == HEAD
+}
+
+// Not in csv.rs.
+
+test "items and passkeys alone are not logins" {
+    let i = login("a.com", "u", "p", "")
+    i.item = true
+    assert !is_login(i)
+    let k = login("a.com", "u", "", "")
+    k.passkey = true
+    assert !is_login(k)
+    k.password = "p"
+    assert is_login(k)
+    k.password = ""
+    k.totp = .Some(code("", "", ""))
+    assert is_login(k)
+}
+
+test "what is quoted and what is not" {
+    let cases: Vec<(str, str)> = [
+        ("", ""), ("a b", "a b"), (" a", "\" a\""), ("a ", "\"a \""), ("\ta\t", "\ta\t"), ("a,b", "\"a,b\""),
+        ("\"", "\"\"\"\""), ("a\rb", "\"a\rb\""), ("a\nb", "\"a\nb\""), ("a\u{0}b", "a\u{0}b"),
+        ("=1+1", "=1+1"), ("+1", "+1"), ("-1", "-1"), ("@x", "@x"), ("\u{a0}a", "\u{a0}a"),
+    ]
+    for c in cases {
+        let out = std.bytes.Bytes.new()
+        field(mut out, c.0)
+        assert out.to_str()? == c.1
+    }
+}
+
+test "the parameters of a code" {
+    let t = code(" jbsw=\u{a0}y3é ", "", "")
+    t.algorithm = .Sha512
+    t.digits = 255
+    t.period = 4294967295
+    assert otpauth_uri(t) == "otpauth://totp/?secret=JBSWY3%C3%A9&algorithm=SHA512&digits=255&period=4294967295"
+}
+
+fn entry(json: str) -> Option<csv.entry.Entry> {
+    let doc = try { std.json.Doc.parse(json)? } catch { std.json.Bad { .. } => return .None }
+    csv.entry.Entry.from_json(doc.root())
+}
+
+test "the stored form" {
+    let .Some(e) = entry(r#"{"id":"1","host":"h","username":"u","password":"p","notes":"n","quick":true,"updated_at":1,"deleted":true,"file":null,"item":{"kind":"card"},"totp":{"secret":"s","issuer":"i","account":"a","digits":8,"period":60,"algorithm":"Sha256"}}"#) else { assert false; return }
+    assert e.host == "h" && e.username == "u" && e.password == "p" && e.notes == "n"
+    assert e.deleted && !e.file && e.item && !e.passkey && e.login_url.is_none()
+    let .Some(t) = e.totp else { assert false; return }
+    assert t.secret == "s" && t.digits == 8 && t.period == 60 && t.algorithm == .Sha256
+    let all: Vec<str> = [
+        "[]", "{}", r#"{"host":"h","username":"u","password":"p"}"#,
+        r#"{"host":"h","username":"u","password":null,"notes":""}"#,
+        r#"{"host":"h","username":"u","password":"p","notes":"","deleted":1}"#,
+        r#"{"host":"h","username":"u","password":"p","notes":"","totp":{"secret":"s","issuer":"","account":"","digits":256,"period":30}}"#,
+        r#"{"host":"h","username":"u","password":"p","notes":"","totp":{"secret":"s","issuer":"","account":"","digits":6,"period":30,"algorithm":"MD5"}}"#,
+    ]
+    for bad in all { assert entry(bad).is_none() }
+}

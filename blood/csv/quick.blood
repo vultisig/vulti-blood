@@ -1,0 +1,34 @@
+// From vulti-core's quick.rs: only whether `normalize_host` takes a host,
+// which is all login_page.rs's `parse` asks. What it gives (the registrable
+// domain, from the public suffix list) is not used there and not here.
+namespace csv.quick
+
+/// Whether Rust's `normalize_host(h)` is `Ok`, for an `h` already trimmed,
+/// lowercase and without trailing dots.
+pub fn is_host(h: str) -> bool {
+    // IP literals have no registrable domain.
+    let bare: view str = h
+    if h.len() >= 2 && h.starts_with("[") && h.ends_with("]") { bare = h[1..h.len() - 1] }
+    if is_ip(bare) { return true }
+    if h.is_empty() || h.len() > 253 { return false }
+    let label: u64 = 0
+    for i in 0..h.len() {
+        let b = h.byte(i)
+        if b == '.' {
+            if label == 0 { return false }
+            label = 0
+        } else if (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '-' {
+            label = label + 1
+        } else {
+            return false
+        }
+    }
+    label > 0
+}
+
+/// Rust's `parse::<IpAddr>()` is `Ok`.
+fn is_ip(s: str) -> bool {
+    let v4 = try { let _ = std.sys.Ipv4Addr.parse(s)?; true } catch { std.Malformed { .. } => false }
+    if v4 { return true }
+    try { let _ = std.sys.Ipv6Addr.parse(s)?; true } catch { std.Malformed { .. } => false }
+}
