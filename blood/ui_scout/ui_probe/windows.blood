@@ -1,0 +1,28 @@
+// (e) Two windows over one state.
+namespace ui_probe.windows
+
+@derive(Copy, Eq) pub enum Win { Main, Second }
+@derive(Copy) pub enum Msg { More }
+@derive(Copy) pub struct Wins { n: u64 = 0 }
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost } {
+        let r = ui.app.Runner.open<Win, Msg>()
+        defer r.close()
+        let s = Wins {}
+        while r.next(mut s,
+            { _s, mut sh =>
+                sh.window(Win.Main, "e: first", 320.0, 200.0)
+                sh.window(Win.Second, "e: second", 320.0, 200.0)
+            },
+            { id, s, mut v =>
+                // One container: of several top-level nodes only the first is drawn.
+                v.col("e", ui.Box { gap: 8.0 }) { mut v =>
+                    v.label(if id == Win.Main { "First window, ${s.n}" } else { "Second window, ${s.n}" })
+                    v.button("more", "Press", Msg.More)
+                }
+            },
+            { mut s, move m, mut _c => match move m { Msg.More => s.n += 1 } }) {}
+    }
+    0
+}

@@ -1,0 +1,83 @@
+// Drives the probes with no window, through ui.Scene and ui.FakeShell.
+namespace ui_probe.probes_tests
+
+fn on_count(mut s: ui_probe.counter.Count, move m: ui_probe.counter.Msg, move c: ui.Cmds<ui_probe.counter.Msg>) -> ui.Cmds<ui_probe.counter.Msg> {
+    ui_probe.counter.on(mut s, move m, mut c)
+    c
+}
+test "a: pressing the button counts" {
+    let s = ui_probe.counter.Count {}
+    let sh = ui.FakeShell {}
+    let w = ui.Scene.open<ui_probe.counter.Msg>(64, 320.0, 200.0)
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, ui_probe.counter.draw)
+    let id = ui.key("a").child("more")
+    assert w.a11y.speak(id) == "Press, button"
+    w.input_with(mut s, .Activate { id: id }, ui_probe.counter.draw, on_count)
+    w.input_with(mut s, .Activate { id: id }, ui_probe.counter.draw, on_count)
+    assert s.n == 2
+}
+
+fn on_fields(mut s: ui_probe.fields.Fields, move m: ui_probe.fields.Msg, move c: ui.Cmds<ui_probe.fields.Msg>) -> ui.Cmds<ui_probe.fields.Msg> {
+    ui_probe.fields.on(mut s, move m, mut c)
+    c
+}
+test "b: the password field shows dots, holds the text, and edits in the middle" {
+    let s = ui_probe.fields.Fields {}
+    let sh = ui.FakeShell {}
+    let w = ui.Scene.open<ui_probe.fields.Msg>(64, 360.0, 220.0)
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, ui_probe.fields.draw)
+    let id = ui.key("b").child("pass")
+    w.input_with(mut s, .Focus { id: id }, ui_probe.fields.draw, on_fields)
+    w.input_with(mut s, .Commit { text: "abé" }, ui_probe.fields.draw, on_fields)
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, ui_probe.fields.draw)
+    assert s.pass.value == "abé"
+    assert s.dots.value == "\u{2022}\u{2022}\u{2022}"
+    let said = w.a11y.speak(id)
+    assert said.starts_with("Password, text field, ")
+    assert !said.contains("abé")
+    w.input_with(mut s, .Key { key: .Left }, ui_probe.fields.draw, on_fields)
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, ui_probe.fields.draw)
+    w.input_with(mut s, .Key { key: .Backspace }, ui_probe.fields.draw, on_fields)
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, ui_probe.fields.draw)
+    assert s.pass.value == "aé"
+    assert s.dots.value == "\u{2022}\u{2022}"
+}
+
+fn on_rows(mut s: ui_probe.rows.Rows, move m: ui_probe.rows.Msg, move c: ui.Cmds<ui_probe.rows.Msg>) -> ui.Cmds<ui_probe.rows.Msg> {
+    ui_probe.rows.on(mut s, move m, mut c)
+    c
+}
+test "c: typing filters 5,000 rows, the wheel scrolls, and only the rows in view are drawn" {
+    let s = ui_probe.rows.start()
+    let sh = ui.FakeShell {}
+    let w = ui.Scene.open<ui_probe.rows.Msg>(256, 480.0, 640.0)
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, ui_probe.rows.draw)
+    assert s.hits.len() == 5000
+    assert w.slab.v.decl.len() < 60
+    w.input_with(mut s, .Wheel { x: 100.0, y: 300.0, dy: 2400.0 }, ui_probe.rows.draw, on_rows)
+    assert s.list.shown().first > 90
+    w.input_with(mut s, .Focus { id: ui.key("c").child("q") }, ui_probe.rows.draw, on_rows)
+    w.input_with(mut s, .Commit { text: "499" }, ui_probe.rows.draw, on_rows)
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, ui_probe.rows.draw)
+    assert s.hits.len() == 15
+}
+
+fn on_menus(mut s: ui_probe.menus.Menus, move m: ui_probe.menus.Msg, move c: ui.Cmds<ui_probe.menus.Msg>) -> ui.Cmds<ui_probe.menus.Msg> {
+    ui_probe.menus.on(mut s, move m, mut c)
+    c
+}
+test "d: Cmd+N counts, and the drawn menu opens and picks" {
+    let s = ui_probe.menus.Menus {}
+    let sh = ui.FakeShell {}
+    let w = ui.Scene.open<ui_probe.menus.Msg>(128, 400.0, 260.0)
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, ui_probe.menus.draw)
+    w.input_with(mut s, .Key { key: .Char { ch: 110 }, mods: ui.Mods { cmd: true } }, ui_probe.menus.draw, on_menus)
+    assert s.made == 1
+    w.input_with(mut s, .Activate { id: ui.key("d").child("open") }, ui_probe.menus.draw, on_menus)
+    assert s.menu.open
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, ui_probe.menus.draw)
+    let item = ui.key("d").child("menu").child("frame").child("middle").child("panel").index(0).child("box").child("item")
+    assert w.a11y.speak(item) == "New login, button, Cmd+N"
+    w.input_with(mut s, .Activate { id: item }, ui_probe.menus.draw, on_menus)
+    assert s.made == 2 && !s.menu.open
+}

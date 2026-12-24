@@ -1,0 +1,61 @@
+// (c) 5,000 rows, filtered as you type. Only the rows in view are drawn
+// (ui.VList); the wheel reaches the list through `on_input`.
+namespace ui_probe.rows
+
+const VIEW: f32 = 560.0
+const ROW: f32 = 24.0
+
+pub enum Msg { Query { change: ui.FieldChange }, Scroll { dy: f32 } }
+pub struct Rows {
+    q: ui.TextField = ui.TextField {}
+    all: Vec<str> = []
+    hits: Vec<u64> = []
+    list: ui.VList
+}
+
+pub fn filter(mut s: Rows) {
+    s.hits.clear()
+    let heights: Vec<i64> = []
+    let heads: Vec<bool> = []
+    for i in 0..s.all.len() {
+        if s.q.value.is_empty() || s.all[i].contains(s.q.value) {
+            s.hits.push(i)
+            heights.push(ui.engine.units(ROW))
+            heads.push(false)
+        }
+    }
+    s.list = ui.VList.from(s.all.len(), 0, heights, heads, VIEW, 48.0)
+}
+pub fn start() -> Rows {
+    let s = Rows { list: ui.VList.from(1, 0, [], [], VIEW, 48.0) }
+    for i in 0..5000 { s.all.push("Login ${i}") }
+    filter(mut s)
+    s
+}
+
+pub fn draw(s: Rows, mut v: ui.View<Msg>) {
+    v.col("c", ui.Box { gap: 6.0 }) { mut v =>
+        ui.kit.field(mut v, "q", "Search", s.q, .Dark) { move c => Msg.Query { change: move c } }
+        let at = s.list.shown()
+        v.col("wheel", ui.Box {}) { mut v =>
+            v.list("rows", ui.Box { h: .Fixed { pt: VIEW } }, at) { mut v =>
+                for r in at.first..at.end {
+                    // The rows are placed by the heights given to VList, so each is made that tall.
+                    v.row_ix(r, ui.Box { h: .Fixed { pt: ROW }, align: .Center }) { mut v => v.label(s.all[s.hits[r]]) }
+                }
+            }
+        }
+        v.on_input { move e =>
+            match e.kind { .Wheel { dy, .. } => ui.Reply.Send(Msg.Scroll { dy: dy }), _ => ui.Reply.Pass }
+        }
+    }
+}
+pub fn on(mut s: Rows, move msg: Msg, mut _c: ui.Cmds<Msg>) {
+    match move msg {
+        Msg.Query { change } => { if s.q.apply_change(change) is .Changed { filter(mut s) } }
+        Msg.Scroll { dy } => { let _ = s.list.scroll_by(dy) }
+    }
+}
+pub fn main() -> u8 {
+    provide { ui.WindowHost } { ui.app.run("c: 5,000 rows", 480.0, 640.0, start(), draw, on) }
+}

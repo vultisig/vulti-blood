@@ -1,0 +1,37 @@
+// (d) Cmd+N, and a menu drawn by the toolkit. `ui` adds nothing to the Mac
+// menu bar. A right-click never arrives on the desktop (ui's README), so the
+// handler for it below is dead there, and a button opens the menu as well.
+namespace ui_probe.menus
+
+@derive(Copy) pub enum Msg { New, Left, Right, Open, Close, Pick { i: u32 } }
+pub struct Menus { made: u64 = 0, lefts: u64 = 0, rights: u64 = 0, menu: ui.kit.MenuState = ui.kit.MenuState {} }
+
+pub fn draw(s: Menus, mut v: ui.View<Msg>) {
+    v.key(ui.KeyIn.Char { ch: 110 }, ui.Mods { cmd: true }, Msg.New)
+    v.col("d", ui.Box { gap: 8.0, h: .Fill }) { mut v =>
+        v.col("area", ui.Box { h: .Fill }) { mut v => v.label("New: ${s.made}, left: ${s.lefts}, right: ${s.rights}") }
+        v.on_input { move e =>
+            match e.kind {
+                .Down { button: .Right, .. } => ui.Reply.Send(Msg.Right),
+                .Down { button: .Left, .. } => ui.Reply.Send(Msg.Left),
+                _ => ui.Reply.Pass,
+            }
+        }
+        v.button("open", "Menu", Msg.Open)
+        let entries = [ui.kit.MenuEntry.Action { id: "new", label: "New login", shortcut: "Cmd+N" }]
+        ui.kit.menu_with(mut v, "menu", s.menu, entries, .Dark, ui.kit.MenuConfig {}, Msg.Close) { i => Msg.Pick { i: i } }
+    }
+}
+pub fn on(mut s: Menus, move msg: Msg, mut _c: ui.Cmds<Msg>) {
+    match move msg {
+        Msg.New => s.made += 1,
+        Msg.Left => s.lefts += 1,
+        Msg.Right => { s.rights += 1; s.menu.set_open(true) },
+        Msg.Open => s.menu.set_open(true),
+        Msg.Close => s.menu.close(),
+        Msg.Pick { .. } => { s.made += 1; s.menu.close() },
+    }
+}
+pub fn main() -> u8 {
+    provide { ui.WindowHost } { ui.app.run("d: menus", 400.0, 260.0, Menus {}, draw, on) }
+}

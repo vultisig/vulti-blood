@@ -1,0 +1,18 @@
+// (a) A label and a button that counts.
+namespace ui_probe.counter
+
+@derive(Copy) pub enum Msg { More }
+@derive(Copy) pub struct Count { n: u64 = 0 }
+
+pub fn draw(s: Count, mut v: ui.View<Msg>) {
+    v.col("a", ui.Box { gap: 8.0 }) { mut v =>
+        v.label("Pressed ${s.n} times")
+        v.button("more", "Press", Msg.More)
+    }
+}
+pub fn on(mut s: Count, move msg: Msg, mut _c: ui.Cmds<Msg>) {
+    match move msg { Msg.More => s.n += 1 }
+}
+pub fn main() -> u8 {
+    provide { ui.WindowHost } { ui.app.run("a: counter", 320.0, 200.0, Count {}, draw, on) }
+}

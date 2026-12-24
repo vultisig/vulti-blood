@@ -1,0 +1,26 @@
+// (f) A Copy button. COMPILED, NOT RUN: `ui` writes only the general
+// clipboard, the one the user is using. The clipboard is on ui.Window, which
+// ui.app.run does not hand out.
+namespace ui_probe.clipboard
+
+@derive(Copy, Eq) pub enum Win { Main }
+@derive(Copy) pub enum Msg { Copy }
+@derive(Copy) pub struct State { copy: bool = false }
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost } {
+        let r = ui.app.Runner.open<Win, Msg>()
+        defer r.close()
+        let s = State {}
+        while r.next(mut s,
+            { _s, mut sh => sh.window(Win.Main, "f: clipboard", 320.0, 200.0) },
+            { _id, _s, mut v => v.button("copy", "Copy", Msg.Copy) },
+            { mut s, move m, mut _c => match move m { Msg.Copy => s.copy = true } }) {
+            if s.copy {
+                s.copy = false
+                let _ = r.with_window(Win.Main) { mut w => let _ = w.clipboard_write("copied by ui_probe") }
+            }
+        }
+    }
+    0
+}

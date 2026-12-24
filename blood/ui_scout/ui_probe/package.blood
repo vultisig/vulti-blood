@@ -1,6 +1,6 @@
-// NEVER COMPILED (2026-12-24): `ui` is not part of the toolchain, and
-// fetching it needs the network. Written from share/skill/pkg.sig and
-// `blood guide ui`; expect to correct it on the first build.
+// Six small programs over Blood's `ui`, one per question of
+// reports/phase-5/scout.md. Each has its own namespace and `main`: only a
+// function called `main` (or a test) may provide `ui.WindowHost`.
 Package {
     name: "ui_probe"
     entry: "ui_probe.counter"

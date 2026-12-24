@@ -1,0 +1,73 @@
+// (b) A text field, and the nearest thing to a password field: `ui` has no
+// secure field, so `pass` holds the text and `dots`, the field on screen,
+// holds one dot for each character of it.
+namespace ui_probe.fields
+
+const DOT: str = "\u{2022}"
+const DOT_LEN: u64 = 3
+
+pub enum Msg { Name { change: ui.FieldChange }, Pass { change: ui.FieldChange } }
+pub struct Fields {
+    name: ui.TextField = ui.TextField {}
+    pass: ui.TextField = ui.TextField {}
+    dots: ui.TextField = ui.TextField {}
+}
+
+/// The place in `text` of its `n`th character.
+fn place(text: str, n: u64) -> u64 {
+    let at: u64 = 0
+    let left = n
+    while left > 0 && at < text.len {
+        at += std.text.decode_char(text, at).len
+        left -= 1
+    }
+    at
+}
+/// How many characters come before `at`.
+fn count(text: str, at: u64) -> u64 {
+    let i: u64 = 0
+    let n: u64 = 0
+    while i < at && i < text.len {
+        i += std.text.decode_char(text, i).len
+        n += 1
+    }
+    n
+}
+
+/// Moves a change made to the dots onto the text behind them.
+pub fn change_pass(mut s: Fields, move change: ui.FieldChange) {
+    let sel = change.selection
+    let moved = ui.FieldChange {
+        operation: change.operation
+        selection: ui.FieldSelection {
+            anchor: place(s.pass.value, sel.anchor / DOT_LEN)
+            caret: place(s.pass.value, sel.caret / DOT_LEN)
+        }
+        text: change.text.clone()
+        time_ns: change.time_ns
+    }
+    let _ = s.pass.apply_change(moved)
+    let shown: str = ""
+    for _ in 0..count(s.pass.value, s.pass.value.len) { shown.push(DOT) }
+    if shown != s.dots.value { s.dots.set(shown) }
+    s.dots.select(
+        count(s.pass.value, s.pass.selection.anchor) * DOT_LEN,
+        count(s.pass.value, s.pass.selection.caret) * DOT_LEN,
+    )
+}
+
+pub fn draw(s: Fields, mut v: ui.View<Msg>) {
+    v.col("b", ui.Box { gap: 8.0 }) { mut v =>
+        ui.kit.field(mut v, "name", "Name", s.name, .Dark) { move c => Msg.Name { change: move c } }
+        ui.kit.field(mut v, "pass", "Password", s.dots, .Dark) { move c => Msg.Pass { change: move c } }
+    }
+}
+pub fn on(mut s: Fields, move msg: Msg, mut _c: ui.Cmds<Msg>) {
+    match move msg {
+        Msg.Name { change } => { let _ = s.name.apply_change(change) }
+        Msg.Pass { change } => change_pass(mut s, move change)
+    }
+}
+pub fn main() -> u8 {
+    provide { ui.WindowHost } { ui.app.run("b: fields", 360.0, 220.0, Fields {}, draw, on) }
+}
