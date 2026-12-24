@@ -11,27 +11,56 @@ const TOO_SMALL: i32 = -2
 @export("vb_code_import_migration")
 pub fn vb_code_import_migration(uri: [u8], mut out: [u8]) -> i32 {
     let text = try { std.text.from_utf8_slice(uri)? } catch { std.Malformed { .. } => return NONE }
-    put(.Some(codes_frame(try code_import.parse_migration(text))), mut out)
+    // A copy of the link, not a view of it.
+    defer std.text.zeroize(mut text)
+    put_codes(try code_import.parse_migration(text), mut out)
 }
 
 /// code_import.parse_export.
 @export("vb_code_import_export")
 pub fn vb_code_import_export(data: [u8], mut out: [u8]) -> i32 {
-    put(.Some(codes_frame(try code_import.parse_export(data))), mut out)
+    put_codes(try code_import.parse_export(data), mut out)
 }
 
 /// code_import.plan.
 @export("vb_code_import_plan")
 pub fn vb_code_import_plan(entries: [u8], roots: [u8], codes: [u8], mut out: [u8]) -> i32 {
-    put(plan_frame(entries, roots, codes), mut out)
+    let .Some(b) = plan_frame(entries, roots, codes) else { return NONE }
+    put(b, mut out)
 }
 
 /// A result into the caller's buffer: its length, or why not.
-fn put(r: Option<std.bytes.Bytes>, mut out: [u8]) -> i32 {
-    let .Some(b) = r else { return NONE }
+fn put(b: std.bytes.Bytes, mut out: [u8]) -> i32 {
     // A length the i32 result cannot carry has no buffer large enough.
     if b.len() > out.len() || b.len() > 2147483647 { return TOO_SMALL }
     std.slice.copy_bytes(mut out, b.view_of()).to_i32()
+}
+
+/// The frame of `r`, and then neither is left behind.
+fn put_codes(move r: Result<code_import.Codes, code_import.Error>, mut out: [u8]) -> i32 {
+    match r {
+        .Err(e) => {
+            let b = std.bytes.Bytes.new()
+            b.push_byte(match e { .NotCodeExport => 1, .EncryptedCodeExport => 2, .FileTooLarge => 3 })
+            put(b, mut out)
+        },
+        .Ok(codes) => {
+            let c = codes
+            defer c.zeroize()
+            let b = std.bytes.Bytes.with_capacity(frame_len(c))
+            defer b.zeroize()
+            put_frame(c, mut b)
+            put(b, mut out)
+        },
+    }
+}
+
+/// So that the frame never moves and leaves a copy behind.
+fn frame_len(c: code_import.Codes) -> u64 {
+    let n: u64 = 25
+    for t in c.codes { n = n + 21 + t.secret.len() + t.issuer.len() + t.account.len() }
+    for s in c.skipped { n = n + 9 + s.issuer.len() + s.account.len() }
+    n
 }
 
 fn put_str(mut b: std.bytes.Bytes, s: str) {
@@ -39,46 +68,44 @@ fn put_str(mut b: std.bytes.Bytes, s: str) {
     b.push_str(s)
 }
 
-fn codes_frame(r: Result<code_import.Codes, code_import.Error>) -> std.bytes.Bytes {
-    let b = std.bytes.Bytes.new()
-    match r {
-        .Err(e) => { b.push_byte(if e == .EncryptedCodeExport { 2 } else { 1 }) },
-        .Ok(c) => {
-            b.push_byte(0)
-            b.push_u32_le(c.batch_index)
-            b.push_u32_le(c.batch_size)
-            b.push_u32_le(c.batch_id)
-            b.push_u32_le(c.codes.len().to_u32())
-            for t in c.codes {
-                put_str(mut b, t.secret)
-                put_str(mut b, t.issuer)
-                put_str(mut b, t.account)
-                b.push_byte(t.digits)
-                b.push_u32_le(t.period)
-                b.push_byte(match t.algorithm { .Sha1 => 0, .Sha256 => 1, .Sha512 => 2 })
-                b.push_byte(t.piece)
-                b.push_byte(if t.alone { 1 } else { 0 })
-                b.push_byte(if t.fixed { 1 } else { 0 })
-            }
-            b.push_u32_le(c.skipped.len().to_u32())
-            for s in c.skipped {
-                put_str(mut b, s.issuer)
-                put_str(mut b, s.account)
-                b.push_byte(match s.reason { .Counter => 0, .OtherKind => 1, .Unreadable => 2 })
-            }
-        },
+fn put_frame(c: code_import.Codes, mut b: std.bytes.Bytes) {
+    b.push_byte(0)
+    b.push_u32_le(c.batch_index)
+    b.push_u32_le(c.batch_size)
+    b.push_u32_le(c.batch_id)
+    b.push_u32_le(c.missing_parts)
+    b.push_u32_le(c.codes.len().to_u32())
+    for t in c.codes {
+        put_str(mut b, t.secret)
+        put_str(mut b, t.issuer)
+        put_str(mut b, t.account)
+        b.push_byte(t.digits)
+        b.push_u32_le(t.period)
+        b.push_byte(match t.algorithm { .Sha1 => 0, .Sha256 => 1, .Sha512 => 2 })
+        b.push_byte(t.piece)
+        b.push_byte(if t.alone { 1 } else { 0 })
+        b.push_byte(if t.fixed { 1 } else { 0 })
     }
-    b
+    b.push_u32_le(c.skipped.len().to_u32())
+    for s in c.skipped {
+        put_str(mut b, s.issuer)
+        put_str(mut b, s.account)
+        b.push_byte(match s.reason { .Counter => 0, .OtherKind => 1, .Unreadable => 2 })
+    }
 }
 
 fn plan_frame(entries: [u8], roots: [u8], codes: [u8]) -> Option<std.bytes.Bytes> {
-    let list = read_entries(entries)?
+    let list: Vec<code_import.Entry> = []
+    defer wipe_entries(mut list)
+    read_entries(entries, mut list)?
     let r = std.bytes.Reader.new(roots)
     let host_roots = read_roots(mut r)?
     let issuer_roots = read_roots(mut r)?
     if r.remaining() > 0 { return .None }
     let c = std.bytes.Reader.new(codes)
-    let totps = read_totps(mut c)?
+    let totps: Vec<code_import.Totp> = []
+    defer wipe_totps(mut totps)
+    read_totps(mut c, mut totps)?
     if c.remaining() > 0 { return .None }
     if host_roots.len() != list.len() || issuer_roots.len() != totps.len() { return .None }
     let placements = code_import.plan(list, host_roots, totps, issuer_roots)
@@ -99,14 +126,33 @@ fn plan_frame(entries: [u8], roots: [u8], codes: [u8]) -> Option<std.bytes.Bytes
     .Some(b)
 }
 
-fn read_entries(src: [u8]) -> Option<Vec<code_import.Entry>> {
-    let doc = code_import.json.parse(src)?
+fn wipe_entries(mut list: Vec<code_import.Entry>) {
+    for e in mut list {
+        if e.totp.is_some() {
+            let old: Option<code_import.Totp> = std.mem.replace(mut e.totp, .None)
+            if old is .Some(t) {
+                let x = t
+                std.text.zeroize(mut x.secret)
+            }
+        }
+    }
+}
+
+fn wipe_totps(mut list: Vec<code_import.Totp>) {
+    for t in mut list { std.text.zeroize(mut t.secret) }
+}
+
+fn read_entries(src: [u8], mut out: Vec<code_import.Entry>) -> Option<()> {
+    let plain: Vec<u8> = Vec.with_capacity(src.len())
+    defer plain.zeroize()
+    // Trusted, so however many values there are.
+    let _ = code_import.json.plain(src, mut plain)
+    let doc = code_import.json.parse(plain)?
     let root = doc.root()
     if !root.is_array() { return .None }
-    let out: Vec<code_import.Entry> = Vec.with_capacity(root.len())
     let it = root.elems()
     while it.next(root) is .Some(n) { out.push(code_import.Entry.from_json(n)?) }
-    .Some(out)
+    .Some(())
 }
 
 fn read_str(mut r: std.bytes.Reader) -> Option<str> {
@@ -130,9 +176,8 @@ fn read_roots(mut r: std.bytes.Reader) -> Option<Vec<Option<str>>> {
     .Some(out)
 }
 
-fn read_totps(mut r: std.bytes.Reader) -> Option<Vec<code_import.Totp>> {
+fn read_totps(mut r: std.bytes.Reader, mut out: Vec<code_import.Totp>) -> Option<()> {
     let n = r.u32_le()?
-    let out: Vec<code_import.Totp> = []
     for _ in 0..n {
         let secret = read_str(mut r)?
         let issuer = read_str(mut r)?
@@ -147,5 +192,5 @@ fn read_totps(mut r: std.bytes.Reader) -> Option<Vec<code_import.Totp>> {
         let fixed = read_flag(mut r)?
         out.push(code_import.Totp { secret, issuer, account, digits, period, algorithm, piece, alone, fixed })
     }
-    .Some(out)
+    .Some(())
 }

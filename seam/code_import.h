@@ -3,21 +3,25 @@
  * (harness-code_import) and the Blood library (target/blood/libvb_code_import)
  * export. See PORTING.md, "The seam", for the rules every seam keeps.
  *
- * Inputs and results hold one-time code secrets. Neither side logs them.
+ * Inputs and results hold one-time code secrets. Neither side logs them, and
+ * each wipes what it makes of them; `out` and the inputs are the caller's to
+ * wipe.
  *
  * Framing: integers little-endian; `str` is a u32 length then UTF-8; `list X`
  * is a u32 count then the items; `opt str` is a u8 (0 none, 1 some) then, for
  * 1, the str.
  *
- *   totp    = str secret, str issuer, str account, u8 digits, u32 period,
- *             u8 algorithm (0 SHA-1, 1 SHA-256, 2 SHA-512), u8 piece,
+ *   totp    = str secret (from an import: upper-case base32, whole, with no
+ *             padding or white space),
+ *             str issuer, str account, u8 digits, u32 period, u8 algorithm (0 SHA-1, 1 SHA-256, 2 SHA-512), u8 piece,
  *             u8 alone, u8 fixed
  *   skipped = str issuer, str account,
  *             u8 reason (0 Counter, 1 OtherKind, 2 Unreadable)
  *   codes   = u8 status; for status 0 then:
  *             u32 batch_index, u32 batch_size, u32 batch_id,
- *             list totp, list skipped
- *   status  = 0 read, 1 Error::NotCodeExport, 2 Error::EncryptedCodeExport
+ *             u32 missing_parts, list totp, list skipped
+ *   status  = 0 read, 1 Error::NotCodeExport, 2 Error::EncryptedCodeExport,
+ *             3 Error::FileTooLarge
  */
 #ifndef VB_CODE_IMPORT_SEAM_H
 #define VB_CODE_IMPORT_SEAM_H
@@ -53,7 +57,7 @@ int32_t vb_code_import_export(const uint8_t *data, size_t data_len,
  * `entries`: a JSON array of vault entries in their serde form, as the core
  *   itself wrote them: trusted, so a caller must not pass an entry serde
  *   would refuse. The port reads id, host, username, deleted, file, item and
- *   totp (secret, issuer, account) and does not check the other fields.
+ *   totp (all but alone) and does not check the other fields.
  * `roots`: list opt str, one for each entry: quick::normalize_host(host);
  *   then list opt str, one for each code: quick::normalize_host(issuer).
  *   None where it fails. PASSED IN, not ported: normalize_host needs the

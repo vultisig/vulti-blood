@@ -38,12 +38,16 @@ fn codes_frame(r: Result<Codes, Error>) -> Vec<u8> {
         Err(Error::EncryptedCodeExport) => {
             f.u8(2);
         }
+        Err(Error::FileTooLarge) => {
+            f.u8(3);
+        }
         Err(e) => panic!("an error the seam does not know: {e:?}"),
         Ok(c) => {
             f.u8(0)
                 .u32(c.batch_index)
                 .u32(c.batch_size)
-                .u32(c.batch_id);
+                .u32(c.batch_id)
+                .u32(c.missing_parts);
             put_totps(&mut f, &c.codes);
             f.count(c.skipped.len() as u32);
             for s in &c.skipped {

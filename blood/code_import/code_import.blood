@@ -1,6 +1,7 @@
 // Importing one-time codes from authenticator apps (docs/APP-UI.md
-// "Importing passwords"). A port of vulti-core's code_import.rs (see
-// ../../README.md for the pin), kept in its order and its words:
+// "Importing one-time codes"). A port of vulti-core's code_import.rs (see
+// ../../harness-code_import/Cargo.toml for the commit), kept in its order and
+// its words:
 //
 // * Google Authenticator's transfer codes: one or more QR codes of
 //   `otpauth-migration://offline?data=<base64 protobuf>`, each a batch of
@@ -10,16 +11,40 @@
 //   [[parse_export]]. Encrypted exports are refused with
 //   `Error.EncryptedCodeExport`.
 //
-// Only time-based codes import. Counter (HOTP), Steam and other kinds are
-// listed as skipped so the user can set them up by hand.
+// An import never saves a code that would give wrong numbers. What each
+// format says of a code goes through one reader ([[Said.read]]): a setting
+// that is not there is the usual one, and a code with a setting that does
+// not read, or that Vulti has no code for, is skipped. Counter (HOTP), Steam
+// and other kinds are skipped too. All of them are listed, so the user can
+// set them up by hand.
 //
 // [[plan]] then decides where each code goes: onto the login it belongs to,
 // onto a new login, or to the user to place.
+//
+// What this module makes of a secret on the way is wiped before its memory
+// is given back. The input is the caller's to wipe, and so is a [[Codes]]
+// (`Codes.zeroize`). A `str` of up to 23 bytes is kept in place, so a copy of
+// one may stay on the stack until it is written over.
 namespace code_import
 
+// Far above any real export, and what keeps a hostile file from taking the
+// device's memory or time.
+
+/// Bytes of a file (or of a link).
+const MAX_EXPORT: u64 = 16777216
+/// Codes of one file or link, the skipped ones too.
+const MAX_CODES: u64 = 5000
+/// Values in a JSON file, about: each `[`, `{` and `,` counts.
+const MAX_VALUES: u64 = 500000
+/// Base32 letters of one secret (640 bytes; SHA-512 takes in 128 at a time).
+const MAX_SECRET: u64 = 1024
+/// Bytes of an issuer or an account.
+const MAX_NAME: u64 = 1024
+
 /// A code the import leaves out, and why.
-@derive(Eq) pub struct Skipped {
-    /// Who the code is for, as the export names it.
+@derive(Eq, Show) pub struct Skipped {
+    /// Who the code is for, as the export names it. Never a secret: empty
+    /// where a damaged link has one in its place, or where there is no name.
     issuer: str
     account: str
     reason: SkipReason
@@ -30,11 +55,12 @@ namespace code_import
     Counter
     /// Steam, mOTP, Yandex or another kind Vulti cannot make codes for.
     OtherKind
-    /// Its secret or parameters do not read (MD5, an empty secret, ...).
+    /// Its secret or settings do not read, or ask for what Vulti has no code
+    /// for (MD5, 10 digits, an empty secret, ...).
     Unreadable
 }
 
-/// What an export or one transfer code holds.
+/// What an export or one transfer code holds. (No `Show`: it has secrets.)
 @derive(Eq) pub struct Codes {
     codes: Vec<Totp> = []
     skipped: Vec<Skipped> = []
@@ -45,106 +71,421 @@ namespace code_import
     /// Google Authenticator only: the same for every code of one export, so
     /// codes of two exports are not mixed. 0 for anything else.
     batch_id: u32 = 0
+    /// Google Authenticator only: how many of the export's transfer codes are
+    /// not here, so that their one-time codes are missing. For one transfer
+    /// code, the others of its export; for a file, those of every export it
+    /// has a part of.
+    missing_parts: u32 = 0
 }
 
-fn Codes.skip(mut out: Codes, issuer: str, account: str, reason: SkipReason) {
-    out.skipped.push(Skipped { issuer: issuer.clone(), account: account.clone(), reason })
+/// Wipes the secrets, and leaves no codes.
+pub fn Codes.zeroize(mut c: Codes) {
+    for t in mut c.codes { std.text.zeroize(mut t.secret) }
+    c.codes.clear()
+    c.skipped.clear()
+}
+
+/// One code more, taken or skipped, if there is room for it.
+fn Codes.counted(c: Codes) fails { Error } {
+    if c.codes.len() + c.skipped.len() >= MAX_CODES { fail .NotCodeExport }
+}
+
+/// The same code twice in one export is one code, where it was first. By
+/// sorting, as an export may hold thousands that differ in little.
+fn Codes.drop_repeats(mut c: Codes) {
+    let n = c.codes.len()
+    if n < 2 { return }
+    // Places, not codes: a sort would leave copies of short secrets.
+    let order: Vec<u64> = Vec.with_capacity(n)
+    let repeat: Vec<bool> = Vec.with_capacity(n)
+    for i in 0..n {
+        order.push(i)
+        repeat.push(false)
+    }
+    let codes: [Totp] = c.codes
+    order.sort_unstable_by(|a, b| {
+        let x = by_all(codes[a], codes[b])
+        if x == .Equal { a.cmp(b) } else { x }
+    })
+    for i in 1..n { repeat[order[i]] = by_all(codes[order[i - 1]], codes[order[i]]) == .Equal }
+    let at: u64 = 0
+    for t in mut c.codes {
+        if repeat[at] { std.text.zeroize(mut t.secret) }
+        at = at + 1
+    }
+    at = 0
+    c.codes.retain(|_t| {
+        at = at + 1
+        !repeat[at - 1]
+    })
+}
+
+fn by_all(a: Totp, b: Totp) -> std.Ordering {
+    let x = by_code(a, b)
+    if x != .Equal { return x }
+    let y = a.issuer.cmp(b.issuer)
+    if y != .Equal { return y }
+    a.account.cmp(b.account)
+}
+
+/// By all that the numbers depend on.
+fn by_code(a: Totp, b: Totp) -> std.Ordering {
+    let x = a.secret.cmp(b.secret)
+    if x != .Equal { return x }
+    let y = algorithm_number(a.algorithm).cmp(algorithm_number(b.algorithm))
+    if y != .Equal { return y }
+    let z = a.digits.cmp(b.digits)
+    if z != .Equal { return z }
+    a.period.cmp(b.period)
+}
+
+fn algorithm_number(a: Algorithm) -> u8 { match a { .Sha1 => 0, .Sha256 => 1, .Sha512 => 2 } }
+
+fn Codes.add(mut c: Codes, move t: Totp) fails { Error } {
+    errdefer std.text.zeroize(mut t.secret)
+    c.counted()?
+    c.codes.push(t)
+}
+
+fn Codes.skip(mut c: Codes, issuer: str, account: str, reason: SkipReason) fails { Error } {
+    c.counted()?
+    c.skipped.push(Skipped { issuer: issuer.clone(), account: account.clone(), reason })
+}
+
+// ---------------------------------------------------------------------------
+// One code, whatever the format
+
+/// One setting of a code as an export gives it.
+enum Setting {
+    /// Not there, null or blank: the usual one.
+    Absent
+    Text { s: str }
+    Number { n: u64 }
+    /// There, but not to be read.
+    Other
+}
+
+fn text_setting(s: view str) -> Setting {
+    let t = code_import.text.trim(s)
+    if t.is_empty() { .Absent } else { .Text(t.to_owned()) }
+}
+
+/// A whole number, written as one or as text.
+fn Setting.number(x: Setting, usual: u32) -> Option<u32> {
+    match x {
+        .Absent => .Some(usual),
+        .Text(s) => .Some(code_import.text.parse_uint(s, 4294967295)?.to_u32()),
+        .Number(n) => if n <= 4294967295 { .Some(n.to_u32()) } else { .None },
+        .Other => .None,
+    }
+}
+
+/// SHA-1, SHA-256 or SHA-512, in the two spellings apps write ("SHA256",
+/// "SHA-256"), in any case.
+fn Setting.algorithm(x: Setting) -> Option<Algorithm> {
+    match x {
+        .Absent => .Some(.Sha1),
+        .Text(s) => match std.text.ascii_upper_str(s) {
+            "SHA1" | "SHA-1" => .Some(.Sha1),
+            "SHA256" | "SHA-256" => .Some(.Sha256),
+            "SHA512" | "SHA-512" => .Some(.Sha512),
+            _ => .None,
+        },
+        _ => .None,
+    }
+}
+
+/// What an export says of one code.
+struct Said {
+    kind: Setting
+    /// Base32; empty if it is not there or not to be read, which are one.
+    secret: str
+    issuer: str
+    account: str
+    algorithm: Setting
+    digits: Setting
+    period: Setting
+}
+
+/// A damaged link may have its secret in a name.
+fn Said.zeroize(mut said: Said) {
+    std.text.zeroize(mut said.secret)
+    std.text.zeroize(mut said.issuer)
+    std.text.zeroize(mut said.account)
+}
+
+/// The code, onto the codes; or its names, onto the skipped ones.
+fn Said.read(said: Said, mut out: Codes) fails { Error } {
+    if said.kind is .Text(kind) {
+        let k = std.text.ascii_lower_str(kind)
+        if k == "hotp" { return said.skip(.Counter, mut out)? }
+        if k != "totp" { return said.skip(.OtherKind, mut out)? }
+    } else if said.kind is .Absent {
+    } else {
+        return said.skip(.Unreadable, mut out)?
+    }
+    if said.time_based() is .Some(t) { out.add(move t)? } else { said.skip(.Unreadable, mut out)? }
+}
+
+fn Said.time_based(said: Said) -> Option<Totp> {
+    let algorithm = said.algorithm.algorithm()?
+    let digits = said.digits.number(DEFAULT_DIGITS.to_u32())?
+    let period = said.period.number(DEFAULT_PERIOD)?
+    let issuer = code_import.text.trim(said.issuer)
+    let account = code_import.text.trim(said.account)
+    if digits < 6 || digits > 8 || period == 0 || issuer.len() > MAX_NAME || account.len() > MAX_NAME {
+        return .None
+    }
+    .Some(Totp {
+        secret: whole_secret(said.secret)?,
+        issuer: issuer.to_owned(),
+        account: account.to_owned(),
+        digits: digits.to_u8(),
+        period,
+        algorithm,
+    })
+}
+
+fn Said.skip(said: Said, reason: SkipReason, mut out: Codes) fails { Error } {
+    out.skip(shown(said.issuer, said.secret), shown(said.account, said.secret), reason)?
+}
+
+/// A name for the list of skipped codes: empty if it has the secret in it, as
+/// a damaged link's may ("Bank:jo&secret=..."), or is no name for its length.
+fn shown(full: str, secret: str) -> str {
+    let name = code_import.text.trim(full)
+    if name.len() > MAX_NAME { return "" }
+    let lower = code_import.text.ascii_lower(name)
+    defer std.text.zeroize(mut lower)
+    // A few letters may well be in both.
+    if secret.len() >= 8 && secret.len() <= MAX_NAME {
+        let s = std.text.ascii_lower_str(secret)
+        defer std.text.zeroize(mut s)
+        if lower.contains(s) { return "" }
+    }
+    if lower.contains("secret=") || lower.contains("secret%3d") { return "" }
+    name.to_owned()
+}
+
+/// "Issuer:account", or the account alone.
+fn label(name: str) -> (str, str) {
+    let colon = code_import.text.find_byte(name, ':')
+    if colon == name.len() { return ("", name.clone()) }
+    (name[..colon].clone(), name[colon + 1..].clone())
+}
+
+/// A base32 secret in the one form a code is stored in: upper case, with no
+/// white space and no padding. `.None` unless it is whole: a length no base32
+/// has, or bits left over in the last letter, means that letters are missing
+/// or wrong.
+fn whole_secret(text: str) -> Option<str> {
+    let out = std.text.with_capacity(if text.len() < MAX_SECRET { text.len() } else { MAX_SECRET })
+    if !push_secret(text, mut out) {
+        std.text.zeroize(mut out)
+        return .None
+    }
+    .Some(out)
+}
+
+/// `text`'s letters onto `out`; whether they are whole.
+fn push_secret(text: str, mut out: str) -> bool {
+    let padded = false
+    let last: u8 = 0
+    let at: u64 = 0
+    while at < text.len() {
+        let d = std.text.decode_char(text, at)
+        at = at + d.len
+        if std.text.is_whitespace(d.c) { continue }
+        if d.c == '=' {
+            padded = true
+            continue
+        }
+        if d.c > 127 { return false }
+        let c = std.text.ascii_upper(d.c.to_u8())
+        if c >= 'A' && c <= 'Z' {
+            last = c - 'A'
+        } else if c >= '2' && c <= '7' {
+            last = c - '2' + 26
+        } else {
+            return false
+        }
+        if padded || out.len() == MAX_SECRET { return false }
+        out.push_byte(c & 127)
+    }
+    // Which of the last letter's bits are past the last byte.
+    let spare: u8 = match out.len() % 8 {
+        0 => 0,
+        2 => 3,
+        4 => 15,
+        5 => 1,
+        7 => 7,
+        _ => { return false },
+    }
+    !out.is_empty() && last & spare == 0
+}
+
+fn encode_base32(data: [u8]) -> str {
+    let letters: [u8] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+    // Room for all of it, so that it never moves and leaves a copy behind.
+    let out = std.text.with_capacity((data.len() * 8 + 4) / 5)
+    let bits: u32 = 0
+    let held: u32 = 0
+    for b in data {
+        // At most 4 bits are left over from the byte before.
+        bits = (bits << 8) | b.to_u32()
+        held = held + 8
+        while held >= 5 {
+            held = held - 5
+            out.push_byte(letters[((bits >> held) & 31).to_u64()] & 127)
+        }
+        bits = bits & ((1u32 << held) - 1)
+    }
+    if held > 0 { out.push_byte(letters[((bits << (5 - held)) & 31).to_u64()] & 127) }
+    out
 }
 
 // ---------------------------------------------------------------------------
 // Google Authenticator: otpauth-migration://offline?data=...
 
-/// Read one Google Authenticator transfer code
-/// (`otpauth-migration://offline?data=...`).
-pub fn parse_migration(link: str) -> Codes fails { Error } {
-    let uri = code_import.text.trim(link)
-    if !is_link(uri, "otpauth-migration://") { fail .NotCodeExport }
-    let query = code_import.text.after(uri, code_import.text.find_byte(uri, '?'))
-    let .Some(data) = code_import.text.param(query, "data=") else { fail .NotCodeExport }
-    let .Some(bytes) = base64_decode(std.text.replace_ascii_byte(percent_decode(data), ' ', '+')) else {
-        fail .NotCodeExport
-    }
-    decode_payload(bytes)?
-}
+const MIGRATION: str = "otpauth-migration://"
+const LINK: str = "otpauth://"
 
 /// Whether `s` starts with `prefix` (lower case), in any case.
 fn is_link(s: str, prefix: str) -> bool {
-    let b: [u8] = s
-    b.len() >= prefix.len() && {
-        for i in 0..prefix.len() {
-            if std.text.ascii_lower(b[i]) != prefix.byte(i) { return false }
-        }
-        true
+    if s.len() < prefix.len() { return false }
+    for i in 0..prefix.len() {
+        if std.text.ascii_lower(s.byte(i)) != prefix.byte(i) { return false }
     }
+    true
+}
+
+/// Read one Google Authenticator transfer code
+/// (`otpauth-migration://offline?data=...`). A code in it that does not read
+/// is skipped; a link that is itself damaged is refused whole.
+pub fn parse_migration(link: str) -> Codes fails { Error } {
+    let out = Codes {}
+    errdefer out.zeroize()
+    read_migration(code_import.text.trim(link), mut out)?
+    out.missing_parts = out.batch_size - 1
+    out.drop_repeats()
+    out
+}
+
+/// The link's codes onto `out`, which takes its place in its export too.
+fn read_migration(uri: view str, mut out: Codes) fails { Error } {
+    if uri.len() > MAX_EXPORT || !is_link(uri, MIGRATION) { fail .NotCodeExport }
+    let query = code_import.text.after(uri, code_import.text.find_byte(uri, '?'))
+    let found: Option<view str> = .None
+    let at: u64 = 0
+    while code_import.text.next_part(query, mut at, '&') is .Some(p) {
+        if p.starts_with("data=") {
+            if found.is_some() { fail .NotCodeExport }
+            found = .Some(p["data=".len()..])
+        }
+    }
+    let .Some(data) = found else { fail .NotCodeExport }
+    let text = percent_decode(data)
+    defer std.text.zeroize(mut text)
+    let bytes: Vec<u8> = Vec.with_capacity(text.len() / 4 * 3 + 3)
+    defer bytes.zeroize()
+    if !base64_decode(text, mut bytes) { fail .NotCodeExport }
+    decode_payload(bytes, mut out)?
 }
 
 /// MigrationPayload: repeated OtpParameters otp_parameters = 1; int32
 /// version = 2; batch_size = 3; batch_index = 4; batch_id = 5.
-fn decode_payload(bytes: [u8]) -> Codes fails { Error } {
-    let out = Codes {}
+fn decode_payload(bytes: [u8], mut out: Codes) fails { Error } {
+    let size: u64 = 0
+    let index: u64 = 0
+    let id: u64 = 0
     let at: u64 = 0
     while next_field(bytes, mut at)? is .Some(f) {
         match f.value {
-            .Bytes { from, to } => {
-                if f.number == 1 { decode_parameters(bytes[from..to], mut out)? }
-            },
-            .Varint(n) => {
-                if f.number == 3 { out.batch_size = n.to_u32() }
-                if f.number == 4 { out.batch_index = n.to_u32() }
-                if f.number == 5 { out.batch_id = n.to_u32() }
-            },
-            .Other => {},
+            .Bytes { from, to } if f.number == 1 => { decode_parameters(bytes[from..to], mut out)? },
+            .Varint(n) if f.number == 3 => { size = n },
+            .Varint(n) if f.number == 4 => { index = n },
+            .Varint(n) if f.number == 5 => { id = n },
+            _ => { if f.number <= 5 && f.number != 2 { fail .NotCodeExport } },
         }
     }
-    if out.batch_size == 0 { out.batch_size = 1 }
-    out
+    if size == 0 { size = 1 }
+    // A place outside the export: whether parts are missing would be a guess.
+    if size > 2147483647 || index >= size { fail .NotCodeExport }
+    out.batch_size = size.to_u32()
+    out.batch_index = index.to_u32()
+    // An int32, so its low 32 bits.
+    out.batch_id = (id & 4294967295).to_u32()
+}
+
+/// One OtpParameters of a payload. The payload around a damaged one is whole,
+/// so it is skipped by itself, under the names it has.
+fn decode_parameters(bytes: [u8], mut out: Codes) fails { Error } {
+    let p = Parameters { secret: bytes[0..0], name: bytes[0..0], issuer: bytes[0..0] }
+    let whole = (try p.read(bytes)).is_ok()
+    let (label_issuer, account) = label(std.text.from_utf8_lossy(p.name))
+    let given = std.text.from_utf8_lossy(p.issuer)
+    let secret = encode_base32(if p.secret.len() > MAX_SECRET { p.secret[..MAX_SECRET] } else { p.secret })
+    let said = Said {
+        kind: if !whole {
+            .Other
+        } else if p.kind == 1 || (p.kind == 0 && p.counter != 0) {
+            // Unspecified (0) is what older exports wrote for a time-based
+            // code, which has no counter.
+            .Text("hotp")
+        } else if p.kind == 0 || p.kind == 2 {
+            .Absent
+        } else {
+            .Text("other")
+        },
+        secret,
+        issuer: if code_import.text.trim(given).is_empty() { label_issuer } else { given },
+        account,
+        algorithm: match p.algorithm {
+            0 | 1 => .Absent,
+            2 => .Text("SHA256"),
+            3 => .Text("SHA512"),
+            _ => .Other,
+        },
+        digits: match p.digits {
+            0 | 1 => .Absent,
+            2 => .Number(8),
+            _ => .Other,
+        },
+        period: .Absent,
+    }
+    defer said.zeroize()
+    said.read(mut out)?
 }
 
 /// OtpParameters: bytes secret = 1; string name = 2; string issuer = 3;
 /// Algorithm algorithm = 4 (1 SHA1, 2 SHA256, 3 SHA512, 4 MD5);
 /// DigitCount digits = 5 (1 six, 2 eight); OtpType type = 6 (1 HOTP,
-/// 2 TOTP); int64 counter = 7.
-fn decode_parameters(bytes: [u8], mut out: Codes) fails { Error } {
-    let secret: [u8] = bytes[0..0]
-    let name = ""
-    let issuer_field = ""
-    let algorithm: u64 = 0
-    let digits: u64 = 0
-    let kind: u64 = 0
+/// 2 TOTP); int64 counter = 7. An enum's 0 is "unspecified": the usual one.
+struct Parameters {
+    secret: [u8]
+    name: [u8]
+    issuer: [u8]
+    algorithm: u64 = 0
+    digits: u64 = 0
+    kind: u64 = 0
+    counter: u64 = 0
+}
+
+fn Parameters.read(mut p: Parameters, bytes: [u8]) fails { Error } {
     let at: u64 = 0
     while next_field(bytes, mut at)? is .Some(f) {
         match f.value {
-            .Bytes { from, to } => {
-                if f.number == 1 { secret = bytes[from..to] }
-                if f.number == 2 { name = std.text.from_utf8_lossy(bytes[from..to]) }
-                if f.number == 3 { issuer_field = std.text.from_utf8_lossy(bytes[from..to]) }
-            },
-            .Varint(n) => {
-                if f.number == 4 { algorithm = n }
-                if f.number == 5 { digits = n }
-                if f.number == 6 { kind = n }
-            },
-            .Other => {},
+            .Bytes { from, to } if f.number == 1 => { p.secret = bytes[from..to] },
+            .Bytes { from, to } if f.number == 2 => { p.name = bytes[from..to] },
+            .Bytes { from, to } if f.number == 3 => { p.issuer = bytes[from..to] },
+            .Varint(n) if f.number == 4 => { p.algorithm = n },
+            .Varint(n) if f.number == 5 => { p.digits = n },
+            .Varint(n) if f.number == 6 => { p.kind = n },
+            .Varint(n) if f.number == 7 => { p.counter = n },
+            // Passed over, it would count as not there.
+            _ => { if f.number <= 7 { fail .NotCodeExport } },
         }
     }
-    // The name is "Issuer:account" or the account alone.
-    let colon = code_import.text.find_byte(name, ':')
-    let named = colon < name.len()
-    let account = code_import.text.trim(if named { name[colon + 1..] } else { name[..] }).to_owned()
-    let issuer = code_import.text.trim(issuer_field).to_owned()
-    if issuer.is_empty() && named { issuer = code_import.text.trim(name[..colon]).to_owned() }
-    // Unspecified (0) is what older exports wrote for a time-based code.
-    if kind == 1 || algorithm > 3 || secret.is_empty() {
-        out.skip(issuer, account, if kind == 1 { .Counter } else { .Unreadable })
-        return
-    }
-    out.codes.push(Totp {
-        secret: encode_secret(secret),
-        issuer,
-        account,
-        digits: if digits == 2 { 8 } else { 6 },
-        algorithm: if algorithm == 2 { .Sha256 } else if algorithm == 3 { .Sha512 } else { .Sha1 },
-    })
 }
 
 @derive(Copy) enum Wire {
@@ -166,7 +507,8 @@ fn varint(d: [u8], mut at: u64) -> u64 fails { Error } {
         if at >= d.len() { fail .NotCodeExport }
         let b = d[at]
         at = at + 1
-        // The tenth byte's bits past the 64th fall off, as in the Rust.
+        // The tenth byte has room for one bit.
+        if shift == 63 && b > 1 { break }
         n = n | ((b & 0x7f).to_u64() << shift)
         if b & 0x80 == 0 { return n }
         shift = shift + 7
@@ -185,6 +527,8 @@ fn take(d: [u8], mut at: u64, n: u64) -> u64 fails { Error } {
 fn next_field(d: [u8], mut at: u64) -> Option<Field> fails { Error } {
     if at == d.len() { return .None }
     let key = varint(d, mut at)?
+    // Fields are numbered 1 to 2^29 - 1.
+    if key >> 3 == 0 || key > 4294967295 { fail .NotCodeExport }
     let wire = key & 7
     let value: Wire = if wire == 0 {
         .Varint(varint(d, mut at)?)
@@ -204,29 +548,36 @@ fn next_field(d: [u8], mut at: u64) -> Option<Field> fails { Error } {
     .Some(Field { number: key >> 3, value })
 }
 
-/// Standard or URL-safe base64, padding optional, whitespace ignored.
-fn base64_decode(s: [u8]) -> Option<Vec<u8>> {
-    let out: Vec<u8> = Vec.with_capacity(s.len() / 4 * 3 + 3)
+/// Standard or URL-safe base64 onto `out`, or false. Padding may be left out,
+/// but not be wrong, and nothing may follow it; white space is passed over,
+/// except for a space, which is a "+" that went through a form.
+fn base64_decode(s: [u8], mut out: Vec<u8>) -> bool {
     let acc: u32 = 0
     let bits: u32 = 0
+    let letters: u64 = 0
+    let pads: u64 = 0
     for c in s {
-        let v: u8 = if c >= 'A' && c <= 'Z' {
-            c - 'A'
+        let v: u8 = 0
+        if c >= 'A' && c <= 'Z' {
+            v = c - 'A'
         } else if c >= 'a' && c <= 'z' {
-            c - 'a' + 26
+            v = c - 'a' + 26
         } else if c >= '0' && c <= '9' {
-            c - '0' + 52
-        } else if c == '+' || c == '-' {
-            62
+            v = c - '0' + 52
+        } else if c == '+' || c == '-' || c == ' ' {
+            v = 62
         } else if c == '/' || c == '_' {
-            63
+            v = 63
         } else if c == '=' {
-            break
-        } else if c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == 12 {
+            pads = pads + 1
+            continue
+        } else if c == '\t' || c == '\n' || c == '\r' || c == 12 {
             continue
         } else {
-            return .None
+            return false
         }
+        if pads > 0 { return false }
+        letters = letters + 1
         acc = (acc << 6) | v.to_u32()
         bits = bits + 6
         if bits >= 8 {
@@ -235,7 +586,29 @@ fn base64_decode(s: [u8]) -> Option<Vec<u8>> {
             acc = acc & ((1u32 << bits) - 1)
         }
     }
-    if out.is_empty() { .None } else { .Some(out) }
+    let over = letters % 4
+    letters > 0 && over != 1 && acc == 0 && (pads == 0 || pads == (4 - over) % 4)
+}
+
+/// Percent-decoding (`%XX`). Leaves anything that is not a valid escape
+/// untouched.
+fn percent_decode(s: view str) -> str {
+    let bytes: [u8] = s
+    let out: Vec<u8> = Vec.with_capacity(bytes.len())
+    defer out.zeroize()
+    let i: u64 = 0
+    while i < bytes.len() {
+        if bytes[i] == '%' && i + 2 < bytes.len() {
+            if code_import.text.hex_byte(bytes[i + 1], bytes[i + 2]) is .Some(b) {
+                out.push(b)
+                i = i + 3
+                continue
+            }
+        }
+        out.push(bytes[i])
+        i = i + 1
+    }
+    std.text.from_utf8_lossy(out)
 }
 
 // ---------------------------------------------------------------------------
@@ -243,101 +616,91 @@ fn base64_decode(s: [u8]) -> Option<Vec<u8>> {
 
 /// Read an authenticator app's export: Aegis plain JSON, a 2FAS `.2fas`
 /// backup, or text with one `otpauth://` (or `otpauth-migration://`) link
-/// per line. Fails with `Error.EncryptedCodeExport` for an encrypted
-/// Aegis or 2FAS file and `Error.NotCodeExport` for anything else.
+/// per line. Fails with `Error.EncryptedCodeExport` for an encrypted Aegis,
+/// 2FAS or Ente Auth file, `Error.FileTooLarge` for one no app writes and
+/// `Error.NotCodeExport` for anything else.
 pub fn parse_export(data: [u8]) -> Codes fails { Error } {
+    if data.len() > MAX_EXPORT { fail .FileTooLarge }
     let whole = try { std.text.from_utf8_slice(data)? } catch { std.Malformed { .. } => fail .NotCodeExport }
+    // A copy of the file, not a view of it.
+    defer std.text.zeroize(mut whole)
     let from: u64 = 0
     while std.text.matches_at(whole, from, "\u{feff}") { from = from + 3 }
     let text = code_import.text.trim(whole[from..])
+    let out = Codes {}
+    errdefer out.zeroize()
     if text.starts_with("{") {
-        let .Some(doc) = code_import.json.parse(text) else { fail .NotCodeExport }
-        let json = doc.root()
-        if json.get("db").is_some() && json.get("header").is_some() { return parse_aegis(json)? }
-        if json.get("services").is_some() || json.get("servicesEncrypted").is_some() {
-            return parse_two_fas(json)?
-        }
-        fail .NotCodeExport
+        let plain: Vec<u8> = Vec.with_capacity(text.len())
+        defer plain.zeroize()
+        if code_import.json.plain(text, mut plain) > MAX_VALUES { fail .NotCodeExport }
+        let .Some(doc) = code_import.json.parse(plain) else { fail .NotCodeExport }
+        read_json(doc.root(), mut out)?
+    } else {
+        read_lines(text, mut out)?
     }
-    parse_uri_lines(text)?
+    out.drop_repeats()
+    out
 }
 
-fn str_of(v: Option<std.json.DocNode>, key: str) -> str {
+fn setting(v: Option<std.json.DocNode>, key: str) -> Setting {
+    let .Some(node) = v else { return .Absent }
+    let .Some(x) = node.get(key) else { return .Absent }
+    if x.is_null() { return .Absent }
+    if x.as_str() is .Some(s) {
+        defer std.text.zeroize(mut s)
+        return text_setting(s)
+    }
+    if x.is_number() && code_import.json.whole(x) is .Some(n) { return .Number(n) }
+    .Other
+}
+
+fn text_of(v: Option<std.json.DocNode>, key: str) -> str {
     let .Some(node) = v else { return "" }
     let .Some(x) = node.get(key) else { return "" }
     let .Some(s) = x.as_str() else { return "" }
+    defer std.text.zeroize(mut s)
     code_import.text.trim(s).to_owned()
 }
 
-fn num_of(v: Option<std.json.DocNode>, key: str) -> Option<u64> {
-    let .Some(node) = v else { return .None }
-    let x = node.get(key)?
-    if x.as_u64() is .Some(n) { return .Some(n) }
-    code_import.text.parse_uint(code_import.text.trim(x.as_str()?), 18446744073709551615)
+fn secret_of(v: Option<std.json.DocNode>) -> str { text_of(v, "secret") }
+
+/// Something other than null and blank text.
+fn has(v: std.json.DocNode, key: str) -> bool {
+    !(setting(.Some(v), key) is .Absent)
 }
 
-fn algorithm_of(name: str) -> Option<Algorithm> {
-    let n = std.text.ascii_upper_str(name).replace("-", "")
-    if n == "" || n == "SHA1" {
-        .Some(.Sha1)
-    } else if n == "SHA256" {
-        .Some(.Sha256)
-    } else if n == "SHA512" {
-        .Some(.Sha512)
-    } else {
-        .None
-    }
-}
-
-/// One time-based code from an export's fields, or why it is skipped.
-fn code_from(
-    kind: str,
-    secret: str,
-    issuer: str,
-    account: str,
-    algorithm: str,
-    digits: Option<u64>,
-    period: Option<u64>,
-    mut out: Codes,
-) {
-    let k = std.text.ascii_lower_str(kind)
-    if k == "hotp" { return out.skip(issuer, account, .Counter) }
-    if k != "" && k != "totp" { return out.skip(issuer, account, .OtherKind) }
-    let .Some(hash) = algorithm_of(algorithm) else { return out.skip(issuer, account, .Unreadable) }
-    let .Ok(t) = try Totp.from_secret(secret, issuer, account) else { return out.skip(issuer, account, .Unreadable) }
-    t.algorithm = hash
-    if digits is .Some(d) { t.digits = std.num.clamp(d, 6, 8).to_u8() }
-    if period is .Some(p) && p > 0 && p <= 4294967295 { t.period = p.to_u32() }
-    out.codes.push(t)
+fn read_json(json: std.json.DocNode, mut out: Codes) fails { Error } {
+    if json.get("db") is .Some(db) && json.get("header") is .Some(header) { return read_aegis(db, header, mut out)? }
+    if json.get("services").is_some() || json.get("servicesEncrypted").is_some() { return read_two_fas(json, mut out)? }
+    // Ente Auth's: {"version":1,"kdfParams":{..},"encryptedData":"..",..}
+    if has(json, "encryptedData") && has(json, "kdfParams") { fail .EncryptedCodeExport }
+    fail .NotCodeExport
 }
 
 /// Aegis's export: `{"version":1,"header":{"slots":..,"params":..},
 /// "db":{"version":..,"entries":[{"type":"totp","name":..,"issuer":..,
 /// "info":{"secret":..,"algo":..,"digits":..,"period":..}}]}}`. Encrypted,
 /// `header.slots` is a list and `db` a base64 string.
-fn parse_aegis(json: std.json.DocNode) -> Codes fails { Error } {
-    let .Some(db) = json.get("db") else { fail .NotCodeExport }
-    let .Some(header) = json.get("header") else { fail .NotCodeExport }
+fn read_aegis(db: std.json.DocNode, header: std.json.DocNode, mut out: Codes) fails { Error } {
     if db.is_str() { fail .EncryptedCodeExport }
     if header.get("slots") is .Some(slots) && slots.is_array() { fail .EncryptedCodeExport }
     let .Some(entries) = db.get("entries") else { fail .NotCodeExport }
     if !entries.is_array() { fail .NotCodeExport }
-    let out = Codes {}
     let it = entries.elems()
     while it.next(entries) is .Some(e) {
         let info = e.get("info")
-        code_from(
-            str_of(.Some(e), "type"),
-            str_of(info, "secret"),
-            str_of(.Some(e), "issuer"),
-            str_of(.Some(e), "name"),
-            str_of(info, "algo"),
-            num_of(info, "digits"),
-            num_of(info, "period"),
-            mut out,
-        )
+        let said = Said {
+            kind: setting(.Some(e), "type"),
+            secret: secret_of(info),
+            issuer: text_of(.Some(e), "issuer"),
+            account: text_of(.Some(e), "name"),
+            algorithm: setting(info, "algo"),
+            digits: setting(info, "digits"),
+            period: setting(info, "period"),
+        }
+        defer said.zeroize()
+        said.read(mut out)?
     }
-    out
 }
 
 /// 2FAS's `.2fas` backup: `{"services":[{"name":..,"secret":..,"otp":{
@@ -346,96 +709,152 @@ fn parse_aegis(json: std.json.DocNode) -> Codes fails { Error } {
 /// `tokenType` (every code is time-based) and `label` is "Issuer:Account".
 /// Encrypted, `services` is empty and the codes are in `servicesEncrypted`,
 /// with `reference` to check the password against.
-fn parse_two_fas(json: std.json.DocNode) -> Codes fails { Error } {
+fn read_two_fas(json: std.json.DocNode, mut out: Codes) fails { Error } {
     let services = json.get("services")
-    let count: u64 = if services is .Some(list) && list.is_array() { list.len() } else { 0 }
-    if count == 0 && (!str_of(.Some(json), "servicesEncrypted").is_empty() || !str_of(.Some(json), "reference").is_empty()) {
-        fail .EncryptedCodeExport
-    }
-    let out = Codes {}
-    let .Some(list) = services else { return out }
-    if count == 0 { return out }
+    let is_list = services is .Some(l) && l.is_array()
+    let empty = !is_list || (services is .Some(l) && l.len() == 0)
+    // Anything sealed is codes that are not in the list.
+    if has(json, "servicesEncrypted") || (empty && has(json, "reference")) { fail .EncryptedCodeExport }
+    // No list at all is not an export with no codes.
+    let .Some(list) = services else { fail .NotCodeExport }
+    if !is_list { fail .NotCodeExport }
     let it = list.elems()
     while it.next(list) is .Some(s) {
         let otp = s.get("otp")
-        let issuer = str_of(otp, "issuer")
-        if issuer.is_empty() { issuer = str_of(.Some(s), "name") }
-        let account = str_of(otp, "account")
+        let issuer = text_of(otp, "issuer")
+        if issuer.is_empty() { issuer = text_of(.Some(s), "name") }
+        let account = text_of(otp, "account")
         if account.is_empty() {
-            let label = str_of(otp, "label")
-            let colon = code_import.text.find_byte(label, ':')
-            account = if colon < label.len() { code_import.text.trim(label[colon + 1..]).to_owned() } else { label }
+            let (_, a) = label(text_of(otp, "label"))
+            account = a
         }
-        code_from(
-            str_of(otp, "tokenType"),
-            str_of(.Some(s), "secret"),
+        let said = Said {
+            kind: setting(otp, "tokenType"),
+            secret: secret_of(.Some(s)),
             issuer,
             account,
-            str_of(otp, "algorithm"),
-            num_of(otp, "digits"),
-            num_of(otp, "period"),
-            mut out,
-        )
+            algorithm: setting(otp, "algorithm"),
+            digits: setting(otp, "digits"),
+            period: setting(otp, "period"),
+        }
+        defer said.zeroize()
+        said.read(mut out)?
     }
-    out
 }
 
 /// One link per line: `otpauth://totp/..`, `otpauth://hotp/..` (skipped)
 /// or `otpauth-migration://..`. Blank lines and lines that are not links
-/// are ignored; a file with no link at all is not an export.
-fn parse_uri_lines(text: str) -> Codes fails { Error } {
-    let out = Codes {}
+/// are ignored; a file with no link at all is not an export. A link that is
+/// damaged is skipped, and the rest read.
+fn read_lines(text: view str, mut out: Codes) fails { Error } {
     let any = false
+    let parts: Vec<Part> = []
     let at: u64 = 0
-    while code_import.text.next_part(text, mut at, '\n') is .Some(part) {
+    while code_import.text.next_part(text, mut at, '\n') is .Some(raw) {
         // Trimmed, so the "\r" of a line ending goes too.
-        let line = code_import.text.trim(part)
-        if is_link(line, "otpauth-migration://") {
+        let line = code_import.text.trim(raw)
+        if is_link(line, MIGRATION) {
             any = true
-            let batch = parse_migration(line)?
-            for t in move batch.codes { out.codes.push(t) }
-            for s in move batch.skipped { out.skipped.push(s) }
-        } else if is_link(line, "otpauth://") {
+            read_part(line, mut parts, mut out)?
+        } else if is_link(line, LINK) {
             any = true
-            match try parse_otpauth(line) {
-                .Ok(t) => out.codes.push(t),
-                .Err(_) => {
-                    let (issuer, account) = label_of(line)
-                    let reason: SkipReason = if is_link(line, "otpauth://hotp/") {
-                        .Counter
-                    } else if is_link(line, "otpauth://totp/") {
-                        .Unreadable
-                    } else {
-                        .OtherKind
-                    }
-                    out.skipped.push(Skipped { issuer, account, reason })
-                },
-            }
+            read_link(line[LINK.len()..], mut out)?
         }
     }
     if !any { fail .NotCodeExport }
-    out
+    out.missing_parts = missing(mut parts)
 }
 
-/// Issuer and account from an otpauth link's label, for naming a skipped code.
-fn label_of(uri: str) -> (str, str) {
-    let scheme = std.bytes.find(uri, 0, uri.len(), "://")
-    let rest = if scheme < uri.len() { uri[scheme + 3..] } else { uri[uri.len()..] }
-    let raw = code_import.text.after(rest, code_import.text.find_byte(rest, '/'))
-    let label = percent_decode(raw[..code_import.text.find_byte(raw, '?')])
-    let query = code_import.text.after(uri, code_import.text.find_byte(uri, '?'))
-    let given = code_import.text.param(query, "issuer=")
-    let colon = code_import.text.find_byte(label, ':')
-    let named = colon < label.len()
-    let account = code_import.text.trim(if named { label[colon + 1..] } else { label[..] })
-    let issuer = if given is .Some(i) {
-        percent_decode(i)
-    } else if named {
-        code_import.text.trim(label[..colon]).to_owned()
-    } else {
-        ""
+/// Which part of which export a transfer code is.
+@derive(Copy, Eq, Ord) struct Part { id: u32, size: u32, index: u32 }
+
+/// A line of a file that is a transfer code.
+fn read_part(line: view str, mut parts: Vec<Part>, mut out: Codes) fails { Error } {
+    let part = Codes {}
+    defer part.zeroize()
+    if (try read_migration(line, mut part)).is_err() {
+        // It has no name of its own: the app's that made it.
+        out.skip("Google Authenticator", "", .Unreadable)?
+        return
     }
-    (issuer, account.to_owned())
+    parts.push(Part { id: part.batch_id, size: part.batch_size, index: part.batch_index })
+    for t in part.codes { out.add(t.clone())? }
+    for s in part.skipped { out.skip(s.issuer, s.account, s.reason)? }
+}
+
+/// How many parts the exports these are parts of lack.
+fn missing(mut parts: Vec<Part>) -> u32 {
+    parts.sort_unstable()
+    let n: u32 = 0
+    for i in 0..parts.len() {
+        let p = parts[i]
+        let new_export = i == 0 || parts[i - 1].id != p.id || parts[i - 1].size != p.size
+        // All of its parts, and then one less for each that is here.
+        if new_export { n = std.u32.saturating_add(n, p.size) }
+        if new_export || parts[i - 1].index != p.index { n = n - 1 }
+    }
+    n
+}
+
+/// A link (after its `otpauth://`) by the Key URI format:
+/// `TYPE/LABEL?secret=..&issuer=..&digits=..&period=..&algorithm=..`, with
+/// the type in any case. The LABEL is `Issuer:Account` or just `Account`; an
+/// `issuer=` parameter wins over the label's. A setting given twice does not
+/// read: another app may take the other one.
+fn read_link(link: view str, mut out: Codes) fails { Error } {
+    let mark = code_import.text.find_byte(link, '?')
+    let path = link[..mark]
+    let query = code_import.text.after(link, mark)
+    let slash = code_import.text.find_byte(path, '/')
+    // With no parameters, a secret could be anywhere in the rest.
+    let name = if query.is_empty() { "" } else { percent_decode(code_import.text.after(path, slash)) }
+    defer std.text.zeroize(mut name)
+    let (label_issuer, account) = label(name)
+
+    let said = Said {
+        kind: .Text(path[..slash].clone()),
+        secret: "",
+        issuer: "",
+        account,
+        algorithm: .Absent,
+        digits: .Absent,
+        period: .Absent,
+    }
+    defer said.zeroize()
+    // Which settings have been given.
+    let given: Vec<str> = []
+    let at: u64 = 0
+    while code_import.text.next_part(query, mut at, '&') is .Some(pair) {
+        let eq = code_import.text.find_byte(pair, '=')
+        let key = code_import.text.ascii_lower(pair[..eq])
+        let is_setting = key == "secret" || key == "algorithm" || key == "digits" || key == "period" || key == "encoder"
+        if !is_setting && key != "issuer" { continue }
+        let value = percent_decode(code_import.text.after(pair, eq))
+        defer std.text.zeroize(mut value)
+        if !is_setting {
+            std.text.zeroize(mut said.issuer)
+            said.issuer = value.clone()
+            continue
+        }
+        if key == "secret" {
+            std.text.zeroize(mut said.secret)
+            if !given.contains(key) { said.secret = code_import.text.trim(value).to_owned() }
+            given.push(key)
+            continue
+        }
+        let x = if given.contains(key) { Setting.Other } else { text_setting(value) }
+        match key {
+            "algorithm" => { said.algorithm = x },
+            "digits" => { said.digits = x },
+            "period" => { said.period = x },
+            // `encoder=steam` (KeePassXC and others): the letters Steam
+            // shows, from a link that otherwise says "totp".
+            _ => { if !(x is .Absent) { said.kind = .Text("other") } },
+        }
+        given.push(key)
+    }
+    if code_import.text.trim(said.issuer).is_empty() { said.issuer = label_issuer }
+    said.read(mut out)?
 }
 
 // ---------------------------------------------------------------------------
@@ -475,30 +894,67 @@ fn squash(s: str) -> str {
     out
 }
 
-/// How well a login's site fits a code's issuer: 2 the same site, 1 the
-/// site's name (bank.com for "Bank"), 0 not at all. `host_root` is
-/// `quick::normalize_host` of the host, from the caller.
-fn site_fit(host: str, host_root: Option<str>, site: Option<str>, name: str) -> u8 {
-    let .Some(root) = host_root else { return 0 }
-    if site is .Some(s) && s == root { return 2 }
-    if name.is_empty() { return 0 }
-    // The site's name ("bank" of bank.co.uk), any label in front of it
-    // ("aws" of aws.amazon.com), or the whole root squashed ("bankcouk").
-    let label = root[..code_import.text.find_byte(root, '.')]
-    if !label.is_empty() && squash(label) == name { return 1 }
-    let whole = code_import.text.ascii_lower(code_import.text.trim(host))
-    if whole.ends_with(root) {
-        let front: view str = whole[..whole.len() - root.len()]
-        let at: u64 = 0
-        while code_import.text.next_part(front, mut at, '.') is .Some(l) {
-            if !l.is_empty() && squash(l) == name { return 1 }
-        }
-    }
-    if squash(root) == name { 1 } else { 0 }
+/// A login's site, worked out once for all the codes.
+struct Site {
+    /// The registrable domain; `.None` fits no code.
+    root: Option<str>
+    /// The names it goes by, squashed: the site's own ("bank" of
+    /// bank.co.uk), any label in front of it ("aws" of aws.amazon.com), and
+    /// the whole root ("bankcouk").
+    names: Vec<str> = []
 }
 
-fn same_secret(a: Totp, b: Totp) -> bool {
-    clean_secret(a.secret) == clean_secret(b.secret)
+/// `host_root` is `quick::normalize_host` of the host, from the caller.
+fn Site.of(host: str, host_root: Option<str>) -> Site {
+    let .Some(root) = host_root else { return Site { root: .None } }
+    let site = Site { root: .Some(root.clone()) }
+    site.name(root[..code_import.text.find_byte(root, '.')])
+    site.name(root[..])
+    let whole = code_import.text.ascii_lower(code_import.text.trim(host))
+    let end = whole.len()
+    while end > 0 && whole.byte(end - 1) == '.' { end = end - 1 }
+    if end >= root.len() && std.text.matches_at(whole, end - root.len(), root) {
+        let front: view str = whole[..end - root.len()]
+        let at: u64 = 0
+        while code_import.text.next_part(front, mut at, '.') is .Some(l) { site.name(l) }
+    }
+    site
+}
+
+fn Site.name(mut s: Site, l: view str) {
+    let n = squash(l)
+    if !n.is_empty() { s.names.push(n) }
+}
+
+/// How well it fits a code's issuer: 2 the same site, 1 the site's name
+/// (bank.com for "Bank"), 0 not at all.
+fn Site.fit(s: Site, site: Option<str>, name: str) -> u8 {
+    if site.is_some() && site == s.root { return 2 }
+    if s.names.contains(name) { 1 } else { 0 }
+}
+
+/// What the numbers a code gives depend on. A stored code's odd digits or
+/// period count as `Totp::code_at` takes them. `.None` for a device's piece of
+/// a code and for a fixed value, which are no code to compare with.
+fn makes(t: Totp) -> Option<Totp> {
+    if t.piece != 0 || t.fixed { return .None }
+    let secret = std.text.with_capacity(t.secret.len())
+    let at: u64 = 0
+    while at < t.secret.len() {
+        let d = std.text.decode_char(t.secret, at)
+        at = at + d.len
+        if std.text.is_whitespace(d.c) || d.c == '=' { continue }
+        if d.c < 128 { secret.push_byte(std.text.ascii_upper(d.c.to_u8()) & 127) } else { secret.push_scalar(d.c) }
+    }
+    if secret.is_empty() { return .None }
+    .Some(Totp {
+        secret,
+        issuer: "",
+        account: "",
+        digits: std.num.clamp(t.digits, 6, 8),
+        period: if t.period == 0 { DEFAULT_PERIOD } else { t.period },
+        algorithm: t.algorithm,
+    })
 }
 
 /// Where each of `codes` goes among the vault's `entries`:
@@ -515,31 +971,62 @@ fn same_secret(a: Totp, b: Totp) -> bool {
 /// `host_roots` and `issuer_roots`: `quick::normalize_host` of each entry's
 /// host and each code's issuer, `.None` where it fails.
 pub fn plan(entries: [Entry], host_roots: [Option<str>], codes: [Totp], issuer_roots: [Option<str>]) -> Vec<Placement> {
-    let logins: Vec<u64> = []
+    let logins: Vec<Login> = []
+    let there: Vec<There> = []
     for i in 0..entries.len() {
         let e = entries[i]
-        if !e.deleted && !e.file && !e.item && !e.host.is_empty() { logins.push(i) }
+        if e.deleted { continue }
+        if e.totp is .Some(t) && makes(t) is .Some(code) { there.push(There { entry: i, code }) }
+        if e.file || e.item || e.host.is_empty() { continue }
+        let username = code_import.text.lower(code_import.text.trim(e.username))
+        logins.push(Login { entry: i, site: Site.of(e.host, host_roots[i]), username })
     }
-    let taken: Vec<str> = []
+    // Sorted, for the first of each: a vault and an import may both be large.
+    let order: Vec<u64> = Vec.with_capacity(there.len())
+    for i in 0..there.len() { order.push(i) }
+    order.sort_unstable_by(|a, b| {
+        let x = by_code(there[a].code, there[b].code)
+        if x == .Equal { a.cmp(b) } else { x }
+    })
     let out: Vec<Placement> = Vec.with_capacity(codes.len())
-    for c in 0..codes.len() {
-        out.push(place(entries, host_roots, logins, codes[c], issuer_roots[c], mut taken))
-    }
+    for c in 0..codes.len() { out.push(place(entries, there, order, mut logins, codes[c], issuer_roots[c])) }
+    for t in mut there { std.text.zeroize(mut t.code.secret) }
     out
 }
 
+struct Login {
+    entry: u64
+    site: Site
+    username: str
+    /// One of the codes is on it now.
+    taken: bool = false
+}
+
+/// A code in the vault.
+struct There { entry: u64, code: Totp }
+
 /// One code of [[plan]] (the closure in the Rust).
-fn place(entries: [Entry], host_roots: [Option<str>], logins: [u64], code: Totp, issuer_root: Option<str>, mut taken: Vec<str>) -> Placement {
+fn place(entries: [Entry], there: [There], order: [u64], mut logins: Vec<Login>, code: Totp, issuer_root: Option<str>) -> Placement {
     // A code already in the vault, on any entry: done.
-    for e in entries {
-        if !e.deleted && e.totp is .Some(t) && same_secret(t, code) { return .AlreadyThere(e.id.clone()) }
+    if makes(code) is .Some(made) {
+        defer std.text.zeroize(mut made.secret)
+        let low: u64 = 0
+        let high = order.len()
+        while low < high {
+            let mid = low + (high - low) / 2
+            if by_code(there[order[mid]].code, made) == .Less { low = mid + 1 } else { high = mid }
+        }
+        if low < order.len() {
+            let t = there[order[low]]
+            if by_code(t.code, made) == .Equal { return .AlreadyThere(entries[t.entry].id.clone()) }
+        }
     }
     let (site, name) = issuer_keys(code.issuer, issuer_root)
     // The logins that fit, the same site before the site's name.
     let fits: Vec<u64> = []
     let by_name: Vec<u64> = []
-    for i in logins {
-        let fit = site_fit(entries[i].host, host_roots[i], site, name)
+    for i in 0..logins.len() {
+        let fit = logins[i].site.fit(site, name)
         if fit == 2 { fits.push(i) }
         if fit == 1 { by_name.push(i) }
     }
@@ -549,23 +1036,23 @@ fn place(entries: [Entry], host_roots: [Option<str>], logins: [u64], code: Totp,
     let by_account: Vec<u64> = []
     if !account.is_empty() {
         for i in fits {
-            if code_import.text.lower(code_import.text.trim(entries[i].username)) == account { by_account.push(i) }
+            if logins[i].username == account { by_account.push(i) }
         }
     }
     let chosen: Option<u64> = .None
     if by_account.len() == 1 {
         chosen = .Some(by_account[0])
-    } else if by_account.is_empty() && fits.len() == 1 {
-        if account.is_empty() || code_import.text.trim(entries[fits[0]].username).is_empty() { chosen = .Some(fits[0]) }
+    } else if by_account.is_empty() && fits.len() == 1 && (account.is_empty() || logins[fits[0]].username.is_empty()) {
+        chosen = .Some(fits[0])
     }
-    if chosen is .Some(i) {
-        let e = entries[i]
-        if e.totp.is_none() && !taken.contains(e.id) {
-            taken.push(e.id.clone())
+    if chosen is .Some(i) && !logins[i].taken {
+        let e = entries[logins[i].entry]
+        if e.totp.is_none() {
+            logins[i].taken = true
             return .Attach(e.id.clone())
         }
     }
     let ids: Vec<str> = Vec.with_capacity(fits.len())
-    for i in fits { ids.push(entries[i].id.clone()) }
+    for i in fits { ids.push(entries[logins[i].entry].id.clone()) }
     .Place(ids)
 }

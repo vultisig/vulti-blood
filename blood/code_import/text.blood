@@ -42,15 +42,6 @@ pub fn next_part(s: view str, mut at: u64, sep: u8) -> Option<view str> {
     .Some(s[from..end])
 }
 
-/// `split('&').find_map(|p| p.strip_prefix(prefix))`.
-pub fn param(query: view str, prefix: str) -> Option<view str> {
-    let at: u64 = 0
-    while next_part(query, mut at, '&') is .Some(p) {
-        if p.starts_with(prefix) { return .Some(p[prefix.len()..]) }
-    }
-    .None
-}
-
 /// `parse::<u8/u32/u64>().ok()`, `max` the type's largest value.
 pub fn parse_uint(s: str, max: u64) -> Option<u64> {
     let n = try { std.text.parse_u64(s)? } catch { std.Malformed { .. } | std.Overflow => return .None }
@@ -61,6 +52,7 @@ pub fn parse_uint(s: str, max: u64) -> Option<u64> {
 /// view as the argument of `ascii_lower_str` (`view_escapes`).
 pub fn ascii_lower(s: view str) -> str {
     let own = s.to_owned()
+    defer std.text.zeroize(mut own)
     std.text.ascii_lower_str(own)
 }
 
@@ -123,4 +115,21 @@ fn within(ranges: [u32], c: u32) -> bool {
         }
     }
     false
+}
+
+/// The byte two hex digits write.
+pub fn hex_byte(h: u8, l: u8) -> Option<u8> {
+    .Some((hex_val(h)? << 4) | hex_val(l)?)
+}
+
+fn hex_val(b: u8) -> Option<u8> {
+    if b >= '0' && b <= '9' {
+        .Some(b - '0')
+    } else if b >= 'a' && b <= 'f' {
+        .Some(b - 'a' + 10)
+    } else if b >= 'A' && b <= 'F' {
+        .Some(b - 'A' + 10)
+    } else {
+        .None
+    }
 }

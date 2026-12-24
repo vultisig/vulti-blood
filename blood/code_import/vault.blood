@@ -13,8 +13,8 @@ namespace code_import
     /// Whether the entry is a file, and whether it is a typed item.
     file: bool = false
     item: bool = false
-    /// A time-based one-time code attached to this entry. Only its secret,
-    /// issuer and account are read.
+    /// A time-based one-time code attached to this entry. Its `alone` is
+    /// not read.
     totp: Option<Totp> = .None
 }
 
@@ -25,11 +25,7 @@ pub fn Entry.from_json(n: std.json.DocNode) -> Option<Entry> {
     if n.get("deleted") is .Some(d) { deleted = d.as_bool()? }
     let totp: Option<Totp> = .None
     if n.get("totp") is .Some(t) && !t.is_null() {
-        totp = .Some(Totp {
-            secret: t.get("secret")?.as_str()?,
-            issuer: t.get("issuer")?.as_str()?,
-            account: t.get("account")?.as_str()?,
-        })
+        totp = .Some(stored_totp(t)?)
     }
     .Some(Entry {
         id: n.get("id")?.as_str()?,
@@ -39,6 +35,36 @@ pub fn Entry.from_json(n: std.json.DocNode) -> Option<Entry> {
         file: present(n, "file"),
         item: present(n, "item"),
         totp,
+    })
+}
+
+/// A code as serde wrote it.
+fn stored_totp(t: std.json.DocNode) -> Option<Totp> {
+    let algorithm: Algorithm = .Sha1
+    if t.get("algorithm") is .Some(a) {
+        match a.as_str()? {
+            "Sha1" => {},
+            "Sha256" => { algorithm = .Sha256 },
+            "Sha512" => { algorithm = .Sha512 },
+            _ => { return .None },
+        }
+    }
+    let piece: u64 = 0
+    if t.get("piece") is .Some(p) { piece = p.as_u64()? }
+    let fixed = false
+    if t.get("fixed") is .Some(f) { fixed = f.as_bool()? }
+    let digits = t.get("digits")?.as_u64()?
+    let period = t.get("period")?.as_u64()?
+    if digits > 255 || piece > 255 || period > 4294967295 { return .None }
+    .Some(Totp {
+        secret: t.get("secret")?.as_str()?,
+        issuer: t.get("issuer")?.as_str()?,
+        account: t.get("account")?.as_str()?,
+        digits: digits.to_u8(),
+        period: period.to_u32(),
+        algorithm,
+        piece: piece.to_u8(),
+        fixed,
     })
 }
 

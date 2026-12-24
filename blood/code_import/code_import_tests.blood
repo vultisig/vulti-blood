@@ -93,12 +93,20 @@ test "a transfer code whose plus signs became spaces still reads" {
     assert parse_migration(spaced)? == parse_migration(GOOGLE_2_OF_2)?
 }
 
-test "base64 reads both alphabets with or without padding" {
-    assert base64_decode("aGk=") == .Some(std.bytes.of_str("hi"))
-    assert base64_decode("aGk") == .Some(std.bytes.of_str("hi"))
-    assert base64_decode("-_8").is_some()
-    assert base64_decode("-_8") == base64_decode("+/8=")
-    assert base64_decode("a*b").is_none()
+fn unbase64(s: str) -> Option<Vec<u8>> {
+    let out: Vec<u8> = []
+    if base64_decode(s, mut out) { .Some(out) } else { .None }
+}
+
+test "base64 reads both alphabets, and nothing damaged" {
+    assert unbase64("aGk=") == .Some(std.bytes.of_str("hi"))
+    assert unbase64("aGk") == .Some(std.bytes.of_str("hi"))
+    assert unbase64("-_8").is_some()
+    assert unbase64("-_8") == unbase64("+/8=")
+    // Not the alphabet, no whole byte, a bit too many, and padding that is
+    // wrong or has more behind it.
+    let bad: [str; 9] = ["a*b", "", "a", "aGkaa", "aGl", "aGk==", "aGk=a", "aGka=", "=aGk"]
+    for b in bad { assert unbase64(b).is_none() }
 }
 
 test "percent decoding keeps a stray percent" {
@@ -109,9 +117,12 @@ test "percent decoding keeps a stray percent" {
 
 test "varints" {
     let at: u64 = 0
-    let top: [u8; 10] = [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f]
-    // The tenth byte's bits past the 64th fall off.
+    let top: [u8; 10] = [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 1]
     assert varint(top, mut at)? == 18446744073709551615 && at == 10
+    // A bit past the 64th, an eleventh byte, and an end in the middle.
+    let past: [u8; 10] = [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 2]
+    at = 0
+    assert (try varint(past, mut at)).is_err()
     let long: [u8; 11] = [0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0]
     at = 0
     assert (try varint(long, mut at)).is_err()
@@ -119,7 +130,56 @@ test "varints" {
     assert (try varint(long[..3], mut at)).is_err()
     // A length past the end, and one that would overflow a sum with `at`.
     let huge: [u8; 11] = [0x0a, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01]
-    assert (try decode_payload(huge)).is_err()
+    let out = Codes {}
+    assert (try decode_payload(huge, mut out)).is_err()
+}
+
+/// Why the one code of a link with these parameters is skipped.
+fn link_skips(more: str) -> Option<SkipReason> fails { Error } {
+    let c = parse_export("otpauth://totp/Shop:bob?secret=GEZDGNBVGY3TQOJQ$more")?
+    if c.skipped.len() == 1 && c.codes.is_empty() { .Some(c.skipped[0].reason) } else { .None }
+}
+
+test "a code that would give wrong numbers is skipped" {
+    let unreadable: [str; 13] = [
+        "&digits=5", "&digits=10", "&digits=262", "&digits=x", "&period=0", "&period=-30", "&period=30.0",
+        "&period=4294967296", "&algorithm=MD5", "&algorithm=S-H-A-1", "&secret=GEZDGNBV", "&digits=6&digits=8", "A",
+    ]
+    for more in unreadable { assert link_skips(more)? == .Some(.Unreadable) }
+    assert link_skips("&encoder=steam")? == .Some(.OtherKind)
+    let usual: [str; 4] = ["", "&digits=&period=&algorithm=", "&algorithm=sha-1", "===="]
+    for more in usual { assert link_skips(more)? == .None }
+}
+
+test "a skipped code's names have no secret" {
+    let links: [str; 5] = [
+        "otpauth://totp/Shop:bob&secret=GEZDGNBVGY3TQOJQ",
+        "otpauth://totp/GEZDGNBVGY3TQOJQ",
+        "otpauth://totp/bob?issuer=Shop%26secret%3DGEZDGNBVGY3TQOJQ",
+        "otpauth://totp/bob?issuer=Shop%2526secret%253DGEZDGNBVGY3TQOJQ",
+        "otpauth://hotp/gezdgnbvgy3tqojq:bob?secret=GEZDGNBVGY3TQOJQ",
+    ]
+    for link in links {
+        let c = parse_export(link)?
+        assert c.skipped.len() == 1
+        let shown = std.text.ascii_upper_str("${c.skipped[0].issuer} ${c.skipped[0].account}")
+        assert !shown.contains("GEZDGNBV")
+    }
+}
+
+test "missing parts of a google export are counted" {
+    assert parse_export(GOOGLE_1_OF_2)?.missing_parts == 1
+    assert parse_export("$GOOGLE_1_OF_2$GOOGLE_2_OF_2$GOOGLE_1_OF_2")?.missing_parts == 0
+    // Damage costs the one line.
+    let c = parse_export("otpauth-migration://offline?data=AAAA\n$GOOGLE_2_OF_2")?
+    assert c.codes.len() == 1 && c.missing_parts == 1
+    assert c.skipped == [Skipped { issuer: "Google Authenticator", account: "", reason: .Unreadable }]
+}
+
+test "codes are wiped" {
+    let c = parse_export(OTPAUTH_LIST)?
+    c.zeroize()
+    assert c.codes.is_empty() && c.skipped.is_empty()
 }
 
 test "issuer with a dot is a site" {
@@ -130,6 +190,10 @@ test "issuer with a dot is a site" {
 }
 
 // --- where codes land -------------------------------------------------------
+
+fn a_code(secret: str, issuer: str, account: str) -> Totp {
+    Totp { secret: secret.clone(), issuer: issuer.clone(), account: account.clone() }
+}
 
 fn login(id: str, host: str, username: str) -> Entry {
     Entry { id: id.clone(), host: host.clone(), username: username.clone() }
@@ -142,7 +206,7 @@ test "codes find their logins" {
         login("bank", "www.bank.co.uk", "jo"),
         login("aws1", "aws.amazon.com", "a"),
         login("aws2", "signin.aws.amazon.com", "b"),
-        Entry { totp: .Some(Totp.from_secret("MFRGGZDFMZTWQ2LK", "Mail", "me")?), ..login("mail", "mail.example.com", "me") },
+        Entry { totp: .Some(a_code("MFRGGZDFMZTWQ2LK", "Mail", "me")), ..login("mail", "mail.example.com", "me") },
         login("solo", "solo.org", ""),
     ]
     let host_roots: Vec<Option<str>> = [
@@ -150,15 +214,15 @@ test "codes find their logins" {
         .Some("amazon.com"), .Some("example.com"), .Some("solo.org"),
     ]
     let codes = [
-        Totp.from_secret("JBSWY3DPEHPK3PXP", "GitHub", "OCTO@example.com")?, // name + account (any case)
-        Totp.from_secret("GEZDGNBVGY3TQOJQ", "bank.co.uk", "jo")?, // a site
-        Totp.from_secret("GEZDGNBVGY3TQOJR", "Amazon", "c")?, // two logins, neither c
-        Totp.from_secret("MFRGGZDFMZTWQ2LK", "Mail", "me")?, // already there
-        Totp.from_secret("MFRGGZDFMZTWQ2LL", "Mail", "me")?, // the login has another code
-        Totp.from_secret("MFRGGZDFMZTWQ2LM", "Solo", "someone")?, // the only login has no username
-        Totp.from_secret("MFRGGZDFMZTWQ2LN", "Nowhere", "x")?, // no login: new
-        Totp.from_secret("MFRGGZDFMZTWQ2LO", "new.example.net", "x")?, // a site with no login
-        Totp.from_secret("MFRGGZDFMZTWQ2LP", "GitHub", "octo@example.com")?, // a second code for the same login
+        a_code("JBSWY3DPEHPK3PXP", "GitHub", "OCTO@example.com"), // name + account (any case)
+        a_code("GEZDGNBVGY3TQOJQ", "bank.co.uk", "jo"), // a site
+        a_code("GEZDGNBVGY3TQOJR", "Amazon", "c"), // two logins, neither c
+        a_code("MFRGGZDFMZTWQ2LK", "Mail", "me"), // already there
+        a_code("MFRGGZDFMZTWQ2LL", "Mail", "me"), // the login has another code
+        a_code("MFRGGZDFMZTWQ2LM", "Solo", "someone"), // the only login has no username
+        a_code("MFRGGZDFMZTWQ2LN", "Nowhere", "x"), // no login: new
+        a_code("MFRGGZDFMZTWQ2LO", "new.example.net", "x"), // a site with no login
+        a_code("MFRGGZDFMZTWQ2LP", "GitHub", "octo@example.com"), // a second code for the same login
     ]
     let issuer_roots: Vec<Option<str>> = [
         .Some("github"), .Some("bank.co.uk"), .Some("amazon"), .Some("mail"), .Some("mail"),
@@ -178,7 +242,7 @@ test "codes find their logins" {
 }
 
 test "deleted files and items are not logins" {
-    let codes = [Totp.from_secret("JBSWY3DPEHPK3PXP", "GitHub", "octo")?]
+    let codes = [a_code("JBSWY3DPEHPK3PXP", "GitHub", "octo")]
     let root: Vec<Option<str>> = [.Some("github.com")]
     let none: Vec<Option<str>> = [.None]
     let gone = [Entry { deleted: true, ..login("gone", "github.com", "octo") }]
@@ -187,4 +251,13 @@ test "deleted files and items are not logins" {
     assert plan(file, root, codes, none) == [Placement.NewLogin("")]
     let item = [Entry { item: true, ..login("item", "github.com", "octo") }]
     assert plan(item, root, codes, none) == [Placement.NewLogin("")]
+}
+
+test "the same secret with other settings is another code" {
+    let there = a_code("mfrg gzdf mztw q2lk=", "Mail", "me")
+    let entries = [Entry { totp: .Some(there), ..login("mail", "example.com", "me") }]
+    let root: Vec<Option<str>> = [.Some("example.com")]
+    let codes = [a_code("MFRGGZDFMZTWQ2LK", "Example", "me"), Totp { digits: 8, ..a_code("MFRGGZDFMZTWQ2LK", "Example", "me") }]
+    let none: Vec<Option<str>> = [.None, .None]
+    assert plan(entries, root, codes, none) == [Placement.AlreadyThere("mail"), Placement.Place(["mail"])]
 }

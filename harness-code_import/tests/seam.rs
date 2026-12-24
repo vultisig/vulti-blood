@@ -20,7 +20,8 @@ fn outcome(c: &Case, out: Option<&[u8]>) -> &'static str {
         (Case::Plan(..), Some(_)) => "placed",
         (_, Some([1])) => "NotCodeExport",
         (_, Some([2])) => "EncryptedCodeExport",
-        (_, Some(b)) if b[13..17] == [0; 4] => "read, no codes",
+        (_, Some([3])) => "FileTooLarge",
+        (_, Some(b)) if b[17..21] == [0; 4] => "read, no codes",
         _ => "read, with codes",
     }
 }

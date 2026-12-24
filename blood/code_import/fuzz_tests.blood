@@ -1,18 +1,23 @@
-// Fuzz targets: any input is read or refused, never a trap, and what is read
-// keeps the module's promises. `blood test -k fuzz --fuzz 150s` searches (on
-// the VM); "sweep" runs the same targets natively, so under `--asan` and
-// `--ubsan` too: `blood test --asan --seeds 5000 -k sweep`.
+// Any input is read or refused, never a trap, and what is read keeps the
+// module's promises: `blood test --release --seeds 5000 -k sweep`, and with
+// `--asan` or `--ubsan`. (Not `(seed: u64, mut t: std.Tape)` fuzz targets:
+// those run on the VM alone, which has no `zeroize`: "host effects require
+// native execution".)
 namespace code_import
 
 /// What every result holds, whatever the input.
 fn sound(r: Result<Codes, Error>) -> bool {
     match r {
-        .Err(e) => e == .NotCodeExport || e == .EncryptedCodeExport,
+        .Err(_) => true,
         .Ok(c) => {
-            if c.batch_size == 0 { return false }
+            if c.batch_index >= c.batch_size { return false }
             for t in c.codes {
                 if t.digits < 6 || t.digits > 8 || t.period == 0 || t.piece != 0 || t.alone || t.fixed { return false }
-                if (try decode_secret(t.secret)).is_err() { return false }
+                if whole_secret(t.secret) != .Some(t.secret.clone()) { return false }
+            }
+            for s in c.skipped {
+                let names = std.text.ascii_lower_str("${s.issuer} ${s.account}")
+                if names.contains("secret=") { return false }
             }
             true
         },
@@ -65,26 +70,29 @@ fn message(mut t: std.Tape, depth: u64) -> Vec<u8> {
 
 fn try_payload(mut t: std.Tape) -> bool {
     let m = if t.bool() { t.bytes(120) } else { message(mut t, 1) }
-    sound(try decode_payload(damaged(mut t, m)))
+    let out = Codes {}
+    let _ = try decode_payload(damaged(mut t, m), mut out)
+    sound(.Ok(out))
 }
 
 fn try_migration_link(mut t: std.Tape) -> bool {
-    let _ = base64_decode(t.bytes(40))
+    let _ = unbase64(t.utf8(40))
     let _ = percent_decode(t.utf8(40))
     let link = damaged(mut t, GOOGLE_1_OF_2)
     sound(try parse_migration(std.text.from_utf8_lossy(link)))
 }
 
-const WORDS: [str; 30] = [
+const WORDS: [str; 34] = [
     "db", "header", "slots", "entries", "info", "secret", "algo", "digits", "period", "type", "issuer", "name",
     "services", "otp", "account", "label", "tokenType", "algorithm", "servicesEncrypted", "reference",
     "GEZDGNBVGY3TQOJQ", "totp", "HOTP", "sha-256", "SHA512", "A:b", "8", " +7 ", "\\u00e9", "\\ud83d\\ude00",
+    "GEZD\\u003d", "MZ", "kdfParams", "encryptedData",
 ]
 
 fn value(mut t: std.Tape, mut out: std.bytes.Bytes, depth: u64) {
     let kind = if depth == 0 { t.pick(4) } else { t.pick(8) }
     if kind < 2 {
-        out.push_str("\"${WORDS[t.pick(30)]}\"")
+        out.push_str("\"${WORDS[t.pick(34)]}\"")
     } else if kind == 2 {
         out.push_str("${t.draw<u64>()}")
     } else if kind == 3 {
@@ -101,7 +109,7 @@ fn value(mut t: std.Tape, mut out: std.bytes.Bytes, depth: u64) {
         out.push_byte('{')
         for i in 0..t.pick(7) {
             if i > 0 { out.push_byte(',') }
-            out.push_str("\"${WORDS[t.pick(30)]}\":")
+            out.push_str("\"${WORDS[t.pick(34)]}\":")
             value(mut t, mut out, depth - 1)
         }
         out.push_byte('}')
@@ -135,11 +143,11 @@ fn try_export_text(mut t: std.Tape) -> bool {
         out.push_str(heads[t.pick(6)])
         out.push_str(t.utf8(10))
         for _ in 0..t.pick(6) {
-            let parts: [str; 12] = [
+            let parts: [str; 13] = [
                 "?", "&", ":", "%3a", "%E", "secret=GEZDGNBV", "secret=me%20zd", "issuer=", "digits=+8", "period=0",
-                "algorithm=sha256", "\r",
+                "algorithm=sha256", "\r", "encoder=steam",
             ]
-            out.push_str(parts[t.pick(12)])
+            out.push_str(parts[t.pick(13)])
         }
         out.push_byte('\n')
     }
@@ -175,12 +183,6 @@ fn try_plan(mut t: std.Tape) -> bool {
     }
     true
 }
-
-test "fuzz payload" (seed: u64, mut t: std.Tape) { assert try_payload(mut t) }
-test "fuzz migration link" (seed: u64, mut t: std.Tape) { assert try_migration_link(mut t) }
-test "fuzz export json" (seed: u64, mut t: std.Tape) { assert try_export_json(mut t) }
-test "fuzz export text" (seed: u64, mut t: std.Tape) { assert try_export_text(mut t) }
-test "fuzz plan" (seed: u64, mut t: std.Tape) { assert try_plan(mut t) }
 
 test "sweep" (seed: u64) {
     let t = std.tape.fresh(seed)

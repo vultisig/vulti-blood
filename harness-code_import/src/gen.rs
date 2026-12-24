@@ -99,7 +99,7 @@ fn message(r: &mut Rng, mut fields: Vec<Vec<u8>>) -> Vec<u8> {
         let at = r.below(fields.len() as u64) as usize;
         fields.remove(at);
     }
-    if r.chance(1, 6) {
+    if r.chance(1, 10) {
         let mut f = Vec::new();
         let wire = *r.pick(&[0u64, 1, 2, 5, 0, 1, 2, 5, 0, 1, 2, 5, 0, 1, 2, 5, 3, 4, 6, 7]);
         varint(&mut f, (r.below(9) << 3) | wire);
@@ -179,8 +179,11 @@ fn payload(r: &mut Rng) -> Vec<u8> {
         let m = message(r, f);
         top.push(bytes_field(r, 1, &m));
     }
-    for number in 2..=5 {
-        let n = self::number(r);
+    let size = r.below(4);
+    let index = r.below(size.max(1));
+    let id = self::number(r);
+    for (number, n) in [(2, 1), (3, size), (4, index), (5, id)] {
+        let n = if r.chance(1, 40) { self::number(r) } else { n };
         top.push(int_field(r, number, n));
     }
     message(r, top)
@@ -298,17 +301,18 @@ fn otpauth(r: &mut Rng) -> String {
         parts.push(format!("issuer={}", if r.chance(3, 4) { percent(r, &v) } else { v }));
     }
     if r.chance(1, 2) {
-        parts.push(format!("digits={}", num_text(r)));
+        parts.push(format!("digits={}", if r.chance(1, 2) { "8" } else { num_text(r) }));
     }
     if r.chance(1, 2) {
-        parts.push(format!("period={}", num_text(r)));
+        parts.push(format!("period={}", if r.chance(1, 2) { "60" } else { num_text(r) }));
     }
     if r.chance(1, 2) {
-        let a = *r.pick(&["SHA1", "sha256", "SHA512", "Sha-256", "MD5", ""]);
+        let a = *r.pick(&["SHA1", "sha256", "SHA512", "Sha-256", "SHA-1", "SHA2-56", "MD5", ""]);
         parts.push(format!("{}={a}", r.pick(&["algorithm", "ALGORITHM"])));
     }
     if r.chance(1, 8) {
-        parts.push((*r.pick(&["", "secret", "=x", "issuer=%", "issuer=%4", "SECRET=AAAA", "secret=%FF", "a=b=c"])).into());
+        parts.push((*r.pick(&["", "secret", "=x", "issuer=%", "issuer=%4", "SECRET=AAAA", "secret=%FF", "a=b=c", "encoder=steam", "Encoder=", "digits=8", "period=60", "algorithm=SHA1", "encoder=&encoder=",
+            "issuer=x%26Secret%3DAAAA"])).into());
     }
     if r.chance(1, 6) && parts.len() > 1 {
         parts.reverse();
@@ -335,6 +339,11 @@ fn lines(r: &mut Rng) -> String {
             }
             1 => s.push_str("not a link, ignored"),
             2 => {}
+            // A line of before again.
+            3 if !s.is_empty() => {
+                let l = s.lines().next_back().unwrap_or("").to_string();
+                s.push_str(&l);
+            }
             _ => s.push_str(&otpauth(r)),
         }
         s.push_str(*r.pick(&["\n", "\n", "\r\n", "\n\n", " \n", "\r", "\u{85}\n", "\u{2028}"]));
@@ -381,7 +390,9 @@ fn num_json(r: &mut Rng) -> String {
         ]))
         .into(),
         _ => (*r.pick(&[
-            "0", "7", "9", "-1", "-0", "6.0", "60.5", "1e2", "4294967295", "4294967296", "18446744073709551615",
+            "0", "7", "9", "-1", "-0", "6.0", "60.5", "1e2", "60.0", "6e1", "600e-1", "0.6e2", "59.99999999999999999999",
+            "60.00000000000000000001", "60.00000000000001", "6000000000000000000000e-20", "4294967295.0", "4294967295.5", "60e-0",
+            "0.00000000000000000000000000000006e33", "7e0", "7", "4294967295", "4294967296", "18446744073709551615",
             "18446744073709551616", "1e308", "1e-400", "0e999999999999", "null", "true", "[]", "{}",
         ]))
         .into(),
@@ -429,7 +440,10 @@ fn algo(r: &mut Rng) -> String {
 }
 
 fn kind(r: &mut Rng) -> String {
-    let k = *r.pick(&["totp", "totp", "totp", "TOTP", "", "hotp", "HOTP", "steam", " totp\u{A0}", "ＴＯＴＰ"]);
+    let k = *r.pick(&["totp", "totp", "totp", "TOTP", "", "hotp", "HOTP", "steam", "motp", " totp\u{A0}", "ＴＯＴＰ"]);
+    if r.chance(1, 20) {
+        return odd_value(r);
+    }
     quote(r, k)
 }
 
@@ -480,10 +494,10 @@ fn two_fas(r: &mut Rng) -> String {
     }
     let mut top = vec![("services", format!("[{}]", list.join(","))), ("schemaVersion", "4".into())];
     if r.chance(1, 5) {
-        top.push(("servicesEncrypted", (*r.pick(&["\"c2Vh:aXY=\"", "\"\"", "\" \\u00a0\"", "null"])).into()));
+        top.push(("servicesEncrypted", (*r.pick(&["\"c2Vh:aXY=\"", "\"\"", "\" \\u00a0\"", "null", "null", "null", "[]", "7"])).into()));
     }
     if r.chance(1, 5) {
-        top.push(("reference", (*r.pick(&["\"abc\"", "\"\"", "5"])).into()));
+        top.push(("reference", (*r.pick(&["\"abc\"", "\"\"", "null", "null", "5"])).into()));
     }
     object(r, top)
 }
@@ -536,9 +550,9 @@ fn totp(r: &mut Rng, few: bool) -> Totp {
         },
         issuer: (*r.pick(&ISSUERS)).into(),
         account: (*r.pick(&USERS)).into(),
-        digits: 6 + r.below(3) as u8,
-        period: 30,
-        algorithm: *r.pick(&[Algorithm::Sha1, Algorithm::Sha256, Algorithm::Sha512]),
+        digits: *r.pick(&[6, 6, 6, 6, 8, 5, 0, 9]),
+        period: *r.pick(&[30, 30, 30, 30, 0, 60]),
+        algorithm: *r.pick(&[Algorithm::Sha1, Algorithm::Sha1, Algorithm::Sha1, Algorithm::Sha256, Algorithm::Sha512]),
         piece: if r.chance(1, 10) { 3 } else { 0 },
         alone: r.chance(1, 10),
         fixed: r.chance(1, 10),
@@ -699,7 +713,36 @@ pub fn edges() -> Vec<(String, Case)> {
     link("empty parameters", b"\x0a\x00");
     link("version only", b"\x10\x01");
     link("type hotp", &one(b"\x30\x01"));
-    link("type 3 is time-based", &one(b"\x30\x03"));
+    link("type totp", &one(b"\x30\x02"));
+    link("type 3", &one(b"\x30\x03"));
+    link("type 2^32+2", &one(b"\x30\x82\x80\x80\x80\x10"));
+    link("no type, and a counter", &one(b"\x38\x05"));
+    link("type totp, and a counter", &one(b"\x30\x02\x38\x05"));
+    link("a counter that is no number", &one(b"\x3a\x01x"));
+    link("a digits field that is no number", &one(b"\x2a\x01\x02"));
+    link("a version that is no number is not read", b"\x12\x01x");
+    link("a batch size that is no number", b"\x1a\x01\x02");
+    link("a damaged code, and a whole one", &[&b"\x0a\x0a\x12\x03I:a\x0a\x09abc"[..], &one(b"\x12\x03J:b")].concat());
+    link("the same code twice", &[one(b"\x12\x03J:b"), one(b"\x12\x03J:b")].concat());
+    link("field 0", b"\x00\x00");
+    link("field number 2^29-1", b"\xf8\xff\xff\xff\x0f\x00");
+    link("field number 2^29", b"\x80\x80\x80\x80\x10\x00");
+    link("the tenth byte 1", b"\x10\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01");
+    link("the tenth byte 2", b"\x10\xff\xff\xff\xff\xff\xff\xff\xff\xff\x02");
+    link("batch size 2^31-1", b"\x18\xff\xff\xff\xff\x07");
+    link("batch size 2^31", b"\x18\x80\x80\x80\x80\x08");
+    for n in [640usize, 641, 2000] {
+        let mut m = vec![0x0a];
+        varint(&mut m, n as u64);
+        m.extend(vec![7; n]);
+        let mut p = vec![0x0a];
+        varint(&mut p, m.len() as u64);
+        p.extend(m);
+        link(&format!("a secret of {n} bytes"), &p);
+    }
+    for n in [5000usize, 5001] {
+        link(&format!("{n} codes"), &b"\x0a\x00".repeat(n));
+    }
     for a in 0..6u8 {
         link(&format!("algorithm {a}"), &one(&[0x20, a]));
         link(&format!("digits {a}"), &one(&[0x28, a]));
@@ -713,7 +756,7 @@ pub fn edges() -> Vec<(String, Case)> {
     link("name not UTF-8", &one(b"\x12\x04a\xff\xe2\x82"));
     link("a repeated secret: the last", &one(b"\x0a\x02hi"));
     link("a repeated secret: the last, empty", &one(b"\x0a\x00"));
-    link("secret as a varint is ignored", b"\x0a\x02\x08\x01");
+    link("secret as a varint", b"\x0a\x02\x08\x01");
     link("field 1 as a varint", b"\x08\x01");
     link("fixed64 and fixed32 skipped", &one(b"\x41\x01\x02\x03\x04\x05\x06\x07\x08\x45\x01\x02\x03\x04"));
     link("fixed64 cut", b"\x41\x01\x02\x03\x04\x05\x06\x07");
@@ -772,7 +815,9 @@ pub fn edges() -> Vec<(String, Case)> {
     out.push(("link not UTF-8".into(), Case::Migration(b"otpauth-migration://\xff".to_vec())));
     out.push(("file not UTF-8".into(), Case::Export(b"otpauth://totp/a?secret=AAAA\n\xff".to_vec())));
 
+    out.extend(plan_edges());
     let mut file = |name: String, s: String| out.push((name, Case::Export(s.into_bytes())));
+    hardened(&mut file);
     for v in [
         "6", "8", "99", "5", "0", "-0", "-1", "6.0", "8e0", "\"8\"", "\" +8 \"", "\"+\"", "\"-0\"", "\"\"", "null", "[]",
         "4294967295", "4294967296", "18446744073709551615", "18446744073709551616", "\"18446744073709551615\"",
@@ -889,6 +934,227 @@ pub fn edges() -> Vec<(String, Case)> {
         file(format!("file {i}"), s.to_string());
     }
     out
+}
+
+/// Files for what the import refuses, skips or leaves unsaid on purpose
+/// (blood/code_import/HARDENING.md).
+fn hardened(file: &mut dyn FnMut(String, String)) {
+    const KEY: &str = "GEZDGNBVGY3TQOJQ";
+    for more in [
+        "&digits=5", "&digits=9", "&digits=10", "&digits=262", "&digits=", "&period=", "&period=0", "&period=30.0",
+        "&period=-30", "&period=30s", "&period=4294967295", "&algorithm=", "&algorithm=SHA1", "&algorithm=SHA-1",
+        "&algorithm=sha-512", "&algorithm=MD5", "&algorithm=S-H-A-1", "&algorithm=SHA224", "&digits=6&digits=6",
+        "&period=30&PERIOD=30", "&algorithm=SHA1&algorithm=SHA1", "&secret=GEZDGNBVGY3TQOJQ", "&encoder=steam",
+        "&encoder=", "&encoder=&encoder=", "&issuer=A&issuer=B", "&issuer=A&issuer=", "=", "====", "=A", "A", "AA", "AE",
+        "AAA", "AAAA", "AAAQ", "AAAAA", "AAAAAA", "AAAAAAA", "0", "-", "%20", "#f",
+    ] {
+        file(format!("a link with {more}"), format!("otpauth://totp/Shop:bob?secret={KEY}{more}"));
+    }
+    for n in [1016usize, 1024, 1032] {
+        file(format!("a secret of {n} letters"), format!("otpauth://totp/x?secret={}", "A".repeat(n)));
+    }
+    for n in [1024usize, 1025] {
+        for digits in [6, 9] {
+            let name = "n".repeat(n);
+            file(format!("an account of {n} bytes, {digits} digits"), format!("otpauth://totp/{name}?secret={KEY}&digits={digits}"));
+            file(format!("an issuer of {n} bytes, {digits} digits"), format!("otpauth://totp/x?issuer={name}&secret={KEY}&digits={digits}"));
+        }
+    }
+    for s in [
+        "otpauth://totp/Shop:bob&secret=GEZDGNBVGY3TQOJQ",
+        "otpauth://totp/GEZDGNBVGY3TQOJQ",
+        "otpauth://totp/Shop:bob?",
+        "otpauth://totp/Shop:bob%3FSecret=GEZDGNBVGY3TQOJQ?digits=6",
+        "otpauth://totp/bob?issuer=Shop%26secret%3DGEZDGNBVGY3TQOJQ",
+        "otpauth://totp/bob?issuer=Shop%2526secret%253dGEZDGNBVGY3TQOJQ",
+        "otpauth://hotp/gezdgnbvgy3tqojq:bob?secret=GEZDGNBVGY3TQOJQ",
+        "otpauth://hotp/gezdgnb:bob?secret=GEZDGNB",
+        "otpauth://hotp/gezdgnbv:bob?secret=GEZDGNBV",
+        "otpauth://totp?secret=GEZDGNBVGY3TQOJQ",
+        "OTPAUTH://TOTP/A:B?SECRET=GEZDGNBVGY3TQOJQ",
+    ] {
+        file(format!("names of {s}"), s.into());
+    }
+    let one = format!("otpauth://totp/Shop:bob?secret={KEY}");
+    file("the same link twice".into(), format!("{one}\n{one}&issuer=Shop\n{one}&digits=8"));
+    let part = |size: u8, index: u8, id: u8| {
+        let b = base64(&mut Rng::new(7), &[0x18, size, 0x20, index, 0x28, id]);
+        format!("otpauth-migration://offline?data={}\n", b.replace('+', "%2B"))
+    };
+    for (name, parts) in [
+        ("1 of 3", vec![(3, 0, 1)]),
+        ("1 and 3 of 3", vec![(3, 2, 1), (3, 0, 1)]),
+        ("1 of 3, twice", vec![(3, 0, 1), (3, 0, 1)]),
+        ("all of 2", vec![(2, 1, 1), (2, 0, 1)]),
+        ("1 of 2 of each of two exports", vec![(2, 0, 1), (2, 0, 2)]),
+        ("one id, two sizes", vec![(2, 0, 1), (4, 0, 1)]),
+        ("4 of 3", vec![(3, 3, 1), (3, 0, 1)]),
+    ] {
+        file(format!("transfer codes {name}"), parts.into_iter().map(|(s, i, d)| part(s, i, d)).collect());
+    }
+    let json = |f: &str| f.replace('\'', "\"");
+    for f in [
+        "{'services':[],'servicesEncrypted':['x']}",
+        "{'services':[],'servicesEncrypted':0}",
+        "{'services':[],'reference':{'a':1}}",
+        "{'services':[{}],'reference':'x'}",
+        "{'services':null,'servicesEncrypted':'x'}",
+        "{'version':1,'kdfParams':{'memLimit':1},'encryptedData':'x','encryptionNonce':'x'}",
+        "{'version':1,'kdfParams':null,'encryptedData':'x'}",
+        "{'version':1,'encryptedData':'x'}",
+    ] {
+        file(format!("sealed or not: {f}"), json(f));
+    }
+    for v in [
+        "60", "60.0", "6e1", "600e-1", "60.5", "59.99999999999999999999", "60.00000000000000000001", "60.00000000000001",
+        "6000000000000000000000e-20", "0.00000000000000000000000000000006e33", "60000000000000000000e-18", "-60", "-60.0",
+        "4294967295.0", "4294967296.0", "4294967295.9999999999", "1e-320", "123456789012345678901e-400", "true", "[60]",
+        "\"60.0\"", "\" 60\"", "\"\\u0036\\u0030\"",
+    ] {
+        for (key, kind) in [("period", "totp"), ("digits", "totp"), ("algo", "totp"), ("period", "hotp")] {
+            file(
+                format!("aegis {kind} {key} {v}"),
+                format!("{{\"header\":{{}},\"db\":{{\"entries\":[{{\"type\":\"{kind}\",\"name\":\"a\",\"info\":{{\"secret\":\"{KEY}\",\"{key}\":{v}}}}}]}}}}"),
+            );
+        }
+        file(
+            format!("aegis type {v}"),
+            format!("{{\"header\":{{}},\"db\":{{\"entries\":[{{\"type\":{v},\"info\":{{\"secret\":\"{KEY}\"}}}}]}}}}"),
+        );
+    }
+    for s in [
+        "GEZDGNBV\\u003d", "GEZDGNBV\\u003D\\u003d", "\\u0047EZDGNBV", "GEZD\\nGNBV", "GEZD\\/GNBV", "GEZD\\u0022", "GEZD\\u005c",
+        "GEZD\\u0000", "GEZD\\u00a0GNBV", "GEZD\\u007f", "GEZD\\u0020GNBV", "GEZD\\\\u003d", "GEZD\\u003", "GEZD\\", "GEZD\\u00g0",
+    ] {
+        file(
+            format!("a secret written {s}"),
+            format!("{{\"services\":[{{\"secret\":\"{s}\",\"name\":\"\\u0041\\/\\u00e9\",\"otp\":{{}}}}]}}"),
+        );
+    }
+    file("an escape outside a string".into(), "{\"services\":[\\u0031]}".into());
+    // Past the limits, each by one.
+    let lines = |n: usize| (0..n).map(|i| format!("otpauth://totp/{i}?secret=GEZDGNBV\n")).collect::<String>();
+    file("5000 links".into(), lines(5000));
+    file("5001 links".into(), lines(5001));
+    file("the same link 5000 times".into(), "otpauth://totp/a?secret=GEZDGNBV\n".repeat(5000));
+    file("the same link 5001 times".into(), "otpauth://totp/a?secret=GEZDGNBV\n".repeat(5001));
+    file("repeats in an order of their own".into(), "cacbab".chars().map(|c| format!("otpauth://totp/{c}?secret=GEZDGNBV\n")).collect());
+}
+
+/// Vaults for what [`plan`] compares: names in any case, as Rust lower-cases
+/// them, and codes by all that their numbers depend on.
+fn plan_edges() -> Vec<(String, Case)> {
+    let login = |id: &str, host: &str, username: &str| Entry {
+        id: id.into(),
+        host: host.into(),
+        username: username.into(),
+        ..Entry::default()
+    };
+    let code = |issuer: &str, account: &str| Totp::from_secret("GEZDGNBVGY3TQOJQ", issuer, account).unwrap();
+    let mut out = Vec::new();
+    // Two logins on the site, so that only the username decides.
+    for (account, right, wrong) in [
+        ("ΟΔΟΣ", "οδος", "οδοσ"),
+        ("ΟΔΟΣ x", "οδος x", "οδοσ x"),
+        ("ΟΔΟΣx", "οδοσx", "οδοςx"),
+        ("ΟΔΟΣ.x", "οδοσ.x", "οδος.x"),
+        ("ΟΔΟΣ.", "οδος.", "οδοσ."),
+        ("Σ", "σ", "ς"),
+        ("1Σ", "1σ", "1ς"),
+        ("A\u{301}Σ", "a\u{301}ς", "a\u{301}σ"),
+        ("İ", "i\u{307}", "i"),
+        ("ẞ", "ß", "ss"),
+        ("\u{3000}JO\u{A0}", "jo", "j"),
+    ] {
+        for (first, second) in [(right, wrong), (wrong, right)] {
+            let entries = [login("1", "shop.com", first), login("2", "shop.com", second)];
+            out.push((format!("plan: {account} is {right}, not {wrong}"), plan_case(&entries, &[code("shop.com", account)])));
+        }
+    }
+    let there = |change: &dyn Fn(&mut Totp)| {
+        let mut t = code("", "");
+        t.secret = "gezd gnbv gy3t qojq==".into();
+        change(&mut t);
+        Entry { totp: Some(t), ..login("there", "shop.com", "jo") }
+    };
+    let changes: [(&str, &dyn Fn(&mut Totp)); 10] = [
+        ("the same", &|_| {}),
+        ("8 digits", &|t| t.digits = 8),
+        ("5 digits, which count as 6", &|t| t.digits = 5),
+        ("9 digits, which count as 8", &|t| t.digits = 9),
+        ("60 seconds", &|t| t.period = 60),
+        ("0 seconds, which count as 30", &|t| t.period = 0),
+        ("SHA-256", &|t| t.algorithm = Algorithm::Sha256),
+        ("a piece", &|t| t.piece = 1),
+        ("a fixed value", &|t| t.fixed = true),
+        ("no secret", &|t| t.secret = " =".into()),
+    ];
+    for (name, change) in changes {
+        let mut eight = code("Shop", "jo");
+        eight.digits = 8;
+        out.push((format!("plan: there with {name}"), plan_case(&[there(change)], &[code("Shop", "jo"), eight])));
+        let mut odd = code("Shop", "jo");
+        change(&mut odd);
+        out.push((format!("plan: a code with {name}"), plan_case(&[there(&|_| {})], &[odd])));
+    }
+    let hosts = ["aws.amazon.com.", "aws.amazon.com", ".amazon.com"];
+    let entries: Vec<Entry> = hosts.iter().map(|h| login(h, h, "jo")).collect();
+    out.push(("plan: a host with a dot at its end".into(), plan_case(&entries, &[code("AWS", "x")])));
+    out
+}
+
+/// Files made to cost memory or time: `at` bytes of each, or about.
+pub fn hostile(at: usize) -> Vec<(&'static str, Case)> {
+    let fill = |head: &str, piece: &str, tail: &str| {
+        let n = at.saturating_sub(head.len() + tail.len()) / piece.len();
+        Case::Export(format!("{head}{}{tail}", piece.repeat(n)).into_bytes())
+    };
+    let aegis = "{\"header\":{},\"db\":{\"entries\":[";
+    let of_payload = |piece: &[u8]| {
+        let p = piece.repeat(at / 4 * 3 / piece.len());
+        let b = base64(&mut Rng::new(7), &p).replace(['+', '-'], "A").replace(['/', '_'], "B");
+        Case::Migration(format!("otpauth-migration://offline?data={b}").into_bytes())
+    };
+    vec![
+        ("migration: empty codes", of_payload(b"\x0a\x00")),
+        ("migration: unknown fields", of_payload(b"\x48\x01")),
+        ("Aegis: empty objects", fill(aegis, "{},", "0]}}")),
+        ("Aegis: objects with a key", fill(aegis, "{\"\":0},", "0]}}")),
+        ("Aegis: one long secret", fill(&format!("{aegis}{{\"info\":{{\"secret\":\""), "A", "\"}}]}}")),
+        ("Aegis: one long secret, escaped", fill(&format!("{aegis}{{\"info\":{{\"secret\":\""), "\\u0041", "\"}}]}}")),
+        ("Aegis: one long number", fill(&format!("{aegis}{{\"info\":{{\"digits\":"), "9", "e-9}}]}}")),
+        ("Aegis: nesting", fill(aegis, "[", "")),
+        ("2FAS: a key again and again", fill("{\"services\":[{\"otp\":{", "\"digits\":6,", "\"x\":0}}]}")),
+        ("2FAS: one long name", fill("{\"services\":[{\"name\":\"", "secret=", "\",\"secret\":\"GEZDGNBV\",\"otp\":{\"digits\":9}}]}")),
+        ("links: empty ones", fill("", "otpauth://\n", "")),
+        ("links: empty transfer codes", fill("", "otpauth-migration://offline?data=GAI\n", "")),
+        ("links: one, all parameters", fill("otpauth://totp/a?", "period&", "")),
+        ("links: one, all escapes", fill("otpauth://totp/a?secret=", "%41", "")),
+        ("links: 5,000 long secrets, all but the same", {
+            let line = |i: usize| format!("otpauth://totp/{i}?secret={}\n", "A".repeat(1024));
+            Case::Export((0..(at / 1060).min(5000)).map(line).collect::<String>().into_bytes())
+        }),
+        ("links: one long secret, again and again", fill("", &format!("otpauth://totp/a?secret={}\n", "A".repeat(1024)), "")),
+        ("plan: 5,000 long codes, 5,000 logins with as many", {
+            let code = |i: usize, name: &str| {
+                let tail: String = (0..4).map(|k| (b'A' + (i >> (4 * k) & 15) as u8) as char).collect();
+                Totp::from_secret(&format!("{}{tail}AAAA", "A".repeat(1016)), "shop.com", name).unwrap()
+            };
+            let entries: Vec<Entry> = (0..5000)
+                .map(|i| Entry {
+                    id: i.to_string(),
+                    host: "shop.com".into(),
+                    username: i.to_string(),
+                    totp: Some(code(i, "")),
+                    ..Entry::default()
+                })
+                .collect();
+            let codes: Vec<Totp> = (0..5000).map(|i| code(i + 2500, "x")).collect();
+            plan_case(&entries, &codes)
+        }),
+        ("lines: blank", fill("x", "\n", "")),
+        ("lines: white space", fill("x", "\u{3000}", "x")),
+    ]
 }
 
 /// A big export of each format, and a big plan: the baseline's inputs.
