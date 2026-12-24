@@ -1,0 +1,16 @@
+[package]
+name = "vb-import-rust"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+# The importer under test: the tip of branch align-import.
+vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti", rev = "690cd38ba1074f0df8aea454373eb8171ede5f8d" }
+rand_core = "0.10"
+zeroize = "1"
+# The cases, their framing, and the Blood port.
+vb-password-import = { path = "../harness-password_import" }
+# Its odd addresses.
+vb-sites = { path = "../harness-sites" }
+vb-kit = { path = "../harness-kit" }
