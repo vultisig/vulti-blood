@@ -1,0 +1,50 @@
+[package]
+name = "vc-crypto"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "vulti_crypto"
+# rlib for the tests and a Rust host; cdylib for the harnesses and `blood
+# test`; staticlib for an app that has no other Rust in it.
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[features]
+# Randomness from a seed, a software device key and secrets from the caller's
+# bytes: for harnesses only (seam/crypto.h, "Test mode"). Never in a build
+# that ships; tests/release.rs checks that the default build has none of it.
+test-mode = []
+
+[dependencies]
+# THE PIN (PORTING.md).
+vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }
+# The crates vulti-core itself calls, at the versions of Vulti's Cargo.lock.
+p256 = { version = "=0.14.0", features = ["arithmetic", "ecdsa", "group-digest", "serde"] }
+chacha20poly1305 = "=0.10.1"
+hkdf = "=0.12.4"
+hmac = "=0.12.1"
+sha2 = "=0.10.9"
+hex = "=0.4.3"
+rand_core = "=0.10.1"
+getrandom = "=0.4.3"
+zeroize = "=1.9.2"
+
+[dev-dependencies]
+serde_json = "1"
+
+[[test]]
+name = "known_answers"
+required-features = ["test-mode"]
+
+[[test]]
+name = "misuse"
+required-features = ["test-mode"]
+
+[[test]]
+name = "threads"
+required-features = ["test-mode"]
+
+[[bin]]
+name = "overhead"
+required-features = ["test-mode"]

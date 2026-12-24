@@ -1,0 +1,12 @@
+Package {
+    name: "cryp"
+    version: "0.1.0"
+    // Imports of ../../seam/crypto.h. Not a library of its own: the modules
+    // have copies (scripts/sync-cryp.sh); its tests run here.
+    // In the one package of an app's modules (scripts/build-apple.sh) the list
+    // is "vb_*" and "vc_*", without the Link: the app links the Rust library.
+    ffi: Ffi {
+        symbols: ["vc_*"]
+        macos: Link { lib_dirs: ["crypto"], libs: ["vulti_crypto"] }
+    }
+}

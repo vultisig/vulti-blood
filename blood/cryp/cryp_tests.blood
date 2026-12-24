@@ -1,0 +1,84 @@
+// The wrappers: what each gives and refuses, and that none keeps a handle.
+// The functions themselves are tested in Rust (crypto-seam/tests). Run with
+//   BLOOD_TEST_VM=1 DYLD_LIBRARY_PATH=../../target/crypto blood test
+namespace cryp.tests
+
+extern service Live { fn live() -> i64 = "vc_live"; }
+
+fn feed(h: cryp.Hash) needs { cryp.Vc } fails { cryp.Error } {
+    h.update(b"a")?
+    h.update(b"")?
+    h.update(b"bc")?
+}
+
+fn in_parts() -> [u8; 32] needs { cryp.Vc } fails { cryp.Error } {
+    let h = cryp.Hash.new()?
+    match try feed(h) {
+        .Ok(_) => h.finish()?,
+        .Err(e) => {
+            h.release()
+            fail e
+        },
+    }
+}
+
+test "a hash whole and in parts" {
+    provide { cryp.Vc, Live } {
+        let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        assert cryp.hex(cryp.sha256(b"abc")?) == abc
+        assert cryp.hex(in_parts()?) == abc
+        let other = cryp.Hash.new()?
+        other.release()
+        assert Live.live() == 0
+    }
+}
+
+fn make(mut digits: std.bytes.Bytes) -> std.bytes.Bytes needs { cryp.Vc } fails { cryp.Error } {
+    let k = cryp.Key.random_file_key()?
+    defer k.release()
+    let sealed = std.bytes.Bytes.zeroed(5 + cryp.XCHACHA_OVERHEAD)
+    let _ = k.held().seal(b"aad", b"plain", mut sealed.slice_mut(0, 45))?
+    k.held().put_hex(mut digits.slice_mut(0, 64))?
+    sealed
+}
+
+test "a file's key seals and opens, there and back through its hex" {
+    provide { cryp.Vc, Live } {
+        let digits = std.bytes.Bytes.zeroed(64)
+        let sealed = make(mut digits)?
+        {
+            let again = cryp.Key.from_hex(digits)?
+            defer again.release()
+            let out = std.bytes.Bytes.zeroed(5)
+            assert again.held().open(b"aad", sealed, mut out.slice_mut(0, 5))? == 5
+            assert out.view_of() == b"plain"
+            assert (try again.held().open(b"other", sealed, mut out.slice_mut(0, 5))) == .Err(.Decrypt)
+            assert (try again.held().open(b"aad", sealed.view_of()[..39], mut out.slice_mut(0, 5))) == .Err(.Malformed)
+            assert (try again.held().open(b"aad", sealed, mut out.slice_mut(0, 4))) == .Err(.Seam { code: -102 })
+        }
+        let handle = cryp.Key.from_hex(digits)?.into_handle()
+        let gone = cryp.KeyRef.of(handle)
+        assert Live.live() == 1
+        assert cryp.Vc.release(handle) == 0
+        assert (try gone.hmac(b"")) == .Err(.Seam { code: -103 })
+        assert Live.live() == 0
+    }
+}
+
+test "what is refused has its error" {
+    provide { cryp.Vc } {
+        assert (try cryp.point(b"")) == .Err(.BadPoint)
+        assert (try cryp.ephemeral_of(b"short")) == .Err(.Malformed)
+        assert (try cryp.hash_to_point(b"", b"x")) == .Err(.Seam { code: -114 })
+        let none = cryp.DeviceKey.of(5)
+        let p = cryp.hash_to_point(b"suite", b"x")?
+        let refused = try { let z = none.ecdh(p)?; z.release(); false } catch { cryp.Error.Seam { code } => code == -103, _ => ? }
+        assert refused
+        let room = std.bytes.Bytes.zeroed(1048577)
+        let too_many = try { cryp.random(mut room.slice_mut(0, 1048577))?; false } catch { cryp.Error.Seam { code } => code == -101, _ => ? }
+        assert too_many
+        cryp.random(mut room.slice_mut(0, 32))?
+        assert cryp.seal(p, b"text", b"aad", mut room.slice_mut(0, 53))? == 53
+        assert cryp.ephemeral_of(room.view_of()[..53])? != p
+    }
+}

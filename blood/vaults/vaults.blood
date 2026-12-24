@@ -1,0 +1,231 @@
+// Blind vault slots: several vaults on one device, none of them listed.
+// vulti-core's vaults.rs, whose head says what they hide and what not.
+//
+// Everything a device keeps for one vault is one blob, stored under a tag.
+// The tag and the blob's key come from the device's hardware key and the
+// vault's name (`cryp.blind_slot`), so nobody without that key can ask
+// whether a name has a vault here. Slots are never synced.
+namespace vaults
+
+// A different suite tag from the quick tier's, so a vault name and a host can
+// never share a point even if they are the same string.
+const H2C_DST: str = "vulti/vault-slot/v1/P256_XMD:SHA-256_SSWU_RO_"
+const TAG_INFO: str = "vulti/vault-slot/tag/v1"
+const KEY_INFO: str = "vulti/vault-slot/key/v1"
+pub const BUCKET: u64 = 4096
+/// Longest vault name, in characters after normalisation.
+const MAX_NAME: u64 = 64
+/// The name offered when the first vault is created.
+pub const DEFAULT_NAME: str = "main"
+const QR_SEPARATOR: u8 = '.'
+/// Longest route a QR carries, in bytes.
+const MAX_QR_ROUTE: u64 = 600
+const DECOY_INPUT: [u8] = b"\x00decoy"
+/// Most buckets a decoy has.
+const MOST_BUCKETS: u64 = 32
+/// The longest decoy there is.
+pub const MAX_DECOY: u64 = MOST_BUCKETS * BUCKET + vaults.cryp.XCHACHA_OVERHEAD
+
+/// Reduces a typed vault name to the string that is hashed: trimmed, in lower
+/// case, runs of white space one space. Control characters are refused.
+/// `" My  Vault "` and `"my vault"` are the same vault.
+pub fn normalize_vault_name(name: str) -> str fails { vaults.cryp.Error } {
+    let n = vaults.text.lowercase(vaults.text.one_spaced(name))
+    let chars: u64 = 0
+    let at: u64 = 0
+    while at < n.len() {
+        let d = std.text.decode_char(n, at)
+        if vaults.text.is_control(d.c) { fail vaults.cryp.Error.BadVaultName }
+        chars += 1
+        at += d.len
+    }
+    if chars == 0 || chars > MAX_NAME { fail vaults.cryp.Error.BadVaultName }
+    n
+}
+
+/// The handle to one vault's storage on this device: where the blob is stored
+/// (64 lowercase hex digits, which say nothing about the name without the
+/// device key) and the blob's key, which Rust holds. Keep it only while that
+/// vault is being set up or is unlocked.
+pub linear struct VaultSlot {
+    tag: str
+    key: vaults.cryp.Key
+}
+
+/// The tag, and the key for whoever keeps the slot to release.
+pub fn VaultSlot.into_parts(move s: VaultSlot) -> (str, vaults.cryp.Key) {
+    let VaultSlot { tag, key } = move s
+    (move tag, move key)
+}
+
+/// One hardware-key operation (one user approval).
+pub fn VaultSlot.derive(device: vaults.cryp.DeviceKey, name: str) -> VaultSlot needs { vaults.cryp.Vc } fails { vaults.cryp.Error } {
+    derive_input(device, normalize_vault_name(name)?)?
+}
+
+/// The slot of this device's decoy vault: the one that opens when the typed
+/// name has no vault. It is not found by any name (a normalised name never
+/// contains a control character), but by every wrong one. One hardware-key
+/// operation, like `derive`.
+pub fn VaultSlot.derive_decoy(device: vaults.cryp.DeviceKey) -> VaultSlot needs { vaults.cryp.Vc } fails { vaults.cryp.Error } {
+    derive_input(device, DECOY_INPUT)?
+}
+
+fn derive_input(device: vaults.cryp.DeviceKey, input: [u8]) -> VaultSlot needs { vaults.cryp.Vc } fails { vaults.cryp.Error } {
+    let (tag, key) = vaults.cryp.blind_slot(device, input, H2C_DST, TAG_INFO, KEY_INFO)?
+    VaultSlot { tag: move tag, key: move key }
+}
+
+/// The length of the blob for `n` bytes of a vault's state: 40 and a multiple
+/// of 4096.
+pub fn sealed_len(n: u64) -> u64 { (n + 4 + BUCKET - 1) / BUCKET * BUCKET + vaults.cryp.XCHACHA_OVERHEAD }
+
+/// Encrypts a vault's state under its slot's key and tag, into `out`
+/// (`sealed_len` bytes): how many.
+pub fn seal(key: vaults.cryp.KeyRef, tag: [u8], plain: [u8], mut out: [u8]) -> u64 needs { vaults.cryp.Vc } fails { vaults.cryp.Error } {
+    if plain.len() > 4294967295 { fail vaults.cryp.Error.Malformed }
+    let n = sealed_len(plain.len()) - vaults.cryp.XCHACHA_OVERHEAD
+    let padded = std.bytes.Bytes.with_capacity(n)
+    defer padded.zeroize()
+    padded.push_u32_be(plain.len().to_u32())
+    padded.push_bytes(plain)
+    padded.resize(n, 0)
+    key.seal(tag, padded, mut out)?
+}
+
+/// Decrypts a blob written by `seal` under the same name on the same device,
+/// into `out`, which the caller wipes: how many bytes.
+pub fn open(key: vaults.cryp.KeyRef, tag: [u8], sealed: [u8], mut out: [u8]) -> u64 needs { vaults.cryp.Vc } fails { vaults.cryp.Error } {
+    if sealed.len() < vaults.cryp.XCHACHA_OVERHEAD { fail vaults.cryp.Error.Malformed }
+    let room = sealed.len() - vaults.cryp.XCHACHA_OVERHEAD
+    let padded = std.bytes.Bytes.zeroed(room)
+    defer padded.zeroize()
+    let n = key.open(tag, sealed, mut padded.slice_mut(0, room))?
+    let r = std.bytes.Reader.new(padded.view_of()[..n])
+    let .Some(len) = r.u32_be() else { fail vaults.cryp.Error.Malformed }
+    let .Some(plain) = r.take(len.to_u64()) else { fail vaults.cryp.Error.Malformed }
+    std.slice.copy_bytes(mut out, plain)
+}
+
+/// A slot that belongs to no vault, into `out` (MAX_DECOY bytes at least): a
+/// random tag, which it gives, and a random blob with the length of a real
+/// one, and that length. Most are the size of a small vault; some are larger,
+/// since real vaults grow.
+pub fn decoy(mut out: [u8]) -> (str, u64) needs { vaults.cryp.Vc } fails { vaults.cryp.Error } {
+    let tag: [u8; 32] = [0; 32]
+    vaults.cryp.random(mut tag)?
+    let kind = random_u32()? % 8
+    let buckets = if kind <= 3 {
+        1 + random_u32()? % 2
+    } else if kind <= 6 {
+        3 + random_u32()? % 6
+    } else {
+        9 + random_u32()? % 24
+    }
+    let n = buckets.to_u64() * BUCKET + vaults.cryp.XCHACHA_OVERHEAD
+    vaults.cryp.random(mut out[..n])?
+    (vaults.cryp.hex(tag), n)
+}
+
+/// `next_u32` of Rust's OS source: four bytes, the lowest first.
+fn random_u32() -> u32 needs { vaults.cryp.Vc } fails { vaults.cryp.Error } {
+    let b: [u8; 4] = [0; 4]
+    vaults.cryp.random(mut b)?
+    b[0].to_u32() | (b[1].to_u32() << 8) | (b[2].to_u32() << 16) | (b[3].to_u32() << 24)
+}
+
+// ---------------------------------------------------------------- QR text
+
+/// The text of a QR code for a named vault: the offer QR, a dot, and the
+/// normalised name as upper-case hex (so the QR stays in alphanumeric mode).
+/// The name is not secret from a device that can see the screen.
+pub fn qr_with_vault(offer_qr: str, name: str) -> str fails { vaults.cryp.Error } {
+    let n = normalize_vault_name(name)?
+    for b in bytes(offer_qr) { if b == QR_SEPARATOR { fail vaults.cryp.Error.Malformed } }
+    let out = std.text.with_capacity(offer_qr.len() + 1 + 2 * n.len())
+    out.push(offer_qr)
+    out.push(".")
+    for b in bytes(n) {
+        out.push_byte(std.text.ascii_upper(std.enc.hex_digit_lower((b >> 4).to_u64())) & 127)
+        out.push_byte(std.text.ascii_upper(std.enc.hex_digit_lower((b & 15).to_u64())) & 127)
+    }
+    out
+}
+
+/// `qr_with_vault`, followed by a dot and `route`: where the device showing
+/// the code can be reached other than on the local network, as unpadded
+/// upper-case base32 of its UTF-8.
+pub fn qr_with_route(offer_qr: str, name: str, route: str) -> str fails { vaults.cryp.Error } {
+    let qr = qr_with_vault(offer_qr, name)?
+    if route.is_empty() || route.len() > MAX_QR_ROUTE { fail vaults.cryp.Error.Malformed }
+    qr.push(".")
+    qr.push(vaults.base32.encode(route))
+    qr
+}
+
+/// What a scanned QR carries.
+@derive(Eq) pub struct Scanned { offer: str, name: str, route: Option<str> }
+
+/// Splits scanned QR text into the offer QR, the vault name it carries and the
+/// route if it has one. The text may be under the `https://vulti.org/c#` link.
+pub fn split_qr_route(text: str) -> Scanned fails { vaults.cryp.Error } {
+    let t = unlink_qr(text)
+    let .Some(dot) = find_dot(t, 0) else { fail vaults.cryp.Error.Malformed }
+    let end = find_dot(t, dot + 1) ?? t.len()
+    let .Some(name) = unhex(t[dot + 1..end]) else { fail vaults.cryp.Error.Malformed }
+    let same = match try normalize_vault_name(name) { .Ok(n) => n == name, .Err(_) => false }
+    if !same { fail vaults.cryp.Error.BadVaultName }
+    let route: Option<str> = .None
+    if end < t.len() {
+        let .Some(b) = vaults.base32.decode(t[end + 1..]) else { fail vaults.cryp.Error.Malformed }
+        if b.len() == 0 || b.len() > MAX_QR_ROUTE { fail vaults.cryp.Error.Malformed }
+        let .Some(r) = utf8(b) else { fail vaults.cryp.Error.Malformed }
+        route = .Some(r)
+    }
+    Scanned { offer: t[..dot].clone(), name, route }
+}
+
+fn bytes(s: view str) -> [u8] from { s } { s }
+
+fn find_dot(s: view str, from: u64) -> Option<u64> {
+    let at = from
+    while at < s.len() {
+        if s.byte(at) == QR_SEPARATOR { return .Some(at) }
+        at += 1
+    }
+    .None
+}
+
+/// Hex digits of either case, as text.
+fn unhex(s: view str) -> Option<str> {
+    if s.len() % 2 != 0 { return .None }
+    let out: Vec<u8> = Vec.with_capacity(s.len() / 2)
+    let at: u64 = 0
+    while at < s.len() {
+        let high = std.enc.hex_nibble(s.byte(at))?
+        let low = std.enc.hex_nibble(s.byte(at + 1))?
+        out.push(high * 16 + low)
+        at += 2
+    }
+    utf8(out)
+}
+
+fn utf8(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+const QR_LINKS: [str; 2] = ["https://vulti.org/c#", "http://vulti.org/c#"]
+
+/// Scanned text with the link taken off (scheme and host in any case, `http`
+/// too); anything else as it is: vulti-core's pairing.rs.
+pub fn unlink_qr(text: str) -> view str {
+    let t = vaults.text.trim(text)
+    for link in QR_LINKS {
+        if t.len() > link.len() {
+            let same = true
+            for i in 0..link.len() { if std.text.ascii_lower(t.byte(i)) != link.byte(i) { same = false } }
+            if same { return t[link.len()..] }
+        }
+    }
+    t
+}

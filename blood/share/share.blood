@@ -1,0 +1,135 @@
+// Sharing chosen logins with other people: vulti-core's share.rs.
+//
+// Each member's device holds its own hardware key-agreement key. An unlocked
+// device of the owner seals the shared logins to that key; only the member's
+// device, after a user approval, can open the result.
+namespace share
+
+const SHARE_AAD: str = "vulti/share/v1"
+
+/// Seals `plain` to a member's device key, into `out`: how many bytes.
+pub fn seal_to_device(recipient: [u8], plain: [u8], mut out: [u8]) -> u64 needs { share.cryp.Vc } fails { share.cryp.Error } {
+    share.cryp.seal(recipient, plain, SHARE_AAD, mut out)?
+}
+
+/// Opens what was sealed to this device's key, into `out`, which the caller
+/// wipes: how many bytes. One hardware-key operation (one user approval).
+/// `own_public` is that key's public half.
+pub fn open_with_device(
+    device: share.cryp.DeviceKey, own_public: [u8], sealed: [u8], mut out: [u8],
+) -> u64 needs { share.cryp.Vc } fails { share.cryp.Error } {
+    // A key that is none is refused before the user is asked.
+    let own = share.cryp.point(own_public)?
+    let ephemeral = share.cryp.ephemeral_of(sealed)?
+    let x = device.ecdh(ephemeral)?
+    defer x.release()
+    x.open(own, sealed, SHARE_AAD, mut out)?
+}
+
+/// What a locked device keeps beside a save that has not joined the vault
+/// yet, so it can list its unsynced changes: the save itself is sealed to the
+/// vault key and cannot be read while locked. Sealed to the device's own quick
+/// key. Never holds a password. Whoever has one wipes it.
+pub struct UnsyncedNote {
+    site: str
+    username: str
+    /// "add", "edit", "passkey", "file" or a later version's.
+    kind: str
+    /// Unix seconds when it was saved.
+    at: u64
+    /// The name of the device it happened on; empty when not said.
+    by: str
+}
+
+pub fn UnsyncedNote.wipe(mut n: UnsyncedNote) {
+    std.text.zeroize(mut n.site)
+    std.text.zeroize(mut n.username)
+    std.text.zeroize(mut n.by)
+}
+
+/// Says what this is, so it is never taken for a share package.
+const UNSYNCED_TAG: str = "vulti/unsynced"
+/// Sealed notes are padded to a multiple of this, so a note's length does not
+/// give away the length of the site's name.
+const UNSYNCED_PAD: u64 = 256
+
+/// The note as it is sealed: JSON and spaces, which JSON ignores. The caller
+/// wipes it.
+pub fn UnsyncedNote.plain(n: UnsyncedNote) -> std.bytes.Bytes {
+    // Room for the longest it can be (a letter is six at most, `\u0001`), so
+    // that it never moves and leaves a copy.
+    let texts = n.site.len() + n.username.len() + n.kind.len() + n.by.len()
+    let out = std.bytes.Bytes.with_capacity(6 * texts + 2 * UNSYNCED_PAD)
+    out.push_str("{\"t\":\"vulti/unsynced\",\"v\":1,\"site\":")
+    std.json.push_str(mut out, n.site)
+    out.push_str(",\"username\":")
+    std.json.push_str(mut out, n.username)
+    out.push_str(",\"kind\":")
+    std.json.push_str(mut out, n.kind)
+    out.push_str(",\"at\":")
+    out.push_u64(n.at)
+    if !n.by.is_empty() {
+        out.push_str(",\"by\":")
+        std.json.push_str(mut out, n.by)
+    }
+    out.push_byte('}')
+    while out.len() % UNSYNCED_PAD != 0 { out.push_byte(' ') }
+    out
+}
+
+const NOTE: [str; 7] = ["t", "v", "site", "username", "kind", "at", "by"]
+
+/// A note from its JSON; `.None` for anything else, and for a later version's.
+pub fn UnsyncedNote.parse(plain: [u8]) -> Option<UnsyncedNote> {
+    let doc = share.sjson.Doc.parse(plain, share.sjson.Limits {})?
+    let m = doc.root().fields(NOTE)?
+    if !m[0]?.is(UNSYNCED_TAG) || m[1]?.as_u64()? != 1 { return .None }
+    // All looked at first, so that nothing is copied out of a refused one.
+    if !m[2]?.is_text() || !m[3]?.is_text() || !m[4]?.is_text() { return .None }
+    let at = m[5]?.as_u64()?
+    if m[6] is .Some(by) { if !by.is_text() { return .None } }
+    .Some(UnsyncedNote {
+        kind: m[4]?.own()?,
+        at,
+        by: match m[6] { .Some(by) => by.own()?, .None => "" },
+        username: m[3]?.own()?,
+        site: m[2]?.own()?,
+    })
+}
+
+/// Opens a note sealed to this device's key: one hardware-key operation.
+pub fn UnsyncedNote.open(
+    device: share.cryp.DeviceKey, own_public: [u8], sealed: [u8],
+) -> UnsyncedNote needs { share.cryp.Vc } fails { share.cryp.Error } {
+    let plain = std.bytes.Bytes.zeroed(sealed.len())
+    defer plain.zeroize()
+    let n = open_with_device(device, own_public, sealed, mut plain.slice_mut(0, sealed.len()))?
+    match move UnsyncedNote.parse(plain.view_of()[..n]) {
+        .Some(note) => move note,
+        .None => fail share.cryp.Error.Malformed,
+    }
+}
+
+/// A fingerprint of a list of byte strings, as hex: over each one with its
+/// length in front, so no two different lists give the same input. The apps
+/// use it to tell whether a member holds the current shared logins.
+pub fn digest(parts: [[u8]]) -> str needs { share.cryp.Vc } fails { share.cryp.Error } {
+    let h = share.cryp.Hash.new()?
+    match try feed(h, parts) {
+        .Ok(_) => share.cryp.hex(h.finish()?),
+        .Err(e) => {
+            h.release()
+            fail e
+        },
+    }
+}
+
+fn feed(h: share.cryp.Hash, parts: [[u8]]) needs { share.cryp.Vc } fails { share.cryp.Error } {
+    h.update(b"vulti/shared-digest/v1")?
+    for p in parts {
+        let n = std.bytes.Bytes.with_capacity(8)
+        n.push_u64_be(p.len())
+        h.update(n)?
+        h.update(p)?
+    }
+}

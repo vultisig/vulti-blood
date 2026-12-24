@@ -384,7 +384,7 @@ checksum = "c20ddcb723ddbfd26159cd407e040dcfd3b07b1021a0d9548a8a63d3bdd47ddd"
 dependencies = [
  "cpubits",
  "ctutils",
- "getrandom 0.4.4",
+ "getrandom 0.4.3",
  "hybrid-array",
  "num-traits",
  "rand_core 0.10.1",
@@ -409,7 +409,7 @@ version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453"
 dependencies = [
- "getrandom 0.4.4",
+ "getrandom 0.4.3",
  "hybrid-array",
  "rand_core 0.10.1",
 ]
@@ -720,9 +720,9 @@ dependencies = [
 
 [[package]]
 name = "getrandom"
-version = "0.4.4"
+version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5f75376cdd048a779756122d303fbc591883b726d51683b0d6f681990d188f3f"
+checksum = "300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099"
 dependencies = [
  "cfg-if",
  "libc",
@@ -1315,9 +1315,9 @@ dependencies = [
 
 [[package]]
 name = "r-efi"
-version = "7.2.0"
+version = "6.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
+checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
 name = "rand"
@@ -1326,7 +1326,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3c39e495a89562f371647a166266ac5e2e5e1734a9961edbf41222eab2697d7"
 dependencies = [
  "chacha20 0.10.2",
- "getrandom 0.4.4",
+ "getrandom 0.4.3",
  "rand_core 0.10.1",
 ]
 
@@ -1649,7 +1649,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix",
  "windows-sys",
@@ -1948,7 +1948,7 @@ version = "1.29.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
 dependencies = [
- "getrandom 0.4.4",
+ "getrandom 0.4.3",
  "js-sys",
  "wasm-bindgen",
 ]
@@ -1961,6 +1961,16 @@ dependencies = [
  "serde_json",
  "vb-kit",
  "vulti-ffi",
+]
+
+[[package]]
+name = "vb-blob"
+version = "0.0.0"
+dependencies = [
+ "vb-kit",
+ "vc-crypto",
+ "vc-kit",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=11be36880d641294fcc551c5f0a9710c4d901ddf)",
 ]
 
 [[package]]
@@ -1980,6 +1990,19 @@ dependencies = [
  "serde_json",
  "vb-kit",
  "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=3a7e3be2845832bea51aec62e04f9efe00a133e6)",
+]
+
+[[package]]
+name = "vb-device"
+version = "0.0.0"
+dependencies = [
+ "p256",
+ "serde_json",
+ "vb-kit",
+ "vb-merge",
+ "vc-crypto",
+ "vc-kit",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=11be36880d641294fcc551c5f0a9710c4d901ddf)",
 ]
 
 [[package]]
@@ -2097,6 +2120,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "vb-share"
+version = "0.0.0"
+dependencies = [
+ "p256",
+ "vb-kit",
+ "vc-crypto",
+ "vc-kit",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=11be36880d641294fcc551c5f0a9710c4d901ddf)",
+]
+
+[[package]]
 name = "vb-sjson"
 version = "0.0.0"
 dependencies = [
@@ -2115,6 +2149,44 @@ dependencies = [
  "serde_json",
  "vb-kit",
  "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=5c9db3517de212527bc3c5ffb2d1bc200d0f8ede)",
+]
+
+[[package]]
+name = "vb-vaults"
+version = "0.0.0"
+dependencies = [
+ "vb-kit",
+ "vc-crypto",
+ "vc-kit",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=11be36880d641294fcc551c5f0a9710c4d901ddf)",
+]
+
+[[package]]
+name = "vc-crypto"
+version = "0.0.0"
+dependencies = [
+ "chacha20poly1305",
+ "getrandom 0.4.3",
+ "hex",
+ "hkdf",
+ "hmac 0.12.1",
+ "p256",
+ "rand_core 0.10.1",
+ "serde_json",
+ "sha2 0.10.9",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf)",
+ "zeroize",
+]
+
+[[package]]
+name = "vc-kit"
+version = "0.0.0"
+dependencies = [
+ "getrandom 0.4.3",
+ "hex",
+ "rand_core 0.10.1",
+ "vb-kit",
+ "vc-crypto",
 ]
 
 [[package]]
@@ -2137,13 +2209,40 @@ dependencies = [
 [[package]]
 name = "vulti-core"
 version = "0.1.0"
+source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=11be36880d641294fcc551c5f0a9710c4d901ddf#11be36880d641294fcc551c5f0a9710c4d901ddf"
+dependencies = [
+ "base32",
+ "chacha20poly1305",
+ "curve25519-dalek 5.1.0",
+ "frost-ed25519",
+ "getrandom 0.4.3",
+ "hex",
+ "hkdf",
+ "hmac 0.12.1",
+ "libcrux-ml-dsa",
+ "libcrux-ml-kem",
+ "p256",
+ "p384",
+ "psl",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.10.9",
+ "thiserror 1.0.69",
+ "zeroize",
+]
+
+[[package]]
+name = "vulti-core"
+version = "0.1.0"
 source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf#336499a3f89d4d6bc3a84789e0e01a0dee2b19cf"
 dependencies = [
  "base32",
  "chacha20poly1305",
  "curve25519-dalek 5.1.0",
  "frost-ed25519",
- "getrandom 0.4.4",
+ "getrandom 0.4.3",
  "hex",
  "hkdf",
  "hmac 0.12.1",
@@ -2170,7 +2269,7 @@ dependencies = [
  "chacha20poly1305",
  "curve25519-dalek 5.1.0",
  "frost-ed25519",
- "getrandom 0.4.4",
+ "getrandom 0.4.3",
  "hex",
  "hkdf",
  "hmac 0.12.1",
@@ -2197,7 +2296,7 @@ dependencies = [
  "chacha20poly1305",
  "curve25519-dalek 5.1.0",
  "frost-ed25519",
- "getrandom 0.4.4",
+ "getrandom 0.4.3",
  "hex",
  "hkdf",
  "hmac 0.12.1",
@@ -2224,7 +2323,7 @@ dependencies = [
  "chacha20poly1305",
  "curve25519-dalek 5.1.0",
  "frost-ed25519",
- "getrandom 0.4.4",
+ "getrandom 0.4.3",
  "hex",
  "hkdf",
  "hmac 0.12.1",
@@ -2251,7 +2350,7 @@ dependencies = [
  "chacha20poly1305",
  "curve25519-dalek 5.1.0",
  "frost-ed25519",
- "getrandom 0.4.4",
+ "getrandom 0.4.3",
  "hex",
  "hkdf",
  "hmac 0.12.1",
@@ -2278,7 +2377,7 @@ dependencies = [
  "chacha20poly1305",
  "curve25519-dalek 5.1.0",
  "frost-ed25519",
- "getrandom 0.4.4",
+ "getrandom 0.4.3",
  "hex",
  "hkdf",
  "hmac 0.12.1",
@@ -2305,7 +2404,7 @@ dependencies = [
  "chacha20poly1305",
  "curve25519-dalek 5.1.0",
  "frost-ed25519",
- "getrandom 0.4.4",
+ "getrandom 0.4.3",
  "hex",
  "hkdf",
  "hmac 0.12.1",
@@ -2332,7 +2431,7 @@ dependencies = [
  "chacha20poly1305",
  "curve25519-dalek 5.1.0",
  "frost-ed25519",
- "getrandom 0.4.4",
+ "getrandom 0.4.3",
  "hex",
  "hkdf",
  "hmac 0.12.1",
@@ -2359,7 +2458,7 @@ dependencies = [
  "chacha20poly1305",
  "curve25519-dalek 5.1.0",
  "frost-ed25519",
- "getrandom 0.4.4",
+ "getrandom 0.4.3",
  "hex",
  "hkdf",
  "hmac 0.12.1",
@@ -2386,7 +2485,7 @@ dependencies = [
  "chacha20poly1305",
  "curve25519-dalek 5.1.0",
  "frost-ed25519",
- "getrandom 0.4.4",
+ "getrandom 0.4.3",
  "hex",
  "hkdf",
  "hmac 0.12.1",
@@ -2413,7 +2512,7 @@ dependencies = [
  "chacha20poly1305",
  "curve25519-dalek 5.1.0",
  "frost-ed25519",
- "getrandom 0.4.4",
+ "getrandom 0.4.3",
  "hex",
  "hkdf",
  "hmac 0.12.1",
@@ -2440,7 +2539,7 @@ dependencies = [
  "chacha20poly1305",
  "curve25519-dalek 5.1.0",
  "frost-ed25519",
- "getrandom 0.4.4",
+ "getrandom 0.4.3",
  "hex",
  "hkdf",
  "hmac 0.12.1",
@@ -2467,7 +2566,7 @@ dependencies = [
  "chacha20poly1305",
  "curve25519-dalek 5.1.0",
  "frost-ed25519",
- "getrandom 0.4.4",
+ "getrandom 0.4.3",
  "hex",
  "hkdf",
  "hmac 0.12.1",

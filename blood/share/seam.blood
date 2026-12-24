@@ -1,0 +1,138 @@
+// The seam (../../seam/share.h): the operations of `share` as C functions.
+// The glue between the port (share.blood) and whatever calls it; the Rust
+// side's twin is harness-share/src/lib.rs.
+namespace share.seam
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+
+@export("vb_share_seal")
+pub fn vb_share_seal(recipient: [u8], plain: [u8], mut out: [u8]) -> i32 needs { share.cryp.Vc } {
+    // Before anything random is drawn: the caller asks again with more room.
+    if out.len() < 1 + plain.len() + share.cryp.SEAL_OVERHEAD { return TOO_SMALL }
+    counted(try share.seal_to_device(recipient, plain, mut out[1..]), mut out)
+}
+
+@export("vb_share_open")
+pub fn vb_share_open(device: u64, own_public: [u8], sealed: [u8], mut out: [u8]) -> i32 needs { share.cryp.Vc } {
+    if out.len() < 1 + std.num.max(sealed.len(), share.cryp.SEAL_OVERHEAD) - share.cryp.SEAL_OVERHEAD { return TOO_SMALL }
+    counted(try share.open_with_device(share.cryp.DeviceKey.of(device), own_public, sealed, mut out[1..]), mut out)
+}
+
+/// NOTE: site, username, kind and by, each a u32 length and UTF-8; u64 at.
+@export("vb_share_note_seal")
+pub fn vb_share_note_seal(recipient: [u8], note: [u8], mut out: [u8]) -> i32 needs { share.cryp.Vc } {
+    let .Some(n) = read_note(note) else { return NONE }
+    let plain = n.plain()
+    n.wipe()
+    let r = if out.len() < 1 + plain.len() + share.cryp.SEAL_OVERHEAD {
+        TOO_SMALL
+    } else {
+        counted(try share.seal_to_device(recipient, plain, mut out[1..]), mut out)
+    }
+    plain.zeroize()
+    r
+}
+
+@export("vb_share_note_open")
+pub fn vb_share_note_open(device: u64, own_public: [u8], sealed: [u8], mut out: [u8]) -> i32 needs { share.cryp.Vc } {
+    match move try share.UnsyncedNote.open(share.cryp.DeviceKey.of(device), own_public, sealed) {
+        .Ok(got) => {
+            let n = move got
+            // Room for all of it, as a frame that grows leaves a copy.
+            let f = std.bytes.Bytes.with_capacity(25 + n.site.len() + n.username.len() + n.kind.len() + n.by.len())
+            f.push_byte(0)
+            put_text(mut f, n.site)
+            put_text(mut f, n.username)
+            put_text(mut f, n.kind)
+            put_text(mut f, n.by)
+            f.push_u64_le(n.at)
+            n.wipe()
+            let r = if f.len() > out.len() { TOO_SMALL } else { std.slice.copy_bytes(mut out, f).to_i32() }
+            f.zeroize()
+            r
+        },
+        .Err(e) => refused(e, mut out),
+    }
+}
+
+/// `parts`: u32 count, then for each a u32 length and its bytes.
+@export("vb_share_digest")
+pub fn vb_share_digest(parts: [u8], mut out: [u8]) -> i32 needs { share.cryp.Vc } {
+    let .Some(list) = split(parts) else { return NONE }
+    if out.len() < 65 { return TOO_SMALL }
+    match move try share.digest(list) {
+        .Ok(d) => {
+            out[0] = 0
+            (1 + std.slice.copy_bytes(mut out[1..], d)).to_i32()
+        },
+        .Err(e) => refused(e, mut out),
+    }
+}
+
+fn put_text(mut f: std.bytes.Bytes, s: str) {
+    f.push_u32_le(s.len().to_u32())
+    f.push_str(s)
+}
+
+/// The byte strings of a frame.
+fn split(src: [u8]) -> Option<Vec<[u8]>> from { src } {
+    let ends = std.bytes.Reader.new(src)
+    let n = ends.u32_le()?
+    let list: Vec<[u8]> = []
+    let at: u64 = 4
+    for _ in 0..n {
+        let len = ends.u32_le()?.to_u64()
+        let _ = ends.take(len)?
+        let part: [u8] = src[at + 4..at + 4 + len]
+        list.push(part)
+        at += 4 + len
+    }
+    if ends.remaining() > 0 { return .None }
+    .Some(list)
+}
+
+fn read_note(src: [u8]) -> Option<share.UnsyncedNote> {
+    let n = share.UnsyncedNote { site: "", username: "", kind: "", at: 0, by: "" }
+    if fill(mut n, src).is_some() { return .Some(move n) }
+    n.wipe()
+    .None
+}
+
+fn fill(mut n: share.UnsyncedNote, src: [u8]) -> Option<()> {
+    let r = std.bytes.Reader.new(src)
+    n.site = text(mut r)?
+    n.username = text(mut r)?
+    n.kind = text(mut r)?
+    n.by = text(mut r)?
+    n.at = r.u64_le()?
+    if r.remaining() == 0 { .Some(()) } else { .None }
+}
+
+/// A text of the frame, in a block of its own however short it is, so that
+/// wiping it wipes all there is of it.
+fn text(mut r: std.bytes.Reader) -> Option<str> {
+    let len = r.u32_le()?
+    let b = r.take(len.to_u64())?
+    let block = std.bytes.Bytes.with_capacity(b.len() + 1)
+    block.push_bytes(b)
+    try { .Some(move block.into_str()?) } catch { std.Malformed { .. } => .None }
+}
+
+/// The bytes written after the first, which says that it went well.
+fn counted(r: Result<u64, share.cryp.Error>, mut out: [u8]) -> i32 {
+    match r {
+        .Ok(n) => {
+            out[0] = 0
+            (1 + n).to_i32()
+        },
+        .Err(e) => refused(e, mut out),
+    }
+}
+
+/// The error's byte, alone.
+fn refused(e: share.cryp.Error, mut out: [u8]) -> i32 {
+    if out.len() < 1 { return TOO_SMALL }
+    out[0] = e.tag()
+    1
+}

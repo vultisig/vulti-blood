@@ -1,0 +1,96 @@
+// Files in the vault: vulti-core's blob.rs.
+//
+// A file is encrypted once, under its own random key, into a blob. The blob is
+// named by the hash of its ciphertext, its id, stored outside the vault log
+// and copied between devices by id. The vault entry for the file has the id
+// and the key (`FileRef`, in merge/entry.blood with the rest of an entry).
+//
+// The key is never in this module's memory but as the digits the entry
+// stores, which go from Rust into the caller's own buffer.
+namespace blob
+
+const FILE_AAD: str = "vulti/file/v1"
+/// Largest file the vault takes, in bytes.
+pub const MAX_FILE: u64 = 16777216
+/// Largest blob: the largest file, the nonce and the tag.
+pub const MAX_BLOB: u64 = MAX_FILE + blob.cryp.XCHACHA_OVERHEAD
+/// A key as the entry stores it: hex digits.
+pub const KEY_DIGITS: u64 = 64
+
+/// `folder` made into a clean path: each name trimmed, empty names and "."
+/// and ".." dropped, joined by "/". So "  Taxes / /2025/" is "Taxes/2025".
+pub fn folder_path(folder: str) -> str {
+    let out = std.text.with_capacity(folder.len())
+    let from: u64 = 0
+    while from <= folder.len() {
+        let to = from
+        while to < folder.len() && folder.byte(to) != '/' { to += 1 }
+        let name = trim(folder[from..to])
+        if !name.is_empty() && name != "." && name != ".." {
+            if !out.is_empty() { out.push_byte('/') }
+            out.push(name)
+        }
+        from = to + 1
+    }
+    out
+}
+
+/// `str::trim`: Unicode's white space.
+fn trim(s: view str) -> view str {
+    let from: u64 = 0
+    while from < s.len() {
+        let d = std.text.decode_char(s, from)
+        if !std.text.is_whitespace(d.c) { break }
+        from += d.len
+    }
+    let to = s.len()
+    while to > from {
+        let at = std.text.char_start_before(s, to)
+        if !std.text.is_whitespace(std.text.decode_char(s, at).c) { break }
+        to = at
+    }
+    s[from..to]
+}
+
+/// The id a blob is stored and asked for under.
+pub fn blob_id(sealed: [u8]) -> str needs { blob.cryp.Vc } fails { blob.cryp.Error } {
+    blob.cryp.hex(blob.cryp.sha256(sealed)?)
+}
+
+/// True for a well-formed blob id. Check ids that come from another device
+/// before using one as a file name.
+pub fn is_blob_id(id: [u8]) -> bool {
+    if id.len() != 64 { return false }
+    for b in id {
+        if !((b >= '0' && b <= '9') || (b >= 'a' && b <= 'f')) { return false }
+    }
+    true
+}
+
+/// Encrypts a file: into `out` the key's digits (KEY_DIGITS of them, which the
+/// caller wipes) and after them the blob, as long as the file and 40 bytes.
+/// Gives the blob's id.
+pub fn seal_file(plain: [u8], mut out: [u8]) -> str needs { blob.cryp.Vc } fails { blob.cryp.Error } {
+    if plain.len() > MAX_FILE { fail blob.cryp.Error.FileTooLarge }
+    let k = blob.cryp.Key.random_file_key()?
+    defer k.release()
+    let end = KEY_DIGITS + k.held().seal(FILE_AAD, plain, mut out[KEY_DIGITS..])?
+    k.held().put_hex(mut out[..KEY_DIGITS])?
+    blob_id(out[KEY_DIGITS..end])?
+}
+
+/// Decrypts the blob an entry points at (`size`, `id` and `key` are the
+/// entry's) into `out`: how many bytes. Fails if the blob is not the one the
+/// entry names, was changed, or does not have the length the entry states.
+pub fn open_file(
+    size: u64, id: [u8], key: [u8], sealed: [u8], mut out: [u8],
+) -> u64 needs { blob.cryp.Vc } fails { blob.cryp.Error } {
+    if sealed.len() < blob.cryp.XCHACHA_OVERHEAD || sealed.len() > MAX_BLOB { fail blob.cryp.Error.Decrypt }
+    let is: [u8] = blob_id(sealed)?
+    if is != id { fail blob.cryp.Error.Decrypt }
+    let k = blob.cryp.Key.from_hex(key)?
+    defer k.release()
+    // Known before anything is decrypted.
+    if size != sealed.len() - blob.cryp.XCHACHA_OVERHEAD { fail blob.cryp.Error.Decrypt }
+    k.held().open(FILE_AAD, sealed, mut out)?
+}

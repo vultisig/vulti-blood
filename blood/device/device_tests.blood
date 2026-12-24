@@ -1,0 +1,51 @@
+// Views by hand; harness-device compares with Rust, and has the device keys.
+// Run with
+//   BLOOD_TEST_VM=1 DYLD_LIBRARY_PATH=../../target/crypto blood test
+namespace device.tests
+
+fn entry(rest: str) -> device.entry.Entry {
+    let json = std.text.with_capacity(256)
+    json.push("{\"id\":\"a\",\"host\":\"bank.com\",\"username\":\"u\",\"password\":\"p\",\"notes\":\"n\",\"quick\":true,\"updated_at\":5")
+    json.push(rest)
+    json.push("}")
+    device.entry.Entry.parse(json) ?? device.entry.Entry {}
+}
+
+fn view(rest: str) -> str {
+    let one: Vec<device.entry.Entry> = [entry(rest)]
+    let .Ok(got) = try device.quick_view(one, []) else { return "no domain" }
+    if got.len() == 0 { return "" }
+    let b = std.bytes.Bytes.new()
+    got[0].write_json(mut b)
+    b.into_str() ?? ""
+}
+
+test "a login keeps what a quick store reads" {
+    let v = view(",\"password_history\":[{\"password\":\"old\",\"replaced_at\":1}],\"label\":\"work\"")
+    assert v.contains("\"password\":\"p\"") && v.contains("\"host\":\"bank.com\"")
+    assert !v.contains("old") && !v.contains("work")
+}
+
+test "a file keeps its label and name, and no key or folder" {
+    let v = view(",\"file\":{\"label\":\"Tax\",\"name\":\"t.pdf\",\"mime\":\"m\",\"size\":9,\"blob\":\"b\",\"key\":\"kk\",\"folder\":\"Taxes\"}")
+    assert v.contains("\"label\":\"Tax\"") && v.contains("t.pdf")
+    assert !v.contains("kk") && !v.contains("Taxes")
+}
+
+test "a card needs a number, and its PIN stays home" {
+    let v = view(",\"item\":{\"kind\":\"card\",\"fields\":{\"number\":\"4242\",\"pin\":\"9876\"}}")
+    assert v.contains("4242") && !v.contains("9876")
+    assert !view(",\"item\":{\"kind\":\"card\",\"fields\":{\"cardholder\":\"J\"}}").contains("cardholder")
+}
+
+test "a deleted or retired entry is not sent" {
+    assert view(",\"deleted\":true") == ""
+    assert view(",\"retired_at\":3") == ""
+}
+
+test "only news is counted" {
+    let list: Vec<device.entry.Entry> = [entry(""), entry(",\"deleted\":true")]
+    assert device.changed_since(list, 4, []) == 1
+    assert device.changed_since(list, 5, []) == 0
+    assert device.changed_since(list, 4, ["a"]) == 0
+}

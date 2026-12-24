@@ -1,0 +1,8 @@
+--- !tapi-tbd
+tbd-version:     4
+targets:         [ arm64-macos ]
+install-name:    '@loader_path/../crypto/libvulti_crypto.dylib'
+exports:
+  - targets:         [ arm64-macos ]
+    symbols:         [ _vc_version, _vc_release, _vc_mark, _vc_release_since, _vc_live, _vc_random, _vc_sha256, _vc_sha256_new, _vc_sha256_update, _vc_sha256_finish, _vc_hmac_sha256, _vc_hmac_sha256_verify, _vc_hkdf_tag, _vc_hkdf_key, _vc_file_key_random, _vc_file_key_from_hex, _vc_file_key_to_hex, _vc_xchacha_seal, _vc_xchacha_open, _vc_p256_point, _vc_p256_hash_to_point, _vc_device_new, _vc_device_ecdh, _vc_seal, _vc_seal_ephemeral, _vc_seal_open ]
+...

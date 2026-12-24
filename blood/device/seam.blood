@@ -1,0 +1,133 @@
+// The seam (../../seam/device.h): the operations of `device` as C functions,
+// entries in and out as the JSON Vulti stores them in. The glue between the
+// port (device.blood) and whatever calls it; the Rust side's twin is
+// harness-device/src/lib.rs.
+namespace device.seam
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+
+@export("vb_device_seal")
+pub fn vb_device_seal(recipient: [u8], plain: [u8], mut out: [u8]) -> i32 needs { device.cryp.Vc } {
+    // Before anything random is drawn: the caller asks again with more room.
+    if out.len() < 1 + plain.len() + device.cryp.SEAL_OVERHEAD { return TOO_SMALL }
+    counted(try device.seal_to_own_device(recipient, plain, mut out[1..]), mut out)
+}
+
+@export("vb_device_open")
+pub fn vb_device_open(key: u64, own_public: [u8], sealed: [u8], mut out: [u8]) -> i32 needs { device.cryp.Vc } {
+    if out.len() < 1 + std.num.max(sealed.len(), device.cryp.SEAL_OVERHEAD) - device.cryp.SEAL_OVERHEAD { return TOO_SMALL }
+    counted(try device.open_on_own_device(device.cryp.DeviceKey.of(key), own_public, sealed, mut out[1..]), mut out)
+}
+
+/// ENTRIES in and out.
+@export("vb_device_quick_view")
+pub fn vb_device_quick_view(entries: [u8], domains: [u8], mut out: [u8]) -> i32 {
+    let .Some(known) = names(domains) else { return NONE }
+    let .Some(list) = read(entries) else { return NONE }
+    let made = try device.quick_view(list, known)
+    wipe_all(mut list)
+    let .Ok(got) = move made else { return NONE }
+    let kept = move got
+    // Room for the longest text there can be, so that it never moves and leaves
+    // a copy (merge's seam.blood, `put_entry`).
+    let b = std.bytes.Bytes.with_capacity(6 * entries.len() + 4096 * (kept.len() + 1))
+    b.push_u32_le(kept.len().to_u32())
+    for e in kept {
+        let at = b.len()
+        b.push_u32_le(0)
+        e.write_json(mut b)
+        let n = (b.len() - at - 4).to_u32()
+        let place = b.slice_mut(at, at + 4)
+        for i in 0..4 { place[i] = ((n >> (8 * i.to_u32())) & 0xFF).to_u8() }
+    }
+    wipe_all(mut kept)
+    let r = if b.len() > out.len() || b.len() > 2147483647 { TOO_SMALL } else { std.slice.copy_bytes(mut out, b).to_i32() }
+    b.zeroize()
+    r
+}
+
+/// `mine`: u32 count, then each id with a u32 length. Out: u32.
+@export("vb_device_changed_since")
+pub fn vb_device_changed_since(entries: [u8], seen: u64, mine: [u8], mut out: [u8]) -> i32 {
+    let .Some(ids) = texts(mine) else { return NONE }
+    let .Some(list) = read(entries) else { return NONE }
+    let n = device.changed_since(list, seen, ids)
+    wipe_all(mut list)
+    if out.len() < 4 { return TOO_SMALL }
+    for i in 0..4 { out[i] = ((n >> (8 * i.to_u32())) & 0xFF).to_u8() }
+    4
+}
+
+/// A framed list of entries' JSON.
+fn read(src: [u8]) -> Option<Vec<device.entry.Entry>> {
+    let r = std.bytes.Reader.new(src)
+    let n = r.u32_le()?
+    // Room for them all: a list that grows leaves short secrets behind. Each
+    // takes four bytes of the frame at least.
+    let out: Vec<device.entry.Entry> = Vec.with_capacity(std.num.min(n.to_u64(), src.len() / 4))
+    for _ in 0..n {
+        let .Some(len) = r.u32_le() else { wipe_all(mut out); return .None }
+        let .Some(json) = r.take(len.to_u64()) else { wipe_all(mut out); return .None }
+        let .Some(e) = device.entry.Entry.parse(json) else { wipe_all(mut out); return .None }
+        out.push(move e)
+    }
+    if r.remaining() > 0 {
+        wipe_all(mut out)
+        return .None
+    }
+    .Some(out)
+}
+
+fn wipe_all(mut list: Vec<device.entry.Entry>) {
+    for e in mut list { e.wipe() }
+}
+
+fn texts(src: [u8]) -> Option<Vec<str>> {
+    let r = std.bytes.Reader.new(src)
+    let n = r.u32_le()?
+    let out: Vec<str> = []
+    for _ in 0..n {
+        let len = r.u32_le()?
+        out.push(text(r.take(len.to_u64())?)?)
+    }
+    if r.remaining() > 0 { return .None }
+    .Some(out)
+}
+
+/// A framed list of names and their registrable domains.
+fn names(src: [u8]) -> Option<Vec<device.quick.Domain>> {
+    let r = std.bytes.Reader.new(src)
+    let n = r.u32_le()?
+    let out: Vec<device.quick.Domain> = []
+    for _ in 0..n {
+        let len = r.u32_le()?
+        let name = text(r.take(len.to_u64())?)?
+        let len2 = r.u32_le()?
+        out.push(device.quick.Domain { name, domain: text(r.take(len2.to_u64())?)? })
+    }
+    if r.remaining() > 0 { return .None }
+    .Some(out)
+}
+
+fn text(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+/// The bytes written after the first, which says that it went well.
+fn counted(r: Result<u64, device.cryp.Error>, mut out: [u8]) -> i32 {
+    match r {
+        .Ok(n) => {
+            out[0] = 0
+            (1 + n).to_i32()
+        },
+        .Err(e) => refused(e, mut out),
+    }
+}
+
+/// The error's byte, alone.
+fn refused(e: device.cryp.Error, mut out: [u8]) -> i32 {
+    if out.len() < 1 { return TOO_SMALL }
+    out[0] = e.tag()
+    1
+}

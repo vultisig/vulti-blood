@@ -1,0 +1,42 @@
+// Names and QR texts by hand; harness-vaults compares with Rust, and has the
+// device keys. Run with
+//   BLOOD_TEST_VM=1 DYLD_LIBRARY_PATH=../../target/crypto blood test
+namespace vaults.tests
+
+extern service Live { fn live() -> i64 = "vc_live"; }
+
+test "a name is trimmed, in lower case, with single spaces" {
+    assert vaults.normalize_vault_name(" My  Vault ")? == "my vault"
+    assert vaults.normalize_vault_name("ΟΔΟΣ")? == "οδος"
+    assert (try vaults.normalize_vault_name(" ")) == .Err(.BadVaultName)
+    assert (try vaults.normalize_vault_name("a\u{0}")) == .Err(.BadVaultName)
+}
+
+test "a QR text carries the name and the route" {
+    assert vaults.qr_with_vault("OFFER", " Main ")? == "OFFER.6D61696E"
+    assert vaults.qr_with_route("OFFER", "main", "host:7001")? == "OFFER.6D61696E.NBXXG5B2G4YDAMI"
+    let s = vaults.split_qr_route("https://vulti.org/c#OFFER.6D61696E.NBXXG5B2G4YDAMI")?
+    assert s.offer == "OFFER" && s.name == "main" && s.route == .Some("host:7001")
+    assert vaults.split_qr_route("OFFER.6D61696E")?.route == .None
+    assert (try vaults.qr_with_vault("A.B", "main")) == .Err(.Malformed)
+    assert (try vaults.qr_with_route("OFFER", "main", "")) == .Err(.Malformed)
+    assert (try vaults.split_qr_route("OFFER")) == .Err(.Malformed)
+    // "Main": no device writes a name that is not normalised.
+    assert (try vaults.split_qr_route("OFFER.4D61696E")) == .Err(.BadVaultName)
+}
+
+test "a blob's length says only how many buckets" {
+    assert vaults.sealed_len(0) == 4136
+    assert vaults.sealed_len(4092) == 4136
+    assert vaults.sealed_len(4093) == 8232
+}
+
+test "a decoy has a slot's shape" {
+    provide { vaults.cryp.Vc, Live } {
+        let out = std.bytes.Bytes.zeroed(vaults.MAX_DECOY)
+        let (tag, n) = vaults.decoy(mut out.slice_mut(0, vaults.MAX_DECOY))?
+        assert tag.len() == 64
+        assert n >= 4136 && n <= vaults.MAX_DECOY && (n - 40) % 4096 == 0
+        assert Live.live() == 0
+    }
+}

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["harness", "harness-*"]
+members = ["harness", "harness-*", "crypto-seam", "crypto-seam/kit"]
 
 [profile.release]
 lto = true

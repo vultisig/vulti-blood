@@ -1,0 +1,76 @@
+// The seam (../../seam/blob.h): the operations of `blob` as C functions. The
+// glue between the port (blob.blood) and whatever calls it; the Rust side's
+// twin is harness-blob/src/lib.rs.
+namespace blob.seam
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+
+@export("vb_blob_folder_path")
+pub fn vb_blob_folder_path(folder: [u8], mut out: [u8]) -> i32 {
+    let f = try { std.text.from_utf8_slice(folder)? } catch { std.Malformed { .. } => return NONE }
+    let path = blob.folder_path(f)
+    if out.len() < 1 + path.len() { return TOO_SMALL }
+    out[0] = 0
+    (1 + std.slice.copy_bytes(mut out[1..], path)).to_i32()
+}
+
+@export("vb_blob_id")
+pub fn vb_blob_id(sealed: [u8], mut out: [u8]) -> i32 needs { blob.cryp.Vc } {
+    if out.len() < 65 { return TOO_SMALL }
+    match move try blob.blob_id(sealed) {
+        .Ok(id) => {
+            out[0] = 0
+            (1 + std.slice.copy_bytes(mut out[1..], id)).to_i32()
+        },
+        .Err(e) => refused(e, mut out),
+    }
+}
+
+@export("vb_blob_is_id")
+pub fn vb_blob_is_id(id: [u8], mut out: [u8]) -> i32 {
+    if out.len() < 1 { return TOO_SMALL }
+    out[0] = if blob.is_blob_id(id) { 1 } else { 0 }
+    1
+}
+
+/// Out: 0, the id, the key's digits, the blob.
+@export("vb_blob_seal")
+pub fn vb_blob_seal(plain: [u8], mut out: [u8]) -> i32 needs { blob.cryp.Vc } {
+    if plain.len() > blob.MAX_FILE { return refused(.FileTooLarge, mut out) }
+    let n = plain.len() + blob.cryp.XCHACHA_OVERHEAD
+    // Before anything random is drawn: the caller asks again with more room.
+    if out.len() < 129 + n { return TOO_SMALL }
+    match move try blob.seal_file(plain, mut out[65..129 + n]) {
+        .Ok(id) => {
+            out[0] = 0
+            let _ = std.slice.copy_bytes(mut out[1..65], id)
+            (129 + n).to_i32()
+        },
+        .Err(e) => refused(e, mut out),
+    }
+}
+
+/// Out: 0, the file.
+@export("vb_blob_open")
+pub fn vb_blob_open(size: u64, id: [u8], key: [u8], sealed: [u8], mut out: [u8]) -> i32 needs { blob.cryp.Vc } {
+    let n: u64 = 0
+    if sealed.len() >= blob.cryp.XCHACHA_OVERHEAD && sealed.len() <= blob.MAX_BLOB {
+        n = sealed.len() - blob.cryp.XCHACHA_OVERHEAD
+    }
+    if out.len() < 1 + n { return TOO_SMALL }
+    match try blob.open_file(size, id, key, sealed, mut out[1..1 + n]) {
+        .Ok(m) => {
+            out[0] = 0
+            (1 + m).to_i32()
+        },
+        .Err(e) => refused(e, mut out),
+    }
+}
+
+/// The error's byte, alone.
+fn refused(e: blob.cryp.Error, mut out: [u8]) -> i32 {
+    if out.len() < 1 { return TOO_SMALL }
+    out[0] = e.tag()
+    1
+}

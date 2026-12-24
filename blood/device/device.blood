@@ -1,0 +1,222 @@
+// Device packages: what an unlocked device of a vault sends a locked device of
+// the same vault during automatic sync, so the locked device can rebuild its
+// quick store without being unlocked. vulti-core's device.rs, and from its
+// quick.rs what a quick store keeps of an entry.
+//
+// Sealed as share packages are (blood/share), under a label of its own, so
+// neither opens as the other. A package carries only what a rebuild of the
+// quick store reads (`quick_view`).
+namespace device
+
+const DEVICE_PACKAGE_AAD: str = "vulti/device-package/v1"
+
+/// Seals `plain` to a device key of the same vault, into `out`: how many bytes.
+pub fn seal_to_own_device(recipient: [u8], plain: [u8], mut out: [u8]) -> u64 needs { device.cryp.Vc } fails { device.cryp.Error } {
+    device.cryp.seal(recipient, plain, DEVICE_PACKAGE_AAD, mut out)?
+}
+
+/// Opens what `seal_to_own_device` sealed to this device's key, into `out`,
+/// which the caller wipes: how many bytes. One hardware-key operation (one user
+/// approval). `own_public` is that key's public half.
+pub fn open_on_own_device(
+    key: device.cryp.DeviceKey, own_public: [u8], sealed: [u8], mut out: [u8],
+) -> u64 needs { device.cryp.Vc } fails { device.cryp.Error } {
+    // A key that is none is refused before the user is asked.
+    let own = device.cryp.point(own_public)?
+    let ephemeral = device.cryp.ephemeral_of(sealed)?
+    let x = key.ecdh(ephemeral)?
+    defer x.release()
+    x.open(own, sealed, DEVICE_PACKAGE_AAD, mut out)?
+}
+
+// The kinds of item (item.rs).
+const CARD: str = "card"
+const IDENTITY: str = "identity"
+const WIFI: str = "wifi"
+const NOTE: str = "note"
+const SSH: str = "ssh"
+
+pub fn is_live(e: device.entry.Entry) -> bool { !e.deleted && e.retired_at == 0 }
+
+/// The code a quick store may hold: a device's piece, or a whole code the user
+/// keeps on one device alone. Never a whole code otherwise.
+fn has_quick_code(e: device.entry.Entry) -> bool {
+    if e.totp is .Some(t) { t.piece != 0 || t.alone } else { false }
+}
+
+/// A login a quick store has something of: a password, a code or a passkey.
+fn in_quick(e: device.entry.Entry) -> bool {
+    e.item.is_none() && (!e.password.is_empty() || has_quick_code(e) || e.passkey.is_some())
+}
+
+/// The fields of an item, by its kind, that a quick store and a device package
+/// keep; `.None` for a kind they do not keep.
+fn kept_fields(kind: str) -> Option<Vec<str>> {
+    if kind == IDENTITY { return .Some(["document", "name", "number", "issuer", "issued", "expires"]) }
+    if kind == WIFI { return .Some(["ssid", "password"]) }
+    if kind == NOTE { return .Some([]) }
+    // Which key it is and who signs with it: neither is secret.
+    if kind == SSH { return .Some(["public_key", "key_id", "signer"]) }
+    .None
+}
+
+fn is_card_field(k: str) -> bool {
+    k == "issuer" || k == "network" || k == "cardholder" || k == "number" || k == "expiry"
+}
+
+/// Whether the entry is a card with a number: a quick store has no other.
+fn is_card(e: device.entry.Entry) -> bool {
+    let .Some(i) = e.item else { return false }
+    if i.kind != CARD { return false }
+    let has = false
+    i.fields.for_each { k, v => if k == "number" && !trim(v).is_empty() { has = true } }
+    has
+}
+
+/// The entries a device package carries, cut down to what a rebuild of the
+/// quick store reads, so that rebuilding from the result gives the same store
+/// as rebuilding from `entries`:
+///
+/// * a live entry marked `quick`: `host`, `username`, `password`, `totp`,
+///   `notes`, `passkey` and its alternate sites;
+/// * a live file entry: the file's `label` and `name` only;
+/// * a live card with a number: its title, holder, number and expiry, and as
+///   `totp` the receiving device's piece of its CVV, never the PIN;
+/// * an ID, Wi-Fi network, secure note or SSH key: its kept fields only, and a
+///   note's text;
+///
+/// and nothing else. An entry that is both keeps both parts. `domains` is
+/// `clean_alt_hosts`'s. The caller wipes both lists.
+pub fn quick_view(
+    entries: [device.entry.Entry], domains: [device.quick.Domain],
+) -> Vec<device.entry.Entry> fails { device.quick.UnknownDomain } {
+    // Room for them all: a list that grows leaves short secrets behind.
+    let out: Vec<device.entry.Entry> = Vec.with_capacity(entries.len())
+    for e in entries {
+        if !is_live(e) { continue }
+        match move try view(e, domains) {
+            .Ok(v) => { if move v is .Some(kept) { out.push(move kept) } },
+            .Err(err) => {
+                for x in mut out { x.wipe() }
+                fail err
+            },
+        }
+    }
+    out
+}
+
+/// What a package carries of one live entry.
+fn view(e: device.entry.Entry, domains: [device.quick.Domain]) -> Option<device.entry.Entry> fails { device.quick.UnknownDomain } {
+    let login = e.quick && in_quick(e)
+    let card = is_card(e)
+    let kept: Option<Vec<str>> = if e.item is .Some(i) { kept_fields(i.kind) } else { .None }
+    if !login && !card && kept.is_none() && e.file.is_none() { return .None }
+
+    // What can fail first: nothing is copied before it.
+    let alt: Vec<str> = if login && !e.alt_hosts.is_empty() {
+        device.quick.clean_alt_hosts(e.host, e.alt_hosts, domains)?
+    } else {
+        []
+    }
+    let v = device.entry.Entry {}
+    if e.file is .Some(f) {
+        v.file = .Some(device.entry.FileRef {
+            label: f.label.clone(),
+            name: f.name.clone(),
+            mime: "",
+            size: 0,
+            blob: "",
+            key: "",
+            folder: "",
+        })
+    }
+    if e.item is .Some(i) {
+        if kept is .Some(names) {
+            let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
+            i.fields.for_each { k, value =>
+                let t = trim(value)
+                if names.contains(k) && !t.is_empty() { fields.insert(k.clone(), own(t)) }
+            }
+            v.item = .Some(item(i, move fields))
+            if i.kind == NOTE { v.notes = own(e.notes) }
+        } else if card {
+            let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
+            i.fields.for_each { k, value =>
+                if is_card_field(k) { fields.insert(k.clone(), own(value)) }
+            }
+            v.item = .Some(item(i, move fields))
+            if e.totp is .Some(t) { if t.fixed && t.piece != 0 { v.totp = .Some(code(t)) } }
+        }
+    }
+    if login {
+        v.host = e.host.clone()
+        v.username = e.username.clone()
+        v.password = own(e.password)
+        v.notes = own(e.notes)
+        v.quick = true
+        // The receiving device's piece, never a whole code unless kept on one
+        // device alone.
+        if e.totp is .Some(t) { if has_quick_code(e) { v.totp = .Some(code(t)) } }
+        v.passkey = e.passkey.clone()
+        // So the device's store finds it on them too.
+        v.alt_hosts = move alt
+    }
+    .Some(move v)
+}
+
+fn item(of: device.entry.Item, move fields: std.BTreeMap<str, str>) -> device.entry.Item {
+    device.entry.Item { kind: of.kind.clone(), title: of.title.clone(), fields: move fields, folder: "" }
+}
+
+fn code(t: device.entry.Totp) -> device.entry.Totp {
+    device.entry.Totp {
+        secret: own(t.secret),
+        issuer: t.issuer.clone(),
+        account: t.account.clone(),
+        digits: t.digits,
+        period: t.period,
+        algorithm: t.algorithm,
+        piece: t.piece,
+        alone: t.alone,
+        fixed: t.fixed,
+    }
+}
+
+/// A copy in a block of its own however short it is: wiping it wipes all there
+/// is of it (sjson.blood, `Val.own`).
+fn own(s: view str) -> str {
+    let block = std.bytes.Bytes.with_capacity(s.len() + 1)
+    block.push_str(s)
+    block.into_str() ?? ""
+}
+
+/// `str::trim`: Unicode's white space.
+fn trim(s: view str) -> view str {
+    let from: u64 = 0
+    while from < s.len() {
+        let d = std.text.decode_char(s, from)
+        if !std.text.is_whitespace(d.c) { break }
+        from += d.len
+    }
+    let to = s.len()
+    while to > from {
+        let at = std.text.char_start_before(s, to)
+        if !std.text.is_whitespace(std.text.decode_char(s, at).c) { break }
+        to = at
+    }
+    s[from..to]
+}
+
+/// How many live entries changed after `seen` (Unix seconds) other than
+/// `mine`: what a locked device has not seen yet, counted for it by an unlocked
+/// one. `mine` are the entry ids its own locked saves will have, which are
+/// changes it made, not news. A deletion or a retirement does not count.
+pub fn changed_since(entries: [device.entry.Entry], seen: u64, mine: [str]) -> u32 {
+    let known: std.BTreeMap<str, bool> = std.BTreeMap.new()
+    for id in mine { known.insert(id.clone(), true) }
+    let n: u32 = 0
+    for e in entries {
+        if is_live(e) && e.updated_at > seen && known.get_cloned(e.id).is_none() && n < 4294967295 { n += 1 }
+    }
+    n
+}

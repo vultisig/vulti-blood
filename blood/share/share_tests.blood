@@ -1,0 +1,52 @@
+// Notes and fingerprints by hand; harness-share compares with Rust, and has
+// the device keys. Run with
+//   BLOOD_TEST_VM=1 DYLD_LIBRARY_PATH=../../target/crypto blood test
+namespace share.tests
+
+extern service Live { fn live() -> i64 = "vc_live"; }
+
+fn a_note() -> share.UnsyncedNote {
+    share.UnsyncedNote { site: "bank.example", username: "a\"b", kind: "add", at: 7, by: "" }
+}
+
+test "a note is JSON padded with spaces, there and back" {
+    let n = a_note()
+    let plain = n.plain()
+    assert plain.len() == 256
+    let start: [u8] = "{\"t\":\"vulti/unsynced\",\"v\":1,\"site\":\"bank.example\",\"username\":\"a\\\"b\",\"kind\":\"add\",\"at\":7} "
+    assert plain.view_of()[..start.len()] == start
+    let got = share.UnsyncedNote.parse(plain)
+    assert got.is_some()
+    let back = got ?? share.UnsyncedNote { site: "", username: "", kind: "", at: 0, by: "" }
+    assert back.site == n.site && back.username == n.username && back.kind == "add" && back.at == 7 && back.by == ""
+}
+
+test "what is no note of this version is refused" {
+    assert share.UnsyncedNote.parse("{\"t\":\"vulti/unsynced\",\"v\":2,\"site\":\"s\",\"username\":\"u\",\"kind\":\"add\",\"at\":7}").is_none()
+    assert share.UnsyncedNote.parse("{\"t\":\"other\",\"v\":1,\"site\":\"s\",\"username\":\"u\",\"kind\":\"add\",\"at\":7}").is_none()
+    assert share.UnsyncedNote.parse("{}").is_none()
+    assert share.UnsyncedNote.parse(b"").is_none()
+}
+
+test "a fingerprint tells two lists apart" {
+    provide { share.cryp.Vc, Live } {
+        let ab: Vec<[u8]> = [b"a", b"b"]
+        let joined: Vec<[u8]> = [b"ab"]
+        let none: Vec<[u8]> = []
+        assert share.digest(ab)?.len() == 64
+        assert share.digest(ab)? != share.digest(joined)?
+        assert share.digest(none)? != share.digest(joined)?
+        assert Live.live() == 0
+    }
+}
+
+test "a key that is none is refused, and nobody is asked" {
+    provide { share.cryp.Vc, Live } {
+        let out = std.bytes.Bytes.zeroed(64)
+        assert (try share.seal_to_device(b"no point", b"x", mut out.slice_mut(0, 64))) == .Err(.BadPoint)
+        // Handle 5 is no device's: asking it would be the seam's error.
+        let device = share.cryp.DeviceKey.of(5)
+        assert (try share.open_with_device(device, b"no point", b"", mut out.slice_mut(0, 64))) == .Err(.BadPoint)
+        assert Live.live() == 0
+    }
+}

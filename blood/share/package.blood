@@ -1,0 +1,10 @@
+Package {
+    name: "share"
+    version: "0.1.0"
+    // The functions of ../../seam/share.h, and the imports of
+    // ../../seam/crypto.h (package.blood of ../cryp says how they link).
+    ffi: Ffi {
+        symbols: ["vb_share_*", "vc_*"]
+        macos: Link { lib_dirs: ["crypto"], libs: ["vulti_crypto"] }
+    }
+}

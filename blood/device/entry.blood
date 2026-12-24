@@ -1,0 +1,577 @@
+// The vault entry of vulti-core's vault.rs and the types inside it, with
+// their serde form (ENTRY.md): what `serde_json::from_str::<Entry>` takes
+// and `serde_json::to_string(&entry)` writes, byte for byte.
+//
+// From vault.rs: Entry, SecondFactor, PastPassword, PASSWORD_HISTORY,
+// MAX_ALT_HOSTS. From blob.rs: FileRef. From totp.rs: Totp, Algorithm.
+// From passkey.rs: Passkey. From item.rs: Item. Data only: none of their
+// methods.
+//
+// A member no version of the type knows is dropped when an entry is read,
+// as serde drops it.
+namespace device.entry
+
+/// The most alternate sites a login keeps.
+pub const MAX_ALT_HOSTS: u64 = 12
+/// How many earlier passwords a login keeps.
+pub const PASSWORD_HISTORY: u64 = 10
+
+@derive(Eq) pub struct Entry {
+    /// Random unique id, stable across edits. Used to merge on sync.
+    id: str = ""
+    /// Host the entry belongs to (empty for a pure note).
+    host: str = ""
+    username: str = ""
+    password: str = ""
+    notes: str = ""
+    /// Whether devices may copy this entry into their single-device quick tier.
+    quick: bool = false
+    /// Unix seconds when the entry was first created.
+    created_at: u64 = 0
+    /// Unix seconds; last writer wins on merge.
+    updated_at: u64 = 0
+    /// A deletion marker.
+    deleted: bool = false
+    /// Set when the entry is a file.
+    file: Option<FileRef> = .None
+    /// A one-time code attached to this entry.
+    totp: Option<Totp> = .None
+    /// A passkey for this site.
+    passkey: Option<Passkey> = .None
+    /// Only on a locked save: the username of the login it edits.
+    edit_of: Option<str> = .None
+    /// The login's earlier passwords, newest first.
+    password_history: Vec<PastPassword> = []
+    /// Set when the entry is a typed item.
+    item: Option<Item> = .None
+    /// The login page.
+    login_url: Option<str> = .None
+    /// Retired at these Unix seconds; 0 when not.
+    retired_at: u64 = 0
+    second_factor: Option<SecondFactor> = .None
+    /// Only on a locked Edit: the password is not changed.
+    keeps_password: bool = false
+    /// Only on a locked Edit: the fields it changes, by name.
+    changes: Vec<str> = []
+    /// Only on a locked Edit: one line to add under the notes.
+    note_line: str = ""
+    label: str = ""
+    /// Other sites this login also signs in on.
+    alt_hosts: Vec<str> = []
+    /// On the save an agent's password rotation makes.
+    agent_change: bool = false
+    /// When each field last changed, in Unix seconds, by name (merge.FIELDS).
+    stamps: std.BTreeMap<str, u64> = std.BTreeMap.new()
+}
+
+/// What a vault entry says about its file (blob.rs).
+@derive(Eq) pub struct FileRef {
+    label: str
+    name: str
+    mime: str
+    size: u64
+    blob: str
+    key: str
+    folder: str
+}
+
+/// The hash a one-time code uses (totp.rs).
+@derive(Copy, Eq) pub enum Algorithm { Sha1, Sha256, Sha512 }
+
+/// A one-time code's secret and its parameters (totp.rs).
+@derive(Eq) pub struct Totp {
+    secret: str
+    issuer: str
+    account: str
+    digits: u8
+    period: u32
+    algorithm: Algorithm
+    piece: u8
+    alone: bool
+    fixed: bool
+}
+
+/// One passkey (passkey.rs).
+@derive(Eq) pub struct Passkey {
+    rp_id: str
+    credential_id: Vec<u8>
+    user_handle: Vec<u8>
+    user_name: str
+    user_display_name: str
+    private_key: Vec<u8>
+    created_at: u64
+}
+
+/// What an item entry carries (item.rs).
+@derive(Eq) pub struct Item {
+    kind: str
+    title: str
+    fields: std.BTreeMap<str, str>
+    folder: str
+}
+
+/// A login's second factor, as known.
+@derive(Eq) pub struct SecondFactor { method: str, detail: str }
+
+/// One earlier password of a login.
+@derive(Eq) pub struct PastPassword {
+    password: str
+    /// Unix seconds when it stopped being the login's password.
+    replaced_at: u64
+}
+
+// ----------------------------------------------------------------- wiping
+//
+// Rust wipes a passkey's private key when it drops one; Blood has no drop to
+// hang that on, so whoever is done with an entry calls `wipe`. A short text
+// lies in the entry itself, not in a block of its own: a move leaves its
+// bytes where it was, which only the caller's own care can reach.
+
+/// Wipes what is secret in the entry: the passwords, the notes, the code's
+/// secret, the passkey's key, an item's fields and a file's key. What held
+/// one is gone from the entry with it; sites, names and dates stay.
+pub fn Entry.wipe(mut e: Entry) {
+    std.text.zeroize(mut e.password)
+    std.text.zeroize(mut e.notes)
+    std.text.zeroize(mut e.note_line)
+    e.wipe_totp()
+    e.wipe_passkey()
+    e.wipe_item()
+    e.wipe_file()
+    e.wipe_history()
+}
+
+// Each of these leaves an empty one in the entry's place first: taking the
+// old one out only copies it, and a short text's bytes would stay behind.
+
+pub fn Entry.wipe_totp(mut e: Entry) {
+    if e.totp.is_none() { return }
+    let blank = Totp {
+        secret: "",
+        issuer: "",
+        account: "",
+        digits: 0,
+        period: 0,
+        algorithm: .Sha1,
+        piece: 0,
+        alone: false,
+        fixed: false,
+    }
+    let old = std.mem.replace(mut e.totp, .Some(move blank))
+    if move old is .Some(t) {
+        let it = move t
+        std.text.zeroize(mut it.secret)
+    }
+    e.totp = .None
+}
+
+pub fn Entry.wipe_passkey(mut e: Entry) {
+    let old = std.mem.replace(mut e.passkey, .None)
+    if move old is .Some(p) {
+        let it = move p
+        std.Vec.zeroize(mut it.private_key)
+    }
+}
+
+pub fn Entry.wipe_item(mut e: Entry) {
+    let old = std.mem.replace(mut e.item, .None)
+    if move old is .Some(i) {
+        let it = move i
+        while it.fields.pop_first() is .Some(f) {
+            let (_, value) = move f
+            let v = move value
+            std.text.zeroize(mut v)
+        }
+    }
+}
+
+pub fn Entry.wipe_file(mut e: Entry) {
+    if e.file.is_none() { return }
+    let blank = FileRef { label: "", name: "", mime: "", size: 0, blob: "", key: "", folder: "" }
+    let old = std.mem.replace(mut e.file, .Some(move blank))
+    if move old is .Some(f) {
+        let it = move f
+        std.text.zeroize(mut it.key)
+    }
+    e.file = .None
+}
+
+pub fn Entry.wipe_history(mut e: Entry) {
+    for p in mut e.password_history { std.text.zeroize(mut p.password) }
+    e.password_history.clear()
+}
+
+// ---------------------------------------------------------------- reading
+
+/// An entry from its JSON, or `.None` where `serde_json::from_str` fails.
+/// What was read of one that is refused is wiped.
+pub fn Entry.parse(json: [u8]) -> Option<Entry> {
+    let doc = device.sjson.Doc.parse(json, device.sjson.Limits {})?
+    let e = Entry {}
+    if e.read_from(doc.root()).is_some() { return .Some(move e) }
+    e.wipe()
+    .None
+}
+
+const ENTRY: [str; 25] = [
+    "id", "host", "username", "password", "notes", "quick", "created_at", "updated_at", "deleted",
+    "file", "totp", "passkey", "edit_of", "password_history", "item", "login_url", "retired_at",
+    "second_factor", "keeps_password", "changes", "note_line", "label", "alt_hosts", "agent_change",
+    "stamps",
+]
+
+/// Fills `e`, member by member, so that whoever has it can wipe what was read
+/// before a member that is refused.
+fn Entry.read_from(mut e: Entry, n: device.sjson.Val) -> Option<()> {
+    let m = n.fields(ENTRY)?
+    e.id = m[0]?.own()?
+    e.host = m[1]?.own()?
+    e.username = m[2]?.own()?
+    e.password = m[3]?.own()?
+    e.notes = m[4]?.own()?
+    e.quick = m[5]?.as_bool()?
+    e.created_at = number_or_0(m[6])?
+    e.updated_at = m[7]?.as_u64()?
+    e.deleted = flag_or_false(m[8])?
+    if given(m[9]) is .Some(v) { e.file = .Some(FileRef.from_json(v)?) }
+    if given(m[10]) is .Some(v) { e.totp = .Some(Totp.from_json(v)?) }
+    if given(m[11]) is .Some(v) { e.passkey = .Some(Passkey.from_json(v)?) }
+    if given(m[12]) is .Some(v) { e.edit_of = .Some(v.own()?) }
+    if m[13] is .Some(v) { read_history(v, mut e.password_history)? }
+    if given(m[14]) is .Some(v) { e.item = .Some(Item.from_json(v)?) }
+    if given(m[15]) is .Some(v) { e.login_url = .Some(v.own()?) }
+    e.retired_at = number_or_0(m[16])?
+    if given(m[17]) is .Some(v) { e.second_factor = .Some(SecondFactor.from_json(v)?) }
+    e.keeps_password = flag_or_false(m[18])?
+    e.changes = texts_or_none(m[19])?
+    e.note_line = text_or_empty(m[20])?
+    e.label = text_or_empty(m[21])?
+    e.alt_hosts = texts_or_none(m[22])?
+    e.agent_change = flag_or_false(m[23])?
+    if m[24] is .Some(v) { e.stamps = stamps(v)? }
+    .Some(())
+}
+
+// In each of these the secret is read last: if anything is refused, there is
+// none to wipe yet.
+
+const FILE_REF: [str; 7] = ["label", "name", "mime", "size", "blob", "key", "folder"]
+
+pub fn FileRef.from_json(n: device.sjson.Val) -> Option<FileRef> {
+    let m = n.fields(FILE_REF)?
+    .Some(FileRef {
+        label: m[0]?.own()?,
+        name: m[1]?.own()?,
+        mime: m[2]?.own()?,
+        size: m[3]?.as_u64()?,
+        blob: m[4]?.own()?,
+        folder: text_or_empty(m[6])?,
+        key: m[5]?.own()?,
+    })
+}
+
+const TOTP: [str; 9] =
+    ["secret", "issuer", "account", "digits", "period", "algorithm", "piece", "alone", "fixed"]
+
+pub fn Totp.from_json(n: device.sjson.Val) -> Option<Totp> {
+    let m = n.fields(TOTP)?
+    .Some(Totp {
+        issuer: m[1]?.own()?,
+        account: m[2]?.own()?,
+        digits: at_most(m[3]?.as_u64()?, 255)?.to_u8(),
+        period: at_most(m[4]?.as_u64()?, 4294967295)?.to_u32(),
+        algorithm: match m[5] { .Some(v) => Algorithm.from_json(v)?, .None => .Sha1 },
+        piece: at_most(number_or_0(m[6])?, 255)?.to_u8(),
+        alone: flag_or_false(m[7])?,
+        fixed: flag_or_false(m[8])?,
+        secret: m[0]?.own()?,
+    })
+}
+
+/// A variant's name, or serde's other form of one: `{"Sha1":null}`.
+pub fn Algorithm.from_json(n: device.sjson.Val) -> Option<Algorithm> {
+    let name = n.variant()?
+    if name.is("Sha1") { return .Some(.Sha1) }
+    if name.is("Sha256") { return .Some(.Sha256) }
+    if name.is("Sha512") { return .Some(.Sha512) }
+    .None
+}
+
+const PASSKEY: [str; 7] =
+    ["rp_id", "credential_id", "user_handle", "user_name", "user_display_name", "private_key", "created_at"]
+
+pub fn Passkey.from_json(n: device.sjson.Val) -> Option<Passkey> {
+    let m = n.fields(PASSKEY)?
+    .Some(Passkey {
+        rp_id: m[0]?.own()?,
+        credential_id: hex(m[1]?)?,
+        user_handle: hex(m[2]?)?,
+        user_name: m[3]?.own()?,
+        user_display_name: text_or_empty(m[4])?,
+        created_at: number_or_0(m[6])?,
+        private_key: hex(m[5]?)?,
+    })
+}
+
+const ITEM: [str; 4] = ["kind", "title", "fields", "folder"]
+
+pub fn Item.from_json(n: device.sjson.Val) -> Option<Item> {
+    let m = n.fields(ITEM)?
+    .Some(Item {
+        kind: m[0]?.own()?,
+        title: text_or_empty(m[1])?,
+        folder: text_or_empty(m[3])?,
+        fields: match m[2] { .Some(v) => item_fields(v)?, .None => std.BTreeMap.new() },
+    })
+}
+
+const SECOND_FACTOR: [str; 2] = ["method", "detail"]
+
+pub fn SecondFactor.from_json(n: device.sjson.Val) -> Option<SecondFactor> {
+    let m = n.fields(SECOND_FACTOR)?
+    .Some(SecondFactor { method: m[0]?.own()?, detail: text_or_empty(m[1])? })
+}
+
+const PAST_PASSWORD: [str; 2] = ["password", "replaced_at"]
+
+pub fn PastPassword.from_json(n: device.sjson.Val) -> Option<PastPassword> {
+    let m = n.fields(PAST_PASSWORD)?
+    .Some(PastPassword { replaced_at: m[1]?.as_u64()?, password: m[0]?.own()? })
+}
+
+fn read_history(n: device.sjson.Val, mut out: Vec<PastPassword>) -> Option<()> {
+    if !n.is_array() { return .None }
+    out.reserve(n.len())
+    let it = n.elems()
+    while it.next(n) is .Some(v) { out.push(PastPassword.from_json(v)?) }
+    .Some(())
+}
+
+/// A map's members in the order of its keys, the last of two with one key.
+fn stamps(n: device.sjson.Val) -> Option<std.BTreeMap<str, u64>> {
+    if !n.is_map() { return .None }
+    let out: std.BTreeMap<str, u64> = std.BTreeMap.new()
+    let it = n.members()
+    while it.next(n) is .Some(m) { out.insert(m.name.own()?, m.value.as_u64()?) }
+    .Some(out)
+}
+
+fn item_fields(n: device.sjson.Val) -> Option<std.BTreeMap<str, str>> {
+    if !n.is_map() { return .None }
+    // Looked at first, so that nothing is copied out of a map that is refused.
+    let look = n.members()
+    while look.next(n) is .Some(m) { if !m.value.is_text() { return .None } }
+    let out: std.BTreeMap<str, str> = std.BTreeMap.new()
+    let it = n.members()
+    while it.next(n) is .Some(m) {
+        let old = out.replace(m.name.own()?, m.value.own()?)
+        if move old is .Some(v) {
+            let given_twice = move v
+            std.text.zeroize(mut given_twice)
+        }
+    }
+    .Some(out)
+}
+
+fn text_or_empty(o: Option<device.sjson.Val>) -> Option<str> {
+    match o { .Some(n) => n.own(), .None => .Some("") }
+}
+
+fn texts_or_none(o: Option<device.sjson.Val>) -> Option<Vec<str>> {
+    let .Some(n) = o else { return .Some([]) }
+    if !n.is_array() { return .None }
+    let out: Vec<str> = Vec.with_capacity(n.len())
+    let it = n.elems()
+    while it.next(n) is .Some(v) { out.push(v.own()?) }
+    .Some(out)
+}
+
+fn number_or_0(o: Option<device.sjson.Val>) -> Option<u64> {
+    match o { .Some(n) => n.as_u64(), .None => .Some(0) }
+}
+
+fn at_most(n: u64, max: u64) -> Option<u64> { if n <= max { .Some(n) } else { .None } }
+
+fn flag_or_false(o: Option<device.sjson.Val>) -> Option<bool> {
+    match o { .Some(n) => n.as_bool(), .None => .Some(false) }
+}
+
+/// An optional member: `null` is none.
+fn given(o: Option<device.sjson.Val>) -> Option<device.sjson.Val> from { o } {
+    match o { .Some(n) => if n.is_null() { .None } else { .Some(n) }, .None => .None }
+}
+
+/// Bytes written as hex digits, of either case.
+fn hex(n: device.sjson.Val) -> Option<Vec<u8>> {
+    if !n.is_hex() { return .None }
+    let s = n.own()?
+    let out = try { Option.Some(std.enc.hex_decode_vec(s)?) } catch { std.Malformed { .. } => .None }
+    // The digits of a passkey's key are as secret as the key.
+    std.text.zeroize(mut s)
+    out
+}
+
+// ---------------------------------------------------------------- writing
+
+/// The entry's JSON, as `serde_json::to_string`. `out` should have the room
+/// (`merge.seam.put_entry`): one that grows leaves its old copy behind.
+pub fn Entry.write_json(e: Entry, mut out: std.bytes.Bytes) {
+    out.push_str("{\"id\":")
+    std.json.push_str(mut out, e.id)
+    put_text(mut out, ",\"host\":", e.host)
+    put_text(mut out, ",\"username\":", e.username)
+    put_text(mut out, ",\"password\":", e.password)
+    put_text(mut out, ",\"notes\":", e.notes)
+    put_flag(mut out, ",\"quick\":", e.quick)
+    put_number(mut out, ",\"created_at\":", e.created_at)
+    put_number(mut out, ",\"updated_at\":", e.updated_at)
+    put_flag(mut out, ",\"deleted\":", e.deleted)
+    if e.file is .Some(f) {
+        out.push_str(",\"file\":")
+        f.write_json(mut out)
+    }
+    if e.totp is .Some(t) {
+        out.push_str(",\"totp\":")
+        t.write_json(mut out)
+    }
+    if e.passkey is .Some(p) {
+        out.push_str(",\"passkey\":")
+        p.write_json(mut out)
+    }
+    if e.edit_of is .Some(s) { put_text(mut out, ",\"edit_of\":", s) }
+    if !e.password_history.is_empty() {
+        out.push_str(",\"password_history\":[")
+        for i in 0..e.password_history.len() {
+            if i > 0 { out.push_byte(',') }
+            put_text(mut out, "{\"password\":", e.password_history[i].password)
+            put_number(mut out, ",\"replaced_at\":", e.password_history[i].replaced_at)
+            out.push_byte('}')
+        }
+        out.push_byte(']')
+    }
+    if e.item is .Some(i) {
+        out.push_str(",\"item\":")
+        i.write_json(mut out)
+    }
+    if e.login_url is .Some(s) { put_text(mut out, ",\"login_url\":", s) }
+    if e.retired_at != 0 { put_number(mut out, ",\"retired_at\":", e.retired_at) }
+    if e.second_factor is .Some(s) {
+        put_text(mut out, ",\"second_factor\":{\"method\":", s.method)
+        if !s.detail.is_empty() { put_text(mut out, ",\"detail\":", s.detail) }
+        out.push_byte('}')
+    }
+    if e.keeps_password { out.push_str(",\"keeps_password\":true") }
+    if !e.changes.is_empty() { put_texts(mut out, ",\"changes\":", e.changes) }
+    if !e.note_line.is_empty() { put_text(mut out, ",\"note_line\":", e.note_line) }
+    if !e.label.is_empty() { put_text(mut out, ",\"label\":", e.label) }
+    if !e.alt_hosts.is_empty() { put_texts(mut out, ",\"alt_hosts\":", e.alt_hosts) }
+    if e.agent_change { out.push_str(",\"agent_change\":true") }
+    if !e.stamps.is_empty() {
+        out.push_str(",\"stamps\":")
+        let first = true
+        e.stamps.for_each { k, v =>
+            out.push_byte(if first { '{' } else { ',' })
+            first = false
+            std.json.push_str(mut out, k)
+            out.push_byte(':')
+            out.push_u64(v)
+        }
+        out.push_byte('}')
+    }
+    out.push_byte('}')
+}
+
+pub fn FileRef.write_json(f: FileRef, mut out: std.bytes.Bytes) {
+    put_text(mut out, "{\"label\":", f.label)
+    put_text(mut out, ",\"name\":", f.name)
+    put_text(mut out, ",\"mime\":", f.mime)
+    put_number(mut out, ",\"size\":", f.size)
+    put_text(mut out, ",\"blob\":", f.blob)
+    put_text(mut out, ",\"key\":", f.key)
+    if !f.folder.is_empty() { put_text(mut out, ",\"folder\":", f.folder) }
+    out.push_byte('}')
+}
+
+pub fn Totp.write_json(t: Totp, mut out: std.bytes.Bytes) {
+    put_text(mut out, "{\"secret\":", t.secret)
+    put_text(mut out, ",\"issuer\":", t.issuer)
+    put_text(mut out, ",\"account\":", t.account)
+    put_number(mut out, ",\"digits\":", t.digits.to_u64())
+    put_number(mut out, ",\"period\":", t.period.to_u64())
+    out.push_str(match t.algorithm {
+        .Sha1 => ",\"algorithm\":\"Sha1\"",
+        .Sha256 => ",\"algorithm\":\"Sha256\"",
+        .Sha512 => ",\"algorithm\":\"Sha512\"",
+    })
+    if t.piece != 0 { put_number(mut out, ",\"piece\":", t.piece.to_u64()) }
+    if t.alone { out.push_str(",\"alone\":true") }
+    if t.fixed { out.push_str(",\"fixed\":true") }
+    out.push_byte('}')
+}
+
+pub fn Passkey.write_json(p: Passkey, mut out: std.bytes.Bytes) {
+    put_text(mut out, "{\"rp_id\":", p.rp_id)
+    put_hex(mut out, ",\"credential_id\":", p.credential_id)
+    put_hex(mut out, ",\"user_handle\":", p.user_handle)
+    put_text(mut out, ",\"user_name\":", p.user_name)
+    if !p.user_display_name.is_empty() { put_text(mut out, ",\"user_display_name\":", p.user_display_name) }
+    put_hex(mut out, ",\"private_key\":", p.private_key)
+    put_number(mut out, ",\"created_at\":", p.created_at)
+    out.push_byte('}')
+}
+
+pub fn Item.write_json(i: Item, mut out: std.bytes.Bytes) {
+    put_text(mut out, "{\"kind\":", i.kind)
+    if !i.title.is_empty() { put_text(mut out, ",\"title\":", i.title) }
+    if !i.fields.is_empty() {
+        out.push_str(",\"fields\":")
+        let first = true
+        i.fields.for_each { k, v =>
+            out.push_byte(if first { '{' } else { ',' })
+            first = false
+            std.json.push_str(mut out, k)
+            out.push_byte(':')
+            std.json.push_str(mut out, v)
+        }
+        out.push_byte('}')
+    }
+    if !i.folder.is_empty() { put_text(mut out, ",\"folder\":", i.folder) }
+    out.push_byte('}')
+}
+
+// Each writes `lead` (the member's name and what comes before it), then the value.
+
+fn put_text(mut out: std.bytes.Bytes, lead: str, s: str) {
+    out.push_str(lead)
+    std.json.push_str(mut out, s)
+}
+
+fn put_number(mut out: std.bytes.Bytes, lead: str, n: u64) {
+    out.push_str(lead)
+    out.push_u64(n)
+}
+
+fn put_flag(mut out: std.bytes.Bytes, lead: str, b: bool) {
+    out.push_str(lead)
+    out.push_str(if b { "true" } else { "false" })
+}
+
+fn put_texts(mut out: std.bytes.Bytes, lead: str, list: [str]) {
+    out.push_str(lead)
+    for i in 0..list.len() {
+        out.push_byte(if i == 0 { '[' } else { ',' })
+        std.json.push_str(mut out, list[i])
+    }
+    out.push_byte(']')
+}
+
+fn put_hex(mut out: std.bytes.Bytes, lead: str, b: [u8]) {
+    out.push_str(lead)
+    out.push_byte('"')
+    // Straight into `out`: a text made on the way would keep a passkey's key.
+    for x in b {
+        out.push_byte(std.enc.hex_digit_lower((x >> 4).to_u64()))
+        out.push_byte(std.enc.hex_digit_lower((x & 15).to_u64()))
+    }
+    out.push_byte('"')
+}

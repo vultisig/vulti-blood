@@ -1,0 +1,147 @@
+// The seam (../../seam/vaults.h): the operations of `vaults` as C functions.
+// The glue between the port (vaults.blood) and whatever calls it; the Rust
+// side's twin is harness-vaults/src/lib.rs.
+namespace vaults.seam
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+
+@export("vb_vaults_normalize")
+pub fn vb_vaults_normalize(name: [u8], mut out: [u8]) -> i32 {
+    let .Some(n) = text(name) else { return NONE }
+    put_text(try vaults.normalize_vault_name(n), mut out)
+}
+
+/// Out: 0, the slot's tag (64), its key's handle (u64), which the caller
+/// releases (vc_release).
+@export("vb_vaults_derive")
+pub fn vb_vaults_derive(device: u64, name: [u8], mut out: [u8]) -> i32 needs { vaults.cryp.Vc } {
+    let .Some(n) = text(name) else { return NONE }
+    // Before the user is asked for an approval.
+    if out.len() < 73 { return TOO_SMALL }
+    put_slot(try vaults.VaultSlot.derive(vaults.cryp.DeviceKey.of(device), n), mut out)
+}
+
+@export("vb_vaults_derive_decoy")
+pub fn vb_vaults_derive_decoy(device: u64, mut out: [u8]) -> i32 needs { vaults.cryp.Vc } {
+    if out.len() < 73 { return TOO_SMALL }
+    put_slot(try vaults.VaultSlot.derive_decoy(vaults.cryp.DeviceKey.of(device)), mut out)
+}
+
+fn put_slot(move r: Result<vaults.VaultSlot, vaults.cryp.Error>, mut out: [u8]) -> i32 {
+    match move r {
+        .Ok(slot) => {
+            let (tag, key) = slot.into_parts()
+            out[0] = 0
+            let _ = std.slice.copy_bytes(mut out[1..65], tag)
+            let h = key.into_handle()
+            for i in 0..8 { out[65 + i] = ((h >> (8 * i.to_u32())) & 0xFF).to_u8() }
+            73
+        },
+        .Err(e) => refused(e, mut out),
+    }
+}
+
+@export("vb_vaults_seal")
+pub fn vb_vaults_seal(key: u64, tag: [u8], plain: [u8], mut out: [u8]) -> i32 needs { vaults.cryp.Vc } {
+    // Before anything random is drawn: the caller asks again with more room.
+    if out.len() < 1 + vaults.sealed_len(plain.len()) { return TOO_SMALL }
+    counted(try vaults.seal(vaults.cryp.KeyRef.of(key), tag, plain, mut out[1..]), mut out)
+}
+
+@export("vb_vaults_open")
+pub fn vb_vaults_open(key: u64, tag: [u8], sealed: [u8], mut out: [u8]) -> i32 needs { vaults.cryp.Vc } {
+    // Room for the most there can be: how long it is, only opening it says.
+    if out.len() < 1 + std.num.max(sealed.len(), vaults.cryp.XCHACHA_OVERHEAD) - vaults.cryp.XCHACHA_OVERHEAD { return TOO_SMALL }
+    counted(try vaults.open(vaults.cryp.KeyRef.of(key), tag, sealed, mut out[1..]), mut out)
+}
+
+/// Out: 0, a tag (64), a blob.
+@export("vb_vaults_decoy")
+pub fn vb_vaults_decoy(mut out: [u8]) -> i32 needs { vaults.cryp.Vc } {
+    if out.len() < 65 + vaults.MAX_DECOY { return TOO_SMALL }
+    match move try vaults.decoy(mut out[65..]) {
+        .Ok(made) => {
+            let (tag, n) = move made
+            out[0] = 0
+            let _ = std.slice.copy_bytes(mut out[1..65], tag)
+            (65 + n).to_i32()
+        },
+        .Err(e) => refused(e, mut out),
+    }
+}
+
+@export("vb_vaults_qr")
+pub fn vb_vaults_qr(offer: [u8], name: [u8], mut out: [u8]) -> i32 {
+    let .Some(o) = text(offer) else { return NONE }
+    let .Some(n) = text(name) else { return NONE }
+    put_text(try vaults.qr_with_vault(o, n), mut out)
+}
+
+@export("vb_vaults_qr_route")
+pub fn vb_vaults_qr_route(offer: [u8], name: [u8], route: [u8], mut out: [u8]) -> i32 {
+    let .Some(o) = text(offer) else { return NONE }
+    let .Some(n) = text(name) else { return NONE }
+    let .Some(r) = text(route) else { return NONE }
+    put_text(try vaults.qr_with_route(o, n, r), mut out)
+}
+
+/// Out: 0; the offer and the name, each a u32 length and UTF-8; u8 0, or 1 and
+/// the route as they are.
+@export("vb_vaults_split_qr")
+pub fn vb_vaults_split_qr(scanned: [u8], mut out: [u8]) -> i32 {
+    let .Some(t) = text(scanned) else { return NONE }
+    match move try vaults.split_qr_route(t) {
+        .Ok(s) => {
+            let f = std.bytes.Bytes.new()
+            f.push_byte(0)
+            f.push_u32_le(s.offer.len().to_u32())
+            f.push_str(s.offer)
+            f.push_u32_le(s.name.len().to_u32())
+            f.push_str(s.name)
+            if s.route is .Some(r) {
+                f.push_byte(1)
+                f.push_u32_le(r.len().to_u32())
+                f.push_str(r)
+            } else {
+                f.push_byte(0)
+            }
+            if f.len() > out.len() { TOO_SMALL } else { std.slice.copy_bytes(mut out, f).to_i32() }
+        },
+        .Err(e) => refused(e, mut out),
+    }
+}
+
+fn text(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+/// 0 and the text.
+fn put_text(r: Result<str, vaults.cryp.Error>, mut out: [u8]) -> i32 {
+    match r {
+        .Ok(s) => {
+            if out.len() < 1 + s.len() { return TOO_SMALL }
+            out[0] = 0
+            (1 + std.slice.copy_bytes(mut out[1..], s)).to_i32()
+        },
+        .Err(e) => refused(e, mut out),
+    }
+}
+
+/// The bytes written after the first, which says that it went well.
+fn counted(r: Result<u64, vaults.cryp.Error>, mut out: [u8]) -> i32 {
+    match r {
+        .Ok(n) => {
+            out[0] = 0
+            (1 + n).to_i32()
+        },
+        .Err(e) => refused(e, mut out),
+    }
+}
+
+/// The error's byte, alone.
+fn refused(e: vaults.cryp.Error, mut out: [u8]) -> i32 {
+    if out.len() < 1 { return TOO_SMALL }
+    out[0] = e.tag()
+    1
+}

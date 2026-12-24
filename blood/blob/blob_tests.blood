@@ -1,0 +1,39 @@
+// Files by hand; harness-blob compares with Rust. Run with
+//   BLOOD_TEST_VM=1 DYLD_LIBRARY_PATH=../../target/crypto blood test
+namespace blob.tests
+
+extern service Live { fn live() -> i64 = "vc_live"; }
+
+test "a folder is a clean path" {
+    assert blob.folder_path("  Taxes / /2025/") == "Taxes/2025"
+    assert blob.folder_path("../a/./b") == "a/b"
+    assert blob.folder_path(" / ") == ""
+}
+
+test "an id is 64 digits in lower case" {
+    let id = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    assert blob.is_blob_id(id)
+    assert !blob.is_blob_id(id[1..])
+    assert !blob.is_blob_id("BA7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+    assert !blob.is_blob_id("../816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+}
+
+test "a file is opened by its entry alone" {
+    provide { blob.cryp.Vc, Live } {
+        let out = std.bytes.Bytes.zeroed(64 + 4 + 40)
+        let id = blob.seal_file(b"file", mut out.slice_mut(0, 108))?
+        let key = out.view_of()[..64]
+        let sealed = out.view_of()[64..]
+        assert blob.blob_id(sealed)? == id
+        let plain = std.bytes.Bytes.zeroed(4)
+        assert blob.open_file(4, id, key, sealed, mut plain.slice_mut(0, 4))? == 4
+        assert plain.view_of() == b"file"
+        // Another length, another id, another key, a byte less.
+        assert (try blob.open_file(5, id, key, sealed, mut plain.slice_mut(0, 4))) == .Err(.Decrypt)
+        assert (try blob.open_file(4, id[1..], key, sealed, mut plain.slice_mut(0, 4))) == .Err(.Decrypt)
+        assert (try blob.open_file(4, id, id, sealed, mut plain.slice_mut(0, 4))) == .Err(.Decrypt)
+        assert (try blob.open_file(4, id, b"none", sealed, mut plain.slice_mut(0, 4))) == .Err(.Malformed)
+        assert (try blob.open_file(4, id, key, sealed[1..], mut plain.slice_mut(0, 4))) == .Err(.Decrypt)
+        assert Live.live() == 0
+    }
+}

@@ -1,0 +1,278 @@
+// The cryptography of Vulti's core as a Blood module calls it: the functions
+// of ../../seam/crypto.h, which Rust implements (crypto-seam/), and thin
+// wrappers that keep a caller from misusing them. Nothing here computes.
+//
+// A key is a handle of one that Rust holds. The types that own one are
+// linear, so a caller that forgets `release` does not compile. (A trap skips
+// it: the caller of the library then calls vc_release_since.) What stands for
+// a key that someone else owns is a `KeyRef`.
+//
+// Where an operation gives bytes, the caller gives the room, which for a
+// plaintext it wipes. Room that is too small or arguments that overlap are
+// faults of the module, `Error.Seam`, never an answer for the user.
+//
+// THE SOURCE is blood/cryp/cryp.blood. The other packages have copies in a
+// namespace of their own: edit there, then run scripts/sync-cryp.sh.
+namespace cryp
+
+pub extern service Vc {
+    fn release(handle: u64) -> i64 = "vc_release";
+    fn random(mut out: [u8]) -> i64 = "vc_random";
+    fn sha256(data: [u8], mut out: [u8]) -> i64 = "vc_sha256";
+    fn sha256_new() -> i64 = "vc_sha256_new";
+    fn sha256_update(hash: u64, data: [u8]) -> i64 = "vc_sha256_update";
+    fn sha256_finish(hash: u64, mut out: [u8]) -> i64 = "vc_sha256_finish";
+    fn hmac_sha256(key: u64, data: [u8], mut out: [u8]) -> i64 = "vc_hmac_sha256";
+    fn hmac_sha256_verify(key: u64, data: [u8], tag: [u8]) -> i64 = "vc_hmac_sha256_verify";
+    fn hkdf_tag(shared: u64, info: [u8], mut out: [u8]) -> i64 = "vc_hkdf_tag";
+    fn hkdf_key(shared: u64, info: [u8]) -> i64 = "vc_hkdf_key";
+    fn file_key_random() -> i64 = "vc_file_key_random";
+    fn file_key_from_hex(text: [u8]) -> i64 = "vc_file_key_from_hex";
+    fn file_key_to_hex(key: u64, mut out: [u8]) -> i64 = "vc_file_key_to_hex";
+    fn xchacha_seal(key: u64, aad: [u8], plain: [u8], mut out: [u8]) -> i64 = "vc_xchacha_seal";
+    fn xchacha_open(key: u64, aad: [u8], sealed: [u8], mut out: [u8]) -> i64 = "vc_xchacha_open";
+    fn p256_point(bytes: [u8], mut out: [u8]) -> i64 = "vc_p256_point";
+    fn p256_hash_to_point(suite: [u8], data: [u8], mut out: [u8]) -> i64 = "vc_p256_hash_to_point";
+    fn device_ecdh(device: u64, peer: [u8]) -> i64 = "vc_device_ecdh";
+    fn seal(recipient: [u8], aad: [u8], plain: [u8], mut out: [u8]) -> i64 = "vc_seal";
+    fn seal_ephemeral(sealed: [u8], mut out: [u8]) -> i64 = "vc_seal_ephemeral";
+    fn seal_open(shared: u64, own_public: [u8], aad: [u8], sealed: [u8], mut out: [u8]) -> i64 = "vc_seal_open";
+}
+
+/// The errors of vulti-core's error.rs that the modules over this seam raise.
+@derive(Copy, Eq, Show) pub enum Error {
+    /// sealed data is malformed
+    Malformed,
+    /// decryption failed
+    Decrypt,
+    /// invalid curve point
+    BadPoint,
+    /// device key operation failed (what the key said stays with the app)
+    DeviceKey,
+    /// invalid vault name
+    BadVaultName,
+    /// file is larger than 16 MB
+    FileTooLarge,
+    /// A fault of this side or of the seam: its VC_* code.
+    Seam { code: i64 },
+}
+
+/// What a module's seam gives for the error: a byte that is not 0.
+pub fn Error.tag(e: Error) -> u8 {
+    match e {
+        .Malformed => 1,
+        .Decrypt => 2,
+        .BadPoint => 3,
+        .DeviceKey => 4,
+        .BadVaultName => 5,
+        .FileTooLarge => 6,
+        .Seam { .. } => 7,
+    }
+}
+
+/// A result of the seam: what it counts, or its error.
+fn done(n: i64) -> u64 fails { Error } {
+    if n >= 0 { return n.to_u64() }
+    if n == -111 { fail Error.Malformed }
+    if n == -112 { fail Error.Decrypt }
+    if n == -113 { fail Error.BadPoint }
+    if n == -115 { fail Error.DeviceKey }
+    fail Error.Seam { code: n }
+}
+
+/// A key Rust holds, and whoever has this value releases.
+pub linear struct Key { priv handle: u64 }
+
+/// A key Rust holds and someone else releases.
+@derive(Copy) pub struct KeyRef { priv handle: u64 }
+
+/// A device key's answer, which Rust holds.
+pub linear struct Shared { priv handle: u64 }
+
+/// The device's own key-agreement key: the app gave it to Rust
+/// (vc_device_new) and releases it. One use is one approval by the user.
+@derive(Copy) pub struct DeviceKey { priv handle: u64 }
+
+/// A SHA-256 in parts, which Rust holds.
+pub linear struct Hash { priv handle: u64 }
+
+pub fn Key.release(move k: Key) needs { Vc } {
+    let Key { handle } = move k
+    let _ = Vc.release(handle)
+}
+
+pub fn Shared.release(move s: Shared) needs { Vc } {
+    let Shared { handle } = move s
+    let _ = Vc.release(handle)
+}
+
+pub fn Key.held(k: Key) -> KeyRef { KeyRef { handle: k.handle } }
+
+/// The handle, for the app to hold: from now on it releases it.
+pub fn Key.into_handle(move k: Key) -> u64 {
+    let Key { handle } = move k
+    handle
+}
+
+pub fn KeyRef.of(handle: u64) -> KeyRef { KeyRef { handle } }
+
+pub fn DeviceKey.of(handle: u64) -> DeviceKey { DeviceKey { handle } }
+
+// ------------------------------------------------------------- randomness
+
+/// Fills `out` with the system's random bytes.
+pub fn random(mut out: [u8]) needs { Vc } fails { Error } {
+    let _ = done(Vc.random(mut out))?
+}
+
+// ---------------------------------------------------------------- SHA-256
+
+pub fn sha256(data: [u8]) -> [u8; 32] needs { Vc } fails { Error } {
+    let out: [u8; 32] = [0; 32]
+    let _ = done(Vc.sha256(data, mut out))?
+    out
+}
+
+pub fn Hash.new() -> Hash needs { Vc } fails { Error } { Hash { handle: done(Vc.sha256_new())? } }
+
+pub fn Hash.update(h: Hash, data: [u8]) needs { Vc } fails { Error } {
+    let _ = done(Vc.sha256_update(h.handle, data))?
+}
+
+pub fn Hash.finish(move h: Hash) -> [u8; 32] needs { Vc } fails { Error } {
+    let Hash { handle } = move h
+    let out: [u8; 32] = [0; 32]
+    let n = Vc.sha256_finish(handle, mut out)
+    if n < 0 { let _ = Vc.release(handle) }
+    let _ = done(n)?
+    out
+}
+
+/// For a hash that is not finished after all.
+pub fn Hash.release(move h: Hash) needs { Vc } {
+    let Hash { handle } = move h
+    let _ = Vc.release(handle)
+}
+
+// ------------------------------------------------------------------- MACs
+
+pub fn KeyRef.hmac(k: KeyRef, data: [u8]) -> [u8; 32] needs { Vc } fails { Error } {
+    let out: [u8; 32] = [0; 32]
+    let _ = done(Vc.hmac_sha256(k.handle, data, mut out))?
+    out
+}
+
+/// Fails with `Decrypt` when `tag` is not data's.
+pub fn KeyRef.verify(k: KeyRef, data: [u8], tag: [u8]) needs { Vc } fails { Error } {
+    let _ = done(Vc.hmac_sha256_verify(k.handle, data, tag))?
+}
+
+// ------------------------------------------------------------- derivation
+
+/// The device key's answer for the point `peer`: one approval.
+pub fn DeviceKey.ecdh(d: DeviceKey, peer: [u8]) -> Shared needs { Vc } fails { Error } {
+    Shared { handle: done(Vc.device_ecdh(d.handle, peer))? }
+}
+
+/// Its 32 bytes under a label, for a tag that is stored in the open. Never
+/// the label of a key.
+pub fn Shared.tag(s: Shared, info: [u8]) -> [u8; 32] needs { Vc } fails { Error } {
+    let out: [u8; 32] = [0; 32]
+    let _ = done(Vc.hkdf_tag(s.handle, info, mut out))?
+    out
+}
+
+/// Its key under a label.
+pub fn Shared.key(s: Shared, info: [u8]) -> Key needs { Vc } fails { Error } {
+    Key { handle: done(Vc.hkdf_key(s.handle, info))? }
+}
+
+/// A public key checked, in its short form.
+pub fn point(bytes: [u8]) -> [u8; 33] needs { Vc } fails { Error } {
+    let out: [u8; 33] = [0; 33]
+    let _ = done(Vc.p256_point(bytes, mut out))?
+    out
+}
+
+/// `data` hashed to P-256 under the tag `suite`.
+pub fn hash_to_point(suite: [u8], data: [u8]) -> [u8; 33] needs { Vc } fails { Error } {
+    let out: [u8; 33] = [0; 33]
+    let _ = done(Vc.p256_hash_to_point(suite, data, mut out))?
+    out
+}
+
+/// `quick::blind_slot`, whose parts are all operations of the seam: the
+/// answer of the device's key for `input` (one approval), as a lookup tag in
+/// hex and a key, under the caller's labels.
+pub fn blind_slot(
+    device: DeviceKey, input: [u8], suite: [u8], tag_info: [u8], key_info: [u8],
+) -> (str, Key) needs { Vc } fails { Error } {
+    let z = device.ecdh(hash_to_point(suite, input)?)?
+    defer z.release()
+    let tag = hex(z.tag(tag_info)?)
+    (move tag, z.key(key_info)?)
+}
+
+// ----------------------------------------------------------- a file's key
+
+pub fn Key.random_file_key() -> Key needs { Vc } fails { Error } { Key { handle: done(Vc.file_key_random())? } }
+
+pub fn Key.from_hex(text: [u8]) -> Key needs { Vc } fails { Error } {
+    Key { handle: done(Vc.file_key_from_hex(text))? }
+}
+
+/// A file's key as 64 digits into `out`, which the caller wipes: how the
+/// entry stores it. No other key can be had.
+pub fn KeyRef.put_hex(k: KeyRef, mut out: [u8]) needs { Vc } fails { Error } {
+    let _ = done(Vc.file_key_to_hex(k.handle, mut out))?
+}
+
+// ----------------------------------------------------- XChaCha20-Poly1305
+
+/// What sealing adds: the nonce and the tag.
+pub const XCHACHA_OVERHEAD: u64 = 40
+
+/// Into `out`, a nonce of its own first: how many bytes.
+pub fn KeyRef.seal(k: KeyRef, aad: [u8], plain: [u8], mut out: [u8]) -> u64 needs { Vc } fails { Error } {
+    done(Vc.xchacha_seal(k.handle, aad, plain, mut out))?
+}
+
+/// The plaintext into `out`, which the caller wipes: how many bytes.
+pub fn KeyRef.open(k: KeyRef, aad: [u8], sealed: [u8], mut out: [u8]) -> u64 needs { Vc } fails { Error } {
+    done(Vc.xchacha_open(k.handle, aad, sealed, mut out))?
+}
+
+// --------------------------------------------------------- the P-256 seal
+
+/// What sealing to a public key adds: the ephemeral point and the tag.
+pub const SEAL_OVERHEAD: u64 = 49
+
+/// `seal::seal` into `out`: how many bytes.
+pub fn seal(recipient: [u8], plain: [u8], aad: [u8], mut out: [u8]) -> u64 needs { Vc } fails { Error } {
+    done(Vc.seal(recipient, aad, plain, mut out))?
+}
+
+/// `seal::ephemeral_of`.
+pub fn ephemeral_of(sealed: [u8]) -> [u8; 33] needs { Vc } fails { Error } {
+    let out: [u8; 33] = [0; 33]
+    let _ = done(Vc.seal_ephemeral(sealed, mut out))?
+    out
+}
+
+/// `seal::open_with_x`: the plaintext into `out`, which the caller wipes; how
+/// many bytes.
+pub fn Shared.open(s: Shared, own_public: [u8], sealed: [u8], aad: [u8], mut out: [u8]) -> u64 needs { Vc } fails { Error } {
+    done(Vc.seal_open(s.handle, own_public, aad, sealed, mut out))?
+}
+
+// ------------------------------------------------------------------- text
+
+/// Bytes that are no secret as hex digits, lower case.
+pub fn hex(bytes: [u8]) -> str {
+    let out = std.text.with_capacity(2 * bytes.len())
+    for b in bytes {
+        out.push_byte(std.enc.hex_digit_lower((b >> 4).to_u64()) & 127)
+        out.push_byte(std.enc.hex_digit_lower((b & 15).to_u64()) & 127)
+    }
+    out
+}

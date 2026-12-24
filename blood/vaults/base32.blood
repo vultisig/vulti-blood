@@ -1,0 +1,47 @@
+// RFC 4648's base32, upper case and unpadded, as the `base32` crate 0.5.1
+// writes and reads it with `Alphabet::Rfc4648 { padding: false }`: reading is
+// as lenient about left-over bits as it is.
+namespace vaults.base32
+
+const LETTERS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+
+pub fn encode(data: [u8]) -> str {
+    let out = std.text.with_capacity(data.len() * 8 / 5 + 1)
+    let held: u32 = 0
+    let bits: u32 = 0
+    for b in data {
+        held = ((held << 8) | b.to_u32()) & 0xFFFF
+        bits += 8
+        while bits >= 5 {
+            bits -= 5
+            out.push_byte(LETTERS.byte(((held >> bits) & 31).to_u64()) & 127)
+        }
+    }
+    if bits > 0 { out.push_byte(LETTERS.byte(((held << (5 - bits)) & 31).to_u64()) & 127) }
+    out
+}
+
+/// The whole bytes that `text` has the bits of, or `.None` for any other
+/// letter, small ones included. What bits are left over is not looked at.
+pub fn decode(text: [u8]) -> Option<Vec<u8>> {
+    let out: Vec<u8> = Vec.with_capacity(text.len() * 5 / 8)
+    let held: u32 = 0
+    let bits: u32 = 0
+    for c in text {
+        let v: u8 = 0
+        if c >= 'A' && c <= 'Z' {
+            v = c - 'A'
+        } else if c >= '2' && c <= '7' {
+            v = c - '2' + 26
+        } else {
+            return .None
+        }
+        held = ((held << 5) | v.to_u32()) & 0xFFFF
+        bits += 5
+        if bits >= 8 {
+            bits -= 8
+            out.push(((held >> bits) & 0xFF).to_u8())
+        }
+    }
+    .Some(out)
+}
