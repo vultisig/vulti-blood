@@ -1,0 +1,138 @@
+// What `behind` needs of vulti-ffi's lib.rs, and only that: a device's sync
+// record, and the part of `UnlockedVault::reconcile` that reads the device
+// records and the changes out of the vault's opened entries.
+//
+// Opening the entries is cryptography and is not here: they come in opened.
+namespace behind
+
+const DEVICE_ENTRY_PREFIX: str = "vulti-device-"
+
+/// When a device of the vault last synced, as it recorded itself. Kept in
+/// the vault (as a record the apps never see as an entry), so every device
+/// sees every device's, the newest one winning.
+@derive(Eq, Show) pub struct DeviceSeen {
+    /// The device's id in the roster, 1 to 3.
+    id: u8
+    /// The name it gives itself, as shown when linking.
+    name: str
+    /// Unix seconds of its last sync.
+    synced_at: u64
+    /// The newest change it holds (`VaultContents.watermark` when it
+    /// synced), so the others can count what it is missing (SPEC.md 6.36).
+    /// 0 in a record from before watermarks: its `synced_at` stands in.
+    watermark: u64
+}
+
+/// The four fields of an opened `Entry` that the decision reads.
+pub struct Entry { id: str, username: str, updated_at: u64, notes: str }
+
+/// The device id a device record is for, or None for any other entry.
+fn device_of(id: str) -> Option<u8> {
+    if !id.starts_with(DEVICE_ENTRY_PREFIX) { return .None }
+    parse_u8(std.bytes.of_str(id)[DEVICE_ENTRY_PREFIX.len()..])
+}
+
+/// Rust's `str::parse::<u8>`: a `+` may lead, zeros may, nothing else.
+fn parse_u8(digits: [u8]) -> Option<u8> {
+    let i: u64 = 0
+    if digits.len() > 1 && digits[0] == '+' { i = 1 }
+    if i == digits.len() { return .None }
+    let n: u32 = 0
+    while i < digits.len() {
+        let c = digits[i]
+        if c < '0' || c > '9' { return .None }
+        n = n * 10 + (c - '0').to_u32()
+        if n > 255 { return .None }
+        i = i + 1
+    }
+    .Some(n.to_u8())
+}
+
+/// The watermark in a device record's notes, `{"w":<seconds>}`: the Rust's
+/// `serde_json::from_str::<SeenNote>`, `.None` where that is an error. An
+/// unknown member is skipped, `w` given twice is refused, and serde takes
+/// the struct as an array (`[5]`) too.
+fn seen_note(notes: str) -> Option<u64> {
+    // serde_json does not count the depth of a value it skips, nor mind
+    // half of a surrogate pair in one; in a member's name it does.
+    let doc = std.json.Doc.new()
+    let whole = try { doc.parse_into_with(notes, options(.Reject))?; true } catch { std.json.Bad { .. } => false }
+    if !whole {
+        try { doc.parse_into_with(notes, options(.Replace))? } catch { std.json.Bad { .. } => return .None }
+        if !names_are_whole(doc) { return .None }
+    }
+    let root = doc.root()
+    if root.is_array() {
+        if root.len() != 1 { return .None }
+        return root.at(0)?.as_u64()
+    }
+    // A value that is no object has no fields, so no `w`.
+    let w: Option<u64> = .None
+    let it = root.fields()
+    while it.next(root) is .Some(f) {
+        if !f.key_eq("w") { continue }
+        if w.is_some() { return .None }
+        w = .Some(f.value.as_u64()?)
+    }
+    w
+}
+
+fn options(surrogates: std.json.Surrogates) -> std.json.ParseOptions {
+    std.json.ParseOptions { max_depth: 4294967296, surrogates }
+}
+
+/// Whether no member's name in the root object holds half of a surrogate
+/// pair. The parsed name no longer tells, so this reads the source.
+fn names_are_whole(doc: std.json.Doc) -> bool {
+    let root = doc.root()
+    if !root.is_object() { return false }
+    let src = doc.raw()
+    let at: u64 = 0
+    let it = root.fields()
+    while it.next(root) is .Some(f) {
+        // Past `{` or `,` and the space before the name.
+        while src[at] != '"' { at = at + 1 }
+        let start = at
+        at = at + 1
+        while src[at] != '"' { at = at + (if src[at] == '\\' { 2 } else { 1 }) }
+        at = at + 1
+        let whole = try { let _ = std.json.Doc.parse_bytes_with(src[start..at], options(.Reject))?; true } catch {
+            std.json.Bad { .. } => false
+        }
+        if !whole { return false }
+        // Past the `:`, the space round it and the value.
+        while src[at] != ':' { at = at + 1 }
+        at = std.json.skip_ws(src, at + 1) + f.value.raw_bytes().len()
+    }
+    true
+}
+
+/// What `reconcile` puts in `VaultContents` of all this.
+pub struct Contents { devices: Vec<DeviceSeen>, watermark: u64, behind: Vec<DeviceBehind> }
+
+/// The lines of `UnlockedVault::reconcile` that fill `devices`, `watermark`
+/// and `behind`, from the vault's live entries, opened.
+pub fn of_entries(entries: [Entry]) -> Contents {
+    // Device records too: which device last synced when, never logins.
+    let devices: Vec<DeviceSeen> = []
+    for e in entries {
+        let .Some(id) = device_of(e.id) else { continue }
+        devices.push(DeviceSeen {
+            id,
+            name: e.username.clone(),
+            synced_at: e.updated_at,
+            watermark: seen_note(e.notes) ?? 0,
+        })
+    }
+    devices.sort_by { (a: DeviceSeen, b: DeviceSeen) -> Ordering => a.id.cmp(b.id) }
+    // What each device has (SPEC.md 6.36): the vault's changes newer than
+    // its watermark. Bookkeeping records (ids `vulti-…`) are not changes.
+    let changes: Vec<u64> = []
+    for e in entries {
+        if !e.id.starts_with("vulti-") { changes.push(e.updated_at) }
+    }
+    let watermark: u64 = 0
+    for t in changes { watermark = std.num.max(watermark, t) }
+    let behind = of_devices(devices, changes)
+    Contents { devices, watermark, behind }
+}

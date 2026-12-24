@@ -1,0 +1,68 @@
+// A device that has fallen behind (docs/SPEC.md 6.36): what each device of
+// the vault is missing, from the watermark in its sync record, and what the
+// others do about it. One place decides, so every device decides the same.
+//
+// A port of vulti-ffi's behind.rs (see ../../PORTING.md for the pin), kept
+// in its order and its words so the two can be read side by side.
+namespace behind
+
+/// A day, in seconds.
+const DAY: u64 = 86400
+/// Not seen for this long: ask on the other devices whether it is lost.
+pub const UNSEEN_ASK: u64 = 30 * DAY
+
+/// What one device of the vault is missing, as the vault's records show it.
+@derive(Eq, Show) pub struct DeviceBehind {
+    id: u8
+    name: str
+    /// Unix seconds of its last sync (its record's `synced_at`).
+    last_seen: u64
+    /// Changes newer than its watermark.
+    missing: u32
+    /// When the oldest of them was made (Unix seconds); 0 when none.
+    oldest_missing: u64
+}
+
+/// `changes`: the `updated_at` of every entry version the vault holds
+/// (bookkeeping records left out).
+pub fn of_devices(devices: [DeviceSeen], changes: [u64]) -> Vec<DeviceBehind> {
+    let out: Vec<DeviceBehind> = Vec.with_capacity(devices.len())
+    for d in devices {
+        let has = if d.watermark > 0 { d.watermark } else { d.synced_at }
+        let newer: Vec<u64> = []
+        for t in changes {
+            if t > has { newer.push(t) }
+        }
+        out.push(DeviceBehind {
+            id: d.id,
+            name: d.name.clone(),
+            last_seen: d.synced_at,
+            missing: std.num.min(newer.len(), std.u32.MAX_U64).to_u32(),
+            oldest_missing: least(newer) ?? 0,
+        })
+    }
+    out
+}
+
+/// Rust's `iter().min()`.
+fn least(times: [u64]) -> Option<u64> {
+    if times.is_empty() { return .None }
+    let m = times[0]
+    for t in times { m = std.num.min(m, t) }
+    .Some(m)
+}
+
+/// The devices this device (`me`) asks about at `now`, from
+/// `VaultContents.behind`: those not seen for `UNSEEN_ASK`, for "<name>
+/// hasn't synced in a month. Still have it?" with Replace device. Every
+/// other device asks the same. `roster`: the vault's device ids now (a
+/// record of a device no longer in the roster is ignored).
+pub fn unseen_devices(move behind: Vec<DeviceBehind>, me: u8, roster: [u8], now: u64) -> Vec<DeviceBehind> {
+    behind.retain { d => d.id != me && holds(roster, d.id) && std.u64.saturating_sub(now, d.last_seen) >= UNSEEN_ASK }
+    behind
+}
+
+/// Rust's `[u8]::contains`.
+fn holds(ids: [u8], id: u8) -> bool {
+    ids.find_byte(0, ids.len(), id) < ids.len()
+}

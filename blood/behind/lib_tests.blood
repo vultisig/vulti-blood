@@ -1,0 +1,36 @@
+// What lib.blood takes from lib.rs, read as Rust and serde_json read it.
+// (Checked against the Rust itself by harness-behind.)
+namespace behind
+
+test "a device record's id" {
+    assert device_of("vulti-device-2") == .Some(2)
+    assert device_of("vulti-device-+007") == .Some(7)
+    assert device_of("vulti-device-255") == .Some(255)
+    let not: Vec<str> = ["vulti-device-256", "vulti-device-", "vulti-device-+", "vulti-device--1", "vulti-device- 1",
+        "vulti-device-1a", "vulti-device-99999999999999999999", "Vulti-device-1", "device-1", ""]
+    for id in not { assert device_of(id).is_none() }
+}
+
+test "a watermark in a record's notes" {
+    let five: Vec<str> = ["{\"w\":5}", " { \"x\" : [1e400,{}], \"w\" : 5 , \"x\":null } ", "[5]", "{\"\\u0077\":5}",
+        "{\"x\":\"\\ud800\",\"w\":5}", "{\"x\":{\"\\ud800\":1},\"w\":5,\"y\\\"\":\"\\udc00\"}"]
+    for n in five { assert seen_note(n) == .Some(5) }
+    assert seen_note("{\"w\":18446744073709551615}") == .Some(18446744073709551615)
+    let not: Vec<str> = ["", "{}", "[]", "[5,6]", "5", "null", "{\"w\":5,\"w\":5}", "{\"w\":-1}", "{\"w\":-0}", "{\"w\":5.0}",
+        "{\"w\":5e0}", "{\"w\":\"5\"}", "{\"w\":null}", "{\"w\":18446744073709551616}", "{\"w\":1e400}", "{\"W\":5}",
+        "{\"w\":5", "{\"w\":5}x", "{\"w\":5,}", "{\"w\":05}", "{\"\\ud800\":1,\"w\":5}", "{\"x\":\"\\ud800\",\"\\udc00\":1,\"w\":5}"]
+    for n in not { assert seen_note(n).is_none() }
+}
+
+test "two records of one device keep the order they came in" {
+    let entries: Vec<Entry> = [
+        Entry { id: "vulti-device-3", username: "C", updated_at: 9, notes: "" },
+        Entry { id: "vulti-device-02", username: "B", updated_at: 8, notes: "{\"w\":7}" },
+        Entry { id: "vulti-device-2", username: "A", updated_at: 7, notes: "damaged" },
+        Entry { id: "x", username: "", updated_at: 8, notes: "" },
+    ]
+    let got = of_entries(entries)
+    assert got.devices[0].name == "B" && got.devices[1].name == "A" && got.devices[2].name == "C"
+    assert got.behind[0].missing == 1 && got.behind[1].missing == 1 && got.behind[2].missing == 0
+    assert got.watermark == 8
+}

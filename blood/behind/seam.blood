@@ -1,0 +1,155 @@
+// The seam (../../seam/behind.h): the operations of `behind` as C
+// functions. The glue between the port (behind.blood, lib.blood) and
+// whatever calls it; the Rust side's twin is harness-behind/src/lib.rs
+// and seam_c.rs.
+namespace behind.seam
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+
+/// unseen_devices.
+@export("vb_behind_unseen_devices")
+pub fn vb_behind_unseen_devices(records: [u8], me: u64, roster: [u8], now: u64, mut out: [u8]) -> i32 {
+    put(unseen(records, me, roster, now), mut out)
+}
+
+/// of_devices.
+@export("vb_behind_of_devices")
+pub fn vb_behind_of_devices(devices: [u8], changes: [u8], mut out: [u8]) -> i32 {
+    put(of(devices, changes), mut out)
+}
+
+/// of_entries.
+@export("vb_behind_of_entries")
+pub fn vb_behind_of_entries(entries: [u8], mut out: [u8]) -> i32 {
+    put(contents(entries), mut out)
+}
+
+/// A result into the caller's buffer: its length, or why not.
+fn put(r: Option<std.bytes.Bytes>, mut out: [u8]) -> i32 {
+    let .Some(b) = r else { return NONE }
+    // A length the i32 result cannot carry has no buffer large enough.
+    if b.len() > out.len() || b.len() > 2147483647 { return TOO_SMALL }
+    std.slice.copy_bytes(mut out, b.view_of()).to_i32()
+}
+
+/// A frame's text.
+fn text(mut r: std.bytes.Reader) -> Option<str> {
+    let n = r.u32_le()?
+    let b = r.take(n.to_u64())?
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+/// BEHIND, read. Anything short, or with bytes left over, is not a frame.
+fn read_behind(src: [u8]) -> Option<Vec<behind.DeviceBehind>> {
+    let r = std.bytes.Reader.new(src)
+    let n = r.u32_le()?
+    let v: Vec<behind.DeviceBehind> = []
+    let i: u32 = 0
+    while i < n {
+        let id = r.u8()?
+        let name = text(mut r)?
+        let last_seen = r.u64_le()?
+        let missing = r.u32_le()?
+        let oldest_missing = r.u64_le()?
+        v.push(behind.DeviceBehind { id, name, last_seen, missing, oldest_missing })
+        i = i + 1
+    }
+    if !r.is_empty() { return .None }
+    .Some(v)
+}
+
+fn write_behind(v: [behind.DeviceBehind], mut out: std.bytes.Bytes) {
+    out.push_u32_le(v.len().to_u32())
+    for d in v {
+        out.push_byte(d.id)
+        push_text(mut out, d.name)
+        out.push_u64_le(d.last_seen)
+        out.push_u32_le(d.missing)
+        out.push_u64_le(d.oldest_missing)
+    }
+}
+
+fn push_text(mut out: std.bytes.Bytes, s: str) {
+    out.push_u32_le(s.len().to_u32())
+    out.push_str(s)
+}
+
+/// SEEN, read.
+fn read_seen(src: [u8]) -> Option<Vec<behind.DeviceSeen>> {
+    let r = std.bytes.Reader.new(src)
+    let n = r.u32_le()?
+    let v: Vec<behind.DeviceSeen> = []
+    let i: u32 = 0
+    while i < n {
+        let id = r.u8()?
+        let name = text(mut r)?
+        let synced_at = r.u64_le()?
+        let watermark = r.u64_le()?
+        v.push(behind.DeviceSeen { id, name, synced_at, watermark })
+        i = i + 1
+    }
+    if !r.is_empty() { return .None }
+    .Some(v)
+}
+
+fn read_times(src: [u8]) -> Option<Vec<u64>> {
+    let r = std.bytes.Reader.new(src)
+    let n = r.u32_le()?
+    let v: Vec<u64> = []
+    let i: u32 = 0
+    while i < n {
+        v.push(r.u64_le()?)
+        i = i + 1
+    }
+    if !r.is_empty() { return .None }
+    .Some(v)
+}
+
+fn read_entries(src: [u8]) -> Option<Vec<behind.Entry>> {
+    let r = std.bytes.Reader.new(src)
+    let n = r.u32_le()?
+    let v: Vec<behind.Entry> = []
+    let i: u32 = 0
+    while i < n {
+        let id = text(mut r)?
+        let username = text(mut r)?
+        let updated_at = r.u64_le()?
+        let notes = text(mut r)?
+        v.push(behind.Entry { id, username, updated_at, notes })
+        i = i + 1
+    }
+    if !r.is_empty() { return .None }
+    .Some(v)
+}
+
+fn unseen(records: [u8], me: u64, roster: [u8], now: u64) -> Option<std.bytes.Bytes> {
+    let v = read_behind(records)?
+    if me > 255 { return .None }
+    let asked = behind.unseen_devices(move v, me.to_u8(), roster, now)
+    let out = std.bytes.Bytes.new()
+    write_behind(asked, mut out)
+    .Some(out)
+}
+
+fn of(devices: [u8], changes: [u8]) -> Option<std.bytes.Bytes> {
+    let v = behind.of_devices(read_seen(devices)?, read_times(changes)?)
+    let out = std.bytes.Bytes.new()
+    write_behind(v, mut out)
+    .Some(out)
+}
+
+fn contents(entries: [u8]) -> Option<std.bytes.Bytes> {
+    let c = behind.of_entries(read_entries(entries)?)
+    let out = std.bytes.Bytes.new()
+    out.push_u32_le(c.devices.len().to_u32())
+    for d in c.devices {
+        out.push_byte(d.id)
+        push_text(mut out, d.name)
+        out.push_u64_le(d.synced_at)
+        out.push_u64_le(d.watermark)
+    }
+    out.push_u64_le(c.watermark)
+    write_behind(c.behind, mut out)
+    .Some(out)
+}

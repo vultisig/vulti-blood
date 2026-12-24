@@ -1,0 +1,117 @@
+// The tests of behind.rs, in its order, then the order of the inputs.
+namespace behind
+
+const NOW: u64 = 100 * DAY
+
+fn seen(id: u8, synced_at: u64, watermark: u64) -> DeviceSeen {
+    DeviceSeen { id, name: "D$id", synced_at, watermark }
+}
+
+test "a device misses the changes newer than its watermark" {
+    let devices: Vec<DeviceSeen> = [seen(1, 50, 40), seen(2, 60, 0)]
+    let changes: Vec<u64> = [10, 40, 45, 55, 70]
+    let b = of_devices(devices, changes)
+    assert b[0].missing == 3 && b[0].oldest_missing == 45
+    // An old record without a watermark: its last sync stands in.
+    assert b[1].missing == 1 && b[1].oldest_missing == 70
+}
+
+fn one(id: u8, last_seen: u64, missing: u32, oldest_missing: u64) -> DeviceBehind {
+    DeviceBehind { id, name: "D$id", last_seen, missing, oldest_missing }
+}
+
+fn ids(v: [DeviceBehind]) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for d in v { out.push(d.id) }
+    out
+}
+
+test "a month unseen is asked about on every other device" {
+    let b: Vec<DeviceBehind> = [
+        one(1, NOW, 0, 0),
+        one(2, NOW - DAY, 0, 0),
+        one(3, NOW - UNSEEN_ASK, 0, 0),
+        one(4, NOW - UNSEEN_ASK + 1, 9, 1),
+    ]
+    let all: Vec<u8> = [1, 2, 3, 4]
+    let third: Vec<u8> = [3]
+    assert ids(unseen_devices(b.clone(), 1, all, NOW)) == third
+    assert ids(unseen_devices(b.clone(), 2, all, NOW)) == third
+    // Never about itself.
+    let three: Vec<u8> = [1, 2, 3]
+    assert unseen_devices(move b, 3, three, NOW).is_empty()
+}
+
+// The Rust seals these entries into a vault and reconciles it; opened, they
+// are what `of_entries` takes.
+test "the vault counts what a device misses from its record" {
+    let entries: Vec<Entry> = [
+        Entry { id: "a", username: "a", updated_at: 100, notes: "" },
+        // Device 2 synced at 150 holding everything up to 100.
+        Entry { id: "vulti-device-2", username: "Pixel", updated_at: 150, notes: "{\"w\":100}" },
+        Entry { id: "b", username: "b", updated_at: 200, notes: "" },
+        Entry { id: "c", username: "c", updated_at: 300, notes: "" },
+    ]
+    let got = of_entries(entries)
+    assert got.devices == [DeviceSeen { id: 2, name: "Pixel", synced_at: 150, watermark: 100 }]
+    // The newest change, not the device record.
+    assert got.watermark == 300
+    assert got.behind == [DeviceBehind { id: 2, name: "Pixel", last_seen: 150, missing: 2, oldest_missing: 200 }]
+}
+
+test "a device no longer in the roster is ignored" {
+    let b: Vec<DeviceBehind> = [one(1, NOW, 0, 0), one(3, 0, 9, 1)]
+    let roster: Vec<u8> = [1, 2]
+    assert unseen_devices(move b, 1, roster, NOW).is_empty()
+}
+
+const U64_MAX: u64 = 18446744073709551615
+
+test "times at the ends of their range" {
+    let devices: Vec<DeviceSeen> = [seen(1, 0, 0), seen(2, 5, U64_MAX), seen(3, U64_MAX, 0), seen(4, U64_MAX, 1)]
+    let changes: Vec<u64> = [U64_MAX, 0, 1]
+    let b = of_devices(devices, changes)
+    assert b[0].missing == 2 && b[0].oldest_missing == 1
+    assert b[1].missing == 0 && b[1].oldest_missing == 0
+    assert b[2].missing == 0
+    assert b[3].missing == 1 && b[3].oldest_missing == U64_MAX
+    // Seen in the future: not long ago. At 0: long ago, once a month has passed.
+    let roster: Vec<u8> = [1, 2, 3, 4]
+    let first: Vec<u8> = [1]
+    let two: Vec<u8> = [1, 2]
+    assert ids(unseen_devices(b.clone(), 9, roster, UNSEEN_ASK)) == first
+    assert ids(unseen_devices(b.clone(), 9, roster, U64_MAX)) == two
+    assert unseen_devices(move b, 9, roster, 0).is_empty()
+}
+
+// Every order of four devices and four changes: each device's answer is the
+// same, and the list is in the order the devices came in.
+test "the decision does not depend on the order of the inputs" {
+    let devices: Vec<DeviceSeen> = [seen(1, 50, 40), seen(2, 60, 0), seen(3, 70, U64_MAX), seen(4, NOW, 55)]
+    let changes: Vec<u64> = [10, 45, 55, 70]
+    let roster: Vec<u8> = [4, 2, 1]
+    let want = of_devices(devices, changes)
+    let asked = unseen_devices(want.clone(), 2, roster, NOW)
+    let first: Vec<u8> = [1]
+    assert ids(asked) == first
+    let orders: u64 = 0
+    for p in 0..256 {
+        let a = p & 3
+        let b = (p >> 2) & 3
+        let c = (p >> 4) & 3
+        let d = (p >> 6) & 3
+        if a == b || a == c || a == d || b == c || b == d || c == d { continue }
+        orders = orders + 1
+        let order: Vec<u64> = [a, b, c, d]
+        let ds: Vec<DeviceSeen> = []
+        let cs: Vec<u64> = []
+        for i in order {
+            ds.push(devices[i].clone())
+            cs.push(changes[3 - i])
+        }
+        let got = of_devices(ds, cs)
+        for i in 0..4 { assert got[i] == want[order[i]] }
+        assert unseen_devices(move got, 2, roster, NOW) == asked
+    }
+    assert orders == 24
+}
