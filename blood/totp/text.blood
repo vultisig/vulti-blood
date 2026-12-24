@@ -1,0 +1,37 @@
+// Rust's own text functions where std's differ: `str::trim` (Unicode white
+// space; std.text.trim is ASCII only) and `str::parse` of an unsigned
+// integer (a leading `+` is taken).
+namespace totp.text
+
+/// `str::trim`.
+pub fn trim(s: str) -> view str {
+    let from: u64 = 0
+    while from < s.len() {
+        let d = std.text.decode_char(s, from)
+        if !std.text.is_whitespace(d.c) { break }
+        from += d.len
+    }
+    let to = s.len()
+    while to > from {
+        let at = s.floor_char_boundary(to - 1)
+        if !std.text.is_whitespace(std.text.decode_char(s, at).c) { break }
+        to = at
+    }
+    s[from..to]
+}
+
+/// `str::parse::<uN>()` for an N whose largest value is `max` (at most
+/// u32's); `.None` where it fails.
+pub fn parse_uint(s: str, max: u64) -> Option<u64> {
+    let at: u64 = if s.len() > 0 && s.byte(0) == '+' { 1 } else { 0 }
+    if at == s.len() { return .None }
+    let n: u64 = 0
+    while at < s.len() {
+        let b = s.byte(at)
+        if b < '0' || b > '9' { return .None }
+        n = n * 10 + (b - '0').to_u64()
+        if n > max { return .None }
+        at += 1
+    }
+    .Some(n)
+}

@@ -1,0 +1,50 @@
+namespace totp
+
+fn out(t: Totp) -> str {
+    let b = std.bytes.Bytes.new()
+    t.write_json(mut b)
+    b.to_str() ?? "not UTF-8"
+}
+
+/// Read and written back; "refused" when it does not read.
+fn round(json: str) -> str {
+    if Totp.from_json(json) is .Some(t) { out(t) } else { "refused" }
+}
+
+test "defaults are left out and read back" {
+    let plain = r#"{"secret":"MY","issuer":"a\"b","account":"","digits":6,"period":30,"algorithm":"Sha1"}"#
+    assert round(plain) == plain
+    let full = r#"{"secret":"MY","issuer":"","account":"é","digits":8,"period":4294967295,"algorithm":"Sha512","piece":255,"alone":true,"fixed":true}"#
+    assert round(full) == full
+    // No algorithm, any order, an unknown field.
+    assert round(r#" {"x":[{}], "period":30,"digits":6,"account":"","issuer":"a\"b","secret":"MY"} "#) == plain
+}
+
+test "serde's other shapes" {
+    let want = r#"{"secret":"MY","issuer":"i","account":"a","digits":6,"period":30,"algorithm":"Sha256"}"#
+    assert round(r#"["MY","i","a",6,30,"Sha256"]"#) == want
+    assert round(r#"["MY","i","a",6,30,{"Sha256":null},0,false,false]"#) == want
+    assert round(r#"["MY","i","a",6]"#) == "refused"
+    assert round(r#"["MY","i","a",6,30,"Sha256",0,false,false,0]"#) == "refused"
+}
+
+test "wrong fields are refused" {
+    let ok = r#"{"secret":"MY","issuer":"","account":"","digits":6,"period":30}"#
+    assert round(ok) != "refused"
+    for p in [("6", "256"), ("6", "6.0"), ("6", "-0"), ("6", "\"6\""), ("30", "4294967296"), ("30", "null"),
+              ("\"MY\"", "null"), ("30", "30,\"digits\":6"), ("30", "30,\"algorithm\":\"SHA1\""),
+              ("30", "30,\"algorithm\":null"), ("30", "30,\"piece\":256"), ("30", "30,\"alone\":0"),
+              (",\"digits\":6", ""), ("}", "")] {
+        assert round(ok.replace(p.0, p.1)) == "refused"
+    }
+    for bad in ["", "null", "[]", "{}", "7"] { assert round(bad) == "refused" }
+}
+
+// serde_json counts no depth in a member it skips, and neither does this:
+// no recursion, so no stack to run out of.
+test "an unknown member may nest deep" {
+    let deep = std.text.repeat("[", 200000)
+    deep.push(std.text.repeat("]", 200000))
+    let json = r#"{"secret":"MY","issuer":"","account":"","digits":6,"period":30,"x":0}"#.replace("0}", "$deep}")
+    assert Totp.from_json(json).is_some()
+}

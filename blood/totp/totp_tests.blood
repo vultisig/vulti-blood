@@ -1,0 +1,125 @@
+// totp.rs's own tests, in its order.
+namespace totp
+
+// RFC 6238 appendix B test secret: ASCII "12345678901234567890" in base32.
+const RFC_SECRET: str = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+
+fn code(secret: str, algorithm: Algorithm, t: u64) -> str {
+    let totp = Totp { secret: secret.clone(), digits: 8, algorithm }
+    try { totp.code_at(t)?.code } catch { Error.BadOtpauth | Error.CodeNeedsTwoDevices => "no code" }
+}
+
+/// Whether two codes are the same in every field (`Totp` has no `Show`, so
+/// that a failing test cannot print a secret).
+fn same(a: Totp, b: Totp) -> bool { a == b }
+
+test "rfc6238 sha1 vectors" {
+    // 8-digit codes from RFC 6238 appendix B (SHA-1 column).
+    assert code(RFC_SECRET, .Sha1, 59) == "94287082"
+    assert code(RFC_SECRET, .Sha1, 1111111109) == "07081804"
+    assert code(RFC_SECRET, .Sha1, 1111111111) == "14050471"
+    assert code(RFC_SECRET, .Sha1, 1234567890) == "89005924"
+    assert code(RFC_SECRET, .Sha1, 2000000000) == "69279037"
+    assert code(RFC_SECRET, .Sha1, 20000000000) == "65353130"
+}
+
+test "rfc6238 sha256 and sha512 vectors" {
+    // RFC 6238 appendix B: the SHA-256 seed is 32 bytes, the SHA-512 seed 64.
+    // (The Rust tests three rows of each column; this is all six.)
+    let s256 = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA"
+    let s512 = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNA"
+    assert code(s256, .Sha256, 59) == "46119246"
+    assert code(s256, .Sha256, 1111111109) == "68084774"
+    assert code(s256, .Sha256, 1111111111) == "67062674"
+    assert code(s256, .Sha256, 1234567890) == "91819424"
+    assert code(s256, .Sha256, 2000000000) == "90698825"
+    assert code(s256, .Sha256, 20000000000) == "77737706"
+    assert code(s512, .Sha512, 59) == "90693936"
+    assert code(s512, .Sha512, 1111111109) == "25091201"
+    assert code(s512, .Sha512, 1111111111) == "99943326"
+    assert code(s512, .Sha512, 1234567890) == "93441116"
+    assert code(s512, .Sha512, 2000000000) == "38618901"
+    assert code(s512, .Sha512, 20000000000) == "47863826"
+}
+
+test "code is stable across a step and rolls at the boundary" {
+    let totp = Totp.from_secret(RFC_SECRET, "", "")?
+    // 30-second steps: at t=0 a full step remains; at t=29, one second.
+    assert totp.code_at(0)?.remaining == 30
+    assert totp.code_at(29)?.remaining == 1
+    assert totp.code_at(30)?.remaining == 30
+    assert totp.code_at(0)?.code == totp.code_at(29)?.code
+    assert totp.code_at(29)?.code != totp.code_at(30)?.code
+    // 6 digits by default.
+    assert totp.code_at(0)?.code.len() == 6
+}
+
+test "parse full otpauth uri" {
+    let totp = parse_otpauth("otpauth://totp/Northbank:jo%40example.com?secret=GEZDGNBVGY3TQOJQ&issuer=Northbank&digits=6&period=30&algorithm=SHA1")?
+    assert totp.secret == "GEZDGNBVGY3TQOJQ"
+    assert totp.issuer == "Northbank"
+    assert totp.account == "jo@example.com"
+    assert totp.digits == 6
+    assert totp.period == 30
+    assert totp.algorithm == Algorithm.Sha1
+}
+
+test "issuer falls back to the label" {
+    let totp = parse_otpauth("otpauth://totp/GitHub:octocat?secret=GEZDGNBVGY3TQOJQ")?
+    assert totp.issuer == "GitHub"
+    assert totp.account == "octocat"
+}
+
+test "hand typed setup key is tolerant" {
+    // Lowercase, spaces and padding all accepted.
+    let totp = Totp.from_secret("gezd gnbv gy3t qojq", "Bank", "me")?
+    assert (try totp.code_at(59)).is_ok()
+}
+
+test "bad input is rejected" {
+    assert (try parse_otpauth("otpauth://hotp/x?secret=GEZDGNBVGY3TQOJQ")).is_err()
+    assert (try parse_otpauth("https://example.com")).is_err()
+    assert (try parse_otpauth("otpauth://totp/x")).is_err() // no secret
+    assert (try parse_otpauth("otpauth://totp/x?secret=10")).is_err() // "1","0" not base32
+    assert (try Totp.from_secret("", "", "")).is_err()
+}
+
+test "any two pieces give the code and one gives none" {
+    let whole = Totp.from_secret("JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", "Shop", "bob")?
+    let key: [u8; 32] = [7; 32]
+    let pieces: Vec<Totp> = []
+    for x in 1..=3 { pieces.push(whole.piece_for(x.to_u8(), key)?) }
+    let want = whole.code_at(59)?
+    for a in 0..3 {
+        let r = try pieces[a].code_at(59)
+        assert r is .Err(.CodeNeedsTwoDevices)
+        assert decode_secret(pieces[a].secret)? != decode_secret(whole.secret)?
+        for b in 0..3 {
+            if a == b {
+                // One device twice is not two.
+                assert (try Totp.join(pieces[a], pieces[b])).is_err()
+            } else {
+                let joined = Totp.join(pieces[a], pieces[b])?
+                assert joined.piece == 0
+                let got = joined.code_at(59)?
+                assert got.code == want.code && got.remaining == want.remaining
+            }
+        }
+    }
+    // Every unlocked device makes the same pieces; another vault's key makes others.
+    assert same(whole.piece_for(2, key)?, pieces[1])
+    let other: [u8; 32] = [8; 32]
+    assert whole.piece_for(2, other)?.secret != pieces[1].secret
+    assert (try whole.piece_for(0, key)).is_err() && (try pieces[0].piece_for(2, key)).is_err()
+    // No byte is left in the clear: every coefficient is nonzero.
+    let zeros: [u8; 300] = [0; 300]
+    let c = coefficients(key, zeros)
+    assert c.len() == 300 && !c.contains(0)
+}
+
+test "gf256 inverse" {
+    for a in 1..=255 {
+        assert gf_mul(a.to_u8(), gf_inv(a.to_u8())) == 1
+    }
+    assert gf_mul(0x57, 0x83) == 0xc1 // FIPS-197 4.2
+}

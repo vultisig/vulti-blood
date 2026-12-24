@@ -1,0 +1,34 @@
+// What the Rust `base32` crate (0.5.1) does with
+// `Alphabet::Rfc4648 { padding: false }`. Encoding is std's own; decoding
+// is not: std.enc.base32_decode is strict (it refuses a length no encoder
+// makes, and set bits left over in the last letter), the crate takes both
+// and drops the leftover bits, and setup keys in the wild rely on it.
+namespace totp.base32
+
+pub fn encode(data: [u8]) -> str { std.enc.base32_str(data, .StandardNoPad) }
+
+/// The value of one letter; `.None` outside the alphabet.
+fn value(c: u8) -> Option<u8> {
+    if c >= 'A' && c <= 'Z' { return .Some(c - 'A') }
+    if c >= '2' && c <= '7' { return .Some(c - '2' + 26) }
+    .None
+}
+
+pub fn decode(data: [u8]) -> Option<Vec<u8>> {
+    let output_length = data.len() * 5 / 8
+    let ret: Vec<u8> = Vec.with_capacity(output_length)
+    // The letters' bits not yet written, the newest lowest; at most 7 + 5.
+    let bits: u32 = 0
+    let held: u32 = 0
+    for i in 0..data.len() {
+        let v = value(data[i])?
+        bits = (bits << 5) | v.to_u32()
+        held += 5
+        if held >= 8 {
+            held -= 8
+            ret.push((bits >> held).to_u8())
+            bits = bits & ((1u32 << held) - 1)
+        }
+    }
+    .Some(ret)
+}

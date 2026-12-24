@@ -1,0 +1,9 @@
+// The two errors of vulti-core's error.rs that totp.rs raises.
+namespace totp
+
+@derive(Copy, Eq, Show) pub enum Error {
+    /// invalid one-time-code secret or otpauth URI
+    BadOtpauth,
+    /// this code needs a second device
+    CodeNeedsTwoDevices,
+}

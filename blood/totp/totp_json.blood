@@ -1,0 +1,106 @@
+// A `Totp` in the JSON form the vault stores, as serde reads and writes it.
+// The Rust derives this (`#[derive(Serialize, Deserialize)]`, `default`,
+// `skip_serializing_if`); std's own derive is not the same: it cannot skip
+// a zero or a false, nor read a struct written as an array.
+namespace totp
+
+/// `serde_json::to_vec`.
+pub fn Totp.write_json(t: Totp, mut out: std.bytes.Bytes) {
+    out.push_str("{\"secret\":")
+    std.json.push_str(mut out, t.secret)
+    out.push_str(",\"issuer\":")
+    std.json.push_str(mut out, t.issuer)
+    out.push_str(",\"account\":")
+    std.json.push_str(mut out, t.account)
+    out.push_str(",\"digits\":")
+    out.push_u64(t.digits.to_u64())
+    out.push_str(",\"period\":")
+    out.push_u64(t.period.to_u64())
+    out.push_str(",\"algorithm\":\"")
+    out.push_str(match t.algorithm { .Sha1 => "Sha1", .Sha256 => "Sha256", .Sha512 => "Sha512" })
+    out.push_str("\"")
+    if t.piece != 0 {
+        out.push_str(",\"piece\":")
+        out.push_u64(t.piece.to_u64())
+    }
+    if t.alone { out.push_str(",\"alone\":true") }
+    if t.fixed { out.push_str(",\"fixed\":true") }
+    out.push_str("}")
+}
+
+const FIELDS: [str; 9] = ["secret", "issuer", "account", "digits", "period", "algorithm", "piece", "alone", "fixed"]
+
+/// `serde_json::from_str`: an object (a field given twice is refused, an
+/// unknown one skipped) or an array of the fields in their order.
+pub fn Totp.from_json(bytes: [u8]) -> Option<Totp> {
+    // serde_json skips an unknown field's value without counting its depth.
+    let options = std.json.ParseOptions { max_depth: 4294967296, surrogates: .Reject }
+    let doc = try { std.json.Doc.parse_bytes_with(bytes, options)? } catch {
+        std.json.Bad { .. } => return .None
+    }
+    let root = doc.root()
+    let t = Totp { secret: "" }
+    let seen: u32 = 0
+    if root.is_array() {
+        if root.len() > FIELDS.len() { return .None }
+        for i in 0..root.len() {
+            t.read_field(i, root.at(i)?)?
+            seen = seen | (1u32 << i.to_u32())
+        }
+    } else {
+        // Also the way out for a value that is no object: it has no fields.
+        let it = root.fields()
+        while it.next(root) is .Some(f) {
+            for i in 0..FIELDS.len() {
+                if !f.key_eq(FIELDS[i]) { continue }
+                if (seen >> i.to_u32()) & 1 == 1 { return .None }
+                t.read_field(i, f.value)?
+                seen = seen | (1u32 << i.to_u32())
+            }
+        }
+    }
+    // The first five have no default.
+    if seen & 31 != 31 { return .None }
+    .Some(t)
+}
+
+/// Field number `i` of `FIELDS`; `.None` when `n` is not of its type.
+fn Totp.read_field(mut t: Totp, i: u64, n: std.json.DocNode) -> Option<()> {
+    match i {
+        0 => { t.secret = n.as_str()? },
+        1 => { t.issuer = n.as_str()? },
+        2 => { t.account = n.as_str()? },
+        3 => { t.digits = uint(n, 255)?.to_u8() },
+        4 => { t.period = uint(n, 4294967295)?.to_u32() },
+        5 => { t.algorithm = Algorithm.from_json(n)? },
+        6 => { t.piece = uint(n, 255)?.to_u8() },
+        7 => { t.alone = n.as_bool()? },
+        _ => { t.fixed = n.as_bool()? },
+    }
+    .Some(())
+}
+
+fn uint(n: std.json.DocNode, max: u64) -> Option<u64> {
+    let v = n.as_u64()?
+    if v > max { .None } else { .Some(v) }
+}
+
+/// A variant's name, or `{"<name>":null}`, which serde takes as well.
+fn Algorithm.from_json(n: std.json.DocNode) -> Option<Algorithm> {
+    let name = ""
+    if n.is_object() {
+        if n.len() != 1 { return .None }
+        let it = n.fields()
+        let f = it.next(n)?
+        if !f.value.is_null() { return .None }
+        name = f.key_str()
+    } else {
+        name = n.as_str()?
+    }
+    match name {
+        "Sha1" => .Some(.Sha1),
+        "Sha256" => .Some(.Sha256),
+        "Sha512" => .Some(.Sha512),
+        _ => .None,
+    }
+}

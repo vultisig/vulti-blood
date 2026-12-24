@@ -1,0 +1,15 @@
+Package {
+    name: "totp"
+    version: "0.1.0"
+    // The functions of ../../seam/totp.h, and nothing else of C.
+    ffi: Ffi { symbols: [
+        "vb_totp_code_at",
+        "vb_totp_parse_otpauth",
+        "vb_totp_from_secret",
+        "vb_totp_fixed_value",
+        "vb_totp_owner_marker",
+        "vb_totp_is_owner_marker",
+        "vb_totp_piece_for",
+        "vb_totp_join",
+    ] }
+}
