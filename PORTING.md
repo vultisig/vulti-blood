@@ -130,3 +130,40 @@ anything not ported and why; anything in the Rust that looked wrong
 (do not fix it: report it). Do not claim a match you did not run.
 
 Never: commit, push, install, edit Vulti, edit another module's files.
+
+## Found since the first port
+
+- **JSON.** Use `std.json`, not a reader of your own. `Doc` is the one
+  that matches serde_json: `std.json.Doc.parse_bytes_with(bytes,
+  std.json.ParseOptions { max_depth: 127, surrogates: .Reject })`, then
+  `doc.root()`, `DocNode.get(key)` (last duplicate wins, as serde_json),
+  `.at(i)`, `.as_u64()`, `.as_str()`, `.len()`, `.fields()` /
+  `.elems()` with `it.next(node)`, `DocField.key_str()` and `.value`,
+  `.is_number()/.is_array()/.is_object()`. Two differences to handle
+  yourself: `Doc` keeps members in written order and keeps duplicates
+  when iterating (serde_json's map is sorted by key with the last
+  duplicate), and `Doc` accepts numbers out of f64 range such as `1e400`
+  where serde_json rejects the whole document (check
+  `n.as_f64().is_some()` on every number). Strings out:
+  `std.json.push_str(mut out, s)` escapes exactly as serde_json does.
+  See `blood map --sig std/json.blood`.
+- **Saturating and checked arithmetic:** `std.u32.saturating_add(a, b)`,
+  `saturating_sub`, `saturating_mul`, `checked_add(a, b) fails
+  { Overflow }`, `wrapping_add`; the same on `std.u64`.
+- **Ordered containers:** `std.BTreeMap<K, V>` (sorted; no mutable
+  lookup), `std.slice.binary_search_by`, `std.slice.partition_point`,
+  `Vec.sort_by`, `Vec.sort_unstable`, `Vec.dedup_by`.
+- **An `@export` cannot declare `needs`** for host services (random,
+  clock, files). Pass what the operation needs (random bytes, the time)
+  in across the seam.
+- **Cargo:** many crates build here at once. Use your own target
+  directory so you neither wait on nor break others:
+  `export CARGO_TARGET_DIR=/Users/dev/Dev/Vulti/vulti-blood/target/m-<module>`.
+  Timings taken while others are building are provisional; say so.
+- **A dependency on another module being ported.** Do not wait for it
+  and do not depend on its package: take the few functions or the type
+  you need into a file named after its Rust file (`totp.blood`,
+  `entry.blood`), only what you use, and list it. These copies are
+  merged into shared packages later.
+- **`Entry` and other vault types** cross the seam in the JSON form
+  Vulti itself stores them in (their serde form), parsed with `Doc`.
