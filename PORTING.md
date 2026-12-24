@@ -1,0 +1,132 @@
+# Porting a module
+
+How one module of `vulti-core` is ported to Blood here. Read this, then
+`blood/usage` and `harness/` (the first port) as the worked example.
+Several people or agents port different modules at once: stay inside the
+files that are yours.
+
+## The reference
+
+Vulti's Rust at the pin: commit `336499a3f89d4d6bc3a84789e0e01a0dee2b19cf`
+of the local clone `/Users/dev/Dev/Vulti/vulti-new` (branch
+`usage-overflow`: Vulti's main plus the `usage.rs` overflow fix). Read it
+in the worktree `/Users/dev/Dev/Vulti/worktrees/usage-overflow` (read
+only; never edit or build there). A harness crate depends on it as
+
+    vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }
+
+If what you need from `vulti-core` is not `pub`, do not patch Vulti: copy
+the needed Rust into your harness crate under `src/reference/`, unchanged
+apart from visibility and paths, and say so in your report.
+
+## What a port consists of (module `m`)
+
+| Path | What |
+|---|---|
+| `seam/m.h` | The C functions both sides export, `vb_m_<op>`. |
+| `blood/m/` | The Blood package: the port in files named after the Rust files, their tests in `*_tests.blood`, and the exports in `seam.blood`. Built to `target/blood/libvb_m.dylib` by `scripts/build-blood.sh m`. |
+| `harness-m/` | A Rust crate `vb-m` (`crate-type = ["lib", "cdylib"]`): the Rust reference behind the same C symbols, an input generator, the vectors writer, the tests and a timing binary. |
+| `vectors/m.*` | Golden answers written by the Rust reference. Deterministic. |
+
+Keep the port and the glue in separate files: the gate counts the Blood
+module against the Rust module, and the seam glue separately
+(`scripts/loc.sh`: `seam*.blood` and `tools/` are glue, `*_tests.blood`
+are tests, everything else in `blood/m/` is the module).
+
+A faithful port: same functions, same names, same order, same comments
+where they still apply. Do not improve the algorithm. Where Blood forces
+a different shape, say where and why.
+
+## The seam
+
+- `int32_t vb_m_op(<inputs>, uint8_t *out, size_t out_cap)`. Inputs are
+  byte slices (pointer and `size_t`) and `uint64_t` scalars. Blood:
+  `@export("vb_m_op") pub fn vb_m_op(a: [u8], n: u64, mut out: [u8]) -> i32`.
+- Result: the number of bytes written (always at least 1), `-1` no result
+  (`VB_NONE`: invalid input, or the operation's own "none"), `-2` `out`
+  too small (`VB_TOO_SMALL`; nothing written). A result is never 0 bytes:
+  a Blood export returns 0 when it traps, so 0 always means a trap. Give
+  an output a leading tag byte if it could be empty.
+- No JSON across the seam unless JSON is the module's own format.
+  Structured data is framed: integers little-endian fixed width, a byte
+  string as `u32` length then bytes, a list as `u32` count then items,
+  `f32`/`f64` as their bits. Text is UTF-8. The header documents each
+  layout exactly.
+- Nothing is allocated across the boundary and no pointer is kept. The
+  caller must not pass `out` overlapping an input, nor a null pointer
+  with a length: Blood's entry wrapper traps on both.
+- After every call into a Blood library the caller reads
+  `blood_last_trap_code()` on the same thread (0 is success). A trap is
+  always a failure of the port, never an answer.
+
+## The harness crate
+
+`harness-kit/` (crate `vb-kit`) has the shared pieces: loading a Blood
+library and finding symbols, the trap check, the growing output buffer,
+a deterministic generator, the mismatch tally and timing. Read its
+`src/lib.rs` for exact signatures. If it is not there yet when you reach
+this step, do the Blood side first and check again.
+
+Your crate has:
+
+- the operations as a trait, with three implementations: the Rust
+  reference directly, the reference through its own C exports, and the
+  Blood library through the same symbols (skipped with a printed note
+  when the library is not built, failing when `VB_REQUIRE_BLOOD=1`);
+- `src/bin/vectors.rs`: writes `vectors/m.*` from the reference, the
+  same bytes every run, a few hundred cases including every edge the
+  Rust code branches on and malformed input;
+- tests: the reference reproduces the vectors; the Blood library
+  reproduces them; a differential test on fresh random cases
+  (`VB_DIFF_CASES`, default 5,000; `VB_DIFF_SEED`);
+- `src/bin/baseline.rs`: median and fastest of at least 30 runs after a
+  warm-up, release build, for a realistic large input, Rust through the
+  C seam and Blood through the C seam, with the ratio.
+
+Build and test only your crate: `cargo build --release -p vb-m`,
+`cargo test -p vb-m`. Another crate in the workspace may be mid-edit;
+if the workspace fails to load because of someone else's file, wait and
+retry, never edit it.
+
+## Blood
+
+`export PATH="$HOME/.blood/bin:$PATH"`. The version is pinned in
+`BLOOD_VERSION` (0.0.22). Never update, install or add external
+packages. Documentation is local: `blood guide`, `blood guide list`,
+`blood guide <topic>` (language, ownership, effects, bytes, ffi, traps,
+testing, perf, concurrency), `blood map --sig std/<file>.blood`,
+`blood show <symbol>`. Workflow: `blood new`, `blood check`,
+`blood test`, `blood lint`, `scripts/build-blood.sh m`.
+
+Learned on the first port:
+
+- A package that exports C symbols lists them:
+  `ffi: Ffi { symbols: ["vb_m_op", ...] }` in `package.blood`.
+  `blood check` does not notice a missing list; `blood test` does.
+- Arithmetic traps on overflow. Use `@overflow(wrap)` only where the
+  Rust wraps on purpose, saturate where the Rust saturates, and list
+  every use. Integer conversions (`.to_u32()`) wrap silently.
+- No `as`, no imports, no `Vec.iter()`, closures only as literals at the
+  call; `let` is mutable; dot paths; `.Some(x)`/`.None`.
+- `std.Map` is unseeded: not for keys an attacker chooses
+  (`std.SecureMap`). Sort before writing anything whose order shows.
+- No `std.Unsafe` in a port. If you think you need it, stop and report.
+- `blood new` writes `AGENTS.md`, `.gitignore`, `.gitattributes` into
+  the package: leave them. `.blood/` is the compiler's store, ignored.
+
+## Floating point
+
+Compare bit for bit first. If the Blood result differs, do not loosen
+the test quietly: measure (how many values, the largest difference in
+units in the last place and in absolute terms, which operation
+introduces it), try to remove the cause, and report what remains.
+
+## Report
+
+What ran and its exact result lines; lines per file; every place the
+compiler or checker refused valid-looking code, accepted something it
+should not have, or crashed (exact message); every `@overflow(wrap)`;
+anything not ported and why; anything in the Rust that looked wrong
+(do not fix it: report it). Do not claim a match you did not run.
+
+Never: commit, push, install, edit Vulti, edit another module's files.

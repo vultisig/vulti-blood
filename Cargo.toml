@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["harness"]
+members = ["harness", "harness-*"]
 
 [profile.release]
 lto = true

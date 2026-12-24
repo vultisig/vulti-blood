@@ -17,6 +17,13 @@ fi
 
 out=$(pwd)/target/blood
 mkdir -p "$out"
-cd blood/usage
-blood build usage --release --emit cdylib --emit-header "$out/vb_usage.h" -o "$out/libvb_usage.dylib"
-ls -l "$out/libvb_usage.dylib"
+root=$(pwd)
+# The modules named, or every package under blood/.
+if [ $# -eq 0 ]; then
+    set -- $(for d in blood/*/package.blood; do basename "$(dirname "$d")"; done)
+fi
+for m in "$@"; do
+    cd "$root/blood/$m"
+    blood build "$m" --release --emit cdylib --emit-header "$out/vb_$m.h" -o "$out/libvb_$m.dylib"
+    ls -l "$out/libvb_$m.dylib"
+done
