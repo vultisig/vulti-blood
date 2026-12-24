@@ -1,5 +1,7 @@
 // The seam (../../seam/usage.h): the three operations of `usage` as C
-// functions, JSON in the caller's buffers, canonical JSON written back.
+// functions. A record's notes cross as they are (the module's own JSON);
+// everything else is framed: integers little-endian, a byte string as its
+// u32 length then its bytes, a list as its u32 count then its items.
 // The glue between the port (usage.blood) and whatever calls it; the
 // Rust side's twin is harness/src/usage.rs and seam_c.rs.
 namespace usage.seam
@@ -7,14 +9,14 @@ namespace usage.seam
 const NONE: i32 = -1
 const TOO_SMALL: i32 = -2
 
-/// usage.add. `prev`: a record's notes, or empty for none. `own`:
-/// `[["<entry id>", <unix seconds>], ...]`. Writes the new notes.
+/// usage.add. `prev`: a record's notes, or empty for none. `own`: the
+/// device's own uses, each (u64 seconds, id). Writes the new notes.
 @export("vb_usage_add")
 pub fn vb_usage_add(prev: [u8], own: [u8], now: u64, mut out: [u8]) -> i32 {
     put(add(prev, own, now), mut out)
 }
 
-/// usage.entry_usage. `records`: `[[<device id>, <notes object>], ...]`.
+/// usage.entry_usage. `records`: each (u8 device, notes).
 @export("vb_usage_entry")
 pub fn vb_usage_entry(records: [u8], id: [u8], now: u64, mut out: [u8]) -> i32 {
     put(entry(records, id, now), mut out)
@@ -28,119 +30,99 @@ pub fn vb_usage_summary(records: [u8], now: u64, mut out: [u8]) -> i32 {
 
 /// A result into the caller's buffer: its length, or why not.
 fn put(r: Option<std.bytes.Bytes>, mut out: [u8]) -> i32 {
-    let .Some(text) = r else { return NONE }
+    let .Some(b) = r else { return NONE }
     // A length the i32 result cannot carry has no buffer large enough.
-    if text.len() > out.len() || text.len() > 2147483647 { return TOO_SMALL }
-    std.slice.copy_bytes(mut out, text.view_of()).to_i32()
+    if b.len() > out.len() || b.len() > 2147483647 { return TOO_SMALL }
+    std.slice.copy_bytes(mut out, b.view_of()).to_i32()
 }
 
-fn utf8(b: [u8]) -> bool {
-    try { std.bytes.validate_utf8(b)?; true } catch { std.Malformed { .. } => false }
+/// A frame's byte string.
+fn bytes(mut r: std.bytes.Reader) -> Option<[u8]> {
+    let n = r.u32_le()?
+    r.take(n.to_u64())
 }
 
-fn json(b: [u8]) -> Option<usage.json.Value> {
-    try { .Some(usage.json.parse(b)?) } catch { usage.json.Bad { .. } => .None }
+fn text(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
 }
 
-/// `[[device, notes object], ...]`. A record that does not parse is
-/// skipped, as the apps skip one.
-fn devices(src: [u8]) -> Option<Vec<usage.Device>> {
-    let v = json(src)?
-    let .Arr(pairs) = v else { return .None }
-    let out: Vec<usage.Device> = Vec.with_capacity(pairs.len())
-    for p in pairs {
-        let .Arr(pair) = p else { return .None }
-        if pair.len() == 0 { return .None }
-        let id = pair[0].as_u64()?
-        if id > 255 || pair.len() < 2 { return .None }
-        if usage.Record.from_json(pair[1]) is .Some(record) {
-            out.push(usage.Device { id: id.to_u8(), record })
-        }
+/// The device's own uses. Anything short, or with bytes left over, is
+/// not a frame.
+fn uses(src: [u8]) -> Option<Vec<usage.Own>> {
+    let r = std.bytes.Reader.new(src)
+    let n = r.u32_le()?
+    let out: Vec<usage.Own> = []
+    let i: u32 = 0
+    while i < n {
+        let at = r.u64_le()?
+        let id = text(bytes(mut r)?)?
+        out.push(usage.Own { id, at })
+        i = i + 1
     }
+    if !r.is_empty() { return .None }
+    .Some(out)
+}
+
+/// The devices' records. Notes that are not a record are skipped, as the
+/// apps skip them.
+fn devices(src: [u8]) -> Option<Vec<usage.Device>> {
+    let r = std.bytes.Reader.new(src)
+    let n = r.u32_le()?
+    let out: Vec<usage.Device> = []
+    let i: u32 = 0
+    while i < n {
+        let id = r.u8()?
+        let notes = bytes(mut r)?
+        if usage.Record.parse(notes) is .Some(record) {
+            out.push(usage.Device { id, record })
+        }
+        i = i + 1
+    }
+    if !r.is_empty() { return .None }
     .Some(out)
 }
 
 fn add(prev: [u8], own: [u8], now: u64) -> Option<std.bytes.Bytes> {
-    if !utf8(prev) || !utf8(own) { return .None }
     let before: Option<usage.Record> = .None
     if prev.len() > 0 {
-        before = .Some(usage.Record.from_json(json(prev)?)?)
+        before = .Some(usage.Record.parse(prev)?)
     }
-    let v = json(own)?
-    let .Arr(pairs) = v else { return .None }
-    let uses: Vec<usage.Own> = Vec.with_capacity(pairs.len())
-    for p in pairs {
-        let .Arr(pair) = p else { return .None }
-        if pair.len() < 2 { return .None }
-        let .Str(id) = pair[0] else { return .None }
-        uses.push(usage.Own { id: id.clone(), at: pair[1].as_u64()? })
-    }
-    let r = usage.add(move before, uses, now)?
+    let r = usage.add(move before, uses(own)?, now)?
     let out = std.bytes.Bytes.new()
     r.write_notes(mut out)
     .Some(out)
 }
 
 fn entry(records: [u8], id: [u8], now: u64) -> Option<std.bytes.Bytes> {
-    if !utf8(records) { return .None }
-    let name = try { std.text.from_utf8_slice(id)? } catch { std.Malformed { .. } => return .None }
+    let name = text(id)?
     let u = usage.entry_usage(devices(records)?, name, now)
     let out = std.bytes.Bytes.new()
-    out.push_str("{\"devices\":[")
-    for i in 0..u.devices.len() {
-        if i > 0 { out.push_byte(44) }
-        out.push_byte(91)
-        out.push_u64(u.devices[i].device.to_u64())
-        out.push_byte(44)
-        out.push_u64(u.devices[i].count.to_u64())
-        out.push_byte(93)
+    out.push_u32_le(u.total)
+    out.push_u32_le(u.recent)
+    out.push_u64_le(u.last_used)
+    out.push_u32_le(u.months.len().to_u32())
+    for m in u.months { out.push_u32_le(m) }
+    out.push_u32_le(u.devices.len().to_u32())
+    for d in u.devices {
+        out.push_byte(d.device)
+        out.push_u32_le(d.count)
     }
-    out.push_str("],\"last_used\":")
-    out.push_u64(u.last_used)
-    out.push_str(",\"months\":[")
-    for i in 0..u.months.len() {
-        if i > 0 { out.push_byte(44) }
-        out.push_u64(u.months[i].to_u64())
-    }
-    out.push_str("],\"recent\":")
-    out.push_u64(u.recent.to_u64())
-    out.push_str(",\"total\":")
-    out.push_u64(u.total.to_u64())
-    out.push_byte(125)
     .Some(out)
 }
 
 fn summary(records: [u8], now: u64) -> Option<std.bytes.Bytes> {
-    if !utf8(records) { return .None }
     let s = usage.summary(devices(records)?, now)
-    // The two maps hold the same ids, entered together: one order, by id,
-    // serves both.
-    let ids = s.last_used.keys_view()
-    let order: Vec<u64> = Vec.with_capacity(ids.len())
-    for i in 0..ids.len() { order.push(i) }
-    order.sort_by { (a: u64, b: u64) -> std.Ordering => std.bytes.cmp(ids[a], ids[b]) }
-    let last = s.last_used.values_view()
-    let recent = s.recent.values_view()
     let out = std.bytes.Bytes.new()
-    out.push_str("{\"last_used\":{")
-    for n in 0..order.len() {
-        if n > 0 { out.push_byte(44) }
-        usage.json.put_str(mut out, ids[order[n]])
-        out.push_byte(58)
-        out.push_u64(last[order[n]])
-    }
-    out.push_str("},\"recent\":{")
-    for n in 0..order.len() {
-        if n > 0 { out.push_byte(44) }
-        usage.json.put_str(mut out, ids[order[n]])
-        out.push_byte(58)
-        out.push_u64(recent[order[n]].to_u64())
-    }
-    out.push_str("},\"since\":")
     match s.since {
-        .Some(t) => { out.push_u64(t) },
-        .None => { out.push_str("null") },
+        .Some(t) => { out.push_byte(1); out.push_u64_le(t) },
+        .None => { out.push_byte(0); out.push_u64_le(0) },
     }
-    out.push_byte(125)
+    out.push_u32_le(s.entries.len().to_u32())
+    for e in s.entries {
+        out.push_u32_le(e.id.len().to_u32())
+        out.push_bytes(e.id)
+        out.push_u32_le(e.recent)
+        out.push_u64_le(e.last_used)
+    }
     .Some(out)
 }

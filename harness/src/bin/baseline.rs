@@ -10,7 +10,7 @@ use std::time::Instant;
 use vb_harness::blood::BloodSeam;
 use vb_harness::gen::{self, Rng, NOW};
 use vb_harness::seam_c::CSeam;
-use vb_harness::usage::{RustRef, Usage};
+use vb_harness::usage::{frame, RustRef, Usage};
 
 const WARM: usize = 5;
 const RUNS: usize = 41;
@@ -52,10 +52,10 @@ fn main() {
 
     let mut rng = Rng::new(0xBA5E_11E5);
     // A full record: 2,000 entries of 10 days, 20,000 cells.
-    let full = gen::notes(&mut rng, 2_000, 10, NOW);
-    let own = gen::own_recent(&mut rng, 200, 2_000, NOW);
+    let full = gen::notes(&mut rng, 2_000, 10, NOW).into_bytes();
+    let own = frame::own(&gen::own_recent(&mut rng, 200, 2_000, NOW));
     let three = gen::records(&mut rng, 3, 2_000, 10, NOW);
-    let id = gen::id(1_000);
+    let id = gen::id(1_000).into_bytes();
 
     // The Blood library, when it is built. A library that is there and
     // does not load is an error, not an absence.

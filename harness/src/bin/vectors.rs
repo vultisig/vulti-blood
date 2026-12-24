@@ -1,6 +1,8 @@
 //! Writes vectors/usage.jsonl: the golden answers of the usage seam, from
-//! the Rust reference at the pin. One case a line:
-//! `{"args":{...},"op":"add"|"entry"|"summary","out":<text or null>}`.
+//! the Rust reference at the pin. One case a line, every buffer in hex:
+//! `{"a":"..","b":"..","now":N,"op":"add"|"entry"|"summary","out":".."|null}`
+//! (`a` and `b` as in `gen::Case`: for `add` the notes before and the own
+//! uses, for `entry` the records and the id, for `summary` the records).
 //! The same file on every run; `cargo test --test vectors` checks it.
 
 use std::io::Write;
@@ -13,10 +15,13 @@ fn main() {
     let mut count = std::collections::BTreeMap::new();
     let mut none = 0;
     for c in gen::cases() {
-        let out = gen::run(&RustRef, c.op, &c.args).expect("a generated case runs");
+        let out = c.run(&RustRef);
         none += out.is_none() as usize;
         *count.entry(c.op).or_insert(0usize) += 1;
-        let line = serde_json::json!({"op": c.op, "args": c.args, "out": out});
+        let line = serde_json::json!({
+            "op": c.op, "a": gen::hex(&c.a), "b": gen::hex(&c.b), "now": c.now,
+            "out": out.as_deref().map(gen::hex),
+        });
         writeln!(text, "{line}").unwrap();
     }
     std::fs::write(path, &text).expect("vectors/usage.jsonl is written");

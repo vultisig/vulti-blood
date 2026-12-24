@@ -265,7 +265,7 @@ impl BloodSeam {
         Some(Trap { code, msg })
     }
 
-    fn call(&self, f: impl Fn(*mut u8, usize) -> i32) -> Option<String> {
+    fn call(&self, f: impl Fn(*mut u8, usize) -> i32) -> Option<Vec<u8>> {
         self.enter();
         OUT.with(|out| {
             let mut buf = out.borrow_mut();
@@ -281,7 +281,7 @@ impl BloodSeam {
                     // A length past the buffer is the library's bug; do
                     // not read what it did not write.
                     let n = (n as usize).min(cap);
-                    return String::from_utf8(buf[..n].to_vec()).ok();
+                    return Some(buf[..n].to_vec());
                 }
                 if n != VB_TOO_SMALL || cap >= MAX_CAP {
                     debug_assert!(n == VB_NONE || n == VB_TOO_SMALL, "seam returned {n}");
@@ -294,19 +294,19 @@ impl BloodSeam {
 }
 
 impl Usage for BloodSeam {
-    fn add(&self, prev: &str, own: &str, now: u64) -> Option<String> {
+    fn add(&self, prev: &[u8], own: &[u8], now: u64) -> Option<Vec<u8>> {
         self.call(|out, cap| unsafe {
             (self.add)(prev.as_ptr(), prev.len(), own.as_ptr(), own.len(), now, out, cap)
         })
     }
 
-    fn entry(&self, records: &str, id: &str, now: u64) -> Option<String> {
+    fn entry(&self, records: &[u8], id: &[u8], now: u64) -> Option<Vec<u8>> {
         self.call(|out, cap| unsafe {
             (self.entry)(records.as_ptr(), records.len(), id.as_ptr(), id.len(), now, out, cap)
         })
     }
 
-    fn summary(&self, records: &str, now: u64) -> Option<String> {
+    fn summary(&self, records: &[u8], now: u64) -> Option<Vec<u8>> {
         self.call(|out, cap| unsafe {
             (self.summary)(records.as_ptr(), records.len(), now, out, cap)
         })
@@ -325,11 +325,11 @@ pub struct Tally {
 
 /// The first byte at which two results differ (`None` against text
 /// differs at 0).
-fn differs_at(want: &Option<String>, got: &Option<String>) -> usize {
+fn differs_at(want: &Option<Vec<u8>>, got: &Option<Vec<u8>>) -> usize {
     match (want, got) {
         (Some(a), Some(b)) => a
-            .bytes()
-            .zip(b.bytes())
+            .iter()
+            .zip(b.iter())
             .position(|(x, y)| x != y)
             .unwrap_or(a.len().min(b.len())),
         _ => 0,
@@ -337,18 +337,20 @@ fn differs_at(want: &Option<String>, got: &Option<String>) -> usize {
 }
 
 /// 80 bytes of a result from `at`, or what stands for no result.
-fn window(s: &Option<String>, at: usize) -> String {
+fn window(s: &Option<Vec<u8>>, at: usize) -> String {
     match s {
         None => "<no result>".into(),
         Some(s) => {
-            let b = s.as_bytes();
+            let b = &s[..];
             let from = at.min(b.len());
             let to = (from + 80).min(b.len());
-            format!(
-                "{:?} ({} bytes in all)",
-                String::from_utf8_lossy(&b[from..to]),
-                b.len()
-            )
+            // Text where it is text (notes), hex where it is a frame.
+            let part = &b[from..to];
+            let shown = match std::str::from_utf8(part) {
+                Ok(t) if !t.chars().any(|c| c.is_control()) => format!("{t:?}"),
+                _ => part.iter().map(|x| format!("{x:02x}")).collect::<String>(),
+            };
+            format!("{shown} ({} bytes in all)", b.len())
         }
     }
 }
@@ -360,8 +362,8 @@ impl Tally {
         &mut self,
         label: &str,
         op: &str,
-        want: &Option<String>,
-        got: &Option<String>,
+        want: &Option<Vec<u8>>,
+        got: &Option<Vec<u8>>,
         trap: Option<Trap>,
     ) {
         let e = self.ops.entry(op.to_string()).or_default();

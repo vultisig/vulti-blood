@@ -13,5 +13,5 @@ crate-type = ["lib", "cdylib"]
 # THE PIN. The Rust reference every Blood module is compared against:
 # Vulti's main at this commit, from the local clone. Bump it on purpose,
 # then run `cargo test` (the vectors must be regenerated and reviewed).
-vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "e11f4134de84a6659061831409026c0c61bca185" }
+vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }
 serde_json = "1"

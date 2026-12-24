@@ -6,11 +6,12 @@
 
 use serde_json::Value;
 use vb_harness::blood::{BloodSeam, Tally};
-use vb_harness::gen;
+use vb_harness::gen::{self, Case};
 use vb_harness::seam_c::CSeam;
-use vb_harness::usage::{RustRef, Usage};
+use vb_harness::usage::{frame, RustRef, Usage};
 
-fn cases() -> Vec<(usize, String, Value, Option<String>)> {
+/// (case number, the case, its golden answer).
+fn cases() -> Vec<(usize, Case, Option<Vec<u8>>)> {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../vectors/usage.jsonl");
     let text = std::fs::read_to_string(path).expect("vectors/usage.jsonl is there");
     text.lines()
@@ -18,39 +19,57 @@ fn cases() -> Vec<(usize, String, Value, Option<String>)> {
         .map(|(i, line)| {
             let n = i + 1;
             let v: Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("case {n}: {e}"));
-            let op = v["op"].as_str().unwrap_or_else(|| panic!("case {n}: no op")).to_string();
+            let bytes = |k: &str| {
+                v[k].as_str()
+                    .and_then(gen::unhex)
+                    .unwrap_or_else(|| panic!("case {n}: \"{k}\" is not hex"))
+            };
+            let op = match v["op"].as_str() {
+                Some("add") => "add",
+                Some("entry") => "entry",
+                Some("summary") => "summary",
+                _ => panic!("case {n}: no known op"),
+            };
+            let now = v["now"].as_u64().unwrap_or_else(|| panic!("case {n}: no now"));
             let out = match &v["out"] {
                 Value::Null => None,
-                Value::String(s) => Some(s.clone()),
-                _ => panic!("case {n}: out is neither text nor null"),
+                Value::String(_) => Some(bytes("out")),
+                _ => panic!("case {n}: out is neither hex nor null"),
             };
-            (n, op, v["args"].clone(), out)
+            (n, Case { op, a: bytes("a"), b: bytes("b"), now }, out)
         })
         .collect()
 }
 
 fn check(name: &str, u: &dyn Usage) {
     let cases = cases();
-    assert!(cases.len() >= 250, "only {} cases", cases.len());
-    for (n, op, args, want) in cases {
-        let got = gen::run(u, &op, &args).unwrap_or_else(|e| panic!("case {n}: {e}"));
+    assert!(cases.len() >= 343, "only {} cases", cases.len());
+    for (n, c, want) in cases {
+        let got = c.run(u);
         assert!(
             got == want,
-            "{name}: case {n} ({op}) differs\n  args: {}\n  want: {want:?}\n  got:  {got:?}",
-            short(&args.to_string())
+            "{name}: case {n} ({}) differs\n  a: {}\n  b: {}\n  now: {}\n  want: {}\n  got:  {}",
+            c.op,
+            short(&c.a),
+            short(&c.b),
+            c.now,
+            want.as_deref().map(short).unwrap_or("none".into()),
+            got.as_deref().map(short).unwrap_or("none".into()),
         );
     }
 }
 
-fn short(s: &str) -> String {
-    if s.len() <= 600 {
-        return s.to_string();
+fn short(b: &[u8]) -> String {
+    let cut = &b[..b.len().min(300)];
+    let shown = match std::str::from_utf8(cut) {
+        Ok(t) if !t.chars().any(|c| c.is_control()) => t.to_string(),
+        _ => gen::hex(cut),
+    };
+    if b.len() > 300 {
+        format!("{shown}... ({} bytes)", b.len())
+    } else {
+        shown
     }
-    let mut end = 600;
-    while !s.is_char_boundary(end) {
-        end -= 1;
-    }
-    format!("{}... ({} bytes)", &s[..end], s.len())
 }
 
 #[test]
@@ -70,19 +89,34 @@ fn the_file_is_the_generators() {
     let made = gen::cases();
     let read = cases();
     assert_eq!(made.len(), read.len(), "the file has another number of cases");
-    for (c, (n, op, args, _)) in made.iter().zip(read) {
-        assert!(c.op == op && c.args == args, "case {n}: the generator makes another case");
+    for (c, (n, r, _)) in made.iter().zip(read) {
+        assert!(*c == r, "case {n}: the generator makes another case");
     }
 }
 
-/// Every output is canonical: it parses, and writing it again gives the
-/// same bytes (no whitespace, keys in order).
+/// Every output is what the header says: `add`'s is notes in the form
+/// the reference writes (parsing and writing them again gives the same
+/// bytes), the others are whole frames, and none is empty.
 #[test]
-fn outputs_are_canonical() {
-    for (n, _, _, out) in cases() {
-        if let Some(s) = out {
-            let v: Value = serde_json::from_str(&s).unwrap_or_else(|e| panic!("case {n}: {e}"));
-            assert!(v.to_string() == s, "case {n}: not canonical");
+fn outputs_are_well_formed() {
+    for (n, c, out) in cases() {
+        let Some(out) = out else { continue };
+        assert!(!out.is_empty(), "case {n}: an empty result");
+        match c.op {
+            "add" => {
+                let s = std::str::from_utf8(&out).unwrap_or_else(|e| panic!("case {n}: {e}"));
+                let v: Value = serde_json::from_str(s).unwrap_or_else(|e| panic!("case {n}: {e}"));
+                assert!(v.to_string() == s, "case {n}: not canonical");
+            }
+            "entry" => {
+                let e = frame::EntryOut::read(&out).unwrap_or_else(|| panic!("case {n}: not a frame"));
+                assert!(e.write() == out && e.months.len() == 12, "case {n}");
+            }
+            _ => {
+                let s = frame::SummaryOut::read(&out).unwrap_or_else(|| panic!("case {n}: not a frame"));
+                assert!(s.write() == out, "case {n}");
+                assert!(s.entries.windows(2).all(|w| w[0].0 < w[1].0), "case {n}: ids out of order");
+            }
         }
     }
 }
@@ -97,9 +131,9 @@ fn blood_reproduces_the_vectors() {
         return;
     };
     let mut tally = Tally::default();
-    for (n, op, args, want) in cases() {
-        let got = gen::run(&blood, &op, &args).unwrap_or_else(|e| panic!("case {n}: {e}"));
-        tally.case(&format!("case {n}"), &op, &want, &got, blood.take_trap());
+    for (n, c, want) in cases() {
+        let got = c.run(&blood);
+        tally.case(&format!("case {n}"), c.op, &want, &got, blood.take_trap());
     }
     println!(
         "Blood library {} against vectors/usage.jsonl ({}):\n{}",

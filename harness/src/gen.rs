@@ -1,11 +1,8 @@
 //! Deterministic inputs for the usage seam (seam/usage.h): the same bytes
 //! on every run and every machine, so the vectors file is stable and the
 //! Blood port can be checked against it without this crate.
-//!
-//! Days and times stay small enough that `day + KEEP_DAYS` cannot overflow
-//! a u32: the reference adds them unchecked.
 
-use crate::usage::Usage;
+use crate::usage::{frame, Usage};
 use serde_json::{json, Map, Value};
 
 /// splitmix64.
@@ -78,7 +75,7 @@ pub fn notes_value(rng: &mut Rng, entries: usize, days: usize, now: u64) -> Valu
             next += 1;
         }
         let last_day = ds.last().copied().unwrap_or(today);
-        let last = (last_day * DAY + rng.below(DAY)).min(now);
+        let last = (last_day * DAY).saturating_add(rng.below(DAY)).min(now);
         let mut a = vec![Value::from(last)];
         for d in ds {
             a.push(d.into());
@@ -94,120 +91,144 @@ pub fn notes(rng: &mut Rng, entries: usize, days: usize, now: u64) -> String {
     notes_value(rng, entries, days, now).to_string()
 }
 
-/// `[[device, notes object], ...]`, devices 1, 2, ...
-pub fn records(rng: &mut Rng, devices: usize, entries: usize, days: usize, now: u64) -> String {
-    let v: Vec<Value> = (0..devices)
-        .map(|d| json!([d + 1, notes_value(rng, entries, days, now)]))
-        .collect();
-    Value::Array(v).to_string()
+/// The records of devices 1, 2, ..., framed.
+pub fn records(rng: &mut Rng, devices: usize, entries: usize, days: usize, now: u64) -> Vec<u8> {
+    frame::records(&record_list(rng, devices, entries, days, now))
+}
+
+/// The records of devices 1, 2, ..., each with its notes.
+pub fn record_list(rng: &mut Rng, devices: usize, entries: usize, days: usize, now: u64) -> Vec<(u8, String)> {
+    (0..devices)
+        .map(|d| ((d + 1) as u8, notes(rng, entries, days, now)))
+        .collect()
 }
 
 /// `n` uses of the first `pool` entries, all within the last three days.
-pub fn own_recent(rng: &mut Rng, n: usize, pool: usize, now: u64) -> String {
-    let v: Vec<Value> = (0..n)
-        .map(|_| json!([id(rng.below(pool as u64) as usize), now - rng.below(3 * DAY)]))
-        .collect();
-    Value::Array(v).to_string()
+pub fn own_recent(rng: &mut Rng, n: usize, pool: usize, now: u64) -> Vec<(String, u64)> {
+    (0..n)
+        .map(|_| (id(rng.below(pool as u64) as usize), now - rng.below(3 * DAY)))
+        .collect()
 }
 
 /// `n` uses of every kind the reference tells apart: recent, a repeat
 /// inside the hour, exactly an hour on, a clock a little ahead, the
 /// future, older than kept, an empty id, an entry not in the record.
-pub fn own_mixed(rng: &mut Rng, n: usize, pool: usize, now: u64) -> String {
-    let mut v: Vec<Value> = Vec::new();
+pub fn own_mixed(rng: &mut Rng, n: usize, pool: usize, now: u64) -> Vec<(String, u64)> {
+    let mut v: Vec<(String, u64)> = Vec::new();
     let mut prev: Option<(String, u64)> = None;
     for _ in 0..n {
         let e = id(rng.below(pool.max(1) as u64) as usize);
-        let t = now - rng.below(3 * DAY);
+        let t = now.saturating_sub(rng.below(3 * DAY));
         let (e, t) = match rng.below(12) {
             0 => match &prev {
-                Some((pe, pt)) => (pe.clone(), pt + rng.below(3_600)),
+                Some((pe, pt)) => (pe.clone(), pt.saturating_add(rng.below(3_600))),
                 None => (e, t),
             },
             1 => match &prev {
-                Some((pe, pt)) => (pe.clone(), pt + 3_600),
+                Some((pe, pt)) => (pe.clone(), pt.saturating_add(3_600)),
                 None => (e, t),
             },
-            2 => (e, now + rng.below(3_601)),
-            3 => (e, now + 3_601 + rng.below(DAY)),
-            4 => (e, now - 730 * DAY - rng.below(30 * DAY)),
-            5 => (e, now - 729 * DAY + rng.below(DAY)),
+            2 => (e, now.saturating_add(rng.below(3_601))),
+            3 => (e, now.saturating_add(3_601 + rng.below(DAY))),
+            4 => (e, now.saturating_sub(730 * DAY + rng.below(30 * DAY))),
+            5 => (e, now.saturating_sub(729 * DAY).saturating_add(rng.below(DAY))),
             6 => (String::new(), t),
             7 => (id(pool + 1 + rng.below(5) as usize), t),
             _ => (e, t),
         };
         prev = Some((e.clone(), t));
-        v.push(json!([e, t]));
+        v.push((e, t));
     }
-    Value::Array(v).to_string()
+    v
 }
 
-/// One case of the vectors file: the operation and its arguments, all of
-/// them the text handed to the seam (so malformed JSON can be a case).
-#[derive(Clone, Debug)]
+/// One case of the vectors file: the operation and the bytes handed to
+/// the seam. `add`: `a` is the notes before, `b` the own uses. `entry`:
+/// `a` the records, `b` the id. `summary`: `a` the records, `b` empty.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Case {
     pub op: &'static str,
-    pub args: Value,
+    pub a: Vec<u8>,
+    pub b: Vec<u8>,
+    pub now: u64,
 }
 
 impl Case {
-    pub fn add(prev: &str, own: &str, now: u64) -> Case {
-        Case {
-            op: "add",
-            args: json!({"prev": prev, "own": own, "now": now}),
-        }
+    pub fn add(prev: impl AsRef<[u8]>, own: impl AsRef<[u8]>, now: u64) -> Case {
+        Case { op: "add", a: prev.as_ref().to_vec(), b: own.as_ref().to_vec(), now }
     }
 
-    pub fn entry(records: &str, id: &str, now: u64) -> Case {
-        Case {
-            op: "entry",
-            args: json!({"records": records, "id": id, "now": now}),
-        }
+    pub fn entry(records: impl AsRef<[u8]>, id: impl AsRef<[u8]>, now: u64) -> Case {
+        Case { op: "entry", a: records.as_ref().to_vec(), b: id.as_ref().to_vec(), now }
     }
 
-    pub fn summary(records: &str, now: u64) -> Case {
-        Case {
-            op: "summary",
-            args: json!({"records": records, "now": now}),
-        }
+    pub fn summary(records: impl AsRef<[u8]>, now: u64) -> Case {
+        Case { op: "summary", a: records.as_ref().to_vec(), b: Vec::new(), now }
+    }
+
+    pub fn run(&self, u: &dyn Usage) -> Option<Vec<u8>> {
+        run(u, self.op, &self.a, &self.b, self.now).expect("a generated case has a known op")
     }
 }
 
 /// Runs an operation named as in the vectors file. `Err` for a case that
 /// is not one (a damaged file).
-pub fn run(u: &dyn Usage, op: &str, args: &Value) -> Result<Option<String>, String> {
-    let s = |k: &str| {
-        args.get(k)
-            .and_then(Value::as_str)
-            .ok_or_else(|| format!("no text \"{k}\""))
-    };
-    let now = args
-        .get("now")
-        .and_then(Value::as_u64)
-        .ok_or("no \"now\"")?;
+pub fn run(u: &dyn Usage, op: &str, a: &[u8], b: &[u8], now: u64) -> Result<Option<Vec<u8>>, String> {
     match op {
-        "add" => Ok(u.add(s("prev")?, s("own")?, now)),
-        "entry" => Ok(u.entry(s("records")?, s("id")?, now)),
-        "summary" => Ok(u.summary(s("records")?, now)),
+        "add" => Ok(u.add(a, b, now)),
+        "entry" => Ok(u.entry(a, b, now)),
+        "summary" => Ok(u.summary(a, now)),
         _ => Err(format!("unknown op \"{op}\"")),
     }
 }
 
-/// The vectors: about 300 cases, the same every run.
+fn own1(id: &str, t: u64) -> Vec<u8> {
+    frame::own(&[(id, t)])
+}
+
+/// Frames that are not frames: short, long, a count with nothing behind
+/// it, a length past the end. `good` is a whole frame to damage.
+fn bad_frames(good: &[u8]) -> Vec<Vec<u8>> {
+    let mut v: Vec<Vec<u8>> = vec![
+        vec![],
+        vec![1],
+        vec![1, 0, 0],
+        vec![1, 0, 0, 0],
+        vec![0xff, 0xff, 0xff, 0xff],
+        vec![0, 0, 0, 0, 0],
+    ];
+    if good.len() > 4 {
+        // One byte short; one byte over; one item more than it holds.
+        v.push(good[..good.len() - 1].to_vec());
+        let mut over = good.to_vec();
+        over.push(0);
+        v.push(over);
+        let mut more = good.to_vec();
+        more[0] = more[0].wrapping_add(1);
+        v.push(more);
+    }
+    v
+}
+
+const U32_MAX: u64 = u32::MAX as u64;
+
+/// The vectors: a few hundred cases, the same every run.
 pub fn cases() -> Vec<Case> {
     let mut rng = Rng::new(0x5655_4C54_4942_4C44); // "VULTIBLD"
     let mut out = Vec::new();
     let today = NOW / DAY;
+    let none: Vec<(String, u64)> = Vec::new();
+    let no_own = frame::own(&none);
 
     // ---- add: by hand ----
     let small = notes(&mut rng, 3, 4, NOW);
     let e0 = id(0);
-    let recent = format!("[[\"{e0}\",{}]]", NOW - 60);
+    let recent = own1(&e0, NOW - 60);
     // Nothing before, nothing new.
-    out.push(Case::add("", "[]", NOW));
+    out.push(Case::add("", &no_own, NOW));
     // A first use starts the record.
     out.push(Case::add("", &recent, NOW));
-    out.push(Case::add(&small, "[]", NOW));
+    out.push(Case::add(&small, &no_own, NOW));
     out.push(Case::add(&small, &recent, NOW));
     // Malformed, wrong version, wrong shapes.
     for prev in [
@@ -227,26 +248,43 @@ pub fn cases() -> Vec<Case> {
         "{\"v\":1,\"since\":20000,\"u\":{\"a\":[\"x\"]}}",
         "{\"v\":1,\"since\":20000,\"u\":{\"a\":[1,\"d\",1]}}",
         " ",
+        // What two JSON readers most easily disagree on: a number no
+        // double holds, a repeated key and a repeated id (the last of
+        // each counts), half a surrogate pair, text after the value, an
+        // escaped id, nesting at and past serde_json's depth.
+        "{\"v\":1,\"since\":20000,\"u\":{},\"x\":1e400}",
+        "{\"v\":1,\"since\":20000,\"u\":{},\"x\":-1e400}",
+        "{\"v\":1,\"since\":20000,\"u\":{},\"x\":1e-400}",
+        "{\"v\":2,\"since\":1,\"u\":7,\"v\":1,\"since\":20000,\"u\":{}}",
+        "{\"v\":1,\"since\":20000,\"u\":{\"k\":[5,20000,1],\"a\":[5],\"k\":[6,20001,2]}}",
+        "{\"v\":1,\"since\":20000,\"u\":{\"k\":[5,20000,1],\"k\":7}}",
+        "{\"v\":1,\"since\":20000,\"u\":{\"\\ud83d\":[5]}}",
+        "{\"v\":1,\"since\":20000,\"u\":{\"\\ud83d\\udd11\\u0041\\/\":[5,20000,1]}}",
+        "{\"v\":1,\"since\":20000,\"u\":{}} x",
+        "{\"v\":1,\"since\":20000,\"u\":{}}{}",
+        "{\"v\":1.0,\"since\":20000,\"u\":{}}",
+        "{\"v\":1,\"since\":2e4,\"u\":{}}",
+        "{\"v\":1,\"since\":020000,\"u\":{}}",
+        "\u{feff}{\"v\":1,\"since\":20000,\"u\":{}}",
     ] {
         out.push(Case::add(prev, &recent, NOW));
     }
-    for own in [
-        "{",
-        "null",
-        "{}",
-        "[1]",
-        "[[]]",
-        "[[\"a\"]]",
-        "[[1,2]]",
-        "[[\"a\",\"b\"]]",
-        "[[\"a\",-5]]",
-        "[[\"a\",1.5]]",
-        "",
-    ] {
-        out.push(Case::add(&small, own, NOW));
+    for depth in [126usize, 127, 128, 200] {
+        let deep = format!(
+            "{{\"v\":1,\"since\":20000,\"u\":{{}},\"x\":{}{}}}",
+            "[".repeat(depth),
+            "]".repeat(depth)
+        );
+        out.push(Case::add(&deep, &recent, NOW));
     }
-    // An extra member after the pair is ignored.
-    out.push(Case::add("", &format!("[[\"a\",{},\"x\"]]", NOW - 5), NOW));
+    // Notes that are not UTF-8.
+    out.push(Case::add(b"{\"v\":1,\"since\":20000,\"u\":{\"\xff\":[5]}}", &recent, NOW));
+    // Own uses that are not a frame, or whose id is not UTF-8.
+    for own in bad_frames(&recent) {
+        out.push(Case::add(&small, &own, NOW));
+    }
+    out.push(Case::add(&small, frame::own(&[(&b"\xff\xfe"[..], NOW - 5)]), NOW));
+    out.push(Case::add(&small, frame::own(&[(&b"ok"[..], NOW - 5), (&b"\xc3\x28"[..], NOW - 4)]), NOW));
     // Spaces and key order in the input; zero counts and an odd tail are
     // dropped; days out of order are sorted.
     let loose = format!(
@@ -257,28 +295,26 @@ pub fn cases() -> Vec<Case> {
         d3 = today - 1,
         s = today - 40,
     );
-    out.push(Case::add(&loose, &format!("[[\"b\",{}],[\"c\",{}]]", NOW - 30, NOW - 20), NOW));
-    out.push(Case::add(&loose, "[]", NOW));
+    out.push(Case::add(&loose, frame::own(&[("b", NOW - 30), ("c", NOW - 20)]), NOW));
+    out.push(Case::add(&loose, &no_own, NOW));
     // The hour: inside it, on it, past it; the same use twice; out of order.
     let base = NOW - 10_000;
     for (a, b) in [(0, 3_599), (0, 3_600), (0, 3_601), (0, 0), (3_600, 0), (7_200, 3_600)] {
-        out.push(Case::add(
-            "",
-            &format!("[[\"k\",{}],[\"k\",{}]]", base + a, base + b),
-            NOW,
-        ));
+        out.push(Case::add("", frame::own(&[("k", base + a), ("k", base + b)]), NOW));
     }
+    // Uses at the same second keep the order given.
+    out.push(Case::add("", frame::own(&[("z", base), ("a", base), ("m", base), ("a", base)]), NOW));
     let after = format!("{{\"v\":1,\"since\":{},\"u\":{{\"k\":[{base},{},1]}}}}", today - 5, base / DAY);
     for t in [base - 1, base, base + 3_599, base + 3_600] {
-        out.push(Case::add(&after, &format!("[[\"k\",{t}]]"), NOW));
+        out.push(Case::add(&after, own1("k", t), NOW));
     }
     // The clock: a little ahead is counted, more is not.
     for t in [NOW, NOW + 3_599, NOW + 3_600, NOW + 3_601, NOW + DAY] {
-        out.push(Case::add("", &format!("[[\"k\",{t}]]"), NOW));
+        out.push(Case::add("", own1("k", t), NOW));
     }
     // Two years: the last day kept, the first dropped.
     for back in [729, 730, 731] {
-        out.push(Case::add("", &format!("[[\"k\",{}]]", NOW - back * DAY), NOW));
+        out.push(Case::add("", own1("k", NOW - back * DAY), NOW));
     }
     // Old days in a record go when something is added, and an entry left
     // with none goes with them.
@@ -291,26 +327,66 @@ pub fn cases() -> Vec<Case> {
         d2 = today - 730,
     );
     out.push(Case::add(&old, &recent, NOW));
-    out.push(Case::add(&old, "[]", NOW));
+    out.push(Case::add(&old, &no_own, NOW));
     // Empty ids, and ids that need escaping.
-    out.push(Case::add("", &format!("[[\"\",{}]]", NOW - 1), NOW));
-    out.push(Case::add("", &format!("[[\"\",{}],[\"a\",{}]]", NOW - 1, NOW - 2), NOW));
-    let odd_ids = json!([
-        ["quote\"back\\slash", NOW - 50],
-        ["tab\tline\n", NOW - 40],
-        ["caf\u{e9} \u{1f511} \u{65e5}\u{672c}", NOW - 30],
-        ["\u{1}\u{7f}", NOW - 20],
-        ["Z", NOW - 10],
-        ["a", NOW - 9],
-        ["A", NOW - 8],
-    ])
-    .to_string();
+    out.push(Case::add("", own1("", NOW - 1), NOW));
+    out.push(Case::add("", frame::own(&[("", NOW - 1), ("a", NOW - 2)]), NOW));
+    let odd_ids = frame::own(&[
+        ("quote\"back\\slash", NOW - 50),
+        ("tab\tline\n", NOW - 40),
+        ("caf\u{e9} \u{1f511} \u{65e5}\u{672c}", NOW - 30),
+        ("\u{1}\u{7f}", NOW - 20),
+        ("Z", NOW - 10),
+        ("a", NOW - 9),
+        ("A", NOW - 8),
+        ("\u{0}\u{1f}/<>&'\u{2028}", NOW - 7),
+    ]);
     out.push(Case::add("", &odd_ids, NOW));
     // The cap: a record over 20,000 cells loses its oldest days.
     let over = notes(&mut rng, 2_100, 10, NOW);
-    out.push(Case::add(&over, &own_recent(&mut rng, 5, 2_100, NOW), NOW));
+    out.push(Case::add(&over, frame::own(&own_recent(&mut rng, 5, 2_100, NOW)), NOW));
     let full = notes(&mut rng, 2_000, 10, NOW);
-    out.push(Case::add(&full, &own_recent(&mut rng, 40, 2_400, NOW), NOW));
+    out.push(Case::add(&full, frame::own(&own_recent(&mut rng, 40, 2_400, NOW)), NOW));
+
+    // ---- add: the ends of the ranges (the reference once overflowed) ----
+    // The clock at its last second, and near it.
+    for now in [u64::MAX, u64::MAX - 3_599, u64::MAX - 3_600, u64::MAX - DAY] {
+        out.push(Case::add("", own1("k", now), now));
+        out.push(Case::add("", own1("k", now.saturating_sub(10)), now));
+        out.push(Case::add("", own1("k", u64::MAX), now));
+        out.push(Case::add(&small, own1(&e0, now), now));
+    }
+    // The clock at its first second.
+    out.push(Case::add("", own1("k", 0), 0));
+    out.push(Case::add("", own1("k", 3_600), 0));
+    out.push(Case::add("", own1("k", 3_601), 0));
+    // A last use at the end of time, and near it.
+    for last in [u64::MAX, u64::MAX - 5, u64::MAX - 3_600, u64::MAX - 3_601] {
+        let prev = format!("{{\"v\":1,\"since\":{today},\"u\":{{\"k\":[{last},{today},1]}}}}");
+        out.push(Case::add(&prev, own1("k", NOW), NOW));
+        out.push(Case::add(&prev, own1("k", u64::MAX), u64::MAX));
+    }
+    // A count at its most; a day at the end of its range and past it (a
+    // day or a count past 32 bits is cut to 32); since at its most.
+    for (day, count) in [
+        (today, U32_MAX),
+        (today, U32_MAX + 1),
+        (today, U32_MAX + 7),
+        (U32_MAX, 3),
+        (U32_MAX - 1, 3),
+        (U32_MAX + 1 + today, 3),
+        (U32_MAX - 730, 3),
+        (U32_MAX - 729, 3),
+    ] {
+        let prev = format!(
+            "{{\"v\":1,\"since\":{s},\"u\":{{\"k\":[{l},{day},{count}],\"j\":[{l},{d},1]}}}}",
+            s = U32_MAX,
+            l = NOW - 7_200,
+            d = today - 1,
+        );
+        out.push(Case::add(&prev, frame::own(&[("k", NOW), ("j", NOW)]), NOW));
+        out.push(Case::add(&prev, own1("k", u64::MAX - 1), u64::MAX));
+    }
 
     // ---- add: generated ----
     for i in 0..110 {
@@ -328,51 +404,44 @@ pub fn cases() -> Vec<Case> {
         };
         let n = rng.below(20) as usize;
         let own = own_mixed(&mut rng, n, entries.max(3), now);
-        out.push(Case::add(&prev, &own, now));
+        out.push(Case::add(&prev, frame::own(&own), now));
     }
 
     // ---- entry and summary: by hand ----
     let three = records(&mut rng, 3, 6, 8, NOW);
-    out.push(Case::entry("[]", &e0, NOW));
-    out.push(Case::summary("[]", NOW));
-    out.push(Case::entry(&three, &id(99), NOW));
+    let no_records = frame::records::<&str>(&[]);
+    out.push(Case::entry(&no_records, &e0, NOW));
+    out.push(Case::summary(&no_records, NOW));
+    out.push(Case::entry(&three, id(99), NOW));
     out.push(Case::entry(&three, "", NOW));
-    for recs in [
-        "{",
-        "null",
-        "{}",
-        "[1]",
-        "[[]]",
-        "[[1]]",
-        "[[256,{\"v\":1,\"since\":20000,\"u\":{}}]]",
-        "[[-1,{\"v\":1,\"since\":20000,\"u\":{}}]]",
-        "[[\"1\",{\"v\":1,\"since\":20000,\"u\":{}}]]",
-        "",
-    ] {
-        out.push(Case::entry(recs, &e0, NOW));
-        out.push(Case::summary(recs, NOW));
+    // An id that is not UTF-8.
+    out.push(Case::entry(&three, b"\xff", NOW));
+    // Records that are not a frame.
+    for recs in bad_frames(&three) {
+        out.push(Case::entry(&recs, &e0, NOW));
+        out.push(Case::summary(&recs, NOW));
     }
     // A record that does not parse is skipped; the others still count.
     // Device 0 and 255; the same device twice; a use only in the future
     // or only past two years.
-    let mixed = format!(
-        "[[0,{{\"v\":1,\"since\":{s},\"u\":{{\"k\":[{l},{d1},2,{d2},3]}}}}],\
-         [7,{{\"v\":2,\"since\":1,\"u\":{{\"k\":[9,9,9]}}}}],\
-         [7,\"text\"],\
-         [255,{{\"v\":1,\"since\":{s2},\"u\":{{\"k\":[{l2},{d3},5,{d4},1,{d5},7,{d6},9],\"j\":[{l},{d2},1]}}}}],\
-         [255,{{\"v\":1,\"since\":{s},\"u\":{{\"k\":[{l},{d2},2]}}}}],\
-         [3,{{\"v\":1,\"since\":{s},\"u\":{{\"k\":[{l},{d2},5]}}}}]]",
-        s = today - 100,
-        s2 = today - 900,
-        l = NOW - 3 * DAY,
-        l2 = NOW - 60,
-        d1 = today - 91,
-        d2 = today - 90,
-        d3 = today - 731,
-        d4 = today - 730,
-        d5 = today + 1,
-        d6 = today + 2,
-    );
+    let (s, s2, l, l2) = (today - 100, today - 900, NOW - 3 * DAY, NOW - 60);
+    let (d1, d2, d3, d4, d5, d6) = (today - 91, today - 90, today - 731, today - 730, today + 1, today + 2);
+    let mixed = frame::records(&[
+        (0u8, format!("{{\"v\":1,\"since\":{s},\"u\":{{\"k\":[{l},{d1},2,{d2},3]}}}}").into_bytes()),
+        (7, b"{\"v\":2,\"since\":1,\"u\":{\"k\":[9,9,9]}}".to_vec()),
+        (7, b"\"text\"".to_vec()),
+        (7, b"{".to_vec()),
+        (7, b"".to_vec()),
+        (7, b"{\"v\":1,\"since\":1,\"u\":{\"k\":[9,9,9]},\"x\":1e999}".to_vec()),
+        (7, b"{\"v\":1,\"since\":1,\"u\":{\"k\":[9,9,9],\"\xff\":[1]}}".to_vec()),
+        (
+            255,
+            format!("{{\"v\":1,\"since\":{s2},\"u\":{{\"k\":[{l2},{d3},5,{d4},1,{d5},7,{d6},9],\"j\":[{l},{d2},1]}}}}")
+                .into_bytes(),
+        ),
+        (255, format!("{{\"v\":1,\"since\":{s},\"u\":{{\"k\":[{l},{d2},2]}}}}").into_bytes()),
+        (3, format!("{{\"v\":1,\"since\":{s},\"u\":{{\"k\":[{l},{d2},5]}}}}").into_bytes()),
+    ]);
     for now in [NOW, NOW + DAY, NOW + 89 * DAY, NOW + 400 * DAY, NOW + 731 * DAY] {
         out.push(Case::entry(&mixed, "k", now));
         out.push(Case::entry(&mixed, "j", now));
@@ -389,27 +458,65 @@ pub fn cases() -> Vec<Case> {
     u.sort_unstable();
     u.dedup();
     let cells: Vec<String> = u.iter().map(|d| format!("{d},1")).collect();
-    let months = format!(
-        "[[1,{{\"v\":1,\"since\":{},\"u\":{{\"k\":[{},{}]}}}}]]",
-        u[0],
-        u[u.len() - 1] * DAY,
-        cells.join(",")
-    );
+    let months = frame::records(&[(
+        1u8,
+        format!(
+            "{{\"v\":1,\"since\":{},\"u\":{{\"k\":[{},{}]}}}}",
+            u[0],
+            u[u.len() - 1] * DAY,
+            cells.join(",")
+        ),
+    )]);
     for now in BOUNDARY_NOWS {
         out.push(Case::entry(&months, "k", now));
         out.push(Case::summary(&months, now));
     }
-    // Ids that need escaping come back as keys.
-    let odd = format!(
-        "[[2,{{\"v\":1,\"since\":{s},\"u\":{{\"quote\\\"back\\\\slash\":[{l},{d},1],\"caf\u{e9} \u{1f511}\":[{l},{d},2],\"\\u0001\":[{l},{d},3],\"\":[{l},{d},4]}}}}]]",
-        s = today - 10,
-        l = NOW - 100,
-        d = today,
-    );
+    // Ids that need escaping come back as they are.
+    let odd = frame::records(&[(
+        2u8,
+        format!(
+            "{{\"v\":1,\"since\":{s},\"u\":{{\"quote\\\"back\\\\slash\":[{l},{d},1],\"caf\u{e9} \u{1f511}\":[{l},{d},2],\"\\u0001\":[{l},{d},3],\"\":[{l},{d},4]}}}}",
+            s = today - 10,
+            l = NOW - 100,
+            d = today,
+        ),
+    )]);
     out.push(Case::summary(&odd, NOW));
     out.push(Case::entry(&odd, "caf\u{e9} \u{1f511}", NOW));
     out.push(Case::entry(&odd, "quote\"back\\slash", NOW));
     out.push(Case::entry(&odd, "", NOW));
+
+    // ---- entry and summary: the ends of the ranges ----
+    // Days at the end of their range are the future; counts add up to the
+    // most a count can be and stay there; a clock at its end.
+    let far = frame::records(&[
+        (
+            1u8,
+            format!(
+                "{{\"v\":1,\"since\":19000,\"u\":{{\"x\":[{NOW},{today},2,{},7,{U32_MAX},9],\"y\":[{},{today},{U32_MAX}]}}}}",
+                U32_MAX - 1,
+                u64::MAX
+            ),
+        ),
+        (
+            2,
+            format!(
+                "{{\"v\":1,\"since\":{U32_MAX},\"u\":{{\"x\":[{NOW},{},{U32_MAX},{today},1],\"y\":[5,{},{U32_MAX},{today},{U32_MAX}]}}}}",
+                today - 1,
+                today - 1
+            ),
+        ),
+        (
+            2,
+            format!("{{\"v\":1,\"since\":0,\"u\":{{\"y\":[{NOW},{today},{}],\"z\":[1,{},4]}}}}", U32_MAX + 1 + 9, U32_MAX + 1 + today),
+        ),
+    ]);
+    for now in [NOW, NOW + DAY, u64::MAX, u64::MAX - DAY, 0, U32_MAX * DAY, (U32_MAX - 1) * DAY, (U32_MAX - 90) * DAY, (U32_MAX + 1) * DAY + 5] {
+        for which in ["x", "y", "z"] {
+            out.push(Case::entry(&far, which, now));
+        }
+        out.push(Case::summary(&far, now));
+    }
 
     // ---- entry and summary: generated ----
     for i in 0..70 {
@@ -445,7 +552,7 @@ pub fn cases() -> Vec<Case> {
 
 /// What a number in an input is swapped for by [`random_cases`]: the
 /// forms two JSON readers most easily disagree on.
-const ODD_NUMBERS: [&str; 16] = [
+const ODD_NUMBERS: [&str; 20] = [
     "0",
     "1.0",
     "1e2",
@@ -462,6 +569,10 @@ const ODD_NUMBERS: [&str; 16] = [
     "true",
     "1.5",
     "[]",
+    "1e400",
+    "4294967294",
+    "4294966566",
+    "18446744073709551610",
 ];
 
 /// One byte range of `s` holding a run of digits, chosen by `rng`.
@@ -534,44 +645,74 @@ fn damage(rng: &mut Rng, s: String) -> String {
     }
 }
 
+/// Damages a frame: most often not at all, else cut short, a byte
+/// changed, or bytes added.
+fn damage_frame(rng: &mut Rng, mut f: Vec<u8>) -> Vec<u8> {
+    match rng.below(24) {
+        0 => {
+            let at = rng.below(f.len() as u64 + 1) as usize;
+            f.truncate(at);
+        }
+        1 if !f.is_empty() => {
+            // Most often in the count or a length, where it matters.
+            let at = if rng.one_in(2) { rng.below(f.len().min(16) as u64) } else { rng.below(f.len() as u64) } as usize;
+            f[at] = rng.next() as u8;
+        }
+        2 => f.push(rng.next() as u8),
+        _ => {}
+    }
+    f
+}
+
+/// A now: most often around the vectors', sometimes at a boundary or at
+/// an end of its range.
+fn random_now(rng: &mut Rng) -> u64 {
+    match rng.below(16) {
+        0 | 1 => BOUNDARY_NOWS[rng.below(BOUNDARY_NOWS.len() as u64) as usize],
+        2 | 3 => NOW - rng.below(400 * DAY),
+        4 => u64::MAX - rng.below(2 * DAY),
+        5 => rng.below(1_000 * DAY),
+        6 => (u32::MAX as u64 - rng.below(800)) * DAY + rng.below(DAY),
+        _ => NOW + rng.below(90 * DAY),
+    }
+}
+
 /// `n` random cases from `seed`, for comparing two implementations of
 /// the seam beyond the vectors file: every operation, sizes from empty to
-/// a few hundred cells, and about a third of the inputs damaged. The same
+/// a few hundred cells, about a third of the notes damaged, some frames
+/// damaged, and nows and numbers at the ends of their ranges. The same
 /// cases for the same seed and `n`.
-///
-/// Unlike [`cases`], these may carry numbers past what the reference's
-/// unchecked arithmetic takes (a day near `u32::MAX`): a caller must be
-/// ready for the reference to panic on one.
 pub fn random_cases(seed: u64, n: usize) -> Vec<Case> {
     let mut rng = Rng::new(seed ^ 0xD1FF_E2E4_71A1_0000);
     let mut out = Vec::with_capacity(n);
     for _ in 0..n {
-        let now = match rng.below(8) {
-            0 => BOUNDARY_NOWS[rng.below(BOUNDARY_NOWS.len() as u64) as usize],
-            1 => NOW - rng.below(400 * DAY),
-            _ => NOW + rng.below(90 * DAY),
-        };
+        let now = random_now(&mut rng);
         let entries = rng.below(20) as usize;
         let days = rng.below(16) as usize;
+        // Made for an earlier day, so some of it has aged.
+        let made = now.saturating_sub(rng.below(300 * DAY)).max(800 * DAY);
         match rng.below(3) {
             0 => {
                 let prev = if rng.one_in(4) {
                     String::new()
                 } else {
-                    // Made for an earlier day, so some of it has aged.
-                    let made = now - rng.below(300 * DAY);
                     let p = notes(&mut rng, entries, days, made);
                     damage(&mut rng, p)
                 };
                 let uses = rng.below(24) as usize;
-                let own = own_mixed(&mut rng, uses, entries.max(3), now);
-                out.push(Case::add(&prev, &damage(&mut rng, own), now));
+                let own = frame::own(&own_mixed(&mut rng, uses, entries.max(3), now));
+                out.push(Case::add(&prev, damage_frame(&mut rng, own), now));
             }
             op => {
                 let devices = rng.below(5) as usize;
-                let made = now - rng.below(300 * DAY);
-                let recs = records(&mut rng, devices, entries, days, made);
-                let recs = damage(&mut rng, recs);
+                let list: Vec<(u8, String)> = record_list(&mut rng, devices, entries, days, made)
+                    .into_iter()
+                    .map(|(d, notes)| {
+                        let d = if rng.one_in(6) { rng.next() as u8 } else { d };
+                        (d, damage(&mut rng, notes))
+                    })
+                    .collect();
+                let recs = damage_frame(&mut rng, frame::records(&list));
                 if op == 1 {
                     let which = id(rng.below(entries as u64 + 2) as usize);
                     out.push(Case::entry(&recs, &which, now));
@@ -582,4 +723,19 @@ pub fn random_cases(seed: u64, n: usize) -> Vec<Case> {
         }
     }
     out
+}
+
+/// Bytes as lower-case hex, as the vectors file holds them.
+pub fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// [`hex`] back to bytes; `None` for anything else.
+pub fn unhex(s: &str) -> Option<Vec<u8>> {
+    if s.len() % 2 != 0 || !s.is_ascii() {
+        return None;
+    }
+    (0..s.len() / 2)
+        .map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).ok())
+        .collect()
 }

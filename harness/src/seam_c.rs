@@ -8,26 +8,26 @@ use crate::usage::{RustRef, Usage};
 pub const VB_NONE: i32 = -1;
 pub const VB_TOO_SMALL: i32 = -2;
 
-/// A caller's buffer as text. Null with no length is empty; anything that
-/// is not UTF-8 is `None`.
+/// A caller's buffer. Null with no length is empty; null with a length
+/// is `None`.
 ///
 /// # Safety
 /// `p` points to `len` readable bytes, or is null with `len` 0.
-unsafe fn text<'a>(p: *const u8, len: usize) -> Option<&'a str> {
+unsafe fn bytes<'a>(p: *const u8, len: usize) -> Option<&'a [u8]> {
     if len == 0 {
-        return Some("");
+        return Some(&[]);
     }
     if p.is_null() {
         return None;
     }
-    std::str::from_utf8(std::slice::from_raw_parts(p, len)).ok()
+    Some(std::slice::from_raw_parts(p, len))
 }
 
 /// Writes a result into the caller's buffer.
 ///
 /// # Safety
 /// `out` points to `cap` writable bytes, or is null with `cap` 0.
-unsafe fn put(r: Option<String>, out: *mut u8, cap: usize) -> i32 {
+unsafe fn put(r: Option<Vec<u8>>, out: *mut u8, cap: usize) -> i32 {
     let Some(s) = r else { return VB_NONE };
     // A length the i32 result cannot carry has no buffer large enough.
     if s.len() > cap || s.len() > i32::MAX as usize {
@@ -51,7 +51,7 @@ pub unsafe extern "C" fn vb_usage_add(
     out: *mut u8,
     out_cap: usize,
 ) -> i32 {
-    let (Some(prev), Some(own)) = (text(prev, prev_len), text(own, own_len)) else {
+    let (Some(prev), Some(own)) = (bytes(prev, prev_len), bytes(own, own_len)) else {
         return VB_NONE;
     };
     put(RustRef.add(prev, own, now), out, out_cap)
@@ -69,7 +69,7 @@ pub unsafe extern "C" fn vb_usage_entry(
     out: *mut u8,
     out_cap: usize,
 ) -> i32 {
-    let (Some(records), Some(id)) = (text(records, records_len), text(id, id_len)) else {
+    let (Some(records), Some(id)) = (bytes(records, records_len), bytes(id, id_len)) else {
         return VB_NONE;
     };
     put(RustRef.entry(records, id, now), out, out_cap)
@@ -85,7 +85,7 @@ pub unsafe extern "C" fn vb_usage_summary(
     out: *mut u8,
     out_cap: usize,
 ) -> i32 {
-    let Some(records) = text(records, records_len) else {
+    let Some(records) = bytes(records, records_len) else {
         return VB_NONE;
     };
     put(RustRef.summary(records, now), out, out_cap)
@@ -108,14 +108,14 @@ thread_local! {
     static OUT: std::cell::RefCell<Vec<u8>> = std::cell::RefCell::new(vec![0u8; FIRST_CAP]);
 }
 
-fn call(f: impl Fn(*mut u8, usize) -> i32) -> Option<String> {
+fn call(f: impl Fn(*mut u8, usize) -> i32) -> Option<Vec<u8>> {
     OUT.with(|out| {
         let mut buf = out.borrow_mut();
         loop {
             let cap = buf.len();
             let n = f(buf.as_mut_ptr(), cap);
             if n >= 0 {
-                return String::from_utf8(buf[..n as usize].to_vec()).ok();
+                return Some(buf[..n as usize].to_vec());
             }
             if n != VB_TOO_SMALL || cap >= MAX_CAP {
                 return None;
@@ -126,19 +126,19 @@ fn call(f: impl Fn(*mut u8, usize) -> i32) -> Option<String> {
 }
 
 impl Usage for CSeam {
-    fn add(&self, prev: &str, own: &str, now: u64) -> Option<String> {
+    fn add(&self, prev: &[u8], own: &[u8], now: u64) -> Option<Vec<u8>> {
         call(|out, cap| unsafe {
             vb_usage_add(prev.as_ptr(), prev.len(), own.as_ptr(), own.len(), now, out, cap)
         })
     }
 
-    fn entry(&self, records: &str, id: &str, now: u64) -> Option<String> {
+    fn entry(&self, records: &[u8], id: &[u8], now: u64) -> Option<Vec<u8>> {
         call(|out, cap| unsafe {
             vb_usage_entry(records.as_ptr(), records.len(), id.as_ptr(), id.len(), now, out, cap)
         })
     }
 
-    fn summary(&self, records: &str, now: u64) -> Option<String> {
+    fn summary(&self, records: &[u8], now: u64) -> Option<Vec<u8>> {
         call(|out, cap| unsafe {
             vb_usage_summary(records.as_ptr(), records.len(), now, out, cap)
         })

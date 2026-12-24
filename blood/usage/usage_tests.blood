@@ -48,8 +48,62 @@ test "sums every device by month and device" {
     assert u.months[MONTHS - 1] + u.months[MONTHS - 2] == 8
     let s = summary(recs, NOW)
     assert s.since == .Some(19000 * D)
-    assert s.recent.lookup_str("x") == .Some(9)
+    assert s.entries == [Totals { id: "x", recent: 9, last_used: NOW }]
     assert entry_usage(recs, "none", NOW).total == 0
+}
+
+const U32_MAX: u32 = 4294967295
+const U64_MAX: u64 = 18446744073709551615
+
+fn record(since: u32, id: str, last: u64, move days: Vec<Cell>) -> Record {
+    Record { since, uses: [Use { id: id.clone(), last, days }] }
+}
+
+// A damaged or hostile record, or a clock at the end of time: no sum
+// wraps or traps.
+test "a day at the end of its range is the future" {
+    let far: Vec<Cell> = [cell(20000, 2), cell(U32_MAX - 1, 7), cell(U32_MAX, 9)]
+    let recs: Vec<Device> = [Device { id: 1, record: record(19000, "x", NOW, move far) }]
+    let u = entry_usage(recs, "x", NOW)
+    assert u.total == 2 && u.recent == 2
+    assert u.devices == [DeviceUses { device: 1, count: 2 }]
+    let in_months: u32 = 0
+    for m in u.months { in_months = in_months + m }
+    assert in_months == 2
+    assert summary(recs, NOW).entries[0].recent == 2
+}
+
+test "times at the end of their range do not wrap" {
+    // The clock at its last second: a use then is counted, not refused.
+    let own: Vec<Own> = [Own { id: "a", at: U64_MAX - 10 }]
+    let .Some(r) = add(.None, own, U64_MAX) else { assert false; return }
+    assert r.uses[0].last == U64_MAX - 10
+    let recs: Vec<Device> = [Device { id: 1, record: r }]
+    assert entry_usage(recs, "a", U64_MAX).total == 1
+    assert summary(recs, U64_MAX).entries[0].recent == 1
+    // A last use at the end of time: every use is within its hour, so
+    // nothing new is counted (wrapped, the hour ended at the start of time).
+    let prev = record(20000, "a", U64_MAX - 5, [cell(20000, 1)])
+    let now_use: Vec<Own> = [Own { id: "a", at: NOW }]
+    assert add(.Some(prev), now_use, NOW).is_none()
+}
+
+test "counts stay at their most" {
+    // One more use on a full day: counted as a use, the count unchanged.
+    let prev = record(20000, "x", NOW - 2 * 3600, [cell(20000, U32_MAX)])
+    let own: Vec<Own> = [Own { id: "x", at: NOW }]
+    let .Some(r) = add(.Some(prev), own, NOW) else { assert false; return }
+    assert r.uses[0] == Use { id: "x", last: NOW, days: [cell(20000, U32_MAX)] }
+    // Two devices' full days: the sums stay at the most, in every total.
+    let recs: Vec<Device> = [
+        Device { id: 1, record: record(19000, "x", NOW, [cell(20000, U32_MAX)]) },
+        Device { id: 2, record: record(19000, "x", NOW, [cell(19999, U32_MAX), cell(20000, 1)]) },
+    ]
+    let u = entry_usage(recs, "x", NOW)
+    assert u.total == U32_MAX && u.recent == U32_MAX
+    assert u.devices == [DeviceUses { device: 1, count: U32_MAX }, DeviceUses { device: 2, count: U32_MAX }]
+    assert u.months[MONTHS - 1] == U32_MAX
+    assert summary(recs, NOW).entries[0].recent == U32_MAX
 }
 
 test "months follow the calendar" {
