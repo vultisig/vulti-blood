@@ -1,0 +1,11 @@
+// The test of picture/mod.rs.
+namespace picture
+
+test "below nothing is zero and still draws" {
+    let a = Rng.new(5)
+    let b = Rng.new(5)
+    assert a.below(0) == 0
+    let _ = b.next()
+    assert a.next() == b.next()
+    for _ in 0..100u64 { assert a.below(7) < 7 }
+}

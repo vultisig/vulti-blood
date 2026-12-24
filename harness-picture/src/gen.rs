@@ -5,6 +5,9 @@ use crate::api::{Case, OPS};
 use crate::picture::hidden::conv;
 use vb_kit::{Frame, Rng};
 
+/// How many cases vectors/picture.before.bin has.
+pub const BEFORE: usize = 1165;
+
 /// What an image is made of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -257,15 +260,88 @@ fn random_case(r: &mut Rng, op: &str, kind: Kind, side: u64) -> Case {
     }
 }
 
-/// `n` random cases, the operations in turn; about one in twelve large
-/// enough to run on threads, one in twenty with an argument damaged.
+const HARD_SIGMAS: [f32; 9] = [
+    f32::INFINITY, f32::MAX, 16384.0, 16385.0, 5000.0, f32::NAN, f32::NEG_INFINITY, 0.3, 400.0,
+];
+const FAR: [f32; 6] = [f32::INFINITY, f32::MAX, 1.8446744e19, 1.8446742e19, 9.3e18, 1e10];
+const SIZES: [u64; 12] =
+    [0, 1, 2, 3, 16384, 16385, 1 << 15, 1 << 29, 1 << 32, 1 << 40, u64::MAX - 1, u64::MAX];
+
+/// A case of what the port once refused, because the Rust panicked there:
+/// empty and thin images, sizes past the largest, blurs without end, points
+/// and crops far outside, transforms of sizes they cannot take.
+fn hard_case(r: &mut Rng, op: &str, kind: Kind) -> Case {
+    let (w, h) = (r.below(5) as usize, r.below(5) as usize);
+    let img = image(r, kind, w, h);
+    let sigma = |r: &mut Rng| bits(*r.pick(&HARD_SIGMAS));
+    let size = |r: &mut Rng| *r.pick(&SIZES);
+    match op {
+        "rng" => Case::new(op, vec![], vec![r.next_u64(), r.range(1, 9), 0, bits(f32::MAX), 0, bits(f32::NAN)]),
+        "from_rgba" => Case::new(op, vec![r.bytes(70)], vec![size(r), size(r)]),
+        "to_rgba" => Case::new(op, vec![img], vec![]),
+        "sample" => {
+            let n = 2 * r.range(1, 20);
+            let v: Vec<f32> = (0..n)
+                .map(|_| if r.chance(1, 2) { *r.pick(&FAR) } else { r.f32_unit() * 6.0 - 1.0 })
+                .collect();
+            Case::new(op, vec![img, f32_list(&v)], vec![])
+        }
+        "blur" => Case::new(op, vec![img], vec![sigma(r)]),
+        "resize" => {
+            let n = if r.chance(1, 2) { [r.below(9), r.below(9)] } else { [size(r), size(r)] };
+            Case::new(op, vec![img], n.to_vec())
+        }
+        "noise" => Case::new(op, vec![], vec![size(r), size(r), bits(4.0), 1]),
+        "fbm" => {
+            let (n, oct) = (r.below(40), *r.pick(&[31, 32, 33, 64, 1 << 20, (1 << 32) - 1, 1 << 32]));
+            let s = *r.pick(&[3.0, 1e12, f32::INFINITY, f32::MAX]);
+            let (w, h) = if r.chance(1, 2) { (n, 7) } else { (size(r), size(r)) };
+            Case::new(op, vec![], vec![w, h, bits(s), oct, r.next_u64()])
+        }
+        "crop" => {
+            let mut n = || if r.chance(1, 2) { r.below(7) } else { size(r) };
+            let n = vec![n(), n(), n(), n()];
+            Case::new(op, vec![img], n)
+        }
+        "whiten" => Case::new(op, vec![img], vec![sigma(r), sigma(r)]),
+        "fft2" => Case::new(op, vec![carray(r, kind, w, h, false)], vec![r.below(2)]),
+        "fft2_part" => {
+            let (rows, cols) = (mask(r, h), mask(r, w));
+            Case::new(op, vec![carray(r, kind, w, h, false), rows, cols], vec![r.below(2)])
+        }
+        "xcorr" => {
+            let (a, b) = (r.range(1, 40) as usize, r.below(40) as usize);
+            let f = f32_list(&floats(r, kind, a, 1));
+            let g = f32_list(&floats(r, kind, b, 1));
+            let n = if r.chance(1, 2) { r.below(7) } else { size(r) };
+            Case::new(op, vec![f, g], vec![n])
+        }
+        "conv_encode" => Case::new(op, vec![vec![0xFF; w]], vec![]),
+        "conv_decode" => {
+            let odd = [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, f32::MAX, 0.0, -1.0];
+            let v: Vec<f32> = (0..r.below(90)).map(|_| *r.pick(&odd)).collect();
+            Case::new(op, vec![f32_list(&v)], vec![])
+        }
+        "par_map" => Case::new(op, vec![vec![7; 4 * (1 + w)]], vec![]),
+        _ => unreachable!("{op}"),
+    }
+}
+
+/// `n` random cases, the operations in turn; one in three hard
+/// ([`hard_case`]), about one in twelve of the others large enough to run
+/// on threads, one in twenty with an argument damaged.
 pub fn random_cases(seed: u64, n: usize) -> Vec<Case> {
     let mut r = Rng::new(seed);
     (0..n)
         .map(|i| {
             let kind = *r.pick(&KINDS);
             let side = if r.chance(1, 12) { 512 } else { 72 };
-            let mut c = random_case(&mut r, OPS[i % OPS.len()], kind, side);
+            let op = OPS[i % OPS.len()];
+            let mut c = if r.chance(1, 3) {
+                hard_case(&mut r, op, kind)
+            } else {
+                random_case(&mut r, op, kind, side)
+            };
             if r.chance(1, 20) {
                 damage(&mut r, &mut c);
             }
@@ -284,7 +360,8 @@ fn damage(r: &mut Rng, c: &mut Case) {
     }
 }
 
-/// The cases of the vectors file.
+/// The cases of the vectors file: first those of picture.before.bin, in
+/// its order, then those the hardening added.
 pub fn vector_cases() -> Vec<Case> {
     let mut r = Rng::new(0x7069_6374_7572_6531);
     let mut v = Vec::new();
@@ -416,5 +493,29 @@ pub fn vector_cases() -> Vec<Case> {
     v.push(Case::new("xcorr", vec![f4.clone(), f4], vec![8]));
     v.push(Case::new("conv_decode", vec![vec![0; 13]], vec![]));
     v.push(Case::new("par_map", vec![vec![]], vec![]));
+    assert_eq!(v.len(), BEFORE);
+
+    // Hardening: every operation's hard cases, over every kind.
+    for op in OPS {
+        for i in 0..36 {
+            v.push(hard_case(r_, op, KINDS[i % KINDS.len()]));
+        }
+    }
+    v.push(Case::new("rng", vec![], vec![1, 5, 0, 0, 1 << 40, 1 << 33]));
+    // Refused still: lists that are not whole floats, or no list.
+    for (f, g) in [(vec![], vec![0; 4]), (vec![0; 7], vec![0; 4]), (vec![0; 4], vec![0; 5])] {
+        v.push(Case::new("xcorr", vec![f, g], vec![1]));
+    }
+    // Thin images shrunk hard, and narrow ones large enough for threads.
+    for (w, h) in [(1, 3000), (3000, 1)] {
+        let img = image(r_, Kind::Picture, w, h);
+        for (nw, nh) in [(1, 1), (3, 40), (40, 3)] {
+            v.push(Case::new("resize", vec![img.clone()], vec![nw, nh]));
+        }
+    }
+    for (w, h) in [(4, 16384), (16384, 4), (9000, 8)] {
+        let img = image(r_, Kind::Picture, w, h);
+        v.push(Case::new("whiten", vec![img], vec![bits(3.0), bits(0.7)]));
+    }
     v
 }

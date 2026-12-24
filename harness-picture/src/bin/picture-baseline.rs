@@ -3,9 +3,8 @@
 //! are the same.
 //! `cargo run --release -p vb-picture --bin picture-baseline [op ...]`
 //!
-//! Threads: the reference uses 8 for its row work (par.rs) when it has
-//! 65,536 values or more, and has no setting. The Blood library uses its
-//! task pool's width: `BLOOD_THREADS`, or all of the machine's. The rows
+//! Threads: both use up to 8 for row work, when it has 65,536 values or
+//! more; `BLOOD_THREADS` can lower the Blood library's. The rows
 //! marked "1 thread" are one thread on both sides whatever the setting:
 //! the operation has no row work, or too little.
 
@@ -50,6 +49,7 @@ fn main() {
     let row = gen::carray(r, Kind::Noise, 16384, 1, false);
     let msg: Vec<u8> = r.bytes(160).iter().map(|x| x & 1).collect();
     let soft = gen::f32_list(&gen::soft(r, 160, 0.6, 17));
+    let none = gen::f32_list(&gen::soft(r, 0, 0.6, 17));
     let long = gen::f32_list(&gen::soft(r, 16_000, 0.6, 17));
     let mut cases = vec![
         ("blur 2048x2048, sigma 2", Case::new("blur", vec![img.clone()], vec![bits(2.0)])),
@@ -66,6 +66,7 @@ fn main() {
         ("from_rgba 2048x2048 (1 thread)", Case::new("from_rgba", vec![rgba], vec![2048, 2048])),
         ("to_rgba 2048x2048 (1 thread)", Case::new("to_rgba", vec![img], vec![])),
         ("conv_encode 160 bits (1 thread)", Case::new("conv_encode", vec![msg], vec![])),
+        ("conv_decode 0 bits: the call alone", Case::new("conv_decode", vec![none], vec![])),
         ("conv_decode 160 bits (1 thread)", Case::new("conv_decode", vec![soft], vec![])),
         ("conv_decode 16,000 bits (1 thread)", Case::new("conv_decode", vec![long], vec![])),
     ];

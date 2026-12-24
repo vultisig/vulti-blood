@@ -1,21 +1,46 @@
 // Row work on a few threads: each row worked exactly as on one thread, so
 // the result is the same.
 //
-// Two differences from par.rs, both of the language. The threads are
-// Blood's task pool, so what runs rows `needs { std.tasks.Tasks }` and the
-// caller provides it. And the pool sets how many threads there are (the
-// machine's, or `BLOOD_THREADS`), not this file: par.rs stops at 8, which
-// here would take a `Tasks` layer around the caller's (refused:
-// `sealed_field_write`) or a callback calling `f` for a run of rows
-// (refused: `worker_violation`). Threads take rows one at a time instead
-// of a run each.
+// The threads are Blood's task pool, so what works on rows
+// `needs { std.tasks.Tasks }` and the caller provides it. The pool has as
+// many threads as the machine (or `BLOOD_THREADS`, which it reads once, at
+// the first call); par.rs stops at 8. What this package does on rows (the
+// blur, the transforms) stops at 8 too: it hands out at most 8 runs of
+// rows ([`runs`]), and a run is one thread's. [`rows`] and [`map`] cannot:
+// the callback that would call `f` for each row of a run may not hold `f`
+// (`worker_violation`), and a `Tasks` layer around the caller's may not be
+// written (`sealed_field_write`, tools/tasks-forward.blood).
 namespace picture.par
+
+/// Threads for row work: picture work is memory-bound, so a few.
+const MAX: u64 = 8
 
 /// Below this many values the work runs on the calling thread.
 const SMALL: u64 = 1 << 16
 
-/// `f(y, row)` for each `w`-long row of `data`.
+/// How many `w`-long rows of `len` values make one thread's run: at least
+/// one, and enough that there are at most 8 runs.
+pub fn run_len(len: u64, w: u64) -> u64 {
+    let h = if w == 0 { 0 } else { len / w }
+    if len < SMALL { return std.num.max(h, 1) }
+    std.num.max((h + MAX - 1) / MAX, 1)
+}
+
+/// `f(i, run)` for each run of `per` whole `w`-long rows of `data` (the last
+/// may have fewer; its first row is row `i * per`). For `per`, [`run_len`].
+pub fn runs<T: std.Portable>(mut data: [T], w: u64, per: u64, f: (u64, mut [T]) -> () from {}) needs { std.tasks.Tasks } {
+    if w == 0 || per == 0 || data.len() < w { return }
+    let h = data.len() / w
+    if per >= h {
+        f(0, mut data[0..h * w])
+        return
+    }
+    std.tasks.par_for_chunks_mut(mut data[0..h * w], per * w, f)
+}
+
+/// `f(y, row)` for each `w`-long row of `data`; of no width, no rows.
 pub fn rows<T: std.Portable>(mut data: [T], w: u64, f: (u64, mut [T]) -> () from {}) needs { std.tasks.Tasks } {
+    if w == 0 { return }
     let h = data.len() / w
     if data.len() < SMALL || h <= 1 {
         for y in 0..h { f(y, mut data[y * w..(y + 1) * w]) }

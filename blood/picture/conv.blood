@@ -2,7 +2,8 @@
 // 165 octal), zero-tailed, with a soft-decision Viterbi decoder.
 //
 // A port of vulti-core's picture/hidden/conv.rs (see ../../README.md for
-// the pin), kept in its order and its words.
+// the pin), kept in its order and its words but for the inner loop of
+// [`decode`].
 namespace picture.conv
 
 const G: [u32; 3] = [0o133, 0o171, 0o165]
@@ -21,35 +22,54 @@ pub fn encode(bits: [u8]) -> Vec<u8> {
     out
 }
 
+/// Which of the three coded bits are 1 (bit k for `G[k]`), for each value
+/// of the register.
+fn coded_bits() -> [u64; 128] {
+    let bits: [u64; 128] = [0; 128]
+    for reg in 0..128u32 {
+        for k in 0..3u64 { bits[reg.to_u64()] = bits[reg.to_u64()] | ((reg & G[k]).popcount() & 1).to_u64() << k }
+    }
+    bits
+}
+
 /// The most likely message for soft values (positive: a coded 1), with
-/// the tail dropped.
+/// the tail dropped. The message is a key: the table it can be read from is
+/// wiped, and the caller wipes the result.
 pub fn decode(soft: [f32]) -> Vec<u8> {
     let steps = soft.len() / 3
+    let coded = coded_bits()
     let metric: [f32; 64] = [std.f32.NEG_INFINITY; 64]
     metric[0] = 0.0
     let back: Vec<u8> = std.Vec.filled(steps * STATES, 0)
+    // conv.rs goes from each state to the two after it; this comes to each
+    // state from the two before it, in the same order, adding the same
+    // three numbers in the same order, so it chooses the same. It takes
+    // half the time: two sums a state, and no state to skip (one not
+    // reached is -infinity, which is never the greater).
     for t in 0..steps {
         let next: [f32; 64] = [std.f32.NEG_INFINITY; 64]
-        let s3 = soft[3 * t..3 * t + 3]
-        for s in 0..STATES {
-            let m0 = metric[s]
-            if m0 == std.f32.NEG_INFINITY { continue }
-            for b in 0..2u32 {
-                let reg = ((s.to_u32() << 1) | b) & 0x7f
-                let to = (reg & 0x3f).to_u64()
-                let m = m0
-                for k in 0..3 {
-                    if (reg & G[k]).popcount() & 1 == 1 {
-                        m = m + s3[k]
-                    } else {
-                        m = m - s3[k]
-                    }
-                }
-                if m > next[to] {
-                    next[to] = m
-                    back[t * STATES + to] = s.to_u8()
-                }
+        // Each value as it counts for a coded 0 and a coded 1.
+        let s0: [f32; 2] = [-soft[3 * t], soft[3 * t]]
+        let s1: [f32; 2] = [-soft[3 * t + 1], soft[3 * t + 1]]
+        let s2: [f32; 2] = [-soft[3 * t + 2], soft[3 * t + 2]]
+        for to in 0..STATES {
+            let s = to >> 1
+            let p = coded[to]
+            let q = coded[to + STATES]
+            let a = metric[s] + s0[p & 1] + s1[(p >> 1) & 1] + s2[(p >> 2) & 1]
+            let b = metric[s + 32] + s0[q & 1] + s1[(q >> 1) & 1] + s2[(q >> 2) & 1]
+            let m = std.f32.NEG_INFINITY
+            let from: u64 = 0
+            if a > m {
+                m = a
+                from = s
             }
+            if b > m {
+                m = b
+                from = s + 32
+            }
+            next[to] = m
+            back[t * STATES + to] = from.to_u8()
         }
         metric = next
     }
@@ -60,6 +80,7 @@ pub fn decode(soft: [f32]) -> Vec<u8> {
         bits[t] = (s & 1).to_u8()
         s = back[t * STATES + s].to_u64()
     }
+    back.zeroize()
     bits.truncate(if steps > TAIL { steps - TAIL } else { 0 })
     bits
 }

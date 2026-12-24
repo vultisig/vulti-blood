@@ -14,6 +14,11 @@ pub fn path() -> PathBuf {
     vb_kit::repo_root().join("vectors/picture.bin")
 }
 
+/// The file as it was before the hardening (of the port of 336499a3).
+pub fn path_before() -> PathBuf {
+    vb_kit::repo_root().join("vectors/picture.before.bin")
+}
+
 pub fn write(cases: &[Case], reference: &impl Seam) -> Vec<u8> {
     let mut f = Frame::new();
     f.raw(MAGIC).count(cases.len() as u32);

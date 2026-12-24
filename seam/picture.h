@@ -22,8 +22,11 @@
  * of a uint64_t, the high half 0.
  *
  * Limits, on both sides (outside them the call is VB_NONE): every width
- * and height at most 16384, and width*height at most 2^26. Where the Rust
- * panics the seam says VB_NONE first, on both sides; those are marked (*).
+ * and height that goes in or comes out at most 16384, and width*height at
+ * most 2^26. They are the seam's own. A picture asked for past the
+ * module's largest (2^29 pixels, image::MAX_PIXELS) is not refused: it is
+ * made empty, 0 x 0, as in the Rust. Nothing the seam lets in makes either
+ * side panic or trap.
  */
 #ifndef VB_PICTURE_H
 #define VB_PICTURE_H
@@ -36,7 +39,7 @@
 
 /* Rng: one generator from `seed`; `count` (1..2^20) rounds of next (u64),
  * f (f32), range(a, b) (f32), below(n) (u64), chance(p) (u32 0 or 1), in
- * that order, 28 bytes a round. (*) n = 0. */
+ * that order, 28 bytes a round. below(0) is 0. */
 int32_t vb_picture_rng(uint64_t seed, uint64_t count, uint64_t a, uint64_t b,
                        uint64_t n, uint64_t p, uint8_t *out, size_t out_cap);
 
@@ -52,19 +55,18 @@ int32_t vb_picture_to_rgba(const uint8_t *img, size_t img_len, uint8_t *out,
 /* Gray::sample and Gray::sample_clamped at each point. `points`: pairs of
  * f32 (x, y), at least one. Writes for each: u32 1 and sample's f32, or
  * u32 0 and 0; then sample_clamped's f32. 12 bytes a point.
- * (*) an image under 2 wide or high (sample_clamped's bounds cross); an x
- * or y of 2^64 or more (sample's index wraps). */
+ * Any image, empty too, and any x and y, infinity and NaN too. */
 int32_t vb_picture_sample(const uint8_t *img, size_t img_len,
                           const uint8_t *points, size_t points_len,
                           uint8_t *out, size_t out_cap);
 
-/* Gray::blur. Writes an IMAGE. A sigma of NaN is allowed.
- * (*) an empty image; a sigma over 4096 (the kernel's size). */
+/* Gray::blur. Writes an IMAGE. Any image and any sigma: over 16384 it is
+ * 16384, and NaN makes every pixel NaN. */
 int32_t vb_picture_blur(const uint8_t *img, size_t img_len, uint64_t sigma,
                         uint8_t *out, size_t out_cap);
 
-/* Gray::resize. Writes an IMAGE. (*) an image under 2 wide or high; a new
- * width or height of 0. */
+/* Gray::resize. Writes an IMAGE. Any image (an empty one gives zeros), and
+ * a new width or height of 0. */
 int32_t vb_picture_resize(const uint8_t *img, size_t img_len, uint64_t nw,
                           uint64_t nh, uint8_t *out, size_t out_cap);
 
@@ -72,37 +74,39 @@ int32_t vb_picture_resize(const uint8_t *img, size_t img_len, uint64_t nw,
 int32_t vb_picture_noise(uint64_t w, uint64_t h, uint64_t scale, uint64_t seed,
                          uint8_t *out, size_t out_cap);
 
-/* Gray::fbm. Writes an IMAGE. Any scale; octaves at most 32. */
+/* Gray::fbm. Writes an IMAGE. Any scale; octaves below 2^32,
+ * those past the 32nd left out. */
 int32_t vb_picture_fbm(uint64_t w, uint64_t h, uint64_t scale,
                        uint64_t octaves, uint64_t seed, uint8_t *out,
                        size_t out_cap);
 
-/* Gray::crop. Writes an IMAGE. x0 and y0 at most 2^32. As in the Rust, a
- * crop past the right edge goes on into the next row. (*) one past the
- * last pixel. */
+/* Gray::crop. Writes an IMAGE: the part of the w x h pixels from (x0, y0)
+ * that is inside the image, so a smaller one where they reach past its
+ * edges. With w or h 0, the empty w x h asked for (within the limits). */
 int32_t vb_picture_crop(const uint8_t *img, size_t img_len, uint64_t x0,
                         uint64_t y0, uint64_t w, uint64_t h, uint8_t *out,
                         size_t out_cap);
 
-/* Gray::whiten (also what exercises map and zip). Writes an IMAGE. The
- * limits of blur, for sigma and smooth; sigma at most 1024. */
+/* Gray::whiten (also what exercises map and zip). Writes an IMAGE,
+ * its values all within -3..3 (never NaN). Any image, sigma and smooth. */
 int32_t vb_picture_whiten(const uint8_t *img, size_t img_len, uint64_t sigma,
                           uint64_t smooth, uint8_t *out, size_t out_cap);
 
 /* fft2 of a CARRAY; `inverse` 0 or 1. Writes a CARRAY.
- * (*) a width or height not a power of two. */
+ * With a width or height not a power of two, `a` as it is. */
 int32_t vb_picture_fft2(const uint8_t *a, size_t a_len, uint64_t inverse,
                         uint8_t *out, size_t out_cap);
 
 /* fft2_part. `rows`: h bytes, 0 for a row to skip; `cols`: w bytes, 0 for
- * a column not wanted. Writes a CARRAY. (*) as fft2. */
+ * a column not wanted. Writes a CARRAY. Sizes as in fft2. */
 int32_t vb_picture_fft2_part(const uint8_t *a, size_t a_len, uint64_t inverse,
                              const uint8_t *rows, size_t rows_len,
                              const uint8_t *cols, size_t cols_len,
                              uint8_t *out, size_t out_cap);
 
-/* xcorr of two lists of n*n f32. Writes n*n f32.
- * (*) n not a power of two. */
+/* xcorr of two lists of n*n f32. Writes as many f32 as `f` has (at least
+ * one, each list at most 2^26): zeros when n is not a power of two or a
+ * list is shorter than n*n. */
 int32_t vb_picture_xcorr(const uint8_t *f, size_t f_len, const uint8_t *g,
                          size_t g_len, uint64_t n, uint8_t *out,
                          size_t out_cap);

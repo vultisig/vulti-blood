@@ -1,0 +1,25 @@
+// For reporting to Blood (0.0.22). A layer over `std.tasks.Tasks` that
+// passes on to the caller's, here to hold its width to 8, is refused:
+//
+//   [check] rejected sealed_field_write: scope_enter (forward.Few) at tasks-forward.blood:23:9 (expr 0)
+//     --> tasks-forward.blood:23:9
+//      |
+//   23 |         std.tasks.Tasks.scope_enter(parent, max_concurrency)
+//   error: 1 definition(s) refused
+//
+// The rest of the service's operations forward without complaint when they
+// are written out too; this one is the only refusal, and it is refused in
+// an ordinary function as well. The documentation of `Tasks` says a worker
+// may forward it, and Blood has no other way to hold `par_map` or
+// `par_for_chunks_mut` to fewer threads than the pool's: they take no
+// `max_concurrency`.
+//
+// `cd blood/picture/tools && blood check` shows it. (A package of its own,
+// so that `picture` still checks.)
+namespace forward
+
+layer Few: std.tasks.Tasks needs { std.tasks.Tasks } {
+    fn scope_enter(parent: std.tasks.CancelToken, max_concurrency: Option<u64>) -> std.tasks.ScopeFrame {
+        std.tasks.Tasks.scope_enter(parent, max_concurrency)
+    }
+}

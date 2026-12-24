@@ -3,7 +3,7 @@
 //! then the output's size, then works, as seam/picture.h says.
 
 use crate::picture::hidden::fft::C;
-use crate::picture::hidden::image::Gray;
+use crate::picture::hidden::image::{fits, Gray};
 use crate::picture::hidden::{conv, fft, par};
 use crate::picture::Rng;
 use vb_kit::{VB_NONE, VB_TOO_SMALL};
@@ -38,6 +38,15 @@ fn scalar(bits: u64) -> Option<f32> {
 
 fn size_ok(w: u64, h: u64) -> bool {
     w <= MAX_SIDE && h <= MAX_SIDE && w * h <= MAX_AREA
+}
+
+/// The size of a picture made `w x h`: empty when it is past the largest
+/// (image::MAX_PIXELS). `None`: one the seam does not carry.
+fn made(w: u64, h: u64) -> Option<(u64, u64)> {
+    if !fits(w as usize, h as usize) {
+        return Some((0, 0));
+    }
+    (w <= MAX_SIDE && h <= MAX_SIDE && w * h <= MAX_AREA).then_some((w, h))
 }
 
 fn sides(b: &[u8], item: u64) -> Option<(usize, usize)> {
@@ -107,7 +116,7 @@ macro_rules! some {
 #[allow(clippy::too_many_arguments)]
 pub fn rng(seed: u64, count: u64, a: u64, b: u64, n: u64, p: u64, out: &mut [u8]) -> i32 {
     let (lo, hi, odds) = (some!(scalar(a)), some!(scalar(b)), some!(scalar(p)));
-    if n == 0 || count == 0 || count > 1 << 20 {
+    if count == 0 || count > 1 << 20 {
         return VB_NONE;
     }
     if (out.len() as u64) < 28 * count {
@@ -125,10 +134,8 @@ pub fn rng(seed: u64, count: u64, a: u64, b: u64, n: u64, p: u64, out: &mut [u8]
 }
 
 pub fn from_rgba(rgba: &[u8], w: u64, h: u64, out: &mut [u8]) -> i32 {
-    if !size_ok(w, h) {
-        return VB_NONE;
-    }
-    if (out.len() as u64) < 8 + 4 * w * h {
+    let (mw, mh) = some!(made(w, h));
+    if (out.len() as u64) < 8 + 4 * mw * mh {
         return VB_TOO_SMALL;
     }
     put_image(&Gray::from_rgba(rgba, w as usize, h as usize), out)
@@ -145,10 +152,7 @@ pub fn to_rgba(img: &[u8], out: &mut [u8]) -> i32 {
 pub fn sample(img: &[u8], points: &[u8], out: &mut [u8]) -> i32 {
     let g = some!(image(img));
     let n = points.len() / 8;
-    if g.w < 2 || g.h < 2 || n == 0 || points.len() != 8 * n || points.len() > 1 << 27 {
-        return VB_NONE;
-    }
-    if (0..2 * n).any(|i| f32_at(points, i) >= 18446744073709551616.0) {
+    if n == 0 || points.len() != 8 * n || points.len() > 1 << 27 {
         return VB_NONE;
     }
     if out.len() < 12 * n {
@@ -166,10 +170,7 @@ pub fn sample(img: &[u8], points: &[u8], out: &mut [u8]) -> i32 {
 
 pub fn blur(img: &[u8], sigma: u64, out: &mut [u8]) -> i32 {
     let s = some!(scalar(sigma));
-    let (w, h) = some!(sides(img, 4));
-    if w * h == 0 || s > 4096.0 {
-        return VB_NONE;
-    }
+    some!(sides(img, 4));
     if out.len() < img.len() {
         return VB_TOO_SMALL;
     }
@@ -177,11 +178,9 @@ pub fn blur(img: &[u8], sigma: u64, out: &mut [u8]) -> i32 {
 }
 
 pub fn resize(img: &[u8], nw: u64, nh: u64, out: &mut [u8]) -> i32 {
-    let (w, h) = some!(sides(img, 4));
-    if w < 2 || h < 2 || nw == 0 || nh == 0 || !size_ok(nw, nh) {
-        return VB_NONE;
-    }
-    if (out.len() as u64) < 8 + 4 * nw * nh {
+    some!(sides(img, 4));
+    let (mw, mh) = some!(made(nw, nh));
+    if (out.len() as u64) < 8 + 4 * mw * mh {
         return VB_TOO_SMALL;
     }
     put_image(&some!(image(img)).resize(nw as usize, nh as usize), out)
@@ -189,10 +188,8 @@ pub fn resize(img: &[u8], nw: u64, nh: u64, out: &mut [u8]) -> i32 {
 
 pub fn noise(w: u64, h: u64, scale: u64, seed: u64, out: &mut [u8]) -> i32 {
     let s = some!(scalar(scale));
-    if !size_ok(w, h) {
-        return VB_NONE;
-    }
-    if (out.len() as u64) < 8 + 4 * w * h {
+    let (mw, mh) = some!(made(w, h));
+    if (out.len() as u64) < 8 + 4 * mw * mh {
         return VB_TOO_SMALL;
     }
     put_image(&Gray::noise(w as usize, h as usize, s, seed), out)
@@ -200,36 +197,30 @@ pub fn noise(w: u64, h: u64, scale: u64, seed: u64, out: &mut [u8]) -> i32 {
 
 pub fn fbm(w: u64, h: u64, scale: u64, octaves: u64, seed: u64, out: &mut [u8]) -> i32 {
     let s = some!(scalar(scale));
-    if !size_ok(w, h) || octaves > 32 {
-        return VB_NONE;
-    }
-    if (out.len() as u64) < 8 + 4 * w * h {
+    let octaves = some!(u32::try_from(octaves).ok());
+    let (mw, mh) = some!(made(w, h));
+    if (out.len() as u64) < 8 + 4 * mw * mh {
         return VB_TOO_SMALL;
     }
-    put_image(&Gray::fbm(w as usize, h as usize, s, octaves as u32, seed), out)
+    put_image(&Gray::fbm(w as usize, h as usize, s, octaves, seed), out)
 }
 
 pub fn crop(img: &[u8], x0: u64, y0: u64, w: u64, h: u64, out: &mut [u8]) -> i32 {
-    let (iw, ih) = some!(sides(img, 4));
-    if !size_ok(w, h) || x0 > 1 << 32 || y0 > 1 << 32 {
+    let g = some!(image(img));
+    // Of nothing asked for, the size is as asked.
+    if (w == 0 || h == 0) && !size_ok(w, h) {
         return VB_NONE;
     }
-    if h > 0 && (y0 + h - 1) * iw as u64 + x0 + w > (iw * ih) as u64 {
-        return VB_NONE;
-    }
-    if (out.len() as u64) < 8 + 4 * w * h {
+    let c = g.crop(x0 as usize, y0 as usize, w as usize, h as usize);
+    if out.len() < 8 + 4 * c.px.len() {
         return VB_TOO_SMALL;
     }
-    let g = some!(image(img));
-    put_image(&g.crop(x0 as usize, y0 as usize, w as usize, h as usize), out)
+    put_image(&c, out)
 }
 
 pub fn whiten(img: &[u8], sigma: u64, smooth: u64, out: &mut [u8]) -> i32 {
     let (s, m) = (some!(scalar(sigma)), some!(scalar(smooth)));
-    let (w, h) = some!(sides(img, 4));
-    if w * h == 0 || s > 1024.0 || m > 4096.0 {
-        return VB_NONE;
-    }
+    some!(sides(img, 4));
     if out.len() < img.len() {
         return VB_TOO_SMALL;
     }
@@ -238,7 +229,7 @@ pub fn whiten(img: &[u8], sigma: u64, smooth: u64, out: &mut [u8]) -> i32 {
 
 pub fn fft2(a: &[u8], inverse: u64, out: &mut [u8]) -> i32 {
     let (w, h) = some!(sides(a, 8));
-    if !w.is_power_of_two() || !h.is_power_of_two() || inverse > 1 {
+    if inverse > 1 {
         return VB_NONE;
     }
     if out.len() < a.len() {
@@ -251,7 +242,7 @@ pub fn fft2(a: &[u8], inverse: u64, out: &mut [u8]) -> i32 {
 
 pub fn fft2_part(a: &[u8], inverse: u64, rows: &[u8], cols: &[u8], out: &mut [u8]) -> i32 {
     let (w, h) = some!(sides(a, 8));
-    if !w.is_power_of_two() || !h.is_power_of_two() || inverse > 1 {
+    if inverse > 1 {
         return VB_NONE;
     }
     if rows.len() != h || cols.len() != w {
@@ -266,11 +257,8 @@ pub fn fft2_part(a: &[u8], inverse: u64, rows: &[u8], cols: &[u8], out: &mut [u8
 }
 
 pub fn xcorr(f: &[u8], g: &[u8], n: u64, out: &mut [u8]) -> i32 {
-    if !size_ok(n, n) || !n.is_power_of_two() {
-        return VB_NONE;
-    }
-    let len = (4 * n * n) as usize;
-    if f.len() != len || g.len() != len {
+    let len = f.len();
+    if len == 0 || len % 4 != 0 || g.len() % 4 != 0 || len.max(g.len()) > 1 << 28 {
         return VB_NONE;
     }
     if out.len() < len {

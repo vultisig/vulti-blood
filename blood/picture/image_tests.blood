@@ -1,0 +1,130 @@
+// The tests of image.rs, in its order.
+namespace picture.image
+
+/// `w x h`, each pixel its own index.
+fn ramp(w: u64, h: u64) -> Gray {
+    let g = Gray.new(w, h, 0.0)
+    for i in 0..g.px.len() { g.px[i] = i.to_f32() }
+    g
+}
+
+fn is_size(g: Gray, w: u64, h: u64, n: u64) -> bool { g.w == w && g.h == h && g.px.len() == n }
+
+fn all_are(xs: [f32], v: f32) -> bool {
+    for x in xs { if x != v { return false } }
+    true
+}
+
+const FAR: u64 = 0xffff_ffff_ffff_ffff
+
+test "sample far outside is none" {
+    let g = ramp(4, 3)
+    for far in [1e10f32, 1.9e19, 3.4028235e38, std.f32.INFINITY] {
+        assert g.sample(far, 0.5) == .None
+        assert g.sample(0.5, far) == .None
+    }
+    assert g.sample(2.5, 1.5) == .Some(8.5)
+    assert g.sample(3.0, 0.0) == .None
+    assert ramp(0, 3).sample(0.0, 0.0) == .None
+}
+
+test "thin and empty pictures sample and resize" {
+    provide { std.tasks.PoolTasks, picture.Libm } {
+        // One pixel wide, one high, and both.
+        let g = ramp(1, 3)
+        assert g.sample_clamped(5.0, 0.5) == 0.5
+        assert g.sample_clamped(-5.0, 9.0) == 1.999
+        assert is_size(g.resize(4, 6), 4, 6, 24)
+        assert is_size(g.resize(1, 1), 1, 1, 1)
+        assert ramp(3, 1).resize(6, 1).px[5] == 1.999
+        assert all_are(Gray.new(1, 1, 0.25).resize(5, 5).px, 0.25)
+        assert ramp(0, 3).sample_clamped(1.0, 1.0) == 0.0
+        // Past 2^24 a width is rounded as an f32, here up to the width.
+        let w: u64 = (1 << 24) + 4
+        let long = Gray.new(w, 1, 0.0)
+        long.px[w - 1] = 1.0
+        assert long.sample_clamped(3.4028235e38, 0.0) == 1.0
+    }
+}
+
+test "crop is held to the picture" {
+    let g = ramp(4, 4)
+    assert g.crop(1, 2, 2, 2).px == [9.0, 10.0, 13.0, 14.0]
+    // Past the right edge: not on into the next row.
+    let c = g.crop(2, 1, 4, 2)
+    assert is_size(c, 2, 2, 4) && c.px == [6.0, 7.0, 10.0, 11.0]
+    // Past the bottom, past both, and nothing of it inside.
+    assert g.crop(0, 3, 4, 9).px == [12.0, 13.0, 14.0, 15.0]
+    assert g.crop(3, 3, FAR, FAR).px == [15.0]
+    assert is_size(g.crop(4, 0, 1, 2), 0, 2, 0)
+    assert is_size(g.crop(FAR, FAR, 1, 1), 0, 0, 0)
+    // None of it asked for: as asked.
+    assert is_size(g.crop(9, 9, 0, 3), 0, 3, 0)
+}
+
+test "degenerate blurs and sizes are defined" {
+    provide { std.tasks.PoolTasks, picture.Libm } {
+        let g = ramp(5, 4)
+        // As wide as it goes: every pixel about the mean of the edges.
+        let far = g.blur(std.f32.INFINITY)
+        assert is_size(far, 5, 4, 20)
+        assert far.px == g.blur(16384.0).px
+        assert far.px == g.blur(3.4028235e38).px
+        for v in far.px { assert (v - 9.5).abs() < 0.1 }
+        // Not a number: no number (as it was).
+        for v in g.blur(std.f32.NAN).px { assert v != v }
+        assert g.blur(std.f32.NEG_INFINITY).px == g.px
+        // Nothing to blur; nothing to resize to, or from.
+        for (w, h) in [(0u64, 4u64), (4, 0), (0, 0)] {
+            assert is_size(ramp(w, h).blur(2.0), w, h, 0)
+            assert is_size(g.resize(w, h), w, h, 0)
+            assert ramp(w, h).resize(2, 1).px == [0.0, 0.0]
+        }
+        assert is_size(g.resize(0, FAR), 0, FAR, 0)
+        for (w, h) in [(FAR, 0u64), (0, FAR)] {
+            assert is_size(Gray.noise(w, h, 3.0, 1), w, h, 0)
+            assert is_size(Gray.fbm(w, h, 3.0, 2, 1), w, h, 0)
+        }
+    }
+}
+
+test "fbm octaves past the 32nd add nothing" {
+    let all = Gray.fbm(64, 64, 9.0, 32, 5)
+    for more in [33u32, 40, 0xffff_ffff] {
+        assert Gray.fbm(64, 64, 9.0, more, 5).px == all.px
+    }
+}
+
+test "pictures too large are empty" {
+    provide { std.tasks.PoolTasks, picture.Libm } {
+        assert is_size(Gray.new(1 << 15, (1 << 14) + 1, 0.0), 0, 0, 0)
+        // Sizes whose product is past the end of a u64.
+        for (w, h) in [(1u64 << 40, 1u64 << 40), (FAR, 2), (FAR, FAR)] {
+            assert is_size(Gray.new(w, h, 0.0), 0, 0, 0)
+            assert is_size(Gray.from_rgba([], w, h), 0, 0, 0)
+            assert is_size(ramp(2, 2).resize(w, h), 0, 0, 0)
+            assert is_size(Gray.noise(w, h, 3.0, 1), 0, 0, 0)
+            assert is_size(Gray.fbm(w, h, 3.0, 2, 1), 0, 0, 0)
+        }
+        assert is_size(Gray.new(FAR, 0, 0.0), FAR, 0, 0)
+        assert fits(1 << 15, 1 << 14) && fits(MAX_PIXELS, 1) && fits(FAR, 0)
+        assert !fits(1 << 15, (1 << 14) + 1) && !fits(1 << 32, 1 << 32)
+    }
+}
+
+test "whiten makes only numbers" {
+    provide { std.tasks.PoolTasks, picture.Libm } {
+        for odd in [std.f32.NAN, std.f32.INFINITY, std.f32.NEG_INFINITY, 3.4028235e38, -3.4028235e38] {
+            let g = ramp(40, 40).map { v => std.f32.fract(v * 0.37) }
+            let clean = g.whiten(1.0, 0.5)
+            g.px[0] = odd
+            let r = g.whiten(1.0, 0.5)
+            for v in r.px { assert v >= -3.0 && v <= 3.0 }
+            // Only what the blurs carry it to: not the far corner.
+            assert r.get(39, 39) == clean.get(39, 39)
+        }
+        let g = ramp(9, 9)
+        assert all_are(g.whiten(std.f32.NAN, 0.5).px, 0.0)
+        assert all_are(g.whiten(1.0, std.f32.NAN).px, 0.0)
+    }
+}

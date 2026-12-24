@@ -88,3 +88,36 @@ test "fft2 is the same as one column at a time" {
         }
     }
 }
+
+test "other shapes are left as they are" {
+    provide { std.tasks.PoolTasks, picture.Libm } {
+        let a: Vec<C> = std.Vec.from_fn(12) { i => C.new(i.to_f32(), 1.0) }
+        for (w, h) in [(3u64, 4u64), (4, 3), (0, 4), (4, 0), (4, 4), (1 << 40, 1 << 40), (1 << 62, 4)] {
+            let b = a.clone()
+            fft2(mut b, w, h, false)
+            assert same_bits(b, a)
+        }
+        for n in [0u64, 3, 12, 1 << 62] {
+            let b = a.clone()
+            Plan.new(n).run(mut b, true)
+            assert same_bits(b, a)
+        }
+        for len in [0u64, 3, 5] {
+            let b = a[..len].to_vec()
+            Plan.new(4).run(mut b, false)
+            assert same_bits(b, a[..len])
+        }
+        let ones: Vec<f32> = std.Vec.filled(16, 1.0)
+        for (f, g, n) in [(9u64, 9u64, 3u64), (16, 4, 4), (4, 16, 4), (4, 4, 1 << 40)] {
+            let c = xcorr(ones[..f], ones[..g], n)
+            assert c.len() == f
+            for v in c { assert v == 0.0 }
+        }
+        // Longer than its sides: the rows past them are rows still.
+        let b = a.clone()
+        fft2(mut b, 2, 4, false)
+        let head = a[..8].to_vec()
+        fft2(mut head, 2, 4, false)
+        assert same_bits(b[..8], head)
+    }
+}

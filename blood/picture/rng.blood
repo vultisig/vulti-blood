@@ -29,8 +29,10 @@ pub fn Rng.range(mut r: Rng, a: f32, b: f32) -> f32 {
     a + (b - a) * r.f()
 }
 
+/// Under `n`; 0 when `n` is 0.
 pub fn Rng.below(mut r: Rng, n: u64) -> u64 {
-    r.next() % n
+    let x = r.next()
+    if n == 0 { 0 } else { x % n }
 }
 
 pub fn Rng.chance(mut r: Rng, p: f32) -> bool {

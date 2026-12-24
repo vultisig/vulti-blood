@@ -3,7 +3,10 @@
 The base of Vulti's hidden picture key: ports of `picture/mod.rs` (the
 `Rng`) and `picture/hidden/{image,fft,conv,par}.rs`. The rest of
 `picture/hidden/` goes into this package on top of these. Tested bit for
-bit against the Rust (`harness-picture/`, `seam/picture.h`).
+bit against the Rust (`harness-picture/`, `seam/picture.h`). Hardened
+since: HARDENING.md. No size or pixel value makes these trap, but for an
+index out of range in `Gray.get`, or a `Gray` built with fewer pixels than
+its sides say.
 
 `usize` and `isize` are `u64` and `i64`. A method's first parameter is the
 value (`g.blur(2.0)`).
@@ -25,6 +28,8 @@ value (`g.blur(2.0)`).
 
 `picture.image` (image.blood):
 
+    pub const MAX_PIXELS: u64 = 1 << 29
+    pub fn fits(w: u64, h: u64) -> bool               // ask before taking a size from outside
     pub struct Gray { w: u64, h: u64, px: Vec<f32> }
     pub fn Gray.new(w: u64, h: u64, v: f32) -> Gray
     pub fn Gray.from_rgba(rgba: [u8], w: u64, h: u64) -> Gray
@@ -51,8 +56,9 @@ value (`g.blur(2.0)`).
     pub fn C.sub(c: C, o: C) -> C
     pub fn C.mul(c: C, o: C) -> C
     pub struct Plan                                    // private fields
-    pub fn Plan.new(n: u64) -> Plan needs { picture.Libm }   // traps unless a power of two
+    pub fn Plan.new(n: u64) -> Plan needs { picture.Libm }   // ready says if a size is taken
     pub fn Plan.run(p: Plan, mut a: [C], inverse: bool)
+    pub fn ready(len: u64, w: u64, h: u64) -> bool    // else the transforms change nothing
     pub fn fft2(mut a: [C], w: u64, h: u64, inverse: bool) needs { picture.Work }
     pub fn fft2_part(mut a: [C], w: u64, h: u64, inverse: bool,
                      row: u64 -> bool from {}, col: u64 -> bool from {}) needs { picture.Work }
@@ -66,6 +72,8 @@ value (`g.blur(2.0)`).
 
 `picture.par` (par.blood):
 
+    pub fn run_len(len: u64, w: u64) -> u64           // rows in one of at most 8 runs
+    pub fn runs<T: std.Portable>(mut data: [T], w: u64, per: u64, f: (u64, mut [T]) -> () from {}) needs { std.tasks.Tasks }
     pub fn rows<T: std.Portable>(mut data: [T], w: u64, f: (u64, mut [T]) -> () from {}) needs { std.tasks.Tasks }
     pub fn map<T, R>(items: [T], f: T -> R from {}) -> Vec<R> needs { std.tasks.Tasks }
 
@@ -83,11 +91,11 @@ value (`g.blur(2.0)`).
 - **Callbacks run on threads** (`rows`, `map`) may read what they capture
   but may not capture another callback (`worker_violation`). So `fft2_part`
   asks `row` and `col` once each, in order, before it starts.
-- **The number of threads** is the task pool's (all of the machine's, or
-  `BLOOD_THREADS`), where par.rs stops at 8; results do not depend on it.
+- **The number of threads**: the blur and the transforms use at most 8, as
+  par.rs does (`runs`). `rows` and `map` use the task pool's (all of the
+  machine's, or `BLOOD_THREADS`). Results do not depend on it.
 - **`Gray.map`** takes a plain callback; the Rust's `FnMut` is the same
   thing, since a Blood callback may write to what it captures.
-- **Panics are traps**: an index out of range, `sample_clamped` on an image
-  one pixel wide or high, `rows` with `w` 0, `Rng.below(0)`.
+- **Panics are traps**: `Gray.get` with an index out of range.
 - **Speed**: fill a `Vec` with `std.Vec.filled` and write by index in the
   hot loops; a `push` for each value is not vectorised.

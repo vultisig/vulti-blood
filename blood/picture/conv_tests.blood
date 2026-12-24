@@ -17,3 +17,9 @@ test "round trip through noise" {
     }
     assert decode(soft) == msg
 }
+
+test "decode of odd input is defined" {
+    assert decode([]).len() == 0 && decode([1.0f32; 18]).len() == 0
+    assert decode([std.f32.NAN; 24]).len() == 2
+    assert decode([std.f32.NEG_INFINITY; 24]).len() == 2
+}

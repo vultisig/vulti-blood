@@ -10,3 +10,28 @@ test "rows on threads see each row once" {
         for i in 100300..v.len() { assert v[i] == 0 }
     }
 }
+
+test "rows of no width are none" {
+    provide { std.tasks.PoolTasks } {
+        let v: Vec<u8> = std.Vec.filled(1 << 17, 0)
+        rows(mut v, 0) { (_: u64, mut r: [u8]) -> () => r[0] = 1 }
+        runs(mut v, 0, 1) { (_: u64, mut r: [u8]) -> () => r[0] = 1 }
+        runs(mut v, 1, 0) { (_: u64, mut r: [u8]) -> () => r[0] = 1 }
+        for x in v { assert x == 0 }
+    }
+}
+
+test "runs are at most eight and see each row once" {
+    provide { std.tasks.PoolTasks } {
+        for (w, h) in [(1u64, 100_000u64), (70_000, 1), (300, 219), (256, 256), (9000, 9), (10, 10), (9000, 7)] {
+            let v: Vec<u32> = std.Vec.filled(w * h, 0)
+            let per = run_len(v.len(), w)
+            assert per > 0 && (h + per - 1) / per <= 8
+            runs(mut v, w, per) { (i: u64, mut r: [u32]) -> () =>
+                for x in 0..r.len() { r[x] = r[x] + (i * per * w + x).to_u32() + 1 }
+            }
+            for i in 0..v.len() { assert v[i] == i.to_u32() + 1 }
+        }
+    }
+    assert run_len(5, 0) == 1 && run_len(0, 5) == 1
+}

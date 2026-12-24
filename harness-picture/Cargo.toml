@@ -13,3 +13,5 @@ crate-type = ["lib", "cdylib"]
 # so src/reference/ holds a copy of the files (PORTING.md, "The reference").
 [dependencies]
 vb-kit = { path = "../harness-kit" }
+# What reference/hidden/conv.rs wipes with.
+zeroize = "1"

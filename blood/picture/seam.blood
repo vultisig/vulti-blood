@@ -30,7 +30,12 @@ fn scalar(bits: u64) -> Option<f32> {
 
 fn size_ok(w: u64, h: u64) -> bool { w <= MAX_SIDE && h <= MAX_SIDE && w * h <= MAX_AREA }
 
-fn is_power_of_two(n: u64) -> bool { n > 0 && n & (n - 1) == 0 }
+/// The size of a picture made `w x h`: empty when it is past the largest
+/// (image.MAX_PIXELS). `.None`: one the seam does not carry.
+fn made(w: u64, h: u64) -> Option<(u64, u64)> {
+    if !picture.image.fits(w, h) { return .Some((0, 0)) }
+    if size_ok(w, h) { .Some((w, h)) } else { .None }
+}
 
 /// Width and height of a framed array with `item` bytes a value.
 fn sides(b: [u8], item: u64) -> Option<(u64, u64)> {
@@ -92,7 +97,7 @@ pub fn vb_picture_rng(seed: u64, count: u64, a: u64, b: u64, n: u64, p: u64, mut
     let .Some(lo) = scalar(a) else { return NONE }
     let .Some(hi) = scalar(b) else { return NONE }
     let .Some(odds) = scalar(p) else { return NONE }
-    if n == 0 || count == 0 || count > 1 << 20 { return NONE }
+    if count == 0 || count > 1 << 20 { return NONE }
     if out.len() < 28 * count { return TOO_SMALL }
     let rng = picture.Rng.new(seed)
     for i in 0..count {
@@ -107,8 +112,8 @@ pub fn vb_picture_rng(seed: u64, count: u64, a: u64, b: u64, n: u64, p: u64, mut
 
 @export("vb_picture_from_rgba")
 pub fn vb_picture_from_rgba(rgba: [u8], w: u64, h: u64, mut out: [u8]) -> i32 {
-    if !size_ok(w, h) { return NONE }
-    if out.len() < 8 + 4 * w * h { return TOO_SMALL }
+    let .Some((mw, mh)) = made(w, h) else { return NONE }
+    if out.len() < 8 + 4 * mw * mh { return TOO_SMALL }
     put_image(picture.image.Gray.from_rgba(rgba, w, h), mut out)
 }
 
@@ -123,8 +128,7 @@ pub fn vb_picture_to_rgba(img: [u8], mut out: [u8]) -> i32 {
 pub fn vb_picture_sample(img: [u8], points: [u8], mut out: [u8]) -> i32 {
     let .Some(g) = image(img) else { return NONE }
     let n = points.len() / 8
-    if g.w < 2 || g.h < 2 || n == 0 || points.len() != 8 * n || points.len() > 1 << 27 { return NONE }
-    for i in 0..2 * n { if f32_at(points, i) >= 18446744073709551616.0 { return NONE } }
+    if n == 0 || points.len() != 8 * n || points.len() > 1 << 27 { return NONE }
     if out.len() < 12 * n { return TOO_SMALL }
     for i in 0..n {
         let x = f32_at(points, 2 * i)
@@ -143,8 +147,7 @@ pub fn vb_picture_sample(img: [u8], points: [u8], mut out: [u8]) -> i32 {
 @export("vb_picture_blur")
 pub fn vb_picture_blur(img: [u8], sigma: u64, mut out: [u8]) -> i32 {
     let .Some(s) = scalar(sigma) else { return NONE }
-    let .Some((w, h)) = sides(img, 4) else { return NONE }
-    if w * h == 0 || s > 4096.0 { return NONE }
+    if sides(img, 4) == .None { return NONE }
     if out.len() < img.len() { return TOO_SMALL }
     let .Some(g) = image(img) else { return NONE }
     provide { std.tasks.PoolTasks, picture.Libm } { put_image(g.blur(s), mut out) }
@@ -152,9 +155,9 @@ pub fn vb_picture_blur(img: [u8], sigma: u64, mut out: [u8]) -> i32 {
 
 @export("vb_picture_resize")
 pub fn vb_picture_resize(img: [u8], nw: u64, nh: u64, mut out: [u8]) -> i32 {
-    let .Some((w, h)) = sides(img, 4) else { return NONE }
-    if w < 2 || h < 2 || nw == 0 || nh == 0 || !size_ok(nw, nh) { return NONE }
-    if out.len() < 8 + 4 * nw * nh { return TOO_SMALL }
+    if sides(img, 4) == .None { return NONE }
+    let .Some((mw, mh)) = made(nw, nh) else { return NONE }
+    if out.len() < 8 + 4 * mw * mh { return TOO_SMALL }
     let .Some(g) = image(img) else { return NONE }
     provide { std.tasks.PoolTasks, picture.Libm } { put_image(g.resize(nw, nh), mut out) }
 }
@@ -162,35 +165,35 @@ pub fn vb_picture_resize(img: [u8], nw: u64, nh: u64, mut out: [u8]) -> i32 {
 @export("vb_picture_noise")
 pub fn vb_picture_noise(w: u64, h: u64, scale: u64, seed: u64, mut out: [u8]) -> i32 {
     let .Some(s) = scalar(scale) else { return NONE }
-    if !size_ok(w, h) { return NONE }
-    if out.len() < 8 + 4 * w * h { return TOO_SMALL }
+    let .Some((mw, mh)) = made(w, h) else { return NONE }
+    if out.len() < 8 + 4 * mw * mh { return TOO_SMALL }
     put_image(picture.image.Gray.noise(w, h, s, seed), mut out)
 }
 
 @export("vb_picture_fbm")
 pub fn vb_picture_fbm(w: u64, h: u64, scale: u64, octaves: u64, seed: u64, mut out: [u8]) -> i32 {
     let .Some(s) = scalar(scale) else { return NONE }
-    if !size_ok(w, h) || octaves > 32 { return NONE }
-    if out.len() < 8 + 4 * w * h { return TOO_SMALL }
+    if octaves >> 32 != 0 { return NONE }
+    let .Some((mw, mh)) = made(w, h) else { return NONE }
+    if out.len() < 8 + 4 * mw * mh { return TOO_SMALL }
     put_image(picture.image.Gray.fbm(w, h, s, octaves.to_u32(), seed), mut out)
 }
 
 @export("vb_picture_crop")
 pub fn vb_picture_crop(img: [u8], x0: u64, y0: u64, w: u64, h: u64, mut out: [u8]) -> i32 {
-    let .Some((iw, ih)) = sides(img, 4) else { return NONE }
-    if !size_ok(w, h) || x0 > 1 << 32 || y0 > 1 << 32 { return NONE }
-    if h > 0 && (y0 + h - 1) * iw + x0 + w > iw * ih { return NONE }
-    if out.len() < 8 + 4 * w * h { return TOO_SMALL }
     let .Some(g) = image(img) else { return NONE }
-    put_image(g.crop(x0, y0, w, h), mut out)
+    // Of nothing asked for, the size is as asked.
+    if (w == 0 || h == 0) && !(w <= MAX_SIDE && h <= MAX_SIDE) { return NONE }
+    let c = g.crop(x0, y0, w, h)
+    if out.len() < 8 + 4 * c.px.len() { return TOO_SMALL }
+    put_image(c, mut out)
 }
 
 @export("vb_picture_whiten")
 pub fn vb_picture_whiten(img: [u8], sigma: u64, smooth: u64, mut out: [u8]) -> i32 {
     let .Some(s) = scalar(sigma) else { return NONE }
     let .Some(m) = scalar(smooth) else { return NONE }
-    let .Some((w, h)) = sides(img, 4) else { return NONE }
-    if w * h == 0 || s > 1024.0 || m > 4096.0 { return NONE }
+    if sides(img, 4) == .None { return NONE }
     if out.len() < img.len() { return TOO_SMALL }
     let .Some(g) = image(img) else { return NONE }
     provide { std.tasks.PoolTasks, picture.Libm } { put_image(g.whiten(s, m), mut out) }
@@ -199,7 +202,7 @@ pub fn vb_picture_whiten(img: [u8], sigma: u64, smooth: u64, mut out: [u8]) -> i
 @export("vb_picture_fft2")
 pub fn vb_picture_fft2(a: [u8], inverse: u64, mut out: [u8]) -> i32 {
     let .Some((w, h)) = sides(a, 8) else { return NONE }
-    if !is_power_of_two(w) || !is_power_of_two(h) || inverse > 1 { return NONE }
+    if inverse > 1 { return NONE }
     if out.len() < a.len() { return TOO_SMALL }
     let v = complex(a[8..])
     provide { std.tasks.PoolTasks, picture.Libm } { picture.fft.fft2(mut v, w, h, inverse == 1) }
@@ -209,7 +212,7 @@ pub fn vb_picture_fft2(a: [u8], inverse: u64, mut out: [u8]) -> i32 {
 @export("vb_picture_fft2_part")
 pub fn vb_picture_fft2_part(a: [u8], inverse: u64, rows: [u8], cols: [u8], mut out: [u8]) -> i32 {
     let .Some((w, h)) = sides(a, 8) else { return NONE }
-    if !is_power_of_two(w) || !is_power_of_two(h) || inverse > 1 { return NONE }
+    if inverse > 1 { return NONE }
     if rows.len() != h || cols.len() != w { return NONE }
     if out.len() < a.len() { return TOO_SMALL }
     let v = complex(a[8..])
@@ -221,12 +224,11 @@ pub fn vb_picture_fft2_part(a: [u8], inverse: u64, rows: [u8], cols: [u8], mut o
 
 @export("vb_picture_xcorr")
 pub fn vb_picture_xcorr(f: [u8], g: [u8], n: u64, mut out: [u8]) -> i32 {
-    if !size_ok(n, n) || !is_power_of_two(n) { return NONE }
-    if f.len() != 4 * n * n || g.len() != 4 * n * n { return NONE }
-    if out.len() < 4 * n * n { return TOO_SMALL }
+    if f.len() == 0 || f.len() % 4 != 0 || g.len() % 4 != 0 || std.num.max(f.len(), g.len()) > 1 << 28 { return NONE }
+    if out.len() < f.len() { return TOO_SMALL }
     let c = provide { std.tasks.PoolTasks, picture.Libm } { picture.fft.xcorr(floats(f), floats(g), n) }
     put_floats(mut out, c)
-    (4 * n * n).to_i32()
+    f.len().to_i32()
 }
 
 @export("vb_picture_conv_encode")

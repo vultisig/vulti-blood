@@ -37,7 +37,12 @@ pub struct Plan {
     priv tw_inv: Vec<C>
 }
 
-pub fn Plan.new(n: u64) -> Plan needs { picture.Libm } requires n > 0 && n & (n - 1) == 0 {
+fn is_power_of_two(n: u64) -> bool { n > 0 && n & (n - 1) == 0 }
+
+/// `n` a power of 2, at most `MAX_PIXELS`; of another `n`, a plan that
+/// leaves every array as it is.
+pub fn Plan.new(n: u64) -> Plan needs { picture.Libm } {
+    if !is_power_of_two(n) || n > picture.image.MAX_PIXELS { return Plan { n: 0, tw: Vec.new(), tw_inv: Vec.new() } }
     let tw: Vec<C> = Vec.with_capacity(n / 2)
     let tw_inv: Vec<C> = Vec.with_capacity(n / 2)
     for k in 0..n / 2 {
@@ -49,8 +54,10 @@ pub fn Plan.new(n: u64) -> Plan needs { picture.Libm } requires n > 0 && n & (n 
     Plan { n, tw: move tw, tw_inv: move tw_inv }
 }
 
+/// `a` transformed in place; left as it is unless it is `n` long.
 pub fn Plan.run(p: Plan, mut a: [C], inverse: bool) {
     let n = p.n
+    if n == 0 || a.len() != n { return }
     let j: u64 = 0
     for i in 1..n {
         let bit = n >> 1
@@ -91,7 +98,15 @@ fn butterflies(mut block: [C], half: u64, tw: [C], step: u64) {
     }
 }
 
+/// Whether an array of `len` holds a `w x h` one the transforms take: both
+/// powers of 2.
+pub fn ready(len: u64, w: u64, h: u64) -> bool {
+    if !is_power_of_two(w) || !is_power_of_two(h) { return false }
+    picture.image.fits(w, h) && w * h <= len
+}
+
 /// In-place 2-D transform of a row-major `w x h` array (both powers of 2).
+/// An array that is not [`ready`] is left as it is.
 pub fn fft2(mut a: [C], w: u64, h: u64, inverse: bool) needs { picture.Work } {
     fft2_part(mut a, w, h, inverse, { (_: u64) -> bool => true }, { (_: u64) -> bool => true })
 }
@@ -107,14 +122,18 @@ pub fn fft2_part(
     row: u64 -> bool from {},
     col: u64 -> bool from {},
 ) needs { picture.Work } {
+    if !ready(a.len(), w, h) { return }
     // Asked here, not on the threads: a callback run by the tasks may not
     // hold another callback (`worker_violation`).
-    let rows_in: Vec<bool> = Vec.with_capacity(h)
-    for y in 0..h { rows_in.push(row(y)) }
+    let rows_in: Vec<bool> = Vec.with_capacity(a.len() / w)
+    for y in 0..a.len() / w { rows_in.push(row(y)) }
     let cols_out: Vec<bool> = Vec.with_capacity(w)
     for x in 0..w { cols_out.push(col(x)) }
     let pw = Plan.new(w)
-    picture.par.rows(mut a, w) { (y: u64, mut r: [C]) -> () => if rows_in[y] { pw.run(mut r, inverse) } }
+    let per_w = picture.par.run_len(a.len(), w)
+    picture.par.runs(mut a, w, per_w) { (i: u64, mut run: [C]) -> () =>
+        for n in 0..run.len() / w { if rows_in[i * per_w + n] { pw.run(mut run[n * w..(n + 1) * w], inverse) } }
+    }
     // Columns as the rows of the transpose, a block at a time each way.
     let b: u64 = 16
     let ph = Plan.new(h)
@@ -126,7 +145,10 @@ pub fn fft2_part(
         }
         y0 = y0 + b
     }
-    picture.par.rows(mut t, h) { (x: u64, mut c: [C]) -> () => if cols_out[x] { ph.run(mut c, inverse) } }
+    let per_h = picture.par.run_len(t.len(), h)
+    picture.par.runs(mut t, h, per_h) { (i: u64, mut run: [C]) -> () =>
+        for n in 0..run.len() / h { if cols_out[i * per_h + n] { ph.run(mut run[n * h..(n + 1) * h], inverse) } }
+    }
     let x0: u64 = 0
     while x0 < w {
         let xs: Vec<u64> = Vec.with_capacity(b)
@@ -139,8 +161,10 @@ pub fn fft2_part(
 }
 
 /// Cyclic cross-correlation of two real `n x n` arrays:
-/// `out[d] = sum_i f[i + d] * g[i]`.
+/// `out[d] = sum_i f[i + d] * g[i]`. Zeros, as many as `f` has, when either
+/// is not [`ready`].
 pub fn xcorr(f: [f32], g: [f32], n: u64) -> Vec<f32> needs { picture.Work } {
+    if !ready(f.len(), n, n) || !ready(g.len(), n, n) { return std.Vec.filled(f.len(), 0.0) }
     let a: Vec<C> = Vec.with_capacity(f.len())
     for v in f { a.push(C.new(v, 0.0)) }
     let b: Vec<C> = Vec.with_capacity(g.len())
