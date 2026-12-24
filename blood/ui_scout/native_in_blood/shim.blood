@@ -1,0 +1,153 @@
+// Blood's side of mac/*.m, and the loop that joins the two.
+namespace nib
+
+@repr(C) @derive(Copy)
+pub struct Event { host: u64 = 0, kind: u32 = 0, id: u32 = 0, x: f32 = 0.0, y: f32 = 0.0 }
+
+const FOCUS: u32 = 1
+const SUBMIT: u32 = 2
+const CANCEL: u32 = 3
+const MENU: u32 = 4
+const RIGHT: u32 = 5
+
+extern service Shim {
+    fn start() -> i32 = "nib_start";
+    fn next(mut e: Event) -> i32 = "nib_next";
+    fn begin(host: u64) = "nib_secure_begin";
+    fn place(host: u64, slot: u32, at: [f32], clip: [f32], visible: u32, label: [u8]) = "nib_secure_place";
+    fn end(host: u64) = "nib_secure_end";
+    fn focus(slot: u32) = "nib_secure_focus";
+    fn take(slot: u32, mut out: [u8]) -> i64 = "nib_secure_take";
+    fn menubar(title: [u8], items: [u8]) -> i32 = "nib_menubar_add";
+    fn status(title: [u8], items: [u8]) -> i32 = "nib_status_add";
+    fn right_clicks(host: u64) = "nib_right_clicks";
+    fn context(host: u64, x: f32, y: f32, items: [u8]) = "nib_context";
+    fn copy(general: u32, text: [u8], seconds: u32) -> i32 = "nib_copy";
+    fn leave(host: u64) = "nib_secure_leave";
+    fn asked(name: [u8]) -> i32 = "nib_asked";
+    fn hooks(main: u64, second: u64) = "nib_hooks";
+}
+
+/// A secret from a native field. Linear, so a caller that does not wipe it
+/// does not compile.
+pub linear struct Secret { priv bytes: std.bytes.Bytes }
+
+const ROOM: u64 = 1024
+
+fn Secret.take(slot: u32) -> Secret needs { Shim } {
+    let bytes = std.bytes.Bytes.zeroed(ROOM)
+    let n = Shim.take(slot, mut bytes.slice_mut(0, ROOM))
+    bytes.truncate(if n < 0 { 0 } else { n.to_u64() })
+    Secret { bytes }
+}
+pub fn Secret.len(s: Secret) -> u64 { s.bytes.len() }
+/// FNV-1a, so that a test can tell the right bytes came without printing them.
+@overflow(wrap)
+pub fn Secret.mark(s: Secret) -> u64 {
+    let h: u64 = 14695981039346656037
+    for b in s.bytes.view_of() { h = (h ^ b.to_u64()) * 1099511628211 }
+    h
+}
+pub fn Secret.wipe(move s: Secret) {
+    let Secret { bytes } = move s
+    bytes.zeroize()
+}
+
+/// Puts each native field where Blood's layout has its `View.surface`.
+/// When Blood's own focus comes to the stop under one (`was` is where it was),
+/// the field gets the keyboard. (`on_input`'s `.Focus` comes too late for this:
+/// with the next event, by when the person may have clicked elsewhere.)
+fn place(mut r: ui.app.Runner<Win, Msg>, id: Win, mut was: ui.Id) needs { Shim } {
+    let .Some(ix) = r.find_slot(id) else { return }
+    let leased = r.take_slot(ix)
+    if move leased is .Some(lw) {
+        defer r.restore_slot(ix, move lw)
+        let host = lw.sh.host_handle()
+        Shim.begin(host)
+        for p in lw.session.scene.surfaces() {
+            let at: [f32; 4] = [p.rect.x, p.rect.y, p.rect.w, p.rect.h]
+            let seen = if ui.engine.is_no_clip(p.clip) { p.rect } else { p.clip }
+            let clip: [f32; 4] = [seen.x, seen.y, seen.w, seen.h]
+            Shim.place(host, p.slot_id, at[0..4], clip[0..4], if p.visible { 1 } else { 0 }, std.bytes.of_str("Password").view_of())
+        }
+        Shim.end(host)
+        let now = lw.session.scene.focused()
+        if now != was {
+            was = now
+            for p in lw.session.scene.surfaces() { if now == stop_of(p.slot_id) { Shim.focus(p.slot_id) } }
+        }
+    }
+}
+
+fn say(text: str) needs { std.sys.Stdio } {
+    try { std.sys.Stdio.write_out("${text}\n")? } catch { std.sys.IoError { .. } => () }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, Shim, std.sys.Host } {
+        let r = ui.app.Runner.open<Win, Msg>()
+        defer r.close()
+        let s = App {}
+        let fd = Shim.start()
+        let ready = false
+        let at_main = ui.Id.none()
+        let at_second = ui.Id.none()
+        // To see what `Runner.next` alone would give: NIB_LATE=1.
+        let late = Shim.asked(std.bytes.of_str("NIB_LATE").view_of()) != 0
+        // The clipboard everyone shares, for a person to try: NIB_GENERAL=1.
+        let general = if Shim.asked(std.bytes.of_str("NIB_GENERAL").view_of()) != 0 { 1 } else { 0 }
+        while turn(mut r, mut s,
+            { _s, mut sh =>
+                sh.window(Win.Second, "Second", 320.0, 140.0)
+                sh.window(Win.Main, "Native in Blood", 460.0, 520.0)
+                sh.fd(fd, Msg.Native)
+            }, draw, on,
+            { mut r => if !late { place(mut r, .Main, mut at_main); place(mut r, .Second, mut at_second) } }) {
+            if !ready {
+                ready = true
+                let host = r.window_handle(.Main)
+                Shim.hooks(host, r.window_handle(.Second))
+                Shim.right_clicks(host)
+                let _ = Shim.menubar(std.bytes.of_str("Vault").view_of(), std.bytes.of_str("1|Lock vault|l\n-\n2|Sync now|").view_of())
+                let _ = Shim.status(std.bytes.of_str("nib").view_of(), std.bytes.of_str("3|Open|\n4|Lock from the tray|").view_of())
+            }
+            if late { place(mut r, .Main, mut at_main); place(mut r, .Second, mut at_second) }
+            if move s.focus is .Some(slot) { Shim.focus(slot) }
+            s.focus = .None
+            // A drawn menu does not take the keys from a native field: make it.
+            if s.menu.open { Shim.leave(r.window_handle(.Main)) }
+            if s.copy {
+                s.copy = false
+                let _ = Shim.copy(general, std.bytes.of_str("made-up secret").view_of(), if general == 1 { 20 } else { 3 })
+            }
+            if s.context is .Some((row, x, y)) {
+                s.context = .None
+                Shim.context(r.window_handle(.Main), x, y, std.bytes.of_str("${100 + row * 10}|Copy login ${row}|\n${101 + row * 10}|Delete login ${row}|").view_of())
+            }
+            let e = Event {}
+            while Shim.next(mut e) != 0 {
+                let id = if e.host == r.window_handle(.Second) { Win.Second } else { Win.Main }
+                if e.kind == FOCUS {
+                    let _ = r.send(mut s, id, Msg.Held { slot: e.id }, on)
+                } else if e.kind == SUBMIT {
+                    let secret = Secret.take(e.id)
+                    let text = "field ${e.id}: ${secret.len()} bytes, mark ${secret.mark()}"
+                    secret.wipe()
+                    say(text)
+                    let _ = r.send(mut s, id, Msg.Say { text: move text }, on)
+                } else if e.kind == MENU {
+                    let text = "native menu item ${e.id}"
+                    say(text)
+                    let _ = r.send(mut s, id, Msg.Say { text: move text }, on)
+                } else if e.kind == RIGHT {
+                    // `ui` has right-clicks in its events; only its Mac host never sends one.
+                    let _ = r.with_window(id) { mut w =>
+                        let _ = w.post_event(ui.engine.EV_DOWN, 1 << 16, (e.x * 16.0).to_i32(), (e.y * 16.0).to_i32())
+                        let _ = w.post_event(ui.engine.EV_UP, 1 << 16, (e.x * 16.0).to_i32(), (e.y * 16.0).to_i32())
+                    }
+                }
+            }
+        }
+    }
+    0
+}

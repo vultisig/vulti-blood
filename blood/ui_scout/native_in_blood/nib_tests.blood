@@ -1,0 +1,33 @@
+// The Blood half with no window, through ui.Scene and ui.FakeShell.
+namespace nib.nib_tests
+
+fn draw(s: nib.App, mut v: ui.View<nib.Msg>) { nib.draw(.Main, s, mut v) }
+fn on(mut s: nib.App, move m: nib.Msg, move c: ui.Cmds<nib.Msg>) -> ui.Cmds<nib.Msg> {
+    nib.on(mut s, move m, mut c)
+    c
+}
+
+test "Tab stops at the native field, between the drawn ones" {
+    let s = nib.App {}
+    let sh = ui.FakeShell {}
+    let w = ui.Scene.open<nib.Msg>(256, 460.0, 520.0)
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+    w.input_with(mut s, .Focus { id: ui.key("root").child("page").child("name") }, draw, on)
+    w.input_with(mut s, .Key { key: .Tab }, draw, on)
+    assert w.eph.focus == nib.stop_of(nib.PASS)
+    w.input_with(mut s, .Key { key: .Tab }, draw, on)
+    assert w.eph.focus == ui.key("root").child("page").child("site")
+}
+
+test "a field scrolled half out keeps its place and is cut" {
+    let s = nib.App {}
+    let sh = ui.FakeShell {}
+    let w = ui.Scene.open<nib.Msg>(256, 460.0, 520.0)
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+    let .Some(before) = w.surface(nib.ROW_PASS) else { assert false; return }
+    w.input_with(mut s, .Wheel { x: 100.0, y: before.rect.y, dy: 100.0 }, draw, on)
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+    let .Some(after) = w.surface(nib.ROW_PASS) else { assert false; return }
+    assert after.rect.y == before.rect.y - 100.0 && after.visible
+    assert after.rect.y < after.clip.y && after.rect.h == before.rect.h
+}

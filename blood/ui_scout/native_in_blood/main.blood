@@ -1,0 +1,124 @@
+// A window drawn by Blood's `ui` with AppKit's own controls in it: two secure
+// fields, a menu bar item, a context menu on a row, a status item, and a
+// concealed copy. The native side is mac/*.m, called through [[Shim]].
+namespace nib
+
+@derive(Copy, Eq) pub enum Win { Main, Second }
+
+/// The secure fields, by the slot number of their `View.surface`.
+pub const PASS: u32 = 1
+pub const ROW_PASS: u32 = 2
+pub const SECOND: u32 = 3
+
+pub enum Msg {
+    Name { change: ui.FieldChange }
+    Site { change: ui.FieldChange }
+    /// The place of a native field was pressed.
+    Stop { slot: u32 }
+    /// The native side has events waiting.
+    Native
+    /// A native field took the keyboard by itself (a click, VoiceOver).
+    Held { slot: u32 }
+    Say { text: str }
+    Right { row: u64, x: f32, y: f32 }
+    New
+    Menu
+    Close
+    Copy
+    Pick { i: u32 }
+}
+
+pub struct App {
+    name: ui.TextField = ui.TextField {}
+    site: ui.TextField = ui.TextField {}
+    menu: ui.kit.MenuState = ui.kit.MenuState {}
+    said: str = "Nothing yet"
+    made: u64 = 0
+    // What the loop asks of the native side after this turn.
+    focus: Option<u32> = .None
+    context: Option<(u64, f32, f32)> = .None
+    copy: bool = false
+}
+
+/// Under a native field: a button nobody sees, so that Tab stops there, and
+/// the place itself.
+fn secure(mut v: ui.View<Msg>, key: str, slot: u32) {
+    v.stack(key, ui.Box { h: .Fixed { pt: 28.0 } }) { mut v =>
+        v.button_box("stop", "Password", .Fill, .Fill, ui.StyleId.none(), Msg.Stop { slot: slot })
+        v.decorative()
+        v.surface("place", slot, .Fill, .Fill)
+    }
+}
+
+pub fn stop_of(slot: u32) -> ui.Id {
+    let page = ui.key("root").child("page")
+    let at = match slot {
+        PASS => page.child("pass")
+        ROW_PASS => page.child("list").child("rowpass")
+        _ => ui.key("two").child("pass")
+    }
+    at.child("stop")
+}
+
+pub fn draw(id: Win, s: App, mut v: ui.View<Msg>) {
+    if id == .Second {
+        let pad = v.style(ui.Style { pad: ui.Insets { left: 20.0, top: 40.0, right: 20.0, bottom: 20.0 } })
+        v.col("two", ui.Box { style: pad, gap: 8.0 }) { mut v =>
+            v.label("Second window")
+            secure(mut v, "pass", SECOND)
+        }
+        return
+    }
+    v.key(ui.KeyIn.Char { ch: 110 }, ui.Mods { cmd: true }, Msg.New)
+    v.stack("root", ui.Box.fill()) { mut v =>
+        let pad = v.style(ui.Style { pad: ui.Insets { left: 20.0, top: 40.0, right: 20.0, bottom: 20.0 } })
+        v.col("page", ui.Box { style: pad, gap: 8.0, h: .Fill }) { mut v =>
+            ui.kit.field(mut v, "name", "Name", s.name, .Dark) { move c => Msg.Name { change: move c } }
+            secure(mut v, "pass", PASS)
+            ui.kit.field(mut v, "site", "Website", s.site, .Dark) { move c => Msg.Site { change: move c } }
+            v.row("buttons", ui.Box { gap: 8.0 }) { mut v =>
+                v.button("menu", "Drawn menu", Msg.Menu)
+                v.button("copy", "Copy", Msg.Copy)
+            }
+            v.label(s.said)
+            v.label("New: ${s.made}")
+            v.scroll("list", ui.Box { h: .Fixed { pt: 160.0 }, gap: 4.0 }) { mut v =>
+                for i in 0..20 {
+                    if i == 3 { secure(mut v, "rowpass", ROW_PASS) }
+                    let st = v.style(ui.Style { bg: .Some(ui.Theme.dark().surface), pad: ui.Insets.all(4.0) })
+                    v.row_ix(i, ui.Box { style: st, h: .Fixed { pt: 28.0 } }) { mut v => v.label("Login ${i}") }
+                    v.on_input { move e =>
+                        match e.kind {
+                            .Down { button: .Right, .. } => ui.Reply.Send(Msg.Right { row: i, x: e.rect.x + e.x, y: e.rect.y + e.y }),
+                            _ => ui.Reply.Pass,
+                        }
+                    }
+                }
+            }
+        }
+        let entries = [
+            ui.kit.MenuEntry.Action { id: "a", label: "First" },
+            ui.kit.MenuEntry.Action { id: "b", label: "Second" },
+            ui.kit.MenuEntry.Action { id: "c", label: "Third" },
+            ui.kit.MenuEntry.Action { id: "d", label: "Fourth" },
+        ]
+        ui.kit.menu_with(mut v, "drawn", s.menu, entries, .Dark, ui.kit.MenuConfig { side: .Top }, Msg.Close) { i => Msg.Pick { i: i } }
+    }
+}
+
+pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
+    match move msg {
+        Msg.Name { change } => { let _ = s.name.apply_change(change) }
+        Msg.Site { change } => { let _ = s.site.apply_change(change) }
+        Msg.Stop { slot } => s.focus = .Some(slot),
+        Msg.Native => (),
+        Msg.Held { slot } => c.focus(stop_of(slot)),
+        Msg.Say { text } => s.said = move text,
+        Msg.Right { row, x, y } => s.context = .Some((row, x, y)),
+        Msg.New => s.made += 1,
+        Msg.Menu => s.menu.set_open(true),
+        Msg.Close => s.menu.close(),
+        Msg.Copy => s.copy = true,
+        Msg.Pick { i } => { s.said = "Drawn menu: ${i}"; s.menu.close() },
+    }
+}

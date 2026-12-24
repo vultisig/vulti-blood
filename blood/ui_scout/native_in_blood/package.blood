@@ -1,0 +1,20 @@
+// Real AppKit controls inside a window drawn by Blood's `ui`: the experiment
+// of reports/phase-5/native-in-blood.md. mac/hooks.m is only for the tests.
+Package {
+    name: "nib"
+    entry: "nib.main"
+    deps: [
+        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+        Dep { name: "ui.app", source: .Blood, allow_ffi: true }
+        Dep { name: "ui.tokens", source: .Blood }
+    ]
+    ffi: Ffi {
+        symbols: ["nib_*"]
+        macos: Link {
+            c_sources: ["mac/core.m", "mac/secure.m", "mac/menus.m", "mac/clip.m", "mac/hooks.m"]
+            include_dirs: ["mac"]
+            c_flags: ["-std=c23", "-fobjc-arc", "-Wall", "-Wextra"]
+            frameworks: ["AppKit", "Carbon"]
+        }
+    }
+}
