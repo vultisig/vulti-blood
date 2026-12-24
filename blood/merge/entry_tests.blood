@@ -1,0 +1,57 @@
+// Tests of an entry's JSON (ENTRY.md). The first is the end of
+// tests/history.rs `carrying_history_keeps_earlier_passwords_newest_first`.
+namespace merge.entry
+
+const OLD: str = "{\"id\":\"x\",\"host\":\"h.com\",\"username\":\"u\",\"password\":\"p\",\"notes\":\"\",\"quick\":true,\"updated_at\":1}"
+
+/// The entry of `json` written back; "" when it is none.
+fn again(json: str) -> str {
+    match Entry.parse(json) { .Some(e) => e.to_json(), .None => "" }
+}
+
+/// OLD with `members` after its last.
+fn and(members: str) -> str { OLD.replace("1}", "1,$members}") }
+
+test "an older record opens, and one without a history writes none" {
+    let .Some(e) = Entry.parse(OLD) else { assert false; return }
+    assert e.password_history.is_empty() && e.stamps.is_empty() && !e.deleted && e.created_at == 0
+    assert e.to_json() == "{\"id\":\"x\",\"host\":\"h.com\",\"username\":\"u\",\"password\":\"p\",\"notes\":\"\",\"quick\":true,\"created_at\":0,\"updated_at\":1,\"deleted\":false}"
+}
+
+test "every member goes through as it was" {
+    let full = "{\"id\":\"x\",\"host\":\"\",\"username\":\"é\",\"password\":\"\\\"\\\\\",\"notes\":\"a\\nb\\u0001\",\"quick\":false,\"created_at\":2,\"updated_at\":18446744073709551615,\"deleted\":true,\"file\":{\"label\":\"l\",\"name\":\"n\",\"mime\":\"m\",\"size\":3,\"blob\":\"b\",\"key\":\"k\",\"folder\":\"f\"},\"totp\":{\"secret\":\"s\",\"issuer\":\"i\",\"account\":\"a\",\"digits\":8,\"period\":60,\"algorithm\":\"Sha256\",\"piece\":2,\"alone\":true,\"fixed\":true},\"passkey\":{\"rp_id\":\"r\",\"credential_id\":\"00ff\",\"user_handle\":\"01\",\"user_name\":\"u\",\"user_display_name\":\"d\",\"private_key\":\"0a\",\"created_at\":4},\"edit_of\":\"\",\"password_history\":[{\"password\":\"p\",\"replaced_at\":5}],\"item\":{\"kind\":\"card\",\"title\":\"t\",\"fields\":{\"Z\":\"1\",\"a\":\"2\"},\"folder\":\"f\"},\"login_url\":\"\",\"retired_at\":6,\"second_factor\":{\"method\":\"sms\",\"detail\":\"d\"},\"keeps_password\":true,\"changes\":[\"notes\"],\"note_line\":\"n\",\"label\":\"work\",\"alt_hosts\":[\"b.org\"],\"agent_change\":true,\"stamps\":{\"host\":7,\"notes\":8}}"
+    assert again(full) == full
+}
+
+test "a member it does not know is dropped, whatever is in it" {
+    let want = again(OLD)
+    assert again(and("\"new\":{\"a\":[1e999,\"\\ud800\"]}")) == want
+    assert again(and("\"new\":1,\"new\":2")) == want
+    let open = std.text.repeat("[", 1000)
+    let close = std.text.repeat("]", 1000)
+    assert again(and("\"new\":$open$close")) == want
+    // Its name is read, though.
+    assert again(and("\"\\ud800\":1")) == ""
+    assert again(and("\"\\ufffd\":1")) == want
+}
+
+test "what serde does not take is refused" {
+    for m in [
+        "\"id\":\"y\"", "\"label\":null", "\"stamps\":null", "\"changes\":null", "\"deleted\":0",
+        "\"retired_at\":-0", "\"retired_at\":1.0", "\"retired_at\":18446744073709551616",
+        "\"label\":\"\\ud83d\"", "\"stamps\":{\"a\":\"b\"}", "\"second_factor\":{\"detail\":\"x\"}",
+        "\"password_history\":[null]", "\"file\":{}", "\"item\":[]", "\"totp\":true",
+    ] {
+        assert again(and(m)) == ""
+    }
+    for d in ["", " ", "{", "null", "{}", "[]", "\"x\"", "$OLD x"] { assert again(d) == "" }
+}
+
+test "nulls, maps with a key twice, and structs as arrays" {
+    assert again(and("\"file\":null,\"edit_of\":null")) == again(OLD)
+    let .Some(e) = Entry.parse(and("\"stamps\":{\"b\":1,\"a\":2,\"b\":3},\"second_factor\":[\"sms\"]")) else { assert false; return }
+    assert e.stamps.len() == 2 && e.stamps.get_cloned("b") == .Some(3)
+    assert e.second_factor == .Some(SecondFactor { method: "sms", detail: "" })
+    assert again("[\"x\",\"h.com\",\"u\",\"p\",\"\",true,0,1]") == again(OLD)
+    assert again("[\"x\",\"h.com\",\"u\",\"p\",\"\",true,0]") == ""
+}

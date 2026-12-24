@@ -1,0 +1,562 @@
+// The vault entry of vulti-core's vault.rs and the types inside it, with
+// their serde form (ENTRY.md): what `serde_json::from_str::<Entry>` takes
+// and `serde_json::to_string(&entry)` writes, byte for byte.
+//
+// From vault.rs: Entry, SecondFactor, PastPassword, PASSWORD_HISTORY,
+// MAX_ALT_HOSTS. From blob.rs: FileRef. From totp.rs: Totp, Algorithm.
+// From passkey.rs: Passkey. From item.rs: Item. Data only: none of their
+// methods.
+//
+// A member no version of the type knows is dropped when an entry is read,
+// as serde drops it.
+namespace merge.entry
+
+/// The most alternate sites a login keeps.
+pub const MAX_ALT_HOSTS: u64 = 12
+/// How many earlier passwords a login keeps.
+pub const PASSWORD_HISTORY: u64 = 10
+
+@derive(Eq) pub struct Entry {
+    /// Random unique id, stable across edits. Used to merge on sync.
+    id: str = ""
+    /// Host the entry belongs to (empty for a pure note).
+    host: str = ""
+    username: str = ""
+    password: str = ""
+    notes: str = ""
+    /// Whether devices may copy this entry into their single-device quick tier.
+    quick: bool = false
+    /// Unix seconds when the entry was first created.
+    created_at: u64 = 0
+    /// Unix seconds; last writer wins on merge.
+    updated_at: u64 = 0
+    /// A deletion marker.
+    deleted: bool = false
+    /// Set when the entry is a file.
+    file: Option<FileRef> = .None
+    /// A one-time code attached to this entry.
+    totp: Option<Totp> = .None
+    /// A passkey for this site.
+    passkey: Option<Passkey> = .None
+    /// Only on a locked save: the username of the login it edits.
+    edit_of: Option<str> = .None
+    /// The login's earlier passwords, newest first.
+    password_history: Vec<PastPassword> = []
+    /// Set when the entry is a typed item.
+    item: Option<Item> = .None
+    /// The login page.
+    login_url: Option<str> = .None
+    /// Retired at these Unix seconds; 0 when not.
+    retired_at: u64 = 0
+    second_factor: Option<SecondFactor> = .None
+    /// Only on a locked Edit: the password is not changed.
+    keeps_password: bool = false
+    /// Only on a locked Edit: the fields it changes, by name.
+    changes: Vec<str> = []
+    /// Only on a locked Edit: one line to add under the notes.
+    note_line: str = ""
+    label: str = ""
+    /// Other sites this login also signs in on.
+    alt_hosts: Vec<str> = []
+    /// On the save an agent's password rotation makes.
+    agent_change: bool = false
+    /// When each field last changed, in Unix seconds, by name (merge.FIELDS).
+    stamps: std.BTreeMap<str, u64> = std.BTreeMap.new()
+}
+
+/// What a vault entry says about its file (blob.rs).
+@derive(Eq) pub struct FileRef {
+    label: str
+    name: str
+    mime: str
+    size: u64
+    blob: str
+    key: str
+    folder: str
+}
+
+/// The hash a one-time code uses (totp.rs).
+@derive(Copy, Eq) pub enum Algorithm { Sha1, Sha256, Sha512 }
+
+/// A one-time code's secret and its parameters (totp.rs).
+@derive(Eq) pub struct Totp {
+    secret: str
+    issuer: str
+    account: str
+    digits: u8
+    period: u32
+    algorithm: Algorithm
+    piece: u8
+    alone: bool
+    fixed: bool
+}
+
+/// One passkey (passkey.rs). Rust wipes `private_key` when it drops one.
+@derive(Eq) pub struct Passkey {
+    rp_id: str
+    credential_id: Vec<u8>
+    user_handle: Vec<u8>
+    user_name: str
+    user_display_name: str
+    private_key: Vec<u8>
+    created_at: u64
+}
+
+/// What an item entry carries (item.rs).
+@derive(Eq) pub struct Item {
+    kind: str
+    title: str
+    fields: std.BTreeMap<str, str>
+    folder: str
+}
+
+/// A login's second factor, as known.
+@derive(Eq) pub struct SecondFactor { method: str, detail: str }
+
+/// One earlier password of a login.
+@derive(Eq) pub struct PastPassword {
+    password: str
+    /// Unix seconds when it stopped being the login's password.
+    replaced_at: u64
+}
+
+// ---------------------------------------------------------------- reading
+
+/// An entry from its JSON, or `.None` where `serde_json::from_str` fails.
+///
+/// The document is read with lone surrogates let through and no limit on
+/// depth, because serde passes over the value of a member it does not know
+/// without looking at either. Where a text is used, `text` and `members`
+/// refuse a lone surrogate, as serde does there.
+pub fn Entry.parse(json: [u8]) -> Option<Entry> {
+    let how = std.json.ParseOptions { max_depth: 1000000000, surrogates: .Replace }
+    let doc = try { std.json.Doc.parse_bytes_with(json, how)? } catch { std.json.Bad { .. } => return .None }
+    Entry.from_json(doc.root())
+}
+
+const ENTRY: [str; 25] = [
+    "id", "host", "username", "password", "notes", "quick", "created_at", "updated_at", "deleted",
+    "file", "totp", "passkey", "edit_of", "password_history", "item", "login_url", "retired_at",
+    "second_factor", "keeps_password", "changes", "note_line", "label", "alt_hosts", "agent_change",
+    "stamps",
+]
+
+pub fn Entry.from_json(n: std.json.DocNode) -> Option<Entry> {
+    let m = members(n, ENTRY)?
+    .Some(Entry {
+        id: text(m[0]?)?,
+        host: text(m[1]?)?,
+        username: text(m[2]?)?,
+        password: text(m[3]?)?,
+        notes: text(m[4]?)?,
+        quick: m[5]?.as_bool()?,
+        created_at: number_or_0(m[6])?,
+        updated_at: m[7]?.as_u64()?,
+        deleted: flag_or_false(m[8])?,
+        file: match given(m[9]) { .Some(v) => .Some(FileRef.from_json(v)?), .None => .None },
+        totp: match given(m[10]) { .Some(v) => .Some(Totp.from_json(v)?), .None => .None },
+        passkey: match given(m[11]) { .Some(v) => .Some(Passkey.from_json(v)?), .None => .None },
+        edit_of: match given(m[12]) { .Some(v) => .Some(text(v)?), .None => .None },
+        password_history: match m[13] { .Some(v) => history(v)?, .None => [] },
+        item: match given(m[14]) { .Some(v) => .Some(Item.from_json(v)?), .None => .None },
+        login_url: match given(m[15]) { .Some(v) => .Some(text(v)?), .None => .None },
+        retired_at: number_or_0(m[16])?,
+        second_factor: match given(m[17]) { .Some(v) => .Some(SecondFactor.from_json(v)?), .None => .None },
+        keeps_password: flag_or_false(m[18])?,
+        changes: texts_or_none(m[19])?,
+        note_line: text_or_empty(m[20])?,
+        label: text_or_empty(m[21])?,
+        alt_hosts: texts_or_none(m[22])?,
+        agent_change: flag_or_false(m[23])?,
+        stamps: match m[24] { .Some(v) => stamps(v)?, .None => std.BTreeMap.new() },
+    })
+}
+
+const FILE_REF: [str; 7] = ["label", "name", "mime", "size", "blob", "key", "folder"]
+
+pub fn FileRef.from_json(n: std.json.DocNode) -> Option<FileRef> {
+    let m = members(n, FILE_REF)?
+    .Some(FileRef {
+        label: text(m[0]?)?,
+        name: text(m[1]?)?,
+        mime: text(m[2]?)?,
+        size: m[3]?.as_u64()?,
+        blob: text(m[4]?)?,
+        key: text(m[5]?)?,
+        folder: text_or_empty(m[6])?,
+    })
+}
+
+const TOTP: [str; 9] =
+    ["secret", "issuer", "account", "digits", "period", "algorithm", "piece", "alone", "fixed"]
+
+pub fn Totp.from_json(n: std.json.DocNode) -> Option<Totp> {
+    let m = members(n, TOTP)?
+    .Some(Totp {
+        secret: text(m[0]?)?,
+        issuer: text(m[1]?)?,
+        account: text(m[2]?)?,
+        digits: at_most(m[3]?.as_u64()?, 255)?.to_u8(),
+        period: at_most(m[4]?.as_u64()?, 4294967295)?.to_u32(),
+        algorithm: match m[5] { .Some(v) => Algorithm.from_json(v)?, .None => .Sha1 },
+        piece: at_most(number_or_0(m[6])?, 255)?.to_u8(),
+        alone: flag_or_false(m[7])?,
+        fixed: flag_or_false(m[8])?,
+    })
+}
+
+/// A variant's name, or serde's other form of one: `{"Sha1":null}`.
+pub fn Algorithm.from_json(n: std.json.DocNode) -> Option<Algorithm> {
+    let name = if n.is_object() {
+        if n.len() != 1 { return .None }
+        let it = n.fields()
+        let f = it.next(n)?
+        if !f.value.is_null() { return .None }
+        f.key_str()
+    } else {
+        text(n)?
+    }
+    if name == "Sha1" {
+        .Some(.Sha1)
+    } else if name == "Sha256" {
+        .Some(.Sha256)
+    } else if name == "Sha512" {
+        .Some(.Sha512)
+    } else {
+        .None
+    }
+}
+
+const PASSKEY: [str; 7] =
+    ["rp_id", "credential_id", "user_handle", "user_name", "user_display_name", "private_key", "created_at"]
+
+pub fn Passkey.from_json(n: std.json.DocNode) -> Option<Passkey> {
+    let m = members(n, PASSKEY)?
+    .Some(Passkey {
+        rp_id: text(m[0]?)?,
+        credential_id: hex(m[1]?)?,
+        user_handle: hex(m[2]?)?,
+        user_name: text(m[3]?)?,
+        user_display_name: text_or_empty(m[4])?,
+        private_key: hex(m[5]?)?,
+        created_at: number_or_0(m[6])?,
+    })
+}
+
+const ITEM: [str; 4] = ["kind", "title", "fields", "folder"]
+
+pub fn Item.from_json(n: std.json.DocNode) -> Option<Item> {
+    let m = members(n, ITEM)?
+    .Some(Item {
+        kind: text(m[0]?)?,
+        title: text_or_empty(m[1])?,
+        fields: match m[2] { .Some(v) => item_fields(v)?, .None => std.BTreeMap.new() },
+        folder: text_or_empty(m[3])?,
+    })
+}
+
+const SECOND_FACTOR: [str; 2] = ["method", "detail"]
+
+pub fn SecondFactor.from_json(n: std.json.DocNode) -> Option<SecondFactor> {
+    let m = members(n, SECOND_FACTOR)?
+    .Some(SecondFactor { method: text(m[0]?)?, detail: text_or_empty(m[1])? })
+}
+
+const PAST_PASSWORD: [str; 2] = ["password", "replaced_at"]
+
+pub fn PastPassword.from_json(n: std.json.DocNode) -> Option<PastPassword> {
+    let m = members(n, PAST_PASSWORD)?
+    .Some(PastPassword { password: text(m[0]?)?, replaced_at: m[1]?.as_u64()? })
+}
+
+fn history(n: std.json.DocNode) -> Option<Vec<PastPassword>> {
+    if !n.is_array() { return .None }
+    let out: Vec<PastPassword> = Vec.with_capacity(n.len())
+    let it = n.elems()
+    while it.next(n) is .Some(v) { out.push(PastPassword.from_json(v)?) }
+    .Some(out)
+}
+
+/// A map's members in the order of its keys, the last of two with one key.
+fn stamps(n: std.json.DocNode) -> Option<std.BTreeMap<str, u64>> {
+    if !n.is_object() || !keys_ok(n) { return .None }
+    let out: std.BTreeMap<str, u64> = std.BTreeMap.new()
+    let it = n.fields()
+    while it.next(n) is .Some(f) { out.insert(f.key_str(), f.value.as_u64()?) }
+    .Some(out)
+}
+
+fn item_fields(n: std.json.DocNode) -> Option<std.BTreeMap<str, str>> {
+    if !n.is_object() || !keys_ok(n) { return .None }
+    let out: std.BTreeMap<str, str> = std.BTreeMap.new()
+    let it = n.fields()
+    while it.next(n) is .Some(f) { out.insert(f.key_str(), text(f.value)?) }
+    .Some(out)
+}
+
+/// A struct's members, each at the place of its name in `names`. serde
+/// takes an object (a member it knows given twice is an error, one it does
+/// not know is passed over) or an array of the values in order (the last
+/// may be left out, more is an error).
+fn members(n: std.json.DocNode, names: [str]) -> Option<Vec<Option<std.json.DocNode>>> from { n } {
+    let out: Vec<Option<std.json.DocNode>> = Vec.with_capacity(names.len())
+    for _ in 0..names.len() { out.push(.None) }
+    if n.is_array() {
+        if n.len() > names.len() { return .None }
+        let at: u64 = 0
+        let it = n.elems()
+        while it.next(n) is .Some(v) {
+            out[at] = .Some(v)
+            at = at + 1
+        }
+        return .Some(out)
+    }
+    if !n.is_object() || !keys_ok(n) { return .None }
+    // Members mostly come in the order they are written in.
+    let next: u64 = 0
+    let it = n.fields()
+    while it.next(n) is .Some(f) {
+        for i in 0..names.len() {
+            let at = (next + i) % names.len()
+            if f.key_eq(names[at]) {
+                if out[at].is_some() { return .None }
+                out[at] = .Some(f.value)
+                next = at + 1
+                break
+            }
+        }
+    }
+    .Some(out)
+}
+
+/// No key of the object has a lone surrogate. The document was read with
+/// each made U+FFFD, so only an object with that in a key is looked at.
+fn keys_ok(n: std.json.DocNode) -> bool {
+    let suspect = false
+    let it = n.fields()
+    while it.next(n) is .Some(f) {
+        let k = f.key()
+        if std.bytes.find(k, 0, k.len(), b"\xEF\xBF\xBD") < k.len() { suspect = true }
+    }
+    if !suspect { return true }
+    let raw = n.raw_bytes()
+    let at: u64 = 1
+    let again = n.fields()
+    while again.next(n) is .Some(f) {
+        // The key, after the brace or the comma before it.
+        while raw[at] != '"' { at = at + 1 }
+        let .Some(key) = std.json.scan_string_span(raw, at, .Reject) else { return false }
+        at = key.end
+        while is_space(raw[at]) || raw[at] == ':' { at = at + 1 }
+        at = at + f.value.raw_bytes().len()
+    }
+    true
+}
+
+fn is_space(b: u8) -> bool { b == ' ' || b == '\n' || b == '\r' || b == '\t' }
+
+fn text(n: std.json.DocNode) -> Option<str> {
+    if !n.is_str() { return .None }
+    let _ = std.json.scan_string_span(n.raw_bytes(), 0, .Reject)?
+    n.as_str()
+}
+
+fn text_or_empty(o: Option<std.json.DocNode>) -> Option<str> {
+    match o { .Some(n) => text(n), .None => .Some("") }
+}
+
+fn texts_or_none(o: Option<std.json.DocNode>) -> Option<Vec<str>> {
+    let .Some(n) = o else { return .Some([]) }
+    if !n.is_array() { return .None }
+    let out: Vec<str> = Vec.with_capacity(n.len())
+    let it = n.elems()
+    while it.next(n) is .Some(v) { out.push(text(v)?) }
+    .Some(out)
+}
+
+fn number_or_0(o: Option<std.json.DocNode>) -> Option<u64> {
+    match o { .Some(n) => n.as_u64(), .None => .Some(0) }
+}
+
+fn at_most(n: u64, max: u64) -> Option<u64> { if n <= max { .Some(n) } else { .None } }
+
+fn flag_or_false(o: Option<std.json.DocNode>) -> Option<bool> {
+    match o { .Some(n) => n.as_bool(), .None => .Some(false) }
+}
+
+/// An optional member: `null` is none.
+fn given(o: Option<std.json.DocNode>) -> Option<std.json.DocNode> from { o } {
+    match o { .Some(n) => if n.is_null() { .None } else { .Some(n) }, .None => .None }
+}
+
+/// Bytes written as hex digits, of either case.
+fn hex(n: std.json.DocNode) -> Option<Vec<u8>> {
+    let s = text(n)?
+    try { .Some(std.enc.hex_decode_vec(s)?) } catch { std.Malformed { .. } => .None }
+}
+
+// ---------------------------------------------------------------- writing
+
+/// The entry's JSON, as `serde_json::to_string`.
+pub fn Entry.to_json(e: Entry) -> str {
+    let out = std.bytes.Bytes.new()
+    e.write_json(mut out)
+    out.to_str() ?? ""
+}
+
+pub fn Entry.write_json(e: Entry, mut out: std.bytes.Bytes) {
+    out.push_str("{\"id\":")
+    std.json.push_str(mut out, e.id)
+    put_text(mut out, ",\"host\":", e.host)
+    put_text(mut out, ",\"username\":", e.username)
+    put_text(mut out, ",\"password\":", e.password)
+    put_text(mut out, ",\"notes\":", e.notes)
+    put_flag(mut out, ",\"quick\":", e.quick)
+    put_number(mut out, ",\"created_at\":", e.created_at)
+    put_number(mut out, ",\"updated_at\":", e.updated_at)
+    put_flag(mut out, ",\"deleted\":", e.deleted)
+    if e.file is .Some(f) {
+        out.push_str(",\"file\":")
+        f.write_json(mut out)
+    }
+    if e.totp is .Some(t) {
+        out.push_str(",\"totp\":")
+        t.write_json(mut out)
+    }
+    if e.passkey is .Some(p) {
+        out.push_str(",\"passkey\":")
+        p.write_json(mut out)
+    }
+    if e.edit_of is .Some(s) { put_text(mut out, ",\"edit_of\":", s) }
+    if !e.password_history.is_empty() {
+        out.push_str(",\"password_history\":[")
+        for i in 0..e.password_history.len() {
+            if i > 0 { out.push_byte(',') }
+            put_text(mut out, "{\"password\":", e.password_history[i].password)
+            put_number(mut out, ",\"replaced_at\":", e.password_history[i].replaced_at)
+            out.push_byte('}')
+        }
+        out.push_byte(']')
+    }
+    if e.item is .Some(i) {
+        out.push_str(",\"item\":")
+        i.write_json(mut out)
+    }
+    if e.login_url is .Some(s) { put_text(mut out, ",\"login_url\":", s) }
+    if e.retired_at != 0 { put_number(mut out, ",\"retired_at\":", e.retired_at) }
+    if e.second_factor is .Some(s) {
+        put_text(mut out, ",\"second_factor\":{\"method\":", s.method)
+        if !s.detail.is_empty() { put_text(mut out, ",\"detail\":", s.detail) }
+        out.push_byte('}')
+    }
+    if e.keeps_password { out.push_str(",\"keeps_password\":true") }
+    if !e.changes.is_empty() { put_texts(mut out, ",\"changes\":", e.changes) }
+    if !e.note_line.is_empty() { put_text(mut out, ",\"note_line\":", e.note_line) }
+    if !e.label.is_empty() { put_text(mut out, ",\"label\":", e.label) }
+    if !e.alt_hosts.is_empty() { put_texts(mut out, ",\"alt_hosts\":", e.alt_hosts) }
+    if e.agent_change { out.push_str(",\"agent_change\":true") }
+    if !e.stamps.is_empty() {
+        out.push_str(",\"stamps\":")
+        let first = true
+        e.stamps.for_each { k, v =>
+            out.push_byte(if first { '{' } else { ',' })
+            first = false
+            std.json.push_str(mut out, k)
+            out.push_byte(':')
+            out.push_u64(v)
+        }
+        out.push_byte('}')
+    }
+    out.push_byte('}')
+}
+
+pub fn FileRef.write_json(f: FileRef, mut out: std.bytes.Bytes) {
+    put_text(mut out, "{\"label\":", f.label)
+    put_text(mut out, ",\"name\":", f.name)
+    put_text(mut out, ",\"mime\":", f.mime)
+    put_number(mut out, ",\"size\":", f.size)
+    put_text(mut out, ",\"blob\":", f.blob)
+    put_text(mut out, ",\"key\":", f.key)
+    if !f.folder.is_empty() { put_text(mut out, ",\"folder\":", f.folder) }
+    out.push_byte('}')
+}
+
+pub fn Totp.write_json(t: Totp, mut out: std.bytes.Bytes) {
+    put_text(mut out, "{\"secret\":", t.secret)
+    put_text(mut out, ",\"issuer\":", t.issuer)
+    put_text(mut out, ",\"account\":", t.account)
+    put_number(mut out, ",\"digits\":", t.digits.to_u64())
+    put_number(mut out, ",\"period\":", t.period.to_u64())
+    out.push_str(match t.algorithm {
+        .Sha1 => ",\"algorithm\":\"Sha1\"",
+        .Sha256 => ",\"algorithm\":\"Sha256\"",
+        .Sha512 => ",\"algorithm\":\"Sha512\"",
+    })
+    if t.piece != 0 { put_number(mut out, ",\"piece\":", t.piece.to_u64()) }
+    if t.alone { out.push_str(",\"alone\":true") }
+    if t.fixed { out.push_str(",\"fixed\":true") }
+    out.push_byte('}')
+}
+
+pub fn Passkey.write_json(p: Passkey, mut out: std.bytes.Bytes) {
+    put_text(mut out, "{\"rp_id\":", p.rp_id)
+    put_hex(mut out, ",\"credential_id\":", p.credential_id)
+    put_hex(mut out, ",\"user_handle\":", p.user_handle)
+    put_text(mut out, ",\"user_name\":", p.user_name)
+    if !p.user_display_name.is_empty() { put_text(mut out, ",\"user_display_name\":", p.user_display_name) }
+    put_hex(mut out, ",\"private_key\":", p.private_key)
+    put_number(mut out, ",\"created_at\":", p.created_at)
+    out.push_byte('}')
+}
+
+pub fn Item.write_json(i: Item, mut out: std.bytes.Bytes) {
+    put_text(mut out, "{\"kind\":", i.kind)
+    if !i.title.is_empty() { put_text(mut out, ",\"title\":", i.title) }
+    if !i.fields.is_empty() {
+        out.push_str(",\"fields\":")
+        let first = true
+        i.fields.for_each { k, v =>
+            out.push_byte(if first { '{' } else { ',' })
+            first = false
+            std.json.push_str(mut out, k)
+            out.push_byte(':')
+            std.json.push_str(mut out, v)
+        }
+        out.push_byte('}')
+    }
+    if !i.folder.is_empty() { put_text(mut out, ",\"folder\":", i.folder) }
+    out.push_byte('}')
+}
+
+// Each writes `lead` (the member's name and what comes before it), then the value.
+
+fn put_text(mut out: std.bytes.Bytes, lead: str, s: str) {
+    out.push_str(lead)
+    std.json.push_str(mut out, s)
+}
+
+fn put_number(mut out: std.bytes.Bytes, lead: str, n: u64) {
+    out.push_str(lead)
+    out.push_u64(n)
+}
+
+fn put_flag(mut out: std.bytes.Bytes, lead: str, b: bool) {
+    out.push_str(lead)
+    out.push_str(if b { "true" } else { "false" })
+}
+
+fn put_texts(mut out: std.bytes.Bytes, lead: str, list: [str]) {
+    out.push_str(lead)
+    for i in 0..list.len() {
+        out.push_byte(if i == 0 { '[' } else { ',' })
+        std.json.push_str(mut out, list[i])
+    }
+    out.push_byte(']')
+}
+
+fn put_hex(mut out: std.bytes.Bytes, lead: str, b: [u8]) {
+    out.push_str(lead)
+    out.push_byte('"')
+    out.push_str(std.enc.hex_str(b))
+    out.push_byte('"')
+}

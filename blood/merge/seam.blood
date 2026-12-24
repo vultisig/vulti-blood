@@ -1,0 +1,109 @@
+// The seam (../../seam/merge.h): the operations of `merge` as C functions,
+// entries in and out as the JSON Vulti stores them in. The glue between
+// the port (merge.blood) and whatever calls it; the Rust side's twin is
+// harness-merge/src/seam_c.rs.
+namespace merge.seam
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+
+/// An entry read and written back.
+@export("vb_merge_entry")
+pub fn vb_merge_entry(entry: [u8], mut out: [u8]) -> i32 {
+    let .Some(e) = merge.entry.Entry.parse(entry) else { return NONE }
+    put(e.to_json(), mut out)
+}
+
+/// merge.stamp.
+@export("vb_merge_stamp")
+pub fn vb_merge_stamp(entry: [u8], field: [u8], mut out: [u8]) -> i32 {
+    let .Some(e) = merge.entry.Entry.parse(entry) else { return NONE }
+    let .Some(f) = text(field) else { return NONE }
+    let b = std.bytes.Bytes.new()
+    b.push_u64_le(merge.stamp(e, f))
+    put(b, mut out)
+}
+
+/// merge.compact.
+@export("vb_merge_compact")
+pub fn vb_merge_compact(entry: [u8], mut out: [u8]) -> i32 {
+    let .Some(e) = merge.entry.Entry.parse(entry) else { return NONE }
+    put(merge.compact(move e).to_json(), mut out)
+}
+
+/// merge.stamped. `previous` empty is none.
+@export("vb_merge_stamped")
+pub fn vb_merge_stamped(entry: [u8], previous: [u8], mut out: [u8]) -> i32 {
+    let .Some(e) = merge.entry.Entry.parse(entry) else { return NONE }
+    let p: Option<merge.entry.Entry> = .None
+    if previous.len() > 0 {
+        p = merge.entry.Entry.parse(previous)
+        if p.is_none() { return NONE }
+    }
+    put(merge.stamped(e, p).to_json(), mut out)
+}
+
+/// merge.merge_versions. The first of `versions` is the newest.
+@export("vb_merge_versions")
+pub fn vb_merge_versions(versions: [u8], mut out: [u8]) -> i32 {
+    let .Some(list) = entries(versions) else { return NONE }
+    if list.len() == 0 { return NONE }
+    let b = std.bytes.Bytes.new()
+    match merge.merge_versions(list[0], list.view_of()[1..]) {
+        .Some(e) => {
+            b.push_byte(1)
+            e.write_json(mut b)
+        },
+        .None => { b.push_byte(0) },
+    }
+    put(b, mut out)
+}
+
+/// merge.combine.
+@export("vb_merge_combine")
+pub fn vb_merge_combine(logins: [u8], domains: [u8], mut out: [u8]) -> i32 {
+    let .Some(list) = entries(logins) else { return NONE }
+    let .Some(known) = names(domains) else { return NONE }
+    if list.len() == 0 { return NONE }
+    let e = try { merge.combine(list, known)? } catch { merge.quick.UnknownDomain { .. } => return NONE }
+    put(e.to_json(), mut out)
+}
+
+fn text(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+/// A framed list of entries' JSON.
+fn entries(src: [u8]) -> Option<Vec<merge.entry.Entry>> {
+    let r = std.bytes.Reader.new(src)
+    let n = r.u32_le()?
+    let out: Vec<merge.entry.Entry> = []
+    for _ in 0..n {
+        let len = r.u32_le()?
+        out.push(merge.entry.Entry.parse(r.take(len.to_u64())?)?)
+    }
+    if r.remaining() > 0 { return .None }
+    .Some(out)
+}
+
+/// A framed list of names and their registrable domains.
+fn names(src: [u8]) -> Option<Vec<merge.quick.Domain>> {
+    let r = std.bytes.Reader.new(src)
+    let n = r.u32_le()?
+    let out: Vec<merge.quick.Domain> = []
+    for _ in 0..n {
+        let len = r.u32_le()?
+        let name = text(r.take(len.to_u64())?)?
+        let len2 = r.u32_le()?
+        out.push(merge.quick.Domain { name, domain: text(r.take(len2.to_u64())?)? })
+    }
+    if r.remaining() > 0 { return .None }
+    .Some(out)
+}
+
+/// A result into the caller's buffer: its length, or why not.
+fn put(r: [u8], mut out: [u8]) -> i32 {
+    // A length the i32 result cannot carry has no buffer large enough.
+    if r.len() > out.len() || r.len() > 2147483647 { return TOO_SMALL }
+    std.slice.copy_bytes(mut out, r).to_i32()
+}

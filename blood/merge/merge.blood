@@ -1,0 +1,280 @@
+// Field-by-field merge of an entry's versions (SPEC.md 6.34).
+//
+// A port of vulti-core's merge.rs (see ../../PORTING.md for the pin), kept
+// in its order and its words so the two can be read side by side.
+//
+// Two devices that edit one login before they sync each write a whole
+// version of it. Newest-wins on the whole entry kept one and lost the
+// other's edit: the notes from one device, the password from the other.
+// Each version now says when each of its fields last changed
+// (`Entry.stamps`), and `UnlockedVault::reconcile` merges the
+// versions of an entry field by field, the newer change of each winning.
+// A password that loses goes into the login's history, so none is lost.
+//
+// A version from a build without stamps counts every field as changed at
+// its `updated_at`: against it the merge is the old newest-wins.
+namespace merge
+
+/// The fields that merge on their own, by the names `Entry.stamps` uses.
+/// The password's history goes with the password; the dates, the id and
+/// the deletion marker are the entry's own.
+pub const FIELDS: [str; 14] = [
+    "host",
+    "username",
+    "password",
+    "notes",
+    "quick",
+    "totp",
+    "passkey",
+    "item",
+    "file",
+    "login_url",
+    "retired_at",
+    "second_factor",
+    "label",
+    "alt_hosts",
+]
+
+fn same(a: merge.entry.Entry, b: merge.entry.Entry, field: str) -> bool {
+    match field {
+        "host" => a.host == b.host,
+        "username" => a.username == b.username,
+        "password" => a.password == b.password,
+        "notes" => a.notes == b.notes,
+        "quick" => a.quick == b.quick,
+        "totp" => a.totp == b.totp,
+        "passkey" => a.passkey == b.passkey,
+        "item" => a.item == b.item,
+        "file" => a.file == b.file,
+        "login_url" => a.login_url == b.login_url,
+        "retired_at" => a.retired_at == b.retired_at,
+        "second_factor" => a.second_factor == b.second_factor,
+        "label" => a.label == b.label,
+        "alt_hosts" => a.alt_hosts == b.alt_hosts,
+        _ => true,
+    }
+}
+
+fn take(mut to: merge.entry.Entry, from: merge.entry.Entry, field: str) {
+    match field {
+        "host" => { to.host = from.host.clone() },
+        "username" => { to.username = from.username.clone() },
+        "password" => { to.password = from.password.clone() },
+        "notes" => { to.notes = from.notes.clone() },
+        "quick" => { to.quick = from.quick },
+        "totp" => { to.totp = from.totp.clone() },
+        "passkey" => { to.passkey = from.passkey.clone() },
+        "item" => { to.item = from.item.clone() },
+        "file" => { to.file = from.file.clone() },
+        "login_url" => { to.login_url = from.login_url.clone() },
+        "retired_at" => { to.retired_at = from.retired_at },
+        "second_factor" => { to.second_factor = from.second_factor.clone() },
+        "label" => { to.label = from.label.clone() },
+        "alt_hosts" => { to.alt_hosts = from.alt_hosts.clone() },
+        _ => {},
+    }
+}
+
+/// When `field` of version `e` last changed: as its stamp says, else at
+/// the version's own `updated_at`. A version from an older build has no
+/// stamps, so every field changed then; a new entry, or a field changed by
+/// the version itself, needs none (records stay small: an import of 1,500
+/// logins carries no stamps at all).
+pub fn stamp(e: merge.entry.Entry, field: str) -> u64 {
+    e.stamps.get_cloned(field) ?? e.updated_at
+}
+
+/// `e` with only the stamps that say something: older than its
+/// `updated_at`. Every version is sealed so.
+pub fn compact(move e: merge.entry.Entry) -> merge.entry.Entry {
+    let at = e.updated_at
+    let kept: std.BTreeMap<str, u64> = std.BTreeMap.new()
+    e.stamps.for_each { f, s => if s < at { kept.insert(f.clone(), s) } }
+    e.stamps = kept
+    e
+}
+
+/// `entry` as it is sealed: each field that differs from `previous` (the
+/// version it was made from) changed at its `updated_at`, the rest when
+/// `previous` says. A new entry changed everything at once; a deletion
+/// marker keeps no stamps (it beats what is older, whole).
+pub fn stamped(entry: merge.entry.Entry, previous: Option<merge.entry.Entry>) -> merge.entry.Entry {
+    let out = entry.clone()
+    out.stamps.clear()
+    // An activity record is one device's own, written by it alone, and
+    // padded to one length: it needs no stamps, and must not grow by them.
+    if entry.deleted || merge.activity.is_record(entry.id) {
+        return out
+    }
+    for f in FIELDS {
+        let at = entry.updated_at
+        if previous is .Some(p) {
+            if !p.deleted && same(entry, p, f) { at = std.num.min(stamp(p, f), entry.updated_at) }
+        }
+        out.stamps.insert(f.clone(), at)
+    }
+    out
+}
+
+/// A total order on versions, the same on every device, for a field whose
+/// stamps tie: the newer version, then its content.
+fn tiebreak(e: merge.entry.Entry) -> (u64, str) {
+    (e.updated_at, e.to_json())
+}
+
+/// The version that changed `field` last: Rust's `max_by`, which of two
+/// equal keeps the later in the list.
+fn newest_change(versions: [view merge.entry.Entry], field: str) -> view merge.entry.Entry from { versions } {
+    let best: view merge.entry.Entry = versions[0]
+    for i in 1..versions.len() {
+        let v: view merge.entry.Entry = versions[i]
+        let order = match stamp(best, field).cmp(stamp(v, field)) {
+            .Equal => {
+                let (a, b) = (tiebreak(best), tiebreak(v))
+                match a.0.cmp(b.0) { .Equal => std.text.cmp(a.1, b.1), other => other }
+            },
+            other => other,
+        }
+        if order != .Greater { best = v }
+    }
+    best
+}
+
+/// The passwords `versions` held that `merged` does not, newest first, in
+/// its history: none is lost to a merge.
+fn merged_history(merged: merge.entry.Entry, versions: [view merge.entry.Entry]) -> Vec<merge.entry.PastPassword> {
+    let all: Vec<merge.entry.PastPassword> = []
+    for v in versions {
+        for p in v.password_history { all.push(p.clone()) }
+        if !v.password.is_empty() && v.password != merged.password {
+            all.push(merge.entry.PastPassword {
+                password: v.password.clone(),
+                replaced_at: stamp(merged, "password"),
+            })
+        }
+    }
+    all.sort_by { (a: merge.entry.PastPassword, b: merge.entry.PastPassword) -> std.Ordering =>
+        match b.replaced_at.cmp(a.replaced_at) {
+            .Equal => std.text.cmp(a.password, b.password),
+            other => other,
+        }
+    }
+    let seen: std.BTreeMap<str, bool> = std.BTreeMap.new()
+    all.retain { p =>
+        if p.password.is_empty() || p.password == merged.password || seen.contains(p.password) {
+            false
+        } else {
+            seen.insert(p.password.clone(), true)
+            true
+        }
+    }
+    all.truncate(merge.entry.PASSWORD_HISTORY)
+    if merged.file.is_some() { all.clear() }
+    all
+}
+
+/// The merge of `newest` (the version that wins by date) with the other
+/// versions of the entry, field by field: `.None` when every field of
+/// `newest` already is the newest change of it. A deleted `newest` wins whole; deleted others are older than
+/// it and lose. Every device merging the same versions gets the same
+/// entry, whatever order they arrived in.
+pub fn merge_versions(newest: merge.entry.Entry, others: [merge.entry.Entry]) -> Option<merge.entry.Entry> {
+    if newest.deleted {
+        return .None
+    }
+    let versions: Vec<view merge.entry.Entry> = [newest]
+    for o in others {
+        if !o.deleted && o.id == newest.id {
+            let v: view merge.entry.Entry = o
+            versions.push(move v)
+        }
+    }
+    if versions.len() < 2 {
+        return .None
+    }
+    let merged = newest.clone()
+    let stamps: std.BTreeMap<str, u64> = std.BTreeMap.new()
+    for f in FIELDS {
+        let best = newest_change(versions, f)
+        take(mut merged, best, f)
+        stamps.insert(f.clone(), stamp(best, f))
+    }
+    merged.stamps = stamps
+    merged.created_at = 0
+    for v in versions {
+        if v.created_at != 0 && (merged.created_at == 0 || v.created_at < merged.created_at) {
+            merged.created_at = v.created_at
+        }
+    }
+    merged.password_history = merged_history(merged, versions)
+    // Written only when a field of `newest` is not the newest change of
+    // it: one version made from another (a later edit on the same device,
+    // a login taken in and then edited) is not merged again.
+    for f in FIELDS {
+        if !same(merged, newest, f) { return .Some(merged) }
+    }
+    .None
+}
+
+/// Notes `a` and `b` as one: both kept, unless one already holds the other.
+fn both_notes(a: str, b: str) -> str {
+    if a.contains(b) {
+        a.clone()
+    } else if b.contains(a) {
+        b.clone()
+    } else {
+        "$a\n\n$b"
+    }
+}
+
+/// One login from `logins`, entries for the same site, username and
+/// password added apart (the same file imported on two devices before they
+/// synced). The first (the oldest, the one kept) takes, field by field, the
+/// newest change of any; notes that differ are kept, both. Every device
+/// gets the same entry.
+///
+/// `domains`: what the public suffix list says of the names in the logins'
+/// sites (merge.quick); Rust asks the `psl` crate, which is not ported. It
+/// fails when one it needs is not there. Never called with no login (Rust
+/// panics; this traps).
+pub fn combine(logins: [merge.entry.Entry], domains: [merge.quick.Domain]) -> merge.entry.Entry
+    fails { merge.quick.UnknownDomain }
+{
+    let order: Vec<u64> = Vec.with_capacity(logins.len())
+    for i in 0..logins.len() { order.push(i) }
+    order.sort_by { (a: u64, b: u64) -> std.Ordering =>
+        match logins[a].created_at.cmp(logins[b].created_at) {
+            .Equal => std.text.cmp(logins[a].id, logins[b].id),
+            other => other,
+        }
+    }
+    let sorted: Vec<view merge.entry.Entry> = Vec.with_capacity(logins.len())
+    for i in order {
+        let e: view merge.entry.Entry = logins[i]
+        sorted.push(move e)
+    }
+    let keep: view merge.entry.Entry = sorted[0]
+    let merged = keep.to_owned()
+    let stamps: std.BTreeMap<str, u64> = std.BTreeMap.new()
+    for f in FIELDS {
+        let best = newest_change(sorted, f)
+        take(mut merged, best, f)
+        stamps.insert(f.clone(), stamp(best, f))
+    }
+    let notes = ""
+    for e in sorted {
+        if !e.notes.is_empty() {
+            notes = if notes.is_empty() { e.notes.clone() } else { both_notes(notes, e.notes) }
+        }
+    }
+    merged.notes = notes
+    let alt: Vec<str> = []
+    for e in sorted {
+        for h in e.alt_hosts { alt.push(h.clone()) }
+    }
+    merged.alt_hosts = merge.quick.clean_alt_hosts(merged.host, alt, domains)?
+    // The id and `created_at` are `keep`'s already.
+    merged.stamps = stamps
+    merged.password_history = merged_history(merged, sorted)
+    merged
+}

@@ -1,0 +1,15 @@
+Package {
+    name: "merge"
+    version: "0.1.0"
+    // The operations of ../../seam/merge.h, and nothing else of C.
+    ffi: Ffi {
+        symbols: [
+            "vb_merge_entry",
+            "vb_merge_stamp",
+            "vb_merge_compact",
+            "vb_merge_stamped",
+            "vb_merge_versions",
+            "vb_merge_combine",
+        ]
+    }
+}

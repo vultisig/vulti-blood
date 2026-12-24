@@ -1,0 +1,37 @@
+// Tests of the sites a combined login keeps: the parts of quick.rs's
+// `host_normalisation` (tests/quick.rs) that need no public suffix list,
+// and the addresses as Rust writes them.
+namespace merge.quick
+
+fn site(host: str) -> str {
+    let known: Vec<Domain> = [
+        Domain { name: "login.bank.co.uk", domain: "bank.co.uk" },
+        Domain { name: "localhost", domain: "localhost" },
+    ]
+    try { normalize_host(host, known)? } catch { BadHost { .. } => "bad", UnknownDomain { .. } => "unknown" }
+}
+
+test "names" {
+    assert site(" Login.BANK.co.uk. ") == "bank.co.uk"
+    assert site("\u{a0}localhost..\u{3000}") == "localhost"
+    assert site("other.org") == "unknown"
+    for h in ["", ".", "a..b", ".a", "bad host", "a_b.com", "münchen.de", "a.b:443", std.text.repeat("a", 254)] {
+        assert site(h) == "bad"
+    }
+}
+
+test "addresses" {
+    assert site("10.0.1.10") == "10.0.1.10"
+    assert site("[10.0.1.10]") == "10.0.1.10"
+    assert site("[::1]") == "::1"
+    assert site("::") == "::"
+    assert site("2001:DB8:0:0:1:0:0:1") == "2001:db8::1:0:0:1"
+    assert site("1:0:0:2:0:0:0:3") == "1:0:0:2::3"
+    assert site("1:0:3:4:5:6:7:8") == "1:0:3:4:5:6:7:8"
+    assert site("1:2:3:4:5:6:7::") == "1:2:3:4:5:6:7:0"
+    assert site("::ffff:1.2.3.4") == "::ffff:1.2.3.4"
+    assert site("1::2.3.4.5") == "1::203:405"
+    for h in ["::1%en0", ":::", "1:2:3:4:5:6:7:8:9", "12345::", "1.2.3.4::"] { assert site(h) == "bad" }
+    // Not an address, but a name by its letters.
+    assert site("256.1.1.1") == "unknown" && site("01.2.3.4") == "unknown"
+}
