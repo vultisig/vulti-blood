@@ -1,0 +1,38 @@
+// The generator of vulti-core's picture/mod.rs (see ../../README.md for
+// the pin).
+namespace picture
+
+/// A small deterministic generator for the picture's look (not for keys).
+/// Copy only because the checker asks it of a struct of plain values: pass
+/// it as `mut`, since a copy repeats the same numbers.
+@derive(Copy)
+pub struct Rng { state: u64 }
+
+pub fn Rng.new(seed: u64) -> Rng {
+    Rng { state: seed ^ 0x9E37_79B9_7F4A_7C15 }
+}
+
+@overflow(wrap)
+pub fn Rng.next(mut r: Rng) -> u64 {
+    r.state = r.state + 0x9E37_79B9_7F4A_7C15
+    let z = r.state
+    z = (z ^ (z >> 30)) * 0xBF58_476D_1CE4_E5B9
+    z = (z ^ (z >> 27)) * 0x94D0_49BB_1331_11EB
+    z ^ (z >> 31)
+}
+
+pub fn Rng.f(mut r: Rng) -> f32 {
+    (r.next() >> 40).to_f32() / (1u64 << 24).to_f32()
+}
+
+pub fn Rng.range(mut r: Rng, a: f32, b: f32) -> f32 {
+    a + (b - a) * r.f()
+}
+
+pub fn Rng.below(mut r: Rng, n: u64) -> u64 {
+    r.next() % n
+}
+
+pub fn Rng.chance(mut r: Rng, p: f32) -> bool {
+    r.f() < p
+}

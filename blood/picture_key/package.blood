@@ -1,0 +1,20 @@
+Package {
+    name: "picture_key"
+    version: "0.1.0"
+    ffi: Ffi {
+        symbols: [
+            // The C library's exp, cos and sin (base/libm.blood).
+            "expf", "cos", "sin",
+            // The same for the damages (gallery/libmf.blood).
+            "cosf", "sinf", "__sincosf_stret", "__sincos_stret", "logf", "powf", "hypotf",
+            // The functions of ../../seam/picture_key.h.
+            "vb_picture_key_embed", "vb_picture_key_read", "vb_picture_key_read_gray", "vb_picture_key_find",
+            "vb_picture_key_to_side", "vb_picture_key_format", "vb_picture_key_key_of", "vb_picture_key_layout",
+            "vb_picture_key_tile", "vb_picture_key_constants", "vb_picture_key_lattices", "vb_picture_key_autocorr",
+            "vb_picture_key_orient", "vb_picture_key_grow", "vb_picture_key_soft", "vb_picture_key_decode",
+            "vb_picture_key_fold", "vb_picture_key_locate", "vb_picture_key_equalize", "vb_picture_key_homog",
+            "vb_picture_key_range", "vb_picture_key_math", "vb_picture_key_hide",
+            "vb_picture_key_embed_checked",
+        ]
+    }
+}

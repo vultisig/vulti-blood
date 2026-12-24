@@ -1,0 +1,146 @@
+namespace picture.hidden
+
+/// A made-up key. Tests never print one.
+fn made_up(seed: u64) -> [u8; 16] {
+    let rng = picture.Rng.new(seed)
+    let k: [u8; 16] = [0; 16]
+    for i in 0..16 { k[i] = (rng.next() & 255).to_u8() }
+    k
+}
+
+/// A stand-in photo: a gradient, a few soft shapes and some fine texture.
+fn photo(w: u64, h: u64, seed: u64) -> Vec<u8> {
+    let rng = picture.Rng.new(seed)
+    let blobs: Vec<[f32; 4]> = []
+    for _ in 0..12 {
+        let x = rng.f() * w.to_f32()
+        let y = rng.f() * h.to_f32()
+        blobs.push([x, y, 20.0 + rng.f() * w.to_f32() / 4.0, rng.f() - 0.5])
+    }
+    let out: Vec<u8> = Vec.with_capacity(4 * w * h)
+    for y in 0..h {
+        for x in 0..w {
+            let v = 0.3 + 0.4 * y.to_f32() / h.to_f32()
+            for b in blobs {
+                let dx = x.to_f32() - b[0]
+                let dy = y.to_f32() - b[1]
+                v = v + b[3] * 0.5 * (1.0 - std.f32.min((dx * dx + dy * dy).sqrt() / b[2], 1.0))
+            }
+            v = std.f32.clamp(v + 0.05 * (rng.f() - 0.5), 0.0, 1.0)
+            out.push((v * 230.0).to_u8())
+            out.push((v * 255.0).to_u8())
+            out.push((v * 200.0 + 30.0).to_u8())
+            out.push(255)
+        }
+    }
+    out
+}
+
+const SMALL: Params = Params { cells: 32, cell_px: 4.0, pilot: 0.3 }
+
+fn reads(r: Option<picture.read.Reading>, k: [u8; 16]) -> bool {
+    if r is .Some(x) { std.slice.eq(x.key, k) } else { false }
+}
+
+test "the message holds the key and its check" {
+    for seed in 0..50u64 {
+        let k = made_up(seed)
+        let bits = message_bits(k)
+        assert bits.len() == MSG_BITS
+        assert if key_of(bits) is .Some(x) { std.slice.eq(x, k) } else { false }
+        bits[seed * 3] = bits[seed * 3] ^ 1
+        assert key_of(bits).is_none()
+    }
+}
+
+// FIPS 180-2's example "abc", and a mask against its own definition.
+test "the hash is SHA-256" {
+    let d = std.crypto.sha256(b"abc")
+    assert std.bytes.load_u64_be(d, 0) == 0xba78_16bf_8f01_cfea
+    assert std.bytes.load_u64_be(d, 24) == 0xb410_ff61_f200_15ad
+    let h = std.crypto.Sha256.new()
+    h.update(b"a")
+    h.update(b"bc")
+    assert std.slice.eq(h.finish(), d)
+}
+
+test "every coded bit is in the tile, evenly" {
+    let l = Layout.new(32)
+    let seen: Vec<u32> = std.Vec.filled(CODED, 0)
+    for b in l.bit { seen[b.to_u64()] = seen[b.to_u64()] + 1 }
+    for n in seen { assert n == 2 || n == 3 }
+    assert scramble_mask(0).len() == CODED
+}
+
+test "reads back clean, cropped, shrunk and turned" {
+    provide { std.tasks.PoolTasks, picture.Libm } {
+        let k = made_up(2)
+        let marked = picture.embed.embed(photo(480, 400, 4), 480, 400, k, SMALL, picture.embed.BOOST[2])
+        assert reads(picture.read.read(marked, 480, 400, SMALL), k)
+        let g = picture.image.Gray.from_rgba(marked, 480, 400)
+        let small = g.crop(37, 21, 420, 370).resize(357, 315)
+        assert reads(picture.read.read_gray(small, SMALL), k)
+        let t = picture.image.Gray.new(400, 480, 0.0)
+        for y in 0..400 { for x in 0..480 { t.px[x * 400 + y] = g.get(x, y) } }
+        assert reads(picture.read.read_gray(t, SMALL), k)
+    }
+}
+
+test "every scramble reads back" {
+    provide { std.tasks.PoolTasks, picture.Libm } {
+        for s in 0..SCRAMBLES {
+            let k = made_up(70 + s)
+            let out = picture.embed.embed_scrambled(photo(400, 360, s), 400, 360, k, SMALL, picture.embed.BOOST[1], s)
+            assert reads(picture.read.read(out, 400, 360, SMALL), k)
+        }
+    }
+}
+
+test "a plain photo reads nothing, and the wrong sizes are refused" {
+    provide { std.tasks.PoolTasks, picture.Libm } {
+        assert picture.read.read(photo(400, 400, 6), 400, 400, SMALL).is_none()
+        assert find(photo(300, 200, 6), 300, 200).is_none()
+        assert find(photo(300, 200, 6), 300, 201).is_none()
+        assert find(photo(15, 200, 6), 15, 200).is_none()
+        assert hide_with(photo(15, 200, 6), 15, 200, made_up(1), 1, { _, g => g.clone() }).is_none()
+    }
+}
+
+test "hide tries each strength, then the strong ones with each scramble" {
+    provide { std.tasks.PoolTasks, picture.Libm } {
+        // Too thin to read at all: every try is made, one damage each.
+        let tries: u64 = 0
+        let last: u64 = 0
+        let none = hide_with(photo(256, 16, 1), 256, 16, made_up(1), 3) { i, g =>
+            last = last + i
+            tries = tries + 1
+            g.clone()
+        }
+        assert none.is_none()
+        assert tries == 6 + 3 * 3
+        assert last == 2 * tries // the last damage first
+        // The eighth try is step 6 with scramble 1.
+        tries = 0
+        let k = made_up(9)
+        let out = hide_with(photo(512, 400, 2), 512, 400, k, 1) { _, g =>
+            tries = tries + 1
+            if tries < 8 { picture.image.Gray.new(20, 20, 0.5) } else { g.clone() }
+        }
+        let .Some(x) = out else { assert false; return }
+        assert x.step == 6 && x.width == 2048 && x.height == 1600 && tries == 8
+        assert if find(x.rgba, x.width, x.height) is .Some(f) { std.slice.eq(f, k) } else { false }
+    }
+}
+
+test "embed_checked stops at the first step that keeps the margin" {
+    provide { std.tasks.PoolTasks, picture.Libm } {
+        let k = made_up(5)
+        let calls: u64 = 0
+        let r = picture.embed.embed_checked_with(photo(400, 360, 3), 400, 360, k, SMALL, 1.0, 2) { i, g =>
+            calls = calls + 1
+            if calls <= 4 && i == 1 { picture.image.Gray.new(20, 20, 0.5) } else { g.clone() }
+        }
+        let .Some((_, step, worst)) = r else { assert false; return }
+        assert step == 2 && calls == 6 && worst >= 1.0
+    }
+}

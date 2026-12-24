@@ -1,0 +1,177 @@
+// Hiding the key in a picture, and the boost ladder that adds what a flat
+// picture lacks.
+//
+// A port of vulti-core's picture/hidden/embed.rs (see ../../README.md for
+// the pin), kept in its order and its words.
+namespace picture.embed
+
+/// How strongly the mark is drawn, in luminance (0..1).
+@derive(Copy)
+pub struct Strength {
+    /// The least amplitude anywhere (flat areas).
+    floor: f32
+    /// Extra amplitude per unit of local detail.
+    gain: f32
+    /// The most amplitude anywhere.
+    ceil: f32
+    /// Local-contrast boost (0: none): adds detail to flat pictures.
+    contrast: f32
+    /// A soft wash (watercolour paper), in luminance: makes a strong mark
+    /// on a flat picture read as texture. It is too coarse to disturb the
+    /// reader, which removes everything that slow.
+    mottle: f32
+}
+
+/// The boost ladder, weakest first: each step is more visible and more
+/// robust. Steps 3 and up read as a deliberate film-grain look; 6 and 7
+/// are the textured style for flat pictures (a sky, a gradient).
+pub const BOOST: [Strength; 8] = [
+    Strength { floor: 1.5 / 255.0, gain: 0.35, ceil: 6.0 / 255.0, contrast: 0.0, mottle: 0.0 },
+    Strength { floor: 2.5 / 255.0, gain: 0.45, ceil: 8.0 / 255.0, contrast: 0.0, mottle: 0.0 },
+    Strength { floor: 3.5 / 255.0, gain: 0.55, ceil: 10.0 / 255.0, contrast: 0.15, mottle: 0.0 },
+    Strength { floor: 5.0 / 255.0, gain: 0.6, ceil: 13.0 / 255.0, contrast: 0.3, mottle: 0.0 },
+    Strength { floor: 7.0 / 255.0, gain: 0.7, ceil: 16.0 / 255.0, contrast: 0.45, mottle: 0.0 },
+    Strength { floor: 10.0 / 255.0, gain: 0.8, ceil: 20.0 / 255.0, contrast: 0.6, mottle: 0.0 },
+    Strength { floor: 14.0 / 255.0, gain: 0.8, ceil: 22.0 / 255.0, contrast: 0.4, mottle: 0.05 },
+    Strength { floor: 20.0 / 255.0, gain: 0.8, ceil: 28.0 / 255.0, contrast: 0.5, mottle: 0.08 },
+]
+
+const W: [f32; 3] = [0.299, 0.587, 0.114]
+
+/// `rgb` with its luminance moved by `d`: equally on every channel, and
+/// where a channel is at its limit (a saturated sky, a deep shadow), on the
+/// channels that still have room, so the mark is not clipped away.
+fn shift_luma(c: [f32; 3], d: f32) -> [f32; 3] {
+    let out = c
+    let rem = d
+    for _ in 0..3 {
+        if rem.abs() < 1e-5 { break }
+        let up = rem > 0.0
+        let wsum: f32 = -0.0
+        for k in 0..3 { if is_free(out[k], up) { wsum = wsum + W[k] } }
+        if wsum < 1e-6 { break }
+        let step = rem / wsum
+        for k in 0..3 {
+            if is_free(out[k], up) {
+                let n = std.f32.clamp(out[k] + step, 0.0, 1.0)
+                rem = rem - W[k] * (n - out[k])
+                out[k] = n
+            }
+        }
+    }
+    out
+}
+
+@inline
+fn is_free(v: f32, up: bool) -> bool { if up { v < 1.0 } else { v > 0.0 } }
+
+/// The cell grid's value at pixel `(x, y)`: bilinear between cell centres,
+/// wrapping at the tile's edge.
+fn pattern(tile: [f32], n: u64, cell_px: f32, x: u64, y: u64) -> f32 {
+    let u = (x.to_f32() + 0.5) / cell_px - 0.5
+    let v = (y.to_f32() + 0.5) / cell_px - 0.5
+    let u0 = std.f32.floor(u)
+    let v0 = std.f32.floor(v)
+    let fu = u - u0
+    let fv = v - v0
+    let ni = n.to_i64()
+    let i0 = std.i64.rem_floor(u0.to_i64(), ni).to_u64()
+    let j0 = std.i64.rem_floor(v0.to_i64(), ni).to_u64()
+    let i1 = (i0 + 1) % n
+    let j1 = (j0 + 1) % n
+    let a = tile[j0 * n + i0] * (1.0 - fu) + tile[j0 * n + i1] * fu
+    let b = tile[j1 * n + i0] * (1.0 - fu) + tile[j1 * n + i1] * fu
+    a * (1.0 - fv) + b * fv
+}
+
+/// `rgba` (`w x h`) with `key` hidden in it.
+pub fn embed(rgba: [u8], w: u64, h: u64, key: [u8; 16], p: picture.hidden.Params, s: Strength) -> Vec<u8> needs { picture.Work } {
+    embed_scrambled(rgba, w, h, key, p, s, 0)
+}
+
+/// `embed` with the coded bits under scramble `scramble` (below
+/// `picture.hidden.SCRAMBLES`).
+pub fn embed_scrambled(
+    rgba: [u8],
+    w: u64,
+    h: u64,
+    key: [u8; 16],
+    p: picture.hidden.Params,
+    s: Strength,
+    scramble: u64,
+) -> Vec<u8> needs { picture.Work } {
+    let layout = picture.hidden.Layout.new(p.cells)
+    let tile = layout.tile(picture.hidden.coded_of(key, scramble), p.pilot)
+    let y = picture.image.Gray.from_rgba(rgba, w, h)
+    let base: Option<picture.image.Gray> = if s.contrast > 0.0 { .Some(y.blur(24.0)) } else { .None }
+    let mottle: Option<picture.image.Gray> = if s.mottle > 0.0 {
+        let a = picture.image.Gray.noise(w, h, 40.0, 11)
+        let b = picture.image.Gray.noise(w, h, 12.0, 12)
+        .Some(a.zip(b) { a, b => 0.8 * a + 0.4 * b })
+    } else {
+        .None
+    }
+    let detail = y.zip(y.blur(p.cell_px)) { a, b => a - b }
+    let sq = detail.map { v => v * v }
+    let act = sq.blur(1.5 * p.cell_px).map { v => v.sqrt() }
+    let margin = s.floor
+    let out = rgba.to_vec()
+    for yy in 0..h {
+        for xx in 0..w {
+            let i = yy * w + xx
+            let lc: f32 = if base is .Some(b) { s.contrast * (y.px[i] - b.px[i]) } else { 0.0 }
+            let a = std.f32.min(s.floor + s.gain * act.px[i], s.ceil)
+            let wash: f32 = if mottle is .Some(m) { s.mottle * m.px[i] } else { 0.0 }
+            let d = lc + wash + a * pattern(tile, p.cells, p.cell_px, xx, yy)
+            let rgb: [f32; 3] = [0.0; 3]
+            for c in 0..3 { rgb[c] = margin + (1.0 - 2.0 * margin) * rgba[4 * i + c].to_f32() / 255.0 }
+            let v = shift_luma(rgb, d)
+            for c in 0..3 { out[4 * i + c] = std.f32.round(v[c] * 255.0).to_u8() }
+        }
+    }
+    out
+}
+
+/// The weakest boost step whose picture reads after every damage with at
+/// least `margin` soft-bit SNR. The picture, the step, and the worst SNR
+/// seen; `.None` if even the strongest fails. The damages are the caller's,
+/// as for `picture.hidden.hide_with`.
+pub fn embed_checked_with(
+    rgba: [u8],
+    w: u64,
+    h: u64,
+    key: [u8; 16],
+    p: picture.hidden.Params,
+    margin: f32,
+    damages: u64,
+    damage: (u64, picture.image.Gray) -> picture.image.Gray,
+) -> Option<(Vec<u8>, u64, f32)> needs { picture.Work } {
+    for step in 0..BOOST.len() {
+        let out = embed(rgba, w, h, key, p, BOOST[step])
+        let g = picture.image.Gray.from_rgba(out, w, h)
+        let worst = std.f32.INFINITY
+        for i in 0..damages {
+            let snr: f32 = if picture.read.read_gray(damage(i, g), p) is .Some(r) {
+                if std.slice.eq(r.key, key) { r.snr } else { 0.0 }
+            } else {
+                0.0
+            }
+            worst = std.f32.min(worst, snr)
+        }
+        if worst >= margin { return .Some((move out, step, worst)) }
+    }
+    .None
+}
+
+/// [`embed_checked_with`] against every damage a key must survive.
+pub fn embed_checked(
+    rgba: [u8],
+    w: u64,
+    h: u64,
+    key: [u8; 16],
+    p: picture.hidden.Params,
+    margin: f32,
+) -> Option<(Vec<u8>, u64, f32)> needs { picture.Draw } {
+    let suite = picture.attack.suite()
+    embed_checked_with(rgba, w, h, key, p, margin, suite.len()) { i, g => suite[i].1.apply(g) }
+}

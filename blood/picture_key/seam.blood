@@ -1,0 +1,653 @@
+// The seam (../../seam/picture_key.h): each ported operation as a C
+// function. The glue between the port and whatever calls it; the Rust
+// side's twin is harness-picture_key/src/seam_c.rs.
+//
+// Every export provides the task pool and the C library itself: a library
+// has no `main` to do it.
+namespace picture.key_seam
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+const MAX_SIDE: u64 = 16384
+const MAX_AREA: u64 = 1 << 26
+
+fn u32_at(b: [u8], at: u64) -> u32 { std.bytes.load_u32_le(b, at) }
+fn u64_at(b: [u8], at: u64) -> u64 { std.bytes.load_u64_le(b, at) }
+fn i64_at(b: [u8], at: u64) -> i64 { u64_at(b, at).to_i64() }
+fn f32_at(b: [u8], at: u64) -> f32 { std.f32.from_bits(u32_at(b, at)) }
+fn f64_at(b: [u8], at: u64) -> f64 { std.f64.from_bits(u64_at(b, at)) }
+fn put_f32(mut out: Vec<u8>, x: f32) { out.push_u32_le(x.to_bits()) }
+fn put_f64(mut out: Vec<u8>, x: f64) { out.push_u64_le(x.to_bits()) }
+fn put_i64(mut out: Vec<u8>, x: i64) { out.push_u64_le(x.to_u64()) }
+fn put_v(mut out: Vec<u8>, v: picture.read.V) {
+    put_f32(mut out, v.x)
+    put_f32(mut out, v.y)
+}
+fn put_floats(mut out: Vec<u8>, xs: [f32]) { for x in xs { put_f32(mut out, x) } }
+
+/// The result, if it fits.
+fn give(r: [u8], mut out: [u8]) -> i32 {
+    if out.len() < r.len() { return TOO_SMALL }
+    let _ = std.slice.copy_bytes(mut out, r)
+    r.len().to_i32()
+}
+
+/// `give`, then wiped: for a result that holds the key.
+fn give_secret(mut r: Vec<u8>, mut out: [u8]) -> i32 {
+    let n = give(r, mut out)
+    r.zeroize()
+    n
+}
+
+fn scalar(bits: u64) -> Option<f32> {
+    if bits >> 32 == 0 { .Some(std.f32.from_bits(bits.to_u32())) } else { .None }
+}
+
+fn size_ok(w: u64, h: u64) -> bool { w <= MAX_SIDE && h <= MAX_SIDE && w * h <= MAX_AREA }
+fn within(x: f32, most: f32) -> bool { x.abs() <= most }
+
+/// Whether `n` f32 from `at` are all finite and at most `most` in size.
+fn all_within(b: [u8], most: f32) -> bool {
+    for i in 0..b.len() / 4 { if !within(f32_at(b, 4 * i), most) { return false } }
+    true
+}
+
+fn floats(b: [u8]) -> Vec<f32> {
+    let n = b.len() / 4
+    let out: Vec<f32> = std.Vec.filled(n, 0.0)
+    for i in 0..n { out[i] = f32_at(b, 4 * i) }
+    out
+}
+
+fn image(b: [u8], long: u64) -> Option<picture.image.Gray> {
+    if b.len() < 8 { return .None }
+    let w = u32_at(b, 0).to_u64()
+    let h = u32_at(b, 4).to_u64()
+    if w < 2 || h < 2 || !size_ok(w, h) || w > long || h > long || b.len() != 8 + 4 * w * h { return .None }
+    if !all_within(b[8..], 16.0) { return .None }
+    .Some(picture.image.Gray { w, h, px: floats(b[8..]) })
+}
+
+fn key(b: [u8]) -> Option<[u8; 16]> {
+    if b.len() != 16 { return .None }
+    let k: [u8; 16] = [0; 16]
+    let _ = std.slice.copy_bytes(mut k, b)
+    .Some(k)
+}
+
+fn cells_ok(n: u64) -> bool { n >= 8 && n <= 128 && n & (n - 1) == 0 }
+
+fn params(b: [u8]) -> Option<picture.hidden.Params> {
+    if b.len() != 12 { return .None }
+    let cells = u32_at(b, 0).to_u64()
+    let cell_px = f32_at(b, 4)
+    let pilot = f32_at(b, 8)
+    if !cells_ok(cells) || !(cell_px >= 1.0 && cell_px <= 64.0) || !(pilot >= 0.0 && pilot <= 1.0) { return .None }
+    .Some(picture.hidden.Params { cells, cell_px, pilot })
+}
+
+/// Whether a resize inside `read` would meet a side under 2.
+fn too_thin(w: u64, h: u64) -> bool {
+    let long = std.num.max(w, h)
+    let short = std.num.min(w, h)
+    if long > 1024 && short < 2 { return true }
+    long > 2048 && picture.hidden.scaled(short, 2048.0 / long.to_f32()) < 2
+}
+
+fn put_reading(mut out: Vec<u8>, r: picture.read.Reading) {
+    out.push_bytes(r.key)
+    put_f32(mut out, r.snr)
+    put_f32(mut out, r.cell_px)
+}
+
+fn reading(r: Option<picture.read.Reading>) -> Vec<u8> {
+    let out: Vec<u8> = Vec.with_capacity(28)
+    if r is .Some(x) {
+        out.push_u32_le(1)
+        put_reading(mut out, x)
+    } else {
+        out.push_u32_le(0)
+    }
+    out
+}
+
+fn found_key(k: Option<[u8; 16]>) -> Vec<u8> {
+    let out: Vec<u8> = Vec.with_capacity(20)
+    if k is .Some(x) {
+        out.push_u32_le(1)
+        out.push_bytes(x)
+    } else {
+        out.push_u32_le(0)
+    }
+    out
+}
+
+@export("vb_picture_key_embed")
+pub fn vb_picture_key_embed(
+    rgba: [u8], w: u64, h: u64, key_: [u8], params_: [u8], strength: [u8], scramble: u64, mut out: [u8],
+) -> i32 {
+    let .Some(k) = key(key_) else { return NONE }
+    let .Some(p) = params(params_) else { return NONE }
+    if !size_ok(w, h) || w * h == 0 || rgba.len() != 4 * w * h { return NONE }
+    if strength.len() != 20 || !all_within(strength, 4.0) || scramble >= picture.hidden.SCRAMBLES { return NONE }
+    if out.len() < rgba.len() { return TOO_SMALL }
+    let s = picture.embed.Strength {
+        floor: f32_at(strength, 0),
+        gain: f32_at(strength, 4),
+        ceil: f32_at(strength, 8),
+        contrast: f32_at(strength, 12),
+        mottle: f32_at(strength, 16),
+    }
+    let r = provide { std.tasks.PoolTasks, picture.Libm } {
+        picture.embed.embed_scrambled(rgba, w, h, k, p, s, scramble)
+    }
+    give(r, mut out)
+}
+
+@export("vb_picture_key_read")
+pub fn vb_picture_key_read(rgba: [u8], w: u64, h: u64, params_: [u8], mut out: [u8]) -> i32 {
+    let .Some(p) = params(params_) else { return NONE }
+    if !size_ok(w, h) || w * h == 0 || rgba.len() != 4 * w * h || too_thin(w, h) { return NONE }
+    let r = provide { std.tasks.PoolTasks, picture.Libm } { reading(picture.read.read(rgba, w, h, p)) }
+    give_secret(mut r, mut out)
+}
+
+@export("vb_picture_key_read_gray")
+pub fn vb_picture_key_read_gray(img: [u8], params_: [u8], mut out: [u8]) -> i32 {
+    let .Some(p) = params(params_) else { return NONE }
+    let .Some(g) = image(img, MAX_SIDE) else { return NONE }
+    if too_thin(g.w, g.h) { return NONE }
+    let r = provide { std.tasks.PoolTasks, picture.Libm } { reading(picture.read.read_gray(g, p)) }
+    give_secret(mut r, mut out)
+}
+
+@export("vb_picture_key_find")
+pub fn vb_picture_key_find(rgba: [u8], w: u64, h: u64, mut out: [u8]) -> i32 {
+    if !size_ok(w, h) || too_thin(w, h) { return NONE }
+    let r = provide { std.tasks.PoolTasks, picture.Libm } { found_key(picture.hidden.find(rgba, w, h)) }
+    give_secret(mut r, mut out)
+}
+
+@export("vb_picture_key_to_side")
+pub fn vb_picture_key_to_side(rgba: [u8], w: u64, h: u64, mut out: [u8]) -> i32 {
+    if !size_ok(w, h) || w < 2 || h < 2 || rgba.len() != 4 * w * h { return NONE }
+    let f = 2048.0 / std.num.max(w, h).to_f32()
+    if out.len() < 8 + 4 * picture.hidden.scaled(w, f) * picture.hidden.scaled(h, f) { return TOO_SMALL }
+    let (r, nw, nh) = provide { std.tasks.PoolTasks, picture.Libm } { picture.hidden.to_side(rgba, w, h) }
+    std.bytes.store_u32_le_slice(mut out, 0, nw.to_u32())
+    std.bytes.store_u32_le_slice(mut out, 4, nh.to_u32())
+    let n = r.len()
+    let _ = std.slice.copy_bytes(mut out[8..], r)
+    (8 + n).to_i32()
+}
+
+@export("vb_picture_key_format")
+pub fn vb_picture_key_format(key_: [u8], scramble: u64, mut out: [u8]) -> i32 {
+    let .Some(k) = key(key_) else { return NONE }
+    if scramble >= picture.hidden.SCRAMBLES { return NONE }
+    let r = picture.hidden.message_bits(k)
+    r.push_bytes(picture.hidden.coded_of(k, scramble))
+    give_secret(mut r, mut out)
+}
+
+@export("vb_picture_key_key_of")
+pub fn vb_picture_key_key_of(bits: [u8], mut out: [u8]) -> i32 {
+    if bits.len() != 160 { return NONE }
+    for b in bits { if b > 1 { return NONE } }
+    let r = found_key(picture.hidden.key_of(bits))
+    give_secret(mut r, mut out)
+}
+
+@export("vb_picture_key_layout")
+pub fn vb_picture_key_layout(cells: u64, mut out: [u8]) -> i32 {
+    if !cells_ok(cells) { return NONE }
+    if out.len() < 10 * cells * cells { return TOO_SMALL }
+    let l = picture.hidden.Layout.new(cells)
+    let r: Vec<u8> = Vec.with_capacity(10 * cells * cells)
+    put_floats(mut r, l.sign)
+    for b in l.bit { r.push_u16_le(b) }
+    put_floats(mut r, l.pilot)
+    give(r, mut out)
+}
+
+@export("vb_picture_key_tile")
+pub fn vb_picture_key_tile(key_: [u8], scramble: u64, params_: [u8], mut out: [u8]) -> i32 {
+    let .Some(k) = key(key_) else { return NONE }
+    let .Some(p) = params(params_) else { return NONE }
+    if scramble >= picture.hidden.SCRAMBLES { return NONE }
+    if out.len() < 4 * p.cells * p.cells { return TOO_SMALL }
+    let r: Vec<u8> = Vec.with_capacity(4 * p.cells * p.cells)
+    put_floats(mut r, picture.hidden.Layout.new(p.cells).tile(picture.hidden.coded_of(k, scramble), p.pilot))
+    give_secret(mut r, mut out)
+}
+
+@export("vb_picture_key_constants")
+pub fn vb_picture_key_constants(mut out: [u8]) -> i32 {
+    let r: Vec<u8> = Vec.new()
+    r.push_u32_le(picture.hidden.KEY.to_u32())
+    r.push_u32_le(picture.hidden.CODED.to_u32())
+    r.push_u32_le(picture.hidden.SCRAMBLES.to_u32())
+    r.push_u32_le(picture.hidden.SIDE.to_u32())
+    put_f32(mut r, picture.hidden.MARGIN)
+    let p = picture.hidden.DEFAULT
+    r.push_u32_le(p.cells.to_u32())
+    put_f32(mut r, p.cell_px)
+    put_f32(mut r, p.pilot)
+    for s in picture.embed.BOOST {
+        put_f32(mut r, s.floor)
+        put_f32(mut r, s.gain)
+        put_f32(mut r, s.ceil)
+        put_f32(mut r, s.contrast)
+        put_f32(mut r, s.mottle)
+    }
+    give(r, mut out)
+}
+
+@export("vb_picture_key_autocorr")
+pub fn vb_picture_key_autocorr(img: [u8], cells: u64, mut out: [u8]) -> i32 {
+    let .Some(g) = image(img, 1024) else { return NONE }
+    if !cells_ok(cells) { return NONE }
+    let m = std.num.min(g.w, g.h) + 9
+    if out.len() < 1024 + 4 * m * m { return TOO_SMALL }
+    let r: Vec<u8> = Vec.new()
+    let lags = provide { std.tasks.PoolTasks, picture.Libm } { picture.read.autocorrelation(g, cells) }
+    if lags is .Some(a) {
+        r.push_u32_le(1)
+        put_f32(mut r, a.rmin)
+        put_f32(mut r, a.rmax)
+        put_f32(mut r, a.tau)
+        let peaks = picture.read.peaks_of(a)
+        r.push_u32_le(peaks.len().to_u32())
+        for p in peaks {
+            put_f32(mut r, p.v)
+            put_v(mut r, p.p)
+        }
+        r.push_u32_le(a.side.to_u32())
+        put_floats(mut r, a.hp)
+    } else {
+        r.push_u32_le(0)
+    }
+    give(r, mut out)
+}
+
+@export("vb_picture_key_lattices")
+pub fn vb_picture_key_lattices(img: [u8], cells: u64, mut out: [u8]) -> i32 {
+    let .Some(g) = image(img, 2048) else { return NONE }
+    if !cells_ok(cells) || too_thin(g.w, g.h) { return NONE }
+    let ls = provide { std.tasks.PoolTasks, picture.Libm } { picture.read.lattices(g, cells) }
+    let r: Vec<u8> = Vec.new()
+    r.push_u32_le(ls.len().to_u32())
+    for l in ls {
+        put_v(mut r, l.a)
+        put_v(mut r, l.b)
+    }
+    give(r, mut out)
+}
+
+fn v_at(b: [u8], at: u64) -> picture.read.V { picture.read.V { x: f32_at(b, at), y: f32_at(b, at + 4) } }
+
+@export("vb_picture_key_orient")
+pub fn vb_picture_key_orient(img: [u8], cells: u64, lattice: [u8], mut out: [u8]) -> i32 {
+    let .Some(g) = image(img, 2048) else { return NONE }
+    if !cells_ok(cells) || lattice.len() != 16 || !all_within(lattice, 1e6) { return NONE }
+    let lat = picture.read.Lattice { a: v_at(lattice, 0), b: v_at(lattice, 8) }
+    let cp = picture.read.cell_of(lat, cells)
+    if !(cp >= 1.0 && cp <= 64.0) { return NONE }
+    let ways = provide { std.tasks.PoolTasks, picture.Libm } {
+        picture.read.orientations(picture.read.residue(g, cp), picture.hidden.Layout.new(cells), lat)
+    }
+    let r: Vec<u8> = Vec.new()
+    put_f32(mut r, cp)
+    r.push_u32_le(ways.len().to_u32())
+    for w in ways {
+        put_f32(mut r, w.z)
+        put_v(mut r, w.u)
+        put_v(mut r, w.v)
+        put_v(mut r, w.d)
+    }
+    give(r, mut out)
+}
+
+/// What grow, soft and decode start from.
+struct Start {
+    res: picture.image.Gray
+    layout: picture.hidden.Layout
+    map: picture.read.Warp
+    r: picture.read.Range
+    cp: f32
+}
+
+fn affine(b: [u8]) -> Option<(picture.read.V, picture.read.V, picture.read.V)> {
+    if b.len() != 24 || !all_within(b[..8], 1e5) || !all_within(b[8..], 256.0) { return .None }
+    let u = v_at(b, 8)
+    let v = v_at(b, 16)
+    if !((u.x * v.y - u.y * v.x).abs() >= 0.25) { return .None }
+    .Some((v_at(b, 0), u, v))
+}
+
+fn start(img: [u8], cells: u64, at: [u8], cp: u64) -> Option<Start> needs { picture.Work } {
+    let g = image(img, 2048)?
+    let c = scalar(cp)?
+    let (o, u, v) = affine(at)?
+    if !cells_ok(cells) || !(c >= 1.0 && c <= 64.0) { return .None }
+    let r = picture.read.range_of(o, u, v, g.w, g.h, 2)
+    if (r.u1 - r.u0 + 1) * (r.v1 - r.v0 + 1) > 1 << 24 { return .None }
+    .Some(Start {
+        res: picture.read.residue(g, c),
+        layout: picture.hidden.Layout.new(cells),
+        map: picture.read.Warp.Affine { o, u, v },
+        r,
+        cp: c,
+    })
+}
+
+fn put_homog(mut r: Vec<u8>, h: picture.read.Homog) {
+    for x in h.h { put_f64(mut r, x) }
+    for x in [h.cu, h.cv, h.su, h.cx, h.cy, h.sx] { put_f64(mut r, x) }
+}
+
+@export("vb_picture_key_grow")
+pub fn vb_picture_key_grow(img: [u8], cells: u64, start_: [u8], cp: u64, t: u64, mut out: [u8]) -> i32 {
+    if t < 1 || t > 2 { return NONE }
+    let r: Vec<u8> = Vec.new()
+    let ok = provide { std.tasks.PoolTasks, picture.Libm } {
+        if start(img, cells, start_, cp) is .Some(s) {
+            if picture.read.grow(s.res, s.map, s.r, s.layout, s.cp, t.to_i64()) is .Some((m, w)) {
+                r.push_u32_le(1)
+                if m is .Homog(h) { put_homog(mut r, h) }
+                for x in [w.u0, w.v0, w.step, w.cols, w.rows] { put_i64(mut r, x) }
+                put_floats(mut r, w.w)
+            } else {
+                r.push_u32_le(0)
+            }
+            true
+        } else {
+            false
+        }
+    }
+    if ok { give(r, mut out) } else { NONE }
+}
+
+/// `f` on the map and the weights the arguments name: false if there is no
+/// such map.
+fn on_map(
+    s: Start,
+    t: u64,
+    weighted: u64,
+    f: (picture.read.Warp, Option<picture.read.Weights>) -> (),
+) -> bool needs { picture.Work } {
+    if t == 0 {
+        f(s.map, .None)
+        return true
+    }
+    let .Some((m, w)) = picture.read.grow(s.res, s.map, s.r, s.layout, s.cp, t.to_i64()) else { return false }
+    let trust: Option<picture.read.Weights> = if weighted == 1 { .Some(move w) } else { .None }
+    f(m, trust)
+    true
+}
+
+@export("vb_picture_key_soft")
+pub fn vb_picture_key_soft(img: [u8], cells: u64, start_: [u8], cp: u64, t: u64, weighted: u64, mut out: [u8]) -> i32 {
+    if t > 2 || weighted > 1 || (t == 0 && weighted == 1) { return NONE }
+    let r: Vec<u8> = Vec.new()
+    let ok = provide { std.tasks.PoolTasks, picture.Libm } {
+        if start(img, cells, start_, cp) is .Some(s) {
+            let any = on_map(s, t, weighted) { m, w =>
+                let b = picture.read.soft_bits(s.res, m, s.r, s.layout, w)
+                r.push_u32_le(1)
+                put_v(mut r, b.off)
+                put_floats(mut r, b.l)
+            }
+            if !any { r.push_u32_le(0) }
+            true
+        } else {
+            false
+        }
+    }
+    if ok { give_secret(mut r, mut out) } else { NONE }
+}
+
+@export("vb_picture_key_decode")
+pub fn vb_picture_key_decode(img: [u8], cells: u64, start_: [u8], cp: u64, t: u64, weighted: u64, mut out: [u8]) -> i32 {
+    if t > 2 || weighted > 1 || (t == 0 && weighted == 1) { return NONE }
+    let r: Vec<u8> = Vec.with_capacity(28)
+    let ok = provide { std.tasks.PoolTasks, picture.Libm } {
+        if start(img, cells, start_, cp) is .Some(s) {
+            let any = on_map(s, t, weighted) { m, w =>
+                if picture.read.decode(s.res, m, s.r, s.layout, s.cp, w) is .Some(k) {
+                    r.push_u32_le(2)
+                    put_reading(mut r, k)
+                } else {
+                    r.push_u32_le(1)
+                }
+            }
+            if !any { r.push_u32_le(0) }
+            true
+        } else {
+            false
+        }
+    }
+    if ok { give_secret(mut r, mut out) } else { NONE }
+}
+
+fn homog_at(b: [u8]) -> Option<picture.read.Homog> {
+    if b.len() != 112 { return .None }
+    let x: [f64; 14] = [0.0; 14]
+    for i in 0..14 {
+        x[i] = f64_at(b, 8 * i)
+        if !x[i].is_finite() { return .None }
+    }
+    if x[10] == 0.0 { return .None }
+    .Some(picture.read.Homog {
+        h: [x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]],
+        cu: x[8], cv: x[9], su: x[10], cx: x[11], cy: x[12], sx: x[13],
+    })
+}
+
+fn warp_at(b: [u8]) -> Option<picture.read.Warp> {
+    if b.len() == 112 { return .Some(.Homog(homog_at(b)?)) }
+    let (o, u, v) = affine(b)?
+    .Some(.Affine { o, u, v })
+}
+
+fn weights_at(b: [u8]) -> Option<picture.read.Weights> {
+    if b.len() < 40 { return .None }
+    let step = i64_at(b, 16)
+    let cols = i64_at(b, 24)
+    let rows = i64_at(b, 32)
+    if step < 1 || step > 1 << 20 || cols < 1 || cols > 1 << 10 || rows < 1 || rows > 1 << 10 { return .None }
+    if std.i64.unsigned_abs(i64_at(b, 0)) > 1 << 20 || std.i64.unsigned_abs(i64_at(b, 8)) > 1 << 20 { return .None }
+    if b.len() != 40 + 4 * (cols * rows).to_u64() || !all_within(b[40..], 1e6) { return .None }
+    .Some(picture.read.Weights { u0: i64_at(b, 0), v0: i64_at(b, 8), step, cols, rows, w: floats(b[40..]) })
+}
+
+fn range_at(b: [u8]) -> Option<picture.read.Range> {
+    if b.len() != 32 { return .None }
+    for i in 0..4 { if std.i64.unsigned_abs(i64_at(b, 8 * i)) > 1 << 20 { return .None } }
+    let r = picture.read.Range { u0: i64_at(b, 0), u1: i64_at(b, 8), v0: i64_at(b, 16), v1: i64_at(b, 24) }
+    if r.u1 < r.u0 || r.v1 < r.v0 || (r.u1 - r.u0 + 1) * (r.v1 - r.v0 + 1) > 1 << 20 { return .None }
+    .Some(r)
+}
+
+@export("vb_picture_key_fold")
+pub fn vb_picture_key_fold(
+    img: [u8], cells: u64, map: [u8], range: [u8], off: [u8], weights: [u8], mut out: [u8],
+) -> i32 {
+    let .Some(g) = image(img, 2048) else { return NONE }
+    let .Some(m) = warp_at(map) else { return NONE }
+    let .Some(r) = range_at(range) else { return NONE }
+    if !cells_ok(cells) || off.len() != 8 || !all_within(off, 64.0) { return NONE }
+    let w = weights_at(weights)
+    if w.is_none() && weights.len() != 0 { return NONE }
+    let d = v_at(off, 0)
+    for v in r.v0..=r.v1 {
+        for u in r.u0..=r.u1 {
+            let p = m.at(u.to_f32() + d.x, v.to_f32() + d.y)
+            if p.x >= 9223372036854775808.0 || p.y >= 9223372036854775808.0 { return NONE }
+        }
+    }
+    if out.len() < 4 * cells * cells { return TOO_SMALL }
+    let f: Vec<u8> = Vec.with_capacity(4 * cells * cells)
+    put_floats(mut f, picture.read.fold_at(g, m, r, cells, d, w))
+    give(f, mut out)
+}
+
+fn lists_ok(f: [u8], pilot: [u8], n: u64) -> bool {
+    cells_ok(n) && f.len() == 4 * n * n && pilot.len() == 4 * n * n && all_within(f, 1e6) && all_within(pilot, 1e6)
+}
+
+@export("vb_picture_key_locate")
+pub fn vb_picture_key_locate(f: [u8], pilot: [u8], cells: u64, window: u64, mut out: [u8]) -> i32 {
+    if !lists_ok(f, pilot, cells) || (window > 64 && window != 1 << 32) { return NONE }
+    let win: Option<i64> = if window <= 64 { .Some(window.to_i64()) } else { .None }
+    let at = provide { std.tasks.PoolTasks, picture.Libm } {
+        picture.read.locate(floats(f), floats(pilot), cells, win)
+    }
+    let r: Vec<u8> = Vec.new()
+    if at is .Some(x) {
+        r.push_u32_le(1)
+        put_v(mut r, x.d)
+        put_f32(mut r, x.z)
+    } else {
+        r.push_u32_le(0)
+    }
+    give(r, mut out)
+}
+
+@export("vb_picture_key_equalize")
+pub fn vb_picture_key_equalize(f: [u8], pilot: [u8], cells: u64, mut out: [u8]) -> i32 {
+    if !lists_ok(f, pilot, cells) { return NONE }
+    if out.len() < f.len() { return TOO_SMALL }
+    let r: Vec<u8> = Vec.with_capacity(f.len())
+    provide { std.tasks.PoolTasks, picture.Libm } {
+        put_floats(mut r, picture.read.equalize(floats(f), floats(pilot), cells))
+    }
+    give(r, mut out)
+}
+
+@export("vb_picture_key_homog")
+pub fn vb_picture_key_homog(points: [u8], tol: u64, probes: [u8], mut out: [u8]) -> i32 {
+    let n = points.len() / 20
+    let .Some(most) = scalar(tol) else { return NONE }
+    if n == 0 || n > 1 << 16 || points.len() != 20 * n || !all_within(points, 1e6) { return NONE }
+    if probes.len() % 8 != 0 || probes.len() > 1 << 16 || !all_within(probes, 1e6) { return NONE }
+    let pts: Vec<picture.read.Point> = Vec.with_capacity(n)
+    for i in 0..n {
+        pts.push(picture.read.Point {
+            p: v_at(points, 20 * i),
+            q: v_at(points, 20 * i + 8),
+            w: f32_at(points, 20 * i + 16),
+        })
+    }
+    let r: Vec<u8> = Vec.new()
+    if picture.read.Homog.fit(pts, most) is .Some(h) {
+        r.push_u32_le(1)
+        put_homog(mut r, h)
+        for i in 0..probes.len() / 8 { put_v(mut r, h.at(f32_at(probes, 8 * i), f32_at(probes, 8 * i + 4))) }
+    } else {
+        r.push_u32_le(0)
+    }
+    give(r, mut out)
+}
+
+@export("vb_picture_key_range")
+pub fn vb_picture_key_range(affine_: [u8], w: u64, h: u64, pad: u64, mut out: [u8]) -> i32 {
+    if affine_.len() != 24 || !all_within(affine_, 1e6) || !size_ok(w, h) || pad > 16 { return NONE }
+    let u = v_at(affine_, 8)
+    let v = v_at(affine_, 16)
+    if !((u.x * v.y - u.y * v.x).abs() >= 1e-6) { return NONE }
+    let q = picture.read.range_of(v_at(affine_, 0), u, v, w, h, pad.to_i64())
+    let r: Vec<u8> = Vec.new()
+    for x in [q.u0, q.u1, q.v0, q.v1] { put_i64(mut r, x) }
+    give(r, mut out)
+}
+
+fn bits32(x: f32) -> u64 { if x.is_nan() { 0x7fc0_0000 } else { x.to_bits().to_u64() } }
+fn bits64(x: f64) -> u64 { if x.is_nan() { 0x7ff8_0000_0000_0000 } else { x.to_bits() } }
+
+@export("vb_picture_key_math")
+pub fn vb_picture_key_math(f: u64, xs: [u8], mut out: [u8]) -> i32 {
+    let n = xs.len() / 8
+    if f > 16 || n == 0 || n > 1 << 22 || xs.len() != 8 * n || (f == 13 && n % 2 == 1) { return NONE }
+    let m = if f == 13 { n / 2 } else { n }
+    if out.len() < 8 * m { return TOO_SMALL }
+    provide { picture.Libm } {
+        for i in 0..m {
+            let q = if f == 13 { u64_at(xs, 16 * i) } else { u64_at(xs, 8 * i) }
+            let a = std.f32.from_bits((q & 0xffff_ffff).to_u32())
+            let b = std.f32.from_bits((q >> 32).to_u32())
+            let d = std.f64.from_bits(q)
+            let y: u64 = match f {
+                0 => bits32(std.f32.round(a)),
+                1 => bits32(std.f32.floor(a)),
+                2 => bits32(std.f32.ceil(a)),
+                3 => bits32(a.sqrt()),
+                4 => a.to_i64().to_u64(),
+                5 => a.to_u64(),
+                6 => a.to_u8().to_u64(),
+                7 => bits32(q.to_i64().to_f32()),
+                8 => bits32(d.to_f32()),
+                9 => bits64(d.sqrt()),
+                10 => bits32(std.f32.min(a, b)),
+                11 => bits32(std.f32.max(a, b)),
+                12 => match picture.read.total_cmp(a, b) { .Less => 0, .Equal => 1, .Greater => 2 },
+                13 => bits64(std.f64.max(d, std.f64.from_bits(u64_at(xs, 16 * i + 8)))),
+                14 => bits32(picture.Libm.expf(a)),
+                15 => bits64(picture.Libm.cos(d)),
+                _ => bits64(picture.Libm.sin(d)),
+            }
+            std.bytes.store_u64_le_slice(mut out, 8 * i, y)
+        }
+    }
+    (8 * m).to_i32()
+}
+
+/// Hiding as the app does it. The picture is not wiped: it is what gets
+/// saved.
+@export("vb_picture_key_hide")
+pub fn vb_picture_key_hide(rgba: [u8], w: u64, h: u64, key_: [u8], mut out: [u8]) -> i32 {
+    let .Some(k) = key(key_) else { return NONE }
+    if !size_ok(w, h) || rgba.len() != 4 * w * h { return NONE }
+    if w >= 16 && h >= 16 {
+        let f = 2048.0 / std.num.max(w, h).to_f32()
+        let (sw, sh) = (picture.hidden.scaled(w, f), picture.hidden.scaled(h, f))
+        if std.num.min(sw, sh) < 64 { return NONE }
+        if out.len() < 16 + 4 * sw * sh { return TOO_SMALL }
+    }
+    if out.len() < 4 { return TOO_SMALL }
+    let r = provide { std.tasks.PoolTasks, picture.Libm, picture.Libmf } { picture.hidden.hide(rgba, w, h, k) }
+    let .Some(x) = r else {
+        std.bytes.store_u32_le_slice(mut out, 0, 0)
+        return 4
+    }
+    std.bytes.store_u32_le_slice(mut out, 0, 1)
+    std.bytes.store_u32_le_slice(mut out, 4, x.step.to_u32())
+    std.bytes.store_u32_le_slice(mut out, 8, x.width.to_u32())
+    std.bytes.store_u32_le_slice(mut out, 12, x.height.to_u32())
+    let _ = std.slice.copy_bytes(mut out[16..], x.rgba)
+    (16 + x.rgba.len()).to_i32()
+}
+
+/// embed_checked: the first strength that keeps `margin` (the bits of an
+/// f32) through every damage.
+@export("vb_picture_key_embed_checked")
+pub fn vb_picture_key_embed_checked(
+    rgba: [u8], w: u64, h: u64, key_: [u8], params_: [u8], margin: u64, mut out: [u8],
+) -> i32 {
+    let .Some(k) = key(key_) else { return NONE }
+    let .Some(p) = params(params_) else { return NONE }
+    if margin > 0xffff_ffff || !size_ok(w, h) || w < 64 || h < 64 || rgba.len() != 4 * w * h { return NONE }
+    if out.len() < 12 + 4 * w * h { return TOO_SMALL }
+    let r = provide { std.tasks.PoolTasks, picture.Libm, picture.Libmf } {
+        picture.embed.embed_checked(rgba, w, h, k, p, std.f32.from_bits(margin.to_u32()))
+    }
+    let .Some((px, step, worst)) = r else {
+        std.bytes.store_u32_le_slice(mut out, 0, 0)
+        return 4
+    }
+    std.bytes.store_u32_le_slice(mut out, 0, 1)
+    std.bytes.store_u32_le_slice(mut out, 4, step.to_u32())
+    std.bytes.store_u32_le_slice(mut out, 8, worst.to_bits())
+    let _ = std.slice.copy_bytes(mut out[12..], px)
+    (12 + px.len()).to_i32()
+}

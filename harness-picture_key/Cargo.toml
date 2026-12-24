@@ -1,0 +1,17 @@
+[package]
+name = "vb-picture_key"
+version = "0.0.0"
+edition = "2021"
+publish = false
+build = "build.rs"
+
+[lib]
+# cdylib: the Rust reference behind the same C seam the Blood module
+# exports (seam/picture_key.h), so the two can be compared for size.
+crate-type = ["lib", "cdylib"]
+
+# No vulti-core here: what this module compares against is private in it,
+# so src/reference/ holds a copy of the files (PORTING.md, "The reference").
+[dependencies]
+vb-kit = { path = "../harness-kit" }
+sha2 = "0.10"

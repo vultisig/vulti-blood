@@ -1,0 +1,938 @@
+// Reading the hidden key from any image: the saved picture, a screenshot, a
+// shrunk copy, or a photo of a print.
+//
+// A port of vulti-core's picture/hidden/read.rs (see ../../README.md for the
+// pin), kept in its order and its words. Sums and products are written in
+// the Rust's order: another order rounds differently. Three functions of
+// the Rust are cut in two here, so that the seam can show what passes
+// between the halves: `find_lattice` (`autocorrelation`, `peaks_of`),
+// `try_lattice` (`orientations`) and `decode` (`soft_bits`). The Rust's
+// debug printing (`VULTI_DEBUG`) is left out.
+namespace picture.read
+
+/// Images are read at most this size (long side).
+const WORK: u64 = 2048
+/// The tile's repetition is first looked for at this size.
+const COARSE: u64 = 1024
+
+/// A key read from a picture.
+pub struct Reading {
+    key: [u8; 16]
+    /// Soft-bit SNR (mean / standard deviation of the coded bits' values
+    /// on the right side). Viterbi needs about 1.4; more is margin.
+    snr: f32
+    /// Cell size found, in pixels of the image as read (at most 2048).
+    cell_px: f32
+}
+
+pub fn read(rgba: [u8], w: u64, h: u64, p: picture.hidden.Params) -> Option<Reading> needs { picture.Work } {
+    read_gray(picture.image.Gray.from_rgba(rgba, w, h), p)
+}
+
+pub fn read_gray(g: picture.image.Gray, p: picture.hidden.Params) -> Option<Reading> needs { picture.Work } {
+    let long = std.num.max(g.w, g.h)
+    let y = if long > WORK {
+        let f = WORK.to_f32() / long.to_f32()
+        g.resize(picture.hidden.scaled(g.w, f), picture.hidden.scaled(g.h, f))
+    } else {
+        g.clone()
+    }
+    let layout = picture.hidden.Layout.new(p.cells)
+    for lat in lattices(y, p.cells) {
+        if try_lattice(y, layout, lat) is .Some(r) { return .Some(r) }
+    }
+    .None
+}
+
+/// A point or a vector, in pixels or in cells.
+@derive(Copy)
+pub struct V { x: f32, y: f32 }
+
+fn len(a: V) -> f32 { (a.x * a.x + a.y * a.y).sqrt() }
+
+/// The tile's two edge vectors, in image pixels.
+@derive(Copy)
+pub struct Lattice { a: V, b: V }
+
+pub fn reduce(p: V, q: V) -> Lattice {
+    let a = p
+    let b = q
+    for _ in 0..16 {
+        if len(b) < len(a) {
+            let t = a
+            a = b
+            b = t
+        }
+        let mu = std.f32.round((a.x * b.x + a.y * b.y) / (a.x * a.x + a.y * a.y))
+        if mu == 0.0 { break }
+        b = V { x: b.x - mu * a.x, y: b.y - mu * a.y }
+    }
+    Lattice { a, b }
+}
+
+/// Candidate lattices: from the whole image shrunk, then from a centre
+/// crop at full resolution (for small cells).
+pub fn lattices(y: picture.image.Gray, n: u64) -> Vec<Lattice> needs { picture.Work } {
+    let long = std.num.max(y.w, y.h)
+    if long <= COARSE { return find_lattice(y, n) }
+    let out: Vec<Lattice> = Vec.new()
+    let f = COARSE.to_f32() / long.to_f32()
+    let small = y.resize(picture.hidden.scaled(y.w, f), picture.hidden.scaled(y.h, f))
+    let fx = y.w.to_f32() / small.w.to_f32()
+    let fy = y.h.to_f32() / small.h.to_f32()
+    for l in find_lattice(small, n) {
+        out.push(Lattice {
+            a: V { x: l.a.x * fx, y: l.a.y * fy },
+            b: V { x: l.b.x * fx, y: l.b.y * fy },
+        })
+    }
+    let cw = std.num.min(y.w, COARSE)
+    let ch = std.num.min(y.h, COARSE)
+    for l in find_lattice(y.crop((y.w - cw) / 2, (y.h - ch) / 2, cw, ch), n) { out.push(l) }
+    out
+}
+
+/// The autocorrelation at lags up to `l` each way, slow changes removed,
+/// and the distances and the threshold its peaks are looked for within.
+pub struct Lags {
+    hp: Vec<f32>
+    side: u64
+    l: i64
+    rmin: f32
+    rmax: f32
+    tau: f32
+}
+
+@inline
+fn Lags.at(g: Lags, dx: i64, dy: i64) -> f32 {
+    if std.i64.abs(dx) >= g.l || std.i64.abs(dy) >= g.l { return std.f32.NEG_INFINITY }
+    g.hp[(dy + g.l).to_u64() * g.side + (dx + g.l).to_u64()]
+}
+
+fn dist(dx: i64, dy: i64) -> f32 { (dx * dx + dy * dy).to_f32().sqrt() }
+
+fn next_power_of_two(n: u64) -> u64 {
+    let p: u64 = 1
+    while p < n { p = p << 1 }
+    p
+}
+
+/// `.None`: the image is too small to hold the tile twice.
+pub fn autocorrelation(g: picture.image.Gray, n: u64) -> Option<Lags> needs { picture.Work } {
+    let rmin = std.f32.max(1.2 * n.to_f32(), 12.0)
+    let rmax = 0.45 * std.num.min(g.w, g.h).to_f32()
+    if rmax < rmin * 1.2 { return .None }
+    let l = std.f32.ceil(rmax).to_i64() + 3
+    let r = g.whiten(1.5, 0.0)
+    let mean = sum_of(r.px) / r.px.len().to_f32()
+    let pw = next_power_of_two(2 * g.w)
+    let ph = next_power_of_two(2 * g.h)
+    let a: Vec<picture.fft.C> = std.Vec.filled(pw * ph, picture.fft.C.new(0.0, 0.0))
+    for y in 0..g.h {
+        for x in 0..g.w { a[y * pw + x] = picture.fft.C.new(r.px[y * g.w + x] - mean, 0.0) }
+    }
+    // The rows below the picture are padding; only lags out to `l` are read.
+    picture.fft.fft2_part(mut a, pw, ph, false, { y => y < g.h }, { (_: u64) -> bool => true })
+    for v in mut a { v = picture.fft.C.new(v.norm2(), 0.0) }
+    let lu = l.to_u64()
+    picture.fft.fft2_part(mut a, pw, ph, true, { (_: u64) -> bool => true }, { x => x <= lu || x >= pw - lu })
+    let ac0 = std.f32.max(a[0].re, 1e-12)
+    let side = (2 * l + 1).to_u64()
+    let lag = picture.image.Gray.new(side, side, 0.0)
+    for dy in -l..=l {
+        for dx in -l..=l {
+            let i = std.i64.rem_floor(dy, ph.to_i64()).to_u64() * pw + std.i64.rem_floor(dx, pw.to_i64()).to_u64()
+            lag.px[(dy + l).to_u64() * side + (dx + l).to_u64()] = a[i].re / ac0
+        }
+    }
+    let hp = lag.blur(1.0).zip(lag.blur(8.0)) { a, b => a - b }
+    let out = Lags { hp: hp.px.clone(), side, l, rmin, rmax, tau: 0.0 }
+    let ring: Vec<f32> = Vec.new()
+    for dy in -l..=l {
+        for dx in -l..=l {
+            let d = dist(dx, dy)
+            if d >= rmin && d <= rmax { ring.push(out.at(dx, dy)) }
+        }
+    }
+    let rm = sum_of(ring) / ring.len().to_f32()
+    out.tau = rm + 4.0 * deviation(ring, rm)
+    .Some(move out)
+}
+
+/// A lag where the autocorrelation peaks, and how high.
+@derive(Copy)
+pub struct Peak { v: f32, p: V }
+
+/// The 16 highest peaks, highest first.
+pub fn peaks_of(g: Lags) -> Vec<Peak> {
+    let l = g.l
+    let peaks: Vec<Peak> = Vec.new()
+    for dy in 0..l {
+        for dx in -l + 2..l - 2 {
+            if dy == 0 && dx <= 0 { continue }
+            let d = dist(dx, dy)
+            if d < g.rmin || d > g.rmax { continue }
+            let v = g.at(dx, dy)
+            if v <= g.tau { continue }
+            if is_max(g, dx, dy, v) { peaks.push(Peak { v, p: V { x: dx.to_f32(), y: dy.to_f32() } }) }
+        }
+    }
+    peaks.sort_by { a, b => total_cmp(b.v, a.v) }
+    peaks.truncate(16)
+    peaks
+}
+
+fn is_max(g: Lags, dx: i64, dy: i64, v: f32) -> bool {
+    for j in -2i64..=2 {
+        for i in -2i64..=2 {
+            if (i != 0 || j != 0) && !(g.at(dx + i, dy + j) <= v) { return false }
+        }
+    }
+    true
+}
+
+/// How far the peaks stand out at the lattice's points.
+fn score_of(g: Lags, p: V, q: V) -> f32 {
+    let s: f32 = 0.0
+    for m in -5i32..=5 {
+        for k in -5i32..=5 {
+            if m == 0 && k == 0 { continue }
+            let z = V { x: m.to_f32() * p.x + k.to_f32() * q.x, y: m.to_f32() * p.y + k.to_f32() * q.y }
+            let d = len(z)
+            if d < 0.6 * g.rmin || d > g.rmax { continue }
+            s = s + (g.at(std.f32.round(z.x).to_i64(), std.f32.round(z.y).to_i64()) - g.tau)
+        }
+    }
+    s
+}
+
+@derive(Copy)
+struct Scored { score: f32, lat: Lattice }
+
+fn det_of(l: Lattice) -> f32 { (l.a.x * l.b.y - l.a.y * l.b.x).abs() }
+
+fn is_same(o: Lattice, c: Lattice) -> bool {
+    (det_of(o) - det_of(c)).abs() < 0.05 * det_of(o)
+        && (len(o.a) - len(c.a)).abs() < 2.0
+        && (len(o.b) - len(c.b)).abs() < 2.0
+}
+
+/// The tile's repetition in `g`'s autocorrelation: the best few lattices.
+fn find_lattice(g: picture.image.Gray, n: u64) -> Vec<Lattice> needs { picture.Work } {
+    let .Some(lags) = autocorrelation(g, n) else { return [] }
+    let peaks = peaks_of(lags)
+    let cands: Vec<Scored> = Vec.new()
+    for i in 0..peaks.len() {
+        for j in i + 1..peaks.len() {
+            let p = peaks[i].p
+            let q = peaks[j].p
+            let cross = (p.x * q.y - p.y * q.x).abs()
+            if cross < 0.25 * len(p) * len(q) { continue }
+            cands.push(Scored { score: score_of(lags, p, q), lat: reduce(p, q) })
+        }
+    }
+    cands.sort_by { a, b => total_cmp(b.score, a.score) }
+    let kept: Vec<Lattice> = Vec.new()
+    for c in cands {
+        let known = false
+        for o in kept { if is_same(o, c.lat) { known = true } }
+        if !known { kept.push(c.lat) }
+        if kept.len() == 3 { break }
+    }
+    let out: Vec<Lattice> = Vec.new()
+    for c in kept { out.push(refine_lattice(lags, c)) }
+    // A tilted photo smears one direction's repetition (keystone changes
+    // the period along it), so also try each strong peak with its square
+    // partner: the tile is square, and the patch-by-patch growth in
+    // `grow` takes up the perspective.
+    // Keystone spreads that peak into a run of peaks along one direction
+    // (156 to 188 px, say, for a 172 px tile), and the strongest is often
+    // not the true period: their weighted centre is, near enough.
+    if peaks.len() > 0 {
+        let v0 = peaks[0].v
+        let p0 = peaks[0].p
+        let sw: f32 = 0.0
+        let sx: f32 = 0.0
+        let sy: f32 = 0.0
+        for k in peaks {
+            let p = k.p
+            let r = len(p) / len(p0)
+            let along = (p.x * p0.y - p.y * p0.x).abs() < 0.1 * len(p) * len(p0)
+            if along && r >= 0.8 && r <= 1.25 && k.v > lags.tau {
+                let wt = k.v - lags.tau
+                sw = sw + wt
+                sx = sx + wt * p.x
+                sy = sy + wt * p.y
+            }
+        }
+        if sw > 0.0 && v0 > lags.tau { out.push(square(V { x: sx / sw, y: sy / sw })) }
+    }
+    for i in 0..std.num.min(peaks.len(), 2) { out.push(square(peaks[i].p)) }
+    out
+}
+
+fn square(p: V) -> Lattice { Lattice { a: p, b: V { x: -p.y, y: p.x } } }
+
+/// Where between `l`, `c` and `r` a parabola through them peaks.
+fn sub_cell(l: f32, c: f32, r: f32) -> f32 {
+    let d = l - 2.0 * c + r
+    if d < 0.0 { std.f32.clamp(0.5 * (l - r) / d, -0.5, 0.5) } else { 0.0 }
+}
+
+/// Least-squares lattice from the sub-pixel positions of its peaks.
+fn refine_lattice(g: Lags, c: Lattice) -> Lattice {
+    let smm: f64 = 0.0
+    let smk: f64 = 0.0
+    let skk: f64 = 0.0
+    let sxm: f64 = 0.0
+    let sxk: f64 = 0.0
+    let sym: f64 = 0.0
+    let syk: f64 = 0.0
+    let count: u64 = 0
+    for m in -6i32..=6 {
+        for k in -6i32..=6 {
+            if m == 0 && k == 0 { continue }
+            let z = V { x: m.to_f32() * c.a.x + k.to_f32() * c.b.x, y: m.to_f32() * c.a.y + k.to_f32() * c.b.y }
+            if len(z) < 0.6 * g.rmin || len(z) > g.rmax { continue }
+            let zx = std.f32.round(z.x).to_i64()
+            let zy = std.f32.round(z.y).to_i64()
+            let v = std.f32.NEG_INFINITY
+            let bx: i64 = 0
+            let by: i64 = 0
+            for j in -2i64..=2 {
+                for i in -2i64..=2 {
+                    let u = g.at(zx + i, zy + j)
+                    if u > v {
+                        v = u
+                        bx = zx + i
+                        by = zy + j
+                    }
+                }
+            }
+            if v <= g.tau { continue }
+            let px = bx.to_f32() + sub_cell(g.at(bx - 1, by), v, g.at(bx + 1, by))
+            let py = by.to_f32() + sub_cell(g.at(bx, by - 1), v, g.at(bx, by + 1))
+            let w = v.to_f64()
+            let mf = m.to_f64()
+            let kf = k.to_f64()
+            smm = smm + w * mf * mf
+            smk = smk + w * mf * kf
+            skk = skk + w * kf * kf
+            sxm = sxm + w * mf * px.to_f64()
+            sxk = sxk + w * kf * px.to_f64()
+            sym = sym + w * mf * py.to_f64()
+            syk = syk + w * kf * py.to_f64()
+            count = count + 1
+        }
+    }
+    let det = smm * skk - smk * smk
+    if count < 4 || det.abs() < 1e-9 { return c }
+    Lattice {
+        a: V { x: ((skk * sxm - smk * sxk) / det).to_f32(), y: ((skk * sym - smk * syk) / det).to_f32() },
+        b: V { x: ((smm * sxk - smk * sxm) / det).to_f32(), y: ((smm * syk - smk * sym) / det).to_f32() },
+    }
+}
+
+/// From the tile's cell coordinates to image pixels.
+pub enum Warp {
+    Affine { o: V, u: V, v: V },
+    Homog(Homog),
+}
+
+@inline
+pub fn Warp.at(m: Warp, u: f32, v: f32) -> V {
+    match m {
+        .Affine { o, u: a, v: b } => V { x: o.x + u * a.x + v * b.x, y: o.y + u * a.y + v * b.y },
+        .Homog(h) => h.at(u, v),
+    }
+}
+
+/// Integer cell range that covers the image.
+@derive(Copy)
+pub struct Range { u0: i64, u1: i64, v0: i64, v1: i64 }
+
+pub fn range_of(o: V, a: V, b: V, w: u64, h: u64, pad: i64) -> Range {
+    let det = a.x * b.y - a.y * b.x
+    let u0 = std.f32.MAX
+    let u1 = std.f32.MIN
+    let v0 = std.f32.MAX
+    let v1 = std.f32.MIN
+    let corners: [V; 4] = [
+        V { x: 0.0, y: 0.0 },
+        V { x: w.to_f32(), y: 0.0 },
+        V { x: 0.0, y: h.to_f32() },
+        V { x: w.to_f32(), y: h.to_f32() },
+    ]
+    for c in corners {
+        let dx = c.x - o.x
+        let dy = c.y - o.y
+        let u = (dx * b.y - dy * b.x) / det
+        let v = (a.x * dy - a.y * dx) / det
+        u0 = std.f32.min(u0, u)
+        u1 = std.f32.max(u1, u)
+        v0 = std.f32.min(v0, v)
+        v1 = std.f32.max(v1, v)
+    }
+    Range {
+        u0: std.f32.floor(u0).to_i64() - pad,
+        u1: std.f32.ceil(u1).to_i64() + pad,
+        v0: std.f32.floor(v0).to_i64() - pad,
+        v1: std.f32.ceil(v1).to_i64() + pad,
+    }
+}
+
+/// Every copy of the tile averaged into one `n x n` grid.
+fn fold(res: picture.image.Gray, m: Warp, r: Range, n: u64) -> Vec<f32> {
+    fold_at(res, m, r, n, V { x: 0.0, y: 0.0 }, .None)
+}
+
+/// `fold` with the map shifted by `off` cells.
+pub fn fold_at(res: picture.image.Gray, m: Warp, r: Range, n: u64, off: V, w: Option<Weights>) -> Vec<f32> {
+    let acc: Vec<f32> = std.Vec.filled(n * n, 0.0)
+    let cnt: Vec<f32> = std.Vec.filled(n * n, 0.0)
+    let ni = n.to_i64()
+    for v in r.v0..=r.v1 {
+        for u in r.u0..=r.u1 {
+            let p = m.at(u.to_f32() + off.x, v.to_f32() + off.y)
+            if res.sample(p.x, p.y) is .Some(val) {
+                let k = (std.i64.rem_floor(v, ni) * ni + std.i64.rem_floor(u, ni)).to_u64()
+                let wt: f32 = if w is .Some(trust) { trust.at(u, v) } else { 1.0 }
+                acc[k] = acc[k] + wt * val
+                cnt[k] = cnt[k] + wt
+            }
+        }
+    }
+    for k in 0..n * n { acc[k] = if cnt[k] > 0.0 { acc[k] / cnt[k] } else { 0.0 } }
+    acc
+}
+
+/// A shift in cells and how far the pilot stands out there (z-score).
+@derive(Copy)
+pub struct Found { d: V, z: f32 }
+
+/// Where the pilot sits in `f`: the shift `d` (cells, sub-cell) with
+/// `f[i + d] ~ pilot[i]`, and how far the peak stands out (z-score).
+/// `window` limits the search to small shifts.
+pub fn locate(f: [f32], pilot: [f32], n: u64, window: Option<i64>) -> Option<Found> needs { picture.Work } {
+    let c = picture.fft.xcorr(f, pilot, n)
+    let mean = sum_of(c) / c.len().to_f32()
+    let sd = deviation(c, mean)
+    if sd <= 0.0 { return .None }
+    let ni = n.to_i64()
+    let v = std.f32.NEG_INFINITY
+    let du: i64 = 0
+    let dv: i64 = 0
+    for j in 0..ni {
+        for i in 0..ni {
+            if window is .Some(w) {
+                if std.i64.abs(signed(i, ni)) > w || std.i64.abs(signed(j, ni)) > w { continue }
+            }
+            let x = c[(j * ni + i).to_u64()]
+            if x > v {
+                v = x
+                du = i
+                dv = j
+            }
+        }
+    }
+    let fu = sub_cell(wrapped(c, ni, du - 1, dv), v, wrapped(c, ni, du + 1, dv))
+    let fv = sub_cell(wrapped(c, ni, du, dv - 1), v, wrapped(c, ni, du, dv + 1))
+    .Some(Found { d: V { x: signed(du, ni).to_f32() + fu, y: signed(dv, ni).to_f32() + fv }, z: (v - mean) / sd })
+}
+
+fn signed(i: i64, ni: i64) -> i64 { if i > ni / 2 { i - ni } else { i } }
+
+fn wrapped(c: [f32], ni: i64, u: i64, w: i64) -> f32 {
+    c[(std.i64.rem_floor(w, ni) * ni + std.i64.rem_floor(u, ni)).to_u64()]
+}
+
+/// One way round the tile may lie, and where its pilot was found then.
+@derive(Copy)
+pub struct Way { z: f32, u: V, v: V, d: V }
+
+/// The cell size a lattice says, in pixels.
+pub fn cell_of(lat: Lattice, n: u64) -> f32 { det_of(lat).sqrt() / n.to_f32() }
+
+/// The picture removed at 1.5 cells, noise smoothed at 0.2 of a cell.
+pub fn residue(y: picture.image.Gray, cp: f32) -> picture.image.Gray needs { picture.Work } {
+    y.whiten(1.5 * cp, if cp >= 2.0 { 0.2 * cp } else { 0.0 })
+}
+
+fn neg(v: V) -> V { V { x: -v.x, y: -v.y } }
+
+/// Orientation and offset: fold only the centre (2 x 2 tiles, little
+/// perspective there) and the whole image; the better first.
+pub fn orientations(res: picture.image.Gray, layout: picture.hidden.Layout, lat: Lattice) -> Vec<Way> needs { picture.Work } {
+    let n = layout.n
+    let o = V { x: res.w.to_f32() / 2.0, y: res.h.to_f32() / 2.0 }
+    let nf = n.to_f32()
+    let a = V { x: lat.a.x / nf, y: lat.a.y / nf }
+    let b = V { x: lat.b.x / nf, y: lat.b.y / nf }
+    let bases: [(V, V); 8] = [
+        (a, b),
+        (b, a),
+        (neg(a), b),
+        (a, neg(b)),
+        (neg(a), neg(b)),
+        (neg(b), a),
+        (b, neg(a)),
+        (neg(b), neg(a)),
+    ]
+    let ni = n.to_i64()
+    let centre = Range { u0: -ni, u1: ni, v0: -ni, v1: ni }
+    let cands: Vec<Way> = Vec.with_capacity(16)
+    for (u, v) in bases {
+        let m = Warp.Affine { o, u, v }
+        for r in [centre, range_of(o, u, v, res.w, res.h, 2)] {
+            if locate(fold(res, m, r, n), layout.pilot, n, .None) is .Some(f) {
+                cands.push(Way { z: f.z, u, v, d: f.d })
+            }
+        }
+    }
+    cands.sort_by { p, q => total_cmp(q.z, p.z) }
+    cands
+}
+
+/// The image's middle moved to where the pilot was found.
+pub fn origin_of(res: picture.image.Gray, c: Way) -> V {
+    V {
+        x: res.w.to_f32() / 2.0 + c.d.x * c.u.x + c.d.y * c.v.x,
+        y: res.h.to_f32() / 2.0 + c.d.x * c.u.y + c.d.y * c.v.y,
+    }
+}
+
+fn is_eq(a: V, b: V) -> bool { a.x == b.x && a.y == b.y }
+
+fn try_lattice(y: picture.image.Gray, layout: picture.hidden.Layout, lat: Lattice) -> Option<Reading> needs { picture.Work } {
+    let cp = cell_of(lat, layout.n)
+    if cp < 1.0 { return .None }
+    let res = residue(y, cp)
+    let tried: Vec<(V, V)> = Vec.new()
+    for c in orientations(res, layout, lat) {
+        if c.z < 3.0 || tried.len() == 3 { break }
+        let known = false
+        for (u, v) in tried { if is_eq(u, c.u) && is_eq(v, c.v) { known = true } }
+        if known { continue }
+        tried.push((c.u, c.v))
+        let o2 = origin_of(res, c)
+        let r = range_of(o2, c.u, c.v, y.w, y.h, 2)
+        // Single-tile patches follow perspective best; 2 x 2-tile patches
+        // see a weak mark better; the plain affine map is the fallback.
+        let start = Warp.Affine { o: o2, u: c.u, v: c.v }
+        for t in 1i64..=2 {
+            let .Some((m, w)) = grow(res, start, r, layout, cp, t) else { continue }
+            let weighted: Option<Weights> = .Some(move w)
+            if decode(res, m, r, layout, cp, weighted) is .Some(found) { return .Some(found) }
+            if decode(res, m, r, layout, cp, .None) is .Some(found) { return .Some(found) }
+        }
+        if decode(res, start, r, layout, cp, .None) is .Some(found) { return .Some(found) }
+    }
+    .None
+}
+
+/// The pilot's local offset in the one-tile patch centred on `(pu, pv)`,
+/// sampled at `m` shifted by `d0`: the total offset and its z-score.
+fn patch_offset(
+    res: picture.image.Gray,
+    m: Warp,
+    layout: picture.hidden.Layout,
+    pu: i64,
+    pv: i64,
+    d0: V,
+    window: i64,
+    t: i64,
+) -> Option<Found> needs { picture.Work } {
+    let n = layout.n
+    let ni = n.to_i64()
+    let half = ni / 2 * t
+    let g: Vec<f32> = std.Vec.filled(n * n, 0.0)
+    let cnt: Vec<u32> = std.Vec.filled(n * n, 0)
+    let filled: i64 = 0
+    for j in -half..half {
+        for i in -half..half {
+            let u = pu + i
+            let v = pv + j
+            let p = m.at(u.to_f32() + d0.x, v.to_f32() + d0.y)
+            if res.sample(p.x, p.y) is .Some(val) {
+                let k = (std.i64.rem_floor(v, ni) * ni + std.i64.rem_floor(u, ni)).to_u64()
+                g[k] = g[k] + val
+                cnt[k] = cnt[k] + 1
+                filled = filled + 1
+            }
+        }
+    }
+    if filled * 2 < 2 * half * 2 * half { return .None }
+    for k in 0..n * n { if cnt[k] > 0 { g[k] = g[k] / cnt[k].to_f32() } }
+    let f = locate(g, layout.pilot, n, .Some(window))?
+    .Some(Found { d: V { x: d0.x + f.d.x, y: d0.y + f.d.y }, z: f.z })
+}
+
+/// Where a patch's pilot was found, in cells and in the image.
+@derive(Copy)
+struct Patch { u: i64, v: i64, d: V }
+
+/// A cell's place in the image, trusted by `w`.
+@derive(Copy)
+pub struct Point { p: V, q: V, w: f32 }
+
+/// A perspective map grown from the centre: patches are visited nearest
+/// first, each searched near the offset of its nearest found neighbour,
+/// so the map follows a lean or a curl; then a homography is fitted to
+/// all of them and checked once more.
+pub fn grow(
+    res: picture.image.Gray,
+    start: Warp,
+    r: Range,
+    layout: picture.hidden.Layout,
+    cp: f32,
+    t: i64,
+) -> Option<(Warp, Weights)> needs { picture.Work } {
+    let half = layout.n.to_i64() / 2 * t
+    let centres: Vec<(i64, i64)> = Vec.new()
+    let pv = r.v0 + half
+    while pv <= r.v1 - half {
+        let pu = r.u0 + half
+        while pu <= r.u1 - half {
+            centres.push((pu, pv))
+            pu = pu + half
+        }
+        pv = pv + half
+    }
+    centres.sort_by_key { c => c.0 * c.0 + c.1 * c.1 }
+    let found: Vec<Patch> = Vec.new()
+    let pts: Vec<Point> = Vec.new()
+    for (pu, pv) in centres {
+        // the first of the nearest
+        let d0 = V { x: 0.0, y: 0.0 }
+        let near = std.i64.MAX
+        for f in found {
+            let e = (f.u - pu) * (f.u - pu) + (f.v - pv) * (f.v - pv)
+            if e < near {
+                near = e
+                d0 = f.d
+            }
+        }
+        if patch_offset(res, start, layout, pu, pv, d0, 4, t) is .Some(f) {
+            if f.z > Z {
+                found.push(Patch { u: pu, v: pv, d: f.d })
+                pts.push(point(start, pu, pv, f))
+            }
+        }
+    }
+    if found.len() < 6 { return .None }
+    let h = Homog.fit(pts, 1.5 * cp)?
+    let m = Warp.Homog(h)
+    // once more on the fitted map, to tighten it
+    pts.clear()
+    for (pu, pv) in centres {
+        if patch_offset(res, m, layout, pu, pv, V { x: 0.0, y: 0.0 }, 2, t) is .Some(f) {
+            if f.z > Z { pts.push(point(m, pu, pv, f)) }
+        }
+    }
+    if pts.len() >= 6 { if Homog.fit(pts, 1.5 * cp) is .Some(h) { m = Warp.Homog(h) } }
+    let w = Weights.measure(res, m, r, layout, t)
+    .Some((m, move w))
+}
+
+/// A patch counts when its pilot stands out more than this.
+const Z: f32 = 5.5
+
+fn point(m: Warp, pu: i64, pv: i64, f: Found) -> Point {
+    let p = V { x: pu.to_f32(), y: pv.to_f32() }
+    Point { p, q: m.at(p.x + f.d.x, p.y + f.d.y), w: f.z }
+}
+
+/// How strongly the mark shows in each patch (the pilot's z-score there),
+/// so that folding trusts places where it survived (maximal-ratio
+/// combining) and not a shadow the print filled in.
+pub struct Weights {
+    u0: i64
+    v0: i64
+    step: i64
+    cols: i64
+    rows: i64
+    w: Vec<f32>
+}
+
+fn Weights.measure(res: picture.image.Gray, m: Warp, r: Range, layout: picture.hidden.Layout, t: i64) -> Weights needs { picture.Work } {
+    let half = layout.n.to_i64() / 2 * t
+    let u0 = r.u0 + half
+    let v0 = r.v0 + half
+    let cols = std.num.max((r.u1 - half - u0) / half + 1, 1)
+    let rows = std.num.max((r.v1 - half - v0) / half + 1, 1)
+    let w: Vec<f32> = Vec.with_capacity((cols * rows).to_u64())
+    let any = false
+    for j in 0..rows {
+        for i in 0..cols {
+            let f = patch_offset(res, m, layout, u0 + i * half, v0 + j * half, V { x: 0.0, y: 0.0 }, 1, t)
+            let z: f32 = if f is .Some(f) { f.z } else { 0.0 }
+            let x = std.f32.max(z - 2.0, 0.0)
+            if x != 0.0 { any = true }
+            w.push(x)
+        }
+    }
+    if !any { for v in mut w { v = 1.0 } }
+    Weights { u0, v0, step: half, cols, rows, w: move w }
+}
+
+@inline
+fn Weights.at(w: Weights, u: i64, v: i64) -> f32 {
+    let i = std.f32.round((u - w.u0).to_f32() / w.step.to_f32()).to_i64()
+    let j = std.f32.round((v - w.v0).to_f32() / w.step.to_f32()).to_i64()
+    w.w[(std.num.clamp(j, 0, w.rows - 1) * w.cols + std.num.clamp(i, 0, w.cols - 1)).to_u64()]
+}
+
+/// Undo the mixing of neighbouring cells (the reader's own filter, print
+/// and camera blur): the pilot, which is known, shows how one cell spreads
+/// over its 5 x 5 neighbours; then a regularised inverse filter.
+pub fn equalize(f: [f32], pilot: [f32], n: u64) -> Vec<f32> needs { picture.Work } {
+    let c = picture.fft.xcorr(f, pilot, n)
+    let ni = n.to_i64()
+    let k: Vec<picture.fft.C> = std.Vec.filled(n * n, picture.fft.C.new(0.0, 0.0))
+    for dv in -2i64..=2 {
+        for du in -2i64..=2 {
+            let i = (std.i64.rem_floor(dv, ni) * ni + std.i64.rem_floor(du, ni)).to_u64()
+            k[i] = picture.fft.C.new(c[i], 0.0)
+        }
+    }
+    let ff: Vec<picture.fft.C> = Vec.with_capacity(f.len())
+    for v in f { ff.push(picture.fft.C.new(v, 0.0)) }
+    picture.fft.fft2(mut k, n, n, false)
+    picture.fft.fft2(mut ff, n, n, false)
+    let peak: f32 = 0.0
+    for v in k { peak = std.f32.max(peak, v.norm2()) }
+    if peak <= 0.0 { return f.to_vec() }
+    let lambda = 0.05 * peak
+    for i in 0..ff.len() {
+        let g = k[i].conj()
+        let d = k[i].norm2() + lambda
+        ff[i] = ff[i].mul(picture.fft.C.new(g.re / d, g.im / d))
+    }
+    picture.fft.fft2(mut ff, n, n, true)
+    let out: Vec<f32> = Vec.with_capacity(ff.len())
+    for v in ff { out.push(v.re) }
+    out
+}
+
+/// How strongly the pilot shows with the map shifted by `off` cells.
+fn pilot_at(res: picture.image.Gray, m: Warp, r: Range, layout: picture.hidden.Layout, w: Option<Weights>, off: V) -> f32 {
+    dot(fold_at(res, m, r, layout.n, off, w), layout.pilot)
+}
+
+/// The fine shift, and each coded bit's soft value there (positive: a 1),
+/// before any scramble is undone.
+pub struct Soft { off: V, l: Vec<f32> }
+
+pub fn soft_bits(res: picture.image.Gray, m: Warp, r: Range, layout: picture.hidden.Layout, w: Option<Weights>) -> Soft needs { picture.Work } {
+    let n = layout.n
+    // fine alignment: the sub-cell shift where the pilot is strongest
+    let off = V { x: 0.0, y: 0.0 }
+    let best = pilot_at(res, m, r, layout, w, off)
+    let steps: [f32; 3] = [0.2, 0.1, 0.05]
+    for step in steps {
+        let c = off
+        let offs: Vec<V> = Vec.with_capacity(25)
+        for dv in -2i32..=2 {
+            for du in -2i32..=2 { offs.push(V { x: c.x + du.to_f32() * step, y: c.y + dv.to_f32() * step }) }
+        }
+        // Scored on threads, chosen in order: as one at a time.
+        let scores = picture.par.map(offs) { o => pilot_at(res, m, r, layout, w, o) }
+        for i in 0..offs.len() {
+            if scores[i] > best {
+                best = scores[i]
+                off = offs[i]
+            }
+        }
+    }
+    let f = equalize(fold_at(res, m, r, n, off, w), layout.pilot, n)
+    let beta = dot(f, layout.pilot) / (n * n).to_f32()
+    for i in 0..n * n { f[i] = f[i] - beta * layout.pilot[i] }
+    let l: Vec<f32> = std.Vec.filled(picture.hidden.CODED, 0.0)
+    for i in 0..n * n {
+        let b = layout.bit[i].to_u64()
+        l[b] = l[b] + layout.sign[i] * f[i]
+    }
+    Soft { off, l: move l }
+}
+
+pub fn decode(
+    res: picture.image.Gray,
+    m: Warp,
+    r: Range,
+    layout: picture.hidden.Layout,
+    cp: f32,
+    w: Option<Weights>,
+) -> Option<Reading> needs { picture.Work } {
+    let soft = soft_bits(res, m, r, layout, w)
+    // Each scramble in turn: its flipped bits change sign back.
+    for s in 0..picture.hidden.SCRAMBLES {
+        let mask = picture.hidden.scramble_mask(s)
+        let l: Vec<f32> = Vec.with_capacity(soft.l.len())
+        for i in 0..soft.l.len() { l.push(if mask[i] == 1 { -soft.l[i] } else { soft.l[i] }) }
+        let bits = picture.conv.decode(l)
+        let .Some(key) = picture.hidden.key_of(bits) else { continue }
+        let coded = picture.conv.encode(bits)
+        let ys: Vec<f32> = Vec.with_capacity(l.len())
+        for i in 0..l.len() { ys.push(if coded[i] == 1 { l[i] } else { -l[i] }) }
+        let mean = sum_of(ys) / ys.len().to_f32()
+        let sd = deviation(ys, mean)
+        return .Some(Reading { key, snr: mean / std.f32.max(sd, 1e-9), cell_px: cp })
+    }
+    .None
+}
+
+/// A plane-to-plane perspective map, in normalised coordinates.
+pub struct Homog {
+    h: [f64; 8]
+    cu: f64
+    cv: f64
+    su: f64
+    cx: f64
+    cy: f64
+    sx: f64
+}
+
+@inline
+pub fn Homog.at(m: Homog, u: f32, v: f32) -> V {
+    let a = (u.to_f64() - m.cu) / m.su
+    let b = (v.to_f64() - m.cv) / m.su
+    let d = m.h[6] * a + m.h[7] * b + 1.0
+    let x = (m.h[0] * a + m.h[1] * b + m.h[2]) / d
+    let y = (m.h[3] * a + m.h[4] * b + m.h[5]) / d
+    V { x: (m.cx + m.sx * x).to_f32(), y: (m.cy + m.sx * y).to_f32() }
+}
+
+/// Weighted least squares, then once more without the points that miss by
+/// more than `tol` pixels.
+pub fn Homog.fit(pts: [Point], tol: f32) -> Option<Homog> {
+    let first = Homog.fit_once(pts)?
+    let kept: Vec<Point> = Vec.new()
+    for p in pts {
+        let e = first.at(p.p.x, p.p.y)
+        if len(V { x: e.x - p.q.x, y: e.y - p.q.y }) <= tol { kept.push(p) }
+    }
+    if kept.len() < 6 { return .Some(first) }
+    Homog.fit_once(kept)
+}
+
+/// Root mean square distance of `ps` from `(cx, cy)`, at least 1e-9.
+fn spread(ps: [V], cx: f64, cy: f64) -> f64 {
+    let s: f64 = -0.0
+    for p in ps {
+        let a = p.x.to_f64() - cx
+        let b = p.y.to_f64() - cy
+        s = s + (a * a + b * b)
+    }
+    std.f64.max((s / ps.len().to_f64()).sqrt(), 1e-9)
+}
+
+fn centre_of(ps: [V]) -> (f64, f64) {
+    let x: f64 = -0.0
+    let y: f64 = -0.0
+    for p in ps {
+        x = x + p.x.to_f64()
+        y = y + p.y.to_f64()
+    }
+    (x / ps.len().to_f64(), y / ps.len().to_f64())
+}
+
+fn Homog.fit_once(pts: [Point]) -> Option<Homog> {
+    let ps: Vec<V> = Vec.with_capacity(pts.len())
+    let qs: Vec<V> = Vec.with_capacity(pts.len())
+    for p in pts {
+        ps.push(p.p)
+        qs.push(p.q)
+    }
+    let (cu, cv) = centre_of(ps)
+    let (cx, cy) = centre_of(qs)
+    let su = spread(ps, cu, cv)
+    let sx = spread(qs, cx, cy)
+    let ata: [[f64; 8]; 8] = [[0.0; 8]; 8]
+    let atb: [f64; 8] = [0.0; 8]
+    for p in pts {
+        let a = (p.p.x.to_f64() - cu) / su
+        let b = (p.p.y.to_f64() - cv) / su
+        let x = (p.q.x.to_f64() - cx) / sx
+        let y = (p.q.y.to_f64() - cy) / sx
+        let w = p.w.to_f64()
+        let rows: [([f64; 8], f64); 2] = [
+            ([a, b, 1.0, 0.0, 0.0, 0.0, -a * x, -b * x], x),
+            ([0.0, 0.0, 0.0, a, b, 1.0, -a * y, -b * y], y),
+        ]
+        for (row, rhs) in rows {
+            for i in 0..8 {
+                for j in 0..8 { ata[i][j] = ata[i][j] + w * row[i] * row[j] }
+                atb[i] = atb[i] + w * row[i] * rhs
+            }
+        }
+    }
+    let h = solve(ata, atb)?
+    .Some(Homog { h, cu, cv, su, cx, cy, sx })
+}
+
+/// `a x = b` by elimination with the largest pivot (the last of equals).
+fn solve(a0: [[f64; 8]; 8], b0: [f64; 8]) -> Option<[f64; 8]> {
+    let a = a0
+    let b = b0
+    for c in 0..8 {
+        let p: u64 = c
+        for i in c + 1..8 { if !(total_cmp64(a[i][c].abs(), a[p][c].abs()) is .Less) { p = i } }
+        if a[p][c].abs() < 1e-12 { return .None }
+        let row = a[c]
+        a[c] = a[p]
+        a[p] = row
+        let t = b[c]
+        b[c] = b[p]
+        b[p] = t
+        for r in c + 1..8 {
+            let f = a[r][c] / a[c][c]
+            for k in c..8 { a[r][k] = a[r][k] - f * a[c][k] }
+            b[r] = b[r] - f * b[c]
+        }
+    }
+    let x: [f64; 8] = [0.0; 8]
+    for n in 0..8 {
+        let c = 7 - n
+        let s: f64 = -0.0
+        for k in c + 1..8 { s = s + a[c][k] * x[k] }
+        x[c] = (b[c] - s) / a[c][c]
+    }
+    .Some(x)
+}
+
+/// The sum from first to last, as Rust's `iter().sum()` (which starts at
+/// -0.0).
+fn sum_of(xs: [f32]) -> f32 {
+    let s: f32 = -0.0
+    for x in xs { s = s + x }
+    s
+}
+
+/// The standard deviation of `xs` about `mean`.
+fn deviation(xs: [f32], mean: f32) -> f32 {
+    let s: f32 = -0.0
+    for x in xs { s = s + (x - mean) * (x - mean) }
+    (s / xs.len().to_f32()).sqrt()
+}
+
+fn dot(a: [f32], b: [f32]) -> f32 {
+    let s: f32 = -0.0
+    for i in 0..std.num.min(a.len(), b.len()) { s = s + a[i] * b[i] }
+    s
+}
+
+/// Rust's `total_cmp`: by the bits, so every NaN and both zeros have a
+/// place.
+pub fn total_cmp(a: f32, b: f32) -> std.Ordering { std.Ord.cmp(place(a), place(b)) }
+
+fn place(x: f32) -> i32 {
+    let i = x.to_bits().to_i32()
+    if i < 0 { i ^ std.i32.MAX } else { i }
+}
+
+pub fn total_cmp64(a: f64, b: f64) -> std.Ordering { std.Ord.cmp(place64(a), place64(b)) }
+
+fn place64(x: f64) -> i64 {
+    let i = x.to_bits().to_i64()
+    if i < 0 { i ^ std.i64.MAX } else { i }
+}

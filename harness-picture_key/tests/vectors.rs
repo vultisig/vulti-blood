@@ -1,0 +1,62 @@
+//! The vectors file: the generator makes it again byte for byte, the
+//! reference through its C symbols reproduces it, and the Blood library.
+//! One test, because making the cases is most of the work.
+
+use vb_kit::Out;
+use vb_picture_key::api::{Blood, Case, Direct, Fns, RustC, Seam, OPS};
+use vb_picture_key::compare::Tally;
+use vb_picture_key::{gen, vectors};
+
+#[test]
+fn every_side_reproduces_the_vectors() {
+    let file = std::fs::read_to_string(vectors::path()).expect("vectors/picture_key.txt (bin picture_key-vectors)");
+    let lines: Vec<&str> = file.lines().filter(|l| !l.starts_with('#')).collect();
+    let cases = gen::vector_cases();
+    assert_eq!(lines.len(), cases.len(), "the file is stale");
+    let (rust, blood) = (RustC(Fns::reference()), Blood::load_or_skip());
+    let (mut wrong, mut t, mut seen) = (Vec::new(), Tally::default(), [(false, false); OPS.len()]);
+    for ((name, c), line) in cases.iter().zip(&lines) {
+        let want = Direct.run(c);
+        // Hiding takes seconds; tests/seam.rs calls it through C.
+        let slow = ["hide", "embed_checked"].contains(&c.name());
+        let through = if slow { want.clone() } else { rust.run(c) };
+        for (who, out) in [("direct", &want), ("through C", &through)] {
+            if format!("{} {}", vectors::input(name, c), vectors::answer(out)) != **line {
+                wrong.push(format!("{name} ({who})"));
+            }
+        }
+        match want {
+            Out::None => seen[c.op].1 = true,
+            _ => seen[c.op].0 = true,
+        }
+        if let Some(b) = &blood {
+            t.case(c.name(), name, want.bytes(), &b.run(c), b.lib.take_trap());
+        }
+    }
+    assert!(wrong.is_empty(), "the reference does not reproduce: {wrong:?}");
+    println!("Blood against {} vectors:\n{}", lines.len(), t.report());
+    t.assert_clean();
+    for (i, (op, _)) in OPS.iter().enumerate() {
+        assert!(seen[i].0, "{op} has no result");
+        assert!(seen[i].1 || *op == "constants", "{op} has no refusal");
+    }
+}
+
+/// Every strength step, scramble and picture kind above goes in; this is
+/// that what tests.rs reads is read, and what it does not is not.
+#[test]
+fn the_fixed_reads_are_of_both_kinds() {
+    let (mut read, mut not) = (0, 0);
+    for (name, c) in gen::vector_cases() {
+        let one: &Case = &c;
+        if c.name() == "read_gray" && !name.starts_with("refused") {
+            match Direct.run(one).bytes().map(<[u8]>::len) {
+                Some(28) => read += 1,
+                Some(4) => not += 1,
+                _ => panic!("{name}"),
+            }
+        }
+    }
+    println!("{read} fixed pictures read, {not} do not");
+    assert!(read >= 20 && not >= 10);
+}
