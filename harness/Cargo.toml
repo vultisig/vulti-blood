@@ -1,0 +1,17 @@
+[package]
+name = "vb-harness"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+# cdylib: the Rust reference behind the same C seam the Blood module
+# exports (seam/*.h), so the two libraries can be compared for size.
+crate-type = ["lib", "cdylib"]
+
+[dependencies]
+# THE PIN. The Rust reference every Blood module is compared against:
+# Vulti's main at this commit, from the local clone. Bump it on purpose,
+# then run `cargo test` (the vectors must be regenerated and reviewed).
+vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "e11f4134de84a6659061831409026c0c61bca185" }
+serde_json = "1"

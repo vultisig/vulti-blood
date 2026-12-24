@@ -1,0 +1,11 @@
+[workspace]
+resolver = "2"
+members = ["harness"]
+
+[profile.release]
+lto = true
+
+# As in Vulti's own workspace: dependencies optimised in debug builds too,
+# so the parity tests are not timing unoptimised code.
+[profile.dev.package."*"]
+opt-level = 3
