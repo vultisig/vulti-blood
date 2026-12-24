@@ -12,9 +12,11 @@ fix is a wipe, a redaction or an overflow check; every byte sent or stored
 is the same (the known-answer, pairing and v3 tests pass unchanged).
 
 **Nothing found looks exploitable today** beyond what SPEC.md already lists
-as known issues. The worst new finding is in the bindings, not here: a
-reshare participant that leaves out its signing-root part makes every new
-share lose the signing root (see "Needs the owner", item 1).
+as known issues. The most serious open item is in the bindings: a reshare
+can drop the signing root, or leave the devices disagreeing about whether
+there is one ("Needs the owner", item 1). The refusal first suggested for it
+was approved and then **not made**, because it would break vaults that
+include a device on a released version.
 
 ## Commits
 
@@ -152,13 +154,8 @@ where a parser is lenient by design, that what it accepted is harmless).
 None of these was changed. Each would change a message, a transcript, a
 check or a parameter.
 
-1. **A reshare participant can strip the signing root.** `vulti-ffi`
-   `finalize_reshare` (`lib.rs` near line 2378): if any participant's part
-   lacks `s`, `sign_parts` returns `None` and the new shares get no signing
-   root; every two-device SSH key is lost, and the next reshare makes a
-   different root. Reproduce: in a 2-of-3 reshare, have one participant send
-   its `Part3` with `s: None` (as "an older version"); all new shares have
-   `sign: None`. Suggest: refuse when the old shares have a root.
+1. **A reshare can lose the signing root. Not fixed: the approved refusal
+   is unsafe.** See "The signing root in a reshare" below.
 2. **Epoch is a counter, not a hash** of the reshare. Two reshares from
    the same epoch with the same participants produce the same
    `root_context` and both claim epoch n+1; a PoK from an aborted attempt
@@ -202,6 +199,78 @@ check or a parameter.
 14. **Large dealings**: `collect` refuses a dealing whose commitment count
     is not the threshold, but only after serde has decoded (and validated)
     every point in it; the work is bounded by the app's frame size only.
+
+## The signing root in a reshare
+
+**Correction.** The first version of this report called this a new finding.
+It is documented behaviour: SPEC.md 6.31 says that if a participant's app is
+too old to deal the root, "the new shares have no root and the next change
+tries again", and `ssh_tests.rs`
+`a_participant_from_before_leaves_the_new_shares_without_a_root` asserts it.
+What is new here is what follows from it.
+
+**What released versions send** (the tags in the pre-squash history):
+
+| Versions | Dealing's `sign` | Part's `s` |
+|---|---|---|
+| 0.1.6 to 0.1.12 (4 to 7 December 2026) | never | never |
+| 0.1.13 to 26.6 (from 19 December 2026) | always | always |
+
+0.1.12 and 26.6 use the same handshake version (3), and 0.1.12 ignores the
+fields it does not know. So an old device can join a vault that has a root,
+as the replacement device. It then holds a share without a root, and always
+sends `s: None`.
+
+**Run, not only read.** The real v0.1.12 bindings, built from its tag, against
+the current core (at the level of the bindings; the apps were not run):
+
+| Case | Current code |
+|---|---|
+| 1. Current devices 1 and 2 (root) replace 3, which runs 0.1.12 | Works. 1 and 2 have the root; 3 does not |
+| 2. Then 2 is lost; 1 and 3 (still 0.1.12) replace it | Works. No share has a root |
+| 3. As 2, but 3 updates its app first | **Refused**: `BadPeer { device: 3, "dealing from device 3 is invalid" }`; with 3's own public shares, the same of device 1 |
+| 4. Participant 3 deals `sign` but leaves `s` out for device 2 only | Both finish: 1 with the root, 2 without. The next reshare by 1 and 2 is **refused** as in 3 |
+
+**Why the refusal was not made.** It would refuse case 2, which works today.
+Updating device 3 leads to case 3, which is refused already. A vault whose
+only two remaining devices are 1 and 3 could then never replace the lost
+one. Nor would refusing save the SSH keys: device 3 has no share of the
+root, and one share cannot be reshared. Losing the root is the only way on.
+
+**Case 3 is a fault today**, with no attacker: a device whose share has no
+root deals a new one, while the other reshares the old one, and neither
+dealing fits the other's. Every reshare with both among the participants
+fails. A reshare by two devices that both have the root repairs it. Export
+emergency key takes every device, so it fails too. Unlocking does not use
+the root. Case 4 lets a malicious participant cause the same state; the
+devices compare only the vault key (`ready`), so nobody is told.
+
+**Options for the owner:**
+
+- **A. Ask in the apps (recommended first).** Before saving, compare
+  `hasSigningRoot()` of the old and the new share. If the root would go, say
+  that SSH keys two devices sign with will stop working, and let the user
+  choose. No change to the core or to a message.
+- **B. Refuse half an answer (safe, narrow).** If every dealing has `sign`
+  but a part has no `s`, refuse. No release sends that. It stops case 4 by a
+  participant that is not the host. It does not stop one that leaves out
+  both, which looks just like 0.1.12.
+- **C. Repair case 3.** Let a vault whose participants do not all have the
+  root go on without one, or with a new one, after the user agrees. This
+  changes the protocol's behaviour, so it needs a cryptographer.
+- **D. The full refusal**, only once no device older than 0.1.13 is
+  supported *and* C is done.
+
+**How the apps would show a refusal** (read only; no app code changed). It
+would come from `reshareFinalize`, `emergencyFinalize` and the like, before
+anything is saved. As a `BadPeer` or `Other`:
+
+- Apple, `FailureText.describe` (`apple/Shared/Core/Unlock.swift`): "Failed".
+- Windows and Linux, `reasonOf` (`ModelConfig.kt`): the reason "failed".
+- Android, `describe` (`Engine.kt`): the binding's own message, passed on as
+  the reason.
+
+None of them says which device or what to do, so any refusal needs a string.
 
 ## Test results
 
