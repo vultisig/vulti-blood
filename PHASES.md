@@ -155,3 +155,35 @@ before relying on any of them.
 | The only foreign interface is the C ABI, with Objective-C interop and an early JNI package. Nothing for Swift, Kotlin, COM or WinRT. | 2026-12-24 |
 | `ui` draws its own windows. On Linux: no screen reader support, no input method under Wayland. Nothing for watches or browser extension popups. | 2026-12-24 |
 | No outside pull requests are accepted. | 2026-12-24 |
+
+## Revisions, 2026-12-24
+
+The table above is the plan as first written. What has changed since:
+
+- **Phases 1 to 4 are done; the gate did not pass as written.** See
+  `reports/gates-1-4.md`. The owner chose to continue.
+- **Phase 5 is a hybrid, not Blood-drawn screens.** Blood's `ui` has no
+  secure field, no right-click, a fixed menu bar and thin accessibility
+  (`reports/phase-5/scout.md`). Native shims can fill those gaps on the
+  Mac but not on Windows or Wayland (`reports/phase-5/native-in-blood.md`).
+  So: native widgets (SwiftUI; Compose on desktop and Android) over
+  Blood logic, behind a build switch that is off by default
+  (`reports/phase-5/slice.md`). "The Mac first" was also wrong: the Mac
+  app is SwiftUI already, and Compose ships on Windows and Linux.
+- **The watch keeps SwiftUI** and no device is dropped: Rust stays for
+  every target Blood cannot build (`PORTING.md`).
+- **The gallery need not be the same picture everywhere.** Nothing
+  stores or sends a gallery index.
+- **Phase 6 starts with a reverse seam** (`seam/crypto.h`, `vc_*`):
+  Blood modules call Rust for every cryptographic operation.
+- **Phase 7 does not move primitives.** Blood's `std.crypto` is
+  unaudited by its own account. Phase 7 moves the logic around the
+  cryptography (record layout, versions, state machines) and leaves
+  primitives and constructions in the audited Rust crates behind the
+  reverse seam, with secret state held on the Rust side. No agent may
+  write or change a primitive, a format, a derivation or a parameter.
+  "Rust can leave the core" is therefore not the outcome of phase 7
+  until Blood has audited primitives.
+- **Every module is hardened in Rust before it is ported**, on a local
+  `harden-<name>` branch of Vulti. None of those branches is reviewed or
+  merged.
