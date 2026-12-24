@@ -1,0 +1,6 @@
+// The SSH agent protocol, and what an SSH key may sign. No keys, no signing.
+Package {
+    name: "ssh_agent"
+    version: "0.1.0"
+    ffi: Ffi { symbols: ["vb_ssh_*", "vh_ssh_*"] }
+}

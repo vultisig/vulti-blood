@@ -1,0 +1,78 @@
+namespace agent
+
+/// A member with one ask-first login that no grant holds, in a folder without files.
+layer Fake: Core {
+    fn call(request: [u8]) -> std.bytes.Bytes {
+        let out = std.bytes.Bytes.new()
+        give(mut out, ["ok", "0"])
+        if starts(request, "member") { give(mut out, ["1"]) }
+        if starts(request, "package") { give(mut out, ["sealed"]) }
+        if starts(request, "host") { give(mut out, ["example.org"]) }
+        if starts(request, "opened") { give(mut out, ["0", "a1", "example.org", "ann", "0", "weak", "", "", ""]) }
+        out
+    }
+}
+
+fn give(mut out: std.bytes.Bytes, all: Vec<str>) {
+    for t in all {
+        out.push_u32_be(t.len().to_u32())
+        out.push_str(t)
+    }
+}
+
+fn starts(request: [u8], name: str) -> bool {
+    request.len() >= 4 + name.len() && request[3] == name.len().to_u8() && std.bytes.eq(request[4..4 + name.len()], name)
+}
+
+layer NoFiles: Files {
+    fn read(path: str) -> Option<std.bytes.Bytes> { .None }
+    fn write(path: str, bytes: [u8]) -> bool { true }
+    fn remove(path: str) {}
+}
+
+fn answer(line: str) -> str {
+    provide { Fake, NoFiles } {
+        let a = Agent.new("/nowhere", "Bot", "1")
+        let out = std.bytes.Bytes.new()
+        let _ = a.handle(line, mut out)
+        a.close()
+        std.text.from_utf8_lossy(out)
+    }
+}
+
+fn call(tool: str, args: str) -> str { answer("{\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$tool\",\"arguments\":$args}}") }
+
+test "an ask-first login comes without a password" {
+    assert call("vulti_get", "{\"id\":\"a1\"}").contains("\\\"username\\\":\\\"ann\\\",\\\"ask\\\":true}]")
+    assert call("vulti_edit", "{\"id\":\"a1\",\"password\":\"x\"}").contains("is ask first")
+    assert call("vulti_retire", "{\"site\":\"example.org\",\"username\":\"ann\"}").contains("is ask first")
+}
+
+test "the protocol" {
+    assert answer("{\"id\":\"q\",\"method\":\"ping\"}") == "{\"jsonrpc\":\"2.0\",\"id\":\"q\",\"result\":{}}"
+    assert answer("{\"method\":\"ping\"}") == ""
+    assert answer("[]").contains("-32700")
+    assert answer("{\"id\":1,\"method\":\"x\"}").contains("-32601")
+    assert call("vulti_add", "{\"site\":\"example.org\"}").contains("missing \\\"username\\\"")
+    assert call("vulti_x", "{}").contains("\"isError\":true")
+}
+
+test "texts" {
+    let h = Held.new()
+    let t = h.put("\u{A0} Ab\u{C9}\u{1F600} \n")
+    assert h.is(h.trim(t), "Ab\u{C9}\u{1F600}")
+    assert h.is(h.lower(h.trim(t)), "ab\u{E9}\u{1F600}")
+    assert utf16(h.get(h.trim(t)), 4) == (5, 4)
+    assert h.is(h.time(1766000000120), "2025-12-17T19:33:20.120Z")
+    let b = block(0)
+    add_json(mut b, "a\"\\\n\u{1}\u{7F}")
+    assert std.bytes.eq(b, "\"a\\\"\\\\\\n\\u0001\u{7F}\"")
+    assert h.fields(h.put("\0\0\0\u{5}ab")).is_none()
+    h.wipe()
+}
+
+test "a buffer that grows keeps what it has" {
+    let b = block(0)
+    for _ in 0..100 { add(mut b, "0123456789") }
+    assert b.len() == 1000 && b.byte(999) == '9'
+}

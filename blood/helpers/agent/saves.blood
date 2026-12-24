@@ -1,0 +1,182 @@
+// The agent's files (AgentSaves.kt, SealedGrants.kt): what it saved, so that
+// vulti_status can list each save and vulti_cancel withdraw one; and the grants
+// it holds, each sealed to its device key as the owner sent it. Never a
+// password: of a new one only a check (SHA-256 with the save's id).
+namespace agent
+
+/// How long a delivered save stays listed.
+const KEEP_MS: i64 = 1209600000
+const MAX_SAVES: u64 = 5000
+const MAX_FILE: u64 = 67108864
+
+/// Whole files in the agent's folder, only the user's to read.
+pub service Files {
+    fn read(path: str) -> Option<std.bytes.Bytes> from {}
+    fn write(path: str, bytes: [u8]) -> bool
+    fn remove(path: str)
+}
+
+/// One save. `id`: its inbox item. `kind`: add, edit, retire, label or note.
+/// `what`: what it does, in words. `login`: the shared login's id, or "".
+/// `check`: for a new password.
+pub struct Save {
+    id: str, at: i64, kind: str, what: str, site: str, username: str, new_username: str, login: str, check: str,
+}
+
+fn save_of(v: sjson.Val, mut room: sjson.Room) -> Option<Save> {
+    let id = member(v, "id", mut room)
+    if id.is_empty() { return .None }
+    for c: u32 in id.chars() { if !std.text.is_alphanumeric(std.text.Char(c)) { return .None } }
+    .Some(Save {
+        id: move id, at: if v.get("at") is .Some(n) { whole(n) ?? 0 } else { 0 }, kind: member(v, "kind", mut room), what: member(v, "what", mut room),
+        site: member(v, "site", mut room), username: member(v, "username", mut room), new_username: member(v, "new_username", mut room),
+        login: member(v, "login", mut room), check: member(v, "check", mut room),
+    })
+}
+
+fn member(v: sjson.Val, name: str, mut room: sjson.Room) -> str {
+    let .Some(x) = v.get(name) else { return "" }
+    std.text.from_utf8_lossy(x.text(mut room) ?? [])
+}
+
+fn add_save(mut out: std.bytes.Bytes, s: Save) {
+    add(mut out, "{\"id\":")
+    add_json(mut out, s.id)
+    add(mut out, ",\"at\":${s.at},\"kind\":")
+    add_json(mut out, s.kind)
+    add(mut out, ",\"what\":")
+    add_json(mut out, s.what)
+    add(mut out, ",\"site\":")
+    add_json(mut out, s.site)
+    add(mut out, ",\"username\":")
+    add_json(mut out, s.username)
+    add(mut out, ",\"new_username\":")
+    add_json(mut out, s.new_username)
+    add(mut out, ",\"login\":")
+    add_json(mut out, s.login)
+    add(mut out, ",\"check\":")
+    add_json(mut out, s.check)
+    add(mut out, "}")
+}
+
+fn Agent.path(a: Agent, file: str) -> str { "${a.dir}/$file" }
+
+fn Agent.saves(a: Agent) -> Vec<Save> needs { Files } {
+    let all: Vec<Save> = []
+    let .Some(file) = Files.read(a.path("saves.json")) else { return all }
+    let .Some(doc) = sjson.Doc.parse(file, sjson.Limits { depth: 32 }) else { return all }
+    let .Some(list) = doc.root().get("saves") else { return all }
+    let room = sjson.Room.new(file.len())
+    let it = list.elems()
+    while it.next(list) is .Some(v) { if save_of(v, mut room) is .Some(s) { all.push(move s) } }
+    room.wipe()
+    all
+}
+
+/// `pending`: the ids not yet delivered. Delivered ones go after
+/// [[KEEP_MS]]; past [[MAX_SAVES]] the oldest delivered go first.
+fn Agent.write_saves(mut a: Agent, saves: Vec<Save>, pending: Vec<Text>) needs { Core, Files } fails { Failed } {
+    let now = a.now()
+    let waits: Vec<bool> = []
+    let kept: u64 = 0
+    for s in saves {
+        let w = a.among(s.id, pending)
+        waits.push(w)
+        if w || now - s.at < KEEP_MS { kept = kept + 1 }
+    }
+    let over = if kept > MAX_SAVES { kept - MAX_SAVES } else { 0 }
+    // More wait than are kept: then the oldest of those go too.
+    let delivered: u64 = 0
+    for i in 0..saves.len() { if !waits[i] && now - saves[i].at < KEEP_MS { delivered = delivered + 1 } }
+    let drop = if over < delivered { over } else { delivered }
+    let skip = over - drop
+    let out = block(200 * (kept + 1))
+    add(mut out, "{\"v\":1,\"saves\":[")
+    let first = true
+    for i in 0..saves.len() {
+        if !waits[i] {
+            if now - saves[i].at >= KEEP_MS { continue }
+            if drop > 0 {
+                drop = drop - 1
+                continue
+            }
+        }
+        if skip > 0 {
+            skip = skip - 1
+            continue
+        }
+        if !first { add(mut out, ",") }
+        first = false
+        add_save(mut out, saves[i])
+    }
+    add(mut out, "]}")
+    if !Files.write(a.path("saves.json"), out) { fail Failed { why: a.lit("saves.json could not be written"), own: false } }
+}
+
+fn Agent.among(a: Agent, id: [u8], all: Vec<Text>) -> bool {
+    for t in all { if std.bytes.eq(a.held.get(t), id) { return true } }
+    false
+}
+
+// -------------------------------------------------------------- grants
+
+/// The sealed grants on disk; none when the file is not as it should be.
+fn Agent.load_grants(mut a: Agent) -> Vec<Text> needs { Files } {
+    let all: Vec<Text> = []
+    let .Some(file) = Files.read(a.path("grants.json")) else { return all }
+    let .Some(doc) = sjson.Doc.parse(file, sjson.Limits { depth: 32 }) else { return all }
+    let .Some(list) = doc.root().get("grants") else { return all }
+    let room = sjson.Room.new(file.len())
+    let it = list.elems()
+    let whole = true
+    while it.next(list) is .Some(v) {
+        if v.text(mut room) is .Some(s) {
+            try { all.push(a.held.put(std.enc.base64_decode_vec(s, .Standard)?)) } catch { std.Malformed { .. } => whole = false }
+        }
+    }
+    room.wipe()
+    if whole { all } else { [] }
+}
+
+/// The file goes with the last grant.
+fn Agent.save_grants(mut a: Agent, sealed: [Text]) needs { Files } {
+    let path = a.path("grants.json")
+    if sealed.is_empty() {
+        Files.remove(path)
+        return
+    }
+    let out = block(1024)
+    add(mut out, "{\"v\":1,\"grants\":[")
+    for i in 0..sealed.len() {
+        if i > 0 { add(mut out, ",") }
+        add_json(mut out, std.enc.base64_str(a.held.get(sealed[i]), .Standard))
+    }
+    add(mut out, "]}")
+    let _ = Files.write(path, out)
+}
+
+/// Files on disk: written beside, for the user only from the start, synced,
+/// and put in place whole. (std's `write_atomic` makes them readable to all.)
+pub layer OnDisk: Files needs { std.os.Libc } {
+    fn read(path: str) -> Option<std.bytes.Bytes> {
+        let b = std.bytes.Bytes.new()
+        try { std.os.read_file(path, mut b)? } catch { std.os.Errno { .. } => return .None }
+        .Some(move b)
+    }
+    fn write(path: str, bytes: [u8]) -> bool {
+        let new = "$path.new"
+        std.os.unlink_quiet(new)
+        try {
+            let f = std.os.open(new, std.os.O_WRONLY | std.os.O_CREAT | std.os.O_EXCL, 384)?
+            let ok = try { std.os.write_all(f, bytes)?
+                std.os.sync_as(f, .Stable)?
+                true
+            } catch { std.os.Errno { .. } => false }
+            std.os.close_quiet(move f)
+            if !ok { std.os.unlink_quiet(new) }
+            if ok { std.os.rename(new, path)? }
+            ok
+        } catch { std.os.Errno { .. } => false }
+    }
+    fn remove(path: str) { std.os.unlink_quiet(path) }
+}

@@ -1,0 +1,58 @@
+// The seams of the test harness (../../../seam/helpers_agent.h). `vh_agent_*`
+// stand for Vulti's engine and core: the harness answers them.
+namespace agent.seam
+
+extern service Vh {
+    fn call(request: [u8]) -> i64 = "vh_agent_call";
+    fn take(mut out: [u8]) = "vh_agent_take";
+}
+
+layer Harness: agent.Core needs { Vh } {
+    fn call(request: [u8]) -> std.bytes.Bytes {
+        let n = Vh.call(request).to_u64()
+        let v = std.Vec.zeroed_u8(if n < 64 { 64 } else { n })
+        Vh.take(mut v)
+        let b = std.bytes.Bytes.from_vec(move v)
+        b.truncate(n)
+        b
+    }
+}
+
+/// Runs the lines the harness gives, one after the other, each to its end. Gives 1.
+@export("vb_agent_run")
+pub fn vb_agent_run(dir: [u8], name: [u8], version: [u8]) -> i32 {
+    provide { Vh, Harness, std.os.Libc, agent.OnDisk } {
+        let a = agent.Agent.new(std.text.from_utf8_lossy(dir), std.text.from_utf8_lossy(name), std.text.from_utf8_lossy(version))
+        let out = agent.block(4096)
+        while a.next_line() is .Some(line) {
+            let waiting = a.handle(line, mut out)
+            line.zeroize()
+            if waiting is .Some(w) { while !a.answered(w, mut out) { a.pass(250) } }
+            a.reply(out)
+            out.truncate_zeroize(0)
+        }
+        out.zeroize()
+        a.close()
+    }
+    1
+}
+
+/// The program: MCP on `input` and `output`, both left open. Gives 1, or 2 when
+/// automatic sync did not start.
+@export("vb_agent_serve")
+pub fn vb_agent_serve(dir: [u8], name: [u8], version: [u8], input: i32, output: i32) -> i32 {
+    provide { Vh, Harness, std.os.Libc, agent.OnDisk } {
+        let a = agent.Agent.new(std.text.from_utf8_lossy(dir), std.text.from_utf8_lossy(name), std.text.from_utf8_lossy(version))
+        let started = try { a.start()?
+            true
+        } catch { agent.Failed { .. } => false }
+        if started {
+            let (i, o) = (std.os.from_raw(input), std.os.from_raw(output))
+            agent.serve(mut a, i, o)
+            let _ = std.os.into_raw(move i)
+            let _ = std.os.into_raw(move o)
+        }
+        a.close()
+        if started { 1 } else { 2 }
+    }
+}

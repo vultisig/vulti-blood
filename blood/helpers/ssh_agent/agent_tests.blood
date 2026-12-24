@@ -1,0 +1,92 @@
+namespace ssh_agent
+
+/// A core with one key, of ones, that signs with nines unless the user is "no".
+layer Fake: Core {
+    fn keys() -> Vec<Listed> {
+        let one: [u8; 32] = [1; 32]
+        [Listed { blob: ed25519_blob(one) ?? std.bytes.Bytes.new(), name: "k\n" }]
+    }
+    fn on_curve(point: [u8]) -> bool { false }
+    fn sha256(data: [u8]) -> [u8; 32] { [0; 32] }
+    fn sign(ask: Ask, data: [u8]) -> Option<std.bytes.Bytes> {
+        if ask.what is .Login { user, .. } { if user == "no" { return .None } }
+        let nines = std.bytes.Bytes.new()
+        nines.resize(64, 9)
+        .Some(move nines)
+    }
+}
+
+fn sign_in(user: str, key: [u8]) -> std.bytes.Bytes {
+    let d = std.bytes.Bytes.new()
+    let session: [u8; 32] = [7; 32]
+    put(mut d, session)
+    d.push_byte(50)
+    put(mut d, user)
+    put(mut d, "ssh-connection")
+    put(mut d, "publickey")
+    d.push_byte(1)
+    put(mut d, "ssh-ed25519")
+    put(mut d, key)
+    d
+}
+
+fn ask(user: str, seed: u8) -> u8 {
+    provide { Fake } {
+        let key = ed25519_blob([seed; 32]) ?? std.bytes.Bytes.new()
+        let b = std.bytes.Bytes.new()
+        b.push_byte(13)
+        put(mut b, key)
+        put(mut b, sign_in(user, key))
+        b.push_u32_be(0)
+        reply(b).byte(4)
+    }
+}
+
+test "signs a sign-in with a key it offers, and only then" {
+    assert ask("git", 1) == 14
+    assert ask("git", 2) == 5
+    assert ask("ro\u{200B}ot", 1) == 5
+    assert ask("ro\u{202E}ot", 1) == 5
+    assert ask("no", 1) == 5
+}
+
+test "everything else is refused" {
+    provide { Fake } {
+        for kind in 0..256 {
+            let want: u8 = if kind == 11 { 12 } else { 5 }
+            assert reply([kind.to_u8()]).byte(4) == want
+        }
+        assert std.bytes.eq(reply([]), b"\0\0\0\x01\x05")
+    }
+}
+
+test "lengths" {
+    assert body_length(b"\0\0\0\x01") == .Some(1)
+    assert body_length(b"\0\x04\0\0") == .Some(MAX_BODY)
+    assert body_length(b"\0\x04\0\x01").is_none()
+    assert body_length(b"\0\0\0\0").is_none()
+}
+
+test "mpints are minimal and positive" {
+    let b = std.bytes.Bytes.new()
+    put_mpint(mut b, b"\0\0\x7F")
+    put_mpint(mut b, b"\x80\x01")
+    put_mpint(mut b, b"\0\0")
+    assert std.bytes.eq(b, b"\0\0\0\x01\x7F\0\0\0\x03\0\x80\x01\0\0\0\0")
+}
+
+test "a comment is one line with no space around it" {
+    assert clean_comment("a") == "a"
+    assert clean_comment("\u{2003}two \u{7}words\u{A0}\n") == "two words"
+    assert clean_comment(" \u{85}\t") == ""
+}
+
+test "a line for a key" {
+    provide { Fake } {
+        let one: [u8; 32] = [1; 32]
+        let blob = ed25519_blob(one) ?? std.bytes.Bytes.new()
+        let line = key_line(blob, "a") ?? ""
+        assert line.ends_with(" a")
+        assert std.bytes.eq(key_line_blob(line) ?? std.bytes.Bytes.new(), blob)
+    }
+}

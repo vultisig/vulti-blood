@@ -1,0 +1,172 @@
+// What the agent stands on: the vault and its device key, automatic sync with
+// the owner's devices, the clock, every primitive. All of it is behind one
+// function, so that what goes in and out can be wiped in one place.
+//
+// A call is its name and its arguments, an answer "ok" or "no", how many fields
+// of events follow, those, and the results: fields, each its length (u32,
+// big-endian) and its bytes.
+namespace agent
+
+pub service Core {
+    fn call(request: [u8]) -> std.bytes.Bytes from {}
+}
+
+/// Why a call did not do what it was asked. `own`: in the agent's words, for
+/// the client as they are.
+@derive(Copy) pub struct Failed { pub why: Text, pub own: bool }
+
+pub struct Agent {
+    dir: str
+    name: str
+    version: str
+    pub held: Held
+    /// The last package opened, as it came (sealed), and what is in it.
+    sealed: std.bytes.Bytes
+    opened: bool
+    logins: Vec<Entry>
+    asked: Vec<Asked>
+    /// Automatic sync was made, and is on.
+    auto: bool
+    syncing: bool
+    last_update: i64
+    removed: bool
+    /// While a batch runs: its saves, written to the log once at the end.
+    batch: bool
+    made: Vec<Save>
+}
+
+/// An agent that keeps its files in the folder `dir`; `name` is what the owner sees.
+pub fn Agent.new(move dir: str, move name: str, move version: str) -> Agent needs { Core, Files } {
+    let a = Agent {
+        dir, name, version, held: Held.new(), sealed: std.bytes.Bytes.new(), opened: false, logins: [], asked: [],
+        auto: false, syncing: false, last_update: 0, removed: false, batch: false, made: [],
+    }
+    let _ = a.try_ask("ensure_slots", [])
+    a.held.end_call()
+    a
+}
+
+pub fn Agent.close(move a: Agent) needs { Core, Files } {
+    a.sync()
+    let _ = a.try_ask("stop", [])
+    let Agent { held, .. } = move a
+    held.wipe()
+}
+
+/// A call; what it answers is held until the end of the request.
+fn Agent.ask(mut a: Agent, name: str, args: [Text]) -> Vec<Text> needs { Core, Files } fails { Failed } {
+    let size = name.len() + 4
+    for t in args { size = size + 4 + a.held.get(t).len() }
+    let request = block(size)
+    request.push_u32_be(name.len().to_u32())
+    request.push_bytes(name)
+    for t in args {
+        let s = a.held.get(t)
+        request.push_u32_be(s.len().to_u32())
+        request.push_bytes(s)
+    }
+    let answer = a.held.hold(Core.call(request))
+    request.zeroize()
+    let all = a.held.fields(answer) ?? []
+    if all.len() < 2 { fail a.failed("the core did not answer", []) }
+    let events = a.held.int(all[1]).to_u64()
+    a.events(all[2..2 + events])
+    let rest: Vec<Text> = []
+    for t in all[2 + events..] { rest.push(t) }
+    // An ask for logins that sync refuses says why in words for the client.
+    if !a.held.is(all[0], "ok") { fail Failed { why: rest[1], own: name == "ask_logins" && a.held.is(rest[0], "refused") } }
+    rest
+}
+
+/// The same, where nothing can be done about a failure.
+fn Agent.try_ask(mut a: Agent, name: str, args: [Text]) -> Vec<Text> needs { Core, Files } {
+    try { a.ask(name, args)? } catch { Failed { .. } => [] }
+}
+
+/// The first result, if there is one.
+fn Agent.ask_one(mut a: Agent, name: str, args: [Text]) -> Option<Text> needs { Core, Files } fails { Failed } {
+    let all = a.ask(name, args)?
+    if all.is_empty() { .None } else { .Some(all[0]) }
+}
+
+/// What happened meanwhile. Nobody listens before automatic sync is made.
+fn Agent.events(mut a: Agent, all: [Text]) needs { Files } {
+    if !a.auto { return }
+    let i: u64 = 0
+    while i < all.len() {
+        if a.held.is(all[i], "updated") {
+            a.last_update = a.held.int(all[i + 1])
+            i = i + 2
+        } else if a.held.is(all[i], "grants") {
+            let n = a.held.int(all[i + 1]).to_u64()
+            a.save_grants(all[i + 2..i + 2 + n])
+            i = i + 2 + n
+        } else {
+            if a.held.is(all[i], "removed") { a.removed = true }
+            i = i + 1
+        }
+    }
+}
+
+/// A failure in the agent's own words: `form` with each `%` one of `texts`.
+fn Agent.failed(mut a: Agent, form: str, texts: [Text]) -> Failed { Failed { why: a.held.say(form, texts), own: true } }
+
+fn Agent.lit(mut a: Agent, s: str) -> Text { a.held.put(s) }
+
+fn Agent.now(mut a: Agent) -> i64 needs { Core, Files } {
+    let all = a.try_ask("now", [])
+    if all.is_empty() { 0 } else { a.held.int(all[0]) }
+}
+
+/// The site's host, as every Vulti makes it of what is typed; else it in lower case.
+fn Agent.host_of(mut a: Agent, site: Text) -> Text needs { Core, Files } fails { Failed } {
+    if a.ask_one("host", [site])? is .Some(h) { return h }
+    a.held.lower(site)
+}
+
+/// Automatic sync, made when it is first used; with it come the grants
+/// that outlasted a restart.
+fn Agent.sync(mut a: Agent) needs { Core, Files } {
+    if a.auto { return }
+    a.auto = true
+    let kept = a.load_grants()
+    if !kept.is_empty() { let _ = a.try_ask("restored", kept) }
+}
+
+/// Automatic sync as a member: saves go to the owner, newer packages come back.
+pub fn Agent.start(mut a: Agent) needs { Core, Files } fails { Failed } {
+    a.syncing = true
+    a.sync()
+    let _ = a.ask("start", [])?
+}
+
+/// A new save goes now, not at the next round.
+fn Agent.send_now(mut a: Agent) needs { Core, Files } {
+    if !a.syncing { return }
+    let _ = a.try_ask("stop", [])
+    let _ = a.try_ask("start", [])
+}
+
+// For the harness, which gives the lines and takes the replies as it answers
+// the core's calls.
+
+pub fn Agent.next_line(mut a: Agent) -> Option<std.bytes.Bytes> needs { Core, Files } {
+    let all = a.try_ask("harness.next", [])
+    if all.is_empty() { return .None }
+    let line = block(all[0].to.to_u64())
+    line.push_bytes(a.held.get(all[0]))
+    a.held.end_call()
+    .Some(move line)
+}
+
+pub fn Agent.reply(mut a: Agent, out: std.bytes.Bytes) needs { Core, Files } {
+    let args: Vec<Text> = []
+    if out.len() > 0 { args.push(a.held.put(out)) }
+    let _ = a.try_ask("harness.reply", args)
+    a.held.end_call()
+}
+
+pub fn Agent.pass(mut a: Agent, ms: i64) needs { Core, Files } {
+    let _ = a.try_ask("sleep", [a.held.number(ms)])
+    a.held.end_call()
+}

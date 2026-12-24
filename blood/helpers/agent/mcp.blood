@@ -1,0 +1,209 @@
+// The MCP server (2025-06-18, JSON-RPC over stdio, one message a line):
+// docs/REMOTE-AGENT.md "MCP tools". stdout is the protocol's; nothing is logged.
+//
+// A line, its texts, what the core answered to it and the reply are wiped
+// before the next line is read. What stays is the last package, opened.
+namespace agent
+
+/// The longest line read; a batch of 2,000 logins is under half of one.
+const MAX_LINE: u64 = 4194304
+/// Calls that may wait for the owner at once.
+const MAX_WAITS: u64 = 64
+const LOOK_MS: i64 = 250
+const CHUNK: u64 = 65536
+
+/// A request that waits, by its id as it was written.
+pub struct Waiting { id: std.bytes.Bytes, wait: Wait }
+
+/// Handles one line. The reply, if there is one now, is put in `out`, which is
+/// empty; else the request may wait.
+pub fn Agent.handle(mut a: Agent, line: [u8], mut out: std.bytes.Bytes) -> Option<Waiting> needs { Core, Files } {
+    let made: Option<Waiting> = .None
+    let doc = sjson.Doc.parse(line, sjson.Limits { depth: 32 }) ?? return a.bad_line(mut out)
+    if !doc.is_value() || !doc.root().is_object() { return a.bad_line(mut out) }
+    if given(doc.root(), "id") is .Some(id) {
+        let room = sjson.Room.new(line.len())
+        begin_reply(mut out, id.raw())
+        if move a.request(doc.root(), mut room, mut out) is .Some(wait) {
+            out.truncate_zeroize(0)
+            let own = std.bytes.Bytes.new()
+            own.push_bytes(id.raw())
+            made = .Some(Waiting { id: move own, wait: move wait })
+        }
+        room.wipe()
+    }
+    a.held.end_call()
+    made
+}
+
+fn Agent.bad_line(mut a: Agent, mut out: std.bytes.Bytes) -> Option<Waiting> {
+    begin_reply(mut out, "null")
+    add(mut out, ",\"error\":{\"code\":-32700,\"message\":\"parse error\"}}")
+    .None
+}
+
+fn begin_reply(mut out: std.bytes.Bytes, id: [u8]) {
+    add(mut out, "{\"jsonrpc\":\"2.0\",\"id\":")
+    add(mut out, id)
+}
+
+fn Agent.request(mut a: Agent, msg: sjson.Val, mut room: sjson.Room, mut out: std.bytes.Bytes) -> Option<Wait> needs { Core, Files } {
+    let none = sjson.Doc.parse("{}", sjson.Limits { depth: 1 })?
+    let params = object(msg, "params") ?? none.root()
+    let method = a.text(given(msg, "method"), mut room)
+    let is = if method is .Some(m) { a.owned(m) } else { "null" }
+    match is {
+        "initialize" => {
+            let version: u64 = 0
+            if given(params, "protocolVersion") is .Some(p) { for i in 0..3u64 { if p.is(VERSIONS[i]) { version = i } } }
+            add(mut out, ",\"result\":{\"protocolVersion\":\"")
+            add(mut out, VERSIONS[version])
+            add(mut out, "\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"vulti-agent\",\"version\":")
+            add_json(mut out, a.version)
+            add(mut out, "},\"instructions\":")
+            add_json(mut out, INSTRUCTIONS)
+            add(mut out, "}}")
+        },
+        "ping" => add(mut out, ",\"result\":{}}"),
+        "tools/list" => {
+            add(mut out, ",\"result\":{\"tools\":[")
+            for i in 0..TOOLS.len() {
+                if i > 0 { add(mut out, ",") }
+                add(mut out, TOOLS[i])
+            }
+            add(mut out, "]}}")
+        },
+        "tools/call" => {
+            let name = a.text(given(params, "name"), mut room) ?? NOTHING
+            try {
+                match a.tool(name, object(params, "arguments") ?? none.root(), mut room)? {
+                    .Result(t) => a.finish(mut out, t, false),
+                    .Waits(w) => return .Some(move w),
+                }
+            } catch { Failed { why, own } => a.finish(mut out, a.in_words(Failed { why, own }), true) }
+        },
+        _ => {
+            add(mut out, ",\"error\":{\"code\":-32601,\"message\":")
+            add_json(mut out, "method not found: $is")
+            add(mut out, "}}")
+        },
+    }
+    .None
+}
+
+fn object(v: sjson.Val, key: str) -> Option<sjson.Val> from { v } {
+    let x = v.get(key)?
+    if x.is_object() { .Some(x) } else { .None }
+}
+
+fn Agent.in_words(mut a: Agent, f: Failed) -> Text { if f.own { f.why } else { a.held.say("Vulti: %", [f.why]) } }
+
+fn Agent.finish(mut a: Agent, mut out: std.bytes.Bytes, t: Text, error: bool) {
+    add(mut out, ",\"result\":{\"content\":[{\"type\":\"text\",\"text\":")
+    add_json(mut out, a.held.get(t))
+    add(mut out, "}],\"isError\":$error}}")
+}
+
+/// Looks at a request that waits; true when its reply is in `out`, which is empty.
+pub fn Agent.answered(mut a: Agent, w: Waiting, mut out: std.bytes.Bytes) -> bool needs { Core, Files } {
+    let done = true
+    begin_reply(mut out, w.id)
+    try {
+        if a.look(w.wait)? is .Some(t) { a.finish(mut out, t, false) } else { done = false }
+    } catch { Failed { why, own } => a.finish(mut out, a.in_words(Failed { why, own }), true) }
+    if !done { out.truncate_zeroize(0) }
+    a.held.end_call()
+    done
+}
+
+/// Whether `line` takes back the request `w`: then it gets no reply. The ask
+/// itself stays open with the owner.
+fn takes_back(line: sjson.Doc, w: Waiting) -> bool {
+    let .Some(m) = line.root().get("method") else { return false }
+    let .Some(params) = object(line.root(), "params") else { return false }
+    if !m.is("notifications/cancelled") { return false }
+    let .Some(id) = params.get("requestId") else { return false }
+    std.bytes.eq(id.raw(), w.id)
+}
+
+// -------------------------------------------------------------------- stdio
+
+/// `gone`: nobody reads the replies any more.
+struct Server { line: std.bytes.Bytes, out: std.bytes.Bytes, waits: Vec<Waiting>, too_long: bool, gone: bool }
+
+/// Serves until `input` ends and what waits then is answered. One call at a
+/// time runs; those that wait for the owner stand aside meanwhile.
+pub fn serve(mut a: Agent, input: std.os.Fd, output: std.os.Fd) needs { Core, Files, std.os.Libc } {
+    let s = Server { line: block(4096), out: block(4096), waits: [], too_long: false, gone: false }
+    let chunk = std.bytes.Bytes.with_capacity(CHUNK)
+    let open = true
+    while !s.gone && (open || !s.waits.is_empty()) {
+        let wait_ms: i32 = if s.waits.is_empty() { -1 } else { LOOK_MS.to_i32() }
+        let ready = std.os.term_poll(if open { std.os.Fd.borrow(input).raw_fd() } else { -1 }, POLLIN, wait_ms)
+        if open && ready != 0 {
+            let got = try { chunk.read_from_fd_upto(input, CHUNK)? } catch { std.os.Errno { .. } => 0 }
+            let from: u64 = 0
+            while from < chunk.len() {
+                let end = std.bytes.find_byte(chunk, from, chunk.len(), '\n')
+                s.take(chunk.view_range(from, end))
+                if end < chunk.len() { a.line_ended(mut s, output) }
+                from = end + 1
+            }
+            chunk.truncate_zeroize(0)
+            if got == 0 {
+                open = false
+                a.line_ended(mut s, output)
+            }
+        }
+        let still: Vec<Waiting> = []
+        for w in move std.mem.take(mut s.waits) {
+            if a.answered(w, mut s.out) { s.send(output) } else { still.push(move w) }
+        }
+        s.waits = move still
+    }
+    s.line.zeroize()
+    s.out.zeroize()
+}
+
+/// poll's "there is something to read", on every system.
+const POLLIN: i16 = 1
+
+fn Server.take(mut s: Server, part: [u8]) {
+    if s.line.len() + part.len() > MAX_LINE { s.too_long = true }
+    if !s.too_long { add(mut s.line, part) }
+}
+
+fn Agent.line_ended(mut a: Agent, mut s: Server, output: std.os.Fd) needs { Core, Files, std.os.Libc } {
+    if s.too_long {
+        let _ = a.bad_line(mut s.out)
+    } else if !is_ascii_blank(s.line) {
+        if sjson.Doc.parse(s.line, sjson.Limits { depth: 32 }) is .Some(doc) {
+            let still: Vec<Waiting> = []
+            for w in move std.mem.take(mut s.waits) { if !takes_back(doc, w) { still.push(move w) } }
+            s.waits = move still
+        }
+        if move a.handle(s.line, mut s.out) is .Some(w) {
+            if s.waits.len() < MAX_WAITS {
+                s.waits.push(move w)
+            } else {
+                begin_reply(mut s.out, w.id)
+                a.finish(mut s.out, a.lit("Too many calls wait for the owner. Wait for their replies."), true)
+                a.held.end_call()
+            }
+        }
+    }
+    s.too_long = false
+    s.line.truncate_zeroize(0)
+    if s.out.len() > 0 { s.send(output) }
+}
+
+fn is_ascii_blank(s: [u8]) -> bool {
+    for b in s { if b != ' ' && !(b >= 9 && b <= 13) { return false } }
+    true
+}
+
+fn Server.send(mut s: Server, output: std.os.Fd) needs { std.os.Libc } {
+    add(mut s.out, "\n")
+    try { std.os.write_all(output, s.out)? } catch { std.os.Errno { .. } => s.gone = true }
+    s.out.truncate_zeroize(0)
+}

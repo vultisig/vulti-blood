@@ -1,0 +1,583 @@
+// The tools (AgentMcp.kt): a call's arguments, checked, and its result in words.
+// A wait for the owner does not hold up the rest: the call becomes a `Wait`,
+// looked at again until they answer or its time is over.
+namespace agent
+
+const WAIT_MS: i64 = 45000
+const WAIT_MAX_S: i64 = 50
+const STATUS_SAVES: u64 = 50
+const LIST_PAGE: i64 = 50
+const LIST_PAGE_MAX: i64 = 200
+const LIST_LENGTH: u64 = 32000
+
+/// What a call gives: its result, or a wait for the owner's answer.
+pub enum Given { Result(Text), Waits(Wait) }
+
+/// A call that waits. `ask`: the ask's id with the core.
+pub struct Wait {
+    code: bool, ask: str, until: i64,
+    /// For a code, the site as asked for; else the purpose, and how many logins.
+    about: str, logins: u64,
+}
+
+/// An argument, unless it is missing or null.
+fn given(g: sjson.Val, key: str) -> Option<sjson.Val> from { g } {
+    let v = g.get(key)?
+    if v.is_null() { .None } else { .Some(v) }
+}
+
+/// A whole number in i64's range, as the JVM's `Long`.
+fn long(v: sjson.Val) -> Option<i64> {
+    let raw = v.raw()
+    if !v.is_number() || raw.len() > 20 { return .None }
+    try { .Some(std.text.parse_i64(std.text.from_utf8_lossy(raw))?) } catch { std.Malformed { .. } => .None, std.Overflow => .None }
+}
+
+/// Any number without its fraction; past i64's range, its end.
+fn whole(v: sjson.Val) -> Option<i64> {
+    if long(v) is .Some(n) { return .Some(n) }
+    let f = v.as_f64()?
+    if f >= 9.2e18 { return .Some(9223372036854775807) }
+    if f <= -9.2e18 { return .Some(-9223372036854775807) }
+    .Some(std.f64.trunc(f).to_i64())
+}
+
+/// The same as the JVM's `toInt`: a whole number's low 32 bits, any other's nearest.
+fn int(v: sjson.Val) -> Option<i64> {
+    if long(v) is .Some(n) {
+        let low = n & 0xFFFFFFFF
+        return .Some(if low > 2147483647 { low - 4294967296 } else { low })
+    }
+    let n = whole(v)?
+    .Some(if n > 2147483647 { 2147483647 } else if n < -2147483648 { -2147483648 } else { n })
+}
+
+fn Agent.text(mut a: Agent, v: Option<sjson.Val>, mut room: sjson.Room) -> Option<Text> { .Some(a.held.put(v?.text(mut room)?)) }
+
+/// An argument that must be there, as it is.
+fn Agent.arg(mut a: Agent, g: sjson.Val, key: str, mut room: sjson.Room) -> Text fails { Failed } {
+    if a.text(given(g, key), mut room) is .Some(t) { if !a.held.empty(t) { return t } }
+    fail a.failed("missing \"%\"", [a.lit(key)])
+}
+
+/// One that need not, without the space around it.
+fn Agent.opt(mut a: Agent, g: sjson.Val, key: str, mut room: sjson.Room) -> Option<Text> {
+    let t = a.held.trim(a.text(given(g, key), mut room)?)
+    if a.held.empty(t) { .None } else { .Some(t) }
+}
+
+/// A number, or a text of one.
+fn Agent.num(mut a: Agent, g: sjson.Val, key: str, mut room: sjson.Room) -> Option<i64> {
+    let v = given(g, key)?
+    if v.is_number() { return int(v) }
+    let t = a.text(.Some(v), mut room)?
+    let s = a.held.get(t)
+    let signed = s.len() > 0 && (s[0] == '-' || s[0] == '+')
+    let digits = if signed { s[1..] } else { s }
+    if digits.is_empty() { return .None }
+    let n: i64 = 0
+    for b in digits {
+        if b < '0' || b > '9' { return .None }
+        n = n * 10 + (b - '0').to_i64()
+        if n > 2147483648 { return .None }
+    }
+    if signed && s[0] == '-' { return .Some(0 - n) }
+    if n > 2147483647 { .None } else { .Some(n) }
+}
+
+fn Agent.which(mut a: Agent, g: sjson.Val, mut room: sjson.Room) -> Ref fails { Failed } {
+    if a.opt(g, "id", mut room) is .Some(id) { return Ref { site: NOTHING, username: NOTHING, id } }
+    let site = a.arg(g, "site", mut room)?
+    Ref { site, username: a.arg(g, "username", mut room)?, id: NOTHING }
+}
+
+/// A batch call's `logins`: each an id, or site and username, with its own
+/// label if given. `.None`: not a batch call.
+fn Agent.logins_of(mut a: Agent, g: sjson.Val, mut room: sjson.Room) -> Option<Vec<(Ref, Option<Text>)>> fails { Failed } {
+    let .Some(list) = given(g, "logins") else { return .None }
+    if !list.is_array() { return .None }
+    let all: Vec<(Ref, Option<Text>)> = []
+    let it = list.elems()
+    while it.next(list) is .Some(v) {
+        if a.text(.Some(v), mut room) is .Some(id) {
+            all.push((Ref { site: NOTHING, username: NOTHING, id }, .None))
+        } else if v.is_object() {
+            let w = Ref { site: a.opt(v, "site", mut room) ?? NOTHING, username: a.opt(v, "username", mut room) ?? NOTHING, id: a.opt(v, "id", mut room) ?? NOTHING }
+            all.push((w, a.opt(v, "label", mut room)))
+        } else {
+            fail a.failed("each of logins is an id, or {\"id\"} or {\"site\",\"username\"}", [])
+        }
+    }
+    .Some(move all)
+}
+
+fn Agent.factor(mut a: Agent, g: sjson.Val, mut room: sjson.Room) -> Option<Factor> needs { Core, Files } fails { Failed } {
+    let .Some(method) = a.opt(g, "second_factor", mut room) else { return .None }
+    let known = false
+    for m in a.ask("methods", [])? { if a.held.same(m, method) { known = true } }
+    if !known { fail a.no_factor()? }
+    let detail = a.opt(g, "second_factor_detail", mut room) ?? NOTHING
+    .Some(Factor { method, detail })
+}
+
+fn Agent.no_factor(mut a: Agent) -> Failed needs { Core, Files } fails { Failed } {
+    let methods = a.ask("methods", [])?
+    a.failed("second_factor is one of %", [a.joined(methods)])
+}
+
+/// How long a call may wait: 45 seconds, or as asked, 50 at most.
+fn Agent.wait_ms(mut a: Agent, g: sjson.Val, mut room: sjson.Room) -> i64 fails { Failed } {
+    let .Some(s) = a.num(g, "wait_seconds", mut room) else { return WAIT_MS }
+    if s < 0 { fail a.failed("wait_seconds is 0 to 50", []) }
+    (if s > WAIT_MAX_S { WAIT_MAX_S } else { s }) * 1000
+}
+
+/// Runs the tool `name`.
+fn Agent.tool(mut a: Agent, name: Text, g: sjson.Val, mut room: sjson.Room) -> Given needs { Core, Files } fails { Failed } {
+    // No tool's name is longer; one that is matches none.
+    let called = a.owned(name)
+    let t = match called {
+        "vulti_list" => a.list(g, mut room)?,
+        "vulti_get" => a.got(g, mut room)?,
+        "vulti_need_logins" => return a.ask_for_logins(g, mut room)?,
+        "vulti_need_code" => return a.ask_for_code(g, mut room)?,
+        "vulti_add" => {
+            let (site, user) = (a.arg(g, "site", mut room)?, a.arg(g, "username", mut room)?)
+            let password = a.arg(g, "password", mut room)?
+            let l = a.add_login(site, user, password, a.factor(g, mut room)?)?
+            a.held.say("Saved % on %, queued for the owner (% not yet delivered).", [l.username, l.site, a.unsynced()?])
+        },
+        "vulti_edit" => {
+            let w = a.which(g, mut room)?
+            let password = a.arg(g, "password", mut room)?
+            let new_name = a.text(given(g, "new_username"), mut room)
+            let l = a.edit(w, password, new_name, a.factor(g, mut room)?)?
+            a.held.say("Saved the new password for % on %. The owner keeps it or not; until then Get here gives the new one (% not yet delivered).", [l.username, l.site, a.unsynced()?])
+        },
+        "vulti_set_second_factor" => {
+            let w = a.which(g, mut room)?
+            let .Some(f) = a.factor(g, mut room)? else { fail a.no_factor()? }
+            let l = a.set_factor(w, f)?
+            a.held.say("Recorded how % on % gets its 2FA. The owner keeps it or not (% not yet delivered).", [l.username, l.site, a.unsynced()?])
+        },
+        "vulti_retire" => a.retired(g, mut room)?,
+        "vulti_label" => a.labelled(g, mut room)?,
+        "vulti_cancel" => {
+            let (all, i) = a.cancel(a.arg(g, "save", mut room)?)?
+            let more = match all[i].kind {
+                "edit" => " Get here gives the owner's password again.",
+                "add" => " Get here may still find it until the owner's next update.",
+                _ => "",
+            }
+            a.held.say("Cancelled: % for % on %; it will not reach the owner.%", [a.lit(all[i].what), a.lit(all[i].username), a.lit(all[i].site), a.lit(more)])
+        },
+        "vulti_note" => {
+            let w = a.which(g, mut room)?
+            let (line, replace) = (a.text(given(g, "add"), mut room), a.text(given(g, "replace"), mut room))
+            let l = a.note(w, line, replace, a.text(given(g, "was"), mut room))?
+            a.held.say(if given(g, "add").is_some() { "Added the line to the notes of % on %. The owner keeps it or not (% not yet delivered)." }
+                else { "Replaced the notes of % on %. The owner keeps it or not (% not yet delivered)." }, [l.username, l.site, a.unsynced()?])
+        },
+        "vulti_generate_password" => a.generated(g, mut room)?,
+        "vulti_status" => a.status()?,
+        _ => fail a.failed("unknown tool: %", [name]),
+    }
+    .Result(t)
+}
+
+fn Agent.generated(mut a: Agent, g: sjson.Val, mut room: sjson.Room) -> Text needs { Core, Files } fails { Failed } {
+    let kind = a.text(given(g, "kind"), mut room)
+    let length: Option<i64> = if given(g, "length") is .Some(v) { int(v) } else { .None }
+    let symbols = if given(g, "symbols") is .Some(v) { v.as_bool() ?? true } else { true }
+    let characters = if kind is .Some(k) { a.held.is(k, "characters") } else { length.is_some() }
+    if characters { return a.characters(length ?? 20, symbols)? }
+    let n: i64 = if given(g, "words") is .Some(v) { int(v) ?? 4 } else { 4 }
+    let words = a.held.number(if n < 2 { 2 } else if n > 5 { 5 } else { n })
+    a.ask("words", [words, a.lit(if symbols { "1" } else { "0" })])?[0]
+}
+
+fn Agent.retired(mut a: Agent, g: sjson.Val, mut room: sjson.Room) -> Text needs { Core, Files } fails { Failed } {
+    if a.logins_of(g, mut room)? is .Some(all) {
+        let plain: Vec<(Ref, Option<Text>)> = []
+        for (w, _) in all { plain.push((w, .None)) }
+        let done = a.batch(plain)?
+        return a.batch_reply("Asked the owner to retire", done, " Each waits under their pending saves until they Retire it or not; nothing is deleted.")?
+    }
+    let l = a.retire(a.which(g, mut room)?)?
+    a.send_now()
+    a.held.say("Asked the owner to retire % on %. It waits under their pending saves until they Retire it or not; nothing is deleted (% not yet delivered).", [l.username, l.site, a.unsynced()?])
+}
+
+fn Agent.labelled(mut a: Agent, g: sjson.Val, mut room: sjson.Room) -> Text needs { Core, Files } fails { Failed } {
+    if a.logins_of(g, mut room)? is .Some(all) {
+        let for_all = a.opt(g, "label", mut room)
+        let each: Vec<(Ref, Option<Text>)> = []
+        for (w, own) in all {
+            let label = if own.is_some() { own } else { for_all }
+            if label.is_none() { fail a.failed("each login needs a label, or give label for all", []) }
+            each.push((w, label))
+        }
+        let done = a.batch(each)?
+        return a.batch_reply("Labelled", done, " The owner's Vulti applies them as they arrive, with nothing to review.")?
+    }
+    let label = a.arg(g, "label", mut room)?
+    let l = a.label(a.which(g, mut room)?, label)?
+    a.send_now()
+    let named = a.ask("label_name", [label])?[0]
+    a.held.say("Labelled % on % %. The owner's Vulti applies it when it next hears from you (% not yet delivered).", [l.username, l.site, named, a.unsynced()?])
+}
+
+fn Agent.batch_reply(mut a: Agent, done: str, all: Vec<Outcome>, then: str) -> Text needs { Core, Files } fails { Failed } {
+    let failed: i64 = 0
+    for x in all { if x.error.is_some() { failed = failed + 1 } }
+    let n = all.len().to_i64()
+    let b = block(256)
+    a.held.fill(mut b, "% % of % (% not yet delivered).", [a.lit(done), a.held.number(n - failed), a.held.number(n), a.unsynced()?])
+    if failed > 0 { add(mut b, " Not done:") }
+    for x in all {
+        if x.error is .Some(why) { a.held.fill(mut b, "\n- %: %", [a.name_of(x.login), why]) }
+    }
+    add(mut b, then)
+    a.held.hold(move b)
+}
+
+// ------------------------------------------------------------- vulti_get
+
+fn Agent.got(mut a: Agent, g: sjson.Val, mut room: sjson.Room) -> Text needs { Core, Files } fails { Failed } {
+    let id = a.opt(g, "id", mut room)
+    let all: Vec<Login> = []
+    if id is .Some(i) {
+        if a.key(i)? is .Some(k) { return a.key_reply(k) }
+        all.push(a.by_id(i)?)
+    } else {
+        all = a.get(a.arg(g, "site", mut room)?)?
+    }
+    if all.is_empty() { return a.held.say("No shared login for %.", [a.arg(g, "site", mut room)?]) }
+    let b = block(1024)
+    let (asks, pending) = (false, false)
+    add(mut b, "[")
+    for i in 0..all.len() {
+        let l = all[i]
+        if i > 0 { add(mut b, ",") }
+        a.member(mut b, "{\"id\":", l.id)
+        a.member(mut b, ",\"site\":", l.site)
+        a.member(mut b, ",\"username\":", l.username)
+        if l.ask {
+            asks = true
+            add(mut b, ",\"ask\":true}")
+            continue
+        }
+        a.member(mut b, ",\"password\":", l.password)
+        a.member(mut b, ",\"notes\":", l.notes)
+        if l.until > 0 { a.member(mut b, ",\"allowed_until\":", a.held.time(l.until * 1000)) }
+        if l.pending {
+            pending = true
+            add(mut b, ",\"pending_change\":true")
+        }
+        add(mut b, "}")
+    }
+    add(mut b, "]")
+    if asks { add(mut b, "\nLogins with \"ask\": true are ask first: ask the owner with vulti_need_logins to get their passwords.") }
+    if pending {
+        add(mut b, "\nLogins with \"pending_change\": true show your own change, waiting for the owner; it is kept in memory only, until the owner's allowance ends.")
+    }
+    a.held.hold(move b)
+}
+
+fn Agent.member(a: Agent, mut out: std.bytes.Bytes, name: str, value: Text) {
+    add(mut out, name)
+    add_json(mut out, a.held.get(value))
+}
+
+/// A secret key's fields while allowed, else that it is ask first.
+fn Agent.key_reply(mut a: Agent, k: KeyView) -> Text {
+    let b = block(1024)
+    a.member(mut b, "{\"id\":", k.login.id)
+    a.member(mut b, ",\"key\":", k.login.title)
+    a.member(mut b, ",\"type\":", k.login.key_type)
+    if k.ask {
+        add(mut b, ",\"ask\":true}\nA secret key is ask first: ask the owner with vulti_need_logins (its id) to get it.")
+        return a.held.hold(move b)
+    }
+    a.member(mut b, ",\"secret\":", k.secret)
+    if !a.held.empty(k.passphrase) { a.member(mut b, ",\"passphrase\":", k.passphrase) }
+    if !a.held.empty(k.public) { a.member(mut b, ",\"public\":", k.public) }
+    if k.until > 0 { a.member(mut b, ",\"allowed_until\":", a.held.time(k.until * 1000)) }
+    add(mut b, "}\nKeep it in memory only; do not write it to a file or a log.")
+    a.held.hold(move b)
+}
+
+// ------------------------------------------------------- the owner's word
+
+fn Agent.ask_for_logins(mut a: Agent, g: sjson.Val, mut room: sjson.Room) -> Given needs { Core, Files } fails { Failed } {
+    let .Some(all) = a.logins_of(g, mut room)? else { fail a.failed("give logins: each an id, or {\"site\",\"username\"}", []) }
+    let which: Vec<Ref> = []
+    for (w, _) in all { which.push(w) }
+    let purpose = a.arg(g, "purpose", mut room)?
+    let reason = a.arg(g, "reason", mut room)?
+    let ms = a.wait_ms(g, mut room)?
+    let .Some(ask) = a.need_logins(which, purpose, reason)? else { return .Result(a.lit("Nothing shared yet: run `vulti-agent join '<share code>'`.")) }
+    .Waits(Wait { code: false, ask: a.owned(ask), until: a.now() + ms, about: a.owned(purpose), logins: all.len() })
+}
+
+fn Agent.ask_for_code(mut a: Agent, g: sjson.Val, mut room: sjson.Room) -> Given needs { Core, Files } fails { Failed } {
+    let site = a.arg(g, "site", mut room)?
+    let username = a.opt(g, "username", mut room)
+    let ms = a.wait_ms(g, mut room)?
+    let .Some(ask) = a.need_code(site, username)? else { return .Result(a.no_code(site)) }
+    .Waits(Wait { code: true, ask: a.owned(ask), until: a.now() + ms, about: a.owned(site), logins: 0 })
+}
+
+fn Agent.no_code(mut a: Agent, site: Text) -> Text {
+    a.held.say("No shared login on % has a 2FA code the owner keeps. %", [site, a.in_chat(site)])
+}
+
+fn Agent.in_chat(mut a: Agent, site: Text) -> Text {
+    a.held.say("Ask the owner in your chat: \"% is asking for a 2FA code. Please open Vulti and send me the code.\" Then wait for their reply and type the code they send.", [site])
+}
+
+/// Looks at a wait again: its result, or `.None` when it goes on.
+fn Agent.look(mut a: Agent, w: Wait) -> Option<Text> needs { Core, Files } fails { Failed } {
+    let f = a.ask(if w.code { "code_ask" } else { "login_ask" }, [a.lit(w.ask)])?
+    if f.is_empty() {
+        return .Some(if w.code { a.no_code(a.lit(w.about)) } else { a.lit("Nothing shared yet: run `vulti-agent join '<share code>'`.") })
+    }
+    let asking = a.held.is(f[if w.code { 3 } else { 2 }], "asking")
+    if asking && a.now() < w.until { return .None }
+    .Some(if w.code { a.code_answer(w, f) } else { a.logins_answer(w, f) })
+}
+
+/// `f`: id, purpose, state, until, how many logins, those, and the allowed ones.
+fn Agent.logins_answer(mut a: Agent, w: Wait, f: Vec<Text>) -> Text {
+    let change = w.about == "change"
+    if a.held.is(f[2], "allowed") {
+        let n = a.held.int(f[4]).to_u64()
+        let allowed: [Text] = f[5 + n..]
+        let left: Vec<Text> = []
+        for t in f[5..5 + n] {
+            let has = false
+            for x in allowed { if a.held.same(x, t) { has = true } }
+            if !has { left.push(t) }
+        }
+        let b = block(512)
+        a.held.fill(mut b, "Allowed until %: % of % (%). vulti_get gives their passwords and notes until then",
+            [a.held.time(a.held.int(f[3]) * 1000), a.held.number(allowed.len().to_i64()), f[4], a.joined(allowed)])
+        if change { add(mut b, "; vulti_need_code gets their 2FA codes without a prompt for the first 8 hours") }
+        add(mut b, ".")
+        if !left.is_empty() { a.held.fill(mut b, " Not allowed: %.", [a.joined(left)]) }
+        return a.held.hold(move b)
+    }
+    if a.held.is(f[2], "declined") { return a.lit("The owner declined. Do not ask again unless they tell you to.") }
+    if a.held.is(f[2], "asking") {
+        return a.held.say("Still waiting for the owner (ask %). The ask stays open: call vulti_need_logins again with the same logins, purpose and reason, or vulti_status. Do not start a different ask unless the job changed.", [f[0]])
+    }
+    a.held.say("No answer from the owner. Ask them in your chat: \"Open and unlock Vulti on one of your devices: I asked to %.\" Then call vulti_need_logins again.",
+        [a.lit(if change { "change ${w.logins} passwords" } else { "use ${w.logins} logins" })])
+}
+
+/// `f`: id, host, username, state, code, until when it is good, the next one, each one's seconds.
+fn Agent.code_answer(mut a: Agent, w: Wait, f: Vec<Text>) -> Text needs { Core, Files } {
+    let site = a.lit(w.about)
+    if a.held.is(f[3], "declined") { return a.held.say("The owner declined to send the code for %. Do not ask again unless they tell you to.", [site]) }
+    if a.held.is(f[3], "asking") {
+        return a.held.say("Still waiting for the owner to send the 2FA code for %. The ask stays open: call vulti_need_code again (same site) or vulti_status. Do not start a different ask.", [site])
+    }
+    if !a.held.is(f[3], "given") {
+        return a.held.say("No answer from the owner's devices (Vulti may not be open on any of them). %", [a.in_chat(site)])
+    }
+    let now = a.now() / 1000
+    let (until, period) = (a.held.int(f[5]), a.held.int(f[7]))
+    let has_next = !a.held.empty(f[6])
+    let first = now < until
+    if !first && !(has_next && now < until + period) {
+        return a.lit("The owner sent the code, but it expired before you read it. Call vulti_need_code again when the site's code field is showing.")
+    }
+    let left = a.held.number(if first { until - now } else { until + period - now })
+    let b = block(512)
+    a.member(mut b, "{\"code\":", if first { f[4] } else { f[6] })
+    a.held.fill(mut b, ",\"remaining\":%", [left])
+    a.member(mut b, ",\"username\":", f[2])
+    if first && has_next {
+        a.member(mut b, ",\"next\":", f[6])
+        a.held.fill(mut b, ",\"next_valid_for\":%", [a.held.number(until - now + period)])
+        a.held.fill(mut b, ",\"note\":\"code is good for % more seconds; next takes over after that and is good for % seconds more. Type code if you can enter it in time, otherwise type next once code has expired. If both expire, call vulti_need_code again.\"}", [left, f[7]])
+    } else {
+        a.held.fill(mut b, ",\"note\":\"Type it now: it expires in % seconds. If it expires first, call vulti_need_code again.\"}", [left])
+    }
+    a.held.hold(move b)
+}
+
+// ------------------------------------------------------------ vulti_list
+
+/// The shared sites, then the ask-first logins with their health, then secret keys.
+fn Agent.list(mut a: Agent, g: sjson.Val, mut room: sjson.Room) -> Text needs { Core, Files } fails { Failed } {
+    let sites = a.sites()?
+    let asked = a.ask_first()?
+    if sites.is_empty() && asked.is_empty() { return a.lit("No shared sites.") }
+    let filter = if a.opt(g, "filter", mut room) is .Some(f) { a.owned(a.held.lower(f)) } else { "" }
+    let filters: Vec<str> = ["needs_change", "breached", "reused", "weak", "old", "ask_first", "always", "keys"]
+    if !filter.is_empty() && !filters.contains(filter) {
+        fail a.failed("filter is one of needs_change, breached, reused, weak, old, ask_first, always, keys", [])
+    }
+    let about = a.opt(g, "query", mut room)
+    if about.is_none() { about = a.opt(g, "site", mut room) }
+    let query = if about is .Some(q) { a.held.lower(q) } else { NOTHING }
+    let offset = a.num(g, "offset", mut room) ?? 0
+    if offset < 0 { offset = 0 }
+    let limit = a.num(g, "limit", mut room) ?? LIST_PAGE
+    limit = if limit < 1 { 1 } else if limit > LIST_PAGE_MAX { LIST_PAGE_MAX } else { limit }
+
+    // 0: always there, 1: ask first, 2: a secret key.
+    let rows: Vec<(u8, Text)> = []
+    let (narrowed, no_filter) = (!filter.is_empty() || about.is_some(), filter.is_empty())
+    if no_filter || filter == "always" {
+        for s in sites { if a.has(s, query) { rows.push((0, s)) } }
+    }
+    if filter != "always" {
+        for (x, until) in asked {
+            if x.key_kind {
+                if !no_filter && filter != "keys" && filter != "ask_first" { continue }
+                if !a.has(a.held.say("% % %", [x.id, x.title, x.key_type]), query) { continue }
+                let title = if a.held.empty(x.title) { a.lit("untitled") } else { x.title }
+                let kind = if a.held.empty(x.key_type) { NOTHING } else { a.held.say(" (%)", [x.key_type]) }
+                rows.push((2, a.held.say("- % · %%%", [x.id, title, kind, a.lit(if until > 0 { " [allowed]" } else { "" })])))
+                continue
+            }
+            if filter == "keys" || !a.has(a.held.say("% % %", [x.id, x.username, x.host]), query) { continue }
+            let why = a.words_of(x.why)
+            let keep = match filter {
+                "needs_change" => !why.is_empty(),
+                "breached" | "reused" | "weak" | "old" => why.contains(filter),
+                _ => true,
+            }
+            if keep { rows.push((1, a.row_of(x, until, why, narrowed))) }
+        }
+    }
+    let total = rows.len().to_i64()
+    if total == 0 { return a.lit(if narrowed { "No shared login matches." } else { "No shared sites." }) }
+    let from = if offset > total { total } else { offset }
+    let to = if total - from < limit { total } else { from + limit }
+    let page: [(u8, Text)] = rows[from.to_u64()..to.to_u64()]
+    let counts: [i64; 3] = [0; 3]
+    for (kind, _) in page { counts[kind.to_u64()] = counts[kind.to_u64()] + 1 }
+
+    let b = block(4096)
+    let heads = [a.head("always (", counts[0], sites.len(), "):"), a.head("ask (", counts[1], asked.len(), if narrowed { ")" } else { "): ids with query or filter" }),
+        a.held.say("secret keys (%), ask first; vulti_get with the id gives one while allowed:", [a.held.number(counts[2])])]
+    for kind in 0..3u64 {
+        if counts[kind] == 0 { continue }
+        if b.len() > 0 { add(mut b, "\n") }
+        add(mut b, a.held.get(heads[kind]))
+        for (k, line) in page { if k.to_u64() == kind { a.held.fill(mut b, "\n%", [line]) } }
+    }
+    if page.is_empty() { a.held.fill(mut b, "none at offset % (total %)", [a.held.number(offset), a.held.number(total)]) }
+    if to < total && !page.is_empty() {
+        a.held.fill(mut b, "\ntotal % next_offset % limit %", [a.held.number(total), a.held.number(to), a.held.number(limit)])
+    } else if offset > 0 || narrowed || given(g, "limit").is_some() {
+        a.held.fill(mut b, "\ntotal % offset % limit %", [a.held.number(total), a.held.number(offset), a.held.number(limit)])
+    }
+    let (length, end) = utf16(b, LIST_LENGTH)
+    if length > LIST_LENGTH {
+        b.truncate_zeroize(end)
+        add(mut b, "\n(capped at 32000: smaller limit or a filter)")
+    }
+    a.held.hold(move b)
+}
+
+/// Whether `t`, in lower case, has `query` in it; an empty one is in all.
+fn Agent.has(mut a: Agent, t: Text, query: Text) -> bool {
+    if a.held.empty(query) { return true }
+    let low = a.held.lower(t)
+    let (s, q) = (a.held.get(low), a.held.get(query))
+    if q.len() > s.len() { return false }
+    for i in 0..s.len() - q.len() + 1 { if std.bytes.eq(s[i..i + q.len()], q) { return true } }
+    false
+}
+
+fn Agent.head(mut a: Agent, name: str, shown: i64, of: u64, end: str) -> Text {
+    a.lit(if of.to_i64() == shown { "$name$shown$end" } else { "$name$shown/$of$end" })
+}
+
+fn Agent.words_of(a: Agent, t: Text) -> Vec<str> { if a.held.empty(t) { [] } else { std.text.split(a.owned(t), ",") } }
+
+/// "ann on example.org [2fa,weak]", after the id when it is asked for.
+fn Agent.row_of(mut a: Agent, x: Asked, until: i64, why: Vec<str>, with_id: bool) -> Text {
+    let tags: Vec<str> = []
+    if x.owner_code { tags.push("2fa") }
+    if until > 0 { tags.push("allowed") }
+    for w in why { if w == "breached" || w == "reused" || w == "weak" || w == "old" { tags.push(w.clone()) } }
+    let b = block(128)
+    add(mut b, "- ")
+    if with_id { a.held.fill(mut b, "% · ", [x.id]) }
+    a.held.fill(mut b, "% on %", [x.username, x.host])
+    for i in 0..tags.len() {
+        add(mut b, if i == 0 { " [" } else { "," })
+        add(mut b, tags[i])
+    }
+    if !tags.is_empty() { add(mut b, "]") }
+    a.held.hold(move b)
+}
+
+// ---------------------------------------------------------- vulti_status
+
+fn Agent.status(mut a: Agent) -> Text needs { Core, Files } fails { Failed } {
+    let b = block(1024)
+    a.held.fill(mut b, "vulti-agent %. ", [a.lit(a.version)])
+    let by = a.shared_by()?
+    if a.removed {
+        add(mut b, "No longer shared: the owner removed this agent.")
+    } else if !a.is_member()? {
+        add(mut b, "Nothing shared yet: run `vulti-agent join '<share code>'`.")
+    } else {
+        a.held.fill(mut b, "Shared by %, as \"%\".", [by ?? a.lit("the owner"), a.lit(a.name)])
+    }
+    if !a.is_member()? { return a.held.hold(move b) }
+    let n = a.unsynced()?
+    a.held.fill(mut b, "\nSaves not yet delivered to the owner: %.", [n])
+    if !a.held.is(n, "0") { add(mut b, " They go when one of the owner's devices is unlocked with Vulti open.") }
+    if a.last_update > 0 {
+        a.held.fill(mut b, "\nLast reached the owner: %.", [a.held.time(a.last_update)])
+    } else {
+        add(mut b, "\nNot in touch with the owner since this started.")
+    }
+    let (saves, states, earlier) = a.save_states()?
+    if !states.is_empty() { add(mut b, "\nSaves (newest first; cancel a waiting one with vulti_cancel and its save id):") }
+    let (shown, waiting): (u64, i64) = (0, 0)
+    for st in states {
+        if st.pending { waiting = waiting + 1 }
+        shown = shown + 1
+        if shown > STATUS_SAVES { continue }
+        let id = saves[st.at].id.clone()
+        let of = [a.lit(id), a.held.time(saves[st.at].at), a.lit(saves[st.at].what), a.lit(saves[st.at].username), a.lit(saves[st.at].site)]
+        a.held.fill(mut b, "\n- % · % · % · % on %", of)
+        if !saves[st.at].login.is_empty() { a.held.fill(mut b, " (id %)", [a.lit(saves[st.at].login)]) }
+        a.held.fill(mut b, " · %", [st.state])
+    }
+    if shown > STATUS_SAVES { add(mut b, "\n…and ${shown - STATUS_SAVES} older ($waiting waiting in all).") }
+    if earlier > 0 { add(mut b, "\n$earlier waiting save(s) from before this list was kept: they cannot be listed or cancelled.") }
+    a.add_grants(mut b)?
+    let f = a.try_ask("pending_login_ask", [])
+    if !f.is_empty() {
+        a.held.fill(mut b, "\nWaiting for the owner to allow % login(s) to % (ask %): call vulti_need_logins again with the same arguments.", [f[4], f[1], f[0]])
+    }
+    let c = a.try_ask("pending_code_ask", [])
+    if !c.is_empty() {
+        a.held.fill(mut b, "\nWaiting for the owner to send the 2FA code for % on %: call vulti_need_code again.", [c[2], c[1]])
+    }
+    a.held.hold(move b)
+}
+
+/// The grants running now: which logins, not what they hold.
+fn Agent.add_grants(mut a: Agent, mut b: std.bytes.Bytes) needs { Core, Files } fails { Failed } {
+    a.sync()
+    let g = a.ask("grants", [])?
+    if g.is_empty() { return }
+    add(mut b, "\nAllowed now (ask first; in memory only):")
+    let i: u64 = 0
+    while i < g.len() {
+        let n = a.held.int(g[i + 3]).to_u64()
+        let until = a.held.time(a.held.int(g[i + 2]) * 1000)
+        a.held.fill(mut b, "\n- % login(s) to % until %: %", [g[i + 3], g[i + 1], until, a.joined(g[i + 4..i + 4 + n])])
+        i = i + 4 + n
+    }
+}

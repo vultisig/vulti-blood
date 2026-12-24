@@ -1,0 +1,41 @@
+namespace mcp
+
+/// The helper of this experiment: the socket the test names, and stubs for what
+/// only a shipped helper may do.
+layer Real(move socket: str, move exe: str, move app: str): relay.Outside needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
+    fn connect() -> Option<std.os.Fd> { relay.connect(socket) }
+    fn app() -> Option<str> { if app.is_empty() { .None } else { .Some(app.clone()) } }
+    fn launch(app: str) -> bool { relay.note("launch $app") }
+    fn stamp() -> Option<relay.Stamp> { relay.stamp_of(exe) }
+    fn replace(line: [u8]) -> bool {
+        relay.note("exec ${line.len()}") && (std.sys.Env.var("VULTI_HELPER_STUB") ?? "") == "exec"
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemFs, std.sys.SystemProcess, std.sys.SystemEnv, std.sys.Clock.Live, std.os.Libc } {
+        let .Some(socket) = relay.test_socket("VULTI_AGENT_SOCKET") else {
+            std.os.write_stderr("vulti-mcp (Blood experiment): VULTI_AGENT_SOCKET is not set; it never uses the app's own socket\n")
+            return 2
+        }
+        let exe = relay.own_path() ?? ""
+        let app = relay.enclosing_app(exe) ?? ""
+        let quiet = try { std.sys.ignore_sigpipe_scoped()? } catch { std.os.Errno { .. } => return 1 }
+        let input = std.os.from_raw(0)
+        let output = std.os.from_raw(1)
+        provide { Real(move socket, move exe, move app) } {
+            let r = Relay.new(false)
+            run(mut r, input, output)
+            r.close()
+        }
+        let _ = std.os.into_raw(move input)
+        let _ = std.os.into_raw(move output)
+        std.sys.SigpipeGuard.restore(move quiet)
+    }
+    0
+}
+
+/// `main` for a link that Blood cannot make itself (harness-helpers/build-linux.sh):
+/// one more than the exit code; 0 is a trap's.
+@export("vb_helpers_mcp")
+pub fn vb_helpers_mcp() -> i32 { main().to_i32() + 1 }

@@ -1,0 +1,258 @@
+// Where a call's texts are. The request's texts and all the core answers may be
+// secret, so none is made a `str`: each stays in the block it came in, a `Text`
+// says where it lies, and all blocks are wiped together when the call is over.
+namespace agent
+
+/// A text in the `Held` that made it, until that is wiped.
+@derive(Copy) pub struct Text { block: u32, from: u32, to: u32 }
+
+pub const NOTHING: Text = Text { block: 0, from: 0, to: 0 }
+
+pub linear struct Held {
+    /// The first is the opened package's, which stays from call to call.
+    blocks: Vec<std.bytes.Bytes>
+}
+
+pub fn Held.new() -> Held { Held { blocks: [std.bytes.Bytes.new()] } }
+
+/// Wipes all but the package.
+pub fn Held.end_call(mut h: Held) {
+    for i in 1..h.blocks.len() { h.blocks[i].zeroize() }
+    h.blocks.truncate(1)
+}
+
+pub fn Held.wipe(move h: Held) {
+    let Held { blocks } = move h
+    for b in mut blocks { b.zeroize() }
+}
+
+pub fn Held.get(h: Held, t: Text) -> [u8] from { h } { h.blocks[t.block.to_u64()].view_range(t.from.to_u64(), t.to.to_u64()) }
+
+pub fn Held.empty(h: Held, t: Text) -> bool { t.from == t.to }
+
+pub fn Held.same(h: Held, a: Text, b: Text) -> bool { std.bytes.eq(h.get(a), h.get(b)) }
+
+pub fn Held.is(h: Held, a: Text, b: str) -> bool { std.bytes.eq(h.get(a), b) }
+
+/// Takes `b` over; the text is all of it.
+pub fn Held.hold(mut h: Held, move b: std.bytes.Bytes) -> Text {
+    let to = b.len().to_u32()
+    h.blocks.push(move b)
+    Text { block: (h.blocks.len() - 1).to_u32(), from: 0, to }
+}
+
+pub fn Held.put(mut h: Held, s: [u8]) -> Text {
+    let b = block(s.len())
+    b.push_bytes(s)
+    h.hold(move b)
+}
+
+pub fn Held.number(mut h: Held, n: i64) -> Text { h.put("$n") }
+
+/// Moves the block these texts are in to the package's place, wiping the one there.
+pub fn Held.keep(mut h: Held, mut texts: Vec<Text>) {
+    if texts.is_empty() { return }
+    h.blocks[0].zeroize()
+    let b = std.mem.replace(mut h.blocks[texts[0].block.to_u64()], std.bytes.Bytes.new())
+    h.blocks[0] = move b
+    for t in mut texts { t.block = 0 }
+}
+
+/// Adds a text to the package's block.
+pub fn Held.keep_more(mut h: Held, t: Text) -> Text {
+    let s = block(0)
+    add(mut s, h.get(t))
+    let from = h.blocks[0].len().to_u32()
+    add(mut h.blocks[0], s)
+    s.zeroize()
+    Text { block: 0, from, to: h.blocks[0].len().to_u32() }
+}
+
+/// The fields of `t`: each its length (u32, big-endian) and its bytes.
+pub fn Held.fields(h: Held, t: Text) -> Option<Vec<Text>> {
+    let r = std.bytes.Reader.new(h.get(t))
+    let all: Vec<Text> = []
+    while !r.is_empty() {
+        let n = r.u32_be()?
+        let _ = r.take(n.to_u64())?
+        let to = t.from + r.pos().to_u32()
+        all.push(Text { block: t.block, from: to - n, to })
+    }
+    .Some(all)
+}
+
+/// A decimal number, or 0.
+pub fn Held.int(h: Held, t: Text) -> i64 {
+    let n: i64 = 0
+    let s = h.get(t)
+    if s.len() > 18 { return 0 }
+    for b in s {
+        if b == '-' { continue }
+        if b < '0' || b > '9' { return 0 }
+        n = n * 10 + (b - '0').to_i64()
+    }
+    if s.len() > 0 && s[0] == '-' { 0 - n } else { n }
+}
+
+/// The part of `t` without white space at its ends, as Kotlin's `trim`.
+pub fn Held.trim(h: Held, t: Text) -> Text {
+    let s = h.get(t)
+    let from: u64 = 0
+    let to: u64 = 0
+    let seen = false
+    let i: u64 = 0
+    while i < s.len() {
+        let (c, n) = char_at(s, i)
+        if !is_space(c) {
+            if !seen { from = i }
+            seen = true
+            to = i + n
+        }
+        i = i + n
+    }
+    Text { block: t.block, from: t.from + from.to_u32(), to: t.from + to.to_u32() }
+}
+
+/// Lower case, letter by letter.
+pub fn Held.lower(mut h: Held, t: Text) -> Text {
+    let b = block(0)
+    {
+        let s = h.get(t)
+        let i: u64 = 0
+        while i < s.len() {
+            let (c, n) = char_at(s, i)
+            let low: u32 = std.text.lower_char(std.text.Char(c))
+            add_char(mut b, low)
+            i = i + n
+        }
+    }
+    h.hold(move b)
+}
+
+// ------------------------------------------------------------------ writing
+
+/// A block of its own on the heap however little it is to hold: what lies in a
+/// `Bytes` itself is left behind when it moves.
+pub fn block(n: u64) -> std.bytes.Bytes { std.bytes.Bytes.with_capacity(if n < 64 { 64 } else { n }) }
+
+/// Adds to a buffer that may hold secrets: outgrown, it is wiped.
+pub fn add(mut out: std.bytes.Bytes, s: [u8]) {
+    let need = out.len() + s.len()
+    if need > out.cap() {
+        let bigger = block(need * 2)
+        bigger.push_bytes(out)
+        out.zeroize()
+        out = move bigger
+    }
+    out.push_bytes(s)
+}
+
+pub fn add_char(mut out: std.bytes.Bytes, c: u32) {
+    add(mut out, "    ")
+    out.truncate(out.len() - 4)
+    let _ = out.push_scalar(c)
+}
+
+/// `s` as a JSON string.
+pub fn add_json(mut out: std.bytes.Bytes, s: [u8]) {
+    add(mut out, "\"")
+    let from: u64 = 0
+    for i in 0..s.len() {
+        let c = s[i]
+        if c >= 32 && c != '"' && c != '\\' { continue }
+        add(mut out, s[from..i])
+        from = i + 1
+        match c {
+            '"' => add(mut out, "\\\""),
+            '\\' => add(mut out, "\\\\"),
+            '\n' => add(mut out, "\\n"),
+            '\r' => add(mut out, "\\r"),
+            '\t' => add(mut out, "\\t"),
+            8 => add(mut out, "\\b"),
+            12 => add(mut out, "\\f"),
+            _ => {
+                let hex: [u8] = "0123456789abcdef"
+                add(mut out, "\\u00")
+                add(mut out, [hex[(c >> 4).to_u64()], hex[(c & 15).to_u64()]])
+            },
+        }
+    }
+    add(mut out, s[from..])
+    add(mut out, "\"")
+}
+
+/// `form` with each `%` replaced by the next of `texts`.
+pub fn Held.fill(h: Held, mut out: std.bytes.Bytes, form: str, texts: [Text]) {
+    let bytes: [u8] = form
+    let from: u64 = 0
+    let k: u64 = 0
+    for i in 0..bytes.len() {
+        if bytes[i] != '%' { continue }
+        add(mut out, bytes[from..i])
+        add(mut out, h.get(texts[k]))
+        k = k + 1
+        from = i + 1
+    }
+    add(mut out, bytes[from..])
+}
+
+pub fn Held.say(mut h: Held, form: str, texts: [Text]) -> Text {
+    let b = block(200)
+    h.fill(mut b, form, texts)
+    h.hold(move b)
+}
+
+/// A time as java.time.Instant writes it.
+pub fn Held.time(mut h: Held, ms: i64) -> Text {
+    let part = ms % 1000
+    let whole = ms - part
+    let s = std.time.format_rfc3339(std.time.Timestamp { ns: whole * 1000000 })
+    if part == 0 { return h.put(s) }
+    let b = block(32)
+    let bytes: [u8] = s
+    add(mut b, bytes[..s.len() - 1])
+    add(mut b, "${1000 + part}Z")
+    b.set(s.len() - 1, '.')
+    h.hold(move b)
+}
+
+// --------------------------------------------------------------- characters
+
+/// The character at `i` of UTF-8 that was checked, and its bytes.
+pub fn char_at(s: [u8], i: u64) -> (u32, u64) {
+    let b = s[i].to_u32()
+    if b < 0x80 { return (b, 1) }
+    if b < 0xE0 { return (((b & 31) << 6) | next(s, i + 1), 2) }
+    if b < 0xF0 { return (((b & 15) << 12) | (next(s, i + 1) << 6) | next(s, i + 2), 3) }
+    (((b & 7) << 18) | (next(s, i + 1) << 12) | (next(s, i + 2) << 6) | next(s, i + 3), 4)
+}
+
+@inline
+fn next(s: [u8], i: u64) -> u32 { (s[i] & 63).to_u32() }
+
+/// Kotlin's white space: Unicode's but for U+0085, and four control characters.
+pub fn is_space(c: u32) -> bool { (c >= 0x1C && c <= 0x1F) || (c != 0x85 && std.text.is_whitespace(std.text.Char(c))) }
+
+pub fn is_blank(s: [u8]) -> bool {
+    let i: u64 = 0
+    while i < s.len() {
+        let (c, n) = char_at(s, i)
+        if !is_space(c) { return false }
+        i = i + n
+    }
+    true
+}
+
+/// How long the JVM says a text is, in UTF-16; and where its first `most` end.
+pub fn utf16(s: [u8], most: u64) -> (u64, u64) {
+    let len: u64 = 0
+    let end: u64 = 0
+    let i: u64 = 0
+    while i < s.len() {
+        let (_, n) = char_at(s, i)
+        len = len + (if n == 4 { 2 } else { 1 })
+        i = i + n
+        if len <= most { end = i }
+    }
+    (len, end)
+}

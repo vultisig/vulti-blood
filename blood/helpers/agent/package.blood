@@ -1,0 +1,7 @@
+// vulti-agent's MCP server and the rules of its tools (docs/REMOTE-AGENT.md).
+// The vault, the network and every primitive are behind `Core`.
+Package {
+    name: "agent"
+    version: "0.1.0"
+    ffi: Ffi { symbols: ["vb_agent_*", "vh_agent_*"] }
+}

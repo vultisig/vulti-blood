@@ -1,0 +1,151 @@
+// The two kinds of key Vulti's agent offers (docs/SPEC.md 6.31): `ssh-ed25519`,
+// which two devices sign with together, and `ecdsa-sha2-nistp256`, in one
+// device's hardware. Their public key blobs (RFC 4253 6.6, 5656 3.1, 8709 4),
+// `authorized_keys` lines and signature blobs. Port of vulti-core's ssh.rs.
+namespace ssh_agent
+
+@derive(Copy, Eq) pub enum Kind { Ed25519, EcdsaP256 }
+
+pub fn Kind.name(k: Kind) -> str {
+    match k { .Ed25519 => "ssh-ed25519", .EcdsaP256 => "ecdsa-sha2-nistp256" }
+}
+
+const POINT: u64 = 65
+
+/// The blob of an Ed25519 key, 32 bytes.
+pub fn ed25519_blob(key: [u8]) -> Option<std.bytes.Bytes> {
+    if key.len() != 32 { return .None }
+    let out = std.bytes.Bytes.with_capacity(51)
+    put(mut out, Kind.Ed25519.name())
+    put(mut out, key)
+    .Some(move out)
+}
+
+/// The blob of a P-256 key, from its X9.63 form, uncompressed.
+pub fn ecdsa_blob(point: [u8]) -> Option<std.bytes.Bytes> needs { Core } {
+    if !is_point(point) { return .None }
+    let out = std.bytes.Bytes.with_capacity(104)
+    put(mut out, Kind.EcdsaP256.name())
+    put(mut out, "nistp256")
+    put(mut out, point)
+    .Some(move out)
+}
+
+fn is_point(p: [u8]) -> bool needs { Core } { p.len() == POINT && p[0] == 4 && Core.on_curve(p) }
+
+/// What kind of key a blob holds, if it is one of ours and well formed.
+pub fn key_kind(blob: [u8]) -> Option<Kind> needs { Core } {
+    let r = std.bytes.Reader.new(blob)
+    let name = text_of(mut r)?
+    if std.bytes.eq(name, Kind.Ed25519.name()) {
+        let key = text_of(mut r)?
+        return if key.len() == 32 && r.is_empty() { .Some(.Ed25519) } else { .None }
+    }
+    if !std.bytes.eq(name, Kind.EcdsaP256.name()) { return .None }
+    if !std.bytes.eq(text_of(mut r)?, "nistp256") { return .None }
+    let after = r
+    let _ = text_of(mut after)?
+    if after.is_empty() && is_point(text_of(mut r)?) { .Some(.EcdsaP256) } else { .None }
+}
+
+/// A comment as it may stand on a line and in a list: no control characters, no
+/// space around it.
+pub fn clean_comment(comment: str) -> str {
+    let kept = ""
+    for c: u32 in comment.chars() {
+        if !(c < 32 || (c >= 127 && c < 160)) { std.text.push_char(mut kept, std.text.Char(c)) }
+    }
+    let all = words(kept, 1)
+    if all.is_empty() { return "" }
+    let (from, _) = all[0]
+    // The end: where the space after the last word begins.
+    let end = kept.len()
+    let spaces = false
+    for (at, c) in kept.char_indices() {
+        let space = std.text.is_whitespace(std.text.Char(c))
+        if space && !spaces { end = at }
+        spaces = space
+    }
+    if !spaces { end = kept.len() }
+    kept[from..end].clone()
+}
+
+/// Where the first `most` words of a text lie. (std's trim and split know
+/// ASCII's spaces only, Rust's all of Unicode's.)
+fn words(text: str, most: u64) -> Vec<(u64, u64)> {
+    let all: Vec<(u64, u64)> = []
+    let from: Option<u64> = .None
+    for (at, c) in text.char_indices() {
+        let space = std.text.is_whitespace(std.text.Char(c))
+        if from is .Some(f) && space {
+            all.push((f, at))
+            from = .None
+            if all.len() == most { return all }
+        }
+        if from.is_none() && !space { from = .Some(at) }
+    }
+    if from is .Some(f) { all.push((f, text.len())) }
+    all
+}
+
+/// `type base64 comment`, as in `authorized_keys`.
+pub fn key_line(blob: [u8], comment: str) -> Option<str> needs { Core } {
+    let kind = key_kind(blob)?
+    let encoded = std.enc.base64_str(blob, .Standard)
+    let said = clean_comment(comment)
+    .Some(if said.is_empty() { "${kind.name()} $encoded" } else { "${kind.name()} $encoded $said" })
+}
+
+/// The blob on such a line.
+pub fn key_line_blob(line: str) -> Option<std.bytes.Bytes> needs { Core } {
+    let two = words(line, 2)
+    if two.len() < 2 { return .None }
+    let (k0, k1) = two[0]
+    let (b0, b1) = two[1]
+    let encoded = unpadded(line[b0..b1])
+    if encoded.contains("=") { return .None }
+    // One letter too many carries no byte. Rust reads past it; so the line of
+    // before stays readable.
+    let odd = encoded.len() % 4 == 1
+    if odd {
+        encoded.push("AAA")
+    }
+    let blob = try {
+        std.bytes.Bytes.from_vec(std.enc.base64_decode_vec_with(encoded, .Standard, .Lenient)?)
+    } catch { std.Malformed { .. } => return .None }
+    if odd { blob.truncate(blob.len() - 3) }
+    if key_kind(blob)?.name() != line[k0..k1] { return .None }
+    .Some(move blob)
+}
+
+fn unpadded(text: str) -> str {
+    let bytes: [u8] = text
+    let n = text.len()
+    while n > 0 && bytes[n - 1] == '=' { n = n - 1 }
+    text[..n].clone()
+}
+
+/// As `ssh-keygen -l` prints it.
+pub fn fingerprint(blob: [u8]) -> str needs { Core } {
+    let hash = Core.sha256(blob)
+    let encoded = std.enc.base64_str(hash, .Standard)
+    "SHA256:${unpadded(encoded)}"
+}
+
+/// The signature blob for the 64 bytes the core signed with: R and S of an
+/// Ed25519 signature (RFC 8709 6), or r and s of an ECDSA one (RFC 5656 3.1.2).
+pub fn signature_blob(kind: Kind, signature: [u8]) -> Option<std.bytes.Bytes> {
+    if signature.len() != 64 { return .None }
+    let out = std.bytes.Bytes.with_capacity(104)
+    put(mut out, kind.name())
+    match kind {
+        .Ed25519 => put(mut out, signature),
+        .EcdsaP256 => {
+            let inner = std.bytes.Bytes.with_capacity(74)
+            put_mpint(mut inner, signature[..32])
+            put_mpint(mut inner, signature[32..])
+            put(mut out, inner)
+        },
+    }
+    .Some(move out)
+}

@@ -1,0 +1,9 @@
+// vulti-native-host in Blood: the browser's stdio to the Vulti app's browser.sock.
+Package {
+    name: "native_host"
+    version: "0.1.0"
+    entry: "native_host.main"
+    caps: [.Fs, .Process, .Clock, .Env]
+    ffi: Ffi { symbols: ["vb_helpers_native_host"] }
+    deps: [Dep { name: "relay", source: .Path { path: "../relay" }, caps: [.Fs, .Process, .Clock, .Env], allow_ffi: true }]
+}

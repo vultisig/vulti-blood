@@ -1,0 +1,80 @@
+namespace relay
+
+fn read(line: [u8]) -> Message {
+    let s = Scan.new("\"method\"")
+    s.feed(line)
+    s.done()
+}
+
+fn id_is(line: [u8], want: [u8]) -> bool {
+    match read(line).id { .Some(id) => std.bytes.eq(id, want), .None => false }
+}
+
+test "the id as written" {
+    assert id_is(b"{\"id\":1}", b"1")
+    assert id_is(b" {\"x\":[1,{\"id\":2}],\"id\" : \"a\\u00e9\" }\r", b"\"a\\u00e9\"")
+    assert id_is(b"{\"id\":[1,2,{\"a\":null,\"b\":[]}],\"z\":0}", b"[1,2,{\"a\":null,\"b\":[]}]")
+    assert id_is(b"{\"id\":-1.5e+3}", b"-1.5e+3")
+    assert id_is(b"{\"\\u0069d\":4}", b"4")
+    assert id_is(b"{\"id\":1,\"id\":2}", b"1")
+    assert id_is(b"{\"id\":5,}", b"5")
+    assert id_is(b"\xEF\xBB\xBF{\"id\":7}", b"7")
+    assert id_is(b"{\"id\":true}", b"true")
+    assert id_is(b"{\"id\":[1 , {\"a b\" : [ ] , } , ] }", b"[1,{\"a b\":[]}]")
+}
+
+test "no id, or no message" {
+    let lines: Vec<str> = [
+        "{}", "[1]", "{\"id\":null}", "{\"id\":null,\"id\":2}", "{\"id\":05}", "{\"id\":1.}", "{\"id\":7}x",
+        "{\"id\":6,\"x\":\"\\ud800\"}", "{\"id\":6,\"x\":\"a\tb\"}", "{\"id\":7,\"x\":tru}", "{\"id\":7", "", "7",
+        "{\"id\":7 \"x\":1}", "{\"id\":9,\"x\":-}", "\u{0}{\"id\":7}", "{\"params\":{\"id\":7}}",
+    ]
+    for line in lines { assert read(line).id.is_none() }
+}
+
+test "initialize" {
+    assert read(b"{\"method\":\"initialize\"}").says("\"initialize\"")
+    assert read(b"{\"method\":\"\\u0069nitialize\",\"id\":1}").says("\"initialize\"")
+    assert !read(b"{\"method\":\"initialized\"}").says("\"initialize\"")
+    assert !read(b"{\"params\":{\"method\":\"initialize\"}}").says("\"initialize\"")
+    assert !read(b"{\"method\":\"initialize\"").says("\"initialize\"")
+}
+
+test "a message's type" {
+    let s = Scan.new("\"type\"")
+    s.feed(b"{\"type\":\"agent-\\u0066ill\",\"host\":\"a.b\"}")
+    let m = s.done()
+    assert m.begins("\"agent-") && !m.says("\"agent-\"") && m.says("\"agent-fill\"")
+}
+
+test "a long id is not kept" {
+    let line: Vec<u8> = b"{\"id\":\""
+    for _ in 0..MAX_ID { line.push('a') }
+    line.append_copy(b"\"}")
+    assert id_is(line, b"null")
+}
+
+test "as deep as Foundation reads" {
+    for (n, one, ok) in [(512u64, false, true), (512u64, true, false), (511u64, true, true), (513u64, false, false)] {
+        let line: Vec<u8> = b"{\"id\":1,\"x\":"
+        for _ in 0..n { line.push('[') }
+        if one { line.push('1') }
+        for _ in 0..n { line.push(']') }
+        line.push('}')
+        assert read(line).id.is_some() == ok
+    }
+}
+
+test "the app a helper stands in" {
+    assert (enclosing_app("/A/Vulti.app/Contents/MacOS/vulti-mcp") ?? "") == "/A/Vulti.app"
+    assert enclosing_app("/usr/local/bin/vulti-mcp").is_none()
+    assert enclosing_app("vulti-mcp").is_none()
+}
+
+test "text that is no UTF-8 is repaired as Swift and Rust do" {
+    let out = std.bytes.Bytes.with_capacity(64)
+    assert push_repaired(mut out, b"a\xFF\xE2\x82z\xED\xA0\x80\xF0\x9F\x98")
+    assert std.bytes.eq(out, "a\u{FFFD}\u{FFFD}z\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}")
+    let small = std.bytes.Bytes.with_capacity(16)
+    assert !push_repaired(mut small, b"01234567890123\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF")
+}

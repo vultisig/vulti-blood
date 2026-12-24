@@ -1,0 +1,744 @@
+// The shared logins as the agent has them (RemoteAgent.kt). An ask-first login
+// (docs/SPEC.md 6.33) comes without its password and notes unless a grant of
+// the owner's holds it now, and each time it is given, that is reported to them.
+// Every change of a shared login waits for the owner.
+namespace agent
+
+const MAX_BATCH: u64 = 2000
+const NOTE_LINE_MAX: u64 = 500
+const LOGIN_ASK_MAX: u64 = 50
+
+/// A login as the agent gets it: never a 2FA secret. `ask`: ask first and not
+/// allowed now, so no password and no notes. `until`: while allowed, when that
+/// ends (Unix seconds). `pending`: with a change of the agent's own.
+@derive(Copy) pub struct Login {
+    pub site: Text, pub username: Text, pub password: Text, pub notes: Text, pub id: Text, pub ask: bool, pub until: i64, pub pending: bool,
+}
+
+/// Which shared login a call means: its id, or site and username.
+@derive(Copy) pub struct Ref { pub site: Text, pub username: Text, pub id: Text }
+
+/// A login of the package. `key`: its host, to compare by.
+@derive(Copy) struct Entry { id: Text, host: Text, key: Text, username: Text, password: Text, notes: Text, owner_code: bool }
+
+/// An ask-first login of the package, or a secret key (`key_kind`).
+@derive(Copy) pub struct Asked {
+    pub id: Text, pub host: Text, key: Text, pub username: Text, pub owner_code: bool, pub why: Text, pub key_kind: bool, pub title: Text,
+    pub key_type: Text,
+}
+
+/// A secret key as vulti_get gives it.
+@derive(Copy) pub struct KeyView { pub login: Asked, pub secret: Text, pub passphrase: Text, pub public: Text, pub until: i64, pub ask: bool }
+
+/// What to save for a shared login; `changes`: only what it changes.
+@derive(Copy) struct Saving {
+    site: Text, username: Text, password: Text, notes: Text, edit_of: Text, factor: Option<Factor>, keeps: bool, retire: bool, label: Text,
+    changes: Text, line: Text,
+}
+
+/// Whether a save goes to the quick store here too. Always; or not of an
+/// ask-first login, whose save goes to the owner sealed and to no file here;
+/// or that, and what it changes is kept in memory while its grant lasts.
+@derive(Copy, Eq) enum Kept { Always, Sealed, Changes }
+
+@derive(Copy) pub struct Factor { pub method: Text, pub detail: Text }
+
+/// One login of a batch and why it was not done, if it was not.
+@derive(Copy) pub struct Outcome { pub login: Ref, pub error: Option<Text> }
+
+@derive(Copy) pub struct SaveState { pub at: u64, pub pending: bool, pub state: Text }
+
+/// Each call is its own approval: nobody is there to ask.
+fn Agent.approve(mut a: Agent) needs { Core, Files } fails { Failed } {
+    let _ = a.ask("authorize", [a.lit("5000")])?
+    let _ = a.ask("approved", [])?
+}
+
+pub fn Agent.is_member(mut a: Agent) -> bool needs { Core, Files } fails { Failed } {
+    let all = a.ask("member", [])?
+    !all.is_empty() && a.held.is(all[0], "1")
+}
+
+fn Agent.require_member(mut a: Agent) needs { Core, Files } fails { Failed } {
+    if a.is_member()? { return }
+    fail a.failed(if a.removed { "no longer shared: the owner removed this agent" } else { "nothing shared yet: run vulti-agent join with a share code" }, [])
+}
+
+/// A member's call: approved, with what arrived meanwhile taken in.
+fn Agent.begin(mut a: Agent) needs { Core, Files } fails { Failed } {
+    a.require_member()?
+    a.approve()?
+    let _ = a.ask("waiting", [])?
+}
+
+/// Who shares with it, unless they have no name.
+pub fn Agent.shared_by(mut a: Agent) -> Option<Text> needs { Core, Files } fails { Failed } {
+    let by = (a.ask_one("from", [])?)?
+    if is_blank(a.held.get(by)) { .None } else { .Some(by) }
+}
+
+/// Saves not yet delivered to the owner.
+pub fn Agent.unsynced(mut a: Agent) -> Text needs { Core, Files } fails { Failed } { a.ask("unsynced", [])?[0] }
+
+pub fn Agent.sites(mut a: Agent) -> Vec<Text> needs { Core, Files } fails { Failed } {
+    a.begin()?
+    a.approve()?
+    a.ask("sites", [])?
+}
+
+/// The ask-first logins, each with the end of a grant running for it, or 0.
+pub fn Agent.ask_first(mut a: Agent) -> Vec<(Asked, i64)> needs { Core, Files } fails { Failed } {
+    a.begin()?
+    let all: Vec<(Asked, i64)> = []
+    for x in a.asked_logins()? { all.push((x, a.granted_until(x.id)?)) }
+    all
+}
+
+fn Agent.granted_until(mut a: Agent, id: Text) -> i64 needs { Core, Files } fails { Failed } {
+    a.sync()
+    if a.ask_one("granted_until", [id])? is .Some(t) { a.held.int(t) } else { 0 }
+}
+
+// ---------------------------------------------------------- the package
+
+/// Opens the last package, once for each that comes; false when there is none.
+fn Agent.open_package(mut a: Agent) -> bool needs { Core, Files } fails { Failed } {
+    let .Some(sealed) = a.ask_one("package", [])? else { return false }
+    if a.opened && std.bytes.eq(a.sealed, a.held.get(sealed)) { return true }
+    a.approve()?
+    let all = a.try_ask("opened", [])
+    if all.is_empty() { return false }
+    a.held.keep(mut all)
+    a.logins = []
+    a.asked = []
+    let n = a.held.int(all[0]).to_u64()
+    for i in 0..n {
+        let f: [Text] = all[1 + 9 * i..10 + 9 * i]
+        // Not one deleted, retired or a file.
+        if a.held.is(f[5], "1") || a.held.is(f[6], "1") || a.held.is(f[7], "1") || a.held.empty(f[1]) { continue }
+        let key = a.key_of(f[1])?
+        a.logins.push(Entry { id: f[0], host: f[1], key, username: f[2], password: f[3], notes: f[4], owner_code: a.held.is(f[8], "1") })
+    }
+    let i = 1 + 9 * n
+    while i < all.len() {
+        let f: [Text] = all[i..i + 8]
+        let key = a.key_of(f[1])?
+        a.asked.push(Asked {
+            id: f[0], host: f[1], key, username: f[2], owner_code: a.held.is(f[3], "1"), why: f[4], key_kind: a.held.is(f[5], "secret"),
+            title: f[6], key_type: f[7],
+        })
+        i = i + 8
+    }
+    a.sealed = std.bytes.Bytes.new()
+    a.sealed.push_bytes(a.held.get(sealed))
+    a.opened = true
+    // A login no longer shared, or now always available, leaves every grant at once.
+    let ids: Vec<Text> = []
+    for x in a.asked {
+        let known = false
+        for id in ids { if a.held.same(id, x.id) { known = true } }
+        if !known { ids.push(x.id) }
+    }
+    a.sync()
+    let _ = a.ask("keep_grants_for", ids)?
+    true
+}
+
+fn Agent.key_of(mut a: Agent, host: Text) -> Text needs { Core, Files } fails { Failed } {
+    let h = a.host_of(host)?
+    a.held.keep_more(h)
+}
+
+fn Agent.package_logins(mut a: Agent) -> Vec<Entry> needs { Core, Files } fails { Failed } { if a.open_package()? { a.logins.clone() } else { [] } }
+
+fn Agent.asked_logins(mut a: Agent) -> Vec<Asked> needs { Core, Files } fails { Failed } { if a.open_package()? { a.asked.clone() } else { [] } }
+
+// ---------------------------------------------------------------- finding
+
+/// The logins Get finds for `site`, those always available and what the
+/// agent itself changed, with their ids.
+fn Agent.find(mut a: Agent, site: Text) -> Vec<Login> needs { Core, Files } fails { Failed } {
+    a.approve()?
+    let f = a.ask("find", [site])?
+    let _ = a.ask("settled", [])?
+    let all: Vec<Login> = []
+    for i in 0..f.len() / 6 {
+        let x: [Text] = f[6 * i..6 * i + 6]
+        if !a.held.is(x[4], "1") || a.held.is(x[5], "1") { continue }
+        all.push(Login { site: x[0], username: x[1], password: x[2], notes: x[3], id: NOTHING, ask: false, until: 0, pending: false })
+    }
+    if all.is_empty() { return all }
+    let logins = a.package_logins()?
+    let asked = a.asked_logins()?
+    for i in 0..all.len() {
+        // Its id, unless two have that name there.
+        let key = a.host_of(all[i].site)?
+        let count: u64 = 0
+        let id = NOTHING
+        for e in logins { if a.held.same(e.key, key) && a.held.same(e.username, all[i].username) { count = count + 1; id = e.id } }
+        for e in asked { if a.held.same(e.key, key) && a.held.same(e.username, all[i].username) { count = count + 1; id = e.id } }
+        if count == 1 { all[i].id = id }
+    }
+    all
+}
+
+/// "github" finds every github site, "github.com" only that one.
+fn Agent.matches(mut a: Agent, query: Text, x: Asked) -> bool needs { Core, Files } fails { Failed } {
+    let q = a.held.lower(a.held.trim(query))
+    if a.held.empty(q) { return false }
+    if std.bytes.find_byte(a.held.get(q), 0, a.held.get(q).len(), '.') < a.held.get(q).len() {
+        let host = a.host_of(q)?
+        let (h, w) = (a.held.get(x.key), a.held.get(host))
+        return std.bytes.eq(h, w) || (h.len() > w.len() && h[h.len() - w.len() - 1] == '.' && std.bytes.eq(h[h.len() - w.len()..], w))
+    }
+    let (h, w) = (a.held.get(x.key), a.held.get(q))
+    let from: u64 = 0
+    loop {
+        let end = std.bytes.find_byte(h, from, h.len(), '.')
+        if std.bytes.eq(h[from..end], w) { return true }
+        if end == h.len() { return false }
+        from = end + 1
+    }
+}
+
+/// The shared logins for `site` ("github" or "github.com").
+pub fn Agent.get(mut a: Agent, site: Text) -> Vec<Login> needs { Core, Files } fails { Failed } {
+    a.begin()?
+    let whole = a.find(site)?
+    let asked: Vec<Asked> = []
+    for x in a.asked_logins()? { if a.matches(site, x)? { asked.push(x) } }
+    let all: Vec<Login> = []
+    for l in whole {
+        let key = a.host_of(l.site)?
+        let first = false
+        for x in asked { if a.held.same(x.key, key) && a.held.same(x.username, l.username) { first = true } }
+        if !first { all.push(l) }
+    }
+    for x in asked { all.push(a.view_of(x)?) }
+    all
+}
+
+/// A shared secret key: always ask first. `.None` when `id` is no key.
+pub fn Agent.key(mut a: Agent, id: Text) -> Option<KeyView> needs { Core, Files } fails { Failed } {
+    a.begin()?
+    for x in a.asked_logins()? {
+        if !x.key_kind || !a.held.same(x.id, id) { continue }
+        a.sync()
+        let g = a.ask("granted", [id])?
+        if g.is_empty() || !a.held.is(g[0], "secret") {
+            return .Some(KeyView { login: x, secret: NOTHING, passphrase: NOTHING, public: NOTHING, until: 0, ask: true })
+        }
+        let _ = a.ask("used", [id])?
+        return .Some(KeyView { login: x, secret: g[1], passphrase: g[3], public: g[4], until: a.granted_until(id)?, ask: false })
+    }
+    .None
+}
+
+pub fn Agent.by_id(mut a: Agent, id: Text) -> Login needs { Core, Files } fails { Failed } {
+    a.begin()?
+    for x in a.asked_logins()? {
+        if a.held.same(x.id, id) {
+            let _ = a.find(x.host)?
+            return a.view_of(x)?
+        }
+    }
+    a.locate(Ref { site: NOTHING, username: NOTHING, id }, "")?
+}
+
+/// An ask-first login as Get gives it: allowed now, with its password and
+/// notes (the agent's own change of it first), counted as a use; else `ask`.
+fn Agent.view_of(mut a: Agent, x: Asked) -> Login needs { Core, Files } fails { Failed } {
+    a.sync()
+    let g = a.ask("granted", [x.id])?
+    let l = Login { site: x.key, username: x.username, password: NOTHING, notes: NOTHING, id: x.id, ask: true, until: 0, pending: false }
+    if g.is_empty() { return l }
+    let _ = a.ask("used", [x.id])?
+    l.ask = false
+    l.until = a.granted_until(x.id)?
+    l.password = g[1]
+    l.notes = g[2]
+    let c = a.ask("change", [x.id])?
+    if !c.is_empty() {
+        l.username = c[0]
+        l.password = c[1]
+        l.notes = c[2]
+        l.pending = true
+    }
+    l
+}
+
+/// The shared login `which` means, as Get gives it. An ask-first login only
+/// while the owner allows it.
+fn Agent.locate(mut a: Agent, which: Ref, hint: str) -> Login needs { Core, Files } fails { Failed } {
+    let by_id = !a.held.empty(which.id)
+    let asked = a.asked_logins()?
+    let host = if by_id || asked.is_empty() { NOTHING } else { a.host_of(which.site)? }
+    for x in asked {
+        let this = if by_id { a.held.same(x.id, which.id) } else { a.held.same(x.key, host) && a.held.same(x.username, which.username) }
+        if !this { continue }
+        let _ = a.find(x.host)?
+        let l = a.view_of(x)?
+        if l.ask { fail a.failed("% on % is ask first: ask the owner with vulti_need_logins", [x.username, x.key]) }
+        return l
+    }
+    if by_id {
+        for e in a.package_logins()? {
+            if !a.held.same(e.id, which.id) { continue }
+            for l in a.find(e.host)? { if a.held.same(l.username, e.username) { return l } }
+            return Login { site: e.key, username: e.username, password: e.password, notes: e.notes, id: e.id, ask: false, until: 0, pending: false }
+        }
+        fail a.failed("no shared login with id %: vulti_get gives each login's id", [which.id])
+    }
+    if a.held.empty(which.site) || a.held.empty(which.username) { fail a.failed("give id, or site and username", []) }
+    for l in a.find(which.site)? { if a.held.same(l.username, which.username) { return l } }
+    fail a.failed("no shared login for % on %: vulti_get lists them%", [which.username, which.site, a.lit(hint)])
+}
+
+/// Whether its saves go to the owner sealed, and nothing readable to a file here.
+fn Agent.is_ask_first(mut a: Agent, l: Login) -> bool needs { Core, Files } fails { Failed } {
+    if a.held.empty(l.id) { return false }
+    for x in a.asked_logins()? { if a.held.same(x.id, l.id) { return true } }
+    false
+}
+
+// ---------------------------------------------------------------- asking
+
+/// Asks the owner to allow the ask-first logins `which`; the ask's id, or
+/// `.None` when nothing reached the owner.
+pub fn Agent.need_logins(mut a: Agent, which: Vec<Ref>, purpose: Text, reason: Text) -> Option<Text> needs { Core, Files } fails { Failed } {
+    if !a.held.is(purpose, "use") && !a.held.is(purpose, "change") { fail a.failed("purpose is \"use\" or \"change\"", []) }
+    if is_blank(a.held.get(reason)) { fail a.failed("give a reason: one sentence the owner sees as your words", []) }
+    if which.is_empty() || which.len() > LOGIN_ASK_MAX { fail a.failed("1 to 50 logins in one ask", []) }
+    a.begin()?
+    let asked = a.asked_logins()?
+    let whole = a.package_logins()?
+    let args: Vec<Text> = [purpose, reason, a.lit(a.name)]
+    for w in which {
+        let id = a.id_to_ask(w, asked, whole)?
+        let known = false
+        for i in 3..args.len() { if a.held.same(args[i], id) { known = true } }
+        if !known { args.push(id) }
+    }
+    if !a.syncing { a.start()? }
+    a.ask_one("ask_logins", args)?
+}
+
+fn Agent.id_to_ask(mut a: Agent, w: Ref, asked: Vec<Asked>, whole: Vec<Entry>) -> Text needs { Core, Files } fails { Failed } {
+    let by_id = !a.held.empty(w.id)
+    let host = if by_id { NOTHING } else { a.host_of(w.site)? }
+    for x in asked {
+        if if by_id { a.held.same(x.id, w.id) } else { !x.key_kind && a.held.same(x.key, host) && a.held.same(x.username, w.username) } { return x.id }
+    }
+    let named = a.name_of(w)
+    for e in whole {
+        if if by_id { a.held.same(e.id, w.id) } else { a.held.same(e.key, host) && a.held.same(e.username, w.username) } {
+            fail a.failed("% is always available: vulti_get gives it without asking", [named])
+        }
+    }
+    fail a.failed("no ask-first login %: vulti_list lists them", [named])
+}
+
+pub fn Agent.name_of(mut a: Agent, w: Ref) -> Text {
+    if a.held.empty(w.id) { a.held.say("% on %", [w.username, w.site]) } else { a.held.say("id %", [w.id]) }
+}
+
+/// Asks the owner's devices for the 2FA code of the login on `site`; the
+/// ask's id, or `.None` when no login there has a code the owner keeps.
+pub fn Agent.need_code(mut a: Agent, site: Text, username: Option<Text>) -> Option<Text> needs { Core, Files } fails { Failed } {
+    let want = a.host_of(site)?
+    let found: Vec<(Text, Text)> = []
+    for e in a.package_logins()? { if e.owner_code && a.held.same(e.key, want) { found.push((e.host, e.username)) } }
+    for x in a.asked_logins()? { if x.owner_code && a.held.same(x.key, want) { found.push((x.host, x.username)) } }
+    if username is .Some(u) {
+        let of: Vec<(Text, Text)> = []
+        for (h, n) in found { if a.held.same(n, u) { of.push((h, n)) } }
+        found = of
+    }
+    if found.is_empty() { return .None }
+    if found.len() > 1 {
+        let names: Vec<Text> = []
+        for (_, n) in found { names.push(n) }
+        fail a.failed("Several logins on % have a 2FA code: pass username (%).", [site, a.joined(names)])
+    }
+    if !a.syncing { a.start()? }
+    let (host, user) = found[0]
+    a.ask_one("ask_code", [host, user, a.lit(a.name)])?
+}
+
+pub fn Agent.joined(mut a: Agent, all: [Text]) -> Text {
+    let b = block(0)
+    for i in 0..all.len() {
+        if i > 0 { add(mut b, ", ") }
+        add(mut b, a.held.get(all[i]))
+    }
+    a.held.hold(move b)
+}
+
+// ---------------------------------------------------------------- saving
+
+/// A new login in the shared list, for the owner to take in.
+pub fn Agent.add_login(mut a: Agent, site: Text, username: Text, password: Text, factor: Option<Factor>) -> Login needs { Core, Files } fails { Failed } {
+    a.require_member()?
+    let .Some(host) = a.ask_one("host", [site])? else { fail a.failed("not a site: %", [site]) }
+    a.approve()?
+    for l in a.find(host)? {
+        if a.held.same(l.username, username) { fail a.failed("% on % is already shared: use vulti_edit", [username, host]) }
+    }
+    let l = Login { site: host, username, password, notes: NOTHING, id: NOTHING, ask: false, until: 0, pending: false }
+    let s = saving(l)
+    s.edit_of = NOTHING
+    s.keeps = false
+    s.factor = factor
+    a.logged("add", a.lit("new login"), l, NOTHING, .Some(password), s, .Always)?
+    a.send_now()
+    l
+}
+
+/// A new password (or username) for a shared login; the owner keeps it or not.
+pub fn Agent.edit(mut a: Agent, which: Ref, password: Text, new_username: Option<Text>, factor: Option<Factor>) -> Login needs { Core, Files } fails { Failed } {
+    a.require_member()?
+    if a.held.empty(password) { fail a.failed("empty password", []) }
+    let l = a.locate(which, ", vulti_add adds one")?
+    let user = l.username
+    if new_username is .Some(u) { if !is_blank(a.held.get(u)) { user = u } }
+    // Only what it changes (SPEC.md 6.20): the owner's Vulti keeps the rest of the login.
+    let new_password = !a.held.same(password, l.password)
+    let renamed = !a.held.same(user, l.username)
+    let changes: Vec<Text> = []
+    let what: Vec<Text> = []
+    if new_password {
+        changes.push(a.lit("password"))
+        what.push(a.lit("new password"))
+    }
+    if renamed {
+        changes.push(a.lit("username"))
+        what.push(a.held.say("username → %", [user]))
+    }
+    if factor is .Some(f) {
+        changes.push(a.lit("second_factor"))
+        what.push(a.held.say("second factor %", [f.method]))
+    }
+    if changes.is_empty() { fail a.failed("nothing to change: that is the password Vulti has", []) }
+    let s = saving(l)
+    s.username = user
+    s.password = password
+    s.factor = factor
+    s.keeps = !new_password
+    s.changes = a.with_commas(changes)
+    a.logged("edit", a.joined(what), l, if renamed { user } else { NOTHING }, if new_password { .Some(password) } else { .None }, s, .Changes)?
+    a.send_now()
+    Login { site: l.site, username: user, password, notes: l.notes, id: l.id, ask: false, until: 0, pending: false }
+}
+
+fn Agent.with_commas(mut a: Agent, all: Vec<Text>) -> Text {
+    let b = block(0)
+    for i in 0..all.len() {
+        if i > 0 { add(mut b, ",") }
+        add(mut b, a.held.get(all[i]))
+    }
+    a.held.hold(move b)
+}
+
+/// How a shared login's site asks for a second factor: an edit that keeps
+/// the password and changes only that.
+pub fn Agent.set_factor(mut a: Agent, which: Ref, factor: Factor) -> Login needs { Core, Files } fails { Failed } {
+    a.require_member()?
+    let l = a.locate(which, ", vulti_add adds one")?
+    a.edit(which, l.password, .None, .Some(factor))?
+}
+
+/// Asks the owner to retire a shared login. Nothing is deleted.
+pub fn Agent.retire(mut a: Agent, which: Ref) -> Login needs { Core, Files } fails { Failed } {
+    a.require_member()?
+    let l = a.locate(which, "")?
+    let s = saving(l)
+    s.retire = true
+    a.logged("retire", a.lit("asked to retire"), l, NOTHING, .None, s, .Always)?
+    l
+}
+
+/// Labels a shared login; the owner's device applies it at once.
+pub fn Agent.label(mut a: Agent, which: Ref, label: Text) -> Login needs { Core, Files } fails { Failed } {
+    a.require_member()?
+    let clean = (a.ask_one("clean_label", [label])?) ?? NOTHING
+    if a.held.empty(clean) {
+        let labels = a.ask("labels", [])?
+        fail a.failed("label is one of %, or the owner's own (24 characters at most)", [a.joined(labels)])
+    }
+    let l = a.locate(which, "")?
+    let s = saving(l)
+    s.label = clean
+    s.changes = a.lit("label")
+    let named = a.ask("label_name", [clean])?[0]
+    a.logged("label", a.held.say("label %", [named]), l, NOTHING, .None, s, .Sealed)?
+    l
+}
+
+/// A note on a shared login: `line` added under its notes, or all of them
+/// replaced, that only by who has read them (`was`).
+pub fn Agent.note(mut a: Agent, which: Ref, line: Option<Text>, replace: Option<Text>, was: Option<Text>) -> Login needs { Core, Files } fails { Failed } {
+    a.require_member()?
+    if line.is_none() == replace.is_none() { fail a.failed("give add (a line to append) or replace, not both", []) }
+    let l = a.locate(which, "")?
+    let s = saving(l)
+    let what = "notes replaced"
+    if line is .Some(t) {
+        let clean = a.one_line(t)
+        let (n, _) = utf16(a.held.get(clean), 0)
+        if n == 0 { fail a.failed("empty note", []) }
+        if n > NOTE_LINE_MAX { fail a.failed("a note line is 500 characters at most", []) }
+        s.notes = a.ask("note_line", [l.notes, clean])?[0]
+        if a.held.same(s.notes, l.notes) { fail a.failed("the notes end with that line already", []) }
+        s.changes = a.lit("note_line")
+        s.line = clean
+        what = "note line added"
+    } else {
+        let read = if was is .Some(w) { a.held.same(w, l.notes) } else { false }
+        if !read {
+            fail a.failed("read the notes with vulti_get first and pass them, unchanged, as was: replace is only for notes you have read", [])
+        }
+        s.notes = replace ?? NOTHING
+        if a.held.same(s.notes, l.notes) { fail a.failed("those are the notes already", []) }
+        s.changes = a.lit("notes")
+    }
+    a.logged("note", a.lit(what), l, NOTHING, .None, s, .Changes)?
+    a.send_now()
+    l
+}
+
+/// Runs of ASCII white space made one space, and none at the ends.
+fn Agent.one_line(mut a: Agent, t: Text) -> Text {
+    let b = block(0)
+    let gap = false
+    for c in a.held.get(t) {
+        if c == ' ' || (c >= 9 && c <= 13) {
+            gap = true
+            continue
+        }
+        if gap { add(mut b, " ") }
+        gap = false
+        add(mut b, [c])
+    }
+    if gap { add(mut b, " ") }
+    a.held.trim(a.held.hold(move b))
+}
+
+/// Queues `s` for the owner and remembers the inbox item it made.
+fn Agent.logged(mut a: Agent, kind: str, what: Text, l: Login, new_username: Text, password: Option<Text>, s: Saving, kept: Kept)
+    needs { Core, Files } fails { Failed } {
+    let before = a.ask("inbox", [])?
+    a.approve()?
+    let quick = kept == .Always || !a.is_ask_first(l)?
+    let (yes, no) = (a.lit("1"), a.lit("0"))
+    let f = s.factor ?? Factor { method: NOTHING, detail: NOTHING }
+    let _ = a.ask("save", [
+        s.site, s.username, s.password, s.notes, s.edit_of, f.method, f.detail, if s.keeps { yes } else { no }, if s.retire { yes } else { no },
+        s.label, s.changes, s.line, if quick { yes } else { no },
+    ])?
+    if kept == .Changes && a.is_ask_first(l)? {
+        a.sync()
+        let _ = a.ask("note_change", [l.id, s.username, s.password, s.notes])?
+    }
+    let now = a.ask("inbox", [])?
+    let id = NOTHING
+    let made: u64 = 0
+    for t in now {
+        if a.among(a.held.get(t), before) { continue }
+        id = t
+        made = made + 1
+    }
+    if made != 1 { return }
+    let check = ""
+    if password is .Some(p) { check = a.check_of(id, p)? }
+    let save = Save {
+        id: a.owned(id), at: a.now(), kind: kind.clone(), what: a.owned(what), site: a.owned(l.site), username: a.owned(l.username),
+        new_username: a.owned(new_username), login: a.owned(l.id), check: move check,
+    }
+    if a.batch {
+        a.made.push(move save)
+        return
+    }
+    let all = a.saves()
+    all.push(move save)
+    a.write_saves(all, now)?
+}
+
+/// A text that is no secret, to keep.
+fn Agent.owned(a: Agent, t: Text) -> str { std.text.from_utf8_lossy(a.held.get(t)) }
+
+/// What tells a save's password again without being it.
+fn Agent.check_of(mut a: Agent, id: Text, password: Text) -> str needs { Core, Files } fails { Failed } {
+    let digest = a.ask("sha256", [a.held.say("vulti-agent-save\n%\n%", [id, password])])?[0]
+    let hex = std.bytes.Bytes.new()
+    for b in a.held.get(digest) { hex.push_hex(b.to_u64(), 2, .Lower) }
+    std.text.from_utf8_lossy(hex)
+}
+
+// --------------------------------------------------------------- batches
+
+/// Each login through `retire`, or `label` with its own; what failed is
+/// told, the rest go to the owner together.
+pub fn Agent.batch(mut a: Agent, all: Vec<(Ref, Option<Text>)>) -> Vec<Outcome> needs { Core, Files } fails { Failed } {
+    if all.is_empty() { fail a.failed("no logins given", []) }
+    if all.len() > MAX_BATCH { fail a.failed("at most 2000 logins in one call", []) }
+    a.batch = true
+    let out: Vec<Outcome> = []
+    let any = false
+    for i in 0..all.len() {
+        let (which, label) = all[i]
+        if label.is_some() { label = a.last_label(all, i) }
+        let error: Option<Text> = .None
+        try {
+            if label is .Some(l) { let _ = a.label(which, l)? } else { let _ = a.retire(which)? }
+            any = true
+        } catch { Failed { why, .. } => error = .Some(why) }
+        out.push(Outcome { login: which, error })
+    }
+    a.batch = false
+    let made = std.mem.take(mut a.made)
+    let pending = a.ask("inbox", [])?
+    if !made.is_empty() {
+        let saves = a.saves()
+        for s in move made { saves.push(move s) }
+        a.write_saves(saves, pending)?
+    }
+    if any { a.send_now() }
+    out
+}
+
+/// Of a login given twice the last label counts, each time.
+fn Agent.last_label(a: Agent, all: Vec<(Ref, Option<Text>)>, i: u64) -> Option<Text> {
+    let (w, label) = all[i]
+    for j in i + 1..all.len() {
+        let (x, l) = all[j]
+        if a.held.same(x.id, w.id) && a.held.same(x.site, w.site) && a.held.same(x.username, w.username) { label = l }
+    }
+    label
+}
+
+// ---------------------------------------------------- what became of them
+
+/// The agent's saves with where each is, and how many undelivered ones are
+/// from before the list was kept.
+pub fn Agent.save_states(mut a: Agent) -> (Vec<Save>, Vec<SaveState>, u64) needs { Core, Files } fails { Failed } {
+    let pending = a.ask("inbox", [])?
+    let all = a.saves()
+    let known: u64 = 0
+    let waits: Vec<bool> = []
+    let some_delivered = false
+    for s in all {
+        let w = a.among(s.id, pending)
+        if w { known = known + 1 } else { some_delivered = true }
+        waits.push(w)
+    }
+    let member = a.is_member()?
+    let logins: Vec<Entry> = []
+    if member && some_delivered {
+        a.approve()?
+        let _ = a.ask("waiting", [])?
+        logins = a.package_logins()?
+    }
+    let states: Vec<SaveState> = []
+    let i = all.len()
+    while i > 0 {
+        i = i - 1
+        states.push(SaveState { at: i, pending: waits[i], state: a.state_of(all[i], waits[i], logins)? })
+    }
+    (move all, states, pending.len() - known)
+}
+
+fn Agent.state_of(mut a: Agent, s: Save, pending: bool, logins: Vec<Entry>) -> Text needs { Core, Files } fails { Failed } {
+    if pending { return a.lit("waiting to be delivered") }
+    if s.kind == "label" { return a.lit("delivered: the owner's Vulti applies a label as it arrives") }
+    if s.kind != "add" && s.kind != "edit" { return a.lit("delivered; the owner keeps it or not (the shared logins do not show it)") }
+    if s.check.is_empty() { return a.lit("delivered; the owner keeps it or not") }
+    let host = a.host_of(a.lit(s.site))?
+    let id = a.lit(s.id)
+    let (kept, here, there) = (false, false, false)
+    for e in logins {
+        if !a.held.same(e.key, host) { continue }
+        let this = a.held.is(e.id, s.login)
+        if this { there = true }
+        if a.check_of(id, e.password)? == s.check {
+            kept = true
+            if this { here = true }
+        }
+    }
+    if !kept { return a.lit("delivered, not kept yet: it waits under the owner's pending saves, or they did not keep it") }
+    if s.kind == "edit" && !s.login.is_empty() && !here && there { return a.lit("kept as a second login (Keep both)") }
+    a.lit("kept")
+}
+
+/// Withdraws a save not yet delivered. An edit's login goes back to the
+/// owner's copy. Its place in the list, and the list.
+pub fn Agent.cancel(mut a: Agent, id: Text) -> (Vec<Save>, u64) needs { Core, Files } fails { Failed } {
+    a.require_member()?
+    let all = a.saves()
+    let at = all.len()
+    for i in 0..all.len() { if at == all.len() && a.held.is(id, all[i].id) { at = i } }
+    if at == all.len() { fail a.failed("no save %: vulti_status lists them", [id]) }
+    let pending = a.ask("inbox", [])?
+    if !a.among(all[at].id, pending) { fail a.failed("already delivered: the owner keeps it or not now", []) }
+    if all[at].kind == "edit" { a.put_back(all, at, pending)? }
+    let _ = a.ask("remove_inbox", [id])?
+    let left: Vec<Save> = []
+    for s in move a.saves() { if !a.held.is(id, s.id) { left.push(move s) } }
+    let still: Vec<Text> = []
+    for t in pending { if !a.held.same(t, id) { still.push(t) } }
+    a.write_saves(left, still)?
+    (move all, at)
+}
+
+fn Agent.put_back(mut a: Agent, all: Vec<Save>, at: u64, pending: Vec<Text>) needs { Core, Files } fails { Failed } {
+    let host = a.host_of(a.lit(all[at].site))?
+    let others: Vec<Text> = []
+    for i in 0..all.len() {
+        if i == at || all[i].id == all[at].id || all[i].kind != "edit" || !a.among(all[i].id, pending) { continue }
+        if !(named(all[at], all[i].username) || named(all[at], all[i].new_username)) { continue }
+        if a.held.same(a.host_of(a.lit(all[i].site))?, host) { others.push(a.lit(all[i].id)) }
+    }
+    if !others.is_empty() {
+        fail a.failed("another edit of this login waits too (%): cancel works only when one edit of a login waits", [a.joined(others)])
+    }
+    for e in a.package_logins()? {
+        if !a.held.is(e.id, all[at].login) { continue }
+        a.approve()?
+        let user = a.lit(if all[at].new_username.is_empty() { all[at].username } else { all[at].new_username })
+        let _ = a.ask("restore", [host, user, e.username, e.password, e.notes])?
+        return
+    }
+    fail a.failed("cannot put this login back as the owner has it, so the edit stays", [])
+}
+
+/// A new password of `length` characters, 12 to 64, with some of each kind.
+pub fn Agent.characters(mut a: Agent, length: i64, symbols: bool) -> Text needs { Core, Files } fails { Failed } {
+    let n = (if length < 12 { 12 } else if length > 64 { 64 } else { length }).to_u64()
+    let from: [u8] = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!#%+-=?@_~"
+    let count: u64 = if symbols { from.len() } else { 57 }
+    loop {
+        let b = block(n)
+        let (upper, lower, digit, other) = (false, false, false, false)
+        while b.len() < n {
+            let random = a.ask("random", [a.lit("64")])?[0]
+            for x in a.held.get(random) {
+                // One in `count`, each as likely: the bytes past its last multiple are passed over.
+                if b.len() == n || x.to_u64() >= 256 - 256 % count { continue }
+                let c = from[x.to_u64() % count]
+                b.push_byte(c)
+                if c >= 'A' && c <= 'Z' { upper = true } else if c >= 'a' && c <= 'z' { lower = true } else if c >= '0' && c <= '9' { digit = true } else { other = true }
+            }
+        }
+        let t = a.held.hold(move b)
+        if upper && lower && digit && (other || !symbols) { return t }
+    }
+}
+
+fn named(s: Save, name: str) -> bool { !name.is_empty() && (s.username == name || s.new_username == name) }
+
+/// A save of `l` as it is, by its name.
+fn saving(l: Login) -> Saving {
+    Saving {
+        site: l.site, username: l.username, password: l.password, notes: l.notes, edit_of: l.username, factor: .None, keeps: true, retire: false,
+        label: NOTHING, changes: NOTHING, line: NOTHING,
+    }
+}

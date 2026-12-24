@@ -1,0 +1,154 @@
+// The agent's protocol (draft-ietf-sshm-ssh-agent), as Vulti's agent speaks it
+// (apple/Shared/Core/SshAgent.swift over vulti-core's ssh.rs): list the keys,
+// sign; every other request, extensions among them, is answered with failure.
+//
+// It signs nothing. A request to sign that passes the rules becomes an `Ask`,
+// and the core behind `Core` answers it with a signature or not at all: there
+// the user is asked and the two devices sign.
+namespace ssh_agent
+
+/// The largest request body read.
+pub const MAX_BODY: u64 = 262144
+
+const FAILURE: u8 = 5
+const REQUEST_IDENTITIES: u8 = 11
+const IDENTITIES_ANSWER: u8 = 12
+const SIGN_REQUEST: u8 = 13
+const SIGN_RESPONSE: u8 = 14
+
+/// A key the agent offers: its blob, and the name the user gave it.
+pub struct Listed { pub blob: std.bytes.Bytes, pub name: str }
+
+/// A request to sign that passed the rules. The bytes to sign go with it.
+pub struct Ask { pub key: std.bytes.Bytes, pub kind: Kind, pub name: str, pub what: Use }
+
+/// Vulti's core: everything here that needs a key, a curve or a hash.
+pub service Core {
+    fn keys() -> Vec<Listed> from {}
+    /// Whether 65 bytes, uncompressed X9.63, are a point of P-256.
+    fn on_curve(point: [u8]) -> bool
+    fn sha256(data: [u8]) -> [u8; 32]
+    /// 64 bytes: R and S, or r and s. `.None`: declined, cancelled, no second device.
+    fn sign(ask: Ask, data: [u8]) -> Option<std.bytes.Bytes> from {}
+}
+
+@derive(Copy) pub enum Request {
+    Identities
+    /// Sign these bytes of the body with the key whose blob these are.
+    Sign { key: (u64, u64), data: (u64, u64) }
+    /// Anything else, or malformed.
+    Other
+}
+
+/// The length of the body after a frame's header; `.None` when it is empty or
+/// too long to be a request: the connection ends.
+pub fn body_length(header: [u8]) -> Option<u64> {
+    if header.len() != 4 { return .None }
+    let r = std.bytes.Reader.new(header)
+    let n = r.u32_be()?.to_u64()
+    if n >= 1 && n <= MAX_BODY { .Some(n) } else { .None }
+}
+
+pub fn request(body: [u8]) -> Request {
+    let r = std.bytes.Reader.new(body)
+    let kind = r.u8() ?? 0
+    if kind == REQUEST_IDENTITIES && r.is_empty() { return .Identities }
+    if kind != SIGN_REQUEST { return .Other }
+    let key = span(mut r) ?? return .Other
+    let data = span(mut r) ?? return .Other
+    // The flags pick an RSA hash; our keys have one each.
+    if r.u32_be().is_none() || !r.is_empty() { return .Other }
+    .Sign { key, data }
+}
+
+/// Where the next string lies.
+fn span(mut r: std.bytes.Reader) -> Option<(u64, u64)> {
+    let n = text_of(mut r)?.len()
+    .Some((r.pos() - n, r.pos()))
+}
+
+/// The answer to one request body, a whole frame.
+pub fn reply(body: [u8]) -> std.bytes.Bytes needs { Core } {
+    match request(body) {
+        .Identities => identities(Core.keys()),
+        .Sign { key: (k0, k1), data: (d0, d1) } => signed(body[k0..k1], body[d0..d1]) ?? failure(),
+        .Other => failure(),
+    }
+}
+
+fn signed(key: [u8], data: [u8]) -> Option<std.bytes.Bytes> needs { Core } {
+    let name: Option<str> = .None
+    for k in Core.keys() { if name.is_none() && std.bytes.eq(k.blob, key) { name = .Some(k.name.clone()) } }
+    let kind = key_kind(key)?
+    let what = try { signable(data, key)? } catch {
+        Refused.BadKey => return .None,
+        Refused.NotSignable => return .None,
+    }
+    let own = std.bytes.Bytes.with_capacity(key.len())
+    own.push_bytes(key)
+    let ask = Ask { key: move own, kind, name: (move name)?, what: move what }
+    let signature = Core.sign(ask, data)?
+    .Some(signature_answer(signature_blob(kind, signature)?))
+}
+
+pub fn identities(keys: Vec<Listed>) -> std.bytes.Bytes {
+    let out = start(IDENTITIES_ANSWER)
+    out.push_u32_be(keys.len().to_u32())
+    for k in keys {
+        put(mut out, k.blob)
+        put(mut out, clean_comment(k.name))
+    }
+    finish(move out)
+}
+
+pub fn signature_answer(signature: [u8]) -> std.bytes.Bytes {
+    let out = start(SIGN_RESPONSE)
+    put(mut out, signature)
+    finish(move out)
+}
+
+pub fn failure() -> std.bytes.Bytes { finish(start(FAILURE)) }
+
+fn start(kind: u8) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    out.push_u32_be(0)
+    out.push_byte(kind)
+    out
+}
+
+fn finish(move out: std.bytes.Bytes) -> std.bytes.Bytes {
+    out.put_u32_be(0, (out.len() - 4).to_u32())
+    out
+}
+
+/// One connection: requests and answers until the client ends it or sends what
+/// is no request. Only this user's programs are heard. What was read is wiped
+/// before the next: `ssh-add` sends an agent private keys, asked for or not.
+pub fn serve(client: std.os.Fd) needs { Core, std.os.Libc } {
+    let same = try { let peer = std.os.unix_peer(client)?
+        std.os.current_euid() == .Some(peer.uid())
+    } catch { std.os.Errno { .. } => false }
+    if !same { return }
+    let body = std.bytes.Bytes.with_capacity(MAX_BODY)
+    loop {
+        if !read_exact(client, 4, mut body) { break }
+        let .Some(n) = body_length(body) else { break }
+        body.truncate_zeroize(0)
+        if !read_exact(client, n, mut body) { break }
+        let answer = reply(body)
+        body.truncate_zeroize(0)
+        let sent = try { std.os.write_all(client, answer)?; true } catch { std.os.Errno { .. } => false }
+        if !sent { break }
+    }
+    body.zeroize()
+}
+
+fn read_exact(fd: std.os.Fd, count: u64, mut out: std.bytes.Bytes) -> bool needs { std.os.Libc } {
+    let left = count
+    while left > 0 {
+        let got = try { out.read_from_fd_upto(fd, left)? } catch { std.os.Errno { .. } => 0 }
+        if got == 0 { return false }
+        left = left - got
+    }
+    true
+}

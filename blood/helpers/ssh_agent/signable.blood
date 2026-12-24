@@ -1,0 +1,87 @@
+// What an SSH key may sign: two shapes and nothing else. The data of a
+// public-key sign-in (RFC 4252 7, and OpenSSH's host-bound form), which must
+// name the very key that signs it; and an SSHSIG signature (OpenSSH
+// PROTOCOL.sshsig), a hash under a namespace. Port of vulti-core's ssh.rs
+// (`Signable::parse`) with its hardening: a name that does not show what it is
+// (invisible characters, or ones that turn the text) is refused.
+namespace ssh_agent
+
+const HOST_BOUND: str = "publickey-hostbound-v00@openssh.com"
+const USERAUTH_REQUEST: u8 = 50
+
+pub enum Use {
+    /// A sign-in as `user`; `host_key`: the server's blob, when the client bound
+    /// the request to it.
+    Login { user: str, host_key: Option<std.bytes.Bytes> }
+    /// A file, a message, a commit ("git").
+    Signature { namespace_: str }
+}
+
+@derive(Copy, Eq) pub enum Refused { BadKey, NotSignable }
+
+/// What `data` is, if the key `key` (its blob) may sign it.
+pub fn signable(data: [u8], key: [u8]) -> Use needs { Core } fails { Refused } {
+    let .Some(kind) = key_kind(key) else { fail Refused.BadKey }
+    let magic = "SSHSIG"
+    let is_signature = data.len() >= 6 && std.bytes.eq(data[..6], magic)
+    let what = if is_signature { signature(data[6..]) } else { login(data, kind, key) }
+    if move what is .Some(u) { return move u }
+    fail Refused.NotSignable
+}
+
+fn login(data: [u8], kind: Kind, key: [u8]) -> Option<Use> {
+    let r = std.bytes.Reader.new(data)
+    let session = text_of(mut r)?
+    if session.len() < 16 || session.len() > 64 || r.u8()? != USERAUTH_REQUEST { return .None }
+    let user = shown(text_of(mut r)?, 255)?
+    if !std.bytes.eq(text_of(mut r)?, "ssh-connection") { return .None }
+    let method = text_of(mut r)?
+    let bound = std.bytes.eq(method, HOST_BOUND)
+    if !bound && !std.bytes.eq(method, "publickey") { return .None }
+    if r.u8()? != 1 || !std.bytes.eq(text_of(mut r)?, kind.name()) || !std.bytes.eq(text_of(mut r)?, key) { return .None }
+    let host_key: Option<std.bytes.Bytes> = .None
+    if bound {
+        let host = text_of(mut r)?
+        let kept = std.bytes.Bytes.with_capacity(host.len())
+        kept.push_bytes(host)
+        host_key = .Some(move kept)
+    }
+    if r.is_empty() { .Some(Use.Login { user, host_key }) } else { .None }
+}
+
+/// After the magic: namespace, reserved, hash name, hash.
+fn signature(rest: [u8]) -> Option<Use> {
+    let r = std.bytes.Reader.new(rest)
+    let name = shown(text_of(mut r)?, 64)?
+    if text_of(mut r)?.len() != 0 { return .None }
+    let hash = text_of(mut r)?
+    let want: u64 = if std.bytes.eq(hash, "sha256") { 32 } else if std.bytes.eq(hash, "sha512") { 64 } else { return .None }
+    if text_of(mut r)?.len() != want || !r.is_empty() { return .None }
+    .Some(Use.Signature { namespace_: name })
+}
+
+/// Text to show a user: printable, all of it seen, at most `max` characters.
+fn shown(bytes: [u8], max: u64) -> Option<str> {
+    let text = try { std.text.from_utf8_slice(bytes)? } catch { std.Malformed { .. } => return .None }
+    let n: u64 = 0
+    for c: u32 in text.chars() {
+        n = n + 1
+        if c < 32 || (c >= 127 && c < 160) || std.text.is_whitespace(std.text.Char(c)) || is_hidden(c) { return .None }
+    }
+    if n == 0 || n > max { return .None }
+    .Some(move text)
+}
+
+/// Characters that draw nothing, or that turn the text around them (Unicode's
+/// Default_Ignorable_Code_Point, the line and paragraph separators, and the
+/// marks of annotation at U+FFF9).
+const HIDDEN: [(u32, u32); 17] = [
+    (0xAD, 0xAD), (0x34F, 0x34F), (0x61C, 0x61C), (0x115F, 0x1160), (0x17B4, 0x17B5), (0x180B, 0x180F),
+    (0x200B, 0x200F), (0x2028, 0x202E), (0x2060, 0x206F), (0x3164, 0x3164), (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF),
+    (0xFFA0, 0xFFA0), (0xFFF0, 0xFFFB), (0x1BCA0, 0x1BCA3), (0x1D173, 0x1D17A), (0xE0000, 0xE0FFF),
+]
+
+fn is_hidden(c: u32) -> bool {
+    for (low, high) in HIDDEN { if c >= low && c <= high { return true } }
+    false
+}

@@ -1,0 +1,23 @@
+// SSH's encodings (RFC 4251 5): a string is its length, big-endian, and its bytes.
+namespace ssh_agent
+
+pub fn text_of(mut r: std.bytes.Reader) -> Option<[u8]> {
+    let n = r.u32_be()?
+    r.take(n.to_u64())
+}
+
+pub fn put(mut out: std.bytes.Bytes, s: [u8]) {
+    out.push_u32_be(s.len().to_u32())
+    out.push_bytes(s)
+}
+
+/// A big-endian unsigned number as an `mpint`: no needless zeros, and one where
+/// the top bit would make it negative.
+pub fn put_mpint(mut out: std.bytes.Bytes, n: [u8]) {
+    let start: u64 = 0
+    while start < n.len() && n[start] == 0 { start = start + 1 }
+    let sign = start < n.len() && n[start] >= 0x80
+    out.push_u32_be((n.len() - start + (if sign { 1 } else { 0 })).to_u32())
+    if sign { out.push_byte(0) }
+    out.push_bytes(n[start..])
+}

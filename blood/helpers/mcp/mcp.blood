@@ -1,0 +1,214 @@
+// vulti-mcp: Vulti's MCP server for AI agents (docs/SPEC.md 6.22), a port of
+// apple/MCP/main.swift. An MCP client starts it over stdio.
+//
+// It holds no keys and makes no decisions: each JSON-RPC line from the client
+// (stdin) goes to the running Vulti app over a Unix domain socket as one frame
+// (4-byte little-endian length, then the JSON), and the app's reply frame comes
+// back as one line on stdout; an empty reply frame (a notification's) writes
+// nothing. The app answers the MCP protocol itself.
+//
+// An app update replaces this file while clients keep the old helper running,
+// and the app then refuses it. So when the app refuses or closes on a helper
+// whose file has changed, the helper is to run the new file in its place and
+// hand it the line it could not send.
+//
+// The app may have new tools after an update or a relaunch, and a client reads
+// the list once. So when the helper reaches the app again, it follows the reply
+// to that first message with notifications/tools/list_changed; not after
+// initialize, which a new client sends first.
+//
+// Unlike the Swift, no line is ever held whole beyond 1 MiB: a longer one is
+// only read past, and answered as the Swift answers it. A line and its reply
+// are wiped before the next is read. Nothing is logged.
+//
+// STUBS: starting the app and running the replaced file (relay/app.blood).
+namespace mcp
+
+const CHUNK: u64 = 65536
+const LIST_CHANGED: str = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}\n"
+
+@derive(Copy, Eq) enum Line { Whole, TooLong, End }
+
+pub linear struct Relay {
+    app: Option<std.os.Fd>
+    /// Connections made to the app so far (a replaced helper counts the one before).
+    connections: u32
+    start: Option<relay.Stamp>
+    /// What was read from the client and not yet taken: from `at`.
+    chunk: std.bytes.Bytes
+    at: u64
+    /// The line as a frame, and the reply frame.
+    line: std.bytes.Bytes
+    reply: std.bytes.Bytes
+    /// What a line too long to keep was.
+    long: Option<relay.Message>
+}
+
+pub fn Relay.new(seen: bool) -> Relay needs { relay.Outside } {
+    Relay {
+        app: .None, connections: if seen { 1 } else { 0 }, start: relay.Outside.stamp(),
+        chunk: std.bytes.Bytes.with_capacity(CHUNK), at: 0, line: relay.frame_room(), reply: relay.frame_room(), long: .None,
+    }
+}
+
+pub fn Relay.close(move r: Relay) needs { std.os.Libc } {
+    let Relay { app, chunk, line, reply, long, .. } = move r
+    if move app is .Some(s) { std.os.close_quiet(move s) }
+    chunk.zeroize()
+    line.zeroize()
+    reply.zeroize()
+    if move long is .Some(m) { m.wipe() }
+}
+
+/// Lines from `input` to the app, replies back as lines on `output`, until
+/// `input` ends.
+pub fn run(mut r: Relay, input: std.os.Fd, output: std.os.Fd) needs { relay.Outside, std.sys.Clock, std.os.Libc } {
+    loop {
+        let got = r.next_line(input)
+        if got == .End { return }
+        if got == .TooLong || !is_blank(relay.body(r.line)) { r.serve(got, output) }
+        r.line.truncate_zeroize(0)
+        r.reply.truncate_zeroize(0)
+        if move std.mem.take(mut r.long) is .Some(m) { m.wipe() }
+    }
+}
+
+/// The next line, without its LF or CR LF, as a frame in `r.line`; or, past
+/// [[relay.MAX_FRAME]], what it was in `r.long`.
+fn Relay.next_line(mut r: Relay, input: std.os.Fd) -> Line needs { std.os.Libc } {
+    relay.start_frame(mut r.line)
+    // Only for a line that is too long.
+    let scan: Option<relay.Scan> = .None
+    let any = false
+    loop {
+        if r.at == r.chunk.len() {
+            r.chunk.truncate_zeroize(0)
+            r.at = 0
+            let got = try { r.chunk.read_from_fd_upto(input, CHUNK)? } catch { std.os.Errno { .. } => 0 }
+            if got == 0 {
+                if !any { return .End }
+                return r.line_ended(move scan, false)
+            }
+        }
+        any = true
+        let end = std.bytes.find_byte(r.chunk, r.at, r.chunk.len(), '\n')
+        let part: [u8] = r.chunk.view_range(r.at, end)
+        // One more than a frame holds: it may be the CR before the LF.
+        if scan.is_none() && r.line.len() - relay.HEADER + part.len() > relay.MAX_FRAME + 1 {
+            let s = relay.Scan.new("\"method\"")
+            s.feed(relay.body(r.line))
+            r.line.truncate_zeroize(relay.HEADER)
+            scan = .Some(move s)
+        }
+        if move std.mem.take(mut scan) is .Some(s) {
+            s.feed(part)
+            scan = .Some(move s)
+        } else {
+            r.line.push_bytes(part)
+        }
+        let ended = end < r.chunk.len()
+        r.at = if ended { end + 1 } else { end }
+        if ended { return r.line_ended(move scan, true) }
+    }
+}
+
+fn Relay.line_ended(mut r: Relay, move scan: Option<relay.Scan>, newline: bool) -> Line {
+    if move scan is .Some(s) {
+        r.long = .Some(s.done())
+        return .TooLong
+    }
+    let n = r.line.len()
+    if newline && n > relay.HEADER && r.line.byte(n - 1) == '\r' { r.line.truncate_zeroize(n - 1) }
+    let whole = relay.is_utf8(r.line)
+    if !whole {
+        relay.start_frame(mut r.reply)
+        whole = relay.push_repaired(mut r.reply, relay.body(r.line))
+        if whole { std.mem.swap(mut r.line, mut r.reply) }
+    }
+    if whole && r.line.len() - relay.HEADER <= relay.MAX_FRAME { return .Whole }
+    r.long = .Some(read(r.line))
+    .TooLong
+}
+
+fn read(line: std.bytes.Bytes) -> relay.Message {
+    let s = relay.Scan.new("\"method\"")
+    s.feed(relay.body(line))
+    s.done()
+}
+
+/// Foundation's `.whitespaces`: tab and Unicode's spaces.
+fn is_blank(text: [u8]) -> bool {
+    let i: u64 = 0
+    while i < text.len() {
+        let b = text[i]
+        if b == ' ' || b == '\t' { i = i + 1; continue }
+        if b < 0xC2 || text.len() - i < 2 { return false }
+        if b == 0xC2 && text[i + 1] == 0xA0 { i = i + 2; continue }
+        if b > 0xE3 || b < 0xE1 || text.len() - i < 3 { return false }
+        let c = ((b & 15).to_u32() << 12) | ((text[i + 1] & 63).to_u32() << 6) | (text[i + 2] & 63).to_u32()
+        if !(c == 0x1680 || (c >= 0x2000 && c <= 0x200B) || c == 0x202F || c == 0x205F || c == 0x3000) { return false }
+        i = i + 3
+    }
+    true
+}
+
+fn Relay.serve(mut r: Relay, got: Line, output: std.os.Fd) needs { relay.Outside, std.sys.Clock, std.os.Libc } {
+    let again = false
+    if r.app.is_none() {
+        let none = std.mem.replace(mut r.app, relay.reach(true))
+        if move none is .Some(s) { std.os.close_quiet(move s) }
+        if r.app.is_some() {
+            r.connections = r.connections + 1
+            again = r.connections > 1
+        }
+    }
+    let reached = r.app.is_some()
+    if reached && r.exchange(got) {
+        if r.reply.len() > relay.HEADER {
+            r.reply.push_byte('\n')
+            let _ = relay.write_all(output, relay.body(r.reply))
+        }
+        if again {
+            let m = read(r.line)
+            if !m.says("\"initialize\"") { let _ = relay.write_all(output, LIST_CHANGED) }
+            m.wipe()
+        }
+        return
+    }
+    if move std.mem.take(mut r.app) is .Some(s) { std.os.close_quiet(move s) }
+    if got == .Whole && r.replaced() {
+        // What the new file would do with the line it is handed.
+        r.connections = 1
+        r.start = relay.Outside.stamp()
+        r.serve(got, output)
+        return
+    }
+    r.fail(output, if reached { "The Vulti app closed" } else { "The Vulti app did not start" })
+}
+
+/// The line to the app and its reply; false when the app is gone or refuses.
+fn Relay.exchange(mut r: Relay, got: Line) -> bool needs { std.os.Libc } {
+    if got == .TooLong { return false }
+    let .Some(s) = r.app else { return false }
+    relay.write_frame(s, mut r.line) && relay.read_frame(s, mut r.reply) == .Frame
+}
+
+/// When the helper's file was replaced: whether the new one has taken over.
+fn Relay.replaced(r: Relay) -> bool needs { relay.Outside } {
+    let .Some(was) = r.start else { return false }
+    let .Some(now) = relay.Outside.stamp() else { return false }
+    now != was && relay.Outside.replace(relay.body(r.line))
+}
+
+/// A JSON-RPC error for the line, unless it was a notification.
+fn Relay.fail(mut r: Relay, output: std.os.Fd, message: str) needs { std.os.Libc } {
+    let m = if move std.mem.take(mut r.long) is .Some(m) { move m } else { read(r.line) }
+    if m.id is .Some(id) {
+        r.reply.truncate_zeroize(0)
+        r.reply.push_str("{\"jsonrpc\":\"2.0\",\"id\":")
+        let _ = relay.push_repaired(mut r.reply, id)
+        r.reply.push_str(",\"error\":{\"code\":-32000,\"message\":\"$message\"}}\n")
+        let _ = relay.write_all(output, r.reply)
+    }
+    m.wipe()
+}

@@ -541,6 +541,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "ed25519"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "29fcf32e6c73d1079f83ab4d782de2d81620346a5f38c6237a86a22f8368980a"
+dependencies = [
+ "signature",
+]
+
+[[package]]
+name = "ed25519-dalek"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de"
+dependencies = [
+ "curve25519-dalek 5.1.0",
+ "ed25519",
+ "sha2 0.11.3",
+ "subtle",
+ "zeroize",
+]
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2037,6 +2059,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "vb-helpers"
+version = "0.0.0"
+dependencies = [
+ "ed25519-dalek",
+ "libc",
+ "p256",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "vb-kit",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=fac1e20a65c6e7a2d14db4208e043deb25352c65)",
+]
+
+[[package]]
 name = "vb-idscan"
 version = "0.0.0"
 dependencies = [
@@ -2561,6 +2597,33 @@ dependencies = [
 name = "vulti-core"
 version = "0.1.0"
 source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=f4d743baa0a32152b3b5b44be741cd1b16d13138#f4d743baa0a32152b3b5b44be741cd1b16d13138"
+dependencies = [
+ "base32",
+ "chacha20poly1305",
+ "curve25519-dalek 5.1.0",
+ "frost-ed25519",
+ "getrandom 0.4.3",
+ "hex",
+ "hkdf",
+ "hmac 0.12.1",
+ "libcrux-ml-dsa",
+ "libcrux-ml-kem",
+ "p256",
+ "p384",
+ "psl",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.10.9",
+ "thiserror 1.0.69",
+ "zeroize",
+]
+
+[[package]]
+name = "vulti-core"
+version = "0.1.0"
+source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=fac1e20a65c6e7a2d14db4208e043deb25352c65#fac1e20a65c6e7a2d14db4208e043deb25352c65"
 dependencies = [
  "base32",
  "chacha20poly1305",
