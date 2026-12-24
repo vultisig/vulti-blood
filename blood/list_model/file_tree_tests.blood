@@ -1,0 +1,104 @@
+// The apps' own tests of the file explorer's folders: K is desktop's
+// LongListTest.kt, S is apple/Harness/LongListTest.swift.
+namespace list_model.file_tree
+
+fn file(id: str, label: str, folder: str) -> list_model.Entry {
+    let f = list_model.File { label: label.clone(), name: "${label}.pdf", folder: folder.clone() }
+    let e = list_model.Entry { id: id.clone(), file: .Some(f) }
+    e.named("")
+    e
+}
+
+fn item(id: str, kind: str, title: str, notes: str, folder: str) -> list_model.Entry {
+    let i = list_model.Item { kind: kind.clone(), group: kind.clone(), title: title.clone(), shown: title.clone(), folder: folder.clone(), search: "" }
+    let e = list_model.Entry { id: id.clone(), notes: notes.clone(), item: .Some(i) }
+    e.named("")
+    e
+}
+
+fn ids(v: [list_model.Entry], rows: [u64]) -> str {
+    let out = ""
+    for i in rows { out.push("${v[i].id} ") }
+    out
+}
+
+fn joined(paths: Vec<str>) -> str {
+    let out = ""
+    for i in 0..paths.len() { out.push("${paths[i]};") }
+    out
+}
+
+fn moves(v: [list_model.Entry], from: str, to: str) -> str {
+    let out = ""
+    for m in moved_files(v, from, to) { out.push("${v[m.row].id}=${m.folder} ") }
+    out
+}
+
+fn kotlins() -> Vec<list_model.Entry> {
+    let l = list_model.Entry { id: "l", host: "bank.com", password: true }
+    l.named("bank.com")
+    [file("t1", "Return 2025", "Taxes/2025"), file("t2", "receipt", "Taxes"), file("x2", "Other", "Taxes2"), file("top", "Lease", ""), move l]
+}
+
+test "K folders, moves and search" {
+    let v = kotlins()
+    let all = folders(v, ["Photos/Trips"])
+    assert joined(all) == "Photos;Photos/Trips;Taxes;Taxes/2025;Taxes2;"
+    assert joined(subfolders("", all)) == "Photos;Taxes;Taxes2;"
+    assert ids(v, files_in(v, "")) == "top "
+    assert count(v, "Taxes") == 2
+    assert parent("Taxes/2025") == "Taxes"
+    assert parent("Taxes") == ""
+    assert name("Taxes/2025") == "2025"
+    assert name("Taxes/2025/") == "2025"
+    assert name("/") == ""
+
+    assert moves(v, "Taxes", "Tax") == "t1=Tax/2025 t2=Tax "
+    assert moves(v, "Taxes", "") == "t1=2025 t2= "
+    assert moves(v, "", "X") == ""
+
+    assert named("", "Taxes2", all, .None) == .None
+    assert named("Taxes", "a/b", all, .None) == .Some("Taxes/a-b")
+    assert named("", "Taxes", all, .Some("Taxes")) == .Some("Taxes")
+    assert named("", "  ", all, .None) == .None
+    assert named("Taxes", " 2026 ", all, .None) == .Some("Taxes/2026")
+    assert named("Taxes", "..", all, .None) == .None
+
+    assert ids(v, search(v, "2025")) == "t1 "
+    assert ids(v, search(v, "taxes/")) == "t1 "
+    assert ids(v, search(v, "taxes")) == "x2 t2 t1 "
+    assert joined(move_targets(all)) == ";Photos;Photos/Trips;Taxes;Taxes/2025;Taxes2;"
+}
+
+test "S folders, moves and search" {
+    let v: Vec<list_model.Entry> = [file("1", "Lease", ""), file("2", "Return", "Taxes/2025"), file("3", "Receipt", "Taxes"), file("4", "Old", "Taxes/2024")]
+    let all = folders(v, ["Photos"])
+    assert joined(all) == "Photos;Taxes;Taxes/2024;Taxes/2025;"
+    assert joined(subfolders("Taxes", all)) == "Taxes/2024;Taxes/2025;"
+    assert ids(v, files_in(v, "Taxes")) == "3 "
+    assert count(v, "Taxes") == 3
+    assert count(v, "Photos") == 0
+    assert moves(v, "Taxes", "Tax") == "2=Tax/2025 3=Tax 4=Tax/2024 "
+    assert moves(v, "Taxes/2025", "Taxes") == "2=Taxes "
+    assert folder_path("Taxes/ 2026 ") == "Taxes/2026"
+    assert folder_path("/") == ""
+    assert folder_path(" a //./../b/") == "a/b"
+}
+
+test "K S notes sit in folders beside files" {
+    let v: Vec<list_model.Entry> = [
+        file("3", "Receipt", "Taxes"), item("n", "note", "Tax plan", "file in **April**", "Taxes"), item("c", "card", "Visa", "april", "Taxes"),
+    ]
+    assert ids(v, files_in(v, "Taxes")) == "3 n "
+    assert count(v, "Taxes") == 2
+    assert moves(v, "Taxes", "Tax") == "3=Tax n=Tax "
+    assert ids(v, search(v, "april")) == "n "
+    v[0].deleted = true
+    assert ids(v, search(v, "")) == "n "
+}
+
+test "the rule: by key, then as they are" {
+    let v: Vec<list_model.Entry> = []
+    let all = folders(v, ["taxes", "Taxes", "École", "Year 10", "Year 9", "b"])
+    assert joined(subfolders("", all)) == "b;Taxes;taxes;Year 10;Year 9;École;"
+}

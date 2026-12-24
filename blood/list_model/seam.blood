@@ -1,0 +1,315 @@
+// The seam (../../seam/list_model.h): the list model as C functions. The
+// glue between the port and whatever calls it: frames in, frames out.
+namespace list_model.seam
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+const OK: u8 = 1
+
+const HAS_PASSWORD: u8 = 1
+const HAS_TOTP: u8 = 2
+const DELETED: u8 = 4
+const HAS_SECOND: u8 = 8
+const IS_FILE: u8 = 16
+const IS_ITEM: u8 = 32
+
+@export("vb_list_model_view")
+pub fn vb_list_model_view(vault: [u8], ask: [u8], mut out: [u8]) -> i32 {
+    let .Some(v) = entries(vault) else { return NONE }
+    let .Some(q) = view_ask(ask) else { return NONE }
+    let a = q.ask
+    let rows = list_model.visible(v, a)
+    let b = answer()
+    put_rows(mut b, rows)
+
+    let grouped: u8 = match a.sort { list_model.LABEL => 1, list_model.USERNAME => 2, _ => 0 }
+    let groups = match grouped {
+        1 => list_model.label_groups(v, rows),
+        2 => list_model.username_groups(v, rows),
+        _ => [],
+    }
+    b.push_byte(grouped)
+    b.push_u32_le(groups.len().to_u32())
+    for g in groups {
+        put_text(mut b, g.key)
+        put_text(mut b, g.heading)
+        put_rows(mut b, g.rows)
+    }
+
+    let recent = list_model.recent(v, rows, q.used)
+    put_rows(mut b, recent)
+    put_rows(mut b, list_model.recent_first(rows, recent))
+
+    let long = list_model.is_long_list(a)
+    let sections = if long { list_model.sections(v, rows) } else { [] }
+    b.push_byte(if long { 1 } else { 0 })
+    b.push_u32_le(sections.len().to_u32())
+    for s in sections {
+        b.push_byte(s.letter)
+        b.push_u32_le(s.rows.len().to_u32())
+        for r in s.rows {
+            match r {
+                .One { row } => {
+                    b.push_byte(0)
+                    b.push_u32_le(row.to_u32())
+                },
+                .Site { host, rows } => {
+                    b.push_byte(1)
+                    put_text(mut b, host)
+                    put_rows(mut b, rows)
+                },
+            }
+        }
+    }
+    b.push_u32_le(list_model.row_count(sections).to_u32())
+
+    put_bytes(mut b, list_model.shown_sorts(v, a.sort))
+    put_bytes(mut b, list_model.shown_filters(v, a.filter))
+    b.push_byte(if list_model.has_filter(v) { 1 } else { 0 })
+    let factors = list_model.factors(v)
+    b.push_u32_le(factors.len().to_u32())
+    for f in factors {
+        b.push_byte(f.way)
+        put_text(mut b, f.key)
+        put_text(mut b, f.shown)
+    }
+    put(b, mut out)
+}
+
+@export("vb_list_model_site")
+pub fn vb_list_model_site(vault: [u8], ask: [u8], mut out: [u8]) -> i32 {
+    let .Some(v) = entries(vault) else { return NONE }
+    let .Some(q) = site_ask(ask) else { return NONE }
+    let b = answer()
+    put_rows(mut b, list_model.site_logins(v, q.host, q.root, q.used))
+    put(b, mut out)
+}
+
+@export("vb_list_model_files")
+pub fn vb_list_model_files(vault: [u8], ask: [u8], mut out: [u8]) -> i32 {
+    let .Some(v) = entries(vault) else { return NONE }
+    let .Some(q) = files_ask(ask) else { return NONE }
+    let all = list_model.file_tree.folders(v, q.extra)
+    let b = answer()
+    put_texts(mut b, all)
+    put_texts(mut b, list_model.file_tree.subfolders(q.folder, all))
+    put_rows(mut b, list_model.file_tree.files_in(v, q.folder))
+    b.push_u32_le(list_model.file_tree.count(v, q.folder).to_u32())
+    put_rows(mut b, list_model.file_tree.search(v, q.query))
+    put_texts(mut b, list_model.file_tree.move_targets(all))
+    let moved = list_model.file_tree.moved_files(v, q.from, q.to)
+    b.push_u32_le(moved.len().to_u32())
+    for m in moved {
+        b.push_u32_le(m.row.to_u32())
+        put_text(mut b, m.folder)
+    }
+    match list_model.file_tree.named(q.parent, q.name, all, q.same) {
+        .Some(path) => {
+            b.push_byte(1)
+            put_text(mut b, path)
+        },
+        .None => {
+            b.push_byte(0)
+            put_text(mut b, "")
+        },
+    }
+    put(b, mut out)
+}
+
+@export("vb_list_model_used")
+pub fn vb_list_model_used(vault: [u8], ask: [u8], mut out: [u8]) -> i32 {
+    let .Some(v) = entries(vault) else { return NONE }
+    let .Some(q) = used_ask(ask) else { return NONE }
+    let b = answer()
+    put_used(mut b, list_model.noting(q.used, q.id, q.at))
+    put_used(mut b, list_model.merge_recent(q.used, q.other))
+    put_rows(mut b, list_model.by_recent(v, q.used))
+    put(b, mut out)
+}
+
+@export("vb_list_model_text")
+pub fn vb_list_model_text(vault: [u8], ask: [u8], mut out: [u8]) -> i32 {
+    if entries(vault).is_none() { return NONE }
+    let .Some(q) = text_ask(ask) else { return NONE }
+    let b = answer()
+    b.push_byte(list_model.text.letter(q.title))
+    put_text(mut b, list_model.file_kind(q.file))
+    put_text(mut b, list_model.file_size(q.size))
+    put_text(mut b, list_model.text.key(q.title))
+    put_text(mut b, list_model.text.trim(q.title))
+    put(b, mut out)
+}
+
+// ---------------------------------------------------------------- reading
+
+struct ViewAsk { ask: list_model.Ask, used: std.Map<str, u64> }
+struct SiteAsk { host: str, root: str, used: std.Map<str, u64> }
+struct FilesAsk { folder: str, query: str, extra: Vec<str>, from: str, to: str, parent: str, name: str, same: Option<str> }
+struct UsedAsk { used: std.Map<str, u64>, id: str, at: u64, other: std.Map<str, u64> }
+struct TextAsk { title: str, file: str, size: u64 }
+
+fn entries(src: [u8]) -> Option<Vec<list_model.Entry>> {
+    let r = std.bytes.Reader.new(src)
+    let n = r.u32_le()?
+    let out: Vec<list_model.Entry> = []
+    for _ in 0..n { out.push(entry(mut r)?) }
+    if r.remaining() > 0 { return .None }
+    .Some(out)
+}
+
+fn entry(mut r: std.bytes.Reader) -> Option<list_model.Entry> {
+    let flags = r.u8()?
+    let created = r.u64_le()?
+    let updated = r.u64_le()?
+    let retired = r.u64_le()?
+    let id = text(mut r)?
+    let host = text(mut r)?
+    let root = text(mut r)?
+    let e = list_model.Entry {
+        id,
+        host,
+        username: text(mut r)?,
+        notes: text(mut r)?,
+        label: text(mut r)?,
+        created,
+        updated,
+        retired,
+        deleted: flags & DELETED != 0,
+        password: flags & HAS_PASSWORD != 0,
+        totp: flags & HAS_TOTP != 0,
+    }
+    if flags & HAS_SECOND != 0 {
+        e.second = .Some(list_model.Second { method: text(mut r)?, detail: text(mut r)? })
+    }
+    if flags & IS_FILE != 0 {
+        e.file = .Some(list_model.File { label: text(mut r)?, name: text(mut r)?, folder: text(mut r)? })
+    }
+    if flags & IS_ITEM != 0 {
+        e.item = .Some(list_model.Item {
+            kind: text(mut r)?,
+            group: text(mut r)?,
+            title: text(mut r)?,
+            shown: text(mut r)?,
+            folder: text(mut r)?,
+            search: text(mut r)?,
+        })
+    }
+    e.named(root)
+    .Some(e)
+}
+
+fn view_ask(src: [u8]) -> Option<ViewAsk> {
+    let r = std.bytes.Reader.new(src)
+    let query = text(mut r)?
+    let sort = r.u8()?
+    let filter = r.u8()?
+    let way = r.u8()?
+    let key = text(mut r)?
+    let some = r.u8()? == 1
+    let ids: std.Set<str> = std.Set.new()
+    for _ in 0..r.u32_le()? { ids.insert(text(mut r)?) }
+    let used = used_of(mut r)?
+    if r.remaining() > 0 || sort > list_model.RETIRED || filter > list_model.ALL || way > list_model.NO_2FA { return .None }
+    let factor = list_model.Factor { way, key, shown: "" }
+    let only: Option<std.Set<str>> = if some { .Some(ids) } else { .None }
+    .Some(ViewAsk { ask: list_model.Ask { query, sort, filter, factor, only }, used })
+}
+
+fn site_ask(src: [u8]) -> Option<SiteAsk> {
+    let r = std.bytes.Reader.new(src)
+    let q = SiteAsk { host: text(mut r)?, root: text(mut r)?, used: used_of(mut r)? }
+    if r.remaining() > 0 { return .None }
+    .Some(q)
+}
+
+fn files_ask(src: [u8]) -> Option<FilesAsk> {
+    let r = std.bytes.Reader.new(src)
+    let folder = text(mut r)?
+    let query = text(mut r)?
+    let extra: Vec<str> = []
+    for _ in 0..r.u32_le()? { extra.push(text(mut r)?) }
+    let from = text(mut r)?
+    let to = text(mut r)?
+    let parent = text(mut r)?
+    let name = text(mut r)?
+    let some = r.u8()? == 1
+    let path = text(mut r)?
+    if r.remaining() > 0 { return .None }
+    let same: Option<str> = if some { .Some(path) } else { .None }
+    .Some(FilesAsk { folder, query, extra, from, to, parent, name, same })
+}
+
+fn used_ask(src: [u8]) -> Option<UsedAsk> {
+    let r = std.bytes.Reader.new(src)
+    let q = UsedAsk { used: used_of(mut r)?, id: text(mut r)?, at: r.u64_le()?, other: used_of(mut r)? }
+    if r.remaining() > 0 { return .None }
+    .Some(q)
+}
+
+fn text_ask(src: [u8]) -> Option<TextAsk> {
+    let r = std.bytes.Reader.new(src)
+    let q = TextAsk { title: text(mut r)?, file: text(mut r)?, size: r.u64_le()? }
+    if r.remaining() > 0 { return .None }
+    .Some(q)
+}
+
+fn text(mut r: std.bytes.Reader) -> Option<str> {
+    let n = r.u32_le()?
+    let b = r.take(n.to_u64())?
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+fn used_of(mut r: std.bytes.Reader) -> Option<std.Map<str, u64>> {
+    let out: std.Map<str, u64> = std.Map.new()
+    for _ in 0..r.u32_le()? {
+        let id = text(mut r)?
+        out.insert(id, r.u64_le()?)
+    }
+    .Some(out)
+}
+
+// ---------------------------------------------------------------- writing
+
+fn answer() -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    b.push_byte(OK)
+    b
+}
+
+fn put_text(mut b: std.bytes.Bytes, s: str) {
+    b.push_u32_le(s.len().to_u32())
+    b.push_str(s)
+}
+
+fn put_texts(mut b: std.bytes.Bytes, list: [str]) {
+    b.push_u32_le(list.len().to_u32())
+    for i in 0..list.len() { put_text(mut b, list[i]) }
+}
+
+fn put_bytes(mut b: std.bytes.Bytes, list: [u8]) {
+    b.push_u32_le(list.len().to_u32())
+    for x in list { b.push_byte(x) }
+}
+
+fn put_rows(mut b: std.bytes.Bytes, rows: [u64]) {
+    b.push_u32_le(rows.len().to_u32())
+    for i in rows { b.push_u32_le(i.to_u32()) }
+}
+
+/// By id, as a map has no order of its own.
+fn put_used(mut b: std.bytes.Bytes, used: std.Map<str, u64>) {
+    let ids = used.keys()
+    ids.sort()
+    b.push_u32_le(ids.len().to_u32())
+    for i in 0..ids.len() {
+        put_text(mut b, ids[i])
+        b.push_u64_le(used.lookup_str(ids[i]) ?? 0)
+    }
+}
+
+/// A result into the caller's buffer: its length, or why not.
+fn put(r: [u8], mut out: [u8]) -> i32 {
+    // A length the i32 result cannot carry has no buffer large enough.
+    if r.len() > out.len() || r.len() > 2147483647 { return TOO_SMALL }
+    std.slice.copy_bytes(mut out, r).to_i32()
+}

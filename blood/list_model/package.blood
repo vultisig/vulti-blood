@@ -1,0 +1,12 @@
+Package {
+    name: "list_model"
+    version: "0.1.0"
+    // The functions of ../../seam/list_model.h, and nothing else of C.
+    ffi: Ffi { symbols: [
+        "vb_list_model_view",
+        "vb_list_model_site",
+        "vb_list_model_files",
+        "vb_list_model_used",
+        "vb_list_model_text",
+    ] }
+}

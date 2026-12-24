@@ -1,0 +1,540 @@
+// The vault's main list: which entries it shows, in what order and under
+// which headings, for a search, a sort, a filter and what was used last.
+//
+// One port of two files, Vulti's ListModel.kt (Android and desktop) and
+// EntryList.swift (iPhone and Mac), kept in their order. Where they
+// differ, DIFFERENCES.md says which one this follows and why. Rows are
+// positions in the vault's entries.
+namespace list_model
+
+pub const NAME: u8 = 0
+pub const NEWEST: u8 = 1
+pub const CHANGED: u8 = 2
+pub const LABEL: u8 = 3
+pub const USERNAME: u8 = 4
+/// Retired logins, and nothing else.
+pub const RETIRED: u8 = 5
+
+pub const PASSWORDS: u8 = 0
+pub const FILES: u8 = 1
+pub const CODES: u8 = 2
+/// From here to ALL, an item kind each: ITEM_GROUPS.
+pub const CARDS: u8 = 3
+pub const ALL: u8 = 8
+const ITEM_GROUPS: [str; 5] = ["card", "identity", "wifi", "note", "secret"]
+
+/// The 2FA filter's own choices.
+pub const ANY: u8 = 0
+pub const VULTI: u8 = 1
+pub const EMAIL: u8 = 2
+pub const NUMBER: u8 = 3
+pub const OTHER: u8 = 4
+pub const NO_2FA: u8 = 5
+
+/// Recent, at most this many.
+pub const RECENT_SHOWN: u64 = 5
+/// Opened entries kept per vault on this device.
+pub const RECENT_KEPT: u64 = 20
+
+/// The built-in labels in menu order (the core's `loginLabels`).
+const LABELS: [str; 11] = [
+    "finance", "work", "home", "health", "shopping", "social",
+    "entertainment", "travel", "government", "education", "other",
+]
+
+pub struct Second { method: str, detail: str }
+pub struct File { label: str, name: str, folder: str }
+/// `shown` and `search` are the core's `itemTitle` and `itemSearchText`.
+pub struct Item { kind: str, group: str, title: str, shown: str, folder: str, search: str }
+
+pub struct Entry {
+    id: str,
+    host: str = "",
+    username: str = "",
+    notes: str = "",
+    label: str = "",
+    created: u64 = 0,
+    updated: u64 = 0,
+    retired: u64 = 0,
+    deleted: bool = false,
+    password: bool = false,
+    totp: bool = false,
+    second: Option<Second> = .None,
+    file: Option<File> = .None,
+    item: Option<Item> = .None,
+    /// What the row is called (`title_of`), its key and the username's: made
+    /// once, not at every comparison.
+    title: str = "",
+    title_key: str = "",
+    user_key: str = "",
+}
+
+pub fn Entry.is_login(e: Entry) -> bool { e.file.is_none() && e.item.is_none() }
+
+/// What a row is called: a file's label, an item's title, a login's
+/// site; and the keys. `root`: the core's `normalizeHost` of the host.
+pub fn Entry.named(mut e: Entry, root: str) {
+    e.title = if e.file is .Some(f) { f.label.clone() }
+        else if e.item is .Some(i) { i.shown.clone() }
+        else { shown_site(e.host, root).to_owned() }
+    e.title_key = list_model.text.key(e.title)
+    e.user_key = list_model.text.key(e.username)
+}
+
+/// A login (not a file or an item) with a site: what site rows group.
+fn Entry.groupable(e: Entry) -> bool { e.is_login() && !e.host.is_empty() }
+
+/// The label a row goes under; "" (No label) for a file or an item.
+fn Entry.label_of(e: Entry) -> view str { if e.is_login() { e.label } else { "" } }
+
+/// Whether it is of the filter's kind, retired or not.
+fn Entry.of_kind(e: Entry, filter: u8) -> bool {
+    match filter {
+        ALL => true,
+        // A code alone is under 2FA only.
+        PASSWORDS => e.is_login() && (e.password || !e.username.is_empty() || !e.totp),
+        FILES => e.file.is_some(),
+        CODES => e.totp || (e.second.is_some() && e.is_login()),
+        _ => if e.item is .Some(i) { i.group == ITEM_GROUPS[(filter - CARDS).to_u64()] } else { false },
+    }
+}
+
+/// Whether its second factor goes this way.
+fn Entry.by_factor(e: Entry, f: Factor) -> bool {
+    if f.way == VULTI { return e.totp }
+    let .Some(s) = e.second else {
+        return f.way == NO_2FA && !e.totp && e.of_kind(PASSWORDS)
+    }
+    match f.way {
+        EMAIL => s.method == "email" && list_model.text.key(list_model.text.trim(s.detail)) == f.key,
+        NUMBER => s.method == "sms" && list_model.text.digits(s.detail) == f.key,
+        OTHER => s.method != "email" && s.method != "sms",
+        _ => false,
+    }
+}
+
+/// A way of 2FA: an address's key or a number's digits, and as shown.
+pub struct Factor { way: u8, key: str, shown: str }
+
+/// A site without a leading "www."; "www.com" stays as it is.
+fn without_www(host: str) -> view str {
+    if std.text.ascii_lower_str(host).starts_with("www.") && host[4..].contains(".") {
+        return host[4..]
+    }
+    host
+}
+
+/// A stored site as the list names, sorts and groups it: its registrable
+/// domain, or as it is without "www." when it is not a domain.
+pub fn shown_site(host: str, root: str) -> view str {
+    if root.is_empty() { without_www(host) } else { root }
+}
+
+/// What search matches a login's site by: the registrable domain without
+/// its public suffix. An address or "localhost" is matched whole.
+fn root_name(site_key: str) -> view str {
+    let dot = site_key.len()
+    let number = true
+    for i in 0..site_key.len() {
+        let b = site_key.byte(i)
+        if b == ':' { return site_key }
+        if b == '.' {
+            if dot == site_key.len() { dot = i }
+        } else if b < '0' || b > '9' {
+            number = false
+        }
+    }
+    if number { site_key } else { site_key[0..dot] }
+}
+
+/// A search: the key of what was typed, and its digits when it can be a
+/// phone number, however spaced.
+struct Query { key: str, number: str }
+
+fn Query.new(typed: str) -> Query {
+    let key = list_model.text.key(list_model.text.trim(typed))
+    let number = list_model.text.digits(key)
+    let typed_key: [u8] = key
+    for b in typed_key {
+        if (b < '0' || b > '9') && b != ' ' && b != '+' && b != '-' && b != '(' && b != ')' && b != '.' { number = "" }
+    }
+    if number.len() < 4 { number = "" }
+    Query { key, number }
+}
+
+/// A login by its site's root name (or, with a dot, the start of its
+/// domain), its username, or its 2FA address or number; a file by its
+/// label or file name; an item by its title, kind, fields that are not
+/// secret and notes.
+fn Query.finds(q: Query, e: Entry) -> bool {
+    if e.file is .Some(f) { return e.title_key.contains(q.key) || q.is_in(f.name) }
+    if e.item is .Some(i) { return q.is_in(i.search) || q.is_in(e.notes) }
+    if root_name(e.title_key).contains(q.key) || e.user_key.contains(q.key) { return true }
+    if q.key.contains(".") && e.title_key.starts_with(q.key) { return true }
+    let .Some(s) = e.second else { return false }
+    q.is_in(s.detail) || (!q.number.is_empty() && list_model.text.digits(s.detail).contains(q.number))
+}
+
+fn Query.is_in(q: Query, s: str) -> bool { list_model.text.key(s).contains(q.key) }
+
+/// Name order: the title, the username, the id.
+fn by_name(a: Entry, b: Entry) -> std.Ordering {
+    let o = std.text.cmp(a.title_key, b.title_key)
+    if o == .Equal { by_username(a, b) } else { o }
+}
+
+fn by_username(a: Entry, b: Entry) -> std.Ordering {
+    let o = std.text.cmp(a.user_key, b.user_key)
+    if o == .Equal { std.text.cmp(a.id, b.id) } else { o }
+}
+
+fn later(a: u64, b: u64) -> std.Ordering { b.cmp(a) }
+
+/// What the list is asked. `only`: a pill's own set of ids (the decoy's);
+/// inside it a retired login is listed by its kind like any other.
+pub struct Ask {
+    query: str,
+    sort: u8,
+    filter: u8,
+    factor: Factor,
+    only: Option<std.Set<str>>,
+}
+
+/// The entries of the kind asked for that match the search, in order.
+pub fn visible(v: [Entry], a: Ask) -> Vec<u64> {
+    let q = Query.new(a.query)
+    let rows: Vec<u64> = []
+    for i in 0..v.len() {
+        let e = v[i]
+        if a.only is .Some(ids) && !ids.contains(e.id) { continue }
+        if a.sort == RETIRED {
+            if e.retired == 0 { continue }
+        } else {
+            if e.retired != 0 && a.only.is_none() { continue }
+            let shown = if a.filter == CODES && a.factor.way != ANY { e.by_factor(a.factor) } else { e.of_kind(a.filter) }
+            if !shown { continue }
+        }
+        if q.key.is_empty() || q.finds(e) { rows.push(i) }
+    }
+    match a.sort {
+        NEWEST => rows.sort_by(|x, y| then(later(v[x].created, v[y].created), v, x, y)),
+        CHANGED => rows.sort_by(|x, y| then(later(v[x].updated, v[y].updated), v, x, y)),
+        RETIRED => rows.sort_by(|x, y| then(later(v[x].retired, v[y].retired), v, x, y)),
+        LABEL => sort_by_label(v, mut rows),
+        USERNAME => rows.sort_by(|x, y| then(headings(username_key(v[x]), username_key(v[y])), v, x, y)),
+        _ => rows.sort_by(|x, y| by_name(v[x], v[y])),
+    }
+    rows
+}
+
+fn then(o: std.Ordering, v: [Entry], x: u64, y: u64) -> std.Ordering {
+    if o == .Equal { by_name(v[x], v[y]) } else { o }
+}
+
+/// Headings A to Z, the one without a name last.
+fn headings(a: str, b: str) -> std.Ordering {
+    if a.is_empty() || b.is_empty() { return a.is_empty().cmp(b.is_empty()) }
+    std.text.cmp(a, b)
+}
+
+// ----------------------------------------------------------------- groups
+
+/// Rows under one heading; `heading` "" is No label or No username.
+pub struct Group { key: str, heading: str, rows: Vec<u64> }
+
+const OWN: u64 = 10
+const NO_LABEL: u64 = 12
+
+/// A label's place in the menu: the built-ins, the user's own (all OWN: by
+/// key among themselves), Other, No label.
+struct Place { at: u64, key: str, row: u64 }
+
+fn Place.of(v: [Entry], row: u64) -> Place {
+    let label = v[row].label_of()
+    if label.is_empty() { return Place { at: NO_LABEL, key: "", row } }
+    let key = list_model.text.key(label)
+    for i in 0..LABELS.len() {
+        if key == LABELS[i] { return Place { at: if i < OWN { i } else { OWN + 1 }, key, row } }
+    }
+    Place { at: OWN, key, row }
+}
+
+fn Place.cmp(a: Place, b: Place) -> std.Ordering {
+    if a.at == b.at { std.text.cmp(a.key, b.key) } else { a.at.cmp(b.at) }
+}
+
+fn sort_by_label(v: [Entry], mut rows: Vec<u64>) {
+    let places: Vec<Place> = []
+    for i in rows { places.push(Place.of(v, i)) }
+    places.sort_by(|a, b| then(a.cmp(b), v, a.row, b.row))
+    for i in 0..places.len() { rows[i] = places[i].row }
+}
+
+/// `rows` (in Label order) by label: the labels in menu order, No label
+/// last; one group a label whatever its case; no empty group.
+pub fn label_groups(v: [Entry], rows: [u64]) -> Vec<Group> {
+    let out: Vec<Group> = []
+    let last = Place { at: NO_LABEL + 1, key: "", row: 0 }
+    for i in rows {
+        let p = Place.of(v, i)
+        if p.cmp(last) != .Equal {
+            // A built-in by its own name, the user's own as first typed.
+            let name = if p.at == OWN { v[i].label.clone() } else { p.key.clone() }
+            out.push(Group { key: name.clone(), heading: name, rows: [] })
+        }
+        out[out.len() - 1].rows.push(i)
+        last = move p
+    }
+    out
+}
+
+/// The username a row is grouped under; "" for a file or an item.
+fn username_key(e: Entry) -> view str { if e.is_login() { list_model.text.trim(e.user_key) } else { "" } }
+
+/// `rows` (in Username order) by username, whatever its case or spaces,
+/// headed as its first login has it; No username last.
+pub fn username_groups(v: [Entry], rows: [u64]) -> Vec<Group> {
+    let out: Vec<Group> = []
+    let last: Option<u64> = .None
+    for i in rows {
+        let key = username_key(v[i])
+        let same = if last is .Some(l) { username_key(v[l]) == key } else { false }
+        if !same {
+            let heading = if key.is_empty() { "" } else { list_model.text.trim(v[i].username).to_owned() }
+            out.push(Group { key: "user:${key}", heading, rows: [] })
+        }
+        out[out.len() - 1].rows.push(i)
+        last = .Some(i)
+    }
+    out
+}
+
+// ------------------------------------------------------------------ menus
+
+fn any_live(v: [Entry], is: |Entry| -> bool) -> bool {
+    for i in 0..v.len() {
+        if v[i].retired == 0 && is(v[i]) { return true }
+    }
+    false
+}
+
+/// The sorts the menu lists: Retired only while a login is, or it is chosen.
+pub fn shown_sorts(v: [Entry], current: u8) -> Vec<u8> {
+    let out: Vec<u8> = [NAME, NEWEST, CHANGED, LABEL, USERNAME]
+    let retired = current == RETIRED
+    for i in 0..v.len() { if v[i].retired != 0 { retired = true } }
+    if retired { out.push(RETIRED) }
+    out
+}
+
+/// The options the filter lists: the login kinds always, an item kind only
+/// while the vault holds one (or it is chosen).
+pub fn shown_filters(v: [Entry], current: u8) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for f in PASSWORDS..ALL + 1 {
+        if f < CARDS || f == ALL || f == current || any_live(v, |e| e.of_kind(f)) { out.push(f) }
+    }
+    out
+}
+
+/// The filter is offered once there is more than one kind to choose from.
+pub fn has_filter(v: [Entry]) -> bool {
+    any_live(v, |e| e.file.is_some() || e.totp || e.item.is_some())
+}
+
+/// 2FA by kind: Vulti code, each address, each number, Other, None; each
+/// only while a login has it.
+pub fn factors(v: [Entry]) -> Vec<Factor> {
+    let out: Vec<Factor> = []
+    if any_live(v, |e| e.is_login() && e.totp) { out.push(Factor { way: VULTI, key: "", shown: "" }) }
+    let seen: std.Set<str> = std.Set.new()
+    let found: Vec<Factor> = []
+    for i in 0..v.len() {
+        let e = v[i]
+        if e.retired != 0 || !e.is_login() { continue }
+        let .Some(s) = e.second else { continue }
+        let way = if s.method == "email" { EMAIL } else if s.method == "sms" { NUMBER } else { continue }
+        let shown = list_model.text.trim(s.detail)
+        let key = if way == EMAIL { list_model.text.key(shown) } else { list_model.text.digits(shown) }
+        // As the first login has a number; an address is shown lowercase.
+        if seen.insert("$way ${key}") {
+            found.push(Factor { way, key: key.clone(), shown: if way == EMAIL { key } else { shown.to_owned() } })
+        }
+    }
+    found.sort_by(|a, b| if a.way == b.way { std.text.cmp(a.key, b.key) } else { a.way.cmp(b.way) })
+    for f in found { out.push(Factor { way: f.way, key: f.key.clone(), shown: f.shown.clone() }) }
+    for way in OTHER..NO_2FA + 1 {
+        let f = Factor { way, key: "", shown: "" }
+        if any_live(v, |e| e.is_login() && e.by_factor(f)) { out.push(move f) }
+    }
+    out
+}
+
+// ------------------------------------------------------------- long lists
+
+/// Sections, site rows and the letter tiles: sort Name, no search, the pill
+/// on the whole vault.
+pub fn is_long_list(a: Ask) -> bool {
+    a.sort == NAME && list_model.text.trim(a.query).is_empty() && a.only.is_none()
+}
+
+/// A row of the long list: one entry, or the logins of one site (two or
+/// more), by username.
+pub enum Row { One { row: u64 }, Site { host: str, rows: Vec<u64> } }
+
+/// A letter section of the long list.
+pub struct Section { letter: u8, rows: Vec<Row> }
+
+/// `rows` (in Name order) as letter sections, "#" first, with the logins of
+/// one site as one site row.
+pub fn sections(v: [Entry], rows: [u64]) -> Vec<Section> {
+    let by_letter: Vec<Vec<Row>> = []
+    for _ in 0..27 { by_letter.push([]) }
+    let at: u64 = 0
+    while at < rows.len() {
+        // In Name order a site's logins follow one another, but for a file
+        // or an item of the same title between them.
+        let end = at + 1
+        while end < rows.len() && v[rows[end]].title_key == v[rows[at]].title_key { end += 1 }
+        let same: Vec<u64> = []
+        for n in at..end { if v[rows[n]].groupable() { same.push(rows[n]) } }
+        let placed = false
+        for n in at..end {
+            let e = v[rows[n]]
+            let l = list_model.text.letter(e.title)
+            let to = if l == '#' { 0 } else { (l - 'A').to_u64() + 1 }
+            if !e.groupable() || same.len() < 2 {
+                by_letter[to].push(.One { row: rows[n] })
+            } else if !placed {
+                placed = true
+                same.sort_by(|x, y| by_username(v[x], v[y]))
+                by_letter[to].push(.Site { host: e.title.clone(), rows: same.clone() })
+            }
+        }
+        at = end
+    }
+    let out: Vec<Section> = []
+    for i in 0..27 {
+        if by_letter[i].len() > 0 {
+            let letter: u8 = if i == 0 { '#' } else { 'A' + (i - 1).to_u8() }
+            out.push(Section { letter, rows: std.mem.replace(mut by_letter[i], []) })
+        }
+    }
+    out
+}
+
+/// How many rows the sections hold.
+pub fn row_count(s: [Section]) -> u64 {
+    let n: u64 = 0
+    for i in 0..s.len() { n += s[i].rows.len() }
+    n
+}
+
+/// A site page: the live logins of a site, those used first, newest first,
+/// then the rest by username.
+pub fn site_logins(v: [Entry], host: str, root: str, used: std.Map<str, u64>) -> Vec<u64> {
+    let site = list_model.text.key(shown_site(host, root))
+    let rows: Vec<u64> = []
+    for i in 0..v.len() {
+        if v[i].groupable() && v[i].retired == 0 && v[i].title_key == site { rows.push(i) }
+    }
+    rows.sort_by(|x, y| {
+        let o = by_use(used, v[x].id, v[y].id)
+        if o == .Equal { by_username(v[x], v[y]) } else { o }
+    })
+    rows
+}
+
+/// The one used later first, one never used last.
+fn by_use(used: std.Map<str, u64>, a: str, b: str) -> std.Ordering {
+    match used.lookup_str(a) {
+        .Some(x) => if used.lookup_str(b) is .Some(y) { later(x, y) } else { .Less },
+        .None => if used.contains_str(b) { .Greater } else { .Equal },
+    }
+}
+
+/// Recent: of `rows`, those opened on this device, newest first.
+pub fn recent(v: [Entry], rows: [u64], used: std.Map<str, u64>) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for i in rows { if used.contains_str(v[i].id) { out.push(i) } }
+    out.sort_by(|x, y| {
+        let o = by_use(used, v[x].id, v[y].id)
+        if o == .Equal { std.text.cmp(v[x].id, v[y].id) } else { o }
+    })
+    out.truncate(RECENT_SHOWN)
+    out
+}
+
+/// `rows` with `recent` moved to the top, in Recent order.
+pub fn recent_first(rows: [u64], recent: Vec<u64>) -> Vec<u64> {
+    let out: Vec<u64> = std.Vec.with_capacity(rows.len())
+    for i in recent { out.push(i) }
+    for i in rows { if !recent.contains(i) { out.push(i) } }
+    out
+}
+
+/// Every entry, the most recently used first, the rest in their order.
+pub fn by_recent(v: [Entry], used: std.Map<str, u64>) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for i in 0..v.len() { out.push(i) }
+    out.sort_by(|x, y| by_use(used, v[x].id, v[y].id))
+    out
+}
+
+/// `used` with `id` opened at `at`: the newest RECENT_KEPT.
+pub fn noting(used: std.Map<str, u64>, id: str, at: u64) -> std.Map<str, u64> {
+    let m = used.clone()
+    m.insert(id.clone(), at)
+    newest(move m)
+}
+
+/// Both, the later time of an id kept: the newest RECENT_KEPT.
+pub fn merge_recent(a: std.Map<str, u64>, b: std.Map<str, u64>) -> std.Map<str, u64> {
+    let m = a.clone()
+    let ids = b.keys_view()
+    let times = b.values_view()
+    for i in 0..ids.len() {
+        let had = m.lookup_str(ids[i])
+        if had is .Some(t) && t >= times[i] { continue }
+        m.insert(ids[i].clone(), times[i])
+    }
+    newest(move m)
+}
+
+fn newest(move m: std.Map<str, u64>) -> std.Map<str, u64> {
+    if m.len() <= RECENT_KEPT { return m }
+    let ids = m.keys()
+    ids.sort_by(|a, b| {
+        let o = by_use(m, a, b)
+        if o == .Equal { std.text.cmp(a, b) } else { o }
+    })
+    let out: std.Map<str, u64> = std.Map.new()
+    for i in 0..RECENT_KEPT {
+        if m.lookup_str(ids[i]) is .Some(t) { out.insert(ids[i].clone(), t) }
+    }
+    out
+}
+
+// ------------------------------------------------------------------ files
+
+/// The file name's extension in capitals, "FILE" if it has none.
+pub fn file_kind(name: str) -> str {
+    let dot = name.rfind(".") ?? 0
+    if dot == 0 || dot + 1 == name.len() { return "FILE" }
+    let out = ""
+    let at = dot + 1
+    while at < name.len() {
+        let d = std.text.decode_char(name, at)
+        out.push_scalar(std.text.upper_char(d.c))
+        at += d.len
+    }
+    out
+}
+
+/// "512 B", "340 KB", "1.2 MB": decimal units.
+pub fn file_size(bytes: u64) -> str {
+    if bytes < 1000 { return "$bytes B" }
+    if bytes < 999500 { return "${(bytes + 500) / 1000} KB" }
+    let tenths = bytes / 100000 + (if bytes % 100000 >= 50000 { 1 } else { 0 })
+    "${tenths / 10}.${tenths % 10} MB"
+}

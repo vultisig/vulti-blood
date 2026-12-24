@@ -1,0 +1,11 @@
+[package]
+name = "vb-list-model"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+# The pin (PORTING.md): the core's own answers (site roots, item titles and
+# search text) that the apps pass to the list.
+vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }
+vb-kit = { path = "../harness-kit" }

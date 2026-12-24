@@ -1,0 +1,177 @@
+// The file explorer's folders (docs/APP-UI.md "Files"). A folder is a path
+// of names joined by "/" ("Taxes/2025"), "" for the top. It is held on each
+// file and each secure note; one with nothing in it yet lives only on this
+// device until something goes in (`extra`).
+namespace list_model.file_tree
+
+/// The folder above `path` ("" for a top folder).
+pub fn parent(path: str) -> view str {
+    path[0..path.rfind("/") ?? 0]
+}
+
+/// The last name of `path`.
+pub fn name(path: str) -> view str {
+    let to = std.text.rskip_bytes(path, path.len(), |b| b == '/')
+    let from = to
+    while from > 0 && path.byte(from - 1) != '/' { from -= 1 }
+    path[from..to]
+}
+
+/// A path as it is kept (the core's `folder_path`): each name trimmed,
+/// empty ones and "." and ".." left out.
+pub fn folder_path(s: str) -> str {
+    let out = ""
+    let from: u64 = 0
+    for i in 0..s.len() + 1 {
+        if i < s.len() && s.byte(i) != '/' { continue }
+        let part = list_model.text.trim(s[from..i])
+        from = i + 1
+        if part.is_empty() || part == "." || part == ".." { continue }
+        if !out.is_empty() { out.push("/") }
+        out.push(part)
+    }
+    out
+}
+
+/// The folder `e` sits in; none when it is neither a file nor a note.
+fn folder(e: list_model.Entry) -> Option<view str> {
+    if e.file is .Some(f) { return .Some(f.folder) }
+    if e.item is .Some(i) && i.kind == "note" { return .Some(i.folder) }
+    .None
+}
+
+/// A file's label, or a note's title.
+fn label(e: list_model.Entry) -> view str {
+    if e.file is .Some(f) { return f.label }
+    if e.item is .Some(i) { return i.title }
+    ""
+}
+
+/// The live files and notes.
+pub fn files(v: [list_model.Entry]) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for i in 0..v.len() { if !v[i].deleted && folder(v[i]).is_some() { out.push(i) } }
+    out
+}
+
+/// By label, then by id.
+fn sort_by_label(v: [list_model.Entry], mut rows: Vec<u64>) {
+    let keyed: Vec<Keyed> = []
+    for i in rows { keyed.push(Keyed { key: list_model.text.key(label(v[i])), row: i }) }
+    keyed.sort_by(|a, b| {
+        let o = std.text.cmp(a.key, b.key)
+        if o == .Equal { std.text.cmp(v[a.row].id, v[b.row].id) } else { o }
+    })
+    for i in 0..keyed.len() { rows[i] = keyed[i].row }
+}
+
+/// A row and what it is sorted by.
+struct Keyed { key: str, row: u64 }
+
+/// Every folder: those the files and notes sit in, their parents, and
+/// `extra`; by path.
+pub fn folders(v: [list_model.Entry], extra: [str]) -> Vec<str> {
+    let all: std.Set<str> = std.Set.new()
+    for i in files(v) { add(mut all, folder(v[i]) ?? "") }
+    for i in 0..extra.len() { add(mut all, extra[i]) }
+    let out = all.items()
+    out.sort()
+    out
+}
+
+fn add(mut all: std.Set<str>, path: view str) {
+    let p = path.to_owned()
+    while !p.is_empty() && all.insert(p.clone()) { p = parent(p).to_owned() }
+}
+
+/// `paths`, themselves in order, by the key of their names (`by_name`) or
+/// of all of each.
+fn by_key(paths: Vec<str>, by_name: bool) -> Vec<str> {
+    let keyed: Vec<Keyed> = []
+    for i in 0..paths.len() {
+        let key = list_model.text.key(paths[i])
+        keyed.push(Keyed { key: if by_name { name(key).to_owned() } else { key }, row: i })
+    }
+    keyed.sort_by(|a, b| std.text.cmp(a.key, b.key))
+    let out: Vec<str> = []
+    for k in keyed { out.push(paths[k.row].clone()) }
+    out
+}
+
+/// The folders right inside `inside`, by name.
+pub fn subfolders(inside: str, all: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0..all.len() { if parent(all[i]) == inside { out.push(all[i].clone()) } }
+    by_key(out, true)
+}
+
+/// The files and notes right inside `inside`, by label.
+pub fn files_in(v: [list_model.Entry], inside: str) -> Vec<u64> {
+    let out = files(v)
+    out.retain(|i| (folder(v[i]) ?? "") == inside)
+    sort_by_label(v, mut out)
+    out
+}
+
+/// True when `path` is `of` or inside it.
+pub fn within(path: str, of: str) -> bool {
+    of.is_empty() || path == of || (path.starts_with(of) && path.byte(of.len()) == '/')
+}
+
+/// How many files are in `inside`, at any depth.
+pub fn count(v: [list_model.Entry], inside: str) -> u64 {
+    let n: u64 = 0
+    for i in files(v) { if within(folder(v[i]) ?? "", inside) { n += 1 } }
+    n
+}
+
+pub struct Moved { row: u64, folder: str }
+
+/// The files to save so that folder `from` becomes `to`: rename it, or, with
+/// `to` its parent, delete it and move what it held up one level.
+pub fn moved_files(v: [list_model.Entry], from: str, to: str) -> Vec<Moved> {
+    let out: Vec<Moved> = []
+    if from.is_empty() { return out }
+    for i in files(v) {
+        let old = folder(v[i]) ?? ""
+        if !within(old, from) { continue }
+        let new = folder_path("${to}${old[from.len()..]}")
+        if new != old { out.push(Moved { row: i, folder: new }) }
+    }
+    out
+}
+
+/// Files whose label, name or folder matches `query`, and notes whose
+/// title, text or folder does, by label.
+pub fn search(v: [list_model.Entry], query: str) -> Vec<u64> {
+    let q = list_model.text.key(list_model.text.trim(query))
+    let out = files(v)
+    if !q.is_empty() {
+        out.retain(|i| {
+            let e = v[i]
+            let other = if e.file is .Some(f) { list_model.text.key(f.name) } else { list_model.text.key(e.notes) }
+            other.contains(q) || list_model.text.key(label(e)).contains(q) || list_model.text.key(folder(e) ?? "").contains(q)
+        })
+    }
+    sort_by_label(v, mut out)
+    out
+}
+
+/// New folder (or a rename) `called` inside `up`: its path, or none for a
+/// name that is empty or already a folder (`same`: the folder being
+/// renamed, which may keep its name). A "/" becomes "-".
+pub fn named(up: str, called: str, all: [str], same: Option<str>) -> Option<str> {
+    let n = called.replace_ascii_byte('/', '-')
+    let path = folder_path(if up.is_empty() { n } else { "${up}/${n}" })
+    if path.is_empty() || parent(path) != up { return .None }
+    if same is .Some(s) && s == path { return .Some(path) }
+    for i in 0..all.len() { if all[i] == path { return .None } }
+    .Some(path)
+}
+
+/// The folders a file may move to: the top, then every folder by path.
+pub fn move_targets(all: Vec<str>) -> Vec<str> {
+    let out: Vec<str> = [""]
+    out.append_cloned(by_key(all, false))
+    out
+}
