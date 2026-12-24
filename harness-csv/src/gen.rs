@@ -11,45 +11,171 @@ use vulti_core::vault::{Entry, PastPassword};
 
 /// Fields the quoting rule, a spreadsheet or a careless reader trips on.
 pub const AWKWARD: &[&str] = &[
-    "", " ", "  ", ",", "\"", "\"\"", "\r", "\n", "\r\n", "\n\r", "\t", "\0", "\u{1}", "\u{7f}", "\u{1b}[0m",
-    " lead", "trail ", " both ", "\tlead tab", "trail tab\t", "mid space", "a,b", "a\"b", "\"quoted\"",
-    "a\rb", "a\nb", "a\r\nb", "ends\r", "ends\n", "a\0b", "\0,\0", "=1+1", "=HYPERLINK(\"x\")", "+1", "-1",
-    "@SUM(A1)", "=1,2", "'x", "\u{feff}bom", "\u{feff}", "\u{a0}nbsp\u{a0}", "\u{3000}wide\u{3000}",
-    "\u{2028}ls", "\u{85}", "pässwörd", "密码", "🔑🔑", "e\u{301}", "\u{10ffff}", "\\", "\\\"", "a;b", "a|b",
-    "Title,URL,Username,Password,Notes,OTPAuth", "exactly twenty-three b.", "exactly twenty-four by..",
+    "",
+    " ",
+    "  ",
+    ",",
+    "\"",
+    "\"\"",
+    "\r",
+    "\n",
+    "\r\n",
+    "\n\r",
+    "\t",
+    "\0",
+    "\u{1}",
+    "\u{7f}",
+    "\u{1b}[0m",
+    " lead",
+    "trail ",
+    " both ",
+    "\tlead tab",
+    "trail tab\t",
+    "mid space",
+    "a,b",
+    "a\"b",
+    "\"quoted\"",
+    "a\rb",
+    "a\nb",
+    "a\r\nb",
+    "ends\r",
+    "ends\n",
+    "a\0b",
+    "\0,\0",
+    "=1+1",
+    "=HYPERLINK(\"x\")",
+    "+1",
+    "-1",
+    "@SUM(A1)",
+    "=1,2",
+    "'x",
+    "\u{feff}bom",
+    "\u{feff}",
+    "\u{a0}nbsp\u{a0}",
+    "\u{3000}wide\u{3000}",
+    "\u{2028}ls",
+    "\u{85}",
+    "pässwörd",
+    "密码",
+    "🔑🔑",
+    "e\u{301}",
+    "\u{10ffff}",
+    "\\",
+    "\\\"",
+    "a;b",
+    "a|b",
+    "Title,URL,Username,Password,Notes,OTPAuth",
+    "exactly twenty-three b.",
+    "exactly twenty-four by..",
 ];
 
 /// Every code point `char::is_whitespace` holds for, and near misses.
 const SPACES: &[char] = &[
-    '\t', '\n', '\u{b}', '\u{c}', '\r', ' ', '\u{85}', '\u{a0}', '\u{1680}', '\u{2000}', '\u{2001}', '\u{2002}',
-    '\u{2003}', '\u{2004}', '\u{2005}', '\u{2006}', '\u{2007}', '\u{2008}', '\u{2009}', '\u{200a}', '\u{2028}',
-    '\u{2029}', '\u{202f}', '\u{205f}', '\u{3000}', '\u{200b}', '\u{feff}', '\u{180e}', '\u{1c}', '\u{84}',
+    '\t', '\n', '\u{b}', '\u{c}', '\r', ' ', '\u{85}', '\u{a0}', '\u{1680}', '\u{2000}',
+    '\u{2001}', '\u{2002}', '\u{2003}', '\u{2004}', '\u{2005}', '\u{2006}', '\u{2007}', '\u{2008}',
+    '\u{2009}', '\u{200a}', '\u{2028}', '\u{2029}', '\u{202f}', '\u{205f}', '\u{3000}', '\u{200b}',
+    '\u{feff}', '\u{180e}', '\u{1c}', '\u{84}',
 ];
 
 /// Login pages, stored as Vulti would and as it never would.
 pub const PAGES: &[&str] = &[
-    "", " ", "https://accounts.example.com/signin", "http://example.com/login", "https://example.com",
-    "HTTPS://Accounts.Example.COM/SignIn", "https://example.com./x", "https://example.com../x", "example.com",
-    "example.com:8443/x", "example.com/a://b", "localhost", "localhost:3000", "http://localhost:3000/login",
-    "https://example.com:443/", "http://example.com:443/", "http://example.com:80/", "https://example.com:0/",
-    "https://example.com:/", "https://example.com:65535/", "https://example.com:65536/", "https://example.com:00443/",
-    "https://example.com:000443/", "https://example.com:+80/", "https://[::1]/x", "https://[::1]:8443/x",
-    "https://[::1]x/", "https://[::1", "https://[]/", "https://[1.2.3.4]/", "https://[::ffff:1.2.3.4]/",
-    "https://[fe80::1%25en0]/", "https://::1:80/", "::1:80", "https://1.2.3.4/", "https://256.1.1.1/",
-    "https://01.2.3.4/", "1.2.3.4", "[::1]", "[::1]:80/x", "[a.b]", "https://a..b/", "https://.a/", "https://-/",
-    "https://exa_mple.com/", "https://exa%6dple.com/", "https://user:pw@example.com/x", "https://a@b@example.com/x",
-    "https://user@/x", "https://example.com/a@b", "https://example.com?action=login", "https://example.com/?Action=Login",
-    "https://example.com/?action=login&token=x&login", "https://example.com/?action=", "https://example.com/?=x",
-    "https://example.com/?a=b=c", "https://example.com/?&&", "https://example.com/?LOGIN&sign-in&sign_in",
-    "https://example.com/?p=12345678901234567890123456789012", "https://example.com/?p=123456789012345678901234567890123",
-    "https://example.com/?action=log%20in", "https://example.com/?view=a_b./-c", "https://example.com/#login",
-    "https://example.com/x#a?action=login", "https://example.com/x?action=login#f", "https://example.com/a,b",
-    "https://example.com/<x>", "https://example.com/a^b", "https://example.com/a`b", "https://example.com/{x}",
-    "https://example.com/a|b", "https://example.com/a\"b", "https://example.com/a'b", "https://example.com/a\\b",
-    "https://example.com/a b", "https://example.com/é", "https://example.com/\u{7f}", "https://example.com/x\n",
-    "\u{3000}https://example.com/x\u{85}", "\u{200b}https://example.com/x", "ftp://example.com/", "javascript:alert(1)",
-    "mailto:jo@example.com", "mailto:jo", "tel:123", "//example.com/x", "/x", "?a", "#", "://", "https://", "https:///x",
-    "://example.com", "http:/example.com", "https:example.com", "vulti://example.com/x", "data:text/html,<p>",
+    "",
+    " ",
+    "https://accounts.example.com/signin",
+    "http://example.com/login",
+    "https://example.com",
+    "HTTPS://Accounts.Example.COM/SignIn",
+    "https://example.com./x",
+    "https://example.com../x",
+    "example.com",
+    "example.com:8443/x",
+    "example.com/a://b",
+    "localhost",
+    "localhost:3000",
+    "http://localhost:3000/login",
+    "https://example.com:443/",
+    "http://example.com:443/",
+    "http://example.com:80/",
+    "https://example.com:0/",
+    "https://example.com:/",
+    "https://example.com:65535/",
+    "https://example.com:65536/",
+    "https://example.com:00443/",
+    "https://example.com:000443/",
+    "https://example.com:+80/",
+    "https://[::1]/x",
+    "https://[::1]:8443/x",
+    "https://[::1]x/",
+    "https://[::1",
+    "https://[]/",
+    "https://[1.2.3.4]/",
+    "https://[::ffff:1.2.3.4]/",
+    "https://[fe80::1%25en0]/",
+    "https://::1:80/",
+    "::1:80",
+    "https://1.2.3.4/",
+    "https://256.1.1.1/",
+    "https://01.2.3.4/",
+    "1.2.3.4",
+    "[::1]",
+    "[::1]:80/x",
+    "[a.b]",
+    "https://a..b/",
+    "https://.a/",
+    "https://-/",
+    "https://exa_mple.com/",
+    "https://exa%6dple.com/",
+    "https://user:pw@example.com/x",
+    "https://a@b@example.com/x",
+    "https://user@/x",
+    "https://example.com/a@b",
+    "https://example.com?action=login",
+    "https://example.com/?Action=Login",
+    "https://example.com/?action=login&token=x&login",
+    "https://example.com/?action=",
+    "https://example.com/?=x",
+    "https://example.com/?a=b=c",
+    "https://example.com/?&&",
+    "https://example.com/?LOGIN&sign-in&sign_in",
+    "https://example.com/?p=12345678901234567890123456789012",
+    "https://example.com/?p=123456789012345678901234567890123",
+    "https://example.com/?action=log%20in",
+    "https://example.com/?view=a_b./-c",
+    "https://example.com/#login",
+    "https://example.com/x#a?action=login",
+    "https://example.com/x?action=login#f",
+    "https://example.com/a,b",
+    "https://example.com/<x>",
+    "https://example.com/a^b",
+    "https://example.com/a`b",
+    "https://example.com/{x}",
+    "https://example.com/a|b",
+    "https://example.com/a\"b",
+    "https://example.com/a'b",
+    "https://example.com/a\\b",
+    "https://example.com/a b",
+    "https://example.com/é",
+    "https://example.com/\u{7f}",
+    "https://example.com/x\n",
+    "\u{3000}https://example.com/x\u{85}",
+    "\u{200b}https://example.com/x",
+    "ftp://example.com/",
+    "javascript:alert(1)",
+    "mailto:jo@example.com",
+    "mailto:jo",
+    "tel:123",
+    "//example.com/x",
+    "/x",
+    "?a",
+    "#",
+    "://",
+    "https://",
+    "https:///x",
+    "://example.com",
+    "http:/example.com",
+    "https:example.com",
+    "vulti://example.com/x",
+    "data:text/html,<p>",
 ];
 
 /// A field: plain, awkward, or random text with awkward ends.
@@ -82,7 +208,9 @@ fn host(r: &mut Rng) -> String {
     match r.below(8) {
         0..=4 => format!("site{}.example.com", r.below(1000)),
         5 => String::new(),
-        6 => r.pick(&["localhost", "1.2.3.4", "xn--mnchen-3ya.de", "a.b"]).to_string(),
+        6 => r
+            .pick(&["localhost", "1.2.3.4", "xn--mnchen-3ya.de", "a.b"])
+            .to_string(),
         _ => field(r),
     }
 }
@@ -96,7 +224,9 @@ pub fn page(r: &mut Rng) -> String {
     if r.chance(1, 10) {
         s.push(*r.pick(SPACES));
     }
-    s.push_str(r.pick(&["https://", "https://", "https://", "http://", "HtTpS://", "", "ftp://", "://"]));
+    s.push_str(r.pick(&[
+        "https://", "https://", "https://", "http://", "HtTpS://", "", "ftp://", "://",
+    ]));
     if r.chance(1, 8) {
         s.push_str(r.pick(&["jo@", "jo:pw@", "@", "a@b@"]));
     }
@@ -110,8 +240,12 @@ pub fn page(r: &mut Rng) -> String {
             }
         }
     }
-    s.push_str(r.pick(&["", "", "", ".", ":", ":80", ":443", ":8443", ":0", ":99999", ":1a", ":000080"]));
-    s.push_str(r.pick(&["", "/", "/", "/login", "/a/b/", "/A,b", "/a\"b", "/%41;x", "/a:b@c"]));
+    s.push_str(r.pick(&[
+        "", "", "", ".", ":", ":80", ":443", ":8443", ":0", ":99999", ":1a", ":000080",
+    ]));
+    s.push_str(r.pick(&[
+        "", "/", "/", "/login", "/a/b/", "/A,b", "/a\"b", "/%41;x", "/a:b@c",
+    ]));
     if r.chance(1, 2) {
         s.push('?');
         for i in 0..r.below(4) {
@@ -119,8 +253,21 @@ pub fn page(r: &mut Rng) -> String {
                 s.push('&');
             }
             s.push_str(r.pick(&[
-                "action=login", "MODE=x", "token=abc", "login", "Sign-In", "next", "", "a", "a=", "p=a%20b", "view=_./-9",
-                "=", "tab=1=2", "auth=1", "step=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "action=login",
+                "MODE=x",
+                "token=abc",
+                "login",
+                "Sign-In",
+                "next",
+                "",
+                "a",
+                "a=",
+                "p=a%20b",
+                "view=_./-9",
+                "=",
+                "tab=1=2",
+                "auth=1",
+                "step=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             ]));
         }
     }
@@ -183,14 +330,28 @@ pub fn totp(r: &mut Rng) -> Totp {
             .collect(),
         3 => "JBSW y3dp EHPK 3PXP==".to_string(),
         4 => (0..r.range(0, 20))
-            .map(|_| if r.chance(1, 2) { *r.pick(SPACES) } else { *r.pick(&['a', 'B', '=', 'ß', 'é', 'ı', '+']) })
+            .map(|_| {
+                if r.chance(1, 2) {
+                    *r.pick(SPACES)
+                } else {
+                    *r.pick(&['a', 'B', '=', 'ß', 'é', 'ı', '+'])
+                }
+            })
             .collect(),
         _ => field(r),
     };
     Totp {
         secret,
-        issuer: if r.chance(1, 3) { String::new() } else { field(r) },
-        account: field(r),
+        issuer: match r.below(6) {
+            0 | 1 => String::new(),
+            2 => r.pick(&[":", "a:b", "::x", "Acme:", " : "]).to_string(),
+            _ => field(r),
+        },
+        account: if r.chance(1, 5) {
+            r.pick(&[":", "a:b", ":x", "me:"]).to_string()
+        } else {
+            field(r)
+        },
         digits: *r.pick(&[6, 6, 6, 7, 8, 0, 255]),
         period: *r.pick(&[30, 30, 60, 0, 1, u32::MAX]),
         algorithm: *r.pick(&[Algorithm::Sha1, Algorithm::Sha256, Algorithm::Sha512]),
@@ -207,7 +368,11 @@ pub fn entry(r: &mut Rng) -> Entry {
         id: format!("{:016x}", r.next_u64()),
         host: host(r),
         username: field(r),
-        password: if r.chance(1, 6) { String::new() } else { field(r) },
+        password: if r.chance(1, 6) {
+            String::new()
+        } else {
+            field(r)
+        },
         notes: notes(r),
         quick: r.chance(1, 2),
         created_at: r.next_u64(),
@@ -255,7 +420,10 @@ pub fn entry(r: &mut Rng) -> Entry {
     }
     if r.chance(1, 10) {
         e.retired_at = 5;
-        e.password_history = vec![PastPassword { password: field(r), replaced_at: 9 }];
+        e.password_history = vec![PastPassword {
+            password: field(r),
+            replaced_at: 9,
+        }];
         e.alt_hosts = vec!["b.example.com".into()];
         e.label = field(r);
         e.stamps = [("password".to_string(), 7)].into();
@@ -271,10 +439,20 @@ pub fn doc(r: &mut Rng, e: &Entry) -> Vec<u8> {
             // Sorted keys, nulls for what is absent, fields of a later version.
             let mut v = serde_json::to_value(e).unwrap();
             let o = v.as_object_mut().unwrap();
-            for k in ["file", "totp", "passkey", "item", "login_url", "second_factor"] {
+            for k in [
+                "file",
+                "totp",
+                "passkey",
+                "item",
+                "login_url",
+                "second_factor",
+            ] {
                 o.entry(k).or_insert(Value::Null);
             }
-            o.insert("zz_new".into(), json!({"a": [1, -2.5e3, {"host": "no"}], "password": "no"}));
+            o.insert(
+                "zz_new".into(),
+                json!({"a": [1, -2.5e3, {"host": "no"}], "password": "no"}),
+            );
             serde_json::to_vec(&v).unwrap()
         }
         2 => {
@@ -325,13 +503,47 @@ pub fn broken_doc(r: &mut Rng) -> Vec<u8> {
     e.totp = Some(totp(r));
     let mut v = serde_json::to_value(&e).unwrap();
     let odd = [
-        Value::Null, json!(1), json!(-1), json!(256), json!(4294967296u64), json!(6.0), json!(true), json!("x"),
-        json!("Sha256"), json!("sha1"), json!([]), json!({}), json!(1e300),
+        Value::Null,
+        json!(1),
+        json!(-1),
+        json!(256),
+        json!(4294967296u64),
+        json!(6.0),
+        json!(true),
+        json!("x"),
+        json!("Sha256"),
+        json!("sha1"),
+        json!([]),
+        json!({}),
+        json!(1e300),
     ];
-    let top = ["host", "username", "password", "notes", "deleted", "totp", "login_url"];
-    let code = ["secret", "issuer", "account", "digits", "period", "algorithm"];
-    let o = if r.chance(1, 2) { &mut v } else { &mut v["totp"] };
-    let key = if o.get("host").is_some() { *r.pick(&top) } else { *r.pick(&code) };
+    let top = [
+        "host",
+        "username",
+        "password",
+        "notes",
+        "deleted",
+        "totp",
+        "login_url",
+    ];
+    let code = [
+        "secret",
+        "issuer",
+        "account",
+        "digits",
+        "period",
+        "algorithm",
+    ];
+    let o = if r.chance(1, 2) {
+        &mut v
+    } else {
+        &mut v["totp"]
+    };
+    let key = if o.get("host").is_some() {
+        *r.pick(&top)
+    } else {
+        *r.pick(&code)
+    };
     let o = o.as_object_mut().unwrap();
     if r.chance(1, 4) {
         o.remove(key);
@@ -345,6 +557,106 @@ pub fn broken_doc(r: &mut Rng) -> Vec<u8> {
         _ => {}
     }
     s
+}
+
+/// Changes one value anywhere in a document to one of another kind, or
+/// removes, renames or doubles a member: what only serde's types notice.
+pub fn change(r: &mut Rng, doc: &mut Vec<u8>) {
+    const VALUES: [&str; 18] = [
+        "null",
+        "true",
+        "0",
+        "-0",
+        "1.0",
+        "1e999",
+        "256",
+        "4294967296",
+        "18446744073709551616",
+        "\"\"",
+        "\"0a\"",
+        "\"\\ud800\"",
+        "\"\\ufffd\"",
+        "\"Sha256\"",
+        "[]",
+        "{}",
+        "{\"Sha1\":null}",
+        "[\"a\",\"b\"]",
+    ];
+    let Ok(v) = serde_json::from_slice::<Value>(doc) else {
+        return;
+    };
+    let mut n = 0;
+    count(&v, &mut n);
+    let (mut at, how, value) = (r.below(n), r.below(8), *r.pick(&VALUES));
+    let mut out = String::new();
+    write(&v, &mut at, how, value, &mut out);
+    *doc = out.into_bytes();
+}
+
+fn count(v: &Value, n: &mut u64) {
+    *n += 1;
+    match v {
+        Value::Array(a) => a.iter().for_each(|x| count(x, n)),
+        Value::Object(o) => o.values().for_each(|x| count(x, n)),
+        _ => {}
+    }
+}
+
+/// `v`, with what `how` says done at value number `at` (counting down).
+fn write(v: &Value, at: &mut u64, how: u64, value: &str, out: &mut String) {
+    let here = |at: &mut u64| {
+        let hit = *at == 0;
+        *at = at.wrapping_sub(1);
+        hit
+    };
+    if here(at) {
+        return out.push_str(value);
+    }
+    match v {
+        Value::Array(a) => {
+            out.push('[');
+            for (i, x) in a.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                write(x, at, how, value, out);
+            }
+            out.push(']');
+        }
+        Value::Object(o) => {
+            out.push('{');
+            let mut first = true;
+            for (k, x) in o {
+                let hit = *at == 0 && how < 3;
+                let key = serde_json::to_string(k).unwrap();
+                if hit {
+                    // Not changed: removed, renamed or written twice.
+                    *at = u64::MAX;
+                }
+                let names = match (hit, how) {
+                    (false, _) => vec![key],
+                    (true, 0) => vec![],
+                    (true, 1) => vec![r#""\ud800""#.to_string()],
+                    (true, _) => vec![key.clone(), key],
+                };
+                for name in names {
+                    if !first {
+                        out.push(',');
+                    }
+                    first = false;
+                    out.push_str(&name);
+                    out.push(':');
+                    if hit {
+                        out.push_str(&x.to_string());
+                    } else {
+                        write(x, at, how, value, out);
+                    }
+                }
+            }
+            out.push('}');
+        }
+        _ => out.push_str(&v.to_string()),
+    }
 }
 
 /// A list with its framing broken.
@@ -377,6 +689,11 @@ pub fn case(r: &mut Rng) -> Vec<u8> {
             let mut docs = vec![broken_doc(r)];
             if r.chance(1, 2) {
                 let e = entry(r);
+                docs[0] = doc(r, &e);
+                change(r, &mut docs[0]);
+            }
+            if r.chance(1, 2) {
+                let e = entry(r);
                 docs.insert(0, doc(r, &e));
             }
             crate::frame(&docs)
@@ -406,11 +723,16 @@ pub fn everyday(n: usize) -> Vec<u8> {
                 ..Entry::default()
             };
             if i % 4 == 0 {
-                e.notes = "Recovery: ask support, then wait a day.\nOld account, kept for invoices.".into();
+                e.notes =
+                    "Recovery: ask support, then wait a day.\nOld account, kept for invoices."
+                        .into();
                 e.login_url = Some(format!("https://login.site{i}.example.com/signin"));
             }
             if i % 3 == 0 {
-                e.totp = Some(Totp::from_secret("JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", "Example", &e.username).unwrap());
+                e.totp = Some(
+                    Totp::from_secret("JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", "Example", &e.username)
+                        .unwrap(),
+                );
             }
             serde_json::to_vec(&e).unwrap()
         })

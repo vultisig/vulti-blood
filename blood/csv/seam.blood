@@ -1,6 +1,9 @@
-// The seam (../../seam/csv.h): `logins_csv` as a C function. The glue
-// between the port (csv.blood) and whatever calls it; the Rust side's twin
-// is harness-csv/src/seam_c.rs.
+// The seam (../../seam/csv.h): `logins_csv` and `export_logins` as C
+// functions. The glue between the port (csv.blood) and whatever calls it;
+// the Rust side's twin is harness-csv/src/seam_c.rs.
+//
+// It wipes what it allocates: the entries, the parser's buffers and the
+// text. The caller wipes its own two buffers.
 namespace csv.seam
 
 const NONE: i32 = -1
@@ -12,27 +15,102 @@ const TOO_SMALL: i32 = -2
 pub fn vb_csv_logins_csv(entries: [u8], mut out: [u8]) -> i32 {
     let .Some(list) = read_entries(entries) else { return NONE }
     let text = csv.logins_csv(list)
+    wipe(mut list)
+    let n = put([], text.view_of(), mut out)
+    text.zeroize()
+    n
+}
+
+/// csv.export_logins: four u32 counts (logins, codes left out, passkeys
+/// left out, logins with a NUL replaced), then the text.
+@export("vb_csv_export_logins")
+pub fn vb_csv_export_logins(entries: [u8], mut out: [u8]) -> i32 {
+    let .Some(list) = read_entries(entries) else { return NONE }
+    let x = csv.export_logins(list)
+    wipe(mut list)
+    let head = std.bytes.Bytes.new()
+    // Each is at most the number of entries, itself a u32.
+    head.push_u32_le(x.logins.to_u32())
+    head.push_u32_le(x.codes_left_out.to_u32())
+    head.push_u32_le(x.passkeys_left_out.to_u32())
+    head.push_u32_le(x.nul_replaced.to_u32())
+    let n = put(head, x.text.view_of(), mut out)
+    x.text.zeroize()
+    n
+}
+
+/// `head` then `text` into the caller's buffer: their length, or why not.
+fn put(head: [u8], text: [u8], mut out: [u8]) -> i32 {
+    let n = head.len() + text.len()
     // A length the i32 result cannot carry has no buffer large enough.
-    if text.len() > out.len() || text.len() > 2147483647 { return TOO_SMALL }
-    std.slice.copy_bytes(mut out, text.view_of()).to_i32()
+    if n > out.len() || n > 2147483647 { return TOO_SMALL }
+    let _ = std.slice.copy_bytes(mut out, head)
+    let _ = std.slice.copy_bytes(mut out[head.len()..], text)
+    n.to_i32()
+}
+
+fn wipe(mut list: Vec<csv.entry.Entry>) {
+    for e in mut list { e.zeroize() }
 }
 
 fn read_entries(src: [u8]) -> Option<Vec<csv.entry.Entry>> {
+    let longest = framed(src)?
     let r = std.bytes.Reader.new(src)
     let count = r.u32_le()?
-    let list: Vec<csv.entry.Entry> = []
-    // One document's buffers serve them all.
+    // Room for all at once: a list that grows leaves its old block, short
+    // passwords in it. `framed` has seen that many documents.
+    let list: Vec<csv.entry.Entry> = Vec.with_capacity(count.to_u64())
+    // One document's buffers serve them all. std has no way to wipe them, so
+    // they are made large enough first (none is outgrown and freed with a
+    // copy in it) and written over at the end.
     let doc = std.json.Doc.new()
-    for _ in 0..count {
+    fill(mut doc, longest)
+    let ok = for _ in 0..count {
         let n = r.u32_le()?
         let json = r.take(n.to_u64())?
-        let ok = try {
-            std.json.Doc.parse_bytes_into_with(mut doc, json, std.json.ParseOptions { max_depth: 127, surrogates: .Reject })?
-            true
-        } catch { std.json.Bad { .. } => false }
-        if !ok { return .None }
-        list.push(csv.entry.Entry.from_json(doc.root())?)
+        let read = read_entry(mut doc, json)
+        if move read is .Some(e) { list.push(move e) } else { break false }
+    } else { true }
+    fill(mut doc, longest)
+    if !ok {
+        wipe(mut list)
+        return .None
     }
-    if r.remaining() > 0 { return .None }
     .Some(list)
+}
+
+fn read_entry(mut doc: std.json.Doc, json: [u8]) -> Option<csv.entry.Entry> {
+    try { std.json.Doc.parse_bytes_into_with(mut doc, json, csv.entry.options())? } catch {
+        std.json.Bad { .. } => return .None
+    }
+    csv.entry.Entry.from_json(doc.root())
+}
+
+/// The length of the longest document, or `.None` when the framing is wrong.
+fn framed(src: [u8]) -> Option<u64> {
+    let r = std.bytes.Reader.new(src)
+    let count = r.u32_le()?
+    let longest: u64 = 0
+    for _ in 0..count {
+        let n = r.u32_le()?.to_u64()
+        r.skip(n)?
+        longest = std.num.max(longest, n)
+    }
+    if r.remaining() > 0 { .None } else { .Some(longest) }
+}
+
+/// Writes over the first `n` bytes of the buffers `doc` keeps its source and
+/// its unescaped texts in: a document that is one text of that length, with
+/// an escape in it so that it is unescaped too.
+fn fill(mut doc: std.json.Doc, n: u64) {
+    let s = std.bytes.Bytes.with_capacity(n + 4)
+    s.push_str("\"\\n")
+    for _ in 0..n { s.push_byte('x') }
+    s.push_byte('"')
+    let done = try {
+        std.json.Doc.parse_bytes_into_with(mut doc, s, csv.entry.options())?
+        true
+    } catch { std.json.Bad { .. } => false }
+    // A text of plain letters is a document.
+    assert done
 }

@@ -1,6 +1,6 @@
 /* The seam for vulti-core's `csv` module.
  *
- * Both sides export exactly this symbol: the Rust reference
+ * Both sides export exactly these symbols: the Rust reference
  * (harness-csv/src/seam_c.rs) and the Blood port (blood/csv). Framing,
  * results and traps are as PORTING.md says ("The seam").
  *
@@ -15,24 +15,28 @@
  *                     serde form of vulti-core's vault::Entry
  * Bytes left over after the last entry make the input invalid.
  *
- * Result: the CSV text, UTF-8, no byte-order mark:
+ * `vb_csv_logins_csv` gives the CSV text, UTF-8, no byte-order mark:
  *   "Title,URL,Username,Password,Notes,OTPAuth\r\n", then one line ending
- *   in "\r\n" for each entry that is a login, in the order given. Never
- *   empty, so there is no tag byte.
- *   VB_NONE when the framing is wrong, or a document is not JSON, or one of
- *   the fields read has the wrong type or is missing (host, username,
- *   password and notes are required; so are totp's secret, issuer, account,
- *   digits and period when there is a totp).
- *   VB_TOO_SMALL when `out_cap` is less than the text; nothing is written.
+ *   in "\r\n" for each entry that is a login, in the order given. A field
+ *   with text in it is in quotes, quotes doubled; an empty one is empty.
+ *   Never empty, so there is no tag byte.
+ * `vb_csv_export_logins` gives four counts, then the same text:
+ *   u32 LE          logins in the text
+ *   u32 LE          one-time codes left out: they make no code on their own
+ *   u32 LE          passkeys left out
+ *   u32 LE          logins with a NUL in a field, written as U+FFFD
+ *   bytes           the text, to the end
  *
- * Where the two sides differ, on input Vulti never writes: the fields the
- * CSV does not read (id, quick, updated_at, what is inside file, item and
- * passkey, totp's piece, ...) are checked by the Rust (serde) and not by
- * the Blood, which also takes a member written twice (the last counts)
- * where serde refuses it. Serde in turn takes a struct written as an array
- * and an algorithm written as {"Sha1":null}, and unread values nested more
- * than 127 deep, bytes that are not UTF-8 and lone \u surrogates inside
- * members it does not know; the Blood gives VB_NONE for those.
+ * Both:
+ *   VB_NONE when the framing is wrong, or a document is not one that
+ *   serde_json::from_str::<Entry> takes: UTF-8, every field of the type (not
+ *   only those the CSV reads) there or defaulted and of its type, none
+ *   twice, unknown ones passed over.
+ *   VB_TOO_SMALL when `out_cap` is less than the result; nothing is written.
+ *
+ * Secrets: the callee wipes what it allocates. The caller wipes `entries`,
+ * `out` (also after VB_TOO_SMALL and VB_NONE: nothing was written, but it
+ * may be an old buffer) and every copy it makes of either.
  */
 #ifndef VB_CSV_H
 #define VB_CSV_H
@@ -46,5 +50,9 @@
 /* csv::logins_csv. */
 int32_t vb_csv_logins_csv(const uint8_t *entries, size_t entries_len,
                           uint8_t *out, size_t out_cap);
+
+/* csv::export_logins. */
+int32_t vb_csv_export_logins(const uint8_t *entries, size_t entries_len,
+                             uint8_t *out, size_t out_cap);
 
 #endif

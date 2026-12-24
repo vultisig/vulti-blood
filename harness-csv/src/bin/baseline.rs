@@ -11,7 +11,11 @@ fn main() {
     }
     let input = gen::everyday(5000);
     let want = CSeam.logins_csv(&input).0.unwrap();
-    println!("5,000 logins: {} bytes in, {} bytes out, {RUNS} runs", input.len(), want.len());
+    println!(
+        "5,000 logins: {} bytes in, {} bytes out, {RUNS} runs",
+        input.len(),
+        want.len()
+    );
     let mut out = vec![0u8; want.len()];
     let rust = time(10, RUNS, || {
         let n = unsafe {
@@ -26,9 +30,12 @@ fn main() {
     });
     show("  of which logins_csv alone", &alone);
     let Some(b) = Blood::load() else { return };
-    assert!(b.logins_csv(&input) == (Some(want.clone()), None), "Blood's answer differs");
+    assert!(
+        b.logins_csv(&input) == (Some(want.clone()), None),
+        "Blood's answer differs"
+    );
     let blood = time(10, RUNS, || {
-        let n = unsafe { (b.op)(input.as_ptr(), input.len(), out.as_mut_ptr(), out.len()) };
+        let n = unsafe { (b.ops[0])(input.as_ptr(), input.len(), out.as_mut_ptr(), out.len()) };
         assert_eq!(n as usize, want.len());
     });
     assert!(b.lib.take_trap().is_none());
@@ -41,5 +48,9 @@ fn main() {
 }
 
 fn show(name: &str, t: &Timing) {
-    println!("{name}: median {}, fastest {}", fmt_ms(t.median_ns), fmt_ms(t.fastest_ns));
+    println!(
+        "{name}: median {}, fastest {}",
+        fmt_ms(t.median_ns),
+        fmt_ms(t.fastest_ns)
+    );
 }

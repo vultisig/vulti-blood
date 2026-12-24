@@ -3,7 +3,8 @@
 //
 // csv.rs calls `open_url("", login_url)`. With an empty host its fallback,
 // health.rs's `change_password_url`, always gives none, so `open_url` here
-// takes no host and the fallback is left out.
+// takes no host and the fallback is left out. What it makes on the way is
+// wiped here, which the pinned Rust does not do.
 namespace csv.login_page
 
 /// Longest address looked at.
@@ -55,7 +56,7 @@ fn is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
 /// `PAGE_WORDS` alone. Anything else (a token, an email, a return
 /// address) is dropped.
 fn kept_query(query: str) -> str {
-    let kept = ""
+    let kept = str.with_capacity(query.len() + 1)
     for kv in std.text.split_views(query, "&") {
         let keep = match find(kv, "=") {
             .Some(i) => among(PAGE_KEYS, kv[0..i]) && plain(kv[i + 1..]),
@@ -145,13 +146,13 @@ fn parse(address: str) -> Option<Parts> {
     // Copied first: the checker refuses a view here (`view_escapes`).
     let named = hostport[0..stop].clone()
     let host = std.text.ascii_lower_str(named)
+    std.text.zeroize(mut named)
     if !csv.quick.is_host(host) { return .None }
     // Without a scheme, "tel:123" or "mailto:x" must not read as a host.
     if typed_bare && !host.contains(".") && !host.starts_with("[") { return .None }
     let hash = find(after, "#") ?? after.len()
     let mark = find(after, "?") ?? after.len()
     let path: view str = after[0..std.num.min(mark, hash)]
-    let query = if mark < hash { kept_query(after[mark + 1..hash]) } else { "" }
     for i in 0..path.len() {
         let b = path.byte(i)
         if b == '"' || b == '<' || b == '>' || b == '^' || b == '`' || b == '{' || b == '|' || b == '}' {
@@ -159,6 +160,7 @@ fn parse(address: str) -> Option<Parts> {
         }
     }
     let own: u32 = if https { 443 } else { 80 }
+    let query = if mark < hash { kept_query(after[mark + 1..hash]) } else { "" }
     .Some(Parts {
         https,
         host,
@@ -183,11 +185,21 @@ fn read_port(s: str) -> Option<u32> {
 }
 
 fn Parts.text(p: Parts) -> str {
-    let scheme = if p.https { "https" } else { "http" }
-    match p.port {
-        .Some(port) => "$scheme://${p.host}:$port${p.path}${p.query}",
-        .None => "$scheme://${p.host}${p.path}${p.query}",
-    }
+    let port = match p.port { .Some(n) => ":$n", .None => "" }
+    // Room for all of it, so that it does not move and leave a copy.
+    let out = str.with_capacity(8 + p.host.len() + port.len() + p.path.len() + p.query.len())
+    out.push(if p.https { "https://" } else { "http://" })
+    out.push(p.host)
+    out.push(port)
+    out.push(p.path)
+    out.push(p.query)
+    out
+}
+
+fn Parts.zeroize(mut p: Parts) {
+    std.text.zeroize(mut p.host)
+    std.text.zeroize(mut p.path)
+    std.text.zeroize(mut p.query)
 }
 
 /// What "Open site" opens: the login page if the login has one. `.None`
@@ -195,5 +207,7 @@ fn Parts.text(p: Parts) -> str {
 pub fn open_url(login_url: Option<str>) -> Option<str> {
     let .Some(u) = login_url else { return .None }
     let p = parse(u)?
-    .Some(p.text())
+    let page = p.text()
+    p.zeroize()
+    .Some(page)
 }

@@ -1,10 +1,36 @@
 // From vulti-core's vault.rs: `Entry` with only the fields csv.rs reads,
-// and its stored (serde) form.
+// and the reader of its stored (serde) form; with it `Totp` and `Algorithm`
+// from totp.rs, all but `alone`.
 //
-// csv.rs asks of `file` (blob.rs), `item` (item.rs) and `passkey`
-// (passkey.rs) only whether they are there, so they are flags here and
-// what is inside them is not looked at.
+// The whole document is checked as serde checks it, field by field and type
+// by type, so that this takes exactly what `serde_json::from_str::<Entry>`
+// takes. What the CSV does not need (a file's key, a passkey's private key,
+// an item's fields, earlier passwords) is checked in place and never copied.
 namespace csv.entry
+
+/// The HMAC hash a TOTP uses. SHA-1 is near-universal and the default when a
+/// QR does not say.
+@derive(Copy, Eq) pub enum Algorithm { Sha1, Sha256, Sha512 }
+
+/// A time-based one-time-code generator: the shared secret plus its
+/// parameters.
+pub struct Totp {
+    /// The shared secret, base32 (RFC 4648) as it appears in the QR / setup key.
+    secret: str
+    /// Who the code is for, e.g. "Northbank". May be empty.
+    issuer: str
+    /// The specific account, e.g. an email or username. May be empty.
+    account: str
+    /// Digits in the code, 6 to 8. 6 is near-universal.
+    digits: u8
+    /// Seconds per step. 30 is near-universal.
+    period: u32
+    algorithm: Algorithm
+    /// 0: `secret` is the whole secret. Otherwise this device's piece of it.
+    piece: u8
+    /// Not a time-based code: the secret is the value itself (a card's CVV).
+    fixed: bool
+}
 
 pub struct Entry {
     /// Host the entry belongs to (empty for a pure note).
@@ -17,7 +43,7 @@ pub struct Entry {
     /// The entry is a file.
     file: bool
     /// A time-based one-time code attached to this entry.
-    totp: Option<csv.totp.Totp>
+    totp: Option<Totp>
     /// The entry holds a passkey.
     passkey: bool
     /// The entry is a typed item (a card, an ID, a Wi-Fi network, ...).
@@ -26,39 +52,339 @@ pub struct Entry {
     login_url: Option<str>
 }
 
-/// The stored form; `.None` when it is not an object, or a field read here
-/// is missing or of the wrong type. The entry's other fields are not
-/// checked.
+/// Wipes every text of the entry. A short text has no block of its own, it
+/// lies in the entry, so taking the code or the page out would leave it
+/// there: their places are written over with empty ones.
+pub fn Entry.zeroize(mut e: Entry) {
+    std.text.zeroize(mut e.host)
+    std.text.zeroize(mut e.username)
+    std.text.zeroize(mut e.password)
+    std.text.zeroize(mut e.notes)
+    let blank = Totp {
+        secret: "",
+        issuer: "",
+        account: "",
+        digits: 0,
+        period: 0,
+        algorithm: .Sha1,
+        piece: 0,
+        fixed: false,
+    }
+    let totp = std.mem.replace(mut e.totp, .Some(move blank))
+    if move totp is .Some(t) {
+        let code = move t
+        std.text.zeroize(mut code.secret)
+        std.text.zeroize(mut code.issuer)
+        std.text.zeroize(mut code.account)
+    }
+    let page = std.mem.replace(mut e.login_url, .Some(""))
+    if move page is .Some(u) {
+        let url = move u
+        std.text.zeroize(mut url)
+    }
+}
+
+const ENTRY: [str; 25] = [
+    "id", "host", "username", "password", "notes", "quick", "created_at", "updated_at", "deleted",
+    "file", "totp", "passkey", "edit_of", "password_history", "item", "login_url", "retired_at",
+    "second_factor", "keeps_password", "changes", "note_line", "label", "alt_hosts", "agent_change",
+    "stamps",
+]
+
+/// How a document must be parsed for `Entry.from_json`: with lone surrogates
+/// let through and no limit on depth, for serde passes over the value of a
+/// member it does not know without looking at either. Where a text counts,
+/// it is looked at here.
+pub fn options() -> std.json.ParseOptions {
+    std.json.ParseOptions { max_depth: 1000000000, surrogates: .Replace }
+}
+
+/// The stored form; `.None` where serde fails. Checked whole first, so that
+/// nothing is copied out of a document that is refused.
 pub fn Entry.from_json(n: std.json.DocNode) -> Option<Entry> {
-    if !n.is_object() { return .None }
-    let deleted = false
-    if n.get("deleted") is .Some(d) { deleted = d.as_bool()? }
-    let totp: Option<csv.totp.Totp> = .None
-    if n.get("totp") is .Some(t) && !t.is_null() {
-        totp = .Some(csv.totp.Totp.from_json(t)?)
-    }
-    let login_url: Option<str> = .None
-    if n.get("login_url") is .Some(u) && !u.is_null() {
-        login_url = .Some(u.as_str()?)
-    }
+    if !is_entry(n) { return .None }
     .Some(Entry {
-        host: n.get("host")?.as_str()?,
-        username: n.get("username")?.as_str()?,
-        password: n.get("password")?.as_str()?,
-        notes: n.get("notes")?.as_str()?,
-        deleted,
-        file: present(n, "file"),
-        totp,
-        passkey: present(n, "passkey"),
-        item: present(n, "item"),
-        login_url,
+        host: text(n, ENTRY, 1)?,
+        username: text(n, ENTRY, 2)?,
+        password: text(n, ENTRY, 3)?,
+        notes: text(n, ENTRY, 4)?,
+        deleted: flag(n, ENTRY, 8),
+        file: given(n, ENTRY, 9),
+        totp: Totp.from_member(n),
+        passkey: given(n, ENTRY, 11),
+        item: given(n, ENTRY, 14),
+        login_url: text(n, ENTRY, 15),
     })
 }
 
-/// Whether an optional field is there: absent and `null` are none.
-fn present(n: std.json.DocNode, key: str) -> bool {
-    match n.get(key) {
-        .Some(v) => !v.is_null(),
-        .None => false,
+fn is_entry(n: std.json.DocNode) -> bool {
+    if !is_struct(n, ENTRY) { return false }
+    for i in 0..5 {
+        if !required(member(n, ENTRY, i), { v => is_text(v) }) { return false }
+    }
+    required(member(n, ENTRY, 5), { v => v.as_bool().is_some() })
+        && number_or_none(member(n, ENTRY, 6))
+        && required(member(n, ENTRY, 7), { v => v.as_u64().is_some() })
+        && flag_or_none(member(n, ENTRY, 8))
+        && or_null(member(n, ENTRY, 9), { v => is_file_ref(v) })
+        && or_null(member(n, ENTRY, 10), { v => is_totp(v) })
+        && or_null(member(n, ENTRY, 11), { v => is_passkey(v) })
+        && or_null(member(n, ENTRY, 12), { v => is_text(v) })
+        && or_absent(member(n, ENTRY, 13), { v => is_history(v) })
+        && or_null(member(n, ENTRY, 14), { v => is_item(v) })
+        && or_null(member(n, ENTRY, 15), { v => is_text(v) })
+        && number_or_none(member(n, ENTRY, 16))
+        && or_null(member(n, ENTRY, 17), { v => is_second_factor(v) })
+        && flag_or_none(member(n, ENTRY, 18))
+        && or_absent(member(n, ENTRY, 19), { v => is_texts(v) })
+        && text_or_none(member(n, ENTRY, 20))
+        && text_or_none(member(n, ENTRY, 21))
+        && or_absent(member(n, ENTRY, 22), { v => is_texts(v) })
+        && flag_or_none(member(n, ENTRY, 23))
+        && or_absent(member(n, ENTRY, 24), { v => is_stamps(v) })
+}
+
+const TOTP: [str; 9] =
+    ["secret", "issuer", "account", "digits", "period", "algorithm", "piece", "alone", "fixed"]
+
+fn is_totp(n: std.json.DocNode) -> bool {
+    if !is_struct(n, TOTP) { return false }
+    required(member(n, TOTP, 0), { v => is_text(v) })
+        && required(member(n, TOTP, 1), { v => is_text(v) })
+        && required(member(n, TOTP, 2), { v => is_text(v) })
+        && required(member(n, TOTP, 3), { v => at_most(v, 255) })
+        && required(member(n, TOTP, 4), { v => at_most(v, 4294967295) })
+        && or_absent(member(n, TOTP, 5), { v => Algorithm.from_json(v).is_some() })
+        && or_absent(member(n, TOTP, 6), { v => at_most(v, 255) })
+        && flag_or_none(member(n, TOTP, 7))
+        && flag_or_none(member(n, TOTP, 8))
+}
+
+/// The one-time code of an entry `is_entry` has looked at.
+fn Totp.from_member(entry: std.json.DocNode) -> Option<Totp> {
+    let n = member(entry, ENTRY, 10)?
+    if n.is_null() { return .None }
+    .Some(Totp {
+        secret: text(n, TOTP, 0)?,
+        issuer: text(n, TOTP, 1)?,
+        account: text(n, TOTP, 2)?,
+        digits: number(n, TOTP, 3).to_u8(),
+        period: number(n, TOTP, 4).to_u32(),
+        algorithm: match member(n, TOTP, 5) { .Some(v) => Algorithm.from_json(v)?, .None => .Sha1 },
+        piece: number(n, TOTP, 6).to_u8(),
+        fixed: flag(n, TOTP, 8),
+    })
+}
+
+/// A variant's name, or serde's other form of one: `{"Sha1":null}`.
+fn Algorithm.from_json(n: std.json.DocNode) -> Option<Algorithm> {
+    let name = ""
+    if n.is_object() {
+        if n.len() != 1 || !keys_ok(n) { return .None }
+        let it = n.fields()
+        let f = it.next(n)?
+        if !f.value.is_null() { return .None }
+        name = f.key_str()
+    } else {
+        if !is_text(n) { return .None }
+        name = n.as_str()?
+    }
+    if name == "Sha1" {
+        .Some(.Sha1)
+    } else if name == "Sha256" {
+        .Some(.Sha256)
+    } else if name == "Sha512" {
+        .Some(.Sha512)
+    } else {
+        .None
     }
 }
+
+// The types the CSV reads nothing of: blob.rs's FileRef, passkey.rs's
+// Passkey, item.rs's Item, vault.rs's SecondFactor and PastPassword.
+
+const FILE_REF: [str; 7] = ["label", "name", "mime", "size", "blob", "key", "folder"]
+
+fn is_file_ref(n: std.json.DocNode) -> bool {
+    if !is_struct(n, FILE_REF) { return false }
+    for i in 0..6 {
+        let ok = if i == 3 { required(member(n, FILE_REF, i), { v => v.as_u64().is_some() }) } else { required(member(n, FILE_REF, i), { v => is_text(v) }) }
+        if !ok { return false }
+    }
+    text_or_none(member(n, FILE_REF, 6))
+}
+
+const PASSKEY: [str; 7] =
+    ["rp_id", "credential_id", "user_handle", "user_name", "user_display_name", "private_key", "created_at"]
+
+fn is_passkey(n: std.json.DocNode) -> bool {
+    if !is_struct(n, PASSKEY) { return false }
+    required(member(n, PASSKEY, 0), { v => is_text(v) })
+        && required(member(n, PASSKEY, 1), { v => is_hex(v) })
+        && required(member(n, PASSKEY, 2), { v => is_hex(v) })
+        && required(member(n, PASSKEY, 3), { v => is_text(v) })
+        && text_or_none(member(n, PASSKEY, 4))
+        && required(member(n, PASSKEY, 5), { v => is_hex(v) })
+        && number_or_none(member(n, PASSKEY, 6))
+}
+
+const ITEM: [str; 4] = ["kind", "title", "fields", "folder"]
+
+fn is_item(n: std.json.DocNode) -> bool {
+    if !is_struct(n, ITEM) { return false }
+    required(member(n, ITEM, 0), { v => is_text(v) })
+        && text_or_none(member(n, ITEM, 1))
+        && or_absent(member(n, ITEM, 2), { v => is_map(v, { w => is_text(w) }) })
+        && text_or_none(member(n, ITEM, 3))
+}
+
+const SECOND_FACTOR: [str; 2] = ["method", "detail"]
+
+fn is_second_factor(n: std.json.DocNode) -> bool {
+    if !is_struct(n, SECOND_FACTOR) { return false }
+    required(member(n, SECOND_FACTOR, 0), { v => is_text(v) }) && text_or_none(member(n, SECOND_FACTOR, 1))
+}
+
+const PAST_PASSWORD: [str; 2] = ["password", "replaced_at"]
+
+fn is_past_password(n: std.json.DocNode) -> bool {
+    if !is_struct(n, PAST_PASSWORD) { return false }
+    required(member(n, PAST_PASSWORD, 0), { v => is_text(v) }) && required(member(n, PAST_PASSWORD, 1), { v => v.as_u64().is_some() })
+}
+
+fn is_history(n: std.json.DocNode) -> bool { is_list(n, { v => is_past_password(v) }) }
+
+fn is_texts(n: std.json.DocNode) -> bool { is_list(n, { v => is_text(v) }) }
+
+fn is_stamps(n: std.json.DocNode) -> bool { is_map(n, { v => v.as_u64().is_some() }) }
+
+fn is_list(n: std.json.DocNode, ok: std.json.DocNode -> bool) -> bool {
+    if !n.is_array() { return false }
+    let it = n.elems()
+    while it.next(n) is .Some(v) {
+        if !ok(v) { return false }
+    }
+    true
+}
+
+fn is_map(n: std.json.DocNode, ok: std.json.DocNode -> bool) -> bool {
+    if !n.is_object() || !keys_ok(n) { return false }
+    let it = n.fields()
+    while it.next(n) is .Some(f) {
+        if !ok(f.value) { return false }
+    }
+    true
+}
+
+/// Whether `n` can be a struct with the fields `names`. serde takes an
+/// object (a member it knows given twice is an error, one it does not know
+/// is passed over) or an array of the values in order (the last may be left
+/// out, more is an error).
+fn is_struct(n: std.json.DocNode, names: [str]) -> bool {
+    if n.is_array() { return n.len() <= names.len() }
+    if !n.is_object() || !keys_ok(n) { return false }
+    let seen: u32 = 0
+    // Members mostly come in the order they are written in.
+    let next: u64 = 0
+    let it = n.fields()
+    while it.next(n) is .Some(f) {
+        for i in 0..names.len() {
+            let at = (next + i) % names.len()
+            if f.key_eq(names[at]) {
+                let bit = 1u32 << at.to_u32()
+                if seen & bit != 0 { return false }
+                seen = seen | bit
+                next = at + 1
+                break
+            }
+        }
+    }
+    true
+}
+
+/// Member `i` of `names`, of a struct `is_struct` has taken: no name twice.
+fn member(n: std.json.DocNode, names: [str], i: u64) -> Option<std.json.DocNode> from { n } {
+    if n.is_array() { n.at(i) } else { n.get(names[i]) }
+}
+
+// What is there, or the default, in a struct `is_struct` has taken.
+
+fn text(n: std.json.DocNode, names: [str], i: u64) -> Option<str> { member(n, names, i)?.as_str() }
+
+fn number(n: std.json.DocNode, names: [str], i: u64) -> u64 {
+    match member(n, names, i) { .Some(v) => v.as_u64() ?? 0, .None => 0 }
+}
+
+fn flag(n: std.json.DocNode, names: [str], i: u64) -> bool {
+    match member(n, names, i) { .Some(v) => v.as_bool() ?? false, .None => false }
+}
+
+/// Whether an `Option` member is there.
+fn given(n: std.json.DocNode, names: [str], i: u64) -> bool {
+    match member(n, names, i) { .Some(v) => !v.is_null(), .None => false }
+}
+
+/// No key of the object has a lone surrogate. The document was read with
+/// each made U+FFFD, so only an object with that in a key is looked at.
+fn keys_ok(n: std.json.DocNode) -> bool {
+    let suspect = false
+    let it = n.fields()
+    while it.next(n) is .Some(f) {
+        let k = f.key()
+        if std.bytes.find(k, 0, k.len(), b"\xEF\xBF\xBD") < k.len() { suspect = true }
+    }
+    if !suspect { return true }
+    let raw = n.raw_bytes()
+    let at: u64 = 1
+    let again = n.fields()
+    while again.next(n) is .Some(f) {
+        // The key, after the brace or the comma before it.
+        while raw[at] != '"' { at = at + 1 }
+        let .Some(key) = std.json.scan_string_span(raw, at, .Reject) else { return false }
+        at = key.end
+        while is_space(raw[at]) || raw[at] == ':' { at = at + 1 }
+        at = at + f.value.raw_bytes().len()
+    }
+    true
+}
+
+fn is_space(b: u8) -> bool { b == ' ' || b == '\n' || b == '\r' || b == '\t' }
+
+fn is_text(n: std.json.DocNode) -> bool {
+    n.is_str() && std.json.scan_string_span(n.raw_bytes(), 0, .Reject).is_some()
+}
+
+/// Bytes written as hex digits, of either case.
+fn is_hex(n: std.json.DocNode) -> bool {
+    if !is_text(n) { return false }
+    let .Some(s) = n.as_str_bytes() else { return false }
+    if s.len() % 2 != 0 { return false }
+    for b in s {
+        if !((b >= '0' && b <= '9') || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F')) { return false }
+    }
+    true
+}
+
+fn at_most(n: std.json.DocNode, max: u64) -> bool {
+    match n.as_u64() { .Some(v) => v <= max, .None => false }
+}
+
+fn required(o: Option<std.json.DocNode>, ok: std.json.DocNode -> bool) -> bool {
+    match o { .Some(n) => ok(n), .None => false }
+}
+
+/// A member with a default: it may be absent, not `null`.
+fn or_absent(o: Option<std.json.DocNode>, ok: std.json.DocNode -> bool) -> bool {
+    match o { .Some(n) => ok(n), .None => true }
+}
+
+/// An `Option` member: `null` is none.
+fn or_null(o: Option<std.json.DocNode>, ok: std.json.DocNode -> bool) -> bool {
+    match o { .Some(n) => n.is_null() || ok(n), .None => true }
+}
+
+fn text_or_none(o: Option<std.json.DocNode>) -> bool { or_absent(o, { v => is_text(v) }) }
+
+fn number_or_none(o: Option<std.json.DocNode>) -> bool { or_absent(o, { v => v.as_u64().is_some() }) }
+
+fn flag_or_none(o: Option<std.json.DocNode>) -> bool { or_absent(o, { v => v.as_bool().is_some() }) }

@@ -1,13 +1,14 @@
-//! The Blood library behind the same symbol.
+//! The Blood library behind the same symbols.
 
-use crate::{Answer, Csv};
+use crate::{Answer, Csv, OPS};
 use vb_kit::Lib;
 
-pub type LoginsCsv = unsafe extern "C" fn(*const u8, usize, *mut u8, usize) -> i32;
+/// Both operations have this shape.
+pub type Op = unsafe extern "C" fn(*const u8, usize, *mut u8, usize) -> i32;
 
 pub struct Blood {
     pub lib: Lib,
-    pub op: LoginsCsv,
+    pub ops: [Op; 2],
 }
 
 impl Blood {
@@ -15,8 +16,8 @@ impl Blood {
     pub fn load() -> Option<Blood> {
         let lib = Lib::load_or_skip("csv")?;
         assert!(lib.reports_traps(), "the library cannot report traps");
-        let op = unsafe { lib.sym("vb_csv_logins_csv") }.unwrap();
-        Some(Blood { lib, op })
+        let ops = OPS.map(|op| unsafe { lib.sym(&format!("vb_csv_{op}")) }.unwrap());
+        Some(Blood { lib, ops })
     }
 }
 
@@ -24,10 +25,11 @@ impl Csv for Blood {
     fn name(&self) -> &str {
         "blood"
     }
-    fn logins_csv(&self, e: &[u8]) -> Answer {
+    fn call(&self, op: usize, e: &[u8]) -> Answer {
+        let f = self.ops[op];
         let out = self
             .lib
-            .call(|out, cap| unsafe { (self.op)(e.as_ptr(), e.len(), out, cap) });
+            .call(|out, cap| unsafe { f(e.as_ptr(), e.len(), out, cap) });
         (out.into_bytes(), self.lib.take_trap())
     }
 }

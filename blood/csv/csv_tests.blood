@@ -51,14 +51,16 @@ fn login(host: str, user: str, pw: str, notes: str) -> csv.entry.Entry {
     }
 }
 
-fn code(secret: str, issuer: str, account: str) -> csv.totp.Totp {
-    csv.totp.Totp {
+fn code(secret: str, issuer: str, account: str) -> csv.entry.Totp {
+    csv.entry.Totp {
         secret: secret.clone(),
         issuer: issuer.clone(),
         account: account.clone(),
         digits: 6,
         period: 30,
         algorithm: .Sha1,
+        piece: 0,
+        fixed: false,
     }
 }
 
@@ -114,60 +116,167 @@ test "files are not logins" {
     assert text(one) == HEAD
 }
 
-// Not in csv.rs.
+/// A login whose username, password and notes are all `s`.
+fn of(s: str) -> Vec<csv.entry.Entry> { [login("a.com", s, s, s)] }
 
-test "items and passkeys alone are not logins" {
+test "every field with text is quoted and none is changed" {
+    let all: Vec<str> = [
+        "=1+1", "+1", "-1", "@SUM(A1)", "\u{ff1d}1", "=1,\"x\"", "\ttab", "tab\t",
+        "\rcr", "\nlf", "\u{a0}nbsp\u{a0}", "\u{3000}wide", "\u{85}nel", " space ",
+        "\u{1b}[31m", "\u{7f}", "\u{1}", "\u{2028}", "\u{feff}bom", "'x", "plain", "\"",
+    ]
+    for s in all {
+        let csv = text(of(s))
+        let doubled = s.replace("\"", "\"\"")
+        assert csv.contains(",\"$doubled\",\"$doubled\",\"$doubled\",")
+        let row = parse(csv)
+        assert row[1][2] == s && row[1][3] == s && row[1][4] == s
+    }
+    // An empty field stays empty.
+    let one: Vec<csv.entry.Entry> = [login("a.com", "", "p", "")]
+    assert text(one).ends_with(",,\"p\",,\r\n")
+}
+
+fn coded(secret: str) -> csv.entry.Totp { code(secret, "Acme", "me") }
+
+fn with(host: str, pw: str, move t: csv.entry.Totp) -> csv.entry.Entry {
+    let e = login(host, "u", pw, "")
+    e.totp = .Some(move t)
+    e
+}
+
+test "only a code that works on its own is exported" {
+    let piece = coded("JBSWY3DPEHPK3PXP")
+    piece.piece = 2
+    let fixed = coded("GEZDG")
+    fixed.fixed = true
+    let marker = code("", "", "")
+    // A co-owner's marker, one device's piece, a card's CVV, no setup key.
+    let bad: Vec<csv.entry.Totp> = [marker.clone(), move piece, move fixed, coded("not a key!"), coded("A"), coded("éA")]
+    for t in bad {
+        let one: Vec<csv.entry.Entry> = [with("a.com", "p", t.clone())]
+        assert text(one) == "$HEAD\"a.com\",\"https://a.com\",\"u\",\"p\",,\r\n"
+    }
+    let good: Vec<csv.entry.Entry> = [with("a.com", "p", coded(" jbsw\u{a0}y3dp= "))]
+    assert text(good).contains("?secret=JBSWY3DP&")
+    // Nothing else to sign in with: like a note alone.
+    let alone: Vec<csv.entry.Entry> = [with("", "", move marker)]
+    assert text(alone) == HEAD
+}
+
+test "the export says how many codes it left out" {
+    let gone = with("a.com", "", code("", "", ""))
+    gone.deleted = true
+    let all: Vec<csv.entry.Entry> = [
+        with("a.com", "", coded("JBSWY3DP")), with("b.com", "", code("", "", "")), with("", "", code("", "", "")),
+        move gone, login("c.com", "u", "p", ""),
+    ]
+    let x = export_logins(all)
+    assert x.logins == 3 && x.codes_left_out == 2
+}
+
+test "works_alone is what makes a code" {
+    // What code_at says of each in csv.rs's test.
+    let good: Vec<str> = ["AB", "a b", "A=B", "A\u{2003}B=", "JBSWY3DPEHPK3PXP", "jbsw y3dp"]
+    for s in good { assert works_alone(coded(s)) }
+    let bad: Vec<str> = ["", "=", " ", "A", "ABC1", "ABC8", "ABé", "\u{17f}A", "AB\u{0}"]
+    for s in bad { assert !works_alone(coded(s)) }
+}
+
+test "a NUL never reaches the file" {
+    let all: Vec<csv.entry.Entry> = [login("a\u{0}.com", "\u{0}", "p\u{0}w", "n\u{0}\u{0}"), login("b.com", "u", "p", "")]
+    let csv = text(all)
+    assert !csv.contains("\u{0}")
+    let row = parse(csv)
+    assert row[1][0] == "a\u{fffd}.com" && row[1][1] == "https://a\u{fffd}.com"
+    assert row[1][2] == "\u{fffd}" && row[1][3] == "p\u{fffd}w" && row[1][4] == "n\u{fffd}\u{fffd}"
+    assert export_logins(all).nul_replaced == 1
+}
+
+fn uri_of(t: csv.entry.Totp) -> str {
+    let out = Text.new()
+    otpauth_uri(mut out, t)
+    out.buf.to_str() ?? "not UTF-8"
+}
+
+test "a code is exported as vulti makes it" {
+    let t = coded("JBSWY3DP")
+    t.digits = 0
+    t.period = 0
+    assert uri_of(t).ends_with("&algorithm=SHA1&digits=6&period=30")
+    t.digits = 255
+    t.period = 4294967295
+    t.algorithm = .Sha512
+    assert uri_of(t).ends_with("&algorithm=SHA512&digits=8&period=4294967295")
+}
+
+test "a colon in the issuer or the account" {
+    // The Rust test reads each back with parse_otpauth, not ported here
+    // (the harness does it with this text too).
+    let rest = "algorithm=SHA1&digits=6&period=30"
+    assert uri_of(code("AB", "a:b", "c:d")) == "otpauth://totp/a%20b:c%3Ad?secret=AB&issuer=a%3Ab&$rest"
+    assert uri_of(code("AB", "", "c:d")) == "otpauth://totp/:c%3Ad?secret=AB&$rest"
+    assert uri_of(code("AB", "", "c")) == "otpauth://totp/c?secret=AB&$rest"
+    assert uri_of(code("AB", ":", "")) == "otpauth://totp/%20:?secret=AB&issuer=%3A&$rest"
+}
+
+test "the export says how many passkeys it left out" {
+    let both = login("a.com", "u", "p", "")
+    both.passkey = true
+    let alone = login("a.com", "u", "", "")
+    alone.passkey = true
+    let gone = both.clone()
+    gone.deleted = true
+    let all: Vec<csv.entry.Entry> = [move both, move alone, move gone, login("b.com", "u", "p", "")]
+    let x = export_logins(all)
+    assert x.logins == 2 && x.passkeys_left_out == 2
+}
+
+// Not in csv.rs. (A retired login is one like any other: `retired_at` is
+// not read. The vectors have some.)
+
+test "items are not logins" {
     let i = login("a.com", "u", "p", "")
     i.item = true
     assert !is_login(i)
-    let k = login("a.com", "u", "", "")
-    k.passkey = true
-    assert !is_login(k)
-    k.password = "p"
-    assert is_login(k)
-    k.password = ""
-    k.totp = .Some(code("", "", ""))
-    assert is_login(k)
 }
 
-test "what is quoted and what is not" {
-    let cases: Vec<(str, str)> = [
-        ("", ""), ("a b", "a b"), (" a", "\" a\""), ("a ", "\"a \""), ("\ta\t", "\ta\t"), ("a,b", "\"a,b\""),
-        ("\"", "\"\"\"\""), ("a\rb", "\"a\rb\""), ("a\nb", "\"a\nb\""), ("a\u{0}b", "a\u{0}b"),
-        ("=1+1", "=1+1"), ("+1", "+1"), ("-1", "-1"), ("@x", "@x"), ("\u{a0}a", "\u{a0}a"),
-    ]
-    for c in cases {
-        let out = std.bytes.Bytes.new()
-        field(mut out, c.0)
-        assert out.to_str()? == c.1
+fn entry(json: str) -> bool {
+    let doc = try { std.json.Doc.parse_bytes_with(json, csv.entry.options())? } catch {
+        std.json.Bad { .. } => return false
     }
+    csv.entry.Entry.from_json(doc.root()).is_some()
 }
 
-test "the parameters of a code" {
-    let t = code(" jbsw=\u{a0}y3é ", "", "")
-    t.algorithm = .Sha512
-    t.digits = 255
-    t.period = 4294967295
-    assert otpauth_uri(t) == "otpauth://totp/?secret=JBSWY3%C3%A9&algorithm=SHA512&digits=255&period=4294967295"
-}
+const START: str = r#"{"id":"1","host":"h","username":"u","password":"p","notes":"n","quick":true,"updated_at":1"#
 
-fn entry(json: str) -> Option<csv.entry.Entry> {
-    let doc = try { std.json.Doc.parse(json)? } catch { std.json.Bad { .. } => return .None }
-    csv.entry.Entry.from_json(doc.root())
-}
-
-test "the stored form" {
-    let .Some(e) = entry(r#"{"id":"1","host":"h","username":"u","password":"p","notes":"n","quick":true,"updated_at":1,"deleted":true,"file":null,"item":{"kind":"card"},"totp":{"secret":"s","issuer":"i","account":"a","digits":8,"period":60,"algorithm":"Sha256"}}"#) else { assert false; return }
-    assert e.host == "h" && e.username == "u" && e.password == "p" && e.notes == "n"
-    assert e.deleted && !e.file && e.item && !e.passkey && e.login_url.is_none()
-    let .Some(t) = e.totp else { assert false; return }
-    assert t.secret == "s" && t.digits == 8 && t.period == 60 && t.algorithm == .Sha256
-    let all: Vec<str> = [
-        "[]", "{}", r#"{"host":"h","username":"u","password":"p"}"#,
-        r#"{"host":"h","username":"u","password":null,"notes":""}"#,
-        r#"{"host":"h","username":"u","password":"p","notes":"","deleted":1}"#,
-        r#"{"host":"h","username":"u","password":"p","notes":"","totp":{"secret":"s","issuer":"","account":"","digits":256,"period":30}}"#,
-        r#"{"host":"h","username":"u","password":"p","notes":"","totp":{"secret":"s","issuer":"","account":"","digits":6,"period":30,"algorithm":"MD5"}}"#,
+test "the stored form is checked as serde checks it" {
+    let good: Vec<str> = [
+        "", r#","x":{"\ud800":[1e999,"\udc00"]}"#, r#","file":null,"totp":null,"stamps":{"a":1,"a":2}"#,
+        r#","totp":["AB","","",6,30]"#, r#","totp":{"secret":"AB","issuer":"","account":"","digits":6,"period":30,"algorithm":{"Sha256":null}}"#,
+        r#","passkey":{"rp_id":"","credential_id":"0aFF","user_handle":"","user_name":"","private_key":"\u0030a"}"#,
+        r#","item":{"kind":"card","fields":{"a":"b"}},"second_factor":{"method":"sms"},"changes":["a"]"#,
+        r#","password_history":[{"password":"x","replaced_at":1}],"file":["","","",1,"",""]"#,
     ]
-    for bad in all { assert entry(bad).is_none() }
+    for g in good { assert entry("$START$g}") }
+    let bad: Vec<str> = [
+        r#","id":"2""#, r#","deleted":null"#, r#","label":"\ud800""#, r#","\ud800":1"#, r#","quick2":1,"retired_at":-1"#,
+        r#","file":{"label":""}"#, r#","item":{}"#, r#","item":{"kind":"a","fields":{"a":1}}"#, r#","stamps":{"a":"b"}"#,
+        r#","passkey":{"rp_id":"","credential_id":"0","user_handle":"","user_name":"","private_key":""}"#,
+        r#","totp":{"secret":"s","issuer":"","account":"","digits":256,"period":30}"#,
+        r#","totp":{"secret":"s","issuer":"","account":"","digits":6,"period":30,"piece":null}"#,
+        r#","totp":{"secret":"s","issuer":"","account":"","digits":6,"period":30,"algorithm":"MD5"}"#,
+    ]
+    for b in bad { assert !entry("$START$b}") }
+    assert !entry("{}") && !entry("[]") && !entry("null")
+}
+
+test "an entry is wiped whole" {
+    let e = with("a.com", "p", coded("AB"))
+    e.login_url = .Some("https://a.com/x")
+    e.zeroize()
+    assert e.host == "" && e.username == "" && e.password == "" && e.notes == ""
+    assert e.login_url == .Some("")
+    let .Some(t) = e.totp else { assert false; return }
+    assert t.secret == "" && t.issuer == "" && t.account == ""
 }

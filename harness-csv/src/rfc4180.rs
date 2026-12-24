@@ -65,7 +65,15 @@ mod tests {
             read("a,\"b\"\"c,\r\n\",\r\n\"\",x\r\n").unwrap(),
             vec![vec!["a", "b\"c,\r\n", ""], vec!["", "x"]]
         );
-        for bad in ["a", "a\n", "a\rb\r\n", "\"a", "\"a\"b\r\n", "a\"b\r\n", "\"a\"\n"] {
+        for bad in [
+            "a",
+            "a\n",
+            "a\rb\r\n",
+            "\"a",
+            "\"a\"b\r\n",
+            "a\"b\r\n",
+            "\"a\"\n",
+        ] {
             assert!(read(bad).is_err(), "{bad:?}");
         }
     }

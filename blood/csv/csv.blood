@@ -1,44 +1,143 @@
 // Plain-text export of logins, as a CSV other password managers import.
 //
-// A port of vulti-core's csv.rs (see ../../PORTING.md for the pin), kept in
-// its order and its words so the two can be read side by side.
+// A port of vulti-core's csv.rs as hardened (HARDENING.md), kept in its
+// order and its words so the two can be read side by side.
 //
 // Columns: `Title,URL,Username,Password,Notes,OTPAuth`, the layout Apple
 // Passwords and Safari export, which Chrome, Firefox, 1Password and
-// Bitwarden read by column name. Fields are quoted as RFC 4180 says when
-// they hold a comma, a quote, a line break or a leading or trailing space;
-// lines end in CRLF. Nothing is encrypted: the file holds every password.
+// Bitwarden read by column name. Every field with text in it is quoted as
+// RFC 4180 says, quotes doubled; lines end in CRLF. Nothing is encrypted:
+// the file holds every password.
+//
+// Text is never changed to protect a spreadsheet. A password may start with
+// `=`, `+`, `-` or `@`, and the usual defence (a `'` or a tab before it)
+// would import as a wrong password, so other password managers do not use
+// it either. Quotes keep the text whole for every importer, and let a
+// spreadsheet that offers it read quoted fields as text, but Excel still
+// runs a quoted formula: the file is for a password manager, and the apps
+// should say not to open it in a spreadsheet.
 namespace csv
 
 /// The header row.
-const HEADER: [str; 6] = ["Title", "URL", "Username", "Password", "Notes", "OTPAuth"]
+const HEADER: str = "Title,URL,Username,Password,Notes,OTPAuth"
+
+/// What the export makes: the file's text, and what it could not carry, for
+/// the app to say beside it. It has no `Show`: nothing prints the text.
+pub struct LoginsCsv {
+    /// The CSV. It holds every password: wipe it (`zeroize`) once it is
+    /// copied out, and that copy too.
+    text: std.bytes.Bytes
+    /// The logins in it.
+    logins: u64
+    /// One-time codes left out because they make no code on their own (see
+    /// `works_alone`). Their logins are in the text without a code, or not
+    /// at all when there is nothing else to sign in with.
+    codes_left_out: u64
+    /// Passkeys left out: a CSV cannot carry one. A login with a password or
+    /// a code beside its passkey is in the text without the passkey.
+    passkeys_left_out: u64
+    /// Logins with a NUL in a field, each written as U+FFFD: a password
+    /// with one is not the login's password any more.
+    nul_replaced: u64
+}
+
+/// The text as it is written. A buffer that grows leaves its old block, with
+/// every password so far, to whoever gets that memory next; this one wipes
+/// it. Everything secret is written straight into it, with no copy between.
+struct Text { buf: std.bytes.Bytes, cap: u64 }
+
+fn Text.new() -> Text { Text { buf: std.bytes.Bytes.new(), cap: 0 } }
+
+fn Text.push(mut t: Text, s: [u8]) {
+    let need = t.buf.len() + s.len()
+    if need > t.cap {
+        t.cap = std.num.max(need, 2 * t.cap)
+        let grown = std.bytes.Bytes.with_capacity(t.cap)
+        grown.push_bytes(t.buf.view_of())
+        let old = std.mem.replace(mut t.buf, move grown)
+        old.zeroize()
+    }
+    t.buf.push_bytes(s)
+}
+
+fn Text.push_byte(mut t: Text, b: u8) {
+    if t.buf.len() < t.cap { t.buf.push_byte(b) } else { t.push([b]) }
+}
+
+/// A character of a setup key as people paste it that is not part of the key.
+fn is_filler(c: std.text.Char) -> bool {
+    std.text.is_whitespace(c) || c == '='
+}
+
+/// Whether another app makes this code from its URI alone. Not one device's
+/// piece of a secret (it would make wrong codes), not a fixed value (a card's
+/// CVV: not time-based), and not a secret that is no base32 key, as the empty
+/// one that says a shared login's owner has the code.
+fn works_alone(t: csv.entry.Totp) -> bool {
+    let n: u64 = 0
+    for c in t.secret.chars() {
+        if is_filler(c) { continue }
+        if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '2' && c <= '7')) { return false }
+        n = n + 1
+    }
+    // Two characters hold the first byte.
+    t.piece == 0 && !t.fixed && n >= 2
+}
+
+/// Whether the entry has a one-time code that can be exported.
+fn has_code(e: csv.entry.Entry) -> bool {
+    match e.totp { .Some(t) => works_alone(t), .None => false }
+}
 
 /// True for what the export calls a login: not a file, not deleted, with
-/// a site, a password or a one-time code. A note alone is left out.
+/// a site, a password or a one-time code. A note alone is left out. A
+/// retired login is one: retiring deletes nothing (SPEC.md 6.28), and who
+/// leaves with this file must not lose the old accounts without a word.
 fn is_login(e: csv.entry.Entry) -> bool {
     // Not an item (a card, a key, ...) and not a passkey alone: a CSV cannot carry either.
-    let passkey_only = e.passkey && e.password.is_empty() && e.totp.is_none()
+    let passkey_only = e.passkey && e.password.is_empty() && !has_code(e)
     !e.deleted
         && !e.file
         && !e.item
         && !passkey_only
-        && (!e.host.is_empty() || !e.password.is_empty() || e.totp.is_some())
+        && (!e.host.is_empty() || !e.password.is_empty() || has_code(e))
 }
 
-fn field(mut out: std.bytes.Bytes, s: str) {
-    let quote = s.contains(",") || s.contains("\"") || s.contains("\r") || s.contains("\n")
-        || s.starts_with(" ") || s.ends_with(" ")
-    if !quote {
-        out.push_str(s)
-        return
+/// One field, quoted whenever it has text: what needs quotes differs from
+/// reader to reader (separators, spaces of any kind at the ends, control
+/// characters, signs a spreadsheet takes for a formula), and quoting all of
+/// them is right for each.
+///
+/// Control characters are kept, except NUL: many readers end the text there
+/// or refuse the whole file, and every login after it would be lost. It is
+/// written as U+FFFD, so the place shows. No site takes a NUL in a password;
+/// one can only come from a damaged import.
+fn field(mut out: Text, s: str) {
+    if s.is_empty() { return }
+    out.push_byte('"')
+    quoted(mut out, s)
+    out.push_byte('"')
+}
+
+/// Text inside a quoted field.
+fn quoted(mut out: Text, s: str) {
+    let b: [u8] = s
+    let from: u64 = 0
+    for i in 0..b.len() {
+        if b[i] == '"' {
+            out.push(b[from..i + 1])
+            out.push_byte('"')
+            from = i + 1
+        } else if b[i] == 0 {
+            out.push(b[from..i])
+            out.push("\u{fffd}")
+            from = i + 1
+        }
     }
-    out.push_byte('"')
-    out.push_str(s.replace("\"", "\"\""))
-    out.push_byte('"')
+    out.push(b[from..])
 }
 
-fn percent(s: str) -> str {
-    let out = ""
+fn percent(mut out: Text, s: str) {
     for i in 0..s.len() {
         let b = s.byte(i)
         if (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
@@ -46,61 +145,89 @@ fn percent(s: str) -> str {
             out.push_byte(b)
         } else {
             out.push_byte('%')
-            out.push_byte(std.enc.hex_digit_upper((b >> 4).to_u64()) & 127)
-            out.push_byte(std.enc.hex_digit_upper(b.to_u64()) & 127)
+            out.push_byte(std.enc.hex_digit_upper((b >> 4).to_u64()))
+            out.push_byte(std.enc.hex_digit_upper(b.to_u64()))
         }
     }
-    out
 }
 
 /// The `otpauth://totp/` URI for a one-time code, as an authenticator app
-/// or another password manager reads it back.
-fn otpauth_uri(t: csv.totp.Totp) -> str {
-    let kept = ""
-    for c in t.secret.chars() {
-        if !std.text.is_whitespace(c) && c != '=' { kept.push_char(c) }
+/// or another password manager reads it back. Digits and period as
+/// totp.rs's `code_at` uses them (6 to 8, and 30 for 0), so the other app
+/// makes the same codes from a record with odd ones.
+fn otpauth_uri(mut out: Text, t: csv.entry.Totp) {
+    out.push("otpauth://totp/")
+    // The label is "issuer:account", and readers split it at the first colon
+    // after undoing the percent signs. So a colon in the issuer is a space
+    // here (the `issuer` parameter has it as it is, and wins), and an account
+    // with a colon and no issuer follows an empty one.
+    let first = true
+    for part in std.text.split_views(t.issuer, ":") {
+        if !first { out.push("%20") }
+        first = false
+        percent(mut out, part)
     }
-    let secret = std.text.ascii_upper_str(kept)
-    let label = if t.issuer.is_empty() {
-        percent(t.account)
-    } else {
-        "${percent(t.issuer)}:${percent(t.account)}"
+    if !t.issuer.is_empty() || t.account.contains(":") { out.push_byte(':') }
+    percent(mut out, t.account)
+    out.push("?secret=")
+    for c in t.secret.chars() {
+        if is_filler(c) { continue }
+        // Base32 digits only (`works_alone`): one byte each.
+        let b = c.to_u8()
+        out.push_byte(if b >= 'a' { b - 32 } else { b })
+    }
+    if !t.issuer.is_empty() {
+        out.push("&issuer=")
+        percent(mut out, t.issuer)
     }
     let algorithm = match t.algorithm {
         .Sha1 => "SHA1",
         .Sha256 => "SHA256",
         .Sha512 => "SHA512",
     }
-    let uri = "otpauth://totp/$label?secret=${percent(secret)}"
-    if !t.issuer.is_empty() {
-        uri.push("&issuer=${percent(t.issuer)}")
-    }
-    uri.push("&algorithm=$algorithm&digits=${t.digits}&period=${t.period}")
-    uri
+    let digits = std.num.clamp(t.digits, 6, 8)
+    let period = if t.period == 0 { 30 } else { t.period }
+    out.push("&algorithm=$algorithm&digits=$digits&period=$period")
 }
 
 /// Every login in `entries` as CSV text, header first, in the order given.
+/// The caller wipes it, and every copy made of it. `export_logins` also
+/// says what was left out.
 pub fn logins_csv(entries: [csv.entry.Entry]) -> std.bytes.Bytes {
-    let out = std.bytes.Bytes.new()
-    for i in 0..HEADER.len() {
-        if i > 0 { out.push_byte(',') }
-        out.push_str(HEADER[i])
+    let LoginsCsv { text, .. } = export_logins(entries)
+    text
+}
+
+/// `logins_csv` with what the CSV could not carry.
+pub fn export_logins(entries: [csv.entry.Entry]) -> LoginsCsv {
+    let logins: u64 = 0
+    let nul_replaced: u64 = 0
+    let codes_left_out: u64 = 0
+    let passkeys_left_out: u64 = 0
+    for e in entries {
+        if !e.deleted && !e.file && !e.item {
+            if e.totp.is_some() && !has_code(e) { codes_left_out = codes_left_out + 1 }
+            if e.passkey { passkeys_left_out = passkeys_left_out + 1 }
+        }
     }
-    out.push_str("\r\n")
+    let out = Text.new()
+    out.push(HEADER)
+    out.push("\r\n")
     for e in entries {
         if !is_login(e) { continue }
-        // The login page when the login has one, otherwise the site.
-        let url = match csv.login_page.open_url(e.login_url) {
-            .Some(page) => page,
-            .None => if e.host.is_empty() { "" } else { "https://${e.host}" },
-        }
-        let otp = match e.totp {
-            .Some(t) => otpauth_uri(t),
-            .None => "",
-        }
         field(mut out, e.host)
         out.push_byte(',')
-        field(mut out, url)
+        // The login page when the login has one, otherwise the site.
+        let page = csv.login_page.open_url(e.login_url)
+        if move page is .Some(p) {
+            let url = move p
+            field(mut out, url)
+            std.text.zeroize(mut url)
+        } else if !e.host.is_empty() {
+            out.push("\"https://")
+            quoted(mut out, e.host)
+            out.push_byte('"')
+        }
         out.push_byte(',')
         field(mut out, e.username)
         out.push_byte(',')
@@ -108,8 +235,20 @@ pub fn logins_csv(entries: [csv.entry.Entry]) -> std.bytes.Bytes {
         out.push_byte(',')
         field(mut out, e.notes)
         out.push_byte(',')
-        field(mut out, otp)
-        out.push_str("\r\n")
+        if e.totp is .Some(t) && works_alone(t) {
+            // Nothing in a URI needs doubling.
+            out.push_byte('"')
+            otpauth_uri(mut out, t)
+            out.push_byte('"')
+        }
+        out.push("\r\n")
+        logins = logins + 1
+        if has_nul(e.host) || has_nul(e.username) || has_nul(e.password) || has_nul(e.notes) {
+            nul_replaced = nul_replaced + 1
+        }
     }
-    out
+    let Text { buf, .. } = move out
+    LoginsCsv { text: buf, logins, codes_left_out, passkeys_left_out, nul_replaced }
 }
+
+fn has_nul(s: str) -> bool { std.bytes.find_byte(s, 0, s.len(), 0) < s.len() }

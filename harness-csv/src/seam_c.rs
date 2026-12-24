@@ -1,6 +1,6 @@
-//! The Rust reference behind the C symbol of seam/csv.h, and its caller.
+//! The Rust reference behind the C symbols of seam/csv.h, and its caller.
 
-use crate::{reference, Answer, Csv};
+use crate::{blood::Op, reference, Answer, Csv};
 
 /// # Safety
 /// As seam/csv.h: `entries` valid for `entries_len` bytes, `out` for
@@ -12,23 +12,40 @@ pub unsafe extern "C" fn vb_csv_logins_csv(
     out: *mut u8,
     out_cap: usize,
 ) -> i32 {
-    let Some(entries) = vb_kit::slice(entries, entries_len) else {
-        return vb_kit::VB_NONE;
-    };
-    vb_kit::write_out(reference(entries).as_deref(), out, out_cap)
+    run(0, entries, entries_len, out, out_cap)
 }
 
-/// The reference through its own C export.
+/// # Safety
+/// As [`vb_csv_logins_csv`].
+#[no_mangle]
+pub unsafe extern "C" fn vb_csv_export_logins(
+    entries: *const u8,
+    entries_len: usize,
+    out: *mut u8,
+    out_cap: usize,
+) -> i32 {
+    run(1, entries, entries_len, out, out_cap)
+}
+
+unsafe fn run(op: usize, entries: *const u8, len: usize, out: *mut u8, cap: usize) -> i32 {
+    let Some(entries) = vb_kit::slice(entries, len) else {
+        return vb_kit::VB_NONE;
+    };
+    vb_kit::write_out(reference(op, entries).as_deref(), out, cap)
+}
+
+pub const EXPORTS: [Op; 2] = [vb_csv_logins_csv, vb_csv_export_logins];
+
+/// The reference through its own C exports.
 pub struct CSeam;
 
 impl Csv for CSeam {
     fn name(&self) -> &str {
         "reference through C"
     }
-    fn logins_csv(&self, e: &[u8]) -> Answer {
-        let out = vb_kit::call_out(|out, cap| unsafe {
-            vb_csv_logins_csv(e.as_ptr(), e.len(), out, cap)
-        });
+    fn call(&self, op: usize, e: &[u8]) -> Answer {
+        let f = EXPORTS[op];
+        let out = vb_kit::call_out(|out, cap| unsafe { f(e.as_ptr(), e.len(), out, cap) });
         (out.into_bytes(), None)
     }
 }
