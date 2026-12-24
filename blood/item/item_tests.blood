@@ -4,31 +4,68 @@
 namespace item
 
 fn made(kind: str, title: str, fields: [(str, str)]) -> Item {
-    let map: std.BTreeMap<str, str> = std.BTreeMap.new()
-    for f in fields { map.insert(f.0.clone(), f.1.clone()) }
-    Item { kind: kind.clone(), title: title.clone(), fields: map, folder: "" }
+    let it = Item.new()
+    it.kind = item.text.own(kind)
+    it.title = item.text.own(title)
+    for f in fields { it.fields.insert(f.0, f.1) }
+    it
 }
 
 /// serde_json's text of an item: what two items are compared by.
-fn json(it: Item) -> str {
-    let out = std.bytes.Bytes.new()
-    it.write_json(mut out)
-    out.to_str() ?? "not UTF-8"
-}
+fn json(it: Item) -> str { it.to_json().to_str() ?? "not UTF-8" }
 
 /// The item read from `src`, written again; "" when it is refused.
 fn reread(src: str) -> str {
-    if Item.from_json(src) is .Some(it) { json(it) } else { "" }
+    let .Some(it) = Item.from_json(src) else { return "" }
+    defer Item.wipe(move it)
+    json(it)
 }
 
-fn named(kind: str, fields: [(str, str)]) -> str { made(kind, "", fields).display_title() }
+fn written(kind: str, title: str, fields: [(str, str)]) -> str {
+    let it = made(kind, title, fields)
+    defer Item.wipe(move it)
+    json(it)
+}
+
+fn titled(kind: str, title: str, fields: [(str, str)]) -> str {
+    let it = made(kind, title, fields)
+    defer Item.wipe(move it)
+    it.display_title()
+}
+
+fn named(kind: str, fields: [(str, str)]) -> str { titled(kind, "", fields) }
+
+fn searched(kind: str, title: str, fields: [(str, str)]) -> str {
+    let it = made(kind, title, fields)
+    defer Item.wipe(move it)
+    it.search_text()
+}
+
+fn photo_labelled(kind: str, title: str, fields: [(str, str)]) -> str {
+    let it = made(kind, title, fields)
+    defer Item.wipe(move it)
+    it.photo_label()
+}
+
+fn qr_of(kind: str, fields: [(str, str)]) -> Option<str> {
+    let it = made(kind, "", fields)
+    defer Item.wipe(move it)
+    it.wifi_qr()
+}
+
+/// What a code gives: its title, name and password; "none" for no item.
+fn scanned(code: str) -> str {
+    let .Some(it) = Item.from_wifi_qr(code) else { return "none" }
+    defer Item.wipe(move it)
+    "${it.title}|${it.field("ssid")}|${it.field("password")}|${it.fields.entries.len()}"
+}
 
 test "an item without a title is named from its own fields" {
     // The network from the number.
     assert named(CARD, [("issuer", "ANZ"), ("number", "4111 1111 1111 4242"), ("cardholder", "JO")])
         == "ANZ Visa •• 4242"
     // A picked network wins.
-    assert named(CARD, [("issuer", "Chase"), ("network", "Mastercard"), ("number", "4111")])
+    assert named(CARD, [("issuer", "Chase"), ("network", "Mastercard"), ("number", "1111 4111")])
         == "Chase Mastercard •• 4111"
     assert named(CARD, [("cardholder", "JO SMITH")]) == "JO SMITH"
     assert named(CARD, []) == "Card"
@@ -38,7 +75,7 @@ test "an item without a title is named from its own fields" {
     assert named(SSH, [("public_key", "ssh-ed25519 AAAAC3")]) == "ed25519 key"
     assert named(SSH, []) == "SSH key"
     assert named(WIFI, [("ssid", "Home")]) == "Home"
-    assert made(CARD, "Visa Gold", [("issuer", "ANZ")]).display_title() == "Visa Gold"
+    assert titled(CARD, "Visa Gold", [("issuer", "ANZ")]) == "Visa Gold"
 }
 
 test "a card number names its network" {
@@ -50,25 +87,56 @@ test "a card number names its network" {
     assert card_network("6200 0000 0000 0005") == .Some("UnionPay")
     assert card_network("3530 1113 3330 0000") == .Some("JCB")
     assert card_network("3056 9309 0259 04") == .Some("Diners Club")
+    assert card_network("3095 0000 0000 00") == .Some("Diners Club")
+    assert card_network("8100 0000 0000 0000") == .Some("UnionPay")
+    assert card_network("8171 9900 0000 0000") == .Some("UnionPay")
+    // Just outside; Maestro, which is not a choice; Mir; the edges of
+    // Mastercard's 2-series.
+    for n in ["3096 0000 0000 00", "8172 0000 0000 0000", "5018 0000 0009", "6759 0000 0000 0001",
+        "6304 0000 0000 0001", "2200 0000 0000 0000", "2220 9900 0000 0000", "2721 0000 0000 0000"] {
+        assert card_network(n).is_none()
+    }
+    assert card_network("2720 9900 0000 0000") == .Some("Mastercard")
     assert card_network("9999").is_none()
     assert card_network("").is_none()
 }
 
 test "a wifi qr reads back into an item" {
     let home = made(WIFI, "Home;5G", [("ssid", "Home;5G"), ("password", r#"a:b\c,"d"#)])
+    defer Item.wipe(move home)
     let .Some(back) = Item.from_wifi_qr(home.wifi_qr() ?? "") else { assert false; return }
+    defer Item.wipe(move back)
     assert json(back) == json(home)
-    let .Some(open) = Item.from_wifi_qr("WIFI:S:Cafe;T:nopass;P:ignored;;") else { assert false; return }
-    assert open.fields.len() == 1 && open.field("ssid") == "Cafe"
-    assert open.title == "Cafe"
+    assert scanned("WIFI:S:Cafe;T:nopass;P:ignored;;") == "Cafe|Cafe||1"
     // Android's and iOS's share codes: any order, lower case, WPA3 and hidden.
-    let .Some(shared) = Item.from_wifi_qr("wifi:P:pw123;S:Office;T:SAE;H:true;;") else { assert false; return }
-    assert shared.field("ssid") == "Office"
-    assert shared.field("password") == "pw123"
-    assert shared.fields.len() == 2
-    assert Item.from_wifi_qr("WIFI:T:WPA;P:x;;").is_none()
-    assert Item.from_wifi_qr("https://example.com").is_none()
-    assert Item.from_wifi_qr("").is_none()
+    assert scanned("wifi:P:pw123;S:Office;T:SAE;H:true;;") == "Office|Office|pw123|2"
+    assert scanned("WIFI:T:WPA;P:x;;") == "none"
+    assert scanned("https://example.com") == "none"
+    assert scanned("") == "none"
+}
+
+test "a wifi qr follows the format" {
+    // An open network, however the type is spaced; a password is not lost
+    // to an empty or missing type.
+    assert scanned("WIFI:T: nopass ;S:a;P:p;;") == "a|a||1"
+    assert scanned("WIFI:T:;S:a;P:p;;") == "a|a|p|2"
+    assert scanned("WIFI:S:a;P:p;;") == "a|a|p|2"
+    // The first that is not empty counts.
+    assert scanned("WIFI:S:;S:b;S:c;P:;P:p;;") == "b|b|p|2"
+    assert scanned("WIFI:T:;T:nopass;S:a;P:p;;") == "a|a||1"
+    assert scanned("WIFI:S:;;") == "none"
+    // Quotes around a name that could be read as hex; escaped ones are part
+    // of it.
+    assert scanned(r#"WIFI:S:"ABCD";P:"12\"34";;"#) == r#"ABCD|ABCD|12"34|2"#
+    assert scanned(r#"WIFI:S:\"foo\;bar\\baz\";;"#) == r#""foo;bar\baz"|"foo;bar\baz"||1"#
+    assert scanned(r#"WIFI:S:"a\";P:";;"#) == r#""a"|"a"|"|2"#
+    assert scanned(r#"WIFI:S:"";S:"b";;"#) == "b|b||1"
+    assert scanned("WIFI:S:ABCD;P:0123456789;;") == "ABCD|ABCD|0123456789|2"
+    // A cut-off code.
+    assert scanned(r"WIFI:S:a\") == r"a\|a\||1"
+    for t in ["SAE", "WPA2-WPA3", "WPA2/WPA3", "WPA3", "WEP", "wpa", "WPA;R:1"] {
+        assert scanned("WIFI:T:$t;S:a;P:p;H:true;;") == "a|a|p|2"
+    }
 }
 
 test "photos are kept beside the fields" {
@@ -78,35 +146,86 @@ test "photos are kept beside the fields" {
     assert with.photos() == ["a", "b"]
     assert with.field(PHOTOS) == "a,b"
     // Not a field the form shows or search reads.
-    let .Some(k) = kind(KINDS, IDENTITY) else { assert false; return }
-    for f in k.fields { assert f.key != PHOTOS }
+    let known = false
+    if kind(KINDS, IDENTITY) is .Some(k) {
+        known = true
+        for f in k.fields { assert f.key != PHOTOS }
+    }
+    assert known
     assert !with.search_text().contains("a,b")
-    assert json(Item.with_photos(move with, [])) == before
+    let without = Item.with_photos(move with, [])
+    assert json(without) == before
+    Item.wipe(move without)
 }
 
 test "wifi qr escapes and knows open networks" {
-    let home = made(WIFI, "", [("ssid", "Home;5G"), ("password", "a:b\\c,\"d")])
-    assert home.wifi_qr() == .Some(r#"WIFI:T:WPA;S:Home\;5G;P:a\:b\\c\,\"d;;"#)
-    let open = made(WIFI, "Cafe", [("ssid", "Cafe")])
-    assert open.wifi_qr() == .Some("WIFI:T:nopass;S:Cafe;;")
+    assert qr_of(WIFI, [("ssid", "Home;5G"), ("password", "a:b\\c,\"d")])
+        == .Some(r#"WIFI:T:WPA;S:Home\;5G;P:a\:b\\c\,\"d;;"#)
+    assert qr_of(WIFI, [("ssid", "Cafe")]) == .Some("WIFI:T:nopass;S:Cafe;;")
     // An older item's stored type is not read: the password decides.
-    let old = made(WIFI, "", [("ssid", "Old"), ("password", "x"), ("security", "WEP")])
-    assert old.wifi_qr() == .Some("WIFI:T:WPA;S:Old;P:x;;")
-    assert made(WIFI, "No name", []).wifi_qr().is_none()
-    assert made(CARD, "Visa", [("ssid", "x")]).wifi_qr().is_none()
+    assert qr_of(WIFI, [("ssid", "Old"), ("password", "x"), ("security", "WEP")])
+        == .Some("WIFI:T:WPA;S:Old;P:x;;")
+    assert qr_of(WIFI, []).is_none()
+    assert qr_of(CARD, [("ssid", "x")]).is_none()
 }
 
 test "titles and search skip secrets" {
-    let card = made(CARD, "", [("cardholder", "A Smith"), ("number", "4111111111111111"), ("cvv", "123")])
+    let card = [("cardholder", "A Smith"), ("number", "4111111111111111"), ("cvv", "123")]
     // Only the last four of the number.
-    assert card.display_title() == "Visa •• 1111"
-    let text = card.search_text()
+    assert named(CARD, card) == "Visa •• 1111"
+    let text = searched(CARD, "", card)
     assert text.contains("a smith") && text.contains("card")
     assert !text.contains("4111") && !text.contains("123")
-    assert made(WIFI, "", [("ssid", "Home")]).display_title() == "Home"
-    assert made(SSH, " ", [("private_key", "secret")]).display_title() == "SSH key"
-    assert made("bank", "", [("iban", "x")]).display_title() == "Item"
-    assert made("bank", "Savings", [("iban", "x")]).search_text() == "savings"
+    assert named(WIFI, [("ssid", "Home")]) == "Home"
+    assert titled(SSH, " ", [("private_key", "secret")]) == "SSH key"
+    assert named("bank", [("iban", "x")]) == "Item"
+    assert searched("bank", "Savings", [("iban", "x")]) == "savings"
+}
+
+test "a title never shows a whole number" {
+    for c in [
+        ("4242", "ANZ"),
+        ("4242 424", "ANZ"),
+        ("4242 4242", "ANZ Visa •• 4242"),
+        (" 4-1-1-1 1111 1111 4242 ", "ANZ Visa •• 4242"),
+        ("•••• 4242", "ANZ"),
+        ("on the back", "ANZ"),
+        ("٤٢٤٢ ٤٢٤٢ ٤٢٤٢ ٤٢٤٢", "ANZ"),
+    ] {
+        assert named(CARD, [("issuer", "ANZ"), ("number", c.0.clone())]) == c.1
+    }
+    assert named(CARD, [("number", "4242")]) == "Card"
+}
+
+test "a key is never its own name" {
+    // A private key pasted into the wrong field.
+    let private = "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNz\n-----END OPENSSH PRIVATE KEY-----"
+    for c in [
+        (private, "SSH key"),
+        ("---- BEGIN SSH2 PUBLIC KEY ---- AAAA", "SSH key"),
+        ("AAAAC3NzaC1lZDI1NTE5", "SSH key"),
+        // Several keys, or one broken over lines: the first line names it.
+        ("\nssh-rsa AAAA me@a\nssh-rsa BBBB me@b", "me@a"),
+        ("ssh-ed25519 AAAA\nBBBB", "ed25519 key"),
+        // A security key's and a certificate's type.
+        ("sk-ssh-ed25519@openssh.com AAAA", "ed25519 key"),
+        ("sk-ecdsa-sha2-nistp256@openssh.com AAAA", "ecdsa key"),
+        ("ecdsa-sha2-nistp256 AAAA", "ecdsa key"),
+        ("ssh-rsa-cert-v01@openssh.com AAAA", "rsa key"),
+        ("ssh- AAAA", "SSH key"),
+    ] {
+        assert named(SSH, [("public_key", c.0.clone())]) == c.1
+    }
+    // A secret key of no known type: not its public key, which may be long.
+    assert named(SECRET, [("public", "0xAB\nCD"), ("secret", "s")]) == "Secret key"
+}
+
+test "a row is found by the name it shows" {
+    let number = "4111 1111 1111 4242"
+    assert named(CARD, [("issuer", "ANZ"), ("number", number.clone())]) == "ANZ Visa •• 4242"
+    assert searched(CARD, "", [("issuer", "ANZ"), ("number", number.clone())]) == "card\nanz\nvisa"
+    assert searched(CARD, "", [("network", "Amex"), ("number", number.clone())]) == "card\namex"
+    assert searched(SECRET, "", [("type", "API key"), ("secret", "s3cr3t")]) == "secret key\napi key"
 }
 
 test "every kind is listed once with unique keys" {
@@ -131,24 +250,21 @@ test "a secret key is titled and its type is not a row" {
     let keys: Vec<str> = []
     for f in k.fields { keys.push(f.key.clone()) }
     assert keys == ["public", "secret", "passphrase"]
-    let it = made(SECRET, "", [("type", "Private key")])
-    assert it.display_title() == "Private key"
-    it.title = "Ledger"
-    assert it.display_title() == "Ledger"
+    assert named(SECRET, [("type", "Private key")]) == "Private key"
+    assert titled(SECRET, "Ledger", [("type", "Private key")]) == "Ledger"
 }
 
 test "unknown kinds and fields survive a round trip" {
     let src = r#"{"kind":"bank","title":"Savings","fields":{"iban":"DE00","new":"x"},"later":1}"#
-    let .Some(i) = Item.from_json(src) else { assert false; return }
-    assert i.kind == "bank"
-    assert i.field("iban") == "DE00"
-    assert reread(json(i)) == json(i)
+    let kept = r#"{"kind":"bank","title":"Savings","fields":{"iban":"DE00","new":"x"}}"#
+    assert reread(src) == kept && reread(kept) == kept
     // Only a kind is required.
-    assert reread(r#"{"kind":"note"}"#) == json(made(NOTE, "", []))
+    assert reread(r#"{"kind":"note"}"#) == written(NOTE, "", [])
 }
 
 test "a notes folder is kept and left out when empty" {
     let note = made(NOTE, "Plan", [])
+    defer Item.wipe(move note)
     assert !json(note).contains("folder")
     note.folder = "Taxes/2025"
     assert json(note).contains(r#""folder":"Taxes/2025""#)
@@ -157,24 +273,36 @@ test "a notes folder is kept and left out when empty" {
 
 test "a photo label names the id" {
     let id = made(IDENTITY, "Licence", [("document", "Driver's licence"), ("name", "Sam Lee"), ("issuer", "NT, AUS")])
+    defer Item.wipe(move id)
     assert id.id_name() == "Sam Driver's licence NT"
     assert id.photo_label() == "Sam Driver's licence NT photo"
-    id.fields.clear()
-    assert id.photo_label() == "Licence photo"
-    assert made(CARD, "Travel card", []).photo_label() == "Travel card photo"
+    assert photo_labelled(IDENTITY, "Licence", []) == "Licence photo"
+    assert photo_labelled(CARD, "Travel card", []) == "Travel card photo"
+}
+
+test "fields stay in order and one is wiped when it is replaced or removed" {
+    let it = made(CARD, "", [("b", "1"), ("a", "2"), ("c", "3"), ("b", "4")])
+    defer Item.wipe(move it)
+    assert json(it) == r#"{"kind":"card","fields":{"a":"2","b":"4","c":"3"}}"#
+    it.fields.remove("b")
+    it.fields.remove("none")
+    assert json(it) == r#"{"kind":"card","fields":{"a":"2","c":"3"}}"#
+    Entry.wipe(mut it.fields.entries[0])
+    assert it.fields.entries[0].value == "" && it.fields.entries[0].key == ""
 }
 
 // tests/items.rs, one_of_each.
 test "one of each kind is written and read back" {
     let ssh_key = "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXk\n-----END OPENSSH PRIVATE KEY-----\n"
-    let all: Vec<Item> = [
-        made(CARD, "Visa", [("cardholder", "A Smith"), ("number", "4111111111111111"), ("expiry", "08/29"), ("cvv", "123"), ("pin", "0000")]),
-        made(IDENTITY, "Passport", [("document", "Passport"), ("name", "Alice Smith"), ("number", "PA1234567"), ("issuer", "NZ")]),
-        made(WIFI, "Home", [("ssid", "Home 5G"), ("password", "correct horse")]),
-        made(NOTE, "Safe combination", []),
-        made(SSH, "github", [("private_key", ssh_key), ("public_key", "ssh-ed25519 AAAAC3Nza alice@mac")]),
-    ]
-    for it in all { assert reread(json(it)) == json(it) }
+    for j in [
+        written(CARD, "Visa", [("cardholder", "A Smith"), ("number", "4111111111111111"), ("expiry", "08/29"), ("cvv", "123"), ("pin", "0000")]),
+        written(IDENTITY, "Passport", [("document", "Passport"), ("name", "Alice Smith"), ("number", "PA1234567"), ("issuer", "NZ")]),
+        written(WIFI, "Home", [("ssid", "Home 5G"), ("password", "correct horse")]),
+        written(NOTE, "Safe combination", []),
+        written(SSH, "github", [("private_key", ssh_key), ("public_key", "ssh-ed25519 AAAAC3Nza alice@mac")]),
+    ] {
+        assert j != "" && reread(j) == j
+    }
 }
 
 // What serde's derive does beyond the Rust tests.
@@ -182,6 +310,9 @@ test "json is read as serde reads it" {
     assert reread(r#"["note","T",{"b":"2","a":"1","b":"3"},"F"]"#)
         == r#"{"kind":"note","title":"T","fields":{"a":"1","b":"3"},"folder":"F"}"#
     assert reread(r#"["note"]"#) == r#"{"kind":"note"}"#
+    // A repeated key: the last counts, wherever it stands.
+    assert reread(r#"{"kind":"a","fields":{"b":"1","a":"2","b":"3","a":"4","c":"5"}}"#)
+        == r#"{"kind":"a","fields":{"a":"4","b":"3","c":"5"}}"#
     assert reread("[]") == "" && reread(r#"["n","t",{},"f",1]"#) == ""
     assert reread(r#"{"title":"no kind"}"#) == ""
     assert reread(r#"{"kind":"a","kind":"a"}"#) == ""
@@ -197,6 +328,6 @@ test "json is read as serde reads it" {
 }
 
 test "search is lowercased as Rust does" {
-    assert made("x", "ΟΔΟΣ ΣΑΣ. İX ẞ", []).search_text() == "οδος σας. i̇x ß"
-    assert made("x", "\u{a0}Σ\u{3000}", []).display_title() == "Σ"
+    assert searched("x", "ΟΔΟΣ ΣΑΣ. İX ẞ", []) == "οδος σας. i̇x ß"
+    assert titled("x", "\u{a0}Σ\u{3000}", []) == "Σ"
 }

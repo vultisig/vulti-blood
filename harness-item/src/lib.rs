@@ -6,6 +6,7 @@ pub mod blood;
 pub mod gen;
 pub mod reference;
 pub mod seam_c;
+pub mod tally;
 pub mod vectors;
 
 /// The seam's operations, by name, without the `vb_item_` prefix.

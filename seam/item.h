@@ -39,7 +39,8 @@
 int32_t vb_item_kinds(uint8_t *out, size_t out_cap);
 
 /* The module's constants: str CARD, IDENTITY, WIFI, NOTE, SSH, SECRET,
- * PHOTOS; list of str SECRET_TYPES; list of str CARD_NETWORKS. */
+ * PHOTOS; list of str SECRET_TYPES; list of str CARD_NETWORKS;
+ * u32 CARD_DIGITS. */
 int32_t vb_item_constants(uint8_t *out, size_t out_cap);
 
 /* kind(): one kind, laid out as in vb_item_kinds. -1: not known. */

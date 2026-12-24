@@ -1,8 +1,8 @@
 //! vectors/item.jsonl against the reference (directly and through its own
 //! C exports) and against the Blood library.
 
-use vb_item::{blood::BloodSeam, gen, reference::RustRef, seam_c, vectors, ItemOps, OPS};
-use vb_kit::{Tally, VB_TOO_SMALL};
+use vb_item::{blood::BloodSeam, gen, reference::RustRef, seam_c, tally::Tally, vectors, ItemOps, OPS};
+use vb_kit::VB_TOO_SMALL;
 
 #[test]
 fn the_reference_reproduces_the_vectors() {
@@ -56,7 +56,7 @@ fn both_keep_the_buffer_rules() {
             assert_eq!(unsafe { f.call(&a, buf.as_mut_ptr(), want.len() - 1) }, VB_TOO_SMALL);
             assert!(buf.iter().all(|&x| x == 0xAA), "{}: wrote on VB_TOO_SMALL", c.op);
             assert_eq!(unsafe { f.call(&a, buf.as_mut_ptr(), want.len()) }, want.len() as i32);
-            assert_eq!(buf, want);
+            assert!(buf == want, "{}: not the reference's bytes", c.op);
         }
     }
     assert!(blood.is_none_or(|b| b.lib.take_trap().is_none()));

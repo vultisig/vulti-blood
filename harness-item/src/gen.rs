@@ -183,6 +183,9 @@ const NUMBERS: &[&str] = &[
     "4111 1111 1111 1111", "4111-1111-1111-1111", "  5500 0000 0000 0004  ", "3782 822463 10005",
     "3056 9309 0259 04", "x4x1x1x1", "٤١١١ ١١١١", "４１１１", "4111\u{a0}1111\u{2009}2222", "6011000000000004",
     "\u{200e}4111 1111 1111 1111\u{200e}", "-4", "+4", "41", "411", "4111", "41112",
+    // Around the 8 digits a title and its network need, and the new ranges.
+    "4242 424", "4242 4242", "•••• 4242", "3095", "3095 0000", "3094", "3096", "8099", "8100", "8100 0000",
+    "8171 9900", "8172", "8172 0000", "5018 0000", "6759 0000", "6304 0000", "2200 0000", "81", "810",
 ];
 
 const SSH_KEYS: &[&str] = &[
@@ -190,6 +193,11 @@ const SSH_KEYS: &[&str] = &[
     "ssh-", "ssh- AAAA", "ssh-rsa AAAA", "ssh", "ssh AAAA", "ecdsa-sha2-nistp256 AAAA", "ecdsa AAAA", "ecdsa256-x A",
     "ecds-a A", "sk-ssh-ed25519@openssh.com AAAA", "sk-ecdsa-sha2 AAAA c", "-ecdsa A", "SSH-ed25519 A", "ssh-é ü",
     "ecdsaé-1 A", "\u{3000}ssh-dss\u{3000}AAAA\u{3000}コメント\u{3000}二",
+    "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNz\n-----END OPENSSH PRIVATE KEY-----",
+    "---- BEGIN SSH2 PUBLIC KEY ---- AAAA", "AAAAC3NzaC1lZDI1NTE5", "\nssh-rsa AAAA me@a\nssh-rsa BBBB me@b",
+    "ssh-ed25519 AAAA\nBBBB", "ssh-ed25519\nAAAA me", " \r\n\u{a0}\n ssh-rsa A b\r\nc", "ssh-rsa A b\rc",
+    "sk-ecdsa-sha2-nistp256@openssh.com A", "ssh-rsa-cert-v01@openssh.com A c", "ssh-cert-v01 A", "sk-ssh- A",
+    "sk-sk-ssh-rsa A", "ssh-rsa@ A", "@ssh-rsa A", "ecdsa@x A", "ecdsa- A", "ecdsax A", "sk- A", "-cert-v01 A",
 ];
 
 const QRS: &[&str] = &[
@@ -201,6 +209,12 @@ const QRS: &[&str] = &[
     r"WIFI:S:a\;b\:c\\d\,e\" , r"WIFI:S:\", r"WIFI:\S:a;;", r"WIFI:S\:a;;", r"WIFI:S:a:b:c;;", r"WIFI:S:\é\😀;;",
     "WIFI:S:a;H:true;;extra:S", "WIFI:S:a;;;;", "WIFI:S:é😀שלום;P:\"q\";;", "wıfi:S:a;;", "ＷＩＦＩ:S:a;;",
     "éé:S:a;;", "abcdé:S:a;;", "WIFI :S:a;;", "https://example.com", "WIFI:S:a\nb;P:c\0d;;", "WIFI:ſ:a;S:b;;",
+    "WIFI:T: nopass ;S:a;P:p;;", "WIFI:T:\u{a0}NOPASS\n;S:a;P:p;;", "WIFI:S:a;P:;P:p;;", "WIFI:T:;T:nopass;S:a;P:p;;",
+    "WIFI:T:WPA;T:nopass;S:a;P:p;;", "WIFI:T:\"nopass\";S:a;P:p;;", "WIFI:T:nopasss;S:a;P:p;;",
+    r#"WIFI:S:"ABCD";P:"12\"34";;"#, r#"WIFI:S:\"foo\;bar\\baz\";;"#, r#"WIFI:S:"a\";P:";;"#, r#"WIFI:S:"";S:"b";;"#,
+    r#"WIFI:S:"a"b;P:a"b";;"#, r#"WIFI:S:"a" ;P: "b";;"#, r#"WIFI:S:""";P:"""";;"#, r#"WIFI:S:"a;b";;"#,
+    r#"WIFI:S:\"a";P:"b\";;"#, r#"WIFI:S:"é"#, r#"WIFI:S:"é""#, r#"WIFI:S:"\""#, r#"WIFI:S:"\"#, r"WIFI:S:a\\", r"WIFI:S\",
+    "WIFI:T:SAE;S:a;P:p;;", "WIFI:T:WPA;R:1;S:a;P:p;;", "WIFI:S:a%20b;;", "WIFI:S:ABCD;P:0123456789;;",
     "WIFI:é:x;É:y;S:b;P:c", "\u{200b}WIFI:S:a;;",
 ];
 
@@ -235,7 +249,18 @@ pub fn edge_cases() -> Vec<Case> {
         v.push(case("auto_title", &[plain("ssh", "", &[("public_key", k)]).as_bytes()]));
     }
     for t in ["", " ", " API key ", "Private key"] {
-        v.push(case("auto_title", &[plain("secret", "", &[("type", t), ("public", " pub ")]).as_bytes()]));
+        let j = plain("secret", "", &[("type", t), ("public", " pub "), ("secret", "s3cr3t")]);
+        for op in ["auto_title", "search_text"] {
+            v.push(case(op, &[j.as_bytes()]));
+        }
+    }
+    for network in ["", " ", "Amex", " Other "] {
+        for n in ["4111 111", "4111 1111", "9999 9999 9"] {
+            let j = plain("card", "", &[("network", network), ("number", n), ("issuer", "ANZ")]);
+            for op in ["display_title", "search_text"] {
+                v.push(case(op, &[j.as_bytes()]));
+            }
+        }
     }
     for q in QRS {
         v.push(case("from_wifi_qr", &[q.as_bytes()]));
@@ -330,7 +355,7 @@ fn number(rng: &mut Rng) -> String {
     }
     let mut d = match rng.below(3) {
         0 => rng.range(0, 10_000).to_string(),
-        _ => rng.pick(&["4", "51", "2221", "34", "6011", "62", "3528", "300", "36", "38"]).to_string(),
+        _ => rng.pick(&["4", "51", "2221", "34", "6011", "62", "3528", "300", "3095", "36", "38", "81"]).to_string(),
     };
     let len = *rng.pick(&[3usize, 4, 12, 14, 15, 16, 19]);
     while d.len() < len {
@@ -510,12 +535,15 @@ fn qr(rng: &mut Rng) -> Vec<u8> {
             0 => rng.pick(&["WPA", "nopass", "NOPASS", "", "true"]).to_string(),
             _ => value(rng),
         };
+        let quote = if rng.chance(1, 5) { "\"" } else { "" };
+        s += quote;
         for c in v.chars() {
             if matches!(c, '\\' | ';' | ',' | ':' | '"') && rng.chance(4, 5) {
                 s.push('\\');
             }
             s.push(c);
         }
+        s += quote;
         s += rng.pick(&[";", ";", ";", ";", ";;", ""]);
     }
     let mut b = s.into_bytes();

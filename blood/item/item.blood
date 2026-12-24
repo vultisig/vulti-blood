@@ -16,9 +16,16 @@
 //
 // An item entry has an empty host, username and password, `quick = false`
 // and no file. Its notes are the entry's notes; a secure note's text is
-// the entry's notes. Items are full tier only: they never reach the quick
-// store, cannot be saved by a locked device and are never shared with
-// members (see `SPEC.md` 6.16).
+// the entry's notes. A locked Get finds part of an item (`SPEC.md` 6.24,
+// 6.25): never a card's PIN or whole CVV, an SSH key's private key, or
+// anything of a secret key. A locked device may add an item but not change
+// or remove one, and a member is given what a locked Get shows and no
+// more, a bot a secret key only when the owner allows it (6.16, 6.33).
+//
+// Secrets. Rust wipes an `Item` when it is dropped. Blood has no code that
+// runs on a drop, so `Item` is `linear`: the checker refuses a function that
+// lets one go without `Item.wipe`. Its texts are always on the heap
+// (`item.text.own`), never inline, so moving an item copies no secret.
 //
 // Reading and writing an item as JSON, serde's derive in Rust, is in
 // json.blood; what Rust's text functions do beyond Blood's in text.blood.
@@ -38,10 +45,12 @@ pub const SECRET: str = "secret"
 /// (not a row of the form), and its name when it has no title.
 pub const SECRET_TYPES: Vec<str> = ["Private key", "API key"]
 
-/// What an item entry carries.
-pub struct Item {
-    /// One of `CARD`, `IDENTITY`, `WIFI`, `NOTE`, `SSH`; any other
-    /// value is an item of a kind this version does not know, shown by its
+/// What an item entry carries. It has no `Show`, and is wiped with
+/// `Item.wipe`; a copy handed out (a title, the JSON, a QR code's text) is
+/// the caller's to wipe.
+pub linear struct Item {
+    /// One of `CARD`, `IDENTITY`, `WIFI`, `NOTE`, `SECRET`,
+    /// `SSH`; any other value is an item of a kind this version does not know, shown by its
     /// title and notes only.
     kind: str
     /// What the user calls it ("Visa", "Passport", "Home"). May be empty;
@@ -49,11 +58,72 @@ pub struct Item {
     title: str = ""
     /// The kind's fields by key (see `KINDS`). Empty fields may be left
     /// out. Unknown keys are kept.
-    fields: std.BTreeMap<str, str>
+    fields: Fields
     /// The folder a note sits in on the Files side, as a file's
     /// (`blob::FileRef::folder`): names joined by "/", empty for the
     /// top level. Only arranges the explorer. Absent on older records.
     folder: str = ""
+}
+
+/// Rust's `BTreeMap<String, String>`: entries by key, in bytewise order. A
+/// Vec, because `std.BTreeMap` cannot lend a value to be wiped in place.
+pub struct Fields { entries: Vec<Entry> = [] }
+
+pub struct Entry { key: str, value: str }
+
+/// The item with nothing in it.
+pub fn Item.new() -> Item {
+    Item { kind: "", title: "", fields: Fields {}, folder: "" }
+}
+
+/// Every text of the item overwritten, then the item gone.
+pub fn Item.wipe(move it: Item) {
+    let Item { kind, title, fields, folder } = move it
+    std.text.zeroize(mut kind)
+    std.text.zeroize(mut title)
+    std.text.zeroize(mut folder)
+    for e in mut fields.entries { Entry.wipe(mut e) }
+}
+
+pub fn Entry.wipe(mut e: Entry) {
+    std.text.zeroize(mut e.key)
+    std.text.zeroize(mut e.value)
+}
+
+/// Where `key` is (`.Ok`), or where it would go (`.Err`).
+fn Fields.find(f: Fields, key: str) -> Result<u64, u64> {
+    let lo: u64 = 0
+    let hi = f.entries.len()
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        match std.bytes.cmp(f.entries[mid].key, key) {
+            .Less => { lo = mid + 1 },
+            .Equal => return .Ok(mid),
+            .Greater => { hi = mid },
+        }
+    }
+    .Err(lo)
+}
+
+/// `BTreeMap::insert`, the text copied, a value replaced wiped.
+pub fn Fields.insert(mut f: Fields, key: str, value: str) {
+    match f.find(key) {
+        .Ok(i) => {
+            std.text.zeroize(mut f.entries[i].value)
+            f.entries[i].value = item.text.own(value)
+        },
+        .Err(i) => {
+            f.entries.insert(i, Entry { key: item.text.own(key), value: item.text.own(value) }) ?? ()
+        },
+    }
+}
+
+/// `BTreeMap::remove`, what was there wiped.
+pub fn Fields.remove(mut f: Fields, key: str) {
+    if f.find(key) is .Ok(i) {
+        Entry.wipe(mut f.entries[i])
+        let _ = f.entries.try_remove(i)
+    }
 }
 
 /// One field of a kind, as the forms show it.
@@ -105,10 +175,22 @@ pub const CARD_NETWORKS: Vec<str> = [
     "Diners Club",
 ]
 
+/// The fewest digits a card number has (ISO/IEC 7812: 8 to 19). A shorter
+/// one was cut off, or is only the last four.
+pub const CARD_DIGITS: u64 = 8
+
 /// The network a card number belongs to, from its first digits; None when
-/// they match none of `CARD_NETWORKS`. Spaces and dashes are ignored.
+/// they match none of `CARD_NETWORKS` (Maestro, RuPay and Mir are not
+/// among them). Spaces and dashes are ignored. 62 counts as UnionPay, though
+/// Discover carries some of it. The check digit is not looked at: a mistyped
+/// number is still that network's.
 pub fn card_network(number: str) -> Option<str> {
     let d = item.text.digits_of(number)
+    defer std.text.zeroize(mut d)
+    network_of(d)
+}
+
+fn network_of(d: str) -> Option<str> {
     if d.starts_with("4") {
         .Some("Visa")
     } else if within(d, 2, 51, 55) || within(d, 4, 2221, 2720) {
@@ -117,11 +199,11 @@ pub fn card_network(number: str) -> Option<str> {
         .Some("Amex")
     } else if d.starts_with("6011") || within(d, 2, 65, 65) || within(d, 3, 644, 649) {
         .Some("Discover")
-    } else if within(d, 2, 62, 62) {
+    } else if within(d, 2, 62, 62) || within(d, 4, 8100, 8171) {
         .Some("UnionPay")
     } else if within(d, 4, 3528, 3589) {
         .Some("JCB")
-    } else if within(d, 2, 36, 36) || within(d, 3, 300, 305) || within(d, 2, 38, 39) {
+    } else if within(d, 2, 36, 36) || within(d, 3, 300, 305) || within(d, 4, 3095, 3095) || within(d, 2, 38, 39) {
         .Some("Diners Club")
     } else {
         .None
@@ -222,7 +304,7 @@ pub fn kind(kinds: [Kind], kind: str) -> Option<view Kind> from { kinds } {
 pub const PHOTOS: str = "photos"
 
 pub fn Item.field(it: Item, key: str) -> view str {
-    if it.fields.get_view(key) is .Some(v) { v } else { "" }
+    if it.fields.find(key) is .Ok(i) { it.fields.entries[i].value } else { "" }
 }
 
 /// The entry ids of its photos (`PHOTOS`), oldest first.
@@ -247,9 +329,9 @@ pub fn Item.with_photos(move it: Item, ids: [str]) -> Item {
         if !id.contains(",") { item.text.push_part(mut joined, id, ",") }
     }
     if joined.is_empty() {
-        let _ = it.fields.remove(PHOTOS)
+        it.fields.remove(PHOTOS)
     } else {
-        it.fields.insert(PHOTOS.clone(), move joined)
+        it.fields.insert(PHOTOS, joined)
     }
     it
 }
@@ -289,12 +371,15 @@ pub fn Item.display_title(it: Item) -> str {
 /// The name an item gets when its title is empty, so the user rarely
 /// needs to type one:
 /// - a card: bank, network and last four digits ("ANZ Visa •• 4242"),
-///   the network read from the number when not picked;
+///   the network read from the number when not picked. The digits, and a
+///   network read from them, only from `CARD_DIGITS` digits on: fewer
+///   are not a card number, and four would be shown whole;
 /// - an ID: its `Item.id_name` ("AJ Passport AUS");
 /// - an SSH key: the comment at the end of its public key
-///   ("me@laptop"), else its type ("ed25519 key");
-/// - otherwise the first non-secret field that has a value (a Wi-Fi
-///   network's name);
+///   ("me@laptop"), else its type ("ed25519 key"), and neither when
+///   the field holds something else;
+/// - otherwise the first non-secret field of one line that has a value
+///   (a Wi-Fi network's name);
 ///
 /// then the kind's name.
 pub fn Item.auto_title(it: Item) -> str {
@@ -312,7 +397,7 @@ pub fn Item.auto_title(it: Item) -> str {
     if !own.is_empty() { return own }
     let .Some(known) = kind(KINDS, it.kind) else { return "Item" }
     for f in known.fields {
-        if f.secret { continue }
+        if f.secret || f.multiline { continue }
         let v = item.text.trim(it.field(f.key))
         if !v.is_empty() { return v.to_owned() }
     }
@@ -320,41 +405,49 @@ pub fn Item.auto_title(it: Item) -> str {
 }
 
 fn Item.card_name(it: Item) -> str {
-    let number = it.field("number")
-    let network = item.text.trim(it.field("network")).to_owned()
-    if network.is_empty() { network = card_network(number) ?? "" }
-    let digits = item.text.digits_of(number)
-    let last = if digits.len() >= 4 { "•• ${digits[digits.len() - 4..]}" } else { "" }
+    let digits = item.text.digits_of(it.field("number"))
+    defer std.text.zeroize(mut digits)
     let out = ""
     item.text.push_part(mut out, item.text.trim(it.field("issuer")), " ")
-    item.text.push_part(mut out, network, " ")
-    item.text.push_part(mut out, last, " ")
+    item.text.push_part(mut out, it.network(), " ")
+    if digits.len() >= CARD_DIGITS {
+        item.text.push_part(mut out, "•• ${digits[digits.len() - 4..]}", " ")
+    }
     out
 }
 
-fn Item.ssh_name(it: Item) -> str {
-    let key = it.field("public_key")
-    let at: u64 = 0
-    let kind = item.text.next_word(key, mut at) ?? ""
-    let _ = item.text.next_word(key, mut at)
-    let comment = ""
-    while item.text.next_word(key, mut at) is .Some(w) {
-        item.text.push_part(mut comment, w, " ")
-    }
-    if !comment.is_empty() { return comment }
-    let k: view str = if kind.starts_with("ssh-") {
-        kind[4..]
-    } else {
-        item.text.before(kind, '-')
-    }
-    if k.is_empty() || !(kind.starts_with("ssh-") || k.starts_with("ecdsa")) { return "" }
-    "$k key"
+/// A card's network: the one picked, else the one its number says
+/// (empty for no such number).
+fn Item.network(it: Item) -> str {
+    let picked = item.text.trim(it.field("network"))
+    if !picked.is_empty() { return picked.to_owned() }
+    let digits = item.text.digits_of(it.field("number"))
+    defer std.text.zeroize(mut digits)
+    if digits.len() < CARD_DIGITS { return "" }
+    network_of(digits) ?? ""
 }
 
-/// What search looks in, lowercased: the title, the kind's name and
-/// every non-secret field. Secrets (a card number, a key) are never
-/// searched. Unknown fields are not searched either, since this version
-/// cannot tell whether they are secret.
+fn Item.ssh_name(it: Item) -> str {
+    // One line of three parts: type, key, comment. Other text pasted here
+    // may be the private key, whose lines must not become a name.
+    let line = item.text.first_line(it.field("public_key"))
+    let at: u64 = 0
+    let word = item.text.next_word(line, mut at) ?? ""
+    let .Some(kind) = ssh_key_type(word) else { return "" }
+    let _ = item.text.next_word(line, mut at)
+    let comment = ""
+    while item.text.next_word(line, mut at) is .Some(w) {
+        item.text.push_part(mut comment, w, " ")
+    }
+    if comment.is_empty() { "$kind key" } else { comment }
+}
+
+/// What search looks in, lowercased: the title, the kind's name, every
+/// non-secret field, and the words a row is named by that are none of
+/// these: the network read from a card's number, a secret key's type.
+/// Secrets (a card number or its last digits, a key) are never searched.
+/// Unknown fields are not searched either, since this version cannot
+/// tell whether they are secret. Made for each search: never stored.
 pub fn Item.search_text(it: Item) -> str {
     let parts = ""
     push_searched(mut parts, it.title)
@@ -363,6 +456,11 @@ pub fn Item.search_text(it: Item) -> str {
         for f in k.fields {
             if !f.secret { push_searched(mut parts, it.field(f.key)) }
         }
+    }
+    if it.kind == CARD && item.text.trim(it.field("network")).is_empty() {
+        push_searched(mut parts, it.network())
+    } else if it.kind == SECRET {
+        push_searched(mut parts, it.field("type"))
     }
     item.text.lower(parts)
 }
@@ -375,33 +473,62 @@ fn push_searched(mut parts: str, part: str) {
 /// For a Wi-Fi item: the text of a join-network QR code,
 /// `WIFI:T:WPA;S:<ssid>;P:<password>;;` (`T:nopass` and no `P` when it
 /// has no password: an open network), with `\ ; , : "` escaped. `None`
-/// for another kind or a network without a name.
+/// for another kind or a network without a name. The text holds the
+/// password: the caller wipes it.
 pub fn Item.wifi_qr(it: Item) -> Option<str> {
     if it.kind != WIFI || it.field("ssid").is_empty() { return .None }
     // No type to keep: a password means WPA (WPA2 and WPA3 join from it too), none an open network.
     let security = if it.field("password").is_empty() { "nopass" } else { "WPA" }
-    let out = "WIFI:T:$security;S:${escape(it.field("ssid"))};"
+    let ssid = it.field("ssid")
+    let password = it.field("password")
+    // Room for all of it, every character escaped: no copy is left behind.
+    let out = std.text.with_capacity(32 + 2 * (ssid.len() + password.len()))
+    out.push("WIFI:T:")
+    out.push(security)
+    out.push(";S:")
+    escape(ssid, mut out)
+    out.push(";")
     if security != "nopass" {
-        out.push("P:${escape(it.field("password"))};")
+        out.push("P:")
+        escape(password, mut out)
+        out.push(";")
     }
     out.push(";")
     .Some(out)
 }
 
 /// A Wi-Fi item from a join-network QR code's text (`WIFI:T:WPA;S:<ssid>;
-/// P:<password>;H:true;;`, fields in any order, `\` escapes, `T` any case;
-/// what a router's sticker, Android's and iOS's "Share Wi-Fi" show).
-/// Titled by the network name, with its password (none for `T:nopass`);
-/// the type itself is not kept. `None` for other text or no network
-/// name.
+/// P:<password>;H:true;;`; what a router's sticker, Android's and iOS's
+/// "Share Wi-Fi" show). Titled by the network name, with its password;
+/// `None` for other text or no network name.
+///
+/// - Fields come in any order, their names in any case. Of a repeated
+///   field the first that is not empty counts.
+/// - `\` takes the next character as it is. At the very end it stands
+///   for itself.
+/// - A name or password in quotes that are not escaped is what is inside
+///   them: the format quotes one that could be read as hex (`"ABCD"`).
+///   One without quotes is always text, never hex.
+/// - `T:nopass` (any case, spaces around it ignored) is an open network
+///   and drops the password. Anything else (WPA, WEP, SAE, WPA with the
+///   WPA3 `R:1`, a type left out or empty) keeps the password there is.
+/// - The type and the other fields (hidden, the WPA2-EAP ones) are not
+///   kept: an item has no place for them.
 pub fn Item.from_wifi_qr(text: str) -> Option<Item> {
     let body = item.text.trim(text)
     if body.len() < 5 || !body.is_char_boundary(5) { return .None }
     if !item.text.eq_ignore_ascii_case(body[..5], "WIFI:") { return .None }
-    let parts: std.BTreeMap<str, str> = std.BTreeMap.new()
-    let key = ""
-    let value = ""
+    let code = Code { ssid: "", password: "", security: "" }
+    defer Code.wipe(mut code)
+    // As long as the text, so they never grow and leave a copy behind.
+    let key = std.text.with_capacity(body.len())
+    defer std.text.zeroize(mut key)
+    let value = std.text.with_capacity(body.len())
+    defer std.text.zeroize(mut value)
     let in_value = false
+    // The value began with a quote, and ends with one so far, both not escaped.
+    let opened = false
+    let closed = false
     let at: u64 = 5
     while at < body.len() {
         let c = std.text.decode_char(body, at)
@@ -411,46 +538,77 @@ pub fn Item.from_wifi_qr(text: str) -> Option<Item> {
                 let n = std.text.decode_char(body, at)
                 at = at + n.len
                 value.push_scalar(n.c)
+            } else {
+                value.push_scalar(c.c)
             }
+            closed = false
         } else if c.c == ':' && !in_value {
             in_value = true
         } else if c.c == ';' {
-            if in_value && !key.is_empty() { first_wins(mut parts, key, value) }
-            key.clear()
-            value.clear()
+            if in_value && !key.is_empty() { code.found(key, value, opened && closed) }
+            std.text.zeroize(mut key)
+            std.text.zeroize(mut value)
             in_value = false
+            opened = false
+            closed = false
         } else if in_value {
+            closed = c.c == '"'
+            opened = opened || (closed && value.is_empty())
             value.push_scalar(c.c)
         } else {
             key.push_scalar(c.c)
         }
     }
-    if in_value && !key.is_empty() { first_wins(mut parts, key, value) }
-    let ssid = parts.get_cloned("S") ?? ""
-    if ssid.is_empty() { return .None }
-    let password = parts.get_cloned("P") ?? ""
-    let open = if parts.get_view("T") is .Some(t) {
-        t.is_empty() || item.text.eq_ignore_ascii_case(t, "nopass")
-    } else {
-        false
+    if in_value && !key.is_empty() { code.found(key, value, opened && closed) }
+    if code.ssid.is_empty() { return .None }
+    let open = item.text.eq_ignore_ascii_case(item.text.trim(code.security), "nopass")
+    let it = Item.new()
+    it.kind = WIFI
+    it.title = item.text.own(code.ssid)
+    it.fields.insert("ssid", code.ssid)
+    if !open && !code.password.is_empty() { it.fields.insert("password", code.password) }
+    .Some(move it)
+}
+
+/// The parts of a join-network code an item keeps, or needs to read it.
+struct Code { ssid: str, password: str, security: str }
+
+/// The first value of a part that is not empty.
+fn Code.found(mut c: Code, key: str, value: str, quoted: bool) {
+    let v: view str = if quoted && value.len() >= 2 { value[1..value.len() - 1] } else { value }
+    let k = item.text.trim(key)
+    if item.text.eq_ignore_ascii_case(k, "S") {
+        if c.ssid.is_empty() { c.ssid = item.text.own(v) }
+    } else if item.text.eq_ignore_ascii_case(k, "P") {
+        if c.password.is_empty() { c.password = item.text.own(v) }
+    } else if item.text.eq_ignore_ascii_case(k, "T") {
+        if c.security.is_empty() { c.security = item.text.own(v) }
     }
-    let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
-    fields.insert("ssid", ssid.clone())
-    if !open && !password.is_empty() { fields.insert("password", move password) }
-    .Some(Item { kind: WIFI, title: move ssid, fields: move fields, folder: "" })
 }
 
-/// `entry(key.trim().to_ascii_uppercase()).or_insert(value)`.
-fn first_wins(mut parts: std.BTreeMap<str, str>, key: str, value: str) {
-    let name = std.text.ascii_upper_str(item.text.trim(key).to_owned())
-    if !parts.contains(name) { parts.insert(move name, value.clone()) }
+fn Code.wipe(mut c: Code) {
+    std.text.zeroize(mut c.ssid)
+    std.text.zeroize(mut c.password)
+    std.text.zeroize(mut c.security)
 }
 
-fn escape(text: str) -> str {
-    let out = std.text.with_capacity(text.len())
+/// The short name of the key type a public key starts with: "ed25519" for
+/// `ssh-ed25519`, for its security key form (`sk-...@openssh.com`) and its
+/// certificate; `None` for any other word.
+fn ssh_key_type(word: view str) -> Option<view str> {
+    let t = item.text.before(word, '@')
+    if t.ends_with("-cert-v01") { t = t[..t.len() - 9] }
+    if t.starts_with("sk-") { t = t[3..] }
+    if t.starts_with("ssh-") {
+        return if t.len() > 4 { .Some(t[4..]) } else { .None }
+    }
+    if t == "ecdsa" || t.starts_with("ecdsa-") { .Some(t[..5]) } else { .None }
+}
+
+/// `text` after `out`, which has room for it.
+fn escape(text: str, mut out: str) {
     for c: u32 in text.chars() {
         if c == '\\' || c == ';' || c == ',' || c == ':' || c == '"' { out.push("\\") }
         out.push_scalar(c)
     }
-    out
 }

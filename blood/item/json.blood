@@ -1,5 +1,6 @@
 // An item in the JSON the vault stores it in: what serde's derive on `Item`
-// with serde_json does in Rust, on Blood's `std.json`.
+// with serde_json does in Rust, on Blood's `std.json`. SERDE.md says how a
+// struct is read as serde reads it.
 //
 // Written: `kind` always, then `title`, `fields` and `folder` when not
 // empty, in that order; the fields by key.
@@ -11,124 +12,247 @@
 namespace item
 
 /// `serde_json::from_str::<Item>`, `None` for its error. `src` must be
-/// UTF-8 (the parser checks).
+/// UTF-8 (the parser checks). What was read of a refused item is wiped.
 pub fn Item.from_json(src: [u8]) -> Option<Item> {
-    let doc = try { std.json.Doc.parse_bytes_with(src, options(.Reject))? } catch {
-        std.json.Bad { .. } => {
-            // serde skips an unknown name's value without decoding it, so a
-            // lone surrogate in one is no error there. Read again without
-            // that check, and make it on the parts that are decoded.
-            let loose = try { std.json.Doc.parse_bytes_with(src, options(.Replace))? } catch {
-                std.json.Bad { .. } => return .None
-            }
-            if !decoded_parts_are_whole(src, loose.root()) { return .None }
-            loose
-        }
-    }
-    read(doc.root())
+    // Decoded texts go through here; as long as the input, so it never
+    // grows and leaves a copy behind.
+    let scratch = std.bytes.Bytes.with_capacity(src.len())
+    defer scratch.zeroize()
+    if read(src, mut scratch) is .Some(it) { return .Some(move it) }
+    // Refused, perhaps only for what serde skips without decoding it.
+    let kept = std.bytes.Bytes.with_capacity(src.len())
+    defer kept.zeroize()
+    if !without_skipped(src, mut scratch, mut kept) { return .None }
+    read(kept, mut scratch)
 }
 
-/// serde skips a value without counting how deep it nests.
-fn options(surrogates: std.json.Surrogates) -> std.json.ParseOptions {
-    std.json.ParseOptions { max_depth: 18446744073709551615, surrogates }
+fn read(src: [u8], mut scratch: std.bytes.Bytes) -> Option<Item> {
+    let it = Item.new()
+    let whole = try { it.read_from(src, mut scratch)? } catch { std.json.Bad { .. } => false }
+    if whole { return .Some(move it) }
+    Item.wipe(move it)
+    .None
 }
 
-fn read(root: std.json.DocNode) -> Option<Item> {
-    let kind: Option<str> = .None
-    let title: Option<str> = .None
-    let fields: Option<std.BTreeMap<str, str>> = .None
-    let folder: Option<str> = .None
-    if root.is_array() {
-        if root.len() > 4 { return .None }
-        kind = .Some(root.at(0)?.as_str()?)
-        if root.at(1) is .Some(n) { title = .Some(n.as_str()?) }
-        if root.at(2) is .Some(n) { fields = .Some(text_map(n)?) }
-        if root.at(3) is .Some(n) { folder = .Some(n.as_str()?) }
+/// The four members, in serde's order.
+fn member(name: [u8]) -> u64 {
+    if std.bytes.eq(name, "kind") {
+        0
+    } else if std.bytes.eq(name, "title") {
+        1
+    } else if std.bytes.eq(name, "fields") {
+        2
+    } else if std.bytes.eq(name, "folder") {
+        3
     } else {
-        if !root.is_object() { return .None }
-        let it = root.fields()
-        while it.next(root) is .Some(f) {
-            if f.key_eq("kind") {
-                if kind.is_some() { return .None }
-                kind = .Some(f.value.as_str()?)
-            } else if f.key_eq("title") {
-                if title.is_some() { return .None }
-                title = .Some(f.value.as_str()?)
-            } else if f.key_eq("fields") {
-                if fields.is_some() { return .None }
-                fields = .Some(text_map(f.value)?)
-            } else if f.key_eq("folder") {
-                if folder.is_some() { return .None }
-                folder = .Some(f.value.as_str()?)
+        4
+    }
+}
+
+/// Fills `it`; false when serde would refuse what is there.
+fn Item.read_from(mut it: Item, src: [u8], mut scratch: std.bytes.Bytes) -> bool fails { std.json.Bad } {
+    let p = std.json.Pull.with_surrogates(src, .Reject)
+    let seen: [bool; 4] = [false, false, false, false]
+    if p.peek_kind()? == .Array {
+        p.enter_array()?
+        let n: u64 = 0
+        while p.next_elem_kind()? is .Some(_) {
+            if n > 3 { return false }
+            it.read_member(n, mut p, mut scratch)?
+            seen[n] = true
+            n = n + 1
+        }
+    } else {
+        p.enter_object()?
+        loop {
+            let m: u64 = if p.next_field_key_bytes(mut scratch)? is .Some(k) { member(k) } else { break }
+            if m == 4 {
+                p.skip_value()?
+                continue
             }
+            if seen[m] { return false }
+            seen[m] = true
+            it.read_member(m, mut p, mut scratch)?
         }
     }
-    let .Some(kind) = kind else { return .None }
-    .Some(Item {
-        kind,
-        title: title ?? "",
-        fields: fields ?? std.BTreeMap.new<str, str>(),
-        folder: folder ?? "",
-    })
+    p.at_end() && seen[0]
 }
 
-fn text_map(n: std.json.DocNode) -> Option<std.BTreeMap<str, str>> {
-    if !n.is_object() { return .None }
-    let out: std.BTreeMap<str, str> = std.BTreeMap.new()
-    let it = n.fields()
-    while it.next(n) is .Some(f) { out.insert(f.key_str(), f.value.as_str()?) }
-    .Some(out)
-}
-
-/// Whether what serde decodes of `src`, a valid document with the root
-/// `root`, has no lone surrogate: the names of an item and the values of
-/// those it knows. In anything but an object, all of it is decoded.
-fn decoded_parts_are_whole(src: [u8], root: std.json.DocNode) -> bool {
-    if !root.is_object() { return false }
-    let at = std.bytes.find_byte(src, 0, src.len(), '{') + 1
-    let it = root.fields()
-    while it.next(root) is .Some(f) {
-        at = std.bytes.find_byte(src, at, src.len(), '"')
-        let from = at
-        at = at + 1
-        while src[at] != '"' { at = at + (if src[at] == '\\' { 2 } else { 1 }) }
-        at = at + 1
-        if !whole(src[from..at]) { return false }
-        let value = f.value.raw_bytes()
-        // The colon and any space, then the value.
-        at = std.bytes.find_byte(src, at, src.len(), ':') + 1
-        while src[at] <= 32 { at = at + 1 }
-        at = at + value.len()
-        let known = f.key_eq("kind") || f.key_eq("title") || f.key_eq("fields") || f.key_eq("folder")
-        if known && !whole(value) { return false }
+fn Item.read_member(
+    mut it: Item, m: u64, mut p: std.json.Pull, mut scratch: std.bytes.Bytes,
+) fails { std.json.Bad } {
+    if m == 0 {
+        it.kind = read_text(mut p, mut scratch)?
+    } else if m == 1 {
+        it.title = read_text(mut p, mut scratch)?
+    } else if m == 2 {
+        it.fields.read_from(mut p, mut scratch)?
+    } else {
+        it.folder = read_text(mut p, mut scratch)?
     }
+}
+
+fn Fields.read_from(mut f: Fields, mut p: std.json.Pull, mut scratch: std.bytes.Bytes) fails { std.json.Bad } {
+    p.enter_object()?
+    let ordered = true
+    loop {
+        let key = if p.next_field_key_bytes(mut scratch)? is .Some(k) { owned(k) } else { break }
+        let n = f.entries.len()
+        if ordered && n > 0 { ordered = std.bytes.cmp(f.entries[n - 1].key, key) == .Less }
+        // The entry first: a value that is refused is wiped with the rest.
+        f.entries.push(Entry { key: move key, value: "" })
+        f.entries[n].value = read_text(mut p, mut scratch)?
+    }
+    if !ordered { f.settle() }
+}
+
+/// The entries in order, the last of a repeated key kept (the sort is
+/// stable), the others wiped. Vulti writes them in order: this is for JSON
+/// from elsewhere.
+fn Fields.settle(mut f: Fields) {
+    f.entries.sort_by { (a: Entry, b: Entry) -> std.Ordering => std.bytes.cmp(a.key, b.key) }
+    let last: u64 = 0
+    for i in 1..f.entries.len() {
+        if f.entries[i].key == f.entries[last].key {
+            f.entries.swap(last, i)
+            Entry.wipe(mut f.entries[i])
+        } else {
+            last = last + 1
+            f.entries.swap(last, i)
+        }
+    }
+    f.entries.truncate(last + 1)
+}
+
+fn read_text(mut p: std.json.Pull, mut scratch: std.bytes.Bytes) -> str fails { std.json.Bad } {
+    owned(p.read_str_bytes(mut scratch)?)
+}
+
+/// The parser's text, which it has checked, in a block of its own.
+fn owned(text: [u8]) -> str {
+    let .Some(s) = item.text.of_bytes(text) else { assert false; return "" }
+    s
+}
+
+/// serde skips an unknown name's value without decoding it or counting how
+/// deep it nests: a lone surrogate or a thousand brackets in one is no
+/// error. Writes the object `src` with such values as `null`; false when it
+/// is not a valid object at all. Never longer than `src`. (`std.json.Doc`
+/// would do, but keeps the texts it decodes where nothing can wipe them.)
+fn without_skipped(src: [u8], mut scratch: std.bytes.Bytes, mut out: std.bytes.Bytes) -> bool {
+    let at = space(src, 0)
+    if at >= src.len() || src[at] != '{' { return false }
+    at = at + 1
+    let from: u64 = 0
+    loop {
+        let name = space(src, at)
+        let .Some(value) = after_name(src, name) else { return false }
+        let .Some(end) = after_value(src, value) else { return false }
+        if member_at(src[name..], mut scratch) == 4 && end - value > 4 {
+            out.push_bytes(src[from..value])
+            out.push_str("null")
+            from = end
+        }
+        at = space(src, end)
+        if at >= src.len() { return false }
+        if src[at] == '}' { break }
+        if src[at] != ',' { return false }
+        at = at + 1
+    }
+    out.push_bytes(src[from..])
     true
 }
 
-fn whole(json: [u8]) -> bool {
-    try {
-        let _ = std.json.Doc.parse_bytes_with(json, options(.Reject))?
-        true
-    } catch {
-        std.json.Bad { .. } => false
+/// Which member the name at the start of `src` is.
+fn member_at(src: [u8], mut scratch: std.bytes.Bytes) -> u64 {
+    let p = std.json.Pull.with_surrogates(src, .Replace)
+    try { member(p.read_str_bytes(mut scratch)?) } catch { std.json.Bad { .. } => 4 }
+}
+
+fn space(src: [u8], from: u64) -> u64 {
+    let at = from
+    while at < src.len() && (src[at] == ' ' || (src[at] >= 9 && src[at] <= 10) || src[at] == 13) { at = at + 1 }
+    at
+}
+
+/// Past the text, number or word at `at`, checked but not decoded.
+fn after_scalar(src: [u8], at: u64) -> Option<u64> {
+    // A number or a word must end where the parser's input does.
+    let to = src.len()
+    if src[at] != '"' {
+        to = at
+        while to < src.len() && src[to] > ' ' && src[to] != ',' && src[to] != ']' && src[to] != '}' { to = to + 1 }
+    }
+    let p = std.json.Pull.with_surrogates(src[at..to], .Replace)
+    try { p.skip_value()?; .Some(at + p.offset()) } catch { std.json.Bad { .. } => .None }
+}
+
+/// Past a member's name and its colon, and the space after it.
+fn after_name(src: [u8], from: u64) -> Option<u64> {
+    let at = space(src, from)
+    if at >= src.len() || src[at] != '"' { return .None }
+    at = space(src, after_scalar(src, at)?)
+    if at >= src.len() || src[at] != ':' { return .None }
+    .Some(space(src, at + 1))
+}
+
+/// Past the value at `from`, however deep it nests.
+fn after_value(src: [u8], from: u64) -> Option<u64> {
+    let at = from
+    // How each bracket that is open will close.
+    let open: Vec<u8> = []
+    loop {
+        at = space(src, at)
+        if at >= src.len() { return .None }
+        if src[at] == '[' || src[at] == '{' {
+            let close: u8 = src[at] + 2
+            open.push(close)
+            at = space(src, at + 1)
+            if at >= src.len() { return .None }
+            if src[at] != close {
+                if close == '}' { at = after_name(src, at)? }
+                continue
+            }
+        } else {
+            at = after_scalar(src, at)?
+        }
+        // A value has ended: close what closes here, up to the next value.
+        loop {
+            let n = open.len()
+            if n == 0 { return .Some(at) }
+            at = space(src, at)
+            if at >= src.len() { return .None }
+            let next = src[at]
+            at = at + 1
+            if next == ',' {
+                if open[n - 1] == '}' { at = after_name(src, at)? }
+                break
+            }
+            if next != open[n - 1] { return .None }
+            open.truncate(n - 1)
+        }
     }
 }
 
-/// `serde_json::to_string`.
-pub fn Item.write_json(it: Item, mut out: std.bytes.Bytes) {
+/// `serde_json::to_string`, for the caller to wipe.
+pub fn Item.to_json(it: Item) -> std.bytes.Bytes {
+    // Its exact length: a buffer that grows leaves its old copy behind.
+    let len: u64 = 64 + json_len(it.kind) + json_len(it.title) + json_len(it.folder)
+    for e in it.fields.entries { len = len + 6 + json_len(e.key) + json_len(e.value) }
+    let out = std.bytes.Bytes.with_capacity(len)
     out.push_str("{\"kind\":")
     std.json.push_str(mut out, it.kind)
     if !it.title.is_empty() {
         out.push_str(",\"title\":")
         std.json.push_str(mut out, it.title)
     }
-    if !it.fields.is_empty() {
+    if !it.fields.entries.is_empty() {
         let lead = ",\"fields\":{"
-        it.fields.for_each { k, v =>
+        for e in it.fields.entries {
             out.push_str(lead)
-            std.json.push_str(mut out, k)
+            std.json.push_str(mut out, e.key)
             out.push_byte(':')
-            std.json.push_str(mut out, v)
+            std.json.push_str(mut out, e.value)
             lead = ","
         }
         out.push_byte('}')
@@ -138,4 +262,18 @@ pub fn Item.write_json(it: Item, mut out: std.bytes.Bytes) {
         std.json.push_str(mut out, it.folder)
     }
     out.push_byte('}')
+    out
+}
+
+/// How long `s` is between the quotes of a JSON string.
+fn json_len(s: [u8]) -> u64 {
+    let n = s.len()
+    for b in s {
+        if b == '"' || b == '\\' || (b >= 8 && b <= 10) || b == 12 || b == 13 {
+            n = n + 1
+        } else if b < 32 {
+            n = n + 5
+        }
+    }
+    n
 }

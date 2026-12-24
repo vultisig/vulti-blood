@@ -2,8 +2,8 @@
 //! (`VB_DIFF_CASES`, default 5,000; `VB_DIFF_SEED`, default 1), and on
 //! every Unicode character where Rust's text functions tell them apart.
 
-use vb_item::{blood::BloodSeam, gen, reference::RustRef, ItemOps};
-use vb_kit::{Rng, Tally};
+use vb_item::{blood::BloodSeam, gen, reference::RustRef, tally::Tally, ItemOps};
+use vb_kit::Rng;
 
 fn env(name: &str, default: u64) -> u64 {
     std::env::var(name).map_or(default, |s| s.parse().expect("a number"))

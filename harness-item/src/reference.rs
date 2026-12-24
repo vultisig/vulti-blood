@@ -70,6 +70,7 @@ impl ItemOps for RustRef {
                 }
                 list(&mut f, item::SECRET_TYPES);
                 list(&mut f, item::CARD_NETWORKS);
+                f.count(item::CARD_DIGITS as u32);
                 Some(f.into_vec())
             }
             "kind" => {

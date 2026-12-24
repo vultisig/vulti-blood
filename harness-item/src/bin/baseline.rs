@@ -58,7 +58,7 @@ fn main() {
         let size: usize = args.iter().map(|a| a.len()).sum();
         let (b, ratio) = match &blood {
             Some(lib) => {
-                assert_eq!(lib.run(op, &args), CSeam.run(op, &args), "{op}: a wrong answer is not timed");
+                assert!(lib.run(op, &args) == CSeam.run(op, &args), "{op}: a wrong answer is not timed");
                 let b = run(lib);
                 assert_eq!(lib.lib.traps(), 0);
                 (us(per(b)), format!("{:.2}x", b.median_ns as f64 / r.median_ns as f64))
