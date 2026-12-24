@@ -13,6 +13,8 @@ from its schema (SCHEMA.md).
 Options: --package NAME (Kotlin, default com.vulti.blood), --native jna|jni|both
 (Kotlin, default both; the first of jna, jni is the default backing),
 --link static (Swift: archives built with --rt-prefix vb_<module>),
+--library NAME (Kotlin, jna: one shared library of several modules, vb_<module>
+otherwise),
 --rt-prefix NAME (Swift, static: one archive of several modules built with that
 prefix, so one runtime for all of them), --condition NAME (Swift: the files are
 empty unless that compilation condition is set),
@@ -803,6 +805,7 @@ def kt_close(o):
 
 
 def kt_class(o, m, t):
+    # toString is the type's name: what a data class would print may be a secret.
     kdoc(o, t.doc)
     name = kt_name(m, t.name)
     reads, writes = t.name in m.read, t.name in m.write
@@ -831,7 +834,8 @@ def kt_class(o, m, t):
             for f in t.fields:
                 on = f"vbB and {f.bit} != 0"
                 o((kt_read(f.type) if not f.bit else f"if ({on}) {kt_read(f.type.arg)} else null" if f.type.arg else on) + ",")
-            o(")\n}" + ("\n}" if t.bits else ""))
+            o(")\n}" + ("\n}" if t.bits else "") + "\n")
+        o(f'override fun toString() = "{name}"')
         kt_close(o)
     elif t.kind == "enum":
         o(f"enum class {name}(val code: UByte) {{")
@@ -854,7 +858,8 @@ def kt_class(o, m, t):
             base = f": {name}()"
             if c.fields:
                 fields = ", ".join(f"val {kt(f.name)}: {kt_type(m, f.type)}" for f in c.fields)
-                o(f"{'' if error else 'data '}class {pascal(c.name)}({fields}) {base}")
+                tail = "" if error else f' {{ override fun toString() = "{pascal(c.name)}" }}'
+                o(f"{'' if error else 'data '}class {pascal(c.name)}({fields}) {base}{tail}")
             else:
                 # An exception carries its stack: a new one each time.
                 o(f"{'class ' + pascal(c.name) if error else 'data object ' + pascal(c.name)} {base}")
@@ -884,35 +889,33 @@ def kt_function(o, m, f):
     thrown = ["VbException::class"] + ([f"{kt_name(m, f.throws)}::class"] if f.throws else [])
     o(f"@Throws({', '.join(thrown)})")
     o(f"fun {kt(f.name)}({params}): {result} {{")
-    args, wipe = [], []
+    args, fills = [], []
     for p in f.params:
-        v, i = kt(p.name), len(wipe)
+        v, i = kt(p.name), len(fills)
         if p.how == "scalar":
             args.append(kt_scalar(p.type.kind, v))
         elif p.how == "scalars":
             args += [kt_scalar(x.type.kind, f"{v}.{kt(x.name)}") for x in m.named(p.type).fields]
-        elif p.how == "frame":
-            o(f"val vbIn{i} = VbFrame()")
-            args += [f"vbIn{i}.array", f"vbIn{i}.len"]
-            wipe.append((f"vbIn{i}.wipe()", kt_write(p.type, v, f"vbIn{i}")))
-        elif (p.type.arg or p.type).kind == "bytes":
-            # The caller's own array: not wiped here.
-            opt = "?" if p.type.arg else ""
-            args += [v, f"({v}?.size ?: 0).toLong()" if opt else f"{v}.size.toLong()"]
         else:
-            o(f"val vbIn{i} = vbUtf8({v}{' ?: String()' if p.type.arg else ''})")
-            args += [f"vbIn{i}", f"vbIn{i}.size.toLong()"]
-            wipe.append((f"vbIn{i}.fill(0)", None))
-    if wipe:
+            args += [f"vbIn{i}.buffer", f"vbIn{i}.len"]
+            rest = f"rest{pascal((p.type.arg or p.type).kind)}"
+            fills.append(kt_write(p.type, v, f"vbIn{i}") if p.how == "frame"
+                         else f"if ({v} != null) vbIn{i}.{rest}({v})" if p.type.arg else f"vbIn{i}.{rest}({v})")
+    if fills:
+        o("val vbT = VbThread.current")
+        for i in range(len(fills)):
+            o(f"val vbIn{i} = vbT.input({i})")
         o("try {")
-        for _, fill in wipe:
-            if fill:
-                o(fill)
+        for fill in fills:
+            o(fill)
     opt = f.result.kind.startswith("optional")
     call = "call" if f.none == "nil" else "requireNullable" if opt else "require"
+    room = ""
+    if f.room:
+        room = f", vbIn{[p.name for p in f.params if p.c[0][0] == 'slice'].index(f.room)}.size"
     o(f'return library.{call}("{f.symbol}", {{ vbN, vbOut, vbCap ->')
     o(f"vbN.{f.symbol}({', '.join(args + ['vbOut', 'vbCap'])})")
-    o("}) { r ->")
+    o(f"}}{room}) {{ r ->")
     if f.throws:
         o("val tag = r.u8()")
         o(f"if (tag != {f.ok_tag}.toUByte()) {{")
@@ -921,10 +924,10 @@ def kt_function(o, m, f):
         o(f"if (r.u8() != {f.ok_tag}.toUByte()) throw VbMalformed()")
     o(kt_read(f.result))
     o("}")
-    if wipe:
+    if fills:
         o("} finally {")
-        for w, _ in wipe:
-            o(w)
+        for i in range(len(fills)):
+            o(f"vbIn{i}.wipe()")
         o("}")
     o("}\n")
 
@@ -934,16 +937,16 @@ def kt_native_args(f):
     for p in f.params:
         for kind, n in p.c:
             n = kt(n)
-            a += [f"{n}: Long"] if kind == "scalar" else [f"{n}: ByteArray?", f"{camel(n + '_len')}: Long"]
+            a += [f"{n}: Long"] if kind == "scalar" else [f"{n}: ByteBuffer?", f"{camel(n + '_len')}: Long"]
     return ", ".join(a + ["out: ByteBuffer", "outCap: Long"])
 
 
-def gen_kotlin(m, package, backing):
+def gen_kotlin(m, package, backing, lib=None):
     o, ns = Out(), f"Vb{pascal(m.name)}"
     o(f"// {MARK.format(Path(m.path).name)}\npackage {package}\n\nimport java.nio.ByteBuffer\n")
     kdoc(o, m.doc)
     o(f"object {ns} {{")
-    o(f'internal val library = VbLibrary<{ns}Native>("{m.name}") {{ {ns}{backing} }}\n')
+    o(f'internal val library = VbLibrary<{ns}Native>("{m.name}"{f', "{lib}"' if lib else ''}) {{ {ns}{backing} }}\n')
     for t in m.types.values():
         kt_class(o, m, t)
     for f in m.functions:
@@ -951,7 +954,7 @@ def gen_kotlin(m, package, backing):
     while not o.lines[-1]:
         o.lines.pop()
     o("}\n")
-    o(f"/** seam/{m.name}.h: a null array with a length is a null pointer with one. */")
+    o(f"/** seam/{m.name}.h: inputs and `out` are direct buffers, read and written from their start; a null one with a length is a null pointer with one. */")
     o(f"internal interface {ns}Native : VbNative {{")
     for f in m.symbols:
         o(f"fun {f.symbol}({kt_native_args(f)}): Int")
@@ -959,24 +962,47 @@ def gen_kotlin(m, package, backing):
     return o.text()
 
 
-def gen_jna(m, package):
+def gen_jna(m, package, lib=None):
+    """`lib`: the name of one library with several modules, whose `blood_*`
+    functions are bound once, in <Lib>Jna.kt (gen_jna_runtime)."""
     o, ns = Out(), f"Vb{pascal(m.name)}"
-    o(f"// {MARK.format(Path(m.path).name)}\npackage {package}\n\nimport com.sun.jna.Native\nimport java.nio.ByteBuffer\n")
+    trap = f"{pascal(lib)}Jna" if lib else f"{ns}JnaTrap"
+    o(f"// {MARK.format(Path(m.path).name)}\npackage {package}\n\nimport com.sun.jna.Native\n" + ("" if lib else "import com.sun.jna.NativeLibrary\n") + "import java.nio.ByteBuffer\n")
     o("/** JNA's direct mapping. `size_t` as a Long: 64-bit machines only. */")
     o(f"internal object {ns}Jna : {ns}Native {{")
-    o("override val reportsTraps: Boolean\n")
-    o(f'init {{\nNative.register({ns}Jna::class.java, VbJna.name("{m.name}"))')
-    o(f'reportsTraps = VbJna.registerTrap({ns}JnaTrap::class.java, "{m.name}")\n}}\n')
-    o(f"override fun threadEnter() = {ns}JnaTrap.blood_thread_enter()")
-    o(f"override fun trapCode() = {ns}JnaTrap.blood_last_trap_code()")
-    o(f"override fun trapMessage(): String? = {ns}JnaTrap.blood_last_trap_msg()\n")
+    if lib:
+        o(f"override val reportsTraps: Boolean = {trap}.reportsTraps\n")
+        o(f"init {{\nNative.register({ns}Jna::class.java, {trap}.library)\n}}\n")
+    else:
+        o("override val reportsTraps: Boolean\n")
+        o(f'init {{\nNative.register({ns}Jna::class.java, VbJna.name("{m.name}"))')
+        o(f'reportsTraps = VbJna.registerTrap({ns}JnaTrap::class.java, NativeLibrary.getInstance(VbJna.name("{m.name}")))\n}}\n')
+    o(f"override fun threadEnter() = {trap}.blood_thread_enter()")
+    o(f"override fun trapCode() = {trap}.blood_last_trap_code()")
+    o(f"override fun trapMessage(): String? = {trap}.blood_last_trap_msg()\n")
     for f in m.symbols:
         o(f"external override fun {f.symbol}({kt_native_args(f)}): Int")
-    o("}\n")
-    o("/** Bound only when the library has them. */")
-    o(f"internal object {ns}JnaTrap {{")
+    o("}")
+    if not lib:
+        o("\n/** Bound only when the library has them. */")
+        o(f"internal object {ns}JnaTrap {{")
+        kt_blood(o)
+    return o.text()
+
+
+def kt_blood(o):
     o("external fun blood_thread_enter(): Int\nexternal fun blood_last_trap_code(): Int")
     o("external fun blood_last_trap_msg(): String?\n}")
+
+
+def gen_jna_runtime(lib, package):
+    o = Out()
+    o(f"// {MARK.format('vbgen kotlin --library ' + lib)}\npackage {package}\n\nimport com.sun.jna.NativeLibrary\n")
+    o(f"/** lib{lib}: every module in it, with one runtime and one trap record. */")
+    o(f"internal object {pascal(lib)}Jna {{")
+    o(f'val library: NativeLibrary = NativeLibrary.getInstance(VbJna.name("{lib}", "{lib}"))')
+    o(f'val reportsTraps: Boolean = VbJna.registerTrap({pascal(lib)}Jna::class.java, library)\n')
+    kt_blood(o)
     return o.text()
 
 
@@ -1015,22 +1041,79 @@ def gen_shim(m, package):
                 ps.append(f"jlong j_{n}")
                 args.append(f"(uint64_t)j_{n}")
             else:
-                ps += [f"jbyteArray j_{n}", f"jlong j_{n}_len"]
+                ps += [f"jobject j_{n}", f"jlong j_{n}_len"]
                 args += [f"in{len(ins)}.ptr", f"in{len(ins)}.len"]
                 ins.append(n)
         o.append(head.format("jint", jni_mangle(f.symbol)) + "".join(f", {p}" for p in ps) + ", jobject j_out, jlong j_cap) {")
         o.append("    jint r = 0;")
-        for i in range(len(ins)):
-            o.append(f"    vb_in in{i};")
-            o.append(f"    in{i}.ptr = NULL;")
+        o += [f"    vb_in in{i};" for i in range(len(ins))]
         o.append("    uint8_t *out = vb_out(env, j_out, j_cap);")
         o.append("    if (out == NULL) return 0;")
         got = [f"vb_in_get(env, &in{i}, j_{n}, j_{n}_len)" for i, n in enumerate(ins)]
         call = f"r = {f.symbol}({', '.join(args + ['out', '(size_t)j_cap'])});"
         o.append(f"    if ({' && '.join(got)}) {call}" if got else f"    {call}")
-        o += [f"    vb_in_free(&in{i});" for i in range(len(ins))]
         o += ["    return r;", "}", ""]
     return "\n".join(o)
+
+
+def gen_kotlin_answers(modules):
+    """The twin of gen_answers, for tests/vectors/Main.kt."""
+    o = Out()
+    o(f"// {MARK.format(' '.join(Path(m.path).name for m in modules))}\npackage com.vulti.blood\n")
+    o("internal fun vbAnswer(symbol: String, a: List<String>): ByteArray? {\nval w = VbFrame()\nwhen (symbol) {")
+    for m in modules:
+        ns = f"Vb{pascal(m.name)}"
+
+        def read(t):  # the types are nested in the module's object
+            if t.name:
+                return f"{ns}.{t.name}.read(r)"
+            if t.arg and t.kind != "rest":
+                return f"r.{camel(t.kind)} {{ {read(t.arg)} }}"
+            return kt_read(t)
+
+        for f in m.symbols:
+            if f.none == "nil" and f.result.kind.startswith("optional"):
+                fail(f"{m.name}.{f.name}: VB_NONE and an optional's none are one in Kotlin")
+            o(f'"{f.symbol}" -> {{')
+            args, at = [], 0
+            for p in f.params:
+                raw = f"hex(a[{at}])"
+                at += len(p.c)
+                if p.how == "scalar":
+                    v = f"scalar{pascal(p.type.kind)}(a[{at - 1}])"
+                elif p.how == "scalars":
+                    fields = m.named(p.type).fields
+                    v = f"{ns}.{p.type.name}(" + ", ".join(
+                        f"scalar{pascal(x.type.kind)}(a[{at - len(fields) + i}])" for i, x in enumerate(fields)) + ")"
+                elif p.how == "frame":
+                    v = f"parse({raw}) {{ r -> {read(p.type)} }}"
+                else:
+                    one = raw if (p.type.arg or p.type).kind == "bytes" else f"text({raw})"
+                    v = f"(if (a[{at - 1}].isEmpty()) null else {one})" if p.type.arg else one
+                args.append(v)
+            o(f"if (a.size != {at}) throw NotExpressible()")
+            call = f"{ns}.{kt(f.name)}({', '.join(args)})"
+            if f.throws:
+                o("try {")
+            o(f"val v = {call}" + (" ?: return null" if f.none == "nil" else ""))
+            if f.throws or f.leads:
+                o(f"w.u8({f.ok_tag}u)")
+            o(kt_write(f.result, "v", "w"))
+            if f.throws:
+                e = f"{ns}.{kt_name(m, f.throws)}"
+                o(f"}} catch (e: {e}) {{\nwhen (e) {{")
+                for c in m.types[f.throws].cases:
+                    o(f"is {e}.{pascal(c.name)} -> {{ " + "; ".join(
+                        [f"w.u8({c.tag}u)"] + [kt_write(y.type, f"e.{kt(y.name)}", "w") for y in c.fields]) + " }")
+                o("}\n}")
+            o("}")
+    o("else -> error(\"no such function\")\n}\nreturn w.toByteArray()\n}\n")
+    o("val vbSymbols = listOf(")
+    for m in modules:
+        for f in m.symbols:
+            o.lines.append(f'    "{f.symbol}",')
+    o.lines.append(")")
+    return o.text()
 
 
 # ------------------------------------------------------------------- main
@@ -1049,16 +1132,18 @@ def main():
         p.add_argument("--codec", choices=("used", "all"), default="used")
         p.add_argument("--rt-prefix")
         p.add_argument("--condition")
+        p.add_argument("--library")
     p = sub.add_parser("check")
     p.add_argument("schema")
     p.add_argument("header")
     p = sub.add_parser("answers", help="the driver of tests/vectors (check-vectors.sh)")
     p.add_argument("schemas", nargs="+")
     p.add_argument("-o", dest="file", required=True)
+    p.add_argument("--lang", choices=("swift", "kotlin"), default="swift")
     a = ap.parse_args()
 
     if a.cmd == "answers":
-        Path(a.file).write_text(gen_answers([Module(s) for s in a.schemas]))
+        Path(a.file).write_text((gen_answers if a.lang == "swift" else gen_kotlin_answers)([Module(s) for s in a.schemas]))
         return 0
     m = Module(a.schema)
     if a.cmd == "check":
@@ -1092,6 +1177,8 @@ def main():
         fail("--rt-prefix is for swift with --link static")
     if a.condition and a.cmd != "swift":
         fail("--condition is for swift")
+    if a.library and not (a.cmd == "kotlin" and a.native == "jna"):
+        fail("--library is for kotlin with --native jna")
     if a.cmd == "c":
         put(f"vb_{m.name}.h", gen_c(m))
     elif a.cmd == "swift":
@@ -1101,10 +1188,12 @@ def main():
         put(f"C{n}/module.modulemap", f'module C{n} {{\n    header "vb_{m.name}.h"\n    export *\n}}\n')
         runtime("VBRuntime.swift")
     else:
-        put(f"{n}.kt", gen_kotlin(m, a.package, "Jni" if a.native == "jni" else "Jna"))
+        put(f"{n}.kt", gen_kotlin(m, a.package, "Jni" if a.native == "jni" else "Jna", a.library))
         runtime("VbRuntime.kt")
         if a.native != "jni":
-            put(f"{n}Jna.kt", gen_jna(m, a.package))
+            put(f"{n}Jna.kt", gen_jna(m, a.package, a.library))
+            if a.library:
+                put(f"{pascal(a.library)}Jna.kt", gen_jna_runtime(a.library, a.package))
             runtime("VbJna.kt")
         if a.native != "jna":
             put(f"{n}Jni.kt", gen_jni(m, a.package))

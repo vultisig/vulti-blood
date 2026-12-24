@@ -22,11 +22,14 @@ vbgen swift  schema/usage.toml -o out            # VbUsage.swift, VBRuntime.swif
 vbgen kotlin schema/usage.toml -o out            # VbUsage.kt, VbUsageJna.kt, VbUsageJni.kt, jni/...
 run-tests.sh                                     # generate, build, test (macOS; build/ holds it all)
 run-tests.sh bench                               # the overhead per call
-check-vectors.sh <lib.a> <prefix> <vectors> <work> <module> ...   # do the schemas still say what the seams do?
+check-vectors.sh <lib.a|.dylib|.so> <prefix> <vectors> <work> <module> ...   # do the schemas still say what the seams do?
 ```
 
 Schemas exist for `genpass`, `usage`, `login_page`, `code_import`, `behind`,
-`list_model`, `health`, `totp` and `item`. `run-tests.sh` runs the first four.
+`list_model`, `health`, `totp`, `item` and `password_import`. `run-tests.sh` runs
+the first four. `scripts/build-desktop.sh` runs `check-vectors.sh` in Kotlin for nine
+(`password_import`'s `ask`, `plan` and `not_in` have no vectors of a single call; whole
+imports are compared in the Vulti branch's `BloodTest`).
 `scripts/build-apple.sh` runs `check-vectors.sh` on every build, for the seven
 modules in the Mac app's library: all but `usage` and `code_import`.
 
@@ -41,7 +44,12 @@ one runtime in it: `scripts/build-apple.sh` makes it, with `--rt-prefix NAME`
 here and there. The modules then share a `VBLibrary`, so a thread enters the
 runtime once. `--condition NAME` puts every Swift file inside `#if NAME`.
 
-**Kotlin.** `--native jna|jni|both`, `--package NAME`. JNA finds
+**Kotlin.** An app with several modules: `--native jna --library NAME`, one shared
+library of them all with one runtime (`scripts/build-desktop.sh` makes it), found as
+`libNAME` or `-Dvb.library.NAME=<path>`. A library that is not there throws
+`VbNoLibrary`, once found missing without another look.
+
+For one library a module: `--native jna|jni|both`, `--package NAME`. JNA finds
 `libvb_usage` by `jna.library.path` (or `-Dvb.library.usage=<path>`). JNI needs
 the shim, one for each module:
 
@@ -67,9 +75,10 @@ aarch64-linux-android31-clang -shared -fPIC out/jni/vb_usage_jni.c -L<dir> -lvb_
    bool of 2, an unknown tag or text that is not UTF-8 throw
    `malformedResult`. The buffer is wiped of the result.
 
-Not wiped: the `String`, `Data` and arrays the app itself holds, and the copy
-JNA makes of an input array (the JNI shim wipes its own). UniFFI is no better
-here.
+Not wiped: the `String`, `Data` and arrays the app itself holds. UniFFI is no
+better here. Kotlin frames its inputs in direct buffers, a few for each thread,
+which JNA and the shim pass by address, so there is no copy of them; they are
+wiped after the call. A Kotlin record's `toString()` is its type's name.
 
 **Which trap record.** Every Blood library exports the same `blood_*` names
 over a record of its own. An app that links several and calls
@@ -83,8 +92,8 @@ shim is linked to one library.
 `tests/cases.py` turns the four modules' golden vectors into one list. Both
 test programs run every case the types can express through the typed wrappers,
 frame the answer again and compare it with the golden bytes.
-`check-vectors.sh` does the same for any module, in Swift only and with a driver
-that is generated (`vbgen answers`), so a new schema needs only a reader of its
+`check-vectors.sh` does the same for any module, in Swift (an archive) or in Kotlin
+over JNA (a shared library), with a driver that is generated (`vbgen answers --lang`), so a new schema needs only a reader of its
 vectors in `cases.py`. It fails on a wrong answer, on a case that has a result
 but whose input the schema does not take, and on a function no case ran.
 `run-tests.sh` goes on:
@@ -134,6 +143,11 @@ column too.
 So the fixed cost is about 0.05 µs in Swift, 0.2 µs over JNA and 0.07 µs over
 JNI; the rest is making strings and objects, about 0.06 µs an entry in Swift
 and 0.15 µs in Kotlin. UniFFI was not measured beside it.
+
+The Kotlin numbers above are from before its inputs were direct buffers. Now,
+with a load of about 10 (medians): a C function of no work 100 ns over JNA and 27
+over JNI, 104 and 35 with the wrapper; `password_bits` 158 and 52; `login_page.open`
+520 and 306.
 
 ## What UniFFI gives that this does not
 

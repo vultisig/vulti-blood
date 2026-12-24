@@ -43,6 +43,7 @@ internal fun <T> parse(b: ByteArray, read: (VbReader) -> T): T {
 fun text(s: String) = parse(hex(s)) { it.restString() }
 fun textOrNull(s: String) = if (s.isEmpty()) null else text(s)
 internal fun frame(write: (VbFrame) -> Unit) = VbFrame().also(write).toByteArray()
+fun direct(b: ByteArray): java.nio.ByteBuffer = java.nio.ByteBuffer.allocateDirect(b.size).put(b).also { it.clear() }
 
 fun style(a: List<String>): VbGenpass.PasswordStyle {
     val (w, d, s) = a.take(3).map { it.toULong() }
@@ -182,7 +183,7 @@ fun traps() {
             println("  $what: ${e.message}")
         }
     }
-    // An overlap cannot be made here: inputs are arrays, `out` is not.
+    if (blood) call("`out` overlapping an input") { n, out, cap -> n.vb_usage_summary(out, 4, 0, out, cap) }
     call("null pointer with a length") { n, out, cap -> n.vb_usage_summary(null, 5, 0, out, cap) }
     expect(VbUsage.summary(emptyList(), 0u).entries.isEmpty()) { "after a trap" }
     expect(VbGenpass.passwordBits(VbGenpass.PasswordStyle(4u, true, true)) == 56u) { "after a trap elsewhere" }
@@ -191,9 +192,20 @@ fun traps() {
 fun wiped() {
     VbGenpass.strengthLine(VbGenpass.PasswordStyle(4u, digits = true, special = true))
     val left = VbUsage.library.call("vb_usage_summary", { n, out, cap ->
-        if ((0 until 34).any { out.get(it) != 0.toByte() }) -3 else n.vb_usage_summary(ByteArray(4), 4, 0, out, cap)
+        if ((0 until 34).any { out.get(it) != 0.toByte() }) -3 else n.vb_usage_summary(direct(ByteArray(4)), 4, 0, out, cap)
     }) { it.restBytes() }
     expect(left != null) { "the last result is still in the buffer" }
+    VbLoginPage.open("wiped.example", null)
+    val f = VbThread.current.input(0)
+    val clean = (0 until f.buffer.capacity()).all { f.buffer.get(it) == 0.toByte() }
+    expect(clean && f.size == 0) { "the last input is still in the thread's frame" }
+    expect(VbThread.current.input(0) !== f) { "a frame in use was given out again" }
+    f.wipe()
+    expect(VbThread.current.input(0) === f) { "a frame given back is used again" }
+    f.string("a".repeat(5000) + "é😀")
+    val all = f.toByteArray()
+    f.wipe()
+    expect(all contentEquals frame { w -> w.bytes(("a".repeat(5000) + "é😀").toByteArray()) }) { "a frame that grew" }
 }
 
 /** Every type and way of passing, over a C library that gives back its input. */
@@ -242,7 +254,7 @@ fun echo() {
 
 fun malformed() {
     expectError<VbMalformedResult>("a wrong shape") {
-        VbUsage.library.call("vb_usage_summary", { n, o, c -> n.vb_usage_summary(ByteArray(4), 4, 0, o, c) }) { it.u32() }
+        VbUsage.library.call("vb_usage_summary", { n, o, c -> n.vb_usage_summary(direct(ByteArray(4)), 4, 0, o, c) }) { it.u32() }
     }
     expectError<NotExpressible>("a wrong count") { parse(ByteArray(4) { -1 }) { r -> r.list { r.u8() } } }
     expectError<NotExpressible>("not UTF-8") { parse(byteArrayOf(0xC3.toByte(), 0x28)) { it.restString() } }
@@ -295,7 +307,7 @@ fun bench() {
                 .format(name, c[50], c[0], w[50], w[0], w[50] - c[50], w[0] - c[0]),
         )
     }
-    println("ns per call, median of 101 (fastest); the bare call is the backing alone, arrays ready made")
+    println("ns per call, median of 101 (fastest); the bare call is the backing alone, buffers ready made")
     val out = java.nio.ByteBuffer.allocateDirect(1 shl 20)
     val cap = (1 shl 16).toLong()
     val style = VbGenpass.PasswordStyle(4u, digits = true, special = true)
@@ -305,19 +317,19 @@ fun bench() {
     line("genpass.password_bits", { genpass.vb_genpass_password_bits(4, 1, 1, out, cap) }, { VbGenpass.passwordBits(style).toInt() })
     val host = "accounts.example.co.uk"
     val url = "https://accounts.example.co.uk/login"
-    val hostB = host.toByteArray()
-    val urlB = url.toByteArray()
+    val hostB = direct(host.toByteArray())
+    val urlB = direct(url.toByteArray())
     val login = VbLoginPage.library.native
     line("login_page.open",
-        { login.vb_login_page_open(hostB, hostB.size.toLong(), urlB, urlB.size.toLong(), out, cap) },
+        { login.vb_login_page_open(hostB, hostB.capacity().toLong(), urlB, urlB.capacity().toLong(), out, cap) },
         { VbLoginPage.open(host, url)!!.length })
     val id = "9e37b79b94f7a14c"
     val small = (1..3).map { d -> VbUsage.UsageRecord(d.toUByte(), """{"v":1,"since":20711,"u":{"$id":[1798113540,20811,$d,20790,2]}}""") }
     val usage = VbUsage.library.native
     fun summary(name: String, rs: List<VbUsage.UsageRecord>, cap: Long) {
-        val f = frame { w -> w.list(rs) { it.write(w) } }
+        val f = direct(frame { w -> w.list(rs) { it.write(w) } })
         line(name,
-            { usage.vb_usage_summary(f, f.size.toLong(), 1_798_113_600, out, cap) },
+            { usage.vb_usage_summary(f, f.capacity().toLong(), 1_798_113_600, out, cap) },
             { VbUsage.summary(rs, 1_798_113_600u).entries.size })
     }
     summary("usage.summary, 3 records", small, cap)

@@ -4,7 +4,6 @@ package com.vulti.blood
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.concurrent.atomic.AtomicInteger
 
 /** Every way a call fails that is not the module's own error. */
 sealed class VbException(message: String) : Exception(message)
@@ -26,6 +25,9 @@ class VbMalformedResult(val function: String) : VbException("$function: malforme
 /** The result is past [VbLibrary.MAX_CAPACITY]. */
 class VbResultTooLarge(val function: String) : VbException("$function: result too large")
 
+/** There is no library for this system, or not one with the module's functions. */
+class VbNoLibrary(val module: String) : VbException("$module: no library")
+
 /** The reader ran off the frame, or met a value the schema does not have. */
 internal class VbMalformed : Exception()
 
@@ -42,13 +44,23 @@ internal interface VbNative {
     fun trapMessage(): String?
 }
 
-/** One thread's output buffer, and the libraries whose runtime it entered. */
+/** One thread's buffers, and the libraries whose runtime it entered. */
 internal class VbThread {
-    var buffer: ByteBuffer = allocate(VbLibrary.FIRST_CAPACITY)
+    var buffer: ByteBuffer = vbAllocate(VbLibrary.FIRST_CAPACITY)
     var entered = BooleanArray(8)
+    private val inputs = ArrayList<VbFrame>()
 
     fun resize(n: Int) {
-        buffer = allocate(n)
+        buffer = vbAllocate(n)
+    }
+
+    /** The thread's frame for a call's input [i], empty; `wipe` gives it back. A new one while it is in use. */
+    fun input(i: Int): VbFrame {
+        while (inputs.size <= i) inputs.add(VbFrame(4096))
+        val f = inputs[i]
+        if (f.taken) return VbFrame()
+        f.taken = true
+        return f
     }
 
     companion object {
@@ -56,10 +68,10 @@ internal class VbThread {
             override fun initialValue() = VbThread()
         }
         val current: VbThread get() = local.get()!!
-
-        private fun allocate(n: Int) = ByteBuffer.allocateDirect(n).order(ByteOrder.LITTLE_ENDIAN)
     }
 }
+
+internal fun vbAllocate(n: Int): ByteBuffer = ByteBuffer.allocateDirect(n).order(ByteOrder.LITTLE_ENDIAN)
 
 private val ZEROS = ByteArray(4096)
 
@@ -74,15 +86,27 @@ internal fun vbWipe(b: ByteBuffer, n: Int) {
     b.clear()
 }
 
-/** The library behind one module's C functions. */
-internal class VbLibrary<N : VbNative>(val module: String, private val default: () -> N) {
-    val index = count.getAndIncrement()
+/**
+ * The library behind one module's C functions. Modules with the same
+ * [runtime] are in one library: a thread enters its runtime once for all.
+ */
+internal class VbLibrary<N : VbNative>(val module: String, runtime: String = module, private val default: () -> N) {
+    val index: Int = synchronized(runtimes) { runtimes.getOrPut(runtime) { runtimes.size } }
 
     @Volatile private var chosen: N? = null
+    @Volatile private var missing = false
 
-    /** The backing in use: the generated default unless one was set first. */
+    /** The backing in use: the generated default unless one was set first. [VbNoLibrary] where it cannot be loaded. */
     var native: N
-        get() = chosen ?: synchronized(this) { chosen ?: default().also { chosen = it } }
+        get() = chosen ?: synchronized(this) {
+            chosen ?: try {
+                if (missing) throw VbNoLibrary(module)
+                default().also { chosen = it }
+            } catch (e: LinkageError) {
+                missing = true
+                throw VbNoLibrary(module)
+            }
+        }
         set(v) {
             chosen = v
         }
@@ -100,12 +124,15 @@ internal class VbLibrary<N : VbNative>(val module: String, private val default: 
      * One seam call: [body] with this thread's buffer, again with a bigger
      * one while it says VB_TOO_SMALL, then [read] on what it wrote. `null`
      * for VB_NONE. The buffer is wiped of the result. [body] and [read] must
-     * not make a seam call themselves.
+     * not make a seam call themselves. [room]: how long the result may well
+     * be, so that the first call has it (a call told VB_TOO_SMALL has done
+     * its work for nothing).
      */
-    inline fun <R> call(function: String, body: (N, ByteBuffer, Long) -> Int, read: (VbReader) -> R): R? {
+    inline fun <R> call(function: String, body: (N, ByteBuffer, Long) -> Int, room: Int = 0, read: (VbReader) -> R): R? {
         val native = this.native
         val t = VbThread.current
         if (t.entered.size <= index || !t.entered[index]) enter(t, function, native)
+        if (t.buffer.capacity() < room) t.resize(room)
         while (true) {
             val out = t.buffer
             val cap = out.capacity()
@@ -137,13 +164,13 @@ internal class VbLibrary<N : VbNative>(val module: String, private val default: 
     }
 
     /** [call] where VB_NONE is an error. */
-    inline fun <R : Any> require(function: String, body: (N, ByteBuffer, Long) -> Int, read: (VbReader) -> R): R =
-        call(function, body, read) ?: throw VbNoResult(function)
+    inline fun <R : Any> require(function: String, body: (N, ByteBuffer, Long) -> Int, room: Int = 0, read: (VbReader) -> R): R =
+        call(function, body, room, read) ?: throw VbNoResult(function)
 
     /** [require] for a result that can itself be null. */
-    inline fun <R> requireNullable(function: String, body: (N, ByteBuffer, Long) -> Int, read: (VbReader) -> R): R {
+    inline fun <R> requireNullable(function: String, body: (N, ByteBuffer, Long) -> Int, room: Int = 0, read: (VbReader) -> R): R {
         var some = false
-        val r = call(function, body) { read(it).also { some = true } }
+        val r = call(function, body, room) { read(it).also { some = true } }
         if (!some) throw VbNoResult(function)
         @Suppress("UNCHECKED_CAST")
         return r as R
@@ -156,77 +183,107 @@ internal class VbLibrary<N : VbNative>(val module: String, private val default: 
         const val MAX_CAPACITY = 1 shl 30
         /** A buffer that grew past this is given back after the call. */
         const val KEPT_CAPACITY = 4 shl 20
-        private val count = AtomicInteger()
+        private val runtimes = HashMap<String, Int>()
     }
 }
 
 /**
  * Writes the seam's framing: the twin of vb-kit's `Frame`. The bytes are the
- * first [size] of [array]. [wipe] it after the call.
+ * first [size] of [buffer], memory outside the Java heap: the library reads
+ * them where they are, no copy is made on the way, and [wipe] leaves none.
  */
-internal class VbFrame(capacity: Int = 256) {
-    var array = ByteArray(capacity)
+internal class VbFrame(private val first: Int = 256) {
+    var buffer: ByteBuffer = vbAllocate(first)
         private set
     var size = 0
         private set
+    /** In use by a call (`VbThread.input`). */
+    var taken = false
     val len: Long get() = size.toLong()
 
-    fun wipe() = array.fill(0)
+    /** Empty again, its memory zero. */
+    fun wipe() {
+        vbWipe(buffer, size)
+        if (buffer.capacity() > VbLibrary.KEPT_CAPACITY) buffer = vbAllocate(first)
+        size = 0
+        taken = false
+    }
 
-    fun toByteArray(): ByteArray = array.copyOf(size)
+    fun toByteArray(): ByteArray {
+        val b = ByteArray(size)
+        buffer.get(b)
+        buffer.clear()
+        return b
+    }
 
     private fun room(n: Int): Int {
-        if (array.size - size < n) {
-            val bigger = array.copyOf(maxOf(array.size * 2, Math.addExact(size, n)))
-            array.fill(0)
-            array = bigger
+        if (buffer.capacity() - size < n) {
+            val bigger = vbAllocate(maxOf(if (size < 1 shl 29) buffer.capacity() * 2 else 0, Math.addExact(size, n)))
+            buffer.limit(size)
+            bigger.put(buffer)
+            bigger.clear()
+            vbWipe(buffer, size)
+            buffer = bigger
         }
         return size.also { size += n }
     }
 
     private fun raw(v: ByteArray) {
         val at = room(v.size)
-        v.copyInto(array, at)
-    }
-
-    private fun int(v: Int) {
-        val at = room(4)
-        for (i in 0 until 4) array[at + i] = (v ushr (8 * i)).toByte()
-    }
-
-    private fun long(v: Long) {
-        val at = room(8)
-        for (i in 0 until 8) array[at + i] = (v ushr (8 * i)).toByte()
+        buffer.position(at)
+        buffer.put(v)
+        buffer.clear()
     }
 
     fun u8(v: UByte) {
         val at = room(1)
-        array[at] = v.toByte()
+        buffer.put(at, v.toByte())
     }
 
-    fun u32(v: UInt) = int(v.toInt())
-    fun u64(v: ULong) = long(v.toLong())
+    fun u32(v: UInt) {
+        val at = room(4)
+        buffer.putInt(at, v.toInt())
+    }
+
+    fun u64(v: ULong) {
+        val at = room(8)
+        buffer.putLong(at, v.toLong())
+    }
+
     fun bool(v: Boolean) = u8(if (v) 1u else 0u)
-    fun f32(v: Float) = int(v.toRawBits())
-    fun f64(v: Double) = long(v.toRawBits())
+    fun f32(v: Float) = u32(v.toRawBits().toUInt())
+    fun f64(v: Double) = u64(v.toRawBits().toULong())
 
     fun bytes(v: ByteArray) {
-        int(v.size)
+        u32(v.size.toUInt())
         raw(v)
     }
 
     fun string(v: String) {
-        val b = vbUtf8(v)
-        bytes(b)
-        b.fill(0)
+        val at = room(4)
+        restString(v)
+        buffer.putInt(at, size - at - 4)
     }
 
     fun restBytes(v: ByteArray) = raw(v)
 
+    /** [v]'s UTF-8; one that has none (a lone surrogate) throws. */
     fun restString(v: String) {
-        val b = vbUtf8(v)
-        raw(b)
-        b.fill(0)
+        val n = v.length
+        var at = room(n)
+        val b = buffer
+        for (i in 0 until n) {
+            val c = v[i]
+            if (c >= '\u0080') {
+                // Not ASCII: the rest by way of an array of its own.
+                val rest = (if (i == 0) v else v.substring(i)).encodeToByteArray(throwOnInvalidSequence = true)
+                size = at
+                raw(rest)
+                rest.fill(0)
+                return
+            }
+            b.put(at++, c.code.toByte())
+        }
     }
 
     inline fun <T> list(v: List<T>, item: (T) -> Unit) {
@@ -239,9 +296,6 @@ internal class VbFrame(capacity: Int = 256) {
         if (v != null) item(v)
     }
 }
-
-/** A string's UTF-8; one that has none (a lone surrogate) throws. */
-internal fun vbUtf8(s: String): ByteArray = s.encodeToByteArray(throwOnInvalidSequence = true)
 
 /** Reads what [VbFrame] wrote: the twin of vb-kit's `Reader`. */
 internal class VbReader(private val src: ByteBuffer, private val end: Int) {

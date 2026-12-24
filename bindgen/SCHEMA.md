@@ -75,7 +75,7 @@ with no byte in front. A bit no field has is malformed.
 | `none` | What `-1` (VB_NONE) is. `"error"` (default): throws `VBError.noResult` / `VbNoResult`. `"nil"`: the operation's own "none", so the result is optional. |
 | `throws` | A type of kind `error`. The result then starts with a byte: `ok_tag` (default 0) and the result, or an error's tag and its fields, thrown. |
 | `ok_tag` | Without `throws`: a byte every result starts with (`list_model`'s 1); any other is malformed. |
-| `room` | A parameter passed as bytes that the result may be as long as: the Swift runtime's first buffer holds that much, as a call told VB_TOO_SMALL does its work twice. Kotlin does not use it yet. |
+| `room` | A parameter passed as bytes that the result may be as long as: the runtime's first buffer holds that much, as a call told VB_TOO_SMALL does its work twice. |
 
 How a parameter crosses, `pass` (the default follows from the type):
 

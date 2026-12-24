@@ -121,5 +121,16 @@ def list_model():
     assert at == len(b)
 
 
+def password_import():
+    # A case is a whole import, with the core's answers in the middle, not a
+    # call: only what `read` refuses is one call's answer. All of them run in
+    # the app's own tests (Vulti: desktop, BloodTest), through its adapter.
+    for l in lines("password_import.tsv"):
+        _, case, answer, *_ = l.split("\t")
+        n = int.from_bytes(bytes.fromhex(case[:8]), "little")
+        if answer in ("02", "03", "05"):
+            put("vb_password_import_read", [case[8:8 + 2 * n]], answer)
+
+
 for m in modules:
     globals()[m]()
