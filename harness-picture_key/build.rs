@@ -5,9 +5,8 @@
 //! * with a module of this crate's under hidden/mod.rs and under
 //!   hidden/read.rs (src/probe_hidden.rs, src/probe_read.rs), which sees
 //!   their private functions, and
-//! * with a line at three places of read.rs that shows the probe what is
-//!   there (the autocorrelation and its peaks, the ways round, the soft
-//!   bits) and stops when that was all the caller wanted. Outside a stage
+//! * with a line at two places of read.rs that shows the probe what is
+//!   there (the autocorrelation and its peaks, the soft bits) and stops when that was all the caller wanted. Outside a stage
 //!   operation the lines do nothing;
 //! * with par.rs's limit of 8 threads read from this crate's
 //!   `reference_threads` (8 unless it is set), to time it on one thread.
@@ -46,13 +45,8 @@ fn main() {
                 );
                 text = after(
                     &text,
-                    "    cands.sort_by(|p, q| q.0.total_cmp(&p.0));\n",
-                    "    if probe::ways(cp, &cands) { return None; }\n",
-                );
-                text = after(
-                    &text,
                     "    // Each scramble in turn: its flipped bits change sign back.\n",
-                    "    if probe::soft(best.0, &l) { return None; }\n",
+                    "    if probe::soft(best.0, &l) { return Some(None); }\n",
                 );
                 text += &probe("probe_read.rs");
             }

@@ -6,8 +6,8 @@
 // the Rust's order: another order rounds differently. Three functions of
 // the Rust are cut in two here, so that the seam can show what passes
 // between the halves: `find_lattice` (`autocorrelation`, `peaks_of`),
-// `try_lattice` (`orientations`) and `decode` (`soft_bits`). The Rust's
-// debug printing (`VULTI_DEBUG`) is left out.
+// and `decode` (`soft_bits`). What the Rust says by `None` (the budget is
+// spent) is a failure, [`Spent`], here. What its tests print is left out.
 namespace picture.read
 
 /// Images are read at most this size (long side).
@@ -15,8 +15,30 @@ const WORK: u64 = 2048
 /// The tile's repetition is first looked for at this size.
 const COARSE: u64 = 1024
 
-/// A key read from a picture.
-pub struct Reading {
+/// The most work one read does, in cell samples (a cell of the tile looked
+/// up in the picture once; other work is counted as the samples that take
+/// as long). A count and not a clock, so every device stops at the same
+/// point and gives the same answer.
+pub const WORK_LIMIT: u64 = 1 << 30
+
+/// A lattice with more cells than this on the picture is tried after the
+/// others.
+const MANY: u64 = 1 << 18
+
+/// The budget is spent.
+@derive(Copy)
+pub struct Spent {}
+
+/// Take `n` samples' work from what is `left` of [`WORK_LIMIT`].
+fn take(mut left: u64, n: u64) fails { Spent } {
+    if n > left { fail Spent {} }
+    left = left - n
+}
+
+fn times(a: u64, b: u64) -> u64 { std.u64.saturating_mul(a, b) }
+
+/// A key read from a picture. Never printed; ended with [`Reading.wipe`].
+pub linear struct Reading {
     key: [u8; 16]
     /// Soft-bit SNR (mean / standard deviation of the coded bits' values
     /// on the right side). Viterbi needs about 1.4; more is margin.
@@ -25,11 +47,29 @@ pub struct Reading {
     cell_px: f32
 }
 
+pub fn Reading.wipe(move r: Reading) {
+    let Reading { key, snr: _, cell_px: _ } = move r
+    for b in mut key { b = 0 }
+}
+
+/// The strength of a reading of `key`, 0 when it is of another or none.
+/// The reading is wiped.
+pub fn snr_of(move r: Option<Reading>, key: [u8; 16]) -> f32 {
+    let .Some(x) = r else { return 0.0 }
+    let snr: f32 = if std.slice.eq(x.key, key) { x.snr } else { 0.0 }
+    Reading.wipe(move x)
+    snr
+}
+
 pub fn read(rgba: [u8], w: u64, h: u64, p: picture.hidden.Params) -> Option<Reading> needs { picture.Work } {
-    read_gray(picture.image.Gray.from_rgba(rgba, w, h), p)
+    if !picture.hidden.can_show(w, h, p.cells) || !picture.hidden.is_whole(rgba, w, h) { return .None }
+    let g = picture.image.Gray.from_rgba(rgba, w, h)
+    defer picture.hidden.wipe(mut g.px)
+    read_gray(g, p)
 }
 
 pub fn read_gray(g: picture.image.Gray, p: picture.hidden.Params) -> Option<Reading> needs { picture.Work } {
+    if !picture.hidden.can_show(g.w, g.h, p.cells) || g.px.len() != g.w * g.h { return .None }
     let long = std.num.max(g.w, g.h)
     let y = if long > WORK {
         let f = WORK.to_f32() / long.to_f32()
@@ -37,9 +77,47 @@ pub fn read_gray(g: picture.image.Gray, p: picture.hidden.Params) -> Option<Read
     } else {
         g.clone()
     }
+    defer picture.hidden.wipe(mut y.px)
     let layout = picture.hidden.Layout.new(p.cells)
-    for lat in lattices(y, p.cells) {
-        if try_lattice(y, layout, lat) is .Some(r) { return .Some(r) }
+    let lats = lattices(y, p.cells)
+    try { search(y, layout, lats)? } catch { Spent {} => .None }
+}
+
+/// A lattice left for later: its cell size and its ways round.
+struct Later { cp: f32, ways: Vec<Way> }
+
+/// The first of `lats` that gives a key. Those where the pilot stands out
+/// are tried as they come; then the rest, those of small cells last, until
+/// the budget is spent. A page of text around the picture makes many false
+/// lattices of small cells, each up to a hundred times the work of the
+/// true one.
+fn search(
+    y: picture.image.Gray, layout: picture.hidden.Layout, lats: [Lattice],
+) -> Option<Reading> needs { picture.Work } fails { Spent } {
+    let left = WORK_LIMIT
+    let later: Vec<Later> = Vec.new()
+    for lat in lats {
+        let .Some(cp) = cell_of(lat, y, layout.n) else { continue }
+        let res = residue(y, cp, mut left)?
+        defer picture.hidden.wipe(mut res.px)
+        let ways = orientations(res, layout, lat, mut left)?
+        if ways.len() == 0 { continue }
+        if ways[0].z > Z {
+            let found = try_ways(res, layout, cp, ways, mut left)?
+            if move found is .Some(r) { return .Some(move r) }
+        } else {
+            later.push(Later { cp, ways: move ways })
+        }
+    }
+    // In the order found, but for those of many cells.
+    for many in [false, true] {
+        for l in later {
+            if (l.ways[0].cells > MANY) != many { continue }
+            let res = residue(y, l.cp, mut left)?
+            defer picture.hidden.wipe(mut res.px)
+            let found = try_ways(res, layout, l.cp, l.ways, mut left)?
+            if move found is .Some(r) { return .Some(move r) }
+        }
     }
     .None
 }
@@ -78,6 +156,7 @@ pub fn lattices(y: picture.image.Gray, n: u64) -> Vec<Lattice> needs { picture.W
     let out: Vec<Lattice> = Vec.new()
     let f = COARSE.to_f32() / long.to_f32()
     let small = y.resize(picture.hidden.scaled(y.w, f), picture.hidden.scaled(y.h, f))
+    defer picture.hidden.wipe(mut small.px)
     let fx = y.w.to_f32() / small.w.to_f32()
     let fy = y.h.to_f32() / small.h.to_f32()
     for l in find_lattice(small, n) {
@@ -88,7 +167,9 @@ pub fn lattices(y: picture.image.Gray, n: u64) -> Vec<Lattice> needs { picture.W
     }
     let cw = std.num.min(y.w, COARSE)
     let ch = std.num.min(y.h, COARSE)
-    for l in find_lattice(y.crop((y.w - cw) / 2, (y.h - ch) / 2, cw, ch), n) { out.push(l) }
+    let middle = y.crop((y.w - cw) / 2, (y.h - ch) / 2, cw, ch)
+    defer picture.hidden.wipe(mut middle.px)
+    for l in find_lattice(middle, n) { out.push(l) }
     out
 }
 
@@ -124,6 +205,7 @@ pub fn autocorrelation(g: picture.image.Gray, n: u64) -> Option<Lags> needs { pi
     if rmax < rmin * 1.2 { return .None }
     let l = std.f32.ceil(rmax).to_i64() + 3
     let r = g.whiten(1.5, 0.0)
+    defer picture.hidden.wipe(mut r.px)
     let mean = sum_of(r.px) / r.px.len().to_f32()
     let pw = next_power_of_two(2 * g.w)
     let ph = next_power_of_two(2 * g.h)
@@ -351,6 +433,16 @@ pub fn Warp.at(m: Warp, u: f32, v: f32) -> V {
 @derive(Copy)
 pub struct Range { u0: i64, u1: i64, v0: i64, v1: i64 }
 
+/// How many cells: what one fold of it costs.
+pub fn Range.cells(r: Range) -> u64 { times(side(r.u0, r.u1), side(r.v0, r.v1)) }
+
+fn side(a: i64, b: i64) -> u64 {
+    std.num.max(std.i64.saturating_add(std.i64.saturating_sub(b, a), 1), 0).to_u64()
+}
+
+/// The corners of a `w x h` picture in cells of the map `o + u a + v b`,
+/// and `pad` cells more. A map with no area reaches any cell: the range
+/// stops at an i64's ends, and has no use but to be refused.
 pub fn range_of(o: V, a: V, b: V, w: u64, h: u64, pad: i64) -> Range {
     let det = a.x * b.y - a.y * b.x
     let u0 = std.f32.MAX
@@ -374,10 +466,10 @@ pub fn range_of(o: V, a: V, b: V, w: u64, h: u64, pad: i64) -> Range {
         v1 = std.f32.max(v1, v)
     }
     Range {
-        u0: std.f32.floor(u0).to_i64() - pad,
-        u1: std.f32.ceil(u1).to_i64() + pad,
-        v0: std.f32.floor(v0).to_i64() - pad,
-        v1: std.f32.ceil(v1).to_i64() + pad,
+        u0: std.i64.saturating_sub(std.f32.floor(u0).to_i64(), pad),
+        u1: std.i64.saturating_add(std.f32.ceil(u1).to_i64(), pad),
+        v0: std.i64.saturating_sub(std.f32.floor(v0).to_i64(), pad),
+        v1: std.i64.saturating_add(std.f32.ceil(v1).to_i64(), pad),
     }
 }
 
@@ -415,6 +507,7 @@ pub struct Found { d: V, z: f32 }
 /// `window` limits the search to small shifts.
 pub fn locate(f: [f32], pilot: [f32], n: u64, window: Option<i64>) -> Option<Found> needs { picture.Work } {
     let c = picture.fft.xcorr(f, pilot, n)
+    defer picture.hidden.wipe(mut c)
     let mean = sum_of(c) / c.len().to_f32()
     let sd = deviation(c, mean)
     if sd <= 0.0 { return .None }
@@ -448,21 +541,42 @@ fn wrapped(c: [f32], ni: i64, u: i64, w: i64) -> f32 {
 
 /// One way round the tile may lie, and where its pilot was found then.
 @derive(Copy)
-pub struct Way { z: f32, u: V, v: V, d: V }
+pub struct Way {
+    /// How many cells cover the picture.
+    cells: u64
+    z: f32
+    u: V
+    v: V
+    d: V
+}
 
-/// The cell size a lattice says, in pixels.
-pub fn cell_of(lat: Lattice, n: u64) -> f32 { det_of(lat).sqrt() / n.to_f32() }
+/// The cell size `lat` says, in pixels; `.None` for one that cannot be the
+/// tile's: cells under a pixel, or a tile longer than the picture (the
+/// least-squares fit of a few peaks can say so, or say what is not a
+/// number).
+pub fn cell_of(lat: Lattice, y: picture.image.Gray, n: u64) -> Option<f32> {
+    let long = std.num.max(y.w, y.h).to_f32()
+    if !(len(lat.a) <= long && len(lat.b) <= long) { return .None }
+    let cp = det_of(lat).sqrt() / n.to_f32()
+    if cp >= 1.0 { .Some(cp) } else { .None }
+}
 
 /// The picture removed at 1.5 cells, noise smoothed at 0.2 of a cell.
-pub fn residue(y: picture.image.Gray, cp: f32) -> picture.image.Gray needs { picture.Work } {
+pub fn residue(
+    y: picture.image.Gray, cp: f32, mut left: u64,
+) -> picture.image.Gray needs { picture.Work } fails { Spent } {
+    take(mut left, y.px.len() * (std.f32.ceil(cp).to_u64() + 1))?
     y.whiten(1.5 * cp, if cp >= 2.0 { 0.2 * cp } else { 0.0 })
 }
 
 fn neg(v: V) -> V { V { x: -v.x, y: -v.y } }
 
 /// Orientation and offset: fold only the centre (2 x 2 tiles, little
-/// perspective there) and the whole image; the better first.
-pub fn orientations(res: picture.image.Gray, layout: picture.hidden.Layout, lat: Lattice) -> Vec<Way> needs { picture.Work } {
+/// perspective there) and the whole image. The best 3 ways round where the
+/// pilot shows at all, the best first.
+pub fn orientations(
+    res: picture.image.Gray, layout: picture.hidden.Layout, lat: Lattice, mut left: u64,
+) -> Vec<Way> needs { picture.Work } fails { Spent } {
     let n = layout.n
     let o = V { x: res.w.to_f32() / 2.0, y: res.h.to_f32() / 2.0 }
     let nf = n.to_f32()
@@ -483,14 +597,25 @@ pub fn orientations(res: picture.image.Gray, layout: picture.hidden.Layout, lat:
     let cands: Vec<Way> = Vec.with_capacity(16)
     for (u, v) in bases {
         let m = Warp.Affine { o, u, v }
-        for r in [centre, range_of(o, u, v, res.w, res.h, 2)] {
-            if locate(fold(res, m, r, n), layout.pilot, n, .None) is .Some(f) {
-                cands.push(Way { z: f.z, u, v, d: f.d })
+        let whole = range_of(o, u, v, res.w, res.h, 2)
+        for r in [centre, whole] {
+            take(mut left, r.cells())?
+            let g = fold(res, m, r, n)
+            defer picture.hidden.wipe(mut g)
+            if locate(g, layout.pilot, n, .None) is .Some(f) {
+                cands.push(Way { cells: whole.cells(), z: f.z, u, v, d: f.d })
             }
         }
     }
     cands.sort_by { p, q => total_cmp(q.z, p.z) }
-    cands
+    let best: Vec<Way> = Vec.with_capacity(3)
+    for c in cands {
+        if !(c.z >= 3.0) || best.len() == 3 { break }
+        let known = false
+        for w in best { if is_eq(w.u, c.u) && is_eq(w.v, c.v) { known = true } }
+        if !known { best.push(c) }
+    }
+    best
 }
 
 /// The image's middle moved to where the pilot was found.
@@ -503,29 +628,27 @@ pub fn origin_of(res: picture.image.Gray, c: Way) -> V {
 
 fn is_eq(a: V, b: V) -> bool { a.x == b.x && a.y == b.y }
 
-fn try_lattice(y: picture.image.Gray, layout: picture.hidden.Layout, lat: Lattice) -> Option<Reading> needs { picture.Work } {
-    let cp = cell_of(lat, layout.n)
-    if cp < 1.0 { return .None }
-    let res = residue(y, cp)
-    let tried: Vec<(V, V)> = Vec.new()
-    for c in orientations(res, layout, lat) {
-        if c.z < 3.0 || tried.len() == 3 { break }
-        let known = false
-        for (u, v) in tried { if is_eq(u, c.u) && is_eq(v, c.v) { known = true } }
-        if known { continue }
-        tried.push((c.u, c.v))
+/// The key as the tile lies in one of `ways`.
+fn try_ways(
+    res: picture.image.Gray, layout: picture.hidden.Layout, cp: f32, ways: [Way], mut left: u64,
+) -> Option<Reading> needs { picture.Work } fails { Spent } {
+    for c in ways {
         let o2 = origin_of(res, c)
-        let r = range_of(o2, c.u, c.v, y.w, y.h, 2)
+        let r = range_of(o2, c.u, c.v, res.w, res.h, 2)
         // Single-tile patches follow perspective best; 2 x 2-tile patches
         // see a weak mark better; the plain affine map is the fallback.
         let start = Warp.Affine { o: o2, u: c.u, v: c.v }
         for t in 1i64..=2 {
-            let .Some((m, w)) = grow(res, start, r, layout, cp, t) else { continue }
+            let grown = grow(res, start, r, layout, cp, t, mut left)?
+            let .Some((m, w)) = grown else { continue }
             let weighted: Option<Weights> = .Some(move w)
-            if decode(res, m, r, layout, cp, weighted) is .Some(found) { return .Some(found) }
-            if decode(res, m, r, layout, cp, .None) is .Some(found) { return .Some(found) }
+            let first = decode(res, m, r, layout, cp, weighted, mut left)?
+            if move first is .Some(found) { return .Some(move found) }
+            let second = decode(res, m, r, layout, cp, .None, mut left)?
+            if move second is .Some(found) { return .Some(move found) }
         }
-        if decode(res, start, r, layout, cp, .None) is .Some(found) { return .Some(found) }
+        let last = decode(res, start, r, layout, cp, .None, mut left)?
+        if move last is .Some(found) { return .Some(move found) }
     }
     .None
 }
@@ -546,6 +669,7 @@ fn patch_offset(
     let ni = n.to_i64()
     let half = ni / 2 * t
     let g: Vec<f32> = std.Vec.filled(n * n, 0.0)
+    defer picture.hidden.wipe(mut g)
     let cnt: Vec<u32> = std.Vec.filled(n * n, 0)
     let filled: i64 = 0
     for j in -half..half {
@@ -578,7 +702,7 @@ pub struct Point { p: V, q: V, w: f32 }
 /// A perspective map grown from the centre: patches are visited nearest
 /// first, each searched near the offset of its nearest found neighbour,
 /// so the map follows a lean or a curl; then a homography is fitted to
-/// all of them and checked once more.
+/// all of them and checked once more. `.None`: too few patches found.
 pub fn grow(
     res: picture.image.Gray,
     start: Warp,
@@ -586,8 +710,15 @@ pub fn grow(
     layout: picture.hidden.Layout,
     cp: f32,
     t: i64,
-) -> Option<(Warp, Weights)> needs { picture.Work } {
+    mut left: u64,
+) -> Option<(Warp, Weights)> needs { picture.Work } fails { Spent } {
     let half = layout.n.to_i64() / 2 * t
+    // A patch is a fold of its cells and a search for the pilot (about two
+    // more folds of a tile), and a look at each patch found before it.
+    let cells = layout.n * layout.n
+    let patches = r.cells() / (half * half).to_u64() + 1
+    let pass = times(patches, cells * (t * t).to_u64() + 2 * cells)
+    take(mut left, std.u64.saturating_add(pass, times(patches, std.num.min(patches, 1 << 15)) / 8))?
     let centres: Vec<(i64, i64)> = Vec.new()
     let pv = r.v0 + half
     while pv <= r.v1 - half {
@@ -620,7 +751,8 @@ pub fn grow(
         }
     }
     if found.len() < 6 { return .None }
-    let h = Homog.fit(pts, 1.5 * cp)?
+    take(mut left, times(2, pass))?
+    let .Some(h) = Homog.fit(pts, 1.5 * cp) else { return .None }
     let m = Warp.Homog(h)
     // once more on the fitted map, to tighten it
     pts.clear()
@@ -687,6 +819,7 @@ fn Weights.at(w: Weights, u: i64, v: i64) -> f32 {
 /// over its 5 x 5 neighbours; then a regularised inverse filter.
 pub fn equalize(f: [f32], pilot: [f32], n: u64) -> Vec<f32> needs { picture.Work } {
     let c = picture.fft.xcorr(f, pilot, n)
+    defer picture.hidden.wipe(mut c)
     let ni = n.to_i64()
     let k: Vec<picture.fft.C> = std.Vec.filled(n * n, picture.fft.C.new(0.0, 0.0))
     for dv in -2i64..=2 {
@@ -711,16 +844,22 @@ pub fn equalize(f: [f32], pilot: [f32], n: u64) -> Vec<f32> needs { picture.Work
     picture.fft.fft2(mut ff, n, n, true)
     let out: Vec<f32> = Vec.with_capacity(ff.len())
     for v in ff { out.push(v.re) }
+    wipe_c(mut ff)
     out
 }
 
+@inline(never)
+fn wipe_c(mut xs: [picture.fft.C]) { for x in mut xs { x = picture.fft.C.new(0.0, 0.0) } }
+
 /// How strongly the pilot shows with the map shifted by `off` cells.
 fn pilot_at(res: picture.image.Gray, m: Warp, r: Range, layout: picture.hidden.Layout, w: Option<Weights>, off: V) -> f32 {
-    dot(fold_at(res, m, r, layout.n, off, w), layout.pilot)
+    let f = fold_at(res, m, r, layout.n, off, w)
+    defer picture.hidden.wipe(mut f)
+    dot(f, layout.pilot)
 }
 
 /// The fine shift, and each coded bit's soft value there (positive: a 1),
-/// before any scramble is undone.
+/// before any scramble is undone. They are the key: the caller wipes them.
 pub struct Soft { off: V, l: Vec<f32> }
 
 pub fn soft_bits(res: picture.image.Gray, m: Warp, r: Range, layout: picture.hidden.Layout, w: Option<Weights>) -> Soft needs { picture.Work } {
@@ -744,7 +883,10 @@ pub fn soft_bits(res: picture.image.Gray, m: Warp, r: Range, layout: picture.hid
             }
         }
     }
-    let f = equalize(fold_at(res, m, r, n, off, w), layout.pilot, n)
+    let folded = fold_at(res, m, r, n, off, w)
+    defer picture.hidden.wipe(mut folded)
+    let f = equalize(folded, layout.pilot, n)
+    defer picture.hidden.wipe(mut f)
     let beta = dot(f, layout.pilot) / (n * n).to_f32()
     for i in 0..n * n { f[i] = f[i] - beta * layout.pilot[i] }
     let l: Vec<f32> = std.Vec.filled(picture.hidden.CODED, 0.0)
@@ -762,20 +904,28 @@ pub fn decode(
     layout: picture.hidden.Layout,
     cp: f32,
     w: Option<Weights>,
-) -> Option<Reading> needs { picture.Work } {
+    mut left: u64,
+) -> Option<Reading> needs { picture.Work } fails { Spent } {
+    // The folds in `soft_bits`, and the Viterbi decodings (nothing beside
+    // them).
+    take(mut left, times(r.cells(), 1 + 3 * 25 + 1))?
     let soft = soft_bits(res, m, r, layout, w)
+    defer picture.hidden.wipe(mut soft.l)
     // Each scramble in turn: its flipped bits change sign back.
     for s in 0..picture.hidden.SCRAMBLES {
         let mask = picture.hidden.scramble_mask(s)
         let l: Vec<f32> = Vec.with_capacity(soft.l.len())
+        defer picture.hidden.wipe(mut l)
         for i in 0..soft.l.len() { l.push(if mask[i] == 1 { -soft.l[i] } else { soft.l[i] }) }
         let bits = picture.conv.decode(l)
+        defer bits.zeroize()
         let .Some(key) = picture.hidden.key_of(bits) else { continue }
         let coded = picture.conv.encode(bits)
-        let ys: Vec<f32> = Vec.with_capacity(l.len())
-        for i in 0..l.len() { ys.push(if coded[i] == 1 { l[i] } else { -l[i] }) }
-        let mean = sum_of(ys) / ys.len().to_f32()
-        let sd = deviation(ys, mean)
+        defer coded.zeroize()
+        // Each soft value on its bit's side.
+        for i in 0..l.len() { if coded[i] != 1 { l[i] = -l[i] } }
+        let mean = sum_of(l) / l.len().to_f32()
+        let sd = deviation(l, mean)
         return .Some(Reading { key, snr: mean / std.f32.max(sd, 1e-9), cell_px: cp })
     }
     .None

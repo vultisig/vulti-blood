@@ -89,8 +89,9 @@ pub fn embed(rgba: [u8], w: u64, h: u64, key: [u8; 16], p: picture.hidden.Params
     embed_scrambled(rgba, w, h, key, p, s, 0)
 }
 
-/// `embed` with the coded bits under scramble `scramble` (below
-/// `picture.hidden.SCRAMBLES`).
+/// `embed` with the coded bits under scramble `scramble`. Empty, never a
+/// picture without its key, when `rgba` is not a whole `w x h` picture or
+/// `scramble` is not below `picture.hidden.SCRAMBLES`.
 pub fn embed_scrambled(
     rgba: [u8],
     w: u64,
@@ -100,8 +101,12 @@ pub fn embed_scrambled(
     s: Strength,
     scramble: u64,
 ) -> Vec<u8> needs { picture.Work } {
+    if !picture.hidden.is_whole(rgba, w, h) || scramble >= picture.hidden.SCRAMBLES { return Vec.new() }
     let layout = picture.hidden.Layout.new(p.cells)
-    let tile = layout.tile(picture.hidden.coded_of(key, scramble), p.pilot)
+    let coded = picture.hidden.coded_of(key, scramble)
+    defer coded.zeroize()
+    let tile = layout.tile(coded, p.pilot)
+    defer picture.hidden.wipe(mut tile)
     let y = picture.image.Gray.from_rgba(rgba, w, h)
     let base: Option<picture.image.Gray> = if s.contrast > 0.0 { .Some(y.blur(24.0)) } else { .None }
     let mottle: Option<picture.image.Gray> = if s.mottle > 0.0 {
@@ -134,7 +139,8 @@ pub fn embed_scrambled(
 
 /// The weakest boost step whose picture reads after every damage with at
 /// least `margin` soft-bit SNR. The picture, the step, and the worst SNR
-/// seen; `.None` if even the strongest fails. The damages are the caller's,
+/// seen; `.None` if even the strongest fails, or for a shape no key could be
+/// read from, shrunk to 800 px. The damages are the caller's,
 /// as for `picture.hidden.hide_with`.
 pub fn embed_checked_with(
     rgba: [u8],
@@ -146,19 +152,20 @@ pub fn embed_checked_with(
     damages: u64,
     damage: (u64, picture.image.Gray) -> picture.image.Gray,
 ) -> Option<(Vec<u8>, u64, f32)> needs { picture.Work } {
+    if std.num.min(w, h) < 64 || !picture.hidden.is_whole(rgba, w, h) || !picture.hidden.can_show(w, h, p.cells)
+        || !picture.hidden.shows(picture.hidden.short_at(w, h, picture.hidden.SHRUNK), p.cells) { return .None }
     for step in 0..BOOST.len() {
         let out = embed(rgba, w, h, key, p, BOOST[step])
         let g = picture.image.Gray.from_rgba(out, w, h)
+        defer picture.hidden.wipe(mut g.px)
         let worst = std.f32.INFINITY
         for i in 0..damages {
-            let snr: f32 = if picture.read.read_gray(damage(i, g), p) is .Some(r) {
-                if std.slice.eq(r.key, key) { r.snr } else { 0.0 }
-            } else {
-                0.0
-            }
-            worst = std.f32.min(worst, snr)
+            let d = damage(i, g)
+            defer picture.hidden.wipe(mut d.px)
+            worst = std.f32.min(worst, picture.read.snr_of(picture.read.read_gray(d, p), key))
         }
         if worst >= margin { return .Some((move out, step, worst)) }
+        out.zeroize()
     }
     .None
 }

@@ -592,8 +592,7 @@ pub fn vector_cases() -> Vec<Named> {
     let zero = f32s(&[0.0, 0.0]);
     bad(&mut v, "fold", Case::new("fold", vec![img.clone(), at.clone(), far, zero.clone(), vec![]], vec![32]));
     bad(&mut v, "fold", Case::new("fold", vec![img.clone(), at.clone(), ok.clone(), zero.clone(), vec![1]], vec![32]));
-    // a homography whose horizon is a cell's row: the Rust panics or reads
-    // past it
+    // a homography whose horizon is a cell's row
     let mut h = vec![1.0, 0.0, 0.0, 0.0, 1.0, 1.0, -1.0, 0.0];
     h.extend([0.0, 0.0, 1.0, 0.0, 0.0, 1.0]);
     let h: Vec<u8> = h.iter().flat_map(|x: &f64| x.to_bits().to_le_bytes()).collect();
@@ -610,6 +609,91 @@ pub fn vector_cases() -> Vec<Named> {
     bad(&mut v, "hide", Case::new("hide", vec![px.clone(), k[1..].to_vec()], vec![40, 30]));
     bad(&mut v, "hide", Case::new("hide", vec![px[4..].to_vec(), k.clone()], vec![40, 30]));
     bad(&mut v, "checked", Case::new("embed_checked", vec![px.clone(), k.clone(), params(&SMALL)], vec![40, 30, 0]));
-    bad(&mut v, "hide-thin", Case::new("hide", vec![vec![9; 4 * 16 * 600], k], vec![16, 600]));
+    bad(&mut v, "hide-thin", Case::new("hide", vec![vec![9; 4 * 16 * 600], k.clone()], vec![16, 600]));
+    hardened(&mut v, &k);
     v
+}
+
+/// What the hardening is about (blood/picture_key/HARDENING.md).
+fn hardened(v: &mut Vec<Named>, k: &[u8]) {
+    let mut add = |i: String, c: Case| v.push((format!("hardened/{i}"), c));
+    // Shapes at the edge of what is looked at, and far past it.
+    for (w, h) in [(102, 102), (103, 103), (2048, 102), (2048, 103), (4096, 204), (4096, 207), (4096, 16), (16, 16384)] {
+        for (w, h) in if w == h { vec![(w, h)] } else { vec![(w, h), (h, w)] } {
+            let px = vec![128; 4 * w * h];
+            add(format!("find-{w}x{h}"), Case::new("find", vec![px.clone()], vec![w as u64, h as u64]));
+            if w.min(h) < 100 {
+                add(format!("hide-{w}x{h}"), Case::new("hide", vec![px, k.to_vec()], vec![w as u64, h as u64]));
+            }
+        }
+    }
+    // A picture that is not all there.
+    let (w, h) = (900usize, 800usize);
+    let src = picture(Kind::Photo, w, h, 21);
+    let px = hidden::embed_scrambled(&src, w, h, &key(21), &DEFAULT, &BOOST[4], 0);
+    for (name, part) in [("whole", &px[..]), ("row-short", &px[..4 * w * (h - 1)]), ("byte-short", &px[..px.len() - 1]), ("empty", &[])] {
+        add(format!("find-{name}"), Case::new("find", vec![part.to_vec()], vec![w as u64, h as u64]));
+        if name != "whole" {
+            add(format!("hide-{name}"), Case::new("hide", vec![part.to_vec(), k.to_vec()], vec![w as u64, h as u64]));
+        }
+    }
+    // A perfect pilot over no key, down to cells that spend the budget.
+    for cell in [1.25f32, 2.5, 10.0] {
+        add(format!("made-slow-{cell}"), read_case(&undecodable(2048, 2048, cell), &DEFAULT));
+    }
+    // A key's picture on a page of text.
+    let (w, h) = (2048usize, 1536usize);
+    let g = Gray::from_rgba(&hidden::embed_scrambled(&gallery::gallery(1, w, h), w, h, &key(31), &DEFAULT, &BOOST[2], 0), w, h);
+    let page = on_a_page(&g);
+    add("page".into(), read_case(&page, &DEFAULT));
+    // Lattices that are no tile's, and one that would take a budget to try.
+    let img = image(&Gray::new(300, 260, 0.5));
+    for (i, l) in [[1e6, 0.0, 0.0, 1.0], [300.5, 0.0, 0.0, 100.0], [0.0; 4], [299.0, 0.0, 298.0, 4.0]].iter().enumerate() {
+        add(format!("orient-{i}"), Case::new("orient", vec![img.clone(), f32s(l)], vec![32]));
+    }
+    // Maps with next to no area, or none.
+    for (i, a) in [[0.0, 0.0, 1e-30, 0.0, 0.0, 1e-30], [5.0, 5.0, 0.0, 0.0, 0.0, 0.0], [5.0, 5.0, 1.0, 1.0, 1.0, 1.0], [-1e6, 1e6, 1e-20, 0.0, 0.0, 1.0]].iter().enumerate() {
+        add(format!("range-{i}"), Case::new("range", vec![f32s(a)], vec![2048, 1536, 2]));
+    }
+}
+
+/// A mark whose pilot is perfect and whose data is no key.
+pub fn undecodable(w: usize, h: usize, cell: f32) -> Gray {
+    let mut r = Rng::new(8);
+    let coded: Vec<u8> = (0..crate::picture::hidden::probe::CODED).map(|_| r.below(2) as u8).collect();
+    let n = 32usize;
+    let t = crate::picture::hidden::probe::tile(n, &coded, 0.3);
+    let mut g = Gray::new(w, h, 0.0);
+    for y in 0..h {
+        for x in 0..w {
+            let (u, v) = (x as f32 / cell, y as f32 / cell);
+            let (i, j, fu, fv) = (u as usize % n, v as usize % n, u.fract(), v.fract());
+            let at = |i: usize, j: usize| t[(j % n) * n + i % n];
+            let a = at(i, j) * (1.0 - fu) + at(i + 1, j) * fu;
+            let b = at(i, j + 1) * (1.0 - fu) + at(i + 1, j + 1) * fu;
+            g.px[y * w + x] = 0.5 + 0.1 * (a * (1.0 - fv) + b * fv);
+        }
+    }
+    g
+}
+
+/// `g` at three fifths of its size on a page of its size, lines of text
+/// (near enough) around it.
+fn on_a_page(g: &Gray) -> Gray {
+    let q = g.resize(g.w * 3 / 5, g.h * 3 / 5);
+    let mut page = Gray::new(g.w, g.h, 0.85);
+    for y in 0..g.h {
+        for x in 0..g.w {
+            if (y / 14) % 2 == 0 && (x * 7919 + y / 14 * 104_729) % 97 < 30 {
+                page.px[y * g.w + x] = 0.2;
+            }
+        }
+    }
+    let (a, b) = ((g.w - q.w) / 3, (g.h - q.h) / 2);
+    for y in 0..q.h {
+        for x in 0..q.w {
+            page.px[(y + b) * g.w + x + a] = q.get(x, y);
+        }
+    }
+    page
 }

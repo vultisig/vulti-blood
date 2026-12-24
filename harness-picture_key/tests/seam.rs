@@ -1,11 +1,9 @@
 //! The seam's own rules on both sides, that Blood's answers do not depend
-//! on the caller's threads, and what the header's (*) stand for.
+//! on the caller's threads, and that a thin picture is no trouble.
 
-use std::panic::{catch_unwind, AssertUnwindSafe};
 use vb_kit::{VB_NONE, VB_TOO_SMALL};
 use vb_picture_key::api::{Blood, Case, Direct, Fns, Seam, OPS};
 use vb_picture_key::gen::{self, Kind, SMALL};
-use vb_picture_key::ops::too_thin;
 use vb_picture_key::picture::hidden::{self, image::Gray};
 
 fn cases() -> Vec<Case> {
@@ -124,25 +122,25 @@ fn blood_reads_what_blood_hides() {
     }
 }
 
-/// (*) of `read`: these sizes, and only these, make the Rust panic.
+/// Shapes that used to panic the Rust, or keep it for minutes: both sides
+/// say "nothing", at once. (`size_ok` keeps the longest from the seam; the
+/// reference's own tests have those.)
 #[test]
-fn the_reference_panics_on_a_thin_picture() {
-    let hook = std::panic::take_hook();
-    std::panic::set_hook(Box::new(|_| {}));
-    let panics = |w: usize, h: usize| {
-        catch_unwind(AssertUnwindSafe(|| drop(hidden::read_gray(&Gray::new(w, h, 0.5), &SMALL)))).is_err()
-    };
-    let sizes = [
-        (1, 1), (1, 1024), (1, 1025), (1025, 1), (1, 2048), (2, 2048), (1, 4000), (2, 2730), (2, 2731), (2, 2800),
-        (3, 4096), (3, 4097), (16, 16384), (16, 21845), (16, 21846), (21846, 16), (16, 40000),
-    ];
-    let wrong: Vec<_> = sizes.iter().filter(|(w, h)| panics(*w, *h) != too_thin(*w as u64, *h as u64)).collect();
-    // `find`, which the app calls, checks only that both sides are 16.
-    let (w, h) = (16, 21846);
-    let found = catch_unwind(|| hidden::find(&vec![128; 4 * w * h], w, h).is_some());
-    let hid = catch_unwind(|| hidden::hide(&vec![128; 4 * w * h], w, h, &gen::key(1)).is_some());
-    std::panic::set_hook(hook);
-    assert!(wrong.is_empty(), "{wrong:?}");
-    assert!(found.is_err(), "find on 16 x 21846");
-    assert!(hid.is_err(), "hide on 16 x 21846");
+fn thin_pictures_are_answered_at_once() {
+    let blood = Blood::load_or_skip();
+    let t = std::time::Instant::now();
+    for (w, h) in [(1, 1), (1, 1025), (1025, 1), (2, 2730), (2, 2731), (3, 4097), (16, 16384), (16384, 16), (4096, 16)] {
+        let (px, size) = (vec![128u8; 4 * w * h], vec![w as u64, h as u64]);
+        let k = gen::key(1).to_vec();
+        for c in [
+            Case::new("find", vec![px.clone()], size.clone()),
+            Case::new("read", vec![px.clone(), gen::params(&SMALL)], size.clone()),
+            Case::new("hide", vec![px, k], size),
+        ] {
+            let out = Direct.run(&c);
+            assert_eq!(out.bytes(), Some(&[0u8; 4][..]), "{} {w} x {h}", c.name());
+            assert!(blood.as_ref().is_none_or(|b| b.run(&c) == out && b.lib.take_trap().is_none()));
+        }
+    }
+    assert!(t.elapsed().as_secs() < 5, "{:?}", t.elapsed());
 }

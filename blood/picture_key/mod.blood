@@ -46,6 +46,8 @@ fn check(key: [u8; 16]) -> [u8; 4] {
     [d[0], d[1], d[2], d[3]]
 }
 
+/// The key's bits and its check's, a byte each: the key itself, the
+/// caller's to wipe.
 pub fn message_bits(key: [u8; 16]) -> Vec<u8> {
     let out: Vec<u8> = Vec.with_capacity(MSG_BITS)
     for b in key { for i in 0..8u8 { out.push((b >> (7 - i)) & 1) } }
@@ -53,8 +55,12 @@ pub fn message_bits(key: [u8; 16]) -> Vec<u8> {
     out
 }
 
-/// The key in decoded message bits, if the check holds.
+/// The key in decoded message bits, if the check holds. The check finds
+/// decoding errors and is no proof: anyone can make a picture with any key
+/// in it, and a rare picture without one passes by chance. The caller has
+/// the vault confirm the key (docs/SPEC.md 6.18) before it means anything.
 pub fn key_of(bits: [u8]) -> Option<[u8; 16]> {
+    if bits.len() != MSG_BITS { return .None }
     let bytes: [u8; 20] = [0; 20]
     for i in 0..KEY + CHECK {
         for b in bits[8 * i..8 * i + 8] { bytes[i] = (bytes[i] << 1) | b }
@@ -63,6 +69,12 @@ pub fn key_of(bits: [u8]) -> Option<[u8; 16]> {
     let _ = std.slice.copy_bytes(mut key, bytes[..KEY])
     if std.slice.eq(bytes[KEY..], check(key)) { .Some(key) } else { .None }
 }
+
+/// Zeros in place of `xs`, which show a key. Never inline, so that the
+/// compiler cannot see that nothing reads them again and leave it out
+/// (std wipes bytes only; the harness looks for what is left in memory).
+@inline(never)
+pub fn wipe(mut xs: [f32]) { for x in mut xs { x = 0.0 } }
 
 /// The generator seeded with the first 8 bytes of a hash.
 fn rng_of(seed: [u8; 32]) -> picture.Rng {
@@ -96,7 +108,8 @@ pub fn Layout.new(n: u64) -> Layout {
     Layout { n, sign: move sign, bit: move bit, pilot: move pilot }
 }
 
-/// The tile's cell values for `coded`, unit power.
+/// The tile's cell values for `coded`, unit power. They are the key: the
+/// caller wipes them.
 pub fn Layout.tile(l: Layout, coded: [u8], pilot: f32) -> Vec<f32> {
     let a = (1.0 - pilot).sqrt()
     let p = pilot.sqrt()
@@ -126,8 +139,11 @@ pub fn scramble_mask(s: u64) -> Vec<u8> {
     out
 }
 
+/// The caller's to wipe.
 pub fn coded_of(key: [u8; 16], scramble: u64) -> Vec<u8> {
-    let coded = picture.conv.encode(message_bits(key))
+    let bits = message_bits(key)
+    defer bits.zeroize()
+    let coded = picture.conv.encode(bits)
     let mask = scramble_mask(scramble)
     for i in 0..coded.len() { coded[i] = coded[i] ^ mask[i] }
     coded
@@ -143,7 +159,58 @@ pub const MARGIN: f32 = 2.0
 /// The first boost step `hide` retries with the other scrambles.
 const STRONG: u64 = 5
 
-/// A picture with a key hidden in it, `width x height` RGBA.
+/// The most pixels a picture to read or to hide a key in may have, 2^26
+/// (8192 x 8192): what the smallest device can hold, so that every device
+/// takes the same pictures. The apps shrink a picture to 4096 on its long
+/// side first.
+pub const MAX_PIXELS: u64 = 1 << 26
+
+/// Whether a picture whose short side is `short` as read can show a tile of
+/// `cells` repeating: `picture.read.autocorrelation` looks for repeats from
+/// 1.2 tiles (at least 12 px) to 0.45 of the short side apart, and wants
+/// 1.2 between the two. For the default tile, 103 px.
+pub fn shows(short: u64, cells: u64) -> bool {
+    0.45 * short.to_f32() >= std.f32.max(1.2 * cells.to_f32(), 12.0) * 1.2
+}
+
+/// The size `picture.attack.suite` shrinks a picture to: the smallest a
+/// hidden key must survive.
+pub const SHRUNK: u64 = 800
+
+/// The short side of a `w x h` picture scaled to `side` on its long one.
+pub fn short_at(w: u64, h: u64, side: u64) -> u64 {
+    scaled(std.num.min(w, h), side.to_f32() / std.num.max(w, h).to_f32())
+}
+
+/// Whether a `w x h` picture is one [`find`] looks in: at least 103 px on
+/// its short side as read (at most [`SIDE`] on the long one, so no longer
+/// than about 20 times its height), at most [`MAX_PIXELS`]. No key can be
+/// read from any other, and saying so takes no time.
+pub fn can_read(w: u64, h: u64) -> bool { can_show(w, h, DEFAULT.cells) }
+
+/// [`can_read`] for a tile of `cells`.
+pub fn can_show(w: u64, h: u64, cells: u64) -> bool {
+    fits(w, h) && shows(std.num.min(w, h), cells)
+        && (std.num.max(w, h) <= SIDE || shows(short_at(w, h, SIDE), cells))
+}
+
+/// Whether a `w x h` picture is one [`hide`] tries: from 16 x 16 (it is
+/// scaled up) to [`MAX_PIXELS`], and no longer than about 7.7 times its
+/// height, past which the picture shrunk to 800 px cannot be read.
+pub fn can_hold(w: u64, h: u64) -> bool {
+    fits(w, h) && std.num.min(w, h) >= 16
+        && shows(scaled(short_at(w, h, SIDE), SHRUNK.to_f32() / SIDE.to_f32()), DEFAULT.cells)
+}
+
+fn fits(w: u64, h: u64) -> bool { picture.image.fits(w, h) && w * h <= MAX_PIXELS }
+
+/// Whether `rgba` is the whole of a `w x h` picture: four bytes for every
+/// pixel, no fewer and no more.
+pub fn is_whole(rgba: [u8], w: u64, h: u64) -> bool { fits(w, h) && rgba.len() == w * h * 4 }
+
+/// A picture with a key hidden in it, `width x height` RGBA. The picture
+/// is the key: the caller wipes `rgba`, and every copy it makes, when the
+/// user has it.
 pub struct Hidden {
     rgba: Vec<u8>
     width: u64
@@ -182,8 +249,8 @@ pub fn to_side(rgba: [u8], w: u64, h: u64) -> (Vec<u8>, u64, u64) needs { pictur
 /// early. If none does, the strong steps again with each other scramble
 /// (`SCRAMBLES`): a key's tile can clash with a picture (about 1 key in 25
 /// for some gallery pictures) where another tile doesn't. `.None`: nothing
-/// survives (a dark picture of fine repeating lines, say); offer the
-/// gallery.
+/// survives (a dark picture of fine repeating lines, say), or its shape is
+/// not one a key fits in ([`can_hold`]); offer the gallery.
 ///
 /// The damages are the caller's: `damage(i, picture)` for `i` below
 /// `damages`, tried from the last to the first. [`hide`] gives `suite()`.
@@ -196,21 +263,24 @@ pub fn hide_with(
     damages: u64,
     damage: (u64, picture.image.Gray) -> picture.image.Gray,
 ) -> Option<Hidden> needs { picture.Work } {
-    if w < 16 || h < 16 || rgba.len() != w * h * 4 { return .None }
+    if !can_hold(w, h) || !is_whole(rgba, w, h) { return .None }
     let (src, sw, sh) = to_side(rgba, w, h)
     let p = DEFAULT
     for scramble in 0..SCRAMBLES {
         for step in (if scramble == 0 { 2 } else { STRONG })..picture.embed.BOOST.len() {
             let out = picture.embed.embed_scrambled(src, sw, sh, key, p, picture.embed.BOOST[step], scramble)
             let g = picture.image.Gray.from_rgba(out, sw, sh)
+            defer wipe(mut g.px)
             let ok = true
             for n in 0..damages {
                 // the prints first
-                let r = picture.read.read_gray(damage(damages - 1 - n, g), p)
-                ok = if r is .Some(r) { std.slice.eq(r.key, key) && r.snr >= MARGIN } else { false }
+                let d = damage(damages - 1 - n, g)
+                defer wipe(mut d.px)
+                ok = picture.read.snr_of(picture.read.read_gray(d, p), key) >= MARGIN
                 if !ok { break }
             }
             if ok { return .Some(Hidden { rgba: move out, width: sw, height: sh, step }) }
+            out.zeroize()
         }
     }
     .None
@@ -222,9 +292,15 @@ pub fn hide(rgba: [u8], w: u64, h: u64, key: [u8; 16]) -> Option<Hidden> needs {
     hide_with(rgba, w, h, key, suite.len()) { n, g => suite[n].1.apply(g) }
 }
 
-/// The key hidden in `rgba` (`w x h`), if any.
+/// The key hidden in `rgba` (`w x h`), if any: a candidate, which only the
+/// vault's sealed share can confirm ([`key_of`]). `.None` at once for a
+/// shape no key can be read from ([`can_read`]). The caller wipes the key
+/// and `rgba`; what this makes of either is wiped (but for the working
+/// copies inside the blur and the transforms, and the stack).
 pub fn find(rgba: [u8], w: u64, h: u64) -> Option<[u8; 16]> needs { picture.Work } {
-    if rgba.len() != w * h * 4 || w < 16 || h < 16 { return .None }
+    if !can_read(w, h) || !is_whole(rgba, w, h) { return .None }
     let .Some(r) = picture.read.read(rgba, w, h, DEFAULT) else { return .None }
-    .Some(r.key)
+    let key = r.key
+    picture.read.Reading.wipe(move r)
+    .Some(key)
 }

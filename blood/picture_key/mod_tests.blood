@@ -38,8 +38,12 @@ fn photo(w: u64, h: u64, seed: u64) -> Vec<u8> {
 
 const SMALL: Params = Params { cells: 32, cell_px: 4.0, pilot: 0.3 }
 
-fn reads(r: Option<picture.read.Reading>, k: [u8; 16]) -> bool {
-    if r is .Some(x) { std.slice.eq(x.key, k) } else { false }
+fn reads(move r: Option<picture.read.Reading>, k: [u8; 16]) -> bool { picture.read.snr_of(move r, k) > 0.0 }
+
+fn nothing(move r: Option<picture.read.Reading>) -> bool {
+    let .Some(x) = r else { return true }
+    picture.read.Reading.wipe(move x)
+    false
 }
 
 test "the message holds the key and its check" {
@@ -98,7 +102,7 @@ test "every scramble reads back" {
 
 test "a plain photo reads nothing, and the wrong sizes are refused" {
     provide { std.tasks.PoolTasks, picture.Libm } {
-        assert picture.read.read(photo(400, 400, 6), 400, 400, SMALL).is_none()
+        assert nothing(picture.read.read(photo(400, 400, 6), 400, 400, SMALL))
         assert find(photo(300, 200, 6), 300, 200).is_none()
         assert find(photo(300, 200, 6), 300, 201).is_none()
         assert find(photo(15, 200, 6), 15, 200).is_none()
@@ -108,26 +112,32 @@ test "a plain photo reads nothing, and the wrong sizes are refused" {
 
 test "hide tries each strength, then the strong ones with each scramble" {
     provide { std.tasks.PoolTasks, picture.Libm } {
-        // Too thin to read at all: every try is made, one damage each.
+        // Every damage leaves nothing to read: every try is made, one
+        // damage each.
         let tries: u64 = 0
         let last: u64 = 0
-        let none = hide_with(photo(256, 16, 1), 256, 16, made_up(1), 3) { i, g =>
+        let none = hide_with(photo(124, 16, 1), 124, 16, made_up(1), 3) { i, _ =>
             last = last + i
             tries = tries + 1
-            g.clone()
+            picture.image.Gray.new(20, 20, 0.5)
         }
         assert none.is_none()
         assert tries == 6 + 3 * 3
         assert last == 2 * tries // the last damage first
+    }
+}
+
+test "a later try gives its step and its scramble" {
+    provide { std.tasks.PoolTasks, picture.Libm } {
         // The eighth try is step 6 with scramble 1.
-        tries = 0
+        let tries: u64 = 0
         let k = made_up(9)
-        let out = hide_with(photo(512, 400, 2), 512, 400, k, 1) { _, g =>
+        let out = hide_with(photo(512, 200, 2), 512, 200, k, 1) { _, g =>
             tries = tries + 1
             if tries < 8 { picture.image.Gray.new(20, 20, 0.5) } else { g.clone() }
         }
         let .Some(x) = out else { assert false; return }
-        assert x.step == 6 && x.width == 2048 && x.height == 1600 && tries == 8
+        assert x.step == 6 && x.width == 2048 && x.height == 800 && tries == 8
         assert if find(x.rgba, x.width, x.height) is .Some(f) { std.slice.eq(f, k) } else { false }
     }
 }
@@ -142,5 +152,32 @@ test "embed_checked stops at the first step that keeps the margin" {
         }
         let .Some((_, step, worst)) = r else { assert false; return }
         assert step == 2 && calls == 6 && worst >= 1.0
+    }
+}
+
+test "shapes no key fits in are refused before any work" {
+    provide { std.tasks.PoolTasks, picture.Libm } {
+        assert can_read(103, 103) && !can_read(102, 102) && can_read(2048, 103) && !can_read(4096, 204)
+        assert can_hold(16, 16) && can_hold(2048, 264) && !can_hold(2048, 262) && !can_hold(4096, 16)
+        assert can_read(8192, 8192) && !can_read(8193, 8192) && !can_hold(8193, 8192)
+        for (w, h) in [(0u64, 0u64), (16, 21846), (21846, 16), (4096, 16), (1 << 32, 1 << 32), (1 << 62, 4)] {
+            let px: Vec<u8> = std.Vec.filled(if w < 1 << 20 { 4 * w * h } else { 0 }, 128)
+            assert find(px, w, h).is_none()
+            assert nothing(picture.read.read(px, w, h, DEFAULT))
+            assert hide_with(px, w, h, made_up(1), 1, { _, g => g.clone() }).is_none()
+        }
+    }
+}
+
+test "only the whole of a picture is used" {
+    provide { std.tasks.PoolTasks, picture.Libm } {
+        let k = made_up(21)
+        let px = photo(300, 200, 3)
+        assert picture.embed.embed(px[..px.len() - 4], 300, 200, k, SMALL, picture.embed.BOOST[1]).len() == 0
+        assert picture.embed.embed_scrambled(px, 300, 200, k, SMALL, picture.embed.BOOST[1], SCRAMBLES).len() == 0
+        assert picture.embed.embed([], 1 << 32, 1 << 32, k, SMALL, picture.embed.BOOST[1]).len() == 0
+        let g = picture.image.Gray.from_rgba(px, 300, 200)
+        g.px.truncate(300 * 199)
+        assert nothing(picture.read.read_gray(g, SMALL))
     }
 }

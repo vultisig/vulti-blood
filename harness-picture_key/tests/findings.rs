@@ -3,39 +3,19 @@
 //! `cargo test --release -p vb-picture_key --test findings -- --ignored --nocapture`
 
 use std::time::Instant;
-use vb_kit::Rng;
 use vb_picture_key::api::{Blood, Case, Direct, Seam};
 use vb_picture_key::gen;
-use vb_picture_key::picture::hidden::{self, image::Gray, probe, DEFAULT};
-
-/// A tile of `coded` drawn at `cell` pixels a cell all over a grey picture.
-fn drawn(w: usize, h: usize, cell: f32, coded: &[u8]) -> Gray {
-    let n = 32usize;
-    let t = probe::tile(n, coded, 0.3);
-    let mut g = Gray::new(w, h, 0.0);
-    for y in 0..h {
-        for x in 0..w {
-            let (u, v) = (x as f32 / cell, y as f32 / cell);
-            let (i, j, fu, fv) = (u as usize % n, v as usize % n, u.fract(), v.fract());
-            let at = |i: usize, j: usize| t[(j % n) * n + i % n];
-            let a = at(i, j) * (1.0 - fu) + at(i + 1, j) * fu;
-            let b = at(i, j + 1) * (1.0 - fu) + at(i + 1, j + 1) * fu;
-            g.px[y * w + x] = 0.5 + 0.1 * (a * (1.0 - fv) + b * fv);
-        }
-    }
-    g
-}
+use vb_picture_key::picture::hidden::{self, DEFAULT};
 
 /// A mark whose pilot is perfect and whose data is no key: every lattice,
-/// way and map is tried to the end. How long one such picture takes.
+/// way and map was tried to the end (15.2 s at 1.25 px a cell). Now until the
+/// budget is spent.
 #[test]
 #[ignore]
-fn a_mark_that_never_decodes_takes_long() {
-    let mut r = Rng::new(8);
-    let coded: Vec<u8> = (0..probe::CODED).map(|_| r.below(2) as u8).collect();
+fn a_mark_that_never_decodes_is_given_up_on() {
     let blood = Blood::load_or_skip();
     for cell in [1.25f32, 1.6, 2.5, 5.0, 10.0] {
-        let g = drawn(2048, 2048, cell, &coded);
+        let g = gen::undecodable(2048, 2048, cell);
         let c = Case::new("read_gray", vec![gen::image(&g), gen::params(&DEFAULT)], vec![]);
         let t = Instant::now();
         let a = Direct.run(&c);
@@ -48,15 +28,12 @@ fn a_mark_that_never_decodes_takes_long() {
     }
 }
 
-/// `find` multiplies the caller's sizes unchecked: 2^31 x 2^33 x 4 is 0 in
-/// 64 bits, the length of an empty slice.
+/// 2^31 x 2^33 x 4 is 0 in 64 bits, the length of an empty slice: it used to
+/// pass for a picture.
 #[test]
 fn an_empty_picture_of_a_huge_size() {
-    let hook = std::panic::take_hook();
-    std::panic::set_hook(Box::new(|_| {}));
-    let r = std::panic::catch_unwind(|| hidden::find(&[], 1 << 31, 1 << 33).is_some());
-    std::panic::set_hook(hook);
-    println!("find(&[], 2^31, 2^33): {}", if r.is_err() { "panics" } else { "returns" });
+    assert!(hidden::find(&[], 1 << 31, 1 << 33).is_none());
+    assert!(hidden::hide(&[], 1 << 31, 1 << 33, &gen::key(1)).is_none());
 }
 
 /// The key a decoded message gives rests on 32 bits of check: a random

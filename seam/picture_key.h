@@ -30,8 +30,8 @@
  * An f32 scalar is its bits in the low half of a uint64_t, the high half 0.
  *
  * Limits, on both sides (outside them the call is VB_NONE): the sizes of
- * seam/picture.h. Where the Rust panics the seam says VB_NONE first, on
- * both sides; those are marked (*).
+ * seam/picture.h. A wrong length is an answer of find and hide ("nothing");
+ * of read, embed and the others it is VB_NONE.
  */
 #ifndef VB_PICTURE_KEY_H
 #define VB_PICTURE_KEY_H
@@ -44,7 +44,7 @@
 
 /* ---- The module's public functions. ---- */
 
-/* embed_scrambled (embed is scramble 0). `rgba`: 4*w*h bytes (*); `key`: 16
+/* embed_scrambled (embed is scramble 0). `rgba`: 4*w*h bytes; `key`: 16
  * bytes; `params`: PARAMS; `strength`: f32 floor, gain, ceil, contrast,
  * mottle, each finite and at most 4 in size; `scramble` 0 to 3. Writes
  * 4*w*h bytes of RGBA. */
@@ -54,9 +54,9 @@ int32_t vb_picture_key_embed(const uint8_t *rgba, size_t rgba_len, uint64_t w,
                              const uint8_t *strength, size_t strength_len,
                              uint64_t scramble, uint8_t *out, size_t out_cap);
 
-/* read. Writes u32 1 and a READING, or u32 0. (*) a picture that is under 2
- * wide or high, or becomes so when its long side is brought to 2048, while
- * the long side is over 1024 (the resize panics). */
+/* read. Writes u32 1 and a READING, or u32 0: also for a shape
+ * no tile of `cells` can be read from (for 32, under 103 on the short side
+ * when the long one is brought to 2048), at once. */
 int32_t vb_picture_key_read(const uint8_t *rgba, size_t rgba_len, uint64_t w,
                             uint64_t h, const uint8_t *params,
                             size_t params_len, uint8_t *out, size_t out_cap);
@@ -66,17 +66,14 @@ int32_t vb_picture_key_read_gray(const uint8_t *img, size_t img_len,
                                  const uint8_t *params, size_t params_len,
                                  uint8_t *out, size_t out_cap);
 
-/* find. Any rgba_len. Writes u32 1 and the 16 bytes of key, or u32 0. (*) as
+/* find. Any rgba_len. Writes u32 1 and the 16 bytes of key, or u32 0. As
  * read. */
 int32_t vb_picture_key_find(const uint8_t *rgba, size_t rgba_len, uint64_t w,
                             uint64_t h, uint8_t *out, size_t out_cap);
 
-/* `hide` is not here: it calls attack.rs's damages, which are not part of
- * this module. Its parts are: to_side, embed, read_gray. */
-
 /* ---- Format helpers. ---- */
 
-/* to_side: `rgba` (4*w*h bytes, w and h at least 2 (*)) with its long side
+/* to_side: `rgba` (4*w*h bytes, w and h at least 2) with its long side
  * brought to 2048. Writes u32 w, u32 h, and the RGBA. */
 int32_t vb_picture_key_to_side(const uint8_t *rgba, size_t rgba_len,
                                uint64_t w, uint64_t h, uint8_t *out,
@@ -114,14 +111,15 @@ int32_t vb_picture_key_constants(uint8_t *out, size_t out_cap);
 int32_t vb_picture_key_autocorr(const uint8_t *img, size_t img_len,
                                 uint64_t cells, uint8_t *out, size_t out_cap);
 
-/* lattices. Writes u32 count and the LATTICEs, in the order tried. (*) as
- * read. */
+/* lattices. Writes u32 count and the LATTICEs, in the order found. */
 int32_t vb_picture_key_lattices(const uint8_t *img, size_t img_len,
                                 uint64_t cells, uint8_t *out, size_t out_cap);
 
-/* The ways round a tile may lie, best first (in try_lattice). The lattice's
- * cell must be 1 to 64 pixels. Writes f32 cell size, u32 count, and for each
- * f32 z, u.x, u.y, v.x, v.y, d.x, d.y. */
+/* orientations: the ways round a tile may lie that are tried, at most 3, best
+ * first. The lattice must be one cell_of takes: a cell of 1 to 64 pixels, no
+ * edge longer than the picture; VB_NONE also when folding it is more work than
+ * WORK_LIMIT. Writes f32 cell size, u32 count, and for each f32 z, u.x, u.y,
+ * v.x, v.y, d.x, d.y. */
 int32_t vb_picture_key_orient(const uint8_t *img, size_t img_len,
                               uint64_t cells, const uint8_t *lattice,
                               size_t lattice_len, uint8_t *out,
@@ -158,8 +156,7 @@ int32_t vb_picture_key_decode(const uint8_t *img, size_t img_len,
 /* fold_at. `map`: an AFFINE (as in grow) or a HOMOG (finite, su not 0);
  * `range`: i64 u0, u1, v0, v1, at most 2^20 cells, each at most 2^20 in size;
  * `off`: f32 x, y, at most 64 in size; `weights`: empty, or WEIGHTS (step,
- * cols, rows at least 1). Writes cells*cells f32. (*) a cell that lands at
- * 2^63 or beyond. */
+ * cols, rows at least 1). Writes cells*cells f32. */
 int32_t vb_picture_key_fold(const uint8_t *img, size_t img_len, uint64_t cells,
                             const uint8_t *map, size_t map_len,
                             const uint8_t *range, size_t range_len,
@@ -188,8 +185,8 @@ int32_t vb_picture_key_homog(const uint8_t *points, size_t points_len,
                              uint64_t tol, const uint8_t *probes,
                              size_t probes_len, uint8_t *out, size_t out_cap);
 
-/* range_of. `affine`: finite, at most 1e6 in size, a cell of at least 1e-6
- * square pixels; pad at most 16. Writes i64 u0, u1, v0, v1. */
+/* range_of. `affine`: finite, at most 1e6 in size; pad at most 16. A
+ * map with no area gives the ends of an i64. Writes i64 u0, u1, v0, v1. */
 int32_t vb_picture_key_range(const uint8_t *affine, size_t affine_len,
                              uint64_t w, uint64_t h, uint64_t pad,
                              uint8_t *out, size_t out_cap);
@@ -206,11 +203,10 @@ int32_t vb_picture_key_range(const uint8_t *affine, size_t affine_len,
 int32_t vb_picture_key_math(uint64_t f, const uint8_t *xs, size_t xs_len,
                             uint8_t *out, size_t out_cap);
 
-/* hide, with every damage of attack.rs's suite: seconds. `rgba`: 4*w*h
- * bytes. Writes u32 1, u32 step, u32 width, u32 height and the RGBA at that
- * size (long side 2048), or u32 0 when nothing survives or a side is under
- * 16. No result when the short side at that size is under 64: a limit of
- * this seam, because the Rust panics on the thinnest. */
+/* hide, with every damage of attack.rs's suite: seconds. Any
+ * rgba_len. Writes u32 1, u32 step, u32 width, u32 height and the RGBA at that
+ * size (long side 2048), or u32 0 when nothing survives, the shape is
+ * not one can_hold takes, or rgba is not 4*w*h bytes. */
 int32_t vb_picture_key_hide(const uint8_t *rgba, size_t rgba_len, uint64_t w,
                             uint64_t h, const uint8_t *key, size_t key_len,
                             uint8_t *out, size_t out_cap);

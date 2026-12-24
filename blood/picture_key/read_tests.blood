@@ -46,3 +46,24 @@ test "locate finds the pilot where it was put" {
         assert locate(zero, l.pilot, 32, .None).is_none()
     }
 }
+
+test "a map with no area has a range that stops, and no lattice of it is tried" {
+    let y = picture.image.Gray.new(256, 256, 0.5)
+    let nan = std.f32.NAN
+    for a in [V { x: 1e-30, y: 0.0 }, V { x: 0.0, y: 0.0 }, V { x: nan, y: 1.0 }, V { x: std.f32.INFINITY, y: 1.0 }] {
+        for b in [V { x: 1e-30, y: 0.0 }, V { x: 0.0, y: 1e-30 }, V { x: 1.0, y: 1.0 }] {
+            let r = range_of(V { x: 1024.0, y: 768.0 }, a, b, 2048, 1536, 2)
+            assert r.u0 <= r.u1 || (r.u0 > 1 << 40 && r.u1 < -(1i64 << 40))
+            assert cell_of(Lattice { a, b }, y, 32).is_none()
+        }
+    }
+    assert cell_of(Lattice { a: V { x: 1e6, y: 0.0 }, b: V { x: 0.0, y: 1.0 } }, y, 32).is_none()
+    assert cell_of(Lattice { a: V { x: 100.0, y: 0.0 }, b: V { x: 0.0, y: 100.0 } }, y, 32).is_some()
+}
+
+test "a budget is spent once" {
+    let left: u64 = 10
+    take(mut left, 7)?
+    assert if (try take(mut left, 4)) is .Err(_) { true } else { false }
+    assert left == 3
+}

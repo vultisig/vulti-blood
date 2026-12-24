@@ -93,13 +93,6 @@ fn scaled(x: u64, f: f32) -> u64 {
     ((x as f32 * f).round() as u64).max(1)
 }
 
-/// Whether a resize inside `read` would meet a side under 2, where the
-/// Rust panics (tests/seam.rs shows it does).
-pub fn too_thin(w: u64, h: u64) -> bool {
-    let (long, short) = (w.max(h), w.min(h));
-    (long > 1024 && short < 2) || (long > 2048 && scaled(short, 2048.0 / long as f32) < 2)
-}
-
 fn put_reading(f: &mut Frame, r: &Reading) {
     f.raw(&r.key).f32(r.snr).f32(r.cell_px);
 }
@@ -163,19 +156,18 @@ pub fn embed(rgba: &[u8], w: u64, h: u64, k: &[u8], p: &[u8], strength: &[u8], s
 
 pub fn read(rgba: &[u8], w: u64, h: u64, p: &[u8], out: &mut [u8]) -> i32 {
     let p = some!(params(p));
-    none_if!(!size_ok(w, h) || w * h == 0 || rgba.len() as u64 != 4 * w * h || too_thin(w, h));
+    none_if!(!size_ok(w, h) || rgba.len() as u64 != 4 * w * h);
     give(reading_of(hidden::read(rgba, w as usize, h as usize, &p)), out)
 }
 
 pub fn read_gray(img: &[u8], p: &[u8], out: &mut [u8]) -> i32 {
     let p = some!(params(p));
     let g = some!(image(img, MAX_SIDE));
-    none_if!(too_thin(g.w as u64, g.h as u64));
     give(reading_of(hidden::read_gray(&g, &p)), out)
 }
 
 pub fn find(rgba: &[u8], w: u64, h: u64, out: &mut [u8]) -> i32 {
-    none_if!(!size_ok(w, h) || too_thin(w, h));
+    none_if!(!size_ok(w, h));
     give(found_key(hidden::find(rgba, w as usize, h as usize)), out)
 }
 
@@ -260,7 +252,7 @@ pub fn autocorr(img: &[u8], cells: u64, out: &mut [u8]) -> i32 {
 
 pub fn lattices(img: &[u8], cells: u64, out: &mut [u8]) -> i32 {
     let g = some!(image(img, 2048));
-    none_if!(!cells_ok(cells) || too_thin(g.w as u64, g.h as u64));
+    none_if!(!cells_ok(cells));
     let ls = reading::all_lattices(&g, cells as usize);
     let mut f = Frame::new();
     f.u32(ls.len() as u32);
@@ -272,9 +264,7 @@ pub fn orient(img: &[u8], cells: u64, lattice: &[u8], out: &mut [u8]) -> i32 {
     let g = some!(image(img, 2048));
     none_if!(!cells_ok(cells) || lattice.len() != 16 || !all_within(lattice, 1e6));
     let l = floats(lattice);
-    let cp = (l[0] * l[3] - l[1] * l[2]).abs().sqrt() / cells as f32;
-    none_if!(!(1.0..=64.0).contains(&cp));
-    let (cp, ways) = reading::orient(&g, cells as usize, [l[0], l[1], l[2], l[3]]).expect("a cell of 1 pixel");
+    let (cp, ways) = some!(reading::orient(&g, cells as usize, [l[0], l[1], l[2], l[3]]));
     let mut f = Frame::new();
     f.f32(cp).u32(ways.len() as u32);
     for (z, u, v, d) in ways {
@@ -408,12 +398,6 @@ pub fn fold(img: &[u8], cells: u64, map: &[u8], range: &[u8], off: &[u8], weight
     let w = trust(weights);
     none_if!(w.is_none() && !weights.is_empty());
     let d = [f32_at(off, 0), f32_at(off, 4)];
-    for v in r[2]..=r[3] {
-        for u in r[0]..=r[1] {
-            let p = m.at(u as f32 + d[0], v as f32 + d[1]);
-            none_if!(p[0] >= 9223372036854775808.0 || p[1] >= 9223372036854775808.0);
-        }
-    }
     fits!(out, 4 * cells * cells);
     let mut f = Frame::new();
     put_all(&mut f, &reading::folded(&g, &m, r, cells as usize, d, w));
@@ -474,8 +458,6 @@ pub fn homog(points: &[u8], tol: u64, probes: &[u8], out: &mut [u8]) -> i32 {
 pub fn range(a: &[u8], w: u64, h: u64, pad: u64, out: &mut [u8]) -> i32 {
     none_if!(a.len() != 24 || !all_within(a, 1e6) || !size_ok(w, h) || pad > 16);
     let a: [f32; 6] = floats(a).try_into().unwrap();
-    let det = (a[2] * a[5] - a[3] * a[4]).abs();
-    none_if!(det.is_nan() || det < 1e-6);
     let mut f = Frame::new();
     for x in reading::range(a, w as usize, h as usize, pad as i64) {
         f.u64(x as u64);
@@ -525,11 +507,10 @@ pub fn math(f: u64, xs: &[u8], out: &mut [u8]) -> i32 {
 
 pub fn hide(rgba: &[u8], w: u64, h: u64, k: &[u8], out: &mut [u8]) -> i32 {
     let k = some!(key(k));
-    none_if!(!size_ok(w, h) || rgba.len() as u64 != 4 * w * h);
-    if w >= 16 && h >= 16 {
+    none_if!(!size_ok(w, h));
+    if hidden::can_hold(w as usize, h as usize) {
         let f = SIDE as f32 / w.max(h) as f32;
         let (sw, sh) = (scaled(w, f), scaled(h, f));
-        none_if!(sw.min(sh) < 64);
         fits!(out, 16 + 4 * sw * sh);
     }
     let mut f = Frame::new();

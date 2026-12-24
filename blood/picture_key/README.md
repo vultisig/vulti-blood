@@ -12,17 +12,17 @@ on another by path only through a `workspace.blood` in a folder above both,
 which this repo does not have. When there is one, delete `base/` and add the
 dependency; the merge can check nothing changed with `git hash-object`:
 
-| File | Git blob (as in commit 54983ae) |
+| File | Git blob (as in commit 39642ca) |
 |---|---|
-| `base/rng.blood` | `c3e962a8b9653f32455ddc475a093519826ea7b9` |
+| `base/rng.blood` | `a9c5b2f2364499cfd3b37b79e1e8f7aacfd70841` |
 | `base/libm.blood` | `ba3eda76e8cf93fa504e2e4e1d1e98d4cb985567` |
-| `base/image.blood` | `938ecaebb2925efd1a1af88bcb9a025d3f7e9bc2` |
-| `base/fft.blood` | `be684d8879f6003a615a5b60c21d390ec88f42fe` |
-| `base/conv.blood` | `9d067683bb73be4e60d73451b4ca7d0445359678` |
-| `base/par.blood` | `8d8ac20118e57c33c9cb0b46d5010d9a08ac5058` |
+| `base/image.blood` | `0be1042903d6a678ba010fd94b6482a95c4a77cb` |
+| `base/fft.blood` | `40912278279432afc07a69aad4ba7deccc1dd554` |
+| `base/conv.blood` | `2bef65b581ae5a17ce7af85da1c4cb0450f22529` |
+| `base/par.blood` | `40965931cb87016019b88e156b86d94bc502963b` |
 
-They are the version before the base was hardened (39642ca), because the pin
-this is compared with (336499a) is too.
+They are the hardened base (`blood/picture/HARDENING.md`), as is the Rust
+this is compared with (1b34077a, on bcfd1b8d).
 
 ## gallery/
 
@@ -44,23 +44,33 @@ of `blood/picture/README.md`.
   damages from its caller (`hide_with`, `embed_checked_with`), so that a test
   can count its tries, and the function of the Rust, which gives it
   `picture.attack.suite()`.
-- **Three functions of read.rs are cut in two**, so that the seam can show
+- **Two functions of read.rs are cut in two**, so that the seam can show
   what passes between the halves: `find_lattice` (`autocorrelation`,
-  `peaks_of`), `try_lattice` (`orientations`), `decode` (`soft_bits`).
+  `peaks_of`), `decode` (`soft_bits`).
+- **The budget** is what is left of it, passed `mut`, and a step that would
+  overspend fails with `Spent`; the Rust has a struct and an outer `None`.
 - **`V` is a struct** (`x`, `y`) where the Rust has `[f32; 2]`, and `Map` is
   `Warp` (`Map` is Blood's dictionary). `Homog` and `Warp` are not `Copy`.
 - **Closures kept in a variable** (`at`, `score`, `sub`, `solve`) are
   functions here, and the autocorrelation with its limits is a struct
   (`Lags`): a Blood closure is only ever an argument.
-- **`VULTI_DEBUG`** and what it prints are left out.
+- **`VULTI_DEBUG`**, which the Rust has in its tests only, is left out.
 - **`to_side`** resizes one channel at a time where the Rust holds all four.
 
 ## Secrets
 
-`key`, `message_bits`, `coded_of`, the tile, the soft bits and `Reading` are
-the key or give it away. As in the Rust, the module does not wipe them; the
-seam wipes its own result buffers. `Reading` has no `Copy` and no `Show`
-(so `blood lint` advises `unmarked_copy`).
+`message_bits`, `coded_of`, the tile, the soft bits, the decoded bits and
+`Reading` are the key or give it away, and the module wipes its own.
+`Reading` is a linear struct: whoever is given one must `wipe` it. The
+caller wipes the key it gives `hide`, the key `find` gives it, and both
+pictures. Left behind: copies on stacks, which Blood cannot wipe
+(`harness-picture_key/tests/wipe.rs` counts both), and pixels of a marked
+picture in the base's working planes.
+
+A key that `find` gives is what the picture says, checked for errors with an
+unkeyed 32-bit check that anyone can make pass. It proves nothing until the
+vault's sealed share opens with it (docs/SPEC.md in Vulti). `HARDENING.md`
+has the rules for sizes and the work budget.
 
 ## The Rust it is compared with
 

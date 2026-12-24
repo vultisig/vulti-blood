@@ -8,10 +8,8 @@ use std::cell::RefCell;
 #[derive(Default)]
 struct Tap {
     lags: bool,
-    ways: bool,
     soft: bool,
     got_lags: Option<Lags>,
-    got_ways: Option<(f32, Vec<Way>)>,
     got_soft: Option<(V, Vec<f32>)>,
 }
 
@@ -24,7 +22,10 @@ pub struct Lags {
 }
 
 /// z, u, v, d.
-pub type Way = (f32, V, V, V);
+pub type Round = (f32, V, V, V);
+
+/// A budget no stage here comes near: `Start` bounds the work.
+const PLENTY: u64 = 1 << 62;
 
 thread_local! {
     static TAP: RefCell<Tap> = RefCell::new(Tap::default());
@@ -42,16 +43,6 @@ pub(super) fn lags(hp: &Gray, rmin: f32, rmax: f32, tau: f32, peaks: &[(f32, V)]
             });
         }
         t.lags
-    })
-}
-
-pub(super) fn ways(cp: f32, cands: &[Way]) -> bool {
-    TAP.with(|t| {
-        let mut t = t.borrow_mut();
-        if t.ways {
-            t.got_ways = Some((cp, cands.to_vec()));
-        }
-        t.ways
     })
 }
 
@@ -86,14 +77,13 @@ pub fn all_lattices(y: &Gray, n: usize) -> Vec<[f32; 4]> {
     lattices(y, n).into_iter().map(flat).collect()
 }
 
-pub fn orient(y: &Gray, n: usize, l: [f32; 4]) -> Option<(f32, Vec<Way>)> {
+/// `None`: no lattice of the tile's, or more work than one read may do.
+pub fn orient(y: &Gray, n: usize, l: [f32; 4]) -> Option<(f32, Vec<Round>)> {
     let lat = Lattice { a: [l[0], l[1]], b: [l[2], l[3]] };
-    tapped(|t| t.ways = true, || drop(try_lattice(y, &Layout::new(n), lat))).got_ways
-}
-
-/// `try_lattice`'s whitened image for a cell of `cp` pixels.
-pub fn residue(y: &Gray, cp: f32) -> Gray {
-    y.whiten(1.5 * cp, if cp >= 2.0 { 0.2 * cp } else { 0.0 })
+    let cp = cell_of(&lat, y, n).filter(|cp| *cp <= 64.0)?;
+    let res = super::residue(y, cp, &mut Budget(PLENTY))?;
+    let ways = orientations(&res, &Layout::new(n), &lat, &mut Budget(WORK_LIMIT))?;
+    Some((cp, ways.iter().map(|w| (w.z, w.u, w.v, w.d)).collect()))
 }
 
 /// o, u, v.
@@ -134,7 +124,7 @@ fn homog_of(x: [f64; 14]) -> Homog {
 
 /// Where a stage starts: the image as read, the cell, and the affine map.
 pub struct Start {
-    res: Gray,
+    res: Marked,
     layout: Layout,
     map: Map,
     r: Range,
@@ -144,7 +134,7 @@ pub struct Start {
 impl Start {
     pub fn new(y: &Gray, n: usize, at: [f32; 6], cp: f32) -> Start {
         Start {
-            res: residue(y, cp),
+            res: super::residue(y, cp, &mut Budget(PLENTY)).expect("plenty"),
             layout: Layout::new(n),
             map: affine(at),
             r: of(range(at, y.w, y.h, 2)),
@@ -153,7 +143,7 @@ impl Start {
     }
 
     fn grown(&self, t: i64) -> Option<(Map, Weights)> {
-        grow(&self.res, &self.map, self.r, &self.layout, self.cp, t)
+        grow(&self.res, &self.map, self.r, &self.layout, self.cp, t, &mut Budget(PLENTY)).expect("plenty")
     }
 
     pub fn grow(&self, t: i64) -> Option<([f64; 14], Trust)> {
@@ -174,14 +164,14 @@ impl Start {
     /// `None`: no map. The offset and the soft bits.
     pub fn soft(&self, t: i64, weighted: bool) -> Option<(V, Vec<f32>)> {
         let (m, w) = self.map(t, weighted)?;
-        let run = || drop(decode(&self.res, &m, self.r, &self.layout, self.cp, w.as_ref()));
+        let run = || drop(decode(&self.res, &m, self.r, &self.layout, self.cp, w.as_ref(), &mut Budget(PLENTY)));
         tapped(|t| t.soft = true, run).got_soft
     }
 
     /// `None`: no map. `Some(None)`: no key there.
     pub fn decode(&self, t: i64, weighted: bool) -> Option<Option<Reading>> {
         let (m, w) = self.map(t, weighted)?;
-        Some(decode(&self.res, &m, self.r, &self.layout, self.cp, w.as_ref()))
+        decode(&self.res, &m, self.r, &self.layout, self.cp, w.as_ref(), &mut Budget(PLENTY))
     }
 }
 
@@ -206,7 +196,7 @@ impl Warp {
 
 pub fn folded(res: &Gray, m: &Warp, r: [i64; 4], n: usize, off: V, w: Option<Trust>) -> Vec<f32> {
     let w = w.map(|(k, w)| Weights { u0: k[0], v0: k[1], step: k[2], cols: k[3], rows: k[4], w });
-    fold_at(res, &m.map(), of(r), n, off, w.as_ref())
+    fold_at(res, &m.map(), of(r), n, off, w.as_ref()).to_vec()
 }
 
 pub fn located(f: &[f32], pilot: &[f32], n: usize, window: Option<i64>) -> Option<(V, f32)> {
@@ -214,7 +204,7 @@ pub fn located(f: &[f32], pilot: &[f32], n: usize, window: Option<i64>) -> Optio
 }
 
 pub fn equalized(f: &[f32], pilot: &[f32], n: usize) -> Vec<f32> {
-    equalize(f, pilot, n)
+    equalize(f, pilot, n).to_vec()
 }
 
 /// `Homog::fit`, and the map at each probe.
