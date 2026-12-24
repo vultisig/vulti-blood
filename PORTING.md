@@ -167,3 +167,53 @@ Never: commit, push, install, edit Vulti, edit another module's files.
   merged into shared packages later.
 - **`Entry` and other vault types** cross the seam in the JSON form
   Vulti itself stores them in (their serde form), parsed with `Doc`.
+
+## Hardening: issues are fixed, not carried over
+
+The owner's rule (2026-12-24): no issue found during a port is accepted.
+The port is the occasion to raise the standard. This replaces every
+"report it, do not fix it" above, for a module whose faithful port is
+already done and committed (parity first, then hardening: never both at
+once).
+
+How, so the comparison stays strict:
+
+1. **Fix the reference first.** In your own worktree and branch of
+   Vulti: `git -C /Users/dev/Dev/Vulti/vulti-new worktree add -b
+   harden-<module> /Users/dev/Dev/Vulti/worktrees/harden-<module>
+   336499a3f89d4d6bc3a84789e0e01a0dee2b19cf`. Edit only the files of your
+   module there (and its tests, and the spec or app doc sentence the fix
+   makes untrue). Each fix has a test that fails before it. Run the
+   crate's tests. Commit on your branch in the repo's message style (one
+   plain sentence per commit saying what changed for the user), one
+   commit per issue, ending with
+   `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`. Never
+   push, never touch another worktree or branch, never bare `git stash`.
+2. **Mirror it in Blood**, re-pin your harness crate to your branch's
+   last commit, regenerate the vectors, add the cases that show each
+   fix, and get back to zero mismatches and zero traps.
+3. **Write `blood/<module>/HARDENING.md`**: a table of every issue:
+   what was wrong, an input that showed it, the rule chosen, the commit,
+   the test, and compatibility.
+
+Compatibility is part of every fix. Vulti is released and vaults exist:
+
+- Nothing already stored may become unreadable or change meaning. Be
+  strict on the way in (typing, scanning, importing, saving) and
+  tolerant when reading what is stored, repairing it where that is safe.
+- Devices on the old version still sync with fixed ones: a fixed device
+  must not write anything an old device mis-reads, and both must still
+  reach the same merged state. If a fix cannot meet that, make it
+  apply only where it can, and write down exactly what remains and what
+  protocol or format change would finish it (for the owner to decide).
+- Secrets: wipe what the module allocates (Rust: `zeroize`, already a
+  dependency; Blood: `std.text.zeroize`, `std.Vec.zeroize`,
+  `std.crypto.Secret`), never derive or implement a printing trait that
+  shows a secret (replace `Debug` with a redacting one), and say what
+  the caller must wipe.
+- An issue in a file another module owns is theirs: tell the
+  coordinator in your report, do not edit it.
+
+"Looks wrong" is not enough to change behaviour users rely on: read the
+spec and the app docs, state the intended behaviour, then fix toward it.
+If the documentation is what is wrong, fix the documentation.
