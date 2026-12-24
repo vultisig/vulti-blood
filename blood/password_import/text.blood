@@ -1,0 +1,180 @@
+// Kotlin's text functions where std's differ, as the JVM the desktop app
+// ships runs them (Java 17). DIFFERENCES.md says what Swift's do instead.
+namespace password_import.text
+
+/// `Char.isWhitespace`: Unicode's white space without U+0085 (next line),
+/// and with the separators U+001C to U+001F.
+fn is_whitespace(c: std.text.Char) -> bool {
+    (std.text.is_whitespace(c) && c != 0x85) || (c >= 0x1c && c <= 0x1f)
+}
+
+/// `trim()`.
+pub fn trim(s: str) -> view str {
+    let from: u64 = 0
+    while from < s.len() {
+        let d = std.text.decode_char(s, from)
+        if !is_whitespace(d.c) { break }
+        from += d.len
+    }
+    let to = s.len()
+    while to > from {
+        let at = s.floor_char_boundary(to - 1)
+        if !is_whitespace(std.text.decode_char(s, at).c) { break }
+        to = at
+    }
+    s[from..to]
+}
+
+/// `trim('\r', '\n')`.
+pub fn trim_line_ends(s: str) -> view str {
+    let from: u64 = 0
+    while from < s.len() && is_line_end(s.byte(from)) { from += 1 }
+    let to = s.len()
+    while to > from && is_line_end(s.byte(to - 1)) { to -= 1 }
+    s[from..to]
+}
+
+fn is_line_end(b: u8) -> bool { b == '\r' || b == '\n' }
+
+/// `lines()`, each trimmed, without the empty ones.
+pub fn trimmed_lines(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let at: u64 = 0
+    while at < s.len() {
+        let end = at
+        while end < s.len() && !is_line_end(s.byte(end)) { end += 1 }
+        let line = trim(s[at..end])
+        if !line.is_empty() { out.push(line.to_owned()) }
+        at = end + 1
+    }
+    out
+}
+
+/// The zeros of the ten decimal digits of each script in the first plane
+/// (`Char.isDigit`; a digit past it is two chars, neither a digit).
+const ZEROS: [u32; 37] = [
+    0x30, 0x660, 0x6f0, 0x7c0, 0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66,
+    0xde6, 0xe50, 0xed0, 0xf20, 0x1040, 0x1090, 0x17e0, 0x1810, 0x1946, 0x19d0, 0x1a80, 0x1a90,
+    0x1b50, 0x1bb0, 0x1c40, 0x1c50, 0xa620, 0xa8d0, 0xa900, 0xa9d0, 0xa9f0, 0xaa50, 0xabf0, 0xff10,
+]
+
+fn is_digit(c: u32) -> bool {
+    if c < 128 { return c >= '0' && c <= '9' }
+    for z in ZEROS {
+        if c >= z && c < z + 10 { return true }
+    }
+    false
+}
+
+/// `all { it.isDigit() }`.
+pub fn all_digits(s: str) -> bool {
+    for c in s.chars() {
+        if !is_digit(c) { return false }
+    }
+    true
+}
+
+/// `equals(other, ignoreCase = true)` for an ASCII `other`.
+pub fn eq_ignore_case(s: str, other: str) -> bool {
+    let at: u64 = 0
+    for c in s.chars() {
+        if at == other.len() { return false }
+        let o: std.text.Char = std.text.decode_char(other, at).c
+        let a = std.text.upper_char(c)
+        let b = std.text.upper_char(o)
+        if a != b && std.text.lower_char(a) != std.text.lower_char(b) { return false }
+        at += 1
+    }
+    at == other.len()
+}
+
+/// `lowercase()`: std's, with the two mappings that are not one character
+/// to one: `İ` keeps its dot as a combining mark, and the last cased letter
+/// of a word is `ς` where it is a `Σ` and not the only one.
+pub fn lowercase(s: str) -> str {
+    if !s.contains("İ") && !s.contains("Σ") { return std.text.lower(s) }
+    let out = std.text.with_capacity(s.len() + 8)
+    let at: u64 = 0
+    while at < s.len() {
+        let end = word_end(s, at)
+        let last = s.len()
+        let cased: u64 = 0
+        let i = at
+        while i < end {
+            let d = std.text.decode_char(s, i)
+            if is_cased(d.c) {
+                last = i
+                cased += 1
+            }
+            i += d.len
+        }
+        while at < end {
+            let d = std.text.decode_char(s, at)
+            if d.c == 0x130 {
+                out.push("i\u{307}")
+            } else if d.c == 0x3a3 {
+                out.push(if at == last && cased > 1 { "ς" } else { "σ" })
+            } else {
+                out.push_char(std.text.lower_char(d.c))
+            }
+            at += d.len
+        }
+    }
+    out
+}
+
+/// Whether `c` is a letter with a case: one that changes, or one of Latin's
+/// and Greek's small letters without a capital of one character (`ß`, `ΐ`).
+/// The phonetic alphabet's and the mathematical letters are not known here.
+fn is_cased(c: std.text.Char) -> bool {
+    std.text.lower_char(c) != c || std.text.upper_char(c) != c
+        || c == 0xdf || c == 0x138 || c == 0x149 || c == 0x1f0 || c == 0x390 || c == 0x3b0
+        || (c >= 0x1e96 && c <= 0x1e9d)
+        || (c >= 0x1f50 && c <= 0x1ffc && std.text.is_alphabetic(c))
+}
+
+@derive(Copy, Eq) enum Part { Letter, Digit, Mark, Other }
+
+/// Marks, and what else has no word of its own: fractions and raised
+/// digits, characters that do not show.
+fn part_of(c: std.text.Char) -> Part {
+    if is_digit(c) { return .Digit }
+    if (c >= 0x300 && c <= 0x36f)
+        || c == 0xb2 || c == 0xb3 || c == 0xb9 || (c >= 0xbc && c <= 0xbe)
+        || c == 0x180e || (c >= 0x200b && c <= 0x200f) || c == 0xfeff
+    {
+        return .Mark
+    }
+    if std.text.is_alphabetic(c) { .Letter } else { .Other }
+}
+
+/// Where the word at `at` ends, by Java 17's own rules
+/// (`BreakIterator.getWordInstance`, which its lower case asks), as far as
+/// Latin, Greek and Cyrillic text goes: letters and digits in any order, and
+/// one `" ' - . _` or soft hyphen between two letters or one `" ' . ,`
+/// between two digits. Any other character is a word alone.
+fn word_end(s: str, at: u64) -> u64 {
+    let d = std.text.decode_char(s, at)
+    let before = part_of(d.c)
+    let i = at + d.len
+    while i < s.len() {
+        let d = std.text.decode_char(s, i)
+        match part_of(d.c) {
+            .Mark => {},
+            _ if before != .Letter && before != .Digit => return i,
+            .Letter => { before = .Letter },
+            .Digit => { before = .Digit },
+            .Other => {
+                let c = d.c
+                let joins = c == '"' || c == '\'' || c == '.'
+                    || (before == .Letter && (c == '-' || c == '_' || c == 0xad))
+                    || (before == .Digit && c == ',')
+                let next = i + d.len
+                if !joins || next == s.len() { return i }
+                if part_of(std.text.decode_char(s, next).c) != before { return i }
+            },
+        }
+        i += d.len
+    }
+    i
+}

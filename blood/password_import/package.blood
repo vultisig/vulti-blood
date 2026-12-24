@@ -1,0 +1,11 @@
+Package {
+    name: "password_import"
+    version: "0.1.0"
+    // The functions of ../../seam/password_import.h, and nothing else of C.
+    ffi: Ffi { symbols: [
+        "vb_password_import_read",
+        "vb_password_import_ask",
+        "vb_password_import_plan",
+        "vb_password_import_not_in",
+    ] }
+}

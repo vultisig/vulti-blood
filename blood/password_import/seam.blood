@@ -1,0 +1,168 @@
+// The seam (../../seam/password_import.h): the operations as C functions.
+// The glue between the port (password_import.blood) and whatever calls it.
+namespace password_import.seam
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+const OK: u8 = 1
+const NOT_TEXT: u8 = 2
+const NO_COLUMNS: u8 = 3
+const EMPTY: u8 = 4
+const TOO_LARGE: u8 = 5
+
+@export("vb_password_import_read")
+pub fn vb_password_import_read(data: [u8], mut out: [u8]) -> i32 {
+    let r = std.bytes.Bytes.with_capacity(data.len() + 64)
+    try {
+        let rows = password_import.read(data)?
+        r.push_byte(OK)
+        r.push_u32_le(rows.len().to_u32())
+        for row in rows {
+            push(mut r, row.title)
+            push(mut r, row.url)
+            push(mut r, row.username)
+            push(mut r, row.password)
+            push(mut r, row.notes)
+            push(mut r, row.otp)
+        }
+    } catch {
+        password_import.ImportError.NotText => { r.push_byte(NOT_TEXT) },
+        password_import.ImportError.NoColumns => { r.push_byte(NO_COLUMNS) },
+        password_import.ImportError.Empty => { r.push_byte(EMPTY) },
+        password_import.ImportError.TooLarge => { r.push_byte(TOO_LARGE) },
+    }
+    put(r, mut out)
+}
+
+@export("vb_password_import_ask")
+pub fn vb_password_import_ask(rows_in: [u8], mut out: [u8]) -> i32 {
+    let .Some(rows) = import_rows(rows_in) else { return NONE }
+    let r = std.bytes.Bytes.new()
+    r.push_u32_le(rows.len().to_u32())
+    for row in rows {
+        let a = password_import.ask(row)
+        push(mut r, a.host)
+        r.push_u32_le(a.codes.len().to_u32())
+        for line in a.codes {
+            r.push_byte(if password_import.is_otpauth(line) { 1 } else { 0 })
+            push(mut r, line)
+        }
+    }
+    put(r, mut out)
+}
+
+@export("vb_password_import_plan")
+pub fn vb_password_import_plan(rows_in: [u8], answers_in: [u8], existing_in: [u8], mut out: [u8]) -> i32 {
+    let .Some(rows) = import_rows(rows_in) else { return NONE }
+    let .Some(answers) = answers_for(rows, answers_in) else { return NONE }
+    let .Some(existing) = logins(existing_in) else { return NONE }
+    let p = password_import.plan(rows, answers, existing)
+    let r = std.bytes.Bytes.new()
+    r.push_byte(if p.entries.is_empty() && p.duplicates + p.repeated == 0 { EMPTY } else { OK })
+    r.push_u32_le(p.duplicates)
+    r.push_u32_le(p.unusable)
+    r.push_u32_le(p.repeated)
+    r.push_u32_le(p.entries.len().to_u32())
+    for e in p.entries {
+        r.push_u32_le(e.row.to_u32())
+        push(mut r, e.host)
+        push(mut r, e.username)
+        push(mut r, e.password)
+        push(mut r, e.notes)
+        r.push_byte(if e.quick { 1 } else { 0 })
+        r.push_u32_le(if e.code is .Some(i) { i.to_u32() } else { 4294967295 })
+        push(mut r, e.page)
+    }
+    put(r, mut out)
+}
+
+@export("vb_password_import_not_in")
+pub fn vb_password_import_not_in(existing_in: [u8], entries_in: [u8], mut out: [u8]) -> i32 {
+    let .Some(existing) = logins(existing_in) else { return NONE }
+    let .Some(entries) = logins(entries_in) else { return NONE }
+    let kept = password_import.not_in(existing, entries)
+    let r = std.bytes.Bytes.new()
+    r.push_u32_le(kept.len().to_u32())
+    for i in kept { r.push_u32_le(i.to_u32()) }
+    put(r, mut out)
+}
+
+fn import_rows(b: [u8]) -> Option<Vec<password_import.ImportRow>> {
+    let r = std.bytes.Reader.new(b)
+    let n = r.u32_le()?
+    let out: Vec<password_import.ImportRow> = []
+    for _ in 0..n {
+        out.push(password_import.ImportRow {
+            title: text(mut r)?,
+            url: text(mut r)?,
+            username: text(mut r)?,
+            password: text(mut r)?,
+            notes: text(mut r)?,
+            otp: text(mut r)?,
+        })
+    }
+    if r.remaining() != 0 { return .None }
+    .Some(out)
+}
+
+/// The core's answers, `.None` unless there is one for all that was asked.
+fn answers_for(rows: Vec<password_import.ImportRow>, b: [u8]) -> Option<Vec<password_import.Answer>> {
+    let r = std.bytes.Reader.new(b)
+    if r.u32_le()?.to_u64() != rows.len() { return .None }
+    let out: Vec<password_import.Answer> = Vec.with_capacity(rows.len())
+    for row in rows {
+        let root = maybe(mut r)?
+        let n = r.u32_le()?.to_u64()
+        if n != password_import.ask(row).codes.len() { return .None }
+        let secrets: Vec<Option<str>> = []
+        for _ in 0..n { secrets.push(maybe(mut r)?) }
+        out.push(password_import.Answer { root, secrets })
+    }
+    if r.remaining() != 0 { return .None }
+    .Some(out)
+}
+
+fn logins(b: [u8]) -> Option<Vec<password_import.Login>> {
+    let r = std.bytes.Reader.new(b)
+    let n = r.u32_le()?
+    let out: Vec<password_import.Login> = []
+    for _ in 0..n {
+        out.push(password_import.Login {
+            host: text(mut r)?,
+            root: maybe(mut r)?,
+            username: text(mut r)?,
+            password: text(mut r)?,
+            notes: text(mut r)?,
+            secret: text(mut r)?,
+        })
+    }
+    if r.remaining() != 0 { return .None }
+    .Some(out)
+}
+
+fn text(mut r: std.bytes.Reader) -> Option<str> {
+    let n = r.u32_le()?.to_u64()
+    let b = r.take(n)?
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+/// u8 0, or u8 1 and a text. The outer `.None`: neither.
+fn maybe(mut r: std.bytes.Reader) -> Option<Option<str>> {
+    match r.u8()? {
+        0 => .Some(.None),
+        1 => .Some(.Some(text(mut r)?)),
+        _ => .None,
+    }
+}
+
+fn push(mut r: std.bytes.Bytes, s: str) {
+    r.push_u32_le(s.len().to_u32())
+    r.push_str(s)
+}
+
+/// A result into the caller's buffer: its length, or why not.
+fn put(r: std.bytes.Bytes, mut out: [u8]) -> i32 {
+    // A length the i32 result cannot carry has no buffer large enough.
+    if r.len() > out.len() || r.len() > 2147483647 { return TOO_SMALL }
+    std.slice.copy_bytes(mut out, r.view_of()).to_i32()
+}
