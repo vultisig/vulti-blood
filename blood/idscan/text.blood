@@ -17,15 +17,6 @@ pub fn all_digits(s: [u8]) -> bool {
     true
 }
 
-/// The ASCII digits of `s`.
-pub fn digits_of(s: [u8]) -> str {
-    let out = ""
-    for b in s {
-        if b < 128 && is_digit(b) { out.push_byte(b) }
-    }
-    out
-}
-
 /// `s` appended after `sep`, unless `s` is empty: the parts that are not
 /// empty, joined.
 pub fn push_part(mut out: str, s: str, sep: str) {
@@ -36,7 +27,9 @@ pub fn push_part(mut out: str, s: str, sep: str) {
 
 /// `lines` joined by one space.
 pub fn join(lines: [str]) -> str {
-    let out = ""
+    let len: u64 = 0
+    for l in lines { len = len + l.len() + 1 }
+    let out = std.text.with_capacity(len)
     for i in 0..lines.len() {
         if i > 0 { out.push(" ") }
         out.push(lines[i])
@@ -46,7 +39,7 @@ pub fn join(lines: [str]) -> str {
 
 /// How long the whitespace character at byte `at` is; 0 when there is none
 /// (also inside a character).
-fn space_at(s: str, b: [u8], at: u64) -> u64 {
+pub fn space_at(s: str, b: [u8], at: u64) -> u64 {
     let c = b[at]
     if c < 128 {
         return if c == 32 || (c >= 9 && c <= 13) { 1 } else { 0 }
@@ -74,14 +67,6 @@ pub fn next_word(s: view str, mut at: u64) -> Option<view str> {
     let from = at
     while at < b.len() && space_at(s, b, at) == 0 { at = at + 1 }
     .Some(s[from..at])
-}
-
-/// `split_whitespace`, all of it.
-pub fn words(s: view str) -> Vec<view str> {
-    let out: Vec<view str> = []
-    let at: u64 = 0
-    while next_word(s, mut at) is .Some(w) { out.push(move w) }
-    out
 }
 
 pub fn trim(s: view str) -> view str {
@@ -113,17 +98,6 @@ pub fn parse_u32(s: [u8]) -> Option<u32> {
         i = i + 1
     }
     .Some(n.to_u32())
-}
-
-/// `str::to_uppercase`.
-pub fn upper(s: str) -> str {
-    let out = std.text.with_capacity(s.len())
-    if s.is_ascii() {
-        out.push(std.text.ascii_upper_str(s))
-        return out
-    }
-    for c: u32 in s.chars() { push_upper(mut out, c) }
-    out
 }
 
 /// `char::to_uppercase`, appended.

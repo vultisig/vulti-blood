@@ -13,8 +13,23 @@ pub struct Case {
 }
 
 pub fn mrz<S: AsRef<str>>(lines: &[S]) -> Case {
-    Case { op: "mrz", args: vec![frame_lines(lines)] }
+    mrz_at(lines, NOW)
 }
+pub fn mrz_at<S: AsRef<str>>(lines: &[S], now: u64) -> Case {
+    Case { op: "mrz", args: vec![frame_lines(lines), now.to_le_bytes().to_vec()] }
+}
+/// The time of a zone's case.
+pub fn now_of(c: &Case) -> u64 {
+    u64::from_le_bytes(c.args[1].as_slice().try_into().expect("eight bytes"))
+}
+/// 24 December 2026.
+pub const NOW: u64 = 1_798_070_400;
+/// Times at the edges of the century rule and of the calendar: no clock,
+/// the ends of years (a leap year's too), the last day that counts, any.
+const NOWS: &[u64] = &[
+    0, 1_767_225_599, 1_767_225_600, 1_798_761_599, 1_798_761_600, 1_830_297_600, 1_835_395_199,
+    1_835_395_200, 4_102_444_799, 4_102_444_800, 4_107_542_400, 7_258_118_399, 7_258_118_400, u64::MAX,
+];
 pub fn aamva(text: &str) -> Case {
     Case { op: "aamva", args: vec![text.as_bytes().to_vec()] }
 }
@@ -178,8 +193,13 @@ fn zone_name(r: &mut Rng) -> String {
     n
 }
 
-/// A document's zone lines, right but for the odd check digit.
-fn zone(r: &mut Rng) -> Vec<String> {
+/// What the last check digit of a zone covers, before it.
+fn last_digit(r: &mut Rng, line: &str, covered: &str) -> String {
+    format!("{line}{}", checked(r, covered, 12).pop().unwrap())
+}
+
+/// A document's zone lines, right but for the odd check digit, and its number.
+fn zone(r: &mut Rng) -> (Vec<String>, String) {
     const DOC: &[&str] = &["P<", "PM", "I<", "ID", "AC", "C<", "V<", "VN", "X<", "<P", "1D"];
     const STATE: &[&str] = &["UTO", "D<<", "AUS", "GBR", "USA", "DEU", "<<<", "D<E", "NZL"];
     let doc = if r.chance(9, 10) { r.pick(&DOC[..8]) } else { r.pick(DOC) };
@@ -201,18 +221,31 @@ fn zone(r: &mut Rng) -> Vec<String> {
         } else {
             format!("{head}{}", checked(r, &number, 10))
         };
-        return vec![
-            pad(&first, 30),
-            pad(&format!("{born}{sex}{until}UTO<<<<<<<<<<<6"), 30),
-            pad(&zone_name(r), 30),
-        ];
+        let first = pad(&first, 30);
+        let more = pad(if r.chance(1, 3) { "12A34" } else { "" }, 11);
+        let covered = format!("{}{born}{until}{more}", &first[5..]);
+        let second = last_digit(r, &format!("{born}{sex}{until}UTO{more}"), &covered);
+        return (vec![first, second, pad(&zone_name(r), 30)], number);
     }
     let n = if kind == 0 { 44 } else { 36 };
     let extra = if r.chance(1, 2) { alnum(r, 7) } else { String::new() };
-    vec![
-        pad(&format!("{head}{}", zone_name(r)), n),
-        pad(&format!("{}UTO{born}{sex}{until}{extra}", checked(r, &number, 10)), n),
-    ]
+    let mut digit = checked(r, &number, 10);
+    let mut extra = pad(&extra, n - 29);
+    if n == 44 {
+        let field = pad(&extra, 14);
+        extra = checked(r, &field, 12);
+    } else if r.chance(1, 6) {
+        // A number too long for its field.
+        let len = r.range(0, 7) as usize;
+        let rest = alnum(r, len);
+        let full = checked(r, &format!("{number}{rest}"), 8);
+        digit = format!("{number}<");
+        extra = pad(&full[9..], 7);
+    }
+    let covered = format!("{digit}{born}{until}{extra}");
+    let line = format!("{digit}UTO{born}{sex}{until}{extra}");
+    let second = if doc.starts_with('V') { pad(&line, n) } else { last_digit(r, &line, &covered) };
+    (vec![pad(&format!("{head}{}", zone_name(r)), n), second], number)
 }
 
 const NOISE: &[&str] = &[
@@ -222,7 +255,7 @@ const NOISE: &[&str] = &[
 ];
 
 pub fn random_mrz(r: &mut Rng) -> Case {
-    let mut z = zone(r);
+    let (mut z, number) = zone(r);
     if r.chance(1, 3) {
         // The fillers at the end dropped, or a few characters too many.
         for l in &mut z {
@@ -245,11 +278,16 @@ pub fn random_mrz(r: &mut Rng) -> Case {
         z.reverse();
     }
     let mut lines: Vec<String> = Vec::new();
+    if r.chance(1, 2) {
+        // The number as the page prints it, read right or not.
+        let number = maybe_damage(r, number.trim_end_matches('<').to_owned(), 1, 3);
+        lines.push(format!("{}{number}{}", r.pick(&["", "No. ", "(", "N° "]), r.pick(&["", " F", ")", "."])));
+    }
     for _ in 0..r.below(4) {
         lines.push(r.pick(NOISE).to_string());
     }
     if r.chance(1, 10) {
-        lines.extend(zone(r));
+        lines.extend(zone(r).0);
     }
     for l in z {
         lines.push(l);
@@ -260,7 +298,12 @@ pub fn random_mrz(r: &mut Rng) -> Case {
     for _ in 0..r.below(3) {
         lines.push(r.pick(NOISE).to_string());
     }
-    mrz(&lines)
+    let now = match r.below(4) {
+        0 => *r.pick(NOWS),
+        1 => r.below(8_000_000_000),
+        _ => NOW,
+    };
+    mrz_at(&lines, now)
 }
 
 // -------------------------------------------------------------- barcodes
@@ -474,7 +517,8 @@ pub fn random_cases(seed: u64, n: usize) -> Vec<Case> {
                 _ => random_printed(&mut r),
             };
             if r.chance(1, 40) {
-                let k = r.below(c.args.len() as u64) as usize;
+                // (Not a zone's time: it is a number.)
+                let k = if c.op == "mrz" { 0 } else { r.below(c.args.len() as u64) as usize };
                 r.damage(&mut c.args[k]);
             }
             c
@@ -616,12 +660,12 @@ fn edges() -> Vec<Case> {
     // Input the seam refuses.
     let raw = |op, args: &[&[u8]]| Case { op, args: args.iter().map(|a| a.to_vec()).collect() };
     v.extend([
-        raw("mrz", &[b""]),
-        raw("mrz", &[b"\x01\0\0"]),
-        raw("mrz", &[b"\xff\xff\xff\xff"]),
-        raw("mrz", &[b"\0\0\0\0x"]),
-        raw("mrz", &[b"\x01\0\0\0\x01\0\0\0\xff"]),
-        raw("mrz", &[b"\x01\0\0\0\xff\xff\xff\xffab"]),
+        raw("mrz", &[b"", &NOW.to_le_bytes()]),
+        raw("mrz", &[b"\x01\0\0", &NOW.to_le_bytes()]),
+        raw("mrz", &[b"\xff\xff\xff\xff", &NOW.to_le_bytes()]),
+        raw("mrz", &[b"\0\0\0\0x", &NOW.to_le_bytes()]),
+        raw("mrz", &[b"\x01\0\0\0\x01\0\0\0\xff", &NOW.to_le_bytes()]),
+        raw("mrz", &[b"\x01\0\0\0\xff\xff\xff\xffab", &NOW.to_le_bytes()]),
         raw("aamva", &[b"ANSI DLDAQ1\xc3"]),
         raw("printed", &[b"\0\0\0\0", b""]),
         raw("printed", &[b"", b"\0\0\0\0"]),
@@ -629,14 +673,95 @@ fn edges() -> Vec<Case> {
     v
 }
 
-/// The vectors' inputs: the edges, then random ones to 480.
-///
-/// A two-digit birth year's century depends on the day the reference runs,
-/// so `keep` lets the vectors writer leave out the cases it decides.
-pub fn vector_cases(keep: impl Fn(&Case) -> bool) -> Vec<Case> {
+/// A passport's second line, every check digit right.
+pub fn td3_line(number: &str, born: &str, until: &str, optional: &str) -> String {
+    let with = |f: String| format!("{f}{}", check(&f));
+    let (number, optional) = (with(pad(number, 9)), with(pad(optional, 14)));
+    let (born, until) = (with(born.into()), with(until.into()));
+    let all = check(&format!("{number}{born}{until}{optional}"));
+    format!("{number}UTO{born}F{until}{optional}{all}")
+}
+
+/// The inputs that showed each issue fixed (blood/idscan/HARDENING.md), and
+/// both sides of each edge of the fix.
+fn hardened() -> Vec<Case> {
+    let mut v = Vec::new();
+    let td3 = |l: &str, now| mrz_at(&[TD3[0], l], now);
+    // Letters beyond ASCII after a marker.
+    for s in ["DL00410288DLDCSMUÑOZ\nDAQ1234", "DLDAQÑ12345", "ÑDLÑDLDAQ1234ÑÑ", "\u{1f600}DL\u{1f600}DAQ1"] {
+        v.push(aamva(&format!("ANSI 636014{s}\n")));
+    }
+    // Days that are not in the calendar, and their neighbours.
+    for (y, m, d) in [
+        (2030, 2, 28), (2030, 2, 30), (2027, 2, 29), (2028, 2, 29), (1900, 2, 29), (2000, 2, 29),
+        (2100, 2, 29), (2030, 4, 30), (2030, 4, 31), (2030, 12, 31), (2030, 12, 32), (2030, 0, 1), (2030, 13, 1),
+    ] {
+        v.push(aamva(&format!("ANSI DLDAQ1\nDBA{m:02}{d:02}{y}\nDBB{y}{m:02}{d:02}")));
+        v.push(printed::<_, &str>(&["LICENCE NO 12345".into(), format!("EXPIRY {d:02}/{m:02}/{y}")], &[]));
+        if y >= 2000 {
+            let date = format!("{:02}{m:02}{d:02}", y % 100);
+            v.push(td3(&td3_line("L898902C3", "740812", &date, ""), NOW));
+            v.push(td3(&td3_line("L898902C3", &date, "300228", ""), 4_102_444_800));
+        }
+    }
+    // Each two-digit year, as a birth date and as an expiry.
+    for y in 0..100 {
+        v.push(td3(&td3_line("L898902C3", &format!("{y:02}0615"), &format!("{y:02}1231"), "X"), NOW));
+    }
+    // Today, tomorrow and the ends of the year, on each side of midnight.
+    for (born, until) in [("261224", "761231"), ("261225", "770101"), ("270101", "770102"), ("000229", "991231")] {
+        for now in [NOW - 1, NOW, NOW + 86_399, NOW + 86_400, 1_798_761_599, 1_798_761_600, 0, u64::MAX] {
+            v.push(td3(&td3_line("L898902C3", born, until, ""), now));
+        }
+    }
+    // Each check digit wrong, the last ones too; an empty optional field's as a filler.
+    for l in [
+        "L898902C46UTO7408122F1204159ZE184226B<<<<<10", "L898902C36UTO7408123F1204159ZE184226B<<<<<10",
+        "L898902C36UTO7408122F1204158ZE184226B<<<<<10", "L898902C36UTO7408122F1204159ZE184226B<<<<<20",
+        "L898902C36UTO7408122F1204159ZE184226B<<<<<11", "L898902C36UTO7408122F1204159<<<<<<<<<<<<<<<6",
+        "L898902C36UTO7408122F1204159<<<<<<<<<<<<<<06", "L898902C36UTO7408122F1204159ZE184226B<<<<10",
+        "L898902C36UTO7408122F1204159ZE184226B<<<<<<<10", "L898902C36UTO7408122F1204159ZE184226B<<<<<",
+    ] {
+        v.push(td3(l, NOW));
+    }
+    // A misread number, alone, printed right, and printed as another.
+    for (page, line) in [
+        ("", "L8989O2C36"), ("L898902C3", "L8989O2C36"), ("(L898902C3).", "L8989O2C36"),
+        ("L898902C4", "L8989O2C36"), ("1898902C3", "L898902C36"), ("L8989O2C3", "L898902C36"),
+    ] {
+        v.push(mrz(&[page, TD3[0], &format!("{line}{}", &TD3[1][10..])]));
+    }
+    // A number over nine characters on a TD2 card, and one cut to nine.
+    for (number, more) in [("D23145890", "7349<<<"), ("D23145862", "<<<<<<<"), ("D23145890", "734012<")] {
+        let l = format!("{number}<UTO7408122F1204159{more}");
+        let all = check(&format!("{}{}{}", &l[..10], &l[13..20], &l[21..]));
+        v.push(mrz(&[TD2[0], &format!("{l}{all}")]));
+    }
+    // A marker's letters in a value, one name, a letter across byte 40, too much text.
+    for s in [
+        "DL00410288DLDCSDAVIDDEAN\nDACJO\nDAQ1", "DLDAQX1IDDAB", "DLDAQ1\nDCSHANSIDDOE\nDACJO",
+        "DLDAQ1\nDCSSUKARNO\nDACNONE", "DLDAQ1\nDCSNONE\nDACSUKARNO", "99DL-1+999IDDAQ1",
+    ] {
+        v.push(aamva(&format!("ANSI 636014090102{s}\n")));
+    }
+    v.push(aamva("@\n\u{1e}\rANSI 636014090002DL00310278DLDCSABCÉ\nDAQ1234\n"));
+    for n in [8_191, 8_192, 8_193] {
+        let s = "ANSI DLDAQ1\nDAG";
+        v.push(aamva(&format!("{s}{}", "x".repeat(n - s.len()))));
+    }
+    // An issue date that was read as a birth date.
+    for first in ["ISSUED 01/02/2020", "01/02/2015", "31/01/2015", "03/04/1990"] {
+        v.push(printed::<_, &str>(&["LICENCE", first, "EXPIRY 01/02/2030"], &[]));
+    }
+    v
+}
+
+/// The vectors' inputs: the edges, what the hardening fixed, then random
+/// ones to 720.
+pub fn vector_cases() -> Vec<Case> {
     let mut v: Vec<Case> = edges();
+    v.extend(hardened());
     v.extend(random_cases(0x1D5C_A900, 2_000));
-    v.retain(|c| keep(c));
-    v.truncate(480);
+    v.truncate(720);
     v
 }

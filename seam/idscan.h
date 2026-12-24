@@ -21,15 +21,18 @@
  *   VB_NONE       no item found, or invalid input: LINES that do not frame
  *                 exactly, or text that is not UTF-8
  *   VB_TOO_SMALL  `out_cap` is too small; nothing was written
- *   0             the operation failed: a Blood trap or a Rust panic. The
- *                 Rust slices a barcode's header line at a byte that can be
- *                 inside a character, and panics there; the port traps.
+ *   0             the operation failed: a Blood trap or a Rust panic. No
+ *                 input does this; the tests fail on one.
  *
  * VB_NONE wins over VB_TOO_SMALL. A null pointer with length 0 is an empty
  * input (for LINES that is invalid: an empty list is a count of 0).
  *
- * A two-digit birth year's century comes from the machine's clock on both
- * sides, as in the Rust.
+ * A two-digit year's century comes from `now`, seconds since 1970 (UTC): a
+ * birth date is the latest such day not after it, an expiry the latest such
+ * year at most 50 years ahead. A time before 2026 is taken as 1 January 2026.
+ *
+ * The buffers hold personal data: the caller wipes them. The library wipes
+ * the copies it makes.
  */
 #ifndef VB_IDSCAN_H
 #define VB_IDSCAN_H
@@ -40,8 +43,8 @@
 #define VB_NONE (-1)
 #define VB_TOO_SMALL (-2)
 
-/* idscan::from_mrz_lines. `lines`: LINES. Writes an ITEM. */
-int32_t vb_idscan_mrz(const uint8_t *lines, size_t lines_len,
+/* idscan::from_mrz_lines_at. `lines`: LINES. Writes an ITEM. */
+int32_t vb_idscan_mrz(const uint8_t *lines, size_t lines_len, uint64_t now,
                       uint8_t *out, size_t out_cap);
 
 /* idscan::from_aamva. `text`: the barcode's text, as it is. Writes an ITEM. */

@@ -4,14 +4,18 @@ namespace idscan.text
 test "whitespace past ascii" {
     assert trim("\u{A0}\u{3000} a b\u{85}\u{B}") == "a b"
     assert trim("\u{2003}") == ""
-    let ws = words(" a\u{A0}bé\u{2028}\u{4E2D} ")
-    assert ws.len() == 3
-    assert ws[1] == "bé"
-    assert ws[2] == "\u{4E2D}"
+    let at: u64 = 0
+    let s = " a\u{A0}bé\u{2028}\u{4E2D} "
+    assert next_word(s, mut at) == .Some("a")
+    assert next_word(s, mut at) == .Some("bé")
+    assert next_word(s, mut at) == .Some("\u{4E2D}")
+    assert next_word(s, mut at).is_none()
 }
 
 test "full case mappings" {
-    assert upper("straße ŉ ﬃ ΐ ᾳ é") == "STRASSE ʼN FFI \u{399}\u{308}\u{301} \u{391}\u{399} É"
+    let capitals = ""
+    for c: u32 in "straße ŉ ﬃ ΐ ᾳ é".chars() { push_upper(mut capitals, c) }
+    assert capitals == "STRASSE ʼN FFI \u{399}\u{308}\u{301} \u{391}\u{399} É"
     assert lower("İÉ") == "i̇é"
     // A capital sigma at a word's end, after and before what case ignores.
     assert lower("ΟΔΥΣΣΕΥΣ") == "οδυσσευς"

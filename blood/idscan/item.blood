@@ -7,17 +7,21 @@ namespace idscan.item
 
 pub const IDENTITY: str = "identity"
 
-/// A named text field.
-@derive(Eq, Show) pub struct Field { key: str, value: str }
+/// A named text field. (Nothing here can be printed: it is the holder's.)
+@derive(Eq) pub struct Field { key: str, value: str }
 
 /// What an item entry carries.
-@derive(Eq, Show) pub struct Item {
+@derive(Eq) pub struct Item {
     kind: str
     /// What the user calls it ("Visa", "Passport", "Home"). May be empty.
     title: str
     /// The kind's fields by key, in bytewise order of the keys.
     fields: Vec<Field>
 }
+
+/// Room for every field an ID has: a short value lies in the list itself, so
+/// a list that grew would leave it behind.
+pub fn no_fields() -> Vec<Field> { Vec.with_capacity(8) }
 
 /// Rust's `BTreeMap::insert`: in key order, a key there already gets the
 /// new value.
@@ -31,6 +35,12 @@ pub fn insert(mut fields: Vec<Field>, key: str, move value: str) {
         }
     }
     fields.insert(at, Field { key: key.clone(), value: move value }) ?? ()
+}
+
+/// Wipes what the item says of its holder.
+pub fn Item.zeroize(mut item: Item) {
+    std.text.zeroize(mut item.title)
+    for f in mut item.fields { std.text.zeroize(mut f.value) }
 }
 
 pub fn Item.field(item: Item, key: str) -> view str {

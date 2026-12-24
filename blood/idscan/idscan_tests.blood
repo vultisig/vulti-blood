@@ -17,70 +17,64 @@ fn found(move it: Option<item.Item>) -> item.Item {
     it.unwrap_or(item.Item { kind: "none", title: "", fields: [] })
 }
 
-fn mrz(lines: [str]) -> item.Item needs { std.sys.Clock } { found(from_mrz_lines(lines)) }
+/// 24 December 2026, and 1 January 2027.
+const NOW: u64 = 1798070400
+const NEXT: u64 = 1798761600
+
+fn mrz(lines: [str]) -> item.Item { found(from_mrz_lines_at(lines, NOW)) }
 
 fn printed(lines: [str]) -> item.Item { found(from_printed_text(lines, [])) }
 
 test "a passport zone among other text" {
-    provide { std.sys.Clock.Live } {
-        let id = mrz([
-            "PASSPORT",
-            "Surname / Nom",
-            "ERIKSSON",
-            "P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<",
-            "L898902C36UTO7408122F1204159ZE184226B<<<<<10",
-        ])
-        assert id.kind == item.IDENTITY
-        assert id.field("document") == "Passport"
-        assert id.field("name") == "Anna Maria Eriksson"
-        assert id.field("number") == "L898902C3"
-        assert id.field("issuer") == "UTO"
-        assert id.field("expires") == "2012-04-15"
-        assert id.field("birth") == "1974-08-12"
-        assert id.field("issued") == ""
-    }
+    let id = mrz([
+        "PASSPORT",
+        "Surname / Nom",
+        "ERIKSSON",
+        "P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<",
+        "L898902C36UTO7408122F1204159ZE184226B<<<<<10",
+    ])
+    assert id.kind == item.IDENTITY
+    assert id.field("document") == "Passport"
+    assert id.field("name") == "Anna Maria Eriksson"
+    assert id.field("number") == "L898902C3"
+    assert id.field("issuer") == "UTO"
+    assert id.field("expires") == "2012-04-15"
+    assert id.field("birth") == "1974-08-12"
+    assert id.field("issued") == ""
 }
 
 test "a reader's usual mistakes are mended" {
     // Spaces, a dropped run of fillers, « for <, lower case, an O for a 0 in the expiry.
-    provide { std.sys.Clock.Live } {
-        let id = mrz([
-            "P<UTOERIKSSON<<ANNA<MARIA«<<<<<<<<<<<<<<<",
-            "l898902c36UTO7408122F12O4159ZE184226B<<<<<1 0",
-        ])
-        assert id.field("number") == "L898902C3"
-        assert id.field("expires") == "2012-04-15"
-    }
+    let id = mrz([
+        "P<UTOERIKSSON<<ANNA<MARIA«<<<<<<<<<<<<<<<",
+        "l898902c36UTO7408122F12O4159ZE184226B<<<<<1 0",
+    ])
+    assert id.field("number") == "L898902C3"
+    assert id.field("expires") == "2012-04-15"
 }
 
 test "a wrong check digit gives nothing" {
-    provide { std.sys.Clock.Live } {
-        assert from_mrz_lines([TD3[0], "L898902C46UTO7408122F1204159ZE184226B<<<<<10"]).is_none()
-        assert from_mrz_lines([TD3[0], "L898902C36UTO7408122F1204169ZE184226B<<<<<10"]).is_none()
-        assert from_mrz_lines(["HELLO WORLD", "NOTHING HERE AT ALL TODAY"]).is_none()
-    }
+    assert from_mrz_lines_at([TD3[0], "L898902C46UTO7408122F1204159ZE184226B<<<<<10"], NOW).is_none()
+    assert from_mrz_lines_at([TD3[0], "L898902C36UTO7408122F1204169ZE184226B<<<<<10"], NOW).is_none()
+    assert from_mrz_lines_at(["HELLO WORLD", "NOTHING HERE AT ALL TODAY"], NOW).is_none()
 }
 
 test "an id card zone" {
-    provide { std.sys.Clock.Live } {
-        let id = mrz(TD1)
-        assert id.field("document") == "ID card"
-        assert id.field("name") == "Anna Maria Eriksson"
-        assert id.field("number") == "D23145890"
-        assert id.field("expires") == "2012-04-15"
-        assert id.field("birth") == "1974-08-12"
-    }
+    let id = mrz(TD1)
+    assert id.field("document") == "ID card"
+    assert id.field("name") == "Anna Maria Eriksson"
+    assert id.field("number") == "D23145890"
+    assert id.field("expires") == "2012-04-15"
+    assert id.field("birth") == "1974-08-12"
 }
 
 test "a td2 zone" {
-    provide { std.sys.Clock.Live } {
-        let id = mrz([
-            "I<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<",
-            "D231458907UTO7408122F1204159<<<<<<<6",
-        ])
-        assert id.field("number") == "D23145890"
-        assert id.field("expires") == "2012-04-15"
-    }
+    let id = mrz([
+        "I<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<",
+        "D231458907UTO7408122F1204159<<<<<<<6",
+    ])
+    assert id.field("number") == "D23145890"
+    assert id.field("expires") == "2012-04-15"
 }
 
 test "a us licence barcode" {
@@ -227,12 +221,12 @@ test "text beyond ascii reads without a crash" {
         "Personal No. / N° personnel",
     ]
     assert from_printed_text(lines, lines).is_none()
-    provide { std.sys.Clock.Live } { assert from_mrz_lines(lines).is_none() }
+    assert from_mrz_lines_at(lines, NOW).is_none()
     assert from_aamva("ANSI 636014\nD°AB\n°DAQ1\nDA°").is_none()
 }
 
 test "a scanned id is named" {
-    provide { std.sys.Clock.Live } { assert mrz(TD3).title == "Anna Passport UTO" }
+    assert mrz(TD3).title == "Anna Passport UTO"
     let id = printed([
         "NORTHERN TERRITORY OF AUSTRALIA",
         "DRIVER LICENCE",
@@ -244,4 +238,217 @@ test "a scanned id is named" {
     assert id.title == "Sam Driver's licence NT"
     let medicare = printed(["medicare", "1234 56789 0", "1 SAM SAMPLE", "VALID TO 05/2030"])
     assert medicare.title == "Sam Medicare card AUS"
+}
+
+/// A passport's second line, every check digit right.
+fn td3_line(number: str, born: str, until: str, optional: str) -> str {
+    let out = pad(number, 9)
+    out.push(digit(out))
+    out.push("UTO$born${digit(born)}F$until${digit(until)}${pad(optional, 14)}")
+    out.push(digit(out[28..42]))
+    out.push(digit("${out[..10]}${out[13..20]}${out[21..43]}"))
+    out
+}
+
+fn pad(s: str, len: u64) -> str {
+    let out = s.clone()
+    while out.len() < len { out.push("<") }
+    out
+}
+
+fn digit(field: str) -> str { "${check_digit(field) - 48}" }
+
+/// The number, birth date and expiry of a zone, one space between; empty for none.
+fn read_at(lines: [str], now: u64) -> str {
+    let id = found(from_mrz_lines_at(lines, now))
+    if id.kind == "none" { return "" }
+    "${id.field("number")} ${id.field("birth")} ${id.field("expires")}"
+}
+
+fn read(lines: [str]) -> str { read_at(lines, NOW) }
+
+const ANNA: str = "L898902C3 1974-08-12 2012-04-15"
+const CARD: str = "D23145890 1974-08-12 2012-04-15"
+const TD2: [str; 2] = [
+    "I<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<",
+    "D231458907UTO7408122F1204159<<<<<<<6",
+]
+
+test "a letter beyond ascii after the marker does not trap" {
+    let id = found(from_aamva("ANSI 636014090102DL00410288DLDCSMUÑOZ\nDACANA\nDAQ1234\n"))
+    assert id.field("number") == "1234"
+    assert id.field("name") == "Ana Muñoz"
+    assert found(from_aamva("ANSI ÑDLÑDLDAQ1234ÑÑ\n")).field("number") == "1234ÑÑ"
+    assert from_aamva("ANSI 😀DL😀DAQ1\n").is_none()
+}
+
+test "an impossible date is not read" {
+    let reads = [
+        "02302030", "", "20300230", "", "02292027", "", "02292028", "2028-02-29", "20280229", "2028-02-29",
+        "02291900", "", "02292000", "2000-02-29", "02292100", "", "04312030", "", "04302030", "2030-04-30",
+        "12312030", "2030-12-31", "12322030", "", "00102030", "",
+    ]
+    for i in 0..reads.len() / 2 {
+        let id = found(from_aamva("ANSI 636014DLDAQ1\nDBA${reads[i * 2]}\n"))
+        assert id.field("expires") == reads[i * 2 + 1]
+    }
+    let until = ["31/02/2030", "", "29 FEB 2027", "", "29 FEB 2028", "2028-02-29", "2030-06-31", "", "2030-06-30", "2030-06-30"]
+    for i in 0..until.len() / 2 {
+        let id = printed(["DRIVER LICENCE", "LICENCE NO 1234567", "EXPIRY ${until[i * 2]}"])
+        assert id.field("expires") == until[i * 2 + 1]
+    }
+    // Until 30 February: no expiry, so no ID. Born on 31 April: no birth date.
+    assert read([TD3[0], td3_line("L898902C3", "740430", "300230", "")]) == ""
+    assert read([TD3[0], td3_line("L898902C3", "740431", "300228", "")]) == "L898902C3  2030-02-28"
+}
+
+test "the day is exact" {
+    assert civil(0) == 19700101
+    assert civil(86399) == 19700101
+    assert civil(951782399) == 20000228
+    assert civil(951782400) == 20000229
+    assert civil(1798761599) == 20261231
+    assert civil(1798761600) == 20270101
+    assert civil(4107542399) == 21000228
+    assert civil(4107542400) == 21000301
+    assert civil(18446744073709551615) == 21991231
+    let day: u32 = 19700101
+    let wrong: u64 = 0
+    for n in 1..=84005 {
+        let y = day / 10000
+        let m = day / 100 % 100
+        let want = if day % 100 < last_day(y, m) { day + 1 } else if m < 12 { y * 10000 + m * 100 + 101 } else { (y + 1) * 10000 + 101 }
+        day = civil(n * 86400)
+        if day != want { wrong = wrong + 1 }
+    }
+    assert wrong == 0
+}
+
+/// A zone's birth date.
+fn born(yymmdd: str, now: u64) -> str {
+    found(from_mrz_lines_at([TD3[0], td3_line("L898902C3", yymmdd, "300228", "")], now)).field("birth").to_owned()
+}
+
+/// A zone's expiry.
+fn until(yymmdd: str, now: u64) -> str {
+    found(from_mrz_lines_at([TD3[0], td3_line("L898902C3", "740812", yymmdd, "")], now)).field("expires").to_owned()
+}
+
+test "the century of a two-digit year" {
+    // A birth date is never in the future.
+    assert born("261224", NOW) == "2026-12-24"
+    assert born("261225", NOW) == "1926-12-25"
+    assert born("261225", NEXT) == "2026-12-25"
+    assert born("270101", NEXT - 1) == "1927-01-01"
+    assert born("270101", NEXT) == "2027-01-01"
+    for y in 28..100 { assert born("${y}0615", NEXT) == "19$y-06-15" }
+    // An expiry is at most 50 years ahead.
+    assert until("000229", NOW) == "2000-02-29"
+    assert until("761231", NOW) == "2076-12-31"
+    assert until("770101", NOW) == "1977-01-01"
+    assert until("770101", NEXT) == "2077-01-01"
+    assert until("991231", NOW) == "1999-12-31"
+    assert until("050101", 2855865600) == "2105-01-01"
+    // A clock not set is taken as 2026.
+    assert born("050812", 0) == "2005-08-12"
+    assert born("740812", 0) == "1974-08-12"
+}
+
+/// How many one-character changes of a zone's line in `from..to` read as
+/// another number or date, but for those no check digit tells apart.
+fn misread(zone: [str], line: u64, from: u64, to: u64, right: str) -> u64 {
+    let wrong: u64 = 0
+    let bytes: [u8] = zone[line]
+    for at in from..to {
+        for c in "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ<".chars() {
+            let n: u32 = c
+            let b = n.to_u8()
+            if (value(bytes[at]) + 40 - value(b)) % 10 == 0 { continue }
+            let lines: Vec<str> = []
+            for l in zone { lines.push(l.clone()) }
+            let changed = zone[line][..at].clone()
+            changed.push_byte(b & 127)
+            changed.push(zone[line][at + 1..])
+            lines[line] = move changed
+            let got = read(lines)
+            if got != "" && got != right { wrong = wrong + 1 }
+        }
+    }
+    wrong
+}
+
+test "every check digit is verified" {
+    assert read(TD3) == ANNA
+    assert read(TD2) == CARD
+    assert read(TD1) == CARD
+    assert misread(TD3, 1, 0, 10, ANNA) + misread(TD3, 1, 13, 20, ANNA) + misread(TD3, 1, 21, 44, ANNA) == 0
+    assert misread(TD2, 1, 0, 10, CARD) + misread(TD2, 1, 13, 20, CARD) + misread(TD2, 1, 21, 36, CARD) == 0
+    assert misread(TD1, 0, 5, 30, CARD) + misread(TD1, 1, 0, 7, CARD) == 0
+    assert misread(TD1, 1, 8, 15, CARD) + misread(TD1, 1, 18, 30, CARD) == 0
+    assert read([TD3[0], "L898902C36UTO7408122F1204159ZE184226B<<<<<11"]) == ""
+    assert read([TD3[0], "L898902C36UTO7408122F1204159ZE184226B<<<<<20"]) == ""
+    assert read([TD2[0], "D231458907UTO7408122F1204159<<<<<<<7"]) == ""
+    assert read([TD1[0], "7408122F1204159UTO<<<<<<<<<<<7", TD1[2]]) == ""
+    // A visa has the first three digits only.
+    assert read(["V<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<", "L898902C36UTO7408122F1204159FREE<TEXT<HERE<7"]) == ANNA
+    // Nothing known of the birth date.
+    assert read([TD3[0], td3_line("L898902C3", "<<<<<<", "120415", "")]) == "L898902C3  2012-04-15"
+}
+
+test "a long number is read whole or not at all" {
+    let line = "D23145890<UTO7408122F12041597349<<<"
+    line.push(digit("${line[..10]}${line[13..20]}${line[21..35]}"))
+    assert read([TD2[0], line]) == "D23145890734 1974-08-12 2012-04-15"
+    // Nine characters whose digit would be 0, and nothing after.
+    let cut = "D23145862<UTO7408122F1204159<<<<<<<"
+    cut.push(digit("${cut[..10]}${cut[13..20]}${cut[21..35]}"))
+    assert read([TD2[0], cut]) == ""
+    assert read([TD3[0], td3_line("", "740812", "120415", "")]) == ""
+}
+
+test "a misread number is mended only from the page" {
+    let line = "L8989O2C36UTO7408122F1204159ZE184226B<<<<<10"
+    assert read([TD3[0], line.clone()]) == ""
+    assert read(["UTO L898902C3 F", TD3[0], line.clone()]) == ANNA
+    assert read(["(L898902C3)", TD3[0], line.clone()]) == ANNA
+    assert read(["L898902C4", "L8989O2C3", TD3[0], line.clone()]) == ""
+    assert read(["I<UTOD2314589O7<<<<<<<<<<<<<<<", TD1[1], TD1[2], "D23145890"]) == CARD
+    // Two numbers no check digit tells apart: neither.
+    assert read([TD3[0], TD3[1], "1898902C3"]) == ""
+    assert read([TD3[0], TD3[1], "L8989O2C3"]) == ANNA
+}
+
+test "fillers lost or added inside a line are put right" {
+    for end in ["B<<<<10", "B<<10", "B<<<<<<<10", "B<<<<<10<<", "B<<<<<10KK"] {
+        assert read([TD3[0], "L898902C36UTO7408122F1204159ZE184226$end"]) == ANNA
+    }
+    // The last digits not read: they cannot be verified.
+    assert read([TD3[0], TD3[1][..42].clone()]) == ""
+}
+
+test "a barcode's header starts the first element only" {
+    let david = found(from_aamva("ANSI 636014090102DL00410288DLDCSDAVIDDEAN\nDACJO\nDAQ1234\n"))
+    assert david.field("name") == "Jo Daviddean"
+    assert found(from_aamva("ANSI 636014DLDAQ1\nDCSHANSIDDOE\nDACJO\n")).field("name") == "Jo Hansiddoe"
+    for header in ["DL00410288ZC03290024DL", "ID99999999DL", "DL00000000DL00000000DL", "99DL-1+999ID", "DL", "ID"] {
+        assert found(from_aamva("ANSI 636014090102${header}DAQ1234\nDAJCA\n")).field("number") == "1234"
+    }
+    assert found(from_aamva("ANSI 636014DLDAQ1\nDAQ2\n")).field("number") == "1"
+    assert found(from_aamva("ANSI 636014DLDAQ1\nDCSSUKARNO\nDACNONE\n")).field("name") == "Sukarno"
+    // Byte 40 is inside the "É".
+    assert found(from_aamva("@\n\u{1e}\rANSI 636014090002DL00310278DLDCSABCÉ\nDAQ1234\n")).field("number") == "1234"
+}
+
+test "more text than a barcode holds is refused" {
+    let long = "ANSI 636014DLDAQ1\nDAG"
+    for _ in 0..2700 { long.push("x") }
+    assert from_aamva(long).is_some()
+    for _ in 0..8192 { long.push("x") }
+    assert from_aamva(long).is_none()
+}
+
+test "an issue date is not a birth date" {
+    assert printed(["LICENCE", "ISSUED 01/02/2020", "EXPIRY 01/02/2030"]).field("birth") == ""
+    assert printed(["LICENCE", "01/02/2015", "EXPIRY 01/02/2030"]).field("birth") == ""
+    assert printed(["LICENCE", "31/01/2015", "EXPIRY 01/02/2030"]).field("birth") == "2015-01-31"
 }

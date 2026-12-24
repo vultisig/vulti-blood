@@ -3,9 +3,8 @@
 //! ([`RustRef`]), through its own C exports ([`CSeam`]) and the Blood
 //! library ([`BloodSeam`]) behind it.
 //!
-//! The reference can panic on a barcode (see seam/idscan.h). A panic is
-//! [`Out::Trapped0`], the same as a Blood trap: the tests ask for one
-//! exactly where the other is.
+//! A panic of the reference is [`Out::Trapped0`], the same as a Blood trap.
+//! No input may cause either: the tests fail on one.
 
 pub mod gen;
 pub mod seam_c;
@@ -18,13 +17,14 @@ use vulti_core::item::Item;
 
 /// The seam's operations; every argument is as the header frames it.
 pub trait Idscan {
-    fn mrz(&self, lines: &[u8]) -> Out;
+    /// `now`: seconds since 1970, eight bytes, little-endian.
+    fn mrz(&self, lines: &[u8], now: u64) -> Out;
     fn aamva(&self, text: &[u8]) -> Out;
     fn printed(&self, front: &[u8], back: &[u8]) -> Out;
 
     fn run(&self, c: &gen::Case) -> Out {
         match c.op {
-            "mrz" => self.mrz(&c.args[0]),
+            "mrz" => self.mrz(&c.args[0], gen::now_of(c)),
             "aamva" => self.aamva(&c.args[0]),
             "printed" => self.printed(&c.args[0], &c.args[1]),
             op => panic!("no operation {op}"),
@@ -65,8 +65,8 @@ fn frame_item(i: Item) -> Vec<u8> {
 pub mod reference {
     use super::*;
 
-    pub fn mrz(lines: &[u8]) -> Option<Vec<u8>> {
-        idscan::from_mrz_lines(&read_lines(lines)?).map(frame_item)
+    pub fn mrz(lines: &[u8], now: u64) -> Option<Vec<u8>> {
+        idscan::from_mrz_lines_at(&read_lines(lines)?, now).map(frame_item)
     }
     pub fn aamva(text: &[u8]) -> Option<Vec<u8>> {
         idscan::from_aamva(std::str::from_utf8(text).ok()?).map(frame_item)
@@ -87,8 +87,8 @@ fn guarded(f: impl FnOnce() -> Option<Vec<u8>>) -> Out {
 }
 
 impl Idscan for RustRef {
-    fn mrz(&self, lines: &[u8]) -> Out {
-        guarded(|| reference::mrz(lines))
+    fn mrz(&self, lines: &[u8], now: u64) -> Out {
+        guarded(|| reference::mrz(lines, now))
     }
     fn aamva(&self, text: &[u8]) -> Out {
         guarded(|| reference::aamva(text))
@@ -102,8 +102,8 @@ impl Idscan for RustRef {
 pub struct CSeam;
 
 impl Idscan for CSeam {
-    fn mrz(&self, a: &[u8]) -> Out {
-        call_out(|o, n| unsafe { seam_c::vb_idscan_mrz(a.as_ptr(), a.len(), o, n) })
+    fn mrz(&self, a: &[u8], now: u64) -> Out {
+        call_out(|o, n| unsafe { seam_c::vb_idscan_mrz(a.as_ptr(), a.len(), now, o, n) })
     }
     fn aamva(&self, a: &[u8]) -> Out {
         call_out(|o, n| unsafe { seam_c::vb_idscan_aamva(a.as_ptr(), a.len(), o, n) })
@@ -115,6 +115,7 @@ impl Idscan for CSeam {
     }
 }
 
+pub type MrzFn = unsafe extern "C" fn(*const u8, usize, u64, *mut u8, usize) -> i32;
 pub type OneFn = unsafe extern "C" fn(*const u8, usize, *mut u8, usize) -> i32;
 pub type TwoFn =
     unsafe extern "C" fn(*const u8, usize, *const u8, usize, *mut u8, usize) -> i32;
@@ -122,7 +123,7 @@ pub type TwoFn =
 /// The Blood library through the same symbols.
 pub struct BloodSeam {
     pub lib: Lib,
-    pub mrz: OneFn,
+    pub mrz: MrzFn,
     pub aamva: OneFn,
     pub printed: TwoFn,
 }
@@ -151,9 +152,9 @@ impl BloodSeam {
 }
 
 impl Idscan for BloodSeam {
-    fn mrz(&self, a: &[u8]) -> Out {
+    fn mrz(&self, a: &[u8], now: u64) -> Out {
         self.lib
-            .call(|o, n| unsafe { (self.mrz)(a.as_ptr(), a.len(), o, n) })
+            .call(|o, n| unsafe { (self.mrz)(a.as_ptr(), a.len(), now, o, n) })
     }
     fn aamva(&self, a: &[u8]) -> Out {
         self.lib

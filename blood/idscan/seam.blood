@@ -7,17 +7,20 @@ namespace idscan.seam
 const NONE: i32 = -1
 const TOO_SMALL: i32 = -2
 
-/// idscan.from_mrz_lines, with the machine's clock.
+/// idscan.from_mrz_lines_at.
 @export("vb_idscan_mrz")
-pub fn vb_idscan_mrz(lines: [u8], mut out: [u8]) -> i32 {
+pub fn vb_idscan_mrz(lines: [u8], now: u64, mut out: [u8]) -> i32 {
     let .Some(ls) = read_lines(lines) else { return NONE }
-    provide { std.sys.Clock.Live } { put(idscan.from_mrz_lines(ls), mut out) }
+    defer wipe(mut ls)
+    put(idscan.from_mrz_lines_at(ls, now), mut out)
 }
 
 /// idscan.from_aamva.
 @export("vb_idscan_aamva")
 pub fn vb_idscan_aamva(txt: [u8], mut out: [u8]) -> i32 {
+    // Copied to be known as text: wiped, as every copy here.
     let s = try { std.text.from_utf8_slice(txt)? } catch { std.Malformed { .. } => return NONE }
+    defer std.text.zeroize(mut s)
     put(idscan.from_aamva(s), mut out)
 }
 
@@ -25,28 +28,50 @@ pub fn vb_idscan_aamva(txt: [u8], mut out: [u8]) -> i32 {
 @export("vb_idscan_printed")
 pub fn vb_idscan_printed(front: [u8], back: [u8], mut out: [u8]) -> i32 {
     let .Some(f) = read_lines(front) else { return NONE }
+    defer wipe(mut f)
     let .Some(b) = read_lines(back) else { return NONE }
+    defer wipe(mut b)
     put(idscan.from_printed_text(f, b), mut out)
+}
+
+fn wipe(mut lines: Vec<str>) {
+    for line in mut lines { std.text.zeroize(mut line) }
 }
 
 /// A count, then that many strings, and nothing after.
 fn read_lines(src: [u8]) -> Option<Vec<str>> {
+    // Room for as many as there can be, four bytes each at least: a list that
+    // grew would leave the short lines, which lie in it, behind.
     let r = std.bytes.Reader.new(src)
     let count = r.u32_le()?
-    let out: Vec<str> = []
+    let out: Vec<str> = Vec.with_capacity(std.num.min(count.to_u64(), src.len() / 4))
+    if take_lines(mut r, count, mut out) is .None {
+        wipe(mut out)
+        return .None
+    }
+    .Some(out)
+}
+
+/// The strings read before something is wrong stay in `out`.
+fn take_lines(mut r: std.bytes.Reader, count: u32, mut out: Vec<str>) -> Option<bool> {
     for _ in 0..count {
         let n = r.u32_le()?
         let b = r.take(n.to_u64())?
         out.push(try { std.text.from_utf8_slice(b)? } catch { std.Malformed { .. } => return .None })
     }
     if r.remaining() != 0 { return .None }
-    .Some(out)
+    .Some(true)
 }
 
 /// The item, framed, into the caller's buffer: its length, or why not.
-fn put(r: Option<idscan.item.Item>, mut out: [u8]) -> i32 {
-    let .Some(it) = r else { return NONE }
-    let b = std.bytes.Bytes.with_capacity(256)
+fn put(move r: Option<idscan.item.Item>, mut out: [u8]) -> i32 {
+    let .Some(it) = move r else { return NONE }
+    defer it.zeroize()
+    // Counted first: a buffer that grows leaves its bytes behind.
+    let len = 1 + 4 + it.kind.len() + 4 + it.title.len() + 4
+    for f in it.fields { len = len + 8 + f.key.len() + f.value.len() }
+    let b = std.bytes.Bytes.with_capacity(len)
+    defer b.zeroize()
     b.push_byte(1)
     push(mut b, it.kind)
     push(mut b, it.title)

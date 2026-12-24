@@ -18,13 +18,14 @@ unsafe fn put(f: impl FnOnce() -> Option<Vec<u8>>, out: *mut u8, cap: usize) -> 
 pub unsafe extern "C" fn vb_idscan_mrz(
     lines: *const u8,
     lines_len: usize,
+    now: u64,
     out: *mut u8,
     out_cap: usize,
 ) -> i32 {
     let Some(lines) = slice(lines, lines_len) else {
         return VB_NONE;
     };
-    put(|| reference::mrz(lines), out, out_cap)
+    put(|| reference::mrz(lines, now), out, out_cap)
 }
 
 /// # Safety

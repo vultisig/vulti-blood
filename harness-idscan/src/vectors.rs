@@ -5,7 +5,7 @@ use crate::{Idscan, RustRef};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use vb_kit::{Frame, Out, Reader};
+use vb_kit::{Frame, Reader};
 
 pub fn path() -> PathBuf {
     vb_kit::repo_root().join("vectors/idscan.jsonl")
@@ -44,40 +44,24 @@ fn unitem(v: &Value) -> Vec<u8> {
     f.into_vec()
 }
 
-/// Whether a case's answer is the same whenever it is made: the reference
-/// answers (it can panic), and no birth year is one that this century
-/// reaches before 2060 (27 is 1927 in 2026 and 2027 a year later).
-fn lasting(c: &Case) -> bool {
-    match RustRef.run(c) {
-        Out::Trapped0 => false,
-        Out::None => true,
-        Out::Bytes(b) => {
-            let v = item(&b);
-            let born = v["fields"].as_array().unwrap().iter().find(|f| f[0] == "birth");
-            c.op != "mrz"
-                || !born.is_some_and(|f| ("1927".."1960").contains(&f[1].as_str().unwrap()))
-        }
-    }
-}
-
 pub fn made() -> (String, String) {
-    // The reference's panics are expected and left out: keep them quiet.
-    let hook = std::panic::take_hook();
-    std::panic::set_hook(Box::new(|_| {}));
-    let cases = gen::vector_cases(lasting);
-    std::panic::set_hook(hook);
+    let cases = gen::vector_cases();
     let mut text = String::new();
     let mut count: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
     for c in &cases {
-        let out = RustRef.run(c).into_bytes();
+        let out = RustRef.run(c);
+        assert!(!out.is_trap(), "the reference panicked: {c:?}");
+        let out = out.into_bytes();
         let e = count.entry(c.op).or_default();
         e.0 += 1;
         e.1 += out.is_some() as usize;
         let shown: Vec<Value> = c
             .args
             .iter()
-            .map(|a| match c.op {
-                "aamva" => std::str::from_utf8(a).ok().into(),
+            .enumerate()
+            .map(|(i, a)| match (c.op, i) {
+                ("aamva", _) => std::str::from_utf8(a).ok().into(),
+                ("mrz", 1) => gen::now_of(c).into(),
                 _ => crate::read_lines(a).into(),
             })
             .collect();
