@@ -6,21 +6,23 @@ namespace totp.seam
 const NONE: i32 = -1
 const TOO_SMALL: i32 = -2
 const OK: u8 = 1
-const NEEDS_TWO: u8 = 2
 
 @export("vb_totp_code_at")
 pub fn vb_totp_code_at(code: [u8], unix_seconds: u64, mut out: [u8]) -> i32 {
-    let .Some(t) = stored(code) else { return NONE }
-    let r = std.bytes.Bytes.new()
-    try {
-        let c = t.code_at(unix_seconds)?
-        r.push_byte(OK)
-        r.push_u32_le(c.remaining)
-        r.push_u32_le(c.code.len().to_u32())
-        r.push_str(c.code)
-    } catch {
-        totp.Error.BadOtpauth => return NONE,
-        totp.Error.CodeNeedsTwoDevices => { r.push_byte(NEEDS_TWO) },
+    let .Some(t) = totp.Totp.from_json(code) else { return NONE }
+    defer t.zeroize()
+    // Room for any code; a fixed value can be longer, but not than its text.
+    let r = std.bytes.Bytes.with_capacity(16 + code.len())
+    defer r.zeroize()
+    match move try t.code_at(unix_seconds) {
+        .Err(e) => { return put_error(e, mut out) },
+        .Ok(c) => {
+            defer std.text.zeroize(mut c.code)
+            r.push_byte(OK)
+            r.push_u32_le(c.remaining)
+            r.push_u32_le(c.code.len().to_u32())
+            r.push_str(c.code)
+        },
     }
     put(r, mut out)
 }
@@ -28,12 +30,14 @@ pub fn vb_totp_code_at(code: [u8], unix_seconds: u64, mut out: [u8]) -> i32 {
 @export("vb_totp_parse_otpauth")
 pub fn vb_totp_parse_otpauth(uri: [u8], mut out: [u8]) -> i32 {
     let .Some(u) = text(uri) else { return NONE }
+    defer std.text.zeroize(mut u)
     put_totp(try totp.parse_otpauth(u), mut out)
 }
 
 @export("vb_totp_from_secret")
 pub fn vb_totp_from_secret(secret: [u8], issuer: [u8], account: [u8], mut out: [u8]) -> i32 {
     let .Some(s) = text(secret) else { return NONE }
+    defer std.text.zeroize(mut s)
     let .Some(i) = text(issuer) else { return NONE }
     let .Some(a) = text(account) else { return NONE }
     put_totp(try totp.Totp.from_secret(s, i, a), mut out)
@@ -42,6 +46,7 @@ pub fn vb_totp_from_secret(secret: [u8], issuer: [u8], account: [u8], mut out: [
 @export("vb_totp_fixed_value")
 pub fn vb_totp_fixed_value(value: [u8], mut out: [u8]) -> i32 {
     let .Some(v) = text(value) else { return NONE }
+    defer std.text.zeroize(mut v)
     let .Some(t) = totp.Totp.fixed_value(v) else { return NONE }
     put_totp(.Ok(t), mut out)
 }
@@ -53,25 +58,29 @@ pub fn vb_totp_owner_marker(mut out: [u8]) -> i32 {
 
 @export("vb_totp_is_owner_marker")
 pub fn vb_totp_is_owner_marker(code: [u8], mut out: [u8]) -> i32 {
-    let .Some(t) = stored(code) else { return NONE }
-    let r = std.bytes.Bytes.new()
-    r.push_byte(if t.is_owner_marker() { 1 } else { 0 })
+    let .Some(t) = totp.Totp.from_json(code) else { return NONE }
+    defer t.zeroize()
+    let r: Vec<u8> = [if t.is_owner_marker() { 1 } else { 0 }]
     put(r, mut out)
 }
 
 @export("vb_totp_piece_for")
 pub fn vb_totp_piece_for(code: [u8], x: u64, key: [u8], mut out: [u8]) -> i32 {
-    let .Some(t) = stored(code) else { return NONE }
+    let .Some(t) = totp.Totp.from_json(code) else { return NONE }
+    defer t.zeroize()
     if x > 255 || key.len() != 32 { return NONE }
     let k: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut k)
     let _ = std.slice.copy_bytes(mut k, key)
     put_totp(try t.piece_for(x.to_u8(), k), mut out)
 }
 
 @export("vb_totp_join")
 pub fn vb_totp_join(a: [u8], b: [u8], mut out: [u8]) -> i32 {
-    let .Some(x) = stored(a) else { return NONE }
-    let .Some(y) = stored(b) else { return NONE }
+    let .Some(x) = totp.Totp.from_json(a) else { return NONE }
+    defer x.zeroize()
+    let .Some(y) = totp.Totp.from_json(b) else { return NONE }
+    defer y.zeroize()
     put_totp(try totp.Totp.join(x, y), mut out)
 }
 
@@ -79,19 +88,33 @@ fn text(b: [u8]) -> Option<str> {
     try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
 }
 
-/// A `Totp` in its stored JSON form.
-fn stored(b: [u8]) -> Option<totp.Totp> { totp.Totp.from_json(b) }
+/// A code in its stored form, then wiped.
+fn put_totp(move r: Result<totp.Totp, totp.Error>, mut out: [u8]) -> i32 {
+    match move r {
+        .Err(e) => put_error(e, mut out),
+        .Ok(t) => {
+            defer t.zeroize()
+            let json = std.bytes.Bytes.with_capacity(t.json_room())
+            defer json.zeroize()
+            t.write_json(mut json)
+            put(json, mut out)
+        },
+    }
+}
 
-fn put_totp(r: Result<totp.Totp, totp.Error>, mut out: [u8]) -> i32 {
-    let .Ok(t) = r else { return NONE }
-    let json = std.bytes.Bytes.new()
-    t.write_json(mut json)
-    put(json, mut out)
+fn put_error(e: totp.Error, mut out: [u8]) -> i32 {
+    let r: Vec<u8> = match e {
+        .BadOtpauth => { return NONE },
+        .CodeNeedsTwoDevices => [2],
+        .CodeWithOwner => [3],
+        .CodeNotSupported => [4],
+    }
+    put(r, mut out)
 }
 
 /// A result into the caller's buffer: its length, or why not.
-fn put(r: std.bytes.Bytes, mut out: [u8]) -> i32 {
+fn put(r: [u8], mut out: [u8]) -> i32 {
     // A length the i32 result cannot carry has no buffer large enough.
     if r.len() > out.len() || r.len() > 2147483647 { return TOO_SMALL }
-    std.slice.copy_bytes(mut out, r.view_of()).to_i32()
+    std.slice.copy_bytes(mut out, r).to_i32()
 }

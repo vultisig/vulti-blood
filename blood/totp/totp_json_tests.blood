@@ -48,3 +48,26 @@ test "an unknown member may nest deep" {
     let json = r#"{"secret":"MY","issuer":"","account":"","digits":6,"period":30,"x":0}"#.replace("0}", "$deep}")
     assert Totp.from_json(json).is_some()
 }
+
+test "a lone surrogate counts only where serde decodes" {
+    let ok = r#"{"secret":"MY","issuer":"i","account":"","digits":6,"period":30,"x":0}"#
+    let want = ok.replace(",\"x\":0", ",\"algorithm\":\"Sha1\"")
+    for x in [r#""\ud800""#, r#""\udc00x""#, r#"[{"\ud800":"\"\\\udc00"}]"#, r#""\ud83d\ude00""#] {
+        assert round(ok.replace(":0}", ":$x}")) == want
+        assert round(ok.replace(":0}", ":$x,\"y\" : $x }")) == want
+    }
+    // Decoded: a member's name, a field's value, all of an array.
+    for p in [("\"x\"", r#""\ud800""#), ("\"i\"", r#""\ud800""#), ("\"i\"", r#""\ud800\ud800""#),
+              ("\"i\"", r#""a\udc00""#), ("\"i\"", r#""\ud800\n""#)] {
+        assert round(ok.replace(p.0, p.1).replace(":0}", r#":"\ud800"}"#)) == "refused"
+        assert round(ok.replace(p.0, p.1)) == "refused"
+    }
+    assert round(r#"["MY","\ud800","a",6,30]"#) == "refused"
+}
+
+test "the room for the text is enough" {
+    let t = Totp { secret: std.text.repeat("\u{1}", 50), issuer: "\"\\", account: "é", digits: 255, period: 4294967295,
+                   algorithm: .Sha512, piece: 255, alone: true, fixed: true }
+    assert out(t).len() <= t.json_room()
+    assert out(Totp { secret: "", digits: 255, period: 4294967295, algorithm: .Sha512, piece: 255, alone: true, fixed: true }).len() <= 160
+}

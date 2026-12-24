@@ -85,17 +85,3 @@ fn a_buffer_too_small_is_said_so() {
         assert!(lib.take_trap().is_none());
     }
 }
-
-/// The one known difference, kept here so that it is measured and not
-/// remembered: half a surrogate pair written as an escape inside an
-/// *unknown* member's value. serde_json skips such a value without looking
-/// at its escapes; std.json refuses the document. Nothing Vulti writes has
-/// one (serde_json never writes a surrogate escape).
-#[test]
-fn known_difference_lone_surrogate_in_an_unknown_member() {
-    let Some(blood) = CSeam::blood() else { return };
-    let t = br#"{"secret":"MY","issuer":"","account":"","digits":6,"period":30,"x":"\ud800"}"#;
-    assert_eq!(RustRef.is_owner_marker(t), Some(vec![0]));
-    assert_eq!(blood.is_owner_marker(t), None);
-    assert!(blood.take_trap().is_none());
-}

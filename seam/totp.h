@@ -4,13 +4,20 @@
  * (harness-totp/src/seam_c.rs) and the Blood port (blood/totp). Buffers
  * are the caller's; nothing is allocated across the boundary and no
  * pointer is kept after a call returns. Inputs hold one-time-code
- * secrets: neither side prints or logs them.
+ * secrets: neither side prints or logs them, and what a call allocates is
+ * wiped before it is freed. The inputs and `out` are the caller's to wipe.
  *
  * Return value: the number of bytes written to `out` (at least 1), or
  *   VB_NONE       no result: an input that does not read, or
  *                 Error::BadOtpauth, or None
  *   VB_TOO_SMALL  `out_cap` is too small; nothing was written
  *   0             the call trapped (Blood only; blood_last_trap_code())
+ *
+ * An error with something to say is a result of one byte (no other result
+ * but vb_totp_is_owner_marker's is that short):
+ *   2  Error::CodeNeedsTwoDevices   (code_at)
+ *   3  Error::CodeWithOwner         (code_at)
+ *   4  Error::CodeNotSupported      (parse_otpauth)
  *
  * TEXT inputs are UTF-8; anything else is VB_NONE.
  *
@@ -41,7 +48,7 @@ extern "C" {
 #endif
 
 /* Totp::code_at. Result: u8 1, u32 seconds remaining, u32 length, the
- * code (UTF-8); or the single byte 2 for Error::CodeNeedsTwoDevices. */
+ * code (UTF-8). */
 int32_t vb_totp_code_at(const uint8_t *totp, size_t totp_len, uint64_t unix_seconds,
                         uint8_t *out, size_t out_cap);
 

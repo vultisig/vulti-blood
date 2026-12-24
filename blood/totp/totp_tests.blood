@@ -6,7 +6,9 @@ const RFC_SECRET: str = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
 
 fn code(secret: str, algorithm: Algorithm, t: u64) -> str {
     let totp = Totp { secret: secret.clone(), digits: 8, algorithm }
-    try { totp.code_at(t)?.code } catch { Error.BadOtpauth | Error.CodeNeedsTwoDevices => "no code" }
+    try { totp.code_at(t)?.code } catch {
+        Error.BadOtpauth | Error.CodeNeedsTwoDevices | Error.CodeWithOwner | Error.CodeNotSupported => "no code"
+    }
 }
 
 /// Whether two codes are the same in every field (`Totp` has no `Show`, so
@@ -122,4 +124,140 @@ test "gf256 inverse" {
         assert gf_mul(a.to_u8(), gf_inv(a.to_u8())) == 1
     }
     assert gf_mul(0x57, 0x83) == 0xc1 // FIPS-197 4.2
+}
+
+fn link(more: str) -> Result<Totp, Error> {
+    try parse_otpauth("otpauth://totp/x?secret=GEZDGNBVGY3TQOJQ$more")
+}
+
+fn error_of(r: Result<Totp, Error>) -> Option<Error> {
+    match r { .Err(e) => .Some(e), .Ok(_) => .None }
+}
+
+test "a link for a code vulti does not make is refused" {
+    for more in ["&algorithm=SHA3", "&algorithm=MD5", "&algorithm=SHA224", "&digits=5", "&digits=9", "&digits=10",
+                 "&digits=0", "&digits=300", "&digits=six", "&period=0", "&period=4294967296", "&period=30s"] {
+        assert error_of(link(more)) == .Some(.CodeNotSupported)
+    }
+    // Not given, or given empty, is the usual one; SHA-256 has two spellings.
+    let usual = parse_otpauth("otpauth://totp/x?secret=GEZDGNBVGY3TQOJQ")?
+    assert link("&algorithm=&digits=&period=") is .Ok(t) && same(t, usual)
+    assert link("&algorithm=sha-1") is .Ok(t) && same(t, usual)
+    for more in ["&algorithm=SHA256", "&algorithm=SHA-256"] {
+        assert link(more) is .Ok(t) && t.algorithm == Algorithm.Sha256
+    }
+    for digits in 6..=8 { assert link("&digits=$digits") is .Ok(t) && t.digits == digits.to_u8() }
+}
+
+test "a stored code reads as it always has" {
+    let first = Totp { secret: RFC_SECRET, digits: 8 }.code_at(59)?
+    for digits in [9u8, 255] {
+        assert Totp { secret: RFC_SECRET, digits }.code_at(59)?.code == first.code
+    }
+    let usual = Totp { secret: RFC_SECRET }.code_at(59)?
+    assert Totp { secret: RFC_SECRET, digits: 0 }.code_at(59)?.code == usual.code
+    let no_period = Totp { secret: RFC_SECRET, period: 0 }.code_at(59)?
+    assert no_period.code == usual.code && no_period.remaining == usual.remaining
+}
+
+test "a link that gives its key twice is refused" {
+    for more in ["secret=JBSWY3DPEHPK3PXP", "SECRET=GEZDGNBVGY3TQOJQ", "secret=", "digits=6&digits=8",
+                 "period=30&period=60", "algorithm=SHA1&Algorithm=SHA256"] {
+        assert error_of(link("&$more")) == .Some(.BadOtpauth)
+    }
+    // A name given twice changes no code: the last one, as before.
+    assert link("&issuer=A&issuer=B") is .Ok(t) && t.issuer == "B"
+}
+
+test "a setup key with letters missing is refused" {
+    // No base32 has 1, 3 or 6 letters in its last group of 8, and the bits
+    // left over in the last letter are zero ("MY", never "MZ").
+    for bad in ["G", "MZX", "MZXW6Y", "GEZDGNBVGY3TQOJQG", "MZ", "GEZDGNBVG5", "JBSWY3DPEHPK3PX"] {
+        assert error_of(try Totp.from_secret(bad, "", "")) == .Some(.BadOtpauth)
+        assert error_of(try parse_otpauth("otpauth://totp/x?secret=$bad")) == .Some(.BadOtpauth)
+    }
+    for good in ["MY", "MZXQ", "MZXW6", "MZXW6YQ", "MZXW6YTB", "mzxw 6yq=", RFC_SECRET] {
+        assert (try Totp.from_secret(good, "", "")).is_ok()
+    }
+    // One an earlier version stored still gives its codes.
+    assert code("GEZDGNBVGY3TQOJQG", .Sha1, 59) == code("GEZDGNBVGY3TQOJQ", .Sha1, 59)
+    assert code("JBSWY3DPEHPK3PZ", .Sha1, 59) == code("JBSWY3DPEHPK3PY", .Sha1, 59)
+}
+
+test "one key is stored one way however it came in" {
+    let typed = Totp.from_secret(" gezd gnbv\tgy3t qojq== ", "Shop", "bob")?
+    assert typed.secret == "GEZDGNBVGY3TQOJQ"
+    for secret in ["GEZDGNBVGY3TQOJQ", "gezdgnbvgy3tqojq", "GEZD%20GNBV%20gy3tqojq%3D%3D"] {
+        assert same(parse_otpauth("otpauth://totp/Shop:bob?secret=$secret&issuer=%20Shop%20")?, typed)
+    }
+    // A blank issuer is none: the label's stands.
+    assert same(parse_otpauth("otpauth://totp/Shop:bob?secret=GEZDGNBVGY3TQOJQ&issuer=%20")?, typed)
+    // One stored in another form gives the same code and stays as it is.
+    let old = Totp { secret: "gezd gnbv gy3t qojq=" }
+    assert old.code_at(59)?.code == typed.code_at(59)?.code
+}
+
+test "wiping empties the text" {
+    let t = Totp.from_secret(RFC_SECRET, "Shop", "bob")?
+    t.zeroize()
+    assert t.secret.is_empty() && t.issuer.is_empty() && t.account.is_empty()
+}
+
+test "show does not show the secret" {
+    let whole = Totp.from_secret(RFC_SECRET, "Shop", "bob")?
+    let key: [u8; 32] = [7; 32]
+    let piece = whole.piece_for(1, key)?
+    for t in [whole, piece] {
+        let shown = "$t"
+        assert !shown.contains(t.secret)
+        assert shown.contains("[hidden]") && shown.contains("Shop")
+    }
+}
+
+test "a code that is with its owner says so" {
+    let marker = Totp.owner_marker()
+    assert (try marker.code_at(59)) is .Err(.CodeWithOwner)
+    let damaged = Totp { secret: "GEZD1", alone: true }
+    assert (try damaged.code_at(59)) is .Err(.BadOtpauth)
+}
+
+test "a link in capitals is the same link" {
+    let want = parse_otpauth("otpauth://totp/Shop:bob?secret=GEZDGNBVGY3TQOJQ")?
+    for start in ["OTPAUTH://TOTP/", "OTPAUTH://totp/", "Otpauth://Totp/"] {
+        assert same(parse_otpauth("${start}Shop:bob?SECRET=GEZDGNBVGY3TQOJQ")?, want)
+    }
+    assert (try parse_otpauth("OTPAUTH://HOTP/x?secret=GEZDGNBVGY3TQOJQ")).is_err()
+    assert (try parse_otpauth("otpauth://totpé?secret=GEZDGNBVGY3TQOJQ")).is_err()
+}
+
+test "a card's cvv and a code do not join" {
+    let key: [u8; 32] = [7; 32]
+    let whole = Totp.from_secret("GEZDG", "", "")?
+    let .Some(cvv) = Totp.fixed_value("123") else { std.test.fail_msg("no cvv"); return }
+    let a = whole.piece_for(1, key)?
+    let b = cvv.piece_for(2, key)?
+    assert error_of(try Totp.join(a, b)) == .Some(.BadOtpauth)
+    assert error_of(try Totp.join(b, a)) == .Some(.BadOtpauth)
+}
+
+fn dec(s: str) -> str {
+    try { std.enc.hex_str(decode_secret(s)?) } catch {
+        Error.BadOtpauth | Error.CodeNeedsTwoDevices | Error.CodeWithOwner | Error.CodeNotSupported => "refused"
+    }
+}
+
+test "base32: rfc4648 section 10, unpadded" {
+    for p in [("f", "MY"), ("fo", "MZXQ"), ("foo", "MZXW6"), ("foob", "MZXW6YQ"), ("fooba", "MZXW6YTB"),
+              ("foobar", "MZXW6YTBOI")] {
+        assert encode_secret(p.0) == p.1
+        assert dec(p.1) == std.enc.hex_str(p.0)
+    }
+}
+
+test "base32: a stored secret may have an odd length, not an odd letter" {
+    assert dec("A") == "refused" // five bits are no byte
+    assert dec("MZX") == "66"
+    assert dec("MZXW6Y") == "666f6f"
+    assert dec("MZ") == "66"
+    for bad in ["MZXW1", "0", "8", "M-Y", "É", "[", ""] { assert dec(bad) == "refused" }
 }

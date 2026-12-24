@@ -13,30 +13,42 @@
 // merged like any other entry field — no extra storage path. Its stored
 // (serde) form is in totp_json.blood.
 //
+// What this module makes of a secret on the way (the decoded key, its text,
+// the hash's output) is wiped before its memory is given back; std's HMAC
+// wipes its own state. What it hands out is the caller's to wipe: a `Totp`
+// with `Totp.zeroize`, a code with `std.text.zeroize`. A `str` of up to 23
+// bytes is held inline, so moving one can leave a copy on the stack.
+//
 // SHA-1, SHA-256, SHA-512 and HMAC are std.crypto's, which its authors mark
-// as unaudited. Like the Rust, nothing here wipes a secret after use.
+// as unaudited.
 namespace totp
 
 const DEFAULT_DIGITS: u8 = 6
 const DEFAULT_PERIOD: u32 = 30
 
 /// The HMAC hash a TOTP uses. SHA-1 is near-universal and the default when a
-/// QR does not say.
+/// QR does not say. A stored code that names another does not read: it is
+/// never taken for SHA-1.
 @derive(Copy, Eq, Show) pub enum Algorithm { Sha1, Sha256, Sha512 }
 
 /// A time-based one-time-code generator: the shared secret plus its
 /// parameters. The default `digits` (6) and `period` (30) fit almost every
-/// site; the rest come from the QR. (No `Show`: it would print the secret.)
+/// site; the rest come from the QR.
 @derive(Eq) pub struct Totp {
-    /// The shared secret, base32 (RFC 4648) as it appears in the QR / setup key.
+    /// The shared secret, base32 (RFC 4648): upper case, unpadded and with no
+    /// white space, however the QR / setup key had it. Codes stored by earlier
+    /// versions keep the text they were entered with; reading tolerates it, and
+    /// does not rewrite it, so devices of both versions hold the same entry.
     secret: str
     /// Who the code is for, e.g. "Northbank". May be empty.
     issuer: str = ""
     /// The specific account, e.g. an email or username. May be empty.
     account: str = ""
-    /// Digits in the code, 6 to 8. 6 is near-universal.
+    /// Digits in the code, 6 to 8. 6 is near-universal. Nothing new is made
+    /// with another number; one already stored counts as the nearest of
+    /// these, as it always has (`Totp.code_at`).
     digits: u8 = DEFAULT_DIGITS
-    /// Seconds per step. 30 is near-universal.
+    /// Seconds per step. 30 is near-universal, and what a stored 0 counts as.
     period: u32 = DEFAULT_PERIOD
     algorithm: Algorithm = .Sha1
     /// 0: `secret` is the whole secret. 1 to 255: `secret` is only this
@@ -52,12 +64,28 @@ const DEFAULT_PERIOD: u32 = 30
     fixed: bool = false
 }
 
+/// Everything but the secret (or the piece of it): a `Totp` may end up in a
+/// log or a test's output.
+impl Show for Totp {
+    fn show(x: Totp, mut s: str) {
+        s.push("Totp { secret: [hidden], issuer: ${x.issuer}, account: ${x.account}, digits: ${x.digits}, ")
+        s.push("period: ${x.period}, algorithm: ${x.algorithm}, piece: ${x.piece}, alone: ${x.alone}, fixed: ${x.fixed} }")
+    }
+}
+
+/// Wipes the secret, and the names with it.
+pub fn Totp.zeroize(mut t: Totp) {
+    std.text.zeroize(mut t.secret)
+    std.text.zeroize(mut t.issuer)
+    std.text.zeroize(mut t.account)
+}
+
 /// A code and the whole seconds left before it rolls over.
 pub struct Code { code: str, remaining: u32 }
 
 /// Stands for "this shared login has a one-time code; its owner has it"
 /// on a member's device (SPEC.md 6.11): no secret, so it can never make
-/// a code (`code_at` fails), and kept on one device so a quick store
+/// a code (`code_at` says whose it is), and kept on one device so a quick store
 /// holds it as it is.
 pub fn Totp.owner_marker() -> Totp { Totp { secret: "", alone: true } }
 
@@ -75,24 +103,26 @@ pub fn Totp.fixed_value(value: str) -> Option<Totp> {
 pub fn Totp.is_owner_marker(t: Totp) -> bool { t.secret.is_empty() && t.piece == 0 }
 
 /// Build from a base32 setup key typed by hand, with the usual defaults.
-/// Validates that the secret decodes.
+/// Validates that the secret decodes, with nothing missing.
 pub fn Totp.from_secret(secret: str, issuer: str, account: str) -> Totp fails { Error } {
-    let t = Totp {
-        secret: totp.text.trim(secret).to_owned(),
+    Totp {
+        secret: canonical_secret(secret)?,
         issuer: totp.text.trim(issuer).to_owned(),
         account: totp.text.trim(account).to_owned(),
     }
-    let _ = decode_secret(t.secret)?
-    t
 }
 
 /// The code for the step containing `unix_seconds`, zero-padded to
 /// `digits`, and the whole seconds left before it rolls over (1..=period).
+/// `CodeNeedsTwoDevices` for a piece, `CodeWithOwner` for
+/// `Totp.owner_marker`, `BadOtpauth` for a secret that is damaged.
 pub fn Totp.code_at(t: Totp, unix_seconds: u64) -> Code fails { Error } {
     let period = (if t.period == 0 { DEFAULT_PERIOD } else { t.period }).to_u64()
     let digits = std.num.clamp(t.digits, 6, 8).to_u64()
     if t.piece != 0 { fail .CodeNeedsTwoDevices }
+    if t.is_owner_marker() { fail .CodeWithOwner }
     let key = decode_secret(t.secret)?
+    defer key.zeroize()
     if t.fixed {
         // The value itself; it does not roll over (0 seconds left).
         let code = try { std.text.from_utf8_slice(key)? } catch {
@@ -104,10 +134,21 @@ pub fn Totp.code_at(t: Totp, unix_seconds: u64) -> Code fails { Error } {
     let counter = unix_seconds / period
     let msg = std.bytes.Bytes.with_capacity(8)
     msg.push_u64_be(counter)
+    let mac: [u8; 64] = [0; 64]
+    defer std.mem.volatile_zero(mut mac)
     let code = match t.algorithm {
-        .Sha1 => truncate(std.crypto.hmac_sha1(key, msg), digits),
-        .Sha256 => truncate(std.crypto.hmac_sha256(key, msg), digits),
-        .Sha512 => truncate(std.crypto.hmac_sha512(key, msg), digits),
+        .Sha1 => {
+            std.crypto.hmac_sha1_into(key, msg, mut mac[0..20])
+            truncate(mac[0..20], digits)
+        },
+        .Sha256 => {
+            std.crypto.hmac_sha256_into(key, msg, mut mac[0..32])
+            truncate(mac[0..32], digits)
+        },
+        .Sha512 => {
+            std.crypto.hmac_sha512_into(key, msg, mut mac)
+            truncate(mac, digits)
+        },
     }
     Code { code, remaining: (period - unix_seconds % period).to_u32() }
 }
@@ -116,13 +157,19 @@ pub fn Totp.code_at(t: Totp, unix_seconds: u64) -> Code fails { Error } {
 /// degree-one Shamir share over GF(2^8), byte by byte, with coefficients
 /// derived from [key] (the vault's code-piece key) and the secret, so
 /// every unlocked device makes the same pieces. Any two pieces give the
-/// secret back; one alone says nothing about it.
+/// secret back; one alone says how long it is and, as no coefficient is
+/// zero, one value of 256 that each byte is not: a tenth of a bit of a
+/// 160-bit secret.
 pub fn Totp.piece_for(t: Totp, x: u8, key: [u8; 32]) -> Totp fails { Error } {
     if x == 0 || t.piece != 0 { fail .BadOtpauth }
     let secret = decode_secret(t.secret)?
+    defer secret.zeroize()
     let coeffs = coefficients(key, secret)
-    let piece: Vec<u8> = [secret[i] ^ gf_mul(coeffs[i], x) for i in 0..secret.len()]
-    Totp { secret: encode_secret(piece), piece: x, ..t.clone() }
+    defer coeffs.zeroize()
+    let piece: Vec<u8> = Vec.with_capacity(secret.len())
+    defer piece.zeroize()
+    for i in 0..secret.len() { piece.push(secret[i] ^ gf_mul(coeffs[i], x)) }
+    t.with_secret(encode_secret(piece), x)
 }
 
 /// The whole secret from two devices' pieces of the same code.
@@ -135,19 +182,58 @@ pub fn Totp.join(a: Totp, b: Totp) -> Totp fails { Error } {
         || a.digits != b.digits
         || a.period != b.period
         || a.algorithm != b.algorithm
+        || a.fixed != b.fixed
     {
         fail .BadOtpauth
     }
     let y1 = decode_secret(a.secret)?
+    defer y1.zeroize()
     let y2 = decode_secret(b.secret)?
+    defer y2.zeroize()
     if y1.len() != y2.len() { fail .BadOtpauth }
     // f(0) = (y1*x2 + y2*x1) / (x1 + x2), with + = xor.
     let inv = gf_inv(x1 ^ x2)
-    let secret: Vec<u8> = [gf_mul(gf_mul(y1[i], x2) ^ gf_mul(y2[i], x1), inv) for i in 0..y1.len()]
-    Totp { secret: encode_secret(secret), piece: 0, ..a.clone() }
+    let secret: Vec<u8> = Vec.with_capacity(y1.len())
+    defer secret.zeroize()
+    for i in 0..y1.len() { secret.push(gf_mul(gf_mul(y1[i], x2) ^ gf_mul(y2[i], x1), inv)) }
+    a.with_secret(encode_secret(secret), 0)
 }
 
-fn encode_secret(bytes: [u8]) -> str { totp.base32.encode(bytes) }
+/// This code with another secret. Field by field: `..t.clone()` would make a
+/// copy of the old secret only to drop it.
+fn Totp.with_secret(t: Totp, move secret: str, piece: u8) -> Totp {
+    Totp {
+        secret,
+        issuer: t.issuer.clone(),
+        account: t.account.clone(),
+        digits: t.digits,
+        period: t.period,
+        algorithm: t.algorithm,
+        piece,
+        alone: t.alone,
+        fixed: t.fixed,
+    }
+}
+
+const LETTERS: [u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+
+/// Base32, unpadded. Not std's: that one leaves short ones on the stack.
+fn encode_secret(bytes: [u8]) -> str {
+    let out = std.text.with_capacity((bytes.len() * 8 + 4) / 5)
+    let bits: u32 = 0
+    let held: u32 = 0
+    for b in bytes {
+        bits = (bits << 8) | b.to_u32()
+        held += 8
+        while held >= 5 {
+            held -= 5
+            out.push_byte(LETTERS[((bits >> held) & 31).to_u64()] & 127)
+        }
+        bits = bits & ((1u32 << held) - 1)
+    }
+    if held > 0 { out.push_byte(LETTERS[((bits << (5 - held)) & 31).to_u64()] & 127) }
+    out
+}
 
 /// One nonzero coefficient per secret byte (a zero one would leave that
 /// byte in the clear in every piece).
@@ -161,9 +247,11 @@ fn coefficients(key: [u8; 32], secret: [u8]) -> Vec<u8> {
         n.push_u32_be(block)
         m.update(n)
         m.update(secret)
-        for b in m.finish() {
+        let mac = m.finish()
+        for b in mac {
             if b != 0 && out.len() < secret.len() { out.push(b) }
         }
+        std.mem.volatile_zero(mut mac)
         block += 1
     }
     out
@@ -210,34 +298,90 @@ fn truncate(mac: [u8], digits: u64) -> str {
     code
 }
 
-/// Decode a base32 secret, tolerating whitespace, lowercase and padding, as
-/// people paste setup keys by hand.
-fn decode_secret(secret: str) -> Vec<u8> fails { Error } {
-    let cleaned: Vec<u8> = Vec.with_capacity(secret.len())
-    for c in secret.chars() {
-        if std.text.is_whitespace(c) || c == '=' { continue }
-        // Not a letter of any base32 alphabet, so refused below.
-        cleaned.push(if c < 128 { std.text.ascii_upper(c.to_u8()) } else { 0 })
+/// A setup key as it comes in, typed or scanned, in the one form a new code is
+/// stored in: upper case, with no white space and no padding. Refused if it is
+/// not whole: a length no base32 has, or bits left over in the last letter,
+/// means that letters are missing or wrong.
+fn canonical_secret(entered: str) -> str fails { Error } {
+    let key = decode_secret(entered)?
+    defer key.zeroize()
+    let secret = encode_secret(key)
+    // What is dropped in decoding does not come back.
+    let at: u64 = 0
+    let same = true
+    for c in entered.chars() {
+        let .Some(l) = letter(c) else { continue }
+        if at >= secret.len() || secret.byte(at) != l { same = false }
+        at += 1
     }
-    if cleaned.is_empty() { fail .BadOtpauth }
-    let .Some(bytes) = totp.base32.decode(cleaned) else { fail .BadOtpauth }
-    if bytes.is_empty() { fail .BadOtpauth }
-    bytes
+    if !same || at != secret.len() {
+        std.text.zeroize(mut secret)
+        fail .BadOtpauth
+    }
+    secret
+}
+
+/// A letter of a base32 secret in upper case, tolerating whitespace, lowercase
+/// and padding, as people paste setup keys by hand: `.None` for what is passed
+/// over, 0 for what is not ASCII.
+fn letter(c: std.text.Char) -> Option<u8> {
+    if std.text.is_whitespace(c) || c == '=' { return .None }
+    .Some(if c < 128 { std.text.ascii_upper(c.to_u8()) } else { 0 })
+}
+
+/// Decode a secret as stored, so as earlier versions took it: letters or bits
+/// that make no whole byte at the end are dropped (`canonical_secret` refuses
+/// them in a new one).
+fn decode_secret(secret: str) -> Vec<u8> fails { Error } {
+    // Room for all of it, so that it never moves and leaves a copy behind.
+    let key: Vec<u8> = Vec.with_capacity(secret.len() * 5 / 8)
+    errdefer key.zeroize()
+    let bits: u32 = 0
+    let held: u32 = 0
+    for c in secret.chars() {
+        let .Some(l) = letter(c) else { continue }
+        let value: u8 = 0
+        if l >= 'A' && l <= 'Z' {
+            value = l - 'A'
+        } else if l >= '2' && l <= '7' {
+            value = l - '2' + 26
+        } else {
+            fail .BadOtpauth
+        }
+        bits = (bits << 5) | value.to_u32()
+        held += 5
+        if held >= 8 {
+            held -= 8
+            key.push((bits >> held).to_u8())
+            bits = bits & ((1u32 << held) - 1)
+        }
+    }
+    if key.is_empty() { fail .BadOtpauth }
+    key
 }
 
 /// Parse an `otpauth://totp/LABEL?secret=..&issuer=..&digits=..&period=..&algorithm=..`
 /// URI, as scanned from a QR. The LABEL is `Issuer:Account` or just `Account`;
 /// an explicit `issuer=` parameter wins over the label's issuer. HOTP URIs and
-/// anything without a valid secret are rejected.
+/// anything without a valid secret are rejected, and so is a link that asks for
+/// a code Vulti does not make (`CodeNotSupported`): with another algorithm,
+/// length or period in its place every code would be wrong, and nothing would
+/// say so. A parameter that is missing or empty is the usual one; a link that
+/// gives its secret, or what the code depends on, twice is rejected.
 pub fn parse_otpauth(uri: str) -> Totp fails { Error } {
-    if !uri.starts_with("otpauth://totp/") && !uri.starts_with("otpauth://TOTP/") {
-        fail .BadOtpauth
+    // A link's scheme and host may be in either case (RFC 3986, 3.1 and 3.2.2),
+    // and QR codes hold capitals in less space.
+    let start = "otpauth://totp/"
+    if uri.len() < start.len() { fail .BadOtpauth }
+    for i in 0..start.len() {
+        if std.text.ascii_lower(uri.byte(i)) != start.byte(i) { fail .BadOtpauth }
     }
     let rest: view str = uri[15..]
     let q = std.bytes.find_byte(rest, 0, rest.len(), '?')
     let label = percent_decode(rest[..q])
     // Owned: the checker refuses to split a view (`view_escapes`).
-    let query = if q < rest.len() { rest[q + 1..].clone() } else { "" }
+    let query = rest[std.num.min(q + 1, rest.len())..].clone()
+    defer std.text.zeroize(mut query)
 
     let colon = std.bytes.find_byte(label, 0, label.len(), ':')
     let label_issuer = ""
@@ -250,45 +394,59 @@ pub fn parse_otpauth(uri: str) -> Totp fails { Error } {
     }
 
     let secret = ""
+    defer std.text.zeroize(mut secret)
     let issuer = ""
     let digits = DEFAULT_DIGITS
     let period = DEFAULT_PERIOD
     let algorithm: Algorithm = .Sha1
+    let given: Vec<str> = []
 
     for pair in query.split_views("&") {
         // An empty pair has no key, so it falls through the match below.
         let eq = std.bytes.find_byte(pair, 0, pair.len(), '=')
         let key = std.text.ascii_lower_str(pair[..eq].clone())
-        let value = percent_decode(if eq < pair.len() { pair[eq + 1..] } else { "" })
+        // (An `if` here would make a copy of the value that nothing wipes.)
+        let value = percent_decode(pair[std.num.min(eq + 1, pair.len())..])
+        defer std.text.zeroize(mut value)
+        // Which of two keys is meant? Another app may take the other one.
+        if key == "secret" || key == "digits" || key == "period" || key == "algorithm" {
+            if given.contains(key) { fail .BadOtpauth }
+            given.push(key.clone())
+        }
         match key {
-            "secret" => { secret = move value },
-            "issuer" => { issuer = move value },
-            "digits" => { digits = (totp.text.parse_uint(value, 255) ?? DEFAULT_DIGITS.to_u64()).to_u8() },
-            "period" => {
-                period = (totp.text.parse_uint(value, 4294967295) ?? DEFAULT_PERIOD.to_u64()).to_u32()
-            },
+            "secret" => { secret = std.mem.take(mut value) },
+            "issuer" => { issuer = totp.text.trim(value).to_owned() },
+            "digits" => { digits = number(value, 255, DEFAULT_DIGITS.to_u32())?.to_u8() },
+            "period" => { period = number(value, 4294967295, DEFAULT_PERIOD)? },
             "algorithm" => {
-                algorithm = match std.text.ascii_upper_str(value) {
+                algorithm = match std.text.ascii_upper_str(value).replace("-", "") {
+                    "" | "SHA1" => .Sha1,
                     "SHA256" => .Sha256,
                     "SHA512" => .Sha512,
-                    _ => .Sha1,
+                    _ => { fail .CodeNotSupported },
                 }
             },
             _ => {},
         }
     }
 
-    if secret.is_empty() { fail .BadOtpauth }
-    let _ = decode_secret(secret)?
+    if digits < 6 || digits > 8 || period == 0 { fail .CodeNotSupported }
 
     Totp {
-        secret,
+        secret: canonical_secret(secret)?,
         issuer: if issuer.is_empty() { label_issuer } else { issuer },
         account,
-        digits: std.num.clamp(digits, 6, 8),
-        period: if period == 0 { DEFAULT_PERIOD } else { period },
+        digits,
+        period,
         algorithm,
     }
+}
+
+/// A link's number; `usual` when it is given empty.
+fn number(value: str, max: u64, usual: u32) -> u32 fails { Error } {
+    if value.is_empty() { return usual }
+    let .Some(n) = totp.text.parse_uint(value, max) else { fail .CodeNotSupported }
+    n.to_u32()
 }
 
 /// Minimal percent-decoding for otpauth labels and parameters (`%XX`). Leaves
@@ -296,6 +454,7 @@ pub fn parse_otpauth(uri: str) -> Totp fails { Error } {
 fn percent_decode(s: str) -> str {
     let bytes: [u8] = s
     let out: Vec<u8> = Vec.with_capacity(bytes.len())
+    defer out.zeroize()
     let i: u64 = 0
     while i < bytes.len() {
         if bytes[i] == '%' && i + 2 < bytes.len() {

@@ -252,7 +252,22 @@ pub fn edges() -> Vec<Case> {
     for p in ["0", "1", "60", "4294967295", "4294967296", "18446744073709551616", "+60", "00060", "", "x", "-30", "6 0"] {
         v.push(Case::ParseOtpauth(format!("otpauth://totp/a?secret=MY&period={p}").into()));
     }
-    for a in ["SHA1", "sha256", "Sha512", "SHA-256", "MD5", "", "SHA256 ", "ſHA256", "%53HA256"] {
+    // Given twice.
+    for m in ["secret=MY", "secret=", "Secret=MZXQ", "period=30&period=60", "digits=6&digits=6", "digits=9&digits=6",
+              "algorithm=SHA1&algorithm=", "issuer=a&issuer=b", "x=1&x=2", "period=&period="] {
+        v.push(Case::ParseOtpauth(format!("otpauth://totp/a?secret=MY&{m}").into()));
+    }
+    for start in ["OTPAUTH://TOTP/", "OTPAUTH://totp/", "oTpAuTh://ToTp/", "OTPAUTH://HOTP/", "otpauth:/totp/", "otpauth://totpé", "otpauth://tot\u{212a}/"] {
+        v.push(Case::ParseOtpauth(format!("{start}B:a?SECRET=MY").into()));
+    }
+    // More than one thing wrong: which error comes first.
+    for m in ["algorithm=MD5", "digits=9", "digits=x", "period=0"] {
+        v.push(Case::ParseOtpauth(format!("otpauth://totp/a?{m}").into()));
+        v.push(Case::ParseOtpauth(format!("otpauth://totp/a?secret=MZ&{m}").into()));
+        v.push(Case::ParseOtpauth(format!("otpauth://totp/a?secret=MY&secret=MY&{m}").into()));
+        v.push(Case::ParseOtpauth(format!("otpauth://totp/a?{m}&secret=MY&secret=MY").into()));
+    }
+    for a in ["SHA-1", "sha-512", "--SHA-2-5-6", "-", "SHA224", "HMACSHA1", "SHA1", "sha256", "Sha512", "SHA-256", "MD5", "", "SHA256 ", "ſHA256", "%53HA256"] {
         v.push(Case::ParseOtpauth(format!("otpauth://totp/a?secret=MY&algorithm={a}").into()));
     }
     v.push(Case::ParseOtpauth(b"otpauth://totp/\xff?secret=MY".to_vec()));
@@ -284,6 +299,23 @@ pub fn edges() -> Vec<Case> {
     ] {
         forms.push(ok.replacen(from, to, 1));
     }
+    // Half a surrogate pair: skipped with an unknown member's value, refused
+    // wherever serde decodes.
+    for x in [r#""\ud800""#, r#""\udc00x""#, r#"[{"\ud800":"\"\\\udc00"}]"#, r#""\ud83d\ude00""#, r#""\uD83D\uD83D\uDE00""#, r#""\\ud800""#] {
+        for (from, to) in [
+            ("30}", format!("30,\"x\":{x}}}")),
+            ("30}", format!("30 , \"x\" :\n{x} , \"y\\\"\":{x} }}")),
+            ("{", format!("{{\"x\":{x},")),
+            ("\"i\"", x.to_string()),
+            ("30}", format!("30,\"algorithm\":{{\"Sha1\":{x}}}}}")),
+            ("30}", format!("30,\"piece\":{x}}}")),
+            ("30}", format!("30,\"\\ud800\":0,\"x\":{x}}}")),
+            ("30}", format!("30,\"x\":{x}")),
+        ] {
+            forms.push(ok.replacen(from, &to, 1));
+        }
+    }
+    forms.push(r#"["MY","\ud800","a",6,30]"#.into());
     // Deep in an unknown member: serde_json counts no depth there.
     for depth in [120, 126, 127, 128, 129, 1000] {
         let x = format!("30,\"x\":{}{}}}", "[".repeat(depth), "]".repeat(depth));
@@ -316,9 +348,23 @@ fn secret(r: &mut Rng) -> String {
     };
     let lower = r.chance(1, 4);
     let spaced = r.chance(1, 4);
+    let mut letters: Vec<u8> = (0..n).map(|_| *r.pick(B32)).collect();
+    // Mostly a whole key, as strict entry wants it: a length base32 has, and
+    // no bits left over in the last letter.
+    if r.chance(5, 6) {
+        while matches!(letters.len() % 8, 1 | 3 | 6) {
+            letters.pop();
+        }
+        let left = letters.len() * 5 % 8;
+        if left > 0 {
+            let last = letters.last_mut().expect("bits left over are in a letter");
+            let value = B32.iter().position(|b| b == last).expect("a letter of base32");
+            *last = B32[value >> left << left];
+        }
+    }
     let mut s = String::new();
-    for _ in 0..n {
-        let c = *r.pick(B32) as char;
+    for c in letters {
+        let c = c as char;
         s.push(if lower && r.chance(7, 8) { c.to_ascii_lowercase() } else { c });
         if spaced && r.chance(1, 4) {
             s.push(space(r));
@@ -388,7 +434,7 @@ fn totp(r: &mut Rng) -> (Vec<u8>, u64) {
         f.push(format!("\"fixed\":{}", r.chance(1, 2)));
     }
     if r.chance(1, 8) {
-        f.push(format!("\"later\":{}", r.pick(&["1.5e3", "[{\"secret\":[]}]", "\"x\\n\"", "null"])));
+        f.push(format!("\"later\":{}", r.pick(&["1.5e3", "[{\"secret\":[]}]", "\"x\\n\"", "null", "\"\\ud800\"", "{\"\\udfff\":\"\\\\\"}"])));
     }
     if r.chance(1, 4) {
         for i in (1..f.len()).rev() {
@@ -455,15 +501,20 @@ fn uri(r: &mut Rng) -> Vec<u8> {
             }
             1 | 2 => ("digits", match r.below(4) {
                 0 => r.pick(&["+8", "", "256", "-1", "08", "x", "8 "]).to_string(),
-                _ => digits(r).to_string(),
+                1 => digits(r).to_string(),
+                _ => r.range(6, 8).to_string(),
             }),
             3 => ("period", match r.below(4) {
                 0 => r.pick(&["+60", "", "4294967296", "0060", "x"]).to_string(),
                 _ => period(r).to_string(),
             }),
-            4 => ("algorithm", r.pick(&["SHA1", "SHA256", "SHA512", "sha256", "sHa512", "SHA3"]).to_string()),
+            4 => ("algorithm", r.pick(&["SHA1", "SHA256", "SHA512", "sha256", "sHa512", "SHA-256", "SHA-1", "", "SHA3"]).to_string()),
             _ => ("image", "x".into()),
         };
+        // Given twice, a link is mostly refused: not too often.
+        if r.chance(9, 10) && params.iter().any(|(had, _)| had.eq_ignore_ascii_case(k)) {
+            continue;
+        }
         params.push((mixed(r, k), val.into_bytes()));
     }
     if r.chance(1, 3) {

@@ -33,36 +33,51 @@ fn stored(b: &[u8]) -> Option<Totp> {
     serde_json::from_str(text(b)?).ok()
 }
 
-fn json(t: Totp) -> Option<Vec<u8>> {
-    Some(serde_json::to_vec(&t).expect("a Totp serialises"))
+/// A Totp in its stored form, or the error: seam/totp.h's one byte for each,
+/// `None` for BadOtpauth.
+fn json(t: Result<Totp, Error>) -> Option<Vec<u8>> {
+    match t {
+        Ok(t) => Some(serde_json::to_vec(&t).expect("a Totp serialises")),
+        Err(e) => error(e),
+    }
+}
+
+fn error(e: Error) -> Option<Vec<u8>> {
+    match e {
+        Error::BadOtpauth => None,
+        Error::CodeNeedsTwoDevices => Some(vec![2]),
+        Error::CodeWithOwner => Some(vec![3]),
+        Error::CodeNotSupported => Some(vec![4]),
+        _ => panic!("totp gave an error the seam has no answer for"),
+    }
 }
 
 impl Ops for RustRef {
     fn code_at(&self, totp: &[u8], unix_seconds: u64) -> Option<Vec<u8>> {
-        let mut f = Frame::new();
         match stored(totp)?.code_at(unix_seconds) {
-            Ok((code, remaining)) => f.u8(1).u32(remaining).str(&code),
-            Err(Error::CodeNeedsTwoDevices) => f.u8(2),
-            Err(Error::BadOtpauth) => return None,
-            Err(_) => panic!("code_at gave an error the seam has no answer for"),
-        };
-        Some(f.into_vec())
+            Ok((code, remaining)) => {
+                let mut f = Frame::new();
+                f.u8(1).u32(remaining).str(&code);
+                Some(f.into_vec())
+            }
+            Err(e) => error(e),
+        }
     }
 
     fn parse_otpauth(&self, uri: &[u8]) -> Option<Vec<u8>> {
-        json(parse_otpauth(text(uri)?).ok()?)
+        json(parse_otpauth(text(uri)?))
     }
 
     fn from_secret(&self, secret: &[u8], issuer: &[u8], account: &[u8]) -> Option<Vec<u8>> {
-        json(Totp::from_secret(text(secret)?, text(issuer)?, text(account)?).ok()?)
+        json(Totp::from_secret(text(secret)?, text(issuer)?, text(account)?))
     }
 
     fn fixed_value(&self, value: &[u8]) -> Option<Vec<u8>> {
-        json(Totp::fixed_value(text(value)?)?)
+        json(Ok(Totp::fixed_value(text(value)?)?))
     }
 
     fn owner_marker(&self) -> Option<Vec<u8>> {
-        json(Totp::owner_marker())
+        json(Ok(Totp::owner_marker()))
     }
 
     fn is_owner_marker(&self, totp: &[u8]) -> Option<Vec<u8>> {
@@ -71,11 +86,11 @@ impl Ops for RustRef {
 
     fn piece_for(&self, totp: &[u8], x: u64, key: &[u8]) -> Option<Vec<u8>> {
         let t = stored(totp)?;
-        json(t.piece_for(u8::try_from(x).ok()?, key.try_into().ok()?).ok()?)
+        json(t.piece_for(u8::try_from(x).ok()?, key.try_into().ok()?))
     }
 
     fn join(&self, a: &[u8], b: &[u8]) -> Option<Vec<u8>> {
-        json(Totp::join(&stored(a)?, &stored(b)?).ok()?)
+        json(Totp::join(&stored(a)?, &stored(b)?))
     }
 }
 
