@@ -155,7 +155,7 @@ fn vectors() {
 fn what_changed_since_the_first_rule() {
     const WHY: [(&str, &[&str], &[usize]); 5] = [
         (
-            "folders alike but for case: a small letter first, as Swift has it (Kotlin's order is its hash set's)",
+            "folders alike but for case: a small letter first, as both apps now have it (Kotlin's was its hash set's order)",
             &["subfolders", "move targets"],
             &[
                 20, 24, 30, 32, 35, 38, 50, 80, 142, 147, 156, 232, 236, 239, 311, 332, 364, 386, 485, 564, 565, 628, 643, 644, 648, 649, 650, 659,
@@ -196,6 +196,12 @@ fn what_changed_since_the_first_rule() {
     assert_eq!((n, all.len()), (46, 720));
 }
 
+/// Letters whose other case is new in Unicode 18.
+fn new_in_18(c: char) -> bool {
+    let other = c.to_lowercase().chain(c.to_uppercase()).find(|x| *x != c).unwrap_or(c);
+    [c, other].iter().any(|c| matches!(*c as u32, 0xA7DD | 0xA7E2 | 0xAB6C | 0xAB6D | 0x1DF40..=0x1DF95))
+}
+
 /// Every character alone, as a title and as a file's ending. The 41 on which
 /// the apps agree and Blood does not are letters whose other case is new in
 /// Unicode 18, which Blood has and the apps' systems not yet.
@@ -210,19 +216,55 @@ fn every_character_as_the_apps_where_they_agree() {
     let text = |c: &char| Ask::Text { title: c.to_string(), file: format!("a.{c}"), size: 1, point: ".".into() };
     let cases: Vec<Case> = all.iter().map(|c| Case { vault_no: 0, vault: none.clone(), ask: text(c) }).collect();
     let (k, s) = (Ref::Kotlin.run(&cases), Ref::Swift.run(&cases));
-    let new = |c: char| {
-        let other = c.to_lowercase().chain(c.to_uppercase()).find(|x| *x != c).unwrap_or(c);
-        [c, other].iter().any(|c| matches!(*c as u32, 0xA7DD | 0xA7E2 | 0xAB6C | 0xAB6D | 0x1DF40..=0x1DF95))
-    };
     let mut differ = 0;
     for (i, c) in all.iter().enumerate() {
         let p = |b: &[u8]| Answer::parse(4, b).unwrap();
         let not = overruled(&p(&k[i]), &p(&s[i]), &p(blood.run(&cases[i]).bytes().unwrap()));
-        assert!(not.is_empty() || new(*c), "U+{:04X}: {not:?}", *c as u32);
+        assert!(not.is_empty() || new_in_18(*c), "U+{:04X}: {not:?}", *c as u32);
         differ += !not.is_empty() as usize;
     }
     println!("{} characters, {differ} not as both apps", all.len());
     assert_eq!(differ, 41);
+}
+
+/// Folders alike but for one character's case, for every character that has
+/// another: which of two comes first.
+#[test]
+fn folders_alike_but_for_case_as_the_apps_where_they_agree() {
+    let Some(blood) = Blood::load() else { return };
+    if !ready() {
+        return;
+    }
+    let mut alike = std::collections::BTreeMap::<String, Vec<char>>::new();
+    for c in (0..=0x10FFFFu32).filter_map(char::from_u32) {
+        alike.entry(rule::caseless(&c.to_string())).or_default().push(c);
+    }
+    let sets: Vec<Vec<char>> = alike.into_values().filter(|v| v.len() > 1).collect();
+    let files = |extra: Vec<String>| Ask::Files {
+        folder: String::new(), query: String::new(), extra, from: String::new(), to: String::new(), parent: String::new(), name: String::new(), same: None,
+    };
+    let cases: Vec<Case> = sets.iter().map(|v| one(vec![], files(v.iter().map(|c| format!("a{c}b")).collect()))).collect();
+    let (k, s) = (Ref::Kotlin.run(&cases), Ref::Swift.run(&cases));
+    let (mut apart, mut wrong, mut new) = (vec![], vec![], 0);
+    for (i, set) in sets.iter().enumerate() {
+        let p = |b: &[u8]| Answer::parse(cases[i].ask.op(), b).unwrap();
+        let (k, s, b) = (p(&k[i]), p(&s[i]), p(blood.run(&cases[i]).bytes().unwrap()));
+        let say = |a: &Answer| if let Answer::Files(f) = a { f.subfolders.join(" ") } else { unreachable!() };
+        let line = format!("{:04X?}: Kotlin {}, Swift {}, Blood {}", set.iter().map(|c| *c as u32).collect::<Vec<_>>(), say(&k), say(&s), say(&b));
+        if !overruled(&k, &s, &b).is_empty() {
+            if set.iter().all(|c| new_in_18(*c)) {
+                new += 1;
+                continue;
+            }
+            wrong.push(line);
+        } else if k != s {
+            apart.push(line);
+        }
+    }
+    println!("{} sets of letters alike but for case; the apps part on {}", sets.len(), apart.len());
+    println!("{}", apart.join("\n"));
+    println!("the apps agree and Blood differs on {} and {new} new in Unicode 18\n{}", wrong.len(), wrong.join("\n"));
+    assert_eq!(wrong, [""; 0]);
 }
 
 /// The port's Final_Sigma (`text.label_key`) against the core's own
@@ -266,9 +308,9 @@ fn apps_depart_from_the_rule_only_as_documented() {
         }
         println!("{}", t.report(&format!("{r:?} / rule")));
         let not: &[&str] = match r {
-            // Letters, and folders alike but for case: nothing else.
+            // Letters: nothing else.
             Ref::Kotlin => &[
-                "file type", "file order: numbers", "file order: accents and other scripts", "file order: one text but for case", "folder order: numbers",
+                "file type", "file order: numbers", "file order: accents and other scripts", "file order: one text but for case", "folder order: one text but for case", "folder order: numbers",
                 "folder order: accents and other scripts", "row order: characters above U+FFFF", "row order: decomposed accents", "row order: other letters",
                 "groups: rows put together or apart", "groups: their order or heading", "search: text matching", "files: search matching", "site page: order",
             ],
@@ -314,6 +356,7 @@ fn the_examples_in_differences_md() {
         ("zero width space", view(users("bob", "x"), "\u{200b}bob", NAME, ALL), &[0], &[0], &[0]),
         ("labels alike to the core", view(vec![label("a", "İx"), label("b", "i\u{307}x")], "", LABEL, ALL), &[0, 1], &[0, 1], &[0, 1]),
         ("a note in Greek capitals", view(vec![note], "ΟΔΟΣ", NAME, ALL), &[0], &[0], &[0]),
+        ("fractions are no address", view(vec![login("a", "½.¼", "")], "¼", NAME, ALL), &[], &[], &[]),
         // And still do on these.
         ("7 emoji and full width", view(users("Ａ", "😀"), "", NAME, ALL), &[1, 0], &[0, 1], &[1, 0]),
         ("8 decomposed", view(users("f", "e\u{301}clair"), "", NAME, ALL), &[1, 0], &[0, 1], &[1, 0]),
@@ -321,7 +364,6 @@ fn the_examples_in_differences_md() {
         ("11 family", view(users("👨‍👩‍👧", "x"), "👩", NAME, ALL), &[0], &[], &[0]),
         ("11 heart", view(users("❤️", "x"), "❤", NAME, ALL), &[0], &[], &[0]),
         ("12 hidden", view(vec![login("a", ".hidden", "")], "hidden", NAME, ALL), &[], &[0], &[]),
-        ("12 a number to Swift", view(vec![login("a", "½.¼", "")], "¼", NAME, ALL), &[], &[0], &[]),
     ];
     let blood = Blood::load();
     let cases: Vec<Case> = list.iter().enumerate().map(|(i, l)| Case { vault_no: i, ..l.1.clone() }).collect();

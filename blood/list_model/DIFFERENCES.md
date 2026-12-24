@@ -25,16 +25,21 @@ does not:
 
 | Seed | All alike | Blood as Kotlin | as Swift | All differ | **Apps agree, Blood differs** | 2FA by kind |
 |---|---|---|---|---|---|---|
-| 3340 | 8,229 | 714 | 278 | 508 | **0** | 271 |
-| 424242 | 8,218 | 691 | 282 | 538 | **0** | 271 |
-| 1 | 8,225 | 764 | 278 | 465 | **0** | 268 |
-| 2 | 8,207 | 726 | 307 | 497 | **0** | 263 |
-| 3 | 8,202 | 748 | 277 | 515 | **0** | 258 |
+| 3340 | 8,492 | 1,214 | 15 | 8 | **0** | 271 |
+| 424242 | 8,491 | 1,213 | 11 | 14 | **0** | 271 |
+| 1 | 8,496 | 1,222 | 9 | 5 | **0** | 268 |
+| 2 | 8,500 | 1,214 | 14 | 9 | **0** | 263 |
+| 3 | 8,456 | 1,247 | 24 | 15 | **0** | 258 |
 
-"All differ" is mostly a folder list with two causes in it: Blood is with
-Kotlin on one and with Swift on the other. 2FA by kind is only in Swift, and
-Blood is held to it: 1,324 of the 1,331 are the same, the other 7 are classes
+"All differ" is an answer with two causes in it: Blood is with Kotlin on one
+and with Swift on the other. 2FA by kind is only in Swift, and
+Blood is held to it: 1,325 of the 1,331 are the same, the other 6 are classes
 7, 9 and 11 below.
+
+`folders_alike_but_for_case_as_the_apps_where_they_agree` does the same for
+folders that differ in one character's case, for every one of the 1,499 sets of
+such characters. It found what the generated names had not: "ǅ" goes before
+"Ǆ" (and three pairs like it) in both apps, and the port had them the other way.
 
 **The one exception**, checked character by character over all 1,112,064: 41
 letters (U+0277, U+027C, U+AB4B, U+AB4C, and 37 first assigned in Unicode 18)
@@ -45,19 +50,25 @@ apps will answer the same once their systems have Unicode 18.
 ## Where the apps differ, and whom the port follows
 
 Counts are from `differences 1200 53759` (harness-list_model): 11,675 cases, of
-which **1,793 differ** between Kotlin and Swift (327 of 2,924 with ASCII text
+which **1,462 differ** between Kotlin and Swift (166 of 2,924 with ASCII text
 only). The generator prefers awkward text: a count says how often a cause
 shows there, not how often a user meets it. A case can count under several.
-(Before it also made folders alike but for case, it gave 1,690 of 11,669.)
+
+At the commit before (0740d387) it was 1,793, 512 of them folders alike but for
+case in Kotlin's chance order. That class is gone, and two others seem to have
+grown: folder order by accents from 801 to 822, by numbers from 77 to 133.
+They did not. A list counts under the first place where the two apps part, so a
+case tie hid what came after it. Against the port, which had Swift's order of
+such ties already, Swift differed in 822 and 133 before as well.
 
 | # | Class | Cases | Kotlin | Swift | Port | Why |
 |---|---|---|---|---|---|---|
-| 1 | Folder order: other scripts, accents | 801 | "Taxes", "École" | "École", "Taxes" | Kotlin | Swift asks the system for the language's order (`localizedStandardCompare`); Blood has no collation |
+| 1 | Folder order: other scripts, accents | 822 | "Taxes", "École" | "École", "Taxes" | Kotlin | Swift asks the system for the language's order (`localizedStandardCompare`); Blood has no collation |
 | | File order: the same | 363 | | | Kotlin | |
-| 2 | Folder order: numbers | 77 | "Year 10", "Year 9" | "Year 9", "Year 10" | Kotlin | the same |
+| 2 | Folder order: numbers | 133 | "Year 10", "Year 9" | "Year 9", "Year 10" | Kotlin | the same |
 | | File order: numbers | 46 | | | Kotlin | |
 | 3 | File order: spaces and punctuation | 59 | "a-b", "a_b" | "a_b", "a-b" | Kotlin | the same |
-| 4 | Folder order: one text but for case | 512 | the order of a hash set, so none | "taxes", "Taxes" | **Swift** | Kotlin's is arbitrary: of 5,000 random triples it gave all six orders. In byte order Blood would differ from both apps wherever Kotlin's chance order is Swift's |
+| 4 | Folder order: one text but for case | 0 | "taxes", "Taxes" | the same | both | see below for rare letters |
 | | File order: the same | 52 | by id | "tax", "Tax" | Kotlin | a defined order on both sides; the port's file order is Kotlin's throughout |
 | 5 | File type | 124 | "scan.a b" is "A B" | "FILE" | Kotlin | Swift's `pathExtension` refuses a space, "/" and marks of direction |
 | 6 | Letter sections; letter of a title | 23; 11 | "ª", "①…", "Ⓐ", "𝐀", "Ǆ" by their compatibility form | "#" | **Swift** | 1,002 characters. Kotlin needs compatibility decomposition, which Blood has not; Swift's are a small table |
@@ -66,17 +77,29 @@ shows there, not how often a user meets it. A case can count under several.
 | | File order: the same | 10 | | | Kotlin | |
 | 9 | Groups: order or heading | 39 | 7 and 8, in headings | | Kotlin | |
 | 10 | Groups: rows put together or apart | 2 | "éa" and "e◌́a" are two usernames | one | Kotlin | as 8 |
-| 11 | Search; search of files | 21; 5 | `👍` finds "👍🏽", `👩` "👨‍👩‍👧", `❤` "❤️", `e` "e◌́clair" | not found: whole visible characters only | Kotlin | finding is the more useful, and 8 |
+| 11 | Search; search of files | 20; 5 | `👍` finds "👍🏽", `👩` "👨‍👩‍👧", `❤` "❤️", `e` "e◌́clair" | not found: whole visible characters only | Kotlin | finding is the more useful, and 8 |
 | 12 | (in 11) a host's parts | | ".hidden" is searched as "" | as "hidden" | Kotlin | not domains either way |
-| | | | "½.¼" is not an address | is one, searched whole | Kotlin | |
 | 13 | Row order: other letters; site page order | 1; 1 | 7, met another way | | Kotlin | |
 
-So Blood differs from Kotlin only in classes 4 (folders) and 6, and from Swift
+In class 4 the apps still part on 328 of the 1,499 sets, none a letter people
+name folders with:
+
+- 318 with **Swift**: capitals above U+FFFF (307: "𐐀", "𐐨"), which Kotlin
+  compares by halves, and capitals newer than Java 17 (11: "Ꟁ"). Kotlin has
+  the capital first there.
+- 6 with **Kotlin**: "ı", "ſ", "ς", "µ", "ẛ" are small letters beside "i", "s",
+  "σ", "μ", "ṡ"; Swift has them elsewhere in the set.
+- 4 with **Kotlin**: "K" and U+212A, "Å" and U+212B, "Ω" and U+2126, "ι" and
+  U+1FBE are two folders; Swift's `Set<String>` takes them for one, and lists
+  one of the two.
+
+So Blood differs from Kotlin only in class 6 and those 318, and from Swift
 in the others; `apps_depart_from_the_rule_only_as_documented` holds that.
 The examples are a test too (`the_examples_in_differences_md`).
 
-Worth fixing in the app: Android's folders that differ only in case come in
-no order (class 4); sorting the paths before `sortedWith` would do.
+Worth fixing in the app: `FileTree.folders` in Swift is a `Set<String>`, so of
+two folders whose names only look the same one is not listed (the
+four pairs above).
 
 ## Not compared by the harness
 

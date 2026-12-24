@@ -194,9 +194,6 @@ pub enum Reference {
     Kotlin,
     /// PasswordImport.swift as it is.
     Swift,
-    /// No reference: Swift with two functions changed, which shows why the
-    /// two above part (build-runners.sh).
-    SwiftExact,
 }
 
 /// One case's answer, and the login pages.
@@ -206,7 +203,7 @@ pub struct Ran {
     pub pages: Vec<Option<String>>,
 }
 
-const JNA: &str = "/Users/dev/Dev/Vulti/vulti-new/bindings/kotlin-smoke/lib/jna-5.17.0.jar";
+const JNA: &str = "/Users/dev/Dev/Vulti/vulti/bindings/kotlin-smoke/lib/jna-5.17.0.jar";
 
 const CORE: &str = "libvb_password_import.dylib";
 
@@ -252,7 +249,7 @@ pub fn runners() -> &'static Path {
         let profile = profile();
         let dir = profile.join("password_import-runners");
         let made = |f: &str| std::fs::metadata(dir.join(f)).and_then(|m| m.modified()).ok();
-        let oldest = ["kotlin.jar", "swift", "swift-exact", "core.dylib"].iter().map(|f| made(f)).min().flatten();
+        let oldest = ["kotlin.jar", "swift", "core.dylib"].iter().map(|f| made(f)).min().flatten();
         let newest = ["APPS_COMMIT", "build-runners.sh", "kotlin/ffi.kt", "kotlin/Main.kt", "swift/main.swift", "swift/Standins.swift", "src/core_c.rs"]
             .iter()
             .map(|f| std::fs::metadata(here.join(f)).unwrap().modified().unwrap())
@@ -271,7 +268,6 @@ impl Reference {
         let dir = runners();
         let mut c = match self {
             Reference::Swift => Command::new(dir.join("swift")),
-            Reference::SwiftExact => Command::new(dir.join("swift-exact")),
             Reference::Kotlin => {
                 // 17 is the runtime the desktop app ships (its jvmToolchain).
                 let java = std::env::var("VB_PI_JAVA").unwrap_or("/opt/homebrew/opt/openjdk@17/bin/java".into());

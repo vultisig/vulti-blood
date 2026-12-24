@@ -101,4 +101,6 @@ test "the rule: whatever the case, a small letter first in a tie" {
     let v: Vec<list_model.Entry> = []
     let all = folders(v, ["taxes", "Taxes", "École", "Year 10", "Year 9", "b"])
     assert joined(subfolders("", all)) == "b;taxes;Taxes;Year 10;Year 9;École;"
+    let title = folders(v, ["Ǆ", "ǅ", "ǆ"])
+    assert joined(subfolders("", title)).ends_with("ǆ;ǅ;Ǆ;")
 }

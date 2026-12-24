@@ -2,10 +2,6 @@
 # Builds the reference runners into $1:
 #   kotlin.jar      PasswordImport.kt, the file the app ships
 #   swift           PasswordImport.swift, the same
-#   swift-exact     not a reference: the Swift with the two functions of its
-#                   `Sites` that compare whole visible characters made to
-#                   compare code points, to show that they are why the apps
-#                   part where they do (DIFFERENCES.md)
 #   core.dylib      vulti-core's answers for their stand-ins ($2, the cdylib)
 # Both as they are in the commit APPS_COMMIT names (Vulti's branch
 # harden-apps), read out of the clone with `git archive`. The small helpers
@@ -14,7 +10,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 out="$1"; core="$2"
-clone="${VULTI_CLONE:-/Users/dev/Dev/Vulti/vulti-new}"
+clone="${VULTI_CLONE:-/Users/dev/Dev/Vulti/vulti}"
 src="$out/src"
 rm -rf "$src"
 mkdir -p "$src"
@@ -77,27 +73,10 @@ cut_out() {
   echo "}"
 } > "$out/gen/Core.swift"
 
-jna="${VB_PI_JNA:-/Users/dev/Dev/Vulti/vulti-new/bindings/kotlin-smoke/lib/jna-5.17.0.jar}"
+jna="${VB_PI_JNA:-/Users/dev/Dev/Vulti/vulti/bindings/kotlin-smoke/lib/jna-5.17.0.jar}"
 kotlinc -nowarn -jvm-target 17 -include-runtime -cp "$jna" -d "$out/kotlin.jar" \
   "$kt/PasswordImport.kt" "$out/gen/Engine.kt" "$here/kotlin/ffi.kt" "$here/kotlin/Main.kt" &
 a=$!
-mkdir -p "$out/gen/exact"
-awk '
-  /private var map: \[String: String\]/ { sub(/\[String: String\]/, "[Data: String]"); n++ }
-  /map\[k\]/ { sub(/map\[k\]/, "map[Data(k.utf8)]"); n++ }
-  /guard h.hasPrefix\("www."\), h.dropFirst\(4\).contains\("."\)/ {
-    print "        let u = host.unicodeScalars.dropFirst(4)"
-    print "        guard h.utf8.starts(with: \"www.\".utf8), u.contains(\".\") else { return host }"; n++; next }
-  /return String\(host.dropFirst\(4\)\)/ { print "        return string(u)"; n++; next }
-  { print }
-  END { if (n != 5) { print "build-runners: " n+0 " of the 5 lines of Sites" > "/dev/stderr"; exit 1 } }' \
-  "$out/gen/Core.swift" > "$out/gen/exact/Core.swift"
-swift() { # program, Core.swift
-  swiftc -O -swift-version 5 -suppress-warnings -module-name Runner -o "$out/$1" \
-    "$sw/PasswordImport.swift" "$2" "$here/swift/Standins.swift" "$here/swift/main.swift" "$out/core.dylib"
-}
-swift swift-exact "$out/gen/exact/Core.swift" &
-b=$!
-swift swift "$out/gen/Core.swift"
+swiftc -O -swift-version 5 -suppress-warnings -module-name Runner -o "$out/swift" \
+  "$sw/PasswordImport.swift" "$out/gen/Core.swift" "$here/swift/Standins.swift" "$here/swift/main.swift" "$out/core.dylib"
 wait $a
-wait $b

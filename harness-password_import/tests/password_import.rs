@@ -88,9 +88,8 @@ fn all_three_on_the_vectors() {
 }
 
 /// Five seeds, each of VB_DIFF_CASES random files and as many more of the
-/// characters lower-casing breaks on (5,000 unless set). Blood is Kotlin on
-/// all; where Swift is not, two of its functions are why, and no other:
-/// with those changed it is Kotlin there too.
+/// characters lower-casing breaks on (5,000 unless set): one answer of all
+/// three.
 #[test]
 fn all_three_on_random_cases() {
     let n = env("VB_DIFF_CASES", 5000) as usize;
@@ -100,17 +99,17 @@ fn all_three_on_random_cases() {
         for (what, cases) in [("random", gen::randoms(seed, n)), ("casing", gen::casings(seed, n))] {
             for (at, part) in cases.chunks(10_000).enumerate() {
                 let [k, s] = both(part);
-                let where_parted = compare(&format!("{what}, seed {seed}, from {}", at * 10_000), part, &k, &s);
-                all += part.len();
-                *parted.get_mut(what).unwrap() += where_parted.len();
-                if where_parted.is_empty() {
-                    continue;
+                let here = compare(&format!("{what}, seed {seed}, from {}", at * 10_000), part, &k, &s);
+                for i in &here {
+                    println!("{}: {:?}\n  Kotlin {}\n  Swift  {}", part[*i].name, String::from_utf8_lossy(&part[*i].data), says(&k[*i].answer), says(&s[*i].answer));
                 }
-                assert!(Reference::SwiftExact.run(part) == k, "the apps part for another reason");
+                all += part.len();
+                *parted.get_mut(what).unwrap() += here.len();
             }
         }
     }
-    println!("{all} cases; the apps part on {parted:?}, all for the two reasons known");
+    println!("{all} cases; the apps part on {parted:?}");
+    assert!(parted.values().all(|n| *n == 0));
 }
 
 /// Every character as part of a site and of a username, in files of 400.
@@ -129,9 +128,7 @@ fn all_three_on_every_character() {
         })
         .collect();
     let [k, s] = both(&cases);
-    // One file: two Greek letters in it are canonically equivalent.
-    assert_eq!(compare("every character", &cases, &k, &s).len(), 1);
-    assert!(Reference::SwiftExact.run(&cases) == k);
+    assert_eq!(compare("every character", &cases, &k, &s), [0; 0]);
 }
 
 /// One byte over the limit, and the limit.

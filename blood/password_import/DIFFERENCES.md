@@ -16,31 +16,11 @@ answers, login pages and `notIn`.
 | Cases | Blood against Kotlin | Kotlin against Swift |
 |---|---:|---:|
 | the 710 vectors | 0 differ | 0 differ |
-| random exports, 5 seeds of 50,000 | 0 | 4 |
-| weighted to what breaks lower-casing, 5 seeds of 50,000 | 0 | 11,471 |
-| every character, in a site and a username | 0 | 1 of 2,781 files |
+| random exports, 5 seeds of 50,000 | 0 | 0 |
+| weighted to what breaks lower-casing, 5 seeds of 50,000 | 0 | 0 |
+| every character, in a site and a username (2,781 files) | 0 | 0 |
 
-Blood is Kotlin wherever the two part.
-
-## Where the apps still part
-
-Two functions of the Swift `Sites`, and nothing else: the harness builds the
-Swift once more with only these two changed (`SwiftExact`, no reference), and
-it is Kotlin on every one of those cases.
-
-1. **`withoutWww` looks at whole visible characters.** In
-   `www.\u200D.example` or `www.\u0301a.b` the dot and the character after it
-   are one, so Swift finds no "www." and keeps it. Kotlin and Blood drop it.
-   9,379 of the 11,475.
-2. **`RootCache` is keyed by a Swift `String`**, and two such are equal when
-   they are canonically equivalent. Of two sites `J◌̌.example` and
-   `ǰ.example`, the one asked second gets the first one's root, so two logins
-   count as one, and which root is kept depends on what was asked before,
-   since the app started. Kotlin and Blood compare code points.
-   2,167 of the 11,475 (71 have both causes).
-
-Neither can happen with a site a browser could open; both are small fixes in
-the app (compare `unicodeScalars`; key the cache by `Data(host.utf8)`).
+No difference is known.
 
 ## Lower case
 
@@ -88,6 +68,12 @@ spaces; an IPv6 address loses a port only after its brackets; the plan says
 when no row has a password.
 
 A file over 32 MiB is refused by both `plan`s.
+
+At 0740d387 the two still parted on 11,475 of the 500,000 random and weighted
+cases, for two reasons in Swift's `Sites`, both fixed at the commit now pinned:
+`withoutWww` looked at whole visible characters, so in `www.\u0301a.b` it found
+no "www."; and `RootCache` was keyed by a `String`, so a site got the root of
+another that only looks the same. This port had Kotlin's answer on both.
 
 ## Not in the port
 

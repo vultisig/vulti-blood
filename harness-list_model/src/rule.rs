@@ -37,7 +37,7 @@ fn units(s: &str) -> Vec<u16> {
 }
 
 /// Kotlin's CASE_INSENSITIVE_ORDER: each character's capital's small letter.
-fn caseless(s: &str) -> String {
+pub fn caseless(s: &str) -> String {
     s.chars()
         .map(|c| {
             let u = upper(c);
@@ -47,9 +47,10 @@ fn caseless(s: &str) -> String {
 }
 
 /// Of names equal but for case, the one with a small letter first is first:
-/// Swift's order. Kotlin's is its HashSet's, which is none.
+/// the order of both apps.
 fn small_first(a: &str, b: &str) -> Ordering {
-    let capital = |c: char| c.to_lowercase().next() != Some(c);
+    // "ǅ" is between "ǆ" and "Ǆ".
+    let capital = |c: char| if c.to_lowercase().next() == Some(c) { 0 } else if upper(c) != c { 1 } else { 2 };
     match a.chars().zip(b.chars()).find(|(x, y)| x != y) {
         Some((x, y)) => capital(x).cmp(&capital(y)).then(x.cmp(&y)),
         None => Ordering::Equal,

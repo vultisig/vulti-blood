@@ -14,7 +14,7 @@ const FILES: [&str; 11] = [
 #[test]
 fn the_copy_is_the_pinned_source() {
     let root = vb_kit::repo_root();
-    let clone = root.join("../vulti-new");
+    let clone = root.join("../vulti");
     if !clone.is_dir() {
         println!("{} is not there: skipped", clone.display());
         return;

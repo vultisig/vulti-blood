@@ -130,6 +130,12 @@ pub fn caseless(s: view str) -> str {
     out
 }
 
+/// 0 a small letter or none, 1 a title one ("ǅ", between "ǆ" and "Ǆ"), 2 a
+/// capital.
+fn capital(c: std.text.Char) -> u8 {
+    if std.text.lower_char(c) == c { 0 } else if std.text.upper_char(c) != c { 1 } else { 2 }
+}
+
 /// Of two names one but for case, the one with a small letter first is
 /// first.
 pub fn small_first(a: str, b: str) -> std.Ordering {
@@ -139,7 +145,7 @@ pub fn small_first(a: str, b: str) -> std.Ordering {
         let x = std.text.decode_char(a, at)
         let y = std.text.decode_char(b, bt)
         if x.c != y.c {
-            let o = (std.text.lower_char(x.c) != x.c).cmp(std.text.lower_char(y.c) != y.c)
+            let o = capital(x.c).cmp(capital(y.c))
             return if o == .Equal { (if x.c < y.c { .Less } else { .Greater }) } else { o }
         }
         at += x.len
