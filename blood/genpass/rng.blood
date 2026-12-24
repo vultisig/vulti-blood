@@ -1,16 +1,16 @@
 // The random source of `generate_password`, in the place of rng.rs's
 // `OsRng`: the same reads (a u32 is the next four bytes, little-endian),
-// from bytes the caller supplies instead of getrandom.
+// from bytes the caller supplies (and wipes).
 namespace genpass
 
 /// The supplied bytes ran out: the password was not made.
 @derive(Copy)
 pub struct NoRandom {}
 
-/// Hands out `src` in order. `Copy` as the lint asks (it is a view and a
-/// position); a copy would hand out the same bytes again, so pass it `mut`.
-@derive(Copy)
-pub struct ByteRng { priv src: std.bytes.Reader }
+/// Hands out `src` in order, each byte once. `linear`, so that it cannot
+/// be copied: a copy would hand out the same bytes again, and make the
+/// same password. `finish` ends it.
+pub linear struct ByteRng { priv src: std.bytes.Reader }
 
 pub fn ByteRng.new(src: [u8]) -> ByteRng {
     ByteRng { src: std.bytes.Reader.new(src) }
@@ -21,5 +21,8 @@ pub fn ByteRng.next_u32(mut rng: ByteRng) -> u32 fails { NoRandom } {
     x
 }
 
-/// Bytes handed out so far.
-pub fn ByteRng.used(rng: ByteRng) -> u64 { rng.src.pos() }
+/// The end of it: how many bytes it handed out.
+pub fn ByteRng.finish(move rng: ByteRng) -> u64 {
+    let ByteRng { src } = move rng
+    src.pos()
+}

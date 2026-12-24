@@ -65,3 +65,47 @@ fn blood_on_many_threads() {
         }
     });
 }
+
+/// `generate_password_system`: no result for a style there is none for,
+/// too small under the longest password whatever the style, and never the
+/// same password twice (from 77 bits up).
+fn system_rules(name: &str, f: Fns, trapped: &dyn Fn() -> bool) {
+    let call = |w, d, s, buf: &mut [u8]| {
+        let n = unsafe { (f.system)(w, d, s, buf.as_mut_ptr(), buf.len()) };
+        assert!(!trapped(), "{name}");
+        n
+    };
+    let mut seen = std::collections::HashSet::new();
+    for w in [0, 1, 11, 255, 256, 258, u64::MAX] {
+        assert_eq!(call(w, 1, 1, &mut [0; 84]), VB_NONE, "{name}: {w} words");
+        assert_eq!(call(w, 1, 1, &mut []), VB_NONE, "{name}: {w} words");
+    }
+    assert_eq!(call(3, 2, 0, &mut [0; 84]), VB_NONE, "{name}");
+    assert_eq!(call(3, 0, 2, &mut [0; 84]), VB_NONE, "{name}");
+    for w in 2..=10 {
+        for (d, s) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+            let mut buf = [0xA5; 83];
+            assert_eq!(call(w, d, s, &mut buf), VB_TOO_SMALL, "{name}");
+            assert_eq!(buf, [0xA5; 83], "{name}: written on too small");
+            for _ in 0..200 {
+                let mut buf = [0xA5; 90];
+                let n = call(w, d, s, &mut buf[..84]) as usize;
+                assert!(buf[n..].iter().all(|b| *b == 0xA5), "{name}: past the end");
+                let p = &buf[..n];
+                assert!(p.is_ascii());
+                assert_eq!(p.iter().filter(|b| b.is_ascii_uppercase()).count() as u64, w, "{name}");
+                assert_eq!(p.iter().filter(|b| b.is_ascii_digit()).count() as u64, 3 * d, "{name}");
+                assert_eq!(p.iter().filter(|b| b.is_ascii_punctuation()).count() as u64, s, "{name}");
+                assert!(w < 7 || seen.insert(p.to_vec()), "{name}: the same password twice");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_system_export_keeps_the_rules() {
+    system_rules("Rust", Fns::RUST, &|| false);
+    let Some(b) = BloodSeam::load_or_skip() else { return };
+    b.lib.enter_thread();
+    system_rules("Blood", b.fns, &|| b.take_trap().is_some());
+}

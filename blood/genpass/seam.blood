@@ -19,7 +19,8 @@ fn put(b: [u8], mut out: [u8]) -> i32 {
 }
 
 /// genpass.generate_password over the supplied random bytes: how many of
-/// them it used (u32), then the password. The result holds a secret.
+/// them it used (u32), then the password. It goes from its `Secret` to
+/// `out` with no copy between; the caller wipes `out` and `random`.
 @export("vb_genpass_generate_password")
 pub fn vb_genpass_generate_password(words: u64, digits: u64, special: u64, random: [u8], mut out: [u8]) -> i32 {
     let .Some(st) = style(words, digits, special) else { return NONE }
@@ -27,11 +28,34 @@ pub fn vb_genpass_generate_password(words: u64, digits: u64, special: u64, rando
     let made = try { Option.Some(genpass.generate_password(st, mut rng)?) } catch {
         genpass.Malformed { .. } | genpass.NoRandom { .. } => .None
     }
-    let .Some(p) = made else { return NONE }
-    let b = std.bytes.Bytes.new()
-    b.push_u32_le(rng.used().to_u32())
-    b.push_str(p)
-    put(b, mut out)
+    let used = rng.finish()
+    let .Some(p) = move made else { return NONE }
+    let b = std.crypto.Secret.expose_bytes(p)
+    let n = if out.len() < 4 { TOO_SMALL } else { put(b, mut out[4..]) }
+    std.crypto.Secret.wipe(move p)
+    if n < 0 { return n }
+    for i in 0..4 { out[i] = (used >> (8 * i)).to_u8() }
+    n + 4
+}
+
+/// genpass.generate_password_system: a password of the system's own
+/// random bytes. `out` must have room for the longest password whatever
+/// the style, so that asking again until one fits, which would favour
+/// short words, is not possible.
+@export("vb_genpass_generate_password_system")
+pub fn vb_genpass_generate_password_system(words: u64, digits: u64, special: u64, mut out: [u8]) -> i32 {
+    let .Some(st) = style(words, digits, special) else { return NONE }
+    if words < genpass.MIN_WORDS.to_u64() || words > genpass.MAX_WORDS.to_u64() { return NONE }
+    if out.len() < genpass.LONGEST { return TOO_SMALL }
+    let made = provide { std.sys.Random.Live } {
+        try { Option.Some(genpass.generate_password_system(st)?) } catch {
+            genpass.Malformed { .. } | std.os.Errno { .. } => .None
+        }
+    }
+    let .Some(p) = move made else { return NONE }
+    let n = put(std.crypto.Secret.expose_bytes(p), mut out)
+    std.crypto.Secret.wipe(move p)
+    n
 }
 
 /// genpass.password_bits: u32.

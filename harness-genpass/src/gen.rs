@@ -36,7 +36,7 @@ pub fn cases() -> Vec<Case> {
 
     // Every option combination, also the refused ones, over streams of
     // all zeros, all 0xff (nothing is ever accepted) and random bytes.
-    for words in [0, 1, 2, 3, 4, 5, 6, 7, 255, 256, 258, 1 << 32 | 3, u64::MAX] {
+    for words in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 255, 256, 258, 1 << 32 | 3, u64::MAX] {
         for digits in [0, 1] {
             for special in [0, 1] {
                 let s = style(words, digits, special);
@@ -73,6 +73,11 @@ pub fn cases() -> Vec<Case> {
         let x: Vec<u32> = (0..5u32).flat_map(|i| std::iter::repeat_n(u32::MAX, run).chain([i * 777])).collect();
         make(style(3, 1, 1), le(&x));
     }
+    // The longest password there is, and the last draw missing.
+    let mut x = [7u32; 12];
+    x[10] = 999;
+    make(style(10, 1, 1), le(&x));
+    make(style(10, 1, 1), le(&x[..11]));
     // Every length short of what the default needs, then just enough, one
     // over; and running out in the middle of a refusal.
     let s = rng.bytes(24);
@@ -85,7 +90,7 @@ pub fn cases() -> Vec<Case> {
         make(style(3, 1, 1), b);
     }
 
-    for words in (0..=8).chain([92, 93, 94, 100, 254, 255, 256, u64::MAX]) {
+    for words in (0..=11).chain([92, 93, 94, 100, 254, 255, 256, u64::MAX]) {
         for digits in 0..=2 {
             for special in 0..=2 {
                 let s = style(words, digits, special);
@@ -123,13 +128,13 @@ pub fn random_cases(seed: u64, n: usize) -> Vec<Case> {
 }
 
 fn random_case(r: &mut Rng) -> Case {
-    let words = if r.chance(9, 10) { r.range(2, 6) } else { r.below(300) };
+    let words = if r.chance(9, 10) { r.range(2, 11) } else { r.below(300) };
     let s = style(words, r.below(2), r.below(2));
     match r.below(10) {
         0..=6 => {
             let mut random = Vec::new();
             let plain = r.chance(2, 3);
-            for _ in 0..r.range(if plain { 7 } else { 0 }, 16) {
+            for _ in 0..r.range(if plain { 12 } else { 0 }, 24) {
                 let x = match r.below(4) {
                     0 if !plain => *r.pick(&EDGES),
                     1 if !plain => u32::MAX - r.below(4096) as u32,

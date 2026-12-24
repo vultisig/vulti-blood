@@ -1,13 +1,14 @@
 Package {
     name: "genpass"
-    version: "0.1.0"
-    // No host service at all: the random bytes come in across the seam,
-    // and the checker refuses any use of the system's.
-    caps: []
+    version: "0.2.0"
+    // The system's random source, for vb_genpass_generate_password_system
+    // and nothing else: no files, no clock, no network.
+    caps: [.Random]
     // The functions of ../../seam/genpass.h, and nothing else of C.
     ffi: Ffi {
         symbols: [
             "vb_genpass_generate_password"
+            "vb_genpass_generate_password_system"
             "vb_genpass_password_bits"
             "vb_genpass_crack_times"
             "vb_genpass_human_duration"

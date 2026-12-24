@@ -18,10 +18,33 @@ namespace genpass
 /// The special character is one of these: accepted by nearly every site
 /// that asks for one, and on the first screen of a phone's symbol keyboard.
 pub const SPECIALS: str = "!@#$$%&*?"
-/// For now the form offers 2 to 5 words.
+/// The form offers 2 to 5 words; an AI agent may ask for up to 10.
 pub const MIN_WORDS: u8 = 2
-pub const MAX_WORDS: u8 = 5
+pub const MAX_WORDS: u8 = 10
 pub const DEFAULT_WORDS: u8 = 3
+
+const WORD_COUNT: u64 = 2048
+/// Where each word starts in `WORDS`, and where one more would. The
+/// compiler fills it in, and refuses a list of another length (`bounds_check`)
+/// or shape (`assert`).
+const STARTS: [u16; 2049] = starts(WORDS)
+/// The longest word of the list.
+const LONGEST_WORD: u64 = 8
+/// Room for the longest password there is.
+pub const LONGEST: u64 = 84
+
+fn starts(words: str) -> [u16; 2049] {
+    let out = [0u16; 2049]
+    let n: u64 = 0
+    for i in 0..words.len() {
+        if words.byte(i) == '\n' {
+            n = n + 1
+            out[n] = (i + 1).to_u16()
+        }
+    }
+    assert n == WORD_COUNT && out[n].to_u64() == words.len()
+    out
+}
 
 /// What a generated password is made of. The defaults are the form's.
 @derive(Copy, Eq)
@@ -38,44 +61,72 @@ pub struct PasswordStyle {
 @derive(Copy)
 pub struct Malformed {}
 
-/// The words of `words`, which is always `WORDS`: Blood 0.0.22 will not
-/// return views of a constant (`BorrowedReturn`), only of a parameter.
-pub fn word_list(words: str) -> Vec<view str> {
-    [move w for w in move std.text.lines_views(words) if !w.is_empty()]
-}
+/// Draws under this are kept and the rest drawn again: the largest
+/// multiple of `n` that is not over `u32.MAX`, so every remainder has
+/// exactly `zone(n) / n` draws. (Where `n` divides 2^32, the words and the
+/// special characters, no draw needs refusing; the last `n` are all the
+/// same, because which bytes make which password does not change.)
+fn zone(n: u32) -> u32 { std.u32.MAX - (std.u32.MAX % n) }
 
 /// A uniform integer in `0..n` (rejection sampling, so no bias).
 fn below(mut rng: ByteRng, n: u32) -> u32 fails { NoRandom } {
-    let zone = std.u32.MAX - (std.u32.MAX % n)
     loop {
         let x = rng.next_u32()?
-        if x < zone { break x % n }
+        if x < zone(n) { break x % n }
     }
 }
 
-pub fn generate_password(style: PasswordStyle, mut rng: ByteRng) -> str fails { Malformed, NoRandom } {
+/// A new password, in a `Secret`: it cannot be printed, and the compiler
+/// refuses a caller that does not wipe it. It is written once, into a block
+/// with room for the longest password of its style and so never moved.
+pub fn generate_password(style: PasswordStyle, mut rng: ByteRng) -> std.crypto.Secret<std.bytes.Bytes> fails { Malformed, NoRandom } {
     if style.words < MIN_WORDS || style.words > MAX_WORDS { fail Malformed {} }
-    let list = word_list(WORDS)
-    let out = ""
+    let out = std.bytes.Bytes.with_capacity(style.words.to_u64() * LONGEST_WORD + 4)
+    errdefer out.zeroize()
     for _ in 0..style.words {
-        let w = list[below(mut rng, list.len().to_u32())?.to_u64()]
-        // Rust uppercases a char; the list is ASCII (tested).
-        out.push_char(std.text.Char(std.text.ascii_upper(w.byte(0)).to_u32()))
-        out.push(w[1..])
+        let i = below(mut rng, WORD_COUNT.to_u32())?.to_u64()
+        // Views of a constant cannot be returned, so there is no `word(i)`.
+        let w: [u8] = WORDS[STARTS[i].to_u64()..STARTS[i + 1].to_u64() - 1]
+        // The list is a-z only (tested).
+        out.push_byte(std.text.ascii_upper(w[0]))
+        out.push_bytes(w[1..])
     }
     if style.digits {
-        std.text.push_u64_pad_start(mut out, below(mut rng, 1000)?.to_u64(), 3, std.text.Char('0'))
+        let d = below(mut rng, 1000)?
+        for place in [100u32, 10, 1] { out.push_byte('0' + (d / place % 10).to_u8()) }
     }
     if style.special {
-        let i = below(mut rng, SPECIALS.len().to_u32())?.to_u64()
-        out.push(SPECIALS[i..i + 1])
+        out.push_byte(SPECIALS.byte(below(mut rng, SPECIALS.len().to_u32())?.to_u64()))
     }
-    out
+    std.crypto.Secret.new(move out)
+}
+
+/// What one try takes from the system: 16 draws, where the longest style
+/// needs 12.
+const TRY_BYTES: u64 = 64
+
+/// A new password from the system's random source. Rust's `OsRng` asks the
+/// system draw by draw; this asks once a try and starts over with fresh
+/// bytes should they run out in refused draws (all but never). No bias
+/// comes of that: which value a kept draw has does not depend on how many
+/// were refused before it. The bytes are wiped.
+pub fn generate_password_system(style: PasswordStyle) -> std.crypto.Secret<std.bytes.Bytes> needs { std.sys.Random } fails { Malformed, std.os.Errno } {
+    if style.words < MIN_WORDS || style.words > MAX_WORDS { fail Malformed {} }
+    loop {
+        let random = std.sys.Random.bytes(TRY_BYTES)?
+        let rng = ByteRng.new(random)
+        let made = try { Option.Some(generate_password(style, mut rng)?) } catch {
+            Malformed { .. } | NoRandom { .. } => .None
+        }
+        let _ = rng.finish()
+        random.zeroize()
+        if move made is .Some(p) { break move p }
+    }
 }
 
 /// Bits of strength of a password made this way (for the form's hint).
 pub fn password_bits(style: PasswordStyle) -> u32 {
-    let n = word_list(WORDS).len().to_f64()
+    let n = WORD_COUNT.to_f64()
     let bits = style.words.to_f64() * std.f64.log2(n)
     if style.digits { bits = bits + std.f64.log2(1000.0) }
     if style.special { bits = bits + std.f64.log2(SPECIALS.len().to_f64()) }
@@ -100,7 +151,7 @@ pub struct CrackTimes {
 }
 
 pub fn crack_times(style: PasswordStyle) -> CrackTimes {
-    let n = word_list(WORDS).len().to_f64()
+    let n = WORD_COUNT.to_f64()
     let space = powi(n, style.words.to_i32())
     if style.digits { space = space * 1000.0 }
     if style.special { space = space * SPECIALS.len().to_f64() }
@@ -131,25 +182,36 @@ const DAY: f64 = 86400.0
 const YEAR: f64 = 365.25 * DAY
 const MONTH: f64 = YEAR / 12.0
 
-fn unit(n: f64, one: str) -> str {
-    let count = std.f64.max(std.f64.round(n), 1.0).to_u64()
-    if count == 1 { "1 $one" } else { "$count ${one}s" }
-}
+/// A unit, the next one, and how many of it are a whole next one.
+struct Unit { size: f64, next: f64, full: f64, one: str }
 
 /// A rough length of time, to two figures: "10 hours", "3 months",
-/// "11,000 years", "4.8 million years".
+/// "11,000 years", "4.8 million years". Rounded first, then given the unit
+/// it rounded to: 59.6 seconds are "1 minute". What is under a second, or no
+/// length of time at all (negative, NaN), is "under a second": the caller
+/// shows it as strength, so a doubt never reads as strong. From 10^12 years
+/// on, infinity included, it is "more than a trillion years"; just under,
+/// "990 billion years" is the most it says.
 pub fn human_duration(secs: f64) -> str {
-    if secs < 1.0 { return "under a second" }
-    if secs < MIN { return unit(secs, "second") }
-    if secs < HOUR { return unit(secs / MIN, "minute") }
-    if secs < DAY { return unit(secs / HOUR, "hour") }
-    if secs < MONTH { return unit(secs / DAY, "day") }
-    if secs < YEAR { return unit(secs / MONTH, "month") }
+    if std.f64.is_nan(secs) || secs < 1.0 { return "under a second" }
+    let units = [
+        Unit { size: 1.0, next: MIN, full: 60.0, one: "second" }
+        Unit { size: MIN, next: HOUR, full: 60.0, one: "minute" }
+        Unit { size: HOUR, next: DAY, full: 24.0, one: "hour" }
+        Unit { size: DAY, next: MONTH, full: 31.0, one: "day" }
+        Unit { size: MONTH, next: YEAR, full: 12.0, one: "month" }
+    ]
+    for u in units {
+        let n = std.f64.round(secs / u.size)
+        if secs < u.next && n < u.full {
+            return if n == 1.0 { "1 ${u.one}" } else { "${n.to_u64()} ${u.one}s" }
+        }
+    }
     let years = secs / YEAR
     if years >= 1e12 { return "more than a trillion years" }
     // Two significant figures.
     let mag = std.f64.max(powi(10.0, std.f64.floor(std.f64.log10(years)).to_i32() - 1), 1.0)
-    let y = std.f64.round(years / mag) * mag
+    let y = std.f64.min(std.f64.round(years / mag) * mag, 990e9)
     if y >= 1e9 { return "${scaled(y / 1e9)} billion years" }
     if y >= 1e6 { return "${scaled(y / 1e6)} million years" }
     let y = y.to_u64()

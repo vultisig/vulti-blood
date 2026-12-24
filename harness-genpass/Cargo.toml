@@ -8,8 +8,13 @@ publish = false
 crate-type = ["lib", "cdylib"]
 
 [dependencies]
-# THE PIN (PORTING.md).
-vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }
+# THE PIN (PORTING.md): the last commit of `harden-genpass`.
+vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "65ca4bde63a0a988f7227667aed2b6cf0ac6b8aa" }
 # The version vulti-core draws through: the supplied bytes implement its traits.
 rand_core = "0.10"
 vb-kit = { path = "../harness-kit" }
+zeroize = "1"
+
+[dev-dependencies]
+# The pin before the hardening, for tests/unchanged.rs.
+vulti-core-before = { package = "vulti-core", git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }

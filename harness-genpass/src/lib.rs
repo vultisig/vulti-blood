@@ -32,7 +32,7 @@ pub struct Style {
 }
 
 impl Style {
-    fn get(self) -> Option<PasswordStyle> {
+    pub fn get(self) -> Option<PasswordStyle> {
         let flag = |v| match v {
             0 => Some(false),
             1 => Some(true),

@@ -3,7 +3,13 @@
 //! ([`BloodSeam`]).
 
 use crate::{Case, Genpass, RustRef, Style};
-use vb_kit::{call_out, slice, write_out, Lib, Trap, VB_NONE};
+use vb_kit::{call_out, slice, write_out, Lib, Trap, VB_NONE, VB_TOO_SMALL};
+use vulti_core::genpass::{generate_password, MAX_WORDS, MIN_WORDS};
+use vulti_core::rng::OsRng;
+use zeroize::Zeroizing;
+
+/// `VB_GENPASS_LONGEST`.
+pub const LONGEST: usize = 84;
 
 /// # Safety
 /// As seam/genpass.h: valid pointers for their lengths, `out` apart.
@@ -14,6 +20,21 @@ pub unsafe extern "C" fn vb_genpass_generate_password(
     let Some(random) = slice(random, random_len) else { return VB_NONE };
     let c = Case::Generate { style: Style { words, digits, special }, random: random.to_vec() };
     write_out(RustRef.run(&c).as_deref(), out, out_cap)
+}
+
+/// # Safety
+/// As seam/genpass.h.
+#[no_mangle]
+pub unsafe extern "C" fn vb_genpass_generate_password_system(words: u64, digits: u64, special: u64, out: *mut u8, out_cap: usize) -> i32 {
+    let Some(style) = (Style { words, digits, special }).get() else { return VB_NONE };
+    if !(MIN_WORDS..=MAX_WORDS).contains(&style.words) {
+        return VB_NONE;
+    }
+    if out_cap < LONGEST {
+        return VB_TOO_SMALL;
+    }
+    let p = generate_password(style, &mut OsRng).ok().map(Zeroizing::new);
+    write_out(p.as_ref().map(|p| p.as_bytes()), out, out_cap)
 }
 
 /// # Safety
@@ -52,6 +73,7 @@ type DurationFn = unsafe extern "C" fn(u64, *mut u8, usize) -> i32;
 #[derive(Clone, Copy)]
 pub struct Fns {
     generate: GenerateFn,
+    pub system: StyleFn,
     bits: StyleFn,
     crack_times: StyleFn,
     duration: DurationFn,
@@ -61,6 +83,7 @@ pub struct Fns {
 impl Fns {
     pub const RUST: Fns = Fns {
         generate: vb_genpass_generate_password,
+        system: vb_genpass_generate_password_system,
         bits: vb_genpass_password_bits,
         crack_times: vb_genpass_crack_times,
         duration: vb_genpass_human_duration,
@@ -111,6 +134,7 @@ impl BloodSeam {
         let fns = unsafe {
             Fns {
                 generate: lib.sym("vb_genpass_generate_password").unwrap(),
+                system: lib.sym("vb_genpass_generate_password_system").unwrap(),
                 bits: lib.sym("vb_genpass_password_bits").unwrap(),
                 crack_times: lib.sym("vb_genpass_crack_times").unwrap(),
                 duration: lib.sym("vb_genpass_human_duration").unwrap(),

@@ -1,6 +1,5 @@
-// The Rust module's own tests, and what the port adds: the draws. The
-// system's random source is out of reach here (`caps: []`), so the tests
-// that used `OsRng` run on fixed streams.
+// The Rust module's own tests, and what the port adds. The tests that use
+// `OsRng` there run on fixed streams here; the system's source has its own.
 namespace genpass
 
 /// `n` bytes of splitmix64 from `seed`: a fixed stream for a test.
@@ -18,11 +17,22 @@ fn stream(seed: u64, n: u64) -> Vec<u8> {
     out
 }
 
+/// The text of a password, wiping its `Secret`.
+fn text(move p: std.crypto.Secret<std.bytes.Bytes>) -> str {
+    let s = std.text.from_utf8_lossy(std.crypto.Secret.expose_bytes(p))
+    std.crypto.Secret.wipe(move p)
+    s
+}
+
 /// The password and how many bytes it used.
 fn made(style: PasswordStyle, bytes: [u8]) -> (str, u64) fails { Malformed, NoRandom } {
     let rng = ByteRng.new(bytes)
-    let p = generate_password(style, mut rng)?
-    (p, rng.used())
+    // A linear value is ended on every way out.
+    let p = try { generate_password(style, mut rng)? } catch {
+        Malformed { .. } => { let _ = rng.finish(); fail Malformed {} }
+        NoRandom { .. } => { let _ = rng.finish(); fail NoRandom {} }
+    }
+    (text(move p), rng.finish())
 }
 
 /// Little-endian u32s as a stream.
@@ -39,7 +49,7 @@ fn count(b: [u8], f: u8 -> bool from { f }) -> u64 {
 }
 
 test "the word list is clean" {
-    let list = word_list(WORDS)
+    let list = std.text.lines_views(WORDS)
     assert list.len() == 2048
     assert list[0] == "abandon"
     assert list[2047] == "zoo"
@@ -49,6 +59,7 @@ test "the word list is clean" {
         if i > 0 { assert list[i - 1] < w }
         assert w.len() >= 3 && w.len() <= 8
         assert count(w) { c => std.text.is_ascii_lower(c) } == w.len()
+        assert WORDS[STARTS[i].to_u64()..STARTS[i + 1].to_u64() - 1] == w
     }
     // The text file itself, byte for byte.
     assert std.enc.hex_32(std.crypto.sha256(WORDS)) == "2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda"
@@ -80,12 +91,17 @@ test "options" {
     let b: [u8] = q
     assert count(b[b.len() - 3..]) { c => std.text.is_ascii_digit(c) } == 3
     assert count(b) { c => std.text.is_ascii_alnum(c) } == b.len()
-    for words in [0u8, 1, 6, 255] {
+    for words in [0u8, 1, 11, 255] {
         let refused = try { let _ = made(PasswordStyle { words }, stream(3, 64))?; false } catch {
             Malformed { .. } => true
             NoRandom { .. } => false
         }
         assert refused
+    }
+    // As many as an agent may ask for (the `length` of its tools).
+    for words in MIN_WORDS..=10 {
+        let (r, _) = made(PasswordStyle { words, digits: false, special: false }, stream(5, 64))?
+        assert count(r) { c => std.text.is_ascii_upper(c) } == words.to_u64()
     }
     assert password_bits(PasswordStyle {}) == 45
     assert password_bits(PasswordStyle { words: 4, digits: false, special: false }) == 44
@@ -104,6 +120,73 @@ test "crack time wording" {
     assert human_duration(year * 4790000.0) == "4.8 million years"
     assert human_duration(year * 23e9) == "23 billion years"
     assert human_duration(1e30) == "more than a trillion years"
+}
+
+test "crack time rounds before it picks the unit" {
+    let day: f64 = 86400.0
+    let year: f64 = day * 365.25
+    assert human_duration(59.4) == "59 seconds"
+    assert human_duration(59.6) == "1 minute"
+    assert human_duration(3569.0) == "59 minutes"
+    assert human_duration(3590.0) == "1 hour"
+    assert human_duration(23.4 * 3600.0) == "23 hours"
+    assert human_duration(23.6 * 3600.0) == "1 day"
+    assert human_duration(30.43 * day) == "30 days"
+    assert human_duration(30.44 * day) == "1 month"
+    assert human_duration(year * 11.4 / 12.0) == "11 months"
+    assert human_duration(year * 11.6 / 12.0) == "1 year"
+    assert human_duration(year * 999.6) == "1,000 years"
+    assert human_duration(year * 996000.0) == "1 million years"
+    assert human_duration(year * 996e6) == "1 billion years"
+    assert human_duration(year * 994e9) == "990 billion years"
+    assert human_duration(year * 996e9) == "990 billion years"
+    assert human_duration(std.f64.INFINITY) == "more than a trillion years"
+    assert human_duration(std.f64.NAN) == "under a second"
+    assert human_duration(-5.0) == "under a second"
+}
+
+test "every choice has the same number of draws" {
+    // By counting, not sampling: the kept draws are 0..zone, and those
+    // that give r are r, r + n, ...: (zone - 1 - r) / n + 1 of them.
+    for n in [WORD_COUNT.to_u32(), 1000, SPECIALS.len().to_u32()] {
+        let z = zone(n)
+        for r in 0..n { assert (z - 1 - r) / n + 1 == z / n }
+        assert z % n == 0
+        // The refused are the few at the top: at most n in 2^32.
+        assert std.u32.MAX - z < n
+        let s = words_of([z, 4294967295, z - 1])
+        let rng = ByteRng.new(s)
+        let last = below(mut rng, n) ?? 0
+        assert rng.finish() == 12
+        assert last == n - 1
+    }
+}
+
+test "a password is made in one block that never moves" {
+    // The longest: ten times "abstract" (word 7), digits, special.
+    let long = words_of([7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 999, 0])
+    let rng = ByteRng.new(long)
+    let copies = std.perf.buffer_copies()
+    let allocs = std.perf.heap_allocs()
+    let made: Option<std.crypto.Secret<std.bytes.Bytes>> = try generate_password(PasswordStyle { words: 10 }, mut rng)
+    // The block, and the `Secret`'s own small one.
+    let taken = std.perf.heap_allocs() - allocs
+    let moved = std.perf.buffer_copies() - copies
+    let _ = rng.finish()
+    let .Some(p) = move made else { assert false; return }
+    let t = text(move p)
+    assert t.len() == LONGEST
+    assert taken == 2
+    assert moved == 0
+}
+
+test "the system's random source" {
+    provide { std.sys.Random.Live } {
+        let a = text(generate_password_system(PasswordStyle { words: 10 })?)
+        let b = text(generate_password_system(PasswordStyle { words: 10 })?)
+        assert a != b
+        assert count(a) { c => std.text.is_ascii_upper(c) } == 10
+    }
 }
 
 test "strength of the default" {
