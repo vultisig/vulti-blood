@@ -1,0 +1,68 @@
+// The seam (../../seam/genpass.h): genpass's functions as C functions.
+// The Rust side's twin is harness-genpass/src/lib.rs.
+namespace genpass.seam
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+
+/// The style from the seam's scalars; none when one is out of its type's
+/// range.
+fn style(words: u64, digits: u64, special: u64) -> Option<genpass.PasswordStyle> {
+    if words > 255 || digits > 1 || special > 1 { return .None }
+    .Some(genpass.PasswordStyle { words: words.to_u8(), digits: digits == 1, special: special == 1 })
+}
+
+/// A result into the caller's buffer: its length, or too small.
+fn put(b: [u8], mut out: [u8]) -> i32 {
+    if b.len() > out.len() || b.len() > 2147483647 { return TOO_SMALL }
+    std.slice.copy_bytes(mut out, b).to_i32()
+}
+
+/// genpass.generate_password over the supplied random bytes: how many of
+/// them it used (u32), then the password. The result holds a secret.
+@export("vb_genpass_generate_password")
+pub fn vb_genpass_generate_password(words: u64, digits: u64, special: u64, random: [u8], mut out: [u8]) -> i32 {
+    let .Some(st) = style(words, digits, special) else { return NONE }
+    let rng = genpass.ByteRng.new(random)
+    let made = try { Option.Some(genpass.generate_password(st, mut rng)?) } catch {
+        genpass.Malformed { .. } | genpass.NoRandom { .. } => .None
+    }
+    let .Some(p) = made else { return NONE }
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(rng.used().to_u32())
+    b.push_str(p)
+    put(b, mut out)
+}
+
+/// genpass.password_bits: u32.
+@export("vb_genpass_password_bits")
+pub fn vb_genpass_password_bits(words: u64, digits: u64, special: u64, mut out: [u8]) -> i32 {
+    let .Some(st) = style(words, digits, special) else { return NONE }
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(genpass.password_bits(st))
+    put(b, mut out)
+}
+
+/// genpass.crack_times: careless_secs, proper_secs, as f64 bits.
+@export("vb_genpass_crack_times")
+pub fn vb_genpass_crack_times(words: u64, digits: u64, special: u64, mut out: [u8]) -> i32 {
+    let .Some(st) = style(words, digits, special) else { return NONE }
+    let t = genpass.crack_times(st)
+    let b = std.bytes.Bytes.new()
+    b.push_u64_le(t.careless_secs.to_bits())
+    b.push_u64_le(t.proper_secs.to_bits())
+    put(b, mut out)
+}
+
+/// genpass.human_duration of the f64 with these bits: text.
+@export("vb_genpass_human_duration")
+pub fn vb_genpass_human_duration(secs_bits: u64, mut out: [u8]) -> i32 {
+    put(genpass.human_duration(std.f64.from_bits(secs_bits)), mut out)
+}
+
+/// genpass.strength_line: text.
+@export("vb_genpass_strength_line")
+pub fn vb_genpass_strength_line(words: u64, digits: u64, special: u64, mut out: [u8]) -> i32 {
+    let .Some(st) = style(words, digits, special) else { return NONE }
+    put(genpass.strength_line(st), mut out)
+}

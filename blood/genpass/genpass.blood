@@ -1,0 +1,179 @@
+//! Generated passwords: a few words from the BIP-39 English list (the one
+//! Bitcoin wallets use for seed phrases), each capitalised, then three digits
+//! and one special character, e.g. `BridgeOrbitTiger482!`. Easy to read
+//! out and type on a phone, long enough to be strong.
+//!
+//! The list (`WORDS`, bip39_english.blood) is the one in the bitcoin/bips
+//! repository, unchanged: 2048 common words of 3 to 8 letters, each unique
+//! in its first four letters. SHA-256
+//! `2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda`.
+//!
+//! Strength with the defaults (3 words, 3 digits, 1 of 8 special
+//! characters): 3·11 + 10 + 3 = about 45 bits; each word adds 11 bits (and
+//! multiplies the time to guess by 2048). Sites that refuse special
+//! characters or digits can leave them out; add a word to make up for it.
+//! `strength_line` puts it as time to guess.
+namespace genpass
+
+/// The special character is one of these: accepted by nearly every site
+/// that asks for one, and on the first screen of a phone's symbol keyboard.
+pub const SPECIALS: str = "!@#$$%&*?"
+/// For now the form offers 2 to 5 words.
+pub const MIN_WORDS: u8 = 2
+pub const MAX_WORDS: u8 = 5
+pub const DEFAULT_WORDS: u8 = 3
+
+/// What a generated password is made of. The defaults are the form's.
+@derive(Copy, Eq)
+pub struct PasswordStyle {
+    /// Capitalised words, `MIN_WORDS..=MAX_WORDS`.
+    pub words: u8 = DEFAULT_WORDS
+    /// Three digits after the words.
+    pub digits: bool = true
+    /// One special character at the end.
+    pub special: bool = true
+}
+
+/// A style no password is made for (Rust: `Error::Malformed`).
+@derive(Copy)
+pub struct Malformed {}
+
+/// The words of `words`, which is always `WORDS`: Blood 0.0.22 will not
+/// return views of a constant (`BorrowedReturn`), only of a parameter.
+pub fn word_list(words: str) -> Vec<view str> {
+    [move w for w in move std.text.lines_views(words) if !w.is_empty()]
+}
+
+/// A uniform integer in `0..n` (rejection sampling, so no bias).
+fn below(mut rng: ByteRng, n: u32) -> u32 fails { NoRandom } {
+    let zone = std.u32.MAX - (std.u32.MAX % n)
+    loop {
+        let x = rng.next_u32()?
+        if x < zone { break x % n }
+    }
+}
+
+pub fn generate_password(style: PasswordStyle, mut rng: ByteRng) -> str fails { Malformed, NoRandom } {
+    if style.words < MIN_WORDS || style.words > MAX_WORDS { fail Malformed {} }
+    let list = word_list(WORDS)
+    let out = ""
+    for _ in 0..style.words {
+        let w = list[below(mut rng, list.len().to_u32())?.to_u64()]
+        // Rust uppercases a char; the list is ASCII (tested).
+        out.push_char(std.text.Char(std.text.ascii_upper(w.byte(0)).to_u32()))
+        out.push(w[1..])
+    }
+    if style.digits {
+        std.text.push_u64_pad_start(mut out, below(mut rng, 1000)?.to_u64(), 3, std.text.Char('0'))
+    }
+    if style.special {
+        let i = below(mut rng, SPECIALS.len().to_u32())?.to_u64()
+        out.push(SPECIALS[i..i + 1])
+    }
+    out
+}
+
+/// Bits of strength of a password made this way (for the form's hint).
+pub fn password_bits(style: PasswordStyle) -> u32 {
+    let n = word_list(WORDS).len().to_f64()
+    let bits = style.words.to_f64() * std.f64.log2(n)
+    if style.digits { bits = bits + std.f64.log2(1000.0) }
+    if style.special { bits = bits + std.f64.log2(SPECIALS.len().to_f64()) }
+    std.f64.floor(bits).to_u32()
+}
+
+/// Guesses a second by a rented rig of a few gaming GPUs, against a leaked
+/// password list stored carelessly (a fast hash like MD5 or SHA-1: about
+/// 160 billion a second per RTX 4090 for MD5).
+pub const CARELESS_GUESSES_PER_SEC: f64 = 1e12
+/// The same rig against a list stored properly (bcrypt, scrypt, Argon2:
+/// tens of thousands a second per GPU).
+pub const PROPER_GUESSES_PER_SEC: f64 = 1e5
+
+/// How long guessing takes, on average (half of every possible password),
+/// for an attacker who knows exactly how Vulti makes them, words list and
+/// all: the worst case.
+@derive(Copy)
+pub struct CrackTimes {
+    pub careless_secs: f64
+    pub proper_secs: f64
+}
+
+pub fn crack_times(style: PasswordStyle) -> CrackTimes {
+    let n = word_list(WORDS).len().to_f64()
+    let space = powi(n, style.words.to_i32())
+    if style.digits { space = space * 1000.0 }
+    if style.special { space = space * SPECIALS.len().to_f64() }
+    let half = space / 2.0
+    CrackTimes {
+        careless_secs: half / CARELESS_GUESSES_PER_SEC
+        proper_secs: half / PROPER_GUESSES_PER_SEC
+    }
+}
+
+/// `f64::powi`, which std does not have: repeated squaring, as the
+/// compiler runtime Rust calls does it.
+fn powi(x: f64, n: i32) -> f64 {
+    let a = x
+    let b = n
+    let r: f64 = 1.0
+    while b != 0 {
+        if b % 2 != 0 { r = r * a }
+        b = b / 2
+        if b != 0 { a = a * a }
+    }
+    if n < 0 { 1.0 / r } else { r }
+}
+
+const MIN: f64 = 60.0
+const HOUR: f64 = 3600.0
+const DAY: f64 = 86400.0
+const YEAR: f64 = 365.25 * DAY
+const MONTH: f64 = YEAR / 12.0
+
+fn unit(n: f64, one: str) -> str {
+    let count = std.f64.max(std.f64.round(n), 1.0).to_u64()
+    if count == 1 { "1 $one" } else { "$count ${one}s" }
+}
+
+/// A rough length of time, to two figures: "10 hours", "3 months",
+/// "11,000 years", "4.8 million years".
+pub fn human_duration(secs: f64) -> str {
+    if secs < 1.0 { return "under a second" }
+    if secs < MIN { return unit(secs, "second") }
+    if secs < HOUR { return unit(secs / MIN, "minute") }
+    if secs < DAY { return unit(secs / HOUR, "hour") }
+    if secs < MONTH { return unit(secs / DAY, "day") }
+    if secs < YEAR { return unit(secs / MONTH, "month") }
+    let years = secs / YEAR
+    if years >= 1e12 { return "more than a trillion years" }
+    // Two significant figures.
+    let mag = std.f64.max(powi(10.0, std.f64.floor(std.f64.log10(years)).to_i32() - 1), 1.0)
+    let y = std.f64.round(years / mag) * mag
+    if y >= 1e9 { return "${scaled(y / 1e9)} billion years" }
+    if y >= 1e6 { return "${scaled(y / 1e6)} million years" }
+    let y = y.to_u64()
+    if y == 1 { return "1 year" }
+    let digits = "$y"
+    let out = ""
+    for i in 0..digits.len() {
+        if i > 0 && (digits.len() - i) % 3 == 0 { out.push(",") }
+        out.push(digits[i..i + 1])
+    }
+    "$out years"
+}
+
+/// A count of millions or billions: one decimal under ten ("4.8", "4").
+fn scaled(v: f64) -> str {
+    if v >= 10.0 { return "${std.f64.round(v).to_u64()}" }
+    let s = std.text.fmt_f64_fixed_ties_even(v, 1)
+    if s.ends_with(".0") { s[..s.len() - 2].clone() } else { s }
+}
+
+/// The form's strength line, the same on every app: the time to guess it
+/// from a leaked list that the site stored properly.
+pub fn strength_line(style: PasswordStyle) -> str {
+    let d = human_duration(crack_times(style).proper_secs)
+    let about = if d.starts_with("under") || d.starts_with("more than") { "" } else { "about " }
+    "Takes $about$d to guess."
+}

@@ -1,0 +1,17 @@
+Package {
+    name: "genpass"
+    version: "0.1.0"
+    // No host service at all: the random bytes come in across the seam,
+    // and the checker refuses any use of the system's.
+    caps: []
+    // The functions of ../../seam/genpass.h, and nothing else of C.
+    ffi: Ffi {
+        symbols: [
+            "vb_genpass_generate_password"
+            "vb_genpass_password_bits"
+            "vb_genpass_crack_times"
+            "vb_genpass_human_duration"
+            "vb_genpass_strength_line"
+        ]
+    }
+}

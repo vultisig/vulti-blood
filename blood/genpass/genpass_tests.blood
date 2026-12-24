@@ -1,0 +1,147 @@
+// The Rust module's own tests, and what the port adds: the draws. The
+// system's random source is out of reach here (`caps: []`), so the tests
+// that used `OsRng` run on fixed streams.
+namespace genpass
+
+/// `n` bytes of splitmix64 from `seed`: a fixed stream for a test.
+@overflow(wrap)
+fn stream(seed: u64, n: u64) -> Vec<u8> {
+    let out: Vec<u8> = []
+    let state = seed
+    while out.len() < n {
+        state = state + 0x9e37_79b9_7f4a_7c15
+        let z = state
+        z = (z ^ (z >> 30)) * 0xbf58_476d_1ce4_e5b9
+        z = (z ^ (z >> 27)) * 0x94d0_49bb_1331_11eb
+        out.push_u64_le(z ^ (z >> 31))
+    }
+    out
+}
+
+/// The password and how many bytes it used.
+fn made(style: PasswordStyle, bytes: [u8]) -> (str, u64) fails { Malformed, NoRandom } {
+    let rng = ByteRng.new(bytes)
+    let p = generate_password(style, mut rng)?
+    (p, rng.used())
+}
+
+/// Little-endian u32s as a stream.
+fn words_of(xs: [u32]) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for x in xs { out.push_u32_le(x) }
+    out
+}
+
+fn count(b: [u8], f: u8 -> bool from { f }) -> u64 {
+    let n: u64 = 0
+    for c in b { if f(c) { n = n + 1 } }
+    n
+}
+
+test "the word list is clean" {
+    let list = word_list(WORDS)
+    assert list.len() == 2048
+    assert list[0] == "abandon"
+    assert list[2047] == "zoo"
+    for i in 0..list.len() {
+        let w = list[i]
+        // In order, so no word twice.
+        if i > 0 { assert list[i - 1] < w }
+        assert w.len() >= 3 && w.len() <= 8
+        assert count(w) { c => std.text.is_ascii_lower(c) } == w.len()
+    }
+    // The text file itself, byte for byte.
+    assert std.enc.hex_32(std.crypto.sha256(WORDS)) == "2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda"
+}
+
+test "default shape" {
+    let seen = Set.new<str>()
+    for seed in 0..200 {
+        let (p, _) = made(PasswordStyle {}, stream(seed, 64))?
+        let b: [u8] = p
+        let n = b.len()
+        assert SPECIALS.contains(p[n - 1..])
+        assert count(b[n - 4..n - 1]) { c => std.text.is_ascii_digit(c) } == 3
+        let letters = b[..n - 4]
+        assert count(letters) { c => std.text.is_ascii_alpha(c) } == n - 4
+        assert count(letters) { c => std.text.is_ascii_upper(c) } == 3
+        assert std.text.is_ascii_upper(letters[0])
+        assert n >= 3 * 3 + 4
+        seen.insert(p.clone())
+    }
+    assert seen.len() > 190
+}
+
+test "options" {
+    let (p, _) = made(PasswordStyle { words: 2, digits: false, special: false }, stream(1, 64))?
+    assert count(p) { c => std.text.is_ascii_alpha(c) } == p.len()
+    assert count(p) { c => std.text.is_ascii_upper(c) } == 2
+    let (q, _) = made(PasswordStyle { words: 3, digits: true, special: false }, stream(2, 64))?
+    let b: [u8] = q
+    assert count(b[b.len() - 3..]) { c => std.text.is_ascii_digit(c) } == 3
+    assert count(b) { c => std.text.is_ascii_alnum(c) } == b.len()
+    for words in [0u8, 1, 6, 255] {
+        let refused = try { let _ = made(PasswordStyle { words }, stream(3, 64))?; false } catch {
+            Malformed { .. } => true
+            NoRandom { .. } => false
+        }
+        assert refused
+    }
+    assert password_bits(PasswordStyle {}) == 45
+    assert password_bits(PasswordStyle { words: 4, digits: false, special: false }) == 44
+}
+
+test "crack time wording" {
+    let day: f64 = 86400.0
+    let year: f64 = day * 365.25
+    assert human_duration(0.2) == "under a second"
+    assert human_duration(1.0) == "1 second"
+    assert human_duration(90.0) == "2 minutes"
+    assert human_duration(36000.0) == "10 hours"
+    assert human_duration(day * 45.0) == "1 month"
+    assert human_duration(day * 400.0) == "1 year"
+    assert human_duration(year * 11437.0) == "11,000 years"
+    assert human_duration(year * 4790000.0) == "4.8 million years"
+    assert human_duration(year * 23e9) == "23 billion years"
+    assert human_duration(1e30) == "more than a trillion years"
+}
+
+test "strength of the default" {
+    let t = crack_times(PasswordStyle {})
+    assert human_duration(t.careless_secs) == "34 seconds"
+    assert human_duration(t.proper_secs) == "11 years"
+    assert strength_line(PasswordStyle {}) == "Takes about 11 years to guess."
+}
+
+test "each draw is one little-endian u32, in order: words, digits, special" {
+    // 2049 % 2048 = 1, 0, 2047; 1007 % 1000 = 7; 9 % 8 = 1.
+    let (p, used) = made(PasswordStyle {}, words_of([2049, 0, 2047, 1007, 9, 77]))?
+    assert p == "AbilityAbandonZoo007@"
+    assert used == 20
+}
+
+test "a draw at or past the zone is thrown away" {
+    // The zones: 2^32 - 2048 for a word, 2^32 - 296 for the digits,
+    // 2^32 - 8 for the special character. Each first draw is the zone
+    // itself (refused), each second the last value under it.
+    let (p, used) = made(PasswordStyle { words: 2 }, words_of([
+        4294965248, 4294965247, 4294967295, 0
+        4294967000, 4294966999
+        4294967288, 4294967287
+    ]))?
+    assert p == "ZooAbandon999?"
+    assert used == 32
+}
+
+test "too few bytes is no password" {
+    let s = stream(4, 64)
+    for n in 0..20 {
+        let short = try { let _ = made(PasswordStyle {}, s[..n])?; false } catch {
+            Malformed { .. } => false
+            NoRandom { .. } => true
+        }
+        assert short
+    }
+    let (_, used) = made(PasswordStyle {}, s[..20])?
+    assert used == 20
+}
