@@ -442,3 +442,144 @@ pub fn cases() -> Vec<Case> {
     }
     out
 }
+
+/// What a number in an input is swapped for by [`random_cases`]: the
+/// forms two JSON readers most easily disagree on.
+const ODD_NUMBERS: [&str; 16] = [
+    "0",
+    "1.0",
+    "1e2",
+    "1E+2",
+    "-0",
+    "-1",
+    "01",
+    "4294967295",
+    "4294967296",
+    "18446744073709551615",
+    "18446744073709551616",
+    "\"5\"",
+    "null",
+    "true",
+    "1.5",
+    "[]",
+];
+
+/// One byte range of `s` holding a run of digits, chosen by `rng`.
+fn digit_run(rng: &mut Rng, s: &str) -> Option<(usize, usize)> {
+    let b = s.as_bytes();
+    let mut runs = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i].is_ascii_digit() {
+            let from = i;
+            while i < b.len() && b[i].is_ascii_digit() {
+                i += 1;
+            }
+            runs.push((from, i));
+        } else {
+            i += 1;
+        }
+    }
+    if runs.is_empty() {
+        None
+    } else {
+        Some(runs[rng.below(runs.len() as u64) as usize])
+    }
+}
+
+/// Damages one input the way a bad record or a careless caller would:
+/// most often not at all, else a number swapped for an odd one, a cut, a
+/// byte changed, spaces added or a member repeated.
+fn damage(rng: &mut Rng, s: String) -> String {
+    match rng.below(16) {
+        0 | 1 => match digit_run(rng, &s) {
+            Some((a, b)) => {
+                let n = ODD_NUMBERS[rng.below(ODD_NUMBERS.len() as u64) as usize];
+                format!("{}{}{}", &s[..a], n, &s[b..])
+            }
+            None => s,
+        },
+        2 => {
+            // Cut short, on a character boundary.
+            let mut at = rng.below(s.len() as u64 + 1) as usize;
+            while !s.is_char_boundary(at) {
+                at -= 1;
+            }
+            s[..at].to_string()
+        }
+        3 => {
+            // One ASCII byte changed for another.
+            let b = s.as_bytes();
+            let spots: Vec<usize> = (0..b.len()).filter(|i| b[*i].is_ascii()).collect();
+            if spots.is_empty() {
+                return s;
+            }
+            let at = spots[rng.below(spots.len() as u64) as usize];
+            const WITH: &[u8] = b"{}[]\",:0919 \\ntx-e.";
+            let with = WITH[rng.below(WITH.len() as u64) as usize];
+            let mut v = b.to_vec();
+            v[at] = with;
+            String::from_utf8(v).unwrap_or(s)
+        }
+        4 => s.replace(',', " ,\n\t").replace(':', " : "),
+        5 => {
+            // The whole value twice in an array, or trailing text.
+            match rng.below(3) {
+                0 => format!("{s}{s}"),
+                1 => format!("{s} x"),
+                _ => format!(" \n{s}\t "),
+            }
+        }
+        _ => s,
+    }
+}
+
+/// `n` random cases from `seed`, for comparing two implementations of
+/// the seam beyond the vectors file: every operation, sizes from empty to
+/// a few hundred cells, and about a third of the inputs damaged. The same
+/// cases for the same seed and `n`.
+///
+/// Unlike [`cases`], these may carry numbers past what the reference's
+/// unchecked arithmetic takes (a day near `u32::MAX`): a caller must be
+/// ready for the reference to panic on one.
+pub fn random_cases(seed: u64, n: usize) -> Vec<Case> {
+    let mut rng = Rng::new(seed ^ 0xD1FF_E2E4_71A1_0000);
+    let mut out = Vec::with_capacity(n);
+    for _ in 0..n {
+        let now = match rng.below(8) {
+            0 => BOUNDARY_NOWS[rng.below(BOUNDARY_NOWS.len() as u64) as usize],
+            1 => NOW - rng.below(400 * DAY),
+            _ => NOW + rng.below(90 * DAY),
+        };
+        let entries = rng.below(20) as usize;
+        let days = rng.below(16) as usize;
+        match rng.below(3) {
+            0 => {
+                let prev = if rng.one_in(4) {
+                    String::new()
+                } else {
+                    // Made for an earlier day, so some of it has aged.
+                    let made = now - rng.below(300 * DAY);
+                    let p = notes(&mut rng, entries, days, made);
+                    damage(&mut rng, p)
+                };
+                let uses = rng.below(24) as usize;
+                let own = own_mixed(&mut rng, uses, entries.max(3), now);
+                out.push(Case::add(&prev, &damage(&mut rng, own), now));
+            }
+            op => {
+                let devices = rng.below(5) as usize;
+                let made = now - rng.below(300 * DAY);
+                let recs = records(&mut rng, devices, entries, days, made);
+                let recs = damage(&mut rng, recs);
+                if op == 1 {
+                    let which = id(rng.below(entries as u64 + 2) as usize);
+                    out.push(Case::entry(&recs, &which, now));
+                } else {
+                    out.push(Case::summary(&recs, now));
+                }
+            }
+        }
+    }
+    out
+}

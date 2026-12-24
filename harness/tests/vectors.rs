@@ -1,9 +1,11 @@
 //! The vectors file against both ends of the seam: the Rust reference
-//! called directly, and through the C symbols. A failure after the pin
+//! called directly, and through the C symbols; and against the Blood
+//! library, when it is built. A failure after the pin
 //! moved means the reference changed: regenerate the file
 //! (`cargo run --release --bin vectors`) and review its diff.
 
 use serde_json::Value;
+use vb_harness::blood::{BloodSeam, Tally};
 use vb_harness::gen;
 use vb_harness::seam_c::CSeam;
 use vb_harness::usage::{RustRef, Usage};
@@ -83,4 +85,37 @@ fn outputs_are_canonical() {
             assert!(v.to_string() == s, "case {n}: not canonical");
         }
     }
+}
+
+/// The Blood library gives every golden answer, byte for byte, and traps
+/// on none. Every mismatch is counted per operation and the first three
+/// are shown. Skipped when the library is not built, unless
+/// `VB_REQUIRE_BLOOD=1`.
+#[test]
+fn blood_reproduces_the_vectors() {
+    let Some(blood) = BloodSeam::load_or_skip() else {
+        return;
+    };
+    let mut tally = Tally::default();
+    for (n, op, args, want) in cases() {
+        let got = gen::run(&blood, &op, &args).unwrap_or_else(|e| panic!("case {n}: {e}"));
+        tally.case(&format!("case {n}"), &op, &want, &got, blood.take_trap());
+    }
+    println!(
+        "Blood library {} against vectors/usage.jsonl ({}):\n{}",
+        blood.lib_path().display(),
+        if blood.reports_traps() {
+            "traps are checked after every call"
+        } else {
+            "the library has no blood_last_trap_code: a trap would pass as an empty result"
+        },
+        tally.report()
+    );
+    assert!(
+        tally.mismatches() == 0,
+        "Blood: {} of {} vectors differ\n{}",
+        tally.mismatches(),
+        tally.cases(),
+        tally.report()
+    );
 }

@@ -1,0 +1,6 @@
+Package {
+    name: "usage"
+    version: "0.1.0"
+    // The three functions of ../../seam/usage.h, and nothing else of C.
+    ffi: Ffi { symbols: ["vb_usage_add", "vb_usage_entry", "vb_usage_summary"] }
+}

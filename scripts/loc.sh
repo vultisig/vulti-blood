@@ -13,8 +13,22 @@
 # are code and the rest are in-file tests. A `#[cfg(test)] mod x;` is a
 # declaration and splits nothing. `tests.rs` and `*_tests.rs` are all tests.
 #
-# Blood: lines of every file under blood/<module>/ (blood/picture/ for the
-# whole of picture/), 0 while a module is not ported.
+# Blood: the `.blood` files under blood/<module>/ (blood/picture/ for the
+# whole of picture/), 0 while a module is not ported. The package
+# manifest, the compiler's own `.blood/` store and other dot files are not
+# source and are not counted. Each file's lines are split three ways:
+#   glue   files named `seam*.blood` and anything under `tools/`: the C
+#          exports and what serves only them
+#   tests  `*_tests.blood`, and `test "..." { }` blocks in other files
+#   code   the rest: the module itself, and any helper it had to bring
+#          (a helper Rust takes from a dependency, such as a JSON reader,
+#          is code here and shows in the per-file list)
+# The tier table's "Blood" column is code only, to set beside "Code".
+#
+# Rust glue, for the same comparison: harness/src/<module>.rs (the seam's
+# JSON in and out over the reference) and the exports in
+# harness/src/seam_c.rs, up to where `CSeam` (the caller's side, which the
+# Blood library does not need either) begins.
 set -eu
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -65,13 +79,51 @@ count() {
     }'
 }
 
-# Lines under blood/<dir>/, 0 when there is none.
+# The Blood source files of blood/<dir>/, one path a line.
+blood_files() {
+  [ -d "$here/blood/$1" ] || return 0
+  find "$here/blood/$1" -type d -name '.*' -prune -o -type f -name '*.blood' \
+    ! -name 'package.blood' ! -name 'workspace.blood' ! -name '.*' -print | sort
+}
+
+# "code tests glue" lines of one Blood file.
+blood_split() {
+  case "$1" in
+    */tools/*|*/seam*.blood) echo "0 0 $(wc -l < "$1" | tr -d ' ')"; return ;;
+    *_tests.blood) echo "0 $(wc -l < "$1" | tr -d ' ') 0"; return ;;
+  esac
+  awk '
+    !intest && /^test[[:space:]]+"/ { intest = 1 }
+    { if (intest) t++; else c++ }
+    intest && /^}/ { intest = 0 }
+    END { printf "%d %d 0\n", c, t }' "$1"
+}
+
+# "code tests glue" lines of all of blood/<dir>/.
+blood_counts() {
+  bc=0; bt=0; bg=0
+  while read -r f; do
+    [ -n "$f" ] || continue
+    set -- $(blood_split "$f")
+    bc=$((bc + $1)); bt=$((bt + $2)); bg=$((bg + $3))
+  done < <(blood_files "$1")
+  echo "$bc $bt $bg"
+}
+
+# Code lines under blood/<dir>/, 0 when there is none.
 blood_lines() {
-  if [ -d "$here/blood/$1" ]; then
-    find "$here/blood/$1" -type f ! -name '.*' -print0 | xargs -0 cat 2>/dev/null | wc -l | tr -d ' '
-  else
-    echo 0
+  set -- $(blood_counts "$1")
+  echo "$1"
+}
+
+# Lines of the Rust glue for one module (see the header).
+rust_glue() {
+  g=0
+  [ -f "$here/harness/src/$1.rs" ] && g=$((g + $(wc -l < "$here/harness/src/$1.rs")))
+  if [ -f "$here/harness/src/seam_c.rs" ]; then
+    g=$((g + $(awk '/^\/\/\/ The seam called through its C symbols/ { exit } { n++ } END { print n + 0 }' "$here/harness/src/seam_c.rs")))
   fi
+  echo "$g"
 }
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/vb-loc.XXXXXX")"
@@ -91,7 +143,7 @@ echo "Pin: \`$rev\` ($(git -C "$repo" log -1 --format='%cd, %s' --date=short "$r
 echo
 echo "## vulti-core/src by tier"
 echo
-echo "| Module | Lines | Code | In-file tests | Blood |"
+echo "| Module | Lines | Code | In-file tests | Blood code |"
 echo "|---|---:|---:|---:|---:|"
 
 all_t=0; all_c=0; all_x=0; all_b=0
@@ -118,6 +170,46 @@ if grep -q '^data ' "$tmp/rows"; then
   while read -r t m total _; do
     [ "$t" = data ] && echo "- \`$m\`: $total lines"
   done < "$tmp/rows"
+  echo
+fi
+
+# Ported modules: Blood beside Rust, code with code, tests with tests,
+# glue with glue.
+ported=0
+for d in "$here"/blood/*/; do
+  [ -d "$d" ] || continue
+  m="$(basename "$d")"
+  [ -n "$(blood_files "$m")" ] || continue
+  if [ "$ported" = 0 ]; then
+    ported=1
+    echo "## Ported modules: Blood beside Rust"
+    echo
+    echo "| Module | Rust code | Blood code | Blood / Rust | Rust tests | Blood tests | Rust glue | Blood glue |"
+    echo "|---|---:|---:|---:|---:|---:|---:|---:|"
+  fi
+  rc=0; rx=0
+  while read -r t mm total code tests; do
+    case "$mm" in "$m"|"$m"/*) rc=$((rc + code)); rx=$((rx + tests)) ;; esac
+  done < "$tmp/rows"
+  set -- $(blood_counts "$m")
+  ratio="n/a"
+  [ "$rc" -gt 0 ] && ratio="$(awk -v b="$1" -v r="$rc" 'BEGIN { printf "%.2f", b / r }')"
+  echo "| \`$m\` | $rc | $1 | $ratio | $rx | $2 | $(rust_glue "$m") | $3 |"
+done
+if [ "$ported" = 1 ]; then
+  echo
+  echo "Rust glue: \`harness/src/<module>.rs\` and the exports of \`harness/src/seam_c.rs\`. Rust tests: the module's in-file tests only (its cases in \`vulti-core/tests\` and the vectors are shared by both sides)."
+  echo
+  echo "| Blood file | Lines | Code | Tests | Glue |"
+  echo "|---|---:|---:|---:|---:|"
+  for d in "$here"/blood/*/; do
+    [ -d "$d" ] || continue
+    while read -r f; do
+      [ -n "$f" ] || continue
+      set -- $(blood_split "$f")
+      echo "| \`${f#$here/}\` | $(($1 + $2 + $3)) | $1 | $2 | $3 |"
+    done < <(blood_files "$(basename "$d")")
+  done
   echo
 fi
 

@@ -1,0 +1,59 @@
+// The tests of usage.rs, in its order.
+namespace usage
+
+const D: u64 = 86400
+const NOW: u64 = 20000 * D + 12 * 3600
+
+fn cell(day: u32, count: u32) -> Cell { Cell { day, count } }
+
+test "counts each use once by day and keeps two years" {
+    let own: Vec<Own> = [Own { id: "a", at: NOW - D }, Own { id: "b", at: NOW - 10 }]
+    let .Some(r) = add(.None, own, NOW) else { assert false; return }
+    assert r.since == 20000
+    // The same list again: nothing new.
+    assert add(.Some(r.clone()), own, NOW).is_none()
+    // A later use of a, the same day as b's; and of b within the hour: not another.
+    let more: Vec<Own> = [Own { id: "a", at: NOW - 5 }, Own { id: "b", at: NOW }]
+    let .Some(r1) = add(.Some(r), more, NOW) else { assert false; return }
+    assert r1.uses.len() == 2
+    assert r1.uses[0] == Use { id: "a", last: NOW - 5, days: [cell(19999, 1), cell(20000, 1)] }
+    assert r1.uses[1] == Use { id: "b", last: NOW - 10, days: [cell(20000, 1)] }
+    let .Some(r2) = Record.parse(r1.to_notes()) else { assert false; return }
+    assert r2 == r1
+    // Two years on, the old days are gone.
+    let later = NOW + 731 * D
+    let third: Vec<Own> = [Own { id: "c", at: later }]
+    let .Some(r3) = add(.Some(r2), third, later) else { assert false; return }
+    assert r3.uses.len() == 1 && r3.uses[0].id == "c"
+    // From the future: not counted.
+    let ahead: Vec<Own> = [Own { id: "a", at: NOW + 2 * 3600 }]
+    assert add(.None, ahead, NOW).is_none()
+}
+
+test "sums every device by month and device" {
+    let a = Record {
+        since: 19000,
+        uses: [Use { id: "x", last: NOW, days: [cell(20000, 3), cell(20000 - 40, 1), cell(20000 - 400, 2)] }],
+    }
+    let b = Record { since: 19500, uses: [Use { id: "x", last: NOW - D, days: [cell(19999, 5)] }] }
+    let recs: Vec<Device> = [Device { id: 1, record: a }, Device { id: 2, record: b }]
+    let u = entry_usage(recs, "x", NOW)
+    assert u.total == 11
+    assert u.recent == 9
+    assert u.last_used == NOW
+    assert u.devices == [DeviceUses { device: 1, count: 6 }, DeviceUses { device: 2, count: 5 }]
+    let in_months: u32 = 0
+    for m in u.months { in_months = in_months + m }
+    assert in_months == 9 // 400 days back is outside 12 months
+    assert u.months[MONTHS - 1] + u.months[MONTHS - 2] == 8
+    let s = summary(recs, NOW)
+    assert s.since == .Some(19000 * D)
+    assert s.recent.lookup_str("x") == .Some(9)
+    assert entry_usage(recs, "none", NOW).total == 0
+}
+
+test "months follow the calendar" {
+    // 2024-01-31 and 2024-02-01 (Unix days 19_753 and 19_754).
+    assert month_of(19754) - month_of(19753) == 1
+    assert month_of(0) == 1970 * 12
+}

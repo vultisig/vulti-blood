@@ -1,0 +1,323 @@
+// Use history (SPEC.md 6.28): how many times each entry was used, per day,
+// for two years, on each device of the vault.
+//
+// A port of vulti-core's usage.rs (see ../../README.md for the pin), kept
+// in its order and its words so the two can be read side by side.
+//
+// Each device keeps one record in the vault (`vulti-uses-<device>`, written
+// by the apps like the Recent record), whose notes are
+// `{"v":1,"since":<day>,"u":{"<entry id>":[<last use, Unix seconds>,<day>,<count>,...]}}`,
+// days being Unix days. A use is what Recent counts (the detail opening, a
+// Copy on a locked Get, a fill by the extension), at most one an hour per
+// entry: a device adds each of its own uses an hour or more after the last
+// it counted for that entry, so passing the same list twice counts nothing.
+//
+// Arithmetic: the Rust ships built for release, where its sums wrap. The
+// functions marked `@overflow(wrap)` are the ones whose sums of days,
+// seconds and counts come from a record or a caller and so can pass the
+// top of their type; they wrap here as they do there.
+namespace usage
+
+/// Uses of one entry closer than this count once.
+pub const USE_GAP_SECS: u64 = 3600
+/// Days of history kept: two years.
+pub const KEEP_DAYS: u32 = 730
+/// The most (entry, day) counts one record keeps; the oldest days go first.
+pub const MAX_CELLS: u64 = 20000
+/// The detail's chart: this many months, the current one last.
+pub const MONTHS: u64 = 12
+/// A use within this many days counts as recent (health's order).
+pub const RECENT_DAYS: u32 = 90
+/// Unused: no use or edit for this long, once the history is this old.
+pub const UNUSED_AFTER_SECS: u64 = 180 * 86400
+
+/// Uses on one day.
+@derive(Copy, Eq, Ord, Show) pub struct Cell { day: u32, count: u32 }
+
+/// One entry in a record: its last use counted (Unix seconds) and its
+/// days, oldest first.
+@derive(Eq, Show) pub struct Use { id: str, last: u64, days: Vec<Cell> }
+
+/// One device's record.
+@derive(Eq, Show) pub struct Record {
+    /// The day this device started counting.
+    since: u32
+    /// By entry id, in bytewise order of the ids.
+    uses: Vec<Use>
+}
+
+/// One of a device's own uses: the entry and when (Unix seconds).
+pub struct Own { id: str, at: u64 }
+
+/// A device of the vault and its record.
+pub struct Device { id: u8, record: Record }
+
+fn day(t: u64) -> u32 {
+    (t / 86400).to_u32()
+}
+
+/// Where `id` is in `uses`, or where it would go.
+fn find(uses: [Use], id: str) -> Result<u64, u64> {
+    let lo: u64 = 0
+    let hi = uses.len()
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        match std.bytes.cmp(uses[mid].id, id) {
+            .Less => { lo = mid + 1 },
+            .Greater => { hi = mid },
+            .Equal => { return .Ok(mid) },
+        }
+    }
+    .Err(lo)
+}
+
+/// Where `d` is in `days`, or where it would go: Rust's
+/// `binary_search_by_key`, step for step, so that a record with a day
+/// written twice gets its new use on the same one of the two.
+fn find_day(days: [Cell], d: u32) -> Result<u64, u64> {
+    let size = days.len()
+    if size == 0 { return .Err(0) }
+    let base: u64 = 0
+    while size > 1 {
+        let half = size / 2
+        let mid = base + half
+        if days[mid].day <= d { base = mid }
+        size = size - half
+    }
+    if days[base].day == d {
+        .Ok(base)
+    } else if days[base].day < d {
+        .Err(base + 1)
+    } else {
+        .Err(base)
+    }
+}
+
+/// A record's notes; `.None` for anything else.
+pub fn Record.parse(notes: str) -> Option<Record> {
+    let v = try { usage.json.parse(notes)? } catch { usage.json.Bad { .. } => return .None }
+    Record.from_json(v)
+}
+
+/// A record from its notes, already read as JSON.
+pub fn Record.from_json(v: usage.json.Value) -> Option<Record> {
+    if v.field("v")?.as_u64()? != 1 { return .None }
+    let since = v.field("since")?.as_u64()?.to_u32()
+    let .Obj(members) = v.field("u")? else { return .None }
+    let uses: Vec<Use> = Vec.with_capacity(members.len())
+    for m in members {
+        let .Arr(a) = m.val else { return .None }
+        if a.len() == 0 { return .None }
+        let last = a[0].as_u64()?
+        let days: Vec<Cell> = Vec.with_capacity(a.len() / 2)
+        let i: u64 = 1
+        while i + 1 < a.len() {
+            let d = a[i].as_u64()?.to_u32()
+            let c = a[i + 1].as_u64()?.to_u32()
+            if c > 0 { days.push(Cell { day: d, count: c }) }
+            i = i + 2
+        }
+        days.sort_unstable()
+        uses.push(Use { id: m.key.clone(), last, days })
+    }
+    .Some(Record { since, uses })
+}
+
+pub fn Record.to_notes(r: Record) -> str {
+    let out = std.bytes.Bytes.new()
+    r.write_notes(mut out)
+    out.to_str() ?? ""
+}
+
+/// The notes, appended to `out`.
+pub fn Record.write_notes(r: Record, mut out: std.bytes.Bytes) {
+    out.push_str("{\"since\":")
+    out.push_u64(r.since.to_u64())
+    out.push_str(",\"u\":{")
+    let first = true
+    for u in r.uses {
+        if !first { out.push_byte(44) }
+        first = false
+        usage.json.put_str(mut out, u.id)
+        out.push_str(":[")
+        out.push_u64(u.last)
+        for c in u.days {
+            out.push_byte(44)
+            out.push_u64(c.day.to_u64())
+            out.push_byte(44)
+            out.push_u64(c.count.to_u64())
+        }
+        out.push_byte(93)
+    }
+    out.push_str("},\"v\":1}")
+}
+
+/// `prev` with this device's own uses added at `now`: each use newer than
+/// the last counted for its entry counts once, on its day. Days over two
+/// years old go, and the oldest past `MAX_CELLS`. `.None` when nothing new
+/// was counted.
+@overflow(wrap)
+pub fn add(move prev: Option<Record>, own: [Own], now: u64) -> Option<Record> {
+    let today = day(now)
+    let r = prev.unwrap_or(Record { since: today, uses: [] })
+    // Oldest first, uses at the same second in the order given.
+    let order: Vec<u64> = Vec.with_capacity(own.len())
+    for i in 0..own.len() { order.push(i) }
+    order.sort_by { (a: u64, b: u64) -> std.Ordering => own[a].at.cmp(own[b].at) }
+    let added = false
+    for i in order {
+        let id: view str = own[i].id
+        let t = own[i].at
+        // Not from the future (a clock a little ahead is allowed), nor older than kept.
+        if t > now + 3600 || day(t) + KEEP_DAYS < today || id.is_empty() {
+            continue
+        }
+        let at = match find(r.uses, id) {
+            .Ok(at) => at,
+            .Err(at) => {
+                r.uses.insert(at, Use { id: id.to_owned(), last: 0, days: [] }) ?? ()
+                at
+            },
+        }
+        let last = r.uses[at].last
+        // One use an hour at most: opening it again and again is one use.
+        if last > 0 && t < last + USE_GAP_SECS {
+            continue
+        }
+        r.uses[at].last = t
+        let d = day(t)
+        match find_day(r.uses[at].days, d) {
+            .Ok(j) => { r.uses[at].days[j].count = r.uses[at].days[j].count + 1 },
+            .Err(j) => { r.uses[at].days.insert_copy(j, Cell { day: d, count: 1 }) ?? () },
+        }
+        added = true
+    }
+    if !added {
+        return .None
+    }
+    let oldest = if today > KEEP_DAYS { today - KEEP_DAYS } else { 0 }
+    let cells: u64 = 0
+    for u in mut r.uses {
+        u.days.retain { c => c.day >= oldest }
+        cells = cells + u.days.len()
+    }
+    if cells > MAX_CELLS {
+        let all: Vec<u32> = Vec.with_capacity(cells)
+        for u in r.uses {
+            for c in u.days { all.push(c.day) }
+        }
+        all.sort_unstable()
+        let cut = all[cells - MAX_CELLS]
+        for u in mut r.uses {
+            u.days.retain { c => c.day > cut }
+        }
+    }
+    r.uses.retain { u => !u.days.is_empty() }
+    .Some(r)
+}
+
+/// A device's count of one entry's uses.
+@derive(Copy, Eq, Show) pub struct DeviceUses { device: u8, count: u32 }
+
+/// What the detail shows about one entry's uses.
+@derive(Eq, Show) pub struct EntryUsage {
+    /// Uses in the last two years, on every device.
+    total: u32
+    /// Uses in the last 90 days.
+    recent: u32
+    /// Its last use on any device (Unix seconds), 0 for none.
+    last_used: u64
+    /// Uses per month, `MONTHS` of them, the current month (of `now`) last.
+    months: Vec<u32>
+    /// Uses per device, most first.
+    devices: Vec<DeviceUses>
+}
+
+/// Months since year 0 of a Unix day (civil calendar, UTC).
+fn month_of(day: u32) -> i64 {
+    // Howard Hinnant's days-to-civil.
+    let z = day.to_i64() + 719468
+    let era = z / 146097
+    let doe = z - era * 146097
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    let mp = (5 * doy + 2) / 153
+    let m = if mp < 10 { mp + 3 } else { mp - 9 }
+    let y = yoe + era * 400 + (if m <= 2 { 1 } else { 0 })
+    y * 12 + (m - 1)
+}
+
+/// `id`'s uses across every device's record, at `now`.
+@overflow(wrap)
+pub fn entry_usage(records: [Device], id: str, now: u64) -> EntryUsage {
+    let today = day(now)
+    let this_month = month_of(today)
+    let u = EntryUsage { total: 0, recent: 0, last_used: 0, months: Vec.filled(MONTHS, 0u32), devices: [] }
+    let by_device: Vec<u32> = Vec.filled(256, 0u32)
+    for dev in records {
+        let .Ok(at) = find(dev.record.uses, id) else { continue }
+        let e: view Use = dev.record.uses[at]
+        u.last_used = std.num.max(u.last_used, e.last)
+        for c in e.days {
+            if c.day + KEEP_DAYS < today || c.day > today + 1 {
+                continue
+            }
+            u.total = u.total + c.count
+            let slot = dev.id.to_u64()
+            by_device[slot] = by_device[slot] + c.count
+            if c.day + RECENT_DAYS >= today {
+                u.recent = u.recent + c.count
+            }
+            let back = this_month - month_of(c.day)
+            if back >= 0 && back < MONTHS.to_i64() {
+                let m = MONTHS - 1 - back.to_u64()
+                u.months[m] = u.months[m] + c.count
+            }
+        }
+    }
+    for device in 0..256 {
+        if by_device[device] > 0 {
+            u.devices.push(DeviceUses { device: device.to_u8(), count: by_device[device] })
+        }
+    }
+    u.devices.sort_by { (a: DeviceUses, b: DeviceUses) -> std.Ordering =>
+        match b.count.cmp(a.count) {
+            .Equal => a.device.cmp(b.device),
+            other => other,
+        }
+    }
+    u
+}
+
+/// What health needs: each entry's recent uses and last use, and since when
+/// the vault has counted (its oldest record).
+pub struct Summary {
+    recent: Map<str, u32>
+    last_used: Map<str, u64>
+    /// Unix seconds of the oldest record's first day; `.None` with no record.
+    since: Option<u64>
+}
+
+@overflow(wrap)
+pub fn summary(records: [Device], now: u64) -> Summary {
+    let today = day(now)
+    let s = Summary { recent: Map.new(), last_used: Map.new(), since: .None }
+    for dev in records {
+        let start = dev.record.since.to_u64() * 86400
+        s.since = match s.since {
+            .Some(x) => .Some(std.num.min(x, start)),
+            .None => .Some(start),
+        }
+        for e in dev.record.uses {
+            let last = std.num.max(s.last_used.lookup_str(e.id) ?? 0, e.last)
+            s.last_used.insert(e.id.clone(), last)
+            let n: u32 = 0
+            for c in e.days {
+                if c.day + RECENT_DAYS >= today && c.day <= today + 1 { n = n + c.count }
+            }
+            let sum = (s.recent.lookup_str(e.id) ?? 0) + n
+            s.recent.insert(e.id.clone(), sum)
+        }
+    }
+    s
+}

@@ -4,6 +4,7 @@
 //! implementation behind the same seam. The tests and the baseline run
 //! both and compare.
 
+pub mod blood;
 pub mod gen;
 pub mod seam_c;
 pub mod usage;

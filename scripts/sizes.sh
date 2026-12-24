@@ -12,6 +12,10 @@
 #     they are marked "unknown build" and are not the pin's sizes.
 #   * this repo's target/release/libvb_harness.dylib when it is built: the
 #     Rust reference behind the seam, at the pin.
+#   * this repo's target/blood/libvb_*.dylib when they are built: each
+#     ported module's Blood library behind the same seam, the one to set
+#     beside the Rust reference. BLOOD_VERSION names the compiler when the
+#     file is there.
 #
 # Stripped: the size after local symbols and debug info are removed, on a
 # copy in a temporary folder (TMPDIR). Mach-O with strip -S -x; ELF with
@@ -98,6 +102,20 @@ if [ -f "$ref" ]; then
 else
   echo "| \`libvb_harness.dylib\` (Rust reference behind the seam) | | not built | | \`cargo build --release\` |"
 fi
+
+bv=""
+[ -f "$here/BLOOD_VERSION" ] && bv="Blood $(head -1 "$here/BLOOD_VERSION"), "
+bfound=0
+for f in "$here"/target/blood/libvb_*.dylib "$here"/target/blood/libvb_*.so; do
+  [ -f "$f" ] || continue
+  bfound=1
+  at="$(git -C "$here" rev-parse --short HEAD 2>/dev/null || echo "no commit yet")"
+  [ -z "$(git -C "$here" status --porcelain 2>/dev/null)" ] || at="$at, uncommitted changes"
+  row "\`$(basename "$f")\` (Blood, behind the seam)" "$f" \
+    "${bv}vulti-blood at $at ($(built "$f"))"
+done
+[ "$bfound" = 1 ] ||
+  echo "| \`libvb_usage.dylib\` (Blood, behind the seam) | | not built | | \`scripts/build-blood.sh\` |"
 
 echo
 [ "$found" = 1 ] || echo "No built bindings in \`$repo/bindings\`."

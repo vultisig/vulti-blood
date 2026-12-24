@@ -1,0 +1,376 @@
+// JSON as the Rust reference reads and writes it (serde_json 1, default
+// features), no more: the seam's vectors compare bytes, so what counts as
+// a number, which text is refused and how a string is escaped all follow
+// serde_json. Not part of the port of usage.rs: Rust gets this from a crate.
+namespace usage.json
+
+/// Not JSON, at this byte.
+@derive(Copy) pub struct Bad { at: u64 }
+
+pub struct Member { key: str, val: Value }
+
+/// A value. `Uint` is what serde_json's `as_u64` accepts: a whole number
+/// written without sign, fraction or exponent that fits 64 bits. Every
+/// other number is `Num` (nothing here reads one). An object's members
+/// are in bytewise key order, a repeated key keeping its last value, as
+/// serde_json's map keeps them.
+pub enum Value {
+    Null,
+    Bool(bool),
+    Uint(u64),
+    Num,
+    Str(str),
+    Arr(Vec<Value>),
+    Obj(Vec<Member>),
+}
+
+/// The nesting serde_json allows: 127 arrays and objects deep.
+const MAX_DEPTH: u64 = 127
+
+pub fn parse(src: [u8]) -> Value fails { Bad } {
+    let at: u64 = 0
+    skip_ws(src, mut at)
+    let v = value(src, mut at, 0)?
+    skip_ws(src, mut at)
+    if at != src.len() { fail Bad { at } }
+    v
+}
+
+pub fn Value.as_u64(v: Value) -> Option<u64> {
+    match v {
+        .Uint(n) => .Some(n),
+        _ => .None,
+    }
+}
+
+/// An object's member, `.None` for anything else.
+pub fn Value.field(v: Value, key: str) -> Option<view Value> {
+    let .Obj(ms) = v else { return .None }
+    let lo: u64 = 0
+    let hi = ms.len()
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        match std.bytes.cmp(ms[mid].key, key) {
+            .Less => { lo = mid + 1 },
+            .Greater => { hi = mid },
+            .Equal => { return .Some(ms[mid].val) },
+        }
+    }
+    .None
+}
+
+fn skip_ws(src: [u8], mut at: u64) {
+    while at < src.len() {
+        let c = src[at]
+        if c != 32 && c != 10 && c != 9 && c != 13 { return }
+        at = at + 1
+    }
+}
+
+fn value(src: [u8], mut at: u64, depth: u64) -> Value fails { Bad } {
+    if at >= src.len() { fail Bad { at } }
+    let c = src[at]
+    if c == 34 { return .Str(string(src, mut at)?) }
+    if c == 123 { return object(src, mut at, depth)? }
+    if c == 91 { return array(src, mut at, depth)? }
+    if c == 45 || (c >= 48 && c <= 57) { return number(src, mut at)? }
+    if word(src, at, "null") { at = at + 4; return .Null }
+    if word(src, at, "true") { at = at + 4; return .Bool(true) }
+    if word(src, at, "false") { at = at + 5; return .Bool(false) }
+    fail Bad { at }
+}
+
+fn word(src: [u8], at: u64, w: [u8]) -> bool {
+    if src.len() - at < w.len() { return false }
+    std.bytes.cmp(src[at..at + w.len()], w) == .Equal
+}
+
+fn array(src: [u8], mut at: u64, depth: u64) -> Value fails { Bad } {
+    if depth >= MAX_DEPTH { fail Bad { at } }
+    at = at + 1
+    let items: Vec<Value> = []
+    skip_ws(src, mut at)
+    if at < src.len() && src[at] == 93 {
+        at = at + 1
+        return .Arr(items)
+    }
+    loop {
+        skip_ws(src, mut at)
+        items.push(value(src, mut at, depth + 1)?)
+        skip_ws(src, mut at)
+        if at >= src.len() { fail Bad { at } }
+        let c = src[at]
+        at = at + 1
+        if c == 93 { return .Arr(items) }
+        if c != 44 { fail Bad { at: at - 1 } }
+    }
+}
+
+fn object(src: [u8], mut at: u64, depth: u64) -> Value fails { Bad } {
+    if depth >= MAX_DEPTH { fail Bad { at } }
+    at = at + 1
+    let ms: Vec<Member> = []
+    // In key order already, each key new: the usual case, nothing to sort.
+    let ordered = true
+    skip_ws(src, mut at)
+    if at < src.len() && src[at] == 125 {
+        at = at + 1
+        return .Obj(ms)
+    }
+    loop {
+        skip_ws(src, mut at)
+        if at >= src.len() || src[at] != 34 { fail Bad { at } }
+        let key = string(src, mut at)?
+        skip_ws(src, mut at)
+        if at >= src.len() || src[at] != 58 { fail Bad { at } }
+        at = at + 1
+        skip_ws(src, mut at)
+        let val = value(src, mut at, depth + 1)?
+        if ordered && ms.len() > 0 && std.bytes.cmp(ms[ms.len() - 1].key, key) != .Less {
+            ordered = false
+        }
+        ms.push(Member { key, val })
+        skip_ws(src, mut at)
+        if at >= src.len() { fail Bad { at } }
+        let c = src[at]
+        at = at + 1
+        if c == 125 { break }
+        if c != 44 { fail Bad { at: at - 1 } }
+    }
+    if ordered { return .Obj(ms) }
+    // The sort keeps equal keys in the order written; the last one stays.
+    ms.sort_by { (a: Member, b: Member) -> std.Ordering => std.bytes.cmp(a.key, b.key) }
+    let out: Vec<Member> = Vec.with_capacity(ms.len())
+    for m in move ms {
+        if out.len() > 0 && std.bytes.cmp(out[out.len() - 1].key, m.key) == .Equal {
+            out.truncate(out.len() - 1)
+        }
+        out.push(m)
+    }
+    .Obj(out)
+}
+
+fn hex4(src: [u8], mut at: u64) -> u32 fails { Bad } {
+    if src.len() - at < 4 { fail Bad { at } }
+    let n: u32 = 0
+    for i in 0..4 {
+        let c = src[at + i]
+        let d: u8 = if c >= 48 && c <= 57 {
+            c - 48
+        } else if c >= 97 && c <= 102 {
+            c - 87
+        } else if c >= 65 && c <= 70 {
+            c - 55
+        } else {
+            fail Bad { at: at + i }
+        }
+        n = n * 16 + d.to_u32()
+    }
+    at = at + 4
+    n
+}
+
+fn push_utf8(mut out: std.bytes.Bytes, c: u32) {
+    if c < 128 {
+        out.push_byte(c.to_u8())
+    } else if c < 2048 {
+        out.push_byte((192 + c / 64).to_u8())
+        out.push_byte((128 + c % 64).to_u8())
+    } else if c < 65536 {
+        out.push_byte((224 + c / 4096).to_u8())
+        out.push_byte((128 + c / 64 % 64).to_u8())
+        out.push_byte((128 + c % 64).to_u8())
+    } else {
+        out.push_byte((240 + c / 262144).to_u8())
+        out.push_byte((128 + c / 4096 % 64).to_u8())
+        out.push_byte((128 + c / 64 % 64).to_u8())
+        out.push_byte((128 + c % 64).to_u8())
+    }
+}
+
+/// A string, from its opening quote. The source is UTF-8 already, so
+/// only what an escape adds is new text.
+fn string(src: [u8], mut at: u64) -> str fails { Bad } {
+    at = at + 1
+    let start = at
+    // No escape: the text is a run of the source.
+    while at < src.len() && src[at] != 34 && src[at] != 92 && src[at] >= 32 {
+        at = at + 1
+    }
+    if at >= src.len() { fail Bad { at } }
+    if src[at] == 34 {
+        let s = std.text.from_utf8_slice(src[start..at]) ?? fail Bad { at: start }
+        at = at + 1
+        return s
+    }
+    let out = std.bytes.Bytes.with_capacity(at - start + 16)
+    out.push_bytes(src[start..at])
+    loop {
+        if at >= src.len() { fail Bad { at } }
+        let c = src[at]
+        if c == 34 {
+            at = at + 1
+            break
+        }
+        if c < 32 { fail Bad { at } }
+        if c != 92 {
+            let run = at
+            while at < src.len() && src[at] != 34 && src[at] != 92 && src[at] >= 32 {
+                at = at + 1
+            }
+            out.push_bytes(src[run..at])
+            continue
+        }
+        if at + 1 >= src.len() { fail Bad { at } }
+        let e = src[at + 1]
+        at = at + 2
+        if e == 34 || e == 92 || e == 47 {
+            out.push_byte(e)
+        } else if e == 98 {
+            out.push_byte(8)
+        } else if e == 102 {
+            out.push_byte(12)
+        } else if e == 110 {
+            out.push_byte(10)
+        } else if e == 114 {
+            out.push_byte(13)
+        } else if e == 116 {
+            out.push_byte(9)
+        } else if e == 117 {
+            let hi = hex4(src, mut at)?
+            if hi >= 56320 && hi <= 57343 { fail Bad { at } }
+            if hi >= 55296 && hi <= 56319 {
+                // Half of a pair: the other half follows, or it is not text.
+                if src.len() - at < 2 || src[at] != 92 || src[at + 1] != 117 { fail Bad { at } }
+                at = at + 2
+                let lo = hex4(src, mut at)?
+                if lo < 56320 || lo > 57343 { fail Bad { at } }
+                push_utf8(mut out, 65536 + (hi - 55296) * 1024 + (lo - 56320))
+            } else {
+                push_utf8(mut out, hi)
+            }
+        } else {
+            fail Bad { at: at - 1 }
+        }
+    }
+    out.to_str() ?? fail Bad { at: start }
+}
+
+/// Whether `sig * 10^exp` is a number serde_json accepts: one that does
+/// not overflow a double the way it computes it.
+fn in_range(sig: u64, exp: i64) -> bool {
+    if exp <= 0 || sig == 0 { return true }
+    if exp > 308 { return false }
+    let p = std.num.parse_f64("1e${exp}") ?? 0.0
+    sig.to_f64() * p <= 1.7976931348623157e308
+}
+
+fn digit(src: [u8], at: u64) -> bool {
+    at < src.len() && src[at] >= 48 && src[at] <= 57
+}
+
+/// A number, as serde_json's reader takes one apart.
+fn number(src: [u8], mut at: u64) -> Value fails { Bad } {
+    let negative = src[at] == 45
+    if negative { at = at + 1 }
+    if !digit(src, at) { fail Bad { at } }
+    let sig: u64 = 0
+    let exp: i64 = 0
+    let whole = true
+    if src[at] == 48 {
+        at = at + 1
+        if digit(src, at) { fail Bad { at } }
+    } else {
+        while digit(src, at) {
+            let d = (src[at] - 48).to_u64()
+            // Past 64 bits it is a double: the digits left only scale it.
+            if sig > 1844674407370955161 || (sig == 1844674407370955161 && d > 5) {
+                whole = false
+                while digit(src, at) {
+                    at = at + 1
+                    exp = exp + 1
+                }
+                break
+            }
+            sig = sig * 10 + d
+            at = at + 1
+        }
+    }
+    if at < src.len() && src[at] == 46 {
+        whole = false
+        at = at + 1
+        if !digit(src, at) { fail Bad { at } }
+        while digit(src, at) {
+            let d = (src[at] - 48).to_u64()
+            if sig > 1844674407370955161 || (sig == 1844674407370955161 && d > 5) {
+                while digit(src, at) { at = at + 1 }
+                break
+            }
+            sig = sig * 10 + d
+            exp = exp - 1
+            at = at + 1
+        }
+    }
+    if at < src.len() && (src[at] == 101 || src[at] == 69) {
+        whole = false
+        at = at + 1
+        let up = true
+        if at < src.len() && (src[at] == 43 || src[at] == 45) {
+            up = src[at] == 43
+            at = at + 1
+        }
+        if !digit(src, at) { fail Bad { at } }
+        let e: i64 = 0
+        while digit(src, at) {
+            let d = (src[at] - 48).to_i64()
+            if e > 214748364 || (e == 214748364 && d > 7) {
+                // An exponent past 32 bits: too large unless it scales
+                // nothing or scales down.
+                if sig != 0 && up { fail Bad { at } }
+                while digit(src, at) { at = at + 1 }
+                return .Num
+            }
+            e = e * 10 + d
+            at = at + 1
+        }
+        exp = if up { exp + e } else { exp - e }
+    }
+    if whole && !negative { return .Uint(sig) }
+    if !in_range(sig, exp) { fail Bad { at } }
+    .Num
+}
+
+/// A string as serde_json writes one.
+pub fn put_str(mut out: std.bytes.Bytes, s: str) {
+    let b: [u8] = s
+    out.push_byte(34)
+    let run: u64 = 0
+    for i in 0..b.len() {
+        let c = b[i]
+        if c >= 32 && c != 34 && c != 92 { continue }
+        out.push_bytes(b[run..i])
+        run = i + 1
+        out.push_byte(92)
+        if c == 34 || c == 92 {
+            out.push_byte(c)
+        } else if c == 8 {
+            out.push_byte(98)
+        } else if c == 12 {
+            out.push_byte(102)
+        } else if c == 10 {
+            out.push_byte(110)
+        } else if c == 13 {
+            out.push_byte(114)
+        } else if c == 9 {
+            out.push_byte(116)
+        } else {
+            out.push_str("u00")
+            out.push_byte(HEX[(c / 16).to_u64()])
+            out.push_byte(HEX[(c % 16).to_u64()])
+        }
+    }
+    out.push_bytes(b[run..b.len()])
+    out.push_byte(34)
+}
+
+const HEX: [u8; 16] = b"0123456789abcdef"

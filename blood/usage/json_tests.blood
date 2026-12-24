@@ -1,0 +1,73 @@
+namespace usage.json
+
+fn uint(s: str) -> Option<u64> {
+    let v = try { parse(s)? } catch { Bad { .. } => return .None }
+    v.as_u64()
+}
+
+fn ok(s: str) -> bool {
+    try { let _ = parse(s)?; true } catch { Bad { .. } => false }
+}
+
+test "numbers as serde_json takes them" {
+    assert uint("0") == .Some(0)
+    assert uint(" 18446744073709551615 ") == .Some(18446744073709551615)
+    assert uint("18446744073709551616") == .None
+    assert ok("18446744073709551616")
+    assert uint("1.0") == .None && ok("1.0")
+    assert uint("1e2") == .None && ok("1e2")
+    assert uint("-1") == .None && ok("-1")
+    assert uint("-0") == .None && ok("-0")
+    assert !ok("01") && !ok("-") && !ok("1.") && !ok(".5") && !ok("1e") && !ok("+1")
+    assert ok("1e308") && !ok("1e309") && ok("0e999999999999") && !ok("1e999999999999")
+    assert ok("1e-999999999999") && ok("17976931348623157e292") && !ok("17976931348623159e292")
+}
+
+test "text and shapes" {
+    assert ok("null") && ok("true") && ok("false") && !ok("nul") && !ok("") && !ok("  ")
+    assert ok("[]") && ok("[ ]") && ok("{}") && ok("[1,[2,{\"a\":[]}]]")
+    assert !ok("[1,]") && !ok("[,1]") && !ok("{\"a\":1,}") && !ok("{a:1}") && !ok("[1] x") && !ok("[1")
+    assert !ok("\"a\nb\"") && ok("\"a\\nb\"") && !ok("\"\\x\"") && !ok("\"abc")
+    assert !ok("\"\\ud800\"") && !ok("\"\\udc00\"") && ok("\"\\ud83d\\ude00\"") && !ok("\"\\ud83dx\"")
+}
+
+fn text(s: str) -> str {
+    let v = try { parse(s)? } catch { Bad { .. } => return "<bad>" }
+    match v {
+        .Str(t) => t.clone(),
+        _ => "<not text>",
+    }
+}
+
+test "escapes read and written" {
+    assert text("\"a\\u0041\\n\\/\\\"\"") == "aA\n/\""
+    assert text("\"\\u00e9\\u20ac\\ud83d\\ude00\"").len() == 9
+    let out = std.bytes.Bytes.new()
+    put_str(mut out, text("\"q\\\"b\\\\n\\n\\u0001\\u001f\\u007f\\u00e9\""))
+    assert (out.to_str() ?? "") == "\"q\\\"b\\\\n\\n\\u0001\\u001f\u{7f}é\""
+}
+
+fn member(src: str, key: str) -> Option<u64> {
+    let v = try { parse(src)? } catch { Bad { .. } => return .None }
+    v.field(key)?.as_u64()
+}
+
+test "an object keeps key order and a repeated key's last value" {
+    let src = "{\"b\":1,\"a\":2,\"b\":3,\"c\":[],\"a\":4}"
+    assert member(src, "a") == .Some(4)
+    assert member(src, "b") == .Some(3)
+    assert member(src, "c") == .None
+    assert member(src, "d") == .None
+    assert member("[1]", "a") == .None
+}
+
+test "nesting stops where serde_json stops" {
+    let deep = std.bytes.Bytes.new()
+    for _ in 0..127 { deep.push_byte(91) }
+    for _ in 0..127 { deep.push_byte(93) }
+    assert ok(deep.to_str() ?? "")
+    let deeper = std.bytes.Bytes.new()
+    for _ in 0..128 { deeper.push_byte(91) }
+    for _ in 0..128 { deeper.push_byte(93) }
+    assert !ok(deeper.to_str() ?? "")
+}
