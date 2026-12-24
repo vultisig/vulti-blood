@@ -1,0 +1,187 @@
+// The seam (../../seam/item.h): item's operations as C functions, an item
+// in its stored JSON, framed or plain text written back. The glue between
+// the port and whatever calls it; its Rust twin is harness-item/src/seam_c.rs.
+namespace item.seam
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+
+@export("vb_item_kinds")
+pub fn vb_item_kinds(mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(item.KINDS.len().to_u32())
+    for k in item.KINDS { push_kind(mut b, k) }
+    put(b, mut out)
+}
+
+@export("vb_item_constants")
+pub fn vb_item_constants(mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    push_text(mut b, item.CARD)
+    push_text(mut b, item.IDENTITY)
+    push_text(mut b, item.WIFI)
+    push_text(mut b, item.NOTE)
+    push_text(mut b, item.SSH)
+    push_text(mut b, item.SECRET)
+    push_text(mut b, item.PHOTOS)
+    push_list(mut b, item.SECRET_TYPES)
+    push_list(mut b, item.CARD_NETWORKS)
+    put(b, mut out)
+}
+
+@export("vb_item_kind")
+pub fn vb_item_kind(kind: [u8], mut out: [u8]) -> i32 {
+    let .Some(name) = text(kind) else { return NONE }
+    let .Some(k) = item.kind(item.KINDS, name) else { return NONE }
+    let b = std.bytes.Bytes.new()
+    push_kind(mut b, k)
+    put(b, mut out)
+}
+
+@export("vb_item_card_network")
+pub fn vb_item_card_network(number: [u8], mut out: [u8]) -> i32 {
+    let .Some(n) = text(number) else { return NONE }
+    let .Some(network) = item.card_network(n) else { return NONE }
+    put(network, mut out)
+}
+
+@export("vb_item_json")
+pub fn vb_item_json(json: [u8], mut out: [u8]) -> i32 {
+    let .Some(it) = item.Item.from_json(json) else { return NONE }
+    put_json(it, mut out)
+}
+
+@export("vb_item_field")
+pub fn vb_item_field(json: [u8], key: [u8], mut out: [u8]) -> i32 {
+    let .Some(it) = item.Item.from_json(json) else { return NONE }
+    let .Some(k) = text(key) else { return NONE }
+    put_text(it.field(k), mut out)
+}
+
+@export("vb_item_photos")
+pub fn vb_item_photos(json: [u8], mut out: [u8]) -> i32 {
+    let .Some(it) = item.Item.from_json(json) else { return NONE }
+    let b = std.bytes.Bytes.new()
+    push_list(mut b, it.photos())
+    put(b, mut out)
+}
+
+@export("vb_item_with_photos")
+pub fn vb_item_with_photos(json: [u8], ids: [u8], mut out: [u8]) -> i32 {
+    let .Some(it) = item.Item.from_json(json) else { return NONE }
+    let .Some(list) = read_list(ids) else { return NONE }
+    let with = item.Item.with_photos(move it, list)
+    put_json(with, mut out)
+}
+
+@export("vb_item_id_name")
+pub fn vb_item_id_name(json: [u8], mut out: [u8]) -> i32 {
+    let .Some(it) = item.Item.from_json(json) else { return NONE }
+    put_text(it.id_name(), mut out)
+}
+
+@export("vb_item_photo_label")
+pub fn vb_item_photo_label(json: [u8], mut out: [u8]) -> i32 {
+    let .Some(it) = item.Item.from_json(json) else { return NONE }
+    put_text(it.photo_label(), mut out)
+}
+
+@export("vb_item_display_title")
+pub fn vb_item_display_title(json: [u8], mut out: [u8]) -> i32 {
+    let .Some(it) = item.Item.from_json(json) else { return NONE }
+    put_text(it.display_title(), mut out)
+}
+
+@export("vb_item_auto_title")
+pub fn vb_item_auto_title(json: [u8], mut out: [u8]) -> i32 {
+    let .Some(it) = item.Item.from_json(json) else { return NONE }
+    put_text(it.auto_title(), mut out)
+}
+
+@export("vb_item_search_text")
+pub fn vb_item_search_text(json: [u8], mut out: [u8]) -> i32 {
+    let .Some(it) = item.Item.from_json(json) else { return NONE }
+    put_text(it.search_text(), mut out)
+}
+
+@export("vb_item_wifi_qr")
+pub fn vb_item_wifi_qr(json: [u8], mut out: [u8]) -> i32 {
+    let .Some(it) = item.Item.from_json(json) else { return NONE }
+    let .Some(qr) = it.wifi_qr() else { return NONE }
+    put(qr, mut out)
+}
+
+@export("vb_item_from_wifi_qr")
+pub fn vb_item_from_wifi_qr(qr: [u8], mut out: [u8]) -> i32 {
+    let .Some(t) = text(qr) else { return NONE }
+    let .Some(it) = item.Item.from_wifi_qr(t) else { return NONE }
+    put_json(it, mut out)
+}
+
+/// A result into the caller's buffer: its length, or that it does not fit.
+fn put(r: [u8], mut out: [u8]) -> i32 {
+    // A length the i32 result cannot carry has no buffer large enough.
+    if r.len() > out.len() || r.len() > 2147483647 { return TOO_SMALL }
+    std.slice.copy_bytes(mut out, r).to_i32()
+}
+
+fn put_text(s: str, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.with_capacity(s.len() + 4)
+    push_text(mut b, s)
+    put(b, mut out)
+}
+
+fn put_json(it: item.Item, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    it.write_json(mut b)
+    put(b, mut out)
+}
+
+fn text(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+fn push_text(mut b: std.bytes.Bytes, s: str) {
+    b.push_u32_le(s.len().to_u32())
+    b.push_str(s)
+}
+
+fn push_list(mut b: std.bytes.Bytes, list: [str]) {
+    b.push_u32_le(list.len().to_u32())
+    for s in list { push_text(mut b, s) }
+}
+
+fn push_flag(mut b: std.bytes.Bytes, on: bool) {
+    b.push_byte(if on { 1 } else { 0 })
+}
+
+fn push_kind(mut b: std.bytes.Bytes, k: item.Kind) {
+    push_text(mut b, k.kind)
+    push_text(mut b, k.name)
+    push_text(mut b, k.plural)
+    push_text(mut b, k.group)
+    push_flag(mut b, k.titled)
+    push_list(mut b, k.types)
+    b.push_u32_le(k.fields.len().to_u32())
+    for f in k.fields {
+        push_text(mut b, f.key)
+        push_text(mut b, f.label)
+        push_text(mut b, f.hint)
+        push_flag(mut b, f.secret)
+        push_flag(mut b, f.multiline)
+        push_flag(mut b, f.date)
+        push_list(mut b, f.choices)
+    }
+}
+
+fn read_list(src: [u8]) -> Option<Vec<str>> {
+    let r = std.bytes.Reader.new(src)
+    let n = r.u32_le()?
+    let out: Vec<str> = []
+    for _ in 0..n {
+        let len = r.u32_le()?
+        out.push(text(r.take(len.to_u64())?)?)
+    }
+    if r.remaining() > 0 { return .None }
+    .Some(out)
+}

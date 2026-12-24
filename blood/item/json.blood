@@ -1,0 +1,141 @@
+// An item in the JSON the vault stores it in: what serde's derive on `Item`
+// with serde_json does in Rust, on Blood's `std.json`.
+//
+// Written: `kind` always, then `title`, `fields` and `folder` when not
+// empty, in that order; the fields by key.
+//
+// Read: `kind` must be there; unknown names are skipped, whatever they
+// hold; a name given twice, or a value that is not text, is refused; in
+// `fields` the last of a repeated key wins. As serde does for a struct, an
+// array of the values in that order is read too.
+namespace item
+
+/// `serde_json::from_str::<Item>`, `None` for its error. `src` must be
+/// UTF-8 (the parser checks).
+pub fn Item.from_json(src: [u8]) -> Option<Item> {
+    let doc = try { std.json.Doc.parse_bytes_with(src, options(.Reject))? } catch {
+        std.json.Bad { .. } => {
+            // serde skips an unknown name's value without decoding it, so a
+            // lone surrogate in one is no error there. Read again without
+            // that check, and make it on the parts that are decoded.
+            let loose = try { std.json.Doc.parse_bytes_with(src, options(.Replace))? } catch {
+                std.json.Bad { .. } => return .None
+            }
+            if !decoded_parts_are_whole(src, loose.root()) { return .None }
+            loose
+        }
+    }
+    read(doc.root())
+}
+
+/// serde skips a value without counting how deep it nests.
+fn options(surrogates: std.json.Surrogates) -> std.json.ParseOptions {
+    std.json.ParseOptions { max_depth: 18446744073709551615, surrogates }
+}
+
+fn read(root: std.json.DocNode) -> Option<Item> {
+    let kind: Option<str> = .None
+    let title: Option<str> = .None
+    let fields: Option<std.BTreeMap<str, str>> = .None
+    let folder: Option<str> = .None
+    if root.is_array() {
+        if root.len() > 4 { return .None }
+        kind = .Some(root.at(0)?.as_str()?)
+        if root.at(1) is .Some(n) { title = .Some(n.as_str()?) }
+        if root.at(2) is .Some(n) { fields = .Some(text_map(n)?) }
+        if root.at(3) is .Some(n) { folder = .Some(n.as_str()?) }
+    } else {
+        if !root.is_object() { return .None }
+        let it = root.fields()
+        while it.next(root) is .Some(f) {
+            if f.key_eq("kind") {
+                if kind.is_some() { return .None }
+                kind = .Some(f.value.as_str()?)
+            } else if f.key_eq("title") {
+                if title.is_some() { return .None }
+                title = .Some(f.value.as_str()?)
+            } else if f.key_eq("fields") {
+                if fields.is_some() { return .None }
+                fields = .Some(text_map(f.value)?)
+            } else if f.key_eq("folder") {
+                if folder.is_some() { return .None }
+                folder = .Some(f.value.as_str()?)
+            }
+        }
+    }
+    let .Some(kind) = kind else { return .None }
+    .Some(Item {
+        kind,
+        title: title ?? "",
+        fields: fields ?? std.BTreeMap.new<str, str>(),
+        folder: folder ?? "",
+    })
+}
+
+fn text_map(n: std.json.DocNode) -> Option<std.BTreeMap<str, str>> {
+    if !n.is_object() { return .None }
+    let out: std.BTreeMap<str, str> = std.BTreeMap.new()
+    let it = n.fields()
+    while it.next(n) is .Some(f) { out.insert(f.key_str(), f.value.as_str()?) }
+    .Some(out)
+}
+
+/// Whether what serde decodes of `src`, a valid document with the root
+/// `root`, has no lone surrogate: the names of an item and the values of
+/// those it knows. In anything but an object, all of it is decoded.
+fn decoded_parts_are_whole(src: [u8], root: std.json.DocNode) -> bool {
+    if !root.is_object() { return false }
+    let at = std.bytes.find_byte(src, 0, src.len(), '{') + 1
+    let it = root.fields()
+    while it.next(root) is .Some(f) {
+        at = std.bytes.find_byte(src, at, src.len(), '"')
+        let from = at
+        at = at + 1
+        while src[at] != '"' { at = at + (if src[at] == '\\' { 2 } else { 1 }) }
+        at = at + 1
+        if !whole(src[from..at]) { return false }
+        let value = f.value.raw_bytes()
+        // The colon and any space, then the value.
+        at = std.bytes.find_byte(src, at, src.len(), ':') + 1
+        while src[at] <= 32 { at = at + 1 }
+        at = at + value.len()
+        let known = f.key_eq("kind") || f.key_eq("title") || f.key_eq("fields") || f.key_eq("folder")
+        if known && !whole(value) { return false }
+    }
+    true
+}
+
+fn whole(json: [u8]) -> bool {
+    try {
+        let _ = std.json.Doc.parse_bytes_with(json, options(.Reject))?
+        true
+    } catch {
+        std.json.Bad { .. } => false
+    }
+}
+
+/// `serde_json::to_string`.
+pub fn Item.write_json(it: Item, mut out: std.bytes.Bytes) {
+    out.push_str("{\"kind\":")
+    std.json.push_str(mut out, it.kind)
+    if !it.title.is_empty() {
+        out.push_str(",\"title\":")
+        std.json.push_str(mut out, it.title)
+    }
+    if !it.fields.is_empty() {
+        let lead = ",\"fields\":{"
+        it.fields.for_each { k, v =>
+            out.push_str(lead)
+            std.json.push_str(mut out, k)
+            out.push_byte(':')
+            std.json.push_str(mut out, v)
+            lead = ","
+        }
+        out.push_byte('}')
+    }
+    if !it.folder.is_empty() {
+        out.push_str(",\"folder\":")
+        std.json.push_str(mut out, it.folder)
+    }
+    out.push_byte('}')
+}

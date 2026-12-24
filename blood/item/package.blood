@@ -1,0 +1,24 @@
+Package {
+    name: "item"
+    version: "0.1.0"
+    // The operations of ../../seam/item.h, and nothing else of C.
+    ffi: Ffi {
+        symbols: [
+            "vb_item_kinds",
+            "vb_item_constants",
+            "vb_item_kind",
+            "vb_item_card_network",
+            "vb_item_json",
+            "vb_item_field",
+            "vb_item_photos",
+            "vb_item_with_photos",
+            "vb_item_id_name",
+            "vb_item_photo_label",
+            "vb_item_display_title",
+            "vb_item_auto_title",
+            "vb_item_search_text",
+            "vb_item_wifi_qr",
+            "vb_item_from_wifi_qr",
+        ]
+    }
+}
