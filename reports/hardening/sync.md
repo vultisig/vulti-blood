@@ -1,13 +1,18 @@
 # Sync and the activity log: `sync.rs`, `activity.rs`
 
 Branch `harden-sync` (local, not pushed), worktree
-`/Users/dev/Dev/Vulti/worktrees/harden-sync`, from `336499a`, 26 commits.
+`/Users/dev/Dev/Vulti/worktrees/harden-sync`, from `336499a`, 31 commits.
 
 **Result: 24 issues fixed, 22 of them with a test that failed before (20 and
 24 have none, see below). No wire, storage or signature format changed.
 All devices converge, old with
 new, in every order tried; one case of a deleted login coming back needs a
-format change. The suite passes: 391 tests before, 426 after.**
+format change. The suite passes: 391 tests before, 431 after.**
+
+**Corrected after integration (R1):** issue 11's fix could delete a login from
+every device where a released and an updated device both tidied it. The model
+here had asked only whether devices end the same, which an empty vault
+satisfies. See "Two versions deleting each other's copy".
 
 ## Issues fixed
 
@@ -26,7 +31,7 @@ message is still one it reads.
 | 8 | Each waiting save was compared with every login (2,000 of each: 0.7 s, quadratic): one locked device could make each unlock take minutes | Logins found by key | `0a7edb63d1ad48b79012a39ce77c6f8b0a2289e5` | not affected |
 | 9 | A login a later version wrote in a way this one cannot parse counted as junk and was signed away everywhere | If the author's tag verifies it stays in the log, unseen | `b31919a1e4ab4a6f7aedd5c8dbfc26f659001bf6` | they would still drop one: any later format needs this out first |
 | 10 | Of several locked saves for one new login only the newest was kept: its 2FA code or notes were lost, and a save dated ahead made an honest one vanish | One login with the last to set each field, and the other passwords in its history. A save counts as made now at the latest | `8851fa10d26e0da72d7d130bd35cf40e047e78ee` | one that takes the group in first still loses them |
-| 11 | "Keep both" was undone at the next read when the first login had been saved while locked: the older login and its history were deleted | Only a copy no newer than the login folds into it | `21e8f268700fe8818667375e3ecdb6f5962b8080` | they can still fold it |
+| 11 | "Keep both" was undone at the next read when the first login had been saved while locked: the older login and its history were deleted | Only a copy no newer than the login folds into it | `21e8f268700fe8818667375e3ecdb6f5962b8080`, **put right by** `abbce4ebc1d78032510ad05b344454bc3576c6b4` | they can still fold it |
 | 12 | An early copy without notes or label asked to empty the notes, and cleared the label unasked | Only what a copy holds counts | `861b749ef447be533f1e144f83f9911af2bb8b20` | not affected |
 | 13 | The same login added twice became one with the newest's "no 2FA code", so the code was gone | What only one has stays; with two different codes both logins stay | `5f82c4d27994c77e1da490f774b68ee35424f596` | they can still lose it |
 | 14 | **A deletion marker, kept for good on every device, held the login's 2FA secret, passkey private key and label** (the apps clear only some fields), a folded copy's the whole login, and a file's its key | A marker holds id, dates and a file's blob id. One that holds more is written again without it, dated one second later, once | `2d2de440611974e5c98f4af834a93133cde43738` | take the bare one like any newer version |
@@ -64,6 +69,55 @@ what a deleted file's marker holds, so SPEC issue 22 says so now.
    `harden-behind` caps the time the core reports at the year 9999.
 3. **Deletions**: next section.
 4. **Resend loop: real, in the Mac and desktop apps.** See "Reported".
+
+## Two versions deleting each other's copy
+
+**Cause.** A login saved while locked and added again unlocked is two entries.
+A released device always deletes the early copy for the other. Since `21e8f26`
+this version skipped that fold when the other was newer; the join after it then
+kept the oldest, the early copy, and deleted the other.
+
+**Rule.** Of several entries for one login, the one that stays is the least by
+(is it the released version's early copy, `created_at`, id): `stays` in
+`sync.rs`. That is the released order for every pair, and total, so no two
+devices can delete crosswise. The survivor keeps its own `created_at`.
+
+| Commit | What | Failed before |
+|---|---|---|
+| `abbce4ebc1d78032510ad05b344454bc3576c6b4` | The rule. Test on a log written by the real 336499a core | yes, 2 tests |
+| `df17d0d4fd49f80fba93d3ed7a2115f0730fc2ef` | A folded copy's deletion is dated by the copy, not the clock: it no longer beats an edit made meanwhile elsewhere | yes |
+| `5613a634ce1b3ca072222c1a56429b08b03dd119` | The copy's earlier passwords go to the login's history, where there is room | yes |
+| `13ec46e53d159aad12692688516cf650e06837e1` | A waiting save no longer names a login folded away in the same read | yes |
+| `f17ee6e881b91d3db5a22cf06fdca28d2f81e011` | Style only | |
+
+**Needed on the integration tree**, where hosts such as `acme.okta.com` are
+sites of their own but released devices still read them as `okta.com`:
+`/private/tmp/claude-501/s/599319929471/scratchpad/sync/reconcile-crossing.patch`,
+applied after merging. It reads the early copy with `released_site`, and stops
+issue 16's fix from dropping an Edit when the login may have been folded by a
+released device, not deleted by a user. Both of its tests fail on the plain merge.
+
+**Model.** 16,200 random runs a fleet: 27 meeting orders by 6 time orders, 100
+times each; saves, adds, edits, renames, deletions, Keep both and Update; the
+real old and new engines. Counts are runs, on the integration tree before and
+after. "Mixed" is the range over the six mixes.
+
+| | Old only | New, before | New, after | Mixed, before | Mixed, after |
+|---|---|---|---|---|---|
+| **Every login gone, none deleted** | 0 | 0 | **0** | 71 to 86 | **0** |
+| A password saved unlocked is nowhere, nothing deleted | 527 | 5 | **0** | 194 to 341 | 57 to 198 |
+| ... and in neither the old-only nor new-only run of that seed | | | | 133 to 149 | 5 to 10 |
+| Unlocked password replaced without review | 0 | 2 | **0** | 39 to 44 | 0 (1 in one mix) |
+| A password saved while locked is nowhere | 932 | 160 | 29 | 712 to 944 | 258 to 496 |
+| Devices end different, or never settle | 0 | 0 | 0 | 0 | 0 |
+
+"Replaced without review" is not judged in the quarter of runs that mix hosts.
+`harden-sync` alone still loses unlocked passwords (516 of 16,200, new only):
+that is the merge fault `harden-merge` fixes. It loses no whole login.
+
+What is left in mixed fleets: the traced runs (seeds 1788, 7245, 428, 2326) show
+the released device's own fold, dated by its clock and without the history. An
+updated device cannot tell that deletion from a user's. Not every run was traced.
 
 ## Three devices
 
@@ -263,10 +317,12 @@ of the packed and stored forms are fixed.
 `cargo test -j 6 --offline --release --workspace --no-fail-fast`
 
 - Before (`336499a`): exit 0, 37 suites, 391 passed, 0 failed, 4 ignored.
-- After (`ec105c8`): exit 0, 41 suites, 426 passed, 0 failed, 4 ignored.
+- After (`ec105c8`): 41 suites, 426 passed, 0 failed, 4 ignored.
+- With the R1 fix (`f17ee6e`): 42 suites, 431 passed, 0 failed, 4 ignored.
+- Integration tree (`a7ca1a9`) with it and the patch: 69 suites, 697 passed, 0 failed, 8 ignored.
 - Nothing was failing before.
 
-Every result line after:
+Every result line at `ec105c8`:
 
 ```
 vulti_core unittests src/lib.rs: test result: ok. 97 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 423.27s

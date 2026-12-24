@@ -1,0 +1,171 @@
+diff --git a/crates/vulti-core/src/sync.rs b/crates/vulti-core/src/sync.rs
+index c1e2b63..b6eaabf 100644
+--- a/crates/vulti-core/src/sync.rs
++++ b/crates/vulti-core/src/sync.rs
+@@ -1395,7 +1395,9 @@ fn accepted_together(id: String, saves: &[Version], now: u64) -> Entry {
+ /// The site and username `entry` is a login for, as released versions read
+ /// them.
+ fn released_key(entry: &Entry) -> Option<(String, String)> {
+-    login_key(entry)
++    (entry.passkey.is_none())
++        .then(|| released_site(&entry.host))?
++        .map(|site| (site, entry.username.clone()))
+ }
+ 
+ /// Whether released versions take `entry` for the early copy of a login: they
+@@ -1608,7 +1610,6 @@ impl UnlockedVault {
+         log: &mut VaultLog,
+         live: &mut Vec<Entry>,
+         deleted: &mut BTreeMap<String, u64>,
+-        now: u64,
+         rng: &mut impl CryptoRng,
+     ) -> Result<()> {
+         let mut by_key: BTreeMap<(String, String), Vec<usize>> = BTreeMap::new();
+@@ -1625,8 +1626,12 @@ impl UnlockedVault {
+             if ids.len() < 2 {
+                 continue;
+             }
++            // The copy a released version sees, if there is one; else this
++            // version's own.
+             let early_id = accepted_login_id(&key);
+-            let Some(&early) = ids.iter().find(|&&i| live[i].id == early_id) else {
++            let released = ids.iter().find(|&&i| released_copy(&live[i]));
++            let own = || ids.iter().find(|&&i| live[i].id == early_id);
++            let Some(&early) = released.or_else(own) else {
+                 continue;
+             };
+             // The login it was for: the newest of the others (then the lowest id).
+@@ -1644,7 +1649,7 @@ impl UnlockedVault {
+                 continue;
+             };
+             let (copy, to) = (&live[early], &live[login]);
+-            if to.created_at > copy.created_at {
++            if to.created_at > copy.created_at || stays(to) > stays(copy) {
+                 continue;
+             }
+             if copy.updated_at == u64::MAX {
+@@ -1680,10 +1685,9 @@ impl UnlockedVault {
+                 };
+                 log.add(&vault.seal_entry(&edit, rng)?);
+             }
+-            // Dated by the copy, not by `now`, when it is read: a change to
++            // Dated by the copy, not by when it is read: a change to
+             // the copy made on another device meanwhile is newer than its
+             // deletion, and folds in turn instead of being lost.
+-            let _ = now;
+             let tombstone = Entry {
+                 updated_at: copy.updated_at + 1,
+                 ..marker(copy)
+@@ -1917,6 +1921,14 @@ impl UnlockedVault {
+                 }
+             }
+         }
++        // Unless a released version, which reads the logins of a shared host
++        // as one site's, may have deleted it for another of them (it folds
++        // or joins the two): then nobody deleted it, and the Edit can be all
++        // that is left of its password.
++        let one_site: BTreeSet<(String, String)> = live.iter().filter_map(released_key).collect();
++        deletions.retain(|(host, user), _| {
++            released_site(host).is_none_or(|s| !one_site.contains(&(s, user.clone())))
++        });
+         // The live entries by login and by id, kept with `live` as saves are
+         // taken in: a locked device can leave any number of saves.
+         let mut by_login: BTreeMap<(String, String), Vec<usize>> = BTreeMap::new();
+@@ -2112,7 +2124,7 @@ impl UnlockedVault {
+                 *e = self.write(vault, log, &entry, rng)?;
+             }
+         }
+-        self.fold_early_logins(vault, log, &mut live, &mut out.deleted, now, rng)?;
++        self.fold_early_logins(vault, log, &mut live, &mut out.deleted, rng)?;
+ 
+         // The same login added apart on two devices (an import on each
+         // before they synced): one entry, the oldest, with the newest change
+diff --git a/crates/vulti-core/tests/sync_released.rs b/crates/vulti-core/tests/sync_released.rs
+index 9a8cc10..ee1e90b 100644
+--- a/crates/vulti-core/tests/sync_released.rs
++++ b/crates/vulti-core/tests/sync_released.rs
+@@ -3,13 +3,13 @@
+ 
+ mod common;
+ 
+-use common::{login, save, sync};
++use common::{locked_save, login, save, sync};
+ use serde_json::Value;
+ use vulti_core::rng::OsRng;
+ use vulti_core::sharing::KeyShare;
+-use vulti_core::sync::VaultLog;
++use vulti_core::sync::{accepted_save_id, VaultLog};
+ use vulti_core::unlock::partial_unlock;
+-use vulti_core::vault::{UnlockedVault, VaultPublic};
++use vulti_core::vault::{Entry, UnlockedVault, VaultPublic};
+ 
+ const NOW: u64 = 1_800_000_000;
+ 
+@@ -70,3 +70,67 @@ fn the_early_copy_lends_the_login_no_date() {
+     let one = &got.entries[0];
+     assert_eq!((one.id.as_str(), one.created_at), ("third", 25));
+ }
++
++/// A released device takes a save for acme.okta.com in as okta.com's early
++/// copy, and deletes it for any other login there: so must this one, though
++/// to it the two sites differ.
++#[test]
++fn a_released_early_copy_on_a_shared_host_never_stays() {
++    let (v, u, _, _) = released();
++    let mut log = VaultLog::default();
++    let id = accepted_save_id(&login("x", "okta.com", "al", "pw", 20), &[]);
++    save(
++        &v,
++        &u,
++        &mut log,
++        &login(&id, "acme.okta.com", "al", "pw", 20),
++    );
++    save(
++        &v,
++        &u,
++        &mut log,
++        &login("typed", "acme.okta.com", "al", "pw", 30),
++    );
++    let got = u.reconcile(&v, &mut log, NOW, &mut OsRng).unwrap();
++    assert_eq!(got.entries.len(), 1);
++    assert_eq!(got.entries[0].id, "typed");
++}
++
++/// A released device deletes the login on one name of a shared host for the
++/// one on another, and leaves an Edit with its password. Nobody deleted that
++/// login, so the Edit is not dropped with it.
++#[test]
++fn a_shared_host_login_folded_by_a_released_device_keeps_its_password() {
++    let (v, u, _, _) = released();
++    let mut log = VaultLog::default();
++    let copy = login("copy", "acme.okta.com", "al", "only here", 20);
++    save(
++        &v,
++        &u,
++        &mut log,
++        &login("other", "evil.okta.com", "al", "pw", 10),
++    );
++    save(&v, &u, &mut log, &copy);
++    u.reconcile(&v, &mut log, NOW, &mut OsRng).unwrap();
++    let edit = Entry {
++        id: "edit".into(),
++        edit_of: Some("al".into()),
++        changes: vec!["password".into()],
++        ..copy.clone()
++    };
++    locked_save(&v, &mut log, &edit);
++    let gone = Entry {
++        id: copy.id,
++        deleted: true,
++        created_at: 20,
++        updated_at: NOW,
++        ..Entry::default()
++    };
++    save(&v, &u, &mut log, &gone);
++    for i in 1..4 {
++        let got = u.reconcile(&v, &mut log, NOW + i, &mut OsRng).unwrap();
++        let entries = got.entries.iter().map(|e| &e.password);
++        let mut all = entries.chain(got.pending.iter().map(|p| &p.password));
++        assert!(all.any(|p| p == "only here"));
++    }
++}
