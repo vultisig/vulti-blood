@@ -147,10 +147,11 @@ survive. Not implemented.
 Rust: tested with an allocator that looks into each freed block. Blood:
 `Entry.wipe`, and the seam wipes the entries it read, those it made and
 their JSON. Rust wipes a passkey's key when it is dropped; Blood has no
-such hook, so whoever is done with an entry calls `wipe`. Not reached in
-Blood, and not tested by looking at memory: the copy `std.json.Doc` makes of
-a text with escapes, and what a move leaves behind of a text short enough to
-lie in the entry itself.
+such hook, so whoever is done with an entry calls `wipe`.
+`harness-merge/tests/wipe.rs` looks through memory after every call. Not
+reached in Blood: the copy `std.json.Doc` makes of a text with escapes (an
+ignored test there shows it), and what a move leaves behind on the stack of a
+text short enough to lie in the entry itself.
 
 The caller wipes the versions it passed, the entry it got, and its buffers.
 

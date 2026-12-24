@@ -5,13 +5,14 @@
  *   freed  blocks given to libc's free with it inside (watch.c counts)
  *   stack  places on the stack that hold it: told, not counted as a failure,
  *          as neither language says what stays there
- * Exit 1 if heap or freed is not 0 for a call. */
+ * The first calls are none ("nothing") and a control that leaves a copy on
+ * purpose, which must be seen.
+ * Exit 1 if heap or freed is not 0 for a call, or the control is missed. */
 #include "../../seam/code_import.h"
 #include <dlfcn.h>
-#include <mach/mach.h>
-#include <mach/mach_vm.h>
-#include <pthread.h>
+#include "vb_scan.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -54,7 +55,8 @@ static struct {
 static int hits(const unsigned char *p, size_t n) {
     int found = 0;
     static unsigned char first[256];
-    for (int k = 0; k < watch_count; k++) first[watch_needles[k][0]] = 1;
+    static int filled;
+    for (; filled < watch_count; filled++) first[watch_needles[filled][0]] = 1;
     for (size_t i = 0; i + 8 <= n; i++) {
         if (!first[upper(p[i])]) continue;
         const unsigned char *at = p + i;
@@ -72,19 +74,19 @@ static int hits(const unsigned char *p, size_t n) {
     return found;
 }
 
-static void scan(int *heap, int *stack) {
-    char *top = pthread_get_stackaddr_np(pthread_self());
-    char *low = top - pthread_get_stacksize_np(pthread_self());
-    mach_vm_address_t a = 0;
-    mach_vm_size_t n = 0;
-    for (;; a += n) {
-        vm_region_basic_info_data_64_t info;
-        mach_msg_type_number_t c = VM_REGION_BASIC_INFO_COUNT_64;
-        mach_port_t o;
-        if (mach_vm_region(mach_task_self(), &a, &n, VM_REGION_BASIC_INFO_64, (vm_region_info_t)&info, &c, &o)) return;
-        if ((info.protection & 3) != 3) continue;
-        *((char *)a >= low && (char *)a < top ? stack : heap) += hits((const unsigned char *)a, n);
-    }
+/* The control: a copy of the secret made and not wiped, in a live block, and
+ * one freed. Both must be seen, or a clean result means nothing. */
+static void *volatile planted;
+
+static __attribute__((noinline)) int32_t plant(const char *secret) {
+    char *kept = malloc(64), *gone = malloc(64);
+    memcpy(kept, secret, 32);
+    memcpy(gone, secret, 32);
+    planted = kept;
+    planted = gone;
+    free(planted);
+    planted = kept;
+    return 2;
 }
 
 #define WATCH(name, call, want)                                                      \
@@ -96,7 +98,7 @@ static void scan(int *heap, int *stack) {
             watch_on = 1;                                                            \
             int32_t r = (call);                                                      \
             watch_on = 0;                                                            \
-            scan(&heap, &stack);                                                     \
+            vb_regions(hits, &heap, &stack);                                       \
             printf("%-40s heap %d freed %d stack %d%s\n", name, heap, watch_found, stack, \
                    ((want) ? r > 1 : r < 2) ? "" : " UNEXPECTED RESULT");             \
             fflush(stdout);                                                          \
@@ -144,6 +146,23 @@ int main(int argc, char **argv) {
 #define LINK(rest) "otpauth://totp/Shop:bob?secret=" rest
 
     WATCH("nothing", 2, 1);
+    {
+        fflush(stdout);
+        pid_t child = fork();
+        if (child == 0) {
+            int heap = 0, stack = 0;
+            watch_on = 1;
+            plant(TEXT);
+            watch_on = 0;
+            vb_regions(hits, &heap, &stack);
+            int seen = heap > 0 && watch_found > 0;
+            printf("control: a planted copy is %s (heap %d, freed %d)\n", seen ? "found" : "MISSED", heap, watch_found);
+            fflush(stdout);
+            _exit(!seen);
+        }
+        int status = 1;
+        if (child < 0 || waitpid(child, &status, 0) < 0 || status != 0) bad = 1;
+    }
     EXPORT("Aegis", AEGIS(TEXT, ""));
     EXPORT("Aegis, spaces", AEGIS("kf2w s3dm g5dg u33s mqzf oyly hfbh k3lq", ""));
     EXPORT("Aegis, \\u003d", AEGIS(TEXT "\\u003d", ""));

@@ -28,7 +28,7 @@
 set -eu
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
-repo="${VULTI_REPO:-$here/../vulti-new}"
+repo="${VULTI_REPO:-$here/../vulti}"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/vb-sizes.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 

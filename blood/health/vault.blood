@@ -78,21 +78,24 @@ pub fn entry_fields() -> Vec<health.shape.Field> {
     ]
 }
 
-/// `serde_json::from_str::<Entry>`. `fields` is `entry_fields()`; `doc` is
-/// working space.
-pub fn Entry.parse(json: [u8], fields: [health.shape.Field], mut doc: std.json.Doc) -> Option<Entry> {
+/// `serde_json::from_str::<Entry>`. `fields` is `entry_fields()`.
+///
+/// The document borrows `json` and is made anew for each entry: a `Doc`
+/// reused across entries keeps a copy of the JSON, passwords and all, which
+/// it frees without wiping.
+pub fn Entry.parse(json: [u8], fields: [health.shape.Field]) -> Option<Entry> {
     // serde_json skips an unknown member's value whatever its depth, and
     // without looking at its surrogates.
     let depth: u64 = 1 << 40
     let unpaired = false
-    try {
-        doc.parse_bytes_into_with(json, std.json.ParseOptions { max_depth: depth, surrogates: .Reject })?
-    } catch { std.json.Bad { .. } => { unpaired = true } }
-    if unpaired {
+    let doc = try {
+        std.json.Doc.parse_bytes_with(json, std.json.ParseOptions { max_depth: depth, surrogates: .Reject })?
+    } catch { std.json.Bad { .. } => {
+        unpaired = true
         try {
-            doc.parse_bytes_into_with(json, std.json.ParseOptions { max_depth: depth, surrogates: .Replace })?
+            std.json.Doc.parse_bytes_with(json, std.json.ParseOptions { max_depth: depth, surrogates: .Replace })?
         } catch { std.json.Bad { .. } => return .None }
-    }
+    } }
     let n = doc.root()
     if !health.shape.accepts_struct(fields, n, unpaired) { return .None }
     // Accepted: each of these is there, of its type, or left out.

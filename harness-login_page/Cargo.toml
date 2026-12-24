@@ -12,5 +12,5 @@ crate-type = ["lib", "cdylib"]
 [dependencies]
 # THE PIN (PORTING.md): the last commit of Vulti's branch
 # harden-login_page (blood/login_page/HARDENING.md).
-vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "c9d8299b31a074a004b1d912b62155af2a5b3ee6" }
+vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti", rev = "c9d8299b31a074a004b1d912b62155af2a5b3ee6" }
 vb-kit = { path = "../harness-kit" }

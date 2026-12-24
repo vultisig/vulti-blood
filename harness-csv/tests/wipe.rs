@@ -4,17 +4,14 @@
 #![cfg(target_os = "macos")]
 
 use std::{path::Path, process::Command};
-use vb_csv::blood::Blood;
 
 #[test]
 fn blood_leaves_nothing_in_memory() {
-    let Some(_) = Blood::load() else { return };
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let program = Path::new(env!("CARGO_TARGET_TMPDIR")).join("wipe");
-    let mut cc = Command::new("cc");
-    cc.arg("-O1").arg("-o").arg(&program);
-    cc.arg(root.join("tests/wipe.c"));
-    assert!(cc.status().unwrap().success());
+    let out = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let Some((program, lib)) = vb_kit::wipe_program("csv", &root.join("tests/wipe.c"), &[], out) else {
+        return;
+    };
     for (case, result, left) in [
         ("control", 1..i32::MAX, 1),
         ("ok", 1..i32::MAX, 0),
@@ -22,7 +19,7 @@ fn blood_leaves_nothing_in_memory() {
         ("bad", -1..0, 0),
     ] {
         let out = Command::new(&program)
-            .arg(root.join("../target/blood/libvb_csv.dylib"))
+            .arg(&lib)
             .arg(case)
             .output()
             .unwrap();

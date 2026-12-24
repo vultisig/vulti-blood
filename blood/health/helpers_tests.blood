@@ -34,16 +34,15 @@ test "crack time wording" {
 
 test "an entry is read as serde reads it" {
     let fields = vault.entry_fields()
-    let doc = std.json.Doc.new()
     let head = r#"{"id":"a","host":"","username":"","password":"p","notes":"","quick":true,"updated_at":5"#
     let ok: Vec<str> = [
         r#"}"#, r#","x":1e400,"y":"\ud800"}"#, r#","totp":null}"#, r#","stamps":{"a":1,"a":2}}"#,
         r#","second_factor":["sms"]}"#,
     ]
-    for tail in ok { assert vault.Entry.parse("$head$tail", fields, mut doc).is_some() }
+    for tail in ok { assert vault.Entry.parse("$head$tail", fields).is_some() }
     let bad: Vec<str> = [
         "", r#","id":"b"}"#, r#","deleted":null}"#, r#","label":"\ud800"}"#, r#","\ud800":1}"#, r#","created_at":1.0}"#,
         r#","created_at":-0}"#, r#","second_factor":["sms","",1]}"#, r#","totp":{}}"#, r#"} x"#,
     ]
-    for tail in bad { assert vault.Entry.parse("$head$tail", fields, mut doc).is_none() }
+    for tail in bad { assert vault.Entry.parse("$head$tail", fields).is_none() }
 }

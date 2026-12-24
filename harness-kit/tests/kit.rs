@@ -119,8 +119,14 @@ fn tally_counts_and_shows() {
     // Only the first three of an op are kept.
     assert!(!r.contains("case 5 (add)"), "{r}");
     assert!(r.contains("trapped: trap 9 (assertion_failed)"), "{r}");
-    // Not UTF-8: hex.
-    assert!(r.contains("01 (2 bytes in all)"), "{r}");
+    // Lengths and hashes, not the bytes, unless asked for.
+    assert!(r.contains("2 bytes in all, hash "), "{r}");
+    if std::env::var("VB_SHOW_BYTES").as_deref() != Ok("1") {
+        assert!(!r.contains("abc") && !r.contains("ff01"), "{r}");
+    } else {
+        // Not UTF-8: hex.
+        assert!(r.contains("ff01 (2 bytes in all"), "{r}");
+    }
     assert!(std::panic::catch_unwind(|| t.assert_clean()).is_err());
 }
 

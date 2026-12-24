@@ -22,6 +22,76 @@ dependencies = [
 ]
 
 [[package]]
+name = "anyhow"
+version = "1.0.105"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
+
+[[package]]
+name = "askama"
+version = "0.16.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6024d73179f43f15ccd2b881bfea6fee7f3a46ec53f33b52210dea749ebebaa4"
+dependencies = [
+ "askama_macros",
+ "itoa",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "askama_derive"
+version = "0.16.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "071ee5ebf2138e3ad180e0aacf6940c2cab5e6d8333741d9925c7bee2b153f39"
+dependencies = [
+ "askama_parser",
+ "basic-toml",
+ "glob",
+ "memchr",
+ "proc-macro2",
+ "quote",
+ "rustc-hash",
+ "serde",
+ "serde_derive",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "askama_macros"
+version = "0.16.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "643e1c7cbb6aec1d920332fe51a7c0d8219e273dcb8602db03f5263e4d16487b"
+dependencies = [
+ "askama_derive",
+]
+
+[[package]]
+name = "askama_parser"
+version = "0.16.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2c5ae75772275d268b03ab8bdccdd12117b6169ee23256942b34e46c9f476583"
+dependencies = [
+ "rustc-hash",
+ "serde",
+ "serde_derive",
+ "unicode-ident",
+ "winnow",
+]
+
+[[package]]
+name = "async-trait"
+version = "0.1.92"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "82f6aeea286b8eb4dd3431a1be1b59d290ace00f5bfd8e2a159bc2a05e2c1667"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "autocfg"
 version = "1.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -44,6 +114,15 @@ name = "base64ct"
 version = "1.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
+
+[[package]]
+name = "basic-toml"
+version = "0.1.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ba62675e8242a4c4e806d12f11d136e626e6c8361d6b829310732241652a178a"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "bindgen"
@@ -99,6 +178,45 @@ name = "byteorder"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
+
+[[package]]
+name = "bytes"
+version = "1.12.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
+
+[[package]]
+name = "camino"
+version = "1.2.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bbbad30e4b4c14a39e3cc8aed085a12a327257c316619c93581e017bc52be591"
+dependencies = [
+ "serde_core",
+]
+
+[[package]]
+name = "cargo-platform"
+version = "0.3.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dd0061da739915fae12ea00e16397555ed4371a6bb285431aab930f61b0aa4ba"
+dependencies = [
+ "serde",
+ "serde_core",
+]
+
+[[package]]
+name = "cargo_metadata"
+version = "0.23.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ef987d17b0a113becdd19d3d0022d04d7ef41f9efe4f3fb63ac44ba61df3ade9"
+dependencies = [
+ "camino",
+ "cargo-platform",
+ "semver",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+]
 
 [[package]]
 name = "cc"
@@ -187,6 +305,17 @@ name = "cmov"
 version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
+
+[[package]]
+name = "codespan-reporting"
+version = "0.13.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "af491d569909a7e4dee0ad7db7f5341fef5c614d5b8ec8cf765732aba3cff681"
+dependencies = [
+ "serde",
+ "termcolor",
+ "unicode-width",
+]
 
 [[package]]
 name = "const-crc32-nostd"
@@ -440,6 +569,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "equivalent"
+version = "1.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
+
+[[package]]
+name = "errno"
+version = "0.3.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
+dependencies = [
+ "libc",
+ "windows-sys",
+]
+
+[[package]]
+name = "fastrand"
+version = "2.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
+
+[[package]]
 name = "ff"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -514,6 +665,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-err"
+version = "3.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b5c95b673b8f6f7235229ae11c5642d81b04c2e64c1e2fb417bc0cf73ca45f29"
+dependencies = [
+ "autocfg",
+]
+
+[[package]]
 name = "futures-core"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -577,6 +737,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
 
 [[package]]
+name = "goblin"
+version = "0.8.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1b363a30c165f666402fe6a3024d3bec7ebc898f96a4a23bd1c99f8dbf3f4f47"
+dependencies = [
+ "log",
+ "plain",
+ "scroll",
+]
+
+[[package]]
 name = "group"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -596,6 +767,12 @@ dependencies = [
  "digest 0.11.3",
  "elliptic-curve",
 ]
+
+[[package]]
+name = "hashbrown"
+version = "0.17.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 
 [[package]]
 name = "hax-lib"
@@ -671,6 +848,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "heck"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
+
+[[package]]
 name = "hex"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -712,6 +895,18 @@ dependencies = [
  "subtle",
  "typenum",
  "zeroize",
+]
+
+[[package]]
+name = "indexmap"
+version = "2.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "79f7d9f3c5adb32b20c91a75e49ba642d67cf8a0c3df7432e685f2bfefa14b78"
+dependencies = [
+ "equivalent",
+ "hashbrown",
+ "serde",
+ "serde_core",
 ]
 
 [[package]]
@@ -857,6 +1052,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "linux-raw-sys"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
+
+[[package]]
 name = "litrs"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -976,6 +1177,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "percent-encoding"
+version = "2.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
+
+[[package]]
 name = "pin-project-lite"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -996,6 +1203,12 @@ name = "pkg-config"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
+
+[[package]]
+name = "plain"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
 name = "poly1305"
@@ -1078,9 +1291,9 @@ dependencies = [
 
 [[package]]
 name = "psl"
-version = "2.1.284"
+version = "2.1.265"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c1efa97a61df3b3d545f834703de3e5557f9f3669f7795e66c7bbac012a89afe"
+checksum = "6872c2df60248a709a9a1bda933f7db785147afcb3e5e6a892a3cc613f576c9c"
 dependencies = [
  "psl-types",
 ]
@@ -1187,10 +1400,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustix"
+version = "1.1.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa"
+dependencies = [
+ "bitflags",
+ "errno",
+ "libc",
+ "linux-raw-sys",
+ "windows-sys",
+]
+
+[[package]]
 name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
+
+[[package]]
+name = "scroll"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6ab8598aa408498679922eff7fa985c25d58a90771bd6be794434c5277eab1a6"
+dependencies = [
+ "scroll_derive",
+]
+
+[[package]]
+name = "scroll_derive"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1783eabc414609e28a5ba76aee5ddd52199f7107a0b24c2e9746a1ecc34a683d"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "sec1"
@@ -1212,6 +1458,10 @@ name = "semver"
 version = "1.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd"
+dependencies = [
+ "serde",
+ "serde_core",
+]
 
 [[package]]
 name = "serde"
@@ -1254,6 +1504,15 @@ dependencies = [
  "serde",
  "serde_core",
  "zmij",
+]
+
+[[package]]
+name = "serde_spanned"
+version = "1.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9c187e0a369471c550af028cba56d4f4fa2a489ad28151ae95a4d340a2a8b782"
+dependencies = [
+ "serde_core",
 ]
 
 [[package]]
@@ -1316,10 +1575,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "siphasher"
+version = "1.0.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54b968a05db2b6e4775083dace666558c5ebb5fce602385006c48dfe8d68454e"
+
+[[package]]
 name = "slab"
 version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
+
+[[package]]
+name = "smawk"
+version = "0.3.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e8e2fb0f499abb4d162f2bedad68f5ef91a1682b5a03596ddb67efd37768d100"
 
 [[package]]
 name = "spki"
@@ -1330,6 +1601,12 @@ dependencies = [
  "base64ct",
  "der",
 ]
+
+[[package]]
+name = "static_assertions"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
 name = "subtle"
@@ -1357,6 +1634,44 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "target-lexicon"
+version = "0.13.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8c447be3a2abfa84b2d91680c56600bd6b2873866de27b36ec911be705e291da"
+
+[[package]]
+name = "tempfile"
+version = "3.27.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
+dependencies = [
+ "fastrand",
+ "getrandom 0.4.4",
+ "once_cell",
+ "rustix",
+ "windows-sys",
+]
+
+[[package]]
+name = "termcolor"
+version = "1.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "06794f8f6c5c898b3275aebefa6b8a1cb24cd2c6c79397ab15774837a0bc5755"
+dependencies = [
+ "winapi-util",
+]
+
+[[package]]
+name = "textwrap"
+version = "0.16.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6ecfad6c3abc80a577f2b91c1e412ee57e7a060d430b553c1b0c940974ebcd49"
+dependencies = [
+ "smawk",
+ "unicode-width",
 ]
 
 [[package]]
@@ -1421,6 +1736,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "toml"
+version = "1.2.3+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "26b1f26e9485c1fa43ee89fe76e9f3fb9e2e52bb227f8594b4d687496b83d073"
+dependencies = [
+ "indexmap",
+ "serde_core",
+ "serde_spanned",
+ "toml_datetime",
+ "toml_parser",
+ "toml_writer",
+ "winnow",
+]
+
+[[package]]
+name = "toml_datetime"
+version = "1.1.3+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "173f25c883cd2176a2d8212155638c0a60d484a9d84546d270866f40f56b6e49"
+dependencies = [
+ "serde_core",
+]
+
+[[package]]
+name = "toml_parser"
+version = "1.1.7+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
+dependencies = [
+ "winnow",
+]
+
+[[package]]
+name = "toml_writer"
+version = "1.2.0+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
+
+[[package]]
 name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1431,6 +1785,152 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "unicode-width"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
+
+[[package]]
+name = "uniffi"
+version = "0.33.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "555ca4a960ec148b0448352af0e06b41c11c553c544cf729d6309ce5fc31841b"
+dependencies = [
+ "anyhow",
+ "cargo_metadata",
+ "uniffi_bindgen",
+ "uniffi_core",
+ "uniffi_macros",
+ "uniffi_pipeline",
+]
+
+[[package]]
+name = "uniffi_bindgen"
+version = "0.33.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ce7d75a679688cd81f926e032fd5240319157193bbae971376cb3136e2a799f7"
+dependencies = [
+ "anyhow",
+ "askama",
+ "camino",
+ "cargo_metadata",
+ "fs-err",
+ "glob",
+ "goblin",
+ "heck",
+ "indexmap",
+ "once_cell",
+ "serde",
+ "tempfile",
+ "textwrap",
+ "toml",
+ "uniffi_internal_macros",
+ "uniffi_meta",
+ "uniffi_parse_rs",
+ "uniffi_pipeline",
+ "uniffi_udl",
+]
+
+[[package]]
+name = "uniffi_core"
+version = "0.33.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dcc9bbafb4b538edcfd917ad8d3cc3ad2475fe05d6da7992df17558421d9a9a3"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "bytes",
+ "once_cell",
+ "static_assertions",
+]
+
+[[package]]
+name = "uniffi_internal_macros"
+version = "0.33.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7a13da6d52fb64a98183c1b6ce8b37ad01acda03c352236ee57955f2284009bc"
+dependencies = [
+ "anyhow",
+ "indexmap",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "uniffi_macros"
+version = "0.33.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "892e82e7b88e0867998216064a004a1588b5faa93423f3bbfcaf51a32762614e"
+dependencies = [
+ "camino",
+ "fs-err",
+ "once_cell",
+ "proc-macro2",
+ "quote",
+ "serde",
+ "syn 2.0.119",
+ "toml",
+ "uniffi_meta",
+]
+
+[[package]]
+name = "uniffi_meta"
+version = "0.33.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2e8f2f688292e9fe840229d24141e0413df248a86dd6866063c8216721b37d86"
+dependencies = [
+ "anyhow",
+ "siphasher",
+ "uniffi_internal_macros",
+ "uniffi_pipeline",
+]
+
+[[package]]
+name = "uniffi_parse_rs"
+version = "0.33.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5ac58f04ed5f6bbdc54fa6ad8e6baf6efb0fbfdd6b247536c8d2f5eab3007dc9"
+dependencies = [
+ "anyhow",
+ "camino",
+ "codespan-reporting",
+ "proc-macro2",
+ "quote",
+ "serde",
+ "syn 2.0.119",
+ "target-lexicon",
+ "thiserror 2.0.24",
+ "toml",
+ "uniffi_meta",
+]
+
+[[package]]
+name = "uniffi_pipeline"
+version = "0.33.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "368c2ee526938c4bf06dedd486713506c5453ef9fde3b66c56d9426faa6e6886"
+dependencies = [
+ "anyhow",
+ "heck",
+ "indexmap",
+ "tempfile",
+ "uniffi_internal_macros",
+]
+
+[[package]]
+name = "uniffi_udl"
+version = "0.33.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4c5e85827544ffa991a8c39a6d1a5d4b915cd04b3fc550ad977ddd80e44768f7"
+dependencies = [
+ "anyhow",
+ "textwrap",
+ "uniffi_meta",
+ "weedle2",
+]
 
 [[package]]
 name = "universal-hash"
@@ -1444,9 +1944,9 @@ dependencies = [
 
 [[package]]
 name = "uuid"
-version = "1.30.0"
+version = "1.29.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "22fba122fa19a06b197404c06a270ca3f71336b6be37e3caacbb1f8060bd844b"
+checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
 dependencies = [
  "getrandom 0.4.4",
  "js-sys",
@@ -1454,11 +1954,155 @@ dependencies = [
 ]
 
 [[package]]
+name = "vb-behind"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "vb-kit",
+ "vulti-ffi",
+]
+
+[[package]]
+name = "vb-code-import"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "vb-kit",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=5c9db3517de212527bc3c5ffb2d1bc200d0f8ede)",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=6fa515bb662469060908d6390f4b4b7eca37f335)",
+]
+
+[[package]]
+name = "vb-csv"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "vb-kit",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=3a7e3be2845832bea51aec62e04f9efe00a133e6)",
+]
+
+[[package]]
+name = "vb-genpass"
+version = "0.0.0"
+dependencies = [
+ "rand_core 0.10.1",
+ "vb-kit",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf)",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=65ca4bde63a0a988f7227667aed2b6cf0ac6b8aa)",
+ "zeroize",
+]
+
+[[package]]
 name = "vb-harness"
 version = "0.0.0"
 dependencies = [
  "serde_json",
- "vulti-core",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf)",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=f4d743baa0a32152b3b5b44be741cd1b16d13138)",
+]
+
+[[package]]
+name = "vb-health"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "sha1",
+ "vb-kit",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=d623a1804047b30bdb614986b6625c6cf07f4876)",
+ "zeroize",
+]
+
+[[package]]
+name = "vb-idscan"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "vb-kit",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=76ab7eabb42cf56411ba63b2a9ec10b9e59d7842)",
+]
+
+[[package]]
+name = "vb-item"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "vb-kit",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=778e8406bad6ac835f19d2dc7fba30b56223d99e)",
+]
+
+[[package]]
+name = "vb-kit"
+version = "0.0.0"
+
+[[package]]
+name = "vb-list-model"
+version = "0.0.0"
+dependencies = [
+ "vb-kit",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti-new?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf)",
+]
+
+[[package]]
+name = "vb-login-page"
+version = "0.0.0"
+dependencies = [
+ "vb-kit",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=c9d8299b31a074a004b1d912b62155af2a5b3ee6)",
+]
+
+[[package]]
+name = "vb-merge"
+version = "0.0.0"
+dependencies = [
+ "psl",
+ "serde_json",
+ "vb-kit",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=f20e784a2b7b257c1c3a31df6af47d34f3cd4f42)",
+]
+
+[[package]]
+name = "vb-password-import"
+version = "0.0.0"
+dependencies = [
+ "vb-kit",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti-new?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf)",
+]
+
+[[package]]
+name = "vb-picture"
+version = "0.0.0"
+dependencies = [
+ "vb-kit",
+ "zeroize",
+]
+
+[[package]]
+name = "vb-picture_gallery"
+version = "0.0.0"
+dependencies = [
+ "sha2 0.10.9",
+ "vb-kit",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf)",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=b373506d43521263cec6e7f9e4013fa96e070d77)",
+]
+
+[[package]]
+name = "vb-picture_key"
+version = "0.0.0"
+dependencies = [
+ "sha2 0.10.9",
+ "vb-kit",
+ "zeroize",
+]
+
+[[package]]
+name = "vb-totp"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "vb-kit",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=5c9db3517de212527bc3c5ffb2d1bc200d0f8ede)",
 ]
 
 [[package]]
@@ -1481,7 +2125,7 @@ dependencies = [
 [[package]]
 name = "vulti-core"
 version = "0.1.0"
-source = "git+file:///Users/dev/Dev/Vulti/vulti-new?rev=e11f4134de84a6659061831409026c0c61bca185#e11f4134de84a6659061831409026c0c61bca185"
+source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf#336499a3f89d4d6bc3a84789e0e01a0dee2b19cf"
 dependencies = [
  "base32",
  "chacha20poly1305",
@@ -1502,6 +2146,373 @@ dependencies = [
  "sha1",
  "sha2 0.10.9",
  "thiserror 1.0.69",
+ "zeroize",
+]
+
+[[package]]
+name = "vulti-core"
+version = "0.1.0"
+source = "git+file:///Users/dev/Dev/Vulti/vulti-new?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf#336499a3f89d4d6bc3a84789e0e01a0dee2b19cf"
+dependencies = [
+ "base32",
+ "chacha20poly1305",
+ "curve25519-dalek 5.1.0",
+ "frost-ed25519",
+ "getrandom 0.4.4",
+ "hex",
+ "hkdf",
+ "hmac 0.12.1",
+ "libcrux-ml-dsa",
+ "libcrux-ml-kem",
+ "p256",
+ "p384",
+ "psl",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.10.9",
+ "thiserror 1.0.69",
+ "zeroize",
+]
+
+[[package]]
+name = "vulti-core"
+version = "0.1.0"
+source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=3a7e3be2845832bea51aec62e04f9efe00a133e6#3a7e3be2845832bea51aec62e04f9efe00a133e6"
+dependencies = [
+ "base32",
+ "chacha20poly1305",
+ "curve25519-dalek 5.1.0",
+ "frost-ed25519",
+ "getrandom 0.4.4",
+ "hex",
+ "hkdf",
+ "hmac 0.12.1",
+ "libcrux-ml-dsa",
+ "libcrux-ml-kem",
+ "p256",
+ "p384",
+ "psl",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.10.9",
+ "thiserror 1.0.69",
+ "zeroize",
+]
+
+[[package]]
+name = "vulti-core"
+version = "0.1.0"
+source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=5c9db3517de212527bc3c5ffb2d1bc200d0f8ede#5c9db3517de212527bc3c5ffb2d1bc200d0f8ede"
+dependencies = [
+ "base32",
+ "chacha20poly1305",
+ "curve25519-dalek 5.1.0",
+ "frost-ed25519",
+ "getrandom 0.4.4",
+ "hex",
+ "hkdf",
+ "hmac 0.12.1",
+ "libcrux-ml-dsa",
+ "libcrux-ml-kem",
+ "p256",
+ "p384",
+ "psl",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.10.9",
+ "thiserror 1.0.69",
+ "zeroize",
+]
+
+[[package]]
+name = "vulti-core"
+version = "0.1.0"
+source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=65ca4bde63a0a988f7227667aed2b6cf0ac6b8aa#65ca4bde63a0a988f7227667aed2b6cf0ac6b8aa"
+dependencies = [
+ "base32",
+ "chacha20poly1305",
+ "curve25519-dalek 5.1.0",
+ "frost-ed25519",
+ "getrandom 0.4.4",
+ "hex",
+ "hkdf",
+ "hmac 0.12.1",
+ "libcrux-ml-dsa",
+ "libcrux-ml-kem",
+ "p256",
+ "p384",
+ "psl",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.10.9",
+ "thiserror 1.0.69",
+ "zeroize",
+]
+
+[[package]]
+name = "vulti-core"
+version = "0.1.0"
+source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=6fa515bb662469060908d6390f4b4b7eca37f335#6fa515bb662469060908d6390f4b4b7eca37f335"
+dependencies = [
+ "base32",
+ "chacha20poly1305",
+ "curve25519-dalek 5.1.0",
+ "frost-ed25519",
+ "getrandom 0.4.4",
+ "hex",
+ "hkdf",
+ "hmac 0.12.1",
+ "libcrux-ml-dsa",
+ "libcrux-ml-kem",
+ "p256",
+ "p384",
+ "psl",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.10.9",
+ "thiserror 1.0.69",
+ "zeroize",
+]
+
+[[package]]
+name = "vulti-core"
+version = "0.1.0"
+source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=76ab7eabb42cf56411ba63b2a9ec10b9e59d7842#76ab7eabb42cf56411ba63b2a9ec10b9e59d7842"
+dependencies = [
+ "base32",
+ "chacha20poly1305",
+ "curve25519-dalek 5.1.0",
+ "frost-ed25519",
+ "getrandom 0.4.4",
+ "hex",
+ "hkdf",
+ "hmac 0.12.1",
+ "libcrux-ml-dsa",
+ "libcrux-ml-kem",
+ "p256",
+ "p384",
+ "psl",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.10.9",
+ "thiserror 1.0.69",
+ "zeroize",
+]
+
+[[package]]
+name = "vulti-core"
+version = "0.1.0"
+source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=778e8406bad6ac835f19d2dc7fba30b56223d99e#778e8406bad6ac835f19d2dc7fba30b56223d99e"
+dependencies = [
+ "base32",
+ "chacha20poly1305",
+ "curve25519-dalek 5.1.0",
+ "frost-ed25519",
+ "getrandom 0.4.4",
+ "hex",
+ "hkdf",
+ "hmac 0.12.1",
+ "libcrux-ml-dsa",
+ "libcrux-ml-kem",
+ "p256",
+ "p384",
+ "psl",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.10.9",
+ "thiserror 1.0.69",
+ "zeroize",
+]
+
+[[package]]
+name = "vulti-core"
+version = "0.1.0"
+source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=b373506d43521263cec6e7f9e4013fa96e070d77#b373506d43521263cec6e7f9e4013fa96e070d77"
+dependencies = [
+ "base32",
+ "chacha20poly1305",
+ "curve25519-dalek 5.1.0",
+ "frost-ed25519",
+ "getrandom 0.4.4",
+ "hex",
+ "hkdf",
+ "hmac 0.12.1",
+ "libcrux-ml-dsa",
+ "libcrux-ml-kem",
+ "p256",
+ "p384",
+ "psl",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.10.9",
+ "thiserror 1.0.69",
+ "zeroize",
+]
+
+[[package]]
+name = "vulti-core"
+version = "0.1.0"
+source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=c9d8299b31a074a004b1d912b62155af2a5b3ee6#c9d8299b31a074a004b1d912b62155af2a5b3ee6"
+dependencies = [
+ "base32",
+ "chacha20poly1305",
+ "curve25519-dalek 5.1.0",
+ "frost-ed25519",
+ "getrandom 0.4.4",
+ "hex",
+ "hkdf",
+ "hmac 0.12.1",
+ "libcrux-ml-dsa",
+ "libcrux-ml-kem",
+ "p256",
+ "p384",
+ "psl",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.10.9",
+ "thiserror 1.0.69",
+ "zeroize",
+]
+
+[[package]]
+name = "vulti-core"
+version = "0.1.0"
+source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=d623a1804047b30bdb614986b6625c6cf07f4876#d623a1804047b30bdb614986b6625c6cf07f4876"
+dependencies = [
+ "base32",
+ "chacha20poly1305",
+ "curve25519-dalek 5.1.0",
+ "frost-ed25519",
+ "getrandom 0.4.4",
+ "hex",
+ "hkdf",
+ "hmac 0.12.1",
+ "libcrux-ml-dsa",
+ "libcrux-ml-kem",
+ "p256",
+ "p384",
+ "psl",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.10.9",
+ "thiserror 1.0.69",
+ "zeroize",
+]
+
+[[package]]
+name = "vulti-core"
+version = "0.1.0"
+source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=eabe8e011b5953bd74496f5d89c9617f8c4a6a88#eabe8e011b5953bd74496f5d89c9617f8c4a6a88"
+dependencies = [
+ "base32",
+ "chacha20poly1305",
+ "curve25519-dalek 5.1.0",
+ "frost-ed25519",
+ "getrandom 0.4.4",
+ "hex",
+ "hkdf",
+ "hmac 0.12.1",
+ "libcrux-ml-dsa",
+ "libcrux-ml-kem",
+ "p256",
+ "p384",
+ "psl",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.10.9",
+ "thiserror 1.0.69",
+ "zeroize",
+]
+
+[[package]]
+name = "vulti-core"
+version = "0.1.0"
+source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=f20e784a2b7b257c1c3a31df6af47d34f3cd4f42#f20e784a2b7b257c1c3a31df6af47d34f3cd4f42"
+dependencies = [
+ "base32",
+ "chacha20poly1305",
+ "curve25519-dalek 5.1.0",
+ "frost-ed25519",
+ "getrandom 0.4.4",
+ "hex",
+ "hkdf",
+ "hmac 0.12.1",
+ "libcrux-ml-dsa",
+ "libcrux-ml-kem",
+ "p256",
+ "p384",
+ "psl",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.10.9",
+ "thiserror 1.0.69",
+ "zeroize",
+]
+
+[[package]]
+name = "vulti-core"
+version = "0.1.0"
+source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=f4d743baa0a32152b3b5b44be741cd1b16d13138#f4d743baa0a32152b3b5b44be741cd1b16d13138"
+dependencies = [
+ "base32",
+ "chacha20poly1305",
+ "curve25519-dalek 5.1.0",
+ "frost-ed25519",
+ "getrandom 0.4.4",
+ "hex",
+ "hkdf",
+ "hmac 0.12.1",
+ "libcrux-ml-dsa",
+ "libcrux-ml-kem",
+ "p256",
+ "p384",
+ "psl",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.10.9",
+ "thiserror 1.0.69",
+ "zeroize",
+]
+
+[[package]]
+name = "vulti-ffi"
+version = "0.1.0"
+source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=eabe8e011b5953bd74496f5d89c9617f8c4a6a88#eabe8e011b5953bd74496f5d89c9617f8c4a6a88"
+dependencies = [
+ "p256",
+ "p384",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "thiserror 1.0.69",
+ "uniffi",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=eabe8e011b5953bd74496f5d89c9617f8c4a6a88)",
  "zeroize",
 ]
 
@@ -1556,10 +2567,46 @@ dependencies = [
 ]
 
 [[package]]
+name = "weedle2"
+version = "5.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "998d2c24ec099a87daf9467808859f9d82b61f1d9c9701251aea037f514eae0e"
+dependencies = [
+ "nom",
+]
+
+[[package]]
+name = "winapi-util"
+version = "0.1.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
+dependencies = [
+ "windows-sys",
+]
+
+[[package]]
 name = "windows-link"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
+
+[[package]]
+name = "windows-sys"
+version = "0.61.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
+dependencies = [
+ "windows-link",
+]
+
+[[package]]
+name = "winnow"
+version = "1.0.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
+dependencies = [
+ "memchr",
+]
 
 [[package]]
 name = "wnaf"

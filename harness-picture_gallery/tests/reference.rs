@@ -10,7 +10,7 @@ const FILES: [&str; 5] = ["mod.rs", "hidden/image.rs", "hidden/par.rs", "hidden/
 #[test]
 fn the_copy_is_the_pinned_source() {
     let root = vb_kit::repo_root();
-    let clone = root.join("../vulti-new");
+    let clone = root.join("../vulti");
     if !clone.is_dir() {
         vb_picture_gallery::may_skip("no Vulti clone beside this repository");
         return;

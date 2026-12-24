@@ -312,8 +312,10 @@ fn take_newest(mut to: merge.entry.Entry, versions: [view merge.entry.Entry]) {
         stamps.insert(f.clone(), stamp(best, f))
     }
     to.stamps = stamps
-    let history: Vec<merge.entry.PastPassword> = []
-    for p in past_passwords(to.password, versions) {
+    let past = past_passwords(to.password, versions)
+    // Room for them all: a list that grows leaves short passwords behind.
+    let history: Vec<merge.entry.PastPassword> = Vec.with_capacity(past.len())
+    for p in past {
         history.push(merge.entry.PastPassword { password: p.text(versions).to_owned(), replaced_at: p.at })
     }
     to.wipe_history()

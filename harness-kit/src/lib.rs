@@ -352,6 +352,30 @@ impl Lib {
     }
 }
 
+// ------------------------------------------------------------ wipe checks
+
+/// Builds a module's memory check, a C program that loads the Blood library
+/// itself and looks through its own memory (`harness-kit/wipe/vb_scan.h` is
+/// on its include path). Gives the program and the library's path, which
+/// honours `VB_BLOOD_LIB_M` as [`Lib::path`] does. `None` when the library
+/// is not built, a panic then with `VB_REQUIRE_BLOOD=1`. `args` are the
+/// compiler's further arguments: more sources, a library to link.
+pub fn wipe_program(module: &str, source: &Path, args: &[&std::ffi::OsStr], out: &Path) -> Option<(PathBuf, PathBuf)> {
+    let lib = Lib::load_or_skip(module)?.lib_path().to_path_buf();
+    let program = out.join(format!("wipe-{module}"));
+    let status = std::process::Command::new("cc")
+        .args(["-Wall", "-O1", "-I"])
+        .arg(repo_root().join("harness-kit/wipe"))
+        .arg("-o")
+        .arg(&program)
+        .arg(source)
+        .args(args)
+        .status()
+        .expect("cc runs");
+    assert!(status.success(), "{} does not build", source.display());
+    Some((program, lib))
+}
+
 // ------------------------------------------------------------ a seam call
 
 /// What a seam call gave.
@@ -721,7 +745,9 @@ impl Rng {
 // ------------------------------------------------------------------ tally
 
 /// What a comparison of an implementation with the reference found: the
-/// counts per operation and the first three mismatches of each in full.
+/// counts per operation and the first three mismatches of each. Results can
+/// hold secrets: a mismatch is told by lengths, hashes and the first byte
+/// that differs, and by the bytes themselves only with `VB_SHOW_BYTES=1`.
 #[derive(Default)]
 pub struct Tally {
     /// op -> (cases, mismatches, of which traps).
@@ -743,11 +769,27 @@ fn differs_at(want: Option<&[u8]>, got: Option<&[u8]>) -> usize {
     }
 }
 
-/// 80 bytes of a result from `at`: as text when they are UTF-8, else hex.
-fn window(s: Option<&[u8]>, at: usize) -> String {
+/// Whether `VB_SHOW_BYTES=1` asks for the bytes of a mismatch.
+fn show_bytes() -> bool {
+    std::env::var("VB_SHOW_BYTES").as_deref() == Ok("1")
+}
+
+/// FNV-1a, 64 bits: enough to say whether two results are the same ones.
+fn fnv1a(b: &[u8]) -> u64 {
+    b.iter().fold(0xCBF2_9CE4_8422_2325, |h, &x| (h ^ u64::from(x)).wrapping_mul(0x100_0000_01B3))
+}
+
+/// One side of a mismatch. A result can hold a secret, so by default only
+/// its length and a hash; with `show`, 80 bytes of it from `at` as well:
+/// as text when they are UTF-8, else hex.
+fn side(s: Option<&[u8]>, at: usize, show: bool) -> String {
     let Some(b) = s else {
         return "<no result>".into();
     };
+    let brief = format!("{} bytes in all, hash {:016x}", b.len(), fnv1a(b));
+    if !show {
+        return brief;
+    }
     let from = at.min(b.len());
     let to = (from + 80).min(b.len());
     let w = &b[from..to];
@@ -755,7 +797,7 @@ fn window(s: Option<&[u8]>, at: usize) -> String {
         Ok(t) if !t.chars().any(|c| c.is_control() && c != '\n' && c != '\t') => format!("{t:?}"),
         _ => w.iter().map(|x| format!("{x:02x}")).collect::<String>(),
     };
-    format!("{shown} ({} bytes in all)", b.len())
+    format!("{shown} ({brief})")
 }
 
 impl Tally {
@@ -788,10 +830,11 @@ impl Tally {
                 Some(t) => format!("trapped: {t}"),
                 None => format!("differs at byte {at}"),
             };
+            let show = show_bytes();
             first.push(format!(
                 "case {case_no} ({op}): {what}\n    reference: {}\n    got:       {}",
-                window(want, at),
-                window(got, at)
+                side(want, at, show),
+                side(got, at, show)
             ));
         }
     }

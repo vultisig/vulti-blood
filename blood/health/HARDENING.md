@@ -45,7 +45,8 @@ quarter of all pairs of words before `4!` (1,047,552), 2,867 came out weak
   stack in the Rust. The next major version of the crate can wipe. Blood's
   `std.crypto.sha1` wipes its own.
 - Blood: std's `json.Doc` cannot be wiped, so what the JSON reader copied of
-  an entry stays until its memory is used again.
+  an entry (a text written with an escape) stays until its memory is used
+  again. `harness-health/tests/wipe.rs` shows it (ignored test).
 - Once `harden-login_page` is merged, `url_host`, `ipv4` and `number` are in
   two files; keep one.
 - Once `harden-genpass` is merged, "60 minutes" in a weak line becomes "1

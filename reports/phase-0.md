@@ -9,7 +9,7 @@ later phase is compared against (PHASES.md, "The gate").
 
 - **Pin:** `e11f4134de84a6659061831409026c0c61bca185`, Vulti's `main`
   ("An unlock no longer waits for a connection that failed once (#7)",
-  2026-12-24), read from the local clone `../vulti-new`.
+  2026-12-24), read from the local clone `../vulti`.
 - **Machine:** Apple M5 Max (arm64), 18 cores, 128 GB, macOS 26.6 (25G72).
 - **Rust:** rustc 1.100.0 (0ef1bc386 2026-11-09), cargo 1.100.0
   (3acc79c0c 2026-11-05).
@@ -105,7 +105,7 @@ Data files in `src`, not counted above:
 
 `scripts/sizes.sh`, in bytes.
 
-These are the libraries lying in `../vulti-new/bindings` when the script
+These are the libraries lying in `../vulti/bindings` when the script
 ran. They were built in that clone from a working branch (it was on
 `two-vaults` when this was written), not from the pin, and nothing records which
 commit each came from: **unknown build**. Read them as the order of

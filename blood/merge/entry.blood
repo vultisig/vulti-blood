@@ -473,7 +473,10 @@ fn given(o: Option<std.json.DocNode>) -> Option<std.json.DocNode> from { o } {
 /// Bytes written as hex digits, of either case.
 fn hex(n: std.json.DocNode) -> Option<Vec<u8>> {
     let s = text(n)?
-    try { .Some(std.enc.hex_decode_vec(s)?) } catch { std.Malformed { .. } => .None }
+    let out = try { Option.Some(std.enc.hex_decode_vec(s)?) } catch { std.Malformed { .. } => .None }
+    // The digits of a passkey's key are as secret as the key.
+    std.text.zeroize(mut s)
+    out
 }
 
 // ---------------------------------------------------------------- writing
@@ -638,6 +641,10 @@ fn put_texts(mut out: std.bytes.Bytes, lead: str, list: [str]) {
 fn put_hex(mut out: std.bytes.Bytes, lead: str, b: [u8]) {
     out.push_str(lead)
     out.push_byte('"')
-    out.push_str(std.enc.hex_str(b))
+    // Straight into `out`: a text made on the way would keep a passkey's key.
+    for x in b {
+        out.push_byte(std.enc.hex_digit_lower((x >> 4).to_u64()))
+        out.push_byte(std.enc.hex_digit_lower((x & 15).to_u64()))
+    }
     out.push_byte('"')
 }

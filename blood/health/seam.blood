@@ -42,7 +42,7 @@ pub fn vb_health_breach_prefixes(entries_frame: [u8], mut out: [u8]) -> i32 {
 @export("vb_health_analyze")
 pub fn vb_health_analyze(entries_frame: [u8], now: u64, ranges_frame: [u8], mut out: [u8]) -> i32 {
     let .Some(entries) = entries_of(entries_frame) else { return NONE }
-    let .Some(ranges) = ranges_of(ranges_frame) else { return NONE }
+    let .Some(ranges) = ranges_of(ranges_frame) else { wipe(mut entries); return NONE }
     let r = health.analyze(entries, now, ranges)
     wipe(mut entries)
     put(report(r), mut out)
@@ -52,8 +52,8 @@ pub fn vb_health_analyze(entries_frame: [u8], now: u64, ranges_frame: [u8], mut 
 @export("vb_health_analyze_with_usage")
 pub fn vb_health_analyze_with_usage(entries_frame: [u8], now: u64, ranges_frame: [u8], usage_frame: [u8], mut out: [u8]) -> i32 {
     let .Some(entries) = entries_of(entries_frame) else { return NONE }
-    let .Some(ranges) = ranges_of(ranges_frame) else { return NONE }
-    let .Some(records) = records_of(usage_frame) else { return NONE }
+    let .Some(ranges) = ranges_of(ranges_frame) else { wipe(mut entries); return NONE }
+    let .Some(records) = records_of(usage_frame) else { wipe(mut entries); return NONE }
     let summary = health.usage.summary(records, now)
     let r = health.analyze_with_usage(entries, now, ranges, summary)
     wipe(mut entries)
@@ -114,10 +114,22 @@ fn field(mut r: std.bytes.Reader) -> Option<[u8]> {
 fn entries_of(b: [u8]) -> Option<Vec<health.vault.Entry>> {
     let r = std.bytes.Reader.new(b)
     let fields = health.vault.entry_fields()
-    let doc = std.json.Doc.new()
-    let out: Vec<health.vault.Entry> = []
-    for _ in 0..r.u32_le()? { out.push(health.vault.Entry.parse(field(mut r)?, fields, mut doc)?) }
-    if r.is_empty() { .Some(out) } else { .None }
+    let n = r.u32_le()?
+    // Room for them all: a short password lies in the entry itself, so a list
+    // that grows leaves it behind. Each takes four bytes of the frame at
+    // least, which bounds a count that lies.
+    let out: Vec<health.vault.Entry> = Vec.with_capacity(std.num.min(n.to_u64(), b.len() / 4))
+    // A frame refused part way still has passwords read from it to wipe.
+    for _ in 0..n {
+        let .Some(json) = field(mut r) else { wipe(mut out); return .None }
+        let .Some(e) = health.vault.Entry.parse(json, fields) else { wipe(mut out); return .None }
+        out.push(move e)
+    }
+    if !r.is_empty() {
+        wipe(mut out)
+        return .None
+    }
+    .Some(out)
 }
 
 fn ranges_of(b: [u8]) -> Option<std.BTreeMap<str, str>> {

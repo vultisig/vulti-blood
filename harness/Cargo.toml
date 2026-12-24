@@ -13,11 +13,11 @@ crate-type = ["lib", "cdylib"]
 # THE PIN. The Rust reference every Blood module is compared against:
 # Vulti's main at this commit, from the local clone. Bump it on purpose,
 # then run `cargo test` (the vectors must be regenerated and reviewed).
-vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "f4d743baa0a32152b3b5b44be741cd1b16d13138" }
+vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti", rev = "f4d743baa0a32152b3b5b44be741cd1b16d13138" }
 serde_json = "1"
 
 [dev-dependencies]
 # The reference before the hardening (blood/usage/HARDENING.md), for
 # tests/compat.rs: a device on the old version and a hardened one must
 # read each other's records the same.
-vulti-core-old = { package = "vulti-core", git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }
+vulti-core-old = { package = "vulti-core", git = "file:///Users/dev/Dev/Vulti/vulti", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }

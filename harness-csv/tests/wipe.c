@@ -6,8 +6,7 @@
  * refused; "control", with one copy left on purpose. Prints the result and
  * the count. */
 #include <dlfcn.h>
-#include <mach/mach.h>
-#include <mach/mach_vm.h>
+#include "vb_scan.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,19 +33,12 @@ static int is_mark(const uint8_t *p) {
     return 1;
 }
 
+static int at_mark(const uint8_t *p, size_t room) { return room >= 6 && is_mark(p); }
+
 static int left(void) {
-    int n = 0;
-    mach_vm_address_t at = 0;
-    mach_vm_size_t size;
-    for (;; at += size) {
-        vm_region_basic_info_data_64_t info;
-        mach_msg_type_number_t count = VM_REGION_BASIC_INFO_COUNT_64;
-        mach_port_t object;
-        if (mach_vm_region(mach_task_self(), &at, &size, VM_REGION_BASIC_INFO_64, (vm_region_info_t)&info, &count, &object))
-            return n;
-        if ((info.protection & 3) != 3) continue;
-        for (uint8_t *p = (uint8_t *)at; p + 6 <= (uint8_t *)(at + size); p++) n += is_mark(p);
-    }
+    int heap, stack;
+    vb_scan(at_mark, &heap, &stack);
+    return heap + stack;
 }
 
 int main(int argc, char **argv) {

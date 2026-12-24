@@ -1,7 +1,7 @@
 # Phase 4 survey: the binding layer (vulti-ffi)
 
 Source surveyed, read only: `/Users/dev/Dev/Vulti/worktrees/usage-overflow`.
-Generated bindings read from `/Users/dev/Dev/Vulti/vulti-new/bindings`. Its 167
+Generated bindings read from `/Users/dev/Dev/Vulti/vulti/bindings`. Its 167
 free-function names match the source's 167 exactly (names only were compared).
 
 How counted: a script over the `uniffi` attributes in `lib.rs`, `ask_first.rs`,

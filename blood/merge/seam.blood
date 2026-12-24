@@ -11,7 +11,7 @@ const TOO_SMALL: i32 = -2
 @export("vb_merge_entry")
 pub fn vb_merge_entry(entry: [u8], mut out: [u8]) -> i32 {
     let .Some(e) = merge.entry.Entry.parse(entry) else { return NONE }
-    put_entry(move e, mut out)
+    put_entry(move e, entry.len(), mut out)
 }
 
 /// merge.stamp.
@@ -29,7 +29,7 @@ pub fn vb_merge_stamp(entry: [u8], field: [u8], mut out: [u8]) -> i32 {
 @export("vb_merge_compact")
 pub fn vb_merge_compact(entry: [u8], mut out: [u8]) -> i32 {
     let .Some(e) = merge.entry.Entry.parse(entry) else { return NONE }
-    put_entry(merge.compact(move e), mut out)
+    put_entry(merge.compact(move e), entry.len(), mut out)
 }
 
 /// merge.stamped. `previous` empty is none.
@@ -50,7 +50,7 @@ pub fn vb_merge_stamped(entry: [u8], previous: [u8], mut out: [u8]) -> i32 {
         let b = move before
         b.wipe()
     }
-    put_entry(move made, mut out)
+    put_entry(move made, entry.len() + previous.len(), mut out)
 }
 
 /// merge.merge_versions. The first of `versions` is the newest.
@@ -61,7 +61,7 @@ pub fn vb_merge_versions(versions: [u8], mut out: [u8]) -> i32 {
     let made = merge.merge_versions(list[0], list.view_of()[1..])
     wipe_all(mut list)
     let .Some(e) = move made else { return put([0], mut out) }
-    let n = if out.len() == 0 { merge.entry.Entry.wipe(mut e); TOO_SMALL } else { put_entry(move e, mut out[1..]) }
+    let n = if out.len() == 0 { merge.entry.Entry.wipe(mut e); TOO_SMALL } else { put_entry(move e, versions.len(), mut out[1..]) }
     if n < 0 { return n }
     out[0] = 1
     n + 1
@@ -75,7 +75,7 @@ pub fn vb_merge_combine(logins: [u8], domains: [u8], mut out: [u8]) -> i32 {
     let made = try { merge.combine(list, known)? } catch { merge.quick.UnknownDomain { .. } => .None }
     wipe_all(mut list)
     let .Some(e) = move made else { return NONE }
-    put_entry(move e, mut out)
+    put_entry(move e, logins.len(), mut out)
 }
 
 fn text(b: [u8]) -> Option<str> {
@@ -86,7 +86,9 @@ fn text(b: [u8]) -> Option<str> {
 fn entries(src: [u8]) -> Option<Vec<merge.entry.Entry>> {
     let r = std.bytes.Reader.new(src)
     let n = r.u32_le()?
-    let out: Vec<merge.entry.Entry> = []
+    // Room for them all: a list that grows leaves short secrets, which lie in
+    // the entry itself, behind. Each takes four bytes of the frame at least.
+    let out: Vec<merge.entry.Entry> = Vec.with_capacity(std.num.min(n.to_u64(), src.len() / 4))
     for _ in 0..n {
         let .Some(len) = r.u32_le() else { wipe_all(mut out); return .None }
         let .Some(json) = r.take(len.to_u64()) else { wipe_all(mut out); return .None }
@@ -107,9 +109,12 @@ fn wipe_all(mut list: Vec<merge.entry.Entry>) {
 
 /// An entry's JSON into the caller's buffer; the entry and the text made on
 /// the way are wiped. The caller wipes its buffers.
-fn put_entry(move e: merge.entry.Entry, mut out: [u8]) -> i32 {
-    // Room for all that fits, so that it does not move and leave copies.
-    let b = std.bytes.Bytes.with_capacity(out.len())
+fn put_entry(move e: merge.entry.Entry, read: u64, mut out: [u8]) -> i32 {
+    // Room for the longest text there can be, so that it never moves and
+    // leaves copies, whatever room the caller has. From `read` bytes of
+    // entries: an entry written is never six times as long, and the members
+    // an entry has when it was given without them are well under 4 KiB.
+    let b = std.bytes.Bytes.with_capacity(std.num.max(out.len(), 6 * read + 4096))
     e.write_json(mut b)
     e.wipe()
     let n = put(b, mut out)

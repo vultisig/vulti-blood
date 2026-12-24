@@ -13,7 +13,7 @@ phase has passed the gate (see [PHASES.md](PHASES.md)).
 
 Every Blood module is compared with Vulti's Rust at one commit:
 
-- `vulti-core` from the local clone `/Users/dev/Dev/Vulti/vulti-new`
+- `vulti-core` from the local clone `/Users/dev/Dev/Vulti/vulti`
 - commit `e11f4134de84a6659061831409026c0c61bca185` (Vulti's `origin/main`)
 - set in [harness/Cargo.toml](harness/Cargo.toml)
 
