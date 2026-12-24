@@ -1,0 +1,931 @@
+// Reading an ID from a photo of it (SPEC.md 6.16): the platforms find
+// the text (passport lines) or the barcode (a driver's licence) in the
+// photo; this turns what they found into the ID kind's fields, the same
+// on every app.
+//
+// A port of vulti-core's idscan.rs (see ../../README.md for the pin), kept
+// in its order and its words so the two can be read side by side.
+//
+// - Machine-readable zone (passports, most ID cards, ICAO 9303): the
+//   two or three lines of capitals, digits and `<` at the bottom of the
+//   photo page. TD3 (passport, 2 × 44), TD2 (2 × 36) and TD1 (ID card,
+//   3 × 30). The document number and the expiry must pass their check
+//   digits, so a misread line gives nothing rather than a wrong number.
+// - AAMVA barcode (the PDF417 on the back of a US or Canadian driver's
+//   licence or state ID): its `DAQ` (number), names, `DBA` / `DBD` (expiry,
+//   issue) and `DAJ` / `DCG` (state, country).
+// - A licence's printed front (Australia and others with no barcode the
+//   app can read): the labelled number, expiry and issue date, the state
+//   or territory, and the name in capitals near the top. Nothing is checked
+//   here, so the user is asked to check what was found.
+//
+// Each ID found is named for its list row, "<first name> <kind> <issuer>"
+// ("AJ Passport AUS", "AJ Driver's licence NT"), for the form to use when
+// its Name is empty.
+//
+// Nothing here sees the photo itself, and nothing is kept: the fields go
+// into the form, and the user saves them.
+//
+// The clock (a two-digit birth year's century) is a service in Blood, so the
+// functions on the way to it say `needs { std.sys.Clock }`.
+namespace idscan
+
+/// The ID fields in a photo's text lines (as the platform's text reader
+/// gave them, any order, with whatever else the photo showed), from its
+/// machine-readable zone. `.None` when no zone passes its check digits.
+pub fn from_mrz_lines(lines: [str]) -> Option<item.Item> needs { std.sys.Clock } {
+    .Some(named(from_mrz_lines_fields(lines)?))
+}
+
+fn from_mrz_lines_fields(lines: [str]) -> Option<item.Item> needs { std.sys.Clock } {
+    // Each line as a zone line could be: capitals, digits and fillers only.
+    let cleaned: Vec<str> = []
+    for l in lines {
+        let c = clean_line(l)
+        if c.len() >= 25 { cleaned.push(c) }
+    }
+    for i in 0..cleaned.len() {
+        let rest = cleaned.view_of()[i..]
+        if rest.len() >= 2 {
+            if td3(rest[0], rest[1]) is .Some(it) { return .Some(it) }
+            if td2(rest[0], rest[1]) is .Some(it) { return .Some(it) }
+        }
+        if rest.len() >= 3 {
+            if td1(rest[0], rest[1], rest[2]) is .Some(it) { return .Some(it) }
+        }
+    }
+    .None
+}
+
+/// One element of a licence barcode: its three-letter id and its value.
+struct Element { id: str, value: str }
+
+fn element(data: [Element], id: str) -> Option<view str> {
+    for i in 0..data.len() {
+        if data[i].id == id { return .Some(data[i].value) }
+    }
+    .None
+}
+
+/// The ID fields in a driver's licence barcode's text (AAMVA, starting
+/// `@` / `ANSI ` or `AAMVA`). `.None` for any other text or one with no
+/// licence number.
+pub fn from_aamva(txt: str) -> Option<item.Item> {
+    .Some(named(from_aamva_fields(txt)?))
+}
+
+fn from_aamva_fields(txt: str) -> Option<item.Item> {
+    let head = txt.get_view(0, std.num.min(txt.len(), 40))?
+    if !(head.contains("ANSI") || head.contains("AAMVA")) { return .None }
+    // The ids are few (676 at most), so a list is enough of a map.
+    let data: Vec<Element> = []
+    // Elements are a three-letter id and a value, one per line.
+    let from: u64 = 0
+    while from <= txt.len() {
+        let end = txt.find_byte_from(from, { b => b == 10 || b == 13 || b == 0x1E }) ?? txt.len()
+        let line = text.trim(txt[from..end])
+        from = end + 1
+        // The header line ("ANSI 636014…DL00410288…DLDAQ…"): the last subfile
+        // marker followed by an element starts the first element.
+        if line.contains("ANSI") || line.contains("AAMVA") {
+            let i = line.len().saturating_sub(4)
+            while i > 0 {
+                i = i - 1
+                if line.is_char_boundary(i) && line.is_char_boundary(i + 5) {
+                    // Traps, as Rust panics, when i + 2 is inside a character.
+                    let mark = line[i..i + 2]
+                    if (mark == "DL" || mark == "ID") && is_element(line[i + 2..i + 5]) {
+                        line = line[i + 2..]
+                        break
+                    }
+                }
+            }
+        }
+        if line.len() <= 3 { continue }
+        let .Some(id) = line.get_view(0, 3) else { continue }
+        if !is_element(id) { continue }
+        let val = text.trim(line[3..])
+        if !val.is_empty() && !val.eq_ignore_ascii_case("NONE") && element(data, id).is_none() {
+            data.push(Element { id: id.to_owned(), value: val.to_owned() })
+        }
+    }
+    let number = element(data, "DAQ")?
+    let first = ""
+    let middle = ""
+    let last = ""
+    let given = element(data, "DAC")
+    if given.is_none() { given = element(data, "DCT") }
+    let family = element(data, "DCS")
+    if given is .Some(f) && family is .Some(l) {
+        first = f.to_owned()
+        middle = (element(data, "DAD") ?? "").to_owned()
+        last = l.to_owned()
+    } else {
+        // Version 1: "DAA" is LAST,FIRST,MIDDLE.
+        let full = (element(data, "DAA") ?? "").to_owned()
+        let parts = full.split_views(",")
+        last = text.trim(parts[0]).to_owned()
+        if parts.len() > 1 { first = text.trim(parts[1]).to_owned() }
+        for i in 2..parts.len() {
+            if i > 2 { middle.push(" ") }
+            middle.push(text.trim(parts[i]))
+        }
+    }
+    let name = ""
+    text.push_part(mut name, title_case(first.replace(",", " ")), " ")
+    text.push_part(mut name, title_case(middle.replace(",", " ")), " ")
+    text.push_part(mut name, title_case(last.replace(",", " ")), " ")
+    let issued_by = ""
+    text.push_part(mut issued_by, element(data, "DAJ") ?? "", ", ")
+    text.push_part(mut issued_by, element(data, "DCG") ?? "", ", ")
+    let fields: Vec<item.Field> = []
+    item.insert(mut fields, "document", "Driver's licence")
+    put(mut fields, "name", name)
+    put(mut fields, "number", number)
+    put(mut fields, "issuer", issued_by)
+    put(mut fields, "birth", aamva_date(element(data, "DBB") ?? "") ?? "")
+    put(mut fields, "issued", aamva_date(element(data, "DBD") ?? "") ?? "")
+    put(mut fields, "expires", aamva_date(element(data, "DBA") ?? "") ?? "")
+    .Some(untitled(fields))
+}
+
+/// An ID with these fields and no title yet.
+fn untitled(move fields: Vec<item.Field>) -> item.Item {
+    item.Item { kind: item.IDENTITY, title: "", fields }
+}
+
+/// The ID fields printed on a card (its text reader's lines, top to bottom,
+/// [front] and [back]): a Medicare card's number, reference number, name and
+/// "Valid to"; else a driver's licence's number and dates after their labels
+/// ("Licence No", "Expiry", "Issued"), its state or territory and name; else
+/// any other card's labelled number, expiry and name. The name is read from
+/// the front only. `.None` when no number or expiry is found.
+pub fn from_printed_text(front: [str], back: [str]) -> Option<item.Item> {
+    .Some(named(from_printed_text_fields(front, back)?))
+}
+
+/// The lines in capitals, their spaces evened out, the empty ones gone.
+fn clean(lines: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for l in lines {
+        let even = std.text.with_capacity(l.len())
+        let at: u64 = 0
+        while text.next_word(l, mut at) is .Some(w) { text.push_part(mut even, w, " ") }
+        if !even.is_empty() { out.push(text.upper(even)) }
+    }
+    out
+}
+
+fn from_printed_text_fields(front: [str], back: [str]) -> Option<item.Item> {
+    let front_lines = clean(front)
+    let all = front_lines.clone()
+    for l in move clean(back) { all.push(l) }
+    for l in all {
+        if l.contains("MEDICARE") { return medicare(front_lines, all) }
+    }
+    for l in all {
+        if l.contains("LICENCE") || l.contains("LICENSE") { return licence(front_lines, all) }
+    }
+    other_card(front_lines, all)
+}
+
+/// Every date in [lines], sorted.
+fn sorted_dates(lines: [str]) -> Vec<str> {
+    let dates: Vec<str> = []
+    for l in lines { all_dates(l, mut dates) }
+    dates.sort()
+    dates
+}
+
+/// A driver's licence's printed text ([upper]: both sides, capitals).
+fn licence(front: [str], upper: [str]) -> Option<item.Item> {
+    let number = labelled(
+        upper,
+        ["LICENCE NO", "LICENSE NO", "LICENCE NUMBER", "LICENSE NUMBER", "LIC NO", "LICENCE #", "DL NO"],
+        licence_number,
+    )
+    let expires = labelled(upper, ["EXPIRY", "EXPIRES", "EXP DATE", "EXP"], printed_date)
+    if expires.is_none() {
+        // No label read: the latest date printed, if it is too late to be a
+        // licence holder's birth date (the birth date is the earliest).
+        let dates = sorted_dates(upper)
+        let n = dates.len()
+        if n > 1 || (n == 1 && std.bytes.cmp(dates[0], "2015") != .Less) { expires = .Some(dates[n - 1].clone()) }
+    }
+    if number.is_none() && expires.is_none() { return .None }
+    let issued = labelled(upper, ["DATE OF ISSUE", "ISSUE DATE", "ISSUED"], printed_date)
+    // The birth date: the earliest date printed, when there are others (an
+    // expiry, an issue date) to tell it from; it is not the expiry found.
+    let dates = sorted_dates(upper)
+    let born = ""
+    // (Two different ones: Rust drops the repeats and counts.)
+    if dates.len() > 0 && dates[0] != dates[dates.len() - 1] && expires != .Some(dates[0].clone()) {
+        born = dates[0].clone()
+    }
+    let fields: Vec<item.Field> = []
+    item.insert(mut fields, "document", "Driver's licence")
+    put(mut fields, "name", printed_name(front))
+    put(mut fields, "birth", born)
+    put(mut fields, "number", number ?? "")
+    put(mut fields, "issuer", printed_issuer(upper))
+    put(mut fields, "issued", issued ?? "")
+    put(mut fields, "expires", expires ?? "")
+    .Some(untitled(fields))
+}
+
+/// A Medicare card: its 10-digit number (4, 5, 1) with the holder's
+/// reference number ("1234 56789 0, IRN 1"), the name after that reference
+/// number, and "Valid to" (a month: its last day).
+fn medicare(front: [str], all: [str]) -> Option<item.Item> {
+    let number = ""
+    for l in all {
+        let d = text.digits_of(l)
+        if only_number(l) && d.len() == 10 {
+            number = "${d[0..4]} ${d[4..9]} ${d[9..10]}"
+            break
+        }
+    }
+    // "1 SAM PLE": the reference number (a text reader may give "I" or "l" for 1) and the name.
+    let irn = ""
+    let holder = ""
+    for l in front {
+        let at = l.find(" ") ?? continue
+        let r = l[..at]
+        let name = l[at + 1..]
+        if r == "I" || r == "L" || r == "|" {
+            r = "1"
+        } else if r.len() != 1 || !text.all_digits(r) {
+            continue
+        }
+        if holder_name(name) {
+            irn = r.clone()
+            holder = name.clone()
+            break
+        }
+    }
+    let expires = labelled(all, ["VALID TO", "VALID THRU", "EXPIRES"], month_end)
+    if number.is_empty() && expires.is_none() { return .None }
+    if !number.is_empty() && !irn.is_empty() { number = "$number, IRN $irn" }
+    let fields: Vec<item.Field> = []
+    item.insert(mut fields, "document", "Medicare card")
+    put(mut fields, "number", number)
+    put(mut fields, "name", name_case(holder))
+    put(mut fields, "issuer", "AUS")
+    put(mut fields, "expires", expires ?? "")
+    .Some(untitled(fields))
+}
+
+/// Digits and spaces only.
+fn only_number(l: [u8]) -> bool {
+    for b in l {
+        if !text.is_digit(b) && b != 32 { return false }
+    }
+    true
+}
+
+/// Capitals, spaces, `-` and `'` only.
+fn only_name(l: [u8]) -> bool {
+    for b in l {
+        if !text.is_upper(b) && b != 32 && b != 45 && b != 39 { return false }
+    }
+    true
+}
+
+/// A Medicare card's name: some word of two letters or more.
+fn holder_name(name: str) -> bool {
+    only_name(name) && any_word(name, 2)
+}
+
+/// Whether some word of [s] has [len] bytes or more.
+fn any_word(s: str, len: u64) -> bool {
+    let at: u64 = 0
+    while text.next_word(s, mut at) is .Some(w) {
+        if w.len() >= len { return true }
+    }
+    false
+}
+
+/// Any other card (a concession or health card, a membership card): a
+/// labelled number, else the first long run of digits; a labelled expiry
+/// (a date or a month); the name from the front.
+fn other_card(front: [str], all: [str]) -> Option<item.Item> {
+    let number = labelled(all, ["CARD NUMBER", "CARD NO", "CRN", "NUMBER", "NO"], card_number)
+    if number.is_none() {
+        for l in front {
+            number = card_number(l)
+            if number.is_some() { break }
+        }
+    }
+    // A payment card's number (Card is its own kind): not an ID.
+    if number is .Some(n) && is_payment_number(n) { return .None }
+    let expires = labelled(
+        all,
+        ["VALID TO", "VALID THRU", "VALID UNTIL", "EXPIRY", "EXPIRES", "EXP"],
+        date_or_month,
+    )
+    if number.is_none() && expires.is_none() { return .None }
+    let fields: Vec<item.Field> = []
+    item.insert(mut fields, "document", "ID card")
+    put(mut fields, "name", printed_name(front))
+    put(mut fields, "number", number ?? "")
+    put(mut fields, "issuer", printed_issuer(all))
+    put(mut fields, "expires", expires ?? "")
+    .Some(untitled(fields))
+}
+
+fn date_or_month(s: str) -> Option<str> {
+    let d = printed_date(s)
+    if d.is_some() { d } else { month_end(s) }
+}
+
+/// 13 to 19 digits that pass the Luhn check, as a payment card's number.
+fn is_payment_number(n: [u8]) -> bool {
+    let d: Vec<u32> = []
+    let letter = false
+    for b in n {
+        if text.is_digit(b) { d.push((b - 48).to_u32()) }
+        if text.is_alpha(b) { letter = true }
+    }
+    if d.len() < 13 || d.len() > 19 || letter { return false }
+    let sum: u32 = 0
+    for i in 0..d.len() {
+        let x = d[d.len() - 1 - i]
+        sum = sum + (if i % 2 == 0 { x } else if x * 2 > 9 { x * 2 - 9 } else { x * 2 })
+    }
+    sum % 10 == 0
+}
+
+/// A card number at the start of [s]: digits (in groups, maybe a letter at
+/// the end, as "123 456 789A"), 6 to 20 of them, and not a date.
+fn card_number(s: str) -> Option<str> {
+    if printed_date(s).is_some() || month_end(s).is_some() { return .None }
+    let out = ""
+    let at: u64 = 0
+    while text.next_word(s, mut at) is .Some(w) {
+        let end = w.len() - 1
+        let ok = text.all_digits(w) || (end > 0 && text.is_upper(w.byte(end)) && text.all_digits(w[..end]))
+        if !ok { break }
+        text.push_part(mut out, w, " ")
+    }
+    let digits = text.digits_of(out).len()
+    if digits >= 6 && digits <= 20 { .Some(out) } else { .None }
+}
+
+/// A month at the start of [s] (`MM/YYYY` or `MM/YY`, as a card's "Valid
+/// to"), as its last day, YYYY-MM-DD.
+fn month_end(s: str) -> Option<str> {
+    let start: u64 = 0
+    let w = text.next_word(s, mut start)?
+    let at = w.find_byte_from(0, { b => b == 47 || b == 45 })?
+    let m = text.parse_u32(w[..at])?
+    let year = w[at + 1..]
+    let y: u32 = match year.len() {
+        2 => 2000 + text.parse_u32(year)?,
+        4 => text.parse_u32(year)?,
+        _ => return .None,
+    }
+    if m < 1 || m > 12 || y < 1900 || y >= 2200 { return .None }
+    let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
+    let last: u32 = match m {
+        2 => if leap { 29 } else { 28 },
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    }
+    .Some(iso(y, m, last))
+}
+
+const ZERO: std.text.Char = 48
+
+/// `YYYY-MM-DD`.
+fn iso(y: u32, m: u32, d: u32) -> str {
+    let out = ""
+    out.push_u64_pad_start(y.to_u64(), 4, ZERO)
+    out.push("-")
+    out.push_u64_pad_start(m.to_u64(), 2, ZERO)
+    out.push("-")
+    out.push_u64_pad_start(d.to_u64(), 2, ZERO)
+    out
+}
+
+/// A date with a year from 1900 to 2199, a month and a day that can be.
+fn ymd(y: u32, m: u32, d: u32) -> Option<str> {
+    if y >= 1900 && y < 2200 && m >= 1 && m <= 12 && d >= 1 && d <= 31 { .Some(iso(y, m, d)) } else { .None }
+}
+
+/// The first value [read] finds after one of [labels]: on the label's line
+/// after it, else on the next line.
+fn labelled(lines: [str], labels: [str], read: str -> Option<str>) -> Option<str> {
+    for label in labels {
+        for i in 0..lines.len() {
+            let line: view str = lines[i]
+            let at = find_label(line, label) ?? continue
+            while at < line.len() && !std.text.is_ascii_alnum(line.byte(at)) { at = at + 1 }
+            if read(line[at..].clone()) is .Some(v) { return .Some(v.clone()) }
+            // The value under the label: the next line, or the one after when
+            // another label sits between (two labels side by side, read as two lines).
+            for next in lines[i + 1..std.num.min(i + 3, lines.len())] {
+                if read(next) is .Some(v) { return .Some(v.clone()) }
+            }
+        }
+    }
+    .None
+}
+
+/// A character of a line and where it ends there.
+@derive(Copy) struct Letter { c: u32, end: u64 }
+
+/// Where [label] ends in [line]: as whole words, else (a label of six or
+/// more letters) with its spaces lost or one letter misread, as a text
+/// reader gives "LICENCENO" or "LICENDE NO" for "LICENCE NO".
+fn find_label(line: str, label: str) -> Option<u64> {
+    if find_word(line, label) is .Some(at) { return .Some(at + label.len()) }
+    let want = letters(label)
+    if want.len() < 6 { return .None }
+    // The line's letters and digits, with where each ends in the line.
+    let have = letters(line)
+    if have.len() < want.len() { return .None }
+    for start in 0..=have.len() - want.len() {
+        let misses: u64 = 0
+        for k in 0..want.len() {
+            if have[start + k].c != want[k].c { misses = misses + 1 }
+        }
+        let starts_word = start == 0 || !std.text.is_alphabetic(std.text.Char(have[start - 1].c))
+        if misses <= 1 && starts_word && have[start].c == want[0].c { return .Some(have[start + want.len() - 1].end) }
+    }
+    .None
+}
+
+/// The characters of [s] that are not whitespace.
+fn letters(s: str) -> Vec<Letter> {
+    let out: Vec<Letter> = Vec.with_capacity(s.len())
+    let at: u64 = 0
+    while at < s.len() {
+        let d = std.text.decode_char(s, at)
+        at = at + d.len
+        if !text.is_space(d.c) { out.push(Letter { c: d.c, end: at }) }
+    }
+    out
+}
+
+/// Where [word] starts in [line] as a whole word (not inside another).
+fn find_word(line: str, word: str) -> Option<u64> {
+    let from: u64 = 0
+    while std.text.find_sub_in(line, from, line.len(), word) is .Some(i) {
+        let end = i + word.len()
+        let before = i == 0 || !text.is_alpha(line.byte(i - 1))
+        let after = end == line.len() || !text.is_alpha(line.byte(end))
+        if before && after { return .Some(i) }
+        from = end
+    }
+    .None
+}
+
+/// A licence number in [s]: its first word of 4–15 letters and digits with at least 4 digits.
+fn licence_number(s: str) -> Option<str> {
+    if printed_date(s).is_some() { return .None }
+    // The first word that looks like one: a name's initials ("AJ") may come first on the line.
+    let at: u64 = 0
+    while text.next_word(s, mut at) is .Some(w) {
+        let token = ""
+        let bytes: [u8] = w
+        for b in bytes {
+            if b < 128 && std.text.is_ascii_alnum(b) { token.push_byte(b) }
+        }
+        if token.len() >= 4 && token.len() <= 15 && text.digits_of(token).len() >= 4 { return .Some(token) }
+    }
+    .None
+}
+
+const MONTHS: [str; 12] = [
+    "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
+]
+
+/// The first date in [s] (`DD MMM YYYY`, `DD-MM-YYYY`, `DD/MM/YYYY`,
+/// `DD.MM.YYYY` or `YYYY-MM-DD`), as YYYY-MM-DD.
+fn printed_date(s: str) -> Option<str> {
+    let dates: Vec<str> = []
+    all_dates(s, mut dates)
+    if dates.is_empty() { .None } else { .Some(dates[0].clone()) }
+}
+
+/// A word's digits, ignoring what is stuck to them ("2031(A)" is 2031).
+fn num(w: [u8]) -> Option<u32> {
+    let from: u64 = 0
+    while from < w.len() && !text.is_digit(w[from]) { from = from + 1 }
+    let to = from
+    while to < w.len() && text.is_digit(w[to]) { to = to + 1 }
+    if to - from > 4 { return .None }
+    text.parse_u32(w[from..to])
+}
+
+/// A year a mark has turned into 26xx: the card's own century.
+fn year(y: u32) -> u32 {
+    if y >= 2100 && y < 3000 { 2000 + y % 100 } else { y }
+}
+
+fn month(w: str) -> Option<u32> {
+    let u = text.upper(w)
+    let n = num(u)
+    if n.is_some() { return n }
+    for i in 0..MONTHS.len() {
+        if u.starts_with(MONTHS[i]) { return .Some(i.to_u32() + 1) }
+    }
+    .None
+}
+
+/// The dates in [s], added to [out].
+fn all_dates(s: str, mut out: Vec<str>) {
+    let words: Vec<view str> = []
+    let at: u64 = 0
+    while text.next_word(s, mut at) is .Some(w) {
+        let from: u64 = 0
+        while from <= w.len() {
+            let end = w.find_byte_from(from, { b => b == 45 || b == 47 || b == 46 || b == 44 }) ?? w.len()
+            if end > from { let part: view str = w[from..end]; words.push(move part) }
+            from = end + 1
+        }
+    }
+    let i: u64 = 0
+    while i + 2 < words.len() {
+        let found = date_of(words[i], words[i + 1], words[i + 2])
+        if found is .Some(d) {
+            out.push(d.clone())
+            i = i + 3
+        } else {
+            i = i + 1
+        }
+    }
+}
+
+/// The date three words make: year first, or year last.
+fn date_of(a: str, b: str, c: str) -> Option<str> {
+    let last = num(c)?
+    if a.len() == 4 { return ymd(year(num(a)?), month(b)?, last) }
+    if last < 1000 { return .None }
+    ymd(year(last), month(b)?, num(a)?)
+}
+
+/// A state's or territory's name and code.
+struct State { name: str, code: str }
+
+const STATES: [State; 8] = [
+    State { name: "NEW SOUTH WALES", code: "NSW" },
+    State { name: "VICTORIA", code: "VIC" },
+    State { name: "QUEENSLAND", code: "QLD" },
+    State { name: "WESTERN AUSTRALIA", code: "WA" },
+    State { name: "SOUTH AUSTRALIA", code: "SA" },
+    State { name: "TASMANIA", code: "TAS" },
+    State { name: "AUSTRALIAN CAPITAL TERRITORY", code: "ACT" },
+    State { name: "NORTHERN TERRITORY", code: "NT" },
+]
+
+/// The state or territory (Australia), as `NSW, AUS`.
+fn printed_issuer(lines: [str]) -> str {
+    let txt = text.join(lines)
+    for i in 0..STATES.len() {
+        if txt.contains(STATES[i].name) { return "${STATES[i].code}, AUS" }
+    }
+    // The name misread: the state in the address ("VIC 3116") or the roads authority.
+    let words = text.words(txt)
+    for i in 0..STATES.len() {
+        let code: view str = STATES[i].code
+        let found = code == "VIC" && txt.contains("VICROADS")
+        for k in 1..words.len() {
+            if words[k - 1] == code && words[k].len() == 4 && text.all_digits(words[k]) { found = true }
+        }
+        if found { return "$code, AUS" }
+    }
+    if txt.contains("AUSTRALIA") { "AUS" } else { "" }
+}
+
+/// Street words: an address line is not the name.
+const STREET: [str; 18] = [
+    "RD", "ROAD", "ST", "STREET", "AVE", "AVENUE", "DR", "DRIVE", "CT", "COURT", "PL", "PLACE",
+    "CRES", "HWY", "LANE", "LN", "WAY", "PDE",
+]
+
+/// What a heading's or a label's words start with.
+const NOT_NAME: [str; 33] = [
+    "PASSPORT", "PASSEPORT", "LICENCE", "LICENSE", "DRIVER", "AUSTRALIA", "WALES", "VICTORIA",
+    "QUEENSLAND", "TASMANIA", "TERRITORY", "CLASS", "EXPIRY", "BIRTH", "DATE", "ISSUE", "ADDRESS",
+    "CONDITIONS", "CARD", "NUMBER", "SIGNATURE", "GOVERNMENT", "TRANSPORT", "ROADS", "PROVISIONAL",
+    "LEARNER", "ENDORSEMENT", "SURNAME", "GIVEN", "MOTOR", "VEHICLE", "REGISTRY", "NORTHERN",
+]
+
+const NOT_WORDS: [str; 5] = ["NO", "DL", "OF", "THE", "AND"]
+
+fn one_of(words: [str], w: str) -> bool {
+    for x in words {
+        if x == w { return true }
+    }
+    false
+}
+
+fn is_name(l: str) -> bool {
+    let words = text.words(l)
+    if words.len() < 1 || words.len() > 4 || !only_name(l) { return false }
+    let letters: u64 = 0
+    let bytes: [u8] = l
+    for b in bytes {
+        if text.is_alpha(b) { letters = letters + 1 }
+    }
+    if letters < 2 { return false }
+    for n in NOT_NAME {
+        for w in words {
+            if w.starts_with(n) { return false }
+        }
+    }
+    for w in words {
+        if one_of(MONTHS, w) || one_of(NOT_WORDS, w) || one_of(STREET, w) { return false }
+    }
+    true
+}
+
+/// The name: the first line or two of only capital letters (one to four
+/// words each) that is not a heading or a label.
+fn printed_name(lines: [str]) -> str {
+    // The first name line, joined with the next when that is one too; lone
+    // codes ("LR MR": licence classes) are not a name, so some word has
+    // three letters or more.
+    for i in 0..lines.len() {
+        if !is_name(lines[i]) { continue }
+        let found = lines[i].clone()
+        if i + 1 < lines.len() && is_name(lines[i + 1]) {
+            let next: view str = lines[i + 1]
+            if text.words(found).len() + text.words(next).len() <= 4 { found = "$found $next" }
+        }
+        if any_word(found, 3) { return name_case(found) }
+    }
+    ""
+}
+
+/// A name in capitals as written: each word capitalised, initials ("AJ") kept in capitals.
+fn name_case(name: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while text.next_word(name, mut at) is .Some(w) {
+        let initials = w.len() <= 3
+        let bytes: [u8] = w
+        for b in bytes {
+            // A, E, I, O, U, Y.
+            if b == 65 || b == 69 || b == 73 || b == 79 || b == 85 || b == 89 { initials = false }
+        }
+        if initials { text.push_part(mut out, w, " ") } else { text.push_part(mut out, title_case(w), " ") }
+    }
+    out
+}
+
+/// [item] with its title: the holder's first name, the kind of document and
+/// the issuer (a state's code when it has one: "NT", not "NT, AUS"), from
+/// what was found.
+fn named(move it: item.Item) -> item.Item {
+    it.title = it.id_name()
+    it
+}
+
+fn is_element(id: [u8]) -> bool {
+    id.len() == 3 && id[0] == 68 && text.is_upper(id[1]) && text.is_upper(id[2])
+}
+
+/// An AAMVA date: `MMDDCCYY` (US) or `CCYYMMDD` (Canada), as YYYY-MM-DD.
+fn aamva_date(s: str) -> Option<str> {
+    let d = text.digits_of(s)
+    if d.len() != 8 { return .None }
+    let us = ymd(text.parse_u32(d[4..8])?, text.parse_u32(d[0..2])?, text.parse_u32(d[2..4])?)
+    if us.is_some() { return us }
+    ymd(text.parse_u32(d[0..4])?, text.parse_u32(d[4..6])?, text.parse_u32(d[6..8])?)
+}
+
+fn put(mut fields: Vec<item.Field>, key: str, val: str) {
+    let v = text.trim(val)
+    if !v.is_empty() { item.insert(mut fields, key, v.to_owned()) }
+}
+
+/// A text reader's line as a zone line: capitals, digits and `<`, with the
+/// usual misreadings of `<` mended and spaces dropped.
+fn clean_line(line: str) -> str {
+    let out = std.text.with_capacity(line.len())
+    for c: u32 in line.chars() {
+        // « ‹ 〈 ( [ {
+        if c == 0xAB || c == 0x2039 || c == 0x3008 || c == 40 || c == 91 || c == 123 {
+            out.push("<")
+        } else if c < 128 {
+            let b = std.text.ascii_upper(c.to_u8())
+            if text.is_upper(b) || text.is_digit(b) || b == 60 { out.push_byte(b) }
+        }
+    }
+    out
+}
+
+/// `line` made exactly `len` long: cut, or filled with `<` (a reader often
+/// drops the fillers at the end).
+fn fit(line: str, len: u64) -> Option<str> {
+    if line.len() + 3 < len || line.len() > len + 2 { return .None }
+    let s = line[..std.num.min(line.len(), len)].clone()
+    while s.len() < len { s.push("<") }
+    .Some(s)
+}
+
+fn value(c: u8) -> Option<u64> {
+    if text.is_digit(c) { return .Some((c - 48).to_u64()) }
+    if text.is_upper(c) { return .Some((c - 65).to_u64() + 10) }
+    if c == 60 { .Some(0) } else { .None }
+}
+
+/// ICAO 9303 check digit: weights 7, 3, 1.
+fn check(field: [u8], digit: u8) -> bool {
+    if digit != 60 && !text.is_digit(digit) { return false }
+    let want = value(digit) ?? 0
+    let sum: u64 = 0
+    for i in 0..field.len() {
+        let v = value(field[i]) ?? return false
+        sum = sum + v * (match i % 3 { 0 => 7, 1 => 3, _ => 1 })
+    }
+    sum % 10 == want
+}
+
+/// A letter a reader confuses with a digit, mended.
+fn digit_of(c: u8) -> u8 {
+    match c {
+        79 | 68 | 81 => 48, // O D Q: 0
+        73 | 76 => 49, // I L: 1
+        90 => 50, // Z: 2
+        83 => 53, // S: 5
+        71 => 54, // G: 6
+        66 => 56, // B: 8
+        _ => c,
+    }
+}
+
+/// A numeric field as read: letters a reader confuses with digits mended.
+/// (A zone line is ASCII: `& 127` only shows the compiler that.)
+fn digits(s: [u8]) -> str {
+    let out = ""
+    for b in s { out.push_byte(digit_of(b) & 127) }
+    out
+}
+
+fn trim_fillers(s: view str) -> view str {
+    let end = s.len()
+    while end > 0 && s.byte(end - 1) == 60 { end = end - 1 }
+    s[..end]
+}
+
+/// A document number and its check digit; the number as printed (fillers
+/// dropped). A number is letters and digits, so only the check digit is
+/// mended.
+fn number(field: str, check_digit: u8) -> Option<str> {
+    let digit = digit_of(check_digit)
+    if check(field, digit) { return .Some(trim_fillers(field).to_owned()) }
+    // A reader that took a 0 for an O (or back) in the number itself.
+    let swapped = ""
+    let bytes: [u8] = field
+    for b in bytes {
+        swapped.push_byte((if b == 79 { 48 } else if b == 48 { 79 } else { b }) & 127)
+    }
+    if swapped != field && check(swapped, digit) { .Some(trim_fillers(swapped).to_owned()) } else { .None }
+}
+
+/// An expiry `YYMMDD` and its check digit, as YYYY-MM-DD (this century).
+fn expiry(read: str, check_digit: u8) -> Option<str> {
+    let field = digits(read)
+    if !check(field, digit_of(check_digit)) { return .None }
+    let y = text.parse_u32(field[0..2])?
+    let m = text.parse_u32(field[2..4])?
+    let d = text.parse_u32(field[4..6])?
+    ymd(2000 + y, m, d)
+}
+
+/// A birth date field (`YYMMDD` and its check digit), as YYYY-MM-DD: a year
+/// that would be in the future is last century's. Empty when it doesn't check.
+fn birth(read: str, check_digit: u8) -> str needs { std.sys.Clock } {
+    let field = digits(read)
+    if !check(field, digit_of(check_digit)) { return "" }
+    let y = text.parse_u32(field[0..2]) ?? return ""
+    let m = text.parse_u32(field[2..4]) ?? return ""
+    let d = text.parse_u32(field[4..6]) ?? return ""
+    ymd(if 2000 + y > this_year() { 1900 + y } else { 2000 + y }, m, d) ?? ""
+}
+
+/// The current year, from the clock (for a two-digit birth year's century).
+fn this_year() -> u32 needs { std.sys.Clock } {
+    let secs = std.num.max(std.sys.Clock.wall().ns, 0).to_u64() / 1000000000
+    1970 + (secs / 31556952).to_u32()
+}
+
+/// The name field: `SURNAME<<GIVEN<NAMES`, as "Given Names Surname".
+fn mrz_name(whole: str) -> str {
+    let field = trim_fillers(whole)
+    let at = std.text.find_sub_in(field, 0, field.len(), "<<") ?? field.len()
+    let given = if at < field.len() { mrz_words(field[at + 2..]) } else { "" }
+    text.push_part(mut given, mrz_words(field[..at]), " ")
+    given
+}
+
+/// The words between fillers, as names.
+fn mrz_words(s: str) -> str {
+    let out = ""
+    for w in s.split_views("<") { text.push_part(mut out, name_case(w), " ") }
+    out
+}
+
+fn title_case(word: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while text.next_word(word, mut at) is .Some(w) {
+        let lower = text.lower(w)
+        let c = std.text.decode_char(lower, 0)
+        if !out.is_empty() { out.push(" ") }
+        text.push_upper(mut out, c.c)
+        out.push(lower[c.len..])
+    }
+    out
+}
+
+fn document(code: str) -> str {
+    match code.byte(0) {
+        80 => "Passport",
+        86 => "Visa",
+        _ => "ID card",
+    }
+}
+
+/// The issuing state: the code as printed (`GBR`, `USA`; Germany's `D`).
+fn issuer(code: str) -> str {
+    let c = trim_fillers(code)
+    if c == "D" { "DEU" } else { c.to_owned() }
+}
+
+/// What a zone gives: its fields as they go into the item.
+struct Zone { doc: str, issuing: str, name: str, born: str, number: str, expires: str }
+
+fn identity(z: Zone) -> item.Item {
+    let fields: Vec<item.Field> = []
+    item.insert(mut fields, "document", document(z.doc))
+    put(mut fields, "name", z.name)
+    put(mut fields, "birth", z.born)
+    put(mut fields, "number", z.number)
+    put(mut fields, "issuer", issuer(z.issuing))
+    put(mut fields, "expires", z.expires)
+    untitled(fields)
+}
+
+/// P, I, A, C or V.
+fn is_doc_code(line: str) -> bool {
+    line.byte(0) is 80 | 73 | 65 | 67 | 86
+}
+
+/// Passport: 2 × 44.
+fn td3(line1: str, line2: str) -> Option<item.Item> needs { std.sys.Clock } {
+    let l1 = fit(line1, 44)?
+    let l2 = fit(line2, 44)?
+    if !is_doc_code(l1) || !l1.contains("<<") { return .None }
+    .Some(identity(Zone {
+        number: number(l2[0..9], l2.byte(9))?,
+        expires: expiry(l2[21..27], l2.byte(27))?,
+        doc: l1[0..2].clone(),
+        issuing: l1[2..5].clone(),
+        name: mrz_name(l1[5..44]),
+        born: birth(l2[13..19], l2.byte(19)),
+    }))
+}
+
+/// 2 × 36 (older ID cards, visas).
+fn td2(line1: str, line2: str) -> Option<item.Item> needs { std.sys.Clock } {
+    let l1 = fit(line1, 36)?
+    let l2 = fit(line2, 36)?
+    if !is_doc_code(l1) || !l1.contains("<<") { return .None }
+    .Some(identity(Zone {
+        number: number(l2[0..9], l2.byte(9))?,
+        expires: expiry(l2[21..27], l2.byte(27))?,
+        doc: l1[0..2].clone(),
+        issuing: l1[2..5].clone(),
+        name: mrz_name(l1[5..36]),
+        born: birth(l2[13..19], l2.byte(19)),
+    }))
+}
+
+/// ID card: 3 × 30.
+fn td1(line1: str, line2: str, line3: str) -> Option<item.Item> needs { std.sys.Clock } {
+    let l1 = fit(line1, 30)?
+    let l2 = fit(line2, 30)?
+    let l3 = fit(line3, 30)?
+    if !is_doc_code(l1) || !l3.contains("<") { return .None }
+    // A number over 9 characters goes on into the optional field, after a
+    // `<` where its check digit would be.
+    let no = if l1.byte(14) == 60 {
+        let end = std.text.find_sub_in(l1, 15, 30, "<") ?? 30
+        if end == 15 { return .None }
+        number("${l1[5..14]}${l1[15..end - 1]}", l1.byte(end - 1))?
+    } else {
+        number(l1[5..14], l1.byte(14))?
+    }
+    .Some(identity(Zone {
+        number: no,
+        expires: expiry(l2[8..14], l2.byte(14))?,
+        doc: l1[0..2].clone(),
+        issuing: l1[2..5].clone(),
+        name: mrz_name(l3),
+        born: birth(l2[0..6], l2.byte(6)),
+    }))
+}

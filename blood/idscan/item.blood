@@ -1,0 +1,56 @@
+// The part of vulti-core's item.rs that reading an ID needs: the ID kind's
+// name, the item, a field's value and the name an ID gets from its fields.
+//
+// `Item.fields` is a BTreeMap in Rust: here a Vec kept in bytewise order of
+// the keys (seven at most). `Item.folder` is not here: a scan leaves it empty.
+namespace idscan.item
+
+pub const IDENTITY: str = "identity"
+
+/// A named text field.
+@derive(Eq, Show) pub struct Field { key: str, value: str }
+
+/// What an item entry carries.
+@derive(Eq, Show) pub struct Item {
+    kind: str
+    /// What the user calls it ("Visa", "Passport", "Home"). May be empty.
+    title: str
+    /// The kind's fields by key, in bytewise order of the keys.
+    fields: Vec<Field>
+}
+
+/// Rust's `BTreeMap::insert`: in key order, a key there already gets the
+/// new value.
+pub fn insert(mut fields: Vec<Field>, key: str, move value: str) {
+    let at: u64 = 0
+    while at < fields.len() {
+        match std.bytes.cmp(fields[at].key, key) {
+            .Less => { at = at + 1 },
+            .Equal => { fields[at].value = move value; return },
+            .Greater => { break },
+        }
+    }
+    fields.insert(at, Field { key: key.clone(), value: move value }) ?? ()
+}
+
+pub fn Item.field(item: Item, key: str) -> view str {
+    for i in 0..item.fields.len() {
+        if item.fields[i].key == key { return item.fields[i].value }
+    }
+    ""
+}
+
+/// An ID's name from its own fields: "<first name> <document> <issuer>"
+/// ("AJ Driver's licence NT"), the issuer up to its first comma; empty
+/// when none of them has a value. What a scan names an ID.
+pub fn Item.id_name(item: Item) -> str {
+    let at: u64 = 0
+    let first = idscan.text.next_word(item.field("name"), mut at) ?? ""
+    let issuer = item.field("issuer")
+    let comma = std.text.find_sub_in(issuer, 0, issuer.len(), ",") ?? issuer.len()
+    let out = ""
+    idscan.text.push_part(mut out, first, " ")
+    idscan.text.push_part(mut out, idscan.text.trim(item.field("document")), " ")
+    idscan.text.push_part(mut out, idscan.text.trim(issuer[..comma]), " ")
+    out
+}

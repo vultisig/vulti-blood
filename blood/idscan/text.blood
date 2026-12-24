@@ -1,0 +1,202 @@
+// Text as Rust's `str` and `char` treat it, where Blood's std differs: its
+// `trim` and `split_whitespace` know ASCII whitespace only, and its `upper`
+// and `lower` map one character to one (Rust: "ß" to "SS", "İ" to "i̇", a
+// "Σ" that ends a word to "ς"). Not part of the port of idscan.rs: Rust gets
+// this from its standard library. Both sides are at Unicode 18.0.0.
+namespace idscan.text
+
+pub fn is_upper(b: u8) -> bool { b >= 65 && b <= 90 }
+pub fn is_digit(b: u8) -> bool { b >= 48 && b <= 57 }
+pub fn is_alpha(b: u8) -> bool { is_upper(b) || (b >= 97 && b <= 122) }
+
+/// Every character of `s` an ASCII digit (so also of no character).
+pub fn all_digits(s: [u8]) -> bool {
+    for b in s {
+        if !is_digit(b) { return false }
+    }
+    true
+}
+
+/// The ASCII digits of `s`.
+pub fn digits_of(s: [u8]) -> str {
+    let out = ""
+    for b in s {
+        if b < 128 && is_digit(b) { out.push_byte(b) }
+    }
+    out
+}
+
+/// `s` appended after `sep`, unless `s` is empty: the parts that are not
+/// empty, joined.
+pub fn push_part(mut out: str, s: str, sep: str) {
+    if s.is_empty() { return }
+    if !out.is_empty() { out.push(sep) }
+    out.push(s)
+}
+
+/// `lines` joined by one space.
+pub fn join(lines: [str]) -> str {
+    let out = ""
+    for i in 0..lines.len() {
+        if i > 0 { out.push(" ") }
+        out.push(lines[i])
+    }
+    out
+}
+
+/// How long the whitespace character at byte `at` is; 0 when there is none
+/// (also inside a character).
+fn space_at(s: str, b: [u8], at: u64) -> u64 {
+    let c = b[at]
+    if c < 128 {
+        return if c == 32 || (c >= 9 && c <= 13) { 1 } else { 0 }
+    }
+    // The first bytes of the whitespace past ASCII.
+    if c != 0xC2 && c != 0xE1 && c != 0xE2 && c != 0xE3 { return 0 }
+    let d = std.text.decode_char(s, at)
+    if std.text.is_whitespace(d.c) { d.len } else { 0 }
+}
+
+/// `char::is_whitespace`.
+pub fn is_space(c: u32) -> bool {
+    std.text.is_whitespace(std.text.Char(c))
+}
+
+/// `split_whitespace`, a word at a time: the next from `at`, which moves past it.
+pub fn next_word(s: view str, mut at: u64) -> Option<view str> {
+    let b: [u8] = s
+    while at < b.len() {
+        let n = space_at(s, b, at)
+        if n == 0 { break }
+        at = at + n
+    }
+    if at >= b.len() { return .None }
+    let from = at
+    while at < b.len() && space_at(s, b, at) == 0 { at = at + 1 }
+    .Some(s[from..at])
+}
+
+/// `split_whitespace`, all of it.
+pub fn words(s: view str) -> Vec<view str> {
+    let out: Vec<view str> = []
+    let at: u64 = 0
+    while next_word(s, mut at) is .Some(w) { out.push(move w) }
+    out
+}
+
+pub fn trim(s: view str) -> view str {
+    let b: [u8] = s
+    let from: u64 = 0
+    while from < b.len() {
+        let n = space_at(s, b, from)
+        if n == 0 { break }
+        from = from + n
+    }
+    let to = b.len()
+    while to > from {
+        let at = std.text.char_start_before(s, to)
+        if space_at(s, b, at) == 0 { break }
+        to = at
+    }
+    s[from..to]
+}
+
+/// `str::parse::<u32>`.
+pub fn parse_u32(s: [u8]) -> Option<u32> {
+    let i: u64 = if s.len() > 0 && s[0] == 43 { 1 } else { 0 }
+    if i == s.len() { return .None }
+    let n: u64 = 0
+    while i < s.len() {
+        if !is_digit(s[i]) { return .None }
+        n = n * 10 + (s[i] - 48).to_u64()
+        if n > 4294967295 { return .None }
+        i = i + 1
+    }
+    .Some(n.to_u32())
+}
+
+/// `str::to_uppercase`.
+pub fn upper(s: str) -> str {
+    let out = std.text.with_capacity(s.len())
+    if s.is_ascii() {
+        out.push(std.text.ascii_upper_str(s))
+        return out
+    }
+    for c: u32 in s.chars() { push_upper(mut out, c) }
+    out
+}
+
+/// `char::to_uppercase`, appended.
+pub fn push_upper(mut out: str, c: u32) {
+    let (a, b, d) = upper_special(c)
+    if a == 0 {
+        out.push_scalar(std.text.upper_char(std.text.Char(c)))
+        return
+    }
+    out.push_scalar(a)
+    out.push_scalar(b)
+    if d != 0 { out.push_scalar(d) }
+}
+
+/// `str::to_lowercase`.
+pub fn lower(s: str) -> str {
+    let out = std.text.with_capacity(s.len())
+    if s.is_ascii() {
+        out.push(std.text.ascii_lower_str(s))
+        return out
+    }
+    let at: u64 = 0
+    for c: u32 in s.chars() {
+        let d = std.text.decode_char(s, at)
+        if c == 0x3A3 {
+            out.push_scalar(if ends_word(s, at) { 0x3C2 } else { 0x3C3 })
+        } else if c == 0x130 {
+            out.push_scalar(0x69)
+            out.push_scalar(0x307)
+        } else {
+            out.push_scalar(std.text.lower_char(d.c))
+        }
+        at = at + d.len
+    }
+    out
+}
+
+/// Whether the "Σ" at `at` ends a word: a cased character before it and none
+/// after it, case-ignorable ones skipped.
+fn ends_word(s: str, at: u64) -> bool {
+    let before = false
+    let i = at
+    while i > 0 {
+        i = std.text.char_start_before(s, i)
+        let c: u32 = std.text.decode_char(s, i).c
+        if within(IGNORABLE, c) { continue }
+        before = within(CASED, c)
+        break
+    }
+    if !before { return false }
+    i = at + 2
+    while i < s.len() {
+        let d = std.text.decode_char(s, i)
+        i = i + d.len
+        if within(IGNORABLE, d.c) { continue }
+        return !within(CASED, d.c)
+    }
+    true
+}
+
+/// Whether `c` is in one of the sorted ranges (first and last, in turn).
+fn within(ranges: [u32], c: u32) -> bool {
+    let lo: u64 = 0
+    let hi = ranges.len() / 2
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        if ranges[mid * 2 + 1] < c {
+            lo = mid + 1
+        } else if ranges[mid * 2] > c {
+            hi = mid
+        } else {
+            return true
+        }
+    }
+    false
+}

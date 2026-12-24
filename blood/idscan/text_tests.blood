@@ -1,0 +1,30 @@
+// Where Rust's text and Blood's std part ways (text.blood).
+namespace idscan.text
+
+test "whitespace past ascii" {
+    assert trim("\u{A0}\u{3000} a b\u{85}\u{B}") == "a b"
+    assert trim("\u{2003}") == ""
+    let ws = words(" a\u{A0}bé\u{2028}\u{4E2D} ")
+    assert ws.len() == 3
+    assert ws[1] == "bé"
+    assert ws[2] == "\u{4E2D}"
+}
+
+test "full case mappings" {
+    assert upper("straße ŉ ﬃ ΐ ᾳ é") == "STRASSE ʼN FFI \u{399}\u{308}\u{301} \u{391}\u{399} É"
+    assert lower("İÉ") == "i̇é"
+    // A capital sigma at a word's end, after and before what case ignores.
+    assert lower("ΟΔΥΣΣΕΥΣ") == "οδυσσευς"
+    assert lower("ΑΣ'") == "ας'"
+    assert lower("ΑΣ'Α") == "ασ'α"
+    assert lower("Σ") == "σ"
+    assert lower("'Σ") == "'σ"
+}
+
+test "a number as rust parses it" {
+    assert parse_u32("+05") == .Some(5)
+    assert parse_u32("4294967295") == .Some(4294967295)
+    assert parse_u32("4294967296").is_none()
+    assert parse_u32("99999999999999999999999999").is_none()
+    assert parse_u32("").is_none() && parse_u32("+").is_none() && parse_u32("-1").is_none()
+}

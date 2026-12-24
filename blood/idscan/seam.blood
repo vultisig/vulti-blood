@@ -1,0 +1,66 @@
+// The seam (../../seam/idscan.h): the three operations of `idscan` as C
+// functions, framed bytes in the caller's buffers. The glue between the
+// port (idscan.blood) and whatever calls it; the Rust side's twin is
+// harness-idscan/src/lib.rs.
+namespace idscan.seam
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+
+/// idscan.from_mrz_lines, with the machine's clock.
+@export("vb_idscan_mrz")
+pub fn vb_idscan_mrz(lines: [u8], mut out: [u8]) -> i32 {
+    let .Some(ls) = read_lines(lines) else { return NONE }
+    provide { std.sys.Clock.Live } { put(idscan.from_mrz_lines(ls), mut out) }
+}
+
+/// idscan.from_aamva.
+@export("vb_idscan_aamva")
+pub fn vb_idscan_aamva(txt: [u8], mut out: [u8]) -> i32 {
+    let s = try { std.text.from_utf8_slice(txt)? } catch { std.Malformed { .. } => return NONE }
+    put(idscan.from_aamva(s), mut out)
+}
+
+/// idscan.from_printed_text.
+@export("vb_idscan_printed")
+pub fn vb_idscan_printed(front: [u8], back: [u8], mut out: [u8]) -> i32 {
+    let .Some(f) = read_lines(front) else { return NONE }
+    let .Some(b) = read_lines(back) else { return NONE }
+    put(idscan.from_printed_text(f, b), mut out)
+}
+
+/// A count, then that many strings, and nothing after.
+fn read_lines(src: [u8]) -> Option<Vec<str>> {
+    let r = std.bytes.Reader.new(src)
+    let count = r.u32_le()?
+    let out: Vec<str> = []
+    for _ in 0..count {
+        let n = r.u32_le()?
+        let b = r.take(n.to_u64())?
+        out.push(try { std.text.from_utf8_slice(b)? } catch { std.Malformed { .. } => return .None })
+    }
+    if r.remaining() != 0 { return .None }
+    .Some(out)
+}
+
+/// The item, framed, into the caller's buffer: its length, or why not.
+fn put(r: Option<idscan.item.Item>, mut out: [u8]) -> i32 {
+    let .Some(it) = r else { return NONE }
+    let b = std.bytes.Bytes.with_capacity(256)
+    b.push_byte(1)
+    push(mut b, it.kind)
+    push(mut b, it.title)
+    b.push_u32_le(it.fields.len().to_u32())
+    for f in it.fields {
+        push(mut b, f.key)
+        push(mut b, f.value)
+    }
+    // A length the i32 result cannot carry has no buffer large enough.
+    if b.len() > out.len() || b.len() > 2147483647 { return TOO_SMALL }
+    std.slice.copy_bytes(mut out, b.view_of()).to_i32()
+}
+
+fn push(mut b: std.bytes.Bytes, s: str) {
+    b.push_u32_le(s.len().to_u32())
+    b.push_str(s)
+}

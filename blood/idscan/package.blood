@@ -1,0 +1,6 @@
+Package {
+    name: "idscan"
+    version: "0.1.0"
+    // The three functions of ../../seam/idscan.h, and nothing else of C.
+    ffi: Ffi { symbols: ["vb_idscan_mrz", "vb_idscan_aamva", "vb_idscan_printed"] }
+}

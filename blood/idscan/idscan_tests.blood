@@ -1,0 +1,247 @@
+// The tests of idscan.rs, in its order.
+namespace idscan
+
+// ICAO 9303's own specimens.
+const TD3: [str; 2] = [
+    "P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<",
+    "L898902C36UTO7408122F1204159ZE184226B<<<<<10",
+]
+const TD1: [str; 3] = [
+    "I<UTOD231458907<<<<<<<<<<<<<<<",
+    "7408122F1204159UTO<<<<<<<<<<<6",
+    "ERIKSSON<<ANNA<MARIA<<<<<<<<<<",
+]
+
+/// What was found, an item without fields for nothing.
+fn found(move it: Option<item.Item>) -> item.Item {
+    it.unwrap_or(item.Item { kind: "none", title: "", fields: [] })
+}
+
+fn mrz(lines: [str]) -> item.Item needs { std.sys.Clock } { found(from_mrz_lines(lines)) }
+
+fn printed(lines: [str]) -> item.Item { found(from_printed_text(lines, [])) }
+
+test "a passport zone among other text" {
+    provide { std.sys.Clock.Live } {
+        let id = mrz([
+            "PASSPORT",
+            "Surname / Nom",
+            "ERIKSSON",
+            "P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<",
+            "L898902C36UTO7408122F1204159ZE184226B<<<<<10",
+        ])
+        assert id.kind == item.IDENTITY
+        assert id.field("document") == "Passport"
+        assert id.field("name") == "Anna Maria Eriksson"
+        assert id.field("number") == "L898902C3"
+        assert id.field("issuer") == "UTO"
+        assert id.field("expires") == "2012-04-15"
+        assert id.field("birth") == "1974-08-12"
+        assert id.field("issued") == ""
+    }
+}
+
+test "a reader's usual mistakes are mended" {
+    // Spaces, a dropped run of fillers, « for <, lower case, an O for a 0 in the expiry.
+    provide { std.sys.Clock.Live } {
+        let id = mrz([
+            "P<UTOERIKSSON<<ANNA<MARIA«<<<<<<<<<<<<<<<",
+            "l898902c36UTO7408122F12O4159ZE184226B<<<<<1 0",
+        ])
+        assert id.field("number") == "L898902C3"
+        assert id.field("expires") == "2012-04-15"
+    }
+}
+
+test "a wrong check digit gives nothing" {
+    provide { std.sys.Clock.Live } {
+        assert from_mrz_lines([TD3[0], "L898902C46UTO7408122F1204159ZE184226B<<<<<10"]).is_none()
+        assert from_mrz_lines([TD3[0], "L898902C36UTO7408122F1204169ZE184226B<<<<<10"]).is_none()
+        assert from_mrz_lines(["HELLO WORLD", "NOTHING HERE AT ALL TODAY"]).is_none()
+    }
+}
+
+test "an id card zone" {
+    provide { std.sys.Clock.Live } {
+        let id = mrz(TD1)
+        assert id.field("document") == "ID card"
+        assert id.field("name") == "Anna Maria Eriksson"
+        assert id.field("number") == "D23145890"
+        assert id.field("expires") == "2012-04-15"
+        assert id.field("birth") == "1974-08-12"
+    }
+}
+
+test "a td2 zone" {
+    provide { std.sys.Clock.Live } {
+        let id = mrz([
+            "I<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<",
+            "D231458907UTO7408122F1204159<<<<<<<6",
+        ])
+        assert id.field("number") == "D23145890"
+        assert id.field("expires") == "2012-04-15"
+    }
+}
+
+test "a us licence barcode" {
+    let id = found(from_aamva("@\n\u{1e}\rANSI 636014090102DL00410288ZC03290024DLDAQD1234562\nDCSSAMPLE\nDDEN\nDACJOHN\nDDFN\nDADNONE\nDDGN\nDCAC\nDCBNONE\nDCDNONE\nDBD08312019\nDBB08311977\nDBA08312026\nDBC1\nDAU064 in\nDAYBRO\nDAG2570 24TH STREET\nDAIANYTOWN\nDAJCA\nDAK958250000  \nDCF00/00/0000NNNAN/ANFD/YY\nDCGUSA\nDAW180\nDCK0000000000000000000\nDDB08292017\r"))
+    assert id.field("document") == "Driver's licence"
+    assert id.field("name") == "John Sample"
+    assert id.field("number") == "D1234562"
+    assert id.field("issuer") == "CA, USA"
+    assert id.field("issued") == "2019-08-31"
+    assert id.field("expires") == "2026-08-31"
+    assert id.field("birth") == "1977-08-31"
+}
+
+test "a canadian licence and an old one" {
+    let ca = found(from_aamva("@\n\u{1e}\rANSI 636012030002DL00410200DLDAQ12345-67890-12345\nDCSDOE\nDACJANE\nDADQ\nDBA20280115\nDBD20230115\nDAJON\nDCGCAN\r"))
+    assert ca.field("name") == "Jane Q Doe"
+    assert ca.field("expires") == "2028-01-15"
+    assert ca.field("issuer") == "ON, CAN"
+    let v1 = found(from_aamva("@\n\u{1e}\rANSI 6360000102DL00390187DLDAADOE,JOHN,PAUL\nDAQ99999999\nDBA01012030\nDAJNY\r"))
+    assert v1.field("name") == "John Paul Doe"
+    assert v1.field("number") == "99999999"
+    assert v1.field("expires") == "2030-01-01"
+    assert from_aamva("WIFI:S:x;;").is_none()
+    assert from_aamva("@\nANSI 636014DLDCSX\r").is_none()
+}
+
+test "an australian licence front" {
+    let id = printed([
+        "NEW SOUTH WALES",
+        "DRIVER LICENCE",
+        "JANE",
+        "CITIZEN",
+        "1 SAMPLE ST",
+        "SYDNEY NSW 2000",
+        "Licence No. 12345678",
+        "Date of Birth 01 JAN 1990",
+        "Expiry Date 14 MAR 2029",
+        "Class C",
+    ])
+    assert id.field("document") == "Driver's licence"
+    assert id.field("name") == "Jane Citizen"
+    assert id.field("number") == "12345678"
+    assert id.field("issuer") == "NSW, AUS"
+    assert id.field("expires") == "2029-03-14"
+    assert id.field("birth") == "1990-01-01"
+}
+
+test "a licence with values under labels and numeric dates" {
+    let id = printed([
+        "DRIVER LICENCE Victoria Australia",
+        "JOHN SAMPLE",
+        "LICENCE EXPIRY  DATE OF BIRTH",
+        "20-05-2027  03-07-1985",
+        "LICENCE NO.",
+        "012345678",
+    ])
+    assert id.field("name") == "John Sample"
+    assert id.field("number") == "012345678"
+    assert id.field("issuer") == "VIC, AUS"
+    assert id.field("expires") == "2027-05-20"
+}
+
+test "text that is not a licence gives nothing" {
+    assert from_printed_text(["VISA", "4111 1111 1111 1111", "12/29"], []).is_none()
+    assert from_printed_text(["DRIVER LICENCE"], []).is_none()
+}
+
+test "values two lines under their labels and a marked year" {
+    let id = printed([
+        "DRIVER LICENCE",
+        "VIGTORIA AUSTRALIA",
+        "LICENCE NO",
+        "012345678",
+        "BT",
+        "SAMPLE",
+        "1 MAIN RD",
+        "SOMEWHERE VIC 3000",
+        "LICENCE EXPIRY",
+        "DATE OF BIRTH",
+        "01-02-2631(A) 03-04-1990",
+        "LICENCE TYPE",
+    ])
+    assert id.field("name") == "BT Sample"
+    assert id.field("number") == "012345678"
+    assert id.field("issuer") == "VIC, AUS"
+    assert id.field("expires") == "2031-02-01"
+    assert id.field("birth") == "1990-04-03"
+}
+
+test "misread labels and a legend on the back" {
+    let id = printed([
+        "NORTHERN TERRITORY OF AUSTRALIA",
+        "DRIVER LICENCE",
+        "SAMPLE",
+        "3. LICENCENO 1234567 4 CLASS C",
+        "02/03/1990",
+        "04/05/2030",
+        "LR",
+        "MR",
+        "3. LICENCE NUMBER",
+        "13. CARD NUMBER",
+        "13. 7654321",
+    ])
+    assert id.field("number") == "1234567"
+    assert id.field("issuer") == "NT, AUS"
+    assert id.field("name") == "Sample"
+    assert id.field("birth") == "1990-03-02"
+    assert id.field("expires") == "2030-05-04"
+    assert printed(["DRIVER LICENCE", "3. LICENDE NO 1234567 CLASS C"]).field("number") == "1234567"
+    // Only class codes: no name.
+    assert printed(["DRIVER LICENCE", "LICENCE NO 1234567", "LR", "MR"]).field("name") == ""
+}
+
+test "a medicare card" {
+    let id = found(from_printed_text(
+        ["medicare", "1234 56789 0", "I SAM PLE", "VALID TO 05/2030"],
+        ["This Medicare card can only be used by the persons listed on it"],
+    ))
+    assert id.field("document") == "Medicare card"
+    assert id.field("number") == "1234 56789 0, IRN 1"
+    assert id.field("name") == "Sam Ple"
+    assert id.field("issuer") == "AUS"
+    assert id.field("expires") == "2030-05-31"
+}
+
+test "another card and the name from the front only" {
+    let id = printed(["HEALTH CARE CARD", "SAM SAMPLE", "CRN 123 456 789A", "VALID TO 02/28"])
+    assert id.field("document") == "ID card"
+    assert id.field("number") == "123 456 789A"
+    assert id.field("expires") == "2028-02-29"
+    assert id.field("name") == "Sam Sample"
+    let back = found(from_printed_text(["DRIVER LICENCE", "LICENCE NO 1234567", "01/02/2030"], ["RANDOM WORDS"]))
+    assert back.kind == item.IDENTITY
+    assert back.field("name") == ""
+}
+
+test "text beyond ascii reads without a crash" {
+    // A passport page reads "N° du passeport": "°" is two bytes.
+    let lines = [
+        "Passport No. / N° du passeport",
+        "N°",
+        "°A",
+        "1°",
+        "Personal No. / N° personnel",
+    ]
+    assert from_printed_text(lines, lines).is_none()
+    provide { std.sys.Clock.Live } { assert from_mrz_lines(lines).is_none() }
+    assert from_aamva("ANSI 636014\nD°AB\n°DAQ1\nDA°").is_none()
+}
+
+test "a scanned id is named" {
+    provide { std.sys.Clock.Live } { assert mrz(TD3).title == "Anna Passport UTO" }
+    let id = printed([
+        "NORTHERN TERRITORY OF AUSTRALIA",
+        "DRIVER LICENCE",
+        "SAM SAMPLE",
+        "LICENCE NO 1234567",
+        "02/03/1990",
+        "04/05/2030",
+    ])
+    assert id.title == "Sam Driver's licence NT"
+    let medicare = printed(["medicare", "1234 56789 0", "1 SAM SAMPLE", "VALID TO 05/2030"])
+    assert medicare.title == "Sam Medicare card AUS"
+}

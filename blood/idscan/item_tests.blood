@@ -1,0 +1,23 @@
+// Of item.rs's tests, the part on what is here: `id_name`.
+namespace idscan.item
+
+test "an id is named from its fields" {
+    let id = Item { kind: IDENTITY, title: "Licence", fields: [] }
+    insert(mut id.fields, "document", "Driver's licence")
+    insert(mut id.fields, "name", "Sam Lee")
+    insert(mut id.fields, "issuer", "NT, AUS")
+    assert id.id_name() == "Sam Driver's licence NT"
+    id.fields.clear()
+    assert id.id_name() == ""
+}
+
+test "fields are in key order and a key keeps its last value" {
+    let fields: Vec<Field> = []
+    insert(mut fields, "name", "a")
+    insert(mut fields, "birth", "b")
+    insert(mut fields, "number", "c")
+    insert(mut fields, "name", "d")
+    let keys = ""
+    for f in fields { keys.push("${f.key}=${f.value} ") }
+    assert keys == "birth=b name=d number=c "
+}
