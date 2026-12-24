@@ -22,9 +22,9 @@
  *
  * Limits, on both sides (outside them the call is VB_NONE). An IMAGE: each
  * side at most 16384, w*h at most 2^26, in and out. A generated picture:
- * w and h at least 1 (*) and at most 8192, w*h at most 2^24 (the scenes
- * hold scratch images up to 22 times the picture's size). Where the Rust
- * panics the seam says VB_NONE first, on both sides; those are marked (*).
+ * w and h at most 8192, w*h at most 2^24 (gallery.rs's own MAX_SIDE and
+ * MAX_PIXELS): past them, or with a side of 0, the picture is empty, and an
+ * empty result is VB_NONE. No input makes either side panic or trap.
  */
 #ifndef VB_PICTURE_GALLERY_H
 #define VB_PICTURE_GALLERY_H
@@ -54,8 +54,7 @@ int32_t vb_picture_gallery_name_of(uint64_t index, uint8_t *out,
 int32_t vb_picture_gallery_style_name(uint64_t style, uint8_t *out,
                                       size_t out_cap);
 
-/* gallery: RGBA. `index` under 2^32 (the Rust adds it to a seed; the sum
- * overflows only near 2^64). */
+/* gallery: RGBA. Any index. */
 int32_t vb_picture_gallery_gallery(uint64_t index, uint64_t w, uint64_t h,
                                    uint8_t *out, size_t out_cap);
 
@@ -77,21 +76,19 @@ int32_t vb_picture_gallery_noise(const uint8_t *img, size_t img_len,
 int32_t vb_picture_gallery_quantize(const uint8_t *img, size_t img_len,
                                     uint8_t *out, size_t out_cap);
 
-/* attack::shrink: IMAGE. `longest` (the Rust's `long`) at most 16384.
- * (*) an image under 2 wide or high. */
+/* attack::shrink: IMAGE. `longest` (the Rust's `long`) at most 16384. */
 int32_t vb_picture_gallery_shrink(const uint8_t *img, size_t img_len,
                                   uint64_t longest, uint8_t *out,
                                   size_t out_cap);
 
-/* attack::screenshot: IMAGE, 1170 x 2532. (*) an image under 2 wide or
- * high; one so wide that its height comes to 0 at 1170 wide. */
+/* attack::screenshot: IMAGE, 1170 x 2532, of an image of any shape. */
 int32_t vb_picture_gallery_screenshot(const uint8_t *img, size_t img_len,
                                       uint8_t *out, size_t out_cap);
 
 /* attack::print_photo: IMAGE, floor(1.5 span) x floor(1.2 span). `printer`
- * 0 inkjet, 1 laser; `span` 1 (*) to 8192; `tilt` -1 to 1 (past it the
- * horizon can come into the frame (*)); any `rot_deg`, any seed. The image
- * at least 2 wide and high (*), each side at most 8192, w*h at most 2^24. */
+ * 0 inkjet, 1 laser. `span` is held to 1..8192 (1 for NaN) and `tilt` to
+ * -1..1 (0 for NaN); any `rot_deg`, any seed. The image's w*h at most 2^24:
+ * the print is held at twice its size, several times over. */
 int32_t vb_picture_gallery_print_photo(const uint8_t *img, size_t img_len,
                                        uint64_t printer, uint64_t span,
                                        uint64_t tilt, uint64_t rot_deg,
@@ -102,20 +99,20 @@ int32_t vb_picture_gallery_print_photo(const uint8_t *img, size_t img_len,
 int32_t vb_picture_gallery_suite_name(uint64_t index, uint8_t *out,
                                       size_t out_cap);
 
-/* attack::suite: damage `index` done to an image: IMAGE. The limits of
- * print_photo and screenshot for the image, whatever the index. */
+/* attack::suite: damage `index` done to an image: IMAGE. The limit of
+ * print_photo for the image, whatever the index. */
 int32_t vb_picture_gallery_suite(const uint8_t *img, size_t img_len,
                                  uint64_t index, uint8_t *out, size_t out_cap);
 
 /* The arithmetic under the pictures, for a sweep: function `which` of each
  * (x, y), two lists of f32 equally long (1 to 2^20). Writes a u64 for
  * each: an f32's or f64's bits, any NaN as the usual one of its type.
- *   0 cos  1 sin  2 ln  3 powf  4 hypot  5 powi (y's bits, at most 64)
+ *   0 cos  2 ln  3 powf  4 hypot (the f32 ones, which the attacks use)
+ *   1 sine  17 cosine  18 power  19 exponential (of x; the gallery's: the
+ *   f64 one, rounded to f32)  5 x times itself, y's bits (at most 64) times
  *   6 rem_euclid  7 %  8 round  9 floor  10 fract  11 max  12 min
  *   13 total_cmp (0 less, 1 equal, 2 greater)  14 signum
- *   15, 16 the f64 sine and cosine of x degrees, taken together
- *   17, 18 the sine and the cosine of x, taken together (one call to the C
- *   library, with other results than 0 and 1)
+ *   15, 16 the f64 sine and cosine of x degrees
  * 6: VB_NONE when a y is 0. */
 int32_t vb_picture_gallery_math(const uint8_t *xs, size_t xs_len,
                                 const uint8_t *ys, size_t ys_len,

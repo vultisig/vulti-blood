@@ -1,8 +1,9 @@
-//! The arithmetic under the pictures. Rust calls the C library for it, and
-//! where it wants the sine and the cosine of the same angle an optimised
-//! build on Apple's systems makes one call, `__sincosf_stret` (or
-//! `__sincos_stret`), instead of `sinf` and `cosf`. For f32 that is not the
-//! same function: the port has to make the same call.
+//! The arithmetic under the pictures. Rust calls the C library for it. The
+//! gallery's functions are f64 ones rounded to f32; before, they were the
+//! f32 ones, and for a sine and a cosine of one angle an optimised build on
+//! Apple's systems made one call, `__sincosf_stret`, another function in the
+//! last place. The first test is that fault, and that the f64 pair rounds to
+//! the same as the two f64 calls.
 
 use vb_kit::Tally;
 use vb_picture_gallery::api::{Blood, Case, Direct, Seam};
@@ -28,11 +29,12 @@ mod stret {
     }
 
     /// Over the bit patterns from `lo` by `step`: how many, how many whose
-    /// f32 sine or cosine differs, and how many whose f64 ones do.
-    fn sweep(lo: u64, step: u64) -> [u64; 3] {
+    /// f32 sine or cosine differs, how many whose f64 ones do, and how many
+    /// whose f64 ones differ once rounded to f32.
+    fn sweep(lo: u64, step: u64) -> [u64; 4] {
         let same32 = |a: f32, b: f32| a.to_bits() == b.to_bits() || a.is_nan() && b.is_nan();
         let same64 = |a: f64, b: f64| a.to_bits() == b.to_bits() || a.is_nan() && b.is_nan();
-        let mut n = [0; 3];
+        let mut n = [0; 4];
         let mut i = lo;
         while i < 1 << 32 {
             let x = black_box(f32::from_bits(i as u32));
@@ -44,6 +46,9 @@ mod stret {
             n[0] += 1;
             n[1] += !(same32(f.0, s) && same32(f.1, c)) as u64;
             n[2] += !(same64(d.0, ds) && same64(d.1, dc)) as u64;
+            let (g, y) = unsafe { (__sincos_stret(x as f64), x as f64) };
+            let (gs, gc) = unsafe { (sin(y), cos(y)) };
+            n[3] += !(same32(g.0 as f32, gs as f32) && same32(g.1 as f32, gc as f32)) as u64;
             i += step;
         }
         n
@@ -56,19 +61,21 @@ mod stret {
         let (threads, each) = if all { (8, 1) } else { (1, 1009) };
         let n = std::thread::scope(|s| {
             let t: Vec<_> = (0..threads).map(|k| s.spawn(move || sweep(k * each, threads * each))).collect();
-            t.into_iter().map(|t| t.join().unwrap()).fold([0; 3], |a, b| [0, 1, 2].map(|i| a[i] + b[i]))
+            t.into_iter().map(|t| t.join().unwrap()).fold([0; 4], |a, b| [0, 1, 2, 3].map(|i| a[i] + b[i]))
         });
-        println!("{} values of x: __sincosf_stret(x) differs at {}, __sincos_stret(x degrees) at {}", n[0], n[1], n[2]);
-        assert!(n[1] > 0, "then the port could call sinf and cosf");
+        println!(
+            "{} values of x: __sincosf_stret(x) differs at {}, __sincos_stret(x degrees) at {}, \
+             __sincos_stret(x) rounded to f32 at {}",
+            n[0], n[1], n[2], n[3]
+        );
+        assert!(n[1] > 0, "then there was no fault");
+        assert_eq!(n[3], 0, "then a build could still change a picture");
     }
 }
 
 /// `VB_MATH_CASES` lists (default 40) of 4,096 pairs for each function.
 #[test]
 fn blood_agrees_on_every_function() {
-    if !vb_picture_gallery::reference_is_optimised() {
-        return;
-    }
     let Some(blood) = Blood::load_or_skip() else { return };
     let n: u64 = std::env::var("VB_MATH_CASES").map_or(40, |s| s.parse().unwrap());
     let r = &mut vb_kit::Rng::new(77);

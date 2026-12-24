@@ -64,11 +64,11 @@ pub fn image(r: &mut Rng, kind: Kind, w: usize, h: usize) -> Vec<u8> {
 }
 
 /// The functions of the seam's `math`, by number.
-pub const MATH: [&str; 19] = [
-    "math cos", "math sin", "math ln", "math powf", "math hypot", "math powi", "math rem_euclid",
+pub const MATH: [&str; 20] = [
+    "math cos", "math gallery sin", "math ln", "math powf", "math hypot", "math powi", "math rem_euclid",
     "math %", "math round", "math floor", "math fract", "math max", "math min", "math total_cmp",
     "math signum", "math sin of degrees", "math cos of degrees",
-    "math sin of both", "math cos of both",
+    "math gallery cos", "math gallery powf", "math gallery exp",
 ];
 
 /// `n` pairs for math function `which`: half of them in the ranges the
@@ -82,14 +82,15 @@ pub fn math_lists(r: &mut Rng, which: u64, n: usize, round: u64) -> (Vec<u8>, Ve
         let near = round % 2 == 0;
         let x = match which {
             _ if r.chance(1, 50) => *r.pick(&EXTREME),
-            2 | 3 if near => r.f32_unit(),
+            2 | 3 | 18 if near => r.f32_unit(),
+            19 if near => r.f32_unit() * -10.0,
             6 if near => r.f32_unit() * 900.0 - 200.0,
             8 | 9 | 10 if near => (r.f32_unit() * 600.0 - 300.0) * 2.0f32.powi(-(r.below(9) as i32)),
             _ if near => r.f32_unit() * 60.0 - 30.0,
             _ => any(r),
         };
         let y = match which {
-            3 if near => *r.pick(&POWERS),
+            3 | 18 if near => *r.pick(&POWERS),
             5 => f32::from_bits(r.below(if near { 7 } else { 65 }) as u32),
             6 if near => *r.pick(&[360.0, 2048.0, 37.0, 1.0]),
             6 => match any(r) {
@@ -108,16 +109,23 @@ pub fn math_lists(r: &mut Rng, which: u64, n: usize, round: u64) -> (Vec<u8>, Ve
     (xs.into_vec(), ys.into_vec())
 }
 
+/// What is no distance and no lean, held to one that is.
+const WILD: [f32; 12] = [
+    0.0, -0.0, 0.5, 0.99, -3.0, -1e30, 1.0, 1.01, 2.0, -5.0, f32::NEG_INFINITY, f32::NAN,
+];
+
 /// A photo's span, tilt and turn: tests.rs's and the suite's, the ends of
-/// what the seam takes, and anything between.
+/// what a camera can do and past them, and anything between. (A span past
+/// 8192 is held to it: a photo of 483 MB, left to tests/hardening.rs.)
 fn photo_args(r: &mut Rng, span: f32) -> Vec<u64> {
     let span = match r.below(12) {
-        0 => 1.0,
+        0 => *r.pick(&WILD),
         1 => 1.0 + r.f32_unit() * 8.0,
         _ => 8.0 + r.f32_unit() * (span - 8.0),
     };
     let tilt = match r.below(6) {
         0 => *r.pick(&[0.0, -0.0, 1.0, -1.0]),
+        5 => *r.pick(&[1.5, -4.0, 10.0, 1e30, f32::INFINITY, f32::NEG_INFINITY, f32::NAN]),
         1 => r.f32_unit() * 2.0 - 1.0,
         _ => *r.pick(&[0.15, 0.2, 0.3]),
     };
@@ -139,8 +147,13 @@ fn random_case(r: &mut Rng, op: &str, side: u64) -> Case {
         1 => (r.range(1, side), r.range(1, 6)),
         _ => (r.range(1, side), r.range(1, side)),
     };
-    // Two at least for what refuses less; now and then not.
-    let (iw, ih) = if r.chance(1, 20) { (w, h) } else { (w.max(2), h.max(2)) };
+    // Now and then no pixels at all.
+    let (iw, ih) = match r.below(30) {
+        0 => (0, h),
+        1 => (w, 0),
+        2 => (0, 0),
+        _ => (w, h),
+    };
     let img = |r: &mut Rng| image(r, kind, iw as usize, ih as usize);
     match op {
         "info" => Case::new(op, vec![], vec![]),
@@ -150,7 +163,7 @@ fn random_case(r: &mut Rng, op: &str, side: u64) -> Case {
         }
         "style_name" => Case::new(op, vec![], vec![r.below(14)]),
         "suite_name" => Case::new(op, vec![], vec![r.below(10)]),
-        "gallery" => Case::new(op, vec![], vec![r.below(48), w, h]),
+        "gallery" => Case::new(op, vec![], vec![if r.chance(1, 8) { r.next_u64() } else { r.below(48) }, w, h]),
         "render" => {
             let variant = if r.chance(1, 8) { r.next_u64() } else { r.below(4) };
             Case::new(op, vec![], vec![r.below(12), variant, r.next_u64(), w, h])
@@ -229,7 +242,11 @@ fn damage(r: &mut Rng, c: &mut Case) {
     }
 }
 
-/// The cases of the vectors file.
+/// How many cases vectors/picture_gallery.before.bin has.
+pub const BEFORE: usize = 2447;
+
+/// The cases of the vectors file: about those of picture_gallery.before.bin
+/// (what changed is what these generators now ask), then the hardening's.
 pub fn vector_cases() -> Vec<Case> {
     let r = &mut Rng::new(0x6761_6C6C_6572_7931);
     let mut v = vec![Case::new("info", vec![], vec![])];
@@ -362,6 +379,48 @@ pub fn vector_cases() -> Vec<Case> {
         n[i] |= 1 << 32;
         v.push(Case::new("print_photo", vec![img.clone()], n));
     }
+
+    // Hardening. Pictures of no size, and any index.
+    for i in 0..48 {
+        for (w, h) in [(0, 0), (0, 4), (4, 0)] {
+            v.push(Case::new("gallery", vec![], vec![i, w, h]));
+        }
+        v.push(Case::new("gallery", vec![], vec![i, 160, 120]));
+    }
+    for i in [48, 95, (1 << 32) + 5, u64::MAX, u64::MAX - 0x5eed_1000, u64::MAX - 7] {
+        v.push(Case::new("gallery", vec![], vec![i, 40, 30]));
+    }
+    // Pictures one pixel wide or high, or of none; very wide and high ones.
+    for (w, h) in [(1, 9), (9, 1), (1, 1), (0, 0), (0, 7), (7, 0), (4680, 2), (4681, 2), (16384, 1), (1, 16384)] {
+        let img = image(r, Kind::Picture, w, h);
+        for long in [0, 1, 5, 40] {
+            v.push(Case::new("shrink", vec![img.clone()], vec![long]));
+        }
+        v.push(Case::new("screenshot", vec![img.clone()], vec![]));
+        for printer in 0..2 {
+            let n = vec![printer, bits(30.0), bits(0.2), bits(4.0), 1];
+            v.push(Case::new("print_photo", vec![img.clone()], n));
+        }
+        for i in 0..5 {
+            v.push(Case::new("suite", vec![img.clone()], vec![i]));
+        }
+    }
+    v.push(Case::new("suite", vec![image(r, Kind::Picture, 1, 9)], vec![7]));
+    // Photos from no distance, or of a print past its horizon.
+    let img = image(r, Kind::Picture, 9, 9);
+    for span in WILD {
+        for tilt in [0.2, 2.0, -9.0, f32::INFINITY, f32::NAN] {
+            let n = vec![1, bits(span), bits(tilt), bits(4.0), 1];
+            v.push(Case::new("print_photo", vec![img.clone()], n));
+        }
+    }
+    for tilt in [2.0, 2.5, 4.0, 5.0, 8.0, 10.0, -10.0, f32::NEG_INFINITY] {
+        for span in [10.0, 20.0, 64.0, 100.0] {
+            let n = vec![1, bits(span), bits(tilt), bits(0.0), 1];
+            v.push(Case::new("print_photo", vec![img.clone()], n));
+        }
+    }
+    v.push(Case::new("math", vec![vec![0; 4], vec![0; 4]], vec![20]));
     debug_assert!(OPS.iter().all(|op| v.iter().any(|c| c.name() == *op)));
     v
 }

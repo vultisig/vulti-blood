@@ -2,15 +2,16 @@
 
 `picture/hidden/gallery.rs` (the generated pictures) and
 `picture/hidden/attack.rs` (the damage a hidden key must survive) of
-vulti-core at 336499a3f89d4d6bc3a84789e0e01a0dee2b19cf, ported from the
-Rust. The seam is `seam/picture_gallery.h`; the comparison is
+vulti-core at b373506d43521263cec6e7f9e4013fa96e070d77 (Vulti branch
+`harden-picture_gallery`), ported from the Rust. What was wrong before that
+and what the rule is now is in HARDENING.md. The seam is `seam/picture_gallery.h`; the comparison is
 `harness-picture_gallery`.
 
 | File | What |
 |---|---|
 | `gallery.blood` | gallery.rs, namespace `picture.gallery` |
 | `attack.blood` | attack.rs, namespace `picture.attack` |
-| `libmf.blood` | the C library's functions beyond the base's `picture.Libm`, and `powi` |
+| `libmf.blood` | the C library's functions beyond the base's `picture.Libm` |
 | `seam.blood` | the C exports |
 | `base/` | copies of files of `blood/picture`, not to be edited |
 
@@ -19,26 +20,24 @@ Rust. The seam is `seam/picture_gallery.h`; the comparison is
 A Blood package can depend on another by path only inside a workspace, and
 `blood/` is not one ("dependency 'picture' at '../picture' does not resolve
 to a workspace member"). So the four files this needs are copied, unchanged,
-from `blood/picture` as committed. Their git blobs (`git hash-object`):
+from `blood/picture` as committed in 39642ca. Their git blobs (`git hash-object`):
 
 | File | Blob |
 |---|---|
-| `base/rng.blood` | c3e962a8b9653f32455ddc475a093519826ea7b9 |
+| `base/rng.blood` | a9c5b2f2364499cfd3b37b79e1e8f7aacfd70841 |
 | `base/libm.blood` | ba3eda76e8cf93fa504e2e4e1d1e98d4cb985567 |
-| `base/par.blood` | 8d8ac20118e57c33c9cb0b46d5010d9a08ac5058 |
-| `base/image.blood` | 938ecaebb2925efd1a1af88bcb9a025d3f7e9bc2 |
+| `base/par.blood` | 40965931cb87016019b88e156b86d94bc502963b |
+| `base/image.blood` | 0be1042903d6a678ba010fd94b6482a95c4a77cb |
 
 At the merge `base/` goes and `blood/picture`'s own files take its place.
 
 ## The sine and the cosine
 
-Where the Rust takes both of one angle, its optimised build on Apple's
-systems makes one call, `__sincosf_stret`, and that rounds differently from
-`sinf` and `cosf` for 590,438,462 of the 2^32 f32 values. The pictures show
-it, so the port makes the same call wherever the optimised Rust does
-(`cos_sin` in gallery.blood, `sincos` in attack.blood). An unoptimised Rust
-build makes the two calls and draws 16 of 192 pictures tried differently, so
-the comparison is with the release build only.
+The gallery's functions (`sin`, `cos`, `pow`, `exp` in gallery.blood, the
+Rust's `Steady`) are the C library's f64 ones, rounded to f32, so that the
+pictures do not hang on the build or, but for about one call in 2^28, on
+the system. `powi` multiplies in a fixed order. The attacks keep the f32
+functions: their pictures are looked at and thrown away.
 
 ## Where the shape differs from the Rust
 

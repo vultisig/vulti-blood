@@ -96,26 +96,32 @@ pub fn vb_picture_gallery_style_name(style: u64, mut out: [u8]) -> i32 {
     put_text(picture.gallery.STYLES[style].name(), mut out)
 }
 
-fn picture_ok(w: u64, h: u64) -> bool {
-    w >= 1 && w <= 8192 && h >= 1 && h <= 8192 && w * h <= 1 << 24
+/// The bytes of a `w x h` picture: 0 for one that comes out empty, which is
+/// then drawn all the same, to see that it does.
+fn rgba_len(w: u64, h: u64) -> u64 {
+    if w > picture.gallery.MAX_SIDE || h > picture.gallery.MAX_SIDE || w * h > picture.gallery.MAX_PIXELS { return 0 }
+    4 * w * h
+}
+
+fn put_rgba(px: [u8], mut out: [u8]) -> i32 {
+    if px.len() == 0 { NONE } else { std.slice.copy_bytes(mut out, px).to_i32() }
 }
 
 @export("vb_picture_gallery_gallery")
 pub fn vb_picture_gallery_gallery(index: u64, w: u64, h: u64, mut out: [u8]) -> i32 {
-    if index >> 32 != 0 || !picture_ok(w, h) { return NONE }
-    if out.len() < 4 * w * h { return TOO_SMALL }
+    if out.len() < rgba_len(w, h) { return TOO_SMALL }
     provide { std.tasks.PoolTasks, picture.Libm, picture.Libmf } {
-        std.slice.copy_bytes(mut out, picture.gallery.gallery(index, w, h)).to_i32()
+        put_rgba(picture.gallery.gallery(index, w, h), mut out)
     }
 }
 
 @export("vb_picture_gallery_render")
 pub fn vb_picture_gallery_render(style: u64, variant: u64, seed: u64, w: u64, h: u64, mut out: [u8]) -> i32 {
-    if style >= picture.gallery.STYLES.len() || !picture_ok(w, h) { return NONE }
-    if out.len() < 4 * w * h { return TOO_SMALL }
+    if style >= picture.gallery.STYLES.len() { return NONE }
+    if out.len() < rgba_len(w, h) { return TOO_SMALL }
     let s = picture.gallery.STYLES[style]
     provide { std.tasks.PoolTasks, picture.Libm, picture.Libmf } {
-        std.slice.copy_bytes(mut out, picture.gallery.render(s, variant, seed, w, h)).to_i32()
+        put_rgba(picture.gallery.render(s, variant, seed, w, h), mut out)
     }
 }
 
@@ -151,7 +157,7 @@ fn shrunk(w: u64, h: u64, longest: u64) -> (u64, u64) {
 @export("vb_picture_gallery_shrink")
 pub fn vb_picture_gallery_shrink(img: [u8], longest: u64, mut out: [u8]) -> i32 {
     let .Some((w, h)) = sides(img) else { return NONE }
-    if w < 2 || h < 2 || longest > MAX_SIDE { return NONE }
+    if longest > MAX_SIDE { return NONE }
     let (nw, nh) = shrunk(w, h, longest)
     if !size_ok(nw, nh) { return NONE }
     if out.len() < 8 + 4 * nw * nh { return TOO_SMALL }
@@ -162,26 +168,24 @@ pub fn vb_picture_gallery_shrink(img: [u8], longest: u64, mut out: [u8]) -> i32 
 
 const SHOT: u64 = 8 + 4 * 1170 * 2532
 
-fn shot_ok(w: u64, h: u64) -> bool {
-    w >= 2 && h >= 2 && (h.to_f32() * (1170.0 / w.to_f32())).round() >= 1.0
-}
-
 @export("vb_picture_gallery_screenshot")
 pub fn vb_picture_gallery_screenshot(img: [u8], mut out: [u8]) -> i32 {
     let .Some((w, h)) = sides(img) else { return NONE }
-    if !shot_ok(w, h) { return NONE }
     if out.len() < SHOT { return TOO_SMALL }
     provide { std.tasks.PoolTasks, picture.Libm } {
         put_image(picture.attack.screenshot(image(img, w, h)), mut out)
     }
 }
 
-fn print_ok(w: u64, h: u64) -> bool {
-    w >= 2 && w <= 8192 && h >= 2 && h <= 8192 && w * h <= 1 << 24
-}
+/// The print is held at twice the picture's size, several times over: a
+/// limit on the memory of one call, not on what the port can take.
+fn print_ok(w: u64, h: u64) -> bool { w * h <= 1 << 24 }
 
-/// The bytes of a photo `span` across.
-fn photo_len(span: f32) -> u64 { 8 + 4 * (span * 1.5).to_u64() * (span * 1.2).to_u64() }
+/// The bytes of a photo asked to be `asked` across.
+fn photo_len(asked: f32) -> u64 {
+    let (span, _) = picture.attack.held(asked, 0.0)
+    8 + 4 * (span * 1.5).to_u64() * (span * 1.2).to_u64()
+}
 
 @export("vb_picture_gallery_print_photo")
 pub fn vb_picture_gallery_print_photo(
@@ -198,7 +202,6 @@ pub fn vb_picture_gallery_print_photo(
     let .Some(ti) = scalar(tilt) else { return NONE }
     let .Some(rot) = scalar(rot_deg) else { return NONE }
     if printer > 1 || !print_ok(w, h) { return NONE }
-    if !(sp >= 1.0 && sp <= 8192.0 && ti >= -1.0 && ti <= 1.0) { return NONE }
     if out.len() < photo_len(sp) { return TOO_SMALL }
     let p: picture.attack.Printer = if printer == 0 { .Inkjet } else { .Laser }
     provide { std.tasks.PoolTasks, picture.Libm, picture.Libmf } {
@@ -217,7 +220,7 @@ pub fn vb_picture_gallery_suite_name(index: u64, mut out: [u8]) -> i32 {
 pub fn vb_picture_gallery_suite(img: [u8], index: u64, mut out: [u8]) -> i32 {
     let .Some((w, h)) = sides(img) else { return NONE }
     let all = picture.attack.suite()
-    if index >= all.len() || !print_ok(w, h) || !shot_ok(w, h) { return NONE }
+    if index >= all.len() || !print_ok(w, h) { return NONE }
     let need = match index {
         0 | 1 => img.len(),
         2 => SHOT,
@@ -240,25 +243,25 @@ fn two(x: f64) -> u64 { if x.is_nan() { 0x7ff8_0000_0000_0000 } else { x.to_bits
 @export("vb_picture_gallery_math")
 pub fn vb_picture_gallery_math(xs: [u8], ys: [u8], which: u64, mut out: [u8]) -> i32 {
     let n = xs.len() / 4
-    if n == 0 || xs.len() != 4 * n || ys.len() != xs.len() || n > 1 << 20 || which > 18 { return NONE }
+    if n == 0 || xs.len() != 4 * n || ys.len() != xs.len() || n > 1 << 20 || which > 19 { return NONE }
     for i in 0..n {
         if which == 5 && u32_at(ys, i) > 64 || which == 6 && f32_at(ys, i) == 0.0 { return NONE }
     }
     if out.len() < 8 * n { return TOO_SMALL }
-    provide { picture.Libmf } {
+    provide { picture.Libm, picture.Libmf } {
         for i in 0..n { put_u64(mut out, 2 * i, math(which, f32_at(xs, i), f32_at(ys, i))) }
     }
     (8 * n).to_i32()
 }
 
-fn math(which: u64, x: f32, y: f32) -> u64 needs { picture.Libmf } {
+fn math(which: u64, x: f32, y: f32) -> u64 needs { picture.Libm, picture.Libmf } {
     match which {
         0 => one(picture.Libmf.cosf(x)),
-        1 => one(picture.Libmf.sinf(x)),
+        1 => one(picture.gallery.sin(x)),
         2 => one(picture.Libmf.logf(x)),
         3 => one(picture.Libmf.powf(x, y)),
         4 => one(picture.Libmf.hypotf(x, y)),
-        5 => one(picture.powi(x, y.to_bits())),
+        5 => one(picture.gallery.powi(x, y.to_bits())),
         6 => one(x.rem_euclid(y)),
         7 => one(x % y),
         8 => one(x.round()),
@@ -272,9 +275,10 @@ fn math(which: u64, x: f32, y: f32) -> u64 needs { picture.Libmf } {
             .Greater => 2,
         },
         14 => one(x.signum()),
-        15 => two(picture.Libmf.sincos(x.to_f64() * (std.f64.PI / 180.0)).sin),
-        16 => two(picture.Libmf.sincos(x.to_f64() * (std.f64.PI / 180.0)).cos),
-        17 => one(picture.Libmf.sincosf(x).sin),
-        _ => one(picture.Libmf.sincosf(x).cos),
+        15 => two(picture.Libm.sin(x.to_f64() * (std.f64.PI / 180.0))),
+        16 => two(picture.Libm.cos(x.to_f64() * (std.f64.PI / 180.0))),
+        17 => one(picture.gallery.cos(x)),
+        18 => one(picture.gallery.pow(x, y)),
+        _ => one(picture.gallery.exp(x)),
     }
 }

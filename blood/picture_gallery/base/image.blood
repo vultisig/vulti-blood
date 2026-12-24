@@ -6,9 +6,28 @@
 // in the Rust's order: another order rounds differently.
 namespace picture.image
 
+/// The most pixels a picture may have, 2^29: more than an app can hand over
+/// (its RGBA bytes are counted in an i32), and few enough that no size
+/// worked out from it overflows.
+pub const MAX_PIXELS: u64 = 1 << 29
+
+/// Whether a `w x h` picture is within [`MAX_PIXELS`]. What takes a size
+/// from outside asks before it works: a [`Gray`] that does not fit is made
+/// empty.
+pub fn fits(w: u64, h: u64) -> bool {
+    w == 0 || h <= MAX_PIXELS / w
+}
+
+/// The widest blur, so that a kernel stays under 400 KB. Twice what the
+/// reader's own shrinking can ask for, which grows with the picture's long
+/// side: 8192 for the longest picture that fits ([`fits`]) and is 16 high.
+const MAX_SIGMA: f32 = 16384.0
+
 pub struct Gray { w: u64, h: u64, px: Vec<f32> }
 
+/// `w x h`, every pixel `v`; `0 x 0` when that does not [`fits`].
 pub fn Gray.new(w: u64, h: u64, v: f32) -> Gray {
+    if !fits(w, h) { return Gray { w: 0, h: 0, px: Vec.new() } }
     Gray { w, h, px: std.Vec.filled(w * h, v) }
 }
 
@@ -24,15 +43,25 @@ pub fn Gray.from_rgba(rgba: [u8], w: u64, h: u64) -> Gray {
     g
 }
 
+/// The four bytes of one pixel: `v` as grey, opaque.
+@inline
+fn grey(v: f32) -> u32 {
+    let b = std.f32.round(std.f32.clamp(v, 0.0, 1.0) * 255.0).to_u8().to_u32()
+    b | (b << 8) | (b << 16) | 0xff00_0000
+}
+
 pub fn Gray.to_rgba(g: Gray) -> Vec<u8> {
-    let out: Vec<u8> = std.Vec.filled(4 * g.px.len(), 255)
-    for i in 0..g.px.len() {
-        let b = std.f32.round(std.f32.clamp(g.px[i], 0.0, 1.0) * 255.0).to_u8()
-        let p = out.slice_mut(4 * i, 4 * i + 4)
-        p[0] = b
-        p[1] = b
-        p[2] = b
+    let px = g.px.view_of()
+    let out: Vec<u8> = std.Vec.filled(4 * px.len(), 0)
+    // 64 pixels at a time: within a block the bounds are known, and the
+    // compiler takes four pixels at once.
+    let blocks = px.len() / 64
+    for j in 0..blocks {
+        let src = px[64 * j..64 * j + 64]
+        let dst = out.slice_mut(256 * j, 256 * j + 256)
+        for i in 0..64u64 { std.bytes.store_u32_le_slice(mut dst, 4 * i, grey(src[i])) }
     }
+    for i in 64 * blocks..px.len() { std.bytes.store_u32_le_slice(mut out, 4 * i, grey(px[i])) }
     out
 }
 
@@ -47,7 +76,8 @@ pub fn Gray.sample(g: Gray, x: f32, y: f32) -> Option<f32> {
     if !(x >= 0.0 && y >= 0.0) { return .None }
     let x0 = x.to_u64()
     let y0 = y.to_u64()
-    if x0 + 1 >= g.w || y0 + 1 >= g.h { return .None }
+    // Not `x0 + 1 >= g.w`: a point at 2^64 or beyond has x0 at its end.
+    if g.w < 2 || g.h < 2 || x0 >= g.w - 1 || y0 >= g.h - 1 { return .None }
     let fx = x - x0.to_f32()
     let fy = y - y0.to_f32()
     let i = y0 * g.w + x0
@@ -56,13 +86,16 @@ pub fn Gray.sample(g: Gray, x: f32, y: f32) -> Option<f32> {
     .Some(a * (1.0 - fy) + b * fy)
 }
 
-/// Bilinear sample with the edges extended.
+/// Bilinear sample with the edges extended; 0 of an empty picture.
 @inline(always)
 pub fn Gray.sample_clamped(g: Gray, x: f32, y: f32) -> f32 {
-    let cx = std.f32.clamp(x, 0.0, (g.w - 1).to_f32() - 1e-3)
-    let cy = std.f32.clamp(y, 0.0, (g.h - 1).to_f32() - 1e-3)
-    let x0 = cx.to_u64()
-    let y0 = cy.to_u64()
+    if g.px.len() == 0 { return 0.0 }
+    // One pixel wide or high: 0, not below it. A side past 2^24 may be
+    // rounded up as an f32, so the pixel is held to the last one too.
+    let cx = std.f32.clamp(x, 0.0, std.f32.max((g.w - 1).to_f32() - 1e-3, 0.0))
+    let cy = std.f32.clamp(y, 0.0, std.f32.max((g.h - 1).to_f32() - 1e-3, 0.0))
+    let x0 = std.num.min(cx.to_u64(), g.w - 1)
+    let y0 = std.num.min(cy.to_u64(), g.h - 1)
     let x1 = std.num.min(x0 + 1, g.w - 1)
     let y1 = std.num.min(y0 + 1, g.h - 1)
     let fx = cx - x0.to_f32()
@@ -79,61 +112,76 @@ fn add_scaled(mut a: [f32], kv: f32, b: [f32]) {
     for i in 0..n { a[i] = a[i] + kv * b[i] }
 }
 
-/// Separable Gaussian blur, edges extended.
+/// One row blurred into `out`: tap by tap over the whole row, each pixel
+/// summing its taps in the same order as one pixel at a time (so the same
+/// result), with the edge clamped only where a tap falls off the row.
+fn blur_row(mut out: [f32], row: [f32], taps: [f32], r: i64) {
+    let w = row.len().to_i64()
+    for j in 0..taps.len() {
+        let kv = taps[j]
+        let d = j.to_i64() - r
+        // x + d inside the row for x in lo..hi
+        let lo = std.num.clamp(-d, 0, w)
+        let hi = std.num.clamp(w - d, lo, w)
+        for x in 0..lo {
+            out[x.to_u64()] = out[x.to_u64()] + kv * row[std.num.clamp(x + d, 0, w - 1).to_u64()]
+        }
+        for x in hi..w {
+            out[x.to_u64()] = out[x.to_u64()] + kv * row[std.num.clamp(x + d, 0, w - 1).to_u64()]
+        }
+        if lo < hi {
+            add_scaled(mut out[lo.to_u64()..hi.to_u64()], kv, row[(lo + d).to_u64()..(hi + d).to_u64()])
+        }
+    }
+}
+
+/// Separable Gaussian blur, edges extended. Past `MAX_SIGMA`, infinity
+/// too, it is the blur at `MAX_SIGMA`.
 pub fn Gray.blur(g: Gray, sigma: f32) -> Gray needs { picture.Work } {
-    if sigma < 0.3 { return g.clone() }
-    let r = std.f32.ceil(3.0 * sigma).to_i64()
+    if sigma < 0.3 || g.px.len() == 0 { return g.clone() }
+    // Not `min`, which would make a number of a NaN.
+    let s = if sigma > MAX_SIGMA { MAX_SIGMA } else { sigma }
+    let r = std.f32.ceil(3.0 * s).to_i64()
     let k: Vec<f32> = Vec.with_capacity((2 * r + 1).to_u64())
     for i in -r..=r {
-        k.push(picture.Libm.expf((-(i * i)).to_f32() / (2.0 * sigma * sigma)))
+        k.push(picture.Libm.expf((-(i * i)).to_f32() / (2.0 * s * s)))
     }
     let sum = sum_of(k)
     for v in mut k { v = v / sum }
-    let w = g.w.to_i64()
     let h = g.h.to_i64()
     let px = g.px.view_of()
     let taps = k.view_of()
-    // Rows: tap by tap over the whole row, each pixel summing its taps
-    // in the same order as one pixel at a time (so the same result),
-    // with the edge clamped only where a tap falls off the row.
     let tmp: Vec<f32> = std.Vec.filled(px.len(), 0.0)
-    picture.par.rows(mut tmp, g.w) { (y: u64, mut out: [f32]) -> () =>
-        let row = px[y * w.to_u64()..(y + 1) * w.to_u64()]
-        for j in 0..taps.len() {
-            let kv = taps[j]
-            let d = j.to_i64() - r
-            // x + d inside the row for x in lo..hi
-            let lo = std.num.clamp(-d, 0, w)
-            let hi = std.num.clamp(w - d, lo, w)
-            for x in 0..lo {
-                out[x.to_u64()] = out[x.to_u64()] + kv * row[std.num.clamp(x + d, 0, w - 1).to_u64()]
-            }
-            for x in hi..w {
-                out[x.to_u64()] = out[x.to_u64()] + kv * row[std.num.clamp(x + d, 0, w - 1).to_u64()]
-            }
-            if lo < hi {
-                add_scaled(mut out[lo.to_u64()..hi.to_u64()], kv, row[(lo + d).to_u64()..(hi + d).to_u64()])
-            }
+    let gw = g.w
+    let per = picture.par.run_len(px.len(), gw)
+    picture.par.runs(mut tmp, gw, per) { (i: u64, mut run: [f32]) -> () =>
+        for n in 0..run.len() / gw {
+            blur_row(mut run[n * gw..(n + 1) * gw], px[(i * per + n) * gw..(i * per + n + 1) * gw], taps, r)
         }
     }
     let mid = tmp.view_of()
     let out: Vec<f32> = std.Vec.filled(px.len(), 0.0)
-    picture.par.rows(mut out, g.w) { (y: u64, mut o: [f32]) -> () =>
-        for j in 0..taps.len() {
-            let yy = std.num.clamp(y.to_i64() + j.to_i64() - r, 0, h - 1)
-            add_scaled(mut o, taps[j], mid[(yy * w).to_u64()..((yy + 1) * w).to_u64()])
+    picture.par.runs(mut out, gw, per) { (i: u64, mut run: [f32]) -> () =>
+        for n in 0..run.len() / gw {
+            let y = (i * per + n).to_i64()
+            for j in 0..taps.len() {
+                let yy = std.num.clamp(y + j.to_i64() - r, 0, h - 1).to_u64()
+                add_scaled(mut run[n * gw..(n + 1) * gw], taps[j], mid[yy * gw..(yy + 1) * gw])
+            }
         }
     }
     Gray { w: g.w, h: g.h, px: move out }
 }
 
-/// Resize to `nw x nh`, low-passing first when shrinking.
+/// Resize to `nw x nh`, low-passing first when shrinking. Of an empty
+/// picture, zeros.
 pub fn Gray.resize(g: Gray, nw: u64, nh: u64) -> Gray needs { picture.Work } {
+    let out = Gray.new(nw, nh, 0.0)
+    if out.px.len() == 0 || g.px.len() == 0 { return out }
     let fx = g.w.to_f32() / nw.to_f32()
     let fy = g.h.to_f32() / nh.to_f32()
     let f = std.f32.max(fx, fy)
     let src = if f > 1.0 { g.blur(0.5 * f) } else { g.clone() }
-    let out = Gray.new(nw, nh, 0.0)
     for y in 0..nh {
         let sy = (y.to_f32() + 0.5) * fy - 0.5
         let row = out.px.slice_mut(y * nw, (y + 1) * nw)
@@ -166,13 +214,14 @@ fn unit(g: Gray) -> Gray {
 /// Smooth value noise with features about `scale` pixels apart, zero
 /// mean, unit standard deviation.
 pub fn Gray.noise(w: u64, h: u64, scale: f32, seed: u64) -> Gray {
+    let out = Gray.new(w, h, 0.0)
+    if out.px.len() == 0 { return out }
     let rng = picture.Rng.new(seed)
     let step = std.f32.max(scale, 1.0)
     let gw = (w.to_f32() / step).to_u64() + 3
     let gh = (h.to_f32() / step).to_u64() + 3
     let grid: Vec<f32> = Vec.with_capacity(gw * gh)
     for _ in 0..gw * gh { grid.push(rng.f() - 0.5) }
-    let out = Gray.new(w, h, 0.0)
     for y in 0..h {
         let gy = y.to_f32() / step
         let j = gy.to_u64()
@@ -190,12 +239,13 @@ pub fn Gray.noise(w: u64, h: u64, scale: f32, seed: u64) -> Gray {
 }
 
 /// Fractal noise: octaves from `scale` down to `scale / 2^(octaves-1)`,
-/// each half as strong; unit standard deviation.
+/// each half as strong; unit standard deviation. Octaves past the 32nd
+/// are left out: weaker than one part in 2^32, they are lost in an f32.
 pub fn Gray.fbm(w: u64, h: u64, scale: f32, octaves: u32, seed: u64) -> Gray {
     let acc = Gray.new(w, h, 0.0)
     let amp: f32 = 1.0
-    for o in 0..octaves {
-        let n = Gray.noise(w, h, scale / (1i32 << o.to_i32()).to_f32(), seed.wrapping_add(o.to_u64() * 7919))
+    for o in 0..std.num.min(octaves, 32) {
+        let n = Gray.noise(w, h, scale / (1u64 << o.to_u64()).to_f32(), seed.wrapping_add(o.to_u64() * 7919))
         acc = acc.zip(n) { a, b => a + amp * b }
         amp = amp * 0.5
     }
@@ -217,18 +267,28 @@ pub fn Gray.zip(g: Gray, o: Gray, f: (f32, f32) -> f32) -> Gray {
     Gray { w: g.w, h: g.h, px: move px }
 }
 
+/// The `w x h` pixels from `(x0, y0)`; where they reach past the picture's
+/// edge, only the part inside it (so a smaller picture, down to an empty
+/// one).
 pub fn Gray.crop(g: Gray, x0: u64, y0: u64, w: u64, h: u64) -> Gray {
-    let out = Gray.new(w, h, 0.0)
-    for y in 0..h {
+    if w == 0 || h == 0 { return Gray.new(w, h, 0.0) }
+    let cw = std.num.min(w, if x0 < g.w { g.w - x0 } else { 0 })
+    let ch = std.num.min(h, if y0 < g.h { g.h - y0 } else { 0 })
+    let out = Gray.new(cw, ch, 0.0)
+    if out.px.len() == 0 { return out }
+    for y in 0..ch {
         let s = (y0 + y) * g.w + x0
-        let _ = std.slice.copy_from(mut out.px[y * w..(y + 1) * w], g.px[s..s + w])
+        let _ = std.slice.copy_from(mut out.px[y * cw..(y + 1) * cw], g.px[s..s + cw])
     }
     out
 }
 
 /// Fine texture with the picture removed and the level evened out:
 /// the picture minus a blur at `sigma`, smoothed at `smooth`, divided
-/// by its local strength, clipped. What the reader works on.
+/// by its local strength, clipped. What the reader works on, and so where
+/// pixels that are not numbers end: the result is always within -3..=3, 0
+/// where it would be NaN. ([`Gray.from_rgba`] makes only numbers; a `Gray`
+/// made another way may hold anything.)
 pub fn Gray.whiten(g: Gray, sigma: f32, smooth: f32) -> Gray needs { picture.Work } {
     let low = g.blur(sigma)
     let fine = g.zip(low) { a, b => a - b }
@@ -236,5 +296,8 @@ pub fn Gray.whiten(g: Gray, sigma: f32, smooth: f32) -> Gray needs { picture.Wor
     let sq = r.map { v => v * v }
     let e = sq.blur(3.0 * std.f32.max(sigma, 1.0))
     let floor: f32 = 0.8 / 255.0
-    r.zip(e) { v, e => std.f32.clamp(v / std.f32.max(e.sqrt(), floor), -3.0, 3.0) }
+    r.zip(e) { v, e =>
+        let q = std.f32.clamp(v / std.f32.max(e.sqrt(), floor), -3.0, 3.0)
+        if q != q { 0.0 } else { q }
+    }
 }

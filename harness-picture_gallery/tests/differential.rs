@@ -25,9 +25,6 @@ fn label(c: &Case) -> String {
 
 #[test]
 fn blood_agrees_with_the_reference_on_random_cases() {
-    if !vb_picture_gallery::reference_is_optimised() {
-        return;
-    }
     let Some(blood) = Blood::load_or_skip() else { return };
     let (n, seed) = (env("VB_DIFF_CASES", 300), env("VB_DIFF_SEED", 1));
     let (mut t, mut results) = (Tally::new(), 0);
@@ -60,9 +57,6 @@ fn blood_agrees_with_the_reference_on_random_cases() {
 /// scene, smaller.
 #[test]
 fn the_apps_sizes_agree() {
-    if !vb_picture_gallery::reference_is_optimised() {
-        return;
-    }
     let Some(blood) = Blood::load_or_skip() else { return };
     let large = env("VB_LARGE", 0) == 1;
     let (n, sizes): (u64, &[(u64, u64)]) = if large { (48, &[(1024, 768), (2048, 1536)]) } else { (12, &[(512, 384)]) };

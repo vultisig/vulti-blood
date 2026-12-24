@@ -96,29 +96,36 @@ pub fn style_name(style: u64, out: &mut [u8]) -> i32 {
     put_text(some!(STYLES.get(style as usize)).name(), out)
 }
 
-fn picture_ok(w: u64, h: u64) -> bool {
-    (1..=8192).contains(&w) && (1..=8192).contains(&h) && w * h <= 1 << 24
+/// The bytes of a `w x h` picture: 0 for one that comes out empty, which is
+/// then drawn all the same, to see that it does.
+fn rgba_len(w: u64, h: u64) -> u64 {
+    let side = gallery::MAX_SIDE as u64;
+    if w > side || h > side || w * h > gallery::MAX_PIXELS as u64 {
+        return 0;
+    }
+    4 * w * h
+}
+
+fn put_rgba(px: &[u8], out: &mut [u8]) -> i32 {
+    if px.is_empty() {
+        return VB_NONE;
+    }
+    put(px, out)
 }
 
 pub fn gallery(index: u64, w: u64, h: u64, out: &mut [u8]) -> i32 {
-    if index >> 32 != 0 || !picture_ok(w, h) {
-        return VB_NONE;
-    }
-    if (out.len() as u64) < 4 * w * h {
+    if (out.len() as u64) < rgba_len(w, h) {
         return VB_TOO_SMALL;
     }
-    put(&gallery::gallery(index as usize, w as usize, h as usize), out)
+    put_rgba(&gallery::gallery(index as usize, w as usize, h as usize), out)
 }
 
 pub fn render(style: u64, variant: u64, seed: u64, w: u64, h: u64, out: &mut [u8]) -> i32 {
     let s = *some!(STYLES.get(style as usize));
-    if !picture_ok(w, h) {
-        return VB_NONE;
-    }
-    if (out.len() as u64) < 4 * w * h {
+    if (out.len() as u64) < rgba_len(w, h) {
         return VB_TOO_SMALL;
     }
-    put(&gallery::render(s, variant as usize, seed, w as usize, h as usize), out)
+    put_rgba(&gallery::render(s, variant as usize, seed, w as usize, h as usize), out)
 }
 
 pub fn jpeg(img: &[u8], q: u64, out: &mut [u8]) -> i32 {
@@ -155,7 +162,7 @@ fn shrunk(w: u64, h: u64, longest: u64) -> (u64, u64) {
 
 pub fn shrink(img: &[u8], longest: u64, out: &mut [u8]) -> i32 {
     let (w, h) = some!(sides(img));
-    if w < 2 || h < 2 || longest > MAX_SIDE {
+    if longest > MAX_SIDE {
         return VB_NONE;
     }
     let (nw, nh) = shrunk(w, h, longest);
@@ -170,27 +177,24 @@ pub fn shrink(img: &[u8], longest: u64, out: &mut [u8]) -> i32 {
 
 const SHOT: usize = 8 + 4 * 1170 * 2532;
 
-fn shot_ok(w: u64, h: u64) -> bool {
-    w >= 2 && h >= 2 && (h as f32 * (1170.0 / w as f32)).round() >= 1.0
-}
-
 pub fn screenshot(img: &[u8], out: &mut [u8]) -> i32 {
-    let (w, h) = some!(sides(img));
-    if !shot_ok(w, h) {
-        return VB_NONE;
-    }
+    some!(sides(img));
     if out.len() < SHOT {
         return VB_TOO_SMALL;
     }
     put_image(&attack::screenshot(&some!(image(img))), out)
 }
 
+/// The print is held at twice the picture's size, several times over: a
+/// limit on the memory of one call, not on what the Rust can take.
 fn print_ok(w: u64, h: u64) -> bool {
-    (2..=8192).contains(&w) && (2..=8192).contains(&h) && w * h <= 1 << 24
+    w * h <= 1 << 24
 }
 
-/// The bytes of a photo `span` across.
+/// The bytes of a photo asked to be `span` across, which [`attack`] holds to
+/// 1 to 8192.
 fn photo_len(span: f32) -> usize {
+    let span = if span.is_nan() { 1.0 } else { span.clamp(1.0, 8192.0) };
     8 + 4 * (span * 1.5) as usize * (span * 1.2) as usize
 }
 
@@ -203,7 +207,7 @@ pub fn print_photo(img: &[u8], printer: u64, span: u64, tilt: u64, rot: u64, see
         1 => Printer::Laser,
         _ => return VB_NONE,
     };
-    if !print_ok(w, h) || !(1.0..=8192.0).contains(&span) || !(-1.0..=1.0).contains(&tilt) {
+    if !print_ok(w, h) {
         return VB_NONE;
     }
     if out.len() < photo_len(span) {
@@ -220,7 +224,7 @@ pub fn suite(img: &[u8], index: u64, out: &mut [u8]) -> i32 {
     let (w, h) = some!(sides(img));
     let suite = attack::suite();
     let (_, damage) = some!(suite.get(index as usize));
-    if !print_ok(w, h) || !shot_ok(w, h) {
+    if !print_ok(w, h) {
         return VB_NONE;
     }
     let area = |(w, h): (u64, u64)| 8 + 4 * (w * h) as usize;
@@ -238,9 +242,24 @@ pub fn suite(img: &[u8], index: u64, out: &mut [u8]) -> i32 {
     put_image(&damage(&some!(image(img))), out)
 }
 
+/// gallery.rs's `times`, which like the rest of its `Steady` is private
+/// there; so [`math`] has these written out, and the pictures themselves
+/// check that they are the same.
+fn times(mut x: f32, mut n: u32) -> f32 {
+    let mut out = 1.0;
+    while n > 0 {
+        if n & 1 == 1 {
+            out *= x;
+        }
+        x *= x;
+        n >>= 1;
+    }
+    out
+}
+
 pub fn math(xs: &[u8], ys: &[u8], which: u64, out: &mut [u8]) -> i32 {
     let n = xs.len() / 4;
-    if n == 0 || xs.len() != 4 * n || ys.len() != xs.len() || n > 1 << 20 || which > 18 {
+    if n == 0 || xs.len() != 4 * n || ys.len() != xs.len() || n > 1 << 20 || which > 19 {
         return VB_NONE;
     }
     if which == 5 && (0..n).any(|i| u32_at(ys, i) > 64) || which == 6 && (0..n).any(|i| f32_at(ys, i) == 0.0) {
@@ -255,11 +274,11 @@ pub fn math(xs: &[u8], ys: &[u8], which: u64, out: &mut [u8]) -> i32 {
         let (x, y) = (f32_at(xs, i), f32_at(ys, i));
         let r = match which {
             0 => one(x.cos()),
-            1 => one(x.sin()),
+            1 => one((x as f64).sin() as f32),
             2 => one(x.ln()),
             3 => one(x.powf(y)),
             4 => one(x.hypot(y)),
-            5 => one(x.powi(y.to_bits() as i32)),
+            5 => one(times(x, y.to_bits())),
             6 => one(x.rem_euclid(y)),
             7 => one(x % y),
             8 => one(x.round()),
@@ -269,10 +288,11 @@ pub fn math(xs: &[u8], ys: &[u8], which: u64, out: &mut [u8]) -> i32 {
             12 => one(x.min(y)),
             13 => (x.total_cmp(&y) as i64 + 1) as u64,
             14 => one(x.signum()),
-            15 => two(black_box((x as f64).to_radians().sin_cos()).0),
-            16 => two(black_box((x as f64).to_radians().sin_cos()).1),
-            17 => one(black_box(x.sin_cos()).0),
-            _ => one(black_box(x.sin_cos()).1),
+            15 => two((x as f64).to_radians().sin()),
+            16 => two(black_box((x as f64).to_radians()).cos()),
+            17 => one(black_box(x as f64).cos() as f32),
+            18 => one((x as f64).powf(y as f64) as f32),
+            _ => one((x as f64).exp() as f32),
         };
         out[8 * i..8 * i + 8].copy_from_slice(&r.to_le_bytes());
     }

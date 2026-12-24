@@ -1,10 +1,10 @@
 //! The reference is a copy (src/reference/): each file is byte for byte
-//! the one at the pinned commit of the local Vulti clone. Skipped, with a
-//! note, where that clone is not there.
+//! the one at the pinned commit of the local Vulti clone (the last of its
+//! branch harden-picture_gallery; the port before that was of 336499a3).
 
 use std::process::Command;
 
-const PIN: &str = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf";
+const PIN: &str = "b373506d43521263cec6e7f9e4013fa96e070d77";
 const FILES: [&str; 5] = ["mod.rs", "hidden/image.rs", "hidden/par.rs", "hidden/gallery.rs", "hidden/attack.rs"];
 
 #[test]
@@ -12,7 +12,7 @@ fn the_copy_is_the_pinned_source() {
     let root = vb_kit::repo_root();
     let clone = root.join("../vulti-new");
     if !clone.is_dir() {
-        println!("{} is not there: skipped", clone.display());
+        vb_picture_gallery::may_skip("no Vulti clone beside this repository");
         return;
     }
     for f in FILES {

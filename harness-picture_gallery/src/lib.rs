@@ -17,14 +17,13 @@ pub mod ops;
 pub mod seam_c;
 pub mod vectors;
 
-/// Whether the reference here is the one to compare with. Its pictures
-/// depend on the optimiser: with it, a sine and a cosine of one angle are
-/// one call with other results than two (tests/math.rs). The vectors and
-/// the port are the optimised build's, the one the app ships, so in a debug
-/// build the tests that run the reference say so and stop.
-pub fn reference_is_optimised() -> bool {
-    if vb_kit::debug_build() {
-        println!("SKIPPED: an unoptimised reference draws other pictures; use --release");
-    }
-    !vb_kit::debug_build()
+/// Whether a test that cannot run here (no Blood library, no Vulti clone)
+/// may be passed over: only if `VB_ALLOW_SKIP=1` says so. A test that
+/// checked nothing must not look like one that passed.
+pub fn may_skip(what: &str) {
+    assert!(
+        std::env::var("VB_ALLOW_SKIP").as_deref() == Ok("1"),
+        "{what}: nothing was checked (VB_ALLOW_SKIP=1 to pass over it)"
+    );
+    println!("SKIPPED: {what}");
 }

@@ -13,9 +13,6 @@ fn load() -> Vec<(Case, Answer)> {
 
 #[test]
 fn the_reference_writes_the_same_file() {
-    if !vb_picture_gallery::reference_is_optimised() {
-        return;
-    }
     let file = std::fs::read(vectors::path()).expect("vectors/picture_gallery.bin");
     assert!(vectors::write(&gen::vector_cases(), &Direct) == file, "the file is stale");
 }
@@ -34,9 +31,6 @@ fn every_operation_has_results_and_refusals() {
 
 #[test]
 fn the_reference_reproduces_the_vectors_through_c() {
-    if !vb_picture_gallery::reference_is_optimised() {
-        return;
-    }
     let c = RustC(Fns::reference());
     let mut t = Tally::new();
     for (i, (case, want)) in load().iter().enumerate() {
@@ -57,4 +51,75 @@ fn blood_reproduces_the_vectors() {
     }
     println!("Blood against {} vectors:\n{}", v.len(), t.report());
     t.assert_clean();
+}
+
+/// The gallery's five pictures whose trees moved (issue 6 of
+/// blood/picture_gallery/HARDENING.md).
+fn moved(case: &Case) -> bool {
+    let n = &case.nums;
+    match case.name() {
+        "gallery" => n[0] % 12 == 8 || n[0] % 48 == 18,
+        // Farmland; a lagoon with an island.
+        "render" => n[0] == 8 || n[0] == 6 && n[1] % 4 == 1,
+        _ => false,
+    }
+}
+
+/// What the hardening changed of the answers from before it, and that it
+/// changed nothing else. An answer is the same bit for bit, or it was a
+/// refusal (the Rust panicked there), or it is one of these: a drawn
+/// picture, in fewer than one byte in 10,000 (another sine in the last place,
+/// another sum; a pixel on an edge may then fall to its other side), except
+/// where trees moved; the sweep's functions 1, 17 and 18, which are asked
+/// for others now. Pictures of 320 x 240 are kept as digests: how far those
+/// moved is in tests/vulti.rs.
+#[test]
+fn the_answers_from_before_stand() {
+    let file = std::fs::read(vectors::path_before()).expect("vectors/picture_gallery.before.bin");
+    let old = vectors::read(&file).expect("a well-formed vectors file");
+    assert_eq!(old.len(), gen::BEFORE);
+    let blood = Blood::load_or_skip();
+    let sides: Vec<(&str, &dyn Seam)> = std::iter::once(("the reference", &Direct as &dyn Seam))
+        .chain(blood.iter().map(|b| ("Blood", b as &dyn Seam)))
+        .collect();
+    for (who, side) in sides {
+        let mut n = std::collections::BTreeMap::<String, usize>::new();
+        let mut far = (0, 0, 0u8);
+        for (i, (case, was)) in old.iter().enumerate() {
+            let now = Answer::of(&side.run(case));
+            let what = match (was, &now) {
+                (Answer::None, Answer::None) => "refused still".into(),
+                (Answer::None, _) => format!("{}: refused then, answered now", case.name()),
+                (_, Answer::None) => panic!("{who}: case {i} is refused now"),
+                (a, b) if a == b => "the same".into(),
+                (Answer::Whole(a), Answer::Whole(b)) if ["gallery", "render"].contains(&case.name()) => {
+                    assert_eq!(a.len(), b.len(), "{who}: case {i}");
+                    if moved(case) {
+                        format!("{}: trees moved", case.name())
+                    } else {
+                        let d: Vec<u8> = a.iter().zip(b).map(|(a, b)| a.abs_diff(*b)).collect();
+                        far = (far.0 + d.iter().filter(|d| **d > 0).count(), far.1 + d.len(), far.2.max(*d.iter().max().unwrap()));
+                        format!("{}: a last place", case.name())
+                    }
+                }
+                (Answer::Digest(a, _), Answer::Digest(b, _)) if ["gallery", "render"].contains(&case.name()) => {
+                    assert_eq!(a, b, "{who}: case {i}");
+                    format!("{}: large, its digest differs", case.name())
+                }
+                _ => {
+                    let asked = case.name() == "math" && [1, 17, 18].contains(&case.nums[0]);
+                    assert!(asked, "{who}: case {i}, {}, changed", case.name());
+                    "math: another function".into()
+                }
+            };
+            *n.entry(what).or_default() += 1;
+        }
+        println!(
+            "{who}, of {} answers from before: {n:#?}; in the pictures that moved by a last place, \
+             {} bytes of {}, by at most {}",
+            old.len(), far.0, far.1, far.2
+        );
+        assert!(far.0 * 10_000 < far.1, "{who}: {} bytes", far.0);
+        assert_eq!(n.values().sum::<usize>(), old.len());
+    }
 }

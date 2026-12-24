@@ -17,4 +17,8 @@ vb-kit = { path = "../harness-kit" }
 # tests/vulti.rs: the copy, as this crate builds it, against vulti-core
 # itself, whose gallery is public as `emergency::gallery_picture`.
 [dev-dependencies]
-vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }
+vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "b373506d43521263cec6e7f9e4013fa96e070d77" }
+# As it was before the hardening: what the pictures changed by.
+vulti-core-before = { package = "vulti-core", git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }
+# For the tests inside the copied gallery.rs.
+sha2 = { version = "0.10", features = ["compress"] }

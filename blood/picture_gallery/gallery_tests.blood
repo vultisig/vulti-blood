@@ -49,5 +49,57 @@ test "total_cmp orders as Rust's" {
 }
 
 test "whole powers" {
-    assert picture.powi(0.85, 0) == 1.0 && picture.powi(3.0, 5) == 243.0 && picture.powi(-2.0, 3) == -8.0
+    assert powi(0.85, 0) == 1.0 && powi(3.0, 5) == 243.0 && powi(-2.0, 3) == -8.0
+}
+
+test "every index and size has a picture or none" {
+    provide { std.tasks.PoolTasks, picture.Libm, picture.Libmf } {
+        for i in 0..GALLERY {
+            for (w, h) in [(0u64, 0u64), (0, 7), (7, 0), (MAX_SIDE + 1, 1), (1, MAX_SIDE + 1), (std.u64.MAX, std.u64.MAX)] {
+                assert gallery(i, w, h).len() == 0
+            }
+        }
+        assert gallery(0, MAX_SIDE, 2049).len() == 0
+        assert gallery(std.u64.MAX, 5, 3).len() == 60
+    }
+}
+
+test "noise by rows is the whole plane's" {
+    provide { std.tasks.PoolTasks, picture.Libm, picture.Libmf } {
+        // The squeeze against the base's resize of the plane, at sizes on
+        // one thread and on several.
+        for (w, h, sx, sy) in [(40u64, 30u64, 9.0f32, 3.0f32), (1, 25, 4.0, 1.0), (30, 1, 4.0, 2.0), (330, 210, 12.0, 5.0), (30, 20, 2.0, 6.0)] {
+            let gh = std.num.max((h.to_f32() * sx / sy).round().to_u64(), 2)
+            let whole = fbm(std.num.max(w, 2), gh, sx, 3, 5).resize(w, h)
+            assert stretched(w, h, sx, sy, 3, 5).px == whole.px
+        }
+    }
+}
+
+test "noise is as strong at any size" {
+    // 25 million values: past 2^20 a sum in f32 no longer takes in 1/16.
+    let flat = Octave {
+        grid: std.Vec.filled(9, 0.25),
+        gw: 3,
+        scale: 8192.0,
+        left: std.Vec.filled(4096, 0),
+        on: std.Vec.filled(4096, 0.5),
+        amp: 1.0,
+        sd: 1.0,
+    }
+    let n = Noise { w: 4096, h: 6000, octaves: [move flat], sd: 1.0 }
+    provide { std.tasks.PoolTasks } { assert n.deviation() == 0.25 }
+}
+
+test "a scene draws as many numbers at any size" {
+    provide { std.tasks.PoolTasks, picture.Libm, picture.Libmf } {
+        for i in 0..GALLERY {
+            let seed = 0x5eed_1000 + i
+            let small = picture.Rng.new(seed)
+            let _ = scene(mut small, style_of(i), variant_of(i), seed, 96, 72)
+            let large = picture.Rng.new(seed)
+            let _ = scene(mut large, style_of(i), variant_of(i), seed, 200, 150)
+            assert small.f() == large.f() && small.f() == large.f()
+        }
+    }
 }

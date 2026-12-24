@@ -18,6 +18,11 @@ pub fn path() -> PathBuf {
     vb_kit::repo_root().join("vectors/picture_gallery.bin")
 }
 
+/// The file as it was before the hardening (of the port of 336499a3).
+pub fn path_before() -> PathBuf {
+    vb_kit::repo_root().join("vectors/picture_gallery.before.bin")
+}
+
 /// FNV-1a, 64 bits, from two starts, over the length and the bytes.
 pub fn digest(b: &[u8]) -> [u64; 2] {
     [0xcbf2_9ce4_8422_2325, 0x9E37_79B9_7F4A_7C15].map(|start: u64| {

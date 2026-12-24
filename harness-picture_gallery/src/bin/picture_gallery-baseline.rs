@@ -5,11 +5,12 @@
 //! (only the rows whose name has one of the words)
 //!
 //! `... picture_gallery-baseline once rust|blood INDEX W H` draws one
-//! gallery picture and stops, for `/usr/bin/time -l` to measure.
+//! gallery picture and stops, for `/usr/bin/time -l` to measure; with
+//! `photo` for INDEX, an 1800 px photo of an inkjet print of a W x H one.
 //!
-//! Threads: the reference's blur uses 8 (par.rs) on 65,536 values or more.
-//! The Blood library uses its task pool's width: `BLOOD_THREADS`, or all of
-//! the machine's. Everything but the blurs is one thread on both sides.
+//! Threads: at most 8 on both sides (par.rs; in Blood at most 8 runs of rows
+//! on its task pool, which `BLOOD_THREADS` can make smaller), for the noise
+//! and the blurs of 65,536 values or more. The rest is one thread.
 
 use std::hint::black_box;
 use std::time::Instant;
@@ -37,8 +38,13 @@ fn main() {
     let rust = RustC(Fns::reference());
     let blood = Blood::load_or_skip();
     if args.first().is_some_and(|a| a == "once") {
-        let n = args[2..5].iter().map(|x| x.parse().expect("a number")).collect();
-        let c = Case::new("gallery", vec![], n);
+        let n: Vec<u64> = args[3..5].iter().map(|x| x.parse().expect("a number")).collect();
+        let c = if args[2] == "photo" {
+            let img = gen::image(&mut Rng::new(1), Kind::Picture, n[0] as usize, n[1] as usize);
+            Case::new("print_photo", vec![img], vec![0, bits(1800.0), bits(0.2), bits(4.0), 1])
+        } else {
+            Case::new("gallery", vec![], vec![args[2].parse().expect("an index"), n[0], n[1]])
+        };
         let out = match args[1].as_str() {
             "rust" => rust.run(&c),
             _ => blood.expect("the library").run(&c),
