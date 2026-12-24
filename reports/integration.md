@@ -2,77 +2,118 @@
 
 **Branch `integrate-hardening`** (local, never pushed), worktree
 `/Users/dev/Dev/Vulti/worktrees/integrate-hardening`, from `336499a`.
-Tip: `a7ca1a97b93688b1f6fb58f0555b00f96259a6dc`.
+Tip: `5e81b869d2b33105b102abda1d6f25e054b9f70f`.
 
-It holds all 22 hardening branches: 235 commits, each kept as it was, 23 merge
-commits, and 12 commits of mine or applied by me that make them fit together.
-harden-apps is in up to `f3c63e8`; its later commits are not (see "Still to
-merge").
+It holds all 22 hardening branches: 251 commits, each kept as it was, 25 merge
+commits, and 14 commits of mine or applied by me that make them fit together.
+The last two merges brought harden-apps to `17f022f` and harden-sync to
+`f17ee6e`, their final tips.
 
-- **Do not release this yet: with an old and a new device in one vault, a login
-  can vanish from every device** (R1). It comes from one commit of harden-sync.
-  A fix is tried and shown below; it is not on the branch.
-- **Tests:** the core has 690 passed, 0 failed, 8 ignored (391, 0 and 4 before).
-  Desktop 403 of 403, Android 39 of 39, extension 172 of 172. The Apple checks
+- **The fault that could delete a login from every device is fixed** (R1). A
+  smaller one is open, with a two-line fix to approve (R2).
+- **Tests:** the core has 699 passed, 0 failed, 8 ignored (391, 0 and 4 before).
+  Desktop 409 of 409, Android 39 of 39, extension 172 of 172. The Apple checks
   pass, with one reservation ("State of the tree").
 - **Your decisions:** eleven, D0 to D10.
 - **A security fix users need soon:** the browser extension could give a login
   to another owner's frame (L3). It needs a release of both app and extension.
 
-## Fix before a release
+## Old and new devices together
 
-### R1. An old and a new device delete each other's copy of a login (`21e8f26`)
+### R1. A login could vanish from every device: fixed
 
-The path: a login is saved on a locked device. Another device adds the same
-login, unlocked and later, with the same password. A third device had already
-taken in the locked save. Now there are two copies of one login:
+**What it was.** Since `21e8f26`, an old and a new device could each delete the
+other's copy of a login that was saved while locked and added again unlocked.
+After a sync both copies were gone, with the password. Seed 833 in
+`reports/hardening/quick.md` was this too.
 
-1. The old app folds the early copy into the later login and deletes the copy.
-2. The new app takes the later login for a separate one (the new rule of
-   `21e8f26`), then joins both because the passwords match, and keeps the
-   **early copy**. It deletes the later login.
-3. They sync. Both are deleted, on every device, with the password.
+**The fix**, by harden-sync's author: `abbce4e` and the patch `b80e0e4`. Of several
+entries for one login, every device now keeps the one the old app would keep.
+My own earlier candidate is dropped: by the author's account it lost the
+deleted copy's history. Three
+more commits came with it:
 
-**Reproduced** with the real old core (`336499a`) beside the merged one: 0
-logins left on all three devices. Old only: 1 left. New only: 1 left. The commit
-before `21e8f26` keeps it; `21e8f26` loses it. This is also what is behind seed
-833 in `reports/hardening/quick.md`. That report describes it as a newer locked
-save that replaced a password without review. In fact the login was already
-deleted by both sides, and the locked save, finding none, became a new login.
+- `df17d0d`: the deletion of such a copy is dated by the copy, not by the
+  clock. An old device still accepts it. When both have deleted the copy, the
+  later date stands, and the copy is gone either way.
+- `5613a63`: the copy's earlier passwords go into the login's history, where
+  there is room for them.
+- `13ec46e`: a waiting save no longer names a login that is gone.
 
-**Candidate, tried in a scratch copy only.** Where the passwords match and both
-versions name the site alike, do what the old app does:
+**What I checked.** I read the commits and the patch. The order of what stays is
+the same on every device for every pair, so no two can delete crosswise. No
+stored or sent format changed. The 8 short cases all keep the login; before,
+the 2 with an old and a new device on `bank.com` lost it.
 
-```
-let as_released = site.as_deref() == Some(key.0.as_str());
-if to.created_at > copy.created_at && (to.password != copy.password || !as_released) {
-    continue;
-}
-```
+I also wrote a wider model: 26 random steps on two or three devices, with saves,
+edits and deletions, locked and unlocked, reviews, and clocks that differ. It
+runs the real old and new cores, 2,000 runs for each mix. All runs settle and
+end the same. "Login gone" means that nobody deleted it and no entry for its
+site and username is left:
 
-(`fold_early_logins` in `sync.rs`; the first line is new.) The short case keeps
-the login in all eight combinations, seed 833 loses nothing, and 1,600 runs of
-the fleet model settle with no password lost. The six test
-files on syncing and merging pass (57 tests). It needs its own test
-and the eye of harden-sync's author. I did not commit it: it is new sync
-behaviour, not something the merge requires.
+| Devices | Login gone: before | after | Unlocked password nowhere: before | after | Locked password nowhere: before | after |
+|---|---|---|---|---|---|---|
+| three old | 0 | **0** | 306 | 306 | 229 | 229 |
+| three new | 0 | **0** | 6 | 3 | 19 | 2 |
+| old + new | 57 | **0** | 85 | 61 | 226 | 111 |
+| old + old + new | 63 | **0** | 147 | 121 | 250 | 139 |
+| old + new + old | 63 | **0** | 135 | 114 | 242 | 123 |
+| new + old + old | 57 | **0** | 155 | 134 | 236 | 129 |
+| old + new + new | 56 | **0** | 91 | 70 | 210 | 94 |
+| new + old + new | 68 | **0** | 108 | 80 | 233 | 93 |
+| new + new + old | 59 | **0** | 99 | 68 | 207 | 88 |
+
+The models ran on `b80e0e4`; the one commit after it changes only the decoy's
+copies. My first model, 2,000 runs for each of four mixes: all settle, none differ, no
+password lost, seed 833 included.
+
+**What remains, for the release notes:** *"Update all your devices. Until
+then, a password can in rare cases be lost when one login was saved or changed
+on two devices before they synced, as can happen today."* The old app folds copies its own way, and a
+new device cannot tell that deletion from the user's. With old and new devices
+mixed, the author counts 57 to 198 lost unlocked passwords in 16,200 runs of each mix. My
+model is harsher and counts more, but fewer than with old devices only, in
+every mix.
+
+### R2. Joining two logins can drop an edit made meanwhile: open, rare
+
+Found by the wider model, with **new devices only**: an unlocked password lost
+in 3 of 2,000 runs, a locked one in 2. Traced (seed 112):
+
+1. A site has two logins, A and B, with the same username.
+2. On one device, A gets the password that B has. The device joins them into
+   one and deletes B.
+3. Meanwhile, on another device, B got a new password.
+4. The deletion of B is dated by A's change, so it is newer than B's new
+   password. That password is gone, with no review.
+
+`df17d0d` puts the same fault right for folded copies. Its message says that
+joined logins are already dated so; they are not.
+
+**Candidate, in a scratch copy only:** in the join in `sync.rs`, date each
+deletion `e.updated_at + 1` instead of `newest + 1`, in both places. With it, new
+devices lost 0 and 0 in 2,000 runs, no mix got worse, and all still settle.
+The core's seven test files on syncing and merging pass with it (70 tests). It has
+no test of its own yet. I did not commit it: it is new sync behaviour, for harden-sync's author.
+
+**Question:** take it before the release? I would.
 
 ## How to review this
 
 Each commit in the last section has a class and a risk mark: **decide** (11),
-**look** (48), or low (176). Read the marked ones; sample the rest.
+**look** (57), or low (183). Read the marked ones; sample the rest.
 
 | Sitting (about an hour) | What | Where |
 |---|---|---|
-| 1 | R1 and decisions D0 to D10, then the reconciliation commits | this file |
+| 1 | R1, R2 and decisions D0 to D10, then the reconciliation commits | this file |
 | 2 | Who gets a login: extension, login page, host reader | L3, L9; harden-extension-site, harden-login_page |
 | 3 | Sync, first half: merging versions | D1; harden-merge, `6bbf6cc` |
-| 4 | Sync, second half: the log, deletions, batches, old and new devices | R1, D0, L4; harden-sync, `b9f046a` |
+| 4 | Sync, second half: the log, deletions, batches, old and new devices | R1, R2, D0, L4; harden-sync, `b9f046a`, `b80e0e4` |
 | 5 | Code near the cryptography, with a cryptographer if you can | L1, L2, D5, D9; harden-cproto, harden-hashes, `dfab87e`, `2e56ceb` |
 | 6 | One-time codes, importing, CSV | D4, L8, L11; harden-totp, harden-code_import, harden-csv, `ecc3a44` |
 | 7 | Password health, generated passwords, use history, lost devices | L7, L10, L12, D7 |
 | 8 | Scan ID and items | D2, D3; harden-idscan, harden-item |
-| 9 | The apps | D8, L5; harden-apps, `4231524` |
+| 9 | The apps | D8, L5, L13 to L15; harden-apps, `4231524` |
 | 10 | Quick tier, passkeys, SSH, backups | D0, D10; harden-quick |
 | 11 | Picture key, then wipes (sample) | D6, L6; harden-picture*, harden-cvault, harden-small3 |
 
@@ -93,7 +134,7 @@ understands them.
 - **The two must stay together.** Without the patch 171 of 300 modelled pairs of
   an old and a new device never settled (by its author). With it, on this
   branch: 4,000 runs of old and new devices in four mixes, all
-  settle and end the same. One lost a password (seed 833): that is R1, not this.
+  settle and end the same.
 - **Nothing stored or sent changes its format.** The patch only decides which
   login an old device's locked Edit belongs to. A password change still waits
   for review.
@@ -377,6 +418,63 @@ A device's record may carry a new optional member, `s`. Old apps ignore it, and
 drop it when they write the record. A damaged watermark counts as unknown.
 "Not synced yet" is shown for a device without a time.
 
+### L13. Which login a change from the browser reaches (`d1aa67f`, `6d4ee99`)
+
+Edit and Save 2FA code now change a login of the page's own site, the one
+saved for this very host first. On the Mac, Edit can also move a login to
+another host of the same site; before, it said "saved" and did not move it.
+
+- **Beside the shared domains of D0: they agree.** Both apps ask the core what a
+  site is, so the new rule holds here too. Tried in Swift and Kotlin with one
+  username at `acme.okta.com` and `evil.okta.com`: each page finds only its own
+  login, and `third.okta.com` and `okta.com` find none.
+- **A login moves only when the user types another site** in the form, with the
+  vault unlocked and after the user check. An unchanged form never moves it.
+- **One thing to look at:** that check says "Save acme.okta.com", the *old*
+  site. It does not say where the login goes. This was so before for a move to
+  a different domain. **Question:** should it name the new site too? It needs
+  new text in every language.
+- **Two logins with one username on one site**, `bank.com` and
+  `login.bank.com`: on `www.bank.com` neither is preferred, so the first in the
+  vault is changed. The user is not asked which. Seen in both languages.
+- An agent with access to a login can also move it, to any site
+  (`vulti_set_site`), with no further question. That is as documented and not
+  new.
+- **Reverting:** `6d4ee99` is clean; `d1aa67f` conflicts.
+
+### L14. A question before two-device SSH keys stop working (`d5f4bfd`)
+
+If a device with an old app takes part in adding a device or making an
+emergency key, the vault loses its signing root. Each updated device that would
+lose it now asks, before any device has saved. Cancel on one leaves all as they
+were.
+
+- I read the order in the Swift and Kotlin code: a guest asks before its
+  "ready", the host after every "ready" and before it lets anyone save. Nothing
+  sent has changed, and no cryptographic code.
+- If only the old app's user is at hand, nobody is asked there: it cannot.
+- "Refresh its key" has no such question on Windows and Linux, and no screen at
+  all (by its author, not fixed).
+- **Question:** is the text right? "SSH keys that two devices sign with stop
+  working for good." It is in 10 languages; I did not check the translations.
+- **Reverting** is clean, and the keys are then lost without a word.
+
+### L15. The helpers between browser, agents and the Mac app (`7ed3e82`, `da1d982`)
+
+`vulti-native-host` and `vulti-mcp` were largely rewritten. They pass messages
+with passwords through memory that is wiped after each, and refuse one over
+1 MiB without stopping.
+
+- `da1d982`: after an update, the old helper hands its unanswered requests to
+  the new one through a socket only they hold. Before, one request went through
+  an environment variable, which the user's other programs can read. The new
+  helper still accepts that from an older one, and wipes it.
+- **A request may run twice**, if the app carried it out and closed before it
+  answered. By reading; it was so before.
+- **Not tried with signed helpers inside the real app.** The tests use an app
+  that the harness plays. Windows and Linux have none of the wiping.
+- **Reverting:** `da1d982` is clean; `7ed3e82` conflicts.
+
 ## Conflicts and how they were resolved
 
 | Merge | Where | Both sides | Resolution |
@@ -385,6 +483,7 @@ drop it when they write the record. A damaged watermark counts as unknown.
 | hashes onto picture_key | picture `tests.rs` | Each added tests | Both kept |
 | hashes onto totp | `totp.rs` | New crate names; wiped copies | Both: the new names in totp's code |
 | apps onto extension-site | SPEC.md 8.4 | Each changed other rows | Row by row, the side that changed it |
+| apps, last part (`cbe4a5b`); sync, last part (`85fbf7a`) | none | | |
 
 ## Reconciliation commits
 
@@ -404,6 +503,8 @@ These fix what merged without a conflict but did not fit.
 | S10 | `b9f046a` | The companion patch for harden-quick, as its author wrote it (D0) |
 | S11 | `09c1f2b` | The bindings' own checks expected the unpadded slot count |
 | S12 | `a7ca1a9` | **Five pinned outputs of harden-hashes changed when harden-quick came in.** Cause: the padding draws more of the test's fixed random bytes, which moves everything after it. Shown by building the store with the old number of decoys: all pins hold, unchanged. No key, seal or hash differs |
+| S13 | `b80e0e4` | The patch for harden-sync beside harden-quick, as its author wrote it (R1). harden-quick made each customer of a shared domain a site of its own; which copy an old device deletes is now read by the site that the old device sees |
+| S14 | `5e81b86` | **A fault that a merge brought in:** harden-merge keeps every password a losing version had. The decoy vault's copies are versions too, so each password you replaced went into the history of the decoy's copy, which the code promises never to do. The newest copy now wins whole. The engine test for this failed and passes again; a new core test covers two devices. **Look at this one:** I wrote it |
 
 ## Decisions resolved during the merge
 
@@ -425,32 +526,37 @@ harden-sync and after harden-quick: no difference in the bindings.
 
 ## State of the tree
 
-At the tip `a7ca1a9`, unless a line says otherwise. The app suites ran at
-`09c1f2b`; only a Rust test file differs.
+At the tip `5e81b86`, unless a line says otherwise.
 
 | What | Result |
 |---|---|
 | Core, before (`336499a`) | 37 result lines, 391 passed, 0 failed, 4 ignored; no warnings |
-| Core, after (`a7ca1a9`) | 68 result lines, 690 passed, 0 failed, 8 ignored; no warnings |
-| Desktop | 403 tests, 0 skipped, 0 failures, 0 errors |
+| Core, after (`5e81b86`) | 69 result lines, 699 passed, 0 failed, 8 ignored; no warnings. An earlier run at the same tip, with my models running beside it, had one failure: `a_picture_made_to_be_slow_is_given_up_on` took 8.5 s and may take 8. Alone it passes. It measures time, so a busy machine can fail it |
+| Desktop | 409 tests, 0 skipped, 0 failures, 0 errors |
 | Android unit tests | 39 tests, 0 skipped, 0 failures, 0 errors; without the step that checks for the phone's native libraries, which are not built in this worktree |
-| Extension `sites.mjs` | 172 passed, 0 failed, 0 known gaps. The 5 that failed in the branch's report passed here twice, so machine load is the likely cause |
+| Extension `sites.mjs` | 172 passed, 0 failed, 0 known gaps. The 5 that failed in the branch's report passed here three times, so machine load is the likely cause |
 | Extension `frames.mjs` | 25 checks pass with the new app, 24 with the old |
 | Extension `extension.mjs`, flow tests, i18n | all checks passed; 18 tests OK; 10 languages complete |
 | Swift type checks | Mac, Phone, AutoFill, Share, MacAutoFill, Watch: 0 errors; 36, 40, 12, 10, 14 and 0 warnings |
-| Apple harness | import 111, list 121, fitted 7, auto-lock 4, auto 474, health 31 checks pass, **see below** |
-| Engine test, `list` | all 89 checks passed |
-| Bindings script | exit 0, "all checks passed" for Swift and Kotlin |
+| Apple harness | 31 sections, 2,436 checks, all pass, **see below** |
+| Mac helpers | both build (release and debug); the harness's 10 checks on them pass |
+| Engine suites | list 89, auto 325, add 129, emergency 139, prev 159, root 106, share 242 checks passed; whole run: all 1494 checks passed |
+| Bindings script | at `09c1f2b`: exit 0, "all checks passed" for Swift and Kotlin. The later commits add nothing to what the bindings are made from |
 
-**The Apple harness needs an unlocked Mac.** On the final tip `--import`,
-`--list` and `--auto` failed as they stand. The Mac had locked, and macOS then
-refuses to read back a file written with "protected unless open", which the
-harness does with its test store. A two-line program shows the same. With that
-write option removed in a scratch copy, all six modes pass. The unchanged
-harness last passed at `3600228`, before harden-quick. Run it once more with
-the Mac unlocked.
+**The Apple harness still needs an unlocked Mac.** It ran from a copy without
+the file option "protected unless open". The Mac was locked, and macOS then
+refuses to read such a file back; a two-line program shows the same. The
+unchanged harness last passed at `3600228`, before harden-quick. Run it once
+with the Mac unlocked.
 
-Core suites whose number changed (24 others are the same):
+The sections: import 111, list 121, fitted 7, auto-lock 4, auto 474, health 31,
+fill 56, signing-root 17, share 220, key-change 64, add-device 5, emergency
+118, agent 187, records 90, relay 44, items 70, files 83, locked-inbox 69,
+locked-drop 58, backup 81, behind 4, join-steps 11, two-device 128, one-device
+51, rename 20, refresh 20, cosigner 90, codes 121, login-asks 56, decoy-retired
+15, helpers 10.
+
+Core suites whose number changed (23 others are the same):
 
 | Suite | Before | After | Ignored after |
 |---|---|---|---|
@@ -492,12 +598,14 @@ Core suites whose number changed (24 others are the same):
 | vulti-core tests/stack_wipe.rs | new | 4 | 0 |
 | vulti-core tests/sync.rs | 20 | 21 | 0 |
 | vulti-core tests/sync_fuzz.rs | new | 4 | 0 |
-| vulti-core tests/sync_hardening.rs | new | 23 | 0 |
+| vulti-core tests/sync_hardening.rs | new | 26 | 0 |
+| vulti-core tests/sync_released.rs | new | 4 | 0 |
 | vulti-core tests/totp_wipe.rs | new | 1 | 0 |
 | vulti-core tests/vault_wipe.rs | new | 7 | 0 |
-| vulti-ffi src/lib.rs | 69 | 84 | 0 |
+| vulti-ffi src/lib.rs | 69 | 85 | 0 |
 | vulti-ffi tests/picture_size.rs | new | 1 | 0 |
 | vulti-host src/main.rs | 0 | 1 | 0 |
+| vulti-relay src/main.rs | 8 | 9 | 0 |
 
 ### Not run, or not done
 
@@ -506,12 +614,14 @@ Core suites whose number changed (24 others are the same):
   ran only after harden-usage (400 passed), harden-login_page (410),
   harden-cproto (466) and harden-code_import (506), then near the end. So a
   commit in between may fail alone: known are two lost-device tests of
-  vulti-ffi until `4cbfba8`, and the hash pins from `e29478e` to `a7ca1a9`.
+  vulti-ffi until `4cbfba8`, the hash pins from `e29478e` to `a7ca1a9`, and the engine test on
+  the decoy's history, presumably from the merge of harden-merge, to `5e81b86`.
 - No app, simulator, emulator or phone was started. The Linux clipboard code has
   not run on Linux, nor anything on Windows.
 - `scripts/build-licences.py`: it downloads. `site/licences.txt` is out of date.
 - The transports (tailcat, iroh) were replaced by stand-ins in the harness.
-- The engine tests other than `list`.
+- The harness sections for tailcat, iroh, the network lab and the interop test,
+  and the relays through signed helpers. No Xcode build of any app.
 - The three-device model of harden-sync on this branch; only the fleet model of
   harden-quick was run here.
 
@@ -519,13 +629,14 @@ Core suites whose number changed (24 others are the same):
 
 **Can lose or expose something**
 
-- **R1**, above.
+- **R2**, above.
 - **A device record from a later version is overwritten** by an older app's
   use history (`uses_entry` in vulti-ffi takes "cannot read" for "none").
 - **A reshare** with a participant that lacks the signing root makes shares
   without it (`finalize_reshare`). Fixing it in the core would break vaults
   that have a device from before 0.1.13, so harden-apps adds a warning instead
-  (`d5f4bfd`, not merged yet).
+  (`d5f4bfd`, L14). A device without the root still cannot take part in a
+  key change where another has it (by the cproto report, case 3).
 - **`updatedAt + 1` and `syncedAt + 300`** in the apps overflow for a date at
   the end of the range. Swift stops the app.
 - **A stored token** in a login page is cleaned only by the form.
@@ -544,6 +655,8 @@ Core suites whose number changed (24 others are the same):
 - `docs/AUDIT.md` B10 and V-26 are out of date.
 - Vault contents are ordinary strings in the apps and cannot be wiped
   (`reports/hardening/apps.md`, section 4).
+- `reports/hardening/apps.md`, section 7, lists small differences between the
+  apps that are left as they are.
 
 **Needs the owner and a cryptographer** (nothing was changed): points 1 to 14
 in `reports/hardening/cproto.md`; 1 to 6 in `cvault.md`, among them the PBKDF2
@@ -552,10 +665,7 @@ decoys can be told from real slots by comparing two copies of the file.
 
 ## Still to merge
 
-**harden-apps**: its tip was `d5f4bfd` when I last looked, five commits after what
-is here (`21bf9f6`, `d1aa67f`, `6d4ee99`, `0342b56`, `d5f4bfd`). They wait for the coordinator's
-word. After that merge: the desktop, Android and Apple tests again, and
-`6d4ee99` read beside harden-quick, since it is about "the same site".
+No hardening branch is left. Open: the candidate of R2.
 
 ## Every commit
 
@@ -851,6 +961,17 @@ word. After that merge: the desktop, Android and Apple tests again, and
 | `0b6c407` | Android, Windows and Linux: folders alike but for case keep one order, the one iPhone and Mac show | Units.kt, ListModel.kt, LongListTest.swift, LongListTest.kt, APP-UI.md | app UI | low |  |
 | `994784f` | Two folders whose names only look the same are both listed on iPhone and Mac, each with its own files | LongListTest.swift, EntryList.swift, AppModel.swift, VaultViews.swift | behaviour | low |  |
 | `f3c63e8` | A computer sends an account on it each change to what is shared once, also when your other computer sent it first | ShareTests.kt, VaultSession.kt, AutoSyncTest.swift, ShareTest.swift, main.swift and 4 more | format, sync | **look** | What one computer records about packages it sent (L4) |
+| `21bf9f6` | A login saved from the browser on Windows and Linux keeps the page it was saved on, as on the Mac | Quick.kt, BrowserBridge.kt, DesktopModel.kt, BrowserBridgeTest.kt, DesktopLoopbackTest.kt and 2 more | behaviour | low |  |
+| `d1aa67f` | Edit and Save 2FA code from the browser change the login Fill found, never a passkey, note or retired login with the same username | ListModel.kt, FillTest.swift, BrowserService.swift, BrowserBridge.swift, QuickTier.swift and 2 more | behaviour | **look** | Which login an Edit from the browser changes (L13) |
+| `6d4ee99` | A login moved to another host of the same site from the browser moves on the Mac too, as the extension says | FillTest.swift, BrowserService.swift, BrowserBridge.swift | behaviour | **look** | "Same site" beside the shared domains of D0 (L13) |
+| `0342b56` | Save 2FA code on Windows and Linux finds the setup code beside another QR code in the same picture | BrowserBridge.kt, QrCodes.kt, DesktopLoopbackTest.kt | behaviour | low |  |
+| `d5f4bfd` | Adding a device or making an emergency key with an old app asks before two-device SSH keys stop working | DeviceTests.kt, Harness.kt, LoopbackTest.kt, SigningRootTests.kt, Controller.kt and 33 more | behaviour | **look** | A new question before a key change (L14) |
+| `03618e9` | Tests: the share loop counts only the new account's packages, and the signing root test is in the Xcode project | ShareTest.swift, project.pbxproj, DesktopLoopbackTest.kt | tests, docs | low |  |
+| `7bdb1a8` | An agent's request gets its id back exactly as it was sent, and no id ends vulti-mcp | Json.kt, AgentTest.swift, HelpersTest.swift, main.swift, AgentService.swift and 12 more | parsing | low |  |
+| `7ed3e82` | The Mac's browser and agent helpers wipe each message once it is passed on, and refuse one over 1 MiB without stopping | HelpersTest.swift, Relay.swift, main.swift, project.pbxproj, project.yml and 1 more | wipe, Debug | **look** | Rewritten helper that browser messages with passwords pass through (L15) |
+| `da1d982` | An agent's requests all get through when Vulti updates while they come in, and none is where other programs can read it | HelpersTest.swift, main.swift, SPEC.md | behaviour | **look** | Requests handed to the updated helper (L15) |
+| `685ddc7` | Vulti tells an agent what it really did with a note, an edit or a moved secret, and refuses a note it cannot read | AgentTest.swift, main.swift, AgentMCP.swift, AgentRotation.swift, AgentMcp.kt and 6 more | behaviour | low |  |
+| `17f022f` | Tests: the engine's full run includes the signing root | LoopbackTest.kt | tests, docs | low |  |
 
 **harden-sync**
 
@@ -866,7 +987,7 @@ word. After that merge: the desktop, Android and Apple tests again, and
 | `0a7edb6` | Many saves waiting for review no longer make every unlock slow | sync.rs, sync_hardening.rs | panic, limits | low |  |
 | `b31919a` | A login written by a later version in a way this one cannot read is no longer deleted everywhere | sync.rs | format, sync | **look** | What syncs changes (L4) |
 | `8851fa1` | Several locked saves for one new login keep what each of them set | sync.rs, sync_hardening.rs, SPEC.md | format, sync | low |  |
-| `21e8f26` | Keep both keeps both logins when the first was saved while locked | sync.rs, sync_hardening.rs, SPEC.md | format, sync | low |  |
+| `21e8f26` | Keep both keeps both logins when the first was saved while locked | sync.rs, sync_hardening.rs, SPEC.md | format, sync | **look** | The cause of R1, put right by `abbce4e` (R1) |
 | `861b749` | A login's label is no longer cleared, nor its notes asked to be, by a save that had none | sync.rs, sync_hardening.rs | format, sync | low |  |
 | `5f82c4d` | A login added on two devices keeps its 2FA code when the two become one | sync.rs, sync_hardening.rs, SPEC.md | format, sync | low |  |
 | `2d2de44` | Deleting a login removes its 2FA code and passkey from the vault, and a file's key | sync.rs, sync_hardening.rs, SPEC.md | format, sync | **look** | Deletion markers rewritten (L4) |
@@ -882,6 +1003,11 @@ word. After that merge: the desktop, Android and Apple tests again, and
 | `6c76e2f` | The keys that hide which activity is the decoy's are wiped after use | activity.rs | wipe, Debug | low |  |
 | `ded5055` | Every parser of sync and the activity log is fuzzed | sync_fuzz.rs | tests, docs | low |  |
 | `ec105c8` | Three devices that delete, edit and save a login again end with one vault: tested in every order | deletions.rs | tests, docs | low |  |
+| `abbce4e` | A login no longer vanishes when an updated and a released device both tidy it | sync.rs, released-fold.json, sync_released.rs, SPEC.md | format, sync | **look** | The R1 fix: which of two entries for one login stays (R1) |
+| `df17d0d` | An edit of a login's early copy is no longer lost when another device folds it | sync.rs, sync_hardening.rs | format, sync | **look** | A folded copy's deletion is dated by the copy (R1) |
+| `5613a63` | A login keeps the earlier passwords of the early copy folded into it | sync.rs, sync_hardening.rs | format, sync | **look** | Its earlier passwords go to the login's history (R1) |
+| `13ec46e` | A save waiting for review no longer names a login folded away in the same read | sync.rs, sync_hardening.rs | behaviour | low |  |
+| `f17ee6e` | Sort a login's earlier passwords the way clippy asks | sync.rs | tests, docs | low | Style only |
 
 **harden-quick**
 
