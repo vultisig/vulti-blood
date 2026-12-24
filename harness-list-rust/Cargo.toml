@@ -1,0 +1,12 @@
+[package]
+name = "vb-list-rust"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+# The rule under test: branch align-list.
+new-core = { package = "vulti-core", path = "/Users/dev/Dev/Vulti/worktrees/align-list/crates/vulti-core" }
+# Its cases, answers and the reasons two answers differ.
+vb-list-model = { path = "../harness-list_model" }
+vb-kit = { path = "../harness-kit" }

@@ -2104,6 +2104,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "vb-import-rust"
+version = "0.0.0"
+dependencies = [
+ "rand_core 0.10.1",
+ "vb-kit",
+ "vb-password-import",
+ "vb-sites",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=690cd38ba1074f0df8aea454373eb8171ede5f8d)",
+ "zeroize",
+]
+
+[[package]]
 name = "vb-item"
 version = "0.0.0"
 dependencies = [
@@ -2122,6 +2134,15 @@ version = "0.0.0"
 dependencies = [
  "vb-kit",
  "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf)",
+]
+
+[[package]]
+name = "vb-list-rust"
+version = "0.0.0"
+dependencies = [
+ "vb-kit",
+ "vb-list-model",
+ "vulti-core 0.1.0",
 ]
 
 [[package]]
@@ -2277,6 +2298,32 @@ dependencies = [
 [[package]]
 name = "vulti-core"
 version = "0.1.0"
+dependencies = [
+ "base32",
+ "chacha20poly1305",
+ "curve25519-dalek 5.1.0",
+ "frost-ed25519",
+ "getrandom 0.4.3",
+ "hex",
+ "hkdf 0.13.0",
+ "hmac 0.13.0",
+ "libcrux-ml-dsa",
+ "libcrux-ml-kem",
+ "p256",
+ "p384",
+ "psl",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "sha1 0.11.0",
+ "sha2 0.11.3",
+ "thiserror 1.0.69",
+ "zeroize",
+]
+
+[[package]]
+name = "vulti-core"
+version = "0.1.0"
 source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=11be36880d641294fcc551c5f0a9710c4d901ddf#11be36880d641294fcc551c5f0a9710c4d901ddf"
 dependencies = [
  "base32",
@@ -2405,6 +2452,33 @@ dependencies = [
  "serde_json",
  "sha1 0.10.7",
  "sha2 0.10.9",
+ "thiserror 1.0.69",
+ "zeroize",
+]
+
+[[package]]
+name = "vulti-core"
+version = "0.1.0"
+source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=690cd38ba1074f0df8aea454373eb8171ede5f8d#690cd38ba1074f0df8aea454373eb8171ede5f8d"
+dependencies = [
+ "base32",
+ "chacha20poly1305",
+ "curve25519-dalek 5.1.0",
+ "frost-ed25519",
+ "getrandom 0.4.3",
+ "hex",
+ "hkdf 0.13.0",
+ "hmac 0.13.0",
+ "libcrux-ml-dsa",
+ "libcrux-ml-kem",
+ "p256",
+ "p384",
+ "psl",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "sha1 0.11.0",
+ "sha2 0.11.3",
  "thiserror 1.0.69",
  "zeroize",
 ]
