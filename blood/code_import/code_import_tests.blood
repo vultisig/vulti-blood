@@ -1,0 +1,190 @@
+// Importing one-time codes from authenticator apps: Google Authenticator
+// transfer codes, Aegis and 2FAS exports, otpauth:// text files, and where
+// each code lands in the vault. Ported from code_import.rs's own tests and
+// vulti-core/tests/code_import.rs. (tests/import_counts.rs is about the
+// vault's log and calls nothing of this module.)
+namespace code_import
+
+/// The GitHub, Bank and Old VPN codes every export fixture holds.
+fn three(c: Codes, bank_period: u32) -> bool {
+    c.codes == [
+        Totp { secret: "JBSWY3DPEHPK3PXP", issuer: "GitHub", account: "octo@example.com" },
+        Totp { secret: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", issuer: "Bank", account: "jo", digits: 8, period: bank_period, algorithm: .Sha256 },
+    ] && c.skipped == [Skipped { issuer: "Old VPN", account: "me", reason: .Counter }]
+}
+
+test "google transfer codes read in batches" {
+    // The issuer comes from the name when the issuer field is empty (Bank).
+    let first = parse_migration(GOOGLE_1_OF_2)?
+    assert three(first, 30)
+    assert first.batch_index == 0 && first.batch_size == 2 && first.batch_id == 4242
+    let second = parse_migration(GOOGLE_2_OF_2)?
+    assert second.batch_index == 1 && second.batch_size == 2 && second.batch_id == 4242
+    // An unspecified type is time-based; SHA-512; a site as the issuer.
+    let want = Totp { secret: "AAAPX3567PX3567P", issuer: "example.com", account: "alice@example.com", algorithm: .Sha512 }
+    assert second.codes[0] == want
+}
+
+test "a google code is also read from a text file or as an export" {
+    assert three(parse_export(GOOGLE_1_OF_2)?, 30)
+}
+
+fn refused(link: str, want: Error) -> bool {
+    try { let _ = parse_migration(link)?; false } catch { e => e == want }
+}
+
+fn export_refused(data: [u8], want: Error) -> bool {
+    try { let _ = parse_export(data)?; false } catch { e => e == want }
+}
+
+test "a damaged google code is refused" {
+    let good = code_import.text.trim(GOOGLE_1_OF_2)
+    assert refused(good[..good.len() - 20].clone(), .NotCodeExport)
+    assert refused("otpauth-migration://offline", .NotCodeExport)
+    assert refused("otpauth://totp/x?secret=JBSWY3DPEHPK3PXP", .NotCodeExport)
+}
+
+test "aegis plain export" {
+    let c = parse_export(AEGIS_PLAIN)?
+    assert c.codes.len() == 2
+    assert c.codes[1].period == 60
+    // HOTP and Steam are listed, not imported.
+    assert c.skipped == [
+        Skipped { issuer: "Old VPN", account: "me", reason: .Counter },
+        Skipped { issuer: "Steam", account: "gamer", reason: .OtherKind },
+    ]
+}
+
+test "2fas plain export" {
+    // The Bank service has no otp.issuer: its name stands in.
+    assert three(parse_export(TWOFAS)?, 60)
+}
+
+test "otpauth text file" {
+    assert three(parse_export(OTPAUTH_LIST)?, 60)
+}
+
+test "encrypted exports say so" {
+    assert export_refused(AEGIS_ENCRYPTED, .EncryptedCodeExport)
+    assert export_refused(TWOFAS_ENCRYPTED, .EncryptedCodeExport)
+}
+
+test "other files are not exports" {
+    assert export_refused("Title,URL,Username,Password\n", .NotCodeExport)
+    assert export_refused("{\"items\":[]}", .NotCodeExport)
+    assert export_refused("", .NotCodeExport)
+    let bytes: [u8; 3] = [0xff, 0xfe, 0x00]
+    assert export_refused(bytes, .NotCodeExport)
+}
+
+test "2fas schema 2 has no token type and an issuer in its label" {
+    let c = parse_export(TWOFAS_V2)?
+    assert c.codes.len() == 1
+    assert c.codes[0].issuer == "GitHub" && c.codes[0].account == "octo@example.com"
+    // SHA-224 is a 2FAS choice Vulti cannot make codes with.
+    assert c.skipped.len() == 1
+    assert c.skipped[0].account == "me" && c.skipped[0].reason == .Unreadable
+}
+
+test "a transfer code whose plus signs became spaces still reads" {
+    // A standard-base64 payload with '+' in it, pasted through a form.
+    let spaced = GOOGLE_2_OF_2.replace("%2B", " ").replace("%2F", "/").replace("%3D", "=")
+    assert spaced.contains(" ")
+    assert parse_migration(spaced)? == parse_migration(GOOGLE_2_OF_2)?
+}
+
+test "base64 reads both alphabets with or without padding" {
+    assert base64_decode("aGk=") == .Some(std.bytes.of_str("hi"))
+    assert base64_decode("aGk") == .Some(std.bytes.of_str("hi"))
+    assert base64_decode("-_8").is_some()
+    assert base64_decode("-_8") == base64_decode("+/8=")
+    assert base64_decode("a*b").is_none()
+}
+
+test "percent decoding keeps a stray percent" {
+    assert percent_decode("a%2Bb%3D%3D") == "a+b=="
+    assert percent_decode("100%") == "100%"
+    assert percent_decode("%2") == "%2"
+}
+
+test "varints" {
+    let at: u64 = 0
+    let top: [u8; 10] = [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f]
+    // The tenth byte's bits past the 64th fall off.
+    assert varint(top, mut at)? == 18446744073709551615 && at == 10
+    let long: [u8; 11] = [0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0]
+    at = 0
+    assert (try varint(long, mut at)).is_err()
+    at = 0
+    assert (try varint(long[..3], mut at)).is_err()
+    // A length past the end, and one that would overflow a sum with `at`.
+    let huge: [u8; 11] = [0x0a, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01]
+    assert (try decode_payload(huge)).is_err()
+}
+
+test "issuer with a dot is a site" {
+    // The root is the caller's (it takes the Public Suffix List).
+    assert issuer_keys("login.GitHub.com", .Some("github.com")).0 == .Some("github.com")
+    assert issuer_keys("GitHub", .Some("github")).0 == .None
+    assert issuer_keys("Amazon Web Services", .None).1 == "amazonwebservices"
+}
+
+// --- where codes land -------------------------------------------------------
+
+fn login(id: str, host: str, username: str) -> Entry {
+    Entry { id: id.clone(), host: host.clone(), username: username.clone() }
+}
+
+test "codes find their logins" {
+    let entries = [
+        login("gh", "github.com", "octo@example.com"),
+        login("gh2", "github.com", "other"),
+        login("bank", "www.bank.co.uk", "jo"),
+        login("aws1", "aws.amazon.com", "a"),
+        login("aws2", "signin.aws.amazon.com", "b"),
+        Entry { totp: .Some(Totp.from_secret("MFRGGZDFMZTWQ2LK", "Mail", "me")?), ..login("mail", "mail.example.com", "me") },
+        login("solo", "solo.org", ""),
+    ]
+    let host_roots: Vec<Option<str>> = [
+        .Some("github.com"), .Some("github.com"), .Some("bank.co.uk"), .Some("amazon.com"),
+        .Some("amazon.com"), .Some("example.com"), .Some("solo.org"),
+    ]
+    let codes = [
+        Totp.from_secret("JBSWY3DPEHPK3PXP", "GitHub", "OCTO@example.com")?, // name + account (any case)
+        Totp.from_secret("GEZDGNBVGY3TQOJQ", "bank.co.uk", "jo")?, // a site
+        Totp.from_secret("GEZDGNBVGY3TQOJR", "Amazon", "c")?, // two logins, neither c
+        Totp.from_secret("MFRGGZDFMZTWQ2LK", "Mail", "me")?, // already there
+        Totp.from_secret("MFRGGZDFMZTWQ2LL", "Mail", "me")?, // the login has another code
+        Totp.from_secret("MFRGGZDFMZTWQ2LM", "Solo", "someone")?, // the only login has no username
+        Totp.from_secret("MFRGGZDFMZTWQ2LN", "Nowhere", "x")?, // no login: new
+        Totp.from_secret("MFRGGZDFMZTWQ2LO", "new.example.net", "x")?, // a site with no login
+        Totp.from_secret("MFRGGZDFMZTWQ2LP", "GitHub", "octo@example.com")?, // a second code for the same login
+    ]
+    let issuer_roots: Vec<Option<str>> = [
+        .Some("github"), .Some("bank.co.uk"), .Some("amazon"), .Some("mail"), .Some("mail"),
+        .Some("solo"), .Some("nowhere"), .Some("example.net"), .Some("github"),
+    ]
+    assert plan(entries, host_roots, codes, issuer_roots) == [
+        Placement.Attach("gh"),
+        Placement.Attach("bank"),
+        Placement.Place(["aws1", "aws2"]),
+        Placement.AlreadyThere("mail"),
+        Placement.Place(["mail"]),
+        Placement.Attach("solo"),
+        Placement.NewLogin(""),
+        Placement.NewLogin("example.net"),
+        Placement.Place(["gh", "gh2"]),
+    ]
+}
+
+test "deleted files and items are not logins" {
+    let codes = [Totp.from_secret("JBSWY3DPEHPK3PXP", "GitHub", "octo")?]
+    let root: Vec<Option<str>> = [.Some("github.com")]
+    let none: Vec<Option<str>> = [.None]
+    let gone = [Entry { deleted: true, ..login("gone", "github.com", "octo") }]
+    assert plan(gone, root, codes, none) == [Placement.NewLogin("")]
+    let file = [Entry { file: true, ..login("file", "github.com", "octo") }]
+    assert plan(file, root, codes, none) == [Placement.NewLogin("")]
+    let item = [Entry { item: true, ..login("item", "github.com", "octo") }]
+    assert plan(item, root, codes, none) == [Placement.NewLogin("")]
+}

@@ -1,0 +1,6 @@
+Package {
+    name: "code_import"
+    version: "0.1.0"
+    // The three functions of ../../seam/code_import.h, and nothing else of C.
+    ffi: Ffi { symbols: ["vb_code_import_migration", "vb_code_import_export", "vb_code_import_plan"] }
+}

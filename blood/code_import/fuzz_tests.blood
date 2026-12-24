@@ -1,0 +1,192 @@
+// Fuzz targets: any input is read or refused, never a trap, and what is read
+// keeps the module's promises. `blood test -k fuzz --fuzz 150s` searches (on
+// the VM); "sweep" runs the same targets natively, so under `--asan` and
+// `--ubsan` too: `blood test --asan --seeds 5000 -k sweep`.
+namespace code_import
+
+/// What every result holds, whatever the input.
+fn sound(r: Result<Codes, Error>) -> bool {
+    match r {
+        .Err(e) => e == .NotCodeExport || e == .EncryptedCodeExport,
+        .Ok(c) => {
+            if c.batch_size == 0 { return false }
+            for t in c.codes {
+                if t.digits < 6 || t.digits > 8 || t.period == 0 || t.piece != 0 || t.alone || t.fixed { return false }
+                if (try decode_secret(t.secret)).is_err() { return false }
+            }
+            true
+        },
+    }
+}
+
+/// `s` with up to three bytes changed, taken out or put in, or cut short.
+fn damaged(mut t: std.Tape, s: [u8]) -> Vec<u8> {
+    let v = s.to_vec()
+    for _ in 0..t.pick(4) {
+        if v.is_empty() { break }
+        let at = t.pick(v.len())
+        match t.pick(4) {
+            0 => { v[at] = t.pick(256).to_u8() },
+            1 => { let _ = v.remove(at) ?? 0 },
+            2 => { v.insert(at, t.pick(256).to_u8()) ?? () },
+            _ => v.truncate(at),
+        }
+    }
+    v
+}
+
+fn put_varint(mut out: Vec<u8>, value: u64) {
+    let n = value
+    while n > 127 {
+        out.push((n & 0x7f).to_u8() | 0x80)
+        n = n >> 7
+    }
+    out.push(n.to_u8())
+}
+
+/// Protobuf fields in any order, repeated or not, some of the wrong kind.
+fn message(mut t: std.Tape, depth: u64) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for _ in 0..t.pick(8) {
+        let number = t.pick(9)
+        let wire = if t.pick(8) == 0 { t.pick(8) } else if number == 1 || (depth == 0 && number < 4) { 2 } else { 0 }
+        put_varint(mut out, (number << 3) | wire)
+        if wire == 0 { put_varint(mut out, if t.pick(3) == 0 { t.draw<u64>() } else { t.pick(5) }) }
+        if wire == 1 { for _ in 0..8u64 { out.push(7) } }
+        if wire == 5 { for _ in 0..4u64 { out.push(7) } }
+        if wire == 2 {
+            let body = if depth > 0 { message(mut t, depth - 1) } else { t.bytes(12) }
+            put_varint(mut out, if t.pick(10) == 0 { t.draw<u64>() } else { body.len() })
+            for b in body { out.push(b) }
+        }
+    }
+    out
+}
+
+fn try_payload(mut t: std.Tape) -> bool {
+    let m = if t.bool() { t.bytes(120) } else { message(mut t, 1) }
+    sound(try decode_payload(damaged(mut t, m)))
+}
+
+fn try_migration_link(mut t: std.Tape) -> bool {
+    let _ = base64_decode(t.bytes(40))
+    let _ = percent_decode(t.utf8(40))
+    let link = damaged(mut t, GOOGLE_1_OF_2)
+    sound(try parse_migration(std.text.from_utf8_lossy(link)))
+}
+
+const WORDS: [str; 30] = [
+    "db", "header", "slots", "entries", "info", "secret", "algo", "digits", "period", "type", "issuer", "name",
+    "services", "otp", "account", "label", "tokenType", "algorithm", "servicesEncrypted", "reference",
+    "GEZDGNBVGY3TQOJQ", "totp", "HOTP", "sha-256", "SHA512", "A:b", "8", " +7 ", "\\u00e9", "\\ud83d\\ude00",
+]
+
+fn value(mut t: std.Tape, mut out: std.bytes.Bytes, depth: u64) {
+    let kind = if depth == 0 { t.pick(4) } else { t.pick(8) }
+    if kind < 2 {
+        out.push_str("\"${WORDS[t.pick(30)]}\"")
+    } else if kind == 2 {
+        out.push_str("${t.draw<u64>()}")
+    } else if kind == 3 {
+        let odd: [str; 7] = ["null", "true", "-0", "1e308", "1.5E+309", "6.0", "-7"]
+        out.push_str(odd[t.pick(7)])
+    } else if kind == 4 {
+        out.push_byte('[')
+        for i in 0..t.pick(4) {
+            if i > 0 { out.push_byte(',') }
+            value(mut t, mut out, depth - 1)
+        }
+        out.push_byte(']')
+    } else {
+        out.push_byte('{')
+        for i in 0..t.pick(7) {
+            if i > 0 { out.push_byte(',') }
+            out.push_str("\"${WORDS[t.pick(30)]}\":")
+            value(mut t, mut out, depth - 1)
+        }
+        out.push_byte('}')
+    }
+}
+
+fn try_export_json(mut t: std.Tape) -> bool {
+    let out = std.bytes.Bytes.new()
+    match t.pick(5) {
+        0 => out.push_str(AEGIS_PLAIN),
+        1 => out.push_str(TWOFAS),
+        2 => {
+            out.push_str("{\"header\":{},\"db\":{\"entries\":")
+            value(mut t, mut out, 4)
+            out.push_str("}}")
+        },
+        3 => {
+            out.push_str("{\"services\":")
+            value(mut t, mut out, 4)
+            out.push_byte('}')
+        },
+        _ => value(mut t, mut out, 5),
+    }
+    sound(try parse_export(damaged(mut t, out)))
+}
+
+fn try_export_text(mut t: std.Tape) -> bool {
+    let out = std.bytes.Bytes.new()
+    for _ in 0..t.pick(4) {
+        let heads: [str; 6] = ["otpauth://totp/", "otpauth://HOTP/", "OTPAUTH://TOTP/", "otpauth://TOTP/", "otpauth://", "x"]
+        out.push_str(heads[t.pick(6)])
+        out.push_str(t.utf8(10))
+        for _ in 0..t.pick(6) {
+            let parts: [str; 12] = [
+                "?", "&", ":", "%3a", "%E", "secret=GEZDGNBV", "secret=me%20zd", "issuer=", "digits=+8", "period=0",
+                "algorithm=sha256", "\r",
+            ]
+            out.push_str(parts[t.pick(12)])
+        }
+        out.push_byte('\n')
+    }
+    if t.pick(3) == 0 { out.push_str(GOOGLE_1_OF_2) }
+    sound(try parse_export(damaged(mut t, out)))
+}
+
+fn try_plan(mut t: std.Tape) -> bool {
+    let names: [str; 6] = ["", "bank.co.uk", "Bank", "aws.bank.co.uk.", "ΟΔΟΣ", "İ x"]
+    let entries: Vec<Entry> = []
+    let host_roots: Vec<Option<str>> = []
+    for i in 0..t.pick(6) {
+        let e = login("e$i", names[t.pick(6)], names[t.pick(6)])
+        if t.pick(4) == 0 { e.totp = .Some(Totp { secret: t.utf8(3), issuer: "", account: "" }) }
+        entries.push(e)
+        host_roots.push(if t.bool() { .Some(names[t.pick(6)].clone()) } else { .None })
+    }
+    let codes: Vec<Totp> = []
+    let issuer_roots: Vec<Option<str>> = []
+    for _ in 0..t.pick(5) {
+        codes.push(Totp { secret: t.utf8(3), issuer: names[t.pick(6)].clone(), account: names[t.pick(6)].clone() })
+        issuer_roots.push(if t.bool() { .Some(names[t.pick(6)].clone()) } else { .None })
+    }
+    // One placement a code, and no login given two codes.
+    let got = plan(entries, host_roots, codes, issuer_roots)
+    if got.len() != codes.len() { return false }
+    let given: Vec<str> = []
+    for p in got {
+        if p is .Attach(id) {
+            if given.contains(id) { return false }
+            given.push(id.clone())
+        }
+    }
+    true
+}
+
+test "fuzz payload" (seed: u64, mut t: std.Tape) { assert try_payload(mut t) }
+test "fuzz migration link" (seed: u64, mut t: std.Tape) { assert try_migration_link(mut t) }
+test "fuzz export json" (seed: u64, mut t: std.Tape) { assert try_export_json(mut t) }
+test "fuzz export text" (seed: u64, mut t: std.Tape) { assert try_export_text(mut t) }
+test "fuzz plan" (seed: u64, mut t: std.Tape) { assert try_plan(mut t) }
+
+test "sweep" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    assert try_payload(mut t)
+    assert try_migration_link(mut t)
+    assert try_export_json(mut t)
+    assert try_export_text(mut t)
+    assert try_plan(mut t)
+}

@@ -1,0 +1,151 @@
+// The seam (../../seam/code_import.h): the three operations of `code_import`
+// as C functions, framed as that header says. The glue between the port
+// (code_import.blood) and whatever calls it; the Rust side's twin is
+// harness-code_import/src/lib.rs.
+namespace code_import.seam
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+
+/// code_import.parse_migration.
+@export("vb_code_import_migration")
+pub fn vb_code_import_migration(uri: [u8], mut out: [u8]) -> i32 {
+    let text = try { std.text.from_utf8_slice(uri)? } catch { std.Malformed { .. } => return NONE }
+    put(.Some(codes_frame(try code_import.parse_migration(text))), mut out)
+}
+
+/// code_import.parse_export.
+@export("vb_code_import_export")
+pub fn vb_code_import_export(data: [u8], mut out: [u8]) -> i32 {
+    put(.Some(codes_frame(try code_import.parse_export(data))), mut out)
+}
+
+/// code_import.plan.
+@export("vb_code_import_plan")
+pub fn vb_code_import_plan(entries: [u8], roots: [u8], codes: [u8], mut out: [u8]) -> i32 {
+    put(plan_frame(entries, roots, codes), mut out)
+}
+
+/// A result into the caller's buffer: its length, or why not.
+fn put(r: Option<std.bytes.Bytes>, mut out: [u8]) -> i32 {
+    let .Some(b) = r else { return NONE }
+    // A length the i32 result cannot carry has no buffer large enough.
+    if b.len() > out.len() || b.len() > 2147483647 { return TOO_SMALL }
+    std.slice.copy_bytes(mut out, b.view_of()).to_i32()
+}
+
+fn put_str(mut b: std.bytes.Bytes, s: str) {
+    b.push_u32_le(s.len().to_u32())
+    b.push_str(s)
+}
+
+fn codes_frame(r: Result<code_import.Codes, code_import.Error>) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    match r {
+        .Err(e) => { b.push_byte(if e == .EncryptedCodeExport { 2 } else { 1 }) },
+        .Ok(c) => {
+            b.push_byte(0)
+            b.push_u32_le(c.batch_index)
+            b.push_u32_le(c.batch_size)
+            b.push_u32_le(c.batch_id)
+            b.push_u32_le(c.codes.len().to_u32())
+            for t in c.codes {
+                put_str(mut b, t.secret)
+                put_str(mut b, t.issuer)
+                put_str(mut b, t.account)
+                b.push_byte(t.digits)
+                b.push_u32_le(t.period)
+                b.push_byte(match t.algorithm { .Sha1 => 0, .Sha256 => 1, .Sha512 => 2 })
+                b.push_byte(t.piece)
+                b.push_byte(if t.alone { 1 } else { 0 })
+                b.push_byte(if t.fixed { 1 } else { 0 })
+            }
+            b.push_u32_le(c.skipped.len().to_u32())
+            for s in c.skipped {
+                put_str(mut b, s.issuer)
+                put_str(mut b, s.account)
+                b.push_byte(match s.reason { .Counter => 0, .OtherKind => 1, .Unreadable => 2 })
+            }
+        },
+    }
+    b
+}
+
+fn plan_frame(entries: [u8], roots: [u8], codes: [u8]) -> Option<std.bytes.Bytes> {
+    let list = read_entries(entries)?
+    let r = std.bytes.Reader.new(roots)
+    let host_roots = read_roots(mut r)?
+    let issuer_roots = read_roots(mut r)?
+    if r.remaining() > 0 { return .None }
+    let c = std.bytes.Reader.new(codes)
+    let totps = read_totps(mut c)?
+    if c.remaining() > 0 { return .None }
+    if host_roots.len() != list.len() || issuer_roots.len() != totps.len() { return .None }
+    let placements = code_import.plan(list, host_roots, totps, issuer_roots)
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(placements.len().to_u32())
+    for p in placements {
+        match p {
+            .Attach(id) => { b.push_byte(0); put_str(mut b, id) },
+            .AlreadyThere(id) => { b.push_byte(1); put_str(mut b, id) },
+            .NewLogin(site) => { b.push_byte(2); put_str(mut b, site) },
+            .Place(ids) => {
+                b.push_byte(3)
+                b.push_u32_le(ids.len().to_u32())
+                for id in ids { put_str(mut b, id) }
+            },
+        }
+    }
+    .Some(b)
+}
+
+fn read_entries(src: [u8]) -> Option<Vec<code_import.Entry>> {
+    let doc = code_import.json.parse(src)?
+    let root = doc.root()
+    if !root.is_array() { return .None }
+    let out: Vec<code_import.Entry> = Vec.with_capacity(root.len())
+    let it = root.elems()
+    while it.next(root) is .Some(n) { out.push(code_import.Entry.from_json(n)?) }
+    .Some(out)
+}
+
+fn read_str(mut r: std.bytes.Reader) -> Option<str> {
+    let n = r.u32_le()?
+    let b = r.take(n.to_u64())?
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+/// A flag byte: 0 or 1.
+fn read_flag(mut r: std.bytes.Reader) -> Option<bool> {
+    let b = r.u8()?
+    if b > 1 { .None } else { .Some(b == 1) }
+}
+
+fn read_roots(mut r: std.bytes.Reader) -> Option<Vec<Option<str>>> {
+    let n = r.u32_le()?
+    let out: Vec<Option<str>> = []
+    for _ in 0..n {
+        out.push(if read_flag(mut r)? { .Some(read_str(mut r)?) } else { .None })
+    }
+    .Some(out)
+}
+
+fn read_totps(mut r: std.bytes.Reader) -> Option<Vec<code_import.Totp>> {
+    let n = r.u32_le()?
+    let out: Vec<code_import.Totp> = []
+    for _ in 0..n {
+        let secret = read_str(mut r)?
+        let issuer = read_str(mut r)?
+        let account = read_str(mut r)?
+        let digits = r.u8()?
+        let period = r.u32_le()?
+        let hash = r.u8()?
+        if hash > 2 { return .None }
+        let algorithm: code_import.Algorithm = if hash == 0 { .Sha1 } else if hash == 1 { .Sha256 } else { .Sha512 }
+        let piece = r.u8()?
+        let alone = read_flag(mut r)?
+        let fixed = read_flag(mut r)?
+        out.push(code_import.Totp { secret, issuer, account, digits, period, algorithm, piece, alone, fixed })
+    }
+    .Some(out)
+}

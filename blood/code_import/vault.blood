@@ -1,0 +1,47 @@
+// What placing codes needs of vulti-core's vault.rs: of an entry, only the
+// fields `plan` looks at, read from the JSON Vulti stores it in.
+namespace code_import
+
+@derive(Eq) pub struct Entry {
+    /// Random unique id, stable across edits. Used to merge on sync.
+    id: str
+    /// Host the entry belongs to (empty for a pure note).
+    host: str = ""
+    username: str = ""
+    /// A deletion marker.
+    deleted: bool = false
+    /// Whether the entry is a file, and whether it is a typed item.
+    file: bool = false
+    item: bool = false
+    /// A time-based one-time code attached to this entry. Only its secret,
+    /// issuer and account are read.
+    totp: Option<Totp> = .None
+}
+
+/// An entry from its serde form; `.None` when a field read here is missing
+/// or of another type. The rest is not looked at: serde wrote it.
+pub fn Entry.from_json(n: std.json.DocNode) -> Option<Entry> {
+    let deleted = false
+    if n.get("deleted") is .Some(d) { deleted = d.as_bool()? }
+    let totp: Option<Totp> = .None
+    if n.get("totp") is .Some(t) && !t.is_null() {
+        totp = .Some(Totp {
+            secret: t.get("secret")?.as_str()?,
+            issuer: t.get("issuer")?.as_str()?,
+            account: t.get("account")?.as_str()?,
+        })
+    }
+    .Some(Entry {
+        id: n.get("id")?.as_str()?,
+        host: n.get("host")?.as_str()?,
+        username: n.get("username")?.as_str()?,
+        deleted,
+        file: present(n, "file"),
+        item: present(n, "item"),
+        totp,
+    })
+}
+
+fn present(n: std.json.DocNode, key: str) -> bool {
+    if n.get(key) is .Some(x) { !x.is_null() } else { false }
+}
