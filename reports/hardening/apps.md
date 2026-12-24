@@ -50,6 +50,9 @@ answer or a feature missing; **low** = cosmetic, or needs odd input.
 | A stored login page's token shown, and given to an agent | high | Shown and handed on only as the core would store it now | all | `aStoredTokenStaysOut`, Apple `--list`; old code not run. site/docs.html and help.json corrected | 211f5a6 |
 | A card label showed a short number whole | medium | Last four only from eight digits on | all | `aLabelNeverHasAWholeNumber`, Apple `--list`; old code not run | 36f27a1 |
 | Breach reply of any size | medium | Below | all | Below | da837c4 |
+| Swift read sites by visible character: `www.` + U+0301 + `a.b` kept its "www." | low | By code point: `withoutWww`, `siteName`, `rootName`, `isBareName`, search by site, alternate sites, the AutoFill and agent site checks | iPhone, Mac | Apple `--list`, `--import`: 5 checks failed before. `textRules` has the same cases for Kotlin, which passed already | f902506 |
+| Swift took two texts that only look the same for one (`RootCache`, and more) | medium: a login could be left out of an import, a passkey page's logins or the code suggestions | Keyed by bytes: `RootCache`, passkey sign-in, code suggestions, news from other devices, logins used while locked, Health's groups of a reused password | iPhone, Mac | Apple `--import`, `--list`, `--health`: 5 checks failed before. Passkey sign-in and the locked order have no test of their own; they use the same tested key | 71f0307 |
+| Folders alike but for case came in a hash set's order | low | Small letter first, as Apple; in "Move to" too | Android, desktop | `fileTreeFoldersMovesAndSearch`: failed before; engine `list` | 0b6c407 |
 
 **Breach check.** The body is capped at 1 MiB and reading stops there.
 Android and desktop: `BreachReplyTest`, 2 of 3 failed before (the redirect test
@@ -99,6 +102,20 @@ to differ earlier, for another reason, now reach that comparison (not traced
 case by case). The rest is left as asked, or for the owner (section 7). The
 18 odd-space queries were looked at only in the source: the harness has its
 own copy of the screens' rule, which was fixed in the screens themselves.
+
+**After the last three fixes** (f902506, 71f0307, 0b6c407), by copies of the
+current harnesses built from 0b6c407:
+
+| Kotlin against Swift | Before | After |
+|---|---|---|
+| Import, random, 5 seeds of 50,000 | 4 | 0 |
+| Import, weighted to lower-casing, 5 seeds of 50,000 | 11,471 | 0 |
+| List, `differences 1200 53759` | 1,793 of 11,675 | 1,462 |
+| of it, folders alike but for case | 512 | 0 |
+
+"Before" is from the two DIFFERENCES.md. Folder order by accents rose from 801
+to 822 and by numbers from 77 to 133: probably cases counted as case-only
+before (not traced).
 
 ## 4. Secrets the apps hold
 
@@ -162,9 +179,9 @@ that is shown, typed or copied stays a string for a while whatever the core does
 
 | Suite, on the final code | Result line |
 |---|---|
-| Desktop, every test (`./gradlew test`) | `BUILD SUCCESSFUL in 11m 40s`; 400 tests, 0 skipped, 0 failed |
-| Android unit tests (`:vault:testDebugUnitTest`) | `BUILD SUCCESSFUL in 6s`; 39 tests, 0 failed |
-| Engine `android/engine-test/run.sh list` | `all 88 checks passed` |
+| Desktop, every test (`./gradlew test`) | `BUILD SUCCESSFUL in 9m 27s`; 400 tests, 0 skipped, 0 failed |
+| Android unit tests (`:vault:testDebugUnitTest`) | `BUILD SUCCESSFUL in 4s`; 39 tests, 0 failed |
+| Engine `android/engine-test/run.sh list` | `all 89 checks passed` |
 | Apple harness `--import`, `--list`, `--fitted`, `--auto-lock`, `--auto`, `--health` | `all checks passed` for each (tailcat and iroh left out of that build) |
 | `python3 scripts/i18n.py check` | `10 languages complete` |
 | `cargo check -p vulti-host`, this Mac and x86_64-pc-windows-gnu | finished, no error |
@@ -185,6 +202,7 @@ password on the Mac with a clipboard manager running, and on KDE.
 
 ## 7. For the owner to decide
 
+- **Usernames that only look the same** (é as one character or two): on iPhone and Mac `==` still takes them for one when a save or a code request looks for its login (`EntryList.logins`, BrowserService, CodeAsks, AutoSync), and so do the list's username groups and search. Android tells them apart. Left: strict there, a site that sends the other spelling would add a second login where it now updates the first.
 - **2FA filter**: a vault whose only 2FA is by text message gets no filter, as APP-UI says, so those logins cannot be filtered there.
 - **Login notes**: no longer searched on iPhone and Mac, as APP-UI says. Users may miss it.
 - **File and folder order**: Finder's on Apple (2 before 10, é beside e), by character elsewhere. The documentation is silent. It is most of what still differs.
