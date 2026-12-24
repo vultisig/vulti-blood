@@ -1,47 +1,6 @@
-// Rust's text functions where Blood's differ. Not part of the port of
-// health.rs: Rust gets these from its standard library. The data is in
-// casing.blood.
+// Rust's `str::trim`, where Blood's differs. Not part of the port of
+// health.rs: Rust gets it from its standard library.
 namespace health.text
-
-fn within(c: u32, table: [(u32, u32)]) -> bool {
-    for r in table {
-        if c < r.0 { return false }
-        if c <= r.1 { return true }
-    }
-    false
-}
-
-/// Rust's `char::is_uppercase`.
-pub fn is_uppercase(c: u32) -> bool {
-    if c < 128 { return c >= 65 && c <= 90 }
-    if std.text.lower_char(std.text.Char(c)) != c { !within(c, TITLE) } else { within(c, ONLY_UPPER) }
-}
-
-/// Rust's `str::to_lowercase`, but for a capital sigma at a word's end,
-/// which Rust makes `ς` and this `σ`: nothing here can tell them apart (a
-/// piece with a capital sigma differs from its lowercase either way, and
-/// neither letter is in a list or a keyboard row).
-pub fn to_lowercase(s: str) -> str {
-    if std.text.is_ascii(s) { return std.text.ascii_lower_str(s) }
-    let out: str = ""
-    for c in s.chars() {
-        if c == 0x130 {
-            out.push("i\u{307}")
-        } else {
-            out.push_scalar(std.text.lower_char(std.text.Char(c)))
-        }
-    }
-    out
-}
-
-/// Whether Rust's `s.to_uppercase()` is `s` itself.
-pub fn is_its_uppercase(s: str) -> bool {
-    for c in s.chars() {
-        if std.text.upper_char(std.text.Char(c)) != c { return false }
-        if c >= 128 && within(c, LONG_UPPER) { return false }
-    }
-    true
-}
 
 /// Rust's `str::trim`: Unicode whitespace. Blood's trims ASCII only.
 pub fn trim(s: str) -> view str {

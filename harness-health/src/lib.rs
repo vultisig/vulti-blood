@@ -181,8 +181,7 @@ impl Health for RustRef {
 
     fn estimate_bits(&self, password: &[u8]) -> Option<Vec<u8>> {
         Some(
-            reference::estimate_bits(text(password)?)
-                .to_bits()
+            reference::estimate_bits(text(password)?, &[])
                 .to_le_bytes()
                 .to_vec(),
         )

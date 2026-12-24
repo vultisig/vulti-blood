@@ -23,9 +23,11 @@ const WORDS_LEN: u64 = 2048
     special: bool
 }
 
-pub fn word_list() -> Set<str> {
+pub fn word_list() -> Set<str> { set_of(WORDS) }
+
+/// The lines of `words`.
+pub fn set_of(words: str) -> Set<str> {
     let list: Set<str> = Set.with_capacity(WORDS_LEN)
-    let words: str = WORDS
     let at: u64 = 0
     while at < words.len() {
         let from = at
@@ -37,14 +39,12 @@ pub fn word_list() -> Set<str> {
 }
 
 /// Guesses a second by a rented rig of a few gaming GPUs, against a leaked
-/// password list stored carelessly (a fast hash like MD5 or SHA-1).
-pub const CARELESS_GUESSES_PER_SEC: f64 = 1.0e12
-/// The same rig against a list stored properly (bcrypt, scrypt, Argon2).
+/// password list stored properly (bcrypt, scrypt, Argon2).
 pub const PROPER_GUESSES_PER_SEC: f64 = 1.0e5
 
 /// How long guessing takes, on average (half of every possible password),
 /// for an attacker who knows exactly how Vulti makes them.
-@derive(Copy) pub struct CrackTimes { careless_secs: f64, proper_secs: f64 }
+@derive(Copy) pub struct CrackTimes { proper_secs: f64 }
 
 pub fn crack_times(style: PasswordStyle) -> CrackTimes {
     // `n.powi(words)`: powers of two, exact until they are infinite.
@@ -53,10 +53,7 @@ pub fn crack_times(style: PasswordStyle) -> CrackTimes {
     if style.digits { space = space * 1000.0 }
     if style.special { space = space * SPECIALS_LEN.to_f64() }
     let half = space / 2.0
-    CrackTimes {
-        careless_secs: half / CARELESS_GUESSES_PER_SEC,
-        proper_secs: half / PROPER_GUESSES_PER_SEC,
-    }
+    CrackTimes { proper_secs: half / PROPER_GUESSES_PER_SEC }
 }
 
 const MIN: f64 = 60.0
@@ -72,7 +69,7 @@ fn unit(of: f64, one: str) -> str {
 
 /// A rough length of time, to two figures: "10 hours", "3 months",
 /// "11,000 years", "4.8 million years".
-pub fn human_duration(secs: f64) -> str needs { health.Libm } {
+pub fn human_duration(secs: f64) -> str {
     if secs < 1.0 { return "under a second" }
     if secs < MIN { return unit(secs, "second") }
     if secs < HOUR { return unit(secs / MIN, "minute") }
@@ -83,7 +80,7 @@ pub fn human_duration(secs: f64) -> str needs { health.Libm } {
     if years >= 1.0e12 { return "more than a trillion years" }
     // Two significant figures.
     let mag: f64 = 1.0
-    for _ in 1..std.f64.floor(health.Libm.log10(years)).to_i32() { mag = mag * 10.0 }
+    while years / mag >= 100.0 { mag = mag * 10.0 }
     let y = std.f64.round(years / mag) * mag
     if y >= 1.0e9 { return large(y / 1.0e9, "billion") }
     if y >= 1.0e6 { return large(y / 1.0e6, "million") }

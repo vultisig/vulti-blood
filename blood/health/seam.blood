@@ -10,7 +10,9 @@ const TOO_SMALL: i32 = -2
 @export("vb_health_breach_prefix")
 pub fn vb_health_breach_prefix(password_utf8: [u8], mut out: [u8]) -> i32 {
     let .Some(password) = text(password_utf8) else { return NONE }
-    put(std.bytes.of_str(health.breach_prefix(password)), mut out)
+    let n = put(std.bytes.of_str(health.breach_prefix(password)), mut out)
+    std.text.zeroize(mut password)
+    n
 }
 
 /// health.breach_count.
@@ -20,6 +22,7 @@ pub fn vb_health_breach_count(password_utf8: [u8], range_utf8: [u8], mut out: [u
     let .Some(range) = text(range_utf8) else { return NONE }
     let b: Vec<u8> = []
     b.push_u64_le(health.breach_count(password, range))
+    std.text.zeroize(mut password)
     put(b, mut out)
 }
 
@@ -28,6 +31,7 @@ pub fn vb_health_breach_count(password_utf8: [u8], range_utf8: [u8], mut out: [u
 pub fn vb_health_breach_prefixes(entries_frame: [u8], mut out: [u8]) -> i32 {
     let .Some(entries) = entries_of(entries_frame) else { return NONE }
     let prefixes = health.breach_prefixes(entries)
+    wipe(mut entries)
     let b: Vec<u8> = []
     b.push_u32_le(prefixes.len().to_u32())
     for p in prefixes { push(mut b, p) }
@@ -39,7 +43,9 @@ pub fn vb_health_breach_prefixes(entries_frame: [u8], mut out: [u8]) -> i32 {
 pub fn vb_health_analyze(entries_frame: [u8], now: u64, ranges_frame: [u8], mut out: [u8]) -> i32 {
     let .Some(entries) = entries_of(entries_frame) else { return NONE }
     let .Some(ranges) = ranges_of(ranges_frame) else { return NONE }
-    provide { health.Libm } { put(report(health.analyze(entries, now, ranges)), mut out) }
+    let r = health.analyze(entries, now, ranges)
+    wipe(mut entries)
+    put(report(r), mut out)
 }
 
 /// usage.summary of the records at `now`, then health.analyze_with_usage.
@@ -49,7 +55,9 @@ pub fn vb_health_analyze_with_usage(entries_frame: [u8], now: u64, ranges_frame:
     let .Some(ranges) = ranges_of(ranges_frame) else { return NONE }
     let .Some(records) = records_of(usage_frame) else { return NONE }
     let summary = health.usage.summary(records, now)
-    provide { health.Libm } { put(report(health.analyze_with_usage(entries, now, ranges, summary)), mut out) }
+    let r = health.analyze_with_usage(entries, now, ranges, summary)
+    wipe(mut entries)
+    put(report(r), mut out)
 }
 
 /// health.change_password_url.
@@ -60,14 +68,21 @@ pub fn vb_health_change_password_url(host_utf8: [u8], mut out: [u8]) -> i32 {
     put(std.bytes.of_str(url), mut out)
 }
 
-/// health.estimate_bits, private in the Rust: here to compare the
-/// arithmetic bit for bit.
+/// health.estimate_bits of a login without words of its own; private in
+/// the Rust, and here to compare the arithmetic.
 @export("vb_health_estimate_bits")
 pub fn vb_health_estimate_bits(password_utf8: [u8], mut out: [u8]) -> i32 {
     let .Some(password) = text(password_utf8) else { return NONE }
     let b: Vec<u8> = []
-    provide { health.Libm } { b.push_u64_le(health.estimate_bits(password, health.Lists.new()).to_bits()) }
+    b.push_u64_le(health.estimate_bits(password, [], health.Lists.new()))
+    std.text.zeroize(mut password)
     put(b, mut out)
+}
+
+/// The passwords read from a frame. The caller wipes the frame. What the
+/// JSON reader kept of one is out of reach: std's `Doc` cannot be wiped.
+fn wipe(mut entries: Vec<health.vault.Entry>) {
+    for e in mut entries { std.text.zeroize(mut e.password) }
 }
 
 fn text(b: [u8]) -> Option<str> {

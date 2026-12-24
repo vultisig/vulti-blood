@@ -14,7 +14,7 @@ const DAY: u64 = 86_400;
 const WORDS: &str = include_str!("reference/bip39-english.txt");
 
 /// Some of health.rs's own common passwords, and pieces it looks for.
-const PIECES: [&str; 36] = [
+const PIECES: [&str; 67] = [
     "password",
     "qwerty",
     "letmein",
@@ -51,6 +51,37 @@ const PIECES: [&str; 36] = [
     "P@ssw0rd",
     "l0v3",
     "7357",
+    "1qaz2wsx",
+    "zaq1",
+    "1q2w3e4r",
+    "poiuy",
+    "!@#$%",
+    "!QAZ",
+    "qsdf",
+    "wxcv",
+    "yxcv",
+    "é\"'(",
+    "25.12.1990",
+    "1990-1-5",
+    "12/25/90",
+    "251290",
+    "19901225",
+    "112233",
+    "aabbcc",
+    "333222",
+    "drowssap",
+    "elizabeth",
+    "christopher",
+    "g00d1uck",
+    "6o|den",
+    "netflix",
+    "bank",
+    "zalando",
+    "-",
+    "trap4!",
+    "567*",
+    "654#",
+    "=-09",
 ];
 
 /// Characters whose casing is out of the ordinary, and some that are not.
@@ -254,11 +285,35 @@ fn time(r: &mut Rng, now: u64) -> u64 {
     now.saturating_sub(ago)
 }
 
+/// Some of a password, as a login's site or username may have it.
+fn part_of(r: &mut Rng, password: &str) -> String {
+    let c: Vec<char> = password.chars().take(300).collect();
+    let from = r.below(c.len() as u64 + 1) as usize;
+    let most = if r.chance(1, 20) { 300 } else { 9 };
+    let len = r.below(most) as usize;
+    let part: String = c[from..].iter().take(len).collect();
+    match r.below(3) {
+        0 => part.to_lowercase(),
+        1 => part
+            .chars()
+            .map(|c| if c == '0' { 'o' } else { c })
+            .collect(),
+        _ => part,
+    }
+}
+
 fn entry(r: &mut Rng, id: String, password: String, now: u64) -> Entry {
     let mut e = Entry {
         id,
-        host: host(r),
-        username: r.ascii(6),
+        host: if r.chance(1, 5) {
+            part_of(r, &password) + ".example"
+        } else {
+            host(r)
+        },
+        username: match r.below(5) {
+            0 => part_of(r, &password) + *r.pick(&["", "87", "@a.example", ".x"]),
+            _ => r.ascii(6),
+        },
         password,
         quick: r.chance(1, 2),
         created_at: time(r, now),
@@ -697,6 +752,10 @@ pub fn reply(r: &mut Rng, p: &str, lines: u64) -> String {
             );
         }
         s += *r.pick(&["\r\n", "\r\n", "\r\n", "\n"]);
+        // Listed twice: padding, or another count.
+        if i == at && r.chance(1, 6) {
+            s += &format!("{own}:{}\n", r.pick(&COUNTS));
+        }
     }
     if r.chance(1, 5) {
         s.truncate(s.trim_end().len());
@@ -812,6 +871,30 @@ pub fn host(r: &mut Rng) -> String {
         "-",
         "::",
         "[",
+        "2001:DB8::1",
+        "[2001:db8::1]:443",
+        "::ffff:1.2.3.4",
+        "1::2::3",
+        "[1.2.3.4]",
+        "[a.com]",
+        "127.1",
+        "0x7F.1",
+        "10.0.0.01",
+        "2130706433",
+        "256.1.1.1",
+        "1.2.3.4.5",
+        "a.com.1",
+        "a.0x1",
+        "a.0x",
+        "08.1",
+        "1.2.3.com",
+        "bank.com:443",
+        "bank.com:0",
+        "bank.com:65536",
+        "bank.com:00080",
+        "bank.com:",
+        "bank.com.:81",
+        "[::1]x",
     ]);
     let mut s = String::new();
     if r.chance(1, 6) {
@@ -927,6 +1010,18 @@ pub fn small_case(r: &mut Rng, longest: u64) -> Call {
     }
 }
 
+/// Replies around the MiB that is read, a line cut there: too long for the
+/// vectors.
+pub fn long_replies() -> Vec<Call> {
+    [45, 39, 38, 0]
+        .map(|short| {
+            let mut b = vec![b'\n'; (1 << 20) - short];
+            b.extend(b"1E4C9B93F3F0682250B6CF8331B7EE68FD8:42\r\n");
+            Call::new("breach_count", vec!["password".into(), b], 0)
+        })
+        .to_vec()
+}
+
 /// The fixed cases behind vectors/health.jsonl.
 pub fn cases() -> Vec<Call> {
     let mut r = Rng::new(0x4EA1_7400);
@@ -977,6 +1072,40 @@ pub fn cases() -> Vec<Call> {
         "Tr0ub4dor&3xQ",
         "hT8@qL2!zR5w",
         "9fK2mX7pQ4vB8nL3",
+        "AbandonAbandonAbandon123!",
+        "AppleAppleApple",
+        "AppleApple123!",
+        "ArtistArtistArtist",
+        "passwordpasswordpassword",
+        "hello-hello-hello-hello",
+        "Bridge4!Bridge4!Bridge4!",
+        "x7#x7#x7#x7#x7#",
+        "bridgeBridgeBRIDGE",
+        "poiuytrewq",
+        "1qaz2wsx3edc",
+        "1qaz!QAZ2wsx@WSX",
+        "zaq12wsx",
+        "1q2w3e4r5t6y",
+        "!@#$%^&*()",
+        "!QAZ@WSX",
+        "\u{E9}\"'(-\u{E8}_",
+        "mlkjhgfdsq",
+        "-.,mnbvcxy",
+        "/.?nbvcxw",
+        "25.12.1990!",
+        "jo25.12.1990",
+        "1990-12-25xy",
+        "12/25/90!!",
+        "112233445566",
+        "aabbccddeeff",
+        "drowssap",
+        "Drowssap1!",
+        "6ood1uck99",
+        "5un5h1n3!77",
+        "Elizabeth1",
+        "Christopher1!",
+        "Dolphin2019!",
+        "Manchester2024!",
     ];
     for p in own {
         out.push(Call::new("estimate_bits", vec![p.into()], 0));
@@ -995,7 +1124,21 @@ pub fn cases() -> Vec<Call> {
         f.str(&serde_json::to_string(&e).unwrap());
     }
     out.push(Call::new("analyze", vec![f.into_vec(), none], NOW));
-    // Runs long enough for log2 of their length to need care, and 254 to
+    // Around the 256 characters that are scored.
+    for unit in [
+        "a",
+        "ab",
+        "1qaz2wsx3edc",
+        "BridgeOrbit4!",
+        "\u{1F511}",
+        "25.12.1990",
+    ] {
+        for n in [255, 256, 257, 5_000] {
+            let p: String = unit.chars().cycle().take(n).collect();
+            out.push(Call::new("estimate_bits", vec![p.into()], 0));
+        }
+    }
+    // Runs once long enough for log2 of their length to need care, and 254 to
     // 257 words, around what the shape can count.
     for n in [1375usize, 2750, 3393] {
         out.push(Call::new("estimate_bits", vec![vec![b'a'; n]], 0));
@@ -1025,6 +1168,12 @@ pub fn cases() -> Vec<Call> {
     f.count(1).str(&deep);
     out.push(Call::new("breach_prefixes", vec![f.into_vec()], 0));
     for h in [
+        "[",
+        "::1",
+        "a..com",
+        "256.1.1.1",
+        "127.1",
+        "10.0.0.01",
         "bank.com",
         "Login.Bank.co.uk.",
         "192.168.1.10:8443",

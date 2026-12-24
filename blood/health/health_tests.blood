@@ -1,39 +1,52 @@
 // The tests of health.rs, in its order.
 namespace health
 
-fn weak(pw: str) -> bool needs { Libm } { is_weak(pw, Lists.new()) }
+fn weak(pw: str) -> bool { weak_line(pw, [], Lists.new()).is_some() }
+fn bits(pw: str) -> u64 { estimate_bits(pw, [], Lists.new()) }
+
+fn made_of(unit: str, chars: u64) -> str { std.text.repeat(unit, chars / unit.len() + 1) }
 
 test "passwords outside ascii are scored, not crashed on" {
-    let lists = Lists.new()
     let some: Vec<str> = [
         "Ölkanne", "meinÖlkännchen1", "Пароль123", "ÉCOLE", "Ωmega-Ωmega", "İstanbul1", "ǅungla", "ßtraße",
         "密码密码密码", "🔑🔑🔑🔑", "e\u{301}cole\u{301}",
     ]
-    provide { Libm } {
-        for pw in some {
-            assert std.f64.is_finite(estimate_bits(pw, lists))
-            let _ = is_weak(pw, lists)
-            let _ = weak_line(pw, lists)
-        }
-    }
-    let a: Vec<u32> = [0xd6, 'l', 'k']
-    let b: Vec<u32> = [0xd6, 'L', 'k']
-    let c: Vec<u32> = [0xf6, 'l', 'k']
-    assert capitalised(a)
-    assert !capitalised(b)
-    assert !capitalised(c)
+    for pw in some { assert bits(pw) > 5 * BIT }
 }
 
+/// What is slowest to score.
+const SLOW: [str; 10] = [
+    "a", "\u{1f511}", "ab", "aB1!", "abcdefghijklmnopqrstuvwxyz", "qwertyuiop-Zx9", "1qaz2wsx3edc",
+    "passwordmonkeydragon", "BridgeOrbitTiger", "P@ssw0rd",
+]
+
 test "a very long password is scored quickly" {
-    let pw = std.text.repeat("qwertyuiop-Zx9", 1429)
-    let start = std.perf.now_ns()
-    provide { Libm } { assert estimate_bits(pw[..20000], Lists.new()) > 100.0 }
-    assert std.perf.now_ns() - start < 5000000000
+    let none: std.BTreeMap<str, str> = std.BTreeMap.new()
+    for unit in SLOW {
+        let entries: Vec<vault.Entry> = [login("a", made_of(unit, 100000), NOW)]
+        let start = std.perf.now_ns()
+        let _ = analyze(entries, NOW, none)
+        assert std.perf.now_ns() - start < 1000000000
+    }
+}
+
+test "a password past the limit is scored by its start" {
+    // Four bytes at most to a character.
+    for unit in SLOW {
+        let long = made_of(unit, 2000)
+        let start: str = ""
+        let n: u64 = 0
+        for c in long.chars() {
+            if n < MAX_SCORED { start.push_scalar(c) }
+            n = n + 1
+        }
+        assert n > MAX_SCORED && bits(long) == bits(start)
+    }
 }
 
 fn login(id: str, password: str, updated_at: u64) -> vault.Entry {
     vault.Entry {
-        id: id.clone(), password: password.clone(), created_at: updated_at, updated_at, deleted: false, retired_at: 0,
+        id: id.clone(), host: "a.com", username: "me", password: password.clone(), created_at: updated_at, updated_at, deleted: false, retired_at: 0,
         file: false, totp: false, second_factor: false, replaced_at: .None,
     }
 }
@@ -42,27 +55,21 @@ const NOW: u64 = 1800000000
 const DAY: u64 = 86400
 
 test "generated passwords measure as the generator says" {
-    provide { Libm } {
-        let t = guess_times("BridgeOrbitTiger482!", Lists.new())
-        assert genpass.human_duration(t.proper_secs) == "11 years"
-        assert genpass.human_duration(t.careless_secs) == "34 seconds"
-        assert !weak("BridgeOrbitTiger482!")
-        // The generator's own options: two words need the digits and the
-        // special character, three pass bare.
-        assert !weak("BridgeOrbitTiger")
-        assert !weak("BridgeOrbit482!")
-        assert weak("BridgeOrbit482")
-        assert weak("BridgeOrbit!")
-        assert weak("BridgeOrbit")
-    }
+    assert genpass.human_duration(guess_secs("BridgeOrbitTiger482!", [], Lists.new())) == "11 years"
+    assert !weak("BridgeOrbitTiger482!")
+    // The generator's own options: two words need the digits and the
+    // special character, three pass bare.
+    assert !weak("BridgeOrbitTiger")
+    assert !weak("BridgeOrbit482!")
+    assert weak("BridgeOrbit482")
+    assert weak("BridgeOrbit!")
+    assert weak("BridgeOrbit")
 }
 
 test "the least that passes" {
-    provide { Libm } {
-        assert !weak("BridgeOrbit4!")
-        let some: Vec<str> = ["bridgeorbit4!", "BridgeOrbit4", "BridgeOrbit!", "Bridge4!"]
-        for pw in some { assert weak(pw) }
-    }
+    assert !weak("BridgeOrbit4!")
+    let some: Vec<str> = ["bridgeorbit4!", "BridgeOrbit4", "BridgeOrbit!", "Bridge4!"]
+    for pw in some { assert weak(pw) }
 }
 
 test "weak passwords" {
@@ -71,16 +78,182 @@ test "weak passwords" {
         "aaaaaaaaaaaa", "abcdefgh", "monkey99", "Liverpool1892", "zxcvbnm,./", "hello", "Jennifer1987", "1q2w3e4r",
         "abc", "",
     ]
-    provide { Libm } { for pw in some { assert weak(pw) } }
+    for pw in some { assert weak(pw) }
 }
 
 test "strong passwords" {
     let some: Vec<str> = [
         "x7#Kp9!vQ2$$m", "correct horse battery staple", "Tr0ub4dor&3xQ", "hT8@qL2!zR5w", "9fK2mX7pQ4vB8nL3",
     ]
-    provide { Libm } {
-        for pw in some { assert !weak(pw) }
-        assert weak_line("password", Lists.new()).contains("under a second")
+    for pw in some { assert !weak(pw) }
+    assert (weak_line("password", [], Lists.new()) ?? "").contains("under a second")
+}
+
+test "passwords that only look strong" {
+    let some: Vec<str> = [
+        // The generator's shape, but a word repeated.
+        "AbandonAbandonAbandon123!",
+        "AppleAppleApple",
+        "AppleApple123!",
+        "ArtistArtistArtist",
+        // Repeats of anything.
+        "passwordpasswordpassword",
+        "hello-hello-hello-hello",
+        "Bridge4!Bridge4!Bridge4!",
+        "x7#x7#x7#x7#x7#",
+        "bridgeBridgeBRIDGE",
+        // Keyboards: backwards, down the columns, zigzag, with shift.
+        "poiuytrewq",
+        "1qaz2wsx3edc",
+        "1qaz!QAZ2wsx@WSX",
+        "zaq12wsx",
+        "1q2w3e4r5t6y",
+        "!@#$$%^&*()",
+        "!QAZ@WSX",
+        // German and French ones.
+        "\u{e9}\"'(-\u{e8}_",
+        "mlkjhgfdsq",
+        "-.,mnbvcxy",
+        "/.?nbvcxw",
+        // Dates.
+        "25.12.1990!",
+        "jo25.12.1990",
+        "1990-12-25xy",
+        "12/25/90!!",
+        // Doubled sequences, longer than chance.
+        "112233445566",
+        "aabbccddeeff",
+        // Words backwards, or with other signs for letters.
+        "drowssap",
+        "Drowssap1!",
+        "6ood1uck99",
+        "5un5h1n3!77",
+        // Names, and common words the BIP-39 list lacks.
+        "Elizabeth1",
+        "Christopher1!",
+        "Dolphin2019!",
+        "Manchester2024!",
+    ]
+    for pw in some { assert weak(pw) }
+}
+
+test "every build scores the same" {
+    let lists = Lists.new()
+    let some: Vec<(str, u64, u64)> = [
+        ("Tr0ub4dor&3xQ", 60098237, 4785658203079546591),
+        ("BridgeOrbit4!", 33938550, 4673338502515171978),
+        ("monkey99", 18500926, 4607290510836737737),
+        ("\u{d6}lkanne", 36539203, 4684547163647240033),
+    ]
+    for p in some {
+        assert estimate_bits(p.0, [], lists) == p.1
+        assert guess_secs(p.0, [], lists).to_bits() == p.2
+    }
+    assert std.f64.is_finite(exp2(0xffffffffffffffff))
+}
+
+fn weak_at(host: str, username: str, password: str) -> bool {
+    let none: std.BTreeMap<str, str> = std.BTreeMap.new()
+    let e = login("a", password, NOW)
+    e.host = host.clone()
+    e.username = username.clone()
+    let one: Vec<vault.Entry> = [e]
+    analyze(one, NOW, none).weak == 1
+}
+
+test "a login's own site and username are the first guess" {
+    let some: Vec<(str, str, str)> = [
+        ("login.zalando.de", "me", "Zalando#7291"), ("zalando.de:443", "me", "z4l4nd0#7291"),
+        ("zalando", "me", "Zalando#7291"), ("my-zalando.co.uk", "me", "Zalando#7291"),
+        ("a.com", "jo.kowalczyk@a.com", "Kowalczyk#7291"), ("a.com", "kowalczyk1987", "Kowalczyk#7291"),
+        ("a.com", "x7Kp9vQ2mT", "x7Kp9vQ2mT"), ("a.com", "j\u{fc}rgens", "J\u{fc}rgens#7291"),
+    ]
+    for l in some {
+        assert weak_at(l.0, l.1, l.2)
+        assert !weak_at("other.com", "me", l.2)
+    }
+    assert !weak_at("tiger.com", "orbit", "BridgeOrbitTiger482!")
+    assert !weak_at("a.com", "x7", "x7#Kp9!vQ2$$m")
+    // `com` and `www` name nothing.
+    let e = login("a", "www-and-com", NOW)
+    e.host = "www.com.com"
+    let com: Vec<Vec<u32>> = [['c', 'o', 'm']]
+    assert own_words(e) == com
+}
+
+test "what a login's words cost has a bound" {
+    let e = login("a", std.text.repeat("ab1", 100000), NOW)
+    e.host = std.text.repeat("ab.", 100000)
+    e.username = ""
+    for i in 0..100000 { e.username.push("ab$i.") }
+    let start = std.perf.now_ns()
+    assert own_words(e).len() <= 16
+    let none: std.BTreeMap<str, str> = std.BTreeMap.new()
+    let one: Vec<vault.Entry> = [e]
+    let _ = analyze(one, NOW, none)
+    assert std.perf.now_ns() - start < 2000000000
+}
+
+test "digits a generator drew in a row do not make it weak" {
+    let some: Vec<str> = ["WheelCurtain654#", "FlameDynamic567*", "BlouseSoccer234%"]
+    for pw in some { assert !weak(pw) }
+    assert weak("WheelWheel654#")
+}
+
+test "a word costs what the list says" {
+    let lists = Lists.new()
+    for w in lists.bip39.items_view() {
+        let up = std.text.ascii_upper_str(w[..1].clone())
+        let cost = estimate_bits("$up${w[1..]}", [], lists)
+        assert cost <= 12 * BIT && cost > 12 * BIT - BIT / 50
+    }
+}
+
+test "no score depends on a case table" {
+    let some: Vec<(str, str)> = [
+        (
+        "\u{39f}\u{394}\u{39f}\u{3a3}",
+        "\u{39f}\u{394}\u{39f}\u{3c2}",
+        ),
+        (
+        "\u{39f}\u{394}\u{39f}\u{3a3}",
+        "\u{39f}\u{394}\u{39f}\u{3c3}",
+        ),
+        ("Bridge\u{3a3}", "Bridge\u{3c2}"),
+        ("\u{3a3}Bridge \u{3a3}4", "\u{3c3}Bridge \u{3c2}4"),
+        // Kelvin's K, a dotted capital I, a title-case letter.
+        ("mon\u{212a}ey", "mon\u{e9}ey"),
+        ("\u{130}stanbul", "\u{e9}stanbul"),
+        ("\u{1c5}ungla", "\u{e9}ungla"),
+    ]
+    for p in some { assert bits(p.0) == bits(p.1) }
+}
+
+test "dates are read in every order" {
+    let some: Vec<(str, u64)> = [
+        ("25.12.1990", 10),
+        ("1.2.90", 6),
+        ("12/25/1990", 10),
+        ("1990-1-5", 8),
+        ("19901225", 8),
+        ("251290", 6),
+        ("901225x", 6),
+        ("25 12 1990", 10),
+        ("25.12-1990", 0),
+        ("32.13.1990", 0),
+        ("25.12.1890", 8),
+        ("0.12.1990", 0),
+        ("2512", 0),
+        ("1 2", 0),
+        ("", 0),
+    ]
+    for d in some {
+        let most: u64 = 0
+        for order in DATES {
+            most = std.num.max(most, date(scored(d.0), order, 4) ?? 0)
+            most = std.num.max(most, date(scored(d.0), order, 2) ?? 0)
+        }
+        assert most == d.1
     }
 }
 
@@ -93,6 +266,28 @@ test "breach matching" {
     assert breach_count("password", "1E4C9B93F3F0682250B6CF8331B7EE68FD9:0") == 0
     assert breach_count("password", "") == 0
     assert breach_count("password", "garbage\nlines:x\n") == 0
+}
+
+const SUFFIX: str = "1E4C9B93F3F0682250B6CF8331B7EE68FD8"
+
+test "a hostile reply is read safely" {
+    let most: u64 = 0xffffffffffffffff
+    let some: Vec<(str, u64)> = [
+        ("S:18446744073709551616", most), ("S:18446744073709551615", most),
+        ("S:0\r\nS:5\r\n", 5), ("S:\nS:x\nS:-1\nS:+1\nS:1.5\nS:7", 7), ("S:5\nS:0", 5),
+        ("  S:0005\t\r\n", 5), ("\n\n:\n::\n:5\nS\nS;5\nS5\n0S:5\nS :5\n", 0), ("S:5\u{663}", 0),
+        ("\u{feff}S:5", 0),
+    ]
+    for reply in some { assert breach_count("password", std.text.replace(reply.0, "S", SUFFIX)) == reply.1 }
+    assert breach_count("password", "$SUFFIX:${std.text.repeat("9", 10000)}") == most
+}
+
+test "an endless reply is read only so far" {
+    let filler = "0018A45C4D1DEF81644B54AB7F969B88D65:1\r\n"
+    assert breach_count("password", "${std.text.repeat(filler, 20000)}$SUFFIX:42\r\n") == 42
+    assert breach_count("password", "${std.text.repeat(filler, 30000)}$SUFFIX:42\r\n") == 0
+    // Nor is a line cut short read: 42 is not 4.
+    assert breach_count("password", "${std.text.repeat(" ", MAX_RANGE - 37)}$SUFFIX:42\r\n") == 0
 }
 
 test "the report" {
@@ -110,37 +305,55 @@ test "the report" {
         login("n", "", NOW),
         login("f", "", NOW),
     ]
-    provide { Libm } {
-        let r = analyze(entries, NOW, none)
-        // The deleted one, the note and the file are not logins.
-        assert r.checked == 4
-        // c has nothing wrong.
-        assert r.logins.map { l => l.id.clone() } == ["a", "b", "w"]
-        assert r.reused == 2 && r.weak == 1 && r.no_totp == 3 && r.old == 1 && r.breached == 0
-        assert r.at_risk == 3
-        assert r.logins[1].reused == 2
-        assert r.logins[1].old && r.logins[1].no_totp && r.logins[1].weak.is_none()
-        assert r.logins[2].weak.is_some()
-        // A notes edit today does not make an old password new: the history
-        // says when the password last changed.
-        let edited = login("h", "Tr0ub4dor&3-horse-staple", NOW)
-        edited.replaced_at = .Some(NOW - 2 * OLD_AFTER_SECS)
-        let one: Vec<vault.Entry> = [edited]
-        assert analyze(one, NOW, none).logins[0].old
-        // A year to the day is not old yet.
-        let year: Vec<vault.Entry> = [login("y", "x7#Kp9!vQ2$$m", NOW - 365 * DAY)]
-        assert !analyze(year, NOW, none).logins.any { l => l.old }
+    let r = analyze(entries, NOW, none)
+    // The deleted one, the note and the file are not logins.
+    assert r.checked == 4
+    // c has nothing wrong.
+    assert r.logins.map { l => l.id.clone() } == ["a", "b", "w"]
+    assert r.reused == 2 && r.weak == 1 && r.no_totp == 3 && r.old == 1 && r.breached == 0
+    assert r.at_risk == 3
+    assert r.logins[1].reused == 2
+    assert r.logins[1].old && r.logins[1].no_totp && r.logins[1].weak.is_none()
+    assert r.logins[2].weak.is_some()
+    // A notes edit today does not make an old password new: the history
+    // says when the password last changed.
+    let edited = login("h", "Tr0ub4dor&3-horse-staple", NOW)
+    edited.replaced_at = .Some(NOW - 2 * OLD_AFTER_SECS)
+    let one: Vec<vault.Entry> = [edited]
+    assert analyze(one, NOW, none).logins[0].old
+    // A year to the day is not old yet.
+    let year: Vec<vault.Entry> = [login("y", "x7#Kp9!vQ2$$m", NOW - 365 * DAY)]
+    assert !analyze(year, NOW, none).logins.any { l => l.old }
 
-        // The breach check: the replies come in by prefix; nothing missing is breached.
-        let want: Vec<str> = [breach_prefix("hT8@qL2!zR5w"), breach_prefix("x7#Kp9!vQ2$$m"), breach_prefix("password")]
-        want.sort()
-        // One per distinct password, the deleted one's not again.
-        assert breach_prefixes(entries) == want
-        let ranges: std.BTreeMap<str, str> = std.BTreeMap.new()
-        ranges.insert("5BAA6", "1E4C9B93F3F0682250B6CF8331B7EE68FD8:42\r\n")
-        let r = analyze(entries, NOW, ranges)
-        assert r.breached == 1
-        assert r.logins.any { l => l.id == "w" && l.breaches == 42 }
+    // The breach check: the replies come in by prefix; nothing missing is breached.
+    let want: Vec<str> = [breach_prefix("hT8@qL2!zR5w"), breach_prefix("x7#Kp9!vQ2$$m"), breach_prefix("password")]
+    want.sort()
+    // One per distinct password, the deleted one's not again.
+    assert breach_prefixes(entries) == want
+    let ranges: std.BTreeMap<str, str> = std.BTreeMap.new()
+    ranges.insert("5BAA6", "1E4C9B93F3F0682250B6CF8331B7EE68FD8:42\r\n")
+    let r = analyze(entries, NOW, ranges)
+    assert r.breached == 1
+    assert r.logins.any { l => l.id == "w" && l.breaches == 42 }
+}
+
+test "the order does not depend on the order given" {
+    let entries: Vec<vault.Entry> = [
+        login("5", "x7#Kp9!vQ2$$m", NOW), login("4", "hT8@qL2!zR5w", NOW), login("3", "password", NOW),
+        login("2", "hello", NOW), login("1", "monkey", NOW), login("0", "9fK2mX7pQ4vB8nL3", NOW),
+    ]
+    entries[0].host = "b.com"
+    entries[4].host = "c.com"
+    entries[5].host = "d.com"
+    entries[2].username = "zoe"
+    let none: std.BTreeMap<str, str> = std.BTreeMap.new()
+    let use = usage.Summary.new()
+    use.recent.insert("1", 9)
+    use.recent.insert("0", 99)
+    for _ in 0..6 {
+        let first = entries.remove(0)?
+        entries.push(first)
+        assert analyze_with_usage(entries, NOW, none, use).logins.map { l => l.id.clone() } == ["1", "2", "3", "4", "5", "0"]
     }
 }
 
@@ -152,4 +365,60 @@ test "change password urls" {
     assert change_password_url("My bank").is_none()
     assert change_password_url("evil.com/path?x").is_none()
     assert change_password_url("user@evil.com").is_none()
+    let some: Vec<(str, str)> = [
+        ("::", "https://[::]/"),
+        ("::1", "https://[::1]/"),
+        ("2001:DB8::1", "https://[2001:db8::1]/"),
+        ("[::1]", "https://[::1]/"),
+        ("[::1]:8443", "https://[::1]:8443/"),
+        ("[1.2.3.4]", "https://1.2.3.4/"),
+        ("127.1", "https://127.0.0.1/"),
+        ("10.0.0.01", "https://10.0.0.1/"),
+        ("0x7F.1:81", "https://127.0.0.1:81/"),
+        ("bank.com:443", "https://bank.com/"),
+        ("bank.com.:0444", "https://bank.com:444/"),
+        ("localhost:8443", "https://localhost:8443/"),
+        ("xn--mnchen-3ya.de", "https://xn--mnchen-3ya.de/"),
+    ]
+    for h in some { assert (change_password_url(h.0) ?? "") == h.1 }
+}
+
+test "a host no browser takes has no change password url" {
+    let some: Vec<str> = [
+        ":",
+        "[",
+        "]",
+        "[]",
+        ".",
+        "...",
+        "a..b",
+        "a..com",
+        ".a.com",
+        "[a.com]",
+        "[::1",
+        "::1]",
+        "[::1]x",
+        "[::1]:",
+        "[[::1]]",
+        "1::2::3",
+        "a.com:",
+        "a.com:b",
+        "a.com:0",
+        "a.com:65536",
+        "a.com:+80",
+        "a.com:80:80",
+        ":443",
+        "256.1.1.1",
+        "1.2.3.4.5",
+        "a.com.1",
+        "a.0x1",
+        "a_b.com",
+        "netflix",
+        "m\u{fc}nchen.de",
+        "a.com .",
+        "a.com :80",
+        "[::1]\u{fc}",
+    ]
+    for h in some { assert change_password_url(h).is_none() }
+    assert change_password_url("${std.text.repeat("a", 250)}.com").is_none()
 }

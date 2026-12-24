@@ -50,6 +50,9 @@ fn blood_agrees_with_the_reference() {
             &vb_health::Call::new("breach_prefixes", c.args[..1].to_vec(), 0),
         );
     }
+    for (i, c) in gen::long_replies().iter().enumerate() {
+        run(i, c);
+    }
     for i in 0..env("VB_DIFF_CASES", 5_000) as usize {
         run(i, &gen::entry_case(&mut r));
         run(i, &gen::small_case(&mut r, 2_600));

@@ -69,9 +69,9 @@ int32_t vb_health_analyze_with_usage(const uint8_t *entries, size_t entries_len,
 int32_t vb_health_change_password_url(const uint8_t *host, size_t host_len,
                                       uint8_t *out, size_t out_cap);
 
-/* health::estimate_bits, which is private in the Rust: only here so that
- * the arithmetic behind "weak" can be compared bit for bit. Writes the bits
- * of an f64. */
+/* health::estimate_bits, which is private in the Rust, of a login without
+ * words of its own: only here so that the arithmetic behind "weak" can be
+ * compared. Writes a u64, in 2^-20ths of a bit. */
 int32_t vb_health_estimate_bits(const uint8_t *password, size_t password_len,
                                 uint8_t *out, size_t out_cap);
 

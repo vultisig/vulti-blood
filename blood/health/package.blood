@@ -1,7 +1,6 @@
 Package {
     name: "health"
     version: "0.1.0"
-    // The functions of ../../seam/health.h, and three of the C library's
-    // (libm.blood).
-    ffi: Ffi { symbols: ["vb_health_breach_prefix", "vb_health_breach_count", "vb_health_breach_prefixes", "vb_health_analyze", "vb_health_analyze_with_usage", "vb_health_change_password_url", "vb_health_estimate_bits", "log2", "log10", "exp2"] }
+    // The functions of ../../seam/health.h.
+    ffi: Ffi { symbols: ["vb_health_breach_prefix", "vb_health_breach_count", "vb_health_breach_prefixes", "vb_health_analyze", "vb_health_analyze_with_usage", "vb_health_change_password_url", "vb_health_estimate_bits"] }
 }

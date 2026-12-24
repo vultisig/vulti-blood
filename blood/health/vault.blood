@@ -7,6 +7,8 @@ namespace health.vault
 pub struct Entry {
     /// Random unique id, stable across edits.
     id: str
+    host: str
+    username: str
     password: str
     /// Unix seconds when the entry was first created.
     created_at: u64
@@ -96,6 +98,8 @@ pub fn Entry.parse(json: [u8], fields: [health.shape.Field], mut doc: std.json.D
     // Accepted: each of these is there, of its type, or left out.
     .Some(Entry {
         id: str_of(fields, n, "id"),
+        host: str_of(fields, n, "host"),
+        username: str_of(fields, n, "username"),
         password: str_of(fields, n, "password"),
         created_at: u64_of(fields, n, "created_at"),
         updated_at: u64_of(fields, n, "updated_at"),
