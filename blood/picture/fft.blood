@@ -1,0 +1,155 @@
+// A radix-2 complex FFT, one and two dimensions.
+//
+// A port of vulti-core's picture/hidden/fft.rs (see ../../README.md for
+// the pin), kept in its order and its words. Blood has no operators for a
+// type of one's own, so the Rust's `a + b`, `a - b`, `a * b` are
+// `a.add(b)`, `a.sub(b)`, `a.mul(b)`.
+namespace picture.fft
+
+@derive(Copy, Default, Show)
+pub struct C { re: f32, im: f32 }
+
+@inline
+pub fn C.new(re: f32, im: f32) -> C { C { re, im } }
+
+@inline
+pub fn C.conj(c: C) -> C { C.new(c.re, -c.im) }
+
+@inline
+pub fn C.norm2(c: C) -> f32 { c.re * c.re + c.im * c.im }
+
+@inline
+pub fn C.add(c: C, o: C) -> C { C.new(c.re + o.re, c.im + o.im) }
+
+@inline
+pub fn C.sub(c: C, o: C) -> C { C.new(c.re - o.re, c.im - o.im) }
+
+@inline
+pub fn C.mul(c: C, o: C) -> C {
+    C.new(c.re * o.re - c.im * o.im, c.re * o.im + c.im * o.re)
+}
+
+/// Twiddle factors for transforms of length `n`.
+pub struct Plan {
+    priv n: u64
+    priv tw: Vec<C>
+    /// `tw` conjugated, for the inverse.
+    priv tw_inv: Vec<C>
+}
+
+pub fn Plan.new(n: u64) -> Plan needs { picture.Libm } requires n > 0 && n & (n - 1) == 0 {
+    let tw: Vec<C> = Vec.with_capacity(n / 2)
+    let tw_inv: Vec<C> = Vec.with_capacity(n / 2)
+    for k in 0..n / 2 {
+        let a = -2.0 * std.f64.PI * k.to_f64() / n.to_f64()
+        let t = C.new(picture.Libm.cos(a).to_f32(), picture.Libm.sin(a).to_f32())
+        tw.push(t)
+        tw_inv.push(t.conj())
+    }
+    Plan { n, tw: move tw, tw_inv: move tw_inv }
+}
+
+pub fn Plan.run(p: Plan, mut a: [C], inverse: bool) {
+    let n = p.n
+    let j: u64 = 0
+    for i in 1..n {
+        let bit = n >> 1
+        while j & bit != 0 {
+            j = j ^ bit
+            bit = bit >> 1
+        }
+        j = j | bit
+        if i < j { std.slice.swap(mut a, i, j) }
+    }
+    let tw: [C] = if inverse { p.tw_inv } else { p.tw }
+    let len: u64 = 2
+    while len <= n {
+        let half = len / 2
+        let step = n / len
+        for b in 0..n / len {
+            butterflies(mut a[b * len..(b + 1) * len], half, tw, step)
+        }
+        len = len << 1
+    }
+    if inverse {
+        let s = 1.0 / n.to_f32()
+        for v in mut a {
+            v.re = v.re * s
+            v.im = v.im * s
+        }
+    }
+}
+
+/// One block: its lower half against its upper, turned.
+@inline
+fn butterflies(mut block: [C], half: u64, tw: [C], step: u64) {
+    for i in 0..half {
+        let u = block[i]
+        let v = block[i + half].mul(tw[i * step])
+        block[i] = u.add(v)
+        block[i + half] = u.sub(v)
+    }
+}
+
+/// In-place 2-D transform of a row-major `w x h` array (both powers of 2).
+pub fn fft2(mut a: [C], w: u64, h: u64, inverse: bool) needs { picture.Work } {
+    fft2_part(mut a, w, h, inverse, { (_: u64) -> bool => true }, { (_: u64) -> bool => true })
+}
+
+/// [`fft2`], skipping the rows `row` says are all zero (their transform is
+/// zero) and leaving untransformed the columns `col` says are not wanted;
+/// the columns wanted come out as [`fft2`] makes them.
+pub fn fft2_part(
+    mut a: [C],
+    w: u64,
+    h: u64,
+    inverse: bool,
+    row: u64 -> bool from {},
+    col: u64 -> bool from {},
+) needs { picture.Work } {
+    // Asked here, not on the threads: a callback run by the tasks may not
+    // hold another callback (`worker_violation`).
+    let rows_in: Vec<bool> = Vec.with_capacity(h)
+    for y in 0..h { rows_in.push(row(y)) }
+    let cols_out: Vec<bool> = Vec.with_capacity(w)
+    for x in 0..w { cols_out.push(col(x)) }
+    let pw = Plan.new(w)
+    picture.par.rows(mut a, w) { (y: u64, mut r: [C]) -> () => if rows_in[y] { pw.run(mut r, inverse) } }
+    // Columns as the rows of the transpose, a block at a time each way.
+    let b: u64 = 16
+    let ph = Plan.new(h)
+    let t: Vec<C> = std.Vec.filled(w * h, C.new(0.0, 0.0))
+    let y0: u64 = 0
+    while y0 < h {
+        for x in 0..w {
+            for y in y0..std.num.min(y0 + b, h) { t[x * h + y] = a[y * w + x] }
+        }
+        y0 = y0 + b
+    }
+    picture.par.rows(mut t, h) { (x: u64, mut c: [C]) -> () => if cols_out[x] { ph.run(mut c, inverse) } }
+    let x0: u64 = 0
+    while x0 < w {
+        let xs: Vec<u64> = Vec.with_capacity(b)
+        for x in x0..std.num.min(x0 + b, w) { if cols_out[x] { xs.push(x) } }
+        for y in 0..h {
+            for x in xs { a[y * w + x] = t[x * h + y] }
+        }
+        x0 = x0 + b
+    }
+}
+
+/// Cyclic cross-correlation of two real `n x n` arrays:
+/// `out[d] = sum_i f[i + d] * g[i]`.
+pub fn xcorr(f: [f32], g: [f32], n: u64) -> Vec<f32> needs { picture.Work } {
+    let a: Vec<C> = Vec.with_capacity(f.len())
+    for v in f { a.push(C.new(v, 0.0)) }
+    let b: Vec<C> = Vec.with_capacity(g.len())
+    for v in g { b.push(C.new(v, 0.0)) }
+    fft2(mut a, n, n, false)
+    fft2(mut b, n, n, false)
+    for i in 0..std.num.min(a.len(), b.len()) { a[i] = a[i].mul(b[i].conj()) }
+    fft2(mut a, n, n, true)
+    let out: Vec<f32> = Vec.with_capacity(a.len())
+    for c in a { out.push(c.re) }
+    out
+}

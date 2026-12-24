@@ -1,0 +1,240 @@
+// Grey images for the hidden key: luminance in 0..1, row-major. Integer
+// coordinates are pixel centres.
+//
+// A port of vulti-core's picture/hidden/image.rs (see ../../README.md for
+// the pin), kept in its order and its words. Sums and products are written
+// in the Rust's order: another order rounds differently.
+namespace picture.image
+
+pub struct Gray { w: u64, h: u64, px: Vec<f32> }
+
+pub fn Gray.new(w: u64, h: u64, v: f32) -> Gray {
+    Gray { w, h, px: std.Vec.filled(w * h, v) }
+}
+
+/// Luminance of an RGBA image, composited over white.
+pub fn Gray.from_rgba(rgba: [u8], w: u64, h: u64) -> Gray {
+    let g = Gray.new(w, h, 0.0)
+    for i in 0..std.num.min(g.px.len(), rgba.len() / 4) {
+        let p = rgba[4 * i..4 * i + 4]
+        let a = p[3].to_f32() / 255.0
+        let y = (0.299 * p[0].to_f32() + 0.587 * p[1].to_f32() + 0.114 * p[2].to_f32()) / 255.0
+        g.px[i] = y * a + (1.0 - a)
+    }
+    g
+}
+
+pub fn Gray.to_rgba(g: Gray) -> Vec<u8> {
+    let out: Vec<u8> = std.Vec.filled(4 * g.px.len(), 255)
+    for i in 0..g.px.len() {
+        let b = std.f32.round(std.f32.clamp(g.px[i], 0.0, 1.0) * 255.0).to_u8()
+        let p = out.slice_mut(4 * i, 4 * i + 4)
+        p[0] = b
+        p[1] = b
+        p[2] = b
+    }
+    out
+}
+
+@inline(always)
+pub fn Gray.get(g: Gray, x: u64, y: u64) -> f32 {
+    g.px[y * g.w + x]
+}
+
+/// Bilinear sample; `.None` outside the image.
+@inline
+pub fn Gray.sample(g: Gray, x: f32, y: f32) -> Option<f32> {
+    if !(x >= 0.0 && y >= 0.0) { return .None }
+    let x0 = x.to_u64()
+    let y0 = y.to_u64()
+    if x0 + 1 >= g.w || y0 + 1 >= g.h { return .None }
+    let fx = x - x0.to_f32()
+    let fy = y - y0.to_f32()
+    let i = y0 * g.w + x0
+    let a = g.px[i] * (1.0 - fx) + g.px[i + 1] * fx
+    let b = g.px[i + g.w] * (1.0 - fx) + g.px[i + g.w + 1] * fx
+    .Some(a * (1.0 - fy) + b * fy)
+}
+
+/// Bilinear sample with the edges extended.
+@inline(always)
+pub fn Gray.sample_clamped(g: Gray, x: f32, y: f32) -> f32 {
+    let cx = std.f32.clamp(x, 0.0, (g.w - 1).to_f32() - 1e-3)
+    let cy = std.f32.clamp(y, 0.0, (g.h - 1).to_f32() - 1e-3)
+    let x0 = cx.to_u64()
+    let y0 = cy.to_u64()
+    let x1 = std.num.min(x0 + 1, g.w - 1)
+    let y1 = std.num.min(y0 + 1, g.h - 1)
+    let fx = cx - x0.to_f32()
+    let fy = cy - y0.to_f32()
+    let a = g.get(x0, y0) * (1.0 - fx) + g.get(x1, y0) * fx
+    let b = g.get(x0, y1) * (1.0 - fx) + g.get(x1, y1) * fx
+    a * (1.0 - fy) + b * fy
+}
+
+/// `a[i] += kv * b[i]` over the shorter of the two.
+@inline
+fn add_scaled(mut a: [f32], kv: f32, b: [f32]) {
+    let n = std.num.min(a.len(), b.len())
+    for i in 0..n { a[i] = a[i] + kv * b[i] }
+}
+
+/// Separable Gaussian blur, edges extended.
+pub fn Gray.blur(g: Gray, sigma: f32) -> Gray needs { picture.Work } {
+    if sigma < 0.3 { return g.clone() }
+    let r = std.f32.ceil(3.0 * sigma).to_i64()
+    let k: Vec<f32> = Vec.with_capacity((2 * r + 1).to_u64())
+    for i in -r..=r {
+        k.push(picture.Libm.expf((-(i * i)).to_f32() / (2.0 * sigma * sigma)))
+    }
+    let sum = sum_of(k)
+    for v in mut k { v = v / sum }
+    let w = g.w.to_i64()
+    let h = g.h.to_i64()
+    let px = g.px.view_of()
+    let taps = k.view_of()
+    // Rows: tap by tap over the whole row, each pixel summing its taps
+    // in the same order as one pixel at a time (so the same result),
+    // with the edge clamped only where a tap falls off the row.
+    let tmp: Vec<f32> = std.Vec.filled(px.len(), 0.0)
+    picture.par.rows(mut tmp, g.w) { (y: u64, mut out: [f32]) -> () =>
+        let row = px[y * w.to_u64()..(y + 1) * w.to_u64()]
+        for j in 0..taps.len() {
+            let kv = taps[j]
+            let d = j.to_i64() - r
+            // x + d inside the row for x in lo..hi
+            let lo = std.num.clamp(-d, 0, w)
+            let hi = std.num.clamp(w - d, lo, w)
+            for x in 0..lo {
+                out[x.to_u64()] = out[x.to_u64()] + kv * row[std.num.clamp(x + d, 0, w - 1).to_u64()]
+            }
+            for x in hi..w {
+                out[x.to_u64()] = out[x.to_u64()] + kv * row[std.num.clamp(x + d, 0, w - 1).to_u64()]
+            }
+            if lo < hi {
+                add_scaled(mut out[lo.to_u64()..hi.to_u64()], kv, row[(lo + d).to_u64()..(hi + d).to_u64()])
+            }
+        }
+    }
+    let mid = tmp.view_of()
+    let out: Vec<f32> = std.Vec.filled(px.len(), 0.0)
+    picture.par.rows(mut out, g.w) { (y: u64, mut o: [f32]) -> () =>
+        for j in 0..taps.len() {
+            let yy = std.num.clamp(y.to_i64() + j.to_i64() - r, 0, h - 1)
+            add_scaled(mut o, taps[j], mid[(yy * w).to_u64()..((yy + 1) * w).to_u64()])
+        }
+    }
+    Gray { w: g.w, h: g.h, px: move out }
+}
+
+/// Resize to `nw x nh`, low-passing first when shrinking.
+pub fn Gray.resize(g: Gray, nw: u64, nh: u64) -> Gray needs { picture.Work } {
+    let fx = g.w.to_f32() / nw.to_f32()
+    let fy = g.h.to_f32() / nh.to_f32()
+    let f = std.f32.max(fx, fy)
+    let src = if f > 1.0 { g.blur(0.5 * f) } else { g.clone() }
+    let out = Gray.new(nw, nh, 0.0)
+    for y in 0..nh {
+        let sy = (y.to_f32() + 0.5) * fy - 0.5
+        let row = out.px.slice_mut(y * nw, (y + 1) * nw)
+        for x in 0..nw {
+            let sx = (x.to_f32() + 0.5) * fx - 0.5
+            row[x] = src.sample_clamped(sx, sy)
+        }
+    }
+    out
+}
+
+fn smooth(t: f32) -> f32 { t * t * (3.0 - 2.0 * t) }
+
+/// The sum from first to last, as Rust's `iter().sum()` (which starts at
+/// -0.0).
+fn sum_of(xs: [f32]) -> f32 {
+    let s: f32 = -0.0
+    for x in xs { s = s + x }
+    s
+}
+
+/// `g` over the root mean square of its values.
+fn unit(g: Gray) -> Gray {
+    let s: f32 = -0.0
+    for v in g.px { s = s + v * v }
+    let sd = std.f32.max((s / g.px.len().to_f32()).sqrt(), 1e-9)
+    g.map { v => v / sd }
+}
+
+/// Smooth value noise with features about `scale` pixels apart, zero
+/// mean, unit standard deviation.
+pub fn Gray.noise(w: u64, h: u64, scale: f32, seed: u64) -> Gray {
+    let rng = picture.Rng.new(seed)
+    let step = std.f32.max(scale, 1.0)
+    let gw = (w.to_f32() / step).to_u64() + 3
+    let gh = (h.to_f32() / step).to_u64() + 3
+    let grid: Vec<f32> = Vec.with_capacity(gw * gh)
+    for _ in 0..gw * gh { grid.push(rng.f() - 0.5) }
+    let out = Gray.new(w, h, 0.0)
+    for y in 0..h {
+        let gy = y.to_f32() / step
+        let j = gy.to_u64()
+        let fy = smooth(std.f32.fract(gy))
+        for x in 0..w {
+            let gx = x.to_f32() / step
+            let i = gx.to_u64()
+            let fx = smooth(std.f32.fract(gx))
+            let a = grid[j * gw + i] * (1.0 - fx) + grid[j * gw + i + 1] * fx
+            let b = grid[(j + 1) * gw + i] * (1.0 - fx) + grid[(j + 1) * gw + i + 1] * fx
+            out.px[y * w + x] = a * (1.0 - fy) + b * fy
+        }
+    }
+    unit(out)
+}
+
+/// Fractal noise: octaves from `scale` down to `scale / 2^(octaves-1)`,
+/// each half as strong; unit standard deviation.
+pub fn Gray.fbm(w: u64, h: u64, scale: f32, octaves: u32, seed: u64) -> Gray {
+    let acc = Gray.new(w, h, 0.0)
+    let amp: f32 = 1.0
+    for o in 0..octaves {
+        let n = Gray.noise(w, h, scale / (1i32 << o.to_i32()).to_f32(), seed.wrapping_add(o.to_u64() * 7919))
+        acc = acc.zip(n) { a, b => a + amp * b }
+        amp = amp * 0.5
+    }
+    unit(acc)
+}
+
+@inline
+pub fn Gray.map(g: Gray, f: f32 -> f32) -> Gray {
+    let px: Vec<f32> = std.Vec.filled(g.px.len(), 0.0)
+    for i in 0..g.px.len() { px[i] = f(g.px[i]) }
+    Gray { w: g.w, h: g.h, px: move px }
+}
+
+@inline
+pub fn Gray.zip(g: Gray, o: Gray, f: (f32, f32) -> f32) -> Gray {
+    let n = std.num.min(g.px.len(), o.px.len())
+    let px: Vec<f32> = std.Vec.filled(n, 0.0)
+    for i in 0..n { px[i] = f(g.px[i], o.px[i]) }
+    Gray { w: g.w, h: g.h, px: move px }
+}
+
+pub fn Gray.crop(g: Gray, x0: u64, y0: u64, w: u64, h: u64) -> Gray {
+    let out = Gray.new(w, h, 0.0)
+    for y in 0..h {
+        let s = (y0 + y) * g.w + x0
+        let _ = std.slice.copy_from(mut out.px[y * w..(y + 1) * w], g.px[s..s + w])
+    }
+    out
+}
+
+/// Fine texture with the picture removed and the level evened out:
+/// the picture minus a blur at `sigma`, smoothed at `smooth`, divided
+/// by its local strength, clipped. What the reader works on.
+pub fn Gray.whiten(g: Gray, sigma: f32, smooth: f32) -> Gray needs { picture.Work } {
+    let low = g.blur(sigma)
+    let fine = g.zip(low) { a, b => a - b }
+    let r = fine.blur(smooth)
+    let sq = r.map { v => v * v }
+    let e = sq.blur(3.0 * std.f32.max(sigma, 1.0))
+    let floor: f32 = 0.8 / 255.0
+    r.zip(e) { v, e => std.f32.clamp(v / std.f32.max(e.sqrt(), floor), -3.0, 3.0) }
+}

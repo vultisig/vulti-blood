@@ -1,0 +1,263 @@
+// The seam (../../seam/picture.h): each ported operation as a C function,
+// images and float arrays framed in the caller's buffers. The glue between
+// the port and whatever calls it; the Rust side's twin is
+// harness-picture/src/seam_c.rs.
+//
+// Every export provides the task pool and the C library itself: a library
+// has no `main` to do it.
+namespace picture.seam
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+const MAX_SIDE: u64 = 16384
+const MAX_AREA: u64 = 1 << 26
+
+/// Reads the inputs and writes the output in the header's layouts.
+fn u32_at(b: [u8], i: u64) -> u32 { std.bytes.load_u32_le(b, 4 * i) }
+fn f32_at(b: [u8], i: u64) -> f32 { std.f32.from_bits(u32_at(b, i)) }
+fn put_u32(mut out: [u8], i: u64, x: u32) { std.bytes.store_u32_le_slice(mut out, 4 * i, x) }
+fn put_f32(mut out: [u8], i: u64, x: f32) { put_u32(mut out, i, x.to_bits()) }
+
+fn put_u64(mut out: [u8], i: u64, x: u64) {
+    put_u32(mut out, i, (x & 0xffff_ffff).to_u32())
+    put_u32(mut out, i + 1, (x >> 32).to_u32())
+}
+
+/// A float passed as its bits in a u64.
+fn scalar(bits: u64) -> Option<f32> {
+    if bits >> 32 == 0 { .Some(std.f32.from_bits(bits.to_u32())) } else { .None }
+}
+
+fn size_ok(w: u64, h: u64) -> bool { w <= MAX_SIDE && h <= MAX_SIDE && w * h <= MAX_AREA }
+
+fn is_power_of_two(n: u64) -> bool { n > 0 && n & (n - 1) == 0 }
+
+/// Width and height of a framed array with `item` bytes a value.
+fn sides(b: [u8], item: u64) -> Option<(u64, u64)> {
+    if b.len() < 8 { return .None }
+    let w = u32_at(b, 0).to_u64()
+    let h = u32_at(b, 1).to_u64()
+    if size_ok(w, h) && b.len() == 8 + item * w * h { .Some((w, h)) } else { .None }
+}
+
+fn floats(b: [u8]) -> Vec<f32> {
+    let n = b.len() / 4
+    let out: Vec<f32> = std.Vec.filled(n, 0.0)
+    for i in 0..n { out[i] = f32_at(b, i) }
+    out
+}
+
+fn image(b: [u8]) -> Option<picture.image.Gray> {
+    let (w, h) = sides(b, 4)?
+    .Some(picture.image.Gray { w, h, px: floats(b[8..]) })
+}
+
+fn complex(b: [u8]) -> Vec<picture.fft.C> {
+    let n = b.len() / 8
+    let out: Vec<picture.fft.C> = std.Vec.filled(n, picture.fft.C.new(0.0, 0.0))
+    for i in 0..n { out[i] = picture.fft.C.new(f32_at(b, 2 * i), f32_at(b, 2 * i + 1)) }
+    out
+}
+
+fn put_floats(mut out: [u8], xs: [f32]) {
+    for i in 0..xs.len() { put_f32(mut out, i, xs[i]) }
+}
+
+/// The result of an operation that makes a `w` x `h` image.
+fn put_image(g: picture.image.Gray, mut out: [u8]) -> i32 {
+    put_u32(mut out, 0, g.w.to_u32())
+    put_u32(mut out, 1, g.h.to_u32())
+    put_floats(mut out[8..], g.px)
+    (8 + 4 * g.px.len()).to_i32()
+}
+
+fn put_complex(w: u64, h: u64, a: [picture.fft.C], mut out: [u8]) -> i32 {
+    put_u32(mut out, 0, w.to_u32())
+    put_u32(mut out, 1, h.to_u32())
+    for i in 0..a.len() {
+        put_f32(mut out, 2 + 2 * i, a[i].re)
+        put_f32(mut out, 3 + 2 * i, a[i].im)
+    }
+    (8 + 8 * a.len()).to_i32()
+}
+
+fn put_bytes(b: [u8], mut out: [u8]) -> i32 {
+    put_u32(mut out, 0, b.len().to_u32())
+    let _ = std.slice.copy_bytes(mut out[4..], b)
+    (4 + b.len()).to_i32()
+}
+
+@export("vb_picture_rng")
+pub fn vb_picture_rng(seed: u64, count: u64, a: u64, b: u64, n: u64, p: u64, mut out: [u8]) -> i32 {
+    let .Some(lo) = scalar(a) else { return NONE }
+    let .Some(hi) = scalar(b) else { return NONE }
+    let .Some(odds) = scalar(p) else { return NONE }
+    if n == 0 || count == 0 || count > 1 << 20 { return NONE }
+    if out.len() < 28 * count { return TOO_SMALL }
+    let rng = picture.Rng.new(seed)
+    for i in 0..count {
+        put_u64(mut out, 7 * i, rng.next())
+        put_f32(mut out, 7 * i + 2, rng.f())
+        put_f32(mut out, 7 * i + 3, rng.range(lo, hi))
+        put_u64(mut out, 7 * i + 4, rng.below(n))
+        put_u32(mut out, 7 * i + 6, if rng.chance(odds) { 1 } else { 0 })
+    }
+    (28 * count).to_i32()
+}
+
+@export("vb_picture_from_rgba")
+pub fn vb_picture_from_rgba(rgba: [u8], w: u64, h: u64, mut out: [u8]) -> i32 {
+    if !size_ok(w, h) { return NONE }
+    if out.len() < 8 + 4 * w * h { return TOO_SMALL }
+    put_image(picture.image.Gray.from_rgba(rgba, w, h), mut out)
+}
+
+@export("vb_picture_to_rgba")
+pub fn vb_picture_to_rgba(img: [u8], mut out: [u8]) -> i32 {
+    let .Some(g) = image(img) else { return NONE }
+    if out.len() < 4 + 4 * g.px.len() { return TOO_SMALL }
+    put_bytes(g.to_rgba(), mut out)
+}
+
+@export("vb_picture_sample")
+pub fn vb_picture_sample(img: [u8], points: [u8], mut out: [u8]) -> i32 {
+    let .Some(g) = image(img) else { return NONE }
+    let n = points.len() / 8
+    if g.w < 2 || g.h < 2 || n == 0 || points.len() != 8 * n || points.len() > 1 << 27 { return NONE }
+    for i in 0..2 * n { if f32_at(points, i) >= 18446744073709551616.0 { return NONE } }
+    if out.len() < 12 * n { return TOO_SMALL }
+    for i in 0..n {
+        let x = f32_at(points, 2 * i)
+        let y = f32_at(points, 2 * i + 1)
+        let (tag, v): (u32, f32) = match g.sample(x, y) {
+            .Some(v) => (1, v),
+            .None => (0, 0.0),
+        }
+        put_u32(mut out, 3 * i, tag)
+        put_f32(mut out, 3 * i + 1, v)
+        put_f32(mut out, 3 * i + 2, g.sample_clamped(x, y))
+    }
+    (12 * n).to_i32()
+}
+
+@export("vb_picture_blur")
+pub fn vb_picture_blur(img: [u8], sigma: u64, mut out: [u8]) -> i32 {
+    let .Some(s) = scalar(sigma) else { return NONE }
+    let .Some((w, h)) = sides(img, 4) else { return NONE }
+    if w * h == 0 || s > 4096.0 { return NONE }
+    if out.len() < img.len() { return TOO_SMALL }
+    let .Some(g) = image(img) else { return NONE }
+    provide { std.tasks.PoolTasks, picture.Libm } { put_image(g.blur(s), mut out) }
+}
+
+@export("vb_picture_resize")
+pub fn vb_picture_resize(img: [u8], nw: u64, nh: u64, mut out: [u8]) -> i32 {
+    let .Some((w, h)) = sides(img, 4) else { return NONE }
+    if w < 2 || h < 2 || nw == 0 || nh == 0 || !size_ok(nw, nh) { return NONE }
+    if out.len() < 8 + 4 * nw * nh { return TOO_SMALL }
+    let .Some(g) = image(img) else { return NONE }
+    provide { std.tasks.PoolTasks, picture.Libm } { put_image(g.resize(nw, nh), mut out) }
+}
+
+@export("vb_picture_noise")
+pub fn vb_picture_noise(w: u64, h: u64, scale: u64, seed: u64, mut out: [u8]) -> i32 {
+    let .Some(s) = scalar(scale) else { return NONE }
+    if !size_ok(w, h) { return NONE }
+    if out.len() < 8 + 4 * w * h { return TOO_SMALL }
+    put_image(picture.image.Gray.noise(w, h, s, seed), mut out)
+}
+
+@export("vb_picture_fbm")
+pub fn vb_picture_fbm(w: u64, h: u64, scale: u64, octaves: u64, seed: u64, mut out: [u8]) -> i32 {
+    let .Some(s) = scalar(scale) else { return NONE }
+    if !size_ok(w, h) || octaves > 32 { return NONE }
+    if out.len() < 8 + 4 * w * h { return TOO_SMALL }
+    put_image(picture.image.Gray.fbm(w, h, s, octaves.to_u32(), seed), mut out)
+}
+
+@export("vb_picture_crop")
+pub fn vb_picture_crop(img: [u8], x0: u64, y0: u64, w: u64, h: u64, mut out: [u8]) -> i32 {
+    let .Some((iw, ih)) = sides(img, 4) else { return NONE }
+    if !size_ok(w, h) || x0 > 1 << 32 || y0 > 1 << 32 { return NONE }
+    if h > 0 && (y0 + h - 1) * iw + x0 + w > iw * ih { return NONE }
+    if out.len() < 8 + 4 * w * h { return TOO_SMALL }
+    let .Some(g) = image(img) else { return NONE }
+    put_image(g.crop(x0, y0, w, h), mut out)
+}
+
+@export("vb_picture_whiten")
+pub fn vb_picture_whiten(img: [u8], sigma: u64, smooth: u64, mut out: [u8]) -> i32 {
+    let .Some(s) = scalar(sigma) else { return NONE }
+    let .Some(m) = scalar(smooth) else { return NONE }
+    let .Some((w, h)) = sides(img, 4) else { return NONE }
+    if w * h == 0 || s > 1024.0 || m > 4096.0 { return NONE }
+    if out.len() < img.len() { return TOO_SMALL }
+    let .Some(g) = image(img) else { return NONE }
+    provide { std.tasks.PoolTasks, picture.Libm } { put_image(g.whiten(s, m), mut out) }
+}
+
+@export("vb_picture_fft2")
+pub fn vb_picture_fft2(a: [u8], inverse: u64, mut out: [u8]) -> i32 {
+    let .Some((w, h)) = sides(a, 8) else { return NONE }
+    if !is_power_of_two(w) || !is_power_of_two(h) || inverse > 1 { return NONE }
+    if out.len() < a.len() { return TOO_SMALL }
+    let v = complex(a[8..])
+    provide { std.tasks.PoolTasks, picture.Libm } { picture.fft.fft2(mut v, w, h, inverse == 1) }
+    put_complex(w, h, v, mut out)
+}
+
+@export("vb_picture_fft2_part")
+pub fn vb_picture_fft2_part(a: [u8], inverse: u64, rows: [u8], cols: [u8], mut out: [u8]) -> i32 {
+    let .Some((w, h)) = sides(a, 8) else { return NONE }
+    if !is_power_of_two(w) || !is_power_of_two(h) || inverse > 1 { return NONE }
+    if rows.len() != h || cols.len() != w { return NONE }
+    if out.len() < a.len() { return TOO_SMALL }
+    let v = complex(a[8..])
+    provide { std.tasks.PoolTasks, picture.Libm } {
+        picture.fft.fft2_part(mut v, w, h, inverse == 1, { y => rows[y] != 0 }, { x => cols[x] != 0 })
+    }
+    put_complex(w, h, v, mut out)
+}
+
+@export("vb_picture_xcorr")
+pub fn vb_picture_xcorr(f: [u8], g: [u8], n: u64, mut out: [u8]) -> i32 {
+    if !size_ok(n, n) || !is_power_of_two(n) { return NONE }
+    if f.len() != 4 * n * n || g.len() != 4 * n * n { return NONE }
+    if out.len() < 4 * n * n { return TOO_SMALL }
+    let c = provide { std.tasks.PoolTasks, picture.Libm } { picture.fft.xcorr(floats(f), floats(g), n) }
+    put_floats(mut out, c)
+    (4 * n * n).to_i32()
+}
+
+@export("vb_picture_conv_encode")
+pub fn vb_picture_conv_encode(bits: [u8], mut out: [u8]) -> i32 {
+    if bits.len() > 1 << 24 { return NONE }
+    if out.len() < 4 + 3 * (bits.len() + picture.conv.TAIL) { return TOO_SMALL }
+    put_bytes(picture.conv.encode(bits), mut out)
+}
+
+@export("vb_picture_conv_decode")
+pub fn vb_picture_conv_decode(soft: [u8], mut out: [u8]) -> i32 {
+    if soft.len() % 4 != 0 || soft.len() > 1 << 26 { return NONE }
+    let steps = soft.len() / 12
+    let n = if steps > picture.conv.TAIL { steps - picture.conv.TAIL } else { 0 }
+    if out.len() < 4 + n { return TOO_SMALL }
+    put_bytes(picture.conv.decode(floats(soft)), mut out)
+}
+
+@export("vb_picture_par_map")
+pub fn vb_picture_par_map(items: [u8], mut out: [u8]) -> i32 {
+    let n = items.len() / 4
+    if n == 0 || items.len() != 4 * n || n > 1 << 20 { return NONE }
+    if out.len() < 8 * n { return TOO_SMALL }
+    let seeds: Vec<u32> = Vec.with_capacity(n)
+    for i in 0..n { seeds.push(u32_at(items, i)) }
+    let r = provide { std.tasks.PoolTasks } { picture.par.map(seeds, first_of) }
+    for i in 0..n { put_u64(mut out, 2 * i, r[i]) }
+    (8 * n).to_i32()
+}
+
+fn first_of(seed: u32) -> u64 {
+    let rng = picture.Rng.new(seed.to_u64())
+    rng.next()
+}

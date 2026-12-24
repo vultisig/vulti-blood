@@ -1,0 +1,90 @@
+// The tests of fft.rs, in its order.
+namespace picture.fft
+
+fn near(a: f32, b: f32, by: f32) -> bool { (a - b).abs() < by }
+
+test "matches naive" {
+    let n: u64 = 16
+    let x: Vec<C> = std.Vec.from_fn(n) { i => C.new((i * 7 % 5).to_f32(), (i % 3).to_f32()) }
+    let y = x.clone()
+    provide { picture.Libm } { Plan.new(n).run(mut y, false) }
+    for k in 0..n {
+        let s = C.new(0.0, 0.0)
+        for j in 0..n {
+            let a = -2.0 * std.f32.PI * (j * k).to_f32() / n.to_f32()
+            s = s.add(x[j].mul(C.new(a.cos(), a.sin())))
+        }
+        assert near(s.re, y[k].re, 1e-3) && near(s.im, y[k].im, 1e-3)
+    }
+    provide { picture.Libm } { Plan.new(n).run(mut y, true) }
+    for i in 0..n { assert near(x[i].re, y[i].re, 1e-4) && near(x[i].im, y[i].im, 1e-4) }
+}
+
+test "xcorr finds shift" {
+    let n: u64 = 8
+    let g: Vec<f32> = std.Vec.from_fn(n * n) { i => ((i * 37 + 11) % 13).to_f32() - 6.0 }
+    // f[i + d] = g[i] with d = (3, 5)
+    let f: Vec<f32> = std.Vec.filled(n * n, 0.0)
+    for y in 0..n {
+        for x in 0..n { f[((y + 5) % n) * n + (x + 3) % n] = g[y * n + x] }
+    }
+    let c = provide { std.tasks.PoolTasks, picture.Libm } { xcorr(f, g, n) }
+    let best: u64 = 0
+    for i in 0..n * n { if c[i] >= c[best] { best = i } }
+    assert best % n == 3 && best / n == 5
+}
+
+/// The 2-D transform as it was: rows, then each column on its own.
+fn fft2_one_at_a_time(mut a: [C], w: u64, h: u64, inverse: bool) needs { picture.Libm } {
+    let pw = Plan.new(w)
+    for y in 0..h { pw.run(mut a[y * w..(y + 1) * w], inverse) }
+    let ph = Plan.new(h)
+    let col: Vec<C> = std.Vec.filled(h, C.new(0.0, 0.0))
+    for x in 0..w {
+        for y in 0..h { col[y] = a[y * w + x] }
+        ph.run(mut col, inverse)
+        for y in 0..h { a[y * w + x] = col[y] }
+    }
+}
+
+fn same_bits(a: [C], b: [C]) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() {
+        if a[i].re.to_bits() != b[i].re.to_bits() || a[i].im.to_bits() != b[i].im.to_bits() { return false }
+    }
+    true
+}
+
+test "fft2 is the same as one column at a time" {
+    // Big enough to run on threads; the bottom half padding, as the
+    // reader's autocorrelation has.
+    let w: u64 = 512
+    let h: u64 = 256
+    let a: Vec<C> = std.Vec.from_fn(w * h) { i =>
+        C.new(if i / w < h / 2 { ((i * 7919) % 251).to_f32() / 25.0 - 5.0 } else { 0.0 }, 0.0)
+    }
+    provide { std.tasks.PoolTasks, picture.Libm } {
+        for pass in 0..2u64 {
+            let inverse = pass == 1
+            let want = a.clone()
+            fft2_one_at_a_time(mut want, w, h, inverse)
+            let got = a.clone()
+            fft2(mut got, w, h, inverse)
+            assert same_bits(got, want)
+            // Padding rows skipped; only the edge columns wanted.
+            let part = a.clone()
+            fft2_part(mut part, w, h, inverse, { y => inverse || y < h / 2 }, { x => x <= 40 || x >= w - 40 })
+            for y in 0..h {
+                for x in 0..w {
+                    if x > 40 && x < w - 40 { continue }
+                    let p = part[y * w + x]
+                    let q = want[y * w + x]
+                    // Skipped zero rows may leave +0 where the transform
+                    // makes -0; equal as numbers.
+                    assert p.re == q.re && p.im == q.im
+                }
+            }
+            a = move want
+        }
+    }
+}

@@ -1,0 +1,65 @@
+// Rate-1/3 convolutional code, constraint length 7 (generators 133, 171,
+// 165 octal), zero-tailed, with a soft-decision Viterbi decoder.
+//
+// A port of vulti-core's picture/hidden/conv.rs (see ../../README.md for
+// the pin), kept in its order and its words.
+namespace picture.conv
+
+const G: [u32; 3] = [0o133, 0o171, 0o165]
+pub const TAIL: u64 = 6
+const STATES: u64 = 64
+
+/// Coded bits for `bits` (0 or 1 each), tail included.
+pub fn encode(bits: [u8]) -> Vec<u8> {
+    let reg: u32 = 0
+    let out: Vec<u8> = Vec.with_capacity((bits.len() + TAIL) * 3)
+    for i in 0..bits.len() + TAIL {
+        let b = if i < bits.len() { bits[i] } else { 0 }
+        reg = ((reg << 1) | b.to_u32()) & 0x7f
+        for g in G { out.push(((reg & g).popcount() & 1).to_u8()) }
+    }
+    out
+}
+
+/// The most likely message for soft values (positive: a coded 1), with
+/// the tail dropped.
+pub fn decode(soft: [f32]) -> Vec<u8> {
+    let steps = soft.len() / 3
+    let metric: [f32; 64] = [std.f32.NEG_INFINITY; 64]
+    metric[0] = 0.0
+    let back: Vec<u8> = std.Vec.filled(steps * STATES, 0)
+    for t in 0..steps {
+        let next: [f32; 64] = [std.f32.NEG_INFINITY; 64]
+        let s3 = soft[3 * t..3 * t + 3]
+        for s in 0..STATES {
+            let m0 = metric[s]
+            if m0 == std.f32.NEG_INFINITY { continue }
+            for b in 0..2u32 {
+                let reg = ((s.to_u32() << 1) | b) & 0x7f
+                let to = (reg & 0x3f).to_u64()
+                let m = m0
+                for k in 0..3 {
+                    if (reg & G[k]).popcount() & 1 == 1 {
+                        m = m + s3[k]
+                    } else {
+                        m = m - s3[k]
+                    }
+                }
+                if m > next[to] {
+                    next[to] = m
+                    back[t * STATES + to] = s.to_u8()
+                }
+            }
+        }
+        metric = next
+    }
+    let s: u64 = 0
+    let bits: Vec<u8> = std.Vec.filled(steps, 0)
+    for n in 0..steps {
+        let t = steps - 1 - n
+        bits[t] = (s & 1).to_u8()
+        s = back[t * STATES + s].to_u64()
+    }
+    bits.truncate(if steps > TAIL { steps - TAIL } else { 0 })
+    bits
+}

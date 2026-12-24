@@ -1,0 +1,12 @@
+namespace picture.par
+test "rows on threads see each row once" {
+    provide { std.tasks.PoolTasks } {
+        let v: Vec<u32> = std.Vec.filled(1003 * 100 + 7, 0)
+        let add: Vec<u32> = std.Vec.filled(1003, 5)
+        rows(mut v, 1003) { (y: u64, mut r: [u32]) -> () =>
+            for x in 0..r.len() { r[x] = r[x] + (y * 1003 + x).to_u32() + add[x] }
+        }
+        for i in 0..100300 { assert v[i] == i.to_u32() + 5 }
+        for i in 100300..v.len() { assert v[i] == 0 }
+    }
+}

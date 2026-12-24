@@ -1,0 +1,15 @@
+Package {
+    name: "picture"
+    version: "0.1.0"
+    ffi: Ffi {
+        symbols: [
+            // The C library's exp, cos and sin (libm.blood).
+            "expf", "cos", "sin",
+            // The functions of ../../seam/picture.h.
+            "vb_picture_rng", "vb_picture_from_rgba", "vb_picture_to_rgba", "vb_picture_sample",
+            "vb_picture_blur", "vb_picture_resize", "vb_picture_noise", "vb_picture_fbm",
+            "vb_picture_crop", "vb_picture_whiten", "vb_picture_fft2", "vb_picture_fft2_part",
+            "vb_picture_xcorr", "vb_picture_conv_encode", "vb_picture_conv_decode", "vb_picture_par_map",
+        ]
+    }
+}

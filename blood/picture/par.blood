@@ -1,0 +1,30 @@
+// Row work on a few threads: each row worked exactly as on one thread, so
+// the result is the same.
+//
+// Two differences from par.rs, both of the language. The threads are
+// Blood's task pool, so what runs rows `needs { std.tasks.Tasks }` and the
+// caller provides it. And the pool sets how many threads there are (the
+// machine's, or `BLOOD_THREADS`), not this file: par.rs stops at 8, which
+// here would take a `Tasks` layer around the caller's (refused:
+// `sealed_field_write`) or a callback calling `f` for a run of rows
+// (refused: `worker_violation`). Threads take rows one at a time instead
+// of a run each.
+namespace picture.par
+
+/// Below this many values the work runs on the calling thread.
+const SMALL: u64 = 1 << 16
+
+/// `f(y, row)` for each `w`-long row of `data`.
+pub fn rows<T: std.Portable>(mut data: [T], w: u64, f: (u64, mut [T]) -> () from {}) needs { std.tasks.Tasks } {
+    let h = data.len() / w
+    if data.len() < SMALL || h <= 1 {
+        for y in 0..h { f(y, mut data[y * w..(y + 1) * w]) }
+        return
+    }
+    std.tasks.par_for_chunks_mut(mut data[0..h * w], w, f)
+}
+
+/// `f` of each item, in order, the items shared out over a few threads.
+pub fn map<T, R>(items: [T], f: T -> R from {}) -> Vec<R> needs { std.tasks.Tasks } {
+    std.tasks.par_map(items, f)
+}
