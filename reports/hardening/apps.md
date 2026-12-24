@@ -53,6 +53,17 @@ answer or a feature missing; **low** = cosmetic, or needs odd input.
 | Swift read sites by visible character: `www.` + U+0301 + `a.b` kept its "www." | low | By code point: `withoutWww`, `siteName`, `rootName`, `isBareName`, search by site, alternate sites, the AutoFill and agent site checks | iPhone, Mac | Apple `--list`, `--import`: 5 checks failed before. `textRules` has the same cases for Kotlin, which passed already | f902506 |
 | Swift took two texts that only look the same for one (`RootCache`, and more) | medium: a login could be left out of an import, a passkey page's logins or the code suggestions | Keyed by bytes: `RootCache`, passkey sign-in, code suggestions, news from other devices, logins used while locked, Health's groups of a reused password | iPhone, Mac | Apple `--import`, `--list`, `--health`: 5 checks failed before. Passkey sign-in and the locked order have no test of their own; they use the same tested key | 71f0307 |
 | Folders alike but for case came in a hash set's order | low | Small letter first, as Apple; in "Move to" too | Android, desktop | `fileTreeFoldersMovesAndSearch`: failed before; engine `list` | 0b6c407 |
+| Two owner computers sent an account on them each other's share updates without end | high: a loop of writes and sends | Each computer goes by its own record of what it sent, not the merged one | Mac, desktop; phones checked by running, no loop | Harness `--two-owners`, `twoOwners…`: failed before, never resting ([17,16] to [59,58] packages; 54, 55) | f3c63e8 |
+| Two folders whose names only look the same were one, with one's files missing | medium | Folders keyed by UTF-8 bytes | iPhone, Mac | `--long-list`: 21 checks failed before | 994784f |
+| Browser save dropped the page address | medium | Kept, as on the Mac | desktop | `aSaveFromTheBrowserKeepsItsPage`: failed before | 21bf9f6 |
+| Browser Edit and Save 2FA code: missed the login Fill had found (desktop); could change a passkey, item or retired login of the same username (Mac, and in part desktop) | medium | One rule for which logins a page has | Mac, desktop | `browserEditFindsWhatFillFound`, `--fill`: failed before | d1aa67f |
+| A login moved within a site from the browser: the Mac ignored it and said it had moved | medium | It moves | Mac | `--fill`: failed before | 6d4ee99 |
+| Save 2FA code read one QR code of a picture | low | All are read | desktop | `saves2faCodeFromAPictureWithTwoQrCodes`: failed before | 0342b56 |
+| A key change with an app from 0.1.6 to 0.1.12 ended two-device SSH keys, silently | high | Every updated device asks before any device saves; Cancel changes nothing (APP-PROTOCOL "A device that would lose the signing root") | all | Harness `--signing-root`, engine `root`, desktop `SigningRootTest`: failed before | d5f4bfd |
+| `vulti-mcp` ended on an id like `-1e999`; ids were rounded, by the Mac app, the desktop app and the server agent too | medium | The id is returned as the bytes sent | Mac, desktop, server agent, vulti-relay | `--helpers`, `aRequestsIdGoesBackAsItWasSent`, relay test: failed before | 7bdb1a8 |
+| Mac helpers left relayed messages in freed memory; too much input ended the browser's | high | One block of memory of their own, wiped after each message; over 1 MiB refused, then the next is read | Mac | `--helpers`: failed before. Memory search (the helpers harness's `relay_wipe`): 0 to 477 places before, 0 in all 13 cases after | 7ed3e82 |
+| `vulti-mcp` lost lines it had read at an app update, and put one in its environment | high | Handed over through a socket only that process holds | Mac | `--helpers`: 301 of 501 answers before, 501 after | da1d982 |
+| Agent replies that could be untrue: "Added the line" for replaced notes; "Saved the new password" when only a username or 2FA changed; "username_cleared" and "notes_left" of a moved secret; what follows a batch in which nothing was done | medium | Each says what was done; an `add` that is no text is refused | Mac, desktop, server agent | `ownerSharesAgentGetsAddsEdits`, `idsBatchLabelsStatusAndCancel`, two of `AgentRotationTest`, `--agent`: failed before | 685ddc7 |
 
 **Breach check.** The body is capped at 1 MiB and reading stops there.
 Android and desktop: `BreachReplyTest`, 2 of 3 failed before (the redirect test
@@ -177,23 +188,31 @@ that is shown, typed or copied stays a string for a while whatever the core does
 
 ## 6. What ran, and what did not
 
-| Suite, on the final code | Result line |
+| Suite, on 685ddc7 | Result line |
 |---|---|
-| Desktop, every test (`./gradlew test`) | `BUILD SUCCESSFUL in 9m 27s`; 400 tests, 0 skipped, 0 failed |
-| Android unit tests (`:vault:testDebugUnitTest`) | `BUILD SUCCESSFUL in 4s`; 39 tests, 0 failed |
-| Engine `android/engine-test/run.sh list` | `all 89 checks passed` |
-| Apple harness `--import`, `--list`, `--fitted`, `--auto-lock`, `--auto`, `--health` | `all checks passed` for each (tailcat and iroh left out of that build) |
+| Desktop, every test (`./gradlew test`) | `BUILD SUCCESSFUL in 11m 45s`; 408 tests, 0 skipped, 0 failed |
+| Android unit tests (`:vault:testDebugUnitTest`) | 39 tests, 0 failed |
+| Engine `run.sh` list, auto, add, emergency, prev, root, share | `all 89`, `325`, `129`, `139`, `159`, `106`, `242 checks passed` |
+| Engine, every suite in one run (`run.sh`, at the tip) | `all 1494 checks passed` |
+| Apple harness, 20 sections, `--helpers` with the real helpers among them | `all checks passed` for each |
+| `cargo test -p vulti-relay` | 9 passed, 0 failed |
 | `python3 scripts/i18n.py check` | `10 languages complete` |
-| `cargo check -p vulti-host`, this Mac and x86_64-pc-windows-gnu | finished, no error |
+
+The Apple harness ran from a copy without the file option
+`completeFileProtectionUnlessOpen`: this Mac's screen was locked, and macOS
+does not give such files back then, so the quick store read as empty. Builds
+that had passed an hour earlier failed the same way. With the
+screen unlocked no change is needed.
 
 Not run: any Xcode build, simulator, iPhone, Android device, Windows or Linux
 machine. Apple's screens are type-checked only (`swiftc -typecheck`, exit 0
-for Mac, iPhone, Watch, Share and both AutoFill targets). The engine's other
-suites and the Apple harness's other flags were not run. Still to run:
+for Mac, iPhone, Watch, Share and both AutoFill targets). The harness's
+network sections (tailcat, iroh, net-lab), the whole harness in one run and
+the relays through the app's code check (`--helper`, `--mcp-helper`: they
+need signed helpers) were not run. Still to run:
 
 ```sh
 cd apple && xcodebuild -scheme Vulti build && xcodebuild -scheme VultiPhone -destination 'generic/platform=iOS' build
-cd .. && sh android/engine-test/run.sh   # every suite
 ```
 
 By hand: start Share on an iPhone and open the app switcher (blank page). On
@@ -212,3 +231,9 @@ password on the Mac with a clipboard manager running, and on KDE.
 - **Short length limits** (8 to 10 characters): no password that short is as strong as a 4 or 5 word one.
 - **Mac window in screenshots**: Windows hides it, the Mac does not. Hiding it also stops the user's own screenshots and screen sharing.
 - **docs/AUDIT.md** B10 and V-26 (Mac copies unmarked) are now out of date; left as the record of that audit.
+- **Two-device SSH keys after a change with an old app**: they do not come back. The next change makes a new root, so the old public keys no longer match (tested). A device that has no root while another has one cannot take part in a key change at all (`BadPeer`, cproto.md case 3); the question does not help there.
+- **Windows and Linux, "<name> will refresh its key"**: the desktop has no screen for this question, so a desktop that scans the code of a device whose key changed waits until Cancel. Found by reading; not fixed.
+- **Browser bridge, left as they are**: a save into the decoy vault also waits for the main vault on the desktop, not on the Mac; the Mac refuses a save while Vulti is busy; a code ask with no username, or an unknown ask, is an error on the Mac and an empty or ended answer on the desktop; error texts are translated on the desktop and English on the Mac; the desktop keeps code pieces by full host, the Mac by site.
+- **Share loop**: a "sent" record the old code merged in from the other computer can make a computer skip one rewrite, until the next change to what is shared.
+- **What the Mac helpers cannot wipe**: the system's own pipe and socket buffers (a handover passes through one), and the message in the app, where it is text. The id, method and type words are ordinary memory; they are not secret.
+- **vulti-relay** (Windows, Linux) still ends on a frame over 1 MiB, answers a longer line with "The Vulti app closed", and does not wipe. Not changed.
