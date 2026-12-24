@@ -68,7 +68,7 @@ rust_files() {
     picture) for f in conv fft image par; do echo "$core/picture/hidden/$f.rs"; done ;;
     picture_gallery) echo "$core/picture/hidden/gallery.rs $core/picture/hidden/attack.rs" ;;
     picture_key) for f in embed read mod; do echo "$core/picture/hidden/$f.rs"; done ;;
-    list_model|password_import) ;;
+    list_model|password_import|sjson) ;;
     *) echo "$core/$1.rs" ;;
   esac
 }
@@ -77,6 +77,8 @@ rust_files() {
 # <of>" or "code". The path is under blood/.
 kind_of() {
   case "$1" in
+    sjson/sjson.blood) echo code ;;
+    */sjson.blood) echo "copied sjson" ;;
     genpass/bip39_english.blood|health/words.blood|health/common.blood) echo data ;;
     idscan/casing.blood|item/casing.blood|list_model/tables.blood) echo data ;;
     code_import/casing.blood) echo "copied idscan" ;;

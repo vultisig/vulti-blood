@@ -67,7 +67,10 @@ found what no comparison could:
 - `std.text.push_utf8` (over 46 bytes) goes through a copy it frees as it is;
 - `std.json.Doc` keeps decoded texts where nothing can wipe them.
 
-Neither is used for an item now. Both are worth reporting to Blood.
+Neither is used for an item: `sjson.blood` reads the JSON and holds no text
+(until 2026-12-24 `std.json.Pull` did, with a scratch buffer that was wiped;
+`tests/escaped.rs` found nothing left by either). The second is written up in
+`reports/upstream/json-doc-unwiped.md`.
 
 **What the caller must wipe**: a field cloned or moved out, the JSON, the text
 of `wifi_qr`, and in Blood the seam's `out`.

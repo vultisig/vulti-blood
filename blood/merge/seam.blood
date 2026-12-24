@@ -17,8 +17,9 @@ pub fn vb_merge_entry(entry: [u8], mut out: [u8]) -> i32 {
 /// merge.stamp.
 @export("vb_merge_stamp")
 pub fn vb_merge_stamp(entry: [u8], field: [u8], mut out: [u8]) -> i32 {
-    let .Some(e) = merge.entry.Entry.parse(entry) else { return NONE }
+    // The field first: nothing of the entry is left to wipe when it is refused.
     let .Some(f) = text(field) else { return NONE }
+    let .Some(e) = merge.entry.Entry.parse(entry) else { return NONE }
     let b = std.bytes.Bytes.new()
     b.push_u64_le(merge.stamp(e, f))
     e.wipe()

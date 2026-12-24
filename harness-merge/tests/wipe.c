@@ -106,6 +106,13 @@ int main(int argc, char **argv) {
     } else if (!strcmp(op, "refused")) {
         n = fill(in, NEWER_ENTRY "x");
         r = entry(in, n, out, CAP);
+    } else if (!strcmp(op, "refused_late")) {
+        /* Its last member is of the wrong type: all the rest has been read. */
+        char late[] = NEWER_ENTRY ",\"stamps\":7}";
+        char *end = strstr(late, "},\"stamps");
+        memmove(end, end + 1, strlen(end));
+        n = fill(in, late);
+        r = entry(in, n, out, CAP);
     } else if (!strcmp(op, "small")) {
         n = fill(in, NEWER_ENTRY);
         r = entry(in, n, out, 10);

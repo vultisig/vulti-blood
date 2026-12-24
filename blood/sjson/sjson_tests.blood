@@ -1,0 +1,131 @@
+namespace sjson
+
+fn reads(json: [u8]) -> bool { Doc.parse(json, Limits {}).is_some() }
+
+fn value(json: [u8]) -> bool {
+    match Doc.parse(json, Limits { depth: 127 }) { .Some(d) => d.is_value(), .None => false }
+}
+
+test "what is JSON and what is not" {
+    for s in ["null", " true ", "false", "0", "-0", "-0.0", "10", "1.5e+3", "1E9", "\"\"", "[]", "{}", "[ 1 , [ ] , { } ]",
+        "{\"a\":1,\"a\":2}", "\t\r\n[1]\n", "\"\\u00e9\\n\\/\"", "{\"\":{\"\":[]}}"] {
+        assert reads(s)
+        assert value(s)
+    }
+    for s in ["", " ", "nul", "nullx", "tru", "01", "-", "+1", "1.", ".5", "1e", "1e+", "1 2", "[", "[1", "[1,", "[1,]", "[,1]",
+        "]", "[1}", "{\"a\"}", "{\"a\":}", "{\"a\":1,}", "{a:1}", "{\"a\":1", "{\"a\" 1}", "\"", "\"\\", "\"\\x\"", "\"\\u12\"",
+        "\"\\u12g4\"", "\"\n\"", "[1]x", "\u{feff}1", "'a'", "NaN", "[1 2]", "{\"a\":1 \"b\":2}"] {
+        assert !reads(s)
+    }
+    assert !reads(b"\"\xFF\"")
+    assert !reads(b"\xFF")
+}
+
+test "what serde passes over, and what it uses" {
+    // Read, but no Value.
+    for s in ["\"\\ud800\"", "\"\\udc00\"", "\"\\ud800\\u0041\"", "\"\\ud800\\ud800\\udc00\"", "{\"\\ud800\":1}", "[1e400]",
+        "1.7976931348623158e308"] {
+        assert reads(s)
+        assert !value(s)
+    }
+    let deep: Vec<u8> = []
+    for _ in 0..5000 { deep.push('[') }
+    for _ in 0..5000 { deep.push(']') }
+    assert reads(deep)
+    assert !value(deep)
+    assert value(deep.view_of()[4873..5127])
+    assert !value(deep.view_of()[4872..5128])
+    // Counted as the `[`, `{` and `,` there are.
+    assert Doc.parse("[1,2,{}]", Limits { values: 4 }).is_some()
+    assert Doc.parse("[1,2,{}]", Limits { values: 3 }).is_none()
+}
+
+test "a text is lent, unescaped or compared" {
+    let json = "[\"plain\",\"a\\\"\\\\\\/\\b\\f\\n\\r\\tz\",\"\\u0041\\u00e9\\u20AC\\ud83d\\uDE00\",\"\\ud800\",7,\"\"]"
+    let .Some(d) = Doc.parse(json, Limits {}) else { assert false; return }
+    let v = d.root()
+    // No room at first: it is made before a text goes in.
+    let room = Room.new(0)
+    defer Room.wipe(move room)
+    let want = ["plain", "a\"\\/\u{8}\u{c}\n\r\tz", "A\u{e9}\u{20ac}\u{1f600}"]
+    for i in 0..3 {
+        let .Some(x) = v.at(i) else { assert false; return }
+        assert (x.own() ?? "-") == want[i]
+        assert x.is(want[i])
+        assert !x.is("plaim")
+        assert !x.is("plain and more")
+        assert !x.is("")
+        let .Some(t) = x.text(mut room) else { assert false; return }
+        assert std.bytes.eq(t, want[i])
+    }
+    for i in 3..5 {
+        let .Some(x) = v.at(i) else { assert false; return }
+        assert x.own().is_none() && x.text(mut room).is_none() && !x.is("7") && !x.is("\u{fffd}")
+    }
+    assert (match v.at(5) { .Some(x) => x.own() ?? "-", .None => "-" }) == ""
+    assert v.at(6).is_none()
+}
+
+test "numbers as serde takes them" {
+    let json = "[0,18446744073709551615,18446744073709551616,-0,1.0,1e3,-1,99999999999999999999]"
+    let .Some(d) = Doc.parse(json, Limits {}) else { assert false; return }
+    let it = d.root().elems()
+    let all: [Option<u64>; 8] = [.Some(0), .Some(18446744073709551615), .None, .None, .None, .None, .None, .None]
+    for want in all {
+        let .Some(x) = it.next(d.root()) else { assert false; return }
+        assert x.as_u64() == want
+    }
+    assert it.next(d.root()).is_none()
+}
+
+test "a struct from an object or an array" {
+    let names: [str; 2] = ["a", "b"]
+    let all: [(str, u64); 11] = [("{\"b\":1,\"a\":2}", 2), ("{\"\\u0061\":1,\"c\":{\"a\":1},\"c\":2}", 1), ("[1]", 1), ("[1,2]", 2), ("{}", 0), ("[]", 0),
+        ("[1,2,3]", 9), ("{\"a\":1,\"a\":1}", 9), ("{\"\\ud800\":1}", 9), ("{\"c\":\"\\ud800\"}", 0), ("7", 9)]
+    for (s, want) in all {
+        let .Some(d) = Doc.parse(s, Limits {}) else { assert false; return }
+        let n: u64 = 9
+        if d.root().fields(names) is .Some(f) {
+            n = 0
+            for x in f { if x.is_some() { n = n + 1 } }
+        }
+        assert n == want
+    }
+}
+
+test "the last of a repeated name" {
+    let .Some(d) = Doc.parse("{\"a\":[1,{\"a\":5}],\"b\":2,\"\\u0061\":3}", Limits {}) else { assert false; return }
+    assert (match d.root().get("a") { .Some(x) => x.as_u64() ?? 0, .None => 0 }) == 3
+    assert d.root().get("c").is_none()
+    assert d.root().len() == 3
+}
+
+test "bytes past ASCII on either side of an escape" {
+    let far = "\u{e9}\u{20ac}\u{1f600}"
+    for n in 0..40u64 {
+        // The escape and what is past ASCII at every place of a 16-byte step.
+        let pad = ""
+        for _ in 0..n { pad = "${pad}x" }
+        let json = "[\"$pad$far\\n$far$pad\\t$pad$far\"]"
+        let .Some(d) = Doc.parse(json, Limits {}) else { assert false; return }
+        let .Some(x) = d.root().at(0) else { assert false; return }
+        let want = "$pad$far\n$far$pad\t$pad$far"
+        assert (x.own() ?? "-") == want
+        assert x.is(want)
+    }
+}
+
+test "a variant's name, and hex digits" {
+    let named: [(str, bool); 8] = [("\"Sha1\"", true), ("{\"Sha1\":null}", true), ("\"\\u0053ha1\"", true), ("{\"Sha1\":1}", false),
+        ("{}", false), ("{\"Sha1\":null,\"Sha1\":null}", false), ("null", false), ("[\"Sha1\"]", false)]
+    for (s, want) in named {
+        let .Some(d) = Doc.parse(s, Limits {}) else { assert false; return }
+        assert (match d.root().variant() { .Some(x) => x.is("Sha1"), .None => false }) == want
+    }
+    let hex: [(str, bool); 9] = [("\"\"", true), ("\"00fF\"", true), ("\"\\u00300\"", true), ("\"0\"", false), ("\"0g\"", false),
+        ("\"\\u00e90\"", false), ("\"\\ud800\"", false), ("\"0\\n\"", false), ("12", false)]
+    for (s, want) in hex {
+        let .Some(d) = Doc.parse(s, Limits {}) else { assert false; return }
+        assert d.root().is_hex() == want
+    }
+}

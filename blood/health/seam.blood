@@ -79,8 +79,7 @@ pub fn vb_health_estimate_bits(password_utf8: [u8], mut out: [u8]) -> i32 {
     put(b, mut out)
 }
 
-/// The passwords read from a frame. The caller wipes the frame. What the
-/// JSON reader kept of one is out of reach: std's `Doc` cannot be wiped.
+/// The passwords read from a frame. The caller wipes the frame.
 fn wipe(mut entries: Vec<health.vault.Entry>) {
     for e in mut entries { std.text.zeroize(mut e.password) }
 }
@@ -115,9 +114,8 @@ fn entries_of(b: [u8]) -> Option<Vec<health.vault.Entry>> {
     let r = std.bytes.Reader.new(b)
     let fields = health.vault.entry_fields()
     let n = r.u32_le()?
-    // Room for them all: a short password lies in the entry itself, so a list
-    // that grows leaves it behind. Each takes four bytes of the frame at
-    // least, which bounds a count that lies.
+    // Room for them all, so that the list never grows. Each takes four bytes
+    // of the frame at least, which bounds a count that lies.
     let out: Vec<health.vault.Entry> = Vec.with_capacity(std.num.min(n.to_u64(), b.len() / 4))
     // A frame refused part way still has passwords read from it to wipe.
     for _ in 0..n {

@@ -376,6 +376,71 @@ pub fn wipe_program(module: &str, source: &Path, args: &[&std::ffi::OsStr], out:
     Some((program, lib))
 }
 
+/// One call that reads a secret out of JSON, for [`escaped_leaks`].
+pub struct EscapedCall<'a> {
+    /// The function's symbol, `vb_m_op`.
+    pub symbol: &'a str,
+    /// What it takes: one of `harness-kit/wipe/escaped.c`'s `shape`s.
+    pub shape: &'a str,
+    /// The JSON; each `@` stands for the secret.
+    pub json: &'a str,
+    /// Whether every escape must give a result, so that it is sure the JSON
+    /// was read. (A code with a line break in it has none.)
+    pub answers: bool,
+}
+
+/// The escapes `harness-kit/wipe/escaped.c` writes a secret with: each kind
+/// JSON has, a surrogate pair, every letter as `\uXXXX`, and a quote after each
+/// (so that what is written again is longer than it was).
+pub const ESCAPES: [&str; 14] = [
+    "newline", "tab", "return", "backspace", "formfeed", "quote", "backslash", "slash", "letter", "two_bytes",
+    "three_bytes", "pair", "every", "between",
+];
+
+/// Whether module `m`'s Blood library leaves a secret in memory that is
+/// written with an escape in the JSON it reads: each call with each of
+/// [`ESCAPES`], the secret short enough to lie in a `str` itself (16 letters
+/// and the escape, under 24 bytes) and long (60 letters). Gives a line for
+/// each that is left off the stack; `None` when the library is not built.
+/// Panics when a call traps, gives no result where it `answers`, or when a copy left on purpose is not
+/// found (for each escape and length, so that a clean result means something).
+pub fn escaped_leaks(module: &str, calls: &[EscapedCall], out: &Path) -> Option<Vec<String>> {
+    let (program, lib) = wipe_program(module, &repo_root().join("harness-kit/wipe/escaped.c"), &[], out)?;
+    let run = |c: &EscapedCall, escape: &str, letters: &str, what: &str| -> [i64; 3] {
+        let ran = std::process::Command::new(&program)
+            .arg(&lib)
+            .args([c.symbol, c.shape, c.json, escape, letters, what])
+            .output()
+            .expect("the check runs");
+        assert!(ran.status.success(), "{} {escape}: {:?}", c.symbol, ran.status);
+        let line = String::from_utf8(ran.stdout).expect("numbers");
+        let n: Vec<i64> = line.split_whitespace().map(|w| w.parse().expect("a number")).collect();
+        n.try_into().expect("three numbers")
+    };
+    let mut left = Vec::new();
+    let mut on_stack = 0;
+    for escape in ESCAPES {
+        for letters in ["16", "60"] {
+            let [_, found, _] = run(&calls[0], escape, letters, "control");
+            assert!(found >= 1, "{escape}, {letters} letters: a planted copy is not found, so the check proves nothing");
+            for c in calls {
+                let [result, heap, stack] = run(c, escape, letters, "call");
+                assert!(result > 0 || !c.answers && result != 0, "{} {}: {escape}, {letters} letters: result {result}", c.symbol, c.json);
+                on_stack += (stack > 0) as usize;
+                if heap > 0 {
+                    left.push(format!("{}, {escape}, {letters} letters: {heap} places", c.symbol));
+                }
+            }
+        }
+    }
+    println!(
+        "escaped secrets, {module}: {} calls, {} left something off the stack, {on_stack} on it; every planted copy was found",
+        calls.len() * ESCAPES.len() * 2,
+        left.len()
+    );
+    Some(left)
+}
+
 // ------------------------------------------------------------ a seam call
 
 /// What a seam call gave.

@@ -2040,7 +2040,7 @@ name = "vb-list-model"
 version = "0.0.0"
 dependencies = [
  "vb-kit",
- "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti-new?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf)",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf)",
 ]
 
 [[package]]
@@ -2066,7 +2066,7 @@ name = "vb-password-import"
 version = "0.0.0"
 dependencies = [
  "vb-kit",
- "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti-new?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf)",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf)",
 ]
 
 [[package]]
@@ -2094,6 +2094,18 @@ dependencies = [
  "sha2 0.10.9",
  "vb-kit",
  "zeroize",
+]
+
+[[package]]
+name = "vb-sjson"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "vb-item",
+ "vb-kit",
+ "vb-merge",
+ "vb-totp",
 ]
 
 [[package]]
@@ -2126,33 +2138,6 @@ dependencies = [
 name = "vulti-core"
 version = "0.1.0"
 source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf#336499a3f89d4d6bc3a84789e0e01a0dee2b19cf"
-dependencies = [
- "base32",
- "chacha20poly1305",
- "curve25519-dalek 5.1.0",
- "frost-ed25519",
- "getrandom 0.4.4",
- "hex",
- "hkdf",
- "hmac 0.12.1",
- "libcrux-ml-dsa",
- "libcrux-ml-kem",
- "p256",
- "p384",
- "psl",
- "rand_core 0.10.1",
- "serde",
- "serde_json",
- "sha1",
- "sha2 0.10.9",
- "thiserror 1.0.69",
- "zeroize",
-]
-
-[[package]]
-name = "vulti-core"
-version = "0.1.0"
-source = "git+file:///Users/dev/Dev/Vulti/vulti-new?rev=336499a3f89d4d6bc3a84789e0e01a0dee2b19cf#336499a3f89d4d6bc3a84789e0e01a0dee2b19cf"
 dependencies = [
  "base32",
  "chacha20poly1305",

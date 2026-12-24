@@ -1,0 +1,145 @@
+// The seam (../../seam/sjson.h): the reader behind two C functions, for
+// harness-sjson to compare with serde_json. Not copied to the other modules.
+namespace sjson.seam
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+
+@export("vb_sjson_value")
+pub fn vb_sjson_value(json: [u8], mut out: [u8]) -> i32 {
+    let .Some(doc) = sjson.Doc.parse(json, sjson.Limits { depth: 127 }) else { return NONE }
+    if !doc.is_value() { return NONE }
+    // At most 18 bytes for a value of one, and 5 more than a text has.
+    let b = std.bytes.Bytes.with_capacity(20 * json.len() + 64)
+    defer b.zeroize()
+    let room = sjson.Room.new(json.len())
+    defer sjson.Room.wipe(move room)
+    put_value(doc.root(), mut room, mut b)
+    put(b, mut out)
+}
+
+fn put_value(v: sjson.Val, mut room: sjson.Room, mut b: std.bytes.Bytes) {
+    if v.is_null() {
+        b.push_byte(0)
+    } else if v.as_bool() is .Some(x) {
+        b.push_byte(if x { 1 } else { 2 })
+    } else if v.as_f64() is .Some(f) {
+        b.push_byte(3)
+        b.push_byte(if v.as_u64().is_some() { 1 } else { 0 })
+        b.push_u64_le(v.as_u64() ?? 0)
+        b.push_u64_le(f.to_bits())
+    } else if v.is_str() {
+        b.push_byte(4)
+        put_text(v, mut room, mut b)
+    } else if v.is_array() {
+        b.push_byte(5)
+        b.push_u32_le(v.len().to_u32())
+        let it = v.elems()
+        while it.next(v) is .Some(x) { put_value(x, mut room, mut b) }
+    } else {
+        b.push_byte(6)
+        b.push_u32_le(v.len().to_u32())
+        let it = v.members()
+        while it.next(v) is .Some(m) {
+            put_text(m.name, mut room, mut b)
+            put_value(m.value, mut room, mut b)
+        }
+    }
+}
+
+/// A text by each of the three ways to one, which must agree.
+fn put_text(v: sjson.Val, mut room: sjson.Room, mut b: std.bytes.Bytes) {
+    let own = v.own() ?? "no text"
+    defer std.text.zeroize(mut own)
+    assert v.is(own)
+    let .Some(t) = v.text(mut room) else { assert false; return }
+    assert std.bytes.eq(t, own)
+    b.push_u32_le(t.len().to_u32())
+    b.push_bytes(t)
+}
+
+const SHAPE: [str; 6] = ["a", "b", "c", "d", "e", "f"]
+const INNER: [str; 2] = ["a", "n"]
+
+@export("vb_sjson_shape")
+pub fn vb_sjson_shape(json: [u8], mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.with_capacity(20 * json.len() + 64)
+    defer b.zeroize()
+    let room = sjson.Room.new(json.len())
+    defer sjson.Room.wipe(move room)
+    if put_shape(json, mut room, mut b).is_none() { return NONE }
+    put(b, mut out)
+}
+
+fn put_shape(json: [u8], mut room: sjson.Room, mut b: std.bytes.Bytes) -> Option<()> {
+    let doc = sjson.Doc.parse(json, sjson.Limits {})?
+    let m = doc.root().fields(SHAPE)?
+    need_text(m[0]?, mut room, mut b)?
+    b.push_u64_le(match m[1] { .Some(v) => v.as_u64()?, .None => 0 })
+    if m[2] is .Some(v) && !v.is_null() {
+        if !v.is_array() { return .None }
+        b.push_byte(1)
+        b.push_u32_le(v.len().to_u32())
+        let it = v.elems()
+        while it.next(v) is .Some(x) { need_text(x, mut room, mut b)? }
+    } else {
+        b.push_byte(0)
+    }
+    if m[3] is .Some(v) {
+        put_map(v, mut room, mut b)?
+    } else {
+        b.push_u32_le(0)
+    }
+    if m[4] is .Some(v) && !v.is_null() {
+        let i = v.fields(INNER)?
+        b.push_byte(1)
+        need_text(i[0]?, mut room, mut b)?
+        let n = match i[1] { .Some(x) => x.as_u64()?, .None => 0 }
+        if n > 255 { return .None }
+        b.push_byte(n.to_u8())
+    } else {
+        b.push_byte(0)
+    }
+    b.push_byte(match m[5] { .Some(v) => if v.as_bool()? { 1 } else { 0 }, .None => 0 })
+    .Some(())
+}
+
+/// By name, the last of two with one.
+fn put_map(v: sjson.Val, mut room: sjson.Room, mut b: std.bytes.Bytes) -> Option<()> {
+    if !v.is_map() { return .None }
+    let names: std.BTreeMap<str, u64> = std.BTreeMap.new()
+    let n: u64 = 0
+    let it = v.members()
+    while it.next(v) is .Some(m) {
+        if !m.value.is_text() { return .None }
+        names.insert(m.name.own()?, n)
+        n = n + 1
+    }
+    b.push_u32_le(names.len().to_u32())
+    while names.pop_first() is .Some(x) {
+        let (name, at) = move x
+        let key = move name
+        defer std.text.zeroize(mut key)
+        b.push_u32_le(key.len().to_u32())
+        b.push_str(key)
+        let i: u64 = 0
+        let again = v.members()
+        while again.next(v) is .Some(m) {
+            if i == at { need_text(m.value, mut room, mut b)? }
+            i = i + 1
+        }
+    }
+    .Some(())
+}
+
+fn need_text(v: sjson.Val, mut room: sjson.Room, mut b: std.bytes.Bytes) -> Option<()> {
+    if !v.is_text() { return .None }
+    put_text(v, mut room, mut b)
+    .Some(())
+}
+
+/// A result into the caller's buffer: its length, or why not.
+fn put(r: [u8], mut out: [u8]) -> i32 {
+    if r.len() > out.len() || r.len() > 2147483647 { return TOO_SMALL }
+    std.slice.copy_bytes(mut out, r).to_i32()
+}

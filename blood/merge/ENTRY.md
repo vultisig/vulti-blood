@@ -108,8 +108,7 @@ said is an error, and an error anywhere means no entry.
   name of any member of a type here.
 - The value of an unknown member is only passed over: it must be JSON, but
   a lone surrogate, a number like `1e999` and any depth of nesting are fine
-  in it. This is why `Entry.parse` reads with `surrogates: .Replace` and no
-  depth limit, then checks the texts it uses: `Doc` with `.Reject` and
-  `max_depth: 127` refuses entries Vulti reads.
+  in it. `sjson.blood` does so: it marks a text with half of a pair, and only
+  using that text fails.
 - Spaces, tabs, line feeds and carriage returns around it are fine; a byte
   order mark or anything else after it is not.

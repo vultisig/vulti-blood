@@ -79,62 +79,44 @@ pub fn entry_fields() -> Vec<health.shape.Field> {
 }
 
 /// `serde_json::from_str::<Entry>`. `fields` is `entry_fields()`.
-///
-/// The document borrows `json` and is made anew for each entry: a `Doc`
-/// reused across entries keeps a copy of the JSON, passwords and all, which
-/// it frees without wiping.
 pub fn Entry.parse(json: [u8], fields: [health.shape.Field]) -> Option<Entry> {
-    // serde_json skips an unknown member's value whatever its depth, and
-    // without looking at its surrogates.
-    let depth: u64 = 1 << 40
-    let unpaired = false
-    let doc = try {
-        std.json.Doc.parse_bytes_with(json, std.json.ParseOptions { max_depth: depth, surrogates: .Reject })?
-    } catch { std.json.Bad { .. } => {
-        unpaired = true
-        try {
-            std.json.Doc.parse_bytes_with(json, std.json.ParseOptions { max_depth: depth, surrogates: .Replace })?
-        } catch { std.json.Bad { .. } => return .None }
-    } }
-    let n = doc.root()
-    if !health.shape.accepts_struct(fields, n, unpaired) { return .None }
-    // Accepted: each of these is there, of its type, or left out.
+    let doc = health.sjson.Doc.parse(json, health.sjson.Limits {})?
+    let m = health.shape.read_struct(fields, doc.root())?
+    // Each of these is there, of its type, or left out; the numbers are
+    // places in `entry_fields`.
     .Some(Entry {
-        id: str_of(fields, n, "id"),
-        host: str_of(fields, n, "host"),
-        username: str_of(fields, n, "username"),
-        password: str_of(fields, n, "password"),
-        created_at: u64_of(fields, n, "created_at"),
-        updated_at: u64_of(fields, n, "updated_at"),
-        deleted: flag_of(fields, n, "deleted"),
-        retired_at: u64_of(fields, n, "retired_at"),
-        file: has(fields, n, "file"),
-        totp: has(fields, n, "totp"),
-        second_factor: has(fields, n, "second_factor"),
-        replaced_at: first_replaced_at(fields, n),
+        id: text(m[0]),
+        host: text(m[1]),
+        username: text(m[2]),
+        password: text(m[3]),
+        created_at: number(m[6]),
+        updated_at: number(m[7]),
+        deleted: flag(m[8]),
+        retired_at: number(m[16]),
+        file: has(m[9]),
+        totp: has(m[10]),
+        second_factor: has(m[17]),
+        replaced_at: first_replaced_at(m[13]),
     })
 }
 
-fn has(fields: [health.shape.Field], n: std.json.DocNode, name: str) -> bool {
-    health.shape.pick(fields, n, name).is_some()
+fn has(v: Option<health.sjson.Val>) -> bool {
+    match v { .Some(x) => !x.is_null(), .None => false }
 }
 
-fn str_of(fields: [health.shape.Field], n: std.json.DocNode, name: str) -> str {
-    let .Some(v) = health.shape.pick(fields, n, name) else { return "" }
-    v.as_str() ?? ""
+fn text(v: Option<health.sjson.Val>) -> str {
+    match v { .Some(x) => x.own() ?? "", .None => "" }
 }
 
-fn u64_of(fields: [health.shape.Field], n: std.json.DocNode, name: str) -> u64 {
-    let .Some(v) = health.shape.pick(fields, n, name) else { return 0 }
-    v.as_u64() ?? 0
+fn number(v: Option<health.sjson.Val>) -> u64 {
+    match v { .Some(x) => x.as_u64() ?? 0, .None => 0 }
 }
 
-fn flag_of(fields: [health.shape.Field], n: std.json.DocNode, name: str) -> bool {
-    let .Some(v) = health.shape.pick(fields, n, name) else { return false }
-    v.as_bool() ?? false
+fn flag(v: Option<health.sjson.Val>) -> bool {
+    match v { .Some(x) => x.as_bool() ?? false, .None => false }
 }
 
-fn first_replaced_at(fields: [health.shape.Field], n: std.json.DocNode) -> Option<u64> {
-    let p = health.shape.pick(fields, n, "password_history")?.at(0)?
+fn first_replaced_at(history: Option<health.sjson.Val>) -> Option<u64> {
+    let p = history?.at(0)?
     if p.is_array() { p.at(1)?.as_u64() } else { p.get("replaced_at")?.as_u64() }
 }

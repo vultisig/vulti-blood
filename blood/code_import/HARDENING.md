@@ -101,15 +101,16 @@ one thing taken out:
 wiping costs 0 to 12%, and the pre-pass a third of a JSON import. The Rust was
 not tuned in return: its `percent_decode` still goes byte by byte.
 
+The table is from before `sjson.blood`. Since 2026-12-24 that reads the JSON:
+`json.plain`, the walk for wide numbers and their two passes are gone, and the
+limit on values is the reader's own.
+Fastest of three on one machine, before and after: Aegis 0.428 and 0.477 ms,
+2FAS 0.452 and 0.504 ms, about 11% more. Probably the lookups by name: `Doc`
+keeps the shapes of objects it has seen, this reader compares each name.
+
 What std would need for the rest:
 
-- **A `Doc` that wipes**: `Doc.zeroize()`, over its unescaping buffer and the
-  blocks that buffer outgrew. Then no escapes need writing out first.
-- **A limit on nodes** in `ParseOptions`, beside `max_depth`. With the first,
-  `plain` could go, but for the range check of numbers (SERDE.md).
-- **`DocNode.as_str` as a view.** There is `as_str_bytes`, but no way from
-  bytes to a `view str` without a copy, so each text is copied twice and both
-  copies wiped.
+- **A `Doc` that wipes or lends**: `reports/upstream/json-doc-unwiped.md`.
 - **A `from_utf8_slice` that borrows.** It copies the whole file, which is then
   wiped too: 1 to 2%.
 
@@ -123,10 +124,10 @@ What std would need for the rest:
   secret. Blood: `harness-code_import/wipe` (from harness-totp) looks at all
   writable memory after each of 22 calls and at every block freed: none.
 - Not covered: the stack, on either side (a Blood `str` of up to 23 bytes is
-  held inline). A secret written in JSON with an escape that must be one
-  (`\n`, `\u0000`) passes through the JSON reader's own buffer, which neither
-  side can wipe; no app writes that, and such escapes as `\u003d` are written
-  out first.
+  held inline). In Rust, a secret written in JSON with an escape passes through
+  serde_json's own buffer, which nothing can wipe. In Blood it did too, for the
+  escapes `plain` had to leave (79 of 104 calls of `tests/escaped.rs`);
+  `sjson.blood` leaves none.
 
 ## What is left, and what would finish it
 

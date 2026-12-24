@@ -20,33 +20,31 @@ namespace code_import
 
 /// An entry from its serde form; `.None` when a field read here is missing
 /// or of another type. The rest is not looked at: serde wrote it.
-pub fn Entry.from_json(n: std.json.DocNode) -> Option<Entry> {
+pub fn Entry.from_json(n: code_import.sjson.Val) -> Option<Entry> {
     let deleted = false
     if n.get("deleted") is .Some(d) { deleted = d.as_bool()? }
-    let totp: Option<Totp> = .None
-    if n.get("totp") is .Some(t) && !t.is_null() {
-        totp = .Some(stored_totp(t)?)
-    }
     .Some(Entry {
-        id: n.get("id")?.as_str()?,
-        host: n.get("host")?.as_str()?,
-        username: n.get("username")?.as_str()?,
+        id: n.get("id")?.own()?,
+        host: n.get("host")?.own()?,
+        username: n.get("username")?.own()?,
         deleted,
         file: present(n, "file"),
         item: present(n, "item"),
-        totp,
+        // Last: were anything after it refused, its secret would be left.
+        totp: match n.get("totp") { .Some(t) => if t.is_null() { .None } else { .Some(stored_totp(t)?) }, .None => .None },
     })
 }
 
 /// A code as serde wrote it.
-fn stored_totp(t: std.json.DocNode) -> Option<Totp> {
+fn stored_totp(t: code_import.sjson.Val) -> Option<Totp> {
     let algorithm: Algorithm = .Sha1
     if t.get("algorithm") is .Some(a) {
-        match a.as_str()? {
-            "Sha1" => {},
-            "Sha256" => { algorithm = .Sha256 },
-            "Sha512" => { algorithm = .Sha512 },
-            _ => { return .None },
+        if a.is("Sha256") {
+            algorithm = .Sha256
+        } else if a.is("Sha512") {
+            algorithm = .Sha512
+        } else if !a.is("Sha1") {
+            return .None
         }
     }
     let piece: u64 = 0
@@ -57,17 +55,17 @@ fn stored_totp(t: std.json.DocNode) -> Option<Totp> {
     let period = t.get("period")?.as_u64()?
     if digits > 255 || piece > 255 || period > 4294967295 { return .None }
     .Some(Totp {
-        secret: t.get("secret")?.as_str()?,
-        issuer: t.get("issuer")?.as_str()?,
-        account: t.get("account")?.as_str()?,
+        issuer: t.get("issuer")?.own()?,
+        account: t.get("account")?.own()?,
         digits: digits.to_u8(),
         period: period.to_u32(),
         algorithm,
         piece: piece.to_u8(),
         fixed,
+        secret: t.get("secret")?.own()?,
     })
 }
 
-fn present(n: std.json.DocNode, key: str) -> bool {
+fn present(n: code_import.sjson.Val, key: str) -> bool {
     if n.get(key) is .Some(x) { !x.is_null() } else { false }
 }

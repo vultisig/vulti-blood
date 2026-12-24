@@ -624,11 +624,7 @@ pub fn parse_export(data: [u8]) -> Codes fails { Error } {
     let out = Codes {}
     errdefer out.zeroize()
     if text.starts_with("{") {
-        let plain: Vec<u8> = Vec.with_capacity(text.len())
-        defer plain.zeroize()
-        let seen = code_import.json.plain(text, mut plain)
-        if seen.values > MAX_VALUES { fail .NotCodeExport }
-        let .Some(doc) = code_import.json.parse(plain, seen.wide) else { fail .NotCodeExport }
+        let .Some(doc) = code_import.json.parse(text, MAX_VALUES) else { fail .NotCodeExport }
         read_json(doc.root(), mut out)?
     } else {
         read_lines(text, mut out)?
@@ -637,11 +633,11 @@ pub fn parse_export(data: [u8]) -> Codes fails { Error } {
     out
 }
 
-fn setting(v: Option<std.json.DocNode>, key: str) -> Setting {
+fn setting(v: Option<code_import.sjson.Val>, key: str) -> Setting {
     let .Some(node) = v else { return .Absent }
     let .Some(x) = node.get(key) else { return .Absent }
     if x.is_null() { return .Absent }
-    if x.as_str() is .Some(s) {
+    if x.own() is .Some(s) {
         defer std.text.zeroize(mut s)
         return text_setting(s)
     }
@@ -649,22 +645,22 @@ fn setting(v: Option<std.json.DocNode>, key: str) -> Setting {
     .Other
 }
 
-fn text_of(v: Option<std.json.DocNode>, key: str) -> str {
+fn text_of(v: Option<code_import.sjson.Val>, key: str) -> str {
     let .Some(node) = v else { return "" }
     let .Some(x) = node.get(key) else { return "" }
-    let .Some(s) = x.as_str() else { return "" }
+    let .Some(s) = x.own() else { return "" }
     defer std.text.zeroize(mut s)
     code_import.text.trim(s).to_owned()
 }
 
-fn secret_of(v: Option<std.json.DocNode>) -> str { text_of(v, "secret") }
+fn secret_of(v: Option<code_import.sjson.Val>) -> str { text_of(v, "secret") }
 
 /// Something other than null and blank text.
-fn has(v: std.json.DocNode, key: str) -> bool {
+fn has(v: code_import.sjson.Val, key: str) -> bool {
     !(setting(.Some(v), key) is .Absent)
 }
 
-fn read_json(json: std.json.DocNode, mut out: Codes) fails { Error } {
+fn read_json(json: code_import.sjson.Val, mut out: Codes) fails { Error } {
     if json.get("db") is .Some(db) && json.get("header") is .Some(header) { return read_aegis(db, header, mut out)? }
     if json.get("services").is_some() || json.get("servicesEncrypted").is_some() { return read_two_fas(json, mut out)? }
     // Ente Auth's: {"version":1,"kdfParams":{..},"encryptedData":"..",..}
@@ -676,7 +672,7 @@ fn read_json(json: std.json.DocNode, mut out: Codes) fails { Error } {
 /// "db":{"version":..,"entries":[{"type":"totp","name":..,"issuer":..,
 /// "info":{"secret":..,"algo":..,"digits":..,"period":..}}]}}`. Encrypted,
 /// `header.slots` is a list and `db` a base64 string.
-fn read_aegis(db: std.json.DocNode, header: std.json.DocNode, mut out: Codes) fails { Error } {
+fn read_aegis(db: code_import.sjson.Val, header: code_import.sjson.Val, mut out: Codes) fails { Error } {
     if db.is_str() { fail .EncryptedCodeExport }
     if header.get("slots") is .Some(slots) && slots.is_array() { fail .EncryptedCodeExport }
     let .Some(entries) = db.get("entries") else { fail .NotCodeExport }
@@ -704,7 +700,7 @@ fn read_aegis(db: std.json.DocNode, header: std.json.DocNode, mut out: Codes) fa
 /// `tokenType` (every code is time-based) and `label` is "Issuer:Account".
 /// Encrypted, `services` is empty and the codes are in `servicesEncrypted`,
 /// with `reference` to check the password against.
-fn read_two_fas(json: std.json.DocNode, mut out: Codes) fails { Error } {
+fn read_two_fas(json: code_import.sjson.Val, mut out: Codes) fails { Error } {
     let services = json.get("services")
     let is_list = services is .Some(l) && l.is_array()
     let empty = !is_list || (services is .Some(l) && l.len() == 0)

@@ -133,20 +133,18 @@ Never: commit, push, install, edit Vulti, edit another module's files.
 
 ## Found since the first port
 
-- **JSON.** Use `std.json`, not a reader of your own. `Doc` is the one
-  that matches serde_json: `std.json.Doc.parse_bytes_with(bytes,
-  std.json.ParseOptions { max_depth: 127, surrogates: .Reject })`, then
-  `doc.root()`, `DocNode.get(key)` (last duplicate wins, as serde_json),
-  `.at(i)`, `.as_u64()`, `.as_str()`, `.len()`, `.fields()` /
-  `.elems()` with `it.next(node)`, `DocField.key_str()` and `.value`,
-  `.is_number()/.is_array()/.is_object()`. Two differences to handle
-  yourself: `Doc` keeps members in written order and keeps duplicates
-  when iterating (serde_json's map is sorted by key with the last
-  duplicate), and `Doc` accepts numbers out of f64 range such as `1e400`
-  where serde_json rejects the whole document (check
-  `n.as_f64().is_some()` on every number). Strings out:
-  `std.json.push_str(mut out, s)` escapes exactly as serde_json does.
-  See `blood map --sig std/json.blood`.
+- **JSON.** Never `std.json.Doc` for a document that can hold a secret: it
+  frees an unwiped copy of every text with an escape. Use the reader in
+  `blood/sjson` (add the module to `scripts/sync-sjson.sh`, which writes
+  `<module>/sjson.blood`, namespace `<module>.sjson`; never edit a copy). It
+  also takes exactly what serde_json takes: `Doc.parse(bytes, Limits {})`
+  and `fields(NAMES)` for a struct, `Limits { depth: 127 }` and
+  `is_value()` for a `Value`. How: `blood/item/SERDE.md`. Texts come as
+  `own()` (wipe it) or `text(mut room)` (wipe the room). `std.json.Doc` is
+  fine for what is no secret, with the differences below. Strings out:
+  `std.json.push_str(mut out, s)` escapes exactly as serde_json does; give
+  `out` its full room first (at most 6 bytes for one, and 2), as one that
+  grows leaves its old copy behind.
 - **Saturating and checked arithmetic:** `std.u32.saturating_add(a, b)`,
   `saturating_sub`, `saturating_mul`, `checked_add(a, b) fails
   { Overflow }`, `wrapping_add`; the same on `std.u64`.
@@ -166,7 +164,7 @@ Never: commit, push, install, edit Vulti, edit another module's files.
   `entry.blood`), only what you use, and list it. These copies are
   merged into shared packages later.
 - **`Entry` and other vault types** cross the seam in the JSON form
-  Vulti itself stores them in (their serde form), parsed with `Doc`.
+  Vulti itself stores them in (their serde form), read with `blood/sjson`.
 
 ## Hardening: issues are fixed, not carried over
 
@@ -225,17 +223,19 @@ These replace what earlier sections say where they disagree.
 - **Randomness.** An `@export` cannot declare `needs`, but it can
   `provide { std.sys.Random.Live }` inside itself when the package
   declares `caps: [.Random]`. See `blood/genpass/seam.blood`.
-- **Reading what serde reads.** The recipe above (`Doc` with `.Reject`,
-  `max_depth: 127`, `as_f64().is_some()`) is NOT what serde_json does for
+- **Reading what serde reads.** `std.json.Doc` with `.Reject`,
+  `max_depth: 127` and `as_f64().is_some()` is NOT what serde_json does for
   a typed struct: serde skips unknown members without decoding them (lone
   surrogates, any depth and `1e400` are accepted there), refuses a
   repeated known member, reads a struct from an array, and its number
-  range check near f64::MAX is not `as_f64`'s. Four write-ups with tested
-  code, read the one nearest your case: `blood/item/SERDE.md` (structs),
-  `blood/behind/SERDE.md` (top-level keys), `blood/merge/SERDE.md`
-  (`.Replace` then checking what is used), `blood/code_import/SERDE.md`
-  (the number range, and tape tests).
-- **Secrets and Blood's std.** `std.json.Doc` cannot be wiped;
+  range check near f64::MAX is not `as_f64`'s. `blood/sjson` does all of
+  this. `blood/item/SERDE.md` (structs), `blood/merge/SERDE.md` (defaults,
+  maps, refusing half-way), `blood/code_import/SERDE.md` (`Value`, the
+  number range, tape tests); with `std.json`, for what is no secret:
+  `blood/behind/SERDE.md`.
+- **Secrets and Blood's std.** `std.json.Doc` cannot be wiped: use
+  `blood/sjson`, and test with `vb_kit::escaped_leaks`
+  (`harness-merge/tests/escaped.rs`);
   `std.text.push_utf8` frees an unwiped copy of text over 46 bytes;
   `from_utf8_slice` and `.to_owned()` make copies that need wiping;
   strings up to 23 bytes live inline in their list, so a list that grows

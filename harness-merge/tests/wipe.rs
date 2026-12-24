@@ -25,7 +25,7 @@ fn leaks(cases: &[&str]) -> Vec<String> {
             let words: Vec<&str> = line.split_whitespace().collect();
             let result: i32 = words[0].parse().unwrap();
             match case {
-                "refused" => assert_eq!(result, -1, "{case}"),
+                "refused" | "refused_late" => assert_eq!(result, -1, "{case}"),
                 "small" => assert_eq!(result, -2, "{case}"),
                 _ => assert!(result > 0, "{case}: {line}"),
             }
@@ -50,17 +50,14 @@ fn leaks(cases: &[&str]) -> Vec<String> {
 /// in a frame (blood/merge/HARDENING.md, "Wiping").
 #[test]
 fn blood_leaves_no_secret_in_memory() {
-    let left = leaks(&["control", "entry", "refused", "small", "stamp", "compact", "stamped", "versions", "many", "combine"]);
+    let left = leaks(&["control", "entry", "refused", "refused_late", "small", "stamp", "compact", "stamped", "versions", "many", "combine"]);
     assert!(left.is_empty(), "secrets left in memory:\n{}", left.join("\n"));
 }
 
-/// A REAL LEAK, NOT FIXED. A password or notes written with an escape (`\n`,
-/// `\"`, `\uXXXX`) stays in freed memory after the call, whole: std's
-/// `json.Doc` unescapes it into a buffer of its own (`unesc`, private) and
-/// frees that without wiping it, and a port cannot reach it. Ending it takes
-/// a `Doc` that wipes, in Blood's std, or a JSON reader of the port's own.
+/// Written with an escape (`\n`), which `std.json.Doc` left whole in freed
+/// memory; the module's own reader (sjson.blood) does not. Every other escape:
+/// tests/escaped.rs.
 #[test]
-#[ignore = "std.json.Doc keeps an unwiped copy of every escaped text"]
 fn blood_leaves_no_escaped_secret_in_memory() {
     let left = leaks(&["control", "escaped"]);
     assert!(left.is_empty(), "secrets left in memory:\n{}", left.join("\n"));

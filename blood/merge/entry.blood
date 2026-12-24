@@ -204,15 +204,13 @@ pub fn Entry.wipe_history(mut e: Entry) {
 // ---------------------------------------------------------------- reading
 
 /// An entry from its JSON, or `.None` where `serde_json::from_str` fails.
-///
-/// The document is read with lone surrogates let through and no limit on
-/// depth, because serde passes over the value of a member it does not know
-/// without looking at either. Where a text is used, `text` and `members`
-/// refuse a lone surrogate, as serde does there.
+/// What was read of one that is refused is wiped.
 pub fn Entry.parse(json: [u8]) -> Option<Entry> {
-    let how = std.json.ParseOptions { max_depth: 1000000000, surrogates: .Replace }
-    let doc = try { std.json.Doc.parse_bytes_with(json, how)? } catch { std.json.Bad { .. } => return .None }
-    Entry.from_json(doc.root())
+    let doc = merge.sjson.Doc.parse(json, merge.sjson.Limits {})?
+    let e = Entry {}
+    if e.read_from(doc.root()).is_some() { return .Some(move e) }
+    e.wipe()
+    .None
 }
 
 const ENTRY: [str; 25] = [
@@ -222,257 +220,191 @@ const ENTRY: [str; 25] = [
     "stamps",
 ]
 
-pub fn Entry.from_json(n: std.json.DocNode) -> Option<Entry> {
-    let m = members(n, ENTRY)?
-    .Some(Entry {
-        id: text(m[0]?)?,
-        host: text(m[1]?)?,
-        username: text(m[2]?)?,
-        password: text(m[3]?)?,
-        notes: text(m[4]?)?,
-        quick: m[5]?.as_bool()?,
-        created_at: number_or_0(m[6])?,
-        updated_at: m[7]?.as_u64()?,
-        deleted: flag_or_false(m[8])?,
-        file: match given(m[9]) { .Some(v) => .Some(FileRef.from_json(v)?), .None => .None },
-        totp: match given(m[10]) { .Some(v) => .Some(Totp.from_json(v)?), .None => .None },
-        passkey: match given(m[11]) { .Some(v) => .Some(Passkey.from_json(v)?), .None => .None },
-        edit_of: match given(m[12]) { .Some(v) => .Some(text(v)?), .None => .None },
-        password_history: match m[13] { .Some(v) => history(v)?, .None => [] },
-        item: match given(m[14]) { .Some(v) => .Some(Item.from_json(v)?), .None => .None },
-        login_url: match given(m[15]) { .Some(v) => .Some(text(v)?), .None => .None },
-        retired_at: number_or_0(m[16])?,
-        second_factor: match given(m[17]) { .Some(v) => .Some(SecondFactor.from_json(v)?), .None => .None },
-        keeps_password: flag_or_false(m[18])?,
-        changes: texts_or_none(m[19])?,
-        note_line: text_or_empty(m[20])?,
-        label: text_or_empty(m[21])?,
-        alt_hosts: texts_or_none(m[22])?,
-        agent_change: flag_or_false(m[23])?,
-        stamps: match m[24] { .Some(v) => stamps(v)?, .None => std.BTreeMap.new() },
-    })
+/// Fills `e`, member by member, so that whoever has it can wipe what was read
+/// before a member that is refused.
+fn Entry.read_from(mut e: Entry, n: merge.sjson.Val) -> Option<()> {
+    let m = n.fields(ENTRY)?
+    e.id = m[0]?.own()?
+    e.host = m[1]?.own()?
+    e.username = m[2]?.own()?
+    e.password = m[3]?.own()?
+    e.notes = m[4]?.own()?
+    e.quick = m[5]?.as_bool()?
+    e.created_at = number_or_0(m[6])?
+    e.updated_at = m[7]?.as_u64()?
+    e.deleted = flag_or_false(m[8])?
+    if given(m[9]) is .Some(v) { e.file = .Some(FileRef.from_json(v)?) }
+    if given(m[10]) is .Some(v) { e.totp = .Some(Totp.from_json(v)?) }
+    if given(m[11]) is .Some(v) { e.passkey = .Some(Passkey.from_json(v)?) }
+    if given(m[12]) is .Some(v) { e.edit_of = .Some(v.own()?) }
+    if m[13] is .Some(v) { read_history(v, mut e.password_history)? }
+    if given(m[14]) is .Some(v) { e.item = .Some(Item.from_json(v)?) }
+    if given(m[15]) is .Some(v) { e.login_url = .Some(v.own()?) }
+    e.retired_at = number_or_0(m[16])?
+    if given(m[17]) is .Some(v) { e.second_factor = .Some(SecondFactor.from_json(v)?) }
+    e.keeps_password = flag_or_false(m[18])?
+    e.changes = texts_or_none(m[19])?
+    e.note_line = text_or_empty(m[20])?
+    e.label = text_or_empty(m[21])?
+    e.alt_hosts = texts_or_none(m[22])?
+    e.agent_change = flag_or_false(m[23])?
+    if m[24] is .Some(v) { e.stamps = stamps(v)? }
+    .Some(())
 }
+
+// In each of these the secret is read last: if anything is refused, there is
+// none to wipe yet.
 
 const FILE_REF: [str; 7] = ["label", "name", "mime", "size", "blob", "key", "folder"]
 
-pub fn FileRef.from_json(n: std.json.DocNode) -> Option<FileRef> {
-    let m = members(n, FILE_REF)?
+pub fn FileRef.from_json(n: merge.sjson.Val) -> Option<FileRef> {
+    let m = n.fields(FILE_REF)?
     .Some(FileRef {
-        label: text(m[0]?)?,
-        name: text(m[1]?)?,
-        mime: text(m[2]?)?,
+        label: m[0]?.own()?,
+        name: m[1]?.own()?,
+        mime: m[2]?.own()?,
         size: m[3]?.as_u64()?,
-        blob: text(m[4]?)?,
-        key: text(m[5]?)?,
+        blob: m[4]?.own()?,
         folder: text_or_empty(m[6])?,
+        key: m[5]?.own()?,
     })
 }
 
 const TOTP: [str; 9] =
     ["secret", "issuer", "account", "digits", "period", "algorithm", "piece", "alone", "fixed"]
 
-pub fn Totp.from_json(n: std.json.DocNode) -> Option<Totp> {
-    let m = members(n, TOTP)?
+pub fn Totp.from_json(n: merge.sjson.Val) -> Option<Totp> {
+    let m = n.fields(TOTP)?
     .Some(Totp {
-        secret: text(m[0]?)?,
-        issuer: text(m[1]?)?,
-        account: text(m[2]?)?,
+        issuer: m[1]?.own()?,
+        account: m[2]?.own()?,
         digits: at_most(m[3]?.as_u64()?, 255)?.to_u8(),
         period: at_most(m[4]?.as_u64()?, 4294967295)?.to_u32(),
         algorithm: match m[5] { .Some(v) => Algorithm.from_json(v)?, .None => .Sha1 },
         piece: at_most(number_or_0(m[6])?, 255)?.to_u8(),
         alone: flag_or_false(m[7])?,
         fixed: flag_or_false(m[8])?,
+        secret: m[0]?.own()?,
     })
 }
 
 /// A variant's name, or serde's other form of one: `{"Sha1":null}`.
-pub fn Algorithm.from_json(n: std.json.DocNode) -> Option<Algorithm> {
-    let name = if n.is_object() {
-        if n.len() != 1 { return .None }
-        let it = n.fields()
-        let f = it.next(n)?
-        if !f.value.is_null() { return .None }
-        f.key_str()
-    } else {
-        text(n)?
-    }
-    if name == "Sha1" {
-        .Some(.Sha1)
-    } else if name == "Sha256" {
-        .Some(.Sha256)
-    } else if name == "Sha512" {
-        .Some(.Sha512)
-    } else {
-        .None
-    }
+pub fn Algorithm.from_json(n: merge.sjson.Val) -> Option<Algorithm> {
+    let name = n.variant()?
+    if name.is("Sha1") { return .Some(.Sha1) }
+    if name.is("Sha256") { return .Some(.Sha256) }
+    if name.is("Sha512") { return .Some(.Sha512) }
+    .None
 }
 
 const PASSKEY: [str; 7] =
     ["rp_id", "credential_id", "user_handle", "user_name", "user_display_name", "private_key", "created_at"]
 
-pub fn Passkey.from_json(n: std.json.DocNode) -> Option<Passkey> {
-    let m = members(n, PASSKEY)?
+pub fn Passkey.from_json(n: merge.sjson.Val) -> Option<Passkey> {
+    let m = n.fields(PASSKEY)?
     .Some(Passkey {
-        rp_id: text(m[0]?)?,
+        rp_id: m[0]?.own()?,
         credential_id: hex(m[1]?)?,
         user_handle: hex(m[2]?)?,
-        user_name: text(m[3]?)?,
+        user_name: m[3]?.own()?,
         user_display_name: text_or_empty(m[4])?,
-        private_key: hex(m[5]?)?,
         created_at: number_or_0(m[6])?,
+        private_key: hex(m[5]?)?,
     })
 }
 
 const ITEM: [str; 4] = ["kind", "title", "fields", "folder"]
 
-pub fn Item.from_json(n: std.json.DocNode) -> Option<Item> {
-    let m = members(n, ITEM)?
+pub fn Item.from_json(n: merge.sjson.Val) -> Option<Item> {
+    let m = n.fields(ITEM)?
     .Some(Item {
-        kind: text(m[0]?)?,
+        kind: m[0]?.own()?,
         title: text_or_empty(m[1])?,
-        fields: match m[2] { .Some(v) => item_fields(v)?, .None => std.BTreeMap.new() },
         folder: text_or_empty(m[3])?,
+        fields: match m[2] { .Some(v) => item_fields(v)?, .None => std.BTreeMap.new() },
     })
 }
 
 const SECOND_FACTOR: [str; 2] = ["method", "detail"]
 
-pub fn SecondFactor.from_json(n: std.json.DocNode) -> Option<SecondFactor> {
-    let m = members(n, SECOND_FACTOR)?
-    .Some(SecondFactor { method: text(m[0]?)?, detail: text_or_empty(m[1])? })
+pub fn SecondFactor.from_json(n: merge.sjson.Val) -> Option<SecondFactor> {
+    let m = n.fields(SECOND_FACTOR)?
+    .Some(SecondFactor { method: m[0]?.own()?, detail: text_or_empty(m[1])? })
 }
 
 const PAST_PASSWORD: [str; 2] = ["password", "replaced_at"]
 
-pub fn PastPassword.from_json(n: std.json.DocNode) -> Option<PastPassword> {
-    let m = members(n, PAST_PASSWORD)?
-    .Some(PastPassword { password: text(m[0]?)?, replaced_at: m[1]?.as_u64()? })
+pub fn PastPassword.from_json(n: merge.sjson.Val) -> Option<PastPassword> {
+    let m = n.fields(PAST_PASSWORD)?
+    .Some(PastPassword { replaced_at: m[1]?.as_u64()?, password: m[0]?.own()? })
 }
 
-fn history(n: std.json.DocNode) -> Option<Vec<PastPassword>> {
+fn read_history(n: merge.sjson.Val, mut out: Vec<PastPassword>) -> Option<()> {
     if !n.is_array() { return .None }
-    let out: Vec<PastPassword> = Vec.with_capacity(n.len())
+    out.reserve(n.len())
     let it = n.elems()
     while it.next(n) is .Some(v) { out.push(PastPassword.from_json(v)?) }
-    .Some(out)
+    .Some(())
 }
 
 /// A map's members in the order of its keys, the last of two with one key.
-fn stamps(n: std.json.DocNode) -> Option<std.BTreeMap<str, u64>> {
-    if !n.is_object() || !keys_ok(n) { return .None }
+fn stamps(n: merge.sjson.Val) -> Option<std.BTreeMap<str, u64>> {
+    if !n.is_map() { return .None }
     let out: std.BTreeMap<str, u64> = std.BTreeMap.new()
-    let it = n.fields()
-    while it.next(n) is .Some(f) { out.insert(f.key_str(), f.value.as_u64()?) }
+    let it = n.members()
+    while it.next(n) is .Some(m) { out.insert(m.name.own()?, m.value.as_u64()?) }
     .Some(out)
 }
 
-fn item_fields(n: std.json.DocNode) -> Option<std.BTreeMap<str, str>> {
-    if !n.is_object() || !keys_ok(n) { return .None }
+fn item_fields(n: merge.sjson.Val) -> Option<std.BTreeMap<str, str>> {
+    if !n.is_map() { return .None }
+    // Looked at first, so that nothing is copied out of a map that is refused.
+    let look = n.members()
+    while look.next(n) is .Some(m) { if !m.value.is_text() { return .None } }
     let out: std.BTreeMap<str, str> = std.BTreeMap.new()
-    let it = n.fields()
-    while it.next(n) is .Some(f) { out.insert(f.key_str(), text(f.value)?) }
-    .Some(out)
-}
-
-/// A struct's members, each at the place of its name in `names`. serde
-/// takes an object (a member it knows given twice is an error, one it does
-/// not know is passed over) or an array of the values in order (the last
-/// may be left out, more is an error).
-fn members(n: std.json.DocNode, names: [str]) -> Option<Vec<Option<std.json.DocNode>>> from { n } {
-    let out: Vec<Option<std.json.DocNode>> = Vec.with_capacity(names.len())
-    for _ in 0..names.len() { out.push(.None) }
-    if n.is_array() {
-        if n.len() > names.len() { return .None }
-        let at: u64 = 0
-        let it = n.elems()
-        while it.next(n) is .Some(v) {
-            out[at] = .Some(v)
-            at = at + 1
-        }
-        return .Some(out)
-    }
-    if !n.is_object() || !keys_ok(n) { return .None }
-    // Members mostly come in the order they are written in.
-    let next: u64 = 0
-    let it = n.fields()
-    while it.next(n) is .Some(f) {
-        for i in 0..names.len() {
-            let at = (next + i) % names.len()
-            if f.key_eq(names[at]) {
-                if out[at].is_some() { return .None }
-                out[at] = .Some(f.value)
-                next = at + 1
-                break
-            }
+    let it = n.members()
+    while it.next(n) is .Some(m) {
+        let old = out.replace(m.name.own()?, m.value.own()?)
+        if move old is .Some(v) {
+            let given_twice = move v
+            std.text.zeroize(mut given_twice)
         }
     }
     .Some(out)
 }
 
-/// No key of the object has a lone surrogate. The document was read with
-/// each made U+FFFD, so only an object with that in a key is looked at.
-fn keys_ok(n: std.json.DocNode) -> bool {
-    let suspect = false
-    let it = n.fields()
-    while it.next(n) is .Some(f) {
-        let k = f.key()
-        if std.bytes.find(k, 0, k.len(), b"\xEF\xBF\xBD") < k.len() { suspect = true }
-    }
-    if !suspect { return true }
-    let raw = n.raw_bytes()
-    let at: u64 = 1
-    let again = n.fields()
-    while again.next(n) is .Some(f) {
-        // The key, after the brace or the comma before it.
-        while raw[at] != '"' { at = at + 1 }
-        let .Some(key) = std.json.scan_string_span(raw, at, .Reject) else { return false }
-        at = key.end
-        while is_space(raw[at]) || raw[at] == ':' { at = at + 1 }
-        at = at + f.value.raw_bytes().len()
-    }
-    true
+fn text_or_empty(o: Option<merge.sjson.Val>) -> Option<str> {
+    match o { .Some(n) => n.own(), .None => .Some("") }
 }
 
-fn is_space(b: u8) -> bool { b == ' ' || b == '\n' || b == '\r' || b == '\t' }
-
-fn text(n: std.json.DocNode) -> Option<str> {
-    if !n.is_str() { return .None }
-    let _ = std.json.scan_string_span(n.raw_bytes(), 0, .Reject)?
-    n.as_str()
-}
-
-fn text_or_empty(o: Option<std.json.DocNode>) -> Option<str> {
-    match o { .Some(n) => text(n), .None => .Some("") }
-}
-
-fn texts_or_none(o: Option<std.json.DocNode>) -> Option<Vec<str>> {
+fn texts_or_none(o: Option<merge.sjson.Val>) -> Option<Vec<str>> {
     let .Some(n) = o else { return .Some([]) }
     if !n.is_array() { return .None }
     let out: Vec<str> = Vec.with_capacity(n.len())
     let it = n.elems()
-    while it.next(n) is .Some(v) { out.push(text(v)?) }
+    while it.next(n) is .Some(v) { out.push(v.own()?) }
     .Some(out)
 }
 
-fn number_or_0(o: Option<std.json.DocNode>) -> Option<u64> {
+fn number_or_0(o: Option<merge.sjson.Val>) -> Option<u64> {
     match o { .Some(n) => n.as_u64(), .None => .Some(0) }
 }
 
 fn at_most(n: u64, max: u64) -> Option<u64> { if n <= max { .Some(n) } else { .None } }
 
-fn flag_or_false(o: Option<std.json.DocNode>) -> Option<bool> {
+fn flag_or_false(o: Option<merge.sjson.Val>) -> Option<bool> {
     match o { .Some(n) => n.as_bool(), .None => .Some(false) }
 }
 
 /// An optional member: `null` is none.
-fn given(o: Option<std.json.DocNode>) -> Option<std.json.DocNode> from { o } {
+fn given(o: Option<merge.sjson.Val>) -> Option<merge.sjson.Val> from { o } {
     match o { .Some(n) => if n.is_null() { .None } else { .Some(n) }, .None => .None }
 }
 
 /// Bytes written as hex digits, of either case.
-fn hex(n: std.json.DocNode) -> Option<Vec<u8>> {
-    let s = text(n)?
+fn hex(n: merge.sjson.Val) -> Option<Vec<u8>> {
+    if !n.is_hex() { return .None }
+    let s = n.own()?
     let out = try { Option.Some(std.enc.hex_decode_vec(s)?) } catch { std.Malformed { .. } => .None }
     // The digits of a passkey's key are as secret as the key.
     std.text.zeroize(mut s)
@@ -481,13 +413,8 @@ fn hex(n: std.json.DocNode) -> Option<Vec<u8>> {
 
 // ---------------------------------------------------------------- writing
 
-/// The entry's JSON, as `serde_json::to_string`.
-pub fn Entry.to_json(e: Entry) -> str {
-    let out = std.bytes.Bytes.new()
-    e.write_json(mut out)
-    out.to_str() ?? ""
-}
-
+/// The entry's JSON, as `serde_json::to_string`. `out` should have the room
+/// (`merge.seam.put_entry`): one that grows leaves its old copy behind.
 pub fn Entry.write_json(e: Entry, mut out: std.bytes.Bytes) {
     out.push_str("{\"id\":")
     std.json.push_str(mut out, e.id)

@@ -2,6 +2,12 @@
 // tests/history.rs `carrying_history_keeps_earlier_passwords_newest_first`.
 namespace merge.entry
 
+pub fn Entry.to_json(e: Entry) -> str {
+    let out = std.bytes.Bytes.new()
+    e.write_json(mut out)
+    out.to_str() ?? ""
+}
+
 const OLD: str = "{\"id\":\"x\",\"host\":\"h.com\",\"username\":\"u\",\"password\":\"p\",\"notes\":\"\",\"quick\":true,\"updated_at\":1}"
 
 /// The entry of `json` written back; "" when it is none.

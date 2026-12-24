@@ -39,14 +39,19 @@ passes, but not every such password does: `Leg4!` is also `legal`. Of a
 quarter of all pairs of words before `4!` (1,047,552), 2,867 came out weak
 (at 01e27de).
 
+## Passwords written with an escape
+
+Until 2026-12-24 `std.json.Doc` read the entries here. It unescapes a text into
+a buffer it frees unwiped, so a password with an escape stayed in memory: 106
+of 130 calls in `harness-health/tests/escaped.rs` left one. The entries are now
+read with `sjson.blood`, which keeps no text: none is left, on the stack
+neither. `usage.blood` still uses `Doc`: it reads times and counts, no secret.
+
 ## What remains
 
 - `sha1` 0.10 has no wiping: the last block of a password may stay on the
   stack in the Rust. The next major version of the crate can wipe. Blood's
   `std.crypto.sha1` wipes its own.
-- Blood: std's `json.Doc` cannot be wiped, so what the JSON reader copied of
-  an entry (a text written with an escape) stays until its memory is used
-  again. `harness-health/tests/wipe.rs` shows it (ignored test).
 - Once `harden-login_page` is merged, `url_host`, `ipv4` and `number` are in
   two files; keep one.
 - Once `harden-genpass` is merged, "60 minutes" in a weak line becomes "1

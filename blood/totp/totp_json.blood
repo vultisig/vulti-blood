@@ -40,137 +40,28 @@ pub fn Totp.json_room(t: Totp) -> u64 {
 /// `serde_json::from_str`: an object (a field given twice is refused, an
 /// unknown one skipped) or an array of the fields in their order.
 pub fn Totp.from_json(bytes: [u8]) -> Option<Totp> {
-    // The document keeps a copy of the text, with the secret in it, and has
-    // no way to be wiped. So its buffers are written over: a document of
-    // blanks as long as this one goes through it first, which makes them large
-    // enough to stay where they are, and again at the end.
-    let blank = blank_json(bytes.len())
-    let doc = std.json.Doc.new()
-    let _ = parse(mut doc, blank, .Reject)
-    // serde skips an unknown field's value without decoding it, so a lone
-    // surrogate in one is no error there. Read again without that check, and
-    // make it on the parts that are decoded.
-    let ok = parse(mut doc, bytes, .Reject)
-        || (parse(mut doc, bytes, .Replace) && decoded_parts_are_whole(bytes, doc.root()))
-    let t: Option<Totp> = if ok { read(doc.root()) } else { .None }
-    let _ = parse(mut doc, blank, .Reject)
-    t
-}
-
-/// Whether `bytes` is JSON, now in `doc`.
-fn parse(mut doc: std.json.Doc, bytes: [u8], surrogates: std.json.Surrogates) -> bool {
-    // serde_json skips an unknown field's value without counting its depth.
-    let options = std.json.ParseOptions { max_depth: 18446744073709551615, surrogates }
-    try {
-        std.json.Doc.parse_bytes_into_with(mut doc, bytes, options)?
-        true
-    } catch {
-        std.json.Bad { .. } => false
-    }
-}
-
-/// A JSON string `n` bytes long (4 at least), with one escape so that it is
-/// written to the document's buffer of decoded text as well.
-fn blank_json(n: u64) -> Vec<u8> {
-    let out: Vec<u8> = Vec.with_capacity(n + 4)
-    out.push('"')
-    out.push('\\')
-    out.push('n')
-    while out.len() + 1 < n { out.push(' ') }
-    out.push('"')
-    out
-}
-
-fn read(root: std.json.DocNode) -> Option<Totp> {
+    let doc = totp.sjson.Doc.parse(bytes, totp.sjson.Limits {})?
     let t = Totp { secret: "" }
-    if read_fields(root, mut t) { return .Some(t) }
+    if t.read_fields(doc.root()).is_some() { return .Some(t) }
     t.zeroize()
     .None
 }
 
-fn read_fields(root: std.json.DocNode, mut t: Totp) -> bool {
-    let seen: u32 = 0
-    if root.is_array() {
-        if root.len() > FIELDS.len() { return false }
-        for i in 0..root.len() {
-            let .Some(n) = root.at(i) else { return false }
-            if t.read_field(i, n).is_none() { return false }
-            seen = seen | (1u32 << i.to_u32())
-        }
-    } else {
-        // Also the way out for a value that is no object: it has no fields.
-        let it = root.fields()
-        while it.next(root) is .Some(f) {
-            let .Some(i) = field_number(f) else { continue }
-            if (seen >> i.to_u32()) & 1 == 1 { return false }
-            if t.read_field(i, f.value).is_none() { return false }
-            seen = seen | (1u32 << i.to_u32())
-        }
+fn Totp.read_fields(mut t: Totp, root: totp.sjson.Val) -> Option<()> {
+    let m = root.fields(FIELDS)?
+    for i in 0..FIELDS.len() {
+        // The first five have no default.
+        if m[i] is .Some(n) { t.read_field(i, n)? } else if i < 5 { return .None }
     }
-    // The first five have no default.
-    seen & 31 == 31
-}
-
-fn field_number(f: std.json.DocField) -> Option<u64> {
-    for i in 0..FIELDS.len() { if f.key_eq(FIELDS[i]) { return .Some(i) } }
-    .None
-}
-
-/// Whether what serde decodes of `src`, a valid document with the root
-/// `root`, has no lone surrogate: every member's name, and the values of the
-/// fields. In anything but an object, all of it is decoded.
-fn decoded_parts_are_whole(src: [u8], root: std.json.DocNode) -> bool {
-    if !root.is_object() { return false }
-    let at = std.bytes.find_byte(src, 0, src.len(), '{') + 1
-    let it = root.fields()
-    while it.next(root) is .Some(f) {
-        at = std.bytes.find_byte(src, at, src.len(), '"')
-        let from = at
-        at += 1
-        while src[at] != '"' { at += (if src[at] == '\\' { 2 } else { 1 }) }
-        at += 1
-        if !surrogates_paired(src[from..at]) { return false }
-        // The colon and any space, then the value.
-        at = std.bytes.find_byte(src, at, src.len(), ':') + 1
-        while src[at] <= 32 { at += 1 }
-        let value = f.value.raw_bytes()
-        at += value.len()
-        if field_number(f).is_some() && !surrogates_paired(value) { return false }
-    }
-    true
-}
-
-/// Whether every surrogate escaped in `json`, valid JSON, is half of a pair.
-/// By the escapes alone: another document would be another copy to wipe.
-fn surrogates_paired(json: [u8]) -> bool {
-    let i: u64 = 0
-    let high = false // the escape just before was the first half of a pair
-    while i < json.len() {
-        let unit: u32 = 0
-        let step: u64 = 1
-        if json[i] == '\\' {
-            step = 2
-            if json[i + 1] == 'u' {
-                step = 6
-                for k in (i + 2)..(i + 6) {
-                    unit = (unit << 4) | (std.enc.hex_nibble(json[k]) ?? 0).to_u32()
-                }
-            }
-        }
-        let low = unit >= 0xdc00 && unit <= 0xdfff
-        if low != high { return false }
-        high = unit >= 0xd800 && unit <= 0xdbff
-        i += step
-    }
-    !high
+    .Some(())
 }
 
 /// Field number `i` of `FIELDS`; `.None` when `n` is not of its type.
-fn Totp.read_field(mut t: Totp, i: u64, n: std.json.DocNode) -> Option<()> {
+fn Totp.read_field(mut t: Totp, i: u64, n: totp.sjson.Val) -> Option<()> {
     match i {
-        0 => { t.secret = n.as_str()? },
-        1 => { t.issuer = n.as_str()? },
-        2 => { t.account = n.as_str()? },
+        0 => { t.secret = n.own()? },
+        1 => { t.issuer = n.own()? },
+        2 => { t.account = n.own()? },
         3 => { t.digits = uint(n, 255)?.to_u8() },
         4 => { t.period = uint(n, 4294967295)?.to_u32() },
         5 => { t.algorithm = Algorithm.from_json(n)? },
@@ -181,27 +72,16 @@ fn Totp.read_field(mut t: Totp, i: u64, n: std.json.DocNode) -> Option<()> {
     .Some(())
 }
 
-fn uint(n: std.json.DocNode, max: u64) -> Option<u64> {
+fn uint(n: totp.sjson.Val, max: u64) -> Option<u64> {
     let v = n.as_u64()?
     if v > max { .None } else { .Some(v) }
 }
 
 /// A variant's name, or `{"<name>":null}`, which serde takes as well.
-fn Algorithm.from_json(n: std.json.DocNode) -> Option<Algorithm> {
-    let name = ""
-    if n.is_object() {
-        if n.len() != 1 { return .None }
-        let it = n.fields()
-        let f = it.next(n)?
-        if !f.value.is_null() { return .None }
-        name = f.key_str()
-    } else {
-        name = n.as_str()?
-    }
-    match name {
-        "Sha1" => .Some(.Sha1),
-        "Sha256" => .Some(.Sha256),
-        "Sha512" => .Some(.Sha512),
-        _ => .None,
-    }
+fn Algorithm.from_json(n: totp.sjson.Val) -> Option<Algorithm> {
+    let name = n.variant()?
+    if name.is("Sha1") { return .Some(.Sha1) }
+    if name.is("Sha256") { return .Some(.Sha256) }
+    if name.is("Sha512") { return .Some(.Sha512) }
+    .None
 }

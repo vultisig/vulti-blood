@@ -148,10 +148,14 @@ Rust: tested with an allocator that looks into each freed block. Blood:
 `Entry.wipe`, and the seam wipes the entries it read, those it made and
 their JSON. Rust wipes a passkey's key when it is dropped; Blood has no
 such hook, so whoever is done with an entry calls `wipe`.
-`harness-merge/tests/wipe.rs` looks through memory after every call. Not
-reached in Blood: the copy `std.json.Doc` makes of a text with escapes (an
-ignored test there shows it), and what a move leaves behind on the stack of a
-text short enough to lie in the entry itself.
+`harness-merge/tests/wipe.rs` looks through memory after every call.
+
+Until 2026-12-24 `std.json.Doc` read the entries. It unescapes a text into a
+buffer it frees unwiped, so every secret written with an escape stayed: 260 of
+260 calls in `tests/escaped.rs` left one. An entry refused at a late member
+also dropped the secrets already read. Both are closed: `sjson.blood` keeps no
+text, and `Entry.parse` wipes what it had read. Not reached: what a move
+leaves on the stack of a text short enough to lie in the entry itself.
 
 The caller wipes the versions it passed, the entry it got, and its buffers.
 

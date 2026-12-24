@@ -1,7 +1,7 @@
-// What serde's derived `Deserialize` accepts as a struct, over `std.json`'s
-// `Doc`: an object (a known member once, any order, unknown ones skipped)
-// or an array of the fields in order. Only accepts or refuses; the caller
-// picks the fields it wants with `pick`.
+// What serde's derived `Deserialize` accepts as a struct, over the package's
+// JSON reader (sjson.blood): an object (a known member once, any order, unknown ones skipped)
+// or an array of the fields in order. Gives the fields as they lie in the
+// document; the caller reads those it wants.
 namespace health.shape
 
 /// A field's type, as far as reading it goes.
@@ -27,128 +27,73 @@ pub enum Kind {
 
 pub struct Field { name: str, kind: Kind, need: Need }
 
-/// Reads text as serde_json does. In a document it accepts, an unpaired
-/// surrogate can only be in what it skips: `unpaired` says that this one has
-/// one somewhere, so each text that is read is looked at.
-fn text(n: std.json.DocNode, unpaired: bool) -> bool {
-    n.is_str() && (!unpaired || std.json.scan_string_span(n.raw_bytes(), 0, .Reject).is_some())
-}
-
-/// The same for the keys of the object `n`.
-fn keys(n: std.json.DocNode, unpaired: bool) -> bool {
-    if !unpaired { return true }
-    let raw = n.raw_bytes()
-    let at: u64 = 1
-    let it = n.fields()
-    while it.next(n) is .Some(f) {
-        at = skip(raw, at)
-        let .Some(span) = std.json.scan_string_span(raw, at, .Reject) else { return false }
-        // The colon, the value, the comma.
-        at = skip(raw, skip(raw, span.end) + 1)
-        at = skip(raw, at + f.value.raw_bytes().len()) + 1
-    }
-    true
-}
-
-fn skip(raw: [u8], from: u64) -> u64 {
-    let at = from
-    while at < raw.len() && (raw[at] == ' ' || raw[at] == '\n' || raw[at] == '\r' || raw[at] == '\t') { at = at + 1 }
-    at
-}
-
-pub fn accepts(kind: Kind, n: std.json.DocNode, unpaired: bool) -> bool {
+pub fn accepts(kind: Kind, n: health.sjson.Val) -> bool {
     match kind {
-        .Text => text(n, unpaired),
-        .Flag => n.is_bool(),
+        .Text => n.is_text(),
+        .Flag => n.as_bool().is_some(),
         .U8 => (n.as_u64() ?? 256) < 256,
         .U32 => (n.as_u64() ?? 4294967296) < 4294967296,
         .U64 => n.as_u64().is_some(),
-        .Hex => text(n, unpaired) && hex(n.as_str_bytes() ?? b"-"),
-        .Algorithm => algorithm(n, unpaired),
+        .Hex => n.is_hex(),
+        .Algorithm => algorithm(n),
         .List { of } => {
             if !n.is_array() { return false }
             let it = n.elems()
-            while it.next(n) is .Some(e) { if !accepts(of, e, unpaired) { return false } }
+            while it.next(n) is .Some(e) { if !accepts(of, e) { return false } }
             true
         },
         .Table { of } => {
-            if !n.is_object() || !keys(n, unpaired) { return false }
-            let it = n.fields()
-            while it.next(n) is .Some(f) { if !accepts(of, f.value, unpaired) { return false } }
+            if !n.is_map() { return false }
+            let it = n.members()
+            while it.next(n) is .Some(m) { if !accepts(of, m.value) { return false } }
             true
         },
-        .Struct { fields } => accepts_struct(fields, n, unpaired),
+        .Struct { fields } => read_struct(fields, n).is_some(),
     }
 }
 
-pub fn accepts_struct(fields: [Field], n: std.json.DocNode, unpaired: bool) -> bool {
-    if n.is_array() { in_order(fields, n, unpaired) } else { n.is_object() && by_name(fields, n, unpaired) }
-}
-
-fn field(f: Field, n: std.json.DocNode, unpaired: bool) -> bool {
-    (f.need is .Nullable && n.is_null()) || accepts(f.kind, n, unpaired)
-}
-
-fn in_order(fields: [Field], n: std.json.DocNode, unpaired: bool) -> bool {
-    if n.len() > fields.len() { return false }
-    let it = n.elems()
-    for f in fields {
-        if it.next(n) is .Some(e) {
-            if !field(f, e, unpaired) { return false }
-        } else if f.need is .Required {
-            return false
+/// The struct's fields, each at its place in `fields`, or `.None` where serde
+/// refuses it.
+pub fn read_struct(fields: [Field], n: health.sjson.Val) -> Option<Vec<Option<health.sjson.Val>>> from { n } {
+    let found: Vec<Option<health.sjson.Val>> = Vec.with_capacity(fields.len())
+    for _ in 0..fields.len() { found.push(.None) }
+    if n.is_array() {
+        if n.len() > fields.len() { return .None }
+        let i: u64 = 0
+        let it = n.elems()
+        while it.next(n) is .Some(e) {
+            found[i] = .Some(e)
+            i = i + 1
         }
-    }
-    true
-}
-
-fn by_name(fields: [Field], n: std.json.DocNode, unpaired: bool) -> bool {
-    if !keys(n, unpaired) { return false }
-    let seen: Vec<bool> = Vec.filled(fields.len(), false)
-    let it = n.fields()
-    while it.next(n) is .Some(m) {
-        for i in 0..fields.len() {
-            if m.key_eq(fields[i].name) {
-                if seen[i] || !field(fields[i], m.value, unpaired) { return false }
-                seen[i] = true
-                break
+    } else {
+        if !n.is_map() { return .None }
+        // Members mostly come in the order they are written in.
+        let next: u64 = 0
+        let it = n.members()
+        while it.next(n) is .Some(m) {
+            for k in 0..fields.len() {
+                let i = if next + k < fields.len() { next + k } else { next + k - fields.len() }
+                if m.name.is(fields[i].name) {
+                    if found[i].is_some() { return .None }
+                    found[i] = .Some(m.value)
+                    next = i + 1
+                    break
+                }
             }
         }
     }
     for i in 0..fields.len() {
-        if fields[i].need is .Required && !seen[i] { return false }
+        if found[i] is .Some(v) {
+            if !(fields[i].need is .Nullable && v.is_null()) && !accepts(fields[i].kind, v) { return .None }
+        } else if fields[i].need is .Required {
+            return .None
+        }
     }
-    true
-}
-
-fn hex(b: [u8]) -> bool {
-    for c in b { if !std.text.is_ascii_hexdigit(c) { return false } }
-    b.len() % 2 == 0
+    .Some(found)
 }
 
 /// A unit variant: its name, or an object of its name and null.
-fn algorithm(n: std.json.DocNode, unpaired: bool) -> bool {
-    if n.is_str() { return text(n, unpaired) && is_algorithm(n.as_str_bytes() ?? b"") }
-    if !n.is_object() || n.len() != 1 || !keys(n, unpaired) { return false }
-    let it = n.fields()
-    let .Some(f) = it.next(n) else { return false }
-    is_algorithm(f.key()) && f.value.is_null()
-}
-
-fn is_algorithm(b: [u8]) -> bool {
-    std.bytes.eq(b, "Sha1") || std.bytes.eq(b, "Sha256") || std.bytes.eq(b, "Sha512")
-}
-
-/// The field `name` of a struct that `accepts` took; `.None` when absent or null.
-pub fn pick(fields: [Field], n: std.json.DocNode, name: str) -> Option<std.json.DocNode> {
-    let found: Option<std.json.DocNode> = .None
-    if n.is_array() {
-        for i in 0..fields.len() {
-            if fields[i].name == name { found = n.at(i) }
-        }
-    } else {
-        found = n.get(name)
-    }
-    let v = found?
-    if v.is_null() { .None } else { .Some(v) }
+fn algorithm(n: health.sjson.Val) -> bool {
+    let .Some(name) = n.variant() else { return false }
+    name.is("Sha1") || name.is("Sha256") || name.is("Sha512")
 }

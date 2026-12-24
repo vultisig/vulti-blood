@@ -51,8 +51,9 @@ error.
 - Blood: `harness-totp/wipe/check.c` scans the process's writable memory after
   each call of the seam. 0 copies; the library of 99e7735 leaves them. It
   found one that reading the code had not: an `if` that yields a slice makes
-  a copy. `std.json.Doc` cannot be wiped, so its buffers are written over with
-  a blank document (`totp_json.blood`).
+  a copy. The JSON is read by `sjson.blood`, which holds no text;
+  `std.json.Doc`, used before, cannot be wiped, and its buffers had to be
+  written over with a blank document. `tests/escaped.rs`: 0 copies.
 
 The caller wipes: every `Totp` it is given (`Zeroize`; `Totp.zeroize`), every
 code, and its own inputs.

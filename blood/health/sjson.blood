@@ -1,0 +1,597 @@
+// A JSON reader for documents with secrets in them. `std.json.Doc` unescapes
+// a text into a buffer of its own that it frees unwiped, and nothing outside
+// std can reach it. This one never holds a text: a document is a list of
+// places in the caller's bytes. A text is lent from there when no escape is
+// in it, else unescaped into a block that has its full room first and that
+// the caller wipes ([[Room]], [[Val.own]]).
+//
+// It takes what serde_json takes. What serde only passes over (the value of a
+// member it does not know) is checked and no more, so a half of a surrogate
+// pair, a number past f64's range or any depth there is no error; where a
+// text or a name is used, half of a pair is. `Doc.parse` tells the two apart
+// by keeping a mark on each such text. For a `serde_json::Value`, where
+// everything is used, ask [[Doc.is_value]].
+//
+// A COPY of blood/sjson/sjson.blood. The packages have copies in a
+// namespace of their own: edit there, then run scripts/sync-sjson.sh.
+namespace health.sjson
+
+const NONE: u64 = 18446744073709551615
+
+@derive(Copy, Eq) enum Kind { Null, True, False, Number, Text, Array, Object }
+
+/// One value, or the name of a member (a text just before its value).
+@derive(Copy) struct Node {
+    /// Its first byte in the document and the one past its last.
+    at: u64
+    end: u64
+    /// The node after it and all that is in it. While an array or object is
+    /// being read, the one it is in.
+    next: u64
+    /// How many values or members are in it.
+    count: u32
+    kind: Kind
+    /// A text: it has an escape.
+    escaped: bool
+    /// A text: it has half of a surrogate pair. An object: a name in it has.
+    broken: bool
+}
+
+/// How much a document may hold. The values are counted as its `[`, `{` and `,`.
+@derive(Copy) pub struct Limits {
+    depth: u64 = 18446744073709551615
+    values: u64 = 18446744073709551615
+}
+
+/// A document: the caller's bytes, and where each value lies in them. It has
+/// no copy of any value, so there is nothing to wipe but the bytes.
+pub struct Doc {
+    priv src: [u8]
+    priv nodes: Vec<Node>
+}
+
+/// One value of a document.
+@derive(Copy) pub struct Val {
+    priv doc: view Doc
+    priv i: u64
+}
+
+/// A member of an object: its name, a text, and its value.
+@derive(Copy) pub struct Member {
+    pub name: Val
+    pub value: Val
+}
+
+/// Where [[Val.text]] unescapes to. It never grows with a text in it. Linear,
+/// so a caller that does not wipe it does not compile.
+pub linear struct Room { priv bytes: std.bytes.Bytes }
+
+/// Room for any text of a document of `n` bytes: none is longer unescaped.
+pub fn Room.new(n: u64) -> Room { Room { bytes: std.bytes.Bytes.with_capacity(n) } }
+
+pub fn Room.wipe(move r: Room) {
+    let Room { bytes } = move r
+    bytes.zeroize()
+}
+
+// ---------------------------------------------------------------- parsing
+
+/// The document in `src`, which it borrows, or `.None` when it is not JSON or
+/// past a limit.
+pub fn Doc.parse(src: [u8], limits: Limits) -> Option<Doc> {
+    let nodes: Vec<Node> = Vec.with_capacity(src.len() / 16 + 8)
+    if read(src, limits, mut nodes) { .Some(Doc { src, nodes }) } else { .None }
+}
+
+pub fn Doc.root(d: Doc) -> Val from { d } { Val { doc: d, i: 0 } }
+
+/// Whether serde_json reads the document as a `Value`, where nothing is passed
+/// over: no half of a surrogate pair, no number past f64's range. (Its limit
+/// on depth is 127: `Limits`.)
+pub fn Doc.is_value(d: Doc) -> bool {
+    for n in d.nodes {
+        if n.broken { return false }
+        if n.kind == .Number && !in_range(d.src[n.at..n.end]) { return false }
+    }
+    true
+}
+
+/// No recursion: an open array or object keeps the one it is in as its `next`.
+fn read(src: [u8], limits: Limits, mut nodes: Vec<Node>) -> bool {
+    let at = std.json.skip_ws(src, 0)
+    let open = NONE
+    let depth: u64 = 0
+    let values: u64 = 0
+    loop {
+        // A value starts here.
+        if at >= src.len() { return false }
+        let c = src[at]
+        let i = nodes.len()
+        if c == '{' || c == '[' {
+            if depth >= limits.depth || values >= limits.values { return false }
+            values = values + 1
+            nodes.push(Node {
+                at, end: at, next: open, count: 0,
+                kind: if c == '{' { .Object } else { .Array }, escaped: false, broken: false,
+            })
+            at = std.json.skip_ws(src, at + 1)
+            if at >= src.len() { return false }
+            if src[at] != c + 2 {
+                open = i
+                depth = depth + 1
+                if c == '{' { at = name(src, at, open, mut nodes) }
+                if at == NONE { return false }
+                continue
+            }
+            at = at + 1
+            nodes[i].end = at
+            nodes[i].next = i + 1
+        } else if c == '"' {
+            let .Some(end) = text_node(src, at, mut nodes) else { return false }
+            at = end
+        } else {
+            let (end, kind) = scalar(src, at)
+            if end == at { return false }
+            nodes.push(Node { at, end, next: i + 1, count: 0, kind, escaped: false, broken: false })
+            at = end
+        }
+        // A value has ended here, and with it perhaps those it is in.
+        loop {
+            at = std.json.skip_ws(src, at)
+            if open == NONE { return at == src.len() }
+            if at >= src.len() { return false }
+            nodes[open].count = nodes[open].count + 1
+            let object = nodes[open].kind == .Object
+            let d = src[at]
+            at = at + 1
+            if d == ',' {
+                if values >= limits.values { return false }
+                values = values + 1
+                at = std.json.skip_ws(src, at)
+                if object { at = name(src, at, open, mut nodes) }
+                if at == NONE { return false }
+                break
+            }
+            if d != (if object { '}' } else { ']' }) { return false }
+            let outer = nodes[open].next
+            nodes[open].end = at
+            nodes[open].next = nodes.len()
+            open = outer
+            depth = depth - 1
+        }
+    }
+}
+
+/// The name of a member of `object` at `at`, to where its value starts, or
+/// `NONE`.
+@inline
+fn name(src: [u8], at: u64, object: u64, mut nodes: Vec<Node>) -> u64 {
+    if at >= src.len() || src[at] != '"' { return NONE }
+    let i = nodes.len()
+    let .Some(end) = text_node(src, at, mut nodes) else { return NONE }
+    if nodes[i].broken { nodes[object].broken = true }
+    let colon = std.json.skip_ws(src, end)
+    if colon >= src.len() || src[colon] != ':' { return NONE }
+    std.json.skip_ws(src, colon + 1)
+}
+
+/// The text at `at`, checked (its escapes, control characters, UTF-8), as a
+/// node, and where it ends.
+@inline
+fn text_node(src: [u8], at: u64, mut nodes: Vec<Node>) -> Option<u64> {
+    let broken = false
+    let whole = std.json.scan_string_span(src, at, .Reject)
+    if whole.is_none() {
+        // Half of a surrogate pair in it, or no text at all.
+        broken = true
+        whole = std.json.scan_string_span(src, at, .Replace)
+    }
+    let span = whole?
+    nodes.push(Node {
+        at, end: span.end, next: nodes.len() + 1, count: 0, kind: .Text, escaped: span.has_escape, broken,
+    })
+    .Some(span.end)
+}
+
+/// The number or word at `at`: where it ends (`at` when there is none) and
+/// which it is.
+fn scalar(src: [u8], at: u64) -> (u64, Kind) {
+    let c = src[at]
+    if c == 't' { return (word(src, at, b"true"), .True) }
+    if c == 'f' { return (word(src, at, b"false"), .False) }
+    if c == 'n' { return (word(src, at, b"null"), .Null) }
+    let i = if c == '-' { at + 1 } else { at }
+    let whole = digits(src, i)
+    // One digit at least, and no 0 before another.
+    if whole == i || (whole > i + 1 && src[i] == '0') { return (at, .Number) }
+    i = whole
+    if i < src.len() && src[i] == '.' {
+        let end = digits(src, i + 1)
+        if end == i + 1 { return (at, .Number) }
+        i = end
+    }
+    if i < src.len() && (src[i] == 'e' || src[i] == 'E') {
+        i = i + 1
+        if i < src.len() && (src[i] == '+' || src[i] == '-') { i = i + 1 }
+        let end = digits(src, i)
+        if end == i { return (at, .Number) }
+        i = end
+    }
+    (i, .Number)
+}
+
+fn word(src: [u8], at: u64, w: [u8]) -> u64 {
+    if src.len() - at >= w.len() && std.bytes.eq(src[at..at + w.len()], w) { at + w.len() } else { at }
+}
+
+fn digits(src: [u8], from: u64) -> u64 {
+    let i = from
+    while i < src.len() && is_digit(src[i]) { i = i + 1 }
+    i
+}
+
+fn is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
+
+// ----------------------------------------------------------------- values
+
+@inline
+fn node(v: Val) -> Node { v.doc.nodes[v.i] }
+
+pub fn Val.is_null(v: Val) -> bool { node(v).kind == .Null }
+pub fn Val.is_number(v: Val) -> bool { node(v).kind == .Number }
+pub fn Val.is_str(v: Val) -> bool { node(v).kind == .Text }
+pub fn Val.is_array(v: Val) -> bool { node(v).kind == .Array }
+pub fn Val.is_object(v: Val) -> bool { node(v).kind == .Object }
+
+/// A text without half of a surrogate pair: one that can be used.
+pub fn Val.is_text(v: Val) -> bool {
+    let n = node(v)
+    n.kind == .Text && !n.broken
+}
+
+/// An object whose names can all be used. (serde decodes a name to compare
+/// it, so half of a pair in one is an error, known or not.)
+pub fn Val.is_map(v: Val) -> bool {
+    let n = node(v)
+    n.kind == .Object && !n.broken
+}
+
+/// How many values an array has, or members an object; else 0.
+pub fn Val.len(v: Val) -> u64 { node(v).count.to_u64() }
+
+/// The value as it is written: a text with its quotes and escapes.
+pub fn Val.raw(v: Val) -> [u8] from { v } {
+    let n = node(v)
+    v.doc.src[n.at..n.end]
+}
+
+pub fn Val.as_bool(v: Val) -> Option<bool> {
+    match node(v).kind { .True => .Some(true), .False => .Some(false), _ => .None }
+}
+
+/// A number serde takes for a `u64`: digits alone, and in range. Not `-0`,
+/// `1.0` or `1e3`.
+pub fn Val.as_u64(v: Val) -> Option<u64> {
+    let n = node(v)
+    if n.kind != .Number || n.end - n.at > 20 { return .None }
+    let x: u64 = 0
+    for b in v.doc.src[n.at..n.end] {
+        if !is_digit(b) { return .None }
+        let d = (b - '0').to_u64()
+        if x > (18446744073709551615 - d) / 10 { return .None }
+        x = x * 10 + d
+    }
+    .Some(x)
+}
+
+/// The f64 serde_json makes of a number ([[serde_f64]]).
+pub fn Val.as_f64(v: Val) -> Option<f64> {
+    if node(v).kind == .Number { serde_f64(v.raw()) } else { .None }
+}
+
+/// Value `i` of an array.
+pub fn Val.at(v: Val, i: u64) -> Option<Val> from { v } {
+    let it = v.elems()
+    for _ in 0..i { let _ = it.next(v)? }
+    it.next(v)
+}
+
+/// The member `key` of an object: the last, if it is given twice.
+pub fn Val.get(v: Val, key: str) -> Option<Val> from { v } {
+    let found: Option<Val> = .None
+    let it = v.members()
+    while it.next(v) is .Some(m) {
+        if m.name.is(key) { found = .Some(m.value) }
+    }
+    found
+}
+
+/// The values of an array, in turn: `while it.next(v) is .Some(x)`. None when
+/// it is no array.
+@derive(Copy) pub struct Elems { priv i: u64, priv left: u64 }
+
+pub fn Val.elems(v: Val) -> Elems {
+    let n = node(v)
+    Elems { i: v.i + 1, left: if n.kind == .Array { n.count.to_u64() } else { 0 } }
+}
+
+pub fn Elems.next(mut it: Elems, v: Val) -> Option<Val> from { v } {
+    if it.left == 0 { return .None }
+    let i = it.i
+    it.left = it.left - 1
+    it.i = v.doc.nodes[i].next
+    .Some(Val { doc: v.doc, i })
+}
+
+/// The members of an object as they are written, repeated names too. None
+/// when it is no object.
+@derive(Copy) pub struct Members { priv i: u64, priv left: u64 }
+
+pub fn Val.members(v: Val) -> Members {
+    let n = node(v)
+    Members { i: v.i + 1, left: if n.kind == .Object { n.count.to_u64() } else { 0 } }
+}
+
+pub fn Members.next(mut it: Members, v: Val) -> Option<Member> from { v } {
+    if it.left == 0 { return .None }
+    let i = it.i
+    it.left = it.left - 1
+    it.i = v.doc.nodes[i + 1].next
+    .Some(Member { name: Val { doc: v.doc, i }, value: Val { doc: v.doc, i: i + 1 } })
+}
+
+/// What serde reads as a struct with the members `names`, each at the place
+/// of its name: an object (a member it knows given twice is an error, one it
+/// does not know is passed over) or an array of the values in order (the last
+/// may be left out, more is an error).
+pub fn Val.fields(v: Val, names: [str]) -> Option<Vec<Option<Val>>> from { v } {
+    let out: Vec<Option<Val>> = Vec.with_capacity(names.len())
+    for _ in 0..names.len() { out.push(.None) }
+    if v.is_array() {
+        if v.len() > names.len() { return .None }
+        let at: u64 = 0
+        let it = v.elems()
+        while it.next(v) is .Some(x) {
+            out[at] = .Some(x)
+            at = at + 1
+        }
+        return .Some(out)
+    }
+    if !v.is_map() { return .None }
+    // Members mostly come in the order they are written in.
+    let next: u64 = 0
+    let it = v.members()
+    while it.next(v) is .Some(m) {
+        for i in 0..names.len() {
+            let at = (next + i) % names.len()
+            if m.name.is(names[at]) {
+                if out[at].is_some() { return .None }
+                out[at] = .Some(m.value)
+                next = at + 1
+                break
+            }
+        }
+    }
+    .Some(out)
+}
+
+/// The name of a unit variant of an enum: a text, or serde's other form of
+/// one, `{"name":null}`.
+pub fn Val.variant(v: Val) -> Option<Val> from { v } {
+    if !v.is_map() { return .Some(v) }
+    if v.len() != 1 { return .None }
+    let it = v.members()
+    let m = it.next(v)?
+    if m.value.is_null() { .Some(m.name) } else { .None }
+}
+
+// ------------------------------------------------------------------ texts
+
+/// What is between the quotes, escapes and all.
+@inline
+fn inside(v: Val, n: Node) -> [u8] from { v } { v.doc.src[n.at + 1..n.end - 1] }
+
+/// The text, lent: from the document, or from `room` when it has an escape.
+/// `.None` when it is no text or has half of a surrogate pair. The next text
+/// takes its place in `room`.
+pub fn Val.text(v: Val, mut room: Room) -> Option<[u8]> from { v, room } {
+    let n = node(v)
+    if n.kind != .Text || n.broken { return .None }
+    let raw = inside(v, n)
+    if !n.escaped { return .Some(raw) }
+    room.bytes.zeroize()
+    if room.bytes.cap() < raw.len() { room.bytes = std.bytes.Bytes.with_capacity(raw.len()) }
+    unescape(raw, mut room.bytes)
+    .Some(room.bytes.view_of())
+}
+
+/// The text as a `str` for the caller to wipe (`std.text.zeroize`). It is in a
+/// block of its own however short it is, and made in it at once: a `str` that
+/// lies in place leaves its bytes behind wherever it is moved from.
+pub fn Val.own(v: Val) -> Option<str> {
+    let n = node(v)
+    if n.kind != .Text || n.broken { return .None }
+    let raw = inside(v, n)
+    let block = std.bytes.Bytes.with_capacity(raw.len() + 1)
+    if n.escaped { unescape(raw, mut block) } else { block.push_bytes(raw) }
+    try { .Some(move block.into_str()?) } catch { std.Malformed { .. } => .None }
+}
+
+/// Whether the text is `want`. Compared as it lies there, so no copy is made.
+@inline
+pub fn Val.is(v: Val, want: [u8]) -> bool {
+    let n = node(v)
+    if n.kind != .Text { return false }
+    // Most names differ in length already; none is shorter as it is written.
+    if n.end - n.at < want.len() + 2 { return false }
+    if n.escaped { return !n.broken && is_escaped(inside(v, n), want) }
+    n.end - n.at == want.len() + 2 && std.bytes.eq(inside(v, n), want)
+}
+
+fn is_escaped(raw: [u8], want: [u8]) -> bool {
+    let i: u64 = 0
+    let j: u64 = 0
+    while i < raw.len() {
+        if raw[i] != '\\' {
+            if j >= want.len() || want[j] != raw[i] { return false }
+            i = i + 1
+            j = j + 1
+            continue
+        }
+        let (c, len) = escape(raw, i)
+        let (b, size) = utf8(c)
+        for k in 0..size {
+            if j >= want.len() || want[j] != b[k] { return false }
+            j = j + 1
+        }
+        i = i + len
+    }
+    j == want.len()
+}
+
+/// Whether the text is bytes as hex digits, two each, of either case.
+pub fn Val.is_hex(v: Val) -> bool {
+    let n = node(v)
+    if n.kind != .Text || n.broken { return false }
+    let raw = inside(v, n)
+    let i: u64 = 0
+    let count: u64 = 0
+    while i < raw.len() {
+        let (c, len) = if raw[i] == '\\' { escape(raw, i) } else { (raw[i].to_u32(), 1u64) }
+        if c > 127 || std.enc.hex_nibble(c.to_u8()).is_none() { return false }
+        i = i + len
+        count = count + 1
+    }
+    count % 2 == 0
+}
+
+/// `raw` onto `out` with its escapes written out; `out` has the room. Never
+/// longer than `raw`: the shortest escape is two bytes for one.
+fn unescape(raw: [u8], mut out: std.bytes.Bytes) {
+    let i: u64 = 0
+    while i < raw.len() {
+        // It stops at an escape, and at any byte that is not ASCII: those are
+        // gone past here.
+        let stop = std.json.stop_at(raw, i)
+        while stop < raw.len() && raw[stop] >= 128 { stop = stop + 1 }
+        out.push_bytes(raw[i..stop])
+        i = stop
+        while i < raw.len() && raw[i] == '\\' {
+            let (c, len) = escape(raw, i)
+            let (b, size) = utf8(c)
+            for k in 0..size { out.push_byte(b[k]) }
+            i = i + len
+        }
+    }
+}
+
+/// The character the escape at `i` stands for and the bytes it takes, in a
+/// text that has been checked and has no half of a surrogate pair.
+fn escape(raw: [u8], i: u64) -> (u32, u64) {
+    let c = raw[i + 1]
+    if c == 'u' {
+        let unit = hex4(raw, i + 2)
+        if unit < 0xD800 || unit > 0xDBFF { return (unit, 6) }
+        return (0x10000 + ((unit - 0xD800) << 10) + (hex4(raw, i + 8) - 0xDC00), 12)
+    }
+    let b: u32 = match c {
+        'b' => 8,
+        'f' => 12,
+        'n' => 10,
+        'r' => 13,
+        't' => 9,
+        _ => c.to_u32(),
+    }
+    (b, 2)
+}
+
+fn hex4(raw: [u8], at: u64) -> u32 {
+    let x: u32 = 0
+    for k in at..at + 4 { x = (x << 4) | (std.enc.hex_nibble(raw[k]) ?? 0).to_u32() }
+    x
+}
+
+/// A character's bytes in UTF-8, and how many.
+fn utf8(c: u32) -> ([u8; 4], u64) {
+    if c < 0x80 { return ([c.to_u8(), 0, 0, 0], 1) }
+    let last = 0x80 | (c & 63).to_u8()
+    if c < 0x800 { return ([0xC0 | (c >> 6).to_u8(), last, 0, 0], 2) }
+    let third = 0x80 | ((c >> 6) & 63).to_u8()
+    if c < 0x10000 { return ([0xE0 | (c >> 12).to_u8(), third, last, 0], 3) }
+    ([0xF0 | (c >> 18).to_u8(), 0x80 | ((c >> 12) & 63).to_u8(), third, last], 4)
+}
+
+// ---------------------------------------------------------------- numbers
+
+/// Whether serde_json reads the number at all.
+fn in_range(n: [u8]) -> bool {
+    // Without an exponent it takes over 300 digits to be too large.
+    if n.len() <= 300 && std.bytes.find_byte(n, 0, n.len(), 'e') == n.len() && std.bytes.find_byte(n, 0, n.len(), 'E') == n.len() {
+        return true
+    }
+    serde_f64(n).is_some()
+}
+
+/// The f64 serde_json 1.0 makes of the well-formed number `n`, step for step
+/// as its `parse_integer`, `parse_decimal`, `parse_exponent` and
+/// `f64_from_parts` do it (without `float_roundtrip`): the digits that fit a
+/// u64, times a power of ten; `.None` where it refuses the document because
+/// that is infinite. Its rounding differs from a correct one.
+pub fn serde_f64(n: [u8]) -> Option<f64> {
+    let significand: u64 = 0
+    let exponent: i64 = 0
+    let full = false
+    let fraction = false
+    let zero: f64 = if n[0] == '-' { -0.0 } else { 0.0 }
+    let i: u64 = if n[0] == '-' { 1 } else { 0 }
+    while i < n.len() && n[i] != 'e' && n[i] != 'E' {
+        let c = n[i]
+        i = i + 1
+        if c == '.' {
+            fraction = true
+            // An integer part past u64 leaves room for no digit, but
+            // serde_json tries the fraction's again.
+            full = false
+            continue
+        }
+        let digit = (c - '0').to_u64()
+        if !full && significand <= (18446744073709551615 - digit) / 10 {
+            significand = significand * 10 + digit
+            if fraction { exponent = exponent - 1 }
+        } else {
+            full = true
+            if !fraction { exponent = exponent + 1 }
+        }
+    }
+    if significand == 0 { return .Some(zero) }
+    if i < n.len() {
+        i = i + 1
+        let negative = n[i] == '-'
+        if negative || n[i] == '+' { i = i + 1 }
+        let e: i64 = 0
+        while i < n.len() {
+            e = e * 10 + (n[i] - '0').to_i64()
+            if e > 2147483647 { return if negative { .Some(zero) } else { .None } }
+            i = i + 1
+        }
+        exponent = if negative { exponent - e } else { exponent + e }
+    }
+    if exponent > 308 { return .None }
+    let f = significand.to_f64()
+    if exponent >= 0 {
+        f = f * power_of_ten(exponent)
+        return if f.is_finite() { .Some(if n[0] == '-' { -f } else { f }) } else { .None }
+    }
+    while exponent < -308 {
+        if f == 0.0 { return .Some(zero) }
+        f = f / 1e308
+        exponent = exponent + 308
+    }
+    f = f / power_of_ten(-exponent)
+    .Some(if n[0] == '-' { -f } else { f })
+}
+
+/// 10 to the power of `e`, 0 to 308: serde_json's table.
+fn power_of_ten(e: i64) -> f64 {
+    try { std.num.parse_f64("1e$e")? } catch { std.Malformed { .. } => 1e308 }
+}

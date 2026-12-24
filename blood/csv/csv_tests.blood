@@ -242,10 +242,7 @@ test "items are not logins" {
 }
 
 fn entry(json: str) -> bool {
-    let doc = try { std.json.Doc.parse_bytes_with(json, csv.entry.options())? } catch {
-        std.json.Bad { .. } => return false
-    }
-    csv.entry.Entry.from_json(doc.root()).is_some()
+    csv.entry.Entry.from_json(json).is_some()
 }
 
 const START: str = r#"{"id":"1","host":"h","username":"u","password":"p","notes":"n","quick":true,"updated_at":1"#

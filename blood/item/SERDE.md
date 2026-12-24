@@ -2,9 +2,12 @@
 
 What `#[derive(Deserialize)]` with `serde_json::from_str` accepts, and the
 Blood code that accepts the same. The working copy is `json.blood` here
-(`Item`: three strings and a map of strings); it agrees with Rust on the 191
-`json` cases of `vectors/item.jsonl` and on 300,000 random cases across all
-operations, most of which read an item first.
+(`Item`: three strings and a map of strings).
+
+The reader is `blood/sjson/sjson.blood`, copied into each package by
+`scripts/sync-sjson.sh`. `harness-sjson` checks it against serde_json. It holds
+no text of the document, so it is the one to use where a secret can be; it
+replaced `std.json` here on 2026-12-24.
 
 ## What serde does
 
@@ -27,90 +30,56 @@ operations, most of which read an item first.
 follow other rules: this recipe does not cover them. `flatten` and `untagged`
 decode what they buffer, so the rows on skipped values do not hold there.
 
-## What `std.json` does
+## What the reader does with it
 
-- `Pull` with `.Reject` refuses lone surrogates everywhere, skipped values
-  too, and stops at `std.json.MAX_DEPTH` in them.
-- `Pull` with `.Replace`, the default, takes them everywhere and turns them
-  into U+FFFD: a struct read so accepts what serde refuses.
-- `Doc` can do either and has no depth limit when told so, but keeps the
-  texts it decodes in a private buffer that nothing can wipe. Not for secrets.
+| serde | `sjson.blood` |
+|---|---|
+| A struct, from an object or an array; a known name twice; a name with escapes | `v.fields(NAMES)`: an `Option` for each name in the order they are declared, or `.None` for an error |
+| A field that is missing | its place is `.None`: `m[0]?`, or the default |
+| `null` for an `Option` | `v.is_null()`, asked by the caller |
+| A map | `v.is_map()`, then `v.members()`; the last of a repeated key is the caller's to keep (and the text it replaces to wipe) |
+| A lone surrogate | no error in the parse; `own`, `text`, `is`, `is_text` and `is_map` fail on it |
+| A `u64` | `v.as_u64()`: digits alone, in range |
+| A unit variant | `v.variant()`, then `is` |
 
-So: read with `.Reject`. Only when that is refused, write the object again
-with every unknown value as `null`, and read that. What Vulti writes takes the
-first way, so the second costs nothing in practice.
+`Doc.parse(src, Limits {})` has no limit on depth, as serde has none for what it
+passes over. That is only right where the types read do not nest: a type that
+does needs serde's limit of 128 on it.
 
 ## The code
 
-The struct. `seen` finds a name given twice and a required one that is
-missing (here only the first, `kind`):
-
 ```
-fn member(name: [u8]) -> u64 {
-    if std.bytes.eq(name, "kind") { 0 } else if std.bytes.eq(name, "title") { 1 } else { 2 }
+const MEMBERS: [str; 4] = ["kind", "title", "fields", "folder"]
+
+pub fn Item.from_json(src: [u8]) -> Option<Item> {
+    let doc = item.sjson.Doc.parse(src, item.sjson.Limits {})?
+    let it = Item.new()
+    if it.read_from(doc.root()).is_some() { return .Some(move it) }
+    Item.wipe(move it)
+    .None
 }
 
-fn T.read_from(mut it: T, src: [u8], mut scratch: std.bytes.Bytes) -> bool fails { std.json.Bad } {
-    let p = std.json.Pull.with_surrogates(src, .Reject)
-    let seen: [bool; 2] = [false, false]
-    if p.peek_kind()? == .Array {
-        p.enter_array()?
-        let n: u64 = 0
-        while p.next_elem_kind()? is .Some(_) {
-            if n > 1 { return false }
-            it.read_member(n, mut p, mut scratch)?
-            seen[n] = true
-            n = n + 1
-        }
-    } else {
-        p.enter_object()?
-        loop {
-            let m: u64 = if p.next_field_key_bytes(mut scratch)? is .Some(k) { member(k) } else { break }
-            if m == 2 { p.skip_value()?; continue }
-            if seen[m] { return false }
-            seen[m] = true
-            it.read_member(m, mut p, mut scratch)?
-        }
-    }
-    p.at_end() && seen[0]
+fn Item.read_from(mut it: Item, root: item.sjson.Val) -> Option<()> {
+    let m = root.fields(MEMBERS)?
+    it.kind = m[0]?.own()?
+    if m[1] is .Some(v) { it.title = v.own()? }
+    if m[2] is .Some(v) { it.fields.read_from(v)? }
+    if m[3] is .Some(v) { it.folder = v.own()? }
+    .Some(())
 }
 ```
 
-`read_member` reads field `m` with `p.read_str_bytes(mut scratch)?`,
-`p.read_u64()?` and so on. For an `Option`, ask `p.peek_kind()? == .Null`
-first and take it with `p.read_null()?`.
+Filled member by member, so that what was read before a refused member can be
+wiped. In a struct literal, read the secret last instead (`blood/merge/entry.blood`).
 
-The two passes:
+## Texts
 
-```
-pub fn T.from_json(src: [u8]) -> Option<T> {
-    let scratch = std.bytes.Bytes.with_capacity(src.len())
-    defer scratch.zeroize()
-    if read(src, mut scratch) is .Some(it) { return .Some(move it) }
-    let kept = std.bytes.Bytes.with_capacity(src.len())
-    defer kept.zeroize()
-    if !without_skipped(src, mut scratch, mut kept) { return .None }
-    read(kept, mut scratch)
-}
-```
-
-`without_skipped`, `member_at`, `space`, `after_scalar`, `after_name` and
-`after_value` can be copied from `json.blood` as they are, but for the number
-that `member` gives an unknown name (`4` there, twice). They need no recursion:
-the only memory is one byte for each bracket that is open. An array instead of
-the object has no unknown names, so `without_skipped` is false for one.
-
-## Things that cost time
-
-- A bare number or word must end where the input of `Pull` ends (or at a
-  space): `1,` is refused. Cut the slice first, as `after_scalar` does.
-- Copy a text the parser lends before the next call: the next one reuses
-  `scratch`.
-- `scratch` as long as the input never grows, so no copy of a secret is left
-  behind by growing.
+- `own()` gives a `str` in a block of its own, made at its full size: the
+  caller wipes it with `std.text.zeroize`.
+- `text(mut room)` lends the text, from the document or, with an escape, from
+  `room`. A `Room` is linear: without `Room.wipe` it does not compile.
+- `is(want)` compares without a copy: use it for names and variants.
 - `std.text.push_utf8` and `from_utf8_slice` go through a copy when the text
-  is over 46 bytes, and free it as it is. For a secret, validate, fill a
-  `Bytes` and take it with `into_str()` (`item.text.of_bytes`), which moves
-  the block.
-- Cases to have in the vectors: each row of the table, and nesting of 126 to
-  129 and of 5,000 in a skipped value.
+  is over 46 bytes, and free it as it is.
+- Cases to have in the vectors: each row of the first table, and nesting of 126
+  to 129 and of 5,000 in a skipped value.

@@ -45,14 +45,10 @@ fn blood_leaves_no_password_in_memory() {
     assert!(left.is_empty(), "passwords left in memory:\n{}", left.join("\n"));
 }
 
-/// A REAL LEAK, NOT FIXED. A password written with an escape (`\n`, `\"`,
-/// `\uXXXX`) can stay in freed memory after the call: std's `json.Doc`
-/// unescapes it into a buffer of its own (`unesc`, private) and frees that
-/// without wiping it, and a port cannot reach it (blood/health/HARDENING.md,
-/// "What remains"). Ending it takes a `Doc` that wipes, in Blood's std, or a
-/// JSON reader of the port's own.
+/// Written with an escape (`\n`), which `std.json.Doc` left whole in freed
+/// memory; the module's own reader (sjson.blood) does not. Every other escape:
+/// tests/escaped.rs.
 #[test]
-#[ignore = "std.json.Doc keeps an unwiped copy of every escaped text"]
 fn blood_leaves_no_escaped_password_in_memory() {
     let left = leaks("escaped", &["control", "escaped"]);
     assert!(left.is_empty(), "passwords left in memory:\n{}", left.join("\n"));

@@ -101,3 +101,7 @@ fn names_are_whole(doc: std.json.Doc) -> bool {
     true
 }
 ```
+
+`std.json.Doc` is right here because a device's notes hold no secret. It frees
+an unwiped copy of every text with an escape: where a secret can be, use
+`blood/sjson` (`blood/item/SERDE.md`).

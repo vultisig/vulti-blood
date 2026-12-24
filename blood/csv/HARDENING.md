@@ -26,7 +26,7 @@ Blood and harness only:
 |---|---|---|---|
 | 10 | Malformed entries: Blood took documents serde refuses and the other way round (275 and 9 in the damaged-document test). | The whole entry is checked as serde checks it: every field, defaults, `null`, doubled members, arrays as structs, `{"Sha1":null}`, hex, lone surrogates only where serde decodes, any depth in a value passed over. | `checked` vectors (each also states whether serde takes it); `damaged_documents` now demands equality |
 | 11 | Short texts lie inside the `Entry`, so a growing list, and taking the code out of its `Option`, left passwords behind. | Room for the whole list at once; those places are written over. | `harness-csv/tests/wipe.rs` |
-| 12 | `std.json.Doc` cannot be wiped. | One `Doc` for all documents, made large enough first and written over after. | as 11 |
+| 12 | `std.json.Doc` cannot be wiped. | `sjson.blood` reads the entries and holds no text of theirs. (Before 2026-12-24: one `Doc` for all, made large enough first and written over after. That left nothing either, but hung on how std grows a buffer.) | as 11, and `tests/escaped.rs` |
 
 `wipe.rs` exports 500 logins and then looks for their texts in all the memory
 the process can write: none left, also when the buffer is too small or a
@@ -66,7 +66,8 @@ such a sign; all come back exactly.
 - **Outer spaces of an account name** are trimmed by `parse_otpauth`, so they
   do not come back. The writer cannot help it.
 - **Stack and registers** are not wiped on purpose, in either language. The
-  scan found nothing there, which is no promise.
+  scans found nothing there, which is no promise: builds of the same code have
+  differed.
 - **`mailto:`**: the copy of login_page here still reads
   `mailto:jo@example.com` as a site, as this branch's Rust does. Branch
   `harden-login_page` fixes it; after the merge, take over its Blood port here,
