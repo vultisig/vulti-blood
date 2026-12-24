@@ -5,6 +5,7 @@
 pub mod blood;
 pub mod gen;
 pub mod reference;
+pub mod released;
 pub mod seam_c;
 pub mod vectors;
 
@@ -73,7 +74,7 @@ impl LoginPage for RustRef {
 /// empty where there is none.
 pub fn sites(login_url: &str, host: &str) -> (String, String) {
     let site = vulti_core::quick::normalize_host(host).unwrap_or_default();
-    let page = reference::login_page::parse(login_url)
+    let page = reference::login_page::parse(login_url, reference::login_page::Source::Given)
         .and_then(|p| vulti_core::quick::normalize_host(&p.host).ok())
         .unwrap_or_default();
     (site, page)

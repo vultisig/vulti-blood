@@ -40,6 +40,18 @@ pub fn is_ip(s: [u8]) -> bool {
     (read_ipv4(s, mut at) || read_ipv6(s, mut at)) && at == s.len()
 }
 
+/// `parse::<Ipv4Addr>()` is `Ok`.
+pub fn is_ipv4(s: [u8]) -> bool {
+    let at: u64 = 0
+    read_ipv4(s, mut at) && at == s.len()
+}
+
+/// `parse::<Ipv6Addr>()` is `Ok`.
+pub fn is_ipv6(s: [u8]) -> bool {
+    let at: u64 = 0
+    read_ipv6(s, mut at) && at == s.len()
+}
+
 // Each reader moves `at` past what it read, or leaves it and says false.
 
 fn read_char(s: [u8], mut at: u64, c: u8) -> bool {
@@ -48,7 +60,7 @@ fn read_char(s: [u8], mut at: u64, c: u8) -> bool {
     true
 }
 
-fn digit(c: u8, radix: u32) -> Option<u32> {
+pub fn digit(c: u8, radix: u32) -> Option<u32> {
     let d: u32 = if login_page.text.is_digit(c) {
         (c - '0').to_u32()
     } else if c >= 'a' && c <= 'f' {

@@ -76,6 +76,12 @@ test "nothing else is taken" {
         "javascript://example.com/%0aalert(1)",
         "data:text/html,<p>",
         "mailto:jo@example.com",
+        "MAILTO:jo@example.com",
+        "mailto:jo@example.com?subject=x",
+        "sip:jo@example.com",
+        "ssh:22@example.com/x",
+        "jo@example.com",
+        "jo:secret@example.com/login",
         "tel:123",
         "otpauth://totp/x?secret=abc",
         "vulti://example.com/x",
@@ -93,7 +99,11 @@ test "nothing else is taken" {
         "/login",
         "//example.com/login",
     ]
-    for bad in all { assert n(bad) == "none" }
+    for bad in all {
+        assert n(bad) == "none"
+        // Not only because what is left is the login's own site.
+        assert normalize_login_url(bad, "a.example").is_none()
+    }
     let long = "a".repeat(MAX_LEN)
     assert n("https://example.com/$long") == "none"
 }
@@ -108,11 +118,229 @@ test "open_url prefers the login page" {
     assert o("", .Some("https://example.com/login")) == "https://example.com/login"
 }
 
-test "of_proposal stays on the login's own site" {
-    let page = "https://accounts.example.com/signin?token=1"
-    assert of_proposal(.Some(page.clone()), "example.com", .Some("example.com"), .Some("example.com")) == .Some("https://accounts.example.com/signin")
-    assert of_proposal(.Some(page.clone()), "evil.com", .Some("evil.com"), .Some("example.com")).is_none()
-    assert of_proposal(.Some(page.clone()), "", .None, .Some("example.com")).is_none()
+/// Each given address is stored and opened as the one after it, which
+/// stays as it is.
+fn kept_as(pairs: [str]) {
+    let i: u64 = 0
+    while i < pairs.len() {
+        assert n(pairs[i]) == pairs[i + 1]
+        assert n(pairs[i + 1]) == pairs[i + 1]
+        assert o("a.com", .Some(pairs[i].clone())) == pairs[i + 1]
+        i = i + 2
+    }
+}
+
+test "the host is one a browser takes" {
+    let all: Vec<str> = [
+        "https://1::2:80/x", "https://[1::2]:80/x",
+        "https://2001:DB8::1:8443/x", "https://[2001:db8::1]:8443/x",
+        "https://1::2/x", "https://[1::2]/x",
+        "https://::1/x", "https://[::1]/x",
+        "https://[1.2.3.4]/x", "https://1.2.3.4/x",
+        "https://[1.2.3.4]:8443/x", "https://1.2.3.4:8443/x",
+    ]
+    kept_as(all)
+    let none: Vec<str> = ["https://[/x", "https://[]/x", "https://[a.com]/x", "https://1::2::3/x"]
+    for bad in none { assert n(bad) == "none" }
+}
+
+test "open_url gives only an address for the site" {
+    let all: Vec<str> = [
+        "::1", "https://[::1]/",
+        "fe80::1:80", "https://[fe80::1:80]/",
+        "[::1]", "https://[::1]/",
+        "[::1]:8443", "https://[::1]:8443/",
+        "192.168.1.10:8443", "https://192.168.1.10:8443/",
+        "Bank.com.", "https://bank.com/",
+    ]
+    let i: u64 = 0
+    while i < all.len() {
+        assert o(all[i], .None) == all[i + 1]
+        i = i + 2
+    }
+    let none: Vec<str> = ["[", "]", ":", "[]", "[a.com]", "a..com", "a.com:b", ".com:0"]
+    for bad in none { assert o(bad, .None) == "none" }
+}
+
+test "an IP address is shown as one" {
+    let all: Vec<str> = [
+        "http://127.1/x", "http://127.0.0.1/x",
+        "http://2130706433/x", "http://127.0.0.1/x",
+        "http://0x7F.1/x", "http://127.0.0.1/x",
+        "http://0177.0.0.01/x", "http://127.0.0.1/x",
+        "http://10.0.258/x", "http://10.0.1.2/x",
+        "http://1.2.3.4./x", "http://1.2.3.4/x",
+    ]
+    kept_as(all)
+    let none: Vec<str> = [
+        "http://256.1.1.1/x",
+        "http://1.2.3.4.5/x",
+        "http://1.2.3.256/x",
+        "http://4294967296/x",
+        "http://99999999999999999999/x",
+        "http://08.1/x",
+        "http://a.com.1/x",
+        "http://a.0x1/x",
+    ]
+    for bad in none { assert n(bad) == "none" }
+    assert o("256.1.1.1", .None) == "none"
+    // The site alone says nothing, however its address is written.
+    assert normalize_login_url("https://[::1]/", "::1").is_none()
+    assert normalize_login_url("https://10.1/", "10.0.0.1").is_none()
+    // A number anywhere else is part of a name.
+    let names: Vec<str> = ["http://1.2.3.com/x", "http://0x7f.a/x", "http://1.2.0xg/x"]
+    for name in names { assert n(name) == name }
+}
+
+/// of_proposal with the sites given; none is the empty text.
+fn of(page: str, host: str, site: str, page_site: str) -> str {
+    let s: Option<str> = if site.is_empty() { .None } else { .Some(site.clone()) }
+    let p: Option<str> = if page_site.is_empty() { .None } else { .Some(page_site.clone()) }
+    of_proposal(.Some(page.clone()), host, s, p).unwrap_or("none")
+}
+
+test "a locked save brings a page only on its own site" {
+    // The sites are what Rust's normalize_host gives for the two hosts.
+    assert of("https://Login.Bank.CO.UK./in", "bank.co.uk", "bank.co.uk", "bank.co.uk") == "https://login.bank.co.uk/in"
+    assert of("https://10.0.0.1/in", "10.0.0.1", "10.0.0.1", "10.0.0.1") == "https://10.0.0.1/in"
+    assert of("https://example.com/", "example.com", "example.com", "example.com") == "none"
+    assert of("https://evil.co.uk/in", "bank.co.uk", "bank.co.uk", "evil.co.uk") == "none"
+    assert of("https://bank.com/in", "", "", "bank.com") == "none"
     assert of_proposal(.None, "example.com", .Some("example.com"), .None).is_none()
-    assert of_proposal(.Some("https://example.com/"), "example.com", .Some("example.com"), .Some("example.com")).is_none()
+}
+
+test "what is stored can be opened" {
+    // As long as an address may be, typed without its scheme: with it, it
+    // would be stored and then never opened.
+    let long = "a".repeat(MAX_LEN - 12)
+    let typed = "example.com/$long"
+    assert typed.len() == MAX_LEN
+    assert n(typed) == "none"
+    let kept = n(typed[0..MAX_LEN - 8])
+    assert kept.len() == MAX_LEN
+    assert o("a.com", .Some(kept.clone())) == kept
+    // One a released version stored so opens now.
+    let old = "https://$typed"
+    assert o("a.com", .Some(old.clone())) == old
+}
+
+/// Sign-in pages as sites have them: each is kept whole.
+test "real sign-in pages are kept" {
+    let all: Vec<str> = [
+        "https://accounts.google.com/v3/signin/identifier",
+        "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+        "https://login.microsoftonline.com/72f988bf-86f1-41af-91ab-2d7cd011db47/oauth2/v2.0/authorize",
+        "https://contoso.b2clogin.com/contoso.onmicrosoft.com/b2c_1a_signup_signin/oauth2/v2.0/authorize",
+        "https://www.amazon.com/ap/signin",
+        "https://signin.aws.amazon.com/console",
+        "https://d-9067a1b2c3.awsapps.com/start/",
+        "https://acme.okta.com/app/acme_portal_1/exk1fcia6d6EMsf331d8/sso/saml",
+        "https://appleid.apple.com/sign-in",
+        "https://github.com/login",
+        "https://www.facebook.com/login/device-based/regular/login/",
+        "https://id.atlassian.com/login",
+        "https://sso.example.org/realms/main/protocol/openid-connect/auth",
+        "https://sso.example.org/adfs/ls/",
+        "https://sso.example.org/cas/login",
+        "https://sso.example.org/idp/profile/SAML2/Redirect/SSO",
+        "https://forum.example.org/index.php?action=login2",
+        "https://forum.example.org/ucp.php?mode=login",
+        "https://forum.example.org/member.php?do=login",
+        "https://site.example.org/index.php?option=com_users&view=login",
+        "https://shop.example.org/index.php?controller=authentication",
+        "https://shop.example.org/index.php?route=account/login",
+        "https://crm.example.org/index.php?module=Users&action=Login",
+        "https://app.example.org/index.php?p=user/login&type=b2b",
+        "https://app.example.org/?page=UserLogin&step=1&tab=2fa",
+        "https://app.example.org/?page=1024&section=personalbanking",
+        "https://app.example.org/?view=forgotpassword&a=sign-in",
+        "https://app.example.org/?login",
+        "https://medium.com/@someone/a-post-from-2024-12-24",
+    ]
+    for page in all {
+        assert n(page) == page
+        assert o("a.com", .Some(page.clone())) == page
+    }
+}
+
+test "tokens are not stored" {
+    let all: Vec<str> = [
+        "/x;jsessionid=1A2B?a=b", "/x?a=b",
+        "/a;v=1/b;jsessionid=1A2B.node1/", "/a/b/",
+        "/x%3Bjsessionid=1A2B", "/x",
+        "/x%3bjsessionid=1A2B/y", "/x/y",
+        "/;jsessionid=1A2B", "/",
+        "/app/(S(4kq2j5vqszqytt45ivxsrn45))/login.aspx", "/app/login.aspx",
+        "/(X(1)S(4kq2j5vqszqytt45ivxsrn45)F(ab12))/login.aspx", "/login.aspx",
+        "/reset/9f8e7d6c5b4a39281706f5e4d3c2b1a0", "/reset/",
+        "/reset/9f8e7d6c5b4a39281706f5e4d3c2b1a0/new?a=b", "/reset/?a=b",
+        "/magic/eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.dozjgNryP4J3jVmNHl0w5N", "/magic/",
+        "/l/Zm9v-YmFyMTIz_NDU2Nzg5-MGFiY2Rl", "/l/",
+        "/l/1234567890123456789012", "/l/",
+        "/l/a1b2c3d4%2Bg5h6i7j8%2Fk9l0m1", "/l/",
+        "/i?flow=9f8e7d6c5b4a39281706f5e4d3c2b1a0", "/i",
+        "/i?p=X7K2M9QA&action=login", "/i?action=login",
+        "/i?a=dGhpcyBpcyBh&m=123456", "/i",
+        "/i?flow=550e8400-e29b-41d4-a716-446655440000", "/i",
+        "/i?step=XK4F-9QRT-M2PL", "/i",
+        "/i?type=qwjzkxvbnmrt&view=", "/i",
+    ]
+    let i: u64 = 0
+    while i < all.len() {
+        let given = "https://example.com${all[i]}"
+        let kept = if all[i + 1] == "/" { "none" } else { "https://example.com${all[i + 1]}" }
+        assert n(given) == kept
+        assert of(given, "example.com", "example.com", "example.com") == kept
+        assert kept == "none" || n(kept) == kept
+        i = i + 2
+    }
+    assert i == all.len()
+}
+
+test "what a released version stored still opens the same page" {
+    let all: Vec<str> = [
+        "https://example.com/x;jsessionid=1?a=b",
+        "https://example.com/i?flow=9f8e7d6c5b4a39281706f5e4d3c2b1a0",
+        "https://example.com/app/9f8e7d6c5b4a39281706f5e4d3c2b1a0/login",
+        "https://example.com/(S(4kq2j5vqszqytt45ivxsrn45))/login.aspx",
+    ]
+    for old in all { assert o("example.com", .Some(old.clone())) == old }
+}
+
+test "credentials and tricks never reach the vault or the browser" {
+    let all: Vec<str> = [
+        "https://user:pass@a.example/x", "https://a.example/x",
+        "https://user:p%40ss@a.example/x", "https://a.example/x",
+        "https://user:p@ss@a.example/x", "https://a.example/x",
+        "https://user%3Apass@a.example:81/x", "https://a.example:81/x",
+        "https://good.example@evil.example/x", "https://evil.example/x",
+        "https://good.example:443@evil.example/x", "https://evil.example/x",
+        "https://@a.example/x", "https://a.example/x",
+        "https://jo:pw@[::1]/x", "https://[::1]/x",
+    ]
+    kept_as(all)
+    let none: Vec<str> = [
+        "https://good.example%40evil.example/x",
+        "https://good.example\\@evil.example/x",
+        "https://good.example/\\@evil.example/x",
+        "https:\\\\evil.example/x",
+        "https://good.example\u{ff20}evil.example/x",
+        "https://good.example\u{2044}@evil.example/x",
+        "https://good.example%2Fx@/x",
+        "https://jo:pw@/x",
+    ]
+    // Browsers drop a tab or a line break inside an address, and some
+    // readers stop at a NUL.
+    let marks: Vec<str> = ["\u{7f}", "\u{85}", "\u{a0}", "\u{202e}"]
+    for c in 0..33 { marks.push(std.text.from_scalar(c.to_u32())) }
+    for c in marks {
+        none.push("https://good.example$c.evil.example/x")
+        none.push("ht${c}tps://evil.example/x")
+        none.push("https://evil.example/x${c}y")
+        none.push("https://jo:p${c}w@evil.example/x")
+    }
+    for bad in none {
+        assert n(bad) == "none"
+        assert o("a.com", .Some(bad.clone())) == "https://a.com/"
+    }
 }

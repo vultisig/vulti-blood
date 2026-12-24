@@ -9,9 +9,11 @@ const TOO_SMALL: i32 = -2
 /// login_page.normalize_login_url.
 @export("vb_login_page_normalize")
 pub fn vb_login_page_normalize(address: [u8], site: [u8], mut out: [u8]) -> i32 {
-    let .Some(a) = text(address) else { return NONE }
     let .Some(s) = text(site) else { return NONE }
-    put(login_page.normalize_login_url(a, s), mut out)
+    let .Some(a) = text(address) else { return NONE }
+    let r = login_page.normalize_login_url(a, s)
+    std.text.zeroize(mut a)
+    put(move r, mut out)
 }
 
 /// login_page.open_url.
@@ -19,17 +21,32 @@ pub fn vb_login_page_normalize(address: [u8], site: [u8], mut out: [u8]) -> i32 
 pub fn vb_login_page_open(host: [u8], login_url: [u8], mut out: [u8]) -> i32 {
     let .Some(h) = text(host) else { return NONE }
     let .Some(u) = text(login_url) else { return NONE }
-    put(login_page.open_url(h, given(move u)), mut out)
+    let page = given(move u)
+    let r = login_page.open_url(h, page)
+    wipe(move page)
+    put(move r, mut out)
 }
 
 /// login_page.of_proposal.
 @export("vb_login_page_of_proposal")
 pub fn vb_login_page_of_proposal(login_url: [u8], host: [u8], site: [u8], page_site: [u8], mut out: [u8]) -> i32 {
-    let .Some(u) = text(login_url) else { return NONE }
     let .Some(h) = text(host) else { return NONE }
     let .Some(s) = text(site) else { return NONE }
     let .Some(p) = text(page_site) else { return NONE }
-    put(login_page.of_proposal(given(move u), h, given(move s), given(move p)), mut out)
+    let .Some(u) = text(login_url) else { return NONE }
+    let page = given(move u)
+    let r = login_page.of_proposal(page, h, given(move s), given(move p))
+    wipe(move page)
+    put(move r, mut out)
+}
+
+/// An address may hold credentials or a token: its copy here is zeroed.
+/// (The caller wipes its own, and `out`.)
+fn wipe(move address: Option<str>) {
+    if address is .Some(a) {
+        let own = move a
+        std.text.zeroize(mut own)
+    }
 }
 
 fn text(b: [u8]) -> Option<str> {
@@ -42,8 +59,8 @@ fn given(move s: str) -> Option<str> {
 }
 
 /// A result into the caller's buffer, behind its tag byte.
-fn put(r: Option<str>, mut out: [u8]) -> i32 {
-    let .Some(s) = r else {
+fn put(move r: Option<str>, mut out: [u8]) -> i32 {
+    let .Some(s) = move r else {
         if out.len() < 1 { return TOO_SMALL }
         out[0] = 0
         return 1
@@ -53,5 +70,6 @@ fn put(r: Option<str>, mut out: [u8]) -> i32 {
     if n > out.len() || n > 2147483647 { return TOO_SMALL }
     out[0] = 1
     let _ = std.slice.copy_bytes(mut out[1..], s)
+    std.text.zeroize(mut s)
     n.to_i32()
 }

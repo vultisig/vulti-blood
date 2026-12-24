@@ -100,6 +100,150 @@ const PORTS: &[&str] = &[
     ":0443", ":00443", ":000443", ":", "::", ":80:80", ":80a", ":+80", ":-1", ": 80", ":\u{663}",
 ];
 
+/// The addresses of login_page.rs's own tests of what HARDENING.md lists.
+const HARDENED: &[&str] = &[
+    "http://127.1/x",
+    "http://127.0.0.1/x",
+    "http://2130706433/x",
+    "http://0x7F.1/x",
+    "http://0177.0.0.01/x",
+    "http://10.0.258/x",
+    "http://10.0.1.2/x",
+    "http://1.2.3.4./x",
+    "http://1.2.3.4/x",
+    "http://256.1.1.1/x",
+    "http://1.2.3.4.5/x",
+    "http://1.2.3.256/x",
+    "http://4294967296/x",
+    "http://99999999999999999999/x",
+    "http://08.1/x",
+    "http://a.com.1/x",
+    "http://a.0x1/x",
+    "https://[::1]/",
+    "https://10.1/",
+    "http://1.2.3.com/x",
+    "http://0x7f.a/x",
+    "http://1.2.0xg/x",
+    "https://1::2:80/x",
+    "https://[1::2]:80/x",
+    "https://2001:DB8::1:8443/x",
+    "https://[2001:db8::1]:8443/x",
+    "https://1::2/x",
+    "https://[1::2]/x",
+    "https://::1/x",
+    "https://[::1]/x",
+    "https://[1.2.3.4]/x",
+    "https://1.2.3.4/x",
+    "https://[1.2.3.4]:8443/x",
+    "https://1.2.3.4:8443/x",
+    "https://[/x",
+    "https://[]/x",
+    "https://[a.com]/x",
+    "https://1::2::3/x",
+    "https://user:pass@a.example/x",
+    "https://a.example/x",
+    "https://user:p%40ss@a.example/x",
+    "https://user:p@ss@a.example/x",
+    "https://user%3Apass@a.example:81/x",
+    "https://a.example:81/x",
+    "https://good.example@evil.example/x",
+    "https://evil.example/x",
+    "https://good.example:443@evil.example/x",
+    "https://@a.example/x",
+    "https://jo:pw@[::1]/x",
+    "https://good.example%40evil.example/x",
+    "https://good.example\\@evil.example/x",
+    "https://good.example/\\@evil.example/x",
+    "https:\\\\evil.example/x",
+    "https://good.example\u{ff20}evil.example/x",
+    "https://good.example\u{2044}@evil.example/x",
+    "https://good.example%2Fx@/x",
+    "https://jo:pw@/x",
+    "https://a.com/",
+    "https://accounts.google.com/v3/signin/identifier",
+    "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+    "https://login.microsoftonline.com/72f988bf-86f1-41af-91ab-2d7cd011db47/oauth2/v2.0/authorize",
+    "https://contoso.b2clogin.com/contoso.onmicrosoft.com/b2c_1a_signup_signin/oauth2/v2.0/authorize",
+    "https://www.amazon.com/ap/signin",
+    "https://signin.aws.amazon.com/console",
+    "https://d-9067a1b2c3.awsapps.com/start/",
+    "https://acme.okta.com/app/acme_portal_1/exk1fcia6d6EMsf331d8/sso/saml",
+    "https://appleid.apple.com/sign-in",
+    "https://github.com/login",
+    "https://www.facebook.com/login/device-based/regular/login/",
+    "https://id.atlassian.com/login",
+    "https://sso.example.org/realms/main/protocol/openid-connect/auth",
+    "https://sso.example.org/adfs/ls/",
+    "https://sso.example.org/cas/login",
+    "https://sso.example.org/idp/profile/SAML2/Redirect/SSO",
+    "https://forum.example.org/index.php?action=login2",
+    "https://forum.example.org/ucp.php?mode=login",
+    "https://forum.example.org/member.php?do=login",
+    "https://site.example.org/index.php?option=com_users&view=login",
+    "https://shop.example.org/index.php?controller=authentication",
+    "https://shop.example.org/index.php?route=account/login",
+    "https://crm.example.org/index.php?module=Users&action=Login",
+    "https://app.example.org/index.php?p=user/login&type=b2b",
+    "https://app.example.org/?page=UserLogin&step=1&tab=2fa",
+    "https://app.example.org/?page=1024&section=personalbanking",
+    "https://app.example.org/?view=forgotpassword&a=sign-in",
+    "https://app.example.org/?login",
+    "https://medium.com/@someone/a-post-from-2024-12-24",
+];
+
+/// Paths and queries with a token, or with what looks like one.
+const TOKENS: &[&str] = &[
+    "/x;jsessionid=1A2B?a=b",
+    "/x?a=b",
+    "/a;v=1/b;jsessionid=1A2B.node1/",
+    "/a/b/",
+    "/x%3Bjsessionid=1A2B",
+    "/x",
+    "/x%3bjsessionid=1A2B/y",
+    "/x/y",
+    "/;jsessionid=1A2B",
+    "/",
+    "/app/(S(4kq2j5vqszqytt45ivxsrn45))/login.aspx",
+    "/app/login.aspx",
+    "/(X(1)S(4kq2j5vqszqytt45ivxsrn45)F(ab12))/login.aspx",
+    "/login.aspx",
+    "/reset/9f8e7d6c5b4a39281706f5e4d3c2b1a0",
+    "/reset/",
+    "/reset/9f8e7d6c5b4a39281706f5e4d3c2b1a0/new?a=b",
+    "/reset/?a=b",
+    "/magic/eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.dozjgNryP4J3jVmNHl0w5N",
+    "/magic/",
+    "/l/Zm9v-YmFyMTIz_NDU2Nzg5-MGFiY2Rl",
+    "/l/",
+    "/l/1234567890123456789012",
+    "/l/a1b2c3d4%2Bg5h6i7j8%2Fk9l0m1",
+    "/i?flow=9f8e7d6c5b4a39281706f5e4d3c2b1a0",
+    "/i",
+    "/i?p=X7K2M9QA&action=login",
+    "/i?action=login",
+    "/i?a=dGhpcyBpcyBh&m=123456",
+    "/i?flow=550e8400-e29b-41d4-a716-446655440000",
+    "/i?step=XK4F-9QRT-M2PL",
+    "/i?type=qwjzkxvbnmrt&view=",
+    "/%", "/%%", "/%3", "/%3b", "/%3B%3b;", ";a", "/;/;/", "/(S(a))", "/(S())", "/(S(a)", "/((a))", "/(1(a))",
+    "/(S(a));x/y", "/(S(a))b/y", "/a1b2c3d4e5f6g7h8i9j0k", "/a1b2c3d4e5f6g7h8i9j0k1", "/a1b2c3d4e5f6g7h8i9j0k1/",
+    "/72f988bf-86f1-41af-91ab-2d7cd011db47/x", "/72f988bf-86f1-41af-91ab-2d7cd011db4g/x",
+    "/72f988bf-86f1-41af-91ab-2d7cd011db477/x", "/72F988BF086F1041AF091AB02D7CD011DB47/x",
+    "/a%20b%20c%20d%20e%20f%20g%20h1", "/%a1%b2%c3%d4%e5%f6%a7%b8", "/aaaaaaaaaaaaaaaaaaaaa%4", "/1a2b3c4d5e6f7a8b9c0d%%1",
+    // Exactly half of 22, a letter less, and a mixed run with an odd case
+    // around it.
+    "/abcdefghij-a1b2c3d4e5f", "/abcdefghijk-a1b2c3d4e5", "/AbCd-EfGh-IjKl-MnOp-q1r", "/AbCd-EfGh-IjKl-MnOp-qr1",
+    "/(S()", "/(S(", "/(S)",
+    "/how-to-sign-in-with-a-passkey-in-2024", "/AbCdEfGhIjKlMnOpQrStUv", "/ABCDEFGHIJKLMNOPQRSTUVWX",
+];
+
+/// Values of a page key at the edges of `page_name`.
+const PAGE_NAMES: &[&str] = &[
+    "login", "abcdefghij", "abcdefghijk", "loginabcdefghijklmno", "loginabcdefghijklmnop", "LOGINABCDEFG", "a_b.c/d",
+    "a_b.c/d-e", "a__b--c..d", "_", "____", "1234", "12345", "a1234", "a12345", "b2b", "1a2b", "1a2bc", "2fa_2fa",
+    "ABCDe", "ABCDEf", "ABCDEF", "x9", "a%20b", "personalbanking", "forgotpassword", "AnmeldungKunde",
+];
+
 /// `n` bytes of labels of 63 characters at most.
 fn long_host(n: usize) -> String {
     (0..n).map(|i| if i % 64 == 63 { '.' } else { 'a' }).collect()
@@ -196,6 +340,64 @@ pub fn cases() -> Vec<Case> {
     ] {
         v.push(proposal(u, h));
     }
+    // What HARDENING.md lists.
+    for a in HARDENED {
+        v.push(normalize(a, "a.com"));
+        v.push(open("a.com", a));
+    }
+    for t in TOKENS {
+        let url = format!("https://example.com{t}");
+        v.push(normalize(&url, "example.com"));
+        v.push(open("example.com", &url));
+        v.push(proposal(&url, "example.com"));
+    }
+    for n in PAGE_NAMES {
+        v.push(normalize(format!("https://example.com/i?page={n}&login"), ""));
+        v.push(open("a.com", format!("https://example.com/i?page={n}&login")));
+    }
+    for (u, h) in [
+        ("https://Login.Bank.CO.UK./in", "bank.co.uk"),
+        ("https://bank.com/in", "WWW.Bank.com."),
+        ("https://XN--MNCHEN-3YA.de/in", "xn--mnchen-3ya.de"),
+        ("https://10.0.0.1/in", "10.0.0.1"),
+        ("https://[0:0::1]/in", "::1"),
+        ("https://evil.co.uk/in", "bank.co.uk"),
+        ("https://evil.github.io/in", "bank.github.io"),
+        ("https://bank.com.evil.com/in", "bank.com"),
+        ("https://bank.com@evil.com/in", "bank.com"),
+        ("https://xn--bnk-7cd.com/in", "bank.com"),
+        ("https://b\u{430}nk.com/in", "bank.com"),
+        ("https://bank.com/in", "b\u{430}nk.com"),
+        ("https://mnchen-3ya.de/in", "xn--mnchen-3ya.de"),
+        ("https://192.168.1.10/in", "10.0.1.10"),
+        ("https://1.10/in", "10.0.1.10"),
+        ("https://10.0.0.01/in", "5.5.0.01"),
+        ("https://10.0.0.1/in", "0.1"),
+        ("https://[::ffff:10.0.0.1]/in", "10.0.0.1"),
+        ("https://bank.com/in", ""),
+    ] {
+        v.push(proposal(u, h));
+    }
+    for (u, s) in [("https://[::1]/", "::1"), ("https://10.1/", "10.0.0.1"), ("https://10.0.0.1/", "10.1")] {
+        v.push(normalize(u, s));
+    }
+    for h in ["::1", "fe80::1:80", "[::1]:8443", "[", "a..com", "a.com:b", ".com:0", "256.1.1.1", "127.1"] {
+        v.push(open(h, ""));
+        v.push(open(h, "mailto:jo@example.com"));
+    }
+    // A control character, or a space that is not one, inside an address.
+    for c in (0..=0x20u8).chain([0x7f]).map(char::from).chain(['\u{85}', '\u{a0}', '\u{202e}', '\u{ff20}']) {
+        v.push(normalize(format!("ht{c}tps://evil.example/x"), ""));
+        v.push(normalize(format!("https://jo:p{c}w@evil.example/x"), ""));
+        v.push(open("a.com", format!("https://good.example{c}.evil.example/x")));
+    }
+    // Around the longest address, with and without its scheme.
+    for n in 2036..=2060 {
+        let bare = format!("example.com/{}", "a".repeat(n - 12));
+        v.push(normalize(&bare, ""));
+        v.push(open("a.com", &bare));
+        v.push(open("a.com", format!("https://{bare}")));
+    }
     // Not UTF-8, in each input.
     for bad in [&b"\xff"[..], b"https://example.com/\xc3", b"\xed\xa0\x80", b"\xc0\xaf", b"\xf4\x90\x80\x80"] {
         v.push(normalize(bad, "example.com"));
@@ -275,6 +477,14 @@ fn host(r: &mut Rng) -> String {
     if r.chance(1, 12) { format!("{h}.") } else { h }
 }
 
+/// What a random token looks like, 8 to 44 characters.
+fn token(r: &mut Rng) -> String {
+    let set: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_";
+    let set = &set[..*r.pick(&[10usize, 16, 36, 62, 64])];
+    let n = r.range(8, 45) as usize;
+    (0..n).map(|_| *r.pick(set) as char).collect()
+}
+
 fn query(r: &mut Rng) -> String {
     let n = r.below(6);
     let parts: Vec<String> = (0..n)
@@ -287,6 +497,12 @@ fn query(r: &mut Rng) -> String {
             let key = if r.chance(1, 4) { case_mix(r, key) } else { key.to_string() };
             if r.chance(1, 3) {
                 return key;
+            }
+            if r.chance(1, 4) {
+                return format!("{key}={}", r.pick(PAGE_NAMES));
+            }
+            if r.chance(1, 4) {
+                return format!("{key}={}", token(r));
             }
             let len = *r.pick(&[0usize, 1, 5, 8, 31, 32, 33, 60]);
             let set: &[u8] = if r.chance(3, 4) { b"abcXYZ019_./-" } else { b"abc%=@+:?~*!" };
@@ -307,7 +523,10 @@ fn address(r: &mut Rng, host: &str) -> String {
     };
     let user = if r.chance(1, 6) { *r.pick(&["jo@", "jo:s3cret@", "@", "a@b@", ":@", "x%40y:1@", "[@"]) } else { "" };
     let port = if r.chance(1, 4) { *r.pick(PORTS) } else { "" };
-    let path = match r.below(10) {
+    let path = match r.below(14) {
+        10 | 11 => format!("{}/login", r.pick(TOKENS).split('?').next().unwrap()),
+        12 => format!("/l/{}{}", token(r), r.pick(&["", "/x", ";a=1", "%3Bx/y"])),
+        13 => format!("/{}%{}/{}", token(r), r.ascii(3), token(r)),
         0 | 1 => "".to_string(),
         2 => "/".to_string(),
         3 => format!("/{}", r.ascii(6)),
