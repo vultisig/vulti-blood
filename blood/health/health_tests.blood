@@ -1,0 +1,155 @@
+// The tests of health.rs, in its order.
+namespace health
+
+fn weak(pw: str) -> bool needs { Libm } { is_weak(pw, Lists.new()) }
+
+test "passwords outside ascii are scored, not crashed on" {
+    let lists = Lists.new()
+    let some: Vec<str> = [
+        "Ölkanne", "meinÖlkännchen1", "Пароль123", "ÉCOLE", "Ωmega-Ωmega", "İstanbul1", "ǅungla", "ßtraße",
+        "密码密码密码", "🔑🔑🔑🔑", "e\u{301}cole\u{301}",
+    ]
+    provide { Libm } {
+        for pw in some {
+            assert std.f64.is_finite(estimate_bits(pw, lists))
+            let _ = is_weak(pw, lists)
+            let _ = weak_line(pw, lists)
+        }
+    }
+    let a: Vec<u32> = [0xd6, 'l', 'k']
+    let b: Vec<u32> = [0xd6, 'L', 'k']
+    let c: Vec<u32> = [0xf6, 'l', 'k']
+    assert capitalised(a)
+    assert !capitalised(b)
+    assert !capitalised(c)
+}
+
+test "a very long password is scored quickly" {
+    let pw = std.text.repeat("qwertyuiop-Zx9", 1429)
+    let start = std.perf.now_ns()
+    provide { Libm } { assert estimate_bits(pw[..20000], Lists.new()) > 100.0 }
+    assert std.perf.now_ns() - start < 5000000000
+}
+
+fn login(id: str, password: str, updated_at: u64) -> vault.Entry {
+    vault.Entry {
+        id: id.clone(), password: password.clone(), created_at: updated_at, updated_at, deleted: false, retired_at: 0,
+        file: false, totp: false, second_factor: false, replaced_at: .None,
+    }
+}
+
+const NOW: u64 = 1800000000
+const DAY: u64 = 86400
+
+test "generated passwords measure as the generator says" {
+    provide { Libm } {
+        let t = guess_times("BridgeOrbitTiger482!", Lists.new())
+        assert genpass.human_duration(t.proper_secs) == "11 years"
+        assert genpass.human_duration(t.careless_secs) == "34 seconds"
+        assert !weak("BridgeOrbitTiger482!")
+        // The generator's own options: two words need the digits and the
+        // special character, three pass bare.
+        assert !weak("BridgeOrbitTiger")
+        assert !weak("BridgeOrbit482!")
+        assert weak("BridgeOrbit482")
+        assert weak("BridgeOrbit!")
+        assert weak("BridgeOrbit")
+    }
+}
+
+test "the least that passes" {
+    provide { Libm } {
+        assert !weak("BridgeOrbit4!")
+        let some: Vec<str> = ["bridgeorbit4!", "BridgeOrbit4", "BridgeOrbit!", "Bridge4!"]
+        for pw in some { assert weak(pw) }
+    }
+}
+
+test "weak passwords" {
+    let some: Vec<str> = [
+        "123456", "password", "Password1", "P@ssw0rd!", "qwerty123", "Summer2024!", "letmein", "iloveyou",
+        "aaaaaaaaaaaa", "abcdefgh", "monkey99", "Liverpool1892", "zxcvbnm,./", "hello", "Jennifer1987", "1q2w3e4r",
+        "abc", "",
+    ]
+    provide { Libm } { for pw in some { assert weak(pw) } }
+}
+
+test "strong passwords" {
+    let some: Vec<str> = [
+        "x7#Kp9!vQ2$$m", "correct horse battery staple", "Tr0ub4dor&3xQ", "hT8@qL2!zR5w", "9fK2mX7pQ4vB8nL3",
+    ]
+    provide { Libm } {
+        for pw in some { assert !weak(pw) }
+        assert weak_line("password", Lists.new()).contains("under a second")
+    }
+}
+
+test "breach matching" {
+    // SHA-1("password") = 5BAA61E4C9B93F3F0682250B6CF8331B7EE68FD8.
+    assert breach_prefix("password") == "5BAA6"
+    let reply = "0018A45C4D1DEF81644B54AB7F969B88D65:1\r\n1E4C9B93F3F0682250B6CF8331B7EE68FD8:9659365\r\n1E4C9B93F3F0682250B6CF8331B7EE68FD9:0\r\n"
+    assert breach_count("password", reply) == 9659365
+    assert breach_count("password", std.text.ascii_lower_str(reply)) == 9659365
+    assert breach_count("password", "1E4C9B93F3F0682250B6CF8331B7EE68FD9:0") == 0
+    assert breach_count("password", "") == 0
+    assert breach_count("password", "garbage\nlines:x\n") == 0
+}
+
+test "the report" {
+    let none: std.BTreeMap<str, str> = std.BTreeMap.new()
+    let with_code = login("c", "x7#Kp9!vQ2$$m", NOW)
+    with_code.totp = true
+    let gone = login("g", "password", NOW)
+    gone.deleted = true
+    let entries: Vec<vault.Entry> = [
+        login("a", "hT8@qL2!zR5w", NOW),
+        login("b", "hT8@qL2!zR5w", NOW - 400 * DAY),
+        with_code,
+        login("w", "password", NOW - 10 * DAY),
+        gone,
+        login("n", "", NOW),
+        login("f", "", NOW),
+    ]
+    provide { Libm } {
+        let r = analyze(entries, NOW, none)
+        // The deleted one, the note and the file are not logins.
+        assert r.checked == 4
+        // c has nothing wrong.
+        assert r.logins.map { l => l.id.clone() } == ["a", "b", "w"]
+        assert r.reused == 2 && r.weak == 1 && r.no_totp == 3 && r.old == 1 && r.breached == 0
+        assert r.at_risk == 3
+        assert r.logins[1].reused == 2
+        assert r.logins[1].old && r.logins[1].no_totp && r.logins[1].weak.is_none()
+        assert r.logins[2].weak.is_some()
+        // A notes edit today does not make an old password new: the history
+        // says when the password last changed.
+        let edited = login("h", "Tr0ub4dor&3-horse-staple", NOW)
+        edited.replaced_at = .Some(NOW - 2 * OLD_AFTER_SECS)
+        let one: Vec<vault.Entry> = [edited]
+        assert analyze(one, NOW, none).logins[0].old
+        // A year to the day is not old yet.
+        let year: Vec<vault.Entry> = [login("y", "x7#Kp9!vQ2$$m", NOW - 365 * DAY)]
+        assert !analyze(year, NOW, none).logins.any { l => l.old }
+
+        // The breach check: the replies come in by prefix; nothing missing is breached.
+        let want: Vec<str> = [breach_prefix("hT8@qL2!zR5w"), breach_prefix("x7#Kp9!vQ2$$m"), breach_prefix("password")]
+        want.sort()
+        // One per distinct password, the deleted one's not again.
+        assert breach_prefixes(entries) == want
+        let ranges: std.BTreeMap<str, str> = std.BTreeMap.new()
+        ranges.insert("5BAA6", "1E4C9B93F3F0682250B6CF8331B7EE68FD8:42\r\n")
+        let r = analyze(entries, NOW, ranges)
+        assert r.breached == 1
+        assert r.logins.any { l => l.id == "w" && l.breaches == 42 }
+    }
+}
+
+test "change password urls" {
+    assert change_password_url("bank.com") == .Some("https://bank.com/")
+    assert change_password_url("Login.Bank.co.uk.") == .Some("https://login.bank.co.uk/")
+    assert change_password_url("192.168.1.10:8443") == .Some("https://192.168.1.10:8443/")
+    assert change_password_url("").is_none()
+    assert change_password_url("My bank").is_none()
+    assert change_password_url("evil.com/path?x").is_none()
+    assert change_password_url("user@evil.com").is_none()
+}

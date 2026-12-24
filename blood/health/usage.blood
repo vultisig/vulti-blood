@@ -1,0 +1,128 @@
+// From vulti-core's usage.rs, only what health.rs reads: a device's record,
+// parsed, and the summary of all of them.
+namespace health.usage
+
+/// A use within this many days counts as recent (health's order).
+pub const RECENT_DAYS: u32 = 90
+/// Unused: no use or edit for this long, once the history is this old.
+pub const UNUSED_AFTER_SECS: u64 = 180 * 86400
+
+@derive(Copy) pub struct Cell { day: u32, count: u32 }
+
+/// One entry in a record: its last use counted (Unix seconds) and its days.
+/// Not sorted by day, as usage.rs has them: a sum does not need it.
+pub struct Use { id: str, last: u64, days: Vec<Cell> }
+
+/// One device's record.
+pub struct Record {
+    /// The day this device started counting.
+    since: u32
+    /// Each id once.
+    uses: Vec<Use>
+}
+
+fn day(t: u64) -> u32 {
+    (t / 86400).to_u32()
+}
+
+/// A record's notes; `.None` for anything else.
+pub fn Record.parse(notes: str) -> Option<Record> {
+    let options = std.json.ParseOptions { max_depth: 127, surrogates: .Reject }
+    let doc = try { std.json.Doc.parse_with(notes, options)? } catch { std.json.Bad { .. } => return .None }
+    let v = doc.root()
+    if !numbers_fit(v) { return .None }
+    if v.get("v")?.as_u64()? != 1 { return .None }
+    let since = v.get("since")?.as_u64()?.to_u32()
+    let u = v.get("u")?
+    if !u.is_object() { return .None }
+    let uses: Vec<Use> = Vec.with_capacity(u.len())
+    // Where each id is in `uses`: an id written twice counts as last written.
+    let at: std.BTreeMap<str, u64> = std.BTreeMap.new()
+    // One that is wrong does not matter when a later one replaces it.
+    let bad: Vec<bool> = Vec.with_capacity(u.len())
+    let it = u.fields()
+    while it.next(u) is .Some(f) {
+        let id = f.key_str()
+        let one = days_of(f.value)
+        let wrong = one.is_none()
+        let (last, days) = one.unwrap_or((0, []))
+        let new = Use { id: id.clone(), last, days }
+        if at.get_cloned(id) is .Some(i) {
+            uses[i] = new
+            bad[i] = wrong
+        } else {
+            at.insert(id, uses.len())
+            uses.push(new)
+            bad.push(wrong)
+        }
+    }
+    if bad.contains(true) { return .None }
+    .Some(Record { since, uses })
+}
+
+fn days_of(a: std.json.DocNode) -> Option<(u64, Vec<Cell>)> {
+    if !a.is_array() { return .None }
+    let it = a.elems()
+    let last = it.next(a)?.as_u64()?
+    let days: Vec<Cell> = Vec.with_capacity(a.len() / 2)
+    while it.next(a) is .Some(d) {
+        let .Some(c) = it.next(a) else { break }
+        let day = d.as_u64()?.to_u32()
+        let count = c.as_u64()?.to_u32()
+        if count > 0 { days.push(Cell { day, count }) }
+    }
+    .Some((last, days))
+}
+
+/// serde_json refuses a document with a number past f64's range anywhere.
+fn numbers_fit(n: std.json.DocNode) -> bool {
+    if n.is_number() { return n.as_u64().is_some() || n.as_f64().is_some() }
+    if n.is_array() {
+        let it = n.elems()
+        while it.next(n) is .Some(e) { if !numbers_fit(e) { return false } }
+    } else if n.is_object() {
+        let it = n.fields()
+        while it.next(n) is .Some(f) { if !numbers_fit(f.value) { return false } }
+    }
+    true
+}
+
+/// What health needs: each entry's recent uses and last use, and since when
+/// the vault has counted (its oldest record).
+pub struct Summary {
+    recent: std.BTreeMap<str, u32>
+    last_used: std.BTreeMap<str, u64>
+    /// Unix seconds of the oldest record's first day; `.None` with no record.
+    since: Option<u64>
+}
+
+pub fn Summary.new() -> Summary {
+    Summary { recent: std.BTreeMap.new(), last_used: std.BTreeMap.new(), since: .None }
+}
+
+/// Every device's record (which device does not matter here), at `now`.
+pub fn summary(records: [Record], now: u64) -> Summary {
+    let today = day(now)
+    let s = Summary.new()
+    for r in records {
+        let start = r.since.to_u64() * 86400
+        s.since = match s.since {
+            .Some(x) => .Some(std.num.min(x, start)),
+            .None => .Some(start),
+        }
+        for u in r.uses {
+            let last = std.num.max(s.last_used.get_cloned(u.id) ?? 0, u.last)
+            s.last_used.insert(u.id.clone(), last)
+            // As entry_usage counts them: saturating, a far day being the future.
+            let n: u32 = 0
+            for c in u.days {
+                if std.u32.saturating_add(c.day, RECENT_DAYS) >= today && c.day <= std.u32.saturating_add(today, 1) {
+                    n = std.u32.saturating_add(n, c.count)
+                }
+            }
+            let sum = std.u32.saturating_add(s.recent.get_cloned(u.id) ?? 0, n)
+            s.recent.insert(u.id.clone(), sum)
+        }
+    }
+    s
+}

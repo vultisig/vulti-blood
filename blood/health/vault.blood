@@ -1,0 +1,133 @@
+// From vulti-core's vault.rs: `Entry` as health.rs reads it, from the JSON
+// Vulti stores it in. The other fields, and those of the types an entry
+// holds (blob.rs, totp.rs, passkey.rs, item.rs), are checked as serde checks
+// them and dropped.
+namespace health.vault
+
+pub struct Entry {
+    /// Random unique id, stable across edits.
+    id: str
+    password: str
+    /// Unix seconds when the entry was first created.
+    created_at: u64
+    /// Unix seconds; last writer wins on merge.
+    updated_at: u64
+    /// A deletion marker.
+    deleted: bool
+    /// Put away by the user, at these Unix seconds; 0 when not.
+    retired_at: u64
+    /// Whether the entry has each of these; what is in them is not read here.
+    file: bool
+    totp: bool
+    second_factor: bool
+    /// `password_history.first()`'s `replaced_at`: when the password itself
+    /// last changed.
+    replaced_at: Option<u64>
+}
+
+/// Not deleted and not retired: in the list, Get, fill and health.
+pub fn Entry.is_live(e: Entry) -> bool {
+    !e.deleted && e.retired_at == 0
+}
+
+fn need(move name: str, move kind: health.shape.Kind) -> health.shape.Field {
+    health.shape.Field { name, kind, need: .Required }
+}
+
+fn may(move name: str, move kind: health.shape.Kind) -> health.shape.Field {
+    health.shape.Field { name, kind, need: .Default }
+}
+
+fn option(move name: str, move kind: health.shape.Kind) -> health.shape.Field {
+    health.shape.Field { name, kind, need: .Nullable }
+}
+
+/// The fields of vault.rs's `Entry`, in its order.
+pub fn entry_fields() -> Vec<health.shape.Field> {
+    let file: Vec<health.shape.Field> = [
+        need("label", .Text), need("name", .Text), need("mime", .Text), need("size", .U64),
+        need("blob", .Text), need("key", .Text), may("folder", .Text),
+    ]
+    let totp: Vec<health.shape.Field> = [
+        need("secret", .Text), need("issuer", .Text), need("account", .Text), need("digits", .U8),
+        need("period", .U32), may("algorithm", .Algorithm), may("piece", .U8), may("alone", .Flag),
+        may("fixed", .Flag),
+    ]
+    let passkey: Vec<health.shape.Field> = [
+        need("rp_id", .Text), need("credential_id", .Hex), need("user_handle", .Hex),
+        need("user_name", .Text), may("user_display_name", .Text), need("private_key", .Hex),
+        may("created_at", .U64),
+    ]
+    let past: Vec<health.shape.Field> = [need("password", .Text), need("replaced_at", .U64)]
+    let item: Vec<health.shape.Field> = [
+        need("kind", .Text), may("title", .Text), may("fields", .Table { of: .Text }), may("folder", .Text),
+    ]
+    let second: Vec<health.shape.Field> = [need("method", .Text), may("detail", .Text)]
+    [
+        need("id", .Text), need("host", .Text), need("username", .Text), need("password", .Text),
+        need("notes", .Text), need("quick", .Flag), may("created_at", .U64), need("updated_at", .U64),
+        may("deleted", .Flag), option("file", .Struct { fields: file }), option("totp", .Struct { fields: totp }),
+        option("passkey", .Struct { fields: passkey }), option("edit_of", .Text),
+        may("password_history", .List { of: .Struct { fields: past } }), option("item", .Struct { fields: item }),
+        option("login_url", .Text), may("retired_at", .U64), option("second_factor", .Struct { fields: second }),
+        may("keeps_password", .Flag), may("changes", .List { of: .Text }), may("note_line", .Text),
+        may("label", .Text), may("alt_hosts", .List { of: .Text }), may("agent_change", .Flag),
+        may("stamps", .Table { of: .U64 }),
+    ]
+}
+
+/// `serde_json::from_str::<Entry>`. `fields` is `entry_fields()`; `doc` is
+/// working space.
+pub fn Entry.parse(json: [u8], fields: [health.shape.Field], mut doc: std.json.Doc) -> Option<Entry> {
+    // serde_json skips an unknown member's value whatever its depth, and
+    // without looking at its surrogates.
+    let depth: u64 = 1 << 40
+    let unpaired = false
+    try {
+        doc.parse_bytes_into_with(json, std.json.ParseOptions { max_depth: depth, surrogates: .Reject })?
+    } catch { std.json.Bad { .. } => { unpaired = true } }
+    if unpaired {
+        try {
+            doc.parse_bytes_into_with(json, std.json.ParseOptions { max_depth: depth, surrogates: .Replace })?
+        } catch { std.json.Bad { .. } => return .None }
+    }
+    let n = doc.root()
+    if !health.shape.accepts_struct(fields, n, unpaired) { return .None }
+    // Accepted: each of these is there, of its type, or left out.
+    .Some(Entry {
+        id: str_of(fields, n, "id"),
+        password: str_of(fields, n, "password"),
+        created_at: u64_of(fields, n, "created_at"),
+        updated_at: u64_of(fields, n, "updated_at"),
+        deleted: flag_of(fields, n, "deleted"),
+        retired_at: u64_of(fields, n, "retired_at"),
+        file: has(fields, n, "file"),
+        totp: has(fields, n, "totp"),
+        second_factor: has(fields, n, "second_factor"),
+        replaced_at: first_replaced_at(fields, n),
+    })
+}
+
+fn has(fields: [health.shape.Field], n: std.json.DocNode, name: str) -> bool {
+    health.shape.pick(fields, n, name).is_some()
+}
+
+fn str_of(fields: [health.shape.Field], n: std.json.DocNode, name: str) -> str {
+    let .Some(v) = health.shape.pick(fields, n, name) else { return "" }
+    v.as_str() ?? ""
+}
+
+fn u64_of(fields: [health.shape.Field], n: std.json.DocNode, name: str) -> u64 {
+    let .Some(v) = health.shape.pick(fields, n, name) else { return 0 }
+    v.as_u64() ?? 0
+}
+
+fn flag_of(fields: [health.shape.Field], n: std.json.DocNode, name: str) -> bool {
+    let .Some(v) = health.shape.pick(fields, n, name) else { return false }
+    v.as_bool() ?? false
+}
+
+fn first_replaced_at(fields: [health.shape.Field], n: std.json.DocNode) -> Option<u64> {
+    let p = health.shape.pick(fields, n, "password_history")?.at(0)?
+    if p.is_array() { p.at(1)?.as_u64() } else { p.get("replaced_at")?.as_u64() }
+}

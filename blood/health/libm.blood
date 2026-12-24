@@ -1,0 +1,11 @@
+// The C library's functions that Rust's `f64::log2`, `f64::log10` and
+// `2f64.powf(x)` call. Blood's own (`std.f64.log2`, ...) differ from them in
+// the last place for some arguments. `exp2`, not `pow`: a release build of
+// the Rust turns `2f64.powf(x)` into it, and the two differ as well.
+namespace health
+
+pub shareable extern service Libm {
+    fn log2(x: f64) -> f64 = "log2"
+    fn log10(x: f64) -> f64 = "log10"
+    fn exp2(x: f64) -> f64 = "exp2"
+}

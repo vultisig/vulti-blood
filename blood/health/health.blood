@@ -1,0 +1,594 @@
+// Password health: which logins of an unlocked vault deserve a new
+// password, and why. Computed from the unlocked entries each time it is
+// shown; nothing here is stored or synced.
+//
+// A port of vulti-core's health.rs (see ../../PORTING.md for the pin), kept
+// in its order and its words so the two can be read side by side.
+//
+// A login is flagged when its password is
+//
+// * reused: the same password is on another login;
+// * weak: guessing it, if the site's password list leaks, takes under
+//   `WEAK_BELOW_SECS` (seven hours) where the site stored it properly
+//   (`genpass.PROPER_GUESSES_PER_SEC`, the generator's own measure);
+// * old: the entry has not changed for `OLD_AFTER_SECS` (a year);
+// * breached (optional): Have I Been Pwned's list of leaked passwords has
+//   it. Only the first five hex characters of its SHA-1 are sent
+//   (`breach_prefix`); the reply, every suffix under that prefix, is
+//   matched here (`breach_count`);
+//
+// and the login has no one-time code when it carries no TOTP.
+//
+// Strength of a password Vulti did not make is estimated by the cheapest
+// way to build it from pieces an attacker tries first: words from the
+// BIP-39 list and a short list of the most common passwords (capitalised
+// or with digits for letters), years, runs (`aaaa`), sequences (`1234`,
+// `abcd`) and keyboard rows, and single characters for the rest. A password
+// in the generator's shape is measured exactly as the generator measures it.
+namespace health
+
+/// A password is weak when guessing it takes less than this (seconds) where
+/// the site stored it properly. Set by the least that should pass: two
+/// capitalised words, a digit and a special character (`BridgeOrbit4!`, by
+/// the estimate below about 7.7 hours). Without the capitals, the digit or
+/// the special character it is weak. This is a low bar: a password just over
+/// it falls within a day of a leak.
+pub const WEAK_BELOW_SECS: f64 = 7.0 * 3600.0
+
+/// An entry is old when it has not changed for this long (seconds): a year.
+/// Changing passwords on a schedule is no longer advised (NIST SP 800-63B),
+/// so this is a gentle nudge, not an alarm: a year is long enough that a
+/// leak from back then may have surfaced since, and short enough that the
+/// list stays short for a vault that is looked after.
+pub const OLD_AFTER_SECS: u64 = 365 * 86400
+
+/// The word lists, looked up by word. The Rust builds each once per process
+/// behind a `OnceLock`; Blood has no global that is filled at run time, so
+/// whoever scores passwords makes them once and passes them down.
+pub struct Lists { bip39: Set<str>, common: Set<str> }
+
+pub fn Lists.new() -> Lists {
+    let common: Set<str> = Set.with_capacity(COMMON.len())
+    for w in COMMON { let _ = common.insert_str_view(w) }
+    Lists { bip39: genpass.word_list(), common }
+}
+
+/// How long guessing a password takes (on average) if a site's password
+/// list leaks: stored carelessly and stored properly, as the generator says.
+fn guess_times(password: str, lists: Lists) -> genpass.CrackTimes needs { Libm } {
+    if vulti_style(password, lists) is .Some(style) { return genpass.crack_times(style) }
+    let half = Libm.exp2(estimate_bits(password, lists)) / 2.0
+    genpass.CrackTimes {
+        careless_secs: half / genpass.CARELESS_GUESSES_PER_SEC,
+        proper_secs: half / genpass.PROPER_GUESSES_PER_SEC,
+    }
+}
+
+/// The detail's line for a weak password.
+fn weak_line(password: str, lists: Lists) -> str needs { Libm } {
+    let t = guess_times(password, lists)
+    let d = genpass.human_duration(t.proper_secs)
+    let about = if d.starts_with("under") { "" } else { "about " }
+    "If the site's password list leaks, guessing it takes $about$d, even where the site stored it properly."
+}
+
+fn is_weak(password: str, lists: Lists) -> bool needs { Libm } {
+    guess_times(password, lists).proper_secs < WEAK_BELOW_SECS
+}
+
+/// The generator's shape: capitalised BIP-39 words, then optionally three
+/// digits, then optionally one of `genpass.is_special`.
+fn vulti_style(pw: str, lists: Lists) -> Option<genpass.PasswordStyle> {
+    let rest: [u8] = pw
+    let special = rest.len() > 0 && genpass.is_special(rest[rest.len() - 1])
+    if special { rest = rest[..rest.len() - 1] }
+    let n = rest.len()
+    let digits = n >= 3 && std.text.is_ascii_digit(rest[n - 1]) && std.text.is_ascii_digit(rest[n - 2])
+        && std.text.is_ascii_digit(rest[n - 3])
+    if digits { rest = rest[..n - 3] }
+    if rest.len() == 0 { return .None }
+    for c in rest { if !std.text.is_ascii_alpha(c) { return .None } }
+    if !std.text.is_ascii_upper(rest[0]) { return .None }
+    let count: u8 = 0
+    let start: u64 = 0
+    for i in 1..=rest.len() {
+        if i == rest.len() || std.text.is_ascii_upper(rest[i]) {
+            let w: str = ""
+            for c in rest[start..i] { w.push_scalar(std.text.ascii_lower(c).to_u32()) }
+            if !lists.bip39.contains_str(w) { return .None }
+            if count == 255 { return .None }
+            count = count + 1
+            start = i
+        }
+    }
+    .Some(genpass.PasswordStyle { words: count, digits, special })
+}
+
+/// The very first passwords and words any attacker tries (beyond the BIP-39
+/// list, which already holds many common English words). Counted as if from
+/// a list of `COMMON_SIZE`, so a password made of them is weak.
+const COMMON: [str; 128] = [
+    "password",
+    "passwd",
+    "pass",
+    "qwerty",
+    "qwertz",
+    "azerty",
+    "asdf",
+    "asdfgh",
+    "zxcvbn",
+    "qazwsx",
+    "letmein",
+    "welcome",
+    "admin",
+    "administrator",
+    "root",
+    "login",
+    "iloveyou",
+    "love",
+    "monkey",
+    "dragon",
+    "sunshine",
+    "princess",
+    "football",
+    "baseball",
+    "soccer",
+    "hockey",
+    "shadow",
+    "master",
+    "superman",
+    "batman",
+    "trustno",
+    "starwars",
+    "hello",
+    "freedom",
+    "whatever",
+    "secret",
+    "summer",
+    "winter",
+    "spring",
+    "autumn",
+    "michael",
+    "jennifer",
+    "jordan",
+    "hunter",
+    "ranger",
+    "buster",
+    "charlie",
+    "thomas",
+    "robert",
+    "daniel",
+    "jessica",
+    "ashley",
+    "michelle",
+    "nicole",
+    "matthew",
+    "andrew",
+    "joshua",
+    "pepper",
+    "ginger",
+    "cookie",
+    "cheese",
+    "chocolate",
+    "flower",
+    "killer",
+    "computer",
+    "internet",
+    "google",
+    "apple",
+    "facebook",
+    "samsung",
+    "changeme",
+    "default",
+    "guest",
+    "test",
+    "user",
+    "temp",
+    "abc",
+    "qwe",
+    "zaq",
+    "mypass",
+    "mypassword",
+    "passpass",
+    "access",
+    "money",
+    "bailey",
+    "maggie",
+    "tigger",
+    "purple",
+    "orange",
+    "yankees",
+    "lakers",
+    "liverpool",
+    "arsenal",
+    "chelsea",
+    "barcelona",
+    "madrid",
+    "london",
+    "paris",
+    "berlin",
+    "january",
+    "february",
+    "march",
+    "april",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+    "monday",
+    "friday",
+    "sunday",
+    "angel",
+    "baby",
+    "family",
+    "forever",
+    "lovely",
+    "babygirl",
+    "pokemon",
+    "minecraft",
+    "fortnite",
+    "matrix",
+    "ninja",
+    "mustang",
+    "ferrari",
+    "porsche",
+    "harley",
+]
+const COMMON_SIZE: f64 = 10000.0
+
+const KEYBOARD_ROWS: [str; 6] = [
+    "1234567890",
+    "qwertyuiop",
+    "asdfghjkl",
+    "zxcvbnm",
+    "qwertzuiop",
+    "azertyuiop",
+]
+
+fn is_digit(c: u32) -> bool { c >= '0' && c <= '9' }
+
+fn is_alphanumeric(c: u32) -> bool {
+    is_digit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+}
+
+fn ascii_lower(c: u32) -> u32 {
+    if c >= 'A' && c <= 'Z' { c + 32 } else { c }
+}
+
+fn class_bits(c: u32) -> f64 needs { Libm } {
+    if is_digit(c) {
+        Libm.log2(10.0)
+    } else if is_alphanumeric(c) {
+        Libm.log2(26.0)
+    } else if c < 128 {
+        Libm.log2(33.0)
+    } else {
+        Libm.log2(100.0)
+    }
+}
+
+fn unleet(c: u32) -> u32 {
+    match c {
+        '0' => 'o',
+        '1' | '!' => 'i',
+        '3' => 'e',
+        '4' | '@' => 'a',
+        '5' | '$' => 's',
+        '7' => 't',
+        '8' => 'b',
+        _ => ascii_lower(c),
+    }
+}
+
+fn str_of(chars: [u32]) -> str {
+    let s: str = ""
+    for c in chars { s.push_scalar(c) }
+    s
+}
+
+/// A capital first letter and no other: "Password", "Ölkanne". By
+/// character, not by byte: the first letter may be longer than one byte.
+fn capitalised(piece: [u32]) -> bool {
+    let rest = str_of(piece[1..])
+    text.is_uppercase(piece[0]) && rest == text.to_lowercase(rest)
+}
+
+/// Longer than any row in `KEYBOARD_ROWS`.
+const KEYBOARD_ROW_MAX: u64 = 32
+
+fn relax(mut best: [f64], j: u64, bits: f64) {
+    if bits < best[j] { best[j] = bits }
+}
+
+/// Bits of the cheapest way to build `pw` from the pieces above.
+pub fn estimate_bits(pw: str, lists: Lists) -> f64 needs { Libm } {
+    let chars: Vec<u32> = Vec.with_capacity(pw.len())
+    for c in pw.chars() {
+        let c: u32 = c
+        chars.push(c)
+    }
+    let n = chars.len()
+    if n == 0 { return 0.0 }
+    let best: Vec<f64> = Vec.filled(n + 1, std.f64.from_bits(std.f64.INF))
+    best[0] = 0.0
+    for i in 0..n {
+        let here = best[i]
+        if !std.f64.is_finite(here) { continue }
+        // One character on its own.
+        relax(mut best, i + 1, here + class_bits(chars[i]))
+        // A word: lowercase, capitalised, all capitals, or with digits for letters.
+        for j in (i + 3)..(std.num.min(n, i + 14) + 1) {
+            let piece = str_of(chars[i..j])
+            let lower = text.to_lowercase(piece)
+            let plain: str = ""
+            for c in chars[i..j] { plain.push_scalar(unleet(c)) }
+            let case_bits: f64 = if piece == lower {
+                0.0
+            } else if capitalised(chars[i..j]) || text.is_its_uppercase(piece) {
+                1.0
+            } else {
+                (j - i).to_f64()
+            }
+            let leet_bits: f64 = if plain != lower { 2.0 } else { 0.0 }
+            let list_bits: Option<f64> = if lists.bip39.contains_str(lower) {
+                .Some(Libm.log2(2048.0))
+            } else if lists.common.contains_str(lower) {
+                .Some(Libm.log2(COMMON_SIZE))
+            } else if lists.bip39.contains_str(plain) {
+                .Some(Libm.log2(2048.0) + leet_bits)
+            } else if lists.common.contains_str(plain) {
+                .Some(Libm.log2(COMMON_SIZE) + leet_bits)
+            } else {
+                .None
+            }
+            if list_bits is .Some(b) { relax(mut best, j, here + (b + case_bits)) }
+            // A year, 1900 to 2099.
+            if j - i == 4 && (lower.starts_with("19") || lower.starts_with("20")) && all_digits(lower) {
+                relax(mut best, j, here + Libm.log2(200.0))
+            }
+        }
+        // A run of one character, or a sequence up or down (abcd, 4321), or
+        // a stretch of a keyboard row.
+        let j = i + 1
+        while j < n && chars[j] == chars[i] { j = j + 1 }
+        for k in (i + 3)..(j + 1) {
+            relax(mut best, k, here + (class_bits(chars[i]) + Libm.log2((k - i).to_f64())))
+        }
+        for up in 0u32..2 {
+            let j = i + 1
+            while j < n && is_alphanumeric(chars[j]) && is_alphanumeric(chars[j - 1])
+                && follows(ascii_lower(chars[j - 1]), ascii_lower(chars[j]), up == 0) { j = j + 1 }
+            for k in (i + 3)..(j + 1) {
+                relax(mut best, k, here + (class_bits(chars[i]) + 1.0 + Libm.log2((k - i).to_f64())))
+            }
+        }
+        // No longer than a keyboard row: all a run can match.
+        let lower_rest = text.to_lowercase(str_of(chars[i..std.num.min(n, i + KEYBOARD_ROW_MAX)]))
+        for row in KEYBOARD_ROWS {
+            for a in 0..row.len() {
+                // By byte: a row is ASCII, and no byte of a longer character is.
+                let len = std.bytes.common_prefix_len(row[a..], lower_rest)
+                for k in 3..(len + 1) {
+                    relax(mut best, i + k, here + (6.0 + Libm.log2(k.to_f64())))
+                }
+            }
+        }
+    }
+    best[n]
+}
+
+fn all_digits(s: str) -> bool {
+    for c in s.chars() { if !is_digit(c) { return false } }
+    true
+}
+
+/// Whether `b` is the next character after `a`, or the one before it.
+fn follows(a: u32, b: u32, up: bool) -> bool {
+    if up { b == a + 1 } else { a == b + 1 }
+}
+
+// ------------------------------------------------------------ breaches
+
+/// The SHA-1 of `password` in upper-case hex, as Have I Been Pwned lists it.
+fn sha1_hex(password: str) -> str {
+    std.enc.hex_str_in(std.crypto.sha1(password), .Upper)
+}
+
+/// What a breach check sends for `password`: the first five hex characters
+/// of its SHA-1 (`GET https://api.pwnedpasswords.com/range/<prefix>`).
+pub fn breach_prefix(password: str) -> str {
+    let hash = sha1_hex(password)
+    hash[..5].clone()
+}
+
+/// How often `password` appears in a range reply (lines `SUFFIX:COUNT`),
+/// 0 if it does not. Padding lines (`Add-Padding: true`) have count 0.
+pub fn breach_count(password: str, range: str) -> u64 {
+    let hash = sha1_hex(password)
+    let at: u64 = 0
+    while at < range.len() {
+        let from = at
+        let end = std.bytes.next_line(range, mut at)
+        let line = text.trim(range[from..end])
+        let .Some(colon) = std.text.find_byte_from(line, 0, { b => b == ':' }) else { continue }
+        if std.text.eq_ignore_ascii_case(line[..colon], hash[5..]) {
+            return std.num.parse_u64(text.trim(line[colon + 1..])) ?? 0
+        }
+    }
+    0
+}
+
+// ------------------------------------------------------------ the report
+
+/// What is wrong with one login. Only flagged logins are in a `Report`.
+@derive(Eq, Show) pub struct LoginHealth {
+    id: str
+    /// How many logins (this one included) have this password; 0 if only
+    /// this one.
+    reused: u32
+    /// Set when weak: the detail's line saying how long guessing takes.
+    weak: Option<str>
+    no_totp: bool
+    old: bool
+    /// Times the password appears in Have I Been Pwned's list; 0 when not
+    /// found or not checked.
+    breaches: u64
+    /// Uses in the last 90 days, on every device (SPEC.md 6.28).
+    uses: u32
+    /// Not used or edited for half a year: when it last was (Unix seconds);
+    /// 0 when it was, or when the vault has not counted uses that long.
+    unused_since: u64
+}
+
+pub fn LoginHealth.flagged(h: LoginHealth) -> bool {
+    h.reused > 0 || h.weak.is_some() || h.no_totp || h.old || h.breaches > 0 || h.unused_since > 0
+}
+
+fn LoginHealth.at_risk(h: LoginHealth) -> bool {
+    h.reused > 0 || h.weak.is_some() || h.old || h.breaches > 0
+}
+
+pub struct Report {
+    /// Flagged logins, in the order given.
+    logins: Vec<LoginHealth> = []
+    reused: u32 = 0
+    weak: u32 = 0
+    no_totp: u32 = 0
+    old: u32 = 0
+    breached: u32 = 0
+    /// Not used for half a year (SPEC.md 6.28).
+    unused: u32 = 0
+    /// Logins looked at (live, not a file, with a password).
+    checked: u32 = 0
+    /// Flagged logins whose password itself wants changing (breached,
+    /// reused, weak or old; a missing code alone does not count): the
+    /// number the list shows beside "Password health".
+    at_risk: u32 = 0
+}
+
+/// The logins health looks at: live, not a file, with a password (a code
+/// saved alone and a note have none).
+fn is_login(e: vault.Entry) -> bool {
+    e.is_live() && !e.file && !e.password.is_empty()
+}
+
+/// The prefixes a breach check asks for, one per distinct password, sorted.
+pub fn breach_prefixes(entries: [vault.Entry]) -> Vec<str> {
+    let out: Vec<str> = []
+    for e in entries { if is_login(e) { out.push(breach_prefix(e.password)) } }
+    out.sort()
+    out.dedup()
+    out
+}
+
+/// The health of every login in `entries` at `now` (Unix seconds).
+/// `ranges` holds the breach check's replies by prefix; a prefix that is
+/// missing (check off, or its fetch failed) counts as not breached.
+pub fn analyze(entries: [vault.Entry], now: u64, ranges: std.BTreeMap<str, str>) -> Report needs { Libm } {
+    analyze_with_usage(entries, now, ranges, usage.Summary.new())
+}
+
+/// `analyze` with the use history (SPEC.md 6.28): each login's uses in the
+/// last 90 days, the logins not used for half a year flagged as unused, and
+/// the flagged logins whose password wants changing ordered by those uses,
+/// most first, ahead of the rest.
+pub fn analyze_with_usage(
+    entries: [vault.Entry],
+    now: u64,
+    ranges: std.BTreeMap<str, str>,
+    usage: usage.Summary,
+) -> Report needs { Libm } {
+    // Unused needs half a year of counting first.
+    let counting = match usage.since {
+        .Some(s) => std.u64.saturating_sub(now, s) >= health.usage.UNUSED_AFTER_SECS,
+        .None => false,
+    }
+    let logins: Vec<u64> = []
+    for i in 0..entries.len() { if is_login(entries[i]) { logins.push(i) } }
+    // The Rust has two hash maps by password here (how many logins have it,
+    // and its weak line). Blood's `Map` is unseeded, and passwords can come
+    // from others (a shared login), so the logins are sorted by password
+    // instead and each distinct one gets a number.
+    let order = logins.clone()
+    order.sort_by { (a: u64, b: u64) -> std.Ordering => std.bytes.cmp(entries[a].password, entries[b].password) }
+    let distinct: Vec<u64> = Vec.filled(entries.len(), 0)
+    let uses: Vec<u32> = []
+    for k in 0..order.len() {
+        if k == 0 || entries[order[k]].password != entries[order[k - 1]].password { uses.push(0) }
+        let last = uses.len() - 1
+        uses[last] = uses[last] + 1
+        distinct[order[k]] = last
+    }
+    let weak_cache: Vec<Option<Option<str>>> = Vec.filled(uses.len(), .None)
+    let lists = Lists.new()
+    let report = Report { checked: logins.len().to_u32() }
+    for i in logins {
+        let e: view vault.Entry = entries[i]
+        let n = uses[distinct[i]]
+        if weak_cache[distinct[i]].is_none() {
+            weak_cache[distinct[i]] = .Some(
+                if is_weak(e.password, lists) { .Some(weak_line(e.password, lists)) } else { .None },
+            )
+        }
+        let breaches = match ranges.get_view(breach_prefix(e.password)) {
+            .Some(r) => breach_count(e.password, r),
+            .None => 0,
+        }
+        let last = std.num.max(std.num.max(usage.last_used.get_cloned(e.id) ?? 0, e.updated_at), e.created_at)
+        let unused = counting && std.u64.saturating_sub(now, last) > health.usage.UNUSED_AFTER_SECS
+        let h = LoginHealth {
+            id: e.id.clone(),
+            reused: if n > 1 { n } else { 0 },
+            weak: weak_cache[distinct[i]].clone() ?? .None,
+            // A second factor by SMS, email or key counts as one.
+            no_totp: !e.totp && !e.second_factor,
+            // When the password itself last changed: the history says so
+            // once it has changed (6.15); before that, the last edit.
+            old: std.u64.saturating_sub(now, e.replaced_at ?? e.updated_at) > OLD_AFTER_SECS,
+            breaches,
+            uses: usage.recent.get_cloned(e.id) ?? 0,
+            unused_since: if unused { last } else { 0 },
+        }
+        if !h.flagged() { continue }
+        report.reused = report.reused + one(h.reused > 0)
+        report.weak = report.weak + one(h.weak.is_some())
+        report.no_totp = report.no_totp + one(h.no_totp)
+        report.old = report.old + one(h.old)
+        report.breached = report.breached + one(h.breaches > 0)
+        report.unused = report.unused + one(h.unused_since > 0)
+        report.at_risk = report.at_risk + one(h.at_risk())
+        report.logins.push(h)
+    }
+    // Busy first: the ones to change by uses, most first; then the rest, as given.
+    report.logins.sort_by { (a: LoginHealth, b: LoginHealth) -> std.Ordering =>
+        if a.at_risk() && b.at_risk() { b.uses.cmp(a.uses) } else { one(b.at_risk()).cmp(one(a.at_risk())) }
+    }
+    report
+}
+
+fn one(b: bool) -> u32 {
+    if b { 1 } else { 0 }
+}
+
+/// Where "Change password on site" goes: the site itself, `https://<host>/`.
+/// `.None` for an entry without a usable host.
+pub fn change_password_url(host: str) -> Option<str> {
+    let h = text.trim(host)
+    let to = h.len()
+    while to > 0 && h.byte(to - 1) == '.' { to = to - 1 }
+    if to == 0 || to > 253 { return .None }
+    let site = false
+    for i in 0..to {
+        match h.byte(i) {
+            '.' | ':' | '[' => { site = true },
+            '-' | ']' => {},
+            c => { if !std.text.is_ascii_alnum(c) { return .None } },
+        }
+    }
+    if !site { return .None }
+    let lower = std.text.ascii_lower_str(h[..to].clone())
+    .Some("https://$lower/")
+}

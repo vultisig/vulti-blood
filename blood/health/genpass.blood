@@ -1,0 +1,109 @@
+// From vulti-core's genpass.rs, only what health.rs calls: the generator's
+// shape and its time to guess. The word list is in words.blood.
+namespace health.genpass
+
+/// The special character is one of these.
+pub fn is_special(b: u8) -> bool {
+    match b {
+        '!' | '@' | '#' | '$' | '%' | '&' | '*' | '?' => true,
+        _ => false,
+    }
+}
+const SPECIALS_LEN: u64 = 8
+/// `word_list().len()`, checked by a test.
+const WORDS_LEN: u64 = 2048
+
+/// What a generated password is made of.
+@derive(Copy, Eq, Show) pub struct PasswordStyle {
+    /// Capitalised words.
+    words: u8
+    /// Three digits after the words.
+    digits: bool
+    /// One special character at the end.
+    special: bool
+}
+
+pub fn word_list() -> Set<str> {
+    let list: Set<str> = Set.with_capacity(WORDS_LEN)
+    let words: str = WORDS
+    let at: u64 = 0
+    while at < words.len() {
+        let from = at
+        while at < words.len() && words.byte(at) != '\n' { at = at + 1 }
+        let _ = list.insert_str_view(words[from..at])
+        at = at + 1
+    }
+    list
+}
+
+/// Guesses a second by a rented rig of a few gaming GPUs, against a leaked
+/// password list stored carelessly (a fast hash like MD5 or SHA-1).
+pub const CARELESS_GUESSES_PER_SEC: f64 = 1.0e12
+/// The same rig against a list stored properly (bcrypt, scrypt, Argon2).
+pub const PROPER_GUESSES_PER_SEC: f64 = 1.0e5
+
+/// How long guessing takes, on average (half of every possible password),
+/// for an attacker who knows exactly how Vulti makes them.
+@derive(Copy) pub struct CrackTimes { careless_secs: f64, proper_secs: f64 }
+
+pub fn crack_times(style: PasswordStyle) -> CrackTimes {
+    // `n.powi(words)`: powers of two, exact until they are infinite.
+    let space: f64 = 1.0
+    for _ in 0..style.words { space = space * WORDS_LEN.to_f64() }
+    if style.digits { space = space * 1000.0 }
+    if style.special { space = space * SPECIALS_LEN.to_f64() }
+    let half = space / 2.0
+    CrackTimes {
+        careless_secs: half / CARELESS_GUESSES_PER_SEC,
+        proper_secs: half / PROPER_GUESSES_PER_SEC,
+    }
+}
+
+const MIN: f64 = 60.0
+const HOUR: f64 = 3600.0
+const DAY: f64 = 86400.0
+const YEAR: f64 = 365.25 * DAY
+const MONTH: f64 = YEAR / 12.0
+
+fn unit(of: f64, one: str) -> str {
+    let n = std.num.max(std.f64.round(of), 1.0).to_u64()
+    if n == 1 { "1 $one" } else { "$n ${one}s" }
+}
+
+/// A rough length of time, to two figures: "10 hours", "3 months",
+/// "11,000 years", "4.8 million years".
+pub fn human_duration(secs: f64) -> str needs { health.Libm } {
+    if secs < 1.0 { return "under a second" }
+    if secs < MIN { return unit(secs, "second") }
+    if secs < HOUR { return unit(secs / MIN, "minute") }
+    if secs < DAY { return unit(secs / HOUR, "hour") }
+    if secs < MONTH { return unit(secs / DAY, "day") }
+    if secs < YEAR { return unit(secs / MONTH, "month") }
+    let years = secs / YEAR
+    if years >= 1.0e12 { return "more than a trillion years" }
+    // Two significant figures.
+    let mag: f64 = 1.0
+    for _ in 1..std.f64.floor(health.Libm.log10(years)).to_i32() { mag = mag * 10.0 }
+    let y = std.f64.round(years / mag) * mag
+    if y >= 1.0e9 { return large(y / 1.0e9, "billion") }
+    if y >= 1.0e6 { return large(y / 1.0e6, "million") }
+    let y = y.to_u64()
+    if y == 1 { return "1 year" }
+    let digits = "$y"
+    let out: str = ""
+    for i in 0..digits.len() {
+        if i > 0 && (digits.len() - i) % 3 == 0 { out.push(",") }
+        out.push(digits[i..i + 1])
+    }
+    "$out years"
+}
+
+fn large(v: f64, name: str) -> str {
+    let n = if v < 10.0 {
+        let s = std.text.fmt_f64_fixed_ties_even(v, 1)
+        if s.ends_with(".0") { s[0..s.len() - 2].clone() } else { s }
+    } else {
+        std.text.fmt_f64_fixed(std.f64.round(v), 0)
+    }
+    "$n $name years"
+}

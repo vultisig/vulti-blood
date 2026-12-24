@@ -1,0 +1,58 @@
+// Tests of what the port took from elsewhere, not in health.rs.
+namespace health
+
+fn sha1_of(s: [u8]) -> str { std.enc.hex_str(std.crypto.sha1(s)) }
+
+test "std's SHA-1 gives the FIPS 180 examples" {
+    assert sha1_of("abc") == "a9993e364706816aba3e25717850c26c9cd0d89d"
+    assert sha1_of("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq") == "84983e441c3bd26ebaae4aa1f95129e5e54670f1"
+    assert sha1_of("") == "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+    assert sha1_of("abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu")
+        == "a49b2446a02c645bf419f995b67091253a04a259"
+    assert sha1_of(std.text.repeat("a", 1000000)) == "34aa973cd4c4daa4f61eeb2bdbad27316534016f"
+}
+
+test "the word list is whole" {
+    let list = genpass.word_list()
+    assert list.len() == genpass.WORDS_LEN
+    assert list.contains_str("abandon") && list.contains_str("zoo") && !list.contains_str("")
+}
+
+test "crack time wording" {
+    provide { Libm } {
+        assert genpass.human_duration(0.2) == "under a second"
+        assert genpass.human_duration(1.0) == "1 second"
+        assert genpass.human_duration(90.0) == "2 minutes"
+        assert genpass.human_duration(36000.0) == "10 hours"
+        assert genpass.human_duration(86400.0 * 45.0) == "1 month"
+        assert genpass.human_duration(86400.0 * 400.0) == "1 year"
+        assert genpass.human_duration(86400.0 * 365.25 * 11437.0) == "11,000 years"
+        assert genpass.human_duration(86400.0 * 365.25 * 4790000.0) == "4.8 million years"
+        assert genpass.human_duration(86400.0 * 365.25 * 23.0e9) == "23 billion years"
+        assert genpass.human_duration(1.0e30) == "more than a trillion years"
+    }
+}
+
+test "casing as Rust has it" {
+    // Kelvin, dotted capital I, sharp s, a titlecase digraph, a styled capital.
+    assert text.to_lowercase("BAN\u{212a}") == "bank"
+    assert text.to_lowercase("\u{130}") == "i\u{307}"
+    assert !text.is_its_uppercase("STRA\u{df}E") && text.is_its_uppercase("\u{c9}COLE!")
+    assert !text.is_uppercase(0x1c5) && text.is_uppercase(0x1c4) && text.is_uppercase(0x1d400)
+}
+
+test "an entry is read as serde reads it" {
+    let fields = vault.entry_fields()
+    let doc = std.json.Doc.new()
+    let head = r#"{"id":"a","host":"","username":"","password":"p","notes":"","quick":true,"updated_at":5"#
+    let ok: Vec<str> = [
+        r#"}"#, r#","x":1e400,"y":"\ud800"}"#, r#","totp":null}"#, r#","stamps":{"a":1,"a":2}}"#,
+        r#","second_factor":["sms"]}"#,
+    ]
+    for tail in ok { assert vault.Entry.parse("$head$tail", fields, mut doc).is_some() }
+    let bad: Vec<str> = [
+        "", r#","id":"b"}"#, r#","deleted":null}"#, r#","label":"\ud800"}"#, r#","\ud800":1}"#, r#","created_at":1.0}"#,
+        r#","created_at":-0}"#, r#","second_factor":["sms","",1]}"#, r#","totp":{}}"#, r#"} x"#,
+    ]
+    for tail in bad { assert vault.Entry.parse("$head$tail", fields, mut doc).is_none() }
+}

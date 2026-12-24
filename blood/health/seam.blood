@@ -1,0 +1,144 @@
+// The seam (../../seam/health.h): the operations of `health` as C
+// functions. The glue between the port (health.blood) and whatever calls
+// it; the Rust side's twin is harness-health/src/seam_c.rs.
+namespace health.seam
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+
+/// health.breach_prefix.
+@export("vb_health_breach_prefix")
+pub fn vb_health_breach_prefix(password_utf8: [u8], mut out: [u8]) -> i32 {
+    let .Some(password) = text(password_utf8) else { return NONE }
+    put(std.bytes.of_str(health.breach_prefix(password)), mut out)
+}
+
+/// health.breach_count.
+@export("vb_health_breach_count")
+pub fn vb_health_breach_count(password_utf8: [u8], range_utf8: [u8], mut out: [u8]) -> i32 {
+    let .Some(password) = text(password_utf8) else { return NONE }
+    let .Some(range) = text(range_utf8) else { return NONE }
+    let b: Vec<u8> = []
+    b.push_u64_le(health.breach_count(password, range))
+    put(b, mut out)
+}
+
+/// health.breach_prefixes.
+@export("vb_health_breach_prefixes")
+pub fn vb_health_breach_prefixes(entries_frame: [u8], mut out: [u8]) -> i32 {
+    let .Some(entries) = entries_of(entries_frame) else { return NONE }
+    let prefixes = health.breach_prefixes(entries)
+    let b: Vec<u8> = []
+    b.push_u32_le(prefixes.len().to_u32())
+    for p in prefixes { push(mut b, p) }
+    put(b, mut out)
+}
+
+/// health.analyze.
+@export("vb_health_analyze")
+pub fn vb_health_analyze(entries_frame: [u8], now: u64, ranges_frame: [u8], mut out: [u8]) -> i32 {
+    let .Some(entries) = entries_of(entries_frame) else { return NONE }
+    let .Some(ranges) = ranges_of(ranges_frame) else { return NONE }
+    provide { health.Libm } { put(report(health.analyze(entries, now, ranges)), mut out) }
+}
+
+/// usage.summary of the records at `now`, then health.analyze_with_usage.
+@export("vb_health_analyze_with_usage")
+pub fn vb_health_analyze_with_usage(entries_frame: [u8], now: u64, ranges_frame: [u8], usage_frame: [u8], mut out: [u8]) -> i32 {
+    let .Some(entries) = entries_of(entries_frame) else { return NONE }
+    let .Some(ranges) = ranges_of(ranges_frame) else { return NONE }
+    let .Some(records) = records_of(usage_frame) else { return NONE }
+    let summary = health.usage.summary(records, now)
+    provide { health.Libm } { put(report(health.analyze_with_usage(entries, now, ranges, summary)), mut out) }
+}
+
+/// health.change_password_url.
+@export("vb_health_change_password_url")
+pub fn vb_health_change_password_url(host_utf8: [u8], mut out: [u8]) -> i32 {
+    let .Some(host) = text(host_utf8) else { return NONE }
+    let .Some(url) = health.change_password_url(host) else { return NONE }
+    put(std.bytes.of_str(url), mut out)
+}
+
+/// health.estimate_bits, private in the Rust: here to compare the
+/// arithmetic bit for bit.
+@export("vb_health_estimate_bits")
+pub fn vb_health_estimate_bits(password_utf8: [u8], mut out: [u8]) -> i32 {
+    let .Some(password) = text(password_utf8) else { return NONE }
+    let b: Vec<u8> = []
+    provide { health.Libm } { b.push_u64_le(health.estimate_bits(password, health.Lists.new()).to_bits()) }
+    put(b, mut out)
+}
+
+fn text(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+/// A result into the caller's buffer: its length, or why not.
+fn put(r: [u8], mut out: [u8]) -> i32 {
+    // A length the i32 result cannot carry has no buffer large enough.
+    if r.len() > out.len() || r.len() > 2147483647 { return TOO_SMALL }
+    std.slice.copy_bytes(mut out, r).to_i32()
+}
+
+fn push(mut b: Vec<u8>, s: str) {
+    b.push_u32_le(s.len().to_u32())
+    b.push_str(s)
+}
+
+fn push_flag(mut b: Vec<u8>, on: bool) {
+    b.push_byte(if on { 1 } else { 0 })
+}
+
+/// The next byte string of a frame.
+fn field(mut r: std.bytes.Reader) -> Option<[u8]> {
+    let n = r.u32_le()?
+    r.take(n.to_u64())
+}
+
+fn entries_of(b: [u8]) -> Option<Vec<health.vault.Entry>> {
+    let r = std.bytes.Reader.new(b)
+    let fields = health.vault.entry_fields()
+    let doc = std.json.Doc.new()
+    let out: Vec<health.vault.Entry> = []
+    for _ in 0..r.u32_le()? { out.push(health.vault.Entry.parse(field(mut r)?, fields, mut doc)?) }
+    if r.is_empty() { .Some(out) } else { .None }
+}
+
+fn ranges_of(b: [u8]) -> Option<std.BTreeMap<str, str>> {
+    let r = std.bytes.Reader.new(b)
+    let out: std.BTreeMap<str, str> = std.BTreeMap.new()
+    for _ in 0..r.u32_le()? {
+        let prefix = text(field(mut r)?)?
+        out.insert(prefix, text(field(mut r)?)?)
+    }
+    if r.is_empty() { .Some(out) } else { .None }
+}
+
+/// A record that does not parse is skipped, as the apps skip one.
+fn records_of(b: [u8]) -> Option<Vec<health.usage.Record>> {
+    let r = std.bytes.Reader.new(b)
+    let out: Vec<health.usage.Record> = []
+    for _ in 0..r.u32_le()? {
+        if health.usage.Record.parse(text(field(mut r)?)?) is .Some(record) { out.push(record) }
+    }
+    if r.is_empty() { .Some(out) } else { .None }
+}
+
+fn report(r: health.Report) -> Vec<u8> {
+    let b: Vec<u8> = []
+    b.push_u32_le(r.logins.len().to_u32())
+    for h in r.logins {
+        push(mut b, h.id)
+        b.push_u32_le(h.reused)
+        push_flag(mut b, h.weak.is_some())
+        if h.weak is .Some(line) { push(mut b, line) }
+        push_flag(mut b, h.no_totp)
+        push_flag(mut b, h.old)
+        b.push_u64_le(h.breaches)
+        b.push_u32_le(h.uses)
+        b.push_u64_le(h.unused_since)
+    }
+    for n in [r.reused, r.weak, r.no_totp, r.old, r.breached, r.unused, r.checked, r.at_risk] { b.push_u32_le(n) }
+    b
+}

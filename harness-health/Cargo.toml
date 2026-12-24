@@ -1,0 +1,18 @@
+[package]
+name = "vb-health"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+# cdylib: the Rust reference behind the same C seam the Blood module
+# exports (seam/health.h), so the two can be compared for size.
+crate-type = ["lib", "cdylib"]
+
+[dependencies]
+# THE PIN (PORTING.md).
+vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }
+vb-kit = { path = "../harness-kit" }
+serde_json = "1"
+# Only the generator's, to make breach replies that match: vulti-core's own.
+sha1 = "0.10"
