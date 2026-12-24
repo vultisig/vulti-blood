@@ -1,0 +1,28 @@
+# Owner's decisions
+
+2026-12-24, late: "for your questions to me - i will go with your
+recommendations". The recommendations were the ones in
+`reports/rust-core-alignment.md` and in the coordinator's messages:
+
+1. **File and folder order:** one fixed order on every platform (no
+   collation crate).
+2. **Look-alike usernames** (é as one or two code points): different
+   usernames, as Kotlin already treats them; Apple becomes strict.
+3. **Unicode hosts / IDNA:** not now (would need a new crate).
+4. **Search:** by code point.
+5. **A title starting with an invisible space:** filed under its letter.
+6. **Agent tools:** the user confirms in the app before the first fill on
+   a site the login did not have when it was allowed (`vulti_set_site`,
+   `vulti_start_rotation`, `vulti_check_signin`).
+7. **`vulti-agent` in Rust:** yes, after the agent tools are in the core.
+8. **WebAssembly in the extension:** no. **Watch apps:** nothing new.
+9. **Shared hosting:** the core separates customers of shared-hosting
+   suffixes (agreed earlier the same day).
+10. **Push:** to the public repository, as `vulti-admin`, new branches
+    only (agreed earlier; the owner knows it discloses the extension fix).
+
+Not covered by this, still open: everything listed as "needs the owner
+and a cryptographer" in `reports/hardening/*.md` and `reports/phase-7/*`.
+Those were reports, not recommendations to change code, and no
+cryptographic behaviour, format or parameter is to be changed on the
+strength of this message.
