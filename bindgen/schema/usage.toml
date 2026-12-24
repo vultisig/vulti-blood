@@ -1,0 +1,77 @@
+# seam/usage.h
+module = "usage"
+doc = "How often each entry is used, from every device's record."
+
+[types.Use]
+kind = "record"
+fields = [
+  { name = "at", type = "u64", doc = "Unix seconds." },
+  { name = "entry_id", type = "string" },
+]
+
+[types.UsageRecord]
+kind = "record"
+fields = [
+  { name = "device", type = "u8" },
+  { name = "notes", type = "string", doc = "The record's notes. Notes that are not a record are skipped." },
+]
+
+[types.DeviceUses]
+kind = "record"
+fields = [{ name = "device", type = "u8" }, { name = "count", type = "u32" }]
+
+[types.EntryUsage]
+kind = "record"
+doc = "What a login's detail says about its uses."
+fields = [
+  { name = "total", type = "u32" },
+  { name = "recent", type = "u32" },
+  { name = "last_used", type = "u64", doc = "Unix seconds; 0 for none counted." },
+  { name = "months", type = "list<u32>", doc = "12, the current month last." },
+  { name = "devices", type = "list<DeviceUses>", doc = "Most uses first." },
+]
+
+[types.RecentUses]
+kind = "record"
+fields = [
+  { name = "entry_id", type = "string" },
+  { name = "recent", type = "u32" },
+  { name = "last_used", type = "u64" },
+]
+
+[types.UsageSummary]
+kind = "record"
+fields = [
+  { name = "since", type = "optional_fixed<u64>" },
+  { name = "entries", type = "list<RecentUses>", doc = "In bytewise order of the ids." },
+]
+
+[[functions]]
+name = "add"
+doc = "`prev` with this device's own uses added at `now`. None when nothing new was counted, and also when `prev` is not a record: the seam does not tell the two apart."
+params = [
+  { name = "prev", type = "optional<string>", pass = "empty_is_none" },
+  { name = "own", type = "list<Use>" },
+  { name = "now", type = "u64" },
+]
+result = "rest<string>"
+none = "nil"
+
+[[functions]]
+name = "entry"
+doc = "One entry's uses across every device's record."
+params = [
+  { name = "records", type = "list<UsageRecord>" },
+  { name = "id", type = "string" },
+  { name = "now", type = "u64" },
+]
+result = "EntryUsage"
+
+[[functions]]
+name = "summary"
+doc = "Every entry's recent uses and last use."
+params = [
+  { name = "records", type = "list<UsageRecord>" },
+  { name = "now", type = "u64" },
+]
+result = "UsageSummary"

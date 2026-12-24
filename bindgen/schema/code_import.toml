@@ -1,0 +1,89 @@
+# seam/code_import.h
+module = "code_import"
+doc = "One-time codes read from authenticator apps."
+
+[types.TotpAlgorithm]
+kind = "enum"
+values = [{ name = "sha1", code = 0 }, { name = "sha256", code = 1 }, { name = "sha512", code = 2 }]
+
+[types.Totp]
+kind = "record"
+fields = [
+  { name = "secret", type = "string", doc = "The shared secret, base32." },
+  { name = "issuer", type = "string" },
+  { name = "account", type = "string" },
+  { name = "digits", type = "u8" },
+  { name = "period", type = "u32", doc = "Seconds per step." },
+  { name = "algorithm", type = "TotpAlgorithm" },
+  { name = "piece", type = "u8" },
+  { name = "alone", type = "bool" },
+  { name = "fixed", type = "bool" },
+]
+
+[types.SkipReason]
+kind = "enum"
+values = [{ name = "counter", code = 0 }, { name = "other_kind", code = 1 }, { name = "unreadable", code = 2 }]
+
+[types.SkippedCode]
+kind = "record"
+fields = [
+  { name = "issuer", type = "string" },
+  { name = "account", type = "string" },
+  { name = "reason", type = "SkipReason" },
+]
+
+[types.ImportedCodes]
+kind = "record"
+fields = [
+  { name = "batch_index", type = "u32", doc = "0-based." },
+  { name = "batch_size", type = "u32" },
+  { name = "batch_id", type = "u32" },
+  { name = "missing_parts", type = "u32" },
+  { name = "codes", type = "list<Totp>" },
+  { name = "skipped", type = "list<SkippedCode>" },
+]
+
+[types.CodeImportError]
+kind = "error"
+cases = [{ name = "not_code_export", tag = 1 }, { name = "encrypted_code_export", tag = 2 }, { name = "file_too_large", tag = 3 }]
+
+[types.Roots]
+kind = "record"
+doc = "Registrable domains, none where there is no such thing."
+fields = [
+  { name = "entries", type = "list<optional<string>>", doc = "One for each entry." },
+  { name = "codes", type = "list<optional<string>>", doc = "One for each code." },
+]
+
+[types.CodePlacement]
+kind = "variant"
+cases = [
+  { name = "attach", tag = 0, doc = "Onto this login (it has no code yet).", fields = [{ name = "entry_id", type = "string" }] },
+  { name = "already_there", tag = 1, fields = [{ name = "entry_id", type = "string" }] },
+  { name = "new_login", tag = 2, fields = [{ name = "site", type = "string" }] },
+  { name = "place", tag = 3, doc = "The user picks among these.", fields = [{ name = "candidates", type = "list<string>" }] },
+]
+
+[[functions]]
+name = "migration"
+doc = "One Google Authenticator transfer code."
+params = [{ name = "uri", type = "string" }]
+result = "ImportedCodes"
+throws = "CodeImportError"
+
+[[functions]]
+name = "export"
+doc = "The bytes of an authenticator app's export."
+params = [{ name = "data", type = "bytes" }]
+result = "ImportedCodes"
+throws = "CodeImportError"
+
+[[functions]]
+name = "plan"
+doc = "Where each code goes among the vault's entries (`entries`: a JSON array of them)."
+params = [
+  { name = "entries", type = "string" },
+  { name = "roots", type = "Roots" },
+  { name = "codes", type = "list<Totp>" },
+]
+result = "list<CodePlacement>"

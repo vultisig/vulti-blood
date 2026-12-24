@@ -1,0 +1,80 @@
+# No module's: every type and way of passing that the generator has, over the
+# C library tests/echo.c, which gives back what it is given.
+module = "echo"
+doc = "Every type there is. */ is no way out of a comment."
+
+[types.Color]
+kind = "enum"
+values = [{ name = "red", code = 3 }, { name = "default", code = 200 }]
+
+[types.Shape]
+kind = "variant"
+cases = [
+  { name = "point", tag = 0 },
+  { name = "in", tag = 7, fields = [{ name = "class", type = "string" }, { name = "color", type = "Color" }] },
+  { name = "many", tag = 9, fields = [{ name = "shapes", type = "list<Color>" }] },
+]
+
+[types.Numbers]
+kind = "record"
+fields = [
+  { name = "a", type = "u8" }, { name = "b", type = "u32" }, { name = "n", type = "u64" },
+  { name = "d", type = "bool" }, { name = "e", type = "f32" }, { name = "w", type = "f64" },
+]
+
+[types.Everything]
+kind = "record"
+fields = [
+  { name = "numbers", type = "Numbers" },
+  { name = "text", type = "string" },
+  { name = "data", type = "bytes" },
+  { name = "nested", type = "list<list<optional<string>>>" },
+  { name = "shape", type = "optional<Shape>" },
+  { name = "shapes", type = "list<Shape>" },
+  { name = "some", type = "optional_fixed<u32>" },
+  { name = "none", type = "optional_fixed<f64>" },
+]
+
+[types.EchoError]
+kind = "error"
+cases = [
+  { name = "refused", tag = 0, fields = [{ name = "code", type = "u32" }, { name = "why", type = "rest<string>" }] },
+  { name = "other", tag = 2 },
+]
+
+[[functions]]
+name = "frame"
+doc = "Gives back `new`."
+params = [{ name = "new", type = "Everything" }]
+result = "Everything"
+
+[[functions]]
+name = "numbers"
+doc = "The six words, as one frame of u64."
+params = [{ name = "numbers", type = "Numbers", pass = "scalars" }]
+result = "rest<bytes>"
+
+[[functions]]
+name = "scalars"
+doc = "As `numbers`, with names a careless generator would trip over."
+symbol = "vb_echo_numbers"
+params = [
+  { name = "r", type = "u8", c_name = "a" }, { name = "cap", type = "u32", c_name = "b" },
+  { name = "n", type = "u64" }, { name = "in", type = "bool", c_name = "d" },
+  { name = "p0", type = "f32", c_name = "e" }, { name = "w", type = "f64" },
+]
+result = "rest<bytes>"
+
+[[functions]]
+name = "reply"
+doc = "Gives back `raw`, read as a tag (1: a result) and the rest."
+params = [{ name = "raw", type = "bytes" }, { name = "more", type = "optional<bytes>", pass = "empty_is_none" }]
+result = "optional<Shape>"
+none = "nil"
+throws = "EchoError"
+ok_tag = 1
+
+[[functions]]
+name = "nothing"
+symbol = "vb_echo_no_args"
+result = "u32"

@@ -1,0 +1,27 @@
+# seam/login_page.h
+module = "login_page"
+doc = "The address of a login's sign-in page."
+
+[[functions]]
+name = "normalize"
+params = [{ name = "address", type = "string" }, { name = "site", type = "string" }]
+result = "optional<rest<string>>"
+
+[[functions]]
+name = "open"
+params = [
+  { name = "host", type = "string" },
+  { name = "login_url", type = "optional<string>", pass = "empty_is_none" },
+]
+result = "optional<rest<string>>"
+
+[[functions]]
+name = "of_proposal"
+doc = "`site` and `page_site` are normalize_host of `host` and of the host of `login_url`, none where it fails (the public suffix list is not ported)."
+params = [
+  { name = "login_url", type = "optional<string>", pass = "empty_is_none" },
+  { name = "host", type = "string" },
+  { name = "site", type = "optional<string>", pass = "empty_is_none" },
+  { name = "page_site", type = "optional<string>", pass = "empty_is_none" },
+]
+result = "optional<rest<string>>"

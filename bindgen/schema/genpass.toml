@@ -1,0 +1,61 @@
+# seam/genpass.h
+module = "genpass"
+doc = "Generated passwords and the wording of their strength."
+
+[types.PasswordStyle]
+kind = "record"
+fields = [
+  { name = "words", type = "u8", doc = "2 to 10 for a password; the strength functions take any." },
+  { name = "digits", type = "bool" },
+  { name = "special", type = "bool" },
+]
+
+[types.GeneratedPassword]
+kind = "record"
+fields = [
+  { name = "used", type = "u32", doc = "Bytes of `random` used. None may be used again." },
+  { name = "password", type = "rest<string>" },
+]
+
+[types.CrackTimes]
+kind = "record"
+fields = [
+  { name = "careless_secs", type = "f64" },
+  { name = "proper_secs", type = "f64", doc = "Infinite for many words." },
+]
+
+[[functions]]
+name = "generate_password"
+doc = "A new password from `random`, 4 bytes a draw. No result when `words` is not 2 to 10 or `random` ran out: do not try again with the same bytes."
+params = [
+  { name = "style", type = "PasswordStyle", pass = "scalars" },
+  { name = "random", type = "bytes" },
+]
+result = "GeneratedPassword"
+
+[[functions]]
+name = "generate_password_system"
+doc = "A new password from the system's own random source: the one to use for real."
+params = [{ name = "style", type = "PasswordStyle", pass = "scalars" }]
+result = "rest<string>"
+
+[[functions]]
+name = "password_bits"
+params = [{ name = "style", type = "PasswordStyle", pass = "scalars" }]
+result = "u32"
+
+[[functions]]
+name = "crack_times"
+params = [{ name = "style", type = "PasswordStyle", pass = "scalars" }]
+result = "CrackTimes"
+
+[[functions]]
+name = "human_duration"
+doc = "A length of time in words."
+params = [{ name = "secs", type = "f64", c_name = "secs_bits" }]
+result = "rest<string>"
+
+[[functions]]
+name = "strength_line"
+params = [{ name = "style", type = "PasswordStyle", pass = "scalars" }]
+result = "rest<string>"

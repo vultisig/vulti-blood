@@ -1,0 +1,994 @@
+#!/usr/bin/env python3
+"""vbgen: the C header and the Swift and Kotlin wrappers of a Blood module,
+from its schema (SCHEMA.md).
+
+    vbgen c      <schema> -o <dir>    vb_<module>.h
+    vbgen swift  <schema> -o <dir>    Vb<Module>.swift, VBRuntime.swift,
+                                      CVb<Module>/ (the C module it imports)
+    vbgen kotlin <schema> -o <dir>    Vb<Module>.kt, Vb<Module>Jna.kt,
+                                      Vb<Module>Jni.kt, jni/vb_<module>_jni.c
+                                      and the runtime files
+    vbgen check  <schema> <header>    the header declares what the schema says
+
+Options: --package NAME (Kotlin, default com.vulti.blood), --native jna|jni|both
+(Kotlin, default both; the first of jna, jni is the default backing),
+--link static (Swift: archives built with --rt-prefix vb_<module>),
+--codec all (read and write every type, for tests; default: what is used).
+"""
+
+import argparse
+import re
+import sys
+import tomllib
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+class SchemaError(Exception):
+    pass
+
+
+def fail(msg):
+    raise SchemaError(msg)
+
+
+# ------------------------------------------------------------------ types
+
+SCALARS = {
+    #        Swift     Kotlin    fixed size
+    "u8": ("UInt8", "UByte", 1),
+    "u32": ("UInt32", "UInt", 4),
+    "u64": ("UInt64", "ULong", 8),
+    "bool": ("Bool", "Boolean", 1),
+    "f32": ("Float", "Float", 4),
+    "f64": ("Double", "Double", 8),
+}
+TEXTS = {"string": ("String", "String"), "bytes": ("Data", "ByteArray")}
+GENERICS = ("list", "optional", "optional_fixed", "rest")
+
+
+class T:
+    """A type: a scalar, `string`, `bytes`, a generic with one argument, or
+    a name from the schema's [types]."""
+
+    def __init__(self, kind, arg=None, name=None):
+        self.kind, self.arg, self.name = kind, arg, name
+
+    def __str__(self):
+        return self.name or (f"{self.kind}<{self.arg}>" if self.arg else self.kind)
+
+
+def parse_type(s, types, where):
+    m = re.fullmatch(r"(\w+)<(.+)>", s)
+    if m:
+        if m[1] not in GENERICS:
+            fail(f"{where}: no generic type '{m[1]}'")
+        arg = parse_type(m[2], types, where)
+        if m[1] == "rest" and arg.kind not in TEXTS:
+            fail(f"{where}: rest<> is of string or bytes")
+        if m[1] == "optional_fixed" and arg.kind not in SCALARS:
+            fail(f"{where}: optional_fixed<> is of a scalar")
+        if m[1].startswith("optional") and arg.kind.startswith("optional"):
+            fail(f"{where}: an optional of an optional")
+        return T(m[1], arg)
+    if s in SCALARS or s in TEXTS:
+        return T(s)
+    if s in types:
+        return T("named", name=s)
+    fail(f"{where}: no type '{s}'")
+
+
+# ----------------------------------------------------------------- schema
+
+KEYS = {
+    "module": {"module", "doc", "types", "functions"},
+    "type": {"kind", "doc", "fields", "values", "cases"},
+    "field": {"name", "type", "doc"},
+    "value": {"name", "code", "doc"},
+    "case": {"name", "tag", "doc", "fields"},
+    "function": {"name", "symbol", "doc", "params", "result", "none", "throws", "ok_tag"},
+    "param": {"name", "type", "pass", "c_name", "doc"},
+}
+
+
+def keys(d, what, where):
+    extra = set(d) - KEYS[what]
+    if extra:
+        fail(f"{where}: unknown key {', '.join(sorted(extra))}")
+    if "name" in KEYS[what] and not re.fullmatch(r"[a-z][a-z0-9_]*", str(d.get("name", ""))):
+        fail(f"{where}: a name in snake_case is needed, not '{d.get('name', '')}'")
+    if any(str(d.get(k, "")).startswith("vb_") for k in ("name", "c_name")):
+        fail(f"{where}: names in vb_ are the generator's own")
+
+
+class Field:
+    def __init__(self, d, types, where):
+        keys(d, "field", where)
+        self.name, self.doc = d["name"], d.get("doc", "")
+        self.type = parse_type(d.get("type", ""), types, f"{where}.{self.name}")
+
+
+class Case:
+    def __init__(self, d, types, where):
+        keys(d, "case", where)
+        self.name, self.doc, self.tag = d["name"], d.get("doc", ""), d.get("tag")
+        self.fields = [Field(f, types, f"{where}.{self.name}") for f in d.get("fields", [])]
+
+
+class Type:
+    def __init__(self, name, d, types):
+        keys(d, "type", name)
+        if not re.fullmatch(r"[A-Z][A-Za-z0-9]*", name):
+            fail(f"{name}: a type's name is in PascalCase")
+        self.name, self.kind, self.doc = name, d.get("kind"), d.get("doc", "")
+        self.fields, self.values, self.cases = [], [], []
+        want = {"record": "fields", "enum": "values", "variant": "cases", "error": "cases"}.get(self.kind)
+        if not want or not d.get(want) or {"fields", "values", "cases"} & set(d) != {want}:
+            fail(f"{name}: kind is record (fields), enum (values), variant or error (cases)")
+        if self.kind == "record":
+            self.fields = [Field(f, types, name) for f in d["fields"]]
+            unique([f.name for f in self.fields], name)
+        elif self.kind == "enum":
+            for v in d["values"]:
+                keys(v, "value", name)
+            self.values = [(v["name"], v.get("code"), v.get("doc", "")) for v in d["values"]]
+            tags([v[1] for v in self.values], name)
+            unique([v[0] for v in self.values], name)
+        else:
+            self.cases = [Case(c, types, name) for c in d["cases"]]
+            tags([c.tag for c in self.cases], name)
+            unique([c.name for c in self.cases], name)
+            for c in self.cases:
+                unique([f.name for f in c.fields], f"{name}.{c.name}")
+
+
+def unique(xs, where):
+    if len(set(xs)) != len(xs):
+        fail(f"{where}: the same name or code twice")
+
+
+def tags(xs, where):
+    if any(type(x) is not int or not 0 <= x <= 255 for x in xs):
+        fail(f"{where}: every value and case needs its byte, 0 to 255")
+    unique(xs, where)
+
+
+class Param:
+    """`c` is what the C function takes for it: ("scalar", name) or
+    ("slice", name) each."""
+
+    def __init__(self, d, m, where):
+        keys(d, "param", where)
+        self.name, self.doc = d["name"], d.get("doc", "")
+        where = f"{where}.{self.name}"
+        self.type = t = parse_type(d.get("type", ""), m.types, where)
+        cname = d.get("c_name", self.name)
+        self.how = d.get("pass") or ("scalar" if t.kind in SCALARS else "raw" if t.kind in TEXTS else "frame")
+        self.c = [("slice", cname)]
+        if self.how == "scalar" and t.kind in SCALARS:
+            self.c = [("scalar", cname)]
+        elif self.how == "scalars" and t.name and m.types[t.name].kind == "record":
+            fields = m.types[t.name].fields
+            if any(f.type.kind not in SCALARS for f in fields):
+                fail(f"{where}: pass = \"scalars\" needs a record of scalars")
+            self.c = [("scalar", f.name) for f in fields]
+        elif self.how == "empty_is_none" and t.kind == "optional" and t.arg.kind in TEXTS:
+            pass
+        elif not (self.how == "raw" and t.kind in TEXTS or self.how == "frame" and t.kind not in SCALARS):
+            fail(f"{where}: {t} cannot be passed as '{self.how}'")
+
+
+class Function:
+    def __init__(self, d, m):
+        keys(d, "function", m.name)
+        self.name, self.doc = d["name"], d.get("doc", "")
+        self.symbol = d.get("symbol", f"vb_{m.name}_{self.name}")
+        where = f"{m.name}.{self.name}"
+        self.params = [Param(p, m, where) for p in d.get("params", [])]
+        unique([p.name for p in self.params], where)
+        unique([c[1] for p in self.params for c in p.c] + ["out", "out_cap"], where)
+        self.result = parse_type(d.get("result", ""), m.types, f"{where} result")
+        self.none = d.get("none", "error")
+        if self.none not in ("error", "nil"):
+            fail(f"{where}: none is \"error\" or \"nil\"")
+        self.throws, self.ok_tag = d.get("throws"), d.get("ok_tag", 0)
+        if self.throws:
+            e = m.types.get(self.throws)
+            if not e or e.kind != "error":
+                fail(f"{where}: throws names a type of kind error")
+            if self.ok_tag in [c.tag for c in e.cases]:
+                fail(f"{where}: ok_tag {self.ok_tag} is also a case of {self.throws}")
+
+
+class Module:
+    def __init__(self, path):
+        d = tomllib.loads(Path(path).read_text())
+        keys(d, "module", path)
+        self.name, self.doc, self.path = d.get("module", ""), d.get("doc", ""), path
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", self.name):
+            fail(f"{path}: module is a name in snake_case")
+        raw = d.get("types", {})
+        self.types = dict(raw)  # names first: a type may use a later one
+        self.types = {n: Type(n, t, raw) for n, t in raw.items()}
+        self.functions = [Function(f, self) for f in d.get("functions", [])]
+        unique([f.name for f in self.functions], self.name)
+        # Two functions may be two views of one symbol.
+        self.symbols = list({f.symbol: f for f in self.functions}.values())
+        for t in self.types.values():
+            self.no_cycle(t, [])
+        self.read, self.write = set(), set()
+        for f in self.functions:
+            self.check_rest(f.result, True, f"{f.name} result")
+            self.use(f.result, self.read)
+            if f.throws:
+                self.use(T("named", name=f.throws), self.read)
+                for c in self.types[f.throws].cases:
+                    self.check_fields(c.fields, True, f.throws)
+            for p in f.params:
+                self.check_rest(p.type, False, f"{f.name}.{p.name}")
+                if p.how == "frame":
+                    self.use(p.type, self.write)
+
+    def named(self, t):
+        return self.types[t.name] if t.name else None
+
+    def parts(self, t):
+        return [f.type for f in t.fields] + [f.type for c in t.cases for f in c.fields]
+
+    def no_cycle(self, t, path):
+        if t.name in path:
+            fail(f"{t.name}: a type that holds itself")
+        for p in self.parts(t):
+            while p.arg:
+                p = p.arg
+            if p.name:
+                if self.types[p.name].kind == "error":
+                    fail(f"{t.name}: an error is only for throws")
+                self.no_cycle(self.types[p.name], path + [t.name])
+
+    def check_fields(self, fields, tail, where):
+        for i, f in enumerate(fields):
+            self.check_rest(f.type, tail and i == len(fields) - 1, f"{where}.{f.name}")
+
+    def check_rest(self, t, tail, where):
+        """rest<> has no length: only at the very end of a result."""
+        if t.kind == "rest" and not tail:
+            fail(f"{where}: rest<> is only for the end of a result")
+        if t.kind in ("list", "optional", "optional_fixed"):
+            self.check_rest(t.arg, tail and t.kind == "optional", where)
+        if t.name:
+            n = self.types[t.name]
+            self.check_fields(n.fields, tail, t.name)
+            for c in n.cases:
+                self.check_fields(c.fields, tail, t.name)
+
+    def use(self, t, into):
+        while t.arg:
+            t = t.arg
+        if t.name and t.name not in into:
+            into.add(t.name)
+            for p in self.parts(self.types[t.name]):
+                self.use(p, into)
+
+
+# ------------------------------------------------------------------ names
+
+SWIFT_WORDS = set(
+    "associatedtype class deinit enum extension fileprivate func import init inout internal let open operator "
+    "private protocol public rethrows static struct subscript typealias var break case continue default defer do "
+    "else fallthrough for guard if in repeat return switch where while as any catch false is nil super self Self "
+    "throw throws true try Type".split()
+)
+KOTLIN_WORDS = set(
+    "as break class continue do else false for fun if in interface is null object package return super this throw "
+    "true try typealias typeof val var when while".split()
+)
+
+
+def pascal(s):
+    return "".join(w[:1].upper() + w[1:] for w in s.split("_"))
+
+
+def camel(s):
+    p = pascal(s)
+    return p[:1].lower() + p[1:]
+
+
+def sw(s):
+    s = camel(s)
+    return f"`{s}`" if s in SWIFT_WORDS else s
+
+
+def sw_label(s):
+    """An argument's label: only these words need the quotes there."""
+    s = camel(s)
+    return f"`{s}`" if s in ("inout", "var", "let") else s
+
+
+def kt(s):
+    s = camel(s)
+    return f"`{s}`" if s in KOTLIN_WORDS else s
+
+
+class Out:
+    def __init__(self):
+        self.lines, self.depth = [], 0
+
+    def __call__(self, text=""):
+        for line in text.split("\n"):
+            if line.startswith(("}", ")")):
+                self.depth -= 1
+            self.lines.append("    " * self.depth + line if line else "")
+            if line.endswith(("{", "(", "->")) and not line.startswith("//"):
+                self.depth += 1
+
+    def text(self):
+        return "\n".join(self.lines) + "\n"
+
+
+def wrap(text, width=90):
+    lines, line = [], ""
+    for w in text.split():
+        if line and len(line) + 1 + len(w) > width:
+            lines.append(line)
+            line = w
+        else:
+            line = f"{line} {w}".strip()
+    return lines + [line] if line else lines
+
+
+MARK = "Generated by bindgen/vbgen from schema/{}. Do not edit."
+
+
+# ---------------------------------------------------------------------- C
+
+
+def prototype(f, m):
+    args = []
+    for p in f.params:
+        for kind, n in p.c:
+            args += [f"uint64_t {n}"] if kind == "scalar" else [f"const uint8_t *{n}", f"size_t {n}_len"]
+    return f"int32_t {f.symbol}({', '.join(args + ['uint8_t *out', 'size_t out_cap'])});"
+
+
+def fold(proto, width=80):
+    """A prototype over several lines, its arguments aligned."""
+    indent, lines, line = proto.index("(") + 1, [], ""
+    for i, a in enumerate(proto.split(", ")):
+        if i and len(line) + 2 + len(a) >= width:
+            lines.append(line + ",")
+            line = " " * indent + a
+        else:
+            line = f"{line}, {a}" if i else a
+    return "\n".join(lines + [line])
+
+
+RUNTIME = "int32_t {0}_thread_enter(void);\nvoid {0}_thread_leave(void);\nint32_t {0}_last_trap_code(void);\nconst char *{0}_last_trap_msg(void);"
+
+
+def gen_c(m, static=False):
+    guard = f"VB_{m.name.upper()}_SCHEMA_H"
+    o = [f"/* {MARK.format(Path(m.path).name)} */", f"#ifndef {guard}", f"#define {guard}", ""]
+    o += ["#include <stddef.h>", "#include <stdint.h>", "", "#ifndef VB_NONE"]
+    o += ["#define VB_NONE (-1)", "#define VB_TOO_SMALL (-2)", "#endif", ""]
+    o += ["#ifdef __cplusplus", 'extern "C" {', "#endif", ""]
+    for f in m.symbols:
+        o += [fold(prototype(f, m)), ""]
+    if static:
+        o += [f"/* blood build --rt-prefix vb_{m.name} */", RUNTIME.format(f"vb_{m.name}"), ""]
+    o += ["#ifdef __cplusplus", "}", "#endif", "", "#endif", ""]
+    return "\n".join(o)
+
+
+def prototypes(header):
+    """The seam functions a header declares: name to argument types and names."""
+    text = re.sub(r"/\*.*?\*/|//[^\n]*", " ", header, flags=re.S)
+    found = {}
+    for ret, name, args in re.findall(r"(\w+)\s+(vb_\w+)\s*\(([^)]*)\)\s*;", text):
+        if re.search(r"_(thread_enter|last_trap_code|cdylib_last_trap)$", name):
+            continue
+        found[name] = [ret] + [" ".join(re.sub(r"\*", " * ", a).split()) for a in args.split(",")]
+    return found
+
+
+def check(m, path):
+    want, have = prototypes(gen_c(m)), prototypes(Path(path).read_text())
+    # Blood's own header names a slice's halves `x_ptr` and `x_len`.
+    blood = any(a.endswith("out_ptr") for v in have.values() for a in v)
+    if blood:
+        for v in want.values():
+            for i, a in enumerate(v):
+                v[i] = a + "_ptr" if "*" in a else re.sub(r"out_cap$", "out_len", a)
+    bad = [f"{n}: not in the header" for n in want.keys() - have.keys()]
+    bad += [f"{n}: not in the schema" for n in have.keys() - want.keys()]
+    for n in sorted(want.keys() & have.keys()):
+        if want[n] != have[n]:
+            bad.append(f"{n}:\n  schema {', '.join(want[n])}\n  header {', '.join(have[n])}")
+    return sorted(bad)
+
+
+# ------------------------------------------------------------------ Swift
+
+
+def sw_type(t):
+    if t.name:
+        return t.name
+    if t.kind == "list":
+        return f"[{sw_type(t.arg)}]"
+    if t.kind in ("optional", "optional_fixed"):
+        return sw_type(t.arg) + "?"
+    if t.kind == "rest":
+        return sw_type(t.arg)
+    return (SCALARS.get(t.kind) or TEXTS[t.kind])[0]
+
+
+def sw_read(t, r, ns=""):
+    """`ns`: an extension of a nested type does not see its siblings."""
+    if t.name:
+        return f"{ns}{t.name}(from: &{r})"
+    if t.kind == "rest":
+        return f"{r}.rest{pascal(t.arg.kind)}()"
+    if t.arg:
+        inner = sw_read(t.arg, "$0", ns)
+        return f"{r}.{camel(t.kind)} {{ try {inner} }}"
+    return f"{r}.{t.kind}()"
+
+
+def sw_write(t, v, w="vbW", depth=0):
+    if t.name:
+        return f"try {v}.write(to: {w})"
+    if t.kind == "rest":
+        return f"{w}.rest{pascal(t.arg.kind)}({v})"
+    if t.kind == "optional_fixed":
+        return f"{w}.bool({v} != nil); {w}.{t.arg.kind}({v} ?? {'false' if t.arg.kind == 'bool' else '0'})"
+    if t.arg:
+        x = f"vbX{depth}"
+        return f"try {w}.{t.kind}({v}) {{ {x} in {sw_write(t.arg, x, w, depth + 1)} }}"
+    return ("try " if t.kind in TEXTS else "") + f"{w}.{t.kind}({v})"
+
+
+def sw_scalar(kind, v):
+    """A scalar as the uint64_t the seam passes."""
+    if kind == "bool":
+        return f"{v} ? 1 : 0"
+    if kind in ("f32", "f64"):
+        v += ".bitPattern"
+    return v if kind in ("u64", "f64") else f"UInt64({v})"
+
+
+def docs(o, text, more=()):
+    for line in wrap(text):
+        o(f"/// {line}")
+    for line in more:
+        o(f"/// {line}")
+
+
+def sw_fields(fields):
+    return ", ".join(f"{sw(f.name)}: {sw_type(f.type)}" for f in fields)
+
+
+def sw_decl(o, m, t):
+    docs(o, t.doc)
+    if t.kind == "record":
+        o(f"public struct {t.name}: Equatable, Hashable, Sendable {{")
+        for f in t.fields:
+            docs(o, f.doc)
+            o(f"public var {sw(f.name)}: {sw_type(f.type)}")
+        o(f"\npublic init({sw_fields(t.fields)}) {{")
+        for f in t.fields:
+            o(f"self.{camel(f.name)} = {sw(f.name)}")
+        o("}")
+    elif t.kind == "enum":
+        o(f"public enum {t.name}: UInt8, CaseIterable, Sendable {{")
+        for name, code, doc in t.values:
+            docs(o, doc)
+            o(f"case {sw(name)} = {code}")
+    else:
+        o(f"public enum {t.name}: {'Error, ' if t.kind == 'error' else ''}Equatable, Hashable, Sendable {{")
+        for c in t.cases:
+            docs(o, c.doc)
+            o(f"case {sw(c.name)}" + (f"({sw_fields(c.fields)})" if c.fields else ""))
+    o("}\n")
+
+
+def sw_codec(o, m, t):
+    ns = f"VB{pascal(m.name)}"
+    fields = lambda fs: ", ".join(f"{sw_label(f.name)}: try {sw_read(f.type, 'r', ns + '.')}" for f in fs)
+    o(f"extension {ns}.{t.name} {{")
+    if t.name in m.read:
+        o("init(from r: inout VBReader) throws {")
+        if t.kind == "record":
+            o("self.init(")
+            for i, f in enumerate(t.fields):
+                o(f"{sw_label(f.name)}: try {sw_read(f.type, 'r', ns + '.')}" + ("," if i < len(t.fields) - 1 else ""))
+            o(")")
+        elif t.kind == "enum":
+            o("guard let v = Self(rawValue: try r.u8()) else { throw VBMalformed() }")
+            o("self = v")
+        else:
+            o("switch try r.u8() {")
+            for c in t.cases:
+                o.lines.append("    " * (o.depth - 1) + f"case {c.tag}: self = .{sw(c.name)}" + (f"({fields(c.fields)})" if c.fields else ""))
+            o.lines.append("    " * (o.depth - 1) + "default: throw VBMalformed()")
+            o("}")
+        o("}")
+    if t.name in m.read and t.name in m.write:
+        o()
+    if t.name in m.write:
+        o("func write(to vbW: VBFrame) throws {")
+        if t.kind == "record":
+            for f in t.fields:
+                o(sw_write(f.type, sw(f.name)))
+        elif t.kind == "enum":
+            o("vbW.u8(rawValue)")
+        else:
+            o("switch self {")
+            for c in t.cases:
+                bind = f"(let {', let '.join(f'vbV{i}' for i in range(len(c.fields)))})" if c.fields else ""
+                o.lines.append("    " * (o.depth - 1) + f"case .{sw(c.name)}{bind}:")
+                o(f"vbW.u8({c.tag})")
+                for i, f in enumerate(c.fields):
+                    o(sw_write(f.type, f"vbV{i}"))
+            o("}")
+        o("}")
+    o("}\n")
+
+
+def sw_function(o, m, f):
+    docs(o, f.doc, [f"- Parameter {sw(p.name)}: {p.doc}" for p in f.params if p.doc])
+    result = sw_type(f.result)
+    if f.none == "nil" and not result.endswith("?"):
+        result += "?"
+    params = ", ".join(f"{sw(p.name)}: {sw_type(p.type)}" for p in f.params)
+    o(f"public static func {sw(f.name)}({params}) throws -> {result} {{")
+    args, slices = [], []
+    for p in f.params:
+        v = sw(p.name)
+        if p.how == "scalar":
+            args.append(sw_scalar(p.type.kind, v))
+        elif p.how == "scalars":
+            args += [sw_scalar(x.type.kind, f"{v}.{sw(x.name)}") for x in m.named(p.type).fields]
+        else:
+            i = len(slices)
+            if p.how == "frame":
+                o(f"let vbIn{i} = VBFrame()")
+                o(sw_write(p.type, v, f"vbIn{i}"))
+                v = f"vbIn{i}"
+            slices.append(v)
+            args += [f"vbP{i}", f"vbN{i}"]
+    for i, v in enumerate(slices):
+        o(f"{'return ' if i == 0 else ''}try vbSlice({v}) {{ vbP{i}, vbN{i} in")
+        o.depth += 1
+    call = "call" if f.none == "nil" else "require"
+    ret = "" if slices else "return "
+    o(f'{ret}try library.{call}("{f.symbol}") {{')
+    o(f"{f.symbol}({', '.join(args + ['$0', '$1'])})")
+    o.depth -= 1
+    o.lines.append("    " * o.depth + "} read: { r in")
+    o.depth += 1
+    if f.throws:
+        o("let tag = try r.u8()")
+        o(f"if tag != {f.ok_tag} {{")
+        o(f"let error = try {f.throws}(tag: tag, from: &r)")
+        o("try r.finish()")
+        o("throw error")
+        o("}")
+        o(f"return try {sw_read(f.result, 'r')}")
+    else:
+        o(f"try {sw_read(f.result, 'r')}")
+    flat = " ?? nil" if f.none == "nil" and f.result.kind.startswith("optional") else ""
+    o("}" + flat)
+    for _ in slices:
+        o("}")
+    o("}\n")
+
+
+def gen_swift(m, static=False):
+    o, ns = Out(), f"VB{pascal(m.name)}"
+    o(f"// {MARK.format(Path(m.path).name)}\n\nimport CVb{pascal(m.name)}\nimport Foundation\n")
+    docs(o, m.doc)
+    o(f"public enum {ns} {{")
+    if static:
+        rt = f"vb_{m.name}"
+        o("static let library = VBLibrary(")
+        o(f'module: "{m.name}", threadEnter: {rt}_thread_enter, threadLeave: {rt}_thread_leave,')
+        o(f"trapCode: {rt}_last_trap_code, trapMessage: {rt}_last_trap_msg")
+        o(")\n")
+    elif m.functions:
+        kinds = [k for p in m.functions[0].params for k, _ in p.c]
+        ctypes = [x for k in kinds for x in (["UInt64"] if k == "scalar" else ["UnsafePointer<UInt8>?", "Int"])]
+        ctypes += ["UnsafeMutablePointer<UInt8>?", "Int"]
+        o(f'static let library = VBLibrary(module: "{m.name}", anchor: unsafeBitCast(')
+        o(f"{m.functions[0].symbol} as @convention(c) ({', '.join(ctypes)}) -> Int32,")
+        o("to: UnsafeRawPointer.self")
+        o("))\n")
+    for t in m.types.values():
+        sw_decl(o, m, t)
+    for f in m.functions:
+        sw_function(o, m, f)
+    while not o.lines[-1]:
+        o.lines.pop()
+    o("}\n")
+    for t in m.types.values():
+        if t.kind == "error":
+            fields = lambda fs: ", ".join(f"{sw_label(f.name)}: try {sw_read(f.type, 'r', ns + '.')}" for f in fs)
+            o(f"extension {ns}.{t.name} {{")
+            o("init(tag: UInt8, from r: inout VBReader) throws {")
+            o("switch tag {")
+            for c in t.cases:
+                o.lines.append("    " * (o.depth - 1) + f"case {c.tag}: self = .{sw(c.name)}" + (f"({fields(c.fields)})" if c.fields else ""))
+            o.lines.append("    " * (o.depth - 1) + "default: throw VBMalformed()")
+            o("}\n}\n}\n")
+        elif t.name in m.read | m.write:
+            sw_codec(o, m, t)
+    while not o.lines[-1]:
+        o.lines.pop()
+    return o.text()
+
+
+# ----------------------------------------------------------------- Kotlin
+
+
+def kt_name(m, name):
+    t = m.types[name]
+    return re.sub(r"Error$", "", name) + "Exception" if t.kind == "error" else name
+
+
+def kt_type(m, t):
+    if t.name:
+        return kt_name(m, t.name)
+    if t.kind == "list":
+        return f"List<{kt_type(m, t.arg)}>"
+    if t.kind in ("optional", "optional_fixed"):
+        return kt_type(m, t.arg) + "?"
+    if t.kind == "rest":
+        return kt_type(m, t.arg)
+    return (SCALARS.get(t.kind) or TEXTS[t.kind])[1]
+
+
+def kt_read(t, r="r"):
+    if t.name:
+        return f"{t.name}.read({r})"
+    if t.kind == "rest":
+        return f"{r}.rest{pascal(t.arg.kind)}()"
+    if t.arg:
+        return f"{r}.{camel(t.kind)} {{ {kt_read(t.arg, r)} }}"
+    return f"{r}.{t.kind}()"
+
+
+def kt_write(t, v, w="vbW", depth=0):
+    if t.name:
+        return f"{v}.write({w})"
+    if t.kind == "rest":
+        return f"{w}.rest{pascal(t.arg.kind)}({v})"
+    if t.kind == "optional_fixed":
+        zero = {"bool": "false", "f32": "0f", "f64": "0.0"}.get(t.arg.kind, "0u")
+        return f"{w}.bool({v} != null); {w}.{t.arg.kind}({v} ?: {zero})"
+    if t.arg:
+        x = f"vbX{depth}"
+        return f"{w}.{t.kind}({v}) {{ {x} -> {kt_write(t.arg, x, w, depth + 1)} }}"
+    return f"{w}.{t.kind}({v})"
+
+
+def kt_scalar(kind, v):
+    """A scalar as the uint64_t the seam passes, in a Long's bits."""
+    if kind == "bool":
+        return f"if ({v}) 1L else 0L"
+    if kind == "f64":
+        return f"{v}.toRawBits()"
+    if kind == "f32":
+        return f"{v}.toRawBits().toUInt().toLong()"
+    return f"{v}.toLong()"
+
+
+def kdoc(o, text, more=()):
+    lines = wrap(text.replace("*/", "* /")) + [x.replace("*/", "* /") for x in more]
+    if len(lines) == 1:
+        o(f"/** {lines[0]} */")
+    elif lines:
+        o("/**\n" + "\n".join(f" * {x}" for x in lines) + "\n */")
+
+
+def kt_ctor(o, m, fields, tail):
+    for f in fields:
+        kdoc(o, f.doc)
+        o(f"var {kt(f.name)}: {kt_type(m, f.type)},")
+    o(tail)
+
+
+def kt_close(o):
+    while not o.lines[-1]:
+        o.lines.pop()
+    o("}\n")
+
+
+def kt_class(o, m, t):
+    kdoc(o, t.doc)
+    name = kt_name(m, t.name)
+    reads, writes = t.name in m.read, t.name in m.write
+    args = lambda fs: ", ".join(kt_read(f.type) for f in fs)
+    if t.kind == "record":
+        o(f"data class {name}(")
+        kt_ctor(o, m, t.fields, ") {")
+        if writes:
+            o("internal fun write(vbW: VbFrame) {")
+            for f in t.fields:
+                o(kt_write(f.type, kt(f.name)))
+            o("}\n")
+        if reads:
+            o("companion object {")
+            o(f"internal fun read(r: VbReader) = {name}(")
+            for f in t.fields:
+                o(kt_read(f.type) + ",")
+            o(")\n}")
+        kt_close(o)
+    elif t.kind == "enum":
+        o(f"enum class {name}(val code: UByte) {{")
+        for v, code, doc in t.values:
+            kdoc(o, doc)
+            o(f"{v.upper()}({code}u),")
+        o(";\n")
+        if writes:
+            o("internal fun write(vbW: VbFrame) = vbW.u8(code)\n")
+        if reads:
+            o("companion object {")
+            o("internal fun read(r: VbReader): " + name + " {")
+            o("val code = r.u8()\nreturn entries.firstOrNull { it.code == code } ?: throw VbMalformed()\n}\n}")
+        kt_close(o)
+    else:
+        error = t.kind == "error"
+        o(f"sealed class {name}{' : Exception()' if error else ''} {{")
+        for c in t.cases:
+            kdoc(o, c.doc)
+            base = f": {name}()"
+            if c.fields:
+                fields = ", ".join(f"val {kt(f.name)}: {kt_type(m, f.type)}" for f in c.fields)
+                o(f"{'' if error else 'data '}class {pascal(c.name)}({fields}) {base}")
+            else:
+                # An exception carries its stack: a new one each time.
+                o(f"{'class ' + pascal(c.name) if error else 'data object ' + pascal(c.name)} {base}")
+        o()
+        if writes:
+            o("internal fun write(vbW: VbFrame) {\nwhen (this) {")
+            for c in t.cases:
+                body = "; ".join([f"vbW.u8({c.tag}u)"] + [kt_write(f.type, kt(f.name)) for f in c.fields])
+                o(f"is {pascal(c.name)} -> {{ {body} }}")
+            o("}\n}\n")
+        if reads:
+            o("companion object {")
+            o(f"internal fun read(r: VbReader{', tag: UByte' if error else ''}): {name} = when ({'tag' if error else 'r.u8()'}.toInt()) {{")
+            for c in t.cases:
+                made = f"{pascal(c.name)}({args(c.fields)})" if c.fields or error else pascal(c.name)
+                o(f"{c.tag} -> {made}")
+            o("else -> throw VbMalformed()\n}\n}")
+        kt_close(o)
+
+
+def kt_function(o, m, f):
+    kdoc(o, f.doc, [f"@param {camel(p.name)} {p.doc}" for p in f.params if p.doc])
+    result = kt_type(m, f.result)
+    if f.none == "nil" and not result.endswith("?"):
+        result += "?"
+    params = ", ".join(f"{kt(p.name)}: {kt_type(m, p.type)}" for p in f.params)
+    thrown = ["VbException::class"] + ([f"{kt_name(m, f.throws)}::class"] if f.throws else [])
+    o(f"@Throws({', '.join(thrown)})")
+    o(f"fun {kt(f.name)}({params}): {result} {{")
+    args, wipe = [], []
+    for p in f.params:
+        v, i = kt(p.name), len(wipe)
+        if p.how == "scalar":
+            args.append(kt_scalar(p.type.kind, v))
+        elif p.how == "scalars":
+            args += [kt_scalar(x.type.kind, f"{v}.{kt(x.name)}") for x in m.named(p.type).fields]
+        elif p.how == "frame":
+            o(f"val vbIn{i} = VbFrame()")
+            args += [f"vbIn{i}.array", f"vbIn{i}.len"]
+            wipe.append((f"vbIn{i}.wipe()", kt_write(p.type, v, f"vbIn{i}")))
+        elif (p.type.arg or p.type).kind == "bytes":
+            # The caller's own array: not wiped here.
+            opt = "?" if p.type.arg else ""
+            args += [v, f"({v}?.size ?: 0).toLong()" if opt else f"{v}.size.toLong()"]
+        else:
+            o(f"val vbIn{i} = vbUtf8({v}{' ?: String()' if p.type.arg else ''})")
+            args += [f"vbIn{i}", f"vbIn{i}.size.toLong()"]
+            wipe.append((f"vbIn{i}.fill(0)", None))
+    if wipe:
+        o("try {")
+        for _, fill in wipe:
+            if fill:
+                o(fill)
+    opt = f.result.kind.startswith("optional")
+    call = "call" if f.none == "nil" else "requireNullable" if opt else "require"
+    o(f'return library.{call}("{f.symbol}", {{ vbN, vbOut, vbCap ->')
+    o(f"vbN.{f.symbol}({', '.join(args + ['vbOut', 'vbCap'])})")
+    o("}) { r ->")
+    if f.throws:
+        o("val tag = r.u8()")
+        o(f"if (tag != {f.ok_tag}.toUByte()) {{")
+        o(f"val error = {kt_name(m, f.throws)}.read(r, tag)\nr.finish()\nthrow error\n}}")
+    o(kt_read(f.result))
+    o("}")
+    if wipe:
+        o("} finally {")
+        for w, _ in wipe:
+            o(w)
+        o("}")
+    o("}\n")
+
+
+def kt_native_args(f):
+    a = []
+    for p in f.params:
+        for kind, n in p.c:
+            n = kt(n)
+            a += [f"{n}: Long"] if kind == "scalar" else [f"{n}: ByteArray?", f"{camel(n + '_len')}: Long"]
+    return ", ".join(a + ["out: ByteBuffer", "outCap: Long"])
+
+
+def gen_kotlin(m, package, backing):
+    o, ns = Out(), f"Vb{pascal(m.name)}"
+    o(f"// {MARK.format(Path(m.path).name)}\npackage {package}\n\nimport java.nio.ByteBuffer\n")
+    kdoc(o, m.doc)
+    o(f"object {ns} {{")
+    o(f'internal val library = VbLibrary<{ns}Native>("{m.name}") {{ {ns}{backing} }}\n')
+    for t in m.types.values():
+        kt_class(o, m, t)
+    for f in m.functions:
+        kt_function(o, m, f)
+    while not o.lines[-1]:
+        o.lines.pop()
+    o("}\n")
+    o(f"/** seam/{m.name}.h: a null array with a length is a null pointer with one. */")
+    o(f"internal interface {ns}Native : VbNative {{")
+    for f in m.symbols:
+        o(f"fun {f.symbol}({kt_native_args(f)}): Int")
+    o("}")
+    return o.text()
+
+
+def gen_jna(m, package):
+    o, ns = Out(), f"Vb{pascal(m.name)}"
+    o(f"// {MARK.format(Path(m.path).name)}\npackage {package}\n\nimport com.sun.jna.Native\nimport java.nio.ByteBuffer\n")
+    o("/** JNA's direct mapping. `size_t` as a Long: 64-bit machines only. */")
+    o(f"internal object {ns}Jna : {ns}Native {{")
+    o("override val reportsTraps: Boolean\n")
+    o(f'init {{\nNative.register({ns}Jna::class.java, VbJna.name("{m.name}"))')
+    o(f'reportsTraps = VbJna.registerTrap({ns}JnaTrap::class.java, "{m.name}")\n}}\n')
+    o(f"override fun threadEnter() = {ns}JnaTrap.blood_thread_enter()")
+    o(f"override fun trapCode() = {ns}JnaTrap.blood_last_trap_code()")
+    o(f"override fun trapMessage(): String? = {ns}JnaTrap.blood_last_trap_msg()\n")
+    for f in m.symbols:
+        o(f"external override fun {f.symbol}({kt_native_args(f)}): Int")
+    o("}\n")
+    o("/** Bound only when the library has them. */")
+    o(f"internal object {ns}JnaTrap {{")
+    o("external fun blood_thread_enter(): Int\nexternal fun blood_last_trap_code(): Int")
+    o("external fun blood_last_trap_msg(): String?\n}")
+    return o.text()
+
+
+def gen_jni(m, package):
+    o, ns = Out(), f"Vb{pascal(m.name)}"
+    o(f"// {MARK.format(Path(m.path).name)}\npackage {package}\n\nimport java.nio.ByteBuffer\n")
+    o(f"/** Through the shim jni/vb_{m.name}_jni.c, built as libvb_{m.name}_jni. */")
+    o(f"internal object {ns}Jni : {ns}Native {{")
+    o(f'init {{\nSystem.loadLibrary("vb_{m.name}_jni")\n}}\n')
+    o("override val reportsTraps: Boolean = blood()\n")
+    o("private external fun blood(): Boolean\nexternal override fun threadEnter(): Int")
+    o("external override fun trapCode(): Int\nexternal override fun trapMessage(): String?\n")
+    for f in m.symbols:
+        o(f"external override fun {f.symbol}({kt_native_args(f)}): Int")
+    o("}")
+    return o.text()
+
+
+def jni_mangle(s):
+    return s.replace("_", "_1").replace(".", "_")
+
+
+def gen_shim(m, package):
+    cls = f"Java_{jni_mangle(package)}_{jni_mangle('Vb' + pascal(m.name) + 'Jni')}_"
+    o = [f"/* {MARK.format(Path(m.path).name)} */", '#include "vb_jni.h"', f'#include "vb_{m.name}.h"', ""]
+    head = "JNIEXPORT {} JNICALL " + cls + "{}(JNIEnv *env, jobject self"
+    o += [head.format("jboolean", "blood") + ") {", "    return blood_last_trap_code != NULL;", "}", ""]
+    o += [head.format("jint", "threadEnter") + ") {", "    return blood_thread_enter();", "}", ""]
+    o += [head.format("jint", "trapCode") + ") {", "    return blood_last_trap_code();", "}", ""]
+    o += [head.format("jstring", "trapMessage") + ") {", "    const char *s = blood_last_trap_msg();"]
+    o += ["    return s == NULL ? NULL : (*env)->NewStringUTF(env, s);", "}", ""]
+    for f in m.symbols:
+        ps, args, ins = [], [], []
+        for kind, n in [c for p in f.params for c in p.c]:
+            if kind == "scalar":
+                ps.append(f"jlong j_{n}")
+                args.append(f"(uint64_t)j_{n}")
+            else:
+                ps += [f"jbyteArray j_{n}", f"jlong j_{n}_len"]
+                args += [f"in{len(ins)}.ptr", f"in{len(ins)}.len"]
+                ins.append(n)
+        o.append(head.format("jint", jni_mangle(f.symbol)) + "".join(f", {p}" for p in ps) + ", jobject j_out, jlong j_cap) {")
+        o.append("    jint r = 0;")
+        for i in range(len(ins)):
+            o.append(f"    vb_in in{i};")
+            o.append(f"    in{i}.ptr = NULL;")
+        o.append("    uint8_t *out = vb_out(env, j_out, j_cap);")
+        o.append("    if (out == NULL) return 0;")
+        got = [f"vb_in_get(env, &in{i}, j_{n}, j_{n}_len)" for i, n in enumerate(ins)]
+        call = f"r = {f.symbol}({', '.join(args + ['out', '(size_t)j_cap'])});"
+        o.append(f"    if ({' && '.join(got)}) {call}" if got else f"    {call}")
+        o += [f"    vb_in_free(&in{i});" for i in range(len(ins))]
+        o += ["    return r;", "}", ""]
+    return "\n".join(o)
+
+
+# ------------------------------------------------------------------- main
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for cmd in ("c", "swift", "kotlin"):
+        p = sub.add_parser(cmd)
+        p.add_argument("schema")
+        p.add_argument("-o", dest="dir", required=True)
+        p.add_argument("--package", default="com.vulti.blood")
+        p.add_argument("--native", choices=("jna", "jni", "both"), default="both")
+        p.add_argument("--link", choices=("dynamic", "static"), default="dynamic")
+        p.add_argument("--codec", choices=("used", "all"), default="used")
+    p = sub.add_parser("check")
+    p.add_argument("schema")
+    p.add_argument("header")
+    a = ap.parse_args()
+
+    m = Module(a.schema)
+    if a.cmd == "check":
+        bad = check(m, a.header)
+        for b in bad:
+            print(b)
+        print(f"{a.header}: " + (f"{len(bad)} differences" if bad else f"the same {len(m.symbols)} functions"))
+        return 1 if bad else 0
+
+    if a.codec == "all":
+        both = {n for n, t in m.types.items() if t.kind != "error"}
+        m.read |= both
+        m.write |= both
+    out = Path(a.dir)
+
+    def put(name, text):
+        p = out / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text)
+        print(f"{p}: {text.count(chr(10))} lines")
+
+    def runtime(name, to=None):
+        text = (HERE / "runtime" / name).read_text()
+        put(to or name, text.replace("package com.vulti.blood\n", f"package {a.package}\n"))
+
+    n = f"Vb{pascal(m.name)}"
+    if a.cmd == "c":
+        put(f"vb_{m.name}.h", gen_c(m))
+    elif a.cmd == "swift":
+        static = a.link == "static"
+        put(f"{n}.swift", gen_swift(m, static))
+        put(f"C{n}/vb_{m.name}.h", gen_c(m, static))
+        put(f"C{n}/module.modulemap", f'module C{n} {{\n    header "vb_{m.name}.h"\n    export *\n}}\n')
+        runtime("VBRuntime.swift")
+    else:
+        put(f"{n}.kt", gen_kotlin(m, a.package, "Jni" if a.native == "jni" else "Jna"))
+        runtime("VbRuntime.kt")
+        if a.native != "jni":
+            put(f"{n}Jna.kt", gen_jna(m, a.package))
+            runtime("VbJna.kt")
+        if a.native != "jna":
+            put(f"{n}Jni.kt", gen_jni(m, a.package))
+            put(f"jni/vb_{m.name}_jni.c", gen_shim(m, a.package))
+            put(f"jni/vb_{m.name}.h", gen_c(m))
+            runtime("vb_jni.h", "jni/vb_jni.h")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (SchemaError, tomllib.TOMLDecodeError, OSError) as e:
+        sys.exit(f"vbgen: {e}")
