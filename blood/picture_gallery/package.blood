@@ -1,0 +1,18 @@
+Package {
+    name: "picture_gallery"
+    version: "0.1.0"
+    ffi: Ffi {
+        symbols: [
+            // The C library: base/libm.blood's, then libmf.blood's.
+            "expf", "cos", "sin",
+            "cosf", "sinf", "__sincosf_stret", "__sincos_stret", "logf", "powf", "hypotf",
+            // The functions of ../../seam/picture_gallery.h.
+            "vb_picture_gallery_info", "vb_picture_gallery_style_of", "vb_picture_gallery_variant_of",
+            "vb_picture_gallery_name_of", "vb_picture_gallery_style_name", "vb_picture_gallery_gallery",
+            "vb_picture_gallery_render", "vb_picture_gallery_jpeg", "vb_picture_gallery_noise",
+            "vb_picture_gallery_quantize", "vb_picture_gallery_shrink", "vb_picture_gallery_screenshot",
+            "vb_picture_gallery_print_photo", "vb_picture_gallery_suite_name", "vb_picture_gallery_suite",
+            "vb_picture_gallery_math",
+        ]
+    }
+}

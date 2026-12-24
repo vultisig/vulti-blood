@@ -1,0 +1,1617 @@
+// The gallery: generated pictures to hide a key in, for a user who has no
+// photo of their own, or whose photo is too dark or busy to survive a
+// print. Natural scenes, twelve of them, each in four variants (a time of
+// day, a season, a crop). Every picture has detail everywhere at the
+// scales the mark uses (no flat sky or water), mid tones (no deep shadows,
+// no blown highlights), and no text or logo. Picture `i` is always the same
+// picture, at any size.
+//
+// A port of vulti-core's picture/hidden/gallery.rs (see README.md for the
+// pin), kept in its order and its words. Sums and products are written in
+// the Rust's order, and the generator is asked in the Rust's order: another
+// order is another picture. The Rust's `Rgbf` is written out, `[f32; 3]`
+// (Blood has no plain type alias), and its `leaf` closure is a struct with
+// a method (a Blood closure is a literal in a call, never a value).
+namespace picture.gallery
+
+@derive(Copy, Eq, Show)
+pub enum Style {
+    Lake,
+    Coast,
+    Dunes,
+    Meadow,
+    Leaves,
+    Pebbles,
+    Lagoon,
+    Blossom,
+    Farmland,
+    Canyon,
+    Rows,
+    Forest,
+}
+
+pub const STYLES: [Style; 12] = [
+    .Lake,
+    .Coast,
+    .Dunes,
+    .Meadow,
+    .Leaves,
+    .Pebbles,
+    .Lagoon,
+    .Blossom,
+    .Farmland,
+    .Canyon,
+    .Rows,
+    .Forest,
+]
+
+/// Variants of each scene.
+pub const VARIANTS: u64 = 4
+
+/// Pictures in the gallery: every scene in every variant, the scenes
+/// interleaved so neighbours differ.
+pub const GALLERY: u64 = 12 * VARIANTS
+
+pub fn Style.name(s: Style) -> str {
+    match s {
+        .Lake => "Mountain lake",
+        .Coast => "Coast",
+        .Dunes => "Dunes",
+        .Meadow => "Meadow",
+        .Leaves => "Autumn leaves",
+        .Pebbles => "Pebbles",
+        .Lagoon => "Lagoon",
+        .Blossom => "Blossom",
+        .Farmland => "Farmland",
+        .Canyon => "Canyon",
+        .Rows => "Lavender",
+        .Forest => "Forest",
+    }
+}
+
+/// The scene of gallery picture `index`.
+pub fn style_of(index: u64) -> Style { STYLES[index % STYLES.len()] }
+
+/// The variant of gallery picture `index` (0..[`VARIANTS`]).
+pub fn variant_of(index: u64) -> u64 { (index / STYLES.len()) % VARIANTS }
+
+/// Gallery picture `index`'s label.
+pub fn name_of(index: u64) -> str {
+    match (style_of(index), variant_of(index)) {
+        (.Rows, 1) => "Tulips",
+        (.Rows, 2) => "Vineyard",
+        (.Rows, 3) => "Tea",
+        (s, _) => s.name(),
+    }
+}
+
+/// Gallery picture `index` (0..[`GALLERY`]) as `w x h` RGBA.
+pub fn gallery(index: u64, w: u64, h: u64) -> Vec<u8> needs { picture.Draw } {
+    render(style_of(index), variant_of(index), 0x5eed_1000 + index, w, h)
+}
+
+fn sin(x: f32) -> f32 needs { picture.Libmf } { picture.Libmf.sinf(x) }
+fn cos(x: f32) -> f32 needs { picture.Libmf } { picture.Libmf.cosf(x) }
+
+/// The cosine and the sine of one angle: not the same bits as [`cos`] and
+/// [`sin`] (see libmf.blood).
+fn cos_sin(x: f32) -> (f32, f32) needs { picture.Libmf } {
+    let r = picture.Libmf.sincosf(x)
+    (r.cos, r.sin)
+}
+
+fn hsl(h: f32, s: f32, l: f32) -> [f32; 3] {
+    let c = (1.0 - (2.0 * l - 1.0).abs()) * s
+    let hp = h.rem_euclid(360.0) / 60.0
+    let x = c * (1.0 - (hp % 2.0 - 1.0).abs())
+    let (r, g, b): (f32, f32, f32) = match hp.to_u32() {
+        0 => (c, x, 0.0),
+        1 => (x, c, 0.0),
+        2 => (0.0, c, x),
+        3 => (0.0, x, c),
+        4 => (x, 0.0, c),
+        _ => (c, 0.0, x),
+    }
+    let m = l - c / 2.0
+    [r + m, g + m, b + m]
+}
+
+@inline
+fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+    let k = t.clamp(0.0, 1.0)
+    [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]
+}
+
+@inline
+fn shade(c: [f32; 3], k: f32) -> [f32; 3] { [c[0] * k, c[1] * k, c[2] * k] }
+
+@inline
+fn smooth(e0: f32, e1: f32, x: f32) -> f32 {
+    let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0)
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// A generator for grid cell `(a, b)`: the same cell gives the same values.
+fn cell_rng(a: i64, b: i64, seed: u64) -> picture.Rng {
+    picture.Rng.new(
+        seed ^ a.to_u64().wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ b.to_u64().wrapping_mul(0xC2B2_AE3D_27D4_EB4F),
+    )
+}
+
+/// Noise whose features are `sx` pixels wide and `sy` tall.
+fn stretched(w: u64, h: u64, sx: f32, sy: f32, octaves: u32, seed: u64) -> picture.image.Gray needs { picture.Work } {
+    let gh = std.num.max((h.to_f32() * sx / sy).round().to_u64(), 2)
+    fbm(std.num.max(w, 2), gh, sx, octaves, seed).resize(w, h)
+}
+
+fn fbm(w: u64, h: u64, scale: f32, octaves: u32, seed: u64) -> picture.image.Gray {
+    picture.image.Gray.fbm(w, h, scale, octaves, seed)
+}
+
+/// Light on the height field `hf` (features `scale` px apart): 1 plus `k`
+/// times the slope towards `(lx, ly)`, about the same at any size.
+fn relief(hf: picture.image.Gray, k: f32, scale: f32, lx: f32, ly: f32) -> picture.image.Gray {
+    let w = hf.w
+    let h = hf.h
+    let out = picture.image.Gray.new(w, h, 1.0)
+    let g = k * scale / 2.0
+    for y in 0..h {
+        let yu = if y > 0 { y - 1 } else { 0 }
+        let yd = std.num.min(y + 1, h - 1)
+        for x in 0..w {
+            let xl = if x > 0 { x - 1 } else { 0 }
+            let xr = std.num.min(x + 1, w - 1)
+            let dx = hf.px[y * w + xr] - hf.px[y * w + xl]
+            let dy = hf.px[yd * w + x] - hf.px[yu * w + x]
+            out.px[y * w + x] = 1.0 + g * (dx * lx + dy * ly)
+        }
+    }
+    out
+}
+
+/// A height line across the picture: `base - amp * n(x)` for each column.
+fn ridge_line(w: u64, scale: f32, octaves: u32, seed: u64, base: f32, amp: f32) -> Vec<f32> {
+    fbm(w, 1, scale, octaves, seed).map({ v => base - amp * v }).px
+}
+
+struct Canvas { w: u64, h: u64, px: Vec<[f32; 3]> }
+
+fn Canvas.new(w: u64, h: u64, c: [f32; 3]) -> Canvas {
+    Canvas { w, h, px: std.Vec.filled(w * h, c) }
+}
+
+fn Canvas.rgba(c: Canvas) -> Vec<u8> {
+    let out: Vec<u8> = std.Vec.filled(4 * c.px.len(), 255)
+    for i in 0..c.px.len() {
+        let p = c.px[i]
+        out[4 * i] = level(p[0])
+        out[4 * i + 1] = level(p[1])
+        out[4 * i + 2] = level(p[2])
+    }
+    out
+}
+
+/// A colour value as a byte, kept clear of black and white: room for the
+/// mark both ways.
+@inline
+fn level(v: f32) -> u8 { ((0.06 + 0.88 * v.clamp(0.0, 1.0)) * 255.0).round().to_u8() }
+
+fn Canvas.at(c: Canvas, x: f32, y: f32) -> [f32; 3] {
+    let xi = std.num.min(x.max(0.0).to_u64(), c.w - 1)
+    let yi = std.num.min(y.max(0.0).to_u64(), c.h - 1)
+    c.px[yi * c.w + xi]
+}
+
+/// Multiply in a fine texture (paper, canvas, foliage) of strength `k`.
+fn Canvas.texture(mut c: Canvas, scale: f32, k: f32, seed: u64) {
+    let t = fbm(c.w, c.h, scale, 3, seed)
+    for i in 0..c.px.len() { c.px[i] = shade(c.px[i], 1.0 + k * t.px[i]) }
+}
+
+/// The columns (or rows) from `lo` up to `hi`, inside `0..n`.
+@inline
+fn span(lo: f32, hi: f32, n: u64) -> (u64, u64) {
+    (lo.max(0.0).to_u64(), std.num.min(hi.max(0.0).to_u64(), n))
+}
+
+fn Canvas.disc(mut c: Canvas, cx: f32, cy: f32, r: f32, col: [f32; 3], alpha: f32) {
+    let (x0, x1) = span(cx - r, cx + r + 1.0, c.w)
+    let (y0, y1) = span(cy - r, cy + r + 1.0, c.h)
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let dx = x.to_f32() - cx
+            let dy = y.to_f32() - cy
+            let d = (dx * dx + dy * dy).sqrt()
+            let a = alpha * (1.0 - smooth(r - 1.0, r + 0.5, d))
+            if a > 0.0 {
+                let i = y * c.w + x
+                c.px[i] = mix(c.px[i], col, a)
+            }
+        }
+    }
+}
+
+/// A shape in its own frame: centre `(cx, cy)`, half-length `a` along
+/// `ang`, half-width `b`. `f(u, v)` (each -1..1) gives the colour there
+/// and how far inside the edge it is, in units of `b` (0 at the edge).
+@inline
+fn Canvas.shape(
+    mut c: Canvas,
+    cx: f32,
+    cy: f32,
+    a: f32,
+    b: f32,
+    ang: f32,
+    alpha: f32,
+    f: (f32, f32) -> Option<([f32; 3], f32)>,
+) needs { picture.Libmf } {
+    let (ca, sa) = cos_sin(ang)
+    let r = a.max(b) + 1.0
+    let (x0, x1) = span(cx - r, cx + r + 1.0, c.w)
+    let (y0, y1) = span(cy - r, cy + r + 1.0, c.h)
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let dx = x.to_f32() - cx
+            let dy = y.to_f32() - cy
+            let u = (dx * ca + dy * sa) / a
+            let v = (-dx * sa + dy * ca) / b
+            if u.abs() > 1.0 || v.abs() > 1.0 { continue }
+            if f(u, v) is .Some((col, inside)) {
+                let cov = (inside * b).clamp(0.0, 1.0) * alpha
+                if cov > 0.0 {
+                    let i = y * c.w + x
+                    c.px[i] = mix(c.px[i], col, cov)
+                }
+            }
+        }
+    }
+}
+
+/// A tapered stroke from `p0` (width `w0`) to `p1` (width `w1`);
+/// `f(t, across)` its colour, `t` 0..1 along it, `across` -1..1.
+@inline
+fn Canvas.stroke(
+    mut c: Canvas,
+    p0: (f32, f32),
+    p1: (f32, f32),
+    w0: f32,
+    w1: f32,
+    alpha: f32,
+    f: (f32, f32) -> [f32; 3],
+) {
+    let r = w0.max(w1) / 2.0 + 1.5
+    let (x0, x1) = span(p0.0.min(p1.0) - r, p0.0.max(p1.0) + r + 1.0, c.w)
+    let (y0, y1) = span(p0.1.min(p1.1) - r, p0.1.max(p1.1) + r + 1.0, c.h)
+    let ex = p1.0 - p0.0
+    let ey = p1.1 - p0.1
+    let l2 = (ex * ex + ey * ey).max(1e-6)
+    let l = l2.sqrt()
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let px = x.to_f32() - p0.0
+            let py = y.to_f32() - p0.1
+            let t = ((px * ex + py * ey) / l2).clamp(0.0, 1.0)
+            let qx = px - t * ex
+            let qy = py - t * ey
+            let d = (qx * qx + qy * qy).sqrt()
+            let hw = (w0 + (w1 - w0) * t) / 2.0
+            let cov = (hw - d + 0.5).clamp(0.0, 1.0) * alpha
+            if cov > 0.0 {
+                let side = (ex * py - ey * px) / l
+                let i = y * c.w + x
+                c.px[i] = mix(c.px[i], f(t, (side / hw.max(0.5)).clamp(-1.0, 1.0)), cov)
+            }
+        }
+    }
+}
+
+/// A sky down to row `bottom`: a gradient from `top` to `low`, with clouds
+/// of `cloud` covering about `amount` of it, lit on top.
+fn Canvas.sky(
+    mut c: Canvas,
+    bottom: u64,
+    top: [f32; 3],
+    low: [f32; 3],
+    cloud: [f32; 3],
+    amount: f32,
+    s: f32,
+    seed: u64,
+) needs { picture.Draw } {
+    let w = c.w
+    let y1 = std.num.max(std.num.min(bottom, c.h), 1)
+    let f = fbm(w, y1, 260.0 * s, 5, seed)
+    let g = fbm(w, y1, 40.0 * s, 3, seed ^ 0x55)
+    let stretch = stretched(w, y1, 160.0 * s, 30.0 * s, 3, seed ^ 0x66)
+    for y in 0..y1 {
+        let t = y.to_f32() / y1.to_f32()
+        let base = mix(top, low, picture.Libmf.powf(t, 1.3))
+        for x in 0..w {
+            let i = y * w + x
+            let v = f.px[i] + 0.5 * stretch.px[i] + 0.12 * g.px[i]
+            let lo = 1.3 - 2.4 * amount
+            let k = smooth(lo, lo + 1.3, v)
+            let lit = shade(cloud, 0.86 + 0.14 * smooth(-1.2, 1.2, g.px[i] - 0.5 * t))
+            c.px[i] = shade(mix(base, lit, 0.85 * k), 1.0 + 0.025 * g.px[i])
+        }
+    }
+}
+
+pub fn render(style: Style, variant: u64, seed: u64, w: u64, h: u64) -> Vec<u8> needs { picture.Draw } {
+    let rng = picture.Rng.new(seed)
+    let s = std.num.max(w, h).to_f32() / 2048.0
+    let v = variant % VARIANTS
+    let c = match style {
+        .Lake => lake(mut rng, w, h, s, seed, v),
+        .Coast => coast(mut rng, w, h, s, seed, v),
+        .Dunes => dunes(mut rng, w, h, s, seed, v),
+        .Meadow => meadow(mut rng, w, h, s, seed, v),
+        .Leaves => leaves(mut rng, w, h, s, seed, v),
+        .Pebbles => pebbles(mut rng, w, h, s, seed, v),
+        .Lagoon => lagoon(mut rng, w, h, s, seed, v),
+        .Blossom => blossom(mut rng, w, h, s, seed, v),
+        .Farmland => farmland(mut rng, w, h, s, seed, v),
+        .Canyon => canyon(mut rng, w, h, s, seed, v),
+        .Rows => rows(mut rng, w, h, s, seed, v),
+        .Forest => forest(mut rng, w, h, s, seed, v),
+    }
+    // film grain and a little canvas everywhere: detail at the mark's scale
+    c.texture(2.5 * s, 0.035, seed ^ 0xA1)
+    c.texture(12.0 * s, 0.03, seed ^ 0xA2)
+    c.rgba()
+}
+
+/// The share of the picture's area relative to a square: object counts that
+/// depend only on the shape, so a picture is the same at any size.
+fn area(w: u64, h: u64) -> f32 {
+    let l = std.num.max(w, h).to_f32()
+    (w.to_f32() / l) * (h.to_f32() / l)
+}
+
+/// `n` objects a square picture, as many as this one's shape takes.
+fn count(n: f32, w: u64, h: u64) -> u64 { (n * area(w, h)).to_u64() }
+
+/// Sky colours (top, near the horizon, clouds) for a time of day: 0 day,
+/// 1 dawn, 2 dusk, 3 hazy noon.
+fn daylight(mut rng: picture.Rng, t: u64) -> ([f32; 3], [f32; 3], [f32; 3]) {
+    match t {
+        1 => (
+            hsl(rng.range(210.0, 235.0), 0.35, 0.58),
+            hsl(rng.range(20.0, 35.0), 0.75, 0.78),
+            hsl(rng.range(10.0, 30.0), 0.6, 0.84),
+        ),
+        2 => (
+            hsl(rng.range(255.0, 280.0), 0.32, 0.42),
+            hsl(rng.range(25.0, 40.0), 0.7, 0.66),
+            hsl(rng.range(330.0, 350.0), 0.4, 0.7),
+        ),
+        3 => (
+            hsl(rng.range(195.0, 210.0), 0.35, 0.68),
+            hsl(rng.range(40.0, 50.0), 0.35, 0.84),
+            [0.95, 0.94, 0.9],
+        ),
+        _ => (
+            hsl(rng.range(205.0, 220.0), 0.55, 0.52),
+            hsl(rng.range(195.0, 205.0), 0.45, 0.8),
+            [0.96, 0.96, 0.97],
+        ),
+    }
+}
+
+/// Peaks with snow over a forested shore, mirrored in a rippled lake.
+/// Variants: day, dawn, dusk, autumn.
+fn lake(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> Canvas needs { picture.Draw } {
+    let wf = w.to_f32()
+    let hf = h.to_f32()
+    let (top, low, cloud) = daylight(mut rng, [0u64, 1, 2, 0][var])
+    let hz = hf * rng.range(0.55, 0.62)
+    let c = Canvas.new(w, h, low)
+    c.sky(hz.to_u64(), top, low, cloud, rng.range(0.3, 0.5), s, seed ^ 1)
+    // the range: sharp peaks, rock lit from one side, snow on the heights
+    let top_y = fbm(w, 1, 380.0 * s, 6, seed ^ 2)
+        .map({ v => hz - hf * (0.17 + 0.1 * (1.6 - v.abs()).max(0.0) + 0.05 * v) }).px
+    let rock_h = fbm(w, h, 140.0 * s, 5, seed ^ 3)
+    let sun: f32 = if rng.chance(0.5) { 1.0 } else { -1.0 }
+    let lit = relief(rock_h, 1.0, 140.0 * s, sun * 0.8, -0.6)
+    let rock = hsl(rng.range(20.0, 40.0), 0.12, 0.5)
+    let rock_dark = hsl(rng.range(210.0, 240.0), 0.15, 0.36)
+    let snow: [f32; 3] = [0.93, 0.94, 0.97]
+    let snowline = rng.range(0.25, 0.5)
+    let hzi = std.num.min(hz.to_u64(), h)
+    for x in 0..w {
+        for y in top_y[x].max(0.0).to_u64()..hzi {
+            let i = y * w + x
+            let d = (y.to_f32() - top_y[x]) / (hz - top_y[x]).max(1.0)
+            let l = lit.px[i].clamp(0.65, 1.35)
+            let col = shade(mix(rock, rock_dark, 0.3 + 0.5 * d), l)
+            let s_amt = smooth(0.05, -0.05, d - snowline * (1.0 + 0.4 * rock_h.px[i]))
+            if var != 3 {
+                let sn = mix(shade(snow, 0.78), snow, smooth(0.8, 1.2, l))
+                col = mix(col, sn, s_amt * smooth(0.55, 0.9, l + 0.2))
+            }
+            c.px[i] = mix(col, low, 0.3 * (1.0 - d) + 0.1)
+        }
+    }
+    // the forested shore: a band of trees, the nearer ones lower and darker
+    let shore = ridge_line(w, 300.0 * s, 4, seed ^ 4, hz - hf * 0.05, hf * 0.02)
+    let foliage = fbm(w, h, 9.0 * s, 3, seed ^ 5)
+    let green = if var == 3 {
+        hsl(rng.range(25.0, 40.0), 0.55, 0.42)
+    } else {
+        hsl(rng.range(110.0, 140.0), 0.35, 0.3)
+    }
+    for x in 0..w {
+        for y in shore[x].max(0.0).to_u64()..hzi {
+            let i = y * w + x
+            c.px[i] = shade(mix(green, low, 0.25), 1.0 + 0.18 * foliage.px[i])
+        }
+    }
+    let n = (700.0 * area(w, h) * 1.4).to_u64()
+    let trees: Vec<(f32, f32, f32, [f32; 3])> = Vec.with_capacity(n)
+    for _ in 0..n {
+        let x = rng.range(-0.02, 1.02) * wf
+        let xi = std.num.min(x.max(0.0).to_u64(), w - 1)
+        let y = shore[xi] + rng.f() * (hz - shore[xi]) + 4.0 * s
+        let ht = rng.range(28.0, 70.0) * s * (0.7 + 0.6 * rng.f())
+        let col = if var == 3 && rng.chance(0.65) {
+            hsl(rng.range(15.0, 50.0), rng.range(0.55, 0.8), rng.range(0.38, 0.55))
+        } else {
+            hsl(rng.range(100.0, 150.0), rng.range(0.25, 0.45), rng.range(0.2, 0.34))
+        }
+        trees.push((x, y, ht, col))
+    }
+    trees.sort_by { a, b => total_cmp(a.1, b.1) }
+    for (x, y, ht, col) in trees {
+        if var == 3 && col[0] > col[1] {
+            c.disc(x, y - ht * 0.45, ht * 0.4, col, 0.95)
+            c.disc(x - ht * 0.12, y - ht * 0.55, ht * 0.22, shade(col, 1.15), 0.8)
+        } else {
+            for k in 0..4u64 {
+                let f = k.to_f32() / 4.0
+                let wy = y - ht * f * 0.85
+                let half = ht * 0.3 * (1.0 - f)
+                let tip = wy - ht * 0.3
+                c.polygon(
+                    [(x, tip), (x - half, wy), (x + half, wy)],
+                    shade(col, 1.0 + 0.1 * k.to_f32()),
+                    1.0,
+                    (sun, 0.0),
+                )
+            }
+        }
+    }
+    // the lake: the scene above, mirrored, broken by ripples
+    let ripple = fbm(w, h, 50.0 * s, 4, seed ^ 6)
+    let fine = stretched(w, h, 60.0 * s, 4.0 * s, 2, seed ^ 7)
+    let water = hsl(rng.range(195.0, 215.0), 0.4, 0.38)
+    for y in hzi..h {
+        let yf = y.to_f32()
+        let d = (yf - hz) / (hf - hz).max(1.0)
+        for x in 0..w {
+            let i = y * w + x
+            let wob = ripple.px[i] * (3.0 + 18.0 * d) * s + 6.0 * s * fine.px[i] * d
+            let ry = (2.0 * hz - yf - 4.0 * s - wob * 0.6).max(0.0)
+            let refl = c.at(x.to_f32() + wob, ry)
+            let col = mix(shade(refl, 0.85), water, 0.25 + 0.4 * d)
+            c.px[i] = shade(col, 1.0 + 0.09 * fine.px[i] * (0.3 + d))
+        }
+    }
+    c
+}
+
+/// Cliffs over a sandy cove, waves rolling in under a sky. Variants: day,
+/// sunset, stormy, tropical.
+fn coast(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> Canvas needs { picture.Draw } {
+    let wf = w.to_f32()
+    let hf = h.to_f32()
+    let (top, low, cloud) = daylight(mut rng, [0u64, 2, 0, 3][var])
+    if var == 2 {
+        top = hsl(210.0, 0.12, 0.5)
+        low = hsl(200.0, 0.1, 0.72)
+        cloud = hsl(220.0, 0.08, 0.62)
+    }
+    let hz = hf * rng.range(0.3, 0.38)
+    let c = Canvas.new(w, h, low)
+    c.sky(hz.to_u64(), top, low, cloud, if var == 2 { 0.75 } else { 0.4 }, s, seed ^ 1)
+    let (deep, shallow) = match var {
+        1 => (hsl(230.0, 0.35, 0.34), hsl(20.0, 0.45, 0.55)),
+        2 => (hsl(200.0, 0.25, 0.3), hsl(180.0, 0.2, 0.5)),
+        3 => (hsl(205.0, 0.7, 0.4), hsl(175.0, 0.65, 0.58)),
+        _ => (hsl(210.0, 0.5, 0.36), hsl(185.0, 0.45, 0.55)),
+    }
+    let sand = hsl(rng.range(35.0, 45.0), 0.45, 0.72)
+    let shore = ridge_line(w, 600.0 * s, 4, seed ^ 2, hf * rng.range(0.64, 0.72), hf * 0.05)
+    let warp = fbm(w, h, 90.0 * s, 4, seed ^ 3)
+    let chop = fbm(w, h, 7.0 * s, 2, seed ^ 4)
+    let lace = fbm(w, h, 14.0 * s, 3, seed ^ 5)
+    let grains = fbm(w, h, 20.0 * s, 3, seed ^ 6)
+    for y in std.num.min(hz.to_u64(), h)..h {
+        for x in 0..w {
+            let i = y * w + x
+            let sy = shore[x]
+            let yf = y.to_f32()
+            if yf < sy {
+                let d = ((yf - hz) / (sy - hz).max(1.0)).clamp(0.0, 1.0)
+                let phase = 2.2 / (d + 0.06) + 0.9 * warp.px[i]
+                let wave = sin(phase * std.f32.TAU)
+                let col = mix(deep, shallow, picture.Libmf.powf(d, 1.6))
+                col = shade(col, 1.0 + 0.1 * wave * (0.3 + d) + 0.06 * chop.px[i])
+                // foam on the crests near the shore, lace where they break
+                let crest = smooth(0.75, 0.98, wave) * smooth(0.45, 0.9, d)
+                let foam = crest.max(smooth(0.93, 1.0, d) * smooth(-0.3, 0.6, lace.px[i]))
+                col = mix(col, [0.94, 0.95, 0.95], 0.85 * foam)
+                // glitter far out
+                col = shade(col, 1.0 + 0.12 * smooth(1.5, 2.6, chop.px[i]) * (1.0 - d))
+                c.px[i] = mix(col, low, 0.35 * picture.powi(1.0 - d, 3))
+            } else {
+                let d = (yf - sy) / (hf - sy).max(1.0)
+                let wet = smooth(0.12, 0.0, d)
+                let ripple = sin((x.to_f32() * 0.3 + yf) / (9.0 * s) + 2.0 * warp.px[i])
+                let col = shade(sand, 1.0 + 0.06 * ripple + 0.08 * grains.px[i])
+                c.px[i] = mix(col, shade(sand, 0.72), 0.6 * wet)
+            }
+        }
+    }
+    // a cliff on one side: layered rock with grass on top
+    let left = rng.chance(0.5)
+    let edge = fbm(1, h, 140.0 * s, 4, seed ^ 8)
+    let lip = fbm(w, 1, 60.0 * s, 3, seed ^ 11)
+    let rock_h = fbm(w, h, 90.0 * s, 4, seed ^ 9)
+    let lit = relief(rock_h, 0.9, 90.0 * s, if left { 0.7 } else { -0.7 }, -0.6)
+    let strata = stretched(w, h, 400.0 * s, 18.0 * s, 3, seed ^ 10)
+    let rock = hsl(rng.range(15.0, 35.0), 0.25, 0.5)
+    let grass = hsl(rng.range(85.0, 110.0), 0.4, 0.42)
+    let cliff_top = hz - hf * rng.range(0.04, 0.12)
+    let reach = wf * rng.range(0.22, 0.34)
+    for y in cliff_top.max(0.0).to_u64()..h {
+        let t = ((y.to_f32() - cliff_top) / (hf - cliff_top)).max(0.0)
+        let ex = reach * (0.75 + 0.35 * t.sqrt() + 0.12 * edge.px[y])
+        for x in 0..w {
+            let dx = if left { ex - x.to_f32() } else { x.to_f32() - (wf - ex) }
+            if dx <= 0.0 { continue }
+            let i = y * w + x
+            let col = shade(rock, lit.px[i].clamp(0.7, 1.3) * (1.0 + 0.12 * strata.px[i]))
+            col = mix(col, shade(rock, 0.6), smooth(12.0 * s, 0.0, dx) * 0.6)
+            let g = smooth(30.0 * s, 8.0 * s, y.to_f32() - cliff_top - 10.0 * s * lip.px[x])
+            col = mix(col, shade(grass, 1.0 + 0.2 * grains.px[i]), g)
+            c.px[i] = mix(col, low, 0.15 * (1.0 - t))
+        }
+    }
+    c
+}
+
+/// Sand dunes with sharp crests, a lit side and a shadow side, wind
+/// ripples on them. Variants: golden, red, dusk, pale.
+fn dunes(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> Canvas needs { picture.Draw } {
+    let wf = w.to_f32()
+    let hf = h.to_f32()
+    let (top, low, cloud) = daylight(mut rng, [3u64, 0, 2, 0][var])
+    let hz = hf * rng.range(0.2, 0.3)
+    let c = Canvas.new(w, h, low)
+    c.sky(hz.to_u64(), top, low, cloud, rng.range(0.15, 0.3), s, seed ^ 1)
+    let (sand, shadow) = match var {
+        1 => (hsl(18.0, 0.6, 0.55), hsl(350.0, 0.35, 0.34)),
+        2 => (hsl(30.0, 0.55, 0.62), hsl(260.0, 0.25, 0.36)),
+        3 => (hsl(40.0, 0.25, 0.8), hsl(215.0, 0.18, 0.58)),
+        _ => (hsl(36.0, 0.6, 0.62), hsl(20.0, 0.4, 0.38)),
+    }
+    // ridges across the view, closer together towards the horizon: a long
+    // lit slope up to a sharp crest, then the steep side in shadow
+    let warp = fbm(w, h, 420.0 * s, 4, seed ^ 2)
+    let wob = fbm(w, h, 70.0 * s, 3, seed ^ 3)
+    let grain = fbm(w, h, 5.0 * s, 2, seed ^ 4)
+    let tilt = rng.range(-0.35, 0.35)
+    let flip = rng.chance(0.5)
+    let ang = rng.range(-0.6, 0.6)
+    let (ca, sa) = cos_sin(ang)
+    for y in std.num.min(hz.to_u64(), h)..h {
+        let d = (y.to_f32() - hz) / (hf - hz)
+        // ridge spacing grows towards the viewer
+        let depth = 1.0 / (d + 0.08)
+        let period = (7.0 + 13.0 * d) * s
+        for x in 0..w {
+            let i = y * w + x
+            let u = (x.to_f32() / wf - 0.5) * depth
+            let ph = depth * 1.1 + 6.0 * d + tilt * u + 0.3 * warp.px[i] + 0.04 * wob.px[i]
+            let t = ph - ph.floor()
+            if flip { t = 1.0 - t }
+            // 0..0.8 the windward slope, lit more towards the crest; the
+            // slip face after it
+            let l = if t < 0.82 {
+                0.4 + 0.6 * picture.Libmf.powf(smooth(0.0, 0.82, t), 1.5)
+            } else {
+                0.2 + 0.25 * picture.powi(smooth(1.0, 0.82, t), 2)
+            }
+            let col = mix(shadow, sand, l)
+            let rp = (x.to_f32() * sa + y.to_f32() * ca) / period + 0.35 * wob.px[i] + 0.4 * warp.px[i]
+            let rip = sin(rp * std.f32.TAU)
+            col = shade(col, 1.0 + (0.04 + 0.06 * l) * rip + 0.04 * grain.px[i])
+            c.px[i] = mix(col, low, 0.45 * picture.powi(1.0 - d, 4))
+        }
+    }
+    // a few dry shrubs dotted about
+    for _ in 0..count(60.0, w, h) {
+        let x = rng.f() * wf
+        let d = rng.f()
+        let y = hz + d * (hf - hz)
+        let r = (3.0 + 14.0 * d) * s
+        let col = hsl(rng.range(60.0, 90.0), 0.25, 0.32)
+        for k in 0..6u64 {
+            let a = k.to_f32() * 0.9 + rng.f()
+            let (ca, sa) = cos_sin(a)
+            c.disc(
+                x + ca * r * 0.6,
+                y - r * 0.4 + sa * r * 0.3,
+                r * 0.5,
+                shade(col, 0.9 + 0.08 * k.to_f32()),
+                0.9,
+            )
+        }
+    }
+    c
+}
+
+/// A wildflower meadow under rolling hills, grass blades in front.
+/// Variants: poppies, bluebells, golden grass, alpine flowers.
+fn meadow(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> Canvas needs { picture.Draw } {
+    let wf = w.to_f32()
+    let hf = h.to_f32()
+    let (top, low, cloud) = daylight(mut rng, [0u64, 0, 3, 0][var])
+    let hz = hf * rng.range(0.3, 0.38)
+    let c = Canvas.new(w, h, low)
+    c.sky(hz.to_u64(), top, low, cloud, rng.range(0.35, 0.55), s, seed ^ 1)
+    let grass = match var {
+        2 => hsl(rng.range(42.0, 52.0), 0.5, 0.55),
+        3 => hsl(rng.range(95.0, 110.0), 0.4, 0.45),
+        _ => hsl(rng.range(85.0, 105.0), 0.45, 0.42),
+    }
+    let flowers: Vec<[f32; 3]> = match var {
+        0 => [
+            hsl(5.0, 0.8, 0.5),
+            hsl(10.0, 0.75, 0.55),
+            [0.95, 0.94, 0.9],
+            hsl(50.0, 0.8, 0.6),
+        ],
+        1 => [
+            hsl(240.0, 0.5, 0.6),
+            hsl(270.0, 0.45, 0.62),
+            [0.94, 0.94, 0.96],
+            hsl(215.0, 0.55, 0.62),
+        ],
+        2 => [
+            hsl(45.0, 0.8, 0.62),
+            hsl(25.0, 0.7, 0.55),
+            [0.95, 0.93, 0.88],
+        ],
+        _ => [
+            hsl(55.0, 0.8, 0.6),
+            hsl(300.0, 0.45, 0.65),
+            hsl(210.0, 0.6, 0.62),
+            [0.96, 0.96, 0.95],
+        ],
+    }
+    // hills: two layers, trees dotted on them
+    for k in 0..2u64 {
+        let kf = k.to_f32()
+        let (base, amp) = if k == 0 { (hz + hf * 0.03, hf * 0.05) } else { (hz + hf * 0.09, hf * 0.06) }
+        let line = ridge_line(w, 500.0 * s, 4, seed ^ (10 + k), base, amp)
+        let tex = fbm(w, h, (10.0 + 8.0 * kf) * s, 3, seed ^ (20 + k))
+        let col = mix(shade(grass, 0.9 + 0.1 * kf), low, 0.45 - 0.2 * kf)
+        for x in 0..w {
+            for y in line[x].max(0.0).to_u64()..h {
+                c.px[y * w + x] = shade(col, 1.0 + 0.1 * tex.px[y * w + x])
+            }
+        }
+        for _ in 0..count(40.0, w, h) {
+            let x = rng.f() * wf
+            let y = line[std.num.min(x.to_u64(), w - 1)] + rng.range(0.0, 20.0) * s
+            let r = rng.range(6.0, 16.0) * s * (1.0 + kf)
+            let tc = mix(hsl(rng.range(100.0, 140.0), 0.35, 0.28), low, 0.35 - 0.15 * kf)
+            c.disc(x, y - r, r, tc, 0.95)
+            c.disc(x - r * 0.3, y - r * 1.3, r * 0.6, shade(tc, 1.15), 0.9)
+        }
+    }
+    // the field, nearer is lighter, then blades and flowers by depth
+    let ground = fbm(w, h, 30.0 * s, 4, seed ^ 30)
+    let near = hz + hf * 0.12
+    for y in std.num.min((near - 40.0 * s).max(0.0).to_u64(), h)..h {
+        let k = smooth(near - 40.0 * s, near + 40.0 * s, y.to_f32())
+        for x in 0..w {
+            let i = y * w + x
+            c.px[i] = mix(c.px[i], shade(grass, 0.85 + 0.15 * ground.px[i]), k)
+        }
+    }
+    let n = count(11000.0, w, h)
+    let m = count(1300.0, w, h)
+    let items: Vec<(f32, f32, bool, f32)> = Vec.with_capacity(n + m)
+    for k in 0..n + m {
+        let d = rng.f().sqrt()
+        items.push((rng.f() * wf, near - 10.0 * s + d * (hf - near + 20.0 * s), k >= n, rng.f()))
+    }
+    items.sort_by { a, b => total_cmp(a.1, b.1) }
+    for (x, y, flower, r) in items {
+        let d = ((y - near) / (hf - near)).clamp(0.0, 1.0)
+        if flower {
+            let col = flowers[(r * flowers.len().to_f32()).to_u64() % flowers.len()]
+            let rad = (4.0 + 20.0 * d) * s * (0.7 + 0.6 * r)
+            c.stroke((x, y + rad * 2.0), (x, y), 1.2 * s, 0.8 * s, 1.0) { _, _ => shade(grass, 0.7) }
+            for p in 0..5u64 {
+                let a = p.to_f32() * 1.2566 + r * 3.0
+                let (ca, sa) = cos_sin(a)
+                c.disc(
+                    x + ca * rad * 0.55,
+                    y + sa * rad * 0.45,
+                    rad * 0.55,
+                    shade(col, 0.92 + 0.04 * p.to_f32()),
+                    0.95,
+                )
+            }
+            c.disc(x, y, rad * 0.3, hsl(45.0, 0.7, 0.4), 1.0)
+        } else {
+            let len = (10.0 + 80.0 * d) * s * (0.6 + 0.8 * r)
+            let lean = (r - 0.5) * 0.8
+            let col = shade(grass, 0.7 + 0.5 * r)
+            c.stroke((x, y), (x + lean * len, y - len), (1.0 + 3.0 * d) * s, 0.4 * s, 0.95) { t, a =>
+                shade(col, 0.85 + 0.25 * t + 0.08 * a)
+            }
+        }
+    }
+    c
+}
+
+/// One fallen leaf's look, for [`Canvas.shape`].
+@derive(Copy)
+struct Leaf { col: [f32; 3], lobed: bool, curl: f32 }
+
+fn Leaf.at(l: Leaf, u: f32, v0: f32) -> Option<([f32; 3], f32)> needs { picture.Libmf } {
+    let v = v0 - l.curl * (1.0 - u * u)
+    let half = picture.Libmf.powf((1.0 - u * u).max(0.0), 0.8)
+    if l.lobed { half = half * (0.8 + 0.2 * cos(u * 9.0).abs()) }
+    let inside = half - v.abs()
+    if inside <= 0.0 { return .None }
+    let vein = (1.0 - smooth(0.0, 0.05, v.abs())) * 0.12
+        + (1.0 - smooth(0.0, 0.08, ((u * 6.0 + v.abs() * 4.0).fract() - 0.5).abs())) * 0.04
+    .Some((shade(l.col, 1.0 - vein + 0.12 * v), inside))
+}
+
+/// Fallen leaves on the forest floor, seen from above. Variants: maple
+/// reds, golden birch, mixed with green, wet oak browns.
+fn leaves(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> Canvas needs { picture.Draw } {
+    let wf = w.to_f32()
+    let hf = h.to_f32()
+    let soil = match var {
+        3 => hsl(25.0, 0.3, 0.36),
+        1 => hsl(rng.range(28.0, 36.0), 0.35, 0.42),
+        _ => hsl(rng.range(25.0, 35.0), 0.3, 0.42),
+    }
+    let c = Canvas.new(w, h, soil)
+    let g = fbm(w, h, 40.0 * s, 5, seed ^ 1)
+    for i in 0..w * h { c.px[i] = shade(soil, 1.0 + 0.15 * g.px[i]) }
+    let pal: Vec<[f32; 3]> = match var {
+        0 => [
+            hsl(5.0, 0.7, 0.45),
+            hsl(15.0, 0.75, 0.5),
+            hsl(28.0, 0.8, 0.52),
+            hsl(40.0, 0.75, 0.55),
+            hsl(355.0, 0.55, 0.38),
+        ],
+        1 => [
+            hsl(42.0, 0.65, 0.5),
+            hsl(48.0, 0.6, 0.54),
+            hsl(35.0, 0.6, 0.46),
+            hsl(52.0, 0.5, 0.58),
+            hsl(30.0, 0.5, 0.42),
+        ],
+        2 => [
+            hsl(95.0, 0.45, 0.45),
+            hsl(70.0, 0.55, 0.5),
+            hsl(40.0, 0.75, 0.55),
+            hsl(20.0, 0.7, 0.48),
+            hsl(110.0, 0.35, 0.38),
+        ],
+        _ => [
+            hsl(25.0, 0.5, 0.38),
+            hsl(32.0, 0.55, 0.45),
+            hsl(20.0, 0.45, 0.32),
+            hsl(40.0, 0.5, 0.5),
+        ],
+    }
+    // twigs
+    for _ in 0..count(120.0, w, h) {
+        let x = rng.f() * wf
+        let y = rng.f() * hf
+        let a = rng.range(0.0, 6.283)
+        let l = rng.range(40.0, 160.0) * s
+        let col = hsl(25.0, 0.3, rng.range(0.22, 0.4))
+        let (ca, sa) = cos_sin(a)
+        c.stroke((x, y), (x + ca * l, y + sa * l), 5.0 * s, 2.5 * s, 1.0) { _, a =>
+            shade(col, 1.0 + 0.2 * a)
+        }
+    }
+    for _ in 0..count(1200.0, w, h) {
+        let x = rng.f() * wf
+        let y = rng.f() * hf
+        let len = rng.range(28.0, 70.0) * s
+        let wid = len * rng.range(0.35, 0.6)
+        let ang = rng.range(0.0, 6.283)
+        let col = shade(pal[rng.below(pal.len())], rng.range(0.92, 1.06))
+        let lobed = rng.chance(if var == 0 { 0.6 } else { 0.25 })
+        let curl = rng.range(-0.25, 0.25)
+        let leaf = Leaf { col, lobed, curl }
+        // its shadow, then the leaf
+        c.shape(x + 5.0 * s, y + 6.0 * s, len, wid, ang, 0.2) { u, v =>
+            if leaf.at(u, v) is .Some((_, i)) { .Some((shade(soil, 0.6), i)) } else { .None }
+        }
+        c.shape(x, y, len, wid, ang, 1.0) { u, v => leaf.at(u, v) }
+        // a stalk
+        let (ca, sa) = cos_sin(ang)
+        c.stroke(
+            (x - ca * len, y - sa * len),
+            (x - ca * len * 1.35, y - sa * len * 1.35),
+            2.5 * s,
+            1.5 * s,
+            1.0,
+        ) { _, _ => shade(col, 0.7) }
+    }
+    if var == 3 {
+        // wet: a sheen
+        let sheen = fbm(w, h, 120.0 * s, 3, seed ^ 2)
+        for i in 0..w * h { c.px[i] = shade(c.px[i], 1.0 + 0.1 * smooth(0.5, 1.8, sheen.px[i])) }
+    }
+    c
+}
+
+/// River stones, packed, lit from above. Variants: granite greys, warm
+/// browns, wet slate, coloured jasper.
+fn pebbles(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> Canvas needs { picture.Draw } {
+    let wf = w.to_f32()
+    let hf = h.to_f32()
+    let gap = hsl(rng.range(30.0, 45.0), 0.25, 0.4)
+    let c = Canvas.new(w, h, gap)
+    let sand = fbm(w, h, 6.0 * s, 3, seed ^ 1)
+    for i in 0..w * h { c.px[i] = shade(gap, 1.0 + 0.2 * sand.px[i]) }
+    let speck = fbm(w, h, 3.0 * s, 2, seed ^ 2)
+    let cloud = fbm(w, h, 25.0 * s, 3, seed ^ 3)
+    let pal: Vec<[f32; 3]> = match var {
+        0 => [
+            hsl(30.0, 0.05, 0.6),
+            hsl(210.0, 0.06, 0.5),
+            hsl(20.0, 0.1, 0.68),
+            hsl(0.0, 0.0, 0.42),
+        ],
+        1 => [
+            hsl(25.0, 0.3, 0.55),
+            hsl(35.0, 0.35, 0.65),
+            hsl(15.0, 0.3, 0.45),
+            hsl(40.0, 0.2, 0.72),
+        ],
+        2 => [
+            hsl(200.0, 0.15, 0.4),
+            hsl(160.0, 0.12, 0.42),
+            hsl(220.0, 0.12, 0.5),
+            hsl(30.0, 0.15, 0.5),
+        ],
+        _ => [
+            hsl(5.0, 0.45, 0.48),
+            hsl(30.0, 0.5, 0.58),
+            hsl(150.0, 0.25, 0.45),
+            hsl(260.0, 0.15, 0.5),
+            hsl(45.0, 0.4, 0.68),
+        ],
+    }
+    let wet = var == 2
+    let cell = rng.range(70.0, 110.0) * s
+    let gw = (wf / cell).to_i64() + 2
+    let gh = (hf / cell).to_i64() + 2
+    for gy in -1..gh {
+        for gx in -1..gw {
+            let r = cell_rng(gx, gy, seed)
+            let x = (gx.to_f32() + r.range(0.2, 0.8)) * cell
+            let y = (gy.to_f32() + r.range(0.2, 0.8)) * cell
+            let a = cell * r.range(0.5, 0.72)
+            let b = a * r.range(0.6, 0.95)
+            let ang = r.range(0.0, 3.14)
+            let col = shade(pal[r.below(pal.len())], r.range(0.88, 1.1))
+            let speck_col = if r.chance(0.5) { shade(col, 0.6) } else { shade(col, 1.3) }
+            let (ca, sa) = cos_sin(ang)
+            c.shape(x + 6.0 * s, y + 8.0 * s, a, b, ang, 0.45) { u, v =>
+                let r2 = u * u + v * v
+                if r2 < 1.0 { .Some((shade(gap, 0.55), (1.0 - r2.sqrt()) * 3.0)) } else { .None }
+            }
+            c.shape(x, y, a, b, ang, 1.0) { u, v =>
+                let r2 = u * u + v * v
+                if r2 >= 1.0 { return .None }
+                // back to the picture's pixel for the textures
+                let px = x + (u * a) * ca - (v * b) * sa
+                let py = y + (u * a) * sa + (v * b) * ca
+                let i = std.num.min(py.max(0.0).to_u64(), h - 1) * w + std.num.min(px.max(0.0).to_u64(), w - 1)
+                let lx = px - x
+                let ly = py - y
+                let lit = 0.78 + 0.3 * (-(lx * 0.5 + ly * 0.8) / a) + 0.2 * (1.0 - r2).sqrt()
+                let tint = shade(col, lit * (1.0 + 0.08 * cloud.px[i]))
+                tint = mix(tint, speck_col, 0.6 * smooth(1.2, 2.0, speck.px[i]))
+                if wet {
+                    let hl = smooth(0.25, 0.0, (picture.powi(u + 0.35, 2) + picture.powi(v + 0.4, 2)).sqrt())
+                    tint = mix(tint, [0.95, 0.96, 0.97], 0.6 * hl)
+                }
+                .Some((tint, (1.0 - r2.sqrt()) * 3.0))
+            }
+        }
+    }
+    c
+}
+
+/// A tropical lagoon from above: sand, turquoise shallows with sunlight
+/// netting the bottom, coral, deep water. Variants: classic, an island,
+/// sea grass, sandbars.
+fn lagoon(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> Canvas needs { picture.Draw } {
+    let wf = w.to_f32()
+    let hf = h.to_f32()
+    let c = Canvas.new(w, h, [0.5, 0.7, 0.8])
+    let depth = fbm(w, h, 520.0 * s, 5, seed ^ 1)
+    let caus1 = fbm(w, h, 34.0 * s, 2, seed ^ 2)
+    let caus2 = fbm(w, h, 22.0 * s, 2, seed ^ 3)
+    let coral = fbm(w, h, 40.0 * s, 4, seed ^ 4)
+    let chop = fbm(w, h, 9.0 * s, 2, seed ^ 5)
+    let warp = fbm(w, h, 60.0 * s, 3, seed ^ 6)
+    let ang = rng.range(0.0, 6.283)
+    let (gx, gy) = cos_sin(ang)
+    let sand = hsl(rng.range(40.0, 48.0), 0.45, 0.78)
+    let shallow = hsl(rng.range(172.0, 182.0), 0.6, 0.62)
+    let mid = hsl(rng.range(185.0, 195.0), 0.6, 0.45)
+    let deep = hsl(rng.range(205.0, 215.0), 0.6, 0.33)
+    let green = hsl(rng.range(95.0, 130.0), 0.4, 0.32)
+    for y in 0..h {
+        for x in 0..w {
+            let i = y * w + x
+            let u = x.to_f32() / wf - 0.5
+            let v = y.to_f32() / hf - 0.5
+            let d = 0.55 * depth.px[i] + 1.3 * (u * gx + v * gy)
+            if var == 3 { d = d + 0.6 * sin((u * gy - v * gx) * 9.0 + 2.0 * warp.px[i]) }
+            c.px[i] = if var == 1 && d < -1.3 {
+                // the island: green inland, a white beach round it
+                let beach = smooth(-1.3, -1.45, d)
+                mix(sand, shade(green, 1.0 + 0.3 * coral.px[i]), beach)
+            } else if d < -0.6 {
+                let rip = sin((x.to_f32() * gy - y.to_f32() * gx) / (10.0 * s) + 2.5 * warp.px[i])
+                shade(sand, 1.0 + 0.05 * rip + 0.05 * chop.px[i])
+            } else {
+                let t = smooth(-0.6, 1.4, d)
+                let col = if t < 0.4 {
+                    mix(mix(sand, shallow, 0.6), shallow, t / 0.4)
+                } else if t < 0.75 {
+                    mix(shallow, mid, (t - 0.4) / 0.35)
+                } else {
+                    mix(mid, deep, (t - 0.75) / 0.25)
+                }
+                // sunlight netting on the bottom, strongest where shallow
+                let net = smooth(0.82, 0.98, 1.0 - (caus1.px[i] + 0.6 * caus2.px[i]).abs() * 0.5)
+                col = mix(col, [0.92, 0.98, 0.97], 0.45 * net * (1.0 - t))
+                // coral heads, or sea grass, in the middle depths
+                let band = smooth(0.15, 0.35, t) * smooth(0.75, 0.55, t)
+                let patch = smooth(0.3, 1.0, coral.px[i] + 0.5 * depth.px[i])
+                let reef = if var == 2 {
+                    hsl(110.0, 0.35, 0.32)
+                } else {
+                    hsl(18.0 + 18.0 * depth.px[i], 0.3, 0.35)
+                }
+                col = mix(col, shade(reef, 1.0 + 0.25 * caus2.px[i]), 0.75 * band * patch)
+                // surf where the reef drops off
+                let surf = smooth(0.1, 0.0, (t - 0.72).abs()) * smooth(0.0, 1.0, warp.px[i] + 0.4 * chop.px[i])
+                col = mix(col, [0.95, 0.97, 0.97], 0.6 * surf)
+                shade(col, 1.0 + 0.05 * chop.px[i])
+            }
+        }
+    }
+    if var == 1 {
+        // palms on the island, seen from above
+        for _ in 0..count(160.0, w, h) {
+            let x = rng.f() * wf
+            let y = rng.f() * hf
+            let i = std.num.min(y.to_u64(), h - 1) * w + std.num.min(x.to_u64(), w - 1)
+            let u = x / wf - 0.5
+            let v = y / hf - 0.5
+            if 0.55 * depth.px[i] + 1.3 * (u * gx + v * gy) > -1.55 { continue }
+            let r = rng.range(14.0, 26.0) * s
+            let a0 = rng.f() * 6.283
+            for k in 0..7u64 {
+                let a = a0 + k.to_f32() * 0.9
+                let (ca, sa) = cos_sin(a)
+                c.stroke((x, y), (x + ca * r, y + sa * r), 4.0 * s, 1.0 * s, 0.95) { t, _ =>
+                    shade(green, 1.3 - 0.4 * t)
+                }
+            }
+        }
+    }
+    c
+}
+
+/// Branches in blossom against a soft sky, petals falling, out-of-focus
+/// light behind. Variants: pink cherry, white on green, deep plum, peach
+/// evening.
+fn blossom(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> Canvas needs { picture.Draw } {
+    let wf = w.to_f32()
+    let hf = h.to_f32()
+    let (bg_top, bg_low, petal, petal2): ([f32; 3], [f32; 3], [f32; 3], [f32; 3]) = match var {
+        1 => (
+            hsl(110.0, 0.2, 0.55),
+            hsl(80.0, 0.25, 0.72),
+            [0.96, 0.96, 0.94],
+            hsl(90.0, 0.4, 0.85),
+        ),
+        2 => (
+            hsl(40.0, 0.3, 0.8),
+            hsl(30.0, 0.35, 0.7),
+            hsl(330.0, 0.6, 0.55),
+            hsl(340.0, 0.5, 0.68),
+        ),
+        3 => (
+            hsl(25.0, 0.5, 0.7),
+            hsl(280.0, 0.25, 0.55),
+            hsl(345.0, 0.55, 0.78),
+            [0.97, 0.92, 0.9],
+        ),
+        _ => (
+            hsl(205.0, 0.5, 0.62),
+            hsl(195.0, 0.35, 0.82),
+            hsl(340.0, 0.55, 0.8),
+            [0.98, 0.94, 0.95],
+        ),
+    }
+    let c = Canvas.new(w, h, bg_low)
+    let soft = fbm(w, h, 300.0 * s, 4, seed ^ 1)
+    for y in 0..h {
+        for x in 0..w {
+            let i = y * w + x
+            c.px[i] = shade(mix(bg_top, bg_low, y.to_f32() / hf + 0.2 * soft.px[i]), 1.0 + 0.05 * soft.px[i])
+        }
+    }
+    // out-of-focus blossom behind
+    for _ in 0..count(260.0, w, h) {
+        let r = rng.range(18.0, 80.0) * s
+        let col = mix(petal, petal2, rng.f())
+        c.disc(rng.f() * wf, rng.f() * hf, r, col, rng.range(0.15, 0.35))
+    }
+    let bark = hsl(rng.range(15.0, 25.0), 0.25, 0.28)
+    // branches grow in from one edge
+    let stack: Vec<((f32, f32), f32, f32, u64)> = []
+    for _ in 0..2 + rng.below(2) {
+        let (p, a): ((f32, f32), f32) = match rng.below(3) {
+            0 => ((-10.0 * s, rng.range(0.2, 0.8) * hf), rng.range(-0.5, 0.3)),
+            1 => ((wf + 10.0 * s, rng.range(0.2, 0.8) * hf), 3.14 + rng.range(-0.3, 0.5)),
+            _ => ((rng.range(0.2, 0.8) * wf, -10.0 * s), 1.57 + rng.range(-0.6, 0.6)),
+        }
+        stack.push((p, a, 46.0 * s, 0))
+    }
+    let spots: Vec<(f32, f32)> = []
+    while stack.len() > 0 {
+        let (p, a, wd, depth) = stack[stack.len() - 1]
+        stack.truncate(stack.len() - 1)
+        let len = rng.range(110.0, 220.0) * s * picture.powi(0.85, depth.to_u32())
+        let bend = rng.range(-0.35, 0.35)
+        let q = p
+        let ang = a
+        let segs: f32 = 4.0
+        for k in 0..4u64 {
+            ang = ang + (bend / segs + rng.range(-0.15, 0.15))
+            let (ca, sa) = cos_sin(ang)
+            let nq = (q.0 + ca * len / segs, q.1 + sa * len / segs)
+            let w0 = wd * (1.0 - 0.25 * k.to_f32() / segs)
+            let w1 = wd * (1.0 - 0.25 * (k + 1).to_f32() / segs)
+            c.stroke(q, nq, w0, w1, 1.0) { t, across =>
+                shade(bark, 0.85 + 0.3 * (-across).max(0.0) + 0.05 * sin(t * 40.0))
+            }
+            if depth >= 2 && k % 2 == 1 { spots.push(nq) }
+            q = nq
+        }
+        if depth < 5 {
+            let n = if depth < 2 { 2 } else { 1 + rng.below(2) }
+            for _ in 0..n {
+                let na = ang + rng.range(0.3, 0.8) * (if rng.chance(0.5) { 1.0 } else { -1.0 })
+                stack.push((q, na, wd * 0.68, depth + 1))
+            }
+            stack.push((q, ang + rng.range(-0.2, 0.2), wd * 0.75, depth + 1))
+        }
+    }
+    // flowers in clusters along the twigs
+    for (x, y) in spots {
+        for _ in 0..1 + rng.below(3) {
+            let r = rng.range(16.0, 28.0) * s
+            let fx = x + rng.range(-1.2, 1.2) * r
+            let fy = y + rng.range(-1.2, 1.2) * r
+            let rot = rng.f() * 6.283
+            let col = mix(petal, petal2, rng.f())
+            for k in 0..5u64 {
+                let a = rot + k.to_f32() * 1.2566
+                let (ca, sa) = cos_sin(a)
+                c.shape(fx + ca * r * 0.55, fy + sa * r * 0.55, r * 0.6, r * 0.42, a, 1.0) { u, v =>
+                    let r2 = u * u + v * v
+                    if r2 >= 1.0 { return .None }
+                    .Some((
+                        shade(col, 0.88 + 0.14 * u - 0.05 * sin(u * 8.0).abs()),
+                        (1.0 - r2.sqrt()) * 2.0,
+                    ))
+                }
+            }
+            c.disc(fx, fy, r * 0.22, hsl(345.0, 0.5, 0.45), 1.0)
+            for k in 0..6u64 {
+                let a = rot + k.to_f32() * 1.047
+                let (ca, sa) = cos_sin(a)
+                c.disc(fx + ca * r * 0.32, fy + sa * r * 0.32, 1.6 * s, hsl(45.0, 0.7, 0.55), 1.0)
+            }
+        }
+    }
+    // petals in the air
+    for _ in 0..count(160.0, w, h) {
+        let r = rng.range(5.0, 11.0) * s
+        let col = mix(petal, petal2, rng.f())
+        c.shape(rng.f() * wf, rng.f() * hf, r, r * 0.6, rng.f() * 6.283, 0.95) { u, v =>
+            let r2 = u * u + v * v
+            if r2 < 1.0 { .Some((shade(col, 0.9 + 0.1 * u), (1.0 - r2.sqrt()) * 2.0)) } else { .None }
+        }
+    }
+    c
+}
+
+/// Patchwork fields seen from a hill: crops in rows, hedges between them,
+/// trees along the hedges. Variants: green summer, golden harvest,
+/// spring rapeseed, ploughed autumn.
+fn farmland(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> Canvas needs { picture.Draw } {
+    let wf = w.to_f32()
+    let hf = h.to_f32()
+    let (top, low, cloud) = daylight(mut rng, [0u64, 3, 0, 1][var])
+    let hz = hf * rng.range(0.16, 0.24)
+    let c = Canvas.new(w, h, low)
+    c.sky(hz.to_u64(), top, low, cloud, rng.range(0.35, 0.55), s, seed ^ 1)
+    let crops: Vec<[f32; 3]> = match var {
+        1 => [
+            hsl(45.0, 0.65, 0.62),
+            hsl(38.0, 0.55, 0.55),
+            hsl(90.0, 0.35, 0.45),
+            hsl(30.0, 0.35, 0.45),
+            hsl(50.0, 0.5, 0.7),
+        ],
+        2 => [
+            hsl(55.0, 0.85, 0.58),
+            hsl(95.0, 0.45, 0.45),
+            hsl(110.0, 0.4, 0.38),
+            hsl(80.0, 0.45, 0.55),
+            hsl(30.0, 0.3, 0.42),
+        ],
+        3 => [
+            hsl(25.0, 0.35, 0.38),
+            hsl(30.0, 0.3, 0.46),
+            hsl(95.0, 0.3, 0.42),
+            hsl(40.0, 0.45, 0.55),
+            hsl(20.0, 0.3, 0.32),
+        ],
+        _ => [
+            hsl(95.0, 0.45, 0.45),
+            hsl(110.0, 0.4, 0.38),
+            hsl(75.0, 0.45, 0.5),
+            hsl(45.0, 0.55, 0.6),
+            hsl(130.0, 0.3, 0.42),
+        ],
+    }
+    let hedge = hsl(rng.range(100.0, 130.0), 0.35, 0.26)
+    let bump = fbm(w, h, 5.0 * s, 2, seed ^ 2)
+    let tone = fbm(w, h, 60.0 * s, 3, seed ^ 3)
+    let hills = ridge_line(w, 400.0 * s, 4, seed ^ 4, hz, hf * 0.025)
+    let x0 = rng.range(-5.0, 5.0)
+    for y in 0..h {
+        for x in 0..w {
+            let i = y * w + x
+            let yf = y.to_f32()
+            if yf < hills[x] { continue }
+            let d = ((yf - hz) / (hf - hz)).max(0.0)
+            let z = 1.0 / (d + 0.07)
+            let wx = x0 + (x.to_f32() / wf - 0.5) * z * 2.2
+            let wy = z * 0.9
+            let cx = wx.floor().to_i64()
+            let cy = wy.floor().to_i64()
+            let d1 = std.f32.MAX
+            let d2 = std.f32.MAX
+            let id: (i64, i64) = (0, 0)
+            for j in -1..=1i64 {
+                for k in -1..=1i64 {
+                    let r = cell_rng(cx + k, cy + j, seed)
+                    let px = (cx + k).to_f32() + r.range(0.1, 0.9)
+                    let py = (cy + j).to_f32() + r.range(0.1, 0.9)
+                    // fields are wider than deep
+                    let dd = picture.Libmf.hypotf((wx - px) * 0.8, wy - py)
+                    if dd < d1 {
+                        d2 = d1
+                        d1 = dd
+                        id = (cx + k, cy + j)
+                    } else if dd < d2 {
+                        d2 = dd
+                    }
+                }
+            }
+            let r = cell_rng(id.0, id.1, seed ^ 9)
+            let col = shade(crops[r.below(crops.len())], r.range(0.88, 1.1))
+            let ra = r.range(0.0, 3.14)
+            let freq = r.range(14.0, 30.0)
+            // rows, faded where they would be finer than a few pixels
+            let foot = z * z * 0.9 / hf * freq
+            let (ca, sa) = cos_sin(ra)
+            let rows = sin((wx * ca + wy * sa) * freq * std.f32.TAU)
+            let fade = smooth(0.35, 0.12, foot)
+            let px = shade(col, 1.0 + 0.11 * rows * fade + 0.06 * tone.px[i])
+            let border = (d2 - d1) / (0.05 * z.sqrt() * 0.5)
+            if border < 1.0 { px = shade(hedge, 1.0 + 0.25 * bump.px[i]) }
+            c.px[i] = mix(px, low, 0.55 * picture.powi(1.0 - d, 5))
+        }
+    }
+    // trees along the hedges: dots that grow nearer
+    for _ in 0..count(900.0, w, h) {
+        let x = rng.f() * wf
+        let y = hz + picture.Libmf.powf(rng.f(), 0.7) * (hf - hz)
+        let i = std.num.min(y.to_u64(), h - 1) * w + std.num.min(x.to_u64(), w - 1)
+        if c.px[i][1] > hedge[1] * 1.3 { continue }
+        let d = (y - hz) / (hf - hz)
+        let r = (2.0 + 16.0 * d) * s
+        let col = mix(shade(hedge, rng.range(0.9, 1.25)), low, 0.3 * picture.powi(1.0 - d, 3))
+        c.disc(x + r * 0.4, y + r * 0.3, r, shade(hedge, 0.7), 0.5)
+        c.disc(x, y, r, col, 1.0)
+        c.disc(x - r * 0.3, y - r * 0.3, r * 0.5, shade(col, 1.2), 0.8)
+    }
+    c
+}
+
+/// Layered rock: mesas and cliffs in bands of colour, a river below.
+/// Variants: red rock, golden hour, banded tan, river gorge.
+fn canyon(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> Canvas needs { picture.Draw } {
+    let hf = h.to_f32()
+    let (top, low, cloud) = daylight(mut rng, [0u64, 1, 3, 0][var])
+    let hz = hf * rng.range(0.16, 0.26)
+    let c = Canvas.new(w, h, low)
+    c.sky(hz.to_u64() + (hf * 0.06).to_u64(), top, low, cloud, rng.range(0.25, 0.45), s, seed ^ 1)
+    let bands: Vec<[f32; 3]> = match var {
+        2 => [
+            hsl(35.0, 0.35, 0.7),
+            hsl(25.0, 0.4, 0.55),
+            hsl(40.0, 0.3, 0.78),
+            hsl(15.0, 0.35, 0.48),
+            hsl(30.0, 0.25, 0.62),
+        ],
+        1 => [
+            hsl(25.0, 0.7, 0.55),
+            hsl(15.0, 0.65, 0.45),
+            hsl(35.0, 0.7, 0.65),
+            hsl(8.0, 0.55, 0.4),
+            hsl(30.0, 0.5, 0.72),
+        ],
+        _ => [
+            hsl(12.0, 0.6, 0.48),
+            hsl(20.0, 0.55, 0.58),
+            hsl(30.0, 0.45, 0.7),
+            hsl(5.0, 0.5, 0.38),
+            hsl(18.0, 0.4, 0.62),
+        ],
+    }
+    // band colours down the strata coordinate
+    let strata: Vec<[f32; 3]> = []
+    for _ in 0..400 {
+        let b = bands[rng.below(bands.len())]
+        // bands differ in colour more than in lightness
+        let col = mix(b, shade([0.6, 0.45, 0.38], 1.0), 0.35)
+        for _ in 0..1 + rng.below(4) { strata.push(col) }
+    }
+    let rock_h = fbm(w, h, 110.0 * s, 4, seed ^ 2)
+    let sunx: f32 = if rng.chance(0.5) { 0.8 } else { -0.8 }
+    let lit = relief(rock_h, 0.45, 110.0 * s, sunx, -0.5)
+    let streak = stretched(w, h, 10.0 * s, 160.0 * s, 3, seed ^ 3)
+    let warp = fbm(w, h, 300.0 * s, 3, seed ^ 4)
+    let tilt = rng.range(-0.06, 0.06)
+    let layers: u64 = 4
+    for k in 0..layers {
+        let f = k.to_f32() / (layers - 1).to_f32()
+        let base = hz + hf * (0.02 + 0.2 * f)
+        // flat mesa tops: the line stepped, then softened
+        let line = fbm(w, 1, (250.0 + 200.0 * f) * s, 4, seed ^ (10 + k))
+            .map({ v => base - hf * 0.1 * (0.6 * v + 0.4 * smooth(-0.3, 0.3, v)) }).px
+        let haze = 0.5 * picture.powi(1.0 - f, 2)
+        let scale = 16.0 * s * (0.5 + f)
+        for x in 0..w {
+            for y in line[x].max(0.0).to_u64()..h {
+                let i = y * w + x
+                let sc = (y.to_f32() + 14.0 * s * warp.px[i] + tilt * x.to_f32() - line[x] * 0.3) / scale
+                let k0 = sc.max(0.0).to_u64()
+                let fr = sc.max(0.0) - k0.to_f32()
+                let col = mix(strata[k0 % strata.len()], strata[(k0 + 1) % strata.len()], smooth(0.5, 1.0, fr))
+                let face = smooth(0.0, 12.0 * s, y.to_f32() - line[x])
+                let l = lit.px[i].clamp(0.86, 1.14) * (1.0 + 0.03 * streak.px[i]) * (0.9 + 0.1 * face)
+                c.px[i] = mix(shade(col, l), low, haze)
+            }
+        }
+    }
+    if var == 3 {
+        // the river winding along the bottom
+        let path = ridge_line(w, 500.0 * s, 3, seed ^ 20, hf * 0.86, hf * 0.06)
+        let ripple = stretched(w, h, 40.0 * s, 5.0 * s, 2, seed ^ 21)
+        let water = hsl(rng.range(165.0, 185.0), 0.35, 0.45)
+        for x in 0..w {
+            let half = hf * 0.035
+            for y in (path[x] - half).max(0.0).to_u64()..std.num.min((path[x] + half).to_u64(), h) {
+                let i = y * w + x
+                let e = 1.0 - ((y.to_f32() - path[x]) / half).abs()
+                c.px[i] = mix(c.px[i], shade(water, 1.0 + 0.12 * ripple.px[i]), smooth(0.0, 0.25, e))
+            }
+        }
+    }
+    c
+}
+
+/// Crops in rows running to the horizon, trees beyond. Variants: lavender,
+/// tulips in coloured rows, a vineyard, tea on a hillside.
+fn rows(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> Canvas needs { picture.Draw } {
+    let wf = w.to_f32()
+    let hf = h.to_f32()
+    let (top, low, cloud) = daylight(mut rng, [1u64, 0, 2, 3][var])
+    let hz = hf * rng.range(0.3, 0.38)
+    let c = Canvas.new(w, h, low)
+    c.sky(hz.to_u64(), top, low, cloud, rng.range(0.35, 0.55), s, seed ^ 1)
+    // a tree line along the horizon
+    let line = ridge_line(w, 120.0 * s, 4, seed ^ 2, hz, hf * 0.02)
+    let leafy = fbm(w, h, 8.0 * s, 3, seed ^ 3)
+    let tree = mix(hsl(rng.range(100.0, 130.0), 0.3, 0.3), low, 0.3)
+    let field = std.num.min((hz + 3.0 * s).to_u64(), h)
+    for x in 0..w {
+        for y in line[x].max(0.0).to_u64()..field {
+            c.px[y * w + x] = shade(tree, 1.0 + 0.2 * leafy.px[y * w + x])
+        }
+    }
+    let (plant, plant2, gap) = match var {
+        1 => (
+            hsl(0.0, 0.75, 0.5),
+            hsl(50.0, 0.8, 0.58),
+            hsl(100.0, 0.35, 0.38),
+        ),
+        2 => (
+            hsl(95.0, 0.4, 0.38),
+            hsl(80.0, 0.45, 0.45),
+            hsl(30.0, 0.35, 0.5),
+        ),
+        3 => (
+            hsl(110.0, 0.5, 0.38),
+            hsl(95.0, 0.55, 0.45),
+            hsl(30.0, 0.3, 0.36),
+        ),
+        _ => (
+            hsl(270.0, 0.4, 0.52),
+            hsl(285.0, 0.35, 0.62),
+            hsl(90.0, 0.3, 0.4),
+        ),
+    }
+    let tulips: [[f32; 3]; 5] = [
+        hsl(0.0, 0.75, 0.5),
+        hsl(50.0, 0.8, 0.58),
+        hsl(330.0, 0.6, 0.62),
+        [0.95, 0.94, 0.92],
+        hsl(25.0, 0.8, 0.55),
+    ]
+    let vp = wf * rng.range(0.35, 0.65)
+    let spikes = stretched(w, h, 4.0 * s, 14.0 * s, 2, seed ^ 4)
+    let tex = fbm(w, h, 6.0 * s, 3, seed ^ 5)
+    let wave = fbm(w, h, 260.0 * s, 3, seed ^ 6)
+    let k_rows = rng.range(9.0, 14.0)
+    for y in field..h {
+        let dy = y.to_f32() - hz
+        let d = dy / (hf - hz)
+        for x in 0..w {
+            let i = y * w + x
+            let r = (x.to_f32() - vp) / dy * k_rows
+            if var == 3 { r = r + 2.0 * wave.px[i] }
+            let f = r - r.floor()
+            let crest = 1.0 - (2.0 * f - 1.0).abs()
+            // pixels across one row
+            let row_px = dy / k_rows
+            let fade = smooth(1.5, 5.0, row_px)
+            let width: f32 = if var == 2 { 0.45 } else { 0.62 }
+            let on = smooth(1.0 - width - 0.06, 1.0 - width + 0.06, crest)
+            let pc = if var == 1 {
+                tulips[std.i64.rem_floor(r.floor().to_i64(), 5).to_u64()]
+            } else {
+                mix(plant, plant2, 0.5 + 0.5 * spikes.px[i])
+            }
+            let bush = shade(pc, (0.78 + 0.3 * crest) * (1.0 + 0.15 * spikes.px[i] + 0.08 * tex.px[i]))
+            let ground = shade(gap, 1.0 + 0.15 * tex.px[i])
+            let avg = mix(ground, mix(plant, plant2, 0.5), width)
+            let col = mix(shade(avg, 1.0 + 0.1 * tex.px[i]), mix(ground, bush, on), fade)
+            c.px[i] = mix(col, low, 0.4 * picture.powi(1.0 - d, 6))
+        }
+    }
+    c
+}
+
+/// Tree trunks receding into haze, foliage overhead, a mossy floor, light
+/// through the leaves. Variants: green beech, birch in autumn, misty pine,
+/// copper beech.
+fn forest(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> Canvas needs { picture.Draw } {
+    let wf = w.to_f32()
+    let hf = h.to_f32()
+    let (haze, leaf, leaf2, floor, bark): ([f32; 3], [f32; 3], [f32; 3], [f32; 3], [f32; 3]) = match var {
+        1 => (
+            hsl(45.0, 0.4, 0.75),
+            hsl(48.0, 0.8, 0.55),
+            hsl(35.0, 0.75, 0.5),
+            hsl(35.0, 0.5, 0.42),
+            [0.88, 0.87, 0.84],
+        ),
+        2 => (
+            hsl(190.0, 0.15, 0.72),
+            hsl(150.0, 0.3, 0.35),
+            hsl(170.0, 0.25, 0.42),
+            hsl(120.0, 0.2, 0.36),
+            hsl(20.0, 0.2, 0.32),
+        ),
+        3 => (
+            hsl(30.0, 0.45, 0.72),
+            hsl(15.0, 0.6, 0.42),
+            hsl(28.0, 0.7, 0.5),
+            hsl(20.0, 0.45, 0.36),
+            hsl(20.0, 0.12, 0.42),
+        ),
+        _ => (
+            hsl(80.0, 0.35, 0.75),
+            hsl(100.0, 0.5, 0.4),
+            hsl(80.0, 0.55, 0.5),
+            hsl(95.0, 0.4, 0.34),
+            hsl(30.0, 0.1, 0.45),
+        ),
+    }
+    let birch = var == 1
+    let c = Canvas.new(w, h, haze)
+    let ground_y = hf * rng.range(0.66, 0.74)
+    let mist = fbm(w, h, 200.0 * s, 4, seed ^ 1)
+    for y in 0..h {
+        for x in 0..w {
+            let i = y * w + x
+            let t = y.to_f32() / hf
+            let col = if y.to_f32() < ground_y {
+                mix(mix(leaf2, haze, 0.65), haze, t)
+            } else {
+                mix(haze, floor, 0.7)
+            }
+            c.px[i] = shade(col, 1.0 + 0.05 * mist.px[i])
+        }
+    }
+    let marks = stretched(w, h, 28.0 * s, 5.0 * s, 2, seed ^ 2)
+    let grain = stretched(w, h, 6.0 * s, 70.0 * s, 3, seed ^ 3)
+    let layers: u64 = 4
+    for k in 0..layers {
+        let f = k.to_f32() / (layers - 1).to_f32()
+        let n: u64 = [26u64, 16, 9, 5][k]
+        let fog = 0.7 * picture.Libmf.powf(1.0 - f, 1.3)
+        let gy = ground_y + hf * 0.08 * f
+        for _ in 0..n {
+            let x = rng.f() * wf
+            let wd = (8.0 + 70.0 * f * f + 10.0 * f) * s * rng.range(0.7, 1.3)
+            let lean = rng.range(-0.03, 0.03) * hf
+            let base = gy + rng.range(-0.02, 0.02) * hf
+            c.stroke((x + lean, -10.0 * s), (x, base), wd * 0.8, wd, 1.0) { t, a =>
+                let px = (x + a * wd * 0.5).clamp(0.0, wf - 1.0).to_u64()
+                let py = ((t * (base + 10.0 * s)) - 10.0 * s).clamp(0.0, hf - 1.0).to_u64()
+                let i = py * w + px
+                let round = 0.75 + 0.35 * (1.0 - a * a).sqrt() - 0.15 * a
+                let col = shade(bark, round * (1.0 + 0.12 * grain.px[i]))
+                if birch { col = mix(col, hsl(20.0, 0.1, 0.25), 0.85 * smooth(1.0, 1.6, marks.px[i])) }
+                mix(col, haze, fog)
+            }
+        }
+        // foliage across the top at this depth
+        for _ in 0..(180.0 * area(w, h) * (1.0 + f)).to_u64() {
+            let x = rng.f() * wf
+            let y = rng.range(-0.05, 0.4 + 0.1 * f) * hf
+            let r = (12.0 + 30.0 * f) * s * rng.range(0.6, 1.4)
+            let col = mix(mix(leaf, leaf2, rng.f()), haze, fog * 0.8)
+            for j in 0..5u64 {
+                let a = rng.f() * 6.283
+                let (ca, sa) = cos_sin(a)
+                c.disc(
+                    x + ca * r,
+                    y + sa * r * 0.6,
+                    r * rng.range(0.5, 0.9),
+                    shade(col, 0.85 + 0.06 * j.to_f32()),
+                    0.9,
+                )
+            }
+        }
+    }
+    // the floor: moss, fallen leaves, ferns in front
+    let moss = fbm(w, h, 14.0 * s, 4, seed ^ 4)
+    for y in std.num.min(ground_y.to_u64(), h)..h {
+        let d = (y.to_f32() - ground_y) / (hf - ground_y)
+        for x in 0..w {
+            let i = y * w + x
+            let col = mix(floor, mix(leaf, leaf2, 0.5 + 0.4 * moss.px[i]), 0.25 + 0.2 * moss.px[i])
+            c.px[i] = mix(c.px[i], shade(col, 1.0 + 0.15 * moss.px[i]), smooth(0.0, 0.25, d))
+        }
+    }
+    for _ in 0..count(90.0, w, h) {
+        let x = rng.f() * wf
+        let y = ground_y + rng.f().sqrt() * (hf - ground_y)
+        let d = (y - ground_y) / (hf - ground_y)
+        let len = (30.0 + 120.0 * d) * s
+        let col = shade(mix(leaf, floor, 0.3), rng.range(0.8, 1.15))
+        for k in 0..7u64 {
+            let a = -1.57 + (k.to_f32() - 3.0) * 0.35 + rng.range(-0.1, 0.1)
+            let (ca, sa) = cos_sin(a)
+            let tip = (x + ca * len, y + sa * len * 0.8)
+            c.stroke((x, y), tip, 6.0 * s * (0.5 + d), 1.0 * s, 0.95) { t, side =>
+                shade(col, 0.85 + 0.2 * t + 0.1 * (sin(t * 30.0) * side).abs())
+            }
+        }
+    }
+    // shafts of light
+    if var != 3 {
+        let ang = rng.range(0.2, 0.5) * (if rng.chance(0.5) { 1.0 } else { -1.0 })
+        let beams = fbm(w, 1, 90.0 * s, 3, seed ^ 5)
+        for y in 0..h {
+            for x in 0..w {
+                let u = x.to_f32() + ang * y.to_f32()
+                let bi = u.rem_euclid(wf).to_u64() % w
+                let b = smooth(0.6, 1.6, beams.px[bi])
+                let i = y * w + x
+                c.px[i] = mix(c.px[i], [0.98, 0.96, 0.88], 0.18 * b * (1.0 - y.to_f32() / hf))
+            }
+        }
+    }
+    c
+}
+
+/// A filled convex polygon with a light-to-dark shading across it.
+fn Canvas.polygon(mut c: Canvas, pts: [(f32, f32)], col: [f32; 3], alpha: f32, dir: (f32, f32)) {
+    let lo = (std.f32.MAX, std.f32.MAX)
+    let hi = (std.f32.MIN, std.f32.MIN)
+    for p in pts {
+        lo = (lo.0.min(p.0), lo.1.min(p.1))
+        hi = (hi.0.max(p.0), hi.1.max(p.1))
+    }
+    let minx = lo.0.max(0.0).to_u64()
+    let maxx = std.num.min(hi.0.max(0.0).to_u64() + 1, c.w)
+    let miny = lo.1.max(0.0).to_u64()
+    let maxy = std.num.min(hi.1.max(0.0).to_u64() + 1, c.h)
+    let n = pts.len()
+    // From -0.0, as Rust's `sum`.
+    let area: f32 = -0.0
+    for i in 0..n {
+        let a = pts[i]
+        let b = pts[(i + 1) % n]
+        area = area + (a.0 * b.1 - b.0 * a.1)
+    }
+    let sgn = area.signum()
+    let wide = std.u64.saturating_sub(maxx, minx)
+    let high = std.u64.saturating_sub(maxy, miny)
+    let span = std.num.max(std.num.max(wide, high), 1).to_f32()
+    for y in miny..maxy {
+        for x in minx..maxx {
+            let px = x.to_f32() + 0.5
+            let py = y.to_f32() + 0.5
+            let inside = std.f32.MAX
+            for i in 0..n {
+                let a = pts[i]
+                let b = pts[(i + 1) % n]
+                let ex = b.0 - a.0
+                let ey = b.1 - a.1
+                let l = (ex * ex + ey * ey).sqrt().max(1e-6)
+                let d = sgn * (ex * (py - a.1) - ey * (px - a.0)) / l
+                inside = inside.min(d)
+            }
+            if inside <= -0.5 { continue }
+            let t = ((px - minx.to_f32()) * dir.0 + (py - miny.to_f32()) * dir.1) / span
+            let lit = shade(col, 1.1 - 0.25 * t)
+            let i = y * c.w + x
+            c.px[i] = mix(c.px[i], lit, alpha * (inside + 0.5).clamp(0.0, 1.0))
+        }
+    }
+}
+
+/// Rust's `f32::total_cmp`, which `std` here lacks.
+pub fn total_cmp(a: f32, b: f32) -> std.Ordering { order(a).cmp(order(b)) }
+
+/// The bits as an integer that sorts as the float does.
+fn order(x: f32) -> i32 {
+    let b = x.to_bits().to_i32()
+    if b < 0 { b ^ 0x7fff_ffff } else { b }
+}

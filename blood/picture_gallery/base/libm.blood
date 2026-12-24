@@ -1,0 +1,15 @@
+// The C library's transcendental functions, the ones Rust's `f32::exp`,
+// `f64::cos` and `f64::sin` call. Blood's own (`std.f32.exp`,
+// `std.f64.cos`, `std.f64.sin`) are written in Blood and round differently
+// in the last place, which would show in every blur and every transform.
+namespace picture
+
+pub shareable extern service Libm {
+    fn expf(x: f32) -> f32 = "expf"
+    fn cos(x: f64) -> f64 = "cos"
+    fn sin(x: f64) -> f64 = "sin"
+}
+
+/// What most picture code needs: threads for its rows, and the C library.
+/// The exports provide it (seam.blood), and the tests.
+pub bundle Work = { std.tasks.Tasks, Libm }

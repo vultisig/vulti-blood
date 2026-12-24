@@ -1,0 +1,70 @@
+// Small checks of the attacks on their own; that each is the Rust's bit for
+// bit is shown by harness-picture_gallery.
+namespace picture.attack
+
+fn ramp(w: u64, h: u64) -> picture.image.Gray {
+    let g = picture.image.Gray.new(w, h, 0.0)
+    for i in 0..w * h { g.px[i] = (i % w).to_f32() / w.to_f32() }
+    g
+}
+
+fn mean(g: picture.image.Gray) -> f32 {
+    let s: f32 = 0.0
+    for v in g.px { s = s + v }
+    s / g.px.len().to_f32()
+}
+
+test "jpeg keeps the size and, at 100, the picture" {
+    let g = ramp(21, 13)
+    provide { picture.Libmf } {
+        let j = jpeg(g, 100)
+        assert j.w == 21 && j.h == 13
+        for i in 0..g.px.len() { assert (j.px[i] - g.px[i]).abs() < 0.02 }
+        assert jpeg(g, 0).px == jpeg(g, 1).px && jpeg(g, 101).px == j.px
+    }
+}
+
+test "quantize twice is quantize once" {
+    let q = quantize(ramp(37, 2))
+    assert quantize(q).px == q.px
+}
+
+test "the halftones are ink or paper, and as dark" {
+    let g = ramp(64, 64)
+    let f = halftone_fs(g)
+    let c = provide { picture.Libmf } { halftone_cluster(g, 4) }
+    for v in f.px { assert v == 0.0 || v == 1.0 }
+    for v in c.px { assert v == 0.0 || v == 1.0 }
+    assert (mean(f) - mean(g)).abs() < 0.02 && (mean(c) - mean(g)).abs() < 0.04
+}
+
+test "a matrix times its inverse" {
+    let m: [[f64; 3]; 3] = [[2.0, 1.0, 0.0], [0.0, 3.0, 5.0], [0.5, 0.0, 1.0]]
+    let one = mul(m, inv(m))
+    for i in 0..3u64 {
+        for j in 0..3u64 { assert (one[i][j] - (if i == j { 1.0 } else { 0.0 })).abs() < 1e-12 }
+    }
+}
+
+test "sizes" {
+    provide { std.tasks.PoolTasks, picture.Libm, picture.Libmf } {
+        let g = ramp(60, 40)
+        let s = shrink(g, 30)
+        assert s.w == 30 && s.h == 20
+        let shot = screenshot(g)
+        assert shot.w == 1170 && shot.h == 2532
+        let p = print_photo(g, .Laser, 50.0, 0.2, 4.0, 1)
+        assert p.w == 75 && p.h == 60
+        // Same input, same photo, whatever the threads did.
+        assert p.px == print_photo(g, .Laser, 50.0, 0.2, 4.0, 1).px
+    }
+}
+
+test "the suite" {
+    let all = suite()
+    assert all.len() == 8 && all[0].0 == "saved PNG" && all[7].0 == "inkjet print, far photo 1100 px"
+    provide { std.tasks.PoolTasks, picture.Libm, picture.Libmf } {
+        let g = ramp(40, 40)
+        assert all[1].1.apply(g).px == jpeg(g, 60).px
+    }
+}

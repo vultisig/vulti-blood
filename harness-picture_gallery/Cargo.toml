@@ -1,0 +1,20 @@
+[package]
+name = "vb-picture_gallery"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+# cdylib: the Rust reference behind the same C seam the Blood module
+# exports (seam/picture_gallery.h), so the two can be compared for size.
+crate-type = ["lib", "cdylib"]
+
+# No vulti-core here: what this module compares against is private in it,
+# so src/reference/ holds a copy of the files (PORTING.md, "The reference").
+[dependencies]
+vb-kit = { path = "../harness-kit" }
+
+# tests/vulti.rs: the copy, as this crate builds it, against vulti-core
+# itself, whose gallery is public as `emergency::gallery_picture`.
+[dev-dependencies]
+vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }

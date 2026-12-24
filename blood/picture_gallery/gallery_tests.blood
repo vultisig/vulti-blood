@@ -1,0 +1,53 @@
+// Small checks of the gallery on its own; that every picture is the Rust's
+// bit for bit is shown by harness-picture_gallery.
+namespace picture.gallery
+
+test "names, scenes and variants" {
+    assert GALLERY == 48 && GALLERY == STYLES.len() * VARIANTS
+    assert name_of(0) == "Mountain lake" && name_of(12) == "Mountain lake"
+    assert name_of(10) == "Lavender" && name_of(22) == "Tulips"
+    assert name_of(34) == "Vineyard" && name_of(46) == "Tea"
+    assert style_of(47) == Style.Forest && variant_of(47) == 3 && variant_of(48) == 0
+}
+
+test "every picture is opaque and clear of black and white" {
+    provide { std.tasks.PoolTasks, picture.Libm, picture.Libmf } {
+        for i in 0..GALLERY {
+            for (w, h) in [(1u64, 1u64), (40, 3), (24, 32)] {
+                let p = gallery(i, w, h)
+                assert p.len() == 4 * w * h
+                for k in 0..w * h {
+                    assert p[4 * k + 3] == 255
+                    for c in 0..3u64 { assert p[4 * k + c] >= 15 && p[4 * k + c] <= 240 }
+                }
+            }
+        }
+    }
+}
+
+test "the seed and the variant make the picture" {
+    provide { std.tasks.PoolTasks, picture.Libm, picture.Libmf } {
+        let a = render(.Meadow, 1, 7, 30, 20)
+        assert a == render(.Meadow, 1, 7, 30, 20)
+        assert a == render(.Meadow, 5, 7, 30, 20)
+        assert a != render(.Meadow, 1, 8, 30, 20)
+        assert a != render(.Meadow, 2, 7, 30, 20)
+    }
+}
+
+test "hues" {
+    assert hsl(0.0, 1.0, 0.5) == [1.0, 0.0, 0.0]
+    assert hsl(120.0, 1.0, 0.5) == [0.0, 1.0, 0.0]
+    assert hsl(-120.0, 1.0, 0.5) == hsl(240.0, 1.0, 0.5)
+}
+
+test "total_cmp orders as Rust's" {
+    let xs: [f32; 6] = [std.f32.NEG_INFINITY, -1.5, -0.0, 0.0, 1e-45, std.f32.INFINITY]
+    for i in 0..6u64 {
+        for j in 0..6u64 { assert total_cmp(xs[i], xs[j]) == i.cmp(j) }
+    }
+}
+
+test "whole powers" {
+    assert picture.powi(0.85, 0) == 1.0 && picture.powi(3.0, 5) == 243.0 && picture.powi(-2.0, 3) == -8.0
+}
