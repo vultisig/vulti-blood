@@ -1,0 +1,140 @@
+// One entry: its fields by kind, its code, how strong its password is.
+namespace proto
+
+pub fn row_h() -> f32 { 38.0 }
+
+/// "123 456", "1234 5678"; another length as it is.
+fn grouped(code: str) -> str {
+    if code.len() != 6 && code.len() != 8 { return code.clone() }
+    let mid = code.len() / 2
+    "${code[0..mid]} ${code[mid..]}"
+}
+
+/// A line of an entry: its name on the left; on the right the value, an eye
+/// for a secret, and Copy (`CopyRow`).
+fn field_row(s: App, mut v: ui.View<Msg>, c: proto.look.Ink, row: u64, key: str, label: str, value: str, secret: bool, room: f32) {
+    v.row(key, ui.Box { h: .Fixed { pt: row_h() }, gap: 8.0, align: .Center }) { mut v =>
+        proto.look.say(mut v, "label", label, proto.look.BODY, ui.FACE_REGULAR, c.text)
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        let hidden = secret && s.reveal != key
+        let face = if secret { ui.FACE_MONO } else { ui.FACE_REGULAR }
+        if hidden {
+            proto.look.say(mut v, "value", "••••••••••", proto.look.BODY, face, c.soft)
+        } else {
+            let short = proto.look.fit(mut v, value, proto.look.font(proto.look.BODY, face), room)
+            proto.look.say(mut v, "value", short, proto.look.BODY, face, c.soft)
+        }
+        if secret {
+            proto.look.icon(mut v, "eye", if hidden { "Reveal" } else { "Hide" }, if hidden { "eye" } else { "eye.slash" }, c.primary, .Reveal { key: key.clone() })
+        }
+        copy_button(s, mut v, c, row, key, label)
+    }
+}
+
+fn copy_button(s: App, mut v: ui.View<Msg>, c: proto.look.Ink, row: u64, key: str, label: str) {
+    let done = s.copied == key
+    proto.look.icon(mut v, "copy", if done { "Copied" } else { "Copy ${list_model.text.key(label)}" }, if done { "checkmark" } else { "doc.on.doc" }, c.primary, .Copy { row, key: key.clone() })
+}
+
+fn code_row(s: App, mut v: ui.View<Msg>, c: proto.look.Ink, row: u64) {
+    let .Some(t) = s.vault.kept[row].code else { return }
+    v.row("code", ui.Box { h: .Fixed { pt: 44.0 }, gap: 12.0, align: .Center }) { mut v =>
+        proto.look.say(mut v, "label", "One-time code", proto.look.BODY, ui.FACE_REGULAR, c.text)
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        let made = try { Option.Some(t.code_at(s.now)?) } catch { _ => .None }
+        if made is .Some(k) {
+            proto.look.say(mut v, "value", grouped(k.code), 15.0, ui.FACE_TABULAR_MONO, c.text)
+            proto.look.ring(mut v, k.remaining, t.period, c)
+            copy_button(s, mut v, c, row, "code", "code")
+        } else {
+            proto.look.say(mut v, "value", "Invalid code", proto.look.BODY, ui.FACE_REGULAR, c.error)
+        }
+    }
+}
+
+/// By place: the view `field_of` gives is refused as an argument here.
+fn kind_row(s: App, mut v: ui.View<Msg>, c: proto.look.Ink, row: u64, f: item.Field, most: f32) {
+    let k = s.vault.kept[row]
+    for i in 0..k.fields.entries.len() {
+        if k.fields.entries[i].key != f.key || k.fields.entries[i].value.is_empty() { continue }
+        field_row(s, mut v, c, row, f.key, f.label, k.fields.entries[i].value, f.secret, most)
+    }
+}
+
+/// `room`: the width there is. The same in the main window and in its own.
+fn draw_fields(s: App, mut v: ui.View<Msg>, c: proto.look.Ink, row: u64, room: f32) {
+    let e = s.vault.rows[row]
+    let k = s.vault.kept[row]
+    let width = std.num.min(room - 40.0, 560.0)
+    let most = width - 220.0
+    // All but the code is drawn again only when one of these is another.
+    let rev = mix(mix(mix(s.base(), row), list_hash(s.reveal)), mix(list_hash(s.copied), room.to_u64()))
+    let pad = v.style(ui.Style { pad: ui.Insets { left: (room - width) / 2.0, top: 12.0, right: (room - width) / 2.0, bottom: 20.0 } })
+    v.scroll("fields", ui.Box { style: pad, h: .Fill, gap: 16.0 }) { mut v =>
+        v.col_rev("top", rev, ui.Box { gap: 16.0 }) { mut v =>
+            if e.item is .Some(it) {
+                let kinds = item.KINDS
+                if item.kind(kinds, it.kind) is .Some(kind) && kind.fields.len() > 0 {
+                    proto.look.section(mut v, "kind", kind.name, c) { mut v =>
+                        for i in 0..kind.fields.len() {
+                            let f = kind.fields[i]
+                            kind_row(s, mut v, c, row, f, most)
+                        }
+                    }
+                }
+            } else {
+                proto.look.section(mut v, "login", "", c) { mut v =>
+                    field_row(s, mut v, c, row, "username", "Username", if e.username.is_empty() { "—" } else { e.username }, false, most)
+                    proto.look.rule(mut v, "r1", c)
+                    field_row(s, mut v, c, row, "password", "Password", k.password, true, most)
+                    if !s.strength.is_empty() {
+                        proto.look.rule(mut v, "r2", c)
+                        v.row("strength", ui.Box { h: .Fixed { pt: 30.0 }, align: .Center }) { mut v =>
+                            proto.look.say(mut v, "t", s.strength, proto.look.SMALL, ui.FACE_REGULAR, if s.strength.starts_with("Weak") { c.error } else { c.soft })
+                        }
+                    }
+                }
+            }
+        }
+        if e.totp { proto.look.section(mut v, "totp", "", c) { mut v => code_row(s, mut v, c, row) } }
+        v.col_rev("rest", rev, ui.Box { gap: 16.0 }) { mut v =>
+            if !e.host.is_empty() {
+                proto.look.section(mut v, "site", "", c) { mut v =>
+                    let url = login_page.open_url(e.host, .None) ?? e.host.clone()
+                    field_row(s, mut v, c, row, "site", "Site", url, false, most)
+                }
+            }
+            if !e.notes.is_empty() {
+                proto.look.section(mut v, "notes", "Notes", c) { mut v => notes(mut v, e.notes, c) }
+            }
+            if !e.label.is_empty() { proto.look.say(mut v, "label", "Label: ${e.label}", proto.look.SMALL, ui.FACE_REGULAR, c.soft) }
+        }
+    }
+}
+
+/// The notes, as long as they are.
+fn notes(mut v: ui.View<Msg>, text: str, c: proto.look.Ink) {
+    v.col("n", ui.Box { pad: ui.Insets.xy(0.0, 8.0) }) { mut v => proto.look.wrap(mut v, "t", text, proto.look.BODY, c.text) }
+}
+
+fn list_hash(t: str) -> u64 {
+    let h: u64 = 14695981039346656037
+    for i in 0..t.len() { h = mix(h, t.byte(i).to_u64()) }
+    h
+}
+
+pub fn field_of(k: proto.vault.Kept, key: str) -> view str from { k } {
+    for i in 0..k.fields.entries.len() { if k.fields.entries[i].key == key { return k.fields.entries[i].value } }
+    ""
+}
+
+fn draw_entry(s: App, mut v: ui.View<Msg>, c: proto.look.Ink, row: u64) {
+    let e = s.vault.rows[row]
+    title_bar(s, mut v, c, if e.title.is_empty() { "—" } else { e.title }, true) { mut v =>
+        if !e.host.is_empty() { proto.look.icon(mut v, "open", "Open site", "safari", c.primary, .Site { row }) }
+        proto.look.icon(mut v, "apart", "Open in a window", "macwindow.on.rectangle", c.primary, .Apart { row })
+    }
+    draw_fields(s, mut v, c, row, s.main_w())
+    let pad = v.style(ui.Style { pad: ui.Insets.xy(20.0, 6.0) })
+    v.row("status", ui.Box { style: pad, h: .Fixed { pt: 28.0 } }) { mut v => proto.look.say(mut v, "t", s.status, proto.look.SMALL, ui.FACE_REGULAR, c.soft) }
+}

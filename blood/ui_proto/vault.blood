@@ -1,0 +1,221 @@
+// A made-up vault, the same at every start: nothing is read from anywhere.
+// Its rows are `list_model`'s; what is secret is kept apart from them and
+// wiped by `Vault.wipe`.
+namespace proto.vault
+
+pub const SIZE: u64 = 5000
+/// The Unix time the vault was "last edited", so ages do not move.
+/// The vault's own today: it was made once, whatever the clock says now.
+pub const EPOCH: u64 = 1766500000
+const DAY: u64 = 86400
+
+/// One entry's secrets, beside its row.
+pub struct Kept {
+    password: str = ""
+    code: Option<totp.Totp> = .None
+    kind: str = ""
+    fields: item.Fields = item.Fields {}
+}
+
+fn Kept.wipe(mut k: Kept) {
+    std.text.zeroize(mut k.password)
+    if std.mem.replace(mut k.code, .None) is .Some(t) { t.zeroize() }
+    for e in mut k.fields.entries { e.wipe() }
+}
+
+pub struct Vault {
+    rows: Vec<list_model.Entry> = []
+    kept: Vec<Kept> = []
+    used: std.Map<str, u64>
+}
+
+pub fn Vault.empty() -> Vault { Vault { used: std.Map.new() } }
+
+/// Everything secret overwritten, then everything gone.
+pub fn Vault.wipe(mut v: Vault) {
+    for k in mut v.kept { k.wipe() }
+    for r in mut v.rows {
+        std.text.zeroize(mut r.notes)
+        std.text.zeroize(mut r.username)
+    }
+    v.kept = []
+    v.rows = []
+    v.used = std.Map.new()
+}
+
+/// SplitMix64: repeatable made-up data, not for anything secret.
+struct Dice { at: u64 }
+
+@overflow(wrap)
+fn Dice.next(mut d: Dice) -> u64 {
+    d.at = d.at + 0x9e3779b97f4a7c15
+    let z = d.at
+    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9
+    z = (z ^ (z >> 27)) * 0x94d049bb133111eb
+    z ^ (z >> 31)
+}
+fn Dice.of(mut d: Dice, n: u64) -> u64 { d.next() % n }
+fn Dice.pick(mut d: Dice, from: [str]) -> str { from[d.of(from.len())].clone() }
+
+const FIRST: Vec<str> = [
+    "north", "amber", "copper", "river", "cedar", "lunar", "harbor", "pixel", "velvet", "summit", "quiet", "orchid",
+    "bright", "willow", "falcon", "maple", "iron", "coral", "echo", "dune", "jade", "kite", "tiny", "umber", "zephyr",
+    "granite", "ivory", "yellow", "xeno", "sable",
+]
+const SECOND: Vec<str> = [
+    "bank", "mail", "shop", "games", "travel", "books", "cloud", "health", "tickets", "photos", "energy", "school",
+    "radio", "forum", "bikes", "foods", "labs", "news", "tools", "music",
+]
+const ENDS: Vec<str> = ["example", "test", "example", "example"]
+const PEOPLE: Vec<str> = [
+    "sam.rivers", "zoë.müller", "j.ångström", "mia", "ops+billing", "renée", "o.brien", "søren", "李雷", "韩梅梅",
+    "さくら", "김민준", "мария", "αλέξης", "محمد", "נועה", "fox🦊", "a.very.long.mailbox.name.that.never.seems.to.end",
+]
+const LABELS: Vec<str> = ["", "", "", "", "Work", "Personal", "Family", "Money", "旅行"]
+const FOLDERS: Vec<str> = ["", "Home", "Home/Repairs", "Work", "Work/Projets d'été", "מסמכים"]
+const NOTES: Vec<str> = [
+    "", "", "", "Security question: the first pet.", "Ask for the landlord's copy.",
+    "Rufnummer für Notfälle: siehe Vertrag.", "二段階認証は電話で。", "رقم العميل في الرسالة الأولى",
+]
+const CARDS: Vec<str> = ["Everyday card", "Travel Visa", "家計カード", "Carte bleue", "בנק הצפון", "Company card 🏢"]
+const PAPERS: Vec<str> = ["Passport", "Driver's licence", "Carte d'identité", "健康保険証", "جواز سفر"]
+const NETS: Vec<str> = ["Home", "Café Lumière", "Studio 5G", "お店のWi-Fi", "Grandma's house 🏡"]
+const JOTS: Vec<str> = ["Boiler manual", "Règles du jeu", "رحلة الصيف", "引っ越しメモ", "Alarm steps", "Packing list 🎒"]
+/// The test keys of RFC 6238, "12345678901234567890" and its longer sisters, in base32.
+const KEYS: Vec<str> = [
+    "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA",
+]
+const LETTERS: str = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!#%&*?-_"
+
+/// Mostly long random ones, some weak, some the same as another's.
+fn password(mut d: Dice) -> str {
+    let kind = d.of(20)
+    if kind == 0 { return "password${d.of(40)}" }
+    if kind <= 2 { return "Harbor-Kite-${100 + d.of(120)}" }
+    let out = std.bytes.Bytes.with_capacity(32)
+    defer out.zeroize()
+    for _ in 0..14 + d.of(6) { out.push_byte(LETTERS.byte(d.of(LETTERS.len()))) }
+    out.to_str() ?? ""
+}
+
+fn digits(mut d: Dice, n: u64) -> str {
+    let s = ""
+    for _ in 0..n { std.text.push_u64(mut s, d.of(10)) }
+    s
+}
+
+fn login(mut d: Dice, i: u64) -> (list_model.Entry, Kept) {
+    // A few hundred sites have more than one login.
+    let site = "${d.pick(FIRST)}${d.pick(SECOND)}"
+    if d.of(3) > 0 { site = "$site${1 + d.of(60)}" }
+    let root = "$site.${d.pick(ENDS)}"
+    let host = if d.of(6) == 0 { "accounts.$root" } else { root.clone() }
+    let who = d.pick(PEOPLE)
+    let user = if d.of(4) == 0 { who } else { "$who@${d.pick(FIRST)}mail.example" }
+    let has_code = d.of(5) == 0
+    let made = EPOCH - d.of(900) * DAY
+    let e = list_model.Entry {
+        id: "e$i", host, username: user, notes: d.pick(NOTES), label: d.pick(LABELS)
+        created: made, updated: made + d.of((EPOCH - made) / DAY + 1) * DAY
+        password: true, totp: has_code
+    }
+    e.named(root)
+    let code: Option<totp.Totp> = if has_code {
+        try { .Some(totp.Totp.from_secret(d.pick(KEYS), root, e.username)?) } catch { _ => .None }
+    } else { .None }
+    (move e, Kept { password: password(mut d), code: move code })
+}
+
+fn thing(mut d: Dice, i: u64) -> (list_model.Entry, Kept) {
+    let f = item.Fields {}
+    let title = ""
+    let folder = ""
+    let notes = d.pick(NOTES)
+    let kind = match d.of(5) {
+        0 | 1 => {
+            title = "${d.pick(CARDS)} ${1 + d.of(90)}"
+            f.insert("issuer", "${d.pick(FIRST)} bank")
+            f.insert("network", "Visa")
+            f.insert("cardholder", "SAM RIVERS")
+            // Made up, and no valid check digit is aimed for.
+            f.insert("number", "4000 00${digits(mut d, 2)} ${digits(mut d, 4)} ${digits(mut d, 4)}")
+            f.insert("expiry", "0${1 + d.of(9)}/${27 + d.of(6)}")
+            f.insert("cvv", digits(mut d, 3))
+            f.insert("pin", digits(mut d, 4))
+            item.CARD
+        }
+        2 => {
+            let paper = d.pick(PAPERS)
+            f.insert("document", paper)
+            f.insert("name", "Sam Rivers")
+            f.insert("birth", "1990-0${1 + d.of(9)}-1${d.of(10)}")
+            f.insert("number", "X${digits(mut d, 8)}")
+            f.insert("issuer", "Exampleland")
+            f.insert("expires", "203${d.of(9)}-0${1 + d.of(9)}-15")
+            item.IDENTITY
+        }
+        3 => {
+            f.insert("ssid", d.pick(NETS))
+            f.insert("password", password(mut d))
+            item.WIFI
+        }
+        _ => {
+            title = "${d.pick(JOTS)} ${1 + d.of(90)}"
+            folder = d.pick(FOLDERS)
+            notes = "Line one of a made-up note.\nLine two: números, 数字, أرقام."
+            item.NOTE
+        }
+    }
+    let it = item.Item.new()
+    it.kind = kind.clone()
+    it.title = title.clone()
+    it.folder = folder.clone()
+    it.fields = move f
+    let shown = it.display_title()
+    let search = it.search_text()
+    let kinds = item.KINDS
+    let group = if item.kind(kinds, kind) is .Some(k) { k.group.clone() } else { kind.clone() }
+    let made = EPOCH - d.of(900) * DAY
+    let fields = std.mem.replace(mut it.fields, item.Fields {})
+    it.wipe()
+    let e = list_model.Entry {
+        id: "e$i", notes, created: made, updated: made
+        item: .Some(list_model.Item { kind: kind.clone(), group, title, shown, folder, search })
+    }
+    e.named("")
+    (move e, Kept { kind: kind.clone(), fields: move fields })
+}
+
+pub fn synthetic(size: u64) -> Vault {
+    let d = Dice { at: 20251224 }
+    let v = Vault.empty()
+    for i in 0..size {
+        let (row, kept) = if d.of(10) == 0 { thing(mut d, i) } else { login(mut d, i) }
+        v.rows.push(move row)
+        v.kept.push(move kept)
+    }
+    // Opened lately, as the app keeps it: by id, with when.
+    for n in 0..list_model.RECENT_KEPT {
+        if size > 0 { v.used.insert("e${d.of(size)}", EPOCH - n * 3600) }
+    }
+    v
+}
+
+/// `health` over the logins. It takes the passwords as texts of its own, so
+/// the copies are made here and wiped here.
+pub fn Vault.health(v: Vault, now: u64) -> health.Report {
+    let list: Vec<health.vault.Entry> = []
+    for i in 0..v.rows.len() {
+        let e = v.rows[i]
+        if !e.is_login() { continue }
+        list.push(health.vault.Entry {
+            id: e.id.clone(), host: e.host.clone(), username: e.username.clone(), password: v.kept[i].password.clone()
+            created_at: e.created, updated_at: e.updated, deleted: false, retired_at: 0, file: false
+            totp: e.totp, second_factor: e.second.is_some(), replaced_at: .None
+        })
+    }
+    let report = health.analyze(list, now, std.BTreeMap.new())
+    for e in mut list { std.text.zeroize(mut e.password) }
+    report
+}

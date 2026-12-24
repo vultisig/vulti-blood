@@ -1,0 +1,19 @@
+// The first screen: the name, the password field of AppKit, Unlock.
+namespace proto
+
+fn draw_unlock(s: App, mut v: ui.View<Msg>, c: proto.look.Ink) {
+    v.col("unlock", ui.Box { w: .Fill, h: .Fill, gap: 14.0, align: .Center, justify: .Center }) { mut v =>
+        v.system_symbol("key", "key.horizontal.fill", 56.0, 40.0, 0u8, ui.IconTint.Color { color: c.primary })
+        proto.look.say(mut v, "name", "Vulti", 28.0, ui.FACE_SEMIBOLD, c.text)
+        // Under the native field: a button nobody sees, so that Tab stops
+        // there, and the place the field is put on.
+        v.stack("pass", ui.Box.fixed(300.0, 28.0)) { mut v =>
+            v.button_box("stop", "Passphrase", .Fill, .Fill, ui.StyleId.none(), .Stop)
+            v.decorative()
+            v.surface("place", PASS, .Fill, .Fill)
+        }
+        proto.look.button(mut v, "go", "Unlock", 240.0, 56.0, true, c, .Submit)
+        proto.look.say(mut v, "problem", s.problem, proto.look.BODY, ui.FACE_REGULAR, c.error)
+        proto.look.say(mut v, "made-up", "Prototype: synthetic vault. Any passphrase opens it.", proto.look.SMALL, ui.FACE_REGULAR, c.soft)
+    }
+}

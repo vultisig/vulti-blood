@@ -1,0 +1,195 @@
+// Real Vulti screens drawn by Blood, over a made-up vault: a prototype.
+namespace proto
+
+// What the native menus answer with.
+const LOCK: u32 = 1
+const FIND: u32 = 2
+const GENERATE: u32 = 3
+const HEALTH: u32 = 4
+const SIDEBAR_: u32 = 5
+const SORT: u32 = 20
+const CONTEXT: u32 = 40
+
+fn say(text: str) needs { std.sys.Stdio } {
+    try { std.sys.Stdio.write_out("${text}\n")? } catch { std.sys.IoError { .. } => () }
+}
+fn bytes(text: str) -> Vec<u8> { std.bytes.of_str(text) }
+fn unix() -> u64 needs { std.sys.Clock } { (std.sys.Clock.wall().ns / 1000000000).to_u64() }
+
+fn sort_items() -> str {
+    let out = ""
+    for i in 0..SORTS.len() { out.push("${if i > 0 { "\n" } else { "" }}${SORT + i.to_u32()}|Sort by ${SORTS[i].1}|") }
+    out
+}
+
+fn menus(host: u64) needs { Shim } {
+    let _ = Shim.menubar(1, bytes("File").view_of(), bytes("0|New Login…|n\n-\n${GENERATE}|Password Generator|g").view_of())
+    let _ = Shim.menubar(3, bytes("View").view_of(), bytes("${sort_items()}\n-\n${SIDEBAR_}|Show or Hide Sidebar|").view_of())
+    let _ = Shim.menubar(4, bytes("Vault").view_of(), bytes("${FIND}|Find|\n${HEALTH}|Password Health|\n-\n${LOCK}|Lock|l").view_of())
+    let _ = Shim.status(bytes("key.horizontal").view_of(), bytes("${LOCK}|Lock|").view_of())
+    Shim.right_clicks(host)
+}
+
+/// The context menu of a row, and the message each of its items is.
+fn context(s: App, row: u64) -> str {
+    let e = s.vault.rows[row]
+    if !e.is_login() { return "${CONTEXT + 4}|Open|" }
+    let out = "${CONTEXT}|Copy username|\n${CONTEXT + 1}|Copy password|"
+    if e.totp { out.push("\n${CONTEXT + 2}|Copy code|") }
+    out.push("\n-\n${CONTEXT + 3}|Open site|")
+    out
+}
+
+fn chosen(s: App, id: u32, row: u64) -> Option<Msg> {
+    if id >= CONTEXT {
+        // The menu may answer after the vault was locked.
+        if row >= s.vault.rows.len() { return .None }
+        return match id - CONTEXT {
+            0 => .Some(Msg.Copy { row, key: "username" }),
+            1 => .Some(Msg.Copy { row, key: "password" }),
+            2 => .Some(Msg.Copy { row, key: "code" }),
+            3 => .Some(Msg.Site { row }),
+            _ => .Some(Msg.Open { row }),
+        }
+    }
+    if id == LOCK { return .Some(Msg.Lock) }
+    if !s.open { return .None }
+    if id >= SORT { return .Some(Msg.Sort { by: SORTS[(id - SORT).to_u64()].0 }) }
+    match id { FIND => .Some(Msg.Find), GENERATE => .Some(Msg.Generator), HEALTH => .Some(Msg.Health), SIDEBAR_ => .Some(Msg.Sidebar), _ => .None }
+}
+
+fn copy(s: App, row: u64, key: str, general: u32) needs { Shim } {
+    if row >= s.vault.rows.len() { return }
+    let k = s.vault.kept[row]
+    let seconds = COPIED_FOR.to_u32()
+    if key == "code" {
+        let .Some(t) = k.code else { return }
+        let made = try { Option.Some(t.code_at(s.now)?) } catch { _ => .None }
+        if move made is .Some(c) {
+            let _ = Shim.copy(general, c.code, seconds)
+            std.text.zeroize(mut c.code)
+        }
+        return
+    }
+    let text: view str = match key { "username" => s.vault.rows[row].username, "password" => if k.kind.is_empty() { k.password } else { field_of(k, key) }, "site" => s.vault.rows[row].host, _ => field_of(k, key) }
+    let _ = Shim.copy(general, text, seconds)
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, Shim, std.sys.Host } {
+        let r = ui.app.Runner.open<Win, Msg>()
+        defer r.close()
+        let s = App.new(Shim.dark() != 0)
+        let fd = Shim.start()
+        // The clipboard everyone shares, for a person to try: UP_GENERAL=1.
+        let general: u32 = if asked("UP_GENERAL") { 1 } else { 0 }
+        let ready = false
+        let was = ui.Id.none()
+        let context_row: u64 = 0
+        while turn(mut r, mut s,
+            { s, mut sh =>
+                let theme = proto.look.theme(s.dark)
+                sh.window_with(Win.Main, "Vulti prototype", ui.app.WindowSpec {
+                    kind: .Standard { initial_size: ui.app.Size.new(1000.0, 700.0), min: .Some(ui.app.Size.new(560.0, 420.0)) }
+                    theme, capacity: 1024, screen_share_private: false
+                })
+                sh.on_change { info => .Size { info } }
+                if s.open && s.apart is .Some(row) {
+                    sh.window_with(Win.Entry, s.vault.rows[row].title, ui.app.WindowSpec {
+                        kind: .Standard { initial_size: ui.app.Size.new(460.0, 440.0), min: .Some(ui.app.Size.new(380.0, 240.0)) }, theme
+                    })
+                    sh.on_close(.ApartClosed)
+                }
+                sh.fd(fd, .Native)
+                if s.shows_code() { sh.at("second", s.tick, .Native) }
+            }, draw, on,
+            { s, mut r => place(mut r, s, mut was) }) {
+            if !ready {
+                ready = true
+                let host = r.window_handle(.Main)
+                Shim.hooks(host)
+                menus(host)
+                Shim.focus(PASS)
+            }
+            // The clock of the codes: a message only when the second is another.
+            let now = unix()
+            if now != s.now {
+                if s.shows_code() { let _ = r.send(mut s, .Main, .Now { at: now }, on) } else { s.now = now }
+            }
+            s.tick = Shim.next_second()
+            for todo in move std.mem.replace(mut s.todo, []) {
+                match move todo {
+                    .Focus => Shim.focus(PASS),
+                    .Submit => submit(mut r, mut s),
+                    .Generate => {
+                        generate(mut s)
+                        // Drawn only after a message: this changed the state outside one.
+                        let _ = r.send(mut s, .Main, .Native, on)
+                    }
+                    .Copy { row, key } => {
+                        copy(s, row, key, general)
+                        let _ = r.with_window(.Main) { mut w => let _ = w.a11y_announce("Copied", true) }
+                    }
+                    .CopyMade => { let _ = Shim.copy(general, s.made, COPIED_FOR.to_u32()) }
+                    .Context { row, x, y } => {
+                        context_row = row
+                        Shim.context(r.window_handle(.Main), x, y, bytes(context(s, row)).view_of())
+                    }
+                    .Say { text } => say(text),
+                }
+            }
+            let e = Event {}
+            while Shim.next(mut e) != 0 {
+                if e.kind == FOCUS {
+                    let _ = r.send(mut s, .Main, .Held, on)
+                } else if e.kind == SUBMIT {
+                    submit(mut r, mut s)
+                } else if e.kind == MENU {
+                    if chosen(s, e.id, context_row) is .Some(msg) { let _ = r.send(mut s, .Main, msg, on) }
+                } else if e.kind == LOOK {
+                    let _ = r.send(mut s, .Main, .Look { dark: Shim.dark() != 0 }, on)
+                } else if e.kind == SHOT {
+                    let path = std.bytes.Bytes.zeroed(1024)
+                    path.truncate(Shim.shot_path(mut path.slice_mut(0, 1024)).to_u64())
+                    let name = path.to_str() ?? ""
+                    let _ = r.with_window(.Main) { mut w => let _ = w.screenshot(name) }
+                } else if e.kind == RIGHT {
+                    // `ui` has right-clicks in its events; only its Mac host never sends one.
+                    let _ = r.with_window(.Main) { mut w =>
+                        let _ = w.post_event(ui.engine.EV_DOWN, 1 << 16, (e.x * 16.0).to_i32(), (e.y * 16.0).to_i32())
+                        let _ = w.post_event(ui.engine.EV_UP, 1 << 16, (e.x * 16.0).to_i32(), (e.y * 16.0).to_i32())
+                    }
+                }
+            }
+        }
+        s.lock()
+    }
+    0
+}
+
+/// Whether a one-time code is on screen, in either window.
+fn App.shows_code(s: App) -> bool {
+    if !s.open { return false }
+    if s.apart is .Some(row) && s.vault.rows[row].totp { return true }
+    s.page is .Entry { row } && s.vault.rows[row].totp
+}
+
+/// The passphrase, out of the native field: looked at, wiped, and the vault
+/// opened when there was one.
+fn submit(mut r: ui.app.Runner<Win, Msg>, mut s: App) needs { Shim, ui.WindowHost } {
+    if s.open { return }
+    let secret = Secret.take(PASS)
+    let empty = secret.is_empty()
+    secret.wipe()
+    let _ = r.send(mut s, .Main, if empty { .Refused } else { .Opened }, on)
+}
+
+fn generate(mut s: App) needs { std.sys.Random } {
+    s.forget_made()
+    let made = try { Option.Some(genpass.generate_password_system(s.style)?) } catch { _ => .None }
+    if move made is .Some(secret) {
+        // To be drawn it has to be a text of the toolkit's; this one is wiped.
+        s.made = std.text.from_utf8_slice(secret.expose_bytes()) ?? ""
+        secret.wipe()
+    }
+}

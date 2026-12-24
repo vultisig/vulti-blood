@@ -1,0 +1,110 @@
+// The generator's sheet and Password health.
+namespace proto
+
+fn tick(mut v: ui.View<Msg>, key: str, label: str, on: bool, c: proto.look.Ink, move msg: Msg) {
+    v.row(key, ui.Box { h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.system_symbol("s", if on { "checkmark.square.fill" } else { "square" }, 18.0, 14.0, 0u8, ui.IconTint.Color { color: c.primary })
+        proto.look.say(mut v, "t", label, proto.look.BODY, ui.FACE_REGULAR, c.text)
+    }
+    v.on_click(move msg)
+    v.describe(if on { ui.CHECKED } else { 0 }, "")
+}
+
+fn draw_generator(s: App, mut v: ui.View<Msg>, c: proto.look.Ink) {
+    let dim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
+    v.col("sheet", ui.Box { style: dim, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+        let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(20.0) })
+        v.col("panel", ui.Box { style: st, w: .Fixed { pt: 420.0 }, gap: 10.0 }) { mut v =>
+            v.describe_dialog()
+            v.key(.Escape, ui.Mods {}, .Done)
+            proto.look.say(mut v, "title", "Password generator", 16.0, ui.FACE_SEMIBOLD, c.text)
+            v.row("made", ui.Box { h: .Fixed { pt: 34.0 }, gap: 6.0, align: .Center }) { mut v =>
+                let short = proto.look.fit(mut v, s.made, proto.look.font(14.0, ui.FACE_MONO), 300.0)
+                proto.look.say(mut v, "t", short, 14.0, ui.FACE_MONO, c.text)
+                v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+                proto.look.icon(mut v, "again", "Generate another", "arrow.clockwise", c.primary, .Again)
+                proto.look.icon(mut v, "copy", if s.copied == "made" { "Copied" } else { "Copy password" }, if s.copied == "made" { "checkmark" } else { "doc.on.doc" }, c.primary, .CopyMade)
+            }
+            v.row("words", ui.Box { h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
+                proto.look.say(mut v, "t", "${s.style.words} words", proto.look.BODY, ui.FACE_REGULAR, c.text)
+                v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+                let n = s.style.words
+                proto.look.icon(mut v, "less", "Fewer words", "minus", c.primary, .Style { style: genpass.PasswordStyle { words: std.num.max(n - 1, 2), ..s.style } })
+                proto.look.icon(mut v, "more", "More words", "plus", c.primary, .Style { style: genpass.PasswordStyle { words: std.num.min(n + 1, 5), ..s.style } })
+            }
+            tick(mut v, "digits", "Numbers", s.style.digits, c, .Style { style: genpass.PasswordStyle { digits: !s.style.digits, ..s.style } })
+            tick(mut v, "special", "Special character", s.style.special, c, .Style { style: genpass.PasswordStyle { special: !s.style.special, ..s.style } })
+            proto.look.wrap(mut v, "line", "${genpass.strength_line(s.style)} Turn off what a site does not allow; add a word to make up for it.", proto.look.SMALL, c.soft)
+            proto.look.button(mut v, "done", "Done", 90.0, 30.0, true, c, .Done)
+        }
+    }
+}
+
+fn summary(mut v: ui.View<Msg>, r: health.Report, c: proto.look.Ink) {
+    for i in 0..3 {
+        let name = ["Reused", "Weak", "To change"][i]
+        let text = match i {
+            0 => if r.reused == 0 { "None" } else { "${r.reused} logins" },
+            1 => if r.weak == 0 { "None" } else { "${r.weak} logins" },
+            _ => "${r.at_risk} of ${r.checked} logins",
+        }
+        if i > 0 { proto.look.rule(mut v, "r$i", c) }
+        v.row(name, ui.Box { h: .Fixed { pt: 30.0 }, align: .Center }) { mut v =>
+            proto.look.say(mut v, "t", name, proto.look.BODY, ui.FACE_REGULAR, c.text)
+            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            proto.look.say(mut v, "n", text, proto.look.BODY, ui.FACE_REGULAR, if i == 2 && r.at_risk > 0 { c.error } else { c.soft })
+        }
+    }
+}
+
+fn draw_health(s: App, mut v: ui.View<Msg>, c: proto.look.Ink) {
+    title_bar(s, mut v, c, "Password health", true) { _v => () }
+    let .Some(r) = s.health else { return }
+    let pad = v.style(ui.Style { pad: ui.Insets.xy(20.0, 8.0) })
+    v.col("sum", ui.Box { style: pad, h: .Fixed { pt: HEALTH_TOP - 44.0 } }) { mut v =>
+        proto.look.section(mut v, "all", "Reused and weak passwords", c) { mut v =>
+            summary(mut v, r, c)
+        }
+    }
+    draw_lines(s, mut v, c, s.flagged, s.flagged_list, std.num.max(s.h - HEALTH_TOP, ROW), .None)
+}
+
+pub fn draw(id: Win, s: App, mut v: ui.View<Msg>) {
+    let c = proto.look.ink(s.dark)
+    let st = v.style(ui.Style { bg: .Some(c.surface), color: .Some(c.text) })
+    if id == .Entry {
+        let size = v.vp()
+        v.col("apart", ui.Box { style: st, w: .Fill, h: .Fill, pad: ui.Insets { left: 0.0, top: 34.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+            if s.open && s.apart is .Some(row) {
+                proto.look.say(mut v, "title", s.vault.rows[row].title, 15.0, ui.FACE_SEMIBOLD, c.text)
+                draw_fields(s, mut v, c, row, size.w)
+            }
+        }
+        return
+    }
+    if s.open {
+        v.key(.Char { ch: 102 }, ui.Mods { cmd: true }, .Find)
+        v.key(.Up, ui.Mods {}, .Move { by: -1 })
+        v.key(.Down, ui.Mods {}, .Move { by: 1 })
+        v.key(.Escape, ui.Mods {}, .Escape)
+        // Only once a row is picked: at the window it comes before a focused button's own Return.
+        if s.picked.is_some() && s.page is .List { v.key(.Enter, ui.Mods {}, .OpenPicked) }
+    }
+    v.stack("root", ui.Box { style: st, w: .Fill, h: .Fill }) { mut v =>
+        if !s.open { draw_unlock(s, mut v, c); return }
+        v.row("page", ui.Box.fill()) { mut v =>
+            if s.sidebar { draw_sidebar(s, mut v, c) }
+            v.col("main", ui.Box.fill()) { mut v =>
+                match s.page {
+                    .List => draw_list(s, mut v, c),
+                    .Entry { row } => draw_entry(s, mut v, c, row),
+                    .Health => draw_health(s, mut v, c),
+                }
+            }
+        }
+        let entries: Vec<ui.kit.MenuEntry> = []
+        for (by, name) in SORTS { entries.push(.Action { id: name.clone(), label: if by == s.sort { "✓ $name" } else { name.clone() } }) }
+        ui.kit.menu_with(mut v, "sorts", s.sorts, entries, proto.look.theme(s.dark), ui.kit.MenuConfig { side: .Top, align: .End, width: 180.0 }, .SortsClosed) { i => .Sort { by: SORTS[i.to_u64()].0 } }
+        if s.generator { draw_generator(s, mut v, c) }
+    }
+}

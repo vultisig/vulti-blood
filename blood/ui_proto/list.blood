@@ -1,0 +1,178 @@
+// The vault: the sidebar, and the list with its search and sort.
+namespace proto
+
+const SIDEBAR: f32 = 216.0
+
+@overflow(wrap)
+fn mix(a: u64, b: u64) -> u64 { (a ^ b) * 1099511628211 + (a >> 29) }
+
+/// What every memo depends on.
+fn App.base(s: App) -> u64 {
+    mix(mix(mix(s.version, if s.dark { 1 } else { 0 }), s.w.to_u64() * 10000 + s.h.to_u64()), if s.sidebar { 1 } else { 0 })
+}
+
+/// How much is left beside the sidebar.
+fn App.main_w(s: App) -> f32 { if s.sidebar { s.w - SIDEBAR } else { s.w } }
+
+fn side_row(mut v: ui.View<Msg>, key: str, symbol: str, name: str, n: u64, on: bool, c: proto.look.Ink, move msg: Msg) {
+    let bg = if on { c.primary.with_alpha(0.18) } else { ui.Color.clear() }
+    let st = v.style(ui.Style { radius: 6.0, bg: .Some(bg), hover_bg: .Some(c.primary.with_alpha(0.1)), pad: ui.Insets.xy(8.0, 0.0) })
+    v.row(key, ui.Box { style: st, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.system_symbol("icon", symbol, 18.0, 12.0, 0u8, ui.IconTint.Color { color: c.primary })
+        let f = proto.look.font(proto.look.BODY, ui.FACE_REGULAR)
+        let short = proto.look.fit(mut v, name, f, SIDEBAR - 100.0)
+        proto.look.say(mut v, "name", short, proto.look.BODY, ui.FACE_REGULAR, c.text)
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        if n > 0 { proto.look.say(mut v, "n", "$n", proto.look.SMALL, ui.FACE_REGULAR, c.soft) }
+    }
+    v.on_click(move msg)
+    v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+}
+
+fn draw_sidebar(s: App, mut v: ui.View<Msg>, c: proto.look.Ink) {
+    let rev = mix(s.base(), if s.page is .Health { 1 } else { 0 })
+    let st = v.style(ui.Style { bg: .Some(c.card), pad: ui.Insets { left: 10.0, top: 44.0, right: 10.0, bottom: 8.0 } })
+    v.col_rev("side", rev, ui.Box { style: st, w: .Fixed { pt: SIDEBAR }, h: .Fill }) { mut v =>
+        v.scroll("in", ui.Box { h: .Fill, gap: 1.0 }) { mut v =>
+            let list = !(s.page is .Health)
+            side_row(mut v, "all", "key", "All", s.vault.rows.len(), list && s.side is .All, c, .Side { side: .All })
+            side_row(mut v, "recent", "clock", "Recent", std.num.min(s.vault.used.len(), list_model.RECENT_SHOWN), list && s.side is .Recent, c, .Side { side: .Recent })
+            for i in 0..s.kinds.len() {
+                let (filter, name, symbol, n) = s.kinds[i]
+                side_row(mut v, name, symbol, name, n, list && s.side == Side.Kind { filter }, c, .Side { side: .Kind { filter } })
+            }
+            v.spacer("s1", .Fill, .Fixed { pt: 8.0 })
+            proto.look.say(mut v, "folders", "Folders", proto.look.SMALL, ui.FACE_SEMIBOLD, c.soft)
+            v.col("f", ui.Box { gap: 1.0 }) { mut v =>
+                for i in 0..s.folders.len() {
+                    side_row(mut v, s.folders[i].0, "folder", s.folders[i].0, s.folders[i].1, list && s.side == Side.Folder { at: i }, c, .Side { side: .Folder { at: i } })
+                }
+            }
+            v.spacer("s2", .Fill, .Fixed { pt: 8.0 })
+            proto.look.say(mut v, "labels", "Labels", proto.look.SMALL, ui.FACE_SEMIBOLD, c.soft)
+            v.col("l", ui.Box { gap: 1.0 }) { mut v =>
+                for i in 0..s.labels.len() {
+                    side_row(mut v, s.labels[i].0, "tag", s.labels[i].0, s.labels[i].1, list && s.side == Side.Label { at: i }, c, .Side { side: .Label { at: i } })
+                }
+            }
+            v.spacer("s", .Fill, .Fixed { pt: 10.0 })
+            side_row(mut v, "health", "checkmark.shield", "Password health", if s.health is .Some(r) { r.at_risk.to_u64() } else { 0 }, s.page is .Health, c, .Health)
+            side_row(mut v, "gen", "wand.and.stars", "Generator", 0, false, c, .Generator)
+        }
+    }
+}
+
+fn symbol_of(kind: str) -> str {
+    match kind { "card" => "creditcard", "identity" => "person.text.rectangle", "wifi" => "wifi", "note" => "note.text", _ => "key" }
+}
+
+/// The lines in view, with the heading of the first on top.
+fn draw_lines(s: App, mut v: ui.View<Msg>, c: proto.look.Ink, lines: [Line], list: ui.VList, height: f32, picked: Option<u64>) {
+    let at = list.shown()
+    let room = s.main_w() - 110.0
+    let rev = mix(mix(s.base(), list.offset().to_u64()), if picked is .Some(p) { p + 1 } else { 0 })
+    v.col_rev("lines", rev, ui.Box { h: .Fixed { pt: height } }) { mut v =>
+        v.list("rows", ui.Box { h: .Fixed { pt: height } }, at) { mut v =>
+            for i in at.first..at.end {
+                match lines[i] {
+                    .Head(text) => head(mut v, i, text, c, false),
+                    .Row { row, more } => entry_row(s, mut v, i, row, more, room, picked == Option.Some(i), c),
+                }
+            }
+            if at.sticky is .Some(p) && lines[p.row] is .Head(text) { head(mut v, p.row, text, c, true) }
+        }
+    }
+    v.on_input { move e =>
+        match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.Wheel { dy }), _ => ui.Reply.Pass }
+    }
+}
+
+fn head(mut v: ui.View<Msg>, i: u64, text: str, c: proto.look.Ink, pinned: bool) {
+    let st = v.style(ui.Style { pad: ui.Insets.xy(20.0, 0.0), bg: .Some(c.surface) })
+    let b = ui.Box { style: st, h: .Fixed { pt: HEAD }, align: .Center }
+    if pinned {
+        v.row("pin", b) { mut v => proto.look.say(mut v, "t", text, proto.look.SMALL, ui.FACE_SEMIBOLD, c.soft) }
+    } else {
+        v.row_ix(i, b) { mut v => proto.look.say(mut v, "t", text, proto.look.SMALL, ui.FACE_SEMIBOLD, c.soft) }
+    }
+}
+
+fn entry_row(s: App, mut v: ui.View<Msg>, i: u64, row: u64, more: str, room: f32, picked: bool, c: proto.look.Ink) {
+    let e = s.vault.rows[row]
+    let bg = if picked { c.primary.with_alpha(0.2) } else { ui.Color.clear() }
+    let st = v.style(ui.Style { radius: 8.0, bg: .Some(bg), hover_bg: .Some(c.primary.with_alpha(0.08)), pad: ui.Insets.xy(20.0, 0.0) })
+    v.row_ix(i, ui.Box { style: st, h: .Fixed { pt: ROW }, gap: 10.0, align: .Center }) { mut v =>
+        if e.item is .Some(it) {
+            v.row("icon", ui.Box { w: .Fixed { pt: 26.0 }, h: .Fixed { pt: 26.0 }, align: .Center, justify: .Center }) { mut v =>
+                v.system_symbol("s", symbol_of(it.kind), 22.0, 14.0, 0u8, ui.IconTint.Color { color: c.primary })
+            }
+        } else {
+            proto.look.monogram(mut v, e.title, c)
+        }
+        v.col("text", ui.Box { gap: 2.0 }) { mut v =>
+            let title = proto.look.fit(mut v, if e.title.is_empty() { "—" } else { e.title }, proto.look.font(proto.look.BODY, ui.FACE_REGULAR), room)
+            proto.look.say(mut v, "title", title, proto.look.BODY, ui.FACE_REGULAR, c.text)
+            let sub = proto.look.fit(mut v, more, proto.look.font(proto.look.SMALL, ui.FACE_REGULAR), room)
+            proto.look.say(mut v, "sub", sub, proto.look.SMALL, ui.FACE_REGULAR, c.soft)
+        }
+        if e.totp { v.system_symbol("code", "number.circle", 18.0, 12.0, 0u8, ui.IconTint.Color { color: c.soft }) }
+    }
+    v.on_click(.Open { row })
+    // A row is read by this: `ui` makes no name for it out of its texts.
+    let code = if e.totp { ", one-time code" } else { "" }
+    v.describe(if picked { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "${e.title}, $more$code")
+    v.on_input { move ev =>
+        match ev.kind {
+            .Down { button: .Right, .. } => ui.Reply.Send(.Right { row, x: ev.rect.x + ev.x, y: ev.rect.y + ev.y }),
+            // The list's own handler is not asked after this one (wheel_tests).
+            .Wheel { dy, .. } => ui.Reply.Send(.Wheel { dy }),
+            _ => ui.Reply.Pass,
+        }
+    }
+}
+
+/// The bar over every page: the sidebar's button and what is shown.
+fn title_bar(s: App, mut v: ui.View<Msg>, c: proto.look.Ink, title: str, back: bool, body: |mut ui.View<Msg>| -> ()) {
+    // Clear of the window's own buttons, which are over Blood's drawing.
+    let left: f32 = if s.sidebar { 12.0 } else { 84.0 }
+    let st = v.style(ui.Style { pad: ui.Insets { left, top: 10.0, right: 16.0, bottom: 0.0 } })
+    v.row("title", ui.Box { style: st, h: .Fixed { pt: 44.0 }, gap: 8.0, align: .Center }) { mut v =>
+        proto.look.icon(mut v, "side", if s.sidebar { "Hide sidebar" } else { "Show sidebar" }, "sidebar.left", c.primary, .Sidebar)
+        if back { proto.look.icon(mut v, "back", "Back", "chevron.left", c.primary, .Back) }
+        let short = proto.look.fit(mut v, title, proto.look.font(15.0, ui.FACE_SEMIBOLD), std.num.max(s.main_w() - left - 320.0, 80.0))
+        proto.look.say(mut v, "name", short, 15.0, ui.FACE_SEMIBOLD, c.text)
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        body(mut v)
+    }
+}
+
+fn App.side_name(s: App) -> str {
+    match s.side {
+        .All => "All", .Recent => "Recent",
+        .Kind { filter } => { for k in s.kinds { if k.0 == filter { return k.1.clone() } }; "" }
+        .Folder { at } => s.folders[at].0.clone(), .Label { at } => s.labels[at].0.clone(),
+    }
+}
+
+fn draw_list(s: App, mut v: ui.View<Msg>, c: proto.look.Ink) {
+    title_bar(s, mut v, c, s.side_name(), false) { mut v =>
+        proto.look.say(mut v, "count", if s.found == 1 { "1 entry" } else { "${s.found} entries" }, proto.look.SMALL, ui.FACE_REGULAR, c.soft)
+        proto.look.icon(mut v, "sort", "Sort", "arrow.up.arrow.down", c.primary, .Sorts)
+    }
+    let pad = v.style(ui.Style { pad: ui.Insets { left: 16.0, top: 8.0, right: 16.0, bottom: 12.0 } })
+    v.row("bar", ui.Box { style: pad, h: .Fixed { pt: TOP - 44.0 } }) { mut v =>
+        let field = v.style(ui.Style {
+            pad: ui.Insets.xy(12.0, 6.0), radius: 8.0, focus_for: search_id()
+            bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line.with_alpha(0.5))
+        })
+        v.text_field("q", "Search", s.query, ui.FieldSpec { style: field }) { move change => .Search { change: move change } }
+    }
+    if s.lines.is_empty() {
+        v.col("none", ui.Box { h: .Fill, align: .Center, justify: .Center, gap: 6.0 }) { mut v =>
+            v.system_symbol("s", "magnifyingglass", 40.0, 28.0, 0u8, ui.IconTint.Color { color: c.soft })
+            proto.look.say(mut v, "t", if s.query.value.is_empty() { "Nothing here yet" } else { "None found" }, proto.look.BODY, ui.FACE_REGULAR, c.soft)
+        }
+    } else {
+        draw_lines(s, mut v, c, s.lines, s.list, std.num.max(s.h - TOP, ROW), s.picked)
+    }
+}

@@ -1,0 +1,136 @@
+// Vulti's colours (the SwiftUI app's `Palette`) and the small pieces every
+// screen is made of. `ui.kit` has buttons and fields of its own, but in its
+// own blue: it takes a light or a dark theme and no colours.
+namespace proto.look
+
+@derive(Copy) pub struct Ink {
+    primary: ui.Color, on_primary: ui.Color, container: ui.Color, on_container: ui.Color
+    surface: ui.Color, text: ui.Color, soft: ui.Color, line: ui.Color
+    card: ui.Color, high: ui.Color, error: ui.Color, review: ui.Color
+}
+
+fn rgb(c: u32) -> ui.Color { ui.Color.from_rgb(c, 1.0) }
+
+pub fn ink(dark: bool) -> Ink {
+    if dark {
+        Ink {
+            primary: rgb(0xE9C088), on_primary: rgb(0x563B0F), container: rgb(0x6A4D20), on_container: rgb(0xFFDEB4)
+            surface: rgb(0x120D08), text: rgb(0xF3E3D1), soft: rgb(0xB7A998), line: rgb(0x514639)
+            card: rgb(0x1F1810), high: rgb(0x261E15), error: rgb(0xF97758), review: rgb(0xFFB951)
+        }
+    } else {
+        Ink {
+            primary: rgb(0x7D581D), on_primary: rgb(0xFFF8F2), container: rgb(0xFFCC85), on_container: rgb(0x644206)
+            surface: rgb(0xFFF8F4), text: rgb(0x3A3125), soft: rgb(0x695D4F), line: rgb(0xBEB09F)
+            card: rgb(0xFAECDD), high: rgb(0xF5E6D6), error: rgb(0xA73B21), review: rgb(0x9A5B00)
+        }
+    }
+}
+
+pub fn theme(dark: bool) -> ui.tokens.Theme { if dark { .Dark } else { .Light } }
+
+pub const BODY: f32 = 13.0
+pub const SMALL: f32 = 11.0
+
+pub fn font(pt: f32, face: u8) -> ui.Font { ui.Font.sized(pt, face) }
+
+/// `text` cut to `width` with an ellipsis. `View.text` has none of its own.
+/// Measuring may be answered a draw later, so few texts are measured: the
+/// whole, and what a proportional cut leaves.
+pub fn fit<Msg>(mut v: ui.View<Msg>, text: str, f: ui.Font, width: f32) -> str {
+    let all = v.measure_text(text, f)
+    if all <= width || text.is_empty() { return text.clone() }
+    let keep = (text.len().to_f32() * (width - 12.0) / all).to_u64()
+    for _ in 0..4 {
+        let at = text.floor_char_boundary(std.num.min(keep, text.len()))
+        let cut = "${text[0..at].trim()}…"
+        if at == 0 || v.measure_text(cut, f) <= width { return cut }
+        keep = keep * 9 / 10
+    }
+    "…"
+}
+
+pub fn say<Msg>(mut v: ui.View<Msg>, key: str, text: str, pt: f32, face: u8, color: ui.Color) {
+    let st = v.style(ui.Style { font: font(pt, face), color: .Some(color) })
+    v.text(key, text, st)
+}
+
+/// Text that wraps in the width it is given.
+pub fn wrap<Msg>(mut v: ui.View<Msg>, key: str, text: str, pt: f32, color: ui.Color) {
+    let st = v.style(ui.Style { font: font(pt, ui.FACE_REGULAR), color: .Some(color) })
+    v.text_box(key, text, .Fill, .Hug, st)
+}
+
+/// A symbol to press, with the name a screen reader says.
+pub fn icon<Msg>(mut v: ui.View<Msg>, key: str, name: str, symbol: str, color: ui.Color, move msg: Msg) {
+    v.stack(key, ui.Box.fixed(28.0, 28.0)) { mut v =>
+        let st = v.style(ui.Style {
+            radius: 6.0, color: .Some(ui.Color.clear())
+            bg: .Some(ui.Color.clear()), hover_bg: .Some(color.with_alpha(0.12)), pressed_bg: .Some(color.with_alpha(0.2))
+        })
+        v.button_box("do", name, .Fill, .Fill, st, move msg)
+        v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.decorative()
+            v.system_symbol("icon", symbol, 18.0, 14.0, 0u8, ui.IconTint.Color { color })
+        }
+    }
+}
+
+pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, w: f32, h: f32, strong: bool, c: Ink, move msg: Msg) {
+    let (bg, fg) = if strong { (c.container, c.on_container) } else { (c.high, c.primary) }
+    let st = v.style(ui.Style {
+        radius: if h > 40.0 { 16.0 } else { 8.0 }, font: ui.Font.aligned(if h > 40.0 { 15.0 } else { BODY }, ui.FACE_MEDIUM, .Center)
+        color: .Some(fg), bg: .Some(bg), hover_bg: .Some(ui.Color.over_srgb(bg, fg, 0.08)), pressed_bg: .Some(ui.Color.over_srgb(bg, fg, 0.16))
+        border_w: 1.0, border: .Some(c.line.with_alpha(0.4))
+        // A button's label is drawn from the top of its padding, not in its middle.
+        pad: ui.Insets.xy(12.0, (h - (if h > 40.0 { 18.0 } else { 16.0 })) / 2.0)
+    })
+    v.button_box(key, label, .Fixed { pt: w }, .Fixed { pt: h }, st, move msg)
+}
+
+/// A box of rows, as a section of the app's grouped form.
+@inline
+pub fn section<Msg>(mut v: ui.View<Msg>, key: str, title: str, c: Ink, body: |mut ui.View<Msg>| -> ()) {
+    v.col(key, ui.Box { gap: 6.0 }) { mut v =>
+        if !title.is_empty() { say(mut v, "title", title, BODY, ui.FACE_SEMIBOLD, c.soft) }
+        let st = v.style(ui.Style { bg: .Some(c.high), radius: 10.0, pad: ui.Insets.xy(12.0, 2.0) })
+        v.col("rows", ui.Box { style: st }) { mut v => body(mut v) }
+    }
+}
+
+pub fn rule<Msg>(mut v: ui.View<Msg>, key: str, c: Ink) {
+    let st = v.style(ui.Style { bg: .Some(c.line.with_alpha(0.5)) })
+    v.rect(key, ui.Box { style: st, h: .Fixed { pt: 1.0 } })
+    v.decorative()
+}
+
+/// The first letter in a circle, tinted by the name.
+pub fn monogram<Msg>(mut v: ui.View<Msg>, name: str, c: Ink) {
+    let letter = list_model.text.letter(name)
+    let tint = match letter % 4 { 0 => c.primary, 1 => c.review, 2 => c.error, _ => c.soft }
+    let st = v.style(ui.Style { corners: .Circle, bg: .Some(tint.with_alpha(0.18)) })
+    v.row("mark", ui.Box { style: st, w: .Fixed { pt: 26.0 }, h: .Fixed { pt: 26.0 }, align: .Center, justify: .Center }) { mut v =>
+        v.decorative()
+        let text = ""
+        text.push(std.text.from_utf8_slice([letter][0..1]) ?? "#")
+        say(mut v, "letter", text, 12.0, ui.FACE_SEMIBOLD, tint)
+    }
+}
+
+/// The seconds left as a ring, red for the last five (`CountdownRing`).
+pub fn ring<Msg>(mut v: ui.View<Msg>, left: u32, period: u32, c: Ink) {
+    v.stack("ring", ui.Box.fixed(30.0, 30.0)) { mut v =>
+        v.canvas_static("arc", ui.Size { w: 30.0, h: 30.0 }) { mut g =>
+            let at = ui.canvas.Pt.new(15.0, 15.0)
+            let up: f32 = -1.5707964
+            let turn: f32 = 6.2831855
+            g.arc(at, 13.0, up, up + turn, ui.canvas.StrokeStyle { width: 3.0, ..ui.canvas.StrokeStyle.plain(c.line) })
+            let ink = if left <= 5 { c.error } else { c.primary }
+            g.arc(at, 13.0, up, up + turn * left.to_f32() / std.num.max(period, 1).to_f32(), ui.canvas.StrokeStyle { width: 3.0, ..ui.canvas.StrokeStyle.plain(ink) })
+        }
+        v.row("in", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            say(mut v, "left", "$left", 10.0, ui.FACE_TABULAR_MONO, c.soft)
+        }
+    }
+    v.describe(0, "$left seconds left")
+}

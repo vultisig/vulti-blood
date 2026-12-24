@@ -1,0 +1,418 @@
+// What the prototype knows, and what each message does to it. Drawing is in
+// unlock.blood, list.blood, entry.blood, more.blood; the loop is main.blood.
+namespace proto
+
+@derive(Copy, Eq) pub enum Win { Main, Entry }
+@derive(Copy, Eq) pub enum Side { All, Recent, Kind { filter: u8 }, Folder { at: u64 }, Label { at: u64 } }
+@derive(Copy, Eq) pub enum Page { List, Entry { row: u64 }, Health }
+
+/// The native password field, by the slot of its `View.surface`.
+pub const PASS: u32 = 1
+/// A sort of this prototype's: by name, what was opened lately first.
+pub const LATELY: u8 = 100
+pub const SORTS: Vec<(u8, str)> = [
+    (list_model.NAME, "Name"), (list_model.USERNAME, "Username"), (LATELY, "Recent"),
+    (list_model.NEWEST, "Newest"), (list_model.CHANGED, "Last changed"),
+]
+
+pub enum Msg {
+    // Unlock.
+    Stop
+    Held
+    Submit
+    Refused
+    Opened
+    // List.
+    Search { change: ui.FieldChange }
+    Wheel { dy: f32 }
+    Side { side: Side }
+    Sorts
+    SortsClosed
+    Sort { by: u8 }
+    Move { by: i64 }
+    OpenPicked
+    Open { row: u64 }
+    Right { row: u64, x: f32, y: f32 }
+    Find
+    Escape
+    Back
+    Sidebar
+    // Detail.
+    Reveal { key: str }
+    Copy { row: u64, key: str }
+    CopiedOver { n: u64 }
+    Site { row: u64 }
+    Apart { row: u64 }
+    ApartClosed
+    // More.
+    Health
+    Generator
+    Style { style: genpass.PasswordStyle }
+    Again
+    CopyMade
+    Done
+    Lock
+    // From the loop.
+    Native
+    Now { at: u64 }
+    Look { dark: bool }
+    Size { info: ui.WindowInfo }
+}
+
+/// What the loop is to do outside Blood's window, after this turn.
+pub enum Do {
+    Focus
+    Submit
+    Generate
+    Copy { row: u64, key: str }
+    CopyMade
+    Context { row: u64, x: f32, y: f32 }
+    Say { text: str }
+}
+
+/// A line of a list: a heading, or an entry with what is said under it.
+pub enum Line { Head { text: str }, Row { row: u64, more: str } }
+
+pub struct App {
+    dark: bool = false
+    now: u64 = 0
+    /// When the next second begins, on the clock of the window's timers.
+    tick: u64 = 0
+    w: f32 = 1000.0
+    h: f32 = 700.0
+    open: bool = false
+    problem: str = ""
+    vault: proto.vault.Vault
+    kinds: Vec<(u8, str, str, u64)> = []
+    folders: Vec<(str, u64)> = []
+    labels: Vec<(str, u64)> = []
+
+    side: Side = .All
+    sidebar: bool = true
+    sort: u8 = list_model.NAME
+    sorts: ui.kit.MenuState = ui.kit.MenuState {}
+    query: ui.TextField = ui.TextField {}
+    lines: Vec<Line> = []
+    found: u64 = 0
+    list: ui.VList
+    picked: Option<u64> = .None
+    /// Goes up when `lines` are other ones, for the memo of what is drawn.
+    version: u64 = 0
+
+    page: Page = .List
+    from: Page = .List
+    apart: Option<u64> = .None
+    reveal: str = ""
+    strength: str = ""
+    copied: str = ""
+    copies: u64 = 0
+    status: str = ""
+
+    health: Option<health.Report> = .None
+    flagged: Vec<Line> = []
+    flagged_list: ui.VList
+
+    generator: bool = false
+    style: genpass.PasswordStyle = genpass.PasswordStyle {}
+    made: str = ""
+
+    todo: Vec<Do> = []
+}
+
+pub const ROW: f32 = 44.0
+pub const HEAD: f32 = 26.0
+/// Above the list: the window's buttons, the title and the search.
+pub const TOP: f32 = 104.0
+
+pub fn App.new(dark: bool) -> App {
+    App { dark, vault: proto.vault.Vault.empty(), list: no_list(), flagged_list: no_list() }
+}
+
+fn no_list() -> ui.VList { ui.VList.from(1, 0, [], [], 100.0, 0.0) }
+
+fn list_of(lines: [Line], view: f32) -> ui.VList {
+    let heights: Vec<i64> = Vec.with_capacity(lines.len())
+    let heads: Vec<bool> = Vec.with_capacity(lines.len())
+    for l in lines {
+        let head = l is .Head(_)
+        heights.push(ui.engine.units(if head { HEAD } else { ROW }))
+        heads.push(head)
+    }
+    ui.VList.from(std.num.max(lines.len(), 1), 0, heights, heads, view, 88.0)
+}
+
+/// The vault opened: made, counted, listed.
+pub fn App.unlock(mut s: App, size: u64) {
+    s.vault = proto.vault.synthetic(size)
+    s.kinds = []
+    let kinds = [
+        (list_model.PASSWORDS, "Logins", "person.badge.key"), (list_model.CODES, "2FA", "number.circle"),
+        (list_model.CARDS, "Cards", "creditcard"), (list_model.CARDS + 1, "IDs", "person.text.rectangle"),
+        (list_model.CARDS + 2, "Wi-Fi", "wifi"), (list_model.CARDS + 3, "Notes", "note.text"),
+    ]
+    for (filter, name, symbol) in move kinds {
+        let n = s.rows(filter, "").len()
+        s.kinds.push((filter, move name, move symbol, n))
+    }
+    s.folders = []
+    for f in move list_model.file_tree.folders(s.vault.rows, []) {
+        let n = list_model.file_tree.files_in(s.vault.rows, f).len()
+        s.folders.push((move f, n))
+    }
+    let count: std.OrderedMap<str, u64> = std.OrderedMap.new()
+    for e in s.vault.rows { if !e.label.is_empty() { count.insert(e.label.clone(), (count.get(e.label) ?? 0) + 1) } }
+    s.labels = []
+    count.for_each { (k: str, n: u64) -> () => s.labels.push((k.clone(), n)) }
+    s.labels.sort_by { (a: (str, u64), b: (str, u64)) -> std.Ordering => list_model.text.cmp(a.0, b.0) }
+    s.open = true
+    s.problem = ""
+    s.fill()
+}
+
+/// Everything of the vault wiped and forgotten; the window stays as it is.
+pub fn App.lock(mut s: App) {
+    s.vault.wipe()
+    s.forget_made()
+    std.text.zeroize(mut s.query.value)
+    let (dark, now, w, h, sidebar) = (s.dark, s.now, s.w, s.h, s.sidebar)
+    s = App.new(dark)
+    s.now = now
+    s.w = w
+    s.h = h
+    s.sidebar = sidebar
+}
+
+fn App.forget_made(mut s: App) {
+    std.text.zeroize(mut s.made)
+    s.made = ""
+}
+
+fn App.rows(s: App, filter: u8, query: str) -> Vec<u64> {
+    list_model.visible(s.vault.rows, list_model.Ask {
+        query: query.clone(), sort: if s.sort == LATELY { list_model.NAME } else { s.sort }, filter
+        factor: list_model.Factor { way: list_model.ANY, key: "", shown: "" }, only: .None
+    })
+}
+
+/// The lines for the side, sort and search as they are now.
+pub fn App.fill(mut s: App) {
+    let v = s.vault.rows
+    let query = s.query.value.clone()
+    let rows = s.rows(if s.side is .Kind(f) { f } else { list_model.ALL }, query)
+    match s.side {
+        .Folder(at) => {
+            let there: std.Set<u64> = std.Set.new()
+            for i in list_model.file_tree.files_in(v, s.folders[at].0) { let _ = there.insert(i) }
+            rows.retain { i => there.contains(i) }
+        }
+        .Label(at) => rows.retain { i => v[i].label == s.labels[at].0 },
+        .Recent => rows = list_model.recent(v, rows, s.vault.used),
+        _ => (),
+    }
+    let lines: Vec<Line> = []
+    let plain = s.sort == list_model.NAME && !(s.side is .Recent)
+    if plain && query.is_empty() {
+        for sec in list_model.sections(v, rows) {
+            lines.push(.Head { text: std.text.from_utf8_slice([sec.letter][0..1]) ?? "#" })
+            for r in sec.rows {
+                match r {
+                    .One(row) => lines.push(under(v[row], row)),
+                    // The app has one row for a site with several logins, that opens a page of them.
+                    .Site { rows: more, .. } => for row in more { lines.push(under(v[row], row)) },
+                }
+            }
+        }
+    } else if s.sort == list_model.USERNAME {
+        for g in list_model.username_groups(v, rows) {
+            lines.push(.Head { text: if g.heading.is_empty() { "No username" } else { g.heading.clone() } })
+            for row in g.rows { lines.push(under(v[row], row)) }
+        }
+    } else {
+        let order = if s.sort == LATELY || plain { list_model.recent_first(rows, list_model.recent(v, rows, s.vault.used)) } else { rows.clone() }
+        for row in order { lines.push(under(v[row], row)) }
+    }
+    s.found = rows.len()
+    s.list = list_of(lines, std.num.max(s.h - TOP, ROW))
+    s.lines = move lines
+    s.picked = .None
+    s.version += 1
+}
+
+fn under(e: list_model.Entry, row: u64) -> Line {
+    let more = if e.item is .Some(i) {
+        let kinds = item.KINDS
+        if item.kind(kinds, i.kind) is .Some(k) { k.name.clone() } else { "" }
+    } else { e.username.clone() }
+    .Row { row, more }
+}
+
+/// The next entry line from the picked one, over the headings.
+fn App.move_by(mut s: App, by: i64) {
+    let n = s.lines.len().to_i64()
+    let at = if s.picked is .Some(p) { p.to_i64() + by } else if by > 0 { 0 } else { n - 1 }
+    while at >= 0 && at < n && s.lines[at.to_u64()] is .Head(_) { at += if by > 0 { 1 } else { -1 } }
+    if at < 0 || at >= n { return }
+    s.picked = .Some(at.to_u64())
+    // Into view, below the heading that stays on top.
+    let top = s.list.rows.top(at.to_u64())
+    let off = s.list.offset()
+    let head = ui.engine.units(HEAD)
+    if top < off + head { let _ = s.list.scroll_to(top - head) }
+    let low = top + ui.engine.units(ROW) - ui.engine.units(std.num.max(s.h - TOP, ROW))
+    if low > off { let _ = s.list.scroll_to(low) }
+}
+
+fn App.open_row(mut s: App, row: u64) {
+    if s.page is .Entry(_) { () } else { s.from = s.page }
+    s.page = .Entry { row }
+    s.reveal = ""
+    s.status = ""
+    s.strength = strength(s.vault.kept[row].password)
+    s.vault.used = list_model.noting(s.vault.used, s.vault.rows[row].id, s.now)
+}
+
+/// What `health` makes of a password: its weak line, or how long it holds
+/// (as `genpass` says it of one it makes).
+fn strength(password: str) -> str {
+    if password.is_empty() { return "" }
+    let lists = health.Lists.new()
+    if health.weak_line(password, [], lists) is .Some(w) { return "Weak. $w" }
+    let bits = health.estimate_bits(password, [], lists)
+    let d = genpass.human_duration(std.f64.pow(2.0, bits.to_f64() - 1.0) / genpass.PROPER_GUESSES_PER_SEC)
+    if d.starts_with("under") || d.starts_with("more than") { "Takes $d to guess." } else { "Takes about $d to guess." }
+}
+
+fn App.open_health(mut s: App) {
+    let r = s.vault.health(proto.vault.EPOCH)
+    let at: std.Map<str, u64> = std.Map.new()
+    for i in 0..s.vault.rows.len() { at.insert(s.vault.rows[i].id.clone(), i) }
+    let lines: Vec<Line> = []
+    for issue in 0..4 {
+        let n = [r.reused, r.weak, r.old, r.no_totp][issue]
+        if n == 0 { continue }
+        let title = ["Reused", "Weak", "Old", "No one-time code"][issue]
+        lines.push(.Head { text: "$title ($n)" })
+        for h in r.logins {
+            let has = match issue { 0 => h.reused > 0, 1 => h.weak.is_some(), 2 => h.old, _ => h.no_totp }
+            if !has { continue }
+            let row = at.get_str(h.id) ?? 0
+            let more = match issue {
+                0 => "Also used on ${h.reused - 1} other logins",
+                1 => h.weak.clone() ?? "",
+                2 => "Unchanged for over a year",
+                _ => "",
+            }
+            let who = s.vault.rows[row].username
+            lines.push(.Row { row, more: if more.is_empty() { who.clone() } else { "\u{2068}$who\u{2069} · $more" } })
+        }
+    }
+    s.flagged_list = list_of(lines, std.num.max(s.h - HEALTH_TOP, ROW))
+    s.flagged = move lines
+    s.health = .Some(move r)
+    s.page = .Health
+    s.version += 1
+}
+pub const HEALTH_TOP: f32 = 200.0
+
+pub fn search_id() -> ui.Id { ui.key("root").child("page").child("main").child("bar").child("q") }
+pub fn stop_id() -> ui.Id { ui.key("root").child("unlock").child("pass").child("stop") }
+
+pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
+    match move msg {
+        .Stop => s.todo.push(.Focus),
+        .Held => c.focus(stop_id()),
+        .Submit => s.todo.push(.Submit),
+        .Refused => { s.problem = "Type a passphrase first."; s.todo.push(.Focus) }
+        .Opened => { s.unlock(proto.vault.SIZE) }
+
+        .Search { change } => {
+            if s.query.apply_change(change) is .Changed { s.fill() }
+        }
+        .Wheel { dy } => {
+            let _ = if s.page is .Health { s.flagged_list.scroll_by(dy) } else { s.list.scroll_by(dy) }
+        }
+        .Side { side } => {
+            s.side = side
+            s.page = .List
+            s.fill()
+        }
+        .Sorts => s.sorts.set_open(true),
+        .SortsClosed => s.sorts.close(),
+        .Sort { by } => {
+            s.sorts.close()
+            s.sort = by
+            if s.open { s.page = .List; s.fill() }
+        }
+        .Move { by } => if s.page is .List { s.move_by(by) },
+        .OpenPicked => {
+            if s.picked is .Some(p) && s.page is .List && s.lines[p] is .Row { row, .. } { s.open_row(row) }
+        }
+        .Open { row } => s.open_row(row),
+        .Right { row, x, y } => s.todo.push(.Context { row, x, y }),
+        .Find => {
+            s.page = .List
+            c.focus(search_id())
+        }
+        .Escape => {
+            if s.generator { s.generator = false; s.forget_made() }
+            else if !(s.page is .List) { back(mut s) }
+            else if !s.query.value.is_empty() { s.query.set(""); s.fill() }
+            else { s.picked = .None }
+        }
+        .Back => back(mut s),
+        .Sidebar => s.sidebar = !s.sidebar,
+
+        .Reveal { key } => s.reveal = if s.reveal == key { "" } else { move key },
+        .Copy { row, key } => {
+            s.copied = key.clone()
+            s.copies += 1
+            c.after(std.time.Duration { ns: COPIED_FOR * 1000000000 }, .CopiedOver { n: s.copies })
+            s.todo.push(.Copy { row, key: move key })
+        }
+        .CopyMade => {
+            s.copied = "made"
+            s.copies += 1
+            c.after(std.time.Duration { ns: COPIED_FOR * 1000000000 }, .CopiedOver { n: s.copies })
+            s.todo.push(.CopyMade)
+        }
+        .CopiedOver { n } => if n == s.copies { s.copied = "" },
+        .Site { row } => {
+            let host = s.vault.rows[row].host
+            let url = login_page.open_url(host, .None) ?? "No address"
+            s.status = "Prototype: would open $url"
+            s.todo.push(.Say { text: s.status.clone() })
+        }
+        .Apart { row } => s.apart = .Some(row),
+        .ApartClosed => s.apart = .None,
+
+        .Health => s.open_health(),
+        .Generator => { s.generator = true; s.todo.push(.Generate) }
+        .Style { style } => { s.style = style; s.todo.push(.Generate) }
+        .Again => s.todo.push(.Generate),
+        .Done => { s.generator = false; s.forget_made() }
+        .Lock => { s.lock(); s.todo.push(.Focus) }
+
+        .Native => (),
+        .Now { at } => s.now = at,
+        .Look { dark } => s.dark = dark,
+        .Size { info } => {
+            if info.w < 1.0 || info.h < 1.0 { return }
+            s.w = info.w
+            s.h = info.h
+            s.list.view = ui.engine.height_units(std.num.max(s.h - TOP, ROW))
+            s.flagged_list.view = ui.engine.height_units(std.num.max(s.h - HEALTH_TOP, ROW))
+            // Held to the end when the window grows there.
+            let _ = s.list.scroll_by(0.0)
+            let _ = s.flagged_list.scroll_by(0.0)
+        }
+    }
+}
+
+/// Seconds a copy stays: long enough to see it go in the prototype.
+pub const COPIED_FOR: i64 = 5
+
+fn back(mut s: App) {
+    s.page = if s.page is .Entry(_) { s.from } else { .List }
+    s.reveal = ""
+    s.status = ""
+}

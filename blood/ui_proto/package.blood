@@ -1,0 +1,24 @@
+// Real Vulti screens drawn by Blood's `ui`, over the modules already ported:
+// the prototype of reports/phase-5/prototype.md. It has no file, network or
+// environment capability: only random bytes (the password generator), the time
+// (codes) and standard output (what the tests read).
+// modules/ is copied from git HEAD by run.sh and is not kept here.
+Package {
+    name: "proto"
+    entry: "proto.main"
+    caps: [.Random, .Clock, .Stdio]
+    deps: [
+        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+        Dep { name: "ui.app", source: .Blood, allow_ffi: true }
+        Dep { name: "ui.tokens", source: .Blood }
+    ]
+    ffi: Ffi {
+        symbols: ["up_*"]
+        macos: Link {
+            c_sources: ["mac/core.m", "mac/secure.m", "mac/menus.m", "mac/clip.m", "mac/hooks.m"]
+            include_dirs: ["mac"]
+            c_flags: ["-std=c23", "-fobjc-arc", "-Wall", "-Wextra"]
+            frameworks: ["AppKit", "Carbon"]
+        }
+    }
+}

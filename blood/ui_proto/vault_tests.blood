@@ -1,0 +1,28 @@
+namespace proto.vault
+
+test "the vault is the same each time, of every kind, and wiped" {
+    let v = synthetic(SIZE)
+    let w = synthetic(SIZE)
+    assert v.rows.len() == SIZE && v.kept.len() == SIZE
+    let logins: u64 = 0
+    let codes: u64 = 0
+    for i in 0..SIZE {
+        assert v.rows[i].title == w.rows[i].title && v.kept[i].password == w.kept[i].password
+        if v.rows[i].is_login() { logins += 1 }
+        if v.kept[i].code is .Some(t) { codes += 1; assert (try { t.code_at(59)?.code.len() } catch { _ => 0 }) == 6 }
+    }
+    assert logins > 4000 && logins < 4800 && codes > 500
+    let folders = list_model.file_tree.folders(v.rows, [])
+    assert folders.contains("Home/Repairs")
+    let r = v.health(EPOCH)
+    assert r.checked.to_u64() == logins && r.reused > 100 && r.weak > 100
+    v.wipe()
+    assert v.rows.len() == 0 && v.kept.len() == 0
+}
+
+test "RFC 6238's code comes out of the test key" {
+    let t = try { Option.Some(totp.Totp.from_secret(KEYS[0], "", "")?) } catch { _ => .None }
+    let .Some(k) = t else { assert false; return }
+    // The RFC's eight digits at 59 s are 94287082; six are its last six.
+    assert (try { k.code_at(59)?.code } catch { _ => "" }) == "287082"
+}

@@ -1,0 +1,80 @@
+// Blood's side of mac/*.m.
+namespace proto
+
+@repr(C) @derive(Copy)
+struct Event { host: u64 = 0, kind: u32 = 0, id: u32 = 0, x: f32 = 0.0, y: f32 = 0.0 }
+
+const FOCUS: u32 = 1
+const SUBMIT: u32 = 2
+const CANCEL: u32 = 3
+const MENU: u32 = 4
+const RIGHT: u32 = 5
+const LOOK: u32 = 6
+const SHOT: u32 = 7
+
+extern service Shim {
+    fn start() -> i32 = "up_start";
+    fn next(mut e: Event) -> i32 = "up_next";
+    fn dark() -> i32 = "up_dark";
+    fn next_second() -> u64 = "up_next_second";
+    fn begin(host: u64) = "up_secure_begin";
+    fn place(host: u64, slot: u32, at: [f32], clip: [f32], visible: u32, label: [u8]) = "up_secure_place";
+    fn end(host: u64) = "up_secure_end";
+    fn focus(slot: u32) = "up_secure_focus";
+    fn take(slot: u32, mut out: [u8]) -> i64 = "up_secure_take";
+    fn menubar(at: u32, title: [u8], items: [u8]) -> i32 = "up_menubar";
+    fn status(symbol: [u8], items: [u8]) -> i32 = "up_status";
+    fn right_clicks(host: u64) = "up_right_clicks";
+    fn context(host: u64, x: f32, y: f32, items: [u8]) = "up_context";
+    fn copy(general: u32, text: [u8], seconds: u32) -> i32 = "up_copy";
+    fn asked(name: [u8]) -> i32 = "up_asked";
+    fn hooks(main: u64) = "up_hooks";
+    fn turn(encoded: u64, stamp: u64, open: u32) = "up_turn";
+    fn shot_path(mut out: [u8]) -> i64 = "up_shot_path";
+}
+
+fn asked(name: str) -> bool needs { Shim } { Shim.asked(std.bytes.of_str(name).view_of()) != 0 }
+
+/// A secret from the native field. Linear, so a caller that does not wipe it
+/// does not compile.
+pub linear struct Secret { priv bytes: std.bytes.Bytes }
+
+const ROOM: u64 = 1024
+
+fn Secret.take(slot: u32) -> Secret needs { Shim } {
+    let bytes = std.bytes.Bytes.zeroed(ROOM)
+    let n = Shim.take(slot, mut bytes.slice_mut(0, ROOM))
+    bytes.truncate(if n < 0 { 0 } else { n.to_u64() })
+    Secret { bytes }
+}
+pub fn Secret.is_empty(s: Secret) -> bool { s.bytes.len() == 0 }
+pub fn Secret.wipe(move s: Secret) {
+    let Secret { bytes } = move s
+    bytes.zeroize()
+}
+
+/// Puts the native field where Blood's layout has its `View.surface`. When
+/// Blood's own focus comes to the stop under it (`was` is where it was), the
+/// field gets the keyboard.
+fn place(mut r: ui.app.Runner<Win, Msg>, s: App, mut was: ui.Id) needs { Shim } {
+    let .Some(ix) = r.find_slot(.Main) else { return }
+    let leased = r.take_slot(ix)
+    if move leased is .Some(lw) {
+        defer r.restore_slot(ix, move lw)
+        let host = lw.sh.host_handle()
+        Shim.begin(host)
+        for p in lw.session.scene.surfaces() {
+            let at: [f32; 4] = [p.rect.x, p.rect.y, p.rect.w, p.rect.h]
+            let seen = if ui.engine.is_no_clip(p.clip) { p.rect } else { p.clip }
+            let clip: [f32; 4] = [seen.x, seen.y, seen.w, seen.h]
+            Shim.place(host, p.slot_id, at[0..4], clip[0..4], if p.visible { 1 } else { 0 }, std.bytes.of_str("Passphrase").view_of())
+        }
+        Shim.end(host)
+        let now = lw.session.scene.focused()
+        if now != was {
+            was = now
+            if now == stop_id() { Shim.focus(PASS) }
+        }
+        Shim.turn(lw.sh.core.presented, mix(s.version, s.list.offset().to_u64()), if s.open { 1 } else { 0 })
+    }
+}

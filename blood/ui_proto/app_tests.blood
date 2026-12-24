@@ -1,0 +1,49 @@
+/// The screens with no window, through ui.Scene and ui.FakeShell.
+namespace proto.app_tests
+
+fn draw(s: proto.App, mut v: ui.View<proto.Msg>) { proto.draw(.Main, s, mut v) }
+fn on(mut s: proto.App, move m: proto.Msg, move c: ui.Cmds<proto.Msg>) -> ui.Cmds<proto.Msg> {
+    proto.on(mut s, move m, mut c)
+    c
+}
+
+test "unlock, arrows, Return, Escape, wheel, search, lock" {
+    let s = proto.App.new(false)
+    // Before the scene: a change made outside a message is not drawn by itself.
+    s.unlock(proto.vault.SIZE)
+    let sh = ui.FakeShell {}
+    let w = ui.Scene.open<proto.Msg>(1024, 1000.0, 700.0)
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+    assert s.open && s.vault.rows.len() == proto.vault.SIZE
+    // Only the rows in view are drawn.
+    assert w.slab.v.decl.len() < 500
+    w.input_with(mut s, .Key { key: .Down }, draw, on)
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+    w.input_with(mut s, .Key { key: .Enter }, draw, on)
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+    assert s.page is .Entry { .. }
+    w.input_with(mut s, .Key { key: .Escape }, draw, on)
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+    assert s.page is .List
+    // The wheel over a row moves the list.
+    w.input_with(mut s, .Wheel { x: 600.0, y: 400.0, dy: 200.0 }, draw, on)
+    assert s.list.offset() > 0
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+    w.input_with(mut s, .Key { key: .Char { ch: 102 }, mods: ui.Mods { cmd: true } }, draw, on)
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+    w.input_with(mut s, .Commit { text: "amberbank" }, draw, on)
+    let found = s.lines.len()
+    assert found > 5 && found < 400
+    s.lock()
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+    assert !s.open && s.vault.rows.len() == 0 && s.vault.kept.len() == 0 && s.lines.len() == 0
+    assert s.query.value == ""
+}
+
+test "health counts by the vault's own today" {
+    let s = proto.App.new(false)
+    s.unlock(proto.vault.SIZE)
+    s.open_health()
+    let .Some(r) = s.health else { assert false; return }
+    assert r.at_risk > 0 && r.at_risk < r.checked
+}

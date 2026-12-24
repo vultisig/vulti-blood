@@ -1,0 +1,29 @@
+/// The smallest case of a wheel that a row's own `on_input` takes away.
+namespace proto.wheel_tests
+
+struct One { moved: f32 = 0.0, inner: bool = false }
+enum M { Moved { dy: f32 } }
+
+fn one(s: One, mut v: ui.View<M>) {
+    v.col("outer", ui.Box { h: .Fixed { pt: 200.0 } }) { mut v =>
+        v.row("row", ui.Box { h: .Fixed { pt: 40.0 } }) { mut v => v.text("t", "a row", v.style(ui.Style { font: ui.Font.sized(13.0, ui.FACE_REGULAR) })) }
+        if s.inner { v.on_input { move _e => ui.Reply.Pass } }
+    }
+    v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(M.Moved { dy }), _ => ui.Reply.Pass } }
+}
+fn on(mut s: One, move m: M, move c: ui.Cmds<M>) -> ui.Cmds<M> {
+    match m { .Moved { dy } => { s.moved = s.moved + dy } }
+    c
+}
+fn moved(inner: bool) -> f32 {
+    let s = One { inner }
+    let sh = ui.FakeShell {}
+    let w = ui.Scene.open<M>(64, 300.0, 300.0)
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, one)
+    w.input_with(mut s, .Wheel { x: 20.0, y: 10.0, dy: 50.0 }, one, on)
+    s.moved
+}
+
+test "the wheel over a row reaches the list" { assert moved(false) == 50.0 }
+
+test "UPSTREAM: a row's handler that passes keeps the wheel from the list" { assert moved(true) == 0.0 }
