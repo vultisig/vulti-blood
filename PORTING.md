@@ -217,3 +217,41 @@ Compatibility is part of every fix. Vulti is released and vaults exist:
 "Looks wrong" is not enough to change behaviour users rely on: read the
 spec and the app docs, state the intended behaviour, then fix toward it.
 If the documentation is what is wrong, fix the documentation.
+
+## Corrections and findings from the hardening passes
+
+These replace what earlier sections say where they disagree.
+
+- **Randomness.** An `@export` cannot declare `needs`, but it can
+  `provide { std.sys.Random.Live }` inside itself when the package
+  declares `caps: [.Random]`. See `blood/genpass/seam.blood`.
+- **Reading what serde reads.** The recipe above (`Doc` with `.Reject`,
+  `max_depth: 127`, `as_f64().is_some()`) is NOT what serde_json does for
+  a typed struct: serde skips unknown members without decoding them (lone
+  surrogates, any depth and `1e400` are accepted there), refuses a
+  repeated known member, reads a struct from an array, and its number
+  range check near f64::MAX is not `as_f64`'s. Four write-ups with tested
+  code, read the one nearest your case: `blood/item/SERDE.md` (structs),
+  `blood/behind/SERDE.md` (top-level keys), `blood/merge/SERDE.md`
+  (`.Replace` then checking what is used), `blood/code_import/SERDE.md`
+  (the number range, and tape tests).
+- **Secrets and Blood's std.** `std.json.Doc` cannot be wiped;
+  `std.text.push_utf8` frees an unwiped copy of text over 46 bytes;
+  `from_utf8_slice` and `.to_owned()` make copies that need wiping;
+  strings up to 23 bytes live inline in their list, so a list that grows
+  leaves them behind (reserve the full room first); a `u32` cannot be
+  wiped; the stack is not wiped. Blood has its own slab allocator, so a
+  `malloc`/`free` hook reports "clean" falsely: scan memory instead
+  (`harness-csv/tests/wipe.c`, reused by totp, item, idscan, code_import).
+  Make secret-holding types `linear struct`s with a `wipe`.
+- **Maths.** For bit-equality with Rust on macOS call the C library's
+  functions, and where Rust takes sine and cosine of one angle call
+  `__sincosf_stret` / `__sincos_stret` as its optimiser does
+  (`blood/picture_gallery/libmf.blood`). Rust's own debug and release
+  builds differ; compare with release only. Better: use no libm at all
+  for anything devices must agree on (`blood/health`).
+- **Packages.** A path dependency between local packages needs a
+  workspace declared at their common ancestor; a test and a function may
+  not share a name in one namespace; `blood test` can pass while
+  `blood check` refuses code no test reaches: run both.
+- **Scratch files.** Each agent uses its own scratchpad subfolder.
