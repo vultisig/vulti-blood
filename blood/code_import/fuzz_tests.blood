@@ -13,7 +13,7 @@ fn sound(r: Result<Codes, Error>) -> bool {
             if c.batch_index >= c.batch_size { return false }
             for t in c.codes {
                 if t.digits < 6 || t.digits > 8 || t.period == 0 || t.piece != 0 || t.alone || t.fixed { return false }
-                if whole_secret(t.secret) != .Some(t.secret.clone()) { return false }
+                if canonical_secret(t.secret) != .Some(t.secret.clone()) { return false }
             }
             for s in c.skipped {
                 let names = std.text.ascii_lower_str("${s.issuer} ${s.account}")

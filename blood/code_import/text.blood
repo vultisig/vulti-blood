@@ -5,20 +5,37 @@ namespace code_import.text
 
 /// `str::trim`: Unicode whitespace. Blood's trims ASCII only.
 pub fn trim(s: view str) -> view str {
+    let bytes: [u8] = s
     let from: u64 = 0
-    while from < s.len() {
+    while from < bytes.len() {
+        let b = bytes[from]
+        // Its own test for ASCII, as nearly all text ends in it.
+        if b < 128 {
+            if !is_space(b) { break }
+            from = from + 1
+            continue
+        }
         let d = std.text.decode_char(s, from)
         if !std.text.is_whitespace(d.c) { break }
         from = from + d.len
     }
-    let to = s.len()
+    let to = bytes.len()
     while to > from {
+        let b = bytes[to - 1]
+        if b < 128 {
+            if !is_space(b) { break }
+            to = to - 1
+            continue
+        }
         let at = std.text.char_start_before(s, to)
         if !std.text.is_whitespace(std.text.decode_char(s, at).c) { break }
         to = at
     }
     s[from..to]
 }
+
+/// `is_whitespace` of an ASCII character.
+pub fn is_space(b: u8) -> bool { b == ' ' || (b >= 9 && b <= 13) }
 
 /// Where the first `b` (ASCII) is, or the length.
 pub fn find_byte(s: str, b: u8) -> u64 {

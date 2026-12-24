@@ -11,6 +11,9 @@ crate-type = ["lib", "cdylib"]
 
 [dependencies]
 # THE PIN (PORTING.md).
-vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "3b61164e541317f54cc7c4b3004c63b9a9cc1904" }
+vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "6fa515bb662469060908d6390f4b4b7eca37f335" }
+# harden-totp, whose rule for a secret this module has a copy of
+# (tests/secrets.rs).
+vulti-core-totp = { package = "vulti-core", git = "file:///Users/dev/Dev/Vulti/vulti-new", rev = "5c9db3517de212527bc3c5ffb2d1bc200d0f8ede" }
 vb-kit = { path = "../harness-kit" }
 serde_json = "1"

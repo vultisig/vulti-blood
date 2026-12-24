@@ -143,11 +143,11 @@ fn link_skips(more: str) -> Option<SkipReason> fails { Error } {
 test "a code that would give wrong numbers is skipped" {
     let unreadable: [str; 13] = [
         "&digits=5", "&digits=10", "&digits=262", "&digits=x", "&period=0", "&period=-30", "&period=30.0",
-        "&period=4294967296", "&algorithm=MD5", "&algorithm=S-H-A-1", "&secret=GEZDGNBV", "&digits=6&digits=8", "A",
+        "&period=4294967296", "&algorithm=MD5", "&algorithm=S-H-A-1", "&secret=GEZDGNBV", "&digits=6&digits=8", "1",
     ]
     for more in unreadable { assert link_skips(more)? == .Some(.Unreadable) }
     assert link_skips("&encoder=steam")? == .Some(.OtherKind)
-    let usual: [str; 4] = ["", "&digits=&period=&algorithm=", "&algorithm=sha-1", "===="]
+    let usual: [str; 4] = ["", "&digits=&period=&algorithm=", "&algorithm=sha-1", "====A"]
     for more in usual { assert link_skips(more)? == .None }
 }
 

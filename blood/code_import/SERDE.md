@@ -20,7 +20,10 @@ key hides. So the check walks the text, not the tree. For the same reason
 `read_f64` on `raw_bytes()` wherever a float's value matters.
 
 `whole` (a whole number written as `60`, `60.0` or `6e1`) is built on it.
-`plain` writes needless escapes out before the document is parsed: `Doc` and
+`plain` also sees whether any number could be out of range (an exponent, or 300
+digits in a row), so that the walk is rarely needed. It copies a run at a time:
+a push for each byte was half the time of an import. It writes needless escapes
+out before the document is parsed: `Doc` and
 serde_json both unescape into a buffer of their own that cannot be wiped.
 
 The code, from json.blood (no `std.Unsafe`, no wrapping arithmetic):
@@ -129,48 +132,78 @@ pub fn whole(x: std.json.DocNode) -> Option<u64> {
     if f >= 0.0 && f <= 4294967295.0 && f.floor() == f { .Some(f.to_u64()) } else { .None }
 }
 
+/// What [[plain]] sees of a text on its way.
+@derive(Copy) pub struct Seen {
+    /// How many values there are, about: each `[`, `{` and `,`.
+    values: u64 = 0
+    /// Whether a number may be past f64's range: one with an exponent, or of
+    /// 300 digits in a row.
+    wide: bool = false
+}
+
 /// `text` onto `out` with the escapes of characters that need none written out
 /// ("\\u003d" is "=" to some apps), so that a secret has none and `Doc` keeps
-/// no copy of it. How many values there are, about: each `[`, `{` and `,`.
-pub fn plain(text: [u8], mut out: Vec<u8>) -> u64 {
-    let quoted = false
-    let values: u64 = 0
+/// no copy of it. Copied a run at a time: a push for each byte takes longer
+/// than all the rest of an import.
+pub fn plain(text: [u8], mut out: Vec<u8>) -> Seen {
+    let seen = Seen {}
+    let from: u64 = 0
+    let digits: u64 = 0
     let i: u64 = 0
     while i < text.len() {
         let c = text[i]
-        if c == '"' {
-            quoted = !quoted
-        } else if !quoted {
-            if c == '[' || c == '{' || c == ',' { values = values + 1 }
-        } else if c == '\\' && i + 1 < text.len() {
-            let next = text[i + 1]
-            if next == '/' {
-                out.push('/')
-                i = i + 2
+        if c != '"' {
+            i = i + 1
+            if is_digit(c) {
+                digits = digits + 1
+                if digits == 300 { seen.wide = true }
                 continue
             }
-            if next == 'u' && i + 5 < text.len() && text[i + 2] == '0' && text[i + 3] == '0' {
-                if code_import.text.hex_byte(text[i + 4], text[i + 5]) is .Some(b) && b >= ' ' && b <= '~' && b != '"' && b != '\\' {
-                    out.push(b)
-                    i = i + 6
-                    continue
-                }
-            }
-            out.push(c)
-            out.push(next)
-            i = i + 2
+            if (c == 'e' || c == 'E') && digits > 0 { seen.wide = true }
+            digits = 0
+            if c == '[' || c == '{' || c == ',' { seen.values = seen.values + 1 }
             continue
         }
-        out.push(c)
+        digits = 0
+        // A string, to the quote that ends it.
+        i = i + 1
+        while i < text.len() && text[i] != '"' {
+            if text[i] != '\\' {
+                i = i + 1
+                continue
+            }
+            let (b, len) = needless(text, i)
+            if len > 0 {
+                if from < i { out.push_bytes(text[from..i]) }
+                out.push(b)
+                i = i + len
+                from = i
+            } else {
+                i = i + 2
+            }
+        }
         i = i + 1
     }
-    values
+    out.push_bytes(text[from..])
+    seen
+}
+
+/// The character the escape at `i` writes and the escape's length, if it needs
+/// none; else 0 and 0.
+fn needless(text: [u8], i: u64) -> (u8, u64) {
+    if i + 1 >= text.len() { return (0, 0) }
+    if text[i + 1] == '/' { return ('/', 2) }
+    if text[i + 1] != 'u' || i + 5 >= text.len() || text[i + 2] != '0' || text[i + 3] != '0' { return (0, 0) }
+    if code_import.text.hex_byte(text[i + 4], text[i + 5]) is .Some(b) && b >= ' ' && b <= '~' && b != '"' && b != '\\' {
+        return (b, 6)
+    }
+    (0, 0)
 }
 ```
 
 Checked by the vectors and by 1,000,000 random cases with no mismatch
-(seed 20261224); taking the check out, or its exponent limit down to 307, is
-caught by the vectors alone.
+(seed 31); taking the check out, its exponent limit down to 307, or either
+sign of a wide number not seen is caught by the vectors alone.
 
 ## `blood guide testing`
 

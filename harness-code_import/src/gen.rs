@@ -946,7 +946,7 @@ fn hardened(file: &mut dyn FnMut(String, String)) {
         "&algorithm=sha-512", "&algorithm=MD5", "&algorithm=S-H-A-1", "&algorithm=SHA224", "&digits=6&digits=6",
         "&period=30&PERIOD=30", "&algorithm=SHA1&algorithm=SHA1", "&secret=GEZDGNBVGY3TQOJQ", "&encoder=steam",
         "&encoder=", "&encoder=&encoder=", "&issuer=A&issuer=B", "&issuer=A&issuer=", "=", "====", "=A", "A", "AA", "AE",
-        "AAA", "AAAA", "AAAQ", "AAAAA", "AAAAAA", "AAAAAAA", "0", "-", "%20", "#f",
+        "AAA", "AAAA", "AAAQ", "AAAAA", "AAAAAA", "AAAAAAA", "0", "-", "%20", "#f", "-", "--AAA", "0", "1", "8", "_", "=A=", "%C2%A0A", "%1fA", "%E2%80%A8A", "%C3%89",
     ] {
         file(format!("a link with {more}"), format!("otpauth://totp/Shop:bob?secret={KEY}{more}"));
     }
@@ -1077,7 +1077,7 @@ fn plan_edges() -> Vec<(String, Case)> {
         change(&mut t);
         Entry { totp: Some(t), ..login("there", "shop.com", "jo") }
     };
-    let changes: [(&str, &dyn Fn(&mut Totp)); 10] = [
+    let changes: [(&str, &dyn Fn(&mut Totp)); 14] = [
         ("the same", &|_| {}),
         ("8 digits", &|t| t.digits = 8),
         ("5 digits, which count as 6", &|t| t.digits = 5),
@@ -1088,6 +1088,10 @@ fn plan_edges() -> Vec<(String, Case)> {
         ("a piece", &|t| t.piece = 1),
         ("a fixed value", &|t| t.fixed = true),
         ("no secret", &|t| t.secret = " =".into()),
+        ("a letter that counts for nothing", &|t| t.secret.push('G')),
+        ("bits left over", &|t| t.secret = "gezdgnbvgy3tqojqge".into()),
+        ("dashes", &|t| t.secret = "GEZD-GNBV-GY3T-QOJQ".into()),
+        ("a digit base32 does not have", &|t| t.secret.push('1')),
     ];
     for (name, change) in changes {
         let mut eight = code("Shop", "jo");

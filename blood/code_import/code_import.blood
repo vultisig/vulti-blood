@@ -237,7 +237,7 @@ fn Said.time_based(said: Said) -> Option<Totp> {
         return .None
     }
     .Some(Totp {
-        secret: whole_secret(said.secret)?,
+        secret: canonical_secret(said.secret)?,
         issuer: issuer.to_owned(),
         account: account.to_owned(),
         digits: digits.to_u8(),
@@ -274,58 +274,48 @@ fn label(name: str) -> (str, str) {
     (name[..colon].clone(), name[colon + 1..].clone())
 }
 
-/// A base32 secret in the one form a code is stored in: upper case, with no
-/// white space and no padding. `.None` unless it is whole: a length no base32
-/// has, or bits left over in the last letter, means that letters are missing
-/// or wrong.
-fn whole_secret(text: str) -> Option<str> {
-    let out = std.text.with_capacity(if text.len() < MAX_SECRET { text.len() } else { MAX_SECRET })
-    if !push_secret(text, mut out) {
-        std.text.zeroize(mut out)
-        return .None
-    }
-    .Some(out)
-}
+const BASE32: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
 
-/// `text`'s letters onto `out`; whether they are whole.
-fn push_secret(text: str, mut out: str) -> bool {
-    let padded = false
-    let last: u8 = 0
+/// A base32 secret in the one form a code is stored in: upper case, with no
+/// white space, dashes or padding. Some sites make keys of a length base32
+/// does not have, or with bits left over in the last letter: they are taken as
+/// Google Authenticator takes them, so what makes no whole byte at the end is
+/// dropped, and the codes are those of the app the export is from. `.None` for
+/// any other character, or for less than one byte.
+fn canonical_secret(text: str) -> Option<str> {
+    let out: Vec<u8> = Vec.with_capacity(if text.len() < MAX_SECRET { text.len() } else { MAX_SECRET })
+    defer out.zeroize()
     let at: u64 = 0
     while at < text.len() {
-        let d = std.text.decode_char(text, at)
-        at = at + d.len
-        if std.text.is_whitespace(d.c) { continue }
-        if d.c == '=' {
-            padded = true
+        let b = text.byte(at)
+        if b > 127 {
+            let d = std.text.decode_char(text, at)
+            if !std.text.is_whitespace(d.c) { return .None }
+            at = at + d.len
             continue
         }
-        if d.c > 127 { return false }
-        let c = std.text.ascii_upper(d.c.to_u8())
-        if c >= 'A' && c <= 'Z' {
-            last = c - 'A'
-        } else if c >= '2' && c <= '7' {
-            last = c - '2' + 26
-        } else {
-            return false
+        at = at + 1
+        let c = std.text.ascii_upper(b)
+        if (c >= 'A' && c <= 'Z') || (c >= '2' && c <= '7') {
+            if out.len() == MAX_SECRET { return .None }
+            out.push(c)
+        } else if c != '=' && c != '-' && !code_import.text.is_space(c) {
+            return .None
         }
-        if padded || out.len() == MAX_SECRET { return false }
-        out.push_byte(c & 127)
     }
-    // Which of the last letter's bits are past the last byte.
-    let spare: u8 = match out.len() % 8 {
-        0 => 0,
-        2 => 3,
-        4 => 15,
-        5 => 1,
-        7 => 7,
-        _ => { return false },
-    }
-    !out.is_empty() && last & spare == 0
+    let bytes = out.len() * 5 / 8
+    if bytes == 0 { return .None }
+    let n = (bytes * 8 + 4) / 5
+    let last = out[n - 1]
+    let value = if last >= 'A' { last - 'A' } else { last - '2' + 26 }
+    // The last letter's bits past the last byte.
+    let spare = (n * 5 - bytes * 8).to_u8()
+    out[n - 1] = BASE32.byte(((value >> spare) << spare).to_u64())
+    try { .Some(std.bytes.to_str_ascii(out[..n])?) } catch { std.Malformed { .. } => .None }
 }
 
 fn encode_base32(data: [u8]) -> str {
-    let letters: [u8] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+    let letters: [u8] = BASE32
     // Room for all of it, so that it never moves and leaves a copy behind.
     let out = std.text.with_capacity((data.len() * 8 + 4) / 5)
     let bits: u32 = 0
@@ -351,7 +341,7 @@ const MIGRATION: str = "otpauth-migration://"
 const LINK: str = "otpauth://"
 
 /// Whether `s` starts with `prefix` (lower case), in any case.
-fn is_link(s: str, prefix: str) -> bool {
+fn starts_with_in_any_case(s: str, prefix: str) -> bool {
     if s.len() < prefix.len() { return false }
     for i in 0..prefix.len() {
         if std.text.ascii_lower(s.byte(i)) != prefix.byte(i) { return false }
@@ -373,7 +363,7 @@ pub fn parse_migration(link: str) -> Codes fails { Error } {
 
 /// The link's codes onto `out`, which takes its place in its export too.
 fn read_migration(uri: view str, mut out: Codes) fails { Error } {
-    if uri.len() > MAX_EXPORT || !is_link(uri, MIGRATION) { fail .NotCodeExport }
+    if uri.len() > MAX_EXPORT || !starts_with_in_any_case(uri, MIGRATION) { fail .NotCodeExport }
     let query = code_import.text.after(uri, code_import.text.find_byte(uri, '?'))
     let found: Option<view str> = .None
     let at: u64 = 0
@@ -593,21 +583,25 @@ fn base64_decode(s: [u8], mut out: Vec<u8>) -> bool {
 /// Percent-decoding (`%XX`). Leaves anything that is not a valid escape
 /// untouched.
 fn percent_decode(s: view str) -> str {
+    if code_import.text.find_byte(s, '%') == s.len() { return s.to_owned() }
     let bytes: [u8] = s
     let out: Vec<u8> = Vec.with_capacity(bytes.len())
     defer out.zeroize()
+    let from: u64 = 0
     let i: u64 = 0
     while i < bytes.len() {
         if bytes[i] == '%' && i + 2 < bytes.len() {
             if code_import.text.hex_byte(bytes[i + 1], bytes[i + 2]) is .Some(b) {
+                if from < i { out.push_bytes(bytes[from..i]) }
                 out.push(b)
                 i = i + 3
+                from = i
                 continue
             }
         }
-        out.push(bytes[i])
         i = i + 1
     }
+    out.push_bytes(bytes[from..])
     std.text.from_utf8_lossy(out)
 }
 
@@ -632,8 +626,9 @@ pub fn parse_export(data: [u8]) -> Codes fails { Error } {
     if text.starts_with("{") {
         let plain: Vec<u8> = Vec.with_capacity(text.len())
         defer plain.zeroize()
-        if code_import.json.plain(text, mut plain) > MAX_VALUES { fail .NotCodeExport }
-        let .Some(doc) = code_import.json.parse(plain) else { fail .NotCodeExport }
+        let seen = code_import.json.plain(text, mut plain)
+        if seen.values > MAX_VALUES { fail .NotCodeExport }
+        let .Some(doc) = code_import.json.parse(plain, seen.wide) else { fail .NotCodeExport }
         read_json(doc.root(), mut out)?
     } else {
         read_lines(text, mut out)?
@@ -753,10 +748,10 @@ fn read_lines(text: view str, mut out: Codes) fails { Error } {
     while code_import.text.next_part(text, mut at, '\n') is .Some(raw) {
         // Trimmed, so the "\r" of a line ending goes too.
         let line = code_import.text.trim(raw)
-        if is_link(line, MIGRATION) {
+        if starts_with_in_any_case(line, MIGRATION) {
             any = true
             read_part(line, mut parts, mut out)?
-        } else if is_link(line, LINK) {
+        } else if starts_with_in_any_case(line, LINK) {
             any = true
             read_link(line[LINK.len()..], mut out)?
         }
@@ -796,6 +791,17 @@ fn missing(mut parts: Vec<Part>) -> u32 {
     n
 }
 
+const SETTINGS: [str; 6] = ["secret", "algorithm", "digits", "period", "encoder", "issuer"]
+const ISSUER: u64 = 5
+
+/// Which of [[SETTINGS]] a parameter's name is, in any case; else past them.
+fn setting_number(key: view str) -> u64 {
+    for i in 0..SETTINGS.len() {
+        if key.len() == SETTINGS[i].len() && starts_with_in_any_case(key, SETTINGS[i]) { return i }
+    }
+    SETTINGS.len()
+}
+
 /// A link (after its `otpauth://`) by the Key URI format:
 /// `TYPE/LABEL?secret=..&issuer=..&digits=..&period=..&algorithm=..`, with
 /// the type in any case. The LABEL is `Issuer:Account` or just `Account`; an
@@ -821,37 +827,36 @@ fn read_link(link: view str, mut out: Codes) fails { Error } {
         period: .Absent,
     }
     defer said.zeroize()
-    // Which settings have been given.
-    let given: Vec<str> = []
+    // How often each setting has been given.
+    let given: [u64; 5] = [0; 5]
     let at: u64 = 0
     while code_import.text.next_part(query, mut at, '&') is .Some(pair) {
         let eq = code_import.text.find_byte(pair, '=')
-        let key = code_import.text.ascii_lower(pair[..eq])
-        let is_setting = key == "secret" || key == "algorithm" || key == "digits" || key == "period" || key == "encoder"
-        if !is_setting && key != "issuer" { continue }
+        let which = setting_number(pair[..eq])
+        if which > ISSUER { continue }
         let value = percent_decode(code_import.text.after(pair, eq))
         defer std.text.zeroize(mut value)
-        if !is_setting {
+        if which == ISSUER {
             std.text.zeroize(mut said.issuer)
             said.issuer = value.clone()
             continue
         }
-        if key == "secret" {
+        given[which] = given[which] + 1
+        let twice = given[which] > 1
+        if which == 0 {
             std.text.zeroize(mut said.secret)
-            if !given.contains(key) { said.secret = code_import.text.trim(value).to_owned() }
-            given.push(key)
+            if !twice { said.secret = code_import.text.trim(value).to_owned() }
             continue
         }
-        let x = if given.contains(key) { Setting.Other } else { text_setting(value) }
-        match key {
-            "algorithm" => { said.algorithm = x },
-            "digits" => { said.digits = x },
-            "period" => { said.period = x },
+        let x = if twice { Setting.Other } else { text_setting(value) }
+        match which {
+            1 => { said.algorithm = x },
+            2 => { said.digits = x },
+            3 => { said.period = x },
             // `encoder=steam` (KeePassXC and others): the letters Steam
             // shows, from a link that otherwise says "totp".
             _ => { if !(x is .Absent) { said.kind = .Text("other") } },
         }
-        given.push(key)
     }
     if code_import.text.trim(said.issuer).is_empty() { said.issuer = label_issuer }
     said.read(mut out)?
@@ -930,23 +935,21 @@ fn Site.name(mut s: Site, l: view str) {
 /// (bank.com for "Bank"), 0 not at all.
 fn Site.fit(s: Site, site: Option<str>, name: str) -> u8 {
     if site.is_some() && site == s.root { return 2 }
-    if s.names.contains(name) { 1 } else { 0 }
+    for n in s.names {
+        // The lengths first: this is asked for every code and login.
+        if n.len() == name.len() && n == name { return 1 }
+    }
+    0
 }
 
 /// What the numbers a code gives depend on. A stored code's odd digits or
 /// period count as `Totp::code_at` takes them. `.None` for a device's piece of
 /// a code and for a fixed value, which are no code to compare with.
 fn makes(t: Totp) -> Option<Totp> {
-    if t.piece != 0 || t.fixed { return .None }
-    let secret = std.text.with_capacity(t.secret.len())
-    let at: u64 = 0
-    while at < t.secret.len() {
-        let d = std.text.decode_char(t.secret, at)
-        at = at + d.len
-        if std.text.is_whitespace(d.c) || d.c == '=' { continue }
-        if d.c < 128 { secret.push_byte(std.text.ascii_upper(d.c.to_u8()) & 127) } else { secret.push_scalar(d.c) }
-    }
-    if secret.is_empty() { return .None }
+    // An earlier version stored a secret as it came: with dashes it gives no
+    // codes.
+    if t.piece != 0 || t.fixed || t.secret.contains("-") { return .None }
+    let secret = canonical_secret(t.secret)?
     .Some(Totp {
         secret,
         issuer: "",
