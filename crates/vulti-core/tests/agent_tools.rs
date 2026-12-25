@@ -142,7 +142,9 @@ impl World {
         if let Some(id) = keep_for {
             let e = self.entries.iter_mut().find(|e| e.id == id).unwrap();
             let old = e.clone();
-            e.password = save.entry.password.clone();
+            if !save.keeps_password {
+                e.password = save.entry.password.clone();
+            }
             if save.edit_of.is_some() {
                 e.host = save.entry.host.clone();
             }
@@ -2007,6 +2009,21 @@ fn a_report_is_of_a_fill() {
     let said = w.refused("vulti_commit_rotation", json!({"rotation_id": r}));
     assert!(said.contains("was never filled"), "{said}");
     assert!(w.of("vulti_rotation_status", &r)["filled"].is_null());
+    // What the page did after the form was sent comes after its fill's report.
+    w.arm(&r, "login");
+    w.page("shop.example").unwrap();
+    w.filled(&r, true, 0);
+    let sent = Report {
+        current: true,
+        after: Some(AfterSubmit {
+            left_form: true,
+            ..AfterSubmit::default()
+        }),
+        ..Report::default()
+    };
+    w.tools.filled(&r, sent, w.now);
+    let status = w.of("vulti_rotation_status", &r);
+    assert_eq!(status["filled"]["after_submit"]["left_form"], true);
     // Two pages got it: that one says nothing went in is not of the other.
     for _ in 0..2 {
         w.arm(&r, "change");
@@ -2087,6 +2104,14 @@ fn an_agent_changes_a_password_three_times_in_an_access() {
     w.of("vulti_abort_rotation", &open);
     let said = w.refused("vulti_start_rotation", json!({"login_id": "shop"}));
     assert!(said.contains("changed 3 times"), "{said}");
+    // What leaves the password as it is, is no change.
+    let same = w.propose(login("", "shop.example", "me", &was));
+    w.tool("vulti_settle_pending", keep(&same));
+    let edit = w.propose(login("", "shop.example", "me", "not looked at"));
+    let i = w.waiting.len() - 1;
+    (w.waiting[i].edit_of, w.waiting[i].keeps_password) = (Some("shop".into()), true);
+    w.tool("vulti_settle_pending", keep(&edit));
+    assert_eq!(w.entry("shop").password, was);
     // Not after a lock either. Another login has its own three, and a new access gives three more.
     w.session = Some(2);
     w.refused("vulti_start_rotation", json!({"login_id": "shop"}));
@@ -2181,9 +2206,9 @@ fn a_save_of_a_login_no_longer_allowed() {
     w.refused("vulti_settle_pending", args);
 }
 
-/// A shared host's own name is no site: a move there asks too.
+/// A shared host's own name is a site too: a move there asks.
 #[test]
-fn a_move_to_an_address_that_is_no_site_asks() {
+fn a_move_to_a_shared_hosts_own_name_asks() {
     let mut w = World::allowed(vec![shop()], &["shop"]);
     w.move_to("shop", "https://github.io/");
     assert_eq!(
@@ -2324,4 +2349,82 @@ fn a_name_from_an_earlier_access_counts_as_the_users() {
     w.access(&["mine"]);
     w.move_to("mine", "evil.example");
     assert_eq!(w.new_sites[0].username, bait);
+}
+
+/// Two changes at once do not both take the last of the three.
+#[test]
+fn two_changes_at_once_are_not_both_the_third() {
+    for commits in [false, true] {
+        let mut w = World::allowed(vec![shop()], &["shop"]);
+        let r = w.change("shop", "shop.example");
+        let mut keep = Vec::new();
+        for i in 0..4 {
+            let typed = login("", "shop.example", "me", &format!("typed-{i}"));
+            let record = w.propose(typed);
+            let args = json!({"pending_id": record, "action": "keep"});
+            keep.push(("vulti_settle_pending", args));
+        }
+        for (tool, args) in keep.drain(..2) {
+            w.tool(tool, args);
+        }
+        let one = if commits {
+            ("vulti_commit_rotation", json!({"rotation_id": r}))
+        } else {
+            keep.remove(0)
+        };
+        let two = keep.pop().unwrap();
+        assert_eq!(w.overlapping(two, one), [true, false], "{commits}");
+        assert_eq!(w.entry("shop").password_history.len(), 3);
+    }
+}
+
+/// A login on another site than the user had it on keeps what its history
+/// was, as one that was not moved.
+#[test]
+fn a_moved_logins_full_history_from_before_is_no_reason_to_refuse() {
+    let mut e = shop();
+    e.password_history = (0..10)
+        .map(|i| PastPassword {
+            password: format!("before-{i}"),
+            replaced_at: 1_600_000_000 - i,
+        })
+        .collect();
+    let mut w = World::allowed(vec![e], &["shop"]);
+    w.edited("shop", "new.example");
+    w.access(&["shop"]);
+    w.start("shop");
+}
+
+/// A change made from what the vault was before another filled the history up
+/// pushes nothing out of it.
+#[test]
+fn a_change_from_an_old_read_pushes_nothing_out() {
+    for commits in [false, true] {
+        let mut w = World::allowed(vec![shop()], &["shop"]);
+        let was = w.entry("shop").password.clone();
+        let r = w.change("shop", "shop.example");
+        for i in 0..9 {
+            w.typed("shop", &format!("typed-{i}"));
+        }
+        let mut keep = |password: &str| {
+            let record = w.propose(login("", "shop.example", "me", password));
+            json!({"pending_id": record, "action": "keep"})
+        };
+        let (one, two) = (keep("kept-1"), keep("kept-2"));
+        let (tool, args) = if commits {
+            ("vulti_commit_rotation", json!({"rotation_id": r}))
+        } else {
+            ("vulti_settle_pending", two)
+        };
+        let mut call = w.asked(tool, args);
+        assert!(matches!(call.next(Answer::Done, w.now), Step::Read));
+        let old = w.read();
+        w.tool("vulti_settle_pending", one);
+        let Step::Reply(said) = call.next(old, w.now) else {
+            panic!("refused")
+        };
+        let said = String::from_utf8_lossy(&said).into_owned();
+        assert!(said.contains("Call this again"), "{said}");
+        assert!(w.has("shop", &was));
+    }
 }

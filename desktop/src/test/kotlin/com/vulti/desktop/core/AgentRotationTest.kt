@@ -833,6 +833,35 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals("me. The shop has moved: press Allow", q.username)
     }
 
+    /** Three saves kept are the three changes, for a commit too. An edit that leaves the password as it is takes none. */
+    @Test fun anEditThatKeepsThePasswordIsNoChange() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        fun waiting() = d.model.unlockedVault!!.contents.pending.single { !it.agentChange }.record
+        val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", id)["rotation_id"])
+        tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+        filled(d, page(d, "shop.example")!!, current = true, new = 2)
+        repeat(3) { n ->
+            d.model.unlockedVault!!.propose(typed("shop.example", "me", "typed-$n"))
+            tool(d, "vulti_settle_pending", mapOf("pending_id" to waiting(), "action" to "keep"))
+        }
+        assertTrue("changed 3 times" in toolError(d, "vulti_commit_rotation", rot))
+        tool(d, "vulti_abort_rotation", rot)
+        assertTrue("changed 3 times" in toolError(d, "vulti_start_rotation", id))
+        d.lock()
+        BrowserRequests.handle(mapOf("type" to "edit", "host" to "shop.example", "username" to "me", "new_username" to "me2", "password" to "typed-2"),
+            d.model.browserActions, fromBrowser = true)
+        unlockHosted(d, a)
+        d.await("in Review") { s -> s.pending.any { it.editOf != null } }
+        // Whatever password the login has by now.
+        login(d.state.entries, "shop.example")!!.let { d.model.unlockedVault!!.edit(it, it.host, it.username, "typed-since", it.notes, it.quick) }
+        tool(d, "vulti_settle_pending", mapOf("pending_id" to waiting(), "action" to "keep"))
+        val now = d.model.unlockedVault!!.contents.entries.first { it.id == id["login_id"] }
+        assertEquals("me2" to "typed-since", now.username to now.password)
+    }
+
     /** By what a fill's report says a new password is kept or dropped: an agent that starts the relay itself neither claims a fill nor denies one. */
     @Test fun onlyABrowserSaysWhatWasFilled() {
         val (d, _, _) = newVault()
