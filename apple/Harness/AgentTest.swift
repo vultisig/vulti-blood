@@ -168,6 +168,16 @@ enum AgentTest {
         func retireMade(entryId: String) async throws -> JSON { try await call("vulti_retire", ["entry_id": entryId]) }
     }
 
+    /// The phone's vault with nothing in it, in memory only: in a whole run the
+    /// sections before leave logins and pending saves there (UnlockTest's
+    /// solo.example, ShareTest's share-a.example), which are nobody's here.
+    static func emptied(_ stored: StoredVault) async throws -> VaultSession {
+        let session = try VaultSession.open(stored: stored, unlocked: try BackupTest.unlockedAlone(phone), store: nil)
+        for p in await session.contents.pending { try await session.resolve(p, .reject) }
+        try await session.saveAll(await session.contents.entries.filter { !$0.deleted }.map(VaultOps.deletionMarker))
+        return session
+    }
+
     /// The login is on another site, and no tool put it there: the user moved
     /// it meanwhile, or a sync did.
     static func moved(_ session: VaultSession?, _ id: String, _ host: String) async {
@@ -182,7 +192,7 @@ enum AgentTest {
     /// tests (tests/agent_tools.rs) and the desktop's.
     static func newSites() async throws {
         print("-- agent: a password on a site the login did not have")
-        let session = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)
+        let session = try await emptied(try phone.load("main")!)
         let shop = EntryList.new(site: "shop.example", username: "me", password: "Summer2024!")
         let bank = EntryList.new(site: "bank.example", username: "me", password: "password2")
         try await session.saveAll([shop, bank])
@@ -269,7 +279,8 @@ enum AgentTest {
         _ = await tool(agent, "vulti_request_access", ["reason": "x"])
         let leftFill = await agent.fill(host: "shop.example"), leftWaiting = await waiting()
         let leftSaid = await tool(agent, "vulti_commit_rotation", ["rotation_id": left]).refused
-        check(leftFill == nil && leftWaiting == 0 && leftSaid == "No such rotation.", "a new access ends the rotations of logins not in it")
+        check(leftFill == nil && leftWaiting == 0 && leftSaid == "No such rotation.",
+              "a new access ends the rotations of logins not in it (filled \(leftFill != nil), \(leftWaiting) waiting, said: \(leftSaid))")
 
         // An allowed login made to look like another one does not get that one's pending saves.
         w.answer = AgentChoice(ids: [shop.id], minutes: 30)
@@ -324,7 +335,7 @@ enum AgentTest {
 
         init(_ logins: [Entry], keep: SecretStore? = nil) async throws {
             stored = try phone.load("main")!
-            let session = try VaultSession.open(stored: stored, unlocked: try BackupTest.unlockedAlone(phone), store: nil)
+            let session = try await AgentTest.emptied(stored)
             try await session.saveAll(logins)
             let w = World()
             w.session = session
@@ -768,7 +779,7 @@ enum AgentTest {
     /// undo another's. Every agent has a connection of its own.
     static func twoAtOnce() async throws {
         print("-- two agents at once")
-        let session = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)
+        let session = try await emptied(try phone.load("main")!)
         let shop = EntryList.new(site: "shop.example", username: "me", password: "Summer2024!")
         try await session.saveAll([shop])
         let w = World()
