@@ -122,7 +122,30 @@ The older password won on every device (the newer one goes to the history). The 
 
   So **yes, an updated device can now lose where it won before**: a released device's too-late time beats an earlier true one, and the updated device no longer has a wrong
   time of its own to beat it with. A password that loses is in the history; a note or label is not. Test:
-  `known_limitation_a_released_apps_too_late_time_still_wins` (at `3f6bfc1` it ends the other way). The model is a scratch one, not the app's code.
+  `known_limitation_a_released_apps_too_late_time_still_wins` (at `3f6bfc1` it ends the other way). The model is a scratch one (`reports/hardening/merge-stamp-model.rs`), not the app's code.
+- **What is newly wrong, and what comes back.** The kinds are even; the same histories, by field (password, notes, label):
+
+  | Variant, devices updated | Still wrong | Mended | Newly wrong |
+  |---|---|---|---|
+  | none updated | 1257, 1240, 1237 | | |
+  | all fields, 1 | 881, 858, 875 | 385, 389, 370 | **9, 7, 8** |
+  | all fields, 2 | 487, 475, 484 | 783, 776, 760 | **13, 11, 7** |
+  | all fields, 3 | 0, 0, 0 | 1257, 1240, 1237 | 0, 0, 0 |
+  | password only, 1 | 881, 1240, 1237 | 385, 0, 0 | **9, 0, 0** |
+  | password only, 2 | 487, 1240, 1238 | 783, 0, 0 | **13, 0, 1** |
+  | password only, 3 | 0, 1240, 1238 | 1257, 0, 0 | 0, 0, 1 |
+
+  A password that loses goes to the login's history (as long as there is room). Notes, a label or any other field that loses is gone: nothing keeps it.
+- **One of the 24** (seed 3620; device 1 updated, 0 and 2 released). At 34 device 1 sets the notes to v2. Device 2 had not heard of it: at 55 it sets a password after a merge, and
+  its version says the *old* notes v0 were set at 55. At 80 and 94 device 1 sets a label after a merge. Before the fix that save falsely dated v2 at 80, which beat 55: v2 stayed, by luck.
+  Now it truly says 34, 55 beats it, and the login ends with v0. The notes v2 are gone.
+- **A variant with none newly wrong that still mends something: there is none** among fixes to what a save writes. The two tests show it. In
+  `a_save_after_a_merge_changes_only_what_it_changes` and in the `known_limitation` one, the saving device has read the same things (password at 20, notes at 21) and makes the same
+  save at 40. In the first a true change at 30 must win, so the password may not say more than 30. In the second a false 35 must lose, so it must say more than 35. The device cannot
+  know which waits elsewhere. Telling them apart when merging would change the merge rule, which released devices do not have; I did not try it.
+- **The owner's choice:** (a) all fields, `2df18a7` as it is: about 48 mended for each one newly wrong with one device updated, and nothing wrong once all are; (b) passwords only: what is
+  newly wrong is, but for one label in 180,000 fields, a password still in the history, but notes, labels and the rest stay as wrong as today, also when every device is updated;
+  (c) nothing. **I recommend (a)**, with "update all your devices" in the release notes. (b) was measured in the model only, not written.
 - It merges cleanly with `harden-sync-tie`, `harden-passkey-rpid` and `harden-mcp-hang`.
 
 ## 2b. `harden-passkey-rpid`
@@ -180,7 +203,7 @@ the same: none of A to D is in code the branches change, and each passes when re
 A's test wants its own small fix; none made here.
 
 ### `harden-merge-stamp` `2df18a7`
-PENDING: its suites are running, one at a time. Not pushed: waiting for them and for a yes to the trade above.
+PENDING: its suites are running, one at a time. On the private repo only, as `vulti-wip/harden-merge-stamp`; the public one waits for the owner's choice (2a).
 
 ### D: a quick store left behind by a deleted main vault (`vulti-wip/harden-quick-race`, private repo only)
 **Correction.** An earlier version of this report said that the released Android and desktop apps leave the store behind. I had not
