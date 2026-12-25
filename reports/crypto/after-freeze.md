@@ -34,3 +34,13 @@ Improvements found or offered after the primitives were frozen. Not applied: eac
   copies unchanged; Blood's tests of shares pass. Not run: the differential,
   clang. No public operation of blood/shares, unlock or cosign depends on it:
   all are under 1.00 without it.
+
+## blood/sjson (frozen at 5ef0227)
+
+- **`Val.own` checks a text's UTF-8 a second time.** Blood 0.0.22's std makes no
+  `str` of bytes without checking them (`Bytes.into_str`, `std.text.from_utf8`,
+  `push_utf8`); what is missing is an `into_str` that does not. Cost: about 14%
+  of reading a 70 KB item, by profile, before that reader's last speedup; not measured
+  since (that row is now 0.68 to 0.78 of Rust's time). The fork session has been told.
+- **Only checking a document**, up to 1.20 of Rust's time (many short texts), and
+  500 numbers read out by the built-in back end, 1.02. No module does the first alone.

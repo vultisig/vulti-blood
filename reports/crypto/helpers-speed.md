@@ -12,16 +12,22 @@ is in the harness. All else is at or under 1.00. `agent_net` is **not measured**
 seconds; load the benchmark's own, but where said. Release, the Rust with LTO, both
 sides in turn, medians, the ratio of the fastest runs in brackets.
 
+Rows under about 20 ns, the two of `ssh_agent` among them, are taken as at the call floor and
+left (decision 15).
+
 ## The password importer
 
 5,000 logins (547 KB) into a vault of 500, by `vulti_core::password_import`
 (3f6bfc1) and by Blood with the same core behind it through the C seam; the ids,
 which only the core's makes, from a source that costs nothing. 61 runs.
 
-| | Rust | Blood before | after | ratio | with clang |
-|---|---|---|---|---|---|
-| the whole import | 16.9 ms | 1.27 (1.25) | 12.9 ms | 0.76 (0.77) | 0.76 (0.77) |
-| Blood's `read`; `ask` | | 2.6; 4.4 ms | 2.2; 1.4 ms | | |
+| | Rust | Blood before | clang | ratio | built-in | ratio |
+|---|---|---|---|---|---|---|
+| the whole import | 17.1 ms | 1.27 (1.25), clang | 13.0 ms | 0.76 (0.77) | 13.5 ms | 0.79 (0.79) |
+| Blood's `read`; `ask` | | 2.6; 4.4 ms | 2.3; 1.4 ms | | 2.4; 1.5 ms | |
+
+clang is `--emit cdylib` (`c6970181d255`), built-in `--emit staticlib` linked by
+`scripts/builtin-lib.sh` (`f99462a78603`). The table first had the clang build twice.
 
 The Kotlin takes 40 ms, 21 of them for 5,000 random ids. `lower` went character by
 character where nearly all text is ASCII, a clean host was cleaned again, and each
@@ -30,8 +36,8 @@ row was asked about three times.
 - Against the Kotlin: 50,000 random files on the harness's five seeds and 2,781 of
   every character, 0 mismatches; the Swift was not compared. `blood test` 19 of 19.
 - The library before and after, by a fingerprint of all answers (`importspeed check
-  50000 1` and `20261225`): the same on 301,420 files. The clang build: the same on
-  the 150,710 of seed 1.
+  50000 1` and `20261225`): the same on 301,420 files. The built-in back end: the same on
+  the 150,710 of seed 1. The rest of this list is the clang build.
 - For the record: a quarter of those made-up files get another answer from the core's importer than
   from the port, before and after alike. The port follows the apps as they were
   before the core had one, with other site rules (reports/alignment/import.md).
@@ -54,7 +60,9 @@ Nothing in them was changed.
 
 ## The SSH agent's library, beside vulti-core's ssh.rs
 
-Loops inside a library of its own (`harness-helpers/bench-ssh.sh`); nanoseconds.
+Loops inside a library of its own (`harness-helpers/bench-ssh.sh`); nanoseconds; static
+archives by the built-in back end. With clang, before the last change to the blobs and to
+`key_line_blob`, the ratios were within 0.05 but for the blob and the signature of an Ed25519 key, 2.0.
 
 | | Rust | Blood before | after | ratio |
 |---|---|---|---|---|

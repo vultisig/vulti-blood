@@ -3,7 +3,7 @@
 EXPERIMENT, 2026-12-25, Linux x86-64. Nothing here ships. The port itself is
 reports/phase-6/seam.md; this is the work on its speed by owner decision 13.
 
-**State:** nothing is over 1.00 but `vaults`' `derive`, which is **1.01** and
+**State: SLOW**, by a hundredth: nothing is over 1.00 but `vaults`' `derive`, which is **1.01** and
 whose excess is in the seam, not in Blood (below). Rows at 1.00 are even: they
 fall on either side from run to run.
 
@@ -25,7 +25,7 @@ Rust with LTO. Medians of 60 or 61 runs, both sides in turn; the ratio of the
 fastest runs in brackets. "Old rows": the earlier speed column.
 "Before" is the code before this work with the corrected benchmark.
 
-| Operation | Rust | Blood before | after | ratio | with clang | old row |
+| Operation | Rust | Blood before | after | ratio | again | old row |
 |---|---|---|---|---|---|---|
 | vaults: normalize, 4 letters | 63 ns | 1.83 of Rust | 21 ns | 0.34 (0.34) | 0.36 | |
 | normalize, 2 words | 88 ns | 2.29 | 30 ns | 0.34 (0.34) | 0.42 | 13.5 |
@@ -60,6 +60,45 @@ fastest runs in brackets. "Old rows": the earlier speed column.
 | changed_since, 200 logins | 299 us | 0.90 | 241 us | 0.81 (0.83) | 0.83 | " |
 | cryp: hex of 32 bytes | 132 ns | 0.86; clang 1.14 | 18 ns | 0.13 | 0.21 | |
 
+**Correction, and both back ends.** On Linux a `cdylib` is always compiled by clang, whatever
+`BLOOD_RELEASE_CC` says. The table above, and what this report first called "both back
+ends", was the clang build twice ("again"). Below is Blood's built-in back end for the first
+time (`--emit staticlib`, linked by `scripts/builtin-lib.sh`), beside a new clang run, with
+the JSON reader and `merge`'s files as they are since. Ratio of medians (of fastest), load 1.4.
+
+| Operation | clang | built-in |
+|---|---|---|
+| vaults: normalize (5 kinds) | 0.15 to 0.76 (above) | 0.16 to 0.79 |
+| split_qr; with a route; linked | 0.63; 0.89; 0.89 (above) | 0.64; 0.82; 0.80 |
+| qr_with_vault; qr_with_route | 0.33; 0.45 (above) | 0.33; 0.42 |
+| derive; derive_decoy | **1.01** (1.01); **1.01** (1.01) | **1.01** (1.01); **1.01** (1.00) |
+| decoy | 0.98 (0.83) | 0.93 (1.04) |
+| derive and seal; and open, 200 KB | 0.87; 0.91 | 0.89; 0.92 |
+| blob: folder_path, one name; to clean; long | 0.59; 0.84; 0.75 (above) | 0.73; 0.92; 0.90 |
+| folder_path, not ASCII | 0.89 (0.86) (above) | **1.06** (1.01), 4 ns |
+| is_blob_id | 0.81 (above) | 0.70 |
+| id; seal; open, 1 KB | 0.89; 0.95; 0.94 | 0.88; 0.95; 0.94 |
+| seal; open, 1 MB | 0.66; 0.71 | 0.65; 0.71 |
+| share: seal; open, 100 KB | 0.93; 0.95 | 0.92; 0.94 |
+| note_seal; note_open | 0.99; 1.00 | 1.00; 1.00 (1.01) |
+| digest of 200 logins | 0.86 | 0.86 |
+| device: seal; open, 100 KB | 0.96; 0.95 | 0.95; 0.94 |
+| quick_view; changed_since, 200 logins | 0.92; 0.80 | 0.92; 0.80 |
+| cryp: hex of 32 bytes | 0.13 | 0.20 |
+
+| Library, sha256 | clang | built-in |
+|---|---|---|
+| vaults | `0fc8ece6cbe4` | `4be1badec719` |
+| blob | `bc1fa640bbd9` | `2e182566f8c2` |
+| share | `7d0a51dbf974` | `cd72ddbe13cb` |
+| device | `280617a4af97` | `aed3ba18e3ea` |
+
+The whole harness ran with each of the four builds' libraries and each of seeds 1 and 20261225:
+0 mismatches, and the residue below is the same on both. (`device` was resynced to `merge`'s entry and quick,
+`share` and `device` to a new JSON reader, before this. The reader changed once more after it, at 16:00 UTC; with
+that one, `share` `67bbd3838890` and `3ea2795e3a85`, `device` `6919ee72779d` and `c3ba48f9d3e7`, the harness was
+run again, both back ends, both seeds, 0 mismatches; the speeds were not taken again.)
+
 What was done:
 
 1. **A vault's name in one pass** into a fixed buffer, where three strings were
@@ -88,8 +127,7 @@ Rust, which is what the port is there not to do.
 - Seeds 1 and 20261225: 5,000 random cases of each module with each, 0
   mismatches; the vectors (333, 432, 532, 423); every character in six places,
   6,672,384 names, 0 differ; 40,000 ill-formed entries and 5,000 ill-formed notes,
-  0 differ. All of it again on the final code with the libraries built by clang
-  (seed 1).
+  0 differ. Again on both back ends with both seeds (above).
 - New: 90,000 names, QR texts and scanned QRs with 60 to 68 characters or with
   names that are not normal, 0 differ; 2,520 digests at every edge of the 4096
   bytes, 0 differ.
@@ -122,7 +160,8 @@ machine code was not read.
 ```
 crypto-seam/build.sh; scripts/build-blood.sh vaults blob share device
 cargo run --release -p vb-vaults --bin baseline          # and vb-blob, vb-share, vb-device
-crypto-seam/bench-small.sh vaults <folder>               # and blob
+crypto-seam/bench-small.sh vaults <folder>               # and blob; VB_BACK_END=builtin
+VB_LINK=target/crypto/libvulti_crypto.so scripts/builtin-lib.sh blood/vaults vaults <out.so>
 cargo test --release -p vb-vaults -p vb-blob -p vb-share -p vb-device
 python3 -I crypto-seam/tools/broken.py <folder>
 ```
