@@ -36,9 +36,14 @@ pub fn check_dk(dk: [u8]) -> bool {
 /// 1 when the equal-length a and b differ, 0 when they are the same, with no
 /// branch on their contents and no early exit.
 @inline(never)
-fn differ(a: [u8], b: [u8]) -> u8 {
+fn differ(a: [u8], b: [u8]) -> u8 requires a.len == b.len {
     let acc: u64 = 0
-    for i in 0..a.len() {
+    // Eight bytes at a time, then what is left.
+    let words: u64 = a.len() >> 3
+    for i in 0..words {
+        acc = (acc | (std.bytes.load_u64_le(a, 8 * i) ^ std.bytes.load_u64_le(b, 8 * i))).black_box()
+    }
+    for i in (8 * words)..a.len() {
         acc = (acc | (a[i] ^ b[i]).to_u64()).black_box()
     }
     (1 ^ std.crypto.ct_is_zero_u64(acc)).to_u8()

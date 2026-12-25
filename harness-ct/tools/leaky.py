@@ -9,7 +9,7 @@ COPIES = {
     # The state before the fix of p256.md, "The finding that matters most".
     "p256-lt": ("p256", "mont.blood", LT, "libvp_p256.a"),
     "p384-lt": ("p384", "mont.blood", LT, "libvq_p384.a"),
-    "mlkem-early-exit": ("mlkem", "mlkem.blood", [("        acc = (acc | (a[i] ^ b[i]).to_u64()).black_box()", "        if a[i] != b[i] { return 1 }")], "libvb_mlkem.a"),
+    "mlkem-early-exit": ("mlkem", "mlkem.blood", [("        acc = (acc | (std.bytes.load_u64_le(a, 8 * i) ^ std.bytes.load_u64_le(b, 8 * i))).black_box()", "        if std.bytes.load_u64_le(a, 8 * i) != std.bytes.load_u64_le(b, 8 * i) { return 1 }")], "libvb_mlkem.a"),
     "mldsa-norm-early-exit": ("mldsa", "field.blood", [("        acc = acc | ((bound - 1 - t) >> 31)", "        if t >= bound { return -1 }")], "libvd_mldsa.a"),
     "frost-table-index": ("frost", "edwards.blood", [("        acc = add(acc, pick)", "        acc = add(acc, table[w])")], "libvf_frost.a"),
 }

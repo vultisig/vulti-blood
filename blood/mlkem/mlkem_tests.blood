@@ -456,3 +456,16 @@ test "each width packs and unpacks as bit by bit does" {
         }
     }
 }
+
+test "differ sees every byte, at every length" {
+    for n in [0u64, 1, 7, 8, 9, 32, 1088, 1089] {
+        let a: [u8; 1096] = [0x5a; 1096]
+        let b: [u8; 1096] = [0x5a; 1096]
+        assert differ(a[0..n], b[0..n]) == 0
+        for i in 0..n {
+            b[i] = b[i] ^ 0x80
+            assert differ(a[0..n], b[0..n]) == 1
+            b[i] = 0x5a
+        }
+    }
+}
