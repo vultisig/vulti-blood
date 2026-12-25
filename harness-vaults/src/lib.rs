@@ -275,6 +275,8 @@ pub fn timed() -> Vec<(&'static str, usize, Case)> {
     vec![
         ("normalize", 2000, Case::new("normalize", vec![b(" My  Vault ")])),
         ("derive", 20, Case::new("derive", vec![dev(0), b("main")])),
+        ("derive_decoy", 20, Case::new("derive", vec![dev(0), Arg::N(0)])),
+        ("decoy", 100, Case::new("decoy", vec![])),
         ("derive and seal 200 KB", 5, Case::new("seal", vec![dev(0), b("main"), b(&state)])),
         ("derive and open 200 KB", 5, Case::new("open", vec![dev(0), b("main"), b(sealed(&dev(0), "main", &state, b"s"))])),
         ("split_qr with a route", 2000, Case::new("split_qr", vec![b(qr)])),

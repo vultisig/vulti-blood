@@ -164,6 +164,7 @@ pub fn timed() -> Vec<(&'static str, usize, Case)> {
     let (small, large) = (vec![5u8; 1000], vec![5u8; 1 << 20]);
     vec![
         ("folder_path", 5000, Case::new("folder_path", vec![b("  Taxes / /2025/")])),
+        ("id: 1 KB", 1000, Case::new("id", vec![b(&small)])),
         ("seal: 1 KB", 500, Case::new("seal", vec![b(&small)])),
         ("open: 1 KB", 500, sealed(&small, b"s")),
         ("seal: 1 MB", 2, Case::new("seal", vec![b(&large)])),

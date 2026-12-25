@@ -31,6 +31,9 @@ pub enum Draw {
 
 thread_local! {
     static DRAW: RefCell<Draw> = const { RefCell::new(Draw::System) };
+    /// While `baseline` times: the functions already looked up, by whether they
+    /// are Blood's, their module and their operation.
+    static TIMED: RefCell<Option<Vec<(bool, String, String, usize)>>> = const { RefCell::new(None) };
 }
 
 /// The reference's source: this thread's stream if a case has set one, else
@@ -132,16 +135,16 @@ impl Case {
     /// `op`, the seed, each argument, the answer (`-` for none), with tabs.
     /// Everything in it is made up.
     pub fn line(&self, out: Option<&[u8]>) -> String {
-        let mut s = format!("{}\t{}", self.op, hex::encode(&self.seed));
+        let mut s = format!("{}\t{}", self.op, ::hex::encode(&self.seed));
         for a in &self.args {
             s += &match a {
-                Arg::B(b) => format!("\tb{}", hex::encode(b)),
+                Arg::B(b) => format!("\tb{}", ::hex::encode(b)),
                 Arg::N(n) => format!("\tn{n}"),
-                Arg::Dev(d) => format!("\td{}", hex::encode(d)),
+                Arg::Dev(d) => format!("\td{}", ::hex::encode(d)),
                 Arg::Key(_) => panic!("not in a vectors file"),
             };
         }
-        s + "\t" + &out.map_or("-".into(), hex::encode)
+        s + "\t" + &out.map_or("-".into(), ::hex::encode)
     }
 
     pub fn from_line(line: &str) -> Option<(Case, Option<Vec<u8>>)> {
@@ -151,15 +154,15 @@ impl Case {
             .iter()
             .map(|a| {
                 Some(match a.split_at_checked(1)? {
-                    ("b", x) => Arg::B(hex::decode(x).ok()?),
+                    ("b", x) => Arg::B(::hex::decode(x).ok()?),
                     ("n", x) => Arg::N(x.parse().ok()?),
-                    ("d", x) => Arg::Dev(hex::decode(x).ok()?.try_into().ok()?),
+                    ("d", x) => Arg::Dev(::hex::decode(x).ok()?.try_into().ok()?),
                     _ => return None,
                 })
             })
             .collect::<Option<_>>()?;
-        let out = if *out == "-" { None } else { Some(hex::decode(out).ok()?) };
-        Some((Case { op: op.to_string(), seed: hex::decode(seed).ok()?, args }, out))
+        let out = if *out == "-" { None } else { Some(::hex::decode(out).ok()?) };
+        Some((Case { op: op.to_string(), seed: ::hex::decode(seed).ok()?, args }, out))
     }
 }
 
@@ -257,6 +260,13 @@ impl Seam {
         Some(Seam::Blood { lib, crypto: Crypto::load() })
     }
 
+    fn mark(&self) -> u64 {
+        match self {
+            Seam::Blood { crypto, .. } => crypto.call("vc_mark", &[]) as u64,
+            _ => 0,
+        }
+    }
+
     pub fn seed(&self, seed: &[u8]) {
         match self {
             Seam::Blood { crypto, .. } => crypto.seed(seed),
@@ -294,6 +304,9 @@ impl Seam {
             let all = [w, &[out as u64, cap as u64]].concat();
             unsafe { call_words(f, &all) as i32 }
         };
+        if TIMED.with_borrow(|t| t.is_some()) {
+            return self.call_timed(module, op, &w, keys);
+        }
         let name = format!("vb_{module}_{op}");
         let out = match self {
             Seam::Direct(f) => return f(op, args),
@@ -316,6 +329,42 @@ impl Seam {
                 keys.into_iter().for_each(|k| assert_eq!(crypto.release(k), 0));
                 out
             }
+        };
+        out.into_bytes()
+    }
+
+    /// `call` while a clock runs: nothing on one side that the other has not,
+    /// but for the look at the trap. The handles are looked at once a run.
+    fn call_timed(&self, module: &str, op: &str, w: &[u64], keys: Vec<u64>) -> Option<Vec<u8>> {
+        let blood = matches!(self, Seam::Blood { .. });
+        let f = TIMED.with_borrow_mut(|t| {
+            let t = t.as_mut().unwrap();
+            if let Some(x) = t.iter().find(|x| x.0 == blood && x.2 == op && x.1 == module) {
+                return x.3;
+            }
+            let name = format!("vb_{module}_{op}");
+            let f = match self {
+                Seam::Direct(_) => panic!("timed through its C exports"),
+                Seam::RefC(all) => all.iter().find(|(n, _)| *n == name).map(|x| x.1),
+                Seam::Blood { lib, .. } => lib.addr(&name),
+            }
+            .unwrap_or_else(|| panic!("no {name}"));
+            t.push((blood, module.to_owned(), op.to_owned(), f));
+            f
+        });
+        let mut a = [0u64; 12];
+        a[..w.len()].copy_from_slice(w);
+        let run = |out: *mut u8, cap: usize| {
+            (a[w.len()], a[w.len() + 1]) = (out as u64, cap as u64);
+            unsafe { call_words(f, &a) as i32 }
+        };
+        let out = match self {
+            Seam::Blood { lib, crypto } => {
+                let out = lib.call(run);
+                keys.into_iter().for_each(|k| assert_eq!(crypto.release(k), 0));
+                out
+            }
+            _ => call_out(run),
         };
         out.into_bytes()
     }
@@ -362,6 +411,46 @@ macro_rules! table {
             ALL.get_or_init(|| vec![$((stringify!($name), $name as *const () as usize)),*])
         }
     };
+}
+
+/// The `hex` crate the reference uses, for a harness that has it not.
+pub fn hex(b: &[u8]) -> String {
+    ::hex::encode(b)
+}
+
+// ------------------------------------------------------------ small calls
+
+/// What takes less than a call from here does: `vbb_<module>(what, text, times)`
+/// of a benchmark library (crypto-seam/bench-small.sh), which goes round the
+/// operation inside and gives a number made of all its answers, beside the same
+/// loop in Rust. The two numbers have to be the same.
+#[allow(clippy::type_complexity)]
+pub fn small(module: &str, cases: &[(&str, u64, Vec<u8>, &dyn Fn(&[u8]) -> u64)]) {
+    let path = std::env::var("VB_SMALL_LIB").expect("run by crypto-seam/bench-small.sh");
+    let _crypto = Crypto::load();
+    let lib = Lib::load_from(module, Path::new(&path)).unwrap_or_else(|e| panic!("{e}"));
+    let f = lib.addr(&format!("vbb_{module}")).expect("the loop");
+    println!("nanoseconds a call, median (fastest) of 61 runs, the two in turn\n");
+    println!("| case | Rust | Blood | ratio of medians (of fastest) |\n|---|---|---|---|");
+    for (name, what, input, rust) in cases {
+        let blood = |n: u64| unsafe { call_words(f, &[*what, input.as_ptr() as u64, input.len() as u64, n]) as u64 };
+        let input = std::hint::black_box(&input[..]);
+        let reference = |n: u64| (0..n).fold(0u64, |s, _| s.wrapping_add(rust(std::hint::black_box(input))));
+        assert_eq!(blood(3), reference(3), "{name}: a different answer");
+        let clock = |f: &dyn Fn(u64) -> u64, n: u64| {
+            let t = std::time::Instant::now();
+            std::hint::black_box(f(n));
+            t.elapsed().as_nanos() as f64 / n as f64
+        };
+        let n = (1e6 / clock(&reference, 2000)).clamp(20.0, 1e6) as u64;
+        let mut t: Vec<(f64, f64)> = (0..61).map(|_| (clock(&reference, n), clock(&blood, n))).collect();
+        t.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let (rm, rf) = (t[30].0, t[0].0);
+        t.sort_by(|a, b| a.1.total_cmp(&b.1));
+        let (bm, bf) = (t[30].1, t[0].1);
+        println!("| {name} | {rm:.0} ({rf:.0}) | {bm:.0} ({bf:.0}) | {:.2} ({:.2}) |", bm / rm, bf / rf);
+    }
+    assert!(lib.last_trap().is_none(), "a trap");
 }
 
 // ---------------------------------------------------------------- modules
@@ -504,7 +593,10 @@ impl Module {
         }
     }
 
-    /// Timings through the C seam, for the `baseline` binary.
+    /// Timings through the C seam, for the `baseline` binary. Both sides are
+    /// called alike, but a call has some 0.1 us of the harness's own around it:
+    /// what is shorter than that is timed by a loop inside a library of its own
+    /// ([`small`]).
     pub fn baseline(&self, cases: &[(&str, usize, Case)]) {
         const RUNS: usize = 60;
         if vb_kit::debug_build() {
@@ -514,29 +606,45 @@ impl Module {
         println!("microseconds a call, median (fastest) of {RUNS} runs\n");
         println!("| case | calls a run | Rust | Blood | ratio of medians (of fastest) |\n|---|---|---|---|---|");
         for (name, calls, c) in cases {
-            let clock = |s: &Seam| {
-                let t = vb_kit::time(5, RUNS, || {
-                    for _ in 0..*calls {
-                        std::hint::black_box((self.run)(s, c));
-                    }
-                });
-                let us = |ns: u64| ns as f64 / *calls as f64 / 1000.0;
-                (us(t.median_ns), us(t.fastest_ns))
-            };
             // Twice: the reference draws its random bytes before it finds too
             // little room, so the call that makes the buffer grow answers with
             // later ones. The buffer then stays as large for both.
             let seeded = Case { seed: vec![1], ..c.clone() };
             self.answer(&rust, &seeded);
             let want = self.answer(&rust, &seeded);
-            let (rm, rf) = clock(&rust);
-            let Some(b) = &blood else {
-                println!("| {name} | {calls} | {rm:.2} ({rf:.2}) | not built | |");
-                continue;
+            if let Some(b) = &blood {
+                assert!(want.is_some() && self.answer(b, &seeded) == want, "{name}: a different answer");
+            }
+            let clock = |s: &Seam| {
+                let t = std::time::Instant::now();
+                for _ in 0..*calls {
+                    std::hint::black_box((self.run)(s, c));
+                }
+                t.elapsed().as_nanos() as f64 / *calls as f64 / 1000.0
             };
-            assert!(want.is_some() && self.answer(b, &seeded) == want, "{name}: a different answer");
-            let (bm, bf) = clock(b);
-            println!("| {name} | {calls} | {rm:.2} ({rf:.2}) | {bm:.2} ({bf:.2}) | {:.2} ({:.2}) |", bm / rm, bf / rf);
+            TIMED.set(Some(Vec::new()));
+            let mark = blood.as_ref().map(|b| b.mark());
+            // In turn, so that a machine that changes its speed does so for both.
+            let mut t: [Vec<f64>; 2] = Default::default();
+            for i in 0..5 + RUNS {
+                let r = clock(&rust);
+                let b = blood.as_ref().map_or(f64::NAN, clock);
+                if i >= 5 {
+                    t[0].push(r);
+                    t[1].push(b);
+                }
+            }
+            TIMED.set(None);
+            if let (Some(Seam::Blood { crypto, .. }), Some(m)) = (&blood, mark) {
+                assert_eq!(crypto.call("vc_release_since", &[m]), 0, "{name} kept a handle");
+            }
+            t.iter_mut().for_each(|v| v.sort_by(f64::total_cmp));
+            let [(rm, rf), (bm, bf)] = [0, 1].map(|i| (t[i][RUNS / 2], t[i][0]));
+            if blood.is_none() {
+                println!("| {name} | {calls} | {rm:.2} ({rf:.2}) | not built | |");
+            } else {
+                println!("| {name} | {calls} | {rm:.2} ({rf:.2}) | {bm:.2} ({bf:.2}) | {:.2} ({:.2}) |", bm / rm, bf / rf);
+            }
         }
     }
 
@@ -549,10 +657,10 @@ impl Module {
         let dir = out.join(format!("{}-{what}", self.name));
         std::fs::create_dir_all(&dir).unwrap();
         let Some((program, lib)) = vb_kit::wipe_program(self.name, &source, &[], &dir) else { return Vec::new() };
-        let masked = |b: &[u8]| hex::encode(b.iter().map(|x| x ^ 0x55).collect::<Vec<_>>());
+        let masked = |b: &[u8]| ::hex::encode(b.iter().map(|x| x ^ 0x55).collect::<Vec<_>>());
         let run = |mode: &str| {
             let mut p = std::process::Command::new(&program);
-            p.arg(&lib).arg(Crypto::path()).arg(format!("vb_{}_{}", self.name, c.op)).arg(mode).arg(hex::encode(&c.seed));
+            p.arg(&lib).arg(Crypto::path()).arg(format!("vb_{}_{}", self.name, c.op)).arg(mode).arg(::hex::encode(&c.seed));
             for a in &c.args {
                 p.arg(match a {
                     Arg::B(b) => format!("b{}", masked(b)),

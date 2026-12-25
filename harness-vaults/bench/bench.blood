@@ -1,0 +1,33 @@
+// What of `vaults` is over in under a microsecond, in loops of their own for
+// harness-vaults's bin/small.rs: not in blood/vaults, so that no measuring
+// changes the library (crypto-seam/bench-small.sh puts it beside a copy).
+namespace vaults.bench
+
+/// `times` over: 1 normalize_vault_name, 2 split_qr_route, 3 qr_with_vault and
+/// 4 qr_with_route of an offer, a name and a route on a line each, 5 hex. Gives
+/// the lengths of all the answers.
+@export("vbb_vaults")
+pub fn vbb_vaults(what: u64, input: [u8], times: u64) -> u64 {
+    let text = try { std.text.from_utf8_slice(input)? } catch { std.Malformed { .. } => return 0 }
+    let lines: Vec<str> = []
+    for l in std.text.split(text, "\n") { lines.push(l.clone()) }
+    while lines.len() < 3 { lines.push("") }
+    let sum: u64 = 0
+    for _ in 0..times {
+        sum += try {
+            if what == 1 {
+                vaults.normalize_vault_name(text)?.len()
+            } else if what == 2 {
+                let s = vaults.split_qr_route(text)?
+                s.offer.len() + s.name.len() + if s.route is .Some(r) { r.len() } else { 0 }
+            } else if what == 3 {
+                vaults.qr_with_vault(lines[0], lines[1])?.len()
+            } else if what == 4 {
+                vaults.qr_with_route(lines[0], lines[1], lines[2])?.len()
+            } else {
+                vaults.cryp.hex(input).len()
+            }
+        } catch { e => 1000 + e.tag().to_u64() }
+    }
+    sum
+}

@@ -1,0 +1,16 @@
+// What of `blob` is over in under a microsecond, in loops of their own for
+// harness-blob's bin/small.rs: not in blood/blob, so that no measuring changes
+// the library (crypto-seam/bench-small.sh puts it beside a copy).
+namespace blob.bench
+
+/// `times` over: 1 folder_path, 2 is_blob_id. Gives the lengths of all the
+/// answers, 1 for a yes.
+@export("vbb_blob")
+pub fn vbb_blob(what: u64, input: [u8], times: u64) -> u64 {
+    let text = try { std.text.from_utf8_slice(input)? } catch { std.Malformed { .. } => return 0 }
+    let sum: u64 = 0
+    for _ in 0..times {
+        sum += if what == 1 { blob.folder_path(text).len() } else if blob.is_blob_id(input) { 1 } else { 0 }
+    }
+    sum
+}
