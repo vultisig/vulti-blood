@@ -203,7 +203,20 @@ the same: none of A to D is in code the branches change, and each passes when re
 A's test wants its own small fix; none made here.
 
 ### `harden-merge-stamp` `2df18a7`
-PENDING: its suites are running, one at a time. On the private repo only, as `vulti-wip/harden-merge-stamp`; the public one waits for the owner's choice (2a).
+On the private repo only, as `vulti-wip/harden-merge-stamp`; the public one waits for the owner's choice (2a). **No new failure.**
+
+| Suite | Result |
+|---|---|
+| fmt, clippy (`-D warnings`) | clean, at `2df18a7` |
+| Rust workspace | 745 passed, 2 failed, 15 ignored. The two are the known `protocol_wipes` tests, which fail at the base too. |
+| `merge_stamps` | 3 of 3 at `2df18a7`; 2 of the 3 failed before the fix |
+| Convergence, native | exit 0, exit 0 |
+| Engine, switch on / off | 1,494 + 107 + 112 checks passed / the same |
+| Desktop, on / off | 424 of 424 / 424 of 424 |
+| Android, on / off | 39 of 39 / 39 of 39 |
+
+The workspace run began at `d32a826`, before the third test (`known_limitation_…`) was added; `2df18a7` differs from it by that test
+alone (one test file, +44 lines). fmt, clippy, `merge_stamps` and `sync_hardening` (32 of 32) were run again at `2df18a7`; the whole workspace was not.
 
 ### D: a quick store left behind by a deleted main vault (`vulti-wip/harden-quick-race`, private repo only)
 **Correction.** An earlier version of this report said that the released Android and desktop apps leave the store behind. I had not
@@ -223,7 +236,7 @@ checked how they call it. They do not, as far as I can find.
 - No format, sealing or key step changes.
 - **Not fixed, for the owner (keys; by reading):** on Mac and iPhone any ordinary "Delete vault" leaves `ssh-root.bin` (this device's sealed share of the signing root) and
   `quick-memo.bin`. Only `QuickTier.erase` removes them, and nothing called it.
-- Suites: PENDING.
+- Suites: PENDING, running.
 
 ## Things to know
 - My first `native` runs used the older `suite.sh`, which built libtailcat: it cloned `tailscale/tailcat` at the pinned commit and fetched its
