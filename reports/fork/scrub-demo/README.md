@@ -5,5 +5,6 @@ standard library store). Test keys only; nothing prints a secret.
 
 - `demo.sh` builds a copy of a port and puts `@scrub` above named functions; `d2.sh` to `d8.sh` say which.
 - `res.c`, `case.py`: the stack search for seal and passkey. `v3.c`: the same for vault3.
+- `cs.c`, `cs.py`, `kept384.py`, `d9.sh`, `d10.sh`: cosign `prove_holds`.
 - `smart.py`: moves single secret multiplications to a scrubbed copy of `mmul`.
 - `residue.txt`, `time.txt`: raw results (`residue.txt` holds the runs of `d2.sh` only).

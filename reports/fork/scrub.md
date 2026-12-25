@@ -104,6 +104,35 @@ key's P-384 scalar 104 KiB down (the Rust harness saw it at 115). Marks on the e
 there. Marks on the functions of the P-384 path: 0 whole copies, 1 word. With the middle layer: 0.
 `@scrub` wipes each marked frame where it lies, so depth does not matter; a fixed overwrite does.
 
+### cosign's `prove_holds` (reports/crypto/cosign.md, "The nonce that `prove_holds` leaves")
+
+The nonce with the public proof gives the key share. Whole copies / longest run / different bytes
+of 48, over 10 sets of secrets (a C rewrite of harness-cosign's `residue`; its three controls pass). The unmarked
+column is what `residue-linux-x86_64.txt` has for Blood, so the search is the same one.
+
+| Secret | no mark | returners and `prove_holds` | all holders | **and the middle layer** | Rust (their file) |
+|---|---|---|---|---|---|
+| nonce, Montgomery | 1 / 48 / 48 | 0 | 0 | **0 / 0 / 0** | 0 / 0 / 0 |
+| nonce, limbs | 0 / 8 / 32 | 0 / 8 / 8 | 0 / 8 / 8 | **0 / 0 / 0** | 0 / 0 / 0 |
+| key share, Montgomery | 2 / 48 / 48 | 2 / 48 / 48 | 0 / 8 / 48 | **0 / 0 / 0** | 0 / 0 / 0 |
+| challenge times share, Montgomery | 1 / 48 / 48 | 0 | 0 | **0 / 0 / 0** | not looked for |
+| the other plain forms, and the share as JSON text | 0 | 0 | 0 | **0** | |
+
+- **The last secret is new.** The challenge is public, so challenge times share gives the share just as
+  the nonce does. Blood leaves it whole today. cosign's harness does not look for it, on either side.
+- Outputs identical in all four builds, 10 of 10 (each proof's R checked against the nonce with
+  another library). The port's own tests with the marks: 5 of 5.
+- Same result with `BLOOD_RELEASE_CC=clang`: before as above, after all 0.
+- **Cost: 5%.** 401.7 us without marks, 422.3 with (best of 25 runs in turns; medians 408.2 and
+  429.7). All holders alone cost nothing measurable. The report has Blood at 0.77 of Rust's time, so about 0.81
+  with the marks (a product, not a measurement).
+- Marked: `vco_prove_holds`, `prove_holds`; `KeyShare.secret_scalar`, `from_json`, `key_share_of`, `release`;
+  in the P-384 group `times`, `public`, `scalar`, `random_scalar`, `scalar_of_json`; `hex_of`;
+  `Scalar.from_bytes`, `limbs`, `add`, `mul`, `wipe`, `times`, `to_bytes`; `to_mont`, `from_mont`, `limbs_of`,
+  `bytes_of`, `canon_of`, `lt`, `mpow`; `mul`, `to_affine`, `add`, `double`. `Scalar.mul`, `Scalar.add`, the
+  conversions and `to_affine` use scrubbed copies of `mmul` and `madd` (`scrub-demo/kept384.py`).
+- Only the stack was searched, on x86-64. Done on a copy; `blood/cosign` and `blood/shares` are unchanged.
+
 **Wipe helpers that LLVM drops** (`dropped-wipe/pkg`, `--release`): with `@inline(never)` only the call to `wipe_kept` survives; with `@scrub` the calls to `wipe_plain`, `wipe_slice` and `wipe_kept` all survive.
 
 ## Limits
@@ -117,7 +146,7 @@ there. Marks on the functions of the P-384 path: 0 whole copies, 1 word. With th
 ## Open
 
 - Judge the three tests with clang 23.
-- FROST `commit` and HChaCha20: not run. shares, sharing and actlog: not run.
+- FROST `commit` and HChaCha20: not run. shares, sharing, actlog, and cosign's other four operations: not run.
 - Whether the marks can be fewer; whether a new port change brings a copy back (rerun the search after every change).
 - Part 1: wiping the source of a move automatically. `@scrub` covers it when the function that held the source is marked.
 - `volatile_zero` on `Copy` structs of named fields.

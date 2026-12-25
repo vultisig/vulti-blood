@@ -10,7 +10,7 @@ session unless it says otherwise. Nothing here ships, and no cryptographer has r
 | `vulti/secret-lint` | yes | its own file 32 / 32 (first run ever: 19 / 32); attribute resolve, codec and print 3 / 3; neighbouring suites pass; full compiler suite not run | ML-DSA and ML-KEM: 15 places flagged, 7 real (all already known and accepted by the standard), 8 false alarms, no new leak. 14 of 14 removed `declassify`s and 15 of 15 planted leaks refused; 26 of 27 roundabout leaks refused | full suite; machine code is not checked, by design |
 | `vulti/emit-ir` | yes | emit_ir 62 / 62, cc 148 / 148 (before a small test cleanup), cli_parse 80 / 80, targets `-k emit-ir` 5 / 5 | **Usable now**, see `read-optimized-code.md`. ML-KEM on Linux x64: the archive's 26 distinct objects are the ones the listing names | final report |
 | `vulti/trap-wipe` | yes | std trap_wipe, secret and slab 55 / 55; library end to end 1 / 1; mutex 32 and 1 refused, as on `dev`. With clang 18, unofficially: trap_wipe 3 / 3, traps 10 / 10, firewall 7 / 7; **as committed 1 / 3, 6 / 10, 6 / 7 here**, they accept only clang 23 | Whole copies in memory after a trap, stock and branch: a program holding a `Secret` 1 and 0; xchacha key and subkey 1 / 1 and 0 / 0, only if the port calls `wipe_array_on_trap` | clang 23, arm64, macOS, Windows, wasm, full suite. Not wiped: heap data behind `Secret<Vec<u8>>`, registers, other threads, crash signals |
-| `vulti/scrub` | yes | wrapper 4 / 4 and every return shape 1 / 1 with clang 18; **as committed 3 of these 5 fail here**, they accept only clang 23. Pins, codec, resolve, print: all pass. Full suite not run | **It works.** Leftover forms of the secret, before and after: seal 15 to 0, passkey 3 to 0, vault3's deep key 2 to 0. Cost 3 to 6% on calls over 30 us, up to 50% on calls under 2 us | clang 23, arm64, shares, sharing, actlog |
+| `vulti/scrub` | yes | wrapper 4 / 4 and every return shape 1 / 1 with clang 18; **as committed 3 of these 5 fail here**, they accept only clang 23. Pins, codec, resolve, print: all pass. Full suite not run | **It works.** Leftover forms of the secret, before and after: seal 15 to 0, passkey 3 to 0, vault3's deep key 2 to 0, cosign `prove_holds` 4 to 0. Cost 3 to 6% on calls over 30 us, up to 50% on calls under 2 us | clang 23, arm64, shares, sharing, actlog |
 | `vulti/staticlib` | yes | new tests 11 / 11, neighbours 23 / 23 | ML-KEM: Linux x64 and arm64 and Windows x64 and arm64 archives identical to LLVM's archivers; Linux x64 against Rust: 1,856,000 comparisons, 0 mismatches | Android package build (no NDK here), running on Windows, Intel Mac (its objects do not assemble), lint on all files |
 
 ## scrub: does it work?
@@ -22,6 +22,7 @@ Yes, on Linux x86-64, if the marks are in the right places. Details: `scrub.md`.
 | secret returned by value (seal, passkey) | Yes, when the **callers** are marked too. Marking only the function that returns it leaves the copy in the caller |
 | wipe helper whose call LLVM deletes | Yes: mark the helper, the call stays |
 | copy deeper than a 96 KiB overwrite (vault3) | Yes, at any depth, when the functions on that path are marked |
+| cosign `prove_holds`: the nonce that gives the share away | Yes: nonce, share, and challenge times share all 0, on both back ends, for 5% |
 | functions that return a number | Fixed (c5157ee); before, the compiler made invalid IR |
 
 - Marking everything, the field multiplication included, costs 43 to 49% on the large seal and passkey
@@ -42,6 +43,19 @@ itself did not appear in my builds. See the end of `secret-lint.md`.
   in IR only. The issue draft is there, not posted.
 - **Secrets returned by value**: closed by `@scrub` on seal and passkey, see above. `sharing` and
   `actlog` were not tried.
+
+- **cosign `prove_holds` leaves one more secret** than its report lists: the challenge times the key
+  share, whole, once. The challenge is public, so it gives the share. `@scrub` clears it. Its harness
+  should look for it, on the Rust side too.
+
+## Compiler notes from the port sessions, not looked into here
+
+- `@inline(always)` was not honoured for `row` and `add_row` of p384 in the blood/shares build, on
+  either back end (reports/crypto/p384.md).
+- The call of `overwrite_stack` was dropped on Ed25519 only (reports/crypto/unlock.md). It looks like the fault in
+  `dropped-wipe.md`; not checked.
+- p384.md now also finds that today's source without the `black_box` compiles without the branch,
+  as I did.
 
 ## Notes on the machine
 

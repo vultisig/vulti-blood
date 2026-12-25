@@ -143,4 +143,5 @@ passes cannot see it.
 
 I could not reproduce the branch: with the `black_box` removed, both `invert_p` and `invert_n`
 have one conditional jump (the loop) in the current source and in commit 0be2190, in the default build and
-with `BLOOD_CPU=-march=x86-64`. So which compilation shows it is not settled.
+with `BLOOD_CPU=-march=x86-64`. `reports/crypto/p384.md` says the same of today's source: the branch
+came with the code as it stood earlier.
