@@ -70,7 +70,7 @@ BUDGET["shares"].update({"p256." + f: v for f, v in BUDGET["p256"].items() if f 
 # the identity", and mul_base's loop counters and limb edges.
 BUDGET["quick"] = {"p256." + f: v for f, v in BUDGET["p256"].items()
                    if f not in {"fq_mul", "mul_base", "point_eq"} and not f.startswith("Scalar.")}
-BUDGET["quick"]["seam.vq_key"] = (34, "read: 25 with the built-in back end, 34 with clang")
+BUDGET["quick"]["seam.vq_key"] = (37, "read: 26 with the built-in back end, 37 with clang: 21 of them the runtime flag word")
 # vault holds blood/shares' P-384 (Scalar.eq is not used) and none of its P-256
 # arithmetic. sshroot uses P-256 on public data only: no entry.
 BUDGET["vault"] = {"shares.p384." + f: v for f, v in BUDGET["p384"].items() if f != "Scalar.eq"}

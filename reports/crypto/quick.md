@@ -240,7 +240,8 @@ into Rust for the Public Suffix List included on Blood's side:
 **Over 1.00:** the last two, by 3 and 12 ns a key. I first took it for the wipes; without
 them it is the same. Without the check that the key is in range `from_bytes` takes 13 ns:
 that check is P-256's `lt`, which is never inlined and hidden from the optimiser so that it
-stays constant time. The rest is copies of 32 bytes. Nothing was changed for it.
+stays constant time. The rest is copies of 32 bytes. Nothing was changed for it: rows under
+about 20 ns are taken as at the call floor and left (decision 15).
 
 **What was done.** The faster `blood/p256` (`c3b4847`) and `blood/xchacha` copied in, which is
 all of the gain where there is a key operation: the profile had it there and nowhere in this
@@ -251,6 +252,21 @@ copies nothing, a short name takes no block, addresses need no vectors. The JSON
 20261225, in 11,659,154; the core's known answers; 9 Blood tests; the wipes. The 17 broken copies,
 8 of them new and of the site rules, were all caught on the resynced P-256, before the JSON
 reader's last change.
+
+**Resynced again, 2026-12-25, 16:00 UTC**: `blood/p256` of `205e282`, `merge`, `item`, the site text and the last
+JSON reader. `build-blood.sh` runs the check for stale copies now, which it never did: four were.
+
+- Static archives: built-in `a072f015a0ce`, clang `343b9e364909`.
+- 0 mismatches with both seeds, 11,659,183 and 11,659,154 comparisons of the 11 tests; all 17 broken copies caught;
+  9 Blood tests pass.
+- Speed as in the tables above, both back ends: `blind_slot` 0.79, `get` 0.86 and 0.91, `upsert` 0.76 and 0.77,
+  `rebuild` of 100 logins 0.78, `ecdh` 0.80 and 0.79. `shared_item` and the two shortest key calls are over
+  1.00 when timed through the harness's buffers; the tables have them timed in loops of their own.
+- The branch budget passes on both. `seam.vq_key` has 37 conditional branches with clang where it had 34: the
+  three new ones were read, and test the runtime's own flag word, not a key.
+- **The device key's residue is as in the next table**: a whole copy after `generate` and after `ecdh`. The new
+  P-256 has `scalar_into` and `secret_into`, which leave less. This port does not call them: ports are
+  not reshaped for wipes (decision 11).
 
 **Residue, three ways** (whole copies / longest run / different bytes in all, of 32; on the stack;
 the heap is clean):

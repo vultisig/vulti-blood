@@ -13,6 +13,8 @@ have=$(blood --version | sed 's/(#[0-9a-f]*, /(/')
 [ "$want" = "$have" ] || { echo "installed '$have', pinned '$want'" >&2; exit 1; }
 out=${VQ_OUT:-$(pwd)/target/m-quick/blood}
 src=${VQ_SRC:-$(pwd)/blood/quick}
+# The package stands on copies: refuse stale ones.
+[ -n "${VQ_SRC:-}" ] || harness-quick/sync-copies.sh --check
 mkdir -p "$out"
 cd "$src"
 blood build quick --release --emit staticlib --emit-header "$out/vq.h" -o "$out/libvq_quick.a"

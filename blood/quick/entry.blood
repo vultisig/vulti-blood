@@ -353,9 +353,23 @@ fn stamps(n: quick.sjson.Val) -> Option<std.BTreeMap<str, u64>> {
     if !n.is_map() { return .None }
     let out: std.BTreeMap<str, u64> = std.BTreeMap.new()
     let it = n.members()
-    while it.next(n) is .Some(m) { out.insert(m.name.own()?, m.value.as_u64()?) }
+    // Where in `STAMPED` the next name is looked for: they are written in order.
+    let next: u64 = 0
+    while it.next(n) is .Some(m) {
+        while next < STAMPED.len() && !m.name.is(STAMPED[next]) { next = next + 1 }
+        // A name that is known is a constant, any other a text of its own.
+        let name = if next < STAMPED.len() { STAMPED[next].clone() } else { m.name.own()? }
+        if next < STAMPED.len() { next = next + 1 } else { next = 0 }
+        out.insert(move name, m.value.as_u64()?)
+    }
     .Some(out)
 }
+
+/// The names stamps have (merge.FIELDS), in the order of a map's keys.
+const STAMPED: [str; 14] = [
+    "alt_hosts", "file", "host", "item", "label", "login_url", "notes", "passkey", "password",
+    "quick", "retired_at", "second_factor", "totp", "username",
+]
 
 fn item_fields(n: quick.sjson.Val) -> Option<std.BTreeMap<str, str>> {
     if !n.is_map() { return .None }
