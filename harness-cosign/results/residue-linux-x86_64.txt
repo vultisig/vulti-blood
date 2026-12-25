@@ -14,22 +14,20 @@ control, wiped: whole copies, longest run, different bytes: [0, 0, 0]
 | enroll_part | its share of k, limbs | 32 | 2 | 32 | 32 | 1 | 32 | 32 |
 | enroll_part | Lagrange x key share, Montgomery | 48 | 1 | 48 | 48 | 0 | 33 | 33 |
 | enroll_part | x of the part (the answer), bytes | 48 | 0 | 0 | 0 | 0 | 8 | 8 |
-| enroll_part | x of the part (the answer), limbs | 48 | 0 | 8 | 8 | 0 | 0 | 0 |
-| enroll_part | x of the part (the answer), Montgomery | 48 | 2 | 48 | 48 | 2 | 48 | 48 |
+| enroll_part | x of the part (the answer), Montgomery | 48 | 4 | 48 | 48 | 2 | 48 | 48 |
 | enroll_part | Lagrange x share of k, limbs | 32 | 1 | 32 | 32 | 0 | 8 | 8 |
 | enroll_part | k of the part (the answer), bytes | 32 | 0 | 0 | 0 | 0 | 8-9 | 32 |
-| enroll_part | k of the part (the answer), limbs | 32 | 1 | 32 | 32 | 1 | 32 | 32 |
+| enroll_part | k of the part (the answer), limbs | 32 | 3 | 32 | 32 | 1 | 32 | 32 |
 | enroll_part, higher id | the key share, bytes | 48 | 0 | 0 | 0 | 1 | 48 | 48 |
 | enroll_part, higher id | the key share, limbs | 48 | 0 | 0 | 0 | 0 | 40 | 48 |
 | enroll_part, higher id | the key share, Montgomery | 48 | 2 | 48 | 48 | 0 | 27 | 27 |
 | enroll_part, higher id | its share of k, limbs | 32 | 2 | 32 | 32 | 1 | 32 | 32 |
 | enroll_part, higher id | Lagrange x key share, Montgomery | 48 | 1 | 48 | 48 | 0 | 33 | 33 |
 | enroll_part, higher id | x of the part (the answer), bytes | 48 | 0 | 0 | 0 | 0 | 8 | 8 |
-| enroll_part, higher id | x of the part (the answer), limbs | 48 | 0 | 8 | 8 | 0 | 0 | 0 |
-| enroll_part, higher id | x of the part (the answer), Montgomery | 48 | 2 | 48 | 48 | 2 | 48 | 48 |
-| enroll_part, higher id | Lagrange x share of k, limbs | 32 | 1 | 32 | 32 | 0 | 8 | 8 |
+| enroll_part, higher id | x of the part (the answer), Montgomery | 48 | 4 | 48 | 48 | 2 | 48 | 48 |
+| enroll_part, higher id | Lagrange x share of k, limbs | 32 | 0 | 0 | 0 | 0 | 8 | 8 |
 | enroll_part, higher id | k of the part (the answer), bytes | 32 | 0 | 0 | 0 | 0 | 8 | 32 |
-| enroll_part, higher id | k of the part (the answer), limbs | 32 | 1 | 32 | 32 | 1 | 32 | 32 |
+| enroll_part, higher id | k of the part (the answer), limbs | 32 | 3 | 32 | 32 | 1 | 32 | 32 |
 | enroll_finish | the new share, limbs | 48 | 1 | 48 | 48 | 0 | 0 | 0 |
 | enroll_finish | the new share, Montgomery | 48 | 3 | 48 | 48 | 2 | 48 | 48 |
 | enroll_finish | its share of k, bytes | 32 | 0 | 0 | 0 | 0 | 8 | 32 |
@@ -37,14 +35,13 @@ control, wiped: whole copies, longest run, different bytes: [0, 0, 0]
 | seal_part | x of the part, Montgomery | 48 | 2 | 48 | 48 | 0 | 0 | 0 |
 | seal_part | k of the part, limbs | 32 | 2 | 32 | 32 | 0 | 0 | 0 |
 | seal_part | ephemeral scalar, limbs | 32 | 0 | 0 | 0 | 0 | 16 | 16 |
-| seal_part | the agreed x, Montgomery | 32 | 2 | 32 | 32 | 0 | 0 | 0 |
-| open_part | x of the part, limbs | 48 | 0 | 40 | 40 | 0 | 0 | 0 |
+| seal_part | the agreed x, Montgomery | 32 | 1 | 32 | 32 | 0 | 0 | 0 |
+| open_part | x of the part, limbs | 48 | 0 | 16 | 16 | 0 | 0 | 0 |
 | open_part | x of the part, Montgomery | 48 | 1 | 48 | 48 | 0 | 40 | 48 |
 | open_part | k of the part, bytes | 32 | 0 | 0 | 0 | 0 | 8 | 24 |
 | open_part | k of the part, limbs | 32 | 3 | 32 | 32 | 0 | 24 | 32 |
 | open_part | the agreed x, Montgomery | 32 | 0 | 0 | 0 | 0 | 16-17 | 16-17 |
 | prove_holds | the key share, Montgomery | 48 | 2 | 48 | 48 | 0 | 0 | 0 |
-| prove_holds | the proof's nonce, limbs | 48 | 0 | 8 | 32 | 0 | 0 | 0 |
 | prove_holds | the proof's nonce, Montgomery | 48 | 1 | 48 | 48 | 0 | 0 | 0 |
 | prove_holds | challenge x share, Montgomery | 48 | 1 | 48 | 48 | 0 | 24 | 24 |
 
@@ -59,27 +56,27 @@ control, wiped: whole copies, longest run, different bytes: [0, 0, 0]
 | operation | secret | its bytes | Blood: whole copies | longest run | different bytes | Rust: whole copies | longest run | different bytes |
 |---|---|---|---|---|---|---|---|---|
 | enroll_part | the key share, bytes | 48 | 0 | 0 | 0 | 1 | 48 | 48 |
-| enroll_part | the key share, limbs | 48 | 0 | 8 | 8 | 0 | 40 | 48 |
+| enroll_part | the key share, limbs | 48 | 0 | 0 | 0 | 0 | 40 | 48 |
 | enroll_part | the key share, Montgomery | 48 | 2 | 48 | 48 | 0 | 27 | 27 |
 | enroll_part | its share of k, limbs | 32 | 4 | 32 | 32 | 1 | 32 | 32 |
 | enroll_part | Lagrange x key share, Montgomery | 48 | 1 | 48 | 48 | 0 | 33 | 33 |
 | enroll_part | x of the part (the answer), bytes | 48 | 0 | 0 | 0 | 0 | 8 | 8 |
-| enroll_part | x of the part (the answer), limbs | 48 | 0 | 8 | 8 | 0 | 0 | 0 |
-| enroll_part | x of the part (the answer), Montgomery | 48 | 2 | 48 | 48 | 2 | 48 | 48 |
+| enroll_part | x of the part (the answer), Montgomery | 48 | 5 | 48 | 48 | 2 | 48 | 48 |
+| enroll_part | the mask of k, limbs | 32 | 0 | 8-9 | 8-16 | 0 | 0 | 0 |
 | enroll_part | Lagrange x share of k, limbs | 32 | 1 | 32 | 32 | 0 | 8 | 8 |
 | enroll_part | k of the part (the answer), bytes | 32 | 0 | 0 | 0 | 0 | 8-9 | 32 |
-| enroll_part | k of the part (the answer), limbs | 32 | 1 | 32 | 32 | 1 | 32 | 32 |
+| enroll_part | k of the part (the answer), limbs | 32 | 3 | 32 | 32 | 1 | 32 | 32 |
 | enroll_part, higher id | the key share, bytes | 48 | 0 | 0 | 0 | 1 | 48 | 48 |
-| enroll_part, higher id | the key share, limbs | 48 | 0 | 8 | 8 | 0 | 40 | 48 |
+| enroll_part, higher id | the key share, limbs | 48 | 0 | 0 | 0 | 0 | 40 | 48 |
 | enroll_part, higher id | the key share, Montgomery | 48 | 2 | 48 | 48 | 0 | 27 | 27 |
 | enroll_part, higher id | its share of k, limbs | 32 | 4 | 32 | 32 | 1 | 32 | 32 |
 | enroll_part, higher id | Lagrange x key share, Montgomery | 48 | 1 | 48 | 48 | 0 | 33 | 33 |
 | enroll_part, higher id | x of the part (the answer), bytes | 48 | 0 | 0 | 0 | 0 | 8 | 8 |
-| enroll_part, higher id | x of the part (the answer), limbs | 48 | 0 | 8 | 8 | 0 | 0 | 0 |
-| enroll_part, higher id | x of the part (the answer), Montgomery | 48 | 2 | 48 | 48 | 2 | 48 | 48 |
-| enroll_part, higher id | Lagrange x share of k, limbs | 32 | 1 | 32 | 32 | 0 | 8 | 8 |
+| enroll_part, higher id | x of the part (the answer), Montgomery | 48 | 5 | 48 | 48 | 2 | 48 | 48 |
+| enroll_part, higher id | the mask of k, limbs | 32 | 0 | 8-9 | 8-16 | 0 | 0 | 0 |
+| enroll_part, higher id | Lagrange x share of k, limbs | 32 | 0 | 0 | 0 | 0 | 8 | 8 |
 | enroll_part, higher id | k of the part (the answer), bytes | 32 | 0 | 0 | 0 | 0 | 8 | 32 |
-| enroll_part, higher id | k of the part (the answer), limbs | 32 | 1 | 32 | 32 | 1 | 32 | 32 |
+| enroll_part, higher id | k of the part (the answer), limbs | 32 | 3 | 32 | 32 | 1 | 32 | 32 |
 | enroll_finish | the new share, limbs | 48 | 1 | 48 | 48 | 0 | 0 | 0 |
 | enroll_finish | the new share, Montgomery | 48 | 3 | 48 | 48 | 2 | 48 | 48 |
 | enroll_finish | its share of k, bytes | 32 | 0 | 0 | 0 | 0 | 8 | 32 |
@@ -88,12 +85,11 @@ control, wiped: whole copies, longest run, different bytes: [0, 0, 0]
 | seal_part | k of the part, limbs | 32 | 2 | 32 | 32 | 0 | 0 | 0 |
 | seal_part | ephemeral scalar, limbs | 32 | 0 | 31 | 31 | 0 | 16 | 16 |
 | seal_part | the agreed x, Montgomery | 32 | 1 | 32 | 32 | 0 | 0 | 0 |
-| open_part | x of the part, limbs | 48 | 0 | 8 | 16 | 0 | 0 | 0 |
-| open_part | x of the part, Montgomery | 48 | 1 | 48 | 48 | 0 | 40 | 48 |
+| open_part | x of the part, limbs | 48 | 0 | 16 | 24 | 0 | 0 | 0 |
+| open_part | x of the part, Montgomery | 48 | 2 | 48 | 48 | 0 | 40 | 48 |
 | open_part | k of the part, bytes | 32 | 0 | 0 | 0 | 0 | 8 | 24 |
 | open_part | k of the part, limbs | 32 | 3 | 32 | 32 | 0 | 24 | 32 |
 | open_part | the agreed x, Montgomery | 32 | 0 | 0 | 0 | 0 | 16-17 | 16-17 |
 | prove_holds | the key share, Montgomery | 48 | 2 | 48 | 48 | 0 | 0 | 0 |
-| prove_holds | the proof's nonce, limbs | 48 | 0 | 8 | 32 | 0 | 0 | 0 |
 | prove_holds | the proof's nonce, Montgomery | 48 | 1 | 48 | 48 | 0 | 0 | 0 |
 | prove_holds | challenge x share, Montgomery | 48 | 1 | 48 | 48 | 0 | 24 | 24 |

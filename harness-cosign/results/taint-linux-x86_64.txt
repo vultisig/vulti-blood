@@ -1,17 +1,17 @@
 blood enroll_part: ran; 0 places, 0 times
 blood seal_part: ran; 3 places, 3 times
-    branch at +0x205 in cosign_cosign.seam.vco_seal_part < vco_seal_part < vco_cosign::blood::seal_part < secrets::call
-    branch at +0x136f in cosign_cosign.seal.times < cosign_cosign.seam.vco_seal_part < vco_seal_part < vco_cosign::blood::seal_part
-    branch at +0x136f in cosign_cosign.seal.times < cosign_cosign.seam.vco_seal_part < vco_seal_part < vco_cosign::blood::seal_part
+    branch at +0x251 in cosign_cosign.seam.vco_seal_part < vco_seal_part < vco_cosign::blood::seal_part < secrets::call
+    branch at +0x12ae in cosign_cosign.seal.times < cosign_cosign.seam.vco_seal_part < vco_seal_part < vco_cosign::blood::seal_part
+    branch at +0x12ae in cosign_cosign.seal.times < cosign_cosign.seam.vco_seal_part < vco_seal_part < vco_cosign::blood::seal_part
 blood prove_holds: ran; 4 places, 4 times
-    branch at +0x251 in cosign_cosign.seam.vco_prove_holds < vco_prove_holds < secrets::call < secrets::main
-    branch at +0x6e3 in cosign_cosign.seam.vco_prove_holds < vco_prove_holds < secrets::call < secrets::main
+    branch at +0x203 in cosign_cosign.seam.vco_prove_holds < vco_prove_holds < secrets::call < secrets::main
+    branch at +0x59e in cosign_cosign.seam.vco_prove_holds < vco_prove_holds < secrets::call < secrets::main
     branch at +0x2a in cosign_cosign.shares.p384.encode < cosign_cosign.holds_challenge < cosign_cosign.seam.vco_prove_holds < vco_prove_holds
     branch at +0x2a in cosign_cosign.shares.p384.encode < cosign_cosign.shares.c384.put_public_json < cosign_cosign.HoldsShare.to_json < cosign_cosign.seam.vco_prove_holds
 
 Distinct places:
-  blood: branch at +0x136f in cosign_cosign.seal.times  [seal_part]
-  blood: branch at +0x205 in cosign_cosign.seam.vco_seal_part  [seal_part]
-  blood: branch at +0x251 in cosign_cosign.seam.vco_prove_holds  [prove_holds]
+  blood: branch at +0x12ae in cosign_cosign.seal.times  [seal_part]
+  blood: branch at +0x203 in cosign_cosign.seam.vco_prove_holds  [prove_holds]
+  blood: branch at +0x251 in cosign_cosign.seam.vco_seal_part  [seal_part]
   blood: branch at +0x2a in cosign_cosign.shares.p384.encode  [prove_holds]
-  blood: branch at +0x6e3 in cosign_cosign.seam.vco_prove_holds  [prove_holds]
+  blood: branch at +0x59e in cosign_cosign.seam.vco_prove_holds  [prove_holds]
