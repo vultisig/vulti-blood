@@ -1,4 +1,3 @@
-# tools/run.py, Linux x86-64 cloud machine, 2026-12-25: two seeds, all cases
 random_secrets: cases 20000 comparisons 75966 refused by both 2017 mismatches 0 ok
     draw_thrown_away=6656 random_e140=2017 random_ok=17983
 public_keys: cases 40000 comparisons 40000 refused by both 4952 mismatches 0 ok

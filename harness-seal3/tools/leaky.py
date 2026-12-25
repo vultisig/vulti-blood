@@ -16,6 +16,13 @@ COPIES = [
     ("intact", "nothing (control)", []),
     ("index", "mul reads its table at the scalar's digit", [(POINT, "for j in 0..16 {\n" + PICK + "\n            }", "pick = table[digit]")]),
     ("skip", "mul leaves out the addition when the digit is zero", [(POINT, "acc = add(acc, pick)\n            wipe_point", "if digit != 0 { acc = add(acc, pick) }\n            wipe_point")]),
+    ("base_index", "k G reads its table row at the digit", [(POINT, """    let pick: [u64; 12] = BASE[i][0]
+    for j in 1..8 {
+        let m = mask_of(std.crypto.ct_is_zero_u64((j + 1) ^ size))
+        for l in 0..12 { pick[l] = pick[l] ^ (m & (pick[l] ^ BASE[i][j][l])) }
+    }""", "    let pick: [u64; 12] = BASE[i][(size + 7) & 7]")]),
+    ("base_skip", "k G leaves out the addition when the digit is zero",
+     [(POINT, "let r = psel(mask_of(std.crypto.ct_is_zero_u64(size)), p, add_affine(p, x, y))", "let r = if size == 0 { p } else { add_affine(p, x, y) }")]),
     ("kem_select", "decapsulation branches on whether the ciphertext was good",
      [(KEM, "    std.crypto.ct_copy_if(bad, mut g[0..32], kbar)", "    if bad == 1 {\n        let _ = std.slice.copy_bytes(mut g[0..32], kbar)\n    }")]),
     ("kem_compare", "the comparison of the ciphertexts stops at the first difference",

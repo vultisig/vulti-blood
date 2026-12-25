@@ -4,7 +4,7 @@ EXPERIMENT. Nothing here ships, and no cryptographer has reviewed it.
 
 ## State (2026-12-25, Linux x86-64 cloud machine)
 
-**SLOW** (`reports/decisions.md`, 13): every operation is over 1.00, `public` most (2.84 to 2.89). Not done until every operation is at or below the Rust's time.
+**At or below Rust's time in every operation** (0.55 to 0.59, both back ends), since the resync to the faster blood/p384 ("Resync to the faster P-384" below). Was SLOW (`reports/decisions.md`, 13).
 
 `blood/seal3` gives the same answer as vulti-core's `seal3.rs` at `3f6bfc16` in every case tried, on two seeds, and reproduces both pins of the core that concern it.
 
@@ -15,8 +15,8 @@ EXPERIMENT. Nothing here ships, and no cryptographer has reviewed it.
 | Blood's own tests | 9 of 9, dev and `--release` |
 | Broken copies | 20 built, **20 caught**; the unbroken control passes |
 | Branches on secrets, x86-64 | only accept-or-refuse decisions; no address made from a secret; no division |
-| Secrets left on the stack | **none found** after `public`, `seal` and `open`; two copies of the scalar after `HybridSecret.random` |
-| Speed (shared cloud machine) | seal and open 1.23 to 1.30 times Rust's time, `public` 2.84 to 2.89 times |
+| Secrets left on the stack | **none found** after `public`, `seal` and `open`; one copy of the scalar after `HybridSecret.random` |
+| Speed (shared cloud machine) | every operation 0.55 to 0.59 of Rust's time, built-in and clang back ends (before the resync: seal and open 1.23 to 1.30, `public` 2.84 to 2.89) |
 
 Open:
 
@@ -28,6 +28,55 @@ For the owner:
 1. **`std.mem.volatile_zero` can be optimised away.** Written as Rust's `off_the_stack` is, the function that overwrites 96 KiB of stack vanished from the release build: call, room and zeroes. Nobody reads the room, so the optimiser dropped it, `@inline(never)` or not. HANDOFF.md says that `volatile_zero` is already volatile; for a local nobody reads afterwards it is not. Every port's wipes should be checked in the machine code for this, not only for wiping the wrong copy (decision 11). The way round it is under "Off the stack".
 2. In the Rust, `HybridSecret::random` is not run under `off_the_stack`, as `public`, `seal` and `open` are, and the scalar passes through it by value. What it leaves was not seen here: the harness calls `public` straight after it, which overwrites the stack. Unchanged.
 3. In the Rust, `HybridPublic`'s fields are public, so a key whose ML-KEM half never passed the modulus check could be put together by hand and sealed to. No code of the core does. In Blood the fields are private.
+
+## Resync to the faster P-384 (2026-12-25)
+
+**What changed.** The P-384 copies (`shares_p384_*.blood`) follow
+blood/shares at 5beed0c, that is blood/p384 at 06de23b (p384.md, "Speed
+against Rust"). In `seal3.blood`, three edits, the same bytes out:
+
+- `HybridSecret.public` and `seal` make s G and r G with
+  `shares.p384.times_base` (the table of multiples of G, read whole) in
+  place of `c384.times(c384.generator(), …)`;
+- `scalar` and `draw` are `@inline(always)`. After the resync both were
+  out of line and the scalar they give back stayed in the caller's return
+  slot: one whole copy of the recipient's scalar after `open` (in the
+  seam's frame, above what `overwrite` reaches) and one more after
+  `random`. Inlined, `open` leaves none again and `random` one copy fewer
+  than before. No wipe was moved or added (decision 11).
+
+The other copies (ML-KEM, xchacha) were left as they were: blood/mlkem and
+blood/xchacha changed on main for their own owners' speed work, so
+`sync-copies.sh --check` fails on those alone, and the library was built
+with the check skipped (`VS3_PKG`).
+
+**Reruns** (built-in back end unless said):
+
+- Blood tests 9 of 9, dev and `--release`.
+- Differential: seed `0x5653335345414c33` 346,000 cases, 793,463
+  comparisons; seed `0x2` 346,000 cases, 793,559 comparisons; **0
+  mismatches**, the very counts of before. Fixtures 3 of 3 (pins
+  "seal3", `hybrid_public`, `sealed3`).
+- Broken copies: 20 of 20 caught, the control passes (with its stack
+  check: nothing left by `public`, `seal`, `open`).
+- Leaky copies, two new for the table: `base_index` (the row read at the
+  digit) 16 places, 1 of them an address in `add_base`; `base_skip` (no
+  addition for a zero digit) 16; the control 15, 0 addresses; the old four
+  still caught.
+- Taint: 19 places, 0 addresses, as before.
+- Residue: `random` 1 whole copy (was 2); `public`, `seal`, `open` none.
+- `harness-ct/tools/branch_budget.py seal3`: passes, both back ends.
+  `mul` is inlined into `shared` here; its branches there were read: 3
+  loop counters, 2 accept-or-refuse answers.
+- Speed (load 2.6; Rust with `lto = true`, opt-level 3, as vultisig/vulti's
+  workspace release profile), Blood time / Rust time, fastest and median:
+
+| operation | built-in back end | clang back end | before |
+|---|---|---|---|
+| HybridSecret::public | 0.59, 0.58 | 0.58, 0.59 | 2.88 |
+| HybridPublic::from_bytes, to_bytes | 0.59, 0.59 | 0.59, 0.59 | 1.29 |
+| seal, 32 B / 1 KiB / 64 KiB | 0.56 / 0.56 / 0.56 | 0.56 / 0.56 / 0.55 | 1.23–1.29 |
+| open, 32 B / 1 KiB / 64 KiB | 0.58 / 0.58 / 0.58 | 0.57 / 0.57 / 0.57 | 1.23–1.28 |
 
 ## What was written
 

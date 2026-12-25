@@ -46,6 +46,13 @@ BUDGET = {
 # linker leaves out. Put them back when group_p384 calls times_base.
 UNUSED_IN_SHARES = {"add_base", "mul_base", "times_base", "Scalar.eq"}
 BUDGET["shares"] = {"p384." + f: v for f, v in BUDGET["p384"].items() if f not in UNUSED_IN_SHARES}
+# seal3 holds blood/shares' copy, k G by the table included. Not functions of
+# their own there: invert_n, point_eq, Scalar.sub, Scalar.eq (not used), and
+# mul and times, inlined into seal3's `shared` (the ECDH), whose 5 branches
+# were read: mul's 3 loop counters and 2 accept-or-refuse answers.
+BUDGET["seal3"] = {"shares.p384." + f: v for f, v in BUDGET["p384"].items()
+                   if f not in {"invert_n", "point_eq", "Scalar.sub", "Scalar.eq", "mul", "times"}}
+BUDGET["seal3"]["shared"] = (5, "mul's 3 loop counters; 2 accept-or-refuse answers")
 
 port, libs = sys.argv[1], sys.argv[2:]
 bad = 0
