@@ -1,0 +1,192 @@
+diff --git a/blood/idscan/idscan.blood b/blood/idscan/idscan.blood
+index 9df13e7..c194e99 100644
+--- a/blood/idscan/idscan.blood
++++ b/blood/idscan/idscan.blood
+@@ -161,6 +161,7 @@ fn printed_numbers(lines: [str]) -> Printed {
+ 
+ /// A word without the punctuation around it, when it is 5 to 9 letters and
+ /// digits; else nothing.
++@overflow(wrap)
+ fn number_word(w: [u8]) -> [u8] {
+     let from: u64 = 0
+     let to = w.len()
+@@ -177,9 +178,10 @@ fn number_word(w: [u8]) -> [u8] {
+ fn is_mark(b: u8) -> bool { b > 32 && b < 127 && !std.text.is_ascii_alnum(b) }
+ 
+ /// A number with each letter a reader takes for a digit as that digit.
++@overflow(wrap)
+ fn evened(number: [u8]) -> [u8; 9] {
+     let out = NO_NUMBER
+-    for i in 0..9 { out[i] = digit_of(number[i]) }
++    for i in 0..9u64 { out[i] = digit_of(number[i]) }
+     out
+ }
+ 
+@@ -662,24 +664,32 @@ fn find_label(line: str, label: str) -> Option<u64> {
+         if b != 32 { count = count + 1 }
+     }
+     if count < 6 { return .None }
+-    // From each letter that is the label's first and starts a word.
+-    let before: u32 = 32
+-    let at: u64 = 0
+-    while at < line.len() {
+-        let d = std.text.decode_char(line, at)
+-        let c: u32 = d.c
+-        if !text.is_space(c) {
+-            if c == want[0].to_u32() && !std.text.is_alphabetic(std.text.Char(before)) {
+-                let end = misread_label(line, at, want)
+-                if end.is_some() { return end }
+-            }
+-            before = c
++    // From each letter that is the label's first and starts a word. A label is
++    // ASCII, so its first letter is one byte, and never a part of a character.
++    let bytes: [u8] = line
++    let at = std.bytes.find_byte(bytes, 0, bytes.len(), want[0])
++    while at < bytes.len() {
++        if starts_word(line, at) {
++            let end = misread_label(line, at, want)
++            if end.is_some() { return end }
+         }
+-        at = at + d.len
++        at = std.bytes.find_byte(bytes, at + 1, bytes.len(), want[0])
+     }
+     .None
+ }
+ 
++/// Whether the last character before `at` that is not whitespace is no letter,
++/// or there is none.
++fn starts_word(line: str, at: u64) -> bool {
++    let i = at
++    while i > 0 {
++        i = std.text.char_start_before(line, i)
++        let c: u32 = std.text.decode_char(line, i).c
++        if !text.is_space(c) { return !std.text.is_alphabetic(std.text.Char(c)) }
++    }
++    true
++}
++
+ /// Where the label ends that starts at `from`, its letters there but for one.
+ fn misread_label(line: str, from: u64, want: [u8]) -> Option<u64> {
+     let at = from
+@@ -1055,19 +1065,23 @@ const START: Sum = Sum { n: 0, at: 0 }
+ /// The check digit ICAO 9303 gives a field.
+ fn check_digit(field: [u8]) -> u8 { START.add(field).digit() }
+ 
+-/// A letter a reader confuses with a digit, as that digit.
+-fn digit_of(c: u8) -> u8 {
+-    match c {
+-        79 | 68 | 81 => 48, // O D Q: 0
+-        73 | 76 => 49, // I L: 1
+-        90 => 50, // Z: 2
+-        83 => 53, // S: 5
+-        71 => 54, // G: 6
+-        66 => 56, // B: 8
+-        _ => c,
+-    }
++/// A letter a reader confuses with a digit, as that digit; any other byte as it
++/// is.
++fn digits_of_letters() -> [u8; 256] {
++    let all: [u8; 256] = [0; 256]
++    for b in 0..256u64 { all[b] = b.to_u8() }
++    let letters: [u8] = "ODQILZSGB"
++    let digits: [u8] = "000112568"
++    for i in 0..letters.len() { all[letters[i].to_u64()] = digits[i] }
++    all
+ }
+ 
++/// Worked out when this is compiled.
++const DIGIT_OF: [u8; 256] = digits_of_letters()
++
++@inline
++fn digit_of(c: u8) -> u8 { DIGIT_OF[c.to_u64()] }
++
+ /// Mends letters where a zone has only digits (dates and check digits), in
+ /// the places `from` to `to`.
+ fn mend(mut line: Vec<u8>, from: u64, to: u64) {
+diff --git a/blood/idscan/text.blood b/blood/idscan/text.blood
+index 23d936f..d2dcda1 100644
+--- a/blood/idscan/text.blood
++++ b/blood/idscan/text.blood
+@@ -55,21 +55,35 @@ pub fn is_space(c: u32) -> bool {
+     std.text.is_whitespace(std.text.Char(c))
+ }
+ 
++/// An ASCII character that is no space (nor a control character).
++@inline(always)
++fn visible(b: u8) -> bool { b > ' ' && b < 127 }
++
+ /// `split_whitespace`, a word at a time: the next from `at`, which moves past it.
++@overflow(wrap)
+ pub fn next_word(s: view str, mut at: u64) -> Option<view str> {
+     let b: [u8] = s
+-    while at < b.len() {
+-        let n = space_at(s, b, at)
++    let i = at
++    while i < b.len() && !visible(b[i]) {
++        let n = space_at(s, b, i)
+         if n == 0 { break }
+-        at = at + n
++        i = i + n
+     }
+-    if at >= b.len() { return .None }
+-    let from = at
+-    while at < b.len() && space_at(s, b, at) == 0 { at = at + 1 }
+-    .Some(s[from..at])
++    let from = i
++    while i < b.len() && (visible(b[i]) || space_at(s, b, i) == 0) { i = i + 1 }
++    at = i
++    if from >= b.len() { return .None }
++    .Some(s[from..i])
+ }
+ 
+ pub fn trim(s: view str) -> view str {
++    let b: [u8] = s
++    // Most texts have no space at either end.
++    if b.len() == 0 || (visible(b[0]) && visible(b[b.len() - 1])) { return s }
++    trim_spaces(s)
++}
++
++fn trim_spaces(s: view str) -> view str {
+     let b: [u8] = s
+     let from: u64 = 0
+     while from < b.len() {
+diff --git a/harness-idscan/broken.txt b/harness-idscan/broken.txt
+new file mode 100644
+index 0000000..af0aa16
+--- /dev/null
++++ b/harness-idscan/broken.txt
+@@ -0,0 +1,34 @@
++letter-before-not-looked-at
++idscan.blood
++        if starts_word(line, at) {
++        if true {
++
++only-the-first-of-them
++idscan.blood
++        at = std.bytes.find_byte(bytes, at + 1, bytes.len(), want[0])
++        at = bytes.len()
++
++spaces-count-as-the-letter-before
++idscan.blood
++        if !text.is_space(c) { return !std.text.is_alphabetic(std.text.Char(c)) }
++        return !std.text.is_alphabetic(std.text.Char(c))
++
++g-is-not-a-six
++idscan.blood
++"ODQILZSGB"
++"ODQILZSSB"
++
++words-end-at-ascii-spaces-alone
++text.blood
++(visible(b[i]) || space_at(s, b, i) == 0)
++(visible(b[i]) || b[i] > 127 || space_at(s, b, i) == 0)
++
++delete-is-a-space
++text.blood
++    if b.len() == 0 || (visible(b[0]) && visible(b[b.len() - 1])) { return s }
++    if b.len() == 0 || visible(b[0]) { return s }
++
++two-letters-misread
++idscan.blood
++if count < 6 { return .None }
++if count < 5 { return .None }

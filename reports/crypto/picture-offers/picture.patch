@@ -1,0 +1,929 @@
+diff --git a/blood/picture/conv.blood b/blood/picture/conv.blood
+index 2bef65b..6284997 100644
+--- a/blood/picture/conv.blood
++++ b/blood/picture/conv.blood
+@@ -32,12 +32,14 @@ fn coded_bits() -> [u64; 128] {
+     bits
+ }
+ 
++/// Worked out when this is compiled.
++const CODED: [u64; 128] = coded_bits()
++
+ /// The most likely message for soft values (positive: a coded 1), with
+ /// the tail dropped. The message is a key: the table it can be read from is
+ /// wiped, and the caller wipes the result.
+ pub fn decode(soft: [f32]) -> Vec<u8> {
+     let steps = soft.len() / 3
+-    let coded = coded_bits()
+     let metric: [f32; 64] = [std.f32.NEG_INFINITY; 64]
+     metric[0] = 0.0
+     let back: Vec<u8> = std.Vec.filled(steps * STATES, 0)
+@@ -52,10 +54,13 @@ pub fn decode(soft: [f32]) -> Vec<u8> {
+         let s0: [f32; 2] = [-soft[3 * t], soft[3 * t]]
+         let s1: [f32; 2] = [-soft[3 * t + 1], soft[3 * t + 1]]
+         let s2: [f32; 2] = [-soft[3 * t + 2], soft[3 * t + 2]]
+-        for to in 0..STATES {
++        // From state 0 no more than these are reached so soon; the others stay
++        // as they are, at -infinity.
++        let reached = if t < TAIL { 2u64 << t } else { STATES }
++        for to in 0..reached {
+             let s = to >> 1
+-            let p = coded[to]
+-            let q = coded[to + STATES]
++            let p = CODED[to]
++            let q = CODED[to + STATES]
+             let a = metric[s] + s0[p & 1] + s1[(p >> 1) & 1] + s2[(p >> 2) & 1]
+             let b = metric[s + 32] + s0[q & 1] + s1[(q >> 1) & 1] + s2[(q >> 2) & 1]
+             let m = std.f32.NEG_INFINITY
+diff --git a/blood/picture/fft.blood b/blood/picture/fft.blood
+index 4091227..76a7493 100644
+--- a/blood/picture/fft.blood
++++ b/blood/picture/fft.blood
+@@ -29,7 +29,8 @@ pub fn C.mul(c: C, o: C) -> C {
+     C.new(c.re * o.re - c.im * o.im, c.re * o.im + c.im * o.re)
+ }
+ 
+-/// Twiddle factors for transforms of length `n`.
++/// Twiddle factors for transforms of length `n`: for blocks of 2, then of 4,
++/// up to `n`, each set in a row (the Rust steps through the last one).
+ pub struct Plan {
+     priv n: u64
+     priv tw: Vec<C>
+@@ -43,14 +44,20 @@ fn is_power_of_two(n: u64) -> bool { n > 0 && n & (n - 1) == 0 }
+ /// leaves every array as it is.
+ pub fn Plan.new(n: u64) -> Plan needs { picture.Libm } {
+     if !is_power_of_two(n) || n > picture.image.MAX_PIXELS { return Plan { n: 0, tw: Vec.new(), tw_inv: Vec.new() } }
+-    let tw: Vec<C> = Vec.with_capacity(n / 2)
+-    let tw_inv: Vec<C> = Vec.with_capacity(n / 2)
++    let all: Vec<C> = Vec.with_capacity(n / 2)
+     for k in 0..n / 2 {
+         let a = -2.0 * std.f64.PI * k.to_f64() / n.to_f64()
+-        let t = C.new(picture.Libm.cos(a).to_f32(), picture.Libm.sin(a).to_f32())
+-        tw.push(t)
+-        tw_inv.push(t.conj())
++        all.push(C.new(picture.Libm.cos(a).to_f32(), picture.Libm.sin(a).to_f32()))
+     }
++    let tw: Vec<C> = Vec.with_capacity(n)
++    let half: u64 = 1
++    while half < n {
++        let step = n / 2 / half
++        for i in 0..half { tw.push(all[i * step]) }
++        half = half << 1
++    }
++    let tw_inv: Vec<C> = Vec.with_capacity(tw.len())
++    for i in 0..tw.len() { tw_inv.push(tw[i].conj()) }
+     Plan { n, tw: move tw, tw_inv: move tw_inv }
+ }
+ 
+@@ -72,9 +79,8 @@ pub fn Plan.run(p: Plan, mut a: [C], inverse: bool) {
+     let len: u64 = 2
+     while len <= n {
+         let half = len / 2
+-        let step = n / len
+         for b in 0..n / len {
+-            butterflies(mut a[b * len..(b + 1) * len], half, tw, step)
++            butterflies(mut a[b * len..(b + 1) * len], tw[half - 1..len - 1])
+         }
+         len = len << 1
+     }
+@@ -87,12 +93,17 @@ pub fn Plan.run(p: Plan, mut a: [C], inverse: bool) {
+     }
+ }
+ 
+-/// One block: its lower half against its upper, turned.
++/// One block: its lower half against its upper, turned. `tw` is half as
++/// long as the block. Asked here, so that nothing is asked in the loop and
++/// several go at once.
+ @inline
+-fn butterflies(mut block: [C], half: u64, tw: [C], step: u64) {
++@overflow(wrap)
++fn butterflies(mut block: [C], tw: [C]) {
++    let half = tw.len()
++    if block.len() != 2 * half { return }
+     for i in 0..half {
+         let u = block[i]
+-        let v = block[i + half].mul(tw[i * step])
++        let v = block[i + half].mul(tw[i])
+         block[i] = u.add(v)
+         block[i + half] = u.sub(v)
+     }
+diff --git a/blood/picture/image.blood b/blood/picture/image.blood
+index 0be1042..425a855 100644
+--- a/blood/picture/image.blood
++++ b/blood/picture/image.blood
+@@ -86,23 +86,33 @@ pub fn Gray.sample(g: Gray, x: f32, y: f32) -> Option<f32> {
+     .Some(a * (1.0 - fy) + b * fy)
+ }
+ 
++/// Where a coordinate lies on a side `n` long, the edges extended: the pixels
++/// before and after it, and how far on.
++struct Place { a: u64, b: u64, f: f32 }
++
++@inline
++fn place(at: f32, n: u64) -> Place requires n > 0 {
++    // One pixel wide or high: 0, not below it. A side past 2^24 may be
++    // rounded up as an f32, so the pixel is held to the last one too.
++    let c = std.f32.clamp(at, 0.0, std.f32.max((n - 1).to_f32() - 1e-3, 0.0))
++    let a = std.num.min(c.to_u64(), n - 1)
++    Place { a, b: std.num.min(a + 1, n - 1), f: c - a.to_f32() }
++}
++
++/// Between two pixels of the row `r0` and two of `r1`, under it.
++@inline(always)
++fn between(r0: [f32], r1: [f32], x: Place, fy: f32) -> f32 {
++    let a = r0[x.a] * (1.0 - x.f) + r0[x.b] * x.f
++    let b = r1[x.a] * (1.0 - x.f) + r1[x.b] * x.f
++    a * (1.0 - fy) + b * fy
++}
++
+ /// Bilinear sample with the edges extended; 0 of an empty picture.
+ @inline(always)
+ pub fn Gray.sample_clamped(g: Gray, x: f32, y: f32) -> f32 {
+     if g.px.len() == 0 { return 0.0 }
+-    // One pixel wide or high: 0, not below it. A side past 2^24 may be
+-    // rounded up as an f32, so the pixel is held to the last one too.
+-    let cx = std.f32.clamp(x, 0.0, std.f32.max((g.w - 1).to_f32() - 1e-3, 0.0))
+-    let cy = std.f32.clamp(y, 0.0, std.f32.max((g.h - 1).to_f32() - 1e-3, 0.0))
+-    let x0 = std.num.min(cx.to_u64(), g.w - 1)
+-    let y0 = std.num.min(cy.to_u64(), g.h - 1)
+-    let x1 = std.num.min(x0 + 1, g.w - 1)
+-    let y1 = std.num.min(y0 + 1, g.h - 1)
+-    let fx = cx - x0.to_f32()
+-    let fy = cy - y0.to_f32()
+-    let a = g.get(x0, y0) * (1.0 - fx) + g.get(x1, y0) * fx
+-    let b = g.get(x0, y1) * (1.0 - fx) + g.get(x1, y1) * fx
+-    a * (1.0 - fy) + b * fy
++    let v = place(y, g.h)
++    between(g.px[v.a * g.w..(v.a + 1) * g.w], g.px[v.b * g.w..(v.b + 1) * g.w], place(x, g.w), v.f)
+ }
+ 
+ /// `a[i] += kv * b[i]` over the shorter of the two.
+@@ -112,29 +122,67 @@ fn add_scaled(mut a: [f32], kv: f32, b: [f32]) {
+     for i in 0..n { a[i] = a[i] + kv * b[i] }
+ }
+ 
+-/// One row blurred into `out`: tap by tap over the whole row, each pixel
+-/// summing its taps in the same order as one pixel at a time (so the same
+-/// result), with the edge clamped only where a tap falls off the row.
++/// Four of those, one after the other at each pixel: the same sums in the same
++/// order, and `a` is read and written once.
++@inline
++@overflow(wrap)
++fn add_four(mut a: [f32], k: [f32], b0: [f32], b1: [f32], b2: [f32], b3: [f32]) {
++    let n = a.len()
++    if k.len() != 4 || b0.len() != n || b1.len() != n || b2.len() != n || b3.len() != n { return }
++    let k0 = k[0]
++    let k1 = k[1]
++    let k2 = k[2]
++    let k3 = k[3]
++    for i in 0..n { a[i] = a[i] + k0 * b0[i] + k1 * b1[i] + k2 * b2[i] + k3 * b3[i] }
++}
++
++/// One row blurred into `out`: four taps at a time over the whole row, each
++/// pixel summing its taps in the same order as one pixel at a time (so the
++/// same result), with the edge clamped only where a tap falls off the row.
+ fn blur_row(mut out: [f32], row: [f32], taps: [f32], r: i64) {
+     let w = row.len().to_i64()
+-    for j in 0..taps.len() {
+-        let kv = taps[j]
++    let j: u64 = 0
++    while j < taps.len() {
++        let some = if j + 4 <= taps.len() { 4u64 } else { 1 }
+         let d = j.to_i64() - r
+-        // x + d inside the row for x in lo..hi
++        // x + d, and the taps after it, inside the row for x in lo..hi
+         let lo = std.num.clamp(-d, 0, w)
+-        let hi = std.num.clamp(w - d, lo, w)
+-        for x in 0..lo {
+-            out[x.to_u64()] = out[x.to_u64()] + kv * row[std.num.clamp(x + d, 0, w - 1).to_u64()]
+-        }
+-        for x in hi..w {
+-            out[x.to_u64()] = out[x.to_u64()] + kv * row[std.num.clamp(x + d, 0, w - 1).to_u64()]
+-        }
++        let hi = std.num.clamp(w - d - (some.to_i64() - 1), lo, w)
++        off_the_row(mut out, row, taps[j..j + some], d, 0, lo)
++        off_the_row(mut out, row, taps[j..j + some], d, hi, w)
+         if lo < hi {
+-            add_scaled(mut out[lo.to_u64()..hi.to_u64()], kv, row[(lo + d).to_u64()..(hi + d).to_u64()])
++            let at = (lo + d).to_u64()
++            let n = (hi - lo).to_u64()
++            let from = lo.to_u64()
++            let to = hi.to_u64()
++            if some == 4 {
++                add_four(mut out[from..to], taps[j..j + 4], row[at..at + n], row[at + 1..at + 1 + n], row[at + 2..at + 2 + n], row[at + 3..at + 3 + n])
++            } else {
++                add_scaled(mut out[from..to], taps[j], row[at..at + n])
++            }
+         }
++        j = j + some
+     }
+ }
+ 
++/// `taps`, the first at `d` from the pixel, for the pixels `from..to`, the edge
++/// clamped.
++fn off_the_row(mut out: [f32], row: [f32], taps: [f32], d: i64, from: i64, to: i64) {
++    let last = row.len().to_i64() - 1
++    for x in from..to {
++        let v = out[x.to_u64()]
++        for t in 0..taps.len() { v = v + taps[t] * row[std.num.clamp(x + d + t.to_i64(), 0, last).to_u64()] }
++        out[x.to_u64()] = v
++    }
++}
++
++/// Row `y` of `h`, the edges extended.
++@inline
++fn line_of(px: [f32], w: u64, h: i64, y: i64) -> [f32] from { px } {
++    let at = std.num.clamp(y, 0, h - 1).to_u64() * w
++    px[at..at + w]
++}
++
+ /// Separable Gaussian blur, edges extended. Past `MAX_SIGMA`, infinity
+ /// too, it is the blur at `MAX_SIGMA`.
+ pub fn Gray.blur(g: Gray, sigma: f32) -> Gray needs { picture.Work } {
+@@ -164,9 +212,15 @@ pub fn Gray.blur(g: Gray, sigma: f32) -> Gray needs { picture.Work } {
+     picture.par.runs(mut out, gw, per) { (i: u64, mut run: [f32]) -> () =>
+         for n in 0..run.len() / gw {
+             let y = (i * per + n).to_i64()
+-            for j in 0..taps.len() {
+-                let yy = std.num.clamp(y + j.to_i64() - r, 0, h - 1).to_u64()
+-                add_scaled(mut run[n * gw..(n + 1) * gw], taps[j], mid[yy * gw..(yy + 1) * gw])
++            let j: u64 = 0
++            while j + 4 <= taps.len() {
++                let at = y + j.to_i64() - r
++                add_four(mut run[n * gw..(n + 1) * gw], taps[j..j + 4], line_of(mid, gw, h, at), line_of(mid, gw, h, at + 1), line_of(mid, gw, h, at + 2), line_of(mid, gw, h, at + 3))
++                j = j + 4
++            }
++            while j < taps.len() {
++                add_scaled(mut run[n * gw..(n + 1) * gw], taps[j], line_of(mid, gw, h, y + j.to_i64() - r))
++                j = j + 1
+             }
+         }
+     }
+@@ -182,13 +236,15 @@ pub fn Gray.resize(g: Gray, nw: u64, nh: u64) -> Gray needs { picture.Work } {
+     let fy = g.h.to_f32() / nh.to_f32()
+     let f = std.f32.max(fx, fy)
+     let src = if f > 1.0 { g.blur(0.5 * f) } else { g.clone() }
++    // Where each column lies: the same on every row.
++    let columns: Vec<Place> = Vec.with_capacity(nw)
++    for x in 0..nw { columns.push(place((x.to_f32() + 0.5) * fx - 0.5, src.w)) }
+     for y in 0..nh {
+-        let sy = (y.to_f32() + 0.5) * fy - 0.5
++        let v = place((y.to_f32() + 0.5) * fy - 0.5, src.h)
++        let r0 = src.px[v.a * src.w..(v.a + 1) * src.w]
++        let r1 = src.px[v.b * src.w..(v.b + 1) * src.w]
+         let row = out.px.slice_mut(y * nw, (y + 1) * nw)
+-        for x in 0..nw {
+-            let sx = (x.to_f32() + 0.5) * fx - 0.5
+-            row[x] = src.sample_clamped(sx, sy)
+-        }
++        for x in 0..nw { row[x] = between(r0, r1, columns[x], v.f) }
+     }
+     out
+ }
+diff --git a/blood/picture/seam.blood b/blood/picture/seam.blood
+index 0b1251a..f8476e3 100644
+--- a/blood/picture/seam.blood
++++ b/blood/picture/seam.blood
+@@ -45,10 +45,13 @@ fn sides(b: [u8], item: u64) -> Option<(u64, u64)> {
+     if size_ok(w, h) && b.len() == 8 + item * w * h { .Some((w, h)) } else { .None }
+ }
+ 
++/// Unsigned sums that wrap, here and below: the bounds are still asked, once
++/// for all of them, and several values go at once.
++@overflow(wrap)
+ fn floats(b: [u8]) -> Vec<f32> {
+     let n = b.len() / 4
+     let out: Vec<f32> = std.Vec.filled(n, 0.0)
+-    for i in 0..n { out[i] = f32_at(b, i) }
++    for i in 0..n { out[i] = std.f32.from_bits(std.bytes.load_u32_le(b, 4 * i)) }
+     out
+ }
+ 
+@@ -57,15 +60,17 @@ fn image(b: [u8]) -> Option<picture.image.Gray> {
+     .Some(picture.image.Gray { w, h, px: floats(b[8..]) })
+ }
+ 
++@overflow(wrap)
+ fn complex(b: [u8]) -> Vec<picture.fft.C> {
+     let n = b.len() / 8
+     let out: Vec<picture.fft.C> = std.Vec.filled(n, picture.fft.C.new(0.0, 0.0))
+-    for i in 0..n { out[i] = picture.fft.C.new(f32_at(b, 2 * i), f32_at(b, 2 * i + 1)) }
++    for i in 0..n { out[i] = picture.fft.C.new(std.f32.from_bits(std.bytes.load_u32_le(b, 8 * i)), std.f32.from_bits(std.bytes.load_u32_le(b, 8 * i + 4))) }
+     out
+ }
+ 
++@overflow(wrap)
+ fn put_floats(mut out: [u8], xs: [f32]) {
+-    for i in 0..xs.len() { put_f32(mut out, i, xs[i]) }
++    for i in 0..xs.len() { std.bytes.store_u32_le_slice(mut out, 4 * i, xs[i].to_bits()) }
+ }
+ 
+ /// The result of an operation that makes a `w` x `h` image.
+diff --git a/blood/picture_gallery/base/image.blood b/blood/picture_gallery/base/image.blood
+index 0be1042..425a855 100644
+--- a/blood/picture_gallery/base/image.blood
++++ b/blood/picture_gallery/base/image.blood
+@@ -86,23 +86,33 @@ pub fn Gray.sample(g: Gray, x: f32, y: f32) -> Option<f32> {
+     .Some(a * (1.0 - fy) + b * fy)
+ }
+ 
++/// Where a coordinate lies on a side `n` long, the edges extended: the pixels
++/// before and after it, and how far on.
++struct Place { a: u64, b: u64, f: f32 }
++
++@inline
++fn place(at: f32, n: u64) -> Place requires n > 0 {
++    // One pixel wide or high: 0, not below it. A side past 2^24 may be
++    // rounded up as an f32, so the pixel is held to the last one too.
++    let c = std.f32.clamp(at, 0.0, std.f32.max((n - 1).to_f32() - 1e-3, 0.0))
++    let a = std.num.min(c.to_u64(), n - 1)
++    Place { a, b: std.num.min(a + 1, n - 1), f: c - a.to_f32() }
++}
++
++/// Between two pixels of the row `r0` and two of `r1`, under it.
++@inline(always)
++fn between(r0: [f32], r1: [f32], x: Place, fy: f32) -> f32 {
++    let a = r0[x.a] * (1.0 - x.f) + r0[x.b] * x.f
++    let b = r1[x.a] * (1.0 - x.f) + r1[x.b] * x.f
++    a * (1.0 - fy) + b * fy
++}
++
+ /// Bilinear sample with the edges extended; 0 of an empty picture.
+ @inline(always)
+ pub fn Gray.sample_clamped(g: Gray, x: f32, y: f32) -> f32 {
+     if g.px.len() == 0 { return 0.0 }
+-    // One pixel wide or high: 0, not below it. A side past 2^24 may be
+-    // rounded up as an f32, so the pixel is held to the last one too.
+-    let cx = std.f32.clamp(x, 0.0, std.f32.max((g.w - 1).to_f32() - 1e-3, 0.0))
+-    let cy = std.f32.clamp(y, 0.0, std.f32.max((g.h - 1).to_f32() - 1e-3, 0.0))
+-    let x0 = std.num.min(cx.to_u64(), g.w - 1)
+-    let y0 = std.num.min(cy.to_u64(), g.h - 1)
+-    let x1 = std.num.min(x0 + 1, g.w - 1)
+-    let y1 = std.num.min(y0 + 1, g.h - 1)
+-    let fx = cx - x0.to_f32()
+-    let fy = cy - y0.to_f32()
+-    let a = g.get(x0, y0) * (1.0 - fx) + g.get(x1, y0) * fx
+-    let b = g.get(x0, y1) * (1.0 - fx) + g.get(x1, y1) * fx
+-    a * (1.0 - fy) + b * fy
++    let v = place(y, g.h)
++    between(g.px[v.a * g.w..(v.a + 1) * g.w], g.px[v.b * g.w..(v.b + 1) * g.w], place(x, g.w), v.f)
+ }
+ 
+ /// `a[i] += kv * b[i]` over the shorter of the two.
+@@ -112,29 +122,67 @@ fn add_scaled(mut a: [f32], kv: f32, b: [f32]) {
+     for i in 0..n { a[i] = a[i] + kv * b[i] }
+ }
+ 
+-/// One row blurred into `out`: tap by tap over the whole row, each pixel
+-/// summing its taps in the same order as one pixel at a time (so the same
+-/// result), with the edge clamped only where a tap falls off the row.
++/// Four of those, one after the other at each pixel: the same sums in the same
++/// order, and `a` is read and written once.
++@inline
++@overflow(wrap)
++fn add_four(mut a: [f32], k: [f32], b0: [f32], b1: [f32], b2: [f32], b3: [f32]) {
++    let n = a.len()
++    if k.len() != 4 || b0.len() != n || b1.len() != n || b2.len() != n || b3.len() != n { return }
++    let k0 = k[0]
++    let k1 = k[1]
++    let k2 = k[2]
++    let k3 = k[3]
++    for i in 0..n { a[i] = a[i] + k0 * b0[i] + k1 * b1[i] + k2 * b2[i] + k3 * b3[i] }
++}
++
++/// One row blurred into `out`: four taps at a time over the whole row, each
++/// pixel summing its taps in the same order as one pixel at a time (so the
++/// same result), with the edge clamped only where a tap falls off the row.
+ fn blur_row(mut out: [f32], row: [f32], taps: [f32], r: i64) {
+     let w = row.len().to_i64()
+-    for j in 0..taps.len() {
+-        let kv = taps[j]
++    let j: u64 = 0
++    while j < taps.len() {
++        let some = if j + 4 <= taps.len() { 4u64 } else { 1 }
+         let d = j.to_i64() - r
+-        // x + d inside the row for x in lo..hi
++        // x + d, and the taps after it, inside the row for x in lo..hi
+         let lo = std.num.clamp(-d, 0, w)
+-        let hi = std.num.clamp(w - d, lo, w)
+-        for x in 0..lo {
+-            out[x.to_u64()] = out[x.to_u64()] + kv * row[std.num.clamp(x + d, 0, w - 1).to_u64()]
+-        }
+-        for x in hi..w {
+-            out[x.to_u64()] = out[x.to_u64()] + kv * row[std.num.clamp(x + d, 0, w - 1).to_u64()]
+-        }
++        let hi = std.num.clamp(w - d - (some.to_i64() - 1), lo, w)
++        off_the_row(mut out, row, taps[j..j + some], d, 0, lo)
++        off_the_row(mut out, row, taps[j..j + some], d, hi, w)
+         if lo < hi {
+-            add_scaled(mut out[lo.to_u64()..hi.to_u64()], kv, row[(lo + d).to_u64()..(hi + d).to_u64()])
++            let at = (lo + d).to_u64()
++            let n = (hi - lo).to_u64()
++            let from = lo.to_u64()
++            let to = hi.to_u64()
++            if some == 4 {
++                add_four(mut out[from..to], taps[j..j + 4], row[at..at + n], row[at + 1..at + 1 + n], row[at + 2..at + 2 + n], row[at + 3..at + 3 + n])
++            } else {
++                add_scaled(mut out[from..to], taps[j], row[at..at + n])
++            }
+         }
++        j = j + some
+     }
+ }
+ 
++/// `taps`, the first at `d` from the pixel, for the pixels `from..to`, the edge
++/// clamped.
++fn off_the_row(mut out: [f32], row: [f32], taps: [f32], d: i64, from: i64, to: i64) {
++    let last = row.len().to_i64() - 1
++    for x in from..to {
++        let v = out[x.to_u64()]
++        for t in 0..taps.len() { v = v + taps[t] * row[std.num.clamp(x + d + t.to_i64(), 0, last).to_u64()] }
++        out[x.to_u64()] = v
++    }
++}
++
++/// Row `y` of `h`, the edges extended.
++@inline
++fn line_of(px: [f32], w: u64, h: i64, y: i64) -> [f32] from { px } {
++    let at = std.num.clamp(y, 0, h - 1).to_u64() * w
++    px[at..at + w]
++}
++
+ /// Separable Gaussian blur, edges extended. Past `MAX_SIGMA`, infinity
+ /// too, it is the blur at `MAX_SIGMA`.
+ pub fn Gray.blur(g: Gray, sigma: f32) -> Gray needs { picture.Work } {
+@@ -164,9 +212,15 @@ pub fn Gray.blur(g: Gray, sigma: f32) -> Gray needs { picture.Work } {
+     picture.par.runs(mut out, gw, per) { (i: u64, mut run: [f32]) -> () =>
+         for n in 0..run.len() / gw {
+             let y = (i * per + n).to_i64()
+-            for j in 0..taps.len() {
+-                let yy = std.num.clamp(y + j.to_i64() - r, 0, h - 1).to_u64()
+-                add_scaled(mut run[n * gw..(n + 1) * gw], taps[j], mid[yy * gw..(yy + 1) * gw])
++            let j: u64 = 0
++            while j + 4 <= taps.len() {
++                let at = y + j.to_i64() - r
++                add_four(mut run[n * gw..(n + 1) * gw], taps[j..j + 4], line_of(mid, gw, h, at), line_of(mid, gw, h, at + 1), line_of(mid, gw, h, at + 2), line_of(mid, gw, h, at + 3))
++                j = j + 4
++            }
++            while j < taps.len() {
++                add_scaled(mut run[n * gw..(n + 1) * gw], taps[j], line_of(mid, gw, h, y + j.to_i64() - r))
++                j = j + 1
+             }
+         }
+     }
+@@ -182,13 +236,15 @@ pub fn Gray.resize(g: Gray, nw: u64, nh: u64) -> Gray needs { picture.Work } {
+     let fy = g.h.to_f32() / nh.to_f32()
+     let f = std.f32.max(fx, fy)
+     let src = if f > 1.0 { g.blur(0.5 * f) } else { g.clone() }
++    // Where each column lies: the same on every row.
++    let columns: Vec<Place> = Vec.with_capacity(nw)
++    for x in 0..nw { columns.push(place((x.to_f32() + 0.5) * fx - 0.5, src.w)) }
+     for y in 0..nh {
+-        let sy = (y.to_f32() + 0.5) * fy - 0.5
++        let v = place((y.to_f32() + 0.5) * fy - 0.5, src.h)
++        let r0 = src.px[v.a * src.w..(v.a + 1) * src.w]
++        let r1 = src.px[v.b * src.w..(v.b + 1) * src.w]
+         let row = out.px.slice_mut(y * nw, (y + 1) * nw)
+-        for x in 0..nw {
+-            let sx = (x.to_f32() + 0.5) * fx - 0.5
+-            row[x] = src.sample_clamped(sx, sy)
+-        }
++        for x in 0..nw { row[x] = between(r0, r1, columns[x], v.f) }
+     }
+     out
+ }
+diff --git a/blood/picture_key/base/conv.blood b/blood/picture_key/base/conv.blood
+index 2bef65b..6284997 100644
+--- a/blood/picture_key/base/conv.blood
++++ b/blood/picture_key/base/conv.blood
+@@ -32,12 +32,14 @@ fn coded_bits() -> [u64; 128] {
+     bits
+ }
+ 
++/// Worked out when this is compiled.
++const CODED: [u64; 128] = coded_bits()
++
+ /// The most likely message for soft values (positive: a coded 1), with
+ /// the tail dropped. The message is a key: the table it can be read from is
+ /// wiped, and the caller wipes the result.
+ pub fn decode(soft: [f32]) -> Vec<u8> {
+     let steps = soft.len() / 3
+-    let coded = coded_bits()
+     let metric: [f32; 64] = [std.f32.NEG_INFINITY; 64]
+     metric[0] = 0.0
+     let back: Vec<u8> = std.Vec.filled(steps * STATES, 0)
+@@ -52,10 +54,13 @@ pub fn decode(soft: [f32]) -> Vec<u8> {
+         let s0: [f32; 2] = [-soft[3 * t], soft[3 * t]]
+         let s1: [f32; 2] = [-soft[3 * t + 1], soft[3 * t + 1]]
+         let s2: [f32; 2] = [-soft[3 * t + 2], soft[3 * t + 2]]
+-        for to in 0..STATES {
++        // From state 0 no more than these are reached so soon; the others stay
++        // as they are, at -infinity.
++        let reached = if t < TAIL { 2u64 << t } else { STATES }
++        for to in 0..reached {
+             let s = to >> 1
+-            let p = coded[to]
+-            let q = coded[to + STATES]
++            let p = CODED[to]
++            let q = CODED[to + STATES]
+             let a = metric[s] + s0[p & 1] + s1[(p >> 1) & 1] + s2[(p >> 2) & 1]
+             let b = metric[s + 32] + s0[q & 1] + s1[(q >> 1) & 1] + s2[(q >> 2) & 1]
+             let m = std.f32.NEG_INFINITY
+diff --git a/blood/picture_key/base/fft.blood b/blood/picture_key/base/fft.blood
+index 4091227..76a7493 100644
+--- a/blood/picture_key/base/fft.blood
++++ b/blood/picture_key/base/fft.blood
+@@ -29,7 +29,8 @@ pub fn C.mul(c: C, o: C) -> C {
+     C.new(c.re * o.re - c.im * o.im, c.re * o.im + c.im * o.re)
+ }
+ 
+-/// Twiddle factors for transforms of length `n`.
++/// Twiddle factors for transforms of length `n`: for blocks of 2, then of 4,
++/// up to `n`, each set in a row (the Rust steps through the last one).
+ pub struct Plan {
+     priv n: u64
+     priv tw: Vec<C>
+@@ -43,14 +44,20 @@ fn is_power_of_two(n: u64) -> bool { n > 0 && n & (n - 1) == 0 }
+ /// leaves every array as it is.
+ pub fn Plan.new(n: u64) -> Plan needs { picture.Libm } {
+     if !is_power_of_two(n) || n > picture.image.MAX_PIXELS { return Plan { n: 0, tw: Vec.new(), tw_inv: Vec.new() } }
+-    let tw: Vec<C> = Vec.with_capacity(n / 2)
+-    let tw_inv: Vec<C> = Vec.with_capacity(n / 2)
++    let all: Vec<C> = Vec.with_capacity(n / 2)
+     for k in 0..n / 2 {
+         let a = -2.0 * std.f64.PI * k.to_f64() / n.to_f64()
+-        let t = C.new(picture.Libm.cos(a).to_f32(), picture.Libm.sin(a).to_f32())
+-        tw.push(t)
+-        tw_inv.push(t.conj())
++        all.push(C.new(picture.Libm.cos(a).to_f32(), picture.Libm.sin(a).to_f32()))
+     }
++    let tw: Vec<C> = Vec.with_capacity(n)
++    let half: u64 = 1
++    while half < n {
++        let step = n / 2 / half
++        for i in 0..half { tw.push(all[i * step]) }
++        half = half << 1
++    }
++    let tw_inv: Vec<C> = Vec.with_capacity(tw.len())
++    for i in 0..tw.len() { tw_inv.push(tw[i].conj()) }
+     Plan { n, tw: move tw, tw_inv: move tw_inv }
+ }
+ 
+@@ -72,9 +79,8 @@ pub fn Plan.run(p: Plan, mut a: [C], inverse: bool) {
+     let len: u64 = 2
+     while len <= n {
+         let half = len / 2
+-        let step = n / len
+         for b in 0..n / len {
+-            butterflies(mut a[b * len..(b + 1) * len], half, tw, step)
++            butterflies(mut a[b * len..(b + 1) * len], tw[half - 1..len - 1])
+         }
+         len = len << 1
+     }
+@@ -87,12 +93,17 @@ pub fn Plan.run(p: Plan, mut a: [C], inverse: bool) {
+     }
+ }
+ 
+-/// One block: its lower half against its upper, turned.
++/// One block: its lower half against its upper, turned. `tw` is half as
++/// long as the block. Asked here, so that nothing is asked in the loop and
++/// several go at once.
+ @inline
+-fn butterflies(mut block: [C], half: u64, tw: [C], step: u64) {
++@overflow(wrap)
++fn butterflies(mut block: [C], tw: [C]) {
++    let half = tw.len()
++    if block.len() != 2 * half { return }
+     for i in 0..half {
+         let u = block[i]
+-        let v = block[i + half].mul(tw[i * step])
++        let v = block[i + half].mul(tw[i])
+         block[i] = u.add(v)
+         block[i + half] = u.sub(v)
+     }
+diff --git a/blood/picture_key/base/image.blood b/blood/picture_key/base/image.blood
+index 0be1042..425a855 100644
+--- a/blood/picture_key/base/image.blood
++++ b/blood/picture_key/base/image.blood
+@@ -86,23 +86,33 @@ pub fn Gray.sample(g: Gray, x: f32, y: f32) -> Option<f32> {
+     .Some(a * (1.0 - fy) + b * fy)
+ }
+ 
++/// Where a coordinate lies on a side `n` long, the edges extended: the pixels
++/// before and after it, and how far on.
++struct Place { a: u64, b: u64, f: f32 }
++
++@inline
++fn place(at: f32, n: u64) -> Place requires n > 0 {
++    // One pixel wide or high: 0, not below it. A side past 2^24 may be
++    // rounded up as an f32, so the pixel is held to the last one too.
++    let c = std.f32.clamp(at, 0.0, std.f32.max((n - 1).to_f32() - 1e-3, 0.0))
++    let a = std.num.min(c.to_u64(), n - 1)
++    Place { a, b: std.num.min(a + 1, n - 1), f: c - a.to_f32() }
++}
++
++/// Between two pixels of the row `r0` and two of `r1`, under it.
++@inline(always)
++fn between(r0: [f32], r1: [f32], x: Place, fy: f32) -> f32 {
++    let a = r0[x.a] * (1.0 - x.f) + r0[x.b] * x.f
++    let b = r1[x.a] * (1.0 - x.f) + r1[x.b] * x.f
++    a * (1.0 - fy) + b * fy
++}
++
+ /// Bilinear sample with the edges extended; 0 of an empty picture.
+ @inline(always)
+ pub fn Gray.sample_clamped(g: Gray, x: f32, y: f32) -> f32 {
+     if g.px.len() == 0 { return 0.0 }
+-    // One pixel wide or high: 0, not below it. A side past 2^24 may be
+-    // rounded up as an f32, so the pixel is held to the last one too.
+-    let cx = std.f32.clamp(x, 0.0, std.f32.max((g.w - 1).to_f32() - 1e-3, 0.0))
+-    let cy = std.f32.clamp(y, 0.0, std.f32.max((g.h - 1).to_f32() - 1e-3, 0.0))
+-    let x0 = std.num.min(cx.to_u64(), g.w - 1)
+-    let y0 = std.num.min(cy.to_u64(), g.h - 1)
+-    let x1 = std.num.min(x0 + 1, g.w - 1)
+-    let y1 = std.num.min(y0 + 1, g.h - 1)
+-    let fx = cx - x0.to_f32()
+-    let fy = cy - y0.to_f32()
+-    let a = g.get(x0, y0) * (1.0 - fx) + g.get(x1, y0) * fx
+-    let b = g.get(x0, y1) * (1.0 - fx) + g.get(x1, y1) * fx
+-    a * (1.0 - fy) + b * fy
++    let v = place(y, g.h)
++    between(g.px[v.a * g.w..(v.a + 1) * g.w], g.px[v.b * g.w..(v.b + 1) * g.w], place(x, g.w), v.f)
+ }
+ 
+ /// `a[i] += kv * b[i]` over the shorter of the two.
+@@ -112,29 +122,67 @@ fn add_scaled(mut a: [f32], kv: f32, b: [f32]) {
+     for i in 0..n { a[i] = a[i] + kv * b[i] }
+ }
+ 
+-/// One row blurred into `out`: tap by tap over the whole row, each pixel
+-/// summing its taps in the same order as one pixel at a time (so the same
+-/// result), with the edge clamped only where a tap falls off the row.
++/// Four of those, one after the other at each pixel: the same sums in the same
++/// order, and `a` is read and written once.
++@inline
++@overflow(wrap)
++fn add_four(mut a: [f32], k: [f32], b0: [f32], b1: [f32], b2: [f32], b3: [f32]) {
++    let n = a.len()
++    if k.len() != 4 || b0.len() != n || b1.len() != n || b2.len() != n || b3.len() != n { return }
++    let k0 = k[0]
++    let k1 = k[1]
++    let k2 = k[2]
++    let k3 = k[3]
++    for i in 0..n { a[i] = a[i] + k0 * b0[i] + k1 * b1[i] + k2 * b2[i] + k3 * b3[i] }
++}
++
++/// One row blurred into `out`: four taps at a time over the whole row, each
++/// pixel summing its taps in the same order as one pixel at a time (so the
++/// same result), with the edge clamped only where a tap falls off the row.
+ fn blur_row(mut out: [f32], row: [f32], taps: [f32], r: i64) {
+     let w = row.len().to_i64()
+-    for j in 0..taps.len() {
+-        let kv = taps[j]
++    let j: u64 = 0
++    while j < taps.len() {
++        let some = if j + 4 <= taps.len() { 4u64 } else { 1 }
+         let d = j.to_i64() - r
+-        // x + d inside the row for x in lo..hi
++        // x + d, and the taps after it, inside the row for x in lo..hi
+         let lo = std.num.clamp(-d, 0, w)
+-        let hi = std.num.clamp(w - d, lo, w)
+-        for x in 0..lo {
+-            out[x.to_u64()] = out[x.to_u64()] + kv * row[std.num.clamp(x + d, 0, w - 1).to_u64()]
+-        }
+-        for x in hi..w {
+-            out[x.to_u64()] = out[x.to_u64()] + kv * row[std.num.clamp(x + d, 0, w - 1).to_u64()]
+-        }
++        let hi = std.num.clamp(w - d - (some.to_i64() - 1), lo, w)
++        off_the_row(mut out, row, taps[j..j + some], d, 0, lo)
++        off_the_row(mut out, row, taps[j..j + some], d, hi, w)
+         if lo < hi {
+-            add_scaled(mut out[lo.to_u64()..hi.to_u64()], kv, row[(lo + d).to_u64()..(hi + d).to_u64()])
++            let at = (lo + d).to_u64()
++            let n = (hi - lo).to_u64()
++            let from = lo.to_u64()
++            let to = hi.to_u64()
++            if some == 4 {
++                add_four(mut out[from..to], taps[j..j + 4], row[at..at + n], row[at + 1..at + 1 + n], row[at + 2..at + 2 + n], row[at + 3..at + 3 + n])
++            } else {
++                add_scaled(mut out[from..to], taps[j], row[at..at + n])
++            }
+         }
++        j = j + some
+     }
+ }
+ 
++/// `taps`, the first at `d` from the pixel, for the pixels `from..to`, the edge
++/// clamped.
++fn off_the_row(mut out: [f32], row: [f32], taps: [f32], d: i64, from: i64, to: i64) {
++    let last = row.len().to_i64() - 1
++    for x in from..to {
++        let v = out[x.to_u64()]
++        for t in 0..taps.len() { v = v + taps[t] * row[std.num.clamp(x + d + t.to_i64(), 0, last).to_u64()] }
++        out[x.to_u64()] = v
++    }
++}
++
++/// Row `y` of `h`, the edges extended.
++@inline
++fn line_of(px: [f32], w: u64, h: i64, y: i64) -> [f32] from { px } {
++    let at = std.num.clamp(y, 0, h - 1).to_u64() * w
++    px[at..at + w]
++}
++
+ /// Separable Gaussian blur, edges extended. Past `MAX_SIGMA`, infinity
+ /// too, it is the blur at `MAX_SIGMA`.
+ pub fn Gray.blur(g: Gray, sigma: f32) -> Gray needs { picture.Work } {
+@@ -164,9 +212,15 @@ pub fn Gray.blur(g: Gray, sigma: f32) -> Gray needs { picture.Work } {
+     picture.par.runs(mut out, gw, per) { (i: u64, mut run: [f32]) -> () =>
+         for n in 0..run.len() / gw {
+             let y = (i * per + n).to_i64()
+-            for j in 0..taps.len() {
+-                let yy = std.num.clamp(y + j.to_i64() - r, 0, h - 1).to_u64()
+-                add_scaled(mut run[n * gw..(n + 1) * gw], taps[j], mid[yy * gw..(yy + 1) * gw])
++            let j: u64 = 0
++            while j + 4 <= taps.len() {
++                let at = y + j.to_i64() - r
++                add_four(mut run[n * gw..(n + 1) * gw], taps[j..j + 4], line_of(mid, gw, h, at), line_of(mid, gw, h, at + 1), line_of(mid, gw, h, at + 2), line_of(mid, gw, h, at + 3))
++                j = j + 4
++            }
++            while j < taps.len() {
++                add_scaled(mut run[n * gw..(n + 1) * gw], taps[j], line_of(mid, gw, h, y + j.to_i64() - r))
++                j = j + 1
+             }
+         }
+     }
+@@ -182,13 +236,15 @@ pub fn Gray.resize(g: Gray, nw: u64, nh: u64) -> Gray needs { picture.Work } {
+     let fy = g.h.to_f32() / nh.to_f32()
+     let f = std.f32.max(fx, fy)
+     let src = if f > 1.0 { g.blur(0.5 * f) } else { g.clone() }
++    // Where each column lies: the same on every row.
++    let columns: Vec<Place> = Vec.with_capacity(nw)
++    for x in 0..nw { columns.push(place((x.to_f32() + 0.5) * fx - 0.5, src.w)) }
+     for y in 0..nh {
+-        let sy = (y.to_f32() + 0.5) * fy - 0.5
++        let v = place((y.to_f32() + 0.5) * fy - 0.5, src.h)
++        let r0 = src.px[v.a * src.w..(v.a + 1) * src.w]
++        let r1 = src.px[v.b * src.w..(v.b + 1) * src.w]
+         let row = out.px.slice_mut(y * nw, (y + 1) * nw)
+-        for x in 0..nw {
+-            let sx = (x.to_f32() + 0.5) * fx - 0.5
+-            row[x] = src.sample_clamped(sx, sy)
+-        }
++        for x in 0..nw { row[x] = between(r0, r1, columns[x], v.f) }
+     }
+     out
+ }
+diff --git a/blood/picture_key/embed.blood b/blood/picture_key/embed.blood
+index f037164..c87ee8e 100644
+--- a/blood/picture_key/embed.blood
++++ b/blood/picture_key/embed.blood
+@@ -65,23 +65,25 @@ fn shift_luma(c: [f32; 3], d: f32) -> [f32; 3] {
+ @inline
+ fn is_free(v: f32, up: bool) -> bool { if up { v < 1.0 } else { v > 0.0 } }
+ 
+-/// The cell grid's value at pixel `(x, y)`: bilinear between cell centres,
+-/// wrapping at the tile's edge.
+-fn pattern(tile: [f32], n: u64, cell_px: f32, x: u64, y: u64) -> f32 {
++/// Where a column (or a row) of pixels lies in the cell grid: between which
++/// two cells, wrapping at the tile's edge, and how far on.
++struct Between { a: u64, b: u64, f: f32 }
++
++/// The Rust works both out at every pixel; they are the same down a column.
++fn between(x: u64, n: u64, cell_px: f32) -> Between {
+     let u = (x.to_f32() + 0.5) / cell_px - 0.5
+-    let v = (y.to_f32() + 0.5) / cell_px - 0.5
+     let u0 = std.f32.floor(u)
+-    let v0 = std.f32.floor(v)
+-    let fu = u - u0
+-    let fv = v - v0
+-    let ni = n.to_i64()
+-    let i0 = std.i64.rem_floor(u0.to_i64(), ni).to_u64()
+-    let j0 = std.i64.rem_floor(v0.to_i64(), ni).to_u64()
+-    let i1 = (i0 + 1) % n
+-    let j1 = (j0 + 1) % n
+-    let a = tile[j0 * n + i0] * (1.0 - fu) + tile[j0 * n + i1] * fu
+-    let b = tile[j1 * n + i0] * (1.0 - fu) + tile[j1 * n + i1] * fu
+-    a * (1.0 - fv) + b * fv
++    let a = std.i64.rem_floor(u0.to_i64(), n.to_i64()).to_u64()
++    Between { a, b: (a + 1) % n, f: u - u0 }
++}
++
++/// The cell grid's value at a pixel: bilinear between cell centres.
++@inline
++@overflow(wrap)
++fn pattern(tile: [f32], n: u64, x: Between, y: Between) -> f32 {
++    let a = tile[y.a * n + x.a] * (1.0 - x.f) + tile[y.a * n + x.b] * x.f
++    let b = tile[y.b * n + x.a] * (1.0 - x.f) + tile[y.b * n + x.b] * x.f
++    a * (1.0 - y.f) + b * y.f
+ }
+ 
+ /// `rgba` (`w x h`) with `key` hidden in it.
+@@ -121,13 +123,16 @@ pub fn embed_scrambled(
+     let act = sq.blur(1.5 * p.cell_px).map { v => v.sqrt() }
+     let margin = s.floor
+     let out = rgba.to_vec()
++    let columns: Vec<Between> = Vec.with_capacity(w)
++    for xx in 0..w { columns.push(between(xx, p.cells, p.cell_px)) }
+     for yy in 0..h {
++        let line = between(yy, p.cells, p.cell_px)
+         for xx in 0..w {
+             let i = yy * w + xx
+             let lc: f32 = if base is .Some(b) { s.contrast * (y.px[i] - b.px[i]) } else { 0.0 }
+             let a = std.f32.min(s.floor + s.gain * act.px[i], s.ceil)
+             let wash: f32 = if mottle is .Some(m) { s.mottle * m.px[i] } else { 0.0 }
+-            let d = lc + wash + a * pattern(tile, p.cells, p.cell_px, xx, yy)
++            let d = lc + wash + a * pattern(tile, p.cells, columns[xx], line)
+             let rgb: [f32; 3] = [0.0; 3]
+             for c in 0..3 { rgb[c] = margin + (1.0 - 2.0 * margin) * rgba[4 * i + c].to_f32() / 255.0 }
+             let v = shift_luma(rgb, d)
+diff --git a/harness-picture/broken.txt b/harness-picture/broken.txt
+new file mode 100644
+index 0000000..bad2272
+--- /dev/null
++++ b/harness-picture/broken.txt
+@@ -0,0 +1,59 @@
++turned-by-another-lengths
++fft.blood
++for i in 0..half { tw.push(all[i * step]) }
++for i in 0..half { tw.push(all[i]) }
++
++inverse-is-forward
++fft.blood
++tw_inv.push(tw[i].conj())
++tw_inv.push(tw[i])
++
++upper-half-added
++fft.blood
++block[i + half] = u.sub(v)
++block[i + half] = u.add(v)
++
++a-column-too-many-left-out
++fft.blood
++if cols_out[i * per_h + n] {
++if n > 0 && cols_out[i * per_h + n] {
++
++second-comes-first
++conv.blood
++            if b > m {
++            if b >= m {
++
++third-bit-of-the-second
++conv.blood
++let q = CODED[to + STATES]
++let q = CODED[to + STATES] ^ 4
++
++taps-in-another-order
++image.blood
++ + k2 * b2[i] + k3 * b3[i] }
++ + k3 * b3[i] + k2 * b2[i] }
++
++the-last-taps-left-out
++image.blood
++                j = j + 1\n            }
++                j = taps.len()\n            }
++
++edge-not-clamped-to-the-last
++image.blood
++let last = row.len().to_i64() - 1
++let last = row.len().to_i64() - 2
++
++no-pixel-after
++image.blood
++Place { a, b: std.num.min(a + 1, n - 1), f: c - a.to_f32() }
++Place { a, b: a, f: c - a.to_f32() }
++
++columns-by-the-height
++image.blood
++* fx - 0.5, src.w)) }
++* fy - 0.5, src.w)) }
++
++too-few-reached
++conv.blood
++if t < TAIL { 2u64 << t }
++if t < TAIL { 1u64 << t }
+diff --git a/harness-picture_key/broken.txt b/harness-picture_key/broken.txt
+new file mode 100644
+index 0000000..1ff96e9
+--- /dev/null
++++ b/harness-picture_key/broken.txt
+@@ -0,0 +1,19 @@
++no-next-cell
++embed.blood
++Between { a, b: (a + 1) % n, f: u - u0 }
++Between { a, b: a, f: u - u0 }
++
++edge-not-wrapped
++embed.blood
++Between { a, b: (a + 1) % n, f: u - u0 }
++Between { a, b: if a + 1 < n { a + 1 } else { a }, f: u - u0 }
++
++columns-for-lines
++embed.blood
++pattern(tile, p.cells, columns[xx], line)
++pattern(tile, p.cells, line, columns[xx])
++
++not-from-the-middle
++embed.blood
++    let u = (x.to_f32() + 0.5) / cell_px - 0.5
++    let u = x.to_f32() / cell_px - 0.5

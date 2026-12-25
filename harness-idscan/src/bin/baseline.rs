@@ -4,7 +4,7 @@
 
 use std::hint::black_box;
 use vb_idscan::{gen, BloodSeam, CSeam, Idscan};
-use vb_kit::{debug_build, time};
+use vb_kit::debug_build;
 
 const CALLS: usize = 500;
 const WARM: usize = 5;
@@ -37,34 +37,49 @@ fn main() {
     ];
     let blood = BloodSeam::load_or_skip();
     println!(
-        "idscan seam, {} {}, {} build, per call: median and fastest of {RUNS} runs of {CALLS} calls after {WARM} warm-up\n",
+        "idscan seam, {} {}, {} build, per call: median and fastest of {RUNS} runs of {CALLS} calls, the two sides in turns, after {WARM} warm-up; the ratio is the median of theirs\n",
         std::env::consts::OS,
         std::env::consts::ARCH,
         if debug_build() { "DEBUG (not a baseline)" } else { "release" },
     );
     println!("| Operation | Input | Output | Implementation | Median | Fastest | Blood / Rust |");
     println!("|---|---:|---:|---|---:|---:|---:|");
-    for (what, c) in &cases {
+    let only = std::env::args().nth(1).unwrap_or_default();
+    for (what, c) in cases.iter().filter(|(_, c)| c.op.contains(&only)) {
         let want = CSeam.run(c);
         let input: usize = c.args.iter().map(Vec::len).sum();
         let output = want.bytes().expect("an item").len();
-        let run = |u: &dyn Idscan| {
-            let t = time(WARM, RUNS, || {
-                for _ in 0..CALLS {
-                    black_box(u.run(black_box(c)));
-                }
-            });
-            (t.median_ns as f64 / 1e3 / CALLS as f64, t.fastest_ns as f64 / 1e3 / CALLS as f64)
+        // The two sides in turns: the machine's speed moves, and one after
+        // the other would be measured at two of its speeds.
+        let mut t = [vec![], vec![]];
+        let once = |u: &dyn Idscan| {
+            let s = std::time::Instant::now();
+            for _ in 0..CALLS {
+                black_box(u.run(black_box(c)));
+            }
+            s.elapsed().as_nanos() as f64 / 1e3 / CALLS as f64
+        };
+        for i in 0..WARM + RUNS {
+            let r = once(&CSeam);
+            let b = blood.as_ref().map(|b| once(b));
+            if i >= WARM {
+                t[0].push(r);
+                t[1].extend(b);
+            }
+        }
+        let mid = |v: &[f64]| {
+            let mut v = v.to_vec();
+            v.sort_by(f64::total_cmp);
+            (v[v.len() / 2], v[0])
         };
         let row = |name: &str, (m, f): (f64, f64), ratio: String| {
             println!("| `{}`: {what} | {input} B | {output} B | {name} | {m:.2} us | {f:.2} us | {ratio} |", c.op)
         };
-        let rust = run(&CSeam);
-        row("Rust, C seam", rust, String::new());
+        row("Rust, C seam", mid(&t[0]), String::new());
         if let Some(b) = &blood {
             assert!(b.run(c) == want, "a wrong answer is not timed");
-            let t = run(b);
-            row("Blood, C seam", t, format!("{:.2}x", t.0 / rust.0));
+            let ratios: Vec<f64> = t[1].iter().zip(&t[0]).map(|(b, r)| b / r).collect();
+            row("Blood, C seam", mid(&t[1]), format!("{:.2}x", mid(&ratios).0));
         }
     }
 }

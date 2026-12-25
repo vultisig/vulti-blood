@@ -2,6 +2,8 @@
 
 `BLOOD-SPEED.md` (decision 13) for the modules ported on the Mac that
 `linux-all-modules.md` found over 1.00, but for those of the quick session.
+Frozen since (decision 15): rows under about 20 ns that are over 1.00 are at the floor of what
+a call costs, and are recorded, not worked on.
 Nothing here ships and nothing is production ready. 2026-12-25, Linux x86-64
 (a shared cloud machine, Xeon 2.30 GHz, 4 cores), nothing else of mine running
 while timing. **Nothing was run on a Mac.**
@@ -46,6 +48,10 @@ the bench's loops beside them):
 | totp | `3a0fd6ef9bb85ce5` | `2b0961647fdf80d9` |
 | behind | `4c596ccc83ecf8f7` | `9dc6e7b520242768` |
 | code_import | `9c9f9163e25e341a` | `2a2db8cfbe4484c6` |
+| idscan | `47c4fcb5bda7b8a0` | `cd453ccf5ec8e68b` |
+| picture | `f9b4c9b437083379` | `5b4bf2f6839cc1bd` |
+| picture_key | `0759749c96128908` | `e0748b0b4ab70d7c` |
+| picture_gallery | `17dafbfb2d99474f` | `6570beec626855e6` |
 
 Broken copies: `scripts/broken.py` with `harness-<module>/broken.txt`, on the clang
 build only.
@@ -505,3 +511,95 @@ one seed, 1,500,000 and the same 695,040, 0 mismatches; the vectors (1,392, writ
 again by the reference); the checks for secrets and wipes; 19 of 19 broken copies caught;
 22 Blood tests. One broken copy (`Z` not lower-cased) was missed at first: two plans
 with longer names were added.
+
+## idscan, picture, picture_key, picture_gallery: as they are
+
+Nothing was changed in these four (decision 15: the freeze). This is main's code, run and
+timed on both back ends; until now only clang's build had been tested. What would bring
+most of the rows under 1.00 is measured and kept as patches: `after-freeze.md`.
+
+The timing is each module's own benchmark (`baseline`), through the C seam on both sides,
+the two sides in turns; the seam's reading and writing of a 16 MB picture is in it.
+
+### idscan
+
+**Over 1.00 in every row, by a little:** 1.00 to 1.04 with clang, 1.10 to 1.15 built-in.
+
+| Operation | Rust | Blood, clang | clang / Rust | built-in / Rust |
+|---|--:|--:|--:|--:|
+| mrz: a passport page, 31 lines | 7.04 µs | 7.26 µs | 1.04 (1.03 to 1.04) | 1.10 (1.09 to 1.11) |
+| aamva: a US licence barcode, 24 elements | 2.67 µs | 2.75 µs | 1.00 (0.97 to 1.04) | 1.15 (1.09 to 1.17) |
+| printed: a licence's two sides, 23 lines | 10.72 µs | 11.04 µs | 1.04 (1.03 to 1.06) | 1.11 (1.10 to 1.11) |
+
+Each back end: 1,000,000 random cases, 0 mismatches; every character and the 720
+vectors, 0; the tests of hostile input, the seam and the wipes pass.
+
+### picture
+
+**Over 1.00:** the FFT 1.15 to 1.26, `resize` 1.04 to 1.12, `whiten` 1.04 to 1.07, `xcorr`
+1.09 to 1.10, a blur of 2 pixels 1.10 with clang alone, and the decoder on its six tail
+steps 1.8 (0.6 µs).
+
+| Operation | Rust | Blood, clang | clang / Rust | built-in / Rust |
+|---|--:|--:|--:|--:|
+| blur 2048x2048, sigma 2 | 21.2 ms | 23.3 ms | 1.10 (1.09 to 1.13) | 0.89 (0.89 to 0.90) |
+| blur 2048x2048, sigma 12 | 43.0 ms | 39.9 ms | 0.93 (0.92 to 0.98) | 0.81 (0.80 to 0.85) |
+| blur 255x255, sigma 12 (1 thread) | 2.5 ms | 2.4 ms | 0.93 (0.89 to 0.95) | 0.74 (0.68 to 0.75) |
+| resize 2048x2048 to 1000x1000 | 22.9 ms | 25.5 ms | 1.12 (1.12 to 1.16) | 1.04 (1.01 to 1.04) |
+| resize 255x255 to 1024x1024 (1 thread) | 7.9 ms | 8.5 ms | 1.08 (1.08 to 1.15) | 0.97 (0.97 to 0.98) |
+| whiten 2048x2048, 3 and 0.7 | 169.0 ms | 181.3 ms | 1.07 (1.07 to 1.08) | 1.04 (1.03 to 1.04) |
+| fft2 1024x1024 | 18.7 ms | 21.6 ms | 1.15 (1.15 to 1.19) | 1.16 (1.15 to 1.16) |
+| fft2 16384x1 (1 thread) | 706.00 µs | 818.00 µs | 1.16 (1.15 to 1.18) | 1.26 (1.11 to 1.30) |
+| xcorr 512x512 | 11.4 ms | 12.5 ms | 1.10 (1.06 to 1.14) | 1.09 (1.08 to 1.11) |
+| noise 1024x1024 (1 thread) | 9.7 ms | 8.9 ms | 0.92 (0.91 to 0.94) | 0.89 (0.89 to 0.90) |
+| fbm 1024x1024, 5 octaves (1 thread) | 47.5 ms | 46.9 ms | 0.99 (0.97 to 0.99) | 0.97 (0.95 to 0.99) |
+| from_rgba 2048x2048 (1 thread) | 17.3 ms | 12.2 ms | 0.70 (0.68 to 0.77) | 0.66 (0.66 to 0.68) |
+| to_rgba 2048x2048 (1 thread) | 23.1 ms | 20.1 ms | 0.87 (0.86 to 0.97) | 0.81 (0.75 to 0.84) |
+| conv_encode 160 bits (1 thread) | 0.46 µs | 0.43 µs | 0.93 (0.87 to 0.96) | 0.83 (0.82 to 0.83) |
+| conv_decode 0 bits: the call alone | 0.82 µs | 1.46 µs | 1.78 (1.69 to 1.81) | 1.75 (1.68 to 1.81) |
+| conv_decode 160 bits (1 thread) | 65.90 µs | 34.93 µs | 0.53 (0.40 to 0.54) | 0.56 (0.44 to 0.64) |
+| conv_decode 16,000 bits (1 thread) | 7.4 ms | 2.6 ms | 0.36 (0.32 to 0.40) | 0.44 (0.36 to 0.45) |
+
+Each back end: 5,060 random cases and the 1,754 vectors, 0 mismatches; seam and wipe tests
+pass.
+
+### picture_key
+
+**SLOW: looking for a key in a picture that has none, 1.29 with clang and 1.33 built-in:
+14.7 s against 11.4 s** at 2048x1536. Finding and reading a key that is there 1.08 to 1.13;
+hiding one 0.95 to 1.06. Where the time of the slow row goes was not looked into.
+
+| Operation | Rust | Blood, clang | clang / Rust | built-in / Rust |
+|---|--:|--:|--:|--:|
+| embed 2048x1536, step 3 | 406.0 ms | 416.2 ms | 1.03 (1.01 to 1.04) | 1.06 (0.91 to 1.07) |
+| embed 2048x1536, step 6 (textured) | 423.6 ms | 442.1 ms | 1.04 (1.02 to 1.05) | 0.95 (0.94 to 1.06) |
+| find, the saved picture 2048x1536 | 679.8 ms | 731.8 ms | 1.08 (0.99 to 1.15) | 1.13 (1.11 to 1.14) |
+| read, inkjet print photographed 2700x2160 | 936.0 ms | 1,010.4 ms | 1.08 (1.08 to 1.14) | 1.08 (1.01 to 1.09) |
+| find, a picture with no key 2048x1536 | 11,360.3 ms | 14,664.2 ms | 1.29 (1.23 to 1.31) | 1.33 (1.28 to 1.33) |
+
+Each back end: 4,868 comparisons over 40 random pictures, 0 mismatches; seam, wipe and
+`before` tests pass. Its 1,062 vectors (33 minutes) were not run again on this code; the
+status of them is `linux-all-modules.md`'s.
+
+### picture_gallery
+
+**SLOW: the JPEG damage 1.54 and 1.46**, noise 1.15 and 1.10, a print photographed 1.05 to
+1.16. These are the damages a hidden key is tried against when a picture is made. Of the
+pictures most are under 1.00.
+
+The 48 pictures it draws, Blood / Rust, one run of five rounds: with clang 0.77 to 1.12, the middle one 0.96, 8 over 1.00, 1 over 1.10;
+built-in 0.76 to 1.24, the middle one 0.96, 10 over 1.00, 1 over 1.10. The attacks, and any picture over 1.10:
+
+| Operation | Rust | Blood, clang | clang / Rust | built-in / Rust |
+|---|--:|--:|--:|--:|
+| gallery 8 Farmland 0 | 113.926 ms | 127.182 ms | 1.12 | 1.24 |
+| attack jpeg 60 | 8.171 ms | 12.575 ms | 1.54 | 1.46 |
+| attack noise 0.02 | 11.727 ms | 13.518 ms | 1.15 | 1.10 |
+| attack quantize | 1.983 ms | 1.276 ms | 0.64 | 0.58 |
+| attack shrink to 800 | 4.809 ms | 4.963 ms | 1.03 | 0.92 |
+| attack screenshot | 18.305 ms | 16.714 ms | 0.91 | 0.77 |
+| attack print_photo inkjet, 1100 px | 249.784 ms | 276.445 ms | 1.11 | 1.05 |
+| attack print_photo laser, 1100 px | 231.852 ms | 265.126 ms | 1.14 | 1.16 |
+
+Each back end: 1,020 random comparisons, the 2,859 vectors and 800 of the arithmetic, 0
+mismatches; the seam, the hardening tests and the comparison with Vulti's own pass.
