@@ -466,9 +466,13 @@ class AgentRotationTest : LoopbackHarness() {
             try { return u.no("vulti_move_secret", id + mapOf("type" to "Private key", "part" to "seed: alpha beta")) } finally { v.listeners.remove(comes) }
         }
         val now = shop()
-        moved(u, v) { v.edit(now, now.host, "typed", now.password, now.notes, now.quick) }
+        val said = moved(u, v) { v.edit(now, now.host, "typed", now.password, now.notes, now.quick) }
         assertEquals("typed", shop().username, "the user's edit stays")
         assertTrue("seed: alpha beta" in shop().notes, "and what was to be moved is still there")
+        // The agent is told that the new entry is there, so that it makes no second one.
+        val made = v.contents.entries.single { it.item != null && it.retiredAt == 0uL }.id
+        assertTrue(made in said && "vulti_retire" in said, said)
+        u.ok("vulti_retire", mapOf("entry_id" to made))
         // The same from another device of the vault: it had the login, and edits it while this one is locked.
         d.lock()
         unlockHosted(d, a)

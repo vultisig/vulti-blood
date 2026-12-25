@@ -311,6 +311,12 @@ actor AgentRotationsBefore {
         return AgentAllowed(site: e.host, username: e.username, sites: Self.sites(of: e))
     }
 
+    /// The new entry is there and the login is as it was: called again as if
+    /// nothing had been done, the tool would make a second one.
+    private static func halfDone(_ made: String) -> AgentFailure {
+        AgentFailure("Half done: the new entry was saved (entry_id \(made)), but then the login could not be changed (it was changed meanwhile, or Vulti locked) and still holds the same. Retire the new entry with vulti_retire (entry_id), then call this again.")
+    }
+
     private static func notAllowed(_ a: AgentAllowed, on site: String) -> AgentFailure {
         AgentFailure("The user did not allow this login to be filled on \(site): it was on \(a.site) when they gave you access. They are not asked again in this access. Tell them, and leave it.")
     }
@@ -635,7 +641,7 @@ actor AgentRotationsBefore {
         if retire, e.retiredAt == 0 { e.retiredAt = t; changed = true }
         if changed {
             e.updatedAt = t
-            try await save(e, over: read, in: s)
+            do { try await save(e, over: read, in: s) } catch { throw Self.halfDone(note.id) }
         }
         return ["entry_id": note.id, "title": noteTitle, "type": type, "moved_characters": moved.count,
                 "notes_left": !e.notes.isEmpty, "retired": e.retiredAt != 0,
@@ -689,7 +695,7 @@ actor AgentRotationsBefore {
         let t = max(now, e.updatedAt + 1)
         e.retiredAt = t
         e.updatedAt = t
-        try await save(e, over: e0, in: s)
+        do { try await save(e, over: e0, in: s) } catch { throw Self.halfDone(made.id) }
         return ["entry_id": made.id, "title": entryTitle, "type": type, "login_id": loginId, "retired": true]
     }
 

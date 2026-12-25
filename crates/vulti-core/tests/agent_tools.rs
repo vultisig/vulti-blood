@@ -1437,6 +1437,48 @@ fn an_edit_over_the_users_own_is_refused() {
     assert_eq!((&*e.notes, &*e.label), ("the user's", "finance"));
 }
 
+/// The new entry is saved, then the login cannot be: the agent is told both,
+/// and what to do, so that there is no second copy.
+#[test]
+fn a_secret_moved_by_half_is_said_to_be() {
+    for (name, why) in [
+        ("vulti_move_secret", "changed"),
+        ("vulti_convert", "failed"),
+        ("vulti_move_secret", "locked"),
+    ] {
+        let mut e = shop();
+        e.notes = "seed: alpha beta".into();
+        let mut w = World::allowed(vec![e], &["shop"]);
+        let args = json!({"login_id": "shop", "type": "Private key"});
+        let m = json!({"id": 1, "method": "tools/call", "params": {"name": name, "arguments": args.clone()}});
+        let mut call = w.tools.frame(m.to_string().as_bytes());
+        let Step::Save(made) = w.up_to_change(&mut call) else {
+            panic!("the new entry");
+        };
+        w.entries.push((*made).clone());
+        assert!(matches!(call.next(Answer::Done, w.now), Step::Save(_)));
+        let answer = match why {
+            "changed" => w.read(),
+            "failed" => Answer::Failed,
+            _ => Answer::Locked,
+        };
+        let reply = to_the_end(&mut w, call, answer);
+        assert_eq!(reply["isError"], true);
+        let said = reply["content"][0]["text"].as_str().unwrap();
+        let id = made.id.clone();
+        assert!(
+            said.contains(&id) && said.contains("vulti_retire"),
+            "{said}"
+        );
+        assert!(!said.contains("alpha") && !said.contains("Summer"));
+        // As it says.
+        w.tool("vulti_retire", json!({"entry_id": id}));
+        w.tool(name, args);
+        let there = w.entries.iter().filter(|e| e.item.is_some() && e.is_live());
+        assert_eq!(there.count(), 1);
+    }
+}
+
 /// The yes was for a login on a site, in an access: not for it elsewhere, nor
 /// for another access.
 #[test]

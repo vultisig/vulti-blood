@@ -156,6 +156,9 @@ class AgentRotationsBefore(
         /** The sites a login is filled on: its own, and its alternate sites. */
         private fun sitesOf(e: Entry): Set<String> = setOfNotNull(com.vulti.engine.loginSite(e.host)) + alternateSites(e)
 
+        /** The new entry is there and the login is as it was: called again as if nothing had been done, the tool would make a second one. */
+        private fun halfDone(made: String) = AgentFailure("Half done: the new entry was saved (entry_id $made), but then the login could not be changed (it was changed meanwhile, or Vulti locked) and still holds the same. Retire the new entry with vulti_retire (entry_id), then call this again.")
+
         private fun notAllowedOn(a: AgentAllowed, site: String) = "The user did not allow this login to be filled on $site: it was on ${a.site} when they gave you access. They are not asked again in this access. Tell them, and leave it."
     }
 
@@ -480,16 +483,14 @@ class AgentRotationsBefore(
         val noteTitle = if (name.isNotEmpty()) name.take(200) else fallback.ifEmpty { "Moved from a login" }
         val made = addSecretEntry(s, type, noteTitle, moved)
         synchronized(lock) { this.made += made.id }
+        // Taken out of the login, and the login retired, in one change: it is all done, or none of it.
+        val t = maxOf((clock() / 1000).toULong(), e.updatedAt + 1u)
         var login = e
-        if (from == "notes") {
-            val left = notesWithout(field, moved)
-            if (left != e.notes) login = s.edit(e, e.host, e.username, e.password, left, e.quick, e.totp, asRead = true)
-        } else if (!retire) {
-            // A password saved as the username: it leaves it, empty until the user puts the real one in.
-            val left = if (moved == field) "" else field.replace(moved, "").trim()
-            if (left != e.username) login = s.edit(e, e.host, left, e.password, e.notes, e.quick, e.totp, asRead = true)
-        }
-        if (retire && login.retiredAt == 0uL) s.setRetired(if (login === e) e else s.entry(e.id) ?: login, true, asRead = true)
+        if (from == "notes") login = login.copy(notes = notesWithout(field, moved))
+        // A password saved as the username: it leaves it, empty until the user puts the real one in.
+        else if (!retire) login = login.copy(username = if (moved == field) "" else field.replace(moved, "").trim())
+        if (retire && e.retiredAt == 0uL) login = login.copy(retiredAt = t)
+        if (login != e) try { s.save(login.copy(updatedAt = t), e) } catch (x: Exception) { throw halfDone(made.id) }
         return mapOf("entry_id" to made.id, "title" to noteTitle, "type" to type, "moved_characters" to moved.length,
             "notes_left" to login.notes.isNotEmpty(), "retired" to (retire || login.retiredAt != 0uL),
             "username_cleared" to (from == "username" && !retire && login.username.isEmpty()))
@@ -528,7 +529,7 @@ class AgentRotationsBefore(
         val made = if (type == "Secure note") s.addItem("note", entryTitle, emptyMap(), listOf("Password: ${e.password}", rest).filter { it.isNotEmpty() }.joinToString("\n\n"))
             else s.addItem("secret", entryTitle, mapOf("type" to type, "secret" to e.password), rest)
         synchronized(lock) { this.made += made.id }
-        s.setRetired(e, true, asRead = true)
+        try { s.setRetired(e, true, asRead = true) } catch (x: Exception) { throw halfDone(made.id) }
         return mapOf("entry_id" to made.id, "title" to entryTitle, "type" to type, "login_id" to loginId, "retired" to true)
     }
 

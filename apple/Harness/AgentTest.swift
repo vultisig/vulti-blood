@@ -571,6 +571,32 @@ enum AgentTest {
             if await d.now(shop)?.notes != "typed \(n)" { undone += 1 }
         }
         check(undone == 0, "the user's notes while an agent labels: \(undone) of 20 undone")
+
+        // The same while a secret is moved out: refused after the new entry was saved, it says so.
+        var untold = 0, halves = 0
+        for n in 0..<20 {
+            guard var e = await d.now(shop) else { break }
+            e.notes = "seed \(n)"
+            try await session.save(e)
+            let agent = d.agent, id = shop.id
+            async let moved = tool(agent, "vulti_move_secret", ["login_id": id, "type": "Private key"])
+            for i in 0..<3 {
+                guard var e = await d.now(shop) else { break }
+                e.username = "me \(n).\(i)"
+                try await session.save(e)
+            }
+            let said = await moved.refused
+            for made in await session.contents.entries where made.item != nil && made.retiredAt == 0 {
+                if !said.isEmpty {
+                    halves += 1
+                    if !said.contains(made.id) || !said.contains("vulti_retire") { untold += 1 }
+                }
+                var gone = made
+                gone.retiredAt = made.updatedAt + 1
+                try await session.save(gone)
+            }
+        }
+        check(untold == 0, "a secret moved by half: said, with the new entry's id (\(halves) of 20 were, \(untold) not said)")
         await d.agent.end()
     }
 

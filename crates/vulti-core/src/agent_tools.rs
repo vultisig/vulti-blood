@@ -1613,11 +1613,14 @@ impl Run {
             e.username.zeroize();
             e.username = left;
         }
-        if retire && e.retired_at == 0 {
-            self.set_retired(&mut e).await?;
+        let left = if retire && e.retired_at == 0 {
+            self.set_retired(&mut e).await
         } else if changed {
-            self.save(&mut e).await?;
-        }
+            self.save(&mut e).await
+        } else {
+            Ok(())
+        };
+        left.map_err(|_| half_done(&made))?;
         Ok(object! {
             "entry_id": Json::text(made),
             "title": Json::text(title),
@@ -1684,7 +1687,8 @@ impl Run {
         };
         let made = self.new_secret(kind, &title, secret, &rest).await?;
         self.held().made.insert(made.clone());
-        self.set_retired(&mut e).await?;
+        let retired = self.set_retired(&mut e).await;
+        retired.map_err(|_| half_done(&made))?;
         Ok(object! {
             "entry_id": Json::text(made),
             "title": Json::text(title),
@@ -2181,6 +2185,12 @@ impl Vault {
 }
 
 // ------------------------------------------------------------------- helpers
+
+/// The new entry is there and the login is as it was: called again as if
+/// nothing had been done, the tool would make a second one.
+fn half_done(made: &str) -> Stop {
+    Stop::say(format!("Half done: the new entry was saved (entry_id {made}), but then the login could not be changed (it was changed meanwhile, or Vulti locked) and still holds the same. Retire the new entry with vulti_retire (entry_id), then call this again."))
+}
 
 fn not_allowed_on(a: &Allowed, site: &str) -> String {
     format!("The user did not allow this login to be filled on {site}: it was on {} when they gave you access. They are not asked again in this access. Tell them, and leave it.", a.site)
