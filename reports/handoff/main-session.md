@@ -434,3 +434,18 @@ differential clean so far, broken copies running. Fork: scrub numbers 15b8a61; t
 
 Needs a Mac, added: `vulti-wip/harden-quick-race` d8799c3 first (typecheck, harness, the new test);
 `harden-merge-stamp` harness on/off if the owner takes it.
+
+## Cloud state, 2026-12-25 12:28 UTC (coordinating session)
+
+Public tips unchanged since 10:55. Private: `vulti-wip/align-agent` moved to 044750d6 (fix session:
+33 of 36 mutations caught, desktop suite rerunning at the new tip; still NOT final).
+Small rules done (`cloud/rules.md`, 39eef97); five importer/2FA decisions put to the owner, unanswered.
+Blood: all seven primitive packages released (p256 now 205e282: key written into a caller-wiped
+variable, residue 0/0/0; same cure offered for p384); `blood/shares` resync STILL not on main (gate on
+final code running); sync: seed 1 11/11, 131,870 comparisons; pqid resynced (caf96ad).
+Speed caveats found today, all in BLOOD-SPEED.md: Rust must be built with LTO; inputs must change every
+call (ML-DSA keygen is about 1.03, not 0.68, with changing seeds; owner remeasuring all primitive rows);
+small timing loops. 14 older modules have rows over 1.00 (worst 13x): split between two sessions.
+arm64: builds only, nothing run (`reports/crypto/linux-arm64.md`); owner asked about emulation downloads.
+Fork: scrub clears cosign's five operations (ede577f); branches' own tests pass here.
+Owner's open answers: merge-stamp a/b/c, importer 1-5, arm64 downloads, Claude-Session links.
