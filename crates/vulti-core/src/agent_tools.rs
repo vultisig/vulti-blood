@@ -15,6 +15,10 @@
 //! it is given, answers it, and gets the next, until the reply. So nothing
 //! here waits, and no lock is held while the user reads a question.
 //!
+//! An edit saves the whole login as it was read. The app takes one call at a
+//! time, but for its questions; should two overlap all the same, the edit made
+//! from what is no longer so is refused, and never undoes the other.
+//!
 //! For each login: **start** makes a new password and keeps it as a pending
 //! save from then on, so a password the site took is never lost; **arm** lets
 //! the next form on the login's site be filled, once, within two minutes;
@@ -38,6 +42,7 @@ use rand_core::Rng;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll, Waker};
 use zeroize::{Zeroize, Zeroizing};
@@ -57,6 +62,8 @@ pub const NOTE_MAX: usize = 20_000;
 
 const SECURE_NOTE: &str = "Secure note";
 const LOCKED: &str = "Vulti is locked. The user needs to unlock it (with a second device) first.";
+const MEANWHILE: &str =
+    "The vault was changed meanwhile, so this change was not made. Call this again.";
 const NO_ACCESS: &str = "No access yet: call vulti_request_access first.";
 const NOT_ALLOWED: &str = "That login is not one the user allowed.";
 const NO_LOGIN: &str = "No such login.";
@@ -594,6 +601,9 @@ struct Held {
     grants: u64,
     /// The user is being asked something.
     asking: bool,
+    /// Changes of logins begun and ended, and those the app is at.
+    changes: u64,
+    changing: u32,
     /// Something the app shows or keeps is not as it last read it.
     changed: bool,
 }
@@ -709,6 +719,7 @@ impl AgentTools {
         let run = Run {
             tools: self.clone(),
             port: port.clone(),
+            read_at: AtomicU64::new(0),
         };
         Call {
             work: Some(Box::pin(f(run))),
@@ -897,9 +908,22 @@ impl Drop for Asking {
     }
 }
 
+/// While it lives, the app changes a login.
+struct Changing(AgentTools);
+
+impl Drop for Changing {
+    fn drop(&mut self) {
+        let mut held = self.0.held();
+        held.changing -= 1;
+        held.changes += 1;
+    }
+}
+
 struct Run {
     tools: AgentTools,
     port: Arc<Mutex<Port>>,
+    /// `Held::changes` when this call last read the vault.
+    read_at: AtomicU64,
 }
 
 impl Run {
@@ -935,6 +959,7 @@ impl Run {
     }
 
     async fn read(&self) -> Option<Vault> {
+        self.read_at.store(self.held().changes, Relaxed);
         match self.app(Step::Read).await {
             Answer::Vault(v) => Some(v),
             _ => None,
@@ -949,10 +974,31 @@ impl Run {
         }
     }
 
+    /// A step that changes a login. Not while another is at one; nor, for one
+    /// made `from_read`, once a login has changed since this call read it.
+    async fn change(&self, step: Step, from_read: bool) -> Done<()> {
+        let changing = {
+            let mut held = self.held();
+            let read_at = self.read_at.load(Relaxed);
+            if held.changing > 0 || from_read && held.changes != read_at {
+                return refuse(MEANWHILE);
+            }
+            held.changing += 1;
+            held.changes += 1;
+            // Its own change is no reason to refuse its next.
+            self.read_at.store(read_at + 2, Relaxed);
+            Changing(self.tools.clone())
+        };
+        let done = self.done(step).await;
+        drop(changing);
+        done
+    }
+
     /// Saves `e` as changed now.
     async fn save(&self, e: &mut Entry) -> Done<()> {
         e.updated_at = self.seconds().max(e.updated_at + 1);
-        self.done(Step::Save(Zeroizing::new(e.clone()))).await
+        let step = Step::Save(Zeroizing::new(e.clone()));
+        self.change(step, true).await
     }
 
     async fn throw_away(&self, v: &mut Vault, records: Vec<String>) {
@@ -1908,7 +1954,8 @@ impl Run {
         if v.pending(&record).is_some() {
             v.pending.retain(|p| p.record != record);
             let keep_for = commit.then_some(login);
-            self.done(Step::Resolve { record, keep_for }).await?;
+            self.change(Step::Resolve { record, keep_for }, false)
+                .await?;
         } else if v.has_password(&login, &new) != commit {
             if commit {
                 return refuse(
@@ -2017,11 +2064,11 @@ impl Run {
             // It may name another site.
             self.held().remember(&login);
         }
-        self.done(Step::Resolve {
+        let step = Step::Resolve {
             record: record.to_owned(),
             keep_for: keep.then(|| login.clone()),
-        })
-        .await?;
+        };
+        self.change(step, false).await?;
         Ok(object! {
             "pending_id": Json::text(record),
             "login_id": Json::text(login),

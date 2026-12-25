@@ -181,6 +181,48 @@ impl World {
         }
     }
 
+    /// Runs `call` up to its first change of the vault, and gives that step.
+    fn to_its_change(&mut self, call: &mut Call) -> Step {
+        let mut answer = Answer::Done;
+        loop {
+            answer = match call.next(answer, self.now) {
+                Step::Read => self.read(),
+                step => return step,
+            };
+        }
+    }
+
+    /// Two tools whose steps the app runs one between the other: both have
+    /// read the vault before either changes it. Whether each says it is done.
+    fn overlapping(&mut self, one: (&str, Value), two: (&str, Value)) -> [bool; 2] {
+        let mut calls = [one, two].map(|(name, args)| {
+            let m = json!({"id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}});
+            self.tools.frame(m.to_string().as_bytes())
+        });
+        let steps = [0, 1].map(|i| self.to_its_change(&mut calls[i]));
+        let mut done = steps
+            .into_iter()
+            .zip(calls)
+            .map(|(mut step, mut call)| loop {
+                step = match step {
+                    Step::Save(e) => {
+                        *self.entries.iter_mut().find(|x| x.id == e.id).unwrap() = (*e).clone();
+                        call.next(Answer::Done, self.now)
+                    }
+                    Step::Resolve { record, keep_for } => {
+                        self.resolve(&record, keep_for.as_deref());
+                        call.next(Answer::Done, self.now)
+                    }
+                    Step::Reply(r) => {
+                        let r: Value = serde_json::from_slice(&r).unwrap();
+                        break r["result"]["isError"] == false;
+                    }
+                    _ => panic!("a change, then a reply"),
+                }
+            });
+        [done.next().unwrap(), done.next().unwrap()]
+    }
+
     fn frame(&mut self, body: &str) -> String {
         let Step::Reply(reply) = self.run(self.tools.frame(body.as_bytes())) else {
             panic!("a frame ends in a reply");
@@ -1082,4 +1124,51 @@ fn a_big_vault_is_listed_worst_first_a_page_at_a_time() {
         w.refused("vulti_list_logins", json!({"problem": "bad"})),
         "problem is any, weak, reused or old"
     );
+}
+
+// ------------------------------------------------------- two calls at once
+
+/// Two agents at once: each tool saves the whole login as it read it, so the
+/// later save must not undo what the other was told is done.
+#[test]
+fn an_edit_answered_as_done_is_not_undone_by_another() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let done = w.overlapping(
+        (
+            "vulti_set_label",
+            json!({"login_id": "shop", "label": "finance"}),
+        ),
+        ("vulti_note", json!({"login_id": "shop", "add": "a note"})),
+    );
+    let e = w.entry("shop");
+    assert_eq!([e.label == "finance", e.notes == "a note"], done);
+    assert!(done.contains(&true));
+    // The one refused is done when it is called again.
+    w.tool("vulti_note", json!({"login_id": "shop", "add": "again"}));
+    assert_eq!(w.entry("shop").label, "finance");
+}
+
+/// The site has the new password: a label set meanwhile does not bring the
+/// old one back, whichever comes first.
+#[test]
+fn an_edit_does_not_undo_a_commit() {
+    for commit_first in [true, false] {
+        let mut w = World::allowed(vec![shop()], &["shop"]);
+        let r = w.change("shop", "shop.example");
+        let new = w.waiting[0].entry.password.clone();
+        let commit = ("vulti_commit_rotation", json!({"rotation_id": r}));
+        let label = (
+            "vulti_set_label",
+            json!({"login_id": "shop", "label": "finance"}),
+        );
+        let done = if commit_first {
+            w.overlapping(commit, label)[0]
+        } else {
+            w.overlapping(label, commit)[1]
+        };
+        let held =
+            w.entry("shop").password == new || w.waiting.iter().any(|s| s.entry.password == new);
+        assert!(held, "Vulti still has the password the site took");
+        assert_eq!(done, w.entry("shop").password == new);
+    }
 }
