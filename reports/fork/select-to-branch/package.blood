@@ -1,0 +1,5 @@
+Package {
+    name: "m2b"
+    version: "0.1.0"
+    ffi: Ffi { symbols: ["m2b_pick", "m2b_pick_opaque"] }
+}

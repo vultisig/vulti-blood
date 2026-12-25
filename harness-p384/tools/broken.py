@@ -26,6 +26,11 @@ BROKEN = [
     ("p_borrow", "the borrow of the lowest limb forgotten in the step for p", [(M, "std.u64.borrowing_sub(ql, qh, b0)", "std.u64.borrowing_sub(ql, qh, false)")]),
     ("n_top", "the top limb of q (2^384 - n) without its carry", [(M, "std.u64.carrying_add(w2.hi, 0, c2)", "std.u64.carrying_add(w2.hi, 0, false)")]),
     ("sqr_double", "the bit doubled out of one limb of a square lost", [(M, "std.u64.carrying_add((s31 << 1) | (s19 >> 63)", "std.u64.carrying_add(s31 << 1")]),
+    # The inversion by division steps.
+    ("too_few_steps", "thirteen rounds of division steps for fifteen", [(M, "const ROUNDS: u64 = 15", "const ROUNDS: u64 = 13")]),
+    ("sign_of_f", "the inverse not negated when f ends at -1", [(M, "csel(mask_of((f[6] >> 63).black_box()), mneg(d, md), d)", "d")]),
+    ("swap", "a division step that forgets to take f from g", [(M, "        f = f + (g & c)\n", "")]),
+    ("matrix_sign", "a negative factor of the matrix taken as positive for d and e", [(M, "row((u ^ su) - su, csel(su, nd, d))", "row((u ^ su) - su, d)")]),
 ]
 work = os.path.abspath(sys.argv[1])
 rest = sys.argv[2:]

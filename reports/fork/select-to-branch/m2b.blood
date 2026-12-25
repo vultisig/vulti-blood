@@ -1,0 +1,44 @@
+namespace m2b
+
+const M: [u64; 6] = [0x00000000ffffffff, 0xffffffff00000000, 0xfffffffffffffffe, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff]
+
+@inline(always)
+fn csel(mask: u64, a: [u64; 6], b: [u64; 6]) -> [u64; 6] {
+    let r: [u64; 6] = [0; 6]
+    for i in 0..6 { r[i] = (a[i] & mask) | (b[i] & ~mask) }
+    r
+}
+
+/// m - d, or 0 for d = 0.
+@overflow(wrap)
+@inline(always)
+fn neg(d: [u64; 6]) -> [u64; 6] {
+    let r: [u64; 6] = [0; 6]
+    let bw: bool = false
+    for i in 0..6 {
+        let (x, o) = std.u64.borrowing_sub(M[i], d[i], bw)
+        r[i] = x
+        bw = o
+    }
+    let acc: u64 = 0
+    for i in 0..6 { acc = acc | d[i] }
+    csel(std.crypto.ct_mask_u64(std.crypto.ct_is_zero_u64(acc) ^ 1), r, d)
+}
+
+/// -d if the top bit of s is set, else d: written with masks.
+@overflow(wrap)
+@export("m2b_pick")
+pub fn pick(s: u64, mut d: [u64]) requires d.len == 6 {
+    let x: [u64; 6] = [d[0], d[1], d[2], d[3], d[4], d[5]]
+    let r = csel(std.crypto.ct_mask_u64(s >> 63), neg(x), x)
+    for i in 0..6 { d[i] = r[i] }
+}
+
+/// The same, the bit made opaque first.
+@overflow(wrap)
+@export("m2b_pick_opaque")
+pub fn pick_opaque(s: u64, mut d: [u64]) requires d.len == 6 {
+    let x: [u64; 6] = [d[0], d[1], d[2], d[3], d[4], d[5]]
+    let r = csel(std.crypto.ct_mask_u64((s >> 63).black_box()), neg(x), x)
+    for i in 0..6 { d[i] = r[i] }
+}

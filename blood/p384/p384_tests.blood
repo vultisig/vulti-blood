@@ -439,7 +439,7 @@ test "random scalars: the first draw below n, zero only where it may be" {
     assert c
 }
 
-test "the constants: G is the published point; one, r2, m2, n0 and the root exponent agree with m" {
+test "the constants: G is the published point; one, r2, inv, n0 and the root exponent agree with m" {
     assert enc(p384.generator(), false) == "04${G_X}${G_Y}"
     assert recode("04${G_X}${G_Y}", false) == "04${G_X}${G_Y}"
     assert hex_of(p384.FP.m) == P_HEX
@@ -449,9 +449,9 @@ test "the constants: G is the published point; one, r2, m2, n0 and the root expo
         // one is R mod m: out of Montgomery form it is 1; r2 out of it is one.
         assert fhex(md.one, md) == ONE
         assert p384.eq(p384.from_mont(md.r2, md), md.one) == 1
-        let t: [u64; 6] = md.m2
-        t[0] = t[0] + 2
-        assert p384.eq(t, md.m) == 1
+        // inv is R^2 2^30.
+        let t: [u64; 6] = [1 << 30, 0, 0, 0, 0, 0]
+        assert p384.eq(p384.from_mont(p384.from_mont(md.inv, md), md), t) == 1
         assert std.u64.mul_wide(md.m[0], md.n0).lo == 0xffffffffffffffff
     }
     // (p + 1) / 4, four times, is p + 1: 1 mod p.
