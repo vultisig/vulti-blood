@@ -20,6 +20,7 @@ Line numbers are at `3f9efa1`. "Core" is `crates/vulti-core/src/agent_tools.rs`,
 | 4 | MEDIUM | The three changes start again at each relaunch | core only (the Mac keeps an access, the desktop does not) | no limit there at all | read: open |
 | 5 | MEDIUM | A rename deletes a login the user did not allow | open / open | open / open (run) | read: open |
 | 6 | MEDIUM, together | Decision 14: three parts not coded | open / open | open (first part run, rest read) | read: open |
+| 8 | LOW-MEDIUM | The guard for a full history counts one too few after some syncs, or two changes in one second | core only | the guard is not there | read: open |
 | 7 | LOW | Access sheet without end, and a smaller one | open / open | open (read) | read: open |
 
 ### 1. HIGH. Any program of the user's can put its own site on a login, and the password is filled there with nothing asked
@@ -103,11 +104,34 @@ On the first, the fix session's reason for refusing is sound: one of the agent's
 - **The access sheet still comes up without end:** 100 asks, 100 sheets, each declined. No one has decided on the fix session's proposal.
 - By reading: `generate` is also taken from any program, and changes the user's kept options for new passwords (fewer words, no digits). No secret goes out. Take the options only from a browser's relay.
 
+### 8. LOW-MEDIUM. The guard for a full history can count one too few (added after the first version of this report)
+**Where:** core `Allowed::since` 625, Kotlin off `AgentAllowed.since`, Swift off `mayChange` 340. All three find "the newest entry of the history at the access" again by its `replaced_at`.
+
+- **Two changes in one second:** found by the delete session (`agent-history-tie/failing-test.patch`), not by me. I ran it: it fails.
+- **After an ordinary sync, with no such coincidence** (mine): a merge dates and sorts the history anew (`merge.rs:299`, `past_passwords`). Say a device that was offline since before the login's last change gives it another password. After the merge, the password the login had at the access carries the date `since` looks for, and the entry that had that date carries another. The count is one short, and the agent's change pushes that password out.
+
+With three agent changes at most in an access it takes 6 to 8 changes of the user's in the same access, so it is rare today. **A guard over several accesses that counts the same way would make it matter,** as the agent could then make all the changes itself.
+
+**Reproduce:** `r3_a_merge_does_not_make_the_count_wrong` (core): the password is lost after 6, 7 and 8 changes of the user's.
+**Direction:** no date. Remember which passwords were in the history before the first access, and refuse a change that would push out any other. That holds whatever a merge does to dates and order. They are secrets: wiped at a lock, or kept as a keyed hash.
+
+**Other places where a date in seconds stands for order** (read): `vulti_check_signin` with `pending` takes the newest save by `saved_at`, and of two in one second the first in the list, on the login's own sites only; `sync.rs:2033` drops an Edit dated the same second as the deletion of its login, which no agent tool can cause. Edits (`stillAs`, `save(over:)`) compare the whole login, so a tie does not fool them.
+
+## What a restart or another device gives an attacker
+
+The coordinator asked for this limit. The app cannot tell an agent's history entries from the user's once it has been started again. By the numbers in the code, not run as one attack on a real app:
+
+- **Four accesses and one restart** in between: 3 + 3 + 3, restart, 2. The 11th change pushes out the password the login had at first. A guard that holds while the app runs does not see it.
+- **The same with a second computer** and no restart: three accesses on one, one on the other.
+- **On the Mac, one access and three relaunches** (4), unless the count is kept with the access.
+- **What is lost:** the password the site still has, if it took none of the new ones, and every earlier one of the user's. Only that login's; nothing leaks.
+- Each access needs the user's yes, and that login ticked. After an agent's change it is not weak, reused or old any more, so it is **not** ticked beforehand: the user has to tick it.
+
 ## The second review's findings, attacked again
 
 | | Result at `3f9efa1`, on and off |
 |---|---|
-| 1 HIGH, history | **Closed within an access.** `rev2HistoryWithForms` is refused at the fourth change, `rev2HistoryWithNoBrowser` at the first commit. Mine: 3,000 random sessions of 24 steps mixing commits, abort and keep, browser saves, the user's changes and locks, from histories of 0 to 10: never more than 3, nothing lost. Open at a relaunch (4) and over accesses (6) |
+| 1 HIGH, history | **Closed within an access.** `rev2HistoryWithForms` is refused at the fourth change, `rev2HistoryWithNoBrowser` at the first commit. Mine: 3,000 random sessions of 24 steps mixing commits, abort and keep, browser saves, the user's changes and locks, from histories of 0 to 10: never more than 3, nothing lost. **Those sessions had no merge and no user change in the same second as the entry at the access, so they missed 8.** Open at a relaunch (4) and over accesses (6) |
 | 2, a locked Edit | Closed for a new password. Open for a 2FA key (3) |
 | 3, `agent-filled` | Closed in both apps' handlers (desktop run, Swift read), and in the tools for a report with no fill. The same gap was next to it (1) |
 | 4, access sheet | Closed on the desktop: `AgentNewSiteUiTest` passes, press on grey included. The Mac's was read: Return is gone, Allow is grey for a second. Still without end (7) |
@@ -115,7 +139,7 @@ On the first, the fix session's reason for refusing is sound: one of the agent's
 
 Of the reviewer's tests as written: desktop 14, 10 pass and 4 fail, the same on and off. The two history tests "fail" because the attack is refused; the others are 6 (the name) and 7. Core: r1, r3, r8 and r9 pass; r2 stops at the refusal; r5 and r6 are open; r4 hands the core a report directly, past the app's check that closes it.
 
-**The 13 unprotected checks:** each taken out in turn, each noticed by a test: 10 in the core, 3 in the old Kotlin. I also took out 10 of this round's rules in the core; all are noticed.
+**The 13 unprotected checks:** each taken out in turn, each noticed by a test: 10 in the core, 3 in the old Kotlin. That a check is noticed when gone does not make it right: see 8. I also took out 10 of this round's rules in the core; all are noticed.
 
 ## Do the two paths differ?
 
@@ -125,7 +149,7 @@ Not in any attack here: every desktop result is the same on and off. I found no 
 
 | | Result |
 |---|---|
-| core `agent_tools`, the branch's own 73 with my 4 | 75 passed, **2 failed: 4 and 7** |
+| core `agent_tools`, the branch's own 73 with my 5 | 75 passed, **3 failed: 4, 7 and 8** |
 | engine, `agent_review_3.rs` | **2 failed: 2 and 5** |
 | the same file with the second review's patch | 81 passed, 4 failed, as above |
 | core checks taken out | 20 of 20 noticed |
