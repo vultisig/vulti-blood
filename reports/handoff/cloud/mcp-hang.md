@@ -3,7 +3,7 @@
 2026-12-25, one cloud session, Linux x86-64, 4 cores, rustc 1.100.1. Finished.
 
 **In short.** `harden-mcp-hang` holds on Linux: no failure is its own. Both findings are confirmed and fixed on two new branches of `vultisig/vulti`, from
-`3f6bfc1`: `harden-sync-tie` `0ea129d` and `harden-passkey-rpid` `f6dd82b`. Not merged; no pull request. A new sync finding is fixed on `harden-merge-stamp` (2a). One new fault in the quick store is **not** fixed (3, D).
+`3f6bfc1`: `harden-sync-tie` `0ea129d` and `harden-passkey-rpid` `f6dd82b`. Not merged; no pull request. A new sync finding is fixed on `harden-merge-stamp` (2a). A quick store left behind on Mac and iPhone is fixed on a private branch, not compiled (3, D).
 
 ## 1. `harden-mcp-hang` at `8261e5a`, first time on Linux
 
@@ -91,7 +91,7 @@ which the app does not (next point).
 **An independent test agrees.** `reports/crypto/vault/stamp_tie.rs` (the Blood vault session's, failing at `3f6bfc1`) passes on `harden-sync-tie`: 1 passed.
 The fix is complete as it stands; nothing was added to that branch.
 
-### The first save after a merge says too much changed: `harden-merge-stamp` (`d32a826`)
+### The first save after a merge says too much changed: `harden-merge-stamp` (`2df18a7`)
 Not only on a tie. `reconcile` did not put the version it wrote into the session's cache. The next save of that login was compared
 with one of the versions *before* the merge, so what came from the other one counted as changed now.
 
@@ -110,6 +110,19 @@ The older password won on every device (the newer one goes to the history). The 
 - **Released devices** read those as they always have. Theirs still write the too-late times until updated, so the fault stays possible for *their* saves.
 - **Both paths:** all in the core; no Swift or Kotlin copy takes part.
 - **Cost:** none in all: the record is opened now instead of at the next read.
+- **Updated and released devices together.** A model of three devices with 60,000 random histories, the same ones for each mix; "wrong" is a field that does not
+  end as the value set last:
+
+  | Devices updated | Fields wrong, of 180,000 | Against none updated |
+  |---|---|---|
+  | 0 | 3,734 (2.07%) | |
+  | 1 | 2,614 (1.45%) | 1,144 mended, 24 newly wrong |
+  | 2 | 1,446 (0.80%) | 2,319 mended, 31 newly wrong |
+  | 3 | 0 | 3,734 mended |
+
+  So **yes, an updated device can now lose where it won before**: a released device's too-late time beats an earlier true one, and the updated device no longer has a wrong
+  time of its own to beat it with. A password that loses is in the history; a note or label is not. Test:
+  `known_limitation_a_released_apps_too_late_time_still_wins` (at `3f6bfc1` it ends the other way). The model is a scratch one, not the app's code.
 - It merges cleanly with `harden-sync-tie`, `harden-passkey-rpid` and `harden-mcp-hang`.
 
 ## 2b. `harden-passkey-rpid`
@@ -161,28 +174,33 @@ the same: none of A to D is in code the branches change, and each passes when re
 | A | `DesktopLoopbackTest.sharingWithAnotherAccount`, line 716 | alone 6 of 6 here, 6 of 6 on `8261e5a` | Known race in the test (`alignment/combined.md`): the owner's app puts its file back before the test looks. `688c02d` made only the next look wait. |
 | B | "phone 1 set up", in 0.2 s, in two different tests: here and once on `8261e5a` | the two classes: base off 6 of 6, here on 2 of 2, off 2 of 2; `SigningRootTest` alone on `8261e5a` 10 of 10 | **A real race in the app's setup**, found by another session: `setup-fault.md` 1. |
 | C | "silent guest: the host stops waiting", 3,692 to 3,749 ms | group `prev` on a quiet machine: base 3 of 3, here 3 of 3 | Must take under 3,500 ms. Takes 3,193 to 3,271 when quiet: too thin a margin for this machine (also in `setup-fault.md`). |
-| D | "quick race: the rebuild that was running writes no quick store (1 writes)" | alone: base 25 of 25, here 25 of 25; passed in the four other full runs | **A real fault in the product**, see below. |
+| D | "quick race: the rebuild that was running writes no quick store (1 writes)" | alone: base 25 of 25, here 25 of 25; passed in the four other full runs | A gap in the engine that the apps do not reach, see below. |
 | E | "Use for Get and Add on", two checks: only at the base, in one engine run on a heavily loaded machine, stopped at 9 minutes | passed in all five full engine runs since | The test gives one approval a short time; probably load, not shown. |
 
 A's test wants its own small fix; none made here.
 
-### `harden-merge-stamp` `d32a826`
-PENDING: its suites are running, one at a time. fmt and clippy: clean. Not pushed until they are in.
+### `harden-merge-stamp` `2df18a7`
+PENDING: its suites are running, one at a time. Not pushed: waiting for them and for a yes to the trade above.
 
-### D is the product, not the test: a quick store can outlive "Use for Get and Add" (**not fixed**)
-Repeating does not show it (50 of 50 alone, 80 of 80 with six at a time at the base). Done on purpose it fails 3 of 3 at `3f6bfc1`:
+### D: a quick store left behind by a deleted main vault (`vulti-wip/harden-quick-race`, private repo only)
+**Correction.** An earlier version of this report said that the released Android and desktop apps leave the store behind. I had not
+checked how they call it. They do not, as far as I can find.
 
-```
-FAIL  quick race: turned off as the store is written, no quick store is left (main false, left 21201 bytes)
-```
+| | Where the main vault goes while a rebuild writes | Fixed |
+|---|---|---|
+| Android, Windows, Linux (`engine/Quick.kt`) | A gap in the engine. The apps close it: `lock()` calls `quick.locked()` before `Vaults.delete`, and the rebuild asks for that under the lock it writes under. "Use for Get and Add" off has no caller in the apps. The failing test, and the one suite failure, call `clearMain` first. | `885bc1c` |
+| Mac, iPhone (`UnlockedDevice.scheduleRebuild`), **by reading, in v26.6 too** | **Reachable.** After a rebuild it erases the store `if self.quick == nil`, but `_quick` is never cleared, so that never runs. Deleting the main vault during a rebuild (seconds in a big vault, for example just after unlock) leaves `quick.bin`, sealed to the device's key. | `d8799c3`, **not compiled** |
 
-- **Cause.** `QuickTier.rebuildWanted` (`engine/Quick.kt`) asks `vaults.hasMain()` and then writes, under its own lock. `Vaults.clearMain()` (`Store.kt`) holds
-  another one, so it can remove the store in between, and the rebuild then writes it again. The failing full run had one write too many, which fits.
-- **Effect.** The quick store, sealed to the device's key, stays on the device after "Use for Get and Add" is turned off or the main vault is deleted
-  (`Vaults.delete` calls `clearMain` too). Get does not use it while there is no main vault, and the next main vault removes it. The window is very short.
-- **By reading only:** `setMain` for another vault has the same gap, and there the old vault's store would be taken for the new one's. The Swift was not looked at.
-- **Fix, proposed:** ask and write under the lock `clearMain` and `setMain` hold, and ask whether it is still *this* vault. No format changes.
-- The test is `reports/hardening/quick-race/failing-test.patch`; it applies to `3f6bfc1`.
+- **Kotlin fix:** `Vaults.whileMain` asks whether it is still *this* vault and writes, under the lock `clearMain` and `setMain` hold. The rebuild, a package's
+  rebuild, a locked save and a new passkey all go through it, but for a member's own stores. Four new checks in the engine test `quickrace` failed before
+  (21,201 bytes left; the same under another main vault; 1,341; 1,191) and pass with the switch on and off, 99 of 99.
+- **Swift fix:** after all of it is written, it asks whether the vault is still the main one, and erases if not. `clearMain` and `setMain` remove the stores again after the vault
+  has changed. A test is in `Harness/VaultsTest.swift`. Neither was compiled.
+- **The switch** makes no difference: this is app code, the same with it on and off.
+- No format, sealing or key step changes.
+- **Not fixed, for the owner (keys; by reading):** on Mac and iPhone any ordinary "Delete vault" leaves `ssh-root.bin` (this device's sealed share of the signing root) and
+  `quick-memo.bin`. Only `QuickTier.erase` removes them, and nothing called it.
+- Suites: PENDING.
 
 ## Things to know
 - My first `native` runs used the older `suite.sh`, which built libtailcat: it cloned `tailscale/tailcat` at the pinned commit and fetched its
@@ -200,4 +218,4 @@ FAIL  quick race: turned off as the store is written, no quick store is left (ma
   VB_HELPERS_BIN=S/OUT2 VB_HELPERS_TMP=/tmp/vbh S/OUT2/mcp update 25 23
   ```
   Expected: `6 mismatches` in sessions 2, 10, 11, 12, 14, 24 with `dda31b4~1`; `0 mismatches` with `dda31b4`.
-- `harden-sync-tie`, `harden-passkey-rpid`, `harden-merge-stamp`: the unmodified Apple harness and the six typechecks, switch on and off. No Swift file changed.
+- `harden-sync-tie`, `harden-passkey-rpid`, `harden-merge-stamp`, and `vulti-wip/harden-quick-race` first of all (its Swift was never compiled): the unmodified Apple harness and the six typechecks, switch on and off. No Swift file changed.
