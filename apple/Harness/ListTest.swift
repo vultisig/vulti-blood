@@ -39,7 +39,7 @@ enum ListTest {
         check(EntryList.shownPage(token) == "https://login.bank.example/signin?action=login" && EntryList.agentPage(token) == EntryList.shownPage(token),
               "a session's token in a stored login page is not shown, nor given to an agent")
         for page in ["https://evil.example/S3CR3T", "javascript:S3CR3T", nil] {
-            check(AgentRotations.logins([paged(page)], now: Date(timeIntervalSince1970: 1_000)).first?.changeUrl == "https://bank.example/",
+            check(EntryList.agentPage(paged(page)) == "https://bank.example/",
                   "an agent starts on the login's own site (\(page ?? "no page"))")
         }
         check(Items.lastFour("4111 1111 1111 1111") == "1111" && Items.lastFour("4321") == "" && Items.lastFour("12345678") == "5678",

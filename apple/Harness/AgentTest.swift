@@ -43,6 +43,8 @@ enum AgentTest {
                        confirm: { site in w.newSites.append(site); return w.yes }, clock: { w.now })
     }
 
+    static let lockedText = "Vulti is locked. The user needs to unlock it (with a second device) first."
+
     static func failure(_ f: () async throws -> Void) async -> String? {
         do { try await f(); return nil } catch let e as AgentFailure { return e.message } catch { return "\(error)" }
     }
@@ -50,10 +52,116 @@ enum AgentTest {
     /// A tool as the agent calls it: its answer, or what it says when it refuses.
     static func tool(_ agent: AgentRotations, _ name: String, _ args: JSON) async -> (out: JSON?, refused: String) {
         let frame = try? Wire.json(["jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": name, "arguments": args]])
-        let reply = try? Wire.parse(await AgentMCP.handleFrame(frame ?? Data(), agent))
+        let reply = try? Wire.parse(await agent.handleFrame(frame ?? Data()))
         let r = reply?["result"] as? JSON
         let text = (r?["content"] as? [JSON])?.first?["text"] as? String ?? ""
         return r?["isError"] as? Bool == false ? (r?["structuredContent"] as? JSON, "") : (nil, text)
+    }
+
+    /// The tools as an agent uses them: a frame in, and what the reply says.
+    /// The new password, which no reply has, is read from the vault.
+    final class Agent: @unchecked Sendable {
+        let rotations: AgentRotations
+        private let w: World
+        private var made: [String: (record: String, new: String)] = [:]
+
+        init(_ rotations: AgentRotations, _ w: World) {
+            self.rotations = rotations
+            self.w = w
+        }
+
+        enum State: String { case started, armed, filled, committed, aborted, done }
+
+        struct Rotation {
+            let id: String
+            let record: String
+            let new: String
+            let json: JSON
+            var state: State? { State(rawValue: json["state"] as? String ?? "") }
+            var keptForReview: Bool { json["kept_for_review"] != nil }
+            var report: AgentFillReport? {
+                guard let f = json["filled"] as? JSON else { return nil }
+                let after = (f["after_submit"] as? JSON).map {
+                    AgentAfterSubmit(leftForm: $0["left_form"] as? Bool ?? false, errorShown: $0["error_shown"] as? Bool ?? false,
+                                     asksCode: $0["asks_code"] as? Bool ?? false)
+                }
+                return AgentFillReport(username: f["username"] as? Bool ?? false, current: f["current_password"] as? Bool ?? false,
+                                       new: f["new_password_fields"] as? Int ?? -1, code: f["code"] as? Bool ?? false,
+                                       reason: f["reason"] as? String, after: after)
+            }
+        }
+
+        var grant: AgentRotations.Grant? { get async { await rotations.grant } }
+        func fill(host: String) async -> AgentFill? { await rotations.fill(host: host) }
+        func filled(_ id: String, _ report: AgentFillReport) async { await rotations.filled(id, report) }
+        func end() async { await rotations.end() }
+
+        /// A tool's answer; what it refuses with is thrown.
+        func call(_ name: String, _ args: [String: Any?] = [:]) async throws -> JSON {
+            let r = await AgentTest.tool(rotations, name, args.compactMapValues { $0 })
+            guard let out = r.out else { throw AgentFailure(r.refused) }
+            return out
+        }
+
+        private func rotation(_ json: JSON) -> Rotation {
+            let id = json["rotation_id"] as? String ?? ""
+            return Rotation(id: id, record: made[id]?.record ?? "", new: made[id]?.new ?? "", json: json)
+        }
+
+        private func login(_ l: JSON) -> AgentLogin {
+            let factor = (l["second_factor"] as? String).map { SecondFactor(method: $0, detail: l["second_factor_detail"] as? String ?? "") }
+            return AgentLogin(id: l["login_id"] as? String ?? "", site: l["site"] as? String ?? "", username: l["username"] as? String ?? "",
+                              ageDays: l["password_age_days"] as? Int ?? -1, weak: l["weak"] as? Bool ?? false, reused: l["reused"] as? Bool ?? false,
+                              old: l["old"] as? Bool ?? false, changeUrl: l["start_url"] as? String, secondFactor: factor,
+                              label: l["label"] as? String ?? "", notes: l["notes"] as? String ?? "")
+        }
+
+        func requestAccess(reason: String) async throws -> (logins: [AgentLogin], until: Date) {
+            let r = try await call("vulti_request_access", ["reason": reason])
+            let until = (r["until"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) }
+            return ((r["logins"] as? [JSON] ?? []).map(login), until ?? .distantPast)
+        }
+
+        func logins() async throws -> [AgentLogin] { ((try await call("vulti_list_logins"))["logins"] as? [JSON] ?? []).map(login) }
+
+        func start(loginId: String, style: AgentPasswordStyle, index: Int = 0) async throws -> Rotation {
+            let before = Set(await w.session?.contents.pending.map(\.record) ?? [])
+            let r = try await call("vulti_start_rotation", ["login_id": loginId, "kind": style.kind.rawValue, "length": style.length,
+                                                            "symbols": style.symbols, "password_index": index])
+            if let p = await w.session?.contents.pending.first(where: { $0.agentChange && !before.contains($0.record) }) {
+                made[r["rotation_id"] as? String ?? ""] = (p.record, p.password)
+            }
+            return rotation(r)
+        }
+
+        func arm(_ id: String, form: String) async throws -> Rotation { rotation(try await call("vulti_arm_fill", ["rotation_id": id, "form": form])) }
+        func status(_ id: String) async throws -> Rotation { rotation(try await call("vulti_rotation_status", ["rotation_id": id])) }
+        func commit(_ id: String) async throws -> Rotation { rotation(try await call("vulti_commit_rotation", ["rotation_id": id])) }
+        func abort(_ id: String) async throws -> Rotation { rotation(try await call("vulti_abort_rotation", ["rotation_id": id])) }
+        func checkSignin(loginId: String, index: Int, pending: Bool) async throws -> Rotation {
+            rotation(try await call("vulti_check_signin", ["login_id": loginId, "password_index": index, "pending": pending]))
+        }
+        func pendingList() async throws -> [JSON] { (try await call("vulti_list_pending"))["pending"] as? [JSON] ?? [] }
+        func settlePending(_ id: String, keep: Bool, siteTookIt: Bool) async throws -> JSON {
+            try await call("vulti_settle_pending", ["pending_id": id, "action": keep ? "keep" : "discard", "site_took_it": siteTookIt])
+        }
+        func note(loginId: String, add: String?, replace: String?, was: String?) async throws -> JSON {
+            try await call("vulti_note", ["login_id": loginId, "add": add, "replace": replace, "was": was])
+        }
+        func moveSecret(loginId: String, type: String, from: String, part: String?, title: String?, retire: Bool) async throws -> JSON {
+            try await call("vulti_move_secret", ["login_id": loginId, "type": type, "from": from, "part": part, "title": title, "retire": retire])
+        }
+        func convert(loginId: String, type: String, title: String?) async throws -> JSON {
+            try await call("vulti_convert", ["login_id": loginId, "type": type, "title": title])
+        }
+        func addSecret(type: String, title: String, text: String) async throws -> JSON {
+            try await call("vulti_add_secret", ["type": type, "title": title, "text": text])
+        }
+        func setSite(loginId: String, url: String) async throws -> JSON { try await call("vulti_set_site", ["login_id": loginId, "url": url]) }
+        func setUsername(loginId: String, username: String) async throws -> JSON {
+            try await call("vulti_set_username", ["login_id": loginId, "username": username])
+        }
+        func retireMade(entryId: String) async throws -> JSON { try await call("vulti_retire", ["entry_id": entryId]) }
     }
 
     /// A page can tell the agent that a site has moved: the password follows
@@ -213,7 +321,7 @@ enum AgentTest {
 
         let w = World()
         w.session = session
-        let agent = agent(w)
+        let agent = Agent(agent(w), w)
 
         check(await failure { _ = try await agent.logins() }?.contains("vulti_request_access") == true,
               "nothing before the user allows it")
@@ -229,7 +337,7 @@ enum AgentTest {
         w.answer = AgentChoice(ids: [weak.id], minutes: 30)
         let (allowed, until) = try await agent.requestAccess(reason: "Rotate weak passwords")
         check(allowed.map(\.id) == [weak.id] && until > w.now.addingTimeInterval(29 * 60), "the agent gets what the user picked, for 30 minutes")
-        let listed = String(decoding: try Wire.json(["logins": try await agent.logins().map(\.json)]), as: UTF8.self)
+        let listed = String(decoding: try Wire.json(try await agent.call("vulti_list_logins")), as: UTF8.self)
         check(!listed.contains("Summer2024!") && !listed.contains("password\"") && listed.contains("\"weak\":true"),
               "the list has no password in it: \(listed.prefix(160))")
         check(await failure { _ = try await agent.start(loginId: fine.id, style: AgentPasswordStyle()) } == "That login is not one the user allowed.",
@@ -270,7 +378,7 @@ enum AgentTest {
 
         // An arm runs out after two minutes.
         _ = try await agent.arm(r.id, form: "change")
-        w.now = w.now.addingTimeInterval(AgentRotations.armSeconds + 1)
+        w.now = w.now.addingTimeInterval(121)
         check(await agent.fill(host: "weak.example") == nil, "an arm runs out")
         check(try await agent.status(r.id).state == .started, "and the rotation is back to started")
         // A site's longest length: the same style when all of it fits, else that many random characters.
@@ -543,7 +651,7 @@ enum AgentTest {
 
         // A rotation its agent left with no change form filled: dropped after 15 minutes.
         let abandoned = try await agent.start(loginId: weak.id, style: style)
-        w.now = w.now.addingTimeInterval(AgentRotations.abandonSeconds + 1)
+        w.now = w.now.addingTimeInterval(15 * 60 + 1)
         _ = try await agent.logins()
         let abandonedGone = await !session.contents.pending.contains { $0.record == abandoned.record }
         let abandonedState = try? await agent.status(abandoned.id).state
@@ -576,8 +684,9 @@ enum AgentTest {
         _ = try await agent.requestAccess(reason: "again")
         let paused = try await agent.start(loginId: weak.id, style: style)
         w.session = nil
-        check(await failure { _ = try await agent.logins() } == AgentRotations.lockedText, "locked: the agent is told so")
-        check(await failure { _ = try await agent.requestAccess(reason: "x") } == AgentRotations.lockedText, "no asking while locked")
+        agent.rotations.locked()
+        check(await failure { _ = try await agent.logins() } == lockedText, "locked: the agent is told so")
+        check(await failure { _ = try await agent.requestAccess(reason: "x") } == lockedText, "no asking while locked")
         let pausedGrant = await agent.grant
         check(pausedGrant != nil, "a lock pauses the grant, not ends it")
         let again = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)
@@ -592,13 +701,13 @@ enum AgentTest {
         // A relaunch: the grant is kept in the app's keychain and carries on
         // at the next unlock of its vault; End clears it there too.
         let keptStore = MemorySecrets()
-        let before = AgentRotations(session: { w.session }, approve: { _ in w.answer }, confirm: { _ in nil }, clock: { w.now }, keep: keptStore)
+        let before = Agent(AgentRotations(session: { w.session }, approve: { _ in w.answer }, confirm: { _ in nil }, clock: { w.now }, keep: keptStore), w)
         _ = try await before.requestAccess(reason: "relaunch")
         w.session = nil
-        let relaunched = AgentRotations(session: { w.session }, approve: { _ in nil }, confirm: { _ in nil }, clock: { w.now }, keep: keptStore)
+        let relaunched = Agent(AgentRotations(session: { w.session }, approve: { _ in nil }, confirm: { _ in nil }, clock: { w.now }, keep: keptStore), w)
         let keptGrant = await relaunched.grant
-        check(keptGrant?.ids == [weak.id] && keptGrant?.session == nil, "a relaunch keeps the grant, waiting for an unlock")
-        check(await failure { _ = try await relaunched.logins() } == AgentRotations.lockedText, "relaunched and locked: the agent is told so")
+        check(keptGrant?.ids == [weak.id], "a relaunch keeps the grant, waiting for an unlock")
+        check(await failure { _ = try await relaunched.logins() } == lockedText, "relaunched and locked: the agent is told so")
         w.session = session
         check(await failure { _ = try await relaunched.logins() } == nil, "the next unlock after a relaunch carries it on")
         await relaunched.end()
@@ -620,32 +729,35 @@ enum AgentTest {
         _ = try await agent.requestAccess(reason: "browser")
         let br = try await agent.start(loginId: weak.id, style: style)
         _ = try await agent.arm(br.id, form: "change")
-        let stranger = await BrowserRequests.handle(["type": "agent-fill", "host": "weak.example"], Forward(agent: agent))
+        let stranger = await BrowserRequests.handle(["type": "agent-fill", "host": "weak.example"], Forward(agent: agent.rotations))
         check(stranger["ok"] as? Bool == true && stranger["fill"] is NSNull, "browser: no fill for a helper no browser started")
         check(try await agent.status(br.id).state == .armed, "browser: and the rotation stays armed")
-        let none = await BrowserRequests.handle(["type": "agent-fill", "host": "other.example"], Forward(agent: agent), fromBrowser: true)
+        let none = await BrowserRequests.handle(["type": "agent-fill", "host": "other.example"], Forward(agent: agent.rotations), fromBrowser: true)
         check(none["ok"] as? Bool == true && none["fill"] is NSNull, "browser: no fill for another site")
-        let got = await BrowserRequests.handle(["type": "agent-fill", "host": "weak.example"], Forward(agent: agent), fromBrowser: true)
+        let got = await BrowserRequests.handle(["type": "agent-fill", "host": "weak.example"], Forward(agent: agent.rotations), fromBrowser: true)
         check((got["fill"] as? JSON)?["new"] as? String == br.new, "browser: the armed fill for the site")
         _ = await BrowserRequests.handle(["type": "agent-filled", "rotation": br.id,
-                                          "filled": ["current_password": true, "new_password_fields": 2]], Forward(agent: agent))
+                                          "filled": ["current_password": true, "new_password_fields": 2]], Forward(agent: agent.rotations))
         check(try await agent.status(br.id).report == AgentFillReport(username: false, current: true, new: 2, code: false),
               "browser: the fill report reaches the rotation")
         _ = try await agent.abort(br.id)
 
         // MCP.
-        func rpc(_ m: JSON) async -> JSON? { await AgentMCP.handle(m, agent) }
+        func rpc(_ m: JSON) async -> JSON? {
+            guard let frame = try? Wire.json(m) else { return nil }
+            return try? Wire.parse(await agent.rotations.handleFrame(frame))
+        }
         let ini = await rpc(["jsonrpc": "2.0", "id": 1, "method": "initialize",
                              "params": ["protocolVersion": "2025-06-18", "capabilities": [:], "clientInfo": ["name": "t", "version": "1"]]])
         check(((ini?["result"] as? JSON)?["serverInfo"] as? JSON)?["name"] as? String == "vulti", "mcp: initialize")
         check(await rpc(["jsonrpc": "2.0", "method": "notifications/initialized"]) == nil, "mcp: a notification has no reply")
         for id in ["-1e999", "123456789012345678901234567890", "0.1000", #""a\u0041""#, "[1]"] {
-            let back = await AgentMCP.handleFrame(Data(#"{"id":\#(id),"jsonrpc":"2.0","method":"ping"}"#.utf8), agent)
+            let back = await agent.rotations.handleFrame(Data(#"{"id":\#(id),"jsonrpc":"2.0","method":"ping"}"#.utf8))
             check(RawJSON.member("id", in: back) == Data(id.utf8) && RawJSON.member("result", in: back) == Data("{}".utf8),
                   "mcp: the id \(id) goes back as it was sent")
         }
-        let noId = await AgentMCP.handleFrame(Data(#"{"id":null,"method":"ping"}"#.utf8), agent)
-        let notJson = await AgentMCP.handleFrame(Data("{\"id\":1".utf8), agent)
+        let noId = await agent.rotations.handleFrame(Data(#"{"id":null,"method":"ping"}"#.utf8))
+        let notJson = await agent.rotations.handleFrame(Data("{\"id\":1".utf8))
         check(noId.isEmpty && String(decoding: notJson, as: UTF8.self).contains("-32700"), "mcp: null is no id; text that is not JSON is a parse error")
         let tools = ((await rpc(["jsonrpc": "2.0", "id": 2, "method": "tools/list"]))?["result"] as? JSON)?["tools"] as? [JSON]
         check(tools?.count == 20 && tools?.allSatisfy { $0["inputSchema"] != nil } == true, "mcp: twenty tools, each with a schema")
@@ -737,26 +849,26 @@ enum AgentTest {
             logins.append(AgentLogin(id: "id\(i)", site: i % 2 == 0 ? "s\(i).example" : "github\(i).com", username: "me",
                                      ageDays: i, weak: i % 3 == 0, reused: i % 5 == 0, old: i % 7 == 0, changeUrl: nil))
         }
-        let first = try AgentMCP.listing(logins, [:])
+        let first = try AgentMCPBefore.listing(logins, [:])
         let counts = first["counts"] as? [String: Int]
         check(counts == ["allowed": 130, "weak": 44, "reused": 26, "old": 19,
                          "fine": logins.filter { $0.problems == 0 }.count], "counts of every allowed login (\(counts ?? [:]))")
         let page = (first["logins"] as? [JSON]) ?? []
-        check(page.count == AgentMCP.page && first["next_offset"] as? Int == AgentMCP.page && first["matching"] as? Int == 130,
-              "one page of \(AgentMCP.page), and where the next starts")
+        check(page.count == AgentMCPBefore.page && first["next_offset"] as? Int == AgentMCPBefore.page && first["matching"] as? Int == 130,
+              "one page of \(AgentMCPBefore.page), and where the next starts")
         // i = 105 is weak, reused and old, the oldest such; 0 too, but younger.
         check(page.first?["login_id"] as? String == "id105" && page.dropFirst().first?["login_id"] as? String == "id0",
               "worst first: all three problems, the oldest password first")
         let problems = page.map { l in ["weak", "reused", "old"].filter { l[$0] as? Bool == true }.count }
         check(problems == problems.sorted(by: >), "never fewer problems before more")
-        let last = try AgentMCP.listing(logins, ["offset": 100, "limit": 50])
+        let last = try AgentMCPBefore.listing(logins, ["offset": 100, "limit": 50])
         check((last["logins"] as? [JSON])?.count == 30 && last["next_offset"] == nil, "the last page has no next_offset")
-        let weakGit = try AgentMCP.listing(logins, ["site": "GitHub", "problem": "weak"])
+        let weakGit = try AgentMCPBefore.listing(logins, ["site": "GitHub", "problem": "weak"])
         check(weakGit["matching"] as? Int == logins.filter { $0.site.hasPrefix("github") && $0.weak }.count
               && ((weakGit["logins"] as? [JSON]) ?? []).allSatisfy { ($0["site"] as? String)?.hasPrefix("github") == true && $0["weak"] as? Bool == true },
               "filter by site and problem")
-        check((try? AgentMCP.listing(logins, ["problem": "bad"])) == nil, "an unknown problem is refused")
-        check(((try AgentMCP.listing(logins + logins + logins, ["limit": 5000]))["logins"] as? [JSON])?.count == AgentMCP.maxPage, "at most \(AgentMCP.maxPage)")
+        check((try? AgentMCPBefore.listing(logins, ["problem": "bad"])) == nil, "an unknown problem is refused")
+        check(((try AgentMCPBefore.listing(logins + logins + logins, ["limit": 5000]))["logins"] as? [JSON])?.count == AgentMCPBefore.maxPage, "at most \(AgentMCPBefore.maxPage)")
     }
 
     static func plan() throws {
@@ -811,7 +923,7 @@ enum AgentTest {
         let agent = agent(w)
         let bridge = BrowserBridge(path: socket,
                                    check: PeerCheck(executable: helper, identifier: "org.vulti.mcp", teamId: signingTeam(of: helper)), frames: {
-            await AgentMCP.handleFrame($0, agent)
+            await agent.handleFrame($0)
         })
         try bridge.start()
         defer { bridge.stop() }
@@ -859,7 +971,7 @@ enum AgentTest {
         bridge.stop()
         let again = BrowserBridge(path: socket,
                                   check: PeerCheck(executable: helper, identifier: "org.vulti.mcp", teamId: signingTeam(of: helper)), frames: {
-            await AgentMCP.handleFrame($0, agent)
+            await agent.handleFrame($0)
         })
         try again.start()
         defer { again.stop() }

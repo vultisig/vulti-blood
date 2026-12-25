@@ -2039,6 +2039,7 @@ final class AppModel: ObservableObject {
         // next unlock of this vault carries it on (SPEC.md 6.22).
         answerAgent(nil)
         answerAgentSite(nil)
+        agent?.locked()
         #endif
         stopFlow()
         lockedForAutoSync()

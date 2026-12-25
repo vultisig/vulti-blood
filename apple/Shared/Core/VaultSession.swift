@@ -21,11 +21,20 @@ final class ClosedFlag: @unchecked Sendable {
     func set() { lock.withLock { closed = true } }
 }
 
+/// How many vaults were unlocked since the app started.
+private enum Unlocks {
+    private static let lock = NSLock()
+    private static var count: UInt64 = 0
+    static func next() -> UInt64 { lock.withLock { count += 1; return count } }
+}
+
 actor VaultSession {
     /// Set at lock: the follow-up work still queued (activity, decoy,
     /// shares) must not write the slot any more, or it could put back what
     /// a later Add device or rename wrote.
     nonisolated let closed = ClosedFlag()
+    /// Another number for each unlock.
+    nonisolated let unlock = Unlocks.next()
     nonisolated let stored: StoredVault
     nonisolated let unlocked: UnlockedVault
     private let store: VaultStore?

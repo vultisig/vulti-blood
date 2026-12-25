@@ -1,6 +1,6 @@
 // The agents' MCP server (docs/SPEC.md 6.22): serves the bundled vulti-mcp
-// helper's socket, answers MCP with AgentMCP, and keeps the rotations
-// (AgentRotations) against the unlocked vault. The extension's fills come
+// helper's socket, and answers MCP with AgentRotations, against the
+// unlocked vault. The extension's fills come
 // in through BrowserService.
 import AppKit
 import Foundation
@@ -50,7 +50,7 @@ final class AgentService {
         let rotations = self.rotations
         let b = BrowserBridge(path: VaultStore.appSupport().appendingPathComponent("agent.sock").path,
                               check: .forBundledHelper(helper, identifier: Self.helperIdentifier), frames: {
-            await AgentMCP.handleFrame($0, rotations)
+            await rotations.handleFrame($0)
         })
         do {
             try b.start()
