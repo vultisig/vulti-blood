@@ -299,3 +299,27 @@ Android SDK 36, `jna-5.17.0.jar` (CI's checksum). Suites: `cloud/suite.sh`.
 - Blood `vulti-mcp`: `mcp update 150 82`, `mcp swap 60 92`, `relay_wipe ssh`, the `agents` part of `harness-helpers/build.sh`.
 - `protocol_wipes` on a Mac in DEBUG as well as release, to compare with the Linux failures.
 - Every Blood port: the arm64 machine code after today's changes.
+
+## Cloud state, 2026-12-25 07:45 UTC
+
+- **Agent tools: NOT fit to merge or ship at `6505d9a`.** Independent review:
+  `cloud/agent-review.md` (1 high, 4 medium findings; a kept new password can
+  be moved into another login and filled on its site). Fixes: a session works
+  on `vulti-wip/align-agent` (fast-forward only), report `cloud/agent-fixes.md`.
+  Step 4 (the merge into a branch from `align-core`) waits for it. The
+  deletion branch must be rebased again after it.
+- **Owner's decisions since:** 11 (wipes of returned secrets wait for
+  `vulti/scrub`) and 12 (only the user may discard a pending save a page may
+  have received; `vulti_set_site` asks in the app). `reports/decisions.md`.
+- **Handshake secrets left in freed memory** (found via the two failing
+  `protocol_wipes` tests on Linux): `reports/hardening/handshake-wipe/`.
+  A session lands it privately as `vulti-wip/harden-handshake-wipe`.
+- **Blood, done by their sessions' own numbers:** seal, sshroot (+ seal_kept,
+  open_kept), quick, passkey, actlog (activity and backup), the six primitives
+  on Linux x86-64 and NIST ACVP (ML-KEM-768 167/167, ML-DSA-65 235/235, both
+  sides). Running: group, rng, sharing; the sjson non-UTF-8 sweep; the fork.
+- **Not applied, for the owner:** `reports/crypto/linux-keys-harness.patch`
+  (run it on a Mac first).
+- **Needs a Mac, added:** the review's attack tests as Swift tests, on and
+  off, and its items 2 to 5 (`cloud/agent-review.md`, "Needs a Mac"); every
+  Swift change of the fix session ("written, not compiled or run").
