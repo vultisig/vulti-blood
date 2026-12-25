@@ -1,0 +1,492 @@
+// Known answers and edges. The published vectors are in vectors_tests.blood,
+// generated from the vector files of the cached crate sources by
+// harness-p256/gen-vectors.py; the helpers they call are here. Nothing in
+// this file is a vector typed from memory: where a value is written out, the
+// harness checks the same value against the Rust crate (tests/vectors.rs).
+namespace p256.tests
+
+fn unhex(s: str) -> Vec<u8> { std.enc.hex_decode_vec(s) ?? [] }
+
+fn hex(b: [u8]) -> str { std.enc.hex_str(b) }
+
+/// The SEC1 bytes of a point, in hex; "failed" if it cannot be.
+fn enc(p: p256.Point, compress: bool) -> str {
+    let out: [u8; 65] = [0; 65]
+    let n = try { p256.encode(p256.to_affine(p), compress, mut out)? } catch { _ => { return "failed" } }
+    hex(out[0..n])
+}
+
+fn enc_affine(a: p256.Affine) -> str { enc(p256.point_of(a), false) }
+
+/// Decodes and encodes again, or says how it was refused.
+fn recode(h: str, compress: bool) -> str {
+    let a = try { p256.decode(unhex(h))? } catch { e => { return "refused" } }
+    enc(p256.point_of(a), compress)
+}
+
+fn key_ok(h: str) -> bool {
+    try { let _ = p256.decode_key(unhex(h))?; true } catch { _ => false }
+}
+
+fn limbs(h: str) -> [u64; 4] { p256.limbs_of(unhex(h)) }
+
+fn fhex(x: [u64; 4], md: p256.Modulus) -> str {
+    let out: [u8; 32] = [0; 32]
+    p256.bytes_of(p256.from_mont(x, md), mut out)
+    hex(out)
+}
+
+fn fe(h: str, md: p256.Modulus) -> [u64; 4] { p256.to_mont(limbs(h), md) }
+
+const G_X: str = "6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296"
+const G_Y: str = "4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5"
+const P_HEX: str = "ffffffff00000001000000000000000000000000ffffffffffffffffffffffff"
+const P_MINUS_1: str = "ffffffff00000001000000000000000000000000fffffffffffffffffffffffe"
+const N_HEX: str = "ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551"
+const N_MINUS_1: str = "ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632550"
+const ZERO: str = "0000000000000000000000000000000000000000000000000000000000000000"
+const ONE: str = "0000000000000000000000000000000000000000000000000000000000000001"
+
+// ------------------------------------------------- helpers of the vectors
+
+fn kat_mul(k: str, x: str, y: str) {
+    let want = "04${x}${y}"
+    let s = limbs(k)
+    assert enc(p256.mul_base(s), false) == want
+    assert enc(p256.mul(p256.generator(), s), false) == want
+    // And through the bytes, compressed.
+    assert recode(want, false) == want
+    assert recode(recode(want, true), false) == want
+}
+
+fn kat_doublings(want: [str]) {
+    let x = p256.FP.one
+    for w in want {
+        assert fhex(x, p256.FP) == w
+        // Three ways of doubling agree.
+        let two = fe("0000000000000000000000000000000000000000000000000000000000000002", p256.FP)
+        assert fhex(p256.mmul(x, two, p256.FP), p256.FP) == fhex(p256.madd(x, x, p256.FP), p256.FP)
+        x = p256.madd(x, x, p256.FP)
+    }
+}
+
+fn kat_siggen(d: str, qx: str, qy: str, k: str, m: str, r: str, s: str) {
+    let key = "04${qx}${qy}"
+    assert enc(p256.mul_base(limbs(d)), false) == key
+    let sig: [u8; 64] = [0; 64]
+    let ok = try { p256.sign_prehash_with_nonce(unhex(d), unhex(m), unhex(k), mut sig)?; true } catch { _ => false }
+    assert ok
+    assert hex(sig) == "${r}${s}"
+    assert verdict(key, m, "${r}${s}") == "valid"
+    // Its own nonce (RFC 6979) gives another signature, as valid.
+    let own: [u8; 64] = [0; 64]
+    let ok2 = try { p256.sign_prehash(unhex(d), unhex(m), mut own)?; true } catch { _ => false }
+    assert ok2
+    assert hex(own) != "${r}${s}"
+    assert verdict(key, m, hex(own)) == "valid"
+}
+
+/// "valid", "not valid", or how the key or the signature was refused, for a
+/// digest and r ‖ s.
+fn verdict(key: str, digest: str, sig: str) -> str {
+    try {
+        if p256.verify_prehash(unhex(key), unhex(digest), unhex(sig))? { "valid" } else { "not valid" }
+    } catch {
+        p256.Error.BadPoint => "bad key",
+        p256.Error.BadSignature => "bad signature",
+        _ => "other",
+    }
+}
+
+fn kat_rfc6979(x: str, msg: str, want: str) {
+    let sig: [u8; 64] = [0; 64]
+    let ok = try { p256.sign(unhex(x), unhex(msg), mut sig)?; true } catch { _ => false }
+    assert ok
+    assert hex(sig) == want
+    let key = unhex(enc(p256.mul_base(limbs(x)), false))
+    let good = try { p256.verify(key, unhex(msg), sig)? } catch { _ => false }
+    assert good
+}
+
+fn kat_prehash(x: str, digest: str, want: str) {
+    let sig: [u8; 64] = [0; 64]
+    let ok = try { p256.sign_prehash(unhex(x), unhex(digest), mut sig)?; true } catch { _ => false }
+    assert ok
+    assert hex(sig) == want
+    assert verdict(enc(p256.mul_base(limbs(x)), true), digest, want) == "valid"
+}
+
+fn kat_h2c(dst: str, msg: str, px: str, py: str, u0: str, u1: str, q0x: str, q0y: str, q1x: str, q1y: str) {
+    let uniform: [u8; 96] = [0; 96]
+    let ok = try { p256.expand_xmd(unhex(msg), unhex(dst), mut uniform)?; true } catch { _ => false }
+    assert ok
+    let a = p256.reduce_wide(uniform[0..48], p256.FP)
+    let b = p256.reduce_wide(uniform[48..96], p256.FP)
+    assert fhex(a, p256.FP) == u0
+    assert fhex(b, p256.FP) == u1
+    let q0 = p256.sswu(a)
+    let q1 = p256.sswu(b)
+    assert enc_affine(q0) == "04${q0x}${q0y}"
+    assert enc_affine(q1) == "04${q1x}${q1y}"
+    assert enc(p256.add(p256.point_of(q0), p256.point_of(q1)), false) == "04${px}${py}"
+    let whole = try { enc(p256.hash_to_curve(unhex(msg), unhex(dst))?, false) } catch { _ => "failed" }
+    assert whole == "04${px}${py}"
+}
+
+fn kat_xmd(dst: str, msg: str, want: str) {
+    let out: Vec<u8> = [0u8 for _ in 0..(want.len() / 2)]
+    let ok = try { p256.expand_xmd(unhex(msg), unhex(dst), mut out)?; true } catch { _ => false }
+    assert ok
+    assert hex(out) == want
+}
+
+fn kat_wycheproof(i: u64, x: str, y: str, msg: str, der: str, pass: bool) needs { std.test.Asserts } {
+    let key = unhex("04${x}${y}")
+    let sig: [u8; 64] = [0; 64]
+    let got = try {
+        p256.sig_of_der(unhex(der), mut sig)?
+        p256.verify(key, unhex(msg), sig)?
+    } catch { _ => false }
+    if got != pass { std.test.fail_msg("Wycheproof vector ${i}: got ${got}, want ${pass}") }
+}
+
+// ------------------------------------------------------- field and scalars
+
+test "field: the edges of p" {
+    let f = p256.FP
+    let m1 = fe(P_MINUS_1, f)
+    let one = fe(ONE, f)
+    let zero = fe(ZERO, f)
+    // (p-1) + 1 = 0, 0 - 1 = p-1, (p-1)^2 = 1, -(0) = 0, -(1) = p-1
+    assert fhex(p256.madd(m1, one, f), f) == ZERO
+    assert fhex(p256.msub(zero, one, f), f) == P_MINUS_1
+    assert fhex(p256.msqr(m1, f), f) == ONE
+    assert fhex(p256.mneg(zero, f), f) == ZERO
+    assert fhex(p256.mneg(one, f), f) == P_MINUS_1
+    assert fhex(p256.madd(m1, m1, f), f) == "ffffffff00000001000000000000000000000000fffffffffffffffffffffffd"
+    // 1 / (p-1) = p-1, 1 / 1 = 1, and the "inverse" of 0 is 0.
+    assert fhex(p256.minv(m1, f), f) == P_MINUS_1
+    assert fhex(p256.minv(one, f), f) == ONE
+    assert fhex(p256.minv(zero, f), f) == ZERO
+    assert p256.is_zero(zero) == 1 && p256.is_zero(one) == 0
+    assert p256.eq(m1, m1) == 1 && p256.eq(m1, one) == 0
+}
+
+test "field: a number not below p is refused, p - 1 is not" {
+    assert (try { let _ = p256.canon_of(unhex(P_HEX), p256.FP)?; false } catch { _ => true })
+    assert (try { let _ = p256.canon_of(unhex("ffffffff00000001000000000000000000000001000000000000000000000000"), p256.FP)?; false } catch { _ => true })
+    assert (try { let _ = p256.canon_of(unhex("ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"), p256.FP)?; false } catch { _ => true })
+    assert (try { let _ = p256.canon_of(unhex(P_MINUS_1), p256.FP)?; true } catch { _ => false })
+    // 31 and 33 bytes.
+    assert (try { let _ = p256.canon_of(unhex(P_MINUS_1)[1..32], p256.FP)?; false } catch { _ => true })
+    assert (try { let _ = p256.canon_of(unhex("00${ONE}"), p256.FP)?; false } catch { _ => true })
+}
+
+test "field: square roots" {
+    let f = p256.FP
+    // 4 has one; its square is 4. A root of x^2 is x or -x.
+    let (r, ok) = p256.fsqrt(fe("0000000000000000000000000000000000000000000000000000000000000004", f))
+    assert ok == 1
+    assert fhex(p256.msqr(r, f), f) == "0000000000000000000000000000000000000000000000000000000000000004"
+    let x = fe(G_X, f)
+    let (r2, ok2) = p256.fsqrt(p256.msqr(x, f))
+    assert ok2 == 1
+    assert fhex(r2, f) == G_X || fhex(p256.mneg(r2, f), f) == G_X
+    // -1 has none (p is 3 mod 4), and 0 has 0.
+    let (_, ok3) = p256.fsqrt(fe(P_MINUS_1, f))
+    assert ok3 == 0
+    let (r4, ok4) = p256.fsqrt(fe(ZERO, f))
+    assert ok4 == 1 && p256.is_zero(r4) == 1
+}
+
+test "scalars: the edges of n" {
+    let q = p256.FQ
+    let m1 = fe(N_MINUS_1, q)
+    let one = fe(ONE, q)
+    assert fhex(p256.madd(m1, one, q), q) == ZERO
+    assert fhex(p256.msqr(m1, q), q) == ONE
+    assert fhex(p256.minv(m1, q), q) == N_MINUS_1
+    assert fhex(p256.mmul(p256.minv(fe(G_X, q), q), fe(G_X, q), q), q) == ONE
+    assert (try { let _ = p256.scalar_of(unhex(N_HEX))?; false } catch { _ => true })
+    assert (try { let _ = p256.scalar_of(unhex(N_MINUS_1))?; true } catch { _ => false })
+    assert (try { let _ = p256.scalar_of(unhex(ZERO))?; true } catch { _ => false })
+    // A secret key is not zero.
+    assert (try { let _ = p256.secret_of(unhex(ZERO))?; false } catch { _ => true })
+    assert (try { let _ = p256.secret_of(unhex(ONE))?; true } catch { _ => false })
+}
+
+test "reduction of wide numbers" {
+    // 2^256 mod p and mod n are the Montgomery ones; 64 bytes of ff; nothing.
+    let w = unhex("01${ZERO}")
+    assert fhex(p256.reduce_wide(w, p256.FP), p256.FP) == "00000000fffffffeffffffffffffffffffffffff000000000000000000000001"
+    assert fhex(p256.reduce_wide(w, p256.FQ), p256.FQ) == "00000000ffffffff00000000000000004319055258e8617b0c46353d039cdaaf"
+    assert fhex(p256.reduce_wide(unhex(""), p256.FP), p256.FP) == ZERO
+    assert fhex(p256.reduce_wide(unhex(P_HEX), p256.FP), p256.FP) == ZERO
+    assert fhex(p256.reduce_wide(unhex(N_HEX), p256.FQ), p256.FQ) == ZERO
+    assert fhex(p256.reduce_wide(unhex("${N_HEX}${N_HEX}"), p256.FQ), p256.FQ) == ZERO
+    assert fhex(p256.reduce_wide(unhex("ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"), p256.FP), p256.FP) == "00000004fffffffdfffffffffffffffefffffffbffffffff0000000000000002"
+}
+
+// ------------------------------------------------------------------ points
+
+test "points: the group law at its special cases" {
+    let g = p256.generator()
+    let o = p256.identity()
+    assert enc(g, false) == "04${G_X}${G_Y}"
+    assert enc(g, true) == "03${G_X}"
+    assert enc(o, true) == "00" && enc(o, false) == "00"
+    assert enc(p256.add(g, g), false) == enc(p256.double(g), false)
+    assert enc(p256.add(g, p256.neg(g)), false) == "00"
+    assert enc(p256.add(g, o), false) == enc(g, false)
+    assert enc(p256.add(o, g), false) == enc(g, false)
+    assert enc(p256.add(o, o), false) == "00"
+    assert enc(p256.double(o), false) == "00"
+    assert enc(p256.neg(o), false) == "00"
+    // (G + 2G) + 3G = 2 (3G), by other roads.
+    let g2 = p256.double(g)
+    let g3 = p256.add(g, g2)
+    assert enc(p256.add(g3, g3), true) == enc(p256.double(g3), true)
+    assert enc(p256.add(p256.add(g, g2), g3), true) == enc(p256.double(g3), true)
+}
+
+test "points: n G is the identity, (n - 1) G is -G, 0 P and k O are the identity" {
+    let g = p256.generator()
+    assert enc(p256.mul(g, limbs(N_HEX)), false) == "00"
+    assert enc(p256.mul(g, limbs(N_MINUS_1)), false) == enc(p256.neg(g), false)
+    assert enc(p256.mul(g, limbs(ZERO)), false) == "00"
+    assert enc(p256.mul(g, limbs(ONE)), false) == enc(g, false)
+    assert enc(p256.mul(p256.identity(), limbs(G_X)), false) == "00"
+    // k (l G) = l (k G)
+    let k = limbs(G_X)
+    let l = limbs(G_Y)
+    assert enc(p256.mul(p256.mul(g, k), l), true) == enc(p256.mul(p256.mul(g, l), k), true)
+}
+
+test "points: what decode takes and refuses" {
+    let g = "04${G_X}${G_Y}"
+    assert recode(g, true) == "03${G_X}"
+    assert recode("03${G_X}", false) == g
+    // The other y for the other tag: -G.
+    let neg = enc(p256.neg(p256.generator()), false)
+    assert recode("02${G_X}", false) == neg
+    assert neg != g
+    // The identity, as a point but not as a key.
+    assert recode("00", true) == "00"
+    assert !key_ok("00")
+    assert key_ok(g) && key_ok("03${G_X}")
+    // Compact: the smaller y of the two.
+    let c = recode("05${G_X}", false)
+    assert c == g || c == neg
+    assert (c == g) == (G_Y < hex(unhex(neg)[33..65]))
+    // Refused: empty, tags, lengths, hybrid forms, coordinates not below p,
+    // off the curve.
+    assert recode("", true) == "refused"
+    assert recode("01", true) == "refused"
+    assert recode("0000", true) == "refused"
+    assert recode("04", true) == "refused"
+    assert recode("06${G_X}${G_Y}", true) == "refused"
+    assert recode("07${G_X}${G_Y}", true) == "refused"
+    assert recode("04${G_X}", true) == "refused"
+    assert recode("03${G_X}${G_Y}", true) == "refused"
+    assert recode("04${G_X}${G_Y}00", true) == "refused"
+    assert recode("03${G_X}00", true) == "refused"
+    assert recode("04${G_X}${ONE}", true) == "refused"
+    assert recode("04${G_Y}${G_X}", true) == "refused"
+    assert recode("02${P_HEX}", true) == "refused"
+    assert recode("02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", true) == "refused"
+    assert recode("04${G_X}${P_HEX}", true) == "refused"
+    assert recode("04${P_HEX}${G_Y}", true) == "refused"
+    // x = 0 is on the curve (b is a square); the first x from p - 1 down
+    // that has no point is refused.
+    assert recode("02${ZERO}", false) != "refused"
+    let seen = false
+    let x = limbs(P_MINUS_1)
+    for _ in 0..8 {
+        let b: [u8; 33] = [0; 33]
+        b[0] = 2
+        p256.bytes_of(x, mut b[1..33])
+        if recode(hex(b), true) == "refused" { seen = true }
+        x[0] = x[0] - 1
+    }
+    assert seen
+}
+
+test "ecdh: both sides agree, and what is refused" {
+    let a = unhex(G_X)
+    let b = unhex(G_Y)
+    let pa = unhex(enc(p256.mul_base(p256.limbs_of(a)), true))
+    let pb = unhex(enc(p256.mul_base(p256.limbs_of(b)), false))
+    let x1: [u8; 32] = [0; 32]
+    let x2: [u8; 32] = [0xff; 32]
+    assert (try { p256.ecdh(a, pb, mut x1)?; true } catch { _ => false })
+    assert (try { p256.ecdh(b, pa, mut x2)?; true } catch { _ => false })
+    assert hex(x1) == hex(x2)
+    assert hex(x1) != ZERO
+    // It is the x of a b G.
+    let both = p256.mul(p256.mul_base(p256.limbs_of(a)), p256.limbs_of(b))
+    assert "04${hex(x1)}" == enc(both, false)[0..66]
+    let room: [u8; 32] = [0; 32]
+    let short: [u8; 31] = [0; 31]
+    assert (try { p256.ecdh(unhex(ZERO), pb, mut room)?; false } catch { e => e == p256.Error.BadScalar })
+    assert (try { p256.ecdh(unhex(N_HEX), pb, mut room)?; false } catch { e => e == p256.Error.BadScalar })
+    assert (try { p256.ecdh(a[0..31], pb, mut room)?; false } catch { e => e == p256.Error.BadScalar })
+    assert (try { p256.ecdh(a, unhex("00"), mut room)?; false } catch { e => e == p256.Error.BadPoint })
+    assert (try { p256.ecdh(a, unhex("04${G_X}${ONE}"), mut room)?; false } catch { e => e == p256.Error.BadPoint })
+    assert (try { p256.ecdh(a, pb, mut short)?; false } catch { e => e == p256.Error.Room })
+    assert hex(room) == ZERO
+}
+
+// ------------------------------------------------------------------- ECDSA
+
+fn signed(d: str, msg: str) -> str {
+    let sig: [u8; 64] = [0; 64]
+    try { p256.sign(unhex(d), unhex(msg), mut sig)? } catch { _ => { return "refused" } }
+    hex(sig)
+}
+
+fn verified(key: str, msg: str, sig: str) -> str {
+    try {
+        if p256.verify(unhex(key), unhex(msg), unhex(sig))? { "valid" } else { "not valid" }
+    } catch {
+        p256.Error.BadPoint => "bad key",
+        p256.Error.BadSignature => "bad signature",
+        _ => "other",
+    }
+}
+
+test "ecdsa: signs the same twice, verifies, and refuses what is changed" {
+    let d = G_Y
+    let key = enc(p256.mul_base(limbs(d)), true)
+    let sig = signed(d, "00010203")
+    assert sig != "refused"
+    assert signed(d, "00010203") == sig
+    assert signed(d, "00010204") != sig
+    assert verified(key, "00010203", sig) == "valid"
+    assert verified(key, "00010204", sig) == "not valid"
+    assert verified(key, "", sig) == "not valid"
+    let other = enc(p256.mul_base(limbs(G_X)), true)
+    assert verified(other, "00010203", sig) == "not valid"
+    // Every bit of r and s.
+    let raw = unhex(sig)
+    let bad: u64 = 0
+    for bit in 0..512 {
+        let m: Vec<u8> = raw.clone()
+        m[bit / 8] = m[bit / 8] ^ (1u8 << (bit % 8).to_u8())
+        if verified(key, "00010203", hex(m)) != "valid" { bad = bad + 1 }
+    }
+    assert bad == 512
+    // n - s is the other signature of the same message: valid, as in the crate.
+    let s = fe(sig[64..128], p256.FQ)
+    let twin = "${sig[0..64]}${fhex(p256.mneg(s, p256.FQ), p256.FQ)}"
+    assert twin != sig
+    assert verified(key, "00010203", twin) == "valid"
+}
+
+test "ecdsa: keys and signatures out of range" {
+    assert signed(ZERO, "00") == "refused"
+    assert signed(N_HEX, "00") == "refused"
+    assert signed(N_MINUS_1, "00") != "refused"
+    assert signed(ONE, "00") != "refused"
+    let key = "03${G_X}"
+    let sig = signed(ONE, "00")
+    assert verified(key, "00", sig) == "valid"
+    let r = sig[0..64]
+    let s = sig[64..128]
+    assert verified(key, "00", "${ZERO}${s}") == "bad signature"
+    assert verified(key, "00", "${r}${ZERO}") == "bad signature"
+    assert verified(key, "00", "${N_HEX}${s}") == "bad signature"
+    assert verified(key, "00", "${r}${N_HEX}") == "bad signature"
+    assert verified(key, "00", "${r}${N_MINUS_1}") == "not valid"
+    assert verified(key, "00", "${sig}00") == "bad signature"
+    assert verified(key, "00", sig[0..126]) == "bad signature"
+    assert verified(key, "00", "") == "bad signature"
+    assert verified("00", "00", sig) == "bad key"
+    assert verified("04${G_X}${ONE}", "00", sig) == "bad key"
+    assert verified("", "00", sig) == "bad key"
+}
+
+fn der(sig: str) -> str {
+    let out: [u8; 72] = [0; 72]
+    let n = try { p256.der_of_sig(unhex(sig), mut out)? } catch { _ => { return "refused" } }
+    hex(out[0..n])
+}
+
+fn undo(d: str) -> str {
+    let out: [u8; 64] = [0; 64]
+    try { p256.sig_of_der(unhex(d), mut out)? } catch { _ => { return "refused" } }
+    hex(out)
+}
+
+test "der: shapes and strictness" {
+    let one = ONE
+    let high = "80${ZERO[2..64]}"
+    // 1 and 1: the shortest.
+    assert der("${one}${one}") == "3006020101020101"
+    assert undo("3006020101020101") == "${one}${one}"
+    // A top bit takes a zero byte in front: the longest is 72 bytes.
+    assert der("${high}${one}") == "3026022100${high}020101"
+    assert der("${N_MINUS_1}${N_MINUS_1}").len() == 144
+    assert undo(der("${N_MINUS_1}${N_MINUS_1}")) == "${N_MINUS_1}${N_MINUS_1}"
+    assert undo(der("${high}${one}")) == "${high}${one}"
+    // Zero and n are not in a signature.
+    assert der("${ZERO}${one}") == "refused"
+    assert der("${one}${N_HEX}") == "refused"
+    assert undo("3006020100020101") == "refused"
+    assert undo("3026022100${N_HEX}020101") == "refused"
+    // Not DER: a needless zero, a negative number, an empty number, a long
+    // length, bytes after, bytes missing, other tags, an indefinite length.
+    assert undo("300702020001020101") == "refused"
+    assert undo("3006020180020101") == "refused"
+    assert undo("30050200020101") == "refused"
+    assert undo("308106020101020101") == "refused"
+    assert undo("300602010102010100") == "refused"
+    assert undo("3007020101020101") == "refused"
+    assert undo("30060201010201") == "refused"
+    assert undo("3106020101020101") == "refused"
+    assert undo("3006030101020101") == "refused"
+    assert undo("3006020101040101") == "refused"
+    assert undo("3080020101020101") == "refused"
+    assert undo("3003020101") == "refused"
+    assert undo("3009020101020101020101") == "refused"
+    assert undo("30") == "refused"
+    assert undo("") == "refused"
+    // 33 bytes of value.
+    assert undo("3026022101${ZERO}020101") == "refused"
+}
+
+// ------------------------------------------------------------ hash to curve
+
+test "hash to curve: tags" {
+    let out: [u8; 32] = [0; 32]
+    // No tag is refused; a long one is hashed first, so 256 and 257 bytes of
+    // the same differ from each other and from 255.
+    assert (try { p256.expand_xmd("m", "", mut out)?; false } catch { e => e == p256.Error.BadInput })
+    assert (try { let _ = p256.hash_to_curve("m", "")?; false } catch { e => e == p256.Error.BadInput })
+    let a255: Vec<u8> = [0x61u8 for _ in 0..255]
+    let a256: Vec<u8> = [0x61u8 for _ in 0..256]
+    let a257: Vec<u8> = [0x61u8 for _ in 0..257]
+    let p255 = try { enc(p256.hash_to_curve("m", a255)?, true) } catch { _ => "failed" }
+    let p256b = try { enc(p256.hash_to_curve("m", a256)?, true) } catch { _ => "failed" }
+    let p257 = try { enc(p256.hash_to_curve("m", a257)?, true) } catch { _ => "failed" }
+    assert p255 != "failed" && p256b != "failed" && p257 != "failed"
+    assert p255 != p256b && p256b != p257 && p255 != p257
+    assert p255.len() == 66
+    // Lengths of expand_message_xmd: none and too long are refused.
+    let none: [u8; 0] = []
+    assert (try { p256.expand_xmd("m", "t", mut none)?; false } catch { e => e == p256.Error.BadInput })
+    let long: Vec<u8> = [0u8 for _ in 0..8161]
+    assert (try { p256.expand_xmd("m", "t", mut long)?; false } catch { e => e == p256.Error.BadInput })
+    let most: Vec<u8> = [0u8 for _ in 0..8160]
+    assert (try { p256.expand_xmd("m", "t", mut most)?; true } catch { _ => false })
+}
+
+test "hash to curve: the map never leaves the curve, at 0, 1, -1 and where tv2 is 0" {
+    // u = 0 makes tv2 = 0 (the exceptional case of the map).
+    let us: [str; 4] = [ZERO, ONE, P_MINUS_1, G_X]
+    for u in us {
+        let q = p256.sswu(fe(u, p256.FP))
+        let e = enc_affine(q)
+        assert e.len() == 130
+        assert recode(e, false) == e
+    }
+}

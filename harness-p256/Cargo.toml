@@ -1,0 +1,24 @@
+# EXPERIMENT (reports/crypto/p256.md): blood/p256 against the `p256` crate
+# Vulti's core calls. A crate of its own, outside the repo's workspace.
+[package]
+name = "vp-p256"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+# The versions of Vulti's Cargo.lock (worktrees/align-core).
+p256 = { version = "=0.14.0", features = ["arithmetic", "ecdsa", "group-digest"] }
+primeorder = "=0.14.0"    # the field element type, which p256 does not export
+hash2curve = "=0.14.0"    # expand_message_xmd on its own
+sha2 = "=0.11.3"
+
+[profile.release]
+opt-level = 3
+debug = false
+lto = true          # as Vulti's release profile
+
+[profile.test]
+opt-level = 3

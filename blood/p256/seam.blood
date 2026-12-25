@@ -1,0 +1,181 @@
+// EXPERIMENT, not shipped: this package as C functions, for the differential
+// harness (../../harness-p256) and nothing else.
+//
+// Every function gives the count of bytes it wrote into `out` (or 1 / 2 for
+// a verdict), or a code below zero. A trap gives 0, which no function here
+// gives otherwise: the harness reads blood_last_trap_code() after every
+// call. Buffers are the caller's; `out` shares no byte with an input.
+namespace p256.seam
+
+const BAD_ARG: i64 = -101
+const TOO_SMALL: i64 = -102
+const BAD_POINT: i64 = -121
+const BAD_SCALAR: i64 = -122
+const BAD_SIG: i64 = -123
+const BAD_INPUT: i64 = -124
+/// No inverse (of zero) or no square root.
+const NONE: i64 = -130
+
+const VALID: i64 = 1
+const INVALID: i64 = 2
+
+fn code(e: p256.Error) -> i64 {
+    match e {
+        .BadPoint => BAD_POINT,
+        .BadScalar => BAD_SCALAR,
+        .BadSignature => BAD_SIG,
+        .BadInput => BAD_INPUT,
+        .Room => TOO_SMALL,
+    }
+}
+
+fn put(x: [u64; 4], md: p256.Modulus, mut out: [u8]) -> i64 {
+    p256.bytes_of(p256.from_mont(x, md), mut out[0..32])
+    32
+}
+
+/// One operation on numbers mod `md`, as big-endian bytes:
+///   1 a + b   2 a - b   3 a * b   4 a^2   5 -a   6 1 / a   7 sqrt a (mod p
+///   only)   8 a itself (decode, encode)   9 a of up to 64 bytes, reduced
+/// a and b must be 32 bytes below the modulus (BAD_SCALAR), but for 9.
+fn arith(op: i64, a: [u8], b: [u8], mut out: [u8], md: p256.Modulus, field: bool) -> i64 {
+    if out.len() < 32 { return TOO_SMALL }
+    if op == 9 {
+        if a.len() > 64 { return BAD_ARG }
+        return put(p256.reduce_wide(a, md), md, mut out)
+    }
+    let x = try { p256.canon_of(a, md)? } catch { e => { return code(e) } }
+    if op == 1 || op == 2 || op == 3 {
+        let y = try { p256.canon_of(b, md)? } catch { e => { return code(e) } }
+        if op == 1 { return put(p256.madd(x, y, md), md, mut out) }
+        if op == 2 { return put(p256.msub(x, y, md), md, mut out) }
+        return put(p256.mmul(x, y, md), md, mut out)
+    }
+    if op == 4 { return put(p256.msqr(x, md), md, mut out) }
+    if op == 5 { return put(p256.mneg(x, md), md, mut out) }
+    if op == 6 {
+        if p256.is_zero(x) == 1 { return NONE }
+        return put(p256.minv(x, md), md, mut out)
+    }
+    if op == 7 && field {
+        let (r, ok) = p256.fsqrt(x)
+        if ok == 0 { return NONE }
+        return put(r, md, mut out)
+    }
+    if op == 8 { return put(x, md, mut out) }
+    BAD_ARG
+}
+
+@export("vp_field")
+pub fn vp_field(op: i64, a: [u8], b: [u8], mut out: [u8]) -> i64 { arith(op, a, b, mut out, p256.FP, true) }
+
+@export("vp_scalar")
+pub fn vp_scalar(op: i64, a: [u8], b: [u8], mut out: [u8]) -> i64 { arith(op, a, b, mut out, p256.FQ, false) }
+
+fn put_point(p: p256.Point, flags: i64, mut out: [u8]) -> i64 {
+    try { p256.encode(p256.to_affine(p), flags & 1 == 1, mut out)?.to_i64() } catch { e => code(e) }
+}
+
+/// Decodes a SEC1 point and encodes it again. flags: 1 compressed output,
+/// 2 a public key (the identity refused).
+@export("vp_point")
+pub fn vp_point(bytes: [u8], flags: i64, mut out: [u8]) -> i64 {
+    let a = try { if flags & 2 == 2 { p256.decode_key(bytes)? } else { p256.decode(bytes)? } } catch { e => { return code(e) } }
+    try { p256.encode(a, flags & 1 == 1, mut out)?.to_i64() } catch { e => code(e) }
+}
+
+/// a + b of two SEC1 points (either may be the identity), or 2 a with flag
+/// 4 (`b` is not read). flags: 1 compressed output.
+@export("vp_point_add")
+pub fn vp_point_add(a: [u8], b: [u8], flags: i64, mut out: [u8]) -> i64 {
+    let p = try { p256.decode(a)? } catch { e => { return code(e) } }
+    if flags & 4 == 4 { return put_point(p256.double(p256.point_of(p)), flags, mut out) }
+    let q = try { p256.decode(b)? } catch { e => { return code(e) } }
+    put_point(p256.add(p256.point_of(p), p256.point_of(q)), flags, mut out)
+}
+
+/// k × point, k of 32 bytes below n (zero too), the point any SEC1 point.
+@export("vp_mul")
+pub fn vp_mul(k: [u8], point: [u8], flags: i64, mut out: [u8]) -> i64 {
+    let s = try { p256.scalar_of(k)? } catch { e => { return code(e) } }
+    defer std.mem.volatile_zero_slice(mut s)
+    let p = try { p256.decode(point)? } catch { e => { return code(e) } }
+    put_point(p256.mul(p256.point_of(p), s), flags, mut out)
+}
+
+/// k × G.
+@export("vp_mul_base")
+pub fn vp_mul_base(k: [u8], flags: i64, mut out: [u8]) -> i64 {
+    let s = try { p256.scalar_of(k)? } catch { e => { return code(e) } }
+    defer std.mem.volatile_zero_slice(mut s)
+    put_point(p256.mul_base(s), flags, mut out)
+}
+
+/// The shared x-coordinate: 32 bytes.
+@export("vp_ecdh")
+pub fn vp_ecdh(secret: [u8], peer: [u8], mut out: [u8]) -> i64 {
+    try { p256.ecdh(secret, peer, mut out)?; 32 } catch { e => code(e) }
+}
+
+/// Signs. mode: 0 a message, r ‖ s; 1 a message, DER; 2 a digest, r ‖ s;
+/// 3 a digest, DER.
+@export("vp_sign")
+pub fn vp_sign(mode: i64, d: [u8], msg: [u8], mut out: [u8]) -> i64 {
+    if mode < 0 || mode > 3 { return BAD_ARG }
+    let sig: [u8; 64] = [0; 64]
+    try {
+        if mode >= 2 { p256.sign_prehash(d, msg, mut sig)? } else { p256.sign(d, msg, mut sig)? }
+        if mode & 1 == 1 {
+            p256.der_of_sig(sig, mut out)?.to_i64()
+        } else {
+            if out.len() < 64 { fail p256.Error.Room }
+            let _ = std.slice.copy_bytes(mut out[0..64], sig)
+            64
+        }
+    } catch { e => code(e) }
+}
+
+/// Verifies: 1 valid, 2 not. Modes as vp_sign.
+@export("vp_verify")
+pub fn vp_verify(mode: i64, key: [u8], msg: [u8], sig: [u8]) -> i64 {
+    if mode < 0 || mode > 3 { return BAD_ARG }
+    let fixed: [u8; 64] = [0; 64]
+    try {
+        // The crate reads the key, then the signature.
+        let _ = p256.decode_key(key)?
+        if mode & 1 == 1 {
+            p256.sig_of_der(sig, mut fixed)?
+        } else {
+            if sig.len() != 64 { fail p256.Error.BadSignature }
+            let _ = std.slice.copy_bytes(mut fixed, sig)
+        }
+        let ok = if mode >= 2 { p256.verify_prehash(key, msg, fixed)? } else { p256.verify(key, msg, fixed)? }
+        if ok { VALID } else { INVALID }
+    } catch { e => code(e) }
+}
+
+/// dir 0: r ‖ s to DER. dir 1: DER to r ‖ s.
+@export("vp_sig_der")
+pub fn vp_sig_der(dir: i64, input: [u8], mut out: [u8]) -> i64 {
+    try {
+        if dir == 0 {
+            p256.der_of_sig(input, mut out)?.to_i64()
+        } else {
+            p256.sig_of_der(input, mut out)?
+            64
+        }
+    } catch { e => code(e) }
+}
+
+/// expand_message_xmd with SHA-256 to all of `out`.
+@export("vp_expand_xmd")
+pub fn vp_expand_xmd(dst: [u8], msg: [u8], mut out: [u8]) -> i64 {
+    try { p256.expand_xmd(msg, dst, mut out)?; out.len().to_i64() } catch { e => code(e) }
+}
+
+/// hash_to_curve of P256_XMD:SHA-256_SSWU_RO_ under the tag `dst`.
+@export("vp_hash_to_curve")
+pub fn vp_hash_to_curve(dst: [u8], msg: [u8], flags: i64, mut out: [u8]) -> i64 {
+    let p = try { p256.hash_to_curve(msg, dst)? } catch { e => { return code(e) } }
+    put_point(p, flags, mut out)
+}
