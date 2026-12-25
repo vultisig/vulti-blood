@@ -678,6 +678,7 @@ class AgentRotations(
     fun start(loginId: String, style: AgentPasswordStyle, index: Int = 0): Rotation {
         if (index !in 0..4) throw AgentFailure("password_index is 0 to 4.")
         val (s, entry) = allowed(loginId)
+        val access = grant?.number
         if (entry.host.isEmpty() || entry.password.isEmpty()) throw AgentFailure("No such login.")
         val current = (listOf(entry.password) + entry.passwordHistory.map { it.password }).getOrNull(index)
         if (current.isNullOrEmpty()) throw AgentFailure("This login has no password at that index in its history.")
@@ -699,7 +700,17 @@ class AgentRotations(
         val pending = contents.pending.firstOrNull { it.password == password && entry.id in it.matches }
             ?: throw AgentFailure("Vulti could not hold the new password; nothing was changed.")
         val r = Rotation(hex(8), entry.id, entry.host, entry.username, current, password, pending.record, startedAt = clock())
-        synchronized(lock) { rotations[r.id] = r }
+        // Meanwhile the access may have ended, or another call begun one.
+        val still = synchronized(lock) {
+            val still = session() === s && grant?.number == access && loginId in grant?.ids.orEmpty() &&
+                rotations.values.none { it.entryId == loginId && it.holds }
+            if (still) rotations[r.id] = r
+            still
+        }
+        if (!still) {
+            throwAway(s, r.record)
+            throw AgentFailure("The access or the login changed meanwhile; nothing was started. Ask again.")
+        }
         // Review learns the save is held (no Update for it).
         changed(grant)
         return r

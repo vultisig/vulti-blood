@@ -889,6 +889,7 @@ actor AgentRotations {
         guard g.ids.contains(loginId) else { throw AgentFailure("That login is not one the user allowed.") }
         guard let entry = await s.contents.entries.first(where: { $0.id == loginId && !$0.deleted }),
               !entry.host.isEmpty, !entry.password.isEmpty else { throw AgentFailure("No such login.") }
+        let access = grant?.number
         let all = [entry.password] + entry.passwordHistory.map(\.password)
         guard index < all.count, !all[index].isEmpty else { throw AgentFailure("This login has no password at that index in its history.") }
         let current = all[index]
@@ -913,6 +914,13 @@ actor AgentRotations {
         var r = Rotation(id: Wire.hex(Wire.random(8)), entryId: entry.id, host: entry.host, username: entry.username,
                          current: current, new: password, record: pending.record)
         r.startedAt = clock()
+        // Meanwhile the access may have ended, or another call begun one.
+        let still = await session() === s
+        guard still, grant?.number == access, grant?.logins[loginId] != nil,
+              !rotations.values.contains(where: { $0.entryId == loginId && $0.holds }) else {
+            await throwAway(r.record, in: s)
+            throw AgentFailure("The access or the login changed meanwhile; nothing was started. Ask again.")
+        }
         rotations[r.id] = r
         return r
     }

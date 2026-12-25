@@ -2765,7 +2765,8 @@ kept in a history, 6.15), and a retired login can be restored (6.28).
    makes it a local pending save for that login at once. The app can
    proceed to fill before another device confirms receipt. Starting
    again for the same login rejects the earlier pending save, unless a form was filled with it (then the agent must
-   commit or abort first).
+   commit or abort first). If the access ended or changed while the
+   proposal was being saved, it is rejected and nothing begins.
 2. `vulti_arm_fill` with `form` `login` or `change` arms the rotation for
    two minutes. When a tab whose host normalises (`normalize_host`) to the
    login's site shows a password field that can be typed in (not hidden,
