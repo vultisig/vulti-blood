@@ -191,6 +191,13 @@ fn find(hay: &[u8], needle: &[u8]) -> (usize, usize, usize) {
 
 /// And how many KiB below the call the longest run lies.
 fn find_at(hay: &[u8], needle: &[u8]) -> (usize, usize, usize, usize) {
+    let (a, b, c, d, _) = find_where(hay, needle);
+    (a, b, c, d)
+}
+
+/// And which of its bytes those are, by place (0 is the first of the form):
+/// places only, never the bytes.
+fn find_where(hay: &[u8], needle: &[u8]) -> (usize, usize, usize, usize, String) {
     let whole = hay.windows(needle.len()).filter(|w| *w == needle).count();
     let (mut longest, mut seen, mut i, mut deep) = (0, vec![false; needle.len()], 0, 0);
     while i + 8 <= hay.len() {
@@ -205,7 +212,16 @@ fn find_at(hay: &[u8], needle: &[u8]) -> (usize, usize, usize, usize) {
         seen[at..at + n].fill(true);
         i += n;
     }
-    (whole, longest, seen.iter().filter(|x| **x).count(), deep)
+    let mut places = vec![];
+    let mut j = 0;
+    while j < seen.len() {
+        let k = (j..seen.len()).find(|k| !seen[*k]).unwrap_or(seen.len());
+        if k > j {
+            places.push(format!("{j}..{k}"));
+        }
+        j = k + 1;
+    }
+    (whole, longest, seen.iter().filter(|x| **x).count(), deep, places.join(" "))
 }
 
 /// p of P-384, big-endian.
@@ -342,9 +358,9 @@ fn residue() {
             let used = (copy.len() - copy.iter().position(|b| *b != PATTERN).unwrap()) / 1024;
             let found: Vec<String> = secrets
                 .iter()
-                .map(|(n, x)| (n, x.len(), find_at(&copy, x)))
+                .map(|(n, x)| (n, x.len(), find_where(&copy, x)))
                 .filter(|x| x.2 .1 > 0)
-                .map(|(n, len, f)| format!("{n} ({len} bytes) {} / {} / {}, {} KiB down", f.0, f.1, f.2, f.3))
+                .map(|(n, len, f)| format!("{n} ({len} bytes) {} / {} / {}, {} KiB down, its bytes {}", f.0, f.1, f.2, f.3, f.4))
                 .collect();
             println!("| {op} | {side} | {used} | {} |", if found.is_empty() { "none".into() } else { found.join("; ") });
         }

@@ -487,15 +487,47 @@ owner; its ten Blood tests pass with it, its harness was not run.
 4. **`apply`'s last check of a retirement's batch cannot fail** (`!checked ...
    && !self.batches...`): every batch there is of one of the two kinds. Left
    out of the port; no input tells the two apart.
-5. **The Rust leaves most of the ECDSA nonce of a retirement on its stack**
-   (35 of 48 bytes in one piece, and 24 of its Montgomery form, after a
-   reconcile and a resolve, 27 to 38 KiB down). With the signature, which is in
-   the log, a whole nonce gives the retire key. This is nearly one: by
-   reckoning, not tried, the 13 bytes missing are about 2^52 steps of a search
-   for a discrete logarithm in a known interval, and the two forms together
-   should give the rest without one. Whoever can read that stack can
-   often read the open session's keys too. It comes from the `p384` crate's
-   signing, not from sync.rs. Blood leaves none: vault overwrites its stack.
+5. **The Rust leaves most of the ECDSA nonce of a retirement on its stack.**
+   For the owner and a cryptographer: next section.
+
+## For the owner and a cryptographer: the nonce the Rust leaves
+
+Measured (`secrets residue`, which gives places, never bytes; the same in all
+three operations that sign a retirement, 27 to 38 KiB below the call):
+
+- the nonce `k` as 48 bytes big-endian: its bytes 13 to 47, in one piece. That
+  is its low 280 bits, `k mod 2^280`. Missing: the top 104 bits.
+- its Montgomery form `M = k 2^384 mod n`, as words lowest first: bytes 24 to
+  47. That is the top 192 bits of `M`.
+
+Checked to be the nonce: the harness recomputes `k` from the signature and
+the retire key (`k = (z + r d) / s`) and asserts that `k G` has `x = r`.
+
+Why that is enough (reckoning, nothing of it was tried):
+
+1. Write `k = h 2^280 + l`, with `l` known and `0 <= h < 2^104` (`k < n <
+   2^384`). The signature `(r, s)` and the message, the batch's ids, are in the
+   log, so `z` and the point `R = k G` are known (`x = r`; two choices of `y`).
+2. With the first piece alone: `h (2^280 G) = R - l G`, a discrete logarithm
+   with `h` in an interval of 2^104. Pollard's kangaroo takes about 2^52 group
+   operations, a few days on a few cores.
+3. With both pieces it takes no search: `M = h A + B mod n`, with
+   `A = 2^664 mod n` and `B = l 2^384 mod n` known, and `M` lies in a known
+   interval of width 2^192. Finding `h < 2^104` with `h A + B mod n` in that
+   interval is a hidden-number problem in two dimensions, solved by reducing
+   a 2-by-2 lattice (Lagrange's algorithm). About 2^104 2^192 / 2^384 =
+   2^-88 wrong `h` are expected, so the answer is unique.
+4. Then `d = (s k - z) / r mod n`: the retire key. With it, anyone can sign
+   retirement batches the ML-DSA half does not stop alone: a batch needs both
+   signatures, so the retire key's ML-DSA seed is needed as well. That seed was
+   looked for in the same rows and not found.
+
+So the leak gives the P-384 half of the retirement signature, not a forged
+batch by itself. Who can read a thread's dead stack: whatever runs in the
+process, a crash dump, a swapped page. It comes from the `p384` crate's
+signing, not from sync.rs, so every Rust caller of that signing may have it
+(`vault.md` did not look for the Rust's own nonce: there it signs another
+message). Blood leaves none of either form: the vault overwrites its stack.
 
 ## Run it again
 
