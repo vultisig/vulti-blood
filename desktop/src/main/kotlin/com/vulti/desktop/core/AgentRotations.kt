@@ -711,7 +711,7 @@ class AgentRotations(
         if (entry.host.isEmpty() || entry.item != null || entry.file != null) throw AgentFailure("No such login.")
         if (synchronized(lock) { rotations.values.any { it.entryId == loginId && it.holds } }) throw AgentFailure("A rotation of this login is open: use its own vulti_arm_fill.")
         val password = if (pending) {
-            s.contents.pending.filter { loginId in it.matches && !it.retire && it.password.isNotEmpty() }.maxByOrNull { it.savedAt }?.password
+            s.contents.pending.filter { loginOf(s, it) == loginId && !it.retire && it.password.isNotEmpty() }.maxByOrNull { it.savedAt }?.password
                 ?: throw AgentFailure("This login has no pending new password.")
         } else {
             (listOf(entry.password) + entry.passwordHistory.map { it.password }).getOrNull(index)?.takeIf { it.isNotEmpty() }
@@ -741,12 +741,30 @@ class AgentRotations(
         return r
     }
 
+    /**
+     * The login a pending save is for, if the user allowed it: an agent can make a login look like another one
+     * (vulti_set_site, vulti_set_username).
+     */
+    private fun loginOf(s: VaultSession, p: uniffi.vulti_ffi.PendingSave): String? {
+        val g = grant ?: return null
+        synchronized(lock) { rotations.values.firstOrNull { it.record == p.record } }?.let { return it.entryId.takeIf { id -> id in g.ids } }
+        // One that is for another login too is not the agent's to settle.
+        if (p.matches.isEmpty() || !p.matches.all { it in g.ids }) return null
+        val login = p.matches.first()
+        val a = g.logins[login] ?: return null
+        val e = s.contents.entries.firstOrNull { it.id == login && !it.deleted } ?: return null
+        // Nor is one the browser made for the name or the site the login has only since the user gave the access.
+        val asItWas = e.username == a.username && com.vulti.engine.loginSite(e.host) == com.vulti.engine.loginSite(a.site)
+        val asKnown = p.username == a.username && com.vulti.engine.loginSite(p.host) in a.sites
+        return login.takeIf { p.agentChange || asItWas || asKnown }
+    }
+
     /** The pending saves for logins the user allowed (no passwords). */
     fun pendingList(): List<JsonObject> {
-        val (s, g) = granted()
+        val (s, _) = granted()
         val rots = synchronized(lock) { rotations.values.toList() }
         return s.contents.pending.mapNotNull { p ->
-            val login = p.matches.firstOrNull { it in g.ids } ?: return@mapNotNull null
+            val login = loginOf(s, p) ?: return@mapNotNull null
             val rot = rots.firstOrNull { it.record == p.record }
             val source = when {
                 rot != null -> "rotation ${rot.id} (${rot.state.word})"
@@ -766,9 +784,9 @@ class AgentRotations(
      * [siteTookIt] (the site showed it took it); an open rotation's is settled by commit or abort.
      */
     fun settlePending(pendingId: String, keep: Boolean, siteTookIt: Boolean): JsonObject {
-        val (s, g) = granted()
+        val (s, _) = granted()
         val p = s.contents.pending.firstOrNull { it.record == pendingId } ?: throw AgentFailure("No such pending save.")
-        val login = p.matches.firstOrNull { it in g.ids } ?: throw AgentFailure("That pending save is not for a login the user allowed.")
+        val login = loginOf(s, p) ?: throw AgentFailure("That pending save is not for a login the user allowed.")
         synchronized(lock) { rotations.values.firstOrNull { it.record == pendingId && it.open } }?.let {
             throw AgentFailure("That is rotation ${it.id}'s new password: commit or abort the rotation.")
         }

@@ -139,6 +139,25 @@ class AgentRotationTest : LoopbackHarness() {
         assertNull(page(d, "bank.example"), "a rotation from before the lock")
     }
 
+    /** An allowed login made to look like another one does not get that one's pending saves. */
+    @Test fun aRenamedLoginDoesNotTakeAnothersSaves() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        d.add("bank.example", "me", "password2")
+        requestAccess(d) { ask -> setOf(ask.logins.first { it.site == "shop.example" }.id) }
+        val shop = login(d.state.entries, "shop.example")!!.id
+        val now = 1_700_000_000uL
+        val host = "bank.example"
+        d.model.unlockedVault!!.propose(uniffi.vulti_ffi.Entry(com.vulti.engine.newEntryId(), host, "me", "typed-there", "", false, now, now, false))
+        tool(d, "vulti_set_site", mapOf("login_id" to shop, "url" to host))
+        assertEquals(0L, (tool(d, "vulti_list_pending")["count"] as Number).toLong(), host)
+        val record = d.model.unlockedVault!!.contents.pending.first { it.host == host }.record
+        for (action in listOf("keep", "discard"))
+            assertEquals("That pending save is not for a login the user allowed.", toolError(d, "vulti_settle_pending", mapOf("pending_id" to record, "action" to action)))
+        assertEquals("This login has no pending new password.", toolError(d, "vulti_check_signin", mapOf("login_id" to shop, "pending" to true)))
+        assertEquals(1, d.model.unlockedVault!!.contents.pending.size)
+    }
+
     /** A JSON-RPC id is the client's own: the app and the server agent return it as it was written. */
     @Test fun aRequestsIdGoesBackAsItWasSent() {
         val (d, _, _) = newVault()

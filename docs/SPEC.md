@@ -2858,6 +2858,13 @@ Three more agent tools, all within the grant:
   site_took_it)`: the Review list for allowed logins (no passwords, with
   each one's source) and its buttons. An agent's new password is kept only
   with `site_took_it`; an open rotation's is settled by commit or abort.
+  Reconcile matches a save to every login with its site and username, and
+  an agent can change both on an allowed login. So a save is an allowed
+  login's only if no other login has the same site and username, unless
+  that one is allowed too, and, for a save no agent made, only if the
+  login still has the site and username it had when the user gave the
+  access, or had the save's then. The same holds for `pending` in
+  `vulti_check_signin`.
 - `vulti_retire` with `entry_id`: retires an entry this grant's agent made
   (`vulti_move_secret`, `vulti_convert`), as a mistake undone. No other
   entry.

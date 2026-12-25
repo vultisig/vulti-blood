@@ -928,7 +928,7 @@ actor AgentRotations {
         }
         let password: String
         if pending {
-            let saves = contents.pending.filter { $0.matches.contains(loginId) && !$0.retire && !$0.password.isEmpty }
+            let saves = contents.pending.filter { login(of: $0, in: contents.entries) == loginId && !$0.retire && !$0.password.isEmpty }
             guard let p = saves.max(by: { $0.savedAt < $1.savedAt }) else {
                 throw AgentFailure("This login has no pending new password.")
             }
@@ -965,11 +965,29 @@ actor AgentRotations {
         return r
     }
 
+    /// The login a pending save is for, if the user allowed it: an agent can
+    /// make a login look like another one (vulti_set_site, vulti_set_username).
+    private func login(of p: PendingSave, in entries: [Entry]) -> String? {
+        guard let g = grant else { return nil }
+        if let r = rotations.values.first(where: { $0.record == p.record }) {
+            return g.ids.contains(r.entryId) ? r.entryId : nil
+        }
+        // One that is for another login too is not the agent's to settle.
+        guard let login = p.matches.first, p.matches.allSatisfy(g.ids.contains), let a = g.logins[login],
+              let e = entries.first(where: { $0.id == login && !$0.deleted }) else { return nil }
+        // Nor is one the browser made for the name or the site the login has
+        // only since the user gave the access.
+        let asItWas = e.username == a.username && Sites.ofLogin(e.host) == Sites.ofLogin(a.site)
+        let asKnown = p.username == a.username && Sites.ofLogin(p.host).map(a.sites.contains) == true
+        return p.agentChange || asItWas || asKnown ? login : nil
+    }
+
     /// The pending saves for logins the user allowed (no passwords).
     func pendingList() async throws -> [JSON] {
-        let (s, g) = try await granted()
-        return await s.contents.pending.compactMap { p -> JSON? in
-            guard let login = p.matches.first(where: g.ids.contains) else { return nil }
+        let (s, _) = try await granted()
+        let contents = await s.contents
+        return contents.pending.compactMap { p -> JSON? in
+            guard let login = login(of: p, in: contents.entries) else { return nil }
             let rot = rotations.values.first { $0.record == p.record }
             let source: String
             if let rot { source = "rotation \(rot.id) (\(rot.state.rawValue))" }
@@ -987,11 +1005,12 @@ actor AgentRotations {
     /// agent's new password is kept only with `siteTookIt` (the site showed
     /// it took it); an open rotation's is settled by commit or abort.
     func settlePending(_ pendingId: String, keep: Bool, siteTookIt: Bool) async throws -> JSON {
-        let (s, g) = try await granted()
-        guard let p = await s.contents.pending.first(where: { $0.record == pendingId }) else {
+        let (s, _) = try await granted()
+        let contents = await s.contents
+        guard let p = contents.pending.first(where: { $0.record == pendingId }) else {
             throw AgentFailure("No such pending save.")
         }
-        guard let login = p.matches.first(where: g.ids.contains) else {
+        guard let login = login(of: p, in: contents.entries) else {
             throw AgentFailure("That pending save is not for a login the user allowed.")
         }
         if let r = rotations.values.first(where: { $0.record == pendingId && $0.open }) {

@@ -151,6 +151,22 @@ enum AgentTest {
         let leftFill = await agent.fill(host: "shop.example"), leftWaiting = await waiting()
         let leftSaid = await tool(agent, "vulti_commit_rotation", ["rotation_id": left]).refused
         check(leftFill == nil && leftWaiting == 0 && leftSaid == "No such rotation.", "a new access ends the rotations of logins not in it")
+
+        // An allowed login made to look like another one does not get that one's pending saves.
+        w.answer = AgentChoice(ids: [shop.id], minutes: 30)
+        _ = await tool(agent, "vulti_request_access", ["reason": "x"])
+        let host = "bank.example"
+        let c = try await session.propose(EntryList.new(site: host, username: "me", password: "typed-there"))
+        let record = c.pending.first { $0.host == host }?.record ?? ""
+        _ = await tool(agent, "vulti_set_site", ["login_id": shop.id, "url": host])
+        let listed = await tool(agent, "vulti_list_pending", [:]).out?["count"] as? Int
+        let keep = await tool(agent, "vulti_settle_pending", ["pending_id": record, "action": "keep"]).refused
+        let discard = await tool(agent, "vulti_settle_pending", ["pending_id": record, "action": "discard"]).refused
+        let sign = await tool(agent, "vulti_check_signin", ["login_id": shop.id, "pending": true]).refused
+        check(listed == 0 && keep == discard && keep == "That pending save is not for a login the user allowed."
+              && sign == "This login has no pending new password.", "a renamed login does not take another's saves")
+        for p in await session.contents.pending { try await session.resolve(p, .reject) }
+        _ = await tool(agent, "vulti_set_site", ["login_id": shop.id, "url": "shop.example"])
         await agent.end()
     }
 
