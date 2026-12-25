@@ -56,6 +56,9 @@ fn parse_u8(digits: [u8]) -> Option<u8> {
 /// `s` may be null, and serde takes the struct as an array (`[5]`, `[5,6]`)
 /// too. (The recipe for any such read: SERDE.md.)
 fn seen_note(notes: str) -> Option<SeenNote> {
+    if notes.is_empty() { return .None }
+    let plain = as_written(notes)
+    if plain.is_some() { return plain }
     // serde_json does not count the depth of a value it skips, nor mind
     // half of a surrogate pair in one; in a member's name it does.
     let doc = std.json.Doc.new()
@@ -90,6 +93,35 @@ fn seen_note(notes: str) -> Option<SeenNote> {
         }
     }
     .Some(SeenNote { w: w?, s })
+}
+
+/// The notes just as every version writes them, `{"w":<digits>}` or
+/// `{"w":<digits>,"s":<digits>}`. `.None` for anything else: that is for the
+/// reader of all JSON.
+fn as_written(b: [u8]) -> Option<SeenNote> {
+    let n = b.len()
+    if n < 7 || !std.bytes.eq(b[..5], "{\"w\":") || b[n - 1] != '}' { return .None }
+    let at: u64 = 5
+    let w = digits(b, mut at)?
+    if at == n - 1 { return .Some(SeenNote { w, s: .None }) }
+    if n - at < 7 || !std.bytes.eq(b[at..at + 5], ",\"s\":") { return .None }
+    at = at + 5
+    let s = digits(b, mut at)?
+    if at == n - 1 { .Some(SeenNote { w, s: .Some(s) }) } else { .None }
+}
+
+/// The number at `at`, which moves past it: up to 18 digits, so that it fits,
+/// and no 0 before others.
+fn digits(b: [u8], mut at: u64) -> Option<u64> {
+    let from = at
+    let v: u64 = 0
+    while at < b.len() && b[at] >= '0' && b[at] <= '9' && at - from <= 18 {
+        v = v * 10 + (b[at] - '0').to_u64()
+        at = at + 1
+    }
+    let len = at - from
+    if len == 0 || len > 18 || (len > 1 && b[from] == '0') { return .None }
+    .Some(v)
 }
 
 fn options(surrogates: std.json.Surrogates) -> std.json.ParseOptions {

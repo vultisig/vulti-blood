@@ -60,3 +60,15 @@ pub fn row(name: &str, blood: &dyn Fn(u64) -> Ran, rust: &dyn Fn(u64) -> Ran) {
     r.sort_by(f64::total_cmp);
     println!("| {name} | {:.3} | {:.3} | {:.2} | {:.2} |", r[rounds / 2], b[rounds / 2], b[rounds / 2] / r[rounds / 2], b[0] / r[0]);
 }
+
+/// [`many`] for a function that takes what it works on: made before the clock.
+#[inline(always)]
+pub fn many_of<T>(times: u64, ready: impl Fn() -> T, f: impl Fn(T) -> u64) -> Ran {
+    let all: Vec<T> = (0..times).map(|_| ready()).collect();
+    let t = Instant::now();
+    let mut n = 0;
+    for x in all {
+        n += black_box(f(black_box(x)));
+    }
+    (n, t.elapsed().as_nanos() as u64)
+}

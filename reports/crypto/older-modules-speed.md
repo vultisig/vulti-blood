@@ -381,3 +381,38 @@ each run); the two memory checks; 20 of 20 broken copies caught (the 8 of
 `harness-totp/broken.py` are among them); 39 Blood tests.
 
 **Copies elsewhere** to resync: `totp.blood`, `totp_json.blood`, `text.blood` in `vault`.
+
+## behind
+
+**Nothing is over 1.00.** The Rust is Vulti's own code as `harness-behind/src/reference`
+has it. `written_over` 1.20 to 1.44 is 0.51 to 0.81, a vault with nothing but its
+devices' records 1.52 is 0.57.
+
+| Operation | Rust µs | Blood before µs | Blood now µs | Before | Now (three runs) | Now, clang |
+|---|--:|--:|--:|--:|--:|--:|
+| of_entries, 0 logins, 8 devices | 1.377 | 1.897 | 0.784 | 1.52 | 0.57 (0.54 to 0.62) | 0.62 |
+| of_devices, 0 logins, 8 devices | 0.149 | 0.047 | 0.039 | 0.40 | 0.26 (0.26 to 0.27) | 0.27 |
+| of_entries, 100 logins, 8 devices | 8.002 | 3.737 | 3.086 | 0.66 | 0.39 (0.37 to 0.41) | 0.39 |
+| of_devices, 100 logins, 8 devices | 0.728 | 0.686 | 0.434 | 0.78 | 0.60 (0.52 to 0.64) | 0.61 |
+| of_entries, 10000 logins, 8 devices | 552.6 | 349.7 | 197.2 | 0.40 | 0.36 (0.36 to 0.37) | 0.38 |
+| of_devices, 10000 logins, 8 devices | 52.555 | 83.638 | 31.131 | 0.93 | 0.59 (0.59 to 0.60) | 0.60 |
+| unseen_devices, 8 devices | 0.111 | 0.089 | 0.064 | 0.56 | 0.58 (0.58 to 0.65) | 0.60 |
+| unrecorded_devices, all recorded | 0.120 | 0.020 | 0.015 | 0.12 | 0.12 (0.11 to 0.13) | 0.12 |
+| unrecorded_devices, none recorded | 0.024 | 0.012 | 0.011 | 0.47 | 0.46 (0.45 to 0.47) | 0.40 |
+| written_over, notes "" | 0.063 | 0.080 | 0.051 | 1.29 | 0.81 (0.80 to 0.81) | 0.76 |
+| written_over, notes "{\"w\":1700000000}" | 0.089 | 0.130 | 0.054 | 1.44 | 0.61 (0.61 to 0.64) | 0.63 |
+| written_over, notes "{\"w\":1700000000,\"s\":1700000500}" | 0.123 | 0.244 | 0.062 | 1.20 | 0.51 (0.51 to 0.52) | 0.52 |
+
+Where the Rust takes a list, each time has one of its own, made before the clock.
+
+**What was done**
+- The notes of a sync record in the form every version writes
+  (`{"w":..}`, `{"w":..,"s":..}`) are read straight from their bytes; any others by the
+  reader of all JSON, as before. A record's notes are read once, not twice.
+- The changes a device is missing are counted, and the oldest found, in one pass
+  without a list of them.
+
+**Rerun after the last change:** 2,604,940 comparisons over two seeds, 0 mismatches,
+with all 8^n combinations of watermarks of one to six devices in each; with clang one
+seed, 1,302,470, 0 mismatches; 60 sealed vaults; 14 of 14 broken copies caught; 16 Blood
+tests. No secrets here.

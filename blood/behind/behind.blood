@@ -115,13 +115,19 @@ pub struct Seen {
 /// newest record, whatever order they come in. `newest`: the vault's newest
 /// change; `now`: this device's clock.
 pub fn read_records(records: [SeenRecord], newest: u64, now: u64) -> Vec<Seen> {
-    let times: Vec<u64> = []
-    for r in records { times.push(synced_at(r.updated_at, seen_note(r.notes))) }
+    let notes: Vec<Option<SeenNote>> = Vec.with_capacity(records.len())
+    let times: Vec<u64> = Vec.with_capacity(records.len())
+    for i in 0..records.len() {
+        let note = seen_note(records[i].notes)
+        times.push(synced_at(records[i].updated_at, note))
+        notes.push(note)
+    }
     let judge = can_judge(times, now)
-    let seen: Vec<Seen> = []
-    for r in records {
+    let seen: Vec<Seen> = Vec.with_capacity(records.len())
+    for i in 0..records.len() {
+        let r: view SeenRecord = records[i]
         // No notes: a record from before watermarks. Any others hold one.
-        let note = seen_note(r.notes)
+        let note = notes[i]
         let unknown = note.is_none() && !r.notes.is_empty()
         let at = synced_at(r.updated_at, note)
         let watermark: u64 = 0
@@ -165,6 +171,22 @@ fn bit(b: bool) -> u8 { if b { 1 } else { 0 } }
 /// A count as the record holds it: past the most a u32 holds it stays there.
 fn capped(count: u64) -> u32 { std.num.min(count, std.u32.MAX_U64).to_u32() }
 
+/// How many of `times` are later than `has`, and the first of those (the last
+/// time there is when none are). Without a list of them and without a branch,
+/// so that several go at once; a count of what is in memory cannot overflow.
+@overflow(wrap)
+fn newer_than(times: [u64], has: u64) -> (u64, u64) {
+    let count: u64 = 0
+    let first = std.u64.MAX
+    for t in times {
+        let is = t > has
+        count = count + (if is { 1u64 } else { 0 })
+        let x = if is { t } else { std.u64.MAX }
+        first = if x < first { x } else { first }
+    }
+    (count, first)
+}
+
 /// `changes`: the `updated_at` of every entry the vault holds, a deleted
 /// one's being when it was deleted (bookkeeping records left out).
 pub fn of_devices(devices: [Seen], changes: [u64]) -> Vec<DeviceBehind> {
@@ -174,28 +196,17 @@ pub fn of_devices(devices: [Seen], changes: [u64]) -> Vec<DeviceBehind> {
         // Unknown: nothing for certain. Too many missing is a needless sync;
         // too few hides that the device needs one.
         let has = if s.unknown { 0 } else if d.watermark > 0 { d.watermark } else { d.synced_at }
-        let newer: Vec<u64> = []
-        for t in changes {
-            if t > has { newer.push(t) }
-        }
+        let (newer, oldest) = newer_than(changes, has)
         out.push(DeviceBehind {
             id: d.id,
             name: d.name.clone(),
             last_seen: d.synced_at,
-            missing: capped(newer.len()),
-            oldest_missing: least(newer) ?? 0,
+            missing: capped(newer),
+            oldest_missing: if newer == 0 { 0 } else { oldest },
             unknown: s.unknown,
         })
     }
     out
-}
-
-/// Rust's `iter().min()`.
-fn least(times: [u64]) -> Option<u64> {
-    if times.is_empty() { return .None }
-    let m = times[0]
-    for t in times { m = std.num.min(m, t) }
-    .Some(m)
 }
 
 /// The devices this device (`me`) asks about at `now`, from

@@ -1,0 +1,82 @@
+// The operations of `behind` in loops of their own, on inputs read once, for
+// harness-behind's bin/behind-speed.rs. scripts/bench-lib.sh puts it beside a
+// copy of the package. In the seam's namespace for its readers.
+namespace behind.seam
+
+/// 1 unseen_devices, 2 of_devices, 3 of_entries, 4 unrecorded_devices, 5
+/// written_over (the notes in `a`, `now` over what is held one more). Gives a
+/// count of what came out, and in `ns` the time of the loop.
+@export("vbb_behind")
+pub fn vbb_behind(op: i64, times: u64, a: [u8], b: [u8], now: u64, mut ns: [u8]) -> u64 {
+    if op == 1 {
+        let .Some(v) = read_behind(a) else { return 0 }
+        let start = std.perf.now_ns()
+        return ended(unseen_many(times, v, b, now), start, mut ns)
+    }
+    if op == 2 {
+        let .Some(devices) = read_read(a) else { return 0 }
+        let .Some(changes) = read_times(b) else { return 0 }
+        let start = std.perf.now_ns()
+        return ended(of_many(times, devices, changes), start, mut ns)
+    }
+    if op == 3 {
+        let .Some(entries) = read_entries(a) else { return 0 }
+        let .Some(deleted) = read_deleted(b) else { return 0 }
+        let start = std.perf.now_ns()
+        return ended(contents_many(times, entries, deleted, now), start, mut ns)
+    }
+    if op == 4 {
+        let .Some(seen) = read_seen(a) else { return 0 }
+        let start = std.perf.now_ns()
+        return ended(unrecorded_many(times, seen, b), start, mut ns)
+    }
+    let notes = std.text.from_utf8_lossy(a)
+    let start = std.perf.now_ns()
+    ended(written_many(times, notes, now), start, mut ns)
+}
+
+fn ended(n: u64, start: u64, mut ns: [u8]) -> u64 {
+    std.bytes.store_u64_le_slice(mut ns, 0, std.perf.now_ns() - start)
+    n
+}
+
+@inline(never)
+fn unseen_many(times: u64, v: Vec<behind.DeviceBehind>, roster: [u8], now: u64) -> u64 {
+    let n: u64 = 0
+    // It takes the list, so each time has a copy.
+    for _ in 0..times { n = n + behind.unseen_devices(v.clone(), 1, roster, now).len() + 1 }
+    n
+}
+@inline(never)
+fn of_many(times: u64, devices: [behind.Seen], changes: [u64]) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times {
+        for d in behind.of_devices(devices, changes) { n = n + d.missing.to_u64() + d.oldest_missing % 1000 }
+    }
+    n
+}
+@inline(never)
+fn contents_many(times: u64, entries: [behind.Entry], deleted: [behind.Deleted], now: u64) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times {
+        let c = behind.of_entries(entries, deleted, now)
+        n = n + c.devices.len() + c.watermark % 1000
+        for d in c.behind { n = n + d.missing.to_u64() }
+    }
+    n
+}
+@inline(never)
+fn unrecorded_many(times: u64, seen: [behind.DeviceSeen], roster: [u8]) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { n = n + behind.unrecorded_devices(seen, roster).len() + 1 }
+    n
+}
+@inline(never)
+fn written_many(times: u64, notes: str, now: u64) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times {
+        let w = behind.written_over(now, notes, now + 1)
+        n = n + w.notes.len() + w.updated_at % 1000
+    }
+    n
+}
