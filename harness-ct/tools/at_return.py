@@ -2,11 +2,11 @@
 the dead stack (after harness-passkey/notes/at_return.py). `residue` looks a
 little later, after some of the harness's own code, and at no register.
     vct needles <operation> >FILE
-    NEEDLES=FILE FN=<export> OP=<operation> gdb -batch -x at_return.py vct
+    NEEDLES=FILE FN=<export, or any symbol> OP=<operation> [SIDE=rust] gdb -batch -x at_return.py vct
 Prints counts, never a value: places of 8 bytes or more on the stack, the
 longest, how many different bytes in all, and the same for the registers. The
 stack is filled with a pattern first, so nothing older is counted."""
-import gdb, os, re, struct
+import gdb, os, struct
 blob, at, forms = open(os.environ["NEEDLES"], "rb").read(), 0, []
 def part():
     global at
@@ -16,9 +16,9 @@ while at < len(blob): forms.append((part().decode(), part()))
 run = lambda c: gdb.execute(c, to_string=True)
 reg = lambda r: int(gdb.parse_and_eval("$" + r)) & (1 << 64) - 1
 AREA = 64 * 1024
-run("set pagination off"); run("set confirm off"); run("break main"); run("run plain blood " + os.environ["OP"])
+run("set pagination off"); run("set confirm off"); run("break main"); run("run plain " + os.environ.get("SIDE", "blood") + " " + os.environ["OP"])
 me = gdb.selected_inferior()
-run("break *" + re.search(r"0x[0-9a-f]+", run("info address " + os.environ["FN"])).group(0)); run("continue")
+run("break *%d" % int(gdb.parse_and_eval("(long)&'" + os.environ["FN"] + "'"))); run("continue")
 sp = reg("rsp"); ret = struct.unpack("<Q", bytes(me.read_memory(sp, 8)))[0]
 me.write_memory(sp - AREA, b"\xa5" * AREA)
 run("delete"); run("tbreak *%d" % ret); run("continue")

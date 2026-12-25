@@ -32,6 +32,14 @@ cannot be used twice.
   dalek (dalek keeps its field private); nothing was reviewed by a
   cryptographer.
 
+## Correction: signing leaves values that give the key share
+
+`sign` leaves rho e, lambda s and lambda c s whole on the dead stack. lambda and c
+are public, so each of the last two gives the key share. Earlier searches here
+did not look for products. Found by the sshroot session. What they are, what
+Rust leaves (more), a patch offered and not applied, and `@scrub` are in
+`sign-patch-or-scrub.md`; it waits for the owner's word on decision 11.
+
 ## Speed against Rust (2026-12-25, Linux x86-64, BLOOD-SPEED.md)
 
 **Libraries.** Everything in this section and the checks that go with it link

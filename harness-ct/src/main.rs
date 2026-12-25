@@ -264,6 +264,35 @@ mod port {
         let z1 = rust::sign(&n1, &c1, &me(0), &key, 2, &signers, &msg).unwrap();
         let z2 = rust::sign(&n2, &c2, &me(1), &key, 2, &signers, &msg).unwrap();
         let vs = [m[0].verifying_share, m[1].verifying_share].concat();
+        // What signing makes on the way. z, rho, c and lambda are public (lambda
+        // is 2 for signer 1 of 1 and 2), so lambda s and lambda c s each give the
+        // share; rho e gives the binding nonce, and d + rho e the share with z.
+        let sc = |op, x: &[u8], y: &[u8]| { let (r, v) = rust::sc(op, x, y); assert_eq!(r, 1); v.to_vec() };
+        let two = |n: u32| { let mut b = [0u8; 32]; b[(n / 8) as usize] = 1 << (n % 8); b };
+        let rho = rust::binding_factors(&signers, &key, &msg).unwrap()[0];
+        let rho_e = sc(2, &rho, &n1[32..]);
+        let d_rho_e = sc(0, &n1[..32], &rho_e);
+        let lambda_c_s = sc(1, &z1, &d_rho_e);
+        let lambda_s = sc(2, &two(1), &share);
+        // Each as Blood and Rust hold it: the number, in 8-byte words or 52-bit
+        // limbs (dalek), and what Montgomery's product gives first, a b / R, with
+        // R = 2^256 here and 2^260 there.
+        let limbs = |x: &[u8]| -> Vec<u8> {
+            let w = |i: usize| x.get(8 * i..8 * i + 8).map_or(0, |b| u64::from_le_bytes(b.try_into().unwrap()));
+            (0..5).flat_map(|i| { let (at, sh) = (52 * i / 64, 52 * i % 64); (((w(at) as u128 | (w(at + 1) as u128) << 64) >> sh) as u64 & ((1 << 52) - 1)).to_le_bytes() }).collect()
+        };
+        let r256 = sc(3, &sc(2, &two(128), &two(128)), &[0; 32]);
+        let r260 = sc(3, &sc(2, &two(130), &two(130)), &[0; 32]);
+        let mut searched = vec![];
+        for (n, x) in [(["hiding nonce", "hiding nonce / R", "hiding nonce, 52-bit limbs", "hiding nonce / R, 52-bit limbs"], n1[..32].to_vec()),
+            (["binding nonce", "binding nonce / R", "binding nonce, 52-bit limbs", "binding nonce / R, 52-bit limbs"], n1[32..].to_vec()),
+            (["signing share", "signing share / R", "signing share, 52-bit limbs", "signing share / R, 52-bit limbs"], share.clone()),
+            (["rho e", "rho e / R", "rho e, 52-bit limbs", "rho e / R, 52-bit limbs"], rho_e),
+            (["d + rho e", "d + rho e / R", "d + rho e, 52-bit limbs", "d + rho e / R, 52-bit limbs"], d_rho_e),
+            (["lambda s", "lambda s / R", "lambda s, 52-bit limbs", "lambda s / R, 52-bit limbs"], lambda_s),
+            (["lambda c s", "lambda c s / R", "lambda c s, 52-bit limbs", "lambda c s / R, 52-bit limbs"], lambda_c_s)] {
+            searched.extend([(n[0], x.clone()), (n[1], sc(2, &x, &r256)), (n[2], limbs(&x)), (n[3], limbs(&sc(2, &x, &r260)))]);
+        }
         let sig = rust::aggregate(&signers, &msg, &[(1, z1), (2, z2)], &key, &[(1, m[0].verifying_share), (2, m[1].verifying_share)], 2).unwrap();
         let both = [c1, c2].concat();
         let public = vec![
@@ -308,7 +337,7 @@ mod port {
                 call: |s, b| side!(s, blood::pt(5, &[0; 32], &[0; 32], &b[0], &mut [0; 32]), done(rust::pt(5, &[0; 32], &[0; 32], a(&b[0])))) },
             Op { name: "commit", bufs: vec![share.clone(), r1.clone()], secret: vec![(0, 0..32), (1, 0..64)], needles: [&nonces[..], &[("random bytes", r1.clone())]].concat(),
                 call: |s, b| side!(s, done(blood::commit(a(&b[0]), a(&b[1])).unwrap()), done(rust::commit(a(&b[0]), a(&b[1])).unwrap())) },
-            Op { name: "sign", bufs: vec![n1.to_vec(), share.clone(), [c1, c2].concat(), m[0].verifying_share.to_vec(), key.to_vec()], secret: vec![(0, 0..64), (1, 0..32)], needles: nonces, call: sign },
+            Op { name: "sign", bufs: vec![n1.to_vec(), share.clone(), [c1, c2].concat(), m[0].verifying_share.to_vec(), key.to_vec()], secret: vec![(0, 0..64), (1, 0..32)], needles: searched, call: sign },
             Op { name: "key_package", bufs: vec![share.clone(), key.to_vec(), m[0].verifying_share.to_vec(), id], secret: vec![(0, 0..32)], needles: vec![("root share", share), ("moved share", moved)],
                 call: |s, b| side!(s, done(blood::key_package(1, a(&b[0]), a(&b[1]), a(&b[2]), a(&b[3])).unwrap()), done(rust::key_package(1, a(&b[0]), a(&b[1]), a(&b[2]), a(&b[3])).unwrap())) },
         ];
