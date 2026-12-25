@@ -1,6 +1,5 @@
 // EXPERIMENT, not shipped: this package as C functions, for the
-// differential harness (../../harness-sshroot, NOT WRITTEN YET) and
-// nothing else. WORK IN PROGRESS: see reports/crypto/sshroot.md.
+// differential harness (../../harness-sshroot) and nothing else.
 //
 // Every function gives a number above zero, or a code below zero (the
 // kind of `sshroot.Error`, as `code` numbers them). A trap gives 0: the
@@ -178,6 +177,25 @@ pub fn vr_agent_request(body: [u8], mut out: [u8]) -> i64 {
 @export("vr_agent_signature")
 pub fn vr_agent_signature(signature: [u8], mut out: [u8]) -> i64 {
     give(sshroot.ssh.agent_signature(signature).view_of(), mut out)
+}
+
+/// The list of keys of `keys`: for each, its blob then its comment, each
+/// after its length (4 bytes, big-endian).
+@export("vr_agent_identities")
+pub fn vr_agent_identities(keys: [u8], mut out: [u8]) -> i64 {
+    let r = std.bytes.Reader.new(keys)
+    let all: Vec<sshroot.ssh.Identity> = []
+    while !r.is_empty() {
+        let .Some(n) = r.u32_be() else { return BAD_ARG }
+        let .Some(b) = r.take(n.to_u64()) else { return BAD_ARG }
+        let blob = std.bytes.Bytes.with_capacity(b.len())
+        blob.push_bytes(b)
+        let .Some(m) = r.u32_be() else { return BAD_ARG }
+        let .Some(c) = r.take(m.to_u64()) else { return BAD_ARG }
+        let .Some(comment) = text(c) else { return BAD_ARG }
+        all.push(sshroot.ssh.Identity { blob: move blob, comment: move comment })
+    }
+    give(sshroot.ssh.agent_identities(all).view_of(), mut out)
 }
 
 @export("vr_agent_failure")

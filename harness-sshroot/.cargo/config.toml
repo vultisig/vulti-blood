@@ -1,0 +1,4 @@
+# HARNESS ONLY: the getrandom crate asks src/lib.rs for its bytes, so that the
+# real vulti_core::frost::commit and blood/sshroot get the same ones.
+[build]
+rustflags = ["--cfg", "getrandom_backend=\"custom\""]
