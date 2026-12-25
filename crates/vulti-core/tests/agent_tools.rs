@@ -1631,6 +1631,61 @@ fn what_an_earlier_access_made_is_the_users() {
     }
 }
 
+/// An agent's new password is kept once the agent says the site took it, and
+/// not while its rotation is open.
+#[test]
+fn an_agents_save_is_kept_only_when_the_site_took_it() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let r = w.change("shop", "shop.example");
+    let mut args = json!({"pending_id": "record-1", "action": "keep", "site_took_it": true});
+    let said = w.refused("vulti_settle_pending", args.clone());
+    assert!(said.contains("commit or abort"), "{said}");
+    w.of("vulti_abort_rotation", &r);
+    args["site_took_it"] = json!(false);
+    let said = w.refused("vulti_settle_pending", args.clone());
+    assert!(said.contains("site_took_it: true"), "{said}");
+    args["site_took_it"] = json!(true);
+    w.tool("vulti_settle_pending", args);
+    assert_ne!(w.entry("shop").password, "Summer2024!");
+}
+
+/// A rotation holds its login: a move or another name meanwhile would be
+/// undone, or sent to the wrong form.
+#[test]
+fn a_login_is_not_changed_under_its_rotation() {
+    let mut e = shop();
+    e.notes = "seed: alpha beta".into();
+    let mut w = World::allowed(vec![e], &["shop"]);
+    let r = w.start("shop");
+    for (name, args) in [
+        (
+            "vulti_set_site",
+            json!({"login_id": "shop", "url": "other.example"}),
+        ),
+        (
+            "vulti_set_username",
+            json!({"login_id": "shop", "username": "x"}),
+        ),
+        (
+            "vulti_convert",
+            json!({"login_id": "shop", "type": "API key"}),
+        ),
+        (
+            "vulti_move_secret",
+            json!({"login_id": "shop", "type": "API key"}),
+        ),
+        ("vulti_retire", json!({"login_id": "shop"})),
+    ] {
+        let said = w.refused(name, args);
+        assert!(
+            said.starts_with("A rotation of this login is open"),
+            "{said}"
+        );
+    }
+    w.of("vulti_abort_rotation", &r);
+    w.move_to("shop", "other.example");
+}
+
 // ------------------------------------------------------------- the listing
 
 /// Counts of every allowed login, then a page of those asked for, worst first.
