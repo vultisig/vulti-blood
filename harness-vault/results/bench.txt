@@ -1,0 +1,12 @@
+| Work | Blood µs | Rust µs | Blood / Rust |
+|---|---|---|---|
+| seal3 alone: seal, open | | 934.6, 810.5 | |
+| seal_entry, a login | 929.7 | 961.8 | 0.97 |
+| open_record, a login | 969.4 | 884.5 | 1.10 |
+| seal_entry, a login with 50 KB of notes | 1227.5 | 1406.7 | 0.87 |
+| open_record, a login with 50 KB of notes | 1471.3 | 1382.9 | 1.06 |
+| code_pieces, 100 logins | 359.3 | 112.0 | 3.21 |
+| seal_local, 1 KB | 48.9 | 2.5 | 19.85 |
+| cosign_proof | 47.1 | 0.3 | 150.31 |
+| create_decoy | 1034.3 | 1437.7 | 0.72 |
+| label_menu of 2,000 | 578.2 | 393.7 | 1.47 |

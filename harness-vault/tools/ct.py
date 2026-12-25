@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Constant-time review helper for x86-64 (reports/crypto/vault.md):
 
-  objdump -d -r --no-show-raw-insn target/m-vault/blood/libvr_vault.a > dis.txt
+  objdump -d -r --no-show-raw-insn target/m-vault/blood/libvv_vault.a > dis.txt
   python3 -I harness-vault/tools/ct.py dis.txt            counts per function
   python3 -I harness-vault/tools/ct.py dis.txt NAME...    each conditional jump
         (with what set its flags), division, and load by a register index, of
