@@ -1,0 +1,107 @@
+// EXPERIMENT, not shipped (reports/crypto/sharing.md).
+//
+// What the JSON forms of group.rs's and sharing.rs's types share: hex both
+// ways, small numbers, and names that are device ids. The reader is a copy
+// of blood/sjson, which takes what serde_json takes.
+//
+// Constant time: hex digits are made and read by arithmetic, as serdect's
+// base16ct does it. Only whether a text is hex leaves.
+namespace shares.json
+
+/// serde_json's limit: an array or object that is READ may be the 127th
+/// inside another. (What is passed over has no limit.)
+pub const DEPTH: u64 = 127
+
+/// Two hex digits for each byte; `ten` is the digit for ten, 'A' or 'a'.
+@overflow(wrap)
+pub fn put_hex(x: [u8], ten: u8, mut b: std.bytes.Bytes) {
+    let step = ten - 58
+    for i in 0..x.len() {
+        b.push_byte(digit(x[i] >> 4, step))
+        b.push_byte(digit(x[i] & 15, step))
+    }
+}
+
+/// '0' + n, and `step` more when n is over 9.
+@inline(always) @overflow(wrap)
+fn digit(n: u8, step: u8) -> u8 { n + 48 + (step & (0 - ((9 - n) >> 7))) }
+
+/// The value of a hex digit; with bit 8 set when it is none.
+@inline(always) @overflow(wrap)
+fn nibble(c: u8) -> u64 {
+    let x = c.to_u64()
+    // All ones where lo <= x <= hi.
+    let num = in_range(x, 48, 57)
+    let up = in_range(x, 65, 70)
+    let low = in_range(x, 97, 102)
+    ((x - 48) & num) | ((x - 55) & up) | ((x - 87) & low) | (256 & ~(num | up | low))
+}
+
+@inline(always) @overflow(wrap)
+fn in_range(x: u64, lo: u64, hi: u64) -> u64 { ((x - lo) >> 63) - 1 & (((hi - x) >> 63) - 1) }
+
+/// The bytes a text says in hex (either case), from the start of `out`: how
+/// many. The rest of `out` is as it was.
+pub fn hex_of(v: shares.sjson.Val, mut out: [u8]) -> u64 fails { shares.Error } {
+    // Room for a text with escapes in it; wiped.
+    let room = shares.sjson.Room.new(0)
+    defer shares.sjson.Room.wipe(move room)
+    let .Some(t) = v.text(mut room) else { fail .BadJson }
+    let n = t.len() / 2
+    if t.len() % 2 != 0 || n > out.len() { fail .BadJson }
+    let bad: u64 = 0
+    for i in 0..n {
+        let h = nibble(t[2 * i])
+        let l = nibble(t[2 * i + 1])
+        bad = bad | h | l
+        out[i] = (((h & 15) << 4) | (l & 15)).to_u8()
+    }
+    if (bad >> 8) & 1 == 1 { fail .BadJson }
+    n
+}
+
+pub fn u8_of(v: shares.sjson.Val) -> u8 fails { shares.Error } {
+    let .Some(n) = v.as_u64() else { fail .BadJson }
+    if n > 255 { fail .BadJson }
+    n.to_u8()
+}
+
+pub fn u32_of(v: shares.sjson.Val) -> u32 fails { shares.Error } {
+    let .Some(n) = v.as_u64() else { fail .BadJson }
+    if n > 4294967295 { fail .BadJson }
+    n.to_u32()
+}
+
+/// The name of a member as a device id, as serde_json reads an integer key:
+/// the digits as they are written, no escape, no zero in front.
+pub fn id_of(name: shares.sjson.Val) -> u8 fails { shares.Error } {
+    let raw = name.raw()
+    let n = raw.len() - 2
+    if n == 0 || n > 3 { fail .BadJson }
+    let x: u64 = 0
+    for i in 1..(n + 1) {
+        if raw[i] < '0' || raw[i] > '9' { fail .BadJson }
+        x = x * 10 + (raw[i] - '0').to_u64()
+    }
+    if x > 255 || (n > 1 && raw[1] == '0') { fail .BadJson }
+    x.to_u8()
+}
+
+/// The members of a struct, at depth `depth` (the outermost is 1).
+pub fn fields(v: shares.sjson.Val, names: [str], depth: u64) -> Vec<Option<shares.sjson.Val>> from { v } fails { shares.Error } {
+    if depth > DEPTH { fail .BadJson }
+    let .Some(m) = v.fields(names) else { fail .BadJson }
+    m
+}
+
+pub fn must(v: Option<shares.sjson.Val>) -> shares.sjson.Val from { v } fails { shares.Error } {
+    let .Some(x) = v else { fail .BadJson }
+    x
+}
+
+/// A byte in decimal.
+pub fn put_u8(x: u8, mut b: std.bytes.Bytes) {
+    if x >= 100 { b.push_byte('0' + x / 100) }
+    if x >= 10 { b.push_byte('0' + x / 10 % 10) }
+    b.push_byte('0' + x % 10)
+}

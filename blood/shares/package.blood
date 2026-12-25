@@ -1,0 +1,10 @@
+Package {
+    name: "shares"
+    version: "0.1.0"
+    // EXPERIMENT (reports/crypto/{group,rng,sharing}.md): vulti-core's
+    // group.rs, rng.rs and sharing.rs in Blood on the Blood primitives
+    // (copies of blood/p256, blood/p384 and blood/frost), exported for the
+    // differential harness (../../harness-shares). Not shipped.
+    // `getentropy` is the one C function it calls.
+    ffi: Ffi { symbols: ["getentropy", "vsh_*"] }
+}

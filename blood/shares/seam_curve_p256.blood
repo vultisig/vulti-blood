@@ -1,0 +1,195 @@
+// A COPY of blood/shares/seam_curve_p384.blood (harness-shares/sync-copies.sh): edit there.
+// EXPERIMENT, not shipped: the part of seam.blood each curve has its own of.
+// THE SOURCE is seam_curve_p384.blood; the other two are made by
+// harness-shares/sync-copies.sh.
+namespace shares.seam256
+
+const TOO_SMALL: i64 = -2
+const BAD_ARG: i64 = -1
+
+fn put_point(p: shares.c256.Public, mut out: [u8]) -> i64 {
+    shares.c256.encode(p, mut out[0..shares.c256.POINT])
+    shares.c256.POINT.to_i64()
+}
+
+fn put_scalar(s: shares.p256.Scalar, mut out: [u8]) -> i64 {
+    let x = s
+    x.to_bytes(mut out[0..shares.c256.SCALAR])
+    x.wipe()
+    shares.c256.SCALAR.to_i64()
+}
+
+fn hashed(tag: [u8], b: [u8]) -> shares.p256.Scalar fails { shares.Error } {
+    // At most eight parts: enough for the harness.
+    let from: [u64; 8] = [0; 8]
+    let to: [u64; 8] = [0; 8]
+    let n: u64 = 0
+    let at: u64 = 0
+    while at < b.len() {
+        if n == 8 || b.len() - at < 4 { fail .Room }
+        let len = std.bytes.load_u32_le(b, at).to_u64()
+        if b.len() - at - 4 < len { fail .Room }
+        from[n] = at + 4
+        to[n] = at + 4 + len
+        at = at + 4 + len
+        n = n + 1
+    }
+    if n == 0 { return shares.c256.hash_to_scalar(tag, []) }
+    if n == 1 { return shares.c256.hash_to_scalar(tag, [b[from[0]..to[0]]]) }
+    if n == 2 { return shares.c256.hash_to_scalar(tag, [b[from[0]..to[0]], b[from[1]..to[1]]]) }
+    if n == 3 { return shares.c256.hash_to_scalar(tag, [b[from[0]..to[0]], b[from[1]..to[1]], b[from[2]..to[2]]]) }
+    if n == 4 { return shares.c256.hash_to_scalar(tag, [b[from[0]..to[0]], b[from[1]..to[1]], b[from[2]..to[2]], b[from[3]..to[3]]]) }
+    fail .Room
+}
+
+pub fn group(op: i64, a: [u8], b: [u8], mut out: [u8]) -> i64 {
+    if out.len() < 300 { return TOO_SMALL }
+    try {
+        if op == 1 { return put_point(shares.c256.decode(a)?, mut out) }
+        if op == 2 && a.len() == 1 { return put_scalar(shares.c256.id_scalar(a[0])?, mut out) }
+        if op == 3 && a.len() == 1 { return put_scalar(shares.c256.lagrange_at_zero(a[0], b)?, mut out) }
+        if op == 4 && a.len() == 2 { return put_scalar(shares.c256.lagrange_at(a[0], b, a[1])?, mut out) }
+        if op == 5 { return put_scalar(hashed(a, b)?, mut out) }
+        if op == 6 { return put_point(shares.c256.public(shares.c256.times(shares.c256.generator(), shares.c256.scalar(a)?))?, mut out) }
+        if op == 7 { return put_scalar(shares.c256.scalar(a)?, mut out) }
+        let t = std.bytes.Bytes.with_capacity(300)
+        if op == 8 {
+            shares.c256.put_public_json(shares.c256.decode(a)?, mut t)
+            return shares.seam.put(mut t, mut out)
+        }
+        if op == 10 {
+            shares.c256.put_scalar_json(shares.c256.scalar(a)?, mut t)
+            return shares.seam.put(mut t, mut out)
+        }
+        if op == 9 || op == 11 {
+            let .Some(doc) = shares.sjson.Doc.parse(a, shares.sjson.Limits {}) else { fail shares.Error.BadJson }
+            if op == 9 { return put_point(shares.c256.public_of_json(doc.root())?, mut out) }
+            return put_scalar(shares.c256.scalar_of_json(doc.root(), 1)?, mut out)
+        }
+        BAD_ARG
+    } catch { e => shares.seam.code(e) }
+}
+
+pub fn random(mut out: [u8]) -> i64 needs { shares.Vc } {
+    try { put_scalar(shares.c256.random_scalar()?, mut out) } catch { e => shares.seam.code(e) }
+}
+
+fn put_dealt(move d: shares.s256.Dealt, to: [u8], mut out: [u8]) -> i64 {
+    let one = 1 + shares.c256.SCALAR
+    let b = std.bytes.Bytes.with_capacity(one * to.len())
+    for i in 0..to.len() {
+        let x: [u8; 32] = [0; 32]
+        let bad: u8 = 0
+        try {
+            let s = d.secret.share_for(to[i])?
+            s.to_bytes(mut x)
+            s.wipe()
+        } catch { _ => { bad = 1 } }
+        b.push_byte(bad)
+        b.push_bytes(x)
+        std.mem.volatile_zero(mut x)
+    }
+    let text = d.dealing.to_json()
+    d.release()
+    let head = shares.seam.put(mut b, mut out)
+    if head < 0 { return head }
+    let room = out.len()
+    let n = shares.seam.put(mut text, mut out[(one * to.len())..room])
+    if n < 0 { n } else { n + (one * to.len()).to_i64() }
+}
+
+pub fn dkg_deal(dealer: u8, threshold: u8, context: [u8], to: [u8], mut out: [u8]) -> i64 needs { shares.Vc } {
+    try { put_dealt(shares.s256.dkg_deal(dealer, threshold, context)?, to, mut out) } catch { e => shares.seam.code(e) }
+}
+
+pub fn reshare_deal(old: [u8], participants: [u8], threshold: u8, to: [u8], mut out: [u8]) -> i64 needs { shares.Vc } {
+    try {
+        let k = shares.s256.KeyShare.from_json(old)?
+        defer k.release()
+        put_dealt(shares.s256.reshare_deal(k, participants, threshold)?, to, mut out)
+    } catch { e => shares.seam.code(e) }
+}
+
+fn shares_of(mine: [u8], mut m: shares.s256.Shares) fails { shares.Error } {
+    let one = 1 + shares.c256.SCALAR
+    if mine.len() % one != 0 { fail .Room }
+    for i in 0..(mine.len() / one) {
+        let s = shares.c256.scalar(mine[(one * i + 1)..(one * (i + 1))])?
+        m.insert(mine[one * i], s)
+        s.wipe()
+    }
+}
+
+/// The key share's JSON; the share is released.
+fn put_share(move k: shares.s256.KeyShare, mut out: [u8]) -> i64 {
+    let room = k.json_room()
+    let t = k.to_json()
+    k.release()
+    // The room worked out beforehand was enough: the buffer never grew.
+    if t.len() > room { return BAD_ARG }
+    shares.seam.put(mut t, mut out)
+}
+
+pub fn dkg_finalize(mode: i64, me: u8, threshold: u8, dealers: [u8], members: [u8], context: [u8], dealings: [u8], mine: [u8], mut out: [u8]) -> i64 {
+    try {
+        let all = shares.s256.dealings_from_json(dealings)?
+        let m = shares.s256.Shares.new()
+        defer m.release()
+        shares_of(mine, mut m)?
+        put_share(if mode == 0 {
+            shares.s256.dkg_finalize(me, threshold, members, context, all, m)?
+        } else {
+            shares.s256.dkg_finalize_from(me, threshold, dealers, members, context, all, m)?
+        }, mut out)
+    } catch { e => shares.seam.code(e) }
+}
+
+pub fn reshare_finalize(me: u8, old_public: [u8], participants: [u8], threshold: u8, members: [u8], dealings: [u8], mine: [u8], mut out: [u8]) -> i64 {
+    try {
+        let old = shares.s256.PublicShares.from_json(old_public)?
+        let all = shares.s256.dealings_from_json(dealings)?
+        let m = shares.s256.Shares.new()
+        defer m.release()
+        shares_of(mine, mut m)?
+        put_share(shares.s256.reshare_finalize(me, old, participants, threshold, members, all, m)?, mut out)
+    } catch { e => shares.seam.code(e) }
+}
+
+pub fn share_at(op: i64, public: [u8], id: u8, mut out: [u8]) -> i64 {
+    if out.len() < 100 { return TOO_SMALL }
+    try {
+        let p = shares.s256.PublicShares.from_json(public)?
+        if op == 1 { return put_point(p.verification_share_at(id)?, mut out) }
+        let .Some(x) = p.verification_share(id) else {
+            out[0] = 0
+            return 1
+        }
+        out[0] = 1
+        let n = put_point(x, mut out[1..100])
+        1 + n
+    } catch { e => shares.seam.code(e) }
+}
+
+pub fn json(what: i64, text: [u8], mut out: [u8]) -> i64 {
+    try {
+        if what == 3 { return put_share(shares.s256.KeyShare.from_json(text)?, mut out) }
+        let t = if what == 0 { shares.s256.Dealing.from_json(text)?.to_json() }
+            else if what == 1 { shares.s256.dealings_to_json(shares.s256.dealings_from_json(text)?) }
+            else { shares.s256.PublicShares.from_json(text)?.to_json() }
+        shares.seam.put(mut t, mut out)
+    } catch { e => shares.seam.code(e) }
+}
+
+pub fn with(text: [u8], pq: [u8], sign: [u8], mut out: [u8]) -> i64 {
+    try {
+        let k = shares.s256.KeyShare.from_json(text)?
+        errdefer k.release()
+        if pq.len() != 0 {
+            let x = shares.c256.scalar(pq)?
+            k = k.with_pq(x)
+            x.wipe()
+        }
+        let s: Option<shares.sed.KeyShare> = if sign.len() == 0 { .None } else { .Some(shares.sed.KeyShare.from_json(sign)?) }
+        put_share(k.with_sign(move s), mut out)
+    } catch { e => shares.seam.code(e) }
+}

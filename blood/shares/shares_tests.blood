@@ -1,0 +1,254 @@
+// The package's own tests: the core's Rust tests of sharing.rs that need no
+// other module (tests/flow.rs, tests/curve_p384.rs, tests/frost.rs: what they
+// unlock or sign with is not here, so the shares are put together in the
+// open instead), the edges, and what is refused.
+// The harness runs all three curves against Rust.
+namespace shares.tests
+
+@derive(Copy) priv struct At { priv at: u64 }
+
+/// A counted stream, no two draws alike: numbers for a test, nothing else.
+layer Fixed(seed: u8, state: std.sync.Shared<std.sync.Mutex<At>>): shares.Vc {
+    fn entropy(mut buf: [u8]) -> i32 {
+        let n = std.sync.Shared.with_mutex<At, u64>(state, |mut st: At| -> u64 {
+            st.at = st.at + 1
+            st.at
+        })
+        let block: [u8; 16] = [seed; 16]
+        std.bytes.store_u64_le_slice(mut block, 0, n)
+        let h = std.crypto.sha512(block)
+        for i in 0..buf.len() { buf[i] = h[i % 64] }
+        0
+    }
+}
+
+layer Broken(): shares.Vc {
+    fn entropy(mut buf: [u8]) -> i32 { buf[0] = 7; -1 }
+}
+
+fn start() -> std.sync.Shared<std.sync.Mutex<At>> { std.sync.Shared.new_mutex<At>(At { at: 0 }) }
+
+const CTX: [u8] = b"test-session"
+const THREE: [u8; 3] = [1, 2, 3]
+
+/// A 2-of-3 key as its three devices make it: their key shares.
+fn dkg() -> Vec<shares.s384.KeyShare> needs { shares.Vc } fails { shares.Error } {
+    let all: Vec<shares.s384.Dealing> = []
+    let dealt = Vec.new_linear<shares.s384.Dealt>()
+    defer Vec.drain_with(move dealt) { move d => d.release() }
+    for m in THREE {
+        let d = shares.s384.dkg_deal(m, 2, CTX)?
+        all.push(d.dealing.clone())
+        dealt.push_linear(move d)
+    }
+    let out = Vec.new_linear<shares.s384.KeyShare>()
+    errdefer drop_all(move out)
+    for me in THREE {
+        let mine = shares.s384.Shares.new()
+        defer mine.release()
+        for i in 0..3 { mine.insert(THREE[i], dealt[i].secret.share_for(me)?) }
+        out.push_linear(shares.s384.dkg_finalize(me, 2, THREE, CTX, all, mine)?)
+    }
+    out
+}
+
+fn drop_all(move v: Vec<shares.s384.KeyShare>) { Vec.drain_with(move v) { move k => k.release() } }
+
+/// Whether two shares make the secret of `group`.
+fn open(a: shares.s384.KeyShare, b: shares.s384.KeyShare, group: shares.c384.Public) -> bool fails { shares.Error } {
+    let ids: [u8; 2] = [a.id, b.id]
+    let k = shares.c384.lagrange_at_zero(a.id, ids)?.mul(a.secret_scalar())
+        .add(shares.c384.lagrange_at_zero(b.id, ids)?.mul(b.secret_scalar()))
+    shares.c384.same(shares.c384.times(shares.c384.generator(), k), shares.c384.point(group))
+}
+
+fn same_key(a: shares.c384.Public, b: shares.c384.Public) -> bool { shares.c384.same(shares.c384.point(a), shares.c384.point(b)) }
+
+test "flow: a DKG agrees on one key, and any two devices make it" {
+    let st = start()
+    defer std.sync.Shared.release_mutex<At>(move st)
+    provide { Fixed(1, st) } {
+        let s = dkg()?
+        defer drop_all(move s)
+        assert same_key(s[0].public.group_public, s[1].public.group_public)
+        assert same_key(s[1].public.group_public, s[2].public.group_public)
+        assert std.bytes.eq(s[0].public.to_json().view_of(), s[2].public.to_json().view_of())
+        for i in 0..3 {
+            for j in 0..3 { if i != j { assert open(s[i], s[j], s[0].public.group_public)? } }
+        }
+    }
+}
+
+test "flow: a wrong share is caught, and a dealing of another session" {
+    let st = start()
+    defer std.sync.Shared.release_mutex<At>(move st)
+    provide { Fixed(2, st) } {
+        let all: Vec<shares.s384.Dealing> = []
+        let good = shares.s384.Shares.new()
+        defer good.release()
+        let bad = shares.s384.Shares.new()
+        defer bad.release()
+        for m in THREE {
+            let d = shares.s384.dkg_deal(m, 2, CTX)?
+            defer d.release()
+            all.push(d.dealing.clone())
+            let s = d.secret.share_for(1)?
+            good.insert(m, s)
+            bad.insert(m, if m == 3 { s.add(shares.p384.Scalar.one()) } else { s })
+        }
+        let e = try { shares.s384.dkg_finalize(1, 2, THREE, CTX, all, bad)?.release(); "none" } catch {
+            shares.Error.BadShare { device } => "share ${device}",
+            _ => "other",
+        }
+        assert e == "share 3"
+        let f = try { shares.s384.dkg_finalize(1, 2, THREE, b"other-session", all, good)?.release(); "none" } catch {
+            shares.Error.BadDealing { device } => "dealing ${device}",
+            _ => "other",
+        }
+        assert f == "dealing 1"
+    }
+}
+
+test "flow: a reshare keeps the key and kills the lost share" {
+    let st = start()
+    defer std.sync.Shared.release_mutex<At>(move st)
+    provide { Fixed(3, st) } {
+        let old = dkg()?
+        defer drop_all(move old)
+        let two: [u8; 2] = [1, 2]
+        let all: Vec<shares.s384.Dealing> = []
+        let mine = shares.s384.Shares.new()
+        defer mine.release()
+        for i in 0..2 {
+            let d = shares.s384.reshare_deal(old[i], two, 2)?
+            defer d.release()
+            all.push(d.dealing.clone())
+            mine.insert(two[i], d.secret.share_for(3)?)
+        }
+        let new = shares.s384.reshare_finalize(3, old[0].public, two, 2, THREE, all, mine)?
+        defer new.release()
+        assert new.public.epoch == 1
+        assert same_key(new.public.group_public, old[0].public.group_public)
+        // The lost device's old share, with the new one, makes nothing.
+        assert !open(old[0], new, old[0].public.group_public)?
+        // From the last epoch: refused, not wrapped to setup's.
+        let p = old[0].public.clone()
+        p.epoch = 4294967295
+        let e = try { shares.s384.reshare_finalize(3, p, two, 2, THREE, all, mine)?.release(); "none" } catch {
+            shares.Error.EpochMismatch => "epoch",
+            _ => "other",
+        }
+        assert e == "epoch"
+        p.epoch = 4294967294
+        let last = shares.s384.reshare_finalize(3, p, two, 2, THREE, all, mine)?
+        defer last.release()
+        assert last.public.epoch == 4294967295
+    }
+}
+
+test "flow: a dealer that deals another secret is named" {
+    let st = start()
+    defer std.sync.Shared.release_mutex<At>(move st)
+    provide { Fixed(4, st) } {
+        let old = dkg()?
+        defer drop_all(move old)
+        let two: [u8; 2] = [1, 2]
+        let a = shares.s384.reshare_deal(old[0], two, 2)?
+        defer a.release()
+        let b = shares.s384.dkg_deal(2, 2, CTX)?
+        defer b.release()
+        let all: Vec<shares.s384.Dealing> = [a.dealing.clone(), b.dealing.clone()]
+        all[1].proof = .None
+        let mine = shares.s384.Shares.new()
+        defer mine.release()
+        mine.insert(1, a.secret.share_for(3)?)
+        mine.insert(2, b.secret.share_for(3)?)
+        let e = try { shares.s384.reshare_finalize(3, old[0].public, two, 2, THREE, all, mine)?.release(); 0u8 } catch {
+            shares.Error.BadDealing { device } => device,
+            _ => 99u8,
+        }
+        assert e == 2
+    }
+}
+
+test "flow: a key share comes back from what is stored" {
+    let st = start()
+    defer std.sync.Shared.release_mutex<At>(move st)
+    provide { Fixed(5, st) } {
+        let s = dkg()?
+        defer drop_all(move s)
+        let t = s[0].to_json()
+        let back = shares.s384.KeyShare.from_json(t.view_of())?
+        defer back.release()
+        assert back.id == 1
+        assert open(back, s[1], s[0].public.group_public)?
+        t.zeroize()
+        // A dealing on another curve does not load as one on this.
+        let d = shares.s256.dkg_deal(1, 2, CTX)?
+        defer d.release()
+        let j = d.dealing.to_json()
+        assert (try { let _ = shares.s384.Dealing.from_json(j.view_of())?; false } catch { shares.Error.BadJson => true, _ => false })
+    }
+}
+
+test "frost.rs: two devices make a root for every member" {
+    let st = start()
+    defer std.sync.Shared.release_mutex<At>(move st)
+    provide { Fixed(6, st) } {
+        let two: [u8; 2] = [1, 3]
+        let all: Vec<shares.sed.Dealing> = []
+        let mine = shares.sed.Shares.new()
+        defer mine.release()
+        for d in two {
+            let x = shares.sed.dkg_deal(d, 2, CTX)?
+            defer x.release()
+            all.push(x.dealing.clone())
+            mine.insert(d, x.secret.share_for(2)?)
+        }
+        // Device 2 dealt nothing and has a share.
+        let k = shares.sed.dkg_finalize_from(2, 2, two, THREE, CTX, all, mine)?
+        defer k.release()
+        let .Some(v) = k.public.verification_share(2) else { assert false; return }
+        assert shares.ced.same(shares.ced.point(v), shares.ced.times(shares.ced.generator(), k.secret_scalar()))
+        // What a new id's share must be: refused for no id at all.
+        assert (try { let _ = k.public.verification_share_at(0)?; false } catch { shares.Error.BadDeviceId => true, _ => false })
+    }
+}
+
+test "a generator that fails: no dealing, and the room wiped" {
+    provide { Broken() } {
+        let b: [u8; 8] = [9; 8]
+        assert (try { shares.fill_bytes(mut b)?; false } catch { shares.Error.NoRandom => true, _ => false })
+        assert b[0] == 0 && b[7] == 0
+        assert (try { shares.s384.dkg_deal(1, 2, CTX)?.release(); false } catch { shares.Error.NoRandom => true, _ => false })
+    }
+}
+
+test "ids: none zero, none twice" {
+    let ok: [u8; 3] = [3, 1, 255]
+    let zero: [u8; 2] = [1, 0]
+    let twice: [u8; 3] = [1, 2, 1]
+    assert (try { shares.check_ids(ok)?; true } catch { _ => false })
+    assert (try { shares.check_ids(zero)?; false } catch { shares.Error.BadDeviceId => true, _ => false })
+    assert (try { shares.check_ids(twice)?; false } catch { shares.Error.BadDeviceId => true, _ => false })
+}
+
+test "points of Ed25519: small order, not canonical and the identity refused" {
+    // The identity (y = 1), y = -1 (order 2), y = 0 (order 4), y = p + 1.
+    let one: [u8; 32] = [0; 32]
+    one[0] = 1
+    let minus: [u8; 32] = [0xff; 32]
+    minus[0] = 0xec
+    minus[31] = 0x7f
+    let zero: [u8; 32] = [0; 32]
+    let above: [u8; 32] = [0xff; 32]
+    above[0] = 0xee
+    above[31] = 0x7f
+    for i in 0..4 {
+        let b = if i == 0 { one } else if i == 1 { minus } else if i == 2 { zero } else { above }
+        assert (try { let _ = shares.ced.decode(b)?; false } catch { shares.Error.BadPoint => true, _ => false })
+    }
+    let g: [u8; 32] = [0; 32]
+    shares.ced.encode(shares.ced.public(shares.ced.generator())?, mut g)
+    let _ = shares.ced.decode(g)?
+}
