@@ -1,7 +1,7 @@
 //! No secret written with an escape is left in memory by the Blood library:
 //! each kind of escape, short and long, with a planted copy to prove the scan
-//! (vb_kit::escaped_leaks). macOS only.
-#![cfg(target_os = "macos")]
+//! (vb_kit::escaped_leaks). macOS and Linux.
+#![cfg(any(target_os = "macos", target_os = "linux"))]
 
 use std::path::Path;
 use vb_kit::EscapedCall;

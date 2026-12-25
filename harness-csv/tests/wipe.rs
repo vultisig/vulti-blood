@@ -1,7 +1,7 @@
 //! Nothing of a login is left in memory by the Blood library once the caller
 //! has wiped its own buffers. The Rust side's twin is vulti-core's
 //! tests/csv_wipe.rs.
-#![cfg(target_os = "macos")]
+#![cfg(any(target_os = "macos", target_os = "linux"))]
 
 use std::{path::Path, process::Command};
 

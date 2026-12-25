@@ -1,5 +1,5 @@
-//! The parity tests of the totp seam. The Blood ones are skipped with a
-//! note when its library is not built, unless VB_REQUIRE_BLOOD=1.
+//! The parity tests of the totp seam. The Blood ones fail when
+//! its library is not built.
 
 use vb_kit::{Rng, Tally};
 use vb_totp::gen::{self, Case};

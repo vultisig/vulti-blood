@@ -1,23 +1,14 @@
 //! The Blood library leaves nothing it read in the heap: after each call the
 //! process's own memory is searched for the holder's name, number and dates.
-//! macOS only. (The reference has its own test, vulti-core's idscan_wipe.rs.)
+//! macOS and Linux. (The reference has its own test, vulti-core's idscan_wipe.rs.)
 //!
 //! The stack is not searched: strings of up to 23 bytes live in place in a
 //! frame, and moving one leaves its old place as it was until the next call
 //! writes over it (blood/idscan/HARDENING.md, "What remains").
-#![cfg(target_os = "macos")]
+#![cfg(any(target_os = "macos", target_os = "linux"))]
 
-use std::ffi::{c_int, c_void};
 use vb_idscan::BloodSeam;
-
-extern "C" {
-    static mach_task_self_: u32;
-    fn mach_vm_region(task: u32, at: *mut u64, size: *mut u64, flavor: c_int, info: *mut i32, count: *mut u32, name: *mut u32) -> c_int;
-    fn mach_vm_read_overwrite(task: u32, at: u64, size: u64, to: u64, read: *mut u64) -> c_int;
-    fn pthread_self() -> *mut c_void;
-    fn pthread_get_stackaddr_np(thread: *mut c_void) -> *mut c_void;
-    fn pthread_get_stacksize_np(thread: *mut c_void) -> usize;
-}
+use vb_kit::memory;
 
 /// This file's text is never in the memory searched: only its bits turned.
 const fn turned<const N: usize>(s: &[u8; N]) -> [u8; N] {
@@ -49,9 +40,7 @@ fn frame(lines: &[&[u8]]) -> Vec<u8> {
 }
 
 fn wipe(v: &mut [u8]) {
-    for b in v {
-        unsafe { std::ptr::write_volatile(b, 0) }
-    }
+    memory::wipe(v);
 }
 
 /// How often each word (turned, upper case) is in the writable memory, in
@@ -59,28 +48,35 @@ fn wipe(v: &mut [u8]) {
 fn search(words: &[&[u8]], buf: &mut [u8]) -> Vec<usize> {
     let mut found = vec![0; words.len()];
     let own = buf.as_mut_ptr() as u64;
-    let (top, stack) = unsafe { (pthread_get_stackaddr_np(pthread_self()) as u64, pthread_get_stacksize_np(pthread_self()) as u64) };
+    let stack = memory::stack();
     // The bytes a word can start with.
     let mut first = [false; 256];
     for w in words {
         first[(w[0] ^ 0x55) as usize] = true;
         first[(w[0] ^ 0x55).to_ascii_lowercase() as usize] = true;
     }
-    let mut at = 0u64;
-    loop {
-        let (mut size, mut info, mut count, mut name) = (0u64, [0i32; 9], 9u32, 0u32);
-        if unsafe { mach_vm_region(mach_task_self_, &mut at, &mut size, 9, info.as_mut_ptr(), &mut count, &mut name) } != 0 {
-            return found;
-        }
-        let skip = (at..at + size).contains(&own) || (at < top && at + size > top - stack);
-        // Readable and writable, and not a reserved range.
-        if !skip && info[0] & 3 == 3 && size < 1 << 30 {
+    for region in memory::writable() {
+        let (at, size) = (region.start, region.end - region.start);
+        let mine = own..own + buf.len() as u64;
+        // Linux makes one region of neighbours, `buf` and the heap among them:
+        // there only the bytes that are `buf`'s are passed over (below).
+        let skip = (region.contains(&own) && !cfg!(target_os = "linux")) || (at < stack.end && region.end > stack.start);
+        // Not a reserved range.
+        if !skip && size < 1 << 30 {
             let mut off = 0;
             while off < size {
-                let mut n = 0;
-                let ask = (size - off).min(buf.len() as u64);
-                if unsafe { mach_vm_read_overwrite(mach_task_self_, at + off, ask, own, &mut n) } == 0 {
-                    let read = &buf[..n as usize];
+                let mut ask = (size - off).min(buf.len() as u64);
+                let from = at + off;
+                if from < mine.end && from + ask > mine.start {
+                    if from >= mine.start {
+                        off = mine.end - at;
+                        continue;
+                    }
+                    ask = mine.start - from;
+                }
+                let last = ask < buf.len() as u64;
+                if let Some(n) = memory::read(from, &mut buf[..ask as usize]) {
+                    let read = &buf[..n];
                     let mut i = 0;
                     while i < read.len() {
                         if first[read[i] as usize] {
@@ -92,11 +88,11 @@ fn search(words: &[&[u8]], buf: &mut [u8]) -> Vec<usize> {
                         i += 1;
                     }
                 }
-                off += buf.len() as u64 - 64;
+                off += if last { ask } else { buf.len() as u64 - 64 };
             }
         }
-        at += size;
     }
+    found
 }
 
 #[test]

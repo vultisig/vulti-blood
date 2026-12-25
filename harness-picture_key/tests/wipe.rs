@@ -2,22 +2,18 @@
 //! caller has wiped its own buffers, but for what the stacks still hold
 //! (Blood cannot wipe a stack). The Rust side's twin is vulti-core's
 //! tests/picture_key_wipe.rs.
-#![cfg(target_os = "macos")]
+#![cfg(any(target_os = "macos", target_os = "linux"))]
 
 use std::{path::Path, process::Command};
-use vb_picture_key::api::Blood;
 
 #[test]
 fn blood_leaves_nothing_in_memory() {
-    let Some(_) = Blood::load_or_skip() else { return };
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let program = Path::new(env!("CARGO_TARGET_TMPDIR")).join("picture_key-wipe");
-    let mut cc = Command::new("cc");
-    cc.args(["-O1", "-Wall", "-o"]).arg(&program).arg(root.join("tests/wipe.c"));
-    assert!(cc.status().unwrap().success());
+    let out = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let Some((program, lib)) = vb_kit::wipe_program("picture_key", &root.join("tests/wipe.c"), &[], out) else { return };
     for (case, left) in [("control", 1), ("ok", 0)] {
         let out = Command::new(&program)
-            .arg(root.join("../target/blood/libvb_picture_key.dylib"))
+            .arg(&lib)
             .arg(case)
             .output()
             .unwrap();

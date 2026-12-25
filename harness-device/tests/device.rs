@@ -1,5 +1,5 @@
-//! The parity tests of the device seam. The Blood ones are skipped with a
-//! note when its library is not built, unless VB_REQUIRE_BLOOD=1.
+//! The parity tests of the device seam. The Blood ones fail when
+//! its library is not built.
 
 use vb_device::{b, frame, key, open, own, view, MODULE};
 use vb_kit::Rng;
@@ -88,7 +88,7 @@ fn a_domain_that_is_not_there() {
 /// An entry's secrets, those a package carries and those it leaves out, once
 /// the caller has wiped its own buffers.
 #[test]
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn no_secret_is_left_in_memory() {
     let out = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"));
     let mut left = Vec::new();

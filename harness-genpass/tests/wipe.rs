@@ -1,6 +1,6 @@
 //! No password the Blood library makes is left in memory once the caller has
-//! wiped its own buffers: tests/wipe.c. macOS only.
-#![cfg(target_os = "macos")]
+//! wiped its own buffers: tests/wipe.c. macOS and Linux.
+#![cfg(any(target_os = "macos", target_os = "linux"))]
 
 use std::{path::Path, process::Command};
 

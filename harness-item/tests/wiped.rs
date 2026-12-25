@@ -1,17 +1,10 @@
 //! After a call into the Blood library no secret of the item is left in the
 //! process: every writable page is searched, the heap Blood keeps to reuse
-//! and the stack among them. macOS only.
-#![cfg(target_os = "macos")]
+//! and the stack among them. macOS and Linux.
+#![cfg(any(target_os = "macos", target_os = "linux"))]
 
-use std::ffi::c_void;
+use vb_kit::memory;
 use vb_item::{blood::BloodSeam, seam_c::SeamFn};
-
-extern "C" {
-    static mach_task_self_: u32;
-    fn mach_vm_region(t: u32, at: *mut u64, size: *mut u64, flavor: i32, info: *mut i32, n: *mut u32, obj: *mut u32) -> i32;
-    fn mach_vm_read_overwrite(t: u32, at: u64, size: u64, to: u64, got: *mut u64) -> i32;
-    fn memset_s(p: *mut c_void, max: usize, c: i32, n: usize) -> i32;
-}
 
 /// The secret, kept masked so that the search does not find its own.
 const MASKED: [u8; 24] = {
@@ -25,39 +18,39 @@ const MASKED: [u8; 24] = {
 };
 
 fn wipe(b: &mut [u8]) {
-    unsafe { memset_s(b.as_mut_ptr().cast(), b.len(), 0, b.len()) };
+    memory::wipe(b);
 }
 
-/// How many times the secret stands in writable memory.
+/// How many times the secret stands in writable memory. `buf` itself is not
+/// searched, for it holds what was read; the memory beside it is, for on
+/// Linux it is one mapping with the rest of the heap.
 fn copies(buf: &mut [u8]) -> usize {
-    let (mut at, mut n) = (0u64, 0);
-    let keep = MASKED.len() - 1;
-    loop {
-        let (mut size, mut info, mut count, mut obj) = (0u64, [0i32; 9], 9u32, 0u32);
-        // VM_REGION_BASIC_INFO_64: the protection first.
-        if unsafe { mach_vm_region(mach_task_self_, &mut at, &mut size, 9, info.as_mut_ptr(), &mut count, &mut obj) } != 0 {
-            return n;
-        }
-        let mut from = at;
-        while info[0] & 3 == 3 && from < at + size {
-            let (len, mut got) = ((at + size - from).min(buf.len() as u64), 0u64);
-            let to = buf.as_mut_ptr() as u64;
-            // The buffer itself is not searched: it holds what was read.
-            let own = from < to + buf.len() as u64 && to < from + len;
-            if !own && unsafe { mach_vm_read_overwrite(mach_task_self_, from, len, to, &mut got) } == 0 {
-                n += buf[..got as usize]
-                    .windows(MASKED.len())
-                    .filter(|w| w.iter().zip(&MASKED).all(|(a, b)| a ^ 0x5A == *b))
-                    .count();
+    let mut n = 0;
+    let keep = MASKED.len() as u64 - 1;
+    let own = buf.as_ptr() as u64..buf.as_ptr() as u64 + buf.len() as u64;
+    for region in memory::writable() {
+        let before = region.start..region.end.min(own.start);
+        let after = region.start.max(own.end)..region.end;
+        for part in [before, after] {
+            // A region that does not touch the buffer is one of the two whole.
+            let mut from = part.start;
+            while from < part.end {
+                let len = (part.end - from).min(buf.len() as u64);
+                if let Some(got) = memory::read(from, &mut buf[..len as usize]) {
+                    n += buf[..got]
+                        .windows(MASKED.len())
+                        .filter(|w| w.iter().zip(&MASKED).all(|(a, b)| a ^ 0x5A == *b))
+                        .count();
+                }
+                if len <= keep || from + len >= part.end {
+                    break;
+                }
+                from += len - keep;
             }
-            if len <= keep as u64 || from + len >= at + size {
-                break;
-            }
-            from += len - keep as u64;
         }
         wipe(buf);
-        at += size;
     }
+    n
 }
 
 /// `text` with the secret for each "@", in a buffer that never grew.

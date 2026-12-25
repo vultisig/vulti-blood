@@ -1,6 +1,6 @@
 //! No secret of an entry is left in memory by the Blood library once the
-//! caller has wiped its own buffers: tests/wipe.c. macOS only.
-#![cfg(target_os = "macos")]
+//! caller has wiped its own buffers: tests/wipe.c. macOS and Linux.
+#![cfg(any(target_os = "macos", target_os = "linux"))]
 
 use std::{path::Path, process::Command};
 

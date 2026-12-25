@@ -6,9 +6,10 @@
  * for the key, its bits, its coded bits, the tile and the soft values, the
  * copies outside the stacks and, after a slash, on them. */
 #include <dlfcn.h>
-#include <mach/mach.h>
-#include <mach/mach_vm.h>
+#include "vb_scan.h"
+#ifdef __APPLE__
 #include <mach/vm_statistics.h>
+#endif
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,22 +33,34 @@ static int is_at(int kind, const uint8_t *p) {
     return 1;
 }
 
+/* What a region holds of each. */
+static void count(const uint8_t *from, size_t size, int n[KINDS]) {
+    for (const uint8_t *p = from; p + LEN <= from + size; p++)
+        for (int k = 0; k < KINDS; k++)
+            if ((*p ^ 0x5a) == masked[k][0]) n[k] += is_at(k, p);
+}
+
+#ifdef __APPLE__
 static void look(int heap[KINDS], int stack[KINDS]) {
     mach_vm_address_t at = 0;
     mach_vm_size_t size;
     for (;; at += size) {
         vm_region_extended_info_data_t info;
-        mach_msg_type_number_t count = VM_REGION_EXTENDED_INFO_COUNT;
+        mach_msg_type_number_t count_ = VM_REGION_EXTENDED_INFO_COUNT;
         mach_port_t object;
-        if (mach_vm_region(mach_task_self(), &at, &size, VM_REGION_EXTENDED_INFO, (vm_region_info_t)&info, &count, &object))
+        if (mach_vm_region(mach_task_self(), &at, &size, VM_REGION_EXTENDED_INFO, (vm_region_info_t)&info, &count_, &object))
             return;
         if ((info.protection & 3) != 3) continue;
-        int *n = info.user_tag == VM_MEMORY_STACK ? stack : heap;
-        for (uint8_t *p = (uint8_t *)at; p + LEN <= (uint8_t *)(at + size); p++)
-            for (int k = 0; k < KINDS; k++)
-                if ((*p ^ 0x5a) == masked[k][0]) n[k] += is_at(k, p);
+        count((const uint8_t *)at, size, info.user_tag == VM_MEMORY_STACK ? stack : heap);
     }
 }
+#else
+static void one(const uint8_t *p, size_t n, void *x) { count(p, n, ((int **)x)[vb_region_is_stack]); }
+static void look(int heap[KINDS], int stack[KINDS]) {
+    int *into[2] = {heap, stack};
+    vb_writable(one, into);
+}
+#endif
 
 typedef const uint8_t *In;
 #define FN(name, ...) int32_t (*name)(__VA_ARGS__) = dlsym(lib, "vb_picture_key_" #name); if (!name) return 2

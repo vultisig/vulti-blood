@@ -1,7 +1,7 @@
 /* For wipe.rs: exports made-up logins through the library argv[1], wipes its
  * own two buffers, and counts what is left of the logins in all the memory
  * the process can write (Blood has its own allocator, so watching malloc and
- * free would miss most of it). macOS only.
+ * free would miss most of it).
  * argv[2]: "ok"; "small", no room for the text; "bad", the last document is
  * refused; "control", with one copy left on purpose. Prints the result and
  * the count. */

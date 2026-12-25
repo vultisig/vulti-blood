@@ -1,6 +1,6 @@
 //! The reader itself leaves nothing of a secret written with an escape
-//! (vb_kit::escaped_leaks), nor of one in a document it refuses. macOS only.
-#![cfg(target_os = "macos")]
+//! (vb_kit::escaped_leaks), nor of one in a document it refuses. macOS and Linux.
+#![cfg(any(target_os = "macos", target_os = "linux"))]
 
 use std::path::Path;
 use vb_kit::EscapedCall;

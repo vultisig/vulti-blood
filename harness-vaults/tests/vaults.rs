@@ -1,5 +1,5 @@
-//! The parity tests of the vaults seam. The Blood ones are skipped with a
-//! note when its library is not built, unless VB_REQUIRE_BLOOD=1.
+//! The parity tests of the vaults seam. The Blood ones fail when
+//! its library is not built.
 
 use vb_kit::Rng;
 use vb_vaults::{b, derive, dev, release, MODULE};
@@ -124,7 +124,7 @@ fn a_damaged_state_is_refused_alike() {
 /// The vault's state and its slot's key, once the caller has wiped its own
 /// buffers and released the key: neither Blood nor Rust has a copy.
 #[test]
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn no_secret_is_left_in_memory() {
     let Some(blood) = MODULE.blood() else { return };
     let out = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"));

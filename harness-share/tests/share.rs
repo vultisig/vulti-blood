@@ -1,5 +1,5 @@
-//! The parity tests of the share seam. The Blood ones are skipped with a note
-//! when its library is not built, unless VB_REQUIRE_BLOOD=1.
+//! The parity tests of the share seam. The Blood ones fail when its
+//! library is not built.
 
 use vb_kit::Rng;
 use vb_share::{a_note, b, key, open, own, random_note, MODULE};
@@ -89,7 +89,7 @@ fn notes_that_are_not_utf8() {
 /// What was sealed, and the key's answer, once the caller has wiped its own
 /// buffers: neither Blood nor Rust has a copy.
 #[test]
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn no_secret_is_left_in_memory() {
     let out = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"));
     // The key's answer for a sealed box is what its maker had, too.

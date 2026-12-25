@@ -45,8 +45,9 @@ static int places(const uint8_t *p, size_t n) {
 }
 
 static int on_stack(const uint8_t *p) {
-    const uint8_t *top = pthread_get_stackaddr_np(pthread_self());
-    return p < top && p >= top - pthread_get_stacksize_np(pthread_self());
+    const char *low, *top;
+    vb_stack(&low, &top);
+    return (const char *)p < top && (const char *)p >= low;
 }
 
 /* The parent's side: how many of the places told of did not hold those bytes
@@ -56,8 +57,7 @@ static int new_places(int from, pid_t child) {
     int found = 0, status = 1;
     while (read(from, &h, sizeof h) == sizeof h) {
         uint8_t was[VB_WINDOW];
-        mach_vm_size_t got = 0;
-        int same = !mach_vm_read_overwrite(mach_task_self(), (mach_vm_address_t)h.at, VB_WINDOW, (mach_vm_address_t)was, &got);
+        int same = vb_read(h.at, was, VB_WINDOW);
         for (int k = 0; same && k < VB_WINDOW; k++) same = (uint8_t)(was[k] ^ VB_MASK) == h.masked[k];
         found += !same;
     }
