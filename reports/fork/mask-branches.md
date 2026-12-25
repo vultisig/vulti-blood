@@ -39,7 +39,7 @@ With the two passes off, still without any `black_box`: **each of these is back 
 with `black_box`**, with clang and with the built-in LLVM. This counts jumps. It does not show what
 each jump depends on.
 
-## Prototype: `vulti/no-mask-branches` (036f9fe1)
+## Prototype: `vulti/no-mask-branches` 
 
 Release code is compiled with both passes off, in the built-in LLVM and in clang. No syntax, no option.
 
@@ -47,7 +47,9 @@ Release code is compiled with both passes off, in the built-in LLVM and in clang
   masked loop: 1 with the change, 3 with it taken out.
 - Cost: none measurable. Twelve runs each way with clang, best against best: seal 0.99 to 1.00 over five
   operations, passkey `assert` 1.00, cosign `prove_holds` 0.99. Medians within 2%.
-- Not covered: `--lto` (code is generated at link time, without these options), arm64 (its back end was
+- LTO builds, a shared library by default, generate their code in the linker. The first version missed those; the
+  linker gets the options now (`emit-kinds.md`).
+- Not covered: arm64 (its back end was
   not looked at), a libLLVM built without x86 support (it would stop at the unknown option).
 
 ## What a guarantee would look like

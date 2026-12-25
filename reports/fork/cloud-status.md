@@ -13,7 +13,7 @@ session unless it says otherwise. Nothing here ships, and no cryptographer has r
 | `vulti/scrub` | yes | its own 6 / 6 as committed, with clang 18. Pins, codec, resolve, print: all pass | **It works.** Leftover forms of the secret, before and after: seal 15 to 0, passkey 3 to 0, vault3's deep key 2 to 0, cosign's five operations 34 to 0; AVX-512 registers cleared too. Cost now 1 to 4% on calls over 30 us, 10% on passkey's JSON, up to 74% under 1 us | clang 23, arm64, shares, sharing, actlog |
 | `vulti/staticlib` | yes | new tests 11 / 11, neighbours 23 / 23 | ML-KEM: Linux x64 and arm64 and Windows x64 and arm64 archives identical to LLVM's archivers; Linux x64 against Rust: 1,856,000 comparisons, 0 mismatches | Android package build (no NDK here), running on Windows, Intel Mac (its objects do not assemble), lint on all files |
 | `vulti/keep-wipes` (new) | yes | its test passes; 109 around it, same 26 failures as `dev` (clang 23) | a wipe helper's call is no longer deleted: the minimal package, and `unlock` on all three curves, with and without full LTO | full suite, arm64 |
-| `vulti/no-mask-branches` (new) | yes | 241 / 241 in the four files it touches | masks and carries stay free of branches with every `black_box` taken out of frost, p256 and p384. No measurable cost | `--lto`, arm64, full suite |
+| `vulti/no-mask-branches` (new) | yes | 241 / 241 in the four files it touches | masks and carries stay free of branches with every `black_box` taken out of frost, p256 and p384. No measurable cost. LTO and shared libraries covered since | arm64, full suite |
 | `vulti/inline-copies` (new) | yes | the selection's tests 4 / 4, two of `direct_tests` | small helpers are inlined again: passkey JSON 865 to 717 ns, stock 731; p384's 12 calls to 0 | the rest of `direct_tests` |
 | **`vulti/all`** (new): all eight, and the warning for a forgotten mark | yes | seal 16 / 16, passkey 22 / 22, cosign 5 / 5, marked and not; nothing left in the marked copies | **compiler's own suite: running** | |
 
@@ -59,6 +59,7 @@ itself did not appear in my builds. See the end of `secret-lint.md`.
 | Why is `@inline(always)` ignored for `row` and `add_row`? | Blood gave `fmul`'s unit no copy of them. Found and fixed on `vulti/inline-copies` | `inline-always.md` |
 | When is a wipe deleted? | When the helper only wipes its own memory and LLVM sees body and call in one unit. Fixed on `vulti/keep-wipes` | `dropped-wipe.md` |
 | Why does a mask become a branch? | Two LLVM passes that act on loops. Minimal cases found. Prototype on `vulti/no-mask-branches` | `mask-branches.md` |
+| Does all this hold for a shared library? | Yes on `vulti/all`; marks cost more there | `emit-kinds.md` |
 | Does `@scrub` clear products of a secret in cosign? | Yes, in all five operations | `scrub.md` |
 
 ## Notes on the machine
