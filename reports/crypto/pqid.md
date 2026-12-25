@@ -5,11 +5,10 @@ parameter was changed.
 
 ## Speed against Rust (Linux x86-64, later on 2026-12-25)
 
-**State: SLOW**: `public()` is 1.05 to 1.10 of Rust, and that is the key
-generation of `blood/mldsa`, not this wrapper. Signing is even, verifying 0.70.
+**State:** nothing is over 1.00. `public()` 0.72, signing 0.92, verifying 0.69.
 
-`blood/pqid` was resynced to the ML-DSA of `adfa52f`; nothing else in it
-changed. 4-core Xeon at 2.10 GHz (a shared cloud machine), release, `lto = true`
+`blood/pqid` is resynced to the ML-DSA of `145d845`; nothing else in it changed.
+The first table is of the resync to `adfa52f` earlier in the day. 4-core Xeon at 2.10 GHz (a shared cloud machine), release, `lto = true`
 on the Rust side, `VQ_RUNS=25`, three passes, own back end and clang in turn;
 microseconds, median pass:
 
@@ -19,7 +18,15 @@ microseconds, median pass:
 | `sign`, 64-byte message | 293.9 | 1.83 of Rust | 299.7 | **1.01** (0.99-1.02) | 0.95 (0.94-0.97) |
 | `verify` | 85.4 | 1.13 of Rust | 59.3 | 0.70 (0.69-0.71) | 0.70 |
 
-**Why `public()` is still over 1.00.** On this machine `harness-mldsa`'s own
+With `145d845` (static archives; built-in `452a75d9580d`, clang `1052a5550f67`), three passes:
+
+| Operation | Rust | built-in | ratio | clang | ratio |
+|---|---|---|---|---|---|
+| `public()` | 76.4 to 80.1 | 54.9 to 57.9 | 0.72 | 54.3 to 77.4 | 0.71 to 0.77 |
+| `sign`, 64-byte message | 268 to 282 | 246 to 267 | 0.91 to 0.95 | 234 to 313 | 0.84 to 0.88 |
+| `verify` | 77.3 to 82.8 | 53.3 to 56.0 | 0.68 to 0.69 | 51.5 to 74.7 | 0.67 to 0.72 |
+
+**Why `public()` was 1.06 before.** On this machine `harness-mldsa`'s own
 benchmark gives key generation alone 84.3 against 81.5 us, 1.03, where
 `reports/crypto/mldsa.md` has 0.68. Called from C with the same seed every time
 it takes 58-59 us, with another seed each time 82: `eta_block` has a branch for
@@ -27,20 +34,13 @@ each half-byte of the stream, taken 9 times in 16 as the seed has it. Repeating
 one seed lets the processor learn the pattern. A real key is made from a seed
 seen once, so the slower figure is the honest one.
 
-`reports/crypto/mldsa-eta-block.patch` is a tried cure for the owner of
-`blood/mldsa`, **not applied**: the block's half-bytes are always written and
-only counted when kept, as `take_block` already does for the matrix. Key
-generation then takes 59 us with changing seeds, which should put `public()`
-near 0.77 of Rust and take the same 23 us off every signature (worked out, not
-measured in this package). `harness-mldsa` with it: 2,466,994 comparisons, 0
-mismatches, known answers pass. Not done with it: ACVP (needs its files), taint,
-machine code, residue, broken copies, clang. To weigh: the branch on a
-secret-derived half-byte becomes an address that depends on how many were
-thrown away before it. Both tell the same thing, which positions were refused,
-which every implementation of the standard shows; it is still an address made
-from a secret, and that is the owner's to accept.
+`reports/crypto/mldsa-eta-block.patch` was a tried cure for the owner of
+`blood/mldsa`, who has taken it with changes (`145d845`, mldsa.md): the block's half-bytes are always written and
+only counted when kept, as `take_block` already does for the matrix. The branch on a secret-derived half-byte becomes an address that depends on how
+many were thrown away before it; the owner found that the old code already wrote
+to such an address, and that both show what every implementation does.
 
-Reruns on the resynced copy:
+Reruns on the copy of `145d845`:
 
 - Differential, 748,298 comparisons each: seed 0, seed 20261225 (`VQ_SEED`, new:
   other cases in every test) and the clang build with seed 0: 0 mismatches.
@@ -48,7 +48,7 @@ Reruns on the resynced copy:
 - Broken copies A to E, now a script (`harness-pqid/broken.sh`) at 5% of the
   counts: all five caught, and the unchanged control passes.
 - Taint, `harness-pqid/src/bin/secrets.rs` under valgrind, both back ends: the
-  places are in `eta_block`, `sample_uniform4` (public rho), `sample_in_ball`
+  places are in `eta_block` and `expand_s`, `sample_uniform4` (public rho), `sample_in_ball`
   (the challenge) and the signing loop, which is inlined into
   `PqIdentity.sign_in`: 26 places there. These are the places
   `reports/crypto/mldsa.md` accepts. None is the wrapper's own. The new machine
