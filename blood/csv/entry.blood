@@ -94,7 +94,7 @@ const ENTRY: [str; 25] = [
 /// The stored form; `.None` where serde fails. Checked whole first, so that
 /// nothing is copied out of a document that is refused.
 pub fn Entry.from_json(json: [u8]) -> Option<Entry> {
-    let doc = csv.sjson.Doc.parse(json, csv.sjson.Limits {})?
+    let doc = csv.sjson.Doc.parse_text(json, csv.sjson.Limits {})?
     let m = doc.root().fields(ENTRY)?
     if !is_entry(m) { return .None }
     .Some(Entry {

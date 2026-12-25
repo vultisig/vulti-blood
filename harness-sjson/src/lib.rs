@@ -42,9 +42,8 @@ pub enum Tree {
     Object(BTreeMap<String, Tree>),
 }
 
-/// The text as the modules' references take it: UTF-8, then serde_json.
 pub fn serde_value(json: &[u8]) -> Option<Tree> {
-    serde_json::from_str(std::str::from_utf8(json).ok()?).ok().map(tree)
+    serde_json::from_slice(json).ok().map(tree)
 }
 
 fn tree(v: Value) -> Tree {
@@ -58,9 +57,18 @@ fn tree(v: Value) -> Tree {
     }
 }
 
-/// The answer of `vb_sjson_shape`, from serde's.
+/// The answer of `vb_sjson_shape`, from serde's `from_slice`.
 pub fn serde_shape(json: &[u8]) -> Option<Vec<u8>> {
-    let s: Shape = serde_json::from_str(std::str::from_utf8(json).ok()?).ok()?;
+    serde_json::from_slice(json).ok().map(frame)
+}
+
+/// The answer of `vb_sjson_shape_text`, from serde's `from_str`: what most of
+/// the modules' references do, UTF-8 first.
+pub fn serde_shape_text(json: &[u8]) -> Option<Vec<u8>> {
+    serde_json::from_str(std::str::from_utf8(json).ok()?).ok().map(frame)
+}
+
+fn frame(s: Shape) -> Vec<u8> {
     let mut f = Frame::new();
     f.str(&s.a).u64(s.b);
     match &s.c {
@@ -83,7 +91,7 @@ pub fn serde_shape(json: &[u8]) -> Option<Vec<u8>> {
         None => f.u8(0),
     };
     f.u8(s.f as u8);
-    Some(f.into_vec())
+    f.into_vec()
 }
 
 type Read = unsafe extern "C" fn(*const u8, usize, *mut u8, usize) -> i32;
@@ -92,6 +100,7 @@ pub struct Blood {
     lib: Lib,
     value: Read,
     shape: Read,
+    shape_text: Read,
 }
 
 impl Blood {
@@ -100,8 +109,9 @@ impl Blood {
         let lib = Lib::load_or_skip("sjson")?;
         assert!(lib.reports_traps());
         // The signatures of seam/sjson.h.
-        let (value, shape) = unsafe { (lib.sym("vb_sjson_value").unwrap(), lib.sym("vb_sjson_shape").unwrap()) };
-        Some(Blood { lib, value, shape })
+        let sym = |name| unsafe { lib.sym::<Read>(name).unwrap() };
+        let (value, shape, shape_text) = (sym("vb_sjson_value"), sym("vb_sjson_shape"), sym("vb_sjson_shape_text"));
+        Some(Blood { lib, value, shape, shape_text })
     }
 
     fn call(&self, f: Read, json: &[u8]) -> Option<Vec<u8>> {
@@ -122,6 +132,10 @@ impl Blood {
 
     pub fn shape(&self, json: &[u8]) -> Option<Vec<u8>> {
         self.call(self.shape, json)
+    }
+
+    pub fn shape_text(&self, json: &[u8]) -> Option<Vec<u8>> {
+        self.call(self.shape_text, json)
     }
 }
 

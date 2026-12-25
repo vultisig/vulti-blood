@@ -80,7 +80,7 @@ pub fn entry_fields() -> Vec<health.shape.Field> {
 
 /// `serde_json::from_str::<Entry>`. `fields` is `entry_fields()`.
 pub fn Entry.parse(json: [u8], fields: [health.shape.Field]) -> Option<Entry> {
-    let doc = health.sjson.Doc.parse(json, health.sjson.Limits {})?
+    let doc = health.sjson.Doc.parse_text(json, health.sjson.Limits {})?
     let m = health.shape.read_struct(fields, doc.root())?
     // Each of these is there, of its type, or left out; the numbers are
     // places in `entry_fields`.

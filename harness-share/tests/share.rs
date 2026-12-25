@@ -64,6 +64,28 @@ fn each_side_opens_what_the_other_seals() {
     println!("interoperability, share: Rust opened {} of Blood's, Blood {} of Rust's", opened[0], opened[1]);
 }
 
+/// A note is read from bytes (`from_slice`): one with a text that is no UTF-8
+/// is read when that text is in a member no version knows; else it is refused.
+#[test]
+fn notes_that_are_not_utf8() {
+    let Some(blood) = MODULE.blood() else { return };
+    let rust = MODULE.direct();
+    let mut r = Rng::new(5);
+    let (mut read, mut refused, mut differ) = (0, 0, 0);
+    for i in 0..5_000u32 {
+        let mut note = br#"{"t":"vulti/unsynced","v":1,"site":"bank.com","username":"al","kind":"add","at":5,"by":"Mac"}"#.to_vec();
+        vb_kit::ill_formed(&mut r, &mut note);
+        let c = open("note_open", (i % 40) as u8, &note, b"s");
+        let want = MODULE.answer(&rust, &c).unwrap();
+        if want[0] == 0 { read += 1 } else { refused += 1 }
+        differ += (MODULE.answer(&blood, &c).unwrap() != want) as u32;
+        assert!(blood.take_trap().is_none());
+    }
+    println!("ill-formed notes, share: {read} read, {refused} refused, {differ} differ");
+    assert!(read > 1000 && refused > 1000);
+    assert_eq!(differ, 0);
+}
+
 /// What was sealed, and the key's answer, once the caller has wiped its own
 /// buffers: neither Blood nor Rust has a copy.
 #[test]

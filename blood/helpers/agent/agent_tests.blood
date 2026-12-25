@@ -76,3 +76,31 @@ test "a buffer that grows keeps what it has" {
     for _ in 0..100 { add(mut b, "0123456789") }
     assert b.len() == 1000 && b.byte(999) == '9'
 }
+
+/// A folder whose `saves.json` has one save, `bad` in a member no version knows.
+layer OneSave(bad: view Vec<u8>): Files {
+    fn read(path: str) -> Option<std.bytes.Bytes> {
+        if !path.ends_with("saves.json") { return .None }
+        let out = std.bytes.Bytes.new()
+        out.push_str("{\"zz\":\"")
+        out.push_bytes(bad[..])
+        out.push_str("\",\"saves\":[{\"id\":\"s1\",\"at\":1,\"kind\":\"add\"}]}")
+        .Some(out)
+    }
+    fn write(path: str, bytes: [u8]) -> bool { true }
+    fn remove(path: str) {}
+}
+
+fn saves_beside(bad: Vec<u8>) -> u64 {
+    provide { Fake, OneSave(bad) } {
+        let a = Agent.new("/somewhere", "Bot", "1")
+        let n = a.saves().len()
+        a.close()
+        n
+    }
+}
+
+test "a file that is no UTF-8 is not read, as Files.readString does not" {
+    assert saves_beside(b"x".to_vec()) == 1
+    assert saves_beside(b"\xFF".to_vec()) == 0
+}

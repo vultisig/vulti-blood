@@ -64,7 +64,7 @@ fn Agent.path(a: Agent, file: str) -> str { "${a.dir}/$file" }
 fn Agent.saves(a: Agent) -> Vec<Save> needs { Files } {
     let all: Vec<Save> = []
     let .Some(file) = Files.read(a.path("saves.json")) else { return all }
-    let .Some(doc) = sjson.Doc.parse(file, sjson.Limits { depth: 32 }) else { return all }
+    let .Some(doc) = sjson.Doc.parse_text(file, sjson.Limits { depth: 32 }) else { return all }
     let .Some(list) = doc.root().get("saves") else { return all }
     let room = sjson.Room.new(file.len())
     let it = list.elems()
@@ -124,7 +124,7 @@ fn Agent.among(a: Agent, id: [u8], all: Vec<Text>) -> bool {
 fn Agent.load_grants(mut a: Agent) -> Vec<Text> needs { Files } {
     let all: Vec<Text> = []
     let .Some(file) = Files.read(a.path("grants.json")) else { return all }
-    let .Some(doc) = sjson.Doc.parse(file, sjson.Limits { depth: 32 }) else { return all }
+    let .Some(doc) = sjson.Doc.parse_text(file, sjson.Limits { depth: 32 }) else { return all }
     let .Some(list) = doc.root().get("grants") else { return all }
     let room = sjson.Room.new(file.len())
     let it = list.elems()

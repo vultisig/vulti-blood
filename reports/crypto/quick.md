@@ -30,8 +30,9 @@ from git at `3f6bfc1`.
 **Open**
 
 - The stack copies left by `blood/p256` (not this piece's folder).
-- `blood/sjson` still has the fault; `blood/quick` and `blood/passkey` each
-  carry the same patch of their copy.
+- Since then `blood/sjson` itself was fixed (`reports/crypto/sjson-utf8.md`)
+  and `blood/quick/sjson.blood` is a plain copy again; the full differential
+  was rerun on it, 0 mismatches.
 - Not done: arm64 on this source, added binary size, any timing measurement.
 
 **For the owner** — see the section of that name. Nothing blocks.
@@ -88,9 +89,8 @@ read the document, Blood said `Malformed`. The cause is a member serde does not
 know whose text (or a name inside it) is not UTF-8. `serde_json::from_slice`
 only passes over it, without checking UTF-8; the copied reader `sjson.blood`
 checked every text. The passkey session found the same fault at the same time
-(its case 85670). The fix is its patch, unchanged:
-`harness-quick/sjson-passed-over.patch`, applied and checked by
-`sync-copies.sh`. The core reads slots from bytes, so this was a difference in
+(its case 85670). The fix was its patch, unchanged, and
+is now in the source, `blood/sjson`. The core reads slots from bytes, so this was a difference in
 how stored data is read, though only a sealed plaintext made by something other
 than the core could have it.
 
@@ -246,7 +246,7 @@ not guaranteed.
 | `blood/quick/sites.blood` | what quick.rs calls of sites.rs, vault.rs and passkey.rs |
 | `blood/quick/seam.blood` | the C exports of the harness |
 | `blood/quick/quick_tests.blood` | 9 tests: quick.rs's own unit test and most of `tests/quick.rs` and `quick_items.rs` that need this module alone. Not ported: file and alternate-site tests, `Debug` output (Blood's types have none) |
-| the other `.blood` files | copies, by `harness-quick/sync-copies.sh` (`--check` finds a stale one): `blood/p256` without `ecdsa` (last changed in `3cac255`), `blood/xchacha` (`6117630`), `blood/sjson` with the patch, `blood/merge/entry`, `blood/item` (`70ec577`) |
+| the other `.blood` files | copies, by `harness-quick/sync-copies.sh` (`--check` finds a stale one): `blood/p256` without `ecdsa` (last changed in `3cac255`), `blood/xchacha` (`6117630`), `blood/sjson`, `blood/merge/entry`, `blood/item` (`70ec577`) |
 | `harness-quick/src/lib.rs` | both sides of each call, random inputs |
 | `harness-quick/tests/` | `differential`, `fixtures`, `wipes` |
 | `harness-quick/broken.sh`, `src/bin/bench.rs` | the broken copies, the speed table |

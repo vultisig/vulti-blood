@@ -29,4 +29,8 @@ int32_t vb_sjson_value(const uint8_t *json, size_t json_len, uint8_t *out, size_
  *   u8 f */
 int32_t vb_sjson_shape(const uint8_t *json, size_t json_len, uint8_t *out, size_t out_cap);
 
+/* The same from text, serde_json::from_str: VB_NONE, too, where a byte
+ * anywhere is no UTF-8. */
+int32_t vb_sjson_shape_text(const uint8_t *json, size_t json_len, uint8_t *out, size_t out_cap);
+
 #endif

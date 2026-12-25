@@ -17,7 +17,7 @@ const MEMBERS: [str; 4] = ["kind", "title", "fields", "folder"]
 /// `serde_json::from_str::<Item>`, `None` for its error. `src` must be
 /// UTF-8 (the reader checks). What was read of a refused item is wiped.
 pub fn Item.from_json(src: [u8]) -> Option<Item> {
-    let doc = item.sjson.Doc.parse(src, item.sjson.Limits {})?
+    let doc = item.sjson.Doc.parse_text(src, item.sjson.Limits {})?
     let it = Item.new()
     if it.read_from(doc.root()).is_some() { return .Some(move it) }
     Item.wipe(move it)

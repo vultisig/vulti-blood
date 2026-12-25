@@ -51,6 +51,31 @@ fn each_side_opens_what_the_other_seals() {
     println!("interoperability, device: Rust opened {} of Blood's, Blood {} of Rust's", opened[0], opened[1]);
 }
 
+/// Entries are read from bytes (`from_slice`): one with a text that is no
+/// UTF-8 is read when that text is in a member no version knows, and then
+/// without it; else the list is refused.
+#[test]
+fn entries_that_are_not_utf8() {
+    let Some(blood) = MODULE.blood() else { return };
+    let rust = MODULE.direct();
+    let mut r = Rng::new(5);
+    let (mut read, mut refused, mut differ) = (0, 0, 0);
+    for _ in 0..20_000 {
+        let mut doc = LOGIN.as_bytes().to_vec();
+        vb_kit::ill_formed(&mut r, &mut doc);
+        let docs = [LOGIN.into(), doc];
+        for c in [view(&docs, b""), Case::new("changed_since", vec![b(frame(&docs)), Arg::N(1), b([0; 4])])] {
+            let want = MODULE.answer(&rust, &c);
+            if want.is_some() { read += 1 } else { refused += 1 }
+            differ += (MODULE.answer(&blood, &c) != want) as u32;
+            assert!(blood.take_trap().is_none());
+        }
+    }
+    println!("ill-formed entries, device: {read} read, {refused} refused, {differ} differ");
+    assert!(read > 5000 && refused > 5000);
+    assert_eq!(differ, 0);
+}
+
 /// A host the caller gave no domain for: no result, and no trap.
 #[test]
 fn a_domain_that_is_not_there() {

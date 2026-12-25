@@ -5,7 +5,7 @@ Package {
     ffi: Ffi {
         symbols: [
             "vb_sjson_value",
-            "vb_sjson_shape",
+            "vb_sjson_shape", "vb_sjson_shape_text",
         ]
     }
 }

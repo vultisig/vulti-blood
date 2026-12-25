@@ -17,7 +17,6 @@ test "what is JSON and what is not" {
         "\"\\u12g4\"", "\"\n\"", "[1]x", "\u{feff}1", "'a'", "NaN", "[1 2]", "{\"a\":1 \"b\":2}"] {
         assert !reads(s)
     }
-    assert !reads(b"\"\xFF\"")
     assert !reads(b"\xFF")
 }
 
@@ -128,4 +127,47 @@ test "a variant's name, and hex digits" {
         let .Some(d) = Doc.parse(s, Limits {}) else { assert false; return }
         assert d.root().is_hex() == want
     }
+}
+
+fn text(json: [u8]) -> bool { Doc.parse_text(json, Limits {}).is_some() }
+
+/// Whether a struct with the one member `a`, a text, is read.
+fn struct_with_a(json: [u8]) -> bool {
+    let .Some(d) = Doc.parse(json, Limits {}) else { return false }
+    let .Some(m) = d.root().fields(["a"]) else { return false }
+    match m[0] { .Some(v) => v.own().is_some(), .None => false }
+}
+
+test "bytes that are no UTF-8 are passed over, not used" {
+    // In a member that is not known: its value, a name in it, among escapes.
+    let passed: Vec<Vec<u8>> = [b"{\"zz\":\"\xFF\",\"a\":\"x\"}".to_vec(), b"{\"zz\":[{\"\xED\xA0\x80\":1}],\"a\":\"x\"}".to_vec(),
+        b"{\"zz\":\"\\n\xC0\x80\\ud800\\u0041\\\"\",\"a\":\"x\"}".to_vec(), b"{\"a\":\"x\",\"zz\":\"\xE2\x82\"}".to_vec()]
+    for s in passed {
+        assert reads(s) && struct_with_a(s)
+        // Never of a text, nor as a value, where all is used.
+        assert !text(s) && !value(s)
+    }
+    // Used: the member itself, a name beside it.
+    let used: Vec<Vec<u8>> = [b"{\"a\":\"\xFF\"}".to_vec(), b"{\"\xFF\":1,\"a\":\"x\"}".to_vec(), b"{\"a\":\"x\\u00e9\xFF\"}".to_vec()]
+    for s in used {
+        assert reads(s) && !struct_with_a(s)
+        assert !text(s) && !value(s)
+    }
+    // No text even to pass over: an escape there is not or cut short, a
+    // control character, no end. And no byte of it between the values.
+    let none: Vec<Vec<u8>> = [b"{\"zz\":\"\xFF\\x\"}".to_vec(), b"{\"zz\":\"\xFF\\u12g4\"}".to_vec(), b"{\"zz\":\"\xFF\\u12".to_vec(), b"{\"zz\":\"\xFF\n\"}".to_vec(), b"{\"zz\":\"\xFF".to_vec(),
+        b"{\"zz\":\"\xFF\\\"}".to_vec(), b"{\"zz\":\"\xFF\\".to_vec(), b"{\xFF}".to_vec(), b"[1\xFF]".to_vec()]
+    for s in none {
+        assert !reads(s) && !text(s)
+    }
+    let d = Doc.parse(b"[\"\xFF\"]", Limits {}) ?? return
+    let v = d.root().at(0) ?? return
+    let room = Room.new(8)
+    assert v.is_str() && !v.is_text() && !v.is_hex() && v.own().is_none() && v.text(mut room).is_none()
+    room.wipe()
+}
+
+test "from text, what was read is read" {
+    for s in ["null", "{\"zz\":\"\\ud800\",\"a\":\"\u{20ac}\"}", "[\"\u{10ffff}\"]", "1e400"] { assert reads(s) && text(s) }
+    for s in ["", "[1,]", "{\"a\":\"\\x\"}"] { assert !text(s) }
 }

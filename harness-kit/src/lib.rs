@@ -1069,3 +1069,36 @@ pub fn f32s_of(bytes: &[u8]) -> Option<Vec<f32>> {
             .collect(),
     )
 }
+
+/// Bytes that are no UTF-8, or look it, into one JSON text of `doc`: that of
+/// a new member no reader knows (three times in four), as its value or a name
+/// inside it, or any text there is. serde_json reads the first kind from bytes
+/// (`from_slice`: a text it passes over is not looked at) and neither from a
+/// `&str`.
+pub fn ill_formed(r: &mut Rng, doc: &mut Vec<u8>) {
+    const BAD: [&[u8]; 14] = [
+        b"\xff", b"\x80", b"\xc0\x80", b"\xe2\x82", b"\xed\xa0\x80", b"\xf4\x90\x80\x80", b"\xf0\x9f\x98", b"\xef\xe4\xb8\xad",
+        // With escapes about it, a half of a pair among them.
+        b"\\n\xff\\u0041", b"\\ud800\xfe", b"\xc3\\\"",
+        // No text at all, for any reader.
+        b"\xff\\x", b"\xff\n", b"\xff\\u12",
+    ];
+    let bad = BAD[if r.chance(1, 8) { 11 + r.below(3) } else { r.below(11) } as usize];
+    let opens = |at: &usize| doc[*at] == b'{' && doc.get(at + 1) == Some(&b'"');
+    let at: Vec<usize> = (0..doc.len()).filter(opens).collect();
+    if !at.is_empty() && r.chance(3, 4) {
+        let (head, tail): (&[u8], &[u8]) = match r.below(4) {
+            0 => (b"\"zz\":[1,{\"", b"\":null}],"),
+            1 => (b"\"zz\":{\"a\":[\"", b"\"]},"),
+            _ => (b"\"zz\":\"", b"\","),
+        };
+        let i = at[r.below(at.len() as u64) as usize] + 1;
+        doc.splice(i..i, [head, bad, tail].concat());
+        return;
+    }
+    let quotes: Vec<usize> = (0..doc.len()).filter(|i| doc[*i] == b'"').collect();
+    if !quotes.is_empty() {
+        let i = quotes[r.below(quotes.len() as u64) as usize] + 1;
+        doc.splice(i..i, bad.iter().copied());
+    }
+}

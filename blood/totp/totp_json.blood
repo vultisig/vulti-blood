@@ -40,7 +40,7 @@ pub fn Totp.json_room(t: Totp) -> u64 {
 /// `serde_json::from_str`: an object (a field given twice is refused, an
 /// unknown one skipped) or an array of the fields in their order.
 pub fn Totp.from_json(bytes: [u8]) -> Option<Totp> {
-    let doc = totp.sjson.Doc.parse(bytes, totp.sjson.Limits {})?
+    let doc = totp.sjson.Doc.parse_text(bytes, totp.sjson.Limits {})?
     let t = Totp { secret: "" }
     if t.read_fields(doc.root()).is_some() { return .Some(t) }
     t.zeroize()

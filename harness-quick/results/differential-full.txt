@@ -12,27 +12,27 @@ ok
 test d_hosts ... hosts: cases=500000 compared=2500000 mismatches=0 seed=0x56512d515549434b first=0 seconds=1
     lowercase:ok=500000 name_key:ok=500000 name_key_text:ok=500000 normalize_host:e131=110024 normalize_host:ok=389976 released_site:ok=500000
 ok
-test e_entries ... entries: cases=200000 compared=1200000 mismatches=0 seed=0x56512d515549434b first=0 seconds=11
+test e_entries ... entries: cases=200000 compared=1200000 mismatches=0 seed=0x56512d515549434b first=0 seconds=14
     find:e131=41738 find:ok=358262 find:something=43081 find_ranked:e131=41738 find_ranked:ok=358262 key_operations:ok=200000 shared_item:ok=200000
 ok
-test f_rebuild_and_read ... rebuild_and_read: cases=100000 compared=517712 mismatches=0 seed=0x56512d515549434b first=0 seconds=83
+test f_rebuild_and_read ... rebuild_and_read: cases=100000 compared=517712 mismatches=0 seed=0x56512d515549434b first=0 seconds=149
     another_key:e131=533 another_key:ok=4445 find:e131=29914 find:ok=68682 find:something=8204 find_with_files:e131=10512 find_with_files:ok=88084 find_with_files:something=10059 get:e131=30636 get:ok=67960 get:something=5672 passkeys:e132=4693 passkeys:ok=13657 passkeys:something=5778 rebuild:e134=428 rebuild:ok=29683 rebuild_ranked:e134=976 rebuild_ranked:ok=68913 store:ok=98596
 ok
-test g_edits ... edits: cases=25000 compared=187785 mismatches=0 seed=0x56512d515549434b first=0 seconds=41
+test g_edits ... edits: cases=25000 compared=187785 mismatches=0 seed=0x56512d515549434b first=0 seconds=57
     add_decoys:e134=197 add_decoys:ok=10907 find:e121=263 find:ok=24737 get:e121=482 get:e131=3384 get:ok=46134 passkeys:e121=195 passkeys:e132=6210 passkeys:ok=18595 put:e121=237 put:e131=1421 put:e134=149 put:ok=20115 upsert:e121=290 upsert:e131=2522 upsert:e134=575 upsert:ok=29497 upsert_edit:e121=239 upsert_edit:e131=1753 upsert_edit:e134=377 upsert_edit:ok=19506
 ok
-test h_damaged_content ... damaged_content: cases=100000 compared=390304 mismatches=0 seed=0x56512d515549434b first=0 seconds=119
+test h_damaged_content ... damaged_content: cases=100000 compared=390304 mismatches=0 seed=0x56512d515549434b first=0 seconds=124
     find_with_files:e111=54050 find_with_files:ok=36254 get:e111=35666 get:ok=64334 passkeys:e111=35666 passkeys:ok=64334 upsert_edit:e111=58956 upsert_edit:e131=2430 upsert_edit:ok=38614
 ok
-test i_damaged_stores ... damaged_stores: cases=100000 compared=400000 mismatches=0 seed=0x56512d515549434b first=0 seconds=68
+test i_damaged_stores ... damaged_stores: cases=100000 compared=400000 mismatches=0 seed=0x56512d515549434b first=0 seconds=71
     find_with_files:e111=48021 find_with_files:e112=18631 find_with_files:ok=33348 get:e111=41633 get:e112=12627 get:ok=45740 store:e111=29170 store:ok=70830 upsert:e111=48665 upsert:e112=18855 upsert:e131=1848 upsert:ok=30632
 ok
 test j_damaged_arguments ... damaged_arguments: cases=200000 compared=600000 mismatches=0 seed=0x56512d515549434b first=0 seconds=1
     entry:e111=122743 entry:ok=77257 entry_operations:e111=122743 entry_operations:ok=77257 item:e111=112980 item:ok=87020
 ok
-test k_platform_key ... platform_key: cases=10000 compared=183062 mismatches=0 seed=0x56512d515549434b first=0 seconds=20
+test k_platform_key ... platform_key: cases=10000 compared=183062 mismatches=0 seed=0x56512d515549434b first=0 seconds=17
     find:e131=2972 find:e133=1790 find:ok=5238 find_with_files:e131=1029 find_with_files:e133=2107 find_with_files:ok=6864 get:e131=1313 get:e133=2087 get:ok=6600 passkeys:e132=3751 passkeys:e133=1594 passkeys:ok=4655 put:e131=1313 put:e133=2223 put:ok=6464 rebuild:ok=10000 rebuild_refused:e133=6531 upsert:e131=1378 upsert:e133=4004 upsert:ok=4618 upsert_edit:e131=1378 upsert_edit:e133=3972 upsert_edit:ok=4650
 ok
 
-test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 358.30s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 449.31s
 

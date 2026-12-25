@@ -10,7 +10,7 @@ const TOO_SMALL: i32 = -2
 /// An entry read and written back.
 @export("vb_merge_entry")
 pub fn vb_merge_entry(entry: [u8], mut out: [u8]) -> i32 {
-    let .Some(e) = merge.entry.Entry.parse(entry) else { return NONE }
+    let .Some(e) = entry_of(entry) else { return NONE }
     put_entry(move e, entry.len(), mut out)
 }
 
@@ -19,7 +19,7 @@ pub fn vb_merge_entry(entry: [u8], mut out: [u8]) -> i32 {
 pub fn vb_merge_stamp(entry: [u8], field: [u8], mut out: [u8]) -> i32 {
     // The field first: nothing of the entry is left to wipe when it is refused.
     let .Some(f) = text(field) else { return NONE }
-    let .Some(e) = merge.entry.Entry.parse(entry) else { return NONE }
+    let .Some(e) = entry_of(entry) else { return NONE }
     let b = std.bytes.Bytes.new()
     b.push_u64_le(merge.stamp(e, f))
     e.wipe()
@@ -29,17 +29,17 @@ pub fn vb_merge_stamp(entry: [u8], field: [u8], mut out: [u8]) -> i32 {
 /// merge.compact.
 @export("vb_merge_compact")
 pub fn vb_merge_compact(entry: [u8], mut out: [u8]) -> i32 {
-    let .Some(e) = merge.entry.Entry.parse(entry) else { return NONE }
+    let .Some(e) = entry_of(entry) else { return NONE }
     put_entry(merge.compact(move e), entry.len(), mut out)
 }
 
 /// merge.stamped. `previous` empty is none.
 @export("vb_merge_stamped")
 pub fn vb_merge_stamped(entry: [u8], previous: [u8], mut out: [u8]) -> i32 {
-    let .Some(e) = merge.entry.Entry.parse(entry) else { return NONE }
+    let .Some(e) = entry_of(entry) else { return NONE }
     let p: Option<merge.entry.Entry> = .None
     if previous.len() > 0 {
-        p = merge.entry.Entry.parse(previous)
+        p = entry_of(previous)
         if p.is_none() {
             e.wipe()
             return NONE
@@ -83,6 +83,13 @@ fn text(b: [u8]) -> Option<str> {
     try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
 }
 
+/// An entry from its JSON as text (`from_str`): `Entry.parse` reads bytes, as
+/// `from_slice` does, and takes some that are no UTF-8.
+fn entry_of(json: [u8]) -> Option<merge.entry.Entry> {
+    try { std.bytes.validate_utf8(json)? } catch { std.Malformed { .. } => return .None }
+    merge.entry.Entry.parse(json)
+}
+
 /// A framed list of entries' JSON.
 fn entries(src: [u8]) -> Option<Vec<merge.entry.Entry>> {
     let r = std.bytes.Reader.new(src)
@@ -93,7 +100,7 @@ fn entries(src: [u8]) -> Option<Vec<merge.entry.Entry>> {
     for _ in 0..n {
         let .Some(len) = r.u32_le() else { wipe_all(mut out); return .None }
         let .Some(json) = r.take(len.to_u64()) else { wipe_all(mut out); return .None }
-        let .Some(e) = merge.entry.Entry.parse(json) else { wipe_all(mut out); return .None }
+        let .Some(e) = entry_of(json) else { wipe_all(mut out); return .None }
         out.push(move e)
     }
     if r.remaining() > 0 {
