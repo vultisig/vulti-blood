@@ -1,4 +1,4 @@
-    Finished `release` profile [optimized] target(s) in 0.07s
+    Finished `release` profile [optimized] target(s) in 0.05s
      Running unittests src/lib.rs (/home/user/vulti-blood/target/m-sshroot/release/build/vr-sshroot/71209d416aff6335/out/vr_sshroot-71209d416aff6335)
 
 running 0 tests
@@ -27,7 +27,7 @@ test signings ... signings: cases=25000 compared=225000 mismatches=0 seed=0x2025
     sign_in=16537 signature=8463
 ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 210.78s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 222.93s
 
      Running tests/ssh.rs (/home/user/vulti-blood/target/m-sshroot/release/build/vr-sshroot/ac2bc4217b465054/out/ssh-ac2bc4217b465054)
 
@@ -48,7 +48,7 @@ test signature_blobs ... signature_blobs: cases=150000 compared=300000 mismatche
     der_e6=53162 der_ok=96838
 ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.88s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.76s
 
      Running tests/vectors.rs (/home/user/vulti-blood/target/m-sshroot/release/build/vr-sshroot/8d08e36f26d7d4a1/out/vectors-8d08e36f26d7d4a1)
 
