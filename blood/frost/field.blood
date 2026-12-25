@@ -65,25 +65,21 @@ pub fn neg(x: Fe) -> Fe { sub(zero(), x) }
 /// acc + a*b, in 128 bits.
 @inline(always) @overflow(wrap)
 fn mac(acc: std.u64.Wide, a: u64, b: u64) -> std.u64.Wide {
-    let lo = a * b
-    let hi = std.u64.mul_hi(a, b)
-    let s = acc.lo + lo
-    // The carry out of the low word, with no branch.
-    let c = ((acc.lo & lo) | ((acc.lo | lo) & (s ^ 0xffffffffffffffff))) >> 63
-    std.u64.Wide { lo: s, hi: acc.hi + hi + c }
+    let w = std.u64.mul_wide(a, b)
+    let (lo, c) = std.u64.carrying_add(acc.lo, w.lo, false)
+    let (hi, _) = std.u64.carrying_add(acc.hi, w.hi, c)
+    std.u64.Wide { lo, hi }
 }
 
-@inline(always) @overflow(wrap)
-fn prod(a: u64, b: u64) -> std.u64.Wide {
-    std.u64.Wide { lo: a * b, hi: std.u64.mul_hi(a, b) }
-}
+@inline(always)
+fn prod(a: u64, b: u64) -> std.u64.Wide { std.u64.mul_wide(a, b) }
 
 /// acc + c, for a 64-bit c.
 @inline(always) @overflow(wrap)
 fn addw(acc: std.u64.Wide, c: u64) -> std.u64.Wide {
-    let s = acc.lo + c
-    let k = ((acc.lo & c) | ((acc.lo | c) & (s ^ 0xffffffffffffffff))) >> 63
-    std.u64.Wide { lo: s, hi: acc.hi + k }
+    let (lo, k) = std.u64.carrying_add(acc.lo, c, false)
+    let (hi, _) = std.u64.carrying_add(acc.hi, 0, k)
+    std.u64.Wide { lo, hi }
 }
 
 /// The bits of `w` from 51 up, which fit 64 bits for the sums of `mul`.
