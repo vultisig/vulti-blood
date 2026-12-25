@@ -546,3 +546,48 @@ Owner's open answers: decision 11 (sign-frame patches, scalar_into; numbers in
 `reports/crypto/sign-patch-or-scrub.md`), cap of 3 agent password changes, importer 1-5, arm64 downloads,
 Claude-Session links, agents barred from discarding browser saves, quick-race public after a Mac run,
 okta.com rule, moving a login back to a removed site, agent-given names.
+
+## Cloud state, 2026-12-25 18:00 UTC (coordinating session)
+
+Decisions 14 to 16 are in `reports/decisions.md`. Figures below are each
+session's own unless marked "coordinator".
+
+**Vulti**
+- Public on vultisig/vulti, new since 15:00: `harden-setup-roster` 67bbb083,
+  `harden-locked-code` e3ac0efa (coordinator: LockDuringNoteTest 2/2 on and
+  off; DesktopLoopbackTest 28/28 off, 27/28 then 28/28 three times on, the
+  one failure being the known race in `sharingWithAnotherAccount`).
+  `align-core` unmoved at 3f6bfc16.
+- `vulti-wip/align-agent` 3f9efa1: second fix round coded, suites running.
+  At a full history an agent's change is REFUSED and nothing is dropped
+  (stricter than decision 14's wording; put to the owner). Then: third
+  review, delete r3 (cherry-pick c937ee3, about 2 h 40), step 4.
+- `align-rules`: five importer commits on 48ca43b, not pushed until suites
+  pass.
+- `vulti-wip/align-agent-delete-r2` c937ee3: all Linux suites equal 044750d's.
+
+**Blood: frozen after this release (decision 15)**
+- Final sources: p384 bcce485, p256 + frost 6648ead, sjson 5ef0227,
+  blood/shares 08f6e04. Later ideas: `reports/crypto/after-freeze.md`.
+- Final on these: sync a13d6b4b (no row over 1.00). quick f1d0672, pqid
+  1bfeac9, sites 4c5022d copy nothing from shares and are final.
+- Final run in progress: unlock, cosign, vault, sshroot, seal, seal3,
+  vault3, passkey, pairing, emergency, actlog; picture and idscan.
+- Fork: `vulti/all` b15c6dbe; fourth independent check found nothing;
+  closing status `reports/fork/cloud-status.md`; the compiler's own suite
+  on that tip is still running. "gets no secret" mark: listed, not built.
+- arm64 under qemu: running, 0 mismatches so far; unwinder is a stub.
+- Root workspace was broken by harness-nonce-residue from 5452d5b to
+  88aa56f (coordinator's fix: added to `exclude`).
+
+**Rust nonce residue** (`reports/crypto/rust-nonce-residue.md`, 5452d5b):
+whole nonce left after a bare sign, P-256 and P-384; known upstream
+(session cites RustCrypto/signatures 1472; coordinator could not open it).
+Draft for the owner: `rust-nonce-residue-upstream-draft.md`. A fix in Vulti
+(the existing off_the_stack round three signing paths) is NOT written:
+key handling, waits for the owner.
+
+**Needs a Mac, added today:** harden-locked-code and harden-setup-roster
+(harness, typechecks); the five importer commits' Swift, the fifth's test
+is Apple-only; agent tools round two's Swift, and by hand: press on a grey
+Allow, release when live; press Return when the access sheet appears.
