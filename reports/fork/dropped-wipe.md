@@ -34,10 +34,10 @@ Blood emits `VolatileZero` (`compiler/llvm/llvm_rt_views.blood`), and std needs 
 **Do scrub or trap-wipe make the workaround unnecessary?**
 
 - `trap-wipe`: no. It acts only when code traps.
-- `scrub`: not settled yet. By design its wipe is made of volatile stores, which LLVM keeps, but
-  the first try failed: a `@scrub` function that returns a number does not compile (a fault in the
-  branch, being fixed). It also clears only its own frame, while the port's helper clears 96 KiB
-  below the caller, so each function under it would need the mark too.
+- `scrub`: yes, for the deletion. With `@scrub` on the helpers in place of `@inline(never)`, the calls
+  to `wipe_plain`, `wipe_slice` and `wipe_kept` are all in the release machine code. A helper that
+  overwrites the stack below it is then not needed either, if the functions that hold the secret
+  are marked themselves: see "vault3's deep copy" in `scrub.md`.
 
 ## Rerun
 

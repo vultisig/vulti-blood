@@ -1,65 +1,125 @@
 # scrub: wipes that actually remove secrets (Blood compiler fork)
 
-## HANDOFF (work in progress)
+Branch `vulti/scrub` (pushed), cut from `dev` at 589866c1. Measured on Linux x86-64, clang 18.1.3, seed compiler 0.0.22.
 
-**State in one line:** Part 2 (`@scrub` function attribute) is written end to end and its tests are written, but the compiler has NOT been rebuilt with the change and NO test has been run; Parts 1 and 3 are not started. **NOT COMMITTED:** the WIP commit was blocked by the session's permission layer, so all of it sits as uncommitted changes (30 modified files, new `compiler/llvm/llvm_scrub_tests.blood`, new folder `wip-scrub-handoff/`) in the `vulti/scrub` worktree. Wherever this file says "the WIP commit", read "the uncommitted worktree changes". Someone with the worktree must run `git add -A` and commit before it can travel; nothing was pushed.
+## State
 
-Where things were on the original machine (none of this is needed, it only explains the paths in the notes):
-- worktree: `blood-fork-wt/scrub`, branch `vulti/scrub`, cut from `dev` at 589866c1
-- output folder (compiler binary, caches, std store): `blood-fork-wt/scrub-out`
-- scratch (copies of the frost/xchacha/mlkem ports, probe host): a temp folder; the files worth keeping are copied into `wip-scrub-handoff/` in the worktree (delete that folder before anything goes upstream)
+`@scrub` on a function zeroes its stack frame and the caller-saved registers when it returns. It **builds, its tests pass here (two of them only with clang 18, see below), and it removes the copies in real ports**, provided every function that holds the secret is marked. Not done: wiping the source of a move by itself (Part 1), and `volatile_zero` on `Copy` structs.
 
-### Finished and verified (numbers I actually have)
+Commits after the first WIP commit (fa39c17): 4cb6e22 tests check and pass; e9efa49 wire bytes pinned; c5157ee **bug fix**: a scrubbed function returning a scalar gave invalid IR (`ret noundef i64`); a52bcf0, e4626c2 and the last one, docs in `skills/blood/references/language.md`; bb54d2f removes `wip-scrub-handoff/`.
 
-- Baseline compiler builds from unmodified `dev` with the installed v0.0.22 toolchain (seed pin matches): `blood build --dev blood.drive.main -o <out>/blood-dev`, 3m22s.
-- Baseline leak reproduced with a real memory probe (`wip-scrub-handoff/frost_probe.c` + `stackprobe.h`): after FROST `commit` returns, on a private stack painted 0xA5 the probe found **1 verbatim copy of the hiding nonce (1656 bytes below the probe frame) and 1 of the binding nonce (1624 bytes below)**; 7008 bytes of stack touched, 5242 non-zero left. Probe exit 1, as expected.
-- Hand-written IR prototype (`wip-scrub-handoff/t.ll`) with Apple clang 21, arm64: a wrapper with `"zero-call-used-regs"="all"` zeroes x1–x17 and v0–v7, v16–v31 before `ret` and keeps x0. NOT zeroed: x18, and v8–v15 (callee-saved low halves). A volatile `llvm.memset` is lowered to a `bl` call (`bzero`/`memset`), so the frame wipe must be an inline loop of `store volatile i64 0`, not a memset (the callee's own frame would sit in the wiped region).
-- `blood check` on `compiler/llvm/ir.blood compiler/llvm/body/function.blood compiler/codec/function.blood compiler/resolve/items_more.blood`: `ok: check`. This was run BEFORE the tests and the remaining files were written.
-- Finding for Part 3: `BirOp.VolatileZero` is already emitted as `call void @llvm.memset.p0.i64(..., i1 true)` (volatile) in `compiler/llvm/llvm_rt_views.blood`; the `bzero` seen in disassembly is its lowering, not a dropped store. HChaCha20's "wipe wipes nothing" is because its state lives in registers, which is Part 2's job.
+## Build
 
-### Written but UNTESTED (all in the WIP commit)
+`blood build --dev blood.drive.main`: succeeded, 393 s, and 137 s after the fix. One earlier attempt was killed for memory (exit 137) and rerun. The last compiler was built from the tree of c5157ee; later commits touch docs and one test only.
 
-Nothing below has been compiled into a compiler or run. Treat every test as unverified, including whether it parses.
+## Tests
 
-`@scrub` plumbing, source to IR:
-- resolve: `compiler/resolve/items_more.blood` (attr arm, no args, no repeats, rejected beside `@inline`, `@inline(always)`, `@inline(never)`, `@cold`), `compiler/resolve/items.blood` (rejected on `@intrinsic`); `DefFn.scrub` in `compiler/def.blood`.
-- codec: `compiler/codec/function.blood` — `EXT_SCRUB = 16` in the fn-tail extension byte, new `priv struct FnTailExt` replacing a tuple; kept out of the interface projection.
-- check: `header.inline_never = ... || func.scrub; header.scrub = func.scrub` in `compiler/check/stage.blood`, `check/service/layer.blood`, `check/types/traits/impl_ops.blood`; `FnHeader.scrub` in `compiler/cfg/cfg.blood`.
-- BIR: `BirFunction.scrub` (`compiler/bir/types.blood`), `WIRE_VERSION` 31→32, `BIR_FN_COST` 103→104 (`compiler/bir/bir.blood`); copied through `cfg/emit_bir/blocks.blood`, `link/plan_unit.blood`, `bir/operands.blood`, `llvm/llvm_unit.blood`, `emit/inline_opt/rewrite.blood`, `query/stage/body/wire.blood`; compared in `emit/check_bir_rewrite/analysis.blood`.
-- LLVM: `compiler/llvm/ir.blood` — `IrFnDef.scrub: FrameScrub`, `pub enum FrameScrub { Off, Wipe }`, `scrub_body_sym`, `DECL_STACKSAVE`, `push_ir_scrub_wrapper`; `compiler/llvm/body/function.blood` — `frame_scrub(f, target, cont, linkage)` (BodyGap on non-64-bit targets, continuation functions, `AvailableExternally`).
-- gates: `llvm/llvm_unit_input/verify.blood` (scrub requires inline_never), `query/stage_unit.blood` (release verify), `emit/dev/routes.blood` (dev backend routes scrub fns to LLVM), `llvm/cont.blood` (no continuation split), `llvm/body/effects.blood` (memory class Impure).
-- printer: `compiler/print/items/items.blood`.
+| File | Passed |
+|---|---|
+| `llvm/llvm_scrub_tests` | 4 of 4 with clang 18 (temporary edit, reverted); **2 of 4 as committed on this machine** |
+| `drive/scrub_e2e_tests` (new: every return shape, source to IR) | 1 of 1 with clang 18 (same edit); **0 of 1 as committed here** |
+| `codec/tests/codec_function_tests` | 24 of 24 |
+| `resolve/items_more_tests` | 66 of 66 |
+| `print/items_tests` | 67 of 67 |
+| `bir/bir_ops_tests` | 12 of 12 |
+| `bir/views_wire_tests` | 17 of 17 |
+| `bir/bir_tests` | 21 of 21, after updating two pinned byte strings |
 
-Design: the body is emitted as `define internal fastcc RET @SYM.scrub(PARAMS, ptr %__scrub_low) noredzone ...` and stores `llvm.stacksave()` through `%__scrub_low` right after its entry allocas. The public symbol is a wrapper with the original signature, `noinline noredzone "zero-call-used-regs"="all"`: call the body, then an inline loop of `store volatile i64 0` from the body's stack pointer up to the wrapper's own, then `ret`.
+- The three failures as committed say `no clang to judge emitted IR with`: the repo accepts only clang 23 or newer as judge on Linux and this machine has 18. That rule was not weakened. **Nothing here has been judged by clang 23.**
+- `BIR_FN_COST` needed no test change: the test reads the constant. The value 104 is right (one more bool in `BirFunction`), the derived-cost test passes. What did need new pins was `bir_tests` (envelope 256 to 257 bytes).
+- 12 further files (llvm, bir, codec, emit, resolve; 226 tests): 176 passed, 50 failed. Unmodified `dev`: 178 passed, the same 48 failed (all want clang 23). The 2 extra were the pins, fixed since.
+- 5 further files (skill drift, identity drift, stage unit, IR cache, unit keys; 103 tests): 100 passed, 3 failed, the same 3 on `dev` (the install snippet, and two that want clang 23).
+- `blood check` on all touched files: ok. `blood lint`: exit 1 from 7 warnings (`is_and_fallthrough`, `unwired_export`), all on definitions this branch did not add; lint was not run on `dev` to compare.
+- The whole test suite was not run.
 
-Tests written, never run:
-- `compiler/codec/tests/codec_function_tests.blood`: "@scrub round-trips in the extension byte and stays out of the interface projection"
-- `compiler/resolve/items_more_tests.blood`: "items more accepts @scrub and refuses inline marks, @cold, repeats, arguments and intrinsics" (the exact diagnostic codes/texts asserted there are guesses to check against `items_more.blood`)
-- `compiler/print/items_tests.blood`: `@scrub` prints and parses back
-- `compiler/llvm/llvm_scrub_tests.blood` (new; picked up by the existing `compiler/llvm/*_tests.blood` glob, confirm no batch entry is needed): wrapper text; `frame_scrub` gaps; clang `-O3 -S` disassembly check that register zeroing sits between the last call and `ret`, result register kept; an end-to-end run on a painted private pthread stack at `-O0/-O2/-O3` where the plain definition must leave secret words and the `@scrub` one none.
-- `compiler/bir/bir_ops_tests.blood`: wire pin 31→32. `compiler/bir/views_wire_tests.blood:1478` pins `BIR_FN_COST` and was NOT updated — expect it to fail until changed to 104.
+## Does it remove the copies?
 
-Known likely breakage to look for first: other pinned wire/digest/drift tests (`compiler/drive/skill_drift_tests.blood` and similar), struct-literal sites that list every `BirFunction`/`DefFn`/`IrFnDef` field, the `frame_scrub` gap message strings asserted in the new test.
+Method: that of `harness-seal/src/bin/secrets.rs residue` (paint 256 KiB of stack, run, search), rewritten as a C host, because the Rust harness needs vulti-core, which is not on this machine. Scripts and raw results: `scrub-demo/`. The controls pass. Absolute "before" counts therefore differ a little from seal.md. The runs were made by the main session with these scripts. Outputs are identical in every build. Cells are whole 32-byte copies / 8-byte words, added up over the secrets and their forms (bytes, limbs, Montgomery).
 
-### Not started
+blood/seal:
 
-- Part 1 (wipe the source of a move). Plan: reuse the frame scrub automatically for functions that own storage of a marked type, marker being a std type recognised in BIR (precedents: `STD_BOX_FIELD_RANGE` in `compiler/link/nominal.blood`, `STD_TAPE_NAME` in `compiler/link/link.blood`). "All linear types" was rejected as the trigger: about 270 linear types in the tree. Alternative: by-type alloca wipes at `ret` (`fn_allocas` in `compiler/llvm/body/fn_emit.blood`) or at take time (`push_ownership_load` in `compiler/llvm/glue/ownership.blood`).
-- `volatile_zero` / `volatile_zero_slice` accepting `Copy` structs of named fields and arrays of them: the rule to relax is `sn_plain_elem_ok` / `ElemPolicy.Zeroable` in `compiler/check/sig/node/ty.blood`; the VM path (`compiler/eval/interp_seq.blood`) already handles copy non-linear structs. Padding bytes need a decision.
-- Part 3: a test that the volatile stores survive `--opt 3 --lto full`.
-- Docs (`skills/blood/references/language.md`, `docs/guide/perf.md`, `--help`/`blood guide`) for `@scrub`; the repo requires them in the same commit as the behaviour.
-- Demonstrations on real ports (FROST `commit` with the fix; HChaCha20 with `@scrub`) and the speed cost on HChaCha20 and ML-KEM decapsulation. No numbers exist.
-- `blood lint` on touched files; the upstream issue draft.
+| Operation | no mark | returners only | exports only | all holders | also the arithmetic |
+|---|---|---|---|---|---|
+| seal | 5 / 20 | 3 / 13 | 5 / 20 | 0 | 0 |
+| open_secret | 3 / 13 | 3 / 13 | 1 / 7 | 0 / 1 | 0 |
+| open_x | 2 / 8 | 2 / 8 | 2 / 8 | 0 | 0 |
+| open_shared | 2 / 8 | 2 / 8 | 0 | 0 | 0 |
+| public_of_secret | 0 | 1 / 5 | 0 | 0 / 1 | 0 |
+| random_scalar | 2 / 8 | 2 / 8 | 0 | 0 | 0 |
+| deal | 1 / 6 | 1 / 4 | 0 / 2 | 0 | 0 |
+| sum | 1 / 4 | 1 / 4 | 0 | 0 | 0 |
+| interpolate | 1 / 7 | 2 / 8 | 0 / 4 | 0 | 0 |
 
-### Coverage statement to verify and then document (design intent, unproven)
+blood/passkey, `assert`:
 
-Covered: the function's own frame including spill slots, saved-register area, outgoing-argument area and LLVM-inlined callees; the red zone (by `noredzone`); caller-saved GP and vector registers not carrying the result. Not covered: deeper frames of non-inlined callees (they need their own `@scrub`); callee-saved registers (restored by the epilogue; on arm64 v8–v15 low halves and x18 are not zeroed); trap/abort paths; x86 push-based argument temporaries; 32-bit and wasm targets (refused). `@scrub` implies never-inline, so there are no tail calls out of the wrapper past the wipe.
+| | no mark | `secret_of` only | all holders | also the arithmetic |
+|---|---|---|---|---|
+| private key, limbs | 1 / 8 | 1 / 4 | 0 | 0 |
+| nonce, limbs | 0 / 1 | 0 / 1 | 0 / 1 | 0 |
+| nonce, Montgomery | 0 / 1 | 0 / 1 | 0 / 3 | 0 |
 
-### Exact next steps
+**Return by value: `@scrub` on the returning function alone does not close it.** The returned value is written into the caller's frame, which belongs to the caller; it stays there until the caller itself is scrubbed. Marking `secret_of` left one whole copy of the key; marking the returners in seal left whole copies in nearly every operation. Marking the callers up to the export as well leaves no whole copy; what remains then is single 8-byte words in the frames of unmarked arithmetic, and marking that too leaves nothing that this check can see.
 
-1. Rebuild with the change, using fresh cache/store folders because of the wire bump:
-   `export BLOOD_CACHE_DIR=<out>/cache2 BLOOD_DB=<out>/store2; cd <worktree>; <out>/blood-dev build --dev blood.drive.main -o <out>/blood-dev2`
-   (`<out>/blood-dev` is the baseline built by `~/.blood/bin/blood build --dev blood.drive.main -o <out>/blood-dev`). A rebuild was started at wind-down and stopped unfinished; its result is unknown.
-2. `<out>/blood-dev2 check` on every touched file, then
-   `<out>/blood-dev2 test compiler/llvm/llvm_scrub_tests.blood compiler/codec/tests/codec_function_tests.blood compiler/resolve/items_more_tests.blood compiler/print/items_tests.blood compiler/bir/bir_ops_tests.blood compiler/bir/views_wire_tests.blood`; fix pins.
-3. Build a FROST copy with `@scrub` on `commit` and rerun the probe. For a package outside the repo: `unset BLOOD_DB; export BLOOD_STD_STORE=<out>/std-store BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1` after `<compiler> build --std-store <out>/std-store`; then `<compiler> build frost --release --emit staticlib --emit-header vf.h -o libvf_frost.a` and `cc -O1 frost_probe.c libvf_frost.a -lpthread`. New syntax cannot be used in std/compiler sources until the seed is repinned.
-4. Docs, lint, split the WIP commit into small commits, then Parts 1 and 3.
+Which functions carry the mark:
+
+- seal, returners: `Scalar.from_bytes`, `Scalar.limbs`, `random_scalar`, `from_mont`, `to_mont`, `times`, `PublicKey.from_bytes`, `mul`, `to_affine`, `sum`, `interpolate`, `coeff`, `eval`.
+- seal, all holders: those, the nine `vs_*` exports tried, `put_shares`, `seal`, `cipher`, `open_with_shared`, `open_with_x`, `open_with_secret`, `PublicKey.of_secret`, `PublicKey.put`, `Scalar.to_bytes`, `limbs_of`, `bytes_of`, `decode`, `decode_key`, `Poly.new`, `Poly.share_for`, `deal`, `set_coeff`, `lagrange_at_zero`.
+- seal, arithmetic: `mmul`, `madd`, `msub`, `mpow`, `add`, `double`, `fsqrt`.
+- passkey, all holders: `secret_of`, `vpk_assert`, `assert`, `scalar_into`, `sign`, `sign_prehash`, `sign_with`, `drbg_step`, `limbs_of`, `bytes_of`, `to_mont`, `from_mont`, `mul`, `to_affine`. Arithmetic: `mmul`, `madd`, `msub`, `mpow`, `add`, `double`.
+
+These sets were chosen by reading, not reduced to the smallest that works.
+
+### Where the marks belong, and what they cost
+
+The hot field multiplication (`mmul`, `madd`, `msub`) need not be marked. The single words left with
+"all holders" are mostly a caller's registers, which an unmarked callee saves in its own frame. Marking the layer
+between (`add`, `double`, `mpow`) removes them in seal. Passkey needed one thing more: the nonce's
+inversion on a scrubbed copy of `mmul`.
+
+Fastest batch of 8 runs (seal) and 14 runs (passkey), builds in turns, quiet machine, against the same port without marks:
+
+| Operation | no mark | all holders | **holders and the middle layer** | also `mmul`, `madd`, `msub` |
+|---|---|---|---|---|
+| seal | 308 us | 1.01 | **1.03** | 1.49 |
+| open_secret | 320 us | 1.00 | **1.06** | 1.43 |
+| open_shared | 33 us | 1.01 | **1.03** | 1.00 |
+| public_of_secret | 149 us | 1.01 | **1.05** | 1.47 |
+| interpolate | 31 us | 1.00 | **1.00** | 1.00 |
+| random_scalar | 0.17 us | 1.20 | **1.14** | 1.29 |
+| deal | 1.25 us | 1.54 | **1.49** | 1.65 |
+| sum | 0.48 us | 1.51 | **1.50** | 1.68 |
+| passkey assert | 174 us | 1.02 | **1.06** (with the nonce's inversion) | 1.47 |
+| vault3 keys (P-384) | 1061 us | 1.00 | **1.05** | 1.26 |
+| forms still found | | seal 2, passkey 2, vault3 1 | **0, 0, 0** | 0, 0, 0 |
+
+- The ports' own tests pass with the bold marks: seal 16 / 16, passkey 22 / 22, vault3 5 / 5.
+- Rust was not timed here (vulti-core is not on this machine). Put beside the ports' own reports: seal
+  was at 0.95 to 0.96 of Rust's time, so about 0.98 with the marks; open_with_secret at 0.96, so
+  about 1.02, just over. Those are products of two measurements, not a measurement.
+- Calls under 2 us pay up to half again. These times include the harness's export, which is marked too.
+- The machine's clock changes speed; medians vary by up to a third, so the fastest batch is quoted.
+
+**vault3's deep copy** (reports/crypto/vault3.md, item 1): reproduced, a whole copy of the retire
+key's P-384 scalar 104 KiB down (the Rust harness saw it at 115). Marks on the exports only: still
+there. Marks on the functions of the P-384 path: 0 whole copies, 1 word. With the middle layer: 0.
+`@scrub` wipes each marked frame where it lies, so depth does not matter; a fixed overwrite does.
+
+**Wipe helpers that LLVM drops** (`dropped-wipe/pkg`, `--release`): with `@inline(never)` only the call to `wipe_kept` survives; with `@scrub` the calls to `wipe_plain`, `wipe_slice` and `wipe_kept` all survive.
+
+## Limits
+
+- Not wiped: frames of unmarked, non-inlined callees (std.crypto's included; std cannot use the new syntax until the seed is repinned); the returned value; arguments passed on the stack; heap; on arm64 x18 and the upper halves of v8 to v15 (from the arm64 prototype).
+- A trap skips the wipe.
+- 64-bit native targets only; a wasm build of a `@scrub` function is refused.
+- The residue check finds verbatim copies in stack memory for one set of inputs. It does not look at registers. Register zeroing is checked only on the assembly in `llvm_scrub_tests`.
+- arm64 was not run with the finished compiler.
+
+## Open
+
+- Judge the three tests with clang 23.
+- FROST `commit` and HChaCha20: not run. shares, sharing and actlog: not run.
+- Whether the marks can be fewer; whether a new port change brings a copy back (rerun the search after every change).
+- Part 1: wiping the source of a move automatically. `@scrub` covers it when the function that held the source is marked.
+- `volatile_zero` on `Copy` structs of named fields.
+- A test that volatile stores survive `--opt 3 --lto full`.
+- Upstream issue text.

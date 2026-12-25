@@ -1,0 +1,112 @@
+== seal
+  seal/ephemeral_scalar,Montgomery             1 / 4
+  seal/shared_x,Montgomery                     2 / 8
+  seal/shared_y,Montgomery                     2 / 8
+seal: 3 forms found, out #8b33133c0f71764b
+  open_secret/shared_x,Montgomery              1 / 5
+  open_secret/shared_y,Montgomery              2 / 8
+open_secret: 2 forms found, out #abb997c4f4b6a196
+  open_x/shared_x,Montgomery                   1 / 4
+  open_x/shared_y,Montgomery                   1 / 4
+open_x: 2 forms found, out #abb997c4f4b6a196
+  open_shared/shared_x,Montgomery              1 / 4
+  open_shared/shared_y,Montgomery              1 / 4
+open_shared: 2 forms found, out #abb997c4f4b6a196
+public_of_secret: 0 forms found, out #f1bdc09cd0d0436e
+  random_scalar/drawn_scalar,limbs             1 / 4
+  random_scalar/drawn_scalar,Montgomery        1 / 4
+random_scalar: 2 forms found, out #72bc29b94524b7ef
+  deal/k,Montgomery                            1 / 6
+deal: 1 forms found, out #0edd13e23156f8e5
+  sum/the_sum,limbs                            1 / 4
+sum: 1 forms found, out #41fb1fd0316b95c0
+  interpolate/k,limbs                          1 / 4
+  interpolate/k,Montgomery                     0 / 3
+interpolate: 2 forms found, out #85b2bc48d920fb44
+== s_ret
+  seal/ephemeral_scalar,limbs                  0 / 1
+  seal/ephemeral_scalar,Montgomery             1 / 4
+  seal/shared_x,Montgomery                     1 / 4
+  seal/shared_y,Montgomery                     1 / 4
+seal: 4 forms found, out #8b33133c0f71764b
+  open_secret/private_scalar,limbs             0 / 1
+  open_secret/private_scalar,Montgomery        1 / 4
+  open_secret/shared_x,Montgomery              1 / 4
+  open_secret/shared_y,Montgomery              1 / 4
+open_secret: 4 forms found, out #abb997c4f4b6a196
+  open_x/shared_x,Montgomery                   1 / 4
+  open_x/shared_y,Montgomery                   1 / 4
+open_x: 2 forms found, out #abb997c4f4b6a196
+  open_shared/shared_x,Montgomery              1 / 4
+  open_shared/shared_y,Montgomery              1 / 4
+open_shared: 2 forms found, out #abb997c4f4b6a196
+  public_of_secret/private_scalar,limbs        0 / 1
+  public_of_secret/private_scalar,Montgomery   1 / 4
+public_of_secret: 2 forms found, out #f1bdc09cd0d0436e
+  random_scalar/drawn_scalar,limbs             1 / 4
+  random_scalar/drawn_scalar,Montgomery        1 / 4
+random_scalar: 2 forms found, out #72bc29b94524b7ef
+  deal/k,Montgomery                            1 / 4
+deal: 1 forms found, out #0edd13e23156f8e5
+  sum/the_sum,limbs                            1 / 4
+sum: 1 forms found, out #41fb1fd0316b95c0
+  interpolate/k,limbs                          1 / 4
+  interpolate/k,Montgomery                     1 / 4
+interpolate: 2 forms found, out #85b2bc48d920fb44
+== s_seam
+  seal/ephemeral_scalar,Montgomery             1 / 4
+  seal/shared_x,Montgomery                     2 / 8
+  seal/shared_y,Montgomery                     2 / 8
+seal: 3 forms found, out #8b33133c0f71764b
+  open_secret/shared_x,Montgomery              0 / 3
+  open_secret/shared_y,Montgomery              1 / 4
+open_secret: 2 forms found, out #abb997c4f4b6a196
+  open_x/shared_x,Montgomery                   1 / 4
+  open_x/shared_y,Montgomery                   1 / 4
+open_x: 2 forms found, out #abb997c4f4b6a196
+open_shared: 0 forms found, out #abb997c4f4b6a196
+public_of_secret: 0 forms found, out #f1bdc09cd0d0436e
+random_scalar: 0 forms found, out #72bc29b94524b7ef
+  deal/k,Montgomery                            0 / 2
+deal: 1 forms found, out #0edd13e23156f8e5
+sum: 0 forms found, out #41fb1fd0316b95c0
+  interpolate/k,Montgomery                     0 / 4
+interpolate: 1 forms found, out #85b2bc48d920fb44
+== s_hold
+seal: 0 forms found, out #8b33133c0f71764b
+  open_secret/private_scalar,limbs             0 / 1
+open_secret: 1 forms found, out #abb997c4f4b6a196
+open_x: 0 forms found, out #abb997c4f4b6a196
+open_shared: 0 forms found, out #abb997c4f4b6a196
+  public_of_secret/private_scalar,limbs        0 / 1
+public_of_secret: 1 forms found, out #f1bdc09cd0d0436e
+random_scalar: 0 forms found, out #72bc29b94524b7ef
+deal: 0 forms found, out #0edd13e23156f8e5
+sum: 0 forms found, out #41fb1fd0316b95c0
+interpolate: 0 forms found, out #85b2bc48d920fb44
+== s_all
+seal: 0 forms found, out #8b33133c0f71764b
+open_secret: 0 forms found, out #abb997c4f4b6a196
+open_x: 0 forms found, out #abb997c4f4b6a196
+open_shared: 0 forms found, out #abb997c4f4b6a196
+public_of_secret: 0 forms found, out #f1bdc09cd0d0436e
+random_scalar: 0 forms found, out #72bc29b94524b7ef
+deal: 0 forms found, out #0edd13e23156f8e5
+sum: 0 forms found, out #41fb1fd0316b95c0
+interpolate: 0 forms found, out #85b2bc48d920fb44
+== passkey
+  assert/key,limbs                             1 / 8
+  assert/nonce,limbs                           0 / 1
+  assert/nonce,Montgomery                      0 / 1
+assert: 3 forms found, out #f48bb5258dce792a
+== p_ret
+  assert/key,limbs                             1 / 4
+  assert/nonce,limbs                           0 / 1
+  assert/nonce,Montgomery                      0 / 1
+assert: 3 forms found, out #f48bb5258dce792a
+== p_hold
+  assert/nonce,limbs                           0 / 1
+  assert/nonce,Montgomery                      0 / 3
+assert: 2 forms found, out #f48bb5258dce792a
+== p_all
+assert: 0 forms found, out #f48bb5258dce792a

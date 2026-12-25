@@ -126,3 +126,21 @@ Then `secret-lint-demo/README.md`.
 - Run the full compiler suite and `check-examples`.
 - Let a caller mark part of a slice public, which would remove most false alarms.
 - The upstream issue draft is in `upstream-issues.md`, not posted.
+
+## Would it have caught the mask select that became a branch? No
+
+Asked about `select-to-branch.md`. Tried on two copies of `blood/p384` with `invert` and what it
+calls marked, one with the `black_box` and one without. The check gives the same answer for both,
+with nothing against the select. A third copy with the choice written as an `if` is refused at that line ("a branch
+depends on a secret"). The check reads the source's control flow before LLVM, and there the select
+has no branch. (Some helpers called by `invert` are refused in all three copies for other reasons: calls to
+unmarked functions, and carry flags in `if`.)
+
+What does catch it is the machine code of the build that ships: count the conditional jumps
+(harness-ct's static listing found this one), or memcheck with the secret marked undefined. Nothing in the fork does that by
+itself. `emit-ir` gives the listing to read. It is LLVM's choice, so a check in Blood's own
+passes cannot see it.
+
+I could not reproduce the branch: with the `black_box` removed, both `invert_p` and `invert_n`
+have one conditional jump (the loop) in the current source and in commit 0be2190, in the default build and
+with `BLOOD_CPU=-march=x86-64`. So which compilation shows it is not settled.
