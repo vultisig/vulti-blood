@@ -326,27 +326,10 @@ fn sample_eta(mut r: Poly, seed: [u8], nonce: u64) {
     h.wipe()
 }
 
-/// One half-byte of the stream of `sample_eta`: kept or thrown away.
-@inline(always)
-@overflow(wrap)
-fn take_half(mut r: Poly, n: u64, z: i32) -> u64 {
-    if ETA == 2 {
-        if z < 15 && n < 256 {
-            r.c[n] = 2 - (z - ((205 * z) >> 10) * 5)
-            return n + 1
-        }
-    } else {
-        if z < 9 && n < 256 {
-            r.c[n] = 4 - z
-            return n + 1
-        }
-    }
-    n
-}
-
 /// Algorithm 33, ExpandS: s1 with the nonces 0 to L - 1, s2 with L to
-/// L + K - 1, four at a time. SECRET; what `sample_eta` says of its branch
-/// holds here.
+/// L + K - 1, four at a time. SECRET; what `eta_block` shows is said there,
+/// and what it says of being a function of its own holds here.
+@inline(never)
 @overflow(wrap)
 fn expand_s(mut s1: PolyVec, mut s2: PolyVec, seed: [u8]) {
     let s: [u64; 100] = [0; 100]
@@ -373,16 +356,39 @@ fn expand_s(mut s1: PolyVec, mut s2: PolyVec, seed: [u8]) {
 }
 
 /// One block of the stream of state l, from coefficient n0 on; gives the new n.
+///
+/// SECRET. Every half-byte is written, and counted only when it is kept, so
+/// no branch follows it. Where the next one is written still depends on how
+/// many were kept: as in `sample_eta`, and in libcrux, which looks its shuffle
+/// up by it, what shows is which positions of the stream were refused, and so
+/// how many. No kept value decides a branch or an address. A function of its
+/// own so that harness-ct's list of accepted places names this one alone.
+@inline(never)
 @overflow(wrap)
 fn eta_block(mut r: Poly, n0: u64, s: [u64; 100], l: u64) -> u64 {
-    let n: u64 = n0
+    // A half-byte below this is kept: 15 of 16 for eta = 2, 9 of 16 for 4.
+    let bound: u64 = if ETA == 2 { 15 } else { 9 }
+    // 272 half-bytes in a block; 512, so that the index needs no check.
+    let kept: [u8; 512] = [0; 512]
+    let m: u64 = 0
     for i in 0..17u64 {
         let w: u64 = s[4 * i + l]
         for _ in 0..16u64 {
-            n = take_half(mut r, n, (w & 15).to_i32())
+            let z: u64 = w & 15
+            kept[m & 511] = z.to_u8()
+            m = m + ((z - bound) >> 63)
             w = w >> 4
         }
     }
+    let n: u64 = n0
+    let k: u64 = 0
+    while k < m && n < 256 {
+        let z: i32 = kept[k & 511].to_i32()
+        r.c[n] = if ETA == 2 { 2 - (z - ((205 * z) >> 10) * 5) } else { 4 - z }
+        n = n + 1
+        k = k + 1
+    }
+    std.mem.volatile_zero(mut kept)
     n
 }
 

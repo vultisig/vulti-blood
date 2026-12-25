@@ -14,7 +14,10 @@
 //!       search there for its secrets.
 //!
 //!   secrets speed [part of a name]
-//!       Blood against Rust for every operation.
+//!       Blood against Rust for every operation, over 64 sets of inputs.
+//!   secrets speed-one-input [part of a name]
+//!       The same with one set repeated, which flatters code that branches on
+//!       its input.
 //!
 //! Prints names, counts and offsets, never a secret.
 
@@ -67,8 +70,8 @@ mod port {
     fn hex(b: &[u8]) -> Vec<u8> {
         b.iter().flat_map(|x| format!("{x:02x}").into_bytes()).collect()
     }
-    pub fn ops() -> Vec<Op> {
-        let mut s = Seq(1);
+    pub fn ops(v: u64) -> Vec<Op> {
+        let mut s = Seq(1 + (v << 32));
         let (key, shared, pass) = (s.bytes(32), s.bytes(32), s.bytes(40));
         let key_hex = hex(&key);
         let k: [u8; 32] = key[..].try_into().unwrap();
@@ -153,8 +156,8 @@ mod port {
             [x.to_le_bytes(), y.to_le_bytes()].concat()
         }).collect()
     }
-    pub fn ops() -> Vec<Op> {
-        let mut s = Seq(2);
+    pub fn ops(v: u64) -> Vec<Op> {
+        let mut s = Seq(2 + (v << 32));
         let (seed, m) = (s.bytes(64), s.bytes(32));
         let (ek, dk) = rust::keygen(F, a(&seed));
         let (ct, ss) = rust::encaps(F, &ek, a(&m));
@@ -190,8 +193,8 @@ mod port {
         let mut sig = vec![0; P.sig_len];
         side!(s, blood::sign(&b[0], &b[1], b"vulti/id/v3", &b[2], &mut sig), rust::sign(&P, &b[0], &b[1], b"vulti/id/v3", b[2][..].try_into().unwrap(), &mut sig)) as i64
     }
-    pub fn ops() -> Vec<Op> {
-        let mut s = Seq(3);
+    pub fn ops(v: u64) -> Vec<Op> {
+        let mut s = Seq(3 + (v << 32));
         let seed = s.bytes(32);
         let (mut pk, mut sk) = (vec![0; P.pk_len], vec![0; P.sk_len]);
         rust::keygen(&P, seed[..].try_into().unwrap(), &mut pk, &mut sk);
@@ -237,9 +240,9 @@ mod port {
         let (n, c, k) = (a(&b[0]), a(&b[2][..64]), a(&b[4]));
         side!(s, done(blood::sign(n, c, &me, k, 2, &list, b"message").unwrap()), done(rust::sign(n, c, &me, k, 2, &list, b"message").unwrap()))
     }
-    pub fn ops() -> Vec<Op> {
-        let mut s = Seq(4);
-        let (key, m) = rust::deal(&[1, 2, 3], 2, &mut Rng(9));
+    pub fn ops(v: u64) -> Vec<Op> {
+        let mut s = Seq(4 + (v << 32));
+        let (key, m) = rust::deal(&[1, 2, 3], 2, &mut Rng(9 + (v << 32)));
         let (r1, r2, id) = (s.bytes(64), s.bytes(64), s.bytes(16));
         let share = m[0].secret.to_vec();
         let (n1, c1) = rust::commit(&m[0].secret, a(&r1)).unwrap();
@@ -328,8 +331,8 @@ mod port {
     const KEY: [&str; 3] = ["key, bytes", "key, limbs", "key, Montgomery"];
     const NONCE: [&str; 3] = ["nonce, bytes", "nonce, limbs", "nonce, Montgomery"];
     fn run(r: Result<Vec<u8>, i64>) -> i64 { match r { Ok(v) => done(v), Err(e) => e } }
-    pub fn ops() -> Vec<Op> {
-        let mut s = Seq(5);
+    pub fn ops(v: u64) -> Vec<Op> {
+        let mut s = Seq(5 + (v << 32));
         let mut scalar = || { let mut k = s.bytes(N); k[0] &= 0x7f; k };
         let (d, peer) = (scalar(), rust::mul_base(&scalar(), 0).unwrap());
         let msg = b"a message".to_vec();
@@ -434,7 +437,7 @@ extern "C" fn vct_watched(op: &Op, side: u64) -> i64 {
 }
 
 fn once(side: &str, name: &str, mark: bool) {
-    let op = black_box(port::ops().into_iter().find(|o| o.name == name).unwrap_or_else(|| panic!("no operation {name}")));
+    let op = black_box(port::ops(0).into_iter().find(|o| o.name == name).unwrap_or_else(|| panic!("no operation {name}")));
     if mark {
         for (b, r) in &op.secret {
             // VG_USERREQ__MAKE_MEM_UNDEFINED
@@ -507,7 +510,7 @@ fn stack() {
     let used = |copy: &[u8]| AREA - copy.iter().position(|b| *b != PATTERN).unwrap_or(AREA);
     let own = used(&copy);
     println!("| Operation | Blood, KiB of stack | Rust |\n|---|---|---|");
-    for op in port::ops() {
+    for op in port::ops(0) {
         let [b, r] = ["blood", "rust"].map(|side| {
             (op.call)(side, &op.bufs);
             left_by(&mut || { black_box((op.call)(side, &op.bufs)); }, &mut copy);
@@ -532,7 +535,7 @@ fn residue() {
         assert_eq!(find(&copy, &known).0 == 0, wiped);
     }
     println!("\n| operation | secret | Blood: whole copies / longest run / bytes in all | Rust |\n|---|---|---|---|");
-    for op in port::ops() {
+    for op in port::ops(0) {
         let got = ["blood", "rust"].map(|side| {
             // Twice: the first call of a thread sets things up.
             (op.call)(side, &op.bufs);
@@ -554,17 +557,32 @@ fn residue() {
 
 /// Every operation, both sides, run by run in turn: the median of the runs
 /// of each, and of the ratio within a run (which a change of the machine's
-/// speed between runs does not move).
-fn speed(only: &str, runs: usize) {
+/// speed between runs does not move). Calls go through `sets` sets of keys,
+/// seeds and nonces in turn, the same on both sides: with one set repeated the
+/// processor learns the branches that depend on it, and code with such
+/// branches looks faster than it is for a key used once.
+fn speed(only: &str, runs: usize, sets: usize) {
     use std::time::Instant;
     let median = |v: &mut Vec<f64>| { v.sort_by(|a, b| a.total_cmp(b)); v[v.len() / 2] };
+    let all: Vec<Vec<Op>> = (0..sets as u64).map(port::ops).collect();
     println!("| Operation | Blood | Rust | Blood / Rust |\n|---|---|---|---|");
-    for op in port::ops().iter().filter(|o| o.name.contains(only)) {
-        let time = |side: &str, n: u32| { let t = Instant::now(); for _ in 0..n { black_box((op.call)(side, black_box(&op.bufs))); } t.elapsed().as_nanos() as f64 / n as f64 };
+    for (at, op) in all[0].iter().enumerate().filter(|(_, o)| o.name.contains(only)) {
+        // Goes on where the last run of that side stopped.
+        let next = [std::cell::Cell::new(0), std::cell::Cell::new(0)];
+        let time = |side: &str, n: u32| {
+            let c = &next[(side == "blood") as usize];
+            let from = c.get();
+            c.set(from + n as usize);
+            let t = Instant::now();
+            for i in from..from + n as usize { black_box((op.call)(side, black_box(&all[i % sets][at].bufs))); }
+            t.elapsed().as_nanos() as f64 / n as f64
+        };
         time("blood", 3);
         time("rust", 3);
-        // Runs of about 2 ms, the same number of calls on both sides.
+        // Runs of about 2 ms, or once through the sets, the same number of
+        // calls on both sides.
         let n = (2e6 / time("blood", 5).max(time("rust", 5))).clamp(1.0, 20000.0) as u32;
+        let n = n.next_multiple_of(sets as u32);
         let (mut b, mut r, mut q) = (vec![], vec![], vec![]);
         for i in 0..runs {
             let (x, y) = if i % 2 == 0 { let x = time("blood", n); (x, time("rust", n)) } else { let y = time("rust", n); (time("blood", n), y) };
@@ -580,13 +598,15 @@ fn speed(only: &str, runs: usize) {
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     match a.iter().map(|s| s.as_str()).collect::<Vec<_>>()[..] {
-        ["list"] => port::ops().iter().for_each(|o| println!("{}", o.name)),
+        ["list"] => port::ops(0).iter().for_each(|o| println!("{}", o.name)),
         ["taint", side, op] => once(side, op, true),
         ["plain", side, op] => once(side, op, false),
         ["residue"] => std::thread::Builder::new().stack_size(8 << 20).spawn(residue).unwrap().join().unwrap(),
         ["stack"] => std::thread::Builder::new().stack_size(8 << 20).spawn(stack).unwrap().join().unwrap(),
-        ["speed"] => speed("", 101),
-        ["speed", only] => speed(only, 101),
-        _ => panic!("speed [part of a name] | secrets list | taint|plain <blood|rust> <operation> | residue | stack"),
+        ["speed"] => speed("", 101, 64),
+        ["speed", only] => speed(only, 101, 64),
+        ["speed-one-input"] => speed("", 101, 1),
+        ["speed-one-input", only] => speed(only, 101, 1),
+        _ => panic!("speed [part of a name] | speed-one-input [part of a name] | list | taint|plain <blood|rust> <operation> | residue | stack"),
     }
 }
