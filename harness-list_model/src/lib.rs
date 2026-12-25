@@ -22,7 +22,7 @@ pub struct Blood {
 }
 
 impl Blood {
-    /// `None` with a printed note when it is not built.
+    /// Not built is a panic.
     pub fn load() -> Option<Blood> {
         let lib = Lib::load_or_skip("list_model")?;
         let f = |n: &str| unsafe { lib.sym::<Two>(n) }.unwrap();

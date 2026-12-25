@@ -17,8 +17,8 @@ pub struct BloodSeam {
 }
 
 impl BloodSeam {
-    /// `None`, with a printed note, when the library is not built; a panic
-    /// then with `VB_REQUIRE_BLOOD=1`, and always when it does not load.
+    /// The library; not built, or not to be loaded, is a panic
+    /// ([`vb_kit::Lib::load_or_skip`]).
     pub fn load_or_skip() -> Option<BloodSeam> {
         let lib = Lib::load_or_skip("login_page")?;
         assert!(lib.reports_traps(), "the library does not report traps");

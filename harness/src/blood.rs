@@ -191,22 +191,12 @@ impl BloodSeam {
         }
     }
 
-    /// The library, or `None` when it is not built: then this prints
-    /// "Blood library not built: skipped", or panics when
-    /// `VB_REQUIRE_BLOOD=1`. A library that is there and does not load is
-    /// always a panic.
+    /// The library. Not built, or not to be loaded, is a panic on every
+    /// platform: see `vb_kit::Lib::load_or_skip`, whose name and `Option`
+    /// this has.
     pub fn load_or_skip() -> Option<BloodSeam> {
         let path = Self::path();
-        if !path.is_file() {
-            if std::env::var("VB_REQUIRE_BLOOD").as_deref() == Ok("1") {
-                panic!(
-                    "Blood library not built ({}), and VB_REQUIRE_BLOOD=1",
-                    path.display()
-                );
-            }
-            println!("Blood library not built: skipped ({})", path.display());
-            return None;
-        }
+        assert!(path.is_file(), "Blood library not built ({}): run scripts/build-blood.sh usage", path.display());
         Some(Self::load_from(&path).unwrap_or_else(|e| panic!("Blood library: {e}")))
     }
 

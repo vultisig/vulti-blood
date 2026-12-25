@@ -1,6 +1,6 @@
 /* A secret written with an escape, through one call of a Blood library; then
  * this program wipes its buffers and looks through all the memory it can
- * write. For vb_kit::escaped_leaks. macOS only.
+ * write. For vb_kit::escaped_leaks.
  * argv: the library; the symbol; how it is called (`shape`, below); the JSON,
  * '@' in it standing for the secret; the escape (`ESCAPES`; "every": each
  * letter as \uXXXX; "between": a quote after each); the letters in the secret; "control" to leave a copy on

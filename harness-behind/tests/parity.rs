@@ -1,6 +1,5 @@
 //! vectors/behind.tsv and fresh random cases, on both sides. The Blood
-//! tests are skipped with a note when its library is not built, unless
-//! VB_REQUIRE_BLOOD=1.
+//! tests fail when its library is not built.
 
 use vb_behind::{gen, vectors, Behind, RustRef, Seam};
 use vb_kit::Tally;

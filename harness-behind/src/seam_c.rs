@@ -122,8 +122,8 @@ impl Seam {
         }
     }
 
-    /// The Blood library. `None`, with a printed note, when it is not
-    /// built; a panic then with `VB_REQUIRE_BLOOD=1`.
+    /// The library; not built, or not to be loaded, is a panic
+    /// ([`vb_kit::Lib::load_or_skip`]).
     pub fn blood_or_skip() -> Option<Seam> {
         let lib = Lib::load_or_skip("behind")?;
         assert!(lib.reports_traps(), "the library does not report traps");

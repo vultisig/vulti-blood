@@ -123,8 +123,7 @@ fn outputs_are_well_formed() {
 
 /// The Blood library gives every golden answer, byte for byte, and traps
 /// on none. Every mismatch is counted per operation and the first three
-/// are shown. Skipped when the library is not built, unless
-/// `VB_REQUIRE_BLOOD=1`.
+/// are shown. Fails when the library is not built.
 #[test]
 fn blood_reproduces_the_vectors() {
     let Some(blood) = BloodSeam::load_or_skip() else {

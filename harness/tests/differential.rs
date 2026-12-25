@@ -4,7 +4,7 @@
 //! some frames damaged, and times and numbers at the ends of their
 //! ranges.
 //!
-//! Skipped when the library is not built, unless `VB_REQUIRE_BLOOD=1`.
+//! Fails when the library is not built.
 //!
 //! The reference must not panic (it once did, on a sum past its type):
 //! a panic fails the test.

@@ -71,8 +71,8 @@ Your crate has:
 
 - the operations as a trait, with three implementations: the Rust
   reference directly, the reference through its own C exports, and the
-  Blood library through the same symbols (skipped with a printed note
-  when the library is not built, failing when `VB_REQUIRE_BLOOD=1`);
+  Blood library through the same symbols (a run without
+  the library fails);
 - `src/bin/vectors.rs`: writes `vectors/m.*` from the reference, the
   same bytes every run, a few hundred cases including every edge the
   Rust code branches on and malformed input;

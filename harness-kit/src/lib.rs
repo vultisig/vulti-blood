@@ -14,7 +14,7 @@
 //!
 //! ```ignore
 //! type OpFn = unsafe extern "C" fn(*const u8, usize, u64, *mut u8, usize) -> i32;
-//! let lib = vb_kit::Lib::load_or_skip("idscan")?;          // None: not built
+//! let lib = vb_kit::Lib::load_or_skip("idscan")?;          // panics when not built
 //! let op: OpFn = unsafe { lib.sym("vb_idscan_op") }.unwrap();
 //! let out = lib.call(|out, cap| unsafe { op(a.as_ptr(), a.len(), n, out, cap) });
 //! tally.case("op", i, want.as_deref(), out.bytes(), lib.take_trap().as_ref());
@@ -204,29 +204,21 @@ impl Lib {
         }
     }
 
-    /// The library, or `None` when it is not built: then this prints
-    /// "Blood library for m not built: skipped", or panics when
-    /// `VB_REQUIRE_BLOOD=1`. A library that is there and does not load is
-    /// always a panic.
+    /// The library. Not built, or built and not to be loaded, is a panic on
+    /// every platform: a harness that did not run the Blood side has checked
+    /// nothing, and must not pass. (It used to give `None` unless
+    /// `VB_REQUIRE_BLOOD=1`, and looked for another file name than the build
+    /// script wrote off macOS, so whole runs passed with nothing checked. It
+    /// is never `None` now; the `Option` and the name are kept for the many
+    /// callers.)
     pub fn load_or_skip(module: &str) -> Option<Lib> {
         let path = Self::path(module);
-        if !path.is_file() {
-            if std::env::var("VB_REQUIRE_BLOOD").as_deref() == Ok("1") {
-                panic!(
-                    "Blood library for {module} not built ({}), and VB_REQUIRE_BLOOD=1",
-                    path.display()
-                );
-            }
-            println!(
-                "Blood library for {module} not built: skipped ({})",
-                path.display()
-            );
-            return None;
-        }
-        Some(
-            Self::load_from(module, &path)
-                .unwrap_or_else(|e| panic!("Blood library for {module}: {e}")),
-        )
+        assert!(
+            path.is_file(),
+            "Blood library for {module} not built ({}): run scripts/build-blood.sh {module}",
+            path.display()
+        );
+        Some(Self::load_from(module, &path).unwrap_or_else(|e| panic!("Blood library for {module}: {e}")))
     }
 
     pub fn module(&self) -> &str {
@@ -357,19 +349,23 @@ impl Lib {
 /// Builds a module's memory check, a C program that loads the Blood library
 /// itself and looks through its own memory (`harness-kit/wipe/vb_scan.h` is
 /// on its include path). Gives the program and the library's path, which
-/// honours `VB_BLOOD_LIB_M` as [`Lib::path`] does. `None` when the library
-/// is not built, a panic then with `VB_REQUIRE_BLOOD=1`. `args` are the
-/// compiler's further arguments: more sources, a library to link.
+/// honours `VB_BLOOD_LIB_M` as [`Lib::path`] does. Never `None`
+/// ([`Lib::load_or_skip`]). `args` are the compiler's further arguments: more
+/// sources, a library to link.
 pub fn wipe_program(module: &str, source: &Path, args: &[&std::ffi::OsStr], out: &Path) -> Option<(PathBuf, PathBuf)> {
     let lib = Lib::load_or_skip(module)?.lib_path().to_path_buf();
     let program = out.join(format!("wipe-{module}"));
     let status = std::process::Command::new("cc")
-        .args(["-Wall", "-O1", "-I"])
+        .args(["-Wall", "-O1"])
+        // vb_scan.h's Linux side needs what glibc keeps behind it.
+        .args(if cfg!(target_os = "linux") { &["-D_GNU_SOURCE"][..] } else { &[] })
+        .arg("-I")
         .arg(repo_root().join("harness-kit/wipe"))
         .arg("-o")
         .arg(&program)
         .arg(source)
         .args(args)
+        .args(if cfg!(target_os = "linux") { &["-ldl", "-lpthread", "-lm"][..] } else { &[] })
         .status()
         .expect("cc runs");
     assert!(status.success(), "{} does not build", source.display());
@@ -401,7 +397,7 @@ pub const ESCAPES: [&str; 14] = [
 /// written with an escape in the JSON it reads: each call with each of
 /// [`ESCAPES`], the secret short enough to lie in a `str` itself (16 letters
 /// and the escape, under 24 bytes) and long (60 letters). Gives a line for
-/// each that is left off the stack; `None` when the library is not built.
+/// each that is left off the stack; never `None` ([`Lib::load_or_skip`]).
 /// Panics when a call traps, gives no result where it `answers`, or when a copy left on purpose is not
 /// found (for each escape and length, so that a clean result means something).
 pub fn escaped_leaks(module: &str, calls: &[EscapedCall], out: &Path) -> Option<Vec<String>> {
@@ -439,6 +435,133 @@ pub fn escaped_leaks(module: &str, calls: &[EscapedCall], out: &Path) -> Option<
         left.len()
     );
     Some(left)
+}
+
+/// Builds `source`, a library to put under a check with [`preload`], as
+/// `out/libwatch-<module>`.
+pub fn watch_library(module: &str, source: &Path, out: &Path) -> PathBuf {
+    let watch = out.join(format!("libwatch-{module}.{LIB_EXT}"));
+    let mut cc = std::process::Command::new("cc");
+    cc.args(["-Wall", "-O1"]);
+    if cfg!(target_os = "macos") {
+        cc.arg("-dynamiclib");
+    } else {
+        // Its own name in full, so that a program linked with it finds it.
+        cc.args(["-shared", "-fPIC", "-D_GNU_SOURCE"]).arg(format!("-Wl,-soname,{}", watch.display()));
+    }
+    assert!(cc.arg("-o").arg(&watch).arg(source).status().expect("cc runs").success(), "{} does not build", source.display());
+    watch
+}
+
+/// The variable that puts a library under a program before its own.
+pub const PRELOAD: &str = if cfg!(target_os = "macos") { "DYLD_INSERT_LIBRARIES" } else { "LD_PRELOAD" };
+
+/// The process's own memory, for a check written in Rust.
+pub mod memory {
+    use std::ops::Range;
+
+    #[cfg(target_os = "macos")]
+    mod os {
+        use std::ffi::{c_int, c_void};
+        extern "C" {
+            static mach_task_self_: u32;
+            fn mach_vm_region(task: u32, at: *mut u64, size: *mut u64, flavor: c_int, info: *mut i32, count: *mut u32, name: *mut u32) -> c_int;
+            fn mach_vm_read_overwrite(task: u32, at: u64, size: u64, to: u64, read: *mut u64) -> c_int;
+            fn pthread_self() -> *mut c_void;
+            fn pthread_get_stackaddr_np(thread: *mut c_void) -> *mut c_void;
+            fn pthread_get_stacksize_np(thread: *mut c_void) -> usize;
+        }
+        pub fn writable() -> Vec<std::ops::Range<u64>> {
+            let (mut at, mut all) = (0u64, Vec::new());
+            loop {
+                let (mut size, mut info, mut count, mut name) = (0u64, [0i32; 9], 9u32, 0u32);
+                // VM_REGION_BASIC_INFO_64: the protection first.
+                if unsafe { mach_vm_region(mach_task_self_, &mut at, &mut size, 9, info.as_mut_ptr(), &mut count, &mut name) } != 0 {
+                    return all;
+                }
+                if info[0] & 3 == 3 {
+                    all.push(at..at + size);
+                }
+                at += size;
+            }
+        }
+        pub fn read(at: u64, to: &mut [u8]) -> Option<usize> {
+            let mut got = 0;
+            let r = unsafe { mach_vm_read_overwrite(mach_task_self_, at, to.len() as u64, to.as_mut_ptr() as u64, &mut got) };
+            (r == 0).then_some(got as usize)
+        }
+        pub fn stack() -> std::ops::Range<u64> {
+            let (top, size) = unsafe { (pthread_get_stackaddr_np(pthread_self()) as u64, pthread_get_stacksize_np(pthread_self()) as u64) };
+            top - size..top
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    mod os {
+        use std::ffi::{c_int, c_void};
+        #[repr(C)]
+        struct Part {
+            at: *mut c_void,
+            len: usize,
+        }
+        #[repr(C, align(8))]
+        struct Attr([u8; 64]); // pthread_attr_t: 56 bytes on x86-64, 64 on arm64
+        extern "C" {
+            fn getpid() -> c_int;
+            fn process_vm_readv(pid: c_int, to: *const Part, tos: u64, from: *const Part, froms: u64, flags: u64) -> isize;
+            fn pthread_self() -> *mut c_void;
+            fn pthread_getattr_np(thread: *mut c_void, a: *mut Attr) -> c_int;
+            fn pthread_attr_getstack(a: *const Attr, at: *mut *mut c_void, size: *mut usize) -> c_int;
+            fn pthread_attr_destroy(a: *mut Attr) -> c_int;
+        }
+        pub fn writable() -> Vec<std::ops::Range<u64>> {
+            let maps = std::fs::read_to_string("/proc/self/maps").expect("the process's own map");
+            maps.lines()
+                .filter_map(|l| {
+                    let (range, rest) = l.split_once(' ')?;
+                    let (from, to) = range.split_once('-')?;
+                    let hex = |s| u64::from_str_radix(s, 16).expect("an address");
+                    rest.starts_with("rw").then(|| hex(from)..hex(to))
+                })
+                .collect()
+        }
+        pub fn read(at: u64, to: &mut [u8]) -> Option<usize> {
+            let (mine, its) = (Part { at: to.as_mut_ptr().cast(), len: to.len() }, Part { at: at as *mut c_void, len: to.len() });
+            usize::try_from(unsafe { process_vm_readv(getpid(), &mine, 1, &its, 1, 0) }).ok()
+        }
+        pub fn stack() -> std::ops::Range<u64> {
+            let (mut a, mut at, mut size) = (Attr([0; 64]), std::ptr::null_mut(), 0);
+            unsafe {
+                assert_eq!(pthread_getattr_np(pthread_self(), &mut a), 0);
+                assert_eq!(pthread_attr_getstack(&a, &mut at, &mut size), 0);
+                pthread_attr_destroy(&mut a);
+            }
+            at as u64..at as u64 + size as u64
+        }
+    }
+
+    /// Every range the process can read and write.
+    pub fn writable() -> Vec<Range<u64>> {
+        os::writable()
+    }
+
+    /// What is at `at`, into `to`: how many bytes; `None` where it cannot be
+    /// read (a range that went since).
+    pub fn read(at: u64, to: &mut [u8]) -> Option<usize> {
+        os::read(at, to)
+    }
+
+    /// This thread's stack.
+    pub fn stack() -> Range<u64> {
+        os::stack()
+    }
+
+    /// Zeros that the compiler may not leave out.
+    pub fn wipe(b: &mut [u8]) {
+        for x in b {
+            unsafe { std::ptr::write_volatile(x, 0) }
+        }
+    }
 }
 
 // ------------------------------------------------------------ a seam call
@@ -1068,6 +1191,31 @@ pub fn f32s_of(bytes: &[u8]) -> Option<Vec<f32>> {
             .map(|c| f32::from_bits(u32::from_le_bytes([c[0], c[1], c[2], c[3]])))
             .collect(),
     )
+}
+
+/// On x86-64, `got` with the NaNs of `want` where both hold a NaN in the same
+/// `f32` and its bits differ, and how many those were; elsewhere `got` as it
+/// is and 0, so the Mac's comparison stays one of every bit. Rust promises
+/// neither the sign nor the payload of a NaN that arithmetic makes, and on
+/// x86-64 they differ between two builds of one expression: the machine's own
+/// NaN is negative there (a constant's is not), and of two NaNs the first
+/// operand's is kept, whichever the compiler put first. Any other difference
+/// stays in the bytes for the caller to find.
+pub fn with_nans_of(want: Option<&[u8]>, got: Option<&[u8]>) -> (Option<Vec<u8>>, usize) {
+    let mut out = got.map(<[u8]>::to_vec);
+    let mut n = 0;
+    if let (true, Some(want), Some(out)) = (cfg!(target_arch = "x86_64"), want, &mut out) {
+        if want.len() == out.len() && want.len() % 4 == 0 {
+            for (w, o) in want.chunks_exact(4).zip(out.chunks_exact_mut(4)) {
+                let nan = |b: &[u8]| f32::from_le_bytes([b[0], b[1], b[2], b[3]]).is_nan();
+                if w != &*o && nan(w) && nan(o) {
+                    o.copy_from_slice(w);
+                    n += 1;
+                }
+            }
+        }
+    }
+    (out, n)
 }
 
 /// Bytes that are no UTF-8, or look it, into one JSON text of `doc`: that of

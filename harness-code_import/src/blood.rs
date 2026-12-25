@@ -24,7 +24,8 @@ pub struct Blood {
 }
 
 impl Blood {
-    /// `None` (with a note) when the library is not built.
+    /// The library; not built, or not to be loaded, is a panic
+    /// ([`vb_kit::Lib::load_or_skip`]).
     pub fn load() -> Option<Blood> {
         let lib = Lib::load_or_skip("code_import")?;
         assert!(lib.reports_traps());

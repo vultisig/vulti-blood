@@ -140,7 +140,8 @@ impl CSeam {
         }
     }
 
-    /// The Blood library; `None` (with a note) when it is not built.
+    /// The library; not built, or not to be loaded, is a panic
+    /// ([`vb_kit::Lib::load_or_skip`]).
     pub fn blood() -> Option<CSeam> {
         let lib = Lib::load_or_skip("totp")?;
         assert!(lib.reports_traps(), "the library does not report traps");

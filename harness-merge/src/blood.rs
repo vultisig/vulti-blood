@@ -15,7 +15,8 @@ pub struct Blood {
 }
 
 impl Blood {
-    /// `None` when it is not built (a panic with `VB_REQUIRE_BLOOD=1`).
+    /// The library; not built, or not to be loaded, is a panic
+    /// ([`vb_kit::Lib::load_or_skip`]).
     pub fn load_or_skip() -> Option<Blood> {
         let lib = Lib::load_or_skip("merge")?;
         assert!(lib.reports_traps(), "the library does not report traps");
