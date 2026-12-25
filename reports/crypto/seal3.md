@@ -31,6 +31,11 @@ For the owner:
 
 ## Final resync (2026-12-25, blood/shares 3743bdb)
 
+Libraries measured and read: `--emit staticlib` both (the harness links
+the static archive); sha256 of libvs3_seal3.a, built-in back end
+`b13f0142c79d09bb806a320b67d576f90ecdf48033b2208edc97b6d23da2021f`, clang
+`5bb0b1b9a2956f7a5fa1592bddc1e9e074670a3027803f9be71b497298e091cf`.
+
 All copies resynced, nothing skipped: blood/shares at 3743bdb (sjson
 64951c1, frost ef97bce, p256 205e282, p384 06de23b, `times_base`),
 blood/mlkem and blood/xchacha as on main; `sync-copies.sh --check` passes.

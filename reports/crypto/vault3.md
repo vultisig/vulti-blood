@@ -31,6 +31,11 @@ For the owner:
 
 ## Final resync (2026-12-25, blood/shares 3743bdb)
 
+Libraries measured and read: `--emit staticlib` both; sha256 of
+libvk3_vault3.a, built-in back end
+`2b11bdab9848c47c5434ab32d419e58023711de6004f560fea4bfd8b3c6ee127`, clang
+`ff83172e13725ec5c215fc024720bf9fd7d44e411a2201b4ac4f5fefd2367a9f`.
+
 All copies resynced, nothing skipped: blood/shares at 3743bdb, blood/seal3
 at 30ac985, blood/mlkem, blood/mldsa and blood/xchacha as on main;
 `sync-copies.sh --check` passes. `vault3.blood` unchanged since 38725f5.
