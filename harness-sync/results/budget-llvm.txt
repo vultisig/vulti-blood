@@ -1,0 +1,22 @@
+llvm/lib/libvy_sync.a
+  ok   lt: 0 of 0
+  ok   fmul: 0 of 0
+  ok   fsqr: 0 of 0
+  FAIL qmul: not in this library (inlined, or not used): read its callers
+  FAIL from_mont_p: not in this library (inlined, or not used): read its callers
+  FAIL from_mont_n: not in this library (inlined, or not used): read its callers
+  ok   madd: 0 of 0
+  ok   mneg: 0 of 0
+  FAIL divsteps: not in this library (inlined, or not used): read its callers
+  FAIL invert_p: not in this library (inlined, or not used): read its callers
+  FAIL invert_n: not in this library (inlined, or not used): read its callers
+  ok   add: 0 of 0
+  ok   double: 0 of 0
+  FAIL add_base: not in this library (inlined, or not used): read its callers
+  ok   mul_base: 0 of 5
+  ok   mul: 3 of 3
+  FAIL point_eq: not in this library (inlined, or not used): read its callers
+  ok   times: 0 of 0
+  FAIL times_base: not in this library (inlined, or not used): read its callers
+  FAIL Scalar.sub: not in this library (inlined, or not used): read its callers
+  FAIL Scalar.eq: not in this library (inlined, or not used): read its callers

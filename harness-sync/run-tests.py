@@ -5,7 +5,8 @@ time. Fails if any test fails or none ran.
     python3 -I harness-sync/run-tests.py [name...]       (parts of test names; all)
 
 VY_SEED and VY_PERCENT as in src/run.rs; VY_JOBS tests at once (4), each on
-VY_THREADS threads (1). The Blood library must be built (build-blood.sh)."""
+VY_THREADS threads (1). For a full run VY_JOBS=1 VY_THREADS=4 is quicker: one
+test takes most of the time. The Blood library must be built (build-blood.sh)."""
 import os
 import re
 import subprocess

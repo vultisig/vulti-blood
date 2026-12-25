@@ -1494,13 +1494,16 @@ name = "vy-core-tests"
 version = "0.0.0"
 dependencies = [
  "chacha20poly1305",
+ "curve25519-dalek 5.1.0",
  "hex",
  "hkdf",
+ "hmac",
  "p256",
  "p384",
  "rand_core 0.10.1",
  "serde",
  "serde_json",
+ "sha1",
  "sha2 0.11.3",
  "vulti-core",
  "vy-sync",

@@ -341,7 +341,14 @@ fn reconcile_and_resolve() {
             };
             let given = both(t, what, &v.side(), &again, &mut log, mended, &op, now, r);
             mended = true;
-            let Ok(Some(given)) = given else { break };
+            let Ok(Some(given)) = given else {
+                // The same again: whether it fails for good.
+                let next = both(t, "after_an_error", &v.side(), &again, &mut log, mended, &op, now + 1, r);
+                t.count(if next.is_err() { "fails_again" } else { "goes_on" });
+                break;
+            };
+            let ids: std::collections::BTreeSet<&str> = given.entries.iter().map(|e| e.id.as_str()).collect();
+            t.count(if ids.len() < given.entries.len() { "one_id_twice" } else { "ids_apart" });
             t.add("accepted", given.accepted as u64);
             t.add("pending", given.pending.len() as u64);
             t.add("deleted", given.deleted.len() as u64);

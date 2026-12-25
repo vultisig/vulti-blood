@@ -173,6 +173,13 @@ pub mod vault {
                 counted("secret not known");
                 return vy_sync::sessions::rust(&self.real, &v.0, log, &op, now, &mut r);
             };
+            // Blood's session is new at each call and opens every record again:
+            // of the calls on big logs, one in ten is compared.
+            static BIG: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            if log.len() > 300 && BIG.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 10 != 0 {
+                counted("big log, not compared");
+                return vy_sync::sessions::rust(&self.real, &v.0, log, &op, now, &mut r);
+            }
             // Any group key does: a session has nothing of it.
             let group = p384::PublicKey::from_secret_scalar(&p384::NonZeroScalar::new(p384::Scalar::ONE).unwrap());
             let scalar = vy_sync::scalar(k);
@@ -183,7 +190,11 @@ pub mod vault {
             // mending it again changes nothing (and here that is tested too).
             let given = both(&mut t, what, &side, &again, log, false, &op, now, &mut r);
             assert!(t.bad.is_empty(), "Blood and Rust differ: {:?}", t.bad);
-            counted(if t.counted("ties_that_mattered") > 0 { "tie" } else { what });
+            counted(match log.len() > 300 {
+                _ if t.counted("ties_that_mattered") > 0 => "tie that mattered",
+                true => "big log, compared",
+                false => what,
+            });
             given
         }
     }

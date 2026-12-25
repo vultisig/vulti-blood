@@ -84,6 +84,37 @@ fn packed() {
     });
 }
 
+/// Lists that no device sends: ids out of order, one of them twice with
+/// another value. A set keeps one, a map the last.
+#[test]
+fn twice_and_out_of_order() {
+    run("twice_and_out_of_order", 7, 40_000, |r| (0..6).map(|_| hex::encode(r.bytes(32))).collect::<Vec<_>>(), |ids, r, t| {
+        let list = |r: &mut Rng| -> Vec<(String, String)> { (0..r.below(9)).map(|_| (r.pick(ids).clone(), r.pick(ids).clone())).collect() };
+        let (a, b) = (list(r), list(r));
+        let packed = |all: &[(String, String)], both: bool| {
+            let mut out = (all.len() as u32).to_be_bytes().to_vec();
+            for (id, v) in all {
+                out.extend(hex::decode(id).unwrap());
+                if both {
+                    out.extend(hex::decode(v).unwrap());
+                }
+            }
+            out
+        };
+        let s = [vec![PACKED_SUMMARY], packed(&a, false), packed(&b, false)].concat();
+        both(t, "summary_unpack", Call { op: 14, a: &s, ..Default::default() }, res(Summary::unpack(&s).map(|x| logs::to_json(&x))));
+        let d = [vec![PACKED_DELTA], vec![0; 4], packed(&a, true), vec![0; 4]].concat();
+        both(t, "delta_unpack", Call { op: 16, a: &d, ..Default::default() }, res(Delta::unpack(&d).map(|x| logs::to_json(&x))));
+        let names = |l: &[(String, String)]| l.iter().map(|x| format!("{:?}", x.0)).collect::<Vec<_>>().join(",");
+        let sj = format!(r#"{{"records":[{}],"retired":[{}]}}"#, names(&a), names(&b));
+        both(t, "summary", Call { op: 2, a: sj.as_bytes(), ..Default::default() }, some(serde_json::from_str::<Summary>(&sj).ok().map(|x| logs::to_json(&x))));
+        let map = a.iter().map(|(i, v)| format!(r#""{i}":"b:{v}""#)).collect::<Vec<_>>().join(",");
+        let dj = format!(r#"{{"records":[],"retired":{{{map}}}}}"#);
+        both(t, "delta", Call { op: 3, a: dj.as_bytes(), ..Default::default() }, some(serde_json::from_str::<Delta>(&dj).ok().map(|x| logs::to_json(&x))));
+        both(t, "split", Call { op: 17, n: 300, a: dj.as_bytes(), ..Default::default() }, yes(pieces(serde_json::from_str::<Delta>(&dj).unwrap().split(300).iter().map(logs::to_json))));
+    });
+}
+
 /// What a log says of itself, and what it has that another lacks.
 #[test]
 fn summaries_and_sketches() {

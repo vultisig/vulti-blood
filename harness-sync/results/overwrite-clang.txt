@@ -1,0 +1,18 @@
+overwrite, and who calls it:
+      1 <blood$sync_sync.vault.overwrite>:   30:	call   35 <blood$sync_sync.vault.overwrite+0x35>
+      1 <blood$sync_sync.vault.overwrite_the_stack>:    4:	call   9 <blood$sync_sync.vault.overwrite_the_stack+0x9>
+      1 <blood$sync_sync.vault.seal3.overwrite>:   3a:	call   3f <blood$sync_sync.vault.seal3.overwrite+0x3f>
+      2 <blood$sync_sync.seam.with_session_eb8f3c128cdd22ac07927837f5c5b8a38641>: blood$sync_sync.vault.overwrite_the_stack-0x4
+      2 <blood$sync_sync.vault.UnlockedVault.open_body>: blood$sync_sync.vault.seal3.overwrite-0x4
+      1 <blood$sync_sync.vault.UnlockedVault.open_sealed>: blood$sync_sync.vault.seal3.overwrite-0x4
+      2 <blood$sync_sync.vault.VaultPublic.seal_to_b2c9455c89dd9c0df8e54cc4cc19>: blood$sync_sync.vault.seal3.overwrite-0x4
+      1 <blood$sync_sync.vault.overwrite_the_stack>: .text.blood$sync_sync.vault.overwrite-0x4
+      1 <blood$sync_sync.vault.seal3.open>: blood$sync_sync.vault.seal3.overwrite-0x4
+      1 <blood$sync_sync.vault.seal3.seal_e847cccca1603125d26d120fe54a77d376026>: blood$sync_sync.vault.seal3.overwrite-0x4
+in overwrite:
+0000000000000000 <blood$sync_sync.vault.overwrite$2f457542db363d460be36e42a879bd3c>:
+   e:	sub    $0x1000,%rsp
+0000000000000000 <blood$sync_sync.vault.overwrite_the_stack$56dc153d311c61672940997f341628a8>:
+0000000000000000 <blood$sync_sync.vault.seal3.overwrite$8b38a447cde4aab8bcfb4fbd674dc264>:
+   f:	sub    $0x1000,%rsp
+  23:	sub    $0x8,%rsp
