@@ -128,13 +128,28 @@ checks by another session: `passkey-scrub.md`.
 
 ## arm64
 
-Under qemu-user, running at the time of writing, 0 mismatches so far:
-xchacha 1,000,000 per back end; mlkem 1,856,000 per back end; frost
-2,580,000; mldsa 2,466,994 with ACVP; at a twentieth of their counts seal
-731,908, shares 413,943, unlock 57,075, cosign 56,737, seal3 39,693,
-vault3 38,166. The unwinder is a stub, so one shares test that catches a
-Rust panic cannot run. Emulated time is not speed. Wipes and constant time
-on arm64: unchecked. Final figures: `linux-arm64.md`.
+Final: `linux-arm64.md` (23425d29). Under qemu-user on x86-64, static
+archives, Blood 0.0.22. 0 mismatches everywhere it ran.
+
+- Seven primitives on both back ends (built-in / clang): xchacha 1,000,000 /
+  1,000,000; mlkem 1,856,000 / 1,856,000; mldsa 2,466,994 / 2,466,994;
+  frost 2,580,000 / 2,580,000; p256 3,978,311 / 397,891; p384 4,018,230 /
+  401,853; keys 200,000 cases a group / 20,000. All vectors, ACVP
+  ML-KEM-768 167 of 167 and ML-DSA-65 235 of 235.
+- Broken copies of the primitives: 35 of 36 caught; the one missed
+  (frost-second-carry) is missed on x86-64 too and caught only by Blood's
+  own tests.
+- 16 ports above them, built-in back end only, a twentieth of their counts.
+- Stack residue on arm64: P-256 nothing; signing leaves nothing of key or
+  nonce; **P-384 k P and ECDH leave 8 bytes of key limbs, and ECDH the
+  whole shared secret.**
+- Could not run: one shares test that catches a panic (the unwinder is a
+  stub) and one of quick's (it starts an arm64 child).
+- Two mistakes of that session, both rerun: a keys run whose harness loaded
+  an x86-64 library, and broken copies built in the folders of sound runs.
+- **Not run on arm64:** Blood's own tests, valgrind constant time (code
+  read by eye, in part), registers at return, speed, real hardware; for
+  the 16 ports: clang, full counts, broken copies.
 
 ## For the owner and a cryptographer, about the Rust
 
