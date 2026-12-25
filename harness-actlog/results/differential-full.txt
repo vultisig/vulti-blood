@@ -1,31 +1,31 @@
-Two seeds at the full counts (reports/crypto/actlog.md). set_decoy_and_record is a rerun
-after its events were made longer; the Blood library is the same.
+Two seeds at the full counts, after sjson was resynced from 09ee433
+(reports/crypto/actlog.md). VB_REQUIRE_BLOOD=1 was set; this harness does not read it.
 
 test damaged_records ... damaged records: cases=100000 compared=300000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=0.2
     a record's id=53276 no record's id=46724 read=12884 refused=87116
 ok
-test decoys ... decoys: cases=10000 compared=60000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=37.7
+test decoys ... decoys: cases=10000 compared=60000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=31.6
     decoy changed=5980 decoy records=10755 decoy unchanged=4020 kept before=3314 real changed=6086 real unchanged=3914
 ok
-test logs ... logs: cases=100000 compared=600000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=17.0
+test logs ... logs: cases=100000 compared=600000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=17.9
     events=3791634 newest=100=3133 size<=100=88861 size=0=5362 size>100=5777
 ok
-test vaults ... vaults: cases=100000 compared=400000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=28.7
+test vaults ... vaults: cases=100000 compared=400000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=36.1
     add_to wrote=60744 add_to wrote none=39256 entries=1026211
 ok
-test box_bytes ... box bytes: cases=20000 compared=20000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=0.5
+test box_bytes ... box bytes: cases=20000 compared=20000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=0.4
     refused=13311 taken=6689
 ok
-test new_boxes ... new boxes: cases=200 compared=200 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=26.2
+test new_boxes ... new boxes: cases=200 compared=200 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=25.2
     
 ok
-test opened_boxes ... opened boxes: cases=400 compared=19137 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=72.9
+test opened_boxes ... opened boxes: cases=400 compared=19137 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=67.5
     events=18737 neither half opens=11171 no event in it=21292
 ok
-test set_decoy_and_record ... set_decoy and record: cases=40000 compared=120000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=66.9
+test set_decoy_and_record ... set_decoy and record: cases=40000 compared=120000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=72.0
     changed=40000 decoy key is none=7891 event fits=31654 event shortened=8346 get hidden from the decoy=2603 get shown to the decoy=1125 unchanged=40000
 ok
-test damaged_headers ... damaged headers: cases=100000 compared=100000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=96.5
+test damaged_headers ... damaged headers: cases=100000 compared=100000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=100.3
     -111=69401 -115=17972 opens=12627
 ok
 test damaged_publics ... damaged publics: cases=200000 compared=200000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=0.5
@@ -35,7 +35,7 @@ test files ... files: cases=100000 compared=300000 mismatches=0 seed=0x56412d414
     blobs read=39916 blobs: -111=1246 blobs: -112=30918 blobs: -113=27920
 ok
 test lengths ... ok
-test round_trips ... round trips: cases=50000 compared=356774 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=55.6
+test round_trips ... round trips: cases=50000 compared=356774 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=65.1
     changed: -113=11734 changed: -114=4136 changed: -115=17394 changed: opens=822 header bytes=364994940 not written: -111=11786 not written: -115=4128 written=34086
 ok
 test activity_box ... both pins of hash_pins.rs `activity_box` are Blood's
@@ -43,38 +43,38 @@ ok
 test damaged_records ... damaged records: cases=100000 compared=300000 mismatches=0 seed=0x2026122500000002 first=0 seconds=0.2
     a record's id=52825 no record's id=47175 read=12606 refused=87394
 ok
-test decoys ... decoys: cases=10000 compared=60000 mismatches=0 seed=0x2026122500000002 first=0 seconds=38.8
+test decoys ... decoys: cases=10000 compared=60000 mismatches=0 seed=0x2026122500000002 first=0 seconds=31.1
     decoy changed=5916 decoy records=10649 decoy unchanged=4084 kept before=3203 real changed=5987 real unchanged=4013
 ok
-test logs ... logs: cases=100000 compared=600000 mismatches=0 seed=0x2026122500000002 first=0 seconds=17.8
+test logs ... logs: cases=100000 compared=600000 mismatches=0 seed=0x2026122500000002 first=0 seconds=18.4
     events=3785420 newest=100=3115 size<=100=88996 size=0=5275 size>100=5729
 ok
-test vaults ... vaults: cases=100000 compared=400000 mismatches=0 seed=0x2026122500000002 first=0 seconds=33.5
+test vaults ... vaults: cases=100000 compared=400000 mismatches=0 seed=0x2026122500000002 first=0 seconds=32.8
     add_to wrote=60500 add_to wrote none=39500 entries=1042295
 ok
 test box_bytes ... box bytes: cases=20000 compared=20000 mismatches=0 seed=0x2026122500000002 first=0 seconds=0.5
     refused=13442 taken=6558
 ok
-test new_boxes ... new boxes: cases=200 compared=200 mismatches=0 seed=0x2026122500000002 first=0 seconds=28.3
+test new_boxes ... new boxes: cases=200 compared=200 mismatches=0 seed=0x2026122500000002 first=0 seconds=28.5
     
 ok
-test opened_boxes ... opened boxes: cases=400 compared=19106 mismatches=0 seed=0x2026122500000002 first=0 seconds=67.5
+test opened_boxes ... opened boxes: cases=400 compared=19106 mismatches=0 seed=0x2026122500000002 first=0 seconds=65.9
     events=18706 neither half opens=11355 no event in it=21139
 ok
-test set_decoy_and_record ... set_decoy and record: cases=40000 compared=120000 mismatches=0 seed=0x2026122500000002 first=0 seconds=63.3
+test set_decoy_and_record ... set_decoy and record: cases=40000 compared=120000 mismatches=0 seed=0x2026122500000002 first=0 seconds=70.2
     changed=40000 decoy key is none=8134 event fits=31636 event shortened=8364 get hidden from the decoy=2527 get shown to the decoy=1124 unchanged=40000
 ok
-test damaged_headers ... damaged headers: cases=100000 compared=100000 mismatches=0 seed=0x2026122500000002 first=0 seconds=95.1
+test damaged_headers ... damaged headers: cases=100000 compared=100000 mismatches=0 seed=0x2026122500000002 first=0 seconds=103.4
     -111=69475 -115=18080 opens=12445
 ok
-test damaged_publics ... damaged publics: cases=200000 compared=200000 mismatches=0 seed=0x2026122500000002 first=0 seconds=0.4
+test damaged_publics ... damaged publics: cases=200000 compared=200000 mismatches=0 seed=0x2026122500000002 first=0 seconds=0.5
     key refused=62169 key taken=4583 refused=111468 taken=11956 taken, not UTF-8=9824
 ok
 test files ... files: cases=100000 compared=300000 mismatches=0 seed=0x2026122500000002 first=0 seconds=0.1
     blobs read=40003 blobs: -111=1326 blobs: -112=30957 blobs: -113=27714
 ok
 test lengths ... ok
-test round_trips ... round trips: cases=50000 compared=356693 mismatches=0 seed=0x2026122500000002 first=0 seconds=65.3
+test round_trips ... round trips: cases=50000 compared=356693 mismatches=0 seed=0x2026122500000002 first=0 seconds=63.7
     changed: -113=11493 changed: -114=4269 changed: -115=17443 changed: opens=872 header bytes=362829158 not written: -111=11716 not written: -115=4207 written=34077
 ok
 test activity_box ... both pins of hash_pins.rs `activity_box` are Blood's
@@ -94,6 +94,7 @@ copy-label: caught by decoys: 388 mismatches, 500 cases
 box-event-comes-back: caught by decoys: 246 mismatches, 500 cases
 marks-after-dedupe: caught by set_decoy_and_record: 22 mismatches, 2000 cases
 mark-by-host: caught by set_decoy_and_record: 1787 mismatches, 2000 cases
+name-not-halved: caught by set_decoy_and_record: 401 mismatches, 2000 cases
 in-decoy-kept: caught by opened_boxes: 126 mismatches, 20 cases
 aad-without-version: caught by round_trips: 3512 mismatches, 2500 cases
 empty-batches-written: caught by round_trips: 639 mismatches, 2500 cases
@@ -104,4 +105,3 @@ utf8-always-checked: caught by damaged_publics: 520 mismatches, 10000 cases
 compressed-key-refused: caught by damaged_publics: 204 mismatches, 10000 cases
 left-over-taken: caught by files: 655 mismatches, 5000 cases
 head-one-short: caught by files: 149 mismatches, 5000 cases
-name-not-halved: caught by set_decoy_and_record: 401 mismatches, 2000 cases

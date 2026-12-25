@@ -7,6 +7,8 @@
 **4,952,110 comparisons over two seeds, 0 mismatches**. Blood also gives the two
 values the core's own `hash_pins.rs` pins for the activity box. All 24 deliberately broken copies
 are caught, one of them only after a gap in the tests was closed.
+These are the counts of the rerun after the shared JSON reader changed
+(`sjson-utf8.md`, `09ee433`); the runs before it gave the same totals.
 Linux x86-64, Blood 0.0.22. Nothing here ships, none of it is production
 ready, and no cryptographer has read it.
 
@@ -27,9 +29,8 @@ ready, and no cryptographer has read it.
    under `seal3::off_the_stack`, as the seals are.
 2. `backup_public` reads JSON from bytes, so serde_json lets through bytes that
    are not UTF-8 inside a member it does not know. Harmless as far as I can
-   see; a stricter reader would differ from released versions, so Blood copies
-   it. The same rule may explain the open mismatch in `passkey.md` (case
-   85670), which I did not check.
+   see; a stricter reader would differ from released versions, so Blood does
+   the same.
 3. Which login of a Get the decoy holds, and whether any does, shows in the
    time `record` takes, on both sides: it stops at the first match, as the Rust
    does, and the matching case copies a row instead of zeros.
@@ -38,14 +39,14 @@ ready, and no cryptographer has read it.
 
 | Path | Files (lines) |
 |---|---|
-| `blood/actlog`, written | `activity.blood` (935), `backup.blood` (499), `seam.blood` (385), `error.blood` (16) |
-| `blood/actlog`, tests | `activity_tests.blood` (274), `backup_tests.blood` (159) |
+| `blood/actlog`, written | `activity.blood` (937), `backup.blood` (463), `seam.blood` (385), `error.blood` (16) |
+| `blood/actlog`, tests | `activity_tests.blood` (274), `backup_tests.blood` (181) |
 | `harness-actlog` | `lib.rs` (297), `gen.rs` (269), `run.rs` (124), `bench.rs` (102), `activity.rs` (190), `boxes.rs` (218), `backup.rs` (488), `pins.rs` (63), `residue.rs` (116), `broken.py` (63), `ct.py` (40) |
 | `harness-actlog/results` | `differential-full.txt`: the output of the final runs |
 
 Copies (`harness-actlog/sync-copies.sh`; `--check` compares, and the build
-runs it): `sjson` from `blood/sjson`, `entry` from `blood/merge` (all
-`fb6745d`), `text` and `casing` from `blood/item` (`fb6745d`), `sites` from
+runs it): `sjson` from `blood/sjson` (`09ee433`), `entry` from `blood/merge`
+(`fb6745d`), `text` and `casing` from `blood/item` (`fb6745d`), `sites` from
 `blood/quick` (`313b244`), `p384_{mont,params,point}` from `blood/p384`
 (`0badd23`). No new primitive: SHA-256 and HMAC are `std.crypto`'s.
 
@@ -101,9 +102,9 @@ How the private steps are done without touching the Rust:
 **Mismatches found on the way, both fixed.**
 - A real one, in Blood: 29 of 200,000 damaged public parts were taken by Blood
   and refused by Rust (a byte that is no UTF-8 between the two halves of a
-  surrogate pair, in a member's name). `backup.blood` stands such a byte in by
-  halves of pairs, and two of them could pair with the neighbours. Fixed with
-  three; a Blood test holds it.
+  surrogate pair, in a member's name). It was in this package's own way round
+  the old JSON reader, which is gone: the shared reader now does it. The Blood
+  test for it stays.
 - One in the harness: comparing the decoy's log after a reconcile, where two
   versions dated the same are settled by hash. It now compares the logs' bytes.
 
@@ -141,7 +142,18 @@ the counts:
 `name-not-halved` was NOT caught at first: random events were almost never too
 long for a cell. The test now makes such events, and was run again in full.
 
-**Blood's own tests:** 22, all passing: the Rust modules' tests that need no
+**Bytes or text.** serde_json's `from_slice` passes over ill-formed UTF-8 in a
+member it does not know; `from_str` never sees any. As in the Rust, a box's row
+and `backup_public` use `Doc.parse` (bytes), a record's notes and a backup's
+header `Doc.parse_text` (text). The differential cannot tell the two apart for
+the last pair, since the Rust only ever has a `String` there; for the header a
+Blood test does.
+
+**`VB_REQUIRE_BLOOD`** was not set in the runs before the resync and was set in
+the rerun. It changes nothing here: this harness links the Blood library
+statically, never reads the variable, and has no path that skips.
+
+**Blood's own tests:** 23, all passing: the Rust modules' tests that need no
 vault, and the limits and orders the source states.
 
 Not tested: a log near the 256 MiB limit (only `lengths` at the limit, with
@@ -195,25 +207,26 @@ is secret. Secrets here: the logins' passwords (`mark`), the filler seed
 ## Speed
 
 One thread, median of 15 runs, on a shared cloud machine (Intel Xeon 2.30 GHz,
-4 cores) with nothing else of mine running. Both columns include reading and
+4 cores) with nothing else of mine running. Times moved by up to half between
+runs there, on both sides; the ratios less. Both columns include reading and
 writing the JSON the call crosses in.
 
 | Work | Blood | Rust | Blood / Rust |
 |---|---|---|---|
-| newest of 35 events | 20.6 µs | 13.6 µs | 1.51 |
-| record_entry of 35 events | 103.8 µs | 118.6 µs | 0.88 |
-| newest of 2000 events | 2854.2 µs | 1688.7 µs | 1.69 |
-| record_entry of 2000 events | 4417.0 µs | 3716.2 µs | 1.19 |
-| events_of 3 records | 32.8 µs | 16.2 µs | 2.03 |
-| from_bytes and to_bytes of a box | 129.5 µs | 21.3 µs | 6.08 |
-| read the log, write the header's JSON | 1067.6 µs | 1697.8 µs | 0.63 |
-| backup_public | 1.6 µs | 4.0 µs | 0.40 |
-| read_blobs of one of 16 MiB | 13282.0 µs | 12169.0 µs | 1.09 |
+| newest of 35 events | 21.4 µs | 16.9 µs | 1.27 |
+| record_entry of 35 events | 136.5 µs | 191.1 µs | 0.71 |
+| newest of 2000 events | 3769.7 µs | 2128.2 µs | 1.77 |
+| record_entry of 2000 events | 5853.1 µs | 5823.6 µs | 1.01 |
+| events_of 3 records | 53.9 µs | 23.9 µs | 2.26 |
+| from_bytes and to_bytes of a box | 203.0 µs | 27.3 µs | 7.44 |
+| read the log, write the header's JSON | 1499.4 µs | 1891.8 µs | 0.79 |
+| backup_public | 1.7 µs | 4.1 µs | 0.42 |
+| read_blobs of one of 16 MiB | 15250.5 µs | 14374.6 µs | 1.06 |
 
 The log is 2,035,026 bytes of JSON; there Blood also reads and writes the
 vault's public part, and Rust only the log.
 
-The release static library is 2,169,016 bytes with its runtime and the copies;
+The release static library is 2,162,290 bytes with its runtime and the copies;
 what a program links of it was not measured.
 
 ## Blood notes
@@ -221,8 +234,6 @@ what a program links of it was not measured.
 - `copy` and `clone` are reserved method names (`Event.dup`); a closure cannot
   be stored in a variable; `catch` cannot bind one error type of several by
   name, so its variants are listed.
-- `sjson` checks UTF-8 in texts it only passes over; serde_json given bytes
-  does not (`marked` in `backup.blood` works round it).
 
 ## Commands
 
