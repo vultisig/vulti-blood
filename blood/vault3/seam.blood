@@ -1,0 +1,180 @@
+// EXPERIMENT, not shipped: this package as C functions, for the differential
+// harness (../../harness-vault3) and nothing else.
+//
+// Every function gives the count of bytes it wrote into `out`, or a code
+// below zero. A trap gives 0 (and blood_last_trap_code() says which).
+// Buffers are the caller's; `out` shares no byte with an input.
+//
+// Random bytes are an ARGUMENT (`random`): the layer `Given` hands them out
+// in order, as Rust's generator is asked for them, and `used` (8 bytes,
+// little-endian) says how many were taken. When they run out the call fails
+// with NO_RANDOM. A scalar is its big-endian bytes, a point SEC1's.
+namespace vault3.seam
+
+const BAD_ARG: i64 = -101
+const MALFORMED: i64 = -111
+const DECRYPT: i64 = -112
+const BAD_POINT: i64 = -121
+const BAD_SCALAR: i64 = -122
+const NO_RANDOM: i64 = -140
+
+fn code(e: vault3.Error) -> i64 {
+    match e {
+        .BadPoint => BAD_POINT,
+        .Malformed => MALFORMED,
+        .Decrypt => DECRYPT,
+        .NoRandom => NO_RANDOM,
+    }
+}
+
+@derive(Copy) priv struct At { priv at: u64 }
+
+fn advance(state: std.sync.Shared<std.sync.Mutex<At>>, n: u64) -> u64 {
+    std.sync.Shared.with_mutex<At, u64>(state, |mut st: At| -> u64 {
+        let from = st.at
+        st.at = from + n
+        from
+    })
+}
+
+/// The caller's random bytes, handed out in order; none twice.
+layer Given(bytes: [u8], state: std.sync.Shared<std.sync.Mutex<At>>): vault3.shares.Vc {
+    fn entropy(mut buf: [u8]) -> i32 {
+        let from = advance(state, buf.len())
+        if from + buf.len() > bytes.len() { return -1 }
+        let _ = std.slice.copy_bytes(mut buf, bytes[from..(from + buf.len())])
+        0
+    }
+}
+
+fn report(move state: std.sync.Shared<std.sync.Mutex<At>>, mut used: [u8]) {
+    std.bytes.store_u64_le_slice(mut used, 0, advance(state, 0))
+    std.sync.Shared.release_mutex<At>(move state)
+}
+
+/// retire_ec (48) ‖ the ML-DSA seed (32) ‖ author (32) ‖ codes (32) ‖ m (32)
+/// ‖ 1 if k is known (1) ‖ k or zeros (32) ‖ the public parts: entry (1233)
+/// ‖ retire_ec (49) ‖ retire_pq (1952).
+const DUMP: u64 = 3443
+
+fn dump(k: vault3.Keys, mut out: [u8]) fails { vault3.Error } requires out.len == DUMP {
+    let _ = std.slice.copy_bytes(mut out[0..48], k.retire_ec())
+    let _ = std.slice.copy_bytes(mut out[48..80], k.retire_pq.seed())
+    let _ = std.slice.copy_bytes(mut out[80..112], k.author())
+    let _ = std.slice.copy_bytes(mut out[112..144], k.codes())
+    let _ = std.slice.copy_bytes(mut out[144..176], k.m())
+    out[176] = if k.knows_k() { 1 } else { 0 }
+    let _ = std.slice.copy_bytes(mut out[177..209], k.shamir())
+    let p = k.public()?
+    p.entry.to_bytes(mut out[209..1442])
+    vault3.shares.c384.encode(p.retire_ec, mut out[1442..1491])
+    let _ = std.slice.copy_bytes(mut out[1491..DUMP], p.retire_pq.bytes)
+}
+
+fn dumped(move k: vault3.Keys, mut out: [u8]) -> i64 {
+    let r = try dump(k, mut out[0..DUMP])
+    k.release()
+    match r {
+        .Ok(_) => DUMP.to_i64(),
+        .Err(e) => code(e),
+    }
+}
+
+/// `Keys::from_m` (or, with `random` 32 bytes or fewer and no `m`,
+/// `Keys::random`), `with_k` when `k` is given, and then `decoy` `decoys`
+/// times.
+@export("vk3_keys")
+pub fn vk3_keys(m: [u8], random: [u8], k: [u8], decoys: i64, mut out: [u8], mut used: [u8]) -> i64 {
+    if (m.len() != 32 && m.len() != 0) || (k.len() != 32 && k.len() != 0) || out.len() != DUMP || used.len() != 8 { return BAD_ARG }
+    let state = std.sync.Shared.new_mutex<At>(At { at: 0 })
+    let made = provide { Given(random, state) } {
+        if m.len() == 32 { try vault3.Keys.from_m(m) } else { try vault3.Keys.random() }
+    }
+    report(move state, mut used)
+    match made {
+        .Err(e) => code(e),
+        .Ok(keys) => {
+            if k.len() == 32 {
+                match try vault3.shares.c256.scalar(k) {
+                    .Ok(s) => { keys = (move keys).with_k(s) },
+                    .Err(_) => {
+                        keys.release()
+                        return BAD_SCALAR
+                    },
+                }
+            }
+            for _ in 0..decoys {
+                let d = try keys.decoy()
+                keys.release()
+                match d {
+                    .Ok(next) => { keys = move next },
+                    .Err(e) => { return code(e) },
+                }
+            }
+            dumped(move keys, mut out)
+        },
+    }
+}
+
+fn point(b: [u8]) -> vault3.shares.c384.Public fails { vault3.Error } {
+    try { vault3.shares.c384.decode(b)? } catch { _ => { fail .BadPoint } }
+}
+
+/// `wrap`. The group's key first, then the scalar.
+@export("vk3_wrap")
+pub fn vk3_wrap(m: [u8], group: [u8], k: [u8], random: [u8], mut out: [u8], mut used: [u8]) -> i64 {
+    if m.len() != 32 || out.len() != 98 || used.len() != 8 { return BAD_ARG }
+    let g = try { point(group)? } catch { e => { return code(e) } }
+    let s = try { vault3.shares.c256.scalar(k)? } catch { _ => { return BAD_SCALAR } }
+    let state = std.sync.Shared.new_mutex<At>(At { at: 0 })
+    let r = provide { Given(random, state) } {
+        try {
+            vault3.wrap(m, g, s, mut out)?
+            98
+        } catch { e => code(e) }
+    }
+    s.wipe()
+    report(move state, mut used)
+    r
+}
+
+/// `challenge`, compressed.
+@export("vk3_challenge")
+pub fn vk3_challenge(wrapped: [u8], mut out: [u8]) -> i64 {
+    if out.len() != 49 { return BAD_ARG }
+    try {
+        vault3.shares.c384.encode(vault3.challenge(wrapped)?, mut out)
+        49
+    } catch { e => code(e) }
+}
+
+/// `unwrap`. The points first, then the scalar.
+@export("vk3_unwrap")
+pub fn vk3_unwrap(wrapped: [u8], x_r: [u8], k: [u8], group: [u8], mut out: [u8]) -> i64 {
+    if out.len() != 32 { return BAD_ARG }
+    let x = try { point(x_r)? } catch { e => { return code(e) } }
+    let g = try { point(group)? } catch { e => { return code(e) } }
+    let s = try { vault3.shares.c256.scalar(k)? } catch { _ => { return BAD_SCALAR } }
+    let r = try {
+        vault3.unwrap(wrapped, x, s, g, mut out)?
+        32
+    } catch { e => code(e) }
+    s.wipe()
+    r
+}
+
+/// Whether the public parts of two secrets are the same: 1 or 2.
+@export("vk3_same")
+pub fn vk3_same(a: [u8], b: [u8]) -> i64 {
+    if a.len() != 32 || b.len() != 32 { return BAD_ARG }
+    let x = try { publics(a)? } catch { e => { return code(e) } }
+    let y = try { publics(b)? } catch { e => { return code(e) } }
+    if x.same(y) { 1 } else { 2 }
+}
+
+fn publics(m: [u8]) -> vault3.PublicParts fails { vault3.Error } requires m.len == 32 {
+    let k = vault3.Keys.from_m(m)?
+    let p = try k.public()
+    k.release()
+    p?
+}

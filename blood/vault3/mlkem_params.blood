@@ -1,0 +1,46 @@
+// A COPY of blood/mlkem/params.blood (harness-vault3/sync-copies.sh): edit there.
+// ML-KEM (FIPS 203) parameters. EXPERIMENT: not reviewed, not for production.
+//
+// The parameter set is chosen here and nowhere else. ML-KEM-768 is what
+// Vulti's Rust core uses (libcrux_ml_kem::mlkem768).
+//
+//             K  ETA1  ETA2  DU  DV
+// ML-KEM-512  2   3     2    10   4
+// ML-KEM-768  3   2     2    10   4
+// ML-KEM-1024 4   2     2    11   5
+//
+// Blood array lengths must be literals, so the storage types (poly.blood) are
+// sized for the largest set (K = 4) and the loops run to K. Changing the five
+// constants below is the whole change of parameter set; callers' buffer
+// lengths follow from EK_LEN, DK_LEN and CT_LEN.
+namespace vault3.seal3.mlkem
+
+pub const K: u64 = 3
+pub const ETA1: u64 = 2
+pub const ETA2: u64 = 2
+pub const DU: u64 = 10
+pub const DV: u64 = 4
+
+pub const Q: i32 = 3329
+pub const N: u64 = 256
+/// Bytes of one polynomial at 12 bits a coefficient.
+pub const POLY_LEN: u64 = 384
+pub const SEED_LEN: u64 = 32
+pub const SS_LEN: u64 = 32
+/// K-PKE decryption key: K polynomials.
+pub const DK_PKE_LEN: u64 = K * POLY_LEN
+/// Encapsulation key: K polynomials and rho.
+pub const EK_LEN: u64 = K * POLY_LEN + 32
+/// Decapsulation key: dk_pke || ek || H(ek) || z.
+pub const DK_LEN: u64 = DK_PKE_LEN + EK_LEN + 64
+pub const CU_LEN: u64 = K * 32 * DU
+pub const CT_LEN: u64 = CU_LEN + 32 * DV
+
+@derive(Copy, Eq, Show) pub enum Error {
+    /// an input or output buffer has the wrong length
+    Length,
+    /// the encapsulation key fails the FIPS 203 modulus check
+    EncapsKey,
+    /// the decapsulation key fails the FIPS 203 hash check
+    DecapsKey,
+}

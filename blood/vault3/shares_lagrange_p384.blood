@@ -1,0 +1,55 @@
+// A COPY of blood/shares/lagrange_p384.blood (harness-vault3/sync-copies.sh): edit there.
+// EXPERIMENT, not shipped (reports/crypto/group.md).
+//
+// group.rs's helpers over any curve: device ids as scalars, and Lagrange
+// coefficients. THE SOURCE is lagrange_p384.blood; the copies for the other
+// two curves are made by harness-shares/sync-copies.sh.
+//
+// Everything here is public: ids are.
+namespace vault3.shares.c384
+
+/// `id_scalar`.
+pub fn id_scalar(id: u8) -> vault3.shares.p384.Scalar fails { vault3.shares.Error } {
+    if id == 0 { fail .BadDeviceId }
+    vault3.shares.p384.Scalar.from_u64(id.to_u64())
+}
+
+/// `lagrange_at_zero`: the Lagrange coefficient for `id` at x = 0 over the
+/// set `ids`.
+pub fn lagrange_at_zero(id: u8, ids: [u8]) -> vault3.shares.p384.Scalar fails { vault3.shares.Error } {
+    vault3.shares.check_ids(ids)?
+    if !vault3.shares.contains(ids, id) { fail .BadDeviceId }
+    let xi = id_scalar(id)?
+    let num = vault3.shares.p384.Scalar.one()
+    let den = vault3.shares.p384.Scalar.one()
+    for i in 0..ids.len() {
+        if ids[i] != id {
+            let xj = id_scalar(ids[i])?
+            num = num.mul(xj)
+            den = den.mul(xj.sub(xi))
+        }
+    }
+    // Cannot be: the ids are distinct and far below the order.
+    if den.is_zero() == 1 { fail .BadDeviceId }
+    num.mul(den.invert())
+}
+
+/// `lagrange_at`: the coefficient for `id` at x = `at`: what `id`'s value is
+/// weighted by to evaluate the polynomial through `ids` at `at`.
+pub fn lagrange_at(id: u8, ids: [u8], at: u8) -> vault3.shares.p384.Scalar fails { vault3.shares.Error } {
+    vault3.shares.check_ids(ids)?
+    if !vault3.shares.contains(ids, id) { fail .BadDeviceId }
+    let xi = id_scalar(id)?
+    let x = id_scalar(at)?
+    let num = vault3.shares.p384.Scalar.one()
+    let den = vault3.shares.p384.Scalar.one()
+    for i in 0..ids.len() {
+        if ids[i] != id {
+            let xj = id_scalar(ids[i])?
+            num = num.mul(x.sub(xj))
+            den = den.mul(xi.sub(xj))
+        }
+    }
+    if den.is_zero() == 1 { fail .BadDeviceId }
+    num.mul(den.invert())
+}

@@ -1,0 +1,171 @@
+// Tests of vault3.blood. The generator here repeats and is FOR TESTS ONLY.
+// The pins are what the core's vault3.rs gives for the same inputs
+// (harness-vault3/tests/pins.rs prints and checks them).
+//
+// Nothing here prints a key.
+namespace vault3
+
+@derive(Copy) priv struct TestState { priv sm: u64 }
+
+/// `Fixed` of vulti-core/tests/hash_pins.rs: SplitMix64.
+@overflow(wrap)
+fn splitmix(mut st: TestState) -> u64 {
+    st.sm = st.sm + 0x9e3779b97f4a7c15
+    let z = st.sm
+    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9
+    z = (z ^ (z >> 27)) * 0x94d049bb133111eb
+    z ^ (z >> 31)
+}
+
+fn test_start(seed: u64) -> std.sync.Shared<std.sync.Mutex<TestState>> {
+    std.sync.Shared.new_mutex<TestState>(TestState { sm: seed })
+}
+
+pub layer Fixed(seed: u64): vault3.shares.Vc {
+    let state: std.sync.Shared<std.sync.Mutex<TestState>> = test_start(seed)
+    fn entropy(mut buf: [u8]) -> i32 {
+        let i: u64 = 0
+        while i < buf.len() {
+            let w = std.sync.Shared.with_mutex<TestState, u64>(state, |mut st: TestState| -> u64 { splitmix(mut st) })
+            std.bytes.store_u64_le_slice(mut buf, i, w)
+            i = i + 8
+        }
+        0
+    }
+}
+
+pub layer Dry: vault3.shares.Vc {
+    fn entropy(mut buf: [u8]) -> i32 { -1 }
+}
+
+/// FNV-1a, 128 bits, as hash_pins.rs `fnv`: the high and the low half.
+@overflow(wrap)
+fn fnv(bytes: [u8]) -> (u64, u64) {
+    let hi: u64 = 0x6c62272e07bb0142
+    let lo: u64 = 0x62b821756295c58d
+    for i in 0..bytes.len() {
+        lo = lo ^ bytes[i].to_u64()
+        let w = std.u64.mul_wide(lo, 0x13b)
+        hi = hi * 0x13b + w.hi + (lo << 24)
+        lo = w.lo
+    }
+    (hi, lo)
+}
+
+fn pinned(bytes: [u8], hi: u64, lo: u64) -> bool {
+    let (h, l) = fnv(bytes)
+    h == hi && l == lo
+}
+
+fn same_bytes(a: [u8], b: [u8]) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() { if a[i] != b[i] { return false } }
+    true
+}
+
+fn small(n: u8) -> vault3.shares.p256.Scalar {
+    let b: [u8; 32] = [0; 32]
+    b[31] = n
+    try { vault3.shares.c256.scalar(b)? } catch { _ => vault3.shares.p256.Scalar.zero() }
+}
+
+/// The threshold key's secret, as a device's share would be put together.
+fn x() -> vault3.shares.p384.Scalar {
+    let b: [u8; 48] = [0x42; 48]
+    try { vault3.shares.c384.scalar(b)? } catch { _ => vault3.shares.p384.Scalar.zero() }
+}
+
+const SECRET: [u8; 32] = [0x17; 32]
+
+test "everything derived from m is what the core derives" {
+    let keys = Keys.from_m(SECRET)?
+    let p = try keys.public()
+    assert pinned(keys.author(), 0x92a858aa4954b69e, 0x64da915714e95077)
+    assert pinned(keys.codes(), 0x017b1083d9e7aeb2, 0x62e80eed5104be17)
+    assert pinned(keys.retire_ec(), 0x47e52c5214b91749, 0xbc500de27b365752)
+    assert pinned(keys.retire_pq.seed(), 0x02f1dfd1bbaeb2a0, 0x48193e4d3f4a82ab)
+    assert same_bytes(keys.m(), SECRET)
+    assert !keys.knows_k()
+    keys.release()
+    let bytes: [u8; 1233] = [0; 1233]
+    let q = p?
+    q.entry.to_bytes(mut bytes)
+    assert pinned(bytes, 0x04b445771587b067, 0x5322a84034bb54ad)
+    assert pinned(q.retire_pq.bytes, 0x49918e5d2f3627bd, 0x78cdf017cf51b3f4)
+    let point: [u8; 49] = [0; 49]
+    vault3.shares.c384.encode(q.retire_ec, mut point)
+    assert pinned(point, 0xf86668212bf606e5, 0xcb24b9f6691369ba)
+}
+
+test "the decoy has another m, and the k this session knows" {
+    let keys = (Keys.from_m(SECRET)?).with_k(small(9))
+    let d = try keys.decoy()
+    let k = std.Vec.zeroed_u8(32)
+    let _ = std.slice.copy_bytes(mut k, keys.shamir())
+    keys.release()
+    let decoy = d?
+    assert decoy.knows_k()
+    assert same_bytes(decoy.shamir(), k)
+    assert !same_bytes(decoy.m(), SECRET)
+    assert pinned(decoy.m(), 0x6741d4126753eca3, 0xa671bd9337b6074a)
+    decoy.release()
+}
+
+test "a new vault's m is the next 32 random bytes" {
+    provide { Fixed(3) } {
+        let keys = Keys.random()?
+        assert pinned(keys.m(), 0x808c1d9f7b6b4d5a, 0xe348de6f9a564427)
+        keys.release()
+    }
+    provide { Dry } {
+        match try Keys.random() {
+            .Ok(k) => {
+                k.release()
+                assert false
+            },
+            .Err(e) => { assert e == .NoRandom },
+        }
+    }
+}
+
+test "m opens with x·R and k, and with nothing else" {
+    let group = times(vault3.shares.c384.generator(), x())?
+    let w: [u8; 98] = [0; 98]
+    provide { Fixed(4) } { wrap(SECRET, group, small(9), mut w)? }
+    assert pinned(w, 0xa03975d6863cf295, 0xcb83987b79316183)
+    let r = challenge(w)?
+    let x_r = times(vault3.shares.c384.point(r), x())?
+    let m: [u8; 32] = [0xa5; 32]
+    unwrap(w, x_r, small(9), group, mut m)?
+    assert same_bytes(m, SECRET)
+    assert (try unwrap(w, x_r, small(8), group, mut m)) is .Err(.Decrypt)
+    for i in 0..32 { assert m[i] == 0 }
+    assert (try unwrap(w, group, small(9), group, mut m)) is .Err(.Decrypt)
+    assert (try unwrap(w, x_r, small(9), r, mut m)) is .Err(.Decrypt)
+    for at in 50..98 {
+        w[at] = w[at] ^ 1
+        assert (try unwrap(w, x_r, small(9), group, mut m)) is .Err(.Decrypt)
+        w[at] = w[at] ^ 1
+    }
+    // The version, then the point.
+    assert (try unwrap(w[0..97], x_r, small(9), group, mut m)) is .Err(.Malformed)
+    w[1] = 9
+    assert (try challenge(w)) is .Err(.BadPoint)
+    w[0] = 2
+    assert (try challenge(w)) is .Err(.Malformed)
+    assert (try unwrap(w, x_r, small(9), group, mut m)) is .Err(.Malformed)
+}
+
+test "public parts are the same only for the same m" {
+    let a = Keys.from_m(SECRET)?
+    let p = try a.public()
+    let d = try a.decoy()
+    let q = try a.public()
+    a.release()
+    let other = d?
+    let r = try other.public()
+    other.release()
+    let (p, q, r) = (p?, q?, r?)
+    assert p.same(q)
+    assert !p.same(r)
+}

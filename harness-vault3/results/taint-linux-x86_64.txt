@@ -1,0 +1,1030 @@
+blood from_m 0: ran; 55 places, 15557 times
+    branch at +0x313 in vault3_vault3.p384_scalar < vault3_vault3.Keys.from_m < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x313 in vault3_vault3.p384_scalar < vault3_vault3.Keys.from_m < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x231 in vault3_vault3.Keys.from_m < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+    branch at +0x2ed in vault3_vault3.Keys.from_m < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+    branch at +0x463 in vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys < secrets::call
+    branch at +0xad in vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+    branch at +0xd5 in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1ba in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x382 in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x8da in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x8fb in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x8f2 in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0xb6a in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0xb8b in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0xb82 in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0xdea in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0xe0b in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0xe02 in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x2f8 in vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+    branch at +0x83e in vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x2f in vault3_vault3.shares.p384.encode < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+    branch at +0x2f in vault3_vault3.shares.p384.encode < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+blood random 0: ran; 55 places, 15557 times
+    branch at +0x313 in vault3_vault3.p384_scalar < vault3_vault3.Keys.from_m < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x313 in vault3_vault3.p384_scalar < vault3_vault3.Keys.from_m < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x231 in vault3_vault3.Keys.from_m < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+    branch at +0x2ed in vault3_vault3.Keys.from_m < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+    branch at +0x463 in vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys < secrets::call
+    branch at +0xad in vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+    branch at +0xd5 in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1ba in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x382 in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x8da in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x8fb in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x8f2 in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0xb6a in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0xb8b in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0xb82 in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0xdea in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0xe0b in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0xe02 in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x2f8 in vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+    branch at +0x83e in vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x2f in vault3_vault3.shares.p384.encode < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+    branch at +0x2f in vault3_vault3.shares.p384.encode < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+blood decoy 0: ran; 59 places, 15504 times
+    branch at +0x313 in vault3_vault3.p384_scalar < vault3_vault3.Keys.from_m < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x313 in vault3_vault3.p384_scalar < vault3_vault3.Keys.from_m < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x231 in vault3_vault3.Keys.from_m < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+    branch at +0x2ed in vault3_vault3.Keys.from_m < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+    branch at +0x463 in vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys < secrets::call
+    branch at +0x313 in vault3_vault3.p384_scalar < vault3_vault3.Keys.from_m < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x313 in vault3_vault3.p384_scalar < vault3_vault3.Keys.from_m < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x231 in vault3_vault3.Keys.from_m < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+    branch at +0x2ed in vault3_vault3.Keys.from_m < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+    branch at +0xad in vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+    branch at +0xd5 in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1ba in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x382 in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x8da in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x8fb in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x8f2 in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0xb6a in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0xb8b in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0xb82 in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0xdea in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0xe0b in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0xe02 in vault3_vault3.seal3.public_one < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x2f8 in vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+    branch at +0x83e in vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta < vault3_vault3.Keys.public < vault3_vault3.seam.vk3_keys < vk3_keys
+    branch at +0x2f in vault3_vault3.shares.p384.encode < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+    branch at +0x2f in vault3_vault3.shares.p384.encode < vault3_vault3.seam.vk3_keys < vk3_keys < vk3_vault3::blood::keys
+blood wrap 0: ran; 8 places, 8 times
+    branch at +0x120 in vault3_vault3.seam.vk3_wrap < vk3_wrap < secrets::call < secrets::main
+    branch at +0x325 in vault3_vault3.seam.vk3_wrap < vk3_wrap < secrets::call < secrets::main
+    branch at +0x4fa in vault3_vault3.seam.vk3_wrap < vk3_wrap < secrets::call < secrets::main
+    branch at +0x642 in vault3_vault3.seam.vk3_wrap < vk3_wrap < secrets::call < secrets::main
+    branch at +0x954 in vault3_vault3.seam.vk3_wrap < vk3_wrap < secrets::call < secrets::main
+    branch at +0x2f in vault3_vault3.shares.p384.encode < vault3_vault3.wrap_key < vault3_vault3.seam.vk3_wrap < vk3_wrap
+    branch at +0x2f in vault3_vault3.shares.p384.encode < vault3_vault3.wrap_key < vault3_vault3.seam.vk3_wrap < vk3_wrap
+    branch at +0x2f in vault3_vault3.shares.p384.encode < vault3_vault3.seam.vk3_wrap < vk3_wrap < secrets::call
+blood unwrap 0: ran; 4 places, 4 times
+    branch at +0x98 in vault3_vault3.shares.p384.decode < vault3_vault3.seam.vk3_unwrap < vk3_unwrap < vk3_vault3::blood::unwrap
+    branch at +0x15e in vault3_vault3.shares.p384.decode < vault3_vault3.seam.vk3_unwrap < vk3_unwrap < vk3_vault3::blood::unwrap
+    branch at +0x160 in vault3_vault3.seam.vk3_unwrap < vk3_unwrap < vk3_vault3::blood::unwrap < secrets::call
+    branch at +0x126 in std.crypto.chacha20_poly1305_open_into < vault3_vault3.seam.vk3_unwrap < vk3_unwrap < vk3_vault3::blood::unwrap
+rust from_m 0: ran; 195 places, 14532 times
+    branch at +0xc5 in <vk3_vault3::core_mods::vault3::Keys>::from_m < vk3_vault3::rust::keys < secrets::call < secrets::main
+    branch at +0x29b in vulti_core::seal3::scalar < <vk3_vault3::core_mods::vault3::Keys>::from_m < vk3_vault3::rust::keys < secrets::call
+    branch at +0xa24 in <vk3_vault3::core_mods::vault3::Keys>::from_m < vk3_vault3::rust::keys < secrets::call < secrets::main
+    branch at +0x14d1 in vk3_vault3::rust::keys < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
+    branch at +0x29b in vulti_core::seal3::scalar < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x2691 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x26a4 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x26da in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    branch at +0x2637 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x26aa in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x27d3 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x27e8 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x2822 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    branch at +0x2777 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x27ee in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x28bc in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x28d1 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x290b in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    branch at +0x2867 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x28d7 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    branch at +0x293f in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    branch at +0x2948 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0xdf6 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xe14 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0xe28 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0xe2e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xd75 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xd7e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xd93 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0xe05 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0xf6e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xf8c in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0xfa0 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0xfa6 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xee5 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xeee in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xf03 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0xf7d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x109e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x10bc in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x10d0 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x10d6 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1015 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x101e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1033 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x10ad in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x120d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1235 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x113e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1144 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1184 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x118d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x11a2 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1226 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x125f in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x215a in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1348 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x135d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x13c4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x13dd in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x13ec in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x12fe in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1304 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x133f in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x21d6 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1469 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x147e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x14e9 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1502 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1511 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x141e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1424 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1460 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x21ee in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1589 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x159e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1609 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1622 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1631 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x153e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1544 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1580 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x164c in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1681 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1696 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1701 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x171a in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1729 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x173d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1743 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1678 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3746 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3764 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3778 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x377e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x36c5 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x36ce in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x36e3 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3755 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x38c9 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x38e7 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x38fb in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3901 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3855 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x385e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3873 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x38d8 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x39c9 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x39e7 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x39fb in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3a01 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3955 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x395e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3973 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x39d8 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3b08 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3b30 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3a4e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3a54 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3a94 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3a9d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3ab2 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3b21 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3b62 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9618 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x97ce in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x97e3 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9835 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x984e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x985d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9871 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9877 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x97c5 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x96af in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9909 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x991e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9974 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x998d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x999c in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x98be in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x98c4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9900 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x96c7 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x99ce in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x99e3 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9a39 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9a52 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9a61 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9a75 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9a7b in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x99c5 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9ab3 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9b2d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9b42 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9b98 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9bb1 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9bc0 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9ade in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9ae4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9b24 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6d82 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6da0 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6db4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6dba in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6d16 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6d1f in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6d34 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6d91 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6f2e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6f4c in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6e6e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6e74 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6eb1 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6eba in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6ecf in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6f3d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x7013 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x7031 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x7045 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x704b in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6f96 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6f9f in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6fb4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x7022 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x712c in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x7154 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x7168 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x716e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x70b6 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x70bf in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x70d4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x7145 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x45c8 in vk3_vault3::rust::keys < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
+    branch at +0x48ae in vk3_vault3::rust::keys < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
+    address at +0x48bb in vk3_vault3::rust::keys < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
+rust random 0: ran; 195 places, 14532 times
+    branch at +0xc5 in <vk3_vault3::core_mods::vault3::Keys>::from_m < vk3_vault3::rust::keys < secrets::call < secrets::main
+    branch at +0x29b in vulti_core::seal3::scalar < <vk3_vault3::core_mods::vault3::Keys>::from_m < vk3_vault3::rust::keys < secrets::call
+    branch at +0xa24 in <vk3_vault3::core_mods::vault3::Keys>::from_m < vk3_vault3::rust::keys < secrets::call < secrets::main
+    branch at +0x14d1 in vk3_vault3::rust::keys < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
+    branch at +0x29b in vulti_core::seal3::scalar < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x2691 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x26a4 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x26da in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    branch at +0x2637 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x26aa in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x27d3 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x27e8 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x2822 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    branch at +0x2777 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x27ee in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x28bc in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x28d1 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x290b in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    branch at +0x2867 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x28d7 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    branch at +0x293f in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    branch at +0x2948 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0xdf6 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xe14 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0xe28 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0xe2e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xd75 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xd7e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xd93 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0xe05 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0xf6e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xf8c in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0xfa0 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0xfa6 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xee5 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xeee in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xf03 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0xf7d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x109e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x10bc in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x10d0 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x10d6 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1015 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x101e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1033 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x10ad in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x120d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1235 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x113e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1144 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1184 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x118d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x11a2 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1226 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x125f in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x215a in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1348 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x135d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x13c4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x13dd in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x13ec in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x12fe in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1304 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x133f in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x21d6 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1469 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x147e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x14e9 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1502 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1511 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x141e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1424 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1460 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x21ee in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1589 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x159e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1609 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1622 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1631 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x153e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1544 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1580 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x164c in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1681 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1696 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1701 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x171a in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1729 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x173d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1743 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1678 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3746 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3764 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3778 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x377e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x36c5 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x36ce in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x36e3 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3755 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x38c9 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x38e7 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x38fb in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3901 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3855 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x385e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3873 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x38d8 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x39c9 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x39e7 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x39fb in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3a01 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3955 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x395e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3973 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x39d8 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3b08 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3b30 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3a4e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3a54 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3a94 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3a9d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3ab2 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3b21 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3b62 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9618 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x97ce in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x97e3 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9835 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x984e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x985d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9871 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9877 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x97c5 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x96af in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9909 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x991e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9974 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x998d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x999c in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x98be in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x98c4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9900 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x96c7 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x99ce in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x99e3 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9a39 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9a52 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9a61 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9a75 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9a7b in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x99c5 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9ab3 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9b2d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9b42 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9b98 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9bb1 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9bc0 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9ade in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9ae4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9b24 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6d82 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6da0 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6db4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6dba in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6d16 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6d1f in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6d34 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6d91 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6f2e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6f4c in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6e6e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6e74 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6eb1 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6eba in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6ecf in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6f3d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x7013 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x7031 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x7045 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x704b in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6f96 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6f9f in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6fb4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x7022 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x712c in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x7154 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x7168 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x716e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x70b6 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x70bf in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x70d4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x7145 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x45c8 in vk3_vault3::rust::keys < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
+    branch at +0x48ae in vk3_vault3::rust::keys < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
+    address at +0x48bb in vk3_vault3::rust::keys < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
+rust decoy 0: ran; 198 places, 14531 times
+    branch at +0xc5 in <vk3_vault3::core_mods::vault3::Keys>::from_m < vk3_vault3::rust::keys < secrets::call < secrets::main
+    branch at +0x29b in vulti_core::seal3::scalar < <vk3_vault3::core_mods::vault3::Keys>::from_m < vk3_vault3::rust::keys < secrets::call
+    branch at +0xa24 in <vk3_vault3::core_mods::vault3::Keys>::from_m < vk3_vault3::rust::keys < secrets::call < secrets::main
+    branch at +0x14d1 in vk3_vault3::rust::keys < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
+    branch at +0xc5 in <vk3_vault3::core_mods::vault3::Keys>::from_m < vk3_vault3::rust::keys < secrets::call < secrets::main
+    branch at +0x29b in vulti_core::seal3::scalar < <vk3_vault3::core_mods::vault3::Keys>::from_m < vk3_vault3::rust::keys < secrets::call
+    branch at +0xa24 in <vk3_vault3::core_mods::vault3::Keys>::from_m < vk3_vault3::rust::keys < secrets::call < secrets::main
+    branch at +0x29b in vulti_core::seal3::scalar < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x2691 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x26a4 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x26da in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    branch at +0x2637 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x26aa in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x27d3 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x27e8 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x2822 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    branch at +0x2777 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x27ee in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x28bc in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x28d1 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x290b in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    branch at +0x2867 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0x28d7 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    branch at +0x293f in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    branch at +0x2948 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128> < vulti_core::seal3::off_the_stack::run::<vulti_core::seal3::HybridPublic, <vulti_core::seal3::HybridSecret>::public::{closure#0}> < vk3_vault3::rust::keys < secrets::call
+    address at +0xdf6 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xe14 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0xe28 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0xe2e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xd75 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xd7e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xd93 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0xe05 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0xf6e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xf8c in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0xfa0 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0xfa6 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xee5 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xeee in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0xf03 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0xf7d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x109e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x10bc in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x10d0 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x10d6 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1015 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x101e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1033 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x10ad in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x120d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1235 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x113e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1144 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1184 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x118d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x11a2 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1226 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x125f in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x215a in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1348 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x135d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x13c4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x13dd in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x13ec in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x12fe in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1304 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x133f in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x21d6 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1469 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x147e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x14e9 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1502 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1511 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x141e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1424 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1460 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x21ee in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1589 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x159e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1609 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1622 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1631 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x153e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1544 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1580 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x164c in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1681 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1696 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1701 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x171a in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1729 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x173d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x1743 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x1678 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3746 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3764 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3778 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x377e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x36c5 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x36ce in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x36e3 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3755 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x38c9 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x38e7 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x38fb in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3901 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3855 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x385e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3873 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x38d8 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x39c9 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x39e7 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x39fb in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3a01 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3955 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x395e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3973 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x39d8 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3b08 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3b30 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3a4e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3a54 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3a94 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3a9d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3ab2 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x3b21 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x3b62 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9618 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x97ce in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x97e3 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9835 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x984e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x985d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9871 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9877 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x97c5 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x96af in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9909 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x991e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9974 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x998d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x999c in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x98be in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x98c4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9900 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x96c7 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x99ce in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x99e3 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9a39 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9a52 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9a61 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9a75 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9a7b in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x99c5 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9ab3 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9b2d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9b42 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9b98 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9bb1 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9bc0 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9ade in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x9ae4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x9b24 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6d82 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6da0 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6db4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6dba in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6d16 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6d1f in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6d34 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6d91 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6f2e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6f4c in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6e6e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6e74 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6eb1 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6eba in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6ecf in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x6f3d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x7013 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x7031 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x7045 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x704b in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6f96 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6f9f in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x6fb4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x7022 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x712c in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x7154 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x7168 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x716e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x70b6 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x70bf in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x70d4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    address at +0x7145 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner < libcrux_ml_dsa::ml_dsa_65::generate_key_pair < vk3_vault3::rust::keys < secrets::call
+    branch at +0x45c8 in vk3_vault3::rust::keys < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
+    branch at +0x48ae in vk3_vault3::rust::keys < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
+    address at +0x48bb in vk3_vault3::rust::keys < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
+rust wrap 0: ran; 7 places, 7 times
+    branch at +0x1e1 in vk3_vault3::rust::wrap < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
+    branch at +0x4a5 in vk3_vault3::rust::wrap < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
+    branch at +0x576 in vk3_vault3::rust::wrap < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
+    branch at +0x364 in <elliptic_curve::public_key::PublicKey<p384::NistP384>>::from_affine < vk3_vault3::rust::wrap < secrets::call < secrets::main
+    branch at +0x1d1 in vk3_vault3::core_mods::vault3::wrap_cipher < vk3_vault3::rust::wrap < secrets::call < secrets::main
+    branch at +0x447 in vk3_vault3::core_mods::vault3::wrap_cipher < vk3_vault3::rust::wrap < secrets::call < secrets::main
+    branch at +0x11c8 in vk3_vault3::rust::wrap < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
+rust unwrap 0: ran; 5 places, 5 times
+    branch at +0x186 in <elliptic_curve::public_key::PublicKey<p384::NistP384>>::from_sec1_bytes < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
+    branch at +0x616 in secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(), < main
+    branch at +0x1d1 in vk3_vault3::core_mods::vault3::wrap_cipher < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
+    branch at +0xc56 in secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(), < main
+    branch at +0xd53 in secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(), < main
+
+Distinct places:
+  blood: branch at +0x120 in vault3_vault3.seam.vk3_wrap  [wrap]
+  blood: branch at +0x126 in std.crypto.chacha20_poly1305_open_into  [unwrap]
+  blood: branch at +0x15e in vault3_vault3.shares.p384.decode  [unwrap]
+  blood: branch at +0x160 in vault3_vault3.seam.vk3_unwrap  [unwrap]
+  blood: branch at +0x1ba in vault3_vault3.seal3.public_one  [decoy, from_m, random]
+  blood: branch at +0x1e0 in vault3_vault3.pqid.mldsa.sample_eta  [decoy, from_m, random]
+  blood: branch at +0x1f3 in vault3_vault3.pqid.mldsa.sample_eta  [decoy, from_m, random]
+  blood: branch at +0x1fc in vault3_vault3.pqid.mldsa.sample_eta  [decoy, from_m, random]
+  blood: branch at +0x231 in vault3_vault3.Keys.from_m  [decoy, from_m, random]
+  blood: branch at +0x2ed in vault3_vault3.Keys.from_m  [decoy, from_m, random]
+  blood: branch at +0x2f in vault3_vault3.shares.p384.encode  [decoy, from_m, random, wrap]
+  blood: branch at +0x2f8 in vault3_vault3.Keys.public  [decoy, from_m, random]
+  blood: branch at +0x313 in vault3_vault3.p384_scalar  [decoy, from_m, random]
+  blood: branch at +0x325 in vault3_vault3.seam.vk3_wrap  [wrap]
+  blood: branch at +0x382 in vault3_vault3.seal3.public_one  [decoy, from_m, random]
+  blood: branch at +0x463 in vault3_vault3.seam.vk3_keys  [decoy, from_m, random]
+  blood: branch at +0x4fa in vault3_vault3.seam.vk3_wrap  [wrap]
+  blood: branch at +0x642 in vault3_vault3.seam.vk3_wrap  [wrap]
+  blood: branch at +0x83e in vault3_vault3.Keys.public  [decoy, from_m, random]
+  blood: branch at +0x8da in vault3_vault3.seal3.public_one  [decoy, from_m, random]
+  blood: branch at +0x8f2 in vault3_vault3.seal3.public_one  [decoy, from_m, random]
+  blood: branch at +0x8fb in vault3_vault3.seal3.public_one  [decoy, from_m, random]
+  blood: branch at +0x954 in vault3_vault3.seam.vk3_wrap  [wrap]
+  blood: branch at +0x98 in vault3_vault3.shares.p384.decode  [unwrap]
+  blood: branch at +0xad in vault3_vault3.Keys.public  [decoy, from_m, random]
+  blood: branch at +0xb6a in vault3_vault3.seal3.public_one  [decoy, from_m, random]
+  blood: branch at +0xb82 in vault3_vault3.seal3.public_one  [decoy, from_m, random]
+  blood: branch at +0xb8b in vault3_vault3.seal3.public_one  [decoy, from_m, random]
+  blood: branch at +0xd5 in vault3_vault3.seal3.public_one  [decoy, from_m, random]
+  blood: branch at +0xdea in vault3_vault3.seal3.public_one  [decoy, from_m, random]
+  blood: branch at +0xe02 in vault3_vault3.seal3.public_one  [decoy, from_m, random]
+  blood: branch at +0xe0b in vault3_vault3.seal3.public_one  [decoy, from_m, random]
+  rust: address at +0x109e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x10ad in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x10d0 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x10d6 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x113e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x1144 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x120d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x1226 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x12fe in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x1304 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x13c4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x13dd in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x141e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x1424 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x14e9 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x1502 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x153e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x1544 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x1609 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x1622 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x1701 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x171a in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x173d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x1743 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x2691 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128>  [decoy, from_m, random]
+  rust: address at +0x26a4 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128>  [decoy, from_m, random]
+  rust: address at +0x26aa in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128>  [decoy, from_m, random]
+  rust: address at +0x26da in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128>  [decoy, from_m, random]
+  rust: address at +0x27d3 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128>  [decoy, from_m, random]
+  rust: address at +0x27e8 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128>  [decoy, from_m, random]
+  rust: address at +0x27ee in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128>  [decoy, from_m, random]
+  rust: address at +0x2822 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128>  [decoy, from_m, random]
+  rust: address at +0x28bc in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128>  [decoy, from_m, random]
+  rust: address at +0x28d1 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128>  [decoy, from_m, random]
+  rust: address at +0x28d7 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128>  [decoy, from_m, random]
+  rust: address at +0x290b in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128>  [decoy, from_m, random]
+  rust: address at +0x3746 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x3755 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x3778 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x377e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x38c9 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x38d8 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x38fb in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x3901 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x39c9 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x39d8 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x39fb in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x3a01 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x3a4e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x3a54 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x3b08 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x3b21 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x48bb in vk3_vault3::rust::keys  [decoy, from_m, random]
+  rust: address at +0x6d82 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x6d91 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x6db4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x6dba in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x6e6e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x6e74 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x6f2e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x6f3d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x7013 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x7022 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x7045 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x704b in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x712c in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x7145 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x7168 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x716e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x9835 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x984e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x9871 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x9877 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x98be in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x98c4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x9974 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x998d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x9a39 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x9a52 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x9a75 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x9a7b in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x9ade in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x9ae4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x9b98 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0x9bb1 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0xdf6 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0xe05 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0xe28 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0xe2e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0xf6e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0xf7d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0xfa0 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: address at +0xfa6 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x1015 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x101e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x1033 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x10bc in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x1184 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x118d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x11a2 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x11c8 in vk3_vault3::rust::wrap  [wrap]
+  rust: branch at +0x1235 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x125f in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x133f in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x1348 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x135d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x13ec in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x1460 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x1469 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x147e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x14d1 in vk3_vault3::rust::keys  [decoy, from_m, random]
+  rust: branch at +0x1511 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x1580 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x1589 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x159e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x1631 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x164c in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x1678 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x1681 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x1696 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x1729 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x186 in <elliptic_curve::public_key::PublicKey<p384::NistP384>>::from_sec1_bytes  [unwrap]
+  rust: branch at +0x1d1 in vk3_vault3::core_mods::vault3::wrap_cipher  [unwrap, wrap]
+  rust: branch at +0x1e1 in vk3_vault3::rust::wrap  [wrap]
+  rust: branch at +0x215a in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x21d6 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x21ee in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x2637 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128>  [decoy, from_m, random]
+  rust: branch at +0x2777 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128>  [decoy, from_m, random]
+  rust: branch at +0x2867 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128>  [decoy, from_m, random]
+  rust: branch at +0x293f in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128>  [decoy, from_m, random]
+  rust: branch at +0x2948 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128>  [decoy, from_m, random]
+  rust: branch at +0x29b in vulti_core::seal3::scalar  [decoy, from_m, random]
+  rust: branch at +0x364 in <elliptic_curve::public_key::PublicKey<p384::NistP384>>::from_affine  [wrap]
+  rust: branch at +0x36c5 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x36ce in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x36e3 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x3764 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x3855 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x385e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x3873 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x38e7 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x3955 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x395e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x3973 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x39e7 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x3a94 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x3a9d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x3ab2 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x3b30 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x3b62 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x447 in vk3_vault3::core_mods::vault3::wrap_cipher  [wrap]
+  rust: branch at +0x45c8 in vk3_vault3::rust::keys  [decoy, from_m, random]
+  rust: branch at +0x48ae in vk3_vault3::rust::keys  [decoy, from_m, random]
+  rust: branch at +0x4a5 in vk3_vault3::rust::wrap  [wrap]
+  rust: branch at +0x576 in vk3_vault3::rust::wrap  [wrap]
+  rust: branch at +0x616 in secrets::call  [unwrap]
+  rust: branch at +0x6d16 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x6d1f in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x6d34 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x6da0 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x6eb1 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x6eba in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x6ecf in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x6f4c in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x6f96 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x6f9f in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x6fb4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x7031 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x70b6 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x70bf in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x70d4 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x7154 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x9618 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x96af in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x96c7 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x97c5 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x97ce in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x97e3 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x985d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x9900 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x9909 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x991e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x999c in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x99c5 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x99ce in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x99e3 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x9a61 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x9ab3 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x9b24 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x9b2d in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x9b42 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0x9bc0 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0xa24 in <vk3_vault3::core_mods::vault3::Keys>::from_m  [decoy, from_m, random]
+  rust: branch at +0xc5 in <vk3_vault3::core_mods::vault3::Keys>::from_m  [decoy, from_m, random]
+  rust: branch at +0xc56 in secrets::call  [unwrap]
+  rust: branch at +0xd53 in secrets::call  [unwrap]
+  rust: branch at +0xd75 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0xd7e in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0xd93 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0xe14 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0xee5 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0xeee in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0xf03 in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]
+  rust: branch at +0xf8c in libcrux_ml_dsa::ml_dsa_generic::instantiations::avx2::ml_dsa_65::generate_key_pair::_inner  [decoy, from_m, random]

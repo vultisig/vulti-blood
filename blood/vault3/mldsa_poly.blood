@@ -1,0 +1,265 @@
+// A COPY of blood/mldsa/poly.blood (harness-vault3/sync-copies.sh): edit there.
+// Polynomials: storage, the samplers of FIPS 204 section 7.3, and the bit
+// packings of section 7.1/7.2.
+namespace vault3.pqid.mldsa
+
+/// One polynomial. Not `Copy`, so a secret one is never duplicated by a
+/// plain assignment; `wipe` clears it.
+pub struct Poly { c: [i32; 256] }
+
+/// Up to eight polynomials; the first K or L are used.
+pub struct PolyVec { p: [Poly; 8] }
+
+/// The matrix A, row i column j at `m[8 * i + j]`. Public data.
+pub struct Matrix { m: [Poly; 64] }
+
+fn Poly.zero() -> Poly { Poly { c: [0; 256] } }
+fn Poly.wipe(mut p: Poly) { std.mem.volatile_zero_slice(mut p.c) }
+fn Poly.copy_from(mut p: Poly, a: Poly) {
+    for i in 0..256u64 { p.c[i] = a.c[i] }
+}
+
+fn PolyVec.zero() -> PolyVec {
+    PolyVec { p: [
+        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
+        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
+    ] }
+}
+fn PolyVec.wipe(mut v: PolyVec) {
+    for i in 0..8u64 { v.p[i].wipe() }
+}
+
+fn Matrix.zero() -> Matrix {
+    Matrix { m: [
+        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
+        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
+        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
+        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
+        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
+        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
+        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
+        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
+    ] }
+}
+
+// ---- sampling -------------------------------------------------------------
+
+/// Algorithm 30, RejNTTPoly: a uniform polynomial (already in the NTT
+/// domain) from SHAKE128(rho || col || row). VARIABLE TIME on the stream,
+/// which is public: rho is part of the public key.
+fn sample_uniform(mut r: Poly, rho: [u8], col: u8, row: u8) {
+    let h = std.crypto.Shake128.new()
+    h.update(rho)
+    let ix: [u8; 2] = [col, row]
+    h.update(ix)
+    let buf: [u8; 168] = [0; 168]
+    let n: u64 = 0
+    while n < 256 {
+        h.squeeze(mut buf)
+        let p: u64 = 0
+        while p < 168 && n < 256 {
+            let v: u32 = buf[p].to_u32() | (buf[p + 1].to_u32() << 8) | ((buf[p + 2].to_u32() & 127) << 16)
+            if v < 8380417 {
+                r.c[n] = v.to_i32()
+                n = n + 1
+            }
+            p = p + 3
+        }
+    }
+    h.wipe()
+}
+
+/// Algorithm 32, ExpandA: A[i][j] from rho || j || i.
+fn expand_a(mut a: Matrix, rho: [u8]) {
+    for i in 0..K {
+        for j in 0..L {
+            sample_uniform(mut a.m[8 * i + j], rho, j.to_u8(), i.to_u8())
+        }
+    }
+}
+
+/// Algorithm 31, RejBoundedPoly: coefficients in [-eta, eta] from
+/// SHAKE256(seed || nonce), by rejection of half-bytes.
+///
+/// SECRET input, and the one place where control flow follows secret-derived
+/// bytes: whether a half-byte is kept or thrown away is a branch, as in every
+/// implementation of the standard (libcrux and the reference included). What
+/// that shows is which stream positions were rejected; the values that are
+/// kept (the key) are computed without a branch, a table or a division
+/// (the `mod 5` of eta = 2 is a multiplication and a shift).
+@overflow(wrap)
+fn sample_eta(mut r: Poly, seed: [u8], nonce: u64) {
+    let h = std.crypto.Shake256.new()
+    h.update(seed)
+    let nb: [u8; 2] = [(nonce & 255).to_u8(), (nonce >> 8).to_u8()]
+    h.update(nb)
+    let buf: [u8; 136] = [0; 136]
+    let n: u64 = 0
+    while n < 256 {
+        h.squeeze(mut buf)
+        let p: u64 = 0
+        while p < 136 && n < 256 {
+            let z0: i32 = (buf[p] & 15).to_i32()
+            let z1: i32 = (buf[p] >> 4).to_i32()
+            if ETA == 2 {
+                if z0 < 15 {
+                    r.c[n] = 2 - (z0 - ((205 * z0) >> 10) * 5)
+                    n = n + 1
+                }
+                if z1 < 15 && n < 256 {
+                    r.c[n] = 2 - (z1 - ((205 * z1) >> 10) * 5)
+                    n = n + 1
+                }
+            } else {
+                if z0 < 9 {
+                    r.c[n] = 4 - z0
+                    n = n + 1
+                }
+                if z1 < 9 && n < 256 {
+                    r.c[n] = 4 - z1
+                    n = n + 1
+                }
+            }
+            p = p + 1
+        }
+    }
+    std.mem.volatile_zero(mut buf)
+    h.wipe()
+}
+
+/// One polynomial of Algorithm 34, ExpandMask: coefficients in
+/// (-gamma1, gamma1] from SHAKE256(seed || nonce). SECRET; straight-line.
+fn sample_mask(mut r: Poly, seed: [u8], nonce: u64) {
+    let buf: [u8; 640] = [0; 640]
+    let h = std.crypto.Shake256.new()
+    h.update(seed)
+    let nb: [u8; 2] = [(nonce & 255).to_u8(), (nonce >> 8).to_u8()]
+    h.update(nb)
+    h.finish_into_wipe(mut buf[0..Z_POLY_LEN])
+    unpack(mut r, buf[0..Z_POLY_LEN], Z_BITS, GAMMA1, -1)
+    std.mem.volatile_zero(mut buf)
+}
+
+/// Algorithm 29, SampleInBall: the challenge, TAU coefficients of +-1.
+/// VARIABLE TIME on the commitment hash c~. In verification c~ is public.
+/// In signing, the c~ of a rejected attempt is not published, and FIPS 204
+/// (as the Dilithium specification, section 5.5, and libcrux, which
+/// declassifies it at this point) treats it as public all the same: it is a
+/// hash of mu and w1, and shows nothing of the key when the hash is modelled
+/// as a random oracle.
+fn sample_in_ball(mut c: Poly, seed: [u8]) {
+    let h = std.crypto.Shake256.new()
+    h.update(seed)
+    let buf: [u8; 136] = [0; 136]
+    h.squeeze(mut buf)
+    let signs: u64 = std.bytes.load_u64_le(buf, 0)
+    let pos: u64 = 8
+    for i in 0..256u64 { c.c[i] = 0 }
+    for i in (256 - TAU)..256u64 {
+        let j: u64 = 256
+        while j > i {
+            if pos >= 136 {
+                h.squeeze(mut buf)
+                pos = 0
+            }
+            j = buf[pos].to_u64()
+            pos = pos + 1
+        }
+        c.c[i] = c.c[j]
+        c.c[j] = 1 - 2 * (signs & 1).to_i32()
+        signs = signs >> 1
+    }
+    h.wipe()
+}
+
+// ---- bit packing ----------------------------------------------------------
+
+/// 256 coefficients at `d` bits each into `dst` (32 * d bytes): the value
+/// packed is `base + sign * c`, so (0, 1) packs c itself (t1, w1) and
+/// (b, -1) packs b - c (s1, s2 with b = eta; t0 with b = 2^12; z with
+/// b = gamma1). The inner loop runs on the public bit count only.
+@inline(never)
+@overflow(wrap)
+fn pack(mut dst: [u8], a: Poly, d: u64, base: i32, sign: i32) {
+    let acc: u64 = 0
+    let bits: u64 = 0
+    let o: u64 = 0
+    let mask: u64 = (1u64 << d) - 1
+    for i in 0..256u64 {
+        let v: u64 = (base + sign * a.c[i]).to_u64() & mask
+        acc = acc | (v << bits)
+        bits = bits + d
+        while bits >= 8 {
+            dst[o] = (acc & 255).to_u8()
+            o = o + 1
+            acc = acc >> 8
+            bits = bits - 8
+        }
+    }
+    // Nothing is left over (256 * d is a multiple of 8); clear the register.
+    acc = 0
+}
+
+/// The inverse: c = sign * (v - base) for each d-bit value v. Nothing is
+/// range-checked here (as FIPS 204's BitUnpack, and as libcrux).
+@inline(never)
+@overflow(wrap)
+fn unpack(mut r: Poly, src: [u8], d: u64, base: i32, sign: i32) {
+    let acc: u64 = 0
+    let bits: u64 = 0
+    let p: u64 = 0
+    let mask: u64 = (1u64 << d) - 1
+    for i in 0..256u64 {
+        while bits < d {
+            acc = acc | (src[p].to_u64() << bits)
+            p = p + 1
+            bits = bits + 8
+        }
+        let v: i32 = (acc & mask).to_i32()
+        acc = acc >> d
+        bits = bits - d
+        r.c[i] = sign * (v - base)
+    }
+    acc = 0
+}
+
+/// Algorithm 20, HintBitPack, into `dst` (OMEGA + K bytes). The hint is part
+/// of the signature being released: public, VARIABLE TIME. The caller has
+/// checked that at most OMEGA bits are set.
+fn pack_hint(mut dst: [u8], h: PolyVec) {
+    for i in 0..(OMEGA + K) { dst[i] = 0 }
+    let n: u64 = 0
+    for i in 0..K {
+        for j in 0..256u64 {
+            if h.p[i].c[j] != 0 {
+                dst[n] = j.to_u8()
+                n = n + 1
+            }
+        }
+        dst[OMEGA + i] = n.to_u8()
+    }
+}
+
+/// Algorithm 21, HintBitUnpack: false for any encoding but the canonical one
+/// (counts not increasing or above OMEGA, indices of one polynomial not
+/// strictly increasing, non-zero padding). Public input, VARIABLE TIME.
+fn unpack_hint(mut h: PolyVec, src: [u8]) -> bool {
+    for i in 0..K {
+        for j in 0..256u64 { h.p[i].c[j] = 0 }
+    }
+    let idx: u64 = 0
+    for i in 0..K {
+        let lim: u64 = src[OMEGA + i].to_u64()
+        if lim < idx || lim > OMEGA { return false }
+        let first: u64 = idx
+        while idx < lim {
+            if idx > first && src[idx - 1] >= src[idx] { return false }
+            h.p[i].c[src[idx].to_u64()] = 1
+            idx = idx + 1
+        }
+    }
+    for i in idx..OMEGA {
+        if src[i] != 0 { return false }
+    }
+    true
+}

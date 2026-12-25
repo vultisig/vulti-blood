@@ -1,0 +1,55 @@
+control, left: 1 whole copies
+control, wiped: 0 whole copies
+
+| operation | secret | Blood: whole copies / words | Rust: whole copies / words |
+|---|---|---|---|
+| from_m | k, bytes | 0 / 0 | 0 / 2 |
+| from_m | k, limbs | 0 / 4 | 0 / 0 |
+| from_m | retire key, P-384, limbs | 1 / 10 | 0 / 2 |
+| from_m | retire key, P-384, Montgomery | 0 / 0 | 1 / 6 |
+| from_m | ML-DSA private key, 32 bytes of K | 0 / 0 | 2 / 8 |
+| from_m | ML-DSA private key, 32 bytes of s1 | 0 / 0 | 2 / 8 |
+| from_m | ML-DSA private key, 32 bytes of s2 | 0 / 0 | 2 / 8 |
+| from_m | ML-DSA private key, 32 bytes of t0 | 0 / 0 | 2 / 8 |
+| from_m | 19 secrets looked for; found, Blood and Rust | 2 | 7 |
+| random | k, bytes | 0 / 0 | 0 / 2 |
+| random | k, limbs | 0 / 4 | 0 / 0 |
+| random | retire key, P-384, limbs | 1 / 10 | 0 / 2 |
+| random | retire key, P-384, Montgomery | 0 / 0 | 1 / 6 |
+| random | ML-DSA private key, 32 bytes of K | 0 / 0 | 2 / 8 |
+| random | ML-DSA private key, 32 bytes of s1 | 0 / 0 | 2 / 8 |
+| random | ML-DSA private key, 32 bytes of s2 | 0 / 0 | 2 / 8 |
+| random | ML-DSA private key, 32 bytes of t0 | 0 / 0 | 2 / 8 |
+| random | 19 secrets looked for; found, Blood and Rust | 2 | 7 |
+| decoy | k, bytes | 0 / 0 | 0 / 2 |
+| decoy | k, limbs | 0 / 3 | 0 / 1 |
+| decoy | retire key, P-384, limbs | 1 / 10 | 0 / 2 |
+| decoy | retire key, P-384, Montgomery | 0 / 0 | 1 / 6 |
+| decoy | retire key, ML-DSA seed | 0 / 0 | 1 / 4 |
+| decoy | author | 0 / 0 | 1 / 4 |
+| decoy | codes | 0 / 0 | 1 / 4 |
+| decoy | ML-KEM seed z | 0 / 0 | 1 / 4 |
+| decoy | ML-KEM seed d | 0 / 0 | 1 / 4 |
+| decoy | entry key's scalar, bytes | 0 / 0 | 1 / 6 |
+| decoy | ML-DSA private key, 32 bytes of K | 0 / 0 | 2 / 8 |
+| decoy | ML-DSA private key, 32 bytes of s1 | 0 / 0 | 2 / 8 |
+| decoy | ML-DSA private key, 32 bytes of s2 | 0 / 0 | 2 / 8 |
+| decoy | ML-DSA private key, 32 bytes of t0 | 0 / 0 | 2 / 8 |
+| decoy | the decoy's m | 0 / 0 | 1 / 4 |
+| decoy | 20 secrets looked for; found, Blood and Rust | 2 | 15 |
+| wrap | k, limbs | 0 / 3 | 1 / 4 |
+| wrap | r, limbs | 1 / 10 | 0 / 0 |
+| wrap | r, Montgomery | 0 / 4 | 1 / 7 |
+| wrap | x·R's x, Montgomery | 1 / 10 | 1 / 11 |
+| wrap | x·R's y, Montgomery | 2 / 12 | 2 / 18 |
+| wrap | the wrapping key | 0 / 0 | 0 / 4 |
+| wrap | 14 secrets looked for; found, Blood and Rust | 5 | 5 |
+| unwrap | m | 0 / 0 | 0 / 1 |
+| unwrap | k, limbs | 0 / 0 | 1 / 7 |
+| unwrap | x·R's x, Montgomery | 1 / 6 | 1 / 12 |
+| unwrap | x·R's y, Montgomery | 1 / 6 | 2 / 12 |
+| unwrap | the wrapping key | 0 / 0 | 0 / 8 |
+| unwrap | 11 secrets looked for; found, Blood and Rust | 2 | 5 |
+
+Stack touched: blood from_m: 208 KiB, rust from_m: 117 KiB, blood random: 208 KiB, rust random: 117 KiB, blood decoy: 208 KiB, rust decoy: 117 KiB, blood wrap: 18 KiB, rust wrap: 18 KiB, blood unwrap: 12 KiB, rust unwrap: 14 KiB
+Found more than 96 KiB down: blood from_m: retire key, P-384, limbs, 1 / 10; blood random: retire key, P-384, limbs, 1 / 10; blood decoy: retire key, P-384, limbs, 1 / 10
