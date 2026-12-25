@@ -1,0 +1,81 @@
+Two seeds at the full counts (reports/crypto/emergency.md); VB_REQUIRE_BLOOD=1 was set.
+
+test opens ... opens: cases=60000 compared=240000 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=23.5
+    open: -113=19761 open: -114=8817 open: ok=31422 share_for: -115=65114 share_for: a share, root=false=9265 share_for: a share, root=true=4450 share_for: ok=12593
+ok
+test pairs ... pairs: cases=30000 compared=60000 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=60.1
+    a point is none=2523 restore_pair: -116=2417 restore_pair: -117=9259 restore_pair: -118=2523 restore_pair: ok=15801
+ok
+test small ... small: cases=100000 compared=1618052 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=39.7
+    decoy_sealed: -119=3962 decoy_sealed: ok=96038 export_members: ok=100000 from_bytes: -101=95013 from_bytes: ok=4987 is_key_id: no=99196 is_key_id: ok=804 open: ok=72684 random: -119=444 random: ok=99556 same: no=50053 same: ok=49947 seal: -111=19951 seal: -113=7101 seal: -119=264 seal: ok=72684
+ok
+test every_character ... every character: cases=1114112 compared=4588064 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=0.9
+    after: no=1112039 after: ok=25 before: no=1112039 before: ok=25 seven: -112=69904
+ok
+test not_sealed ... not sealed: cases=60000 compared=720000 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=22.6
+    code, bad share: -111=43556 code, bad share: -113=16444 code, short: -111=53578 code, short: -112=5832 code, short: -113=590 decoy code, short: -112=60000 decoy key, short: -112=60000 key, bad share: -111=29944 key, bad share: -113=30056 key, short: -111=36816 key, short: -112=21163 key, short: -113=2021
+ok
+test opened ... opened: cases=40000 compared=160000 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=18.9
+    open: -113=9746 open: -114=10252 open: ok=20002 spare_from: -113=9746 spare_from: -114=10252 spare_from: -116=13536 spare_from: ok=6466
+ok
+test parsed ... parsed: cases=300000 compared=600000 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=0.4
+    is_emergency_key: no=208610 is_emergency_key: ok=91390
+ok
+test sealed ... sealed: cases=400 compared=1013 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=32.9
+    decoy_emergency_code: -112=2 decoy_emergency_code: ok=98 decoy_emergency_key: -112=1 decoy_emergency_key: ok=93 open: ok=71 seal_emergency_code: -112=6 seal_emergency_code: ok=81 seal_emergency_key: -112=1 seal_emergency_key: ok=118
+ok
+test emergency_keys ... all five pins of hash_pins.rs `emergency_keys` are Blood's
+ok
+test opens ... opens: cases=60000 compared=240000 mismatches=0 seed=0x2026122500000002 first=0 seconds=21.7
+    open: -113=19572 open: -114=8712 open: ok=31716 share_for: -115=67094 share_for: a share, root=false=9195 share_for: a share, root=true=3657 share_for: ok=11770
+ok
+test pairs ... pairs: cases=30000 compared=60000 mismatches=0 seed=0x2026122500000002 first=0 seconds=57.9
+    a point is none=2463 restore_pair: -116=2493 restore_pair: -117=9309 restore_pair: -118=2463 restore_pair: ok=15735
+ok
+test small ... small: cases=100000 compared=1618073 mismatches=0 seed=0x2026122500000002 first=0 seconds=42.1
+    decoy_sealed: -119=4093 decoy_sealed: ok=95907 export_members: ok=100000 from_bytes: -101=95016 from_bytes: ok=4984 is_key_id: no=99198 is_key_id: ok=802 open: ok=72691 random: -119=456 random: ok=99544 same: no=50050 same: ok=49950 seal: -111=19857 seal: -113=7204 seal: -119=248 seal: ok=72691
+ok
+test every_character ... every character: cases=1114112 compared=4587930 mismatches=0 seed=0x2026122500000002 first=0 seconds=1.0
+    after: no=1112039 after: ok=25 before: no=1112039 before: ok=25 seven: -112=69837
+ok
+test not_sealed ... not sealed: cases=60000 compared=720000 mismatches=0 seed=0x2026122500000002 first=0 seconds=24.7
+    code, bad share: -111=43562 code, bad share: -113=16438 code, short: -111=53731 code, short: -112=5743 code, short: -113=526 decoy code, short: -112=60000 decoy key, short: -112=60000 key, bad share: -111=29974 key, bad share: -113=30026 key, short: -111=36982 key, short: -112=21049 key, short: -113=1969
+ok
+test opened ... opened: cases=40000 compared=160000 mismatches=0 seed=0x2026122500000002 first=0 seconds=19.5
+    open: -113=9847 open: -114=10385 open: ok=19768 spare_from: -113=9847 spare_from: -114=10385 spare_from: -116=13455 spare_from: ok=6313
+ok
+test parsed ... parsed: cases=300000 compared=600000 mismatches=0 seed=0x2026122500000002 first=0 seconds=0.5
+    is_emergency_key: no=208375 is_emergency_key: ok=91625
+ok
+test sealed ... sealed: cases=400 compared=1025 mismatches=0 seed=0x2026122500000002 first=0 seconds=30.2
+    decoy_emergency_code: -112=2 decoy_emergency_code: ok=96 decoy_emergency_key: -112=5 decoy_emergency_key: ok=100 open: ok=75 seal_emergency_code: -112=1 seal_emergency_code: ok=100 seal_emergency_key: -112=1 seal_emergency_key: ok=95
+ok
+test emergency_keys ... all five pins of hash_pins.rs `emergency_keys` are Blood's
+ok
+
+broken.py (5 % of the counts, 1 % of every_character):
+nonce-before-salt: caught by sealed: 17 mismatches, 20 cases
+small-hex: caught by sealed: 20 mismatches, 20 cases
+decoy-checks-first: caught by not_sealed: 3000 mismatches, 3000 cases
+seven-will-do: caught by every_character: 1390 mismatches, 11142 cases
+bytes-not-characters: caught by every_character: 1378 mismatches, 11142 cases
+one-space-unknown: caught by every_character: 2 mismatches, 11142 cases
+code-of-five: caught by not_sealed: 328 mismatches, 3000 cases
+no-k-is-zero: caught by small: 684 mismatches, 5000 cases
+rounds-to-25: caught by parsed: 303 mismatches, 15000 cases
+old-version-refused: caught by parsed: 1160 mismatches, 15000 cases
+passphrase-not-trimmed: caught by opened: 932 mismatches, 2000 cases
+spare-not-given: caught by opened: 852 mismatches, 2000 cases
+zero-root-is-a-root: caught by opens: 73 mismatches, 3000 cases
+root-not-checked: caught by opens: 131 mismatches, 3000 cases
+epoch-not-checked: caught by opens: 234 mismatches, 3000 cases
+five-first: caught by opens: 42 mismatches, 3000 cases
+only-four-tried: caught by opens: 1219 mismatches, 3000 cases
+why-is-told: caught by opens: 1309 mismatches, 3000 cases
+one-order-only: caught by pairs: 464 mismatches, 1500 cases
+lagrange-sign: caught by pairs: 927 mismatches, 1500 cases
+device-share-not-made: caught by pairs: 835 mismatches, 1500 cases
+pair-of-two-epochs: caught by pairs: 114 mismatches, 1500 cases
+half-a-key-compared: caught by small: 1257 mismatches, 5000 cases
+decoy-of-another-format: caught by small: 4774 mismatches, 5000 cases
+members-as-given: caught by small: 3345 mismatches, 5000 cases

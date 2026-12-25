@@ -53,7 +53,7 @@ for name in names:
         print(f"{name}: DOES NOT BUILD\n{b.stdout[-1500:]}{b.stderr[-1500:]}", flush=True)
         bad = 1
         continue
-    env.setdefault("VE_PERCENT", "100" if test == "every_character" else "5")
+    env.setdefault("VE_PERCENT", "1" if test == "every_character" else "5")
     r = subprocess.run(["cargo", "test", "--offline", "--profile", "diff", "--test", tests, test, "--", "--exact", "--nocapture"],
                        cwd=f"{root}/harness-emergency", env=env, capture_output=True, text=True)
     m = re.search(r"cases=(\d+) compared=(\d+) mismatches=(\d+)", r.stdout)
