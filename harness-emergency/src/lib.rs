@@ -76,7 +76,21 @@ pub mod blood {
             op: i64, n: u64, a: *const u8, al: usize, b: *const u8, bl: usize, c: *const u8, cl: usize, d: *const u8, dl: usize,
             r: *const u8, rl: usize, u: *mut u8, ul: usize, o: *mut u8, ol: usize,
         ) -> i64;
+        fn vem_again(
+            op: i64, times: u64, n: u64, a: *const u8, al: usize, b: *const u8, bl: usize, c: *const u8, cl: usize, d: *const u8, dl: usize,
+        ) -> i64;
         fn blood_last_trap_code() -> i32;
+    }
+
+    /// The operation `times` times on inputs read once (seam.blood, `again`).
+    pub fn again(op: i64, times: u64, x: Args) -> i64 {
+        let r = unsafe {
+            vem_again(
+                op, times, x.n, x.a.as_ptr(), x.a.len(), x.b.as_ptr(), x.b.len(), x.c.as_ptr(), x.c.len(), x.d.as_ptr(), x.d.len(),
+            )
+        };
+        assert!(unsafe { blood_last_trap_code() } == 0 && r > 0, "{op}: {r}");
+        r
     }
 
     /// The answer, and how many random bytes were taken.
@@ -222,6 +236,78 @@ pub mod rust {
             MEMBERS_OF => yes(export_members(x.a)),
             IS_KEY_ID => Ok((is_key_id(x.n as u8), vec![])),
             _ => Err(BAD_ARG),
+        }
+    }
+}
+
+/// The Rust side of `blood::again`: the same numbers come out.
+pub mod rust_again {
+    use super::*;
+    use std::hint::black_box;
+    use vulti_core::emergency::*;
+    use vulti_core::sharing::KeyShare;
+
+    pub fn again(op: i64, times: u64, x: Args) -> i64 {
+        let share = |b: &[u8]| -> KeyShare { serde_json::from_slice(b).unwrap() };
+        let text = |b| std::str::from_utf8(b).unwrap();
+        let hidden = |b| HiddenKey::from_bytes(b).unwrap();
+        let rng = &mut vulti_core::rng::OsRng;
+        let mut run = |f: &mut dyn FnMut() -> u64| (0..times).map(|_| black_box(f())).sum::<u64>() as i64;
+        match op {
+            SEAL_KEY => {
+                let (k, p) = (share(x.a), text(x.b));
+                run(&mut || seal_emergency_key(&k, p, rng).unwrap().len() as u64)
+            }
+            DECOY_KEY => run(&mut || decoy_emergency_key(x.n as u32, text(x.b), rng).unwrap().len() as u64),
+            SEAL_CODE => {
+                let (k, p) = (share(x.a), text(x.b));
+                run(&mut || seal_emergency_code(&k, x.c, p, rng).unwrap().len() as u64)
+            }
+            DECOY_CODE => run(&mut || decoy_emergency_code(x.n as u32, text(x.b), rng).unwrap().len() as u64),
+            IS_KEY => {
+                let t = text(x.a);
+                run(&mut || is_emergency_key(black_box(t)) as u64)
+            }
+            OPEN => {
+                let (t, p) = (text(x.a), text(x.b));
+                run(&mut || (open_emergency_key(t, p).unwrap().epoch & 1) as u64 + 1)
+            }
+            RESTORE_PAIR => {
+                let h = hidden(x.a);
+                let (a, b) = (h.open(x.b).unwrap(), h.open(x.c).unwrap());
+                let group = p384::PublicKey::from_sec1_bytes(x.d).unwrap();
+                run(&mut || restore_pair(&a, &b, &group).unwrap().0.id as u64)
+            }
+            HIDDEN_RANDOM => run(&mut || black_box(HiddenKey::random(rng).to_bytes()).len() as u64 / 16),
+            HIDDEN_SEAL => {
+                let (h, k) = (hidden(x.a), share(x.b));
+                run(&mut || h.seal(&k, rng).unwrap().len() as u64)
+            }
+            DECOY_SEALED => run(&mut || black_box(HiddenKey::decoy_sealed(rng)).len() as u64),
+            HIDDEN_OPEN => {
+                let h = hidden(x.a);
+                run(&mut || (h.open(x.b).unwrap().epoch & 1) as u64 + 1)
+            }
+            HIDDEN_SHARE_FOR => {
+                let (h, own) = (hidden(x.a), share(x.b));
+                let o = h.open(x.c).unwrap();
+                run(&mut || o.share_for(&own).unwrap().id as u64)
+            }
+            SPARE_FROM => {
+                let h = hidden(x.a);
+                let code = open_emergency_key(text(x.b), text(x.d)).unwrap();
+                run(&mut || (h.spare_from(&code).unwrap().epoch & 1) as u64 + 1)
+            }
+            SAME => {
+                let (a, b) = (hidden(x.a), hidden(x.b));
+                #[inline(never)]
+                fn probe(a: &HiddenKey, b: &HiddenKey) -> bool {
+                    black_box(a == b)
+                }
+                run(&mut || probe(black_box(&a), black_box(&b)) as u64)
+            }
+            MEMBERS_OF => run(&mut || black_box(export_members(black_box(x.a))).len() as u64),
+            _ => panic!("{op}"),
         }
     }
 }

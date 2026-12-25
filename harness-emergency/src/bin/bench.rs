@@ -1,32 +1,29 @@
-//! Speed of the two sides on the same work, one thread, median of 15 runs.
-//! Key shares cross as JSON on both sides, so both columns read and write it.
+//! Speed of every public operation, one thread. Inputs are read once and the
+//! operation repeated inside each library, so key shares' JSON (blood/shares)
+//! is not in it. Blood and Rust runs alternate, 31 of each: the
+//! median time of each, and the median of the 31 ratios.
+//!   bench                         all
+//!   bench <text>                  those whose name has it
+//!   bench <blood|rust> <operation number> <times>     one, for a profiler
 
-use std::hint::black_box;
 use std::time::Instant;
 use vem_emergency::gen::*;
 use vem_emergency::*;
 
-fn time(per: u32, mut f: impl FnMut()) -> f64 {
-    let mut all: Vec<f64> = (0..16)
-        .map(|_| {
-            let t = Instant::now();
-            (0..per).for_each(|_| f());
-            t.elapsed().as_secs_f64() * 1e6 / per as f64
-        })
-        .skip(1)
-        .collect();
-    all.sort_by(f64::total_cmp);
-    all[7]
+struct Inputs {
+    k: Vec<u8>,
+    sealed: [Vec<u8>; 2],
+    quick: String,
+    full: String,
+    code: String,
+    own: Vec<u8>,
+    four: Vec<u8>,
+    group: Vec<u8>,
 }
 
-fn line(what: &str, per: u32, op: i64, x: Args) {
-    assert!(blood::call(op, x).0.is_ok() && rust::call(op, x).0.is_ok());
-    let b = time(per, || drop(black_box(blood::call(op, x))));
-    let r = time(per, || drop(black_box(rust::call(op, x))));
-    println!("{what:<44} blood {b:>10.1} us   rust {r:>10.1} us   blood/rust {:.2}", b / r);
-}
+const PASS: &str = "correct horse battery staple";
 
-fn main() {
+fn inputs() -> Inputs {
     let r = &mut Rng::for_case(1, 1);
     let f = loop {
         let f = Family::new(r);
@@ -34,18 +31,63 @@ fn main() {
             break f;
         }
     };
-    let (k, pass, random) = (r.bytes(16), b"correct horse battery staple", r.bytes(172));
+    let k = r.bytes(16);
     let bodies = [4, 5].map(|i| f.member(i).body(f.epoch));
     let sealed = [0, 1].map(|i| craft::sealed(&k, 4, 4 + i as u8, &bodies[i], &r.array()));
-    let text = |log2| format!("VULTIK1:{}", hex::encode_upper(craft::text(5, log2, &bodies[0], "correct horse battery staple", &[7; 28])));
-    let (quick, full) = (text(10), text(20));
-    let (own, four) = (f.member(1).text(), f.member(4).text());
-    let x = Args::default();
-    line("seal_emergency_key (2^20 rounds)", 1, SEAL_KEY, Args { a: &four, b: pass, random: &random, ..x });
-    line("open_emergency_key (2^20), share_for", 1, OPEN, Args { a: full.as_bytes(), b: pass, c: &own, ..x });
-    line("open_emergency_key (2^10), share_for", 20, OPEN, Args { a: quick.as_bytes(), b: pass, c: &own, ..x });
-    line("is_emergency_key", 2000, IS_KEY, Args { a: quick.as_bytes(), ..x });
-    line("HiddenKey seal", 200, HIDDEN_SEAL, Args { a: &k, b: &four, random: &random, ..x });
-    line("HiddenKey open, share_for", 20, HIDDEN_OPEN, Args { a: &k, b: &sealed[1], c: &own, ..x });
-    line("HiddenKey open twice, restore_pair", 10, RESTORE_PAIR, Args { a: &k, b: &sealed[1], c: &sealed[0], d: &f.group, ..x });
+    let text = |v, log2, b: &[u8]| format!("VULTIK1:{}", hex::encode_upper(craft::text(v, log2, b, PASS, &[7; 28])));
+    let (quick, full) = (text(5, 10, &bodies[0]), text(5, 20, &bodies[0]));
+    let code = text(6, 10, &[&bodies[0][..], &sealed[1]].concat());
+    Inputs { quick, full, code, own: f.member(1).text(), four: f.member(4).text(), group: f.group.clone(), k, sealed }
+}
+
+fn main() {
+    let i = inputs();
+    let (x, p) = (Args { n: 7, ..Args::default() }, PASS.as_bytes());
+    let all: [(&str, i64, u64, Args); 16] = [
+        ("`seal_emergency_key`", SEAL_KEY, 1, Args { a: &i.four, b: p, ..x }),
+        ("`decoy_emergency_key`", DECOY_KEY, 1, Args { b: p, ..x }),
+        ("`seal_emergency_code`", SEAL_CODE, 1, Args { a: &i.four, b: p, c: &i.sealed[1], ..x }),
+        ("`decoy_emergency_code`", DECOY_CODE, 1, Args { b: p, ..x }),
+        ("`open_emergency_key`, 2^20 rounds", OPEN, 1, Args { a: i.full.as_bytes(), b: p, ..x }),
+        ("`open_emergency_key`, 2^10 rounds", OPEN, 100, Args { a: i.quick.as_bytes(), b: p, ..x }),
+        ("`is_emergency_key`", IS_KEY, 20_000, Args { a: i.quick.as_bytes(), ..x }),
+        ("`OpenedKey::share_for`", HIDDEN_SHARE_FOR, 20, Args { a: &i.k, b: &i.own, c: &i.sealed[1], ..x }),
+        ("`restore_pair`", RESTORE_PAIR, 5, Args { a: &i.k, b: &i.sealed[1], c: &i.sealed[0], d: &i.group, ..x }),
+        ("`HiddenKey::random`, `to_bytes`", HIDDEN_RANDOM, 10_000, x),
+        ("`HiddenKey` equality", SAME, 2_000_000, Args { a: &i.k, b: &i.k, ..x }),
+        ("`HiddenKey::seal`", HIDDEN_SEAL, 5_000, Args { a: &i.k, b: &i.four, ..x }),
+        ("`HiddenKey::decoy_sealed`", DECOY_SEALED, 10_000, x),
+        ("`HiddenKey::open`", HIDDEN_OPEN, 5_000, Args { a: &i.k, b: &i.sealed[1], ..x }),
+        ("`HiddenKey::spare_from`", SPARE_FROM, 5_000, Args { a: &i.k, b: i.code.as_bytes(), d: p, ..x }),
+        ("`export_members`", MEMBERS_OF, 100_000, Args { a: &[3, 1, 2], ..x }),
+    ];
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let [side, op, times] = &args[..] {
+        let (op, times) = (op.parse().unwrap(), times.parse().unwrap());
+        let x = all.iter().find(|a| a.1 == op).unwrap().3;
+        let r = if side == "blood" { blood::again(op, times, x) } else { rust_again::again(op, times, x) };
+        return println!("{r}");
+    }
+    println!("| Operation | Rust µs | Blood µs | Blood / Rust |\n|---|---|---|---|");
+    for (what, op, times, x) in all {
+        if args.first().is_some_and(|a| !what.contains(a.as_str())) {
+            continue;
+        }
+        assert_eq!(blood::again(op, times.min(50), x), rust_again::again(op, times.min(50), x), "{what}");
+        let mut t = [vec![], vec![]];
+        for _ in 0..31 {
+            for (side, t) in t.iter_mut().enumerate() {
+                let s = Instant::now();
+                std::hint::black_box(if side == 0 { blood::again(op, times, x) } else { rust_again::again(op, times, x) });
+                t.push(s.elapsed().as_secs_f64() * 1e6 / times as f64);
+            }
+        }
+        let mid = |mut t: Vec<f64>| {
+            t.sort_by(f64::total_cmp);
+            t[15]
+        };
+        let ratio = mid(t[0].iter().zip(&t[1]).map(|(b, r)| b / r).collect());
+        let [b, r] = t.map(mid);
+        println!("| {what} | {r:.3} | {b:.3} | {ratio:.3} |");
+    }
 }

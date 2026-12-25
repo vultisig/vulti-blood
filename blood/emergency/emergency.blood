@@ -66,11 +66,21 @@ pub fn is_key_id(id: u8) -> bool { id == EMERGENCY_ID || id == SPARE_ID }
 /// The members an export deals to: the devices taking part and the
 /// emergency key, ascending, each once.
 pub fn export_members(participants: [u8]) -> Vec<u8> {
-    let has: [bool; 256] = [false; 256]
-    for d in participants { has[d.to_u64()] = true }
-    has[EMERGENCY_ID.to_u64()] = true
-    let out: Vec<u8> = []
-    for i in 0u64..256 { if has[i] { out.push(i.to_u8()) } }
+    // Room for each and the key's; an id is put in its place as it comes.
+    let out: Vec<u8> = Vec.with_capacity(std.num.min(participants.len(), 255) + 1)
+    out.push(EMERGENCY_ID)
+    for d in participants {
+        let at = out.len()
+        while at > 0 && out[at - 1] > d { at = at - 1 }
+        if at > 0 && out[at - 1] == d { continue }
+        out.push(d)
+        let i = out.len() - 1
+        while i > at {
+            out[i] = out[i - 1]
+            i = i - 1
+        }
+        out[at] = d
+    }
     out
 }
 
@@ -509,8 +519,13 @@ pub fn HiddenKey.random() -> HiddenKey needs { emergency.shares.Vc } fails { Err
     HiddenKey { k }
 }
 
-/// In constant time.
-pub fn HiddenKey.same(a: HiddenKey, b: HiddenKey) -> bool { std.crypto.ct_eq_fixed(a.k, b.k) }
+/// In constant time: every bit is looked at, then one comparison with zero.
+@inline
+pub fn HiddenKey.same(a: HiddenKey, b: HiddenKey) -> bool {
+    let low = std.bytes.load_u64_le(a.k, 0) ^ std.bytes.load_u64_le(b.k, 0)
+    let high = std.bytes.load_u64_le(a.k, 8) ^ std.bytes.load_u64_le(b.k, 8)
+    (low | high) == 0
+}
 
 /// The key as bytes, for the caller to wipe. Secret.
 pub fn HiddenKey.to_bytes(h: HiddenKey, mut out: [u8; 16]) { let _ = std.slice.copy_bytes(mut out, h.k) }

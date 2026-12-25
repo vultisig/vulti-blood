@@ -30,9 +30,9 @@ BROKEN = {
     "lagrange-sign": ("i.sub(j).invert()", "j.sub(i).invert()", "hidden", "pairs"),
     "device-share-not-made": ("            shown.insert(1, emergency.shares.c384.public(joined(pa, pb, 1, ia, ib))?)\n", "", "hidden", "pairs"),
     "pair-of-two-epochs": ("    if a.epoch != b.epoch { fail .NotAPair }\n", "", "hidden", "pairs"),
-    "half-a-key-compared": ("std.crypto.ct_eq_fixed(a.k, b.k)", "std.crypto.ct_eq_fixed(a.k[0..8], b.k[0..8])", "hidden", "small"),
+    "half-a-key-compared": ("(low | high) == 0", "low == 0", "hidden", "small"),
     "decoy-of-another-format": ("    random_bytes(mut out)?\n    out[0] = SEALED_FORMAT\n", "    random_bytes(mut out)?\n", "hidden", "small"),
-    "members-as-given": ("    has[EMERGENCY_ID.to_u64()] = true\n", "", "hidden", "small"),
+    "a-member-twice": ("        if at > 0 && out[at - 1] == d { continue }\n", "", "hidden", "small"),
 }
 scratch, names = os.path.abspath(sys.argv[1]), sys.argv[2:] or list(BROKEN)
 assert not (scratch + "/").startswith(root + "/"), "not in the repo"
