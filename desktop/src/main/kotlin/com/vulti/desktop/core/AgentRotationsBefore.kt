@@ -29,6 +29,8 @@ val SECRET_TYPES: List<String> by lazy {
 data class AgentAllowed(
     val site: String, val username: String, val sites: Set<String>,
     val confirmed: Set<String> = emptySet(), val refused: Set<String> = emptySet(),
+    /** Questions about its sites that the user closed or said no to. */
+    val asked: Int = 0,
 ) {
     fun mayFillOn(site: String) = site in sites || site in confirmed
     /** Whether [e] is where the user had it. */
@@ -124,6 +126,8 @@ class AgentRotationsBefore(
         /** An open rotation with no change form filled for this long is dropped. */
         const val ABANDON_MS = 15 * 60_000L
         const val MAX_MINUTES = 10080
+        /** After this many questions about one login's sites with no yes, it is not asked about again in that access. */
+        const val MOST_ASKED = 3
         const val MEANWHILE = "The vault was changed meanwhile, so this change was not made. Call this again."
         const val LOCKED = "Vulti is locked. The user needs to unlock it (with a second device) first."
         private val random = SecureRandom()
@@ -160,6 +164,8 @@ class AgentRotationsBefore(
 
         /** The new entry is there and the login is as it was: called again as if nothing had been done, the tool would make a second one. */
         private fun halfDone(made: String) = AgentFailure("Half done: the new entry was saved (entry_id $made), but then the login could not be changed (it was changed meanwhile, or Vulti locked) and still holds the same. Retire the new entry with vulti_retire (entry_id), then call this again.")
+
+        private fun askedEnough(a: AgentAllowed, site: String) = "The user was asked $MOST_ASKED times whether this login may be filled on a new site, and has not allowed it: it was on ${a.site} when they gave you access, and is on $site now. They are not asked about it again in this access. Tell them, and leave it."
 
         private fun notAllowedOn(a: AgentAllowed, site: String) = "The user did not allow this login to be filled on $site: it was on ${a.site} when they gave you access. They are not asked again in this access. Tell them, and leave it."
     }
@@ -380,7 +386,15 @@ class AgentRotationsBefore(
             val a = g?.logins?.get(login) ?: throw AgentFailure("That login is not one the user allowed.")
             if (a.mayFillOn(site)) continue
             if (site in a.refused) { if (site == own) throw AgentFailure(notAllowedOn(a, site)) else continue }
-            val answer = asked { confirm(AgentNewSite(a.username, a.site, site)) }
+            if (a.asked >= MOST_ASKED) { if (site == own) throw AgentFailure(askedEnough(a, site)) else continue }
+            var shown = false
+            val answer = asked { shown = true; confirm(AgentNewSite(a.username, a.site, site)) }
+            // Closing a question is an answer in the end: an agent that asks until it gets the one it wants, for the same
+            // site or another, is not let to.
+            var times = a.asked
+            if (shown && answer != true) synchronized(lock) {
+                if (grant?.number == g.number) update(login) { now -> now.copy(asked = now.asked + 1).also { times = it.asked } }
+            }
             answered = true
             // The access may have ended meanwhile, and the login moved.
             val (s, now) = granted()
@@ -395,7 +409,7 @@ class AgentRotationsBefore(
                     update(login) { it.copy(refused = it.refused + site) }
                     if (site == own) throw AgentFailure(notAllowedOn(a, site))
                 }
-                null -> if (site == own) throw AgentFailure("Nothing is filled yet: this login was on ${a.site} when the user gave you access, and is on $site now. Only the user can allow its password on a new site, in the Vulti app, and they have not. Ask them, then call this again.")
+                null -> if (site == own) throw AgentFailure(if (times >= MOST_ASKED) askedEnough(a, site) else "Nothing is filled yet: this login was on ${a.site} when the user gave you access, and is on $site now. Only the user can allow its password on a new site, in the Vulti app, and they have not. Ask them, then call this again.")
             }
         }
         return answered

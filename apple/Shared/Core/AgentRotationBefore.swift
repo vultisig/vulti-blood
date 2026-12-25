@@ -131,6 +131,9 @@ actor AgentRotationsBefore {
 
     static let armSeconds: TimeInterval = 120
     static let maxMinutes = 10080
+    /// After this many questions about one login's sites with no yes, it is
+    /// not asked about again in that access.
+    static let mostAsked = 3
 
     private let session: @Sendable () async -> VaultSession?
     private let approve: @Sendable (AgentAsk) async -> AgentChoice?
@@ -326,6 +329,10 @@ actor AgentRotationsBefore {
         AgentFailure("Half done: the new entry was saved (entry_id \(made)), but then the login could not be changed (it was changed meanwhile, or Vulti locked) and still holds the same. Retire the new entry with vulti_retire (entry_id), then call this again.")
     }
 
+    private static func askedEnough(_ a: AgentAllowed, on site: String) -> AgentFailure {
+        AgentFailure("The user was asked \(mostAsked) times whether this login may be filled on a new site, and has not allowed it: it was on \(a.site) when they gave you access, and is on \(site) now. They are not asked about it again in this access. Tell them, and leave it.")
+    }
+
     private static func notAllowed(_ a: AgentAllowed, on site: String) -> AgentFailure {
         AgentFailure("The user did not allow this login to be filled on \(site): it was on \(a.site) when they gave you access. They are not asked again in this access. Tell them, and leave it.")
     }
@@ -351,11 +358,19 @@ actor AgentRotationsBefore {
                 if site == own { throw Self.notAllowed(a, on: site) }
                 continue
             }
+            if a.asked >= Self.mostAsked {
+                if site == own { throw Self.askedEnough(a, on: site) }
+                continue
+            }
             var answer: Bool?
             if !asking {
                 asking = true
                 answer = await confirm(AgentNewSite(username: a.username, oldSite: a.site, newSite: site))
                 asking = false
+                // Closing a question is an answer in the end: an agent that
+                // asks until it gets the one it wants, for the same site or
+                // another, is not let to.
+                if answer != true, grant?.number == g.number { update(login) { $0.asked += 1 } }
             }
             answered = true
             // The access may have ended meanwhile, and the login moved.
@@ -373,6 +388,7 @@ actor AgentRotationsBefore {
                 if site == own { throw Self.notAllowed(a, on: site) }
             case nil:
                 if site == own {
+                    if let now = grant?.logins[login], now.asked >= Self.mostAsked { throw Self.askedEnough(now, on: site) }
                     throw AgentFailure("Nothing is filled yet: this login was on \(a.site) when the user gave you access, and is on \(site) now. Only the user can allow its password on a new site, in the Vulti app, and they have not. Ask them, then call this again.")
                 }
             }

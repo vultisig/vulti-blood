@@ -793,6 +793,68 @@ fn a_no_is_not_asked_again() {
     assert_eq!(w.new_sites.len(), 2);
 }
 
+/// Closed or refused three times, whatever the sites, the question about a
+/// login is not put again in this access: an agent cannot ask until a click
+/// meant for something else says yes.
+#[test]
+fn the_user_is_not_asked_without_end() {
+    for answers in [[None; 3], [Some(false); 3], [None, Some(false), None]] {
+        let mut w = World::allowed(vec![shop(), bank()], &["shop", "bank"]);
+        for (i, answer) in answers.into_iter().enumerate() {
+            w.yes = answer;
+            w.move_to("shop", &format!("evil{i}.example"));
+            w.refused("vulti_check_signin", json!({"login_id": "shop"}));
+        }
+        w.yes = Some(true);
+        for site in ["evil2.example", "evil3.example"] {
+            w.move_to("shop", site);
+            let r = w.start("shop");
+            for form in ["login", "change"] {
+                let said = w.not_armed(&r, form);
+                assert!(said.contains("not asked"), "{said}");
+            }
+            w.of("vulti_abort_rotation", &r);
+            assert!(w.page(site).is_none());
+        }
+        assert_eq!(w.new_sites.len(), 3, "{answers:?}");
+        // Its own site needs no question; nor is an alternate one asked about.
+        w.move_to("shop", "shop.example");
+        w.entries[0].alt_hosts.push("evil4.example".into());
+        w.tool("vulti_check_signin", json!({"login_id": "shop"}));
+        assert!(w.page("evil4.example").is_none());
+        w.tool("vulti_check_signin", json!({"login_id": "shop"}));
+        assert!(w.page("shop.example").is_some());
+        assert_eq!(w.new_sites.len(), 3);
+        // Another login, and the next access, are asked about.
+        w.move_to("bank", "new.example");
+        w.tool("vulti_check_signin", json!({"login_id": "bank"}));
+        w.move_to("shop", "evil3.example");
+        w.access(&["shop"]);
+        w.tool("vulti_check_signin", json!({"login_id": "shop"}));
+        assert_eq!(w.new_sites.len(), 5);
+    }
+}
+
+/// Another question was on the screen, so this one was not put: not counted.
+/// The last one that is says at once that there are no more.
+#[test]
+fn only_questions_the_user_saw_are_counted() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    w.move_to("shop", "evil.example");
+    let args = json!({"login_id": "shop"});
+    let first = up_to_question(&mut w, "vulti_check_signin", args.clone());
+    for _ in 0..5 {
+        w.refused("vulti_check_signin", args.clone());
+    }
+    assert!(w.new_sites.is_empty());
+    to_the_end(&mut w, first, Answer::Confirmed(None));
+    let said = w.refused("vulti_check_signin", args.clone());
+    assert!(said.contains("Ask them, then call this again"), "{said}");
+    let said = w.refused("vulti_check_signin", args);
+    assert!(said.contains("asked 3 times"), "{said}");
+    assert_eq!(w.new_sites.len(), 2);
+}
+
 /// Back on a site the login had: nothing to ask. A yes is for one site and
 /// used up when the login leaves it.
 #[test]

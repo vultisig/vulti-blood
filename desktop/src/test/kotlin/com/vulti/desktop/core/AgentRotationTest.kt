@@ -592,6 +592,36 @@ class AgentRotationTest : LoopbackHarness() {
         u.ok("vulti_abort_rotation", rot!!)
     }
 
+    /** Closed or refused three times, whatever the sites, the question about a login is not put again in this access. */
+    @Test fun theUserIsNotAskedWithoutEnd() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        val asked = mutableListOf<String>()
+        for (answers in listOf(listOf(null, null, null), listOf(false, false, false), listOf(null, false, null))) {
+            val u = Alone(d.model.unlockedVault!!, { AgentChoice(it.logins.map { l -> l.id }.toSet(), 30) })
+            u.ok("vulti_request_access", reason)
+            asked.clear()
+            answers.forEachIndexed { i, answer ->
+                u.confirm = { asked += it.newSite; answer }
+                u.ok("vulti_set_site", id + ("url" to "evil$i.example"))
+                u.no("vulti_check_signin", id)
+            }
+            u.confirm = { asked += it.newSite; true }
+            for (site in listOf("evil2.example", "evil3.example")) {
+                u.ok("vulti_set_site", id + ("url" to site))
+                assertTrue("not asked" in u.no("vulti_check_signin", id))
+                assertNull(u.agent.fill(site))
+            }
+            assertEquals(3, asked.size, "$answers")
+            // The next access is asked about it.
+            u.ok("vulti_request_access", reason)
+            u.ok("vulti_check_signin", id)
+            assertEquals(4, asked.size)
+            u.ok("vulti_set_site", id + ("url" to "shop.example"))
+        }
+    }
+
     /** What an agent made it may retire, until another access begins. */
     @Test fun anEarlierAccessesEntriesAreTheUsers() {
         val (d, _, _) = newVault()

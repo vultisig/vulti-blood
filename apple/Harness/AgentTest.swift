@@ -700,6 +700,35 @@ enum AgentTest {
         await agent.end()
     }
 
+    /// Closed or refused three times, whatever the sites, the question about a
+    /// login is not put again in this access.
+    static func notAskedWithoutEnd() async throws {
+        print("-- agent: the user is not asked without end")
+        let shop = EntryList.new(site: "shop.example", username: "me", password: "password1")
+        let patterns: [[Bool?]] = [[nil, nil, nil], [false, false, false], [nil, false, nil]]
+        for answers in patterns {
+            let d = try await Desk([shop])
+            for (i, answer) in answers.enumerated() {
+                d.w.yes = answer
+                await d.move(shop, "evil\(i).example")
+                _ = await d.call("vulti_check_signin", ["login_id": shop.id])
+            }
+            d.w.yes = true
+            var still = true
+            for site in ["evil2.example", "evil3.example"] {
+                await d.move(shop, site)
+                let said = await d.call("vulti_check_signin", ["login_id": shop.id]).refused
+                let filled = await d.agent.fill(host: site)
+                still = still && said.contains("not asked") && filled == nil
+            }
+            check(still && d.w.newSites.count == 3, "not a fourth time (\(d.w.newSites.count))")
+            await d.access()
+            let next = await d.call("vulti_check_signin", ["login_id": shop.id])
+            check(next.out != nil && d.w.newSites.count == 4, "the next access is asked about it")
+            await d.agent.end()
+        }
+    }
+
     /// Each edit saves the whole login as it read it: one agent's does not
     /// undo another's. Every agent has a connection of its own.
     static func twoAtOnce() async throws {
@@ -767,6 +796,7 @@ enum AgentTest {
         try await wrongTypes()
         try await checksOver()
         try await begunStays()
+        try await notAskedWithoutEnd()
         try await twoAtOnce()
         print("-- agent password rotation")
         let session = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)

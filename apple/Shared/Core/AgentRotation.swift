@@ -65,6 +65,11 @@ struct AgentAllowed: Sendable, Equatable, Codable {
     var sites: Set<String>
     var confirmed: Set<String> = []
     var refused: Set<String> = []
+    /// Questions about its sites that the user closed or said no to. Not kept
+    /// over a relaunch: what is kept is as it was.
+    var asked = 0
+
+    private enum CodingKeys: String, CodingKey { case site, username, sites, confirmed, refused }
 
     func mayFill(on site: String) -> Bool { sites.contains(site) || confirmed.contains(site) }
 }

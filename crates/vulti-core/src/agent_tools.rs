@@ -53,6 +53,9 @@ type Secret = Zeroizing<String>;
 
 /// The next form is filled within this long of being asked for.
 pub const ARM_MS: u64 = 120_000;
+/// After this many questions about one login's sites with no yes, it is not
+/// asked about again in that access.
+pub const MOST_ASKED: u32 = 3;
 /// An open rotation whose new password no form got is dropped after this long.
 pub const ABANDON_MS: u64 = 15 * 60_000;
 /// The longest access the user can give: a week.
@@ -581,6 +584,8 @@ struct Allowed {
     sites: BTreeSet<String>,
     confirmed: BTreeSet<String>,
     refused: BTreeSet<String>,
+    /// Questions about its sites that the user closed or said no to.
+    asked: u32,
 }
 
 impl Allowed {
@@ -901,6 +906,7 @@ impl AgentTools {
                 sites: l.sites.into_iter().collect(),
                 confirmed: l.confirmed.into_iter().collect(),
                 refused: l.refused.into_iter().collect(),
+                asked: 0,
             };
             (l.id, allowed)
         });
@@ -1263,6 +1269,18 @@ impl Run {
         sites_of(e).filter(|s| asked.contains(s)).collect()
     }
 
+    /// The user was asked about `login` in access `number` and did not say yes.
+    /// Closing a question is an answer in the end: an agent that asks until it
+    /// gets the one it wants, for the same site or another, is not let to.
+    fn count_question(&self, login: &str, number: Option<u64>) {
+        let mut held = self.held();
+        if held.grant.as_ref().map(|g| g.number) == number {
+            if let Some(a) = held.allowed_mut(login) {
+                a.asked += 1;
+            }
+        }
+    }
+
     /// Whether the password of `login` may go to `host`'s site: asks the user
     /// about it if it is new, and about those of its alternate sites that
     /// `asked`. The question can take minutes: `true` if there was one, and
@@ -1287,6 +1305,12 @@ impl Run {
                     }
                     continue;
                 }
+                if a.asked >= MOST_ASKED {
+                    if own {
+                        return refuse(asked_enough(a, &site));
+                    }
+                    continue;
+                }
                 let question = NewSite {
                     username: a.username.clone(),
                     old_site: a.site.clone(),
@@ -1295,7 +1319,13 @@ impl Run {
                 (held.grant.as_ref().map(|g| g.number), question)
             };
             let answer = match self.asking() {
-                Some(_asking) => self.app(Step::Confirm(question)).await,
+                Some(_asking) => {
+                    let answer = self.app(Step::Confirm(question)).await;
+                    if !matches!(answer, Answer::Confirmed(Some(true))) {
+                        self.count_question(login, number);
+                    }
+                    answer
+                }
                 None => Answer::Confirmed(None),
             };
             answered = true;
@@ -1327,6 +1357,7 @@ impl Run {
                         return refuse(why);
                     }
                 }
+                _ if own && a.asked >= MOST_ASKED => return refuse(asked_enough(a, &site)),
                 _ if own => return refuse(format!("Nothing is filled yet: this login was on {} when the user gave you access, and is on {site} now. Only the user can allow its password on a new site, in the Vulti app, and they have not. Ask them, then call this again.", a.site)),
                 _ => {}
             }
@@ -2231,6 +2262,10 @@ fn half_done(made: &str) -> Stop {
 
 fn not_allowed_on(a: &Allowed, site: &str) -> String {
     format!("The user did not allow this login to be filled on {site}: it was on {} when they gave you access. They are not asked again in this access. Tell them, and leave it.", a.site)
+}
+
+fn asked_enough(a: &Allowed, site: &str) -> String {
+    format!("The user was asked {MOST_ASKED} times whether this login may be filled on a new site, and has not allowed it: it was on {} when they gave you access, and is on {site} now. They are not asked about it again in this access. Tell them, and leave it.", a.site)
 }
 
 fn still_open(r: &Rotation) -> Done<()> {
