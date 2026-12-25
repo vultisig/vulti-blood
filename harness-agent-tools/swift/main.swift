@@ -90,6 +90,13 @@ while let line = readLine() {
             x.updatedAt = max(VaultOps.now(), e.updatedAt + 1)
             try await s.save(withPasswordHistory(previous: e, edited: x, now: VaultOps.now()))
         }
+    case "put":
+        if let s = w.session, var e = await s.contents.entries.first(where: { $0.id == op["id"] as? String }), !e.host.isEmpty {
+            e.host = op["host"] as? String ?? e.host
+            e.username = op["username"] as? String ?? e.username
+            e.updatedAt = max(VaultOps.now(), e.updatedAt + 1)
+            try await s.save(e)
+        }
     case "alts":
         if let s = w.session, var e = await s.contents.entries.first(where: { $0.id == op["id"] as? String }) {
             e.altHosts = cleanAltHosts(host: e.host, alt: op["alts"] as! [String])

@@ -104,6 +104,10 @@ impl Session {
         format!("«R{}»", 1 + self.rng.below(6))
     }
 
+    fn record(&mut self) -> String {
+        format!("record-{}", 1 + self.rng.below(4) + if self.vault_b { 1000 } else { 0 })
+    }
+
     fn unlock(&mut self, b: bool) -> Value {
         self.vault_b = b;
         self.locked = false;
@@ -237,6 +241,11 @@ impl Session {
             return op;
         }
         let plain = |v: Value| (v, None);
+        if self.rng.one_in(30) {
+            let id = self.id();
+            let to = if self.rng.one_in(2) { ("host", self.rng.of(HOSTS)) } else { ("username", self.rng.of(USERS)) };
+            return plain(json!({"op": "put", "id": id, (to.0): to.1}));
+        }
         match self.rng.below(46) {
             0 => {
                 self.locked = true;
@@ -283,7 +292,7 @@ impl Session {
             10 => {
                 let id = self.id();
                 let keep = if self.rng.one_in(2) { json!(id) } else { Value::Null };
-                plain(json!({"op": "resolve", "record": format!("record-{}", 1 + self.rng.below(4)), "keep": keep}))
+                plain(json!({"op": "resolve", "record": self.record(), "keep": keep}))
             }
             11..=15 => {
                 let id = self.id();
@@ -337,7 +346,7 @@ impl Session {
             37 => self.tool("vulti_list_pending", json!({})),
             38 => {
                 let action = self.rng.of(&["keep", "discard"]);
-                { let a = json!({"pending_id": format!("record-{}", 1 + self.rng.below(4)), "action": action, "site_took_it": self.rng.one_in(2)}); self.tool("vulti_settle_pending", a) }
+                { let a = json!({"pending_id": self.record(), "action": action, "site_took_it": self.rng.one_in(2)}); self.tool("vulti_settle_pending", a) }
             }
             39 | 40 => {
                 let (id, url) = (self.id(), self.rng.of(URLS));

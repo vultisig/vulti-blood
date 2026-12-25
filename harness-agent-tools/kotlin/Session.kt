@@ -12,7 +12,8 @@ class VaultSession(val slot: Slot, start: List<Entry>, private val clock: () -> 
 
     private val all = start.toMutableList()
     private val waiting = mutableListOf<PendingSave>()
-    private var records = 0
+    // As in the engine, no two vaults have a record of one name.
+    private var records = if (slot.name == "B") 1000 else 0
     /** Every call that writes throws, as a session closed in the middle does. */
     var closed = false
     val isLocked: Boolean get() = closed

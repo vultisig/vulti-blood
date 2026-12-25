@@ -79,6 +79,9 @@ fun main() {
             "typed" -> w.session?.let { s -> s.entry(op["id"] as String)?.takeIf { it.password.isNotEmpty() }?.let {
                 val t = (w.now / 1000).toULong()
                 s.save(withPasswordHistory(it, it.copy(password = op["password"] as String, updatedAt = maxOf(t, it.updatedAt + 1u)), t)) } }
+            "put" -> w.session?.let { s -> s.entry(op["id"] as String)?.takeIf { it.host.isNotEmpty() }?.let {
+                s.save(it.copy(host = op["host"] as? String ?: it.host, username = op["username"] as? String ?: it.username,
+                    updatedAt = maxOf((w.now / 1000).toULong(), it.updatedAt + 1u))) } }
             "alts" -> w.session?.let { s -> s.entry(op["id"] as String)?.let { s.save(it.copy(altHosts = cleanAltHosts(it.host, op["alts"] as List<String>))) } }
             "resolve" -> w.session?.let { s ->
                 s.contents.pending.firstOrNull { it.record == op["record"] }?.let { p ->

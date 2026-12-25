@@ -31,7 +31,7 @@ actor VaultSession {
         VaultContents(entries: all, pending: waiting.map { var p = $0; p.matches = matching(p); return p }, accepted: 0, dropped: 0)
     }
 
-    init(name: String, entries: [Entry]) { Self.unlocks += 1; unlock = Self.unlocks; stored = Stored(vaultPublicKey: Data(name.utf8)); all = entries }
+    init(name: String, entries: [Entry]) { Self.unlocks += 1; unlock = Self.unlocks; stored = Stored(vaultPublicKey: Data(name.utf8)); all = entries; records = name == "B" ? 1000 : 0 }
 
     /// The same vault unlocked again: what waited still does, each under its own record.
     func carryOn(_ last: VaultSession) async { (waiting, records) = await last.waits }

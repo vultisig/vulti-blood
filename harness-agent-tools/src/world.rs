@@ -236,7 +236,8 @@ impl World {
             "unlock" => {
                 let name = text(op, "vault").to_owned();
                 if let Some(list) = op["entries"].as_array() {
-                    let s = Session { name: name.clone(), entries: list.iter().map(entry).collect(), ..Session::default() };
+                    // As in the engine, no two vaults have a record of one name.
+                    let s = Session { last: if name == "B" { 1000 } else { 0 }, name: name.clone(), entries: list.iter().map(entry).collect(), ..Session::default() };
                     self.vaults.insert(name.clone(), s);
                 }
                 self.sessions += 1;
@@ -290,6 +291,14 @@ impl World {
                     e.password = text(op, "password").into();
                     e.updated_at = now.max(old.updated_at + 1);
                     e.carry_password_history(&old, now);
+                }
+            }
+            "put" => {
+                let now = self.now / 1000;
+                if let Some(e) = self.session().and_then(|s| s.entries.iter_mut().find(|e| e.id == op["id"] && !e.host.is_empty())) {
+                    let to = |k: &str, was: &str| op[k].as_str().unwrap_or(was).to_owned();
+                    (e.host, e.username) = (to("host", &e.host), to("username", &e.username));
+                    e.updated_at = now.max(e.updated_at + 1);
                 }
             }
             "alts" => {

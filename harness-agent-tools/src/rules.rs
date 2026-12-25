@@ -30,6 +30,9 @@ pub struct Rules {
     /// The passwords each allowed login has had since the user gave the access: its history keeps them all, whatever
     /// the agent does.
     since: BTreeMap<String, BTreeSet<String>>,
+    /// Whose password is one an agent gave: then the access after goes on with what there was.
+    agents: BTreeSet<String>,
+    current: BTreeMap<String, String>,
     /// New passwords given to a page: how often with no word of it yet, and whether one took it.
     at_page: BTreeMap<String, (u32, bool)>,
     new_of: BTreeMap<String, String>,
@@ -68,6 +71,7 @@ impl Rules {
                     add(self.users.entry(text(e, "id").into()).or_default(), e);
                 }
             }
+            "put" => add(self.users.entry(text(op, "id").into()).or_default(), op),
             "alts" => {
                 let mut e = op.clone();
                 e["host"] = Value::Null;
@@ -117,7 +121,7 @@ impl Rules {
         } else if tool == "vulti_request_access" && out["a"]["result"]["isError"] == false || !self.grant {
             self.grant = true;
             self.yes.clear();
-            self.since = out["g"][1].as_array().into_iter().flatten().filter_map(Value::as_str).map(|id| (id.to_owned(), BTreeSet::new())).collect();
+            self.since = out["g"][1].as_array().into_iter().flatten().filter_map(Value::as_str).map(|id| (id.to_owned(), self.since.get(id).filter(|_| self.agents.contains(id)).cloned().unwrap_or_default())).collect();
             let ids = out["g"][1].as_array().into_iter().flatten().filter_map(Value::as_str);
             self.allowed = ids.map(|id| (id.to_owned(), self.users.get(id).cloned().unwrap_or_default())).collect();
             for (id, site) in &self.stays {
@@ -187,6 +191,14 @@ impl Rules {
         };
         let agents = matches!(what, "frame" | "fill" | "end");
         for e in logins {
+            let (id, password) = (text(e, "id"), text(e, "password"));
+            if self.current.insert(id.into(), password.into()).is_some_and(|was| was != password) {
+                if agents {
+                    self.agents.insert(id.into());
+                } else {
+                    self.agents.remove(id);
+                }
+            }
             let Some(since) = self.since.get_mut(text(e, "id")) else { continue };
             let has = has(e);
             if agents && !since.is_subset(&has) {
