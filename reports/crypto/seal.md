@@ -4,17 +4,223 @@ EXPERIMENT. Nothing here ships.
 
 ## State (2026-12-25, Linux x86-64 cloud machine)
 
-Work in progress; this section is kept current.
+The port matches the Rust modules on every case tried, the harness is shown to fail on broken ports, and the x86-64 code has been read. The one bad finding is about wipes: **several of them do not wipe the copy that holds the secret.** Not production ready; no cryptographer has reviewed it.
 
-- **Done: the full differential rerun on Linux x86-64.** 575,000 cases, 2,201,576 comparisons, 0 mismatches, plus the 4 fixture tests. The count of every kind of case is the same as in the arm64 run below. Raw: `harness-seal/results/differential-linux-x86_64.txt`.
-- **Done: Blood's own tests**, 14 of 14 in the dev build and in `--release`, rerun on Linux.
-- **Open**: constant-time and wipe review of the x86-64 code, broken copies, speed.
+Done, all rerun in this session on Linux x86-64:
 
-Everything under "HANDOFF" below is the previous session's, on arm64 macOS.
+| | result |
+|---|---|
+| Differential against vulti-core `3f6bfc1` | 575,000 cases, 2,201,576 comparisons, **0 mismatches**; every kind of case occurs as often as in the arm64 run |
+| The core's fixtures | 4 of 4 tests |
+| Blood's own tests | 14 of 14, dev and `--release` (16 of 16 with the two tests the sshroot session added for `seal_kept`/`open_kept`) |
+| Broken copies | 14 built, **14 caught**; the unbroken control passes |
+| Branches on secrets, x86-64 | **none but accept-or-refuse decisions** (6 places) and 2 on the form byte of a point; no address made from a secret; no division |
+| Leaky copies, to test that check | 3 built, 3 caught |
+| Wipes, x86-64 | the cipher key, HKDF input, plain-limb scalar and table are wiped; **the returned copies of scalars and of the shared point are not** |
+| Speed (shared cloud machine) | seal and open 0.73 to 0.88 of Rust's time; sharing arithmetic 1.8 to 2.7 times Rust's, but 6 to 12 times for the two smallest calls |
 
-## HANDOFF (work in progress)
+Open:
 
-Stopped on the owner's wind-down, with the port and its differential testing done and the review half not done. Nothing is committed (the coordinator commits).
+- The wipes (see "Wipes" below): the source would need another shape, or the compiler `vulti/scrub`.
+- Constant time on arm64: still nobody has read that code for this package.
+- Added binary size: not measured.
+- `seal_kept` and `open_kept` (`kept*.blood`, `tests/kept.rs`) are the sshroot session's and are not covered by this report.
+
+For the owner:
+
+1. **Wipes miss their target.** Decide whether the ports should be reshaped so that no secret is returned by value, or wait for the compiler. It probably concerns every port that wipes a returned array, blood/p256 included; only this package was looked at. The Rust core leaves copies too, though not the same ones.
+2. A sealed blob has more than one encoding (first byte 05), and `open_with_x` tells the parity of the shared point's y by its timing. Both are Rust's behaviour, kept, and described under "Found on the way".
+
+## Broken copies: the harness can fail
+
+`harness-seal/tools/broken.py` copies the package out of the repo, makes one change, builds it, and runs 2% of the differential cases (11,500), the fixtures and Blood's own tests. Raw: `harness-seal/results/broken-linux-x86_64.txt`. A case can count a mismatch without a comparison (the number of random bytes taken), so mismatches may exceed comparisons.
+
+| copy | what is broken | mismatches | differential tests failed | fixtures failed | Blood's tests failed |
+|---|---|---|---|---|---|
+| `intact` | nothing (control) | 0 of 43,915 | 0 of 10 | 0 of 4 | 0 of 14 |
+| `info` | the HKDF info is "vulti/seal/v2" | 7,339 | 3 | 3 | 2 |
+| `reduce` | a random scalar not below n is reduced, not rejected | 2,357 | 6 | 0 | 1 |
+| `deal_order` | `deal` writes the shares in the members' order, not by id | 921 | 2 | 1 | 1 |
+| `x_sign` | `open_with_x` tries the even point only | 1,067 | 3 | 2 | 2 |
+| `short_body` | a body shorter than a tag is `Malformed`, not `Decrypt` | 108 | 1 | 0 | 1 |
+| `kdf_order` | recipient and ephemeral change places in the HKDF input | 7,339 | 3 | 3 | 2 |
+| `nonce` | the nonce ends in 1, in seal and in open | 7,339 | 3 | 3 | 2 |
+| `no_aad` | open does not look at the aad | 4,830 | 3 | 2 | 3 |
+| `compact` | `ephemeral_of` refuses the compact form (05), which Rust reads | 311 | 1 | 1 | **0** |
+| `ask_early` | the device is asked before the blob is looked at | 778 | 1 | 1 | **0** |
+| `lagrange` | the Lagrange denominator has the wrong sign | 1,775 | 5 | 0 | 1 |
+| `dup_ids` | an id given twice is not refused | 183 | 4 | 0 | 1 |
+| `threshold` | `deal` takes a threshold above the number of members | 894 | 2 | 1 | 1 |
+| `carry` | the carried bit is forgotten at the end of `mmul` | 18,394 | 10 | 4 | 8 |
+
+Two copies pass all of Blood's own tests; only the comparison with Rust catches them.
+
+## Constant time on x86-64
+
+Two methods, on the release library.
+
+**Reading the code.** `harness-seal/tools/ct-objdump.py` is `ct.py` for objdump: the same three counts (conditional branches, divisions, loads and stores with an index register) in the same functions. Raw: `harness-seal/results/ct-linux-x86_64.txt`. There is no division. These functions were read, and each conditional branch in them traced to what it tests:
+
+| function | instructions | branches | on what |
+|---|---|---|---|
+| `p256.add`, `p256.double`, `p256.lt`, `p256.curve_rhs` | 1,077 / 772 / 23 / 155 | 0 | |
+| `p256.mmul` | 132 | 1 | limb counter |
+| `p256.mpow` | 149 | 8 | bit counters, and bits of the exponent, which is a public constant |
+| `times` (with `mul` and `to_affine` inlined) | 490 | 4 | three loop counters; whether the product is the identity |
+| `random_scalar` | 131 | 6 | random bytes left; **below n or thrown away**; runtime flags |
+| `Scalar.from_bytes` | 84 | 4 | length; **below n or refused**; runtime flags |
+| `PublicKey.put`, `cipher` | 59 / 98 | 1 / 1 | length; runtime flag |
+| `PublicKey.from_bytes` | 242 | 12 | length, form byte, **x below p, on the curve** |
+| `eval`, `Poly.new`, `deal` | 125 / 89 / 170 | 6 / 7 / 18 | counters, bounds, ids, threshold, whether a draw failed |
+| `lagrange_at_zero` | 184 | 13 | ids and counts (public), and whether the denominator made of ids is zero |
+| `seal` | 244 | 8 | room; whether each step failed; runtime flags |
+| `open_with_shared`, `open_with_x`, `open_with_device` | 138 / 167 / 181 | 8 / 9 / 7 | lengths; whether each step failed; runtime flags |
+| the bodies of the `vs_*` exports (not `vs_public` and `vs_ephemeral`, which have no secret) | | | lengths, counters, whether a step failed, the state cell of the harness's generator |
+
+The table of sixteen multiples is read in full with masks (`times`, one loop of 16). The indexed loads and stores are by loop counter.
+
+**Watching it run.** `harness-seal/src/bin/secrets.rs` marks the secret inputs as undefined for valgrind's memcheck, which then reports every branch on, and every address made from, anything computed from them, `std.crypto` included. 12 operations, the ones with a cipher at plaintext lengths 0, 32, 200, 1,024 and 5,000: 32 runs. In Blood it reports 8 places and no address (raw: `harness-seal/results/taint-linux-x86_64.txt`):
+
+| place | what is tested | why it may be seen |
+|---|---|---|
+| `random_scalar` +0xad | the drawn bytes are below n | what is thrown away is never used; Rust does the same |
+| `Scalar.from_bytes` +0x4c | the bytes are a scalar | they are refused otherwise |
+| `times` +0xb25 | the product is the identity | only for the scalar zero |
+| `PublicKey.from_bytes` +0x1f5, +0x29a | x is below p, and on the curve | true for every x a device gives |
+| `std.crypto` `chacha20_poly1305_open_into` +0x124 | the tag is right, all 16 bytes at once | the answer; in `open_with_x` it is the parity bit |
+| `PublicKey.from_bytes` +0x2c, +0x320 | the form byte (02, 03, 04 or 05) | only when the harness passes the shared point as bytes |
+
+**That check can fail.** `harness-seal/tools/leaky.py` builds copies that give right answers (Blood's 14 tests pass) but leak. Raw: `harness-seal/results/leaky-linux-x86_64.txt`.
+
+| copy | places reported for `seal` and `open_with_secret` |
+|---|---|
+| `intact` | 4 |
+| `index`: the table is read at the scalar's digit | 6, four of them addresses in `times` |
+| `skip`: no addition when the digit is zero | 5 |
+| `reduce`: the last subtraction of the arithmetic is a branch | 44 |
+| `lt_inlined`: `lt` as it was before blood/p256's fix | 4: **no leak on x86-64 with this compiler**. The branch that report found was in arm64 code |
+
+**arm64.** blood/p256 was read on arm64 by its own session, and `reports/crypto/p256.md` gives the numbers (`mmul`, `add`, `double` and `lt` without a branch; `mul` 3 loop counters). They are that report's, were not rerun, and are for that package's own library. The arm64 code of blood/seal has not been read by anyone.
+
+**Not checked:**
+
+- Any machine code but this one build: Blood 0.0.22, `--release`, x86-64. The compiler picks some code by processor: under valgrind SHA-256 does not use the SHA instructions this processor has. That routine (`__blood_sha256_shani`) has one branch, the block counter, but was not run under the check.
+- `std.crypto` was not read, only run under memcheck, at five plaintext lengths and one aad length.
+- One set of inputs per operation and length: code that only runs for other inputs was read, not watched.
+- `vs_poly` was read, not watched. The C wrappers around the exports were sampled (`vs_open_secret` in full, the branches of `vs_seal`): they test pointers, lengths and runtime state.
+- Timing was not measured, nor anything below the instruction level (speculation, power, `mulx` on other processors).
+- What memcheck says of the Rust side is in the raw file and was not analysed.
+
+## Wipes on x86-64
+
+**Several wipes write their zeros to a stack slot that never held the secret.** When a function returns an array or struct by value, the compiler leaves the value in the slot it was returned in and uses it from there; `volatile_zero` of the variable then clears a separate copy. In `seal`, for example, `r.wipe()` clears a slot nothing reads, while the scalar stays where `random_scalar` put it. Wipes of a variable that was filled through a `mut` argument, or loaded in place, do hit it.
+
+From the machine code:
+
+| wiped where it lies | not wiped where it lies |
+|---|---|
+| the cipher key, the HKDF input, the HKDF prk | `r` in `seal`, and the scalars the exports read (`s`, `ks`), in Montgomery form |
+| the scalar as plain limbs (`k` in `seal`, `open_with_secret`) | `shared` in `seal`, `open_with_x`, `open_with_secret` |
+| the table of multiples, the picked entry, the product in `times` | `x` and `y` in `PublicKey.put` |
+| the drawn bytes and their limbs in `random_scalar` | `s` in `Poly.new`; `x` in `Scalar.to_bytes` |
+| the coefficient in `eval`; the heap buffer of `Poly` before it is freed | the returned value inside `random_scalar`, `Scalar.from_bytes` |
+| the 33 bytes in `open_with_x`, the device's x in `open_with_device` | the running point and the affine result inside `times` |
+| all of `out` on a failed open | |
+
+**Checked by looking at the stack.** `secrets residue` fills 256 KB of stack with a pattern, runs one operation, and searches it for the secrets. Whole 32-byte copies / 8-byte words found (controls: a scalar left there is found, a wiped one is not). Raw: `harness-seal/results/residue-linux-x86_64.txt`.
+
+| operation | secret | Blood: whole copies / words | Rust: whole copies / words |
+|---|---|---|---|
+| seal | ephemeral scalar, limbs | 0 / 0 | 0 / 2 |
+| seal | ephemeral scalar, Montgomery | 0 / 2 | 0 / 0 |
+| seal | shared x, Montgomery | 1 / 5 | 1 / 5 |
+| seal | shared y, Montgomery | 2 / 8 | 2 / 8 |
+| seal | cipher key | 0 / 0 | 1 / 4 |
+| open_secret | private scalar, limbs | 0 / 0 | 1 / 4 |
+| open_secret | private scalar, Montgomery | 1 / 4 | 0 / 0 |
+| open_secret | shared x, Montgomery | 1 / 5 | 2 / 8 |
+| open_secret | shared y, Montgomery | 1 / 4 | 2 / 9 |
+| open_secret | cipher key | 0 / 0 | 1 / 8 |
+| open_x | shared x, Montgomery | 1 / 4 | 0 / 6 |
+| open_x | shared y, Montgomery | 1 / 4 | 0 / 0 |
+| open_x | cipher key | 0 / 0 | 1 / 8 |
+| open_shared | shared x, Montgomery | 1 / 4 | 0 / 5 |
+| open_shared | shared y, Montgomery | 1 / 4 | 2 / 8 |
+| open_shared | cipher key | 0 / 0 | 1 / 8 |
+| open_device | shared x, bytes | 0 / 0 | 1 / 4 |
+| open_device | shared x, Montgomery | 1 / 4 | 2 / 8 |
+| open_device | shared y, Montgomery | 1 / 4 | 1 / 5 |
+| open_device | cipher key | 0 / 0 | 1 / 8 |
+| public_of_secret | private scalar, limbs | 0 / 0 | 1 / 4 |
+| public_of_secret | private scalar, Montgomery | 1 / 4 | 0 / 0 |
+| random_scalar | drawn scalar, bytes | 0 / 0 | 0 / 3 |
+| random_scalar | drawn scalar, limbs | 1 / 4 | 0 / 0 |
+| random_scalar | drawn scalar, Montgomery | 1 / 4 | 0 / 0 |
+| deal | k, limbs | 0 / 0 | 1 / 8 |
+| deal | k, Montgomery | 1 / 4 | 0 / 0 |
+| reshare_part | k_me, limbs | 0 / 0 | 0 / 5 |
+| reshare_part | k_me, Montgomery | 1 / 4 | 0 / 0 |
+| sum | a part, limbs | 0 / 0 | 1 / 7 |
+| sum | the sum, bytes | 0 / 0 | 0 / 2 |
+| sum | the sum, limbs | 1 / 4 | 1 / 4 |
+| interpolate | k, bytes | 0 / 0 | 0 / 4 |
+| interpolate | k, limbs | 1 / 4 | 1 / 5 |
+| interpolate | k, Montgomery | 0 / 4 | 0 / 0 |
+
+- Blood's cipher key is never found; Rust's is, in every seal and open.
+- `seal_rejected` (a first draw thrown away) gives the same as `seal` but for a word or two; it is in the raw file.
+- What is found depends on what later calls happen to overwrite, so 0 does not mean wiped. The Poly coefficient is an example: its wipe misses, and it is not found.
+- The harness's wrappers run on the same stack. Rust's take the scalar by value, so some of its scalar copies may be theirs, not vulti-core's; for Blood the exports are included.
+- Not checked: registers, the heap, the Blood runtime's own memory, and what a trap leaves (Blood runs no `defer` on a trap).
+
+Nothing was changed in the port for this: a source that happens to compile well is no guarantee on the next build.
+
+## Speed
+
+Measured on a shared cloud machine (Xeon at 2.60 GHz, 4 virtual cores), release builds, both sides through the same byte-level wrappers, 41 batches of each in turns. Times are the fastest batch of the first run; the last column is the range of the ratio (fastest and median) over three runs. Raw: `harness-seal/results/bench-linux-x86_64.txt`.
+
+| operation | Blood µs | Rust µs | Blood time / Rust time | range |
+|---|---|---|---|---|
+| seal, 32 bytes | 351.79 | 476.31 | 0.74 | 0.74–0.78 |
+| open_with_secret, 32 bytes | 370.54 | 476.19 | 0.78 | 0.74–0.79 |
+| open_with_x, 32 bytes | 56.64 | 70.09 | 0.81 | 0.80–0.84 |
+| seal, 1024 bytes | 348.00 | 462.50 | 0.75 | 0.75–0.77 |
+| open_with_secret, 1024 bytes | 361.55 | 485.80 | 0.74 | 0.74–0.76 |
+| open_with_x, 1024 bytes | 58.08 | 71.94 | 0.81 | 0.81–0.87 |
+| seal, 65536 bytes | 383.27 | 526.02 | 0.73 | 0.73–0.74 |
+| open_with_secret, 65536 bytes | 395.26 | 532.25 | 0.74 | 0.73–0.75 |
+| open_with_x, 65536 bytes | 128.26 | 149.33 | 0.86 | 0.85–0.88 |
+| ephemeral_of | 11.00 | 13.06 | 0.84 | 0.84–0.85 |
+| Scalar::random | 0.17 | 0.01 | 12.15 | 11.95–12.26 |
+| deal, 2 of 3 | 1.37 | 0.55 | 2.50 | 2.50–2.69 |
+| deal, 3 of 5 | 2.26 | 1.27 | 1.79 | 1.78–1.80 |
+| reshare_part, 2 of 3 to 2 of 4 | 16.90 | 6.56 | 2.57 | 2.56–2.58 |
+| interpolate, 2 shares | 31.17 | 11.80 | 2.64 | 2.61–2.67 |
+| sum, 2 parts | 0.31 | 0.05 | 6.37 | 6.37–9.50 |
+
+- The curve work decides seal and open. Rust multiplies the generator like any other point here.
+- `Scalar::random` and `sum` are probably dominated by the harness's exports, not the arithmetic (not measured apart): `vs_random_scalar` makes a shared cell for its generator, and `vs_sum` clears room for 255 scalars twice.
+- In `reshare_part` and `interpolate` the inversion is plain square-and-multiply (see `reports/crypto/p256.md`).
+
+## Rerun on Linux
+
+```
+harness-seal/build-blood.sh
+cd harness-seal && export CARGO_TARGET_DIR=../target/m-seal
+cargo test --offline --release --no-run                                  # names the two test binaries
+python3 tools/split.py <differential binary> <vectors binary>            # all cases, 4 at a time: under 3 minutes
+python3 tools/broken.py <scratch dir>
+cargo build --offline --release --bins
+$CARGO_TARGET_DIR/release/secrets residue
+python3 tools/taint.py $CARGO_TARGET_DIR/release/secrets                 # needs valgrind
+CARGO_TARGET_DIR=<another dir, absolute> python3 tools/leaky.py <scratch dir>
+$CARGO_TARGET_DIR/release/bench
+objdump -dr --no-show-raw-insn -M intel $CARGO_TARGET_DIR/blood/libvs_seal.a > dis.txt && python3 tools/ct-objdump.py dis.txt
+```
+
+## The previous session (arm64 macOS)
+
+What the session that wrote the port did and reported there. Its numbers are its own; what it left open is done or listed above.
 
 ### Finished and tested
 
@@ -44,47 +250,6 @@ Stopped on the owner's wind-down, with the port and its differential testing don
   - `vectors/share.tsv`: 92 seal lines reproduced from their seeds, 107 open lines opened or refused alike.
   - `vectors/device.tsv`: 47 seal lines and 96 open lines likewise.
 
-### Written but not run
-
-- `harness-seal/src/bin/bench.rs` (speed table) has never been compiled or run.
-- `harness-seal/tools/ct.py` (counts branches, divisions and indexed loads per function in the disassembly) has never been run.
-
-### Not started
-
-- **Constant-time review of the arm64 code.** Nothing was disassembled and read. The claims in the source comments are from reading the Blood source only. The first thing to check: `seal.seal`, `open_with_secret`, `sum` and `interpolate` were inlined into their exports, and `p256.mul`, `madd`, `msub` and `to_affine` into `seal.times`. That is the situation in which the P-256 port found a branch on a secret (`reports/crypto/p256.md`, "The finding that matters most"). `p256.lt` is still a separate symbol.
-- **Proof the harness can fail.** No broken copies were built. Planned recipe: copy `blood/seal` elsewhere, apply one change, build with `VS_PKG=<copy> VS_OUT=<dir> harness-seal/build-blood.sh`, then run the tests with `VS_BLOOD_LIB_DIR=<dir>`. The five changes:
-  1. `INFO` becomes `"vulti/seal/v2"`.
-  2. `random_scalar` reduces instead of rejecting.
-  3. `deal` writes shares in member order instead of ascending by id.
-  4. `open_with_x` tries only sign 2.
-  5. In `open_with_shared`, `body < TAG_LEN` fails with `.Malformed` instead of `.Decrypt`.
-- **Speed table and added binary size.**
-- **Wipe review** beyond what the source says. The Blood tests do not check that memory is zero after a call.
-
-### Next steps, in order
-
-1. Build the five broken copies and show each is caught.
-2. Run `ct.py`, then read every conditional branch in the functions that handle secrets: `times`, `mmul`, `add`, `double`, `lt`, `eval`, `cipher`, `PublicKey.put`, `random_scalar`, `Poly.new`, `deal`, and the `vs_seal`, `vs_open_secret`, `vs_sum` and `vs_interpolate` exports.
-3. Run the bench and measure the size.
-4. Complete this report.
-
-### Rebuild and rerun
-
-Blood 0.0.22 is at `~/.blood/bin`. The reference is the vulti-core crate of the Vulti repository, branch align-core; `harness-seal/Cargo.toml` and `tests/vectors.rs` name it by the absolute path `/Users/dev/Dev/Vulti/worktrees/align-core/crates/vulti-core`, which must be changed on another machine.
-
-```
-harness-seal/sync-copies.sh --check            # the copies still match blood/p256 and blood/xchacha
-(cd blood/seal && blood test && blood test --release)
-harness-seal/build-blood.sh                    # target/m-seal/blood/libvs_seal.a
-cd harness-seal
-CARGO_TARGET_DIR=../target/m-seal cargo test --offline --release -j 6 -- --nocapture
-CARGO_TARGET_DIR=../target/m-seal cargo run --offline --release --bin bench
-```
-
-- `VS_PERCENT=1` scales the case counts down.
-- `VS_SEED=<seed> VS_FIRST=<case> VS_CASES=1` replays one case.
-- Build with `--offline`, not `--locked`: `Cargo.lock` is align-core's with this crate's own entry added.
-
 ## What was written
 
 | file | lines | what |
@@ -99,7 +264,9 @@ CARGO_TARGET_DIR=../target/m-seal cargo run --offline --release --bin bench
 | harness-seal/src/lib.rs | 583 | both sides of every operation, and the host's device keys |
 | harness-seal/tests/differential.rs | 857 | the 10 differential tests |
 | harness-seal/tests/vectors.rs | 156 | the fixtures |
-| harness-seal/src/bin/bench.rs | 67 | not run |
+| harness-seal/src/bin/bench.rs | 68 | the speed table |
+| harness-seal/src/bin/secrets.rs | 328 | the taint and stack checks |
+| harness-seal/tools/ | | `split.py`, `broken.py`, `leaky.py`, `taint.py`, `ct-objdump.py`; `ct.py` (otool) has never been run |
 
 Other changes:
 
@@ -116,7 +283,7 @@ Other changes:
   - `Room`: the caller's buffer is too small. It is checked before any random byte is asked for.
   - `NoRandom`: the generator failed. Rust's panics.
   - `BadScalar`: bytes that are not a scalar. In Rust such a `Scalar` cannot be built.
-- **Extra wipes.** Blood zeroes `out` on a failed open, and also wipes the shared point and rejected random blocks, which Rust does not.
+- **Extra wipes** (in the source; see "Wipes on x86-64" for which of them work). Blood zeroes `out` on a failed open, and also wipes the shared point and rejected random blocks, which Rust does not.
 - **`deal` output.** It writes shares ascending by id (the `BTreeMap`'s order) into the caller's room.
 - **Namespace.** pq_share lives in namespace `seal`, not `seal.pq_share`, because `priv` fields are private to a namespace and it needs `Scalar`'s limbs.
 - **`Scalar` is `Copy`** with a `wipe`, as Rust's is, not linear. `Poly` is linear, and the compiler refused a `?` while one was held.
@@ -132,13 +299,6 @@ Other changes:
 - A layer cannot be handed state it shares with its caller except through `std.sync.Shared<Mutex<..>>`, which is linear and must be released by hand.
 - `blood test` linked although the package declares an extern (`vs_host_ecdh`) that nothing defines.
 
-## Not verified
-
-- Constant time in the compiled code.
-- Wipes in the compiled code.
-- Speed and size.
-- That the harness catches a broken port (see the handoff above).
-
 ## Fitness
 
-Byte-exact against the Rust modules on everything tried, including the core's own fixtures. Not yet fit to stand in even inside the experiment where secrets matter, because the compiled code has not been read for branches on secrets.
+Byte-exact against the Rust modules on everything tried, including the core's own fixtures, and without a branch on a secret in the one build that was read, beyond accept-or-refuse. Fit to stand in for the Rust modules inside the experiment, on Linux x86-64, where secrets left on the stack are acceptable. Not production ready: no cryptographer has reviewed it, several wipes do not work, and arm64 is unread.

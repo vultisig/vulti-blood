@@ -1,33 +1,34 @@
 //! Speed of blood/seal against vulti-core, same machine, same calls:
 //!     cargo run --offline --release --bin bench
-//! Each line is the median of 9 runs of the stated count.
+//! The two sides take turns, 41 batches each, so that a slow spell of the
+//! machine falls on both. Both the fastest batch and the median are given.
 
 use std::time::Instant;
 use vs_seal::*;
 
-fn median(mut v: Vec<f64>) -> f64 {
-    v.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    v[v.len() / 2]
+const BATCHES: usize = 41;
+
+/// Microseconds per call of one batch.
+fn batch(n: u32, f: &mut impl FnMut()) -> f64 {
+    let t = Instant::now();
+    for _ in 0..n {
+        f();
+    }
+    t.elapsed().as_secs_f64() * 1e6 / n as f64
 }
 
-/// Microseconds per call.
-fn time(n: u32, mut f: impl FnMut()) -> f64 {
-    median(
-        (0..9)
-            .map(|_| {
-                let t = Instant::now();
-                for _ in 0..n {
-                    f();
-                }
-                t.elapsed().as_secs_f64() * 1e6 / n as f64
-            })
-            .collect(),
-    )
-}
-
-fn row(name: &str, n: u32, b: impl FnMut(), r: impl FnMut()) {
-    let (tb, tr) = (time(n, b), time(n, r));
-    println!("| {name} | {tb:.1} | {tr:.1} | {:.1}x |", tb / tr);
+/// `n` calls in all, or so.
+fn row(name: &str, n: u32, mut b: impl FnMut(), mut r: impl FnMut()) {
+    let n = (n / 10).max(1);
+    let (mut tb, mut tr) = (vec![], vec![]);
+    for _ in 0..BATCHES {
+        tb.push(batch(n, &mut b));
+        tr.push(batch(n, &mut r));
+    }
+    tb.sort_by(f64::total_cmp);
+    tr.sort_by(f64::total_cmp);
+    let m = BATCHES / 2;
+    println!("| {name} | {:.2} | {:.2} | {:.2} | {:.2} | {:.2} | {:.2} |", tb[0], tr[0], tb[0] / tr[0], tb[m], tr[m], tb[m] / tr[m]);
 }
 
 fn main() {
@@ -40,7 +41,7 @@ fn main() {
         c[0] &= 0x7f;
     }
     let aad = b"vulti/share/v1";
-    println!("| operation | Blood µs | Rust µs | Blood / Rust |\n|---|---|---|---|");
+    println!("| operation | Blood µs, fastest | Rust µs, fastest | Blood / Rust | Blood µs, median | Rust µs, median | Blood / Rust |\n|---|---|---|---|---|---|---|");
     for len in [32usize, 1024, 65536] {
         let plain = rng.bytes(len);
         let sealed = rust::seal(&pk, aad, &plain, &random).0.unwrap();

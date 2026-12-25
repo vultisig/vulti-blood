@@ -1,27 +1,27 @@
 blood seal 0: ran; 3 places, 3 times
-    branch at +0xad in seal_seal.random_scalar < seal_seal.seam.vs_seal < vs_seal < vs_seal::blood::seal
-    branch at +0xb25 in seal_seal.times < seal_seal.seam.vs_seal < vs_seal < vs_seal::blood::seal
-    branch at +0xb25 in seal_seal.times < seal_seal.seam.vs_seal < vs_seal < vs_seal::blood::seal
+    branch at +0xad in seal_seal.random_scalar < seal_seal.seal < seal_seal.seam.vs_seal < vs_seal
+    branch at +0xb25 in seal_seal.times < seal_seal.seal < seal_seal.seam.vs_seal < vs_seal
+    branch at +0xb25 in seal_seal.times < seal_seal.seal < seal_seal.seam.vs_seal < vs_seal
 blood seal 32: ran; 3 places, 3 times
-    branch at +0xad in seal_seal.random_scalar < seal_seal.seam.vs_seal < vs_seal < vs_seal::blood::seal
-    branch at +0xb25 in seal_seal.times < seal_seal.seam.vs_seal < vs_seal < vs_seal::blood::seal
-    branch at +0xb25 in seal_seal.times < seal_seal.seam.vs_seal < vs_seal < vs_seal::blood::seal
+    branch at +0xad in seal_seal.random_scalar < seal_seal.seal < seal_seal.seam.vs_seal < vs_seal
+    branch at +0xb25 in seal_seal.times < seal_seal.seal < seal_seal.seam.vs_seal < vs_seal
+    branch at +0xb25 in seal_seal.times < seal_seal.seal < seal_seal.seam.vs_seal < vs_seal
 blood seal 200: ran; 3 places, 3 times
-    branch at +0xad in seal_seal.random_scalar < seal_seal.seam.vs_seal < vs_seal < vs_seal::blood::seal
-    branch at +0xb25 in seal_seal.times < seal_seal.seam.vs_seal < vs_seal < vs_seal::blood::seal
-    branch at +0xb25 in seal_seal.times < seal_seal.seam.vs_seal < vs_seal < vs_seal::blood::seal
+    branch at +0xad in seal_seal.random_scalar < seal_seal.seal < seal_seal.seam.vs_seal < vs_seal
+    branch at +0xb25 in seal_seal.times < seal_seal.seal < seal_seal.seam.vs_seal < vs_seal
+    branch at +0xb25 in seal_seal.times < seal_seal.seal < seal_seal.seam.vs_seal < vs_seal
 blood seal 1024: ran; 3 places, 3 times
-    branch at +0xad in seal_seal.random_scalar < seal_seal.seam.vs_seal < vs_seal < vs_seal::blood::seal
-    branch at +0xb25 in seal_seal.times < seal_seal.seam.vs_seal < vs_seal < vs_seal::blood::seal
-    branch at +0xb25 in seal_seal.times < seal_seal.seam.vs_seal < vs_seal < vs_seal::blood::seal
+    branch at +0xad in seal_seal.random_scalar < seal_seal.seal < seal_seal.seam.vs_seal < vs_seal
+    branch at +0xb25 in seal_seal.times < seal_seal.seal < seal_seal.seam.vs_seal < vs_seal
+    branch at +0xb25 in seal_seal.times < seal_seal.seal < seal_seal.seam.vs_seal < vs_seal
 blood seal 5000: ran; 3 places, 3 times
-    branch at +0xad in seal_seal.random_scalar < seal_seal.seam.vs_seal < vs_seal < vs_seal::blood::seal
-    branch at +0xb25 in seal_seal.times < seal_seal.seam.vs_seal < vs_seal < vs_seal::blood::seal
-    branch at +0xb25 in seal_seal.times < seal_seal.seam.vs_seal < vs_seal < vs_seal::blood::seal
+    branch at +0xad in seal_seal.random_scalar < seal_seal.seal < seal_seal.seam.vs_seal < vs_seal
+    branch at +0xb25 in seal_seal.times < seal_seal.seal < seal_seal.seam.vs_seal < vs_seal
+    branch at +0xb25 in seal_seal.times < seal_seal.seal < seal_seal.seam.vs_seal < vs_seal
 blood seal_rejected 200: ran; 3 places, 4 times
-    branch at +0xad in seal_seal.random_scalar < seal_seal.seam.vs_seal < vs_seal < vs_seal::blood::seal
-    branch at +0xb25 in seal_seal.times < seal_seal.seam.vs_seal < vs_seal < vs_seal::blood::seal
-    branch at +0xb25 in seal_seal.times < seal_seal.seam.vs_seal < vs_seal < vs_seal::blood::seal
+    branch at +0xad in seal_seal.random_scalar < seal_seal.seal < seal_seal.seam.vs_seal < vs_seal
+    branch at +0xb25 in seal_seal.times < seal_seal.seal < seal_seal.seam.vs_seal < vs_seal
+    branch at +0xb25 in seal_seal.times < seal_seal.seal < seal_seal.seam.vs_seal < vs_seal
 blood open_secret 0: ran; 4 places, 4 times
     branch at +0x4c in seal_seal.Scalar.from_bytes < seal_seal.seam.vs_open_secret < vs_open_secret < vs_seal::blood::open_secret
     branch at +0xb25 in seal_seal.times < seal_seal.seam.vs_open_secret < vs_open_secret < vs_seal::blood::open_secret
@@ -47,35 +47,35 @@ blood open_secret 5000: ran; 4 places, 4 times
     branch at +0xb25 in seal_seal.times < seal_seal.seam.vs_open_secret < vs_open_secret < vs_seal::blood::open_secret
     branch at +0xb25 in seal_seal.times < seal_seal.seam.vs_open_secret < vs_open_secret < vs_seal::blood::open_secret
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.seam.vs_open_secret < vs_open_secret
-blood open_x 0: ran; 6 places, 6 times
+blood open_x 0: REFUSED; 6 places, 6 times
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_x
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_x
-blood open_x 32: ran; 6 places, 6 times
+blood open_x 32: REFUSED; 6 places, 6 times
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_x
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_x
-blood open_x 200: ran; 6 places, 6 times
+blood open_x 200: REFUSED; 6 places, 6 times
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_x
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_x
-blood open_x 1024: ran; 6 places, 6 times
+blood open_x 1024: REFUSED; 6 places, 6 times
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_x
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_x
-blood open_x 5000: ran; 6 places, 6 times
+blood open_x 5000: REFUSED; 6 places, 6 times
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_x
@@ -112,41 +112,41 @@ blood open_shared 5000: ran; 5 places, 5 times
     branch at +0x29a in seal_seal.PublicKey.from_bytes < vs_open_shared < vs_seal::blood::open_shared < secrets::call
     branch at +0x320 in seal_seal.PublicKey.from_bytes < vs_open_shared < vs_seal::blood::open_shared < secrets::call
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < vs_open_shared < vs_seal::blood::open_shared
-blood open_device 0: ran; 6 places, 6 times
-    branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_device < vs_open_device
-    branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_device < vs_open_device
-    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_device
-    branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_device < vs_open_device
-    branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_device < vs_open_device
-    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_device
-blood open_device 32: ran; 6 places, 6 times
-    branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_device < vs_open_device
-    branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_device < vs_open_device
-    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_device
-    branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_device < vs_open_device
-    branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_device < vs_open_device
-    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_device
-blood open_device 200: ran; 6 places, 6 times
-    branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_device < vs_open_device
-    branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_device < vs_open_device
-    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_device
-    branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_device < vs_open_device
-    branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_device < vs_open_device
-    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_device
-blood open_device 1024: ran; 6 places, 6 times
-    branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_device < vs_open_device
-    branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_device < vs_open_device
-    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_device
-    branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_device < vs_open_device
-    branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_device < vs_open_device
-    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_device
-blood open_device 5000: ran; 6 places, 6 times
-    branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_device < vs_open_device
-    branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_device < vs_open_device
-    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_device
-    branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_device < vs_open_device
-    branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_device < vs_open_device
-    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_device
+blood open_device 0: REFUSED; 6 places, 6 times
+    branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
+    branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
+    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.open_with_device
+    branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
+    branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
+    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.open_with_device
+blood open_device 32: REFUSED; 6 places, 6 times
+    branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
+    branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
+    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.open_with_device
+    branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
+    branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
+    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.open_with_device
+blood open_device 200: REFUSED; 6 places, 6 times
+    branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
+    branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
+    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.open_with_device
+    branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
+    branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
+    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.open_with_device
+blood open_device 1024: REFUSED; 6 places, 6 times
+    branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
+    branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
+    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.open_with_device
+    branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
+    branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
+    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.open_with_device
+blood open_device 5000: REFUSED; 6 places, 6 times
+    branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
+    branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
+    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.open_with_device
+    branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
+    branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
+    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.open_with_device
 blood public_of_secret 200: ran; 2 places, 2 times
     branch at +0x4c in seal_seal.Scalar.from_bytes < seal_seal.seam.vs_public_of_secret < vs_public_of_secret < secrets::call
     branch at +0xb25 in seal_seal.times < seal_seal.seam.vs_public_of_secret < vs_public_of_secret < secrets::call

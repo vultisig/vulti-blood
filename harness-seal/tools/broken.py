@@ -84,7 +84,7 @@ for name, what, _ in todo:
         print(f"{name}: {err}")
         wrong += 1
         continue
-    c = run(["cargo", "test", "--offline", "--release", "--no-run"], HERE, CARGO_TARGET_DIR=target, VS_BLOOD_LIB_DIR=os.path.join(work, name, "lib"))
+    c = run(["cargo", "test", "--offline", "--release", "--no-run", "--test", "differential", "--test", "vectors"], HERE, CARGO_TARGET_DIR=target, VS_BLOOD_LIB_DIR=os.path.join(work, name, "lib"))
     bins = dict(re.findall(r"tests/(\w+)\.rs \((.*?)\)", c.stdout))
     if c.returncode or len(bins) != 2:
         print(f"{name}: cargo: {c.stdout[-800:]}")
