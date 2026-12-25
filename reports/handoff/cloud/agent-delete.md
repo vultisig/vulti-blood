@@ -16,11 +16,11 @@ At `adb9b1e`:
 | Suite | Here | Mac, earlier tips |
 |---|---|---|
 | fmt; clippy `-D warnings`, all targets | exit 0; exit 0 | clean |
-| Rust workspace, release | still running | 789 passed, 0 failed, 8 ignored |
+| Rust workspace, release | **785 passed, 0 failed, 8 ignored** | 789 passed, 0 failed, 8 ignored |
 | Rust workspace, debug | **776 passed, 2 failed, 15 ignored**: "Found on the way" | not run |
 | Convergence, ignored test, debug | 1 passed, 73.76 s | not listed |
 | Native libraries and relay, debug and release | exit 0 | |
-| Kotlin bindings made again | still running | the same |
+| Kotlin bindings made again | exit 0, same hash | the same |
 | Desktop, switch on | 429, 0 failed, 0 skipped | 428 |
 | Desktop, switch off | 429, 0 failed, 0 skipped | 428 |
 | Android unit, on and off | 39 and 39, 0 failed | 39 |
@@ -28,7 +28,7 @@ At `adb9b1e`:
 | the same, off | 1494 / 107 / 112, 0 failed | the same |
 
 - 429, not 428: `twoAgentsAtOnceLoseNothing` came with `5438597`, after the Mac's full run.
-still running
+- 785, not 789: `stack_wipe.rs` has 4 tests for arm64 only. So those four were not run here. Debug builds also skip 7 of the picture tests.
 - **The first engine run with the switch on had one failure** (1493 ok): "silent guest: the host stops waiting, ... 3781 ms". The check allows a save's time
   and 1.5 s by the clock, and two other suites and a Gradle build ran beside it. The second run, beside one desktop suite, had none. I take it for load, not
   proven.
@@ -109,8 +109,8 @@ this branch has them, and with it **in release builds too**. My 0 of 23 attacks 
 
 ## To do this again on a new tip
 
-`B` = the new `align-agent` tip, `D` = the new deletion tip, `V` = the Vulti clone, `J` = this folder. About an hour and a half in all here; the desktop suite took
-30 minutes a time beside other work.
+`B` = the new `align-agent` tip, `D` = the new deletion tip, `V` = the Vulti clone, `J` = this folder. On 4 cores the desktop suite took 30 minutes a time, the
+engine test 22 and the release workspace about 40.
 
 ```
 . /opt/vt/env.sh; export LC_ALL=C.UTF-8 VB_OUT=/tmp/del
