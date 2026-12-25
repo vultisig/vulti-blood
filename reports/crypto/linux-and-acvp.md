@@ -201,7 +201,8 @@ source. They do not replace the differential tests, which hit the boundaries.
 | Harness for arm64 | not built: Rust's arm64 target is not installed |
 | Running anything | **not run**: the processor is x86-64 and there is no emulator |
 
-That a library builds says nothing about whether it is right.
+That a library builds says nothing about whether it is right. What it would
+take to run them, and a reading of their machine code: `linux-arm64.md`.
 
 ## 4. Speed
 
