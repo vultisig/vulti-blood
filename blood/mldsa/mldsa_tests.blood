@@ -284,6 +284,38 @@ test "samplers stay in range" {
     }
 }
 
+test "four at a time is one at a time" {
+    let seed: [u8; 64] = [0; 64]
+    for i in 0..64u64 { seed[i] = (17 * i + 3).to_u8() }
+    let a = Matrix.zero()
+    expand_a(mut a, seed[0..32])
+    let p = Poly.zero()
+    for i in 0..K {
+        for j in 0..L {
+            sample_uniform(mut p, seed[0..32], j.to_u8(), i.to_u8())
+            assert a.m[L * i + j] == p.c
+        }
+    }
+    let s1 = PolyVec.zero()
+    let s2 = PolyVec.zero()
+    expand_s(mut s1, mut s2, seed)
+    for j in 0..L {
+        sample_eta(mut p, seed, j)
+        assert s1.p[j].c == p.c
+    }
+    for i in 0..K {
+        sample_eta(mut p, seed, L + i)
+        assert s2.p[i].c == p.c
+    }
+    for nonce in [0u64, 254, 65530] {
+        expand_mask(mut s1, seed, nonce)
+        for j in 0..L {
+            sample_mask(mut p, seed, nonce + j)
+            assert s1.p[j].c == p.c
+        }
+    }
+}
+
 test "hints round-trip, and every non-canonical encoding is refused" {
     let h = PolyVec.zero()
     let g = PolyVec.zero()
