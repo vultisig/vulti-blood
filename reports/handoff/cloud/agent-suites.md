@@ -9,7 +9,7 @@ The independent review (`agent-review.md`) found this commit **not fit to merge*
 | fmt | | `cargo fmt --all --check` (rust) | exit 0 | ok |
 | clippy | | `cargo clippy --locked --workspace --all-targets -- -D warnings` (rust) | exit 0 | clean |
 | Rust, debug | | `cargo test --locked --workspace --no-fail-fast` (rust) | exit 101: **776 passed, 2 failed, 15 ignored** | not run |
-| Rust, release | | `cargo test --locked --release --workspace --no-fail-fast` (release) | 784 passed, 0 failed, 8 ignored; **1 still running** (`every_gallery_picture_holds_a_key`) | 789 passed, 0 failed, 8 ignored |
+| Rust, release | | `cargo test --locked --release --workspace --no-fail-fast` (release) | exit 0: 785 passed, 0 failed, 8 ignored | 789 passed, 0 failed, 8 ignored |
 | Long convergence test | | `cargo test --locked -p vulti-core --test convergence -- --ignored` (rust) | 1 passed, 108 s | not stated |
 | Bindings | | as CI's "Bindings match the core" (bindings) | the same file, sha256 `4a968ce2...` | same |
 | `tests/agent_tools.rs`, 10 times | | the built debug test program, run directly | 30 passed, 0 failed, 10 of 10 | |
@@ -67,7 +67,7 @@ Also not run here: the apps, the browser extension, a device or an emulator, the
 1. Nothing found that this branch broke: every failure also happens on the base `align-core`, or by its nature comes before the branch's code.
 2. fmt and clippy are clean, and the Kotlin bindings made again are the same file.
 3. Rust debug: 776 passed, 2 failed, 15 ignored; the 2 are the known `protocol_wipes` tests, which pass in release.
-4. Rust release: 784 passed, 0 failed, 8 ignored, 1 still running.
+4. Rust release: 785 passed, 0 failed, 8 ignored, exit 0 (the Mac: 789, with the 4 ARM64 tests).
 5. Against the Mac's 797 tests Linux x86-64 has 793: the 4 of `stack_wipe.rs` are for ARM64 only. CI never runs 7 picture tests, ignored in debug.
 6. Desktop: on 429 passed; off 428 passed and 1 failed (F2), and that class alone passed 3 of 3. Android: 39 passed, on and off.
 7. Engine: on and off, 1 of 1494 failed (F3, this machine's speed, the same on the base); 107 and 112 passed.
