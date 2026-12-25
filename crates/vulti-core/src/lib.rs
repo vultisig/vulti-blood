@@ -25,6 +25,7 @@
 //! * [`health`] — password health: reused, weak, old, no code, breached.
 //! * [`sites`] — which site an address belongs to.
 //! * [`list_model`] — the vault's list: its order, sections, search and folders.
+//! * [`agent_tools`] — what an AI agent on this computer may do with the vault.
 //! * [`frost`] — the signing root: SSH keys that two devices sign with
 //!   together; [`ssh`] — the SSH formats, and what may be signed.
 //! * [`seal`] — the public-key sealing primitive the tiers build on.
@@ -32,6 +33,7 @@
 //! This code has NOT been independently audited.
 
 pub mod activity;
+pub mod agent_tools;
 pub mod backup;
 pub mod blob;
 pub mod code_import;

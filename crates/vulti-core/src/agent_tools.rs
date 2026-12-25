@@ -1,0 +1,1857 @@
+//! What an AI agent on this computer may do with the vault (SPEC.md 6.22):
+//! the tools it calls through `vulti-mcp` or `vulti-relay mcp`, the access
+//! the user gave it, and the rotations it runs, one implementation for the
+//! Mac, Windows and Linux.
+//!
+//! The agent never gets a password. It sees the logins it may change (site,
+//! username, notes, what is wrong with them) and asks for a fill; the
+//! passwords go from here to the app and its browser extension, which puts
+//! them into a page of the login's site. The agent reads web pages, so what
+//! it asks for may be what a page told it to ask: every tool is written for a
+//! caller that means harm.
+//!
+//! The app holds the vault, the screen and the random passwords; the core
+//! holds the rules. A call of a tool is a [`Call`]: the app does the [`Step`]
+//! it is given, answers it, and gets the next, until the reply. So nothing
+//! here waits, and no lock is held while the user reads a question.
+//!
+//! For each login: **start** makes a new password and keeps it as a pending
+//! save from then on, so a password the site took is never lost; **arm** lets
+//! the next form on the login's site be filled, once, within two minutes;
+//! **commit** makes the pending save the login's password; **abort** drops
+//! it, unless the site may have it.
+
+mod json;
+mod mcp;
+
+use crate::item::{Item, NOTE, SECRET, SECRET_TYPES};
+use crate::rng::OsRng;
+use crate::sites::{self, is_space, normalize_host, site_of_login, trim};
+use crate::totp::Totp;
+use crate::vault::{
+    clean_alt_hosts, clean_label, with_note_line, Entry, SecondFactor, LABELS,
+    SECOND_FACTOR_METHODS,
+};
+use crate::{health, login_page};
+use json::{object, Json};
+use rand_core::Rng;
+use std::collections::{BTreeSet, HashMap};
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::task::{Context, Poll, Waker};
+use zeroize::{Zeroize, Zeroizing};
+
+type Secret = Zeroizing<String>;
+
+/// The next form is filled within this long of being asked for.
+pub const ARM_MS: u64 = 120_000;
+/// An open rotation whose new password no form got is dropped after this long.
+pub const ABANDON_MS: u64 = 15 * 60_000;
+/// The longest access the user can give: a week.
+pub const MAX_MINUTES: u32 = 10_080;
+/// The longest line an agent may add to a login's notes, and the longest
+/// secret or note it may add (UTF-16 units, as the apps count).
+pub const NOTE_LINE_MAX: usize = 500;
+pub const NOTE_MAX: usize = 20_000;
+
+const SECURE_NOTE: &str = "Secure note";
+const LOCKED: &str = "Vulti is locked. The user needs to unlock it (with a second device) first.";
+const NO_ACCESS: &str = "No access yet: call vulti_request_access first.";
+const NOT_ALLOWED: &str = "That login is not one the user allowed.";
+const NO_LOGIN: &str = "No such login.";
+const NO_INDEX: &str = "This login has no password at that index in its history.";
+const ROTATION_OPEN: &str = "A rotation of this login is open: commit or abort it first.";
+
+// ------------------------------------------------------ between app and core
+
+/// What the app does next for a [`Call`]. (No `Debug`: some hold secrets.)
+pub enum Step {
+    /// Read the vault: [`Answer::Vault`], or [`Answer::Locked`].
+    Read,
+    /// Ask the user which logins the agent may change: [`Answer::Choice`].
+    Ask(Ask),
+    /// Make a new password: [`Answer::Password`].
+    NewPassword(PasswordKind),
+    /// Seal this as a proposal, a pending save: [`Answer::Vault`] as it is after.
+    Propose(Zeroizing<Entry>),
+    /// Save this entry: [`Answer::Done`].
+    Save(Zeroizing<Entry>),
+    /// Settle a pending save, as this login's password or (`None`) thrown
+    /// away: [`Answer::Done`].
+    Resolve {
+        record: String,
+        keep_for: Option<String>,
+    },
+    /// The end of a tool call: the frame for the agent, empty for none.
+    Reply(Zeroizing<Vec<u8>>),
+    /// The end of a page's question: what goes into its form.
+    Fill(Option<Fill>),
+    /// The end of anything else.
+    Done,
+}
+
+/// What came of a [`Step`].
+pub enum Answer {
+    Vault(Vault),
+    Locked,
+    Choice(Option<Choice>),
+    Password(Secret),
+    Done,
+    /// It could not be done.
+    Failed,
+}
+
+/// The unlocked vault, read for one step and wiped after it.
+pub struct Vault {
+    /// Which unlock this is: another number each time it is unlocked.
+    session: u64,
+    /// Which vault this is (its public key).
+    id: Vec<u8>,
+    /// The agent's kind of logins first, `logins` of them.
+    entries: Vec<Entry>,
+    logins: usize,
+    pending: Vec<Pending>,
+}
+
+/// A save that waits in Review, as far as the tools need it.
+pub struct Pending {
+    pub record: String,
+    pub host: String,
+    pub username: String,
+    pub password: Secret,
+    /// An edit of a login, not a password alone.
+    pub edit: bool,
+    pub saved_at: u64,
+    /// The logins it is for.
+    pub matches: Vec<String>,
+    pub retire: bool,
+    pub agent_change: bool,
+}
+
+/// A login as the agent sees it: no password.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Login {
+    pub id: String,
+    pub site: String,
+    pub username: String,
+    /// Days since the login last changed.
+    pub age_days: u32,
+    pub weak: bool,
+    pub reused: bool,
+    pub old: bool,
+    pub start_url: Option<String>,
+    /// Its 2FA when that is not a code Vulti holds.
+    pub second_factor: Option<SecondFactor>,
+    pub label: String,
+    pub notes: String,
+}
+
+/// What the app shows the user when the agent asks for access.
+pub struct Ask {
+    pub reason: String,
+    pub logins: Vec<Login>,
+    /// Picked to start with: weak, reused or old.
+    pub suggested: Vec<String>,
+}
+
+/// The user's answer: these logins, for this long.
+pub struct Choice {
+    pub ids: Vec<String>,
+    pub minutes: u32,
+}
+
+/// The password the agent asked for. The app makes it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PasswordKind {
+    /// Random characters, or else words in the app's own style.
+    pub characters: bool,
+    /// How many: the app has its own least, most and usual.
+    pub length: Option<u32>,
+    pub symbols: bool,
+}
+
+/// What goes into a form on the login's site. (No `Debug`: passwords.)
+pub struct Fill {
+    pub rotation: String,
+    /// A change-password form, or else a sign-in.
+    pub change: bool,
+    pub username: String,
+    pub current: Secret,
+    pub new: Secret,
+    /// The login's one-time code now, for a sign-in.
+    pub code: Option<Secret>,
+}
+
+/// What the extension says it filled: which fields, nothing typed.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Report {
+    pub username: bool,
+    pub current: bool,
+    /// New-password fields filled.
+    pub new: u32,
+    pub code: bool,
+    /// Why nothing was filled, one of [`REASONS`].
+    pub reason: Option<String>,
+    /// What the page did once the form was sent.
+    pub after: Option<AfterSubmit>,
+}
+
+/// The page after the form was sent: its structure, no text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AfterSubmit {
+    pub left_form: bool,
+    pub error_shown: bool,
+    pub asks_code: bool,
+}
+
+pub const REASONS: [&str; 5] = [
+    "no_fields",
+    "sign_up_form",
+    "page_moved",
+    "other_site_frame",
+    "box_refused",
+];
+
+/// The access there is, for the app to show.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Access {
+    pub until: u64,
+    pub ids: Vec<String>,
+}
+
+impl Vault {
+    pub fn new(session: u64, id: Vec<u8>, mut entries: Vec<Entry>, pending: Vec<Pending>) -> Self {
+        entries.sort_by_key(|e| !is_login(e));
+        let logins = entries.partition_point(is_login);
+        Self {
+            session,
+            id,
+            entries,
+            logins,
+            pending,
+        }
+    }
+
+    /// An entry that is not deleted.
+    fn entry(&self, id: &str) -> Option<&Entry> {
+        self.entries.iter().find(|e| e.id == id && !e.deleted)
+    }
+
+    fn pending(&self, record: &str) -> Option<&Pending> {
+        self.pending.iter().find(|p| p.record == record)
+    }
+
+    /// The logins an agent can be allowed, by site, username and id.
+    fn logins(&self, now: u64) -> Vec<Login> {
+        logins(&self.entries[..self.logins], now)
+    }
+}
+
+impl Drop for Vault {
+    fn drop(&mut self) {
+        self.entries.iter_mut().for_each(Zeroize::zeroize);
+    }
+}
+
+/// A login with a site and a password: not a file, an item, a code alone or a passkey.
+fn is_login(e: &Entry) -> bool {
+    e.is_live()
+        && e.file.is_none()
+        && e.item.is_none()
+        && e.passkey.is_none()
+        && !e.host.is_empty()
+        && !e.password.is_empty()
+}
+
+fn logins(entries: &[Entry], now: u64) -> Vec<Login> {
+    let report = health::analyze(entries, now, &HashMap::new());
+    let flagged: HashMap<&str, &health::LoginHealth> =
+        report.logins.iter().map(|h| (h.id.as_str(), h)).collect();
+    let mut out: Vec<Login> = entries
+        .iter()
+        .map(|e| {
+            let h = flagged.get(e.id.as_str());
+            Login {
+                id: e.id.clone(),
+                site: e.host.clone(),
+                username: e.username.clone(),
+                age_days: (now.saturating_sub(e.updated_at) / 86_400) as u32,
+                weak: h.is_some_and(|h| h.weak.is_some()),
+                reused: h.is_some_and(|h| h.reused > 1),
+                old: h.is_some_and(|h| h.old),
+                start_url: start_page(e),
+                second_factor: e.second_factor.clone(),
+                label: e.label.clone(),
+                notes: e.notes.clone(),
+            }
+        })
+        .collect();
+    out.sort_by(|a, b| (&a.site, &a.username, &a.id).cmp(&(&b.site, &b.username, &b.id)));
+    out
+}
+
+/// The logins of `entries` as an agent sees them.
+pub fn agent_logins(entries: Vec<Entry>, now: u64) -> Vec<Login> {
+    Vault::new(0, Vec::new(), entries, Vec::new()).logins(now)
+}
+
+/// Where an agent is told to start: the login page as it is shown when that
+/// is on the login's own site, else the site's root; never the stored text.
+fn start_page(e: &Entry) -> Option<String> {
+    let site = site_of_login(&sites::clean(&e.host));
+    let page = e.login_url.as_deref();
+    page.and_then(|p| login_page::normalize_login_url(p, &sites::clean(&e.host)))
+        .filter(|p| site.is_some() && normalize_host(&sites::clean(p)).ok() == site)
+        .or_else(|| health::change_password_url(&e.host))
+}
+
+impl Login {
+    fn problems(&self) -> u8 {
+        self.weak as u8 + self.reused as u8 + self.old as u8
+    }
+
+    /// Worst first: most problems, then weak before reused before old, then
+    /// the one longest unchanged.
+    fn worst_first(a: &Login, b: &Login) -> std::cmp::Ordering {
+        let key = |l: &Login| (l.problems(), l.weak, l.reused, l.old, l.age_days);
+        let names = (&a.site, &a.username, &a.id).cmp(&(&b.site, &b.username, &b.id));
+        key(b).cmp(&key(a)).then(names)
+    }
+
+    fn json(&self) -> Json {
+        let mut o = object! {
+            "login_id": Json::text(&*self.id),
+            "site": Json::text(&*self.site),
+            "username": Json::text(&*self.username),
+            "password_age_days": Json::whole(self.age_days as usize),
+            "weak": Json::Bool(self.weak),
+            "reused": Json::Bool(self.reused),
+            "old": Json::Bool(self.old),
+        };
+        if let Some(url) = &self.start_url {
+            o.put("start_url", Json::text(&**url));
+        }
+        put_second_factor(&mut o, self.second_factor.as_ref());
+        o.put("label", Json::text(&*self.label));
+        o.put("notes", Json::text(&*self.notes));
+        o
+    }
+}
+
+fn put_second_factor(o: &mut Json, f: Option<&SecondFactor>) {
+    if let Some(f) = f {
+        o.put("second_factor", Json::text(&*f.method));
+        o.put("second_factor_detail", Json::text(&*f.detail));
+    }
+}
+
+// --------------------------------------------------------- what is remembered
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum State {
+    Started,
+    Armed,
+    Filled,
+    Committed,
+    Aborted,
+    /// A sign-in check that filled its password.
+    Done,
+}
+
+impl State {
+    fn word(self) -> &'static str {
+        match self {
+            State::Started => "started",
+            State::Armed => "armed",
+            State::Filled => "filled",
+            State::Committed => "committed",
+            State::Aborted => "aborted",
+            State::Done => "done",
+        }
+    }
+}
+
+/// One login's change of password, or a sign-in check (`check`): one fill
+/// with a password Vulti holds, nothing new and nothing to commit.
+#[derive(Clone)]
+struct Rotation {
+    id: String,
+    login: String,
+    host: String,
+    username: String,
+    current: Secret,
+    new: Secret,
+    /// The pending save that holds the new password.
+    record: String,
+    state: State,
+    /// The form it was last armed for: a change of password, or a sign-in.
+    change: bool,
+    armed_until: Option<u64>,
+    report: Option<Report>,
+    /// Hosts of pages that asked for a fill while this was armed, on sites
+    /// that are not the login's.
+    asked_from: Vec<String>,
+    started_at: u64,
+    /// The new password went into a form: the site may have it.
+    change_filled: bool,
+    /// Aborted, with the new password kept in Review: the site may have it.
+    kept_for_review: bool,
+    check: bool,
+}
+
+impl Rotation {
+    fn open(&self) -> bool {
+        matches!(self.state, State::Started | State::Armed | State::Filled)
+    }
+
+    /// Holds the login: nothing else changes it meanwhile.
+    fn holds(&self, login: &str) -> bool {
+        self.open() && !self.check && self.login == login
+    }
+
+    /// Whether the site may have the new password.
+    fn site_may_have_it(&self) -> bool {
+        self.change_filled
+    }
+
+    fn armed(&self, now: u64) -> bool {
+        self.state == State::Armed && self.armed_until.is_some_and(|t| t > now)
+    }
+
+    fn end(&mut self, state: State) {
+        self.state = state;
+        self.armed_until = None;
+    }
+
+    fn json(&self) -> Json {
+        let mut o = object! {
+            "rotation_id": Json::text(&*self.id),
+            "login_id": Json::text(&*self.login),
+            "site": Json::text(&*self.host),
+            "username": Json::text(&*self.username),
+            "state": Json::text(self.state.word()),
+            "form": Json::text(if self.change { "change" } else { "login" }),
+        };
+        if let Some(r) = &self.report {
+            o.put("filled", r.json());
+        }
+        if self.check {
+            o.put("kind", Json::text("sign-in check"));
+        } else if self.state == State::Aborted {
+            let became = if self.kept_for_review {
+                "kept in Review for the user"
+            } else {
+                "dropped"
+            };
+            o.put("new_password", Json::text(became));
+        }
+        if !self.asked_from.is_empty() {
+            o.put("other_sites_asked", texts(&self.asked_from));
+        }
+        if self.kept_for_review {
+            o.put("kept_for_review", Json::text("The site's change form had this new password, so the site may have it: Vulti keeps it in Review for the user to settle (Discard, or The site took it). Tell the user which login."));
+        }
+        if let Some(url) = health::change_password_url(&self.host) {
+            o.put("start_url", Json::text(url));
+        }
+        o
+    }
+}
+
+fn texts(list: &[String]) -> Json {
+    Json::List(list.iter().map(|s| Json::text(&**s)).collect())
+}
+
+impl Report {
+    fn json(&self) -> Json {
+        let mut o = object! {
+            "username": Json::Bool(self.username),
+            "current_password": Json::Bool(self.current),
+            "new_password_fields": Json::whole(self.new as usize),
+            "code": Json::Bool(self.code),
+        };
+        if let Some(why) = &self.reason {
+            o.put("reason", Json::text(&**why));
+        }
+        if let Some(a) = self.after {
+            o.put(
+                "after_submit",
+                object! {
+                    "left_form": Json::Bool(a.left_form),
+                    "error_shown": Json::Bool(a.error_shown),
+                    "asks_code": Json::Bool(a.asks_code),
+                },
+            );
+        }
+        o
+    }
+}
+
+/// What the user allowed: these logins, until then, in this vault.
+struct Grant {
+    ids: BTreeSet<String>,
+    until: u64,
+    vault: Vec<u8>,
+    /// The unlock it works in. A lock pauses it, and the next unlock of the
+    /// same vault takes it on. `None`: kept from before the app was started.
+    session: Option<u64>,
+}
+
+#[derive(Default)]
+struct Held {
+    grant: Option<Grant>,
+    /// In the order they were started.
+    rotations: Vec<Rotation>,
+    /// Entries this access's agent made: it may retire them again.
+    made: BTreeSet<String>,
+    /// The user is being asked something.
+    asking: bool,
+    /// Something the app shows or keeps is not as it last read it.
+    changed: bool,
+}
+
+impl Held {
+    fn rotation(&mut self, id: &str) -> Result<&mut Rotation, Stop> {
+        let mut all = self.rotations.iter_mut();
+        all.find(|r| r.id == id)
+            .ok_or(Stop::say("No such rotation."))
+    }
+
+    fn holds(&self, login: &str) -> bool {
+        self.rotations.iter().any(|r| r.holds(login))
+    }
+
+    fn end_checks(&mut self, login: &str) {
+        for r in &mut self.rotations {
+            if r.check && r.open() && r.login == login {
+                r.end(State::Aborted);
+            }
+        }
+    }
+
+    /// Ends the open rotations begun before `before` whose new password no
+    /// form got, and gives their pending saves, to be thrown away.
+    fn drop_unfilled(&mut self, before: u64) -> Vec<String> {
+        let open = self.rotations.iter_mut().filter(|r| r.open());
+        let gone = open.filter(|r| !r.site_may_have_it() && r.started_at < before);
+        gone.map(|r| {
+            r.end(State::Aborted);
+            r.record.clone()
+        })
+        .collect()
+    }
+}
+
+/// Everything the tools remember: the access, and the rotations with their
+/// passwords. Shared by the calls under way.
+#[derive(Clone, Default)]
+pub struct AgentTools {
+    held: Arc<Mutex<Held>>,
+    /// The app's version, which `initialize` gives.
+    version: Arc<str>,
+}
+
+impl AgentTools {
+    pub fn new(version: &str) -> Self {
+        Self {
+            held: Arc::default(),
+            version: version.into(),
+        }
+    }
+
+    fn held(&self) -> MutexGuard<'_, Held> {
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// One frame from the agent: a JSON-RPC message.
+    pub fn frame(&self, body: &[u8]) -> Call {
+        let asked = mcp::read(body);
+        self.call(|run| async move { Step::Reply(mcp::answer(&run, asked).await) })
+    }
+
+    /// A page on `host`, in the browser, has a password form.
+    pub fn fill(&self, host: String) -> Call {
+        self.call(|run| async move { Step::Fill(run.fill(&host).await) })
+    }
+
+    /// The user ends the access.
+    pub fn end(&self) -> Call {
+        self.call(|run| async move {
+            run.end().await;
+            Step::Done
+        })
+    }
+
+    fn call<F: Future<Output = Step> + Send + 'static>(&self, f: impl FnOnce(Run) -> F) -> Call {
+        let port = Arc::new(Mutex::new(Port::default()));
+        let run = Run {
+            tools: self.clone(),
+            port: port.clone(),
+        };
+        Call {
+            work: Some(Box::pin(f(run))),
+            port,
+        }
+    }
+
+    /// The extension says what it filled for `rotation`.
+    pub fn filled(&self, rotation: &str, report: Report, now: u64) {
+        let mut held = self.held();
+        let Ok(r) = held.rotation(rotation) else {
+            return;
+        };
+        // A sign-in check is done once a password went in; what the page did
+        // after the form was sent comes later, and is kept.
+        if r.state == State::Done && report.after.is_some() {
+            r.report = Some(report);
+            return;
+        }
+        if !r.open() {
+            return;
+        }
+        // Whenever the report comes, and whatever form it was armed for (a
+        // reset page has new-password boxes too): the site may have it.
+        if report.new > 0 && !r.check {
+            r.change_filled = true;
+        }
+        if r.state != State::Filled {
+            return;
+        }
+        let current = report.current;
+        let nothing = !current && report.new == 0;
+        r.report = Some(report);
+        if r.check && current {
+            r.end(State::Done);
+        } else if nothing && r.armed_until.is_some_and(|t| t > now) {
+            // Armed for the rest of its time: the sign-in's next step.
+            r.state = State::Armed;
+        } else {
+            r.armed_until = None;
+        }
+    }
+
+    /// The vault locked: the passwords are wiped now. What has to be thrown
+    /// away is, at the next unlock.
+    pub fn locked(&self) {
+        for r in &mut self.held().rotations {
+            r.current.zeroize();
+            r.new.zeroize();
+        }
+    }
+
+    pub fn access(&self) -> Option<Access> {
+        self.held().grant.as_ref().map(|g| Access {
+            until: g.until,
+            ids: g.ids.iter().cloned().collect(),
+        })
+    }
+
+    /// Whether the access or the rotations changed since this was last asked.
+    pub fn take_changed(&self) -> bool {
+        std::mem::take(&mut self.held().changed)
+    }
+}
+
+// --------------------------------------------------------------- a call's way
+
+#[derive(Default)]
+struct Port {
+    now: u64,
+    step: Option<Step>,
+    answer: Option<Answer>,
+}
+
+/// A tool call, a page's question or an end of access, under way. Dropped
+/// before its end, it stops where it is.
+pub struct Call {
+    work: Option<Pin<Box<dyn Future<Output = Step> + Send>>>,
+    port: Arc<Mutex<Port>>,
+}
+
+impl Call {
+    /// What to do next, `now` (Unix milliseconds), after `answer` to the last
+    /// step ([`Answer::Done`] at first). After the last step: [`Step::Done`].
+    pub fn next(&mut self, answer: Answer, now: u64) -> Step {
+        let port = || self.port.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(work) = &mut self.work else {
+            return Step::Done;
+        };
+        {
+            let mut port = port();
+            port.now = now;
+            port.answer = Some(answer);
+        }
+        match work.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+            Poll::Ready(last) => {
+                self.work = None;
+                last
+            }
+            Poll::Pending => port().step.take().unwrap_or(Step::Done),
+        }
+    }
+}
+
+/// Why a tool stops: words for the agent.
+enum Stop {
+    Say(String),
+    /// The app could not do a step.
+    Failed,
+    NoTool,
+}
+
+impl Stop {
+    fn say(s: impl Into<String>) -> Self {
+        Stop::Say(s.into())
+    }
+}
+
+type Done<T> = Result<T, Stop>;
+
+fn refuse<T>(why: impl Into<String>) -> Done<T> {
+    Err(Stop::say(why))
+}
+
+/// While it lives, the user is being asked.
+struct Asking(AgentTools);
+
+impl Drop for Asking {
+    fn drop(&mut self) {
+        self.0.held().asking = false;
+    }
+}
+
+struct Run {
+    tools: AgentTools,
+    port: Arc<Mutex<Port>>,
+}
+
+impl Run {
+    fn held(&self) -> MutexGuard<'_, Held> {
+        self.tools.held()
+    }
+
+    fn port(&self) -> MutexGuard<'_, Port> {
+        self.port.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn now(&self) -> u64 {
+        self.port().now
+    }
+
+    fn seconds(&self) -> u64 {
+        self.now() / 1000
+    }
+
+    async fn app(&self, step: Step) -> Answer {
+        let mut step = Some(step);
+        std::future::poll_fn(|_| {
+            let mut port = self.port();
+            match step.take() {
+                Some(s) => {
+                    port.step = Some(s);
+                    Poll::Pending
+                }
+                None => port.answer.take().map_or(Poll::Pending, Poll::Ready),
+            }
+        })
+        .await
+    }
+
+    async fn read(&self) -> Option<Vault> {
+        match self.app(Step::Read).await {
+            Answer::Vault(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    async fn done(&self, step: Step) -> Done<()> {
+        match self.app(step).await {
+            Answer::Done => Ok(()),
+            Answer::Locked => refuse(LOCKED),
+            _ => Err(Stop::Failed),
+        }
+    }
+
+    /// Saves `e` as changed now.
+    async fn save(&self, e: &mut Entry) -> Done<()> {
+        e.updated_at = self.seconds().max(e.updated_at + 1);
+        self.done(Step::Save(Zeroizing::new(e.clone()))).await
+    }
+
+    async fn throw_away(&self, v: &mut Vault, records: Vec<String>) {
+        for record in records {
+            if v.pending(&record).is_none() {
+                continue;
+            }
+            v.pending.retain(|p| p.record != record);
+            let away = Step::Resolve {
+                record,
+                keep_for: None,
+            };
+            // One that cannot be now stays in Review, for the user.
+            let _ = self.done(away).await;
+        }
+    }
+
+    // ---------------------------------------------------------------- access
+
+    /// The vault, while the access holds.
+    async fn granted(&self) -> Done<Vault> {
+        let Some(until) = self.held().grant.as_ref().map(|g| g.until) else {
+            return refuse(NO_ACCESS);
+        };
+        if self.now() >= until {
+            self.end().await;
+            return refuse("Access ended: its time ran out. Ask again.");
+        }
+        let Some(mut v) = self.read().await else {
+            return refuse(LOCKED);
+        };
+        let abandoned = self.now().saturating_sub(ABANDON_MS);
+        let away = {
+            let mut held = self.held();
+            let held = &mut *held;
+            let Some(g) = &mut held.grant else {
+                return refuse(NO_ACCESS);
+            };
+            if g.session == Some(v.session) {
+                Some(held.drop_unfilled(abandoned))
+            } else if g.vault == v.id {
+                // Unlocked again: the rotations from before the lock end. What
+                // a form got stays a pending save for the user.
+                g.session = Some(v.session);
+                let away = held.drop_unfilled(u64::MAX);
+                held.rotations.clear();
+                Some(away)
+            } else {
+                None
+            }
+        };
+        let Some(away) = away else {
+            self.end().await;
+            return refuse("Access ended: another vault is open. Ask again.");
+        };
+        self.throw_away(&mut v, away).await;
+        Ok(v)
+    }
+
+    /// Ends the access. A new password no form got is thrown away: the site
+    /// has the old one. One that a form got stays a pending save.
+    async fn end(&self) {
+        {
+            let held = self.held();
+            if held.grant.is_none() && held.rotations.is_empty() {
+                return;
+            }
+        }
+        let vault = self.read().await;
+        let away = {
+            let mut held = self.held();
+            let away = held.drop_unfilled(u64::MAX);
+            held.grant = None;
+            held.rotations.clear();
+            held.made.clear();
+            held.changed = true;
+            away
+        };
+        if let Some(mut v) = vault {
+            self.throw_away(&mut v, away).await;
+        }
+    }
+
+    /// One question on the screen at a time.
+    fn asking(&self) -> Option<Asking> {
+        let mut held = self.held();
+        let free = !std::mem::replace(&mut held.asking, true);
+        free.then(|| Asking(self.tools.clone()))
+    }
+
+    /// Asks the user which logins the agent may change.
+    async fn request_access(&self, reason: &str) -> Done<Json> {
+        const NO: &str = "The user did not allow it.";
+        let Some(v) = self.read().await else {
+            return refuse(LOCKED);
+        };
+        let all = v.logins(self.seconds());
+        if all.is_empty() {
+            return refuse("This vault has no logins with a password.");
+        }
+        let suggested = all.iter().filter(|l| l.problems() > 0);
+        let ask = Ask {
+            reason: cut(reason, 500).to_owned(),
+            suggested: suggested.map(|l| l.id.clone()).collect(),
+            logins: all.clone(),
+        };
+        let choice = {
+            let Some(_asking) = self.asking() else {
+                return refuse(NO);
+            };
+            match self.app(Step::Ask(ask)).await {
+                Answer::Choice(Some(c)) if !c.ids.is_empty() => c,
+                _ => return refuse(NO),
+            }
+        };
+        // It may have locked while the user read.
+        let after = self.read().await;
+        if after.is_none_or(|a| a.session != v.session) {
+            return refuse(LOCKED);
+        }
+        let picked: BTreeSet<String> = choice.ids.into_iter().collect();
+        let allowed: Vec<Login> = all.into_iter().filter(|l| picked.contains(&l.id)).collect();
+        let minutes = choice.minutes.clamp(1, MAX_MINUTES);
+        let until = self.now() + u64::from(minutes) * 60_000;
+        {
+            let mut held = self.held();
+            held.grant = Some(Grant {
+                ids: allowed.iter().map(|l| l.id.clone()).collect(),
+                until,
+                vault: v.id.clone(),
+                session: Some(v.session),
+            });
+            held.made.clear();
+            held.changed = true;
+        }
+        let mut out = listing(allowed, &object! {})?;
+        out.put("until", Json::text(utc(until / 1000)));
+        Ok(out)
+    }
+
+    fn allows(&self, id: &str) -> bool {
+        let held = self.held();
+        held.grant.as_ref().is_some_and(|g| g.ids.contains(id))
+    }
+
+    /// A login the user allowed.
+    async fn allowed(&self, id: &str) -> Done<(Vault, Zeroizing<Entry>)> {
+        let v = self.granted().await?;
+        if !self.allows(id) {
+            return refuse(NOT_ALLOWED);
+        }
+        let Some(e) = v.entry(id) else {
+            return refuse(NO_LOGIN);
+        };
+        let e = Zeroizing::new(e.clone());
+        Ok((v, e))
+    }
+
+    /// One to change, with no rotation open: that would put the site and the
+    /// username back as they were.
+    async fn editable(&self, id: &str) -> Done<Zeroizing<Entry>> {
+        let (_, e) = self.allowed(id).await?;
+        if e.item.is_some() || e.file.is_some() {
+            return refuse(NO_LOGIN);
+        }
+        self.not_rotating(id)?;
+        Ok(e)
+    }
+
+    fn not_rotating(&self, id: &str) -> Done<()> {
+        if self.held().holds(id) {
+            return refuse(ROTATION_OPEN);
+        }
+        Ok(())
+    }
+
+    async fn list_logins(&self, args: &Json) -> Done<Json> {
+        let v = self.granted().await?;
+        let mut logins = v.logins(self.seconds());
+        logins.retain(|l| self.allows(&l.id));
+        listing(logins, args)
+    }
+
+    // ---------------------------------------------------- what a login says
+
+    /// A site that moved: the address as the Edit form takes it, its host the
+    /// new site and a page with a path the login page.
+    async fn set_site(&self, id: &str, url: &str) -> Done<Json> {
+        let mut e = self.editable(id).await?;
+        let host = sites::typed_host(url)
+            .map(|h| sites::without_www(&h).to_owned())
+            .filter(|h| h.contains('.') || h == "localhost");
+        let Some(host) = host else {
+            return refuse("url is not a site: give an address like https://login.example.com/ or example.com.");
+        };
+        let page = login_page::normalize_login_url(url, &host);
+        let old = start_page(&e).unwrap_or_else(|| format!("https://{}/", e.host));
+        let new = page.clone().unwrap_or_else(|| format!("https://{host}/"));
+        if host != e.host || page != e.login_url {
+            e.alt_hosts = clean_alt_hosts(&host, &e.alt_hosts);
+            e.host = host;
+            e.login_url = page;
+            self.save(&mut e).await?;
+        }
+        Ok(object! {
+            "login_id": Json::text(id),
+            "old": Json::text(old),
+            "new": Json::text(new),
+        })
+    }
+
+    async fn set_username(&self, id: &str, username: &str) -> Done<Json> {
+        let mut e = self.editable(id).await?;
+        let username = trim(username);
+        if length(username) > 500 || username.contains('\n') {
+            return refuse("A username is one line, 500 characters at most.");
+        }
+        let old = std::mem::replace(&mut e.username, username.to_owned());
+        if old != e.username {
+            self.save(&mut e).await?;
+        }
+        Ok(object! {
+            "login_id": Json::text(id),
+            "old": Json::text(old),
+            "new": Json::text(username),
+        })
+    }
+
+    /// The 2FA a site uses when it is not a code Vulti holds; no method clears it.
+    async fn set_second_factor(&self, id: &str, method: &str, detail: &str) -> Done<Json> {
+        let (_, mut e) = self.allowed(id).await?;
+        if !method.is_empty() && !SECOND_FACTOR_METHODS.contains(&method) {
+            let known = SECOND_FACTOR_METHODS.join(", ");
+            return refuse(format!("second_factor is one of {known}"));
+        }
+        e.second_factor = (!method.is_empty()).then(|| SecondFactor {
+            method: method.to_owned(),
+            detail: trim(detail).to_owned(),
+        });
+        self.save(&mut e).await?;
+        let mut out = object! { "login_id": Json::text(id) };
+        put_second_factor(&mut out, e.second_factor.as_ref());
+        Ok(out)
+    }
+
+    async fn set_label(&self, id: &str, label: &str) -> Done<Json> {
+        let (_, mut e) = self.allowed(id).await?;
+        let Some(label) = clean_label(label) else {
+            let known = LABELS.join(", ");
+            return refuse(format!("label is one of {known}, one of the user's own (24 characters at most), or empty to clear it"));
+        };
+        if e.label != label {
+            e.label.clone_from(&label);
+            self.save(&mut e).await?;
+        }
+        Ok(object! { "login_id": Json::text(id), "label": Json::text(label) })
+    }
+
+    /// `add`: one line under the login's notes. `replace`: all of them, only
+    /// with `was`, the notes the agent read, so none it has not read is lost.
+    async fn note(
+        &self,
+        id: &str,
+        add: Option<&str>,
+        replace: Option<&str>,
+        was: Option<&str>,
+    ) -> Done<Json> {
+        let (_, mut e) = self.allowed(id).await?;
+        let notes = match (add, replace) {
+            (Some(add), None) => {
+                let words = add.split(is_space).filter(|w| !w.is_empty());
+                let line = Zeroizing::new(words.collect::<Vec<_>>().join(" "));
+                if line.is_empty() {
+                    return refuse("Empty note.");
+                }
+                if length(&line) > NOTE_LINE_MAX {
+                    return refuse(format!(
+                        "A note line is {NOTE_LINE_MAX} characters at most."
+                    ));
+                }
+                with_note_line(&e.notes, &line)
+            }
+            (None, Some(replace)) => {
+                if was != Some(&*e.notes) {
+                    return refuse("Read the notes with vulti_list_logins first and pass them, unchanged, as was: replace is only for notes you have read.");
+                }
+                replace.to_owned()
+            }
+            _ => return refuse("Give add (a line to append) or replace, not both."),
+        };
+        let notes = Zeroizing::new(notes);
+        if *notes != e.notes {
+            e.notes.zeroize();
+            e.notes = notes.to_string();
+            self.save(&mut e).await?;
+        }
+        Ok(object! { "login_id": Json::text(id), "notes": Json::Text(notes) })
+    }
+
+    /// Set aside on every device, not deleted: the user can restore it.
+    async fn retire(&self, id: &str) -> Done<Json> {
+        let (_, mut e) = self.allowed(id).await?;
+        if e.retired_at == 0 {
+            self.not_rotating(id)?;
+            self.set_retired(&mut e).await?;
+        }
+        Ok(object! { "login_id": Json::text(id), "retired": Json::Bool(true) })
+    }
+
+    async fn set_retired(&self, e: &mut Entry) -> Done<()> {
+        e.retired_at = self.seconds().max(e.updated_at + 1);
+        self.save(e).await
+    }
+
+    /// One this access's agent made by mistake.
+    async fn retire_made(&self, id: &str) -> Done<Json> {
+        let v = self.granted().await?;
+        if !self.held().made.contains(id) {
+            return refuse("Only an entry you made in this access (vulti_move_secret, vulti_convert) can be retired this way.");
+        }
+        let Some(e) = v.entry(id) else {
+            return refuse("No such entry.");
+        };
+        if e.retired_at == 0 {
+            self.set_retired(&mut Zeroizing::new(e.clone())).await?;
+        }
+        Ok(object! { "entry_id": Json::text(id), "retired": Json::Bool(true) })
+    }
+
+    // -------------------------------------------------------------- secrets
+
+    /// A new secret key or secure note holding `text`.
+    async fn new_secret(&self, kind: &str, title: &str, text: Secret, notes: &str) -> Done<String> {
+        let note = kind == SECURE_NOTE;
+        let mut item = Item::default();
+        item.kind = if note { NOTE } else { SECRET }.to_owned();
+        item.title = trim(title).to_owned();
+        let mut notes = notes.to_owned();
+        if note {
+            notes = text.to_string();
+        } else {
+            item.fields.insert("type".into(), kind.into());
+            item.fields.insert("secret".into(), text.to_string());
+        }
+        let now = self.seconds();
+        let e = Zeroizing::new(Entry {
+            id: random_hex::<16>(),
+            notes,
+            created_at: now,
+            updated_at: now,
+            item: Some(item),
+            ..Entry::default()
+        });
+        let id = e.id.clone();
+        self.done(Step::Save(e)).await?;
+        Ok(id)
+    }
+
+    /// Text of the agent's own, kept. It cannot read or change it afterwards.
+    async fn add_secret(&self, kind: &str, title: &str, text: &str) -> Done<Json> {
+        self.granted().await?;
+        let title = trim(title);
+        if title.is_empty() {
+            return refuse("It needs a title.");
+        }
+        if length(title) > 200 {
+            return refuse("A title is 200 characters at most.");
+        }
+        if trim(text).is_empty() {
+            return refuse("Empty note.");
+        }
+        if length(text) > NOTE_MAX {
+            return refuse(format!("It is {NOTE_MAX} characters at most."));
+        }
+        secret_type(kind)?;
+        let text = Zeroizing::new(text.to_owned());
+        let id = self.new_secret(kind, title, text, "").await?;
+        Ok(
+            object! { "entry_id": Json::text(id), "title": Json::text(title), "type": Json::text(kind) },
+        )
+    }
+
+    /// What a login holds in its notes or its username, or a part of it, into
+    /// an entry of its own. The agent passes no value: `part` is text it has
+    /// already read.
+    async fn move_secret(&self, id: &str, asked: &MoveSecret<'_>) -> Done<Json> {
+        let MoveSecret {
+            kind, from, retire, ..
+        } = *asked;
+        let code = kind == "Code";
+        if !code && secret_type(kind).is_err() {
+            return refuse(format!("type is one of: {}, Code.", secret_types()));
+        }
+        let (_, mut e) = self.allowed(id).await?;
+        if e.item.is_some() || e.file.is_some() {
+            return refuse("That is not a login.");
+        }
+        let notes = from == "notes";
+        if !notes && from != "username" {
+            return refuse("from is notes or username.");
+        }
+        self.not_rotating(id)?;
+        let field = if notes { &e.notes } else { &e.username };
+        let field = Zeroizing::new(field.clone());
+        let moved = match asked.part.filter(|p| !p.is_empty()) {
+            Some(part) if !field.contains(part) => {
+                return refuse(format!("part is not in the login's {from}: pass text exactly as vulti_list_logins gave it."));
+            }
+            part => Zeroizing::new(part.unwrap_or(&field).to_owned()),
+        };
+        if trim(&moved).is_empty() {
+            return refuse(format!("Nothing to move: the {from} is empty."));
+        }
+        let characters = Json::whole(length(&moved));
+        if code {
+            self.move_code(&mut e, &moved, asked).await?;
+            return Ok(object! {
+                "login_id": Json::text(id),
+                "type": Json::text(kind),
+                "moved_characters": characters,
+                "notes_left": Json::Bool(!e.notes.is_empty()),
+            });
+        }
+        // The username is not in the title when it was the secret.
+        let named = [&*e.host, if notes { &e.username } else { "" }];
+        let title = title(asked.title, joined(&named, " · "), "Moved from a login");
+        let made = self.new_secret(kind, &title, moved.clone(), "").await?;
+        self.held().made.insert(made.clone());
+        let mut changed = false;
+        if notes {
+            let left = without(&field, &moved);
+            changed = left != e.notes;
+            e.notes.zeroize();
+            e.notes = left;
+        } else if !retire {
+            // A password saved as the username: it leaves it, empty until the
+            // user puts the real one in.
+            let left = trim(&field.replace(&**moved, "")).to_owned();
+            changed = left != e.username;
+            e.username.zeroize();
+            e.username = left;
+        }
+        if retire && e.retired_at == 0 {
+            self.set_retired(&mut e).await?;
+        } else if changed {
+            self.save(&mut e).await?;
+        }
+        Ok(object! {
+            "entry_id": Json::text(made),
+            "title": Json::text(title),
+            "type": Json::text(kind),
+            "moved_characters": characters,
+            "notes_left": Json::Bool(!e.notes.is_empty()),
+            "retired": Json::Bool(e.retired_at != 0),
+            "username_cleared": Json::Bool(!notes && !retire && e.username.is_empty()),
+        })
+    }
+
+    /// A 2FA setup key in the notes becomes the login's own code, which Vulti
+    /// then fills.
+    async fn move_code(&self, e: &mut Entry, moved: &str, asked: &MoveSecret<'_>) -> Done<()> {
+        if asked.from != "notes" {
+            return refuse("A code is moved from the notes.");
+        }
+        if asked.retire {
+            return refuse("A code stays with its login: retire is not taken with Code.");
+        }
+        if e.totp.is_some() {
+            return refuse("The login has a code already: nothing was moved.");
+        }
+        let Some(code) = setup_key(moved, &e.host, &e.username) else {
+            return refuse("That is not a 2FA setup key (base32, 16 characters or more, or an otpauth:// address): nothing was moved.");
+        };
+        e.totp = Some(code);
+        let left = without(&e.notes, moved);
+        e.notes.zeroize();
+        e.notes = left;
+        self.save(e).await
+    }
+
+    /// A login that is not a web account (a wallet's or a network's password)
+    /// as a secret key or secure note: its password, username, site and notes
+    /// go with it, and the login is retired.
+    async fn convert(&self, id: &str, kind: &str, title_asked: Option<&str>) -> Done<Json> {
+        secret_type(kind)?;
+        let mut e = self.editable(id).await?;
+        if e.password.is_empty() {
+            return refuse("The login has no password to convert.");
+        }
+        let fallback = if e.label.is_empty() {
+            joined(&[&e.host, &e.username], " · ")
+        } else {
+            e.label.clone()
+        };
+        let title = title(title_asked, fallback, "Converted login");
+        let line = |name: &str, value: &str| {
+            let there = !value.is_empty();
+            Zeroizing::new(if there {
+                format!("{name}: {value}")
+            } else {
+                String::new()
+            })
+        };
+        let about = [line("Username", &e.username), line("Site", &e.host)];
+        let about = Zeroizing::new(joined(&[&about[0], &about[1]], "\n"));
+        let rest = Zeroizing::new(joined(&[&about, &e.notes], "\n\n"));
+        let secret = if kind == SECURE_NOTE {
+            Zeroizing::new(joined(&[&line("Password", &e.password), &rest], "\n\n"))
+        } else {
+            Zeroizing::new(e.password.clone())
+        };
+        let made = self.new_secret(kind, &title, secret, &rest).await?;
+        self.held().made.insert(made.clone());
+        self.set_retired(&mut e).await?;
+        Ok(object! {
+            "entry_id": Json::text(made),
+            "title": Json::text(title),
+            "type": Json::text(kind),
+            "login_id": Json::text(id),
+            "retired": Json::Bool(true),
+        })
+    }
+
+    // ------------------------------------------------------------- rotation
+
+    /// `index`: which password the site still has, 0 the login's, 1 the one
+    /// before it (a new one was kept in Vulti but never reached the site), up
+    /// to 4. The fills use that one as the current password.
+    async fn start(&self, id: &str, kind: PasswordKind, index: i64) -> Done<Json> {
+        let index = password_index(index)?;
+        let (mut v, e) = self.allowed(id).await?;
+        if e.host.is_empty() || e.password.is_empty() {
+            return refuse(NO_LOGIN);
+        }
+        let current = nth_password(&e, index)?;
+        let earlier: Vec<String> = {
+            let mut held = self.held();
+            held.end_checks(id);
+            let earlier = held.rotations.iter().filter(|r| r.holds(id));
+            earlier.map(|r| r.id.clone()).collect()
+        };
+        for r in earlier {
+            // The site may have the new password already.
+            if self.held().rotation(&r)?.state == State::Filled {
+                return refuse(format!(
+                    "Rotation {r} for this login has filled a form: commit or abort it first."
+                ));
+            }
+            self.settle(&mut v, &r, false).await?;
+        }
+        let Answer::Password(new) = self.app(Step::NewPassword(kind)).await else {
+            return Err(Stop::Failed);
+        };
+        // A locked Add for the same site and username: kept, it changes only
+        // the password. Marked on every device: the site has not taken it yet.
+        let now = self.seconds();
+        let proposal = Zeroizing::new(Entry {
+            id: random_hex::<16>(),
+            host: e.host.clone(),
+            username: e.username.clone(),
+            password: new.to_string(),
+            quick: e.quick,
+            created_at: now,
+            updated_at: now,
+            agent_change: true,
+            ..Entry::default()
+        });
+        let after = match self.app(Step::Propose(proposal)).await {
+            Answer::Vault(v) => v,
+            Answer::Locked => return refuse(LOCKED),
+            _ => return Err(Stop::Failed),
+        };
+        let mut saves = after.pending.iter();
+        let mine = saves.find(|p| p.password == new && p.matches.iter().any(|m| m == id));
+        let Some(record) = mine.map(|p| p.record.clone()) else {
+            return refuse("Vulti could not hold the new password; nothing was changed.");
+        };
+        let r = Rotation {
+            id: random_hex::<8>(),
+            login: id.to_owned(),
+            host: e.host.clone(),
+            username: e.username.clone(),
+            current,
+            new,
+            record,
+            state: State::Started,
+            change: true,
+            armed_until: None,
+            report: None,
+            asked_from: Vec::new(),
+            started_at: self.now(),
+            change_filled: false,
+            kept_for_review: false,
+            check: false,
+        };
+        let out = r.json();
+        let mut held = self.held();
+        held.rotations.push(r);
+        held.changed = true;
+        Ok(out)
+    }
+
+    /// One sign-in fill in the next two minutes with a password Vulti holds:
+    /// the login's, an earlier one, or its newest pending save's. It tells
+    /// which one the site takes.
+    async fn check_signin(&self, id: &str, index: i64, pending: bool) -> Done<Json> {
+        let index = password_index(index)?;
+        let (v, e) = self.allowed(id).await?;
+        if e.host.is_empty() || e.item.is_some() || e.file.is_some() {
+            return refuse(NO_LOGIN);
+        }
+        if self.held().holds(id) {
+            return refuse("A rotation of this login is open: use its own vulti_arm_fill.");
+        }
+        let password = if pending {
+            let saves = v.pending.iter().filter(|p| {
+                p.matches.iter().any(|m| m == id) && !p.retire && !p.password.is_empty()
+            });
+            // The newest; the first of two as new.
+            let newest = saves.reduce(|a, b| if b.saved_at > a.saved_at { b } else { a });
+            let Some(p) = newest else {
+                return refuse("This login has no pending new password.");
+            };
+            p.password.clone()
+        } else {
+            nth_password(&e, index)?
+        };
+        let now = self.now();
+        let r = Rotation {
+            id: random_hex::<8>(),
+            login: id.to_owned(),
+            host: e.host.clone(),
+            username: e.username.clone(),
+            current: password,
+            new: Secret::default(),
+            record: String::new(),
+            state: State::Armed,
+            change: false,
+            armed_until: Some(now + ARM_MS),
+            report: None,
+            asked_from: Vec::new(),
+            started_at: now,
+            change_filled: false,
+            kept_for_review: false,
+            check: true,
+        };
+        let out = r.json();
+        let mut held = self.held();
+        held.end_checks(id);
+        held.rotations.push(r);
+        Ok(out)
+    }
+
+    /// The next form on the login's site is filled, once, within two minutes.
+    async fn arm(&self, id: &str, form: &str) -> Done<Json> {
+        self.granted().await?;
+        let now = self.now();
+        let mut held = self.held();
+        let r = held.rotation(id)?;
+        still_open(r)?;
+        if r.check {
+            return refuse("That is a sign-in check: call vulti_check_signin again.");
+        }
+        if form != "login" && form != "change" {
+            return refuse("form is \"login\" or \"change\".");
+        }
+        r.change = form == "change";
+        r.state = State::Armed;
+        r.armed_until = Some(now + ARM_MS);
+        r.report = None;
+        r.asked_from.clear();
+        Ok(r.json())
+    }
+
+    /// A page on `host` has a password form: the rotation armed for its site,
+    /// if any. The login's alternate sites count as its own: the user's list,
+    /// read now, which no tool can add to.
+    async fn fill(&self, host: &str) -> Option<Fill> {
+        let v = self.granted().await.ok()?;
+        let site = normalize_host(host).ok()?;
+        let now = self.now();
+        let mut held = self.held();
+        let on_site = |r: &Rotation| {
+            let alternate = |e: &Entry| {
+                e.alt_hosts
+                    .iter()
+                    .any(|a| normalize_host(a).ok().as_ref() == Some(&site))
+            };
+            site_of_login(&r.host).as_ref() == Some(&site)
+                || v.entry(&r.login).is_some_and(alternate)
+        };
+        let mut armed = held.rotations.iter_mut().filter(|r| r.armed(now));
+        let Some(r) = armed.find(|r| on_site(r)) else {
+            // The status tells: the sign-in may be on a site that is not on
+            // the login's list.
+            for r in held.rotations.iter_mut().filter(|r| r.armed(now)) {
+                if r.asked_from.len() < 3 && !r.asked_from.iter().any(|h| h == host) {
+                    r.asked_from.push(host.to_owned());
+                }
+            }
+            return None;
+        };
+        // The arm lasts until the extension says that a password went in: a
+        // step with no password box yet does not spend it.
+        r.state = State::Filled;
+        let code = |t: &Totp| {
+            t.code_at(now / 1000)
+                .ok()
+                .map(|(code, _)| Zeroizing::new(code))
+        };
+        let totp = v.entry(&r.login).and_then(|e| e.totp.as_ref());
+        Some(Fill {
+            rotation: r.id.clone(),
+            change: r.change,
+            username: r.username.clone(),
+            current: r.current.clone(),
+            new: r.new.clone(),
+            code: totp.filter(|_| !r.change).and_then(code),
+        })
+    }
+
+    async fn status(&self, id: &str) -> Done<Json> {
+        self.granted().await?;
+        let now = self.now();
+        let mut held = self.held();
+        let r = held.rotation(id)?;
+        if r.state == State::Armed && !r.armed(now) {
+            r.end(State::Started);
+        }
+        Ok(r.json())
+    }
+
+    async fn commit(&self, id: &str) -> Done<Json> {
+        let mut v = self.granted().await?;
+        {
+            let mut held = self.held();
+            let r = held.rotation(id)?;
+            still_open(r)?;
+            if r.check {
+                return refuse("A sign-in check has nothing to commit.");
+            }
+            // Only once a form had it, unless the user has kept it already.
+            if !r.change_filled && !v.has_password(&r.login, &r.new) {
+                return refuse("The site's change form was never filled with this new password, so the site still has the old one. Arm a \"change\" fill and fill the change form first, or abort.");
+            }
+        }
+        self.settle(&mut v, id, true).await?;
+        Ok(self.held().rotation(id)?.json())
+    }
+
+    async fn abort(&self, id: &str) -> Done<Json> {
+        let mut v = self.granted().await?;
+        {
+            let mut held = self.held();
+            let r = held.rotation(id)?;
+            still_open(r)?;
+            // The site may have it: not dropped.
+            r.kept_for_review = !r.check && r.site_may_have_it() && v.pending(&r.record).is_some();
+            if r.check || r.kept_for_review {
+                r.end(State::Aborted);
+                return Ok(r.json());
+            }
+        }
+        self.settle(&mut v, id, false).await?;
+        Ok(self.held().rotation(id)?.json())
+    }
+
+    /// Settles a rotation's pending save. One settled already, by the user or
+    /// on another device: a commit holds if the login has the new password,
+    /// an abort if it does not.
+    async fn settle(&self, v: &mut Vault, id: &str, commit: bool) -> Done<()> {
+        let (record, login, new) = {
+            let mut held = self.held();
+            let r = held.rotation(id)?;
+            (r.record.clone(), r.login.clone(), r.new.clone())
+        };
+        let end = |state| {
+            if let Ok(r) = self.held().rotation(id) {
+                r.end(state);
+            }
+        };
+        if v.pending(&record).is_some() {
+            v.pending.retain(|p| p.record != record);
+            let keep_for = commit.then_some(login);
+            self.done(Step::Resolve { record, keep_for }).await?;
+        } else if v.has_password(&login, &new) != commit {
+            if commit {
+                return refuse(
+                    "The new password was already settled in Vulti, and not kept. Nothing changed.",
+                );
+            }
+            // The user kept it in Review: ended, and said plainly.
+            end(State::Aborted);
+            return refuse("Not aborted cleanly: the user kept this new password in Vulti before you finished, so Vulti now holds it while the site may still have the old one. Tell the user which login, so they can sign in with the old password and set this one, or put the old one back in Vulti.");
+        }
+        end(if commit {
+            State::Committed
+        } else {
+            State::Aborted
+        });
+        Ok(())
+    }
+
+    // --------------------------------------------------------- pending saves
+
+    /// The login a pending save is for, of those the user allowed.
+    fn login_of(&self, p: &Pending) -> Option<String> {
+        p.matches.iter().find(|m| self.allows(m)).cloned()
+    }
+
+    /// The pending saves for the logins the user allowed (no passwords).
+    async fn list_pending(&self) -> Done<Json> {
+        let v = self.granted().await?;
+        let mut list = Vec::new();
+        for p in &v.pending {
+            let Some(login) = self.login_of(p) else {
+                continue;
+            };
+            let held = self.held();
+            let rotation = held.rotations.iter().find(|r| r.record == p.record);
+            let source = match rotation {
+                Some(r) => format!("rotation {} ({})", r.id, r.state.word()),
+                None if p.agent_change => "an agent's rotation (ended)".into(),
+                None if p.retire => "a retire".into(),
+                None if p.edit => "an edit".into(),
+                None => "a sign-in or sign-up in the browser".into(),
+            };
+            let kind = match (p.retire, p.edit) {
+                (true, _) => "retire",
+                (_, true) => "edit",
+                _ => "password",
+            };
+            list.push(object! {
+                "pending_id": Json::text(&*p.record),
+                "login_id": Json::text(login),
+                "site": Json::text(&*p.host),
+                "username": Json::text(&*p.username),
+                "agent_change": Json::Bool(p.agent_change),
+                "source": Json::text(source),
+                "saved_at": Json::Whole(p.saved_at as i64),
+                "kind": Json::text(kind),
+            });
+        }
+        let count = Json::whole(list.len());
+        Ok(object! { "pending": Json::List(list), "count": count })
+    }
+
+    /// Keeps or discards a pending save, as the user's Review buttons do. An
+    /// agent's new password is kept only when the site showed that it took
+    /// it; an open rotation's is settled by commit or abort.
+    async fn settle_pending(&self, record: &str, keep: bool, site_took_it: bool) -> Done<Json> {
+        let v = self.granted().await?;
+        let Some(p) = v.pending(record) else {
+            return refuse("No such pending save.");
+        };
+        let Some(login) = self.login_of(p) else {
+            return refuse("That pending save is not for a login the user allowed.");
+        };
+        {
+            let held = self.held();
+            let mut open = held.rotations.iter().filter(|r| r.open());
+            if let Some(r) = open.find(|r| r.record == record) {
+                return refuse(format!(
+                    "That is rotation {}'s new password: commit or abort the rotation.",
+                    r.id
+                ));
+            }
+        }
+        if keep && p.agent_change && !site_took_it {
+            return refuse("An agent's new password: keep it only once the site showed it took it (site_took_it: true); otherwise discard it.");
+        }
+        self.done(Step::Resolve {
+            record: record.to_owned(),
+            keep_for: keep.then(|| login.clone()),
+        })
+        .await?;
+        Ok(object! {
+            "pending_id": Json::text(record),
+            "login_id": Json::text(login),
+            "settled": Json::text(if keep { "kept" } else { "discarded" }),
+        })
+    }
+}
+
+/// What `vulti_move_secret` is asked.
+struct MoveSecret<'a> {
+    kind: &'a str,
+    from: &'a str,
+    part: Option<&'a str>,
+    title: Option<&'a str>,
+    retire: bool,
+}
+
+impl Vault {
+    fn has_password(&self, login: &str, password: &Secret) -> bool {
+        self.entry(login).is_some_and(|e| e.password == **password)
+    }
+}
+
+// ------------------------------------------------------------------- helpers
+
+fn still_open(r: &Rotation) -> Done<()> {
+    if r.open() {
+        return Ok(());
+    }
+    refuse(format!("That rotation is {}.", r.state.word()))
+}
+
+fn password_index(index: i64) -> Done<usize> {
+    match index {
+        0..=4 => Ok(index as usize),
+        _ => refuse("password_index is 0 to 4."),
+    }
+}
+
+fn nth_password(e: &Entry, index: usize) -> Done<Secret> {
+    let earlier = e.password_history.iter().map(|p| &p.password);
+    let mut all = std::iter::once(&e.password).chain(earlier);
+    match all.nth(index).filter(|p| !p.is_empty()) {
+        Some(p) => Ok(Zeroizing::new(p.clone())),
+        None => refuse(NO_INDEX),
+    }
+}
+
+fn secret_types() -> String {
+    format!("{}, {SECURE_NOTE}", SECRET_TYPES.join(", "))
+}
+
+fn secret_type(kind: &str) -> Done<()> {
+    if kind == SECURE_NOTE || SECRET_TYPES.contains(&kind) {
+        return Ok(());
+    }
+    refuse(format!("type is one of: {}.", secret_types()))
+}
+
+/// The title asked for, at most 200 characters, else `fallback`, else `last`.
+fn title(asked: Option<&str>, fallback: String, last: &str) -> String {
+    let asked = cut(trim(asked.unwrap_or("")), 200);
+    if !asked.is_empty() {
+        asked.to_owned()
+    } else if !fallback.is_empty() {
+        fallback
+    } else {
+        last.to_owned()
+    }
+}
+
+fn joined(parts: &[&str], with: &str) -> String {
+    let there: Vec<&str> = parts.iter().copied().filter(|p| !p.is_empty()).collect();
+    there.join(with)
+}
+
+/// `notes` without `moved`, and without the blank lines it leaves.
+fn without(notes: &str, moved: &str) -> String {
+    let mut left = Zeroizing::new(notes.replace(moved, ""));
+    while left.contains("\n\n\n") {
+        left = Zeroizing::new(left.replace("\n\n\n", "\n\n"));
+    }
+    trim(&left).to_owned()
+}
+
+/// An `otpauth://` address, or a base32 key of 16 characters or more. `None`
+/// for anything else, so a password or a word never becomes a code.
+fn setup_key(text: &str, issuer: &str, account: &str) -> Option<Totp> {
+    let t = trim(text);
+    let scheme = "otpauth://";
+    if t.get(..scheme.len())
+        .is_some_and(|s| s.eq_ignore_ascii_case(scheme))
+    {
+        return crate::totp::parse_otpauth(t).ok();
+    }
+    let key = t.chars().filter(|c| !matches!(c, ' ' | '-'));
+    let key = Zeroizing::new(key.collect::<String>().to_ascii_uppercase());
+    let key = key.trim_end_matches('=');
+    let base32 = |b: u8| b.is_ascii_uppercase() || (b'2'..=b'7').contains(&b);
+    if key.len() < 16 || !key.bytes().all(base32) {
+        return None;
+    }
+    Totp::from_secret(key, issuer, account).ok()
+}
+
+/// Length as the apps count it.
+fn length(s: &str) -> usize {
+    s.encode_utf16().count()
+}
+
+/// The first `max` of [`length`], no character cut in two.
+fn cut(s: &str, max: usize) -> &str {
+    let mut room = max;
+    let end = s.char_indices().find(|(_, c)| {
+        let fits = c.len_utf16() <= room;
+        room = room.saturating_sub(c.len_utf16());
+        !fits
+    });
+    end.map_or(s, |(at, _)| &s[..at])
+}
+
+fn random_hex<const N: usize>() -> String {
+    let mut bytes = [0; N];
+    OsRng.fill_bytes(&mut bytes);
+    hex::encode(bytes)
+}
+
+/// `2026-12-25T09:30:00Z`.
+fn utc(seconds: u64) -> String {
+    // Days since 1 March of year 0 (H. Hinnant's days-to-civil).
+    let days = seconds / 86_400 + 719_468;
+    let (era, day) = (days / 146_097, days % 146_097);
+    let year = (day - day / 1_460 + day / 36_524 - day / 146_096) / 365;
+    let day = day - (365 * year + year / 4 - year / 100);
+    let month = (5 * day + 2) / 153;
+    let day = day - (153 * month + 2) / 5 + 1;
+    let month = if month < 10 { month + 3 } else { month - 9 };
+    let year = era * 400 + year + u64::from(month <= 2);
+    let s = seconds % 86_400;
+    let (h, m, s) = (s / 3600, s / 60 % 60, s % 60);
+    format!("{year:04}-{month:02}-{day:02}T{h:02}:{m:02}:{s:02}Z")
+}
+
+/// Counts of all `logins`, then one page of those `args` picks (site, label,
+/// problem, offset, limit), worst first: a vault can hold hundreds, too many
+/// for an agent at once.
+fn listing(logins: Vec<Login>, args: &Json) -> Done<Json> {
+    const PAGE: i64 = 50;
+    const MAX_PAGE: i64 = 200;
+    let count = |f: fn(&Login) -> bool| Json::whole(logins.iter().filter(|l| f(l)).count());
+    let counts = object! {
+        "allowed": Json::whole(logins.len()),
+        "weak": count(|l| l.weak),
+        "reused": count(|l| l.reused),
+        "old": count(|l| l.old),
+        "fine": count(|l| l.problems() == 0),
+    };
+    let mut picked = logins;
+    let site = sites::lower(trim(args.str("site").unwrap_or("")));
+    picked.retain(|l| sites::lower(&l.site).contains(&site));
+    match args.str("label").unwrap_or("") {
+        "" => {}
+        "none" => picked.retain(|l| l.label.is_empty()),
+        label => {
+            let Some(label) = clean_label(label).filter(|l| !l.is_empty()) else {
+                return refuse("label is none or a label of 24 characters at most");
+            };
+            let label = sites::lower(&label);
+            picked.retain(|l| sites::lower(&l.label) == label);
+        }
+    }
+    match args.str("problem").unwrap_or("") {
+        "" => {}
+        "any" => picked.retain(|l| l.problems() > 0),
+        "weak" => picked.retain(|l| l.weak),
+        "reused" => picked.retain(|l| l.reused),
+        "old" => picked.retain(|l| l.old),
+        _ => return refuse("problem is any, weak, reused or old"),
+    }
+    picked.sort_by(Login::worst_first);
+    let offset = args
+        .number("offset")
+        .unwrap_or(0)
+        .clamp(0, i64::from(i32::MAX)) as usize;
+    let limit = args.number("limit").unwrap_or(PAGE).clamp(1, MAX_PAGE) as usize;
+    let shown: Vec<Json> = picked
+        .iter()
+        .skip(offset)
+        .take(limit)
+        .map(Login::json)
+        .collect();
+    let next = offset + shown.len();
+    let mut out = object! {
+        "counts": counts,
+        "matching": Json::whole(picked.len()),
+        "logins": Json::List(shown),
+    };
+    if next < picked.len() {
+        out.put("next_offset", Json::whole(next));
+    }
+    Ok(out)
+}
