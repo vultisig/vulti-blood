@@ -47,8 +47,6 @@ namespace actlog.p384
     inf: u64,
 }
 
-@inline(always) fn fmul(a: [u64; 6], b: [u64; 6]) -> [u64; 6] { mmul(a, b, FP) }
-@inline(always) fn fsqr(a: [u64; 6]) -> [u64; 6] { mmul(a, a, FP) }
 @inline(always) fn fadd(a: [u64; 6], b: [u64; 6]) -> [u64; 6] { madd(a, b, FP) }
 @inline(always) fn fsub(a: [u64; 6], b: [u64; 6]) -> [u64; 6] { msub(a, b, FP) }
 @inline(always) fn fdbl(a: [u64; 6]) -> [u64; 6] { madd(a, a, FP) }
@@ -179,9 +177,35 @@ fn curve_rhs(x: [u64; 6]) -> [u64; 6] {
     fadd(fsub(fmul(fsqr(x), x), ftriple(x)), CURVE_B)
 }
 
+/// a^(2^n), n a public count.
+fn fsqr_n(a: [u64; 6], n: u64) -> [u64; 6] {
+    let r = a
+    for _ in 0..n { r = fsqr(r) }
+    r
+}
+
+/// a^((p + 1) / 4), p being 3 mod 4: the exponent is
+/// 2^30 (1 + 2^64 (2^32 - 1) + 2^97 (2^255 - 1)), and x<k> below is
+/// a^(2^k - 1). 383 squarings and 13 multiplications whatever a is.
+fn root_power(a: [u64; 6]) -> [u64; 6] {
+    let x2 = fmul(fsqr(a), a)
+    let x3 = fmul(fsqr(x2), a)
+    let x6 = fmul(fsqr_n(x3, 3), x3)
+    let x12 = fmul(fsqr_n(x6, 6), x6)
+    let x15 = fmul(fsqr_n(x12, 3), x3)
+    let x30 = fmul(fsqr_n(x15, 15), x15)
+    let x32 = fmul(fsqr_n(x30, 2), x2)
+    let x60 = fmul(fsqr_n(x30, 30), x30)
+    let x120 = fmul(fsqr_n(x60, 60), x60)
+    let x240 = fmul(fsqr_n(x120, 120), x120)
+    let x255 = fmul(fsqr_n(x240, 15), x15)
+    let r = fmul(fsqr_n(x255, 33), x32)
+    fsqr_n(fmul(fsqr_n(r, 64), a), 30)
+}
+
 /// A square root of `a` and 1, or anything and 0 if it has none.
 pub fn fsqrt(a: [u64; 6]) -> ([u64; 6], u64) {
-    let r = mpow_public(a, P_SQRT_E, FP)
+    let r = root_power(a)
     (r, eq(fsqr(r), a))
 }
 

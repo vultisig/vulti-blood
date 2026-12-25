@@ -3,14 +3,15 @@
 operation, the secrets marked undefined, and lists each place where a branch
 or an address depended on one: the function, its offset, and its callers.
 
-    python3 harness-actlog/tools/taint.py <taint binary> [blood|rust|both] [operations...]"""
+    python3 harness-actlog/tools/taint.py <taint binary> [operations...]
+
+Only Blood is run: taint.rs has no Rust side."""
 import bisect, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
 OPS = ["record", "set_decoy", "keep_decoy"]
 exe = sys.argv[1]
-side = sys.argv[2] if len(sys.argv) > 2 else "both"
-ops = sys.argv[3:] or OPS
+ops = sys.argv[2:] or OPS
 base = {}
 for l in subprocess.run(["nm", exe], stdout=subprocess.PIPE, text=True).stdout.splitlines():
     p = l.split()
@@ -47,7 +48,7 @@ def one(job):
 def lengths(op):
     return [0]
 
-jobs = [(s, o, n) for s in (["blood", "rust"] if side == "both" else [side]) for o in ops for n in lengths(o)]
+jobs = [(s, o, n) for s in ["blood"] for o in ops for n in lengths(o)]
 distinct = {}
 with ThreadPoolExecutor(4) as pool:
     for s, op, ran, total, found in pool.map(one, jobs):
