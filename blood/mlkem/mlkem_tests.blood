@@ -1,0 +1,433 @@
+// Tests of the ML-KEM experiment. No secret is printed: failures show
+// hashes, lengths and counts only.
+namespace mlkem
+
+// ---- arithmetic -----------------------------------------------------------
+
+test "compress equals the rounded division for every input" {
+    // The reference definition, with the division this module must not use.
+    for d in [1u64, 4, 5, 10, 11] {
+        for x in 0..3329u64 {
+            let want: u64 = (((x << d) * 2 + 3329) / (2 * 3329)) & ((1u64 << d) - 1)
+            assert compress(x, d) == want
+        }
+    }
+}
+
+test "the multiply-shift is the division by q over its whole range" {
+    let n: u64 = 0
+    let bad: u64 = 0
+    while n <= (3328u64 << 11) + 1664 {
+        if (n * 2580335) >> 33 != n / 3329 { bad = bad + 1 }
+        n = n + 1
+    }
+    assert bad == 0
+}
+
+test "decompress equals the rounded division, and compress undoes it" {
+    for d in [1u64, 4, 5, 10, 11] {
+        for y in 0..(1u64 << d) {
+            let want: u64 = (y * 3329 * 2 + (1u64 << d)) / (2u64 << d)
+            assert decompress(y, d) == want
+            assert compress(decompress(y, d), d) == y
+        }
+    }
+}
+
+test "reductions agree with the remainder" {
+    let a: i32 = -32768
+    while a <= 32767 {
+        let r: i32 = barrett_reduce(a.to_i16()).to_i32()
+        assert r >= -1664 && r <= 1664
+        assert ((r - a) % 3329) == 0
+        assert canon(r.to_i16()) == (((a % 3329) + 3329) % 3329).to_u64()
+        a = a + 1
+    }
+    // mont_reduce(a) * 2^16 == a (mod q) over a spread of the input range.
+    let x: i64 = -109084672
+    while x < 109084672 {
+        let m: i64 = mont_reduce(x.to_i32()).to_i64()
+        assert m > -3329 && m < 3329
+        assert ((m * 65536 - x) % 3329) == 0
+        x = x + 4099
+    }
+}
+
+fn fill(mut p: Poly, seed: u8) {
+    let buf: [u8; 512] = [0; 512]
+    let one: [u8; 1] = [seed]
+    std.crypto.shake128_into(one, mut buf)
+    for i in 0..256u64 {
+        let v: u64 = (buf[2 * i].to_u64() | (buf[2 * i + 1].to_u64() << 8)) % 3329
+        p.c[i] = v.to_i16()
+    }
+}
+
+test "the inverse transform undoes the transform" {
+    for seed in 0..8u8 {
+        let p = Poly.zero()
+        fill(mut p, seed)
+        let q = Poly.zero()
+        fill(mut q, seed)
+        ntt(mut q.c)
+        inv_ntt(mut q.c)
+        // inv_ntt leaves a factor 2^16: remove it with one Montgomery step.
+        for i in 0..256u64 {
+            assert canon(barrett_reduce(mont_reduce(q.c[i].to_i32()))) == canon(p.c[i])
+        }
+    }
+}
+
+test "the transform multiplies polynomials modulo x^256 + 1" {
+    let a = Poly.zero()
+    fill(mut a, 11)
+    let b = Poly.zero()
+    fill(mut b, 12)
+    // Schoolbook product, reduced by x^256 = -1.
+    let want: [i64; 256] = [0; 256]
+    for i in 0..256u64 {
+        for j in 0..256u64 {
+            let p: i64 = a.c[i].to_i64() * b.c[j].to_i64()
+            if i + j < 256 {
+                want[i + j] = (want[i + j] + p) % 3329
+            } else {
+                want[i + j - 256] = (want[i + j - 256] - p) % 3329
+            }
+        }
+    }
+    ntt(mut a.c)
+    ntt(mut b.c)
+    let r = Poly.zero()
+    basemul_acc(mut r.c, a.c, b.c)
+    reduce(mut r.c)
+    inv_ntt(mut r.c)
+    for i in 0..256u64 {
+        assert canon(barrett_reduce(r.c[i])) == ((want[i] + 3329) % 3329).to_u64()
+    }
+}
+
+test "encodings round-trip at every width" {
+    let p = Poly.zero()
+    fill(mut p, 3)
+    let buf: [u8; 384] = [0; 384]
+    encode_poly(mut buf, p, 12)
+    let q = Poly.zero()
+    decode_poly(mut q, buf, 12)
+    for i in 0..256u64 { assert q.c[i] == p.c[i] }
+    for d in [1u64, 4, 5, 10, 11] {
+        encode_poly(mut buf[0..(32 * d)], p, d)
+        decode_poly(mut q, buf[0..(32 * d)], d)
+        for i in 0..256u64 {
+            assert q.c[i].to_u64() == decompress(compress(p.c[i].to_u64(), d), d)
+        }
+    }
+}
+
+test "noise stays within eta" {
+    for eta in [2u64, 3] {
+        let p = Poly.zero()
+        let seed: [u8; 32] = [7; 32]
+        let total: i64 = 0
+        for nonce in 0..16u8 {
+            noise(mut p, seed, nonce, eta)
+            for i in 0..256u64 {
+                let v: i64 = p.c[i].to_i64()
+                assert v >= 0 - eta.to_i64() && v <= eta.to_i64()
+                total = total + v
+            }
+        }
+        // 4096 centered samples: the sum is near zero.
+        assert total > -400 && total < 400
+    }
+}
+
+// ---- the KEM --------------------------------------------------------------
+
+fn seed32(tag: u8) -> [u8; 32] {
+    let out: [u8; 32] = [0; 32]
+    let one: [u8; 2] = [0x6b, tag]
+    std.crypto.shake128_into(one, mut out)
+    out
+}
+
+test "sizes are those of the parameter set" {
+    assert K == 2 || K == 3 || K == 4
+    assert EK_LEN == 384 * K + 32
+    assert DK_LEN == 768 * K + 96
+    assert CT_LEN == 32 * (DU * K + DV)
+    if K == 3 {
+        assert EK_LEN == 1184
+        assert DK_LEN == 2400
+        assert CT_LEN == 1088
+    }
+}
+
+test "round trip" {
+    for t in 0..20u8 {
+        let d = seed32(t)
+        let z = seed32(t + 100)
+        let m = seed32(t + 200)
+        let ek = std.bytes.Bytes.zeroed(EK_LEN)
+        let dk = std.bytes.Bytes.zeroed(DK_LEN)
+        keygen_internal(d, z, mut ek.slice_mut(0, EK_LEN), mut dk.slice_mut(0, DK_LEN))?
+        assert check_ek(ek)
+        assert check_dk(dk)
+        let ct = std.bytes.Bytes.zeroed(CT_LEN)
+        let k1: [u8; 32] = [0; 32]
+        let k2: [u8; 32] = [1; 32]
+        encaps(ek, m, mut ct.slice_mut(0, CT_LEN), mut k1)?
+        decaps(dk, ct, mut k2)?
+        assert std.crypto.ct_eq(k1, k2)
+        // Not the message, not zero.
+        assert !std.crypto.ct_eq(k1, m)
+        let zero: [u8; 32] = [0; 32]
+        assert !std.crypto.ct_eq(k1, zero)
+    }
+}
+
+test "keygen and encaps are deterministic, and depend on every input" {
+    let d = seed32(1)
+    let z = seed32(2)
+    let m = seed32(3)
+    let ek = std.bytes.Bytes.zeroed(EK_LEN)
+    let dk = std.bytes.Bytes.zeroed(DK_LEN)
+    let ek2 = std.bytes.Bytes.zeroed(EK_LEN)
+    let dk2 = std.bytes.Bytes.zeroed(DK_LEN)
+    keygen_internal(d, z, mut ek.slice_mut(0, EK_LEN), mut dk.slice_mut(0, DK_LEN))?
+    keygen_internal(d, z, mut ek2.slice_mut(0, EK_LEN), mut dk2.slice_mut(0, DK_LEN))?
+    assert std.crypto.ct_eq(ek, ek2) && std.crypto.ct_eq(dk, dk2)
+    // Another z: same ek, another dk. Another d: another ek.
+    keygen_internal(d, m, mut ek2.slice_mut(0, EK_LEN), mut dk2.slice_mut(0, DK_LEN))?
+    assert std.crypto.ct_eq(ek, ek2) && !std.crypto.ct_eq(dk, dk2)
+    keygen_internal(m, z, mut ek2.slice_mut(0, EK_LEN), mut dk2.slice_mut(0, DK_LEN))?
+    assert !std.crypto.ct_eq(ek, ek2)
+
+    let ct = std.bytes.Bytes.zeroed(CT_LEN)
+    let ct2 = std.bytes.Bytes.zeroed(CT_LEN)
+    let k1: [u8; 32] = [0; 32]
+    let k2: [u8; 32] = [0; 32]
+    encaps(ek, m, mut ct.slice_mut(0, CT_LEN), mut k1)?
+    encaps(ek, m, mut ct2.slice_mut(0, CT_LEN), mut k2)?
+    assert std.crypto.ct_eq(ct, ct2) && std.crypto.ct_eq(k1, k2)
+    encaps(ek, d, mut ct2.slice_mut(0, CT_LEN), mut k2)?
+    assert !std.crypto.ct_eq(ct, ct2) && !std.crypto.ct_eq(k1, k2)
+}
+
+test "a modified ciphertext gives another secret, the same each time, never an error" {
+    let d = seed32(10)
+    let z = seed32(11)
+    let m = seed32(12)
+    let ek = std.bytes.Bytes.zeroed(EK_LEN)
+    let dk = std.bytes.Bytes.zeroed(DK_LEN)
+    keygen_internal(d, z, mut ek.slice_mut(0, EK_LEN), mut dk.slice_mut(0, DK_LEN))?
+    let ct = std.bytes.Bytes.zeroed(CT_LEN)
+    let good: [u8; 32] = [0; 32]
+    encaps(ek, m, mut ct.slice_mut(0, CT_LEN), mut good)?
+
+    // One bit flipped at a spread of positions, the first and last included.
+    let at: u64 = 0
+    let tried: u64 = 0
+    while at < CT_LEN * 8 {
+        let w = ct.slice_mut(at / 8, at / 8 + 1)
+        w[0] = w[0] ^ (1u8 << (at % 8).to_u8())
+        let a: [u8; 32] = [0; 32]
+        let b: [u8; 32] = [1; 32]
+        decaps(dk, ct, mut a)?
+        decaps(dk, ct, mut b)?
+        assert std.crypto.ct_eq(a, b)
+        assert !std.crypto.ct_eq(a, good)
+        // It is J(z || c), computed here independently.
+        let j = std.crypto.Shake256.new()
+        j.update(z)
+        j.update(ct)
+        let want: [u8; 32] = [0; 32]
+        j.finish_into_wipe(mut want)
+        assert std.crypto.ct_eq(a, want)
+        let w2 = ct.slice_mut(at / 8, at / 8 + 1)
+        w2[0] = w2[0] ^ (1u8 << (at % 8).to_u8())
+        tried = tried + 1
+        at = if at == CT_LEN * 8 - 1 { at + 1 } else { std.num.min(at + 397, CT_LEN * 8 - 1) }
+    }
+    assert tried > 10
+    // Restored: the good secret again.
+    let again: [u8; 32] = [0; 32]
+    decaps(dk, ct, mut again)?
+    assert std.crypto.ct_eq(again, good)
+}
+
+fn code(r: Result<(), Error>) -> u64 {
+    match r {
+        .Ok(_) => 0,
+        .Err(e) => match e { .Length => 1, .EncapsKey => 2, .DecapsKey => 3 },
+    }
+}
+
+test "malformed keys and wrong lengths are refused" {
+    let d = seed32(20)
+    let z = seed32(21)
+    let m = seed32(22)
+    let ek = std.bytes.Bytes.zeroed(EK_LEN)
+    let dk = std.bytes.Bytes.zeroed(DK_LEN)
+    keygen_internal(d, z, mut ek.slice_mut(0, EK_LEN), mut dk.slice_mut(0, DK_LEN))?
+    let ct = std.bytes.Bytes.zeroed(CT_LEN)
+    let ss: [u8; 32] = [0; 32]
+    encaps(ek, m, mut ct.slice_mut(0, CT_LEN), mut ss)?
+
+    // A coefficient of q, of 4095, in the first, a middle and the last place.
+    for at in [0u64, 1, 300, 2 * K * 128 - 1] {
+        for v in [3329u64, 3330, 4095] {
+            let bad = std.bytes.Bytes.zeroed(EK_LEN)
+            let _ = std.slice.copy_bytes(mut bad.slice_mut(0, EK_LEN), ek)
+            let w = bad.slice_mut(0, EK_LEN)
+            let o: u64 = (at / 2) * 3
+            if at % 2 == 0 {
+                w[o] = (v & 255).to_u8()
+                w[o + 1] = (w[o + 1] & 0xf0) | (v >> 8).to_u8()
+            } else {
+                w[o + 1] = (w[o + 1] & 0x0f) | ((v & 15) << 4).to_u8()
+                w[o + 2] = (v >> 4).to_u8()
+            }
+            assert !check_ek(bad)
+            let c2 = std.bytes.Bytes.zeroed(CT_LEN)
+            let k2: [u8; 32] = [0; 32]
+            assert code(try encaps(bad, m, mut c2.slice_mut(0, CT_LEN), mut k2)) == 2
+            // Nothing was written.
+            let zero: [u8; 32] = [0; 32]
+            assert std.crypto.ct_eq(k2, zero)
+        }
+    }
+    // q - 1 is the largest coefficient allowed.
+    let edge = std.bytes.Bytes.zeroed(EK_LEN)
+    let _ = std.slice.copy_bytes(mut edge.slice_mut(0, EK_LEN), ek)
+    let we = edge.slice_mut(0, EK_LEN)
+    we[0] = 0x00
+    we[1] = (we[1] & 0xf0) | 0x0d
+    assert check_ek(edge)
+
+    // Lengths.
+    assert !check_ek(ek.view_of()[0..(EK_LEN - 1)])
+    assert !check_dk(dk.view_of()[0..(DK_LEN - 1)])
+    let k3: [u8; 32] = [0; 32]
+    let c3 = std.bytes.Bytes.zeroed(CT_LEN + 1)
+    assert code(try encaps(ek.view_of()[0..(EK_LEN - 1)], m, mut c3.slice_mut(0, CT_LEN), mut k3)) == 1
+    assert code(try encaps(ek, m[0..31], mut c3.slice_mut(0, CT_LEN), mut k3)) == 1
+    assert code(try encaps(ek, m, mut c3.slice_mut(0, CT_LEN + 1), mut k3)) == 1
+    assert code(try encaps(ek, m, mut c3.slice_mut(0, CT_LEN), mut k3[0..31])) == 1
+    assert code(try decaps(dk.view_of()[0..(DK_LEN - 1)], ct, mut k3)) == 1
+    assert code(try decaps(dk, ct.view_of()[0..(CT_LEN - 1)], mut k3)) == 1
+    assert code(try decaps(dk, c3.view_of()[0..(CT_LEN + 1)], mut k3)) == 1
+    assert code(try decaps(dk, ct, mut k3[0..31])) == 1
+    let e4 = std.bytes.Bytes.zeroed(EK_LEN)
+    let d4 = std.bytes.Bytes.zeroed(DK_LEN)
+    assert code(try keygen_internal(d[0..31], z, mut e4.slice_mut(0, EK_LEN), mut d4.slice_mut(0, DK_LEN))) == 1
+    assert code(try keygen_internal(d, z, mut e4.slice_mut(0, EK_LEN - 1), mut d4.slice_mut(0, DK_LEN))) == 1
+
+    // A decapsulation key whose stored hash, or whose ek, was altered.
+    for at in [DK_PKE_LEN, DK_PKE_LEN + EK_LEN - 1, DK_PKE_LEN + EK_LEN, DK_PKE_LEN + EK_LEN + 31] {
+        let bad = std.bytes.Bytes.zeroed(DK_LEN)
+        let _ = std.slice.copy_bytes(mut bad.slice_mut(0, DK_LEN), dk)
+        let w = bad.slice_mut(at, at + 1)
+        w[0] = w[0] ^ 1
+        assert !check_dk(bad)
+        assert code(try decaps(bad, ct, mut k3)) == 3
+    }
+    // The hash check does not cover s or z: those keys pass it (FIPS 203 7.3).
+    let other = std.bytes.Bytes.zeroed(DK_LEN)
+    let _ = std.slice.copy_bytes(mut other.slice_mut(0, DK_LEN), dk)
+    let wz = other.slice_mut(DK_LEN - 1, DK_LEN)
+    wz[0] = wz[0] ^ 1
+    assert check_dk(other)
+}
+
+// ---- known answers --------------------------------------------------------
+//
+// No FIPS 203 / ACVP vector file is on this disk (the cached libcrux-ml-kem
+// crate ships without its tests). What is on disk, and used here:
+//  - Go 1.27.4's FIPS 140 self-test for ML-KEM-768
+//    (crypto/internal/fips140/mlkem/cast.go): d, z, m, SHA-256(dk), K, and
+//    the rejection secret for the all-zero ciphertext.
+//  - Go's TestAccumulated (crypto/mlkem/mlkem_test.go): SHAKE128 over the
+//    outputs of 100 / 10,000 keys drawn from a SHAKE128 stream.
+//  - RustCrypto ml-kem 0.3.7's tests/accumulated.rs: the same procedure,
+//    with dk in the hash; its expected values were computed with libcrux.
+
+test "Go's ML-KEM-768 self-test vector" {
+    if K != 3 { return }
+    let d: [u8; 32] = [0; 32]
+    let z: [u8; 32] = [0; 32]
+    let m: [u8; 32] = [0; 32]
+    for i in 0..32u64 {
+        d[i] = (1 + i).to_u8()
+        z[i] = (0x21 + i).to_u8()
+        m[i] = (0x41 + i).to_u8()
+    }
+    let ek = std.bytes.Bytes.zeroed(EK_LEN)
+    let dk = std.bytes.Bytes.zeroed(DK_LEN)
+    keygen_internal(d, z, mut ek.slice_mut(0, EK_LEN), mut dk.slice_mut(0, DK_LEN))?
+    assert std.enc.hex_str(std.crypto.sha256(dk)) == "a1324a71f57e2685377e4f7de2d1f058538e087ee39b482b3dbf96f9f769c785"
+
+    let ct = std.bytes.Bytes.zeroed(CT_LEN)
+    let k: [u8; 32] = [0; 32]
+    decaps(dk, ct, mut k)?
+    assert std.enc.hex_str(k) == "01a1033a2e6833807fd39180be3b4f0a1f6f505167569d0e5e5e1fdb52a910ec"
+    encaps(ek, m, mut ct.slice_mut(0, CT_LEN), mut k)?
+    assert std.enc.hex_str(k) == "5501fc523b745f41762a188de44a59b920f430146204ee4e793732396df7aa48"
+    let k2: [u8; 32] = [0; 32]
+    decaps(dk, ct, mut k2)?
+    assert std.enc.hex_str(k2) == "5501fc523b745f41762a188de44a59b920f430146204ee4e793732396df7aa48"
+}
+
+/// The accumulated-vector procedure; returns (Go's digest, RustCrypto's digest).
+fn accumulated(count: u64) -> (str, str) fails { Error } {
+    let rng = std.crypto.Shake128.new()
+    let none: [u8; 0] = []
+    rng.update(none)
+    let go = std.crypto.Shake128.new()
+    let rc = std.crypto.Shake128.new()
+    let ek = std.bytes.Bytes.zeroed(EK_LEN)
+    let dk = std.bytes.Bytes.zeroed(DK_LEN)
+    let ct = std.bytes.Bytes.zeroed(CT_LEN)
+    let seed: [u8; 64] = [0; 64]
+    let m: [u8; 32] = [0; 32]
+    let k: [u8; 32] = [0; 32]
+    let k2: [u8; 32] = [0; 32]
+    for _ in 0..count {
+        rng.squeeze(mut seed)
+        keygen_internal(seed[0..32], seed[32..64], mut ek.slice_mut(0, EK_LEN), mut dk.slice_mut(0, DK_LEN))?
+        go.update(ek)
+        rc.update(ek)
+        rc.update(dk)
+        rng.squeeze(mut m)
+        encaps(ek, m, mut ct.slice_mut(0, CT_LEN), mut k)?
+        decaps(dk, ct, mut k2)?
+        assert std.crypto.ct_eq(k, k2)
+        go.update(ct)
+        go.update(k)
+        rc.update(ct)
+        rc.update(k)
+        rng.squeeze(mut ct.slice_mut(0, CT_LEN))
+        decaps(dk, ct, mut k2)?
+        go.update(k2)
+        rc.update(k2)
+    }
+    let a: [u8; 32] = [0; 32]
+    let b: [u8; 32] = [0; 32]
+    go.finish_into_wipe(mut a)
+    rc.finish_into_wipe(mut b)
+    (std.enc.hex_str(a), std.enc.hex_str(b))
+}
+
+test "accumulated vectors, 100 keys (Go and RustCrypto expected values)" {
+    if K != 3 { return }
+    let r = accumulated(100)?
+    assert r.0 == "1114b1b6699ed191734fa339376afa7e285c9e6acf6ff0177d346696ce564415"
+    assert r.1 == "8d65b902f28edc683cebee2872962fd165a4d197c9e24ec74caa4470270df0b7"
+}
+
+@tag("slow")
+test "accumulated vectors, 10000 keys (Go and RustCrypto expected values)" {
+    if K != 3 { return }
+    let r = accumulated(10000)?
+    assert r.0 == "8a518cc63da366322a8e7a818c7a0d63483cb3528d34a4cf42f35d5ad73f22fc"
+    assert r.1 == "f959d18d3d1180121433bf0e05f11e7908cf9d03edc150b2b07cb90bef5bc1c1"
+}

@@ -1,0 +1,25 @@
+# EXPERIMENT. The differential harness for blood/mlkem: the Blood ML-KEM
+# against libcrux-ml-kem, the implementation Vulti's Rust core uses.
+# Standalone on purpose (its own workspace): it is not part of the repo's
+# workspace and adds nothing to the repo's Cargo.lock.
+[package]
+name = "vb-mlkem"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+# As in vulti-core's Cargo.toml (align-core), same exact pin and features.
+libcrux-ml-kem = { version = "=0.0.12", default-features = false, features = ["mlkem768"] }
+# Already a dependency of libcrux-ml-kem (same pin): SHAKE256, to compute the
+# implicit-rejection secret apart from both implementations.
+libcrux-sha3 = "=0.0.12"
+
+[profile.release]
+opt-level = 3
+debug = false
+
+[profile.test]
+opt-level = 3

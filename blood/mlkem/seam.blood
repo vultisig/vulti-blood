@@ -1,0 +1,61 @@
+// The C functions of the ML-KEM experiment, for the Rust differential
+// harness (../../harness-mlkem). Every function returns 1 on success,
+// -1 for a wrong length, -2 for a refused encapsulation key, -3 for a
+// refused decapsulation key; the checks return 1 (accepted) or 2 (refused).
+// 0 is never returned on purpose: it is what a Blood export returns when it
+// traps, and must not read as success.
+namespace mlkem.seam
+
+fn status(r: Result<(), mlkem.Error>) -> i32 {
+    match r {
+        .Ok(_) => 1,
+        .Err(e) => match e { .Length => -1, .EncapsKey => -2, .DecapsKey => -3 },
+    }
+}
+
+/// K, EK_LEN, DK_LEN, CT_LEN as four little-endian u32.
+@export("vb_mlkem_sizes")
+pub fn vb_mlkem_sizes(mut out: [u8]) -> i32 {
+    if out.len() != 16 { return -1 }
+    std.bytes.store_u32_le_slice(mut out, 0, mlkem.K.to_u32())
+    std.bytes.store_u32_le_slice(mut out, 4, mlkem.EK_LEN.to_u32())
+    std.bytes.store_u32_le_slice(mut out, 8, mlkem.DK_LEN.to_u32())
+    std.bytes.store_u32_le_slice(mut out, 12, mlkem.CT_LEN.to_u32())
+    1
+}
+
+/// ML-KEM.KeyGen_internal(d, z) with seed = d || z (64 bytes).
+@export("vb_mlkem_keygen")
+pub fn vb_mlkem_keygen(seed: [u8], mut ek: [u8], mut dk: [u8]) -> i32 {
+    if seed.len() != 64 { return -1 }
+    status(try mlkem.keygen_internal(seed[0..32], seed[32..64], mut ek, mut dk))
+}
+
+@export("vb_mlkem_check_ek")
+pub fn vb_mlkem_check_ek(ek: [u8]) -> i32 {
+    if mlkem.check_ek(ek) { 1 } else { 2 }
+}
+
+@export("vb_mlkem_check_dk")
+pub fn vb_mlkem_check_dk(dk: [u8]) -> i32 {
+    if mlkem.check_dk(dk) { 1 } else { 2 }
+}
+
+/// ML-KEM.Encaps_internal(ek, m) after the encapsulation key check.
+@export("vb_mlkem_encaps")
+pub fn vb_mlkem_encaps(ek: [u8], m: [u8], mut ct: [u8], mut ss: [u8]) -> i32 {
+    status(try mlkem.encaps(ek, m, mut ct, mut ss))
+}
+
+/// ML-KEM.Decaps_internal(dk, c) after the decapsulation key check.
+@export("vb_mlkem_decaps")
+pub fn vb_mlkem_decaps(dk: [u8], ct: [u8], mut ss: [u8]) -> i32 {
+    status(try mlkem.decaps(dk, ct, mut ss))
+}
+
+/// ML-KEM.Decaps_internal(dk, c), lengths checked only (what libcrux's
+/// `decapsulate` does).
+@export("vb_mlkem_decaps_internal")
+pub fn vb_mlkem_decaps_internal(dk: [u8], ct: [u8], mut ss: [u8]) -> i32 {
+    status(try mlkem.decaps_internal(dk, ct, mut ss))
+}

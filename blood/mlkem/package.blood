@@ -1,0 +1,15 @@
+Package {
+    name: "mlkem"
+    version: "0.1.0"
+    // EXPERIMENT: ML-KEM (FIPS 203) in Blood, to be compared with libcrux.
+    // The C functions of seam.blood, and nothing else of C.
+    ffi: Ffi { symbols: [
+        "vb_mlkem_keygen",
+        "vb_mlkem_check_ek",
+        "vb_mlkem_check_dk",
+        "vb_mlkem_encaps",
+        "vb_mlkem_decaps",
+        "vb_mlkem_decaps_internal",
+        "vb_mlkem_sizes",
+    ] }
+}
