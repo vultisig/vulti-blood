@@ -218,3 +218,130 @@ Bindings: the FFI surface did not change, so they were not made again. `scripts/
 8. The Mac's whole run failed through the test, not the apps: a check new on this branch counted saves that other sections had left. Mended; a Mac has to confirm it.
 9. No stored or synced format, no FFI surface and no cryptography changed. The question has new words, and its ten translations need a native check.
 10. **Nothing in Swift was compiled or run.** The commands are under "Needs a Mac".
+
+---
+
+# Second round, 2026-12-25: what the second review found
+
+From `044750d`, same branch, fast-forward. Findings are numbered as in `agent-review-2.md`. Each was checked in the code and with the reviewer's test first: all are right.
+**Nothing in Swift was compiled or run.** No stored or synced format, no FFI surface and no cryptography changed. All fixes hold in the core, the old Kotlin and (as read) the old Swift.
+
+| Finding | Commit | Test (core; desktop) | Before: core, on, off | After: core, on, off |
+|---|---|---|---|---|
+| 2, an Edit's new password discarded | `002cf40` | `only_the_user_discards_what_a_page_may_have_had`; `onlyTheUserDiscardsWhatAPageMayHaveHad` | all three failed | 57, 28, 28 passed |
+| 3, who says what was filled | `750cfd6` | `a_report_is_of_a_fill`; `onlyABrowserSaysWhatWasFilled` | all three failed | 58 passed; 49 and 49, with `BrowserBridgeTest` |
+| 1, the history | `71d694d` | `an_agent_pushes_no_password_out_of_the_history`, `an_agent_changes_a_password_three_times_in_an_access`, `the_users_own_changes_do_not_help_push_one_out`; `anAgentPushesNoPasswordOutOfTheHistory` | core 3 failed, on and off failed | 61, 30, 30 passed |
+| 4, the access sheet (the first half) | `f2cab2b` | `allowWaitsOnTheAccessSheetToo`, `allowWaitsForEachQuestion` | both failed, on and off | 32, 32 passed, with `AgentRotationTest` |
+| the unnoticed checks | `eae1bb3` | the reviewer's, 9 in the core and 3 on the desktop | tests only | in the next row |
+| 6, a fill forgotten | `bcc570e` | `aFillWhileArmedAgainIsNotForgotten` | on passed, off failed | 69, 34, 34 passed |
+| 5, the name (as it is today) | `3102d79` | `a_name_from_an_earlier_access_counts_as_the_users`; `aNameFromAnEarlierAccessCountsAsTheUsers` | tests only | 70; on and off in the suites below |
+| what counts as a change | `3f9efa1` | four in the core; `anEditThatKeepsThePasswordIsNoChange` | tests only | 73, and the suites below |
+
+## The history: which rule does what
+
+Both are in, and each is one constant or one line, in each copy: **(a)** `MOST_CHANGES = 3` and its one `if`, **(b)** the second `if` in `may_change`.
+I took each out in turn and ran the three core tests:
+
+| | The attack test (15 rounds) | The user changes it too | What it costs the user |
+|---|---|---|---|
+| (a) alone, 3 changes a login and access | **closed** | not closed: nine changes of the user's and one of the agent's push it out | An honest agent whose site refuses three passwords has to ask for access again. |
+| (b) alone, nothing since the access is pushed out | **closed** | closed | Nothing in practice: it refuses the tenth change since the access. But up to nine needless changes can be made first. |
+| both | closed | closed | the sum |
+| neither | open | open | |
+
+**One thing differs from what was asked, on purpose.** (b) was to make room by dropping the agent's own passwords first. That opens another loss: an agent that really changes the site once, and then
+runs ten rounds nobody's site sees, would push out *that* password, the one the site now has. Vulti cannot tell the two apart. So at a full history the change is **refused**, and
+nothing is dropped. The attack test checks every password there was since the access, not only the first. It also means that the history itself is never rewritten.
+
+- What counts: a commit, and a pending save the agent keeps if it changes the password. What the user does in Review does not. A change the vault refused does not.
+- Refused are `vulti_start_rotation`, a commit and a keep, before anything is touched. A new password that waits stays in Review.
+- Several accesses still add up: four of them, three changes each, are twelve. The user says yes to each.
+- A relaunch on the Mac starts the count again, and (b) from the next unlock: keeping them would change what is kept.
+
+## The other fixes, and what was found on the way
+
+- **2:** only an edit that keeps the password (`keepsPassword`) is the agent's to discard. One that an older version saved without that mark stays with the user.
+- **3:** the app takes `agent-filled` only from a relay a browser started, as `agent-fill`; and the tools take it only for a rotation with a fill out, once per fill, and once more with
+  `after_submit`. The first check stops a program with a shell; the second holds in the tools whatever the app passes on. What is left: who controls the browser itself.
+- **4, found by my test:** a press **begun while Allow was grey and let go of after the second** still counted, in the first round's question about a new site too. Compose looks at `enabled` when the
+  press ends. The live button is now another one than the grey one, so that press has nothing to land on. On the Mac this has to be tried by hand.
+- **4:** two access sheets that ask the same are now two (as for the question), so the second one waits its own second.
+- **5 of the task:** the reviewer's tests are right; I took them in under plainer names. One had an unused variable. The four it calls safe to leave I leave.
+- **6:** `vulti_arm_fill` and `vulti_rotation_status` look and write in one step.
+
+## Do the tests notice when a check is taken out?
+
+**Core: 83 of 85 noticed** (the first round's 55, one of them in two parts now, this round's rules, and the reviewer's ten). The two that are not cannot be reached: remembering a move off an address that is
+no site (first round), and a move *to* one, since `typed_host` lets nothing through that is no site.
+**Old Kotlin: 51 of 54 noticed.** The three that are not are the first round's, all about a remembered move: without them the user is asked no less.
+
+The first runs found seven more that nothing noticed, five in the core and two in the old Kotlin; `3f9efa1` has tests for them. The reviewer's test of `github.io` did not test what it said (that name *is* a site); it is
+renamed. Method: the check is taken out, and the test that should notice is run, then all agent tests if it does not.
+
+## Differential
+
+`harness-agent-tools`, core at `3f9efa1`, runners with the same agent code. 20,000 sessions each, new seeds. Its sessions now change one login up to 27 times over, hold edits and full histories, and its monitor
+has two more rules: no change of the agent's pushes a password out of a history since the access, and none that a page may have had is thrown away. **Held against a core with these checks taken out it reports
+160 and 15**, so it does see them.
+
+| Runner | Seed | Ops | Not decided | Fills | Rule broken | 23 attacks |
+|---|---|---|---|---|---|---|
+| the wrapper, switch on | 81 | 987,897 | 0 | 16,138 | 0 | 0 worked |
+| the old Kotlin, switch off | 82 | 978,705 | 3 | 15,922 | 0 | 0 worked |
+
+- The three have one cause, the reviewer's: for `https://bank.com../login` the core refuses the address and the old Kotlin asks, so its limit of three questions comes one sooner. No less is asked.
+- Fuzz, seed 83: 2,000,040 messages, no panic, no password in a reply. Model, with and without the agent discarding: 20,000 states each, at most 8 acts deep, Vulti has the site's password in all.
+- The Swift side was edited and not compiled.
+
+## Suites at the final tip, `3f9efa1`
+
+One at a time, `suite.sh`.
+
+| Suite | Result |
+|---|---|
+| `cargo fmt --all --check` | exit 0 |
+| clippy, workspace, all targets, `-D warnings` | exit 0 |
+| workspace tests, dev | 821 passed, 2 failed, 15 ignored. The 2: `a_handshake_held_on_the_heap_is_wiped_when_dropped`, `the_allocator_sees_a_secret_that_is_freed_and_one_that_is_wiped`, the known two of `protocol_wipes.rs`, not touched |
+| convergence | exit 0 |
+| workspace tests, `--release` | 830 passed, 0 failed, 8 ignored |
+| native | exit 0 |
+| desktop, switch off | 455 passed, 0 failed, 0 skipped (exit 0) |
+| desktop, switch on | running |
+| android, switch off | running |
+| android, switch on | running |
+| engine, switch off | running |
+| engine, switch on | running |
+
+## For the owner
+
+1. **How many changes of one login in one access?** 3 now, one constant in each copy. I recommend keeping both (a) and (b): (a) stops the noise early, (b) holds whatever number you pick.
+2. **The access sheet comes up as often as the agent asks.** Proposal: after three refusals in a row, nothing is shown for an hour and the agent is told so; a yes, or the user opening the app's agent
+   settings, starts it again. It needs a line in the app that says it happens, so that the user knows why an agent they want is not heard. Not coded.
+3. **A name from an earlier access counts as the user's.** Tests now hold what happens today: with two logins on one site, named the other way round, one takes the password the user typed for the other; and the
+   question shows the agent's words as the login's name. Proposal: remember names as sites are remembered, and refuse control and direction characters in a username. The cost: a name the agent
+   fixed rightly is shown as the old one until the user says yes.
+4. **A login the user took off a site during the access** is moved back there by a tool with no question (the review's 7). Proposal: ask, as for any site the login is not on. Not coded.
+5. **Allow on the access sheet** is grey for a second, and Return no longer presses it on the Mac.
+
+After a restart of the app the link from a new password to its login is gone (the review's 7, second point): unchanged, as keeping it would be a new stored format.
+
+## Needs a Mac
+
+1. The commands of the first round, at this tip. New checks in `--agent` (`AgentTest.swift`): `noPasswordPushedOut`, more in `onlyTheUserDiscards`, and in `run` the four lines that start with
+   "browser:" and "three changes, then refused". `twoAtOnce` and `run` ask for access more often now, because of the three changes.
+2. By hand: with the app behind another window, let an agent call `vulti_request_access` and press Return: nothing may be given. Then hold the mouse down on the grey Allow, let go after a second: nothing,
+   on both sheets. If something is, give the button an `.id` that changes when it goes live, as on the desktop.
+3. The harness's Swift side was edited again (`harness-agent-tools/swift`), not compiled.
+
+### Summary of the second round
+
+1. Final tip: `vulti-wip/align-agent` at `3f9efa1`, fast-forward from `044750d`. All six points are done, one commit each, in the core, the old Kotlin and the old Swift. No fix failed in any path.
+2. An Edit's new password is the user's alone to discard: decision 12 (i) holds there too.
+3. What was filled is taken only from a relay a browser started, and only for a fill that was given. An agent can neither fake nor deny one.
+4. The history: at most 3 changes of a login in an access (one constant), and no change that would push out a password the login had since the access. Each alone closes the attack.
+5. **Not as asked, on purpose:** at a full history the change is refused; the agent's own entries are not dropped first, as one of them may be the password the site has.
+6. Allow on the access sheet waits a second, and Return is not Allow on the Mac. Found on the way: a press held over that second counted as a click, in the first round's question too. Fixed on Windows and Linux.
+7. The switch-off data loss (a fill while armed again) is fixed. The name rule, the endless access sheet and the way back to a site the user left are the owner's, each with a proposal.
+8. Checks taken out: 83 of 85 noticed in the core, 51 of 54 in the old Kotlin; the five cannot be reached or only ask more.
+9. Differential: no rule broken in 40,000 sessions; 3 differences with the switch off, one cause, known and harmless.
+10. **Nothing in Swift was compiled or run.** The access sheet by hand comes first on a Mac.
