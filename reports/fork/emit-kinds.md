@@ -48,6 +48,7 @@ passkey, `vulti/all`, best of 6:
 | cdylib: stock / no marks / marks | 740 / 720 / **870** ns | 64.9 / 65.4 / **73.1** us |
 
 **In a cdylib the marks cost more**: 21% on JSON and 12% on `folds`, against 12% and 4%. With the ports' reported stock ratios that
-would be about 1.02 and 1.03 of Rust: over the bar. Not looked into yet. My earlier speed results are all for staticlib.
+would be about 1.02 and 1.03 of Rust: over the bar. Partly placement: the order of functions alone moves
+JSON by 3% either way (`scrub.md`), and the staticlib column was a lucky order. The rest is not explained. My earlier speed results are all for staticlib.
 
 Rerun: `mask-branches/emit-kinds.sh`.

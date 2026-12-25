@@ -17,7 +17,7 @@ Commits after the first WIP commit (fa39c17): 4cb6e22 tests check and pass; e9ef
 | File | Passed |
 |---|---|
 | `llvm/llvm_scrub_tests` | 4 of 4, as committed |
-| `drive/scrub_e2e_tests` (new: every return shape, source to IR) | 1 of 1, as committed |
+| `drive/scrub_e2e_tests` (new: every return shape, source to IR) | 1 of 1 at 7586d8da. **It failed from f5fd94bb to 6a1067b6**: it pinned the old wrapper's text and I had not run it again |
 | `codec/tests/codec_function_tests` | 24 of 24 |
 | `resolve/items_more_tests` | 66 of 66 |
 | `print/items_tests` | 67 of 67 |
@@ -29,7 +29,7 @@ Commits after the first WIP commit (fa39c17): 4cb6e22 tests check and pass; e9ef
 - `BIR_FN_COST` needed no test change: the test reads the constant. The value 104 is right (one more bool in `BirFunction`), the derived-cost test passes. What did need new pins was `bir_tests` (envelope 256 to 257 bytes).
 - 12 further files (llvm, bir, codec, emit, resolve; 226 tests): 176 passed, 50 failed. Unmodified `dev`: 178 passed, the same 48 failed (all want clang 23). The 2 extra were the pins, fixed since.
 - 5 further files (skill drift, identity drift, stage unit, IR cache, unit keys; 103 tests): 100 passed, 3 failed, the same 3 on `dev` (the install snippet, and two that want clang 23).
-- New for the registers: a test fills `zmm16`-`31` and the masks and looks after the call. With it `llvm_scrub_tests` is 5 of 5 with clang 18. Rebuilt compiler, not yet with clang 23.
+- New for the registers: a test fills `zmm16`-`31` and the masks and looks after the call. With the test of the wipe's edge `llvm_scrub_tests` is 6 of 6 with clang 18. Not with clang 23.
 - `blood check` on all touched files: ok. `blood lint`: exit 1 from 7 warnings (`is_and_fallthrough`, `unwired_export`), all on definitions this branch did not add; lint was not run on `dev` to compare.
 - The whole test suite was not run.
 
@@ -69,6 +69,8 @@ Which functions carry the mark:
 - passkey, all holders: `secret_of`, `vpk_assert`, `assert`, `scalar_into`, `sign`, `sign_prehash`, `sign_with`, `drbg_step`, `limbs_of`, `bytes_of`, `to_mont`, `from_mont`, `mul`, `to_affine`. Arithmetic: `mmul`, `madd`, `msub`, `mpow`, `add`, `double`.
 
 These sets were chosen by reading, not reduced to the smallest that works.
+
+**Not complete for seal:** `vs_reshare_part` is not in the list and was not run here. The passkey session ran it: `k_me` stays whole.
 
 ### Where the marks belong, and what they cost
 
@@ -208,8 +210,19 @@ picks its `memcpy` by the CPU it runs on, and with AVX-512 that is `ymm16` to `y
 | general registers | cleared | cleared |
 | `xmm0`-`15`, to their full width | low 128 bits in a plain x86-64 build | cleared, unless one carries the result |
 | `zmm16`-`31` | **left** | cleared when the CPU has AVX-512 and the body calls out |
-| masks `k0`-`k7` | left | left: a bit for each byte compared, never the bytes. Clearing them cost as much as all the rest |
+| masks `k0`-`k7` | cleared | cleared as `zmm16`-`31` are (left between fceb58a6 and 6a1067b6, wrongly: see below) |
 | x87, MMX, AMX | x87 and MMX cleared | left: no code here uses them, and it cost 2.4 ns a call |
+
+**The masks: my reason for leaving them was wrong.** "A bit for each byte compared, never the bytes" is the trouble:
+after a marked function that compares a secret `str` with a guess, glibc's `memcmp` leaves in `k1` which bytes of the guess
+were right. The passkey session found it; reproduced with its `harness-passkey/scrub/probe`: 200 of 200 secrets
+at all six lengths on 6a1067b6, **0 of 200 now**, static and shared library.
+
+**The wipe below the frame.** The 64-byte loop could write up to 56 bytes below the body's stack pointer, which
+may be a guard page. It now stops exactly there. Tested with frames of 1 to 40 words. Both tests fail (code 14) when the
+old behaviour is put back.
+
+A build for AVX-512 itself (`x86-64-v4`) clears these registers after bodies that call nothing too. Only its emitted text is tested.
 
 On arm64 the upper halves of `v8`-`v15` are cleared too; `x18` and the SVE predicates are not. **No arm64
 code was run.**
@@ -243,6 +256,22 @@ pay most. Mark the function above instead, where it holds the same secrets.
 
 These numbers replace the costs given further up, which are of the first version.
 
+**Since then** (`vulti/all` b15c6dbe, masks cleared and the exact wipe): about **3% more on JSON and 1.5% on `folds`**, medians
+over 16 random orders of the functions in the finished program (835 to 860 ns, 62.6 to 63.6 us). Order alone moves the same code
+by 3% either way: the 0.80 us above was a lucky one. Marked JSON is then at about 1.03 of Rust by the
+estimate, and `folds` at about 0.91; the passkey session measured 0.97 and 0.99 on fceb58a6, before this 3%, and 0.87 for both with 33
+marks instead of 62. In a shared library, one order: 871 ns and 72.5 us, unchanged. The other rows were not run again.
+
+With the new wrapper seal's nine operations and passkey's seven calls leave 0, the ports' own tests pass with the marks (16, 22, 5),
+and cosign was run for `prove_holds` only (0).
+
+| marked passkey | fast order | median | slow order |
+|---|---|---|---|
+| JSON, 6a1067b6 | 811 ns | 835 | 861 |
+| JSON, b15c6dbe | 843 | 860 | 879 |
+| `folds`, 6a1067b6 | 61.4 us | 62.6 | 64.4 |
+| `folds`, b15c6dbe | 62.1 | 63.6 | 64.8 |
+
 ## A forgotten mark
 
 An ELF `--emit staticlib` build on `vulti/all` now **warns**, and names every Blood function that a `@scrub` body still calls
@@ -257,6 +286,10 @@ never see the key.
 - a function that was inlined this time and will not be next time: it warns when that happens;
 - std functions: counted, not named, since std cannot carry the mark yet;
 - builds for Apple and Windows, and programs or shared libraries.
+
+**Too noisy to be read**, says the passkey session: the right line stood among 29. A mark for "gets no secret", or a list of
+accepted names, would let a clean build be silent. Not built: it is new syntax, so for the owner. Until then,
+compare the warning with the last build's.
 
 ## Limits
 
