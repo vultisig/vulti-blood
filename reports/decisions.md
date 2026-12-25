@@ -79,3 +79,12 @@ strength of this message.
       archive (qemu-user and the arm64 cross libc) and the Rust aarch64
       standard library from static.rust-lang.org, to RUN the ports on
       linux-arm64. Nothing else.
+
+16. **Owner, 2026-12-25 ("I'll take your suggestions"):**
+    - **Fork:** the "gets no secret" mark is NOT built now; it is listed in
+      the fork's closing report.
+    - **Rust nonce residue** (`reports/crypto/sync.md`): a standalone
+      reproducer and a report draft for upstream, for the owner to review and
+      send privately; nothing is posted by a session. A first session was
+      stopped by the model's safety safeguards; the rerun leaves out the
+      key-recovery demonstration and cites the literature for it.
