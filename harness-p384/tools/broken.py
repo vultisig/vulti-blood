@@ -31,6 +31,8 @@ BROKEN = [
     ("sign_of_f", "the inverse not negated when f ends at -1", [(M, "csel(mask_of((f[6] >> 63).black_box()), mneg(d, md), d)", "d")]),
     ("swap", "a division step that forgets to take f from g", [(M, "        f = f + (g & c)\n", "")]),
     ("matrix_sign", "a negative factor of the matrix taken as positive for d and e", [(M, "row((u ^ su) - su, csel(su, nd, d))", "row((u ^ su) - su, d)")]),
+    # The chain for square roots.
+    ("root_chain", "one squaring too few in the square root", [(P, "fsqr_n(x255, 33)", "fsqr_n(x255, 32)")]),
 ]
 work = os.path.abspath(sys.argv[1])
 rest = sys.argv[2:]

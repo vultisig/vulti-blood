@@ -28,9 +28,6 @@ pub const FQ: Modulus = Modulus {
 /// 2^384 - n, which has three limbs.
 pub const FQ_C: [u64; 3] = [0x1313e695333ad68d, 0xa7e5f24db74f5885, 0x389cb27e0bc8d220]
 
-/// (p + 1) / 4: the exponent of a square root, p being 3 mod 4.
-pub const P_SQRT_E: [u64; 6] = [0x0000000040000000, 0xbfffffffc0000000, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0x3fffffffffffffff]
-
 /// b of the curve.
 pub const CURVE_B: [u64; 6] = [0x081188719d412dcc, 0xf729add87a4c32ec, 0x77f2209b1920022e, 0xe3374bee94938ae2, 0xb62b21f41f022094, 0xcd08114b604fbff9]
 pub const GX: [u64; 6] = [0x3dd0756649c0b528, 0x20e378e2a0d6ce38, 0x879c3afc541b4d6e, 0x6454868459a30eff, 0x812ff723614ede2b, 0x4d3aadc2299e1513]

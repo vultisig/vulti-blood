@@ -9,11 +9,8 @@
 // 48.
 //
 // Constant time: every function is straight-line limb arithmetic with
-// carries, and chooses with masks. The loops and indices count limbs. The
-// exception is `mpow`, which branches on the bits of its EXPONENT: it is
-// private and only ever given the fixed public exponent (p + 1) / 4 of
-// params.blood, never a secret. `minv` does the same 930 division steps
-// for every input. `@overflow(wrap)` is on
+// carries, and chooses with masks. The loops and indices count limbs or
+// steps: `minv` does the same 930 division steps for every input. `@overflow(wrap)` is on
 // everything for the same reason as in blood/mlkem: checked arithmetic puts
 // a trap branch after each operation, on a value computed from secrets.
 namespace p384
@@ -402,20 +399,6 @@ pub fn from_mont(a: [u64; 6], md: Modulus) -> [u64; 6] {
     if is_p(md) { from_mont_p(a) } else { from_mont_n(a) }
 }
 
-/// a^e. VARIABLE TIME IN e: `e` is one of the public exponents of
-/// params.blood, never a secret. In `a` it is constant time.
-fn mpow(a: [u64; 6], e: [u64; 6], md: Modulus) -> [u64; 6] {
-    let r = md.one
-    for k in 0..N {
-        let w = e[N - 1 - k]
-        for s in 0..64 {
-            r = msqr(r, md)
-            if (w >> (63 - s)) & 1 == 1 { r = mmul(r, a, md) }
-        }
-    }
-    r
-}
-
 /// All ones if the top bit is set, else zero.
 @inline(always)
 @overflow(wrap)
@@ -577,9 +560,6 @@ fn invert(a: [u64; 6], md: Modulus) -> [u64; 6] {
 pub fn minv(a: [u64; 6], md: Modulus) -> [u64; 6] {
     if is_p(md) { invert_p(a) } else { invert_n(a) }
 }
-
-/// a to a public power.
-pub fn mpow_public(a: [u64; 6], e: [u64; 6], md: Modulus) -> [u64; 6] { mpow(a, e, md) }
 
 /// The limbs of BYTES big-endian bytes.
 pub fn limbs_of(b: [u8]) -> [u64; 6] requires b.len == BYTES {
