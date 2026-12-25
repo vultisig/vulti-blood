@@ -576,3 +576,86 @@ test "points: equal whatever their Z, and only then" {
     let other = p256.Point { x: p256.GY, y: g.y, z: g.z }
     assert p256.point_eq(g, other) == 0
 }
+
+// ---- the fast ways against the slow ones
+
+/// k P bit by bit with the complete addition alone.
+fn slow_mul(p: p256.Point, k: [u64; 4]) -> p256.Point {
+    let acc = p256.identity()
+    for i in 0..256 {
+        acc = p256.add(acc, acc)
+        let at = 255 - i
+        if (k[at >> 6] >> (at & 63)) & 1 == 1 { acc = p256.add(acc, p) }
+    }
+    acc
+}
+
+/// A fixed stream of limbs (splitmix64).
+@overflow(wrap)
+fn limb_at(i: u64) -> u64 {
+    let z = (i + 1) * 0x9e3779b97f4a7c15
+    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9
+    z = (z ^ (z >> 27)) * 0x94d049bb133111eb
+    z ^ (z >> 31)
+}
+
+/// Limbs at the edges of the digits and the carries, then random ones. Any
+/// number below 2^256, n and more included.
+fn limbs_at(i: u64) -> [u64; 4] {
+    let same: [u64; 8] = [0, 0xffffffffffffffff, 0x8888888888888888, 0x7777777777777777, 0x8000000000000000, 1, 0x0f0f0f0f0f0f0f0f, 0x7fffffffffffffff]
+    let r: [u64; 4] = [0; 4]
+    if i < 8 {
+        for j in 0..4 { r[j] = same[i] }
+    } else if i < 32 {
+        // Small numbers: every digit, and the first carry.
+        r[0] = i - 7
+    } else if i < 288 {
+        // One bit.
+        r[(i - 32) >> 6] = 1 << ((i - 32) & 63)
+    } else {
+        for j in 0..4 { r[j] = if limb_at(9 * i + j) & 7 == 0 { same[limb_at(i + 77 * j) & 7] } else { limb_at(4 * i + j) } }
+    }
+    r
+}
+
+test "k P and k G: as bit by bit, for any k and for the identity" {
+    let g = p256.generator()
+    let id = p256.identity()
+    let p = p256.add(p256.add(g, g), g)
+    for i in 0..348 {
+        let k = limbs_at(i)
+        let want = slow_mul(g, k)
+        assert p256.point_eq(p256.mul(g, k), want) == 1
+        assert p256.point_eq(p256.mul_base(k), want) == 1
+        if i < 40 || i >= 288 {
+            assert p256.point_eq(p256.mul(p, k), slow_mul(p, k)) == 1
+            assert p256.mul(id, k).is_identity() == 1
+        }
+    }
+}
+
+test "field: the arithmetic for p alone is the general one" {
+    for i in 0..3000 {
+        let a = p256.reduce_small(limbs_at(i), p256.FP)
+        let b = p256.reduce_small(limbs_at(3000 - i), p256.FP)
+        assert p256.fp_mul(a, b) == p256.mmul(a, b, p256.FP)
+        assert p256.fp_sqr(a) == p256.mmul(a, a, p256.FP)
+        assert p256.fp_to(a) == p256.to_mont(a, p256.FP)
+        assert p256.fp_from(a) == p256.from_mont(a, p256.FP)
+    }
+}
+
+test "inverses: a times 1 / a is 1, and 0 gives 0, for both moduli" {
+    let zero: [u64; 4] = [0; 4]
+    for which in 0..2 {
+        let md = if which == 0 { p256.FP } else { p256.FQ }
+        assert p256.minv(zero, md) == zero
+        for i in 0..3000 {
+            let a = p256.reduce_small(limbs_at(i), md)
+            if a != zero { assert p256.mmul(a, p256.minv(a, md), md) == md.one }
+            // m - a, so the numbers next to m too.
+            let b = p256.mneg(a, md)
+            if b != zero { assert p256.mmul(b, p256.minv(b, md), md) == md.one }
+        }
+    }
+}

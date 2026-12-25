@@ -8,8 +8,8 @@
 // Constant time: `add`, `double`, `mul`, `mul_base` and `to_affine` have no
 // branch, index or early exit that depends on a coordinate or a scalar. The
 // formulas are complete, so P + P, P + (-P) and the identity take the same
-// path as any other sum. `mul` reads its table of sixteen multiples by
-// going over all sixteen with masks. `decode` is VARIABLE TIME and marked
+// path as any other sum. `mul` reads its table by going over
+// all eight entries with masks. `decode` is VARIABLE TIME and marked
 // so: what it reads is a public key or a point from the wire.
 namespace p256
 
@@ -132,32 +132,90 @@ fn wipe_point(mut p: Point) {
     std.mem.volatile_zero_slice(mut p.z)
 }
 
-/// k P, for any P and any k below 2^(64 N), k as plain limbs (not
-/// Montgomery). A fixed window of 4 bits from the top: four doublings and
-/// one addition per window, always. The table entry is chosen by reading
-/// all sixteen.
+/// 16 P. The four doublings are done in Jacobian coordinates (x = X / Z^2,
+/// y = Y / Z^3; dbl-2001-b of the Explicit-Formulas Database, for a = -3),
+/// which take 8 multiplications each and not 13.
+///
+/// Right for every P with no case apart. The identity (0 : Y : 0) would
+/// become (0, 0, 0) on the way in, so its y is made one, by a mask; from
+/// there Z stays 0, X stays 0 and Y never is 0. No point has y = 0: the
+/// order of the group is odd.
+fn times_16(p: Point) -> Point {
+    let zz = fsqr(p.z)
+    let x = fmul(p.x, p.z)
+    let y = csel(mask_of(is_zero(p.z)), FP.one, fmul(p.y, zz))
+    let z = p.z
+    for _ in 0..4 {
+        let delta = fsqr(z)
+        let gamma = fsqr(y)
+        let beta4 = fdbl(fdbl(fmul(x, gamma)))
+        let alpha = ftriple(fmul(fsub(x, delta), fadd(x, delta)))
+        z = fsub(fsub(fsqr(fadd(y, z)), gamma), delta)
+        x = fsub(fsqr(alpha), fdbl(beta4))
+        y = fsub(fmul(alpha, fsub(beta4, x)), fdbl(fsqr(fdbl(gamma))))
+    }
+    Point { x: fmul(x, z), y: y, z: fmul(fsqr(z), z) }
+}
+
+/// Digits of a scalar in base 16, from -8 to 8 (Booth): k is the sum of
+/// digit(i) 16^i for i from 0 to 64, for every k below 2^256.
+const DIGITS: u64 = 65
+
+/// Digit i as its size, 0 to 8, and a mask that is all ones if it is
+/// negative. `i` is public.
+@inline(always)
+@overflow(wrap)
+fn digit(k: [u64; 4], i: u64) -> (u64, u64) requires i < DIGITS {
+    // The five bits from 4i - 1 to 4i + 3; bit -1 is 0.
+    let w: u64 = if i == 0 {
+        (k[0] << 1) & 31
+    } else {
+        let at = 4 * i - 1
+        let lo = k[at >> 6] >> (at & 63)
+        let hi: u64 = if (at & 63) == 63 && (at >> 6) + 1 < N { k[(at >> 6) + 1] << 1 } else { 0 }
+        (lo | hi) & 31
+    }
+    let neg = (0 - (w >> 4)).black_box()
+    // w if it is below 16, else 31 - w; then half of it, rounded up.
+    ((((w ^ neg) & 15) + 1) >> 1, neg)
+}
+
+/// k P, for any P and any k below 2^256, k as plain limbs (not
+/// Montgomery). Signed digits in base 16 from the top: four doublings and
+/// one addition each, always. The table entry is chosen by reading all
+/// eight.
 pub fn mul(p: Point, k: [u64; 4]) -> Point {
-    let table: [Point; 16] = [identity(); 16]
-    table[1] = p
-    for i in 2..16 { table[i] = add(table[i - 1], p) }
+    // table[j] = (j + 1) P
+    let table: [Point; 8] = [p; 8]
+    table[1] = double(p)
+    table[2] = add(table[1], p)
+    table[3] = double(table[1])
+    table[4] = add(table[3], p)
+    table[5] = double(table[2])
+    table[6] = add(table[5], p)
+    table[7] = double(table[3])
     let acc = identity()
-    for w in 0..N {
-        let word = k[N - 1 - w]
-        for s in 0..16 {
-            acc = double(double(double(double(acc))))
-            let digit = (word >> (60 - 4 * s)) & 15
-            let pick = identity()
-            for j in 0..16 {
-                let m = mask_of(std.crypto.ct_is_zero_u64(j ^ digit))
-                pick = psel(m, table[j], pick)
+    for n in 0..DIGITS {
+        if n != 0 { acc = times_16(acc) }
+        let (size, neg) = digit(k, DIGITS - 1 - n)
+        let pick = Point { x: [0; 4], y: [0; 4], z: [0; 4] }
+        let none = mask_of(std.crypto.ct_is_zero_u64(size))
+        for i in 0..N { pick.y[i] = FP.one[i] & none }
+        for j in 0..8 {
+            let m = mask_of(std.crypto.ct_is_zero_u64((j + 1) ^ size))
+            for i in 0..N {
+                pick.x[i] = pick.x[i] | (table[j].x[i] & m)
+                pick.y[i] = pick.y[i] | (table[j].y[i] & m)
+                pick.z[i] = pick.z[i] | (table[j].z[i] & m)
             }
-            acc = add(acc, pick)
-            wipe_point(mut pick)
         }
+        pick.y = csel(neg, mneg(pick.y, FP), pick.y)
+        acc = add(acc, pick)
+        wipe_point(mut pick)
     }
     // The multiples of a secret point (ECDH's own key is the scalar, but a
     // table of a blinded point would tell as much).
-    for i in 0..16 { wipe_point(mut table[i]) }
+    for i in 0..8 { wipe_point(mut table[i]) }
     acc
 }
 
