@@ -1,0 +1,278 @@
+//! Random entries, vaults and damaged JSON. (`letter`, `text`, `clock` and
+//! `damage` are harness-actlog's.)
+
+use crate::Rng;
+use vulti_core::blob::FileRef;
+use vulti_core::item::Item;
+use vulti_core::passkey::Passkey;
+use vulti_core::totp::{Algorithm, Totp};
+use vulti_core::vault::{Credential, Entry, PastPassword, SecondFactor};
+
+pub const NOW: u64 = 1_800_000_000;
+pub const DAY: u64 = 86_400;
+
+const HOSTS: [&str; 24] = [
+    "bank.com", "www.bank.com", " Bank.COM ", "shop.example.co.uk", "login.shop.example.co.uk", "acme.okta.com", "okta.com",
+    "www.okta.com", "10.0.0.1", "192.168.1.10", "[::1]", "localhost", "a.localhost", "münchen.de", "ÉCOLE.fr", "0x7f.1",
+    "bank.com.", "not a host", "", "co.uk", "x.github.io", "bank.co.uk", "İstanbul", "ΑΣ",
+];
+
+/// One character of any sort: letters mostly, and what JSON escapes, control
+/// characters, white space, and characters of every length in UTF-8.
+fn letter(r: &mut Rng) -> char {
+    match r.below(16) {
+        0 => *r.pick(&['"', '\\', '/', '\n', '\r', '\t', '\u{8}', '\u{c}']),
+        1 => char::from(r.below(0x20) as u8),
+        2 => char::from_u32(0x7f + r.below(0x22) as u32).unwrap(),
+        3 => *r.pick(&['é', 'ß', 'İ', 'Σ', 'ǅ', '\u{a0}', '\u{ad}', '\u{301}']),
+        4 => *r.pick(&['€', '中', '\u{2028}', '\u{2003}', '\u{feff}', '\u{200b}', 'ﬁ', '\u{ffff}']),
+        5 => *r.pick(&['😀', '𝒳', '\u{10ffff}', '\u{e0001}']),
+        6 => loop {
+            if let Some(c) = char::from_u32(r.below(0x11_0000) as u32) {
+                return c;
+            }
+        },
+        _ => char::from(b'a' + r.below(26) as u8),
+    }
+}
+
+/// A text; its lengths gather at the module's limits (32, 96).
+pub fn text(r: &mut Rng) -> String {
+    let n = match r.below(12) {
+        0 => 0,
+        1 => 28 + r.below(10),
+        2 => 90 + r.below(12),
+        3 => r.below(400),
+        _ => r.below(14),
+    };
+    if r.one_in(3) {
+        (0..n).map(|_| letter(r)).collect()
+    } else {
+        (0..n).map(|_| char::from(b'a' + r.below(26) as u8)).collect()
+    }
+}
+
+pub fn site(r: &mut Rng) -> String {
+    if r.one_in(6) { text(r) } else { (*r.pick(&HOSTS)).into() }
+}
+
+/// A clock: near NOW, on the edge of the day that is believed, or gone wrong.
+pub fn clock(r: &mut Rng) -> u64 {
+    match r.below(12) {
+        0 => 0,
+        1 => u64::MAX - r.below(3),
+        2 => u64::MAX - DAY - 1 + r.below(3),
+        3 => NOW + DAY - 1 + r.below(3),
+        4 => r.next(),
+        5 => r.below(100),
+        _ => NOW - 50 + r.below(100),
+    }
+}
+
+/// `json` with a few bytes changed, taken out or put in; often still JSON.
+pub fn damage(r: &mut Rng, json: &[u8]) -> Vec<u8> {
+    const BITS: [&[u8]; 30] = [
+        b"\"", b"\\", b"[", b"]", b"{", b"}", b",", b":", b"0", b"-", b"1e0", b"1.0", b"-0", b"null", b"true", b" ", b"\t",
+        b"\x0b", b"\\u0041", b"\\ud800", b"\\udc00", b"\\ud83d\\ude00", b"\\n", b"\\x", b"\x00", b"\xff", b"\xc3\xa9",
+        b"256", b"4294967296", b"18446744073709551616",
+    ];
+    let mut b = json.to_vec();
+    for _ in 0..1 + r.below(3) {
+        let at = r.below(b.len() as u64 + 1) as usize;
+        match r.below(6) {
+            0 if at < b.len() => b[at] = r.next() as u8,
+            1 if at < b.len() => {
+                b.remove(at);
+            }
+            2 => {
+                b.truncate(at);
+            }
+            3 => {
+                // A piece of it twice, or gone.
+                let to = (at + r.below(40) as usize).min(b.len());
+                let piece = b[at..to].to_vec();
+                if r.one_in(2) {
+                    b.splice(at..at, piece);
+                } else {
+                    b.drain(at..to);
+                }
+            }
+            4 => {
+                // A number for a number.
+                let digits: Vec<usize> = (0..b.len()).filter(|&i| b[i].is_ascii_digit()).collect();
+                if !digits.is_empty() {
+                    let at = *r.pick(&digits);
+                    let bit = *r.pick(&BITS);
+                    b.splice(at..at + 1, bit.iter().copied());
+                }
+            }
+            _ => {
+                let bit = *r.pick(&BITS);
+                b.splice(at..at, bit.iter().copied());
+            }
+        }
+    }
+    b
+}
+
+
+fn some<T>(r: &mut Rng, one_in: u64, f: impl FnOnce(&mut Rng) -> T) -> Option<T> {
+    r.one_in(one_in).then(|| f(r))
+}
+
+fn texts(r: &mut Rng, most: u64) -> Vec<String> {
+    (0..r.below(most + 1)).map(|_| if r.one_in(3) { site(r) } else { text(r) }).collect()
+}
+
+/// A code: most have a secret that decodes, in every spelling a stored one
+/// can have; some are pieces already, kept alone, or fixed.
+pub fn code(r: &mut Rng) -> Totp {
+    let n = r.below(40) as usize;
+    let mut secret: String = r.bytes(n).iter().map(|b| b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[*b as usize % 32] as char).collect();
+    match r.below(12) {
+        0 => secret = text(r),
+        1 => secret = secret.to_lowercase(),
+        2 => secret.push_str("=="),
+        3 => secret = secret.chars().flat_map(|c| [c, ' ']).collect(),
+        4 => secret.push(*r.pick(&['1', '8', '0', '-', 'é', '='])),
+        _ => {}
+    }
+    Totp {
+        secret,
+        issuer: if r.one_in(3) { text(r) } else { "X".into() },
+        account: if r.one_in(3) { text(r) } else { String::new() },
+        digits: if r.one_in(6) { r.next() as u8 } else { 6 },
+        period: if r.one_in(6) { r.next() as u32 } else { 30 },
+        algorithm: *r.pick(&[Algorithm::Sha1, Algorithm::Sha256, Algorithm::Sha512]),
+        piece: if r.one_in(10) { r.next() as u8 } else { 0 },
+        alone: r.one_in(8),
+        fixed: r.one_in(10),
+    }
+}
+
+fn passkey(r: &mut Rng) -> Passkey {
+    let n = r.below(40) as usize;
+    Passkey {
+        rp_id: site(r),
+        credential_id: r.bytes(16),
+        user_handle: r.bytes(n),
+        user_name: text(r),
+        user_display_name: if r.one_in(2) { text(r) } else { String::new() },
+        private_key: r.bytes(32),
+        created_at: clock(r),
+    }
+}
+
+fn item(r: &mut Rng) -> Item {
+    let mut fields: std::collections::BTreeMap<String, String> = Default::default();
+    for _ in 0..r.below(5) {
+        let k = if r.one_in(4) { text(r) } else { (*r.pick(&["cvv", "pin", "number", "holder", "expiry", "text"])).into() };
+        let v = match r.below(4) {
+            0 => format!("{}", r.below(10_000)),
+            1 => format!(" {} ", r.below(1000)),
+            2 => String::new(),
+            _ => text(r),
+        };
+        fields.insert(k, v);
+    }
+    let kind: String = if r.one_in(8) { text(r) } else { (*r.pick(&["card", "card", "wifi", "note", "ssh", "Card"])).into() };
+    Item { kind, title: text(r), fields, folder: if r.one_in(3) { text(r) } else { String::new() } }
+}
+
+fn file(r: &mut Rng) -> FileRef {
+    FileRef {
+        label: text(r),
+        name: text(r),
+        mime: text(r),
+        size: clock(r),
+        blob: hex::encode(r.bytes(32)),
+        key: hex::encode(r.bytes(32)),
+        folder: if r.one_in(3) { text(r) } else { String::new() },
+    }
+}
+
+/// An entry with anything an entry can hold.
+pub fn entry(r: &mut Rng) -> Entry {
+    let mut e = Entry {
+        id: if r.one_in(8) { text(r) } else { format!("{:08x}", r.below(6)) },
+        host: site(r),
+        username: text(r),
+        password: if r.one_in(5) { String::new() } else { text(r) },
+        notes: if r.one_in(3) { text(r) } else { String::new() },
+        quick: r.one_in(2),
+        created_at: clock(r),
+        updated_at: clock(r),
+        deleted: r.one_in(8),
+        file: some(r, 8, file),
+        totp: some(r, 3, code),
+        passkey: some(r, 6, passkey),
+        edit_of: some(r, 12, text),
+        password_history: (0..if r.one_in(3) { r.below(13) } else { 0 })
+            .map(|i| PastPassword { password: if r.one_in(4) { format!("p{}", i % 3) } else { text(r) }, replaced_at: clock(r) })
+            .collect(),
+        item: some(r, 4, item),
+        login_url: some(r, 6, text),
+        retired_at: if r.one_in(6) { clock(r) } else { 0 },
+        second_factor: some(r, 6, |r| SecondFactor { method: text(r), detail: if r.one_in(2) { text(r) } else { String::new() } }),
+        keeps_password: r.one_in(12),
+        changes: if r.one_in(12) { texts(r, 4) } else { vec![] },
+        note_line: if r.one_in(12) { text(r) } else { String::new() },
+        label: if r.one_in(4) { text(r) } else { String::new() },
+        alt_hosts: if r.one_in(5) { texts(r, 14) } else { vec![] },
+        agent_change: r.one_in(20),
+        ..Entry::default()
+    };
+    if r.one_in(3) {
+        for f in vulti_core::merge::FIELDS {
+            if r.one_in(2) {
+                e.stamps.insert(f.to_string(), clock(r));
+            }
+        }
+        if r.one_in(5) {
+            e.stamps.insert(text(r), clock(r));
+        }
+    }
+    if r.one_in(20) {
+        e.id = format!("vulti-activity-{}", r.below(300));
+    }
+    e
+}
+
+/// `e` as a user might have edited it.
+pub fn edited(r: &mut Rng, e: &Entry) -> Entry {
+    let mut out = e.clone();
+    let other = entry(r);
+    for i in 0..12 {
+        if !r.one_in(4) {
+            continue;
+        }
+        match i {
+            0 => out.password = other.password.clone(),
+            1 => out.notes = other.notes.clone(),
+            2 => out.username = other.username.clone(),
+            3 => out.totp = other.totp.clone(),
+            4 => out.item = other.item.clone(),
+            5 => out.host = other.host.clone(),
+            6 => out.label = other.label.clone(),
+            7 => out.alt_hosts = other.alt_hosts.clone(),
+            8 => out.login_url = other.login_url.clone(),
+            9 => out.deleted = r.one_in(3),
+            10 => out.file = other.file.clone(),
+            _ => out.retired_at = other.retired_at,
+        }
+    }
+    out.updated_at = clock(r);
+    out
+}
+
+pub fn credential(r: &mut Rng) -> Credential {
+    Credential {
+        username: text(r),
+        password: text(r),
+        totp: some(r, 2, code),
+        notes: if r.one_in(2) { text(r) } else { String::new() },
+        passkey: some(r, 4, passkey),
+        recent: r.one_in(2),
+        home: if r.one_in(3) { site(r) } else { String::new() },
+    }
+}

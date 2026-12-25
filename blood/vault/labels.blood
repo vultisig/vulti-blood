@@ -1,0 +1,223 @@
+// EXPERIMENT, not shipped (reports/crypto/vault.md).
+//
+// vulti-core's vault.rs, its free functions and what its `Entry` does by
+// itself: alternate sites (`clean_alt_hosts` is in the copy of sites.rs),
+// second factors, notes, labels, the password history, wiping.
+// The type itself and its JSON are the copies of blood/merge's entry.blood.
+namespace vault
+
+/// The most alternate sites a login keeps.
+pub const MAX_ALT_HOSTS: u64 = 12
+/// How many earlier passwords a login keeps.
+pub const PASSWORD_HISTORY: u64 = 10
+
+/// The second-factor methods, in menu order.
+pub const SECOND_FACTOR_METHODS: [str; 5] = ["app", "sms", "email", "key", "other"]
+
+/// The fields a locked Edit can change (`Entry.changes`).
+pub const EDIT_FIELDS: [str; 8] = [
+    "password", "username", "notes", "note_line", "totp", "second_factor", "label", "title",
+]
+
+/// A login's built-in labels, in menu order.
+pub const LABELS: [str; 11] = [
+    "finance", "work", "home", "health", "shopping", "social", "entertainment", "travel", "government", "education",
+    "other",
+]
+
+/// The built-in labels' words, as `LABELS`.
+pub const LABEL_NAMES: [str; 11] = [
+    "Finance", "Work", "Home", "Health", "Shopping", "Social", "Entertainment", "Travel", "Government", "Education",
+    "Other",
+]
+
+/// The longest custom label, in characters.
+pub const LABEL_MAX: u64 = 24
+
+/// `lines().last()`: the text after the last line break that has something
+/// after it. (A `\r` before a break stays: whoever asks trims.)
+fn last_line(s: str) -> Option<view str> {
+    if s.len() == 0 { return .None }
+    let b: [u8] = s
+    let to = if b[b.len() - 1] == '\n' { b.len() - 1 } else { b.len() }
+    let from = to
+    while from > 0 && b[from - 1] != '\n' { from = from - 1 }
+    .Some(s[from..to])
+}
+
+/// `notes` with `line` added as its last line; as they are when they end
+/// with it already, or when it is empty. The caller wipes both.
+pub fn with_note_line(notes: str, line: str) -> str {
+    let l = vault.text.trim(line)
+    if l.is_empty() { return vault.text.own(notes) }
+    if last_line(notes) is .Some(last) {
+        if vault.text.trim(last) == l { return vault.text.own(notes) }
+    }
+    let b: [u8] = notes
+    let to = b.len()
+    while to > 0 && (b[to - 1] == '\n' || b[to - 1] == '\r') { to = to - 1 }
+    // Room for all of it: a text that grows leaves its old copy behind.
+    let out = std.text.with_capacity(to + 2 + l.len())
+    if to > 0 {
+        out.push(notes[0..to])
+        out.push("\n")
+    }
+    out.push(l)
+    out
+}
+
+/// Rust's `char::is_control`.
+fn is_control(c: u32) -> bool { c < 32 || (c >= 127 && c < 160) }
+
+/// A label as typed, made one to store: spaces trimmed and runs of them made
+/// one, control characters dropped; a built-in's key or name in any case
+/// gives that built-in; anything else is a custom label, kept as typed.
+/// `.Some("")`: none (no label). `.None`: longer than `LABEL_MAX`.
+pub fn clean_label(text: str) -> Option<str> {
+    let kept = std.text.with_capacity(text.len() + 1)
+    for c: u32 in text.chars() {
+        if !is_control(c) { kept.push_scalar(c) }
+    }
+    let t = std.text.with_capacity(kept.len() + 1)
+    let at: u64 = 0
+    while vault.text.next_word(kept, mut at) is .Some(w) {
+        if !t.is_empty() { t.push(" ") }
+        t.push(w)
+    }
+    let n: u64 = 0
+    for _ in t.chars() { n = n + 1 }
+    if n > LABEL_MAX { return .None }
+    let lower = vault.text.lower(t)
+    for i in 0..LABELS.len() {
+        // A name's lower case is its key.
+        if lower == LABELS[i] { return .Some(LABELS[i].clone()) }
+    }
+    .Some(t)
+}
+
+fn is_builtin(l: str) -> bool {
+    for x in LABELS { if x == l { return true } }
+    false
+}
+
+/// The labels a menu or the Label sort shows, in order: the built-ins but
+/// "other", then the custom labels in `in_use` (A to Z, each once whatever
+/// its case, the first of each kept), then "other".
+pub fn label_menu(in_use: [str]) -> Vec<str> {
+    let custom: std.BTreeMap<str, str> = std.BTreeMap.new()
+    for l in in_use {
+        if l.is_empty() || is_builtin(l) { continue }
+        let key = vault.text.lower(l)
+        if custom.get_view(key).is_none() { custom.insert(key, l.clone()) }
+    }
+    let out: Vec<str> = []
+    for i in 0..LABELS.len() - 1 { out.push(LABELS[i].clone()) }
+    custom.for_each { _, l => out.push(l.clone()) }
+    out.push("other")
+    out
+}
+
+/// Not deleted and not retired: in the list, Get, fill and health.
+pub fn is_live(e: vault.entry.Entry) -> bool { !e.deleted && e.retired_at == 0 }
+
+/// Make `e` (an edit of `previous`) carry the password history: `previous`'s
+/// history, plus `previous.password` (replaced `now`) if the password
+/// changed. Whatever history `e` already had is ignored and wiped.
+pub fn carry_password_history(mut e: vault.entry.Entry, previous: vault.entry.Entry, now: u64) {
+    // Room for them all: a list that grows leaves short passwords behind.
+    e.wipe_history()
+    e.password_history = Vec.with_capacity(PASSWORD_HISTORY)
+    if e.deleted || e.file.is_some() { return }
+    carry(mut e, previous.password, now)
+    for p in previous.password_history { carry(mut e, p.password, p.replaced_at) }
+}
+
+fn carry(mut e: vault.entry.Entry, password: str, replaced_at: u64) {
+    if e.password_history.len() == PASSWORD_HISTORY || password.is_empty() || password == e.password { return }
+    for k in e.password_history { if k.password == password { return } }
+    e.password_history.push(vault.entry.PastPassword { password: vault.text.own(password), replaced_at })
+}
+
+fn wipe_text(mut o: Option<str>) {
+    let old = std.mem.replace(mut o, .None)
+    if move old is .Some(t) {
+        let it = move t
+        std.text.zeroize(mut it)
+    }
+}
+
+fn wipe_texts(mut list: Vec<str>) {
+    for t in mut list { std.text.zeroize(mut t) }
+    list.clear()
+}
+
+/// Rust's `Zeroize for Entry`: overwrites every text of the entry, what says
+/// nothing secret too. (`Entry.wipe` of the copy leaves sites and names.)
+/// What stays, as in Rust: numbers and flags, the kind of an item, a second
+/// factor's method, the change times.
+pub fn zeroize_entry(mut e: vault.entry.Entry) {
+    std.text.zeroize(mut e.id)
+    std.text.zeroize(mut e.host)
+    std.text.zeroize(mut e.username)
+    std.text.zeroize(mut e.password)
+    std.text.zeroize(mut e.notes)
+    std.text.zeroize(mut e.note_line)
+    std.text.zeroize(mut e.label)
+    e.wipe_history()
+    // Taken out, wiped, put back: Blood cannot borrow what is in an `Option`
+    // to write to it.
+    let totp = std.mem.replace(mut e.totp, .None)
+    if move totp is .Some(x) {
+        let t = move x
+        std.text.zeroize(mut t.secret)
+        std.text.zeroize(mut t.issuer)
+        std.text.zeroize(mut t.account)
+        e.totp = .Some(move t)
+    }
+    let passkey = std.mem.replace(mut e.passkey, .None)
+    if move passkey is .Some(x) {
+        let p = move x
+        std.Vec.zeroize(mut p.private_key)
+        std.Vec.zeroize(mut p.credential_id)
+        std.Vec.zeroize(mut p.user_handle)
+        std.text.zeroize(mut p.rp_id)
+        std.text.zeroize(mut p.user_name)
+        std.text.zeroize(mut p.user_display_name)
+        e.passkey = .Some(move p)
+    }
+    let item = std.mem.replace(mut e.item, .None)
+    if move item is .Some(x) {
+        let i = move x
+        std.text.zeroize(mut i.title)
+        std.text.zeroize(mut i.folder)
+        while i.fields.pop_first() is .Some(f) {
+            let (key, value) = move f
+            let k = move key
+            let v = move value
+            std.text.zeroize(mut k)
+            std.text.zeroize(mut v)
+        }
+        e.item = .Some(move i)
+    }
+    let file = std.mem.replace(mut e.file, .None)
+    if move file is .Some(x) {
+        let f = move x
+        std.text.zeroize(mut f.key)
+        std.text.zeroize(mut f.blob)
+        std.text.zeroize(mut f.label)
+        std.text.zeroize(mut f.name)
+        std.text.zeroize(mut f.mime)
+        std.text.zeroize(mut f.folder)
+        e.file = .Some(move f)
+    }
+    let factor = std.mem.replace(mut e.second_factor, .None)
+    if move factor is .Some(x) {
+        let s = move x
+        std.text.zeroize(mut s.detail)
+        e.second_factor = .Some(move s)
+    }
+    wipe_text(mut e.edit_of)
+    wipe_text(mut e.login_url)
+    wipe_texts(mut e.alt_hosts)
+    wipe_texts(mut e.changes)
+}

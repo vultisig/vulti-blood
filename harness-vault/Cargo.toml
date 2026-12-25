@@ -1,0 +1,41 @@
+# EXPERIMENT (reports/crypto/vault.md): blood/vault against vulti-core's
+# vault.rs itself. A crate of its own, outside the repo's workspace; its
+# Cargo.lock began as harness-actlog's.
+[package]
+name = "vv-vault"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+# The real modules.
+vulti-core = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
+psl = "=2.1.265"          # the Public Suffix List the Blood side asks for
+serde_json = "=1.0.157"
+rand_core = "=0.10.1"
+hex = "=0.4.3"
+zeroize = "1"
+# For vault3.rs, whose functions are private to the core: transcribed in
+# src/up.rs, with the crates it uses, and checked against the real vaults.
+p256 = { version = "=0.14.0", features = ["arithmetic"] }
+p384 = { version = "=0.14.0", features = ["arithmetic", "ecdsa", "serde"] }
+chacha20poly1305 = "=0.10.1"
+hkdf = "=0.13.0"
+hmac = "0.13"
+sha2 = "=0.11.3"
+
+[profile.release]
+opt-level = 3
+debug = false
+lto = true          # as Vulti's release profile
+
+[profile.test]
+opt-level = 3
+
+# For the tests: the same code without the slow link.
+[profile.diff]
+inherits = "release"
+lto = false
+incremental = true    # broken.py builds it once per broken copy

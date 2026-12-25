@@ -1,0 +1,374 @@
+// EXPERIMENT, not shipped: this package as one C function, for the
+// differential harness (../../harness-vault) and nothing else.
+//
+// `vv_call` gives the count of bytes it wrote into `out`, never 0, or a code
+// below zero (`Error.code`, or one of those here). `Upstream` is an argument
+// the seam cannot read too: the harness's own mistake. A trap gives 0: the harness
+// reads blood_last_trap_code() after every call. The first byte of `out` is 1
+// (an answer follows) or 0 (Rust's `None` or `false`).
+//
+// Lists cross as pieces: each after its length (4 bytes, big-endian).
+// Entries cross as serde's JSON.
+//
+// A SESSION crosses as its secret `m` (32 bytes), and `k` (32) when it knows
+// it: this function makes it again from those at every call, reads the
+// records of `kept` into it, and releases it at the end. The harness has them
+// because it gave the random bytes they came from.
+//
+// The modules without a port, the random bytes and the Public Suffix List are
+// the HOST's (`vv_host_*`).
+namespace vault.seam
+
+const BAD_ARG: i64 = -101
+const TOO_SMALL: i64 = -102
+
+extern service Host {
+    /// One call of `Up`, by its place in upstream.blood (1 to 11).
+    fn up(op: i64, a: [u8], b: [u8], c: [u8], d: [u8], mut out: [u8]) -> i64 = "vv_host_up";
+    fn random(mut out: [u8]) -> i32 = "vv_host_random";
+    /// `psl::domain_str`: the domain into `out` and its length, or -1.
+    fn psl_domain(name: [u8], mut out: [u8]) -> i64 = "vv_host_psl_domain";
+}
+
+layer List: vault.sites.Psl needs { Host } {
+    fn domain(name: str) -> Option<str> {
+        let out: [u8; 256] = [0; 256]
+        let n = Host.psl_domain(name, mut out)
+        if n < 0 || n > 256 { return .None }
+        vault.text.of_bytes(out[0..n.to_u64()])
+    }
+}
+
+layer Random: vault.shares.Vc needs { Host } {
+    fn entropy(mut buf: [u8]) -> i32 { Host.random(mut buf) }
+}
+
+layer Modules: vault.Up needs { Host } {
+    fn seal3_public(entry: [u8], mut out: [u8]) -> i64 { Host.up(1, entry, "", "", "", mut out) }
+    fn seal3_seal(entry: [u8], plaintext: [u8], aad: [u8], mut out: [u8]) -> i64 { Host.up(2, entry, plaintext, aad, "", mut out) }
+    fn seal3_open(ec: [u8], kem_seed: [u8], sealed: [u8], aad: [u8], mut out: [u8]) -> i64 { Host.up(3, ec, kem_seed, sealed, aad, mut out) }
+    fn vault3_keys(m: [u8], mut out: [u8]) -> i64 { Host.up(4, m, "", "", "", mut out) }
+    fn vault3_decoy(m: [u8], mut out: [u8]) -> i64 { Host.up(5, m, "", "", "", mut out) }
+    fn vault3_wrap(m: [u8], group: [u8], k: [u8], mut out: [u8]) -> i64 { Host.up(6, m, group, k, "", mut out) }
+    fn vault3_challenge(wrapped: [u8], mut out: [u8]) -> i64 { Host.up(7, wrapped, "", "", "", mut out) }
+    fn vault3_unwrap(wrapped: [u8], x_r: [u8], k: [u8], group: [u8], mut out: [u8]) -> i64 { Host.up(8, wrapped, x_r, k, group, mut out) }
+    fn unlock_partial(share: [u8], ephemeral: [u8], mut out: [u8]) -> i64 { Host.up(9, share, ephemeral, "", "", mut out) }
+    fn unlock_combine(shares: [u8], ephemeral: [u8], partials: [u8], mut out: [u8]) -> i64 { Host.up(10, shares, ephemeral, partials, "", mut out) }
+    fn interpolate(shares: [u8], mut out: [u8]) -> i64 { Host.up(11, shares, "", "", "", mut out) }
+}
+
+/// Where each length-prefixed piece of `b` lies.
+fn pieces(b: [u8]) -> Vec<(u64, u64)> fails { vault.Error } {
+    let out: Vec<(u64, u64)> = []
+    let at: u64 = 0
+    while at < b.len() {
+        if b.len() - at < 4 { fail .Upstream }
+        let n = std.bytes.load_u32_be(b, at).to_u64()
+        at = at + 4
+        if b.len() - at < n { fail .Upstream }
+        out.push((at, at + n))
+        at = at + n
+    }
+    out
+}
+
+fn text(b: [u8]) -> str fails { vault.Error } {
+    let .Some(t) = vault.text.of_bytes(b) else { fail .Upstream }
+    t
+}
+
+fn texts(b: [u8]) -> Vec<str> fails { vault.Error } {
+    let out: Vec<str> = []
+    for p in pieces(b)? {
+        let (from, to) = p
+        out.push(text(b[from..to])?)
+    }
+    out
+}
+
+fn entry(b: [u8]) -> vault.entry.Entry fails { vault.Error } {
+    let .Some(e) = vault.entry.Entry.parse(b) else { fail .Upstream }
+    e
+}
+
+fn entries(b: [u8]) -> Vec<vault.entry.Entry> fails { vault.Error } {
+    let at = pieces(b)?
+    let out: Vec<vault.entry.Entry> = Vec.with_capacity(at.len())
+    for p in at {
+        let (from, to) = p
+        out.push(entry(b[from..to])?)
+    }
+    out
+}
+
+fn public(b: [u8]) -> vault.VaultPublic fails { vault.Error } {
+    let .Some(v) = vault.VaultPublic.parse(b) else { fail .Upstream }
+    v
+}
+
+fn point(b: [u8]) -> vault.shares.c384.Public fails { vault.Error } {
+    try { vault.shares.c384.decode(b)? } catch { _ => { fail .Upstream } }
+}
+
+fn put_piece(mut res: std.bytes.Bytes, b: [u8]) {
+    res.push_u32_be(b.len().to_u32())
+    res.push_bytes(b)
+}
+
+fn put_vault(mut res: std.bytes.Bytes, v: vault.VaultPublic) {
+    let json = std.bytes.Bytes.with_capacity(8192)
+    v.write_json(mut json)
+    put_piece(mut res, json.view_of())
+}
+
+/// What shows that a session is the right one: its proof, which hangs on the
+/// author key, then the decoy it would make (`k`), as pieces.
+fn put_session(mut res: std.bytes.Bytes, u: vault.UnlockedVault, group: vault.shares.c384.Public)
+    needs { vault.Up } fails { vault.Error }
+{
+    put_piece(mut res, u.cosign_proof("a session"))
+    put_vault(mut res, u.create_decoy(group)?)
+}
+
+/// What needs no session.
+///
+///  1 clean_alt_hosts(a host, b texts)              texts
+///  2 with_note_line(a notes, b line)               text
+///  3 clean_label(a)                                text
+///  4 label_menu(a texts)                           texts
+///  5 carry_password_history(a entry, b previous, n now)   entry
+///  6 zeroize(a entry)                              entry
+///  7 is_live(a entry)                              tag
+///  8 an Entry's JSON read and written; tag 0: refused
+///  9 a Credential's
+/// 10 a VaultPublic's
+/// 11 challenge(a vault)                            the point
+/// 12 same_keys(a vault, b vault)                   tag
+/// 13 VaultPublic::seal_entry(a vault, b entry)     the record
+/// 20 VaultPublic::create(a group, b k)             pieces: vault, session
+/// 21 VaultPublic::unlock(a vault, b shares, c partials, d ks)   pieces: session
+/// 22 VaultPublic::restore(a share, b share, c wrapped)          pieces: vault, session
+fn open_call(op: i64, n: u64, a: [u8], b: [u8], c: [u8], d: [u8], mut res: std.bytes.Bytes) -> bool
+    needs { vault.sites.Psl, vault.Up, vault.shares.Vc } fails { vault.Error }
+{
+    if op == 1 {
+        for h in vault.sites.clean_alt_hosts(text(a)?, texts(b)?) { put_piece(mut res, h) }
+    } else if op == 2 {
+        res.push_str(vault.with_note_line(text(a)?, text(b)?))
+    } else if op == 3 {
+        let .Some(l) = vault.clean_label(text(a)?) else { return false }
+        res.push_str(l)
+    } else if op == 4 {
+        for l in vault.label_menu(texts(a)?) { put_piece(mut res, l) }
+    } else if op == 5 {
+        let e = entry(a)?
+        vault.carry_password_history(mut e, entry(b)?, n)
+        e.write_json(mut res)
+    } else if op == 6 {
+        let e = entry(a)?
+        vault.zeroize_entry(mut e)
+        e.write_json(mut res)
+    } else if op == 7 {
+        return vault.is_live(entry(a)?)
+    } else if op == 8 {
+        let .Some(e) = vault.entry.Entry.parse(a) else { return false }
+        e.write_json(mut res)
+    } else if op == 9 {
+        let .Some(e) = vault.Credential.parse(a) else { return false }
+        e.write_json(mut res)
+    } else if op == 10 {
+        let .Some(v) = vault.VaultPublic.parse(a) else { return false }
+        v.write_json(mut res)
+    } else if op == 11 {
+        res.push_bytes(public(a)?.challenge()?)
+    } else if op == 12 {
+        return public(a)?.same_keys(public(b)?)
+    } else if op == 13 {
+        res.push_bytes(public(a)?.seal_entry(entry(b)?)?)
+    } else if op == 20 {
+        if b.len() != 32 { fail .Upstream }
+        let group = point(a)?
+        let k: [u8; 32] = [0; 32]
+        let _ = std.slice.copy_bytes(mut k, b)
+        let made = vault.VaultPublic.create(group, k)?
+        finish(move made, group, mut res)?
+    } else if op == 21 {
+        let v = public(a)?
+        let shares = try { vault.shares.s384.PublicShares.from_json(b)? } catch { _ => { fail .Upstream } }
+        let group = shares.group_public
+        let u = v.unlock(shares, c, d)?
+        let bad: Option<vault.Error> = try { put_session(mut res, u, group)?; .None } catch { e => .Some(e) }
+        u.release()
+        if bad is .Some(e) { fail e }
+    } else if op == 22 {
+        restored(a, b, c, mut res)?
+    } else {
+        fail .Upstream
+    }
+    true
+}
+
+fn finish(move made: vault.Opened, group: vault.shares.c384.Public, mut res: std.bytes.Bytes) needs { vault.Up } fails { vault.Error } {
+    put_vault(mut res, made.vault)
+    let bad: Option<vault.Error> = try { put_session(mut res, made.session, group)?; .None } catch { e => .Some(e) }
+    made.release()
+    if bad is .Some(e) { fail e }
+}
+
+fn restored(a: [u8], b: [u8], wrapped: [u8], mut res: std.bytes.Bytes) needs { vault.Up } fails { vault.Error } {
+    let one = try { vault.shares.s384.KeyShare.from_json(a)? } catch { _ => { fail .Upstream } }
+    let other: Option<vault.shares.s384.KeyShare> = try { .Some(vault.shares.s384.KeyShare.from_json(b)?) } catch { _ => .None }
+    let .Some(two) = move other else {
+        one.release()
+        fail .Upstream
+    }
+    let group = one.public.group_public
+    let bad: Option<vault.Error> = try {
+        let made = vault.VaultPublic.restore(one, two, wrapped)?
+        finish(move made, group, mut res)?
+        .None
+    } catch { e => .Some(e) }
+    one.release()
+    two.release()
+    if bad is .Some(e) { fail e }
+}
+
+/// What a session does.
+///
+/// 30 open_record(a)                                tag: authenticated; entry
+/// 31 open_record_cached(a)                         the same
+/// 32 seal_entry(a vault, b entry)                  the record
+/// 33 seal_exact(a vault, b entry)                  the record
+/// 34 code_pieces(a entries, n me)                  entries
+/// 35 cosigner_pieces(a entries, n id)              pieces: id, code, of each
+/// 36 create_decoy(a group)                         pieces: vault
+/// 37 open_decoy(a decoy, b group)                  pieces: session
+/// 38 seal_local(a label, b plaintext)              bytes
+/// 39 open_local(a label, b sealed)                 bytes
+/// 40 cosign_proof(a)                               32 bytes
+/// 41 cosign_proof_ok(a, b proof)                   tag
+/// 42 sign_retirement(a)                            96 and 3309 bytes
+/// 43 owns(a vault)                                 tag
+/// 44 seal_authored(a vault, b body, c aad)         bytes
+/// 45 open_authored(a sealed, b aad)                text
+/// 46 derived_key(a)                                32 bytes
+/// 47 open_entry(a)                                 entry
+/// 48 stamped(a entry)                              entry
+fn session_call(mut u: vault.UnlockedVault, op: i64, n: u64, a: [u8], b: [u8], c: [u8], mut res: std.bytes.Bytes) -> bool
+    needs { vault.Up, vault.shares.Vc } fails { vault.Error }
+{
+    if op == 30 || op == 31 {
+        let (e, authenticated) = if op == 30 { u.open_record(a)? } else { u.open_record_cached(a)? }
+        e.write_json(mut res)
+        vault.zeroize_entry(mut e)
+        return authenticated
+    } else if op == 32 {
+        res.push_bytes(u.seal_entry(public(a)?, entry(b)?)?)
+    } else if op == 33 {
+        res.push_bytes(u.seal_exact(public(a)?, entry(b)?)?)
+    } else if op == 34 {
+        if n > 255 { fail .Upstream }
+        for e in u.code_pieces(entries(a)?, n.to_u8())? {
+            let json = std.bytes.Bytes.new()
+            e.write_json(mut json)
+            put_piece(mut res, json.view_of())
+        }
+    } else if op == 35 {
+        if n > 255 { fail .Upstream }
+        for p in u.cosigner_pieces(entries(a)?, n.to_u8())? {
+            put_piece(mut res, p.id)
+            let json = std.bytes.Bytes.new()
+            p.code.write_json(mut json)
+            put_piece(mut res, json.view_of())
+        }
+    } else if op == 36 {
+        put_vault(mut res, u.create_decoy(point(a)?)?)
+    } else if op == 37 {
+        let group = point(b)?
+        let decoy = u.open_decoy(public(a)?)?
+        let bad: Option<vault.Error> = try { put_session(mut res, decoy, group)?; .None } catch { e => .Some(e) }
+        decoy.release()
+        if bad is .Some(e) { fail e }
+    } else if op == 38 {
+        res.push_bytes(u.seal_local(a, b)?)
+    } else if op == 39 {
+        res.push_bytes(u.open_local(a, b)?)
+    } else if op == 40 {
+        res.push_bytes(u.cosign_proof(a))
+    } else if op == 41 {
+        return u.cosign_proof_ok(a, b)
+    } else if op == 42 {
+        let s = u.sign_retirement(a)?
+        res.push_bytes(s.ec)
+        res.push_bytes(s.pq)
+    } else if op == 43 {
+        return u.owns(public(a)?)
+    } else if op == 44 {
+        res.push_bytes(u.seal_authored(public(a)?, b, c)?)
+    } else if op == 45 {
+        res.push_str(u.open_authored(a, b)?)
+    } else if op == 46 {
+        res.push_bytes(u.derived_key(a))
+    } else if op == 47 {
+        let e = u.open_entry(a)?
+        e.write_json(mut res)
+        vault.zeroize_entry(mut e)
+    } else if op == 48 {
+        let e = u.stamped(entry(a)?)
+        e.write_json(mut res)
+    } else {
+        fail .Upstream
+    }
+    true
+}
+
+/// Reads the records of `kept` into the session's cache, those that open,
+/// then forgets all but those whose ids `live` holds (32 bytes each), when it
+/// holds any.
+fn warm(mut u: vault.UnlockedVault, kept: [u8], live: [u8]) needs { vault.Up } fails { vault.Error } {
+    for p in pieces(kept)? {
+        let (from, to) = p
+        try { let _ = u.open_record_cached(kept[from..to])? } catch { _ => {} }
+    }
+    if live.len() == 0 { return }
+    if live.len() % 32 != 0 { fail .Upstream }
+    let ids: std.BTreeMap<str, bool> = std.BTreeMap.new()
+    for i in 0..live.len() / 32 { ids.insert(std.enc.hex_str(live[i * 32..i * 32 + 32]), true) }
+    u.trim_opened(ids)
+}
+
+const NO: i64 = 0
+const YES: i64 = 1
+
+fn run(op: i64, n: u64, s: [u8], kept: [u8], live: [u8], a: [u8], b: [u8], c: [u8], d: [u8], mut res: std.bytes.Bytes) -> i64
+    needs { vault.sites.Psl, vault.Up, vault.shares.Vc }
+{
+    if op < 30 {
+        return try { if open_call(op, n, a, b, c, d, mut res)? { YES } else { NO } } catch { e => e.code() }
+    }
+    if s.len() != 32 && s.len() != 64 { return BAD_ARG }
+    let m: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut m, s[0..32])
+    let made: Option<vault.UnlockedVault> = try { .Some(vault.UnlockedVault.of_secret(m, s[32..s.len()])?) } catch { _ => .None }
+    std.mem.volatile_zero(mut m)
+    let .Some(u) = move made else { return BAD_ARG }
+    let r = try {
+        warm(mut u, kept, live)?
+        if session_call(mut u, op, n, a, b, c, mut res)? { YES } else { NO }
+    } catch { e => e.code() }
+    u.release()
+    r
+}
+
+@export("vv_call")
+pub fn vv_call(op: i64, n: u64, s: [u8], kept: [u8], live: [u8], a: [u8], b: [u8], c: [u8], d: [u8], mut out: [u8]) -> i64 {
+    let res = std.bytes.Bytes.with_capacity(16384)
+    defer res.zeroize()
+    res.push_byte(1)
+    let r = provide { Host, List, Random, Modules } { run(op, n, s, kept, live, a, b, c, d, mut res) }
+    if r < 0 { return r }
+    if out.len() < res.len() { return TOO_SMALL }
+    let _ = std.slice.copy_bytes(mut out[0..res.len()], res.view_of())
+    out[0] = r.to_u8()
+    res.len().to_i64()
+}

@@ -1,0 +1,283 @@
+// Tests of labels, credential, public and session.blood. FOR TESTS ONLY.
+//
+// The modules vault.rs calls (`Up`) are a TOY here: a "seal" that hides
+// nothing and a "key" that is a hash of m. They are enough to see what THIS
+// module does with them; that the real ones are asked rightly is what
+// ../../harness-vault shows against the core. No key here is anybody's.
+namespace vault
+
+fn t_copy(mut out: [u8], b: [u8]) -> i64 {
+    let _ = std.slice.copy_bytes(mut out[0..b.len()], b)
+    b.len().to_i64()
+}
+
+fn t_hash(tag: str, m: [u8]) -> [u8; 32] {
+    let h = std.crypto.Sha256.new()
+    h.update(tag)
+    h.update(m)
+    h.finish()
+}
+
+/// The toy: a seal is 3, the entry key's first 32 bytes, zeros up to 1138, a
+/// tag over the aad and the text, the text.
+layer Toy: Up {
+    fn seal3_public(entry: [u8], mut out: [u8]) -> i64 {
+        if entry.len() != 1233 { return Error.Malformed.code() }
+        t_copy(mut out, entry)
+    }
+    fn seal3_seal(entry: [u8], plaintext: [u8], aad: [u8], mut out: [u8]) -> i64 {
+        out[0] = 3
+        let _ = t_copy(mut out[1..33], entry[0..32])
+        let _ = t_copy(mut out[1138..1154], std.crypto.hmac_sha256(aad, plaintext)[0..16])
+        let n = out.len()
+        let _ = t_copy(mut out[1154..n], plaintext)
+        (plaintext.len() + 1154).to_i64()
+    }
+    fn seal3_open(ec: [u8], kem_seed: [u8], sealed: [u8], aad: [u8], mut out: [u8]) -> i64 {
+        if sealed.len() < 1154 || sealed[0] != 3 { return Error.Malformed.code() }
+        let text = sealed[1154..sealed.len()]
+        if !std.bytes.eq(sealed[1..33], ec[0..32]) || !std.bytes.eq(sealed[1138..1154], std.crypto.hmac_sha256(aad, text)[0..16]) {
+            return Error.Decrypt.code()
+        }
+        t_copy(mut out, text)
+    }
+    fn vault3_keys(m: [u8], mut out: [u8]) -> i64 {
+        for i in 0..out.len() { out[i] = 0 }
+        let key = t_hash("entry", m)
+        let _ = t_copy(mut out[0..48], key)
+        let _ = t_copy(mut out[112..144], t_hash("author", m))
+        let _ = t_copy(mut out[144..176], t_hash("codes", m))
+        out[223] = 5
+        let _ = t_copy(mut out[224..256], t_hash("pq", m))
+        // "Public" keys: the secret's own bytes, and a real point.
+        let _ = t_copy(mut out[256..1489], key)
+        let point: [u8; 49] = [0; 49]
+        let p = try { vault.shares.c384.public(vault.shares.c384.generator())? } catch { _ => { return -1 } }
+        vault.shares.c384.encode(p, mut point)
+        let _ = t_copy(mut out[1489..1538], point)
+        3490
+    }
+    fn vault3_decoy(m: [u8], mut out: [u8]) -> i64 { t_copy(mut out, t_hash("decoy", m)) }
+    fn vault3_wrap(m: [u8], group: [u8], k: [u8], mut out: [u8]) -> i64 {
+        out[0] = 3
+        let _ = t_copy(mut out[1..50], group)
+        let _ = t_copy(mut out[50..82], m)
+        98
+    }
+    fn vault3_challenge(wrapped: [u8], mut out: [u8]) -> i64 {
+        if wrapped.len() != 98 || wrapped[0] != 3 { return Error.Malformed.code() }
+        t_copy(mut out, wrapped[1..50])
+    }
+    fn vault3_unwrap(wrapped: [u8], x_r: [u8], k: [u8], group: [u8], mut out: [u8]) -> i64 { t_copy(mut out, wrapped[50..82]) }
+    fn unlock_partial(share: [u8], ephemeral: [u8], mut out: [u8]) -> i64 { Error.BadDeviceId.code() }
+    fn unlock_combine(shares: [u8], ephemeral: [u8], partials: [u8], mut out: [u8]) -> i64 { t_copy(mut out, ephemeral) }
+    fn interpolate(shares: [u8], mut out: [u8]) -> i64 { t_copy(mut out, shares[1..33]) }
+}
+
+/// The same byte again and again.
+layer Same(b: u8): vault.shares.Vc {
+    fn entropy(mut buf: [u8]) -> i32 {
+        for i in 0..buf.len() { buf[i] = b }
+        0
+    }
+}
+
+layer Dry: vault.shares.Vc {
+    fn entropy(mut buf: [u8]) -> i32 { -1 }
+}
+
+layer NoList: vault.sites.Psl {
+    fn domain(name: str) -> Option<str> { .None }
+}
+
+fn t_login(id: str, password: str, at: u64) -> vault.entry.Entry {
+    vault.entry.Entry { id: id.clone(), host: "bank.com", username: "al", password: password.clone(), created_at: at, updated_at: at }
+}
+
+fn t_group() -> vault.shares.c384.Public fails { Error } {
+    try { vault.shares.c384.public(vault.shares.c384.generator())? } catch { _ => { fail .BadPoint } }
+}
+
+test "labels: a built-in in any case, spaces, controls, the longest" {
+    assert clean_label("  Home\t") == Option.Some("home")
+    assert clean_label("OTHER") == Option.Some("other")
+    assert clean_label(" my \u{0} own\n label ") == Option.Some("my own label")
+    assert clean_label("") == Option.Some("")
+    assert clean_label("aaaaaaaaaaaaaaaaaaaaaaaa") == Option.Some("aaaaaaaaaaaaaaaaaaaaaaaa")
+    assert clean_label("aaaaaaaaaaaaaaaaaaaaaaaaa").is_none()
+    for i in 0..LABELS.len() { assert vault.text.lower(LABEL_NAMES[i]) == LABELS[i] }
+}
+
+test "a_label_menu: built-ins, then each custom label once, then other" {
+    let menu = label_menu(["zoo", "Apple", "apple", "", "work", "other", "ZOO"])
+    assert menu.len() == 13
+    assert menu[0] == "finance" && menu[9] == "education"
+    assert menu[10] == "Apple" && menu[11] == "zoo" && menu[12] == "other"
+}
+
+test "with_note_line: once, on a line of its own" {
+    assert with_note_line("", "x") == "x"
+    assert with_note_line("a\n\r\n", " x ") == "a\nx"
+    assert with_note_line("a\n x \r\n", "x") == "a\n x \r\n"
+    assert with_note_line("a\nx\n\n", "x") == "a\nx\nx"
+    assert with_note_line("a", "  ") == "a"
+}
+
+test "carry_password_history: newest first, none twice, ten at most, none on a deletion" {
+    let before = t_login("a", "p0", 1)
+    for i in 1..14 { before.password_history.push(vault.entry.PastPassword { password: "p${i % 12}", replaced_at: i }) }
+    let e = t_login("a", "p3", 9)
+    e.password_history.push(vault.entry.PastPassword { password: "mine", replaced_at: 1 })
+    carry_password_history(mut e, before, 99)
+    assert e.password_history.len() == 10
+    assert e.password_history[0].password == "p0" && e.password_history[0].replaced_at == 99
+    assert e.password_history[1].password == "p1" && e.password_history[3].password == "p4"
+    let gone = t_login("a", "x", 9)
+    gone.deleted = true
+    carry_password_history(mut gone, before, 99)
+    assert gone.password_history.is_empty()
+}
+
+test "zeroize_entry leaves no text but a kind and a method" {
+    let json: [u8] = "{\"id\":\"i\",\"host\":\"h\",\"username\":\"u\",\"password\":\"p\",\"notes\":\"n\",\"quick\":true,\"updated_at\":7,\"totp\":{\"secret\":\"S\",\"issuer\":\"I\",\"account\":\"A\",\"digits\":6,\"period\":30},\"edit_of\":\"e\",\"password_history\":[{\"password\":\"q\",\"replaced_at\":1}],\"item\":{\"kind\":\"card\",\"title\":\"t\",\"fields\":{\"pin\":\"1\"}},\"second_factor\":{\"method\":\"sms\",\"detail\":\"d\"},\"changes\":[\"c\"],\"alt_hosts\":[\"x\"]}"
+    let .Some(e) = vault.entry.Entry.parse(json) else { assert false; return }
+    zeroize_entry(mut e)
+    let out = std.bytes.Bytes.new()
+    e.write_json(mut out)
+    assert std.bytes.eq(out.view_of(), "{\"id\":\"\",\"host\":\"\",\"username\":\"\",\"password\":\"\",\"notes\":\"\",\"quick\":true,\"created_at\":0,\"updated_at\":7,\"deleted\":false,\"totp\":{\"secret\":\"\",\"issuer\":\"\",\"account\":\"\",\"digits\":6,\"period\":30,\"algorithm\":\"Sha1\"},\"item\":{\"kind\":\"card\"},\"second_factor\":{\"method\":\"sms\"}}")
+}
+
+test "an error is its code and back" {
+    for e in [Error.Malformed, Error.Decrypt, Error.OtherVault, Error.BadOtpauth, Error.EpochMismatch, Error.BadPoint,
+              Error.BadDeviceId, Error.NoRandom, Error.DeviceKey, Error.Room, Error.BadPartial { device: 0 },
+              Error.BadPartial { device: 255 }, Error.NotEnoughDevices { need: 2, have: 1 }] {
+        assert Error.of_code(e.code()) == e
+    }
+    assert Error.of_code(-1) == Error.Upstream
+}
+
+/// Everything a session does, on the toy; what it gives back is what failed.
+fn t_session(v: VaultPublic, mut u: UnlockedVault) needs { Up, vault.shares.Vc } fails { Error } {
+    let old = t_login("a", "one", 10)
+    let proposal = v.seal_entry(old)?
+    let sealed = u.seal_entry(v, old)?
+    let (e, authenticated) = u.open_record_cached(sealed)?
+    assert authenticated && e.password == "one"
+    let (_, proposed) = u.open_record_cached(proposal)?
+    assert !proposed
+    assert u.kept.len() == 2
+    let _ = u.open_record_cached(sealed)?
+    assert u.kept.len() == 2
+
+    // An edit is stamped against the version read: the host keeps its date.
+    let next = t_login("a", "two", 20)
+    let s = u.stamped(next)
+    assert s.stamps.get_cloned("host") == Option.Some(10) && s.stamps.get_cloned("password") == Option.Some(20)
+    // Not against a proposal, nor another entry.
+    assert u.stamped(t_login("b", "two", 20)).stamps.get_cloned("host") == Option.Some(20)
+
+    // A deletion marker carries no earlier password and no login page.
+    let gone = t_login("a", "", 30)
+    gone.deleted = true
+    gone.login_url = .Some("https://bank.com/in")
+    gone.password_history.push(vault.entry.PastPassword { password: "old", replaced_at: 3 })
+    let marker = u.open_entry(u.seal_entry(v, gone)?)?
+    assert marker.deleted && marker.login_url.is_none() && marker.password_history.is_empty()
+
+    // A piece of a code is never written.
+    let piece = t_login("a", "x", 40)
+    piece.totp = .Some(vault.entry.Totp { secret: "MZXW6", issuer: "I", account: "A", digits: 6, period: 30, algorithm: .Sha1, piece: 2, alone: false, fixed: false })
+    let refused: Option<Error> = try { let _ = u.seal_entry(v, piece)?; .None } catch { e => .Some(e) }
+    assert refused == Option.Some(Error.BadOtpauth)
+
+    // A device's piece in the quick store; a co-signer's has no name on it.
+    let whole = t_login("a", "x", 40)
+    whole.totp = .Some(vault.entry.Totp { secret: "MZXW6", issuer: "I", account: "A", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false })
+    let all = [move whole]
+    let quick = u.code_pieces(all, 2)?
+    assert quick[0].totp.is_some() && quick[0].totp != all[0].totp
+    let cosigned = u.cosigner_pieces(all, 6)?
+    assert cosigned.len() == 1 && cosigned[0].code.issuer == "" && cosigned[0].code.piece == 6
+    let not_one: Option<Error> = try { let _ = u.cosigner_pieces(all, 5)?; .None } catch { e => .Some(e) }
+    assert not_one == Option.Some(Error.BadDeviceId)
+
+    // For this disk, under its label.
+    let local = u.seal_local("label", "plain")?
+    assert std.bytes.eq(u.open_local("label", local)?, "plain")
+    let other: Option<Error> = try { let _ = u.open_local("labex", local)?; .None } catch { e => .Some(e) }
+    assert other == Option.Some(Error.Decrypt)
+    let short: Option<Error> = try { let _ = u.open_local("label", local.view_of()[0..23])?; .None } catch { e => .Some(e) }
+    assert short == Option.Some(Error.Malformed)
+
+    // A proof, and what is no proof.
+    let proof = u.cosign_proof("request")
+    assert u.cosign_proof_ok("request", proof)
+    assert !u.cosign_proof_ok("request", proof[0..31]) && !u.cosign_proof_ok("requesu", proof)
+
+    // What is authored is no record, and a proposal's body is not authored.
+    let made = u.seal_authored(v, "{}", "vulti/backup/v1")?
+    assert u.open_authored(made, "vulti/backup/v1")? == "{}"
+    let as_record: Option<Error> = try { let _ = u.open_record(made)?; .None } catch { e => .Some(e) }
+    assert as_record == Option.Some(Error.Decrypt)
+    let unsigned: Option<Error> = try { let _ = u.open_authored(proposal, ENTRY_AAD)?; .None } catch { e => .Some(e) }
+    assert unsigned == Option.Some(Error.Decrypt)
+
+    // Forgets what is not live.
+    let live: std.BTreeMap<str, bool> = std.BTreeMap.new()
+    live.insert(std.enc.hex_str(std.crypto.sha256(proposal)), true)
+    u.trim_opened(live)
+    assert u.kept.len() == 1 && !u.kept[0].authenticated
+    assert u.stamped(next).stamps.get_cloned("host") == Option.Some(20)
+    assert u.owns(v)
+}
+
+test "a vault made, its session, its decoy, and the decoy's session" {
+    provide { Toy, Same(9), NoList } {
+        let k: [u8; 32] = [7; 32]
+        let made = VaultPublic.create(t_group()?, k)?
+        let Opened { vault: v, session } = move made
+        let bad: Option<Error> = try {
+            t_session(v, mut session)?
+            let decoy = session.create_decoy(t_group()?)?
+            assert !session.owns(decoy) && !decoy.same_keys(v)
+            session.open_decoy(decoy)?.release()
+            .None
+        } catch { e => .Some(e) }
+        let own: Option<Error> = try { session.open_decoy(v)?.release(); .None } catch { e => .Some(e) }
+        session.release()
+        assert bad == Option.None
+        assert own == Option.Some(Error.Decrypt)
+        // As JSON and back.
+        let json = std.bytes.Bytes.new()
+        v.write_json(mut json)
+        let .Some(back) = VaultPublic.parse(json.view_of()) else { assert false; return }
+        assert back.same_keys(v) && back.wrapped_m == v.wrapped_m
+    }
+}
+
+test "without k there is no decoy; without random bytes no vault" {
+    provide { Toy, Same(9) } {
+        let m: [u8; 32] = [1; 32]
+        let none: [u8; 0] = []
+        let u = UnlockedVault.of_secret(m, none)?
+        let e: Option<Error> = try { let _ = u.create_decoy(t_group()?)?; .None } catch { e => .Some(e) }
+        u.release()
+        assert e == Option.Some(Error.Malformed)
+    }
+    provide { Toy, Dry } {
+        let k: [u8; 32] = [7; 32]
+        let e: Option<Error> = try { VaultPublic.create(t_group()?, k)?.release(); .None } catch { e => .Some(e) }
+        assert e == Option.Some(Error.NoRandom)
+    }
+}
+
+test "a quick-tier login's JSON" {
+    let json: [u8] = "{\"username\":\"u\",\"password\":\"p\",\"notes\":\"n\",\"recent\":true,\"home\":\"live.com\"}"
+    let .Some(c) = Credential.parse(json) else { assert false; return }
+    let out = std.bytes.Bytes.new()
+    c.write_json(mut out)
+    assert std.bytes.eq(out.view_of(), json)
+    assert Credential.parse("{\"username\":\"u\"}").is_none()
+    c.wipe()
+    assert c.username == "" && c.password == "" && c.notes == "" && c.home == ""
+}

@@ -1,0 +1,54 @@
+// A COPY of blood/shares/error.blood (harness-vault/sync-copies.sh): edit the source.
+// EXPERIMENT, not shipped (reports/crypto/group.md).
+//
+// The errors of vulti-core's error.rs that group.rs and sharing.rs raise,
+// and four that are not Rust's; and the part of group.rs that knows no
+// curve: device ids.
+namespace vault.shares
+
+@derive(Copy, Eq, Show) pub enum Error {
+    /// device id must be non-zero and unique
+    BadDeviceId,
+    /// invalid threshold or member set
+    BadThreshold,
+    /// invalid curve point
+    BadPoint,
+    /// dealing from device {0} is invalid
+    BadDealing { device: u8 },
+    /// share from device {0} does not match its commitments
+    BadShare { device: u8 },
+    /// missing dealing or share from device {0}
+    Missing { device: u8 },
+    /// reshare does not preserve the vault key
+    GroupKeyChanged,
+    /// partial unlock is from a different share epoch
+    EpochMismatch,
+    /// not enough devices: need {need}, have {have}
+    NotEnoughDevices { need: u64, have: u64 },
+    /// Not error.rs's: bytes that are no scalar. In Rust a `Scalar` cannot be
+    /// made of them (`Scalar::from_repr`).
+    BadScalar,
+    /// Not error.rs's: a stored or sent form serde_json refuses.
+    BadJson,
+    /// Not Rust's: the caller's room is too small. Nothing was written.
+    Room,
+    /// Not Rust's: the source of random bytes failed. (Rust's panics.)
+    NoRandom,
+}
+
+// A device id (group.rs `DeviceId`) is a `u8`: the x-coordinate of its
+// share, never zero.
+
+pub fn contains(ids: [u8], id: u8) -> bool {
+    for i in 0..ids.len() {
+        if ids[i] == id { return true }
+    }
+    false
+}
+
+/// group.rs `check_ids`: none zero, none twice.
+pub fn check_ids(ids: [u8]) fails { Error } {
+    for i in 0..ids.len() {
+        if ids[i] == 0 || contains(ids[(i + 1)..ids.len()], ids[i]) { fail .BadDeviceId }
+    }
+}

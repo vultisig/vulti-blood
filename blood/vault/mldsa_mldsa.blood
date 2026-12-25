@@ -1,0 +1,408 @@
+// A COPY of blood/mldsa/mldsa.blood (harness-vault/sync-copies.sh): edit the source.
+// ML-DSA (FIPS 204 sections 5 and 6): key generation, signing, verification.
+// EXPERIMENT: not reviewed, not for production.
+//
+// Randomness is the caller's: `keygen_internal` takes the seed xi, signing
+// takes `rnd` (32 zero bytes give the standard's deterministic variant), as
+// the Rust core does with libcrux's entry points. Nothing here draws random
+// bytes.
+//
+// What is secret, and how it is treated:
+//   xi, rho', K, s1, s2, t0, rho'', the mask y, w, w0 and the candidate z
+//   are handled by straight-line code only (field.blood), with the two
+//   standard exceptions documented at `sample_eta` (rejection of half-bytes)
+//   and `sample_in_ball` (the challenge hash). The signing loop's
+//   accept-or-retry decision is public (FIPS 204 3.6.3 / Dilithium 5.5); it
+//   is taken on one bit that is computed over every coefficient without a
+//   branch. After acceptance z and the hint are the signature: public.
+//   Verification handles public data only and is VARIABLE TIME throughout.
+namespace vault.pqid.mldsa
+
+// ---- key generation -------------------------------------------------------
+
+/// Algorithm 6, ML-DSA.KeyGen_internal(xi): writes pk (PK_LEN) and sk (SK_LEN).
+@overflow(wrap)
+pub fn keygen_internal(xi: [u8], mut pk: [u8], mut sk: [u8]) fails { Error } {
+    if xi.len() != SEED_LEN || pk.len() != PK_LEN || sk.len() != SK_LEN { fail .Length }
+
+    // (rho, rho', K) = H(xi || K || L, 128)
+    let seeds: [u8; 128] = [0; 128]
+    defer std.mem.volatile_zero(mut seeds)
+    let h = std.crypto.Shake256.new()
+    h.update(xi)
+    let kl: [u8; 2] = [K.to_u8(), L.to_u8()]
+    h.update(kl)
+    h.finish_into_wipe(mut seeds)
+
+    let a = Matrix.zero()
+    expand_a(mut a, seeds[0..32])
+
+    // Algorithm 33, ExpandS.
+    let s1 = PolyVec.zero()
+    defer s1.wipe()
+    let s2 = PolyVec.zero()
+    defer s2.wipe()
+    for i in 0..L { sample_eta(mut s1.p[i], seeds[32..96], i) }
+    for i in 0..K { sample_eta(mut s2.p[i], seeds[32..96], L + i) }
+
+    let s1_at: u64 = 128
+    let s2_at: u64 = s1_at + L * ETA_POLY_LEN
+    let t0_at: u64 = s2_at + K * ETA_POLY_LEN
+    for i in 0..L {
+        pack(mut sk[(s1_at + ETA_POLY_LEN * i)..(s1_at + ETA_POLY_LEN * (i + 1))], s1.p[i], ETA_BITS, ETA.to_i32(), -1)
+    }
+    for i in 0..K {
+        pack(mut sk[(s2_at + ETA_POLY_LEN * i)..(s2_at + ETA_POLY_LEN * (i + 1))], s2.p[i], ETA_BITS, ETA.to_i32(), -1)
+    }
+
+    // t = A s1 + s2, then Power2Round.
+    for i in 0..L { ntt(mut s1.p[i].c) }
+    let t = Poly.zero()
+    defer t.wipe()
+    let t1 = Poly.zero()
+    defer t1.wipe()
+    let _ = std.slice.copy_bytes(mut pk[0..32], seeds[0..32])
+    for i in 0..K {
+        std.mem.volatile_zero_slice(mut t.c)
+        for j in 0..L { mul_acc(mut t.c, a.m[8 * i + j].c, s1.p[j].c) }
+        reduce(mut t.c)
+        inv_ntt(mut t.c)
+        add_to(mut t.c, s2.p[i].c)
+        split_t(mut t1, mut t)
+        pack(mut pk[(32 + T1_POLY_LEN * i)..(32 + T1_POLY_LEN * (i + 1))], t1, 10, 0, 1)
+        pack(mut sk[(t0_at + T0_POLY_LEN * i)..(t0_at + T0_POLY_LEN * (i + 1))], t, 13, 1 << 12, -1)
+    }
+
+    let _ = std.slice.copy_bytes(mut sk[0..32], seeds[0..32])
+    let _ = std.slice.copy_bytes(mut sk[32..64], seeds[96..128])
+    std.crypto.shake256_into(pk, mut sk[64..128])
+}
+
+/// t (any representative in the range of reduce32) into t1 and, in place, t0.
+@inline(never)
+@overflow(wrap)
+fn split_t(mut t1: Poly, mut t: Poly) {
+    for i in 0..256u64 {
+        let (hi, lo) = power2round(freeze(t.c[i]))
+        t1.c[i] = hi
+        t.c[i] = lo
+    }
+}
+
+// ---- the message representative -------------------------------------------
+
+/// mu = H(tr || M', 64) with M' = 0 || len(ctx) || ctx || M (Algorithms 2
+/// and 3 with Algorithm 7 line 6), hashed in pieces rather than joined.
+/// `prefixed` false is the internal interface: M' is `msg` as it stands.
+fn message_rep(mut mu: [u8], tr: [u8], prefixed: bool, ctx: [u8], msg: [u8]) {
+    let h = std.crypto.Shake256.new()
+    h.update(tr)
+    if prefixed {
+        let pre: [u8; 2] = [0, ctx.len().to_u8()]
+        h.update(pre)
+        h.update(ctx)
+    }
+    h.update(msg)
+    h.finish_into_wipe(mut mu)
+}
+
+// ---- signing ---------------------------------------------------------------
+
+/// Algorithm 2, ML-DSA.Sign(sk, M, ctx) with the randomness `rnd` given
+/// (32 bytes; all zero for the deterministic variant). Writes sig (SIG_LEN).
+pub fn sign(sk: [u8], msg: [u8], ctx: [u8], rnd: [u8], mut sig: [u8]) fails { Error } {
+    if ctx.len() > CTX_MAX { fail .Context }
+    if sk.len() != SK_LEN || rnd.len() != RND_LEN || sig.len() != SIG_LEN { fail .Length }
+    let mu: [u8; 64] = [0; 64]
+    message_rep(mut mu, sk[64..128], true, ctx, msg)
+    sign_mu(sk, mu, rnd, mut sig)?
+}
+
+/// Algorithm 7, ML-DSA.Sign_internal(sk, M', rnd).
+pub fn sign_internal(sk: [u8], mprime: [u8], rnd: [u8], mut sig: [u8]) fails { Error } {
+    if sk.len() != SK_LEN || rnd.len() != RND_LEN || sig.len() != SIG_LEN { fail .Length }
+    let mu: [u8; 64] = [0; 64]
+    let none: [u8; 0] = []
+    message_rep(mut mu, sk[64..128], false, none, mprime)
+    sign_mu(sk, mu, rnd, mut sig)?
+}
+
+/// 1 when some coefficient of the first `n` polynomials reaches `bound`.
+@inline(never)
+fn vec_exceeds(v: PolyVec, n: u64, bound: i32) -> i32 {
+    let acc: i32 = 0
+    for i in 0..n { acc = acc | norm_exceeds(v.p[i].c, bound) }
+    acc & 1
+}
+
+/// w (in [0, q)) into its high bits w1 and, in place, its low bits w0.
+@inline(never)
+@overflow(wrap)
+fn split_w(mut w1: Poly, mut w: Poly) {
+    for i in 0..256u64 {
+        let (hi, lo) = decompose(w.c[i])
+        w1.c[i] = hi
+        w.c[i] = lo
+    }
+}
+
+/// The hint polynomial of (w0, w1) and the number of bits set in it, with
+/// no branch on either.
+@inline(never)
+@overflow(wrap)
+fn hint_poly(mut h: Poly, w0: Poly, w1: Poly) -> i32 {
+    let n: i32 = 0
+    for i in 0..256u64 {
+        let b: i32 = make_hint(w0.c[i], w1.c[i])
+        h.c[i] = b
+        n = n + b
+    }
+    n
+}
+
+/// Algorithm 7 from line 7 on: the signature of the message representative.
+///
+/// `@overflow(wrap)`: checked arithmetic would put a trap branch on the sum
+/// of the hint counts, whose operands come from secret data. Nothing here
+/// can overflow (the counts are at most 256 a polynomial, the counters at
+/// most SIGN_ATTEMPTS * L).
+@overflow(wrap)
+fn sign_mu(sk: [u8], mu: [u8], rnd: [u8], mut sig: [u8]) fails { Error } {
+    let s1_at: u64 = 128
+    let s2_at: u64 = s1_at + L * ETA_POLY_LEN
+    let t0_at: u64 = s2_at + K * ETA_POLY_LEN
+
+    let s1 = PolyVec.zero()
+    defer s1.wipe()
+    let s2 = PolyVec.zero()
+    defer s2.wipe()
+    let t0 = PolyVec.zero()
+    defer t0.wipe()
+    for i in 0..L {
+        unpack(mut s1.p[i], sk[(s1_at + ETA_POLY_LEN * i)..(s1_at + ETA_POLY_LEN * (i + 1))], ETA_BITS, ETA.to_i32(), -1)
+        ntt(mut s1.p[i].c)
+    }
+    for i in 0..K {
+        unpack(mut s2.p[i], sk[(s2_at + ETA_POLY_LEN * i)..(s2_at + ETA_POLY_LEN * (i + 1))], ETA_BITS, ETA.to_i32(), -1)
+        ntt(mut s2.p[i].c)
+        unpack(mut t0.p[i], sk[(t0_at + T0_POLY_LEN * i)..(t0_at + T0_POLY_LEN * (i + 1))], 13, 1 << 12, -1)
+        ntt(mut t0.p[i].c)
+    }
+
+    let a = Matrix.zero()
+    expand_a(mut a, sk[0..32])
+
+    // rho'' = H(K || rnd || mu, 64)
+    let mask_seed: [u8; 64] = [0; 64]
+    defer std.mem.volatile_zero(mut mask_seed)
+    let hs = std.crypto.Shake256.new()
+    hs.update(sk[32..64])
+    hs.update(rnd)
+    hs.update(mu)
+    hs.finish_into_wipe(mut mask_seed)
+
+    let y = PolyVec.zero()
+    defer y.wipe()
+    let z = PolyVec.zero()
+    defer z.wipe()
+    let w0 = PolyVec.zero()
+    defer w0.wipe()
+    let w1 = PolyVec.zero()
+    defer w1.wipe()
+    let hint = PolyVec.zero()
+    defer hint.wipe()
+    let c = Poly.zero()
+    defer c.wipe()
+    let tmp = Poly.zero()
+    defer tmp.wipe()
+    let w1_bytes: [u8; 1024] = [0; 1024]
+    defer std.mem.volatile_zero(mut w1_bytes)
+    let ctilde: [u8; 64] = [0; 64]
+    defer std.mem.volatile_zero(mut ctilde)
+
+    let kappa: u64 = 0
+    let attempt: u64 = 0
+    let done: bool = false
+    while attempt < SIGN_ATTEMPTS && !done {
+        attempt = attempt + 1
+
+        // y = ExpandMask(rho'', kappa); w = A y
+        for j in 0..L {
+            sample_mask(mut y.p[j], mask_seed, kappa + j)
+            z.p[j].copy_from(y.p[j])
+            ntt(mut z.p[j].c)
+        }
+        kappa = kappa + L
+        for i in 0..K {
+            std.mem.volatile_zero_slice(mut w0.p[i].c)
+            for j in 0..L { mul_acc(mut w0.p[i].c, a.m[8 * i + j].c, z.p[j].c) }
+            reduce(mut w0.p[i].c)
+            inv_ntt(mut w0.p[i].c)
+            caddq_all(mut w0.p[i].c)
+            split_w(mut w1.p[i], mut w0.p[i])
+            pack(mut w1_bytes[(W1_POLY_LEN * i)..(W1_POLY_LEN * (i + 1))], w1.p[i], W1_BITS, 0, 1)
+        }
+
+        // c~ = H(mu || w1Encode(w1)); c = SampleInBall(c~)
+        let hc = std.crypto.Shake256.new()
+        hc.update(mu)
+        hc.update(w1_bytes[0..W1_LEN])
+        hc.finish_into_wipe(mut ctilde[0..CTILDE_LEN])
+        sample_in_ball(mut c, ctilde[0..CTILDE_LEN])
+        ntt(mut c.c)
+
+        // z = y + c s1; r0 = w0 - c s2. Both norms are computed in full
+        // before the one public decision.
+        for j in 0..L {
+            mul_to(mut z.p[j].c, c.c, s1.p[j].c)
+            inv_ntt(mut z.p[j].c)
+            add_to(mut z.p[j].c, y.p[j].c)
+            reduce(mut z.p[j].c)
+        }
+        for i in 0..K {
+            mul_to(mut tmp.c, c.c, s2.p[i].c)
+            inv_ntt(mut tmp.c)
+            sub_from(mut w0.p[i].c, tmp.c)
+            reduce(mut w0.p[i].c)
+        }
+        let bad: i32 = vec_exceeds(z, L, GAMMA1 - BETA) | vec_exceeds(w0, K, GAMMA2 - BETA)
+        if bad == 0 {
+            // c t0, its norm, and the hint of (w - c s2 + c t0, w1); again
+            // one public decision over both conditions.
+            let ones: i32 = 0
+            let far: i32 = 0
+            for i in 0..K {
+                mul_to(mut tmp.c, c.c, t0.p[i].c)
+                inv_ntt(mut tmp.c)
+                reduce(mut tmp.c)
+                far = far | norm_exceeds(tmp.c, GAMMA2)
+                add_to(mut w0.p[i].c, tmp.c)
+                ones = ones + hint_poly(mut hint.p[i], w0.p[i], w1.p[i])
+            }
+            // All ones when ones > OMEGA.
+            let many: i32 = (OMEGA.to_i32() - ones) >> 31
+            if ((far | many) & 1) == 0 {
+                // Accepted: c~, z and the hint are the signature.
+                let _ = std.slice.copy_bytes(mut sig[0..CTILDE_LEN], ctilde[0..CTILDE_LEN])
+                for j in 0..L {
+                    pack(mut sig[(CTILDE_LEN + Z_POLY_LEN * j)..(CTILDE_LEN + Z_POLY_LEN * (j + 1))], z.p[j], Z_BITS, GAMMA1, -1)
+                }
+                pack_hint(mut sig[(CTILDE_LEN + L * Z_POLY_LEN)..SIG_LEN], hint)
+                done = true
+            }
+        }
+    }
+    if !done { fail .Rejection }
+}
+
+// ---- verification (public data, VARIABLE TIME) -----------------------------
+
+/// Algorithm 3, ML-DSA.Verify(pk, M, sigma, ctx).
+pub fn verify(pk: [u8], msg: [u8], ctx: [u8], sig: [u8]) fails { Error } {
+    if ctx.len() > CTX_MAX { fail .Context }
+    verify_any(pk, true, ctx, msg, sig)?
+}
+
+/// Algorithm 8, ML-DSA.Verify_internal(pk, M', sigma).
+pub fn verify_internal(pk: [u8], mprime: [u8], sig: [u8]) fails { Error } {
+    let none: [u8; 0] = []
+    verify_any(pk, false, none, mprime, sig)?
+}
+
+fn verify_any(pk: [u8], prefixed: bool, ctx: [u8], msg: [u8], sig: [u8]) fails { Error } {
+    if pk.len() != PK_LEN || sig.len() != SIG_LEN { fail .Length }
+    let z_at: u64 = CTILDE_LEN
+    let h_at: u64 = z_at + L * Z_POLY_LEN
+
+    let hint = PolyVec.zero()
+    if !unpack_hint(mut hint, sig[h_at..SIG_LEN]) { fail .MalformedHint }
+    let z = PolyVec.zero()
+    for j in 0..L {
+        unpack(mut z.p[j], sig[(z_at + Z_POLY_LEN * j)..(z_at + Z_POLY_LEN * (j + 1))], Z_BITS, GAMMA1, -1)
+    }
+    if vec_exceeds(z, L, GAMMA1 - BETA) != 0 { fail .ZBound }
+
+    let a = Matrix.zero()
+    expand_a(mut a, pk[0..32])
+
+    let tr: [u8; 64] = [0; 64]
+    std.crypto.shake256_into(pk, mut tr)
+    let mu: [u8; 64] = [0; 64]
+    message_rep(mut mu, tr, prefixed, ctx, msg)
+
+    let c = Poly.zero()
+    sample_in_ball(mut c, sig[0..CTILDE_LEN])
+    ntt(mut c.c)
+    for j in 0..L { ntt(mut z.p[j].c) }
+
+    // w'1 = UseHint(h, A z - c t1 2^d)
+    let w = Poly.zero()
+    let t1 = Poly.zero()
+    let w1_bytes: [u8; 1024] = [0; 1024]
+    for i in 0..K {
+        for n in 0..256u64 { w.c[n] = 0 }
+        for j in 0..L { mul_acc(mut w.c, a.m[8 * i + j].c, z.p[j].c) }
+        unpack(mut t1, pk[(32 + T1_POLY_LEN * i)..(32 + T1_POLY_LEN * (i + 1))], 10, 0, 1)
+        shift_d(mut t1.c)
+        ntt(mut t1.c)
+        mul_by(mut t1.c, c.c)
+        sub_from(mut w.c, t1.c)
+        reduce(mut w.c)
+        inv_ntt(mut w.c)
+        caddq_all(mut w.c)
+        apply_hint(mut w, hint.p[i])
+        pack(mut w1_bytes[(W1_POLY_LEN * i)..(W1_POLY_LEN * (i + 1))], w, W1_BITS, 0, 1)
+    }
+
+    let c2: [u8; 64] = [0; 64]
+    let hc = std.crypto.Shake256.new()
+    hc.update(mu)
+    hc.update(w1_bytes[0..W1_LEN])
+    hc.finish_into_wipe(mut c2[0..CTILDE_LEN])
+    if !std.crypto.ct_eq(c2[0..CTILDE_LEN], sig[0..CTILDE_LEN]) { fail .Mismatch }
+}
+
+@overflow(wrap)
+fn shift_d(mut r: [i32; 256]) {
+    for i in 0..256u64 { r[i] = r[i] << 13 }
+}
+
+fn apply_hint(mut w: Poly, h: Poly) {
+    for i in 0..256u64 { w.c[i] = use_hint(w.c[i], h.c[i]) }
+}
+
+// ---- for the harness (seam.blood) ------------------------------------------
+
+/// One arithmetic function by number; see the harness for the list.
+pub fn field_op(op: u32, a: i64, b: i64) -> i64 {
+    let x: i32 = a.to_i32()
+    let y: i32 = b.to_i32()
+    if op == 0 { return mont_reduce(a).to_i64() }
+    if op == 1 { return reduce32(x).to_i64() }
+    if op == 2 { return caddq(x).to_i64() }
+    if op == 3 { return fqmul(x, y).to_i64() }
+    if op == 4 { return freeze(x).to_i64() }
+    if op == 5 {
+        let (hi, lo) = power2round(x)
+        return (hi.to_i64() << 32) | (lo.to_i64() & 0xffffffff)
+    }
+    if op == 6 {
+        let (hi, lo) = decompose(x)
+        return (hi.to_i64() << 32) | (lo.to_i64() & 0xffffffff)
+    }
+    if op == 7 { return make_hint(x, y).to_i64() }
+    if op == 8 { return use_hint(x, y).to_i64() }
+    if op == 9 {
+        let p = Poly.zero()
+        p.c[(b & 255).to_u64()] = x
+        return (norm_exceeds(p.c, (b >> 8).to_i32()) & 1).to_i64()
+    }
+    -1
+}
+
+pub fn ntt_bytes(inverse: u32, src: [u8], mut dst: [u8]) {
+    let p = Poly.zero()
+    for i in 0..256u64 { p.c[i] = std.bytes.load_u32_le(src, 4 * i).to_i32() }
+    if inverse == 0 { ntt(mut p.c) } else { inv_ntt(mut p.c) }
+    for i in 0..256u64 { std.bytes.store_u32_le_slice(mut dst, 4 * i, p.c[i].to_u32()) }
+}

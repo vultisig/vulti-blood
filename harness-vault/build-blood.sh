@@ -1,0 +1,22 @@
+#!/bin/sh
+# Builds blood/vault (release) as the static library this crate links.
+# Blood must be installed already (../BLOOD_VERSION).
+#
+#   target/m-vault/blood/libvv_vault.a
+#
+# VV_PKG=<dir> builds another copy of the package (the deliberately broken
+# ones of the report) into VV_OUT=<dir>.
+set -eu
+cd "$(dirname "$0")/.."
+PATH="$HOME/.blood/bin:$PATH"
+export PATH BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+# The build hash differs per platform; version and store vintage must match.
+want=$(sed 's/(#[0-9a-f]*, /(/' BLOOD_VERSION)
+have=$(blood --version | sed 's/(#[0-9a-f]*, /(/')
+[ "$want" = "$have" ] || { echo "installed '$have', pinned '$want'" >&2; exit 1; }
+if [ -z "${VV_PKG:-}" ]; then harness-vault/sync-copies.sh --check; fi
+out=${VV_OUT:-$(pwd)/target/m-vault/blood}
+mkdir -p "$out"
+cd "${VV_PKG:-blood/vault}"
+blood build vault --release --emit staticlib --emit-header "$out/vv.h" -o "$out/libvv_vault.a"
+ls -l "$out"
