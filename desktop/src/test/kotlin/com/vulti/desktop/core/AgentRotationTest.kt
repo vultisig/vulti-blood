@@ -311,6 +311,141 @@ class AgentRotationTest : LoopbackHarness() {
         }
     }
 
+    /** The agents' calls on [d]'s open vault, with this test in the user's place. */
+    private inner class Alone(var session: com.vulti.engine.VaultSession?, var approve: (AgentAsk) -> AgentChoice?, var confirm: (AgentNewSite) -> Boolean? = { null }) {
+        var ids: Set<String>? = null
+        val agent = AgentRotations({ session }, { approve(it) }, { confirm(it) }, changed = { ids = it?.ids })
+        @Suppress("UNCHECKED_CAST")
+        fun call(name: String, args: JsonObject = emptyMap()): JsonObject {
+            val req = mapOf("jsonrpc" to "2.0", "id" to 1, "method" to "tools/call", "params" to mapOf("name" to name, "arguments" to args))
+            return Json.parseObject(String(agent.handleFrame(Json.write(req).toByteArray())))["result"] as JsonObject
+        }
+        fun ok(name: String, args: JsonObject = emptyMap()): JsonObject {
+            val r = call(name, args)
+            assertEquals(false, r["isError"], "$name: ${text(r)}")
+            @Suppress("UNCHECKED_CAST")
+            return r["structuredContent"] as JsonObject
+        }
+        fun no(name: String, args: JsonObject = emptyMap()): String = call(name, args).also { assertEquals(true, it["isError"], name) }.let(::text)
+    }
+
+    private val reason = mapOf("reason" to "x")
+
+    /** A browser's save, or an agent's, as it waits in Review. */
+    private fun typed(host: String, username: String, password: String) = 1_700_000_000uL.let { t ->
+        uniffi.vulti_ffi.Entry(com.vulti.engine.newEntryId(), host, username, password, "", false, t, t, false)
+    }
+
+    /** The access ends while the new password is being held: nothing is left of the rotation. */
+    @Test fun aStartWhoseAccessEndedLeavesNothing() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = login(d.state.entries, "shop.example")!!.id
+        val v = d.model.unlockedVault!!
+        var ended = false
+        v.listeners.add(object : com.vulti.engine.VaultSession.Listener {
+            override fun onContents(contents: uniffi.vulti_ffi.VaultContents) { if (!ended) { ended = true; d.model.agent.end() } }
+        })
+        assertTrue("nothing was started" in toolError(d, "vulti_start_rotation", mapOf("login_id" to id)))
+        assertTrue(ended && v.contents.pending.isEmpty())
+    }
+
+    /** Whose a browser's save is: each half of the check alone. */
+    @Test fun aSaveIsTheAgentsOnlyForTheLoginAsTheUserKnewIt() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        d.add("bank.example", "me", "password2")
+        val v = d.model.unlockedVault!!
+        val twin = v.add("shop.example", "me", "password3", "")
+        val shop = v.contents.entries.first { it.password == "password1" }.id
+        val bank = v.contents.entries.first { it.password == "password2" }.id
+        val u = Alone(v, { AgentChoice(setOf(shop), 30) })
+        u.ok("vulti_request_access", reason)
+        fun listed() = (u.ok("vulti_list_pending")["count"] as Number).toInt()
+        // For another login too, which the user did not allow.
+        v.propose(typed("shop.example", "me", "typed-there"))
+        assertEquals(0, listed(), "for ${twin.id.length} characters of another login too")
+        u.approve = { AgentChoice(setOf(shop, twin.id), 30) }
+        u.ok("vulti_request_access", reason)
+        assertEquals(1, listed())
+        v.resolve(v.contents.pending.single(), uniffi.vulti_ffi.SaveResolution.Reject)
+        // For a name and site this login has only since: the bank's.
+        u.approve = { AgentChoice(setOf(shop, bank), 30) }
+        u.ok("vulti_request_access", reason)
+        v.propose(typed("bank.example", "me", "typed-there"))
+        assertEquals(1, listed())
+        u.ok("vulti_set_site", mapOf("login_id" to shop, "url" to "bank.example"))
+        u.ok("vulti_set_username", mapOf("login_id" to bank, "username" to "x"))
+        assertEquals(listOf(shop), v.contents.pending.single().matches)
+        assertEquals(0, listed(), "the bank's")
+        u.ok("vulti_set_username", mapOf("login_id" to bank, "username" to "me"))
+        u.ok("vulti_set_site", mapOf("login_id" to shop, "url" to "shop.example"))
+        v.contents.pending.forEach { v.resolve(it, uniffi.vulti_ffi.SaveResolution.Reject) }
+        // On another of its own sites, it is its own.
+        val e = v.contents.entries.first { it.id == shop }
+        v.save(e.copy(altHosts = listOf("shop-id.example"), updatedAt = e.updatedAt + 1u))
+        u.ok("vulti_request_access", reason)
+        u.ok("vulti_set_site", mapOf("login_id" to shop, "url" to "shop-id.example"))
+        v.propose(typed("shop-id.example", "me", "typed-there"))
+        assertEquals(1, listed())
+    }
+
+    /** What the user was shown when they answered is looked at again: the site asked about, the unlock, the logins offered, one question at a time. */
+    @Test fun anAnswerIsForWhatTheQuestionShowed() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val first = d.model.unlockedVault!!
+        val note = first.addItem("note", "A note", emptyMap(), "text")
+        val shop = first.contents.entries.first { it.host == "shop.example" }.id
+        val u = Alone(first, { AgentChoice(setOf(shop, note.id), 30) })
+        // A second question while one is up: refused, and not shown.
+        var asks = 0
+        u.approve = { asks++; assertEquals("The user did not allow it.", u.no("vulti_request_access", reason)); AgentChoice(setOf(shop, note.id), 30) }
+        u.ok("vulti_request_access", reason)
+        assertEquals(1, asks)
+        assertEquals(setOf(shop), u.ids, "only what was offered")
+        // The login is moved while the question about its site is up: the yes is for nothing.
+        val id = mapOf("login_id" to shop)
+        u.ok("vulti_set_site", id + ("url" to "evil.example"))
+        u.confirm = { u.ok("vulti_set_site", id + ("url" to "other.example")); true }
+        assertTrue("changed while the user was asked" in u.no("vulti_check_signin", id))
+        u.confirm = { null }
+        u.ok("vulti_set_site", id + ("url" to "evil.example"))
+        assertTrue("Ask them" in u.no("vulti_check_signin", id))
+        // An alternate site is the user's, whatever a tool did with the login's own.
+        val e = first.contents.entries.first { it.id == shop }
+        first.save(e.copy(altHosts = listOf("shop-id.example"), updatedAt = e.updatedAt + 1u))
+        u.approve = { AgentChoice(setOf(shop), 30) }
+        u.ok("vulti_request_access", reason)
+        val asked = mutableListOf<String>()
+        u.confirm = { asked += it.newSite; true }
+        u.ok("vulti_check_signin", id)
+        assertNotNull(u.agent.fill("shop-id.example"))
+        assertEquals(listOf("evil.example"), asked)
+        // Locked and unlocked while the sheet was up.
+        u.agent.end()
+        u.approve = { d.lock(); unlockHosted(d, a); u.session = d.model.unlockedVault!!; AgentChoice(setOf(shop), 30) }
+        assertTrue(u.no("vulti_request_access", reason).startsWith("Vulti is locked"))
+        assertNull(u.ids)
+    }
+
+    /** What an agent made it may retire, until another access begins. */
+    @Test fun anEarlierAccessesEntriesAreTheUsers() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        d.add("wallet.example", "me", "password2")
+        val v = d.model.unlockedVault!!
+        val u = Alone(v, { AgentChoice(it.logins.map { l -> l.id }.toSet(), 30) })
+        u.ok("vulti_request_access", reason)
+        fun convert(host: String) = mapOf("entry_id" to u.ok("vulti_convert",
+            mapOf("login_id" to v.contents.entries.first { it.host == host }.id, "type" to "Secure note"))["entry_id"])
+        val first = convert("wallet.example")
+        u.ok("vulti_retire", first)
+        u.ok("vulti_request_access", reason)
+        assertTrue(u.no("vulti_retire", first).startsWith("Only an entry you made"))
+    }
+
     /** A JSON-RPC id is the client's own: the app and the server agent return it as it was written. */
     /** Two agents' calls at the same moment, as each connection's thread makes them: their results. */
     private fun atOnce(d: Desk, vararg calls: Pair<String, JsonObject>): List<JsonObject> {

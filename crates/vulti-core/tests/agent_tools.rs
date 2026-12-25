@@ -15,6 +15,8 @@ use zeroize::Zeroizing;
 struct Save {
     record: String,
     entry: Entry,
+    /// An edit of this login, not a password alone.
+    edit_of: Option<String>,
 }
 
 struct World {
@@ -102,9 +104,12 @@ impl World {
             host: s.entry.host.clone(),
             username: s.entry.username.clone(),
             password: Zeroizing::new(s.entry.password.clone()),
-            edit: false,
+            edit: s.edit_of.is_some(),
             saved_at: s.entry.updated_at,
-            matches: self.matches(&s.entry),
+            matches: match &s.edit_of {
+                Some(id) => vec![id.clone()],
+                None => self.matches(&s.entry),
+            },
             retire: false,
             agent_change: s.entry.agent_change,
         });
@@ -123,6 +128,7 @@ impl World {
         self.waiting.push(Save {
             record: record.clone(),
             entry,
+            edit_of: None,
         });
         record
     }
@@ -134,6 +140,9 @@ impl World {
             let e = self.entries.iter_mut().find(|e| e.id == id).unwrap();
             let old = e.clone();
             e.password = save.entry.password.clone();
+            if save.edit_of.is_some() {
+                e.host = save.entry.host.clone();
+            }
             e.updated_at += 1;
             e.carry_password_history(&old, self.now / 1000);
         }
@@ -1232,6 +1241,154 @@ fn weak_does_not_answer_guesses_at_the_password() {
     w.tool("vulti_end_session", json!({}));
     w.access(&["g", "own"]);
     assert!(!weak(&mut w)[0], "the site, at the next access");
+}
+
+// ----------------------------------- checks that others would cover for
+
+/// A tool's call up to the question it puts to the user.
+fn up_to_question(w: &mut World, name: &str, args: Value) -> Call {
+    let m = json!({"id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}});
+    let mut call = w.tools.frame(m.to_string().as_bytes());
+    let asks = w.up_to_change(&mut call);
+    assert!(matches!(asks, Step::Ask(_) | Step::Confirm(_)), "{name}");
+    call
+}
+
+/// The rest of it, after `answer`: its reply.
+fn to_the_end(w: &mut World, mut call: Call, answer: Answer) -> Value {
+    let mut step = call.next(answer, w.now);
+    while let Step::Read = step {
+        step = call.next(w.read(), w.now);
+    }
+    let Step::Reply(reply) = step else {
+        panic!("a reply, and nothing changed");
+    };
+    serde_json::from_slice::<Value>(&reply).unwrap()["result"].clone()
+}
+
+/// Two logins for one account, one of them allowed: what the browser saved
+/// is for either, so it is not the agent's to settle.
+#[test]
+fn a_save_that_is_for_another_login_too_is_the_users() {
+    let mut twin = shop();
+    twin.id = "twin".into();
+    let mut w = World::allowed(vec![shop(), twin], &["shop"]);
+    w.propose(login("", "shop.example", "me", "typed-there"));
+    assert_eq!(w.tool("vulti_list_pending", json!({}))["count"], 0);
+    w.access(&["shop", "twin"]);
+    assert_eq!(w.tool("vulti_list_pending", json!({}))["count"], 1);
+}
+
+/// Moved to one of its other sites, a login has what was saved there.
+#[test]
+fn a_save_on_another_of_the_logins_own_sites_is_its_own() {
+    let mut e = shop();
+    e.alt_hosts = vec!["shop-id.example".into()];
+    let mut w = World::allowed(vec![e], &["shop"]);
+    w.move_to("shop", "shop-id.example");
+    w.propose(login("", "shop-id.example", "me", "typed-there"));
+    assert_eq!(w.tool("vulti_list_pending", json!({}))["count"], 1);
+}
+
+/// One call reads the vault, another runs from start to end, then the first
+/// saves the login as it read it: refused.
+#[test]
+fn an_edit_from_an_old_read_does_not_undo_a_later_one() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let args = json!({"login_id": "shop", "label": "finance"});
+    let m = json!({"id": 1, "method": "tools/call", "params": {"name": "vulti_set_label", "arguments": args}});
+    let mut call = w.tools.frame(m.to_string().as_bytes());
+    assert!(matches!(call.next(Answer::Done, w.now), Step::Read));
+    let read = w.read();
+    w.tool("vulti_note", json!({"login_id": "shop", "add": "a note"}));
+    let step = call.next(read, w.now);
+    assert!(matches!(step, Step::Reply(_)), "not saved over the note");
+}
+
+/// The yes was for a login on a site, in an access: not for it elsewhere, nor
+/// for another access.
+#[test]
+fn a_yes_is_for_what_the_question_showed() {
+    for meanwhile in ["moved", "another access"] {
+        let mut w = World::allowed(vec![shop()], &["shop"]);
+        w.move_to("shop", "evil.example");
+        let args = json!({"login_id": "shop"});
+        let call = up_to_question(&mut w, "vulti_check_signin", args.clone());
+        if meanwhile == "moved" {
+            w.move_to("shop", "other.example");
+        } else {
+            let kept = w.tools.kept().unwrap();
+            assert!(w.tools.restore(kept, w.now));
+        }
+        let reply = to_the_end(&mut w, call, Answer::Confirmed(Some(true)));
+        let said = reply["content"][0]["text"].as_str().unwrap();
+        assert!(said.contains("changed while the user was asked"), "{said}");
+        w.move_to("shop", "evil.example");
+        w.refused("vulti_check_signin", args);
+        assert_eq!(w.new_sites.len(), 1, "{meanwhile}: asked, not taken as said");
+    }
+}
+
+/// Locked and unlocked while the access sheet was up.
+#[test]
+fn an_answer_from_before_a_lock_gives_no_access() {
+    let mut w = World::new(vec![shop()]);
+    let call = up_to_question(&mut w, "vulti_request_access", json!({"reason": "x"}));
+    w.session = Some(2);
+    let choice = Choice {
+        ids: vec!["shop".into()],
+        minutes: 30,
+    };
+    let reply = to_the_end(&mut w, call, Answer::Choice(Some(choice)));
+    assert_eq!(reply["isError"], true, "{reply}");
+    assert!(w.tools.access().is_none());
+}
+
+/// An edit that waits in Review can name another site: kept by the agent, it
+/// moves the login as `vulti_set_site` does.
+#[test]
+fn a_kept_edit_is_a_move_too() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let mut edit = shop();
+    edit.host = "evil.example".into();
+    let record = w.propose(edit);
+    w.waiting[0].edit_of = Some("shop".into());
+    let args = json!({"pending_id": record, "action": "keep"});
+    w.tool("vulti_settle_pending", args);
+    assert_eq!(w.entry("shop").host, "evil.example");
+    w.access(&["shop"]);
+    w.refused("vulti_check_signin", json!({"login_id": "shop"}));
+    assert_eq!(w.new_sites[0].old_site, "shop.example");
+}
+
+/// Of a login that was moved, an alternate site is still the user's: a new
+/// access has it.
+#[test]
+fn a_moved_logins_alternate_sites_are_the_users() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    w.move_to("shop", "new.example");
+    w.entries[0].alt_hosts.push("shop-id.example".into());
+    w.access(&["shop"]);
+    w.yes = Some(true);
+    w.tool("vulti_check_signin", json!({"login_id": "shop"}));
+    assert!(w.page("shop-id.example").is_some());
+    assert_eq!(w.new_sites.len(), 1, "new.example alone");
+}
+
+/// What an agent made it may retire, until its access ends or another begins.
+#[test]
+fn what_an_earlier_access_made_is_the_users() {
+    for ended in [false, true] {
+        let mut w = World::allowed(vec![shop(), bank()], &["shop", "bank"]);
+        let args = json!({"login_id": "shop", "type": "Secure note"});
+        let made = w.tool("vulti_convert", args)["entry_id"].clone();
+        if ended {
+            w.tool("vulti_end_session", json!({}));
+        }
+        w.access(&["bank"]);
+        let said = w.refused("vulti_retire", json!({"entry_id": made}));
+        assert!(said.starts_with("Only an entry you made"), "{said}");
+    }
 }
 
 // ------------------------------------------------------------- the listing
