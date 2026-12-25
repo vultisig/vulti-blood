@@ -30,17 +30,70 @@ pub const MAX_DECOY: u64 = MOST_BUCKETS * BUCKET + vaults.cryp.XCHACHA_OVERHEAD
 /// case, runs of white space one space. Control characters are refused.
 /// `" My  Vault "` and `"my vault"` are the same vault.
 pub fn normalize_vault_name(name: str) -> str fails { vaults.cryp.Error } {
-    let n = vaults.text.lowercase(vaults.text.one_spaced(name))
+    let out: [u8; 264] = [0; 264]
+    let .Some(n) = put_normal(name, mut out) else { fail vaults.cryp.Error.BadVaultName }
+    let .Some(text) = utf8(out[..n]) else { fail vaults.cryp.Error.BadVaultName }
+    text
+}
+
+/// The same into `out`: how many bytes, or `.None` for a name that is refused.
+/// Rust splits the name at white space, joins it and puts that in lower case;
+/// here it is one pass. Only a capital sigma's lower case depends on what is
+/// around it, and for that (`text.ends_word`) all white space is the same.
+/// `out` has room for MAX_NAME characters of four bytes, and for the space and
+/// the character that are one too many.
+fn put_normal(name: str, mut out: [u8; 264]) -> Option<u64> {
+    let n: u64 = 0
     let chars: u64 = 0
     let at: u64 = 0
-    while at < n.len() {
-        let d = std.text.decode_char(n, at)
-        if vaults.text.is_control(d.c) { fail vaults.cryp.Error.BadVaultName }
+    // A gap is written when the next word starts, so none ends the text.
+    let gap = false
+    while at < name.len() {
+        let b = name.byte(at)
+        let from = at
+        let c = b.to_u32()
+        if b < 0x80 {
+            at += 1
+            if b == ' ' || (b >= 9 && b <= 13) {
+                gap = n > 0
+                continue
+            }
+            if b < 0x20 || b == 0x7F { return .None }
+            if b >= 'A' && b <= 'Z' { c += 32 }
+        } else {
+            let d = std.text.decode_char(name, at)
+            at += d.len
+            if std.text.is_whitespace(d.c) {
+                gap = n > 0
+                continue
+            }
+            if vaults.text.is_control(d.c) { return .None }
+            c = if d.c == 0x3A3 && vaults.text.ends_word(name, from, at) { 0x3C2 } else { std.text.lower_char(d.c) }
+        }
+        if gap {
+            out[n] = ' '
+            n += 1
+            chars += 1
+            gap = false
+        }
+        if c < 0x80 {
+            out[n] = c.to_u8()
+            n += 1
+        } else {
+            n += try { std.bytes.encode_utf8_at(mut out, n, c)? } catch { std.Malformed { .. } => return .None }
+        }
         chars += 1
-        at += d.len
+        if b == 0xC4 && c == 0x69 {
+            // The capital I with a dot is an i and a dot above it.
+            out[n] = 0xCC
+            out[n + 1] = 0x87
+            n += 2
+            chars += 1
+        }
+        // Nothing that follows takes a character away again.
+        if chars > MAX_NAME { return .None }
     }
-    if chars == 0 || chars > MAX_NAME { fail vaults.cryp.Error.BadVaultName }
-    n
+    if n == 0 { .None } else { .Some(n) }
 }
 
 /// The handle to one vault's storage on this device: where the blob is stored
@@ -140,14 +193,15 @@ fn random_u32() -> u32 needs { vaults.cryp.Vc } fails { vaults.cryp.Error } {
 /// normalised name as upper-case hex (so the QR stays in alphanumeric mode).
 /// The name is not secret from a device that can see the screen.
 pub fn qr_with_vault(offer_qr: str, name: str) -> str fails { vaults.cryp.Error } {
-    let n = normalize_vault_name(name)?
-    for b in bytes(offer_qr) { if b == QR_SEPARATOR { fail vaults.cryp.Error.Malformed } }
-    let out = std.text.with_capacity(offer_qr.len() + 1 + 2 * n.len())
+    let normal: [u8; 264] = [0; 264]
+    let .Some(n) = put_normal(name, mut normal) else { fail vaults.cryp.Error.BadVaultName }
+    if std.bytes.find_byte_opt(bytes(offer_qr), QR_SEPARATOR).is_some() { fail vaults.cryp.Error.Malformed }
+    let out = std.text.with_capacity(offer_qr.len() + 1 + 2 * n)
     out.push(offer_qr)
     out.push(".")
-    for b in bytes(n) {
-        out.push_byte(std.text.ascii_upper(std.enc.hex_digit_lower((b >> 4).to_u64())) & 127)
-        out.push_byte(std.text.ascii_upper(std.enc.hex_digit_lower((b & 15).to_u64())) & 127)
+    for b in normal[..n] {
+        out.push_byte(std.enc.hex_digit_upper((b >> 4).to_u64()) & 127)
+        out.push_byte(std.enc.hex_digit_upper((b & 15).to_u64()) & 127)
     }
     out
 }
@@ -170,11 +224,13 @@ pub fn qr_with_route(offer_qr: str, name: str, route: str) -> str fails { vaults
 /// route if it has one. The text may be under the `https://vulti.org/c#` link.
 pub fn split_qr_route(text: str) -> Scanned fails { vaults.cryp.Error } {
     let t = unlink_qr(text)
-    let .Some(dot) = find_dot(t, 0) else { fail vaults.cryp.Error.Malformed }
-    let end = find_dot(t, dot + 1) ?? t.len()
+    let dot = std.bytes.find_byte(t, 0, t.len(), QR_SEPARATOR)
+    if dot == t.len() { fail vaults.cryp.Error.Malformed }
+    let end = std.bytes.find_byte(t, dot + 1, t.len(), QR_SEPARATOR)
     let .Some(name) = unhex(t[dot + 1..end]) else { fail vaults.cryp.Error.Malformed }
-    let same = match try normalize_vault_name(name) { .Ok(n) => n == name, .Err(_) => false }
-    if !same { fail vaults.cryp.Error.BadVaultName }
+    let normal: [u8; 264] = [0; 264]
+    let .Some(n) = put_normal(name, mut normal) else { fail vaults.cryp.Error.BadVaultName }
+    if !std.bytes.eq(normal[..n], bytes(name)) { fail vaults.cryp.Error.BadVaultName }
     let route: Option<str> = .None
     if end < t.len() {
         let .Some(b) = vaults.base32.decode(t[end + 1..]) else { fail vaults.cryp.Error.Malformed }
@@ -186,15 +242,6 @@ pub fn split_qr_route(text: str) -> Scanned fails { vaults.cryp.Error } {
 }
 
 fn bytes(s: view str) -> [u8] from { s } { s }
-
-fn find_dot(s: view str, from: u64) -> Option<u64> {
-    let at = from
-    while at < s.len() {
-        if s.byte(at) == QR_SEPARATOR { return .Some(at) }
-        at += 1
-    }
-    .None
-}
 
 /// Hex digits of either case, as text.
 fn unhex(s: view str) -> Option<str> {

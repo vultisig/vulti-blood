@@ -55,6 +55,47 @@ fn every_character_is_normalised_as_rust_does() {
     assert!(wrong.is_empty(), "{:?}", &wrong[..wrong.len().min(20)]);
 }
 
+/// Names of 60 to 68 characters, of one to four bytes each, with spaces of
+/// every kind in them; and each name, as it is typed, in a scanned QR, which
+/// takes only one that is normal already.
+#[test]
+fn names_at_the_limit_and_names_that_are_not_normal() {
+    let Some(blood) = MODULE.blood() else { return };
+    let rust = MODULE.direct();
+    let mut r = Rng::new(11);
+    let (mut taken, mut refused, mut differ) = (0, 0, 0);
+    for i in 0..30_000 {
+        let len = if i % 3 == 0 { r.below(12) } else { 60 + r.below(9) };
+        let odd = i % 2 == 0;
+        let name: String = (0..len)
+            .map(|_| match r.below(if odd { 40 } else { 16 }) {
+                0 => *r.pick(&[" ", "  ", "\u{A0}", "\u{3000}", "\t"]),
+                1 => " ",
+                2 => *r.pick(&["é", "\u{4E2D}", "\u{1F511}", "Σ", "\u{130}", "Ω"]),
+                3 => "B",
+                _ => "a",
+            })
+            .collect();
+        for c in [
+            Case::new("normalize", vec![b(&name)]),
+            Case::new("split_qr", vec![b(format!("OFFER.{}", hex_of(name.as_bytes())))]),
+            Case::new("qr", vec![b("OFFER"), b(&name)]),
+        ] {
+            let want = MODULE.answer(&rust, &c);
+            if want.as_ref().is_some_and(|w| w[0] == 0) { taken += 1 } else { refused += 1 }
+            differ += (MODULE.answer(&blood, &c) != want) as u32;
+        }
+    }
+    assert!(blood.take_trap().is_none());
+    println!("names at the limit: {taken} taken, {refused} refused, {differ} differ");
+    assert!(taken > 10_000 && refused > 10_000);
+    assert_eq!(differ, 0);
+}
+
+fn hex_of(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02X}")).collect()
+}
+
 /// What one side seals from the system's random bytes the other opens, each
 /// with the slot it derived itself.
 #[test]
