@@ -33,3 +33,8 @@ strength of this message.
     `blood/seal`, `reports/crypto/seal.md`): "wait for scrub". The ports are
     not reshaped; the fix is the compiler fork's `vulti/scrub`. Each port's
     report states what copies of secrets are left.
+
+12. **Agent tools, confirmed by the owner on 2026-12-25 ("Confirm both
+    rules"):** (i) only the user may discard a pending save that a page may
+    have received; (ii) `vulti_set_site` asks for confirmation in the app at
+    the move. Both may be coded, in all three paths.
