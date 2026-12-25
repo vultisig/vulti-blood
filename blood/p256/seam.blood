@@ -188,7 +188,7 @@ fn put_scalar(s: p256.Scalar, mut out: [u8]) -> i64 {
 /// The scalar type (scalar.blood). Operations 1 to 6 and 8 as `arith`, and
 ///   10 32 bytes less n once   11 a of 8 big-endian bytes, From<u64>
 ///   12 a == b, answered VALID or INVALID
-///   13 the point (a * b + a) G by `times`, compressed
+///   13 the point (a * b + a) G by `times_base` and by `times`, compressed
 /// `out` has room for a compressed point whatever the operation.
 @export("vp_scalar_type")
 pub fn vp_scalar_type(op: i64, a: [u8], b: [u8], mut out: [u8]) -> i64 {
@@ -214,7 +214,13 @@ pub fn vp_scalar_type(op: i64, a: [u8], b: [u8], mut out: [u8]) -> i64 {
     if op == 2 { return put_scalar(x.sub(y), mut out) }
     if op == 3 { return put_scalar(x.mul(y), mut out) }
     if op == 12 { return if x.eq(y) == 1 { VALID } else { INVALID } }
-    if op == 13 { return put_point(p256.times(p256.generator(), x.mul(y).add(x)), 1, mut out) }
+    if op == 13 {
+        // By both ways there are; they agree whatever the scalar is.
+        let k = x.mul(y).add(x)
+        let r = p256.times_base(k)
+        if p256.point_eq(r, p256.times(p256.generator(), k)) == 0 { return BAD_ARG }
+        return put_point(r, 1, mut out)
+    }
     BAD_ARG
 }
 
