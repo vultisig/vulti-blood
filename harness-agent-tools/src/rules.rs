@@ -22,6 +22,11 @@ pub struct Rules {
     /// An access the user gives after it has the login on that site.
     stays: BTreeSet<(String, String)>,
     says_yes: bool,
+    /// Which login each rotation is of, as the tools' replies say.
+    of: BTreeMap<String, String>,
+    /// Whose each password a rotation made is: the login it was begun for, and
+    /// any the user (never the agent) kept it for.
+    made_for: BTreeMap<String, BTreeSet<String>>,
     grant: bool,
     pub fills: u64,
     pub confirmed: u64,
@@ -55,6 +60,22 @@ impl Rules {
         for e in out["v"].as_array().into_iter().flatten().chain(out["p"].as_array().into_iter().flatten()) {
             let past = e["history"].as_array().into_iter().flatten().filter_map(Value::as_str);
             self.secrets.extend(past.chain([text(e, "password")]).filter(|p| !p.is_empty()).map(str::to_owned));
+        }
+        let said = &out["a"]["result"]["structuredContent"];
+        if let (Some(rotation), Some(login)) = (said["rotation_id"].as_str(), said["login_id"].as_str()) {
+            self.of.insert(rotation.into(), login.into());
+            if tool == "vulti_start_rotation" {
+                let new = out["p"].as_array().into_iter().flatten().filter(|p| p["agent"] == true);
+                for p in new.map(|p| text(p, "password")).filter(|p| p.starts_with('«')) {
+                    self.made_for.entry(p.into()).or_insert_with(|| [login.to_owned()].into());
+                }
+            }
+        }
+        if let ("resolve", Some(id)) = (text(op, "op"), op["keep"].as_str()) {
+            let has = out["v"].as_array().into_iter().flatten().find(|e| e["id"] == id);
+            if let Some(whose) = has.and_then(|e| self.made_for.get_mut(text(e, "password"))) {
+                whose.insert(id.into());
+            }
         }
         for a in out["asked"].as_array().into_iter().flatten() {
             if let Some(to) = a["to"].as_str().filter(|_| self.says_yes) {
@@ -101,13 +122,16 @@ impl Rules {
             if !self.yes.contains(&site) && !self.allowed.values().any(|s| s.contains(&site)) {
                 return Err(format!("a fill on {site}, which the user never allowed"));
             }
-            let login = out["v"].as_array().into_iter().flatten().find(|e| {
-                self.allowed.contains_key(text(e, "id")) && e["username"] == out["a"]["username"]
-            });
-            if let Some(e) = login {
-                let same = out["v"].as_array().into_iter().flatten().filter(|x| x["username"] == e["username"]).count() == 1;
-                if same && !self.yes.contains(&site) && !self.allowed[text(e, "id")].contains(&site) {
-                    return Err(format!("a login's fill on {site}, another login's site"));
+            // The login by the rotation's id: the agent can change a username.
+            let Some(login) = self.of.get(text(&out["a"], "rotation")) else {
+                return Err("a fill for a rotation no reply named".into());
+            };
+            if !self.yes.contains(&site) && !self.allowed.get(login).is_some_and(|s| s.contains(&site)) {
+                return Err(format!("a login's fill on {site}, another login's site"));
+            }
+            for p in ["current", "new"].map(|k| text(&out["a"], k)) {
+                if self.made_for.get(p).is_some_and(|whose| !whose.contains(login)) {
+                    return Err("a fill with the new password of another login".into());
                 }
             }
         }

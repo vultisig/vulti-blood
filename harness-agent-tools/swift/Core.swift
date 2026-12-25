@@ -14,6 +14,7 @@ enum VaultOps {
 struct StorageError: Error { let message: String }
 enum ProtocolError: Error { case malformed(String) }
 struct Closed: Error {}
+struct ChangedMeanwhile: Error {}
 public protocol Redacted {}
 
 struct Stored: Sendable { let vaultPublicKey: Data }
@@ -38,7 +39,9 @@ actor VaultSession {
             && siteOfLogin(host: $0.host) == site && $0.username.utf8.elementsEqual((p.editOf ?? p.username).utf8) }.map(\.id)
     }
 
-    func save(_ e: Entry) throws {
+    /// `over`: only over what the vault still has (from 4103ac9 on; the commits before it never give one).
+    func save(_ e: Entry, over read: Entry? = nil) throws {
+        if let read, all.first(where: { $0.id == read.id }) != read { throw ChangedMeanwhile() }
         if let i = all.firstIndex(where: { $0.id == e.id }) { all[i] = e } else { all.append(e) }
     }
 

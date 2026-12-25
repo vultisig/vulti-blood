@@ -28,8 +28,10 @@ class VaultSession(val slot: Slot, start: List<Entry>, private val clock: () -> 
             siteOfLogin(it.host).let { s -> s != null && s == siteOfLogin(p.host) } && it.username == (p.editOf ?: p.username)
     }.map { it.id }
 
-    private fun put(e: Entry): Entry {
+    /** [read]: only over what the vault still has (from 4103ac9 on; the commits before it never give one). */
+    private fun put(e: Entry, read: Entry? = null): Entry {
         if (closed) throw LockedException()
+        if (read != null && entry(read.id) != read) throw ChangedException()
         val i = all.indexOfFirst { it.id == e.id }
         if (i >= 0) all[i] = e else all += e
         return e
@@ -37,22 +39,24 @@ class VaultSession(val slot: Slot, start: List<Entry>, private val clock: () -> 
 
     fun edit(old: Entry, host: String, username: String, password: String, notes: String, quick: Boolean,
              totp: Totp? = null, loginUrl: String? = old.loginUrl, secondFactor: SecondFactor? = old.secondFactor,
-             label: String = old.label, altHosts: List<String> = old.altHosts): Entry =
+             label: String = old.label, altHosts: List<String> = old.altHosts, asRead: Boolean = false): Entry =
         put(old.copy(host = host, username = username, password = password, notes = notes, quick = quick, totp = totp,
             loginUrl = loginUrl, secondFactor = secondFactor, label = label, altHosts = cleanAltHosts(host, altHosts),
-            updatedAt = maxOf(now(), old.updatedAt + 1u), deleted = false))
+            updatedAt = maxOf(now(), old.updatedAt + 1u), deleted = false), old.takeIf { asRead })
 
-    fun setRetired(old: Entry, retired: Boolean): Entry =
-        put(old.copy(retiredAt = if (retired) now() else 0u, updatedAt = maxOf(now(), old.updatedAt + 1u)))
+    fun setRetired(old: Entry, retired: Boolean, asRead: Boolean = false): Entry =
+        put(old.copy(retiredAt = if (retired) now() else 0u, updatedAt = maxOf(now(), old.updatedAt + 1u)), old.takeIf { asRead })
 
-    fun setSecondFactor(old: Entry, f: SecondFactor?): Entry = put(old.copy(secondFactor = f, updatedAt = maxOf(now(), old.updatedAt + 1u)))
+    fun setSecondFactor(old: Entry, f: SecondFactor?, asRead: Boolean = false): Entry =
+        put(old.copy(secondFactor = f, updatedAt = maxOf(now(), old.updatedAt + 1u)), old.takeIf { asRead })
 
-    fun setLabel(old: Entry, label: String): Entry = put(old.copy(label = cleanLabel(label)!!, updatedAt = maxOf(now(), old.updatedAt + 1u)))
+    fun setLabel(old: Entry, label: String, asRead: Boolean = false): Entry =
+        put(old.copy(label = cleanLabel(label)!!, updatedAt = maxOf(now(), old.updatedAt + 1u)), old.takeIf { asRead })
 
     fun addItem(kind: String, title: String, fields: Map<String, String>, notes: String, folder: String = ""): Entry =
         put(Items.newEntry(kind, title, fields, notes, now(), folder))
 
-    fun save(e: Entry): Entry = put(e)
+    fun save(e: Entry, read: Entry? = null): Entry = put(e, read)
 
     fun propose(e: Entry): Contents {
         if (closed) throw LockedException()

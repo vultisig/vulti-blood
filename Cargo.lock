@@ -2025,7 +2025,7 @@ name = "vb-agent-tools"
 version = "0.0.0"
 dependencies = [
  "serde_json",
- "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=543859726b7690bd022eb14667fc701b81f146b8)",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=ec2898daa16a239e54765d2f6e75d3e301d821f8)",
  "zeroize",
 ]
 
@@ -2445,33 +2445,6 @@ dependencies = [
 [[package]]
 name = "vulti-core"
 version = "0.1.0"
-source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=543859726b7690bd022eb14667fc701b81f146b8#543859726b7690bd022eb14667fc701b81f146b8"
-dependencies = [
- "base32",
- "chacha20poly1305",
- "curve25519-dalek 5.1.0",
- "frost-ed25519",
- "getrandom 0.4.3",
- "hex",
- "hkdf 0.13.0",
- "hmac 0.13.0",
- "libcrux-ml-dsa",
- "libcrux-ml-kem",
- "p256",
- "p384",
- "psl",
- "rand_core 0.10.1",
- "serde",
- "serde_json",
- "sha1 0.11.0",
- "sha2 0.11.3",
- "thiserror 1.0.69",
- "zeroize",
-]
-
-[[package]]
-name = "vulti-core"
-version = "0.1.0"
 source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=5c9db3517de212527bc3c5ffb2d1bc200d0f8ede#5c9db3517de212527bc3c5ffb2d1bc200d0f8ede"
 dependencies = [
  "base32",
@@ -2762,6 +2735,33 @@ dependencies = [
  "serde_json",
  "sha1 0.10.7",
  "sha2 0.10.9",
+ "thiserror 1.0.69",
+ "zeroize",
+]
+
+[[package]]
+name = "vulti-core"
+version = "0.1.0"
+source = "git+file:///Users/dev/Dev/Vulti/vulti?rev=ec2898daa16a239e54765d2f6e75d3e301d821f8#ec2898daa16a239e54765d2f6e75d3e301d821f8"
+dependencies = [
+ "base32",
+ "chacha20poly1305",
+ "curve25519-dalek 5.1.0",
+ "frost-ed25519",
+ "getrandom 0.4.3",
+ "hex",
+ "hkdf 0.13.0",
+ "hmac 0.13.0",
+ "libcrux-ml-dsa",
+ "libcrux-ml-kem",
+ "p256",
+ "p384",
+ "psl",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "sha1 0.11.0",
+ "sha2 0.11.3",
  "thiserror 1.0.69",
  "zeroize",
 ]
