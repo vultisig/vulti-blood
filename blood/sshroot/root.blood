@@ -312,23 +312,34 @@ pub fn commit(share: RootShare, key_id: [u8], random: [u8; 64], mut commitment: 
     Nonces { inner: move inner, key_id: a16(key_id) }
 }
 
-/// A commitment as `commit` writes it: two group elements.
-fn commitment_of(bytes: [u8]) -> [u8; 64] fails { sshroot.Error } {
-    if bytes.len() != 64 { fail .SignFailed }
-    let good = try {
-        let _ = sshroot.frost.element(a32(bytes[0..32]))?
-        let _ = sshroot.frost.element(a32(bytes[32..64]))?
-        true
-    } catch { _ => false }
-    if !good { fail .SignFailed }
-    a64(bytes)
+/// Whether every commitment is two group elements.
+fn commitments_hold(signers: [sshroot.frost.Signer]) -> bool {
+    for g in signers {
+        let good = try {
+            let _ = sshroot.frost.element(a32(g.commitment[0..32]))?
+            let _ = sshroot.frost.element(a32(g.commitment[32..64]))?
+            true
+        } catch { _ => false }
+        if !good { return false }
+    }
+    true
+}
+
+/// What to refuse with when `e` comes up after `signing_package`: the core
+/// reads the commitments first, so a bad one is `.SignFailed` before `e`.
+/// When all goes well only `frost.sign` and `frost.aggregate` read them (each
+/// before it gives anything, and they fail as `.SignFailed` too): the check
+/// of a point's subgroup costs as much as a multiplication.
+fn after_commitments(e: sshroot.Error, signers: [sshroot.frost.Signer]) -> sshroot.Error {
+    if commitments_hold(signers) { e } else { .SignFailed }
 }
 
 /// Who signs, and how far the root is moved.
 struct Package { signers: Vec<sshroot.frost.Signer>, t: Tweak }
 
 /// The signers of `message`, exactly those in `commitments`, after checking
-/// that `message` is a request for this key. `known`: this key's tweak, when
+/// that `message` is a request for this key. The commitments' points are NOT
+/// checked yet: see `after_commitments`. `known`: this key's tweak, when
 /// the caller has it.
 fn signing_package(public: PublicShares, key_id: [u8], message: sshroot.ssh.Signable, commitments: Parts, known: Option<Tweak>) -> Package fails { sshroot.Error } {
     if commitments.len() != public.threshold.to_u64() {
@@ -339,7 +350,9 @@ fn signing_package(public: PublicShares, key_id: [u8], message: sshroot.ssh.Sign
     let signers: Vec<sshroot.frost.Signer> = []
     for i in 0..commitments.ids.len() {
         let id = ident(commitments.ids[i])?
-        signers.push(sshroot.frost.Signer { id, commitment: commitment_of(commitments.items[i].view_of())? })
+        let c = commitments.items[i].view_of()
+        if c.len() != 64 { fail .SignFailed }
+        signers.push(sshroot.frost.Signer { id, commitment: a64(c) })
     }
     Package { signers: move signers, t }
 }
@@ -360,7 +373,7 @@ pub fn sign_share(share: RootShare, key_id: [u8], message: sshroot.ssh.Signable,
     } }
     let package = try { key_package(share, t)? } catch { e => {
         inner.discard()
-        fail e
+        fail after_commitments(e, signers)
     } }
     let signed: Option<[u8; 32]> = try { .Some(sshroot.frost.sign(move inner, package, signers, message.bytes())?) } catch { _ => .None }
     package.wipe()
@@ -404,6 +417,10 @@ pub fn cosign(share: RootShare, key_id: [u8], message: sshroot.ssh.Signable, ask
 /// returned. `.SignFailed` when a share is wrong. All public.
 pub fn aggregate(public: PublicShares, key_id: [u8], message: sshroot.ssh.Signable, commitments: Parts, shares: Parts) -> [u8; 64] fails { sshroot.Error } {
     let Package { signers, t } = signing_package(public, key_id, message, commitments, .None)?
+    try { aggregate_of(public, message, signers, t, shares)? } catch { e => { fail after_commitments(e, signers) } }
+}
+
+fn aggregate_of(public: PublicShares, message: sshroot.ssh.Signable, signers: [sshroot.frost.Signer], t: Tweak, shares: Parts) -> [u8; 64] fails { sshroot.Error } {
     let entries: Vec<sshroot.frost.Entry> = []
     for i in 0..shares.ids.len() {
         // A signature share is a scalar below l, 32 bytes.

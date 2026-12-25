@@ -29,6 +29,7 @@ FAULTS = {
     'tweak-length': ('root.blood', '    n[3] = 16', '    n[3] = 15', 'signing'),
     'nonces-of-another': ('root.blood', '!std.bytes.eq(made_for, key_id) || !commitments', '!commitments', 'signing'),
     'member-not-checked': ('root.blood', 'for m in cosigners { insert(mut others, Held { id: m.id, point: ed_public(m.point)? }) }', 'for m in cosigners { insert(mut others, Held { id: m.id, point: group }) }', 'signing'),
+    'commitments-after-all': ('root.blood', 'if commitments_hold(signers) { e } else { .SignFailed }', 'e', 'signing'),
     'share-not-moved': ('root.blood', 'scalar.add(s, t.t)', 'scalar.add(s, s)', 'signing'),
 }
 
