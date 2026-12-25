@@ -30,89 +30,155 @@ pub fn zero() -> Sc { Sc { w: [0, 0, 0, 0] } }
 pub fn one() -> Sc { Sc { w: [1, 0, 0, 0] } }
 pub fn from_u64(n: u64) -> Sc { Sc { w: [n, 0, 0, 0] } }
 
-/// The carry out of a + b = s.
+/// acc + x*y + c as (low, high): it fits 128 bits.
 @inline(always) @overflow(wrap)
-fn cy(a: u64, b: u64, s: u64) -> u64 { ((a & b) | ((a | b) & (s ^ 0xffffffffffffffff))) >> 63 }
+fn mac(acc: u64, x: u64, y: u64, c: u64) -> (u64, u64) {
+    let w = std.u64.mul_wide(x, y)
+    let (s1, c1) = std.u64.carrying_add(w.lo, acc, false)
+    let (s2, c2) = std.u64.carrying_add(s1, c, false)
+    let (h1, _) = std.u64.carrying_add(w.hi, 0, c1)
+    let (h2, _) = std.u64.carrying_add(h1, 0, c2)
+    (s2, h2)
+}
 
-/// The borrow out of a - b = d.
+/// a - b over the words into `r`, and all ones if it went below zero. The
+/// mask is hidden from the optimiser, which could make a branch of it.
 @inline(always) @overflow(wrap)
-fn bw(a: u64, b: u64, d: u64) -> u64 { (((a ^ 0xffffffffffffffff) & b) | (((a ^ 0xffffffffffffffff) | b) & d)) >> 63 }
-
-/// a*b + c + d as (low, high): it fits 128 bits.
-@inline(always) @overflow(wrap)
-fn mad(a: u64, b: u64, c: u64, d: u64) -> (u64, u64) {
-    let lo = a * b
-    let hi = std.u64.mul_hi(a, b)
-    let s1 = lo + c
-    hi = hi + cy(lo, c, s1)
-    let s2 = s1 + d
-    hi = hi + cy(s1, d, s2)
-    (s2, hi)
+fn sub_words(a: [u64; 4], b: [u64; 4], mut r: [u64; 4]) -> u64 {
+    let bw: bool = false
+    for i in 0..4 {
+        let (d, o) = std.u64.borrowing_sub(a[i], b[i], bw)
+        r[i] = d
+        bw = o
+    }
+    let (x, _) = std.u64.carrying_add(0, 0, bw)
+    (0 - x).black_box()
 }
 
 /// x - l when x >= l, else x: for x below 2l.
-@overflow(wrap)
+@inline(always) @overflow(wrap)
 fn cond_sub(x: [u64; 4]) -> Sc {
-    let m = l()
     let d: [u64; 4] = [0; 4]
-    let borrow: u64 = 0
-    for i in 0..4 {
-        let t = x[i] - m[i]
-        let b1 = bw(x[i], m[i], t)
-        let u = t - borrow
-        let b2 = bw(t, borrow, u)
-        d[i] = u
-        borrow = b1 | b2
-    }
-    // borrow = 1: x < l, keep x.
-    let keep = 0 - borrow
+    // All ones: x < l, keep x.
+    let keep = sub_words(x, l(), mut d)
     let r: [u64; 4] = [0; 4]
     for i in 0..4 { r[i] = (x[i] & keep) | (d[i] & (keep ^ 0xffffffffffffffff)) }
     Sc { w: r }
 }
 
-/// a*b/R mod l: a any 256 bits, b below l.
+/// The eight words of a*b.
+@inline(always)
 @overflow(wrap)
+fn wide_mul(a: [u64; 4], b: [u64; 4]) -> (u64, u64, u64, u64, u64, u64, u64, u64) {
+    let a0 = a[0]
+    let a1 = a[1]
+    let a2 = a[2]
+    let a3 = a[3]
+    let b0 = b[0]
+    let b1 = b[1]
+    let b2 = b[2]
+    let b3 = b[3]
+    let (r0, c0) = mac(0, a0, b0, 0)
+    let (s1, c1) = mac(0, a0, b1, c0)
+    let (s2, c2) = mac(0, a0, b2, c1)
+    let (s3, s4) = mac(0, a0, b3, c2)
+    let (r1, d0) = mac(s1, a1, b0, 0)
+    let (t2, d1) = mac(s2, a1, b1, d0)
+    let (t3, d2) = mac(s3, a1, b2, d1)
+    let (t4, t5) = mac(s4, a1, b3, d2)
+    let (r2, e0) = mac(t2, a2, b0, 0)
+    let (u3, e1) = mac(t3, a2, b1, e0)
+    let (u4, e2) = mac(t4, a2, b2, e1)
+    let (u5, u6) = mac(t5, a2, b3, e2)
+    let (r3, f0) = mac(u3, a3, b0, 0)
+    let (r4, f1) = mac(u4, a3, b1, f0)
+    let (r5, f2) = mac(u5, a3, b2, f1)
+    let (r6, r7) = mac(u6, a3, b3, f2)
+    (r0, r1, r2, r3, r4, r5, r6, r7)
+}
+
+/// The eight words of a*a.
+@inline(always)
+@overflow(wrap)
+fn wide_sqr(a: [u64; 4]) -> (u64, u64, u64, u64, u64, u64, u64, u64) {
+    let a0 = a[0]
+    let a1 = a[1]
+    let a2 = a[2]
+    let a3 = a[3]
+    let (s1, c1) = mac(0, a0, a1, 0)
+    let (s2, c2) = mac(0, a0, a2, c1)
+    let (s3, s4) = mac(0, a0, a3, c2)
+    let (t3, d3) = mac(s3, a1, a2, 0)
+    let (t4, t5) = mac(s4, a1, a3, d3)
+    let (u5, u6) = mac(t5, a2, a3, 0)
+    let q0 = std.u64.mul_wide(a0, a0)
+    let q1 = std.u64.mul_wide(a1, a1)
+    let q2 = std.u64.mul_wide(a2, a2)
+    let q3 = std.u64.mul_wide(a3, a3)
+    let (r1, k1) = std.u64.carrying_add(s1 << 1, q0.hi, false)
+    let (r2, k2) = std.u64.carrying_add((s2 << 1) | (s1 >> 63), q1.lo, k1)
+    let (r3, k3) = std.u64.carrying_add((t3 << 1) | (s2 >> 63), q1.hi, k2)
+    let (r4, k4) = std.u64.carrying_add((t4 << 1) | (t3 >> 63), q2.lo, k3)
+    let (r5, k5) = std.u64.carrying_add((u5 << 1) | (t4 >> 63), q2.hi, k4)
+    let (r6, k6) = std.u64.carrying_add((u6 << 1) | (u5 >> 63), q3.lo, k5)
+    let (r7, _) = std.u64.carrying_add(u6 >> 63, q3.hi, k6)
+    (q0.lo, r1, r2, r3, r4, r5, r6, r7)
+}
+
+/// (t + q l) / 2^64 for the four words t, q being what clears the lowest.
+/// The words of l above the second are 0 and 2^60: no products with them.
+@inline(always) @overflow(wrap)
+fn fold(t0: u64, t1: u64, t2: u64, t3: u64) -> (u64, u64, u64, u64) {
+    let q = t0 * NINV
+    let (_, c0) = mac(t0, q, L0, 0)
+    let (r0, c1) = mac(t1, q, L1, c0)
+    let (r1, k1) = std.u64.carrying_add(t2, c1, false)
+    let (r2, k2) = std.u64.carrying_add(t3, q << 60, k1)
+    let (r3, _) = std.u64.carrying_add(q >> 4, 0, k2)
+    (r0, r1, r2, r3)
+}
+
+/// The eight words over R, mod l: for a number below R l.
+@inline(always) @overflow(wrap)
+fn redc(l0: u64, l1: u64, l2: u64, l3: u64, h0: u64, h1: u64, h2: u64, h3: u64) -> Sc {
+    let (a0, a1, a2, a3) = fold(l0, l1, l2, l3)
+    let (b0, b1, b2, b3) = fold(a0, a1, a2, a3)
+    let (c0, c1, c2, c3) = fold(b0, b1, b2, b3)
+    let (d0, d1, d2, d3) = fold(c0, c1, c2, c3)
+    let (r0, k0) = std.u64.carrying_add(h0, d0, false)
+    let (r1, k1) = std.u64.carrying_add(h1, d1, k0)
+    let (r2, k2) = std.u64.carrying_add(h2, d2, k1)
+    let (r3, _) = std.u64.carrying_add(h3, d3, k2)
+    // Below 2l, which is below 2^254: nothing is carried out.
+    cond_sub([r0, r1, r2, r3])
+}
+
+/// a*b/R mod l: a any 256 bits, b below l.
+@inline(never) @overflow(wrap)
 fn mont(a: [u64; 4], b: [u64; 4]) -> Sc {
-    let m = l()
-    let t: [u64; 6] = [0; 6]
-    for i in 0..4 {
-        let c: u64 = 0
-        for j in 0..4 {
-            let (lo, hi) = mad(a[j], b[i], t[j], c)
-            t[j] = lo
-            c = hi
-        }
-        let s = t[4] + c
-        t[5] = cy(t[4], c, s)
-        t[4] = s
-        let q = t[0] * NINV
-        let (_, c0) = mad(q, m[0], t[0], 0)
-        c = c0
-        for j in 1..4 {
-            let (lo, hi) = mad(q, m[j], t[j], c)
-            t[j - 1] = lo
-            c = hi
-        }
-        let s2 = t[4] + c
-        t[3] = s2
-        t[4] = t[5] + cy(t[4], c, s2)
+    let (l0, l1, l2, l3, h0, h1, h2, h3) = wide_mul(a, b)
+    redc(l0, l1, l2, l3, h0, h1, h2, h3)
+}
+
+/// a^(2^n)/R^(2^n - 1) mod l: n squarings of `mont`, a below l, n public.
+@inline(never) @overflow(wrap)
+fn mont_sqrs(a: Sc, n: u64) -> Sc {
+    let r = a
+    for _ in 0..n {
+        let (l0, l1, l2, l3, h0, h1, h2, h3) = wide_sqr(r.w)
+        r = redc(l0, l1, l2, l3, h0, h1, h2, h3)
     }
-    // Below 2l, which is below 2^254: t[4] is 0.
-    cond_sub([t[0], t[1], t[2], t[3]])
+    r
 }
 
 @overflow(wrap)
 pub fn add(a: Sc, b: Sc) -> Sc {
     let s: [u64; 4] = [0; 4]
-    let c: u64 = 0
+    let c: bool = false
     for i in 0..4 {
-        let t = a.w[i] + b.w[i]
-        let c1 = cy(a.w[i], b.w[i], t)
-        let u = t + c
-        let c2 = cy(t, c, u)
-        s[i] = u
-        c = c1 | c2
+        let (x, o) = std.u64.carrying_add(a.w[i], b.w[i], c)
+        s[i] = x
+        c = o
     }
     cond_sub(s)
 }
@@ -121,26 +187,13 @@ pub fn add(a: Sc, b: Sc) -> Sc {
 pub fn sub(a: Sc, b: Sc) -> Sc {
     let m = l()
     let d: [u64; 4] = [0; 4]
-    let borrow: u64 = 0
-    for i in 0..4 {
-        let t = a.w[i] - b.w[i]
-        let b1 = bw(a.w[i], b.w[i], t)
-        let u = t - borrow
-        let b2 = bw(t, borrow, u)
-        d[i] = u
-        borrow = b1 | b2
-    }
     // Went below zero: add l back.
-    let mask = 0 - borrow
-    let c: u64 = 0
+    let mask = sub_words(a.w, b.w, mut d)
+    let c: bool = false
     for i in 0..4 {
-        let x = m[i] & mask
-        let t = d[i] + x
-        let c1 = cy(d[i], x, t)
-        let u = t + c
-        let c2 = cy(t, c, u)
-        d[i] = u
-        c = c1 | c2
+        let (x, o) = std.u64.carrying_add(d[i], m[i] & mask, c)
+        d[i] = x
+        c = o
     }
     Sc { w: d }
 }
@@ -170,16 +223,8 @@ pub fn from_wide(b: [u8; 64]) -> Sc {
 @overflow(wrap)
 pub fn from_canonical(b: [u8; 32]) -> (u64, Sc) {
     let x = words(b, 0)
-    let m = l()
-    let borrow: u64 = 0
-    for i in 0..4 {
-        let t = x[i] - m[i]
-        let b1 = bw(x[i], m[i], t)
-        let u = t - borrow
-        let b2 = bw(t, borrow, u)
-        borrow = b1 | b2
-    }
-    (0 - borrow, Sc { w: x })
+    let d: [u64; 4] = [0; 4]
+    (sub_words(x, l(), mut d), Sc { w: x })
 }
 
 pub fn encode(a: Sc, mut out: [u8; 32]) {
@@ -196,17 +241,22 @@ pub fn eq_mask(a: Sc, b: Sc) -> u64 {
 
 pub fn is_zero_mask(a: Sc) -> u64 { eq_mask(a, zero()) }
 
-/// a^(l-2): 1/a, and 0 for 0. The exponent is public: the branch on its
-/// bits says nothing of `a`.
+/// a^(l-2): 1/a, and 0 for 0. Four bits of the exponent at a time; it is
+/// public, so the branch and the table index on its bits say nothing of `a`.
 pub fn invert(a: Sc) -> Sc {
     let e: [u64; 4] = [L0 - 2, L1, L2, L3]
-    // In Montgomery form: x*R.
-    let base = mont(a.w, r2().w)
-    let acc = r1()
-    for k in 0..253 {
-        let bit = 252 - k
-        acc = mont(acc.w, acc.w)
-        if ((e[bit >> 6] >> (bit & 63)) & 1) == 1 { acc = mont(acc.w, base.w) }
+    // In Montgomery form: a^j R for j from 0 to 15.
+    let pw: [Sc; 16] = [r1(); 16]
+    pw[1] = mont(a.w, r2().w)
+    for j in 2..16u64 { pw[j] = mont(pw[j - 1].w, pw[1].w) }
+    // The top four bits of l - 2 are 1.
+    let acc = pw[1]
+    for k in 1..64u64 {
+        let i = 63 - k
+        acc = mont_sqrs(acc, 4)
+        let w = (e[i >> 4] >> (4 * (i & 15))) & 15
+        if w != 0 { acc = mont(acc.w, pw[w].w) }
     }
+    for j in 0..16u64 { wipe(mut pw[j]) }
     mont(acc.w, one().w)
 }
