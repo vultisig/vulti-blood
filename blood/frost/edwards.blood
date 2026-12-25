@@ -102,11 +102,11 @@ fn plus_affine(p: Point, q: Affine) -> Halves {
     Halves { e: frost.field.sub(b, a), f: frost.field.sub(d, c), g: frost.field.add(d, c), h: frost.field.add(b, a) }
 }
 
-/// 16 p.
+/// 16 p, for p in halves.
 @inline(never)
-fn times_16(p: Point) -> Point {
-    let r = twice(p.x, p.y, p.z)
-    for _ in 0..3 { r = twice(frost.field.mul(r.e, r.f), frost.field.mul(r.g, r.h), frost.field.mul(r.f, r.g)) }
+fn times_16(p: Halves) -> Point {
+    let r = p
+    for _ in 0..4 { r = twice(frost.field.mul(r.e, r.f), frost.field.mul(r.g, r.h), frost.field.mul(r.f, r.g)) }
     whole(r)
 }
 
@@ -192,19 +192,19 @@ pub fn mul(p: Point, s: frost.scalar.Sc) -> Point {
         q = whole(plus(q, first))
         table[j] = cached(q)
     }
-    let acc = identity()
-    for k in 0..64 {
-        if k > 0 { acc = times_16(acc) }
+    let (n, minus) = digit(s, 63)
+    let r = add_pick(identity(), table, n, minus)
+    for k in 1..64 {
         let (n, minus) = digit(s, 63 - k)
-        acc = add_pick(acc, table, n, minus)
+        r = add_pick(times_16(r), table, n, minus)
     }
-    acc
+    whole(r)
 }
 
 /// acc + n p, or acc - n p under the mask, from the table of `mul`. Out of
 /// line, so that the digits stay in registers.
 @inline(never) @overflow(wrap)
-fn add_pick(acc: Point, table: [Cached; 8], n: u64, minus: u64) -> Point {
+fn add_pick(acc: Point, table: [Cached; 8], n: u64, minus: u64) -> Halves {
     let zero = frost.field.zero()
     let one = frost.field.one()
     let none = 0 - std.crypto.ct_is_zero_u64(n)
@@ -219,12 +219,12 @@ fn add_pick(acc: Point, table: [Cached; 8], n: u64, minus: u64) -> Point {
         z2 = frost.field.or_under(z2, table[j].z2, m)
         t2d = frost.field.or_under(t2d, table[j].t2d, m)
     }
-    whole(plus(acc, Cached {
+    plus(acc, Cached {
         yp: frost.field.select(minus, ym, yp),
         ym: frost.field.select(minus, yp, ym),
         z2: z2,
         t2d: frost.field.select(minus, frost.field.neg(t2d), t2d),
-    }))
+    })
 }
 
 /// The point of a row of BASE or ODD.
@@ -248,7 +248,7 @@ fn of_table(r: [u64; 12]) -> Point {
 
 /// acc + digit(at) 16^(at - at % 2) B: the digit's row of BASE read in full.
 @inline(never) @overflow(wrap)
-fn add_base_digit(acc: Point, s: frost.scalar.Sc, at: u64) -> Point requires at < 64 {
+fn add_base_digit(acc: Point, s: frost.scalar.Sc, at: u64) -> Halves requires at < 64 {
     let (n, minus) = digit(s, at)
     let row = 8 * (at >> 1)
     let x: [u64; 12] = [0; 12]
@@ -260,20 +260,20 @@ fn add_base_digit(acc: Point, s: frost.scalar.Sc, at: u64) -> Point requires at 
         for i in 0..12 { x[i] = x[i] | (BASE[row + j][i] & m) }
     }
     let q = affine(x)
-    whole(plus_affine(acc, Affine {
+    plus_affine(acc, Affine {
         yp: frost.field.select(minus, q.ym, q.yp),
         ym: frost.field.select(minus, q.yp, q.ym),
         t2d: frost.field.select(minus, frost.field.neg(q.t2d), q.t2d),
-    }))
+    })
 }
 
 /// s*B for a secret s: the digits at odd places, times 16, and the others.
 pub fn mul_base(s: frost.scalar.Sc) -> Point {
-    let acc = identity()
-    for i in 0..32 { acc = add_base_digit(acc, s, 2 * i + 1) }
-    acc = times_16(acc)
-    for i in 0..32 { acc = add_base_digit(acc, s, 2 * i) }
-    acc
+    let r = add_base_digit(identity(), s, 1)
+    for i in 1..32 { r = add_base_digit(whole(r), s, 2 * i + 1) }
+    r = add_base_digit(times_16(r), s, 0)
+    for i in 1..32 { r = add_base_digit(whole(r), s, 2 * i) }
+    whole(r)
 }
 
 /// VARIABLE TIME, public values only: the signed digits of x, all but a few
