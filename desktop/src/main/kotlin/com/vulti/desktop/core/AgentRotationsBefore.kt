@@ -721,6 +721,10 @@ class AgentRotationsBefore(
         synchronized(lock) { rotations.values.firstOrNull { it.record == pendingId && it.open } }?.let {
             throw AgentFailure("That is rotation ${it.id}'s new password: commit or abort the rotation.")
         }
+        // Discarded, it would be nowhere: an agent does not do that to one a page had. The browser's were typed into one;
+        // an agent's was in none only if its rotation is known still and says so.
+        if (!keep && p.editOf == null && !p.retire && synchronized(lock) { rotations.values.firstOrNull { it.record == pendingId } }?.siteMayHaveIt != false)
+            throw AgentFailure("A page may have had this password, and the site may have taken it: only the user may discard it, in Vulti's Review, where it stays. Tell the user which login.")
         if (keep && p.agentChange && !siteTookIt) throw AgentFailure("An agent's new password: keep it only once the site showed it took it (site_took_it: true); otherwise discard it.")
         // An edit may name another site.
         if (keep && p.editOf != null) remember(login)

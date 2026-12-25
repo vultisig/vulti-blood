@@ -1649,6 +1649,43 @@ fn an_agents_save_is_kept_only_when_the_site_took_it() {
     assert_ne!(w.entry("shop").password, "Summer2024!");
 }
 
+/// A page may have had the password: only the user may throw it away. The
+/// browser's were typed into one; of an agent's the app may no longer know.
+#[test]
+fn only_the_user_discards_what_a_page_may_have_had() {
+    let discard = |w: &mut World, record: &str| {
+        w.refused(
+            "vulti_settle_pending",
+            json!({"pending_id": record, "action": "discard", "site_took_it": false}),
+        )
+    };
+    for (reported, forgotten) in [(true, false), (false, false), (true, true)] {
+        let mut w = World::allowed(vec![shop()], &["shop"]);
+        let r = w.start("shop");
+        w.arm(&r, "change");
+        w.page("shop.example").unwrap();
+        if reported {
+            w.filled(&r, true, 2);
+        }
+        w.of("vulti_abort_rotation", &r);
+        if forgotten {
+            w.session = Some(2);
+        }
+        let said = discard(&mut w, "record-1");
+        assert!(said.contains("only the user may discard"), "{said}");
+        assert_eq!(w.waiting.len(), 1);
+    }
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let typed = w.propose(login("", "shop.example", "me", "typed-there"));
+    discard(&mut w, &typed);
+    // An edit was in no page.
+    let edit = w.propose(shop());
+    w.waiting[1].edit_of = Some("shop".into());
+    let args = json!({"pending_id": edit, "action": "discard"});
+    w.tool("vulti_settle_pending", args);
+    assert_eq!(w.waiting.len(), 1);
+}
+
 /// A rotation holds its login: a move or another name meanwhile would be
 /// undone, or sent to the wrong form.
 #[test]

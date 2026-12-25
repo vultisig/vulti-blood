@@ -2216,6 +2216,16 @@ impl Run {
                 ));
             }
         }
+        // Discarded, it would be nowhere: an agent does not do that to one a page
+        // had. The browser's were typed into one; an agent's was in none only
+        // if its rotation is known still and says so.
+        if !keep && !p.edit && !p.retire {
+            let held = self.held();
+            let rotation = held.rotations.iter().find(|r| r.record == record);
+            if rotation.is_none_or(Rotation::site_may_have_it) {
+                return refuse("A page may have had this password, and the site may have taken it: only the user may discard it, in Vulti's Review, where it stays. Tell the user which login.");
+            }
+        }
         if keep && p.agent_change && !site_took_it {
             return refuse("An agent's new password: keep it only once the site showed it took it (site_took_it: true); otherwise discard it.");
         }

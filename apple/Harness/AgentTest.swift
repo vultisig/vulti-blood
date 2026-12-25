@@ -729,6 +729,27 @@ enum AgentTest {
         }
     }
 
+    /// A page may have had the password: only the user may throw it away.
+    static func onlyTheUserDiscards() async throws {
+        print("-- agent: only the user discards what a page may have had")
+        let shop = EntryList.new(site: "shop.example", username: "me", password: "password1")
+        let d = try await Desk([shop])
+        let rot = await d.start(shop)
+        await d.arm(rot, "change")
+        _ = await d.agent.fill(host: "shop.example")
+        await d.agent.filled(rot["rotation_id"] as? String ?? "", AgentFillReport(current: true, new: 2))
+        _ = await d.call("vulti_abort_rotation", rot)
+        let record = await d.waiting().first?.record ?? ""
+        let known = await d.call("vulti_settle_pending", ["pending_id": record, "action": "discard"]).refused
+        try d.relock()
+        let again = await d.waiting().first?.record ?? ""
+        let unknown = await d.call("vulti_settle_pending", ["pending_id": again, "action": "discard"]).refused
+        let there = await d.waiting().count
+        check(known.contains("only the user may discard") && unknown.contains("only the user may discard") && there == 1,
+              "refused, before a lock and after")
+        await d.agent.end()
+    }
+
     /// Each edit saves the whole login as it read it: one agent's does not
     /// undo another's. Every agent has a connection of its own.
     static func twoAtOnce() async throws {
@@ -797,6 +818,7 @@ enum AgentTest {
         try await checksOver()
         try await begunStays()
         try await notAskedWithoutEnd()
+        try await onlyTheUserDiscards()
         try await twoAtOnce()
         print("-- agent password rotation")
         let session = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)
@@ -1006,7 +1028,9 @@ enum AgentTest {
               "list_pending: the two kept agent passwords, their rotations, no passwords")
         let keepFlagged = await failure { _ = try await agent.settlePending(filledAbort.record, keep: true, siteTookIt: false) }
         check(keepFlagged?.hasPrefix("An agent's new password: keep it only once") == true, "settle: an agent's password is kept only with site_took_it")
-        _ = try await agent.settlePending(reset.record, keep: false, siteTookIt: false)
+        check(await failure { _ = try await agent.settlePending(reset.record, keep: false, siteTookIt: false) }?.contains("only the user may discard") == true,
+              "a page had it: the agent does not discard it")
+        if let p = await session.contents.pending.first(where: { $0.record == reset.record }) { try await session.resolve(p, .reject) }
         _ = try await agent.settlePending(filledAbort.record, keep: true, siteTookIt: true)
         c = await session.contents
         check(c.entries.first { $0.id == weak.id }?.password == filledAbort.new && !c.pending.contains { $0.record == reset.record },

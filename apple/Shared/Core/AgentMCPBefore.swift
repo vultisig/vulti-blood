@@ -83,7 +83,7 @@ enum AgentMCPBefore {
               "pending": ["type": "boolean", "description": "Use the login's newest pending new password instead."]],
              required: ["login_id"]),
         tool("vulti_list_pending", "The pending saves (Review) for logins the user allowed, no passwords: pending_id, login, site, username, agent_change (an agent's new password the site may not have), source (an open or ended rotation, an edit, a retire, or a sign-in or sign-up in the browser), kind and when.", [:]),
-        tool("vulti_settle_pending", "Keeps (as the login's) or discards a pending save for a login the user allowed, as the user's Review buttons do. An agent's new password (agent_change) is kept only with site_took_it: true, once the site showed it took it; an open rotation's is settled with vulti_commit_rotation or vulti_abort_rotation.",
+        tool("vulti_settle_pending", "Keeps (as the login's) or discards a pending save for a login the user allowed, as the user's Review buttons do. An agent's new password (agent_change) is kept only with site_took_it: true, once the site showed it took it; an open rotation's is settled with vulti_commit_rotation or vulti_abort_rotation. One a page may have had (typed in the browser, or filled by a rotation) is not discarded: only the user may, in Review.",
              ["pending_id": ["type": "string"],
               "action": ["type": "string", "enum": ["keep", "discard"]],
               "site_took_it": ["type": "boolean", "description": "For an agent's new password: the site showed it took it."]],

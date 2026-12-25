@@ -658,6 +658,26 @@ class AgentRotationTest : LoopbackHarness() {
         assertTrue(u.no("vulti_retire", first).startsWith("Only an entry you made"))
     }
 
+    /** A page may have had the password: only the user may throw it away, known to the app or not, an agent's or the browser's. */
+    @Test fun onlyTheUserDiscardsWhatAPageMayHaveHad() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", mapOf("login_id" to login(d.state.entries, "shop.example")!!.id))["rotation_id"])
+        tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+        filled(d, page(d, "shop.example")!!, current = true, new = 2)
+        tool(d, "vulti_abort_rotation", rot)
+        fun discarded(record: String) = toolError(d, "vulti_settle_pending", mapOf("pending_id" to record, "action" to "discard"))
+        fun waiting() = d.model.unlockedVault!!.contents.pending
+        assertTrue("only the user may discard" in discarded(waiting().single().record))
+        d.lock()
+        unlockHosted(d, a)
+        assertTrue("only the user may discard" in discarded(waiting().single().record), "after a lock")
+        d.model.unlockedVault!!.propose(typed("shop.example", "me", "typed-there"))
+        assertTrue("only the user may discard" in discarded(waiting().first { !it.agentChange }.record), "the browser's")
+        assertEquals(2, waiting().size)
+    }
+
     /** A JSON-RPC id is the client's own: the app and the server agent return it as it was written. */
     /** Two agents' calls at the same moment, as each connection's thread makes them: their results. */
     private fun atOnce(d: Desk, vararg calls: Pair<String, JsonObject>): List<JsonObject> {
