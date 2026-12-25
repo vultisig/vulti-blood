@@ -1241,4 +1241,53 @@ class AgentRotationTest : LoopbackHarness() {
         assertTrue(d.await("dropped at end") { it.pending.isEmpty() }.pending.isEmpty())
         lockBoth(d, a)
     }
+
+    private fun everyone(ask: AgentAsk) = ask.logins.map { it.id }.toSet()
+
+    /** A login the user let move is filled where it is, not on the site it left. */
+    @Test fun noFillOnASiteTheLoginHasLeft() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val u = Alone(d.model.unlockedVault!!, { AgentChoice(everyone(it), 30) }, { true })
+        u.ok("vulti_request_access", reason)
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        u.ok("vulti_set_site", id + ("url" to "new.example"))
+        u.ok("vulti_check_signin", id)
+        assertNull(u.agent.fill("shop.example"))
+        assertNotNull(u.agent.fill("new.example"))
+    }
+
+    /** A rotation's save is not the agent's once its login is not in the access. */
+    @Test fun aSaveOfALoginNoLongerAllowed() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        d.add("bank.example", "me", "password2")
+        val v = d.model.unlockedVault!!
+        fun id(site: String) = v.contents.entries.first { it.host == site }.id
+        val u = Alone(v, { AgentChoice(everyone(it), 30) })
+        u.ok("vulti_request_access", reason)
+        val rot = mapOf("rotation_id" to u.ok("vulti_start_rotation", mapOf("login_id" to id("bank.example")))["rotation_id"])
+        u.ok("vulti_arm_fill", rot + ("form" to "change"))
+        assertNotNull(u.agent.fill("bank.example"))
+        u.ok("vulti_abort_rotation", rot)
+        u.approve = { AgentChoice(setOf(id("shop.example")), 30) }
+        u.ok("vulti_request_access", reason)
+        assertEquals(0L, (u.ok("vulti_list_pending")["count"] as Number).toLong())
+        u.no("vulti_settle_pending", mapOf("pending_id" to v.contents.pending.single().record, "action" to "keep", "site_took_it" to true))
+    }
+
+    /** Aborted while its question was up: a yes does not arm it again. */
+    @Test fun anAbortedRotationIsNotArmedByALateYes() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val u = Alone(d.model.unlockedVault!!, { AgentChoice(everyone(it), 30) })
+        u.ok("vulti_request_access", reason)
+        val id = login(d.state.entries, "shop.example")!!.id
+        moved(d, id, "new.example")
+        val rot = mapOf("rotation_id" to u.ok("vulti_start_rotation", mapOf("login_id" to id))["rotation_id"])
+        // Another connection of the agent's, while the question waits.
+        u.confirm = { java.util.concurrent.CompletableFuture.supplyAsync { u.ok("vulti_abort_rotation", rot) }.get(); true }
+        assertEquals("That rotation is aborted.", u.no("vulti_arm_fill", rot + ("form" to "change")))
+        assertNull(u.agent.fill("new.example"))
+    }
 }

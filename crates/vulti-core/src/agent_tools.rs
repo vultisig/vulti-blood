@@ -2669,4 +2669,21 @@ mod tests {
         tools.filled(&id, report, now + ARM_MS);
         assert_eq!(held(&tools), (2, 0), "a password went in");
     }
+
+    /// A lock wipes the passwords of an open rotation at once.
+    #[test]
+    fn a_lock_wipes_the_rotations_passwords() {
+        let (tools, now) = (AgentTools::new("1"), 1_700_000_000_000);
+        tool(&tools, "vulti_request_access", now);
+        tool(&tools, "vulti_check_signin", now);
+        let open = |tools: &AgentTools| {
+            let held = tools.held();
+            let r = held.rotations.iter().find(|r| r.open()).expect("open");
+            (r.current.is_empty(), r.new.is_empty())
+        };
+        tools.held().rotations[0].new = Zeroizing::new("new".into());
+        assert_eq!(open(&tools), (false, false));
+        tools.locked();
+        assert_eq!(open(&tools), (true, true));
+    }
 }
