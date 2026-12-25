@@ -66,13 +66,6 @@ struct AgentAllowed: Sendable, Equatable, Codable {
     var sites: Set<String>
     var confirmed: Set<String> = []
     var refused: Set<String> = []
-    /// Questions about its sites that the user closed or said no to. Not kept
-    /// over a relaunch: what is kept is as it was.
-    var asked = 0
-
-    private enum CodingKeys: String, CodingKey { case site, username, sites, confirmed, refused }
-
-    func mayFill(on site: String) -> Bool { sites.contains(site) || confirmed.contains(site) }
 }
 
 struct AgentFailure: Error, Equatable {
@@ -251,7 +244,6 @@ actor AgentRotations {
     private let keep: SecretStore?
     private let tools: AgentTools
     private let turns: Turns
-    private let before: AgentRotationsBefore?
 
     init(session: @escaping @Sendable () async -> VaultSession?,
          approve: @escaping @Sendable (AgentAsk) async -> AgentChoice?,
@@ -270,11 +262,8 @@ actor AgentRotations {
         self.changed = changed
         self.keep = keep
         tools = AgentTools(version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")
-        before = RustCore.agent ? nil
-            : AgentRotationsBefore(session: session, approve: approve, confirm: confirm, clock: clock, keep: keep,
-                                   changed: { g in changed(g.map { Grant(ids: $0.ids, until: $0.until) }) })
         // A grant from before a relaunch carries on at the next unlock of its vault.
-        guard RustCore.agent, let data = keep?.get(Self.keptAccount) else { return }
+        guard let data = keep?.get(Self.keptAccount) else { return }
         if let k = try? JSONDecoder().decode(Kept.self, from: data), tools.restore(kept: Self.core(k), now: Self.millis(clock())) {
             _ = tools.takeChanged()
             changed(Self.grant(tools))
@@ -283,12 +272,7 @@ actor AgentRotations {
         }
     }
 
-    var grant: Grant? {
-        get async {
-            guard let before else { return Self.grant(tools) }
-            return await before.grant.map { Grant(ids: $0.ids, until: $0.until) }
-        }
-    }
+    var grant: Grant? { Self.grant(tools) }
 
     /// The reply to one frame from the agent; empty for a notification (no reply).
     func handleFrame(_ body: Data) async -> Data {
@@ -299,7 +283,6 @@ actor AgentRotations {
     }
 
     private func answer(_ body: Data) async -> Data {
-        if let before { return await AgentMCPBefore.handleFrame(body, before) }
         guard case .reply(let frame) = await run(tools.frame(body: body)) else { return Data() }
         return frame
     }
@@ -307,14 +290,12 @@ actor AgentRotations {
     /// From the extension: a page on `host` has a password form. What to fill
     /// in it, if anything.
     func fill(host: String) async -> AgentFill? {
-        if let before { return await before.fill(host: host) }
         guard case .fill(let rotation, let change, let username, let current, let new, let code) = await run(tools.fill(host: host)) else { return nil }
         return AgentFill(rotation: rotation, form: change ? "change" : "login", username: username, current: current, new: new, code: code)
     }
 
     /// From the extension: what it filled.
-    func filled(_ id: String, _ report: AgentFillReport) async {
-        if let before { return await before.filled(id, report) }
+    func filled(_ id: String, _ report: AgentFillReport) {
         let after = report.after.map { AgentToolAfter(leftForm: $0.leftForm, errorShown: $0.errorShown, asksCode: $0.asksCode) }
         tools.filled(rotation: id, report: AgentToolReport(username: report.username, current: report.current, new: UInt32(clamping: report.new),
                                                            code: report.code, reason: report.reason, after: after), now: Self.millis(clock()))
@@ -322,14 +303,13 @@ actor AgentRotations {
 
     /// The user, or the end of its time, ends the access.
     func end() async {
-        if let before { return await before.end() }
         _ = await run(tools.end())
     }
 
     /// The vault locked: the rotations' passwords go from memory. The access
     /// waits for the next unlock.
     nonisolated func locked() {
-        if let before { Task { await before.locked() } } else { tools.locked() }
+        tools.locked()
     }
 
     /// Takes the core's steps until the call's end, which it returns.

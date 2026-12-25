@@ -531,7 +531,7 @@ class AgentRotationTest : LoopbackHarness() {
         assertTrue("seed: alpha beta" in w.contents.entries.first { it.id == now.id }.notes)
     }
 
-    /** Every password in [o] and in what it holds, wherever the switch has them; the core's are its own (tests/agent_tools_wipe.rs). */
+    /** Every text in [o] and in what it holds, on this side; the core's are its own (vulti-ffi's tests/agent_tools_wipe.rs). */
     private fun heldTexts(o: Any?, seen: MutableSet<Any> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())): Set<String> = when (o) {
         null -> emptySet()
         is String -> setOf(o)
@@ -550,8 +550,8 @@ class AgentRotationTest : LoopbackHarness() {
         val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
         tool(d, "vulti_start_rotation", id)
         val new = d.model.unlockedVault!!.contents.pending.single().password
-        val off = !com.vulti.engine.RustCore.agent
-        assertEquals(off, heldTexts(d.model.agent).containsAll(setOf("password1", new)), "held while it is open")
+        // Open or not, only the core holds them.
+        assertTrue(heldTexts(d.model.agent).none { it == "password1" || it == new }, "not here while it is open")
         d.lock()
         assertTrue(heldTexts(d.model.agent).none { it == "password1" || it == new }, "and not after a lock")
         unlockHosted(d, a)
@@ -590,17 +590,16 @@ class AgentRotationTest : LoopbackHarness() {
         requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
         val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
         fun check() = mapOf("rotation_id" to tool(d, "vulti_check_signin", id)["rotation_id"])
-        val off = !com.vulti.engine.RustCore.agent
         fun holds() = "password1" in heldTexts(d.model.agent)
         val (first, second, third) = listOf(check(), check(), check())
         assertEquals("No such rotation.", toolError(d, "vulti_rotation_status", first))
         assertEquals("aborted", tool(d, "vulti_rotation_status", second)["state"])
-        assertEquals(off, holds(), "armed")
+        assertFalse(holds(), "armed: only the core holds it")
         filled(d, page(d, "shop.example")!!, current = true, new = 0L)
         assertEquals("done", tool(d, "vulti_rotation_status", third)["state"])
         assertFalse(holds(), "a password went in")
         check()
-        assertEquals(off, holds(), "armed again")
+        assertFalse(holds(), "armed again")
         d.now.addAndGet(120_001)
         tool(d, "vulti_list_logins")
         assertFalse(holds(), "its time ran out")
