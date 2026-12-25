@@ -980,3 +980,16 @@ fn a_start_that_comes_too_late_leaves_nothing() {
     assert!(said.contains("\"isError\":true"), "{said}");
     assert!(w.waiting.is_empty());
 }
+
+/// Only what the question offered can be picked: a login retired since is no
+/// part of the access, and nor is its rotation.
+#[test]
+fn a_login_that_was_not_offered_is_not_picked() {
+    let mut w = World::allowed(vec![shop(), bank()], &["shop", "bank"]);
+    let r = w.start("shop");
+    w.entries[0].retired_at = 1;
+    let given = w.access(&["shop", "bank"]);
+    assert_eq!(given["logins"].as_array().unwrap().len(), 1);
+    let gone = w.refused("vulti_arm_fill", json!({"rotation_id": r, "form": "login"}));
+    assert_eq!(gone, "No such rotation.");
+}

@@ -1083,9 +1083,14 @@ impl Run {
             held.grants += 1;
             // As the user saw them: before the question, not after it.
             let logins = allowed.iter().filter_map(|l| v.entry(&l.id));
-            let logins = logins.map(|e| (e.id.clone(), held.allow(e))).collect();
+            let logins: BTreeMap<_, _> = logins.map(|e| (e.id.clone(), held.allow(e))).collect();
             let before = held.grant.as_ref().and_then(|g| g.session);
             let same_unlock = before == Some(v.session);
+            // The rotations of the logins picked again go on. The others end,
+            // and so do those from before a lock: their passwords are wiped.
+            let goes_on = |r: &Rotation| same_unlock && logins.contains_key(&r.login);
+            let (on, over): (Vec<_>, Vec<_>) = held.rotations.drain(..).partition(goes_on);
+            held.rotations = on;
             held.grant = Some(Grant {
                 number: held.grants,
                 logins,
@@ -1093,11 +1098,6 @@ impl Run {
                 vault: v.id.clone(),
                 session: Some(v.session),
             });
-            // The rotations of the logins picked again go on. The others end,
-            // and so do those from before a lock: their passwords are wiped.
-            let goes_on = |r: &Rotation| same_unlock && picked.contains(&r.login);
-            let (on, over): (Vec<_>, Vec<_>) = held.rotations.drain(..).partition(goes_on);
-            held.rotations = on;
             held.made.clear();
             held.changed = true;
             let unfilled = over.iter().filter(|r| r.open() && !r.site_may_have_it());
