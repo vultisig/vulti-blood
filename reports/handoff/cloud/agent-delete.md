@@ -264,3 +264,70 @@ One at a time all of it took 2 hours 40 minutes: engine 18 minutes a time, deskt
 
 The list above, on `c937ee3`, and first of all the typechecks. In `--agent`, look at `lockLetsGo` and `checksOver`: they are new and have never been compiled. `scripts/build-bindings.sh`
 needs macOS as well: here the Kotlin bindings were only made in a temporary folder and compared, by `suite.sh`'s `bindings`.
+
+---
+
+# r3, 2026-12-25, evening: on `align-agent` `3f9efa1`
+
+`vulti-wip/align-agent-delete-r3` at `8b53620` = `3f9efa1` and one commit, `c937ee3` made again on it. **No Swift was compiled.**
+
+## Answer
+
+still running
+
+## A defect in `3f9efa1`, not from the deletion
+
+`Allowed::since` in the core finds the history as it was at the access by `replaced_at`, in whole seconds. When the last change before the access and the first after it are of one second, and the
+older entry has left the history since, it counts one too few: one more change of the agent's is allowed, and **the password the login had at the access is pushed out**.
+
+- Shown on `3f9efa1`: `agent-history-tie/failing-test.patch`, 1 failed, 73 passed. The old Kotlin and Swift remember the same second (read, not run).
+- It needs the tie and about nine changes by the user in one access, so it is hard to reach. I would call it low.
+- `anAgentPushesNoPasswordOutOfTheHistory` on the desktop makes its changes without waiting, and **fails now and then**. It did at my first run, at line 761, "so many passwords" not said; that fits the tie.
+- Not fixed here: it belongs on `align-agent`. Seconds cannot tell the two apart; the core would have to remember the password too, or refuse one change sooner.
+
+## Conflicts
+
+As for r2, the deletion won each.
+
+| Conflict | Taken | The core's version |
+|---|---|---|
+| the four `Before` files | deleted | next table |
+| `AgentRotation.swift`, `AgentAllowed`: `changed` and `replaced` came to `asked` | all gone, the kept keys are the same five | counts its own: `an_agent_changes_a_password_three_times_in_an_access`, `the_users_own_changes_do_not_help_push_one_out` |
+
+| Fix that touched the old code | Core's test |
+|---|---|
+| `002cf40` an edit's new password is the user's to discard | `only_the_user_discards_what_a_page_may_have_had` |
+| `750cfd6` only a browser says what was filled | `a_report_is_of_a_fill`; the check in `BrowserBridge` stays, in both apps |
+| `71d694d` the history | `an_agent_pushes_no_password_out_of_the_history` and two more, but for the defect above |
+| `bcc570e` a fill while armed again (old Kotlin only) | the core did before; the desktop's `aFillWhileArmedAgainIsNotForgotten` |
+
+`f2cab2b` is in the app's screens and stays.
+
+**A test that merged without a conflict and would not have compiled:** `aFillWhileArmedAgainIsNotForgotten` took `ARM_MS` from the old class and waited for its method names on the stack, so against the core its page
+would never have come in between. It now comes at the core's second step, after it asked for the vault and before it answers, and must have come. It passes.
+
+`delete-check.sh`: 14 files, +42 -3,019; the rest as for r2.
+
+## Suites
+
+still running
+
+## Kotlin differential
+
+still running
+
+## For r4
+
+```
+git -C $V worktree add -b align-agent-delete-r4 $W <new align-agent tip>
+git -C $W cherry-pick 8b53620            # git rm the four Before files; in AgentAllowed keep the five stored fields only
+bash $J/delete-check.sh $V <tip> align-agent-delete-r4       # tests that name the old classes merge without a conflict: it finds them
+VULTI_CLONE=$V bash $J/delete-suites.sh OUT $W <tip> align-agent-delete-r4 SEED 1
+VULTI_CLONE=$V bash $J/delete-suites.sh OUT $W <tip> align-agent-delete-r4 SEED 2
+```
+
+The harness's `rev` in `harness-agent-tools/Cargo.toml` must be the core of the tip.
+
+## Needs a Mac
+
+The same list, on `8b53620`.
