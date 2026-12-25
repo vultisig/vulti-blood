@@ -1,0 +1,29 @@
+# tools/run.py, Linux x86-64 cloud machine, 2026-12-25: two seeds, all cases
+random_secrets: cases 20000 comparisons 75966 refused by both 2017 mismatches 0 ok
+    draw_thrown_away=6656 random_e140=2017 random_ok=17983
+public_keys: cases 40000 comparisons 40000 refused by both 4952 mismatches 0 ok
+    public_e111=4952 public_ok=35048
+public_keys_read: cases 90000 comparisons 190238 refused by both 49595 mismatches 0 ok
+    00_unchanged:ok=6000 01_any_form_byte:e121=5919 01_any_form_byte:ok=81 02_the_other_point:ok=6000 03_compact_form:ok=6000 04_a_bit_of_x:e121=2970 04_a_bit_of_x:ok=3030 05_x_near_p:e121=4520 05_x_near_p:ok=1480 06_random_x:e121=3038 06_random_x:ok=2962 07_a_coefficient_not_below_q:e111=6000 08_a_coefficient_near_q:e111=2989 08_a_coefficient_near_q:ok=3011 09_another_rho:ok=6000 10_cut:e111=5994 10_cut:ok=6 11_longer:e111=5896 11_longer:ok=104 12_random_bytes:e111=2991 12_random_bytes:e121=3009 13_both_bad:e121=6000 14_a_bit_of_the_ml_kem_key:e111=269 14_a_bit_of_the_ml_kem_key:ok=5731 different=31301 draw_thrown_away=1717 same=9104 sealed_to_it=5119
+seal_open_round_trips: cases 50000 comparisons 299259 refused by both 1692 mismatches 0 ok
+    draw_thrown_away=32604 seal_e140=1692 seal_ok=48308
+mutated_blobs: cases 104000 comparisons 104000 refused by both 95966 mismatches 0 ok
+    00_unchanged:ok=4000 01_any_version:e111=3983 01_any_version:ok=17 02_any_form_byte:e112=26 02_any_form_byte:e121=3961 02_any_form_byte:ok=13 03_ephemeral_negated:e112=4000 04_ephemeral_compact_form:e112=4000 05_a_bit_of_the_ephemeral_x:e112=1975 05_a_bit_of_the_ephemeral_x:e121=2025 06_ephemeral_x_not_below_p:e121=4000 07_another_ephemeral:e112=4000 08_a_bit_of_the_ml_kem_ciphertext:e112=4000 09_a_run_of_the_ml_kem_ciphertext:e112=3999 09_a_run_of_the_ml_kem_ciphertext:ok=1 10_another_ml_kem_ciphertext:e112=4000 11_a_bit_of_the_body:e112=3949 12_a_bit_of_the_tag:e112=4000 13_cut_anywhere:e111=3876 13_cut_anywhere:e112=124 14_cut_at_an_edge:e111=3593 14_cut_at_an_edge:e112=405 14_cut_at_an_edge:ok=2 15_longer:e112=4000 16_another_aad:e112=4000 17_another_scalar:e112=3999 17_another_scalar:ok=1 18_another_d:e112=4000 19_another_z:ok=4000 20_another_z_and_ml_kem_ciphertext:e112=4000 21_no_scalar:e111=4000 22_random_bytes:e111=3783 22_random_bytes:e112=1 22_random_bytes:e121=216 23_another_seals_body:e112=4000 24_several:e111=15 24_several:e112=3689 24_several:e121=296 25_version_and_point:e111=4051
+made_by_hand: cases 42000 comparisons 84000 refused by both 26990 mismatches 0 ok
+    0_honest:ok=6000 1_bad_ciphertext_under_its_rejection_secret:ok=6000 2_bad_ciphertext_under_the_real_secret:e112=6000 3_compact_ephemeral_bound_as_sent:e112=2990 3_compact_ephemeral_bound_as_sent:ok=3010 4_compact_ephemeral_bound_as_written_again:e112=6000 5_no_ml_kem_secret:e112=6000 6_no_ciphertext_bound:e112=6000
+TOTAL (seed 0x5653335345414c33): cases 346000 comparisons 793463 refused by both 181212 mismatches 0; tests failed 0 of 6
+fixtures: test result: ok. 3 passed; 0 failed | 
+random_secrets: cases 20000 comparisons 76000 refused by both 2000 mismatches 0 ok
+    draw_thrown_away=6862 random_e140=2000 random_ok=18000
+public_keys: cases 40000 comparisons 40000 refused by both 5009 mismatches 0 ok
+    public_e111=5009 public_ok=34991
+public_keys_read: cases 90000 comparisons 190118 refused by both 49657 mismatches 0 ok
+    00_unchanged:ok=6000 01_any_form_byte:e121=5940 01_any_form_byte:ok=60 02_the_other_point:ok=6000 03_compact_form:ok=6000 04_a_bit_of_x:e121=3012 04_a_bit_of_x:ok=2988 05_x_near_p:e121=4498 05_x_near_p:ok=1502 06_random_x:e121=3026 06_random_x:ok=2974 07_a_coefficient_not_below_q:e111=6000 08_a_coefficient_near_q:e111=2969 08_a_coefficient_near_q:ok=3031 09_another_rho:ok=6000 10_cut:e111=5996 10_cut:ok=4 11_longer:e111=5903 11_longer:ok=97 12_random_bytes:e111=3002 12_random_bytes:e121=2998 13_both_bad:e121=6000 14_a_bit_of_the_ml_kem_key:e111=313 14_a_bit_of_the_ml_kem_key:ok=5687 different=30819 draw_thrown_away=1607 same=9524 sealed_to_it=5059
+seal_open_round_trips: cases 50000 comparisons 299441 refused by both 1651 mismatches 0 ok
+    draw_thrown_away=32674 seal_e140=1651 seal_ok=48349
+mutated_blobs: cases 104000 comparisons 104000 refused by both 95971 mismatches 0 ok
+    00_unchanged:ok=4000 01_any_version:e111=3990 01_any_version:ok=10 02_any_form_byte:e112=29 02_any_form_byte:e121=3957 02_any_form_byte:ok=14 03_ephemeral_negated:e112=4000 04_ephemeral_compact_form:e112=4000 05_a_bit_of_the_ephemeral_x:e112=2002 05_a_bit_of_the_ephemeral_x:e121=1998 06_ephemeral_x_not_below_p:e121=4000 07_another_ephemeral:e112=4000 08_a_bit_of_the_ml_kem_ciphertext:e112=4000 09_a_run_of_the_ml_kem_ciphertext:e112=4000 10_another_ml_kem_ciphertext:e112=4000 11_a_bit_of_the_body:e112=3963 12_a_bit_of_the_tag:e112=4000 13_cut_anywhere:e111=3866 13_cut_anywhere:e112=134 14_cut_at_an_edge:e111=3603 14_cut_at_an_edge:e112=392 14_cut_at_an_edge:ok=5 15_longer:e112=4000 16_another_aad:e112=4000 17_another_scalar:e112=4000 18_another_d:e112=4000 19_another_z:ok=4000 20_another_z_and_ml_kem_ciphertext:e112=4000 21_no_scalar:e111=4000 22_random_bytes:e111=3768 22_random_bytes:e112=1 22_random_bytes:e121=231 23_another_seals_body:e112=4000 24_several:e111=18 24_several:e112=3638 24_several:e121=344 25_version_and_point:e111=4037
+made_by_hand: cases 42000 comparisons 84000 refused by both 27005 mismatches 0 ok
+    0_honest:ok=6000 1_bad_ciphertext_under_its_rejection_secret:ok=6000 2_bad_ciphertext_under_the_real_secret:e112=6000 3_compact_ephemeral_bound_as_sent:e112=3005 3_compact_ephemeral_bound_as_sent:ok=2995 4_compact_ephemeral_bound_as_written_again:e112=6000 5_no_ml_kem_secret:e112=6000 6_no_ciphertext_bound:e112=6000
+TOTAL (seed 0x2): cases 346000 comparisons 793559 refused by both 181293 mismatches 0; tests failed 0 of 6
+fixtures: test result: ok. 3 passed; 0 failed | 

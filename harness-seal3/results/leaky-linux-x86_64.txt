@@ -1,0 +1,101 @@
+intact: nothing (control)
+    Blood's own tests: passed=9 failed=0; runs refused: 0; places: 16
+      branch at +0x10e in seal3_seal3.draw
+      branch at +0x110 in seal3_seal3.seam.secret_of
+      branch at +0x115 in seal3_seal3.open_one
+      branch at +0x126 in std.crypto.chacha20_poly1305_open_into
+      branch at +0x160 in seal3_seal3.half
+      branch at +0x167 in seal3_seal3.shared
+      branch at +0x1a5 in seal3_seal3.cipher
+      branch at +0x1bd in seal3_seal3.shared
+      branch at +0x1bf in seal3_seal3.seal_one
+      branch at +0x1fa in seal3_seal3.mlkem.sample_ntt
+      branch at +0x1fe in seal3_seal3.open_one
+      branch at +0x212 in seal3_seal3.mlkem.sample_ntt
+      branch at +0x21b in seal3_seal3.mlkem.sample_ntt
+      branch at +0x2ee in seal3_seal3.draw
+      branch at +0x33a in seal3_seal3.seal_one
+      branch at +0x64 in seal3_seal3.seam.secret_of
+index: mul reads its table at the scalar's digit
+    Blood's own tests: passed=9 failed=0; runs refused: 0; places: 16
+      address at +0x1047 in seal3_seal3.shares.c384.times
+      address at +0x11c7 in seal3_seal3.shares.c384.times
+      address at +0x1347 in seal3_seal3.shares.c384.times
+      address at +0xbc7 in seal3_seal3.shares.c384.times
+      address at +0xd47 in seal3_seal3.shares.c384.times
+      address at +0xec7 in seal3_seal3.shares.c384.times
+      branch at +0x10e in seal3_seal3.draw
+      branch at +0x110 in seal3_seal3.seam.secret_of
+      branch at +0x115 in seal3_seal3.open_one
+      branch at +0x126 in std.crypto.chacha20_poly1305_open_into
+      branch at +0x1fa in seal3_seal3.mlkem.sample_ntt
+      branch at +0x1fe in seal3_seal3.open_one
+      branch at +0x212 in seal3_seal3.mlkem.sample_ntt
+      branch at +0x21b in seal3_seal3.mlkem.sample_ntt
+      branch at +0x2ee in seal3_seal3.draw
+      branch at +0x64 in seal3_seal3.seam.secret_of
+skip: mul leaves out the addition when the digit is zero
+    Blood's own tests: passed=9 failed=0; runs refused: 0; places: 17
+      branch at +0x10e in seal3_seal3.draw
+      branch at +0x110 in seal3_seal3.seam.secret_of
+      branch at +0x115 in seal3_seal3.open_one
+      branch at +0x126 in std.crypto.chacha20_poly1305_open_into
+      branch at +0x160 in seal3_seal3.half
+      branch at +0x167 in seal3_seal3.shared
+      branch at +0x1a5 in seal3_seal3.cipher
+      branch at +0x1bd in seal3_seal3.shared
+      branch at +0x1bf in seal3_seal3.seal_one
+      branch at +0x1fa in seal3_seal3.mlkem.sample_ntt
+      branch at +0x1fe in seal3_seal3.open_one
+      branch at +0x212 in seal3_seal3.mlkem.sample_ntt
+      branch at +0x21b in seal3_seal3.mlkem.sample_ntt
+      branch at +0x2ee in seal3_seal3.draw
+      branch at +0x33a in seal3_seal3.seal_one
+      branch at +0x64 in seal3_seal3.seam.secret_of
+      branch at +0xd54 in seal3_seal3.shares.c384.times
+kem_select: decapsulation branches on whether the ciphertext was good
+    Blood's own tests: passed=9 failed=0; runs refused: 0; places: 17
+      branch at +0x10e in seal3_seal3.draw
+      branch at +0x110 in seal3_seal3.seam.secret_of
+      branch at +0x114 in seal3_seal3.open_one
+      branch at +0x126 in std.crypto.chacha20_poly1305_open_into
+      branch at +0x160 in seal3_seal3.half
+      branch at +0x167 in seal3_seal3.shared
+      branch at +0x1a5 in seal3_seal3.cipher
+      branch at +0x1bd in seal3_seal3.shared
+      branch at +0x1bf in seal3_seal3.seal_one
+      branch at +0x1fa in seal3_seal3.mlkem.sample_ntt
+      branch at +0x1fd in seal3_seal3.open_one
+      branch at +0x212 in seal3_seal3.mlkem.sample_ntt
+      branch at +0x21b in seal3_seal3.mlkem.sample_ntt
+      branch at +0x2ee in seal3_seal3.draw
+      branch at +0x33a in seal3_seal3.seal_one
+      branch at +0x64 in seal3_seal3.seam.secret_of
+      branch at +0xc8d in seal3_seal3.open_one
+kem_compare: the comparison of the ciphertexts stops at the first difference
+    Blood's own tests: passed=9 failed=0; runs refused: 0; places: 25
+      branch at +0x10 in seal3_seal3.mlkem.differ
+      branch at +0x10e in seal3_seal3.draw
+      branch at +0x110 in seal3_seal3.seam.secret_of
+      branch at +0x115 in seal3_seal3.open_one
+      branch at +0x126 in std.crypto.chacha20_poly1305_open_into
+      branch at +0x160 in seal3_seal3.half
+      branch at +0x167 in seal3_seal3.shared
+      branch at +0x1a5 in seal3_seal3.cipher
+      branch at +0x1b in seal3_seal3.mlkem.differ
+      branch at +0x1bd in seal3_seal3.shared
+      branch at +0x1bf in seal3_seal3.seal_one
+      branch at +0x1fa in seal3_seal3.mlkem.sample_ntt
+      branch at +0x1fe in seal3_seal3.open_one
+      branch at +0x212 in seal3_seal3.mlkem.sample_ntt
+      branch at +0x21b in seal3_seal3.mlkem.sample_ntt
+      branch at +0x26 in seal3_seal3.mlkem.differ
+      branch at +0x2ee in seal3_seal3.draw
+      branch at +0x31 in seal3_seal3.mlkem.differ
+      branch at +0x33a in seal3_seal3.seal_one
+      branch at +0x3c in seal3_seal3.mlkem.differ
+      branch at +0x47 in seal3_seal3.mlkem.differ
+      branch at +0x52 in seal3_seal3.mlkem.differ
+      branch at +0x5d in seal3_seal3.mlkem.differ
+      branch at +0x64 in seal3_seal3.seam.secret_of
+      branch at +0x76 in seal3_seal3.mlkem.differ
