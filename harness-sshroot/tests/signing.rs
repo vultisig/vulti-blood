@@ -224,6 +224,9 @@ fn spoil(rng: &mut Rng, s: &mut Scene, kind: u64, root: &Root) {
         4..=7 if !s.commitments.is_empty() => {
             let at = which(rng, s.commitments.len());
             let mut c = s.commitments[at].1.clone();
+            if kind == 5 || kind == 6 {
+                c.resize(64, 0); // an earlier spoil may have cut it
+            }
             match kind {
                 4 => flip(rng, &mut c),
                 5 => {
