@@ -1,0 +1,610 @@
+// EXPERIMENT, not shipped (reports/crypto/emergency.md).
+//
+// vulti-core's emergency.rs: emergency keys for recovery. A QR text holds a
+// share of the vault's threshold key x (P-384), of the Shamir key k (P-256)
+// and of the signing root (Ed25519), sealed under a passphrase:
+//
+//   "VULTIK1:" and upper-case hex of
+//   version (1) | log2 iterations (1) | salt (16) | nonce (12) |
+//   ChaCha20-Poly1305 of the body | tag (16)
+//
+// The body is the epoch (4, big-endian), x (48), k (32) and the root (32,
+// zeros for none). Version 6, a one-device vault's code, has the picture
+// key's sealed share after it. Versions 3 and 4 are 5 and 6 without the root:
+// read, never written. The hidden picture key seals a body under 16 bytes
+// that a picture carries.
+//
+// Everything of the module is here but its calls into picture.rs, which are
+// blood/picture_key's and blood/picture_gallery's: `HiddenKey::find` and
+// `hide`, `gallery_picture`, `gallery_style`, `GALLERY`. A `HiddenKey` is made
+// of what `find` gives by `HiddenKey.from_bytes`.
+//
+// Shares and the key-share type are the copies of blood/shares.
+//
+// Constant time: passphrases, keys, bodies and shares go only through the
+// ciphers, the hashes and the scalar arithmetic. What leaves of them is where
+// Rust branches too: the passphrase's length and white space, whether a text
+// opens, whether a scalar is in range, whether there is a share of the root,
+// and whether a share's point is one the device knows.
+namespace emergency
+
+@derive(Copy, Eq, Show) pub enum Error {
+    /// device id must be non-zero and unique
+    BadDeviceId,
+    /// the passphrase is too short
+    BadPassphrase,
+    /// sealed data is malformed
+    Malformed,
+    /// decryption failed
+    Decrypt,
+    /// a key of another epoch or another vault
+    EpochMismatch,
+    /// two keys that are no pair
+    NotAPair,
+    /// keys of another vault
+    OtherVault,
+    /// invalid curve point
+    BadPoint,
+    /// Not Rust's: the source of random bytes failed. (Rust's panics.)
+    NoRandom,
+}
+
+/// The x-coordinate of the emergency share.
+pub const EMERGENCY_ID: u8 = 4
+/// The x-coordinate of a one-device vault's second key.
+pub const SPARE_ID: u8 = 5
+/// Every id an emergency key can have.
+pub const KEY_IDS: [u8; 2] = [4, 5]
+/// The members of a one-device vault: the device and its code and key.
+pub const ONE_DEVICE_MEMBERS: [u8; 3] = [1, 4, 5]
+/// The members of a three-device export: the devices and the emergency key.
+pub const EXPORT_MEMBERS: [u8; 4] = [1, 2, 3, 4]
+
+/// Whether `id` is an emergency key's.
+pub fn is_key_id(id: u8) -> bool { id == EMERGENCY_ID || id == SPARE_ID }
+
+/// The members an export deals to: the devices taking part and the
+/// emergency key, ascending, each once.
+pub fn export_members(participants: [u8]) -> Vec<u8> {
+    let has: [bool; 256] = [false; 256]
+    for d in participants { has[d.to_u64()] = true }
+    has[EMERGENCY_ID.to_u64()] = true
+    let out: Vec<u8> = []
+    for i in 0u64..256 { if has[i] { out.push(i.to_u8()) } }
+    out
+}
+
+/// The shortest passphrase accepted, in characters after trimming.
+pub const MIN_PASSPHRASE: u64 = 8
+
+const PREFIX: str = "VULTIK1:"
+const LOG2_ITERATIONS: u8 = 20
+const AAD: str = "vulti/emergency/v1"
+const SALT: u64 = 16
+const NONCE: u64 = 12
+const TAG: u64 = 16
+/// An emergency key.
+const VERSION: u8 = 5
+/// A one-device vault's code: the body, then share 5 sealed.
+const VERSION_WITH_SPARE: u8 = 6
+/// Versions 3 and 4: the body without a share of the signing root.
+const OLD_VERSION: u8 = 3
+const OLD_VERSION_WITH_SPARE: u8 = 4
+/// The epoch (4), the shares of x (48), of k (32) and of the root (32).
+const BODY: u64 = 116
+const OLD_BODY: u64 = 84
+const HEAD: u64 = 2 + SALT + NONCE
+const LEN: u64 = HEAD + BODY + TAG
+const OLD_LEN: u64 = HEAD + OLD_BODY + TAG
+
+/// HKDF info and the start of the AEAD's associated data of a share sealed
+/// under a hidden picture key.
+const SEALED_LABEL: str = "vulti/emergency/key/v2"
+/// The sealed body's format: 4 is a body, 3 one without a root.
+const SEALED_FORMAT: u8 = 4
+const OLD_SEALED_FORMAT: u8 = 3
+/// format (1) | nonce (12) | ciphertext | tag (16)
+pub const SEALED_LEN: u64 = 1 + NONCE + BODY + TAG
+const OLD_SEALED_LEN: u64 = 1 + NONCE + OLD_BODY + TAG
+/// The hidden key's bytes (picture::hidden::KEY).
+pub const HIDDEN_KEY: u64 = 16
+
+// ------------------------------------------------------------- the passphrase
+
+/// `char::is_whitespace`: Unicode's White_Space.
+pub fn is_white_space(c: u32) -> bool {
+    (c >= 0x09 && c <= 0x0D) || c == 0x20 || c == 0x85 || c == 0xA0 || c == 0x1680 || (c >= 0x2000 && c <= 0x200A)
+        || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000
+}
+
+/// `str::trim`.
+pub fn trim(s: str) -> view str {
+    let from: u64 = 0
+    while from < s.len() {
+        let d = std.text.decode_char(s, from)
+        if !is_white_space(d.c) { break }
+        from = from + d.len
+    }
+    let to = s.len()
+    while to > from {
+        let at = s.floor_char_boundary(to - 1)
+        if !is_white_space(std.text.decode_char(s, at).c) { break }
+        to = at
+    }
+    s[from..to]
+}
+
+/// Whether a trimmed passphrase is long enough: its characters are the bytes
+/// that do not go on with one.
+fn long_enough(p: [u8]) -> bool {
+    let n: u64 = 0
+    for b in p { n = n + if b & 0xC0 == 0x80 { 0 } else { 1 } }
+    n >= MIN_PASSPHRASE
+}
+
+/// seal3.rs's `off_the_stack`: 96 KiB of the stack below the caller.
+@inline(never)
+fn overwrite() {
+    let below: [u8; 98304] = [0; 98304]
+    std.mem.volatile_zero(mut below)
+}
+
+/// PBKDF2-HMAC-SHA256 with 2^`log2_iterations` rounds and one block out, into
+/// `key`, which the caller wipes. Then the stack it ran on is overwritten, as
+/// Rust does: the inner and outer states give the key for any salt.
+pub fn stretch(passphrase: [u8], salt: [u8], log2_iterations: u8, mut key: [u8; 32]) requires log2_iterations <= 24 {
+    pbkdf2(passphrase, salt, 1u32 << log2_iterations.to_u32(), mut key)
+    overwrite()
+}
+
+@inline(never)
+fn pbkdf2(passphrase: [u8], salt: [u8], iterations: u32, mut key: [u8; 32]) {
+    // It fails only for a count of 0 and for a length past its limit.
+    try { std.crypto.pbkdf2_hmac_sha256_into(passphrase, salt, iterations, mut key)? } catch { _ => {} }
+}
+
+// ------------------------------------------------------------------- the text
+
+/// AAD and the first two bytes of the header.
+fn text_aad(version: u8, log2: u8) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(AAD.len() + 2)
+    out.push_str(AAD)
+    out.push_byte(version)
+    out.push_byte(log2)
+    out
+}
+
+fn random_bytes(mut out: [u8]) needs { emergency.shares.Vc } fails { Error } {
+    try { emergency.shares.fill_bytes(mut out)? } catch { _ => { fail .NoRandom } }
+}
+
+/// The QR text of a body and, for a one-device code, a sealed share after it.
+/// Random bytes drawn: the salt, then the nonce, and none when the passphrase
+/// is too short.
+fn seal_body(version: u8, plain: [u8; 116], spare: [u8], passphrase: str) -> str needs { emergency.shares.Vc } fails { Error } {
+    let pass: [u8] = trim(passphrase)
+    if !long_enough(pass) { fail .BadPassphrase }
+    let n = BODY + spare.len()
+    let out = std.Vec.zeroed_u8(HEAD + n + TAG)
+    out[0] = version
+    out[1] = LOG2_ITERATIONS
+    let salt: [u8; 16] = [0; 16]
+    let nonce: [u8; 12] = [0; 12]
+    random_bytes(mut salt)?
+    random_bytes(mut nonce)?
+    let _ = std.slice.copy_bytes(mut out[2..18], salt)
+    let _ = std.slice.copy_bytes(mut out[18..30], nonce)
+    let body = std.Vec.zeroed_u8(n)
+    defer std.Vec.zeroize(mut body)
+    let _ = std.slice.copy_bytes(mut body[0..BODY], plain)
+    let _ = std.slice.copy_bytes(mut body[BODY..n], spare)
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    stretch(pass, salt, LOG2_ITERATIONS, mut key)
+    let aad = text_aad(version, LOG2_ITERATIONS)
+    try { std.crypto.chacha20_poly1305_seal_into(key, nonce, aad.view_of(), body, mut out[HEAD..HEAD + n + TAG])? } catch {
+        _ => { fail .Malformed },
+    }
+    let text = std.text.with_capacity(PREFIX.len() + 2 * out.len() + 1)
+    text.push(PREFIX)
+    for b in out {
+        text.push_byte(capital(b >> 4))
+        text.push_byte(capital(b & 15))
+    }
+    text
+}
+
+fn capital(n: u8) -> u8 { if n < 10 { '0' + n } else { 'A' + n - 10 } }
+
+/// The epoch and the scalars of a share, into `body`, which the caller wipes.
+fn body_of(share: emergency.shares.s384.KeyShare, mut body: [u8; 116]) fails { Error } {
+    let .Some(k) = share.pq_scalar() else { fail .Malformed }
+    defer k.wipe()
+    std.bytes.store_u32_be_slice(mut body, 0, share.public.epoch)
+    let x = share.secret_scalar()
+    defer x.wipe()
+    x.to_bytes(mut body[4..52])
+    k.to_bytes(mut body[52..84])
+    if share.has_root() {
+        let s = share.root_scalar()
+        defer s.wipe()
+        s.to_bytes(mut body[84..116])
+    }
+}
+
+/// The epoch and random scalars, valid as a real key's are.
+fn decoy_body(epoch: u32, mut body: [u8; 116]) needs { emergency.shares.Vc } fails { Error } {
+    std.bytes.store_u32_be_slice(mut body, 0, epoch)
+    try {
+        let x = emergency.shares.c384.random_scalar()?
+        x.to_bytes(mut body[4..52])
+        x.wipe()
+        let k = emergency.shares.c256.random_scalar()?
+        k.to_bytes(mut body[52..84])
+        k.wipe()
+        let s = emergency.shares.ced.random_scalar()?
+        s.to_bytes(mut body[84..116])
+        s.wipe()
+    } catch { _ => { fail .NoRandom } }
+}
+
+/// The QR text for `share`, which must be an emergency share (id 4 or 5).
+pub fn seal_emergency_key(share: emergency.shares.s384.KeyShare, passphrase: str) -> str needs { emergency.shares.Vc } fails { Error } {
+    if !is_key_id(share.id) { fail .BadDeviceId }
+    let body: [u8; 116] = [0; 116]
+    defer std.mem.volatile_zero(mut body)
+    body_of(share, mut body)?
+    let none: [u8; 0] = []
+    seal_body(VERSION, body, none, passphrase)?
+}
+
+/// What the decoy vault shows for an export: the same text, of the same
+/// length and under the same passphrase, holding a share of nothing. (Its
+/// scalars are drawn before the passphrase is looked at.)
+pub fn decoy_emergency_key(epoch: u32, passphrase: str) -> str needs { emergency.shares.Vc } fails { Error } {
+    let body: [u8; 116] = [0; 116]
+    defer std.mem.volatile_zero(mut body)
+    decoy_body(epoch, mut body)?
+    let none: [u8; 0] = []
+    seal_body(VERSION, body, none, passphrase)?
+}
+
+/// The code of a one-device vault: share 4 and, beside it, share 5 sealed
+/// under the picture's key (`spare`, from `HiddenKey.seal`).
+pub fn seal_emergency_code(share: emergency.shares.s384.KeyShare, spare: [u8], passphrase: str) -> str needs { emergency.shares.Vc } fails { Error } {
+    if share.id != EMERGENCY_ID || spare.len() != SEALED_LEN || spare[0] != SEALED_FORMAT { fail .BadDeviceId }
+    let body: [u8; 116] = [0; 116]
+    defer std.mem.volatile_zero(mut body)
+    body_of(share, mut body)?
+    seal_body(VERSION_WITH_SPARE, body, spare, passphrase)?
+}
+
+/// `decoy_emergency_key` for a one-device vault.
+pub fn decoy_emergency_code(epoch: u32, passphrase: str) -> str needs { emergency.shares.Vc } fails { Error } {
+    let body: [u8; 116] = [0; 116]
+    defer std.mem.volatile_zero(mut body)
+    decoy_body(epoch, mut body)?
+    let spare = decoy_sealed()?
+    seal_body(VERSION_WITH_SPARE, body, spare, passphrase)?
+}
+
+/// Whether scanned text is an emergency key (says nothing about whether it
+/// opens anything).
+pub fn is_emergency_key(text: str) -> bool { parse(text).is_some() }
+
+fn parse(text: str) -> Option<Vec<u8>> {
+    let t: [u8] = trim(text)
+    let p: [u8] = PREFIX
+    if t.len() < p.len() || !std.bytes.eq(t[0..p.len()], p) { return .None }
+    let hex = t[p.len()..t.len()]
+    if hex.len() % 2 != 0 { return .None }
+    let n = hex.len() / 2
+    if n < 2 { return .None }
+    let out: Vec<u8> = Vec.with_capacity(n)
+    for i in 0..n {
+        let hi = std.enc.hex_nibble(hex[2 * i])?
+        let lo = std.enc.hex_nibble(hex[2 * i + 1])?
+        out.push((hi << 4) | lo)
+    }
+    let v = out[0]
+    let size = if v == VERSION {
+        LEN
+    } else if v == VERSION_WITH_SPARE {
+        LEN + SEALED_LEN
+    } else if v == OLD_VERSION {
+        OLD_LEN
+    } else if v == OLD_VERSION_WITH_SPARE {
+        OLD_LEN + OLD_SEALED_LEN
+    } else {
+        0
+    }
+    if n != size || out[1] < 10 || out[1] > 24 { return .None }
+    .Some(out)
+}
+
+// ------------------------------------------------------------- an opened key
+
+/// An emergency key opened: the epoch and scalars of a share, not yet tied to
+/// a vault. Linear: `release` wipes it.
+pub linear struct OpenedKey {
+    epoch: u32,
+    priv x: emergency.shares.p384.Scalar,
+    priv k: emergency.shares.p256.Scalar,
+    /// Its share of the signing root, if `has_root`.
+    priv has_root: bool,
+    priv root: emergency.shares.ced.Scalar,
+    /// From a one-device vault's code: share 5, sealed under the picture's key.
+    spare: Option<Vec<u8>>,
+}
+
+pub fn OpenedKey.release(move o: OpenedKey) {
+    o.x.wipe()
+    o.k.wipe()
+    o.root.wipe()
+    let OpenedKey { epoch: _, x: _, k: _, has_root: _, root: _, spare: _ } = move o
+}
+
+/// Decrypt the QR text. `Malformed` for text that is not an emergency key,
+/// `Decrypt` for a wrong passphrase (a short one is only wrong).
+pub fn open_emergency_key(text: str, passphrase: str) -> OpenedKey fails { Error } {
+    let .Some(bytes) = parse(text) else { fail .Malformed }
+    let b = bytes.view_of()
+    let nonce: [u8; 12] = [0; 12]
+    let _ = std.slice.copy_bytes(mut nonce, b[18..30])
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    stretch(trim(passphrase), b[2..18], b[1], mut key)
+    let aad = text_aad(b[0], b[1])
+    let n = b.len() - HEAD - TAG
+    let body = std.Vec.zeroed_u8(n)
+    defer std.Vec.zeroize(mut body)
+    try { std.crypto.chacha20_poly1305_open_into(key, nonce, aad.view_of(), b[HEAD..b.len()], mut body)? } catch {
+        _ => { fail .Decrypt },
+    }
+    let len = if b[0] == VERSION || b[0] == VERSION_WITH_SPARE { BODY } else { OLD_BODY }
+    let spare: Option<Vec<u8>> = if n > len { .Some(body.view_of()[len..n].to_vec()) } else { .None }
+    opened_of(body.view_of()[0..len], move spare)?
+}
+
+/// A body: the epoch and the shares; or an older one, without the root's.
+fn opened_of(body: [u8], move spare: Option<Vec<u8>>) -> OpenedKey fails { Error } {
+    if body.len() != BODY && body.len() != OLD_BODY { fail .Malformed }
+    let any: u8 = 0
+    for b in body[OLD_BODY..body.len()] { any = any | b }
+    let has_root = any != 0
+    let root = emergency.shares.ced.Scalar.zero()
+    defer root.wipe()
+    let x = emergency.shares.p384.Scalar.zero()
+    defer x.wipe()
+    let k = emergency.shares.p256.Scalar.zero()
+    defer k.wipe()
+    try {
+        if has_root { root = emergency.shares.ced.scalar(body[84..116])? }
+        x = emergency.shares.c384.scalar(body[4..52])?
+        k = emergency.shares.c256.scalar(body[52..84])?
+    } catch { _ => { fail .Malformed } }
+    OpenedKey { epoch: std.bytes.load_u32_be(body, 0), x, k, has_root, root, spare: move spare }
+}
+
+/// The emergency share of the vault that `own` (a device's share) belongs to.
+/// `EpochMismatch` when the key was replaced or belongs to another vault: its
+/// epoch must be the device's and its public point must be the device's
+/// verification share for a key id, which gives the key its id. Its share of
+/// the signing root is checked the same way when both have one.
+pub fn OpenedKey.share_for(o: OpenedKey, own: emergency.shares.s384.KeyShare) -> emergency.shares.s384.KeyShare fails { Error } {
+    if o.epoch != own.public.epoch { fail .EpochMismatch }
+    let point = emergency.shares.c384.times(emergency.shares.c384.generator(), o.x)
+    let id: u8 = 0
+    for i in KEY_IDS {
+        if own.public.verification_shares.get(i) is .Some(v) && emergency.shares.c384.same(emergency.shares.c384.point(v), point) {
+            id = i
+            break
+        }
+    }
+    if id == 0 { fail .EpochMismatch }
+    let sign: Option<emergency.shares.sed.KeyShare> = .None
+    if o.has_root && own.has_root() {
+        let public = own.root_public()
+        let at = emergency.shares.ced.times(emergency.shares.ced.generator(), o.root)
+        let matches = match public.verification_shares.get(id) {
+            .Some(v) => emergency.shares.ced.same(emergency.shares.ced.point(v), at),
+            .None => false,
+        }
+        if !matches {
+            drop_root(move sign)
+            fail .EpochMismatch
+        }
+        drop_root(move sign)
+        return emergency.shares.s384.KeyShare.of_parts(
+            id, o.x, own.public, o.k, .Some(emergency.shares.sed.KeyShare.of_root(id, o.root, move public)),
+        )
+    }
+    emergency.shares.s384.KeyShare.of_parts(id, o.x, own.public, o.k, move sign)
+}
+
+fn drop_root(move s: Option<emergency.shares.sed.KeyShare>) {
+    match move s {
+        .Some(k) => (move k).release(),
+        .None => {},
+    }
+}
+
+/// What a restore gives: shares 4 and 5.
+pub linear struct Pair { four: emergency.shares.s384.KeyShare, five: emergency.shares.s384.KeyShare }
+
+pub fn Pair.release(move p: Pair) {
+    let Pair { four, five } = move p
+    four.release()
+    five.release()
+}
+
+/// Restore on a new device: the two keys of a one-device vault become its
+/// shares 4 and 5. They carry no id: of the two orders the one whose Lagrange
+/// combination of the keys' points is `group_public` is right; the device's
+/// verification share (1) is interpolated the same way. Two keys of different
+/// epochs: `NotAPair`; no order matches: `OtherVault`. The shares of k are not
+/// checked, and there is no share of the signing root.
+pub fn restore_pair(a: OpenedKey, b: OpenedKey, group_public: emergency.shares.c384.Public) -> Pair fails { Error } {
+    if a.epoch != b.epoch { fail .NotAPair }
+    let pa = emergency.shares.c384.times(emergency.shares.c384.generator(), a.x)
+    let pb = emergency.shares.c384.times(emergency.shares.c384.generator(), b.x)
+    for turn in 0..2 {
+        let (ia, ib) = if turn == 0 { (EMERGENCY_ID, SPARE_ID) } else { (SPARE_ID, EMERGENCY_ID) }
+        if !emergency.shares.c384.same(joined(pa, pb, 0, ia, ib), emergency.shares.c384.point(group_public)) { continue }
+        let shown = emergency.shares.s384.Points.new()
+        try {
+            shown.insert(1, emergency.shares.c384.public(joined(pa, pb, 1, ia, ib))?)
+            shown.insert(ia, emergency.shares.c384.public(pa)?)
+            shown.insert(ib, emergency.shares.c384.public(pb)?)
+        } catch { _ => { fail .BadPoint } }
+        let public = emergency.shares.s384.PublicShares {
+            epoch: a.epoch, threshold: 2, group_public, verification_shares: move shown,
+            cosigners: emergency.shares.s384.Points.new(),
+        }
+        let ka = emergency.shares.s384.KeyShare.of_parts(ia, a.x, public, a.k, .None)
+        let kb = emergency.shares.s384.KeyShare.of_parts(ib, b.x, public, b.k, .None)
+        return if ia == EMERGENCY_ID { Pair { four: move ka, five: move kb } } else { Pair { four: move kb, five: move ka } }
+    }
+    fail .OtherVault
+}
+
+/// The point at `x` of the line through `pa` at `ia` and `pb` at `ib`.
+fn joined(pa: emergency.shares.p384.Point, pb: emergency.shares.p384.Point, x: u64, ia: u8, ib: u8) -> emergency.shares.p384.Point {
+    emergency.shares.c384.add(
+        emergency.shares.c384.times(pa, lagrange_at(x, ia, ib)), emergency.shares.c384.times(pb, lagrange_at(x, ib, ia)),
+    )
+}
+
+/// The Lagrange coefficient at `x` of the share with id `i`, over `i` and
+/// `j`: (x - j) / (i - j). The ids are two different ones, always.
+fn lagrange_at(x: u64, i: u8, j: u8) -> emergency.shares.p384.Scalar {
+    let at = emergency.shares.p384.Scalar.from_u64(x)
+    let i = emergency.shares.p384.Scalar.from_u64(i.to_u64())
+    let j = emergency.shares.p384.Scalar.from_u64(j.to_u64())
+    at.sub(j).mul(i.sub(j).invert())
+}
+
+// --------------------------------------------------------- the hidden picture
+
+/// The emergency key as a hidden picture: 128 random bits. It holds no share:
+/// it opens a share sealed under it that the devices keep with their own, or
+/// that a one-device vault's code carries. Linear: `release` wipes it.
+pub linear struct HiddenKey { priv k: [u8; 16] }
+
+pub fn HiddenKey.release(move h: HiddenKey) {
+    std.mem.volatile_zero(mut h.k)
+    let HiddenKey { k: _ } = move h
+}
+
+/// A new key.
+pub fn HiddenKey.random() -> HiddenKey needs { emergency.shares.Vc } fails { Error } {
+    let k: [u8; 16] = [0; 16]
+    defer std.mem.volatile_zero(mut k)
+    random_bytes(mut k)?
+    HiddenKey { k }
+}
+
+/// In constant time.
+pub fn HiddenKey.same(a: HiddenKey, b: HiddenKey) -> bool { std.crypto.ct_eq_fixed(a.k, b.k) }
+
+/// The key as bytes, for the caller to wipe. Secret.
+pub fn HiddenKey.to_bytes(h: HiddenKey, mut out: [u8; 16]) { let _ = std.slice.copy_bytes(mut out, h.k) }
+
+/// The key from its bytes, or none if they are not one.
+pub fn HiddenKey.from_bytes(b: [u8]) -> Option<HiddenKey> {
+    if b.len() != HIDDEN_KEY { return .None }
+    let k: [u8; 16] = [0; 16]
+    let _ = std.slice.copy_bytes(mut k, b)
+    let h = HiddenKey { k }
+    std.mem.volatile_zero(mut k)
+    .Some(move h)
+}
+
+/// The AEAD's key, for the caller to wipe.
+fn HiddenKey.aead(h: HiddenKey, mut key: [u8; 32]) {
+    let none: [u8; 0] = []
+    let prk: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut prk)
+    std.crypto.hkdf_sha256_extract_into(none, h.k, mut prk)
+    // 32 bytes is a length it gives.
+    try { std.crypto.hkdf_sha256_expand_into(prk, SEALED_LABEL, mut key)? } catch { _ => {} }
+}
+
+fn sealed_aad(id: u8, format: u8) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(SEALED_LABEL.len() + 2)
+    out.push_str(SEALED_LABEL)
+    out.push_byte(id)
+    out.push_byte(format)
+    out
+}
+
+/// `share` (id 4 or 5) sealed under this key.
+pub fn HiddenKey.seal(h: HiddenKey, share: emergency.shares.s384.KeyShare) -> Vec<u8> needs { emergency.shares.Vc } fails { Error } {
+    if !is_key_id(share.id) { fail .BadDeviceId }
+    let body: [u8; 116] = [0; 116]
+    defer std.mem.volatile_zero(mut body)
+    body_of(share, mut body)?
+    let nonce: [u8; 12] = [0; 12]
+    random_bytes(mut nonce)?
+    let out = std.Vec.zeroed_u8(SEALED_LEN)
+    out[0] = SEALED_FORMAT
+    let _ = std.slice.copy_bytes(mut out[1..13], nonce)
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    h.aead(mut key)
+    let aad = sealed_aad(share.id, SEALED_FORMAT)
+    try { std.crypto.chacha20_poly1305_seal_into(key, nonce, aad.view_of(), body, mut out[13..SEALED_LEN])? } catch {
+        _ => { fail .Malformed },
+    }
+    out
+}
+
+/// What the decoy vault sends and keeps where a real vault's export has a
+/// sealed share: random bytes of the same length and format.
+pub fn decoy_sealed() -> Vec<u8> needs { emergency.shares.Vc } fails { Error } {
+    let out = std.Vec.zeroed_u8(SEALED_LEN)
+    random_bytes(mut out)?
+    out[0] = SEALED_FORMAT
+    out
+}
+
+/// The share sealed in `sealed`. `Decrypt` when this is not its key.
+pub fn HiddenKey.open(h: HiddenKey, sealed: [u8]) -> OpenedKey fails { Error } {
+    let now = sealed.len() == SEALED_LEN && sealed[0] == SEALED_FORMAT
+    let old = sealed.len() == OLD_SEALED_LEN && sealed[0] == OLD_SEALED_FORMAT
+    if !now && !old { fail .Malformed }
+    let nonce: [u8; 12] = [0; 12]
+    let _ = std.slice.copy_bytes(mut nonce, sealed[1..13])
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    h.aead(mut key)
+    let body = std.Vec.zeroed_u8(sealed.len() - 13 - TAG)
+    defer std.Vec.zeroize(mut body)
+    for id in KEY_IDS {
+        let aad = sealed_aad(id, sealed[0])
+        let ok = try {
+            std.crypto.chacha20_poly1305_open_into(key, nonce, aad.view_of(), sealed[13..sealed.len()], mut body)?
+            true
+        } catch { _ => false }
+        if ok { return opened_of(body.view_of(), .None)? }
+    }
+    fail .Decrypt
+}
+
+/// The emergency share of the vault `own` belongs to: the share `own` keeps
+/// sealed under this key, checked as `OpenedKey.share_for` checks.
+/// `EpochMismatch` when `own` keeps none or this key does not open it.
+pub fn HiddenKey.share_for(h: HiddenKey, own: emergency.shares.s384.KeyShare) -> emergency.shares.s384.KeyShare fails { Error } {
+    let .Some(sealed) = own.sealed_key else { fail .EpochMismatch }
+    let o = try { h.open(sealed)? } catch { _ => { fail .EpochMismatch } }
+    defer (move o).release()
+    o.share_for(own)?
+}
+
+/// The other key of a one-device vault's code: share 5, which the code keeps
+/// sealed under this key. `NotAPair` when the code carries none or this key
+/// does not open it.
+pub fn HiddenKey.spare_from(h: HiddenKey, code: OpenedKey) -> OpenedKey fails { Error } {
+    let .Some(sealed) = code.spare else { fail .NotAPair }
+    try { h.open(sealed)? } catch { _ => { fail .NotAPair } }
+}

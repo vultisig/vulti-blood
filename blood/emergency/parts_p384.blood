@@ -1,0 +1,28 @@
+// EXPERIMENT, not shipped (reports/crypto/emergency.md).
+//
+// In Rust emergency.rs makes a `KeyShare` out of its parts and reads its
+// crate-private fields. Here those are private to the namespace of the copied
+// sharing port, which is not edited: so this file adds to that namespace.
+namespace emergency.shares.s384
+
+/// `KeyShare { id, secret, public, sealed_key: None, pq, sign }`. The scalars
+/// stay the caller's to wipe.
+pub fn KeyShare.of_parts(
+    id: u8, secret: emergency.shares.p384.Scalar, public: PublicShares, pq: emergency.shares.p256.Scalar,
+    move sign: Option<emergency.shares.sed.KeyShare>,
+) -> KeyShare {
+    let k = KeyShare {
+        id, secret, public: public.clone(), sealed_key: .None, has_pq: true, pq,
+        sign: Vec.new_linear<emergency.shares.sed.KeyShare>(),
+    }
+    (move k).with_sign(move sign)
+}
+
+/// Whether it has a share of the signing root.
+pub fn KeyShare.has_root(k: KeyShare) -> bool { k.sign.len() != 0 }
+
+/// The public part of its share of the signing root.
+pub fn KeyShare.root_public(k: KeyShare) -> emergency.shares.sed.PublicShares requires k.has_root() { k.sign[0].public.clone() }
+
+/// The share of the signing root itself; the caller wipes it.
+pub fn KeyShare.root_scalar(k: KeyShare) -> emergency.shares.ced.Scalar requires k.has_root() { k.sign[0].secret_scalar() }

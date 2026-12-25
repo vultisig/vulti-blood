@@ -1,0 +1,38 @@
+# EXPERIMENT (reports/crypto/emergency.md): blood/emergency against
+# vulti-core's emergency.rs itself. A crate of its own, outside the repo's
+# workspace.
+[package]
+name = "vem-emergency"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+# The real module. Cargo.lock began as a copy of harness-actlog's: no crate
+# the locks of this repo do not already have.
+vulti-core = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
+serde_json = "=1.0.157"
+rand_core = "=0.10.1"
+hex = "=0.4.3"
+# To make shares (through their serde forms) and texts and sealed shares no
+# honest device writes (lib.rs, `craft`).
+p256 = { version = "=0.14.0", features = ["arithmetic", "serde"] }
+p384 = { version = "=0.14.0", features = ["arithmetic", "serde"] }
+curve25519-dalek = { version = "=5.1.0", default-features = false, features = ["alloc", "zeroize", "group", "serde", "precomputed-tables"] }
+chacha20poly1305 = "=0.10.1"
+hkdf = "=0.13.0"
+hmac = "0.13"
+sha2 = "=0.11.3"
+
+[profile.release]
+opt-level = 3
+debug = false
+lto = true          # as Vulti's release profile
+
+# For the tests: the same code without the slow link.
+[profile.diff]
+inherits = "release"
+lto = false
+incremental = true    # broken.py builds it once per broken copy

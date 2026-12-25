@@ -1,0 +1,185 @@
+// EXPERIMENT, not shipped (reports/crypto/emergency.md). The package's own
+// tests: the unit tests of vulti-core's emergency.rs, those of
+// tests/emergency.rs that need no vault, and the edges. The proof that it
+// does what the Rust does is ../../harness-emergency.
+namespace emergency
+
+@derive(Copy) priv struct Turn { priv at: u64 }
+
+/// A counted stream, no two draws alike: numbers for a test, nothing else.
+layer Fixed(state: std.sync.Shared<std.sync.Mutex<Turn>>): emergency.shares.Vc {
+    fn entropy(mut buf: [u8]) -> i32 {
+        let n = std.sync.Shared.with_mutex<Turn, u64>(state, |mut st: Turn| -> u64 {
+            st.at = st.at + 1
+            st.at
+        })
+        for q in 0..(buf.len() + 63) / 64 {
+            let from = q * 64
+            let block: [u8; 16] = [7; 16]
+            std.bytes.store_u64_le_slice(mut block, 0, n)
+            std.bytes.store_u64_le_slice(mut block, 8, from)
+            let h = std.crypto.sha512(block)
+            for i in from..std.num.min(buf.len(), from + 64) { buf[i] = h[i - from] }
+        }
+        0
+    }
+}
+
+fn hex(b: [u8]) -> str {
+    let out = std.text.with_capacity(b.len() * 2 + 1)
+    for x in b {
+        out.push_byte(std.enc.hex_digit_lower((x >> 4).to_u64()))
+        out.push_byte(std.enc.hex_digit_lower((x & 15).to_u64()))
+    }
+    out
+}
+
+fn stretched(passphrase: [u8], log2: u8) -> str {
+    let key: [u8; 32] = [0; 32]
+    stretch(passphrase, "salt", log2, mut key)
+    hex(key)
+}
+
+test "stretch is PBKDF2-HMAC-SHA256: RFC 7914, and the core's pins" {
+    assert stretched("passwd", 0) == "55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc"
+    let k: [u8; 80] = ['k'; 80]
+    assert stretched(k[0..8], 10) == "e4335f9b37ae31fd24c67e65534a65b046bede324e6e7674e2fb535e689f834c"
+    assert stretched(k[0..64], 10) == "f8bac480a300f522b46ab9599f338cc10e7b651f431b6924594c80b6ae0ff3c0"
+    assert stretched(k[0..65], 10) == "faf626595c717b67f5235c78e160ce4ea7f99e6f42259567ad23432044f0327a"
+}
+
+test "export members are the devices and the key" {
+    let three: [u8; 3] = [3, 1, 2]
+    assert export_members(three) == [1u8, 2, 3, 4]
+    let two: [u8; 4] = [4, 2, 1, 2]
+    assert export_members(two) == [1u8, 2, 4]
+    let none: [u8] = []
+    assert export_members(none) == [4u8]
+    assert is_key_id(4) && is_key_id(5) && !is_key_id(3) && !is_key_id(6)
+}
+
+test "a passphrase is trimmed as Rust trims, and counted in characters" {
+    assert trim(" \t\u{a0}\u{3000}a b\u{2028}\n") == "a b"
+    assert trim("\u{200b}a") == "\u{200b}a"
+    assert trim(" \u{85} ") == ""
+    assert !long_enough("1234567") && long_enough("12345678")
+    assert !long_enough("ééééééé") && long_enough("éééééééé")
+}
+
+fn error_of_decoy(p: str) -> Option<Error> needs { emergency.shares.Vc } {
+    try { let _ = decoy_emergency_key(1, p)?; Option.None } catch { e => Option.Some(e) }
+}
+
+fn error_of_open(text: str, p: str) -> Option<Error> {
+    try {
+        let o = open_emergency_key(text, p)?
+        (move o).release()
+        Option.None
+    } catch { e => Option.Some(e) }
+}
+
+test "the decoy key looks like a key and opens" {
+    let st = std.sync.Shared.new_mutex<Turn>(Turn { at: 0 })
+    defer std.sync.Shared.release_mutex<Turn>(move st)
+    provide { Fixed(st) } {
+        let t = decoy_emergency_key(7, "  correct horse  ")?
+        assert t.len() == 332 && t.starts_with("VULTIK1:0514")
+        assert is_emergency_key(t) && is_emergency_key(" $t\n") && !is_emergency_key(t[0..t.len() - 2])
+        let o = open_emergency_key(t, "correct horse")?
+        assert o.epoch == 7 && o.has_root && o.spare.is_none()
+        (move o).release()
+        assert error_of_open(t, "correct horsf") == .Some(Error.Decrypt)
+        assert error_of_decoy("  short  ") == .Some(Error.BadPassphrase)
+    }
+}
+
+test "texts that are none" {
+    assert !is_emergency_key("")
+    assert !is_emergency_key("VULTIK1:")
+    assert !is_emergency_key("VULTIK1:0")
+    assert !is_emergency_key("VULTIK1:0514")
+    assert error_of_open("VULTIK1:0514", "x") == .Some(Error.Malformed)
+    // Version 5 of its length; the count's logarithm at its edges.
+    let zeros = std.text.with_capacity(400)
+    for _ in 0..160 { zeros.push("00") }
+    assert is_emergency_key("VULTIK1:050A$zeros") && is_emergency_key("VULTIK1:0518$zeros")
+    assert !is_emergency_key("VULTIK1:0509$zeros") && !is_emergency_key("VULTIK1:0519$zeros")
+    assert !is_emergency_key("vultik1:050A$zeros") && !is_emergency_key("VULTIK1:020A$zeros")
+}
+
+/// Shares `id`s of a line: x and k random, the root none.
+fn line() -> (emergency.shares.p384.Scalar, emergency.shares.p384.Scalar) needs { emergency.shares.Vc } fails { emergency.shares.Error } {
+    (emergency.shares.c384.random_scalar()?, emergency.shares.c384.random_scalar()?)
+}
+
+fn on(l: (emergency.shares.p384.Scalar, emergency.shares.p384.Scalar), x: u64) -> emergency.shares.p384.Scalar {
+    let (a, b) = l
+    a.add(b.mul(emergency.shares.p384.Scalar.from_u64(x)))
+}
+
+fn at(l: (emergency.shares.p384.Scalar, emergency.shares.p384.Scalar), x: u64) -> emergency.shares.c384.Public fails { emergency.shares.Error } {
+    emergency.shares.c384.public(emergency.shares.c384.times(emergency.shares.c384.generator(), on(l, x)))?
+}
+
+fn share_of(l: (emergency.shares.p384.Scalar, emergency.shares.p384.Scalar), id: u8, epoch: u32) -> emergency.shares.s384.KeyShare
+    fails { emergency.shares.Error }
+{
+    let shown = emergency.shares.s384.Points.new()
+    for i in ONE_DEVICE_MEMBERS { shown.insert(i, at(l, i.to_u64())?) }
+    let public = emergency.shares.s384.PublicShares {
+        epoch, threshold: 2, group_public: at(l, 0)?, verification_shares: move shown,
+        cosigners: emergency.shares.s384.Points.new(),
+    }
+    emergency.shares.s384.KeyShare.of_parts(id, on(l, id.to_u64()), public, emergency.shares.p256.Scalar.from_u64(id.to_u64()), .None)
+}
+
+fn sealed(h: HiddenKey, l: (emergency.shares.p384.Scalar, emergency.shares.p384.Scalar), id: u8, epoch: u32) -> Vec<u8>
+    needs { emergency.shares.Vc } fails { emergency.shares.Error, Error }
+{
+    let k = share_of(l, id, epoch)?
+    defer (move k).release()
+    h.seal(k)?
+}
+
+fn error_of_pair(h: HiddenKey, a: [u8], b: [u8], group: emergency.shares.c384.Public) -> Option<Error> {
+    try {
+        let x = h.open(a)?
+        defer (move x).release()
+        let y = h.open(b)?
+        defer (move y).release()
+        let p = restore_pair(x, y, group)?
+        let ok = p.four.id == 4 && p.five.id == 5 && p.four.public.verification_shares.keys() == ONE_DEVICE_MEMBERS
+        (move p).release()
+        if ok { Option.None } else { Option.Some(Error.Malformed) }
+    } catch { e => Option.Some(e) }
+}
+
+test "the hidden key opens what it sealed, and two keys restore in either order" {
+    let st = std.sync.Shared.new_mutex<Turn>(Turn { at: 0 })
+    defer std.sync.Shared.release_mutex<Turn>(move st)
+    provide { Fixed(st) } {
+        let h = HiddenKey.random()?
+        defer (move h).release()
+        let other = HiddenKey.random()?
+        defer (move other).release()
+        assert h.same(h) && !h.same(other)
+        let l = line()?
+        let four = sealed(h, l, 4, 9)?
+        let five = sealed(h, l, 5, 9)?
+        assert four.len() == SEALED_LEN && four[0] == 4
+        let group = at(l, 0)?
+        assert error_of_pair(h, four, five, group).is_none()
+        assert error_of_pair(h, five, four, group).is_none()
+        assert error_of_pair(h, five, sealed(h, l, 4, 8)?, group) == .Some(Error.NotAPair)
+        assert error_of_pair(h, five, four, at(l, 2)?) == .Some(Error.OtherVault)
+        assert error_of_pair(other, five, four, group) == .Some(Error.Decrypt)
+        assert error_of_pair(h, five.view_of()[0..144], four, group) == .Some(Error.Malformed)
+        let own = share_of(l, 1, 9)?
+        defer (move own).release()
+        let o = h.open(five)?
+        defer (move o).release()
+        let mine = o.share_for(own)?
+        assert mine.id == 5
+        (move mine).release()
+    }
+}

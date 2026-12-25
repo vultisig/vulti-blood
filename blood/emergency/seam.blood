@@ -1,0 +1,240 @@
+// EXPERIMENT, not shipped: this package as one C function, for the
+// differential harness (../../harness-emergency) and nothing else.
+//
+// `vem_call` gives the count of bytes it wrote into `out`, never 0, or a code
+// below zero. A trap gives 0: the harness reads blood_last_trap_code() after
+// every call. The first byte of `out` is 1, or 0 for a `false`.
+//
+// Key shares cross as serde's JSON of sharing.rs's `KeyShare`; group keys as
+// SEC1 bytes; pieces as their length (4 bytes, big-endian) and their bytes. A
+// piece that is itself a result is its code without its sign (8 bytes, little-endian; 0 for
+// none) and what it gives.
+//
+// Random bytes are an ARGUMENT: the layer `Given` hands them out in order, as
+// Rust's generator is asked for them, and `used` (8 bytes, little-endian)
+// says how many were taken.
+namespace emergency.seam
+
+const BAD_ARG: i64 = -101
+const TOO_SMALL: i64 = -102
+
+fn code(e: emergency.Error) -> i64 {
+    match e {
+        .BadDeviceId => -111,
+        .BadPassphrase => -112,
+        .Malformed => -113,
+        .Decrypt => -114,
+        .EpochMismatch => -115,
+        .NotAPair => -116,
+        .OtherVault => -117,
+        .BadPoint => -118,
+        .NoRandom => -119,
+    }
+}
+
+@derive(Copy) priv struct At { priv at: u64 }
+
+layer Given(bytes: [u8], state: std.sync.Shared<std.sync.Mutex<At>>): emergency.shares.Vc {
+    fn entropy(mut buf: [u8]) -> i32 {
+        let n = buf.len()
+        let to = std.sync.Shared.with_mutex<At, u64>(state, |mut st: At| -> u64 {
+            st.at = st.at + n
+            st.at
+        })
+        if to > bytes.len() { return -1 }
+        let _ = std.slice.copy_bytes(mut buf, bytes[to - n..to])
+        0
+    }
+}
+
+/// An argument the seam cannot read: the harness's own mistake.
+struct BadArg {}
+
+fn text(b: [u8]) -> str fails { BadArg } {
+    let s = std.bytes.Bytes.with_capacity(b.len() + 1)
+    s.push_bytes(b)
+    try { (move s).into_str()? } catch { _ => { fail BadArg {} } }
+}
+
+fn share(json: [u8]) -> emergency.shares.s384.KeyShare fails { BadArg } {
+    try { emergency.shares.s384.KeyShare.from_json(json)? } catch { _ => { fail BadArg {} } }
+}
+
+fn hidden(b: [u8]) -> emergency.HiddenKey fails { BadArg } {
+    let .Some(h) = emergency.HiddenKey.from_bytes(b) else { fail BadArg {} }
+    move h
+}
+
+fn put_piece(mut res: std.bytes.Bytes, b: [u8]) {
+    res.push_u32_be(b.len().to_u32())
+    res.push_bytes(b)
+}
+
+fn put_share(mut res: std.bytes.Bytes, k: emergency.shares.s384.KeyShare) {
+    let j = k.to_json()
+    put_piece(mut res, j.view_of())
+    j.zeroize()
+}
+
+/// What Rust shows of an `OpenedKey`: its epoch, its spare (one byte, 1, and
+/// the bytes; or none), and the share it is for `own`.
+fn put_opened(mut res: std.bytes.Bytes, o: emergency.OpenedKey, own: [u8]) fails { BadArg } {
+    res.push_u32_be(4)
+    res.push_u32_be(o.epoch)
+    if o.spare is .Some(s) {
+        res.push_u32_be((s.len() + 1).to_u32())
+        res.push_byte(1)
+        res.push_bytes(s)
+    } else {
+        res.push_u32_be(0)
+    }
+    let mine = share(own)?
+    defer (move mine).release()
+    let c: i64 = try {
+        let k = o.share_for(mine)?
+        res.push_u32_be(8)
+        res.push_u64_le(0)
+        put_share(mut res, k)
+        (move k).release()
+        0
+    } catch { e => code(e) }
+    if c != 0 {
+        res.push_u32_be(8)
+        res.push_u64_le((0 - c).to_u64())
+    }
+}
+
+/// One call.
+///
+///  1 seal_emergency_key(a share, b passphrase)               the text
+///  2 decoy_emergency_key(n epoch, b passphrase)              the text
+///  3 seal_emergency_code(a share, c spare, b passphrase)     the text
+///  4 decoy_emergency_code(n epoch, b passphrase)             the text
+///  5 is_emergency_key(a)                                     tag
+///  6 open_emergency_key(a text, b passphrase), for own c     opened
+///  7 restore_pair of hidden(a).open(b) and hidden(a).open(c), d the group's key   two shares
+///  8 HiddenKey::random, to_bytes                             16 bytes
+///  9 hidden(a).seal(b share)                                 sealed
+/// 10 decoy_sealed                                            sealed
+/// 11 hidden(a).open(b), for own c                            opened
+/// 12 hidden(a).share_for(own b)                              a share
+/// 13 hidden(a).spare_from(open_emergency_key(b text, d passphrase)), for own c   opened
+/// 14 HiddenKey::from_bytes(a), from_bytes(b), whether they are the same   tag; BAD_ARG if one is none
+/// 15 export_members(a)                                       ids
+/// 16 is_key_id(n)                                            tag
+fn call(op: i64, n: u64, a: [u8], b: [u8], c: [u8], d: [u8], mut res: std.bytes.Bytes) -> u8
+    needs { emergency.shares.Vc } fails { BadArg, emergency.Error }
+{
+    if op == 1 {
+        let k = share(a)?
+        defer (move k).release()
+        res.push_str(emergency.seal_emergency_key(k, text(b)?)?)
+    } else if op == 2 {
+        res.push_str(emergency.decoy_emergency_key(n.to_u32(), text(b)?)?)
+    } else if op == 3 {
+        let k = share(a)?
+        defer (move k).release()
+        res.push_str(emergency.seal_emergency_code(k, c, text(b)?)?)
+    } else if op == 4 {
+        res.push_str(emergency.decoy_emergency_code(n.to_u32(), text(b)?)?)
+    } else if op == 5 {
+        if !emergency.is_emergency_key(text(a)?) { return 0 }
+    } else if op == 6 {
+        let o = emergency.open_emergency_key(text(a)?, text(b)?)?
+        defer (move o).release()
+        put_opened(mut res, o, c)?
+    } else if op == 7 {
+        let h = hidden(a)?
+        defer (move h).release()
+        let x = h.open(b)?
+        defer (move x).release()
+        let y = h.open(c)?
+        defer (move y).release()
+        let group = try { emergency.shares.c384.decode(d)? } catch { _ => { fail BadArg {} } }
+        let p = emergency.restore_pair(x, y, group)?
+        defer (move p).release()
+        put_share(mut res, p.four)
+        put_share(mut res, p.five)
+    } else if op == 8 {
+        let h = emergency.HiddenKey.random()?
+        defer (move h).release()
+        let k: [u8; 16] = [0; 16]
+        h.to_bytes(mut k)
+        res.push_bytes(k)
+        std.mem.volatile_zero(mut k)
+    } else if op == 9 {
+        let h = hidden(a)?
+        defer (move h).release()
+        let k = share(b)?
+        defer (move k).release()
+        res.push_bytes(h.seal(k)?)
+    } else if op == 10 {
+        res.push_bytes(emergency.decoy_sealed()?)
+    } else if op == 11 {
+        let h = hidden(a)?
+        defer (move h).release()
+        let o = h.open(b)?
+        defer (move o).release()
+        put_opened(mut res, o, c)?
+    } else if op == 12 {
+        let h = hidden(a)?
+        defer (move h).release()
+        let own = share(b)?
+        defer (move own).release()
+        let k = h.share_for(own)?
+        defer (move k).release()
+        put_share(mut res, k)
+    } else if op == 13 {
+        let h = hidden(a)?
+        defer (move h).release()
+        let o = emergency.open_emergency_key(text(b)?, text(d)?)?
+        defer (move o).release()
+        let s = h.spare_from(o)?
+        defer (move s).release()
+        put_opened(mut res, s, c)?
+    } else if op == 14 {
+        let x = hidden(a)?
+        defer (move x).release()
+        let y = hidden(b)?
+        defer (move y).release()
+        if !x.same(y) { return 0 }
+    } else if op == 15 {
+        res.push_bytes(emergency.export_members(a))
+    } else if op == 16 {
+        if !emergency.is_key_id(n.to_u8()) { return 0 }
+    } else {
+        fail BadArg {}
+    }
+    1
+}
+
+@export("vem_call")
+pub fn vem_call(op: i64, n: u64, a: [u8], b: [u8], c: [u8], d: [u8], random: [u8], mut used: [u8], mut out: [u8]) -> i64 {
+    if used.len() != 8 || n > 4294967295 || (op == 16 && n > 255) { return BAD_ARG }
+    let state = std.sync.Shared.new_mutex<At>(At { at: 0 })
+    let res = std.bytes.Bytes.with_capacity(16384)
+    defer res.zeroize()
+    res.push_byte(1)
+    let r: i64 = provide { Given(random, state) } {
+        try { call(op, n, a, b, c, d, mut res)?.to_i64() } catch {
+            BadArg { .. } => BAD_ARG,
+            emergency.Error.BadDeviceId => code(.BadDeviceId),
+            emergency.Error.BadPassphrase => code(.BadPassphrase),
+            emergency.Error.Malformed => code(.Malformed),
+            emergency.Error.Decrypt => code(.Decrypt),
+            emergency.Error.EpochMismatch => code(.EpochMismatch),
+            emergency.Error.NotAPair => code(.NotAPair),
+            emergency.Error.OtherVault => code(.OtherVault),
+            emergency.Error.BadPoint => code(.BadPoint),
+            emergency.Error.NoRandom => code(.NoRandom),
+        }
+    }
+    let at = std.sync.Shared.with_mutex<At, u64>(state, |mut st: At| -> u64 { st.at })
+    std.sync.Shared.release_mutex<At>(move state)
+    std.bytes.store_u64_le_slice(mut used, 0, at)
+    if r < 0 { return r }
+    if out.len() < res.len() { return TOO_SMALL }
+    let _ = std.slice.copy_bytes(mut out[0..res.len()], res.view_of())
+    out[0] = r.to_u8()
+    res.len().to_i64()
+}
