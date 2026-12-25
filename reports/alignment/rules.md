@@ -120,7 +120,7 @@ what the released apps do (read in `v26.6`) until a release has these commits. T
 ### Open: the CSV export leaves out a login with only a username
 
 Since `1d052a1` such a login can be imported, but **the CSV export leaves it out, and does not say so**. Whoever moves to another app by CSV loses it.
-- **Where:** `crates/vulti-core/src/csv.rs`, `is_login`, line 128 (its last condition, line 136), used by the export at line 248, at `1cc7274`. A login needs a
+- **Where:** `crates/vulti-core/src/csv.rs`, `is_login`, line 128 (its last condition, line 135), used by the export at line 248, at `1cc7274`. A login needs a
   site, a password or a code; a username or notes do not count. All the apps export through it, whatever the switch.
 - **Released:** yes. The same condition is in `v26.6`, `v26.7` and `v26.8` (`csv.rs` line 17 in each).
 - **It already matters there:** the released importers take a row with a username and notes but no site, password or code, and the export leaves that out too. With only a
