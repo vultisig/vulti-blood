@@ -125,26 +125,56 @@ shares could not be marked: they come in as JSON.
 
 ## What is left behind
 
-Whole copies found on the stack after a call, in any form the side holds them
-in (`results/residue-linux-x86_64.txt`):
+What is on the stack after a call, in any form the side holds the secret in:
+whole copies, the longest run in one place, and how many different bytes of the
+secret can be put together from every run of 8 or more. Ten sets of secrets;
+the row given is the form that shows most. Every form, and the clang back end,
+are in `results/residue-linux-x86_64.txt`. Only the stack is searched, not the
+heap or registers.
 
-| Call | Secret | Blood | Rust |
+| Call | Secret (bytes) | Blood: copies, longest, different | Rust: copies, longest, different |
 |---|---|---|---|
-| `enroll_part` | the key share | 2 | 1 |
-| `enroll_part` | its share of k | 4 | 1 |
+| `enroll_part` | the key share (48) | 2, 48, 48 | 1, 48, 48 |
+| `enroll_part` | its share of k (32) | 3-4, 32, 32 | 1, 32, 32 |
 | `enroll_part` | the masks, their seed | none | none |
-| `enroll_finish` | the new share | 4 | 2 |
-| `enroll_finish` | its share of k | 3 | 0 |
-| `seal_part` | x, k of the part | 2, 2 | 0, 0 |
-| `seal_part` | the ephemeral scalar | 1 | 0 |
-| `open_part` | x, k of the part | 2, 5 | 0, 1 |
-| `prove_holds` | the key share | 2 | 0 |
-| `prove_holds` | the proof's nonce | 1 | 0 |
+| `enroll_finish` | the new share (48) | 3, 48, 48 | 2, 48, 48 |
+| `enroll_finish` | its share of k (32) | 3, 32, 32 | 0, 8, 32 |
+| `seal_part` | x of the part (48) | 2, 48, 48 | none |
+| `seal_part` | k of the part (32) | 2, 32, 32 | none |
+| `seal_part` | the ephemeral scalar (32) | 1, 32, 32 | 0, 16, 16 |
+| `open_part` | x of the part (48) | 2, 48, 48 | 0, 40, 48 |
+| `open_part` | k of the part (32) | 3, 32, 32 | 0, 24, 32 |
 
-**Blood leaves more than Rust here.** The cause is the known one: a value
-returned or moved by value stays in the slot it came through, and the wipe
-clears another (`decisions.md` 11). The nonce left by `prove_holds` is the
-worst of them: with the public proof it gives the share.
+**Blood leaves more whole copies than Rust here.** The cause is taken to be the
+known one: a value returned or moved by value stays in the slot it came
+through, and the wipe clears another (`decisions.md` 11). It was not traced
+slot by slot. Rust's fragments of 32 out of 32 or 48 out of 48 bytes are the
+whole secret too, in pieces.
+
+## The nonce that `prove_holds` leaves
+
+**The port leaves it where the Rust clears it.** Both sources wipe `w` before
+they return (`w.zeroize()` in Rust, `defer w.wipe()` here); in Rust nothing of
+it was found, in Blood a whole copy stays.
+
+| Secret, form (48 bytes) | Blood: copies, longest, different | Rust: copies, longest, different |
+|---|---|---|
+| the nonce w, Montgomery | **1, 48, 48** | 0, 0, 0 |
+| the nonce w, plain limbs | 0, 8, 32 | 0, 0, 0 |
+| the nonce w, big-endian bytes | 0, 0, 0 | 0, 0, 0 |
+| the key share, Montgomery | **2, 48, 48** | 0, 0, 0 |
+
+The same counts in all ten sets, and on both of Blood's back ends (its
+built-in LLVM and `BLOOD_RELEASE_CC=clang`). Linux x86-64, release.
+
+What it is worth to someone who reads that stack: the proof is s = w + c x
+with s and c public, so w gives the key share x = (s - w) / c. The same call
+also leaves x itself twice, so wiping the nonce alone would not be enough.
+
+The port is not reshaped for it (`decisions.md` 11): these rows are a test
+case for the compiler's scrub, which has to bring all four to 0, 0, 0. The
+search can see it: its controls find 1, 48, 48 for a secret left, 0, 24, 24
+for one half wiped and nothing for one wiped.
 
 ## Speed
 

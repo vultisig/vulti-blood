@@ -1,26 +1,62 @@
-control, left: 1 whole copies
-control, wiped: 0 whole copies
+Blood's built-in LLVM back end (what the harness builds)
 
-| operation | secret | Blood: whole copies / words | Rust: whole copies / words |
-|---|---|---|---|
-| enroll_part | the key share, bytes | 0 / 0 | 1 / 6 |
-| enroll_part | the key share, limbs | 0 / 0 | 0 / 10 |
-| enroll_part | the key share, Montgomery | 2 / 13 | 0 / 3 |
-| enroll_part | its share of k, limbs | 1 / 8 | 1 / 4 |
-| enroll_part | its share of k, Montgomery | 3 / 15 | 0 / 0 |
-| enroll_finish | the new share, limbs | 1 / 7 | 0 / 0 |
-| enroll_finish | the new share, Montgomery | 3 / 18 | 2 / 12 |
-| enroll_finish | its share of k, bytes | 0 / 0 | 0 / 5 |
-| enroll_finish | its share of k, limbs | 0 / 0 | 0 / 5 |
-| enroll_finish | its share of k, Montgomery | 3 / 12 | 0 / 0 |
-| seal_part | x of the part, Montgomery | 2 / 12 | 0 / 0 |
-| seal_part | k of the part, Montgomery | 2 / 8 | 0 / 0 |
-| seal_part | ephemeral scalar, limbs | 1 / 4 | 0 / 2 |
-| open_part | x of the part, bytes | 0 / 0 | 0 / 1 |
-| open_part | x of the part, Montgomery | 2 / 12 | 0 / 29 |
-| open_part | k of the part, bytes | 0 / 0 | 1 / 8 |
-| open_part | k of the part, limbs | 2 / 12 | 0 / 12 |
-| open_part | k of the part, Montgomery | 3 / 15 | 0 / 0 |
-| prove_holds | the key share, Montgomery | 2 / 12 | 0 / 0 |
-| prove_holds | the proof's nonce, limbs | 0 / 5 | 0 / 0 |
-| prove_holds | the proof's nonce, Montgomery | 1 / 11 | 0 / 0 |
+control, left: whole copies, longest run, different bytes: [1, 48, 48]
+control, half wiped: whole copies, longest run, different bytes: [0, 24, 24]
+control, wiped: whole copies, longest run, different bytes: [0, 0, 0]
+
+10 sets of secrets; a-b: the fewest and the most seen.
+
+| operation | secret | its bytes | Blood: whole copies | longest run | different bytes | Rust: whole copies | longest run | different bytes |
+|---|---|---|---|---|---|---|---|---|
+| enroll_part | the key share, bytes | 48 | 0 | 0 | 0 | 1 | 48 | 48 |
+| enroll_part | the key share, limbs | 48 | 0 | 0 | 0 | 0 | 40 | 48 |
+| enroll_part | the key share, Montgomery | 48 | 2 | 48 | 48 | 0 | 27 | 27 |
+| enroll_part | its share of k, limbs | 32 | 1 | 32 | 32 | 1 | 32 | 32 |
+| enroll_part | its share of k, Montgomery | 32 | 3-4 | 32 | 32 | 0 | 0 | 0 |
+| enroll_finish | the new share, limbs | 48 | 1 | 48 | 48 | 0 | 0 | 0 |
+| enroll_finish | the new share, Montgomery | 48 | 3 | 48 | 48 | 2 | 48 | 48 |
+| enroll_finish | its share of k, bytes | 32 | 0 | 0 | 0 | 0 | 8 | 32 |
+| enroll_finish | its share of k, limbs | 32 | 0 | 0 | 0 | 0 | 23 | 31 |
+| enroll_finish | its share of k, Montgomery | 32 | 3 | 32 | 32 | 0 | 0 | 0 |
+| seal_part | x of the part, Montgomery | 48 | 2 | 48 | 48 | 0 | 0 | 0 |
+| seal_part | k of the part, Montgomery | 32 | 2 | 32 | 32 | 0 | 0 | 0 |
+| seal_part | ephemeral scalar, limbs | 32 | 1 | 32 | 32 | 0 | 16 | 16 |
+| open_part | x of the part, Montgomery | 48 | 2 | 48 | 48 | 0 | 40 | 48 |
+| open_part | k of the part, bytes | 32 | 0 | 0 | 0 | 0 | 8 | 24 |
+| open_part | k of the part, limbs | 32 | 2 | 32 | 32 | 0 | 24 | 32 |
+| open_part | k of the part, Montgomery | 32 | 3 | 32 | 32 | 0 | 0 | 0 |
+| prove_holds | the key share, Montgomery | 48 | 2 | 48 | 48 | 0 | 0 | 0 |
+| prove_holds | the proof's nonce, limbs | 48 | 0 | 8 | 32 | 0 | 0 | 0 |
+| prove_holds | the proof's nonce, Montgomery | 48 | 1 | 48 | 48 | 0 | 0 | 0 |
+
+BLOOD_RELEASE_CC=clang
+
+control, left: whole copies, longest run, different bytes: [1, 48, 48]
+control, half wiped: whole copies, longest run, different bytes: [0, 24, 24]
+control, wiped: whole copies, longest run, different bytes: [0, 0, 0]
+
+10 sets of secrets; a-b: the fewest and the most seen.
+
+| operation | secret | its bytes | Blood: whole copies | longest run | different bytes | Rust: whole copies | longest run | different bytes |
+|---|---|---|---|---|---|---|---|---|
+| enroll_part | the key share, bytes | 48 | 0 | 0 | 0 | 1 | 48 | 48 |
+| enroll_part | the key share, limbs | 48 | 0 | 0 | 0 | 0 | 40 | 48 |
+| enroll_part | the key share, Montgomery | 48 | 2 | 48 | 48 | 0 | 27 | 27 |
+| enroll_part | its share of k, limbs | 32 | 1 | 32 | 32 | 1 | 32 | 32 |
+| enroll_part | its share of k, Montgomery | 32 | 5-6 | 32 | 32 | 0 | 0 | 0 |
+| enroll_finish | the new share, limbs | 48 | 1 | 48 | 48 | 0 | 0 | 0 |
+| enroll_finish | the new share, Montgomery | 48 | 3 | 48 | 48 | 2 | 48 | 48 |
+| enroll_finish | its share of k, bytes | 32 | 0 | 0 | 0 | 0 | 8 | 32 |
+| enroll_finish | its share of k, limbs | 32 | 0 | 0 | 0 | 0 | 23 | 31 |
+| enroll_finish | its share of k, Montgomery | 32 | 3 | 32 | 32 | 0 | 0 | 0 |
+| seal_part | x of the part, Montgomery | 48 | 2 | 48 | 48 | 0 | 0 | 0 |
+| seal_part | k of the part, Montgomery | 32 | 2 | 32 | 32 | 0 | 0 | 0 |
+| seal_part | ephemeral scalar, limbs | 32 | 1 | 32 | 32 | 0 | 16 | 16 |
+| seal_part | ephemeral scalar, Montgomery | 32 | 0 | 31 | 31 | 0 | 0 | 0 |
+| open_part | x of the part, Montgomery | 48 | 2 | 48 | 48 | 0 | 40 | 48 |
+| open_part | k of the part, bytes | 32 | 0 | 0 | 0 | 0 | 8 | 24 |
+| open_part | k of the part, limbs | 32 | 2 | 32 | 32 | 0 | 24 | 32 |
+| open_part | k of the part, Montgomery | 32 | 3 | 32 | 32 | 0 | 0 | 0 |
+| prove_holds | the key share, Montgomery | 48 | 2 | 48 | 48 | 0 | 0 | 0 |
+| prove_holds | the proof's nonce, limbs | 48 | 0 | 8 | 32 | 0 | 0 | 0 |
+| prove_holds | the proof's nonce, Montgomery | 48 | 1 | 48 | 48 | 0 | 0 | 0 |

@@ -9,7 +9,10 @@
 //!       "undefined" too, on both sides.
 //!   secrets residue
 //!       Runs each operation over a stretch of stack filled with a pattern
-//!       and then looks for its secrets there: what the wipes left.
+//!       and then looks for its secrets there: what the wipes left. Counted
+//!       three ways, over CASES different sets of secrets: whole copies, the
+//!       longest run of a secret in one place, and how many different bytes
+//!       of it can be put together from every run of 8 bytes or more.
 //!
 //! Nothing here prints a secret: only names, counts and offsets.
 
@@ -20,8 +23,8 @@ const OPS: [&str; 5] = ["enroll_part", "enroll_finish", "seal_part", "open_part"
 
 struct Case { share: Vec<u8>, seed: [u8; 32], public: Vec<u8>, parts: Vec<u8>, part: Vec<u8>, key: Vec<u8>, ctx: u64, random: Vec<u8>, sealed: Vec<u8> }
 
-fn case() -> Case {
-    let mut r = Rng::new(0x5345_4352);
+fn case(n: u64) -> Case {
+    let mut r = Rng::new(0x5345_4352 + n);
     let mut s: Vec<serde_json::Value> = shares(&mut r, 384).iter().map(|s| value(s)).collect();
     for s in &mut s { s["pq"] = value(&rust::group(256, 10, &draw(&mut r, 256), &[]).unwrap()) }
     let seed: [u8; 32] = r.bytes(32).try_into().unwrap();
@@ -98,7 +101,7 @@ fn secret(b: &[u8]) {
 /// none that is not JSON; of `open_part` the device's answer is what
 /// blood/seal's own check marks.)
 fn taint(side: &str, op: &str) {
-    let mut k = case();
+    let mut k = case(0);
     match op {
         "enroll_part" => secret(&k.seed),
         "seal_part" => secret(&k.random),
@@ -147,11 +150,20 @@ fn left_by(f: &mut dyn FnMut(), copy: &mut [u8]) {
     unsafe { std::ptr::copy_nonoverlapping((top - AREA + PAD) as *const u8, copy.as_mut_ptr(), copy.len()) };
 }
 
-/// Whole copies, and 8-byte words of it anywhere (a limb spilled alone).
-fn find(hay: &[u8], needle: &[u8]) -> (usize, usize) {
+/// Whole copies; the longest run of `needle` in one place; how many of its
+/// different bytes lie in runs of 8 or more, all places together.
+fn find(hay: &[u8], needle: &[u8]) -> [usize; 3] {
     let whole = hay.windows(needle.len()).filter(|w| *w == needle).count();
-    let words = hay.windows(8).filter(|w| needle.chunks(8).any(|c| c == *w)).count();
-    (whole, words)
+    let (mut longest, mut seen) = (0, vec![false; needle.len()]);
+    for i in 0..hay.len() - 7 {
+        for at in 0..needle.len() - 7 {
+            if hay[i..i + 8] != needle[at..at + 8] { continue }
+            let n = hay[i..].iter().zip(&needle[at..]).take_while(|(x, y)| x == y).count();
+            longest = longest.max(n);
+            seen[at..at + n].fill(true);
+        }
+    }
+    [whole, longest, seen.iter().filter(|x| **x).count()]
 }
 
 /// x R mod n in the core's own arithmetic, as the limbs lie in memory: the
@@ -210,37 +222,54 @@ fn secrets_of(op: &str, k: &Case) -> Vec<(String, Vec<u8>)> {
     v
 }
 
+const CASES: u64 = 10;
+
 fn residue() {
     let mut copy = vec![0u8; AREA];
-    let k = case();
-    // Controls: a secret left there is found, one wiped is not.
+    // Controls: a secret left there is found, half of one is found as half,
+    // one wiped is not found.
     let c = in_range_bytes();
-    for wiped in [false, true] {
+    for (name, keep, want) in [("left", 48, [1, 48, 48]), ("half wiped", 24, [0, 24, 24]), ("wiped", 0, [0, 0, 0])] {
         let mut leave = || {
-            let mut a: [u8; 48] = c.clone().try_into().unwrap();
+            // A byte at a time and in place, so that this is the only copy.
+            let mut a = [0u8; 48];
+            for (a, c) in a.iter_mut().zip(&c) { unsafe { std::ptr::write_volatile(a, std::ptr::read_volatile(c)) } }
             black_box(&mut a);
-            if wiped { a.iter_mut().for_each(|b| unsafe { std::ptr::write_volatile(b, 0) }) }
+            a[keep..].iter_mut().for_each(|b| unsafe { std::ptr::write_volatile(b, 0) });
         };
         left_by(&mut leave, &mut copy);
-        println!("control, {}: {} whole copies", if wiped { "wiped" } else { "left" }, find(&copy, &c).0);
-        assert_eq!(find(&copy, &c).0 == 0, wiped);
+        let got = find(&copy, &c);
+        println!("control, {name}: whole copies, longest run, different bytes: {got:?}");
+        assert_eq!(got, want);
     }
-    println!("\n| operation | secret | Blood: whole copies / words | Rust: whole copies / words |\n|---|---|---|---|");
+    println!("\n{CASES} sets of secrets; a-b: the fewest and the most seen.\n");
+    println!("| operation | secret | its bytes | Blood: whole copies | longest run | different bytes | Rust: whole copies | longest run | different bytes |\n|---|---|---|---|---|---|---|---|---|");
     for op in OPS {
-        let secrets = secrets_of(op, &k);
-        let got: Vec<Vec<(usize, usize)>> = ["blood", "rust"].iter().map(|side| {
-            let mut r = 0;
-            // Twice: the first call of a thread sets things up.
-            call(side, op, &k);
-            left_by(&mut || r = call(side, op, &k), &mut copy);
-            assert!(r > 0, "{side} {op}: {r}");
-            secrets.iter().map(|(_, s)| find(&copy, s)).collect()
-        }).collect();
-        for (i, (name, _)) in secrets.iter().enumerate() {
-            let (b, r) = (got[0][i], got[1][i]);
-            if b.1 + r.1 > 0 { println!("| {op} | {name} | {} / {} | {} / {} |", b.0, b.1, r.0, r.1) }
+        // By secret, then side: the least and the most of each count.
+        let mut rows: Vec<(String, usize, [[(usize, usize); 3]; 2])> = vec![];
+        for n in 0..CASES {
+            let k = case(n);
+            let secrets = secrets_of(op, &k);
+            if n == 0 { rows = secrets.iter().map(|(name, s)| (name.clone(), s.len(), [[(usize::MAX, 0); 3]; 2])).collect() }
+            for (side, name) in ["blood", "rust"].iter().enumerate() {
+                let mut r = 0;
+                // Twice: the first call of a thread sets things up.
+                call(name, op, &k);
+                left_by(&mut || r = call(name, op, &k), &mut copy);
+                assert!(r > 0, "{name} {op}: {r}");
+                for (row, (_, s)) in rows.iter_mut().zip(&secrets) {
+                    for (m, x) in row.2[side].iter_mut().zip(find(&copy, s)) { *m = (m.0.min(x), m.1.max(x)) }
+                }
+            }
         }
-        if got.iter().flatten().all(|x| x.1 == 0) { println!("| {op} | (none found) | 0 | 0 |") }
+        let mut none = true;
+        for (name, len, got) in &rows {
+            if got.iter().flatten().all(|m| m.1 == 0) { continue }
+            none = false;
+            let cells: Vec<String> = got.iter().flatten().map(|m| if m.0 == m.1 { m.0.to_string() } else { format!("{}-{}", m.0, m.1) }).collect();
+            println!("| {op} | {name} | {len} | {} |", cells.join(" | "));
+        }
+        if none { println!("| {op} | (none found) | | 0 | 0 | 0 | 0 | 0 | 0 |") }
     }
 }
 fn in_range_bytes() -> Vec<u8> { Rng::new(77).bytes(48) }
