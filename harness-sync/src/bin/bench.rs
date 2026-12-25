@@ -80,7 +80,8 @@ impl Bench {
         if ratio > 1.0 {
             self.slow.push(format!("{name} {ratio:.2}"));
         }
-        println!("| {name} | {:.2} | {:.2} | {:.2} | {:.2} | {:.2} | {ratio:.2} |", b[0], r[0], b[0] / r[0], b[m], r[m]);
+        let us = |x: f64| if x < 1.0 { format!("{x:.4}") } else { format!("{x:.2}") };
+        println!("| {name} | {} | {} | {:.2} | {} | {} | {ratio:.2} |", us(b[0]), us(r[0]), b[0] / r[0], us(b[m]), us(r[m]));
     }
 }
 
@@ -206,6 +207,30 @@ fn main() {
     let (nj, c) = (json(&note), edit_changes(&note));
     bench.row("note_edit", |n| blood(24, n, &[], &nj, &[]), looped(|| note_edit(black_box(&note))));
     bench.row("Changes::names", |n| blood(26, n, &[], &nj, &[]), looped(|| black_box(c).names()));
+
+    // The same on 64 entries of the differential's own, a new one each time.
+    let many: Vec<Entry> = (0..64)
+        .map(|_| {
+            let x = gen::entry(r);
+            if r.below(2) == 0 { gen::edited(r, &x) } else { x }
+        })
+        .collect();
+    let mj = many.iter().flat_map(|e| { let j = json(e); [(j.len() as u32).to_be_bytes().to_vec(), j].concat() }).collect::<Vec<u8>>();
+    let all: Vec<Changes> = many.iter().map(edit_changes).collect();
+    fn turns<'a, X, T: 'a>(xs: &'a [X], f: impl Fn(&'a X) -> T + 'a) -> impl FnMut(u64) + 'a {
+        let mut i = 0;
+        looped(move || {
+            i = (i + 1) & 63;
+            f(&xs[i])
+        })
+    }
+    bench.row("(the loop alone), 64 in turn", |n| blood(125, n, &[], &mj, &[]), turns(&many, |e| e.updated_at));
+    bench.row("edit_changes, 64 in turn", |n| blood(120, n, &[], &mj, &[]), turns(&many, edit_changes));
+    bench.row("accepted_save_id, 64 in turn", |n| blood(121, n, &[], &mj, &[]), turns(&many, |e| accepted_save_id(e, b"sealed")));
+    bench.row("proposal_key, 64 in turn", |n| blood(122, n, &[], &mj, &[]), turns(&many, proposal_key));
+    bench.row("names_released_site, 64 in turn", |n| blood(123, n, &[], &mj, &[]), turns(&many, names_released_site));
+    bench.row("note_edit, 64 in turn", |n| blood(124, n, &[], &mj, &[]), turns(&many, |e| note_edit(e).is_some()));
+    bench.row("Changes::names, 64 in turn", |n| blood(126, n, &[], &mj, &[]), turns(&all, |c| c.names()));
 
     // A vault of 200 logins, tidy; a locked change of one of them.
     e.edit_of = None;

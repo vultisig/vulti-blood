@@ -149,8 +149,13 @@ pub fn proposal_key(e: sync.vault.entry.Entry) -> Option<(str, str)> needs { syn
 
 /// The site a locked Edit names, if it is one as a released version reads it,
 /// whole (`okta.com`, not `acme.okta.com`).
+@inline
 pub fn names_released_site(edit: sync.vault.entry.Entry) -> Option<str> needs { sync.vault.sites.Psl } {
     if edit.edit_of.is_none() || edit.item.is_some() { return .None }
+    edits_released_site(edit)
+}
+
+fn edits_released_site(edit: sync.vault.entry.Entry) -> Option<str> needs { sync.vault.sites.Psl } {
     let site = sync.vault.sites.released_site(edit.host)?
     if site == edit.host { return .Some(site) }
     if sync.vault.sites.site_of_login(edit.host)? == site { .Some(site) } else { .None }

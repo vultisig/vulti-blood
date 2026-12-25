@@ -60,7 +60,7 @@ fn contribution(share: sync.vault.shares.s384.KeyShare, ephemeral: sync.vault.sh
     let point = sync.vault.shares.c384.public(sync.vault.shares.c384.times(r, secret))?
     let k = sync.vault.shares.c384.random_scalar()?
     defer k.wipe()
-    let a1 = sync.vault.shares.c384.public(sync.vault.shares.c384.times(sync.vault.shares.c384.generator(), k))?
+    let a1 = sync.vault.shares.c384.public(sync.vault.shares.c384.times_base(k))?
     let a2 = sync.vault.shares.c384.public(sync.vault.shares.c384.times(r, k))?
     let c = challenge(share.id, vs, ephemeral, point, a1, a2)
     let s = k.add(c.mul(secret))
@@ -77,6 +77,9 @@ pub fn combine(public: sync.vault.shares.s384.PublicShares, ephemeral: sync.vaul
     for i in 0..need { ids.push(partials[i].id) }
     sync.vault.shares.check_ids(ids)?
     let r = sync.vault.shares.c384.point(ephemeral)
+    // `times_public` may take a time that depends on the number, never on the
+    // point: every number here is public (s, a challenge, a Lagrange
+    // coefficient), the points of the partials make the vault's secret.
     let acc = sync.vault.shares.c384.identity()
     for i in 0..need {
         let p = partials[i]
@@ -85,13 +88,13 @@ pub fn combine(public: sync.vault.shares.s384.PublicShares, ephemeral: sync.vaul
         let c = challenge(p.id, vs, ephemeral, p.point, p.proof.a1, p.proof.a2)
         let point = sync.vault.shares.c384.point(p.point)
         let ok1 = sync.vault.shares.c384.same(
-            sync.vault.shares.c384.times(sync.vault.shares.c384.generator(), p.proof.s),
-            sync.vault.shares.c384.add(sync.vault.shares.c384.point(p.proof.a1), sync.vault.shares.c384.times(sync.vault.shares.c384.point(vs), c)))
+            sync.vault.shares.c384.times_base(p.proof.s),
+            sync.vault.shares.c384.add(sync.vault.shares.c384.point(p.proof.a1), sync.vault.shares.c384.times_public(sync.vault.shares.c384.point(vs), c)))
         let ok2 = sync.vault.shares.c384.same(
-            sync.vault.shares.c384.times(r, p.proof.s),
-            sync.vault.shares.c384.add(sync.vault.shares.c384.point(p.proof.a2), sync.vault.shares.c384.times(point, c)))
+            sync.vault.shares.c384.times_public(r, p.proof.s),
+            sync.vault.shares.c384.add(sync.vault.shares.c384.point(p.proof.a2), sync.vault.shares.c384.times_public(point, c)))
         if !(ok1 && ok2) { fail sync.vault.unlock.BadPartial { device: p.id } }
-        acc = sync.vault.shares.c384.add(acc, sync.vault.shares.c384.times(point, sync.vault.shares.c384.lagrange_at_zero(p.id, ids)?))
+        acc = sync.vault.shares.c384.add(acc, sync.vault.shares.c384.times_public(point, sync.vault.shares.c384.lagrange_at_zero(p.id, ids)?))
     }
     sync.vault.shares.c384.public(acc)?
 }

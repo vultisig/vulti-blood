@@ -177,6 +177,63 @@ fn loop_names(c: sync.Changes, reps: u64) { for _ in 0..reps { let _ = c.names()
 @inline(never)
 fn loop_counts(l: sync.VaultLog, reps: u64) { for _ in 0..reps { let _ = (l.len().black_box() + l.version().black_box() + l.batch_count().black_box()).black_box() } }
 
+// As the ones above, on a new entry each time.
+@inline(never)
+fn turns_edit_changes(list: [sync.vault.entry.Entry], reps: u64) { for i in 0..reps { let _ = sync.edit_changes(list[i & 63]).password.black_box() } }
+
+@inline(never)
+fn turns_save_id(list: [sync.vault.entry.Entry], reps: u64) needs { sync.vault.sites.Psl } { for i in 0..reps { let _ = sync.accepted_save_id(list[i & 63], "sealed").len().black_box() } }
+
+@inline(never)
+fn turns_key(list: [sync.vault.entry.Entry], reps: u64) needs { sync.vault.sites.Psl } { for i in 0..reps { let _ = (sync.proposal_key(list[i & 63]) is .Some(_)).black_box() } }
+
+@inline(never)
+fn turns_released(list: [sync.vault.entry.Entry], reps: u64) needs { sync.vault.sites.Psl } { for i in 0..reps { let _ = (sync.names_released_site(list[i & 63]) is .Some(_)).black_box() } }
+
+@inline(never)
+fn turns_note_edit(list: [sync.vault.entry.Entry], reps: u64) { for i in 0..reps { let _ = (sync.note_edit(list[i & 63]) is .Some(_)).black_box() } }
+
+@inline(never)
+fn turns_nothing(list: [sync.vault.entry.Entry], reps: u64) { for i in 0..reps { let _ = list[i & 63].updated_at.black_box() } }
+
+@inline(never)
+fn turns_names(list: [sync.Changes], reps: u64) { for i in 0..reps { let _ = list[i & 63].names().len().black_box() } }
+
+/// 120 to 126: as 20 to 26, on a new one of the 64 entries (or answers of
+/// `edit_changes`) each time (125: the loop alone): nothing of the last run foretells the next.
+/// Those in `a`, each with its length in four bytes before it.
+fn changing(op: i64, reps: u64, a: [u8]) needs { Clock, sync.vault.sites.Psl } fails { sync.seam.Bad } {
+    let list: Vec<sync.vault.entry.Entry> = []
+    let at: u64 = 0
+    while at < a.len() {
+        let n = std.bytes.load_u32_be(a, at).to_u64()
+        list.push(an_entry(a[at + 4..at + 4 + n])?)
+        at = at + 4 + n
+    }
+    if list.len() != 64 { fail .Arg }
+    let changes: Vec<sync.Changes> = []
+    for e in list { changes.push(sync.edit_changes(e)) }
+    let _ = Clock.tick(1)
+    if op == 120 {
+        turns_edit_changes(list, reps)
+    } else if op == 121 {
+        turns_save_id(list, reps)
+    } else if op == 122 {
+        turns_key(list, reps)
+    } else if op == 123 {
+        turns_released(list, reps)
+    } else if op == 124 {
+        turns_note_edit(list, reps)
+    } else if op == 125 {
+        turns_nothing(list, reps)
+    } else if op == 126 {
+        turns_names(changes, reps)
+    } else {
+        fail .Arg
+    }
+    let _ = Clock.tick(0)
+}
+
 fn rules(op: i64, reps: u64, a: [u8]) needs { Clock, sync.vault.sites.Psl } fails { sync.seam.Bad } {
     let e = an_entry(a)?
     let _ = Clock.tick(1)
@@ -259,7 +316,9 @@ fn session(op: i64, reps: u64, s: [u8], v: sync.vault.VaultPublic, log: sync.Vau
 pub fn vy_bench(op: i64, reps: u64, s: [u8], v: [u8], log: [u8], a: [u8], b: [u8]) -> i64 {
     provide { Clock, sync.seam.Host, sync.seam.List, sync.seam.Random } {
         try {
-            if op < 20 || op > 40 {
+            if op >= 120 {
+                changing(op, reps, a)?
+            } else if op < 20 || op > 40 {
                 logs(op, reps, v, log, a)?
             } else if op < 30 {
                 rules(op, reps, a)?

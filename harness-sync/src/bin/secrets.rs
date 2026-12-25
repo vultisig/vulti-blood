@@ -15,6 +15,7 @@
 //!
 //! Nothing here prints a secret: only names and counts.
 
+use p384::elliptic_curve::PrimeField;
 use std::hint::black_box;
 use vulti_core::sync::{Resolution, VaultLog};
 use vulti_core::vault::{Entry, VaultPublic};
@@ -207,6 +208,88 @@ fn find_at(hay: &[u8], needle: &[u8]) -> (usize, usize, usize, usize) {
     (whole, longest, seen.iter().filter(|x| **x).count(), deep)
 }
 
+/// p of P-384, big-endian.
+const P: &str = "fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff";
+
+/// x * 2^384 mod p, all big-endian: a coordinate's Montgomery form.
+fn mont_p(x: &[u8]) -> Vec<u8> {
+    let p = hex::decode(P).unwrap();
+    let mut x = x.to_vec();
+    for _ in 0..384 {
+        let mut carry = 0;
+        for b in x.iter_mut().rev() {
+            (*b, carry) = ((*b << 1) | carry, *b >> 7);
+        }
+        if carry == 1 || x >= p {
+            let mut borrow = 0i16;
+            for (a, b) in x.iter_mut().zip(&p).rev() {
+                let d = *a as i16 - *b as i16 - borrow;
+                (*a, borrow) = (d as u8, (d < 0) as i16);
+            }
+        }
+    }
+    x
+}
+
+type Named = Vec<(String, Vec<u8>)>;
+
+/// A coordinate in the forms it is computed with.
+fn coordinate(name: &str, point: &p384::PublicKey) -> Named {
+    let x = &up::ec(point)[1..];
+    let le = |b: &[u8]| b.iter().rev().copied().collect::<Vec<u8>>();
+    vec![(name.to_string(), x.to_vec()), (format!("{name}, words"), le(x)), (format!("{name}, Montgomery"), le(&mont_p(x)))]
+}
+
+/// A scalar as its big-endian bytes, as its words (the lowest first), and as
+/// the words of its Montgomery form.
+fn scalar384(name: &str, x: p384::Scalar) -> Named {
+    let words = |x: p384::Scalar| x.to_repr().iter().rev().copied().collect::<Vec<u8>>();
+    let mut mont = x;
+    (0..384).for_each(|_| mont += mont);
+    vec![(name.to_string(), x.to_repr().to_vec()), (format!("{name}, words"), words(x)), (format!("{name}, Montgomery"), words(mont))]
+}
+
+fn sc(b: &[u8]) -> p384::Scalar {
+    Option::from(p384::Scalar::from_repr(p384::FieldBytes::try_from(b).unwrap())).unwrap()
+}
+
+/// What an operation works out from its secrets and that gives them, or what
+/// they protect, by itself: the point agreed for every record it opens or
+/// seals, and the nonce and the products of every retirement's signature. Made
+/// with the crates, from the log before and the log after. (As harness-vault's.)
+fn derived(before: &[u8], after: &[u8], keys: &[u8]) -> Named {
+    use sha2::Digest;
+    let mut out = Named::new();
+    let (e, d) = (sc(&keys[..48]), sc(&keys[176..224]));
+    let mut seen = std::collections::BTreeSet::new();
+    for log in [before, after] {
+        let v: serde_json::Value = serde_json::from_slice(log).unwrap();
+        for (id, blob) in v["records"].as_object().unwrap() {
+            let b = hex::decode(blob.as_str().unwrap()).unwrap();
+            if b.len() > 50 && seen.insert(id.clone()) {
+                let r = p384::PublicKey::from_sec1_bytes(&b[1..50]).unwrap();
+                let z = p384::PublicKey::from_affine((r.to_projective() * e).to_affine()).unwrap();
+                out.extend(coordinate(&format!("agreed point {}", seen.len()), &z));
+            }
+        }
+        for (i, (_, b)) in v["batches"].as_object().into_iter().flatten().enumerate() {
+            let ids: Vec<String> = serde_json::from_value(b["ids"].clone()).unwrap();
+            let sig = p384::ecdsa::Signature::from_der(&hex::decode(b["ec"].as_str().unwrap()).unwrap()).unwrap().to_bytes();
+            let (r, s) = (sc(&sig[..48]), sc(&sig[48..]));
+            let z = <p384::Scalar as p384::elliptic_curve::ops::Reduce<p384::FieldBytes>>::reduce(&sha2::Sha384::digest(logs::message(&ids)));
+            let inverse = s * Option::<p384::Scalar>::from((z + r * d).invert()).unwrap();
+            let nonce: p384::Scalar = Option::from(inverse.invert()).unwrap();
+            // The nonce is the one: its point's x is r.
+            let point = p384::PublicKey::from_secret_scalar(&p384::NonZeroScalar::new(nonce).unwrap());
+            assert!(up::ec(&point)[1..] == sig[..48]);
+            for (n, x) in [("nonce", nonce), ("1/nonce", inverse), ("r d", r * d), ("z + r d", z + r * d)] {
+                out.extend(scalar384(&format!("{n}, batch {i}"), x));
+            }
+        }
+    }
+    out
+}
+
 fn residue() {
     let c = case();
     let mut copy = vec![0u8; AREA];
@@ -223,21 +306,30 @@ fn residue() {
         assert_eq!(find(&copy, &c.v.m).0 == 0, wiped);
     }
     let keys = up::Keys::of(&c.v.m).0;
-    let mut secrets: Vec<(&str, Vec<u8>)> = vec![("m", c.v.m.to_vec()), ("k", c.v.k.to_vec())];
-    for (name, from, to) in
-        [("entry ec", 0, 48), ("kem seed", 48, 112), ("author", 112, 144), ("codes", 144, 176), ("retire ec", 176, 224), ("retire pq", 224, 256)]
-    {
-        secrets.push((name, keys[from..to].to_vec()));
-        // As a number in the machine's order.
-        if name.ends_with(" ec") {
-            secrets.push((if from == 0 { "entry ec, limbs" } else { "retire ec, limbs" }, keys[from..to].iter().rev().copied().collect()));
-        }
+    let mut fixed: Named = vec![("m".into(), c.v.m.to_vec())];
+    fixed.extend(scalar384("entry ec", sc(&keys[..48])));
+    fixed.extend(scalar384("retire ec", sc(&keys[176..224])));
+    for (name, from, to) in [("kem seed", 48, 112), ("author", 112, 144), ("codes", 144, 176), ("retire pq", 224, 256)] {
+        fixed.push((name.into(), keys[from..to].to_vec()));
     }
-    secrets.extend(PASSWORDS.iter().map(|(n, p)| (*n, p.as_bytes().to_vec())));
+    let words = |x: p256::Scalar| p256::elliptic_curve::PrimeField::to_repr(&x).iter().rev().copied().collect::<Vec<u8>>();
+    let mut mont = c.setup.k;
+    (0..256).for_each(|_| mont += mont);
+    fixed.push(("k".into(), c.v.k.to_vec()));
+    fixed.push(("k, words".into(), words(c.setup.k)));
+    fixed.push(("k, Montgomery".into(), words(mont)));
+    fixed.extend(PASSWORDS.iter().map(|(n, p)| (n.to_string(), p.as_bytes().to_vec())));
     println!("\nWhole copies / longest run / bytes in all, of each secret; what is not listed is 0 / 0 / 0.\n");
     println!("| operation | side | stack used, KiB | found |\n|---|---|---|---|");
     for op in OPS {
         let s = c.v.secret();
+        // What it writes is the same on both sides, from the same bytes.
+        let before = log_json(&log_of(op, &c));
+        let a = sessions::blood(&s, &c.v.json(), &before, false, &op_of(op, &c), 20, &mut c.rng.clone()).body;
+        let n = u32::from_be_bytes(a[..4].try_into().unwrap()) as usize;
+        let mut secrets = fixed.clone();
+        secrets.extend(derived(&before, &a[4..4 + n], &keys));
+        println!("| {op} | looked for | | {} forms of {} secrets |", secrets.len(), secrets.iter().filter(|x| !x.0.ends_with("words") && !x.0.ends_with("Montgomery")).count());
         for side in ["blood", "rust"] {
             // Once before: the first call of a thread sets things up.
             for _ in 0..2 {

@@ -4,11 +4,10 @@
 # Builds blood/sync with Blood's own LLVM or with clang, links src/bin/secrets.rs
 # with it, and writes into the work dir: residue.txt; taint.txt (harness-ct's
 # tools/taint.py, unchanged); overwrite.txt (that the stack overwrite and the
-# calls of it are in the library); budget.txt (harness-ct's branch_budget.py,
-# unchanged: it knows P-384 as a package of its own, so it is shown the
-# disassembly with this package's prefix taken off).
+# calls of it are in the library); budget.txt (harness-ct's branch_budget.py);
+# sha256.txt (the library all of this is of).
 set -eu
-cc=$1; mkdir -p "$2/lib" "$2/bin"; out=$(cd "$2" && pwd)
+cc=$1; mkdir -p "$2/lib"; out=$(cd "$2" && pwd)
 cd "$(dirname "$0")/../.."
 case $cc in clang) export BLOOD_RELEASE_CC=clang ;; llvm) unset BLOOD_RELEASE_CC || true ;; *) echo "llvm or clang" >&2; exit 1 ;; esac
 # A package folder of its own, so that two back ends can build at once.
@@ -25,6 +24,6 @@ objdump -d --no-show-raw-insn "$out/lib/libvy_sync.a" > "$out/dis.txt"
   echo "in overwrite:"
   awk '/^[0-9a-f]+ <.*overwrite.*>:$/ {on=1} /^$/ {on=0} on' "$out/dis.txt" | grep -E 'memset|rep stos|sub .*rsp|>:$|vmov.*rsp' | head -20
 } > "$out/overwrite.txt"
-printf '#!/bin/sh\n/usr/bin/objdump "$@" | sed "s/<blood\\$sync_sync\\.vault\\.shares\\.p384\\./<blood\\$p384_p384./g"\n' > "$out/bin/objdump"; chmod +x "$out/bin/objdump"
-PATH=$out/bin:$PATH python3 -I harness-ct/tools/branch_budget.py p384 "$out/lib/libvy_sync.a" > "$out/budget.txt" || echo "budget: something failed, see $out/budget.txt"
+python3 -I harness-ct/tools/branch_budget.py sync "$out/lib/libvy_sync.a" > "$out/budget.txt" || echo "budget: something failed, see $out/budget.txt"
+sha256sum "$out/lib/libvy_sync.a" | sed "s#  .*#  libvy_sync.a, staticlib, $cc#" > "$out/sha256.txt"
 echo "$cc: done"

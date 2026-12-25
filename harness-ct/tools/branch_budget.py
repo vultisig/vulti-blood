@@ -74,6 +74,10 @@ BUDGET["quick"]["seam.vq_key"] = (34, "read: 25 with the built-in back end, 34 w
 # vault holds blood/shares' P-384 (Scalar.eq is not used) and none of its P-256
 # arithmetic. sshroot uses P-256 on public data only: no entry.
 BUDGET["vault"] = {"shares.p384." + f: v for f, v in BUDGET["p384"].items() if f != "Scalar.eq"}
+# sync holds them under vault's name. Not in its library, because nothing in a
+# sync calls them: point_eq, Scalar.sub, Scalar.eq.
+BUDGET["sync"] = {"vault.shares.p384." + f: v for f, v in BUDGET["p384"].items()
+                  if f not in {"point_eq", "Scalar.sub", "Scalar.eq"}}
 
 port, libs = sys.argv[1], sys.argv[2:]
 bad = 0
