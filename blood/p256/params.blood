@@ -11,7 +11,9 @@ pub const FP: Modulus = Modulus {
     n0: 0x0000000000000001,
     r2: [0x0000000000000003, 0xfffffffbffffffff, 0xfffffffffffffffe, 0x00000004fffffffd],
     one: [0x0000000000000001, 0xffffffff00000000, 0xffffffffffffffff, 0x00000000fffffffe],
-    m2: [0xfffffffffffffffd, 0x00000000ffffffff, 0x0000000000000000, 0xffffffff00000001],
+    m62: [0x3fffffffffffffff, 0x00000003ffffffff, 0x0000000000000000, 0x3fffffc000000040, 0x00000000000000ff],
+    r2_62: [0x0000000000000003, 0x3fffffeffffffffc, 0x3fffffffffffffef, 0x0000013fffffff7f, 0x0000000000000000],
+    inv62: 0x3fffffffffffffff,
 }
 
 /// n, the order of G.
@@ -20,7 +22,9 @@ pub const FQ: Modulus = Modulus {
     n0: 0xccd1c8aaee00bc4f,
     r2: [0x83244c95be79eea2, 0x4699799c49bd6fa6, 0x2845b2392b6bec59, 0x66e12d94f3d95620],
     one: [0x0c46353d039cdaaf, 0x4319055258e8617b, 0x0000000000000000, 0x00000000ffffffff],
-    m2: [0xf3b9cac2fc63254f, 0xbce6faada7179e84, 0xffffffffffffffff, 0xffffffff00000000],
+    m62: [0x33b9cac2fc632551, 0x339beab69c5e7a13, 0x3ffffffffffffffb, 0x3fffffc00000003f, 0x00000000000000ff],
+    r2_62: [0x03244c95be79eea2, 0x1a65e67126f5be9a, 0x045b2392b6bec594, 0x384b653cf655880a, 0x0000000000000066],
+    inv62: 0x332e375511ff43b1,
 }
 
 /// (p + 1) / 4: the exponent of a square root, p being 3 mod 4.

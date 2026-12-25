@@ -32,8 +32,10 @@ pub const BYTES: u64 = 32
     r2: [u64; 4],
     /// R mod m: one, in Montgomery form
     one: [u64; 4],
-    /// m - 2: the exponent that inverts
-    m2: [u64; 4],
+    /// m and R^2 mod m in limbs of 62 bits, and m^-1 mod 2^62, for `minv`
+    m62: [u64; 5],
+    r2_62: [u64; 5],
+    inv62: u64,
 }
 
 /// acc + x * y + c as (low, high). It cannot overflow two words.
@@ -301,8 +303,208 @@ fn mpow(a: [u64; 4], e: [u64; 4], md: Modulus) -> [u64; 4] {
     r
 }
 
-/// 1 / a (Fermat), and 0 for 0.
-pub fn minv(a: [u64; 4], md: Modulus) -> [u64; 4] { mpow(a, md.m2, md) }
+// ---------------------------------------------------------------- inversion
+//
+// Bernstein and Yang's division steps ("Fast constant-time gcd computation
+// and modular inversion", 2019), as crypto-bigint does it for the `p256`
+// crate (modular/safegcd.rs) and in the arrangement of libsecp256k1
+// (modinv64): a fixed number of steps, 60 at a time on the lowest limbs
+// alone, then the whole numbers times the 2x2 matrix of those steps.
+//
+// The crate takes 591 steps of the same kind (its bound for any number of 256
+// bits); this takes 600. Steps after the end change nothing.
+//
+// Signed numbers of 5 limbs of 62 bits, all but the top one not negative,
+// kept as u64 in two's complement. No branch, index or shift count depends on
+// a value.
+
+const M62: u64 = 0x3fffffffffffffff
+
+/// x >> n with the sign, for the two's complement in x.
+@inline(always)
+fn sar(x: u64, n: i64) -> u64 { (x.to_i64() >> n).to_u64() }
+
+/// All ones if the two's complement in x is below zero.
+@inline(always)
+fn sign_of(x: u64) -> u64 { (x.to_i64() >> 63).to_u64() }
+
+/// (hi, lo) + x y, for x signed and y signed.
+@inline(always)
+@overflow(wrap)
+fn smac(lo: u64, hi: u64, x: u64, y: u64) -> (u64, u64) {
+    let w = std.u64.mul_wide(x, y)
+    let h = w.hi - (sign_of(x) & y) - (sign_of(y) & x)
+    let (l, c) = std.u64.carrying_add(lo, w.lo, false)
+    let (r, _) = std.u64.carrying_add(hi, h, c)
+    (l, r)
+}
+
+/// (hi, lo) + x y, for x signed and y a limb that is not negative.
+@inline(always)
+@overflow(wrap)
+fn umac(lo: u64, hi: u64, x: u64, y: u64) -> (u64, u64) {
+    let w = std.u64.mul_wide(x, y)
+    let h = w.hi - (sign_of(x) & y)
+    let (l, c) = std.u64.carrying_add(lo, w.lo, false)
+    let (r, _) = std.u64.carrying_add(hi, h, c)
+    (l, r)
+}
+
+/// The matrix of 60 steps, times 2^62, and the counter after them.
+@derive(Copy) struct Steps { zeta: u64, u: u64, v: u64, q: u64, r: u64 }
+
+@inline(never)
+@overflow(wrap)
+fn divsteps(zeta0: u64, f0: u64, g0: u64) -> Steps {
+    let zeta = zeta0
+    let f = f0
+    let g = g0
+    let u: u64 = 4
+    let v: u64 = 0
+    let q: u64 = 0
+    let r: u64 = 4
+    for _ in 0..60 {
+        // Hidden from the optimiser, as the answer of `lt`.
+        let neg = sign_of(zeta).black_box()
+        let odd = (0 - (g & 1)).black_box()
+        g = g + (((f ^ neg) - neg) & odd)
+        q = q + (((u ^ neg) - neg) & odd)
+        r = r + (((v ^ neg) - neg) & odd)
+        let swap = neg & odd
+        zeta = (zeta ^ swap) - 1
+        f = f + (g & swap)
+        u = (u + (q & swap)) << 1
+        v = (v + (r & swap)) << 1
+        g = g >> 1
+    }
+    Steps { zeta: zeta, u: u, v: v, q: q, r: r }
+}
+
+/// (f, g) <- (u f + v g, q f + r g) / 2^62: exact.
+@inline(always)
+@overflow(wrap)
+fn update_fg(mut f: [u64; 5], mut g: [u64; 5], t: Steps) {
+    let f0 = f[0]
+    let g0 = g[0]
+    let (al, ah) = umac(0, 0, t.u, f0)
+    let (bl, bh) = umac(al, ah, t.v, g0)
+    let (cl, ch) = umac(0, 0, t.q, f0)
+    let (dl, dh) = umac(cl, ch, t.r, g0)
+    let fl = (bl >> 62) | (bh << 2)
+    let fh = sar(bh, 62)
+    let gl = (dl >> 62) | (dh << 2)
+    let gh = sar(dh, 62)
+    for i in 1..5 {
+        let fi = f[i]
+        let gi = g[i]
+        let (a1, a2) = smac(fl, fh, t.u, fi)
+        let (b1, b2) = smac(a1, a2, t.v, gi)
+        let (c1, c2) = smac(gl, gh, t.q, fi)
+        let (d1, d2) = smac(c1, c2, t.r, gi)
+        f[i - 1] = b1 & M62
+        g[i - 1] = d1 & M62
+        fl = (b1 >> 62) | (b2 << 2)
+        fh = sar(b2, 62)
+        gl = (d1 >> 62) | (d2 << 2)
+        gh = sar(d2, 62)
+    }
+    f[4] = fl
+    g[4] = gl
+}
+
+/// (d, e) <- (u d + v e, q d + r e) / 2^62 mod m, both kept in (-2m, m).
+@inline(always)
+@overflow(wrap)
+fn update_de(mut d: [u64; 5], mut e: [u64; 5], t: Steps, md: Modulus) {
+    let sd = sign_of(d[4])
+    let se = sign_of(e[4])
+    let kd = (t.u & sd) + (t.v & se)
+    let ke = (t.q & sd) + (t.r & se)
+    let d0 = d[0]
+    let e0 = e[0]
+    let (al, ah) = umac(0, 0, t.u, d0)
+    let (bl, bh) = umac(al, ah, t.v, e0)
+    let (cl, ch) = umac(0, 0, t.q, d0)
+    let (dl, dh) = umac(cl, ch, t.r, e0)
+    // What multiple of m clears the lowest 62 bits.
+    kd = kd - ((md.inv62 * bl + kd) & M62)
+    ke = ke - ((md.inv62 * dl + ke) & M62)
+    let (x1, x2) = umac(bl, bh, kd, md.m62[0])
+    let (y1, y2) = umac(dl, dh, ke, md.m62[0])
+    let xl = (x1 >> 62) | (x2 << 2)
+    let xh = sar(x2, 62)
+    let yl = (y1 >> 62) | (y2 << 2)
+    let yh = sar(y2, 62)
+    for i in 1..5 {
+        let di = d[i]
+        let ei = e[i]
+        let (a1, a2) = smac(xl, xh, t.u, di)
+        let (b1, b2) = smac(a1, a2, t.v, ei)
+        let (f1, f2) = umac(b1, b2, kd, md.m62[i])
+        let (g1, g2) = smac(yl, yh, t.q, di)
+        let (h1, h2) = smac(g1, g2, t.r, ei)
+        let (j1, j2) = umac(h1, h2, ke, md.m62[i])
+        d[i - 1] = f1 & M62
+        e[i - 1] = j1 & M62
+        xl = (f1 >> 62) | (f2 << 2)
+        xh = sar(f2, 62)
+        yl = (j1 >> 62) | (j2 << 2)
+        yh = sar(j2, 62)
+    }
+    d[4] = xl
+    e[4] = yl
+}
+
+/// The number below 2^256 in limbs of 62 bits.
+@inline(always)
+fn to_62(a: [u64; 4]) -> [u64; 5] {
+    let r: [u64; 5] = [0; 5]
+    r[0] = a[0] & M62
+    for i in 1..N { r[i] = ((a[i - 1] >> (64 - 2 * i)) | (a[i] << (2 * i))) & M62 }
+    r[N] = a[N - 1] >> (64 - 2 * N)
+    r
+}
+
+/// 1 / a in Montgomery form for a in Montgomery form, and 0 for 0.
+@overflow(wrap)
+pub fn minv(a: [u64; 4], md: Modulus) -> [u64; 4] {
+    let f = md.m62
+    let g = to_62(a)
+    let d: [u64; 5] = [0; 5]
+    // e = R^2 and not 1, so that 1 / (x R) comes out as R / x.
+    let e = md.r2_62
+    let zeta: u64 = 0 - 1
+    for _ in 0..10 {
+        // The lowest 60 bits and more of f and g: all the steps look at.
+        let t = divsteps(zeta, f[0] | (f[1] << 62), g[0] | (g[1] << 62))
+        zeta = t.zeta
+        update_de(mut d, mut e, t, md)
+        update_fg(mut f, mut g, t)
+    }
+    // f is 1 or -1 (for a = 0: m, and d = 0). d, in (-2m, m), times that
+    // sign, brought into [0, m).
+    let s1 = sign_of(d[4])
+    let flip = sign_of(f[4])
+    let c: u64 = 0
+    for i in 0..5 {
+        let x = ((d[i] + (md.m62[i] & s1)) ^ flip) - flip + c
+        d[i] = if i < 4 { x & M62 } else { x }
+        c = sar(x, 62)
+    }
+    let s2 = sign_of(d[4])
+    c = 0
+    for i in 0..5 {
+        let x = d[i] + (md.m62[i] & s2) + c
+        d[i] = if i < 4 { x & M62 } else { x }
+        c = sar(x, 62)
+    }
+    let r: [u64; 4] = [0; 4]
+    for i in 0..N { r[i] = (d[i] >> (2 * i)) | (d[i + 1] << (62 - 2 * i)) }
+    std.mem.volatile_zero_slice(mut g)
+    std.mem.volatile_zero_slice(mut d)
+    std.mem.volatile_zero_slice(mut e)
+    r
+}
 
 /// a to a public power.
 pub fn mpow_public(a: [u64; 4], e: [u64; 4], md: Modulus) -> [u64; 4] { mpow(a, e, md) }
