@@ -1,0 +1,8 @@
+control (a copy left on purpose): root share 1, key share 0, hiding nonce 0, binding nonce 0
+control (nothing run): root share 0, key share 0, hiding nonce 0, binding nonce 0
+blood commit: root share 2, key share 1, hiding nonce 1, binding nonce 1
+blood sign_share: root share 2, key share 2, hiding nonce 1, binding nonce 1
+blood cosign: root share 2, key share 1, hiding nonce 0, binding nonce 0
+rust commit: root share 0, key share 0, hiding nonce 1, binding nonce 1
+rust commit and sign_share: root share 0, key share 2, hiding nonce 1, binding nonce 2
+rust cosign: root share 0, key share 2, hiding nonce 1, binding nonce 2

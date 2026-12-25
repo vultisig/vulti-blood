@@ -1,8 +1,15 @@
 //! Speed of blood/sshroot against vulti-core, one thread:
-//!     cargo run --offline --release --bin bench [part of a name]...
+//!     harness-sshroot/build-blood.sh bench
+//!     cd harness-sshroot
+//!     VR_BLOOD_LIB_DIR=$PWD/../target/m-sshroot/blood-bench \
+//!         cargo run --offline --release --bin bench --features bench [part of a name]...
+//!
+//! It has a library of its own: with bench/seam_bench.blood in the package,
+//! functions have a second caller, are inlined elsewhere, and other copies of
+//! secrets stay on the stack than in the one the tests use.
 //!
 //! What an operation works on is made before the clock starts, on both sides
-//! (seam_bench.blood), so a row is the operation's own time. Each row:
+//! (bench/seam_bench.blood), so a row is the operation's own time. Each row:
 //! batches of a few milliseconds, one of Blood then one of Rust, 25 times;
 //! the fastest batch and the median of each.
 use std::collections::BTreeMap;
@@ -13,6 +20,47 @@ use vr_sshroot::run::Rng;
 use vr_sshroot::*;
 use vulti_core::frost;
 use vulti_core::ssh::{self, Signable};
+
+extern "C" {
+    fn vr_bench(
+        op: u32, reps: u64, s: *const u8, sl: usize, k: *const u8, kl: usize, d: *const u8, dl: usize, key: *const u8, keyl: usize,
+        r: *const u8, rl: usize, c: *const u8, cl: usize, z: *const u8, zl: usize, o: *const u8, ol: usize,
+    ) -> i64;
+}
+
+thread_local! {
+    static CLOCK: std::cell::Cell<(Option<std::time::Instant>, f64)> = const { std::cell::Cell::new((None, 0.0)) };
+}
+
+#[no_mangle]
+extern "C" fn vr_host_tick(start: i32) -> i32 {
+    CLOCK.with(|c| {
+        let now = std::time::Instant::now();
+        c.set(match c.get().0 {
+            _ if start == 1 => (Some(now), 0.0),
+            Some(from) => (None, (now - from).as_secs_f64()),
+            None => (None, f64::NAN),
+        });
+    });
+    0
+}
+
+/// One operation `reps` times inside Blood (bench/seam_bench.blood): seconds.
+#[allow(clippy::too_many_arguments)]
+fn timed(
+    op: u32, reps: u64, share: Option<&Share>, key_id: &[u8], data: &[u8], key: &[u8], random: &[u8; 64], commitments: &[Part],
+    shares: &[Part], other: &[u8],
+) -> f64 {
+    let (s, c, z) = (share.map(blood::pack_share).unwrap_or_default(), blood::pack_parts(commitments), blood::pack_parts(shares));
+    let r = unsafe {
+        vr_bench(
+            op, reps, s.as_ptr(), s.len(), key_id.as_ptr(), key_id.len(), data.as_ptr(), data.len(), key.as_ptr(), key.len(),
+            random.as_ptr(), 64, c.as_ptr(), c.len(), z.as_ptr(), z.len(), other.as_ptr(), other.len(),
+        )
+    };
+    assert_eq!(blood::code(r), 1, "operation {op}");
+    CLOCK.with(|c| c.get().1)
+}
 
 struct Bench {
     only: Vec<String>,
@@ -77,8 +125,8 @@ fn main() {
     let map = |p: &[Part]| p.iter().cloned().collect::<BTreeMap<_, _>>();
     let (cm, zm) = (map(&c), map(&z));
     let (sa, sb, p) = (rust::share(&a).unwrap(), rust::share(&b).unwrap(), rust::public(&root.public).unwrap());
-    let sign = |op: u32, reps: u64, s: &Share, random: &[u8; 64]| blood::timed(op, reps, Some(s), k, &data, &blob, random, &c, &z, &ca);
-    let plain = |op: u32, reps: u64, a: &[u8], b: &[u8]| blood::timed(op, reps, None, &[], a, b, &[0; 64], &[], &[], &[]);
+    let sign = |op: u32, reps: u64, s: &Share, random: &[u8; 64]| timed(op, reps, Some(s), k, &data, &blob, random, &c, &z, &ca);
+    let plain = |op: u32, reps: u64, a: &[u8], b: &[u8]| timed(op, reps, None, &[], a, b, &[0; 64], &[], &[], &[]);
     let m = Signable::parse(&data, &blob).unwrap();
     println!("| Operation | Blood µs, fastest | Rust µs | ratio | Blood µs, median | Rust µs | ratio |\n|---|---|---|---|---|---|---|");
     bench.row("public_key", |n| sign(20, n, &a, &ra), || {

@@ -279,6 +279,13 @@ fn key_package(share: RootShare, t: Tweak) -> sshroot.frost.KeyPackage fails { s
     k
 }
 
+/// `key_package` for the key `key_id`. In a frame of its own: with the tweak
+/// in `commit`'s, more copies of its nonces stayed on the stack.
+@inline(never)
+fn key_package_for(share: RootShare, key_id: [u8]) -> sshroot.frost.KeyPackage fails { sshroot.Error } {
+    key_package(share, tweak(share.public.group_public, key_id)?)?
+}
+
 // ------------------------------------------------------------------ signing
 
 /// A signer's secret nonces for one signature. Moved into `sign_share`, so
@@ -299,7 +306,7 @@ pub fn Nonces.discard(move n: Nonces) {
 /// then the binding point, 64 bytes. `random` is 64 fresh random bytes (the
 /// core draws them from the system).
 pub fn commit(share: RootShare, key_id: [u8], random: [u8; 64], mut commitment: [u8; 64]) -> Nonces fails { sshroot.Error } {
-    let package = key_package(share, tweak(share.public.group_public, key_id)?)?
+    let package = key_package_for(share, key_id)?
     let inner = sshroot.frost.commit(package.secret, random, mut commitment)
     package.wipe()
     Nonces { inner: move inner, key_id: a16(key_id) }
