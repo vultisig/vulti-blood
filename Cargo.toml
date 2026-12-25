@@ -2,7 +2,7 @@
 resolver = "2"
 members = ["harness", "harness-*", "crypto-seam", "crypto-seam/kit"]
 # Experiments with a workspace and a lock of their own.
-exclude = ["harness-mlkem", "harness-xchacha", "harness-p256", "harness-frost", "harness-mldsa", "harness-keys", "harness-p384", "harness-pqid", "harness-quick", "harness-seal", "harness-passkey", "harness-actlog", "harness-sync", "harness-sshroot", "harness-shares", "harness-vault", "harness-unlock", "harness-cosign", "harness-seal3"]
+exclude = ["harness-mlkem", "harness-xchacha", "harness-p256", "harness-frost", "harness-mldsa", "harness-keys", "harness-p384", "harness-pqid", "harness-quick", "harness-seal", "harness-passkey", "harness-actlog", "harness-sync", "harness-sshroot", "harness-shares", "harness-vault", "harness-unlock", "harness-cosign", "harness-seal3", "harness-emergency"]
 
 [profile.release]
 lto = true
