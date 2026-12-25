@@ -15,3 +15,22 @@ Improvements found or offered after the primitives were frozen. Not applied: eac
   session): signed 5-bit windows for k P, 0.52 -> about 0.40 of Rust's
   time, verify 0.59 -> 0.47. Refused before the freeze to keep p384 still
   for its dependants; every row was already under 1.00.
+
+## blood/p256
+
+- **`Scalar.from_bytes` without a returned scalar** (offered by the
+  blood/shares session, 2026-12-25, before p256's last push: strike this out
+  if that push has it). Not `Scalar { m: scalar_of(b)? }` but the number
+  written in place:
+
+      let s = Scalar.zero()
+      errdefer s.wipe()
+      scalar_into(b, mut s.m)?
+      s
+
+  Measured on 205e282 in a scratch copy of blood/shares, built-in back end,
+  static archive, Linux x86-64: `Scalar::random` 36 -> 23 ns, 3.27 -> 1.90 of
+  Rust's time; scalar from bytes no real gain (2.97 -> 2.92); residue whole
+  copies unchanged; Blood's tests of shares pass. Not run: the differential,
+  clang. No public operation of blood/shares, unlock or cosign depends on it:
+  all are under 1.00 without it.
