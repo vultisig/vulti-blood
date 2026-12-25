@@ -237,6 +237,8 @@ class AgentRotations(
         val open: Boolean get() = state == State.STARTED || state == State.ARMED || state == State.FILLED
         /** Holds the login: no other change to it while open. */
         val holds: Boolean get() = open && !check
+        /** Whether the site may have the new password. */
+        val siteMayHaveIt: Boolean get() = changeFilled
 
         val json: JsonObject get() = buildMap {
             put("rotation_id", id); put("login_id", entryId); put("site", host); put("username", username)
@@ -351,11 +353,17 @@ class AgentRotations(
         if (session() !== s) throw AgentFailure(LOCKED)
         val minutes = choice.minutes.coerceIn(1, MAX_MINUTES)
         val picked = choice.ids.intersect(all.map { it.id }.toSet())
+        val over: List<Rotation>
         val g = synchronized(lock) {
             // As the user saw them: before the question, not after it.
             val logins = entries.filter { it.id in picked }.associate { it.id to allow(it) }
+            // The rotations of the logins picked again go on. The others end, and so do those from before a lock.
+            val sameUnlock = grant?.session === s
+            over = rotations.values.filter { !sameUnlock || it.entryId !in picked }
+            over.forEach { rotations.remove(it.id) }
             Grant(logins, clock() + minutes * 60_000L, s.slot.name, s, ++grants).also { grant = it; made.clear() }
         }
+        over.filter { it.open && !it.siteMayHaveIt }.forEach { throwAway(s, it.record) }
         changed(g)
         return all.filter { it.id in g.ids } to g.until
     }
@@ -396,11 +404,15 @@ class AgentRotations(
         return s to g
     }
 
+    private fun throwAway(s: VaultSession, record: String) {
+        s.contents.pending.firstOrNull { it.record == record }?.let { runCatching { s.resolve(it, SaveResolution.Reject) } }
+    }
+
     /** Discards the new password of each open rotation (begun before [startedBefore]) that never went into a change form. */
     private fun dropUnfilled(s: VaultSession, startedBefore: Long = Long.MAX_VALUE) {
-        val gone = synchronized(lock) { rotations.values.filter { it.open && !it.changeFilled && it.startedAt < startedBefore } }
+        val gone = synchronized(lock) { rotations.values.filter { it.open && !it.siteMayHaveIt && it.startedAt < startedBefore } }
         for (r in gone) {
-            s.contents.pending.firstOrNull { it.record == r.record }?.let { runCatching { s.resolve(it, SaveResolution.Reject) } }
+            throwAway(s, r.record)
             synchronized(lock) { rotations[r.id] = r.copy(state = State.ABORTED, armedUntil = null) }
         }
     }
@@ -883,7 +895,7 @@ class AgentRotations(
             return rotation(id)
         }
         // The change form had it: the site may have it, so it is not dropped.
-        if (r.changeFilled && s.contents.pending.any { it.record == r.record }) {
+        if (r.siteMayHaveIt && s.contents.pending.any { it.record == r.record }) {
             val kept = r.copy(state = State.ABORTED, armedUntil = null, keptForReview = true)
             synchronized(lock) { rotations[id] = kept }
             return kept

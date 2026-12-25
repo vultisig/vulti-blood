@@ -116,6 +116,29 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals("shop.example", asksAboutASite(d, "vulti_check_signin", mapOf("login_id" to id), null).first.oldSite)
     }
 
+    /** A new access is for the logins picked now: what the last one had begun for others ends. */
+    @Test fun aNewAccessEndsTheRotationsOfLoginsNotInIt() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        d.add("bank.example", "me", "password2")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val shop = login(d.state.entries, "shop.example")!!.id
+        val bank = login(d.state.entries, "bank.example")!!.id
+        val rot = tool(d, "vulti_start_rotation", mapOf("login_id" to shop))["rotation_id"]
+        tool(d, "vulti_arm_fill", mapOf("rotation_id" to rot, "form" to "login"))
+        requestAccess(d) { setOf(bank) }
+        assertNull(page(d, "shop.example"), "not allowed any more")
+        assertEquals("No such rotation.", toolError(d, "vulti_commit_rotation", mapOf("rotation_id" to rot)))
+        assertTrue(d.await("dropped") { it.pending.isEmpty() }.pending.isEmpty())
+        // After a lock, asked for before anything else.
+        val before = tool(d, "vulti_start_rotation", mapOf("login_id" to bank))["rotation_id"]
+        tool(d, "vulti_arm_fill", mapOf("rotation_id" to before, "form" to "login"))
+        d.lock()
+        unlockHosted(d, a)
+        requestAccess(d) { setOf(bank) }
+        assertNull(page(d, "bank.example"), "a rotation from before the lock")
+    }
+
     /** A JSON-RPC id is the client's own: the app and the server agent return it as it was written. */
     @Test fun aRequestsIdGoesBackAsItWasSent() {
         val (d, _, _) = newVault()

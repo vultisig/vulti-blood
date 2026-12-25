@@ -2638,7 +2638,9 @@ grant ends at that time, when the user presses End on the list's banner, or
 at `vulti_end_session`. A lock pauses it: while locked every tool answers
 that Vulti is locked, and the next unlock of the same vault carries the
 grant on until its time (another vault unlocked ends it). Rotations open at
-the lock are not carried on (below). While a grant
+the lock are not carried on (below). A new access is for the logins picked
+in it: open rotations of the others, and any from before a lock, end as at
+the end of a grant. While a grant
 holds, idle time does not lock the app, so an agent can work unattended for
 the time the user gave; every other lock (by hand, and on the Mac the
 computer sleeping, the screen locking or the window closing) still locks.
@@ -2688,7 +2690,7 @@ or check asks; the login's other sites are filled meanwhile. After the
 answer the access, the rotation and the login's sites are looked at again.
 An access asked for again after a tool moved a login still knows the sites
 the user had, for as long as the app runs. The Mac keeps the sites with
-the grant (below); a kept grant without them (an older version's) is not
+the grant (above); a kept grant without them (an older version's) is not
 taken on, and the agent asks again.
 
 **Listing.** A vault can hold hundreds of logins, too many for an agent's

@@ -63,7 +63,8 @@ enum AgentTest {
         print("-- agent: a password on a site the login did not have")
         let session = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)
         let shop = EntryList.new(site: "shop.example", username: "me", password: "Summer2024!")
-        try await session.save(shop)
+        let bank = EntryList.new(site: "bank.example", username: "me", password: "password2")
+        try await session.saveAll([shop, bank])
         let w = World()
         w.session = session
         let agent = agent(w)
@@ -134,6 +135,22 @@ enum AgentTest {
         try store.set(AgentRotations.keptAccount, try JSONSerialization.data(withJSONObject: old))
         let untold = await app().grant
         check(old["ids"] != nil && untold == nil, "an access kept without them is not taken on")
+
+        // A new access is for the logins picked now: what the last one had begun for others ends.
+        let both = AgentChoice(ids: [shop.id, bank.id], minutes: 30)
+        func begin(_ e: Entry) async -> String { await tool(agent, "vulti_start_rotation", ["login_id": e.id]).out?["rotation_id"] as? String ?? "" }
+        func waiting() async -> Int { await session.contents.pending.count }
+        await move("shop.example")
+        _ = await tool(agent, "vulti_set_username", ["login_id": shop.id, "username": "me"])
+        w.answer = both
+        _ = await tool(agent, "vulti_request_access", ["reason": "x"])
+        let left = await begin(shop)
+        _ = await tool(agent, "vulti_arm_fill", ["rotation_id": left, "form": "login"])
+        w.answer = AgentChoice(ids: [bank.id], minutes: 30)
+        _ = await tool(agent, "vulti_request_access", ["reason": "x"])
+        let leftFill = await agent.fill(host: "shop.example"), leftWaiting = await waiting()
+        let leftSaid = await tool(agent, "vulti_commit_rotation", ["rotation_id": left]).refused
+        check(leftFill == nil && leftWaiting == 0 && leftSaid == "No such rotation.", "a new access ends the rotations of logins not in it")
         await agent.end()
     }
 

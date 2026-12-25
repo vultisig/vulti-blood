@@ -277,6 +277,8 @@ actor AgentRotations {
         var check = false
         /// Holds the login: no other change to it while open.
         var holds: Bool { open && !check }
+        /// Whether the site may have the new password.
+        var siteMayHaveIt: Bool { changeFilled }
     }
 
     struct Grant: Sendable {
@@ -390,6 +392,11 @@ actor AgentRotations {
         // As the user saw them: before the question, not after it.
         var logins: [String: AgentAllowed] = [:]
         for e in entries where picked.contains(e.id) { logins[e.id] = allow(e) }
+        // The rotations of the logins picked again go on. The others end, and
+        // so do those from before a lock.
+        let sameUnlock = grant?.session == ObjectIdentifier(s)
+        let over = rotations.values.filter { !sameUnlock || !picked.contains($0.entryId) }
+        for r in over { rotations[r.id] = nil }
         let g = Grant(logins: logins, until: clock().addingTimeInterval(Double(minutes * 60)),
                       vault: s.stored.vaultPublicKey, session: ObjectIdentifier(s), number: given + 1)
         given = g.number
@@ -397,6 +404,7 @@ actor AgentRotations {
         made = []
         store(g)
         changed(g)
+        for r in over where r.open && !r.siteMayHaveIt { await throwAway(r.record, in: s) }
         return (all.filter { g.ids.contains($0.id) }, g.until)
     }
 
@@ -531,11 +539,15 @@ actor AgentRotations {
     /// `startedBefore`) that never went into a change form.
     private func dropUnfilled(in s: VaultSession?, startedBefore: Date = .distantFuture) async {
         guard let s else { return }
-        for (id, r) in rotations where r.open && !r.changeFilled && r.startedAt < startedBefore {
-            if let p = await s.contents.pending.first(where: { $0.record == r.record }) { try? await s.resolve(p, .reject) }
+        for (id, r) in rotations where r.open && !r.siteMayHaveIt && r.startedAt < startedBefore {
+            await throwAway(r.record, in: s)
             rotations[id]?.state = .aborted
             rotations[id]?.armedUntil = nil
         }
+    }
+
+    private func throwAway(_ record: String, in s: VaultSession) async {
+        if let p = await s.contents.pending.first(where: { $0.record == record }) { try? await s.resolve(p, .reject) }
     }
 
     static let lockedText = "Vulti is locked. The user needs to unlock it (with a second device) first."
@@ -1150,7 +1162,7 @@ actor AgentRotations {
             return try rotation(id)
         }
         // The change form had it: the site may have it, so it is not dropped.
-        if r.changeFilled, await s.contents.pending.contains(where: { $0.record == r.record }) {
+        if r.siteMayHaveIt, await s.contents.pending.contains(where: { $0.record == r.record }) {
             var kept = r
             kept.state = .aborted
             kept.armedUntil = nil
