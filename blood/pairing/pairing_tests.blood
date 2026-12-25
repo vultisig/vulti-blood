@@ -1,0 +1,332 @@
+// The Rust tests of the handshake (pairing.rs's own, tests/pairing.rs and
+// tests/pairing_v3.rs) that need no other module. Random bytes are made up:
+// SHA-256 of a seed and a count.
+namespace pairing
+
+@derive(Copy) struct Count { priv n: u64 }
+
+layer Made(seed: u64): pairing.shares.Vc {
+    let state: std.sync.Shared<std.sync.Mutex<Count>> = std.sync.Shared.new_mutex<Count>(Count { n: 0 })
+    fn entropy(mut buf: [u8]) -> i32 {
+        for i in 0..buf.len() {
+            if i % 32 == 0 {
+                let n = std.sync.Shared.with_mutex<Count, u64>(state, |mut c: Count| -> u64 { c.n = c.n + 1; c.n })
+                let b: [u8; 16] = [0; 16]
+                std.bytes.store_u64_le_slice(mut b, 0, seed)
+                std.bytes.store_u64_le_slice(mut b, 8, n)
+                let h = std.crypto.sha256(b)
+                let len = std.num.min(32, buf.len() - i)
+                let _ = std.slice.copy_bytes(mut buf[i..i + len], h[0..len])
+            }
+        }
+        0
+    }
+}
+
+/// The made-up device `n`: its P-256 key and its ML-DSA seed.
+fn ec(n: u8) -> [u8; 32] {
+    let k: [u8; 32] = [n; 32]
+    k[0] = 1
+    k
+}
+fn seed(n: u8) -> [u8; 32] { [n; 32] }
+
+/// A device in memory: which key it shows, which it signs with, and its
+/// ML-DSA key. An honest one is `me(n)`.
+@derive(Copy) struct Dev { shows: u8, ec: u8, pq: u8 }
+fn me(n: u8) -> Dev { Dev { shows: n, ec: n, pq: n } }
+
+layer Held(d: Dev): Identity {
+    fn public_key(mut out: [u8]) -> i32 {
+        let b = try { public_of(ec(d.shows))? } catch { _ => { return -1 } }
+        let _ = std.slice.copy_bytes(mut out[0..33], b)
+        33
+    }
+    fn sign(message: [u8], mut out: [u8]) -> i32 { try { sign_with(ec(d.ec), message, mut out)?.to_i32() } catch { _ => -1 } }
+    fn pq_seed(mut out: [u8]) -> i32 { let _ = std.slice.copy_bytes(mut out, seed(d.pq)); 0 }
+}
+
+fn pin(d: Dev) -> Pin fails { Error } { provide { Held(d) } { Pin.from_identity()? } }
+
+fn new(purpose: Purpose, d: Dev, s: u64) -> Initiator fails { Error } { provide { Made(s), Held(d) } { Initiator.new(purpose)? } }
+fn respond(o: Offer, d: Dev, allowed: Option<[Pin]>, s: u64) -> (Vec<u8>, Responder) fails { Error } {
+    provide { Made(s), Held(d) } { Responder.respond(o, allowed)? }
+}
+fn finish(move i: Initiator, d: Dev, response: [u8], allowed: Option<[Pin]>, s: u64) -> (Vec<u8>, Session) fails { Error } {
+    provide { Made(s), Held(d) } { Initiator.finish(move i, response, allowed)? }
+}
+
+/// Both ends; the offer travels as a QR text.
+fn connect(purpose: Purpose, a: Dev, b: Dev, a_allows: Option<[Pin]>, b_allows: Option<[Pin]>, s: u64) -> (Session, Session) fails { Error } {
+    let i = new(purpose, a, s)?
+    let o = try { Offer.from_qr(i.offer.to_qr())? } catch { e => { i.release(); fail e } }
+    let answered = try respond(o, b, b_allows, s + 1)
+    o.release()
+    match move answered {
+        .Err(e) => { i.release(); fail e },
+        .Ok(x) => {
+            let (response, waiting) = move x
+            match try finish(move i, a, response, a_allows, s + 2) {
+                .Err(e) => { waiting.release(); fail e },
+                .Ok(y) => {
+                    let (last, sa) = move y
+                    match try Responder.complete(move waiting, last) {
+                        .Ok(sb) => (move sa, move sb),
+                        .Err(e) => { sa.release(); fail e },
+                    }
+                },
+            }
+        },
+    }
+}
+
+/// The error `connect` ends with, or none.
+fn refused(a: Dev, b: Dev, a_allows: Option<[Pin]>, b_allows: Option<[Pin]>) -> Option<Error> {
+    match try connect(.Unlock, a, b, a_allows, b_allows, 40) {
+        .Ok(x) => { let (m, p) = move x; m.release(); p.release(); .None },
+        .Err(e) => .Some(e),
+    }
+}
+
+fn opens(mut s: Session, c: [u8], want: [u8]) -> bool {
+    match try s.open(c) { .Ok(v) => v.view_of() == want, .Err(_) => false }
+}
+fn fails_with(mut s: Session, c: [u8], want: Error) -> bool {
+    match try s.open(c) { .Ok(_) => false, .Err(e) => e == want }
+}
+
+test "first pairing opens a two-way session" {
+    let (m, p) = connect(.Pair, me(1), me(2), .None, .None, 10)?
+    defer m.release()
+    defer p.release()
+    assert Pin.of(m).same(pin(me(2))?) && Pin.of(p).same(pin(me(1))?)
+    assert m.code == p.code && m.code.len() == 6
+    assert p.purpose == .Pair
+    let c1 = m.seal("hello phone")?
+    let c2 = m.seal("second")?
+    assert opens(mut p, c1, "hello phone") && opens(mut p, c2, "second")
+    let back = p.seal("hello mac")?
+    assert opens(mut m, back, "hello mac")
+    // Nothing at all is a message too.
+    let empty = p.seal("")?
+    assert empty.len() == 16 && opens(mut m, empty, "")
+}
+
+test "replayed, reordered and reflected messages fail" {
+    let (m, p) = connect(.Unlock, me(1), me(2), .None, .None, 20)?
+    defer m.release()
+    defer p.release()
+    let c1 = m.seal("one")?
+    let c2 = m.seal("two")?
+    assert fails_with(mut p, c2, .Decrypt)
+    assert opens(mut p, c1, "one")
+    assert fails_with(mut p, c1, .Decrypt)
+    assert opens(mut p, c2, "two")
+    let mine = m.seal("three")?
+    assert fails_with(mut m, mine, .Decrypt)
+    assert fails_with(mut p, mine[0..15], .Decrypt)
+}
+
+test "the last counter does not wrap to the first" {
+    let (m, p) = connect(.Sync, me(1), me(2), .None, .None, 30)?
+    defer m.release()
+    defer p.release()
+    let first = m.seal("first")?
+    // As after 2^64 - 1 messages: the sender has none left to send.
+    m.send.counter = LAST
+    p.recv.counter = LAST
+    let last = try m.seal("last")
+    assert last is .Err(.Malformed)
+    // Nor does the receiver count past the end and take message 0 again.
+    let reused: Vec<u8> = std.Vec.zeroed_u8(20)
+    let key: [u8; 32] = [0; 32]
+    key_of(m.send.key, mut key)
+    let msg: [u8] = "last"
+    std.crypto.chacha20_poly1305_seal_into(key, m.send.nonce(), m.session_id, msg, mut reused)?
+    assert fails_with(mut p, reused, .Malformed)
+    assert fails_with(mut p, first, .Malformed)
+    assert p.recv.counter == LAST
+}
+
+fn qr_says(text: str, o: Offer) -> bool {
+    match try Offer.from_qr(text) {
+        .Ok(x) => {
+            let (a, b): ([u8; 116], [u8; 116]) = ([0; 116], [0; 116])
+            x.put(mut a)
+            o.put(mut b)
+            x.release()
+            a == b
+        },
+        .Err(_) => false,
+    }
+}
+fn no_qr(text: str) -> bool {
+    match try Offer.from_qr(text) { .Ok(x) => { x.release(); false }, .Err(e) => e == Error.Malformed }
+}
+
+test "a QR text round-trips, with the link and without, and garbage does not" {
+    let i = new(.Reshare, me(1), 50)?
+    defer i.release()
+    let qr = i.offer.to_qr()
+    assert qr.starts_with("VULTI1:") && qr.len() == 239
+    let link = qr_link(qr)
+    assert link == "https://vulti.org/c#$qr"
+    for t in [qr.clone(), link, "HTTPS://VULTI.ORG/C#$qr", " http://vulti.org/c#$qr \u{3000}"] {
+        assert unlink_qr(t) == qr && qr_says(t, i.offer)
+    }
+    let low: Vec<u8> = []
+    let long: [u8] = qr
+    for c in long[7..239] { low.push(if c >= 'A' && c <= 'F' { c + 32 } else { c }) }
+    let lower = std.text.from_utf8(low)?
+    assert qr_says("VULTI1:$lower", i.offer)
+    for t in ["", "VULTI1:", "VULTI1:00FF", "https://example.com", "https://vulti.org/c#", "https://example.com/c#$qr", "vulti1:$lower"] { assert no_qr(t) }
+    assert no_qr(qr[..237])
+    assert qr_link("VULTIK1:00") == "VULTIK1:00" && qr_link("WIFI:S:x;;") == "WIFI:S:x;;"
+}
+
+test "an offer of another version, length or purpose is refused; its secret is not shown" {
+    let i = new(.Pair, me(1), 51)?
+    defer i.release()
+    let b: [u8; 116] = [0; 116]
+    i.offer.put(mut b)
+    assert b[0] == 3 && b[1] == 1
+    for v in [0u8, 1, 2, 4] {
+        let c = b
+        c[0] = v
+        let r = try Offer.from_bytes(c)
+        match move r { .Ok(o) => { o.release(); assert false }, .Err(e) => { assert e == Error.Malformed } }
+    }
+    for n in [0u64, 115] {
+        match try Offer.from_bytes(b[0..n]) { .Ok(o) => { o.release(); assert false }, .Err(e) => { assert e == Error.Malformed } }
+    }
+    let c = b
+    c[1] = 7
+    match try Offer.from_bytes(c) { .Ok(o) => { o.release(); assert false }, .Err(e) => { assert e == Error.Malformed } }
+    for k in 100..116 { b[k] = 0xa7 }
+    let o = Offer.from_bytes(b)?
+    let shown = o.show()
+    o.release()
+    assert !shown.contains("a7a7") && shown.contains("purpose: Pair") && shown.ends_with("secret: \"<redacted>\" }")
+}
+
+test "pinned devices only" {
+    let (mac, phone) = ([pin(me(1))?], [pin(me(2))?])
+    assert refused(me(1), me(2), .Some(phone), .Some(mac)).is_none()
+    // Phone refuses a QR shown by a device it has not pinned; Mac an answer
+    // from one, even one that saw the QR; nobody is pinned in an empty list.
+    assert refused(me(3), me(2), .None, .Some(mac)) == .Some(.UnknownDevice)
+    assert refused(me(1), me(3), .Some(phone), .None) == .Some(.UnknownDevice)
+    let none: Vec<Pin> = []
+    assert refused(me(1), me(2), .Some(none), .None) == .Some(.UnknownDevice)
+}
+
+test "claiming a pinned identity without its keys fails" {
+    // Shows device 2's P-256 key, signs with 3's; its own ML-DSA key pinned.
+    let fake = Dev { shows: 2, ec: 3, pq: 3 }
+    let as_fake = [pin(fake)?]
+    assert refused(me(1), fake, .Some(as_fake), .None) == .Some(.HandshakeFailed)
+    assert refused(fake, me(1), .None, .Some(as_fake)) == .Some(.HandshakeFailed)
+    // Has device 2's P-256 key, but not its ML-DSA key.
+    let split = Dev { shows: 2, ec: 2, pq: 4 }
+    let real = [pin(me(2))?]
+    assert refused(me(1), split, .Some(real), .None) == .Some(.UnknownDevice)
+    assert refused(split, me(1), .None, .Some(real)) == .Some(.UnknownDevice)
+}
+
+/// What `finish` says to a response with byte `at` changed, or to one made
+/// for the same offer with its byte `offer_at` changed.
+fn damaged(at: u64, offer_at: u64) -> Option<Error> {
+    try {
+        let i = new(.Pair, me(1), 60)?
+        let b: [u8; 116] = [0; 116]
+        i.offer.put(mut b)
+        if offer_at < 116 { b[offer_at] = b[offer_at] ^ 3 }
+        let o = try { Offer.from_bytes(b)? } catch { e => { i.release(); fail e } }
+        let answered = try respond(o, me(2), .None, 61)
+        o.release()
+        match move answered {
+            .Err(e) => { i.release(); .Some(e) },
+            .Ok(x) => {
+                let (response, waiting) = move x
+                waiting.release()
+                if at < response.len() { response[at] = response[at] ^ 1 }
+                match try finish(move i, me(1), response, .None, 62) {
+                    .Ok(y) => { let (_, s) = move y; s.release(); .None },
+                    .Err(e) => .Some(e),
+                }
+            },
+        }
+    } catch { e => .Some(e) }
+}
+
+test "tampering with any part of a response fails" {
+    let none: u64 = 100000
+    assert damaged(none, none).is_none()
+    // Identity, ephemeral, KEM key (start, end), ML-DSA key, tag, ML-DSA
+    // signature, ECDSA signature.
+    for at in [0u64, 40, 82, 1265, 1266, 3217, 3218, 3250, 5000, 6570] { assert damaged(at, none).is_some() }
+    // An offer that was changed on the way: the purpose, the session id, the
+    // secret (someone who did not see the QR).
+    for at in [1u64, 5, 100] { assert damaged(none, at) == .Some(.HandshakeFailed) }
+}
+
+/// What `complete` says to a finish with byte `at` changed, if there is one.
+fn damaged_finish(at: u64) -> Option<Error> {
+    try {
+        let i = new(.Pair, me(1), 70)?
+        match try respond(i.offer, me(2), .None, 71) {
+            .Err(e) => { i.release(); .Some(e) },
+            .Ok(x) => {
+                let (response, waiting) = move x
+                match try finish(move i, me(1), response, .None, 72) {
+                    .Err(e) => { waiting.release(); .Some(e) },
+                    .Ok(y) => {
+                        let (last, s) = move y
+                        s.release()
+                        if at < last.len() { last[at] = last[at] ^ 1 }
+                        match try Responder.complete(move waiting, last) { .Ok(z) => { z.release(); .None }, .Err(e) => .Some(e) }
+                    },
+                }
+            },
+        }
+    } catch { e => .Some(e) }
+}
+
+test "tampering with any part of a finish fails" {
+    assert damaged_finish(100000).is_none()
+    // The KEM's ciphertext (another secret, so the tag is wrong), the ML-DSA
+    // key, the tag, both signatures.
+    for at in [0u64, 544, 1087, 1088, 3039, 3040, 3071, 3072, 5000] { assert damaged_finish(at) == .Some(.HandshakeFailed) }
+    assert damaged_finish(6390).is_some()
+}
+
+/// Some point of P-384.
+fn some_key(s: u64) -> pairing.shares.c384.Public fails { Error } {
+    let i = new(.Pair, me(1), s)?
+    let p = i.offer.ephemeral
+    i.release()
+    p
+}
+
+test "a roster: ids, peers, and eight digits that change with any of it" {
+    let r = Roster.new()
+    r.insert(3, pin(me(3))?)
+    r.insert(1, pin(me(1))?)
+    r.insert(2, pin(me(4))?)
+    r.insert(2, pin(me(2))?)
+    let ids: Vec<u8> = []
+    for d in r.devices() { ids.push(d.id) }
+    assert ids == [1u8, 2, 3]
+    assert r.id_of(pin(me(2))?.ec) == .Some(2) && r.id_of(pin(me(4))?.ec).is_none()
+    let peers = r.peers_of(1)
+    assert peers.len() == 2 && peers[0].same(pin(me(2))?) && peers[1].same(pin(me(3))?)
+    let (vault, other) = (some_key(80)?, some_key(81)?)
+    let fp = r.fingerprint(vault)
+    assert fp.len() == 9 && fp.byte(4) == ' ' && fp == r.fingerprint(vault) && fp != r.fingerprint(other)
+    // The ML-DSA key is in the digits too.
+    r.insert(1, pin(Dev { shows: 1, ec: 1, pq: 9 })?)
+    let changed = r.fingerprint(vault)
+    assert fp != changed
+    r.insert(1, pin(me(1))?)
+    assert fp == r.fingerprint(vault)
+}

@@ -1,0 +1,353 @@
+// EXPERIMENT, not shipped: this package as C functions, for the differential
+// harness (../../harness-pairing) and nothing else.
+//
+// Every function gives the count of bytes it wrote into `out` plus one, or a
+// code below zero, so 0 is always a trap (blood_last_trap_code() says which).
+// Buffers are the caller's; `out` shares no byte with an input.
+//
+// A handshake's state crosses as bytes between the calls, which the module
+// itself never does. The forms:
+//   identity   the P-256 scalar (32) ‖ the ML-DSA seed (32) ‖ which call
+//              fails (1: 0 none, 1 public_key, 2 pq, 3 sign) ‖ 1 and the
+//              public key it claims, or 0 and nothing (1 + 33)
+//   allowed    0; or 1 and pins, each a P-256 key (33) ‖ an ML-DSA key (1952)
+//   initiator  the offer (116) ‖ the ephemeral scalar (48)
+//   responder  the offer (116) ‖ th1 (32) ‖ x (48) ‖ the KEM seed (64) ‖ the
+//              ML-DSA key of the pin, or nothing
+//   session    purpose (1) ‖ session id (16) ‖ peer (33 ‖ 1952) ‖ code (6) ‖
+//              the key and counter to send with (32 ‖ 8, big-endian) ‖ to
+//              receive with
+//   roster     each an id (1) and a pin
+// An answer of two parts has the length of the first (u32, little-endian) in
+// front.
+namespace pairing.seam
+
+const BAD_ARG: i64 = -1
+const TOO_SMALL: i64 = -2
+/// What a failing identity answers.
+const REFUSED: i32 = -77
+
+fn code(e: pairing.Error) -> i64 {
+    match e {
+        .BadPoint => -101,
+        .Malformed => -102,
+        .HandshakeFailed => -103,
+        .UnknownDevice => -104,
+        .Decrypt => -105,
+        .DeviceKey => -106,
+        .Identity { code } => -1000 + code.to_i64(),
+        .NoRandom => -107,
+    }
+}
+
+@derive(Copy) priv struct At { priv at: u64 }
+
+fn start() -> std.sync.Shared<std.sync.Mutex<At>> { std.sync.Shared.new_mutex<At>(At { at: 0 }) }
+
+fn advance(state: std.sync.Shared<std.sync.Mutex<At>>, n: u64) -> u64 {
+    std.sync.Shared.with_mutex<At, u64>(state, |mut st: At| -> u64 {
+        let from = st.at
+        st.at = from + n
+        from
+    })
+}
+
+/// The caller's random bytes, handed out in order; none twice.
+layer Given(bytes: [u8], state: std.sync.Shared<std.sync.Mutex<At>>): pairing.shares.Vc {
+    fn entropy(mut buf: [u8]) -> i32 {
+        let from = advance(state, buf.len())
+        if from + buf.len() > bytes.len() { return -1 }
+        let _ = std.slice.copy_bytes(mut buf, bytes[from..(from + buf.len())])
+        0
+    }
+}
+
+fn report(move state: std.sync.Shared<std.sync.Mutex<At>>, mut used: [u8]) {
+    std.bytes.store_u64_le_slice(mut used, 0, advance(state, 0))
+    std.sync.Shared.release_mutex<At>(move state)
+}
+
+/// pairing.Software, or a device that lies or refuses, by `who`.
+layer Who(who: [u8]): pairing.Identity needs { pairing.Identity } {
+    fn public_key(mut out: [u8]) -> i32 {
+        if who[64] == 1 { return REFUSED }
+        if who[65] == 1 {
+            let _ = std.slice.copy_bytes(mut out[0..33], who[66..99])
+            return 33
+        }
+        pairing.Identity.public_key(mut out)
+    }
+    fn sign(message: [u8], mut out: [u8]) -> i32 { if who[64] == 3 { REFUSED } else { pairing.Identity.sign(message, mut out) } }
+    fn pq_seed(mut seed: [u8]) -> i32 { if who[64] == 2 { REFUSED } else { pairing.Identity.pq_seed(mut seed) } }
+}
+
+fn is_who(w: [u8]) -> bool { (w.len() == 66 && w[65] == 0) || (w.len() == 99 && w[65] == 1) }
+
+/// `b` into `out`; `b` is wiped.
+fn put(mut b: std.bytes.Bytes, mut out: [u8]) -> i64 {
+    let n = b.len()
+    let r = if n > out.len() { TOO_SMALL } else {
+        let _ = std.slice.copy_bytes(mut out[0..n], b.view_of())
+        n.to_i64() + 1
+    }
+    b.zeroize()
+    r
+}
+
+const PIN: u64 = 1985
+
+fn pins_of(b: [u8]) -> Vec<pairing.Pin> fails { pairing.Error } {
+    let out: Vec<pairing.Pin> = []
+    if b.len() % PIN != 0 { fail .Malformed }
+    for i in 0..b.len() / PIN { out.push(pairing.pin_of(b[(i * PIN)..((i + 1) * PIN)])?) }
+    out
+}
+
+/// Room for any state or message, so that none moves as it grows.
+fn room() -> std.bytes.Bytes { std.bytes.Bytes.with_capacity(16384) }
+
+fn text(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+fn new_into(purpose: u8, mut b: std.bytes.Bytes) needs { pairing.shares.Vc, pairing.Identity } fails { pairing.Error } {
+    let i = pairing.Initiator.new(pairing.Purpose.from_u8(purpose)?)?
+    i.put_state(mut b)
+    i.release()
+}
+
+/// `Initiator::new`: the initiator's state.
+@export("vpr_new")
+pub fn vpr_new(purpose: u8, who: [u8], random: [u8], mut out: [u8], mut used: [u8]) -> i64 {
+    if used.len() != 8 || !is_who(who) { return BAD_ARG }
+    let state = start()
+    let b = room()
+    let r = provide { Given(random, state), pairing.Software(who[0..32], who[32..64]), Who(who) } {
+        try { new_into(purpose, mut b)?; 0 } catch { e => code(e) }
+    }
+    report(move state, mut used)
+    if r != 0 { return r }
+    put(mut b, mut out)
+}
+
+/// Behind a length of four bytes.
+fn part(mut b: std.bytes.Bytes, x: [u8]) {
+    b.push_u32_le(x.len().to_u32())
+    b.push_bytes(x)
+}
+
+fn respond_into(offer: [u8], allowed: [u8], mut b: std.bytes.Bytes) needs { pairing.shares.Vc, pairing.Identity } fails { pairing.Error } {
+    let pins = pins_of(allowed[1..allowed.len()])?
+    let o = pairing.Offer.from_bytes(offer)?
+    let r = if allowed[0] == 1 { try pairing.Responder.respond(o, .Some(pins)) } else { try pairing.Responder.respond(o, .None) }
+    o.release()
+    match move r {
+        .Ok(x) => {
+            let (message, responder) = move x
+            part(mut b, message)
+            responder.put_state(mut b)
+            responder.release()
+        },
+        .Err(e) => { fail e },
+    }
+}
+
+/// `Offer::from_bytes` and `Responder::respond`: the response, then the
+/// responder's state.
+@export("vpr_respond")
+pub fn vpr_respond(offer: [u8], who: [u8], allowed: [u8], random: [u8], mut out: [u8], mut used: [u8]) -> i64 {
+    if used.len() != 8 || !is_who(who) || allowed.len() == 0 { return BAD_ARG }
+    let state = start()
+    let b = room()
+    let r = provide { Given(random, state), pairing.Software(who[0..32], who[32..64]), Who(who) } {
+        try { respond_into(offer, allowed, mut b)?; 0 } catch { e => code(e) }
+    }
+    report(move state, mut used)
+    if r != 0 { return r }
+    put(mut b, mut out)
+}
+
+fn finish_into(state: [u8], response: [u8], allowed: [u8], mut b: std.bytes.Bytes) needs { pairing.shares.Vc, pairing.Identity } fails { pairing.Error } {
+    let pins = pins_of(allowed[1..allowed.len()])?
+    let i = pairing.Initiator.of_state(state)?
+    let r = if allowed[0] == 1 { try pairing.Initiator.finish(move i, response, .Some(pins)) } else { try pairing.Initiator.finish(move i, response, .None) }
+    match move r {
+        .Ok(x) => {
+            let (message, session) = move x
+            part(mut b, message)
+            session.put_state(mut b)
+            session.release()
+        },
+        .Err(e) => { fail e },
+    }
+}
+
+/// `Initiator::finish`: the finish message, then the session.
+@export("vpr_finish")
+pub fn vpr_finish(initiator: [u8], who: [u8], response: [u8], allowed: [u8], random: [u8], mut out: [u8], mut used: [u8]) -> i64 {
+    if used.len() != 8 || !is_who(who) || allowed.len() == 0 || initiator.len() != 164 { return BAD_ARG }
+    let state = start()
+    let b = room()
+    let r = provide { Given(random, state), pairing.Software(who[0..32], who[32..64]), Who(who) } {
+        try { finish_into(initiator, response, allowed, mut b)?; 0 } catch { e => code(e) }
+    }
+    report(move state, mut used)
+    if r != 0 { return r }
+    put(mut b, mut out)
+}
+
+fn complete_into(s: [u8], finish: [u8], mut b: std.bytes.Bytes) fails { pairing.Error } {
+    let r = pairing.Responder.of_state(s)?
+    let session = pairing.Responder.complete(move r, finish)?
+    session.put_state(mut b)
+    session.release()
+}
+
+/// `Responder::complete`: the session.
+@export("vpr_complete")
+pub fn vpr_complete(responder: [u8], finish: [u8], mut out: [u8]) -> i64 {
+    if responder.len() != 260 && responder.len() != 260 + 1952 { return BAD_ARG }
+    let b = room()
+    let r = try { complete_into(responder, finish, mut b)?; 0 } catch { e => code(e) }
+    if r != 0 { return r }
+    put(mut b, mut out)
+}
+
+/// `Session::seal` (op 0) or `open` (op 1) of `data`; the session's counters
+/// move on in `session`.
+@export("vpr_session")
+pub fn vpr_session(mut session: [u8], op: i64, data: [u8], mut out: [u8]) -> i64 {
+    let s = try { pairing.Session.of_state(session)? } catch { _ => { return BAD_ARG } }
+    let r = if op == 0 { try s.seal(data) } else { try s.open(data) }
+    s.put_counters(mut session)
+    s.release()
+    match move r {
+        .Ok(v) => {
+            let n = v.len()
+            if n > out.len() { std.Vec.zeroize(mut v); return TOO_SMALL }
+            let _ = std.slice.copy_bytes(mut out[0..n], v)
+            std.Vec.zeroize(mut v)
+            n.to_i64() + 1
+        },
+        .Err(e) => code(e),
+    }
+}
+
+/// Offers and QR texts, by `op`:
+///   1 `from_bytes`, then `to_bytes`        2 `from_qr`, then `to_bytes`
+///   3 `to_qr` of an offer's bytes          4 its `Debug`
+///   5 `qr_link` of a text                  6 `unlink_qr`
+@export("vpr_offer")
+pub fn vpr_offer(op: i64, a: [u8], mut out: [u8]) -> i64 {
+    let b = std.bytes.Bytes.with_capacity(a.len() + 1024)
+    if op == 5 || op == 6 || op == 2 {
+        let .Some(t) = text(a) else { return BAD_ARG }
+        if op == 5 {
+            let s = pairing.qr_link(t)
+            b.push_str(s)
+            std.text.zeroize(mut s)
+        } else if op == 6 {
+            b.push_str(pairing.unlink_qr(t))
+        } else {
+            match try pairing.Offer.from_qr(t) {
+                .Ok(o) => { pairing.put_offer(mut b, o); o.release() },
+                .Err(e) => { return code(e) },
+            }
+        }
+        return put(mut b, mut out)
+    }
+    match try pairing.Offer.from_bytes(a) {
+        .Err(e) => { return code(e) },
+        .Ok(o) => {
+            if op == 1 { pairing.put_offer(mut b, o) }
+            if op == 3 {
+                let s = o.to_qr()
+                b.push_str(s)
+                std.text.zeroize(mut s)
+            }
+            if op == 4 { b.push_str(o.show()) }
+            o.release()
+        },
+    }
+    put(mut b, mut out)
+}
+
+fn roster_into(op: i64, r: pairing.Roster, a: [u8], mut b: std.bytes.Bytes) fails { pairing.Error } {
+    if op == 1 {
+        if r.id_of(pairing.dec(a)?) is .Some(id) { b.push_byte(id) }
+    } else if op == 2 {
+        for p in r.peers_of(a[0]) { pairing.put_pin(mut b, p) }
+    } else {
+        b.push_str(r.fingerprint(pairing.dec384(a)?))
+    }
+}
+
+/// Of a roster (its entries put in one by one): 1 `id_of` the key `a` (its
+/// id or nothing), 2 `peers_of` the id a[0], 3 `fingerprint` with the vault
+/// key `a`.
+@export("vpr_roster")
+pub fn vpr_roster(op: i64, roster: [u8], a: [u8], mut out: [u8]) -> i64 {
+    if roster.len() % (PIN + 1) != 0 || a.len() == 0 { return BAD_ARG }
+    let r = pairing.Roster.new()
+    for i in 0..roster.len() / (PIN + 1) {
+        let at = i * (PIN + 1)
+        let p = try { pairing.pin_of(roster[(at + 1)..(at + 1 + PIN)])? } catch { e => { return code(e) } }
+        r.insert(roster[at], move p)
+    }
+    let b = std.bytes.Bytes.with_capacity(roster.len() + 64)
+    let e = try { roster_into(op, r, a, mut b)?; 0 } catch { e => code(e) }
+    if e != 0 { return e }
+    put(mut b, mut out)
+}
+
+/// `SoftwareIdentity::generate`: its two keys, 64 bytes.
+@export("vpr_generate")
+pub fn vpr_generate(random: [u8], mut out: [u8], mut used: [u8]) -> i64 {
+    if used.len() != 8 { return BAD_ARG }
+    let state = start()
+    let b = std.bytes.Bytes.with_capacity(64)
+    let r = provide { Given(random, state) } {
+        match try pairing.SoftwareIdentity.generate() {
+            .Ok(s) => {
+                s.put_state(mut b)
+                s.release()
+                0
+            },
+            .Err(e) => code(e),
+        }
+    }
+    report(move state, mut used)
+    if r != 0 { return r }
+    put(mut b, mut out)
+}
+
+/// Of an identity: 1 `Pin::from_identity`, 2 its ECDSA signature of `msg`.
+@export("vpr_identity")
+pub fn vpr_identity(op: i64, who: [u8], msg: [u8], mut out: [u8]) -> i64 {
+    if !is_who(who) { return BAD_ARG }
+    let b = room()
+    let r: i64 = provide { pairing.Software(who[0..32], who[32..64]), Who(who) } {
+        if op == 1 {
+            try { pairing.put_pin(mut b, pairing.Pin.from_identity()?); 0 } catch { e => code(e) }
+        } else {
+            let sig: [u8; 256] = [0; 256]
+            let n = pairing.Identity.sign(msg, mut sig)
+            if n >= 0 { b.push_bytes(sig[0..n.to_u64()]); 0 } else { -1000 + n.to_i64() }
+        }
+    }
+    if r != 0 { return r }
+    put(mut b, mut out)
+}
+
+/// A purpose read from JSON (bytes, as serde_json's `from_slice`), and
+/// written.
+@export("vpr_purpose")
+pub fn vpr_purpose(json: [u8], mut out: [u8]) -> i64 {
+    let .Some(doc) = pairing.shares.sjson.Doc.parse(json, pairing.shares.sjson.Limits {}) else { return code(.Malformed) }
+    let .Some(p) = pairing.Purpose.from_json(doc.root()) else { return code(.Malformed) }
+    let b = std.bytes.Bytes.new()
+    b.push_byte('"')
+    b.push_str(p.name())
+    b.push_byte('"')
+    put(mut b, mut out)
+}

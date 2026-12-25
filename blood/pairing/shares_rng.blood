@@ -1,0 +1,64 @@
+// A COPY of blood/shares/rng.blood (harness-pairing/sync-copies.sh): edit there.
+// EXPERIMENT, not shipped (reports/crypto/rng.md).
+//
+// vulti-core's rng.rs: the system's random generator behind the trait a
+// module asks for its bytes. In Rust that is `rand_core::CryptoRng` and the
+// unit value `OsRng`; here it is the service `Vc` (as blood/keys and
+// blood/seal name it) and the layer `System`, which blood/keys/rng.blood has
+// too. A module here only ever says `needs { Vc }`: the caller's bytes are
+// an input, as Rust's `rng: &mut impl CryptoRng` is.
+//
+// `next_u32` and `next_u64` ask for 4 and 8 bytes and read them little-endian,
+// and wipe them; the number is the caller's. rng.rs panics when the system
+// has no randomness; this fails with `NoRandom`, the room wiped, and there is
+// no other source.
+namespace pairing.shares
+
+/// getentropy(2): fills all of `buf` (at most 256 bytes) and gives 0, or
+/// gives -1 and promises nothing about `buf`. It has no short read.
+pub extern service Os {
+    fn getentropy(mut buf: [u8]) -> i32 = "getentropy";
+}
+
+/// Random bytes.
+pub service Vc {
+    /// Fills all of `buf` (at most 256 bytes) and gives 0, or gives anything
+    /// else and promises nothing about `buf`.
+    fn entropy(mut buf: [u8]) -> i32;
+}
+
+/// `OsRng`.
+pub layer System: Vc needs { Os } {
+    fn entropy(mut buf: [u8]) -> i32 { Os.getentropy(mut buf) }
+}
+
+/// The most getentropy fills in one call.
+const STEP: u64 = 256
+
+/// `fill_bytes`: all of `out`, or `NoRandom` and `out` zero.
+pub fn fill_bytes(mut out: [u8]) needs { Vc } fails { Error } {
+    let n = out.len()
+    let at: u64 = 0
+    while at < n {
+        let end = if n - at > STEP { at + STEP } else { n }
+        if Vc.entropy(mut out[at..end]) != 0 {
+            std.mem.volatile_zero(mut out)
+            fail .NoRandom
+        }
+        at = end
+    }
+}
+
+pub fn next_u32() -> u32 needs { Vc } fails { Error } {
+    let b: [u8; 4] = [0; 4]
+    defer std.mem.volatile_zero(mut b)
+    fill_bytes(mut b)?
+    std.bytes.load_u32_le(b, 0)
+}
+
+pub fn next_u64() -> u64 needs { Vc } fails { Error } {
+    let b: [u8; 8] = [0; 8]
+    defer std.mem.volatile_zero(mut b)
+    fill_bytes(mut b)?
+    std.bytes.load_u64_le(b, 0)
+}

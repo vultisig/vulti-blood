@@ -1,0 +1,175 @@
+// A COPY of blood/pqid/pqid.blood (harness-pairing/sync-copies.sh): edit there.
+// EXPERIMENT, not shipped. The post-quantum half of a device's identity key:
+// ML-DSA-65 (FIPS 204). A port of crates/vulti-core/src/pq_identity.rs, on
+// the ML-DSA of blood/mldsa (the mldsa_*.blood copies, namespace pqid.mldsa).
+//
+// The key is its 32-byte seed; the key pair is made again from it for every
+// `public` and every signature, as the Rust does.
+//
+// Randomness is the caller's. Where the Rust draws 32 bytes from its `rng`
+// and wipes them, the function here is handed them (`mut`) and leaves them
+// zero: a caller cannot use the same bytes twice by keeping them.
+//
+// Secret: the seed, the expanded signing key and the signing randomness. This
+// file does nothing with them but copy, hand them to pqid.mldsa and wipe: no
+// branch, index or length here depends on their value. The branches of this
+// file are on lengths and on whether pqid.mldsa answered with an error, both
+// public. Verification handles public data only and is VARIABLE TIME.
+namespace pairing.pqid
+
+/// FIPS 204 key-generation seed xi.
+pub const SEED_LEN: u64 = 32
+/// ML-DSA-65 public key.
+pub const PUBLIC_LEN: u64 = 1952
+/// ML-DSA-65 signature.
+pub const SIG_LEN: u64 = 3309
+/// The signing randomness.
+pub const RND_LEN: u64 = 32
+/// The expanded signing key, which never leaves this file.
+const SECRET_LEN: u64 = 4032
+
+/// The Rust core's errors that this module gives.
+@derive(Copy, Eq, Show) pub enum Error {
+    /// A seed or a public key of the wrong length.
+    Malformed,
+    /// `verify`: the signature is not this key's over this message.
+    HandshakeFailed,
+    /// `verify_in`: the same, under a context of the caller.
+    BadRetirement,
+    /// Signing failed; the text is `SIGNING_FAILED`.
+    DeviceKey,
+}
+
+/// The text the Rust's `Error::DeviceKey` carries from here.
+pub const SIGNING_FAILED: str = "ML-DSA signing failed"
+
+/// The FIPS 204 context string: a signature made here is never valid
+/// anywhere else that uses the same key.
+fn context() -> [u8] { "vulti/id/v3" }
+
+/// A device's ML-DSA-65 signing key, held as its seed. Whoever has this
+/// value releases it, which wipes the seed (the Rust's `Drop`).
+pub linear struct PqIdentity { priv seed: Vec<u8> }
+
+/// An ML-DSA-65 public key.
+@derive(Eq) pub struct PqPublic { pub bytes: [u8; 1952] }
+
+fn held(seed: [u8]) -> PqIdentity {
+    let bytes: Vec<u8> = std.Vec.zeroed_u8(SEED_LEN)
+    let _ = std.slice.copy_bytes(mut bytes, seed)
+    PqIdentity { seed: bytes }
+}
+
+/// A new key from 32 random bytes of the caller's, which are zero
+/// afterwards (the Rust fills the seed from its `rng`).
+pub fn PqIdentity.generate(mut random: [u8; 32]) -> PqIdentity {
+    let k = held(random)
+    std.mem.volatile_zero(mut random)
+    k
+}
+
+pub fn PqIdentity.from_seed(seed: [u8; 32]) -> PqIdentity { held(seed) }
+
+/// `.Malformed` unless `seed` is 32 bytes.
+pub fn PqIdentity.from_slice(seed: [u8]) -> PqIdentity fails { Error } {
+    if seed.len() != SEED_LEN { fail .Malformed }
+    held(seed)
+}
+
+/// The seed, for the platform to keep wrapped.
+pub fn PqIdentity.seed(k: PqIdentity) -> [u8] from { k } { k.seed.view_of() }
+
+/// Another holder of the same seed (the Rust's `Clone`), released on its own.
+pub fn PqIdentity.duplicate(k: PqIdentity) -> PqIdentity { held(k.seed.view_of()) }
+
+/// Wipes the seed, then frees it.
+pub fn PqIdentity.release(move k: PqIdentity) {
+    let PqIdentity { seed } = move k
+    std.mem.volatile_zero(mut seed)
+}
+
+/// The key pair of the seed: the public key into `pk`, the expanded signing
+/// key into `sk`, which the caller wipes.
+fn pair(k: PqIdentity, mut pk: [u8; 1952], mut sk: [u8; 4032]) {
+    // Three lengths, all fixed above: this cannot fail.
+    match try pairing.pqid.mldsa.keygen_internal(k.seed.view_of(), mut pk, mut sk) {
+        .Ok(_) => {},
+        .Err(_) => { assert false },
+    }
+}
+
+pub fn PqIdentity.public(k: PqIdentity) -> PqPublic {
+    let out = PqPublic { bytes: [0; 1952] }
+    let sk: [u8; 4032] = [0; 4032]
+    defer std.mem.volatile_zero(mut sk)
+    pair(k, mut out.bytes, mut sk)
+    out
+}
+
+/// A hedged signature: fresh randomness, so a fault or a repeated message
+/// gives nothing away. `rnd` is zero afterwards.
+pub fn PqIdentity.sign(k: PqIdentity, message: [u8], mut rnd: [u8; 32]) -> [u8; 3309] fails { Error } {
+    k.sign_in(context(), message, mut rnd)?
+}
+
+/// `sign` under another FIPS 204 context (a vault's retire key,
+/// `vulti/retire/v3`), so the signature is valid nowhere else. `.DeviceKey`
+/// when ML-DSA refuses (a context over 255 bytes; the signing loop giving
+/// up, which does not happen). `rnd` is zero afterwards, also on failure.
+pub fn PqIdentity.sign_in(k: PqIdentity, ctx: [u8], message: [u8], mut rnd: [u8; 32]) -> [u8; 3309] fails { Error } {
+    // The Rust leaves libcrux's expanded signing key unwiped; here it is
+    // wiped, with the seed's holder wiped on release.
+    let sk: [u8; 4032] = [0; 4032]
+    defer std.mem.volatile_zero(mut sk)
+    defer std.mem.volatile_zero(mut rnd)
+    let pk: [u8; 1952] = [0; 1952]
+    pair(k, mut pk, mut sk)
+    let sig: [u8; 3309] = [0; 3309]
+    match try pairing.pqid.mldsa.sign(sk, message, ctx, rnd, mut sig) {
+        .Ok(_) => {},
+        .Err(_) => { fail .DeviceKey },
+    }
+    sig
+}
+
+/// `.Malformed` unless `bytes` is 1952 bytes.
+pub fn PqPublic.from_bytes(bytes: [u8]) -> PqPublic fails { Error } {
+    if bytes.len() != PUBLIC_LEN { fail .Malformed }
+    let out = PqPublic { bytes: [0; 1952] }
+    let _ = std.slice.copy_bytes(mut out.bytes, bytes)
+    out
+}
+
+/// `PqPublic(` and the first eight bytes in hex `)`: the Rust's `Debug`.
+pub fn PqPublic.show(p: PqPublic) -> [u8; 26] {
+    let out: [u8; 26] = [0; 26]
+    let head: [u8] = "PqPublic("
+    let digits: [u8] = "0123456789abcdef"
+    let _ = std.slice.copy_bytes(mut out[0..9], head)
+    for i in 0..8u64 {
+        out[9 + 2 * i] = digits[(p.bytes[i] >> 4).to_u64()]
+        out[10 + 2 * i] = digits[(p.bytes[i] & 15).to_u64()]
+    }
+    out[25] = 0x29
+    out
+}
+
+/// VARIABLE TIME (public data). `.HandshakeFailed` unless `signature` is
+/// this key's over `message` under the identity context.
+pub fn PqPublic.verify(p: PqPublic, message: [u8], signature: [u8]) fails { Error } {
+    match try p.verify_in(context(), message, signature) {
+        .Ok(_) => {},
+        .Err(_) => { fail .HandshakeFailed },
+    }
+}
+
+/// VARIABLE TIME (public data). `verify` under another context;
+/// `.BadRetirement` when it fails, whatever the reason (a signature of
+/// another length and a context over 255 bytes among them).
+pub fn PqPublic.verify_in(p: PqPublic, ctx: [u8], message: [u8], signature: [u8]) fails { Error } {
+    if signature.len() != SIG_LEN { fail .BadRetirement }
+    match try pairing.pqid.mldsa.verify(p.bytes, message, ctx, signature) {
+        .Ok(_) => {},
+        .Err(_) => { fail .BadRetirement },
+    }
+}

@@ -1,0 +1,42 @@
+#!/bin/sh
+# blood/pairing stands on other packages as COPIES in namespaces of its own
+# (Blood takes no path out of a package): edit the sources, then run this.
+#
+#   blood/shares, all but package, seam*, tests  -> shares_*.blood  pairing.shares
+#   blood/p256/ecdsa.blood                       -> p256_ecdsa.blood, into the
+#                      copy of P-256 inside blood/shares (pairing.shares.p256)
+#   blood/pqid/pqid.blood and its mldsa_*        -> pqid_*.blood    pairing.pqid
+#   blood/mlkem, all but package, seam, tests    -> mlkem_*.blood   pairing.mlkem
+#
+#   harness-pairing/sync-copies.sh           write the copies
+#   harness-pairing/sync-copies.sh --check   say which differ, and fail
+set -eu
+cd "$(dirname "$0")/.."
+check=${1:-}
+bad=0
+copy() {
+    # $1 source, $2 copy, then sed arguments
+    src=$1; dst=blood/pairing/$2; shift 2
+    { echo "// A COPY of $src (harness-pairing/sync-copies.sh): edit there."
+      sed "$@" "$src"; } > "$dst.new"
+    if [ "$check" = --check ]; then
+        cmp -s "$dst.new" "$dst" || { echo "sync-copies: $dst is not a copy of $src" >&2; bad=1; }
+        rm "$dst.new"
+    else
+        mv "$dst.new" "$dst"
+    fi
+}
+for f in blood/shares/*.blood; do
+    n=$(basename "$f")
+    case $n in package.blood|seam*|shares_tests.blood) continue;; esac
+    copy "$f" "shares_$n" -e '/^ *\/\//!s/\bshares\./pairing.shares./g' -e 's/^namespace shares$/namespace pairing.shares/'
+done
+copy blood/p256/ecdsa.blood p256_ecdsa.blood -e 's/^namespace p256$/namespace pairing.shares.p256/'
+copy blood/pqid/pqid.blood pqid.blood -e '/^ *\/\//!s/\bpqid\./pairing.pqid./g' -e 's/^namespace pqid$/namespace pairing.pqid/'
+for f in params field poly mldsa; do
+    copy blood/pqid/mldsa_$f.blood pqid_mldsa_$f.blood -e '/^ *\/\//!s/\bpqid\./pairing.pqid./g'
+done
+for f in params field poly kpke mlkem; do
+    copy blood/mlkem/$f.blood mlkem_$f.blood -e 's/^namespace mlkem$/namespace pairing.mlkem/'
+done
+exit $bad

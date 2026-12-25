@@ -1,0 +1,80 @@
+// A COPY of blood/pqid/mldsa_params.blood (harness-pairing/sync-copies.sh): edit there.
+// A COPY of blood/mldsa/params.blood, made by blood/pqid/sync-mldsa.sh: do not edit.
+// ML-DSA (FIPS 204) parameters. EXPERIMENT: not reviewed, not for production.
+//
+// The parameter set is chosen here and nowhere else. ML-DSA-65 is what
+// Vulti's Rust core uses (libcrux_ml_dsa::ml_dsa_65).
+//
+//            K  L  ETA  TAU  GAMMA1_BITS  GAMMA2_DIV  OMEGA  CTILDE_LEN
+// ML-DSA-44  4  4   2   39       17           88       80       32
+// ML-DSA-65  6  5   4   49       19           32       55       48
+// ML-DSA-87  8  7   2   60       19           32       75       64
+//
+// Blood array lengths must be literals, so the storage types (poly.blood)
+// and the byte buffers are sized for the largest set (K = 8, L = 7) and the
+// loops run to K and L. Changing the eight constants below is the whole
+// change of parameter set; every length and bound follows from them.
+namespace pairing.pqid.mldsa
+
+pub const K: u64 = 6
+pub const L: u64 = 5
+pub const ETA: u64 = 4
+pub const TAU: u64 = 49
+/// gamma1 = 2^GAMMA1_BITS.
+pub const GAMMA1_BITS: u64 = 19
+/// gamma2 = (q - 1) / GAMMA2_DIV.
+pub const GAMMA2_DIV: u64 = 32
+pub const OMEGA: u64 = 55
+/// Bytes of the commitment hash (lambda / 4).
+pub const CTILDE_LEN: u64 = 48
+
+pub const Q: i32 = 8380417
+pub const N: u64 = 256
+/// Dropped bits of t.
+pub const D: u64 = 13
+pub const GAMMA1: i32 = 1 << GAMMA1_BITS.to_i32()
+pub const GAMMA2: i32 = (Q - 1) / GAMMA2_DIV.to_i32()
+pub const BETA: i32 = (TAU * ETA).to_i32()
+
+/// Bits of one packed coefficient of s1 or s2: 3 for eta 2, 4 for eta 4.
+pub const ETA_BITS: u64 = 2 + ETA / 2
+/// Bits of one packed coefficient of z: 18 or 20.
+pub const Z_BITS: u64 = GAMMA1_BITS + 1
+/// Bits of one packed coefficient of w1: 6 for (q-1)/88, 4 for (q-1)/32.
+pub const W1_BITS: u64 = 3 + GAMMA2_DIV / 29
+
+pub const SEED_LEN: u64 = 32
+pub const RND_LEN: u64 = 32
+pub const TR_LEN: u64 = 64
+pub const MU_LEN: u64 = 64
+pub const T1_POLY_LEN: u64 = 320
+pub const T0_POLY_LEN: u64 = 416
+pub const ETA_POLY_LEN: u64 = 32 * ETA_BITS
+pub const Z_POLY_LEN: u64 = 32 * Z_BITS
+pub const W1_POLY_LEN: u64 = 32 * W1_BITS
+pub const W1_LEN: u64 = K * W1_POLY_LEN
+/// Public key: rho || t1.
+pub const PK_LEN: u64 = 32 + K * T1_POLY_LEN
+/// Private key: rho || K || tr || s1 || s2 || t0.
+pub const SK_LEN: u64 = 128 + (K + L) * ETA_POLY_LEN + K * T0_POLY_LEN
+/// Signature: c~ || z || h.
+pub const SIG_LEN: u64 = CTILDE_LEN + L * Z_POLY_LEN + OMEGA + K
+/// FIPS 204 Appendix C: after this many attempts the failure probability of
+/// the signing loop is below 2^-256. libcrux stops at the same count.
+pub const SIGN_ATTEMPTS: u64 = 814
+pub const CTX_MAX: u64 = 255
+
+@derive(Copy, Eq, Show) pub enum Error {
+    /// an input or output buffer has the wrong length
+    Length,
+    /// the context string is longer than 255 bytes
+    Context,
+    /// the signing loop did not accept within SIGN_ATTEMPTS
+    Rejection,
+    /// verification: the hint encoding is not the canonical one
+    MalformedHint,
+    /// verification: a coefficient of z is out of range
+    ZBound,
+    /// verification: the commitment hash does not match
+    Mismatch,
+}

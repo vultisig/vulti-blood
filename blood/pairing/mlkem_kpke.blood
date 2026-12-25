@@ -1,0 +1,116 @@
+// A COPY of blood/mlkem/kpke.blood (harness-pairing/sync-copies.sh): edit there.
+// K-PKE (FIPS 203 section 5): the public-key encryption scheme inside ML-KEM.
+// Lengths are checked by the callers in mlkem.blood.
+namespace pairing.mlkem
+
+/// Algorithm 13, K-PKE.KeyGen(d): writes ek (EK_LEN) and dk_pke (DK_PKE_LEN).
+fn kpke_keygen(d: [u8], mut ek: [u8], mut dk_pke: [u8]) {
+    // (rho, sigma) = G(d || K)
+    let g: [u8; 64] = [0; 64]
+    defer std.mem.volatile_zero(mut g)
+    let h = std.crypto.Sha3_512.new()
+    h.update(d)
+    let kb: [u8; 1] = [K.to_u8()]
+    h.update(kb)
+    h.finish_into_wipe(mut g)
+
+    let a = Matrix.zero()
+    gen_matrix(mut a, g[0..32], false)
+
+    let s = PolyVec.zero()
+    defer s.wipe()
+    let e = PolyVec.zero()
+    defer e.wipe()
+    for i in 0..K { noise(mut s.p[i], g[32..64], i.to_u8(), ETA1) }
+    for i in 0..K { noise(mut e.p[i], g[32..64], (K + i).to_u8(), ETA1) }
+    for i in 0..K {
+        ntt(mut s.p[i].c)
+        ntt(mut e.p[i].c)
+    }
+
+    // t = A s + e
+    let t = Poly.zero()
+    defer t.wipe()
+    for i in 0..K {
+        std.mem.volatile_zero_slice(mut t.c)
+        for j in 0..K { basemul_acc(mut t.c, a.m[4 * i + j].c, s.p[j].c) }
+        reduce(mut t.c)
+        to_mont(mut t.c)
+        add_to(mut t.c, e.p[i].c)
+        reduce(mut t.c)
+        encode_poly(mut ek[(POLY_LEN * i)..(POLY_LEN * (i + 1))], t, 12)
+    }
+    let _ = std.slice.copy_bytes(mut ek[(K * POLY_LEN)..EK_LEN], g[0..32])
+    for i in 0..K {
+        encode_poly(mut dk_pke[(POLY_LEN * i)..(POLY_LEN * (i + 1))], s.p[i], 12)
+    }
+}
+
+/// Algorithm 14, K-PKE.Encrypt(ek, m, r): writes c (CT_LEN).
+fn kpke_encrypt(ek: [u8], m: [u8], coins: [u8], mut c: [u8]) {
+    let at = Matrix.zero()
+    gen_matrix(mut at, ek[(K * POLY_LEN)..EK_LEN], true)
+
+    let y = PolyVec.zero()
+    defer y.wipe()
+    let e1 = PolyVec.zero()
+    defer e1.wipe()
+    let e2 = Poly.zero()
+    defer e2.wipe()
+    for i in 0..K { noise(mut y.p[i], coins, i.to_u8(), ETA1) }
+    for i in 0..K { noise(mut e1.p[i], coins, (K + i).to_u8(), ETA2) }
+    noise(mut e2, coins, (2 * K).to_u8(), ETA2)
+    for i in 0..K { ntt(mut y.p[i].c) }
+
+    // u = invNTT(A^T y) + e1
+    let w = Poly.zero()
+    defer w.wipe()
+    for i in 0..K {
+        std.mem.volatile_zero_slice(mut w.c)
+        for j in 0..K { basemul_acc(mut w.c, at.m[4 * i + j].c, y.p[j].c) }
+        reduce(mut w.c)
+        inv_ntt(mut w.c)
+        add_to(mut w.c, e1.p[i].c)
+        reduce(mut w.c)
+        encode_poly(mut c[(32 * DU * i)..(32 * DU * (i + 1))], w, DU)
+    }
+
+    // v = invNTT(t . y) + e2 + Decompress_1(m)
+    let tj = Poly.zero()
+    std.mem.volatile_zero_slice(mut w.c)
+    for j in 0..K {
+        decode_poly(mut tj, ek[(POLY_LEN * j)..(POLY_LEN * (j + 1))], 12)
+        basemul_acc(mut w.c, tj.c, y.p[j].c)
+    }
+    reduce(mut w.c)
+    inv_ntt(mut w.c)
+    add_to(mut w.c, e2.c)
+    let mu = Poly.zero()
+    defer mu.wipe()
+    decode_poly(mut mu, m, 1)
+    add_to(mut w.c, mu.c)
+    reduce(mut w.c)
+    encode_poly(mut c[CU_LEN..CT_LEN], w, DV)
+}
+
+/// Algorithm 15, K-PKE.Decrypt(dk_pke, c): writes m (32 bytes).
+fn kpke_decrypt(dk_pke: [u8], c: [u8], mut m: [u8]) {
+    let w = Poly.zero()
+    defer w.wipe()
+    let u = Poly.zero()
+    defer u.wipe()
+    let s = Poly.zero()
+    defer s.wipe()
+    for i in 0..K {
+        decode_poly(mut u, c[(32 * DU * i)..(32 * DU * (i + 1))], DU)
+        ntt(mut u.c)
+        decode_poly(mut s, dk_pke[(POLY_LEN * i)..(POLY_LEN * (i + 1))], 12)
+        basemul_acc(mut w.c, s.c, u.c)
+    }
+    reduce(mut w.c)
+    inv_ntt(mut w.c)
+    decode_poly(mut u, c[CU_LEN..CT_LEN], DV)
+    sub_from(mut w.c, u.c)
+    reduce(mut w.c)
+    encode_poly(mut m, w, 1)
+}

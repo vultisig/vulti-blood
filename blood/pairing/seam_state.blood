@@ -1,0 +1,87 @@
+// EXPERIMENT, not shipped: the state of a handshake as bytes, FOR THE HARNESS
+// ONLY (seam.blood says the forms). In the module's namespace because no
+// other can make or take apart a linear value. A package built on this one
+// leaves this file and seam.blood out.
+namespace pairing
+
+const PIN_LEN: u64 = 1985
+
+fn pin_of(b: [u8]) -> Pin fails { Error } {
+    let ec = dec(b[0..33])?
+    let pq = try { pairing.pqid.PqPublic.from_bytes(b[33..PIN_LEN])? } catch { _ => { fail .Malformed } }
+    Pin { ec, pq }
+}
+
+fn put_pin(mut b: std.bytes.Bytes, p: Pin) {
+    b.push_bytes(enc(p.ec))
+    b.push_bytes(p.pq.bytes)
+}
+
+fn put_offer(mut b: std.bytes.Bytes, o: Offer) {
+    let x: [u8; 116] = [0; 116]
+    o.put(mut x)
+    b.push_bytes(x)
+    std.mem.volatile_zero(mut x)
+}
+
+fn SoftwareIdentity.put_state(s: SoftwareIdentity, mut b: std.bytes.Bytes) {
+    b.push_bytes(s.ec)
+    b.push_bytes(s.pq.seed())
+}
+
+fn Initiator.put_state(i: Initiator, mut b: std.bytes.Bytes) {
+    put_offer(mut b, i.offer)
+    let k: [u8; 48] = [0; 48]
+    i.ephemeral.to_bytes(mut k)
+    b.push_bytes(k)
+    std.mem.volatile_zero(mut k)
+}
+
+fn Initiator.of_state(s: [u8]) -> Initiator fails { Error } {
+    let k = try { pairing.shares.c384.scalar(s[116..164])? } catch { _ => { fail .Malformed } }
+    defer k.wipe()
+    Initiator { offer: Offer.from_bytes(s[0..116])?, ephemeral: k }
+}
+
+fn Responder.put_state(r: Responder, mut b: std.bytes.Bytes) {
+    put_offer(mut b, r.offer)
+    b.push_bytes(r.th1)
+    b.push_bytes(r.x)
+    b.push_bytes(r.kem_seed)
+    b.push_bytes(r.pin_pq)
+}
+
+fn Responder.of_state(s: [u8]) -> Responder fails { Error } {
+    let th1: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut th1, s[116..148])
+    Responder { offer: Offer.from_bytes(s[0..116])?, th1, x: copy_of(s[148..196]), kem_seed: copy_of(s[196..260]), pin_pq: copy_of(s[260..s.len()]) }
+}
+
+fn Session.put_state(s: Session, mut b: std.bytes.Bytes) {
+    b.push_byte(s.purpose.to_u8())
+    b.push_bytes(s.session_id)
+    put_pin(mut b, Pin.of(s))
+    b.push_str(s.code)
+    b.push_bytes(s.send.key)
+    b.push_u64_be(s.send.counter)
+    b.push_bytes(s.recv.key)
+    b.push_u64_be(s.recv.counter)
+}
+
+fn Session.of_state(b: [u8]) -> Session fails { Error } {
+    if b.len() != 2088 { fail .Malformed }
+    let id: [u8; 16] = [0; 16]
+    let _ = std.slice.copy_bytes(mut id, b[1..17])
+    let purpose = Purpose.from_u8(b[0])?
+    let pin = pin_of(b[17..(17 + PIN_LEN)])?
+    let send = Direction.new(b[2008..2040])
+    send.counter = std.bytes.load_u64_be(b, 2040)
+    let recv = Direction.new(b[2048..2080])
+    recv.counter = std.bytes.load_u64_be(b, 2080)
+    Session { purpose, session_id: id, peer: pin.ec, peer_pq: pin.pq.clone(), code: "", send: move send, recv: move recv }
+}
+
+fn Session.put_counters(s: Session, mut b: [u8]) {
+    std.bytes.store_u64_be_slice(mut b, 2040, s.send.counter)
+    std.bytes.store_u64_be_slice(mut b, 2080, s.recv.counter)
+}

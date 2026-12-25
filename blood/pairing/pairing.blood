@@ -1,0 +1,982 @@
+// EXPERIMENT, not shipped (reports/crypto/pairing.md).
+//
+// vulti-core's pairing.rs (vultisig/vulti 3f6bfc16): device pairing and the
+// encrypted session between two devices.
+//
+//   initiator (shows QR)                         responder (scans QR)
+//     Offer  -- QR: session id, identity, ephemeral key, secret -->
+//            <-- Response: identity, ephemeral key, KEM key, proof --
+//     Finish -- KEM ciphertext, proof -------------------------->
+//
+// The ephemerals are P-384, beside a one-time ML-KEM-768 key; the session
+// keys need both shared secrets, salted with the QR's secret. Each side
+// signs with ECDSA (P-256) and ML-DSA-65. The offer's version is 3.
+// Who may be on the other end is the caller's to say: `allowed`.
+//
+// The curves, scalars and random bytes are blood/shares', ECDSA is
+// blood/p256's, ML-DSA blood/pqid's, ML-KEM blood/mlkem's (all copies);
+// hashes, HKDF and ChaCha20-Poly1305 are std.crypto's. No primitive is
+// written here.
+//
+// What Rust takes from outside is a service here: random bytes
+// (`pairing.shares.Vc`), asked for in the same order and pieces, and the
+// device's own keys (`Identity`).
+//
+// What Rust wipes on drop is linear here and has a `release`. Secret: the
+// QR's secret, the ephemeral scalar, the shared secrets, the KEM seed, the
+// session keys and what is sent. Nothing here branches on them, but where
+// Rust does: whether a tag is the right one, whether a point is the
+// identity. Everything received is public, and handled in VARIABLE TIME.
+namespace pairing
+
+@derive(Copy, Eq, Show) pub enum Error {
+    /// invalid curve point
+    BadPoint,
+    /// data is malformed
+    Malformed,
+    /// pairing handshake failed
+    HandshakeFailed,
+    /// device is not in the pin list
+    UnknownDevice,
+    /// decryption failed
+    Decrypt,
+    /// `Error::DeviceKey("ML-DSA signing failed")`
+    DeviceKey,
+    /// What the caller's `Identity` answered: Rust hands its error on.
+    Identity { code: i32 },
+    /// Not Rust's: the source of random bytes failed. (Rust's panics.)
+    NoRandom,
+}
+
+/// The handshake's domain.
+const DST: [u8] = b"vulti/handshake/v3"
+const VERSION: u8 = 3
+const QR_PREFIX: str = "VULTI1:"
+
+pub const OFFER_LEN: u64 = 116
+pub const EK_LEN: u64 = 1184
+pub const CT_LEN: u64 = 1088
+pub const TAG_LEN: u64 = 32
+const EC_LEN: u64 = 33
+const EPH_LEN: u64 = 49
+const PQ_LEN: u64 = 1952
+const PQ_SIG_LEN: u64 = 3309
+/// The room an `Identity` is given for its ECDSA signature. (DER of a P-256
+/// signature takes 72 at most. Rust takes what it is given.)
+pub const SIG_ROOM: u64 = 256
+
+// ---------------------------------------------------------------- QR texts
+
+/// What a Vulti code is shown under, so a phone's own Camera app opens Vulti.
+pub const QR_LINK: str = "https://vulti.org/c#"
+
+/// `text` as it is drawn in a QR: a Vulti code under the link, any other
+/// text as it is. A code holds a secret: the caller wipes it.
+pub fn qr_link(text: str) -> str {
+    if !text.starts_with(QR_PREFIX) { return text.clone() }
+    let b = std.bytes.Bytes.with_capacity(QR_LINK.len() + text.len())
+    b.push_str(QR_LINK)
+    b.push_str(text)
+    b.into_str() ?? ""
+}
+
+/// Unicode's White_Space, as Rust's `char::is_whitespace`.
+fn is_white_space(c: u32) -> bool {
+    (c >= 0x09 && c <= 0x0D) || c == 0x20 || c == 0x85 || c == 0xA0 || c == 0x1680
+        || (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F
+        || c == 0x3000
+}
+
+/// Rust's `str::trim`.
+fn trim(s: str) -> view str {
+    let from: u64 = 0
+    let to = s.len()
+    while from < to {
+        let c = std.text.decode_char(s, from)
+        if !is_white_space(c.c) { break }
+        from = from + c.len
+    }
+    while to > from {
+        let at = s.floor_char_boundary(to - 1)
+        if !is_white_space(std.text.decode_char(s, at).c) { break }
+        to = at
+    }
+    s[from..to]
+}
+
+/// Whether `s` starts with `head` (lower case), letter case aside, and has
+/// more after it.
+fn is_under(s: [u8], head: [u8]) -> bool {
+    if s.len() <= head.len() { return false }
+    for i in 0..head.len() {
+        let c = if s[i] >= 'A' && s[i] <= 'Z' { s[i] + 32 } else { s[i] }
+        if c != head[i] { return false }
+    }
+    true
+}
+
+/// Scanned text with the link taken off (scheme and host in any case, `http`
+/// too), and without white space around it; anything else as it is.
+pub fn unlink_qr(text: str) -> view str {
+    let t = trim(text)
+    if is_under(t, "https://vulti.org/c#") { return t[20..] }
+    if is_under(t, "http://vulti.org/c#") { return t[19..] }
+    t
+}
+
+// -------------------------------------------------------------- identities
+
+/// The device's long-term signing keys (Rust's `trait IdentityKey`), which
+/// the platform implements on its hardware. An answer below zero is refused,
+/// and passed on as `Error.Identity`.
+pub service Identity {
+    /// The P-256 public key, SEC1, from the start of `out` (65 bytes of
+    /// room): how many bytes.
+    fn public_key(mut out: [u8]) -> i32;
+    /// The ECDSA signature (P-256, SHA-256, DER) of `message`, from the start
+    /// of `out` (SIG_ROOM bytes): how many bytes.
+    fn sign(message: [u8], mut out: [u8]) -> i32;
+    /// The seed of the ML-DSA-65 key into `seed`, 32 bytes, and 0. It is
+    /// wiped here.
+    fn pq_seed(mut seed: [u8]) -> i32;
+}
+
+fn my_public() -> pairing.shares.c256.Public needs { Identity } fails { Error } {
+    let b: [u8; 65] = [0; 65]
+    let n = Identity.public_key(mut b)
+    if n < 0 { fail .Identity { code: n } }
+    let len = std.num.min(n.to_u64(), 65)
+    try { pairing.shares.c256.decode(b[0..len])? } catch { _ => { fail .BadPoint } }
+}
+
+/// The post-quantum half, to `release`.
+fn my_pq() -> pairing.pqid.PqIdentity needs { Identity } fails { Error } {
+    let seed: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut seed)
+    let r = Identity.pq_seed(mut seed)
+    if r < 0 { fail .Identity { code: r } }
+    pairing.pqid.PqIdentity.from_seed(seed)
+}
+
+/// A P-256 public key as it is sent: SEC1 compressed.
+fn enc(p: pairing.shares.c256.Public) -> [u8; 33] {
+    let b: [u8; 33] = [0; 33]
+    pairing.shares.c256.encode(p, mut b)
+    b
+}
+
+fn enc384(p: pairing.shares.c384.Public) -> [u8; 49] {
+    let b: [u8; 49] = [0; 49]
+    pairing.shares.c384.encode(p, mut b)
+    b
+}
+
+fn dec(b: [u8]) -> pairing.shares.c256.Public fails { Error } {
+    try { pairing.shares.c256.decode(b)? } catch { _ => { fail .BadPoint } }
+}
+
+fn dec384(b: [u8]) -> pairing.shares.c384.Public fails { Error } {
+    try { pairing.shares.c384.decode(b)? } catch { _ => { fail .BadPoint } }
+}
+
+/// Whether they are the same key. Public.
+fn same_key(a: pairing.shares.c256.Public, b: pairing.shares.c256.Public) -> bool {
+    let (x, y) = (enc(a), enc(b))
+    x == y
+}
+
+/// A pinned peer identity: its P-256 key and its ML-DSA key.
+pub struct Pin { ec: pairing.shares.c256.Public, pq: pairing.pqid.PqPublic }
+
+/// This device's own identity, as its peers pin it.
+pub fn Pin.from_identity() -> Pin needs { Identity } fails { Error } {
+    let ec = my_public()?
+    let k = my_pq()?
+    let pq = k.public()
+    k.release()
+    Pin { ec, pq }
+}
+
+/// The identity a session saw: what to pin after first pairing.
+pub fn Pin.of(s: Session) -> Pin { Pin { ec: s.peer, pq: s.peer_pq.clone() } }
+
+pub fn Pin.duplicate(p: Pin) -> Pin { Pin { ec: p.ec, pq: p.pq.clone() } }
+
+/// Rust's `==`.
+pub fn Pin.same(a: Pin, b: Pin) -> bool { same_key(a.ec, b.ec) && a.pq.bytes == b.pq.bytes }
+
+/// The in-memory identity of pairing.rs, FOR TESTS AND DEVELOPMENT ONLY.
+pub linear struct SoftwareIdentity { priv ec: Vec<u8>, priv pq: pairing.pqid.PqIdentity }
+
+/// 32 random bytes for the P-256 key, again while they are zero or not below
+/// n; then 32 for the seed of the ML-DSA key.
+pub fn SoftwareIdentity.generate() -> SoftwareIdentity needs { pairing.shares.Vc } fails { Error } {
+    let ec: Vec<u8> = std.Vec.zeroed_u8(32)
+    errdefer std.Vec.zeroize(mut ec)
+    loop {
+        draw(mut ec)?
+        let ok = try { let k = pairing.shares.p256.secret_of(ec)?; std.mem.volatile_zero_slice(mut k); true } catch { _ => false }
+        if ok { break }
+    }
+    let seed: [u8; 32] = [0; 32]
+    draw(mut seed)?
+    SoftwareIdentity { ec: move ec, pq: pairing.pqid.PqIdentity.generate(mut seed) }
+}
+
+/// From the 32 bytes of each key; `.BadPoint` when the first are no key.
+pub fn SoftwareIdentity.from_keys(ec: [u8], seed: [u8; 32]) -> SoftwareIdentity fails { Error } {
+    let k = try { pairing.shares.p256.secret_of(ec)? } catch { _ => { fail .BadPoint } }
+    std.mem.volatile_zero_slice(mut k)
+    SoftwareIdentity { ec: ec.to_vec(), pq: pairing.pqid.PqIdentity.from_seed(seed) }
+}
+
+pub fn SoftwareIdentity.release(move s: SoftwareIdentity) {
+    let SoftwareIdentity { ec, pq } = move s
+    std.Vec.zeroize(mut ec)
+    pq.release()
+}
+
+pub fn SoftwareIdentity.public_key(s: SoftwareIdentity) -> [u8; 33] fails { Error } { public_of(s.ec)? }
+
+fn public_of(ec: [u8]) -> [u8; 33] fails { Error } {
+    let k = try { pairing.shares.c256.scalar(ec)? } catch { _ => { fail .BadPoint } }
+    defer k.wipe()
+    enc(try { pairing.shares.c256.public(pairing.shares.c256.times(pairing.shares.c256.generator(), k))? } catch { _ => { fail .BadPoint } })
+}
+
+/// RFC 6979, DER: into `out`, and how many bytes.
+pub fn SoftwareIdentity.sign(s: SoftwareIdentity, message: [u8], mut out: [u8]) -> u64 fails { Error } { sign_with(s.ec, message, mut out)? }
+
+fn sign_with(ec: [u8], message: [u8], mut out: [u8]) -> u64 fails { Error } {
+    let sig: [u8; 64] = [0; 64]
+    try {
+        pairing.shares.p256.sign(ec, message, mut sig)?
+        pairing.shares.p256.der_of_sig(sig, mut out)?
+    } catch { _ => { fail .Malformed } }
+}
+
+/// `SoftwareIdentity` as the device's `Identity`: the caller's 32 bytes of
+/// each key, which stay the caller's.
+pub layer Software(ec: [u8], seed: [u8]): Identity {
+    fn public_key(mut out: [u8]) -> i32 {
+        let b = try { public_of(ec)? } catch { _ => { return -1 } }
+        let _ = std.slice.copy_bytes(mut out[0..33], b)
+        33
+    }
+    fn sign(message: [u8], mut out: [u8]) -> i32 {
+        try { sign_with(ec, message, mut out)?.to_i32() } catch { _ => -1 }
+    }
+    fn pq_seed(mut out: [u8]) -> i32 {
+        let _ = std.slice.copy_bytes(mut out, seed)
+        0
+    }
+}
+
+// ----------------------------------------------------------------- offers
+
+/// What the session is for. Bound into the keys, and shown to the user on
+/// the approving device.
+@derive(Copy, Eq, Show) pub enum Purpose {
+    /// First contact: exchange and pin identity keys, run vault setup.
+    Pair,
+    /// Full unlock of the vault.
+    Unlock,
+    /// Replace a lost device.
+    Reshare,
+    /// Hand shared logins to someone else's device, or refresh them.
+    Share,
+    /// Automatic sync on the local network.
+    Sync,
+    /// Add a co-signer.
+    Cosign,
+}
+
+pub fn Purpose.to_u8(p: Purpose) -> u8 {
+    match p { .Pair => 1, .Unlock => 2, .Reshare => 3, .Share => 4, .Sync => 5, .Cosign => 6 }
+}
+
+pub fn Purpose.from_u8(v: u8) -> Purpose fails { Error } {
+    match v {
+        1 => .Pair,
+        2 => .Unlock,
+        3 => .Reshare,
+        4 => .Share,
+        5 => .Sync,
+        6 => .Cosign,
+        _ => { fail .Malformed },
+    }
+}
+
+/// Its name in JSON (serde's) and in Rust's `Debug`.
+pub fn Purpose.name(p: Purpose) -> str {
+    match p {
+        .Pair => "Pair",
+        .Unlock => "Unlock",
+        .Reshare => "Reshare",
+        .Share => "Share",
+        .Sync => "Sync",
+        .Cosign => "Cosign",
+    }
+}
+
+/// As serde reads it: the name, or `{"name":null}`.
+pub fn Purpose.from_json(v: pairing.shares.sjson.Val) -> Option<Purpose> {
+    let name = v.variant()?
+    for i in 1..7 {
+        let p = try { Purpose.from_u8(i.to_u8())? } catch { _ => { return .None } }
+        if name.is(p.name()) { return .Some(p) }
+    }
+    .None
+}
+
+/// The initiator's opening message, normally shown as a QR code. Linear:
+/// `release` wipes the secret.
+pub linear struct Offer {
+    purpose: Purpose,
+    session_id: [u8; 16],
+    identity: pairing.shares.c256.Public,
+    ephemeral: pairing.shares.c384.Public,
+    /// 16 bytes.
+    secret: Vec<u8>,
+}
+
+pub fn Offer.release(move o: Offer) {
+    let Offer { purpose: _, session_id: _, identity: _, ephemeral: _, secret } = move o
+    std.Vec.zeroize(mut secret)
+}
+
+/// Rust's `Clone`.
+pub fn Offer.duplicate(o: Offer) -> Offer {
+    Offer { purpose: o.purpose, session_id: o.session_id, identity: o.identity, ephemeral: o.ephemeral, secret: copy_of(o.secret) }
+}
+
+fn copy_of(b: [u8]) -> Vec<u8> {
+    let v: Vec<u8> = std.Vec.zeroed_u8(b.len())
+    let _ = std.slice.copy_bytes(mut v, b)
+    v
+}
+
+/// The offer as sent, into `out`. It holds the secret: wipe it after use.
+pub fn Offer.put(o: Offer, mut out: [u8; 116]) {
+    out[0] = VERSION
+    out[1] = o.purpose.to_u8()
+    let _ = std.slice.copy_bytes(mut out[2..18], o.session_id)
+    pairing.shares.c256.encode(o.identity, mut out[18..51])
+    pairing.shares.c384.encode(o.ephemeral, mut out[51..100])
+    let _ = std.slice.copy_bytes(mut out[100..116], o.secret)
+}
+
+pub fn Offer.from_bytes(b: [u8]) -> Offer fails { Error } {
+    if b.len() != OFFER_LEN || b[0] != VERSION { fail .Malformed }
+    let purpose = Purpose.from_u8(b[1])?
+    let session_id: [u8; 16] = [0; 16]
+    let _ = std.slice.copy_bytes(mut session_id, b[2..18])
+    let identity = dec(b[18..51])?
+    let ephemeral = dec384(b[51..100])?
+    Offer { purpose, session_id, identity, ephemeral, secret: copy_of(b[100..116]) }
+}
+
+/// Text for a QR code: upper-case hex, 239 characters. The secret is in it:
+/// the caller wipes it once shown (`std.text.zeroize`).
+pub fn Offer.to_qr(o: Offer) -> str {
+    let bytes: [u8; 116] = [0; 116]
+    o.put(mut bytes)
+    // Room for all of it, so that no shorter copy is left behind.
+    let out = std.bytes.Bytes.with_capacity(QR_PREFIX.len() + 2 * OFFER_LEN)
+    out.push_str(QR_PREFIX)
+    pairing.shares.json.put_hex(bytes, 'A', mut out)
+    std.mem.volatile_zero(mut bytes)
+    out.into_str() ?? ""
+}
+
+/// The value of a hex digit; with bit 8 set when it is none. By arithmetic:
+/// the secret's digits go through here.
+@inline(always) @overflow(wrap)
+fn nibble(c: u8) -> u64 {
+    let x = c.to_u64()
+    let num = in_range(x, 48, 57)
+    let up = in_range(x, 65, 70)
+    let low = in_range(x, 97, 102)
+    ((x - 48) & num) | ((x - 55) & up) | ((x - 87) & low) | (256 & ~(num | up | low))
+}
+
+/// All ones where lo <= x <= hi.
+@inline(always) @overflow(wrap)
+fn in_range(x: u64, lo: u64, hi: u64) -> u64 { (((x - lo) >> 63) - 1) & (((hi - x) >> 63) - 1) }
+
+pub fn Offer.from_qr(text: str) -> Offer fails { Error } {
+    let t = unlink_qr(text)
+    if !t.starts_with(QR_PREFIX) { fail .Malformed }
+    let whole: [u8] = t
+    let body = whole[7..whole.len()]
+    if body.len() != 2 * OFFER_LEN { fail .Malformed }
+    let bytes: [u8; 116] = [0; 116]
+    defer std.mem.volatile_zero(mut bytes)
+    let bad: u64 = 0
+    for i in 0..OFFER_LEN {
+        let h = nibble(body[2 * i])
+        let l = nibble(body[2 * i + 1])
+        bad = bad | h | l
+        bytes[i] = (((h & 15) << 4) | (l & 15)).to_u8()
+    }
+    if (bad >> 8) & 1 == 1 { fail .Malformed }
+    Offer.from_bytes(bytes)?
+}
+
+fn put_small_hex(mut out: std.bytes.Bytes, name: str, b: [u8]) {
+    out.push_str(name)
+    pairing.shares.json.put_hex(b, 'a', mut out)
+    out.push_byte('"')
+}
+
+/// Rust's `Debug`: everything but the secret.
+pub fn Offer.show(o: Offer) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("Offer { purpose: ")
+    out.push_str(o.purpose.name())
+    put_small_hex(mut out, ", session_id: \"", o.session_id)
+    put_small_hex(mut out, ", identity: \"", enc(o.identity))
+    put_small_hex(mut out, ", ephemeral: \"", enc384(o.ephemeral))
+    out.push_str(", secret: \"<redacted>\" }")
+    out.into_str() ?? ""
+}
+
+// ----------------------------------------------------------- the handshake
+
+/// All of `out` from the random source.
+fn draw(mut out: [u8]) needs { pairing.shares.Vc } fails { Error } {
+    try { pairing.shares.fill_bytes(mut out)? } catch { _ => { fail .NoRandom } }
+}
+
+/// `p384::Scalar::random`, and G times it; the scalar is the caller's to
+/// wipe. `.BadPoint` for zero.
+fn ephemeral_pair() -> (pairing.shares.p384.Scalar, Option<pairing.shares.c384.Public>) needs { pairing.shares.Vc } fails { Error } {
+    let k = try { pairing.shares.c384.random_scalar()? } catch { _ => { fail .NoRandom } }
+    let p = try { Option.Some(pairing.shares.c384.public(pairing.shares.c384.times(pairing.shares.c384.generator(), k))?) } catch { _ => .None }
+    (k, p)
+}
+
+/// x-coordinate of secret × peer on P-384, into `x`, which the caller wipes.
+/// Refuses the identity.
+fn ecdh384(secret: pairing.shares.p384.Scalar, peer: pairing.shares.c384.Public, mut x: [u8]) fails { Error } {
+    let shared = try { pairing.shares.c384.public(pairing.shares.c384.times(pairing.shares.c384.point(peer), secret))? } catch { _ => { fail .BadPoint } }
+    // The compressed form is the parity of y, then x.
+    let b: [u8; 49] = [0; 49]
+    pairing.shares.c384.encode(shared, mut b)
+    let _ = std.slice.copy_bytes(mut x, b[1..49])
+    std.mem.volatile_zero(mut b)
+}
+
+/// First transcript: the offer and the whole response but its confirm tag
+/// and signatures, with the responder's ML-DSA key.
+fn transcript(offer: Offer, responder_id: pairing.shares.c256.Public, responder_eph: pairing.shares.c384.Public, ek: [u8], responder_pq: pairing.pqid.PqPublic) -> [u8; 32] {
+    let h = std.crypto.Sha256.new()
+    h.update(DST)
+    let bytes: [u8; 116] = [0; 116]
+    offer.put(mut bytes)
+    h.update(bytes)
+    std.mem.volatile_zero(mut bytes)
+    h.update(enc(responder_id))
+    h.update(enc384(responder_eph))
+    h.update(ek)
+    h.update(responder_pq.bytes)
+    h.finish()
+}
+
+/// Final transcript: the first one, the KEM ciphertext and the initiator's
+/// ML-DSA key.
+fn transcript_final(th1: [u8; 32], ct: [u8], initiator_pq: pairing.pqid.PqPublic) -> [u8; 32] {
+    let h = std.crypto.Sha256.new()
+    h.update(DST)
+    h.update(th1)
+    h.update(ct)
+    h.update(initiator_pq.bytes)
+    h.finish()
+}
+
+/// Expands to all of `out`. Cannot fail: 32 bytes at most are asked for.
+fn expand(prk: [u8; 32], info: [u8], mut out: [u8]) {
+    try { std.crypto.hkdf_sha256_expand_into(prk, info, mut out)? } catch { _ => { assert false } }
+}
+
+/// Before the KEM: only the responder's confirm tag, which proves it saw the
+/// QR. Into `tag`, which the caller wipes.
+fn confirm_responder(secret: [u8], x: [u8], th1: [u8; 32], mut tag: [u8; 32]) {
+    let ikm: [u8; 80] = [0; 80]
+    let _ = std.slice.copy_bytes(mut ikm[0..48], x)
+    let _ = std.slice.copy_bytes(mut ikm[48..80], th1)
+    let prk: [u8; 32] = [0; 32]
+    std.crypto.hkdf_sha256_extract_into(secret, ikm, mut prk)
+    std.mem.volatile_zero(mut ikm)
+    expand(prk, b"vulti/hs2/confirm/r", mut tag)
+    std.mem.volatile_zero(mut prk)
+}
+
+/// The keys of a session. Linear: `release` wipes them.
+linear struct Keys { i2r: Vec<u8>, r2i: Vec<u8>, confirm: Vec<u8>, code: str }
+
+/// Session keys: both shared secrets, under the QR secret.
+fn schedule(secret: [u8], x: [u8], ss: [u8; 32], th2: [u8; 32]) -> Keys {
+    let ikm: [u8; 112] = [0; 112]
+    let _ = std.slice.copy_bytes(mut ikm[0..48], x)
+    let _ = std.slice.copy_bytes(mut ikm[48..80], ss)
+    let _ = std.slice.copy_bytes(mut ikm[80..112], th2)
+    let prk: [u8; 32] = [0; 32]
+    std.crypto.hkdf_sha256_extract_into(secret, ikm, mut prk)
+    std.mem.volatile_zero(mut ikm)
+    let i2r: Vec<u8> = std.Vec.zeroed_u8(32)
+    let r2i: Vec<u8> = std.Vec.zeroed_u8(32)
+    let confirm: Vec<u8> = std.Vec.zeroed_u8(TAG_LEN)
+    let code: [u8; 4] = [0; 4]
+    expand(prk, b"vulti/hs2/key/i2r", mut i2r)
+    expand(prk, b"vulti/hs2/key/r2i", mut r2i)
+    expand(prk, b"vulti/hs2/confirm/i", mut confirm)
+    expand(prk, b"vulti/hs2/code", mut code)
+    std.mem.volatile_zero(mut prk)
+    Keys { i2r: move i2r, r2i: move r2i, confirm: move confirm, code: digits(std.bytes.load_u32_be(code, 0) % 1000000, 6) }
+}
+
+fn Keys.release(move k: Keys) {
+    let Keys { i2r, r2i, confirm, code: _ } = move k
+    std.Vec.zeroize(mut i2r)
+    std.Vec.zeroize(mut r2i)
+    std.Vec.zeroize(mut confirm)
+}
+
+/// `n` in decimal, zeros in front to `width` digits, which it fits.
+fn digits(n: u32, width: u64) -> str {
+    let b: Vec<u8> = std.Vec.zeroed_u8(width)
+    let left = n
+    for i in 0..width {
+        b[width - 1 - i] = '0' + (left % 10).to_u8()
+        left = left / 10
+    }
+    try { std.text.from_utf8(b)? } catch { _ => "" }
+}
+
+/// Whether two tags are the same; one bit leaves.
+fn same_tag(a: [u8], b: [u8]) -> bool { std.crypto.ct_eq(a, b) }
+
+/// DST ‖ role ‖ transcript.
+fn signed_message(role: [u8], th: [u8; 32]) -> Vec<u8> {
+    let b = std.bytes.Bytes.with_capacity(DST.len() + role.len() + 32)
+    b.push_bytes(DST)
+    b.push_bytes(role)
+    b.push_bytes(th)
+    b.into_vec()
+}
+
+/// The place in `allowed` of the pin for `identity`: none during first
+/// pairing (`allowed` none), `.UnknownDevice` if the device is not pinned.
+/// The first of two for one key, as in Rust.
+fn find_pin(identity: pairing.shares.c256.Public, allowed: Option<[Pin]>) -> Option<u64> fails { Error } {
+    let .Some(list) = allowed else { return .None }
+    for i in 0..list.len() {
+        if same_key(list[i].ec, identity) { return .Some(i) }
+    }
+    fail .UnknownDevice
+}
+
+/// A pinned peer must have shown its pin's ML-DSA key (and signed with it).
+fn check_pq(pinned: [u8], shown: pairing.pqid.PqPublic) fails { Error } {
+    let s: [u8] = shown.bytes
+    if pinned != s { fail .UnknownDevice }
+}
+
+/// Splits `ML-DSA key ‖ tag ‖ ML-DSA signature ‖ DER`, the end of a message
+/// from `at` on: the key, and where the tag starts.
+fn split_signed(b: [u8], at: u64) -> (pairing.pqid.PqPublic, u64) fails { Error } {
+    if b.len() - at <= PQ_LEN + TAG_LEN + PQ_SIG_LEN { fail .Malformed }
+    let pq = try { pairing.pqid.PqPublic.from_bytes(b[at..(at + PQ_LEN)])? } catch { _ => { fail .Malformed } }
+    (pq, at + PQ_LEN)
+}
+
+/// Both signatures of a message; `sigs` is the ML-DSA one, then the DER.
+fn verify_both(identity: pairing.shares.c256.Public, pq: pairing.pqid.PqPublic, message: [u8], sigs: [u8]) fails { Error } {
+    let sig: [u8; 64] = [0; 64]
+    let good = try {
+        pairing.shares.p256.sig_of_der(sigs[PQ_SIG_LEN..sigs.len()], mut sig)?
+        pairing.shares.p256.verify(enc(identity), message, sig)?
+    } catch { _ => false }
+    if !good { fail .HandshakeFailed }
+    try { pq.verify(message, sigs[0..PQ_SIG_LEN])? } catch { _ => { fail .HandshakeFailed } }
+}
+
+/// The ML-DSA signature (its randomness drawn here), then the device's ECDSA
+/// signature, onto `out`.
+fn sign_both(pq: pairing.pqid.PqIdentity, message: [u8], mut out: std.bytes.Bytes) needs { pairing.shares.Vc, Identity } fails { Error } {
+    let rnd: [u8; 32] = [0; 32]
+    draw(mut rnd)?
+    let s = try { pq.sign(message, mut rnd)? } catch { _ => { fail .DeviceKey } }
+    out.push_bytes(s)
+    let der: [u8; 256] = [0; 256]
+    let n = Identity.sign(message, mut der)
+    if n < 0 { fail .Identity { code: n } }
+    out.push_bytes(der[0..std.num.min(n.to_u64(), SIG_ROOM)])
+}
+
+/// The side that shows the QR. Linear: `finish` takes it, or `release`.
+pub linear struct Initiator { offer: Offer, priv ephemeral: pairing.shares.p384.Scalar }
+
+pub fn Initiator.release(move i: Initiator) {
+    i.ephemeral.wipe()
+    let Initiator { offer, ephemeral: _ } = move i
+    offer.release()
+}
+
+/// Random bytes, in order: the ephemeral scalar (48 at a time), the session
+/// id (16), the secret (16). Then the identity is asked for its key.
+pub fn Initiator.new(purpose: Purpose) -> Initiator needs { pairing.shares.Vc, Identity } fails { Error } {
+    let (k, p) = ephemeral_pair()?
+    defer k.wipe()
+    let .Some(public) = p else { fail .BadPoint }
+    let session_id: [u8; 16] = [0; 16]
+    let secret: Vec<u8> = std.Vec.zeroed_u8(16)
+    errdefer std.Vec.zeroize(mut secret)
+    draw(mut session_id)?
+    draw(mut secret)?
+    let identity = my_public()?
+    Initiator { offer: Offer { purpose, session_id, identity, ephemeral: public, secret: move secret }, ephemeral: k }
+}
+
+/// Process the responder's reply: the message to send back, and the open
+/// session. `allowed` is the list of pinned peer
+/// identities, or none only during first pairing. Random bytes, once the
+/// response is believed: the KEM's 32, the signature's 32.
+pub fn Initiator.finish(move i: Initiator, response: [u8], allowed: Option<[Pin]>) -> (Vec<u8>, Session) needs { pairing.shares.Vc, Identity } fails { Error } {
+    let r = try i.finished(response, allowed)
+    i.release()
+    match move r { .Ok(f) => f, .Err(e) => { fail e } }
+}
+
+fn Initiator.finished(i: Initiator, response: [u8], allowed: Option<[Pin]>) -> (Vec<u8>, Session) needs { pairing.shares.Vc, Identity } fails { Error } {
+    let fixed = EC_LEN + EPH_LEN + EK_LEN
+    if response.len() <= fixed { fail .Malformed }
+    let peer = dec(response[0..EC_LEN])?
+    let peer_eph = dec384(response[EC_LEN..(EC_LEN + EPH_LEN)])?
+    let ek = response[(EC_LEN + EPH_LEN)..fixed]
+    let (peer_pq, at) = split_signed(response, fixed)?
+    if find_pin(peer, allowed)? is .Some(n) {
+        if allowed is .Some(list) { check_pq(list[n].pq.bytes, peer_pq)? }
+    }
+    let th1 = transcript(i.offer, peer, peer_eph, ek, peer_pq)
+    let x: [u8; 48] = [0; 48]
+    defer std.mem.volatile_zero(mut x)
+    ecdh384(i.ephemeral, peer_eph, mut x)?
+    // The tag proves the responder saw the QR; the signatures prove it holds
+    // the identity keys it claims, and cover this whole offer.
+    let expected: [u8; 32] = [0; 32]
+    confirm_responder(i.offer.secret, x, th1, mut expected)
+    let tag_ok = same_tag(expected, response[at..(at + TAG_LEN)])
+    std.mem.volatile_zero(mut expected)
+    if !tag_ok { fail .HandshakeFailed }
+    verify_both(peer, peer_pq, signed_message(b"/responder", th1), response[(at + TAG_LEN)..response.len()])?
+    let me = my_pq()?
+    let r = try i.answer(me, peer, peer_pq, ek, x, th1)
+    me.release()
+    match move r { .Ok(f) => f, .Err(e) => { fail e } }
+}
+
+/// The second half of `finish`: the response is believed.
+fn Initiator.answer(i: Initiator, me: pairing.pqid.PqIdentity, peer: pairing.shares.c256.Public, peer_pq: pairing.pqid.PqPublic, ek: [u8], x: [u8; 48], th1: [u8; 32]) -> (Vec<u8>, Session) needs { pairing.shares.Vc, Identity } fails { Error } {
+    let my_public = me.public()
+    if !pairing.mlkem.check_ek(ek) { fail .HandshakeFailed }
+    let m: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut m)
+    draw(mut m)?
+    let ct: [u8; 1088] = [0; 1088]
+    let ss: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut ss)
+    // Cannot fail: the lengths are right and the key was checked.
+    try { pairing.mlkem.encaps(ek, m, mut ct, mut ss)? } catch { _ => { fail .HandshakeFailed } }
+    let th2 = transcript_final(th1, ct, my_public)
+    let keys = schedule(i.offer.secret, x, ss, th2)
+    let out = std.bytes.Bytes.with_capacity(CT_LEN + PQ_LEN + TAG_LEN + PQ_SIG_LEN + SIG_ROOM)
+    out.push_bytes(ct)
+    out.push_bytes(my_public.bytes)
+    out.push_bytes(keys.confirm)
+    let signed = try sign_both(me, signed_message(b"/initiator", th2), mut out)
+    if signed is .Err(e) {
+        keys.release()
+        fail e
+    }
+    let session = Session {
+        purpose: i.offer.purpose,
+        session_id: i.offer.session_id,
+        peer,
+        peer_pq: peer_pq.clone(),
+        code: keys.code.clone(),
+        send: Direction.new(keys.i2r),
+        recv: Direction.new(keys.r2i),
+    }
+    keys.release()
+    (out.into_vec(), move session)
+}
+
+/// The side that scanned the QR, waiting for the initiator's finish message.
+/// There is no way to send or receive until `complete` has verified the
+/// initiator. Linear: `complete` takes it, or `release`.
+pub linear struct Responder {
+    priv offer: Offer,
+    priv th1: [u8; 32],
+    /// The P-384 shared x-coordinate, kept until the finish.
+    priv x: Vec<u8>,
+    /// Seed of the one-time ML-KEM key pair.
+    priv kem_seed: Vec<u8>,
+    /// The ML-DSA key of the initiator's pin, checked against the one in its
+    /// finish; empty when there is no pin.
+    priv pin_pq: Vec<u8>,
+}
+
+pub fn Responder.release(move r: Responder) {
+    let Responder { offer, th1: _, x, kem_seed, pin_pq: _ } = move r
+    offer.release()
+    std.Vec.zeroize(mut x)
+    std.Vec.zeroize(mut kem_seed)
+}
+
+/// The ML-KEM key pair of a seed (d ‖ z); `dk` is the caller's to wipe.
+fn kem_pair(seed: [u8], mut ek: [u8; 1184], mut dk: [u8; 2400]) {
+    try { pairing.mlkem.keygen_internal(seed[0..32], seed[32..64], mut ek, mut dk)? } catch { _ => { assert false } }
+}
+
+/// Answer an offer: the response to send, and who waits for the finish.
+/// `allowed` is the list of pinned peer identities, or none
+/// only during first pairing, where the offer must have come from a QR the
+/// user scanned. Random bytes, in order: the ephemeral scalar (48 at a time),
+/// the KEM's seed (64), the signature's 32.
+pub fn Responder.respond(offer: Offer, allowed: Option<[Pin]>) -> (Vec<u8>, Responder) needs { pairing.shares.Vc, Identity } fails { Error } {
+    let pin_pq: Vec<u8> = []
+    if find_pin(offer.identity, allowed)? is .Some(n) {
+        if allowed is .Some(list) { pin_pq = copy_of(list[n].pq.bytes) }
+    }
+    let me = my_public()?
+    let pq = my_pq()?
+    let r = try respond_as(me, pq, offer, move pin_pq)
+    pq.release()
+    match move r { .Ok(x) => x, .Err(e) => { fail e } }
+}
+
+fn respond_as(me: pairing.shares.c256.Public, pq: pairing.pqid.PqIdentity, offer: Offer, move pin_pq: Vec<u8>) -> (Vec<u8>, Responder) needs { pairing.shares.Vc, Identity } fails { Error } {
+    let my_public = pq.public()
+    let (k, p) = ephemeral_pair()?
+    defer k.wipe()
+    let .Some(eph_public) = p else { fail .BadPoint }
+    let x: Vec<u8> = std.Vec.zeroed_u8(48)
+    let kem_seed: Vec<u8> = std.Vec.zeroed_u8(64)
+    let ready = try prepare(k, offer, mut x, mut kem_seed)
+    k.wipe()
+    if ready is .Err(e) {
+        std.Vec.zeroize(mut x)
+        std.Vec.zeroize(mut kem_seed)
+        fail e
+    }
+    let ek: [u8; 1184] = [0; 1184]
+    let dk: [u8; 2400] = [0; 2400]
+    kem_pair(kem_seed, mut ek, mut dk)
+    std.mem.volatile_zero(mut dk)
+    let th1 = transcript(offer, me, eph_public, ek, my_public)
+    let responder = Responder { offer: offer.duplicate(), th1, x: move x, kem_seed: move kem_seed, pin_pq: move pin_pq }
+    let tag: [u8; 32] = [0; 32]
+    confirm_responder(offer.secret, responder.x, th1, mut tag)
+    let out = std.bytes.Bytes.with_capacity(EC_LEN + EPH_LEN + EK_LEN + PQ_LEN + TAG_LEN + PQ_SIG_LEN + SIG_ROOM)
+    out.push_bytes(enc(me))
+    out.push_bytes(enc384(eph_public))
+    out.push_bytes(ek)
+    out.push_bytes(my_public.bytes)
+    out.push_bytes(tag)
+    std.mem.volatile_zero(mut tag)
+    let signed = try sign_both(pq, signed_message(b"/responder", th1), mut out)
+    if signed is .Err(e) {
+        responder.release()
+        fail e
+    }
+    (out.into_vec(), move responder)
+}
+
+fn prepare(k: pairing.shares.p384.Scalar, offer: Offer, mut x: [u8], mut kem_seed: [u8]) needs { pairing.shares.Vc } fails { Error } {
+    ecdh384(k, offer.ephemeral, mut x)?
+    draw(mut kem_seed)?
+}
+
+pub fn Responder.complete(move r: Responder, finish: [u8]) -> Session fails { Error } {
+    let s = try r.completed(finish)
+    r.release()
+    match move s { .Ok(x) => x, .Err(e) => { fail e } }
+}
+
+fn Responder.completed(r: Responder, finish: [u8]) -> Session fails { Error } {
+    if finish.len() <= CT_LEN { fail .Malformed }
+    let ct = finish[0..CT_LEN]
+    let (shown, at) = split_signed(finish, CT_LEN)?
+    if r.pin_pq.len() != 0 { check_pq(r.pin_pq, shown)? }
+    let ek: [u8; 1184] = [0; 1184]
+    let dk: [u8; 2400] = [0; 2400]
+    kem_pair(r.kem_seed, mut ek, mut dk)
+    let ss: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut ss)
+    // Cannot fail: the lengths are right.
+    try { pairing.mlkem.decaps_internal(dk, ct, mut ss)? } catch { _ => { assert false } }
+    std.mem.volatile_zero(mut dk)
+    let th2 = transcript_final(r.th1, ct, shown)
+    let keys = schedule(r.offer.secret, r.x, ss, th2)
+    // A wrong ciphertext gives a different (implicitly rejected) secret, so
+    // the initiator's tag cannot match.
+    let ok = try believe(r.offer.identity, shown, keys, th2, finish[at..finish.len()])
+    if ok is .Err(e) {
+        keys.release()
+        fail e
+    }
+    let session = Session {
+        purpose: r.offer.purpose,
+        session_id: r.offer.session_id,
+        peer: r.offer.identity,
+        peer_pq: move shown,
+        code: keys.code.clone(),
+        send: Direction.new(keys.r2i),
+        recv: Direction.new(keys.i2r),
+    }
+    keys.release()
+    session
+}
+
+/// The initiator's tag, then its signatures; `rest` is from the tag on.
+fn believe(identity: pairing.shares.c256.Public, shown: pairing.pqid.PqPublic, keys: Keys, th2: [u8; 32], rest: [u8]) fails { Error } {
+    if !same_tag(keys.confirm, rest[0..TAG_LEN]) { fail .HandshakeFailed }
+    verify_both(identity, shown, signed_message(b"/initiator", th2), rest[TAG_LEN..rest.len()])?
+}
+
+// ------------------------------------------------------------ the session
+
+/// One direction of a session: its key and how many messages went.
+linear struct Direction { key: Vec<u8>, counter: u64 }
+
+fn Direction.new(key: [u8]) -> Direction { Direction { key: copy_of(key), counter: 0 } }
+
+fn Direction.release(move d: Direction) {
+    let Direction { key, counter: _ } = move d
+    std.Vec.zeroize(mut key)
+}
+
+/// Four zero bytes and the counter, big-endian.
+fn Direction.nonce(d: Direction) -> [u8; 12] {
+    let n: [u8; 12] = [0; 12]
+    std.bytes.store_u64_be_slice(mut n, 4, d.counter)
+    n
+}
+
+fn key_of(v: [u8], mut key: [u8; 32]) { let _ = std.slice.copy_bytes(mut key, v) }
+
+/// An open, mutually authenticated, encrypted session with one device.
+/// Messages must be delivered in order; replayed, dropped or reordered
+/// messages make `open` fail. Linear: `release` wipes the keys. (Rust wipes
+/// them too: chacha20poly1305's key is zeroized on drop.)
+pub linear struct Session {
+    purpose: Purpose,
+    session_id: [u8; 16],
+    /// The other device's identity key.
+    peer: pairing.shares.c256.Public,
+    /// Its ML-DSA key. Pin both with `Pin.of`.
+    peer_pq: pairing.pqid.PqPublic,
+    /// Six digits, identical on both devices, for the user to compare during
+    /// first pairing before `peer` is pinned.
+    code: str,
+    priv send: Direction,
+    priv recv: Direction,
+}
+
+pub fn Session.release(move s: Session) {
+    let Session { purpose: _, session_id: _, peer: _, peer_pq: _, code: _, send, recv } = move s
+    send.release()
+    recv.release()
+}
+
+const LAST: u64 = 18446744073709551615
+
+pub fn Session.seal(mut s: Session, plaintext: [u8]) -> Vec<u8> fails { Error } {
+    let out: Vec<u8> = std.Vec.zeroed_u8(plaintext.len() + 16)
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    key_of(s.send.key, mut key)
+    try { std.crypto.chacha20_poly1305_seal_into(key, s.send.nonce(), s.session_id, plaintext, mut out)? } catch { _ => { fail .Malformed } }
+    if s.send.counter == LAST { fail .Malformed }
+    s.send.counter = s.send.counter + 1
+    out
+}
+
+/// The plaintext, which the caller wipes.
+pub fn Session.open(mut s: Session, ciphertext: [u8]) -> Vec<u8> fails { Error } {
+    // `seal` never sends under the last counter, and counting past it would
+    // take message 0 again.
+    if s.recv.counter == LAST { fail .Malformed }
+    if ciphertext.len() < 16 { fail .Decrypt }
+    let out: Vec<u8> = std.Vec.zeroed_u8(ciphertext.len() - 16)
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    key_of(s.recv.key, mut key)
+    try { std.crypto.chacha20_poly1305_open_into(key, s.recv.nonce(), s.session_id, ciphertext, mut out)? } catch {
+        _ => {
+            std.Vec.zeroize(mut out)
+            fail .Decrypt
+        },
+    }
+    s.recv.counter = s.recv.counter + 1
+    out
+}
+
+// ------------------------------------------------------------- the roster
+
+pub struct Device { id: u8, pin: Pin }
+
+/// Which identity key belongs to which device id (Rust's
+/// `BTreeMap<DeviceId, Pin>`): ascending by id, one pin an id.
+pub struct Roster { priv devices: Vec<Device> }
+
+pub fn Roster.new() -> Roster { Roster { devices: [] } }
+
+pub fn Roster.devices(r: Roster) -> [Device] from { r } { r.devices.view_of() }
+
+/// Takes the place of a pin `id` already has.
+pub fn Roster.insert(mut r: Roster, id: u8, move pin: Pin) {
+    let old = std.mem.replace(mut r.devices, move [])
+    let d = Device { id, pin: move pin }
+    let placed: Option<Device> = .Some(move d)
+    for x in move old {
+        if x.id >= id && std.mem.take(mut placed) is .Some(new) { r.devices.push(new) }
+        if x.id != id { r.devices.push(x) }
+    }
+    if std.mem.take(mut placed) is .Some(new) { r.devices.push(new) }
+}
+
+pub fn Roster.id_of(r: Roster, identity: pairing.shares.c256.Public) -> Option<u8> {
+    for d in r.devices {
+        if same_key(d.pin.ec, identity) { return .Some(d.id) }
+    }
+    .None
+}
+
+/// Identities of every device except `me`.
+pub fn Roster.peers_of(r: Roster, me: u8) -> Vec<Pin> {
+    let out: Vec<Pin> = []
+    for d in r.devices {
+        if d.id != me { out.push(d.pin.duplicate()) }
+    }
+    out
+}
+
+/// Eight digits covering every device identity and the vault key.
+pub fn Roster.fingerprint(r: Roster, vault_public: pairing.shares.c384.Public) -> str {
+    let h = std.crypto.Sha256.new()
+    h.update(b"vulti/roster/v1")
+    for d in r.devices {
+        let id: [u8; 1] = [d.id]
+        h.update(id)
+        h.update(enc(d.pin.ec))
+        h.update(d.pin.pq.bytes)
+    }
+    h.update(enc384(vault_public))
+    let n = std.bytes.load_u32_be(h.finish(), 0) % 100000000
+    let out = digits(n / 10000, 4)
+    let low = digits(n % 10000, 4)
+    "$out $low"
+}
