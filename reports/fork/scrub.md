@@ -199,29 +199,64 @@ Cost, fork compiler, 25 runs in turns, both build locks held (load 3.0 falling t
 ## Registers
 
 The passkey session found the key in `ymm16` and up after `json`, with every mark in place. **Confirmed,
-and fixed** (d812cce2). `@scrub` left register clearing to LLVM, which clears what the build's CPU level names.
-glibc picks its `memcpy` by the CPU it runs on, and with AVX-512 that is `ymm16` to `ymm31`.
+and fixed.** `@scrub` left register clearing to LLVM, which clears what the build's CPU level names. glibc
+picks its `memcpy` by the CPU it runs on, and with AVX-512 that is `ymm16` to `ymm31`. Distinct bytes of the key
+(hex, of 64) at the very return of `json`, all marks on: 64 before, 0 now.
 
-| At the return, x86-64 | Before | Now |
+| At the return, x86-64 | First version | Now |
 |---|---|---|
-| general registers, x87 and MMX | cleared | cleared |
-| `xmm0`-`15` (default build: `ymm0`-`15`, to the top) | cleared | cleared |
-| above the low 128 bits of `ymm0`-`15` in a plain x86-64 build | **left** | cleared, unless the result is a vector |
-| `zmm16`-`31` | **left** | cleared when the CPU has AVX-512 |
-| mask registers `k0`-`k7` | **left** | the same |
-| AMX tiles | left | left: nothing here uses them |
+| general registers | cleared | cleared |
+| `xmm0`-`15`, to their full width | low 128 bits in a plain x86-64 build | cleared, unless one carries the result |
+| `zmm16`-`31` | **left** | cleared when the CPU has AVX-512 and the body calls out |
+| masks `k0`-`k7` | left | left: a bit for each byte compared, never the bytes. Clearing them cost as much as all the rest |
+| x87, MMX, AMX | x87 and MMX cleared | left: no code here uses them, and it cost 2.4 ns a call |
 
-On arm64 the upper halves of `v8`-`v15` are cleared now too, and `x18` and the SVE predicates are not. **No
-arm64 code was run.**
+On arm64 the upper halves of `v8`-`v15` are cleared too; `x18` and the SVE predicates are not. **No arm64
+code was run.**
 
-Distinct bytes of the key found at the very return of passkey's `json` (hex, of 64): with all marks and the
-old compiler, 64 in `zmm16`-`31`; with the new one, 0. `assert`, `cose` and a refused `json` left nothing there on
-either, in my runs. The report also saw it after refused calls; my refused case (a trailing comma) did not
-show that.
+## What it costs now
 
-**Cost** of the new clearing, the same marked ports on both compilers: seal +0.8%, open_secret +1.7%,
-passkey `assert` +0.8%, cosign `prove_holds` +0.4%; under 1 us, `deal` +4% and `sum` +8%. About 2 to 3 ns a
-marked call. The CPU is asked once per unit.
+Marked passkey JSON was at 1.26 of Rust and `folds` at 1.25. Two causes, both dealt with:
+
+1. **Unmarked code was slower than on stock, 0.87 to 1.03 of Rust. Not our branches: upstream.** Between
+   0.0.22 and the `dev` we forked, a change to how release units copy small functions left tiny `@inline` helpers out
+   (`hex_nibble`, `hex_digit_lower`): called, not inlined. Fixed on `vulti/inline-copies`: 865 to 717 ns; stock
+   takes 731.
+2. **The wrapper.** It wiped 8 bytes a turn, now 64. It cleared the vector registers twice over and the x87
+   stack. It asks about AVX-512 only when the body calls out. It wiped only the depth used from the start.
+
+| | No marks | Marks | | Of Rust's time |
+|---|---|---|---|---|
+| passkey JSON | 0.73 us | 0.80 us | 1.10 | about 0.96 |
+| passkey `folds`, 100 logins | 60.7 us | 63.4 us | 1.05 | about 0.91 |
+| passkey `assert` (older source) | 160 us | 162 us | 1.01 | |
+| cosign `prove_holds` | 402 us | 406 us | 1.01 | about 0.78 |
+| seal: seal, open_secret, public_of_secret | 298, 311, 145 us | 310, 319, 149 us | 1.04, 1.03, 1.03 | about 0.99 for sealing and opening |
+| seal: open_shared, interpolate | 33, 30 us | 33, 30 us | 1.01 | |
+| seal: random_scalar, deal, sum | 0.16, 1.19, 0.36 us | 0.17, 1.50, 0.62 us | **1.07, 1.26, 1.74** | |
+
+`vulti/all`, best of 12 runs in turns, the same source with and without marks (`scrub-demo/fair.sh`). **The
+last column is worked out, not measured**: the ports' reported stock ratios times my times. Rust was not run here.
+
+A marked call still costs about 4 ns and is never inlined, so sub-microsecond functions made of small marked calls
+pay most. Mark the function above instead, where it holds the same secrets.
+
+These numbers replace the costs given further up, which are of the first version.
+
+## A forgotten mark
+
+An ELF `--emit staticlib` build on `vulti/all` now **warns**, and names every Blood function that a `@scrub` body still calls
+and that has no mark. It reads the finished object files, so it knows what was really inlined. Tried on the passkey
+session's case, `sign_with` unmarked and not inlined: named. The fully marked copy names some 40 functions, most of which
+never see the key.
+
+**What it cannot see:**
+
+- whether a secret reaches the function: it names all of them. A rule about types would miss secrets in plain integers;
+- calls through a pointer, and what a named function calls in turn: mark it and build again;
+- a function that was inlined this time and will not be next time: it warns when that happens;
+- std functions: counted, not named, since std cannot carry the mark yet;
+- builds for Apple and Windows, and programs or shared libraries.
 
 ## Limits
 
@@ -232,9 +267,9 @@ Each was tried on `vulti/all`, with marked passkey unless it says otherwise.
 | a trap: no wrapper returns | confirmed: a trap in `sign_with` leaves the whole key on the stack, 32 of 32 bytes |
 | the heap | confirmed: a freed 4 KiB buffer still holds the secret, 2 copies. Passkey wipes its own buffers |
 | functions that are neither marked nor inlined | confirmed on seal ("all holders" above leaves words) |
-| `--opt 0` with marks | confirmed: the whole key, on the stack. Small helpers are real calls there |
-| `--opt s` and `z` with marks | confirmed, less: 8 bytes after `cose` (s), 32 after `json` (z). Clean at 1, 2 and 3 |
-| the dynamic linker, on the **first** call of a libc function | **new**: it saves the vector registers on the stack to look the name up. 16 of the 64 hex digits stayed. Gone with `LD_BIND_NOW=1`, so link with `-z now` |
+| `--opt 0` with marks: **not supported** | confirmed: the whole key, on the stack. Small helpers are real calls there |
+| `--opt s` and `z` with marks: **not supported** | confirmed, less: 8 bytes after `cose` (s), 32 after `json` (z). Clean at 1, 2 and 3 |
+| the dynamic linker, on the **first** call of a libc function | **new**: it saves the vector registers on the stack to look the name up. 16 of the 64 hex digits stayed. Gone with `LD_BIND_NOW=1`. **Link with `-z now`**; the docs of the static library say so now |
 | the returned value, arguments passed on the stack | by design; not tried |
 
 - std cannot use the new syntax until the seed compiler is repinned.
