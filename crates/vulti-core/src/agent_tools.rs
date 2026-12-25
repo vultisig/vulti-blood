@@ -437,6 +437,8 @@ struct Rotation {
     /// The new password went into a form: the site may have it.
     change_filled: bool,
     /// Aborted, with the new password kept in Review: the site may have it.
+    /// Fills given to the browser that it has not said anything of yet.
+    unreported: u32,
     kept_for_review: bool,
     check: bool,
 }
@@ -453,7 +455,7 @@ impl Rotation {
 
     /// Whether the site may have the new password.
     fn site_may_have_it(&self) -> bool {
-        self.change_filled
+        self.change_filled || self.unreported > 0
     }
 
     fn armed(&self, now: u64) -> bool {
@@ -731,6 +733,9 @@ impl AgentTools {
         }
         // Whenever the report comes, and whatever form it was armed for (a
         // reset page has new-password boxes too): the site may have it.
+        if report.after.is_none() {
+            r.unreported = r.unreported.saturating_sub(1);
+        }
         if report.new > 0 && !r.check {
             r.change_filled = true;
         }
@@ -1596,7 +1601,8 @@ impl Run {
         };
         for r in earlier {
             // The site may have the new password already.
-            if self.held().rotation(&r)?.state == State::Filled {
+            let filled = |r: &Rotation| r.state == State::Filled || r.site_may_have_it();
+            if filled(self.held().rotation(&r)?) {
                 return refuse(format!(
                     "Rotation {r} for this login has filled a form: commit or abort it first."
                 ));
@@ -1646,6 +1652,7 @@ impl Run {
             needs: Vec::new(),
             started_at: self.now(),
             change_filled: false,
+            unreported: 0,
             kept_for_review: false,
             check: false,
         };
@@ -1712,6 +1719,7 @@ impl Run {
             needs: Vec::new(),
             started_at: now,
             change_filled: false,
+            unreported: 0,
             kept_for_review: false,
             check: true,
         };
@@ -1801,6 +1809,10 @@ impl Run {
         // The arm lasts until the extension says that a password went in: a
         // step with no password box yet does not spend it.
         r.state = State::Filled;
+        // The page may have the new password from here on.
+        if !r.check {
+            r.unreported += 1;
+        }
         let code = |t: &Totp| {
             t.code_at(now / 1000)
                 .ok()
@@ -1839,6 +1851,9 @@ impl Run {
             }
             // Only once a form had it, unless the user has kept it already.
             if !r.change_filled && !v.has_password(&r.login, &r.new) {
+                if r.unreported > 0 {
+                    return refuse("Vulti has no word from the browser that a form took this new password. If the site confirmed the change, abort this rotation: the new password then stays in Review, and is kept with vulti_settle_pending or by the user. If not, arm a \"change\" fill and reload the change form.");
+                }
                 return refuse("The site's change form was never filled with this new password, so the site still has the old one. Arm a \"change\" fill and fill the change form first, or abort.");
             }
         }

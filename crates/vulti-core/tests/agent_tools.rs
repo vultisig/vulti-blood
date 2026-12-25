@@ -896,3 +896,57 @@ fn a_rotation_of_a_login_there_is_twice_settles() {
     assert_eq!(w.entry("twin").password, "Summer2024!");
     assert_ne!(w.entry("shop").password, "Summer2024!");
 }
+
+// ---------------------------------------- a password the site may have (2)
+
+/// The page got the new password, and the browser's word of it never came or
+/// comes late: it is not thrown away.
+#[test]
+fn a_fill_with_no_word_of_it_may_have_reached_the_site() {
+    let handed = |form: &str| {
+        let mut w = World::allowed(vec![shop()], &["shop"]);
+        let r = w.start("shop");
+        w.arm(&r, form);
+        assert!(!w.page("shop.example").unwrap().new.is_empty());
+        (w, r)
+    };
+    for form in ["change", "login"] {
+        for ends in ["abort", "end", "time", "lock", "access"] {
+            let (mut w, r) = handed(form);
+            // Armed again, it is not "filled" any more.
+            w.arm(&r, "login");
+            match ends {
+                "abort" => {
+                    let a = w.of("vulti_abort_rotation", &r);
+                    assert_eq!(a["new_password"], "kept in Review for the user");
+                }
+                "end" => drop(w.tool("vulti_end_session", json!({}))),
+                "time" => w.now += ABANDON_MS + 1,
+                "lock" => w.session = Some(2),
+                _ => drop(w.access(&["shop"])),
+            }
+            w.result("vulti_list_logins", json!({}));
+            assert_eq!(w.waiting.len(), 1, "{form}, {ends}");
+        }
+    }
+    let (mut w, r) = handed("change");
+    let said = w.refused("vulti_commit_rotation", json!({"rotation_id": r}));
+    assert!(
+        said.starts_with("Vulti has no word from the browser"),
+        "{said}"
+    );
+    // The word is that nothing new went in: as before.
+    w.filled(&r, true, 0);
+    assert_eq!(w.of("vulti_abort_rotation", &r)["new_password"], "dropped");
+}
+
+/// Nor does another start throw away one that a form had.
+#[test]
+fn a_start_does_not_drop_what_the_site_may_have() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let r = w.change("shop", "shop.example");
+    w.arm(&r, "login");
+    let said = w.refused("vulti_start_rotation", json!({"login_id": "shop"}));
+    assert!(said.contains("has filled a form"), "{said}");
+    assert_eq!(w.waiting.len(), 1);
+}
