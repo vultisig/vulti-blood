@@ -99,7 +99,7 @@ Every Linux suite at the tip `e395b7c`:
 |---|---|---|
 | fmt, clippy `-D warnings` | clean | |
 | Rust, debug | 743 passed, **2 failed**, 15 ignored | |
-| Rust, release | **still running** | |
+| Rust, release | 752 passed, 0 failed, 8 ignored | |
 | Long convergence test | passed | |
 | Desktop | 426 passed, **1 failed** of 427 | 426 passed, **1 failed** of 427 |
 | Android unit (ONNX stand-in, no `checkNativeLibs`) | 39 passed | 39 passed |
