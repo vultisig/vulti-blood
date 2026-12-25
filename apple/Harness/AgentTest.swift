@@ -305,6 +305,97 @@ enum AgentTest {
         await agent.end()
     }
 
+    /// A vault of the test's own, an agent, and the user's yes to all of `logins`.
+    struct Desk {
+        let stored: StoredVault
+        let w: World
+        let agent: AgentRotations
+
+        init(_ logins: [Entry], keep: SecretStore? = nil) async throws {
+            stored = try phone.load("main")!
+            let session = try VaultSession.open(stored: stored, unlocked: try BackupTest.unlockedAlone(phone), store: nil)
+            try await session.saveAll(logins)
+            let w = World()
+            w.session = session
+            w.answer = AgentChoice(ids: Set(logins.map(\.id)), minutes: 30)
+            self.w = w
+            agent = AgentRotations(session: { w.session }, approve: { ask in w.asks.append(ask); return w.answer },
+                                   confirm: { site in w.newSites.append(site); return w.yes }, clock: { w.now }, keep: keep)
+            await access()
+        }
+
+        func access() async { _ = await call("vulti_request_access", ["reason": "x"]) }
+
+        /// Locked and unlocked again: the same vault, with what was saved.
+        func relock() throws {
+            w.session = nil
+            agent.locked()
+            w.session = try VaultSession.open(stored: stored, unlocked: try BackupTest.unlockedAlone(phone), store: nil)
+        }
+
+        func call(_ name: String, _ args: JSON = [:]) async -> (out: JSON?, refused: String) { await AgentTest.tool(agent, name, args) }
+        func move(_ e: Entry, _ url: String) async { _ = await call("vulti_set_site", ["login_id": e.id, "url": url]) }
+        func rename(_ e: Entry, _ name: String) async { _ = await call("vulti_set_username", ["login_id": e.id, "username": name]) }
+        func now(_ e: Entry) async -> Entry? { await w.session?.contents.entries.first { $0.id == e.id } }
+        func waiting() async -> [PendingSave] { await w.session?.contents.pending ?? [] }
+
+        func start(_ e: Entry) async -> JSON {
+            ["rotation_id": await call("vulti_start_rotation", ["login_id": e.id]).out?["rotation_id"] as? String ?? ""]
+        }
+
+        func arm(_ rotation: JSON, _ form: String) async {
+            _ = await call("vulti_arm_fill", rotation.merging(["form": form]) { a, _ in a })
+        }
+    }
+
+    /// The bank's new password waits in Review, its rotation forgotten.
+    /// Another login, on a site of the page's that talks to the agent, is
+    /// made to look like the bank's, and the bank's like none: the password
+    /// stays the bank's. As the core's tests and the desktop's.
+    static func madeForOneLogin() async throws {
+        print("-- agent: a new password is kept only for the login it was made for")
+        for leave in ["lock", "end"] {
+            let evil = EntryList.new(site: "evil.example", username: "me", password: "password1")
+            let bank = EntryList.new(site: "bank.example", username: "me", password: "password2")
+            let d = try await Desk([evil, bank])
+            let rot = await d.start(bank)
+            await d.arm(rot, "change")
+            let new = await d.agent.fill(host: "bank.example")?.new ?? ""
+            await d.agent.filled(rot["rotation_id"] as? String ?? "", AgentFillReport(current: true, new: 2))
+            _ = await d.call("vulti_abort_rotation", rot)
+            if leave == "lock" {
+                try d.relock()
+            } else {
+                _ = await d.call("vulti_end_session")
+                await d.access()
+            }
+            await d.move(evil, "bank.example")
+            await d.rename(bank, "x")
+            let list = await d.call("vulti_list_pending").out?["pending"] as? [JSON] ?? []
+            check(!new.isEmpty && list.map { $0["login_id"] as? String } == [bank.id], "\(leave): the new password is the bank's still")
+            _ = await d.call("vulti_settle_pending", ["pending_id": list.first?["pending_id"] ?? "", "action": "keep", "site_took_it": true])
+            await d.move(evil, "evil.example")
+            _ = await d.call("vulti_check_signin", ["login_id": evil.id])
+            let filled = await d.agent.fill(host: "evil.example")?.current
+            let kept = await d.now(bank)?.password
+            check(filled == "password1" && kept == new, "\(leave): the other login has its own password, and the bank the new one")
+
+            // One whose login the app does not know (another device's agent made it): only as the user knew the login.
+            await d.access()
+            var other = EntryList.new(site: "bank.example", username: "x", password: "agent-made")
+            other.agentChange = true
+            _ = try await d.w.session?.propose(other)
+            let known = await d.call("vulti_list_pending").out?["count"] as? Int
+            await d.move(evil, "bank.example")
+            await d.rename(evil, "x")
+            await d.rename(bank, "y")
+            let unknown = await d.call("vulti_list_pending").out?["count"] as? Int
+            let there = await d.waiting().count
+            check(known == 1 && unknown == 0 && there == 1, "\(leave): an agent's save is not taken for another login")
+            await d.agent.end()
+        }
+    }
+
     /// Each edit saves the whole login as it read it: one agent's does not
     /// undo another's. Every agent has a connection of its own.
     static func twoAtOnce() async throws {
@@ -363,6 +454,7 @@ enum AgentTest {
 
     static func run() async throws {
         try await newSites()
+        try await madeForOneLogin()
         try await twoAtOnce()
         print("-- agent password rotation")
         let session = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)

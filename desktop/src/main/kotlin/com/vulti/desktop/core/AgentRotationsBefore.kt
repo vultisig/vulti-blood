@@ -157,6 +157,11 @@ class AgentRotationsBefore(
     private val made = mutableSetOf<String>()
     /** Logins an agent moved to another site, as the user had them: a later access does not take the new site for one of theirs. */
     private val moved = mutableMapOf<String, AgentAllowed>()
+    /**
+     * Pending saves that hold a rotation's new password, and the login each was made for. They outlive the rotation (a
+     * lock, the end of the access), so that no other login can be made to look like theirs.
+     */
+    private val madeFor = mutableMapOf<String, String>()
     private var grants = 0
     /** The user is being asked: one question on the screen at a time. */
     private var asking = false
@@ -255,8 +260,12 @@ class AgentRotationsBefore(
     }
 
     private fun throwAway(s: VaultSession, record: String) {
-        s.contents.pending.firstOrNull { it.record == record }?.let { runCatching { s.resolve(it, SaveResolution.Reject) } }
+        val p = s.contents.pending.firstOrNull { it.record == record } ?: return
+        // One that cannot be now stays in Review, for the user.
+        if (runCatching { s.resolve(p, SaveResolution.Reject) }.isSuccess) settled(record)
     }
+
+    private fun settled(record: String) = synchronized(lock) { madeFor.remove(record) }
 
     /** Discards the new password of each open rotation (begun before [startedBefore]) that never went into a change form. */
     private fun dropUnfilled(s: VaultSession, startedBefore: Long = Long.MAX_VALUE) {
@@ -552,7 +561,7 @@ class AgentRotationsBefore(
         val still = synchronized(lock) {
             val still = session() === s && grant?.number == access && loginId in grant?.ids.orEmpty() &&
                 rotations.values.none { it.entryId == loginId && it.holds }
-            if (still) rotations[r.id] = r
+            if (still) { rotations[r.id] = r; madeFor[r.record] = loginId }
             still
         }
         if (!still) {
@@ -608,16 +617,18 @@ class AgentRotationsBefore(
      */
     private fun loginOf(s: VaultSession, p: uniffi.vulti_ffi.PendingSave): String? {
         val g = grant ?: return null
-        synchronized(lock) { rotations.values.firstOrNull { it.record == p.record } }?.let { return it.entryId.takeIf { id -> id in g.ids } }
+        // A rotation's is its login's, whatever either looks like now.
+        synchronized(lock) { madeFor[p.record] }?.let { return it.takeIf { id -> id in g.ids } }
         // One that is for another login too is not the agent's to settle.
         if (p.matches.isEmpty() || !p.matches.all { it in g.ids }) return null
         val login = p.matches.first()
         val a = g.logins[login] ?: return null
         val e = s.contents.entries.firstOrNull { it.id == login && !it.deleted } ?: return null
-        // Nor is one the browser made for the name or the site the login has only since the user gave the access.
+        // Nor is one made for the name or the site the login has only since the user gave the access: a browser's, or an
+        // agent's that the app no longer knows the login of (it was started again since, or another device's agent made it).
         val asItWas = e.username == a.username && com.vulti.engine.loginSite(e.host) == com.vulti.engine.loginSite(a.site)
         val asKnown = p.username == a.username && com.vulti.engine.loginSite(p.host) in a.sites
-        return login.takeIf { p.agentChange || asItWas || asKnown }
+        return login.takeIf { asItWas || asKnown }
     }
 
     /** The pending saves for logins the user allowed (no passwords). */
@@ -655,6 +666,7 @@ class AgentRotationsBefore(
         // An edit may name another site.
         if (keep && p.editOf != null) remember(login)
         s.resolve(p, if (keep) SaveResolution.Update(login) else SaveResolution.Reject)
+        settled(pendingId)
         return mapOf("pending_id" to pendingId, "login_id" to login, "settled" to (if (keep) "kept" else "discarded"))
     }
 
@@ -795,6 +807,7 @@ class AgentRotationsBefore(
         val p = s.contents.pending.firstOrNull { it.record == r.record }
         if (p != null) {
             s.resolve(p, if (commit) SaveResolution.Update(r.entryId) else SaveResolution.Reject)
+            settled(r.record)
         } else {
             val now = s.contents.entries.firstOrNull { it.id == r.entryId }?.password
             if (commit && now != r.new) throw AgentFailure("The new password was already settled in Vulti, and not kept. Nothing changed.")

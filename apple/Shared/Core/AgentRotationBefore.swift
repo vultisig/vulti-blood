@@ -137,6 +137,10 @@ actor AgentRotationsBefore {
     /// Logins an agent moved to another site, as the user had them: a later
     /// access does not take the new site for one of theirs.
     private var moved: [String: AgentAllowed] = [:]
+    /// Pending saves that hold a rotation's new password, and the login each
+    /// was made for. They outlive the rotation (a lock, the end of the
+    /// access), so that no other login can be made to look like theirs.
+    private var madeFor: [String: String] = [:]
     /// The user is being asked: one question on the screen at a time.
     private var asking = false
     /// How many accesses were given.
@@ -355,7 +359,10 @@ actor AgentRotationsBefore {
     }
 
     private func throwAway(_ record: String, in s: VaultSession) async {
-        if let p = await s.contents.pending.first(where: { $0.record == record }) { try? await s.resolve(p, .reject) }
+        guard let p = await s.contents.pending.first(where: { $0.record == record }) else { return }
+        // One that cannot be now stays in Review, for the user.
+        guard (try? await s.resolve(p, .reject)) != nil else { return }
+        madeFor[record] = nil
     }
 
     static let lockedText = "Vulti is locked. The user needs to unlock it (with a second device) first."
@@ -727,6 +734,7 @@ actor AgentRotationsBefore {
             throw AgentFailure("The access or the login changed meanwhile; nothing was started. Ask again.")
         }
         rotations[r.id] = r
+        madeFor[r.record] = loginId
         return r
     }
 
@@ -785,17 +793,18 @@ actor AgentRotationsBefore {
     /// make a login look like another one (vulti_set_site, vulti_set_username).
     private func login(of p: PendingSave, in entries: [Entry]) -> String? {
         guard let g = grant else { return nil }
-        if let r = rotations.values.first(where: { $0.record == p.record }) {
-            return g.ids.contains(r.entryId) ? r.entryId : nil
-        }
+        // A rotation's is its login's, whatever either looks like now.
+        if let login = madeFor[p.record] { return g.ids.contains(login) ? login : nil }
         // One that is for another login too is not the agent's to settle.
         guard let login = p.matches.first, p.matches.allSatisfy(g.ids.contains), let a = g.logins[login],
               let e = entries.first(where: { $0.id == login && !$0.deleted }) else { return nil }
-        // Nor is one the browser made for the name or the site the login has
-        // only since the user gave the access.
+        // Nor is one made for the name or the site the login has only since
+        // the user gave the access: a browser's, or an agent's that the app
+        // no longer knows the login of (it was started again since, or
+        // another device's agent made it).
         let asItWas = e.username == a.username && Sites.ofLogin(e.host) == Sites.ofLogin(a.site)
         let asKnown = p.username == a.username && Sites.ofLogin(p.host).map(a.sites.contains) == true
-        return p.agentChange || asItWas || asKnown ? login : nil
+        return asItWas || asKnown ? login : nil
     }
 
     /// The pending saves for logins the user allowed (no passwords).
@@ -838,6 +847,7 @@ actor AgentRotationsBefore {
         // An edit may name another site.
         if keep, p.editOf != nil { remember(login) }
         try await s.resolve(p, keep ? .update(entryId: login) : .reject)
+        madeFor[pendingId] = nil
         return ["pending_id": pendingId, "login_id": login, "settled": keep ? "kept" : "discarded"]
     }
 
@@ -1023,6 +1033,7 @@ actor AgentRotationsBefore {
         let commit = how != .reject
         if let p = await s.contents.pending.first(where: { $0.record == r.record }) {
             try await s.resolve(p, how)
+            madeFor[r.record] = nil
         } else {
             let now = await s.contents.entries.first { $0.id == r.entryId }?.password
             if commit && now != r.new {

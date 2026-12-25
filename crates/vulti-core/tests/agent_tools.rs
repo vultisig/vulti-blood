@@ -939,6 +939,64 @@ fn a_rotation_of_a_login_there_is_twice_settles() {
     assert_ne!(w.entry("shop").password, "Summer2024!");
 }
 
+/// The bank's new password waits in Review, its rotation forgotten. Another
+/// login, on a site of the page's that talks to the agent, is made to look
+/// like the bank's, and the bank's like none: the password stays the bank's.
+#[test]
+fn a_new_password_is_kept_only_for_the_login_it_was_made_for() {
+    for leave in ["lock", "end"] {
+        let evil = login("evil", "evil.example", "me", "Correct-Horse-Battery-8");
+        let mut w = World::allowed(vec![evil, bank()], &["evil", "bank"]);
+        let r = w.change("bank", "bank.example");
+        let new = w.waiting[0].entry.password.clone();
+        w.of("vulti_abort_rotation", &r);
+        if leave == "lock" {
+            w.session = Some(2);
+        } else {
+            w.tool("vulti_end_session", json!({}));
+            w.access(&["evil", "bank"]);
+        }
+        w.move_to("evil", "bank.example");
+        let args = json!({"login_id": "bank", "username": "x"});
+        w.tool("vulti_set_username", args);
+        w.yes = Some(true);
+        let args = json!({"login_id": "evil", "pending": true});
+        let none = w.refused("vulti_check_signin", args);
+        assert_eq!(none, "This login has no pending new password.", "{leave}");
+        w.yes = None;
+        // It is the bank's still, and can be kept for it.
+        let list = w.tool("vulti_list_pending", json!({}));
+        assert_eq!(list["pending"][0]["login_id"], "bank", "{leave}");
+        let args = json!({"pending_id": list["pending"][0]["pending_id"], "action": "keep", "site_took_it": true});
+        w.tool("vulti_settle_pending", args);
+        assert_eq!(w.entry("bank").password, new, "{leave}");
+        w.move_to("evil", "evil.example");
+        w.tool("vulti_check_signin", json!({"login_id": "evil"}));
+        let f = w.page("evil.example").expect("its own password");
+        assert_eq!(&**f.current, "Correct-Horse-Battery-8", "{leave}");
+    }
+}
+
+/// One whose login the app does not know (the app was started again, or
+/// another device's agent made it): the agent's only as the user knew it.
+#[test]
+fn an_agents_save_of_an_unknown_rotation_is_as_any_other() {
+    let evil = login("evil", "evil.example", "me", "Correct-Horse-Battery-8");
+    let mut w = World::allowed(vec![evil, bank()], &["evil", "bank"]);
+    let mut p = login("", "bank.example", "me", "agent-made");
+    p.agent_change = true;
+    let record = w.propose(p);
+    let list = w.tool("vulti_list_pending", json!({}));
+    assert_eq!(list["pending"][0]["login_id"], "bank");
+    w.move_to("evil", "bank.example");
+    let args = json!({"login_id": "bank", "username": "x"});
+    w.tool("vulti_set_username", args);
+    assert_eq!(w.tool("vulti_list_pending", json!({}))["count"], 0);
+    let args = json!({"pending_id": record, "action": "keep", "site_took_it": true});
+    let said = w.refused("vulti_settle_pending", args);
+    assert_eq!(said, "That pending save is not for a login the user allowed.");
+}
+
 // ---------------------------------------- a password the site may have (2)
 
 /// The page got the new password, and the browser's word of it never came or

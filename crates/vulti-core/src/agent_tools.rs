@@ -597,6 +597,10 @@ struct Held {
     /// Logins an agent moved to another site, as the user had them: a later
     /// access does not take the new site for one of theirs.
     moved: BTreeMap<String, Allowed>,
+    /// Pending saves that hold a rotation's new password, and the login each
+    /// was made for. They outlive the rotation (a lock, the end of the
+    /// access), so that no other login can be made to look like theirs.
+    made_for: BTreeMap<String, String>,
     /// How many accesses were given.
     grants: u64,
     /// The user is being asked something.
@@ -1008,11 +1012,13 @@ impl Run {
             }
             v.pending.retain(|p| p.record != record);
             let away = Step::Resolve {
-                record,
+                record: record.clone(),
                 keep_for: None,
             };
             // One that cannot be now stays in Review, for the user.
-            let _ = self.done(away).await;
+            if self.done(away).await.is_ok() {
+                self.held().made_for.remove(&record);
+            }
         }
     }
 
@@ -1717,6 +1723,7 @@ impl Run {
         };
         let out = r.json();
         let mut held = self.held();
+        held.made_for.insert(r.record.clone(), r.login.clone());
         held.rotations.push(r);
         held.changed = true;
         Ok(out)
@@ -1953,9 +1960,12 @@ impl Run {
         };
         if v.pending(&record).is_some() {
             v.pending.retain(|p| p.record != record);
-            let keep_for = commit.then_some(login);
-            self.change(Step::Resolve { record, keep_for }, false)
-                .await?;
+            let step = Step::Resolve {
+                record: record.clone(),
+                keep_for: commit.then_some(login),
+            };
+            self.change(step, false).await?;
+            self.held().made_for.remove(&record);
         } else if v.has_password(&login, &new) != commit {
             if commit {
                 return refuse(
@@ -1980,8 +1990,9 @@ impl Run {
     /// make a login look like another one.
     fn login_of(&self, v: &Vault, p: &Pending) -> Option<String> {
         let held = self.held();
-        if let Some(r) = held.rotations.iter().find(|r| r.record == p.record) {
-            return held.allowed(&r.login).map(|_| r.login.clone());
+        // A rotation's is its login's, whatever either looks like now.
+        if let Some(login) = held.made_for.get(&p.record) {
+            return held.allowed(login).map(|_| login.clone());
         }
         // One that is for another login too is not the agent's to settle.
         let mut its = p.matches.iter().filter(|m| held.allowed(m).is_some());
@@ -1989,14 +2000,16 @@ impl Run {
         if its.count() + 1 != p.matches.len() {
             return None;
         }
-        // Nor is one the browser made for the name or the site the login has
-        // only since the user gave the access.
+        // Nor is one made for the name or the site the login has only since
+        // the user gave the access: a browser's, or an agent's that the app
+        // no longer knows the login of (it was started again since, or
+        // another device's agent made it).
         let (a, e) = (held.allowed(login)?, v.entry(login)?);
         let as_it_was =
             e.username == a.username && site_of_login(&e.host) == site_of_login(&a.site);
         let site = site_of_login(&p.host);
         let as_known = p.username == a.username && site.is_some_and(|site| a.sites.contains(&site));
-        (p.agent_change || as_it_was || as_known).then(|| login.clone())
+        (as_it_was || as_known).then(|| login.clone())
     }
 
     /// The pending saves for the logins the user allowed (no passwords).
@@ -2069,6 +2082,7 @@ impl Run {
             keep_for: keep.then(|| login.clone()),
         };
         self.change(step, false).await?;
+        self.held().made_for.remove(record);
         Ok(object! {
             "pending_id": Json::text(record),
             "login_id": Json::text(login),

@@ -158,6 +158,51 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals(1, d.model.unlockedVault!!.contents.pending.size)
     }
 
+    /**
+     * The bank's new password waits in Review, its rotation forgotten. Another login, on a site of the page's that talks to
+     * the agent, is made to look like the bank's, and the bank's like none: the password stays the bank's.
+     */
+    @Test fun aNewPasswordIsKeptOnlyForTheLoginItWasMadeFor() {
+        for (leave in listOf("lock", "end")) {
+            val (d, a, _) = newVault()
+            d.add("evil.example", "me", "password1")
+            d.add("bank.example", "me", "password2")
+            requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+            val evil = login(d.state.entries, "evil.example")!!.id
+            val bank = login(d.state.entries, "bank.example")!!.id
+            val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", mapOf("login_id" to bank))["rotation_id"])
+            tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+            val f = page(d, "bank.example")!!
+            filled(d, f, current = true, new = 2)
+            tool(d, "vulti_abort_rotation", rot)
+            if (leave == "lock") { d.lock(); unlockHosted(d, a) } else {
+                tool(d, "vulti_end_session"); requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+            }
+            tool(d, "vulti_set_site", mapOf("login_id" to evil, "url" to "bank.example"))
+            tool(d, "vulti_set_username", mapOf("login_id" to bank, "username" to "x"))
+            @Suppress("UNCHECKED_CAST")
+            val list = tool(d, "vulti_list_pending")["pending"] as List<JsonObject>
+            assertEquals(listOf<Any?>(bank), list.map { it["login_id"] }, "$leave: the bank's still")
+            tool(d, "vulti_settle_pending", mapOf("pending_id" to list[0]["pending_id"], "action" to "keep", "site_took_it" to true))
+            tool(d, "vulti_set_site", mapOf("login_id" to evil, "url" to "evil.example"))
+            tool(d, "vulti_check_signin", mapOf("login_id" to evil))
+            assertEquals("password1", page(d, "evil.example")!!["current"], "$leave: its own password, not the bank's")
+            assertEquals(f["new"], d.model.unlockedVault!!.contents.entries.first { it.id == bank }.password)
+
+            // One whose login the app does not know (another device's agent made it): only as the user knew the login.
+            val t = 1_700_000_000uL
+            requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+            d.model.unlockedVault!!.propose(uniffi.vulti_ffi.Entry(com.vulti.engine.newEntryId(), "bank.example", "x", "agent-made", "", false, t, t, false, agentChange = true))
+            assertEquals(1L, (tool(d, "vulti_list_pending")["count"] as Number).toLong())
+            tool(d, "vulti_set_site", mapOf("login_id" to evil, "url" to "bank.example"))
+            tool(d, "vulti_set_username", mapOf("login_id" to evil, "username" to "x"))
+            tool(d, "vulti_set_username", mapOf("login_id" to bank, "username" to "y"))
+            assertEquals(1, d.model.unlockedVault!!.contents.pending.size)
+            assertEquals(0L, (tool(d, "vulti_list_pending")["count"] as Number).toLong(), "$leave: an agent's save for another login")
+            lockBoth(d, a)
+        }
+    }
+
     /** The page got the new password and the browser's word of it never came: it is not dropped. */
     @Test fun aNewPasswordHandedToAPageIsNotDroppedWithoutWordOfIt() {
         val (d, _, _) = newVault()
