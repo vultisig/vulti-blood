@@ -87,7 +87,7 @@ fn main() {
     println!("a log of {} bytes of JSON:", log_json.len());
     line("read the log, write the header's JSON", 3, || drop(black_box(blood::call(24, NOW, 1, &vault, &sec1, &log_json, b"[]"))), || {
         let log: VaultLog = serde_json::from_slice(&log_json).unwrap();
-        drop(black_box(serde_json::to_string(&serde_json::json!({"log": &log})).unwrap()));
+        drop(black_box(serde_json::to_string(&log).unwrap()));
     });
     line("backup_public", 100, || drop(black_box(blood::call(23, 0, 0, &head, &[], &[], &[]))), || {
         drop(black_box(serde_json::to_vec(&backup::backup_public(&head).unwrap()).unwrap()))

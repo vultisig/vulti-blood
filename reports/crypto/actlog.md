@@ -1,26 +1,55 @@
-# actlog: activity.rs and backup.rs in Blood
+# activity.rs and backup.rs in Blood (experiment, 2026-12-25)
 
 ## State
 
-IN PROGRESS (2026-12-25, Linux x86-64). `activity` and `backup` are both
-written in Blood, with 22 Blood tests passing and a harness against the real
-Rust. Small-scale differential runs (2 % of the counts) gave 0 mismatches;
-the full runs, the deliberately broken copies, the constant-time review and
-the speed numbers are being done and are not in this file yet. The sections
-below are the notes of the design stage.
+**Done.** Both modules are ported, and give the same answers as the Rust core
+(`vultisig/vulti` at `3f6bfc1`) in every comparison of the final runs:
+**4,952,110 comparisons over two seeds, 0 mismatches**. Blood also gives the two
+values the core's own `hash_pins.rs` pins for the activity box. All 24 deliberately broken copies
+are caught, one of them only after a gap in the tests was closed.
+Linux x86-64, Blood 0.0.22. Nothing here ships, none of it is production
+ready, and no cryptographer has read it.
 
-### What the modules need (read off the Rust)
+**Open.**
+- The functions that go through `vault.rs`, `seal3.rs` and `sync.rs` are split
+  (table below): their computing part is Blood, the calls into those modules
+  are done by the caller. In the tests that caller is the Rust harness. Joining
+  them needs those modules in Blood.
+- `restore_backup` has no Blood part: it is a check and `VaultLog::merge_from`.
+- `set_decoy_with` leaves two keyed hash states on the dead stack (below).
+- Only x86-64 was run and read; nothing on arm64.
 
-Primitives: SHA-256 (`mark`, `blob_id`), HMAC-SHA-256 (filler marks, copy
-tags), random bytes (event id, box). All from `std.crypto`; no XChaCha, no
-HKDF, no new primitive. Everything else the two files do goes through
-`seal3.rs` (P-384 + ML-KEM-768 hybrid seal), `vault.rs` (`UnlockedVault`,
-`VaultPublic`) and `sync.rs` (`VaultLog`), which have NO Blood port and
-stand on P-384. So every function that touches them is split: the computing
-part is in Blood, the calls into those modules are left to the caller and
-named in the doc comment of each part.
+**For the owner** (nothing was changed in the Rust, nothing behaves differently here)
+1. On this machine the Rust side leaves key material on the stack too: after
+   the `hmac` crate is used as `activity.rs` uses it (transcribed, not the
+   module itself), the 32-byte key and a keyed state were still below the
+   caller. `activity.rs` wipes its own copy of the key, but does not run this
+   under `seal3::off_the_stack`, as the seals are.
+2. `backup_public` reads JSON from bytes, so serde_json lets through bytes that
+   are not UTF-8 inside a member it does not know. Harmless as far as I can
+   see; a stricter reader would differ from released versions, so Blood copies
+   it. The same rule may explain the open mismatch in `passkey.md` (case
+   85670), which I did not check.
+3. Which login of a Get the decoy holds, and whether any does, shows in the
+   time `record` takes, on both sides: it stops at the first match, as the Rust
+   does, and the matching case copies a row instead of zeros.
 
-| Rust | Blood part (written) | Left to the caller (not in Blood) |
+## What is where
+
+| Path | Files (lines) |
+|---|---|
+| `blood/actlog`, written | `activity.blood` (935), `backup.blood` (499), `seam.blood` (385), `error.blood` (16) |
+| `blood/actlog`, tests | `activity_tests.blood` (274), `backup_tests.blood` (159) |
+| `harness-actlog` | `lib.rs` (297), `gen.rs` (269), `run.rs` (124), `bench.rs` (102), `activity.rs` (190), `boxes.rs` (218), `backup.rs` (488), `pins.rs` (63), `residue.rs` (116), `broken.py` (63), `ct.py` (40) |
+| `harness-actlog/results` | `differential-full.txt`: the output of the final runs |
+
+Copies (`harness-actlog/sync-copies.sh`; `--check` compares, and the build
+runs it): `sjson` from `blood/sjson`, `entry` from `blood/merge` (all
+`fb6745d`), `text` and `casing` from `blood/item` (`fb6745d`), `sites` from
+`blood/quick` (`313b244`), `p384_{mont,params,point}` from `blood/p384`
+(`0badd23`). No new primitive: SHA-256 and HMAC are `std.crypto`'s.
+
+| Rust | Blood part | Left to the caller (not in Blood) |
 |---|---|---|
 | `Event::new`, `line`, `newest`, `record_entry`, `read_record`, `record_device`, `is_record`, `events_of`, `logins_of`, `ActivityBox::from_bytes`/`to_bytes` | whole | nothing |
 | `ActivityBox::new` | `assemble` | `HybridSecret::random` twice, 256 `seal3::seal` |
@@ -30,121 +59,183 @@ named in the doc comment of each part.
 | `add`, `add_to` | `add_plan` | `reconcile`, `seal_entry`, `log.add` |
 | `keep_decoy`, `keep_decoy_with` | `keep_decoy_plan` | `open_decoy`, reconciles, `seal_entry`, `log.add` |
 
-The Public Suffix List is the service `actlog.sites.Psl` (the harness gives
-it from the `psl` crate, as blood/quick's seam does).
+| `lengths`, `header_len`, `parts`, `split`, `check_blobs`, `backup_public`, `read_blobs`, `blob_bytes`, `BackupPublic::of` | whole | nothing |
+| `backup_header` | `header_parts`, `frame` | `owns` before; `seal_authored` between |
+| `open_backup` | `parts`, `aad`, `read_header` | `owns` and `open_authored` between |
+| `restore_backup` | none | `owns`, `VaultLog::merge_from` |
 
-### Design decided for backup.blood (not written)
+The Public Suffix List is a service the harness answers from the `psl` crate.
+The P-384 keys in a backup are read and written by the Blood P-384 port, not
+by the harness (a change from the first design).
 
-- Whole in Blood: `PREAMBLE_LEN`, `lengths`, `version_of`, `header_len`,
-  `parts`, `split`, `check_blobs`, `Backup.blob_bytes`, `aad`, `read_blobs`
-  (`blob_id` = hex of `std.crypto.sha256`; `is_blob_id`, `MAX_BLOB` =
-  16 MiB + 40 as in blood/blob), the header's JSON writer and reader, and the
-  serde forms of `BackupPublic`, `VaultPublic`, `VaultLog`, `Batch`
-  (`VaultLog`: `records` and `retired` required maps of text to text,
-  `batches` optional map to `{ids, ec, pq}`, written in key order, the last
-  of a repeated key kept, `batches` left out when empty). Port the one unit
-  test in backup.rs (`a_head_is_written_only_if_it_can_be_read`).
-- `backup_header` = caller's `owns` -> Blood (`check_blobs`, body, public,
-  aad) -> caller's `seal_authored` -> Blood (`lengths`, frame). Keep the
-  Rust order of checks: `owns`, blobs, body, public (`Malformed` if
-  `wrapped_m` is not hex), seal, lengths.
-- `open_backup` = Blood `parts` -> caller's `owns` and `open_authored`
-  (any failure is `OtherVault`) -> Blood reads the header (`Malformed`),
-  `same_keys` (`OtherVault`), `check_blobs`.
-- `restore_backup`: left whole (`VaultLog::merge_from`).
-- **P-384 is needed** and must stay a left function: `BackupPublic.p3` and
-  `VaultPublic.retire_ec` are `p384::PublicKey` in serde form: a hex text
-  (written upper case, read in either case, `base16ct::mixed`) of the DER
-  SubjectPublicKeyInfo. Reading one validates the point and, for a
-  compressed one, writing it back needs the square root. Plan: Blood checks
-  the exact DER prefix (uncompressed
-  `3076301006072a8648ce3d020106052b81040022036200` + 97 bytes; compressed
-  `3046301006072a8648ce3d020106052b81040022033200` + 49 bytes) and asks a
-  service `P384.point(sec1, mut out97)` for the rest. That DER is canonical
-  enough for two prefixes to be all there is has NOT been checked: fuzz it
-  against `p384` first.
+## Against the Rust
 
-### Findings so far that the harness depends on
+Every case comes from a seed and its number alone, and replays from them
+(`harness-actlog/src/run.rs`). Two seeds, the same counts each:
 
-- In vulti-core, `VaultPublic::entry`, `wrapped`, `same_keys` and
-  `UnlockedVault::open_sealed`, `derived_key`, `owns`, `seal_authored`,
-  `open_authored` are `pub(crate)`: a harness outside the crate cannot call
-  them. Ways through public entry points only:
-  - `VaultPublic::create(group_public, k, rng)` draws `m` as the FIRST 32
-    bytes of `rng` (`vault3::Keys::random`). With a seeded rng the harness
-    knows `m`, so it can compute `author = HKDF-SHA256(no salt, m).expand(
-    "vulti/author-key/v3")`, the decoy's `m' = HKDF(m).expand("vulti/decoy/v3")`,
-    and `derived_key(label) = SHA256(label || author)`. That is a small
-    transcription (same crates) and must be declared; the differential
-    checks it (Rust's `set_decoy` marks and `keep_decoy` copy ids only
-    match if it is right).
-  - `record`: make a `VaultPublic` whose `entry3` is the hex of a
-    `HybridSecret::random(..).public()` the harness holds (via serde), and
-    build box bytes with a decoy key it holds; then `seal3::open` (public)
-    gives each half's exact plaintext, so `box_plain`, `pad` and the
-    decoy decision are compared byte for byte, and Blood's `mark` is checked
-    by putting Blood's marks in the box and seeing Rust find them.
-  - `seal_authored` is `seal3::seal` of the JSON `Record {body, auth}` with
-    `auth` = hex HMAC-SHA256(author, body): look at `seal_body`/`Record` in
-    vault.rs before transcribing it for "Blood writes, Rust reads".
-- Test setup for real vaults: copy `crates/vulti-core/tests/common/mod.rs`
-  (`setup()`, DKG) into the harness; it uses public API only.
-- Rust details mirrored in activity.blood, worth a test each: `newest_by`
-  inserts an id before it looks at the rest (`ids.insert(..) &&
-  same.insert(..)`); `set_decoy` takes the first 64 logins WITH a password
-  before removing duplicates; `clip` stops at the first character that does
-  not fit and drops Cc characters; `record_device` takes `+7` and `007`;
-  rows are serde tuples (exactly 8 values, no `-0`, `1.0`, `1e0`);
-  `read_record` uses `trim_end` (Unicode white space) but serde_json then
-  takes only space, tab, CR, LF; a later record of the same device in the
-  list replaces the earlier (`BTreeMap` collect); `updated_at` uses
-  `saturating_add(1)`.
-- Blood: `copy`/`clone` are reserved method names (`Event.dup`);
-  `Vec<u8>` has no `.resize`; a `for` does not walk a `str`.
-- Deliberate difference from the Rust, behaviour unchanged: the 4-byte copy
-  tag and the marks are compared with `std.crypto.ct_eq_fixed` and every
-  mark is looked at (Rust uses `==`/`contains`).
+| Test | Cases a seed | Comparisons, both seeds | Mismatches | What |
+|---|---|---|---|---|
+| damaged records | 100,000 | 600,000 | 0 | damaged rows and ids: `read_record`, `record_device`, `is_record` |
+| decoys | 10,000 | 120,000 | 0 | `keep_decoy_with` with a real vault and decoy: both logs, byte for byte |
+| logs | 100,000 | 1,200,000 | 0 | `Event::new`, `line`, `newest`, `record_entry`, `read_record`; logs of 0 to 2,000 events, clocks at 0, u64::MAX and the one-day edge |
+| vaults | 100,000 | 800,000 | 0 | `events_of`, `logins_of`, and `add_to` with a real session; 0 to 2,000 entries |
+| box bytes | 20,000 | 40,000 | 0 | `from_bytes`, `to_bytes` |
+| new boxes | 200 | 400 | 0 | `ActivityBox::new`, whole boxes |
+| opened boxes | 400 | 38,243 | 0 | `open` by the real and the decoy session, 128 cells each |
+| set_decoy and record | 40,000 | 240,000 | 0 | `set_decoy` twice, `record`: whole boxes; about 8,350 events a seed too long for a cell |
+| damaged headers | 100,000 | 200,000 | 0 | damaged header JSON, sealed as the vault would |
+| damaged publics | 200,000 | 400,000 | 0 | `backup_public`: damaged JSON, DER, points, bytes that are not UTF-8 |
+| files | 100,000 | 600,000 | 0 | `header_len`, `read_blobs`, `split` |
+| round trips | 50,000 | 713,467 | 0 | `backup_header`, `open_backup`, `backup_public`, `split`; another vault, changed, cut |
 
-### Next steps, in order
+How the private steps are done without touching the Rust:
+- `VaultPublic::create` draws the vault secret as its generator's first 32
+  bytes, so the harness derives the entry and author keys itself. That is
+  TRANSCRIBED from `vault3.rs`, as are `seal_authored`, `open_authored` and
+  `derived_key` from `vault.rs`. The entry key is checked against the vault's
+  own; the author key by the results (marks, copy ids and tags would differ).
+- Where Rust seals, the harness seals Blood's plaintext from the same random
+  bytes in Rust's order, so whole boxes, logs and backup heads are compared,
+  ciphertext included. Equal heads mean each side reads the other's.
+- `Event`s cross as JSON rows, entries as serde's JSON.
 
-1. `seam.blood`: one export `va_call(op, n1, n2, a, b, c, d, out) -> i64`
-   (model: `blood/quick/seam.blood`): first byte of `out` a tag so a result
-   is never 0 bytes (a trap returns 0: read `blood_last_trap_code()`),
-   negative codes for errors; events cross as JSON rows
-   `[id,at,device,kind,site,name,count,0|1]` read WITHOUT clipping, entries
-   as serde JSON (`Entry.parse` of each element's `raw()`); an
-   `extern service Host` with `va_host_psl_domain` and `va_host_p384_point`.
-2. `activity_tests.blood` (clip, line for every kind, newest order and both
-   dedupe rules, record_entry is always 3072 measured, box round trip,
-   push_cell eviction, set_decoy_with idempotent, record_device forms).
-3. `backup.blood` as designed, its tests.
-4. `harness-actlog`: Cargo.toml with its own `[workspace]`, `vulti-core` by
-   path to the align-core worktree, Cargo.lock copied from it, `--offline`;
-   `build-blood.sh` and `build.rs` copied from `harness-xchacha`; add
-   `"harness-actlog"` to `exclude` in the root Cargo.toml (not done yet).
-5. Differential runs the task asked for: 100,000 random logs (0..2,000
-   events/entries; limits 100 shown, 3072 record size, 96/32 clip, 128
-   cells, 252-byte row, 64 marks, the one-day `AHEAD` edge; clocks 0,
-   u64::MAX, backwards); 100,000 damaged logs/boxes/backups; 50,000 backup
-   round trips each way, wrong key, wrong version, truncated, oversized;
-   vault-backed cases (add_to, keep_decoy, set_decoy, record/open) at a
-   smaller count, stated. No fixture bytes for these two formats were found
-   in `vectors/` (only `merge.jsonl` mentions activity); the Rust tests
-   under `crates/vulti-core/tests/` (`activity.rs`, `activity_hardening.rs`,
-   `backup.rs`, `fuzz.rs`, `sync_fuzz.rs`) were not yet searched for
-   embedded bytes.
-6. Broken copies (harness must fail): e.g. sort ids descending in
-   `newest_by`; `MARKS` take after dedupe; `RECORD_SIZE - m - 1` padding.
-7. Constant-time/wipe review of the added code (HMAC seed and copy key are
-   only ever HMAC keys; states are wiped), speed, size, final report.
+**Mismatches found on the way, both fixed.**
+- A real one, in Blood: 29 of 200,000 damaged public parts were taken by Blood
+  and refused by Rust (a byte that is no UTF-8 between the two halves of a
+  surrogate pair, in a member's name). `backup.blood` stands such a byte in by
+  halves of pairs, and two of them could pair with the neighbours. Fixed with
+  three; a Blood test holds it.
+- One in the harness: comparing the decoy's log after a reconcile, where two
+  versions dated the same are settled by hash. It now compares the logs' bytes.
 
-### Commands
+**Can the harness fail?** `harness-actlog/broken.py` builds deliberately broken
+copies outside the repo and runs the test that should catch each, at 5 % of
+the counts:
+
+| Broken | Caught by | Mismatches / cases |
+|---|---|---|
+| ids-descending | logs | 5,097 / 5,000 |
+| id-not-taken-by-dropped | logs | 375 / 5,000 |
+| a-day-less-a-second | logs | 80 / 5,000 |
+| one-space-short | logs | 4,991 / 5,000 |
+| clip-goes-on | logs | 987 / 5,000 |
+| row-not-clipped | damaged_records | 275 / 5,000 |
+| plus-refused | damaged_records | 405 / 5,000 |
+| first-record-kept | vaults | 2,570 / 5,000 |
+| date-not-past-old | vaults | 488 / 5,000 |
+| copy-label | decoys | 388 / 500 |
+| box-event-comes-back | decoys | 246 / 500 |
+| marks-after-dedupe | set_decoy_and_record | 22 / 2,000 |
+| mark-by-host | set_decoy_and_record | 1,787 / 2,000 |
+| in-decoy-kept | opened_boxes | 126 / 20 |
+| aad-without-version | round_trips | 3,512 / 2,500 |
+| empty-batches-written | round_trips | 639 / 2,500 |
+| small-hex-key | round_trips | 4,005 / 2,500 |
+| blob-twice | round_trips | 51 / 2,500 |
+| blobs-before-keys | damaged_headers | 182 / 5,000 |
+| utf8-always-checked | damaged_publics | 520 / 10,000 |
+| compressed-key-refused | damaged_publics | 204 / 10,000 |
+| left-over-taken | files | 655 / 5,000 |
+| head-one-short | files | 149 / 5,000 |
+| name-not-halved | set_decoy_and_record | 401 / 2,000 |
+
+`name-not-halved` was NOT caught at first: random events were almost never too
+long for a cell. The test now makes such events, and was run again in full.
+
+**Blood's own tests:** 22, all passing: the Rust modules' tests that need no
+vault, and the limits and orders the source states.
+
+Not tested: a log near the 256 MiB limit (only `lengths` at the limit, with
+the numbers), `Backup.blob_bytes` past u64 (Blood traps, a Rust release build
+wraps; an opened backup cannot reach it), clocks and devices beyond the
+generators' ranges, more than one thread in one call.
+
+## Constant time (x86-64 machine code, `objdump`)
+
+Read with `harness-actlog/tools/ct.py`, which lists each conditional branch
+with its comparison, division, indexed access and call; a person decides what
+is secret. Secrets here: the logins' passwords (`mark`), the filler seed
+(`set_decoy_with`), the key of the copies' ids (`copy_tag`, `copy_id`,
+`is_copy`). Backups hold none: a log is ciphertext and signatures.
+
+- `mark`, `copy_tag`, `copy_id`: branches only on lengths, on whether a text
+  is stored in place, and on the hash's "already wiped" flag. No division, no
+  indexed access. A password's LENGTH does show in the time, as in the Rust.
+- `std.crypto`'s SHA-256 (SHA-NI and scalar code), `HmacSha256.new`, `finish`
+  and `update`: branches on lengths, loop counts and CPU features only.
+- `ct_eq_fixed`: no early exit; it compiles to a xor-and-or loop. All 64 marks
+  are looked at for one login. Which login matched is not hidden (item 3).
+- NOT constant time: `put_mark` compares and sorts marks byte by byte, as the
+  Rust's `BTreeSet` does. Marks are written to the box in the clear. `is_copy`
+  stops at an id's first character that is not hex. Sites and names go through
+  ordinary text code. An empty password is skipped.
+- Not checked: the AVX2 SHA-256 code, arm64, any other build or CPU, and
+  anything by measurement (no timing test was run).
+
+## Wipes
+
+- The hash states are wiped in the code that was built (calls seen at the end
+  of `mark` and `copy_tag`, and in `set_decoy_with`'s loop). The seam wipes
+  the logins and entries it read. The two keys are the caller's to wipe.
+- What stays on the stack was looked for (`tests/residue.rs`: 512 KiB below
+  the caller, 16-byte pieces, after painting it):
+
+| After | the key | padded, inner / outer | hash state, inner / outer |
+|---|---|---|---|
+| Blood `set_decoy_with` | 0 | 0 / 0 | **2 / 2** |
+| Blood `keep_decoy_plan` | 0 | 0 / 0 | 0 / 0 |
+| the Rust `hmac` crate, one use | **2** | 0 / 0 | **2 / 0** |
+
+  A keyed state is as good as the key for making the HMAC. Blood's come from
+  `HmacSha256.new` in std, which wipes its padded block but not the two states
+  it moves out. The zeros mean "not found there after this build's run", not
+  "wiped": later calls may have written over them. (A run of an earlier build
+  showed the crate's outer state instead of its inner one.) Registers, the
+  heap and traps (which skip `defer`) were not checked.
+
+## Speed
+
+One thread, median of 15 runs, on a shared cloud machine (Intel Xeon 2.30 GHz,
+4 cores) with nothing else of mine running. Both columns include reading and
+writing the JSON the call crosses in.
+
+| Work | Blood | Rust | Blood / Rust |
+|---|---|---|---|
+| newest of 35 events | 20.6 µs | 13.6 µs | 1.51 |
+| record_entry of 35 events | 103.8 µs | 118.6 µs | 0.88 |
+| newest of 2000 events | 2854.2 µs | 1688.7 µs | 1.69 |
+| record_entry of 2000 events | 4417.0 µs | 3716.2 µs | 1.19 |
+| events_of 3 records | 32.8 µs | 16.2 µs | 2.03 |
+| from_bytes and to_bytes of a box | 129.5 µs | 21.3 µs | 6.08 |
+| read the log, write the header's JSON | 1067.6 µs | 1697.8 µs | 0.63 |
+| backup_public | 1.6 µs | 4.0 µs | 0.40 |
+| read_blobs of one of 16 MiB | 13282.0 µs | 12169.0 µs | 1.09 |
+
+The log is 2,035,026 bytes of JSON; there Blood also reads and writes the
+vault's public part, and Rust only the log.
+
+The release static library is 2,169,016 bytes with its runtime and the copies;
+what a program links of it was not measured.
+
+## Blood notes
+
+- `copy` and `clone` are reserved method names (`Event.dup`); a closure cannot
+  be stored in a variable; `catch` cannot bind one error type of several by
+  name, so its variants are listed.
+- `sjson` checks UTF-8 in texts it only passes over; serde_json given bytes
+  does not (`marked` in `backup.blood` works round it).
+
+## Commands
 
 ```
 export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-harness-actlog/sync-copies.sh --check
-cd blood/actlog && blood check        # last result: ok: check
+(cd blood/actlog && blood check && blood test)
+harness-actlog/build-blood.sh
+cd harness-actlog
+cargo test --profile diff -- --nocapture --test-threads=1          # VA_SEED, VA_PERCENT, VA_FIRST, VA_CASES
+python3 -I broken.py <scratch folder outside the repo>
+cargo run --release --bin bench
+objdump -dr --no-show-raw-insn ../target/m-actlog/blood/libva_actlog.a > dis.txt
+python3 -I tools/ct.py dis.txt mark copy_tag
 ```
-
-There is nothing else to run yet. No scratch files are needed: everything
-written is in `blood/actlog/` and `harness-actlog/`.
+(The first build fetches the crates and vulti-core.)

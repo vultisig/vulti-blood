@@ -5,7 +5,7 @@
 use va_actlog::gen::*;
 use va_actlog::run::run;
 use va_actlog::*;
-use vulti_core::activity::{ActivityBox, BOX_CELLS, BOX_SIZE};
+use vulti_core::activity::{ActivityBox, Event, BOX_CELLS, BOX_SIZE};
 use vulti_core::seal3::{self, HybridPublic, HybridSecret, EC_LEN, EK_LEN, OVERHEAD};
 
 const AAD: &[u8] = b"vulti/activity/v1";
@@ -104,7 +104,18 @@ fn set_decoy_and_record() {
             }
             found.push(l);
         }
-        let e = event(r, 1 << 40);
+        let mut e = event(r, 1 << 40);
+        if r.one_in(3) {
+            // Texts too long for a cell together: `box_plain` shortens them.
+            let mut long = |least: u64| -> String {
+                let n = least + r.below(80);
+                (0..n).map(|_| *r.pick(&['a', 'b', '"', '\\', 'é', '€', '😀', '\u{7f}'])).collect()
+            };
+            (e.site, e.name) = (long(20), long(20));
+            if long(20).len() % 2 == 0 {
+                (e.id, e.kind) = (long(10), if e.kind == "get" { e.kind } else { long(10) });
+            }
+        }
         let mut same = r.clone();
         rust.record(&v.public, &e, &found, r).unwrap();
         let plain = blood::call(13, 0, 0, b, &rows(std::slice::from_ref(&e)), &va_actlog::logins(&found), &[]);
@@ -115,6 +126,10 @@ fn set_decoy_and_record() {
         if e.kind == "get" || e.kind == "fill" {
             t.count(if plain[PLAIN..PLAIN + 4] == [0; 4] { "get hidden from the decoy" } else { "get shown to the decoy" });
         }
+        // Whole, the row would have been longer than a cell takes.
+        let whole = |s: &str, most: usize| s.chars().filter(|c| !c.is_control()).scan(0, |n, c| { *n += c.len_utf8(); (*n <= most).then_some(c) }).collect::<String>();
+        let clipped = Event { id: whole(&e.id, 32), kind: whole(&e.kind, 32), site: whole(&e.site, 96), name: whole(&e.name, 96), ..e.clone() };
+        t.count(if rows(&[clipped]).len() - 2 > PLAIN - 4 { "event shortened" } else { "event fits" });
         // The caller's part, in Rust's order.
         let to = HybridPublic::from_bytes(&b[4..4 + KEY]).unwrap_or_else(|_| HybridSecret::random(&mut same).public());
         let mut cell = seal3::seal(&v.to, &plain[..PLAIN], AAD, &mut same).unwrap();
