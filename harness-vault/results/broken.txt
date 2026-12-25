@@ -32,4 +32,6 @@
 | local-short-malformed | this_disk_and_proofs | 148 / 18000 |
 | proof-prefix | this_disk_and_proofs | 515 / 18000 |
 | retire-context | retirements | 150 / 225 |
+| seal3-point-malformed | records | 306 / 21811 |
+| seal3-label | records | 10526 / 21811 |
 | authored-without-tag | authored | 47 / 3000 |
