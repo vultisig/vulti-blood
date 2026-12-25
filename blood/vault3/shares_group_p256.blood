@@ -25,6 +25,12 @@ pub fn identity() -> vault3.shares.p256.Point { vault3.shares.p256.identity() }
 pub fn generator() -> vault3.shares.p256.Point { vault3.shares.p256.generator() }
 pub fn add(p: vault3.shares.p256.Point, q: vault3.shares.p256.Point) -> vault3.shares.p256.Point { vault3.shares.p256.add(p, q) }
 pub fn times(p: vault3.shares.p256.Point, k: vault3.shares.p256.Scalar) -> vault3.shares.p256.Point { vault3.shares.p256.times(p, k) }
+/// k G, by the table of multiples of G.
+pub fn times_base(k: vault3.shares.p256.Scalar) -> vault3.shares.p256.Point { vault3.shares.p256.times_base(k) }
+/// k P for a k that is PUBLIC (a challenge, a Lagrange coefficient).
+pub fn times_public(p: vault3.shares.p256.Point, k: vault3.shares.p256.Scalar) -> vault3.shares.p256.Point { vault3.shares.p256.times(p, k) }
+/// 2 P.
+pub fn double(p: vault3.shares.p256.Point) -> vault3.shares.p256.Point { vault3.shares.p256.double(p) }
 /// Whether they are the same point. One bit, and the caller branches on it.
 pub fn same(p: vault3.shares.p256.Point, q: vault3.shares.p256.Point) -> bool { vault3.shares.p256.point_eq(p, q) == 1 }
 
@@ -57,6 +63,8 @@ pub fn scalar(b: [u8]) -> vault3.shares.p256.Scalar fails { vault3.shares.Error 
 /// `Scalar::random`: 32 bytes are asked for at a time, read as a big-endian
 /// number, and taken if it is below n: rejection, never reduction. Zero is
 /// taken. That a draw was thrown away says nothing of the one that is kept.
+/// Inline: a call would leave the scalar in one slot more.
+@inline(always)
 pub fn random_scalar() -> vault3.shares.p256.Scalar needs { vault3.shares.Vc } fails { vault3.shares.Error } {
     let bytes: [u8; 32] = [0; 32]
     defer std.mem.volatile_zero(mut bytes)

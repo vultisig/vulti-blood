@@ -21,8 +21,13 @@ fn kpke_keygen(d: [u8], mut ek: [u8], mut dk_pke: [u8]) {
     defer s.wipe()
     let e = PolyVec.zero()
     defer e.wipe()
-    for i in 0..K { noise(mut s.p[i], g[32..64], i.to_u8(), ETA1) }
-    for i in 0..K { noise(mut e.p[i], g[32..64], (K + i).to_u8(), ETA1) }
+    if ETA1 == 2 {
+        noise4(mut s, 0, K, g[32..64], 0)
+        noise4(mut e, 0, K, g[32..64], K)
+    } else {
+        for i in 0..K { noise(mut s.p[i], g[32..64], i.to_u8(), ETA1) }
+        for i in 0..K { noise(mut e.p[i], g[32..64], (K + i).to_u8(), ETA1) }
+    }
     for i in 0..K {
         ntt(mut s.p[i].c)
         ntt(mut e.p[i].c)
@@ -57,9 +62,19 @@ fn kpke_encrypt(ek: [u8], m: [u8], coins: [u8], mut c: [u8]) {
     defer e1.wipe()
     let e2 = Poly.zero()
     defer e2.wipe()
-    for i in 0..K { noise(mut y.p[i], coins, i.to_u8(), ETA1) }
-    for i in 0..K { noise(mut e1.p[i], coins, (K + i).to_u8(), ETA2) }
-    noise(mut e2, coins, (2 * K).to_u8(), ETA2)
+    if ETA1 == 2 {
+        noise4(mut y, 0, K, coins, 0)
+    } else {
+        for i in 0..K { noise(mut y.p[i], coins, i.to_u8(), ETA1) }
+    }
+    if K < 4 {
+        // e2 is the next nonce after e1: the fourth of the four.
+        noise4(mut e1, 0, K + 1, coins, K)
+        for i in 0..256u64 { e2.c[i] = e1.p[K].c[i] }
+    } else {
+        noise4(mut e1, 0, K, coins, K)
+        noise(mut e2, coins, (2 * K).to_u8(), ETA2)
+    }
     for i in 0..K { ntt(mut y.p[i].c) }
 
     // u = invNTT(A^T y) + e1

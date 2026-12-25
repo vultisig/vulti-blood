@@ -10,8 +10,8 @@
 // Constant time: `add`, `double`, `mul`, `mul_base` and `to_affine` have no
 // branch, index or early exit that depends on a coordinate or a scalar. The
 // formulas are complete, so P + P, P + (-P) and the identity take the same
-// path as any other sum. `mul` reads its table of sixteen multiples by
-// going over all sixteen with masks. `decode` is VARIABLE TIME and marked
+// path as any other sum. `mul` and `mul_base` read their tables by going over
+// all eight entries of a digit with masks. `decode` is VARIABLE TIME and marked
 // so: what it reads is a public key or a point from the wire.
 namespace vault3.shares.p256
 
@@ -46,8 +46,8 @@ namespace vault3.shares.p256
     inf: u64,
 }
 
-@inline(always) fn fmul(a: [u64; 4], b: [u64; 4]) -> [u64; 4] { mmul(a, b, FP) }
-@inline(always) fn fsqr(a: [u64; 4]) -> [u64; 4] { mmul(a, a, FP) }
+@inline(always) fn fmul(a: [u64; 4], b: [u64; 4]) -> [u64; 4] { fp_mul(a, b) }
+@inline(always) fn fsqr(a: [u64; 4]) -> [u64; 4] { fp_sqr(a) }
 @inline(always) fn fadd(a: [u64; 4], b: [u64; 4]) -> [u64; 4] { madd(a, b, FP) }
 @inline(always) fn fsub(a: [u64; 4], b: [u64; 4]) -> [u64; 4] { msub(a, b, FP) }
 @inline(always) fn fdbl(a: [u64; 4]) -> [u64; 4] { madd(a, a, FP) }
@@ -134,37 +134,150 @@ fn wipe_point(mut p: Point) {
     std.mem.volatile_zero_slice(mut p.z)
 }
 
-/// k P, for any P and any k below 2^(64 N), k as plain limbs (not
-/// Montgomery). A fixed window of 4 bits from the top: four doublings and
-/// one addition per window, always. The table entry is chosen by reading
-/// all sixteen.
+/// 16 P. The four doublings are done in Jacobian coordinates (x = X / Z^2,
+/// y = Y / Z^3; dbl-2001-b of the Explicit-Formulas Database, for a = -3),
+/// which take 8 multiplications each and not 13.
+///
+/// Right for every P with no case apart. The identity (0 : Y : 0) would
+/// become (0, 0, 0) on the way in, so its y is made one, by a mask; from
+/// there Z stays 0, X stays 0 and Y never is 0. No point has y = 0: the
+/// order of the group is odd.
+fn times_16(p: Point) -> Point {
+    let zz = fsqr(p.z)
+    let x = fmul(p.x, p.z)
+    let y = csel(mask_of(is_zero(p.z)), FP.one, fmul(p.y, zz))
+    let z = p.z
+    for _ in 0..4 {
+        let delta = fsqr(z)
+        let gamma = fsqr(y)
+        let beta4 = fdbl(fdbl(fmul(x, gamma)))
+        let alpha = ftriple(fmul(fsub(x, delta), fadd(x, delta)))
+        z = fsub(fsub(fsqr(fadd(y, z)), gamma), delta)
+        x = fsub(fsqr(alpha), fdbl(beta4))
+        y = fsub(fmul(alpha, fsub(beta4, x)), fdbl(fsqr(fdbl(gamma))))
+    }
+    Point { x: fmul(x, z), y: y, z: fmul(fsqr(z), z) }
+}
+
+/// Digits of a scalar in base 16, from -8 to 8 (Booth): k is the sum of
+/// digit(i) 16^i for i from 0 to 64, for every k below 2^256.
+const DIGITS: u64 = 65
+
+/// Digit i as its size, 0 to 8, and a mask that is all ones if it is
+/// negative. `i` is public.
+@inline(always)
+@overflow(wrap)
+fn digit(k: [u64; 4], i: u64) -> (u64, u64) requires i < DIGITS {
+    // The five bits from 4i - 1 to 4i + 3; bit -1 is 0.
+    let w: u64 = if i == 0 {
+        (k[0] << 1) & 31
+    } else {
+        let at = 4 * i - 1
+        let lo = k[at >> 6] >> (at & 63)
+        let hi: u64 = if (at & 63) == 63 && (at >> 6) + 1 < N { k[(at >> 6) + 1] << 1 } else { 0 }
+        (lo | hi) & 31
+    }
+    let neg = (0 - (w >> 4)).black_box()
+    // w if it is below 16, else 31 - w; then half of it, rounded up.
+    ((((w ^ neg) & 15) + 1) >> 1, neg)
+}
+
+/// k P, for any P and any k below 2^256, k as plain limbs (not
+/// Montgomery). Signed digits in base 16 from the top: four doublings and
+/// one addition each, always. The table entry is chosen by reading all
+/// eight.
 pub fn mul(p: Point, k: [u64; 4]) -> Point {
-    let table: [Point; 16] = [identity(); 16]
-    table[1] = p
-    for i in 2..16 { table[i] = add(table[i - 1], p) }
+    // table[j] = (j + 1) P
+    let table: [Point; 8] = [p; 8]
+    table[1] = double(p)
+    table[2] = add(table[1], p)
+    table[3] = double(table[1])
+    table[4] = add(table[3], p)
+    table[5] = double(table[2])
+    table[6] = add(table[5], p)
+    table[7] = double(table[3])
     let acc = identity()
-    for w in 0..N {
-        let word = k[N - 1 - w]
-        for s in 0..16 {
-            acc = double(double(double(double(acc))))
-            let digit = (word >> (60 - 4 * s)) & 15
-            let pick = identity()
-            for j in 0..16 {
-                let m = mask_of(std.crypto.ct_is_zero_u64(j ^ digit))
-                pick = psel(m, table[j], pick)
+    for n in 0..DIGITS {
+        if n != 0 { acc = times_16(acc) }
+        let (size, neg) = digit(k, DIGITS - 1 - n)
+        let pick = Point { x: [0; 4], y: [0; 4], z: [0; 4] }
+        let none = mask_of(std.crypto.ct_is_zero_u64(size))
+        for i in 0..N { pick.y[i] = FP.one[i] & none }
+        for j in 0..8 {
+            let m = mask_of(std.crypto.ct_is_zero_u64((j + 1) ^ size))
+            for i in 0..N {
+                pick.x[i] = pick.x[i] | (table[j].x[i] & m)
+                pick.y[i] = pick.y[i] | (table[j].y[i] & m)
+                pick.z[i] = pick.z[i] | (table[j].z[i] & m)
             }
-            acc = add(acc, pick)
-            wipe_point(mut pick)
         }
+        pick.y = csel(neg, mneg(pick.y, FP), pick.y)
+        acc = add(acc, pick)
+        wipe_point(mut pick)
     }
     // The multiples of a secret point (ECDH's own key is the scalar, but a
     // table of a blinded point would tell as much).
-    for i in 0..16 { wipe_point(mut table[i]) }
+    for i in 0..8 { wipe_point(mut table[i]) }
     acc
 }
 
-/// k G.
-pub fn mul_base(k: [u64; 4]) -> Point { mul(generator(), k) }
+/// P + Q for any P and an affine Q that is not the identity (algorithm 5).
+fn add_affine(p: Point, qx: [u64; 4], qy: [u64; 4]) -> Point {
+    let xx = fmul(p.x, qx)
+    let yy = fmul(p.y, qy)
+    let xy = fsub(fmul(fadd(p.x, p.y), fadd(qx, qy)), fadd(xx, yy))
+    let yz = fadd(fmul(qy, p.z), p.y)
+    let xz = fadd(fmul(qx, p.z), p.x)
+
+    let bz3 = ftriple(fsub(xz, fmul(CURVE_B, p.z)))
+    let yy_m = fsub(yy, bz3)
+    let yy_p = fadd(yy, bz3)
+
+    let z3 = ftriple(p.z)
+    let bxz3 = ftriple(fsub(fmul(CURVE_B, xz), fadd(z3, xx)))
+    let xx3_m = fsub(ftriple(xx), z3)
+
+    Point {
+        x: fsub(fmul(yy_p, xy), fmul(yz, bxz3)),
+        y: fadd(fmul(yy_p, yy_m), fmul(xx3_m, bxz3)),
+        z: fadd(fmul(yy_m, yz), fmul(xy, xx3_m)),
+    }
+}
+
+/// acc + digit(at) 256^(at / 2) G, from the table of params.blood. Which
+/// eight entries are read is public; which of them is taken is not, and all
+/// are read.
+@inline(always)
+fn add_base_digit(acc: Point, k: [u64; 4], at: u64) -> Point requires at < DIGITS {
+    let (size, neg) = digit(k, at)
+    let x: [u64; 4] = [0; 4]
+    let y: [u64; 4] = [0; 4]
+    let row = (at >> 1) * 8
+    for j in 0..8 {
+        let m = mask_of(std.crypto.ct_is_zero_u64((j + 1) ^ size))
+        for i in 0..N {
+            x[i] = x[i] | (BASE[row + j][i] & m)
+            y[i] = y[i] | (BASE[row + j][N + i] & m)
+        }
+    }
+    y = csel(neg, mneg(y, FP), y)
+    // With digit 0 the sum is of a point that is none: not taken.
+    let sum = add_affine(acc, x, y)
+    let r = psel(mask_of(std.crypto.ct_is_zero_u64(size)), acc, sum)
+    std.mem.volatile_zero_slice(mut x)
+    std.mem.volatile_zero_slice(mut y)
+    r
+}
+
+/// k G, for any k below 2^256: the odd digits, times 16, and the even ones,
+/// each times an entry of a fixed table of multiples of G.
+pub fn mul_base(k: [u64; 4]) -> Point {
+    let acc = identity()
+    for i in 0..(DIGITS / 2) { acc = add_base_digit(acc, k, 2 * i + 1) }
+    acc = times_16(acc)
+    for i in 0..(DIGITS / 2 + 1) { acc = add_base_digit(acc, k, 2 * i) }
+    acc
+}
 
 /// The affine point. One inversion; the identity (Z = 0) comes out as
 /// x = y = 0 with `inf` set, by the same steps.
@@ -180,18 +293,18 @@ fn curve_rhs(x: [u64; 4]) -> [u64; 4] {
 
 /// A square root of `a` and 1, or anything and 0 if it has none.
 pub fn fsqrt(a: [u64; 4]) -> ([u64; 4], u64) {
-    let r = mpow_public(a, P_SQRT_E, FP)
+    let r = fp_pow_sqrt(a)
     (r, eq(fsqr(r), a))
 }
 
 /// 1 if the number (out of Montgomery form) is odd.
-pub fn is_odd(a: [u64; 4]) -> u64 { from_mont(a, FP)[0] & 1 }
+pub fn is_odd(a: [u64; 4]) -> u64 { fp_from(a)[0] & 1 }
 
 /// The field element of BYTES big-endian bytes below p.
 fn field_of(b: [u8]) -> [u64; 4] fails { Error } requires b.len == BYTES {
     let x = limbs_of(b)
     if lt(x, FP.m) == 0 { fail .BadPoint }
-    to_mont(x, FP)
+    fp_to(x)
 }
 
 /// Octet-String-to-Elliptic-Curve-Point of SEC1 §2.3.4, as the `p256` crate
@@ -226,7 +339,7 @@ pub fn decode(b: [u8]) -> Affine fails { Error } {
     let other = mneg(beta, FP)
     if tag == 5 {
         // The smaller of y and p - y.
-        let smaller = lt(from_mont(beta, FP), from_mont(other, FP))
+        let smaller = lt(fp_from(beta), fp_from(other))
         return Affine { x: x, y: csel(mask_of(smaller), beta, other), inf: 0 }
     }
     let want_odd = (tag & 1).to_u64()
@@ -252,8 +365,8 @@ pub fn encode(a: Affine, compress: bool, mut out: [u8]) -> u64 fails { Error } {
     }
     let n = if compress { 1 + BYTES } else { 1 + 2 * BYTES }
     if out.len() < n { fail .Room }
-    let y = from_mont(a.y, FP)
-    bytes_of(from_mont(a.x, FP), mut out[1..(1 + BYTES)])
+    let y = fp_from(a.y)
+    bytes_of(fp_from(a.x), mut out[1..(1 + BYTES)])
     if compress {
         out[0] = (2 | (y[0] & 1)).to_u8()
     } else {
@@ -263,20 +376,37 @@ pub fn encode(a: Affine, compress: bool, mut out: [u8]) -> u64 fails { Error } {
     n
 }
 
-/// The scalar of BYTES big-endian bytes below n, as plain limbs.
-pub fn scalar_of(b: [u8]) -> [u64; 4] fails { Error } {
+/// The scalar of BYTES big-endian bytes below n, as plain limbs, into `k`,
+/// which the caller wipes, also when it is refused. Not returned: a number
+/// that comes back with a possible error comes back inside a value that the
+/// caller cannot wipe. And a function of its own: inlined, the compiler keeps
+/// a copy of the number in the caller's frame across the call of `lt`.
+@inline(never)
+pub fn scalar_into(b: [u8], mut k: [u64; 4]) fails { Error } {
     if b.len() != BYTES { fail .BadScalar }
-    let k = limbs_of(b)
+    for i in 0..N { k[N - 1 - i] = std.bytes.load_u64_be(b, 8 * i) }
     // Whether a scalar is in range is not a secret: a key that is not is
     // refused.
     if lt(k, FQ.m) == 0 { fail .BadScalar }
+}
+
+/// A secret key into `k`: a scalar in 1..n-1.
+pub fn secret_into(b: [u8], mut k: [u64; 4]) fails { Error } {
+    scalar_into(b, mut k)?
+    if is_zero(k) == 1 { fail .BadScalar }
+}
+
+/// `scalar_into`, returned.
+pub fn scalar_of(b: [u8]) -> [u64; 4] fails { Error } {
+    let k: [u64; 4] = [0; 4]
+    scalar_into(b, mut k)?
     k
 }
 
-/// A secret key: a scalar in 1..n-1.
+/// `secret_into`, returned.
 pub fn secret_of(b: [u8]) -> [u64; 4] fails { Error } {
-    let k = scalar_of(b)?
-    if is_zero(k) == 1 { fail .BadScalar }
+    let k: [u64; 4] = [0; 4]
+    secret_into(b, mut k)?
     k
 }
 
@@ -286,15 +416,16 @@ pub fn secret_of(b: [u8]) -> [u64; 4] fails { Error } {
 /// big-endian bytes in 1..n-1; `peer` a SEC1 public key.
 pub fn ecdh(secret: [u8], peer: [u8], mut out: [u8]) fails { Error } {
     if out.len() < BYTES { fail .Room }
-    let k = secret_of(secret)?
+    let k: [u64; 4] = [0; 4]
     defer std.mem.volatile_zero_slice(mut k)
+    secret_into(secret, mut k)?
     let q = decode_key(peer)?
     let shared = mul(point_of(q), k)
     let a = to_affine(shared)
     wipe_point(mut shared)
     // Cannot be: the group has prime order and neither factor is zero.
     if a.inf == 1 { fail .BadPoint }
-    let x = from_mont(a.x, FP)
+    let x = fp_from(a.x)
     bytes_of(x, mut out[0..BYTES])
     std.mem.volatile_zero_slice(mut x)
     std.mem.volatile_zero_slice(mut a.x)

@@ -4,7 +4,7 @@ EXPERIMENT. Nothing here ships, and no cryptographer has reviewed it.
 
 ## State (2026-12-25, Linux x86-64 cloud machine)
 
-**At or below Rust's time in every operation** (0.50 to 0.73, both back ends), since the resync to the faster blood/p384 ("Resync to the faster P-384" below). Was SLOW (`reports/decisions.md`, 13).
+**At or below Rust's time in every operation** (0.39 to 0.58, both back ends, inputs changing every call), since the resync to the faster blood/p384 ("Resync to the faster P-384" below). Was SLOW (`reports/decisions.md`, 13).
 
 `blood/vault3` gives the same answer as vulti-core's `vault3.rs` at `3f6bfc16` in every case tried, on two seeds, and reproduces the core's "vault" and "decoy vault" pins.
 
@@ -28,6 +28,45 @@ For the owner:
 
 1. **Rust's 96 KiB of overwritten stack does not reach everything Blood leaves: a case for `vulti/scrub` (decision 11).** `vault.rs` calls this module under `off_the_stack`, which overwrites 96 KiB. In Blood, making the keys and their public parts reaches 208 KiB down (Rust: 117 KiB). One secret lies below 96 KiB: a whole copy of the retire key's P-384 scalar (as limbs), 115.4 KiB down, after `from_m`, `random` and `decoy`. The other copies Blood leaves (`r` and x·R) lie 11 to 16 KiB down, where Rust's overwrite reaches them. 128 KiB would reach this copy and 208 KiB all the stack that was touched, counted from the harness's call; the depth in `blood/vault` is another. The port keeps Rust's number: nothing was enlarged.
 2. A wrapped `m` has more than one encoding: with its form byte changed to 05 it still opens when the point is the same (about half of the cases), on both sides. As with `seal.rs` and unlike `seal3.rs`, R goes into the key as it is written again, not as it was stored. Unchanged.
+
+## Final resync (2026-12-25, blood/shares 3743bdb)
+
+All copies resynced, nothing skipped: blood/shares at 3743bdb, blood/seal3
+at 30ac985, blood/mlkem, blood/mldsa and blood/xchacha as on main;
+`sync-copies.sh --check` passes. `vault3.blood` unchanged since 38725f5.
+
+- Blood tests 5 of 5, dev and `--release`.
+- Differential: 764,657 comparisons (seed `0x564b335641554c54`) and
+  764,495 (seed `0x2`), 196,000 cases each, **0 mismatches**, the counts
+  of before; fixtures 2 of 2; `pins` passes.
+- Broken copies 21 of 21 caught; the control passes.
+- Taint: 96 places, 45 of them addresses, every address in the samplers of
+  the copies: ML-KEM's `sample_ntt4` (16, the public matrix), ML-DSA's
+  `sample_uniform4` (8, the public matrix) and `eta_block` (21: how many
+  half-bytes were kept so far, which `mldsa.md` reports and leaves to the
+  owner and a cryptographer). Branches: those samplers and `expand_s` (31
+  more), and 20 accept-or-refuse answers as before. Nothing in vault3's own
+  code, the P-384 copy or seal3's makes an address from a secret.
+- Residue counted three ways (see seal3.md): no row has more on the Blood
+  side than on Rust's but x·R after `wrap`, where both leave its x whole and
+  its y twice whole; the retire key's limbs give 24 of 48 bytes in runs
+  (Rust: 16, and a whole Montgomery copy), `k` 16 of 32 (Rust: 16), r 24 of
+  48 (Rust: a whole copy). Nothing found more than 96 KiB down.
+- `harness-ct/tools/branch_budget.py vault3`: passes, both back ends.
+- Speed, **inputs that change every call** (64 sets), Rust with LTO as
+  vultisig/vulti's workspace release profile; Blood time / Rust time,
+  fastest and median:
+
+| operation | built-in back end | clang back end |
+|---|---|---|
+| Keys::from_m and public | 0.54, 0.54 | 0.58, 0.54 |
+| the same and decoy | 0.39, 0.40 | 0.40, 0.39 |
+| wrap | 0.48, 0.47 | 0.49, 0.47 |
+| challenge | 0.43, 0.43 | 0.45, 0.46 |
+| unwrap | 0.43, 0.43 | 0.53, 0.44 |
+
+With changing inputs Rust's times grow more than Blood's (Keys::from_m
+560 µs against 355 with one input).
 
 ## Resync to the faster P-384 (2026-12-25)
 

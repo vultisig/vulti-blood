@@ -180,7 +180,7 @@ pub fn PublicShares.verification_share_at(p: PublicShares, at: u8) -> vault3.sha
     let acc = vault3.shares.c256.identity()
     for i in 0..need {
         let l = vault3.shares.c256.lagrange_at(ids[i], ids, at)?
-        acc = vault3.shares.c256.add(acc, vault3.shares.c256.times(vault3.shares.c256.point(p.verification_shares.at[i]), l))
+        acc = vault3.shares.c256.add(acc, vault3.shares.c256.times_public(vault3.shares.c256.point(p.verification_shares.at[i]), l))
     }
     vault3.shares.c256.public(acc)?
 }
@@ -247,7 +247,7 @@ fn deal(dealer: u8, constant: vault3.shares.p256.Scalar, threshold: u8, mut comm
         s.wipe()
     }
     for i in 0..c.len() {
-        commitments.push(vault3.shares.c256.public(vault3.shares.c256.times(vault3.shares.c256.generator(), c[i]))?)
+        commitments.push(vault3.shares.c256.public(vault3.shares.c256.times_base(c[i]))?)
     }
     DealerSecret { c: move c }
 }
@@ -261,14 +261,27 @@ fn pok_challenge(context: [u8], dealer: u8, c0: vault3.shares.c256.Public, r: va
     vault3.shares.c256.hash_to_scalar(POK_DST, [context, who, a, b])
 }
 
+/// `x` P for a device id: VARIABLE TIME, ids and the points here are public.
+/// At most seven doublings, where Rust multiplies by a whole scalar.
+fn times_id(p: vault3.shares.p256.Point, x: u8) -> vault3.shares.p256.Point {
+    let acc = p
+    let top: u8 = 128
+    while top > x { top = top >> 1 }
+    while top > 1 {
+        top = top >> 1
+        acc = vault3.shares.c256.double(acc)
+        if x & top != 0 { acc = vault3.shares.c256.add(acc, p) }
+    }
+    acc
+}
+
 /// Evaluate a committed polynomial "in the exponent" at `at`.
 fn eval_commitments(c: [vault3.shares.c256.Public], at: u8) -> vault3.shares.p256.Point fails { vault3.shares.Error } {
-    let x = vault3.shares.c256.id_scalar(at)?
-    let acc = vault3.shares.c256.identity()
+    let _ = vault3.shares.c256.id_scalar(at)?
     let n = c.len()
-    for i in 0..n {
-        acc = vault3.shares.c256.add(vault3.shares.c256.times(acc, x), vault3.shares.c256.point(c[n - 1 - i]))
-    }
+    if n == 0 { return vault3.shares.c256.identity() }
+    let acc = vault3.shares.c256.point(c[n - 1])
+    for i in 1..n { acc = vault3.shares.c256.add(times_id(acc, at), vault3.shares.c256.point(c[n - 1 - i])) }
     acc
 }
 
@@ -293,7 +306,7 @@ pub fn dkg_deal(dealer: u8, threshold: u8, context: [u8]) -> Dealt needs { vault
 fn prove(dealer: u8, constant: vault3.shares.p256.Scalar, c0: vault3.shares.c256.Public, context: [u8]) -> SchnorrProof needs { vault3.shares.Vc } fails { vault3.shares.Error } {
     let k = vault3.shares.c256.random_scalar()?
     defer k.wipe()
-    let r = vault3.shares.c256.public(vault3.shares.c256.times(vault3.shares.c256.generator(), k))?
+    let r = vault3.shares.c256.public(vault3.shares.c256.times_base(k))?
     let c = pok_challenge(context, dealer, c0, r)
     SchnorrProof { r, s: k.add(c.mul(constant)) }
 }
@@ -342,7 +355,7 @@ fn collect(me: u8, threshold: u8, dealers: [u8], members: [u8], dealings: [Deali
         let .Some(share) = mine.get(d) else { fail .Missing { device: d } }
         defer share.wipe()
         let want = eval_commitments(dealings[at].commitments, me)?
-        if !vault3.shares.c256.same(vault3.shares.c256.times(vault3.shares.c256.generator(), share), want) { fail .BadShare { device: d } }
+        if !vault3.shares.c256.same(vault3.shares.c256.times_base(share), want) { fail .BadShare { device: d } }
         secret = secret.add(share)
         constants = vault3.shares.c256.add(constants, vault3.shares.c256.point(dealings[at].commitments[0]))
         for m in 0..ids.len() {
@@ -372,8 +385,8 @@ pub fn dkg_finalize_from(me: u8, threshold: u8, dealers: [u8], members: [u8], co
         if dealings[i].commitments.len() == 0 { fail .BadDealing { device: who } }
         let c0 = dealings[i].commitments[0]
         let c = pok_challenge(context, who, c0, proof.r)
-        let left = vault3.shares.c256.times(vault3.shares.c256.generator(), proof.s)
-        let right = vault3.shares.c256.add(vault3.shares.c256.point(proof.r), vault3.shares.c256.times(vault3.shares.c256.point(c0), c))
+        let left = vault3.shares.c256.times_base(proof.s)
+        let right = vault3.shares.c256.add(vault3.shares.c256.point(proof.r), vault3.shares.c256.times_public(vault3.shares.c256.point(c0), c))
         if !vault3.shares.c256.same(left, right) { fail .BadDealing { device: who } }
     }
     let Collected { secret, constants, verification_shares } = collect(me, threshold, dealers, members, dealings, mine)?
@@ -382,8 +395,24 @@ pub fn dkg_finalize_from(me: u8, threshold: u8, dealers: [u8], members: [u8], co
     key_share(me, secret, PublicShares { epoch: 0, threshold, group_public, verification_shares: move verification_shares, cosigners: Points.new() })
 }
 
+/// A key share with nothing beside it. The scalar stays the caller's to wipe.
+/// Inline: a call would leave the scalar in one slot more.
+@inline(always)
 fn key_share(id: u8, secret: vault3.shares.p256.Scalar, move public: PublicShares) -> KeyShare {
     KeyShare { id, secret, public: move public, sealed_key: .None, has_pq: false, pq: vault3.shares.p256.Scalar.zero(), sign: Vec.new_linear<vault3.shares.sed.KeyShare>() }
+}
+
+/// `KeyShare { id, secret, public, sealed_key: None, pq, sign }`: Rust's
+/// struct literal, which only its own crate can write (`secret` is private
+/// to it), for the packages that stand for the core's other modules. Checks
+/// nothing, as there. The scalars stay the caller's to wipe.
+pub fn KeyShare.from_parts(
+    id: u8, secret: vault3.shares.p256.Scalar, move public: PublicShares, pq: Option<vault3.shares.p256.Scalar>,
+    move sign: Option<vault3.shares.sed.KeyShare>,
+) -> KeyShare {
+    let k = key_share(id, secret, move public)
+    if pq is .Some(x) { k = (move k).with_pq(x) }
+    (move k).with_sign(move sign)
 }
 
 /// Reshare step 1, run by each of the `participants` (current holders taking
@@ -413,7 +442,7 @@ pub fn reshare_finalize(me: u8, old_public: PublicShares, participants: [u8], ne
         let .Some(at) = first else { fail .Missing { device: p } }
         let .Some(old_vs) = old_public.verification_shares.get(p) else { fail .BadDealing { device: p } }
         let l = vault3.shares.c256.lagrange_at_zero(p, participants)?
-        let expected = vault3.shares.c256.times(vault3.shares.c256.point(old_vs), l)
+        let expected = vault3.shares.c256.times_public(vault3.shares.c256.point(old_vs), l)
         if dealings[at].commitments.len() == 0 { fail .BadDealing { device: p } }
         if !vault3.shares.c256.same(vault3.shares.c256.point(dealings[at].commitments[0]), expected) { fail .BadDealing { device: p } }
     }

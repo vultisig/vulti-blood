@@ -32,19 +32,29 @@ fn row(name: &str, n: u32, mut b: impl FnMut(), mut r: impl FnMut()) {
     println!("| {name} | {:.2} | {:.2} | {:.2} | {:.2} | {:.2} | {:.2} |", tb[0], tr[0], tb[0] / tr[0], tb[m], tr[m], tb[m] / tr[m]);
 }
 
+/// How many sets of inputs each operation goes round, a different one each call.
+const SETS: usize = 64;
+
 fn main() {
     let mut rng = Rng::new(7);
-    let (m, mut k, mut x, mut r) = (rng.bytes(32), rng.bytes(32), rng.bytes(48), rng.bytes(48));
-    k[0] &= 0x7f;
-    x[0] &= 0x7f;
-    r[0] &= 0x7f;
-    let group = rust::base(&x);
-    let w = rust::wrap(&m, &group, &k, &r).0.unwrap();
-    let x_r = rust::times(&x, &w[1..50]);
+    let sets: Vec<_> = (0..SETS).map(|_| {
+        let (m, mut k, mut x, mut r) = (rng.bytes(32), rng.bytes(32), rng.bytes(48), rng.bytes(48));
+        k[0] &= 0x7f;
+        x[0] &= 0x7f;
+        r[0] &= 0x7f;
+        let group = rust::base(&x);
+        let w = rust::wrap(&m, &group, &k, &r).0.unwrap();
+        let x_r = rust::times(&x, &w[1..50]);
+        (m, k, r, group, w, x_r)
+    }).collect();
+    let (mut ib, mut ir) = (0usize, 0usize);
+    let mut nb = || { ib = (ib + 1) % SETS; &sets[ib] };
+    let mut nr = || { ir = (ir + 1) % SETS; &sets[ir] };
+    println!("{SETS} sets of inputs, a different one each call\n");
     println!("| operation | Blood µs, fastest | Rust µs, fastest | Blood / Rust | Blood µs, median | Rust µs, median | Blood / Rust |\n|---|---|---|---|---|---|---|");
-    row("Keys::from_m and public", 60, || drop(blood::keys(Some(&m), &[], &k, 0)), || drop(rust::keys(Some(&m), &[], &k, 0)));
-    row("the same and decoy", 60, || drop(blood::keys(Some(&m), &[], &k, 1)), || drop(rust::keys(Some(&m), &[], &k, 1)));
-    row("wrap", 100, || drop(blood::wrap(&m, &group, &k, &r)), || drop(rust::wrap(&m, &group, &k, &r)));
-    row("challenge", 1000, || drop(blood::challenge(&w)), || drop(rust::challenge(&w)));
-    row("unwrap", 500, || drop(blood::unwrap(&w, &x_r, &k, &group)), || drop(rust::unwrap(&w, &x_r, &k, &group)));
+    row("Keys::from_m and public", 60, || { let (m, k, ..) = nb(); drop(blood::keys(Some(m), &[], k, 0)) }, || { let (m, k, ..) = nr(); drop(rust::keys(Some(m), &[], k, 0)) });
+    row("the same and decoy", 60, || { let (m, k, ..) = nb(); drop(blood::keys(Some(m), &[], k, 1)) }, || { let (m, k, ..) = nr(); drop(rust::keys(Some(m), &[], k, 1)) });
+    row("wrap", 100, || { let (m, k, r, g, ..) = nb(); drop(blood::wrap(m, g, k, r)) }, || { let (m, k, r, g, ..) = nr(); drop(rust::wrap(m, g, k, r)) });
+    row("challenge", 1000, || { let s = nb(); drop(blood::challenge(&s.4)) }, || { let s = nr(); drop(rust::challenge(&s.4)) });
+    row("unwrap", 500, || { let (_, k, _, g, w, x_r) = nb(); drop(blood::unwrap(w, x_r, k, g)) }, || { let (_, k, _, g, w, x_r) = nr(); drop(rust::unwrap(w, x_r, k, g)) });
 }
