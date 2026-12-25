@@ -1,0 +1,332 @@
+// EXPERIMENT, not shipped: this package as C functions, for the differential
+// harness (../../harness-passkey) and nothing else.
+//
+// A passkey and a vault entry cross as the JSON Vulti stores them in. Lists
+// and results of several parts are framed: a count (u32, little-endian)
+// where there is a list, then each part as its length (u32) and its bytes.
+//
+// Every function gives the count of bytes it wrote into `out`, or a code
+// below zero. What it writes starts with one byte 01, so the count is never
+// 0: a trap gives 0, and the harness reads blood_last_trap_code() after
+// every call. Buffers are the caller's, who wipes them.
+namespace passkey.seam
+
+const NONE: i64 = -1
+const BAD_ARG: i64 = -101
+const TOO_SMALL: i64 = -102
+const BAD_PASSKEY: i64 = -201
+const MALFORMED: i64 = -202
+const NO_RANDOM: i64 = -203
+const UNKNOWN_DOMAIN: i64 = -204
+
+const VALID: i64 = 1
+const INVALID: i64 = 2
+
+fn code(e: passkey.Error) -> i64 {
+    match e {
+        .BadPasskey => BAD_PASSKEY,
+        .Malformed => MALFORMED,
+        .NoRandom => NO_RANDOM,
+    }
+}
+
+fn text(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+/// 01 and `b` into the caller's room; `b` is wiped.
+fn put(mut b: std.bytes.Bytes, mut out: [u8]) -> i64 {
+    let n = b.len()
+    if n + 1 > out.len() {
+        b.zeroize()
+        return TOO_SMALL
+    }
+    out[0] = 1
+    let _ = std.slice.copy_bytes(mut out[1..n + 1], b.view_of())
+    b.zeroize()
+    (n + 1).to_i64()
+}
+
+fn part(mut b: std.bytes.Bytes, x: [u8]) {
+    b.push_u32_le(x.len().to_u32())
+    b.push_bytes(x)
+}
+
+/// The JSON of `p`, in room it does not outgrow.
+fn json_of(p: passkey.entry.Passkey) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.with_capacity(256 + 2 * (p.credential_id.len() + p.user_handle.len() + p.private_key.len())
+        + 6 * (p.rp_id.len() + p.user_name.len() + p.user_display_name.len()))
+    passkey.write_json(p, mut b)
+    b
+}
+
+/// passkey.create. `random` is the caller's stream, used from its start:
+/// NO_RANDOM when it is too short. `out` gets the passkey's JSON.
+@export("vpk_create")
+pub fn vpk_create(rp_id: [u8], user_handle: [u8], user_name: [u8], user_display_name: [u8], now: u64, random: [u8], mut out: [u8]) -> i64 {
+    let .Some(rp) = text(rp_id) else { return BAD_ARG }
+    let .Some(name) = text(user_name) else { return BAD_ARG }
+    let .Some(shown) = text(user_display_name) else { return BAD_ARG }
+    let bytes: Vec<u8> = std.Vec.zeroed_u8(random.len())
+    let _ = std.slice.copy_bytes(mut bytes, random)
+    let made: Result<passkey.entry.Passkey, i64> = provide { passkey.Given(move bytes) } {
+        try { .Ok(passkey.create(rp, user_handle, name, shown, now)?) } catch { e => .Err(code(e)) }
+    }
+    match move made {
+        .Err(c) => c,
+        .Ok(pk) => {
+            let p = move pk
+            let j = json_of(p)
+            passkey.wipe(mut p)
+            put(mut j, mut out)
+        }
+    }
+}
+
+/// A passkey read and written back: its JSON as serde writes it.
+@export("vpk_json")
+pub fn vpk_json(json: [u8], mut out: [u8]) -> i64 {
+    let .Some(p) = passkey.parse(json) else { return NONE }
+    let j = json_of(p)
+    passkey.wipe(mut p)
+    put(mut j, mut out)
+}
+
+/// what: 0 public_key_cose, 1 public_key_spki, 2 identity (rpId, credential
+/// id, user handle, user name), 3 show.
+@export("vpk_public")
+pub fn vpk_public(what: i64, json: [u8], mut out: [u8]) -> i64 {
+    let .Some(p) = passkey.parse(json) else { return NONE }
+    let b = std.bytes.Bytes.new()
+    let r: i64 = 0
+    if what == 0 || what == 1 {
+        try {
+            let v = if what == 0 { passkey.public_key_cose(p)? } else { passkey.public_key_spki(p)? }
+            b.push_bytes(v)
+        } catch { e => { r = code(e) } }
+    } else if what == 2 {
+        let id = passkey.identity(p)
+        part(mut b, id.rp_id)
+        part(mut b, id.credential_id)
+        part(mut b, id.user_handle)
+        part(mut b, id.user_name)
+    } else if what == 3 {
+        b.push_str(passkey.show(p))
+    } else {
+        r = BAD_ARG
+    }
+    passkey.wipe(mut p)
+    if r != 0 { return r }
+    put(mut b, mut out)
+}
+
+/// passkey.register: credential id, attestation object, authenticator
+/// data, COSE key, SPKI.
+@export("vpk_register")
+pub fn vpk_register(json: [u8], client_data_hash: [u8], mut out: [u8]) -> i64 {
+    let .Some(p) = passkey.parse(json) else { return NONE }
+    let made: Result<passkey.Registration, i64> = try { .Ok(passkey.register(p, client_data_hash)?) } catch { e => .Err(code(e)) }
+    passkey.wipe(mut p)
+    match made {
+        .Err(c) => c,
+        .Ok(reg) => {
+            let b = std.bytes.Bytes.new()
+            part(mut b, reg.credential_id)
+            part(mut b, reg.attestation_object)
+            part(mut b, reg.authenticator_data)
+            part(mut b, reg.public_key_cose)
+            part(mut b, reg.public_key_spki)
+            put(mut b, mut out)
+        }
+    }
+}
+
+/// passkey.assert: credential id, user handle, authenticator data, signature.
+@export("vpk_assert")
+pub fn vpk_assert(json: [u8], client_data_hash: [u8], mut out: [u8]) -> i64 {
+    let .Some(p) = passkey.parse(json) else { return NONE }
+    let made: Result<passkey.Assertion, i64> = try { .Ok(passkey.assert(p, client_data_hash)?) } catch { e => .Err(code(e)) }
+    passkey.wipe(mut p)
+    match made {
+        .Err(c) => c,
+        .Ok(a) => {
+            let b = std.bytes.Bytes.new()
+            part(mut b, a.credential_id)
+            part(mut b, a.user_handle)
+            part(mut b, a.authenticator_data)
+            part(mut b, a.signature)
+            put(mut b, mut out)
+        }
+    }
+}
+
+fn wipe_all(mut list: Vec<passkey.entry.Passkey>) {
+    for p in mut list { passkey.wipe(mut p) }
+}
+
+/// passkey.pick. `passkeys` a framed list of JSON, `allow` a framed list of
+/// credential ids; the answer a framed list of JSON.
+@export("vpk_pick")
+pub fn vpk_pick(passkeys: [u8], rp_id: [u8], allow: [u8], mut out: [u8]) -> i64 {
+    let .Some(rp) = text(rp_id) else { return BAD_ARG }
+    let ids: Vec<Vec<u8>> = []
+    let ra = std.bytes.Reader.new(allow)
+    let .Some(na) = ra.u32_le() else { return BAD_ARG }
+    for _ in 0..na {
+        let .Some(len) = ra.u32_le() else { return BAD_ARG }
+        let .Some(id) = ra.take(len.to_u64()) else { return BAD_ARG }
+        let v: Vec<u8> = std.Vec.zeroed_u8(id.len())
+        let _ = std.slice.copy_bytes(mut v, id)
+        ids.push(v)
+    }
+    if ra.remaining() > 0 { return BAD_ARG }
+    let list: Vec<passkey.entry.Passkey> = []
+    let r = std.bytes.Reader.new(passkeys)
+    let .Some(n) = r.u32_le() else { return BAD_ARG }
+    for _ in 0..n {
+        let .Some(len) = r.u32_le() else { wipe_all(mut list); return BAD_ARG }
+        let .Some(json) = r.take(len.to_u64()) else { wipe_all(mut list); return BAD_ARG }
+        let .Some(p) = passkey.parse(json) else { wipe_all(mut list); return NONE }
+        list.push(move p)
+    }
+    if r.remaining() > 0 {
+        wipe_all(mut list)
+        return BAD_ARG
+    }
+    let picked = passkey.pick(list, rp, ids)
+    wipe_all(mut list)
+    let b = std.bytes.Bytes.with_capacity(passkeys.len() * 6 + 4096)
+    b.push_u32_le(picked.len().to_u32())
+    for p in picked {
+        let j = json_of(p)
+        part(mut b, j.view_of())
+        j.zeroize()
+    }
+    wipe_all(mut picked)
+    put(mut b, mut out)
+}
+
+fn entries(src: [u8]) -> Option<Vec<passkey.entry.Entry>> {
+    let r = std.bytes.Reader.new(src)
+    let n = r.u32_le()?
+    let out: Vec<passkey.entry.Entry> = Vec.with_capacity(std.num.min(n.to_u64(), src.len() / 4))
+    for _ in 0..n {
+        let .Some(len) = r.u32_le() else { wipe_entries(mut out); return .None }
+        let .Some(json) = r.take(len.to_u64()) else { wipe_entries(mut out); return .None }
+        let .Some(e) = passkey.entry.Entry.parse(json) else { wipe_entries(mut out); return .None }
+        out.push(move e)
+    }
+    if r.remaining() > 0 {
+        wipe_entries(mut out)
+        return .None
+    }
+    .Some(out)
+}
+
+fn wipe_entries(mut list: Vec<passkey.entry.Entry>) {
+    for e in mut list { e.wipe() }
+}
+
+/// passkey.identities of a framed list of entries' JSON: a count, then for
+/// each its rpId, credential id, user handle and user name.
+@export("vpk_identities")
+pub fn vpk_identities(list: [u8], mut out: [u8]) -> i64 {
+    let .Some(es) = entries(list) else { return NONE }
+    let ids = passkey.identities(es)
+    wipe_entries(mut es)
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(ids.len().to_u32())
+    for id in ids {
+        part(mut b, id.rp_id)
+        part(mut b, id.credential_id)
+        part(mut b, id.user_handle)
+        part(mut b, id.user_name)
+    }
+    put(mut b, mut out)
+}
+
+/// A framed list of names and what the Public Suffix List says of each.
+fn names(src: [u8]) -> Option<Vec<passkey.sites.Domain>> {
+    let r = std.bytes.Reader.new(src)
+    let n = r.u32_le()?
+    let out: Vec<passkey.sites.Domain> = []
+    for _ in 0..n {
+        let len = r.u32_le()?
+        let name = text(r.take(len.to_u64())?)?
+        let len2 = r.u32_le()?
+        out.push(passkey.sites.Domain { name, domain: text(r.take(len2.to_u64())?)? })
+    }
+    if r.remaining() > 0 { return .None }
+    .Some(out)
+}
+
+/// passkey.folds: a count, then for each the passkey entry's id and the
+/// login's.
+@export("vpk_folds")
+pub fn vpk_folds(list: [u8], domains: [u8], mut out: [u8]) -> i64 {
+    let .Some(known) = names(domains) else { return BAD_ARG }
+    let .Some(es) = entries(list) else { return NONE }
+    let made = try { Option.Some(passkey.folds(es, known)?) } catch { passkey.sites.UnknownDomain { .. } => .None }
+    wipe_entries(mut es)
+    let .Some(fs) = made else { return UNKNOWN_DOMAIN }
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(fs.len().to_u32())
+    for f in fs {
+        part(mut b, f.passkey)
+        part(mut b, f.login)
+    }
+    put(mut b, mut out)
+}
+
+/// what: 0 base64url(a), 1 client_data_json(kind a, challenge b, origin c),
+/// 2 check_rp_id(a).
+@export("vpk_text")
+pub fn vpk_text(what: i64, a: [u8], b: [u8], c: [u8], mut out: [u8]) -> i64 {
+    let o = std.bytes.Bytes.new()
+    if what == 0 {
+        o.push_str(passkey.base64url(a))
+    } else if what == 1 {
+        let .Some(kind) = text(a) else { return BAD_ARG }
+        let .Some(origin) = text(c) else { return BAD_ARG }
+        o.push_str(passkey.client_data_json(kind, b, origin))
+    } else if what == 2 {
+        let .Some(rp) = text(a) else { return BAD_ARG }
+        let r = try { passkey.check_rp_id(rp)? } catch { e => { return code(e) } }
+        o.push_str(r)
+    } else {
+        return BAD_ARG
+    }
+    put(mut o, mut out)
+}
+
+/// The CBOR writer: what 0 an integer (`n`), 2 a byte string (`data`), 3 a
+/// text (`data`), 5 the head of a map of `n` pairs.
+@export("vpk_cbor")
+pub fn vpk_cbor(what: i64, n: i64, data: [u8], mut out: [u8]) -> i64 {
+    let o = std.bytes.Bytes.new()
+    if what == 0 {
+        passkey.cbor_int(mut o, n)
+    } else if what == 2 {
+        passkey.cbor_bytes(mut o, data)
+    } else if what == 3 {
+        let .Some(s) = text(data) else { return BAD_ARG }
+        passkey.cbor_text(mut o, s)
+    } else if what == 5 && n >= 0 {
+        passkey.cbor_map(mut o, n.to_u64())
+    } else {
+        return BAD_ARG
+    }
+    put(mut o, mut out)
+}
+
+/// Whether `der` is the signature of `msg` under the SEC1 public key `key`:
+/// VALID or INVALID. For the harness, which has Blood check what Rust
+/// signed; blood/p256's `verify`. All of it public.
+@export("vpk_verify")
+pub fn vpk_verify(key: [u8], msg: [u8], der: [u8]) -> i64 {
+    let sig: [u8; 64] = [0; 64]
+    try {
+        passkey.p256.sig_of_der(der, mut sig)?
+        if passkey.p256.verify(key, msg, sig)? { VALID } else { INVALID }
+    } catch { _ => INVALID }
+}

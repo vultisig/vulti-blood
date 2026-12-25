@@ -1,0 +1,306 @@
+// EXPERIMENT, not shipped: this package as C functions, for the
+// differential harness (../../harness-sshroot, NOT WRITTEN YET) and
+// nothing else. WORK IN PROGRESS: see reports/crypto/sshroot.md.
+//
+// Every function gives a number above zero, or a code below zero (the
+// kind of `sshroot.Error`, as `code` numbers them). A trap gives 0: the
+// harness must read blood_last_trap_code() after every call. Where bytes
+// come back, the answer is their count plus one.
+//
+// What crosses as bytes:
+// * a public description of the root: epoch (4, big-endian), threshold
+//   (1), root key (32), count (1) and that many members (id, 32 bytes),
+//   count (1) and that many co-signers;
+// * a share: id (1), secret (32), then the public description;
+// * a map of parts (commitments, signature shares): for each, id (1),
+//   length (2, big-endian), bytes.
+//
+// THE BYTES TO SIGN cross as (data, key blob) and are parsed here with
+// `Signable.parse` before anything signs: no export signs bytes which did
+// not parse.
+//
+// NONCES never cross. `vr_sign_share` takes the same 64 random bytes as
+// `vr_commit` did and makes the same nonces again inside Blood, then signs
+// with them once.
+namespace sshroot.seam
+
+const BAD_ARG: i64 = -101
+const ROOM: i64 = -102
+const NONE: i64 = -103
+
+fn code(e: sshroot.Error) -> i64 {
+    match e {
+        .BadDeviceId => -1,
+        .BadPoint => -2,
+        .Malformed => -3,
+        .Decrypt => -4,
+        .NotSignable => -5,
+        .SignFailed => -6,
+        .BadSshKey => -7,
+        .NotEnoughDevices { need, have } => -10000 - (need * 256 + have).to_i64(),
+    }
+}
+
+fn give(b: [u8], mut out: [u8]) -> i64 {
+    if b.len() > out.len() { return ROOM }
+    let _ = std.slice.copy_bytes(mut out[0..b.len()], b)
+    b.len().to_i64() + 1
+}
+
+fn a32(b: [u8]) -> [u8; 32] requires b.len == 32 {
+    let a: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut a, b)
+    a
+}
+
+fn a64(b: [u8]) -> [u8; 64] requires b.len == 64 {
+    let a: [u8; 64] = [0; 64]
+    let _ = std.slice.copy_bytes(mut a, b)
+    a
+}
+
+fn text(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+/// A key's blob: 1 Ed25519 from 32 bytes, 2 ECDSA from its X9.63 form.
+@export("vr_key_blob")
+pub fn vr_key_blob(kind: u32, key: [u8], mut out: [u8]) -> i64 {
+    if kind == 1 {
+        if key.len() != 32 { return BAD_ARG }
+        return give(sshroot.ssh.ed25519_blob(a32(key)).view_of(), mut out)
+    }
+    try { give(sshroot.ssh.ecdsa_p256_blob(key)?.view_of(), mut out) } catch { e => code(e) }
+}
+
+/// 1 `ssh-ed25519`, 2 `ecdsa-sha2-nistp256`.
+@export("vr_key_type")
+pub fn vr_key_type(blob: [u8]) -> i64 {
+    try {
+        match sshroot.ssh.key_type(blob)? { .Ed25519 => 1, .EcdsaP256 => 2 }
+    } catch { e => code(e) }
+}
+
+@export("vr_authorized_key")
+pub fn vr_authorized_key(blob: [u8], comment: [u8], mut out: [u8]) -> i64 {
+    let .Some(said) = text(comment) else { return BAD_ARG }
+    try { give(sshroot.ssh.authorized_key(blob, said)?, mut out) } catch { e => code(e) }
+}
+
+@export("vr_authorized_key_blob")
+pub fn vr_authorized_key_blob(line: [u8], mut out: [u8]) -> i64 {
+    let .Some(said) = text(line) else { return BAD_ARG }
+    try { give(sshroot.ssh.authorized_key_blob(said)?.view_of(), mut out) } catch { e => code(e) }
+}
+
+@export("vr_fingerprint")
+pub fn vr_fingerprint(blob: [u8], mut out: [u8]) -> i64 {
+    give(sshroot.ssh.fingerprint(blob), mut out)
+}
+
+/// A signature blob: 1 from the 64 bytes of an Ed25519 signature, 2 from
+/// the DER of an ECDSA one.
+@export("vr_signature")
+pub fn vr_signature(kind: u32, signature: [u8], mut out: [u8]) -> i64 {
+    if kind == 1 {
+        if signature.len() != 64 { return BAD_ARG }
+        return give(sshroot.ssh.ed25519_signature(a64(signature)).view_of(), mut out)
+    }
+    try { give(sshroot.ssh.ecdsa_p256_signature(signature)?.view_of(), mut out) } catch { e => code(e) }
+}
+
+fn put(mut out: std.bytes.Bytes, s: [u8]) {
+    out.push_u32_be(s.len().to_u32())
+    out.push_bytes(s)
+}
+
+/// What the bytes are, with every field parsed: 1, the user, then 0, or 1
+/// and the host key (a sign-in); 2 and the namespace (a signature). Then
+/// the bytes to sign as the `Signable` holds them.
+@export("vr_signable")
+pub fn vr_signable(data: [u8], key: [u8], mut out: [u8]) -> i64 {
+    let b = std.bytes.Bytes.new()
+    try {
+        let s = sshroot.ssh.Signable.parse(data, key)?
+        match s.what() {
+            .Login { user, host_key } => {
+                b.push_byte(1)
+                put(mut b, user)
+                if host_key is .Some(h) {
+                    b.push_byte(1)
+                    put(mut b, h.view_of())
+                } else {
+                    b.push_byte(0)
+                }
+            },
+            .Signature { name } => {
+                b.push_byte(2)
+                put(mut b, name)
+            },
+        }
+        put(mut b, s.bytes())
+        give(b.view_of(), mut out)
+    } catch { e => code(e) }
+}
+
+/// Whether what parsed may be signed with the Ed25519 key `public`.
+@export("vr_check_ed25519")
+pub fn vr_check_ed25519(data: [u8], key: [u8], public: [u8]) -> i64 {
+    if public.len() != 32 { return BAD_ARG }
+    try {
+        let s = sshroot.ssh.Signable.parse(data, key)?
+        s.check_ed25519(a32(public))?
+        1
+    } catch { e => code(e) }
+}
+
+@export("vr_agent_body_length")
+pub fn vr_agent_body_length(header: [u8]) -> i64 {
+    match sshroot.ssh.agent_body_length(header) { .Some(n) => n.to_i64() + 1, .None => NONE }
+}
+
+/// What the request is: 1 list, 2 sign (then key and data), 3 other.
+@export("vr_agent_request")
+pub fn vr_agent_request(body: [u8], mut out: [u8]) -> i64 {
+    let b = std.bytes.Bytes.new()
+    match sshroot.ssh.agent_request(body) {
+        .Identities => b.push_byte(1),
+        .Sign { key, data } => {
+            b.push_byte(2)
+            put(mut b, key.view_of())
+            put(mut b, data.view_of())
+        },
+        .Other => b.push_byte(3),
+    }
+    give(b.view_of(), mut out)
+}
+
+@export("vr_agent_signature")
+pub fn vr_agent_signature(signature: [u8], mut out: [u8]) -> i64 {
+    give(sshroot.ssh.agent_signature(signature).view_of(), mut out)
+}
+
+@export("vr_agent_failure")
+pub fn vr_agent_failure(mut out: [u8]) -> i64 {
+    give(sshroot.ssh.agent_failure().view_of(), mut out)
+}
+
+fn members_of(mut r: std.bytes.Reader) -> Option<Vec<sshroot.root.Member>> {
+    let n = r.u8()?
+    let all: Vec<sshroot.root.Member> = []
+    for _ in 0..n.to_u64() {
+        let id = r.u8()?
+        let p = r.take(32)?
+        all.push(sshroot.root.Member { id, point: a32(p) })
+    }
+    .Some(move all)
+}
+
+/// `.Malformed` here is the record's, not the core's.
+fn public_of(rec: [u8]) -> sshroot.root.PublicShares fails { sshroot.Error } {
+    let r = std.bytes.Reader.new(rec)
+    let .Some(epoch) = r.u32_be() else { fail .Malformed }
+    let .Some(threshold) = r.u8() else { fail .Malformed }
+    let .Some(g) = r.take(32) else { fail .Malformed }
+    let group = a32(g)
+    let .Some(members) = members_of(mut r) else { fail .Malformed }
+    let .Some(others) = members_of(mut r) else { fail .Malformed }
+    if !r.is_empty() { fail .Malformed }
+    sshroot.root.PublicShares.new(epoch, threshold, group, members, others)?
+}
+
+fn share_of(rec: [u8]) -> sshroot.root.RootShare fails { sshroot.Error } {
+    if rec.len() < 33 { fail .Malformed }
+    let public = public_of(rec[33..])?
+    let secret = a32(rec[1..33])
+    let made: Option<sshroot.root.RootShare> = try { .Some(sshroot.root.RootShare.new(rec[0], secret, move public)?) } catch { _ => .None }
+    std.mem.volatile_zero(mut secret)
+    let .Some(s) = move made else { fail .Malformed }
+    s
+}
+
+fn parts_of(b: [u8]) -> Option<sshroot.root.Parts> {
+    let r = std.bytes.Reader.new(b)
+    let all = sshroot.root.Parts.new()
+    while !r.is_empty() {
+        let id = r.u8()?
+        let n = r.u16_be()?
+        let bytes = r.take(n.to_u64())?
+        all.insert(id, bytes)
+    }
+    .Some(move all)
+}
+
+@export("vr_root_context")
+pub fn vr_root_context(vault_public: [u8], epoch: u32, participants: [u8], mut out: [u8]) -> i64 {
+    give(sshroot.root.root_context(vault_public, epoch, participants).view_of(), mut out)
+}
+
+@export("vr_public_key")
+pub fn vr_public_key(public: [u8], key_id: [u8], mut out: [u8]) -> i64 {
+    try {
+        let p = public_of(public)?
+        give(sshroot.root.public_key(p, key_id)?, mut out)
+    } catch { e => code(e) }
+}
+
+/// Round one with the caller's 64 random bytes: the commitment (64 bytes).
+@export("vr_commit")
+pub fn vr_commit(share: [u8], key_id: [u8], random: [u8], mut out: [u8]) -> i64 {
+    if random.len() != 64 { return BAD_ARG }
+    let s = try { share_of(share)? } catch { e => return code(e) }
+    let r = try {
+        let c: [u8; 64] = [0; 64]
+        let n = sshroot.root.commit(s, key_id, a64(random), mut c)?
+        n.discard()
+        give(c, mut out)
+    } catch { e => code(e) }
+    s.wipe()
+    r
+}
+
+/// Round two: parses (data, key), makes the nonces of
+/// `vr_commit(share, nonce_key_id, random)` again, and signs with them
+/// under `key_id`: the signature share (32 bytes).
+@export("vr_sign_share")
+pub fn vr_sign_share(share: [u8], key_id: [u8], nonce_key_id: [u8], random: [u8], data: [u8], key: [u8], commitments: [u8], mut out: [u8]) -> i64 {
+    if random.len() != 64 { return BAD_ARG }
+    let .Some(all) = parts_of(commitments) else { return BAD_ARG }
+    let s = try { share_of(share)? } catch { e => return code(e) }
+    let r = try {
+        let message = sshroot.ssh.Signable.parse(data, key)?
+        let c: [u8; 64] = [0; 64]
+        let n = sshroot.root.commit(s, nonce_key_id, a64(random), mut c)?
+        give(sshroot.root.sign_share(s, key_id, message, all, move n)?, mut out)
+    } catch { e => code(e) }
+    s.wipe()
+    r
+}
+
+/// The co-signer's part: its commitment (64) then its share (32).
+@export("vr_cosign")
+pub fn vr_cosign(share: [u8], key_id: [u8], data: [u8], key: [u8], asker: u32, asker_commitment: [u8], random: [u8], mut out: [u8]) -> i64 {
+    if random.len() != 64 || asker > 255 || out.len() < 96 { return BAD_ARG }
+    let s = try { share_of(share)? } catch { e => return code(e) }
+    let r = try {
+        let message = sshroot.ssh.Signable.parse(data, key)?
+        let made = sshroot.root.cosign(s, key_id, message, asker.to_u8(), asker_commitment, a64(random))?
+        let _ = std.slice.copy_bytes(mut out[0..64], made.commitment)
+        let _ = std.slice.copy_bytes(mut out[64..96], made.share)
+        97
+    } catch { e => code(e) }
+    s.wipe()
+    r
+}
+
+/// The signature (64 bytes).
+@export("vr_aggregate")
+pub fn vr_aggregate(public: [u8], key_id: [u8], data: [u8], key: [u8], commitments: [u8], shares: [u8], mut out: [u8]) -> i64 {
+    let .Some(cs) = parts_of(commitments) else { return BAD_ARG }
+    let .Some(ss) = parts_of(shares) else { return BAD_ARG }
+    try {
+        let p = public_of(public)?
+        let message = sshroot.ssh.Signable.parse(data, key)?
+        give(sshroot.root.aggregate(p, key_id, message, cs, ss)?, mut out)
+    } catch { e => code(e) }
+}

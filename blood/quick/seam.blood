@@ -1,0 +1,449 @@
+// EXPERIMENT, not shipped: this package as C functions, for the differential
+// harness (../../harness-quick) and nothing else.
+//
+// Every function gives the count of bytes it wrote into `out`, never 0, or
+// a code below zero. A trap gives 0: the harness reads
+// blood_last_trap_code() after every call. Buffers are the caller's; `out`
+// shares no byte with an input.
+//
+// What a function of the module takes or gives that is not bytes crosses as
+// JSON, in serde's form of the Rust type (a store, logins, entries); what is
+// found crosses as the JSON `put_found` writes, which the harness writes the
+// same way from Rust's `Found`.
+namespace quick.seam
+
+const BAD_ARG: i64 = -101
+const TOO_SMALL: i64 = -102
+const MALFORMED: i64 = -111
+const DECRYPT: i64 = -112
+const BAD_POINT: i64 = -121
+const BAD_HOST: i64 = -131
+const BAD_PASSKEY: i64 = -132
+const DEVICE_KEY: i64 = -133
+const RANDOM: i64 = -134
+
+fn code(e: quick.Error) -> i64 {
+    match e {
+        .Malformed => MALFORMED,
+        .Decrypt => DECRYPT,
+        .BadPoint => BAD_POINT,
+        .BadHost => BAD_HOST,
+        .BadPasskey => BAD_PASSKEY,
+        .DeviceKey => DEVICE_KEY,
+        .Random => RANDOM,
+    }
+}
+
+fn error_of(c: i64) -> quick.Error {
+    if c == DECRYPT { return .Decrypt }
+    if c == BAD_POINT { return .BadPoint }
+    if c == BAD_HOST { return .BadHost }
+    if c == BAD_PASSKEY { return .BadPasskey }
+    if c == DEVICE_KEY { return .DeviceKey }
+    if c == RANDOM { return .Random }
+    .Malformed
+}
+
+/// What the harness gives: the Public Suffix List (the `psl` crate), and a
+/// device key that is not in this library (a platform's).
+extern service Host {
+    /// `psl::domain_str`: the domain into `out` and its length, or -1.
+    fn psl_domain(name: [u8], mut out: [u8]) -> i64 = "vq_host_psl_domain";
+    /// The shared x-coordinate, 32 bytes, and 32; or a code below zero.
+    fn device_ecdh(peer: [u8], mut out: [u8]) -> i64 = "vq_host_device_ecdh";
+}
+
+layer List: quick.sites.Psl needs { Host } {
+    fn domain(name: str) -> Option<str> {
+        let out: [u8; 256] = [0; 256]
+        let n = Host.psl_domain(name, mut out)
+        if n < 0 || n > 256 { return .None }
+        quick.text.of_bytes(out[0..n.to_u64()])
+    }
+}
+
+layer Platform: quick.DeviceKey needs { Host } {
+    fn ecdh(peer: [u8], mut out: [u8]) fails { quick.Error } {
+        let n = Host.device_ecdh(peer, mut out)
+        if n != 32 { fail error_of(n) }
+    }
+}
+
+// ------------------------------------------------------------ device keys
+
+/// 32 bytes of key after 8 of how many random bytes were taken (little-endian).
+@export("vq_key_generate")
+pub fn vq_key_generate(random: [u8], mut out: [u8]) -> i64 {
+    if out.len() < 40 { return TOO_SMALL }
+    let rng = quick.Rng.of(random)
+    let k = try { quick.SoftwareDeviceKey.generate(mut rng)? } catch { e => { return code(e) } }
+    std.bytes.store_u64_le_slice(mut out, 0, rng.taken())
+    let room: [u8; 32] = [0; 32]
+    k.to_bytes(mut room)
+    let _ = std.slice.copy_bytes(mut out[8..40], room)
+    std.mem.volatile_zero(mut room)
+    k.wipe()
+    40
+}
+
+fn key_of(bytes: [u8]) -> quick.SoftwareDeviceKey fails { quick.Error } {
+    if bytes.len() != 32 { fail .Malformed }
+    let b: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut b)
+    let _ = std.slice.copy_bytes(mut b, bytes)
+    quick.SoftwareDeviceKey.from_bytes(b)?
+}
+
+/// what 1: `from_bytes` then `to_bytes` (32). 2: the public key, compressed
+/// (33). 3: the public key, uncompressed (65). 4: ECDH with `peer` (32).
+@export("vq_key")
+pub fn vq_key(what: i64, bytes: [u8], peer: [u8], mut out: [u8]) -> i64 {
+    let k = try { key_of(bytes)? } catch { e => { return code(e) } }
+    defer k.wipe()
+    if what == 1 {
+        if out.len() < 32 { return TOO_SMALL }
+        let room: [u8; 32] = [0; 32]
+        k.to_bytes(mut room)
+        let _ = std.slice.copy_bytes(mut out[0..32], room)
+        std.mem.volatile_zero(mut room)
+        return 32
+    }
+    if what == 2 || what == 3 {
+        return try { k.public_key(what == 2, mut out)?.to_i64() } catch { e => code(e) }
+    }
+    if what == 4 {
+        if out.len() < 32 { return TOO_SMALL }
+        return try { k.ecdh(peer, mut out[0..32])?; 32 } catch { e => code(e) }
+    }
+    BAD_ARG
+}
+
+/// The key a call names: 32 bytes of a software key, or none for the
+/// harness's own (`vq_host_device_ecdh`). A key of 32 zero bytes is the
+/// scalar zero, which `generate` can give and `from_bytes` refuses.
+fn raw_key(bytes: [u8]) -> quick.SoftwareDeviceKey fails { quick.Error } {
+    let zero = true
+    for b in bytes { if b != 0 { zero = false } }
+    if bytes.len() == 32 && zero {
+        let none: [u8; 32] = [0; 32]
+        let rng = quick.Rng.of(none)
+        return quick.SoftwareDeviceKey.generate(mut rng)?
+    }
+    key_of(bytes)?
+}
+
+fn blind(input: [u8], dst: [u8], tag_info: [u8], key_info: [u8], bad: i64, mut out: [u8]) -> i64 needs { quick.DeviceKey } {
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    try {
+        quick.blind_slot(input, dst, tag_info, key_info, error_of(bad), mut out[0..64], mut key)?
+        let _ = std.slice.copy_bytes(mut out[64..96], key)
+        96
+    } catch { e => code(e) }
+}
+
+/// `blind_slot`: the tag (64 hex digits) and the key (32 bytes). `bad` is
+/// the code of the error for an input that cannot be hashed.
+@export("vq_blind_slot")
+pub fn vq_blind_slot(device: [u8], input: [u8], dst: [u8], tag_info: [u8], key_info: [u8], bad: i64, mut out: [u8]) -> i64 {
+    if out.len() < 96 { return TOO_SMALL }
+    if device.len() == 0 {
+        return provide { Host, Platform } { blind(input, dst, tag_info, key_info, bad, mut out) }
+    }
+    let k = try { raw_key(device)? } catch { e => { return code(e) } }
+    defer k.wipe()
+    provide { quick.DeviceKey.Software(k) } { blind(input, dst, tag_info, key_info, bad, mut out) }
+}
+
+// ------------------------------------------------------------- the module
+
+/// Texts, each after its length (4 bytes, big-endian).
+fn texts(b: [u8]) -> Vec<str> fails { quick.Error } {
+    let out: Vec<str> = []
+    let at: u64 = 0
+    while at < b.len() {
+        if b.len() - at < 4 { fail .Malformed }
+        let n = std.bytes.load_u32_be(b, at).to_u64()
+        at = at + 4
+        if b.len() - at < n { fail .Malformed }
+        let .Some(t) = quick.text.of_bytes(b[at..(at + n)]) else { fail .Malformed }
+        out.push(move t)
+        at = at + n
+    }
+    out
+}
+
+/// Vault entries, each its JSON after its length (4 bytes, big-endian).
+fn entries(b: [u8]) -> Vec<quick.entry.Entry> fails { quick.Error } {
+    let out: Vec<quick.entry.Entry> = []
+    let at: u64 = 0
+    while at < b.len() {
+        if b.len() - at < 4 { fail .Malformed }
+        let n = std.bytes.load_u32_be(b, at).to_u64()
+        at = at + 4
+        if b.len() - at < n { fail .Malformed }
+        let .Some(e) = quick.entry.Entry.parse(b[at..(at + n)]) else {
+            wipe_entries(mut out)
+            fail .Malformed
+        }
+        out.push(move e)
+        at = at + n
+    }
+    out
+}
+
+fn wipe_entries(mut list: Vec<quick.entry.Entry>) {
+    for e in mut list { e.wipe() }
+    list.clear()
+}
+
+/// Byte strings, each after its length (4 bytes, big-endian).
+fn byte_lists(b: [u8]) -> Vec<Vec<u8>> fails { quick.Error } {
+    let out: Vec<Vec<u8>> = []
+    let at: u64 = 0
+    while at < b.len() {
+        if b.len() - at < 4 { fail .Malformed }
+        let n = std.bytes.load_u32_be(b, at).to_u64()
+        at = at + 4
+        if b.len() - at < n { fail .Malformed }
+        out.push(b[at..(at + n)].to_vec())
+        at = at + n
+    }
+    out
+}
+
+fn text(b: [u8]) -> str fails { quick.Error } {
+    let .Some(t) = quick.text.of_bytes(b) else { fail .Malformed }
+    t
+}
+
+fn number(b: [u8]) -> u64 fails { quick.Error } {
+    if b.len() != 8 { fail .Malformed }
+    std.bytes.load_u64_le(b, 0)
+}
+
+fn put_opt_text(mut out: std.bytes.Bytes, lead: str, s: Option<str>) {
+    out.push_str(lead)
+    if s is .Some(t) { std.json.push_str(mut out, t) } else { out.push_str("null") }
+}
+
+/// What was found, as the harness writes Rust's `Found`.
+fn put_found(found: [quick.Found], mut out: std.bytes.Bytes) {
+    out.push_byte('[')
+    for i in 0..found.len() {
+        if i > 0 { out.push_byte(',') }
+        let f = found[i]
+        out.push_str("{\"site\":")
+        std.json.push_str(mut out, f.site)
+        out.push_str(",\"username\":")
+        std.json.push_str(mut out, f.username)
+        out.push_str(",\"password\":")
+        std.json.push_str(mut out, f.password)
+        out.push_str(",\"totp\":")
+        if f.totp is .Some(t) { t.write_json(mut out) } else { out.push_str("null") }
+        put_opt_text(mut out, ",\"file\":", f.file)
+        out.push_str(",\"notes\":")
+        std.json.push_str(mut out, f.notes)
+        out.push_str(if f.recent { ",\"recent\":true" } else { ",\"recent\":false" })
+        out.push_str(",\"card\":")
+        if f.card is .Some(c) { c.write_json(mut out) } else { out.push_str("null") }
+        out.push_str(",\"item\":")
+        if f.item is .Some(x) { x.write_json(mut out) } else { out.push_str("null") }
+        out.push_str(",\"id\":")
+        std.json.push_str(mut out, f.id)
+        out.push_str(",\"file_ref\":")
+        if f.file_ref is .Some(r) { r.write_json(mut out) } else { out.push_str("null") }
+        out.push_byte('}')
+    }
+    out.push_byte(']')
+}
+
+/// One call of the module. `res` gets what it gives.
+///
+///  1 get(a host)                      logins as JSON, or `null`
+///  2 find(a query)                    found
+///  3 find_with_files(a query)         found
+///  4 put(a host, b logins)            the store
+///  5 upsert(a host, b login)          the store
+///  6 upsert_edit(a host, b login, c the name it had)   the store
+///  7 passkeys(a rpId, b the ids allowed)   passkeys as JSON
+///  8 add_decoys(a how many)           the store
+///  9 the store read and written again, after its `len` (8 bytes, LE)
+/// 10 rebuild_ranked(a entries, b recent, c decoys)     the store
+/// 11 key_operations(a entries)        8 bytes, LE
+/// 12 find_in_entries_ranked(a entries, b recent, c query)   found
+/// 13 shared_item(a item)              the item as JSON, or `null`
+/// 14 normalize_host(a)                the site
+/// 15 released_site(a)                 the site, or `null`
+/// 16 rebuild(a entries, c decoys)     the store
+/// 17 find_in_entries(a entries, c query)   found
+fn call(op: i64, store: [u8], a: [u8], b: [u8], c: [u8], mut rng: quick.Rng, mut res: std.bytes.Bytes) needs { quick.DeviceKey, quick.sites.Psl } fails { quick.Error } {
+    if op == 10 || op == 11 || op == 12 || op == 16 || op == 17 {
+        let list = entries(a)?
+        defer wipe_entries(mut list)
+        if op == 11 {
+            res.push_u64_le(quick.key_operations(list))
+            return
+        }
+        if op == 10 || op == 16 {
+            let s = if op == 10 {
+                let recent = texts(b)?
+                quick.Store.rebuild_ranked(list, recent, number(c)?, mut rng)?
+            } else {
+                quick.Store.rebuild(list, number(c)?, mut rng)?
+            }
+            s.write_json(mut res)
+            return
+        }
+        let found = if op == 12 {
+            let recent = texts(b)?
+            quick.find_in_entries_ranked(list, recent, text(c)?)?
+        } else {
+            quick.find_in_entries(list, text(c)?)?
+        }
+        put_found(found, mut res)
+        quick.wipe_found(mut found)
+        return
+    }
+    if op == 13 {
+        let .Some(doc) = quick.sjson.Doc.parse(a, quick.sjson.Limits {}) else { fail .Malformed }
+        let .Some(it) = quick.entry.Item.from_json(doc.root()) else { fail .Malformed }
+        match quick.shared_item(it) {
+            .Some(x) => x.write_json(mut res),
+            .None => res.push_str("null"),
+        }
+        return
+    }
+    if op == 14 {
+        let site = try { quick.sites.normalize_host(text(a)?)? } catch { quick.sites.BadHost { .. } => { fail .BadHost }, _ => ? }
+        res.push_str(site)
+        return
+    }
+    if op == 15 {
+        match quick.sites.released_site(text(a)?) {
+            .Some(site) => std.json.push_str(mut res, site),
+            .None => res.push_str("null"),
+        }
+        return
+    }
+    let s = quick.Store.from_json(store)?
+    if op == 1 {
+        let got = s.get(text(a)?)?
+        match move got {
+            .Some(list) => {
+                let creds = move list
+                quick.creds_to_json(creds, mut res)
+                quick.wipe_creds(mut creds)
+            },
+            .None => res.push_str("null"),
+        }
+        return
+    }
+    if op == 2 || op == 3 {
+        let found = if op == 2 { s.find(text(a)?)? } else { s.find_with_files(text(a)?)? }
+        put_found(found, mut res)
+        quick.wipe_found(mut found)
+        return
+    }
+    if op == 7 {
+        let allow = byte_lists(b)?
+        let keys = s.passkeys(text(a)?, allow)?
+        res.push_byte('[')
+        for i in 0..keys.len() {
+            if i > 0 { res.push_byte(',') }
+            keys[i].write_json(mut res)
+        }
+        res.push_byte(']')
+        for k in mut keys { std.Vec.zeroize(mut k.private_key) }
+        return
+    }
+    if op == 4 {
+        let creds = quick.creds_of_json(b)?
+        defer quick.wipe_creds(mut creds)
+        s.put(text(a)?, creds, mut rng)?
+    } else if op == 5 || op == 6 {
+        let .Some(doc) = quick.sjson.Doc.parse(b, quick.sjson.Limits {}) else { fail .Malformed }
+        let cred = quick.Credential {}
+        if cred.read_from(doc.root()).is_none() {
+            cred.wipe()
+            fail .Malformed
+        }
+        if op == 5 {
+            s.upsert(text(a)?, move cred, mut rng)?
+        } else {
+            s.upsert_edit(text(a)?, text(c)?, move cred, mut rng)?
+        }
+    } else if op == 8 {
+        s.add_decoys(number(a)?, mut rng)?
+    } else if op == 9 {
+        res.push_u64_le(s.len())
+        if s.is_empty() != (s.len() == 0) { fail .Malformed }
+    } else {
+        fail .Malformed
+    }
+    s.write_json(mut res)
+}
+
+fn run(op: i64, store: [u8], a: [u8], b: [u8], c: [u8], random: [u8], mut out: [u8]) -> i64 needs { quick.DeviceKey, quick.sites.Psl } {
+    let rng = quick.Rng.of(random)
+    let res = std.bytes.Bytes.new()
+    defer res.zeroize()
+    let r = try call(op, store, a, b, c, mut rng, mut res)
+    if r is .Err(e) { return code(e) }
+    let n = 8 + res.len()
+    if out.len() < n { return TOO_SMALL }
+    std.bytes.store_u64_le_slice(mut out, 0, rng.taken())
+    let _ = std.slice.copy_bytes(mut out[8..n], res.view_of())
+    n.to_i64()
+}
+
+/// One call of the module (`call`). `device`: a software key's 32 bytes, or
+/// none for the harness's own. `out`: how many bytes of `random` were taken
+/// (8 bytes, little-endian), then what the call gives.
+@export("vq_call")
+pub fn vq_call(op: i64, device: [u8], store: [u8], a: [u8], b: [u8], c: [u8], random: [u8], mut out: [u8]) -> i64 {
+    if device.len() == 0 {
+        return provide { Host, Platform, List } { run(op, store, a, b, c, random, mut out) }
+    }
+    let k = try { raw_key(device)? } catch { e => { return code(e) } }
+    defer k.wipe()
+    provide { Host, quick.DeviceKey.Software(k), List } { run(op, store, a, b, c, random, mut out) }
+}
+
+/// What Rust's `char` and `str` say, where this port relies on Blood's own:
+/// 1 `is_alphanumeric`, 2 `is_whitespace` (std's), 3 quick.sites's white
+/// space; each 1 or 2. For every character, in the harness.
+@export("vq_char")
+pub fn vq_char(what: i64, c: u32) -> i64 {
+    if c >= 1114112 || (c >= 55296 && c <= 57343) { return BAD_ARG }
+    let ch = std.text.Char(c)
+    let yes = if what == 1 {
+        std.text.is_alphanumeric(ch)
+    } else if what == 2 {
+        std.text.is_whitespace(ch)
+    } else {
+        quick.sites.is_white_space(c)
+    }
+    if yes { 1 } else { 2 }
+}
+
+/// `str::to_lowercase` (1), `name_key` (2: needs the list), `trim` (3).
+@export("vq_text")
+pub fn vq_text(what: i64, input: [u8], mut out: [u8]) -> i64 {
+    let .Some(s) = quick.text.of_bytes(input) else { return BAD_ARG }
+    let r: str = if what == 1 {
+        quick.text.lower(s)
+    } else if what == 2 {
+        provide { Host, List } { quick.name_key(s) }
+    } else {
+        let t = quick.text.trim(s)
+        let own = std.text.with_capacity(t.len() + 1)
+        own.push(t)
+        own
+    }
+    let b: [u8] = r
+    if out.len() < b.len() + 1 { return TOO_SMALL }
+    out[0] = 1
+    let _ = std.slice.copy_bytes(mut out[1..(1 + b.len())], b)
+    (1 + b.len()).to_i64()
+}

@@ -1,0 +1,1230 @@
+// EXPERIMENT, not shipped (reports/crypto/quick.md).
+//
+// vulti-core's quick.rs (the hardened one, worktrees/align-core): the quick
+// tier, blind lookups on a single device. For a site name `n` the device
+// computes z = ECDH(device_key, HashToCurve("name:" + n)); from z come the
+// name slot's lookup tag and key and, with the host in the HKDF label, each
+// of that name's host slots. A slot is XChaCha20-Poly1305 over the JSON of
+// its logins, padded to 256-byte buckets.
+//
+// On the Blood primitives, copied into this package (p256_*.blood,
+// xchacha.blood: harness-quick/sync-copies.sh). No byte format, label,
+// padding rule or order of checks differs from the Rust.
+//
+// What Rust has and this has another way:
+//   - `DeviceKey` (a trait) is a service; `SoftwareDeviceKey` is its layer
+//     `DeviceKey.Software(key)`.
+//   - `rng: &mut impl CryptoRng` is `mut rng: Rng`, a stream of bytes the
+//     caller gives. When it runs out: `Error.Random` (Rust has no such case).
+//   - The Public Suffix List is the service `quick.sites.Psl`.
+//   - Rust wipes when a value is dropped. Here every function wipes what it
+//     made before it returns, also when it fails; what it RETURNS (logins,
+//     found rows) is the caller's to wipe (`wipe_creds`, `wipe_found`). A
+//     trap skips all of it.
+//
+// This file: the keys, the slots, the store and what works on logins
+// (`get`, `find`, `put`, `upsert`, ...). build.blood: what works on vault
+// entries (`rebuild`, `find_in_entries`, `key_operations`, `shared_item`).
+namespace quick
+
+/// error.rs's errors that this module gives.
+@derive(Copy, Eq, Show) pub enum Error {
+    /// sealed data is malformed
+    Malformed,
+    /// decryption failed
+    Decrypt,
+    /// invalid curve point
+    BadPoint,
+    /// invalid host name
+    BadHost,
+    /// invalid passkey request
+    BadPasskey,
+    /// device key operation failed (what the key said stays with the app)
+    DeviceKey,
+    /// The caller's random bytes ran out. Not an error of the Rust.
+    Random,
+}
+
+const H2C_DST: str = "vulti/quick/v1/P256_XMD:SHA-256_SSWU_RO_"
+const BUCKET: u64 = 256
+const NONCE_LEN: u64 = 24
+const AEAD_TAG: u64 = 16
+/// A store built with decoys has a multiple of this many slots.
+const SLOT_STEP: u64 = 16
+const TAG_V1: str = "vulti/quick/tag/v1"
+const KEY_V1: str = "vulti/quick/key/v1"
+const HOST_TAG_V2: str = "vulti/quick/host-tag/v2:"
+const HOST_KEY_V2: str = "vulti/quick/host-key/v2:"
+/// The store layout: host slots from their name's key answer.
+const V2: u32 = 2
+
+// ------------------------------------------------------------ randomness
+
+/// The caller's random bytes, taken in order: Rust's `rng`.
+pub struct Rng {
+    priv src: [u8]
+    priv at: u64
+}
+
+pub fn Rng.of(src: [u8]) -> Rng from { src } { Rng { src, at: 0 } }
+
+/// How many bytes were taken.
+pub fn Rng.taken(r: Rng) -> u64 { r.at }
+
+/// `fill_bytes`: all of `out`, or `Random` and nothing taken.
+pub fn Rng.fill(mut r: Rng, mut out: [u8]) fails { Error } {
+    let n = out.len()
+    if r.src.len() - r.at < n { fail .Random }
+    let _ = std.slice.copy_bytes(mut out, r.src[r.at..(r.at + n)])
+    r.at = r.at + n
+}
+
+// ------------------------------------------------------------ device key
+
+/// Platform P-256 key for ECDH. `peer` is a public key (SEC1, compressed);
+/// the raw 32-byte x-coordinate of the shared point goes to `out`.
+pub service DeviceKey {
+    fn ecdh(peer: [u8], mut out: [u8]) fails { Error };
+}
+
+/// In-memory device key. For tests and development only: it has no user
+/// presence check and no hardware protection. The scalar, 32 bytes
+/// big-endian, below the group order. The owner calls `wipe`.
+pub struct SoftwareDeviceKey { priv d: [u8; 32] }
+
+pub layer DeviceKey.Software(key: view SoftwareDeviceKey): DeviceKey {
+    fn ecdh(peer: [u8], mut out: [u8]) fails { Error } { key.ecdh(peer, mut out)? }
+}
+
+/// `Scalar::random`: 32 bytes of `rng` at a time until they are below the
+/// group order. (Zero is taken, as there: such a key answers `BadPoint`.)
+/// VARIABLE TIME in the bytes that are refused, which are not the key.
+pub fn SoftwareDeviceKey.generate(mut rng: Rng) -> SoftwareDeviceKey fails { Error } {
+    let k = SoftwareDeviceKey { d: [0; 32] }
+    loop {
+        if (try rng.fill(mut k.d)) is .Err(e) {
+            std.mem.volatile_zero(mut k.d)
+            fail e
+        }
+        let ok = try { let s = quick.p256.scalar_of(k.d)?; std.mem.volatile_zero_slice(mut s); true } catch { _ => false }
+        if ok { break }
+    }
+    k
+}
+
+/// A scalar in 1..n-1, or `Malformed`.
+pub fn SoftwareDeviceKey.from_bytes(bytes: [u8; 32]) -> SoftwareDeviceKey fails { Error } {
+    let ok = try { let s = quick.p256.secret_of(bytes)?; std.mem.volatile_zero_slice(mut s); true } catch { _ => false }
+    if !ok { fail .Malformed }
+    let k = SoftwareDeviceKey { d: [0; 32] }
+    let _ = std.slice.copy_bytes(mut k.d, bytes)
+    k
+}
+
+pub fn SoftwareDeviceKey.to_bytes(k: SoftwareDeviceKey, mut out: [u8; 32]) {
+    let _ = std.slice.copy_bytes(mut out, k.d)
+}
+
+pub fn SoftwareDeviceKey.wipe(mut k: SoftwareDeviceKey) { std.mem.volatile_zero(mut k.d) }
+
+/// The public half, SEC1: 33 bytes when `compress`, else 65. Gives how many.
+pub fn SoftwareDeviceKey.public_key(k: SoftwareDeviceKey, compress: bool, mut out: [u8]) -> u64 fails { Error } {
+    let s = try { quick.p256.scalar_of(k.d)? } catch { _ => { fail .BadPoint } }
+    defer std.mem.volatile_zero_slice(mut s)
+    let a = quick.p256.to_affine(quick.p256.mul_base(s))
+    // Only of the zero scalar, which is no key.
+    if a.inf == 1 { fail .BadPoint }
+    try { quick.p256.encode(a, compress, mut out)? } catch { _ => { fail .BadPoint } }
+}
+
+/// The x-coordinate of key × peer.
+pub fn SoftwareDeviceKey.ecdh(k: SoftwareDeviceKey, peer: [u8], mut out: [u8]) fails { Error } {
+    try { quick.p256.ecdh(k.d, peer, mut out)? } catch { _ => { fail .BadPoint } }
+}
+
+// ------------------------------------------------------------- the types
+
+/// vault.rs's `Credential`: one login of a host slot.
+@derive(Eq) pub struct Credential {
+    username: str = ""
+    password: str = ""
+    totp: Option<quick.entry.Totp> = .None
+    notes: str = ""
+    passkey: Option<quick.entry.Passkey> = .None
+    recent: bool = false
+    home: str = ""
+}
+
+/// What a quick store keeps of a card.
+@derive(Eq) pub struct QuickCard {
+    holder: str = ""
+    number: str = ""
+    expiry: str = ""
+}
+
+/// What a quick store keeps of an item other than a card.
+@derive(Eq) pub struct QuickItem {
+    kind: str = ""
+    fields: std.BTreeMap<str, str> = std.BTreeMap.new()
+}
+
+/// One row of a name slot.
+@derive(Eq) struct NamedCred {
+    host: str = ""
+    username: str = ""
+    password: str = ""
+    totp: Option<quick.entry.Totp> = .None
+    file: Option<str> = .None
+    notes: str = ""
+    recent: bool = false
+    card: Option<QuickCard> = .None
+    item: Option<QuickItem> = .None
+    id: str = ""
+    file_ref: Option<quick.entry.FileRef> = .None
+}
+
+/// One login returned by `find`, with the site it belongs to; from
+/// `find_with_files` it can also be a file, a card or another item.
+@derive(Eq) pub struct Found {
+    site: str = ""
+    username: str = ""
+    password: str = ""
+    totp: Option<quick.entry.Totp> = .None
+    file: Option<str> = .None
+    notes: str = ""
+    recent: bool = false
+    card: Option<QuickCard> = .None
+    item: Option<QuickItem> = .None
+    id: str = ""
+    file_ref: Option<quick.entry.FileRef> = .None
+}
+
+// ---------------------------------------------------------------- wiping
+
+fn blank_totp() -> quick.entry.Totp {
+    quick.entry.Totp {
+        secret: "", issuer: "", account: "", digits: 0, period: 0, algorithm: .Sha1, piece: 0, alone: false, fixed: false,
+    }
+}
+
+/// The code's secret overwritten and the code gone.
+pub fn wipe_totp(mut t: Option<quick.entry.Totp>) {
+    if t.is_none() { return }
+    let old = std.mem.replace(mut t, .Some(blank_totp()))
+    if move old is .Some(x) {
+        let it = move x
+        std.text.zeroize(mut it.secret)
+    }
+    t = .None
+}
+
+/// The passkey's key overwritten and the passkey gone.
+pub fn wipe_passkey(mut p: Option<quick.entry.Passkey>) {
+    let old = std.mem.replace(mut p, .None)
+    if move old is .Some(x) {
+        let it = move x
+        std.Vec.zeroize(mut it.private_key)
+    }
+}
+
+fn wipe_card(mut c: Option<QuickCard>) {
+    let old = std.mem.replace(mut c, .None)
+    if move old is .Some(x) {
+        let it = move x
+        std.text.zeroize(mut it.holder)
+        std.text.zeroize(mut it.number)
+        std.text.zeroize(mut it.expiry)
+    }
+}
+
+fn wipe_item(mut i: Option<QuickItem>) {
+    let old = std.mem.replace(mut i, .None)
+    if move old is .Some(x) {
+        let it = move x
+        while it.fields.pop_first() is .Some(f) {
+            let (_, value) = move f
+            let v = move value
+            std.text.zeroize(mut v)
+        }
+    }
+}
+
+fn wipe_file_ref(mut f: Option<quick.entry.FileRef>) {
+    if f.is_none() { return }
+    let blank = quick.entry.FileRef { label: "", name: "", mime: "", size: 0, blob: "", key: "", folder: "" }
+    let old = std.mem.replace(mut f, .Some(move blank))
+    if move old is .Some(x) {
+        let it = move x
+        std.text.zeroize(mut it.key)
+    }
+    f = .None
+}
+
+/// quick.rs's `wipe`: the name, the password, the notes, the code's secret,
+/// and the passkey's key.
+pub fn Credential.wipe(mut c: Credential) {
+    std.text.zeroize(mut c.username)
+    std.text.zeroize(mut c.password)
+    std.text.zeroize(mut c.notes)
+    wipe_totp(mut c.totp)
+    wipe_passkey(mut c.passkey)
+}
+
+pub fn wipe_creds(mut creds: Vec<Credential>) {
+    for c in mut creds { c.wipe() }
+    creds.clear()
+}
+
+fn NamedCred.wipe(mut c: NamedCred) {
+    std.text.zeroize(mut c.username)
+    std.text.zeroize(mut c.password)
+    std.text.zeroize(mut c.notes)
+    wipe_totp(mut c.totp)
+    wipe_card(mut c.card)
+    wipe_item(mut c.item)
+    wipe_file_ref(mut c.file_ref)
+}
+
+fn wipe_named(mut named: Vec<NamedCred>) {
+    for c in mut named { c.wipe() }
+    named.clear()
+}
+
+pub fn Found.wipe(mut f: Found) {
+    std.text.zeroize(mut f.username)
+    std.text.zeroize(mut f.password)
+    std.text.zeroize(mut f.notes)
+    wipe_totp(mut f.totp)
+    wipe_card(mut f.card)
+    wipe_item(mut f.item)
+    wipe_file_ref(mut f.file_ref)
+}
+
+pub fn wipe_found(mut found: Vec<Found>) {
+    for f in mut found { f.wipe() }
+    found.clear()
+}
+
+// ------------------------------------------------------- small predicates
+
+/// The code a quick store may hold: a device's piece, or a whole code the
+/// user keeps on one device alone.
+fn may_hold(t: Option<quick.entry.Totp>) -> bool {
+    if t is .Some(x) { x.piece != 0 || x.alone } else { false }
+}
+
+/// `quick_code`: a copy of the code if a quick store may hold it.
+fn quick_code(t: Option<quick.entry.Totp>) -> Option<quick.entry.Totp> {
+    if may_hold(t) { t.clone() } else { .None }
+}
+
+/// Take out a code a quick store may not hold.
+fn keep_quick_code(mut t: Option<quick.entry.Totp>) {
+    if !may_hold(t) { wipe_totp(mut t) }
+}
+
+/// What goes into a name slot and what `find` and fill return: something
+/// with a password or a code. A passkey alone is only for sign-in.
+fn in_name_slot(c: Credential) -> bool { !c.password.is_empty() || c.totp.is_some() }
+
+/// A login, not a file, card or other item with that title.
+fn NamedCred.is_login(c: NamedCred) -> bool { c.file.is_none() && c.card.is_none() && c.item.is_none() }
+
+fn NamedCred.login(host: str, c: Credential) -> NamedCred {
+    NamedCred {
+        host: host.clone(),
+        username: c.username.clone(),
+        password: c.password.clone(),
+        totp: c.totp.clone(),
+        notes: c.notes.clone(),
+        recent: c.recent,
+    }
+}
+
+/// Put `cred`'s password and code in the place of these, which are wiped.
+fn set_secret(mut password: str, mut totp: Option<quick.entry.Totp>, cred: Credential) {
+    std.text.zeroize(mut password)
+    password = cred.password.clone()
+    wipe_totp(mut totp)
+    totp = cred.totp.clone()
+}
+
+/// A row of a name slot, as what is found. The row is left empty.
+fn found_of(mut c: NamedCred) -> Found {
+    Found {
+        site: std.mem.take(mut c.host),
+        username: std.mem.take(mut c.username),
+        password: std.mem.take(mut c.password),
+        totp: std.mem.take(mut c.totp),
+        file: std.mem.take(mut c.file),
+        notes: std.mem.take(mut c.notes),
+        recent: c.recent,
+        card: std.mem.take(mut c.card),
+        item: std.mem.take(mut c.item),
+        id: std.mem.take(mut c.id),
+        file_ref: std.mem.take(mut c.file_ref),
+    }
+}
+
+/// A login of a host slot, as what is found. The login is left without its
+/// name, password, code and notes.
+fn found_login(site: str, mut c: Credential) -> Found {
+    Found {
+        site: if c.home.is_empty() { site.clone() } else { c.home.clone() },
+        username: std.mem.take(mut c.username),
+        password: std.mem.take(mut c.password),
+        totp: std.mem.take(mut c.totp),
+        notes: std.mem.take(mut c.notes),
+        recent: c.recent,
+    }
+}
+
+// --------------------------------------------------------------- the JSON
+
+fn put_text(mut out: std.bytes.Bytes, lead: str, s: str) {
+    out.push_str(lead)
+    std.json.push_str(mut out, s)
+}
+
+pub fn Credential.write_json(c: Credential, mut out: std.bytes.Bytes) {
+    put_text(mut out, "{\"username\":", c.username)
+    put_text(mut out, ",\"password\":", c.password)
+    if c.totp is .Some(t) {
+        out.push_str(",\"totp\":")
+        t.write_json(mut out)
+    }
+    if !c.notes.is_empty() { put_text(mut out, ",\"notes\":", c.notes) }
+    if c.passkey is .Some(p) {
+        out.push_str(",\"passkey\":")
+        p.write_json(mut out)
+    }
+    if c.recent { out.push_str(",\"recent\":true") }
+    if !c.home.is_empty() { put_text(mut out, ",\"home\":", c.home) }
+    out.push_byte('}')
+}
+
+pub fn QuickCard.write_json(c: QuickCard, mut out: std.bytes.Bytes) {
+    out.push_byte('{')
+    let first = true
+    if !c.holder.is_empty() {
+        put_text(mut out, "\"holder\":", c.holder)
+        first = false
+    }
+    if !c.number.is_empty() {
+        put_text(mut out, if first { "\"number\":" } else { ",\"number\":" }, c.number)
+        first = false
+    }
+    if !c.expiry.is_empty() { put_text(mut out, if first { "\"expiry\":" } else { ",\"expiry\":" }, c.expiry) }
+    out.push_byte('}')
+}
+
+pub fn QuickItem.write_json(i: QuickItem, mut out: std.bytes.Bytes) {
+    put_text(mut out, "{\"kind\":", i.kind)
+    if !i.fields.is_empty() {
+        out.push_str(",\"fields\":")
+        let first = true
+        i.fields.for_each { k, v =>
+            out.push_byte(if first { '{' } else { ',' })
+            first = false
+            std.json.push_str(mut out, k)
+            out.push_byte(':')
+            std.json.push_str(mut out, v)
+        }
+        out.push_byte('}')
+    }
+    out.push_byte('}')
+}
+
+fn NamedCred.write_json(c: NamedCred, mut out: std.bytes.Bytes) {
+    put_text(mut out, "{\"host\":", c.host)
+    put_text(mut out, ",\"username\":", c.username)
+    put_text(mut out, ",\"password\":", c.password)
+    if c.totp is .Some(t) {
+        out.push_str(",\"totp\":")
+        t.write_json(mut out)
+    }
+    if c.file is .Some(f) { put_text(mut out, ",\"file\":", f) }
+    if !c.notes.is_empty() { put_text(mut out, ",\"notes\":", c.notes) }
+    if c.recent { out.push_str(",\"recent\":true") }
+    if c.card is .Some(x) {
+        out.push_str(",\"card\":")
+        x.write_json(mut out)
+    }
+    if c.item is .Some(x) {
+        out.push_str(",\"item\":")
+        x.write_json(mut out)
+    }
+    if !c.id.is_empty() { put_text(mut out, ",\"id\":", c.id) }
+    if c.file_ref is .Some(x) {
+        out.push_str(",\"file_ref\":")
+        x.write_json(mut out)
+    }
+    out.push_byte('}')
+}
+
+// How long the JSON can be at most, so that a buffer gets its full room
+// first: one that grows leaves its old copy behind. A byte of a text is at
+// most six as JSON (\u00XX).
+
+fn room_text(s: str) -> u64 { 6 * s.len() + 2 }
+
+fn room_totp(t: Option<quick.entry.Totp>) -> u64 {
+    if t is .Some(x) { 160 + room_text(x.secret) + room_text(x.issuer) + room_text(x.account) } else { 0 }
+}
+
+fn room_passkey(p: Option<quick.entry.Passkey>) -> u64 {
+    if p is .Some(x) {
+        160 + room_text(x.rp_id) + room_text(x.user_name) + room_text(x.user_display_name)
+            + 2 * (x.credential_id.len() + x.user_handle.len() + x.private_key.len())
+    } else {
+        0
+    }
+}
+
+fn room_file_ref(f: Option<quick.entry.FileRef>) -> u64 {
+    if f is .Some(x) {
+        120 + room_text(x.label) + room_text(x.name) + room_text(x.mime) + room_text(x.blob) + room_text(x.key)
+            + room_text(x.folder)
+    } else {
+        0
+    }
+}
+
+fn Credential.room(c: Credential) -> u64 {
+    96 + room_text(c.username) + room_text(c.password) + room_text(c.notes) + room_text(c.home) + room_totp(c.totp)
+        + room_passkey(c.passkey)
+}
+
+fn NamedCred.room(c: NamedCred) -> u64 {
+    let n = 160 + room_text(c.host) + room_text(c.username) + room_text(c.password) + room_text(c.notes)
+        + room_text(c.id) + room_totp(c.totp) + room_file_ref(c.file_ref)
+    if c.file is .Some(f) { n = n + room_text(f) }
+    if c.card is .Some(x) { n = n + 48 + room_text(x.holder) + room_text(x.number) + room_text(x.expiry) }
+    if c.item is .Some(x) {
+        n = n + 32 + room_text(x.kind)
+        x.fields.for_each { k, v => n = n + 2 + room_text(k) + room_text(v) }
+    }
+    n
+}
+
+// Reading. An optional member: `null` is none. One with a default: `null`
+// is an error, as serde has it.
+
+fn given(o: Option<quick.sjson.Val>) -> Option<quick.sjson.Val> from { o } {
+    match o { .Some(n) => if n.is_null() { .None } else { .Some(n) }, .None => .None }
+}
+
+fn text_or_empty(o: Option<quick.sjson.Val>) -> Option<str> {
+    match o { .Some(n) => n.own(), .None => .Some("") }
+}
+
+fn flag_or_false(o: Option<quick.sjson.Val>) -> Option<bool> {
+    match o { .Some(n) => n.as_bool(), .None => .Some(false) }
+}
+
+const CREDENTIAL: [str; 7] = ["username", "password", "totp", "notes", "passkey", "recent", "home"]
+
+/// Fills `c` member by member, so that what was read is wiped when a later
+/// member is refused.
+fn Credential.read_from(mut c: Credential, n: quick.sjson.Val) -> Option<()> {
+    let m = n.fields(CREDENTIAL)?
+    c.username = m[0]?.own()?
+    c.password = m[1]?.own()?
+    if given(m[2]) is .Some(v) { c.totp = .Some(quick.entry.Totp.from_json(v)?) }
+    c.notes = text_or_empty(m[3])?
+    if given(m[4]) is .Some(v) { c.passkey = .Some(quick.entry.Passkey.from_json(v)?) }
+    c.recent = flag_or_false(m[5])?
+    c.home = text_or_empty(m[6])?
+    .Some(())
+}
+
+const QUICK_CARD: [str; 3] = ["holder", "number", "expiry"]
+
+fn QuickCard.from_json(n: quick.sjson.Val) -> Option<QuickCard> {
+    let m = n.fields(QUICK_CARD)?
+    let c = QuickCard {}
+    let ok = c.read_from(m)
+    if ok.is_some() { return .Some(move c) }
+    let gone: Option<QuickCard> = .Some(move c)
+    wipe_card(mut gone)
+    .None
+}
+
+fn QuickCard.read_from(mut c: QuickCard, m: Vec<Option<quick.sjson.Val>>) -> Option<()> {
+    c.holder = text_or_empty(m[0])?
+    c.number = text_or_empty(m[1])?
+    c.expiry = text_or_empty(m[2])?
+    .Some(())
+}
+
+const QUICK_ITEM: [str; 2] = ["kind", "fields"]
+
+fn QuickItem.from_json(n: quick.sjson.Val) -> Option<QuickItem> {
+    let m = n.fields(QUICK_ITEM)?
+    let kind = m[0]?.own()?
+    let fields: std.BTreeMap<str, str> = match m[1] { .Some(v) => text_map(v)?, .None => std.BTreeMap.new() }
+    .Some(QuickItem { kind, fields })
+}
+
+/// A map of texts in the order of its keys, the last of two with one key.
+fn text_map(n: quick.sjson.Val) -> Option<std.BTreeMap<str, str>> {
+    if !n.is_map() { return .None }
+    // Looked at first, so that nothing is copied out of a map that is refused.
+    let look = n.members()
+    while look.next(n) is .Some(m) { if !m.value.is_text() { return .None } }
+    let out: std.BTreeMap<str, str> = std.BTreeMap.new()
+    let it = n.members()
+    while it.next(n) is .Some(m) {
+        let old = out.replace(m.name.own()?, m.value.own()?)
+        if move old is .Some(v) {
+            let given_twice = move v
+            std.text.zeroize(mut given_twice)
+        }
+    }
+    .Some(out)
+}
+
+const NAMED_CRED: [str; 11] =
+    ["host", "username", "password", "totp", "file", "notes", "recent", "card", "item", "id", "file_ref"]
+
+fn NamedCred.read_from(mut c: NamedCred, n: quick.sjson.Val) -> Option<()> {
+    let m = n.fields(NAMED_CRED)?
+    c.host = m[0]?.own()?
+    c.username = m[1]?.own()?
+    c.password = m[2]?.own()?
+    if given(m[3]) is .Some(v) { c.totp = .Some(quick.entry.Totp.from_json(v)?) }
+    if given(m[4]) is .Some(v) { c.file = .Some(v.own()?) }
+    c.notes = text_or_empty(m[5])?
+    c.recent = flag_or_false(m[6])?
+    if given(m[7]) is .Some(v) { c.card = .Some(QuickCard.from_json(v)?) }
+    if given(m[8]) is .Some(v) { c.item = .Some(QuickItem.from_json(v)?) }
+    c.id = text_or_empty(m[9])?
+    if given(m[10]) is .Some(v) { c.file_ref = .Some(quick.entry.FileRef.from_json(v)?) }
+    .Some(())
+}
+
+/// `serde_json::from_slice::<Vec<Credential>>`, or `Malformed`. What was
+/// read of a list that is refused is wiped.
+pub fn creds_of_json(json: [u8]) -> Vec<Credential> fails { Error } {
+    let .Some(doc) = quick.sjson.Doc.parse(json, quick.sjson.Limits {}) else { fail .Malformed }
+    let root = doc.root()
+    if !root.is_array() { fail .Malformed }
+    let out: Vec<Credential> = Vec.with_capacity(root.len())
+    let it = root.elems()
+    while it.next(root) is .Some(v) {
+        let c = Credential {}
+        let ok = c.read_from(v)
+        out.push(move c)
+        if ok.is_none() {
+            wipe_creds(mut out)
+            fail .Malformed
+        }
+    }
+    out
+}
+
+fn named_of_json(json: [u8]) -> Vec<NamedCred> fails { Error } {
+    let .Some(doc) = quick.sjson.Doc.parse(json, quick.sjson.Limits {}) else { fail .Malformed }
+    let root = doc.root()
+    if !root.is_array() { fail .Malformed }
+    let out: Vec<NamedCred> = Vec.with_capacity(root.len())
+    let it = root.elems()
+    while it.next(root) is .Some(v) {
+        let c = NamedCred {}
+        let ok = c.read_from(v)
+        out.push(move c)
+        if ok.is_none() {
+            wipe_named(mut out)
+            fail .Malformed
+        }
+    }
+    out
+}
+
+/// `serde_json::to_vec(creds)`, onto `out`.
+pub fn creds_to_json(creds: [Credential], mut out: std.bytes.Bytes) {
+    out.push_byte('[')
+    for i in 0..creds.len() {
+        if i > 0 { out.push_byte(',') }
+        creds[i].write_json(mut out)
+    }
+    out.push_byte(']')
+}
+
+fn named_to_json(named: [NamedCred], mut out: std.bytes.Bytes) {
+    out.push_byte('[')
+    for i in 0..named.len() {
+        if i > 0 { out.push_byte(',') }
+        named[i].write_json(mut out)
+    }
+    out.push_byte(']')
+}
+
+// -------------------------------------------------------------- the slots
+
+/// A slot: its lookup tag (hex) and its key. Whoever has one wipes it.
+struct Slot {
+    tag: str
+    key: [u8; 32]
+}
+
+fn Slot.wipe(mut s: Slot) { std.mem.volatile_zero(mut s.key) }
+
+/// A lookup tag (hex) and a key from a key answer, under the caller's
+/// labels: HKDF-SHA256 with no salt.
+fn expand(z: [u8; 32], tag_info: [u8], key_info: [u8]) -> Slot {
+    let none: [u8; 0] = []
+    let tag: [u8; 32] = [0; 32]
+    let slot = Slot { tag: "", key: [0; 32] }
+    quick.xchacha.hkdf32(none, z, tag_info, mut tag)
+    quick.xchacha.hkdf32(none, z, key_info, mut slot.key)
+    slot.tag = std.enc.hex_str(tag)
+    slot
+}
+
+/// The key's answer for `input`: one hardware operation.
+/// z = ECDH(device, HashToCurve(input)).
+fn blind_z(input: [u8], dst: [u8], bad_input: Error, mut z: [u8; 32]) needs { DeviceKey } fails { Error } {
+    let point = try { quick.p256.hash_to_curve(input, dst)? } catch { _ => { fail bad_input } }
+    let a = quick.p256.to_affine(point)
+    // `pk`: never the identity.
+    if a.inf == 1 { fail .BadPoint }
+    let peer: [u8; 33] = [0; 33]
+    defer std.mem.volatile_zero(mut peer)
+    let _ = try { quick.p256.encode(a, true, mut peer)? } catch { _ => { fail .BadPoint } }
+    std.mem.volatile_zero_slice(mut a.x)
+    std.mem.volatile_zero_slice(mut a.y)
+    DeviceKey.ecdh(peer, mut z)?
+}
+
+/// `z = ECDH(device, HashToCurve(input))` (one hardware operation), expanded
+/// into a lookup tag (hex, 64 bytes into `tag`) and a key under the caller's
+/// labels. The quick tier and the vault slots both find things this way.
+pub fn blind_slot(input: [u8], dst: [u8], tag_info: [u8], key_info: [u8], bad_input: Error, mut tag: [u8], mut key: [u8; 32]) needs { DeviceKey } fails { Error } requires tag.len == 64 {
+    let slot = blind_input(input, dst, tag_info, key_info, bad_input)?
+    let t: [u8] = slot.tag
+    let _ = std.slice.copy_bytes(mut tag, t)
+    let _ = std.slice.copy_bytes(mut key, slot.key)
+    slot.wipe()
+}
+
+fn blind_input(input: [u8], dst: [u8], tag_info: [u8], key_info: [u8], bad_input: Error) -> Slot needs { DeviceKey } fails { Error } {
+    let z: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut z)
+    blind_z(input, dst, bad_input, mut z)?
+    expand(z, tag_info, key_info)
+}
+
+fn derive_input(input: [u8]) -> Slot needs { DeviceKey } fails { Error } {
+    blind_input(input, H2C_DST, TAG_V1, KEY_V1, .BadHost)?
+}
+
+/// "name:" and the name.
+fn name_input(name: str) -> std.bytes.Bytes {
+    let input = std.bytes.Bytes.with_capacity(5 + name.len())
+    input.push_str("name:")
+    input.push_str(name)
+    input
+}
+
+/// The slot for a bare site name. ':' cannot appear in a host name, so a
+/// name slot can never be the slot of a host.
+fn derive_name(name: str) -> Slot needs { DeviceKey } fails { Error } {
+    let input = name_input(name)
+    defer input.zeroize()
+    derive_input(input.view_of())?
+}
+
+/// A name's key answer: its name slot and its hosts' slots.
+fn name_z(name: str, mut z: [u8; 32]) needs { DeviceKey } fails { Error } {
+    let input = name_input(name)
+    defer input.zeroize()
+    blind_z(input.view_of(), H2C_DST, .BadHost, mut z)?
+}
+
+fn name_slot(z: [u8; 32]) -> Slot { expand(z, TAG_V1, KEY_V1) }
+
+/// A host slot: from its name's key answer, the (normalised) host in the labels.
+fn host_slot(z: [u8; 32], host: str) -> Slot {
+    let t = std.bytes.Bytes.with_capacity(HOST_TAG_V2.len() + host.len())
+    t.push_str(HOST_TAG_V2)
+    t.push_str(host)
+    let k = std.bytes.Bytes.with_capacity(HOST_KEY_V2.len() + host.len())
+    k.push_str(HOST_KEY_V2)
+    k.push_str(host)
+    let slot = expand(z, t.view_of(), k.view_of())
+    t.zeroize()
+    k.zeroize()
+    slot
+}
+
+fn norm(host: str) -> str needs { quick.sites.Psl } fails { Error } {
+    try { quick.sites.normalize_host(host)? } catch { quick.sites.BadHost { .. } => { fail .BadHost } }
+}
+
+/// A host's slot: one key operation, on its name or, for an IP address, on
+/// the host.
+fn slot_for(host: str) -> Slot needs { DeviceKey, quick.sites.Psl } fails { Error } {
+    let h = norm(host)?
+    match quick.sites.site_name(h) {
+        .Some(name) => {
+            let z: [u8; 32] = [0; 32]
+            defer std.mem.volatile_zero(mut z)
+            name_z(name, mut z)?
+            host_slot(z, h)
+        },
+        .None => derive_input(h)?,
+    }
+}
+
+// ---------------------------------------------------------------- padding
+
+/// The room `padded` needs for JSON of at most `json` bytes.
+fn padded_room(json: u64) -> u64 { (4 + json + BUCKET - 1) / BUCKET * BUCKET }
+
+/// What is in `out` from byte 4 on is the JSON: its length goes in front
+/// (4 bytes, big-endian) and zeros after it to a multiple of `BUCKET`.
+/// `out` had the room: it does not move.
+fn pad(mut out: std.bytes.Bytes) fails { Error } {
+    let count = out.len() - 4
+    if count > 4294967295 { fail .Malformed }
+    let head = out.slice_mut(0, 4)
+    std.bytes.store_u32_be_slice(mut head, 0, count.to_u32())
+    out.resize(padded_room(count), 0)
+}
+
+fn unpad(data: [u8]) -> [u8] from { data } fails { Error } {
+    if data.len() < 4 { fail .Malformed }
+    let len = std.bytes.load_u32_be(data, 0).to_u64()
+    if data.len() - 4 < len { fail .Malformed }
+    data[4..(4 + len)]
+}
+
+// -------------------------------------------------------------- the store
+
+/// One slot as the store keeps it: both hex text.
+@derive(Eq) struct Kept {
+    tag: str
+    blob: str
+}
+
+/// The on-disk quick store for one device. Serialises to JSON of opaque hex.
+@derive(Eq) pub struct Store {
+    /// Rust's `BTreeMap<String, String>`: by tag, in bytewise order.
+    priv slots: Vec<Kept> = []
+    /// How host slots are keyed: 2, from their name's key answer.
+    priv v: u32 = 2
+}
+
+pub fn Store.new() -> Store { Store { slots: [], v: V2 } }
+
+pub fn Store.len(s: Store) -> u64 { s.slots.len() }
+
+pub fn Store.is_empty(s: Store) -> bool { s.slots.is_empty() }
+
+/// Where `tag` is (`.Ok`), or where it would go (`.Err`).
+fn Store.find_tag(s: Store, tag: str) -> Result<u64, u64> {
+    let lo: u64 = 0
+    let hi = s.slots.len()
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        if s.slots[mid].tag < tag {
+            lo = mid + 1
+        } else if s.slots[mid].tag == tag {
+            return .Ok(mid)
+        } else {
+            hi = mid
+        }
+    }
+    .Err(lo)
+}
+
+fn Store.insert(mut s: Store, move tag: str, move blob: str) {
+    match s.find_tag(tag) {
+        .Ok(i) => { s.slots[i].blob = move blob },
+        .Err(i) => { try { s.slots.insert(i, Kept { tag: move tag, blob: move blob })? } catch { std.NotFound { .. } => {} } },
+    }
+}
+
+fn Store.remove(mut s: Store, tag: str) {
+    if s.find_tag(tag) is .Ok(i) { let _ = try s.slots.remove(i) }
+}
+
+const STORE: [str; 2] = ["slots", "v"]
+
+/// `serde_json::from_slice::<QuickStore>`, or `Malformed`.
+pub fn Store.from_json(json: [u8]) -> Store fails { Error } {
+    let .Some(doc) = quick.sjson.Doc.parse(json, quick.sjson.Limits {}) else { fail .Malformed }
+    let .Some(s) = store_of(doc.root()) else { fail .Malformed }
+    s
+}
+
+fn store_of(n: quick.sjson.Val) -> Option<Store> {
+    let m = n.fields(STORE)?
+    let slots = m[0]?
+    if !slots.is_map() { return .None }
+    let look = slots.members()
+    while look.next(slots) is .Some(x) { if !x.value.is_text() { return .None } }
+    let v: u64 = match m[1] { .Some(x) => x.as_u64()?, .None => 2 }
+    if v > 4294967295 { return .None }
+    let s = Store { slots: Vec.with_capacity(slots.len()), v: v.to_u32() }
+    let it = slots.members()
+    while it.next(slots) is .Some(x) { s.insert(x.name.own()?, x.value.own()?) }
+    .Some(s)
+}
+
+/// `serde_json::to_vec(&store)`, onto `out`.
+pub fn Store.write_json(s: Store, mut out: std.bytes.Bytes) {
+    out.push_str("{\"slots\":{")
+    for i in 0..s.slots.len() {
+        if i > 0 { out.push_byte(',') }
+        std.json.push_str(mut out, s.slots[i].tag)
+        out.push_byte(':')
+        std.json.push_str(mut out, s.slots[i].blob)
+    }
+    out.push_str("},\"v\":")
+    out.push_u64(s.v.to_u64())
+    out.push_byte('}')
+}
+
+/// How long `write_json` is at most.
+pub fn Store.json_room(s: Store) -> u64 {
+    let n: u64 = 48
+    for k in s.slots { n = n + room_text(k.tag) + room_text(k.blob) + 2 }
+    n
+}
+
+/// `hex::decode`: two digits of either case a byte, or `Malformed`.
+fn unhex(text: str) -> std.bytes.Bytes fails { Error } {
+    let t: [u8] = text
+    if t.len() % 2 != 0 { fail .Malformed }
+    let out = std.bytes.Bytes.with_capacity(t.len() / 2)
+    let i: u64 = 0
+    while i < t.len() {
+        let .Some(hi) = std.enc.hex_nibble(t[i]) else { fail .Malformed }
+        let .Some(lo) = std.enc.hex_nibble(t[i + 1]) else { fail .Malformed }
+        out.push_byte(hi * 16 + lo)
+        i = i + 2
+    }
+    out
+}
+
+/// The padded plaintext of `slot` into `plain`, which the caller wipes;
+/// false when the store has no such slot.
+fn Store.open_slot(s: Store, slot: Slot, mut plain: std.bytes.Bytes) -> bool fails { Error } {
+    let .Ok(i) = s.find_tag(slot.tag) else { return false }
+    let blob = unhex(s.slots[i].blob)?
+    if blob.len() < NONCE_LEN { fail .Malformed }
+    // Shorter than a tag: the cipher refuses it.
+    if blob.len() < NONCE_LEN + AEAD_TAG { fail .Decrypt }
+    let n = blob.len() - NONCE_LEN - AEAD_TAG
+    plain = std.bytes.Bytes.zeroed(n)
+    let none: [u8; 0] = []
+    let room = plain.slice_mut(0, n)
+    let _ = try { quick.xchacha.open(slot.key, none, blob.view_of(), mut room)? } catch { _ => { fail .Decrypt } }
+    true
+}
+
+/// Seals what `pad` made under the slot's key and a nonce from `rng`, and
+/// keeps it: nonce, ciphertext, tag, as hex.
+fn Store.seal_slot(mut s: Store, slot: Slot, plain: [u8], mut rng: Rng) fails { Error } {
+    let nonce: [u8; 24] = [0; 24]
+    rng.fill(mut nonce)?
+    let n = plain.len() + NONCE_LEN + AEAD_TAG
+    let blob = std.bytes.Bytes.zeroed(n)
+    let none: [u8; 0] = []
+    let room = blob.slice_mut(0, n)
+    let _ = try { quick.xchacha.seal(slot.key, nonce, none, plain, mut room)? } catch { _ => { fail .Malformed } }
+    s.insert(slot.tag.clone(), std.enc.hex_str(blob.view_of()))
+}
+
+fn Store.read_creds(s: Store, slot: Slot) -> Option<Vec<Credential>> fails { Error } {
+    let plain = std.bytes.Bytes.new()
+    defer plain.zeroize()
+    if !s.open_slot(slot, mut plain)? { return .None }
+    .Some(creds_of_json(unpad(plain.view_of())?)?)
+}
+
+fn Store.read_named(s: Store, slot: Slot) -> Option<Vec<NamedCred>> fails { Error } {
+    let plain = std.bytes.Bytes.new()
+    defer plain.zeroize()
+    if !s.open_slot(slot, mut plain)? { return .None }
+    .Some(named_of_json(unpad(plain.view_of())?)?)
+}
+
+fn Store.write_creds(mut s: Store, slot: Slot, creds: [Credential], mut rng: Rng) fails { Error } {
+    if creds.len() == 0 {
+        s.remove(slot.tag)
+        return
+    }
+    let room: u64 = 2
+    for c in creds { room = room + c.room() + 1 }
+    let plain = std.bytes.Bytes.with_capacity(padded_room(room))
+    defer plain.zeroize()
+    plain.resize(4, 0)
+    creds_to_json(creds, mut plain)
+    pad(mut plain)?
+    s.seal_slot(slot, plain.view_of(), mut rng)?
+}
+
+fn Store.write_named(mut s: Store, slot: Slot, named: [NamedCred], mut rng: Rng) fails { Error } {
+    if named.len() == 0 {
+        s.remove(slot.tag)
+        return
+    }
+    let room: u64 = 2
+    for c in named { room = room + c.room() + 1 }
+    let plain = std.bytes.Bytes.with_capacity(padded_room(room))
+    defer plain.zeroize()
+    plain.resize(4, 0)
+    named_to_json(named, mut plain)
+    pad(mut plain)?
+    s.seal_slot(slot, plain.view_of(), mut rng)?
+}
+
+/// Logins for exactly this host, or none. One user approval. A whole code
+/// not kept on one device is left out.
+pub fn Store.get(s: Store, host: str) -> Option<Vec<Credential>> needs { DeviceKey, quick.sites.Psl } fails { Error } {
+    let slot = slot_for(host)?
+    defer slot.wipe()
+    let found = s.read_creds(slot)?
+    match move found {
+        .Some(list) => {
+            let kept = move list
+            for c in mut kept { keep_quick_code(mut c.totp) }
+            .Some(kept)
+        },
+        .None => .None,
+    }
+}
+
+/// `trim()`, then `trim_end_matches('.')`.
+fn typed(query: str) -> view str {
+    let t = quick.sites.trim(query)
+    let to = t.len()
+    while to > 0 && t.byte(to - 1) == '.' { to = to - 1 }
+    t[0..to]
+}
+
+fn names_host(q: str) -> bool {
+    let b: [u8] = q
+    for c in b { if c == '.' || c == ':' { return true } }
+    false
+}
+
+/// What a person types on the locked home screen. With a dot (or an IP
+/// address) it is a host and this is `get`. Without one it is a bare site
+/// name: `github` returns every login saved for `github.com`, `github.io`,
+/// and so on. One user approval either way.
+///
+/// Browsers and autofill must use `get`, never this.
+pub fn Store.find(s: Store, query: str) -> Vec<Found> needs { DeviceKey, quick.sites.Psl } fails { Error } {
+    let q = quick.sites.lowercase(typed(query))
+    let out: Vec<Found> = []
+    if names_host(q) {
+        let site = norm(q)?
+        let found: Vec<Credential> = s.get(q)? ?? []
+        for c in mut found {
+            if in_name_slot(c) { out.push(found_login(site, mut c)) }
+        }
+        wipe_creds(mut found)
+        return out
+    }
+    let name = norm(q)?
+    let named = s.read_name(name)?
+    for c in mut named {
+        if c.is_login() { out.push(found_of(mut c)) }
+    }
+    wipe_named(mut named)
+    out
+}
+
+/// The locked home screen's Get: `find`, plus, for a query without a dot,
+/// files, cards and items whose label is that name. One user approval. Not
+/// for autofill.
+pub fn Store.find_with_files(s: Store, query: str) -> Vec<Found> needs { DeviceKey, quick.sites.Psl } fails { Error } {
+    let q = typed(query)
+    if q.is_empty() { return [] }
+    if names_host(q) { return s.find(q)? }
+    let key = name_key(q)
+    let named = s.read_name(key)?
+    let out: Vec<Found> = Vec.with_capacity(named.len())
+    for c in mut named { out.push(found_of(mut c)) }
+    wipe_named(mut named)
+    out
+}
+
+fn Store.read_name(s: Store, name: str) -> Vec<NamedCred> needs { DeviceKey } fails { Error } {
+    let slot = derive_name(name)?
+    defer slot.wipe()
+    let named: Vec<NamedCred> = s.read_named(slot)? ?? []
+    for c in mut named { keep_quick_code(mut c.totp) }
+    named
+}
+
+/// Replace all logins for this host (empty list removes it). One approval.
+/// Does not touch the name slot; `upsert` and `rebuild` do.
+pub fn Store.put(mut s: Store, host: str, creds: [Credential], mut rng: Rng) needs { DeviceKey, quick.sites.Psl } fails { Error } {
+    let slot = slot_for(host)?
+    defer slot.wipe()
+    s.write_creds(slot, creds, mut rng)?
+}
+
+/// Add a login for this host, or update the password if the username
+/// already exists (keeping its notes). Two key operations (the host slot
+/// and the name slot; one for an IP address). `cred` is wiped.
+pub fn Store.upsert(mut s: Store, host: str, move cred: Credential, mut rng: Rng) needs { DeviceKey, quick.sites.Psl } fails { Error } {
+    let replacing = cred.username.clone()
+    defer std.text.zeroize(mut replacing)
+    s.save(host, replacing, move cred, false, mut rng)?
+}
+
+/// A locked Edit: the login saved as `was_username` becomes `cred`
+/// (username, password, notes and code), or is added if it is not here.
+/// Two key operations, like `upsert`. `cred` is wiped.
+pub fn Store.upsert_edit(mut s: Store, host: str, was_username: str, move cred: Credential, mut rng: Rng) needs { DeviceKey, quick.sites.Psl } fails { Error } {
+    s.save(host, was_username, move cred, true, mut rng)?
+}
+
+fn Store.save(mut s: Store, host: str, replacing: str, move cred: Credential, whole: bool, mut rng: Rng) needs { DeviceKey, quick.sites.Psl } fails { Error } {
+    let cred = move cred
+    defer cred.wipe()
+    // A whole code goes into a quick store only when the user keeps it on
+    // one device alone.
+    keep_quick_code(mut cred.totp)
+    // A passkey's slot is its rpId's site, as in a rebuild (`group`).
+    let h: str = if cred.passkey is .Some(p) { p.rp_id.clone() } else { host.clone() }
+    let slot = slot_for(h)?
+    defer slot.wipe()
+    let creds: Vec<Credential> = s.read_creds(slot)? ?? []
+    defer wipe_creds(mut creds)
+    if cred.passkey is .Some(pk) {
+        // A passkey is its own credential: matched by its id, never merged
+        // into a login with the same username.
+        let at: Option<u64> = .None
+        for i in 0..creds.len() {
+            if at.is_none() {
+                if creds[i].passkey is .Some(p) {
+                    if std.bytes.eq(p.credential_id, pk.credential_id) { at = .Some(i) }
+                }
+            }
+        }
+        match at {
+            .Some(i) => {
+                creds[i].wipe()
+                creds[i] = cred.clone()
+            },
+            .None => creds.push(cred.clone()),
+        }
+        s.write_creds(slot, creds, mut rng)?
+        if !in_name_slot(cred) { return }
+        return s.save_name(h, replacing, cred, whole, mut rng)?
+    }
+    let at: Option<u64> = .None
+    for i in 0..creds.len() {
+        if at.is_none() && creds[i].username == replacing && creds[i].passkey.is_none() { at = .Some(i) }
+    }
+    match at {
+        .Some(i) => {
+            if whole {
+                creds[i].wipe()
+                creds[i] = cred.clone()
+            } else {
+                set_secret(mut creds[i].password, mut creds[i].totp, cred)
+            }
+        },
+        .None => creds.push(cred.clone()),
+    }
+    s.write_creds(slot, creds, mut rng)?
+    s.save_name(h, replacing, cred, whole, mut rng)?
+}
+
+fn Store.save_name(mut s: Store, host: str, replacing: str, cred: Credential, whole: bool, mut rng: Rng) needs { DeviceKey, quick.sites.Psl } fails { Error } {
+    let h = norm(host)?
+    let .Some(name) = quick.sites.site_name(h) else { return }
+    let slot = derive_name(name)?
+    defer slot.wipe()
+    let named: Vec<NamedCred> = s.read_named(slot)? ?? []
+    defer wipe_named(mut named)
+    let at: Option<u64> = .None
+    for i in 0..named.len() {
+        if at.is_none() && named[i].is_login() && named[i].host == h && named[i].username == replacing { at = .Some(i) }
+    }
+    match at {
+        .Some(i) => {
+            if whole { named[i].username = cred.username.clone() }
+            set_secret(mut named[i].password, mut named[i].totp, cred)
+            if whole {
+                std.text.zeroize(mut named[i].notes)
+                named[i].notes = cred.notes.clone()
+            }
+        },
+        .None => named.push(NamedCred.login(h, cred)),
+    }
+    s.write_named(slot, named, mut rng)?
+}
+
+/// The passkeys this device may use for a sign-in to `rp_id`: exactly that
+/// rpId, and only the ids in `allow` if the site sent any. One user
+/// approval, like `get`. Each has its key: the caller wipes them.
+pub fn Store.passkeys(s: Store, rp_id: str, allow: [Vec<u8>]) -> Vec<quick.entry.Passkey> needs { DeviceKey, quick.sites.Psl } fails { Error } {
+    let .Some(rp) = quick.sites.check_rp_id(rp_id) else { fail .BadPasskey }
+    let creds: Vec<Credential> = s.get(rp)? ?? []
+    defer wipe_creds(mut creds)
+    let out: Vec<quick.entry.Passkey> = []
+    for c in creds {
+        if c.passkey is .Some(p) {
+            let allowed = allow.len() == 0
+            for a in allow { if std.bytes.eq(a, p.credential_id) { allowed = true } }
+            if p.rp_id == rp && allowed { out.push(p.clone()) }
+        }
+    }
+    out
+}
+
+/// Insert `n` random slots that look like single-bucket entries, to hide
+/// how many real sites are stored.
+pub fn Store.add_decoys(mut s: Store, n: u64, mut rng: Rng) fails { Error } {
+    for _ in 0..n {
+        let tag: [u8; 32] = [0; 32]
+        let blob: [u8; 296] = [0; 296]
+        rng.fill(mut tag)?
+        rng.fill(mut blob)?
+        s.insert(std.enc.hex_str(tag), std.enc.hex_str(blob))
+    }
+}
+
+// ------------------------------------------------------------------ names
+
+/// `split_whitespace().collect::<Vec<_>>().join(" ")`.
+fn collapse(s: str) -> str from {} {
+    let out = std.text.with_capacity(s.len() + 1)
+    let at: u64 = 0
+    while quick.text.next_word(s, mut at) is .Some(w) {
+        if !out.is_empty() { out.push(" ") }
+        out.push(w)
+    }
+    out
+}
+
+/// `trim().to_lowercase()`, its words joined by one space.
+fn lower_words(input: str) -> str from {} {
+    let t = quick.text.trim(input)
+    let own = std.text.with_capacity(t.len() + 1)
+    own.push(t)
+    collapse(quick.text.lower(own))
+}
+
+/// The name-slot key for something a person types without a dot: a site
+/// name (`github`, keyed as `find` keys it) or a file's label (`Tax return`,
+/// lowercase with runs of spaces as one).
+fn name_key(input: str) -> str needs { quick.sites.Psl } {
+    let collapsed = lower_words(input)
+    let spaced = false
+    let to = collapsed.len()
+    for i in 0..to { if collapsed.byte(i) == ' ' { spaced = true } }
+    if spaced { return collapsed }
+    while to > 0 && collapsed.byte(to - 1) == '.' { to = to - 1 }
+    let cut: str = collapsed[0..to].clone()
+    try { quick.sites.normalize_host(cut)? } catch { quick.sites.BadHost { .. } => collapsed }
+}

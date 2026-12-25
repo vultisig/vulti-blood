@@ -1,0 +1,224 @@
+// EXPERIMENT, not shipped (reports/crypto/passkey.md).
+//
+// What passkey.rs takes from vulti-core's sites.rs (branch align-core):
+// `normalize_host`, `site_of_login`, `ends_in_number`, `ipv4`, `ipv4_number`
+// and SHARED_HOSTING, as they are there. The reader and writer of IP
+// addresses (`ip`, ip.blood) are a copy of blood/merge/quick.blood's.
+//
+// The registrable domain of a name comes from the Public Suffix List (the
+// `psl` crate), which is NOT ported: as in blood/merge/quick.blood the
+// caller passes in what the list says of the names it needs (`Domain`).
+// Only `folds` needs it. Whether a name is a host at all (`is_host`, which
+// is all `check_rp_id` asks) needs no list.
+//
+// All of this is public data: host names. Nothing here is constant time.
+namespace passkey.sites
+
+/// Not a host.
+@derive(Copy, Eq, Show) pub struct BadHost {}
+
+/// A valid name the caller's list says nothing of.
+@derive(Copy, Eq, Show) pub struct UnknownDomain {}
+
+/// What the Public Suffix List says of `name` (trimmed, lowercase, without
+/// the one dot at its end): `psl::domain_str(name)`, or "" where that is
+/// `None` (`localhost`, a bare suffix).
+pub struct Domain { name: str, domain: str }
+
+/// sites.rs SHARED_HOSTING: domains that give each customer a name of their
+/// own, which the list does not have. Every host under one is a site whole.
+pub const SHARED_HOSTING: [str; 12] = [
+    "amazonaws.com", "atlassian.net", "auth0.com", "glitch.me", "okta.com", "sharepoint.com",
+    "squarespace.com", "tumblr.com", "weebly.com", "windows.net", "wordpress.com", "zendesk.com",
+]
+
+/// Unicode's White_Space, as Rust's `char::is_whitespace`.
+fn is_white_space(c: u32) -> bool {
+    (c >= 0x09 && c <= 0x0D) || c == 0x20 || c == 0x85 || c == 0xA0 || c == 0x1680
+        || (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F
+        || c == 0x3000
+}
+
+/// Rust's `str::trim`.
+pub fn trim(s: str) -> view str {
+    let from: u64 = 0
+    let to = s.len()
+    while from < to {
+        let c = std.text.decode_char(s, from)
+        if !is_white_space(c.c) { break }
+        from = from + c.len
+    }
+    while to > from {
+        let at = s.floor_char_boundary(to - 1)
+        if !is_white_space(std.text.decode_char(s, at).c) { break }
+        to = at
+    }
+    s[from..to]
+}
+
+/// Rust's `to_ascii_lowercase`.
+pub fn lowercase(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len())
+    let b: [u8] = s
+    for c in b { out.push_byte(if c >= 'A' && c <= 'Z' { c + 32 } else { c }) }
+    out.to_str() ?? ""
+}
+
+/// `s.parse::<std::net::IpAddr>()`: the address as Rust shows it.
+pub fn ip_of(s: [u8]) -> Option<str> { ip(s) }
+
+/// The first steps of `normalize_host`: trimmed, without the one dot at the
+/// end, lowercase.
+fn cleaned(host: str) -> str {
+    let t = trim(host)
+    let h: view str = if t.ends_with(".") { t[..t.len() - 1] } else { t }
+    lowercase(h)
+}
+
+/// `h` between `[` and `]`, or `h`.
+fn bare(b: [u8]) -> [u8] from { b } {
+    if b.len() >= 2 && b[0] == '[' && b[b.len() - 1] == ']' { return b[1..b.len() - 1] }
+    b
+}
+
+/// Not empty, at most 253 bytes, labels between dots, none empty, of
+/// letters, digits and `-`.
+fn is_name(b: [u8]) -> bool {
+    if b.len() == 0 || b.len() > 253 { return false }
+    let label: u64 = 0
+    for c in b {
+        if c == '.' {
+            if label == 0 { return false }
+            label = 0
+        } else if c == '-' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') {
+            label = label + 1
+        } else {
+            return false
+        }
+    }
+    label != 0
+}
+
+/// `normalize_host(host).is_ok()`: an IP address in Rust's form (in
+/// brackets or not), or a name.
+pub fn is_host(host: str) -> bool {
+    let h = cleaned(host)
+    let b: [u8] = h
+    ip(bare(b)).is_some() || is_name(b)
+}
+
+fn contains_dot(b: [u8]) -> bool {
+    for c in b { if c == '.' { return true } }
+    false
+}
+
+fn ends_with(h: [u8], tail: [u8]) -> bool {
+    h.len() >= tail.len() && h[h.len() - tail.len()..] == tail
+}
+
+/// sites.rs `normalize_host`: the site of a host. `psl` says what the
+/// Public Suffix List says of the name, when it gets that far.
+pub fn normalize_host(host: str, psl: [Domain]) -> str fails { BadHost, UnknownDomain } {
+    let h = cleaned(host)
+    let b: [u8] = h
+    // IP literals have no registrable domain and never go through the list.
+    if ip(bare(b)) is .Some(address) { return address }
+    if !is_name(b) { fail BadHost {} }
+    if contains_dot(b) && ends_in_number(h) {
+        // Read as browsers read it, or kept whole when it is no address.
+        return match ipv4(h) {
+            .Some(v) => show_ipv4(v),
+            .None => h,
+        }
+    }
+    for d in psl {
+        if d.name == h {
+            if d.domain.is_empty() { return h }
+            let site: [u8] = d.domain
+            // The list knows no deeper suffix here: a customer's name is whole.
+            let shared = false
+            for s in SHARED_HOSTING { shared = shared || s == d.domain }
+            let www = b.len() == site.len() + 4 && ends_with(b, site) && h.starts_with("www.")
+            return if shared && !www { h } else { d.domain.clone() }
+        }
+    }
+    fail UnknownDomain {}
+}
+
+/// sites.rs `site_of_login`: the site of a host from the vault, every dot at
+/// its end dropped.
+pub fn site_of_login(host: str, psl: [Domain]) -> Option<str> fails { UnknownDomain } {
+    let t = trim(host)
+    let to = t.len()
+    while to > 0 && t.byte(to - 1) == '.' { to = to - 1 }
+    try { .Some(normalize_host(t[..to], psl)?) } catch { BadHost { .. } => .None, _ => ? }
+}
+
+/// What follows the last dot of `host`, or all of it.
+fn last_label(b: [u8]) -> [u8] from { b } {
+    let at = b.len()
+    while at > 0 && b[at - 1] != '.' { at = at - 1 }
+    b[at..]
+}
+
+/// sites.rs `ends_in_number`: whether browsers take `host` for an IPv4
+/// address or for nothing at all.
+pub fn ends_in_number(host: str) -> bool {
+    let b: [u8] = host
+    let last = last_label(b)
+    if last.len() == 0 { return false }
+    let digits = true
+    for c in last { digits = digits && c >= '0' && c <= '9' }
+    digits || ipv4_number(last).is_some()
+}
+
+/// sites.rs `ipv4_number`: hex after `0x` (`0x` alone is 0), octal after
+/// `0`, otherwise decimal; one too large for 64 bits is u64's largest.
+fn ipv4_number(s: [u8]) -> Option<u64> {
+    let radix: u64 = 10
+    let from: u64 = 0
+    if s.len() >= 2 && s[0] == '0' && s[1] == 'x' {
+        radix = 16
+        from = 2
+    } else if s.len() >= 2 && s[0] == '0' {
+        radix = 8
+        from = 1
+    } else if s.len() == 0 {
+        return .None
+    }
+    let n: u64 = 0
+    for i in from..s.len() {
+        let c = s[i]
+        // `char::to_digit`: either case of a letter.
+        let d: u64 = if c >= '0' && c <= '9' { (c - '0').to_u64() }
+            else if c >= 'a' && c <= 'f' { (c - 'a').to_u64() + 10 }
+            else if c >= 'A' && c <= 'F' { (c - 'A').to_u64() + 10 }
+            else { 99 }
+        if d >= radix { return .None }
+        n = std.u64.saturating_add(std.u64.saturating_mul(n, radix), d)
+    }
+    .Some(n)
+}
+
+/// sites.rs `ipv4`: the WHATWG IPv4 parser. One to four numbers, the last
+/// of them filling the bytes that are left.
+fn ipv4(host: str) -> Option<u32> {
+    let b: [u8] = host
+    let numbers: Vec<u64> = []
+    let start: u64 = 0
+    for i in 0..b.len() + 1 {
+        if i == b.len() || b[i] == '.' {
+            numbers.push(ipv4_number(b[start..i])?)
+            start = i + 1
+        }
+    }
+    let front = numbers.len() - 1
+    if front > 3 { return .None }
+    for i in 0..front { if numbers[i] > 255 { return .None } }
+    let last = numbers[front]
+    let room: u64 = 1 << (32 - 8 * front)
+    if last >= room { return .None }
+    let v = last
+    for i in 0..front { v = v | (numbers[i] << (24 - 8 * i)) }
+    .Some(v.to_u32())
+}

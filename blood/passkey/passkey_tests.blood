@@ -1,0 +1,452 @@
+// passkey.rs's own unit tests, in Blood, and what this port adds to them.
+// The known answers of vectors_tests.blood come from the Rust module itself.
+namespace passkey.tests
+
+/// A stream for tests: byte i is seed + i (never a refused key).
+fn stream(seed: u8, n: u64) -> Vec<u8> {
+    let v: Vec<u8> = std.Vec.zeroed_u8(n)
+    for i in 0..n { v[i] = seed + i.to_u8() }
+    v
+}
+
+fn key() -> passkey.entry.Passkey fails { passkey.Error } {
+    provide { passkey.Given(stream(1, 48)) } {
+        passkey.create("Login.Example.com.", "user-1", "jo@example.com", "Jo", 7)?
+    }
+}
+
+fn same(a: [u8], b: [u8]) -> bool { a == b }
+
+/// A host's site with a list that knows no name.
+fn norm(h: str) -> str {
+    let none: Vec<passkey.sites.Domain> = []
+    try { passkey.sites.normalize_host(h, none)? } catch { passkey.sites.BadHost { .. } => "BAD", _ => "UNKNOWN" }
+}
+
+fn filled(x: u8) -> Vec<u8> {
+    let v: Vec<u8> = std.Vec.zeroed_u8(32)
+    for i in 0..32 { v[i] = x }
+    v
+}
+
+fn is_bad(rp: str, handle: [u8]) -> bool {
+    provide { passkey.Given(stream(1, 48)) } {
+        try { let p = passkey.create(rp, handle, "", "", 0)?; passkey.wipe(mut p); false } catch { e => e == passkey.Error.BadPasskey }
+    }
+}
+
+/// Checks a registration the way a relying party does, reading the CBOR by
+/// hand, and gives the credential's public key (SEC1).
+fn verify_registration(reg: passkey.Registration, rp_id: str) -> Vec<u8> {
+    let att = reg.attestation_object.view_of()
+    // {"fmt": "none", "attStmt": {}, "authData": bytes}
+    let head: [u8] = [0xa3, 0x63, 'f', 'm', 't', 0x64, 'n', 'o', 'n', 'e', 0x67, 'a', 't', 't', 'S', 't', 'm', 't', 0xa0,
+        0x68, 'a', 'u', 't', 'h', 'D', 'a', 't', 'a', 0x58]
+    assert att[0..head.len()] == head
+    let auth = att[head.len() + 1..]
+    assert att[head.len()].to_u64() == auth.len()
+    assert auth == reg.authenticator_data.view_of()
+    let rp: [u8] = rp_id
+    assert auth[0..32] == std.crypto.sha256(rp)
+    assert auth[32] == 0x5d
+    assert auth[33..37] == [0, 0, 0, 0]
+    assert auth[37..53] == passkey.AAGUID
+    let len = auth[53].to_u64() * 256 + auth[54].to_u64()
+    assert auth[55..55 + len] == reg.credential_id.view_of()
+    let cose = auth[55 + len..]
+    assert cose == reg.public_key_cose.view_of()
+    // {1: 2, 3: -7, -1: 1, -2: x, -3: y}
+    assert cose.len() == 77
+    assert cose[0..10] == [0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20]
+    assert cose[42..45] == [0x22, 0x58, 0x20]
+    let sec1: Vec<u8> = std.Vec.zeroed_u8(65)
+    sec1[0] = 4
+    let _ = std.slice.copy_bytes(mut sec1[1..33], cose[10..42])
+    let _ = std.slice.copy_bytes(mut sec1[33..65], cose[45..77])
+    assert reg.public_key_spki.view_of()[26..] == sec1.view_of()
+    sec1
+}
+
+fn verifies(key: [u8], auth: [u8], hash: [u8], der: [u8]) -> bool {
+    let msg = std.bytes.Bytes.new()
+    msg.push_bytes(auth)
+    msg.push_bytes(hash)
+    let sig: [u8; 64] = [0; 64]
+    try {
+        passkey.p256.sig_of_der(der, mut sig)?
+        passkey.p256.verify(key, msg.view_of(), sig)?
+    } catch { _ => false }
+}
+
+test "registration and sign-in verify like a relying party" {
+    let pk = key()?
+    assert pk.rp_id == "login.example.com"
+    assert pk.credential_id.len() == 16
+    let reg = passkey.register(pk, filled(1))?
+    let vk = verify_registration(reg, "login.example.com")
+
+    let cdh = std.crypto.sha256("{\"type\":\"webauthn.get\"}")
+    let a = passkey.assert(pk, cdh)?
+    assert a.credential_id == pk.credential_id
+    assert same(a.user_handle, "user-1")
+    assert a.authenticator_data.len() == 37
+    assert a.authenticator_data.view_of()[0..32] == std.crypto.sha256("login.example.com")
+    assert a.authenticator_data[32] == 0x1d
+    assert verifies(vk, a.authenticator_data, cdh, a.signature)
+    // Bound to the client data: another hash does not verify.
+    assert !verifies(vk, a.authenticator_data, filled(0), a.signature)
+    passkey.wipe(mut pk)
+}
+
+test "survives being sealed as JSON" {
+    let pk = key()?
+    let j = std.bytes.Bytes.with_capacity(1024)
+    passkey.write_json(pk, mut j)
+    let .Some(back) = passkey.parse(j.view_of()) else { assert false; return }
+    assert back == pk
+    let vk = verify_registration(passkey.register(back, filled(2))?, "login.example.com")
+    let a = passkey.assert(back, filled(3))?
+    assert verifies(vk, a.authenticator_data, filled(3), a.signature)
+    // `show` never shows the key: not one byte pair of its hex in a row of 8.
+    let shown = passkey.show(pk)
+    assert shown.contains("<redacted>")
+    let hex = std.bytes.Bytes.new()
+    for x in pk.private_key {
+        hex.push_byte(std.enc.hex_digit_lower((x >> 4).to_u64()))
+        hex.push_byte(std.enc.hex_digit_lower((x & 15).to_u64()))
+    }
+    assert !shown.contains(hex.to_str_range(0, 16)?)
+    assert !shown.contains(hex.to_str_range(48, 64)?)
+    j.zeroize()
+    hex.zeroize()
+    passkey.wipe(mut pk)
+    passkey.wipe(mut back)
+}
+
+test "picked only for its exact rpId and allow list" {
+    let a = key()?
+    let b = provide { passkey.Given(stream(90, 48)) } { passkey.create("example.com", "u2", "jo", "", 0)? }
+    let all: Vec<passkey.entry.Passkey> = [passkey.copy_of(a), passkey.copy_of(b)]
+    let none: Vec<Vec<u8>> = []
+    let p1 = passkey.pick(all, "login.example.com", none)
+    assert p1.len() == 1 && p1[0] == a
+    // A parent domain is a different rpId.
+    let p2 = passkey.pick(all, "EXAMPLE.com", none)
+    assert p2.len() == 1 && p2[0] == b
+    assert passkey.pick(all, "evil-example.com", none).len() == 0
+    let only_b: Vec<Vec<u8>> = [b.credential_id.clone()]
+    let p3 = passkey.pick(all, "example.com", only_b)
+    assert p3.len() == 1 && p3[0] == b
+    let only_a: Vec<Vec<u8>> = [a.credential_id.clone()]
+    assert passkey.pick(all, "example.com", only_a).len() == 0
+}
+
+test "bad input is rejected" {
+    assert is_bad("10.0.0.1", "u")
+    assert is_bad("[::1]", "u")
+    assert is_bad("", "u")
+    assert is_bad("exa mple.com", "u")
+    assert is_bad("example.com", "")
+    let long: [u8; 65] = [0; 65]
+    assert is_bad("example.com", long)
+    assert !is_bad("example.com", long[0..64])
+    let k = key()?
+    let h31: [u8; 31] = [0; 31]
+    let h33: [u8; 33] = [0; 33]
+    assert (try { let _ = passkey.register(k, h31)?; false } catch { e => e == passkey.Error.BadPasskey })
+    assert (try { let _ = passkey.assert(k, h33)?; false } catch { e => e == passkey.Error.BadPasskey })
+    assert !is_bad("localhost", "u")
+    passkey.wipe(mut k)
+}
+
+test "an address in any form a browser reads is no rpId (39c00a8)" {
+    for rp in ["127.1", "0x7f.1", "10.0.0.01", "0x7f000001", "1.2.3.4.", "017700000001", "::1", "nas.01", "a.0x"] {
+        assert is_bad(rp, "u")
+    }
+    for rp in ["a1.b2", "1a.com", "0x.com", "localhost", "xn--bcher-kva.example"] { assert !is_bad(rp, "u") }
+}
+
+test "a credential id longer than WebAuthn allows is refused (6bbea79)" {
+    let k = key()?
+    k.credential_id = std.Vec.zeroed_u8(1024)
+    assert (try { let _ = passkey.register(k, filled(1))?; false } catch { e => e == passkey.Error.BadPasskey })
+    k.credential_id = std.Vec.zeroed_u8(0)
+    assert (try { let _ = passkey.register(k, filled(1))?; false } catch { e => e == passkey.Error.BadPasskey })
+    k.credential_id = std.Vec.zeroed_u8(1023)
+    let reg = passkey.register(k, filled(1))?
+    assert reg.authenticator_data[53] == 3 && reg.authenticator_data[54] == 255
+    // A sign-in does not write the id's length: any id signs.
+    k.credential_id = std.Vec.zeroed_u8(1024)
+    assert passkey.assert(k, filled(1))?.signature.len() > 60
+    passkey.wipe(mut k)
+}
+
+test "a stored key that is no key is Malformed, and after the other checks" {
+    let k = key()?
+    for n in [0u64, 1, 23, 33, 64] {
+        k.private_key = std.Vec.zeroed_u8(n)
+        for i in 0..n { k.private_key[i] = 1 }
+        assert (try { let _ = passkey.assert(k, filled(1))?; false } catch { e => e == passkey.Error.Malformed })
+        assert (try { let _ = passkey.public_key_cose(k)?; false } catch { e => e == passkey.Error.Malformed })
+    }
+    // Zero, and the order of the group.
+    k.private_key = std.Vec.zeroed_u8(32)
+    assert (try { let _ = passkey.register(k, filled(1))?; false } catch { e => e == passkey.Error.Malformed })
+    k.private_key = std.enc.hex_decode_vec("ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551")?
+    assert (try { let _ = passkey.public_key_spki(k)?; false } catch { e => e == passkey.Error.Malformed })
+    // The hash and the id are looked at first.
+    assert (try { let _ = passkey.assert(k, filled(1)[0..31])?; false } catch { e => e == passkey.Error.BadPasskey })
+    k.credential_id = std.Vec.zeroed_u8(0)
+    assert (try { let _ = passkey.register(k, filled(1))?; false } catch { e => e == passkey.Error.BadPasskey })
+}
+
+test "a key of 24 to 31 bytes is read with zeros in front" {
+    let k = key()?
+    let full = passkey.copy_of(k)
+    for i in 0..8 { full.private_key[i] = 0 }
+    let short = passkey.copy_of(k)
+    short.private_key = std.Vec.zeroed_u8(24)
+    let _ = std.slice.copy_bytes(mut short.private_key, full.private_key.view_of()[8..32])
+    assert passkey.public_key_cose(short)? == passkey.public_key_cose(full)?
+    assert passkey.assert(short, filled(9))?.signature == passkey.assert(full, filled(9))?.signature
+    passkey.wipe(mut k)
+    passkey.wipe(mut full)
+    passkey.wipe(mut short)
+}
+
+test "create draws again for a key that is zero or not below n, and fails when the bytes give out" {
+    // 32 bytes of ff (above n), 32 of zero, then a key and an id.
+    let s: Vec<u8> = std.Vec.zeroed_u8(112)
+    for i in 0..32 { s[i] = 0xff }
+    for i in 64..112 { s[i] = i.to_u8() }
+    let p = provide { passkey.Given(s.clone()) } { passkey.create("example.com", "u", "", "", 0)? }
+    assert p.private_key.view_of() == s.view_of()[64..96]
+    assert p.credential_id.view_of() == s.view_of()[96..112]
+    let short: Vec<u8> = std.Vec.zeroed_u8(111)
+    let _ = std.slice.copy_bytes(mut short, s.view_of()[0..111])
+    let failed = provide { passkey.Given(short) } {
+        try { let _ = passkey.create("example.com", "u", "", "", 0)?; false } catch { e => e == passkey.Error.NoRandom }
+    }
+    assert failed
+    // Nothing is drawn for input that is refused.
+    let empty: Vec<u8> = []
+    let refused = provide { passkey.Given(empty) } {
+        try { let _ = passkey.create("10.0.0.1", "u", "", "", 0)?; false } catch { e => e == passkey.Error.BadPasskey }
+    }
+    assert refused
+    passkey.wipe(mut p)
+}
+
+test "helpers" {
+    assert passkey.base64url("") == ""
+    assert passkey.base64url("f") == "Zg"
+    assert passkey.base64url("fo") == "Zm8"
+    assert passkey.base64url("foo") == "Zm9v"
+    assert passkey.base64url([0xfb, 0xff]) == "-_8"
+    assert passkey.client_data_json("webauthn.get", "foo", "https://a.b")
+        == "{\"challenge\":\"Zm9v\",\"crossOrigin\":false,\"origin\":\"https://a.b\",\"type\":\"webauthn.get\"}"
+    let v = std.bytes.Bytes.new()
+    passkey.cbor_int(mut v, -7)
+    passkey.cbor_int(mut v, 24)
+    passkey.cbor_int(mut v, 300)
+    assert v.view_of() == [0x26, 0x18, 0x18, 0x19, 0x01, 0x2c]
+}
+
+test "CBOR heads are the shortest that hold the number" {
+    let v = std.bytes.Bytes.new()
+    passkey.cbor_int(mut v, 23)
+    passkey.cbor_int(mut v, 255)
+    passkey.cbor_int(mut v, 256)
+    passkey.cbor_int(mut v, 65535)
+    passkey.cbor_int(mut v, 65536)
+    passkey.cbor_int(mut v, 4294967295)
+    passkey.cbor_int(mut v, 4294967296)
+    passkey.cbor_int(mut v, -24)
+    passkey.cbor_int(mut v, -25)
+    passkey.cbor_int(mut v, std.i64.MIN)
+    assert v.view_of() == [0x17, 0x18, 0xff, 0x19, 0x01, 0x00, 0x19, 0xff, 0xff, 0x1a, 0x00, 0x01, 0x00, 0x00,
+        0x1a, 0xff, 0xff, 0xff, 0xff, 0x1b, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x37, 0x38, 0x18,
+        0x3b, 0x7f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]
+    let t = std.bytes.Bytes.new()
+    passkey.cbor_text(mut t, "fmt")
+    passkey.cbor_map(mut t, 0)
+    let b24: [u8; 24] = [7; 24]
+    passkey.cbor_bytes(mut t, b24[0..1])
+    passkey.cbor_bytes(mut t, b24)
+    assert t.view_of()[0..9] == [0x63, 'f', 'm', 't', 0xa0, 0x41, 7, 0x58, 24]
+    assert t.len() == 33
+}
+
+fn entry(id: str, host: str, username: str, password: str, created: u64) -> passkey.entry.Entry {
+    passkey.entry.Entry { id: id.clone(), host: host.clone(), username: username.clone(), password: password.clone(), created_at: created, quick: true }
+}
+
+fn with_passkey(id: str, rp: str, name: str, seed: u8) -> passkey.entry.Entry fails { passkey.Error } {
+    let pk = provide { passkey.Given(stream(seed, 48)) } { passkey.create(rp, "h", name, "", 0)? }
+    let e = entry(id, rp, name, "", 0)
+    e.passkey = .Some(pk)
+    e
+}
+
+test "identities: live passkeys of the quick tier, in order (d265aea)" {
+    let es: Vec<passkey.entry.Entry> = [
+        with_passkey("1", "b.com", "zed", 1)?,
+        with_passkey("2", "a.com", "jo", 2)?,
+        with_passkey("3", "b.com", "amy", 3)?,
+        with_passkey("4", "c.com", "retired", 4)?,
+        with_passkey("5", "c.com", "deleted", 5)?,
+        with_passkey("6", "c.com", "slow", 6)?,
+        entry("7", "c.com", "login", "pw", 0),
+    ]
+    es[3].retired_at = 9
+    es[4].deleted = true
+    es[5].quick = false
+    let ids = passkey.identities(es)
+    assert ids.len() == 3
+    assert ids[0].rp_id == "a.com" && ids[0].user_name == "jo"
+    assert ids[1].rp_id == "b.com" && ids[1].user_name == "amy"
+    assert ids[2].rp_id == "b.com" && ids[2].user_name == "zed"
+    assert ids[2].credential_id.len() == 16 && same(ids[2].user_handle, "h")
+}
+
+fn psl() -> Vec<passkey.sites.Domain> {
+    [
+        passkey.sites.Domain { name: "login.example.com", domain: "example.com" },
+        passkey.sites.Domain { name: "example.com", domain: "example.com" },
+        passkey.sites.Domain { name: "www.example.com", domain: "example.com" },
+        passkey.sites.Domain { name: "other.com", domain: "other.com" },
+        passkey.sites.Domain { name: "acme.okta.com", domain: "okta.com" },
+        passkey.sites.Domain { name: "okta.com", domain: "okta.com" },
+        passkey.sites.Domain { name: "www.okta.com", domain: "okta.com" },
+        passkey.sites.Domain { name: "localhost", domain: "" },
+    ]
+}
+
+test "folds: a passkey goes with the login of its site and username" {
+    let es: Vec<passkey.entry.Entry> = [
+        with_passkey("p2", "login.example.com", "Jo", 1)?,
+        entry("l1", "www.example.com", "jo", "pw", 5),
+        entry("l2", " Login.Example.COM ", "JO", "pw", 9),
+        entry("l3", "example.com", "jo", "pw", 5),
+        entry("l4", "other.com", "jo", "pw", 1),
+        with_passkey("p1", "other.com", "nobody", 2)?,
+        with_passkey("p0", "example.com", "jo", 3)?,
+    ]
+    let fs = passkey.folds(es, psl()) catch { _ => { assert false; return } }
+    assert fs.len() == 2
+    // In order of the passkey's id. p0: none is its rpId but l3; p2: l2's
+    // host is the rpId itself, though it is the youngest.
+    assert fs[0].passkey == "p0" && fs[0].login == "l3"
+    assert fs[1].passkey == "p2" && fs[1].login == "l2"
+}
+
+test "folds: the oldest login, then the lowest id; never across shared hosting" {
+    let es: Vec<passkey.entry.Entry> = [
+        with_passkey("p", "example.com", "jo", 1)?,
+        entry("b", "www.example.com", "jo", "pw", 5),
+        entry("a", "login.example.com", "jo", "pw", 5),
+        entry("c", "login.example.com", "jo", "pw", 6),
+        with_passkey("q", "okta.com", "jo", 2)?,
+        entry("d", "acme.okta.com", "jo", "pw", 1),
+        entry("e", "www.okta.com", "jo", "pw", 2),
+    ]
+    let fs = passkey.folds(es, psl()) catch { _ => { assert false; return } }
+    assert fs.len() == 2
+    assert fs[0].passkey == "p" && fs[0].login == "a"
+    // acme.okta.com is a site of its own; www.okta.com is okta.com's.
+    assert fs[1].passkey == "q" && fs[1].login == "e"
+    // A name the caller's list does not have is said, not guessed.
+    let few: Vec<passkey.sites.Domain> = []
+    let unknown = try { let _ = passkey.folds(es, few)?; false } catch { _ => true }
+    assert unknown
+}
+
+test "sites: hosts as sites.rs reads them" {
+    assert norm("10.0.0.01") == "10.0.0.1"
+    assert norm("127.1") == "127.0.0.1"
+    assert norm("0x7f.0.0.1") == "127.0.0.1"
+    assert norm("256.1.1.1") == "256.1.1.1"
+    assert norm("nas.01") == "nas.01"
+    assert norm("[::1]") == "::1"
+    assert norm("[2001:DB8::1]") == "2001:db8::1"
+    assert norm(" 192.168.1.10. ") == "192.168.1.10"
+    assert norm("bank.com..") == "BAD"
+    assert norm("") == "BAD"
+    assert norm("a b.com") == "BAD"
+    assert norm("bank.com") == "UNKNOWN"
+    assert passkey.sites.is_host("Bank.COM.") && !passkey.sites.is_host("bank..com")
+    assert passkey.sites.ends_in_number("a.0x") && passkey.sites.ends_in_number("09") && !passkey.sites.ends_in_number("a.0xg")
+}
+
+test "found in the Rust: an rpId keeps white space that stood before its last dots" {
+    let p = provide { passkey.Given(stream(1, 48)) } { passkey.create("example.com .", "u", "", "", 0)? }
+    assert p.rp_id == "example.com "
+    let q = provide { passkey.Given(stream(1, 48)) } { passkey.create("10.0.0.1 .", "u", "", "", 0)? }
+    assert q.rp_id == "10.0.0.1 "
+}
+
+// ---- from vulti-core's tests/passkeys.rs: those that test passkey.rs alone
+
+test "passkeys.rs: an address in any form is no rpId" {
+    for bad in ["127.1", "10.0.0.01", "0x7f.1", "2130706433", "site.123"] { assert is_bad(bad, "u") }
+    assert !is_bad("163.com", "u")
+}
+
+test "passkeys.rs: only quick live passkeys are listed with the system" {
+    let es: Vec<passkey.entry.Entry> = [
+        with_passkey("1", "b.example", "zed", 1)?,
+        with_passkey("2", "a.example", "amy", 2)?,
+        with_passkey("3", "hidden.example", "x", 3)?,
+        with_passkey("4", "gone.example", "y", 4)?,
+        entry("5", "c.example", "pw-user", "pw", 0),
+    ]
+    es[2].quick = false
+    es[3].deleted = true
+    let ids = passkey.identities(es)
+    assert ids.len() == 2 && ids[0].rp_id == "a.example" && ids[1].rp_id == "b.example"
+    let .Some(b) = es[1].passkey else { assert false; return }
+    assert ids[0].credential_id == b.credential_id && ids[0].user_name == "amy"
+    assert same(ids[1].user_handle, "h")
+}
+
+fn example_psl() -> Vec<passkey.sites.Domain> {
+    [
+        passkey.sites.Domain { name: "example.com", domain: "example.com" },
+        passkey.sites.Domain { name: "login.example.com", domain: "example.com" },
+        passkey.sites.Domain { name: "example.org", domain: "example.org" },
+    ]
+}
+
+fn one_fold(es: [passkey.entry.Entry]) -> str {
+    let fs = passkey.folds(es, example_psl()) catch { _ => { return "UNKNOWN" } }
+    if fs.len() == 0 { return "" }
+    if fs.len() > 1 { return "MANY" }
+    "${fs[0].passkey}>${fs[0].login}"
+}
+
+test "passkeys.rs: a passkey is shown with its login" {
+    let pk = with_passkey("pk", "example.com", "Alex@Example.com", 1)?
+    let other = with_passkey("pk2", "example.com", "sam", 2)?
+    let sub = entry("b-sub", "login.example.com", "alex@example.com", "fake-password-1", 0)
+    let exact = entry("z-exact", "example.com", "alex@example.com", "fake-password-2", 99)
+    let elsewhere = entry("a-else", "example.org", "alex@example.com", "fake-password-3", 0)
+    // The same site and username, letter case aside; another site or user is not it.
+    let all: Vec<passkey.entry.Entry> = [pk, other, sub, elsewhere, exact]
+    assert one_fold(all.view_of()[0..4]) == "pk>b-sub"
+    // The login on the rpId itself comes before an older one on a subdomain.
+    assert one_fold(all.view_of()[0..5]) == "pk>z-exact"
+    // No login: its own entry. Nor with a retired or deleted login.
+    all[2].deleted = true
+    all[4].retired_at = 5
+    assert one_fold(all) == ""
+    // A login that holds a passkey itself takes no other; a deleted passkey is none.
+    all[2].host = "nowhere.example.org"
+    all[4].retired_at = 0
+    assert one_fold(all) == "pk>z-exact"
+    let held = provide { passkey.Given(stream(9, 48)) } { passkey.create("example.com", "h", "alex@example.com", "", 0)? }
+    all[4].passkey = .Some(held)
+    assert one_fold(all) == ""
+    all[4].passkey = .None
+    all[0].deleted = true
+    assert one_fold(all) == ""
+}

@@ -1,0 +1,43 @@
+// A COPY of blood/login_page/text.blood (harness-sync/sync-copies.sh): edit the source.
+// Rust's text functions where Blood's differ. Not part of the port of
+// login_page.rs: Rust gets these from its standard library.
+namespace sync.login_page.text
+
+/// Rust's `str::trim`: Unicode whitespace. Blood's trims ASCII only.
+pub fn trim(s: str) -> view str {
+    let from: u64 = 0
+    while from < s.len() {
+        let d = std.text.decode_char(s, from)
+        if !std.text.is_whitespace(d.c) { break }
+        from = from + d.len
+    }
+    let to = s.len()
+    while to > from {
+        let at = s.floor_char_boundary(to - 1)
+        if !std.text.is_whitespace(std.text.decode_char(s, at).c) { break }
+        to = at
+    }
+    s[from..to]
+}
+
+/// Rust's `trim_end_matches('.')`.
+pub fn trim_end_dots(s: str) -> view str {
+    let to = s.len()
+    while to > 0 && s.byte(to - 1) == '.' { to = to - 1 }
+    s[0..to]
+}
+
+pub fn is_alphanumeric(b: u8) -> bool {
+    (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || is_digit(b)
+}
+
+pub fn is_digit(b: u8) -> bool {
+    b >= '0' && b <= '9'
+}
+
+/// Rust's `to_ascii_lowercase`. The copy is for the checker: it refuses a
+/// view as the argument of `ascii_lower_str` (`view_escapes`).
+pub fn to_lower(s: view str) -> str {
+    let own = s.to_owned()
+    std.text.ascii_lower_str(own)
+}

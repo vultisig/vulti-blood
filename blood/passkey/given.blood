@@ -1,0 +1,31 @@
+// EXPERIMENT, not shipped (reports/crypto/passkey.md).
+//
+// Random bytes handed in by the caller: the one layer of `Rng` this package
+// has. It is how the harness feeds Rust and Blood the same bytes, and how a
+// caller that draws from the system (blood/keys) would hand them on.
+//
+// NOT a generator: the bytes are used once each, in order, and when they
+// give out every later call fails. Whoever provides it wipes nothing here:
+// the bytes it was given are its caller's.
+namespace passkey
+
+@derive(Copy) priv struct At { priv at: u64 }
+
+fn advance(state: std.sync.Shared<std.sync.Mutex<At>>, n: u64) -> u64 {
+    std.sync.Shared.with_mutex<At, u64>(state, |mut st: At| -> u64 {
+        let from = st.at
+        st.at = from + n
+        from
+    })
+}
+
+/// `bytes`, in order. A call for more than are left fails and gives none.
+pub layer Given(move bytes: Vec<u8>): Rng {
+    let state: std.sync.Shared<std.sync.Mutex<At>> = std.sync.Shared.new_mutex<At>(At { at: 0 })
+    fn fill(mut buf: [u8]) -> i32 {
+        let from = advance(state, buf.len())
+        if from > bytes.len() || buf.len() > bytes.len() - from { return -1 }
+        let _ = std.slice.copy_bytes(mut buf, bytes.view_of()[from..from + buf.len()])
+        0
+    }
+}

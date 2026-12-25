@@ -1,0 +1,419 @@
+// A COPY of blood/frost/frost.blood (harness-sshroot/sync-copies.sh): edit there.
+// EXPERIMENT, not shipped (reports/crypto/frost.md).
+//
+// FROST(Ed25519, SHA-512), RFC 9591, in the shapes of frost-ed25519 3.0.0
+// and of Vulti's core (crates/vulti-core/src/frost.rs): the same bytes for
+// identifiers, commitments, signature shares and signatures, the same
+// checks in the same order, and the core's keys, which are the signing
+// root moved by a public tweak.
+//
+// Randomness is never drawn here: `commit` takes its 64 random bytes from
+// the caller.
+//
+// NONCES are single-use by type: `Nonces` is linear, `sign` takes it by
+// `move`, and it is wiped in `sign` on every path that returns. A second
+// `sign` with the same nonces does not compile (see frost_tests.blood).
+//
+// CONSTANT TIME: the secrets are a member's signing share and its two
+// nonces. They pass through `commit` (H3, `edwards.mul_base`) and `sign`
+// (scalar add and mul); nothing there branches on or indexes by them.
+// Everything else (commitments, binding factors, the group commitment, the
+// challenge, Lagrange coefficients, shares of a signature, verification)
+// is public, and the functions that take only those are variable time.
+namespace sshroot.frost
+
+pub const CONTEXT: str = "FROST-ED25519-SHA512-v1"
+/// The domain of the core's key tweak.
+pub const KEY_DST: str = "vulti/ssh-key/v1"
+
+@derive(Copy, Eq, Show) pub enum Error {
+    /// An identifier of zero.
+    BadIdentifier,
+    /// Bytes that are not a scalar below l.
+    BadScalar,
+    /// Bytes that are not a point of the prime-order subgroup other than
+    /// the identity.
+    BadPoint,
+    /// Fewer commitments than the key's threshold.
+    TooFewCommitments,
+    /// The signer's own commitment is not among the commitments.
+    MissingCommitment,
+    /// The signer's commitment among them is not the one of its nonces.
+    IncorrectCommitment,
+    /// Two entries for one identifier.
+    Duplicate,
+    /// A signer with no share or no verifying share, or the counts differ.
+    UnknownIdentifier,
+    /// Fewer signature shares than the threshold.
+    TooFewShares,
+    /// The group commitment came out as the identity.
+    IdentityCommitment,
+    /// The share of this signer is not its share of this signature.
+    InvalidShare { id: u16 },
+    /// The signature does not verify, and no share is to blame.
+    InvalidSignature,
+}
+
+/// A signer and its commitment as the core sends it: the hiding point,
+/// then the binding point.
+@derive(Copy) pub struct Signer { id: u16, commitment: [u8; 64] }
+
+/// 32 bytes that belong to a signer: its signature share, or its
+/// verifying share.
+@derive(Copy) pub struct Entry { id: u16, bytes: [u8; 32] }
+
+/// A member's part of a key. `secret` is its signing share: the holder
+/// wipes it.
+pub struct KeyPackage {
+    id: u16,
+    secret: [u8; 32],
+    verifying_share: [u8; 32],
+    verifying_key: [u8; 32],
+    min_signers: u16,
+}
+
+pub fn KeyPackage.wipe(mut k: KeyPackage) { std.mem.volatile_zero(mut k.secret) }
+
+/// A signer's two secret nonces for ONE signature, with the commitment
+/// they are behind. Linear: `sign` consumes it, or `discard` does.
+pub linear struct Nonces {
+    priv hiding: [u8; 32],
+    priv binding: [u8; 32],
+    priv commitment: [u8; 64],
+}
+
+/// Wipes nonces that will sign nothing.
+pub fn Nonces.discard(move n: Nonces) {
+    std.mem.volatile_zero(mut n.hiding)
+    std.mem.volatile_zero(mut n.binding)
+    let Nonces { hiding: _, binding: _, commitment: _ } = move n
+}
+
+// ----------------------------------------------------------------- hashes
+
+fn hash3(a: [u8], b: [u8], c: [u8]) -> [u8; 64] {
+    let h = std.crypto.Sha512.new()
+    h.update(a)
+    h.update(b)
+    h.update(c)
+    h.finish()
+}
+
+/// H1: the binding factor of a preimage.
+fn h1(m: [u8]) -> sshroot.frost.scalar.Sc { sshroot.frost.scalar.from_wide(hash3(CONTEXT, "rho", m)) }
+
+/// H2: the challenge, which is Ed25519's: SHA-512(R ‖ A ‖ M) mod l.
+fn h2(r: [u8; 32], a: [u8; 32], m: [u8]) -> sshroot.frost.scalar.Sc { sshroot.frost.scalar.from_wide(hash3(r, a, m)) }
+
+/// H3: a nonce, of 32 random bytes and the signing share. Both hashed
+/// values and the state of the hash are secret: the state is wiped.
+@inline(never)
+fn h3(random: [u8], secret: [u8; 32]) -> sshroot.frost.scalar.Sc {
+    let h = std.crypto.Sha512.new()
+    h.update(CONTEXT)
+    h.update("nonce")
+    h.update(random)
+    h.update(secret)
+    let d: [u8; 64] = [0; 64]
+    h.finish_into_wipe(mut d)
+    let s = sshroot.frost.scalar.from_wide(d)
+    std.mem.volatile_zero(mut d)
+    s
+}
+
+fn h4(m: [u8]) -> [u8; 64] { hash3(CONTEXT, "msg", m) }
+fn h5(m: [u8]) -> [u8; 64] { hash3(CONTEXT, "com", m) }
+
+// ------------------------------------------------------- bytes and checks
+
+/// The 32 bytes of an identifier: the number as a scalar, little-endian.
+pub fn identifier(id: u16) -> [u8; 32] fails { Error } {
+    if id == 0 { fail .BadIdentifier }
+    let out: [u8; 32] = [0; 32]
+    out[0] = (id & 255).to_u8()
+    out[1] = (id >> 8).to_u8()
+    out
+}
+
+fn id_scalar(id: u16) -> sshroot.frost.scalar.Sc { sshroot.frost.scalar.from_u64(id.to_u64()) }
+
+fn take32(b: [u8]) -> [u8; 32] requires b.len == 32 {
+    let a: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut a, b)
+    a
+}
+
+/// A group element as frost-ed25519 reads one: it must decompress, not be
+/// the identity, and be in the prime-order subgroup (which also rules out
+/// every non-canonical encoding). Variable time: the bytes are public.
+pub fn element(b: [u8; 32]) -> sshroot.frost.edwards.Point fails { Error } {
+    let .Some(p) = sshroot.frost.edwards.decompress(b) else { fail .BadPoint }
+    if sshroot.frost.edwards.is_identity_mask(p) != 0 { fail .BadPoint }
+    if !sshroot.frost.edwards.is_torsion_free(p) { fail .BadPoint }
+    p
+}
+
+/// The bytes of a group element, which may not be the identity.
+fn element_bytes(p: sshroot.frost.edwards.Point) -> [u8; 32] fails { Error } {
+    if sshroot.frost.edwards.is_identity_mask(p) != 0 { fail .IdentityCommitment }
+    let out: [u8; 32] = [0; 32]
+    sshroot.frost.edwards.compress(p, mut out)
+    out
+}
+
+/// A public scalar (a signature share, the z of a signature).
+fn public_scalar(b: [u8; 32]) -> sshroot.frost.scalar.Sc fails { Error } {
+    let (ok, s) = sshroot.frost.scalar.from_canonical(b)
+    if ok == 0 { fail .BadScalar }
+    s
+}
+
+/// The signers in the order of their identifiers, each once, none zero.
+pub fn ordered(signers: [Signer]) -> Vec<Signer> fails { Error } {
+    let v: Vec<Signer> = []
+    for s in signers {
+        if s.id == 0 { fail .BadIdentifier }
+        v.push(s)
+    }
+    for i in 1..v.len() {
+        let j = i
+        while j > 0 && v[j - 1].id > v[j].id {
+            let t = v[j]
+            v[j] = v[j - 1]
+            v[j - 1] = t
+            j = j - 1
+        }
+    }
+    for i in 1..v.len() {
+        if v[i - 1].id == v[i].id { fail .Duplicate }
+    }
+    v
+}
+
+fn find(list: [Entry], id: u16) -> Option<[u8; 32]> {
+    for e in list {
+        if e.id == id { return .Some(e.bytes) }
+    }
+    .None
+}
+
+// ------------------------------------------------- the public computation
+
+/// What every signer and the aggregator derive from the commitments, the
+/// key and the message. All of it is public.
+struct Session {
+    signers: Vec<Signer>,
+    /// One binding factor per signer, in their order.
+    rho: Vec<sshroot.frost.scalar.Sc>,
+    /// The group commitment R, and its bytes.
+    r: sshroot.frost.edwards.Point,
+    r_bytes: [u8; 32],
+    /// The challenge c = H2(R ‖ A ‖ message).
+    c: sshroot.frost.scalar.Sc,
+}
+
+/// The binding factor of each signer, in the order of their identifiers
+/// (RFC 9591 4.4): H1(key ‖ H4(message) ‖ H5(commitments) ‖ identifier).
+pub fn binding_factors(signers: [Signer], verifying_key: [u8; 32], message: [u8]) -> Vec<sshroot.frost.scalar.Sc> fails { Error } {
+    let list = std.bytes.Bytes.new()
+    for s in signers {
+        list.push_bytes(identifier(s.id)?)
+        list.push_bytes(s.commitment)
+    }
+    let prefix = std.bytes.Bytes.new()
+    prefix.push_bytes(verifying_key)
+    prefix.push_bytes(h4(message))
+    prefix.push_bytes(h5(list.view_of()))
+    let out: Vec<sshroot.frost.scalar.Sc> = []
+    for s in signers {
+        let pre = std.bytes.Bytes.new()
+        pre.push_bytes(prefix.view_of())
+        pre.push_bytes(identifier(s.id)?)
+        out.push(h1(pre.view_of()))
+    }
+    out
+}
+
+/// Variable time: all public.
+fn session(signers_in: [Signer], verifying_key: [u8; 32], message: [u8]) -> Session fails { Error } {
+    let signers = ordered(signers_in)?
+    // The key is read as frost-ed25519 reads a verifying key.
+    let _ = element(verifying_key)?
+    let rho = binding_factors(signers, verifying_key, message)?
+    let r = sshroot.frost.edwards.identity()
+    let bound = sshroot.frost.edwards.identity()
+    for i in 0..signers.len() {
+        let hiding = element(take32(signers[i].commitment[0..32]))?
+        let binding = element(take32(signers[i].commitment[32..64]))?
+        r = sshroot.frost.edwards.add(r, hiding)
+        bound = sshroot.frost.edwards.add(bound, sshroot.frost.edwards.mul_vartime(binding, rho[i]))
+    }
+    r = sshroot.frost.edwards.add(r, bound)
+    let r_bytes = element_bytes(r)?
+    let c = h2(r_bytes, verifying_key, message)
+    Session { signers, rho, r, r_bytes, c }
+}
+
+/// The Lagrange coefficient at zero of signer `at` among the signers
+/// (RFC 9591 4.2): the product over the others of x_j / (x_j - x_i).
+fn lagrange(signers: [Signer], at: u64) -> sshroot.frost.scalar.Sc {
+    let xi = id_scalar(signers[at].id)
+    let num = sshroot.frost.scalar.one()
+    let den = sshroot.frost.scalar.one()
+    for j in 0..signers.len() {
+        if j != at {
+            let xj = id_scalar(signers[j].id)
+            num = sshroot.frost.scalar.mul(num, xj)
+            den = sshroot.frost.scalar.mul(den, sshroot.frost.scalar.sub(xj, xi))
+        }
+    }
+    // The identifiers differ, so `den` is not zero.
+    sshroot.frost.scalar.mul(num, sshroot.frost.scalar.invert(den))
+}
+
+fn position(signers: [Signer], id: u16) -> Option<u64> {
+    for i in 0..signers.len() {
+        if signers[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+// -------------------------------------------------------------- round one
+
+/// Round one (RFC 9591 5.1): the nonces for one signature and, into
+/// `commitment`, what to send the other signers: hiding ‖ binding.
+/// `random` is 64 fresh random bytes from the caller, never used again:
+/// the first 32 make the hiding nonce, the last 32 the binding nonce, each
+/// hashed with the signing share (RFC 9591 4.1).
+@inline(never)
+pub fn commit(secret: [u8; 32], random: [u8; 64], mut commitment: [u8; 64]) -> Nonces {
+    let hiding = h3(random[0..32], secret)
+    let binding = h3(random[32..64], secret)
+    let n = Nonces { hiding: [0; 32], binding: [0; 32], commitment: [0; 64] }
+    sshroot.frost.scalar.encode(hiding, mut n.hiding)
+    sshroot.frost.scalar.encode(binding, mut n.binding)
+    let hp: [u8; 32] = [0; 32]
+    let bp: [u8; 32] = [0; 32]
+    sshroot.frost.edwards.compress(sshroot.frost.edwards.mul_base(hiding), mut hp)
+    sshroot.frost.edwards.compress(sshroot.frost.edwards.mul_base(binding), mut bp)
+    let _ = std.slice.copy_bytes(mut n.commitment[0..32], hp)
+    let _ = std.slice.copy_bytes(mut n.commitment[32..64], bp)
+    let _ = std.slice.copy_bytes(mut commitment, n.commitment)
+    sshroot.frost.scalar.wipe(mut hiding)
+    sshroot.frost.scalar.wipe(mut binding)
+    n
+}
+
+// -------------------------------------------------------------- round two
+
+/// Round two (RFC 9591 5.2): this member's share of the signature of
+/// `message` by `signers`, itself among them. The nonces are consumed and
+/// wiped, whatever the answer.
+@inline(never)
+pub fn sign(move nonces: Nonces, key: KeyPackage, signers: [Signer], message: [u8]) -> [u8; 32] fails { Error } {
+    let hb: [u8; 32] = nonces.hiding
+    let bb: [u8; 32] = nonces.binding
+    let own: [u8; 64] = nonces.commitment
+    nonces.discard()
+    defer std.mem.volatile_zero(mut hb)
+    defer std.mem.volatile_zero(mut bb)
+    if signers.len() < key.min_signers.to_u64() { fail .TooFewCommitments }
+    let s = session(signers, key.verifying_key, message)?
+    let .Some(at) = position(s.signers, key.id) else { fail .MissingCommitment }
+    if !std.crypto.ct_eq(s.signers[at].commitment, own) { fail .IncorrectCommitment }
+    let lambda = lagrange(s.signers, at)
+    let (_, hiding) = sshroot.frost.scalar.from_canonical(hb)
+    defer sshroot.frost.scalar.wipe(mut hiding)
+    let (_, binding) = sshroot.frost.scalar.from_canonical(bb)
+    defer sshroot.frost.scalar.wipe(mut binding)
+    let (ok, share) = sshroot.frost.scalar.from_canonical(key.secret)
+    defer sshroot.frost.scalar.wipe(mut share)
+    // Whether the share is a scalar below l is no secret of its value: a
+    // share at or over l is not a share.
+    if ok == 0 { fail .BadScalar }
+    // z_i = d_i + e_i * rho_i + lambda_i * s_i * c
+    let z = sshroot.frost.scalar.add(
+        sshroot.frost.scalar.add(hiding, sshroot.frost.scalar.mul(binding, s.rho[at])),
+        sshroot.frost.scalar.mul(sshroot.frost.scalar.mul(lambda, share), s.c),
+    )
+    let out: [u8; 32] = [0; 32]
+    sshroot.frost.scalar.encode(z, mut out)
+    out
+}
+
+// ------------------------------------------------------------ aggregation
+
+/// Whether `share` is signer `at`'s share of the session's signature:
+/// z_i * B == D_i + rho_i * E_i + (c * lambda_i) * Y_i. Variable time.
+fn share_holds(s: Session, at: u64, share: sshroot.frost.scalar.Sc, verifying_share: sshroot.frost.edwards.Point) -> bool fails { Error } {
+    let hiding = element(take32(s.signers[at].commitment[0..32]))?
+    let binding = element(take32(s.signers[at].commitment[32..64]))?
+    let r_share = sshroot.frost.edwards.add(hiding, sshroot.frost.edwards.mul_vartime(binding, s.rho[at]))
+    let cl = sshroot.frost.scalar.mul(s.c, lagrange(s.signers, at))
+    let right = sshroot.frost.edwards.add(r_share, sshroot.frost.edwards.mul_vartime(verifying_share, cl))
+    let left = sshroot.frost.edwards.mul_vartime(sshroot.frost.edwards.base(), share)
+    sshroot.frost.edwards.eq_mask(left, right) != 0
+}
+
+/// frost-ed25519's `verify_signature_share`: whether `share` is signer
+/// `id`'s share of the signature of `message` by `signers` under the key.
+pub fn verify_share(id: u16, verifying_share: [u8; 32], share: [u8; 32], signers: [Signer], verifying_key: [u8; 32], message: [u8]) -> bool fails { Error } {
+    let y = element(verifying_share)?
+    let z = public_scalar(share)?
+    let s = session(signers, verifying_key, message)?
+    let .Some(at) = position(s.signers, id) else { fail .UnknownIdentifier }
+    share_holds(s, at, z, y)?
+}
+
+/// Whether z*B - c*A == R as points (frost-ed25519's check: its cofactor
+/// is one). Variable time.
+fn holds(a: sshroot.frost.edwards.Point, r: sshroot.frost.edwards.Point, c: sshroot.frost.scalar.Sc, z: sshroot.frost.scalar.Sc) -> bool {
+    let left = sshroot.frost.edwards.double_mul_base_vartime(c, sshroot.frost.edwards.neg(a), z)
+    sshroot.frost.edwards.eq_mask(left, r) != 0
+}
+
+/// frost-ed25519's `VerifyingKey::verify` of a serialized signature: R must
+/// be a group element as `element` reads one and z a scalar below l.
+pub fn verify(verifying_key: [u8; 32], message: [u8], signature: [u8; 64]) -> bool fails { Error } {
+    let a = element(verifying_key)?
+    let rb = take32(signature[0..32])
+    let r = element(rb)?
+    let z = public_scalar(take32(signature[32..64]))?
+    holds(a, r, h2(rb, verifying_key, message), z)
+}
+
+/// The signature from the signers' shares (RFC 9591 5.3), checked before
+/// it is given: R ‖ z, an Ed25519 signature of `message` under the key.
+/// When it does not verify, the first signer (in the order of identifiers)
+/// whose share is wrong is named. `shares` and `verifying_shares` hold one
+/// entry per signer; `verifying_shares` may hold other members' too.
+pub fn aggregate(signers: [Signer], message: [u8], shares: [Entry], verifying_key: [u8; 32], verifying_shares: [Entry], min_signers: u16) -> [u8; 64] fails { Error } {
+    if signers.len() != shares.len() { fail .UnknownIdentifier }
+    if shares.len() < min_signers.to_u64() { fail .TooFewShares }
+    for g in signers {
+        if find(shares, g.id) is .None || find(verifying_shares, g.id) is .None { fail .UnknownIdentifier }
+    }
+    let s = session(signers, verifying_key, message)?
+    let a = element(verifying_key)?
+    let z = sshroot.frost.scalar.zero()
+    for g in s.signers {
+        let .Some(b) = find(shares, g.id) else { fail .UnknownIdentifier }
+        z = sshroot.frost.scalar.add(z, public_scalar(b)?)
+    }
+    if !holds(a, s.r, s.c, z) {
+        for i in 0..s.signers.len() {
+            let id = s.signers[i].id
+            let .Some(b) = find(shares, id) else { fail .UnknownIdentifier }
+            let .Some(yb) = find(verifying_shares, id) else { fail .UnknownIdentifier }
+            if !share_holds(s, i, public_scalar(b)?, element(yb)?)? { fail .InvalidShare { id } }
+        }
+        fail .InvalidSignature
+    }
+    let out: [u8; 64] = [0; 64]
+    let _ = std.slice.copy_bytes(mut out[0..32], s.r_bytes)
+    let zb: [u8; 32] = [0; 32]
+    sshroot.frost.scalar.encode(z, mut zb)
+    let _ = std.slice.copy_bytes(mut out[32..64], zb)
+    out
+}
+

@@ -1,0 +1,139 @@
+// A COPY of blood/login_page/quick_host.blood (harness-sync/sync-copies.sh): edit the source.
+// From vulti-core's quick.rs: only the checks of `normalize_host`, that is
+// whether it gives a host at all.
+//
+// Not here: what it gives. For a name, that is the registrable domain, from
+// the public suffix list (the `psl` crate), which is not ported; whoever
+// needs it passes it in (login_page.of_proposal).
+//
+// The address readers are Rust's `core::net::parser` (`IpAddr::from_str`),
+// step for step, without the value nobody reads here.
+namespace sync.login_page.quick_host
+
+/// Whether Rust's `normalize_host(host)` is `Ok`.
+pub fn is_host(host: str) -> bool {
+    let h = sync.login_page.text.to_lower(sync.login_page.text.trim_end_dots(sync.login_page.text.trim(host)))
+    // IP literals have no registrable domain and must never go through the
+    // suffix list, or 10.0.1.10 and 192.168.1.10 would share a slot.
+    let b: [u8] = h
+    let bare: [u8] = b
+    if b.len() >= 2 && b[0] == '[' && b[b.len() - 1] == ']' { bare = b[1..b.len() - 1] }
+    if is_ip(bare) { return true }
+    if b.len() == 0 || b.len() > 253 { return false }
+    // Labels between dots, none empty.
+    let label: u64 = 0
+    for c in b {
+        if c == '.' {
+            if label == 0 { return false }
+            label = 0
+        } else if c == '-' || sync.login_page.text.is_alphanumeric(c) {
+            label = label + 1
+        } else {
+            return false
+        }
+    }
+    label > 0
+}
+
+/// `parse::<IpAddr>()` is `Ok`.
+pub fn is_ip(s: [u8]) -> bool {
+    let at: u64 = 0
+    (read_ipv4(s, mut at) || read_ipv6(s, mut at)) && at == s.len()
+}
+
+/// `parse::<Ipv4Addr>()` is `Ok`.
+pub fn is_ipv4(s: [u8]) -> bool {
+    let at: u64 = 0
+    read_ipv4(s, mut at) && at == s.len()
+}
+
+/// `parse::<Ipv6Addr>()` is `Ok`.
+pub fn is_ipv6(s: [u8]) -> bool {
+    let at: u64 = 0
+    read_ipv6(s, mut at) && at == s.len()
+}
+
+// Each reader moves `at` past what it read, or leaves it and says false.
+
+fn read_char(s: [u8], mut at: u64, c: u8) -> bool {
+    if at >= s.len() || s[at] != c { return false }
+    at = at + 1
+    true
+}
+
+pub fn digit(c: u8, radix: u32) -> Option<u32> {
+    let d: u32 = if sync.login_page.text.is_digit(c) {
+        (c - '0').to_u32()
+    } else if c >= 'a' && c <= 'f' {
+        (c - 'a').to_u32() + 10
+    } else if c >= 'A' && c <= 'F' {
+        (c - 'A').to_u32() + 10
+    } else {
+        return .None
+    }
+    if d < radix { .Some(d) } else { .None }
+}
+
+/// At most `max_digits` digits, the value at most `max`.
+fn read_number(s: [u8], mut at: u64, radix: u32, max_digits: u32, zero_prefix: bool, max: u32) -> bool {
+    let i = at
+    let n: u32 = 0
+    let count: u32 = 0
+    while i < s.len() {
+        let .Some(d) = digit(s[i], radix) else { break }
+        if count >= max_digits { return false }
+        n = n * radix + d
+        count = count + 1
+        i = i + 1
+    }
+    if count == 0 || n > max { return false }
+    if !zero_prefix && s[at] == '0' && count > 1 { return false }
+    at = i
+    true
+}
+
+fn read_ipv4(s: [u8], mut at: u64) -> bool {
+    let i = at
+    for n in 0..4 {
+        if n > 0 && !read_char(s, mut i, '.') { return false }
+        if !read_number(s, mut i, 10, 3, false, 255) { return false }
+    }
+    at = i
+    true
+}
+
+/// Groups between colons, `limit` at most, the last two perhaps written as
+/// an IPv4 address: how many, and whether they were.
+fn read_groups(s: [u8], mut at: u64, limit: u64) -> (u64, bool) {
+    for n in 0..limit {
+        // There must be at least two groups left for an IPv4 address.
+        if n < limit - 1 {
+            let i = at
+            if (n == 0 || read_char(s, mut i, ':')) && read_ipv4(s, mut i) {
+                at = i
+                return (n + 2, true)
+            }
+        }
+        let i = at
+        if (n > 0 && !read_char(s, mut i, ':')) || !read_number(s, mut i, 16, 4, true, 65535) {
+            return (n, false)
+        }
+        at = i
+    }
+    (limit, false)
+}
+
+fn read_ipv6(s: [u8], mut at: u64) -> bool {
+    let i = at
+    // The front part: the whole address, or up to the first `::`.
+    let head = read_groups(s, mut i, 8)
+    if head.0 < 8 {
+        // An IPv4 part is not allowed before `::`.
+        if head.1 { return false }
+        if !read_char(s, mut i, ':') || !read_char(s, mut i, ':') { return false }
+        // `::` stands for at least one group.
+        let _ = read_groups(s, mut i, 8 - (head.0 + 1))
+    }
+    at = i
+    true
+}

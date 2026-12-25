@@ -1,0 +1,143 @@
+// A COPY of blood/merge/quick.blood from its part "IP addresses" on
+// (harness-passkey/sync-copies.sh): do not edit. Rust's core::net::parser
+// (`IpAddr::from_str`) and `Display`, step for step.
+namespace passkey.sites
+
+// ---------------------------------------------------------- IP addresses
+
+/// `parse::<IpAddr>()`, written as Rust writes it.
+fn ip(s: [u8]) -> Option<str> {
+    let at: u64 = 0
+    if read_ipv4(s, mut at) is .Some(v) {
+        if at == s.len() { return .Some(show_ipv4(v)) }
+    }
+    at = 0
+    if read_ipv6(s, mut at) is .Some(groups) {
+        if at == s.len() { return .Some(show_ipv6(groups)) }
+    }
+    .None
+}
+
+// Each reader moves `at` past what it read, or leaves it and gives none.
+
+fn read_char(s: [u8], mut at: u64, c: u8) -> bool {
+    if at >= s.len() || s[at] != c { return false }
+    at = at + 1
+    true
+}
+
+/// At most `max_digits` digits, the value at most `max`.
+fn read_number(s: [u8], mut at: u64, radix: u32, max_digits: u32, zero_prefix: bool, max: u32) -> Option<u32> {
+    let i = at
+    let n: u32 = 0
+    let count: u32 = 0
+    while i < s.len() {
+        let .Some(d) = std.enc.hex_nibble(s[i]) else { break }
+        if d.to_u32() >= radix { break }
+        if count >= max_digits { return .None }
+        n = n * radix + d.to_u32()
+        count = count + 1
+        i = i + 1
+    }
+    if count == 0 || n > max { return .None }
+    if !zero_prefix && s[at] == '0' && count > 1 { return .None }
+    at = i
+    .Some(n)
+}
+
+fn read_ipv4(s: [u8], mut at: u64) -> Option<u32> {
+    let i = at
+    let v: u32 = 0
+    for n in 0..4 {
+        if n > 0 && !read_char(s, mut i, '.') { return .None }
+        v = v * 256 + read_number(s, mut i, 10, 3, false, 255)?
+    }
+    at = i
+    .Some(v)
+}
+
+/// Groups between colons, `limit` at most, the last two perhaps written as
+/// an IPv4 address: the groups, and whether they were.
+fn read_groups(s: [u8], mut at: u64, limit: u64) -> (Vec<u32>, bool) {
+    let out: Vec<u32> = []
+    for n in 0..limit {
+        // There must be at least two groups left for an IPv4 address.
+        if n + 1 < limit {
+            let i = at
+            if n == 0 || read_char(s, mut i, ':') {
+                if read_ipv4(s, mut i) is .Some(v) {
+                    out.push(v / 65536)
+                    out.push(v % 65536)
+                    at = i
+                    return (out, true)
+                }
+            }
+        }
+        let i = at
+        if n > 0 && !read_char(s, mut i, ':') { return (out, false) }
+        let .Some(g) = read_number(s, mut i, 16, 4, true, 65535) else { return (out, false) }
+        out.push(g)
+        at = i
+    }
+    (out, false)
+}
+
+fn read_ipv6(s: [u8], mut at: u64) -> Option<Vec<u32>> {
+    let i = at
+    // The front part: the whole address, or up to the first `::`.
+    let head = read_groups(s, mut i, 8)
+    let groups = head.0.clone()
+    if groups.len() < 8 {
+        // An IPv4 part is not allowed before `::`.
+        if head.1 { return .None }
+        if !read_char(s, mut i, ':') || !read_char(s, mut i, ':') { return .None }
+        // `::` stands for at least one group.
+        let tail = read_groups(s, mut i, 8 - (groups.len() + 1))
+        while groups.len() < 8 - tail.0.len() { groups.push(0) }
+        for g in tail.0 { groups.push(g) }
+    }
+    at = i
+    .Some(groups)
+}
+
+fn show_ipv4(v: u32) -> str {
+    "${v / 16777216}.${v / 65536 % 256}.${v / 256 % 256}.${v % 256}"
+}
+
+fn show_ipv6(g: [u32]) -> str {
+    if g[0] == 0 && g[1] == 0 && g[2] == 0 && g[3] == 0 && g[4] == 0 && g[5] == 65535 {
+        let v4 = show_ipv4(g[6] * 65536 + g[7])
+        return "::ffff:$v4"
+    }
+    // The longest run of zeros, the first of two as long, is `::`.
+    let start: u64 = 0
+    let len: u64 = 0
+    let run: u64 = 0
+    for i in 0..8 {
+        run = if g[i] == 0 { run + 1 } else { 0 }
+        if run > len {
+            len = run
+            start = i + 1 - run
+        }
+    }
+    if len < 2 { return show_groups(g) }
+    let before = show_groups(g[..start])
+    let after = show_groups(g[start + len..])
+    "$before::$after"
+}
+
+fn show_groups(g: [u32]) -> str {
+    let out = std.bytes.Bytes.new()
+    for i in 0..g.len() {
+        if i > 0 { out.push_byte(':') }
+        // Hex, without zeros in front.
+        let shift: u32 = 12
+        while shift > 0 && (g[i] >> shift) == 0 { shift = shift - 4 }
+        loop {
+            out.push_byte(std.enc.hex_digit_lower(((g[i] >> shift) & 15).to_u64()))
+            if shift == 0 { break }
+            shift = shift - 4
+        }
+    }
+    out.to_str() ?? ""
+}

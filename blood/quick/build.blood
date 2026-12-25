@@ -1,0 +1,567 @@
+// EXPERIMENT, not shipped (reports/crypto/quick.md).
+//
+// vulti-core's quick.rs, the part that works on vault entries: `group`,
+// `rebuild`, `rebuild_ranked`, `key_operations`, `find_in_entries`,
+// `find_in_entries_ranked`, `quick_item`, `shared_item`.
+namespace quick
+
+const CARD: str = "card"
+const IDENTITY: str = "identity"
+const WIFI: str = "wifi"
+const NOTE: str = "note"
+const SSH: str = "ssh"
+
+/// Not deleted and not retired.
+fn is_live(e: quick.entry.Entry) -> bool { !e.deleted && e.retired_at == 0 }
+
+/// Login-like entries for quick lookup. The store indexes cards, other
+/// typed items and file labels separately.
+fn in_quick(e: quick.entry.Entry) -> bool {
+    e.item.is_none() && (!e.password.is_empty() || may_hold(e.totp) || e.passkey.is_some())
+}
+
+/// An entry a share package opened to that is not a login: a shared card,
+/// ID, Wi-Fi network, note, SSH key or file.
+fn from_share(e: quick.entry.Entry) -> bool { e.quick && !in_quick(e) }
+
+/// The logins of one site.
+struct HostSlot {
+    host: str
+    creds: Vec<Credential>
+}
+
+/// The rows of one name.
+struct NameSlot {
+    name: str
+    rows: Vec<NamedCred>
+}
+
+/// What a rebuild writes, before any key operation: logins by site, and
+/// name slots (logins by site name, files by label), each in the order of
+/// its keys as Rust's `BTreeMap` has them. Whoever has one wipes it.
+struct Groups {
+    by_host: Vec<HostSlot> = []
+    by_name: Vec<NameSlot> = []
+}
+
+fn Groups.wipe(mut g: Groups) {
+    for h in mut g.by_host { wipe_creds(mut h.creds) }
+    for n in mut g.by_name { wipe_named(mut n.rows) }
+}
+
+/// Where the site is, made if it was not there: `entry(host).or_default()`.
+fn Groups.host_at(mut g: Groups, host: str) -> u64 {
+    let lo: u64 = 0
+    let hi = g.by_host.len()
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        if g.by_host[mid].host < host {
+            lo = mid + 1
+        } else if g.by_host[mid].host == host {
+            return mid
+        } else {
+            hi = mid
+        }
+    }
+    try { g.by_host.insert(lo, HostSlot { host: host.clone(), creds: [] })? } catch { std.NotFound { .. } => {} }
+    lo
+}
+
+fn Groups.find_host(g: Groups, host: str) -> Option<u64> {
+    let lo: u64 = 0
+    let hi = g.by_host.len()
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        if g.by_host[mid].host < host {
+            lo = mid + 1
+        } else if g.by_host[mid].host == host {
+            return .Some(mid)
+        } else {
+            hi = mid
+        }
+    }
+    .None
+}
+
+fn Groups.name_at(mut g: Groups, name: str) -> u64 {
+    let lo: u64 = 0
+    let hi = g.by_name.len()
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        if g.by_name[mid].name < name {
+            lo = mid + 1
+        } else if g.by_name[mid].name == name {
+            return mid
+        } else {
+            hi = mid
+        }
+    }
+    try { g.by_name.insert(lo, NameSlot { name: name.clone(), rows: [] })? } catch { std.NotFound { .. } => {} }
+    lo
+}
+
+fn Groups.find_name(g: Groups, name: str) -> Option<u64> {
+    let lo: u64 = 0
+    let hi = g.by_name.len()
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        if g.by_name[mid].name < name {
+            lo = mid + 1
+        } else if g.by_name[mid].name == name {
+            return .Some(mid)
+        } else {
+            hi = mid
+        }
+    }
+    .None
+}
+
+fn listed(list: [str], id: str) -> bool {
+    for x in list { if x == id { return true } }
+    false
+}
+
+fn has_dot(s: str) -> bool {
+    let b: [u8] = s
+    for c in b { if c == '.' { return true } }
+    false
+}
+
+/// The item as item.rs's port has it, for its `display_title`. A copy:
+/// the caller wipes it.
+fn item_of(it: quick.entry.Item) -> quick.item.Item {
+    let out = quick.item.Item.new()
+    out.kind = it.kind.clone()
+    out.title = it.title.clone()
+    out.folder = it.folder.clone()
+    it.fields.for_each { k, v => out.fields.insert(k, v) }
+    out
+}
+
+fn display_title(it: quick.entry.Item) -> str from {} {
+    let copy = item_of(it)
+    let title = copy.display_title()
+    copy.wipe()
+    title
+}
+
+/// `item.fields.get(k).map(trim)`, or nothing.
+fn field(it: quick.entry.Item, key: str) -> str from {} {
+    match it.fields.get_view(key) {
+        .Some(v) => {
+            let t = quick.text.trim(v)
+            let out = std.text.with_capacity(t.len() + 1)
+            out.push(t)
+            out
+        },
+        .None => "",
+    }
+}
+
+fn sort_dedup(mut keys: Vec<str>) {
+    // Few keys: by insertion.
+    let i: u64 = 1
+    while i < keys.len() {
+        let j = i
+        while j > 0 && keys[j] < keys[j - 1] {
+            let a = keys[j - 1].clone()
+            keys[j - 1] = keys[j].clone()
+            keys[j] = a
+            j = j - 1
+        }
+        i = i + 1
+    }
+    keys.dedup()
+}
+
+fn group(entries: [quick.entry.Entry], recent: [str]) -> Groups needs { quick.sites.Psl } {
+    let g = Groups {}
+    // A standalone code or passkey has an empty password, so keep entries
+    // that have either even without one.
+    for e in entries {
+        if !(e.quick && is_live(e) && in_quick(e)) { continue }
+        // A passkey's slot is its rpId's site, whatever the entry's host.
+        let site: Option<str> = if e.passkey is .Some(p) {
+            try { .Some(quick.sites.normalize_host(p.rp_id)?) } catch { quick.sites.BadHost { .. } => .None }
+        } else {
+            quick.sites.site_of_login(e.host)
+        }
+        if site is .Some(host) {
+            let at = g.host_at(host)
+            g.by_host[at].creds.push(Credential {
+                username: e.username.clone(),
+                password: e.password.clone(),
+                totp: quick_code(e.totp),
+                notes: e.notes.clone(),
+                passkey: e.passkey.clone(),
+                recent: listed(recent, e.id),
+                home: "",
+            })
+        }
+    }
+    // Alternate sites: the login again in each one's slot, marked with the
+    // site it is saved for. Never its passkey, which is for its rpId only.
+    for e in entries {
+        if !(e.quick && is_live(e) && in_quick(e) && !e.alt_hosts.is_empty()) { continue }
+        let .Some(home) = quick.sites.site_of_login(e.host) else { continue }
+        let c = Credential {
+            username: e.username.clone(),
+            password: e.password.clone(),
+            totp: quick_code(e.totp),
+            notes: e.notes.clone(),
+            passkey: .None,
+            recent: listed(recent, e.id),
+            home: home.clone(),
+        }
+        if in_name_slot(c) {
+            let alts = quick.sites.clean_alt_hosts(e.host, e.alt_hosts)
+            for alt in alts {
+                let at = g.host_at(alt)
+                g.by_host[at].creds.push(c.clone())
+            }
+        }
+        c.wipe()
+    }
+    for hi in 0..g.by_host.len() {
+        let host = g.by_host[hi].host.clone()
+        let .Some(name) = quick.sites.site_name(host) else { continue }
+        // An alternate site's name finds the login too, under the site it
+        // is saved for; not where that site has the same name, which lists
+        // it already.
+        let at = g.name_at(name)
+        for ci in 0..g.by_host[hi].creds.len() {
+            let row: Option<NamedCred> = .None
+            {
+                let c = g.by_host[hi].creds[ci]
+                if in_name_slot(c) {
+                    if c.home.is_empty() {
+                        row = .Some(NamedCred.login(host, c))
+                    } else if quick.sites.site_name(c.home) != .Some(name.clone()) {
+                        row = .Some(NamedCred.login(c.home, c))
+                    }
+                }
+            }
+            if move row is .Some(r) { g.by_name[at].rows.push(move r) }
+        }
+    }
+    // Files by label, names only, so Get can say "Unlock to open". A file
+    // shared with this device (`from_share`) keeps its whole reference, key
+    // included: the member opens it with that.
+    for e in entries {
+        if !is_live(e) { continue }
+        let .Some(f) = e.file else { continue }
+        let key = name_key(f.label)
+        if key.is_empty() || has_dot(key) { continue }
+        let shared = from_share(e) && !f.key.is_empty()
+        let label = quick.text.trim(f.label)
+        let host = std.text.with_capacity(label.len() + 1)
+        host.push(label)
+        let file_ref: Option<quick.entry.FileRef> = if shared {
+            .Some(quick.entry.FileRef {
+                label: f.label.clone(),
+                name: f.name.clone(),
+                mime: f.mime.clone(),
+                size: f.size,
+                blob: f.blob.clone(),
+                key: f.key.clone(),
+                folder: "",
+            })
+        } else {
+            .None
+        }
+        let at = g.name_at(key)
+        g.by_name[at].rows.push(NamedCred {
+            host: move host,
+            file: .Some(f.name.clone()),
+            id: if shared { e.id.clone() } else { "" },
+            file_ref: move file_ref,
+        })
+    }
+    // Cards by title, and every card under "card": the number, holder and
+    // expiry, and the CVV only as this device's piece.
+    for e in entries {
+        if !is_live(e) { continue }
+        let .Some(it) = e.item else { continue }
+        if it.kind != CARD { continue }
+        let card = QuickCard { holder: field(it, "cardholder"), number: field(it, "number"), expiry: field(it, "expiry") }
+        if card.number.is_empty() {
+            let gone: Option<QuickCard> = .Some(move card)
+            wipe_card(mut gone)
+            continue
+        }
+        // "ANZ Visa •• 4242" when the user gave it no name.
+        let title = display_title(it)
+        let cvv: Option<quick.entry.Totp> = if e.totp is .Some(t) {
+            if t.fixed && t.piece != 0 { .Some(t.clone()) } else { .None }
+        } else {
+            .None
+        }
+        let named = NamedCred {
+            host: title.clone(),
+            username: card.holder.clone(),
+            totp: move cvv,
+            recent: listed(recent, e.id),
+            card: .Some(move card),
+            id: if from_share(e) { e.id.clone() } else { "" },
+        }
+        let keys: Vec<str> = [name_key(title), "card"]
+        let words = title_words(title)
+        for w in words { keys.push(w.clone()) }
+        sort_dedup(mut keys)
+        for key in keys {
+            if key.is_empty() || has_dot(key) { continue }
+            let at = g.name_at(key)
+            g.by_name[at].rows.push(named.clone())
+        }
+        named.wipe()
+    }
+    // IDs, Wi-Fi networks, secure notes and SSH keys by title, and by their
+    // kind's word ("id", "wifi", "note", "ssh"); an ID also by its kind of
+    // document ("passport").
+    for e in entries {
+        if !is_live(e) { continue }
+        let .Some(it) = e.item else { continue }
+        let .Some(q) = quick_item(it) else { continue }
+        let title = display_title(it)
+        let keys: Vec<str> = [name_key(title), item_kind_word(it.kind)]
+        let words = title_words(title)
+        for w in words { keys.push(w.clone()) }
+        if q.fields.get_view("document") is .Some(doc) { keys.push(name_key(doc)) }
+        sort_dedup(mut keys)
+        let named = NamedCred {
+            host: title.clone(),
+            notes: if it.kind == NOTE { e.notes.clone() } else { "" },
+            recent: listed(recent, e.id),
+            item: .Some(move q),
+            id: if it.kind == NOTE || from_share(e) { e.id.clone() } else { "" },
+        }
+        for key in keys {
+            if key.is_empty() || has_dot(key) { continue }
+            let at = g.name_at(key)
+            g.by_name[at].rows.push(named.clone())
+        }
+        named.wipe()
+    }
+    g
+}
+
+/// The hardware-key operations `rebuild` needs for `entries`: one per site
+/// name, IP address, and file label that is no site's name.
+pub fn key_operations(entries: [quick.entry.Entry]) -> u64 needs { quick.sites.Psl } {
+    let none: Vec<str> = []
+    let g = group(entries, none)
+    let inputs: Vec<str> = []
+    for h in g.by_host {
+        let input: str = match quick.sites.site_name(h.host) {
+            .Some(name) => "name:$name",
+            .None => h.host.clone(),
+        }
+        if !inputs.contains(input) { inputs.push(move input) }
+    }
+    for n in g.by_name {
+        let name = n.name.clone()
+        let input: str = "name:$name"
+        if !inputs.contains(input) { inputs.push(move input) }
+    }
+    g.wipe()
+    inputs.len()
+}
+
+/// The fields of an item that a quick store and a device package keep;
+/// none for a kind they do not keep.
+fn quick_item_fields(kind: str) -> Option<Vec<str>> {
+    if kind == IDENTITY { return .Some(["document", "name", "number", "issuer", "issued", "expires"]) }
+    if kind == WIFI { return .Some(["ssid", "password"]) }
+    if kind == NOTE { return .Some([]) }
+    // A key Vulti signs with keeps what says which key it is and who signs;
+    // neither is secret.
+    if kind == SSH { return .Some(["public_key", "key_id", "signer"]) }
+    .None
+}
+
+/// An item of a kind Get finds (not a card), with only its kept fields.
+fn quick_item(it: quick.entry.Item) -> Option<QuickItem> {
+    let keep = quick_item_fields(it.kind)?
+    let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
+    for k in keep {
+        let v = field(it, k)
+        if !v.is_empty() { fields.insert(k.clone(), move v) }
+    }
+    .Some(QuickItem { kind: it.kind.clone(), fields })
+}
+
+/// What a member is given of a shared item: what a quick store keeps of it
+/// and no more. A card: holder, number and expiry, under the name its row
+/// has. An ID, Wi-Fi network or SSH key: its `quick_item_fields`. A note:
+/// its title. Never the folder or the photos. None for a kind this version
+/// does not know. The caller wipes it.
+pub fn shared_item(it: quick.entry.Item) -> Option<quick.entry.Item> {
+    if it.kind == CARD {
+        let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
+        let keep: [str; 3] = ["cardholder", "number", "expiry"]
+        for k in keep {
+            let v = field(it, k)
+            if !v.is_empty() { fields.insert(k.clone(), move v) }
+        }
+        return .Some(quick.entry.Item { kind: it.kind.clone(), title: display_title(it), fields, folder: "" })
+    }
+    let q = quick_item(it)?
+    let QuickItem { kind, fields } = move q
+    .Some(quick.entry.Item { kind, title: it.title.clone(), fields, folder: "" })
+}
+
+/// The words that find an item kind besides its title: "id", "wifi",
+/// "note", "ssh".
+fn item_kind_word(kind: str) -> str {
+    if kind == IDENTITY { return "id" }
+    if kind == WIFI { return "wifi" }
+    if kind == NOTE { return "note" }
+    "ssh"
+}
+
+/// Each word of a card's or item's title of several words, so Get finds
+/// "Harbour Farm" by "harbour" or "farm" too. Lowercased, trimmed of
+/// punctuation at its ends; a word shorter than two letters, or one with a
+/// dot, is left out.
+fn title_words(title: str) -> Vec<str> {
+    let words: Vec<str> = []
+    let at: u64 = 0
+    while quick.text.next_word(title, mut at) is .Some(w) {
+        // `trim_matches(|c| !c.is_alphanumeric())`
+        let from: u64 = 0
+        let to = w.len()
+        while from < to {
+            let d = std.text.decode_char(w, from)
+            if std.text.is_alphanumeric(d.c) { break }
+            from = from + d.len
+        }
+        while to > from {
+            let start = std.text.char_start_before(w, to)
+            if std.text.is_alphanumeric(std.text.decode_char(w, start).c) { break }
+            to = start
+        }
+        let cut = std.text.with_capacity(to - from + 1)
+        cut.push(w[from..to])
+        let low = quick.text.lower(cut)
+        if std.text.char_count(low) >= 2 && !has_dot(low) { words.push(move low) }
+    }
+    if words.len() < 2 { return [] }
+    words
+}
+
+/// Build a fresh store from the unlocked vault: every live entry marked
+/// `quick`, grouped by site. One hardware-key operation per site name, one
+/// per IP address and one per file label that is no site's name.
+///
+/// `decoys` is the least number of random slots to add; more follow, to a
+/// multiple of 16 slots in all. 0 adds none.
+pub fn Store.rebuild(entries: [quick.entry.Entry], decoys: u64, mut rng: Rng) -> Store needs { DeviceKey, quick.sites.Psl } fails { Error } {
+    let none: Vec<str> = []
+    Store.rebuild_ranked(entries, none, decoys, mut rng)?
+}
+
+/// `rebuild`, each login whose entry id is in `recent` marked.
+pub fn Store.rebuild_ranked(entries: [quick.entry.Entry], recent: [str], decoys: u64, mut rng: Rng) -> Store needs { DeviceKey, quick.sites.Psl } fails { Error } {
+    let g = group(entries, recent)
+    defer g.wipe()
+    let store = Store.new()
+    // Hosts by name: one key answer each, for the name slot and its hosts.
+    // In the order of the names; a name's hosts in the order of the hosts.
+    let names: Vec<str> = []
+    let hosts_of: Vec<Vec<u64>> = []
+    for hi in 0..g.by_host.len() {
+        match quick.sites.site_name(g.by_host[hi].host) {
+            .Some(name) => {
+                let lo: u64 = 0
+                let hi2 = names.len()
+                let found = false
+                while lo < hi2 {
+                    let mid = lo + (hi2 - lo) / 2
+                    if names[mid] < name {
+                        lo = mid + 1
+                    } else if names[mid] == name {
+                        found = true
+                        lo = mid
+                        break
+                    } else {
+                        hi2 = mid
+                    }
+                }
+                if !found {
+                    try { names.insert(lo, name.clone())? } catch { std.NotFound { .. } => {} }
+                    try { hosts_of.insert(lo, [])? } catch { std.NotFound { .. } => {} }
+                }
+                hosts_of[lo].push(hi)
+            },
+            .None => {
+                let slot = derive_input(g.by_host[hi].host)?
+                defer slot.wipe()
+                store.write_creds(slot, g.by_host[hi].creds, mut rng)?
+            },
+        }
+    }
+    for ni in 0..names.len() {
+        let z: [u8; 32] = [0; 32]
+        defer std.mem.volatile_zero(mut z)
+        name_z(names[ni], mut z)?
+        for k in 0..hosts_of[ni].len() {
+            let hi = hosts_of[ni][k]
+            let slot = host_slot(z, g.by_host[hi].host)
+            defer slot.wipe()
+            store.write_creds(slot, g.by_host[hi].creds, mut rng)?
+        }
+        if g.find_name(names[ni]) is .Some(at) {
+            let slot = name_slot(z)
+            defer slot.wipe()
+            store.write_named(slot, g.by_name[at].rows, mut rng)?
+        }
+    }
+    // Names that are only file labels.
+    for ni in 0..g.by_name.len() {
+        if names.contains(g.by_name[ni].name) { continue }
+        let slot = derive_name(g.by_name[ni].name)?
+        defer slot.wipe()
+        store.write_named(slot, g.by_name[ni].rows, mut rng)?
+    }
+    if decoys > 0 {
+        let all = (store.len() + decoys + SLOT_STEP - 1) / SLOT_STEP * SLOT_STEP
+        store.add_decoys(all - store.len(), mut rng)?
+    }
+    store
+}
+
+/// `find_with_files` on the store `rebuild` would make from `entries`,
+/// without building it: no key operation.
+pub fn find_in_entries(entries: [quick.entry.Entry], query: str) -> Vec<Found> needs { quick.sites.Psl } fails { Error } {
+    let none: Vec<str> = []
+    find_in_entries_ranked(entries, none, query)?
+}
+
+/// `find_in_entries`, the logins in `recent` marked.
+pub fn find_in_entries_ranked(entries: [quick.entry.Entry], recent: [str], query: str) -> Vec<Found> needs { quick.sites.Psl } fails { Error } {
+    let q = typed(query)
+    if q.is_empty() { return [] }
+    let g = group(entries, recent)
+    defer g.wipe()
+    let out: Vec<Found> = []
+    if names_host(q) {
+        let site = norm(quick.sites.lowercase(q))?
+        if g.find_host(site) is .Some(at) {
+            for c in g.by_host[at].creds {
+                if in_name_slot(c) {
+                    let copy = c.clone()
+                    out.push(found_login(site, mut copy))
+                    copy.wipe()
+                }
+            }
+        }
+        return out
+    }
+    if g.find_name(name_key(q)) is .Some(at) {
+        for c in g.by_name[at].rows {
+            let copy = c.clone()
+            out.push(found_of(mut copy))
+        }
+    }
+    out
+}

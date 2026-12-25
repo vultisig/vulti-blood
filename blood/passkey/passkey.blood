@@ -1,0 +1,595 @@
+// EXPERIMENT, not shipped (reports/crypto/passkey.md).
+//
+// vulti-core's passkey.rs (branch align-core) in Blood: passkeys (WebAuthn /
+// FIDO2 credentials), carried as a field on a vault entry.
+//
+// A passkey is a P-256 key pair for one relying party (a site's rpId). It is
+// made with `create`, answered for registration with `register` ("none"
+// attestation) and for sign-in with `assert` (an ES256 signature over the
+// authenticator data and the client data hash). Flags: user present, user
+// verified, backup eligible, backed up. The signature counter is always 0.
+//
+// The type itself and its JSON are entry.blood's (`passkey.entry.Passkey`,
+// a copy of blood/merge's). The curve is blood/p256's, copied (p256_*.blood):
+// keys by rejection as `SigningKey::generate_from_rng`, signatures with the
+// nonce of RFC 6979 and no added randomness, as `Signer::sign` of the `p256`
+// crate. SHA-256 is std.crypto's. No primitive is written here.
+//
+// Random bytes are the caller's: the service `Rng`, as Rust's `rng`
+// argument. This package has no system generator (blood/keys has).
+//
+// Constant time and wipes: see the notes at `scalar_into`, `create` and
+// `assert`. Everything but the 32 bytes of the private key is public: the
+// rpId, ids, names, the public key, authenticator data and signatures.
+namespace passkey
+
+/// Vulti's authenticator model id, sent in every registration.
+pub const AAGUID: [u8; 16] = [
+    0xb9, 0xed, 0x0a, 0x0f, 0x26, 0x5f, 0x46, 0x90, 0xb5, 0x9e, 0x64, 0xc3, 0x3d, 0x16, 0xc3, 0x6b,
+]
+
+/// COSE algorithm id for ES256 (ECDSA P-256 with SHA-256).
+pub const ES256: i64 = -7
+
+const FLAG_UP: u8 = 0x01
+const FLAG_UV: u8 = 0x04
+const FLAG_BE: u8 = 0x08
+const FLAG_BS: u8 = 0x10
+const FLAG_AT: u8 = 0x40
+const CREDENTIAL_ID_LEN: u64 = 16
+/// The longest credential id WebAuthn allows.
+const MAX_CREDENTIAL_ID: u64 = 1023
+const MAX_USER_HANDLE: u64 = 64
+/// `SecretKey::MIN_SIZE` of the elliptic-curve crate: a key of fewer bytes
+/// than 32, down to this many, is read with zeros in front.
+const MIN_KEY: u64 = 24
+
+@derive(Copy, Eq, Show) pub enum Error {
+    /// Rust's `Error::BadPasskey`: an rpId, user handle, client data hash or
+    /// credential id that cannot be.
+    BadPasskey,
+    /// Rust's `Error::Malformed`: the stored private key is no key.
+    Malformed,
+    /// Not in Rust, whose `rng` cannot fail: the caller's random bytes gave
+    /// out. Nothing was made.
+    NoRandom,
+}
+
+/// Where random bytes come from: Rust's `rng: &mut impl CryptoRng`.
+pub service Rng {
+    /// All of `buf` and 0, or not 0 (and then `buf` must not be used).
+    fn fill(mut buf: [u8]) -> i32;
+}
+
+/// What the platform returns to the site for a new passkey.
+@derive(Eq) pub struct Registration {
+    credential_id: Vec<u8>
+    /// CBOR `{"fmt":"none","attStmt":{},"authData":..}`.
+    attestation_object: Vec<u8>
+    authenticator_data: Vec<u8>
+    /// The public key as a COSE_Key (inside `authenticator_data` too).
+    public_key_cose: Vec<u8>
+    /// The public key as DER SubjectPublicKeyInfo.
+    public_key_spki: Vec<u8>
+}
+
+/// What the platform returns to the site for a sign-in.
+@derive(Eq) pub struct Assertion {
+    credential_id: Vec<u8>
+    user_handle: Vec<u8>
+    authenticator_data: Vec<u8>
+    /// DER-encoded ECDSA signature over `authenticator_data || client_data_hash`.
+    signature: Vec<u8>
+}
+
+/// A passkey as listed with the system so it can offer Vulti: no key.
+@derive(Eq) pub struct Identity {
+    rp_id: str
+    credential_id: Vec<u8>
+    user_handle: Vec<u8>
+    user_name: str
+}
+
+/// A passkey's own entry shown with the login it belongs to.
+@derive(Eq) pub struct Fold {
+    /// The id of the passkey's own entry.
+    passkey: str
+    /// The id of the login it is shown with.
+    login: str
+}
+
+fn vec_of(b: [u8]) -> Vec<u8> {
+    let v: Vec<u8> = std.Vec.zeroed_u8(b.len())
+    let _ = std.slice.copy_bytes(mut v, b)
+    v
+}
+
+/// A relying party id as WebAuthn allows it: a domain name (not an IP
+/// address in any form a browser reads: `127.1`, `0x7f.1`), lowercased,
+/// without the dots at its end.
+///
+/// As the Rust: what is given back is trimmed before its dots are dropped
+/// and not after, while the host check trims again. `example.com .` comes
+/// back as `example.com ` (with the space), and `10.0.0.1 .` is taken, as
+/// `10.0.0.1 `. See the report, "Found in the Rust".
+pub fn check_rp_id(rp_id: str) -> str fails { Error } {
+    let t = passkey.sites.trim(rp_id)
+    let to = t.len()
+    while to > 0 && t.byte(to - 1) == '.' { to = to - 1 }
+    let r = passkey.sites.lowercase(t[..to])
+    if r.is_empty() || r.starts_with("[") || passkey.sites.ip_of(r).is_some() || passkey.sites.ends_in_number(r) {
+        fail .BadPasskey
+    }
+    if !passkey.sites.is_host(r) { fail .BadPasskey }
+    r
+}
+
+/// Whether `b` (32 bytes) is a scalar in 1..n-1.
+///
+/// Branches on the answer, as the Rust's rejection loop does: a candidate
+/// that is refused is thrown away, and one that is taken is known to be in
+/// range by anyone who has the public key.
+fn usable(b: [u8]) -> bool {
+    try {
+        let k = passkey.p256.secret_of(b)?
+        std.mem.volatile_zero_slice(mut k)
+        true
+    } catch { _ => false }
+}
+
+/// A new passkey for `rp_id` and the site's account. The site's
+/// `user_handle` must be 1 to 64 bytes.
+///
+/// From `Rng`, in this order, as `SigningKey::generate_from_rng` and
+/// `fill_bytes`: 32 bytes for the key, again while they are zero or not
+/// below n; then 16 for the credential id.
+///
+/// The key is made in the room it stays in: no copy of it is left.
+pub fn create(rp_id: str, user_handle: [u8], user_name: str, user_display_name: str, now: u64) -> passkey.entry.Passkey needs { Rng } fails { Error } {
+    let rp = check_rp_id(rp_id)?
+    if user_handle.len() == 0 || user_handle.len() > MAX_USER_HANDLE { fail .BadPasskey }
+    let private_key: Vec<u8> = std.Vec.zeroed_u8(32)
+    let credential_id: Vec<u8> = std.Vec.zeroed_u8(CREDENTIAL_ID_LEN)
+    let have = false
+    while !have {
+        if Rng.fill(mut private_key) != 0 {
+            std.Vec.zeroize(mut private_key)
+            fail .NoRandom
+        }
+        have = usable(private_key)
+    }
+    if Rng.fill(mut credential_id) != 0 {
+        std.Vec.zeroize(mut private_key)
+        fail .NoRandom
+    }
+    passkey.entry.Passkey {
+        rp_id: rp,
+        credential_id,
+        user_handle: vec_of(user_handle),
+        user_name: passkey.sites.trim(user_name).to_owned(),
+        user_display_name: passkey.sites.trim(user_display_name).to_owned(),
+        private_key,
+        created_at: now,
+    }
+}
+
+/// The private key as the 32 bytes of a scalar, into `d`: `SigningKey::
+/// from_slice`'s reading. 32 bytes as they are, 24 to 31 with zeros in
+/// front, any other length refused. The caller wipes `d`.
+///
+/// The branch is on the LENGTH of the stored key, which the Rust branches
+/// on too; none is on its bytes.
+fn scalar_into(p: passkey.entry.Passkey, mut d: [u8; 32]) fails { Error } {
+    let n = p.private_key.len()
+    if n > 32 || n < MIN_KEY { fail .Malformed }
+    let _ = std.slice.copy_bytes(mut d[(32 - n)..32], p.private_key)
+}
+
+/// The public key, uncompressed SEC1 (04 ‖ x ‖ y), into `out`.
+fn public_point(p: passkey.entry.Passkey, mut out: [u8; 65]) fails { Error } {
+    let d: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut d)
+    scalar_into(p, mut d)?
+    let k = try { passkey.p256.secret_of(d)? } catch { _ => { fail .Malformed } }
+    let a = passkey.p256.to_affine(passkey.p256.mul_base(k))
+    std.mem.volatile_zero_slice(mut k)
+    let _ = try { passkey.p256.encode(a, false, mut out)? } catch { _ => { fail .Malformed } }
+}
+
+/// The public key as a COSE_Key: EC2, ES256, P-256, x, y (canonical CTAP2
+/// key order 1, 3, -1, -2, -3). 77 bytes.
+pub fn public_key_cose(p: passkey.entry.Passkey) -> Vec<u8> fails { Error } {
+    let pt: [u8; 65] = [0; 65]
+    public_point(p, mut pt)?
+    let out = std.bytes.Bytes.with_capacity(77)
+    cbor_map(mut out, 5)
+    cbor_int(mut out, 1)
+    cbor_int(mut out, 2) // kty: EC2
+    cbor_int(mut out, 3)
+    cbor_int(mut out, ES256) // alg
+    cbor_int(mut out, -1)
+    cbor_int(mut out, 1) // crv: P-256
+    cbor_int(mut out, -2)
+    cbor_bytes(mut out, pt[1..33])
+    cbor_int(mut out, -3)
+    cbor_bytes(mut out, pt[33..65])
+    out.into_vec()
+}
+
+const SPKI_PREFIX: [u8; 26] = [
+    0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06,
+    0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00,
+]
+
+/// The public key as DER SubjectPublicKeyInfo (id-ecPublicKey, P-256).
+pub fn public_key_spki(p: passkey.entry.Passkey) -> Vec<u8> fails { Error } {
+    let pt: [u8; 65] = [0; 65]
+    public_point(p, mut pt)?
+    let out = std.bytes.Bytes.with_capacity(91)
+    out.push_bytes(SPKI_PREFIX)
+    out.push_bytes(pt)
+    out.into_vec()
+}
+
+/// rpIdHash, flags, a zero counter and, for a registration, the attested
+/// credential data.
+fn authenticator_data(p: passkey.entry.Passkey, attested: bool) -> Vec<u8> fails { Error } {
+    let out = std.bytes.Bytes.with_capacity(37 + 18 + p.credential_id.len() + 77)
+    let rp: [u8] = p.rp_id
+    out.push_bytes(std.crypto.sha256(rp))
+    let flags = FLAG_UP | FLAG_UV | FLAG_BE | FLAG_BS | (if attested { FLAG_AT } else { 0 })
+    out.push_byte(flags)
+    out.push_u32_be(0)
+    if attested {
+        let id_len = p.credential_id.len()
+        if id_len < 1 || id_len > MAX_CREDENTIAL_ID { fail .BadPasskey }
+        out.push_bytes(AAGUID)
+        out.push_u16_be(id_len.to_u16())
+        out.push_bytes(p.credential_id)
+        let cose = public_key_cose(p)?
+        out.push_bytes(cose)
+    }
+    out.into_vec()
+}
+
+fn check_hash(h: [u8]) fails { Error } {
+    if h.len() != 32 { fail .BadPasskey }
+}
+
+/// The response to the site's registration (`navigator.credentials.create`).
+/// `client_data_hash` is SHA-256 of the client data JSON, from the platform.
+pub fn register(p: passkey.entry.Passkey, client_data_hash: [u8]) -> Registration fails { Error } {
+    check_hash(client_data_hash)?
+    let auth_data = authenticator_data(p, true)?
+    let att = std.bytes.Bytes.with_capacity(auth_data.len() + 32)
+    cbor_map(mut att, 3)
+    cbor_text(mut att, "fmt")
+    cbor_text(mut att, "none")
+    cbor_text(mut att, "attStmt")
+    cbor_map(mut att, 0)
+    cbor_text(mut att, "authData")
+    cbor_bytes(mut att, auth_data)
+    Registration {
+        credential_id: p.credential_id.clone(),
+        attestation_object: att.into_vec(),
+        authenticator_data: auth_data,
+        public_key_cose: public_key_cose(p)?,
+        public_key_spki: public_key_spki(p)?,
+    }
+}
+
+/// The response to the site's sign-in (`navigator.credentials.get`).
+///
+/// The key's 32 bytes lie in `d` while this runs and are wiped when it
+/// returns; signing is blood/p256's `sign` (no branch on the key, the nonce
+/// or the digest: reports/crypto/p256.md). A trap skips the wipe.
+pub fn assert(p: passkey.entry.Passkey, client_data_hash: [u8]) -> Assertion fails { Error } {
+    check_hash(client_data_hash)?
+    let auth_data = authenticator_data(p, false)?
+    let msg = std.bytes.Bytes.with_capacity(auth_data.len() + 32)
+    msg.push_bytes(auth_data)
+    msg.push_bytes(client_data_hash)
+    let d: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut d)
+    scalar_into(p, mut d)?
+    let sig: [u8; 64] = [0; 64]
+    try { passkey.p256.sign(d, msg.view_of(), mut sig)? } catch { _ => { fail .Malformed } }
+    let der: [u8; 72] = [0; 72]
+    let n = try { passkey.p256.der_of_sig(sig, mut der)? } catch { _ => { fail .Malformed } }
+    Assertion {
+        credential_id: p.credential_id.clone(),
+        user_handle: p.user_handle.clone(),
+        authenticator_data: auth_data,
+        signature: vec_of(der[0..n]),
+    }
+}
+
+pub fn identity(p: passkey.entry.Passkey) -> Identity {
+    Identity {
+        rp_id: p.rp_id.clone(),
+        credential_id: p.credential_id.clone(),
+        user_handle: p.user_handle.clone(),
+        user_name: p.user_name.clone(),
+    }
+}
+
+/// A copy of a passkey, key and all: the caller wipes it (`wipe`).
+pub fn copy_of(p: passkey.entry.Passkey) -> passkey.entry.Passkey {
+    passkey.entry.Passkey {
+        rp_id: p.rp_id.clone(),
+        credential_id: p.credential_id.clone(),
+        user_handle: p.user_handle.clone(),
+        user_name: p.user_name.clone(),
+        user_display_name: p.user_display_name.clone(),
+        private_key: vec_of(p.private_key),
+        created_at: p.created_at,
+    }
+}
+
+/// Rust wipes the key when a passkey is dropped; Blood has no drop to hang
+/// that on, so whoever is done with one calls this.
+pub fn wipe(mut p: passkey.entry.Passkey) {
+    std.Vec.zeroize(mut p.private_key)
+}
+
+/// The passkeys a sign-in for `rp_id` may use: exactly that rpId, and, if
+/// the site sent an allow list, only those credential ids. An empty `allow`
+/// means any passkey for the rpId (a discoverable sign-in). Copies: the
+/// caller wipes each.
+pub fn pick(passkeys: [passkey.entry.Passkey], rp_id: str, allow: [Vec<u8>]) -> Vec<passkey.entry.Passkey> {
+    let out: Vec<passkey.entry.Passkey> = []
+    let rp = try { check_rp_id(rp_id)? } catch { _ => { return out } }
+    for p in passkeys {
+        if p.rp_id != rp { continue }
+        let allowed = allow.len() == 0
+        for a in allow { allowed = allowed || a.view_of() == p.credential_id.view_of() }
+        if allowed { out.push(copy_of(p)) }
+    }
+    out
+}
+
+/// Rust's `Ord` of byte strings: -1, 0 or 1.
+fn cmp_bytes(a: [u8], b: [u8]) -> i64 {
+    let n = std.num.min(a.len(), b.len())
+    for i in 0..n {
+        if a[i] < b[i] { return -1 }
+        if a[i] > b[i] { return 1 }
+    }
+    if a.len() < b.len() { return -1 }
+    if a.len() > b.len() { return 1 }
+    0
+}
+
+fn cmp_identity(a: Identity, b: Identity) -> i64 {
+    let c = cmp_bytes(a.rp_id, b.rp_id)
+    if c != 0 { return c }
+    let c2 = cmp_bytes(a.user_name, b.user_name)
+    if c2 != 0 { return c2 }
+    cmp_bytes(a.credential_id, b.credential_id)
+}
+
+fn is_live(e: passkey.entry.Entry) -> bool { !e.deleted && e.retired_at == 0 }
+
+/// What to list with the system after an unlock: every live passkey (not
+/// deleted, not retired) that is in the quick tier, by rpId, then user name,
+/// then credential id; those the same in all three in the order given (the
+/// Rust's sort is stable).
+pub fn identities(entries: [passkey.entry.Entry]) -> Vec<Identity> {
+    let found: Vec<Identity> = []
+    for e in entries {
+        if !(e.quick && is_live(e)) { continue }
+        if e.passkey is .Some(p) { found.push(identity(p)) }
+    }
+    // Where each goes: a stable insertion sort of places.
+    let order: Vec<u64> = []
+    for i in 0..found.len() {
+        let at = order.len()
+        while at > 0 && cmp_identity(found[order[at - 1]], found[i]) > 0 { at = at - 1 }
+        order.push(i)
+        let j = order.len() - 1
+        while j > at {
+            order[j] = order[j - 1]
+            j = j - 1
+        }
+        order[at] = i
+    }
+    let out: Vec<Identity> = Vec.with_capacity(found.len())
+    for i in order {
+        out.push(Identity {
+            rp_id: found[i].rp_id.clone(),
+            credential_id: found[i].credential_id.clone(),
+            user_handle: found[i].user_handle.clone(),
+            user_name: found[i].user_name.clone(),
+        })
+    }
+    out
+}
+
+/// Rust's `eq_ignore_ascii_case`.
+fn same_but_case(a: [u8], b: [u8]) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() {
+        let x = if a[i] >= 'A' && a[i] <= 'Z' { a[i] + 32 } else { a[i] }
+        let y = if b[i] >= 'A' && b[i] <= 'Z' { b[i] + 32 } else { b[i] }
+        if x != y { return false }
+    }
+    true
+}
+
+/// Which passkey entries are shown with which login, in order of the
+/// passkey entry's id.
+///
+/// A passkey's own entry (live, no password, no code, not an item or a
+/// file) goes with a live login that has a password and no passkey of its
+/// own, the same username (letter case aside) and the same site as the
+/// passkey's rpId (its registrable domain). With several such logins: the
+/// one whose host is the rpId itself, then the oldest, then the lowest id.
+/// A passkey with no user name, or with no such login, stays its own entry.
+///
+/// `psl` is what the Public Suffix List says of each login's host and each
+/// passkey's rpId (`passkey.sites.Domain`).
+pub fn folds(entries: [passkey.entry.Entry], psl: [passkey.sites.Domain]) -> Vec<Fold> fails { passkey.sites.UnknownDomain } {
+    // The logins, by their place in `entries`, and the site of each.
+    let logins: Vec<u64> = []
+    let sites: Vec<str> = []
+    for i in 0..entries.len() {
+        let e = entries[i]
+        if !(is_live(e) && e.passkey.is_none() && e.item.is_none() && e.file.is_none()
+            && !e.password.is_empty() && !e.username.is_empty()) { continue }
+        if passkey.sites.site_of_login(e.host, psl)? is .Some(site) {
+            logins.push(i)
+            sites.push(site)
+        }
+    }
+    let found: Vec<Fold> = []
+    for e in entries {
+        if !(is_live(e) && e.password.is_empty() && e.totp.is_none() && e.item.is_none() && e.file.is_none()
+            && !e.username.is_empty()) { continue }
+        let .Some(pk) = e.passkey else { continue }
+        let site = try { passkey.sites.normalize_host(pk.rp_id, psl)? } catch { passkey.sites.BadHost { .. } => continue, _ => ? }
+        // The least by (not the rpId itself, created, id); the first of equals.
+        let best: Option<u64> = .None
+        for k in 0..logins.len() {
+            let l = entries[logins[k]]
+            if sites[k] != site || !same_but_case(l.username, e.username) { continue }
+            let .Some(b) = best else { best = .Some(logins[k]); continue }
+            if fold_key_less(l, entries[b], pk.rp_id) { best = .Some(logins[k]) }
+        }
+        if best is .Some(b) { found.push(Fold { passkey: e.id.clone(), login: entries[b].id.clone() }) }
+    }
+    let order: Vec<u64> = []
+    for i in 0..found.len() {
+        let at = order.len()
+        while at > 0 && cmp_bytes(found[order[at - 1]].passkey, found[i].passkey) > 0 { at = at - 1 }
+        order.push(i)
+        let j = order.len() - 1
+        while j > at {
+            order[j] = order[j - 1]
+            j = j - 1
+        }
+        order[at] = i
+    }
+    let out: Vec<Fold> = Vec.with_capacity(found.len())
+    for i in order { out.push(Fold { passkey: found[i].passkey.clone(), login: found[i].login.clone() }) }
+    out
+}
+
+/// Whether login `a` comes strictly before `b` for a passkey of `rp_id`.
+fn fold_key_less(a: passkey.entry.Entry, b: passkey.entry.Entry, rp_id: str) -> bool {
+    let ea = same_but_case(passkey.sites.trim(a.host), rp_id)
+    let eb = same_but_case(passkey.sites.trim(b.host), rp_id)
+    if ea != eb { return ea }
+    if a.created_at != b.created_at { return a.created_at < b.created_at }
+    cmp_bytes(a.id, b.id) < 0
+}
+
+/// The client data JSON a platform must build itself when it is not handed
+/// a hash (Android for native apps). `kind` is `webauthn.create` or
+/// `webauthn.get`; `origin` is the verified origin. The members in the order
+/// serde_json writes a `json!` object: by name.
+pub fn client_data_json(kind: str, challenge: [u8], origin: str) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("{\"challenge\":\"")
+    out.push_str(base64url(challenge))
+    out.push_str("\",\"crossOrigin\":false,\"origin\":")
+    std.json.push_str(mut out, origin)
+    out.push_str(",\"type\":")
+    std.json.push_str(mut out, kind)
+    out.push_byte('}')
+    out.to_str() ?? ""
+}
+
+const B64: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+
+/// Base64url without padding, as WebAuthn uses for ids and challenges.
+/// For public data: it reads its table by the data.
+pub fn base64url(data: [u8]) -> str {
+    let out = std.bytes.Bytes.with_capacity((data.len() + 2) / 3 * 4)
+    let at: u64 = 0
+    while at < data.len() {
+        let left = std.num.min(data.len() - at, 3)
+        let n: u64 = data[at].to_u64() << 16
+        if left > 1 { n = n | (data[at + 1].to_u64() << 8) }
+        if left > 2 { n = n | data[at + 2].to_u64() }
+        for i in 0..left + 1 { out.push_byte(B64.byte((n >> (18 - 6 * i)) & 63)) }
+        at = at + left
+    }
+    out.to_str() ?? ""
+}
+
+// ------------------------------------------------------------------- JSON
+
+/// A passkey from its JSON, or `.None` where `serde_json::from_str` fails.
+pub fn parse(json: [u8]) -> Option<passkey.entry.Passkey> {
+    let doc = passkey.sjson.Doc.parse(json, passkey.sjson.Limits {})?
+    passkey.entry.Passkey.from_json(doc.root())
+}
+
+/// The passkey's JSON, as `serde_json::to_string`, onto `out`. It holds the
+/// key as hex: `out` should have the room already (181 bytes and the texts,
+/// each at most six times as long written), so that it does not move and
+/// leave a copy, and the caller wipes it.
+pub fn write_json(p: passkey.entry.Passkey, mut out: std.bytes.Bytes) { p.write_json(mut out) }
+
+/// What Rust's `Debug` shows of a passkey, as far as this port goes: never
+/// the key. (Rust's own form quotes its texts by `str`'s `Debug`, which is
+/// not ported; this is for logs, not compared with it.)
+pub fn show(p: passkey.entry.Passkey) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("Passkey { rp_id: ")
+    std.json.push_str(mut out, p.rp_id)
+    out.push_str(", credential_id: \"")
+    for x in p.credential_id {
+        out.push_byte(std.enc.hex_digit_lower((x >> 4).to_u64()))
+        out.push_byte(std.enc.hex_digit_lower((x & 15).to_u64()))
+    }
+    out.push_str("\", user_name: ")
+    std.json.push_str(mut out, p.user_name)
+    out.push_str(", private_key: \"<redacted>\" }")
+    out.to_str() ?? ""
+}
+
+// ------------------------------------------------------------------- CBOR
+//
+// Just enough deterministic CBOR (RFC 8949 §4.2.1) for WebAuthn's
+// structures, WRITTEN only: passkey.rs reads no CBOR. What is written:
+// unsigned and negative integers, byte strings, text strings and map heads,
+// each with the shortest head that holds its number. No arrays, tags,
+// floats, simple values or lengths left open.
+
+fn cbor_head(mut out: std.bytes.Bytes, major: u8, n: u64) {
+    let m = major << 5
+    if n <= 23 {
+        out.push_byte(m | n.to_u8())
+    } else if n <= 0xff {
+        out.push_byte(m | 24)
+        out.push_byte(n.to_u8())
+    } else if n <= 0xffff {
+        out.push_byte(m | 25)
+        out.push_u16_be(n.to_u16())
+    } else if n <= 0xffffffff {
+        out.push_byte(m | 26)
+        out.push_u32_be(n.to_u32())
+    } else {
+        out.push_byte(m | 27)
+        out.push_u64_be(n)
+    }
+}
+
+pub fn cbor_int(mut out: std.bytes.Bytes, v: i64) {
+    if v >= 0 { cbor_head(mut out, 0, v.to_u64()) } else { cbor_head(mut out, 1, (-1 - v).to_u64()) }
+}
+
+pub fn cbor_bytes(mut out: std.bytes.Bytes, b: [u8]) {
+    cbor_head(mut out, 2, b.len())
+    out.push_bytes(b)
+}
+
+pub fn cbor_text(mut out: std.bytes.Bytes, s: str) {
+    cbor_head(mut out, 3, s.len())
+    out.push_str(s)
+}
+
+pub fn cbor_map(mut out: std.bytes.Bytes, pairs: u64) {
+    cbor_head(mut out, 5, pairs)
+}

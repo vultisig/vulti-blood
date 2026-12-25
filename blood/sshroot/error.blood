@@ -1,0 +1,27 @@
+// EXPERIMENT, not shipped (reports/crypto/sshroot.md).
+//
+// The kinds of vulti-core's `Error` (error.rs) that ssh.rs and frost.rs
+// give, under the same names.
+namespace sshroot
+
+@derive(Copy, Eq, Show) pub enum Error {
+    /// A device id of zero, a device with no share, or a device asked to
+    /// co-sign with itself.
+    BadDeviceId,
+    /// Not a point of the group, or the identity.
+    BadPoint,
+    /// Not as many signers as the key takes.
+    NotEnoughDevices { need: u64, have: u64 },
+    /// A key id that is not 16 bytes; a share that is no scalar.
+    Malformed,
+    /// What was sealed does not open.
+    Decrypt,
+    /// Bytes that are no SSH sign-in and no SSH signature, or a sign-in
+    /// that names another key.
+    NotSignable,
+    /// A commitment or a share that is not one, nonces of another key or
+    /// another commitment, a signature that does not verify.
+    SignFailed,
+    /// Not a public key of ours.
+    BadSshKey,
+}

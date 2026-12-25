@@ -1,0 +1,467 @@
+// EXPERIMENT, not shipped (reports/crypto/sshroot.md).
+//
+// Port of vulti-core's ssh.rs (docs/SPEC.md 6.31): the formats Vulti's SSH
+// agent speaks, and what it may sign.
+//
+// * Keys. Two kinds: `ssh-ed25519`, a key two devices sign with together
+//   (root.blood), and `ecdsa-sha2-nistp256`, a key in one device's
+//   hardware. Their public key blobs (RFC 4253 6.6, RFC 5656 3.1, RFC 8709
+//   4), the `authorized_keys` line, and the signature blobs.
+// * What may be signed. `Signable.parse` accepts two shapes and nothing
+//   else: the data of a public-key sign-in (RFC 4252 7, and OpenSSH's
+//   host-bound form), which must name the very key that signs it; and an
+//   `SSHSIG` signature (OpenSSH PROTOCOL.sshsig), a hash under a namespace.
+//   A `Signable` has private fields and no other constructor: the functions
+//   of root.blood that sign take one, never bytes.
+// * The agent protocol (draft-ietf-sshm-ssh-agent): list keys, sign; every
+//   other request is refused. Frames are `length (4) || body`; the
+//   functions here read a body and write whole frames.
+//
+// Nothing here is secret: every function is VARIABLE TIME on purpose. The
+// one primitive used is the P-256 point check and the DER reader of
+// blood/p256 (copies), and SHA-256 of std.crypto.
+namespace sshroot.ssh
+
+/// The key type of a key two devices sign with together.
+pub const ED25519: str = "ssh-ed25519"
+/// The key type of a key in one device's hardware.
+pub const ECDSA_P256: str = "ecdsa-sha2-nistp256"
+
+/// The field of an `ssh` item that names a key two devices sign with
+/// together: its key id (root.blood), 32 hex characters.
+pub const KEY_ID: str = "key_id"
+/// The field of an `ssh` item that says who signs with it: `SIGNER_TWO`, or
+/// `device:<id>` for a key in that device's hardware.
+pub const SIGNER: str = "signer"
+/// `SIGNER` of a key two devices sign with together.
+pub const SIGNER_TWO: str = "two"
+
+const HOST_BOUND: str = "publickey-hostbound-v00@openssh.com"
+const SSHSIG: str = "SSHSIG"
+const MSG_USERAUTH_REQUEST: u8 = 50
+
+/// One of our two key types (in the core: the type's name).
+@derive(Copy, Eq, Show) pub enum Kind { Ed25519, EcdsaP256 }
+
+pub fn Kind.name(k: Kind) -> str {
+    match k { .Ed25519 => ED25519, .EcdsaP256 => ECDSA_P256 }
+}
+
+/// An SSH `string`: its length, big-endian, and its bytes.
+fn string(mut r: std.bytes.Reader) -> Option<[u8]> {
+    let n = r.u32_be()?
+    r.take(n.to_u64())
+}
+
+fn put(mut out: std.bytes.Bytes, s: [u8]) {
+    out.push_u32_be(s.len().to_u32())
+    out.push_bytes(s)
+}
+
+fn owned(s: [u8]) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.with_capacity(s.len())
+    b.push_bytes(s)
+    b
+}
+
+/// The public key blob of an `ssh-ed25519` key.
+pub fn ed25519_blob(key: [u8; 32]) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(51)
+    put(mut out, ED25519)
+    put(mut out, key)
+    out
+}
+
+/// The public key blob of an `ecdsa-sha2-nistp256` key, from its X9.63
+/// form (65 bytes, uncompressed).
+pub fn ecdsa_p256_blob(x963: [u8]) -> std.bytes.Bytes fails { sshroot.Error } {
+    if x963.len() != 65 || x963[0] != 4 { fail .BadSshKey }
+    let on_curve = try { let _ = sshroot.p256.decode_key(x963)?; true } catch { _ => false }
+    if !on_curve { fail .BadSshKey }
+    let out = std.bytes.Bytes.with_capacity(104)
+    put(mut out, ECDSA_P256)
+    put(mut out, "nistp256")
+    put(mut out, x963)
+    out
+}
+
+/// The key type a public key blob names, if it is one of ours and the blob
+/// is well formed.
+pub fn key_type(blob: [u8]) -> Kind fails { sshroot.Error } {
+    let r = std.bytes.Reader.new(blob)
+    let .Some(name) = string(mut r) else { fail .BadSshKey }
+    if std.bytes.eq(name, ED25519) {
+        let .Some(key) = string(mut r) else { fail .BadSshKey }
+        if key.len() == 32 && r.is_empty() { return .Ed25519 }
+    } else if std.bytes.eq(name, ECDSA_P256) {
+        let .Some(curve) = string(mut r) else { fail .BadSshKey }
+        let named = std.bytes.eq(curve, "nistp256")
+        let .Some(p) = string(mut r) else { fail .BadSshKey }
+        let point = owned(p)
+        if named && r.is_empty() {
+            let good = try { let _ = ecdsa_p256_blob(point.view_of())?; true } catch { _ => false }
+            if good { return .EcdsaP256 }
+        }
+    }
+    fail .BadSshKey
+}
+
+// ------------------------------------------------------------------ base64
+
+const B64: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+/// Standard base64, padded.
+fn base64(data: [u8]) -> str {
+    let letters: [u8] = B64
+    let out = std.bytes.Bytes.with_capacity((data.len() + 2) / 3 * 4)
+    let at: u64 = 0
+    while at < data.len() {
+        let have = if data.len() - at >= 3 { 3 } else { data.len() - at }
+        let n: u32 = data[at].to_u32() << 16
+        if have > 1 { n = n | (data[at + 1].to_u32() << 8) }
+        if have > 2 { n = n | data[at + 2].to_u32() }
+        for i in 0..4 {
+            if i <= have {
+                out.push_byte(letters[((n >> (18 - 6 * i.to_u32())) & 63).to_u64()])
+            } else {
+                out.push_byte('=')
+            }
+        }
+        at = at + 3
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+fn b64_value(c: u8) -> Option<u32> {
+    if c >= 'A' && c <= 'Z' { return .Some((c - 'A').to_u32()) }
+    if c >= 'a' && c <= 'z' { return .Some((c - 'a').to_u32() + 26) }
+    if c >= '0' && c <= '9' { return .Some((c - '0').to_u32() + 52) }
+    if c == '+' { return .Some(62) }
+    if c == '/' { return .Some(63) }
+    .None
+}
+
+/// The bytes of base64 text, as the core reads it (align-core): padding at
+/// the end is dropped whatever its length, then every character must be a
+/// letter of the alphabet; bits left over at the end are dropped, so one
+/// letter more than the bytes take is read past. (The branch align-rules
+/// refuses that last case; this is align-core's reading.)
+fn unbase64(text: [u8]) -> Option<std.bytes.Bytes> {
+    let end = text.len()
+    while end > 0 && text[end - 1] == '=' { end = end - 1 }
+    let out = std.bytes.Bytes.with_capacity(end * 3 / 4)
+    let acc: u32 = 0
+    let bits: u32 = 0
+    for i in 0..end {
+        let v = b64_value(text[i])?
+        acc = (acc << 6) | v
+        bits = bits + 6
+        if bits >= 8 {
+            bits = bits - 8
+            out.push_byte(((acc >> bits) & 255).to_u8())
+            acc = acc & ((1 << bits) - 1)
+        }
+    }
+    .Some(move out)
+}
+
+// --------------------------------------------------------------- characters
+
+/// Rust's `char::is_control`: the category Cc.
+fn is_control(c: u32) -> bool { c < 32 || (c >= 127 && c < 160) }
+
+/// Rust's `char::is_whitespace`: Unicode's White_Space.
+fn is_space(c: u32) -> bool {
+    (c >= 9 && c <= 13) || c == 0x20 || c == 0x85 || c == 0xA0 || c == 0x1680
+        || (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F
+        || c == 0x205F || c == 0x3000
+}
+
+/// A comment as it may stand on an `authorized_keys` line: one line, no
+/// control characters, no space around it.
+fn clean_comment(comment: str) -> str {
+    let kept: Vec<u32> = []
+    for c: u32 in comment.chars() {
+        if !is_control(c) { kept.push(c) }
+    }
+    let from: u64 = 0
+    while from < kept.len() && is_space(kept[from]) { from = from + 1 }
+    let to = kept.len()
+    while to > from && is_space(kept[to - 1]) { to = to - 1 }
+    let out = ""
+    for i in from..to { std.text.push_char(mut out, std.text.Char(kept[i])) }
+    out
+}
+
+/// The `authorized_keys` line of a public key blob: `type base64 comment`.
+pub fn authorized_key(blob: [u8], comment: str) -> str fails { sshroot.Error } {
+    let kind = key_type(blob)?
+    let said = clean_comment(comment)
+    let line = "${kind.name()} ${base64(blob)}"
+    if !said.is_empty() {
+        line.push(" ")
+        line.push(said)
+    }
+    line
+}
+
+/// Where the first `most` words of a text lie, as Rust's `split_whitespace`
+/// cuts them.
+fn words(text: str, most: u64) -> Vec<(u64, u64)> {
+    let all: Vec<(u64, u64)> = []
+    let from: Option<u64> = .None
+    for (at, c) in text.char_indices() {
+        let space = is_space(c)
+        if from is .Some(f) && space {
+            all.push((f, at))
+            from = .None
+            if all.len() == most { return all }
+        }
+        if from.is_none() && !space { from = .Some(at) }
+    }
+    if from is .Some(f) { all.push((f, text.len())) }
+    all
+}
+
+/// The public key blob on an `authorized_keys` line of one of our key types.
+pub fn authorized_key_blob(line: str) -> std.bytes.Bytes fails { sshroot.Error } {
+    let two = words(line, 2)
+    if two.len() < 2 { fail .BadSshKey }
+    let (k0, k1) = two[0]
+    let (b0, b1) = two[1]
+    let bytes: [u8] = line
+    let .Some(blob) = unbase64(bytes[b0..b1]) else { fail .BadSshKey }
+    let kind = key_type(blob.view_of())?
+    if !std.bytes.eq(bytes[k0..k1], kind.name()) { fail .BadSshKey }
+    blob
+}
+
+/// A public key blob's fingerprint, as `ssh-keygen -l` prints it: `SHA256:`
+/// and the unpadded base64 of its SHA-256.
+pub fn fingerprint(blob: [u8]) -> str {
+    let hash = std.crypto.sha256(blob)
+    let text = base64(hash)
+    let bytes: [u8] = text
+    let end = bytes.len()
+    while end > 0 && bytes[end - 1] == '=' { end = end - 1 }
+    "SHA256:${text[..end]}"
+}
+
+/// The signature blob of an Ed25519 signature (RFC 8709 6).
+pub fn ed25519_signature(signature: [u8; 64]) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(83)
+    put(mut out, ED25519)
+    put(mut out, signature)
+    out
+}
+
+/// A big-endian unsigned number as an SSH `mpint`: no needless zeros, and
+/// one where the top bit would make it negative.
+fn mpint(bytes: [u8]) -> std.bytes.Bytes {
+    let start: u64 = 0
+    while start < bytes.len() && bytes[start] == 0 { start = start + 1 }
+    let out = std.bytes.Bytes.with_capacity(bytes.len() + 1)
+    if start < bytes.len() && bytes[start] >= 0x80 { out.push_byte(0) }
+    out.push_bytes(bytes[start..])
+    out
+}
+
+/// The signature blob of an ECDSA P-256 signature over SHA-256, from its
+/// DER form, as the hardware gives it (RFC 5656 3.1.2).
+pub fn ecdsa_p256_signature(der: [u8]) -> std.bytes.Bytes fails { sshroot.Error } {
+    let rs: [u8; 64] = [0; 64]
+    let read = try { sshroot.p256.sig_of_der(der, mut rs)?; true } catch { _ => false }
+    if !read { fail .SignFailed }
+    let inner = std.bytes.Bytes.with_capacity(74)
+    put(mut inner, mpint(rs[0..32]).view_of())
+    put(mut inner, mpint(rs[32..64]).view_of())
+    let out = std.bytes.Bytes.with_capacity(100)
+    put(mut out, ECDSA_P256)
+    put(mut out, inner.view_of())
+    out
+}
+
+// ----------------------------------------------------------- what is signed
+
+/// What a request to sign is.
+pub enum Use {
+    /// A sign-in as `user`. `host_key` is the server's public key blob when
+    /// the client bound the request to it (OpenSSH 8.9 and later).
+    Login { user: str, host_key: Option<std.bytes.Bytes> }
+    /// A signature of a file or message, of the kind `name` ("git" for a
+    /// commit or tag, "file"): the core's `namespace`.
+    Signature { name: str }
+}
+
+/// Bytes Vulti may sign with an SSH key, and what they are. Made by
+/// `Signable.parse` and by nothing else.
+pub struct Signable {
+    priv bytes: std.bytes.Bytes,
+    priv what: Use,
+    /// The key a sign-in names; a signature names none.
+    priv key: Option<std.bytes.Bytes>,
+}
+
+/// Characters that draw nothing, or that turn the text around them: with
+/// one in it, a name on an approval sheet is not what it looks like
+/// (Unicode's Default_Ignorable_Code_Point, and the line and paragraph
+/// separators).
+const HIDDEN: [(u32, u32); 17] = [
+    (0xAD, 0xAD), (0x34F, 0x34F), (0x61C, 0x61C), (0x115F, 0x1160), (0x17B4, 0x17B5), (0x180B, 0x180F),
+    (0x200B, 0x200F), (0x2028, 0x202E), (0x2060, 0x206F), (0x3164, 0x3164), (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF),
+    (0xFFA0, 0xFFA0), (0xFFF0, 0xFFFB), (0x1BCA0, 0x1BCA3), (0x1D173, 0x1D17A), (0xE0000, 0xE0FFF),
+]
+
+fn hidden(c: u32) -> bool {
+    for (low, high) in HIDDEN { if c >= low && c <= high { return true } }
+    false
+}
+
+/// Text to show a user: printable, all of it seen, and short.
+fn shown(bytes: [u8], max: u64) -> Option<str> {
+    let text = try { std.text.from_utf8_slice(bytes)? } catch { std.Malformed { .. } => return .None }
+    let n: u64 = 0
+    for c: u32 in text.chars() {
+        n = n + 1
+        if is_control(c) || is_space(c) || hidden(c) { return .None }
+    }
+    if n == 0 || n > max { return .None }
+    .Some(move text)
+}
+
+/// `data`, if it is something Vulti signs with the key `key` (its public
+/// key blob). `.NotSignable` for anything else, and for a sign-in that
+/// names another key; `.BadSshKey` when `key` is no key of ours.
+pub fn Signable.parse(data: [u8], key: [u8]) -> Signable fails { sshroot.Error } {
+    let kind = key_type(key)?
+    let magic: [u8] = SSHSIG
+    let is_signature = data.len() >= magic.len() && std.bytes.eq(data[..magic.len()], magic)
+    let what = if is_signature { signature(data[magic.len()..]) } else { login(data, kind, key) }
+    let .Some(u) = move what else { fail .NotSignable }
+    let named: Option<std.bytes.Bytes> = .None
+    if u is .Login { .. } { named = .Some(owned(key)) }
+    Signable { bytes: owned(data), what: move u, key: move named }
+}
+
+fn login(data: [u8], kind: Kind, key: [u8]) -> Option<Use> {
+    let r = std.bytes.Reader.new(data)
+    let session = string(mut r)?
+    if session.len() < 16 || session.len() > 64 || r.u8()? != MSG_USERAUTH_REQUEST { return .None }
+    let user = shown(string(mut r)?, 255)?
+    if !std.bytes.eq(string(mut r)?, "ssh-connection") { return .None }
+    let method = string(mut r)?
+    let bound = std.bytes.eq(method, HOST_BOUND)
+    if !bound && !std.bytes.eq(method, "publickey") { return .None }
+    if r.u8()? != 1 || !std.bytes.eq(string(mut r)?, kind.name()) || !std.bytes.eq(string(mut r)?, key) { return .None }
+    let host_key: Option<std.bytes.Bytes> = .None
+    if bound { host_key = .Some(owned(string(mut r)?)) }
+    if r.is_empty() { .Some(Use.Login { user, host_key }) } else { .None }
+}
+
+/// After the `SSHSIG` magic: namespace, reserved, hash name, hash.
+fn signature(rest: [u8]) -> Option<Use> {
+    let r = std.bytes.Reader.new(rest)
+    let name = shown(string(mut r)?, 64)?
+    if string(mut r)?.len() != 0 { return .None }
+    let hash = string(mut r)?
+    let want: u64 = if std.bytes.eq(hash, "sha256") { 32 } else if std.bytes.eq(hash, "sha512") { 64 } else { return .None }
+    if string(mut r)?.len() != want || !r.is_empty() { return .None }
+    .Some(Use.Signature { name })
+}
+
+/// The bytes to sign.
+pub fn Signable.bytes(s: Signable) -> [u8] { s.bytes.view_of() }
+
+pub fn Signable.what(s: Signable) -> view Use { s.what }
+
+/// Refuses a sign-in that names a key other than the Ed25519 key `public`:
+/// what root.blood checks before it signs.
+pub fn Signable.check_ed25519(s: Signable, public: [u8; 32]) fails { sshroot.Error } {
+    if s.key is .Some(k) {
+        if !std.bytes.eq(k.view_of(), ed25519_blob(public).view_of()) { fail .NotSignable }
+    }
+}
+
+// ------------------------------------------------------------------ the agent
+
+/// The largest request body the agent reads.
+pub const AGENT_MAX_BODY: u64 = 262144
+
+const AGENT_FAILURE: u8 = 5
+const AGENTC_REQUEST_IDENTITIES: u8 = 11
+const AGENT_IDENTITIES_ANSWER: u8 = 12
+const AGENTC_SIGN_REQUEST: u8 = 13
+const AGENT_SIGN_RESPONSE: u8 = 14
+
+/// A request to the agent.
+pub enum AgentRequest {
+    /// List the keys.
+    Identities
+    /// Sign `data` with the key whose public key blob is `key`.
+    Sign { key: std.bytes.Bytes, data: std.bytes.Bytes }
+    /// Anything else, or a malformed request: answer `agent_failure`.
+    Other
+}
+
+/// The length of the body that follows a frame's four-byte header, or
+/// `.None` when it is empty or too long to be a request (close the
+/// connection).
+pub fn agent_body_length(header: [u8]) -> Option<u32> {
+    if header.len() != 4 { return .None }
+    let r = std.bytes.Reader.new(header)
+    let n = r.u32_be()?
+    if n >= 1 && n.to_u64() <= AGENT_MAX_BODY { .Some(n) } else { .None }
+}
+
+/// Read a request's body.
+pub fn agent_request(body: [u8]) -> AgentRequest {
+    let r = std.bytes.Reader.new(body)
+    let .Some(kind) = r.u8() else { return .Other }
+    if kind == AGENTC_REQUEST_IDENTITIES && r.is_empty() { return .Identities }
+    if kind != AGENTC_SIGN_REQUEST { return .Other }
+    let .Some(k) = string(mut r) else { return .Other }
+    let key = owned(k)
+    let .Some(d) = string(mut r) else { return .Other }
+    let data = owned(d)
+    // The flags pick an RSA hash; our keys have one each.
+    if r.u32_be().is_none() || !r.is_empty() { return .Other }
+    .Sign { key, data }
+}
+
+fn frame(body: std.bytes.Bytes) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(body.len() + 4)
+    put(mut out, body.view_of())
+    out
+}
+
+/// A key the agent lists: its public key blob and its comment.
+pub struct Identity { pub blob: std.bytes.Bytes, pub comment: str }
+
+/// The answer to `AgentRequest.Identities`: each key's public key blob and
+/// comment.
+pub fn agent_identities(keys: [Identity]) -> std.bytes.Bytes {
+    let body = std.bytes.Bytes.new()
+    body.push_byte(AGENT_IDENTITIES_ANSWER)
+    body.push_u32_be(keys.len().to_u32())
+    for k in keys {
+        put(mut body, k.blob.view_of())
+        put(mut body, clean_comment(k.comment))
+    }
+    frame(body)
+}
+
+/// The answer to `AgentRequest.Sign`: a signature blob (`ed25519_signature`,
+/// `ecdsa_p256_signature`).
+pub fn agent_signature(signature: [u8]) -> std.bytes.Bytes {
+    let body = std.bytes.Bytes.new()
+    body.push_byte(AGENT_SIGN_RESPONSE)
+    put(mut body, signature)
+    frame(body)
+}
+
+/// The answer to anything refused.
+pub fn agent_failure() -> std.bytes.Bytes {
+    let body = std.bytes.Bytes.new()
+    body.push_byte(AGENT_FAILURE)
+    frame(body)
+}

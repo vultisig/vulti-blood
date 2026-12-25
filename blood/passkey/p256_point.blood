@@ -1,0 +1,301 @@
+// A COPY of blood/p256/point.blood (harness-passkey/sync-copies.sh): do not edit.
+// EXPERIMENT, not shipped (reports/crypto/p256.md).
+//
+// Points of the curve y^2 = x^3 - 3x + b: SEC1 decoding and encoding, the
+// complete addition formulas of Renes, Costello and Batina ("Complete
+// addition formulas for prime order elliptic curves", 2016, algorithms 4 and
+// 6, for a = -3), and scalar multiplication.
+//
+// Constant time: `add`, `double`, `mul`, `mul_base` and `to_affine` have no
+// branch, index or early exit that depends on a coordinate or a scalar. The
+// formulas are complete, so P + P, P + (-P) and the identity take the same
+// path as any other sum. `mul` reads its table of sixteen multiples by
+// going over all sixteen with masks. `decode` is VARIABLE TIME and marked
+// so: what it reads is a public key or a point from the wire.
+namespace passkey.p256
+
+@derive(Copy, Eq, Show) pub enum Error {
+    /// Not the SEC1 encoding of a point of the curve (or the identity where a
+    /// public key is wanted).
+    BadPoint,
+    /// A scalar that is not below n, or zero where a secret key is wanted.
+    BadScalar,
+    /// A signature that is not two numbers in 1..n-1, or not strict DER.
+    BadSignature,
+    /// Hash-to-curve with no domain separation tag.
+    BadInput,
+    /// The caller's room is too small.
+    Room,
+}
+
+/// A point in projective coordinates (X : Y : Z), the affine point
+/// (X / Z, Y / Z); the identity is (0 : 1 : 0). Coordinates in Montgomery
+/// form.
+@derive(Copy) pub struct Point {
+    x: [u64; 4],
+    y: [u64; 4],
+    z: [u64; 4],
+}
+
+/// An affine point: x and y in Montgomery form, or the identity (`inf` 1,
+/// x and y zero).
+@derive(Copy) pub struct Affine {
+    x: [u64; 4],
+    y: [u64; 4],
+    inf: u64,
+}
+
+@inline(always) fn fmul(a: [u64; 4], b: [u64; 4]) -> [u64; 4] { mmul(a, b, FP) }
+@inline(always) fn fsqr(a: [u64; 4]) -> [u64; 4] { mmul(a, a, FP) }
+@inline(always) fn fadd(a: [u64; 4], b: [u64; 4]) -> [u64; 4] { madd(a, b, FP) }
+@inline(always) fn fsub(a: [u64; 4], b: [u64; 4]) -> [u64; 4] { msub(a, b, FP) }
+@inline(always) fn fdbl(a: [u64; 4]) -> [u64; 4] { madd(a, a, FP) }
+@inline(always) fn ftriple(a: [u64; 4]) -> [u64; 4] { madd(madd(a, a, FP), a, FP) }
+
+pub fn identity() -> Point {
+    let zero: [u64; 4] = [0; 4]
+    Point { x: zero, y: FP.one, z: zero }
+}
+
+pub fn generator() -> Point { Point { x: GX, y: GY, z: FP.one } }
+
+pub fn point_of(a: Affine) -> Point {
+    // The identity has x = y = 0: it becomes (0 : 1 : 0).
+    let m = mask_of(a.inf)
+    let zero: [u64; 4] = [0; 4]
+    Point { x: a.x, y: csel(m, FP.one, a.y), z: csel(m, zero, FP.one) }
+}
+
+/// 1 if the point is the identity.
+pub fn Point.is_identity(p: Point) -> u64 { is_zero(p.z) }
+
+/// P + Q, for any P and Q (algorithm 4).
+pub fn add(p: Point, q: Point) -> Point {
+    let xx = fmul(p.x, q.x)
+    let yy = fmul(p.y, q.y)
+    let zz = fmul(p.z, q.z)
+    let xy = fsub(fmul(fadd(p.x, p.y), fadd(q.x, q.y)), fadd(xx, yy))
+    let yz = fsub(fmul(fadd(p.y, p.z), fadd(q.y, q.z)), fadd(yy, zz))
+    let xz = fsub(fmul(fadd(p.x, p.z), fadd(q.x, q.z)), fadd(xx, zz))
+
+    let bzz3 = ftriple(fsub(xz, fmul(CURVE_B, zz)))
+    let yy_m = fsub(yy, bzz3)
+    let yy_p = fadd(yy, bzz3)
+
+    let zz3 = ftriple(zz)
+    let bxz3 = ftriple(fsub(fmul(CURVE_B, xz), fadd(zz3, xx)))
+    let xx3_m = fsub(ftriple(xx), zz3)
+
+    Point {
+        x: fsub(fmul(yy_p, xy), fmul(yz, bxz3)),
+        y: fadd(fmul(yy_p, yy_m), fmul(xx3_m, bxz3)),
+        z: fadd(fmul(yy_m, yz), fmul(xy, xx3_m)),
+    }
+}
+
+/// 2 P, for any P (algorithm 6).
+pub fn double(p: Point) -> Point {
+    let xx = fsqr(p.x)
+    let yy = fsqr(p.y)
+    let zz = fsqr(p.z)
+    let xy2 = fdbl(fmul(p.x, p.y))
+    let xz2 = fdbl(fmul(p.x, p.z))
+
+    let bzz3 = ftriple(fsub(fmul(CURVE_B, zz), xz2))
+    let yy_m = fsub(yy, bzz3)
+    let yy_p = fadd(yy, bzz3)
+    let y_frag = fmul(yy_p, yy_m)
+    let x_frag = fmul(yy_m, xy2)
+
+    let zz3 = ftriple(zz)
+    let bxz6 = ftriple(fsub(fmul(CURVE_B, xz2), fadd(zz3, xx)))
+    let xx3_m = fsub(ftriple(xx), zz3)
+
+    let yz2 = fdbl(fmul(p.y, p.z))
+    Point {
+        x: fsub(x_frag, fmul(bxz6, yz2)),
+        y: fadd(y_frag, fmul(xx3_m, bxz6)),
+        z: fdbl(fdbl(fmul(yz2, yy))),
+    }
+}
+
+pub fn neg(p: Point) -> Point { Point { x: p.x, y: mneg(p.y, FP), z: p.z } }
+
+/// `a` if mask is all ones, else `b`.
+@inline(always)
+fn psel(mask: u64, a: Point, b: Point) -> Point {
+    Point { x: csel(mask, a.x, b.x), y: csel(mask, a.y, b.y), z: csel(mask, a.z, b.z) }
+}
+
+fn wipe_point(mut p: Point) {
+    std.mem.volatile_zero_slice(mut p.x)
+    std.mem.volatile_zero_slice(mut p.y)
+    std.mem.volatile_zero_slice(mut p.z)
+}
+
+/// k P, for any P and any k below 2^(64 N), k as plain limbs (not
+/// Montgomery). A fixed window of 4 bits from the top: four doublings and
+/// one addition per window, always. The table entry is chosen by reading
+/// all sixteen.
+pub fn mul(p: Point, k: [u64; 4]) -> Point {
+    let table: [Point; 16] = [identity(); 16]
+    table[1] = p
+    for i in 2..16 { table[i] = add(table[i - 1], p) }
+    let acc = identity()
+    for w in 0..N {
+        let word = k[N - 1 - w]
+        for s in 0..16 {
+            acc = double(double(double(double(acc))))
+            let digit = (word >> (60 - 4 * s)) & 15
+            let pick = identity()
+            for j in 0..16 {
+                let m = mask_of(std.crypto.ct_is_zero_u64(j ^ digit))
+                pick = psel(m, table[j], pick)
+            }
+            acc = add(acc, pick)
+            wipe_point(mut pick)
+        }
+    }
+    // The multiples of a secret point (ECDH's own key is the scalar, but a
+    // table of a blinded point would tell as much).
+    for i in 0..16 { wipe_point(mut table[i]) }
+    acc
+}
+
+/// k G.
+pub fn mul_base(k: [u64; 4]) -> Point { mul(generator(), k) }
+
+/// The affine point. One inversion; the identity (Z = 0) comes out as
+/// x = y = 0 with `inf` set, by the same steps.
+pub fn to_affine(p: Point) -> Affine {
+    let zi = minv(p.z, FP)
+    Affine { x: fmul(p.x, zi), y: fmul(p.y, zi), inf: is_zero(p.z) }
+}
+
+/// x^3 - 3x + b.
+fn curve_rhs(x: [u64; 4]) -> [u64; 4] {
+    fadd(fsub(fmul(fsqr(x), x), ftriple(x)), CURVE_B)
+}
+
+/// A square root of `a` and 1, or anything and 0 if it has none.
+pub fn fsqrt(a: [u64; 4]) -> ([u64; 4], u64) {
+    let r = mpow_public(a, P_SQRT_E, FP)
+    (r, eq(fsqr(r), a))
+}
+
+/// 1 if the number (out of Montgomery form) is odd.
+pub fn is_odd(a: [u64; 4]) -> u64 { from_mont(a, FP)[0] & 1 }
+
+/// The field element of BYTES big-endian bytes below p.
+fn field_of(b: [u8]) -> [u64; 4] fails { Error } requires b.len == BYTES {
+    let x = limbs_of(b)
+    if lt(x, FP.m) == 0 { fail .BadPoint }
+    to_mont(x, FP)
+}
+
+/// Octet-String-to-Elliptic-Curve-Point of SEC1 §2.3.4, as the `p256` crate
+/// reads it: the identity (00), compressed (02, 03 ‖ x), uncompressed
+/// (04 ‖ x ‖ y), and the crate's "compact" form (05 ‖ x: of the two points
+/// with that x, the one with the smaller y). Coordinates must be below p and
+/// the point on the curve. Hybrid forms (06, 07) are refused.
+///
+/// VARIABLE TIME: the bytes are public.
+pub fn decode(b: [u8]) -> Affine fails { Error } {
+    if b.len() == 0 { fail .BadPoint }
+    let tag = b[0]
+    let zero: [u64; 4] = [0; 4]
+    if tag == 0 {
+        if b.len() != 1 { fail .BadPoint }
+        return Affine { x: zero, y: zero, inf: 1 }
+    }
+    if tag == 4 {
+        if b.len() != 1 + 2 * BYTES { fail .BadPoint }
+        // The crate reads y first: the order only matters to which is refused
+        // first, and both give the same answer.
+        let y = field_of(b[(1 + BYTES)..(1 + 2 * BYTES)])?
+        let x = field_of(b[1..(1 + BYTES)])?
+        if eq(fsqr(y), curve_rhs(x)) == 0 { fail .BadPoint }
+        return Affine { x: x, y: y, inf: 0 }
+    }
+    if tag != 2 && tag != 3 && tag != 5 { fail .BadPoint }
+    if b.len() != 1 + BYTES { fail .BadPoint }
+    let x = field_of(b[1..(1 + BYTES)])?
+    let (beta, ok) = fsqrt(curve_rhs(x))
+    if ok == 0 { fail .BadPoint }
+    let other = mneg(beta, FP)
+    if tag == 5 {
+        // The smaller of y and p - y.
+        let smaller = lt(from_mont(beta, FP), from_mont(other, FP))
+        return Affine { x: x, y: csel(mask_of(smaller), beta, other), inf: 0 }
+    }
+    let want_odd = (tag & 1).to_u64()
+    let same = (is_odd(beta) ^ want_odd) ^ 1
+    Affine { x: x, y: csel(mask_of(same), beta, other), inf: 0 }
+}
+
+/// A public key: a point that is not the identity.
+pub fn decode_key(b: [u8]) -> Affine fails { Error } {
+    let a = decode(b)?
+    if a.inf == 1 { fail .BadPoint }
+    a
+}
+
+/// Elliptic-Curve-Point-to-Octet-String: 02/03 ‖ x (33 bytes) when
+/// `compress`, else 04 ‖ x ‖ y (65); the identity is the one byte 00. Gives
+/// how many bytes. Constant time but for the identity's length.
+pub fn encode(a: Affine, compress: bool, mut out: [u8]) -> u64 fails { Error } {
+    if out.len() == 0 { fail .Room }
+    if a.inf == 1 {
+        out[0] = 0
+        return 1
+    }
+    let n = if compress { 1 + BYTES } else { 1 + 2 * BYTES }
+    if out.len() < n { fail .Room }
+    let y = from_mont(a.y, FP)
+    bytes_of(from_mont(a.x, FP), mut out[1..(1 + BYTES)])
+    if compress {
+        out[0] = (2 | (y[0] & 1)).to_u8()
+    } else {
+        out[0] = 4
+        bytes_of(y, mut out[(1 + BYTES)..(1 + 2 * BYTES)])
+    }
+    n
+}
+
+/// The scalar of BYTES big-endian bytes below n, as plain limbs.
+pub fn scalar_of(b: [u8]) -> [u64; 4] fails { Error } {
+    if b.len() != BYTES { fail .BadScalar }
+    let k = limbs_of(b)
+    // Whether a scalar is in range is not a secret: a key that is not is
+    // refused.
+    if lt(k, FQ.m) == 0 { fail .BadScalar }
+    k
+}
+
+/// A secret key: a scalar in 1..n-1.
+pub fn secret_of(b: [u8]) -> [u64; 4] fails { Error } {
+    let k = scalar_of(b)?
+    if is_zero(k) == 1 { fail .BadScalar }
+    k
+}
+
+/// ECDH as Vulti's core does it (`(peer.to_projective() * secret)
+/// .to_affine().x()`, quick.rs, seal.rs): the x-coordinate of secret × peer,
+/// BYTES bytes into `out`, which the caller wipes. `secret` is BYTES
+/// big-endian bytes in 1..n-1; `peer` a SEC1 public key.
+pub fn ecdh(secret: [u8], peer: [u8], mut out: [u8]) fails { Error } {
+    if out.len() < BYTES { fail .Room }
+    let k = secret_of(secret)?
+    defer std.mem.volatile_zero_slice(mut k)
+    let q = decode_key(peer)?
+    let shared = mul(point_of(q), k)
+    let a = to_affine(shared)
+    wipe_point(mut shared)
+    // Cannot be: the group has prime order and neither factor is zero.
+    if a.inf == 1 { fail .BadPoint }
+    let x = from_mont(a.x, FP)
+    bytes_of(x, mut out[0..BYTES])
+    std.mem.volatile_zero_slice(mut x)
+    std.mem.volatile_zero_slice(mut a.x)
+    std.mem.volatile_zero_slice(mut a.y)
+}

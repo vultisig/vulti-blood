@@ -1,0 +1,20 @@
+Package {
+    name: "passkey"
+    version: "0.1.0"
+    // EXPERIMENT (reports/crypto/passkey.md): vulti-core's passkey.rs in
+    // Blood on blood/p256, exported for the differential harness
+    // (../../harness-passkey). Not shipped.
+    ffi: Ffi { symbols: [
+        "vpk_create",
+        "vpk_json",
+        "vpk_public",
+        "vpk_register",
+        "vpk_assert",
+        "vpk_pick",
+        "vpk_identities",
+        "vpk_folds",
+        "vpk_text",
+        "vpk_cbor",
+        "vpk_verify",
+    ] }
+}

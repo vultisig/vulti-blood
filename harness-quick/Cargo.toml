@@ -1,0 +1,32 @@
+# EXPERIMENT (reports/crypto/quick.md): blood/quick against vulti-core's
+# quick.rs itself. A crate of its own, outside the repo's workspace.
+[package]
+name = "vq-quick"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+# The real module, read-only. Cargo.lock is a copy of that worktree's.
+vulti-core = { path = "/Users/dev/Dev/Vulti/worktrees/align-core/crates/vulti-core" }
+# The versions of Vulti's Cargo.lock (worktrees/align-core).
+psl = "=2.1.265"          # the Public Suffix List the Blood side asks for
+serde = "=1.0.229"
+serde_json = "=1.0.157"
+rand_core = "=0.10.1"
+hex = "=0.4.3"
+# Only for what quick.rs keeps private: a slot's tag and key (lib.rs, `slot`).
+p256 = { version = "=0.14.0", features = ["arithmetic", "group-digest"] }
+hkdf = "=0.13.0"
+sha2 = "=0.11.3"
+chacha20poly1305 = "=0.10.1"
+
+[profile.release]
+opt-level = 3
+debug = false
+lto = true          # as Vulti's release profile
+
+[profile.test]
+opt-level = 3

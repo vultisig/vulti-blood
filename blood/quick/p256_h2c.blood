@@ -1,0 +1,130 @@
+// A COPY of blood/p256/h2c.blood (harness-quick/sync-copies.sh): edit the source.
+// EXPERIMENT, not shipped (reports/crypto/p256.md).
+//
+// Hashing to the curve, RFC 9380: the suite P256_XMD:SHA-256_SSWU_RO_
+// (§8.2), as `p256::NistP256::hash_from_bytes` does it and quick.rs and
+// vaults.rs of Vulti's core use it. expand_message_xmd with SHA-256
+// (std.crypto's), two field elements of 48 bytes each, the simplified SWU
+// map (§6.6.2, straight-line version of §F.2), and their sum.
+//
+// Constant time in the message (quick.rs hashes a secret): the map has no
+// branch on a field element, only masks; its two exponentiations are to the
+// public exponents (p - 3) / 4 and p - 2. The lengths of the message and of
+// the tag are not hidden.
+namespace quick.p256
+
+/// L of RFC 9380 §5.1 for P-256: ceil((256 + 128) / 8) bytes per element.
+pub const H2C_L: u64 = 48
+
+/// What is hashed in place of a tag (§5.3.1): itself up to 255 bytes, else
+/// its SHA-256 under a prefix. With its length byte after it.
+struct Tag {
+    bytes: [u8; 256],
+    /// With the length byte.
+    len: u64,
+}
+
+fn tag_of(dst: [u8]) -> Tag fails { Error } {
+    if dst.len() == 0 { fail .BadInput }
+    let t = Tag { bytes: [0; 256], len: 0 }
+    if dst.len() > 255 {
+        let h = std.crypto.Sha256.new()
+        h.update("H2C-OVERSIZE-DST-")
+        h.update(dst)
+        let d = h.finish()
+        let _ = std.slice.copy_bytes(mut t.bytes[0..32], d)
+        t.bytes[32] = 32
+        t.len = 33
+    } else {
+        let _ = std.slice.copy_bytes(mut t.bytes[0..dst.len()], dst)
+        t.bytes[dst.len()] = dst.len().to_u8()
+        t.len = dst.len() + 1
+    }
+    t
+}
+
+/// expand_message_xmd (§5.3.1) with SHA-256, to all of `out`: up to
+/// 255 × 32 bytes. `out` is the caller's to wipe.
+pub fn expand_xmd(msg: [u8], dst: [u8], mut out: [u8]) fails { Error } {
+    let n = out.len()
+    if n == 0 || n > 255 * 32 || n > 65535 { fail .BadInput }
+    let t = tag_of(dst)?
+    let zeros: [u8; 64] = [0; 64]
+    let lib: [u8; 3] = [(n >> 8).to_u8(), (n & 255).to_u8(), 0]
+    let h = std.crypto.Sha256.new()
+    h.update(zeros)
+    h.update(msg)
+    h.update(lib)
+    h.update(t.bytes[0..t.len])
+    let b0 = h.finish()
+    defer std.mem.volatile_zero(mut b0)
+    let bi: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut bi)
+    let at: u64 = 0
+    let i: u64 = 1
+    while at < n {
+        // b_1 = H(b_0 ‖ 1 ‖ tag), b_i = H((b_0 xor b_(i-1)) ‖ i ‖ tag).
+        let x: [u8; 32] = [0; 32]
+        for j in 0..32 { x[j] = b0[j] ^ bi[j] }
+        let ctr: [u8; 1] = [i.to_u8()]
+        let hi = std.crypto.Sha256.new()
+        hi.update(x)
+        hi.update(ctr)
+        hi.update(t.bytes[0..t.len])
+        hi.finish_into_wipe(mut bi)
+        std.mem.volatile_zero(mut x)
+        let take = std.num.min(32, n - at)
+        let _ = std.slice.copy_bytes(mut out[at..(at + take)], bi[0..take])
+        at = at + take
+        i = i + 1
+    }
+}
+
+/// The simplified SWU map for a = -3 (§F.2, with sqrt_ratio for
+/// p = 3 mod 4, §F.2.1.2): a field element to a point of the curve. Never
+/// the identity.
+pub fn sswu(u: [u64; 4]) -> Affine {
+    let a = mneg(ftriple(FP.one), FP)
+    let tv1 = fmul(SSWU_Z, fsqr(u))
+    let tv2 = fadd(fsqr(tv1), tv1)
+    let tv3 = fmul(CURVE_B, fadd(tv2, FP.one))
+    // tv4 = CMOV(Z, -tv2, tv2 != 0)
+    let tv4 = fmul(a, csel(mask_of(is_zero(tv2)), SSWU_Z, mneg(tv2, FP)))
+    let tv6 = fsqr(tv4)
+    // tv2 = (tv3^2 + A tv4^2) tv3 + B tv4^3 ; tv6 = tv4^3
+    let num = fmul(fadd(fsqr(tv3), fmul(a, tv6)), tv3)
+    let den = fmul(tv6, tv4)
+    let gx = fadd(num, fmul(CURVE_B, den))
+    let x = fmul(tv1, tv3)
+
+    // sqrt_ratio(gx, den)
+    let uv = fmul(gx, den)
+    let y1 = fmul(mpow_public(fmul(fsqr(den), uv), P_C1, FP), uv)
+    let y2 = fmul(y1, SSWU_C2)
+    let is_square = eq(fmul(fsqr(y1), den), gx)
+    let sq = mask_of(is_square)
+    let yr = csel(sq, y1, y2)
+
+    let y = fmul(fmul(tv1, u), yr)
+    let x2 = csel(sq, tv3, x)
+    let y3 = csel(sq, yr, y)
+    // The sign of u.
+    let same = (is_odd(u) ^ is_odd(y3)) ^ 1
+    let y4 = csel(mask_of(same), y3, mneg(y3, FP))
+    Affine { x: fmul(x2, minv(tv4, FP)), y: y4, inf: 0 }
+}
+
+/// hash_to_curve (§3): a point for the message, under the tag.
+pub fn hash_to_curve(msg: [u8], dst: [u8]) -> Point fails { Error } {
+    let uniform: [u8; 96] = [0; 96]
+    defer std.mem.volatile_zero(mut uniform)
+    expand_xmd(msg, dst, mut uniform)?
+    let u0 = reduce_wide(uniform[0..H2C_L], FP)
+    let u1 = reduce_wide(uniform[H2C_L..(2 * H2C_L)], FP)
+    let q0 = sswu(u0)
+    let q1 = sswu(u1)
+    std.mem.volatile_zero_slice(mut u0)
+    std.mem.volatile_zero_slice(mut u1)
+    // The cofactor is 1: nothing to clear.
+    add(point_of(q0), point_of(q1))
+}
