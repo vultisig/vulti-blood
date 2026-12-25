@@ -19,7 +19,7 @@ fn put(b: [u8], mut out: [u8]) -> i32 {
 }
 
 /// genpass.generate_password over the supplied random bytes: how many of
-/// them it used (u32), then the password. It goes from its `Secret` to
+/// them it used (u32), then the password. It goes from its block to
 /// `out` with no copy between; the caller wipes `out` and `random`.
 @export("vb_genpass_generate_password")
 pub fn vb_genpass_generate_password(words: u64, digits: u64, special: u64, random: [u8], mut out: [u8]) -> i32 {
@@ -30,9 +30,9 @@ pub fn vb_genpass_generate_password(words: u64, digits: u64, special: u64, rando
     }
     let used = rng.finish()
     let .Some(p) = move made else { return NONE }
-    let b = std.crypto.Secret.expose_bytes(p)
+    let b = p.bytes()
     let n = if out.len() < 4 { TOO_SMALL } else { put(b, mut out[4..]) }
-    std.crypto.Secret.wipe(move p)
+    p.wipe()
     if n < 0 { return n }
     for i in 0..4 { out[i] = (used >> (8 * i)).to_u8() }
     n + 4
@@ -53,8 +53,8 @@ pub fn vb_genpass_generate_password_system(words: u64, digits: u64, special: u64
         }
     }
     let .Some(p) = move made else { return NONE }
-    let n = put(std.crypto.Secret.expose_bytes(p), mut out)
-    std.crypto.Secret.wipe(move p)
+    let n = put(p.bytes(), mut out)
+    p.wipe()
     n
 }
 

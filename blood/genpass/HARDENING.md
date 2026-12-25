@@ -23,7 +23,7 @@ Blood only:
 |---|---|---|---|
 | 6 | `ByteRng` was `Copy`, as the lint asked: a copy hands out the same bytes again. | It is a `linear struct`, ended by `finish`. The compiler refuses a copy or a forgotten one, and the lint is satisfied with nothing silenced. | `blood check`, `blood lint` |
 | 7 | The library could not make a password by itself. | `vb_genpass_generate_password_system` draws from `std.sys.Random.Live`; the package has the one capability `.Random`. `out` must hold the longest password (84 bytes) for every style, so a caller cannot ask again until a short one fits. | "the system's random source"; harness `the_system_export_keeps_the_rules`, `the_systems_random_source_is_even_too` |
-| 8 | The password was a `str`. | A `std.crypto.Secret<Bytes>`: it cannot be printed, and the compiler refuses a caller that does not wipe it. Made in one block, copied once, into `out`. | "a password is made in one block that never moves" |
+| 8 | The password was a `str`. | A linear `Password` (a `std.crypto.Secret<Bytes>` until 2026-12-25; that is one block more): it cannot be printed, and the compiler refuses a caller that does not wipe it. Made in one block, copied once, into `out`. | "a password is made in one block that never moves" |
 
 The word table in Blood is `const STARTS: [u16; 2049]`, 4 KB, filled in by the
 compiler. The offsets are used in place, because a function cannot return a

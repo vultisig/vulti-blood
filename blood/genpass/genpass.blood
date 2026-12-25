@@ -24,25 +24,33 @@ pub const MAX_WORDS: u8 = 10
 pub const DEFAULT_WORDS: u8 = 3
 
 const WORD_COUNT: u64 = 2048
-/// Where each word starts in `WORDS`, and where one more would. The
+/// Each word of `WORDS` as a password has it, its first letter a capital, in
+/// the bytes of a number (the first the lowest), with zeros after it. The
 /// compiler fills it in, and refuses a list of another length (`bounds_check`)
 /// or shape (`assert`).
-const STARTS: [u16; 2049] = starts(WORDS)
+const CAPITALISED: [u64; 2048] = capitalised(WORDS)
 /// The longest word of the list.
 const LONGEST_WORD: u64 = 8
 /// Room for the longest password there is.
 pub const LONGEST: u64 = 84
 
-fn starts(words: str) -> [u16; 2049] {
-    let out = [0u16; 2049]
+fn capitalised(words: str) -> [u64; 2048] {
+    let out = [0u64; 2048]
     let n: u64 = 0
+    let len: u64 = 0
     for i in 0..words.len() {
-        if words.byte(i) == '\n' {
+        let c = words.byte(i)
+        if c == '\n' {
+            assert len > 0
             n = n + 1
-            out[n] = (i + 1).to_u16()
+            len = 0
+        } else {
+            assert c >= 'a' && c <= 'z' && len < LONGEST_WORD
+            out[n] = out[n] | (if len == 0 { c - 32 } else { c }).to_u64() << (8 * len)
+            len = len + 1
         }
     }
-    assert n == WORD_COUNT && out[n].to_u64() == words.len()
+    assert n == WORD_COUNT && len == 0
     out
 }
 
@@ -69,6 +77,7 @@ pub struct Malformed {}
 fn zone(n: u32) -> u32 { std.u32.MAX - (std.u32.MAX % n) }
 
 /// A uniform integer in `0..n` (rejection sampling, so no bias).
+@inline(always)
 fn below(mut rng: ByteRng, n: u32) -> u32 fails { NoRandom } {
     loop {
         let x = rng.next_u32()?
@@ -76,29 +85,43 @@ fn below(mut rng: ByteRng, n: u32) -> u32 fails { NoRandom } {
     }
 }
 
-/// A new password, in a `Secret`: it cannot be printed, and the compiler
-/// refuses a caller that does not wipe it. It is written once, into a block
-/// with room for the longest password of its style and so never moved.
-pub fn generate_password(style: PasswordStyle, mut rng: ByteRng) -> std.crypto.Secret<std.bytes.Bytes> fails { Malformed, NoRandom } {
+/// A password made here. `linear`: it cannot be printed or copied, and the
+/// compiler refuses a caller that does not `wipe` it. (`std.crypto.Secret`
+/// would hold the text's block in a second one.)
+pub linear struct Password { priv text: std.bytes.Bytes }
+
+pub fn Password.bytes(p: Password) -> [u8] from { p } { p.text.view_of() }
+
+/// The end of it: the whole block is overwritten.
+pub fn Password.wipe(move p: Password) {
+    let Password { text } = move p
+    text.zeroize()
+}
+
+/// A new password. It is written once, into a block with room for the
+/// longest password of its style and so never moved.
+pub fn generate_password(style: PasswordStyle, mut rng: ByteRng) -> Password fails { Malformed, NoRandom } {
     if style.words < MIN_WORDS || style.words > MAX_WORDS { fail Malformed {} }
     let out = std.bytes.Bytes.with_capacity(style.words.to_u64() * LONGEST_WORD + 4)
     errdefer out.zeroize()
     for _ in 0..style.words {
         let i = below(mut rng, WORD_COUNT.to_u32())?.to_u64()
-        // Views of a constant cannot be returned, so there is no `word(i)`.
-        let w: [u8] = WORDS[STARTS[i].to_u64()..STARTS[i + 1].to_u64() - 1]
-        // The list is a-z only (tested).
-        out.push_byte(std.text.ascii_upper(w[0]))
-        out.push_bytes(w[1..])
+        // All eight bytes, then only the letters are kept: there is room.
+        let w = CAPITALISED[i]
+        let at = out.len()
+        out.push_u64_le(w)
+        out.truncate(at + LONGEST_WORD - std.u64.leading_zeros(w) / 8)
     }
     if style.digits {
         let d = below(mut rng, 1000)?
-        for place in [100u32, 10, 1] { out.push_byte('0' + (d / place % 10).to_u8()) }
+        out.push_byte('0' + (d / 100).to_u8())
+        out.push_byte('0' + (d / 10 % 10).to_u8())
+        out.push_byte('0' + (d % 10).to_u8())
     }
     if style.special {
         out.push_byte(SPECIALS.byte(below(mut rng, SPECIALS.len().to_u32())?.to_u64()))
     }
-    std.crypto.Secret.new(move out)
+    Password { text: move out }
 }
 
 /// What one try takes from the system: 16 draws, where the longest style
@@ -110,7 +133,7 @@ const TRY_BYTES: u64 = 64
 /// bytes should they run out in refused draws (all but never). No bias
 /// comes of that: which value a kept draw has does not depend on how many
 /// were refused before it. The bytes are wiped.
-pub fn generate_password_system(style: PasswordStyle) -> std.crypto.Secret<std.bytes.Bytes> needs { std.sys.Random } fails { Malformed, std.os.Errno } {
+pub fn generate_password_system(style: PasswordStyle) -> Password needs { std.sys.Random } fails { Malformed, std.os.Errno } {
     if style.words < MIN_WORDS || style.words > MAX_WORDS { fail Malformed {} }
     loop {
         let random = std.sys.Random.bytes(TRY_BYTES)?
@@ -216,13 +239,17 @@ pub fn human_duration(secs: f64) -> str {
     if y >= 1e6 { return "${scaled(y / 1e6)} million years" }
     let y = y.to_u64()
     if y == 1 { return "1 year" }
-    let digits = "$y"
-    let out = ""
-    for i in 0..digits.len() {
-        if i > 0 && (digits.len() - i) % 3 == 0 { out.push(",") }
-        out.push(digits[i..i + 1])
-    }
-    "$out years"
+    if y < 1000 { return "$y years" }
+    // Under a million: one comma.
+    let n = if y >= 100000 { 3u64 } else if y >= 10000 { 2 } else { 1 }
+    let out: [u8; 13] = [0, 0, 0, ',', 0, 0, 0, ' ', 'y', 'e', 'a', 'r', 's']
+    out[0] = '0' + (y / 100000).to_u8()
+    out[1] = '0' + (y / 10000 % 10).to_u8()
+    out[2] = '0' + (y / 1000 % 10).to_u8()
+    out[4] = '0' + (y / 100 % 10).to_u8()
+    out[5] = '0' + (y / 10 % 10).to_u8()
+    out[6] = '0' + (y % 10).to_u8()
+    try { std.bytes.to_str_ascii(out[3 - n..])? } catch { std.Malformed { .. } => "" }
 }
 
 /// A count of millions or billions: one decimal under ten ("4.8", "4").

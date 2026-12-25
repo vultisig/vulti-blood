@@ -1,0 +1,64 @@
+small-first-letter
+genpass.blood
+(if len == 0 { c - 32 } else { c })
+c
+
+letter-cut
+genpass.blood
+LONGEST_WORD - std.u64.leading_zeros(w) / 8)
+LONGEST_WORD - 1 - std.u64.leading_zeros(w) / 8)
+
+zeros-kept
+genpass.blood
+        out.truncate(at + LONGEST_WORD - std.u64.leading_zeros(w) / 8)\n
+        let _ = at\n
+
+last-word-never
+genpass.blood
+below(mut rng, WORD_COUNT.to_u32())
+below(mut rng, WORD_COUNT.to_u32() - 1)
+
+digits-turned
+genpass.blood
+out.push_byte('0' + (d / 100).to_u8())
+out.push_byte('0' + (d % 10).to_u8())
+
+zone-one-more
+genpass.blood
+if x < zone(n) { break
+if x <= zone(n) { break
+
+eleven-words
+genpass.blood
+pub const MAX_WORDS: u8 = 10
+pub const MAX_WORDS: u8 = 11
+
+no-comma
+genpass.blood
+[0, 0, 0, ',', 0,
+[0, 0, 0, '.', 0,
+
+hundred-thousands-lost
+genpass.blood
+if y >= 100000 { 3u64 }
+if y > 100000 { 3u64 }
+
+tens-of-years
+genpass.blood
+if y < 1000 { return
+if y < 100 { return
+
+one-second-is-under
+genpass.blood
+|| secs < 1.0 { return
+|| secs <= 1.0 { return
+
+bits-not-floored
+genpass.blood
+std.f64.floor(bits)
+std.f64.round(bits)
+
+careless-is-proper
+genpass.blood
+careless_secs: half / CARELESS
+careless_secs: half / PROPER

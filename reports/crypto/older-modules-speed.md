@@ -95,3 +95,57 @@ of a password are looked up in tables by their value on both sides. The number a
 word becomes (up to 13 letters of a password) is overwritten after use like the
 bytes before it; the wipe checks look for the password as text and would not
 find a copy of the number in a register or a spill.
+
+## genpass
+
+**Nothing is over 1.00.** `generate_password` 1.99 to 0.81. `crack_times` is within
+a few hundredths of 1.00 (single runs 0.83 to 1.29, at 2 to 4 ns); it was not changed.
+
+| Operation | Rust µs | Blood before µs | Blood now µs | Before | Now (three runs) | Now, clang |
+|---|--:|--:|--:|--:|--:|--:|
+| password_bits, the default | 0.003 | 0.001 | 0.001 | 0.45 | 0.46 (0.46 to 0.46) | 0.45 |
+| crack_times, the default | 0.002 | 0.002 | 0.002 | 0.99 | 0.96 (0.96 to 1.04) | 0.97 |
+| strength_line, the default | 0.122 | 0.099 | 0.075 | 0.81 | 0.62 (0.56 to 0.62) | 0.61 |
+| generate_password, the default | 0.025 | 0.056 | 0.021 | 1.99 | 0.81 (0.81 to 0.82) | 0.81 |
+| generate_password, the default, the system's random | 1.011 | 0.390 | 0.340 | 0.38 | 0.34 (0.33 to 0.36) | 0.34 |
+| password_bits, 5 bare words | 0.002 | 0.001 | 0.001 | 0.59 | 0.59 (0.56 to 0.59) | 0.59 |
+| crack_times, 5 bare words | 0.003 | 0.003 | 0.002 | 0.83 | 0.84 (0.83 to 1.06) | 0.84 |
+| strength_line, 5 bare words | 0.145 | 0.132 | 0.075 | 0.90 | 0.51 (0.47 to 0.51) | 0.51 |
+| generate_password, 5 bare words | 0.032 | 0.071 | 0.020 | 2.02 | 0.63 (0.63 to 0.66) | 0.64 |
+| generate_password, 5 bare words, the system's random | 1.054 | 0.424 | 0.347 | 0.39 | 0.33 (0.32 to 0.34) | 0.33 |
+| password_bits, 10 words | 0.003 | 0.001 | 0.001 | 0.46 | 0.46 (0.46 to 0.53) | 0.45 |
+| crack_times, 10 words | 0.004 | 0.004 | 0.003 | 0.94 | 0.93 (0.93 to 1.29) | 0.91 |
+| strength_line, 10 words | 0.056 | 0.034 | 0.030 | 0.53 | 0.54 (0.52 to 0.54) | 0.53 |
+| generate_password, 10 words | 0.064 | 0.155 | 0.034 | 1.86 | 0.52 (0.52 to 0.54) | 0.55 |
+| generate_password, 10 words, the system's random | 2.481 | 0.562 | 0.349 | 0.20 | 0.14 (0.14 to 0.15) | 0.15 |
+| human_duration: under a second | 0.015 | 0.001 | 0.003 | 0.18 | 0.17 (0.16 to 0.17) | 0.17 |
+| human_duration: 45 seconds | 0.043 | 0.033 | 0.033 | 0.75 | 0.78 (0.60 to 0.80) | 0.78 |
+| human_duration: 10 hours | 0.044 | 0.038 | 0.037 | 0.84 | 0.84 (0.65 to 0.86) | 0.81 |
+| human_duration: 7 months | 0.044 | 0.039 | 0.035 | 0.78 | 0.80 (0.53 to 0.81) | 0.77 |
+| human_duration: 11,000 years | 0.079 | 0.108 | 0.039 | 1.32 | 0.49 (0.44 to 0.50) | 0.50 |
+| human_duration: 4.8 million years | 0.143 | 0.059 | 0.053 | 0.35 | 0.37 (0.32 to 0.37) | 0.37 |
+| human_duration: 23 billion years | 0.107 | 0.071 | 0.054 | 0.48 | 0.50 (0.50 to 0.57) | 0.50 |
+| human_duration: more than a trillion years | 0.015 | 0.017 | 0.008 | 0.72 | 0.55 (0.55 to 0.58) | 0.54 |
+
+The Rust leaves wiping the password to its caller; the benchmark wipes on both
+sides. "The system's random": Blood asks the system once a password, the Rust once
+a draw.
+
+**What was done**
+- Each word is one constant of eight bytes, its capital already set: one load and
+  one store instead of a checked piece of a text, copied.
+- `generate_password` gives a linear `Password` instead of a
+  `std.crypto.Secret<Bytes>`: the same rules (no printing, no copying, no leaving it
+  unwiped), one block of memory instead of two. The test that counts blocks says
+  1 now.
+- The digits are written without dividing by a variable; "11,000 years" is put
+  together in place.
+
+Same bytes for the same draws, and the same draws taken: the harness compares how
+many random bytes were used.
+
+**Rerun after the last change:** 6,000,000 comparisons over two seeds, 0
+mismatches; with clang one seed, 3,000,000, 0 mismatches; the vectors (2,438), the
+statistics, the wipe checks; 13 of 13 broken copies caught; 12 Blood tests.
+
+**Secrets.** Which word is loaded depends on the draw, as before and as in the Rust.

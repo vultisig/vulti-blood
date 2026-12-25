@@ -1,0 +1,92 @@
+// The operations of `genpass` in loops of their own, for harness-genpass's
+// bin/genpass-speed.rs. scripts/bench-lib.sh puts it beside a copy of the
+// package.
+namespace genpass.bench
+
+/// Gives a count of what came out, and in `ns` the time of the loop.
+/// 1 password_bits, 2 crack_times, 3 strength_line, 4 human_duration of the
+/// f64 with the bits `x`, 5 generate_password over `random`, 6
+/// generate_password_system; those two wiped.
+@export("vbb_genpass")
+pub fn vbb_genpass(op: i64, times: u64, words: u64, on: u64, x: u64, random: [u8], mut ns: [u8]) -> u64 {
+    let style = genpass.PasswordStyle { words: words.to_u8(), digits: on & 1 != 0, special: on & 2 != 0 }
+    let start = std.perf.now_ns()
+    let n = if op == 1 {
+        bits(times, style)
+    } else if op == 2 {
+        crack(times, style)
+    } else if op == 3 {
+        lines(times, style)
+    } else if op == 4 {
+        durations(times, std.f64.from_bits(x))
+    } else if op == 5 {
+        made(times, style, random)
+    } else {
+        provide { std.sys.Random.Live } { system(times, style) }
+    }
+    std.bytes.store_u64_le_slice(mut ns, 0, std.perf.now_ns() - start)
+    n
+}
+
+/// The style again, so that no answer is worked out once for all times.
+@inline(always)
+fn anew(s: genpass.PasswordStyle) -> genpass.PasswordStyle {
+    genpass.PasswordStyle { words: s.words.black_box(), digits: s.digits.black_box(), special: s.special.black_box() }
+}
+
+@inline(never)
+fn bits(times: u64, style: genpass.PasswordStyle) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { n = n + genpass.password_bits(anew(style)).to_u64().black_box() }
+    n
+}
+@inline(never) @overflow(wrap)
+fn crack(times: u64, style: genpass.PasswordStyle) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times {
+        let t = genpass.crack_times(anew(style))
+        n = n + (t.careless_secs.to_bits() ^ t.proper_secs.to_bits()).black_box()
+    }
+    n
+}
+@inline(never)
+fn lines(times: u64, style: genpass.PasswordStyle) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { n = n + genpass.strength_line(anew(style)).len().black_box() }
+    n
+}
+@inline(never)
+fn durations(times: u64, secs: f64) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { n = n + genpass.human_duration(secs.black_box()).len().black_box() }
+    n
+}
+@inline(never)
+fn made(times: u64, style: genpass.PasswordStyle, random: [u8]) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times {
+        let rng = genpass.ByteRng.new(random)
+        let p = try { Option.Some(genpass.generate_password(anew(style), mut rng)?) } catch {
+            genpass.Malformed { .. } | genpass.NoRandom { .. } => .None
+        }
+        let _ = rng.finish()
+        let .Some(p) = move p else { return 0 }
+        n = n + p.bytes().len().black_box()
+        p.wipe()
+    }
+    n
+}
+/// The lengths differ from draw to draw: only how many were made.
+@inline(never)
+fn system(times: u64, style: genpass.PasswordStyle) -> u64 needs { std.sys.Random } {
+    let n: u64 = 0
+    for _ in 0..times {
+        let p = try { Option.Some(genpass.generate_password_system(anew(style))?) } catch {
+            genpass.Malformed { .. } | std.os.Errno { .. } => .None
+        }
+        let .Some(p) = move p else { return 0 }
+        n = n + 1
+        p.wipe()
+    }
+    n
+}

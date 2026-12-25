@@ -17,10 +17,10 @@ fn stream(seed: u64, n: u64) -> Vec<u8> {
     out
 }
 
-/// The text of a password, wiping its `Secret`.
-fn text(move p: std.crypto.Secret<std.bytes.Bytes>) -> str {
-    let s = std.text.from_utf8_lossy(std.crypto.Secret.expose_bytes(p))
-    std.crypto.Secret.wipe(move p)
+/// The text of a password, wiping it.
+fn text(move p: Password) -> str {
+    let s = std.text.from_utf8_lossy(p.bytes())
+    p.wipe()
     s
 }
 
@@ -59,7 +59,9 @@ test "the word list is clean" {
         if i > 0 { assert list[i - 1] < w }
         assert w.len() >= 3 && w.len() <= 8
         assert count(w) { c => std.text.is_ascii_lower(c) } == w.len()
-        assert WORDS[STARTS[i].to_u64()..STARTS[i + 1].to_u64() - 1] == w
+        let up: [u8; 8] = [0; 8]
+        for k in 0..w.len() { up[k] = if k == 0 { w.byte(0) - 32 } else { w.byte(k) } }
+        assert CAPITALISED[i] == std.bytes.load_u64_le(up, 0)
     }
     // The text file itself, byte for byte.
     assert std.enc.hex_32(std.crypto.sha256(WORDS)) == "2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda"
@@ -168,15 +170,15 @@ test "a password is made in one block that never moves" {
     let rng = ByteRng.new(long)
     let copies = std.perf.buffer_copies()
     let allocs = std.perf.heap_allocs()
-    let made: Option<std.crypto.Secret<std.bytes.Bytes>> = try generate_password(PasswordStyle { words: 10 }, mut rng)
-    // The block, and the `Secret`'s own small one.
+    let made: Option<Password> = try generate_password(PasswordStyle { words: 10 }, mut rng)
+    // The block and nothing else.
     let taken = std.perf.heap_allocs() - allocs
     let moved = std.perf.buffer_copies() - copies
     let _ = rng.finish()
     let .Some(p) = move made else { assert false; return }
     let t = text(move p)
     assert t.len() == LONGEST
-    assert taken == 2
+    assert taken == 1
     assert moved == 0
 }
 
