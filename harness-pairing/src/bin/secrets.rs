@@ -277,6 +277,8 @@ fn residue() {
                     ("ephemeral scalar, limbs".into(), limbs(&mine)),
                     ("ephemeral scalar, Montgomery".into(), limbs(&mont)),
                     ("ML-DSA seed".into(), who.seed.to_vec()),
+                    // The secret K of its expanded key, after the public rho.
+                    ("ML-DSA key's K".into(), blood::identity(3, who, &[]).unwrap()[32..64].to_vec()),
                 ];
                 if op == "initiator" { forms.push(("KEM randomness".into(), c.r3[..32].to_vec())) } else { forms.push(("KEM seed".into(), c.r2[48..112].to_vec())) }
                 forms.extend(forge::secrets(&k, offer, &response, &finish, &c.r2[48..112]).into_iter().map(|(n, b)| (n.to_owned(), b)));

@@ -42,6 +42,7 @@ BROKEN = [
     ("nonce_le", "the counter is little-endian in the nonce", [("store_u64_be_slice(mut n, 4, d.counter)", "store_u64_le_slice(mut n, 4, d.counter)")]),
     ("counter_on_failure", "a message that does not open is counted", [("            std.Vec.zeroize(mut out)\n            fail .Decrypt", "            std.Vec.zeroize(mut out)\n            s.recv.counter = s.recv.counter + 1\n            fail .Decrypt")]),
     ("no_aad", "the session id is not bound to a message", [("s.send.nonce(), s.session_id,", "s.send.nonce(), s.session_id[0..0],"), ("s.recv.nonce(), s.session_id,", "s.recv.nonce(), s.session_id[0..0],")]),
+    ("context", "a handshake's ML-DSA signature is made under another context", [("message, pairing.pqid.context(), rnd", "message, b\"vulti/id/v2\", rnd")]),
     ("info", "the info of the code is that of a key", [('b"vulti/hs2/code"', 'b"vulti/hs2/key/i2r"')]),
     ("draw_order", "the secret is drawn before the session id", [("    draw(mut session_id)?\n    draw(mut secret)?", "    draw(mut secret)?\n    draw(mut session_id)?")]),
     ("identity_early", "the device is asked for its key before the offer's bytes are drawn", [("    draw(mut session_id)?\n    draw(mut secret)?\n    let identity = my_public()?", "    let identity = my_public()?\n    draw(mut session_id)?\n    draw(mut secret)?")]),

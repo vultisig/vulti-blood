@@ -149,13 +149,28 @@ fn my_public() -> pairing.shares.c256.Public needs { Identity } fails { Error } 
     try { pairing.shares.c256.decode(b[0..len])? } catch { _ => { fail .BadPoint } }
 }
 
-/// The post-quantum half, to `release`.
-fn my_pq() -> pairing.pqid.PqIdentity needs { Identity } fails { Error } {
+/// The post-quantum half, expanded: ML-DSA's key pair, worked out once for a
+/// step of the handshake. (Rust works it out for `public` and again for
+/// `sign`: the same pair from the same seed.) Linear: `release` wipes it.
+linear struct PqKey { public: pairing.pqid.PqPublic, priv sk: Vec<u8> }
+
+const PQ_SECRET_LEN: u64 = 4032
+
+fn my_pq() -> PqKey needs { Identity } fails { Error } {
     let seed: [u8; 32] = [0; 32]
     defer std.mem.volatile_zero(mut seed)
     let r = Identity.pq_seed(mut seed)
     if r < 0 { fail .Identity { code: r } }
-    pairing.pqid.PqIdentity.from_seed(seed)
+    let public = pairing.pqid.PqPublic { bytes: [0; 1952] }
+    let sk: Vec<u8> = std.Vec.zeroed_u8(PQ_SECRET_LEN)
+    // Three lengths, all right: this cannot fail.
+    try { pairing.pqid.mldsa.keygen_internal(seed, mut public.bytes, mut sk)? } catch { _ => { assert false } }
+    PqKey { public: move public, sk: move sk }
+}
+
+fn PqKey.release(move k: PqKey) {
+    let PqKey { public: _, sk } = move k
+    std.Vec.zeroize(mut sk)
 }
 
 /// A P-256 public key as it is sent: SEC1 compressed.
@@ -180,10 +195,7 @@ fn dec384(b: [u8]) -> pairing.shares.c384.Public fails { Error } {
 }
 
 /// Whether they are the same key. Public.
-fn same_key(a: pairing.shares.c256.Public, b: pairing.shares.c256.Public) -> bool {
-    let (x, y) = (enc(a), enc(b))
-    x == y
-}
+fn same_key(a: pairing.shares.c256.Public, b: pairing.shares.c256.Public) -> bool { pairing.shares.c256.alike(a, b) }
 
 /// A pinned peer identity: its P-256 key and its ML-DSA key.
 pub struct Pin { ec: pairing.shares.c256.Public, pq: pairing.pqid.PqPublic }
@@ -192,7 +204,7 @@ pub struct Pin { ec: pairing.shares.c256.Public, pq: pairing.pqid.PqPublic }
 pub fn Pin.from_identity() -> Pin needs { Identity } fails { Error } {
     let ec = my_public()?
     let k = my_pq()?
-    let pq = k.public()
+    let pq = k.public.clone()
     k.release()
     Pin { ec, pq }
 }
@@ -596,7 +608,7 @@ fn verify_both(identity: pairing.shares.c256.Public, pq: pairing.pqid.PqPublic, 
     let sig: [u8; 64] = [0; 64]
     let good = try {
         pairing.shares.p256.sig_of_der(sigs[PQ_SIG_LEN..sigs.len()], mut sig)?
-        pairing.shares.p256.verify(enc(identity), message, sig)?
+        pairing.shares.p256.verify(pairing.shares.c256.long(identity), message, sig)?
     } catch { _ => false }
     if !good { fail .HandshakeFailed }
     try { pq.verify(message, sigs[0..PQ_SIG_LEN])? } catch { _ => { fail .HandshakeFailed } }
@@ -604,10 +616,13 @@ fn verify_both(identity: pairing.shares.c256.Public, pq: pairing.pqid.PqPublic, 
 
 /// The ML-DSA signature (its randomness drawn here), then the device's ECDSA
 /// signature, onto `out`.
-fn sign_both(pq: pairing.pqid.PqIdentity, message: [u8], mut out: std.bytes.Bytes) needs { pairing.shares.Vc, Identity } fails { Error } {
+fn sign_both(pq: PqKey, message: [u8], mut out: std.bytes.Bytes) needs { pairing.shares.Vc, Identity } fails { Error } {
     let rnd: [u8; 32] = [0; 32]
     draw(mut rnd)?
-    let s = try { pq.sign(message, mut rnd)? } catch { _ => { fail .DeviceKey } }
+    defer std.mem.volatile_zero(mut rnd)
+    // `PqIdentity.sign`, under its context, with the key already expanded.
+    let s: [u8; 3309] = [0; 3309]
+    try { pairing.pqid.mldsa.sign(pq.sk, message, pairing.pqid.context(), rnd, mut s)? } catch { _ => { fail .DeviceKey } }
     out.push_bytes(s)
     let der: [u8; 256] = [0; 256]
     let n = Identity.sign(message, mut der)
@@ -678,8 +693,8 @@ fn Initiator.finished(i: Initiator, response: [u8], allowed: Option<[Pin]>) -> (
 }
 
 /// The second half of `finish`: the response is believed.
-fn Initiator.answer(i: Initiator, me: pairing.pqid.PqIdentity, peer: pairing.shares.c256.Public, peer_pq: pairing.pqid.PqPublic, ek: [u8], x: [u8; 48], th1: [u8; 32]) -> (Vec<u8>, Session) needs { pairing.shares.Vc, Identity } fails { Error } {
-    let my_public = me.public()
+fn Initiator.answer(i: Initiator, me: PqKey, peer: pairing.shares.c256.Public, peer_pq: pairing.pqid.PqPublic, ek: [u8], x: [u8; 48], th1: [u8; 32]) -> (Vec<u8>, Session) needs { pairing.shares.Vc, Identity } fails { Error } {
+    let my_public = me.public.clone()
     if !pairing.mlkem.check_ek(ek) { fail .HandshakeFailed }
     let m: [u8; 32] = [0; 32]
     defer std.mem.volatile_zero(mut m)
@@ -757,8 +772,8 @@ pub fn Responder.respond(offer: Offer, allowed: Option<[Pin]>) -> (Vec<u8>, Resp
     match move r { .Ok(x) => x, .Err(e) => { fail e } }
 }
 
-fn respond_as(me: pairing.shares.c256.Public, pq: pairing.pqid.PqIdentity, offer: Offer, move pin_pq: Vec<u8>) -> (Vec<u8>, Responder) needs { pairing.shares.Vc, Identity } fails { Error } {
-    let my_public = pq.public()
+fn respond_as(me: pairing.shares.c256.Public, pq: PqKey, offer: Offer, move pin_pq: Vec<u8>) -> (Vec<u8>, Responder) needs { pairing.shares.Vc, Identity } fails { Error } {
+    let my_public = pq.public.clone()
     let (k, p) = ephemeral_pair()?
     defer k.wipe()
     let .Some(eph_public) = p else { fail .BadPoint }

@@ -118,6 +118,7 @@ pub mod blood {
         fn vpr_generate(r: P, rl: usize, o: *mut u8, ol: usize, u: *mut u8, ul: usize) -> i64;
         fn vpr_identity(op: i64, w: P, wl: usize, m: P, ml: usize, o: *mut u8, ol: usize) -> i64;
         fn vpr_purpose(j: P, jl: usize, o: *mut u8, ol: usize) -> i64;
+        fn vpr_load(kind: i64, s: P, sl: usize) -> i64;
         fn blood_last_trap_code() -> i32;
     }
 
@@ -198,6 +199,10 @@ pub mod blood {
     pub fn identity(op: i64, who: &Who, msg: &[u8]) -> Out {
         let w = Keys(who.bytes());
         out(ROOM, |o, ol| unsafe { vpr_identity(op, w.as_ptr(), w.len(), msg.as_ptr(), msg.len(), o, ol) })
+    }
+    /// Only the reading of a state (1 initiator, 2 responder, 3 session).
+    pub fn load(kind: i64, state: &[u8]) {
+        assert_eq!(unsafe { vpr_load(kind, state.as_ptr(), state.len()) }, 1);
     }
     pub fn purpose(json: &[u8]) -> Out {
         out(64, |o, ol| unsafe { vpr_purpose(json.as_ptr(), json.len(), o, ol) })
@@ -338,6 +343,7 @@ macro_rules! side {
                     4 => format!("{:?}", Offer::from_bytes(a).map_err(code)?).into_bytes(),
                     5 => pairing::qr_link(text()?).into_bytes(),
                     6 => pairing::unlink_qr(text()?).as_bytes().to_vec(),
+                    7 => text()?.as_bytes().to_vec(),
                     _ => return Err(BAD_ARG),
                 })
             }
@@ -350,6 +356,7 @@ macro_rules! side {
                 Ok(match op {
                     1 => r.id_of(&p256::PublicKey::from_sec1_bytes(a).map_err(|_| BAD_POINT)?).into_iter().collect(),
                     2 => r.peers_of(a[0]).iter().flat_map(pin_bytes).collect(),
+                    4 => vec![],
                     _ => r.fingerprint(&p384::PublicKey::from_sec1_bytes(a).map_err(|_| BAD_POINT)?).into_bytes(),
                 })
             }

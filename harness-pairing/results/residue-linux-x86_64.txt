@@ -5,9 +5,10 @@ initiator, kept:
     QR secret, heap: 2 places, longest 16 bytes (3 of 3 runs)
     ephemeral scalar, bytes, heap: 1 places, longest 48 bytes (3 of 3 runs)
 initiator, blood:
-    ephemeral scalar, Montgomery, stack: 3 places, longest 48 bytes (3 of 3 runs)
+    ephemeral scalar, Montgomery, stack: 2 places, longest 48 bytes (3 of 3 runs)
 initiator, rust:
     ECDH x, stack: 1 places, longest 48 bytes (3 of 3 runs)
+    ML-DSA key's K, stack: 1 places, longest 32 bytes (3 of 3 runs)
     QR secret, stack: 1 places, longest 16 bytes (3 of 3 runs)
     ephemeral scalar, Montgomery, stack: 1 places, longest 48 bytes (3 of 3 runs)
     key i2r, stack: 3 places, longest 32 bytes (3 of 3 runs)

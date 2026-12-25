@@ -1,0 +1,20 @@
+// EXPERIMENT, not shipped (reports/crypto/pairing.md).
+//
+// One more form of a P-256 key, and whether two are the same, in the namespace of the copy of
+// blood/shares' group_p256.blood because the point is private to it. Not a
+// copy, and no arithmetic of its own.
+namespace pairing.shares.c256
+
+/// Whether they are the same point: the same limbs, Montgomery form being one
+/// to one below p. VARIABLE TIME is allowed (public keys), though it is none.
+pub fn alike(p: Public, q: Public) -> bool {
+    (pairing.shares.p256.eq(p.a.x, q.a.x) & pairing.shares.p256.eq(p.a.y, q.a.y)) == 1
+}
+
+/// SEC1 uncompressed. What reads it back need not work out y, a square root.
+pub fn long(p: Public) -> [u8; 65] {
+    let b: [u8; 65] = [0; 65]
+    // Cannot fail: the room is there.
+    let _ = try { pairing.shares.p256.encode(p.a, false, mut b)? } catch { _ => 0 }
+    b
+}

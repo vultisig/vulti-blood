@@ -2,7 +2,9 @@
 
 ## State
 
-**Done.** All of vulti-core's `pairing.rs` (vultisig/vulti 3f6bfc16) is in
+**SLOW (decision 13): correct and checked, but 11 of 20 operations take longer
+than the Rust, up to 2.1 times. What is left is in shared primitives ("Speed
+against Rust").** All of vulti-core's `pairing.rs` (vultisig/vulti 3f6bfc16) is in
 Blood 0.0.22: identities, offers and their QR texts, the three-step handshake
 (P-384 and ML-KEM-768 under the QR's secret, ECDSA and ML-DSA-65 signatures),
 the session, the roster. Linux x86-64 only.
@@ -12,7 +14,7 @@ the session, the roster. Linux x86-64 only.
 - The core's six pinned outputs of a handshake (`tests/hash_pins.rs`
   `pairing`: response, finish, code, a message each way, the roster's digits)
   are reproduced by Blood.
-- 32 broken copies, all caught. The first round found a gap in the harness
+- 33 broken copies, all caught. The first round found a gap in the harness
   (the order of the checks), closed by a new test.
 - Machine code read and watched for branches and addresses that depend on a
   secret; what is left in memory measured; speed measured.
@@ -22,6 +24,7 @@ Nothing here ships and nothing is production ready: no cryptographer has
 reviewed it.
 
 **Open**
+- Speed: waits for `blood/p256`, `p384` and `mldsa`; then resync and measure.
 - The initiator's ephemeral scalar stays on the stack ("What is left"). It
   waits for the compiler (`reports/decisions.md`, 11).
 - arm64 was not built, and its machine code not read.
@@ -32,7 +35,7 @@ reviewed it.
 1. **The Rust leaves a session's keys on the stack**, whole, in both
    directions, after the session is dropped, and with them the ECDH secret
    and the QR's secret; the responder also the ML-KEM seed, the initiator its
-   ephemeral scalar. Seen in this harness's release build (opt-level 3, LTO,
+   ephemeral scalar and the secret K of its expanded ML-DSA key. Seen in this harness's release build (opt-level 3, LTO,
    x86-64) in 3 of 3 runs on each side. Who can read the process's memory
    afterwards and recorded the traffic can open that session. Some of the
    copies may come from this harness moving the values on, as an app would
@@ -52,6 +55,7 @@ reviewed it.
   (`pairing.pqid`) and `blood/mlkem` (`pairing.mlkem`): use those, a second
   copy beside them would be other types. `blood/p256/ecdsa.blood` is put into
   the P-256 of `blood/shares` (`pairing.shares.p256`), so there is one P-256.
+- `long.blood` is in the namespace of the copied P-256 group: copy it too.
 - `Offer`, `Initiator`, `Responder`, `Session` and `SoftwareIdentity` are
   linear: hand them on or `release` them. `Initiator.finish` and
   `Responder.complete` take theirs, as in Rust, and release it when they fail.
@@ -66,8 +70,9 @@ reviewed it.
 
 | File | Lines | |
 |---|---|---|
-| `pairing.blood` | 982 | the module |
-| `seam.blood`, `seam_state.blood` | 440 | 10 C functions for the harness; the state of a handshake as bytes, which only the harness needs |
+| `pairing.blood` | 997 | the module |
+| `long.blood` | 20 | one more form of a P-256 key, and whether two are the same |
+| `seam.blood`, `seam_state.blood` | 466 | 11 C functions for the harness; the state of a handshake as bytes, which only the harness needs |
 | `pairing_tests.blood` | 332 | 10 tests: the Rust tests of `pairing.rs`, `tests/pairing.rs` and `tests/pairing_v3.rs` that need no other module |
 | `harness-pairing/` | about 2,100 | reference, tests, tools |
 
@@ -130,6 +135,7 @@ needs a vault key dealt by `sharing.rs`; the Rust does that.
 | the counter is little-endian in the nonce | counters 40115/48000, handshakes 1889/11513 | 0 |
 | a message that does not open is counted | counters 1799/48000, handshakes 424/11513 | 1 |
 | the session id is not bound to a message | counters 40252/48000, handshakes 4022/11513 | 0 |
+| a handshake's ML-DSA signature is made under another context | forged 532/800, handshakes 800/2001, order 58/1600, wrong 1804/2400, counters stopped, the pins | 7 |
 | the info of the code is that of a key | forged 197/1202, handshakes 1600/4695, order 80/1600, wrong 248/5103 | 0 |
 | the secret is drawn before the session id | forged 260/1202, handshakes 800/906, order 141/1600, wrong 1967/4204, counters stopped, the pins | 0 |
 | the device is asked for its key before the offer's bytes are drawn | wrong 50/5103 | 0 |
@@ -146,7 +152,7 @@ needs a vault key dealt by `sharing.rs`; the Rust does that.
 | the code is one digit short of its zeros in front | forged 26/1202, handshakes 180/10715, order 10/1600, wrong 21/5103 | 0 |
 | a roster keeps the first pin of an id | rosters 682/2400 | 1 |
 
-18 of the 32 pass all of Blood's own tests: only the comparison with Rust
+18 of the 33 pass all of Blood's own tests: only the comparison with Rust
 sees them.
 
 **The gap.** Before `order` existed, a copy that looks for the pin after the
@@ -160,7 +166,7 @@ One build: release, x86-64, Blood 0.0.22, in the harness's release binary.
 
 **Watched** (`tools/taint.py`: valgrind with the secrets marked as undefined
 memory, which reports every branch on them and every address made from them).
-Marked: the random bytes of the ephemeral scalar, the QR's secret and the KEM;
+After the last change for speed. Marked: the random bytes of the ephemeral scalar, the QR's secret and the KEM;
 the scalar, x and seed kept between the steps; the session keys; the plaintext.
 What is public once made is unmarked where the library makes it
 (`tools/public.py`): the ephemeral public key, the KEM key's matrix seed, the
@@ -195,7 +201,7 @@ input is found.
 
 | Side | Blood leaves | Rust leaves |
 |---|---|---|
-| initiator | the ephemeral scalar (Montgomery form), whole, 3 places | the same, 1 place; both session keys, 3 places each; the ECDH x; the QR's secret |
+| initiator | the ephemeral scalar (Montgomery form), whole, 2 places | the same, 1 place; the secret K of its expanded ML-DSA key; both session keys, 3 places each; the ECDH x; the QR's secret |
 | responder | nothing found | both session keys, 2 places each; the ECDH x; the KEM seed, 4 places; the QR's secret |
 
 All of it on the stack; nothing on either heap. Blood's is the scalar type of
@@ -205,21 +211,65 @@ scalar and the recorded traffic still lacks the KEM's secret and the QR's.
 Not searched: registers; what a refused handshake or a trap leaves; ECDSA and
 ML-DSA values made while signing.
 
-## Speed
+## Speed against Rust
 
-Cloud machine, 4 cores, load about 3 when measured; median of 21 runs. Blood
-also turns its state into bytes and back at each step.
+Cloud machine, 4 cores, load 0.8 to 0.9; the median of five runs of
+`bench`, each the median of 31. The machine's clock wanders by a third
+between runs, so ratios count, not times. Blood's state is read from bytes at
+each call, which is the harness's work: timed alone and taken off.
 
-| Step | Blood | Rust | Blood / Rust |
-|---|---|---|---|
-| Initiator::new | 458.0 µs | 444.2 µs | 1.03 |
-| Responder::respond | 1776.5 µs | 1612.1 µs | 1.10 |
-| Initiator::finish | 1526.3 µs | 1236.6 µs | 1.23 |
-| Responder::complete | 449.0 µs | 264.6 µs | 1.70 |
-| Session::seal, 1 MiB | 545.3 µs | 793.0 µs | 0.69 |
-| Offer::from_qr | 42.7 µs | 31.7 µs | 1.35 |
+| Operation | Rust µs | Blood µs | Ratio before | Ratio now (lowest to highest of five) |
+|---|---|---|---|---|
+| `SoftwareIdentity::generate` | 38.1 | 0.2 | not measured | 0.01 |
+| `Pin::from_identity` | 128.8 | 266.4 | not measured | **2.07** (2.00 to 2.26) |
+| `Initiator::new` | 563.9 | 580.6 | 1.03 | **1.03** (1.02 to 1.03) |
+| `Responder::respond` | 1419.7 | 1468.0 | 1.10 | **1.04** (1.03 to 1.13) |
+| `Initiator::finish` | 1238.4 | 1357.9 | 1.23 (state not taken off) | **1.11** (1.08 to 1.21) |
+| `Responder::complete` | 300.6 | 446.3 | 1.70 (state not taken off) | **1.51** (1.48 to 1.66) |
+| `Session::seal`, `open`, 1 kB | 2.4, 2.9 | 0.9, 0.3 | not measured | 0.32, 0.16 |
+| `Session::seal`, `open`, 1 MiB | 976, 837 | 658, 593 | 0.69 (seal) | 0.68, 0.67 |
+| `Offer::from_bytes`, `to_bytes` | 32.2 | 43.3 | not measured | **1.34** (1.15 to 1.35) |
+| `Offer::from_qr` | 34.2 | 44.0 | 1.35 | **1.33** (1.14 to 1.34) |
+| `Offer::from_bytes`, `to_qr`; `Debug` | 37.1; 34.0 | 47.5; 44.5 | not measured | **1.33; 1.31** |
+| `qr_link` | 0.06 | 0.03 | not measured | 0.52 |
+| `unlink_qr` | under 0.01 | about 0.01 | not measured | too short to measure this way |
+| `Roster::peers_of` | 8.9 | 0.8 | not measured | 0.08 |
+| `Roster::id_of` (the key decoded) | 9.4 | 10.7 | not measured | 1.12 (0.98 to 1.37) |
+| `Roster::fingerprint` (the vault key decoded) | 35.0 | 46.9 | not measured | **1.31** (1.20 to 1.37) |
+| `Purpose` from JSON and to it | 0.02 | 0.03 | not measured | 0.91 (0.84 to 1.20) |
 
-Size was not measured.
+**Done here.** One ML-DSA key expansion for a step of the handshake instead
+of two (Rust makes two: `public`, then `sign`); no square root to verify with
+a key that is a point already; keys compared by their limbs, not encoded.
+
+**What is left over 1.00 is in the shared primitives.** Share of the
+instructions of an operation (callgrind, harness included):
+
+| Operation | P-384 | P-256 | ML-DSA | Keccak (std) | this module |
+|---|---|---|---|---|---|
+| `Pin::from_identity` | | 57% | 17% | 24% | under 1% |
+| `Initiator::new` | 72% | 26% | | | under 1% |
+| `Responder::respond` | 50% | 19% | 19% | 10% | under 1% |
+| `Initiator::finish` | 33% | 32% | 17% | 14% | under 1% |
+| `Responder::complete` | 7% | 58% | 8% | 17% | under 1% |
+| `Offer::from_qr` | 82% | 18% | | | under 1% |
+
+ML-KEM and SHA-256 take the few percent left. By function:
+
+- `p256.mul` (with `double`, `add`, `mmul`): 51% of `Pin::from_identity`, 52%
+  of `complete`. It multiplies the base point like any other, where the Rust
+  uses a table (`BasepointTable`), and `verify` does two whole multiplications
+  one after the other, where the Rust does both in one (wNAF).
+- `p384.mul`: 66% of `Initiator::new`, 44% of `respond`, 26% of `finish`.
+- `p384.mpow` and `p256.mpow`, the square root of a compressed point: 81% and
+  17% of reading an offer.
+- ML-DSA's `inv_ntt` and Keccak one state at a time (`expand_a`), where libcrux
+  does four at once with AVX2.
+
+**Rerun after the last change:** both seeds, the same 6,011,175 comparisons
+and refusals in every test, 0 mismatches; the six pins; 33 of 33 broken
+copies; the taint check (the same answers, no address); residue (the
+initiator's scalar in 2 places, was 3; nothing of the expanded ML-DSA key).
 
 ## How to rerun
 

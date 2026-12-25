@@ -111,7 +111,7 @@ test wrong ... wrong: 60000 cases from 0 (seed 0x5650522d70616972), 126480 compa
     respond: refused, UnknownDevice: 1063
     respond: refused, the identity's own: 1401
 ok
-test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 313.38s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 271.88s
 test a_handshake_gives_the_bytes_the_core_pins ... response, finish, code, sent there, sent back, roster: 6 pins reproduced by Blood
 ok
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s

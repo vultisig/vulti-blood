@@ -237,15 +237,18 @@ pub fn vpr_session(mut session: [u8], op: i64, data: [u8], mut out: [u8]) -> i64
 ///   1 `from_bytes`, then `to_bytes`        2 `from_qr`, then `to_bytes`
 ///   3 `to_qr` of an offer's bytes          4 its `Debug`
 ///   5 `qr_link` of a text                  6 `unlink_qr`
+///   7 a text as it is: the harness's own work in 5 and 6, for the benchmark
 @export("vpr_offer")
 pub fn vpr_offer(op: i64, a: [u8], mut out: [u8]) -> i64 {
     let b = std.bytes.Bytes.with_capacity(a.len() + 1024)
-    if op == 5 || op == 6 || op == 2 {
+    if op == 5 || op == 6 || op == 2 || op == 7 {
         let .Some(t) = text(a) else { return BAD_ARG }
         if op == 5 {
             let s = pairing.qr_link(t)
             b.push_str(s)
             std.text.zeroize(mut s)
+        } else if op == 7 {
+            b.push_str(t)
         } else if op == 6 {
             b.push_str(pairing.unlink_qr(t))
         } else {
@@ -275,6 +278,9 @@ pub fn vpr_offer(op: i64, a: [u8], mut out: [u8]) -> i64 {
 fn roster_into(op: i64, r: pairing.Roster, a: [u8], mut b: std.bytes.Bytes) fails { pairing.Error } {
     if op == 1 {
         if r.id_of(pairing.dec(a)?) is .Some(id) { b.push_byte(id) }
+    } else if op == 4 {
+        // The roster alone is made: for the benchmark.
+        let _ = r.devices().len()
     } else if op == 2 {
         for p in r.peers_of(a[0]) { pairing.put_pin(mut b, p) }
     } else {
@@ -321,7 +327,9 @@ pub fn vpr_generate(random: [u8], mut out: [u8], mut used: [u8]) -> i64 {
     put(mut b, mut out)
 }
 
-/// Of an identity: 1 `Pin::from_identity`, 2 its ECDSA signature of `msg`.
+/// Of an identity: 1 `Pin::from_identity`, 2 its ECDSA signature of `msg`, 3
+/// the start of its expanded ML-DSA key (rho, K, tr), for the search for what
+/// is left of it.
 @export("vpr_identity")
 pub fn vpr_identity(op: i64, who: [u8], msg: [u8], mut out: [u8]) -> i64 {
     if !is_who(who) { return BAD_ARG }
@@ -329,6 +337,11 @@ pub fn vpr_identity(op: i64, who: [u8], msg: [u8], mut out: [u8]) -> i64 {
     let r: i64 = provide { pairing.Software(who[0..32], who[32..64]), Who(who) } {
         if op == 1 {
             try { pairing.put_pin(mut b, pairing.Pin.from_identity()?); 0 } catch { e => code(e) }
+        } else if op == 3 {
+            match try pairing.my_pq() {
+                .Ok(k) => { b.push_bytes(k.sk[0..128]); k.release(); 0 },
+                .Err(e) => code(e),
+            }
         } else {
             let sig: [u8; 256] = [0; 256]
             let n = pairing.Identity.sign(msg, mut sig)
@@ -350,4 +363,17 @@ pub fn vpr_purpose(json: [u8], mut out: [u8]) -> i64 {
     b.push_str(p.name())
     b.push_byte('"')
     put(mut b, mut out)
+}
+
+/// Only the reading of a state, which is the harness's work and not the
+/// module's: 1 an initiator's, 2 a responder's, 3 a session's. For the
+/// benchmark to take off.
+@export("vpr_load")
+pub fn vpr_load(kind: i64, state: [u8]) -> i64 {
+    try {
+        if kind == 1 { let i = pairing.Initiator.of_state(state)?; i.release() }
+        if kind == 2 { let r = pairing.Responder.of_state(state)?; r.release() }
+        if kind == 3 { let s = pairing.Session.of_state(state)?; s.release() }
+        1
+    } catch { e => code(e) }
 }
