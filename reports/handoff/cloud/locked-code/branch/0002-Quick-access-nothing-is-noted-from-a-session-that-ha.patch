@@ -1,3 +1,24 @@
+From a619da78d89bf7ccc49490d910828ea6e9859ff1 Mon Sep 17 00:00:00 2001
+From: vulti-admin <32980929+vulti-admin@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 13:52:38 +0000
+Subject: [PATCH 2/2] Quick access: nothing is noted from a session that has
+ locked meanwhile
+
+noteEntries asked once whether the session was locked. When the vault locked
+after that, the pieces of the one-time codes could not be made any more, so
+the logins were noted without codes; and as the lock had already cleared what
+was noted, the rebuild that follows wrote them. A locked Get and the browser
+then showed those logins with no code until quick access was next rebuilt. No
+whole code was ever stored, and the vault itself was not touched.
+
+It now asks again before it notes anything. LockDuringNoteTest: failed before
+with vulti.rust on and off, passes after with both.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ android/vault/src/main/java/com/vulti/engine/Quick.kt | 3 +++
+ 1 file changed, 3 insertions(+)
+
 diff --git a/android/vault/src/main/java/com/vulti/engine/Quick.kt b/android/vault/src/main/java/com/vulti/engine/Quick.kt
 index daff52d..0ff0156 100644
 --- a/android/vault/src/main/java/com/vulti/engine/Quick.kt
@@ -12,3 +33,6 @@ index daff52d..0ff0156 100644
              if (main) { lastEntries = entries; lastSession = session; lastRecent = recent }
              // Equal to what was last built: nothing to do. Not while a rebuild runs: it is writing
              // something else (a change since taken back), and this must be built after it.
+-- 
+2.43.0
+

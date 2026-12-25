@@ -1,6 +1,6 @@
 # The setup fault, and the "silent guest" limit
 
-2026-12-25, Linux x86-64 cloud container, 4 cores, at `align-core` `3f6bfc1`. Files: `setup-fault/`. The fix is the branch `harden-setup-roster`, kept as patches in `setup-fault/branch/` and **not pushed**.
+2026-12-25, Linux x86-64 cloud container, 4 cores, at `align-core` `3f6bfc1`. Files: `setup-fault/`. The fix is the branch `harden-setup-roster`, as patches in `setup-fault/branch/`.
 
 ## 1. A vault setup that fails at once: a race in the app
 
@@ -90,7 +90,7 @@ Add device with the emergency key (`EmergencyKey.swift:1041`) has one guest and 
 
 ## The branch `harden-setup-roster`
 
-Two commits on `3f6bfc1`, as `vulti-admin`. **Not pushed**: the brief for this work says to push nothing to the public repository, and the owner has not said otherwise here. It is in `setup-fault/branch/`; `git am` of the two on `3f6bfc1` gives the same tree (checked).
+Two commits on `3f6bfc1`, as `vulti-admin`, in `setup-fault/branch/`. This session did not push it. The coordinating session built the branch from the two patches and pushed it to `vultisig/vulti` as `67bbb083`; its files are the same as those of `e395b7c`, tested here (`git diff` is empty).
 
 <!--suites-->
 Every Linux suite at the tip `e395b7c`:
@@ -142,8 +142,8 @@ NOTYPE=1 RUN="--two-device --add-device" bash apple.sh $S /tmp/forced on    # --
 3. It is on `origin/main`, so in released apps. How often users meet it is not known; it needs a delay of milliseconds at the wrong moment.
 4. The run fails and has to be begun again; in the forced runs nothing had been saved.
 5. A test forces it on all three hosts, 3 of 3. With the fix it passes, switch on and off.
-6. The fix is three lines of order, in the local branch `harden-setup-roster`, given here as patches. No protocol or cryptography change; no Rust or Swift part.
-7. The Linux suites ran at the branch's tip; what failed also fails at `align-core`. Not run: a Mac, a real network. The branch is not pushed.
+6. The fix is three lines of order, in the branch `harden-setup-roster`. No protocol or cryptography change; no Rust or Swift part.
+7. The Linux suites ran at the branch's tip; what failed also fails at `align-core`. Not run: a Mac, a real network.
 8. The 3,500 ms is a test's budget. The product waits 15 s.
 9. The time goes to the debug library (about 700 ms) and PBKDF2 on a CPU without SHA instructions (660 ms). On the release core the check passes here. Recommended: a wider budget in the test.
 10. The 2FA test that failed once: `locked-code.md`. No whole code in 4,026 tries.

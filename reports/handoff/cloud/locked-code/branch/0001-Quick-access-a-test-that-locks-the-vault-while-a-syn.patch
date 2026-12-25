@@ -1,0 +1,111 @@
+From 37c23635fd150aa9448d03d9051300589b64dcc7 Mon Sep 17 00:00:00 2001
+From: vulti-admin <32980929+vulti-admin@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 13:52:38 +0000
+Subject: [PATCH 1/2] Quick access: a test that locks the vault while a sync is
+ being noted
+
+LockDuringNoteTest holds QuickTier.noteEntries between its check that the
+session is open and the making of this device's code pieces, and locks the
+vault there. A locked Get must still have this device's piece of the code.
+
+It fails here, with vulti.rust on and off: "expected: <piece 1, whole false>
+but was: <no code>". The next commit is the fix.
+
+browserFillsTheCodeOnlyWhileUnlocked, which failed once without saying what
+the browser had, now says the piece's number, or that there is no code.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../vulti/desktop/core/DesktopLoopbackTest.kt |  2 +-
+ .../vulti/desktop/core/LockDuringNoteTest.kt  | 43 +++++++++++++++++++
+ .../com/vulti/desktop/core/TestSupport.kt     |  4 +-
+ 3 files changed, 47 insertions(+), 2 deletions(-)
+ create mode 100644 desktop/src/test/kotlin/com/vulti/desktop/core/LockDuringNoteTest.kt
+
+diff --git a/desktop/src/test/kotlin/com/vulti/desktop/core/DesktopLoopbackTest.kt b/desktop/src/test/kotlin/com/vulti/desktop/core/DesktopLoopbackTest.kt
+index c020ff1..fa571b2 100644
+--- a/desktop/src/test/kotlin/com/vulti/desktop/core/DesktopLoopbackTest.kt
++++ b/desktop/src/test/kotlin/com/vulti/desktop/core/DesktopLoopbackTest.kt
+@@ -817,7 +817,7 @@ class DesktopLoopbackTest : LoopbackHarness() {
+         assertTrue(BrowserRequests.credential(open).containsKey("totp"), "the extension gets the code")
+         d.lock()
+         val locked = d.model.browserActions.query("site.com").getOrThrow().single()
+-        assertTrue((locked.totp?.piece?.toInt() ?: 0) != 0, "locked: only this device's piece")
++        assertTrue((locked.totp?.piece?.toInt() ?: 0) != 0, "locked: only this device's piece, not ${locked.totp?.let { "piece ${it.piece}" } ?: "no code"}")
+         assertEquals(true, BrowserRequests.credential(locked)["codeElsewhere"], "the code shows on the other device")
+         unlockHosted(d, a)
+         lockBoth(d, a)
+diff --git a/desktop/src/test/kotlin/com/vulti/desktop/core/LockDuringNoteTest.kt b/desktop/src/test/kotlin/com/vulti/desktop/core/LockDuringNoteTest.kt
+new file mode 100644
+index 0000000..97b332d
+--- /dev/null
++++ b/desktop/src/test/kotlin/com/vulti/desktop/core/LockDuringNoteTest.kt
+@@ -0,0 +1,43 @@
++package com.vulti.desktop.core
++
++import com.vulti.engine.Outcome
++import java.util.concurrent.CountDownLatch
++import java.util.concurrent.TimeUnit.SECONDS
++import kotlin.concurrent.thread
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertTrue
++
++/**
++ * A sync that is noting the vault's logins for quick access as the vault
++ * locks: a locked Get still has this device's piece of the code (SPEC.md
++ * 6.23). A failure says the piece's number only, never a code or a secret.
++ */
++class LockDuringNoteTest : LoopbackHarness() {
++    private fun open(): Phone {
++        val a = phone("Pixel A"); val b = phone("Pixel B"); val c = phone("Pixel C")
++        val host = a.hostSetup("home", 3)
++        val qb = b.scan(a.setupQrs.next()); val qc = c.scan(a.setupQrs.next())
++        a.vault = (host.next() as Outcome.SetupHosted).vault
++        listOf(qb, qc).forEach { (it.next() as Outcome.SetupDone).vault!!.lock() }
++        a.vault!!.add("site.com", "old", "p0", "", totp = uniffi.vulti_ffi.totpFromSecret("JBSWY3DPEHPK3PXP", "Site", "old"))
++        a.approve(); a.quick.noteEntries(a.vault!!.vaultBytes, a.vault!!.contents.entries, a.vault); a.quick.rebuildIfApproved()
++        return a
++    }
++    private fun held(a: Phone): String = a.get("site.com").single().totp.let { if (it == null) "no code" else "piece ${it.piece}, whole ${it.piece.toInt() == 0}" }
++
++    @Test fun lockedAfterwards() { val a = open(); a.lock(); assertEquals("piece 1, whole false", held(a)) }
++
++    @Test fun lockedWhileNoting() {
++        val a = open(); val v = a.vault!!; val entries = v.contents.entries
++        val inside = CountDownLatch(1); val go = CountDownLatch(1); var me: Thread? = null
++        a.store.onLoadMain = { if (Thread.currentThread() === me) { inside.countDown(); go.await(20, SECONDS) } }
++        val t = thread(start = false) { a.quick.noteEntries(v.vaultBytes, entries, v) }
++        me = t; t.start(); assertTrue(inside.await(20, SECONDS), "the note began")
++        a.lock()
++        go.countDown(); t.join(20_000); a.store.onLoadMain = {}
++        // As the apps do after every note, on their io thread.
++        a.quick.rebuildIfApproved()
++        assertEquals("piece 1, whole false", held(a))
++    }
++}
+diff --git a/desktop/src/test/kotlin/com/vulti/desktop/core/TestSupport.kt b/desktop/src/test/kotlin/com/vulti/desktop/core/TestSupport.kt
+index 4f20204..db1702a 100644
+--- a/desktop/src/test/kotlin/com/vulti/desktop/core/TestSupport.kt
++++ b/desktop/src/test/kotlin/com/vulti/desktop/core/TestSupport.kt
+@@ -48,6 +48,8 @@ fun softIdentity(): SoftIdentityKey = Ec.generate().let { SoftIdentityKey(Ec.x96
+ 
+ /** A phone's files, in memory: opaque blobs by tag, as the real ones. */
+ class MemoryStore : DeviceStore {
++    /** Runs first whenever the main vault is asked for: a test can hold a thread there. */
++    @Volatile var onLoadMain: () -> Unit = {}
+     private var slots: MutableMap<String, ByteArray>? = null
+     @Volatile var main: ByteArray? = null
+     @Volatile var quick: ByteArray? = null
+@@ -61,7 +63,7 @@ class MemoryStore : DeviceStore {
+     @Synchronized override fun writeSlot(tag: String, blob: ByteArray) { slots!![tag] = blob }
+     @Synchronized override fun deleteSlot(tag: String) { slots!!.remove(tag) }
+     @Synchronized override fun deleteAllSlots() { slots = null }
+-    override fun loadMain() = main
++    override fun loadMain(): ByteArray? { onLoadMain(); return main }
+     override fun saveMain(vault: ByteArray?) { main = vault }
+     override fun loadQuick() = quick
+     @Synchronized override fun saveQuick(bytes: ByteArray?) { quick = bytes }
+-- 
+2.43.0
+
