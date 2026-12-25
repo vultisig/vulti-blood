@@ -1,4 +1,4 @@
-Blood's own back end, static library 1f57880477f50867
+Blood's own back end, static library fca0466920899ee2
 
 Of each secret's 32 bytes: whole copies, the longest stretch found, how many of its bytes were found.
 
@@ -9,13 +9,13 @@ s the key share, d and e the nonces, rho the binding factor, c the challenge, l 
 | control (a copy left on purpose) | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
 | control (nothing run) | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
 | blood commit | 2, 32, 32 | 1, 32, 32 | 1, 32, 32 | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
-| blood sign_share | 2, 32, 32 | 2, 32, 32 | 1, 32, 32 | 1, 32, 32 | 1, 32, 32 | 0, 8, 8 | 1, 32, 32 | 0, 0, 0 | 1, 32, 32 |
-| blood cosign | 2, 32, 32 | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 1, 32, 32 | 0, 8, 8 | 1, 32, 32 | 0, 0, 0 | 1, 32, 32 |
+| blood sign_share | 2, 32, 32 | 2, 32, 32 | 1, 32, 32 | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| blood cosign | 2, 32, 32 | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
 | rust commit | 0, 0, 0 | 0, 0, 0 | 1, 32, 32 | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
 | rust commit and sign_share | 0, 0, 0 | 2, 32, 32 | 1, 32, 32 | 2, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
 | rust cosign | 0, 0, 0 | 2, 32, 32 | 1, 32, 32 | 2, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
 
-BLOOD_RELEASE_CC=clang, static library a34b167ec0b382ee
+BLOOD_RELEASE_CC=clang, static library fa93a5dc40c95d7a
 
 Of each secret's 32 bytes: whole copies, the longest stretch found, how many of its bytes were found.
 
@@ -26,8 +26,8 @@ s the key share, d and e the nonces, rho the binding factor, c the challenge, l 
 | control (a copy left on purpose) | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
 | control (nothing run) | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
 | blood commit | 2, 32, 32 | 1, 32, 32 | 1, 32, 32 | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
-| blood sign_share | 2, 32, 32 | 2, 32, 32 | 1, 32, 32 | 1, 32, 32 | 1, 32, 32 | 0, 8, 16 | 1, 32, 32 | 0, 0, 0 | 1, 32, 32 |
-| blood cosign | 2, 32, 32 | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 1, 32, 32 | 0, 8, 16 | 1, 32, 32 | 0, 0, 0 | 1, 32, 32 |
+| blood sign_share | 2, 32, 32 | 2, 32, 32 | 1, 32, 32 | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| blood cosign | 2, 32, 32 | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
 | rust commit | 0, 0, 0 | 0, 0, 0 | 1, 32, 32 | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
 | rust commit and sign_share | 0, 0, 0 | 2, 32, 32 | 1, 32, 32 | 2, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
 | rust cosign | 0, 0, 0 | 2, 32, 32 | 1, 32, 32 | 2, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |

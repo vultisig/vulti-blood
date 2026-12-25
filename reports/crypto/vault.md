@@ -8,11 +8,12 @@ real `vulti-core` at `vultisig/vulti` `3f6bfc16`.
 
 ## State
 
-**Final resync, 2026-12-25** (`blood/shares` at `3743bdb`, `blood/totp` at
-`e13263e`, the text and JSON modules with them):
+**FINAL, 2026-12-25: the last run before the freeze (`decisions.md` 15).**
+`blood/shares` at `08f6e04` (P-384 `bcce485`, JSON reader `5ef0227`),
+`blood/unlock` at `5c58932`, `blood/totp` at `5aa7ac8`:
 
-- **At Rust's speed or better in every row**: 0.17 to 0.93 of the Rust's time,
-  0.17 to 0.94 with clang.
+- **At Rust's speed or better in every row, both back ends**: 0.17 to 0.94 of
+  the Rust's time.
 - **6,165,526 comparisons over two seeds, 0 mismatches**; with clang 770,673 at
   a quarter of the cases, 0. The eight pins of `hash_pins.rs` that are
   vault.rs's come out, and a vault a released version wrote opens. All 41
@@ -20,11 +21,12 @@ real `vulti-core` at `vultisig/vulti` `3f6bfc16`.
 - **All of `vault.rs` is ported and stands on Blood**, the threshold unlock now
   too. One function is still answered by the real Rust: `pq_share::interpolate`
   (below).
-- **Wipes are incomplete, and worse than Rust's in places** ("What stays in
-  memory"): both shares after `restore`, `k` after `create`, one-use keys after
-  three calls, and with clang the ECDSA nonce of `sign_retirement`. Rust leaves
-  none of the first three (its own nonce was not looked for); it leaves the
-  decoy's keys, where Blood leaves none. Measured, not changed (decision 11).
+- **Wipes are incomplete** ("What stays in memory"): both shares after
+  `restore`, `k` after `create`, one-use keys after three calls. Rust leaves
+  none of these; it leaves the decoy's keys, where Blood leaves none. Measured,
+  not changed (decision 11). `sign_retirement` leaves nothing of its key or nonce
+  any more: signing overwrites its own stack now (`blood/p384`, decision 14).
+- **Constant time:** `ct-check.sh` passes in four builds.
 
 **Open**
 
@@ -47,7 +49,7 @@ but where 1 says so)
    take. The test `versions_of_one_date` compares exactly that: Rust's save is
    stamped against one of the versions, and Blood's against the last read, both
    by the core's own `merge::stamped`. In 1,347 of the first seed's 4,000 cases
-   it mattered which, and in 754 of those Rust took another than Blood (another
+   it mattered which, and in 716 of those Rust took another than Blood (another
    number at each run). Every other test gives versions dates of
    their own.
 2. Rust's `create_decoy` and `open_decoy` leave 2 and 4 copies of the decoy's
@@ -225,19 +227,22 @@ refused, and so how many, not a kept value; libcrux's lookups show it too:
 **`harness-ct`'s check and the jumps again, 2026-12-25.** `check.sh` there knows
 six ports and not this one; `harness-vault/ct-check.sh` does the same with its
 tools. Four builds (the default processor and plain x86-64, each with both back
-ends): 98 kinds of place (branch or address, by function), 2,139 places, the numbers the same as `ct-accepted.txt`. Of
+ends): 108 kinds of place (branch or address, by function), 2,385 places, the numbers the same as `ct-accepted.txt`. Of
 the places outside `open_record` I read the jumps of `sign_retirement`,
 `from_parts`, `p384_scalar` and `piece_of` in the machine code, and the lengths
 that HMAC and SHA-256 branch on; the others by function and caller.
 
-- `sign_retirement` has 30 jumps on something marked in the default build, 18 for
-  plain x86-64; with clang ML-DSA is a function of its own and it is 4 + 27 and
-  4 + 15. They are the 26 or 14 of ML-DSA's `sign_mu` and the 1 of
-  `sample_in_ball` that `mldsa.md` accepts (accept or retry, twice; the challenge;
-  the hint of the accepted signature), and ECDSA's: the key is a scalar, the
-  nonce is in range, r and s are not zero, and with clang once more whether it is
-  done.
-- 66 of the 98 are met in `open_record` only: the reader and the
+- `sign_retirement` has 27 jumps on something marked in the default build, 15 for
+  plain x86-64; with clang they are in `PqIdentity.sign_in`. They are the 26 or 14
+  of ML-DSA's `sign_mu` and the 1 of `sample_in_ball` that `mldsa.md` accepts
+  (accept or retry, twice; the challenge; the hint of the accepted signature).
+  ECDSA is `p384.sign_frame`, 5 in every build: the key is a scalar (two), the
+  nonce is in range, r and s are not zero, and whether it is done.
+- After the last resync the check failed, as it should: the JSON reader and
+  P-384 were new code. The new places outside `open_record` (`sign_frame`,
+  `Scalar.from_bytes`, `c384.scalar`: a scalar in range) were read in the machine
+  code, the reader's by function and caller, and then accepted.
+- 74 of the 108 are met in `open_record` only: the reader and the
   writer of JSON, hex, and copies whose length the **decrypted text** gives.
   HMAC and SHA-256 are among them, on the text's length and not on the key: with
   the same key and a text that is not marked (saving, `cosign_proof`) they have
@@ -279,17 +284,17 @@ words of the Montgomery form. In full, with depths and pieces:
 | `create` | `k`: 1 | `k`: 1 | none |
 | `unlock`, save | none | none | none |
 | `restore` | **both members' shares of x: 2 each** | share 1: 2, share 2: 3 | none |
-| `create_decoy` | (the entry scalar) | (part of it) | the decoy's `m` and every key of it: 2 each; `k`: 3 |
-| `open_decoy` | (the entry scalar) | (part of it) | the decoy's `m` and every key of it: 4 each; `k`: 1 |
-| `open_record`, pieces of codes | (the entry scalar) | (part of it) | none |
-| `seal_local`, `open_local` | **the local key: 1**; (the entry scalar) | the same; (part of it) | none |
-| `cosign_proof` | **the proof key: 1**; (the entry scalar) | the same; (part of it) | none |
-| `sign_retirement` | the retire scalar: 32 of its 48 bytes in a row; (the entry scalar) | **the retire scalar, the nonce, 1/nonce, r d and z + r d: 1 each**; (part of the entry scalar) | none (its products were not looked for: it signs another message there) |
+| `create_decoy` | (the entry scalar) | (the same) | the decoy's `m` and every key of it: 2 each; `k`: 3 |
+| `open_decoy` | (the entry scalar) | (the same) | the decoy's `m` and every key of it: 4 each; `k`: 1 |
+| `open_record`, pieces of codes | (the entry scalar) | (the same) | none |
+| `seal_local`, `open_local` | **the local key: 1**; (the entry scalar) | the same | none |
+| `cosign_proof` | **the proof key: 1**; (the entry scalar) | the same | none |
+| `sign_retirement` | (the entry scalar) | (the same) | none (its products were not looked for: it signs another message there) |
 
 - **In brackets: not the operation's.** The harness makes the session anew at
   each call, by the test-only `of_secret`, and nothing overwrites the stack
-  after it. It is one whole copy as words and 47 of 48 bytes in Montgomery form;
-  with clang 16 and 31 bytes. An app has a session from `create`, `unlock`,
+  after it. In Montgomery form, in pieces: all 48 bytes, 47 of them in a row;
+  with clang 47 bytes, 32 in a row. An app has a session from `create`, `unlock`,
   `restore` or `open_decoy`; after the first three none of it is found.
 - **The shares after `restore`** are in Montgomery form, 26 to 31 KiB down. The
   call reads two shares from JSON, in the seam, before it restores; which of
@@ -298,13 +303,14 @@ words of the Montgomery form. In full, with depths and pieces:
   that to be the cause (decision 11) and did not trace the slot.
 - **`create`'s `k`** is an argument, and the harness holds it as a scalar just
   before: not separated either.
-- **The nonce with clang** gives the retire scalar to whoever has a signature.
+- **`sign_retirement`**: until `bcce485` it left 32 bytes of the retire scalar,
+  and with clang the scalar, the nonce, its inverse, r d and z + r d whole.
 - Rust's count of the decoy's keys moves by nothing between runs, its depths by
   a KiB. No copy of the agreed points or of the wrap's key was found on either
   side. Projective coordinates, ML-KEM's shared secret, the record's own key and
   unreduced products were not looked for.
 
-Blood reaches 140 to 170 KiB down, 226 to 233 in `sign_retirement`; Rust 119 to
+Blood reaches 140 to 170 KiB down, 225 to 230 in `sign_retirement`; Rust 119 to
 122, 162.
 
 This port's first version kept the keys in a value that moved, and left 3 to 13
@@ -321,38 +327,38 @@ built as Vulti ships it (`opt-level` 3, `lto = true`). The benchmark's function
 is in a library of its own. Shared cloud machine, 4 virtual cores, nothing else
 of ours running. **The two halves come from different minutes, and the machine's
 speed moves by half: compare the ratios, not the microseconds**; ratios move by
-up to about 0.1 between runs, `restore`'s by more (0.39, 0.54).
+up to about 0.1 between runs, `restore`'s by more (0.39 to 0.54 today).
 
 | Operation | Blood µs | Rust µs | ratio | clang: Blood µs | Rust µs | ratio |
 |---|--:|--:|--:|--:|--:|--:|
-| clean_alt_hosts, 4 | 0.350 | 0.443 | 0.79 | 0.350 | 0.446 | 0.79 |
-| with_note_line | 0.014 | 0.081 | 0.18 | 0.014 | 0.079 | 0.18 |
-| clean_label | 0.077 | 0.167 | 0.46 | 0.073 | 0.169 | 0.43 |
-| label_menu, 200 in use | 3.555 | 6.620 | 0.54 | 3.442 | 6.583 | 0.52 |
-| carry_password_history (and a clone) | 0.249 | 0.269 | 0.93 | 0.242 | 0.277 | 0.87 |
-| VaultPublic::create | 478.412 | 851.028 | 0.56 | 468.598 | 851.821 | 0.55 |
-| challenge | 14.603 | 24.601 | 0.59 | 14.725 | 24.732 | 0.60 |
-| unlock | 2545.095 | 4624.273 | 0.55 | 2581.370 | 4647.021 | 0.56 |
-| restore | 4112.526 | 10475.010 | 0.39 | 3935.302 | 7307.102 | 0.54 |
-| seal_entry, locked | 406.495 | 983.214 | 0.41 | 342.380 | 607.547 | 0.56 |
-| seal_entry, a login | 407.284 | 991.781 | 0.41 | 320.689 | 602.128 | 0.53 |
-| open_record, a login | 435.644 | 957.976 | 0.45 | 335.662 | 603.193 | 0.56 |
-| seal_entry, 50 KB of notes | 677.040 | 1307.757 | 0.52 | 515.359 | 826.044 | 0.62 |
-| open_record, 50 KB of notes | 752.481 | 1457.734 | 0.52 | 565.724 | 887.230 | 0.64 |
-| code_pieces, 100 logins | 78.124 | 99.194 | 0.79 | 55.675 | 63.943 | 0.87 |
-| cosigner_pieces, 100 logins | 55.129 | 74.415 | 0.74 | 39.665 | 49.321 | 0.80 |
-| code_pieces, 100 cards | 108.281 | 119.461 | 0.91 | 77.305 | 81.908 | 0.94 |
-| create_decoy | 635.195 | 1397.198 | 0.45 | 466.552 | 849.951 | 0.55 |
-| open_decoy | 263.059 | 551.693 | 0.48 | 191.152 | 352.993 | 0.54 |
-| seal_local, 32 bytes | 0.343 | 1.807 | 0.19 | 0.284 | 1.534 | 0.19 |
-| open_local, 32 bytes | 0.314 | 1.820 | 0.17 | 0.269 | 1.558 | 0.17 |
-| seal_local, 1024 bytes | 0.986 | 2.978 | 0.33 | 0.715 | 2.410 | 0.30 |
-| open_local, 1024 bytes | 0.969 | 2.873 | 0.34 | 0.695 | 2.380 | 0.29 |
-| seal_local, 65536 bytes | 39.441 | 65.090 | 0.61 | 25.962 | 50.823 | 0.51 |
-| open_local, 65536 bytes | 38.931 | 63.614 | 0.61 | 26.030 | 49.825 | 0.52 |
-| cosign_proof | 0.222 | 0.309 | 0.72 | 0.212 | 0.285 | 0.74 |
-| cosign_proof_ok | 0.259 | 0.301 | 0.86 | 0.231 | 0.282 | 0.82 |
-| sign_retirement | 286.835 | 447.968 | 0.64 | 239.449 | 337.407 | 0.71 |
+| clean_alt_hosts, 4 | 0.350 | 0.444 | 0.79 | 0.352 | 0.445 | 0.79 |
+| with_note_line | 0.014 | 0.080 | 0.18 | 0.014 | 0.081 | 0.18 |
+| clean_label | 0.073 | 0.171 | 0.43 | 0.071 | 0.168 | 0.42 |
+| label_menu, 200 in use | 3.492 | 6.658 | 0.52 | 3.412 | 6.607 | 0.52 |
+| carry_password_history (and a clone) | 0.248 | 0.269 | 0.92 | 0.245 | 0.272 | 0.90 |
+| VaultPublic::create | 469.689 | 849.902 | 0.55 | 469.737 | 849.793 | 0.55 |
+| challenge | 14.549 | 24.467 | 0.59 | 14.556 | 24.442 | 0.60 |
+| unlock | 2206.180 | 4599.155 | 0.48 | 2210.523 | 4621.761 | 0.48 |
+| restore | 3240.489 | 7348.693 | 0.44 | 3239.982 | 7256.885 | 0.45 |
+| seal_entry, locked | 317.779 | 600.569 | 0.53 | 319.984 | 603.540 | 0.53 |
+| seal_entry, a login | 319.998 | 599.337 | 0.53 | 336.335 | 600.410 | 0.56 |
+| open_record, a login | 335.026 | 601.458 | 0.56 | 334.769 | 603.916 | 0.55 |
+| seal_entry, 50 KB of notes | 511.949 | 821.034 | 0.62 | 530.271 | 826.868 | 0.64 |
+| open_record, 50 KB of notes | 464.138 | 889.045 | 0.52 | 465.546 | 924.296 | 0.50 |
+| code_pieces, 100 logins | 54.453 | 63.939 | 0.85 | 54.551 | 64.128 | 0.85 |
+| cosigner_pieces, 100 logins | 39.102 | 49.555 | 0.79 | 39.198 | 50.180 | 0.78 |
+| code_pieces, 100 cards | 77.249 | 81.785 | 0.94 | 75.379 | 80.328 | 0.94 |
+| create_decoy | 471.753 | 843.540 | 0.56 | 472.515 | 851.924 | 0.55 |
+| open_decoy | 193.551 | 348.376 | 0.56 | 193.615 | 347.472 | 0.56 |
+| seal_local, 32 bytes | 0.287 | 1.530 | 0.19 | 0.284 | 1.530 | 0.19 |
+| open_local, 32 bytes | 0.267 | 1.538 | 0.17 | 0.269 | 1.542 | 0.17 |
+| seal_local, 1024 bytes | 0.727 | 2.392 | 0.30 | 0.715 | 2.437 | 0.29 |
+| open_local, 1024 bytes | 0.700 | 2.361 | 0.30 | 0.693 | 2.361 | 0.29 |
+| seal_local, 65536 bytes | 26.254 | 50.924 | 0.52 | 25.907 | 50.773 | 0.51 |
+| open_local, 65536 bytes | 26.242 | 49.856 | 0.53 | 25.834 | 49.581 | 0.52 |
+| cosign_proof | 0.207 | 0.284 | 0.73 | 0.211 | 0.285 | 0.74 |
+| cosign_proof_ok | 0.237 | 0.284 | 0.84 | 0.233 | 0.284 | 0.82 |
+| sign_retirement | 210.749 | 316.700 | 0.67 | 191.044 | 292.472 | 0.65 |
 
 **What did it.** The primitives' owners: P-384, ML-KEM and ML-DSA in
 `blood/shares`, `mlkem`, `mldsa` (`sign_retirement` was 3.14, `open_decoy`
@@ -380,8 +386,8 @@ pieces eight bytes at a time.
 `BLOOD_RELEASE_CC=clang` before `build-blood.sh` for the other back end.
 
 **Libraries of the final runs**, all `--emit staticlib`, SHA-256: Blood's own
-back end `8e252d79d92b18c9…` (both seeds, residue, taint), its benchmark
-`b6b4df54db64c18b…`; clang `395d68131e4f5e16…`, `2a5a8aa82d0f87d5…`. The machine
+back end `a4207ef35555c112…` (both seeds, residue, taint), its benchmark
+`04ec4f858db4a880…`; clang `657aeb1c4b2e922b…`, `148cb35389df38d0…`. The machine
 code of the two differs, so these are two back ends (a cdylib would have been
 clang's twice: `BLOOD-SPEED.md`).
 

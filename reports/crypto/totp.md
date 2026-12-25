@@ -14,8 +14,9 @@ harness's: `vultisig/vulti` `5c9db35`.
 0.0.22 always compiles with clang (`BLOOD-SPEED.md`): every number here is the
 clang build's, whatever its label says. The older-modules session has since run
 Blood's own back end from a static archive: 12,002,068 comparisons, 0 mismatches;
-`fixed_value` 1.20 and `parse_otpauth` of no link 1.18 of Rust's time (24 and 4
-ns), the rest under 1.00 (`older-modules-speed.md`). A short run of that kind here
+`parse_otpauth` of no link is at 0.13 since `5aa7ac8`, `fixed_value` at 1.09 (some
+20 ns, the call floor of decision 15), the rest under 1.00
+(`older-modules-speed.md`). `blood/vault` has that totp. A short run of that kind here
 (static archive `e56a415a9f40c105…`, wrapped with `cc -shared`): 20,000 random
 cases, 40,000 of written and damaged codes and the 2,068 vectors, 0 mismatches,
 and `wipe/check.c` found no copy of a secret. Inside `blood/vault`, which is

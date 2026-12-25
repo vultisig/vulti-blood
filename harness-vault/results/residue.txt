@@ -1,4 +1,4 @@
-Blood's own back end, static library 8e252d79d92b18c9
+Blood's own back end, static library a4207ef35555c112
 
 control, left: 1 copies
 control, wiped: 0 copies
@@ -11,17 +11,17 @@ then, when there is more or less than whole copies, the longest stretch and how 
 | create | 141 | k, words [12] | 119 | none |
 | unlock | 140 | none | 121 | none |
 | restore | 145 | share 1, Montgomery [26, 27]; share 2, Montgomery [26, 27] | 122 | none |
-| create_decoy | 168 | entry ec, words [27]; entry ec, Montgomery: no whole copy, 31 in a row, 47 of 48 | 120 | decoy's m [18, 22]; decoy's entry ec [18, 22]; decoy's kem seed [18, 22]; decoy's author [18, 22]; decoy's codes [18, 22]; decoy's retire ec, Montgomery [18, 22]; decoy's retire pq [18, 22]; k, words [18, 22, 23] |
-| open_decoy | 169 | entry ec, words [27]; entry ec, Montgomery: no whole copy, 31 in a row, 47 of 48 | 119 | decoy's m [9, 9, 11, 18]; decoy's entry ec [10, 11, 12, 18]; decoy's kem seed [10, 11, 12, 18]; decoy's author [10, 11, 12, 18]; decoy's codes [10, 11, 12, 18]; decoy's retire ec, Montgomery [10, 11, 12, 18]; decoy's retire pq [10, 11, 12, 18]; k, words [18] |
+| create_decoy | 168 | entry ec, Montgomery: no whole copy, 47 in a row, 48 of 48 | 120 | decoy's m [18, 22]; decoy's entry ec [18, 22]; decoy's kem seed [18, 22]; decoy's author [18, 22]; decoy's codes [18, 22]; decoy's retire ec, Montgomery [18, 22]; decoy's retire pq [18, 22]; k, words [18, 22, 23] |
+| open_decoy | 169 | entry ec, Montgomery: no whole copy, 47 in a row, 48 of 48 | 119 | decoy's m [9, 9, 11, 18]; decoy's entry ec [10, 11, 12, 18]; decoy's kem seed [10, 11, 12, 18]; decoy's author [10, 11, 12, 18]; decoy's codes [10, 11, 12, 18]; decoy's retire ec, Montgomery [10, 11, 12, 18]; decoy's retire pq [10, 11, 12, 18]; k, words [18] |
 | save | 159 | none | 114 | none |
-| open_record | 153 | entry ec, words [27]; entry ec, Montgomery: no whole copy, 31 in a row, 47 of 48 | 112 | none |
-| code_pieces | 61 | entry ec, words [27]; entry ec, Montgomery: no whole copy, 31 in a row, 47 of 48 | 13 | none |
-| seal_local | 55 | entry ec, words [27]; entry ec, Montgomery: no whole copy, 31 in a row, 47 of 48; local key [54] | 16 | none |
-| open_local | 55 | entry ec, words [27]; entry ec, Montgomery: no whole copy, 31 in a row, 47 of 48; local key [54] | 14 | none |
-| cosign_proof | 54 | entry ec, words [27]; entry ec, Montgomery: no whole copy, 31 in a row, 47 of 48; proof key [33] | 13 | none |
-| sign_retirement | 226 | entry ec, words [27]; entry ec, Montgomery: no whole copy, 31 in a row, 47 of 48; retire ec, Montgomery: no whole copy, 32 in a row, 32 of 48 | 162 | none |
+| open_record | 153 | entry ec, Montgomery: no whole copy, 47 in a row, 48 of 48 | 112 | none |
+| code_pieces | 61 | entry ec, Montgomery: no whole copy, 47 in a row, 48 of 48 | 13 | none |
+| seal_local | 55 | entry ec, Montgomery: no whole copy, 47 in a row, 48 of 48; local key [54] | 16 | none |
+| open_local | 55 | entry ec, Montgomery: no whole copy, 47 in a row, 48 of 48; local key [54] | 14 | none |
+| cosign_proof | 54 | entry ec, Montgomery: no whole copy, 47 in a row, 48 of 48; proof key [33] | 13 | none |
+| sign_retirement | 225 | entry ec, Montgomery: no whole copy, 47 in a row, 48 of 48 | 162 | none |
 
-BLOOD_RELEASE_CC=clang, static library 395d68131e4f5e16
+BLOOD_RELEASE_CC=clang, static library 657aeb1c4b2e922b
 
 control, left: 1 copies
 control, wiped: 0 copies
@@ -34,12 +34,12 @@ then, when there is more or less than whole copies, the longest stretch and how 
 | create | 142 | k, words [12] | 119 | none |
 | unlock | 141 | none | 121 | none |
 | restore | 146 | share 1, Montgomery [28, 29]; share 2, Montgomery [28, 28, 31] | 122 | none |
-| create_decoy | 169 | entry ec, words: no whole copy, 16 in a row, 16 of 48; entry ec, Montgomery: no whole copy, 31 in a row, 31 of 48 | 120 | decoy's m [18, 22]; decoy's entry ec [18, 22]; decoy's kem seed [18, 22]; decoy's author [18, 22]; decoy's codes [18, 22]; decoy's retire ec, Montgomery [18, 22]; decoy's retire pq [18, 22]; k, words [18, 22, 23] |
-| open_decoy | 170 | entry ec, words: no whole copy, 16 in a row, 16 of 48; entry ec, Montgomery: no whole copy, 31 in a row, 31 of 48 | 119 | decoy's m [9, 9, 11, 18]; decoy's entry ec [10, 11, 12, 18]; decoy's kem seed [10, 11, 12, 18]; decoy's author [10, 11, 12, 18]; decoy's codes [10, 11, 12, 18]; decoy's retire ec, Montgomery [10, 11, 12, 18]; decoy's retire pq [10, 11, 12, 18]; k, words [18] |
+| create_decoy | 169 | entry ec, Montgomery: no whole copy, 32 in a row, 47 of 48 | 120 | decoy's m [18, 22]; decoy's entry ec [18, 22]; decoy's kem seed [18, 22]; decoy's author [18, 22]; decoy's codes [18, 22]; decoy's retire ec, Montgomery [18, 22]; decoy's retire pq [18, 22]; k, words [18, 22, 23] |
+| open_decoy | 170 | entry ec, Montgomery: no whole copy, 32 in a row, 47 of 48 | 119 | decoy's m [9, 9, 11, 18]; decoy's entry ec [10, 11, 12, 18]; decoy's kem seed [10, 11, 12, 18]; decoy's author [10, 11, 12, 18]; decoy's codes [10, 11, 12, 18]; decoy's retire ec, Montgomery [10, 11, 12, 18]; decoy's retire pq [10, 11, 12, 18]; k, words [18] |
 | save | 160 | none | 114 | none |
-| open_record | 155 | entry ec, words: no whole copy, 16 in a row, 16 of 48; entry ec, Montgomery: no whole copy, 31 in a row, 31 of 48 | 112 | none |
-| code_pieces | 63 | entry ec, words: no whole copy, 16 in a row, 16 of 48; entry ec, Montgomery: no whole copy, 31 in a row, 31 of 48 | 13 | none |
-| seal_local | 57 | entry ec, words: no whole copy, 16 in a row, 16 of 48; entry ec, Montgomery: no whole copy, 31 in a row, 31 of 48; local key [56] | 16 | none |
-| open_local | 57 | entry ec, words: no whole copy, 16 in a row, 16 of 48; entry ec, Montgomery: no whole copy, 31 in a row, 31 of 48; local key [56] | 14 | none |
-| cosign_proof | 56 | entry ec, words: no whole copy, 16 in a row, 16 of 48; entry ec, Montgomery: no whole copy, 31 in a row, 31 of 48; proof key [35] | 13 | none |
-| sign_retirement | 233 | entry ec, words: no whole copy, 16 in a row, 16 of 48; entry ec, Montgomery: no whole copy, 31 in a row, 31 of 48; retire ec, Montgomery [64]; nonce, Montgomery [64]; 1/nonce, Montgomery [64]; r d, Montgomery [63]; z + r d, Montgomery [63] | 162 | none |
+| open_record | 155 | entry ec, Montgomery: no whole copy, 32 in a row, 47 of 48 | 112 | none |
+| code_pieces | 63 | entry ec, Montgomery: no whole copy, 32 in a row, 47 of 48 | 13 | none |
+| seal_local | 57 | entry ec, Montgomery: no whole copy, 32 in a row, 47 of 48; local key [56] | 16 | none |
+| open_local | 57 | entry ec, Montgomery: no whole copy, 32 in a row, 47 of 48; local key [56] | 14 | none |
+| cosign_proof | 56 | entry ec, Montgomery: no whole copy, 32 in a row, 47 of 48; proof key [35] | 13 | none |
+| sign_retirement | 230 | entry ec, Montgomery: no whole copy, 32 in a row, 47 of 48 | 162 | none |

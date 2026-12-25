@@ -1,8 +1,8 @@
 # Read on 2026-12-25 (reports/crypto/vault.md). Marked: the session's m and k.
 # In how many places: default, x86-64, clang, clang-x86-64.
-# sign_retirement, sign_in: ECDSA's nonce in range, r and s not zero, done or not;
+# sign_retirement, sign_in, sign_frame: ECDSA's nonce in range, r and s not zero, done or not;
 #   ML-DSA's two accept-or-retry answers, and the challenge and hint of the
-#   accepted signature. A scalar in range or zero: from_bytes, scalar_of,
+#   accepted signature. A scalar in range or zero: from_bytes, c384.scalar,
 #   from_parts, p384_scalar. The identity or not: encode, public, public_one,
 #   shared. eta_block, expand_s: how many half-bytes were kept (mldsa.md).
 # Public: sample_uniform4, sample_ntt, sample_ntt4 (matrices), and the public keys
@@ -26,7 +26,6 @@ address std.rt.buf_regrow_u8_val 1 1 1 1
 address std.rt.buf_regrow_u8_val_aligned 1 1 1 1
 address std.skip_ascii_ge64 4 4 4 4
 address std.slice.copy_bytes 2 2 2 2
-address std.stop_at_slow 3 3 3 3
 address vault_vault.UnlockedVault.sign_retirement_34b12350b950bfc97ece11 1 1 0 0
 address vault_vault.entry.Entry.write_json 2 2 2 2
 address vault_vault.entry.Totp.write_json 1 1 1 1
@@ -38,19 +37,25 @@ address vault_vault.seal_body_69afa8b3cc060ee851d06e408c1324918e9ea414e6 2 2 2 2
 address vault_vault.shares.sjson.Val.as_u64 1 1 2 2
 address vault_vault.shares.sjson.Val.fields 6 6 6 6
 address vault_vault.shares.sjson.Val.own 0 7 0 7
+address vault_vault.shares.sjson.escape 0 0 2 2
 address vault_vault.shares.sjson.name 4 4 4 4
+address vault_vault.shares.sjson.one_escape 3 3 1 1
+address vault_vault.shares.sjson.plain_end 5 5 5 5
 address vault_vault.shares.sjson.read 6 6 6 6
-address vault_vault.shares.sjson.scalar 5 5 5 5
-address vault_vault.shares.sjson.sound 6 6 6 6
-address vault_vault.shares.sjson.unescape 5 5 5 5
+address vault_vault.shares.sjson.scalar 6 6 6 6
+address vault_vault.shares.sjson.sound_long 4 4 4 4
+address vault_vault.shares.sjson.text_node 7 7 7 7
+address vault_vault.shares.sjson.written_out 18 18 18 18
 branch __blood_sha256_avx2 2 0 2 0
 branch __blood_sha256_avx2_4 1 0 1 0
 branch secrets[610aae278a3a1c45]::main 1 1 1 1
 branch std.bytes.Bytes.into_str 2 0 2 0
 branch std.bytes.Bytes.push_u64 6 6 6 6
+branch std.bytes.Bytes.resize 4 4 4 4
+branch std.bytes.Bytes.truncate_zeroize 2 2 2 2
 branch std.bytes.Bytes.with_capacity 1 1 1 1
 branch std.bytes.eq 4 4 4 4
-branch std.bytes.validate_utf8 10 1 10 1
+branch std.bytes.validate_utf8 10 2 10 2
 branch std.common_prefix_len_long 9 9 9 9
 branch std.crypto.chacha20_poly1305_open_into 1 1 1 1
 branch std.crypto.ct_eq 2 2 2 2
@@ -66,15 +71,14 @@ branch std.rt.buf_regrow_u8_val 5 5 5 5
 branch std.rt.buf_regrow_u8_val_aligned 5 5 5 5
 branch std.skip_ascii_ge64 8 8 8 8
 branch std.slice.copy_bytes 6 6 6 6
-branch std.stop_at_slow 12 10 12 12
 branch std.validate_utf8_slow 3 3 3 3
 branch vault_vault.UnlockedVault.piece_of 2 2 2 2
-branch vault_vault.UnlockedVault.sign_retirement_34b12350b950bfc97ece11 30 18 4 4
+branch vault_vault.UnlockedVault.sign_retirement_34b12350b950bfc97ece11 27 15 0 0
 branch vault_vault.UnlockedVault.stamped 9 9 9 9
 branch vault_vault.UnlockedVault.verify 1 1 1 1
 branch vault_vault.VaultPublic.matches 1 1 1 1
 branch vault_vault.entry.Algorithm.from_json 1 1 1 1
-branch vault_vault.entry.Entry.parse 0 2 0 2
+branch vault_vault.entry.Entry.parse 2 2 2 2
 branch vault_vault.entry.Entry.read_from 2 2 2 2
 branch vault_vault.entry.Entry.write_json 5 5 5 5
 branch vault_vault.entry.Totp.from_json 4 4 4 4
@@ -96,18 +100,24 @@ branch vault_vault.seal3.public_one 1 1 1 1
 branch vault_vault.seal3.shared 1 1 1 1
 branch vault_vault.seam.vv_call 2 2 2 2
 branch vault_vault.shares.c384.public 1 1 1 1
+branch vault_vault.shares.c384.scalar 1 1 1 1
 branch vault_vault.shares.p256.Scalar.from_bytes 1 1 1 1
+branch vault_vault.shares.p384.Scalar.from_bytes 1 1 1 1
 branch vault_vault.shares.p384.encode 1 1 1 1
-branch vault_vault.shares.p384.scalar_of 1 1 1 1
-branch vault_vault.shares.sjson.Doc.parse 2 1 2 1
+branch vault_vault.shares.p384.sign_frame 5 5 5 5
+branch vault_vault.shares.sjson.Doc.parse 1 1 1 1
 branch vault_vault.shares.sjson.Val.as_u64 8 8 9 9
 branch vault_vault.shares.sjson.Val.fields 14 14 14 14
 branch vault_vault.shares.sjson.Val.is 6 6 6 6
 branch vault_vault.shares.sjson.Val.own 7 19 8 20
+branch vault_vault.shares.sjson.escape 0 0 3 3
 branch vault_vault.shares.sjson.name 7 7 7 7
+branch vault_vault.shares.sjson.one_escape 4 4 1 1
+branch vault_vault.shares.sjson.plain_end 17 17 17 17
 branch vault_vault.shares.sjson.read 21 21 21 21
-branch vault_vault.shares.sjson.scalar 18 18 18 18
-branch vault_vault.shares.sjson.sound 14 14 14 14
-branch vault_vault.shares.sjson.text_node 1 1 1 1
-branch vault_vault.shares.sjson.unescape 21 21 22 22
+branch vault_vault.shares.sjson.scalar 17 17 17 17
+branch vault_vault.shares.sjson.sound_long 11 11 11 11
+branch vault_vault.shares.sjson.text_node 12 12 12 12
+branch vault_vault.shares.sjson.unescape 3 3 3 3
+branch vault_vault.shares.sjson.written_out 30 30 30 30
 branch vault_vault.vault3.p384_scalar 1 1 1 1

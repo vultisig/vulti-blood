@@ -1,13 +1,13 @@
 # Read on 2026-12-25 (reports/crypto/sshroot.md). Marked: the root share and the
 # 64 random bytes. In how many places: default, x86-64, clang, clang-x86-64.
-# share_of, one of sign: whether a share is a scalar below l.
+# share_of, one of sign_frame: whether a share is a scalar below l.
 # The rest is on the signer's own commitment, made from its nonces and public:
-# sign compares it, and in cosign it goes through the variable-time reading.
+# sign_frame compares it, and in cosign it goes through the variable-time reading.
 address sshroot_sshroot.frost.edwards.sum_vartime 1 1 1 1
 address sshroot_sshroot.frost.field.mul 2 1 2 1
 branch sshroot_sshroot.frost.edwards.decompress 1 1 1 1
 branch sshroot_sshroot.frost.edwards.sum_vartime 7 7 7 7
 branch sshroot_sshroot.frost.element 2 2 2 2
 branch sshroot_sshroot.frost.session 1 1 1 1
-branch sshroot_sshroot.frost.sign 2 2 2 2
+branch sshroot_sshroot.frost.sign_frame 2 2 2 2
 branch sshroot_sshroot.seam.share_of 1 1 1 1

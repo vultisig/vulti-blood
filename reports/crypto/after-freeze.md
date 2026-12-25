@@ -44,3 +44,20 @@ Improvements found or offered after the primitives were frozen. Not applied: eac
   since (that row is now 0.68 to 0.78 of Rust's time). The fork session has been told.
 - **Only checking a document**, up to 1.20 of Rust's time (many short texts), and
   500 numbers read out by the built-in back end, 1.02. No module does the first alone.
+
+## blood/vault
+
+- **The one-use keys of `seal_local`, `open_local` and `cosign_proof`** stay on
+  the stack once each. `derived_key` gives them by value; writing them into a
+  variable the caller owns and wipes should end that. Not tried.
+- **Both members' shares after `restore`** (Montgomery form). First to find out:
+  whether reading them from JSON or `restore` leaves them. Not tried.
+- **`pq_share::interpolate`** is the one function the harness still answers in
+  Rust; `blood/seal` has it on a P-256 scalar type of its own.
+
+## blood/sshroot
+
+- **The root share (2), the key share and the nonces** stay on the stack after
+  `commit` and `sign_share`: signing's products are gone since `6648ead`, these
+  are made above it. An overwrite after each call, as `blood/frost`'s, is the
+  thing to try. Not tried.
