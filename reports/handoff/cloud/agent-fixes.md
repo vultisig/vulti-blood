@@ -30,6 +30,7 @@ real desktop model and engine, `-Pvulti.rust=on` and `off`. **Swift: written, no
 | decision 12 (i) | `c7ab0fe` | `only_the_user_discards_what_a_page_may_have_had`; `onlyTheUserDiscardsWhatAPageMayHaveHad` | core 1 failed, on and off failed | 55, 28, 28: on all passed; off 1 of 28 failed at the test's own pairing (note below) |
 | decision 12 (ii) | `c21eef6` | `a_tool_moves_a_login_only_once_the_user_says_so`, `a_move_is_of_the_login_the_question_showed`; `aToolMovesALoginOnlyOnceTheUserSaysSo` | core 1 failed, on and off failed | 57, 28, 28 passed |
 | the Mac's whole run | `b055451` | the harness only | see below | not run |
+| test gaps, old Kotlin | `044750d` | in `anAnswerIsForWhatTheQuestionShowed` and `aSaveIsTheAgentsOnlyForTheLoginAsTheUserKnewIt` | tests only | 28, 28 passed |
 
 `8b529be` is `docs/SPEC.md` 6.22 for all but decision 12, whose commits change it themselves. Where only the old code was wrong, "on" passes before.
 
@@ -77,19 +78,24 @@ added it. At `3f6bfc1` every check of a pending save in `AgentTest.swift` looks 
 ## Do the tests notice when a check is taken out?
 
 **Core** (54 of 55 noticed): each check taken out of `agent_tools.rs` in turn, `cargo test -p vulti-core --test agent_tools`, code at `c21eef6`. All of the review's unnoticed ones
-are noticed now. The one that is not is the last in the list below.
+are noticed now. The one that is not is the move off an address that is no site, in the list below.
 
-**Kotlin off**: 0 noticed of 0 so far, still running.
+**Kotlin off**: 33 of 36 noticed, `AgentRotationTest`, code at `b055451`. The first run found two reachable ones that were not, both mended in `044750d` and noticed since:
+the login moved while a tool's question was up (no test), and a save that another login matches too (the test asked for one of the two, and which the save names first is by
+chance, so it noticed only sometimes). Not noticed: a remembered move, the same looked at after the sheet, and the alternates of a moved login (below).
 
-Four checks cannot be reached through the app, so nothing can notice them there. They stay as a second guard:
+Seven checks (three of them the old Kotlin's) cannot be reached through the app, or only when the timing is just so and then at the cost of one more question. They stay as a second guard:
 - the access number after an answer: no second access can be given while a question is up (the core's test takes one on by hand);
 - `made` cleared at the end of the access: without an access nothing is retired, and the next access clears it;
 - remembering a move at a kept Edit: a pending Edit cannot change a login's site in this engine (`EDIT_FIELDS`). The core's test does it by hand;
-- remembering a move off an address that is no site: since decision 12 such a move has the user's yes.
+- remembering a move off an address that is no site: since decision 12 such a move has the user's yes;
+- in the old Kotlin the three not noticed above, all about a remembered move. A tool's move now has the user's yes, and `setSite` then forgets it. One is left over
+  only when the access ends in the middle of a move, or when the login goes back to a site it had. At worst it asks the user once more; it never asks less.
+  The core's tests notice all three, by moving the login by hand.
 
 ## Differential, the Kotlin side
 
-Core at `c21eef6` (`b055451` differs from it only in a Swift test). 20,000 sessions each.
+Core at `c21eef6` (the tip differs from it only in tests). 20,000 sessions each.
 
 | Runner | Seed | Ops | Not decided | Fills | Rule broken | 23 attacks |
 |---|---|---|---|---|---|---|
@@ -107,7 +113,7 @@ than the one it was made for (finding 1). Its Swift side was edited and not comp
 
 ## Suites at the final tip
 
-At `b055451`, `suite.sh`; Android and engine beside the desktop, in a second checkout of the same commit.
+Desktop at the tip, `044750d`, on and off at once in two checkouts. The rest at `b055451`: the tip adds only assertions in `AgentRotationTest.kt` of the desktop. All with `suite.sh`. Android stopped at first on Maven Central's rate limit, before any test; it was run again until it resolved.
 
 | Suite | Result |
 |---|---|
@@ -119,10 +125,10 @@ At `b055451`, `suite.sh`; Android and engine beside the desktop, in a second che
 | native | exit 0 |
 | desktop, switch off | 446 tests, 0 failed, 0 skipped (exit 0) |
 | desktop, switch on | 446 tests, 0 failed, 0 skipped (exit 0) |
-| android, switch off | running |
-| android, switch on | running |
+| android, switch off | 39 tests, 0 failed, 0 skipped (exit 0) |
+| android, switch on | 39 tests, 0 failed, 0 skipped (exit 0) |
 | engine, switch off | all exit=0; retireddecoy exit=0; item exit=0 (exit 0); 1494 checks passed, 107 checks passed, 112 checks passed |
-| engine, switch on | running |
+| engine, switch on | all exit=0; retireddecoy exit=0; item exit=0 (exit 0); 1494 checks passed, 107 checks passed, 112 checks passed |
 | FFI agent tests | in the workspace tests |
 
 ## For the owner
@@ -202,12 +208,12 @@ Bindings: the FFI surface did not change, so they were not made again. `scripts/
 
 ### Summary
 
-1. Final tip: `vulti-wip/align-agent` at `b055451`, fast-forward from `6505d9a`. Every finding the task named is fixed in the core, the old Kotlin and the old Swift, one commit each.
+1. Final tip: `vulti-wip/align-agent` at `044750d`, fast-forward from `6505d9a`. Every finding the task named is fixed in the core, the old Kotlin and the old Swift, one commit each.
 2. Finding 1: a new password is kept only for the login it was made for. The link outlives a lock and a new access, and the review's simple fix is under it.
 3. Found on the way: an abort, or a new start, could hand a page a password that was being dropped, in the core too. Fixed.
 4. Both rules of decision 12 are in: only the user discards what a page may have had, and a tool moves a login only with the user's yes.
 5. Every fix had a test that failed before and passes after, on the core and on the desktop with the switch on and off where it applies.
-6. Of the core's checks, 54 of 55 are noticed when taken out; the one left cannot be reached any more.
+6. Taken out in turn, 54 of the core's 55 checks and 33 of the old Kotlin's 36 are noticed; the four left cannot be reached by a tool, or only ask the user once more.
 7. The differential harness has 0 undecided differences in 20,000 sessions, on and off, and no broken rule.
 8. The Mac's whole run failed through the test, not the apps: a check new on this branch counted saves that other sections had left. Mended; a Mac has to confirm it.
 9. No stored or synced format, no FFI surface and no cryptography changed. The question has new words, and its ten translations need a native check.
