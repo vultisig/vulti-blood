@@ -72,11 +72,12 @@ fn twice(x: frost.field.Fe, y: frost.field.Fe, z: frost.field.Fe) -> Halves {
     let xx = frost.field.square(x)
     let yy = frost.field.square(y)
     let zz = frost.field.square(z)
+    let xy = frost.field.mul(x, y)
     let h = frost.field.sum(yy, xx)
     let g = frost.field.diff(yy, xx)
     Halves {
-        // h and g are not tight.
-        e: frost.field.sub(frost.field.square(frost.field.sum(x, y)), h),
+        e: frost.field.sum(xy, xy),
+        // g is not tight.
         f: frost.field.sub(frost.field.sum(zz, zz), g),
         g: g,
         h: h,
