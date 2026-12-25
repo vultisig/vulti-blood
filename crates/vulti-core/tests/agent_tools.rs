@@ -950,3 +950,33 @@ fn a_start_does_not_drop_what_the_site_may_have() {
     assert!(said.contains("has filled a form"), "{said}");
     assert_eq!(w.waiting.len(), 1);
 }
+
+/// The access ended while the new password was being held.
+#[test]
+fn a_start_that_comes_too_late_leaves_nothing() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let args = json!({"name": "vulti_start_rotation", "arguments": {"login_id": "shop"}});
+    let m = json!({"id": 1, "method": "tools/call", "params": args});
+    let mut call = w.tools.frame(m.to_string().as_bytes());
+    let mut step = call.next(Answer::Done, w.now);
+    let said = loop {
+        let answer = match step {
+            Step::Read => w.read(),
+            Step::NewPassword(_) => Answer::Password(Zeroizing::new("made".into())),
+            Step::Propose(e) => {
+                w.run(w.tools.end());
+                w.propose((*e).clone());
+                w.read()
+            }
+            Step::Resolve { record, .. } => {
+                w.resolve(&record, None);
+                Answer::Done
+            }
+            Step::Reply(r) => break String::from_utf8(r.to_vec()).unwrap(),
+            _ => panic!("no other step"),
+        };
+        step = call.next(answer, w.now);
+    };
+    assert!(said.contains("\"isError\":true"), "{said}");
+    assert!(w.waiting.is_empty());
+}

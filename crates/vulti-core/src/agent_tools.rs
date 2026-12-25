@@ -1589,6 +1589,7 @@ impl Run {
     async fn start(&self, id: &str, kind: PasswordKind, index: i64) -> Done<Json> {
         let index = password_index(index)?;
         let (mut v, e) = self.allowed(id).await?;
+        let access = self.held().grant.as_ref().map(|g| g.number);
         if e.host.is_empty() || e.password.is_empty() {
             return refuse(NO_LOGIN);
         }
@@ -1626,7 +1627,7 @@ impl Run {
             agent_change: true,
             ..Entry::default()
         });
-        let after = match self.app(Step::Propose(proposal)).await {
+        let mut after = match self.app(Step::Propose(proposal)).await {
             Answer::Vault(v) => v,
             Answer::Locked => return refuse(LOCKED),
             _ => return Err(Stop::Failed),
@@ -1636,6 +1637,18 @@ impl Run {
         let Some(record) = mine.map(|p| p.record.clone()) else {
             return refuse("Vulti could not hold the new password; nothing was changed.");
         };
+        // Meanwhile the access may have ended, or another call begun one.
+        let still = {
+            let held = self.held();
+            let same = held.grant.as_ref().map(|g| g.number) == access;
+            same && after.session == v.session && held.allowed(id).is_some() && !held.holds(id)
+        };
+        if !still {
+            self.throw_away(&mut after, vec![record]).await;
+            return refuse(
+                "The access or the login changed meanwhile; nothing was started. Ask again.",
+            );
+        }
         let r = Rotation {
             id: random_hex::<8>(),
             login: id.to_owned(),
