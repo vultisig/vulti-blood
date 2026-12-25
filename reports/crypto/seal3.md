@@ -77,7 +77,7 @@ This is Rust's own behaviour, not a reshaping of the port, so it does not go aga
 | open | ML-KEM seed z | 0 / 0 | 1 / 7 |
 | open | 17 secrets looked for; found, Blood and Rust | 0 | 3 |
 
-The deepest call of the Blood side uses 38 KiB before the overwrite, so 96 KiB is enough on x86-64. With `overwrite` taken out (broken copy `not_off_the_stack`) the same check finds secrets again: 4 of those looked for in `public`, `seal` and `open`. The Rust side's finds may be the harness's own (its wrapper passes the parts by value), and its `random` shows none only because the wrapper calls `public` straight after. Not searched: heap, registers.
+**The "none found" holds at every depth, not only within 96 KiB:** the search covers all 768 KiB, the deepest call of the Blood side uses 38 KiB, and nothing below what `overwrite` reaches (106 to 111 KiB) was touched. This is `seal3` alone, at the harness's call depth. With `overwrite` taken out (broken copy `not_off_the_stack`) the same check finds secrets again: 4 of those looked for in `public`, `seal` and `open`. The Rust side's finds may be the harness's own (its wrapper passes the parts by value), and its `random` shows none only because the wrapper calls `public` straight after. Not searched: heap, registers.
 
 ## Tests
 

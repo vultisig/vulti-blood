@@ -26,7 +26,7 @@ Open:
 
 For the owner:
 
-1. **Rust's 96 KiB of overwritten stack is not enough for Blood.** `vault.rs` calls this module under `off_the_stack`, which overwrites 96 KiB. In Blood, making the keys and their public parts reaches 208 KiB down (Rust: 117 KiB), and a whole copy of the retire key's P-384 scalar was found more than 96 KiB down. A Blood `vault` needs a larger number, measured at its own depth. The coordinator was told, for the session that writes it.
+1. **Rust's 96 KiB of overwritten stack does not reach everything Blood leaves: a case for `vulti/scrub` (decision 11).** `vault.rs` calls this module under `off_the_stack`, which overwrites 96 KiB. In Blood, making the keys and their public parts reaches 208 KiB down (Rust: 117 KiB). One secret lies below 96 KiB: a whole copy of the retire key's P-384 scalar (as limbs), 115.4 KiB down, after `from_m`, `random` and `decoy`. The other copies Blood leaves (`r` and x·R) lie 11 to 16 KiB down, where Rust's overwrite reaches them. 128 KiB would reach this copy and 208 KiB all the stack that was touched, counted from the harness's call; the depth in `blood/vault` is another. The port keeps Rust's number: nothing was enlarged.
 2. A wrapped `m` has more than one encoding: with its form byte changed to 05 it still opens when the point is the same (about half of the cases), on both sides. As with `seal.rs` and unlike `seal3.rs`, R goes into the key as it is written again, not as it was stored. Unchanged.
 
 ## What was written
@@ -155,7 +155,7 @@ Neither side wipes everything, and in this module Rust does not try: its callers
 | unwrap | the wrapping key | 0 / 0 | 0 / 8 |
 | unwrap | 11 secrets looked for; found, Blood and Rust | 2 | 5 |
 
-`random` gives the same as `from_m`. Stack touched: blood from_m: 208 KiB, rust from_m: 117 KiB, blood random: 208 KiB, rust random: 117 KiB, blood decoy: 208 KiB, rust decoy: 117 KiB, blood wrap: 18 KiB, rust wrap: 18 KiB, blood unwrap: 12 KiB, rust unwrap: 14 KiB. Found more than 96 KiB down: blood from_m: retire key, P-384, limbs, 1 / 10; blood random: retire key, P-384, limbs, 1 / 10; blood decoy: retire key, P-384, limbs, 1 / 10.
+`random` gives the same as `from_m`. Stack touched: blood from_m: 208 KiB, rust from_m: 117 KiB, blood random: 208 KiB, rust random: 117 KiB, blood decoy: 208 KiB, rust decoy: 117 KiB, blood wrap: 18 KiB, rust wrap: 18 KiB, blood unwrap: 12 KiB, rust unwrap: 14 KiB. The depth of every whole copy is in the raw file. Found more than 96 KiB down: blood from_m: retire key, P-384, limbs, 1 / 10; blood random: retire key, P-384, limbs, 1 / 10; blood decoy: retire key, P-384, limbs, 1 / 10.
 
 `from_m`, `random` and `decoy` include `public`. Blood leaves less than Rust here: ML-DSA's private key is not found, nor `m`. The harness's own wrappers run on the same stack, and Rust's take some secrets by value. Not searched: heap, registers.
 
@@ -177,7 +177,7 @@ Shared cloud machine (Xeon, 4 virtual cores), release, Rust with LTO, both sides
 
 - Copy `vault3.blood` and the files `sync-copies.sh` makes, under your own namespace, as that script does for `seal3`. Its `shares`, `seal3` and `pqid` are the only copies you need: a second one would be other types.
 - Give `Keys` to `release`. `Keys.random` and `wrap` need `shares.Vc`.
-- Do what `vault.rs` does around it: overwrite the stack, and see item 1 for how much.
+- `vault.rs` calls this under `off_the_stack`, 96 KiB. Port that number as it is (decision 11), and report what lies below it: item 1.
 
 ## Rerun
 

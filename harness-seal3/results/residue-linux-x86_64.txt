@@ -4,7 +4,7 @@ control, wiped: 0 whole copies
 | operation | secret | Blood: whole copies / words | Rust: whole copies / words |
 |---|---|---|---|
 | random | recipient's scalar, limbs | 1 / 6 | 0 / 0 |
-| random | recipient's scalar, Montgomery | 1 / 12 | 0 / 0 |
+| random | recipient's scalar, Montgomery | 1 / 10 | 0 / 0 |
 | random | 8 secrets looked for; found, Blood and Rust | 2 | 0 |
 | public | recipient's scalar, bytes | 0 / 0 | 1 / 6 |
 | public | ML-KEM seed d | 0 / 0 | 0 / 2 |
@@ -18,3 +18,4 @@ control, wiped: 0 whole copies
 | open | 17 secrets looked for; found, Blood and Rust | 0 | 3 |
 
 Stack touched: blood random: 11 KiB, rust random: 105 KiB, blood public: 111 KiB, rust public: 107 KiB, blood seal: 110 KiB, rust seal: 108 KiB, blood seal_rejected: 110 KiB, rust seal_rejected: 108 KiB, blood open: 106 KiB, rust open: 105 KiB
+Whole copies lie at: blood random: recipient's scalar, limbs, 11.0 KiB; blood random: recipient's scalar, Montgomery, 10.9 KiB; rust public: recipient's scalar, bytes, 11.2 KiB; rust public: ML-KEM seed z, 11.3 KiB; rust open: recipient's scalar, bytes, 9.5 KiB; rust open: recipient's scalar, bytes, 9.3 KiB; rust open: ML-KEM seed z, 9.5 KiB

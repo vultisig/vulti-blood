@@ -259,7 +259,7 @@ fn residue() {
         assert_eq!(find(&copy, &c.r).0 == 0, wiped);
     }
     println!("\n| operation | secret | Blood: whole copies / words | Rust: whole copies / words |\n|---|---|---|---|");
-    let (mut deep, mut below) = (vec![], vec![]);
+    let (mut deep, mut below, mut depths) = (vec![], vec![], vec![]);
     for op in OPS {
         let secrets = secrets_of(op, &c);
         let got: Vec<Vec<(usize, usize)>> = ["blood", "rust"]
@@ -271,6 +271,13 @@ fn residue() {
                 left_by(&mut || r = call(side, op, &c), &mut copy);
                 assert!(r > 0, "{side} {op}: {r}");
                 let low = copy.iter().position(|b| *b != PATTERN).unwrap();
+                // How far down each whole copy lies (its lowest byte), from
+                // about where the call was made.
+                for (name, s) in &secrets {
+                    for (at, w) in copy.windows(s.len()).enumerate() {
+                        if w == &s[..] { depths.push(format!("{side} {op}: {name}, {:.1} KiB", (AREA - at) as f64 / 1024.0)) }
+                    }
+                }
                 assert!(low > 0, "{side} {op} used more stack than is looked at");
                 deep.push(format!("{side} {op}: {} KiB", (AREA - low) / 1024));
                 // What vault.rs's `off_the_stack` (96 KiB, from about here
@@ -292,6 +299,7 @@ fn residue() {
             got[0].iter().filter(|x| x.1 > 0).count(), got[1].iter().filter(|x| x.1 > 0).count());
     }
     println!("\nStack touched: {}", deep.join(", "));
+    println!("Whole copies lie at: {}", if depths.is_empty() { "nowhere".into() } else { depths.join("; ") });
     println!("Found more than 96 KiB down: {}", if below.is_empty() { "nothing".into() } else { below.join("; ") });
 }
 
