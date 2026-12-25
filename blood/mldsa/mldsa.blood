@@ -134,6 +134,19 @@ fn vec_exceeds(v: PolyVec, n: u64, bound: i32) -> i32 {
     acc & 1
 }
 
+/// r = (row i of A) * z * 2^-32, all in the NTT domain, in (-q, q). One
+/// reduction for the whole sum: an entry is below q and a coefficient of z
+/// below 9 q in absolute value, so that seven products are below q * 2^31.
+@inline(never)
+@overflow(wrap)
+fn row_times(mut r: Poly, a: Matrix, i: u64, z: PolyVec) requires i < K {
+    for n in 0..256u64 {
+        let sum: i64 = 0
+        for j in 0..L { sum = sum + a.m[L * i + j][n].to_i64() * z.p[j].c[n].to_i64() }
+        r.c[n] = mont_reduce(sum)
+    }
+}
+
 /// w (in [0, q)) into its high bits w1 and, in place, its low bits w0.
 @inline(never)
 @overflow(wrap)
@@ -233,9 +246,7 @@ fn sign_mu(sk: [u8], mu: [u8], rnd: [u8], mut sig: [u8]) fails { Error } {
         }
         kappa = kappa + L
         for i in 0..K {
-            std.mem.volatile_zero_slice(mut w0.p[i].c)
-            for j in 0..L { mul_acc(mut w0.p[i].c, a.m[L * i + j], z.p[j].c) }
-            reduce(mut w0.p[i].c)
+            row_times(mut w0.p[i], a, i, z)
             inv_ntt(mut w0.p[i].c)
             caddq_all(mut w0.p[i].c)
             split_w(mut w1.p[i], mut w0.p[i])

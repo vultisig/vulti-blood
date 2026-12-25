@@ -13,6 +13,9 @@ namespace mldsa
 const QINV: i32 = 58728449
 /// 2^64 / 256 mod q: the inverse transform's scaling, in Montgomery form.
 const INV_F: i32 = 41978
+/// -ZETAS[1] * INV_F * 2^-32 mod q: the root of the last inverse layer with
+/// that scaling in it.
+const INV_ZF: i32 = 3975713
 
 /// 1753^bitrev8(i) * 2^32 mod q, centered: the roots of unity in Montgomery
 /// form (ZETAS[0] is not used).
@@ -143,8 +146,13 @@ fn inv_ntt(mut r: [i32; 256]) {
     inv_layer(mut r, 16, 15)
     inv_layer(mut r, 32, 7)
     inv_layer(mut r, 64, 3)
-    inv_layer(mut r, 128, 1)
-    for i in 0..256u64 { r[i] = fqmul(INV_F, r[i]) }
+    // The last layer, with the scaling by INV_F in both products.
+    for j in 0..128u64 {
+        let t: i32 = r[j]
+        let u: i32 = r[j + 128]
+        r[j] = fqmul(INV_F, t + u)
+        r[j + 128] = fqmul(INV_ZF, t - u)
+    }
 }
 
 /// r += a * b * 2^-32, coefficient by coefficient (both in the NTT domain).
