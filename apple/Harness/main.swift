@@ -316,7 +316,6 @@ if CommandLine.arguments.contains("--two-device") || CommandLine.arguments.conta
     if CommandLine.arguments.contains("--id-scan") { IdScanTest.run(); try await SetupTest.run(); try await IdScanTest.devices() }
     if CommandLine.arguments.contains("--agent") {
         try AgentTest.plan()
-        try AgentTest.listing()
         try await SetupTest.run()
         try await AgentTest.run()
         if let i = CommandLine.arguments.firstIndex(of: "--mcp-helper"), i + 1 < CommandLine.arguments.count {
