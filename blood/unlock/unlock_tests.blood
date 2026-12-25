@@ -1,0 +1,145 @@
+// The package's own tests: the core's Rust tests of unlock.rs that need no
+// vault (tests/curve_p384.rs; tests/flow.rs has the same through one), and
+// the edges. The harness runs all three curves against Rust.
+namespace unlock.tests
+
+@derive(Copy) priv struct At { priv at: u64 }
+
+/// A counted stream, no two draws alike: numbers for a test, nothing else.
+layer Fixed(seed: u8, state: std.sync.Shared<std.sync.Mutex<At>>): unlock.shares.Vc {
+    fn entropy(mut buf: [u8]) -> i32 {
+        let n = std.sync.Shared.with_mutex<At, u64>(state, |mut st: At| -> u64 {
+            st.at = st.at + 1
+            st.at
+        })
+        let block: [u8; 16] = [seed; 16]
+        std.bytes.store_u64_le_slice(mut block, 0, n)
+        let h = std.crypto.sha512(block)
+        for i in 0..buf.len() { buf[i] = h[i % 64] }
+        0
+    }
+}
+
+fn start() -> std.sync.Shared<std.sync.Mutex<At>> { std.sync.Shared.new_mutex<At>(At { at: 0 }) }
+
+const CTX: [u8] = b"test-session"
+const THREE: [u8; 3] = [1, 2, 3]
+
+/// A 2-of-3 key as its three devices make it: their key unlock.shares.
+fn dkg() -> Vec<unlock.shares.s384.KeyShare> needs { unlock.shares.Vc } fails { unlock.shares.Error } {
+    let all: Vec<unlock.shares.s384.Dealing> = []
+    let dealt = Vec.new_linear<unlock.shares.s384.Dealt>()
+    defer Vec.drain_with(move dealt) { move d => d.release() }
+    for m in THREE {
+        let d = unlock.shares.s384.dkg_deal(m, 2, CTX)?
+        all.push(d.dealing.clone())
+        dealt.push_linear(move d)
+    }
+    let out = Vec.new_linear<unlock.shares.s384.KeyShare>()
+    errdefer drop_all(move out)
+    for me in THREE {
+        let mine = unlock.shares.s384.Shares.new()
+        defer mine.release()
+        for i in 0..3 { mine.insert(THREE[i], dealt[i].secret.share_for(me)?) }
+        out.push_linear(unlock.shares.s384.dkg_finalize(me, 2, THREE, CTX, all, mine)?)
+    }
+    out
+}
+
+fn drop_all(move v: Vec<unlock.shares.s384.KeyShare>) { Vec.drain_with(move v) { move k => k.release() } }
+
+/// R = r G and what a right unlock must give, r P.
+fn challenge(group: unlock.shares.c384.Public) -> (unlock.shares.c384.Public, unlock.shares.c384.Public) needs { unlock.shares.Vc } fails { unlock.shares.Error } {
+    let r = unlock.shares.c384.random_scalar()?
+    let ch = unlock.shares.c384.public(unlock.shares.c384.times(unlock.shares.c384.generator(), r))?
+    (ch, unlock.shares.c384.public(unlock.shares.c384.times(unlock.shares.c384.point(group), r))?)
+}
+
+fn same(a: unlock.shares.c384.Public, b: unlock.shares.c384.Public) -> bool {
+    unlock.shares.c384.same(unlock.shares.c384.point(a), unlock.shares.c384.point(b))
+}
+
+/// What `combine` says: "ok", or its refusal.
+fn said(public: unlock.shares.s384.PublicShares, ch: unlock.shares.c384.Public, p: [unlock.u384.PartialUnlock]) -> str {
+    try { let _ = unlock.u384.combine(public, ch, p)?; "ok" } catch {
+        unlock.BadPartial { device } => "partial ${device}",
+        unlock.shares.Error.NotEnoughDevices { need, have } => "need ${need} have ${have}",
+        unlock.shares.Error.BadDeviceId => "id",
+        unlock.shares.Error.EpochMismatch => "epoch",
+        _ => "other",
+    }
+}
+
+test "curve_p384: any two devices unlock, one does not" {
+    let st = start()
+    defer std.sync.Shared.release_mutex<At>(move st)
+    provide { Fixed(1, st) } {
+        let s = dkg()?
+        defer drop_all(move s)
+        let q = s[0].public.clone()
+        let (ch, want) = challenge(q.group_public)?
+        let p: Vec<unlock.u384.PartialUnlock> = []
+        for i in 0..3 { p.push(unlock.u384.partial_unlock(s[i], ch)?) }
+        for i in 0..3 {
+            for j in 0..3 {
+                if i != j { assert same(unlock.u384.combine(q, ch, [p[i], p[j]])?, want) }
+            }
+        }
+        assert said(q, ch, [p[0]]) == "need 2 have 1"
+        // The same device twice does not count as two.
+        assert said(q, ch, [p[0], p[0]]) == "id"
+        // A third is not looked at.
+        let bad = p[2]
+        bad.epoch = 9
+        assert said(q, ch, [p[0], p[1], bad]) == "ok"
+    }
+}
+
+test "curve_p384: a forged partial is refused, by name" {
+    let st = start()
+    defer std.sync.Shared.release_mutex<At>(move st)
+    provide { Fixed(2, st) } {
+        let s = dkg()?
+        defer drop_all(move s)
+        let q = s[0].public.clone()
+        let (ch, _) = challenge(q.group_public)?
+        let (other, _) = challenge(q.group_public)?
+        let good = unlock.u384.partial_unlock(s[0], ch)?
+        let real = unlock.u384.partial_unlock(s[1], ch)?
+        let forged = real
+        let x = unlock.shares.c384.point(real.point)
+        forged.point = unlock.shares.c384.public(unlock.shares.c384.add(x, x))?
+        assert said(q, ch, [good, forged]) == "partial 2"
+        // Only its second equation wrong, and only its first.
+        let a = real
+        a.proof.a1 = real.proof.a2
+        assert said(q, ch, [good, a]) == "partial 2"
+        let b = real
+        b.proof.a2 = real.proof.a1
+        assert said(q, ch, [good, b]) == "partial 2"
+        // An answer to another challenge, another's proof, no such device.
+        assert said(q, ch, [good, unlock.u384.partial_unlock(s[1], other)?]) == "partial 2"
+        let c = real
+        c.id = 3
+        assert said(q, ch, [good, c]) == "partial 3"
+        c.id = 9
+        assert said(q, ch, [good, c]) == "partial 9"
+        // Of another epoch: refused as that, before its proof.
+        a.epoch = 1
+        assert said(q, ch, [good, a]) == "epoch"
+    }
+}
+
+test "a share its own public shares do not know gives nothing, and draws nothing" {
+    let st = start()
+    defer std.sync.Shared.release_mutex<At>(move st)
+    provide { Fixed(3, st) } {
+        let s = dkg()?
+        defer drop_all(move s)
+        let (ch, _) = challenge(s[0].public.group_public)?
+        s[0].id = 9
+        let before = std.sync.Shared.with_mutex<At, u64>(st, |mut x: At| -> u64 { x.at })
+        assert (try { let _ = unlock.u384.partial_unlock(s[0], ch)?; false } catch { unlock.shares.Error.BadDeviceId => true, _ => false })
+        assert std.sync.Shared.with_mutex<At, u64>(st, |mut x: At| -> u64 { x.at }) == before
+    }
+}

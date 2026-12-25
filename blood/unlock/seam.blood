@@ -1,0 +1,103 @@
+// EXPERIMENT, not shipped: this package as C functions, for the differential
+// harness (../../harness-unlock) and nothing else. As blood/shares/seam.blood:
+// a count of bytes written, or a code below zero; 0 is a trap; `curve` is
+// 256, 384 or 25519; the random bytes are an argument.
+//
+// Points, shares and partials cross as the JSON serde writes for them.
+namespace unlock.seam
+
+pub const BAD_ARG: i64 = -1
+pub const TOO_SMALL: i64 = -2
+
+/// A code: the error, then the device or the two counts it names.
+pub fn code(e: unlock.shares.Error) -> i64 {
+    match e {
+        .BadDeviceId => -1000000,
+        .BadThreshold => -2000000,
+        .BadPoint => -3000000,
+        .BadDealing { device } => -4000000 - device.to_i64(),
+        .BadShare { device } => -5000000 - device.to_i64(),
+        .Missing { device } => -6000000 - device.to_i64(),
+        .GroupKeyChanged => -7000000,
+        .EpochMismatch => -8000000,
+        .NotEnoughDevices { need, have } => -9000000 - 1000 * need.to_i64() - have.to_i64(),
+        .BadScalar => -10000000,
+        .BadJson => -11000000,
+        .Room => TOO_SMALL,
+        .NoRandom => -12000000,
+    }
+}
+
+@derive(Copy) priv struct At { priv at: u64 }
+
+pub fn start() -> std.sync.Shared<std.sync.Mutex<At>> {
+    std.sync.Shared.new_mutex<At>(At { at: 0 })
+}
+
+/// Where the next `n` bytes start; the stream moves on by `n`.
+fn advance(state: std.sync.Shared<std.sync.Mutex<At>>, n: u64) -> u64 {
+    std.sync.Shared.with_mutex<At, u64>(state, |mut st: At| -> u64 {
+        let from = st.at
+        st.at = from + n
+        from
+    })
+}
+
+/// The caller's random bytes, handed out in order; none twice.
+pub layer Given(bytes: [u8], state: std.sync.Shared<std.sync.Mutex<At>>): unlock.shares.Vc {
+    fn entropy(mut buf: [u8]) -> i32 {
+        let from = advance(state, buf.len())
+        if from + buf.len() > bytes.len() { return -1 }
+        let _ = std.slice.copy_bytes(mut buf, bytes[from..(from + buf.len())])
+        0
+    }
+}
+
+pub fn report(move state: std.sync.Shared<std.sync.Mutex<At>>, mut used: [u8]) {
+    std.bytes.store_u64_le_slice(mut used, 0, advance(state, 0))
+    std.sync.Shared.release_mutex<At>(move state)
+}
+
+/// `b` into `out`; `b` is wiped.
+pub fn put(mut b: std.bytes.Bytes, mut out: [u8]) -> i64 {
+    let n = b.len()
+    let r = if n > out.len() { TOO_SMALL } else {
+        let _ = std.slice.copy_bytes(mut out[0..n], b.view_of())
+        n.to_i64()
+    }
+    b.zeroize()
+    r
+}
+
+/// unlock.rs `partial_unlock`: the partial's JSON.
+@export("vun_partial")
+pub fn vun_partial(curve: i64, share: [u8], ephemeral: [u8], random: [u8], mut out: [u8], mut used: [u8]) -> i64 {
+    if used.len() != 8 { return BAD_ARG }
+    let state = start()
+    let r = provide { Given(random, state) } {
+        if curve == 384 { unlock.seam384.partial(share, ephemeral, mut out) }
+        else if curve == 256 { unlock.seam256.partial(share, ephemeral, mut out) }
+        else if curve == 25519 { unlock.seamed.partial(share, ephemeral, mut out) }
+        else { BAD_ARG }
+    }
+    report(move state, mut used)
+    r
+}
+
+/// unlock.rs `combine`: the point's JSON.
+@export("vun_combine")
+pub fn vun_combine(curve: i64, public: [u8], ephemeral: [u8], partials: [u8], mut out: [u8]) -> i64 {
+    if curve == 384 { unlock.seam384.combine(public, ephemeral, partials, mut out) }
+    else if curve == 256 { unlock.seam256.combine(public, ephemeral, partials, mut out) }
+    else if curve == 25519 { unlock.seamed.combine(public, ephemeral, partials, mut out) }
+    else { BAD_ARG }
+}
+
+/// A `PartialUnlock`'s JSON read and written again.
+@export("vun_json")
+pub fn vun_json(curve: i64, text: [u8], mut out: [u8]) -> i64 {
+    if curve == 384 { unlock.seam384.json(text, mut out) }
+    else if curve == 256 { unlock.seam256.json(text, mut out) }
+    else if curve == 25519 { unlock.seamed.json(text, mut out) }
+    else { BAD_ARG }
+}

@@ -1,0 +1,257 @@
+// A COPY of blood/shares/p384_mont.blood (harness-unlock/sync-copies.sh): edit there.
+// A COPY of blood/p384/mont.blood (harness-shares/sync-copies.sh): edit there.
+// EXPERIMENT, not shipped (reports/crypto/p384.md). Copied from
+// blood/p256/mont.blood of commit 3cac255 (limbs 4 to 6, bytes 32 to 48,
+// SHA-256 to SHA-384) so that the two can be made one: see the report.
+//
+// Integers modulo an odd prime of N 64-bit limbs, in Montgomery form. One
+// set of functions serves both the field of the curve (mod p) and its
+// scalars (mod n): the modulus is a parameter. Nothing here knows P-384 but
+// `N` and `BYTES` (params.blood has the numbers); for P-384 they are 6 and
+// 48.
+//
+// Constant time: every function is straight-line limb arithmetic with
+// carries, and chooses with masks. The loops and indices count limbs. The
+// exception is `mpow`, which branches on the bits of its EXPONENT: it is
+// private and only ever given the fixed public exponents of params.blood
+// (m - 2, (p + 1) / 4, (p - 3) / 4), never a secret. `@overflow(wrap)` is on
+// everything for the same reason as in blood/mlkem: checked arithmetic puts
+// a trap branch after each operation, on a value computed from secrets.
+namespace unlock.shares.p384
+
+/// [u64; 6] of a number: little-endian, 64 bits each.
+pub const N: u64 = 6
+/// Bytes of a number, big-endian, as SEC1 writes them.
+pub const BYTES: u64 = 48
+// An array type takes a literal size, not a constant, and there are no type
+// aliases: `[u64; 6]`, `[0; 6]` (N limbs) and `[u8; 96]`, `[0; 96]` (2 BYTES)
+// are written out in this package, and change with N.
+
+/// A modulus and what Montgomery arithmetic needs of it, with R = 2^(64 N).
+@derive(Copy) pub struct Modulus {
+    m: [u64; 6],
+    /// -m^-1 mod 2^64
+    n0: u64,
+    /// R^2 mod m
+    r2: [u64; 6],
+    /// R mod m: one, in Montgomery form
+    one: [u64; 6],
+    /// m - 2: the exponent that inverts
+    m2: [u64; 6],
+}
+
+/// acc + x * y + c as (low, high). It cannot overflow two words.
+@inline(always)
+@overflow(wrap)
+fn mac(acc: u64, x: u64, y: u64, c: u64) -> (u64, u64) {
+    let w = std.u64.mul_wide(x, y)
+    let (s1, c1) = std.u64.carrying_add(w.lo, acc, false)
+    let (s2, c2) = std.u64.carrying_add(s1, c, false)
+    let (h1, _) = std.u64.carrying_add(w.hi, 0, c1)
+    let (h2, _) = std.u64.carrying_add(h1, 0, c2)
+    (s2, h2)
+}
+
+/// `a` if mask is all ones, `b` if it is zero.
+@inline(always)
+pub fn csel(mask: u64, a: [u64; 6], b: [u64; 6]) -> [u64; 6] {
+    let r: [u64; 6] = [0; 6]
+    for i in 0..N { r[i] = (a[i] & mask) | (b[i] & ~mask) }
+    r
+}
+
+/// All ones if the bit is 1, zero if it is 0.
+@inline(always)
+pub fn mask_of(bit: u64) -> u64 { std.crypto.ct_mask_u64(bit) }
+
+/// 1 if a is zero.
+@inline(always)
+pub fn is_zero(a: [u64; 6]) -> u64 {
+    let acc: u64 = 0
+    for i in 0..N { acc = acc | a[i] }
+    std.crypto.ct_is_zero_u64(acc)
+}
+
+/// 1 if a and b are the same limbs.
+@inline(always)
+pub fn eq(a: [u64; 6], b: [u64; 6]) -> u64 {
+    let acc: u64 = 0
+    for i in 0..N { acc = acc | (a[i] ^ b[i]) }
+    std.crypto.ct_is_zero_u64(acc)
+}
+
+/// a - b over the limbs, and the borrow out (1 if a < b).
+@inline(always)
+@overflow(wrap)
+fn sub_limbs(a: [u64; 6], b: [u64; 6], mut r: [u64; 6]) -> u64 {
+    let bw: bool = false
+    for i in 0..N {
+        let (d, o) = std.u64.borrowing_sub(a[i], b[i], bw)
+        r[i] = d
+        bw = o
+    }
+    let (x, _) = std.u64.carrying_add(0, 0, bw)
+    x
+}
+
+/// 1 if a < b as plain integers: the borrow of a - b.
+///
+/// Never inlined, and its answer opaque to the optimiser. Inlined against a
+/// constant modulus, the compiler turned the borrow chain into a comparison
+/// limb by limb with a branch between the limbs (seen in the arm64 code of
+/// `secret_of`): on a secret key that branch tells whether its top limb is
+/// all ones in its high half.
+@inline(never)
+pub fn lt(a: [u64; 6], b: [u64; 6]) -> u64 {
+    let r: [u64; 6] = [0; 6]
+    sub_limbs(a, b, mut r).black_box()
+}
+
+/// t (with a carried bit `hi` above its limbs) reduced once: t - m if that
+/// does not go below zero, else t. For t < 2m.
+@inline(always)
+@overflow(wrap)
+fn reduce_once(t: [u64; 6], hi: u64, md: Modulus) -> [u64; 6] {
+    let r: [u64; 6] = [0; 6]
+    let bw = sub_limbs(t, md.m, mut r)
+    // Subtract when the carried bit is set or nothing was borrowed.
+    csel(mask_of(hi | (bw ^ 1)), r, t)
+}
+
+/// a + b mod m, for a, b < m.
+@overflow(wrap)
+pub fn madd(a: [u64; 6], b: [u64; 6], md: Modulus) -> [u64; 6] {
+    let t: [u64; 6] = [0; 6]
+    let c: bool = false
+    for i in 0..N {
+        let (s, o) = std.u64.carrying_add(a[i], b[i], c)
+        t[i] = s
+        c = o
+    }
+    let (hi, _) = std.u64.carrying_add(0, 0, c)
+    reduce_once(t, hi, md)
+}
+
+/// a - b mod m, for a, b < m.
+@overflow(wrap)
+pub fn msub(a: [u64; 6], b: [u64; 6], md: Modulus) -> [u64; 6] {
+    let t: [u64; 6] = [0; 6]
+    let bw = sub_limbs(a, b, mut t)
+    // Add m back if it went below zero.
+    let mask = mask_of(bw)
+    let c: bool = false
+    for i in 0..N {
+        let (s, o) = std.u64.carrying_add(t[i], md.m[i] & mask, c)
+        t[i] = s
+        c = o
+    }
+    t
+}
+
+/// -a mod m.
+pub fn mneg(a: [u64; 6], md: Modulus) -> [u64; 6] {
+    let z: [u64; 6] = [0; 6]
+    msub(z, a, md)
+}
+
+/// a * b / R mod m (Montgomery, coarsely integrated operand scanning), for
+/// b < m and any a: the product of two numbers in Montgomery form, in
+/// Montgomery form.
+@overflow(wrap)
+pub fn mmul(a: [u64; 6], b: [u64; 6], md: Modulus) -> [u64; 6] {
+    let t: [u64; 6] = [0; 6]
+    // The limb above t.
+    let top: u64 = 0
+    for i in 0..N {
+        let ai = a[i]
+        let c: u64 = 0
+        for j in 0..N {
+            let (lo, hi) = mac(t[j], ai, b[j], c)
+            t[j] = lo
+            c = hi
+        }
+        let (s, k1) = std.u64.carrying_add(top, c, false)
+        let q = t[0] * md.n0
+        let (_, c0) = mac(t[0], q, md.m[0], 0)
+        c = c0
+        for j in 1..N {
+            let (lo, hi) = mac(t[j], q, md.m[j], c)
+            t[j - 1] = lo
+            c = hi
+        }
+        let (s2, k2) = std.u64.carrying_add(s, c, false)
+        t[N - 1] = s2
+        let (k, _) = std.u64.carrying_add(0, 0, k1)
+        let (kk, _) = std.u64.carrying_add(k, 0, k2)
+        top = kk
+    }
+    reduce_once(t, top, md)
+}
+
+pub fn msqr(a: [u64; 6], md: Modulus) -> [u64; 6] { mmul(a, a, md) }
+
+/// Into Montgomery form: a R mod m, for any a below R.
+pub fn to_mont(a: [u64; 6], md: Modulus) -> [u64; 6] { mmul(a, md.r2, md) }
+
+/// Out of Montgomery form: the number itself, below m.
+pub fn from_mont(a: [u64; 6], md: Modulus) -> [u64; 6] {
+    let one: [u64; 6] = [0; 6]
+    one[0] = 1
+    mmul(a, one, md)
+}
+
+/// a^e. VARIABLE TIME IN e: `e` is one of the public exponents of
+/// params.blood, never a secret. In `a` it is constant time.
+fn mpow(a: [u64; 6], e: [u64; 6], md: Modulus) -> [u64; 6] {
+    let r = md.one
+    for k in 0..N {
+        let w = e[N - 1 - k]
+        for s in 0..64 {
+            r = msqr(r, md)
+            if (w >> (63 - s)) & 1 == 1 { r = mmul(r, a, md) }
+        }
+    }
+    r
+}
+
+/// 1 / a (Fermat), and 0 for 0.
+pub fn minv(a: [u64; 6], md: Modulus) -> [u64; 6] { mpow(a, md.m2, md) }
+
+/// a to a public power.
+pub fn mpow_public(a: [u64; 6], e: [u64; 6], md: Modulus) -> [u64; 6] { mpow(a, e, md) }
+
+/// The limbs of BYTES big-endian bytes.
+pub fn limbs_of(b: [u8]) -> [u64; 6] requires b.len == BYTES {
+    let r: [u64; 6] = [0; 6]
+    for i in 0..N { r[N - 1 - i] = std.bytes.load_u64_be(b, 8 * i) }
+    r
+}
+
+/// BYTES big-endian bytes of the limbs.
+pub fn bytes_of(a: [u64; 6], mut out: [u8]) requires out.len == BYTES {
+    for i in 0..N { std.bytes.store_u64_be_slice(mut out, 8 * i, a[N - 1 - i]) }
+}
+
+/// The number of BYTES big-endian bytes, which must be below m, in
+/// Montgomery form. Whether it is below m is not a secret: it is refused.
+pub fn canon_of(b: [u8], md: Modulus) -> [u64; 6] fails { Error } {
+    if b.len() != BYTES { fail .BadScalar }
+    let x = limbs_of(b)
+    if lt(x, md.m) == 0 { fail .BadScalar }
+    to_mont(x, md)
+}
+
+/// A number below 2^(64 N) as plain limbs, mod m, as plain limbs. For m
+/// above 2^(64 N - 1), as p and n are: one subtraction is enough.
+pub fn reduce_small(a: [u64; 6], md: Modulus) -> [u64; 6] { reduce_once(a, 0, md) }
+
+/// The number of up to 2 BYTES big-endian bytes, mod m, in Montgomery form.
+pub fn reduce_wide(b: [u8], md: Modulus) -> [u64; 6] requires b.len <= 2 * BYTES {
+    let wide: [u8; 96] = [0; 96]
+    defer std.mem.volatile_zero(mut wide)
+    let _ = std.slice.copy_bytes(mut wide[(2 * BYTES - b.len())..(2 * BYTES)], b)
+    let hi = limbs_of(wide[0..BYTES])
+    let lo = limbs_of(wide[BYTES..(2 * BYTES)])
+    // hi R + lo: in Montgomery form (hi R) R + lo R.
+    madd(mmul(mmul(hi, md.r2, md), md.r2, md), mmul(lo, md.r2, md), md)
+}

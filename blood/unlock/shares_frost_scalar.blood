@@ -1,0 +1,214 @@
+// A COPY of blood/shares/frost_scalar.blood (harness-unlock/sync-copies.sh): edit there.
+// A COPY of blood/frost/scalar.blood (harness-shares/sync-copies.sh): edit there.
+// EXPERIMENT, not shipped (reports/crypto/frost.md).
+//
+// Integers mod l = 2^252 + 27742317777372353535851937790883648493, the order
+// of the Ed25519 base point, as four 64-bit words. A `Sc` is always below l.
+//
+// Products go through Montgomery's reduction with R = 2^256:
+// mont(a, b) = a*b/R mod l, for any a below R and b below l.
+//
+// CONSTANT TIME: nothing here branches on, indexes by or divides by a word
+// of a scalar. Loops run counts fixed in the source; array indexes are those
+// counters. `invert` branches on the bits of l - 2, which is public.
+namespace unlock.shares.frost.scalar
+
+@derive(Copy) pub struct Sc { w: [u64; 4] }
+
+const L0: u64 = 0x5812631a5cf5d3ed
+const L1: u64 = 0x14def9dea2f79cd6
+const L2: u64 = 0
+const L3: u64 = 0x1000000000000000
+/// -1/l mod 2^64
+const NINV: u64 = 0xd2b51da312547e1b
+
+fn l() -> [u64; 4] { [L0, L1, L2, L3] }
+/// R mod l, R^2 mod l, R^3 mod l
+fn r1() -> Sc { Sc { w: [0xd6ec31748d98951d, 0xc6ef5bf4737dcf70, 0xfffffffffffffffe, 0xfffffffffffffff] } }
+fn r2() -> Sc { Sc { w: [0xa40611e3449c0f01, 0xd00e1ba768859347, 0xceec73d217f5be65, 0x399411b7c309a3d] } }
+fn r3() -> Sc { Sc { w: [0x2a9e49687b83a2db, 0x278324e6aef7f3ec, 0x8065dc6c04ec5b65, 0xe530b773599cec7] } }
+
+pub fn zero() -> Sc { Sc { w: [0, 0, 0, 0] } }
+pub fn one() -> Sc { Sc { w: [1, 0, 0, 0] } }
+pub fn from_u64(n: u64) -> Sc { Sc { w: [n, 0, 0, 0] } }
+
+/// The carry out of a + b = s.
+@inline(always) @overflow(wrap)
+fn cy(a: u64, b: u64, s: u64) -> u64 { ((a & b) | ((a | b) & (s ^ 0xffffffffffffffff))) >> 63 }
+
+/// The borrow out of a - b = d.
+@inline(always) @overflow(wrap)
+fn bw(a: u64, b: u64, d: u64) -> u64 { (((a ^ 0xffffffffffffffff) & b) | (((a ^ 0xffffffffffffffff) | b) & d)) >> 63 }
+
+/// a*b + c + d as (low, high): it fits 128 bits.
+@inline(always) @overflow(wrap)
+fn mad(a: u64, b: u64, c: u64, d: u64) -> (u64, u64) {
+    let lo = a * b
+    let hi = std.u64.mul_hi(a, b)
+    let s1 = lo + c
+    hi = hi + cy(lo, c, s1)
+    let s2 = s1 + d
+    hi = hi + cy(s1, d, s2)
+    (s2, hi)
+}
+
+/// x - l when x >= l, else x: for x below 2l.
+@overflow(wrap)
+fn cond_sub(x: [u64; 4]) -> Sc {
+    let m = l()
+    let d: [u64; 4] = [0; 4]
+    let borrow: u64 = 0
+    for i in 0..4 {
+        let t = x[i] - m[i]
+        let b1 = bw(x[i], m[i], t)
+        let u = t - borrow
+        let b2 = bw(t, borrow, u)
+        d[i] = u
+        borrow = b1 | b2
+    }
+    // borrow = 1: x < l, keep x.
+    let keep = 0 - borrow
+    let r: [u64; 4] = [0; 4]
+    for i in 0..4 { r[i] = (x[i] & keep) | (d[i] & (keep ^ 0xffffffffffffffff)) }
+    Sc { w: r }
+}
+
+/// a*b/R mod l: a any 256 bits, b below l.
+@overflow(wrap)
+fn mont(a: [u64; 4], b: [u64; 4]) -> Sc {
+    let m = l()
+    let t: [u64; 6] = [0; 6]
+    for i in 0..4 {
+        let c: u64 = 0
+        for j in 0..4 {
+            let (lo, hi) = mad(a[j], b[i], t[j], c)
+            t[j] = lo
+            c = hi
+        }
+        let s = t[4] + c
+        t[5] = cy(t[4], c, s)
+        t[4] = s
+        let q = t[0] * NINV
+        let (_, c0) = mad(q, m[0], t[0], 0)
+        c = c0
+        for j in 1..4 {
+            let (lo, hi) = mad(q, m[j], t[j], c)
+            t[j - 1] = lo
+            c = hi
+        }
+        let s2 = t[4] + c
+        t[3] = s2
+        t[4] = t[5] + cy(t[4], c, s2)
+    }
+    // Below 2l, which is below 2^254: t[4] is 0.
+    cond_sub([t[0], t[1], t[2], t[3]])
+}
+
+@overflow(wrap)
+pub fn add(a: Sc, b: Sc) -> Sc {
+    let s: [u64; 4] = [0; 4]
+    let c: u64 = 0
+    for i in 0..4 {
+        let t = a.w[i] + b.w[i]
+        let c1 = cy(a.w[i], b.w[i], t)
+        let u = t + c
+        let c2 = cy(t, c, u)
+        s[i] = u
+        c = c1 | c2
+    }
+    cond_sub(s)
+}
+
+@overflow(wrap)
+pub fn sub(a: Sc, b: Sc) -> Sc {
+    let m = l()
+    let d: [u64; 4] = [0; 4]
+    let borrow: u64 = 0
+    for i in 0..4 {
+        let t = a.w[i] - b.w[i]
+        let b1 = bw(a.w[i], b.w[i], t)
+        let u = t - borrow
+        let b2 = bw(t, borrow, u)
+        d[i] = u
+        borrow = b1 | b2
+    }
+    // Went below zero: add l back.
+    let mask = 0 - borrow
+    let c: u64 = 0
+    for i in 0..4 {
+        let x = m[i] & mask
+        let t = d[i] + x
+        let c1 = cy(d[i], x, t)
+        let u = t + c
+        let c2 = cy(t, c, u)
+        d[i] = u
+        c = c1 | c2
+    }
+    Sc { w: d }
+}
+
+/// Zeroes a scalar that held a secret, with a store the compiler keeps.
+/// (Copies it made in registers or spill slots are out of reach.)
+pub fn wipe(mut a: Sc) { std.mem.volatile_zero_slice(mut a.w) }
+
+pub fn neg(a: Sc) -> Sc { sub(zero(), a) }
+
+pub fn mul(a: Sc, b: Sc) -> Sc { mont(mont(a.w, b.w).w, r2().w) }
+
+fn words(b: [u8], at: u64) -> [u64; 4] {
+    [std.bytes.load_u64_le(b, at), std.bytes.load_u64_le(b, at + 8), std.bytes.load_u64_le(b, at + 16), std.bytes.load_u64_le(b, at + 24)]
+}
+
+/// 32 bytes, little-endian, taken mod l.
+pub fn from_bytes_mod_order(b: [u8; 32]) -> Sc { mont(words(b, 0), r1().w) }
+
+/// 64 bytes, little-endian, taken mod l.
+pub fn from_wide(b: [u8; 64]) -> Sc {
+    add(mont(words(b, 0), r1().w), mont(words(b, 32), r2().w))
+}
+
+/// All ones when the 32 bytes are a number below l, with that number;
+/// else zero, with a value not to be used.
+@overflow(wrap)
+pub fn from_canonical(b: [u8; 32]) -> (u64, Sc) {
+    let x = words(b, 0)
+    let m = l()
+    let borrow: u64 = 0
+    for i in 0..4 {
+        let t = x[i] - m[i]
+        let b1 = bw(x[i], m[i], t)
+        let u = t - borrow
+        let b2 = bw(t, borrow, u)
+        borrow = b1 | b2
+    }
+    (0 - borrow, Sc { w: x })
+}
+
+pub fn encode(a: Sc, mut out: [u8; 32]) {
+    for i in 0..4 { std.bytes.store_u64_le_slice(mut out, 8 * i, a.w[i]) }
+}
+
+/// All ones when a == b.
+@overflow(wrap)
+pub fn eq_mask(a: Sc, b: Sc) -> u64 {
+    let acc: u64 = 0
+    for i in 0..4 { acc = acc | (a.w[i] ^ b.w[i]) }
+    0 - std.crypto.ct_is_zero_u64(acc)
+}
+
+pub fn is_zero_mask(a: Sc) -> u64 { eq_mask(a, zero()) }
+
+/// a^(l-2): 1/a, and 0 for 0. The exponent is public: the branch on its
+/// bits says nothing of `a`.
+pub fn invert(a: Sc) -> Sc {
+    let e: [u64; 4] = [L0 - 2, L1, L2, L3]
+    // In Montgomery form: x*R.
+    let base = mont(a.w, r2().w)
+    let acc = r1()
+    for k in 0..253 {
+        let bit = 252 - k
+        acc = mont(acc.w, acc.w)
+        if ((e[bit >> 6] >> (bit & 63)) & 1) == 1 { acc = mont(acc.w, base.w) }
+    }
+    mont(acc.w, one().w)
+}

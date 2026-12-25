@@ -1,0 +1,20 @@
+// EXPERIMENT, not shipped (reports/crypto/unlock.md).
+//
+// The second half of seal3.rs `off_the_stack`: after a call that had secrets
+// in values the compiler copied about, overwrite the stack it used. In Rust
+// it is a function that takes a closure; here the caller calls its work (a
+// function that is never inlined) and then this.
+namespace unlock
+
+/// What a partial that does not verify is refused with: error.rs
+/// `BadPartial`, "partial unlock from device {0} failed verification". All
+/// other errors are `shares.Error`'s.
+@derive(Copy, Eq, Show) pub struct BadPartial { device: u8 }
+
+/// seal3.rs `overwrite`: 96 KiB of the stack below the caller, Rust's number
+/// ("more than ML-KEM and the curves use").
+@inline(never)
+pub fn overwrite_stack() {
+    let below: [u8; 98304] = [0; 98304]
+    std.mem.volatile_zero(mut below)
+}

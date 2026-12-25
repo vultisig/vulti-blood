@@ -1,0 +1,46 @@
+// EXPERIMENT, not shipped: the part of seam.blood each curve has its own of.
+// THE SOURCE is seam_curve_p384.blood; the other two are made by
+// harness-unlock/sync-copies.sh.
+namespace unlock.seam384
+
+fn point_of(text: [u8]) -> unlock.shares.c384.Public fails { unlock.shares.Error } {
+    let .Some(doc) = unlock.shares.sjson.Doc.parse(text, unlock.shares.sjson.Limits {}) else { fail .BadJson }
+    unlock.shares.c384.public_of_json(doc.root())?
+}
+
+pub fn partial(share: [u8], ephemeral: [u8], mut out: [u8]) -> i64 needs { unlock.shares.Vc } {
+    try {
+        let k = unlock.shares.s384.KeyShare.from_json(share)?
+        defer k.release()
+        let t = unlock.u384.partial_unlock(k, point_of(ephemeral)?)?.to_json()
+        unlock.seam.put(mut t, mut out)
+    } catch { e => unlock.seam.code(e) }
+}
+
+/// A partial refused is a code here; every other error goes on.
+fn combined(q: unlock.shares.s384.PublicShares, r: unlock.shares.c384.Public, all: [unlock.u384.PartialUnlock], mut out: [u8]) -> i64 fails { unlock.shares.Error } {
+    try {
+        let t = std.bytes.Bytes.new()
+        unlock.shares.c384.put_public_json(unlock.u384.combine(q, r, all)?, mut t)
+        unlock.seam.put(mut t, mut out)
+    } catch {
+        unlock.BadPartial { device } => -13000000 - device.to_i64(),
+        _ => ?,
+    }
+}
+
+pub fn combine(public: [u8], ephemeral: [u8], partials: [u8], mut out: [u8]) -> i64 {
+    try {
+        let q = unlock.shares.s384.PublicShares.from_json(public)?
+        let r = point_of(ephemeral)?
+        let all = unlock.u384.partials_from_json(partials)?
+        combined(q, r, all, mut out)?
+    } catch { e => unlock.seam.code(e) }
+}
+
+pub fn json(text: [u8], mut out: [u8]) -> i64 {
+    try {
+        let t = unlock.u384.PartialUnlock.from_json(text)?.to_json()
+        unlock.seam.put(mut t, mut out)
+    } catch { e => unlock.seam.code(e) }
+}

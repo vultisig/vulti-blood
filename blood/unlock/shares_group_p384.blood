@@ -1,0 +1,142 @@
+// A COPY of blood/shares/group_p384.blood (harness-unlock/sync-copies.sh): edit there.
+// EXPERIMENT, not shipped (reports/crypto/group.md).
+//
+// group.rs's `VaultCurve` for P-384, the curve of the vault's threshold key.
+// THE SOURCE for P-256 too: harness-shares/sync-copies.sh makes
+// group_p256.blood of it (six limbs to four, SHA-384 to SHA-256). Ed25519 is
+// group_ed.blood, by hand, with the same names.
+//
+// Constant time: a scalar goes only through the arithmetic of the copy of
+// blood/p384 and through `put_scalar_json` (hex digits by arithmetic). One
+// bit leaves in `public`: whether the point is the identity, as Rust's
+// `PublicKey::from_affine` tells. `decode` and what reads JSON is VARIABLE
+// TIME for points; for a scalar only its text's length and validity decide.
+namespace unlock.shares.c384
+
+/// Bytes of a scalar, and of an encoded point (compressed).
+pub const SCALAR: u64 = 48
+pub const POINT: u64 = 49
+
+/// `p384::PublicKey`: a point that is not the identity.
+@derive(Copy) pub struct Public { priv a: unlock.shares.p384.Affine }
+
+pub fn identity() -> unlock.shares.p384.Point { unlock.shares.p384.identity() }
+pub fn generator() -> unlock.shares.p384.Point { unlock.shares.p384.generator() }
+pub fn add(p: unlock.shares.p384.Point, q: unlock.shares.p384.Point) -> unlock.shares.p384.Point { unlock.shares.p384.add(p, q) }
+pub fn times(p: unlock.shares.p384.Point, k: unlock.shares.p384.Scalar) -> unlock.shares.p384.Point { unlock.shares.p384.times(p, k) }
+/// Whether they are the same point. One bit, and the caller branches on it.
+pub fn same(p: unlock.shares.p384.Point, q: unlock.shares.p384.Point) -> bool { unlock.shares.p384.point_eq(p, q) == 1 }
+
+/// `VaultCurve::public`: wraps a point; refuses the identity.
+pub fn public(p: unlock.shares.p384.Point) -> Public fails { unlock.shares.Error } {
+    let a = unlock.shares.p384.to_affine(p)
+    if a.inf.black_box() == 1 { fail .BadPoint }
+    Public { a }
+}
+
+/// `VaultCurve::point`.
+pub fn point(p: Public) -> unlock.shares.p384.Point { unlock.shares.p384.point_of(p.a) }
+
+/// `VaultCurve::encode`: SEC1 compressed.
+pub fn encode(p: Public, mut out: [u8]) requires out.len == POINT {
+    // Cannot fail: the room is there.
+    let _ = try { unlock.shares.p384.encode(p.a, true, mut out)? } catch { _ => 0 }
+}
+
+/// `dec`: `PublicKey::from_sec1_bytes`, any of SEC1's forms it reads.
+pub fn decode(b: [u8]) -> Public fails { unlock.shares.Error } {
+    Public { a: try { unlock.shares.p384.decode_key(b)? } catch { _ => { fail .BadPoint } } }
+}
+
+/// `Scalar::from_repr`: big-endian, below n.
+pub fn scalar(b: [u8]) -> unlock.shares.p384.Scalar fails { unlock.shares.Error } {
+    try { unlock.shares.p384.Scalar.from_bytes(b)? } catch { _ => { fail .BadScalar } }
+}
+
+/// `Scalar::random`: 48 bytes are asked for at a time, read as a big-endian
+/// number, and taken if it is below n: rejection, never reduction. Zero is
+/// taken. That a draw was thrown away says nothing of the one that is kept.
+pub fn random_scalar() -> unlock.shares.p384.Scalar needs { unlock.shares.Vc } fails { unlock.shares.Error } {
+    let bytes: [u8; 48] = [0; 48]
+    defer std.mem.volatile_zero(mut bytes)
+    loop {
+        if unlock.shares.Vc.entropy(mut bytes) != 0 { fail .NoRandom }
+        try { return unlock.shares.p384.Scalar.from_bytes(bytes)? } catch { _ => {} }
+    }
+}
+
+fn part(mut h: std.crypto.Sha384, p: [u8]) {
+    let n: [u8; 4] = [0; 4]
+    std.bytes.store_u32_be_slice(mut n, 0, p.len().to_u32())
+    h.update(n)
+    h.update(p)
+}
+
+/// `VaultCurve::hash_to_scalar`: SHA-384 over the tag and every part, each
+/// behind its length (4 bytes, big-endian), reduced mod n.
+pub fn hash_to_scalar(dst: [u8], parts: [[u8]]) -> unlock.shares.p384.Scalar {
+    let h = std.crypto.Sha384.new()
+    part(mut h, dst)
+    for i in 0..parts.len() { part(mut h, parts[i]) }
+    let d = h.finish()
+    unlock.shares.p384.Scalar.reduce(d)
+}
+
+// ------------------------------------------------------- the forms in JSON
+
+/// The DER around a point (RFC 5480 SubjectPublicKeyInfo): what comes before
+/// its bytes, for an uncompressed one. The second and the third-last byte are
+/// lengths, and shrink with a shorter point.
+const SPKI: [u8; 23] = [0x30, 0x76, 0x30, 0x10, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x05, 0x2b, 0x81, 0x04, 0x00, 0x22, 0x03, 0x62, 0x00]
+
+/// The most a scalar and a point take in JSON.
+pub const SCALAR_JSON: u64 = 98
+pub const POINT_JSON: u64 = 242
+
+/// Upper-case hex, as serdect writes it.
+pub fn put_scalar_json(s: unlock.shares.p384.Scalar, mut b: std.bytes.Bytes) {
+    let x: [u8; 48] = [0; 48]
+    s.to_bytes(mut x)
+    b.push_byte('"')
+    unlock.shares.json.put_hex(x, 'A', mut b)
+    b.push_byte('"')
+    std.mem.volatile_zero(mut x)
+}
+
+/// As the crate reads one: hex of either case, of at most 48 bytes. FEWER
+/// ARE TAKEN, as the first bytes of the number, zeros after them (serdect
+/// 0.4.3 does not check the length: see the report).
+pub fn scalar_of_json(v: unlock.shares.sjson.Val, depth: u64) -> unlock.shares.p384.Scalar fails { unlock.shares.Error } {
+    let x: [u8; 48] = [0; 48]
+    defer std.mem.volatile_zero(mut x)
+    let _ = unlock.shares.json.hex_of(v, mut x)?
+    try { unlock.shares.p384.Scalar.from_bytes(x)? } catch { _ => { fail .BadJson } }
+}
+
+/// Upper-case hex of the key's DER, the point uncompressed.
+pub fn put_public_json(p: Public, mut b: std.bytes.Bytes) {
+    let x: [u8; 97] = [0; 97]
+    let _ = try { unlock.shares.p384.encode(p.a, false, mut x)? } catch { _ => 0 }
+    b.push_byte('"')
+    unlock.shares.json.put_hex(SPKI, 'A', mut b)
+    unlock.shares.json.put_hex(x, 'A', mut b)
+    b.push_byte('"')
+}
+
+/// As the crate reads one: hex of either case, of strict DER, the point in
+/// any of SEC1's forms.
+pub fn public_of_json(v: unlock.shares.sjson.Val) -> Public fails { unlock.shares.Error } {
+    let der: [u8; 120] = [0; 120]
+    let n = unlock.shares.json.hex_of(v, mut der)?
+    let head = SPKI.len()
+    if n <= head { fail .BadJson }
+    // One byte less in the point is one less in the two lengths around it.
+    let short = 97 - (n - head) % 128
+    if n - head > 97 { fail .BadJson }
+    for i in 0..head {
+        let want = SPKI[i].to_u64()
+        if i == 1 || i == head - 2 { want = want - short }
+        if der[i].to_u64() != want { fail .BadJson }
+    }
+    Public { a: try { unlock.shares.p384.decode_key(der[head..n])? } catch { _ => { fail .BadJson } } }
+}
