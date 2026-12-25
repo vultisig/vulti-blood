@@ -1,69 +1,87 @@
-# Compiler fork: cloud session status (2026-12-25)
+# Compiler fork: closing status (2026-12-25)
 
-Machine: Linux x86-64, 4 cores, 15 GB. Seed: Blood 0.0.22. Every number here was run in this
-session unless it says otherwise. Nothing here ships, and no cryptographer has reviewed it.
+Use **`vulti/all` at b15c6dbe** in `vultisig/blood`: all eight branches on `dev` 589866c. Nothing here ships, no cryptographer
+has reviewed it, and nothing was sent upstream. Everything was run on one Linux x86-64 machine (4 cores, 15 GB) with
+clang 18 and the built-in LLVM 20.
 
-## State
+## Still running
 
-| Branch (`vultisig/blood`) | Builds? | Tests run / passed | Demonstrated on | Not done |
-|---|---|---|---|---|
-| `vulti/secret-lint` | yes | its own file 32 / 32 (first run ever: 19 / 32); attribute resolve, codec and print 3 / 3; neighbouring suites pass; full compiler suite not run | ML-DSA and ML-KEM: 15 places flagged, 7 real (all already known and accepted by the standard), 8 false alarms, no new leak. 14 of 14 removed `declassify`s and 15 of 15 planted leaks refused; 26 of 27 roundabout leaks refused | full suite; machine code is not checked, by design |
-| `vulti/emit-ir` | yes | emit_ir 62 / 62, cc 148 / 148, cli_parse 80 / 80, targets `-k emit-ir` 5 / 5, examples 52 / 52 | **Usable**, see `read-optimized-code.md`. With `BLOOD_RELEASE_CC=clang` the listing is what ships: ML-KEM 26 of 26 objects, ML-DSA 26 of 26. **A default Linux build does not match its listing (0 of 26)**; the tool prints a note | rest of the targets tests (out of memory), Apple targets, a listing for a program or a shared library |
-| `vulti/trap-wipe` | yes | its own 4 / 4 as committed with clang 18; std trap_wipe, secret and slab 55 / 55. Existing `dev` tests in files it touched: 5 of 17 want clang 23 and fail the same on `dev`, named in `trap-wipe.md` | Whole copies in memory after a trap, stock and branch: a program holding a `Secret` 1 and 0; xchacha key and subkey 1 / 1 and 0 / 0, only if the port calls `wipe_array_on_trap` | clang 23, arm64, macOS, Windows, wasm, full suite. Not wiped: heap data behind `Secret<Vec<u8>>`, registers, other threads, crash signals |
-| `vulti/scrub` | yes | its own 7 / 7 as committed, with clang 18. Pins, codec, resolve, print: all pass | **It works.** Leftover forms of the secret, before and after: seal 15 to 0, passkey 3 to 0, vault3's deep key 2 to 0, cosign's five operations 34 to 0; AVX-512 registers and masks cleared too. Cost now 1 to 4% on calls over 30 us, about 20% on passkey's JSON, up to 74% under 1 us | clang 23, arm64, shares, sharing, actlog |
-| `vulti/staticlib` | yes | new tests 11 / 11, neighbours 23 / 23 | ML-KEM: Linux x64 and arm64 and Windows x64 and arm64 archives identical to LLVM's archivers; Linux x64 against Rust: 1,856,000 comparisons, 0 mismatches | Android package build (no NDK here), running on Windows, Intel Mac (its objects do not assemble), lint on all files |
-| `vulti/keep-wipes` (new) | yes | its test passes; 109 around it, same 26 failures as `dev` (clang 23) | a wipe helper's call is no longer deleted: the minimal package, and `unlock` on all three curves, with and without full LTO | full suite, arm64 |
-| `vulti/no-mask-branches` (new) | yes | 241 / 241 in the four files it touches | masks and carries stay free of branches with every `black_box` taken out of frost, p256 and p384. No measurable cost. LTO and shared libraries covered since | arm64, full suite |
-| `vulti/inline-copies` (new) | yes | the selection's tests 4 / 4, two of `direct_tests` | small helpers are inlined again: passkey JSON 865 to 717 ns, stock 731; p384's 12 calls to 0 | the rest of `direct_tests` |
-| **`vulti/all`** (new): all eight, and the warning for a forgotten mark | yes | seal 16 / 16, passkey 22 / 22, cosign 5 / 5, marked and not; nothing left in the marked copies | **compiler's own suite: running** | |
+- **The compiler's own test suite on b15c6dbe**, and the failing files again on `dev`. No verdict yet.
+- **The passkey session's last independent check** of b15c6dbe.
 
-## scrub: does it work?
+## What each branch fixes, and what it does not
 
-Yes, on Linux x86-64, if the marks are in the right places. Details: `scrub.md`.
-
-| Case | Covered by `@scrub`? |
-|---|---|
-| secret returned by value (seal, passkey) | Yes, when the **callers** are marked too. Marking only the function that returns it leaves the copy in the caller |
-| wipe helper whose call LLVM deletes | Yes: mark the helper, the call stays |
-| copy deeper than a 96 KiB overwrite (vault3) | Yes, at any depth, when the functions on that path are marked |
-| cosign `prove_holds`: the nonce that gives the share away | Yes: nonce, share, and challenge times share all 0, on both back ends, for 5% |
-| functions that return a number | Fixed (c5157ee); before, the compiler made invalid IR |
-
-- Marking everything, the field multiplication included, costs 43 to 49% on the large seal and passkey
-  calls. That is not needed: marking the point and power functions instead leaves nothing found at 3 to 6%.
-- "Nothing found" means no copy in stack memory for one set of inputs. Registers and other inputs were not searched.
-- Not covered: a trap, the heap, unmarked functions in the standard library.
-
-## Mask select turned into a branch
-
-`secret-lint` would **not** have flagged it: it reads the source, and LLVM adds the branch later.
-Reading or counting the jumps in the shipped machine code does. Tried on `blood/p384`; the branch
-itself did not appear in my builds. See the end of `secret-lint.md`.
-
-## Findings for the ports
-
-- **A wipe that is deleted in `--release`** (`dropped-wipe.md`): reproduced. LLVM removes the call
-  to a helper that only wipes its own stack. Not a Blood pass. A one-line compiler fix is checked
-  in IR only. The issue draft is there, not posted.
-- **Secrets returned by value**: closed by `@scrub` on seal and passkey, see above. `sharing` and
-  `actlog` were not tried.
-
-- **cosign `prove_holds` leaves one more secret** than its report lists: the challenge times the key
-  share, whole, once. The challenge is public, so it gives the share. `@scrub` clears it. Its harness
-  should look for it, on the Rust side too.
-
-## Compiler questions from the port sessions
-
-| Question | Answer | Where |
+| Branch | Fixes | Does not |
 |---|---|---|
-| Why is `@inline(always)` ignored for `row` and `add_row`? | Blood gave `fmul`'s unit no copy of them. Found and fixed on `vulti/inline-copies` | `inline-always.md` |
-| When is a wipe deleted? | When the helper only wipes its own memory and LLVM sees body and call in one unit. Fixed on `vulti/keep-wipes` | `dropped-wipe.md` |
-| Why does a mask become a branch? | Two LLVM passes that act on loops. Minimal cases found. Prototype on `vulti/no-mask-branches` | `mask-branches.md` |
-| Does all this hold for a shared library? | Yes on `vulti/all`; marks cost more there | `emit-kinds.md` |
-| Does `@scrub` clear products of a secret in cosign? | Yes, in all five operations | `scrub.md` |
+| `vulti/secret-lint` 3c91235 | `@constant_time`: refuses branches and indexes on secrets in marked functions. 14 of 14 removed `declassify`s and 15 of 15 planted leaks refused; 8 false alarms in ML-DSA and ML-KEM | 1 of 27 roundabout leaks got through. It reads the source, so it cannot see a branch that LLVM adds |
+| `vulti/emit-ir` 617b7cd | `--emit-ir` writes a release's optimised code, for reading | A default Linux build does not match its listing (0 of 26 objects); with `BLOOD_RELEASE_CC=clang` it does (26 of 26) |
+| `vulti/trap-wipe` d1c3939 | a trap wipes every `Secret`, and arrays the program registers | `Secret<Vec<u8>>`'s heap data, registers, other threads, crash signals |
+| `vulti/scrub` 7586d8d | `@scrub`: wipes a function's frame and registers when it returns. seal, passkey, vault3's deep key and cosign's operations: nothing found afterwards | see "Limits of `@scrub`" |
+| `vulti/staticlib` a2ac332 | a static library for other targets from Linux; ML-KEM archives identical to LLVM's own archiver | Android packages, running on Windows, Intel Mac |
+| `vulti/keep-wipes` 65ed2f1 | LLVM no longer deletes the call to a helper that only wipes its own memory | |
+| `vulti/no-mask-branches` 5b38d33 | the two LLVM steps that turned masks into branches are off, for LTO too | no guarantee for a future LLVM: count the jumps again after a change |
+| `vulti/inline-copies` f4f337b | small `@inline` helpers are inlined across units again (passkey JSON 865 to 717 ns; stock 731) | |
+| only on `vulti/all` | an ELF static library build names unmarked functions that `@scrub` code still calls; `BLOOD_RELEASE_CC=libllvm` works for a shared library | the warning is never silent, some 29 names on a complete copy |
 
-## Notes on the machine
+Each branch's tests and counts are in its own report. No branch holds a handoff or `wip-` file.
 
-- Two compiler builds at once run out of memory here (a build passes 5 GB resident). They are
-  serialised with a lock.
-- No Mac: nothing in this session checks macOS, iOS or watchOS output.
+## Limits of `@scrub`
+
+- **Marks are the user's job.** Every function that holds the secret needs one, the export included: seal's `vs_reshare_part`
+  without a mark left `k_me` whole although everything below it was marked.
+- **Not cleared:** what a trap leaves (it does not return), the heap, unmarked functions that were not inlined, the returned
+  value, arguments passed on the stack.
+- **`--opt 0`, `s` and `z` are not supported** with marks: a secret was left at each of them.
+- **Link with `-z now`**: otherwise the dynamic linker saves registers on the stack at the first call of a libc function.
+- **arm64 was never run**, nor macOS, iOS or Windows. AVX-512 builds (`x86-64-v4`): only the emitted text is tested.
+- "Nothing found" means no copy of the forms looked for, for the inputs tried.
+
+## Cost of the marks
+
+Passkey with 62 marks, against the same code without. **The Rust column is an estimate** unless it says measured.
+
+| | No marks | Marks | Of Rust |
+|---|---|---|---|
+| JSON, static library | 717 ns | 860 ns (median of 16 link orders) | 1.03 |
+| `folds`, static | 60.9 us | 63.6 us (same) | 0.91 |
+| JSON, shared library | 721 ns | 871 ns | measured by the passkey session on 6a1067b6: 1.02; 0.93 with 33 marks |
+| `folds`, shared | 64.2 us | 72.5 us | the same: 1.07; 0.99 with 33 |
+| calls over 30 us in seal and cosign | | 1 to 4% more (at fceb58a6) | |
+| seal's `sum`, 0.36 us | | 74% more (at fceb58a6) | |
+
+- Why the marks cost more in a shared library is only partly explained: the order of functions moves the same code by 3% either way.
+- Fewer marks are cheaper; the 33 left nothing either, in the passkey session's check.
+
+## How to build it
+
+Needs Blood 0.0.22 as `blood` on the `PATH`, and about 6 GB of free memory; one build at a time.
+
+```sh
+git checkout vulti/all
+export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_CACHE_DIR=$OUT/cache     # its own cache, not the stock compiler's
+blood build --dev blood.drive.main -o $OUT/blood-dev         # 3 to 7 min
+$OUT/blood-dev build --std-store $OUT/std-store              # its own std: the stock one does not fit
+export BLOOD_STD_STORE=$OUT/std-store
+$OUT/blood-dev build . --release --emit staticlib -o lib.a   # in a port's folder
+```
+
+## For the owner
+
+- **A mark for "gets no secret"**, so that a complete copy builds without a warning. New syntax; not built.
+
+## Left for later
+
+- clang 23, which the compiler's own tests want; arm64, macOS, iOS, Windows.
+- The reason marks cost more in a shared library.
+- `@scrub` on shares, sharing, actlog, FROST `commit`: never tried.
+- Wiping the source of a move by itself; `volatile_zero` on structs of named fields; `@scrub` inside std (needs a new seed compiler).
+- The forgotten-mark warning for programs, shared libraries, Apple and Windows.
+- A message that says which back end made a release.
+- From the sjson session, not checked by me: std has no way to make a `str` from bytes known to be UTF-8, and
+  `std.bytes.is_valid_utf8_range` lacks the quick path for ASCII.
+- Eight issue drafts for upstream in `upstream-issues.md`. Not posted.
+
+## Reports
+
+`secret-lint.md`, `emit-ir.md` and `read-optimized-code.md`, `trap-wipe.md`, `scrub.md` (+ `scrub-demo/`), `staticlib.md`, `dropped-wipe.md`,
+`mask-branches.md`, `inline-always.md`, `emit-kinds.md` (which back end makes what; every finding on both kinds of library).
