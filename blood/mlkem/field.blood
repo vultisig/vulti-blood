@@ -39,19 +39,28 @@ fn mont_reduce(a: i32) -> i16 {
     ((a - t * Q) >> 16).to_i16()
 }
 
-/// a mod q, centered in [-(q-1)/2, (q-1)/2].
+/// The high half of the 32-bit product, which the compiler does sixteen at a
+/// time.
+@inline(always)
+@overflow(wrap)
+fn mul_high(a: i16, b: i16) -> i16 { ((a.to_i32() * b.to_i32()) >> 16).to_i16() }
+
+/// a mod q, centered in [-(q-1)/2, (q-1)/2]: a - q round(20159 a / 2^26).
 @inline(always)
 @overflow(wrap)
 fn barrett_reduce(a: i16) -> i16 {
-    let x: i32 = a.to_i32()
-    let t: i32 = (20159 * x + (1 << 25)) >> 26
-    (x - t * Q).to_i16()
+    let t: i16 = (mul_high(20159, a) + 512) >> 10
+    a - t * 3329
 }
 
-/// a * b * 2^-16 mod q.
+/// a * b * 2^-16 mod q: `mont_reduce(a * b)`. The low halves of the product
+/// and of t q are the same, so the high halves alone are subtracted.
 @inline(always)
 @overflow(wrap)
-fn fqmul(a: i16, b: i16) -> i16 { mont_reduce(a.to_i32() * b.to_i32()) }
+fn fqmul(a: i16, b: i16) -> i16 {
+    let t: i16 = a * b * -3327
+    mul_high(a, b) - mul_high(t, 3329)
+}
 
 /// The representative in [0, q) of a in (-q, q).
 @inline(always)
@@ -61,27 +70,34 @@ fn canon(a: i16) -> u64 {
     (x + ((x >> 31) & Q)).to_u64()
 }
 
+/// One layer of the forward NTT: groups of 2 LEN coefficients, the roots
+/// taken upwards from ZETAS[k]. As `inv_layer`, with constants at each call.
+@inline(always)
+@overflow(wrap)
+fn layer(mut r: [i16; 256], len: u64, k: u64) {
+    for g in 0..(128 / len) {
+        let zeta: i16 = ZETAS[k + g]
+        let start: u64 = 2 * len * g
+        for j in start..(start + len) {
+            let t: i16 = fqmul(zeta, r[j + len])
+            let x: i16 = r[j]
+            r[j + len] = x - t
+            r[j] = x + t
+        }
+    }
+}
+
 /// Forward NTT in place; output centered.
 @inline(never)
 @overflow(wrap)
 fn ntt(mut r: [i16; 256]) {
-    let k: u64 = 1
-    let len: u64 = 128
-    while len >= 2 {
-        let start: u64 = 0
-        while start < 256 {
-            let zeta: i16 = ZETAS[k]
-            k = k + 1
-            for j in start..(start + len) {
-                let t: i16 = fqmul(zeta, r[j + len])
-                let x: i16 = r[j]
-                r[j + len] = x - t
-                r[j] = x + t
-            }
-            start = start + 2 * len
-        }
-        len = len >> 1
-    }
+    layer(mut r, 128, 1)
+    layer(mut r, 64, 2)
+    layer(mut r, 32, 4)
+    layer(mut r, 16, 8)
+    layer(mut r, 8, 16)
+    layer(mut r, 4, 32)
+    layer(mut r, 2, 64)
     for i in 0..256u64 { r[i] = barrett_reduce(r[i]) }
 }
 
@@ -118,26 +134,38 @@ fn inv_ntt(mut r: [i16; 256]) {
     for i in 0..256u64 { r[i] = fqmul(r[i], 1441) }
 }
 
+/// The roots for `basemul_acc`: ZETAS[64 + i] and its negative, in turn.
+const GAMMAS: [i16; 128] = [
+    -1103, 1103, 430, -430, 555, -555, 843, -843,
+    -1251, 1251, 871, -871, 1550, -1550, 105, -105,
+    422, -422, 587, -587, 177, -177, -235, 235,
+    -291, 291, -460, 460, 1574, -1574, 1653, -1653,
+    -246, 246, 778, -778, 1159, -1159, -147, 147,
+    -777, 777, 1483, -1483, -602, 602, 1119, -1119,
+    -1590, 1590, 644, -644, -872, 872, 349, -349,
+    418, -418, 329, -329, -156, 156, -75, 75,
+    817, -817, 1097, -1097, 603, -603, 610, -610,
+    1322, -1322, -1285, 1285, -1465, 1465, 384, -384,
+    -1215, 1215, -136, 136, 1218, -1218, -1335, 1335,
+    -874, 874, 220, -220, -1187, 1187, -1659, 1659,
+    -1185, 1185, -1530, 1530, -1278, 1278, 794, -794,
+    -1510, 1510, -854, 854, -870, 870, 478, -478,
+    -108, 108, -308, 308, 996, -996, 991, -991,
+    958, -958, -1460, 1460, 1522, -1522, 1628, -1628,
+]
+
 /// r += a * b in the NTT domain (times 2^-16); r is not reduced. With inputs
 /// below 2^12 in size each call adds less than 2q, so K <= 4 calls stay in i16.
 @inline(never)
 @overflow(wrap)
 fn basemul_acc(mut r: [i16; 256], a: [i16; 256], b: [i16; 256]) {
-    for i in 0..64u64 {
-        let zeta: i16 = ZETAS[64 + i]
-        let p: u64 = 4 * i
-        let a0: i16 = a[p]
-        let a1: i16 = a[p + 1]
-        let a2: i16 = a[p + 2]
-        let a3: i16 = a[p + 3]
-        let b0: i16 = b[p]
-        let b1: i16 = b[p + 1]
-        let b2: i16 = b[p + 2]
-        let b3: i16 = b[p + 3]
-        r[p] = r[p] + fqmul(fqmul(a1, b1), zeta) + fqmul(a0, b0)
-        r[p + 1] = r[p + 1] + fqmul(a0, b1) + fqmul(a1, b0)
-        r[p + 2] = r[p + 2] + fqmul(fqmul(a3, b3), 0 - zeta) + fqmul(a2, b2)
-        r[p + 3] = r[p + 3] + fqmul(a2, b3) + fqmul(a3, b2)
+    for i in 0..128u64 {
+        let a0: i16 = a[2 * i]
+        let a1: i16 = a[2 * i + 1]
+        let b0: i16 = b[2 * i]
+        let b1: i16 = b[2 * i + 1]
+        r[2 * i] = r[2 * i] + fqmul(fqmul(a1, b1), GAMMAS[i]) + fqmul(a0, b0)
+        r[2 * i + 1] = r[2 * i + 1] + fqmul(a0, b1) + fqmul(a1, b0)
     }
 }
 

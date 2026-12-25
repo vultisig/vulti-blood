@@ -469,3 +469,18 @@ test "differ sees every byte, at every length" {
         }
     }
 }
+
+test "the product by high halves is the one by 32 bits" {
+    // Every a against 101 b over the whole range.
+    for k in 0..101i32 {
+        let b: i16 = (k * 655 - 32768).to_i16()
+        for n in -32768i32..32768 {
+            let a: i16 = n.to_i16()
+            if b >= -16384 && b <= 16384 { assert fqmul(a, b) == mont_reduce(a.to_i32() * b.to_i32()) }
+        }
+    }
+    for i in 0..128u64 {
+        let z: i16 = ZETAS[64 + (i >> 1)]
+        assert GAMMAS[i] == if i & 1 == 0 { z } else { 0 - z }
+    }
+}
