@@ -7,6 +7,9 @@ harness's: `vultisig/vulti` `5c9db35`.
 
 ## State
 
+**Later the same day** `join`'s row was settled and nothing is over 1.00 any more:
+`older-modules-speed.md`, "totp". What follows is the state before that.
+
 Every row at or about the Rust's time but `join`, 1.10 to 1.12 through the
 seam. **SLOW** by the letter, for that one row; see below.
 

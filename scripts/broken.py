@@ -28,7 +28,7 @@ def run(block):
     shutil.copytree(f"{root}/blood/{module}", pkg, ignore=shutil.ignore_patterns(".blood", "*_tests.blood"))
     if file:
         text = open(f"{pkg}/{file}").read()
-        old, new = old.replace("\\n", "\n"), new.replace("\\n", "\n")
+        old, new = [s.replace("\\n", "\n").replace("\\u0020", " ") for s in (old, new)]
         assert text.count(old) == 1, f"{name}: {text.count(old)} times in {file}: {old}"
         open(f"{pkg}/{file}", "w").write(text.replace(old, new))
     lib = f"{top}/lib{module}.so"

@@ -306,3 +306,23 @@ test "decode_plain reads what new codes hold, and only that" {
     assert std.bytes.eq(k, "foobar")
     for no in ["", "M", "mzxw6", "MZXW6 ", "MZXW6=", "MZXW1", "MZ-W6", "MZXé6"] { assert decode_plain(no).is_none() }
 }
+
+test "base32 of every length, and of every five bits" {
+    // The letters one after the other, as the RFC has them.
+    let all = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+    for n in 0u64..24 {
+        let b: Vec<u8> = []
+        for i in 0..n { b.push((i * 73 + n * 29 + 11 & 255).to_u8()) }
+        let s = encode_secret(b)
+        assert s.len() == (n * 8 + 4) / 5
+        for k in 0..s.len() {
+            let v: u64 = 0
+            for bit in 0..5u64 {
+                let at = k * 5 + bit
+                v = v * 2 + (if at / 8 < n { (b[at / 8] >> (7 - at % 8).to_u8() & 1).to_u64() } else { 0 })
+            }
+            assert s.byte(k) == all.byte(v)
+        }
+        if n > 0 { assert decode_secret(s)? == b }
+    }
+}

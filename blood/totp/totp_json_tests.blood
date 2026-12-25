@@ -71,3 +71,24 @@ test "the room for the text is enough" {
     assert out(t).len() <= t.json_room()
     assert out(Totp { secret: "", digits: 255, period: 4294967295, algorithm: .Sha512, piece: 255, alone: true, fixed: true }).len() <= 160
 }
+
+test "a code as it is written is read the short way, and only that" {
+    let t = Totp { secret: "GEZDGNBV", issuer: "Bank", account: "me@x.org", digits: 8, period: 60, algorithm: .Sha512, piece: 7, alone: true, fixed: true }
+    let b = std.bytes.Bytes.with_capacity(t.json_room())
+    t.write_json(mut b)
+    let json = b.to_str() ?? ""
+    assert Totp.as_written(json) == .Some(t.clone())
+    for a in [Algorithm.Sha1, Algorithm.Sha256] {
+        let u = Totp { secret: "", algorithm: a }
+        let c = std.bytes.Bytes.with_capacity(u.json_room())
+        u.write_json(mut c)
+        assert Totp.as_written(c.to_str() ?? "") == .Some(u)
+    }
+    // Each of these is for the other reader.
+    let other: Vec<str> = [
+        json.replace("Bank", "B\\u0061nk"), json.replace("Bank", "B\u{e4}nk"), json.replace(",\"digits\"", ", \"digits\""),
+        json.replace(":60", ":060"), json.replace(":60", ":4294967296"), json.replace(":60", ":60.0"), json.replace(":7", ":256"),
+        json.replace(":7", ":"), json.replace("Sha512", "Sha51"), "$json ", json[..json.len() - 1].clone(), "", "{\"secret\":\"", 
+    ]
+    for o in other { assert Totp.as_written(o).is_none() }
+}

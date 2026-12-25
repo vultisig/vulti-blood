@@ -85,3 +85,46 @@ fn a_buffer_too_small_is_said_so() {
         assert!(lib.take_trap().is_none());
     }
 }
+
+/// Codes just as they are written, which Blood reads a shorter way, and the
+/// same with one thing about them changed: a byte, a number, a cut. Read by
+/// both and told by what they make.
+#[test]
+fn blood_reads_written_and_damaged_codes() {
+    let Some(blood) = CSeam::blood() else { return };
+    let mut r = Rng::new(env("VB_DIFF_SEED", 0xD1FF));
+    let mut t = Tally::new();
+    let pick = |r: &mut Rng, list: &[&str]| list[r.bytes(1)[0] as usize % list.len()].to_string();
+    for i in 0..env("VB_DIFF_CASES", 5000) as usize {
+        let mut json = format!(
+            r#"{{"secret":"{}","issuer":"{}","account":"{}","digits":{},"period":{},"algorithm":"{}"{}{}{}}}"#,
+            pick(&mut r, &["GEZDGNBV", "GEZDGNBVGY3TQOJQ", "", "M", "gezd gnbv", "1"]),
+            pick(&mut r, &["", "Bank", "B\u{e4}nk", "a\\\"b", "a:b"]),
+            pick(&mut r, &["", "me@example.com", "\\u0041"]),
+            pick(&mut r, &["6", "7", "8", "0", "06", "255", "256", "6.0", "-0", "1e0"]),
+            pick(&mut r, &["30", "60", "0", "4294967295", "4294967296", "99999999999999999999", "030"]),
+            pick(&mut r, &["Sha1", "Sha256", "Sha512", "Sha51", "sha1", "Sha1 "]),
+            pick(&mut r, &["", "", r#","piece":0"#, r#","piece":2"#, r#","piece":255"#, r#","piece":256"#, r#","piece":"#, r#","piece":01"#]),
+            pick(&mut r, &["", "", r#","alone":true"#, r#","alone":false"#, r#","fixed":true"#]),
+            pick(&mut r, &["", "", r#","fixed":true"#, r#","fixed":tru"#, r#","x":1"#, r#","digits":7"#]),
+        )
+        .into_bytes();
+        let b = r.bytes(6);
+        let at = u16::from_le_bytes([b[0], b[1]]) as usize % json.len();
+        match b[2] % 8 {
+            0 => json[at] = b[3],
+            1 => json[at] ^= 1 << (b[3] % 7),
+            2 => drop(json.remove(at)),
+            3 => json.insert(at, b" \"\\0,}"[b[3] as usize % 6]),
+            4 => json.truncate(at),
+            5 => json.push(b" }x\0"[b[3] as usize % 4]),
+            _ => {}
+        }
+        let key = [7u8; 32];
+        for c in [Case::CodeAt(json.clone(), 1_790_000_000), Case::PieceFor(json.clone(), 3, key.to_vec())] {
+            t.case(c.op(), i, c.run(&RustRef).as_deref(), c.run(&blood).as_deref(), blood.take_trap().as_ref());
+        }
+    }
+    println!("{}", t.report());
+    t.assert_clean();
+}

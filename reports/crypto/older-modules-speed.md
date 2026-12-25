@@ -328,3 +328,56 @@ compared at all (it is in the seam now, `vb_merge_normal`), no login had over
 
 **Copies elsewhere** to resync: `entry.blood` (`vault`, `passkey`, `actlog`, `device`),
 `merge.blood` (`vault`), `quick.blood` (`device`, `passkey`).
+
+## totp
+
+**Nothing is over 1.00** but by the noise of a 20 ns row (`fixed_value` 0.98, single
+runs to 1.02). `join`'s 1.10 (`totp.md`) was not `join`, which was at 0.84 to 1.03 and
+is at 0.72 to 0.87: it was reading the two codes' JSON, 2.1 to 0.7.
+
+| Operation | Rust µs | Blood before µs | Blood now µs | Before | Now (three runs) | Now, clang |
+|---|--:|--:|--:|--:|--:|--:|
+| code_at, SHA-1, 20 bytes | 0.358 | 0.274 | 0.220 | 0.65 | 0.62 (0.62 to 0.63) | 0.59 |
+| piece_for, SHA-1, 20 bytes | 0.461 | 0.519 | 0.354 | 0.92 | 0.77 (0.76 to 0.78) | 0.76 |
+| join, SHA-1, 20 bytes | 0.495 | 0.543 | 0.431 | 1.03 | 0.87 (0.77 to 0.88) | 0.88 |
+| read, SHA-1, 20 bytes | 0.152 | 0.451 | 0.117 | 1.93 | 0.77 (0.69 to 0.79) | 0.74 |
+| written, SHA-1, 20 bytes | 0.185 | 0.085 | 0.073 | 0.40 | 0.39 (0.37 to 0.39) | 0.41 |
+| is_owner_marker | 0.000 | 0.000 | 0.000 | 0.63 | 0.67 (0.66 to 0.74) | 0.51 |
+| code_at, SHA-256, 10 bytes | 0.377 | 0.258 | 0.248 | 0.65 | 0.66 (0.65 to 0.67) | 0.67 |
+| piece_for, SHA-256, 10 bytes | 0.360 | 0.443 | 0.306 | 0.93 | 0.85 (0.82 to 0.85) | 0.85 |
+| join, SHA-256, 10 bytes | 0.284 | 0.385 | 0.230 | 0.94 | 0.81 (0.80 to 0.82) | 0.85 |
+| read, SHA-256, 10 bytes | 0.141 | 0.352 | 0.099 | 2.10 | 0.71 (0.68 to 0.73) | 0.68 |
+| written, SHA-256, 10 bytes | 0.108 | 0.053 | 0.053 | 0.50 | 0.49 (0.49 to 0.51) | 0.55 |
+| code_at, SHA-512, 40 bytes | 1.099 | 0.858 | 0.835 | 0.74 | 0.76 (0.76 to 0.78) | 0.68 |
+| piece_for, SHA-512, 40 bytes | 0.886 | 0.797 | 0.684 | 0.88 | 0.77 (0.75 to 0.80) | 0.80 |
+| join, SHA-512, 40 bytes | 0.724 | 0.492 | 0.520 | 0.78 | 0.72 (0.64 to 0.76) | 0.68 |
+| read, SHA-512, 40 bytes | 0.146 | 0.299 | 0.107 | 2.06 | 0.73 (0.70 to 0.78) | 0.84 |
+| written, SHA-512, 40 bytes | 0.164 | 0.056 | 0.056 | 0.34 | 0.34 (0.33 to 0.39) | 0.35 |
+| parse_otpauth, a link | 0.776 | 0.624 | 0.581 | 0.86 | 0.75 (0.74 to 0.81) | 0.78 |
+| parse_otpauth, the least there is | 0.513 | 0.311 | 0.292 | 0.67 | 0.57 (0.53 to 0.60) | 0.59 |
+| parse_otpauth, 32 KB | 80.426 | 36.946 | 33.401 | 0.55 | 0.42 (0.40 to 0.43) | 0.42 |
+| parse_otpauth, no link | 0.003 | 0.004 | 0.003 | 1.05 | 0.98 (0.98 to 1.10) | 0.99 |
+| from_secret, as stored | 0.194 | 0.146 | 0.086 | 0.67 | 0.44 (0.41 to 0.47) | 0.44 |
+| from_secret, typed | 0.222 | 0.378 | 0.127 | 1.26 | 0.57 (0.57 to 0.60) | 0.62 |
+| fixed_value, a CVV | 0.020 | 0.028 | 0.019 | 1.38 | 0.98 (0.97 to 1.02) | 1.02 |
+
+What is made is wiped on both sides. "Before" is `f8d2c1e`, the vault session's work.
+
+**What was done**
+- A code in the very form it is written in, ASCII and without an escape, is read
+  straight from its bytes; anything else goes to the reader of all JSON as before.
+  The shared reader notes where every value lies first, which is much for 120 bytes.
+- Base32 is written five bytes at a time and without a table: which letter comes is
+  arithmetic, where it was an index made of the secret's bits (it still is in Rust).
+- A typed secret is decoded by bytes; the first try as plain letters makes nothing
+  when the first or the middle letter says no.
+
+A first version of the short way took a `piece` of 256 for 0. A Blood test found
+it, the harness could not have; `blood_reads_written_and_damaged_codes` can.
+
+**Rerun after the last change:** 24,004,136 comparisons over two seeds, 0
+mismatches; with clang one seed, 12,002,068, 0 mismatches; the vectors (2,068, in
+each run); the two memory checks; 20 of 20 broken copies caught (the 8 of
+`harness-totp/broken.py` are among them); 39 Blood tests.
+
+**Copies elsewhere** to resync: `totp.blood`, `totp_json.blood`, `text.blood` in `vault`.

@@ -1,0 +1,99 @@
+gf-polynomial
+totp.blood
+((a >> 7) & ONES) * 0x1b)
+((a >> 7) & ONES) * 0x1d)
+
+gf-seven-bits
+totp.blood
+for bit in 0..8u64 {
+for bit in 0..7u64 {
+
+gf-tail-left
+totp.blood
+            for i in 0..n { b[at + i] = ((p
+            for i in 1..n { b[at + i] = ((p
+
+piece-without-secret
+totp.blood
+piece[i] = piece[i] ^ secret[i]
+piece[i] = piece[i] ^ 0
+
+join-other-way
+totp.blood
+gf_mul_all(mut y1, x2)
+gf_mul_all(mut y1, x1)
+
+block-not-counted
+totp.blood
+std.bytes.store_u32_be_slice(mut n, 0, block)
+std.bytes.store_u32_be_slice(mut n, 0, 0)
+
+letter-off-by-one
+totp.blood
+l - '2' + 26
+l - '2' + 25
+
+plain-takes-any-byte
+totp.blood
+        if value == 255 {\n            key.zeroize()\n            return .None\n        }\n
+        if value == 255 { continue }\n
+
+encode-z-is-a-digit
+totp.blood
+(v + ONES * 102)
+(v + ONES * 103)
+
+encode-one-letter-short
+totp.blood
+        out.truncate((bytes.len() * 8 + 4) / 5)
+        out.truncate(bytes.len() * 8 / 5)
+
+encode-middle-lost
+totp.blood
+(v & 0x03e003e003e003e0) << 3
+(v & 0x03e003e003e003e0) << 2
+
+typed-zero
+totp.blood
+if c == '0' && from == Source.Typed { return 'O' }
+if c == '0' { return 'O' }
+
+dash-in-a-stored-one
+totp.blood
+if c == '-' && from != Source.Stored
+if c == '-'
+
+wide-space-is-no-space
+totp.blood
+if std.text.is_whitespace(d.c) { l = PASSED_OVER }
+let _ = d.c
+
+written-number-with-a-zero
+totp_json.blood
+ || (b[from] == '0' && at - from > 1)
+\u0020
+
+written-number-past-its-range
+totp_json.blood
+at == from || n > max
+at == from
+
+written-name-with-an-escape
+totp_json.blood
+if c < 32 || c >= 128 || c == '\\' { return .None }
+if c < 32 || c >= 128 { return .None }
+
+written-and-more-after
+totp_json.blood
+|| at != b.len() { return .None }
+{ return .None }
+
+written-fixed-is-alone
+totp_json.blood
+let fixed = past(b, ",\"fixed\":true", mut at)
+let fixed = past(b, ",\"fixed\":true", mut at) && !alone
+
+trim-at-the-front-alone
+text.blood
+ && b[b.len() - 1] > ' ' && b[b.len() - 1] < 127
+\u0020

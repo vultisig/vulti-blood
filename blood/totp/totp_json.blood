@@ -40,11 +40,99 @@ pub fn Totp.json_room(t: Totp) -> u64 {
 /// `serde_json::from_str`: an object (a field given twice is refused, an
 /// unknown one skipped) or an array of the fields in their order.
 pub fn Totp.from_json(bytes: [u8]) -> Option<Totp> {
+    if Totp.as_written(bytes) is .Some(t) { return .Some(t) }
     let doc = totp.sjson.Doc.parse_text(bytes, totp.sjson.Limits {})?
     let t = Totp { secret: "" }
     if t.read_fields(doc.root()).is_some() { return .Some(t) }
     t.zeroize()
     .None
+}
+
+/// A code just as `write_json` writes one, in ASCII and with nothing escaped:
+/// what a vault holds, but for some names. `.None` for anything else, which
+/// the reader of all JSON takes or refuses.
+fn Totp.as_written(b: [u8]) -> Option<Totp> {
+    let at: u64 = 0
+    let secret = text_after(b, "{\"secret\":\"", mut at)?
+    let issuer = text_after(b, ",\"issuer\":\"", mut at)?
+    let account = text_after(b, ",\"account\":\"", mut at)?
+    if !past(b, ",\"digits\":", mut at) { return .None }
+    let digits = number_at(b, 255, mut at)?
+    if !past(b, ",\"period\":", mut at) { return .None }
+    let period = number_at(b, 4294967295, mut at)?
+    if !past(b, ",\"algorithm\":\"Sha", mut at) { return .None }
+    let algorithm: Algorithm = .Sha1
+    if past(b, "256\"", mut at) {
+        algorithm = .Sha256
+    } else if past(b, "512\"", mut at) {
+        algorithm = .Sha512
+    } else if !past(b, "1\"", mut at) {
+        return .None
+    }
+    let piece = if past(b, ",\"piece\":", mut at) { number_at(b, 255, mut at)? } else { 0 }
+    let alone = past(b, ",\"alone\":true", mut at)
+    let fixed = past(b, ",\"fixed\":true", mut at)
+    if !past(b, "}", mut at) || at != b.len() { return .None }
+    .Some(Totp {
+        secret: own(b[secret.0..secret.1]),
+        issuer: own(b[issuer.0..issuer.1]),
+        account: own(b[account.0..account.1]),
+        digits: digits.to_u8(),
+        period: period.to_u32(),
+        algorithm,
+        piece: piece.to_u8(),
+        alone,
+        fixed,
+    })
+}
+
+/// Whether `want` is at `at`, which moves past it.
+@inline
+fn past(b: [u8], want: [u8], mut at: u64) -> bool {
+    if b.len() - at < want.len() || !std.bytes.eq(b[at..at + want.len()], want) { return false }
+    at = at + want.len()
+    true
+}
+
+/// Whether none of eight bytes is a quote, a backslash, under 32 or over 127.
+@inline(always) @overflow(wrap)
+fn plain(w: u64) -> bool {
+    let (quote, slash) = (w ^ (ONES * 34), w ^ (ONES * 92))
+    // Each may borrow from the byte above, but only where one was found.
+    ((w - ONES * 32) | (quote - ONES) | (slash - ONES) | w) & (ONES * 128) == 0
+}
+
+/// Where the text after `lead` begins and ends; `at` moves past its quote.
+fn text_after(b: [u8], lead: [u8], mut at: u64) -> Option<(u64, u64)> {
+    if !past(b, lead, mut at) { return .None }
+    let from = at
+    while at + 8 <= b.len() && plain(std.bytes.load_u64_le(b, at)) { at = at + 8 }
+    while at < b.len() {
+        let c = b[at]
+        at = at + 1
+        if c == '"' { return .Some((from, at - 1)) }
+        if c < 32 || c >= 128 || c == '\\' { return .None }
+    }
+    .None
+}
+
+/// The number at `at`, as JSON has one: no 0 before other digits.
+fn number_at(b: [u8], max: u64, mut at: u64) -> Option<u64> {
+    let from = at
+    let n: u64 = 0
+    while at < b.len() && at - from < 11 && b[at] >= '0' && b[at] <= '9' {
+        n = n * 10 + (b[at] - '0').to_u64()
+        at = at + 1
+    }
+    if at == from || n > max || (b[from] == '0' && at - from > 1) { return .None }
+    .Some(n)
+}
+
+/// ASCII as a text in a block of its own, as `sjson.Val.own` gives one.
+fn own(b: [u8]) -> str {
+    let block = std.bytes.Bytes.with_capacity(b.len() + 1)
+    block.push_bytes(b)
+    try { move block.into_str()? } catch { std.Malformed { .. } => "" }
 }
 
 fn Totp.read_fields(mut t: Totp, root: totp.sjson.Val) -> Option<()> {

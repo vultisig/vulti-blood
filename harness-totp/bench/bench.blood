@@ -1,0 +1,120 @@
+// The operations of `totp` in loops of their own, on inputs read once, for
+// harness-totp's bin/totp-speed.rs. scripts/bench-lib.sh puts it beside a copy
+// of the package.
+namespace totp.bench
+
+/// On the code `a` (stored form), the code `b`, or the text `a`. 1 read, 2
+/// written, 3 code_at, 4 piece_for of device 2, 5 join, 6 parse_otpauth, 7
+/// from_secret, 8 fixed_value, 9 is_owner_marker. What is made is wiped. Gives a
+/// count of what came out, and in `ns` the time of the loop.
+@export("vbb_totp")
+pub fn vbb_totp(op: i64, times: u64, a: [u8], b: [u8], mut ns: [u8]) -> u64 {
+    if op >= 6 && op <= 8 {
+        let .Some(text) = (try { Option.Some(std.text.from_utf8_slice(a)?) } catch { std.Malformed { .. } => .None }) else { return 0 }
+        let start = std.perf.now_ns()
+        let n = if op == 6 { parsed(times, text) } else if op == 7 { from_secret(times, text) } else { fixed(times, text) }
+        std.bytes.store_u64_le_slice(mut ns, 0, std.perf.now_ns() - start)
+        return n
+    }
+    let .Some(x) = totp.Totp.from_json(a) else { return 0 }
+    let y: Option<totp.Totp> = if b.len() > 0 { totp.Totp.from_json(b) } else { .None }
+    let start = std.perf.now_ns()
+    let n = if op == 1 {
+        read(times, a)
+    } else if op == 2 {
+        written(times, x)
+    } else if op == 3 {
+        codes(times, x)
+    } else if op == 4 {
+        pieces(times, x)
+    } else if op == 5 {
+        if y is .Some(z) { joined(times, x, z) } else { 0 }
+    } else {
+        owners(times, x)
+    }
+    std.bytes.store_u64_le_slice(mut ns, 0, std.perf.now_ns() - start)
+    n
+}
+
+fn done(move t: totp.Totp) -> u64 {
+    let n = t.secret.len() + t.issuer.len() + t.account.len() + 1
+    t.zeroize()
+    n
+}
+
+@inline(never)
+fn read(times: u64, a: [u8]) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times {
+        let .Some(t) = totp.Totp.from_json(a) else { return 0 }
+        n = n + done(move t)
+    }
+    n
+}
+@inline(never)
+fn written(times: u64, t: totp.Totp) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times {
+        let json = std.bytes.Bytes.with_capacity(t.json_room())
+        t.write_json(mut json)
+        n = n + json.len().black_box()
+        json.zeroize()
+    }
+    n
+}
+@inline(never)
+fn codes(times: u64, t: totp.Totp) -> u64 {
+    let n: u64 = 0
+    let at: u64 = 1790000000
+    for _ in 0..times {
+        // Another step each time.
+        at = at + 30
+        match move try t.code_at(at) {
+            .Ok(c) => {
+                n = n + c.code.len() + c.remaining.to_u64()
+                std.text.zeroize(mut c.code)
+            },
+            .Err(_) => return 0,
+        }
+    }
+    n
+}
+@inline(never)
+fn pieces(times: u64, t: totp.Totp) -> u64 {
+    let key: [u8; 32] = [7; 32]
+    let n: u64 = 0
+    for _ in 0..times { match move try t.piece_for(2, key) { .Ok(p) => { n = n + done(move p) }, .Err(_) => return 0 } }
+    n
+}
+@inline(never)
+fn joined(times: u64, a: totp.Totp, b: totp.Totp) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { match move try totp.Totp.join(a, b) { .Ok(t) => { n = n + done(move t) }, .Err(_) => return 0 } }
+    n
+}
+@inline(never)
+fn parsed(times: u64, uri: str) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { match move try totp.parse_otpauth(uri) { .Ok(t) => { n = n + done(move t) }, .Err(_) => { n = n + 1 } } }
+    n
+}
+@inline(never)
+fn from_secret(times: u64, secret: str) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times {
+        match move try totp.Totp.from_secret(secret, "Example", "me@example.com") { .Ok(t) => { n = n + done(move t) }, .Err(_) => return 0 }
+    }
+    n
+}
+@inline(never)
+fn fixed(times: u64, value: str) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { if move totp.Totp.fixed_value(value) is .Some(t) { n = n + done(move t) } }
+    n
+}
+@inline(never)
+fn owners(times: u64, t: totp.Totp) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { if t.is_owner_marker().black_box() { n = n + 1 } }
+    n
+}
