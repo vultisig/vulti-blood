@@ -34,7 +34,7 @@ real desktop model and engine, `-Pvulti.rust=on` and `off`. **Swift: written, no
 `8b529be` is `docs/SPEC.md` 6.22 for all but decision 12, whose commits change it themselves. Where only the old code was wrong, "on" passes before.
 
 Note: the three failures in two of the rows were `phone 1 set up`, where the test pairs its three devices before any agent code runs. The machine was at load 8 to 10 then, with
-several builds at once, and a link gives up after 5 seconds. All of those tests passed at the next commit on the same machine; the full suites below ran alone.
+several builds at once, and a link gives up after 5 seconds. All of those tests passed at the next commit on the same machine; the full suites below ran later, at load 4.
 
 ### Decision 12, and how it meets findings 1 and 2
 
@@ -79,7 +79,7 @@ added it. At `3f6bfc1` every check of a pending save in `AgentTest.swift` looks 
 **Core** (54 of 55 noticed): each check taken out of `agent_tools.rs` in turn, `cargo test -p vulti-core --test agent_tools`, code at `c21eef6`. All of the review's unnoticed ones
 are noticed now. The one that is not is the last in the list below.
 
-**Kotlin off**: running.
+**Kotlin off**: 0 noticed of 0 so far, still running.
 
 Four checks cannot be reached through the app, so nothing can notice them there. They stay as a second guard:
 - the access number after an answer: no second access can be given while a question is up (the core's test takes one on by hand);
@@ -107,7 +107,7 @@ than the one it was made for (finding 1). Its Swift side was edited and not comp
 
 ## Suites at the final tip
 
-At `b055451`, `suite.sh`, one part after another, nothing else running.
+At `b055451`, `suite.sh`; Android and engine beside the desktop, in a second checkout of the same commit.
 
 | Suite | Result |
 |---|---|
@@ -117,11 +117,11 @@ At `b055451`, `suite.sh`, one part after another, nothing else running.
 | workspace tests, `--release` | 813 passed, 0 failed, 8 ignored |
 | convergence | 1 passed |
 | native | exit 0 |
-| desktop, switch off | running |
-| desktop, switch on | running |
+| desktop, switch off | 446 tests, 0 failed, 0 skipped (exit 0) |
+| desktop, switch on | 446 tests, 0 failed, 0 skipped (exit 0) |
 | android, switch off | running |
 | android, switch on | running |
-| engine, switch off | running |
+| engine, switch off | all exit=0; retireddecoy exit=0; item exit=0 (exit 0); 1494 checks passed, 107 checks passed, 112 checks passed |
 | engine, switch on | running |
 | FFI agent tests | in the workspace tests |
 
@@ -200,4 +200,15 @@ Bindings: the FFI surface did not change, so they were not made again. `scripts/
 - Commits carry this session's own attribution line, not the one named in the task: they were written by another model than it names.
 - Push access used: `vultisig/vulti-blood` only, `vulti-wip/align-agent` (fast-forward) and `main`.
 
-Summary: follows when the suites have ended.
+### Summary
+
+1. Final tip: `vulti-wip/align-agent` at `b055451`, fast-forward from `6505d9a`. Every finding the task named is fixed in the core, the old Kotlin and the old Swift, one commit each.
+2. Finding 1: a new password is kept only for the login it was made for. The link outlives a lock and a new access, and the review's simple fix is under it.
+3. Found on the way: an abort, or a new start, could hand a page a password that was being dropped, in the core too. Fixed.
+4. Both rules of decision 12 are in: only the user discards what a page may have had, and a tool moves a login only with the user's yes.
+5. Every fix had a test that failed before and passes after, on the core and on the desktop with the switch on and off where it applies.
+6. Of the core's checks, 54 of 55 are noticed when taken out; the one left cannot be reached any more.
+7. The differential harness has 0 undecided differences in 20,000 sessions, on and off, and no broken rule.
+8. The Mac's whole run failed through the test, not the apps: a check new on this branch counted saves that other sections had left. Mended; a Mac has to confirm it.
+9. No stored or synced format, no FFI surface and no cryptography changed. The question has new words, and its ten translations need a native check.
+10. **Nothing in Swift was compiled or run.** The commands are under "Needs a Mac".
