@@ -3,7 +3,7 @@
 2026-12-25, one cloud session, Linux x86-64, 4 cores, rustc 1.100.1. Finished.
 
 **In short.** `harden-mcp-hang` holds on Linux: no failure is its own. Both findings are confirmed and fixed on two new branches of `vultisig/vulti`, from
-`3f6bfc1`: `harden-sync-tie` `0ea129d` and `harden-passkey-rpid` `f6dd82b`. Not merged; no pull request. A new sync finding is fixed on `harden-merge-stamp` (2a). A quick store left behind on Mac and iPhone is fixed on a private branch, not compiled (3, D).
+`3f6bfc1`: `harden-sync-tie` `0ea129d` and `harden-passkey-rpid` `f6dd82b`. Not merged; no pull request. A new sync finding is fixed on `harden-merge-stamp` `2df18a7` (2a), public too since the owner chose it. A quick store left behind on Mac and iPhone is fixed on a private branch, not compiled (3, D).
 
 ## 1. `harden-mcp-hang` at `8261e5a`, first time on Linux
 
@@ -143,7 +143,11 @@ The older password won on every device (the newer one goes to the history). The 
   `a_save_after_a_merge_changes_only_what_it_changes` and in the `known_limitation` one, the saving device has read the same things (password at 20, notes at 21) and makes the same
   save at 40. In the first a true change at 30 must win, so the password may not say more than 30. In the second a false 35 must lose, so it must say more than 35. The device cannot
   know which waits elsewhere. Telling them apart when merging would change the merge rule, which released devices do not have; I did not try it.
-- **The owner's choice:** (a) all fields, `2df18a7` as it is: about 48 mended for each one newly wrong with one device updated, and nothing wrong once all are; (b) passwords only: what is
+- **The owner chose (a)** on 2026-12-25, as the coordinating session passed it on: "push the merge-stamp fix as it is". That session pushed `2df18a7` to
+  `vultisig/vulti` as the new branch `harden-merge-stamp`; no pull request. I checked that the public tip is `2df18a7`.
+- **Line for the release notes:** "Update Vulti on all your devices. Until every device has this version, a change to a login made on one device can
+  still be lost if another device changed the same login before the two had synced."
+- **The choices were:** (a) all fields, `2df18a7` as it is: about 48 mended for each one newly wrong with one device updated, and nothing wrong once all are; (b) passwords only: what is
   newly wrong is, but for one label in 180,000 fields, a password still in the history, but notes, labels and the rest stay as wrong as today, also when every device is updated;
   (c) nothing. **I recommend (a)**, with "update all your devices" in the release notes. (b) was measured in the model only, not written.
 - It merges cleanly with `harden-sync-tie`, `harden-passkey-rpid` and `harden-mcp-hang`.
@@ -203,7 +207,7 @@ the same: none of A to D is in code the branches change, and each passes when re
 A's test wants its own small fix; none made here.
 
 ### `harden-merge-stamp` `2df18a7`
-On the private repo only, as `vulti-wip/harden-merge-stamp`; the public one waits for the owner's choice (2a). **No new failure.**
+Public as `harden-merge-stamp` (2a). **No new failure.**
 
 | Suite | Result |
 |---|---|
@@ -254,4 +258,4 @@ checked how they call it. They do not, as far as I can find.
   VB_HELPERS_BIN=S/OUT2 VB_HELPERS_TMP=/tmp/vbh S/OUT2/mcp update 25 23
   ```
   Expected: `6 mismatches` in sessions 2, 10, 11, 12, 14, 24 with `dda31b4~1`; `0 mismatches` with `dda31b4`.
-- `harden-sync-tie`, `harden-passkey-rpid`, `harden-merge-stamp`, and `vulti-wip/harden-quick-race` first of all (its Swift was never compiled): the unmodified Apple harness and the six typechecks, switch on and off. No Swift file changed.
+- `harden-sync-tie`, `harden-passkey-rpid`, `harden-merge-stamp`, and `vulti-wip/harden-quick-race` first of all (its Swift was never compiled): the unmodified Apple harness and the six typechecks, switch on and off. Only `harden-quick-race` changes Swift files (four).
