@@ -206,6 +206,49 @@ fn saves_after_reading() {
     });
 }
 
+/// Two or three authenticated versions of an entry with ONE `updated_at`:
+/// which one a save is stamped against hangs on the order of the Rust
+/// session's hash map (reports/crypto/vault/stamp_tie.rs). What must hold:
+/// Rust's save is stamped against one of them, and Blood's against the one it
+/// read last, by the core's own `merge::stamped`.
+#[test]
+fn versions_of_one_date() {
+    run("versions_of_one_date", 27, 4_000, state, |st, r, t| {
+        let own = Vault::create(st.setup.group(), &st.setup.k, r);
+        let first = Entry { deleted: false, totp: None, ..gen::entry(r) };
+        let mut versions = vec![first.clone()];
+        for _ in 0..1 + r.below(2) {
+            versions.push(Entry { deleted: false, totp: None, id: first.id.clone(), updated_at: first.updated_at, ..gen::edited(r, &first) });
+        }
+        let mut log = VaultLog::default();
+        let mut sealed = vec![];
+        for e in &versions {
+            let Ok(b) = own.session.seal_entry(&own.public, e, r) else { return };
+            log.add(&b);
+            sealed.push(b);
+        }
+        // Read by both; through a copy, so that the log keeps them all.
+        let _ = own.session.reconcile(&own.public, &mut log, gen::NOW, r);
+        let read: Vec<Entry> = sealed.iter().map(|b| own.session.open_record(b).unwrap().0).collect();
+        let next = Entry { id: first.id.clone(), totp: None, ..gen::edited(r, r.clone().pick(&read)) };
+        let could: Vec<Vec<u8>> = read.iter().map(|e| json(&vulti_core::merge::stamped(&next, Some(e)))).collect();
+        t.count(if could.iter().all(|c| *c == could[0]) { "no_matter_which" } else { "it_matters" });
+        let (nj, s) = (json(&next), own.secret());
+        t.same("stamped against the one read last", &blood::with(48, 0, &s, &pieces(&sealed), &[], &[&nj]), &yes(could.last().unwrap().clone()));
+        let Ok(b) = own.session.seal_entry(&own.public, &next, r) else { return };
+        let rust = json(&own.session.open_record(&b).unwrap().0);
+        let sealed_as = |c: &Vec<u8>| {
+            let mut e = vulti_core::merge::compact(serde_json::from_slice(c).unwrap());
+            if e.deleted {
+                (e.password_history, e.login_url) = (vec![], None);
+            }
+            json(&e)
+        };
+        t.must("Rust stamps against one of them", could.iter().any(|c| sealed_as(c) == rust));
+        t.count(if sealed_as(could.last().unwrap()) == rust { "as_blood" } else { "not_as_blood" });
+    });
+}
+
 #[test]
 fn pieces_of_codes() {
     run("pieces_of_codes", 23, 60_000, state, |st, r, t| {
