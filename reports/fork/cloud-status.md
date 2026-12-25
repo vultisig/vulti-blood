@@ -9,9 +9,11 @@ session unless it says otherwise. Nothing here ships, and no cryptographer has r
 |---|---|---|---|---|
 | `vulti/secret-lint` | yes | its own file 32 / 32 (first run ever: 19 / 32); attribute resolve, codec and print 3 / 3; neighbouring suites pass; full compiler suite not run | ML-DSA and ML-KEM: 15 places flagged, 7 real (all already known and accepted by the standard), 8 false alarms, no new leak. 14 of 14 removed `declassify`s and 15 of 15 planted leaks refused; 26 of 27 roundabout leaks refused | full suite; machine code is not checked, by design |
 | `vulti/emit-ir` | yes | emit_ir 62 / 62, cc 148 / 148, cli_parse 80 / 80, targets `-k emit-ir` 5 / 5, examples 52 / 52 | **Usable**, see `read-optimized-code.md`. With `BLOOD_RELEASE_CC=clang` the listing is what ships: ML-KEM 26 of 26 objects, ML-DSA 26 of 26. **A default Linux build does not match its listing (0 of 26)**; the tool prints a note | rest of the targets tests (out of memory), Apple targets, a listing for a program or a shared library |
-| `vulti/trap-wipe` | yes | std trap_wipe, secret and slab 55 / 55; library end to end 1 / 1; mutex 32 and 1 refused, as on `dev`. With clang 18, unofficially: trap_wipe 3 / 3, traps 10 / 10, firewall 7 / 7; **as committed 1 / 3, 6 / 10, 6 / 7 here**, they accept only clang 23 | Whole copies in memory after a trap, stock and branch: a program holding a `Secret` 1 and 0; xchacha key and subkey 1 / 1 and 0 / 0, only if the port calls `wipe_array_on_trap` | clang 23, arm64, macOS, Windows, wasm, full suite. Not wiped: heap data behind `Secret<Vec<u8>>`, registers, other threads, crash signals |
-| `vulti/scrub` | yes | wrapper 4 / 4 and every return shape 1 / 1 with clang 18; **as committed 3 of these 5 fail here**, they accept only clang 23. Pins, codec, resolve, print: all pass. Full suite not run | **It works.** Leftover forms of the secret, before and after: seal 15 to 0, passkey 3 to 0, vault3's deep key 2 to 0, cosign `prove_holds` 4 to 0. Cost 3 to 6% on calls over 30 us, up to 50% on calls under 2 us | clang 23, arm64, shares, sharing, actlog |
+| `vulti/trap-wipe` | yes | its own 4 / 4 as committed with clang 18; std trap_wipe, secret and slab 55 / 55. Existing `dev` tests in files it touched: 5 of 17 want clang 23 and fail the same on `dev`, named in `trap-wipe.md` | Whole copies in memory after a trap, stock and branch: a program holding a `Secret` 1 and 0; xchacha key and subkey 1 / 1 and 0 / 0, only if the port calls `wipe_array_on_trap` | clang 23, arm64, macOS, Windows, wasm, full suite. Not wiped: heap data behind `Secret<Vec<u8>>`, registers, other threads, crash signals |
+| `vulti/scrub` | yes | its own 5 / 5 as committed, with clang 18 (`ir_judge_any_cc`). Pins, codec, resolve, print: all pass. Full suite not run | **It works.** Leftover forms of the secret, before and after: seal 15 to 0, passkey 3 to 0, vault3's deep key 2 to 0, all five cosign operations 34 to 0. Cost 3 to 8% on calls over 30 us, up to 50% on calls under 2 us | clang 23, arm64, shares, sharing, actlog |
 | `vulti/staticlib` | yes | new tests 11 / 11, neighbours 23 / 23 | ML-KEM: Linux x64 and arm64 and Windows x64 and arm64 archives identical to LLVM's archivers; Linux x64 against Rust: 1,856,000 comparisons, 0 mismatches | Android package build (no NDK here), running on Windows, Intel Mac (its objects do not assemble), lint on all files |
+| `vulti/keep-wipes` (new) | yes | its test passes; 109 around it, same 26 failures as `dev` (clang 23) | a wipe helper's call is no longer deleted: the minimal package, and `unlock` on all three curves, with and without full LTO | full suite, arm64 |
+| `vulti/no-mask-branches` (new) | yes | 241 / 241 in the four files it touches | masks and carries stay free of branches with every `black_box` taken out of frost, p256 and p384. No measurable cost | `--lto`, arm64, full suite |
 
 ## scrub: does it work?
 
@@ -48,14 +50,14 @@ itself did not appear in my builds. See the end of `secret-lint.md`.
   share, whole, once. The challenge is public, so it gives the share. `@scrub` clears it. Its harness
   should look for it, on the Rust side too.
 
-## Compiler notes from the port sessions, not looked into here
+## Compiler questions from the port sessions
 
-- `@inline(always)` was not honoured for `row` and `add_row` of p384 in the blood/shares build, on
-  either back end (reports/crypto/p384.md).
-- The call of `overwrite_stack` was dropped on Ed25519 only (reports/crypto/unlock.md). It looks like the fault in
-  `dropped-wipe.md`; not checked.
-- p384.md now also finds that today's source without the `black_box` compiles without the branch,
-  as I did.
+| Question | Answer | Where |
+|---|---|---|
+| Why is `@inline(always)` ignored for `row` and `add_row`? | Blood split the release and gave `fmul`'s unit no copy of them. A size budget is one cause; a second one is **not found** | `inline-always.md` |
+| When is a wipe deleted? | When the helper only wipes its own memory and LLVM sees body and call in one unit. Fixed on `vulti/keep-wipes` | `dropped-wipe.md` |
+| Why does a mask become a branch? | Two LLVM passes that act on loops. Minimal cases found. Prototype on `vulti/no-mask-branches` | `mask-branches.md` |
+| Does `@scrub` clear products of a secret in cosign? | Yes, in all five operations | `scrub.md` |
 
 ## Notes on the machine
 

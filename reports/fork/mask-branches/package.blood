@@ -1,0 +1,5 @@
+Package {
+    name: "branchy"
+    version: "0.1.0"
+    ffi: Ffi { symbols: ["loop_mask", "loop_mask_opaque", "carry_chain", "carry_chain_opaque"] }
+}

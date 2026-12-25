@@ -1,0 +1,5 @@
+#!/bin/sh
+# clang with the two LLVM passes off that turn a mask back into a branch (compile steps only)
+echo "$*" >> /tmp/claude-0/s/624822273889/scratchpad/inv/ccargs
+for a in "$@"; do [ "$a" = -c ] && exec /usr/bin/clang -mllvm -unswitch-threshold=0 -mllvm -x86-cmov-converter=false "$@"; done
+exec /usr/bin/clang "$@"

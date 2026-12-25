@@ -1,0 +1,69 @@
+// Two choices written without a branch that a release build turns into one.
+namespace branchy
+
+const M: [u64; 5] = [0x3fffffffffffffff, 0x3fffffff, 0, 0x100000000, 0xffffffff]
+
+@overflow(wrap)
+fn sar(x: u64, n: u64) -> u64 { (x >> n) | ((0 - (x >> 63)) << (64 - n)) }
+
+/// d + m if s is negative, else d: the mask is the same in every turn of the loop.
+@overflow(wrap)
+@inline(always)
+fn add_if(s: u64, mut d: [u64]) requires d.len == 5 {
+    let c: u64 = 0
+    for i in 0..5 {
+        let x = d[i] + (M[i] & s) + c
+        d[i] = x & 0x3fffffffffffffff
+        c = sar(x, 62)
+    }
+}
+
+@overflow(wrap)
+@export("loop_mask")
+pub fn loop_mask(secret: u64, mut d: [u64]) requires d.len == 5 { add_if(0 - (secret >> 63), mut d) }
+
+@overflow(wrap)
+@export("loop_mask_opaque")
+pub fn loop_mask_opaque(secret: u64, mut d: [u64]) requires d.len == 5 { add_if((0 - (secret >> 63)).black_box(), mut d) }
+
+/// a doubled n times mod 2^255 - 19 (the last carry left out: enough to show it).
+@overflow(wrap)
+@export("carry_chain")
+pub fn carry_chain(mut a: [u64], n: u64) requires a.len == 4 {
+    let r: [u64; 4] = [a[0], a[1], a[2], a[3]]
+    for _ in 0..n {
+        let (s0, k0) = std.u64.carrying_add(r[0], r[0], false)
+        let (s1, k1) = std.u64.carrying_add(r[1], r[1], k0)
+        let (s2, k2) = std.u64.carrying_add(r[2], r[2], k1)
+        let (s3, k3) = std.u64.carrying_add(r[3], r[3], k2)
+        // 2^256 = 38 mod 2^255 - 19: the carry out comes back as 38 or 0.
+        let (m, _) = std.u64.borrowing_sub(0, 0, k3)
+        let (t0, c0) = std.u64.carrying_add(s0, m & 38, false)
+        let (t1, c1) = std.u64.carrying_add(s1, 0, c0)
+        let (t2, c2) = std.u64.carrying_add(s2, 0, c1)
+        let (t3, _) = std.u64.carrying_add(s3, 0, c2)
+        r = [t0, t1, t2, t3]
+    }
+    for i in 0..4 { a[i] = r[i] }
+}
+
+/// The same, the mask made opaque.
+@overflow(wrap)
+@export("carry_chain_opaque")
+pub fn carry_chain_opaque(mut a: [u64], n: u64) requires a.len == 4 {
+    let r: [u64; 4] = [a[0], a[1], a[2], a[3]]
+    for _ in 0..n {
+        let (s0, k0) = std.u64.carrying_add(r[0], r[0], false)
+        let (s1, k1) = std.u64.carrying_add(r[1], r[1], k0)
+        let (s2, k2) = std.u64.carrying_add(r[2], r[2], k1)
+        let (s3, k3) = std.u64.carrying_add(r[3], r[3], k2)
+        // 2^256 = 38 mod 2^255 - 19: the carry out comes back as 38 or 0.
+        let (m, _) = std.u64.borrowing_sub(0, 0, k3)
+        let (t0, c0) = std.u64.carrying_add(s0, m.black_box() & 38, false)
+        let (t1, c1) = std.u64.carrying_add(s1, 0, c0)
+        let (t2, c2) = std.u64.carrying_add(s2, 0, c1)
+        let (t3, _) = std.u64.carrying_add(s3, 0, c2)
+        r = [t0, t1, t2, t3]
+    }
+    for i in 0..4 { a[i] = r[i] }
+}

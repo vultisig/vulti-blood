@@ -27,9 +27,29 @@ stays in the program's IR, but the optimised code never calls it. No wipe runs, 
 function that uses the secret stays. A helper that wipes memory its *caller* passes in is not this
 case: that write is visible outside it. The ports were not searched for further cases.
 
-**Fix in the compiler (checked in IR only, not made).** Follow the `memset` with an empty
-side-effecting `asm` that takes the pointer. With it, `opt -O3` keeps the call. It belongs where
-Blood emits `VolatileZero` (`compiler/llvm/llvm_rt_views.blood`), and std needs no change.
+**The rule: when stock Blood deletes a wipe.** All three must hold, in a release build:
+
+1. the wipe is `volatile_zero` or `volatile_zero_slice` on the function's **own** memory;
+2. the function has no other effect: it returns nothing its caller keeps, and writes nothing of its caller's;
+3. LLVM sees the function's body and the call **in the same unit**.
+
+The third is why `unlock` lost it on Ed25519 only (cce5faf, reproduced on the commit before). Blood
+splits a release into units. `overwrite_stack` landed in the same one as the Ed25519 code and is deleted
+there. P-256 and P-384 are in units that only declare it, so LLVM cannot know it does nothing, and
+the calls stay. **They stay by luck**: another function in the package can move the split. With
+`--lto full` all three curves lose it.
+
+**Fix in the compiler: `vulti/keep-wipes` (65ed2f1d).** An empty side-effecting `asm` that takes the pointer
+now follows every `volatile_zero`. One line in `compiler/llvm/llvm_rt_views.blood`; std is unchanged.
+
+| Release build | Stock | With the fix |
+|---|---|---|
+| `wipe_plain`, `wipe_slice` called | no, no | yes, yes |
+| `unlock`: `overwrite_stack` called on Ed25519, P-256, P-384 | no, yes, yes | yes, yes, yes |
+| the same with `--lto full` | no, no, no | yes, yes, yes |
+
+Tests: the emitter's own test extended, passes; the two files around it, 109 tests, 83 pass and 26 fail, the
+same 26 as on `dev` (they want clang 23).
 
 **Do scrub or trap-wipe make the workaround unnecessary?**
 
