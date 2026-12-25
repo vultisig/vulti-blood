@@ -34,16 +34,12 @@ pub fn keygen_internal(xi: [u8], mut pk: [u8], mut sk: [u8]) fails { Error } {
     h.update(kl)
     h.finish_into_wipe(mut seeds)
 
-    let a = Matrix.zero()
-    expand_a(mut a, seeds[0..32])
-
     // Algorithm 33, ExpandS.
     let s1 = PolyVec.zero()
     defer s1.wipe()
     let s2 = PolyVec.zero()
     defer s2.wipe()
-    for i in 0..L { sample_eta(mut s1.p[i], seeds[32..96], i) }
-    for i in 0..K { sample_eta(mut s2.p[i], seeds[32..96], L + i) }
+    expand_s(mut s1, mut s2, seeds[32..96])
 
     let s1_at: u64 = 128
     let s2_at: u64 = s1_at + L * ETA_POLY_LEN
@@ -55,7 +51,8 @@ pub fn keygen_internal(xi: [u8], mut pk: [u8], mut sk: [u8]) fails { Error } {
         pack(mut sk[(s2_at + ETA_POLY_LEN * i)..(s2_at + ETA_POLY_LEN * (i + 1))], s2.p[i], ETA_BITS, ETA.to_i32(), -1)
     }
 
-    // t = A s1 + s2, then Power2Round.
+    // t = A s1 + s2, then Power2Round. The matrix is made as it is used.
+    let a = Entries.zero()
     for i in 0..L { ntt(mut s1.p[i].c) }
     let t = Poly.zero()
     defer t.wipe()
@@ -64,7 +61,10 @@ pub fn keygen_internal(xi: [u8], mut pk: [u8], mut sk: [u8]) fails { Error } {
     let _ = std.slice.copy_bytes(mut pk[0..32], seeds[0..32])
     for i in 0..K {
         std.mem.volatile_zero_slice(mut t.c)
-        for j in 0..L { mul_acc(mut t.c, a.m[8 * i + j].c, s1.p[j].c) }
+        for j in 0..L {
+            next_entries(mut a, seeds[0..32], L * i + j)
+            mul_acc(mut t.c, a.m[(L * i + j) & 3], s1.p[j].c)
+        }
         reduce(mut t.c)
         inv_ntt(mut t.c)
         add_to(mut t.c, s2.p[i].c)
@@ -135,6 +135,19 @@ fn vec_exceeds(v: PolyVec, n: u64, bound: i32) -> i32 {
     acc & 1
 }
 
+/// r = (row i of A) * z * 2^-32, all in the NTT domain, in (-q, q). One
+/// reduction for the whole sum: an entry is below q and a coefficient of z
+/// below 9 q in absolute value, so that seven products are below q * 2^31.
+@inline(never)
+@overflow(wrap)
+fn row_times(mut r: Poly, a: Matrix, i: u64, z: PolyVec) requires i < K {
+    for n in 0..256u64 {
+        let sum: i64 = 0
+        for j in 0..L { sum = sum + a.m[L * i + j][n].to_i64() * z.p[j].c[n].to_i64() }
+        r.c[n] = mont_reduce(sum)
+    }
+}
+
 /// w (in [0, q)) into its high bits w1 and, in place, its low bits w0.
 @inline(never)
 @overflow(wrap)
@@ -146,15 +159,15 @@ fn split_w(mut w1: Poly, mut w: Poly) {
     }
 }
 
-/// The hint polynomial of (w0, w1) and the number of bits set in it, with
-/// no branch on either.
+/// The hint polynomial of (w0, w1), in the place of w1, and the number of
+/// bits set in it, with no branch on either.
 @inline(never)
 @overflow(wrap)
-fn hint_poly(mut h: Poly, w0: Poly, w1: Poly) -> i32 {
+fn hint_poly(mut w1: Poly, w0: Poly) -> i32 {
     let n: i32 = 0
     for i in 0..256u64 {
         let b: i32 = make_hint(w0.c[i], w1.c[i])
-        h.c[i] = b
+        w1.c[i] = b
         n = n + b
     }
     n
@@ -209,8 +222,6 @@ fn sign_mu(sk: [u8], mu: [u8], rnd: [u8], mut sig: [u8]) fails { Error } {
     defer w0.wipe()
     let w1 = PolyVec.zero()
     defer w1.wipe()
-    let hint = PolyVec.zero()
-    defer hint.wipe()
     let c = Poly.zero()
     defer c.wipe()
     let tmp = Poly.zero()
@@ -227,16 +238,14 @@ fn sign_mu(sk: [u8], mu: [u8], rnd: [u8], mut sig: [u8]) fails { Error } {
         attempt = attempt + 1
 
         // y = ExpandMask(rho'', kappa); w = A y
+        expand_mask(mut y, mask_seed, kappa)
         for j in 0..L {
-            sample_mask(mut y.p[j], mask_seed, kappa + j)
             z.p[j].copy_from(y.p[j])
             ntt(mut z.p[j].c)
         }
         kappa = kappa + L
         for i in 0..K {
-            std.mem.volatile_zero_slice(mut w0.p[i].c)
-            for j in 0..L { mul_acc(mut w0.p[i].c, a.m[8 * i + j].c, z.p[j].c) }
-            reduce(mut w0.p[i].c)
+            row_times(mut w0.p[i], a, i, z)
             inv_ntt(mut w0.p[i].c)
             caddq_all(mut w0.p[i].c)
             split_w(mut w1.p[i], mut w0.p[i])
@@ -267,8 +276,9 @@ fn sign_mu(sk: [u8], mu: [u8], rnd: [u8], mut sig: [u8]) fails { Error } {
         }
         let bad: i32 = vec_exceeds(z, L, GAMMA1 - BETA) | vec_exceeds(w0, K, GAMMA2 - BETA)
         if bad == 0 {
-            // c t0, its norm, and the hint of (w - c s2 + c t0, w1); again
-            // one public decision over both conditions.
+            // c t0, its norm, and the hint of (w - c s2 + c t0, w1), which
+            // takes the place of w1; again one public decision over both
+            // conditions.
             let ones: i32 = 0
             let far: i32 = 0
             for i in 0..K {
@@ -277,7 +287,7 @@ fn sign_mu(sk: [u8], mu: [u8], rnd: [u8], mut sig: [u8]) fails { Error } {
                 reduce(mut tmp.c)
                 far = far | norm_exceeds(tmp.c, GAMMA2)
                 add_to(mut w0.p[i].c, tmp.c)
-                ones = ones + hint_poly(mut hint.p[i], w0.p[i], w1.p[i])
+                ones = ones + hint_poly(mut w1.p[i], w0.p[i])
             }
             // All ones when ones > OMEGA.
             let many: i32 = (OMEGA.to_i32() - ones) >> 31
@@ -287,7 +297,7 @@ fn sign_mu(sk: [u8], mu: [u8], rnd: [u8], mut sig: [u8]) fails { Error } {
                 for j in 0..L {
                     pack(mut sig[(CTILDE_LEN + Z_POLY_LEN * j)..(CTILDE_LEN + Z_POLY_LEN * (j + 1))], z.p[j], Z_BITS, GAMMA1, -1)
                 }
-                pack_hint(mut sig[(CTILDE_LEN + L * Z_POLY_LEN)..SIG_LEN], hint)
+                pack_hint(mut sig[(CTILDE_LEN + L * Z_POLY_LEN)..SIG_LEN], w1)
                 done = true
             }
         }
@@ -322,9 +332,6 @@ fn verify_any(pk: [u8], prefixed: bool, ctx: [u8], msg: [u8], sig: [u8]) fails {
     }
     if vec_exceeds(z, L, GAMMA1 - BETA) != 0 { fail .ZBound }
 
-    let a = Matrix.zero()
-    expand_a(mut a, pk[0..32])
-
     let tr: [u8; 64] = [0; 64]
     std.crypto.shake256_into(pk, mut tr)
     let mu: [u8; 64] = [0; 64]
@@ -336,12 +343,16 @@ fn verify_any(pk: [u8], prefixed: bool, ctx: [u8], msg: [u8], sig: [u8]) fails {
     for j in 0..L { ntt(mut z.p[j].c) }
 
     // w'1 = UseHint(h, A z - c t1 2^d)
+    let a = Entries.zero()
     let w = Poly.zero()
     let t1 = Poly.zero()
     let w1_bytes: [u8; 1024] = [0; 1024]
     for i in 0..K {
         for n in 0..256u64 { w.c[n] = 0 }
-        for j in 0..L { mul_acc(mut w.c, a.m[8 * i + j].c, z.p[j].c) }
+        for j in 0..L {
+            next_entries(mut a, pk[0..32], L * i + j)
+            mul_acc(mut w.c, a.m[(L * i + j) & 3], z.p[j].c)
+        }
         unpack(mut t1, pk[(32 + T1_POLY_LEN * i)..(32 + T1_POLY_LEN * (i + 1))], 10, 0, 1)
         shift_d(mut t1.c)
         ntt(mut t1.c)

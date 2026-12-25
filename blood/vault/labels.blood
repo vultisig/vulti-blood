@@ -116,14 +116,25 @@ fn head_of(s: str) -> u64 {
     n
 }
 
+/// One of 64, by the first 8 bytes and the length.
+@overflow(wrap)
+fn slot_of(s: str) -> u64 { ((head_of(s) ^ s.len()) * 0x9e3779b97f4a7c15) >> 58 }
+
 /// The labels a menu or the Label sort shows, in order: the built-ins but
 /// "other", then the custom labels in `in_use` (A to Z, each once whatever
 /// its case, the first of each kept), then "other".
 pub fn label_menu(in_use: [str]) -> Vec<str> {
     // By their lower case, which is the order too. The sort keeps equal ones
     // as they came, so the first of each comes first.
-    let custom: Vec<Custom> = Vec.with_capacity(in_use.len())
+    let custom: Vec<Custom> = []
+    // One more than the place of the last label that fell on each slot: most
+    // are the very text of one before, and those need no more work.
+    let last: [u64; 64] = [0; 64]
     for i in 0..in_use.len() {
+        let slot = slot_of(in_use[i])
+        let before = last[slot]
+        if before > 0 && in_use[before - 1] == in_use[i] { continue }
+        last[slot] = i + 1
         if in_use[i].is_empty() || is_builtin(in_use[i]) { continue }
         let key = vault.text.lower(in_use[i])
         custom.push(Custom { head: head_of(key), key: move key, at: i })

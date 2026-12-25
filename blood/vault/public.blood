@@ -3,7 +3,7 @@
 // vulti-core's vault.rs `VaultPublic`: the vault's public material, sealing an
 // entry without unlocking (a proposal), and what makes an unlocked session:
 // create, unlock, restore. The keys under `m` are vault3's, the hybrid seal is
-// seal3's, the threshold unlock is another module (`Up`).
+// seal3's, the threshold unlock is unlock's.
 //
 // Nothing in a `VaultPublic` is secret. `k`, `m` and what is sealed are.
 namespace vault
@@ -146,16 +146,11 @@ fn shamir(k: [u8]) -> vault.shares.p256.Scalar fails { Error } {
     try { vault.shares.c256.scalar(k)? } catch { _ => { fail .Upstream } }
 }
 
-/// The point each device multiplies by its share to unlock, 49 bytes.
-pub fn VaultPublic.challenge(v: VaultPublic) -> [u8; 49] fails { Error } {
-    challenge_of(v.wrapped()?)?
-}
+/// The point each device multiplies by its share to unlock.
+pub fn VaultPublic.challenge(v: VaultPublic) -> vault.shares.c384.Public fails { Error } { challenge_of(v.wrapped()?)? }
 
-fn challenge_of(wrapped: [u8]) -> [u8; 49] fails { Error } {
-    let r = try { vault.vault3.challenge(wrapped)? } catch { e => { fail of_vault3(e) } }
-    let out: [u8; 49] = [0; 49]
-    vault.shares.c384.encode(r, mut out)
-    out
+fn challenge_of(wrapped: [u8]) -> vault.shares.c384.Public fails { Error } {
+    try { vault.vault3.challenge(wrapped)? } catch { e => { fail of_vault3(e) } }
 }
 
 /// Seal `plaintext` to the entry key under `aad` with the hybrid seal.
@@ -179,10 +174,10 @@ pub fn VaultPublic.seal_entry(v: VaultPublic, entry: vault.entry.Entry) -> Vec<u
     seal_record(v, entry, none)?
 }
 
-/// Complete a full unlock: `threshold` verified partials (their JSON: a list
-/// of unlock.rs's `PartialUnlock`) give x·R, the members' `k_j` (`ks`: id,
-/// then 32 bytes, of each) give `k`, and both open `m`.
-pub fn VaultPublic.unlock(v: VaultPublic, shares: vault.shares.s384.PublicShares, partials: [u8], ks: [u8]) -> UnlockedVault
+/// Complete a full unlock: `threshold` verified partials give x·R, the
+/// members' `k_j` (`ks`: id, then 32 bytes, of each) give `k`, and both open
+/// `m`.
+pub fn VaultPublic.unlock(v: VaultPublic, shares: vault.shares.s384.PublicShares, partials: [vault.unlock.u384.PartialUnlock], ks: [u8]) -> UnlockedVault
     needs { Up } fails { Error }
 {
     defer overwrite_the_stack()
@@ -190,13 +185,12 @@ pub fn VaultPublic.unlock(v: VaultPublic, shares: vault.shares.s384.PublicShares
 }
 
 @inline(never)
-fn VaultPublic.unlock_with(v: VaultPublic, shares: vault.shares.s384.PublicShares, partials: [u8], ks: [u8]) -> UnlockedVault
+fn VaultPublic.unlock_with(v: VaultPublic, shares: vault.shares.s384.PublicShares, partials: [vault.unlock.u384.PartialUnlock], ks: [u8]) -> UnlockedVault
     needs { Up } fails { Error }
 {
     let wrapped = v.wrapped()?
     let r = challenge_of(wrapped)?
     let x_r = combined(shares, r, partials)?
-    defer std.mem.volatile_zero(mut x_r)
     let k = interpolated(ks)?
     defer std.mem.volatile_zero(mut k)
     let m: [u8; 32] = [0; 32]
@@ -214,11 +208,12 @@ fn keys_of(m: [u8; 32], k: [u8]) -> vault.vault3.Keys fails { Error } {
     vault.vault3.Keys.with_k(move keys, s)
 }
 
-fn combined(shares: vault.shares.s384.PublicShares, r: [u8; 49], partials: [u8]) -> [u8; 49] needs { Up } fails { Error } {
-    let json = shares.to_json()
-    let x_r: [u8; 49] = [0; 49]
-    exactly(Up.unlock_combine(json.view_of(), r, partials, mut x_r), POINT_LEN)?
-    x_r
+/// `unlock::combine`.
+fn combined(shares: vault.shares.s384.PublicShares, r: vault.shares.c384.Public, partials: [vault.unlock.u384.PartialUnlock]) -> vault.shares.c384.Public fails { Error } {
+    try { vault.unlock.u384.combine(shares, r, partials)? } catch {
+        vault.unlock.BadPartial { device } => { fail .BadPartial { device } },
+        e => { fail of_shares(e) },
+    }
 }
 
 /// The caller wipes it.
@@ -229,11 +224,10 @@ fn interpolated(ks: [u8]) -> [u8; 32] needs { Up } fails { Error } {
 }
 
 /// `m`, which the caller wipes.
-fn unwrapped(wrapped: [u8], x_r: [u8; 49], k: [u8; 32], shares: vault.shares.s384.PublicShares, mut m: [u8; 32]) fails { Error } {
-    let p = try { vault.shares.c384.decode(x_r)? } catch { _ => { fail .Upstream } }
+fn unwrapped(wrapped: [u8], x_r: vault.shares.c384.Public, k: [u8; 32], shares: vault.shares.s384.PublicShares, mut m: [u8; 32]) fails { Error } {
     let s = shamir(k)?
     defer s.wipe()
-    try { vault.vault3.unwrap(wrapped, p, s, shares.group_public, mut m)? } catch { e => { fail of_vault3(e) } }
+    try { vault.vault3.unwrap(wrapped, x_r, s, shares.group_public, mut m)? } catch { e => { fail of_vault3(e) } }
 }
 
 /// Restore on a new device (docs/SPEC.md 6.27): open the wrapped `m` of a
@@ -241,22 +235,15 @@ fn unwrapped(wrapped: [u8], x_r: [u8; 49], k: [u8; 32], shares: vault.shares.s38
 /// `k_j`, and rebuild the vault's public material from it. The AEAD on the
 /// wrap is the check: `OtherVault` if it does not open.
 pub fn VaultPublic.restore(a: vault.shares.s384.KeyShare, b: vault.shares.s384.KeyShare, wrapped_m: [u8]) -> Opened
-    needs { Up } fails { Error }
+    needs { Up, vault.shares.Vc } fails { Error }
 {
     defer overwrite_the_stack()
     VaultPublic.restore_with(a, b, wrapped_m)?
 }
 
-/// The most a partial takes as JSON.
-const PARTIAL_JSON: u64 = 2048
-
-fn partial(share: vault.shares.s384.KeyShare, r: [u8; 49], mut list: std.bytes.Bytes) needs { Up } fails { Error } {
-    let json = share.to_json()
-    defer json.zeroize()
-    let out: [u8; 2048] = [0; 2048]
-    let n = done(Up.unlock_partial(json.view_of(), r, mut out))?
-    if n > PARTIAL_JSON { fail .Upstream }
-    list.push_bytes(out[0..n])
+/// `unlock::partial_unlock`.
+fn partial(share: vault.shares.s384.KeyShare, r: vault.shares.c384.Public) -> vault.unlock.u384.PartialUnlock needs { vault.shares.Vc } fails { Error } {
+    try { vault.unlock.u384.partial_unlock(share, r)? } catch { e => { fail of_shares(e) } }
 }
 
 /// `id ‖ k_j` of a share that has one, else `OtherVault`.
@@ -269,17 +256,11 @@ fn put_k(share: vault.shares.s384.KeyShare, mut ks: [u8]) fails { Error } {
 
 @inline(never)
 fn VaultPublic.restore_with(a: vault.shares.s384.KeyShare, b: vault.shares.s384.KeyShare, wrapped_m: [u8]) -> Opened
-    needs { Up } fails { Error }
+    needs { Up, vault.shares.Vc } fails { Error }
 {
     let r = try { challenge_of(wrapped_m)? } catch { _ => { fail .OtherVault } }
-    let partials = std.bytes.Bytes.with_capacity(2 * PARTIAL_JSON + 3)
-    partials.push_byte('[')
-    partial(a, r, mut partials)?
-    partials.push_byte(',')
-    partial(b, r, mut partials)?
-    partials.push_byte(']')
-    let x_r = combined(a.public, r, partials.view_of())?
-    defer std.mem.volatile_zero(mut x_r)
+    let partials = [partial(a, r)?, partial(b, r)?]
+    let x_r = combined(a.public, r, partials)?
     let ks: [u8; 66] = [0; 66]
     defer std.mem.volatile_zero(mut ks)
     put_k(a, mut ks[0..33])?

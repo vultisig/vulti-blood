@@ -37,8 +37,13 @@ fn hkdf32(m: &[u8], label: &[u8]) -> [u8; 32] {
 }
 
 fn p384_scalar(m: &[u8], dst: &[u8]) -> NonZeroScalar {
+    hash_to_scalar(dst, &[m])
+}
+
+/// group.rs's, for P-384.
+pub fn hash_to_scalar(dst: &[u8], parts: &[&[u8]]) -> NonZeroScalar {
     let mut h = Sha384::new();
-    for p in [dst, m] {
+    for p in std::iter::once(&dst).chain(parts) {
         h.update((p.len() as u32).to_be_bytes());
         h.update(p);
     }
@@ -137,23 +142,9 @@ fn rng<T>(f: impl FnOnce(&mut Rng) -> T) -> T {
     RNG.with(|r| f(r.borrow_mut().as_mut().expect("random bytes asked for where Rust has no rng")))
 }
 
-fn point(b: &[u8]) -> PublicKey {
-    PublicKey::from_sec1_bytes(b).expect("a point Blood encoded")
-}
-
-fn up(op: i64, a: &[u8], b: &[u8], c: &[u8]) -> Result<Vec<u8>> {
+fn up(op: i64, a: &[u8]) -> Result<Vec<u8>> {
     match op {
         1 => {
-            let share: vulti_core::sharing::KeyShare = serde_json::from_slice(a).expect("a share Blood wrote");
-            let p = rng(|r| vulti_core::unlock::partial_unlock(&share, &point(b), r))?;
-            Ok(serde_json::to_vec(&p).unwrap())
-        }
-        2 => {
-            let shares: vulti_core::sharing::PublicShares = serde_json::from_slice(a).expect("shares Blood wrote");
-            let partials: Vec<vulti_core::unlock::PartialUnlock> = serde_json::from_slice(c).expect("partials");
-            Ok(ec(&vulti_core::unlock::combine(&shares, &point(b), &partials)?).to_vec())
-        }
-        3 => {
             let ks: Vec<(u8, p256::Scalar)> =
                 a.chunks(33).map(|c| (c[0], crate::scalar(c[1..].try_into().unwrap()))).collect();
             Ok(vulti_core::pq_share::interpolate(&ks)?.to_repr().to_vec())
@@ -170,10 +161,10 @@ unsafe fn slice<'a>(p: *const u8, n: usize) -> &'a [u8] {
 /// Called by the Blood library with its own buffers.
 #[no_mangle]
 pub unsafe extern "C" fn vv_host_up(
-    op: i64, a: *const u8, al: usize, b: *const u8, bl: usize, c: *const u8, cl: usize, _d: *const u8, _dl: usize,
+    op: i64, a: *const u8, al: usize, _b: *const u8, _bl: usize, _c: *const u8, _cl: usize, _d: *const u8, _dl: usize,
     out: *mut u8, ol: usize,
 ) -> i64 {
-    match up(op, slice(a, al), slice(b, bl), slice(c, cl)) {
+    match up(op, slice(a, al)) {
         Ok(v) if v.len() <= ol => {
             std::ptr::copy_nonoverlapping(v.as_ptr(), out, v.len());
             v.len() as i64
@@ -205,28 +196,4 @@ pub unsafe extern "C" fn vv_host_psl_domain(name: *const u8, nl: usize, out: *mu
         }
         _ => -1,
     }
-}
-
-// ---------------------------------------------------- the benchmark's clock
-
-thread_local! {
-    static CLOCK: std::cell::Cell<(Option<std::time::Instant>, f64)> = const { std::cell::Cell::new((None, 0.0)) };
-}
-
-/// How long Blood's last timed stretch took, in seconds.
-pub fn ticked() -> f64 {
-    CLOCK.with(|c| c.get().1)
-}
-
-#[no_mangle]
-pub extern "C" fn vv_host_tick(start: i32) -> i32 {
-    CLOCK.with(|c| {
-        let now = std::time::Instant::now();
-        c.set(match c.get().0 {
-            _ if start == 1 => (Some(now), 0.0),
-            Some(from) => (None, (now - from).as_secs_f64()),
-            None => (None, f64::NAN),
-        });
-    });
-    0
 }

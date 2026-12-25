@@ -88,8 +88,9 @@ pub fn sign_prehash_with_nonce(d: [u8], prehash: [u8], nonce: [u8], mut out: [u8
 pub fn sign_prehash(d: [u8], prehash: [u8], mut out: [u8]) fails { Error } {
     if out.len() < 2 * BYTES { fail .Room }
     if prehash.len() == 0 { fail .BadInput }
-    let x = secret_of(d)?
+    let x: [u64; 4] = [0; 4]
     defer std.mem.volatile_zero_slice(mut x)
+    secret_into(d, mut x)?
     let z = scalar_of_digest(prehash)
     defer std.mem.volatile_zero_slice(mut z)
     let h1: [u8; 32] = [0; 32]

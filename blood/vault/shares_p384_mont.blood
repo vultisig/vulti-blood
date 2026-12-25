@@ -11,10 +11,8 @@
 // 48.
 //
 // Constant time: every function is straight-line limb arithmetic with
-// carries, and chooses with masks. The loops and indices count limbs. The
-// exception is `mpow`, which branches on the bits of its EXPONENT: it is
-// private and only ever given the fixed public exponents of params.blood
-// (m - 2, (p + 1) / 4, (p - 3) / 4), never a secret. `@overflow(wrap)` is on
+// carries, and chooses with masks. The loops and indices count limbs or
+// steps: `minv` does the same 930 division steps for every input. `@overflow(wrap)` is on
 // everything for the same reason as in blood/mlkem: checked arithmetic puts
 // a trap branch after each operation, on a value computed from secrets.
 namespace vault.shares.p384
@@ -36,20 +34,8 @@ pub const BYTES: u64 = 48
     r2: [u64; 6],
     /// R mod m: one, in Montgomery form
     one: [u64; 6],
-    /// m - 2: the exponent that inverts
-    m2: [u64; 6],
-}
-
-/// acc + x * y + c as (low, high). It cannot overflow two words.
-@inline(always)
-@overflow(wrap)
-fn mac(acc: u64, x: u64, y: u64, c: u64) -> (u64, u64) {
-    let w = std.u64.mul_wide(x, y)
-    let (s1, c1) = std.u64.carrying_add(w.lo, acc, false)
-    let (s2, c2) = std.u64.carrying_add(s1, c, false)
-    let (h1, _) = std.u64.carrying_add(w.hi, 0, c1)
-    let (h2, _) = std.u64.carrying_add(h1, 0, c2)
-    (s2, h2)
+    /// R^2 2^30 mod m: where `minv` starts
+    inv: [u64; 6],
 }
 
 /// `a` if mask is all ones, `b` if it is zero.
@@ -154,73 +140,516 @@ pub fn mneg(a: [u64; 6], md: Modulus) -> [u64; 6] {
     msub(z, a, md)
 }
 
-/// a * b / R mod m (Montgomery, coarsely integrated operand scanning), for
-/// b < m and any a: the product of two numbers in Montgomery form, in
-/// Montgomery form.
+/// x times the six limbs of b: seven limbs.
+@inline(always)
 @overflow(wrap)
-pub fn mmul(a: [u64; 6], b: [u64; 6], md: Modulus) -> [u64; 6] {
-    let t: [u64; 6] = [0; 6]
-    // The limb above t.
-    let top: u64 = 0
-    for i in 0..N {
-        let ai = a[i]
-        let c: u64 = 0
-        for j in 0..N {
-            let (lo, hi) = mac(t[j], ai, b[j], c)
-            t[j] = lo
-            c = hi
-        }
-        let (s, k1) = std.u64.carrying_add(top, c, false)
-        let q = t[0] * md.n0
-        let (_, c0) = mac(t[0], q, md.m[0], 0)
-        c = c0
-        for j in 1..N {
-            let (lo, hi) = mac(t[j], q, md.m[j], c)
-            t[j - 1] = lo
-            c = hi
-        }
-        let (s2, k2) = std.u64.carrying_add(s, c, false)
-        t[N - 1] = s2
-        let (k, _) = std.u64.carrying_add(0, 0, k1)
-        let (kk, _) = std.u64.carrying_add(k, 0, k2)
-        top = kk
-    }
-    reduce_once(t, top, md)
+fn row(x: u64, b: [u64; 6]) -> [u64; 7] {
+    let w0 = std.u64.mul_wide(x, b[0])
+    let w1 = std.u64.mul_wide(x, b[1])
+    let w2 = std.u64.mul_wide(x, b[2])
+    let w3 = std.u64.mul_wide(x, b[3])
+    let w4 = std.u64.mul_wide(x, b[4])
+    let w5 = std.u64.mul_wide(x, b[5])
+    let (r1, c1) = std.u64.carrying_add(w0.hi, w1.lo, false)
+    let (r2, c2) = std.u64.carrying_add(w1.hi, w2.lo, c1)
+    let (r3, c3) = std.u64.carrying_add(w2.hi, w3.lo, c2)
+    let (r4, c4) = std.u64.carrying_add(w3.hi, w4.lo, c3)
+    let (r5, c5) = std.u64.carrying_add(w4.hi, w5.lo, c4)
+    let (r6, _) = std.u64.carrying_add(w5.hi, 0, c5)
+    [w0.lo, r1, r2, r3, r4, r5, r6]
 }
 
-pub fn msqr(a: [u64; 6], md: Modulus) -> [u64; 6] { mmul(a, a, md) }
+/// a * b, twelve limbs: the rows of `row` added up as `add_row` does,
+/// written out in one body. Calls to the two did not always inline: in
+/// blood/shares' copy `fmul` called them out of line, twelve calls a product.
+@inline(always)
+@overflow(wrap)
+fn wide_mul(a: [u64; 6], b: [u64; 6]) -> [u64; 12] {
+    let w00 = std.u64.mul_wide(a[0], b[0])
+    let w01 = std.u64.mul_wide(a[0], b[1])
+    let w02 = std.u64.mul_wide(a[0], b[2])
+    let w03 = std.u64.mul_wide(a[0], b[3])
+    let w04 = std.u64.mul_wide(a[0], b[4])
+    let w05 = std.u64.mul_wide(a[0], b[5])
+    let (r01, c01) = std.u64.carrying_add(w00.hi, w01.lo, false)
+    let (r02, c02) = std.u64.carrying_add(w01.hi, w02.lo, c01)
+    let (r03, c03) = std.u64.carrying_add(w02.hi, w03.lo, c02)
+    let (r04, c04) = std.u64.carrying_add(w03.hi, w04.lo, c03)
+    let (r05, c05) = std.u64.carrying_add(w04.hi, w05.lo, c04)
+    let (r06, _) = std.u64.carrying_add(w05.hi, 0, c05)
+    let w10 = std.u64.mul_wide(a[1], b[0])
+    let w11 = std.u64.mul_wide(a[1], b[1])
+    let w12 = std.u64.mul_wide(a[1], b[2])
+    let w13 = std.u64.mul_wide(a[1], b[3])
+    let w14 = std.u64.mul_wide(a[1], b[4])
+    let w15 = std.u64.mul_wide(a[1], b[5])
+    let (r11, c11) = std.u64.carrying_add(w10.hi, w11.lo, false)
+    let (r12, c12) = std.u64.carrying_add(w11.hi, w12.lo, c11)
+    let (r13, c13) = std.u64.carrying_add(w12.hi, w13.lo, c12)
+    let (r14, c14) = std.u64.carrying_add(w13.hi, w14.lo, c13)
+    let (r15, c15) = std.u64.carrying_add(w14.hi, w15.lo, c14)
+    let (r16, _) = std.u64.carrying_add(w15.hi, 0, c15)
+    let (s10, d10) = std.u64.carrying_add(r01, w10.lo, false)
+    let (s11, d11) = std.u64.carrying_add(r02, r11, d10)
+    let (s12, d12) = std.u64.carrying_add(r03, r12, d11)
+    let (s13, d13) = std.u64.carrying_add(r04, r13, d12)
+    let (s14, d14) = std.u64.carrying_add(r05, r14, d13)
+    let (s15, d15) = std.u64.carrying_add(r06, r15, d14)
+    let (s16, _) = std.u64.carrying_add(r16, 0, d15)
+    let w20 = std.u64.mul_wide(a[2], b[0])
+    let w21 = std.u64.mul_wide(a[2], b[1])
+    let w22 = std.u64.mul_wide(a[2], b[2])
+    let w23 = std.u64.mul_wide(a[2], b[3])
+    let w24 = std.u64.mul_wide(a[2], b[4])
+    let w25 = std.u64.mul_wide(a[2], b[5])
+    let (r21, c21) = std.u64.carrying_add(w20.hi, w21.lo, false)
+    let (r22, c22) = std.u64.carrying_add(w21.hi, w22.lo, c21)
+    let (r23, c23) = std.u64.carrying_add(w22.hi, w23.lo, c22)
+    let (r24, c24) = std.u64.carrying_add(w23.hi, w24.lo, c23)
+    let (r25, c25) = std.u64.carrying_add(w24.hi, w25.lo, c24)
+    let (r26, _) = std.u64.carrying_add(w25.hi, 0, c25)
+    let (s20, d20) = std.u64.carrying_add(s11, w20.lo, false)
+    let (s21, d21) = std.u64.carrying_add(s12, r21, d20)
+    let (s22, d22) = std.u64.carrying_add(s13, r22, d21)
+    let (s23, d23) = std.u64.carrying_add(s14, r23, d22)
+    let (s24, d24) = std.u64.carrying_add(s15, r24, d23)
+    let (s25, d25) = std.u64.carrying_add(s16, r25, d24)
+    let (s26, _) = std.u64.carrying_add(r26, 0, d25)
+    let w30 = std.u64.mul_wide(a[3], b[0])
+    let w31 = std.u64.mul_wide(a[3], b[1])
+    let w32 = std.u64.mul_wide(a[3], b[2])
+    let w33 = std.u64.mul_wide(a[3], b[3])
+    let w34 = std.u64.mul_wide(a[3], b[4])
+    let w35 = std.u64.mul_wide(a[3], b[5])
+    let (r31, c31) = std.u64.carrying_add(w30.hi, w31.lo, false)
+    let (r32, c32) = std.u64.carrying_add(w31.hi, w32.lo, c31)
+    let (r33, c33) = std.u64.carrying_add(w32.hi, w33.lo, c32)
+    let (r34, c34) = std.u64.carrying_add(w33.hi, w34.lo, c33)
+    let (r35, c35) = std.u64.carrying_add(w34.hi, w35.lo, c34)
+    let (r36, _) = std.u64.carrying_add(w35.hi, 0, c35)
+    let (s30, d30) = std.u64.carrying_add(s21, w30.lo, false)
+    let (s31, d31) = std.u64.carrying_add(s22, r31, d30)
+    let (s32, d32) = std.u64.carrying_add(s23, r32, d31)
+    let (s33, d33) = std.u64.carrying_add(s24, r33, d32)
+    let (s34, d34) = std.u64.carrying_add(s25, r34, d33)
+    let (s35, d35) = std.u64.carrying_add(s26, r35, d34)
+    let (s36, _) = std.u64.carrying_add(r36, 0, d35)
+    let w40 = std.u64.mul_wide(a[4], b[0])
+    let w41 = std.u64.mul_wide(a[4], b[1])
+    let w42 = std.u64.mul_wide(a[4], b[2])
+    let w43 = std.u64.mul_wide(a[4], b[3])
+    let w44 = std.u64.mul_wide(a[4], b[4])
+    let w45 = std.u64.mul_wide(a[4], b[5])
+    let (r41, c41) = std.u64.carrying_add(w40.hi, w41.lo, false)
+    let (r42, c42) = std.u64.carrying_add(w41.hi, w42.lo, c41)
+    let (r43, c43) = std.u64.carrying_add(w42.hi, w43.lo, c42)
+    let (r44, c44) = std.u64.carrying_add(w43.hi, w44.lo, c43)
+    let (r45, c45) = std.u64.carrying_add(w44.hi, w45.lo, c44)
+    let (r46, _) = std.u64.carrying_add(w45.hi, 0, c45)
+    let (s40, d40) = std.u64.carrying_add(s31, w40.lo, false)
+    let (s41, d41) = std.u64.carrying_add(s32, r41, d40)
+    let (s42, d42) = std.u64.carrying_add(s33, r42, d41)
+    let (s43, d43) = std.u64.carrying_add(s34, r43, d42)
+    let (s44, d44) = std.u64.carrying_add(s35, r44, d43)
+    let (s45, d45) = std.u64.carrying_add(s36, r45, d44)
+    let (s46, _) = std.u64.carrying_add(r46, 0, d45)
+    let w50 = std.u64.mul_wide(a[5], b[0])
+    let w51 = std.u64.mul_wide(a[5], b[1])
+    let w52 = std.u64.mul_wide(a[5], b[2])
+    let w53 = std.u64.mul_wide(a[5], b[3])
+    let w54 = std.u64.mul_wide(a[5], b[4])
+    let w55 = std.u64.mul_wide(a[5], b[5])
+    let (r51, c51) = std.u64.carrying_add(w50.hi, w51.lo, false)
+    let (r52, c52) = std.u64.carrying_add(w51.hi, w52.lo, c51)
+    let (r53, c53) = std.u64.carrying_add(w52.hi, w53.lo, c52)
+    let (r54, c54) = std.u64.carrying_add(w53.hi, w54.lo, c53)
+    let (r55, c55) = std.u64.carrying_add(w54.hi, w55.lo, c54)
+    let (r56, _) = std.u64.carrying_add(w55.hi, 0, c55)
+    let (s50, d50) = std.u64.carrying_add(s41, w50.lo, false)
+    let (s51, d51) = std.u64.carrying_add(s42, r51, d50)
+    let (s52, d52) = std.u64.carrying_add(s43, r52, d51)
+    let (s53, d53) = std.u64.carrying_add(s44, r53, d52)
+    let (s54, d54) = std.u64.carrying_add(s45, r54, d53)
+    let (s55, d55) = std.u64.carrying_add(s46, r55, d54)
+    let (s56, _) = std.u64.carrying_add(r56, 0, d55)
+    [w00.lo, s10, s20, s30, s40, s50, s51, s52, s53, s54, s55, s56]
+}
+
+/// a^2, twelve limbs: each cross product once, their sum doubled, and the
+/// squares: 21 products of limbs for 36.
+@inline(always)
+@overflow(wrap)
+fn wide_sqr(a: [u64; 6]) -> [u64; 12] {
+    let a01 = std.u64.mul_wide(a[0], a[1])
+    let a02 = std.u64.mul_wide(a[0], a[2])
+    let a03 = std.u64.mul_wide(a[0], a[3])
+    let a04 = std.u64.mul_wide(a[0], a[4])
+    let a05 = std.u64.mul_wide(a[0], a[5])
+    let a12 = std.u64.mul_wide(a[1], a[2])
+    let a13 = std.u64.mul_wide(a[1], a[3])
+    let a14 = std.u64.mul_wide(a[1], a[4])
+    let a15 = std.u64.mul_wide(a[1], a[5])
+    let a23 = std.u64.mul_wide(a[2], a[3])
+    let a24 = std.u64.mul_wide(a[2], a[4])
+    let a25 = std.u64.mul_wide(a[2], a[5])
+    let a34 = std.u64.mul_wide(a[3], a[4])
+    let a35 = std.u64.mul_wide(a[3], a[5])
+    let a45 = std.u64.mul_wide(a[4], a[5])
+    // The cross products, limbs 1 to 10, row by row.
+    let (s1, c2) = std.u64.carrying_add(a01.hi, a02.lo, false)
+    let (s3, c4) = std.u64.carrying_add(a02.hi, a03.lo, c2)
+    let (s5, c6) = std.u64.carrying_add(a03.hi, a04.lo, c4)
+    let (s7, c8) = std.u64.carrying_add(a04.hi, a05.lo, c6)
+    let (s9, _) = std.u64.carrying_add(a05.hi, 0, c8)
+    let (s10, c11) = std.u64.carrying_add(a12.hi, a13.lo, false)
+    let (s12, c13) = std.u64.carrying_add(a13.hi, a14.lo, c11)
+    let (s14, c15) = std.u64.carrying_add(a14.hi, a15.lo, c13)
+    let (s16, _) = std.u64.carrying_add(a15.hi, 0, c15)
+    let (s17, c18) = std.u64.carrying_add(s3, a12.lo, false)
+    let (s19, c20) = std.u64.carrying_add(s5, s10, c18)
+    let (s21, c22) = std.u64.carrying_add(s7, s12, c20)
+    let (s23, c24) = std.u64.carrying_add(s9, s14, c22)
+    let (s25, _) = std.u64.carrying_add(s16, 0, c24)
+    let (s26, c27) = std.u64.carrying_add(a23.hi, a24.lo, false)
+    let (s28, c29) = std.u64.carrying_add(a24.hi, a25.lo, c27)
+    let (s30, _) = std.u64.carrying_add(a25.hi, 0, c29)
+    let (s31, c32) = std.u64.carrying_add(s21, a23.lo, false)
+    let (s33, c34) = std.u64.carrying_add(s23, s26, c32)
+    let (s35, c36) = std.u64.carrying_add(s25, s28, c34)
+    let (s37, _) = std.u64.carrying_add(s30, 0, c36)
+    let (s38, c39) = std.u64.carrying_add(a34.hi, a35.lo, false)
+    let (s40, _) = std.u64.carrying_add(a35.hi, 0, c39)
+    let (s41, c42) = std.u64.carrying_add(s35, a34.lo, false)
+    let (s43, c44) = std.u64.carrying_add(s37, s38, c42)
+    let (s45, _) = std.u64.carrying_add(s40, 0, c44)
+    let (s46, c47) = std.u64.carrying_add(s45, a45.lo, false)
+    let (s48, _) = std.u64.carrying_add(a45.hi, 0, c47)
+    // Twice them, and the squares.
+    let q0 = std.u64.mul_wide(a[0], a[0])
+    let q1 = std.u64.mul_wide(a[1], a[1])
+    let q2 = std.u64.mul_wide(a[2], a[2])
+    let q3 = std.u64.mul_wide(a[3], a[3])
+    let q4 = std.u64.mul_wide(a[4], a[4])
+    let q5 = std.u64.mul_wide(a[5], a[5])
+    let (t1, k1) = std.u64.carrying_add(a01.lo << 1, q0.hi, false)
+    let (t2, k2) = std.u64.carrying_add((s1 << 1) | (a01.lo >> 63), q1.lo, k1)
+    let (t3, k3) = std.u64.carrying_add((s17 << 1) | (s1 >> 63), q1.hi, k2)
+    let (t4, k4) = std.u64.carrying_add((s19 << 1) | (s17 >> 63), q2.lo, k3)
+    let (t5, k5) = std.u64.carrying_add((s31 << 1) | (s19 >> 63), q2.hi, k4)
+    let (t6, k6) = std.u64.carrying_add((s33 << 1) | (s31 >> 63), q3.lo, k5)
+    let (t7, k7) = std.u64.carrying_add((s41 << 1) | (s33 >> 63), q3.hi, k6)
+    let (t8, k8) = std.u64.carrying_add((s43 << 1) | (s41 >> 63), q4.lo, k7)
+    let (t9, k9) = std.u64.carrying_add((s46 << 1) | (s43 >> 63), q4.hi, k8)
+    let (t10, k10) = std.u64.carrying_add((s48 << 1) | (s46 >> 63), q5.lo, k9)
+    let (t11, _) = std.u64.carrying_add(s48 >> 63, q5.hi, k10)
+    [q0.lo, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11]
+}
+
+/// t += q m 2^(64 i) with q chosen so that the limb t[i] becomes zero: one
+/// step of the Montgomery reduction. Both moduli are 2^384 less something
+/// short, so q m is q 2^384 - X with X = q (2^384 - m) of four limbs, the
+/// lowest of which is t[i] itself (that is what q is chosen for): x1, x2, x3
+/// are the others. `cc` is the carry into limb i + 6; the carry out of it is
+/// given back.
+@inline(always)
+@overflow(wrap)
+fn fold(mut t: [u64; 12], i: u64, q: u64, x1: u64, x2: u64, x3: u64, cc: bool) -> bool requires i <= 5 {
+    let (s1, d1) = std.u64.borrowing_sub(t[i + 1], x1, false)
+    let (s2, d2) = std.u64.borrowing_sub(t[i + 2], x2, d1)
+    let (s3, d3) = std.u64.borrowing_sub(t[i + 3], x3, d2)
+    let (s4, d4) = std.u64.borrowing_sub(t[i + 4], 0, d3)
+    let (s5, d5) = std.u64.borrowing_sub(t[i + 5], 0, d4)
+    let (a6, e) = std.u64.carrying_add(t[i + 6], q, cc)
+    let (s6, d6) = std.u64.borrowing_sub(a6, 0, d5)
+    t[i + 1] = s1
+    t[i + 2] = s2
+    t[i + 3] = s3
+    t[i + 4] = s4
+    t[i + 5] = s5
+    t[i + 6] = s6
+    // The sum is never below zero: a borrow comes with a carry, and they
+    // cancel.
+    e != d6
+}
+
+/// The step for p: q = t[i] (2^32 + 1), and 2^384 - p being
+/// 2^128 + 2^96 - 2^32 + 1, X is made with shifts and no multiplication.
+@inline(always)
+@overflow(wrap)
+fn step_p(mut t: [u64; 12], i: u64, cc: bool) -> bool requires i <= 5 {
+    let q = t[i] + (t[i] << 32)
+    let ql = q << 32
+    let qh = q >> 32
+    // The lowest limb of X only gives its borrow.
+    let (_, b0) = std.u64.borrowing_sub(q, ql, false)
+    let (x1, b1) = std.u64.borrowing_sub(ql, qh, b0)
+    let (h, c) = std.u64.carrying_add(qh, q, false)
+    let (x2, b2) = std.u64.borrowing_sub(h, 0, b1)
+    let (x3, _) = std.u64.carrying_add(0, 0, c != b2)
+    fold(mut t, i, q, x1, x2, x3, cc)
+}
+
+/// The step for n: 2^384 - n has three limbs.
+@inline(always)
+@overflow(wrap)
+fn step_n(mut t: [u64; 12], i: u64, cc: bool) -> bool requires i <= 5 {
+    let q = t[i] * FQ.n0
+    let w0 = std.u64.mul_wide(q, FQ_C[0])
+    let w1 = std.u64.mul_wide(q, FQ_C[1])
+    let w2 = std.u64.mul_wide(q, FQ_C[2])
+    let (x1, c1) = std.u64.carrying_add(w0.hi, w1.lo, false)
+    let (x2, c2) = std.u64.carrying_add(w1.hi, w2.lo, c1)
+    let (x3, _) = std.u64.carrying_add(w2.hi, 0, c2)
+    fold(mut t, i, q, x1, x2, x3, cc)
+}
+
+/// t / R mod p, for t < p R.
+@inline(always)
+fn redc_p(mut t: [u64; 12]) -> [u64; 6] {
+    let c0 = step_p(mut t, 0, false)
+    let c1 = step_p(mut t, 1, c0)
+    let c2 = step_p(mut t, 2, c1)
+    let c3 = step_p(mut t, 3, c2)
+    let c4 = step_p(mut t, 4, c3)
+    let c5 = step_p(mut t, 5, c4)
+    let (hi, _) = std.u64.carrying_add(0, 0, c5)
+    reduce_once([t[6], t[7], t[8], t[9], t[10], t[11]], hi, FP)
+}
+
+/// t / R mod n, for t < n R.
+@inline(always)
+fn redc_n(mut t: [u64; 12]) -> [u64; 6] {
+    let c0 = step_n(mut t, 0, false)
+    let c1 = step_n(mut t, 1, c0)
+    let c2 = step_n(mut t, 2, c1)
+    let c3 = step_n(mut t, 3, c2)
+    let c4 = step_n(mut t, 4, c3)
+    let c5 = step_n(mut t, 5, c4)
+    let (hi, _) = std.u64.carrying_add(0, 0, c5)
+    reduce_once([t[6], t[7], t[8], t[9], t[10], t[11]], hi, FQ)
+}
+
+/// a * b / R mod p, for b < p and any a: the product of two numbers in
+/// Montgomery form, in Montgomery form.
+pub fn fmul(a: [u64; 6], b: [u64; 6]) -> [u64; 6] {
+    let t = wide_mul(a, b)
+    redc_p(mut t)
+}
+
+/// a^2 / R mod p, for a < p.
+pub fn fsqr(a: [u64; 6]) -> [u64; 6] {
+    let t = wide_sqr(a)
+    redc_p(mut t)
+}
+
+/// a * b / R mod n, for b < n and any a.
+pub fn qmul(a: [u64; 6], b: [u64; 6]) -> [u64; 6] {
+    let t = wide_mul(a, b)
+    redc_n(mut t)
+}
+
+/// 1 if the modulus is p, by its lowest limb: a public constant, and the
+/// choice below is made by the compiler wherever the modulus is written out.
+@inline(always)
+fn is_p(md: Modulus) -> bool { md.n0 == FP.n0 }
+
+/// a * b / R mod m, for m one of FP and FQ, b < m and any a.
+@inline(always)
+pub fn mmul(a: [u64; 6], b: [u64; 6], md: Modulus) -> [u64; 6] {
+    if is_p(md) { fmul(a, b) } else { qmul(a, b) }
+}
+
+@inline(always)
+pub fn msqr(a: [u64; 6], md: Modulus) -> [u64; 6] {
+    if is_p(md) { fsqr(a) } else { qmul(a, a) }
+}
 
 /// Into Montgomery form: a R mod m, for any a below R.
+@inline(always)
 pub fn to_mont(a: [u64; 6], md: Modulus) -> [u64; 6] { mmul(a, md.r2, md) }
 
-/// Out of Montgomery form: the number itself, below m.
-pub fn from_mont(a: [u64; 6], md: Modulus) -> [u64; 6] {
-    let one: [u64; 6] = [0; 6]
-    one[0] = 1
-    mmul(a, one, md)
+fn from_mont_p(a: [u64; 6]) -> [u64; 6] {
+    let t: [u64; 12] = [a[0], a[1], a[2], a[3], a[4], a[5], 0, 0, 0, 0, 0, 0]
+    redc_p(mut t)
 }
 
-/// a^e. VARIABLE TIME IN e: `e` is one of the public exponents of
-/// params.blood, never a secret. In `a` it is constant time.
-fn mpow(a: [u64; 6], e: [u64; 6], md: Modulus) -> [u64; 6] {
-    let r = md.one
-    for k in 0..N {
-        let w = e[N - 1 - k]
-        for s in 0..64 {
-            r = msqr(r, md)
-            if (w >> (63 - s)) & 1 == 1 { r = mmul(r, a, md) }
-        }
+fn from_mont_n(a: [u64; 6]) -> [u64; 6] {
+    let t: [u64; 12] = [a[0], a[1], a[2], a[3], a[4], a[5], 0, 0, 0, 0, 0, 0]
+    redc_n(mut t)
+}
+
+/// Out of Montgomery form: the number itself, below m.
+@inline(always)
+pub fn from_mont(a: [u64; 6], md: Modulus) -> [u64; 6] {
+    if is_p(md) { from_mont_p(a) } else { from_mont_n(a) }
+}
+
+/// All ones if the top bit is set, else zero.
+@inline(always)
+@overflow(wrap)
+fn sign_mask(x: u64) -> u64 { 0 - (x >> 63) }
+
+/// What 62 division steps do to (f, g), times 2^62: signed numbers in two's
+/// complement, |u| + |v| and |q| + |r| at most 2^62.
+@derive(Copy) struct Steps { u: u64, v: u64, q: u64, r: u64, zeta: u64 }
+
+/// 62 division steps on the low limbs of f and g (Bernstein and Yang, "Fast
+/// constant-time gcd computation and modular inversion", 2019, in the
+/// variant that starts at delta = 1/2; written as libsecp256k1 writes it,
+/// zeta = -(delta + 1/2)). Always 62, each the same operations: what a step
+/// does is chosen by masks.
+@inline(never)
+@overflow(wrap)
+fn divsteps(zeta0: u64, f0: u64, g0: u64) -> Steps {
+    let zeta = zeta0
+    let f = f0
+    let g = g0
+    let u: u64 = 1
+    let v: u64 = 0
+    let q: u64 = 0
+    let r: u64 = 1
+    for _ in 0..62 {
+        // c1: zeta < 0. c2: g odd.
+        let c1 = sign_mask(zeta)
+        let c2 = 0 - (g & 1)
+        // g, q, r plus or minus f, u, v, if g is odd.
+        g = g + (((f ^ c1) - c1) & c2)
+        q = q + (((u ^ c1) - c1) & c2)
+        r = r + (((v ^ c1) - c1) & c2)
+        // In a step that swaps: zeta to -zeta - 2, and f becomes the old g.
+        let c = c1 & c2
+        zeta = (zeta ^ c) - 1
+        f = f + (g & c)
+        u = u + (q & c)
+        v = v + (r & c)
+        g = g >> 1
+        u = u << 1
+        v = v << 1
     }
+    Steps { u: u, v: v, q: q, r: r, zeta: zeta }
+}
+
+/// (u f + v g) / 2^62 for signed f and g of seven limbs, the division being
+/// exact.
+@inline(always)
+@overflow(wrap)
+fn combine(f: [u64; 7], g: [u64; 7], u: u64, v: u64) -> [u64; 7] {
+    let su = sign_mask(u)
+    let sv = sign_mask(v)
+    let t = signed_row((u ^ su) - su, su, f)
+    let w = signed_row((v ^ sv) - sv, sv, g)
+    let (t0, c0) = std.u64.carrying_add(t[0], w[0], false)
+    let (t1, c1) = std.u64.carrying_add(t[1], w[1], c0)
+    let (t2, c2) = std.u64.carrying_add(t[2], w[2], c1)
+    let (t3, c3) = std.u64.carrying_add(t[3], w[3], c2)
+    let (t4, c4) = std.u64.carrying_add(t[4], w[4], c3)
+    let (t5, c5) = std.u64.carrying_add(t[5], w[5], c4)
+    let (t6, _) = std.u64.carrying_add(t[6], w[6], c5)
+    [
+        (t0 >> 62) | (t1 << 2),
+        (t1 >> 62) | (t2 << 2),
+        (t2 >> 62) | (t3 << 2),
+        (t3 >> 62) | (t4 << 2),
+        (t4 >> 62) | (t5 << 2),
+        (t5 >> 62) | (t6 << 2),
+        (t6 >> 62) | (sign_mask(t6) << 2),
+    ]
+}
+
+/// x times f, or times -f where s is all ones, mod 2^448.
+@inline(always)
+@overflow(wrap)
+fn signed_row(x: u64, s: u64, f: [u64; 7]) -> [u64; 7] {
+    let (n0, b0) = std.u64.carrying_add(f[0] ^ s, s & 1, false)
+    let (n1, b1) = std.u64.carrying_add(f[1] ^ s, 0, b0)
+    let (n2, b2) = std.u64.carrying_add(f[2] ^ s, 0, b1)
+    let (n3, b3) = std.u64.carrying_add(f[3] ^ s, 0, b2)
+    let (n4, b4) = std.u64.carrying_add(f[4] ^ s, 0, b3)
+    let (n5, b5) = std.u64.carrying_add(f[5] ^ s, 0, b4)
+    let (n6, _) = std.u64.carrying_add(f[6] ^ s, 0, b5)
+    let r = row(x, [n0, n1, n2, n3, n4, n5])
+    [r[0], r[1], r[2], r[3], r[4], r[5], r[6] + x * n6]
+}
+
+/// (u d + v e) / 2^64 mod m, for d, e in 0..m: u and v signed, |u| + |v| at
+/// most 2^62. A negative factor takes m - d for d. The sum is below 2^62 m,
+/// so after one step of the reduction one subtraction is enough.
+@inline(always)
+@overflow(wrap)
+fn blend(d: [u64; 6], e: [u64; 6], u: u64, v: u64, md: Modulus) -> [u64; 6] {
+    let su = sign_mask(u)
+    let sv = sign_mask(v)
+    let nd: [u64; 6] = [0; 6]
+    let ne: [u64; 6] = [0; 6]
+    let _ = sub_limbs(md.m, d, mut nd)
+    let _ = sub_limbs(md.m, e, mut ne)
+    let x = row((u ^ su) - su, csel(su, nd, d))
+    let y = row((v ^ sv) - sv, csel(sv, ne, e))
+    let (t0, c0) = std.u64.carrying_add(x[0], y[0], false)
+    let (t1, c1) = std.u64.carrying_add(x[1], y[1], c0)
+    let (t2, c2) = std.u64.carrying_add(x[2], y[2], c1)
+    let (t3, c3) = std.u64.carrying_add(x[3], y[3], c2)
+    let (t4, c4) = std.u64.carrying_add(x[4], y[4], c3)
+    let (t5, c5) = std.u64.carrying_add(x[5], y[5], c4)
+    let (t6, _) = std.u64.carrying_add(x[6], y[6], c5)
+    let t: [u64; 12] = [t0, t1, t2, t3, t4, t5, t6, 0, 0, 0, 0, 0]
+    let c = if is_p(md) { step_p(mut t, 0, false) } else { step_n(mut t, 0, false) }
+    let (hi, _) = std.u64.carrying_add(0, 0, c)
+    reduce_once([t[1], t[2], t[3], t[4], t[5], t[6]], hi, md)
+}
+
+/// How often 62 division steps are done: 15 times, 930 steps. Enough for
+/// every g below 2^384 are (45907 * 384 + 30179) / 19929 = 886, the bound
+/// for this variant that the `crypto-bigint` crate goes by.
+const ROUNDS: u64 = 15
+
+/// 1 / a in Montgomery form for a in Montgomery form, and 0 for 0, by
+/// division steps on (m, a). `d` and `e` follow f and g: f = d a and g = e a
+/// mod m, but for the factor that `inv` (R^2 2^30 mod m) makes up for: each
+/// round divides them by 2^64 where it divides f and g by 2^62.
+@inline(always)
+@overflow(wrap)
+fn invert(a: [u64; 6], md: Modulus) -> [u64; 6] {
+    let f: [u64; 7] = [md.m[0], md.m[1], md.m[2], md.m[3], md.m[4], md.m[5], 0]
+    let g: [u64; 7] = [a[0], a[1], a[2], a[3], a[4], a[5], 0]
+    let d: [u64; 6] = [0; 6]
+    let e = md.inv
+    // zeta = -1: delta = 1/2.
+    let zeta: u64 = 0xffffffffffffffff
+    for _ in 0..ROUNDS {
+        let s = divsteps(zeta, f[0], g[0])
+        zeta = s.zeta
+        let f2 = combine(f, g, s.u, s.v)
+        g = combine(f, g, s.q, s.r)
+        f = f2
+        let d2 = blend(d, e, s.u, s.v, md)
+        e = blend(d, e, s.q, s.r, md)
+        d = d2
+    }
+    // f is 1 or -1 now (or m, for a = 0, and d is 0). Its sign depends on a,
+    // and is opaque to the optimiser: without that the choice was compiled
+    // to a branch (x86-64, both builds).
+    let r = csel(mask_of((f[6] >> 63).black_box()), mneg(d, md), d)
+    std.mem.volatile_zero_slice(mut f)
+    std.mem.volatile_zero_slice(mut g)
+    std.mem.volatile_zero_slice(mut d)
+    std.mem.volatile_zero_slice(mut e)
     r
 }
 
-/// 1 / a (Fermat), and 0 for 0.
-pub fn minv(a: [u64; 6], md: Modulus) -> [u64; 6] { mpow(a, md.m2, md) }
+@inline(never) fn invert_p(a: [u64; 6]) -> [u64; 6] { invert(a, FP) }
+@inline(never) fn invert_n(a: [u64; 6]) -> [u64; 6] { invert(a, FQ) }
 
-/// a to a public power.
-pub fn mpow_public(a: [u64; 6], e: [u64; 6], md: Modulus) -> [u64; 6] { mpow(a, e, md) }
+/// 1 / a, and 0 for 0, for m one of FP and FQ.
+@inline(always)
+pub fn minv(a: [u64; 6], md: Modulus) -> [u64; 6] {
+    if is_p(md) { invert_p(a) } else { invert_n(a) }
+}
 
-/// The limbs of BYTES big-endian bytes.
+/// The limbs of BYTES big-endian bytes. Inlined: out of line (as in
+/// blood/shares' build) its result stayed in its return slot, one whole
+/// copy of a drawn scalar that the caller's wipe could not reach.
+@inline(always)
 pub fn limbs_of(b: [u8]) -> [u64; 6] requires b.len == BYTES {
     let r: [u64; 6] = [0; 6]
     for i in 0..N { r[N - 1 - i] = std.bytes.load_u64_be(b, 8 * i) }

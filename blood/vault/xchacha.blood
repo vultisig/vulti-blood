@@ -39,49 +39,52 @@ pub const HKDF_MAX: u64 = 8160
 
 // ------------------------------------------------------------- HChaCha20
 
-/// The ChaCha quarter round (RFC 8439 §2.1) on four words of the state.
+/// The ChaCha quarter round (RFC 8439 §2.1) on the four columns at once: a,
+/// b, c and d are the rows of the state, in Blood's own vector type, which
+/// asks for no particular processor.
 @inline(always)
 @overflow(wrap)
-fn quarter(mut s: [u32; 16], a: u64, b: u64, c: u64, d: u64) {
-    s[a] = s[a] + s[b]
-    s[d] = std.u32.rotate_left(s[d] ^ s[a], 16)
-    s[c] = s[c] + s[d]
-    s[b] = std.u32.rotate_left(s[b] ^ s[c], 12)
-    s[a] = s[a] + s[b]
-    s[d] = std.u32.rotate_left(s[d] ^ s[a], 8)
-    s[c] = s[c] + s[d]
-    s[b] = std.u32.rotate_left(s[b] ^ s[c], 7)
+fn quarters(a0: simd<u32, 4>, b0: simd<u32, 4>, c0: simd<u32, 4>, d0: simd<u32, 4>) -> (simd<u32, 4>, simd<u32, 4>, simd<u32, 4>, simd<u32, 4>) {
+    let a = a0 + b0
+    let d = std.simd.u32x4.rotate_left(d0 ^ a, 16)
+    let c = c0 + d
+    let b = std.simd.u32x4.rotate_left(b0 ^ c, 12)
+    a = a + b
+    d = std.simd.u32x4.rotate_left(d ^ a, 8)
+    c = c + d
+    b = std.simd.u32x4.rotate_left(b ^ c, 7)
+    (a, b, c, d)
+}
+
+/// The row turned by `n` places: word n first.
+@inline(always)
+fn turned(v: simd<u32, 4>, n: u64) -> simd<u32, 4> {
+    let x = std.simd.u32x4.to_array(v)
+    std.simd.u32x4.from_array([x[n & 3], x[(n + 1) & 3], x[(n + 2) & 3], x[(n + 3) & 3]])
 }
 
 /// HChaCha20 (draft-irtf-cfrg-xchacha §2.2): the 20 rounds of ChaCha over
 /// the constants, the key and a 16-byte nonce, and of the result the first
 /// and the last four words, with no final addition. `out` is a key: the
-/// caller wipes it.
-@overflow(wrap)
+/// caller wipes it. The state is four vectors and is never in memory, so
+/// there is nothing of it to wipe here.
 pub fn hchacha20(key: [u8; 32], nonce: [u8; 16], mut out: [u8; 32]) {
-    let s: [u32; 16] = [0; 16]
     // "expand 32-byte k"
-    s[0] = 0x61707865
-    s[1] = 0x3320646e
-    s[2] = 0x79622d32
-    s[3] = 0x6b206574
-    for i in 0..8 { s[4 + i] = std.bytes.load_u32_le(key, 4 * i) }
-    for i in 0..4 { s[12 + i] = std.bytes.load_u32_le(nonce, 4 * i) }
+    let a = std.simd.u32x4.from_array([0x61707865, 0x3320646e, 0x79622d32, 0x6b206574])
+    let b = std.simd.u32x4.load(key, 0)
+    let c = std.simd.u32x4.load(key, 16)
+    let d = std.simd.u32x4.load(nonce, 0)
     for _ in 0..10 {
-        quarter(mut s, 0, 4, 8, 12)
-        quarter(mut s, 1, 5, 9, 13)
-        quarter(mut s, 2, 6, 10, 14)
-        quarter(mut s, 3, 7, 11, 15)
-        quarter(mut s, 0, 5, 10, 15)
-        quarter(mut s, 1, 6, 11, 12)
-        quarter(mut s, 2, 7, 8, 13)
-        quarter(mut s, 3, 4, 9, 14)
+        let (a1, b1, c1, d1) = quarters(a, b, c, d)
+        // The diagonals are columns once the rows are turned.
+        let (a2, b2, c2, d2) = quarters(a1, turned(b1, 1), turned(c1, 2), turned(d1, 3))
+        a = a2
+        b = turned(b2, 3)
+        c = turned(c2, 2)
+        d = turned(d2, 1)
     }
-    for i in 0..4 {
-        std.bytes.store_u32_le_slice(mut out, 4 * i, s[i])
-        std.bytes.store_u32_le_slice(mut out, 16 + 4 * i, s[12 + i])
-    }
-    std.mem.volatile_zero_slice(mut s)
+    std.simd.u32x4.store(a, mut out, 0)
+    std.simd.u32x4.store(d, mut out, 16)
 }
 
 /// The key and the 12-byte nonce XChaCha20 gives ChaCha20 (§2.3): the

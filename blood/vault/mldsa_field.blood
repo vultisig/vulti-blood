@@ -14,6 +14,9 @@ namespace vault.pqid.mldsa
 const QINV: i32 = 58728449
 /// 2^64 / 256 mod q: the inverse transform's scaling, in Montgomery form.
 const INV_F: i32 = 41978
+/// -ZETAS[1] * INV_F * 2^-32 mod q: the root of the last inverse layer with
+/// that scaling in it.
+const INV_ZF: i32 = 3975713
 
 /// 1753^bitrev8(i) * 2^32 mod q, centered: the roots of unity in Montgomery
 /// form (ZETAS[0] is not used).
@@ -83,27 +86,52 @@ fn freeze(a: i32) -> i32 { caddq(reduce32(a)) }
 @overflow(wrap)
 fn fqmul(a: i32, b: i32) -> i32 { mont_reduce(a.to_i64() * b.to_i64()) }
 
+/// One layer of the forward NTT: groups of 2 LEN coefficients, the roots
+/// taken upwards from ZETAS[k]. LEN and k are constants at every call, which
+/// is what lets the compiler make vector code of each layer.
+@inline(always)
+@overflow(wrap)
+fn layer(mut r: [i32; 256], len: u64, k: u64) {
+    for g in 0..(128 / len) {
+        let zeta: i32 = ZETAS[k + g]
+        let start: u64 = 2 * len * g
+        for j in start..(start + len) {
+            let t: i32 = fqmul(zeta, r[j + len])
+            let x: i32 = r[j]
+            r[j + len] = x - t
+            r[j] = x + t
+        }
+    }
+}
+
 /// Forward NTT in place (FIPS 204 Algorithm 41). No reduction inside: the
 /// output is below (8 + 1) * q in absolute value for an input below q.
 @inline(never)
 @overflow(wrap)
 fn ntt(mut r: [i32; 256]) {
-    let k: u64 = 0
-    let len: u64 = 128
-    while len >= 1 {
-        let start: u64 = 0
-        while start < 256 {
-            k = k + 1
-            let zeta: i32 = ZETAS[k]
-            for j in start..(start + len) {
-                let t: i32 = fqmul(zeta, r[j + len])
-                let x: i32 = r[j]
-                r[j + len] = x - t
-                r[j] = x + t
-            }
-            start = start + 2 * len
+    layer(mut r, 128, 1)
+    layer(mut r, 64, 2)
+    layer(mut r, 32, 4)
+    layer(mut r, 16, 8)
+    layer(mut r, 8, 16)
+    layer(mut r, 4, 32)
+    layer(mut r, 2, 64)
+    layer(mut r, 1, 128)
+}
+
+/// One layer of the inverse NTT, the roots taken downwards from -ZETAS[k].
+@inline(always)
+@overflow(wrap)
+fn inv_layer(mut r: [i32; 256], len: u64, k: u64) {
+    for g in 0..(128 / len) {
+        let zeta: i32 = 0 - ZETAS[k - g]
+        let start: u64 = 2 * len * g
+        for j in start..(start + len) {
+            let t: i32 = r[j]
+            let u: i32 = r[j + len]
+            r[j] = t + u
+            r[j + len] = fqmul(zeta, t - u)
         }
-        len = len >> 1
     }
 }
 
@@ -112,24 +140,20 @@ fn ntt(mut r: [i32; 256]) {
 @inline(never)
 @overflow(wrap)
 fn inv_ntt(mut r: [i32; 256]) {
-    let k: u64 = 256
-    let len: u64 = 1
-    while len < 256 {
-        let start: u64 = 0
-        while start < 256 {
-            k = k - 1
-            let zeta: i32 = 0 - ZETAS[k]
-            for j in start..(start + len) {
-                let t: i32 = r[j]
-                let u: i32 = r[j + len]
-                r[j] = t + u
-                r[j + len] = fqmul(zeta, t - u)
-            }
-            start = start + 2 * len
-        }
-        len = len << 1
+    inv_layer(mut r, 1, 255)
+    inv_layer(mut r, 2, 127)
+    inv_layer(mut r, 4, 63)
+    inv_layer(mut r, 8, 31)
+    inv_layer(mut r, 16, 15)
+    inv_layer(mut r, 32, 7)
+    inv_layer(mut r, 64, 3)
+    // The last layer, with the scaling by INV_F in both products.
+    for j in 0..128u64 {
+        let t: i32 = r[j]
+        let u: i32 = r[j + 128]
+        r[j] = fqmul(INV_F, t + u)
+        r[j + 128] = fqmul(INV_ZF, t - u)
     }
-    for i in 0..256u64 { r[i] = fqmul(INV_F, r[i]) }
 }
 
 /// r += a * b * 2^-32, coefficient by coefficient (both in the NTT domain).

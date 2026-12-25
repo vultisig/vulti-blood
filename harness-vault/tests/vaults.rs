@@ -1,5 +1,5 @@
 //! Making, unlocking and restoring a vault, and its decoy.
-use vulti_core::sharing::PublicShares;
+use vulti_core::sharing::{KeyShare, PublicShares};
 use vulti_core::unlock::PartialUnlock;
 use vulti_core::vault::{UnlockedVault, VaultPublic};
 use vv_vault::run::run;
@@ -117,6 +117,26 @@ fn spoil(r: &mut Rng, v: &mut serde_json::Value, other: &Vault) {
     }
 }
 
+/// A partial of a device that cheats, its challenge right: with s made of its
+/// real share but the point another's (only sG = A1 + cV holds), or with
+/// another share throughout (only sR = A2 + cP holds). As harness-unlock's.
+fn forged(share: &KeyShare, e: &p384::PublicKey, first: bool, r: &mut Rng) -> PartialUnlock {
+    let v = serde_json::to_value(share).unwrap();
+    let real: p384::Scalar = serde_json::from_value(v["secret"].clone()).unwrap();
+    let mut any = || *up::hash_to_scalar(b"any", &[&r.bytes(32)]);
+    let (other, k) = (any(), any());
+    let times = |p: p384::ProjectivePoint, s: &p384::Scalar| p384::PublicKey::from_affine((p * s).to_affine()).unwrap();
+    let (g, e_) = (p384::ProjectivePoint::GENERATOR, e.to_projective());
+    let (a1, a2, point) = (times(g, &k), times(e_, &k), times(e_, &other));
+    let vs = times(g, &real);
+    let c = up::hash_to_scalar(b"vulti/unlock-dleq/v1", &[&[share.id], &up::ec(&vs), &up::ec(e), &up::ec(&point), &up::ec(&a1), &up::ec(&a2)]);
+    let s = k + *c * if first { real } else { other };
+    // Exactly one of the two equations holds.
+    let holds = |s: p384::Scalar, b: p384::ProjectivePoint, a: &p384::PublicKey, y: &p384::PublicKey| b * s == a.to_projective() + y.to_projective() * *c;
+    assert_eq!((holds(s, g, &a1, &vs), holds(s, e_, &a2, &point)), (first, !first));
+    serde_json::from_value(serde_json::json!({"id": share.id, "epoch": share.public.epoch, "point": point, "proof": {"a1": a1, "a2": a2, "s": s}})).unwrap()
+}
+
 #[test]
 fn unlock() {
     run("unlock", 12, 6_000, state, |st, r, t| {
@@ -129,7 +149,7 @@ fn unlock() {
         let mut ks = vec![(s.shares[i].id, s.shares[i].pq.unwrap()), (s.shares[j].id, s.shares[j].pq.unwrap())];
         let mut shares: PublicShares = s.shares[0].public.clone();
         let mut public = serde_json::to_value(&v.public).unwrap();
-        match r.below(16) {
+        match r.below(18) {
             0 => {
                 partials.pop();
             }
@@ -148,6 +168,8 @@ fn unlock() {
             11 => shares = other.shares[0].public.clone(),
             12 => shares.group_public = other.group(),
             13 | 14 => spoil(r, &mut public, &st.vaults[1 - at][0]),
+            15 => partials[1] = forged(&s.shares[j], &v.public.challenge().unwrap(), true, r),
+            16 => partials[0] = forged(&s.shares[i], &v.public.challenge().unwrap(), false, r),
             _ => {}
         }
         let public: VaultPublic = serde_json::from_value(public).unwrap();

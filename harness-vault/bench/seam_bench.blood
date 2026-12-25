@@ -1,0 +1,434 @@
+// EXPERIMENT, not shipped: the operations of blood/vault run again and again
+// inside Blood, FOR THE BENCHMARK ONLY (../src/bin/bench.rs), which builds it
+// with the package into a library of its own. What they work on is read
+// before the clock starts and their answers are dropped, as on the Rust side.
+// Each has a small loop of its own, over EIGHT inputs in turn.
+namespace vault.seam_bench
+
+extern service Clock {
+    /// The harness's clock: 1 starts it, 0 stops it.
+    fn tick(start: i32) -> i32 = "vv_host_tick";
+}
+
+/// The pieces of `b`, each after its length (4 bytes, big-endian).
+fn parts(b: [u8]) -> Vec<std.bytes.Bytes> {
+    let r = std.bytes.Reader.new(b)
+    let out: Vec<std.bytes.Bytes> = []
+    while !r.is_empty() {
+        let .Some(n) = r.u32_be() else { break }
+        let .Some(p) = r.take(n.to_u64()) else { break }
+        let one = std.bytes.Bytes.with_capacity(p.len())
+        one.push_bytes(p)
+        out.push(move one)
+    }
+    out
+}
+
+fn entries(b: [u8]) -> Vec<vault.entry.Entry> fails { vault.Error } { vault.seam.entries(b)? }
+
+fn publics(b: [u8]) -> Vec<vault.VaultPublic> fails { vault.Error } {
+    let out: Vec<vault.VaultPublic> = []
+    for p in parts(b) { out.push(vault.seam.public(p.view_of())?) }
+    out
+}
+
+fn lists(b: [u8]) -> Vec<Vec<str>> fails { vault.Error } {
+    let out: Vec<Vec<str>> = []
+    for p in parts(b) { out.push(vault.seam.texts(p.view_of())?) }
+    out
+}
+
+struct Logins { all: Vec<vault.entry.Entry> }
+
+fn vaults(b: [u8]) -> Vec<Logins> fails { vault.Error } {
+    let out: Vec<Logins> = []
+    for p in parts(b) { out.push(Logins { all: vault.seam.entries(p.view_of())? }) }
+    out
+}
+
+fn scalars(b: [u8]) -> Vec<vault.shares.p256.Scalar> fails { vault.Error } {
+    let out: Vec<vault.shares.p256.Scalar> = []
+    for p in parts(b) { out.push(try { vault.shares.c256.scalar(p.view_of())? } catch { _ => { fail .Upstream } }) }
+    out
+}
+
+struct Partials { all: Vec<vault.unlock.u384.PartialUnlock>, ks: std.bytes.Bytes }
+
+fn unlocks(b: [u8], ks: [u8]) -> Vec<Partials> fails { vault.Error } {
+    let out: Vec<Partials> = []
+    let k = parts(ks)
+    let i: u64 = 0
+    for p in parts(b) {
+        out.push(Partials { all: vault.seam.partials(p.view_of())?, ks: k[i].clone() })
+        i = i + 1
+    }
+    out
+}
+
+@inline(never)
+fn t_alt(reps: u64, h: [str], all: [Vec<str>]) needs { vault.sites.Psl } {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = vault.sites.clean_alt_hosts(h[i], all[i]).len().black_box()
+    }
+}
+
+@inline(never)
+fn t_note(reps: u64, t: [str], l: [str]) {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = vault.with_note_line(t[i], l[i]).len().black_box()
+    }
+}
+
+@inline(never)
+fn t_label(reps: u64, t: [str]) {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = vault.clean_label(t[i]).is_some().black_box()
+    }
+}
+
+@inline(never)
+fn t_menu(reps: u64, all: [Vec<str>]) {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = vault.label_menu(all[i]).len().black_box()
+    }
+}
+
+@inline(never)
+fn t_carry(reps: u64, e: [vault.entry.Entry], b: [vault.entry.Entry]) {
+    for r in 0..reps {
+        let i = r & 7
+        let x = e[i].clone()
+        vault.carry_password_history(mut x, b[i], 9)
+        let _ = x.password_history.len().black_box()
+    }
+}
+
+@inline(never)
+fn t_challenge(reps: u64, v: [vault.VaultPublic]) fails { vault.Error } {
+    for r in 0..reps {
+        let i = r & 7
+        let r = v[i].challenge()?
+        let b: [u8; 49] = [0; 49]
+        vault.shares.c384.encode(r, mut b)
+        let _ = b[0].black_box()
+    }
+}
+
+@inline(never)
+fn t_locked(reps: u64, v: [vault.VaultPublic], e: [vault.entry.Entry]) needs { vault.shares.Vc } fails { vault.Error } {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = v[i].seal_entry(e[i])?.len().black_box()
+    }
+}
+
+@inline(never)
+fn t_create(reps: u64, g: vault.shares.c384.Public, k: [vault.shares.p256.Scalar]) needs { vault.shares.Vc } fails { vault.Error } {
+    for r in 0..reps {
+        let i = r & 7
+        vault.VaultPublic.create(g, k[i])?.release()
+    }
+}
+
+@inline(never)
+fn t_unlock(reps: u64, v: vault.VaultPublic, s: vault.shares.s384.PublicShares, p: [Partials]) needs { vault.Up } fails { vault.Error } {
+    for r in 0..reps {
+        let i = r & 7
+        v.unlock(s, p[i].all, p[i].ks.view_of())?.release()
+    }
+}
+
+@inline(never)
+fn t_restore(reps: u64, a: vault.shares.s384.KeyShare, b: vault.shares.s384.KeyShare, c: vault.shares.s384.KeyShare, w: [std.bytes.Bytes]) needs { vault.Up, vault.shares.Vc } fails { vault.Error } {
+    for r in 0..reps {
+        let w3 = w[0].view_of()
+        if r % 3 == 0 {
+            vault.VaultPublic.restore(a, b, w3)?.release()
+        } else if r % 3 == 1 {
+            vault.VaultPublic.restore(b, c, w3)?.release()
+        } else {
+            vault.VaultPublic.restore(a, c, w3)?.release()
+        }
+    }
+}
+
+@inline(never)
+fn t_open(reps: u64, u: vault.UnlockedVault, s: [std.bytes.Bytes]) fails { vault.Error } {
+    for r in 0..reps {
+        let i = r & 7
+        let (e, _) = u.open_record(s[i].view_of())?
+        vault.zeroize_entry(mut e)
+    }
+}
+
+@inline(never)
+fn t_seal(reps: u64, u: vault.UnlockedVault, v: vault.VaultPublic, e: [vault.entry.Entry]) needs { vault.shares.Vc } fails { vault.Error } {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = u.seal_entry(v, e[i])?.len().black_box()
+    }
+}
+
+@inline(never)
+fn t_pieces(reps: u64, u: vault.UnlockedVault, all: [Logins]) fails { vault.Error } {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = u.code_pieces(all[i].all, 2)?.len().black_box()
+    }
+}
+
+@inline(never)
+fn t_cosigner(reps: u64, u: vault.UnlockedVault, all: [Logins]) fails { vault.Error } {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = u.cosigner_pieces(all[i].all, 7)?.len().black_box()
+    }
+}
+
+@inline(never)
+fn t_decoy(reps: u64, u: vault.UnlockedVault, g: vault.shares.c384.Public) needs { vault.shares.Vc } fails { vault.Error } {
+    for r in 0..reps {
+        let _ = u.create_decoy(g)?.entry3.len().black_box()
+    }
+}
+
+@inline(never)
+fn t_open_decoy(reps: u64, u: vault.UnlockedVault, v: vault.VaultPublic) fails { vault.Error } {
+    for r in 0..reps {
+        u.open_decoy(v)?.release()
+    }
+}
+
+@inline(never)
+fn t_local(reps: u64, u: vault.UnlockedVault, l: [u8], t: [std.bytes.Bytes]) needs { vault.shares.Vc } fails { vault.Error } {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = u.seal_local(l, t[i].view_of())?.len().black_box()
+    }
+}
+
+@inline(never)
+fn t_open_local(reps: u64, u: vault.UnlockedVault, l: [u8], t: [std.bytes.Bytes]) fails { vault.Error } {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = u.open_local(l, t[i].view_of())?.len().black_box()
+    }
+}
+
+@inline(never)
+fn t_proof(reps: u64, u: vault.UnlockedVault, q: [std.bytes.Bytes]) {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = u.cosign_proof(q[i].view_of())[0].black_box()
+    }
+}
+
+@inline(never)
+fn t_proof_ok(reps: u64, u: vault.UnlockedVault, q: [std.bytes.Bytes], p: [std.bytes.Bytes]) {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = u.cosign_proof_ok(q[i].view_of(), p[i].view_of()).black_box()
+    }
+}
+
+@inline(never)
+fn t_retire(reps: u64, u: vault.UnlockedVault, m: [std.bytes.Bytes]) needs { vault.shares.Vc } fails { vault.Error } {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = u.sign_retirement(m[i].view_of())?.ec[0].black_box()
+    }
+}
+
+@inline(never)
+fn t_same(reps: u64, v: [vault.VaultPublic]) {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = v[i].same_keys(v[(i + 1) & 7]).black_box()
+    }
+}
+
+fn shares_of(b: [u8]) -> vault.shares.s384.PublicShares fails { vault.Error } {
+    try { vault.shares.s384.PublicShares.from_json(b)? } catch { _ => { fail .Upstream } }
+}
+
+fn share_of(b: [u8]) -> vault.shares.s384.KeyShare {
+    loop {
+        match move try vault.shares.s384.KeyShare.from_json(b) {
+            .Ok(s) => { return move s },
+            // The benchmark's own: it reads.
+            .Err(_) => { assert false },
+        }
+    }
+}
+
+fn plain(op: i64, reps: u64, a: [u8], b: [u8], c: [u8], d: [u8]) needs { Clock, vault.sites.Psl, vault.Up, vault.shares.Vc } fails { vault.Error } {
+    if op == 1 {
+        let h = vault.seam.texts(a)?
+        let all = lists(b)?
+        let _ = Clock.tick(1)
+        t_alt(reps, h, all)
+        let _ = Clock.tick(0)
+    } else if op == 2 {
+        let t = vault.seam.texts(a)?
+        let l = vault.seam.texts(b)?
+        let _ = Clock.tick(1)
+        t_note(reps, t, l)
+        let _ = Clock.tick(0)
+    } else if op == 3 {
+        let t = vault.seam.texts(a)?
+        let _ = Clock.tick(1)
+        t_label(reps, t)
+        let _ = Clock.tick(0)
+    } else if op == 4 {
+        let all = lists(a)?
+        let _ = Clock.tick(1)
+        t_menu(reps, all)
+        let _ = Clock.tick(0)
+    } else if op == 5 {
+        let e = entries(a)?
+        let x = entries(b)?
+        let _ = Clock.tick(1)
+        t_carry(reps, e, x)
+        let _ = Clock.tick(0)
+    } else if op == 11 {
+        let v = publics(a)?
+        let _ = Clock.tick(1)
+        t_challenge(reps, v)?
+        let _ = Clock.tick(0)
+    } else if op == 13 {
+        let v = publics(a)?
+        let e = entries(b)?
+        let _ = Clock.tick(1)
+        t_locked(reps, v, e)?
+        let _ = Clock.tick(0)
+    } else if op == 20 {
+        let g = vault.seam.point(a)?
+        let k = scalars(b)?
+        let _ = Clock.tick(1)
+        t_create(reps, g, k)?
+        let _ = Clock.tick(0)
+    } else if op == 43 {
+        let v = publics(a)?
+        let _ = Clock.tick(1)
+        t_same(reps, v)
+        let _ = Clock.tick(0)
+    } else if op == 21 {
+        let v = vault.seam.public(a)?
+        let s = shares_of(b)?
+        let p = unlocks(c, d)?
+        let _ = Clock.tick(1)
+        t_unlock(reps, v, s, p)?
+        let _ = Clock.tick(0)
+    } else {
+        fail .Upstream
+    }
+}
+
+fn session(u: vault.UnlockedVault, op: i64, reps: u64, a: [u8], b: [u8]) needs { Clock, vault.shares.Vc } fails { vault.Error } {
+    if op == 30 {
+        let t = parts(a)
+        let _ = Clock.tick(1)
+        t_open(reps, u, t)?
+        let _ = Clock.tick(0)
+    } else if op == 32 {
+        let v = vault.seam.public(a)?
+        let e = entries(b)?
+        let _ = Clock.tick(1)
+        t_seal(reps, u, v, e)?
+        let _ = Clock.tick(0)
+    } else if op == 34 {
+        let all = vaults(a)?
+        let _ = Clock.tick(1)
+        t_pieces(reps, u, all)?
+        let _ = Clock.tick(0)
+    } else if op == 35 {
+        let all = vaults(a)?
+        let _ = Clock.tick(1)
+        t_cosigner(reps, u, all)?
+        let _ = Clock.tick(0)
+    } else if op == 36 {
+        let g = vault.seam.point(a)?
+        let _ = Clock.tick(1)
+        t_decoy(reps, u, g)?
+        let _ = Clock.tick(0)
+    } else if op == 37 {
+        let v = vault.seam.public(a)?
+        let _ = Clock.tick(1)
+        t_open_decoy(reps, u, v)?
+        let _ = Clock.tick(0)
+    } else if op == 38 {
+        let t = parts(b)
+        let _ = Clock.tick(1)
+        t_local(reps, u, a, t)?
+        let _ = Clock.tick(0)
+    } else if op == 39 {
+        let t = parts(b)
+        let _ = Clock.tick(1)
+        t_open_local(reps, u, a, t)?
+        let _ = Clock.tick(0)
+    } else if op == 40 {
+        let t = parts(a)
+        let _ = Clock.tick(1)
+        t_proof(reps, u, t)
+        let _ = Clock.tick(0)
+    } else if op == 41 {
+        let t = parts(a)
+        let p = parts(b)
+        let _ = Clock.tick(1)
+        t_proof_ok(reps, u, t, p)
+        let _ = Clock.tick(0)
+    } else if op == 42 {
+        let t = parts(a)
+        let _ = Clock.tick(1)
+        t_retire(reps, u, t)?
+        let _ = Clock.tick(0)
+    } else {
+        fail .Upstream
+    }
+}
+
+fn restore(reps: u64, shares: [u8], w: [u8]) needs { Clock, vault.Up, vault.shares.Vc } fails { vault.Error } {
+    let all = parts(shares)
+    let wrapped = parts(w)
+    let a = share_of(all[0].view_of())
+    let b = share_of(all[1].view_of())
+    let c = share_of(all[2].view_of())
+    let bad: Option<vault.Error> = try {
+        let _ = Clock.tick(1)
+        t_restore(reps, a, b, c, wrapped)?
+        let _ = Clock.tick(0)
+        .None
+    } catch { e => .Some(e) }
+    a.release()
+    b.release()
+    c.release()
+    if bad is .Some(e) { fail e }
+}
+
+@export("vv_bench")
+pub fn vv_bench(op: i64, n: u64, reps: u64, s: [u8], a: [u8], b: [u8], c: [u8], d: [u8]) -> i64 {
+    provide { Clock, vault.seam.Host, vault.seam.List, vault.seam.Random, vault.seam.Modules } {
+        try {
+            if op == 22 {
+                restore(reps, a, b)?
+            } else if op < 30 || op == 43 {
+                plain(op, reps, a, b, c, d)?
+            } else {
+                let m: [u8; 32] = [0; 32]
+                let _ = std.slice.copy_bytes(mut m, s[0..32])
+                let u = vault.UnlockedVault.of_secret(m, s[32..s.len()])?
+                let bad: Option<vault.Error> = try {
+                    session(u, op, reps, a, b)?
+                    .None
+                } catch { e => .Some(e) }
+                u.release()
+                if bad is .Some(e) { fail e }
+            }
+            1
+        } catch { e => e.code() }
+    }
+}

@@ -39,22 +39,27 @@ pub const FIELDS: [str; 14] = [
     "alt_hosts",
 ]
 
-fn same(a: vault.entry.Entry, b: vault.entry.Entry, field: str) -> bool {
+// The fields by their places in `FIELDS`, below: 0 host, 1 username, 2 password,
+// 3 notes, 4 quick, 5 totp, 6 passkey, 7 item, 8 file, 9 login_url, 10
+// retired_at, 11 second_factor, 12 label, 13 alt_hosts. A test holds the two
+// together.
+
+fn same(a: vault.entry.Entry, b: vault.entry.Entry, field: u64) -> bool {
     match field {
-        "host" => a.host == b.host,
-        "username" => a.username == b.username,
-        "password" => a.password == b.password,
-        "notes" => a.notes == b.notes,
-        "quick" => a.quick == b.quick,
-        "totp" => a.totp == b.totp,
-        "passkey" => a.passkey == b.passkey,
-        "item" => a.item == b.item,
-        "file" => a.file == b.file,
-        "login_url" => a.login_url == b.login_url,
-        "retired_at" => a.retired_at == b.retired_at,
-        "second_factor" => a.second_factor == b.second_factor,
-        "label" => a.label == b.label,
-        "alt_hosts" => a.alt_hosts == b.alt_hosts,
+        0 => a.host == b.host,
+        1 => a.username == b.username,
+        2 => a.password == b.password,
+        3 => a.notes == b.notes,
+        4 => a.quick == b.quick,
+        5 => a.totp == b.totp,
+        6 => a.passkey == b.passkey,
+        7 => a.item == b.item,
+        8 => a.file == b.file,
+        9 => a.login_url == b.login_url,
+        10 => a.retired_at == b.retired_at,
+        11 => a.second_factor == b.second_factor,
+        12 => a.label == b.label,
+        13 => a.alt_hosts == b.alt_hosts,
         _ => true,
     }
 }
@@ -66,34 +71,34 @@ fn replace(mut to: str, move with: str) {
 }
 
 /// `field` of `to` as `from` has it; what was there is wiped.
-fn take(mut to: vault.entry.Entry, from: vault.entry.Entry, field: str) {
+fn take(mut to: vault.entry.Entry, from: vault.entry.Entry, field: u64) {
     match field {
-        "host" => { to.host = from.host.clone() },
-        "username" => { to.username = from.username.clone() },
-        "password" => { replace(mut to.password, from.password.clone()) },
-        "notes" => { replace(mut to.notes, from.notes.clone()) },
-        "quick" => { to.quick = from.quick },
-        "totp" => {
+        0 => { to.host = from.host.clone() },
+        1 => { to.username = from.username.clone() },
+        2 => { replace(mut to.password, from.password.clone()) },
+        3 => { replace(mut to.notes, from.notes.clone()) },
+        4 => { to.quick = from.quick },
+        5 => {
             to.wipe_totp()
             to.totp = from.totp.clone()
         },
-        "passkey" => {
+        6 => {
             to.wipe_passkey()
             to.passkey = from.passkey.clone()
         },
-        "item" => {
+        7 => {
             to.wipe_item()
             to.item = from.item.clone()
         },
-        "file" => {
+        8 => {
             to.wipe_file()
             to.file = from.file.clone()
         },
-        "login_url" => { to.login_url = from.login_url.clone() },
-        "retired_at" => { to.retired_at = from.retired_at },
-        "second_factor" => { to.second_factor = from.second_factor.clone() },
-        "label" => { to.label = from.label.clone() },
-        "alt_hosts" => { to.alt_hosts = from.alt_hosts.clone() },
+        9 => { to.login_url = from.login_url.clone() },
+        10 => { to.retired_at = from.retired_at },
+        11 => { to.second_factor = from.second_factor.clone() },
+        12 => { to.label = from.label.clone() },
+        13 => { to.alt_hosts = from.alt_hosts.clone() },
         _ => {},
     }
 }
@@ -108,10 +113,54 @@ pub fn stamp(e: vault.entry.Entry, field: str) -> u64 {
     std.num.min(e.stamps.get_cloned(field) ?? e.updated_at, e.updated_at)
 }
 
+/// The place of a field in `FIELDS` by its name; 14 for another name.
+fn place(name: str) -> u64 {
+    let b: [u8] = name
+    if b.len() < 4 { return 14 }
+    let at: u64 = match b[0] {
+        'h' => 0,
+        'u' => 1,
+        'p' => if b.len() == 8 { 2 } else { 6 },
+        'n' => 3,
+        'q' => 4,
+        't' => 5,
+        'i' => 7,
+        'f' => 8,
+        'l' => if b.len() == 5 { 12 } else { 9 },
+        'r' => 10,
+        's' => 11,
+        'a' => 13,
+        _ => 14,
+    }
+    if at < 14 && FIELDS[at] == name { at } else { 14 }
+}
+
+/// `stamp` of each field, by its place: one walk over the stamps instead of a
+/// search for each field.
+@derive(Copy) struct Times { at: [u64; 14] }
+
+fn Times.of(e: vault.entry.Entry) -> Times {
+    let t = Times { at: [e.updated_at; 14] }
+    e.stamps.for_each { name, s =>
+        let i = place(name)
+        if i < 14 { t.at[i] = std.num.min(s, e.updated_at) }
+    }
+    t
+}
+
+fn times_of(versions: [view vault.entry.Entry]) -> Vec<Times> {
+    let all: Vec<Times> = Vec.with_capacity(versions.len())
+    for i in 0..versions.len() { all.push(Times.of(versions[i])) }
+    all
+}
+
 /// `e` with only the stamps that say something: older than its
 /// `updated_at`. Every version is sealed so.
 pub fn compact(move e: vault.entry.Entry) -> vault.entry.Entry {
     let at = e.updated_at
+    let some = false
+    e.stamps.for_each { _, s => if s >= at { some = true } }
+    if !some { return e }
     let kept: std.BTreeMap<str, u64> = std.BTreeMap.new()
     e.stamps.for_each { f, s => if s < at { kept.insert(f.clone(), s) } }
     e.stamps = kept
@@ -130,12 +179,15 @@ pub fn stamped(entry: vault.entry.Entry, previous: Option<vault.entry.Entry>) ->
     if entry.deleted || vault.activity.is_record(entry.id) {
         return out
     }
-    for f in FIELDS {
+    let before: Option<Times> = match previous { .Some(p) => if p.deleted { .None } else { .Some(Times.of(p)) }, .None => .None }
+    for i in 0..FIELDS.len() {
         let at = entry.updated_at
         if previous is .Some(p) {
-            if !p.deleted && same(entry, p, f) { at = std.num.min(stamp(p, f), entry.updated_at) }
+            if before is .Some(times) {
+                if same(entry, p, i) { at = std.num.min(times.at[i], at) }
+            }
         }
-        out.stamps.insert(f.clone(), at)
+        out.stamps.insert(FIELDS[i].clone(), at)
     }
     out
 }
@@ -152,16 +204,9 @@ const LATER: u64 = 2
 /// `LATER`, or the last there is for one dated by a clock gone wrong.
 pub fn after(newest: u64) -> u64 { std.u64.saturating_add(newest, LATER) }
 
-/// The first of the orders that is not equal.
-fn first(orders: [std.Ordering]) -> std.Ordering {
-    for o in orders {
-        if o != .Equal { return o }
-    }
-    .Equal
-}
-
 fn longer(a: str, b: str) -> std.Ordering {
-    first([a.len().cmp(b.len()), std.text.cmp(a, b)])
+    let n = a.len().cmp(b.len())
+    if n != .Equal { n } else { std.text.cmp(a, b) }
 }
 
 /// `false` before `true`.
@@ -182,29 +227,39 @@ fn algorithm(a: vault.entry.Algorithm) -> u8 {
 }
 
 fn codes(a: vault.entry.Totp, b: vault.entry.Totp) -> std.Ordering {
-    first([
-        std.text.cmp(a.secret, b.secret),
-        std.text.cmp(a.issuer, b.issuer),
-        std.text.cmp(a.account, b.account),
-        a.digits.cmp(b.digits),
-        a.period.cmp(b.period),
-        algorithm(a.algorithm).cmp(algorithm(b.algorithm)),
-        a.piece.cmp(b.piece),
-        flags(a.alone, b.alone),
-        flags(a.fixed, b.fixed),
-    ])
+    let o = std.text.cmp(a.secret, b.secret)
+    if o != .Equal { return o }
+    o = std.text.cmp(a.issuer, b.issuer)
+    if o != .Equal { return o }
+    o = std.text.cmp(a.account, b.account)
+    if o != .Equal { return o }
+    o = a.digits.cmp(b.digits)
+    if o != .Equal { return o }
+    o = a.period.cmp(b.period)
+    if o != .Equal { return o }
+    o = algorithm(a.algorithm).cmp(algorithm(b.algorithm))
+    if o != .Equal { return o }
+    o = a.piece.cmp(b.piece)
+    if o != .Equal { return o }
+    o = flags(a.alone, b.alone)
+    if o != .Equal { return o }
+    flags(a.fixed, b.fixed)
 }
 
 fn passkeys(a: vault.entry.Passkey, b: vault.entry.Passkey) -> std.Ordering {
-    first([
-        std.text.cmp(a.rp_id, b.rp_id),
-        bytes(a.credential_id, b.credential_id),
-        bytes(a.user_handle, b.user_handle),
-        std.text.cmp(a.user_name, b.user_name),
-        std.text.cmp(a.user_display_name, b.user_display_name),
-        bytes(a.private_key, b.private_key),
-        a.created_at.cmp(b.created_at),
-    ])
+    let o = std.text.cmp(a.rp_id, b.rp_id)
+    if o != .Equal { return o }
+    o = bytes(a.credential_id, b.credential_id)
+    if o != .Equal { return o }
+    o = bytes(a.user_handle, b.user_handle)
+    if o != .Equal { return o }
+    o = std.text.cmp(a.user_name, b.user_name)
+    if o != .Equal { return o }
+    o = std.text.cmp(a.user_display_name, b.user_display_name)
+    if o != .Equal { return o }
+    o = bytes(a.private_key, b.private_key)
+    if o != .Equal { return o }
+    a.created_at.cmp(b.created_at)
 }
 
 /// Two maps as Rust orders them: member by member in the order of the keys,
@@ -222,28 +277,35 @@ fn maps(a: std.BTreeMap<str, str>, b: std.BTreeMap<str, str>) -> std.Ordering {
 }
 
 fn items(a: vault.entry.Item, b: vault.entry.Item) -> std.Ordering {
-    first([
-        std.text.cmp(a.kind, b.kind),
-        std.text.cmp(a.title, b.title),
-        maps(a.fields, b.fields),
-        std.text.cmp(a.folder, b.folder),
-    ])
+    let o = std.text.cmp(a.kind, b.kind)
+    if o != .Equal { return o }
+    o = std.text.cmp(a.title, b.title)
+    if o != .Equal { return o }
+    o = maps(a.fields, b.fields)
+    if o != .Equal { return o }
+    std.text.cmp(a.folder, b.folder)
 }
 
 fn files(a: vault.entry.FileRef, b: vault.entry.FileRef) -> std.Ordering {
-    first([
-        std.text.cmp(a.label, b.label),
-        std.text.cmp(a.name, b.name),
-        std.text.cmp(a.mime, b.mime),
-        a.size.cmp(b.size),
-        std.text.cmp(a.blob, b.blob),
-        std.text.cmp(a.key, b.key),
-        std.text.cmp(a.folder, b.folder),
-    ])
+    let o = std.text.cmp(a.label, b.label)
+    if o != .Equal { return o }
+    o = std.text.cmp(a.name, b.name)
+    if o != .Equal { return o }
+    o = std.text.cmp(a.mime, b.mime)
+    if o != .Equal { return o }
+    o = a.size.cmp(b.size)
+    if o != .Equal { return o }
+    o = std.text.cmp(a.blob, b.blob)
+    if o != .Equal { return o }
+    o = std.text.cmp(a.key, b.key)
+    if o != .Equal { return o }
+    std.text.cmp(a.folder, b.folder)
 }
 
 fn factors(a: vault.entry.SecondFactor, b: vault.entry.SecondFactor) -> std.Ordering {
-    first([std.text.cmp(a.method, b.method), std.text.cmp(a.detail, b.detail)])
+    let o = std.text.cmp(a.method, b.method)
+    if o != .Equal { return o }
+    std.text.cmp(a.detail, b.detail)
 }
 
 fn lists(a: [str], b: [str]) -> std.Ordering {
@@ -270,34 +332,32 @@ fn optional<T>(a: Option<T>, b: Option<T>, by: |T, T| -> std.Ordering) -> std.Or
 /// decide. Longer text is greater, so notes put together from two stay
 /// together; something is greater than nothing; `quick` is greater off, so
 /// that no tie copies a login into a device's quick tier.
-fn order(a: vault.entry.Entry, b: vault.entry.Entry, field: str) -> std.Ordering {
+fn order(a: vault.entry.Entry, b: vault.entry.Entry, field: u64) -> std.Ordering {
     match field {
-        "host" => longer(a.host, b.host),
-        "username" => longer(a.username, b.username),
-        "password" => longer(a.password, b.password),
-        "notes" => longer(a.notes, b.notes),
-        "quick" => flags(b.quick, a.quick),
-        "totp" => optional(a.totp, b.totp) { x, y => codes(x, y) },
-        "passkey" => optional(a.passkey, b.passkey) { x, y => passkeys(x, y) },
-        "item" => optional(a.item, b.item) { x, y => items(x, y) },
-        "file" => optional(a.file, b.file) { x, y => files(x, y) },
-        "login_url" => optional(a.login_url, b.login_url) { x, y => std.text.cmp(x, y) },
-        "retired_at" => a.retired_at.cmp(b.retired_at),
-        "second_factor" => optional(a.second_factor, b.second_factor) { x, y => factors(x, y) },
-        "label" => longer(a.label, b.label),
-        "alt_hosts" => lists(a.alt_hosts, b.alt_hosts),
+        0 => longer(a.host, b.host),
+        1 => longer(a.username, b.username),
+        2 => longer(a.password, b.password),
+        3 => longer(a.notes, b.notes),
+        4 => flags(b.quick, a.quick),
+        5 => optional(a.totp, b.totp) { x, y => codes(x, y) },
+        6 => optional(a.passkey, b.passkey) { x, y => passkeys(x, y) },
+        7 => optional(a.item, b.item) { x, y => items(x, y) },
+        8 => optional(a.file, b.file) { x, y => files(x, y) },
+        9 => optional(a.login_url, b.login_url) { x, y => std.text.cmp(x, y) },
+        10 => a.retired_at.cmp(b.retired_at),
+        11 => optional(a.second_factor, b.second_factor) { x, y => factors(x, y) },
+        12 => longer(a.label, b.label),
+        13 => lists(a.alt_hosts, b.alt_hosts),
         _ => .Equal,
     }
 }
 
-/// The version that changed `field` last.
-fn newest_change(versions: [view vault.entry.Entry], field: str) -> view vault.entry.Entry from { versions } {
-    let best: view vault.entry.Entry = versions[0]
+/// The place of the version that changed `field` last.
+fn newest_change(versions: [view vault.entry.Entry], times: [Times], field: u64) -> u64 {
+    let best: u64 = 0
     for i in 1..versions.len() {
-        let v: view vault.entry.Entry = versions[i]
-        let by_time = stamp(best, field).cmp(stamp(v, field))
-        let o = if by_time == .Equal { order(best, v, field) } else { by_time }
-        if o != .Greater { best = v }
+        let (a, b) = (times[best].at[field], times[i].at[field])
+        if a < b || (a == b && order(versions[best], versions[i], field) != .Greater) { best = i }
     }
     best
 }
@@ -305,15 +365,18 @@ fn newest_change(versions: [view vault.entry.Entry], field: str) -> view vault.e
 /// `to` with each field as the version that changed it last has it, the
 /// change times and the password history with them, and nothing of a locked
 /// save's own.
-fn take_newest(mut to: vault.entry.Entry, versions: [view vault.entry.Entry]) {
+///
+/// Only stamps under `before` are kept (`compact`).
+fn take_newest(mut to: vault.entry.Entry, versions: [view vault.entry.Entry], times: [Times], before: u64) {
     let stamps: std.BTreeMap<str, u64> = std.BTreeMap.new()
-    for f in FIELDS {
-        let best = newest_change(versions, f)
-        if !same(to, best, f) { take(mut to, best, f) }
-        stamps.insert(f.clone(), stamp(best, f))
+    for i in 0..FIELDS.len() {
+        let best = newest_change(versions, times, i)
+        if !same(to, versions[best], i) { take(mut to, versions[best], i) }
+        let at = times[best].at[i]
+        if at < before || before == std.u64.MAX { stamps.insert(FIELDS[i].clone(), at) }
     }
     to.stamps = stamps
-    let past = past_passwords(to.password, versions)
+    let past = past_passwords(to.password, versions, times)
     // Room for them all: a list that grows leaves short passwords behind.
     let history: Vec<vault.entry.PastPassword> = Vec.with_capacity(past.len())
     for p in past {
@@ -335,8 +398,12 @@ fn take_newest(mut to: vault.entry.Entry, versions: [view vault.entry.Entry]) {
 pub fn normal(e: vault.entry.Entry) -> vault.entry.Entry {
     let out = e.clone()
     if e.deleted { return out }
-    take_newest(mut out, [e])
-    compact(move out)
+    // Its own fields are the newest there are, and its date is what
+    // `compact` goes by.
+    let alone: Vec<view vault.entry.Entry> = [e]
+    take_newest(mut out, alone, [Times.of(e)], e.updated_at)
+    if e.updated_at == std.u64.MAX { return compact(move out) }
+    out
 }
 
 /// Whether `id` is a record the app keeps for itself in the vault (a
@@ -357,20 +424,75 @@ fn Past.text(p: Past, versions: [view vault.entry.Entry]) -> view str from { ver
 /// is lost to a merge. One that was some version's own is dated when it was
 /// set there: no device saw it stop being the password. One in several
 /// histories has the latest of its dates.
-fn past_passwords(password: str, versions: [view vault.entry.Entry]) -> Vec<Past> {
-    let all: Vec<Past> = []
+fn past_passwords(password: str, versions: [view vault.entry.Entry], times: [Times]) -> Vec<Past> {
+    let count: u64 = 0
+    for i in 0..versions.len() { count = count + versions[i].password_history.len() + 1 }
+    // Few: each is looked for among those found. The work grows with the
+    // square of their number, and a login someone else shares can have any.
+    let once = if count <= 100 { few(password, versions, times, count) } else { many(password, versions, times, count) }
+    // Newest first; the order of the passwords themselves where dates tie.
+    once.sort_by { (a: Past, b: Past) -> std.Ordering =>
+        if a.at != b.at { b.at.cmp(a.at) } else { std.text.cmp(a.text(versions), b.text(versions)) }
+    }
+    // One more while the login has no password: were one of these in use
+    // again elsewhere, it would leave a place, and the password to fill it
+    // would be gone or not by what merged first.
+    once.truncate(vault.entry.PASSWORD_HISTORY + if password.is_empty() { 1 } else { 0 })
+    once
+}
+
+/// The password at `place` of version `i`.
+@inline
+fn past_at(i: u64, place: u64, versions: [view vault.entry.Entry], times: [Times]) -> Past {
+    let set = times[i].at[2]
+    let v: view vault.entry.Entry = versions[i]
+    // What a version replaced it replaced by the time it set its own.
+    let at = if place < v.password_history.len() { std.num.min(v.password_history[place].replaced_at, set) } else { set }
+    Past { version: i, place, at }
+}
+
+/// `a == b`, told by the first byte for most that differ; neither is empty.
+@inline(always)
+fn alike(a: [u8], b: [u8]) -> bool { a.len() == b.len() && a[0] == b[0] && std.bytes.eq(a, b) }
+
+/// Each password that is not `password` nor empty, once, with its latest date.
+fn few(password: str, versions: [view vault.entry.Entry], times: [Times], count: u64) -> Vec<Past> {
+    let once: Vec<Past> = Vec.with_capacity(count)
     for i in 0..versions.len() {
-        let v: view vault.entry.Entry = versions[i]
-        let set = stamp(v, "password")
-        for k in 0..v.password_history.len() {
-            // What a version replaced it replaced by the time it set its own.
-            all.push(Past { version: i, place: k, at: std.num.min(v.password_history[k].replaced_at, set) })
+        // Versions of a login mostly have the same history: the next is looked
+        // for first where the last one's neighbour was.
+        let next: u64 = 0
+        for k in 0..=versions[i].password_history.len() {
+            let p = past_at(i, k, versions, times)
+            let t = p.text(versions)
+            if t.is_empty() || t == password { continue }
+            let at = once.len()
+            if next < at && alike(once[next].text(versions), t) {
+                at = next
+            } else {
+                for j in 0..once.len() { if alike(once[j].text(versions), t) { at = j; break } }
+            }
+            next = at + 1
+            if at == once.len() {
+                once.push(p)
+            } else if p.at > once[at].at {
+                once[at].at = p.at
+            }
         }
-        all.push(Past { version: i, place: v.password_history.len(), at: set })
+    }
+    once
+}
+
+/// `few`, by sorting.
+fn many(password: str, versions: [view vault.entry.Entry], times: [Times], count: u64) -> Vec<Past> {
+    let all: Vec<Past> = Vec.with_capacity(count)
+    for i in 0..versions.len() {
+        for k in 0..=versions[i].password_history.len() { all.push(past_at(i, k, versions, times)) }
     }
     // Each password's latest first, then the first of each.
     all.sort_by { (a: Past, b: Past) -> std.Ordering =>
-        first([std.text.cmp(a.text(versions), b.text(versions)), b.at.cmp(a.at)])
+        let o = std.text.cmp(a.text(versions), b.text(versions))
+        if o != .Equal { o } else { b.at.cmp(a.at) }
     }
     let once: Vec<Past> = []
     for p in all {
@@ -379,14 +501,6 @@ fn past_passwords(password: str, versions: [view vault.entry.Entry]) -> Vec<Past
         if once.len() > 0 && once[once.len() - 1].text(versions) == t { continue }
         once.push(p)
     }
-    // Newest first; the order of the passwords themselves where dates tie.
-    once.sort_by { (a: Past, b: Past) -> std.Ordering =>
-        first([b.at.cmp(a.at), std.text.cmp(a.text(versions), b.text(versions))])
-    }
-    // One more while the login has no password: were one of these in use
-    // again elsewhere, it would leave a place, and the password to fill it
-    // would be gone or not by what merged first.
-    once.truncate(vault.entry.PASSWORD_HISTORY + if password.is_empty() { 1 } else { 0 })
     once
 }
 
@@ -427,36 +541,45 @@ pub fn merge_versions(newest: vault.entry.Entry, others: [vault.entry.Entry]) ->
     // another (a later edit on the same device, a login taken in and then
     // edited) is not merged again.
     let values_only = is_app_record(newest.id)
-    let has_all = for f in FIELDS {
-        let best = newest_change(versions, f)
-        if !same(best, newest, f) || (!values_only && stamp(best, f) != stamp(newest, f)) { break false }
+    let times = times_of(versions)
+    let has_all = for i in 0..FIELDS.len() {
+        let best = newest_change(versions, times, i)
+        // The first version is `newest`.
+        if best == 0 { continue }
+        if !same(versions[best], newest, i) || (!values_only && times[best].at[i] != times[0].at[i]) { break false }
     } else {
         true
     }
     if has_all && !values_only {
         let alone: Vec<view vault.entry.Entry> = [newest]
         has_all = created_at == newest.created_at && same_past(
-            past_passwords(newest.password, versions),
+            past_passwords(newest.password, versions, times),
             versions,
-            past_passwords(newest.password, alone),
+            past_passwords(newest.password, alone, times[..1]),
             alone,
         )
     }
     if has_all { return .None }
     let merged = newest.clone()
-    take_newest(mut merged, versions)
+    take_newest(mut merged, versions, times, std.u64.MAX)
     merged.created_at = created_at
     .Some(merged)
 }
 
 /// Notes `a` and `b` as one: both kept, unless one already holds the other.
 fn both_notes(a: str, b: str) -> str {
-    if a.contains(b) {
+    // The shorter in the longer: the other way round there is no room.
+    if a.len() >= b.len() && (if a.len() == b.len() { a == b } else { a.contains(b) }) {
         a.clone()
-    } else if b.contains(a) {
+    } else if b.len() > a.len() && b.contains(a) {
         b.clone()
     } else {
-        "$a\n\n$b"
+        // As long as it gets, so that it never moves and leaves a copy.
+        let both = std.text.with_capacity(a.len() + 2 + b.len())
+        both.push(a)
+        both.push("\n\n")
+        both.push(b)
+        both
     }
 }
 
@@ -486,15 +609,18 @@ pub fn combine(logins: [vault.entry.Entry]) -> Option<vault.entry.Entry> needs {
         sorted.push(move e)
     }
     let keep: view vault.entry.Entry = sorted[0]
-    let alt: Vec<str> = []
+    let count: u64 = 0
+    for i in 0..sorted.len() { count = count + sorted[i].alt_hosts.len() }
+    let alt: Vec<str> = Vec.with_capacity(count)
     for e in sorted {
         for h in e.alt_hosts { alt.push(h.clone()) }
     }
     // The site the merge will have. Asked first: this can fail, and nothing
     // secret is copied yet.
-    let alt_hosts = vault.sites.clean_alt_hosts(newest_change(sorted, "host").host, alt)
+    let times = times_of(sorted)
+    let alt_hosts = vault.sites.clean_alt_hosts(sorted[newest_change(sorted, times, 0)].host, alt)
     let merged = keep.to_owned()
-    take_newest(mut merged, sorted)
+    take_newest(mut merged, sorted, times, std.u64.MAX)
     let notes = ""
     for e in sorted {
         // Empty notes are in any others.

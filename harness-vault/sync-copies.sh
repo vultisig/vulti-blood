@@ -42,7 +42,7 @@ sed -e 's/^namespace merge$/namespace vault.merge/' \
     -e 's/merge\.entry\./vault.entry./g; s/merge\.activity\./vault.activity./g' \
     -e 's/^pub fn combine(logins: \[vault\.entry\.Entry\], domains: \[merge\.quick\.Domain\]) -> Option<vault\.entry\.Entry>$/pub fn combine(logins: [vault.entry.Entry]) -> Option<vault.entry.Entry> needs { vault.sites.Psl }/' \
     -e '/^    fails { merge\.quick\.UnknownDomain }$/d' \
-    -e 's/merge\.quick\.clean_alt_hosts(newest_change(sorted, "host")\.host, alt, domains)?/vault.sites.clean_alt_hosts(newest_change(sorted, "host").host, alt)/' \
+    -e 's/merge\.quick\.clean_alt_hosts(\(.*\), alt, domains)?/vault.sites.clean_alt_hosts(\1, alt)/' \
     -e 's/^fn is_app_record(/pub fn is_app_record(/' \
     blood/merge/merge.blood | put blood/merge/merge.blood $d/merge.blood
 sed -e 's/^namespace quick\.sites$/namespace vault.sites/' blood/quick/sites.blood | put blood/quick/sites.blood $d/sites.blood
@@ -63,6 +63,11 @@ sed -e 's/^namespace seal3$/namespace vault.seal3/' -e '/^ *\/\//!s/\bseal3\.sha
     blood/seal3/seal3.blood | put blood/seal3/seal3.blood $d/seal3.blood
 for f in params field poly kpke mlkem; do
     sed -e 's/^namespace mlkem$/namespace vault.seal3.mlkem/' blood/mlkem/$f.blood | put blood/mlkem/$f.blood $d/mlkem_$f.blood
+done
+# unlock for P-384, on the same.
+for f in unlock_p384 stack; do
+    sed -e 's/^namespace unlock\b/namespace vault.unlock/' -e '/^ *\/\//!s/\bunlock\.\(BadPartial\|cover_stack\)/vault.unlock.\1/g; /^ *\/\//!s/\bunlock\.shares\./vault.shares./g' \
+        blood/unlock/$f.blood | put blood/unlock/$f.blood $d/unlock_${f#unlock_}.blood
 done
 # vault3, on the same P-384, seal3, ML-DSA key and HKDF.
 sed -e 's/^namespace vault3$/namespace vault.vault3/' -e '/^ *\/\//!s/\bvault3\.seal3\.xchacha\./vault.xchacha./g; /^ *\/\//!s/\bvault3\.\(shares\|seal3\|pqid\)\./vault.\1./g' \

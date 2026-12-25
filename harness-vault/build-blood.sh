@@ -6,6 +6,9 @@
 #
 # VV_PKG=<dir> builds another copy of the package (the deliberately broken
 # ones of the report) into VV_OUT=<dir>.
+#
+# With the word `bench`: the package and bench/seam_bench.blood, into
+# target/m-vault/blood-bench, for the benchmark only.
 set -eu
 cd "$(dirname "$0")/.."
 PATH="$HOME/.blood/bin:$PATH"
@@ -15,6 +18,13 @@ want=$(sed 's/(#[0-9a-f]*, /(/' BLOOD_VERSION)
 have=$(blood --version | sed 's/(#[0-9a-f]*, /(/')
 [ "$want" = "$have" ] || { echo "installed '$have', pinned '$want'" >&2; exit 1; }
 if [ -z "${VV_PKG:-}" ]; then harness-vault/sync-copies.sh --check; fi
+if [ "${1:-}" = bench ]; then
+    VV_PKG=$(pwd)/target/m-vault/bench-pkg VV_OUT=${VV_OUT:-$(pwd)/target/m-vault/blood-bench}
+    mkdir -p "$VV_PKG"
+    # Copies of files that are gone from the package would be built too.
+    find "$VV_PKG" -maxdepth 1 -name "*.blood" -type f -delete
+    cp blood/vault/*.blood harness-vault/bench/seam_bench.blood "$VV_PKG/"
+fi
 out=${VV_OUT:-$(pwd)/target/m-vault/blood}
 mkdir -p "$out"
 cd "${VV_PKG:-blood/vault}"

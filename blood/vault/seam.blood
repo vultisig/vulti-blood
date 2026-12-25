@@ -15,7 +15,7 @@
 // records of `kept` into it, and releases it at the end. The harness has them
 // because it gave the random bytes they came from.
 //
-// The modules without a finished port (unlock, pq_share's interpolate), the random bytes and the Public Suffix List are the HOST's
+// The modules without a finished port (pq_share's interpolate), the random bytes and the Public Suffix List are the HOST's
 // (`vv_host_*`).
 namespace vault.seam
 
@@ -23,7 +23,7 @@ const BAD_ARG: i64 = -101
 const TOO_SMALL: i64 = -102
 
 pub extern service Host {
-    /// One call of `Up`, by its place in upstream.blood (1 to 3).
+    /// One call of `Up`, by its place in upstream.blood (1).
     fn up(op: i64, a: [u8], b: [u8], c: [u8], d: [u8], mut out: [u8]) -> i64 = "vv_host_up";
     fn random(mut out: [u8]) -> i32 = "vv_host_random";
     /// `psl::domain_str`: the domain into `out` and its length, or -1.
@@ -44,9 +44,7 @@ pub layer Random: vault.shares.Vc needs { Host } {
 }
 
 pub layer Modules: vault.Up needs { Host } {
-    fn unlock_partial(share: [u8], ephemeral: [u8], mut out: [u8]) -> i64 { Host.up(1, share, ephemeral, "", "", mut out) }
-    fn unlock_combine(shares: [u8], ephemeral: [u8], partials: [u8], mut out: [u8]) -> i64 { Host.up(2, shares, ephemeral, partials, "", mut out) }
-    fn interpolate(shares: [u8], mut out: [u8]) -> i64 { Host.up(3, shares, "", "", "", mut out) }
+    fn interpolate(shares: [u8], mut out: [u8]) -> i64 { Host.up(1, shares, "", "", "", mut out) }
 }
 
 /// Where each length-prefixed piece of `b` lies.
@@ -100,6 +98,10 @@ pub fn public(b: [u8]) -> vault.VaultPublic fails { vault.Error } {
 
 pub fn point(b: [u8]) -> vault.shares.c384.Public fails { vault.Error } {
     try { vault.shares.c384.decode(b)? } catch { _ => { fail .Upstream } }
+}
+
+pub fn partials(json: [u8]) -> Vec<vault.unlock.u384.PartialUnlock> fails { vault.Error } {
+    try { vault.unlock.u384.partials_from_json(json)? } catch { _ => { fail .Upstream } }
 }
 
 fn put_piece(mut res: std.bytes.Bytes, b: [u8]) {
@@ -172,7 +174,9 @@ fn open_call(op: i64, n: u64, a: [u8], b: [u8], c: [u8], d: [u8], mut res: std.b
         let .Some(v) = vault.VaultPublic.parse(a) else { return false }
         v.write_json(mut res)
     } else if op == 11 {
-        res.push_bytes(public(a)?.challenge()?)
+        let r: [u8; 49] = [0; 49]
+        vault.shares.c384.encode(public(a)?.challenge()?, mut r)
+        res.push_bytes(r)
     } else if op == 12 {
         return public(a)?.same_keys(public(b)?)
     } else if op == 13 {
@@ -188,7 +192,7 @@ fn open_call(op: i64, n: u64, a: [u8], b: [u8], c: [u8], d: [u8], mut res: std.b
         let v = public(a)?
         let shares = try { vault.shares.s384.PublicShares.from_json(b)? } catch { _ => { fail .Upstream } }
         let group = shares.group_public
-        let u = v.unlock(shares, c, d)?
+        let u = v.unlock(shares, partials(c)?, d)?
         let bad: Option<vault.Error> = try { put_session(mut res, u, group)?; .None } catch { e => .Some(e) }
         u.release()
         if bad is .Some(e) { fail e }
