@@ -111,6 +111,24 @@ fn twice_and_out_of_order() {
         let map = a.iter().map(|(i, v)| format!(r#""{i}":"b:{v}""#)).collect::<Vec<_>>().join(",");
         let dj = format!(r#"{{"records":[],"retired":{{{map}}}}}"#);
         both(t, "delta", Call { op: 3, a: dj.as_bytes(), ..Default::default() }, some(serde_json::from_str::<Delta>(&dj).ok().map(|x| logs::to_json(&x))));
+        // Bytes that are no UTF-8 in one of the ids (every quote starts or ends
+        // one, or a name).
+        for (op, what, doc) in [(1, "log", &dj), (2, "summary", &sj), (3, "delta", &dj)] {
+            let mut b = doc.replace("\"records\":[]", if op == 1 { "\"records\":{}" } else { "\"records\":[]" }).into_bytes();
+            let hex: Vec<usize> = (0..b.len()).filter(|&i| b[i].is_ascii_digit()).collect();
+            if hex.is_empty() {
+                continue;
+            }
+            let at = *r.pick(&hex);
+            let bad: &[u8] = *r.pick(&[&b"\xff"[..], b"\xc3", b"\xed\xa0\x80", b"\xc0\x80", b"\xf5\x80\x80\x80", b"\xc3\xa9"]);
+            b.splice(at..at + 1, bad.iter().copied());
+            let rust = match op {
+                1 => serde_json::from_slice::<VaultLog>(&b).ok().map(|x| log_json(&x)),
+                2 => serde_json::from_slice::<Summary>(&b).ok().map(|x| logs::to_json(&x)),
+                _ => serde_json::from_slice::<Delta>(&b).ok().map(|x| logs::to_json(&x)),
+            };
+            both(t, what, Call { op, log: &b, a: &b, ..Default::default() }, some(rust));
+        }
         both(t, "split", Call { op: 17, n: 300, a: dj.as_bytes(), ..Default::default() }, yes(pieces(serde_json::from_str::<Delta>(&dj).unwrap().split(300).iter().map(logs::to_json))));
     });
 }

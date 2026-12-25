@@ -28,7 +28,7 @@ FAULTS = {
     'bad-der-a-bad-retirement': ('log.blood', 'sig_of_der(der, mut sig)? } catch { _ => { fail MALFORMED } }', 'sig_of_der(der, mut sig)? } catch { _ => { fail .BadRetirement } }', 'applying'),
     'batch-id-not-checked': ('log.blood', '                if batch_id(m) != b { fail .BadRetirement }\n', '', 'applying'),
     'batches-always-written': ('log.blood', '    if !m.is_empty() {\n        out.push_str(",\\"batches\\":")', '    if true {\n        out.push_str(",\\"batches\\":")', 'json_read_and_written'),
-    'ids-not-utf8-taken': ('log.blood', '{ std.bytes.validate_utf8(t)?; true }', '{ if false { std.bytes.validate_utf8(t)? }; true }', 'json_read_and_written'),
+    'ids-not-utf8-taken': ('log.blood', '{ std.bytes.validate_utf8(t)?; true }', '{ if false { std.bytes.validate_utf8(t)? }; true }', 'twice_and_out_of_order'),
     'null-batches-taken': ('log.blood', '    if !n.is_map() { return .None }\n    let it = n.members()\n', '    if n.is_null() { return .Some(out) }\n    if !n.is_map() { return .None }\n    let it = n.members()\n', 'json_read_and_written'),
     'split-by-record-only': ('log.blood', '    if !one_batch(retired) { retired.sort_by { a, b => std.text.cmp(a.value, b.value) } }\n', '', 'split'),
     'split-big-counts': ('log.blood', 'let big = if FRAME + takes > max { takes } else { 0 }', 'let big: u64 = 0', 'split'),
