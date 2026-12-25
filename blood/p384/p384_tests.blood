@@ -1,0 +1,467 @@
+// Known answers and edges. The published vectors are in vectors_tests.blood,
+// generated from the vector files of the cached crate sources by
+// harness-p384/gen-vectors.py; the helpers they call are here. Nothing in
+// this file is a vector typed from memory: where a value is written out, the
+// harness checks the same value against the Rust crate (tests/vectors.rs).
+namespace p384.tests
+
+fn unhex(s: str) -> Vec<u8> { std.enc.hex_decode_vec(s) ?? [] }
+
+fn hex(b: [u8]) -> str { std.enc.hex_str(b) }
+
+/// The SEC1 bytes of a point, in hex; "failed" if it cannot be.
+fn enc(p: p384.Point, compress: bool) -> str {
+    let out: [u8; 97] = [0; 97]
+    let n = try { p384.encode(p384.to_affine(p), compress, mut out)? } catch { _ => { return "failed" } }
+    hex(out[0..n])
+}
+
+fn enc_affine(a: p384.Affine) -> str { enc(p384.point_of(a), false) }
+
+/// Decodes and encodes again, or says how it was refused.
+fn recode(h: str, compress: bool) -> str {
+    let a = try { p384.decode(unhex(h))? } catch { e => { return "refused" } }
+    enc(p384.point_of(a), compress)
+}
+
+fn key_ok(h: str) -> bool {
+    try { let _ = p384.decode_key(unhex(h))?; true } catch { _ => false }
+}
+
+fn limbs(h: str) -> [u64; 6] { p384.limbs_of(unhex(h)) }
+
+fn fhex(x: [u64; 6], md: p384.Modulus) -> str {
+    let out: [u8; 48] = [0; 48]
+    p384.bytes_of(p384.from_mont(x, md), mut out)
+    hex(out)
+}
+
+fn fe(h: str, md: p384.Modulus) -> [u64; 6] { p384.to_mont(limbs(h), md) }
+
+const G_X: str = "aa87ca22be8b05378eb1c71ef320ad746e1d3b628ba79b9859f741e082542a385502f25dbf55296c3a545e3872760ab7"
+const G_Y: str = "3617de4a96262c6f5d9e98bf9292dc29f8f41dbd289a147ce9da3113b5f0b8c00a60b1ce1d7e819d7a431d7c90ea0e5f"
+const P_HEX: str = "fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff"
+const P_MINUS_1: str = "fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000fffffffe"
+const N_HEX: str = "ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973"
+const N_MINUS_1: str = "ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52972"
+const ZERO: str = "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+const ONE: str = "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"
+
+// ------------------------------------------------- helpers of the vectors
+
+fn kat_mul(k: str, x: str, y: str) {
+    let want = "04${x}${y}"
+    let s = limbs(k)
+    assert enc(p384.mul_base(s), false) == want
+    assert enc(p384.mul(p384.generator(), s), false) == want
+    // And through the bytes, compressed.
+    assert recode(want, false) == want
+    assert recode(recode(want, true), false) == want
+}
+
+fn kat_siggen(d: str, qx: str, qy: str, k: str, m: str, r: str, s: str) {
+    let key = "04${qx}${qy}"
+    assert enc(p384.mul_base(limbs(d)), false) == key
+    let sig: [u8; 96] = [0; 96]
+    let ok = try { p384.sign_prehash_with_nonce(unhex(d), unhex(m), unhex(k), mut sig)?; true } catch { _ => false }
+    assert ok
+    assert hex(sig) == "${r}${s}"
+    assert verdict(key, m, "${r}${s}") == "valid"
+    // Its own nonce (RFC 6979) gives another signature, as valid.
+    let own: [u8; 96] = [0; 96]
+    let ok2 = try { p384.sign_prehash(unhex(d), unhex(m), mut own)?; true } catch { _ => false }
+    assert ok2
+    assert hex(own) != "${r}${s}"
+    assert verdict(key, m, hex(own)) == "valid"
+}
+
+/// "valid", "not valid", or how the key or the signature was refused, for a
+/// digest and r ‖ s.
+fn verdict(key: str, digest: str, sig: str) -> str {
+    try {
+        if p384.verify_prehash(unhex(key), unhex(digest), unhex(sig))? { "valid" } else { "not valid" }
+    } catch {
+        p384.Error.BadPoint => "bad key",
+        p384.Error.BadSignature => "bad signature",
+        _ => "other",
+    }
+}
+
+fn kat_rfc6979(x: str, msg: str, want: str) {
+    let sig: [u8; 96] = [0; 96]
+    let ok = try { p384.sign(unhex(x), unhex(msg), mut sig)?; true } catch { _ => false }
+    assert ok
+    assert hex(sig) == want
+    let key = unhex(enc(p384.mul_base(limbs(x)), false))
+    let good = try { p384.verify(key, unhex(msg), sig)? } catch { _ => false }
+    assert good
+}
+
+fn kat_prehash(x: str, digest: str, want: str) {
+    let sig: [u8; 96] = [0; 96]
+    let ok = try { p384.sign_prehash(unhex(x), unhex(digest), mut sig)?; true } catch { _ => false }
+    assert ok
+    assert hex(sig) == want
+    assert verdict(enc(p384.mul_base(limbs(x)), true), digest, want) == "valid"
+}
+
+fn kat_wycheproof(i: u64, x: str, y: str, msg: str, der: str, pass: bool) needs { std.test.Asserts } {
+    let key = unhex("04${x}${y}")
+    let sig: [u8; 96] = [0; 96]
+    let got = try {
+        p384.sig_of_der(unhex(der), mut sig)?
+        p384.verify(key, unhex(msg), sig)?
+    } catch { _ => false }
+    if got != pass { std.test.fail_msg("Wycheproof vector ${i}: got ${got}, want ${pass}") }
+}
+
+// ------------------------------------------------------- field and scalars
+
+test "field: the edges of p" {
+    let f = p384.FP
+    let m1 = fe(P_MINUS_1, f)
+    let one = fe(ONE, f)
+    let zero = fe(ZERO, f)
+    // (p-1) + 1 = 0, 0 - 1 = p-1, (p-1)^2 = 1, -(0) = 0, -(1) = p-1
+    assert fhex(p384.madd(m1, one, f), f) == ZERO
+    assert fhex(p384.msub(zero, one, f), f) == P_MINUS_1
+    assert fhex(p384.msqr(m1, f), f) == ONE
+    assert fhex(p384.mneg(zero, f), f) == ZERO
+    assert fhex(p384.mneg(one, f), f) == P_MINUS_1
+    assert fhex(p384.madd(m1, m1, f), f) == "fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000fffffffd"
+    // 1 / (p-1) = p-1, 1 / 1 = 1, and the "inverse" of 0 is 0.
+    assert fhex(p384.minv(m1, f), f) == P_MINUS_1
+    assert fhex(p384.minv(one, f), f) == ONE
+    assert fhex(p384.minv(zero, f), f) == ZERO
+    assert p384.is_zero(zero) == 1 && p384.is_zero(one) == 0
+    assert p384.eq(m1, m1) == 1 && p384.eq(m1, one) == 0
+}
+
+test "field: a number not below p is refused, p - 1 is not" {
+    assert (try { let _ = p384.canon_of(unhex(P_HEX), p384.FP)?; false } catch { _ => true })
+    assert (try { let _ = p384.canon_of(unhex("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff000000000000000100000000"), p384.FP)?; false } catch { _ => true })
+    assert (try { let _ = p384.canon_of(unhex("ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"), p384.FP)?; false } catch { _ => true })
+    assert (try { let _ = p384.canon_of(unhex(P_MINUS_1), p384.FP)?; true } catch { _ => false })
+    // 47 and 49 bytes.
+    assert (try { let _ = p384.canon_of(unhex(P_MINUS_1)[1..48], p384.FP)?; false } catch { _ => true })
+    assert (try { let _ = p384.canon_of(unhex("00${ONE}"), p384.FP)?; false } catch { _ => true })
+}
+
+test "field: square roots" {
+    let f = p384.FP
+    // 4 has one; its square is 4. A root of x^2 is x or -x.
+    let (r, ok) = p384.fsqrt(fe("000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004", f))
+    assert ok == 1
+    assert fhex(p384.msqr(r, f), f) == "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004"
+    let x = fe(G_X, f)
+    let (r2, ok2) = p384.fsqrt(p384.msqr(x, f))
+    assert ok2 == 1
+    assert fhex(r2, f) == G_X || fhex(p384.mneg(r2, f), f) == G_X
+    // -1 has none (p is 3 mod 4), and 0 has 0.
+    let (_, ok3) = p384.fsqrt(fe(P_MINUS_1, f))
+    assert ok3 == 0
+    let (r4, ok4) = p384.fsqrt(fe(ZERO, f))
+    assert ok4 == 1 && p384.is_zero(r4) == 1
+}
+
+test "scalars: the edges of n" {
+    let q = p384.FQ
+    let m1 = fe(N_MINUS_1, q)
+    let one = fe(ONE, q)
+    assert fhex(p384.madd(m1, one, q), q) == ZERO
+    assert fhex(p384.msqr(m1, q), q) == ONE
+    assert fhex(p384.minv(m1, q), q) == N_MINUS_1
+    assert fhex(p384.mmul(p384.minv(fe(G_X, q), q), fe(G_X, q), q), q) == ONE
+    assert (try { let _ = p384.scalar_of(unhex(N_HEX))?; false } catch { _ => true })
+    assert (try { let _ = p384.scalar_of(unhex(N_MINUS_1))?; true } catch { _ => false })
+    assert (try { let _ = p384.scalar_of(unhex(ZERO))?; true } catch { _ => false })
+    // A secret key is not zero.
+    assert (try { let _ = p384.secret_of(unhex(ZERO))?; false } catch { _ => true })
+    assert (try { let _ = p384.secret_of(unhex(ONE))?; true } catch { _ => false })
+}
+
+test "reduction of wide numbers" {
+    // 2^384 mod p and mod n are the Montgomery ones; 96 bytes of ff; nothing.
+    let w = unhex("01${ZERO}")
+    assert fhex(p384.reduce_wide(w, p384.FP), p384.FP) == "000000000000000000000000000000000000000000000000000000000000000100000000ffffffffffffffff00000001"
+    assert fhex(p384.reduce_wide(w, p384.FQ), p384.FQ) == "000000000000000000000000000000000000000000000000389cb27e0bc8d220a7e5f24db74f58851313e695333ad68d"
+    assert fhex(p384.reduce_wide(unhex(""), p384.FP), p384.FP) == ZERO
+    assert fhex(p384.reduce_wide(unhex(P_HEX), p384.FP), p384.FP) == ZERO
+    assert fhex(p384.reduce_wide(unhex(N_HEX), p384.FQ), p384.FQ) == ZERO
+    assert fhex(p384.reduce_wide(unhex("${N_HEX}${N_HEX}"), p384.FQ), p384.FQ) == ZERO
+    assert fhex(p384.reduce_wide(unhex("ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"), p384.FP), p384.FP) == "000000000000000000000000000000010000000200000000fffffffe000000000000000200000000fffffffe00000000"
+}
+
+// ------------------------------------------------------------------ points
+
+test "points: the group law at its special cases" {
+    let g = p384.generator()
+    let o = p384.identity()
+    assert enc(g, false) == "04${G_X}${G_Y}"
+    assert enc(g, true) == "03${G_X}"
+    assert enc(o, true) == "00" && enc(o, false) == "00"
+    assert enc(p384.add(g, g), false) == enc(p384.double(g), false)
+    assert enc(p384.add(g, p384.neg(g)), false) == "00"
+    assert enc(p384.add(g, o), false) == enc(g, false)
+    assert enc(p384.add(o, g), false) == enc(g, false)
+    assert enc(p384.add(o, o), false) == "00"
+    assert enc(p384.double(o), false) == "00"
+    assert enc(p384.neg(o), false) == "00"
+    // (G + 2G) + 3G = 2 (3G), by other roads.
+    let g2 = p384.double(g)
+    let g3 = p384.add(g, g2)
+    assert enc(p384.add(g3, g3), true) == enc(p384.double(g3), true)
+    assert enc(p384.add(p384.add(g, g2), g3), true) == enc(p384.double(g3), true)
+}
+
+test "points: n G is the identity, (n - 1) G is -G, 0 P and k O are the identity" {
+    let g = p384.generator()
+    assert enc(p384.mul(g, limbs(N_HEX)), false) == "00"
+    assert enc(p384.mul(g, limbs(N_MINUS_1)), false) == enc(p384.neg(g), false)
+    assert enc(p384.mul(g, limbs(ZERO)), false) == "00"
+    assert enc(p384.mul(g, limbs(ONE)), false) == enc(g, false)
+    assert enc(p384.mul(p384.identity(), limbs(G_X)), false) == "00"
+    // k (l G) = l (k G)
+    let k = limbs(G_X)
+    let l = limbs(G_Y)
+    assert enc(p384.mul(p384.mul(g, k), l), true) == enc(p384.mul(p384.mul(g, l), k), true)
+}
+
+test "points: what decode takes and refuses" {
+    let g = "04${G_X}${G_Y}"
+    assert recode(g, true) == "03${G_X}"
+    assert recode("03${G_X}", false) == g
+    // The other y for the other tag: -G.
+    let neg = enc(p384.neg(p384.generator()), false)
+    assert recode("02${G_X}", false) == neg
+    assert neg != g
+    // The identity, as a point but not as a key.
+    assert recode("00", true) == "00"
+    assert !key_ok("00")
+    assert key_ok(g) && key_ok("03${G_X}")
+    // Compact: the smaller y of the two.
+    let c = recode("05${G_X}", false)
+    assert c == g || c == neg
+    assert (c == g) == (G_Y < hex(unhex(neg)[49..97]))
+    // Refused: empty, tags, lengths, hybrid forms, coordinates not below p,
+    // off the curve.
+    assert recode("", true) == "refused"
+    assert recode("01", true) == "refused"
+    assert recode("0000", true) == "refused"
+    assert recode("04", true) == "refused"
+    assert recode("06${G_X}${G_Y}", true) == "refused"
+    assert recode("07${G_X}${G_Y}", true) == "refused"
+    assert recode("04${G_X}", true) == "refused"
+    assert recode("03${G_X}${G_Y}", true) == "refused"
+    assert recode("04${G_X}${G_Y}00", true) == "refused"
+    assert recode("03${G_X}00", true) == "refused"
+    assert recode("04${G_X}${ONE}", true) == "refused"
+    assert recode("04${G_Y}${G_X}", true) == "refused"
+    assert recode("02${P_HEX}", true) == "refused"
+    assert recode("02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", true) == "refused"
+    assert recode("04${G_X}${P_HEX}", true) == "refused"
+    assert recode("04${P_HEX}${G_Y}", true) == "refused"
+    // x = 0 is on the curve (b is a square); the first x from p - 1 down
+    // that has no point is refused.
+    assert recode("02${ZERO}", false) != "refused"
+    let seen = false
+    let x = limbs(P_MINUS_1)
+    for _ in 0..8 {
+        let b: [u8; 49] = [0; 49]
+        b[0] = 2
+        p384.bytes_of(x, mut b[1..49])
+        if recode(hex(b), true) == "refused" { seen = true }
+        x[0] = x[0] - 1
+    }
+    assert seen
+}
+
+test "ecdh: both sides agree, and what is refused" {
+    let a = unhex(G_X)
+    let b = unhex(G_Y)
+    let pa = unhex(enc(p384.mul_base(p384.limbs_of(a)), true))
+    let pb = unhex(enc(p384.mul_base(p384.limbs_of(b)), false))
+    let x1: [u8; 48] = [0; 48]
+    let x2: [u8; 48] = [0xff; 48]
+    assert (try { p384.ecdh(a, pb, mut x1)?; true } catch { _ => false })
+    assert (try { p384.ecdh(b, pa, mut x2)?; true } catch { _ => false })
+    assert hex(x1) == hex(x2)
+    assert hex(x1) != ZERO
+    // It is the x of a b G.
+    let both = p384.mul(p384.mul_base(p384.limbs_of(a)), p384.limbs_of(b))
+    assert "04${hex(x1)}" == enc(both, false)[0..98]
+    let room: [u8; 48] = [0; 48]
+    let short: [u8; 47] = [0; 47]
+    assert (try { p384.ecdh(unhex(ZERO), pb, mut room)?; false } catch { e => e == p384.Error.BadScalar })
+    assert (try { p384.ecdh(unhex(N_HEX), pb, mut room)?; false } catch { e => e == p384.Error.BadScalar })
+    assert (try { p384.ecdh(a[0..47], pb, mut room)?; false } catch { e => e == p384.Error.BadScalar })
+    assert (try { p384.ecdh(a, unhex("00"), mut room)?; false } catch { e => e == p384.Error.BadPoint })
+    assert (try { p384.ecdh(a, unhex("04${G_X}${ONE}"), mut room)?; false } catch { e => e == p384.Error.BadPoint })
+    assert (try { p384.ecdh(a, pb, mut short)?; false } catch { e => e == p384.Error.Room })
+    assert hex(room) == ZERO
+}
+
+// ------------------------------------------------------------------- ECDSA
+
+fn signed(d: str, msg: str) -> str {
+    let sig: [u8; 96] = [0; 96]
+    try { p384.sign(unhex(d), unhex(msg), mut sig)? } catch { _ => { return "refused" } }
+    hex(sig)
+}
+
+fn verified(key: str, msg: str, sig: str) -> str {
+    try {
+        if p384.verify(unhex(key), unhex(msg), unhex(sig))? { "valid" } else { "not valid" }
+    } catch {
+        p384.Error.BadPoint => "bad key",
+        p384.Error.BadSignature => "bad signature",
+        _ => "other",
+    }
+}
+
+test "ecdsa: signs the same twice, verifies, and refuses what is changed" {
+    let d = G_Y
+    let key = enc(p384.mul_base(limbs(d)), true)
+    let sig = signed(d, "00010203")
+    assert sig != "refused"
+    assert signed(d, "00010203") == sig
+    assert signed(d, "00010204") != sig
+    assert verified(key, "00010203", sig) == "valid"
+    assert verified(key, "00010204", sig) == "not valid"
+    assert verified(key, "", sig) == "not valid"
+    let other = enc(p384.mul_base(limbs(G_X)), true)
+    assert verified(other, "00010203", sig) == "not valid"
+    // Every bit of r and s.
+    let raw = unhex(sig)
+    let bad: u64 = 0
+    for bit in 0..768 {
+        let m: Vec<u8> = raw.clone()
+        m[bit / 8] = m[bit / 8] ^ (1u8 << (bit % 8).to_u8())
+        if verified(key, "00010203", hex(m)) != "valid" { bad = bad + 1 }
+    }
+    assert bad == 768
+    // n - s is the other signature of the same message: valid, as in the crate.
+    let s = fe(sig[96..192], p384.FQ)
+    let twin = "${sig[0..96]}${fhex(p384.mneg(s, p384.FQ), p384.FQ)}"
+    assert twin != sig
+    assert verified(key, "00010203", twin) == "valid"
+}
+
+test "ecdsa: keys and signatures out of range" {
+    assert signed(ZERO, "00") == "refused"
+    assert signed(N_HEX, "00") == "refused"
+    assert signed(N_MINUS_1, "00") != "refused"
+    assert signed(ONE, "00") != "refused"
+    let key = "03${G_X}"
+    let sig = signed(ONE, "00")
+    assert verified(key, "00", sig) == "valid"
+    let r = sig[0..96]
+    let s = sig[96..192]
+    assert verified(key, "00", "${ZERO}${s}") == "bad signature"
+    assert verified(key, "00", "${r}${ZERO}") == "bad signature"
+    assert verified(key, "00", "${N_HEX}${s}") == "bad signature"
+    assert verified(key, "00", "${r}${N_HEX}") == "bad signature"
+    assert verified(key, "00", "${r}${N_MINUS_1}") == "not valid"
+    assert verified(key, "00", "${sig}00") == "bad signature"
+    assert verified(key, "00", sig[0..190]) == "bad signature"
+    assert verified(key, "00", "") == "bad signature"
+    assert verified("00", "00", sig) == "bad key"
+    assert verified("04${G_X}${ONE}", "00", sig) == "bad key"
+    assert verified("", "00", sig) == "bad key"
+}
+
+fn der(sig: str) -> str {
+    let out: [u8; 104] = [0; 104]
+    let n = try { p384.der_of_sig(unhex(sig), mut out)? } catch { _ => { return "refused" } }
+    hex(out[0..n])
+}
+
+fn undo(d: str) -> str {
+    let out: [u8; 96] = [0; 96]
+    try { p384.sig_of_der(unhex(d), mut out)? } catch { _ => { return "refused" } }
+    hex(out)
+}
+
+test "der: shapes and strictness" {
+    let one = ONE
+    let high = "80${ZERO[2..96]}"
+    // 1 and 1: the shortest.
+    assert der("${one}${one}") == "3006020101020101"
+    assert undo("3006020101020101") == "${one}${one}"
+    // A top bit takes a zero byte in front: the longest is 104 bytes.
+    assert der("${high}${one}") == "3036023100${high}020101"
+    assert der("${N_MINUS_1}${N_MINUS_1}").len() == 208
+    assert undo(der("${N_MINUS_1}${N_MINUS_1}")) == "${N_MINUS_1}${N_MINUS_1}"
+    assert undo(der("${high}${one}")) == "${high}${one}"
+    // Zero and n are not in a signature.
+    assert der("${ZERO}${one}") == "refused"
+    assert der("${one}${N_HEX}") == "refused"
+    assert undo("3006020100020101") == "refused"
+    assert undo("3036023100${N_HEX}020101") == "refused"
+    // Not DER: a needless zero, a negative number, an empty number, a long
+    // length, bytes after, bytes missing, other tags, an indefinite length.
+    assert undo("300702020001020101") == "refused"
+    assert undo("3006020180020101") == "refused"
+    assert undo("30050200020101") == "refused"
+    assert undo("308106020101020101") == "refused"
+    assert undo("300602010102010100") == "refused"
+    assert undo("3007020101020101") == "refused"
+    assert undo("30060201010201") == "refused"
+    assert undo("3106020101020101") == "refused"
+    assert undo("3006030101020101") == "refused"
+    assert undo("3006020101040101") == "refused"
+    assert undo("3080020101020101") == "refused"
+    assert undo("3003020101") == "refused"
+    assert undo("3009020101020101020101") == "refused"
+    assert undo("30") == "refused"
+    assert undo("") == "refused"
+    // 49 bytes of value.
+    assert undo("3036023101${ZERO}020101") == "refused"
+}
+
+
+test "random scalars: the first draw below n, zero only where it may be" {
+    let big = unhex(N_HEX)
+    let good = unhex(G_X)
+    let zero = unhex(ZERO)
+    let s1 = unhex("${N_HEX}${ZERO}${G_X}")
+    // Scalar::random takes the zero (draw 2); a key must not be zero (draw 3).
+    let a = try { let (k, used) = p384.scalar_of_stream(s1, false)?; p384.is_zero(k) == 1 && used == 2 } catch { _ => false }
+    assert a
+    let b = try { let (k, used) = p384.scalar_of_stream(s1, true)?; p384.eq(k, limbs(G_X)) == 1 && used == 3 } catch { _ => false }
+    assert b
+    // A stream with no draw to take, or less than one draw.
+    assert (try { let _ = p384.scalar_of_stream(big, false)?; false } catch { e => e == p384.Error.BadScalar })
+    assert (try { let _ = p384.scalar_of_stream(good[0..47], false)?; false } catch { e => e == p384.Error.BadScalar })
+    assert (try { let _ = p384.scalar_of_stream(zero, true)?; false } catch { e => e == p384.Error.BadScalar })
+    // n - 1 is taken; what follows a taken draw is not read.
+    let c = try { let (k, used) = p384.scalar_of_stream(unhex("${N_MINUS_1}ff"), true)?; used == 1 && p384.eq(k, limbs(N_MINUS_1)) == 1 } catch { _ => false }
+    assert c
+}
+
+test "the constants: G is the published point; one, r2, m2, n0 and the root exponent agree with m" {
+    assert enc(p384.generator(), false) == "04${G_X}${G_Y}"
+    assert recode("04${G_X}${G_Y}", false) == "04${G_X}${G_Y}"
+    assert hex_of(p384.FP.m) == P_HEX
+    assert hex_of(p384.FQ.m) == N_HEX
+    let mods: [p384.Modulus; 2] = [p384.FP, p384.FQ]
+    for md in mods {
+        // one is R mod m: out of Montgomery form it is 1; r2 out of it is one.
+        assert fhex(md.one, md) == ONE
+        assert p384.eq(p384.from_mont(md.r2, md), md.one) == 1
+        let t: [u64; 6] = md.m2
+        t[0] = t[0] + 2
+        assert p384.eq(t, md.m) == 1
+        assert std.u64.mul_wide(md.m[0], md.n0).lo == 0xffffffffffffffff
+    }
+    // (p + 1) / 4, four times, is p + 1: 1 mod p.
+    let q = p384.to_mont(p384.P_SQRT_E, p384.FP)
+    let h = p384.madd(q, q, p384.FP)
+    assert fhex(p384.madd(h, h, p384.FP), p384.FP) == ONE
+}
+
+fn hex_of(x: [u64; 6]) -> str {
+    let out: [u8; 48] = [0; 48]
+    p384.bytes_of(x, mut out)
+    hex(out)
+}
