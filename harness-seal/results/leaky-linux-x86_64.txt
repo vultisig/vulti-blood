@@ -1,79 +1,66 @@
 intact: nothing (control)
-    Blood's own tests: passed=14 failed=0; runs refused: 0; places: 4
-      branch at +0x124 in std.crypto.chacha20_poly1305_open_into
+    Blood's own tests: passed=16 failed=0; runs refused: 0; places: 4
+      branch at +0x126 in std.crypto.chacha20_poly1305_open_into
+      branch at +0x1476 in seal_seal.times
       branch at +0x4c in seal_seal.Scalar.from_bytes
       branch at +0xad in seal_seal.random_scalar
-      branch at +0xb25 in seal_seal.times
 index: mul reads its table at the scalar's digit
-    Blood's own tests: passed=14 failed=0; runs refused: 0; places: 6
-      address at +0x708 in seal_seal.times
-      address at +0x828 in seal_seal.times
-      address at +0x948 in seal_seal.times
-      address at +0xa68 in seal_seal.times
+    Blood's own tests: passed=16 failed=0; runs refused: 0; places: 5
+      address at +0x374 in seal_seal.times
+      branch at +0x11a3 in seal_seal.times
+      branch at +0x126 in std.crypto.chacha20_poly1305_open_into
       branch at +0x4c in seal_seal.Scalar.from_bytes
       branch at +0xad in seal_seal.random_scalar
 skip: mul leaves out the addition when the digit is zero
-    Blood's own tests: passed=14 failed=0; runs refused: 0; places: 5
-      branch at +0x124 in std.crypto.chacha20_poly1305_open_into
+    Blood's own tests: passed=16 failed=0; runs refused: 0; places: 5
+      branch at +0x1192 in seal_seal.times
+      branch at +0x126 in std.crypto.chacha20_poly1305_open_into
+      branch at +0x13a9 in seal_seal.times
       branch at +0x4c in seal_seal.Scalar.from_bytes
-      branch at +0x847 in seal_seal.times
-      branch at +0xad in seal_seal.random_scalar
-      branch at +0xb3e in seal_seal.times
+      branch at +0xa8 in seal_seal.random_scalar
 reduce: the last subtraction of the arithmetic is a branch
-    Blood's own tests: passed=14 failed=0; runs refused: 0; places: 44
-      branch at +0x124 in std.crypto.chacha20_poly1305_open_into
-      branch at +0x187 in seal_seal.p256.double
-      branch at +0x198 in seal_seal.p256.mmul
-      branch at +0x1ae in seal_seal.p256.add
-      branch at +0x22a in seal_seal.p256.mpow
-      branch at +0x264 in seal_seal.p256.double
-      branch at +0x2a3 in seal_seal.p256.add
-      branch at +0x2ba in seal_seal.p256.double
-      branch at +0x391 in seal_seal.p256.double
-      branch at +0x396 in seal_seal.p256.mpow
-      branch at +0x397 in seal_seal.p256.add
-      branch at +0x42f in seal_seal.p256.add
-      branch at +0x46e in seal_seal.p256.double
-      branch at +0x4be in seal_seal.p256.double
+    Blood's own tests: passed=16 failed=0; runs refused: 0; places: 37
+      branch at +0x1256 in seal_seal.times
+      branch at +0x126 in std.crypto.chacha20_poly1305_open_into
+      branch at +0x18b in seal_seal.p256.fp_sqr
+      branch at +0x1a0 in seal_seal.p256.add
+      branch at +0x243 in seal_seal.p256.add
+      branch at +0x25d in seal_seal.p256.fp_mul
+      branch at +0x346 in seal_seal.p256.add
+      branch at +0x357 in seal_seal.p256.mmul
+      branch at +0x3dd in seal_seal.p256.add
+      branch at +0x481 in seal_seal.p256.add
       branch at +0x4c in seal_seal.Scalar.from_bytes
-      branch at +0x503 in seal_seal.p256.add
-      branch at +0x578 in seal_seal.p256.double
-      branch at +0x5e1 in seal_seal.p256.add
-      branch at +0x611 in seal_seal.p256.double
-      branch at +0x66a in seal_seal.p256.double
-      branch at +0x677 in seal_seal.p256.add
-      branch at +0x6df in seal_seal.p256.double
-      branch at +0x721 in seal_seal.p256.add
-      branch at +0x728 in seal_seal.p256.double
-      branch at +0x7ef in seal_seal.p256.double
-      branch at +0x843 in seal_seal.p256.add
-      branch at +0x8a4 in seal_seal.p256.add
-      branch at +0x92e in seal_seal.p256.double
-      branch at +0x960 in seal_seal.p256.add
-      branch at +0x9c5 in seal_seal.p256.double
-      branch at +0x9e5 in seal_seal.p256.add
-      branch at +0xa0b in seal_seal.p256.double
-      branch at +0xa3e in seal_seal.p256.add
-      branch at +0xad in seal_seal.random_scalar
-      branch at +0xad5 in seal_seal.p256.add
-      branch at +0xb25 in seal_seal.times
-      branch at +0xb80 in seal_seal.p256.add
-      branch at +0xbdd in seal_seal.p256.add
-      branch at +0xc67 in seal_seal.p256.add
-      branch at +0xcc1 in seal_seal.p256.add
-      branch at +0xe6e in seal_seal.p256.add
-      branch at +0xe9 in seal_seal.p256.double
-      branch at +0xf41 in seal_seal.p256.add
-      branch at +0xf5 in seal_seal.p256.add
+      branch at +0x55b in seal_seal.p256.add
+      branch at +0x5e6 in seal_seal.p256.add
+      branch at +0x67c in seal_seal.p256.add
+      branch at +0x79d in seal_seal.p256.add
+      branch at +0x7f3 in seal_seal.p256.add
+      branch at +0x8a1 in seal_seal.p256.add
+      branch at +0x919 in seal_seal.p256.add
+      branch at +0x969 in seal_seal.p256.add
+      branch at +0x9b7 in seal_seal.times
+      branch at +0x9fe in seal_seal.times
+      branch at +0xa0e in seal_seal.p256.add
+      branch at +0xa8 in seal_seal.random_scalar
+      branch at +0xab2 in seal_seal.p256.add
+      branch at +0xadf in seal_seal.times
+      branch at +0xb0f in seal_seal.p256.add
+      branch at +0xb8e in seal_seal.p256.add
+      branch at +0xbb0 in seal_seal.times
+      branch at +0xbde in seal_seal.p256.add
+      branch at +0xc14 in seal_seal.times
+      branch at +0xca2 in seal_seal.times
+      branch at +0xd7b in seal_seal.p256.add
+      branch at +0xdec in seal_seal.times
+      branch at +0xe3b in seal_seal.p256.add
+      branch at +0xef in seal_seal.p256.add
+      branch at +0xf21 in seal_seal.times
+      branch at +0xfb9 in seal_seal.times
 lt_inlined: lt as it was before blood/p256's fix: inlined, not opaque
-    Blood's own tests: passed=14 failed=0; runs refused: 0; places: 4
+    Blood's own tests: passed=16 failed=0; runs refused: 0; places: 4
       branch at +0x10b in seal_seal.random_scalar
-      branch at +0x124 in std.crypto.chacha20_poly1305_open_into
+      branch at +0x126 in std.crypto.chacha20_poly1305_open_into
+      branch at +0x1476 in seal_seal.times
       branch at +0x9f in seal_seal.Scalar.from_bytes
-      branch at +0xb25 in seal_seal.times
-
-real	2m7.836s
-user	2m43.819s
-sys	0m6.843s
-
-[exited with code 0]
+exit 0

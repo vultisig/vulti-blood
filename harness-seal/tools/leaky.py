@@ -10,12 +10,20 @@ import os, re, shutil, subprocess, sys
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(HERE)
 POINT, MONT = "p256_point.blood", "p256_mont.blood"
-PICK = """                let m = mask_of(std.crypto.ct_is_zero_u64(j ^ digit))
-                pick = psel(m, table[j], pick)"""
+PICK = """        for j in 0..8 {
+            let m = mask_of(std.crypto.ct_is_zero_u64((j + 1) ^ size))
+            for i in 0..N {
+                pick.x[i] = pick.x[i] | (table[j].x[i] & m)
+                pick.y[i] = pick.y[i] | (table[j].y[i] & m)
+                pick.z[i] = pick.z[i] | (table[j].z[i] & m)
+            }
+        }"""
 COPIES = [
     ("intact", "nothing (control)", []),
-    ("index", "mul reads its table at the scalar's digit", [(POINT, "for j in 0..16 {\n" + PICK + "\n            }", "pick = table[digit]")]),
-    ("skip", "mul leaves out the addition when the digit is zero", [(POINT, "acc = add(acc, pick)\n            wipe_point", "if digit != 0 { acc = add(acc, pick) }\n            wipe_point")]),
+    ("index", "mul reads its table at the scalar's digit",
+     [(POINT, PICK, "        let t = table[(size + 7) & 7]\n        pick = psel(mask_of(std.crypto.ct_is_zero_u64(size) ^ 1), t, pick)")]),
+    ("skip", "mul leaves out the addition when the digit is zero",
+     [(POINT, "        acc = add(acc, pick)\n        wipe_point(mut pick)", "        if size != 0 { acc = add(acc, pick) }\n        wipe_point(mut pick)")]),
     ("reduce", "the last subtraction of the arithmetic is a branch",
      [(MONT, "csel(mask_of(hi | (bw ^ 1)), r, t)", "if (hi | (bw ^ 1)).black_box() == 1 { return r }\n    t")]),
     ("lt_inlined", "lt as it was before blood/p256's fix: inlined, not opaque",

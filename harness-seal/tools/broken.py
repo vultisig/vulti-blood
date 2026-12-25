@@ -44,7 +44,7 @@ BROKEN = [
      [(P, "if ids[i] == 0 || contains(ids[(i + 1)..ids.len()], ids[i]) { fail", "if ids[i] == 0 { fail")]),
     ("threshold", "deal takes a threshold above the number of members",
      [(P, "if threshold < 2 || threshold.to_u64() > members.len() {", "if threshold < 2 {")]),
-    ("carry", "the carried bit is forgotten at the end of mmul", [(M, "reduce_once(t, top, md)", "reduce_once(t, 0, md)")]),
+    ("carry", "the carried bit is forgotten at the end of the product mod p", [(M, "reduce_once([r0, r1, r2, r3], top, FP)", "reduce_once([r0, r1, r2, r3], 0, FP)")]),
 ]
 
 work = os.path.abspath(sys.argv[1])

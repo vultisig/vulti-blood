@@ -1,5 +1,4 @@
-# tools/split.py on Linux x86-64 (cloud machine, 4 cores), 2026-12-25, after deal and interpolate were made faster.
-# Seed 0x56532d5345414c00:
+# tools/split.py, Linux x86-64, 2026-12-25 (p256 205e282): two seeds
 seal_open_round_trips: cases=100000 compared=1070822 mismatches=0 ok
     opened_with_secret=64516 opened_with_shared=64488 opened_with_x=64512 recipient_uncompressed=24920 rejected_block=39379 scalar_zero=1590 seal_e121=1590 seal_e140=1652 seal_ok=96758 stream_short=1652
 mutated_blobs: cases=100000 compared=518495 mismatches=0 ok
@@ -21,9 +20,8 @@ pq_interpolate: cases=50000 compared=50000 mismatches=0 ok
 pq_reshare_across: cases=5000 compared=63786 mismatches=0 ok
     blood_dealt=2476 rejected_block=8132 rust_dealt=2466
 TOTAL: cases=575000 compared=2201576 mismatches=0, tests failed 0 of 10
-vectors: test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+vectors: test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
 vectors failed: none
-# Seed 0x2:
 seal_open_round_trips: cases=100000 compared=1070732 mismatches=0 ok
     opened_with_secret=64534 opened_with_shared=64438 opened_with_x=64524 recipient_uncompressed=25093 rejected_block=39253 scalar_zero=1635 seal_e121=1635 seal_e140=1617 seal_ok=96748 stream_short=1617
 mutated_blobs: cases=100000 compared=518015 mismatches=0 ok
@@ -47,5 +45,3 @@ pq_reshare_across: cases=5000 compared=63743 mismatches=0 ok
 TOTAL: cases=575000 compared=2200575 mismatches=0, tests failed 0 of 10
 vectors: test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
 vectors failed: none
-# tests/kept.rs:
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.64s

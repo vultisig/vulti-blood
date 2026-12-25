@@ -31,40 +31,54 @@ fn row(name: &str, n: u32, mut b: impl FnMut(), mut r: impl FnMut()) {
     println!("| {name} | {:.2} | {:.2} | {:.2} | {:.2} | {:.2} | {:.2} |", tb[0], tr[0], tb[0] / tr[0], tb[m], tr[m], tb[m] / tr[m]);
 }
 
+/// How many sets of inputs each operation goes round, a different one each call.
+const SETS: usize = 64;
+
+struct Set { sk: Vec<u8>, pk: Vec<u8>, random: Vec<u8>, plain: Vec<Vec<u8>>, sealed: Vec<Vec<u8>>, x: Vec<Vec<u8>>, empty: Vec<u8>, shares: Vec<u8> }
+
 fn main() {
     let mut rng = Rng::new(7);
-    let mut sk = rng.bytes(32);
-    sk[0] &= 0x7f;
-    let pk = rust::public_of_secret(&sk).unwrap();
-    let mut random = rng.bytes(32 * 8);
-    for c in random.chunks_mut(32) {
-        c[0] &= 0x7f;
-    }
     let aad = b"vulti/share/v1";
+    let lens = [32usize, 1024, 65536];
+    let sets: Vec<Set> = (0..SETS).map(|_| {
+        let mut sk = rng.bytes(32);
+        sk[0] &= 0x7f;
+        let pk = rust::public_of_secret(&sk).unwrap();
+        let mut random = rng.bytes(32 * 8);
+        for c in random.chunks_mut(32) {
+            c[0] &= 0x7f;
+        }
+        let plain: Vec<Vec<u8>> = lens.iter().map(|&n| rng.bytes(n)).collect();
+        let sealed: Vec<Vec<u8>> = plain.iter().map(|p| rust::seal(&pk, aad, p, &random).0.unwrap()).collect();
+        let x = sealed.iter().map(|s| rust::ecdh_x(&sk, &s[..33]).unwrap()).collect();
+        let empty = rust::seal(&pk, aad, b"", &random).0.unwrap();
+        let shares = rust::deal(&sk, 2, &[1, 2, 3], &random).0.unwrap();
+        Set { sk, pk, random, plain, sealed, x, empty, shares }
+    }).collect();
+    let (mut ib, mut ir) = (0usize, 0usize);
+    let mut nb = || { ib = (ib + 1) % SETS; &sets[ib] };
+    let mut nr = || { ir = (ir + 1) % SETS; &sets[ir] };
+    println!("{SETS} sets of inputs, a different one each call\n");
     println!("| operation | Blood µs, fastest | Rust µs, fastest | Blood / Rust | Blood µs, median | Rust µs, median | Blood / Rust |\n|---|---|---|---|---|---|---|");
-    for len in [32usize, 1024, 65536] {
-        let plain = rng.bytes(len);
-        let sealed = rust::seal(&pk, aad, &plain, &random).0.unwrap();
-        let x = rust::ecdh_x(&sk, &sealed[..33]).unwrap();
-        let n = if len > 10000 { 200 } else { 400 };
-        row(&format!("seal, {len} bytes"), n, || drop(blood::seal(&pk, aad, &plain, &random)), || drop(rust::seal(&pk, aad, &plain, &random)));
-        row(&format!("open_with_secret, {len} bytes"), n, || drop(blood::open_secret(&sk, aad, &sealed)), || drop(rust::open_secret(&sk, aad, &sealed)));
-        row(&format!("open_with_x, {len} bytes"), n * 4, || drop(blood::open_x(&x, &pk, aad, &sealed)), || drop(rust::open_x(&x, &pk, aad, &sealed)));
+    for (i, len) in lens.iter().enumerate() {
+        let n = if *len > 10000 { 200 } else { 400 };
+        row(&format!("seal, {len} bytes"), n, || { let s = nb(); drop(blood::seal(&s.pk, aad, &s.plain[i], &s.random)) }, || { let s = nr(); drop(rust::seal(&s.pk, aad, &s.plain[i], &s.random)) });
+        row(&format!("open_with_secret, {len} bytes"), n, || { let s = nb(); drop(blood::open_secret(&s.sk, aad, &s.sealed[i])) }, || { let s = nr(); drop(rust::open_secret(&s.sk, aad, &s.sealed[i])) });
+        row(&format!("open_with_x, {len} bytes"), n * 4, || { let s = nb(); drop(blood::open_x(&s.x[i], &s.pk, aad, &s.sealed[i])) }, || { let s = nr(); drop(rust::open_x(&s.x[i], &s.pk, aad, &s.sealed[i])) });
     }
-    let sealed = rust::seal(&pk, aad, b"", &random).0.unwrap();
-    row("ephemeral_of", 2000, || drop(blood::ephemeral(&sealed)), || drop(rust::ephemeral(&sealed)));
-    row("Scalar::random", 20000, || drop(blood::random_scalar(&random)), || drop(rust::random_scalar(&random)));
-    row("deal, 2 of 3", 20000, || drop(blood::deal(&sk, 2, &[1, 2, 3], &random)), || drop(rust::deal(&sk, 2, &[1, 2, 3], &random)));
-    row("deal, 3 of 5", 20000, || drop(blood::deal(&sk, 3, &[1, 2, 3, 4, 5], &random)), || drop(rust::deal(&sk, 3, &[1, 2, 3, 4, 5], &random)));
+    row("ephemeral_of", 2000, || drop(blood::ephemeral(&nb().empty)), || drop(rust::ephemeral(&nr().empty)));
+    row("Scalar::random", 20000, || drop(blood::random_scalar(&nb().random)), || drop(rust::random_scalar(&nr().random)));
+    row("deal, 2 of 3", 20000, || { let s = nb(); drop(blood::deal(&s.sk, 2, &[1, 2, 3], &s.random)) }, || { let s = nr(); drop(rust::deal(&s.sk, 2, &[1, 2, 3], &s.random)) });
+    row("deal, 3 of 5", 20000, || { let s = nb(); drop(blood::deal(&s.sk, 3, &[1, 2, 3, 4, 5], &s.random)) }, || { let s = nr(); drop(rust::deal(&s.sk, 3, &[1, 2, 3, 4, 5], &s.random)) });
     row(
         "reshare_part, 2 of 3 to 2 of 4",
         5000,
-        || drop(blood::reshare_part(1, &sk, &[1, 3], 2, &[1, 2, 3, 4], &random)),
-        || drop(rust::reshare_part(1, &sk, &[1, 3], 2, &[1, 2, 3, 4], &random)),
+        || { let s = nb(); drop(blood::reshare_part(1, &s.sk, &[1, 3], 2, &[1, 2, 3, 4], &s.random)) },
+        || { let s = nr(); drop(rust::reshare_part(1, &s.sk, &[1, 3], 2, &[1, 2, 3, 4], &s.random)) },
     );
-    let shares = rust::deal(&sk, 2, &[1, 2, 3], &random).0.unwrap();
-    row("interpolate, 2 shares", 5000, || drop(blood::interpolate(&shares[..66])), || drop(rust::interpolate(&shares[..66])));
-    row("sum, 2 parts", 50000, || drop(blood::sum(&shares[1..65])), || drop(rust::sum(&shares[1..65])));
+    row("interpolate, 2 shares", 5000, || drop(blood::interpolate(&nb().shares[..66])), || drop(rust::interpolate(&nr().shares[..66])));
+    row("sum, 2 parts", 50000, || drop(blood::sum(&nb().shares[1..65])), || drop(rust::sum(&nr().shares[1..65])));
+    let (sk, random) = (&sets[0].sk, &sets[0].random);
     // The small operations again, 200 at a time inside each library: without
     // the exports, the generators and the reading and writing of bytes.
     let s = [&sk[..], &random[..32]].concat();

@@ -264,11 +264,25 @@ fn secrets_of(op: &str, c: &Case) -> Vec<(String, Vec<u8>)> {
     v
 }
 
-/// Whole copies, and 8-byte words of it anywhere (a limb spilled alone).
-fn find(hay: &[u8], needle: &[u8]) -> (usize, usize) {
+/// Whole copies; 8-byte words of it anywhere (a limb spilled alone); the
+/// longest run of its bytes in one place (0 if under 8); and how many different bytes of it
+/// can be put together from every run of 8 or more.
+fn find(hay: &[u8], needle: &[u8]) -> (usize, usize, usize, usize) {
     let whole = hay.windows(needle.len()).filter(|w| *w == needle).count();
     let words = hay.windows(8).filter(|w| needle.chunks(8).any(|c| c == *w)).count();
-    (whole, words)
+    let (n, mut longest, mut covered) = (needle.len(), 0, vec![false; needle.len()]);
+    let mut run = vec![0usize; n + 1];
+    for &h in hay {
+        // run[j + 1]: how many bytes up to needle[j] match up to this byte.
+        for j in (0..n).rev() {
+            run[j + 1] = if needle[j] == h { run[j] + 1 } else { 0 };
+            if run[j + 1] >= 8 {
+                longest = longest.max(run[j + 1]);
+                covered[j + 1 - run[j + 1]..=j].iter_mut().for_each(|c| *c = true);
+            }
+        }
+    }
+    (whole, words, longest, covered.iter().filter(|c| **c).count())
 }
 
 fn residue() {
@@ -294,10 +308,10 @@ fn residue() {
         println!("control, {}: {} whole copies ({used} bytes of stack changed)", if wiped { "wiped" } else { "left" }, find(&copy, &c.k).0);
         assert_eq!(find(&copy, &c.k).0 == 0, wiped);
     }
-    println!("\n| operation | secret | Blood: whole copies / words | Rust: whole copies / words |\n|---|---|---|---|");
+    println!("\n| operation | secret | Blood: whole copies / words; longest run, different bytes (runs of 8 or more) | Rust: the same |\n|---|---|---|---|");
     for op in OPS {
         let secrets = secrets_of(op, &c);
-        let got: Vec<Vec<(usize, usize)>> = ["blood", "rust"]
+        let got: Vec<Vec<(usize, usize, usize, usize)>> = ["blood", "rust"]
             .iter()
             .map(|side| {
                 let mut r = 0;
@@ -309,7 +323,7 @@ fn residue() {
         for (i, (name, _)) in secrets.iter().enumerate() {
             let (b, r) = (got[0][i], got[1][i]);
             if b.1 + r.1 > 0 {
-                println!("| {op} | {name} | {} / {} | {} / {} |", b.0, b.1, r.0, r.1);
+                println!("| {op} | {name} | {} / {}; {}, {} | {} / {}; {}, {} |", b.0, b.1, b.2, b.3, r.0, r.1, r.2, r.3);
             }
         }
         if got.iter().flatten().all(|x| x.1 == 0) {

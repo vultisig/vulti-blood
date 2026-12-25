@@ -4,7 +4,7 @@ EXPERIMENT. Nothing here ships.
 
 ## State (2026-12-25, Linux x86-64 cloud machine)
 
-**SLOW** (`reports/decisions.md`, 13): over 1.00 are `interpolate`, `reshare_part`, `Scalar::random`, and by 1 to 10% `open_with_x` and `ephemeral_of`. The rest is at Rust's time or better. What is left is mostly in `blood/p256`: see "Speed against Rust".
+**SLOW** (`reports/decisions.md`, 13), in one operation: `Scalar::random`, 3.0 to 3.5 times Rust's time inside the libraries (see "Resync to the faster P-256"). Everything else, `interpolate` and `reshare_part` included, is now at or below Rust's time inside the libraries; through the C exports the smallest operations pay a call Rust's side does not.
 
 The port matches the Rust modules on every case tried, the harness is shown to fail on broken ports, and the x86-64 code has been read. The one bad finding is about wipes: **several of them do not wipe the copy that holds the secret.** Not production ready; no cryptographer has reviewed it.
 
@@ -32,6 +32,57 @@ For the owner:
 
 1. **Wipes miss their target.** Decided (`reports/decisions.md`, 11): wait for the compiler fork's `vulti/scrub`; the port is not reshaped. What is left on the stack until then is listed under "Wipes on x86-64". It probably concerns every port that wipes a returned array, blood/p256 included; only this package was looked at. The Rust core leaves copies too, though not the same ones.
 2. A sealed blob has more than one encoding (first byte 05), and `open_with_x` tells the parity of the shared point's y by its timing. Both are Rust's behaviour, kept, and described under "Found on the way".
+
+## Resync to the faster P-256 (2026-12-25, blood/p256 205e282)
+
+**What changed.** The copies `p256_mont`, `p256_params`, `p256_point`
+(blood/p256 at 205e282, reviewed in `p256-speed-review.md`) and
+`xchacha.blood` (blood/xchacha as on main); `sync-copies.sh --check`
+passes. Nothing in seal's own files. seal still multiplies G with the
+generic `mul` (`times(generator(), k)`); the table of G is not used here.
+
+- Blood tests 16 of 16, dev and `--release`.
+- Differential: 575,000 cases each seed, 2,201,576 and 2,200,575
+  comparisons, **0 mismatches**, the counts of before; vectors 4 of 4;
+  `kept` 2 of 2.
+- Broken copies 15 of 15 caught; the control passes. `carry` was mended in
+  `tools/broken.py`: it broke the generic `mmul`, which the new P-256 no
+  longer uses for p; it now drops the carry of the product mod p.
+- Taint: 8 places, 0 addresses, as before.
+- Leaky copies, mended for the new `mul` (eight entries read by masks):
+  the control 4 places; `index` 5 (1 an address), `skip` 5, `reduce` 37,
+  each caught; `lt_inlined` 4, as before: no leak on x86-64 with this
+  compiler.
+- Residue, now counted three ways (`secrets residue`; whole copies /
+  words; longest run, different bytes in runs of 8 or more), the shared
+  point of the ECDH (the agreed x and its y) among the secrets: no row has
+  more whole copies than before; the shared y one fewer after `seal`.
+  **The agreed x is left whole once on the Blood side after every seal and
+  open** (32 of 32 bytes), where Rust leaves no whole copy after `seal`
+  (runs giving 24 of 32) and none after `open_with_x` (28 of 32): the
+  cosign session's finding (cosign.md, 2e8ead3), a value returned by
+  value, decision 11.
+- Speed, inputs that change every call (64 sets), Rust with `lto = true`
+  as vultisig/vulti's workspace release profile; Blood time / Rust time,
+  fastest and median, built-in back end; clang within 0.05 but where said:
+
+| operation | through the exports | inside the libraries |
+|---|---|---|
+| seal, 32 B / 1 KiB / 64 KiB | 0.50, 0.44 / 0.50, 0.45 / 0.50, 0.48 | |
+| open_with_secret | 0.50, 0.45 / 0.50, 0.59 / 0.51, 0.51 | |
+| open_with_x | 0.61, 0.52 / 0.61, 0.60 / 0.66, 0.65 | |
+| ephemeral_of | 0.64, 0.65 | |
+| Scalar::random | 12.1, 12.4 (an export call of 150 ns against Rust's 10) | **3.48, 3.18** (clang 3.07, 3.04) |
+| deal, 2 of 3 / 3 of 5 | 2.03 / 1.45 (the export) | 0.78 / 0.78 |
+| reshare_part, 2 of 3 to 2 of 4 | 0.71 | 0.53 (was 3.20) |
+| interpolate, 2 shares | 0.39 | 0.30 (was 1.80) |
+| sum, 2 parts | 8.5 (the export) | 0.22 |
+
+`Scalar::random` stays over: 50 ns against 14. The cause is the one given
+before: a drawn scalar is checked below n and turned into Montgomery form
+(a multiplication), where the crate keeps scalars in plain form for this
+check. A plain representation of the scalar type would reach Rust's time;
+that is a change of representation, left to the owner.
 
 ## Broken copies: the harness can fail
 
