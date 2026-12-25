@@ -1,0 +1,181 @@
+// A COPY of blood/shares/frost_edwards.blood (harness-seal3/sync-copies.sh): edit there.
+// A COPY of blood/frost/edwards.blood (harness-shares/sync-copies.sh): edit there.
+// EXPERIMENT, not shipped (reports/crypto/frost.md).
+//
+// The Edwards curve of Ed25519, -x^2 + y^2 = 1 + d x^2 y^2, in extended
+// coordinates (X : Y : Z : T), x = X/Z, y = Y/Z, xy = T/Z.
+//
+// The addition is the unified one (Hisil, Wong, Carter, Dawson 2008, with
+// a = -1): complete on this curve, so it has no special cases to branch on.
+//
+// CONSTANT TIME: `mul` and `mul_base` take a secret scalar and do the same
+// field operations for every value of it: a fixed 4-bit window, the table
+// entry picked by reading all sixteen under masks. Functions whose name
+// ends in `_vartime` branch on their scalar and are for public values only
+// (verification, the order check on a point that came off the wire).
+namespace seal3.shares.frost.edwards
+
+@derive(Copy) pub struct Point { x: seal3.shares.frost.field.Fe, y: seal3.shares.frost.field.Fe, z: seal3.shares.frost.field.Fe, t: seal3.shares.frost.field.Fe }
+
+pub fn identity() -> Point {
+    Point { x: seal3.shares.frost.field.zero(), y: seal3.shares.frost.field.one(), z: seal3.shares.frost.field.one(), t: seal3.shares.frost.field.zero() }
+}
+
+/// The base point B: y = 4/5, x even.
+pub fn base() -> Point {
+    Point {
+        x: seal3.shares.frost.field.Fe { a0: 0x62d608f25d51a, a1: 0x412a4b4f6592a, a2: 0x75b7171a4b31d, a3: 0x1ff60527118fe, a4: 0x216936d3cd6e5 },
+        y: seal3.shares.frost.field.Fe { a0: 0x6666666666658, a1: 0x4cccccccccccc, a2: 0x1999999999999, a3: 0x3333333333333, a4: 0x6666666666666 },
+        z: seal3.shares.frost.field.one(),
+        t: seal3.shares.frost.field.Fe { a0: 0x68ab3a5b7dda3, a1: 0xeea2a5eadbb, a2: 0x2af8df483c27e, a3: 0x332b375274732, a4: 0x67875f0fd78b7 },
+    }
+}
+
+pub fn add(p: Point, q: Point) -> Point {
+    let a = seal3.shares.frost.field.mul(seal3.shares.frost.field.sub(p.y, p.x), seal3.shares.frost.field.sub(q.y, q.x))
+    let b = seal3.shares.frost.field.mul(seal3.shares.frost.field.add(p.y, p.x), seal3.shares.frost.field.add(q.y, q.x))
+    let c = seal3.shares.frost.field.mul(seal3.shares.frost.field.mul(p.t, seal3.shares.frost.field.d2()), q.t)
+    let zz = seal3.shares.frost.field.mul(p.z, q.z)
+    let d = seal3.shares.frost.field.add(zz, zz)
+    let e = seal3.shares.frost.field.sub(b, a)
+    let f = seal3.shares.frost.field.sub(d, c)
+    let g = seal3.shares.frost.field.add(d, c)
+    let h = seal3.shares.frost.field.add(b, a)
+    Point { x: seal3.shares.frost.field.mul(e, f), y: seal3.shares.frost.field.mul(g, h), z: seal3.shares.frost.field.mul(f, g), t: seal3.shares.frost.field.mul(e, h) }
+}
+
+pub fn double(p: Point) -> Point {
+    let a = seal3.shares.frost.field.square(p.x)
+    let b = seal3.shares.frost.field.square(p.y)
+    let zz = seal3.shares.frost.field.square(p.z)
+    let c = seal3.shares.frost.field.add(zz, zz)
+    let e = seal3.shares.frost.field.sub(seal3.shares.frost.field.sub(seal3.shares.frost.field.square(seal3.shares.frost.field.add(p.x, p.y)), a), b)
+    let g = seal3.shares.frost.field.sub(b, a)
+    let f = seal3.shares.frost.field.sub(g, c)
+    let h = seal3.shares.frost.field.neg(seal3.shares.frost.field.add(a, b))
+    Point { x: seal3.shares.frost.field.mul(e, f), y: seal3.shares.frost.field.mul(g, h), z: seal3.shares.frost.field.mul(f, g), t: seal3.shares.frost.field.mul(e, h) }
+}
+
+pub fn neg(p: Point) -> Point {
+    Point { x: seal3.shares.frost.field.neg(p.x), y: p.y, z: p.z, t: seal3.shares.frost.field.neg(p.t) }
+}
+
+pub fn sub(p: Point, q: Point) -> Point { add(p, neg(q)) }
+
+/// p where `mask` is all ones, q where it is zero.
+@inline
+pub fn select(mask: u64, p: Point, q: Point) -> Point {
+    Point {
+        x: seal3.shares.frost.field.select(mask, p.x, q.x),
+        y: seal3.shares.frost.field.select(mask, p.y, q.y),
+        z: seal3.shares.frost.field.select(mask, p.z, q.z),
+        t: seal3.shares.frost.field.select(mask, p.t, q.t),
+    }
+}
+
+/// All ones when p and q are the same point.
+pub fn eq_mask(p: Point, q: Point) -> u64 {
+    seal3.shares.frost.field.eq_mask(seal3.shares.frost.field.mul(p.x, q.z), seal3.shares.frost.field.mul(q.x, p.z))
+        & seal3.shares.frost.field.eq_mask(seal3.shares.frost.field.mul(p.y, q.z), seal3.shares.frost.field.mul(q.y, p.z))
+}
+
+pub fn is_identity_mask(p: Point) -> u64 { eq_mask(p, identity()) }
+
+/// The 32 bytes of RFC 8032: y, and the low bit of x in bit 255.
+@overflow(wrap)
+pub fn compress(p: Point, mut out: [u8; 32]) {
+    let zi = seal3.shares.frost.field.invert(p.z)
+    let x = seal3.shares.frost.field.mul(p.x, zi)
+    let y = seal3.shares.frost.field.mul(p.y, zi)
+    seal3.shares.frost.field.encode(y, mut out)
+    out[31] = out[31] ^ ((seal3.shares.frost.field.neg_mask(x) & 1) << 7).to_u8()
+}
+
+/// The point of 32 bytes, with what curve25519-dalek's
+/// `CompressedEdwardsY::decompress` accepts and refuses: a y of p or more is
+/// taken mod p, x = 0 with the sign bit set is taken as x = 0, and only a y
+/// with no x on the curve is refused. The bytes are public: whether they
+/// decode is not a secret.
+pub fn decompress(b: [u8; 32]) -> Option<Point> {
+    let y = seal3.shares.frost.field.decode(b)
+    let yy = seal3.shares.frost.field.square(y)
+    let u = seal3.shares.frost.field.sub(yy, seal3.shares.frost.field.one())
+    let v = seal3.shares.frost.field.add(seal3.shares.frost.field.mul(yy, seal3.shares.frost.field.d()), seal3.shares.frost.field.one())
+    let (ok, r) = seal3.shares.frost.field.sqrt_ratio_i(u, v)
+    if ok == 0 { return .None }
+    let sign = 0u64.wrapping_sub((b[31] >> 7).to_u64())
+    let x = seal3.shares.frost.field.select(sign, seal3.shares.frost.field.neg(r), r)
+    .Some(Point { x, y, z: seal3.shares.frost.field.one(), t: seal3.shares.frost.field.mul(x, y) })
+}
+
+/// s*p for a secret s: the same operations for every s.
+@overflow(wrap)
+pub fn mul(p: Point, s: seal3.shares.frost.scalar.Sc) -> Point {
+    // table[j] = j*p
+    let table: [Point; 16] = [identity(); 16]
+    table[1] = p
+    for j in 2..16 { table[j] = add(table[j - 1], p) }
+    let e: [u8; 32] = [0; 32]
+    seal3.shares.frost.scalar.encode(s, mut e)
+    let acc = identity()
+    for k in 0..64 {
+        let i = 63 - k
+        acc = double(double(double(double(acc))))
+        let w = (e[i >> 1].to_u64() >> ((i & 1) * 4)) & 15
+        let pick = table[0]
+        for j in 1..16 {
+            let m = 0 - std.crypto.ct_is_zero_u64(w ^ j)
+            pick = select(m, table[j], pick)
+        }
+        acc = add(acc, pick)
+    }
+    std.mem.volatile_zero(mut e)
+    acc
+}
+
+/// s*B for a secret s.
+pub fn mul_base(s: seal3.shares.frost.scalar.Sc) -> Point { mul(base(), s) }
+
+/// VARIABLE TIME, public values only: a*p + b*B.
+pub fn double_mul_base_vartime(a: seal3.shares.frost.scalar.Sc, p: Point, b: seal3.shares.frost.scalar.Sc) -> Point {
+    let g = base()
+    let pg = add(p, g)
+    let acc = identity()
+    for k in 0..253 {
+        let bit = 252 - k
+        acc = double(acc)
+        let x = (a.w[bit >> 6] >> (bit & 63)) & 1
+        let y = (b.w[bit >> 6] >> (bit & 63)) & 1
+        if x == 1 && y == 1 { acc = add(acc, pg) } else if x == 1 { acc = add(acc, p) } else if y == 1 { acc = add(acc, g) }
+    }
+    acc
+}
+
+/// VARIABLE TIME, public values only: s*p.
+pub fn mul_vartime(p: Point, s: seal3.shares.frost.scalar.Sc) -> Point {
+    let acc = identity()
+    for k in 0..253 {
+        let bit = 252 - k
+        acc = double(acc)
+        if ((s.w[bit >> 6] >> (bit & 63)) & 1) == 1 { acc = add(acc, p) }
+    }
+    acc
+}
+
+/// Whether l*p is the identity: p is in the subgroup of prime order. The
+/// branches are on the bits of l, a constant. For points off the wire.
+pub fn is_torsion_free(p: Point) -> bool {
+    let l: [u64; 4] = [0x5812631a5cf5d3ed, 0x14def9dea2f79cd6, 0, 0x1000000000000000]
+    let acc = identity()
+    for k in 0..253 {
+        let bit = 252 - k
+        acc = double(acc)
+        if ((l[bit >> 6] >> (bit & 63)) & 1) == 1 { acc = add(acc, p) }
+    }
+    is_identity_mask(acc) != 0
+}
+
+/// Whether 8*p is the identity.
+pub fn is_small_order(p: Point) -> bool {
+    is_identity_mask(double(double(double(p)))) != 0
+}

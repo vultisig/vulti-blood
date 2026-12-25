@@ -1,0 +1,9 @@
+Package {
+    name: "seal3"
+    version: "0.1.0"
+    // EXPERIMENT (reports/crypto/seal3.md): vulti-core's seal3.rs in Blood on
+    // the Blood primitives (copies of blood/shares, blood/mlkem and
+    // blood/xchacha), exported for the differential harness
+    // (../../harness-seal3). Not shipped.
+    ffi: Ffi { symbols: ["vs3_*", "getentropy"] }
+}

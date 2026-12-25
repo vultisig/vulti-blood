@@ -1,0 +1,146 @@
+// EXPERIMENT, not shipped: this package as C functions, for the differential
+// harness (../../harness-seal3) and nothing else.
+//
+// Every function gives the count of bytes it wrote into `out`, or a code
+// below zero. A trap gives 0 (and blood_last_trap_code() says which), which
+// an opened empty plaintext also gives: the harness reads the trap code
+// after every call. Buffers are the caller's; `out` shares no byte with an
+// input.
+//
+// Random bytes are an ARGUMENT (`random`): the layer `Given` hands them out
+// in order, as Rust's generator is asked for them, and `used` (8 bytes,
+// little-endian) says how many were taken. When they run out the call fails
+// with NO_RANDOM. A secret is its parts: the scalar (48) and the ML-KEM seed
+// (64), one after the other, which go through `from_parts`.
+namespace seal3.seam
+
+const BAD_ARG: i64 = -101
+const TOO_SMALL: i64 = -102
+const MALFORMED: i64 = -111
+const DECRYPT: i64 = -112
+const BAD_POINT: i64 = -121
+const NO_RANDOM: i64 = -140
+
+fn code(e: seal3.Error) -> i64 {
+    match e {
+        .BadPoint => BAD_POINT,
+        .Malformed => MALFORMED,
+        .Decrypt => DECRYPT,
+        .Room => TOO_SMALL,
+        .NoRandom => NO_RANDOM,
+    }
+}
+
+@derive(Copy) priv struct At { priv at: u64 }
+
+/// Where the next `n` bytes start; the stream moves on by `n`.
+fn advance(state: std.sync.Shared<std.sync.Mutex<At>>, n: u64) -> u64 {
+    std.sync.Shared.with_mutex<At, u64>(state, |mut st: At| -> u64 {
+        let from = st.at
+        st.at = from + n
+        from
+    })
+}
+
+/// The caller's random bytes, handed out in order; none twice.
+layer Given(bytes: [u8], state: std.sync.Shared<std.sync.Mutex<At>>): seal3.shares.Vc {
+    fn entropy(mut buf: [u8]) -> i32 {
+        let from = advance(state, buf.len())
+        if from + buf.len() > bytes.len() { return -1 }
+        let _ = std.slice.copy_bytes(mut buf, bytes[from..(from + buf.len())])
+        0
+    }
+}
+
+fn report(move state: std.sync.Shared<std.sync.Mutex<At>>, mut used: [u8]) {
+    std.bytes.store_u64_le_slice(mut used, 0, advance(state, 0))
+    std.sync.Shared.release_mutex<At>(move state)
+}
+
+fn secret_of(parts: [u8]) -> seal3.HybridSecret fails { seal3.Error } requires parts.len == 112 {
+    seal3.HybridSecret.from_parts(parts[0..48], parts[48..112])?
+}
+
+/// `HybridSecret::random`: the parts.
+@export("vs3_random")
+pub fn vs3_random(random: [u8], mut out: [u8], mut used: [u8]) -> i64 {
+    if out.len() < 112 || used.len() != 8 { return BAD_ARG }
+    let state = std.sync.Shared.new_mutex<At>(At { at: 0 })
+    let r = provide { Given(random, state) } {
+        try {
+            let k = seal3.HybridSecret.random()?
+            let _ = std.slice.copy_bytes(mut out[0..112], k.parts())
+            k.release()
+            112
+        } catch { e => code(e) }
+    }
+    report(move state, mut used)
+    r
+}
+
+/// `HybridSecret::from_parts`, then `public().to_bytes()`; and with `twice`
+/// from a duplicate, the first one released before.
+@export("vs3_public")
+pub fn vs3_public(parts: [u8], twice: i64, mut out: [u8]) -> i64 {
+    if parts.len() != 112 { return BAD_ARG }
+    if out.len() < 1233 { return TOO_SMALL }
+    try {
+        let k = secret_of(parts)?
+        if twice != 0 {
+            let d = k.duplicate()
+            k.release()
+            let p = d.public()
+            d.release()
+            p.to_bytes(mut out[0..1233])
+        } else {
+            let p = k.public()
+            k.release()
+            p.to_bytes(mut out[0..1233])
+        }
+        1233
+    } catch { e => code(e) }
+}
+
+/// `HybridPublic::from_bytes(..).to_bytes()`, then its `Debug` text.
+@export("vs3_public_read")
+pub fn vs3_public_read(bytes: [u8], mut out: [u8]) -> i64 {
+    if out.len() < 1263 { return TOO_SMALL }
+    try {
+        let p = seal3.HybridPublic.from_bytes(bytes)?
+        p.to_bytes(mut out[0..1233])
+        let _ = std.slice.copy_bytes(mut out[1233..1263], p.show())
+        1263
+    } catch { e => code(e) }
+}
+
+/// Whether two keys are the same: 1 or 2.
+@export("vs3_same")
+pub fn vs3_same(a: [u8], b: [u8]) -> i64 {
+    try {
+        let (x, y) = (seal3.HybridPublic.from_bytes(a)?, seal3.HybridPublic.from_bytes(b)?)
+        if x.same(y) { 1 } else { 2 }
+    } catch { e => code(e) }
+}
+
+/// seal3.rs `seal`.
+@export("vs3_seal")
+pub fn vs3_seal(recipient: [u8], aad: [u8], plain: [u8], random: [u8], mut out: [u8], mut used: [u8]) -> i64 {
+    if used.len() != 8 { return BAD_ARG }
+    let to = try { seal3.HybridPublic.from_bytes(recipient)? } catch { e => { return code(e) } }
+    let state = std.sync.Shared.new_mutex<At>(At { at: 0 })
+    let r = provide { Given(random, state) } {
+        try { seal3.seal(to, plain, aad, mut out)?.to_i64() } catch { e => code(e) }
+    }
+    report(move state, mut used)
+    r
+}
+
+/// seal3.rs `open`.
+@export("vs3_open")
+pub fn vs3_open(parts: [u8], aad: [u8], sealed: [u8], mut out: [u8]) -> i64 {
+    if parts.len() != 112 { return BAD_ARG }
+    let k = try { secret_of(parts)? } catch { e => { return code(e) } }
+    let r = try { seal3.open(k, sealed, aad, mut out)?.to_i64() } catch { e => code(e) }
+    k.release()
+    r
+}

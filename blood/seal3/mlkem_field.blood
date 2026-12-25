@@ -1,0 +1,161 @@
+// A COPY of blood/mlkem/field.blood (harness-seal3/sync-copies.sh): edit there.
+// Arithmetic modulo q = 3329 and the number-theoretic transform.
+//
+// Constant time: every function here is straight-line integer arithmetic on
+// its operands (Montgomery and Barrett reduction, no `/`, no `%`, no branch
+// on a coefficient). The loops and the ZETAS index depend only on public
+// counters. `@overflow(wrap)` is there for the same reason as for speed: the
+// default checked arithmetic puts a trap branch after each operation, and a
+// branch whose condition is computed from a secret is what must not exist.
+namespace seal3.mlkem
+
+/// q^-1 mod 2^16, as a signed 16-bit value.
+const QINV: i32 = -3327
+
+/// 17^bitrev7(i) * 2^16 mod q, centered: the roots of unity in Montgomery form.
+const ZETAS: [i16; 128] = [
+    -1044, -758, -359, -1517, 1493, 1422, 287, 202,
+    -171, 622, 1577, 182, 962, -1202, -1474, 1468,
+    573, -1325, 264, 383, -829, 1458, -1602, -130,
+    -681, 1017, 732, 608, -1542, 411, -205, -1571,
+    1223, 652, -552, 1015, -1293, 1491, -282, -1544,
+    516, -8, -320, -666, -1618, -1162, 126, 1469,
+    -853, -90, -271, 830, 107, -1421, -247, -951,
+    -398, 961, -1508, -725, 448, -1065, 677, -1275,
+    -1103, 430, 555, 843, -1251, 871, 1550, 105,
+    422, 587, 177, -235, -291, -460, 1574, 1653,
+    -246, 778, 1159, -147, -777, 1483, -602, 1119,
+    -1590, 644, -872, 349, 418, 329, -156, -75,
+    817, 1097, 603, 610, 1322, -1285, -1465, 384,
+    -1215, -136, 1218, -1335, -874, 220, -1187, -1659,
+    -1185, -1530, -1278, 794, -1510, -854, -870, 478,
+    -108, -308, 996, 991, 958, -1460, 1522, 1628,
+]
+
+/// a * 2^-16 mod q, in (-q, q), for |a| < q * 2^15.
+@inline(always)
+@overflow(wrap)
+fn mont_reduce(a: i32) -> i16 {
+    let t: i32 = (a.to_i16().to_i32() * QINV).to_i16().to_i32()
+    ((a - t * Q) >> 16).to_i16()
+}
+
+/// a mod q, centered in [-(q-1)/2, (q-1)/2].
+@inline(always)
+@overflow(wrap)
+fn barrett_reduce(a: i16) -> i16 {
+    let x: i32 = a.to_i32()
+    let t: i32 = (20159 * x + (1 << 25)) >> 26
+    (x - t * Q).to_i16()
+}
+
+/// a * b * 2^-16 mod q.
+@inline(always)
+@overflow(wrap)
+fn fqmul(a: i16, b: i16) -> i16 { mont_reduce(a.to_i32() * b.to_i32()) }
+
+/// The representative in [0, q) of a in (-q, q).
+@inline(always)
+@overflow(wrap)
+fn canon(a: i16) -> u64 {
+    let x: i32 = a.to_i32()
+    (x + ((x >> 31) & Q)).to_u64()
+}
+
+/// Forward NTT in place; output centered.
+@inline(never)
+@overflow(wrap)
+fn ntt(mut r: [i16; 256]) {
+    let k: u64 = 1
+    let len: u64 = 128
+    while len >= 2 {
+        let start: u64 = 0
+        while start < 256 {
+            let zeta: i16 = ZETAS[k]
+            k = k + 1
+            for j in start..(start + len) {
+                let t: i16 = fqmul(zeta, r[j + len])
+                let x: i16 = r[j]
+                r[j + len] = x - t
+                r[j] = x + t
+            }
+            start = start + 2 * len
+        }
+        len = len >> 1
+    }
+    for i in 0..256u64 { r[i] = barrett_reduce(r[i]) }
+}
+
+/// Inverse NTT in place, times the Montgomery factor 2^16; output in (-q, q).
+@inline(never)
+@overflow(wrap)
+fn inv_ntt(mut r: [i16; 256]) {
+    let k: u64 = 127
+    let len: u64 = 2
+    while len <= 128 {
+        let start: u64 = 0
+        while start < 256 {
+            let zeta: i16 = ZETAS[k]
+            k = k - 1
+            for j in start..(start + len) {
+                let t: i16 = r[j]
+                let u: i16 = r[j + len]
+                r[j] = barrett_reduce(t + u)
+                r[j + len] = fqmul(zeta, u - t)
+            }
+            start = start + 2 * len
+        }
+        len = len << 1
+    }
+    // 2^32 / 128 mod q
+    for i in 0..256u64 { r[i] = fqmul(r[i], 1441) }
+}
+
+/// r += a * b in the NTT domain (times 2^-16); r is not reduced. With inputs
+/// below 2^12 in size each call adds less than 2q, so K <= 4 calls stay in i16.
+@inline(never)
+@overflow(wrap)
+fn basemul_acc(mut r: [i16; 256], a: [i16; 256], b: [i16; 256]) {
+    for i in 0..64u64 {
+        let zeta: i16 = ZETAS[64 + i]
+        let p: u64 = 4 * i
+        let a0: i16 = a[p]
+        let a1: i16 = a[p + 1]
+        let a2: i16 = a[p + 2]
+        let a3: i16 = a[p + 3]
+        let b0: i16 = b[p]
+        let b1: i16 = b[p + 1]
+        let b2: i16 = b[p + 2]
+        let b3: i16 = b[p + 3]
+        r[p] = r[p] + fqmul(fqmul(a1, b1), zeta) + fqmul(a0, b0)
+        r[p + 1] = r[p + 1] + fqmul(a0, b1) + fqmul(a1, b0)
+        r[p + 2] = r[p + 2] + fqmul(fqmul(a3, b3), 0 - zeta) + fqmul(a2, b2)
+        r[p + 3] = r[p + 3] + fqmul(a2, b3) + fqmul(a3, b2)
+    }
+}
+
+@inline(never)
+@overflow(wrap)
+fn reduce(mut r: [i16; 256]) {
+    for i in 0..256u64 { r[i] = barrett_reduce(r[i]) }
+}
+
+/// r *= 2^16 mod q.
+@inline(never)
+@overflow(wrap)
+fn to_mont(mut r: [i16; 256]) {
+    for i in 0..256u64 { r[i] = fqmul(r[i], 1353) }
+}
+
+@inline(never)
+@overflow(wrap)
+fn add_to(mut r: [i16; 256], a: [i16; 256]) {
+    for i in 0..256u64 { r[i] = r[i] + a[i] }
+}
+
+/// r = a - r.
+@inline(never)
+@overflow(wrap)
+fn sub_from(mut r: [i16; 256], a: [i16; 256]) {
+    for i in 0..256u64 { r[i] = a[i] - r[i] }
+}

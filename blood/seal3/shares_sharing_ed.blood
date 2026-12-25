@@ -1,0 +1,655 @@
+// A COPY of blood/shares/sharing_ed.blood (harness-seal3/sync-copies.sh): edit there.
+// A COPY of blood/shares/sharing_p384.blood (harness-shares/sync-copies.sh): edit there.
+// EXPERIMENT, not shipped (reports/crypto/sharing.md).
+//
+// vulti-core's sharing.rs: distributed key generation and resharing for the
+// threshold vault key. THE SOURCE is sharing_p384.blood; the copies for
+// P-256 and Ed25519 are made by harness-shares/sync-copies.sh (in Rust it is
+// one file, generic over the curve).
+//
+// Both are built from one step, a DEALING: a device picks a polynomial of
+// degree `threshold - 1`, publishes commitments to its coefficients (Feldman
+// VSS) and privately sends each member the polynomial evaluated at that
+// member's id.
+//
+//   DKG      every member deals a random polynomial; the constant terms sum
+//            to the group secret.
+//   Reshare  `threshold` holders each deal a polynomial whose constant term
+//            is their Lagrange-weighted share: the constants still sum to
+//            the same secret, and every old share is useless against the
+//            new ones.
+//
+// Shares MUST be sent over a channel that is encrypted and authenticated to
+// the recipient device's pairing key: not here, as it is not in Rust.
+//
+// Constant time: ids, thresholds, counts, commitments, proofs and everything
+// in `PublicShares` are public. Coefficients, shares, the proof's nonce and
+// the key share go only through the scalar arithmetic and `times`. What
+// leaves of them is one bit where Rust branches too: a share matches its
+// commitments or not, a point is the identity or not.
+//
+// What Rust wipes on drop is linear here and must be given to `release`.
+// Where Rust leaves a copy (the constant and the nonce of `dkg_deal_on`, the
+// weighted share of `reshare_deal`, the coefficients of a call that fails)
+// this wipes the ones it can name.
+namespace seal3.shares.sed
+
+const POK_DST: [u8] = b"vulti/dkg-pok/v1"
+
+/// Schnorr proof of knowledge of a dealer's constant term.
+@derive(Copy) pub struct SchnorrProof {
+    r: seal3.shares.ced.Public,
+    s: seal3.shares.ced.Scalar,
+}
+
+/// Public part of a dealing, broadcast to every member.
+pub struct Dealing {
+    dealer: u8,
+    /// Commitments to the polynomial coefficients, constant term first.
+    commitments: Vec<seal3.shares.ced.Public>,
+    /// Present for DKG dealings, absent for reshare dealings.
+    proof: Option<SchnorrProof>,
+}
+
+/// Private part of a dealing. Kept by the dealer until shares are sent.
+pub linear struct DealerSecret { priv c: Vec<seal3.shares.ced.Scalar> }
+
+/// What a dealing gives: Rust's pair.
+pub linear struct Dealt { secret: DealerSecret, dealing: Dealing }
+
+/// When every share is sent: wipes the coefficients.
+pub fn Dealt.release(move d: Dealt) {
+    let Dealt { secret, dealing: _ } = move d
+    secret.release()
+}
+
+/// The share to send privately to `recipient`.
+pub fn DealerSecret.share_for(d: DealerSecret, recipient: u8) -> seal3.shares.ced.Scalar fails { seal3.shares.Error } {
+    let x = seal3.shares.ced.id_scalar(recipient)?
+    let acc = seal3.shares.ced.Scalar.zero()
+    let n = d.c.len()
+    for i in 0..n { acc = acc.mul(x).add(d.c[n - 1 - i]) }
+    acc
+}
+
+/// Wipes the coefficients, then frees them (Rust's `Drop`).
+pub fn DealerSecret.release(move d: DealerSecret) {
+    let DealerSecret { c } = move d
+    wipe_all(mut c)
+}
+
+fn wipe_all(mut c: Vec<seal3.shares.ced.Scalar>) {
+    for i in 0..c.len() { c[i].wipe() }
+}
+
+/// Rust's `BTreeMap<DeviceId, Public>`: ascending by id, one point an id.
+pub struct Points { priv ids: Vec<u8>, priv at: Vec<seal3.shares.ced.Public> }
+
+pub fn Points.new() -> Points { Points { ids: Vec.new(), at: Vec.new() } }
+pub fn Points.len(p: Points) -> u64 { p.ids.len() }
+/// The ids, ascending.
+pub fn Points.keys(p: Points) -> [u8] from { p } { p.ids.view_of() }
+
+pub fn Points.get(p: Points, id: u8) -> Option<seal3.shares.ced.Public> {
+    for i in 0..p.ids.len() {
+        if p.ids[i] == id { return .Some(p.at[i]) }
+    }
+    .None
+}
+
+/// Takes the place of a point `id` already has.
+pub fn Points.insert(mut p: Points, id: u8, point: seal3.shares.ced.Public) {
+    let i: u64 = 0
+    while i < p.ids.len() && p.ids[i] < id { i = i + 1 }
+    if i < p.ids.len() && p.ids[i] == id {
+        p.at[i] = point
+        return
+    }
+    // Room at the end, then every later one a place on.
+    p.ids.push(id)
+    p.at.push(point)
+    let j = p.ids.len() - 1
+    while j > i {
+        p.ids[j] = p.ids[j - 1]
+        p.at[j] = p.at[j - 1]
+        j = j - 1
+    }
+    p.ids[i] = id
+    p.at[i] = point
+}
+
+/// Rust's `BTreeMap<DeviceId, Scalar>`: the shares others dealt to this
+/// device, by dealer. Made at its full size, so that it never leaves a copy
+/// behind by growing. Linear: `release` wipes it.
+pub linear struct Shares { priv has: Vec<bool>, priv at: Vec<seal3.shares.ced.Scalar> }
+
+pub fn Shares.new() -> Shares {
+    let has: Vec<bool> = Vec.with_capacity(256)
+    let at: Vec<seal3.shares.ced.Scalar> = Vec.with_capacity(256)
+    for _ in 0..256 {
+        has.push(false)
+        at.push(seal3.shares.ced.Scalar.zero())
+    }
+    Shares { has: move has, at: move at }
+}
+
+/// Takes the place of a share `id` already has.
+pub fn Shares.insert(mut m: Shares, id: u8, s: seal3.shares.ced.Scalar) {
+    m.has[id.to_u64()] = true
+    m.at[id.to_u64()] = s
+}
+
+fn Shares.get(m: Shares, id: u8) -> Option<seal3.shares.ced.Scalar> {
+    if m.has[id.to_u64()] { .Some(m.at[id.to_u64()]) } else { .None }
+}
+
+pub fn Shares.release(move m: Shares) {
+    let Shares { has, at } = move m
+    let _ = has.len()
+    wipe_all(mut at)
+}
+
+/// Public description of the current sharing. Safe to store and sync.
+pub struct PublicShares {
+    /// Incremented on every reshare. Shares from different epochs don't mix.
+    epoch: u32,
+    threshold: u8,
+    /// The vault's threshold public key. Stable across reshares.
+    group_public: seal3.shares.ced.Public,
+    /// `share_i * G` for every member.
+    verification_shares: Points,
+    /// `share_j * G` for each co-signer: on the same polynomial as the
+    /// members, but not a member.
+    cosigners: Points,
+}
+
+/// The verification share of `id`, a member or a co-signer.
+pub fn PublicShares.verification_share(p: PublicShares, id: u8) -> Option<seal3.shares.ced.Public> {
+    if p.verification_shares.get(id) is .Some(x) { return .Some(x) }
+    p.cosigners.get(id)
+}
+
+/// `f(at)·G`, worked out from the members' verification shares: what the
+/// share of a new id `at` must be, before anyone holds it.
+pub fn PublicShares.verification_share_at(p: PublicShares, at: u8) -> seal3.shares.ced.Public fails { seal3.shares.Error } {
+    let need = p.threshold.to_u64()
+    let all = p.verification_shares.keys()
+    if all.len() < need { fail .NotEnoughDevices { need, have: all.len() } }
+    // The first `threshold` ids, ascending.
+    let ids = all[0..need]
+    let acc = seal3.shares.ced.identity()
+    for i in 0..need {
+        let l = seal3.shares.ced.lagrange_at(ids[i], ids, at)?
+        acc = seal3.shares.ced.add(acc, seal3.shares.ced.times(seal3.shares.ced.point(p.verification_shares.at[i]), l))
+    }
+    seal3.shares.ced.public(acc)?
+}
+
+/// One device's share of the vault key.
+pub linear struct KeyShare {
+    id: u8,
+    priv secret: seal3.shares.ced.Scalar,
+    public: PublicShares,
+    /// The emergency key's share, sealed under the key hidden in its picture.
+    sealed_key: Option<Vec<u8>>,
+    /// This member's share `k_j` of the Shamir key `k`: a scalar of P-256.
+    /// Rust's `Option`, as a flag and a scalar that can be wiped in place.
+    priv has_pq: bool,
+    priv pq: seal3.shares.p256.Scalar,
+    /// This member's share of the signing root, on Ed25519: none, or one
+    /// (Rust's `Option<Box<KeyShare<Ed25519>>>`).
+    priv sign: Vec<seal3.shares.sed.KeyShare>,
+}
+
+/// The share itself; the caller wipes it. (Rust's `pub(crate) secret`.)
+pub fn KeyShare.secret_scalar(k: KeyShare) -> seal3.shares.ced.Scalar { k.secret }
+/// `k_j`; the caller wipes it.
+pub fn KeyShare.pq_scalar(k: KeyShare) -> Option<seal3.shares.p256.Scalar> { if k.has_pq { .Some(k.pq) } else { .None } }
+
+/// Wipes the share, `k_j`, and the share of the signing root (Rust's `Drop`).
+pub fn KeyShare.release(move k: KeyShare) {
+    k.secret.wipe()
+    k.pq.wipe()
+    let KeyShare { id: _, secret: _, public: _, sealed_key: _, has_pq: _, pq: _, sign } = move k
+    Vec.drain_with(move sign) { move s => s.release() }
+}
+
+/// This share with `k_j` beside it.
+pub fn KeyShare.with_pq(move k: KeyShare, pq: seal3.shares.p256.Scalar) -> KeyShare {
+    k.has_pq = true
+    k.pq = pq
+    move k
+}
+
+/// This share with its share of the signing root beside it.
+pub fn KeyShare.with_sign(move k: KeyShare, move sign: Option<seal3.shares.sed.KeyShare>) -> KeyShare {
+    let old = std.mem.replace(mut k.sign, move Vec.new_linear<seal3.shares.sed.KeyShare>())
+    Vec.drain_with(move old) { move s => s.release() }
+    match move sign {
+        .Some(s) => k.sign.push_linear(move s),
+        .None => {},
+    }
+    move k
+}
+
+/// A random polynomial with `constant` at zero, and its commitments.
+fn deal(dealer: u8, constant: seal3.shares.ced.Scalar, threshold: u8, mut commitments: Vec<seal3.shares.ced.Public>) -> DealerSecret needs { seal3.shares.Vc } fails { seal3.shares.Error } {
+    let _ = seal3.shares.ced.id_scalar(dealer)?
+    if threshold < 2 { fail .BadThreshold }
+    // Room for every coefficient: a vector that grows frees its old copy of
+    // the constant without wiping it.
+    let c: Vec<seal3.shares.ced.Scalar> = Vec.with_capacity(threshold.to_u64())
+    errdefer wipe_all(mut c)
+    c.push(constant)
+    for _ in 1..threshold.to_u64() {
+        let s = seal3.shares.ced.random_scalar()?
+        c.push(s)
+        s.wipe()
+    }
+    for i in 0..c.len() {
+        commitments.push(seal3.shares.ced.public(seal3.shares.ced.times(seal3.shares.ced.generator(), c[i]))?)
+    }
+    DealerSecret { c: move c }
+}
+
+fn pok_challenge(context: [u8], dealer: u8, c0: seal3.shares.ced.Public, r: seal3.shares.ced.Public) -> seal3.shares.ced.Scalar {
+    let who: [u8; 1] = [dealer]
+    let a: [u8; 32] = [0; 32]
+    let b: [u8; 32] = [0; 32]
+    seal3.shares.ced.encode(c0, mut a)
+    seal3.shares.ced.encode(r, mut b)
+    seal3.shares.ced.hash_to_scalar(POK_DST, [context, who, a, b])
+}
+
+/// Evaluate a committed polynomial "in the exponent" at `at`.
+fn eval_commitments(c: [seal3.shares.ced.Public], at: u8) -> seal3.shares.frost.edwards.Point fails { seal3.shares.Error } {
+    let x = seal3.shares.ced.id_scalar(at)?
+    let acc = seal3.shares.ced.identity()
+    let n = c.len()
+    for i in 0..n {
+        acc = seal3.shares.ced.add(seal3.shares.ced.times(acc, x), seal3.shares.ced.point(c[n - 1 - i]))
+    }
+    acc
+}
+
+/// DKG step 1: create this device's dealing. `context` must be unique to this
+/// vault setup session. Random scalars drawn, in order: the constant (BEFORE
+/// the dealer's id and the threshold are looked at, as in Rust), the other
+/// `threshold - 1` coefficients, the proof's nonce.
+pub fn dkg_deal(dealer: u8, threshold: u8, context: [u8]) -> Dealt needs { seal3.shares.Vc } fails { seal3.shares.Error } {
+    let constant = seal3.shares.ced.random_scalar()?
+    defer constant.wipe()
+    let commitments: Vec<seal3.shares.ced.Public> = Vec.with_capacity(threshold.to_u64())
+    let secret = deal(dealer, constant, threshold, mut commitments)?
+    let proof = try { prove(dealer, constant, commitments[0], context)? } catch {
+        e => {
+            secret.release()
+            fail e
+        },
+    }
+    Dealt { secret: move secret, dealing: Dealing { dealer, commitments: move commitments, proof: .Some(proof) } }
+}
+
+fn prove(dealer: u8, constant: seal3.shares.ced.Scalar, c0: seal3.shares.ced.Public, context: [u8]) -> SchnorrProof needs { seal3.shares.Vc } fails { seal3.shares.Error } {
+    let k = seal3.shares.ced.random_scalar()?
+    defer k.wipe()
+    let r = seal3.shares.ced.public(seal3.shares.ced.times(seal3.shares.ced.generator(), k))?
+    let c = pok_challenge(context, dealer, c0, r)
+    SchnorrProof { r, s: k.add(c.mul(constant)) }
+}
+
+linear struct Collected {
+    secret: seal3.shares.ced.Scalar,
+    constants: seal3.shares.frost.edwards.Point,
+    verification_shares: Points,
+}
+
+/// The dealing of `d`: the first, and whether there is another.
+fn find(dealings: [Dealing], d: u8) -> (Option<u64>, bool) {
+    let first: Option<u64> = .None
+    for i in 0..dealings.len() {
+        if dealings[i].dealer == d {
+            if first.is_some() { return (first, true) }
+            first = .Some(i)
+        }
+    }
+    (first, false)
+}
+
+/// Shared tail of DKG and reshare: check every dealer's share for `me`
+/// against its commitments, then sum.
+fn collect(me: u8, threshold: u8, dealers: [u8], members: [u8], dealings: [Dealing], mine: Shares) -> Collected fails { seal3.shares.Error } {
+    seal3.shares.check_ids(dealers)?
+    seal3.shares.check_ids(members)?
+    if threshold < 2 || threshold.to_u64() > members.len() || !seal3.shares.contains(members, me) { fail .BadThreshold }
+    let secret = seal3.shares.ced.Scalar.zero()
+    errdefer secret.wipe()
+    let constants = seal3.shares.ced.identity()
+    // The members ascending, as Rust's map has them.
+    let ids: Vec<u8> = Vec.with_capacity(members.len())
+    let sums: Vec<seal3.shares.frost.edwards.Point> = Vec.with_capacity(members.len())
+    for id in 1..256 {
+        if seal3.shares.contains(members, id.to_u8()) {
+            ids.push(id.to_u8())
+            sums.push(seal3.shares.ced.identity())
+        }
+    }
+    for i in 0..dealers.len() {
+        let d = dealers[i]
+        let (first, twice) = find(dealings, d)
+        let .Some(at) = first else { fail .Missing { device: d } }
+        if twice || dealings[at].commitments.len() != threshold.to_u64() { fail .BadDealing { device: d } }
+        let .Some(share) = mine.get(d) else { fail .Missing { device: d } }
+        defer share.wipe()
+        let want = eval_commitments(dealings[at].commitments, me)?
+        if !seal3.shares.ced.same(seal3.shares.ced.times(seal3.shares.ced.generator(), share), want) { fail .BadShare { device: d } }
+        secret = secret.add(share)
+        constants = seal3.shares.ced.add(constants, seal3.shares.ced.point(dealings[at].commitments[0]))
+        for m in 0..ids.len() {
+            sums[m] = seal3.shares.ced.add(sums[m], eval_commitments(dealings[at].commitments, ids[m])?)
+        }
+    }
+    let vs = Points.new()
+    for m in 0..ids.len() { vs.insert(ids[m], seal3.shares.ced.public(sums[m])?) }
+    Collected { secret, constants, verification_shares: move vs }
+}
+
+/// DKG step 2: after receiving every member's dealing (including our own) and
+/// the private shares addressed to us, derive our key share.
+pub fn dkg_finalize(me: u8, threshold: u8, members: [u8], context: [u8], dealings: [Dealing], mine: Shares) -> KeyShare fails { seal3.shares.Error } {
+    dkg_finalize_from(me, threshold, members, members, context, dealings, mine)?
+}
+
+/// [[dkg_finalize]] when only `dealers` deal, to all of `members`: how the
+/// signing root is made during a reshare.
+pub fn dkg_finalize_from(me: u8, threshold: u8, dealers: [u8], members: [u8], context: [u8], dealings: [Dealing], mine: Shares) -> KeyShare fails { seal3.shares.Error } {
+    if dealers.len() < threshold.to_u64() {
+        fail .NotEnoughDevices { need: threshold.to_u64(), have: dealers.len() }
+    }
+    for i in 0..dealings.len() {
+        let who = dealings[i].dealer
+        let .Some(proof) = dealings[i].proof else { fail .BadDealing { device: who } }
+        if dealings[i].commitments.len() == 0 { fail .BadDealing { device: who } }
+        let c0 = dealings[i].commitments[0]
+        let c = pok_challenge(context, who, c0, proof.r)
+        let left = seal3.shares.ced.times(seal3.shares.ced.generator(), proof.s)
+        let right = seal3.shares.ced.add(seal3.shares.ced.point(proof.r), seal3.shares.ced.times(seal3.shares.ced.point(c0), c))
+        if !seal3.shares.ced.same(left, right) { fail .BadDealing { device: who } }
+    }
+    let Collected { secret, constants, verification_shares } = collect(me, threshold, dealers, members, dealings, mine)?
+    defer secret.wipe()
+    let group_public = seal3.shares.ced.public(constants)?
+    key_share(me, secret, PublicShares { epoch: 0, threshold, group_public, verification_shares: move verification_shares, cosigners: Points.new() })
+}
+
+fn key_share(id: u8, secret: seal3.shares.ced.Scalar, move public: PublicShares) -> KeyShare {
+    KeyShare { id, secret, public: move public, sealed_key: .None, has_pq: false, pq: seal3.shares.p256.Scalar.zero(), sign: Vec.new_linear<seal3.shares.sed.KeyShare>() }
+}
+
+/// Reshare step 1, run by each of the `participants` (current holders taking
+/// part; at least `threshold` of them, and all must use the same list).
+pub fn reshare_deal(old: KeyShare, participants: [u8], new_threshold: u8) -> Dealt needs { seal3.shares.Vc } fails { seal3.shares.Error } {
+    let need = old.public.threshold.to_u64()
+    if participants.len() < need { fail .NotEnoughDevices { need, have: participants.len() } }
+    let weighted = seal3.shares.ced.lagrange_at_zero(old.id, participants)?.mul(old.secret)
+    defer weighted.wipe()
+    let commitments: Vec<seal3.shares.ced.Public> = Vec.with_capacity(new_threshold.to_u64())
+    let secret = deal(old.id, weighted, new_threshold, mut commitments)?
+    Dealt { secret: move secret, dealing: Dealing { dealer: old.id, commitments: move commitments, proof: .None } }
+}
+
+/// Reshare step 2, run by every member of the new set. `old_public` must come
+/// from a trusted source.
+pub fn reshare_finalize(me: u8, old_public: PublicShares, participants: [u8], new_threshold: u8, new_members: [u8], dealings: [Dealing], mine: Shares) -> KeyShare fails { seal3.shares.Error } {
+    // From the host: the last epoch must not wrap to setup's.
+    if old_public.epoch == 4294967295 { fail .EpochMismatch }
+    let epoch = old_public.epoch + 1
+    let need = old_public.threshold.to_u64()
+    if participants.len() < need { fail .NotEnoughDevices { need, have: participants.len() } }
+    // Each dealer must have dealt exactly its Lagrange-weighted old share.
+    for i in 0..participants.len() {
+        let p = participants[i]
+        let (first, _) = find(dealings, p)
+        let .Some(at) = first else { fail .Missing { device: p } }
+        let .Some(old_vs) = old_public.verification_shares.get(p) else { fail .BadDealing { device: p } }
+        let l = seal3.shares.ced.lagrange_at_zero(p, participants)?
+        let expected = seal3.shares.ced.times(seal3.shares.ced.point(old_vs), l)
+        if dealings[at].commitments.len() == 0 { fail .BadDealing { device: p } }
+        if !seal3.shares.ced.same(seal3.shares.ced.point(dealings[at].commitments[0]), expected) { fail .BadDealing { device: p } }
+    }
+    let Collected { secret, constants, verification_shares } = collect(me, new_threshold, participants, new_members, dealings, mine)?
+    defer secret.wipe()
+    if !seal3.shares.ced.same(constants, seal3.shares.ced.point(old_public.group_public)) { fail .GroupKeyChanged }
+    key_share(me, secret, PublicShares {
+        epoch, threshold: new_threshold, group_public: old_public.group_public,
+        verification_shares: move verification_shares, cosigners: Points.new(),
+    })
+}
+
+// ------------------------------------------------------- the forms in JSON
+//
+// What serde_json writes and reads for these types, byte for byte. A form
+// with a secret in it is made in a buffer that has its full room first and
+// that the caller wipes (`zeroize`).
+
+fn put_points(p: Points, mut b: std.bytes.Bytes) {
+    b.push_byte('{')
+    for i in 0..p.ids.len() {
+        if i != 0 { b.push_byte(',') }
+        b.push_byte('"')
+        seal3.shares.json.put_u8(p.ids[i], mut b)
+        b.push_str("\":")
+        seal3.shares.ced.put_public_json(p.at[i], mut b)
+    }
+    b.push_byte('}')
+}
+
+fn put_dealing(d: Dealing, mut b: std.bytes.Bytes) {
+    b.push_str("{\"dealer\":")
+    seal3.shares.json.put_u8(d.dealer, mut b)
+    b.push_str(",\"commitments\":[")
+    for i in 0..d.commitments.len() {
+        if i != 0 { b.push_byte(',') }
+        seal3.shares.ced.put_public_json(d.commitments[i], mut b)
+    }
+    b.push_str("],\"proof\":")
+    if d.proof is .Some(p) {
+        b.push_str("{\"r\":")
+        seal3.shares.ced.put_public_json(p.r, mut b)
+        b.push_str(",\"s\":")
+        seal3.shares.ced.put_scalar_json(p.s, mut b)
+        b.push_byte('}')
+    } else {
+        b.push_str("null")
+    }
+    b.push_byte('}')
+}
+
+pub fn Dealing.to_json(d: Dealing) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    put_dealing(d, mut b)
+    b
+}
+
+/// A `Vec<Dealing>`.
+pub fn dealings_to_json(all: [Dealing]) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    b.push_byte('[')
+    for i in 0..all.len() {
+        if i != 0 { b.push_byte(',') }
+        put_dealing(all[i], mut b)
+    }
+    b.push_byte(']')
+    b
+}
+
+fn put_public_shares(p: PublicShares, mut b: std.bytes.Bytes) {
+    b.push_str("{\"epoch\":")
+    b.push_u64(p.epoch.to_u64())
+    b.push_str(",\"threshold\":")
+    seal3.shares.json.put_u8(p.threshold, mut b)
+    b.push_str(",\"group_public\":")
+    seal3.shares.ced.put_public_json(p.group_public, mut b)
+    b.push_str(",\"verification_shares\":")
+    put_points(p.verification_shares, mut b)
+    if p.cosigners.len() != 0 {
+        b.push_str(",\"cosigners\":")
+        put_points(p.cosigners, mut b)
+    }
+    b.push_byte('}')
+}
+
+pub fn PublicShares.to_json(p: PublicShares) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    put_public_shares(p, mut b)
+    b
+}
+
+/// The most [[KeyShare.to_json]] writes.
+pub fn KeyShare.json_room(k: KeyShare) -> u64 {
+    let points = 1 + k.public.verification_shares.len() + k.public.cosigners.len()
+    let sealed = if k.sealed_key is .Some(s) { 4 * s.len() } else { 0 }
+    let n = 200 + seal3.shares.ced.SCALAR_JSON + points * (seal3.shares.ced.POINT_JSON + 7) + sealed + seal3.shares.c256.SCALAR_JSON
+    for i in 0..k.sign.len() { n = n + k.sign[i].json_room() }
+    n
+}
+
+pub fn KeyShare.put_json(k: KeyShare, mut b: std.bytes.Bytes) {
+    b.push_str("{\"id\":")
+    seal3.shares.json.put_u8(k.id, mut b)
+    b.push_str(",\"secret\":")
+    seal3.shares.ced.put_scalar_json(k.secret, mut b)
+    b.push_str(",\"public\":")
+    put_public_shares(k.public, mut b)
+    if k.sealed_key is .Some(s) {
+        b.push_str(",\"sealed_key\":[")
+        for i in 0..s.len() {
+            if i != 0 { b.push_byte(',') }
+            seal3.shares.json.put_u8(s[i], mut b)
+        }
+        b.push_byte(']')
+    }
+    if k.has_pq {
+        b.push_str(",\"pq\":")
+        seal3.shares.c256.put_scalar_json(k.pq, mut b)
+    }
+    if k.sign.len() != 0 {
+        b.push_str(",\"sign\":")
+        k.sign[0].put_json(mut b)
+    }
+    b.push_byte('}')
+}
+
+/// The caller wipes it (`zeroize`).
+pub fn KeyShare.to_json(k: KeyShare) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.with_capacity(k.json_room())
+    k.put_json(mut b)
+    b
+}
+
+const DEALING: [str; 3] = ["dealer", "commitments", "proof"]
+const PROOF: [str; 2] = ["r", "s"]
+const PUBLIC: [str; 5] = ["epoch", "threshold", "group_public", "verification_shares", "cosigners"]
+const KEY: [str; 6] = ["id", "secret", "public", "sealed_key", "pq", "sign"]
+
+fn dealing_of(v: seal3.shares.sjson.Val, depth: u64) -> Dealing fails { seal3.shares.Error } {
+    let m = seal3.shares.json.fields(v, DEALING, depth)?
+    let dealer = seal3.shares.json.u8_of(seal3.shares.json.must(m[0])?)?
+    let list = seal3.shares.json.must(m[1])?
+    if !list.is_array() || depth + 1 > seal3.shares.json.DEPTH { fail .BadJson }
+    let commitments: Vec<seal3.shares.ced.Public> = Vec.with_capacity(list.len())
+    let it = list.elems()
+    while it.next(list) is .Some(c) { commitments.push(seal3.shares.ced.public_of_json(c)?) }
+    // As a member it may be left out; in the form of an array it may not.
+    if v.is_array() && m[2].is_none() { fail .BadJson }
+    let proof: Option<SchnorrProof> = .None
+    if m[2] is .Some(p) && !p.is_null() {
+        let f = seal3.shares.json.fields(p, PROOF, depth + 1)?
+        let r = seal3.shares.ced.public_of_json(seal3.shares.json.must(f[0])?)?
+        let s = seal3.shares.ced.scalar_of_json(seal3.shares.json.must(f[1])?, depth + 2)?
+        proof = .Some(SchnorrProof { r, s })
+    }
+    Dealing { dealer, commitments: move commitments, proof }
+}
+
+pub fn Dealing.from_json(text: [u8]) -> Dealing fails { seal3.shares.Error } {
+    let .Some(doc) = seal3.shares.sjson.Doc.parse(text, seal3.shares.sjson.Limits {}) else { fail .BadJson }
+    dealing_of(doc.root(), 1)?
+}
+
+/// A `Vec<Dealing>`.
+pub fn dealings_from_json(text: [u8]) -> Vec<Dealing> fails { seal3.shares.Error } {
+    let .Some(doc) = seal3.shares.sjson.Doc.parse(text, seal3.shares.sjson.Limits {}) else { fail .BadJson }
+    let v = doc.root()
+    if !v.is_array() { fail .BadJson }
+    let all: Vec<Dealing> = Vec.with_capacity(v.len())
+    let it = v.elems()
+    while it.next(v) is .Some(d) { all.push(dealing_of(d, 2)?) }
+    all
+}
+
+fn points_of(v: seal3.shares.sjson.Val, depth: u64) -> Points fails { seal3.shares.Error } {
+    if !v.is_map() || depth > seal3.shares.json.DEPTH { fail .BadJson }
+    let p = Points.new()
+    let it = v.members()
+    while it.next(v) is .Some(m) {
+        let id = seal3.shares.json.id_of(m.name)?
+        p.insert(id, seal3.shares.ced.public_of_json(m.value)?)
+    }
+    p
+}
+
+fn public_shares_of(v: seal3.shares.sjson.Val, depth: u64) -> PublicShares fails { seal3.shares.Error } {
+    let m = seal3.shares.json.fields(v, PUBLIC, depth)?
+    let epoch = seal3.shares.json.u32_of(seal3.shares.json.must(m[0])?)?
+    let threshold = seal3.shares.json.u8_of(seal3.shares.json.must(m[1])?)?
+    let group_public = seal3.shares.ced.public_of_json(seal3.shares.json.must(m[2])?)?
+    let verification_shares = points_of(seal3.shares.json.must(m[3])?, depth + 1)?
+    let cosigners = if m[4] is .Some(c) { points_of(c, depth + 1)? } else { Points.new() }
+    PublicShares { epoch, threshold, group_public, verification_shares: move verification_shares, cosigners: move cosigners }
+}
+
+pub fn PublicShares.from_json(text: [u8]) -> PublicShares fails { seal3.shares.Error } {
+    let .Some(doc) = seal3.shares.sjson.Doc.parse(text, seal3.shares.sjson.Limits {}) else { fail .BadJson }
+    public_shares_of(doc.root(), 1)?
+}
+
+pub fn key_share_of(v: seal3.shares.sjson.Val, depth: u64) -> KeyShare fails { seal3.shares.Error } {
+    let m = seal3.shares.json.fields(v, KEY, depth)?
+    let id = seal3.shares.json.u8_of(seal3.shares.json.must(m[0])?)?
+    let secret = seal3.shares.ced.scalar_of_json(seal3.shares.json.must(m[1])?, depth + 1)?
+    defer secret.wipe()
+    let public = public_shares_of(seal3.shares.json.must(m[2])?, depth + 1)?
+    let sealed_key: Option<Vec<u8>> = .None
+    if m[3] is .Some(s) && !s.is_null() {
+        if !s.is_array() || depth + 1 > seal3.shares.json.DEPTH { fail .BadJson }
+        let bytes: Vec<u8> = Vec.with_capacity(s.len())
+        let it = s.elems()
+        while it.next(s) is .Some(x) { bytes.push(seal3.shares.json.u8_of(x)?) }
+        sealed_key = .Some(move bytes)
+    }
+    let has_pq = false
+    let pq = seal3.shares.p256.Scalar.zero()
+    defer pq.wipe()
+    if m[4] is .Some(x) && !x.is_null() {
+        pq = seal3.shares.c256.scalar_of_json(x, depth + 1)?
+        has_pq = true
+    }
+    let sign = Vec.new_linear<seal3.shares.sed.KeyShare>()
+    if m[5] is .Some(x) && !x.is_null() {
+        let s = try { seal3.shares.sed.key_share_of(x, depth + 1)? } catch {
+            e => {
+                Vec.drain_with(move sign) { move s => s.release() }
+                fail e
+            },
+        }
+        sign.push_linear(move s)
+    }
+    KeyShare { id, secret, public: move public, sealed_key: move sealed_key, has_pq, pq, sign: move sign }
+}
+
+/// The text is the caller's to wipe.
+pub fn KeyShare.from_json(text: [u8]) -> KeyShare fails { seal3.shares.Error } {
+    let .Some(doc) = seal3.shares.sjson.Doc.parse(text, seal3.shares.sjson.Limits {}) else { fail .BadJson }
+    key_share_of(doc.root(), 1)?
+}

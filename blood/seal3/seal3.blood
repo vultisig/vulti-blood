@@ -1,0 +1,336 @@
+// EXPERIMENT, not shipped (reports/crypto/seal3.md).
+//
+// vulti-core's seal3.rs: hybrid public-key sealing, P-384 ECDH + ML-KEM-768,
+// then ChaCha20-Poly1305 (docs/PQ-HYBRID.md 5.1). Opening needs both halves.
+//
+//   sealed = 0x03 ‖ R (49, compressed P-384) ‖ ML-KEM ciphertext (1088) ‖
+//            ciphertext ‖ tag (16)
+//   key    = HKDF-SHA256(no salt, z (49) ‖ ss (32)).expand("vulti/seal/v3" ‖
+//            R ‖ ML-KEM ciphertext ‖ recipient's point (49) ‖
+//            SHA-256(recipient's ML-KEM key), 32)
+//   nonce  = 12 zero bytes (the key is single-use)
+//
+// z is the shared point, compressed. R goes into the key as the bytes that
+// were sent, not as they would be written again.
+//
+// The curve is the copy of blood/shares, ML-KEM of blood/mlkem, HKDF of
+// blood/xchacha; the cipher and SHA-256 are std.crypto's. Where Rust returns
+// a Vec, the caller here gives the room (`out`), which for a plaintext it
+// wipes.
+//
+// Constant time: nothing below branches on, or indexes by, a bit of a
+// scalar, a seed, a shared secret, the key or the plaintext, with the
+// exceptions Rust has too: whether a drawn scalar was taken, whether a point
+// is the identity, whether the tag was right.
+namespace seal3
+
+const VERSION: u8 = 3
+const INFO: [u8] = b"vulti/seal/v3"
+/// Compressed P-384 point.
+pub const EC_LEN: u64 = 49
+/// ML-KEM-768 encapsulation key.
+pub const EK_LEN: u64 = 1184
+/// ML-KEM-768 ciphertext.
+pub const CT_LEN: u64 = 1088
+/// A hybrid public key, as bytes.
+pub const PUBLIC_LEN: u64 = EC_LEN + EK_LEN
+/// Bytes a seal adds to its plaintext.
+pub const OVERHEAD: u64 = 1 + EC_LEN + CT_LEN + 16
+/// Where the ciphertext of the cipher starts.
+const BODY: u64 = 1 + EC_LEN + CT_LEN
+/// INFO, two points, the ML-KEM ciphertext, a hash.
+const INFO_LEN: u64 = 13 + 2 * EC_LEN + CT_LEN + 32
+/// A secret as it is held: the scalar (48), the ML-KEM seed (64).
+const EC_SECRET: u64 = 48
+const SECRET_LEN: u64 = 112
+
+@derive(Copy, Eq, Show) pub enum Error {
+    /// invalid curve point
+    BadPoint,
+    /// sealed data is malformed
+    Malformed,
+    /// decryption failed
+    Decrypt,
+    /// Not Rust's: the caller's room is too small. Nothing was written.
+    Room,
+    /// Not Rust's: the source of random bytes failed. (Rust's panics.)
+    NoRandom,
+}
+
+// ----------------------------------------------------------- off the stack
+
+/// seal3.rs `off_the_stack`, second half: overwrites as much of the stack
+/// below the caller as Rust does (`STACK`, 96 KiB). What is wrapped is a
+/// function of its own that is never inlined, called just before, so that
+/// its frames lay where this one's room lies.
+///
+/// `volatile_zero` of the room does not do: the optimiser sees that nobody
+/// reads it, and drops the zeroes, the room and the call (seen in the x86-64
+/// code). So what is written comes from `black_box`, one byte of it is read
+/// back from a place the optimiser cannot know, and the caller hands that to
+/// `black_box` too (Rust's `black_box(&mut below)`).
+@inline(never)
+fn overwrite() -> u8 {
+    let zero = 0u8.black_box()
+    let below: [u8; 98304] = [zero; 98304]
+    let at = 0u64.black_box()
+    if at < 98304 { below[at] } else { 0 }
+}
+
+// ---------------------------------------------------------- a public key
+
+/// A hybrid public key: anyone holding it can seal. Its ML-KEM half passed
+/// the modulus check of FIPS 203 7.2 or was made here. (In Rust the fields
+/// are public, so one that did not pass can be put together by hand; no code
+/// of the core does.)
+@derive(Copy) pub struct HybridPublic { priv ec: seal3.shares.c384.Public, priv kem: [u8; 1184] }
+
+/// `ec (49) ‖ kem (1184)`.
+pub fn HybridPublic.to_bytes(p: HybridPublic, mut out: [u8]) requires out.len == PUBLIC_LEN {
+    seal3.shares.c384.encode(p.ec, mut out[0..EC_LEN])
+    let _ = std.slice.copy_bytes(mut out[EC_LEN..PUBLIC_LEN], p.kem)
+}
+
+/// VARIABLE TIME: the bytes are public. The point first (`BadPoint`), in any
+/// of the forms of 49 bytes the `p384` crate reads.
+pub fn HybridPublic.from_bytes(bytes: [u8]) -> HybridPublic fails { Error } {
+    if bytes.len() != PUBLIC_LEN { fail .Malformed }
+    let ec = try { seal3.shares.c384.decode(bytes[0..EC_LEN])? } catch { _ => { fail .BadPoint } }
+    if !seal3.mlkem.check_ek(bytes[EC_LEN..PUBLIC_LEN]) { fail .Malformed }
+    let kem: [u8; 1184] = [0; 1184]
+    let _ = std.slice.copy_bytes(mut kem, bytes[EC_LEN..PUBLIC_LEN])
+    HybridPublic { ec, kem }
+}
+
+/// Rust's `==`.
+pub fn HybridPublic.same(a: HybridPublic, b: HybridPublic) -> bool {
+    let (x, y): ([u8; 1233], [u8; 1233]) = ([0; 1233], [0; 1233])
+    a.to_bytes(mut x)
+    b.to_bytes(mut y)
+    for i in 0..PUBLIC_LEN {
+        if x[i] != y[i] { return false }
+    }
+    true
+}
+
+/// Rust's `Debug`: `HybridPublic(` the first 8 bytes in hex `)`.
+pub fn HybridPublic.show(p: HybridPublic) -> [u8; 30] {
+    let out: [u8; 30] = [0; 30]
+    let head: [u8] = "HybridPublic("
+    let digits: [u8] = "0123456789abcdef"
+    let bytes: [u8; 49] = [0; 49]
+    seal3.shares.c384.encode(p.ec, mut bytes)
+    let _ = std.slice.copy_bytes(mut out[0..13], head)
+    for i in 0..8u64 {
+        out[13 + 2 * i] = digits[(bytes[i] >> 4).to_u64()]
+        out[14 + 2 * i] = digits[(bytes[i] & 15).to_u64()]
+    }
+    out[29] = 0x29
+    out
+}
+
+// ---------------------------------------------------------- a secret key
+
+/// The matching secret: a P-384 scalar and the 64-byte ML-KEM key-generation
+/// seed `d ‖ z`, in one buffer that is never moved or grown. Linear: whoever
+/// has it gives it to `release`, which wipes it (Rust's `Drop`). No `Show`.
+/// The ML-KEM key pair is made again from the seed on use.
+pub linear struct HybridSecret { priv b: Vec<u8> }
+
+/// A scalar in 1..n-1: `NonZeroScalar::from_repr`, `Malformed` if not.
+fn scalar(bytes: [u8]) -> seal3.shares.p384.Scalar fails { Error } {
+    let s = try { seal3.shares.c384.scalar(bytes)? } catch { _ => { fail .Malformed } }
+    if s.is_zero().black_box() == 1 { fail .Malformed }
+    s
+}
+
+/// `NonZeroScalar::generate_from_rng`: 48 bytes at a time, thrown away whole
+/// when they are no number below n, or zero.
+fn draw() -> seal3.shares.p384.Scalar needs { seal3.shares.Vc } fails { Error } {
+    loop {
+        let s = try { seal3.shares.c384.random_scalar()? } catch { _ => { fail .NoRandom } }
+        if s.is_zero().black_box() == 0 { return s }
+    }
+}
+
+fn draw_both(mut b: [u8]) needs { seal3.shares.Vc } fails { Error } {
+    try { seal3.shares.fill_bytes(mut b[EC_SECRET..SECRET_LEN])? } catch { _ => { fail .NoRandom } }
+    let s = draw()?
+    s.to_bytes(mut b[0..EC_SECRET])
+    s.wipe()
+}
+
+/// The ML-KEM seed is drawn first (64 bytes), then the scalar.
+pub fn HybridSecret.random() -> HybridSecret needs { seal3.shares.Vc } fails { Error } {
+    let b = std.Vec.zeroed_u8(SECRET_LEN)
+    match try draw_both(mut b) {
+        .Ok(_) => {},
+        .Err(e) => {
+            std.mem.volatile_zero(mut b)
+            fail e
+        },
+    }
+    HybridSecret { b: move b }
+}
+
+/// Deterministic, for keys derived from a vault secret (5.2). `ec` must be a
+/// non-zero scalar below the group order: `Malformed`.
+pub fn HybridSecret.from_parts(ec: [u8], kem_seed: [u8]) -> HybridSecret fails { Error } requires ec.len == 48 && kem_seed.len == 64 {
+    let s = scalar(ec)?
+    s.wipe()
+    let b = std.Vec.zeroed_u8(SECRET_LEN)
+    let _ = std.slice.copy_bytes(mut b[0..EC_SECRET], ec)
+    let _ = std.slice.copy_bytes(mut b[EC_SECRET..SECRET_LEN], kem_seed)
+    HybridSecret { b: move b }
+}
+
+/// Rust's `Clone`.
+pub fn HybridSecret.duplicate(k: HybridSecret) -> HybridSecret {
+    let b = std.Vec.zeroed_u8(SECRET_LEN)
+    let _ = std.slice.copy_bytes(mut b, k.b.view_of())
+    HybridSecret { b: move b }
+}
+
+/// The scalar (48) and the seed (64), for the harness and for tests. In Rust
+/// they are private.
+pub fn HybridSecret.parts(k: HybridSecret) -> [u8] from { k } { k.b.view_of() }
+
+pub fn HybridSecret.release(move k: HybridSecret) {
+    let HybridSecret { b } = move k
+    std.mem.volatile_zero(mut b)
+}
+
+pub fn HybridSecret.public(k: HybridSecret) -> HybridPublic {
+    let r = try public_one(k)
+    let _ = overwrite().black_box()
+    loop {
+        match r {
+            .Ok(p) => { return p },
+            // Cannot be: the parts were checked on construction.
+            .Err(_) => { assert false },
+        }
+    }
+}
+
+@inline(never)
+fn public_one(k: HybridSecret) -> HybridPublic fails { Error } {
+    let dk: [u8; 2400] = [0; 2400]
+    defer std.mem.volatile_zero(mut dk)
+    let s = scalar(k.b.view_of()[0..EC_SECRET])?
+    defer s.wipe()
+    half(k, s, mut dk)?
+}
+
+/// The public key of `k`, whose scalar is `s`; ML-KEM's private key into
+/// `dk`, which the caller wipes.
+fn half(k: HybridSecret, s: seal3.shares.p384.Scalar, mut dk: [u8; 2400]) -> HybridPublic fails { Error } {
+    let ec = try { seal3.shares.c384.public(seal3.shares.c384.times(seal3.shares.c384.generator(), s))? } catch { _ => { fail .BadPoint } }
+    let kem: [u8; 1184] = [0; 1184]
+    try { seal3.mlkem.keygen_internal(k.b.view_of()[EC_SECRET..80], k.b.view_of()[80..SECRET_LEN], mut kem, mut dk)? } catch { _ => { fail .Malformed } }
+    HybridPublic { ec, kem }
+}
+
+// ------------------------------------------------------------ the sealing
+
+/// z: `s` × `p`, compressed, into `out`, which the caller wipes.
+fn shared(p: seal3.shares.c384.Public, s: seal3.shares.p384.Scalar, mut out: [u8; 49]) fails { Error } {
+    let q = try { seal3.shares.c384.public(seal3.shares.c384.times(seal3.shares.c384.point(p), s))? } catch { _ => { fail .BadPoint } }
+    seal3.shares.c384.encode(q, mut out)
+}
+
+/// The KEM combiner: both shared secrets, and everything that binds them to
+/// this seal and this recipient. The key into `key`, which the caller wipes.
+fn cipher(z: [u8; 49], ss: [u8; 32], eph: [u8], ct: [u8], recipient: HybridPublic, mut key: [u8; 32]) {
+    let ikm: [u8; 81] = [0; 81]
+    defer std.mem.volatile_zero(mut ikm)
+    let _ = std.slice.copy_bytes(mut ikm[0..49], z)
+    let _ = std.slice.copy_bytes(mut ikm[49..81], ss)
+    let info: [u8; 1231] = [0; 1231]
+    let _ = std.slice.copy_bytes(mut info[0..13], INFO)
+    let _ = std.slice.copy_bytes(mut info[13..62], eph)
+    let _ = std.slice.copy_bytes(mut info[62..1150], ct)
+    seal3.shares.c384.encode(recipient.ec, mut info[1150..1199])
+    std.crypto.sha256_into(recipient.kem, mut info[1199..INFO_LEN])
+    let none: [u8; 0] = []
+    seal3.xchacha.hkdf32(none, ikm, info, mut key)
+}
+
+/// Seal `plaintext` to `recipient`, into `out`: how many bytes,
+/// `plaintext.len + 1154`. `aad` is authenticated but not encrypted.
+pub fn seal(recipient: HybridPublic, plaintext: [u8], aad: [u8], mut out: [u8]) -> u64 needs { seal3.shares.Vc } fails { Error } {
+    let r = try seal_one(recipient, plaintext, aad, mut out)
+    let _ = overwrite().black_box()
+    r?
+}
+
+@inline(never)
+fn seal_one(recipient: HybridPublic, plaintext: [u8], aad: [u8], mut out: [u8]) -> u64 needs { seal3.shares.Vc } fails { Error } {
+    let n = plaintext.len() + OVERHEAD
+    // Before a random byte is asked for.
+    if out.len() < n { fail .Room }
+    let z: [u8; 49] = [0; 49]
+    defer std.mem.volatile_zero(mut z)
+    let r = draw()?
+    defer r.wipe()
+    let eph = try { seal3.shares.c384.public(seal3.shares.c384.times(seal3.shares.c384.generator(), r))? } catch { _ => { fail .BadPoint } }
+    shared(recipient.ec, r, mut z)?
+    let m: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut m)
+    try { seal3.shares.fill_bytes(mut m)? } catch { _ => { fail .NoRandom } }
+    let ss: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut ss)
+    out[0] = VERSION
+    seal3.shares.c384.encode(eph, mut out[1..(1 + EC_LEN)])
+    // The key passed its check: this cannot fail.
+    try { seal3.mlkem.encaps(recipient.kem, m, mut out[(1 + EC_LEN)..BODY], mut ss)? } catch { _ => { fail .Malformed } }
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    cipher(z, ss, out[1..(1 + EC_LEN)], out[(1 + EC_LEN)..BODY], recipient, mut key)
+    // The key is single-use (fresh ephemeral and encapsulation per seal), so
+    // a fixed nonce is safe.
+    let nonce: [u8; 12] = [0; 12]
+    try { std.crypto.chacha20_poly1305_seal_into(key, nonce, aad, plaintext, mut out[BODY..n])? } catch { _ => { fail .Malformed } }
+    n
+}
+
+/// Open with the recipient's secret: the plaintext into `out`, and how many
+/// bytes, `sealed.len - 1154`. When it fails with `Decrypt`, all of `out` is
+/// zero.
+pub fn open(secret: HybridSecret, sealed: [u8], aad: [u8], mut out: [u8]) -> u64 fails { Error } {
+    let r = try open_one(secret, sealed, aad, mut out)
+    let _ = overwrite().black_box()
+    r?
+}
+
+@inline(never)
+fn open_one(secret: HybridSecret, sealed: [u8], aad: [u8], mut out: [u8]) -> u64 fails { Error } {
+    if sealed.len() < OVERHEAD || sealed[0] != VERSION { fail .Malformed }
+    let n = sealed.len() - OVERHEAD
+    if out.len() < n { fail .Room }
+    let eph = try { seal3.shares.c384.decode(sealed[1..(1 + EC_LEN)])? } catch { _ => { fail .BadPoint } }
+    let s = scalar(secret.b.view_of()[0..EC_SECRET])?
+    defer s.wipe()
+    let z: [u8; 49] = [0; 49]
+    defer std.mem.volatile_zero(mut z)
+    shared(eph, s, mut z)?
+    let dk: [u8; 2400] = [0; 2400]
+    defer std.mem.volatile_zero(mut dk)
+    let recipient = half(secret, s, mut dk)?
+    // Decapsulation never fails: a bad ciphertext gives a pseudorandom
+    // secret (implicit rejection) and the AEAD below rejects it.
+    let ss: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut ss)
+    let ct = sealed[(1 + EC_LEN)..BODY]
+    try { seal3.mlkem.decaps_internal(dk, ct, mut ss)? } catch { _ => { fail .Malformed } }
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    cipher(z, ss, sealed[1..(1 + EC_LEN)], ct, recipient, mut key)
+    let nonce: [u8; 12] = [0; 12]
+    try { std.crypto.chacha20_poly1305_open_into(key, nonce, aad, sealed[BODY..sealed.len()], mut out[0..n])? } catch {
+        _ => {
+            std.mem.volatile_zero(mut out)
+            fail .Decrypt
+        },
+    }
+    n
+}

@@ -1,0 +1,194 @@
+// A COPY of blood/mlkem/poly.blood (harness-seal3/sync-copies.sh): edit there.
+// Polynomials: storage, sampling, compression and the byte encodings.
+namespace seal3.mlkem
+
+/// One polynomial. Not `Copy`, so a secret one is never duplicated by a
+/// plain assignment; `wipe` clears it.
+pub struct Poly { c: [i16; 256] }
+
+/// Up to four polynomials; the first K are used.
+pub struct PolyVec { p: [Poly; 4] }
+
+/// A square matrix, row i column j at `m[4 * i + j]`. Public data.
+pub struct Matrix { m: [Poly; 16] }
+
+fn Poly.zero() -> Poly { Poly { c: [0; 256] } }
+fn Poly.wipe(mut p: Poly) { std.mem.volatile_zero_slice(mut p.c) }
+
+fn PolyVec.zero() -> PolyVec {
+    PolyVec { p: [Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero()] }
+}
+fn PolyVec.wipe(mut v: PolyVec) {
+    for i in 0..4u64 { v.p[i].wipe() }
+}
+
+fn Matrix.zero() -> Matrix {
+    Matrix { m: [
+        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
+        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
+        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
+        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
+    ] }
+}
+
+// ---- sampling -------------------------------------------------------------
+
+/// FIPS 203 Algorithm 7, SampleNTT: a uniform polynomial from
+/// SHAKE128(rho || a || b). The rejection branches depend on the stream,
+/// which is public (rho is part of the encapsulation key).
+fn sample_ntt(mut r: Poly, rho: [u8], a: u8, b: u8) {
+    let h = std.crypto.Shake128.new()
+    h.update(rho)
+    let ix: [u8; 2] = [a, b]
+    h.update(ix)
+    let buf: [u8; 168] = [0; 168]
+    let n: u64 = 0
+    while n < 256 {
+        h.squeeze(mut buf)
+        let p: u64 = 0
+        while p < 168 && n < 256 {
+            let b0: u64 = buf[p].to_u64()
+            let b1: u64 = buf[p + 1].to_u64()
+            let b2: u64 = buf[p + 2].to_u64()
+            let d1: u64 = b0 | ((b1 & 15) << 8)
+            let d2: u64 = (b1 >> 4) | (b2 << 4)
+            if d1 < 3329 {
+                r.c[n] = d1.to_i16()
+                n = n + 1
+            }
+            if d2 < 3329 && n < 256 {
+                r.c[n] = d2.to_i16()
+                n = n + 1
+            }
+            p = p + 3
+        }
+    }
+    h.wipe()
+}
+
+/// The matrix A (or its transpose) in the NTT domain: A[i][j] from rho || j || i.
+fn gen_matrix(mut a: Matrix, rho: [u8], transposed: bool) {
+    for i in 0..K {
+        for j in 0..K {
+            if transposed {
+                sample_ntt(mut a.m[4 * i + j], rho, i.to_u8(), j.to_u8())
+            } else {
+                sample_ntt(mut a.m[4 * i + j], rho, j.to_u8(), i.to_u8())
+            }
+        }
+    }
+}
+
+/// FIPS 203 Algorithm 8, SamplePolyCBD: coefficients in [-eta, eta] from
+/// 64 * eta bytes. Bit arithmetic only; `eta` is a public parameter.
+@inline(never)
+@overflow(wrap)
+fn cbd(mut r: Poly, buf: [u8], eta: u64) {
+    if eta == 2 {
+        for i in 0..32u64 {
+            let t: u32 = std.bytes.load_u32_le(buf, 4 * i)
+            let d: u32 = (t & 0x55555555) + ((t >> 1) & 0x55555555)
+            for j in 0..8u32 {
+                let a: i16 = ((d >> (4 * j)) & 3).to_i16()
+                let b: i16 = ((d >> (4 * j + 2)) & 3).to_i16()
+                r.c[8 * i + j.to_u64()] = a - b
+            }
+        }
+    } else {
+        for i in 0..64u64 {
+            let t: u32 = buf[3 * i].to_u32() | (buf[3 * i + 1].to_u32() << 8) | (buf[3 * i + 2].to_u32() << 16)
+            let d: u32 = (t & 0x249249) + ((t >> 1) & 0x249249) + ((t >> 2) & 0x249249)
+            for j in 0..4u32 {
+                let a: i16 = ((d >> (6 * j)) & 7).to_i16()
+                let b: i16 = ((d >> (6 * j + 3)) & 7).to_i16()
+                r.c[4 * i + j.to_u64()] = a - b
+            }
+        }
+    }
+}
+
+/// A noise polynomial: CBD_eta(PRF(seed, nonce)), PRF = SHAKE256, 64 * eta bytes.
+fn noise(mut r: Poly, seed: [u8], nonce: u8, eta: u64) {
+    let buf: [u8; 192] = [0; 192]
+    defer std.mem.volatile_zero(mut buf)
+    let h = std.crypto.Shake256.new()
+    h.update(seed)
+    let nb: [u8; 1] = [nonce]
+    h.update(nb)
+    h.finish_into_wipe(mut buf[0..(64 * eta)])
+    cbd(mut r, buf[0..(64 * eta)], eta)
+}
+
+// ---- compression ----------------------------------------------------------
+
+/// Compress_d (FIPS 203 4.7): round(2^d * x / q) mod 2^d for x in [0, q).
+///
+/// The division by q is a multiplication by 2580335 = ceil(2^33 / q) and a
+/// shift, which equals floor(n / q) for every n this can produce (checked
+/// exhaustively in the tests). No division instruction is involved, so the
+/// timing does not depend on x: the KyberSlash fault.
+@inline(always)
+@overflow(wrap)
+fn compress(x: u64, d: u64) -> u64 {
+    let n: u64 = (x << d) + 1664
+    ((n * 2580335) >> 33) & ((1u64 << d) - 1)
+}
+
+/// Decompress_d: round(q * y / 2^d) for y < 2^d.
+@inline(always)
+@overflow(wrap)
+fn decompress(y: u64, d: u64) -> u64 {
+    (y * 3329 + (1u64 << (d - 1))) >> d
+}
+
+// ---- byte encodings -------------------------------------------------------
+
+/// ByteEncode_d of a polynomial with coefficients in (-q, q): for d = 12 the
+/// canonical coefficients, for d < 12 their compression (so d = 1 is the
+/// message encoding). `dst.len` must be 32 * d. The inner loop runs on the
+/// public bit count only.
+@inline(never)
+@overflow(wrap)
+fn encode_poly(mut dst: [u8], a: Poly, d: u64) {
+    let acc: u64 = 0
+    let bits: u64 = 0
+    let o: u64 = 0
+    for i in 0..256u64 {
+        let x: u64 = canon(a.c[i])
+        let v: u64 = if d == 12 { x } else { compress(x, d) }
+        acc = acc | (v << bits)
+        bits = bits + d
+        while bits >= 8 {
+            dst[o] = (acc & 255).to_u8()
+            o = o + 1
+            acc = acc >> 8
+            bits = bits - 8
+        }
+    }
+    // Nothing is left over (256 * d is a multiple of 8); clear the register.
+    acc = 0
+}
+
+/// ByteDecode_d: for d = 12 the raw 12-bit values (not reduced: the caller
+/// checks or tolerates values >= q), for d < 12 their decompression.
+/// `src.len` must be 32 * d.
+@inline(never)
+@overflow(wrap)
+fn decode_poly(mut r: Poly, src: [u8], d: u64) {
+    let acc: u64 = 0
+    let bits: u64 = 0
+    let p: u64 = 0
+    let mask: u64 = (1u64 << d) - 1
+    for i in 0..256u64 {
+        while bits < d {
+            acc = acc | (src[p].to_u64() << bits)
+            p = p + 1
+            bits = bits + 8
+        }
+        let y: u64 = acc & mask
+        acc = acc >> d
+        bits = bits - d
+        let v: u64 = if d == 12 { y } else { decompress(y, d) }
+        r.c[i] = v.to_i16()
+    }
+}

@@ -1,0 +1,247 @@
+// Tests of seal3.blood: vulti-core's tests/seal3.rs, and the pins of
+// tests/hash_pins.rs and tests/known_answers.json that concern it. The
+// generator here repeats and is FOR TESTS ONLY.
+//
+// Nothing here prints a key or a plaintext. The keys are the tests' own.
+namespace seal3
+
+@derive(Copy) priv struct TestState { priv sm: u64 }
+
+/// `Fixed` of vulti-core/tests/hash_pins.rs: SplitMix64. (`skip` numbers
+/// are drawn and thrown away first.)
+@overflow(wrap)
+fn splitmix(mut st: TestState) -> u64 {
+    st.sm = st.sm + 0x9e3779b97f4a7c15
+    let z = st.sm
+    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9
+    z = (z ^ (z >> 27)) * 0x94d049bb133111eb
+    z ^ (z >> 31)
+}
+
+fn test_start(seed: u64, skip: u64) -> std.sync.Shared<std.sync.Mutex<TestState>> {
+    let st = TestState { sm: seed }
+    for _ in 0..skip { let _ = splitmix(mut st) }
+    std.sync.Shared.new_mutex<TestState>(st)
+}
+
+pub layer Fixed(seed: u64, skip: u64): seal3.shares.Vc {
+    let state: std.sync.Shared<std.sync.Mutex<TestState>> = test_start(seed, skip)
+    fn entropy(mut buf: [u8]) -> i32 {
+        let i: u64 = 0
+        while i < buf.len() {
+            let w = std.sync.Shared.with_mutex<TestState, u64>(state, |mut st: TestState| -> u64 { splitmix(mut st) })
+            std.bytes.store_u64_le_slice(mut buf, i, w)
+            i = i + 8
+        }
+        0
+    }
+}
+
+pub layer Dry: seal3.shares.Vc {
+    fn entropy(mut buf: [u8]) -> i32 { -1 }
+}
+
+fn digit(c: u8) -> u8 { if c >= 97 { c - 87 } else { c - 48 } }
+
+fn unhex(text: [u8]) -> Vec<u8> {
+    let out = std.Vec.zeroed_u8(text.len() / 2)
+    for i in 0..(text.len() / 2) { out[i] = digit(text[2 * i]) * 16 + digit(text[2 * i + 1]) }
+    move out
+}
+
+fn same_bytes(a: [u8], b: [u8]) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() { if a[i] != b[i] { return false } }
+    true
+}
+
+/// known_answers.rs and hash_pins.rs: HYBRID_EC, HYBRID_KEM.
+fn known() -> HybridSecret fails { Error } {
+    let ec: [u8; 48] = [0x42; 48]
+    let kem: [u8; 64] = [0x24; 64]
+    HybridSecret.from_parts(ec, kem)?
+}
+
+fn sealed_by(seed: u64, k: HybridSecret, text: [u8], aad: [u8]) -> Vec<u8> {
+    let out = std.Vec.zeroed_u8(text.len() + OVERHEAD)
+    let to = k.public()
+    provide { Fixed(seed, 0) } {
+        assert (try seal(to, text, aad, mut out)) is .Ok(_)
+    }
+    move out
+}
+
+/// What `open` says: how many bytes, or the error.
+fn opened(k: HybridSecret, sealed: [u8], aad: [u8], want: [u8]) -> Option<Error> {
+    let out = std.Vec.zeroed_u8(sealed.len() + 1)
+    for i in 0..out.len() { out[i] = 0xa5 }
+    let r: Option<Error> = try {
+        let n = open(k, sealed, aad, mut out)?
+        assert same_bytes(out.view_of()[0..n], want)
+        .None
+    } catch { e => .Some(e) }
+    if r is .Some(.Decrypt) {
+        for i in 0..out.len() { assert out[i] == 0 }
+    }
+    r
+}
+
+test "a seal opens with its secret and aad only" {
+    provide { Fixed(7, 0) } {
+        let secret = HybridSecret.random()?
+        let sealed = sealed_by(1, secret, b"hunter2", b"aad")
+        assert sealed.len() == OVERHEAD + 7
+        assert OVERHEAD == 1154
+        assert opened(secret, sealed, b"aad", b"hunter2") is .None
+        assert opened(secret, sealed, b"other", b"") is .Some(.Decrypt)
+        secret.release()
+        let stranger = HybridSecret.random()?
+        assert opened(stranger, sealed, b"aad", b"") is .Some(.Decrypt)
+        stranger.release()
+    }
+}
+
+test "every length of plaintext, none included" {
+    let k = known()?
+    for n in 0..70 {
+        let text = std.Vec.zeroed_u8(n)
+        for i in 0..n { text[i] = (i * 7 + n).to_u8() }
+        let sealed = sealed_by(n, k, text, b"")
+        assert opened(k, sealed, b"", text) is .None
+    }
+    k.release()
+}
+
+test "tampering with any part fails" {
+    let k = known()?
+    let sealed = sealed_by(3, k, b"secret entry", b"")
+    // version, the P-384 ephemeral, the ML-KEM ciphertext, the body, the tag
+    let at: [u64; 7] = [0, 5, 49, 50, 594, 1138, 1165]
+    assert sealed.len() == 1166
+    for i in 0..7 {
+        sealed[at[i]] = sealed[at[i]] ^ 1
+        assert opened(k, sealed, b"", b"") is .Some(_)
+        sealed[at[i]] = sealed[at[i]] ^ 1
+    }
+    assert opened(k, sealed, b"", b"secret entry") is .None
+    assert opened(k, sealed.view_of()[0..(OVERHEAD - 1)], b"", b"") is .Some(.Malformed)
+    k.release()
+}
+
+test "swapping in another seal's ML-KEM ciphertext fails" {
+    let k = known()?
+    let a = sealed_by(4, k, b"same", b"")
+    let b = sealed_by(5, k, b"same", b"")
+    // Two seals of the same message differ.
+    assert !same_bytes(a, b)
+    for i in 50..1138 { a[i] = b[i] }
+    assert opened(k, a, b"", b"") is .Some(.Decrypt)
+    k.release()
+}
+
+test "a public key round-trips and a bad ML-KEM key is refused" {
+    let k = known()?
+    let p = k.public()
+    k.release()
+    let bytes: [u8; 1233] = [0; 1233]
+    p.to_bytes(mut bytes)
+    assert HybridPublic.from_bytes(bytes)?.same(p)
+    // A 12-bit coefficient of 0xFFF is above q = 3329.
+    let (x, y) = (bytes[49], bytes[50])
+    bytes[49] = 0xff
+    bytes[50] = 0xff
+    assert (try HybridPublic.from_bytes(bytes)) is .Err(.Malformed)
+    // The point is looked at first.
+    bytes[0] = 9
+    assert (try HybridPublic.from_bytes(bytes)) is .Err(.BadPoint)
+    bytes[49] = x
+    bytes[50] = y
+    assert (try HybridPublic.from_bytes(bytes)) is .Err(.BadPoint)
+    assert (try HybridPublic.from_bytes(bytes[1..1233])) is .Err(.Malformed)
+}
+
+test "a derived secret is deterministic, and its scalar is in range" {
+    let ec: [u8; 48] = [0; 48]
+    ec[47] = 7
+    let kem: [u8; 64] = [9; 64]
+    let a = HybridSecret.from_parts(ec, kem)?
+    let p = a.public()
+    a.release()
+    let b = HybridSecret.from_parts(ec, kem)?
+    let c = b.duplicate()
+    assert b.public().same(p)
+    b.release()
+    assert c.public().same(p)
+    c.release()
+    for v in 0..2 {
+        let bad: [u8; 48] = if v == 0 { [0; 48] } else { [0xff; 48] }
+        match try HybridSecret.from_parts(bad, kem) {
+            .Ok(k) => {
+                k.release()
+                assert false
+            },
+            .Err(e) => { assert e == .Malformed },
+        }
+    }
+}
+
+test "no randomness: no seal, no secret, and nothing in the room is a plaintext" {
+    let k = known()?
+    let p = k.public()
+    k.release()
+    provide { Dry } {
+        let out = std.Vec.zeroed_u8(2000)
+        assert (try seal(p, b"x", b"", mut out)) is .Err(.NoRandom)
+        assert (try seal(p, b"x", b"", mut out[0..1154])) is .Err(.Room)
+        match try HybridSecret.random() {
+            .Ok(s) => {
+                s.release()
+                assert false
+            },
+            .Err(e) => { assert e == .NoRandom },
+        }
+    }
+}
+
+/// FNV-1a, 128 bits, as hash_pins.rs `fnv`: the high and the low half. The
+/// prime is 2^88 + 0x13b.
+@overflow(wrap)
+fn fnv(bytes: [u8]) -> (u64, u64) {
+    let hi: u64 = 0x6c62272e07bb0142
+    let lo: u64 = 0x62b821756295c58d
+    for i in 0..bytes.len() {
+        lo = lo ^ bytes[i].to_u64()
+        let w = std.u64.mul_wide(lo, 0x13b)
+        hi = hi * 0x13b + w.hi + (lo << 24)
+        lo = w.lo
+    }
+    (hi, lo)
+}
+
+test "the pin of hash_pins.rs `seals_and_slots`: seal3" {
+    let k = known()?
+    let p = k.public()
+    let out = std.Vec.zeroed_u8(1159)
+    // The same generator made the P-256 seal before: 4 numbers.
+    provide { Fixed(1, 4) } { assert (try seal(p, b"plain", b"aad", mut out)) is .Ok(_) }
+    let (hi, lo) = fnv(out)
+    assert hi == 0xd9fefa5194bc6ffe
+    assert lo == 0x25d42f8a257b0c3b
+    assert opened(k, out, b"aad", b"plain") is .None
+    k.release()
+}
+
+test "known_answers.json: `hybrid_public` is made, `sealed3` opens" {
+    let k = known()?
+    let p = k.public()
+    let bytes: [u8; 1233] = [0; 1233]
+    p.to_bytes(mut bytes)
+    let want = unhex(HYBRID_PUBLIC)
+    assert same_bytes(bytes, want)
+    let sealed = unhex(SEALED3)
+    assert opened(k, sealed, b"known answer aad", b"known answer plaintext") is .None
+    k.release()
+}
+
+const HYBRID_PUBLIC: [u8] = b"0272ccde33753762245e015da92e48fa028495522dc42356c7e3df51dcf56a5e19de742acd3a19f79af372dc9705f560d89231cf351092a841cf46d565acea12ba122367c063c932ade0674f54a3968027202bba8b50529781945542731172a944279c0d93ac5a3f0055605c367ec832fe67a1916a87ce44168aa099ca7b827022269ba03d892a733d1a628e6b8d944b175fb5b76623a5c46509d231597441949e35c77ec500a9977e1f959fbcfb494856480c133872d3699ef93695dbc366263f4a32ceb0dca5fbf761a64b0ea77b4a4d7b440fb6c78575b32f783b4a05b2f8d7c705f39154e493617c9b7ca4066ae5b80b6168ea331c39f69587b7627a6621dae18de392743b2483361c78d5c41569671417ec930aa19ad40886965723cd214d3904822929a413235cc119a4890a08197c472d468c2db8cc22d56eef187a02d924809b95a8b20214794a74c68642ab01a287008c751b2694a131ac74515c1a7adb8003e94a088ac815e16b57a36e2fb3cf23b7c87f7169be803011e7b710ac6a7db52b9f105a59060f9228c18f9406b608c67a0212137bcf860946865b91700292db9a080fe15bf4a7401397c28e428895354ab419682d8a9afdba9424438db96256b725ab82963a9720c8a28a33bbd67fb9a345c20a40a6fb2896d097ba182637080cd493498c905d8ce2b764c615e60b137dc60ff1045152d11fe9758d8090a4496241856306445724d329548f5542d1220fe1f718bc770d686489105709615614d482562595093583a5a94b92806c11153522e66512957465a5ca3cfe922299bc2f7beb439f113ac9bb91f73ba73cc966e773b2bb08a7c89a3545672a172907957c7f5a79bed4fc594b460433046896d88d1356aa583785dd2bae2f3a685619434db1b88bc53d9c90aca4aa0731027d0e9187e67c325a5ba06b291d6bc2624a97cc1e2a52b2e0869fd052e0080b810130616647760ac1279504ca57bfc0e56f100988bda927e1340a0828615180c20c746be9f1c0c0900a0b2ac07435c126a3ba863a6a557b285900ca29b84050b813fe3c07dbd44d52887593215343b01dcf338ce50ab86282c4cf56419315aa993744056b63629318f59c4cff4003fcc2a683455e74a4c9fa7396fd8509d184bc1c762f96907c2db5a61a43c496c55e54a35c50059528133ab5b343356ca22897b1cac36f45e516e7cb388d325bffb5112383a9857c1ef0433a6385c9413181c53c18ca9c20b0d704b7cb0006635d8416667de5107dc0ad4cd4380be3604fe780bdc1bac35701ba8952cfe5ca7503a65d0b8ca4e4b88880639d5899ac69b23f98556af80f96022407634b42cc4d0067ba18f7741a64603db64a6e11abefd7b8adb8224a4786dc57c717d19ca25c48aa880ce48918e0054afc994676bb7a23a2b85048af3ad712a32c45d7ab20a02c7f1606ba5c2887c5a0a338d2867160cdf460acc004374eec8de543c4affbcf0299beb93933e5421a2d56003ce4341fc5469a5c41ddf96505f61156670d388350a6d589ecc83eac932bd95b257f70555796b93ce9c8d0ca71db537178559f63059e0c5b655b83998047099dea8f3b4151e2041767c6667f704f0f498c9d4408bc5b4a006c6bdb791c3f5ab41d07aecfdc3c5f601124a16a63fbbe7d993374e4391449126200716245b27953373f082ee9c391ce461c7621925ff60f1604533f76f76a57dcf0d36b8e5e35104b5367b82a5977"
+const SEALED3: [u8] = b"0303bfda1b22744650468d8eeb37d50028abefa9145513d8ee77b53e4fa487ef6d54a6e096ea14ccb8812caba6d6035a88c72240b8a6f400fb93f9e9b085d4cfa92bf303a3e91d66738887a183627fd1e61f982c3b4cdf10e113075e5229adc0cceb0a08c6be60426926b9c6748ac5320e0d7ffdc87a99c1f8ddb284c3a00bc7ae364b3911359bb1b8c0ffc5506444ff7699d8aea0147e69fdd1a07294e273bda22695b912e482db7880f1f6e7fa64857c807ea641f4234c661c666ab7385f6a81feaf6842791e788ffc8a25265d12b342f88af302acf87d27209e0284b8bbb5334a6d2980d8df6d62d5e275227d4ae3a8bd176dae56cf265ead9485f46eeadbe259139c672e04199b8e9f6f47f48471b8f79ba3e13fc52e89424da67b1f1917a4c5febedbc284aca91e05aae97c67447d971b3bd4b983bf6cbe10afe42e4f378f9c7f5a803681f7c6e3b6ae73a318b6228ffa0276b73207a10921b7efbb9c4bfeebb06778ba1aa0e4b558a7b8886473ebc970147e16ebcbab0aa6df54872e7a92e604f0c2ff4a2f5fac8fe6578a20b331b5ec38f8f7e8a3fb36f8a1d897a1b9513f553f20c2087c451e415990bd6cffa946519cd25bfb948ca7e0469c8093f4508bfd83a1558f1ba306e75b99d756598427cc4e538abaa82f2cab07f7679c798a1fb5dfc826b7b772cba2e83d8bc44d8036ff003f254fccbe8c99876457aa77130edf00f9601b6aec9464e818defbda7ec7216e05c18e92eaa614411fd700351ad883439fdddfd6dd6f4c1969a81a489a6cae96f9359f839d88d3d65415dc9f2801d2628c3b9d5ff2bc8fde0c6c4d4cf23fce815f4e38402633c32dd8d75275d7fce131053ef94524acfc03215325efb09c68d8a6a8a8aa986986de7260169b55fef62b3257c22f431c1f47ff213dfc5db92e10742b4e8366a59ff23c68b520557e232f8dda0b5185461f2dda46ec8c2a6dd4cc4a4e836c90e64b2fd1fd88a5428ae396bfd412fc2ce56b83eeb0239ca45b79e2903678ce9066e5979ce7d2488cdc0827beb423cc38674ed31eecba18ef281f58ee6dd090a40186116299610375a4bbf051430a25311db34b088a62d35375c570b6f980acf5fadd64697ac0846f2f3e149cb660c8f1a062ca54ce87d49d6a383ed311b9fea14b86fe7878e263918adca0a07860fe28eb63aa3f3ce69237a8fb0b65e84957ed6bf10b929294b4f12df85522c823c66e93497dc1f80c6fa6bb6b9a645acb27644865ad64746ce360d11e76f4a7caff6381aedd810c7f2bca270b8f27969d79d7fd8bcc49fc1d948d6405861171a1c6b8f21aedcfab4de3291f6f23a02cff0a49b4330cb65f510e650b76120d7ce819622fa46a6ad8d72dbe3697ed4bd9a1ddb52470e91fa7d3fb70454dff7544ca29ddde657f2b84b9df181d91f55b63966f5f761c955d4b0b3c134d953a9ce6acae4d236bfcbadd1a4943c2e82001675a4bae18c05a5c5b1d1c73fa13e04f70e5c5664f4d1ea6623c7bdbd8187e94e0f91bd0b1b0e3a9b2882cb2ffcb4b13406db92e9f0f3031c56797a01c092df2f57de304875178e1523ec67614b02fb09799d925db8c44405214c9978801db49328a328b98bbfc12bd3f196d07045fbab82fdea4a9702ffbe14971a2b824e7ba042570"
