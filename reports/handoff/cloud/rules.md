@@ -19,26 +19,24 @@ Rules, comparisons and what users notice: `reports/alignment/rules.md`.
 |---|---|---|
 | fmt; clippy `-D warnings` | clean; clean | clean |
 | workspace, debug | **768 passed, 2 failed, 15 ignored** | not run in debug |
-| workspace, `--release`, without `picture::hidden` | 732 passed, 0 failed, 5 ignored; 48 filtered out | 774 passed, 0 failed, 8 ignored (all) |
-| `picture::hidden`, `--release` | PICTURE | in the above |
+| workspace, `--release` | 777 passed, 0 failed, 8 ignored: 732 and 5 without `picture::hidden`, 45 and 3 of it, run apart (24 minutes here) | 774 passed, 0 failed, 8 ignored |
 | convergence (`--ignored`) | 1 passed | |
 | Kotlin bindings match the core | same file | |
 | Android unit tests, on / off | 40 / 40, 0 failed | 39 / 39 (one test came with the card scan) |
 | engine-test, on: all, retireddecoy, item | 1494, 107, 112 ok | 1494, 107, 112 |
 | engine-test, off | 1494, 107, 112 ok | the same |
 | desktop, off | 431, 0 failed | 429 (two tests more since) |
-| desktop, on | 430 of 431, twice: see below | 429 |
+| desktop, on | 431, 0 failed, with nothing else running; 430 of 431 in two runs beside other suites, below | 429 |
 
 The failures, and why none is taken for a defect of these commits:
 
 - **`protocol_wipes.rs`, two tests, debug only**: `the_allocator_sees_a_secret_that_is_freed_and_one_that_is_wiped` (left 0, right 1) and
   `a_handshake_held_on_the_heap_is_wiped_when_dropped` ("responder", left 1, right 0). The same two at `align-core` (`3f6bfc1`), run here; both pass
   with `--release`. Another session has them: `reports/hardening/handshake-wipe/`.
-- **Desktop, on: one test a run, another each time**: `TwoDeviceTest.aKeyPictureOpensTheVault`, then `theGuestShowsTheKeyAndChecksIt`. Both say
-  `IllegalStateException: the key: timed out on ChoosePicture (error null, form null)`: the test gives the core 60 s to hide a key in a picture,
-  and here that takes the better part of it. Run without the rest, all 23 of `TwoDeviceTest` pass. These two take 50 and 34 s at `align-core`, 61 and 41 s
-  at the tip, one run each with other suites running, so the difference says nothing. The commits do not touch the picture code. **No whole desktop run with the switch on
-  was without a failure at this tip**; every test has passed in one run or another.
+- **Desktop, on, beside other suites: one test a run, another each time**: `TwoDeviceTest.aKeyPictureOpensTheVault`, then `theGuestShowsTheKeyAndChecksIt`.
+  Both say `IllegalStateException: the key: timed out on ChoosePicture (error null, form null)`: the test gives the core 60 s to hide a key in a picture,
+  and here that takes the better part of it. With nothing else running the whole suite passes, on this branch and on the deletion branch. The commits do
+  not touch the picture code, and nothing in it reads the switch. (The message of `1481ce7` gives the two earlier runs only; the clean one came after the push.)
 - **Engine, on, "silent guest"**: failed in two runs with the machine overloaded (3,700 and 4,005 ms), passed with it quiet, and 159 of 159 of its part
   (`prev`) passed on, off and at `align-core`. A check of time; the agent suites' session saw it too.
 
