@@ -1,0 +1,262 @@
+diff --git a/crates/vulti-core/src/pairing.rs b/crates/vulti-core/src/pairing.rs
+index 0a015f3..98ffa39 100644
+--- a/crates/vulti-core/src/pairing.rs
++++ b/crates/vulti-core/src/pairing.rs
+@@ -495,6 +495,28 @@ impl Initiator {
+         response: &[u8],
+         allowed: Option<&[Pin]>,
+         rng: &mut impl CryptoRng,
++    ) -> Result<(Vec<u8>, Session)> {
++        self.finish_in_place(identity, response, allowed, rng)
++    }
++
++    /// [`Self::finish`] for an initiator held on the heap: it is wiped where
++    /// it lies. Moving it out of its box would leave its secrets there.
++    pub fn finish_boxed(
++        self: Box<Self>,
++        identity: &dyn IdentityKey,
++        response: &[u8],
++        allowed: Option<&[Pin]>,
++        rng: &mut impl CryptoRng,
++    ) -> Result<(Vec<u8>, Session)> {
++        self.finish_in_place(identity, response, allowed, rng)
++    }
++
++    fn finish_in_place(
++        &self,
++        identity: &dyn IdentityKey,
++        response: &[u8],
++        allowed: Option<&[Pin]>,
++        rng: &mut impl CryptoRng,
+     ) -> Result<(Vec<u8>, Session)> {
+         const FIXED: usize = 33 + P384_LEN + EK_LEN;
+         if response.len() <= FIXED {
+@@ -577,7 +599,9 @@ pub struct Responder {
+     /// Seed of the one-time ML-KEM key pair.
+     kem_seed: [u8; 64],
+     /// The initiator's pin, checked against the ML-DSA key in its finish.
+-    pin: Option<Pin>,
++    /// Boxed: inline, `None` is 2 kB that no one writes, and a move of the
++    /// responder fills them with whatever the stack held, secrets included.
++    pin: Option<Box<Pin>>,
+ }
+ 
+ impl Drop for Responder {
+@@ -597,7 +621,7 @@ impl Responder {
+         allowed: Option<&[Pin]>,
+         rng: &mut impl CryptoRng,
+     ) -> Result<(Vec<u8>, Self)> {
+-        let pin = find_pin(&offer.identity, allowed)?.cloned();
++        let pin = find_pin(&offer.identity, allowed)?.cloned().map(Box::new);
+         let me = identity.public_key()?;
+         let my_pq = identity.pq()?;
+         let my_pq_public = my_pq.public();
+@@ -636,12 +660,22 @@ impl Responder {
+     }
+ 
+     pub fn complete(self, finish: &[u8]) -> Result<Session> {
++        self.complete_in_place(finish)
++    }
++
++    /// [`Self::complete`] for a responder held on the heap: it is wiped where
++    /// it lies. Moving it out of its box would leave its secrets there.
++    pub fn complete_boxed(self: Box<Self>, finish: &[u8]) -> Result<Session> {
++        self.complete_in_place(finish)
++    }
++
++    fn complete_in_place(&self, finish: &[u8]) -> Result<Session> {
+         if finish.len() <= CT_LEN {
+             return Err(Error::Malformed);
+         }
+         let ct: [u8; CT_LEN] = finish[..CT_LEN].try_into().expect("length checked");
+         let (shown, tag, pq_sig, sig) = split_signed(&finish[CT_LEN..])?;
+-        check_pq(self.pin.as_ref(), &shown)?;
++        check_pq(self.pin.as_deref(), &shown)?;
+         // libcrux does not wipe the expanded key pair on drop; the seed in
+         // `self` is wiped.
+         let pair = mlkem768::generate_key_pair(self.kem_seed);
+diff --git a/crates/vulti-ffi/src/lib.rs b/crates/vulti-ffi/src/lib.rs
+index 9ddfc47..20bee04 100644
+--- a/crates/vulti-ffi/src/lib.rs
++++ b/crates/vulti-ffi/src/lib.rs
+@@ -6670,7 +6670,8 @@ pub fn read_offer(qr: String) -> Result<OfferInfo> {
+ pub struct SessionInitiator {
+     identity: Arc<dyn IdentityKeyProvider>,
+     qr: String,
+-    inner: Mutex<Option<pairing::Initiator>>,
++    /// Boxed, as `take` leaves what it moves: here only a pointer.
++    inner: Mutex<Option<Box<pairing::Initiator>>>,
+ }
+ 
+ /// Result of [`SessionInitiator::finish`].
+@@ -6696,7 +6697,7 @@ impl SessionInitiator {
+         Ok(Arc::new(Self {
+             identity,
+             qr: inner.offer().to_qr(),
+-            inner: Mutex::new(Some(inner)),
++            inner: Mutex::new(Some(Box::new(inner))),
+         }))
+     }
+ 
+@@ -6721,7 +6722,7 @@ impl SessionInitiator {
+             .unwrap_or_else(|p| p.into_inner())
+             .take()
+             .ok_or_else(consumed)?;
+-        let (finish_message, session) = inner.finish(
++        let (finish_message, session) = inner.finish_boxed(
+             &IdentityAdapter(self.identity.as_ref()),
+             &response,
+             allowed.as_deref(),
+@@ -6738,7 +6739,8 @@ impl SessionInitiator {
+ #[derive(uniffi::Object)]
+ pub struct SessionResponder {
+     response: Vec<u8>,
+-    inner: Mutex<Option<pairing::Responder>>,
++    /// Boxed, as `take` leaves what it moves: here only a pointer.
++    inner: Mutex<Option<Box<pairing::Responder>>>,
+ }
+ 
+ #[uniffi::export]
+@@ -6761,7 +6763,7 @@ impl SessionResponder {
+         )?;
+         Ok(Arc::new(Self {
+             response,
+-            inner: Mutex::new(Some(inner)),
++            inner: Mutex::new(Some(Box::new(inner))),
+         }))
+     }
+ 
+@@ -6778,7 +6780,7 @@ impl SessionResponder {
+             .unwrap_or_else(|p| p.into_inner())
+             .take()
+             .ok_or_else(consumed)?;
+-        Ok(SecureSession::wrap(inner.complete(&finish_message)?))
++        Ok(SecureSession::wrap(inner.complete_boxed(&finish_message)?))
+     }
+ }
+ 
+diff --git a/crates/vulti-ffi/tests/handshake_wipe.rs b/crates/vulti-ffi/tests/handshake_wipe.rs
+new file mode 100644
+index 0000000..ef74d68
+--- /dev/null
++++ b/crates/vulti-ffi/tests/handshake_wipe.rs
+@@ -0,0 +1,119 @@
++//! What a pairing handshake leaves in memory it gives back, through the
++//! binding: an allocator that looks at every block on its way out.
++//! (Alone in this file: the allocator is the whole test binary's.)
++
++use rand_core::Rng;
++use std::alloc::{GlobalAlloc, Layout, System};
++use std::cell::{Cell, UnsafeCell};
++use std::hint::black_box;
++use std::sync::Arc;
++use vulti_core::rng::OsRng;
++use vulti_ffi::*;
++
++const N: usize = 16;
++
++// Per thread; no destructor and no allocation, so the allocator may read it.
++thread_local! {
++    static SECRET: UnsafeCell<[u8; N]> = const { UnsafeCell::new([0; N]) };
++    static ON: Cell<bool> = const { Cell::new(false) };
++    static FOUND: Cell<usize> = const { Cell::new(0) };
++}
++
++struct Looking;
++
++// `realloc` is the default one: alloc, copy, dealloc.
++unsafe impl GlobalAlloc for Looking {
++    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
++        System.alloc_zeroed(l)
++    }
++    unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
++        if ON.try_with(Cell::get).unwrap_or(false) && l.size() >= N {
++            let secret = SECRET.with(|s| s.get() as *const u8);
++            let holds = |at: usize| (0..N).all(|i| p.add(at + i).read_volatile() == *secret.add(i));
++            if (0..=l.size() - N).any(holds) {
++                FOUND.with(|f| f.set(f.get() + 1));
++            }
++        }
++        System.dealloc(p, l)
++    }
++}
++
++#[global_allocator]
++static LOOKING: Looking = Looking;
++
++/// How many blocks `run` frees with `secret` still in them.
++fn freed_with<T>(secret: &[u8; N], run: impl FnOnce() -> T) -> usize {
++    SECRET.with(|s| unsafe { *s.get() = *secret });
++    FOUND.with(|f| f.set(0));
++    ON.with(|o| o.set(true));
++    // Opaque to the optimiser, which otherwise may drop writes to a block
++    // that is about to be freed.
++    drop(black_box(run()));
++    ON.with(|o| o.set(false));
++    FOUND.with(Cell::get)
++}
++
++struct Identity(p256::ecdsa::SigningKey, Vec<u8>);
++
++impl IdentityKeyProvider for Identity {
++    fn public_key(&self) -> Result<Vec<u8>, VultiError> {
++        use p256::elliptic_curve::sec1::ToSec1Point;
++        Ok(p256::PublicKey::from(self.0.verifying_key())
++            .to_sec1_point(false)
++            .as_bytes()
++            .to_vec())
++    }
++    fn sign(&self, message: Vec<u8>) -> Result<Vec<u8>, VultiError> {
++        use p256::ecdsa::signature::Signer;
++        let sig: p256::ecdsa::Signature = self.0.sign(&message);
++        Ok(sig.to_der().as_bytes().to_vec())
++    }
++    fn pq_seed(&self) -> Result<Vec<u8>, VultiError> {
++        Ok(self.1.clone())
++    }
++}
++
++fn identity() -> Arc<Identity> {
++    Arc::new(Identity(
++        <p256::ecdsa::SigningKey as p256::elliptic_curve::Generate>::generate_from_rng(&mut OsRng),
++        new_pq_identity_seed(),
++    ))
++}
++
++fn pair() -> (Arc<SessionInitiator>, Arc<SessionResponder>, [u8; N]) {
++    let init = SessionInitiator::new(SessionPurpose::Pair, identity()).unwrap();
++    let secret = vulti_core::pairing::Offer::from_qr(&init.qr())
++        .unwrap()
++        .secret;
++    let resp = SessionResponder::new(init.qr(), identity(), None).unwrap();
++    (init, resp, secret)
++}
++
++#[test]
++fn the_allocator_sees_a_secret_that_is_freed() {
++    let mut secret = [0u8; N];
++    OsRng.fill_bytes(&mut secret);
++    assert_eq!(freed_with(&secret, || secret.to_vec()), 1);
++    assert_eq!(freed_with(&secret, || [0u8; N].to_vec()), 0);
++}
++
++#[test]
++fn an_abandoned_handshake_leaves_no_copy_of_the_codes_secret() {
++    let (init, resp, secret) = pair();
++    assert_eq!(freed_with(&secret, || drop(resp)), 0, "responder");
++    assert_eq!(freed_with(&secret, || drop(init)), 0, "initiator");
++}
++
++#[test]
++fn a_finished_handshake_leaves_no_copy_of_the_codes_secret() {
++    let (init, resp, secret) = pair();
++    let mut finish = Vec::new();
++    let n = freed_with(&secret, || {
++        finish = init.finish(resp.response(), None).unwrap().finish_message;
++    });
++    assert_eq!(n, 0, "initiator, finishing");
++    assert_eq!(freed_with(&secret, || drop(init)), 0, "initiator");
++    let n = freed_with(&secret, || resp.complete(finish).unwrap());
++    assert_eq!(n, 0, "responder, completing");
++    assert_eq!(freed_with(&secret, || drop(resp)), 0, "responder");
++}
