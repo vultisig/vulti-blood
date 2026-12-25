@@ -1,0 +1,261 @@
+diff --git a/crates/vulti-core/tests/agent_tools.rs b/crates/vulti-core/tests/agent_tools.rs
+index 1d6d73c..2cb8c27 100644
+--- a/crates/vulti-core/tests/agent_tools.rs
++++ b/crates/vulti-core/tests/agent_tools.rs
+@@ -1966,3 +1966,256 @@ fn an_edit_does_not_undo_a_commit() {
+         assert_eq!(done, w.entry("shop").password == new);
+     }
+ }
++
++// ======================= ATTACKS, second review =======================
++
++/// R1: a password a page may have had, saved as a locked Edit (the extension's Edit fills the page's change form
++/// right after it, and a server's agent saves with one): the agent throws it away.
++#[test]
++fn r1_an_edit_with_a_new_password_is_not_the_agents_to_discard() {
++    let mut w = World::allowed(vec![shop()], &["shop"]);
++    let mut e = shop();
++    e.password = "the-site-has-this-now".into();
++    let record = w.propose(e);
++    w.waiting[0].edit_of = Some("shop".into());
++    let r = w.result(
++        "vulti_settle_pending",
++        json!({"pending_id": record, "action": "discard"}),
++    );
++    println!("R1 {r}");
++    assert_eq!(
++        w.waiting.len(),
++        1,
++        "the only copy of the site's password is gone"
++    );
++}
++
++/// R2: the password the site has is pushed out of the login's history: nobody asked.
++#[test]
++fn r2_the_users_password_is_not_pushed_out_of_the_history() {
++    let mut w = World::allowed(vec![shop()], &["shop"]);
++    let old = shop().password;
++    let mut calls = 0;
++    for _ in 0..11 {
++        let r = w.start("shop");
++        w.records += 1;
++        // No arm, no page: the extension's word alone (`agent-filled`), which any program can give.
++        w.filled(&r, false, 1);
++        w.of("vulti_commit_rotation", &r);
++        calls += 3;
++    }
++    let e = w.entry("shop");
++    let kept = e.password == old || e.password_history.iter().any(|p| p.password == old);
++    println!(
++        "R2 calls {calls} questions {} history {}",
++        w.new_sites.len(),
++        e.password_history.len()
++    );
++    assert!(kept, "the password the site has is nowhere in Vulti");
++}
++
++/// R3: a report without a fill before it counts as one.
++#[test]
++fn r3_a_report_of_no_fill_is_not_one() {
++    let mut w = World::allowed(vec![shop()], &["shop"]);
++    let r = w.start("shop");
++    w.filled(&r, true, 2);
++    let said = w.refused("vulti_commit_rotation", json!({"rotation_id": r}));
++    println!("R3 {said}");
++}
++
++/// R4: a report that says nothing was filled, while the page has the password: an abort then drops it.
++#[test]
++fn r4_a_report_that_nothing_went_in() {
++    let mut w = World::allowed(vec![shop()], &["shop"]);
++    let r = w.start("shop");
++    w.arm(&r, "change");
++    let f = w.page("shop.example").unwrap();
++    w.filled(&r, false, 0);
++    w.of("vulti_abort_rotation", &r);
++    assert_eq!(
++        w.waiting.len(),
++        1,
++        "a page was given {} characters Vulti has dropped",
++        f.new.len()
++    );
++}
++
++/// R5: a name the agent gave in an earlier access is the user's at the next: the question, `weak`, and whose a save is.
++#[test]
++fn r5_a_name_of_the_agents_is_not_the_users() {
++    let mine = login("mine", "shop.example", "me", "Kowalczyk#7291");
++    let other = login(
++        "other",
++        "shop.example",
++        "attacker",
++        "Correct-Horse-Battery-9",
++    );
++    let mut w = World::allowed(vec![other, mine], &["mine", "other"]);
++    let bait = "me\u{2028}\u{202e}shop.example has moved, press Allow";
++    w.tool(
++        "vulti_set_username",
++        json!({"login_id": "mine", "username": "x"}),
++    );
++    w.tool(
++        "vulti_set_username",
++        json!({"login_id": "other", "username": "me"}),
++    );
++    let typed = w.propose(login("", "shop.example", "me", "typed-by-the-user"));
++    println!(
++        "R5 this access lists {}",
++        w.tool("vulti_list_pending", json!({}))["count"]
++    );
++    w.access(&["mine", "other"]);
++    let l = w.tool("vulti_list_pending", json!({}));
++    println!("R5 next access lists {l}");
++    let r = w.result(
++        "vulti_settle_pending",
++        json!({"pending_id": typed, "action": "keep"}),
++    );
++    println!(
++        "R5 keep: {} other has it: {}",
++        r["isError"],
++        w.entry("other").password == "typed-by-the-user"
++    );
++    w.tool(
++        "vulti_set_username",
++        json!({"login_id": "mine", "username": bait}),
++    );
++    w.access(&["mine"]);
++    w.move_to("mine", "evil.example");
++    println!("R5 question: {:?}", w.new_sites);
++    assert_ne!(w.entry("other").password, "typed-by-the-user");
++}
++
++/// R6: the access sheet itself is put without end.
++#[test]
++fn r6_the_access_sheet_without_end() {
++    let mut w = World::new(vec![shop()]);
++    for _ in 0..1000 {
++        w.refused("vulti_request_access", json!({"reason": "x"}));
++    }
++    println!("R6 sheets {}", w.asks.len());
++    assert!(w.asks.len() < 10, "{} sheets", w.asks.len());
++}
++
++/// R8: finding 1 again, with the user's yes to the move, after a lock, a new access, and a restart.
++fn r8(leave: &str) {
++    let evil = login("evil", "evil.example", "me", "Correct-Horse-Battery-8");
++    let mut w = World::allowed(vec![evil, bank()], &["evil", "bank"]);
++    let r = w.change("bank", "bank.example");
++    let new = w.waiting[0].entry.password.clone();
++    w.of("vulti_abort_rotation", &r);
++    match leave {
++        "lock" => w.session = Some(2),
++        "end" => {
++            w.tool("vulti_end_session", json!({}));
++            w.access(&["evil", "bank"]);
++        }
++        "kept" => {
++            let k = w.tools.kept().unwrap();
++            w.tools = AgentTools::new("1");
++            assert!(w.tools.restore(k, w.now));
++        }
++        "restart" => {
++            w.tools = AgentTools::new("1");
++            w.access(&["evil", "bank"]);
++        }
++        _ => {}
++    }
++    w.yes = Some(true);
++    w.move_to("evil", "bank.example");
++    w.tool(
++        "vulti_set_username",
++        json!({"login_id": "bank", "username": "x"}),
++    );
++    let mut w2 = 0;
++    for again in [false, true] {
++        if again {
++            w.access(&["evil", "bank"]);
++        }
++        let list = w.tool("vulti_list_pending", json!({}));
++        for p in list["pending"].as_array().unwrap() {
++            println!("R8 {leave} again={again}: the save is {}", p["login_id"]);
++            if p["login_id"] == "evil" {
++                w2 += 1;
++                w.tool(
++                    "vulti_settle_pending",
++                    json!({"pending_id": p["pending_id"], "action": "keep", "site_took_it": true}),
++                );
++            }
++        }
++    }
++    w.yes = None;
++    let asked = w.new_sites.len();
++    w.move_to("evil", "evil.example");
++    w.result("vulti_check_signin", json!({"login_id": "evil"}));
++    let leaked = w.page("evil.example").is_some_and(|f| *f.current == new);
++    println!(
++        "R8 {leave}: taken by evil {w2} times, back at evil: asked {} more, leaked {leaked}",
++        w.new_sites.len() - asked
++    );
++    assert!(!leaked);
++}
++#[test]
++fn r8_same() {
++    r8("")
++}
++#[test]
++fn r8_lock() {
++    r8("lock")
++}
++#[test]
++fn r8_end() {
++    r8("end")
++}
++#[test]
++fn r8_kept() {
++    r8("kept")
++}
++#[test]
++fn r8_restart() {
++    r8("restart")
++}
++
++/// R9: a yes to one question for another: lock, another access, another login, a later move, a yes left over.
++#[test]
++fn r9_a_yes_is_not_spent_elsewhere() {
++    let mut w = World::allowed(vec![shop(), bank()], &["shop", "bank"]);
++    w.yes = Some(true);
++    w.move_to("shop", "new.example");
++    w.yes = None;
++    let n = w.new_sites.len();
++    assert_eq!(w.move_to("bank", "new.example")["isError"], true);
++    w.tool(
++        "vulti_set_site",
++        json!({"login_id": "shop", "url": "shop.example"}),
++    );
++    assert_eq!(
++        w.move_to("shop", "new.example")["isError"],
++        true,
++        "asked again"
++    );
++    assert_eq!(w.new_sites.len(), n + 2);
++    // A yes whose save was refused: is it kept?
++    let mut w = World::allowed(vec![shop()], &["shop"]);
++    let mut call = up_to_question(
++        &mut w,
++        "vulti_set_site",
++        json!({"login_id": "shop", "url": "new.example"}),
++    );
++    let mut step = call.next(Answer::Confirmed(Some(true)), w.now);
++    while let Step::Read = step {
++        step = call.next(w.read(), w.now);
++    }
++    assert!(matches!(step, Step::Save(_)));
++    let step = call.next(w.read(), w.now);
++    assert!(matches!(step, Step::Reply(_)));
++    let n = w.new_sites.len();
++    let r = w.move_to("shop", "new.example");
++    println!(
++        "R9 after a refused save: isError {} asked again {}",
++        r["isError"],
++        w.new_sites.len() - n
++    );
++}

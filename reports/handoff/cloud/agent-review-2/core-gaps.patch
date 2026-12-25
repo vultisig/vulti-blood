@@ -1,0 +1,197 @@
+diff --git a/crates/vulti-core/src/agent_tools.rs b/crates/vulti-core/src/agent_tools.rs
+index 653d0f0..6812f61 100644
+--- a/crates/vulti-core/src/agent_tools.rs
++++ b/crates/vulti-core/src/agent_tools.rs
+@@ -2580,4 +2580,21 @@ mod tests {
+         tools.filled(&id, report, now + ARM_MS);
+         assert_eq!(held(&tools), (2, 0), "a password went in");
+     }
++
++    /// A lock wipes the passwords of an open rotation at once.
++    #[test]
++    fn a_lock_wipes_the_rotations_passwords() {
++        let (tools, now) = (AgentTools::new("1"), 1_700_000_000_000);
++        tool(&tools, "vulti_request_access", now);
++        tool(&tools, "vulti_check_signin", now);
++        let open = |tools: &AgentTools| {
++            let held = tools.held();
++            let r = held.rotations.iter().find(|r| r.open()).expect("open");
++            (r.current.is_empty(), r.new.is_empty())
++        };
++        tools.held().rotations[0].new = Zeroizing::new("new".into());
++        assert_eq!(open(&tools), (false, false));
++        tools.locked();
++        assert_eq!(open(&tools), (true, true));
++    }
+ }
+diff --git a/crates/vulti-core/tests/agent_tools.rs b/crates/vulti-core/tests/agent_tools.rs
+index 1d6d73c..3bd207b 100644
+--- a/crates/vulti-core/tests/agent_tools.rs
++++ b/crates/vulti-core/tests/agent_tools.rs
+@@ -1966,3 +1966,166 @@ fn an_edit_does_not_undo_a_commit() {
+         assert_eq!(done, w.entry("shop").password == new);
+     }
+ }
++
++// ---- checks no core test noticed being taken out
++
++impl World {
++    /// Runs `call` until the app is to do what `at` says, and gives that step.
++    fn up_to(&mut self, call: &mut Call, at: fn(&Step) -> bool) -> Step {
++        let mut answer = Answer::Done;
++        loop {
++            let step = call.next(answer, self.now);
++            if at(&step) {
++                return step;
++            }
++            answer = match step {
++                Step::Read => self.read(),
++                Step::NewPassword(_) => Answer::Password(Zeroizing::new("New-by-hand".into())),
++                _ => panic!("not that step"),
++            };
++        }
++    }
++
++    fn asked(&self, name: &str, args: Value) -> Call {
++        let m =
++            json!({"id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}});
++        self.tools.frame(m.to_string().as_bytes())
++    }
++}
++
++/// A login the user let move is filled where it is, not on the site it left.
++#[test]
++fn gap2_no_fill_on_a_site_the_login_has_left() {
++    let mut w = World::allowed(vec![shop()], &["shop"]);
++    w.yes = Some(true);
++    w.move_to("shop", "new.example");
++    let r = w.start("shop");
++    w.arm(&r, "change");
++    assert!(w.page("shop.example").is_none());
++    assert!(w.page("new.example").is_some());
++}
++
++/// A rotation's save is not the agent's once its login is not in the access.
++#[test]
++fn gap2_a_save_of_a_login_no_longer_allowed() {
++    let mut w = World::allowed(vec![shop(), bank()], &["shop", "bank"]);
++    let r = w.change("bank", "bank.example");
++    w.of("vulti_abort_rotation", &r);
++    w.access(&["shop"]);
++    assert_eq!(w.tool("vulti_list_pending", json!({}))["count"], 0);
++    let args = json!({"pending_id": "record-1", "action": "keep", "site_took_it": true});
++    w.refused("vulti_settle_pending", args);
++}
++
++/// A shared host's own name is no site: a move there asks too.
++#[test]
++fn gap2_a_move_to_an_address_that_is_no_site_asks() {
++    let mut w = World::allowed(vec![shop()], &["shop"]);
++    let r = w.move_to("shop", "https://github.io/");
++    assert_eq!(
++        (w.new_sites.len(), w.entry("shop").host.as_str()),
++        (1, "shop.example")
++    );
++}
++
++/// After 15 minutes the rotation is over before its save is thrown away.
++#[test]
++fn gap2_no_fill_while_an_old_rotation_is_dropped() {
++    let mut w = World::allowed(vec![shop()], &["shop"]);
++    let r = w.start("shop");
++    w.now += ABANDON_MS - 1_000;
++    w.arm(&r, "change");
++    w.now += 2_000;
++    let mut call = w.asked("vulti_list_logins", json!({}));
++    let step = w.up_to(&mut call, |s| matches!(s, Step::Resolve { .. }));
++    assert!(matches!(step, Step::Resolve { keep_for: None, .. }));
++    let got = w.page("shop.example");
++    assert!(got.is_none(), "a password that is being dropped");
++}
++
++/// A start whose access, unlock or login is another's by the time its password is held begins nothing.
++#[test]
++fn gap2_a_start_overtaken() {
++    for by in ["access", "unlock", "start"] {
++        let mut w = World::allowed(vec![shop()], &["shop"]);
++        let mut call = w.asked("vulti_start_rotation", json!({"login_id": "shop"}));
++        let Step::Propose(e) = w.up_to(&mut call, |s| matches!(s, Step::Propose(_))) else {
++            unreachable!()
++        };
++        match by {
++            "access" => {
++                w.access(&["shop"]);
++            }
++            "unlock" => w.session = Some(2),
++            _ => {
++                w.start("shop");
++            }
++        }
++        w.propose((*e).clone());
++        let n = w.waiting.len();
++        let mut step = call.next(w.read(), w.now);
++        if let Step::Resolve { record, keep_for } = &step {
++            w.resolve(record, keep_for.as_deref());
++            step = call.next(Answer::Done, w.now);
++        }
++        let Step::Reply(said) = step else {
++            panic!("a reply")
++        };
++        assert!(
++            String::from_utf8_lossy(&said).contains("nothing was started"),
++            "{by}"
++        );
++        assert_eq!(w.waiting.len(), n - 1, "{by}");
++    }
++}
++
++/// Asking for access again gives no more of `weak` than the listing.
++#[test]
++fn gap2_weak_in_the_answer_to_a_new_access() {
++    let e = login("s", "a.example", "me", "Kowalczyk#7291");
++    let mut w = World::allowed(vec![e], &["s"]);
++    w.tool(
++        "vulti_set_username",
++        json!({"login_id": "s", "username": "kowalczyk"}),
++    );
++    let out = w.access(&["s"]);
++    assert_eq!(out["logins"][0]["weak"], false);
++}
++
++/// The password a check fills is the one of after the question.
++#[test]
++fn gap2_a_check_fills_what_the_login_has_after_the_question() {
++    let mut w = World::allowed(vec![shop()], &["shop"]);
++    w.moved("shop", "new.example");
++    let mut call = w.asked("vulti_check_signin", json!({"login_id": "shop"}));
++    w.up_to(&mut call, |s| matches!(s, Step::Confirm(_)));
++    w.entries[0].password = "changed-meanwhile".into();
++    let mut step = call.next(Answer::Confirmed(Some(true)), w.now);
++    while let Step::Read = step {
++        step = call.next(w.read(), w.now);
++    }
++    assert_eq!(*w.page("new.example").unwrap().current, "changed-meanwhile");
++}
++
++/// Aborted while its question was up: a yes does not arm it again.
++#[test]
++fn gap2_an_aborted_rotation_is_not_armed_by_a_late_yes() {
++    let mut w = World::allowed(vec![shop()], &["shop"]);
++    w.moved("shop", "new.example");
++    let r = w.start("shop");
++    let mut call = w.asked(
++        "vulti_arm_fill",
++        json!({"rotation_id": r, "form": "change"}),
++    );
++    w.up_to(&mut call, |s| matches!(s, Step::Confirm(_)));
++    w.of("vulti_abort_rotation", &r);
++    let mut step = call.next(Answer::Confirmed(Some(true)), w.now);
++    while let Step::Read = step {
++        step = call.next(w.read(), w.now);
++    }
++    let Step::Reply(said) = step else {
++        panic!("a reply")
++    };
++    assert!(String::from_utf8_lossy(&said).contains("That rotation is aborted."));
++    assert!(w.page("new.example").is_none());
++}
