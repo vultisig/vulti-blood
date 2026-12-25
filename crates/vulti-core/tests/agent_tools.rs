@@ -1206,6 +1206,34 @@ fn a_login_that_was_not_offered_is_not_picked() {
     assert_eq!(gone, "No such rotation.");
 }
 
+/// A password with the login's own name or site in it is weak. The agent
+/// chooses both, and must not learn from that what is in the password.
+#[test]
+fn weak_does_not_answer_guesses_at_the_password() {
+    let guessed = login("g", "a.example", "me", "Kowalczyk#7291");
+    let own = login("own", "b.example", "zalando", "Zalando#7291");
+    let mut w = World::allowed(vec![guessed, own], &["g", "own"]);
+    let weak = |w: &mut World| {
+        let list = w.tool("vulti_list_logins", json!({}));
+        let rows = list["logins"].as_array().unwrap().clone();
+        ["g", "own"].map(|id| rows.iter().find(|l| l["login_id"] == id).unwrap()["weak"] == true)
+    };
+    assert_eq!(weak(&mut w), [false, true]);
+    let rename = |w: &mut World, id: &str, name: &str| {
+        w.tool("vulti_set_username", json!({"login_id": id, "username": name}));
+    };
+    rename(&mut w, "g", "kowalczyk");
+    rename(&mut w, "own", "me");
+    assert_eq!(weak(&mut w), [false, true], "the username");
+    rename(&mut w, "g", "me");
+    w.move_to("g", "kowalczyk.example");
+    assert_eq!(weak(&mut w), [false, true], "the site");
+    // Nor at the next access, for a login that was moved.
+    w.tool("vulti_end_session", json!({}));
+    w.access(&["g", "own"]);
+    assert!(!weak(&mut w)[0], "the site, at the next access");
+}
+
 // ------------------------------------------------------------- the listing
 
 /// Counts of every allowed login, then a page of those asked for, worst first.

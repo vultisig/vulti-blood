@@ -289,8 +289,8 @@ impl Vault {
     }
 
     /// The logins an agent can be allowed, by site, username and id.
-    fn logins(&self, now: u64) -> Vec<Login> {
-        logins(&self.entries[..self.logins], now)
+    fn logins(&self, now: u64, known: &Names) -> Vec<Login> {
+        logins(&self.entries[..self.logins], now, known)
     }
 }
 
@@ -310,8 +310,22 @@ fn is_login(e: &Entry) -> bool {
         && !e.password.is_empty()
 }
 
-fn logins(entries: &[Entry], now: u64) -> Vec<Login> {
-    let report = health::analyze(entries, now, &HashMap::new());
+/// The site and username the user had for a login, by its id.
+type Names = HashMap<String, (String, String)>;
+
+/// A password with a word of the login's own site or username in it is weaker,
+/// and the agent can change both: scored with those it chose, `weak` would
+/// tell it what is in the password. So one the user allowed is scored with
+/// the names they had for it.
+fn logins(entries: &[Entry], now: u64, known: &Names) -> Vec<Login> {
+    let mut scored = Zeroizing::new(entries.to_vec());
+    for e in scored.iter_mut() {
+        if let Some((site, username)) = known.get(&e.id) {
+            e.host.clone_from(site);
+            e.username.clone_from(username);
+        }
+    }
+    let report = health::analyze(&scored, now, &HashMap::new());
     let flagged: HashMap<&str, &health::LoginHealth> =
         report.logins.iter().map(|h| (h.id.as_str(), h)).collect();
     let mut out: Vec<Login> = entries
@@ -339,7 +353,7 @@ fn logins(entries: &[Entry], now: u64) -> Vec<Login> {
 
 /// The logins of `entries` as an agent sees them.
 pub fn agent_logins(entries: Vec<Entry>, now: u64) -> Vec<Login> {
-    Vault::new(0, Vec::new(), entries, Vec::new()).logins(now)
+    Vault::new(0, Vec::new(), entries, Vec::new()).logins(now, &Names::new())
 }
 
 /// Where an agent is told to start: the login page as it is shown when that
@@ -630,6 +644,14 @@ impl Held {
 
     fn allowed_mut(&mut self, login: &str) -> Option<&mut Allowed> {
         self.grant.as_mut()?.logins.get_mut(login)
+    }
+
+    /// The logins as the user had them, before an agent changed any.
+    fn names(&self) -> Names {
+        let allowed = self.grant.iter().flat_map(|g| &g.logins);
+        let all = self.moved.iter().chain(allowed);
+        all.map(|(id, a)| (id.clone(), (a.site.clone(), a.username.clone())))
+            .collect()
     }
 
     /// The agent changes where the login is: how the user had it is kept.
@@ -1127,7 +1149,8 @@ impl Run {
         let Some(v) = self.read().await else {
             return refuse(LOCKED);
         };
-        let all = v.logins(self.seconds());
+        let known = self.held().names();
+        let all = v.logins(self.seconds(), &known);
         if all.is_empty() {
             return refuse("This vault has no logins with a password.");
         }
@@ -1307,7 +1330,8 @@ impl Run {
 
     async fn list_logins(&self, args: &Json) -> Done<Json> {
         let v = self.granted().await?;
-        let mut logins = v.logins(self.seconds());
+        let known = self.held().names();
+        let mut logins = v.logins(self.seconds(), &known);
         logins.retain(|l| self.allows(&l.id));
         listing(logins, args)
     }

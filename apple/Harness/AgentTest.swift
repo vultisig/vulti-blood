@@ -514,6 +514,27 @@ enum AgentTest {
         }
     }
 
+    /// A password with the login's own name or site in it is weak. The agent
+    /// chooses both, and must not learn from that what is in the password.
+    static func weakTellsNothing() async throws {
+        print("-- agent: weak does not answer guesses at the password")
+        let a = EntryList.new(site: "a.example", username: "me", password: "Kowalczyk#7291")
+        let b = EntryList.new(site: "b.example", username: "zalando", password: "Zalando#7291")
+        let d = try await Desk([a, b])
+        func weak() async -> [Bool?] {
+            let rows = await d.call("vulti_list_logins").out?["logins"] as? [JSON] ?? []
+            return [a, b].map { e in rows.first { $0["login_id"] as? String == e.id }?["weak"] as? Bool }
+        }
+        let first = await weak()
+        await d.rename(a, "kowalczyk")
+        await d.rename(b, "me")
+        let renamed = await weak()
+        await d.move(a, "kowalczyk.example")
+        let moved = await weak()
+        check(first == [false, true] && renamed == first && moved == first, "weak is as with the names the user had: \(first) \(renamed) \(moved)")
+        await d.agent.end()
+    }
+
     /// Each edit saves the whole login as it read it: one agent's does not
     /// undo another's. Every agent has a connection of its own.
     static func twoAtOnce() async throws {
@@ -575,6 +596,7 @@ enum AgentTest {
         try await madeForOneLogin()
         try await movesRemembered()
         try await droppedNotHanded()
+        try await weakTellsNothing()
         try await twoAtOnce()
         print("-- agent password rotation")
         let session = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)

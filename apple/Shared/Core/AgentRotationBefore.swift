@@ -186,7 +186,7 @@ actor AgentRotationsBefore {
     func requestAccess(reason: String) async throws -> (logins: [AgentLogin], until: Date) {
         guard let s = await session() else { throw AgentFailure(Self.lockedText) }
         let entries = await s.contents.entries
-        let all = Self.logins(entries, now: clock())
+        let all = Self.logins(entries, now: clock(), known: known())
         guard !all.isEmpty else { throw AgentFailure("This vault has no logins with a password.") }
         let suggested = Set(all.filter { $0.weak || $0.reused || $0.old }.map(\.id))
         let ask = AgentAsk(reason: String(reason.prefix(500)), logins: all, suggested: suggested)
@@ -256,6 +256,11 @@ actor AgentRotationsBefore {
         change(&a)
         grant?.logins[login] = a
         store(grant)
+    }
+
+    /// The logins as the user had them, before an agent changed any.
+    private func known() -> [String: AgentAllowed] {
+        moved.merging(grant?.logins ?? [:]) { _, now in now }
     }
 
     /// The agent changes where the login is: how the user had it is kept.
@@ -404,15 +409,26 @@ actor AgentRotationsBefore {
 
     func logins() async throws -> [AgentLogin] {
         let (s, g) = try await granted()
-        return Self.logins(await s.contents.entries, now: clock()).filter { g.ids.contains($0.id) }
+        return Self.logins(await s.contents.entries, now: clock(), known: known()).filter { g.ids.contains($0.id) }
     }
 
-    /// Logins with a site and a password: not files, items, notes, codes alone or passkeys.
-    static func logins(_ entries: [Entry], now: Date) -> [AgentLogin] {
+    /// Logins with a site and a password: not files, items, notes, codes alone
+    /// or passkeys. A password with a word of the login's own site or username
+    /// in it is weaker, and the agent can change both: scored with those it
+    /// chose, `weak` would tell it what is in the password. So one the user
+    /// allowed is scored with the names they had for it (`known`).
+    static func logins(_ entries: [Entry], now: Date, known: [String: AgentAllowed] = [:]) -> [AgentLogin] {
         let live = entries.filter { $0.isLive && $0.file == nil && $0.item == nil && $0.passkey == nil
             && !$0.host.isEmpty && !$0.password.isEmpty }
         let t = UInt64(now.timeIntervalSince1970)
-        let health = Dictionary(passwordHealth(entries: live, now: t, ranges: [:]).logins.map { ($0.id, $0) },
+        let scored = live.map { e in
+            guard let a = known[e.id] else { return e }
+            var e = e
+            e.host = a.site
+            e.username = a.username
+            return e
+        }
+        let health = Dictionary(passwordHealth(entries: scored, now: t, ranges: [:]).logins.map { ($0.id, $0) },
                                 uniquingKeysWith: { a, _ in a })
         return live.map { e in
             let h = health[e.id]

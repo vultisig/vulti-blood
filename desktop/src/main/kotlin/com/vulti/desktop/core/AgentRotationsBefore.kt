@@ -125,12 +125,18 @@ class AgentRotationsBefore(
         const val LOCKED = "Vulti is locked. The user needs to unlock it (with a second device) first."
         private val random = SecureRandom()
 
-        /** Logins with a site and a password: not files, items, notes, codes alone or passkeys. */
-        fun logins(entries: List<Entry>, nowMs: Long): List<AgentLogin> {
+        /**
+         * Logins with a site and a password: not files, items, notes, codes alone or passkeys. A password with a word of
+         * the login's own site or username in it is weaker, and the agent can change both: scored with those it chose,
+         * `weak` would tell it what is in the password. So one the user allowed is scored with the names they had for it
+         * ([known]).
+         */
+        fun logins(entries: List<Entry>, nowMs: Long, known: Map<String, AgentAllowed> = emptyMap()): List<AgentLogin> {
             val live = entries.filter { !it.deleted && it.retiredAt == 0uL && it.file == null && it.item == null && it.passkey == null &&
                 it.host.isNotEmpty() && it.password.isNotEmpty() }
             val t = (nowMs / 1000).toULong()
-            val health = uniffi.vulti_ffi.passwordHealth(live, t, emptyMap()).logins.associateBy { it.id }
+            val scored = live.map { e -> known[e.id]?.let { e.copy(host = it.site, username = it.username) } ?: e }
+            val health = uniffi.vulti_ffi.passwordHealth(scored, t, emptyMap()).logins.associateBy { it.id }
             return live.map { e ->
                 val h = health[e.id]
                 AgentLogin(e.id, e.host, e.username, ((if (t > e.updatedAt) t - e.updatedAt else 0uL) / 86_400uL).toInt(),
@@ -181,6 +187,9 @@ class AgentRotationsBefore(
         grant = g.copy(logins = g.logins + (login to change(a)))
     }
 
+    /** The logins as the user had them, before an agent changed any. */
+    private fun known(): Map<String, AgentAllowed> = synchronized(lock) { moved + grant?.logins.orEmpty() }
+
     /** The agent changes where the login is: how the user had it is kept. */
     private fun remember(login: String) = synchronized(lock) {
         grant?.logins?.get(login)?.let { moved.putIfAbsent(login, it) }
@@ -200,7 +209,7 @@ class AgentRotationsBefore(
     fun requestAccess(reason: String): Pair<List<AgentLogin>, Long> {
         val s = session() ?: throw AgentFailure(LOCKED)
         val entries = s.contents.entries
-        val all = logins(entries, clock())
+        val all = logins(entries, clock(), known())
         if (all.isEmpty()) throw AgentFailure("This vault has no logins with a password.")
         val suggested = all.filter { it.weak || it.reused || it.old }.map { it.id }.toSet()
         val choice = asked { approve(AgentAsk(reason.take(500), all, suggested)) }
@@ -372,7 +381,7 @@ class AgentRotationsBefore(
 
     fun logins(): List<AgentLogin> {
         val (s, g) = granted()
-        return logins(s.contents.entries, clock()).filter { it.id in g.ids }
+        return logins(s.contents.entries, clock(), known()).filter { it.id in g.ids }
     }
 
     /** The 2FA a site uses when it is not a code Vulti holds (SPEC.md 6.28); an empty method clears it. */

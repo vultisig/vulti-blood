@@ -141,6 +141,25 @@ class AgentRotationTest : LoopbackHarness() {
         assertNull(page(d, "evil.example"))
     }
 
+    /** A password with the login's own name or site in it is weak. The agent chooses both, and must not learn from that what is in the password. */
+    @Test fun weakDoesNotAnswerGuessesAtThePassword() {
+        val (d, _, _) = newVault()
+        d.add("a.example", "me", "Kowalczyk#7291")
+        d.add("b.example", "zalando", "Zalando#7291")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val a = login(d.state.entries, "a.example")!!.id
+        val b = login(d.state.entries, "b.example")!!.id
+        @Suppress("UNCHECKED_CAST")
+        fun weak() = (tool(d, "vulti_list_logins")["logins"] as List<JsonObject>).associate { it["login_id"] to it["weak"] }
+        val were = mapOf<Any?, Any?>(a to false, b to true)
+        assertEquals(were, weak())
+        tool(d, "vulti_set_username", mapOf("login_id" to a, "username" to "kowalczyk"))
+        tool(d, "vulti_set_username", mapOf("login_id" to b, "username" to "me"))
+        assertEquals(were, weak(), "the username")
+        tool(d, "vulti_set_site", mapOf("login_id" to a, "url" to "kowalczyk.example"))
+        assertEquals(were, weak(), "the site")
+    }
+
     /** A new access is for the logins picked now: what the last one had begun for others ends. */
     @Test fun aNewAccessEndsTheRotationsOfLoginsNotInIt() {
         val (d, a, _) = newVault()
