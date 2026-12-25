@@ -4,11 +4,12 @@
 
 **Done.** Both modules are ported, and give the same answers as the Rust core
 (`vultisig/vulti` at `3f6bfc1`) in every comparison of the final runs:
-**4,952,110 comparisons over two seeds, 0 mismatches**. Blood also gives the two
-values the core's own `hash_pins.rs` pins for the activity box. All 24 deliberately broken copies
-are caught, one of them only after a gap in the tests was closed.
-These are the counts of the rerun after the shared JSON reader changed
-(`sjson-utf8.md`, `09ee433`); the runs before it gave the same totals.
+**4,952,190 comparisons over two seeds, 0 mismatches**. Blood also gives the two
+values the core's own `hash_pins.rs` pins for the activity box. All 35 deliberately broken copies are caught.
+**SLOW in two operations:** `header_len` (1.35 of Rust's time) and `split`
+(1.16), each by about half a nanosecond a call; every other one is at or under
+1.00 ("Speed against Rust"). The counts are of the rerun after the last
+optimisation.
 Linux x86-64, Blood 0.0.22. Nothing here ships, none of it is production
 ready, and no cryptographer has read it.
 
@@ -18,7 +19,6 @@ ready, and no cryptographer has read it.
   are done by the caller. In the tests that caller is the Rust harness. Joining
   them needs those modules in Blood.
 - `restore_backup` has no Blood part: it is a check and `VaultLog::merge_from`.
-- `set_decoy_with` leaves two keyed hash states on the dead stack (below).
 - Only x86-64 was run and read; nothing on arm64.
 
 **For the owner** (nothing was changed in the Rust, nothing behaves differently here)
@@ -39,9 +39,9 @@ ready, and no cryptographer has read it.
 
 | Path | Files (lines) |
 |---|---|
-| `blood/actlog`, written | `activity.blood` (937), `backup.blood` (463), `seam.blood` (385), `error.blood` (16) |
-| `blood/actlog`, tests | `activity_tests.blood` (274), `backup_tests.blood` (181) |
-| `harness-actlog` | `lib.rs` (297), `gen.rs` (269), `run.rs` (124), `bench.rs` (102), `activity.rs` (190), `boxes.rs` (218), `backup.rs` (488), `pins.rs` (63), `residue.rs` (116), `broken.py` (63), `ct.py` (40) |
+| `blood/actlog`, written | `activity.blood` (1066), `backup.blood` (466), `seam.blood` (514), `error.blood` (16) |
+| `blood/actlog`, tests | `activity_tests.blood` (289), `backup_tests.blood` (181) |
+| `harness-actlog` | both sides, the tests, `broken.py`, `tools/{ct,taint}.py`, the bench, about 2,500 lines |
 | `harness-actlog/results` | `differential-full.txt`: the output of the final runs |
 
 Copies (`harness-actlog/sync-copies.sh`; `--check` compares, and the build
@@ -81,6 +81,7 @@ Every case comes from a seed and its number alone, and replays from them
 | vaults | 100,000 | 800,000 | 0 | `events_of`, `logins_of`, and `add_to` with a real session; 0 to 2,000 entries |
 | box bytes | 20,000 | 40,000 | 0 | `from_bytes`, `to_bytes` |
 | new boxes | 200 | 400 | 0 | `ActivityBox::new`, whole boxes |
+| many records | 40 | 80 | 0 | one box through up to 300 `record`s, 13,092 in all: every cell pushed out more than twice |
 | opened boxes | 400 | 38,243 | 0 | `open` by the real and the decoy session, 128 cells each |
 | set_decoy and record | 40,000 | 240,000 | 0 | `set_decoy` twice, `record`: whole boxes; about 8,350 events a seed too long for a cell |
 | damaged headers | 100,000 | 200,000 | 0 | damaged header JSON, sealed as the vault would |
@@ -115,7 +116,18 @@ the counts:
 | Broken | Caught by | Mismatches / cases |
 |---|---|---|
 | ids-descending | logs | 5,097 / 5,000 |
-| id-not-taken-by-dropped | logs | 375 / 5,000 |
+| last-of-one-id-stays | logs | 2,182 / 5,000 |
+| last-of-the-same-stays | logs | 3,217 / 5,000 |
+| same-but-for-the-count | logs | 1,517 / 5,000 |
+| id-by-eight-bytes | logs | 3,911 / 5,000 |
+| ahead-comes-first | logs | 3,061 / 5,000 |
+| late-control-characters-stay | logs | 4,450 / 5,000 |
+| delete-is-plain | logs | 8 / 5,000 |
+| ring-stands-still | set_decoy_and_record | 2,000 / 2,000 |
+| ring-one-short | many_records | 6 / 10 |
+| half-of-the-ring | many_records | 10 / 10 |
+| one-mark-not-looked-at | set_decoy_and_record | 1 / 2,000 |
+| filler-without-salt | set_decoy_and_record | 4,000 / 2,000 |
 | a-day-less-a-second | logs | 80 / 5,000 |
 | one-space-short | logs | 4,991 / 5,000 |
 | clip-goes-on | logs | 987 / 5,000 |
@@ -127,6 +139,7 @@ the counts:
 | box-event-comes-back | decoys | 246 / 500 |
 | marks-after-dedupe | set_decoy_and_record | 22 / 2,000 |
 | mark-by-host | set_decoy_and_record | 1,787 / 2,000 |
+| name-not-halved | set_decoy_and_record | 401 / 2,000 |
 | in-decoy-kept | opened_boxes | 126 / 20 |
 | aad-without-version | round_trips | 3,512 / 2,500 |
 | empty-batches-written | round_trips | 639 / 2,500 |
@@ -137,10 +150,10 @@ the counts:
 | compressed-key-refused | damaged_publics | 204 / 10,000 |
 | left-over-taken | files | 655 / 5,000 |
 | head-one-short | files | 149 / 5,000 |
-| name-not-halved | set_decoy_and_record | 401 / 2,000 |
 
 `name-not-halved` was NOT caught at first: random events were almost never too
-long for a cell. The test now makes such events, and was run again in full.
+long for a cell. The test now makes such events. `one-mark-not-looked-at` is
+caught by a single case at this scale, at 5 % of the counts.
 
 **Bytes or text.** serde_json's `from_slice` passes over ill-formed UTF-8 in a
 member it does not know; `from_str` never sees any. As in the Rust, a box's row
@@ -153,7 +166,7 @@ Blood test does.
 the rerun. It changes nothing here: this harness links the Blood library
 statically, never reads the variable, and has no path that skips.
 
-**Blood's own tests:** 23, all passing: the Rust modules' tests that need no
+**Blood's own tests:** 24, all passing: the Rust modules' tests that need no
 vault, and the limits and orders the source states.
 
 Not tested: a log near the 256 MiB limit (only `lengths` at the limit, with
@@ -174,9 +187,14 @@ is secret. Secrets here: the logins' passwords (`mark`), the filler seed
   indexed access. A password's LENGTH does show in the time, as in the Rust.
 - `std.crypto`'s SHA-256 (SHA-NI and scalar code), `HmacSha256.new`, `finish`
   and `update`: branches on lengths, loop counts and CPU features only.
-- `ct_eq_fixed`: no early exit; it compiles to a xor-and-or loop. All 64 marks
-  are looked at for one login. Which login matched is not hidden (item 3).
-- NOT constant time: `put_mark` compares and sorts marks byte by byte, as the
+- `has_mark`: all 64 marks are looked at for one login by xor and or, and only
+  the end result is tested. Which login matched is not hidden (item 3).
+- **Watched** with valgrind (`tools/taint.py`: passwords and both keys marked
+  secret; `record`, `set_decoy`, `keep_decoy`), after the optimisations. What
+  branches: whether a login matched, and what that decides; the order of the
+  marks in `put_mark`; whether an id is a copy; and the seam's own UTF-8 check.
+  No address depends on a secret.
+- NOT constant time: `put_mark` finds a mark's place by comparing, as the
   Rust's `BTreeSet` does. Marks are written to the box in the clear. `is_copy`
   stops at an id's first character that is not hex. Sites and names go through
   ordinary text code. An empty password is skipped.
@@ -186,47 +204,83 @@ is secret. Secrets here: the logins' passwords (`mark`), the filler seed
 ## Wipes
 
 - The hash states are wiped in the code that was built (calls seen at the end
-  of `mark` and `copy_tag`, and in `set_decoy_with`'s loop). The seam wipes
+  of `mark` and `copy_tag`). The seam wipes
   the logins and entries it read. The two keys are the caller's to wipe.
 - What stays on the stack was looked for (`tests/residue.rs`: 512 KiB below
   the caller, 16-byte pieces, after painting it):
 
 | After | the key | padded, inner / outer | hash state, inner / outer |
 |---|---|---|---|
-| Blood `set_decoy_with` | 0 | 0 / 0 | **2 / 2** |
+| Blood `set_decoy_with` | 0 | 0 / 0 | 0 / 0 (2 / 2 before the optimisations) |
 | Blood `keep_decoy_plan` | 0 | 0 / 0 | 0 / 0 |
 | the Rust `hmac` crate, one use | **2** | 0 / 0 | **2 / 0** |
 
-  A keyed state is as good as the key for making the HMAC. Blood's come from
-  `HmacSha256.new` in std, which wipes its padded block but not the two states
-  it moves out. The zeros mean "not found there after this build's run", not
+  A keyed state is as good as the key for making the HMAC. The zeros mean "not found there after this build's run", not
   "wiped": later calls may have written over them. (A run of an earlier build
   showed the crate's outer state instead of its inner one.) Registers, the
   heap and traps (which skip `defer`) were not checked.
 
-## Speed
+## Speed against Rust
 
-One thread, median of 15 runs, on a shared cloud machine (Intel Xeon 2.30 GHz,
-4 cores) with nothing else of mine running. Times moved by up to half between
-runs there, on both sides; the ratios less. Both columns include reading and
-writing the JSON the call crosses in.
+One thread, a shared cloud machine (Intel Xeon 2.30 GHz, 4 cores), load 1 to
+1.7, nothing else of mine running. Blood and Rust alternate, 31 of each; the
+ratio is the median of the 31. Three such runs: the middle one, and the range.
 
-| Work | Blood | Rust | Blood / Rust |
-|---|---|---|---|
-| newest of 35 events | 21.4 µs | 16.9 µs | 1.27 |
-| record_entry of 35 events | 136.5 µs | 191.1 µs | 0.71 |
-| newest of 2000 events | 3769.7 µs | 2128.2 µs | 1.77 |
-| record_entry of 2000 events | 5853.1 µs | 5823.6 µs | 1.01 |
-| events_of 3 records | 53.9 µs | 23.9 µs | 2.26 |
-| from_bytes and to_bytes of a box | 203.0 µs | 27.3 µs | 7.44 |
-| read the log, write the header's JSON | 1499.4 µs | 1891.8 µs | 0.79 |
-| backup_public | 1.7 µs | 4.1 µs | 0.42 |
-| read_blobs of one of 16 MiB | 15250.5 µs | 14374.6 µs | 1.06 |
+`harness-actlog/src/bin/bench.rs` compiles the core's own `activity.rs` and
+`backup.rs` as they are, with stand-ins for what Blood leaves to its caller (no
+seal, no key derived, no reconcile), so both sides do the same work. Inputs are
+read once, outside the loop.
 
-The log is 2,035,026 bytes of JSON; there Blood also reads and writes the
-vault's public part, and Rust only the log.
+| Operation | Rust µs | Blood before µs | Blood now µs | Ratio before | Ratio now (three runs) |
+|---|---|---|---|---|---|
+| `Event::new` | 0.345 | 0.210 | 0.067 | 0.57 | 0.20 (0.19 to 0.21) |
+| `Event::line`, 18 events | 0.550 | 0.235 | 0.234 | 0.42 | 0.43 (0.42 to 0.43) |
+| `newest`, 35 events | 5.711 | 8.311 | 2.087 | 1.41 | 0.37 (0.37 to 0.37) |
+| `newest`, 300 events | 79.144 | 172.870 | 27.524 | 1.70 | 0.35 (0.34 to 0.35) |
+| `newest`, 2,000 events | 631.255 | 1491.025 | 454.280 | 2.09 | 0.72 (0.72 to 0.72) |
+| `record_entry`, 35 events | 66.922 | 85.588 | 46.502 | 0.75 | 0.69 (0.69 to 0.71) |
+| `record_entry`, 300 events | 1400.561 | 1681.049 | 1101.510 | 0.81 | 0.79 (0.79 to 0.79) |
+| `read_record` | 10.420 | 22.870 | 7.349 | 1.45 | 0.70 (0.70 to 0.70) |
+| `record_device` | 0.002 | 0.009 | 0.002 | 2.22 | 0.77 (0.77 to 0.77) |
+| `events_of`, 3 records | 57.472 | 118.003 | 32.979 | 1.35 | 0.57 (0.57 to 0.57) |
+| `logins_of`, 203 entries | 6.580 | 7.209 | 5.306 | 0.81 | 0.79 (0.78 to 0.80) |
+| `add_to`, 3 records, 2 events | 1181.139 | 1365.685 | 939.725 | 0.79 | 0.80 (0.79 to 0.89) |
+| `keep_decoy_with`, 3 and 2 records | 3383.165 | 3928.534 | 2649.947 | 0.80 | 0.78 (0.78 to 0.78) |
+| `ActivityBox::from_bytes`, `to_bytes` | 21.203 | 175.276 | 14.827 | 7.23 | 0.71 (0.69 to 0.72) |
+| `ActivityBox::new` without its seals | 29.275 | 174.937 | 23.044 | 4.52 | 0.77 (0.61 to 0.77) |
+| `ActivityBox::record`, 3 logins | 1.381 | 87.505 | 1.212 | 39.96 | 0.88 (0.87 to 0.89) |
+| `ActivityBox::set_decoy`, 10 logins | 17.881 | 39.380 | 12.369 | 1.60 | 0.69 (0.69 to 0.73) |
+| `ActivityBox::open` without its seals | 48.963 | 96.806 | 28.423 | 1.30 | 0.58 (0.57 to 0.58) |
+| `header_len` | 0.001 | 0.003 | 0.002 | 1.68 | 1.35 (1.35 to 1.35) |
+| `split` | 0.002 | 0.004 | 0.002 | 2.18 | 1.16 (1.13 to 1.20) |
+| `backup_public` | 1.412 | 1.070 | 0.641 | 0.44 | 0.45 (0.43 to 0.45) |
+| `backup_header` without its seal, 200 records | 293.795 | 140.013 | 112.368 | 0.31 | 0.38 (0.35 to 0.39) |
+| `open_backup` without its seal, 200 records | 136.667 | 139.269 | 89.142 | 0.56 | 0.66 (0.61 to 0.67) |
+| `read_blobs`, one of 4 MiB | 2426.994 | 3286.318 | 2459.447 | 0.97 | 1.00 (1.00 to 1.02) |
 
-The release static library is 2,162,290 bytes with its runtime and the copies;
+**What was done.** The first bench hid most of this behind the JSON the harness
+crosses in.
+- The box's cells are a ring. Every `record` had moved 361 KB. `to_bytes`
+  now makes a copy, as Rust's does; boxes are copied in blocks.
+- `newest` and all that use it sort small keys instead of filling two trees with
+  copies of texts.
+- An event's texts are cut straight out of the JSON, and plain ASCII is
+  recognised eight bytes at a time.
+- `set_decoy` keeps the HMAC state of the seed and the salt instead of making it
+  for every filler mark; a mark's place is found by halving.
+
+**Still over 1.00**
+- `header_len` and `split`: about 2 ns against 1.5. Blood runs FEWER
+  instructions (27 against 38, 31 against 39, counted by callgrind, loop and
+  all), so the cause is not extra work; what it is was not found.
+- `read_blobs` is 1.00 to within the noise: 99.6 % of its instructions are
+  `std.crypto`'s SHA-256.
+
+**Rerun after the last change:** both seeds, 4,952,190 comparisons, 0
+mismatches; 35 of 35 broken copies; the pins; the taint check; the residue check,
+which finds less than before.
+
+The release static library is 2,246,446 bytes with its runtime and the copies;
 what a program links of it was not measured.
 
 ## Blood notes

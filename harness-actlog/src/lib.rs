@@ -72,7 +72,20 @@ pub mod blood {
             op: i64, n1: u64, n2: u64, a: *const u8, al: usize, b: *const u8, bl: usize, c: *const u8, cl: usize,
             d: *const u8, dl: usize, o: *mut u8, ol: usize,
         ) -> i64;
+        fn va_again(
+            op: i64, times: u64, n1: u64, n2: u64, a: *const u8, al: usize, b: *const u8, bl: usize, c: *const u8, cl: usize,
+            d: *const u8, dl: usize,
+        ) -> i64;
         fn blood_last_trap_code() -> i32;
+    }
+
+    /// The operation `times` times on inputs read once (seam.blood, `again`).
+    pub fn again(op: i64, times: u64, (n1, n2): (u64, u64), [a, b, c, d]: [&[u8]; 4]) -> i64 {
+        let r = unsafe {
+            va_again(op, times, n1, n2, a.as_ptr(), a.len(), b.as_ptr(), b.len(), c.as_ptr(), c.len(), d.as_ptr(), d.len())
+        };
+        assert!(unsafe { blood_last_trap_code() } == 0 && r > 0, "{op}: {r}");
+        r
     }
 
     thread_local! {

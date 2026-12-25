@@ -8,13 +8,23 @@ root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 A, B = "activity.blood", "backup.blood"
 # name: (file, from, to, test file, test)
 BROKEN = {
-    "ids-descending": (A, "std.text.cmp(a.id, b.id)", "std.text.cmp(b.id, a.id)", "activity", "logs"),
-    "id-not-taken-by-dropped": (A, "        ids.insert(e.id.clone(), true)\n        let key = same_key(e)\n        if same.contains(key) { continue }\n",
-                                "        let key = same_key(e)\n        if same.contains(key) { continue }\n        ids.insert(e.id.clone(), true)\n", "activity", "logs"),
+    "ids-descending": (A, "same.sort_by { (x: Key, y: Key) -> std.Ordering => by_id(x, y, events) }", "same.sort_by { (x: Key, y: Key) -> std.Ordering => by_id(y, x, events) }", "activity", "logs"),
+    "last-of-one-id-stays": (A, "match by_id(a, b, events) { .Equal => a.i.cmp(b.i)", "match by_id(a, b, events) { .Equal => b.i.cmp(a.i)", "activity", "logs"),
+    "last-of-the-same-stays": (A, "match by_rest(events[a.i], events[b.i]) { .Equal => a.i.cmp(b.i)", "match by_rest(events[a.i], events[b.i]) { .Equal => b.i.cmp(a.i)", "activity", "logs"),
+    "same-but-for-the-count": (A, "    if a.count != b.count { return a.count.cmp(b.count) }\n", "", "activity", "logs"),
+    "id-by-eight-bytes": (A, "    std.text.cmp(events[a.i].id, events[b.i].id)\n", "    std.Ordering.Equal\n", "activity", "logs"),
+    "ahead-comes-first": (A, "    put_shown(mut out, mut keys, early, n, events)\n    put_shown(mut out, mut keys, 0, early, events)\n", "    put_shown(mut out, mut keys, 0, n, events)\n", "activity", "logs"),
+    "late-control-characters-stay": (A, " || (c == 0xC2 && b[at + 1] < 0xA0)", "", "activity", "logs"),
+    "delete-is-plain": (A, "{ w | (w + 0x0101010101010101) | (w - 0x2020202020202020) }", "{ w | (w - 0x2020202020202020) }", "activity", "logs"),
+    "ring-stands-still": (A, "    x.first = (x.first + 1) % BOX_CELLS\n", "", "boxes", "set_decoy_and_record"),
+    "ring-one-short": (A, "    x.first = (x.first + 1) % BOX_CELLS\n", "    x.first = (x.first + 1) % (BOX_CELLS - 1)\n", "boxes", "many_records"),
+    "half-of-the-ring": (A, "(x.first + cell) % BOX_CELLS", "cell % BOX_CELLS", "boxes", "many_records"),
+    "one-mark-not-looked-at": (A, "    for i in 0..MARKS {\n        let at = i * 32\n", "    for i in 1..MARKS {\n        let at = i * 32\n", "boxes", "set_decoy_and_record"),
+    "filler-without-salt": (A, "    keyed.update(x.salt())\n", "", "boxes", "set_decoy_and_record"),
     "a-day-less-a-second": (A, "const AHEAD: u64 = 86400", "const AHEAD: u64 = 86399", "activity", "logs"),
     "one-space-short": (A, "0..RECORD_SIZE - m {", "1..RECORD_SIZE - m {", "activity", "logs"),
-    "clip-goes-on": (A, "if out.len() + d.len > max { break }", "if out.len() + d.len > max { continue }", "activity", "logs"),
-    "row-not-clipped": (A, "if clip_them { clipped(e) } else { move e }", "move e", "activity", "damaged_records"),
+    "clip-goes-on": (A, "if kept + n > max { break }", "if kept + n > max {\n                put_piece(mut out, b[from..at])\n                from = at + n\n                at = from\n                continue\n            }", "activity", "logs"),
+    "row-not-clipped": (A, "{ rows(json, true) }", "{ rows(json, false) }", "activity", "damaged_records"),
     "plus-refused": (A, "d[at] == '+' { at = at + 1 }", "d[at] == '+' { return .None }", "activity", "damaged_records"),
     "first-record-kept": (A, "let _ = try { std.Vec.replace(mut out, place[d].to_u64(), move r)? } catch { std.NotFound { .. } => continue }", "continue", "activity", "vaults"),
     "date-not-past-old": (A, "std.u64.saturating_add(at, 1)", "at", "activity", "vaults"),
@@ -52,7 +62,7 @@ for name in names:
         print(f"{name}: DOES NOT BUILD\n{b.stdout[-1500:]}{b.stderr[-1500:]}", flush=True)
         bad = 1
         continue
-    env.setdefault("VA_PERCENT", "5")
+    env.setdefault("VA_PERCENT", "25" if test == "many_records" else "5")
     r = subprocess.run(["cargo", "test", "--offline", "--profile", "diff", "--test", tests, test, "--", "--exact", "--nocapture"],
                        cwd=f"{root}/harness-actlog", env=env, capture_output=True, text=True)
     m = re.search(r"cases=(\d+) compared=(\d+) mismatches=(\d+)", r.stdout)

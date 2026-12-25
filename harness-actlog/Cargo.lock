@@ -1456,9 +1456,11 @@ dependencies = [
  "p384",
  "psl",
  "rand_core 0.10.1",
+ "serde",
  "serde_json",
  "sha2 0.11.3",
  "vulti-core",
+ "zeroize",
 ]
 
 [[package]]

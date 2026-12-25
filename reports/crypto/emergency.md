@@ -42,9 +42,9 @@ cryptographer has read it.
 
 | Path | Lines | |
 |---|---|---|
-| `blood/emergency/emergency.blood` | 615 | the module |
+| `blood/emergency/emergency.blood` | 630 | the module |
 | `parts_p384.blood`, `parts_ed.blood` | 39 | see below |
-| `seam.blood` | 240 | one C function, 16 operations |
+| `seam.blood` | 364 | two C functions, 16 operations |
 | `emergency_tests.blood` | 185 | 6 tests |
 | `shares_*.blood` | | copies of `blood/shares` (`da995c2`), by `harness-emergency/sync-copies.sh`; the build runs its `--check` |
 | `harness-emergency/` | about 1,700 | both sides, tests, `broken.py`, residue, taint, bench |
@@ -114,7 +114,7 @@ statically, so no test can skip Blood.
 | pair-of-two-epochs | pairs | 114 / 1,500 |
 | half-a-key-compared | small | 1,257 / 5,000 |
 | decoy-of-another-format | small | 4,774 / 5,000 |
-| members-as-given | small | 3,345 / 5,000 |
+| a-member-twice | small | 2,603 / 5,000 |
 
 **Not tested:** opening texts of 2^13 to 2^19 and 2^21 to 2^24 rounds (their
 parsing is); `random_scalar` past its first refused draw; the picture calls.
@@ -191,22 +191,54 @@ copies are the known ones: a value returned or moved by value stays in the
 slot it came in. The hidden key's is one register spill in `from_bytes`, read
 in the machine code.
 
-## Speed
+## Speed against Rust
 
-One thread, median of 15 runs, Intel Xeon 2.30 GHz (shared cloud machine), Rust
-with LTO. Reading and writing the shares' JSON is in both columns.
+One thread, a shared cloud machine (Intel Xeon 2.30 GHz, 4 cores), load about
+1, nothing else of mine running. Blood and Rust alternate, 31 of each; the
+ratio is the median of the 31. Three such runs: the middle one, and the range.
+Inputs are read once, outside the loop; random bytes are the system's.
 
-| Work | Blood | Rust | Blood / Rust |
-|---|---|---|---|
-| seal_emergency_key (2^20 rounds) | 100577.8 µs | 106744.5 µs | 0.94 |
-| open_emergency_key (2^20), share_for | 101318.5 µs | 106522.7 µs | 0.95 |
-| open_emergency_key (2^10), share_for | 758.7 µs | 667.9 µs | 1.14 |
-| is_emergency_key | 0.5 µs | 0.7 µs | 0.80 |
-| HiddenKey seal | 280.2 µs | 134.9 µs | 2.08 |
-| HiddenKey open, share_for | 695.4 µs | 593.9 µs | 1.17 |
-| HiddenKey open twice, restore_pair | 2705.2 µs | 3353.7 µs | 0.81 |
+| Operation | Rust µs | Blood before µs | Blood now µs | Ratio before | Ratio now (three runs) |
+|---|---|---|---|---|---|
+| `seal_emergency_key` | 119430.851 | 112612.811 | 118309.856 | 0.98 | 0.97 (0.94 to 1.03) |
+| `decoy_emergency_key` | 118001.813 | 114875.045 | 113696.572 | 1.00 | 0.97 (0.96 to 0.99) |
+| `seal_emergency_code` | 115308.826 | 112624.605 | 118120.223 | 0.98 | 0.99 (0.97 to 1.02) |
+| `decoy_emergency_code` | 115071.181 | 112777.763 | 113697.711 | 0.98 | 0.97 (0.96 to 1.19) |
+| `open_emergency_key`, 2^20 rounds | 111866.507 | 113230.650 | 110567.837 | 0.97 | 0.99 (0.99 to 1.11) |
+| `open_emergency_key`, 2^10 rounds | 113.215 | 111.268 | 109.998 | 0.95 | 0.97 (0.97 to 1.09) |
+| `is_emergency_key` | 0.630 | 0.242 | 0.241 | 0.36 | 0.38 (0.38 to 0.39) |
+| `OpenedKey::share_for` | 433.804 | 420.231 | 387.076 | 0.88 | 0.89 (0.89 to 0.89) |
+| `restore_pair` | 3394.052 | 2824.886 | 2786.418 | 0.81 | 0.82 (0.81 to 0.82) |
+| `HiddenKey::random`, `to_bytes` | 0.224 | 0.216 | 0.223 | 0.98 | 0.98 (0.97 to 0.98) |
+| `HiddenKey` equality | 0.001 | 0.003 | 0.001 | 4.19 | 0.72 (0.71 to 0.72) |
+| `HiddenKey::seal` | 2.316 | 0.840 | 0.842 | 0.36 | 0.37 (0.36 to 0.37) |
+| `HiddenKey::decoy_sealed` | 0.545 | 0.540 | 0.541 | 1.00 | 0.99 (0.97 to 0.99) |
+| `HiddenKey::open` | 3.468 | 0.761 | 0.787 | 0.22 | 0.22 (0.22 to 0.23) |
+| `HiddenKey::spare_from` | 3.500 | 0.796 | 0.790 | 0.23 | 0.23 (0.23 to 0.25) |
+| `export_members` | 0.018 | 0.085 | 0.014 | 4.59 | 0.79 (0.78 to 0.94) |
 
-The static library is 2,455,880 bytes with its runtime and all copies.
+**No operation is over 1.00.** The PBKDF2 rows are all std's PBKDF2 against the
+core's loop and lie close to it: single runs came out as high as 1.19 and as
+low as 0.93 on this shared machine, but five more runs in a row of
+`open_emergency_key` gave 0.98 to 1.00, and Blood runs 17 % fewer instructions
+there (callgrind, 20 openings: 130.8 against 158.2 thousand million).
+
+**The 2.08 reported before was not `HiddenKey::seal`.** That bench read a key
+share's JSON at every call. Reading one with a signing root takes about 280 µs,
+88 % of it `shares.ced.decode` and 77 % the torsion check of its Ed25519 points
+(`frost.edwards.is_torsion_free`): `blood/shares` and `blood/frost`, to be
+optimised there. The operation itself takes 0.37 of Rust's time.
+
+**What was done:** `export_members` puts the ids in place as they come instead
+of going through a table of 256; two hidden keys are compared as two 64-bit
+words each, still without a branch (read in the machine code: one `vptest`).
+
+**Rerun after the change:** both seeds, 15,974,157 comparisons, 0 mismatches; 25
+of 25 broken copies (two rewritten for the new code); the five pins; taint: the
+same answers; residue: within one copy of the table above, up and down, on
+both sides (the bench's own export changes what is inlined).
+
+The static library is 2,581,330 bytes with its runtime and all copies.
 
 ## Commands
 

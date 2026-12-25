@@ -216,3 +216,23 @@ fn opened_boxes() {
         }
     });
 }
+
+/// One box through up to 300 `record`s, so that every cell is pushed out more
+/// than twice: Rust's box against Blood's, which took the same cells without
+/// being read or written between them.
+#[test]
+fn many_records() {
+    run("many records", 15, 40, vaults, |(v, _, b), r, t| {
+        let mut rust = ActivityBox::from_bytes(b).unwrap();
+        let mut cells = vec![];
+        let n = r.below(301);
+        for _ in 0..n {
+            rust.record(&v.public, &event(r, 1 << 40), &[], r).unwrap();
+            cells.extend_from_slice(&rust.to_bytes()[BOX_SIZE - 2 * HALF..]);
+        }
+        t.add("records", n);
+        let after = rust.to_bytes();
+        let want = [&after[..], &after[AT_CELLS..]].concat();
+        t.same("the box", &blood::call(18, 0, 0, b, &cells, &[], &[]), &Ok((true, want)));
+    });
+}

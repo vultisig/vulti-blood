@@ -31,5 +31,9 @@ fn vulti_core_dir() {
     let end = text.find("/crates/vulti-core/Cargo.toml\"").expect("vulti-core in cargo metadata") + "/crates/vulti-core".len();
     let start = text[..end].rfind('"').unwrap() + 1;
     println!("cargo:rustc-env=VULTI_CORE_DIR={}", &text[start..end]);
+    // The files themselves, unchanged, for the bench (src/bin/bench.rs).
+    let out = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("twins.rs");
+    let twin = |m| format!("#[path = \"{}/src/{m}.rs\"]\npub mod {m};\n", &text[start..end]);
+    std::fs::write(out, twin("activity") + &twin("backup") + &twin("sites")).unwrap();
     println!("cargo:rerun-if-changed=Cargo.lock");
 }

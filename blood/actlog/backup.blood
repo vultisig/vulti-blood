@@ -307,9 +307,10 @@ pub fn lengths(public: u64, sealed: u64) -> (u32, u32) fails { actlog.Error } {
 /// The length of the head (the public part and the sealed header), read
 /// from the first `PREAMBLE_LEN` bytes of a file. Refuses anything that is
 /// not a Vulti backup of a version this code reads.
+@inline(always)
 pub fn header_len(preamble: [u8]) -> u64 fails { actlog.Error } {
-    let magic: [u8] = MAGIC
-    if preamble.len() < PREAMBLE_LEN || !std.bytes.eq(preamble[0..8], magic) { fail .NotBackup }
+    // MAGIC as a number.
+    if preamble.len() < PREAMBLE_LEN || std.bytes.load_u64_be(preamble, 0) != 0x56554C544942414B { fail .NotBackup }
     if std.bytes.load_u32_be(preamble, 8) != VERSION { fail .BackupVersion }
     let len = std.bytes.load_u32_be(preamble, 12).to_u64()
     if len < 64 || len > MAX_HEADER + 4 + MAX_PUBLIC { fail .NotBackup }
@@ -436,10 +437,12 @@ fn header_of(body: [u8]) -> Option<Header> {
 
 /// A whole backup file held in memory: where the head ends and the blobs
 /// start.
+/// (`header_len` is at most 256 MiB and a little: nothing here can overflow.)
+@inline(always) @overflow(wrap)
 pub fn split(file: [u8]) -> u64 fails { actlog.Error } {
-    let len = header_len(file)?
-    if file.len() < PREAMBLE_LEN + len { fail .NotBackup }
-    PREAMBLE_LEN + len
+    let end = PREAMBLE_LEN + header_len(file)?
+    if file.len() < end { fail .NotBackup }
+    end
 }
 
 /// The blobs after the header, each checked against its id: where each

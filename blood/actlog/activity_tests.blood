@@ -50,7 +50,7 @@ fn blank_box() -> ActivityBox {
     bytes[1] = 'A'
     bytes[2] = 'B'
     bytes[3] = '3'
-    ActivityBox { bytes }
+    ActivityBox { bytes, first: 0 }
 }
 
 test "a text is cut before the first character that does not fit, without control characters" {
@@ -60,6 +60,21 @@ test "a text is cut before the first character that does not fit, without contro
     assert clip("abéx", 3) == "ab"
     assert clip("a\nb\u{7f}c\u{85}d", 10) == "abcd"
     assert clip("abc", 0) == ""
+}
+
+test "plain is U+0020 to U+007E, wherever the byte is" {
+    for n in 1u64..20 {
+        for at in 0..n {
+            for c in 0u32..256 {
+                let b = std.Vec.zeroed_u8(n)
+                for i in 0..n { b[i] = if i % 2 == 0 { 0x20 } else { 0x7E } }
+                b[at] = c.to_u8()
+                assert is_plain(b) == (c >= 0x20 && c <= 0x7E)
+            }
+        }
+    }
+    let none: [u8; 0] = []
+    assert is_plain(none)
 }
 
 test "a new event has its id in hex and its texts cut" {
@@ -171,12 +186,12 @@ test "a row is exactly its eight values" {
 
 test "a box is its size and its magic" {
     let x = blank_box()
-    let ok = try { let _ = ActivityBox.from_bytes(x.to_bytes())?; true } catch { _ => false }
+    let ok = try { let _ = ActivityBox.from_bytes(x.to_bytes().view_of())?; true } catch { _ => false }
     assert ok
-    let short = try { let _ = ActivityBox.from_bytes(x.to_bytes()[0..BOX_SIZE - 1])?; true } catch { _ => false }
+    let short = try { let _ = ActivityBox.from_bytes(x.to_bytes().view_of()[0..BOX_SIZE - 1])?; true } catch { _ => false }
     assert !short
     x.bytes[3] = '2'
-    let old = try { let _ = ActivityBox.from_bytes(x.to_bytes())?; true } catch { _ => false }
+    let old = try { let _ = ActivityBox.from_bytes(x.to_bytes().view_of())?; true } catch { _ => false }
     assert !old
 }
 
@@ -240,7 +255,7 @@ test "marks are sorted, and the first 64 logins with a password are taken" {
         assert x.set_decoy_with(seed, key, list)
         for i in 1..MARKS {
             let a = AT_MARKS + (i - 1) * 32
-            assert less(x.bytes.view_of()[a..a + 32], x.bytes.view_of()[a + 32..a + 64])
+            assert std.bytes.cmp(x.bytes.view_of()[a..a + 32], x.bytes.view_of()[a + 32..a + 64]) == std.Ordering.Less
         }
         assert x.has_mark(mark(x.salt(), list[63]))
         assert !x.has_mark(mark(x.salt(), list[64]))
