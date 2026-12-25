@@ -41,6 +41,55 @@ Rust does)
    a table. Whoever can measure a device storing its share is close to it
    already; a cryptographer should say whether that matters.
 
+## P-384 resynced (2026-12-25, by the p384 session, at the coordinator's request)
+
+**What changed:** only the four copies of blood/p384 here
+(`p384_mont`, `p384_params`, `p384_point`, `p384_scalar`), by
+`harness-shares/sync-copies.sh`, to blood/p384 as of 06de23b (its "Speed
+against Rust": faster product, safegcd inversion, square-root chain, table
+of G; reports/crypto/p384.md). Nothing else in blood/shares was touched.
+`group_p384` still multiplies G like any other point (`times(generator(),
+k)`): `times_base` is not used yet, because group_p256 is generated from
+group_p384 and blood/p256 has no `times_base`.
+
+**Not taken:** blood/sjson changed on main (c38483d) and this package's
+copy was left as it was, for its owner. So `sync-copies.sh --check` fails
+on `sjson.blood` alone; the library below was built with the check
+skipped (`VSH_PKG` set), with the old sjson copy.
+
+**Gate, Linux x86-64**, the steps of "How to rerun":
+
+- Blood tests 9 of 9, dev and `--release`.
+- Differential, first seed in full: **4,837,374 comparisons, 0
+  mismatches**, 1,185,028 refused by both; seed 2 at 25%: **1,170,338, 0
+  mismatches**. Both the very counts of `results/`; `known_answers` and
+  `hash_pins` pass.
+- Broken copies: **12 of 12 caught**, every one with the same counts as
+  the table above.
+- Taint (`tools/taint.py`): 21 places, as before, 0 addresses; the places
+  moved where the compiler inlined differently (`encode` into
+  `put_public_json`).
+- Residue: no row has more whole copies than in `results/`; two have one
+  fewer (`dkg_finalize 384` 4 to 3, key share JSON 384 3 to 2); the drawn
+  scalar's limbs after `random_scalar 384`: 0 whole copies, 2 loose words.
+  (A first resync left one whole copy there; blood/p384's `limbs_of` was
+  inlined to remove it, 06de23b.)
+- `harness-ct/tools/branch_budget.py shares`: passes on both back ends.
+  On the way it found `fmul` calling `row` and `add_row` out of line in
+  this package's build only (fixed in blood/p384, e9f45fc).
+- Speed (`bench`, load about 2; Rust with `lto = true`, opt-level 3,
+  default codegen units, as the release profile of vultisig/vulti's
+  workspace):
+
+| Step | Blood / Rust, built-in back end | clang back end (`BLOOD_RELEASE_CC=clang`) | before |
+|---|---|---|---|
+| P-384 dkg_deal | 0.50 | 0.53 | 0.80 |
+| P-384 dkg_finalize | 0.56 | 0.53 | 0.78 |
+| P-384 reshare_deal | 0.48 | 0.53 | 0.80 |
+| P-384 KeyShare read, written | 0.42 | 0.41 | 0.50 |
+
+P-256 and Ed25519 rows are unchanged code (0.98 to 1.03 and 2.4 to 2.6).
+
 ## Building on it
 
 - Package `blood/shares`. Curves: `shares.s384` (the vault key),
