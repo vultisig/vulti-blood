@@ -1,9 +1,11 @@
 #!/bin/bash
 # suite.sh <worktree> <label> <part...>   parts: rust native desktop-on desktop-off android-on android-off engine-on engine-off
 # Linux cloud machine (tools from the "vulti" environment, /opt/vt). Logs to $VB_OUT/<label>-<part>.log, one status line per part in <label>.status. Never stops at a failure.
+# TAILCAT=1: native also builds libtailcat, which clones it from GitHub and fetches its Go modules; no suite here needs it.
 W=$1; L=$2; shift 2
 S=${VB_OUT:-/tmp/vulti-suite}; mkdir -p "$S"
 . /opt/vt/env.sh
+export LC_ALL=${LC_ALL:-C.UTF-8} # the container has no locale: Java 17 would read and write ASCII
 cd "$W" || exit 1
 st() { echo "$1 exit=$2 $(date -u +%H:%M)" >> "$S/$L.status"; }
 for p in "$@"; do
@@ -19,7 +21,7 @@ for p in "$@"; do
         mkdir -p desktop/native/linux-x86-64 desktop/appResources/linux-x64 &&
         cp target/release/libvulti_ffi.so desktop/native/linux-x86-64/ && cp target/release/vulti-relay desktop/appResources/linux-x64/ &&
         mkdir -p bindings/kotlin-smoke/lib && cp /opt/vt/jna-5.17.0.jar bindings/kotlin-smoke/lib/ &&
-        sh scripts/build-tailcat.sh host; } > "$log" 2>&1; st native $? ;;
+        { [ -z "$TAILCAT" ] || sh scripts/build-tailcat.sh host; }; } > "$log" 2>&1; st native $? ;;
     desktop-on|desktop-off)
       sw=${p#desktop-}
       (cd desktop && xvfb-run -a ./gradlew test --no-daemon --rerun -Pvulti.rust=$sw) > "$log" 2>&1; st $p $?
