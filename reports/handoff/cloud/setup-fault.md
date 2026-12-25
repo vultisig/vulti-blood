@@ -1,6 +1,6 @@
 # The setup fault, and the "silent guest" limit
 
-2026-12-25, Linux x86-64 cloud container, 4 cores, at `align-core` `3f6bfc1`. Files: `setup-fault/`. **No branch was changed**; the fix is a patch for someone to apply.
+2026-12-25, Linux x86-64 cloud container, 4 cores, at `align-core` `3f6bfc1`. Files: `setup-fault/`. The fix is the branch `harden-setup-roster`, kept as patches in `setup-fault/branch/` and **not pushed**.
 
 ## 1. A vault setup that fails at once: a race in the app
 
@@ -31,12 +31,14 @@ The two symptoms are one fault seen at two moments: `RemoteError` when the host 
 | forced: the host stands still 500 ms after the first roster (`1-failing-test.patch`) | 3 hosts | **3 of 3, "relay before roster"** |
 | forced, with the fix, switch on and off | 3 hosts | 0 |
 | six at a time, with the fix | 554 | 0 |
+| six or eight at a time, load 14 to 28, base | 2,032 | 6 |
+| eight at a time, load 25, with the fix | 2,000 | 0 |
 
-The last row alone proves little: at the old rate it would come out so by luck about one time in eleven. The forced test is the proof.
+The forced test is the proof. The long loops agree: at the base's rate, no failure in 2,000 would come by luck about once in 370 times.
 
 **Proposed fix** (`2-fix.patch`, 3 places). The roster goes first to the guest that waits, the one with the higher id. No message, format or key step changes, and old and new devices still work together. A fixed host is enough; guests need nothing. An old host with a new guest keeps the fault: that could be closed as well by a guest that holds a relay until its roster, not proposed here.
 
-**Checked with the fix** (switch on): engine test `add` 129, `setupfail` 98, `root` 106, all passed. Desktop `RosterOrderTest`, `DesktopLoopbackTest`, `OneDeviceTest`, `SigningRootTest`: 36 passed, 1 failed, see "Another lead". **Not run with the fix**: the full suites, Android's unit tests, anything on a Mac or a real network. Both patches apply to `3f6bfc1` and `6505d9a`.
+**Checked with the fix** (switch on): engine test `add` 129, `setupfail` 98, `root` 106, all passed. Desktop `RosterOrderTest`, `DesktopLoopbackTest`, `OneDeviceTest`, `SigningRootTest`: 36 passed, 1 failed, see "Another lead". The full Linux suites: below. **Not run with the fix**: anything on a Mac or a real network. Both patches apply to `3f6bfc1` and `6505d9a`.
 
 ```
 git apply 1-failing-test.patch     # fails, 3 of 3
@@ -71,21 +73,67 @@ cd desktop && xvfb-run -a ./gradlew test --tests '*RosterOrderTest' --rerun -Pvu
 
 **Verdict: a test constant, not slowness in the product.**
 
-**Recommended, not done.** The check already asks that the host names the silent device as unconfirmed, which it could not if it had waited for that device's save. The time only has to show that the wait ended. So give the work 4 s in place of 1.5, and keep the silent guest silent for longer than that: `Thread.sleep(savedMs + 6_000)`, `poll(savedMs + 5_000)`, `took < savedMs + 4_000` (`PrevShareTests.kt:394`, `400`, `406`). It makes the test about 3.5 s longer. Leave `savedTimeoutMs` as it is.
+**Done in the branch's second commit** (test only). The check already asks that the host names the silent device as unconfirmed, which it could not if it had waited for that device's save. The time only has to show that the wait ended. So give the work 4 s in place of 1.5, and keep the silent guest silent for longer than that: `Thread.sleep(savedMs + 6_000)`, `poll(savedMs + 5_000)`, `took < savedMs + 4_000` (`PrevShareTests.kt:394`, `400`, `406`). It makes the test about 3.5 s longer. Leave `savedTimeoutMs` as it is.
 
-## Another lead, not settled
+## The Swift hosts, line by line (read, not run)
 
-`DesktopLoopbackTest.browserFillsTheCodeOnlyWhileUnlocked` failed once, with the fix in and an engine test beside it: "locked: only this device's piece" (line 820). It means that a query right after a lock gave the login either **without a code** or with a **whole** one; the message does not say which. The second would matter.
+Safe, for two reasons, each enough by itself. Lines at `3f6bfc1`, in `apple/Shared/Core/`.
 
-- It passed 6 of 6 after that on the base and 6 of 6 with the fix, and in both full desktop runs at `6505d9a`.
-- `CodeProbe.kt` on the base, six at a time: 172 of 172 gave a piece, at once and 1.5 s later.
-- By reading, the locked store is built from pieces only (`Quick.kt:886`), which speaks for "without a code". **Not proved.** Whoever takes it: put the piece's number in the assertion's message first.
-- The fix does not touch that code, but the failure was seen only with it in, so this is not shown to be older.
+1. **Relaying starts only after both rosters are sent.**
+   - Setup: `Setup.swift:165` sends the roster to every guest; the two relay tasks are made at `Setup.swift:168-170`, after that loop.
+   - Add device: `AddDevice.swift:137-138` send the two rosters; the relay tasks are made at `AddDevice.swift:141`.
+   - The channel sends in the order of the calls (`Connection.swift:273-289`). Only priority messages go ahead (`Wire.priority`), and neither `roster` nor `relay` is one. So a relayed message is behind that guest's roster.
+   - An offer that comes before the relay task exists is not lost: `Mailbox.push` keeps it (`Async.swift:75-89`), and the task takes it with `src.next("relay")` (`Setup.swift:286`).
+2. **A Swift guest does not refuse an early message.** It waits for `roster` by type (`Setup.swift:403`, `AddDevice.swift:273` and `412`), and `nextRelay` picks the offer up afterwards (`Setup.swift:550-555`). So a Swift guest is safe with an unfixed Kotlin host too.
+
+Add device with the emergency key (`EmergencyKey.swift:1041`) has one guest and no peer link.
+
+## The branch `harden-setup-roster`
+
+Two commits on `3f6bfc1`, as `vulti-admin`. **Not pushed**: the brief for this work says to push nothing to the public repository, and the owner has not said otherwise here. It is in `setup-fault/branch/`; `git am` of the two on `3f6bfc1` gives the same tree (checked).
+
+<!--suites-->
+Every Linux suite at the tip `e395b7c`:
+
+| Suite | On | Off |
+|---|---|---|
+| fmt, clippy `-D warnings` | clean | |
+| Rust, debug | 743 passed, **2 failed**, 15 ignored | |
+| Rust, release | **still running** | |
+| Long convergence test | passed | |
+| Desktop | 426 passed, **1 failed** of 427 | 426 passed, **1 failed** of 427 |
+| Android unit (ONNX stand-in, no `checkNativeLibs`) | 39 passed | 39 passed |
+| Engine all / retireddecoy / item | 1494 / 107 / 112 passed | 1494 / 107 / 112 passed |
+
+Desktop has 427 tests, 424 of `align-core` and the 3 new ones. The branch changes no Rust.
+
+Each failure also happens at `align-core`, by my own rerun there:
+
+- **Rust, debug**: the two known tests of `protocol_wipes.rs`, the same two at `3f6bfc1`.
+- **Desktop, on**: `OneDeviceTest.setUpOpenWithTheKeyMakeNewKeysAndRestoreOnANewDevice`. **Desktop, off**: `TwoDeviceTest.aPictureMadeHereIsCheckedOnThePhone`. Both say "timed out on ChoosePicture": the debug core did not make a key picture within the test's 20 s, with three suites side by side on 4 cores. No roster is involved.
+  - At the tip with only the engine test beside them, both pass, on and off.
+  - At `3f6bfc1`: held to one CPU core, both fail with the same words, in two runs of two. With ordinary load beside them they passed there, two of two. So it is shown for a machine short of time, not for the very load of the full run.
+<!--/suites-->
+
+## Another lead: settled as far as it can be
+
+`browserFillsTheCodeOnlyWhileUnlocked` ("locked: only this device's piece"): see `locked-code.md`. No whole code in 4,026 tries under load; a way for the code to go missing was found and forced.
 
 ## Needs a Mac
 
-- Read or run: that the Swift hosts have no such race (`apple/Harness`: setup and Add device, a pause after the first roster).
-- The total of the "silent guest" check: `sh android/engine-test/run.sh prev` prints it.
+`W` is a worktree of the branch, made with `git am` as above; the core's debug library must be built in it.
+
+```
+cd vulti-blood/harness-agent-tools/suites
+bash real.sh  $W /tmp/real-on  on       # the unmodified harness; Mac unlocked; then again with off
+bash apple.sh $W /tmp/ap on             # typechecks, and the harness on a copy; then off
+# Forced order: the Swift hosts stand still 500 ms after the first roster. In a scratch worktree S, never the branch.
+git -C $S apply .../setup-fault/swift-forced-order.patch      # NOT compiled here
+NOTYPE=1 RUN="--two-device --add-device" bash apple.sh $S /tmp/forced on    # --two-device runs SetupTest first, three devices
+```
+
+- Expected of the forced run: everything passes, as the Swift hosts have no race. A failure would mean the reading above is wrong.
+- The total of the "silent guest" check on a Mac: `sh android/engine-test/run.sh prev` prints it.
 
 ## Summary
 
@@ -94,8 +142,8 @@ cd desktop && xvfb-run -a ./gradlew test --tests '*RosterOrderTest' --rerun -Pvu
 3. It is on `origin/main`, so in released apps. How often users meet it is not known; it needs a delay of milliseconds at the wrong moment.
 4. The run fails and has to be begun again; in the forced runs nothing had been saved.
 5. A test forces it on all three hosts, 3 of 3. With the fix it passes, switch on and off.
-6. The fix is three lines of order, as a patch, applied nowhere. No protocol or cryptography change; no Rust or Swift part.
-7. Not run with the fix: the full suites, Android's unit tests, a Mac, a real network.
+6. The fix is three lines of order, in the local branch `harden-setup-roster`, given here as patches. No protocol or cryptography change; no Rust or Swift part.
+7. The Linux suites ran at the branch's tip; what failed also fails at `align-core`. Not run: a Mac, a real network. The branch is not pushed.
 8. The 3,500 ms is a test's budget. The product waits 15 s.
 9. The time goes to the debug library (about 700 ms) and PBKDF2 on a CPU without SHA instructions (660 ms). On the release core the check passes here. Recommended: a wider budget in the test.
-10. Open: one failure of a 2FA test after a lock, not repeated in 184 tries; whether the code was missing or whole is not known.
+10. The 2FA test that failed once: `locked-code.md`. No whole code in 4,026 tries.

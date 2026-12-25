@@ -1,0 +1,161 @@
+From ac312375ebcb2f21af0b87c1cc6cc09d6ac9fbb5 Mon Sep 17 00:00:00 2001
+From: vulti-admin <32980929+vulti-admin@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 10:45:59 +0000
+Subject: [PATCH 1/2] Setup and Add device: the roster goes first to the device
+ that waits
+
+The host sent the roster to one guest and then to the other, and passed
+their messages on from before the first. The guest with the lower id opens
+the peer link as soon as it has the roster. When its offer was back before
+the second roster had left, the other guest got the offer first, refused it
+("relay before roster"), and the run failed.
+
+The guest with the higher id, which waits for the offer, now gets the
+roster first. No message changes.
+
+RosterOrderTest holds the host up right after the first roster: setup hosted
+by the desktop, setup hosted by a phone, Add device hosted by a phone.
+Before: 3 of 3 failed. After: 3 of 3 pass, with vulti.rust on and off.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../src/main/java/com/vulti/engine/Engine.kt  |  7 +-
+ .../com/vulti/desktop/core/SetupHost.kt       |  4 +-
+ .../com/vulti/desktop/core/RosterOrderTest.kt | 85 +++++++++++++++++++
+ 3 files changed, 93 insertions(+), 3 deletions(-)
+ create mode 100644 desktop/src/test/kotlin/com/vulti/desktop/core/RosterOrderTest.kt
+
+diff --git a/android/vault/src/main/java/com/vulti/engine/Engine.kt b/android/vault/src/main/java/com/vulti/engine/Engine.kt
+index 330143f..9526541 100644
+--- a/android/vault/src/main/java/com/vulti/engine/Engine.kt
++++ b/android/vault/src/main/java/com/vulti/engine/Engine.kt
+@@ -2206,7 +2206,8 @@ class Engine(
+             val knownTcs = state.tcs.filterKeys { it != lost && it in roster.keys } + (newTc?.let { mapOf(lost to it) } ?: emptyMap())
+             val rosterMsg = mapOf("t" to "roster", "devices" to idJson(roster), "public_shares" to B64.encode(oldPublic),
+                 "names" to JoinProgress.wire(join.joined)) + tcsField(knownTcs, h)
+-            gS.send(rosterMsg); gN.send(rosterMsg)
++            // First to the guest with the higher id, which waits for the other's offer (as in setup).
++            (if (s < lost) listOf(gN, gS) else listOf(gS, gN)).forEach { it.send(rosterMsg) }
+ 
+             // 5. Dealings: the host's and the other device's.
+             val pair = listOf(h, s).sorted()
+@@ -2638,7 +2639,9 @@ class Engine(
+             if (!two) { joined[0].relayTo = joined[1]; joined[1].relayTo = joined[0] }
+             val rosterMsg = mapOf("t" to "roster", "devices" to idJson(roster), "names" to JoinProgress.wire(join.joined)) +
+                 (if (two) mapOf("members" to listOf(1, 2, EMERGENCY_ID)) else emptyMap()) + tcsField(tcs, 1)
+-            joined.forEach { it.send(rosterMsg) }
++            // The guest that waits first: the other, with the lower id, opens the peer link as soon as it has
++            // the roster, and its offer must not reach the third device before that has its own.
++            joined.asReversed().forEach { it.send(rosterMsg) }
+ 
+             // 8. Dealings. A device too old for two devices answers as for three and fails at the roster.
+             val dealings = sortedMapOf(1 to me.dealing())
+diff --git a/desktop/src/main/kotlin/com/vulti/desktop/core/SetupHost.kt b/desktop/src/main/kotlin/com/vulti/desktop/core/SetupHost.kt
+index 74dd2ee..c3887b0 100644
+--- a/desktop/src/main/kotlin/com/vulti/desktop/core/SetupHost.kt
++++ b/desktop/src/main/kotlin/com/vulti/desktop/core/SetupHost.kt
+@@ -127,7 +127,9 @@ class SetupHost(
+             val members = if (twoDevices) listOf(1, 2, EMERGENCY) else listOf(1, 2, 3)
+             val rosterMsg = mapOf("t" to "roster", "devices" to idJson(roster), "names" to JoinProgress.wire(join.joined)) +
+                 (if (twoDevices) mapOf("members" to members) else emptyMap()) + host.tcsField(tcs, 1)
+-            phones.forEach { it.send(rosterMsg) }
++            // The phone that waits first: phone 2 opens the peer link as soon as it has the roster, and its
++            // offer must not reach phone 3 before that has its own.
++            phones.asReversed().forEach { it.send(rosterMsg) }
+ 
+             // 8. Dealings. A phone too old for two devices fails at the roster (it wants ids 1, 2 and 3).
+             val dealings = mutableMapOf(1 to me.dealing())
+diff --git a/desktop/src/test/kotlin/com/vulti/desktop/core/RosterOrderTest.kt b/desktop/src/test/kotlin/com/vulti/desktop/core/RosterOrderTest.kt
+new file mode 100644
+index 0000000..f2cf0b7
+--- /dev/null
++++ b/desktop/src/test/kotlin/com/vulti/desktop/core/RosterOrderTest.kt
+@@ -0,0 +1,85 @@
++package com.vulti.desktop.core
++
++import com.vulti.engine.FrameConnection
++import com.vulti.engine.Outcome
++import java.io.DataOutputStream
++import java.net.InetAddress
++import java.util.concurrent.LinkedBlockingQueue
++import java.util.concurrent.atomic.AtomicBoolean
++import kotlin.concurrent.thread
++import kotlin.test.Test
++import kotlin.test.assertTrue
++
++/**
++ * The guest with the lower id opens the peer link as soon as it has the
++ * `roster` (APP-PROTOCOL.md, setup step 5), through the host. The other guest
++ * must have its `roster` by then, however long the host takes between the
++ * two: here the host stops for a moment right after the first guest's.
++ */
++class RosterOrderTest : LoopbackHarness() {
++    /** The host's next frame to this guest is sent, and then the host's thread stands still for a while. */
++    private fun stopAfterNextFrame(guest: Any) {
++        val conn = guest.javaClass.getDeclaredField("conn").apply { isAccessible = true }.get(guest) as FrameConnection
++        val field = FrameConnection::class.java.getDeclaredField("output").apply { isAccessible = true }
++        val once = AtomicBoolean(true)
++        field.set(conn, object : DataOutputStream(field.get(conn) as DataOutputStream) {
++            override fun flush() { super.flush(); if (once.getAndSet(false)) Thread.sleep(500) }
++        })
++    }
++
++    /** The first guest of the run [host]'s engine is in. */
++    private fun firstGuest(host: Phone): Any {
++        val run = host.engine.javaClass.getDeclaredField("run").apply { isAccessible = true }.get(host.engine)
++        return (run.javaClass.getDeclaredField("guests").apply { isAccessible = true }.get(run) as List<*>).first()!!
++    }
++
++    private fun phoneSetup(a: Phone, b: Phone, c: Phone, stop: Boolean): Triple<Outcome, Outcome, Outcome> {
++        val host = a.hostSetup("home", 3)
++        val qb = b.scan(a.setupQrs.next())
++        val second = a.setupQrs.next()
++        if (stop) stopAfterNextFrame(firstGuest(a))
++        val qc = c.scan(second)
++        return Triple(host.next(), qb.next(), qc.next())
++    }
++
++    @Test fun setupHostedByTheDesktop() {
++        val h = phone("Test PC"); val b = phone("Pixel A"); val c = phone("Pixel B")
++        h.key.authorize(60_000)
++        val codes = LinkedBlockingQueue<String>()
++        GuestHost(h.identity, net.advertiser(), h.name, InetAddress.getLoopbackAddress()).use { host ->
++            val made = LinkedBlockingQueue<Any>()
++            thread(isDaemon = true) {
++                made.put(try {
++                    SetupHost(h.identity, h.vaults, host, object : SetupListener { override fun onSetupQr(phone: Int, qr: String) { codes.put(qr) } }, h.name)
++                        .run(h.vaults.locate("home"))
++                } catch (e: Throwable) { e })
++            }
++            val qb = b.scan(codes.next())
++            val second = codes.next()
++            stopAfterNextFrame(host.guests.first())
++            val qc = c.scan(second)
++            val got = Triple(made.next(), qb.next(), qc.next())
++            assertTrue(got.first is SetupHost.Created && got.second is Outcome.SetupDone && got.third is Outcome.SetupDone, "$got")
++        }
++    }
++
++    @Test fun setupHostedByAPhone() {
++        val got = phoneSetup(phone("Pixel A"), phone("Pixel B"), phone("Pixel C"), stop = true)
++        assertTrue(got.first is Outcome.SetupHosted && got.second is Outcome.SetupDone && got.third is Outcome.SetupDone, "$got")
++    }
++
++    @Test fun addDeviceHostedByAPhone() {
++        val a = phone("Pixel A"); val b = phone("Pixel B"); val c = phone("Pixel C"); val new = phone("Pixel D")
++        val (made, sb, sc) = phoneSetup(a, b, c, stop = false)
++        (made as Outcome.SetupHosted).vault.lock()
++        listOf(sb, sc).forEach { (it as Outcome.SetupDone).vault!!.lock() }
++        // C (3) is lost: B (2), the lower id, opens the peer link with the new device (3).
++        val host = a.addDevice("home")
++        val qb = b.scan(a.addQrs.next().second)
++        val second = a.addQrs.next().second
++        stopAfterNextFrame(firstGuest(a))
++        val qn = new.scan(second)
++        val got = Triple(host.next(), qb.next(), qn.next())
++        assertTrue(got.first is Outcome.AddedDevice && got.second is Outcome.Added && got.third is Outcome.AddedHere, "$got")
++    }
++}
+-- 
+2.43.0
+

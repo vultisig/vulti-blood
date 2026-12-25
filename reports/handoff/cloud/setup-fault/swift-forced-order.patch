@@ -1,0 +1,25 @@
+diff --git a/apple/Shared/Core/AddDevice.swift b/apple/Shared/Core/AddDevice.swift
+index 9c982d8..24ca5cb 100644
+--- a/apple/Shared/Core/AddDevice.swift
++++ b/apple/Shared/Core/AddDevice.swift
+@@ -135,6 +135,7 @@ enum AddDeviceHost {
+             if let newTC { tcs[lost] = newTC }
+             if !tcs.isEmpty { rosterMsg["tcs"] = Tailcat.wire(tcs) }
+             try chS.send(rosterMsg)
++            try await Task.sleep(nanoseconds: 500_000_000)
+             try chN.send(rosterMsg)
+ 
+             // 4. Peer link between the two guests, relayed.
+diff --git a/apple/Shared/Core/Setup.swift b/apple/Shared/Core/Setup.swift
+index 104cb03..c2e1f17 100644
+--- a/apple/Shared/Core/Setup.swift
++++ b/apple/Shared/Core/Setup.swift
+@@ -162,7 +162,7 @@ enum SetupHost {
+             var rosterMsg: JSON = ["t": "roster", "devices": Wire.idMap(roster), "names": JoinProgress.wire(join.joined)]
+             if two { rosterMsg["members"] = [1, 2, Int(k)] }
+             if !tcs.isEmpty { rosterMsg["tcs"] = Tailcat.wire(tcs) }
+-            for (_, ch) in guests { try ch.send(rosterMsg) }
++            for (_, ch) in guests { try ch.send(rosterMsg); try await Task.sleep(nanoseconds: 500_000_000) }
+ 
+             // Peer link and peer shares: relay 2 <-> 3 without interpreting `m`.
+             if !two {
