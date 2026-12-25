@@ -20,6 +20,70 @@ never write a cryptographic primitive. This task asked for exactly that, as
 an experiment in new folders. It stayed inside them and touches no shipped
 code, wire format or stored data.
 
+## Speed against Rust (2026-12-25, Linux x86-64, BLOOD-SPEED.md)
+
+**State: done,** nothing over 1.00.
+
+Machine: this session's Linux x86-64 container (4 vCPU, Intel Xeon), Blood
+0.0.22 `--release` for its default processor (x86-64-v3) with **Blood's
+built-in LLVM** (`BLOOD_RELEASE_CC` not set), Rust `--release` with `lto =
+true`, both called through the same byte-level wrappers, back to back. "Before"
+is commit 64c2b4f. Eight passes with every other job of this session stopped,
+before and after in turn, each timing both sides 101 times. The container's
+processor changed speed at times: used are the passes in which Rust's own time
+was within 8% of its median (five or more of each eight), and the table gives
+the median of their medians. libcrux runs its AVX2 code here.
+
+| Operation | Rust | Blood before | Blood after | before / Rust | after / Rust (range) |
+|---|---|---|---|---|---|
+| keygen | 21.8 µs | 20.2 µs | 14.8 µs | 0.95 | **0.68** (0.65–0.68) |
+| encaps | 22.9 µs | 28.3 µs | 16.1 µs | 1.26 | **0.70** (0.70–0.71) |
+| decaps | 22.9 µs | 35.5 µs | 20.6 µs | 1.55 | **0.90** (0.89–0.91) |
+| decaps rejected | 23.0 µs | 33.2 µs | 18.9 µs | 1.44 | **0.80** (0.79–0.82) |
+
+`decaps` includes the hash check of the key, which libcrux does not do.
+
+What was done, a commit each:
+
+1. **The transforms layer by layer**, each with a constant length, which is
+   what lets the compiler make vector code of them, and Montgomery products
+   from the high halves of 16-bit products.
+2. **A loop for each packing width** instead of one that goes bit by bit.
+3. **Keccak on four states at once** for the matrix and the noise: one round
+   written for one state inside a loop over four, plain Blood, no intrinsics,
+   no newer processor asked for. Same streams, same bytes.
+4. **Ciphertexts compared a word at a time**, still to the end, whatever
+   differs.
+
+Nothing is over 1.00.
+
+**Keccak.** The hashes G, H and J still go through `std.crypto` one state at a
+time; `mldsa.md` has the comparison with libcrux's one-state code.
+
+**Reruns after the last change:** Blood tests 19 of 19, dev and release;
+differential 1,856,000 comparisons, 0 mismatches, 8 of 8 harness tests with
+NIST's ACVP vectors among them (the harness has no second seed); both broken
+copies caught. Built with clang: 1,856,000 comparisons, 0 mismatches, 7 of 7
+tests.
+
+**Constant time**, both x86-64 builds: valgrind reports branches and addresses
+in `gen_matrix` and `sample_ntt` alone: the rejection sampling of the matrix,
+from rho, which is half of the public key (it counts as secret in the run
+because it is hashed from the seed). `gen_matrix` is new there: a coefficient
+is now always written and only counted if it is below q, so the place it is
+written to depends on the earlier ones. Same data, same standing. The
+four-state Keccak, the noise, both transforms, the packing and the comparison
+have no branch but loops with fixed counts. No division. With clang, both
+processors: the same two functions (`harness-ct/accepted/mlkem.txt`); its code
+was not read.
+
+**Residue:** the same whole copies as before (z and 24 bytes of s after key
+generation, the shared secret after the others; Rust leaves more). Stack used,
+KiB: 28.1 for key generation, 25.0 and 26.1 for the others, where it was 21.7,
+18.6 and 19.7 (Rust 32 to 33): the four Keccak states.
+
+No file was added and no exported name changed.
+
 ## What Vulti's core uses
 
 `seal3.rs` and `pairing.rs` (worktree `align-core`) use
@@ -235,7 +299,7 @@ used equal pools.
   slots are not wiped. Blood's volatile zero has no guarantee written down.
 - Power, electromagnetic and fault attacks.
 
-## Speed
+## Speed on the Mac, before the speed work
 
 Apple M5 Max, release builds, one thread. Each figure is the median of 15
 runs of 2,000 calls, implementations interleaved; the table gives the median

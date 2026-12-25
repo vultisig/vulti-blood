@@ -9,7 +9,14 @@ blood mul_base: answer 1; 0 places, 0 times
 blood commit: answer 1; 0 places, 0 times
 blood sign: answer 1; 1 places, 1 times
 blood key_package: answer 1; 1 places, 1 times
+blood check_point: answer 28; 0 places, 0 times
+blood point_add: answer 1; 0 places, 0 times
+blood a_P_plus_b_B: answer 1; 0 places, 0 times
+blood ed25519_verify: answer 1; 0 places, 0 times
+blood frost_verify: answer 1; 0 places, 0 times
+blood verify_share: answer 1; 0 places, 0 times
+blood aggregate: answer 1; 0 places, 0 times
 
 Distinct places (side: what, function+offset, instruction, called from, operations):
-  blood: branch frost.seam.vf_key_package+0x1f1  `jns ba073`  < vf_key_package  [key_package]
-  blood: branch frost.sign+0x427  `js bbeb6`  < frost.seam.vf_sign  [sign]
+  blood: branch frost.seam.vf_key_package+0x1f9  `je ebc1b`  < vf_key_package  [key_package]
+  blood: branch frost.sign+0x4fb  `je ee58f`  < frost.seam.vf_sign  [sign]

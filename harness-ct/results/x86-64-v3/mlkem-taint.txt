@@ -1,12 +1,27 @@
-blood keygen: answer 1; 27 places, 2825 times
+blood keygen: answer 1; 21 places, 3022 times
 blood encaps: answer 1; 0 places, 0 times
 blood decaps: answer 1; 0 places, 0 times
 blood decaps_rejected: answer 1; 0 places, 0 times
 
 Distinct places (side: what, function+offset, instruction, called from, operations):
-  blood: branch mlkem.sample_ntt+0x1fa  `ja e3384`  < mlkem.gen_matrix  [keygen]
-  blood: branch mlkem.sample_ntt+0x1fa  `ja e3384`  < mlkem.seam.vb_mlkem_keygen  [keygen]
-  blood: branch mlkem.sample_ntt+0x212  `ja e33a5`  < mlkem.gen_matrix  [keygen]
-  blood: branch mlkem.sample_ntt+0x212  `ja e33a5`  < mlkem.seam.vb_mlkem_keygen  [keygen]
-  blood: branch mlkem.sample_ntt+0x21b  `ja e33a5`  < mlkem.gen_matrix  [keygen]
-  blood: branch mlkem.sample_ntt+0x21b  `ja e33a5`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x25e  `mov %r10w,(%rsi,%r11,2)`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x294  `mov %r8w,(%rsi,%r10,2)`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x2b1  `mov %r8w,(%rsi,%r10,2)`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x2e0  `mov %r9w,(%rsi,%r11,2)`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x30e  `mov %r10w,(%rsi,%r8,2)`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x345  `mov %r11w,(%rsi,%r10,2)`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x36d  `mov %r10w,(%rsi,%r9,2)`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x38e  `mov %r9w,(%rsi,%r11,2)`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x3ab  `mov %r10w,(%rsi,%r9,2)`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x3da  `mov %di,(%rsi,%r11,2)`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x402  `mov %r9w,(%rsi,%r10,2)`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x436  `mov %di,(%rsi,%r9,2)`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x45c  `mov %di,(%rsi,%r10,2)`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x478  `mov %di,(%rsi,%r10,2)`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x4a3  `mov %r9w,(%rsi,%r10,2)`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: address mlkem.gen_matrix+0x4c3  `mov %r8w,(%rsi,%rdi,2)`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: branch mlkem.gen_matrix+0x222  `ja e9a05`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: branch mlkem.gen_matrix+0x51c  `jne e99e0`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: branch mlkem.sample_ntt+0x1fa  `ja f3004`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: branch mlkem.sample_ntt+0x212  `ja f3025`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: branch mlkem.sample_ntt+0x21b  `ja f3025`  < mlkem.seam.vb_mlkem_keygen  [keygen]

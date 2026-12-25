@@ -28,6 +28,93 @@ experiment**. Not production: nobody but its author has read it, constant
 time is shown by reading machine code, not by a tool, and the wipes are
 best-effort.
 
+## Speed against Rust (2026-12-25, Linux x86-64, BLOOD-SPEED.md)
+
+**State: done,** nothing over 1.00.
+
+Machine: this session's Linux x86-64 container (4 vCPU, Intel Xeon), Blood
+0.0.22 `--release` for its default processor (x86-64-v3) with **Blood's
+built-in LLVM** (`BLOOD_RELEASE_CC` not set), Rust `--release` with `lto =
+true`, both called through the same byte-level wrappers, back to back. "Before"
+is commit 64c2b4f. Eight passes with every other job of this session stopped,
+before and after in turn, each timing both sides 101 times. The container's
+processor changed speed at times: used are the passes in which Rust's own time
+was within 8% of its median (four or more of each eight), and the table gives
+the median of their medians. libcrux runs its AVX2 code here. The four
+signatures are four messages; they differ in how many attempts the standard's
+loop needs.
+
+| Operation | Rust | Blood before | Blood after | before / Rust | after / Rust (range) |
+|---|---|---|---|---|---|
+| keygen | 76.8 µs | 88.8 µs | 52.0 µs | 1.16 | **0.68** (0.67–0.68) |
+| sign a | 87.4 µs | 130.2 µs | 73.8 µs | 1.50 | **0.80** (0.79–0.81) |
+| sign b | 156.9 µs | 287.8 µs | 145.1 µs | 1.87 | **0.89** (0.88–0.91) |
+| sign c | 267.5 µs | 549.5 µs | 265.2 µs | 2.07 | **0.94** (0.93–0.95) |
+| sign d | 110.1 µs | 183.1 µs | 97.1 µs | 1.68 | **0.85** (0.84–0.86) |
+| verify | 75.5 µs | 81.4 µs | 50.4 µs | 1.08 | **0.66** (0.65–0.67) |
+| verify refused | 75.6 µs | 81.8 µs | 50.4 µs | 1.09 | **0.66** (0.66–0.67) |
+
+Stack used, KiB, before, after and Rust: key generation 84.3, 34.8, 77.6;
+signature 134.5, 132.9, 125.0; verification 91.7, 42.1, 68.2 (`harness-ct`'s
+new `stack` command; the 208 and 117 named in the brief are another session's
+measurement and are not what this one gives). The signature's 8 KiB over Rust
+are the matrix, sized for ML-DSA-87 because a Blood array length must be a
+literal.
+
+What was done, a commit each:
+
+1. **Both transforms layer by layer**, each layer with a constant length, so
+   that the compiler makes vector code of it; the inverse transform's scaling
+   is part of its last layer.
+2. **A loop for each packing width**; the bit-by-bit code stays for the test
+   that compares the two.
+3. **Keccak on four states at once** for the matrix, the secret vectors and
+   the masks (as in ML-KEM; no intrinsics).
+4. **The matrix made as it is used** in key generation and verification; only
+   signing, which needs it again for each attempt, keeps it.
+5. **One reduction for a whole row** of matrix times vector.
+6. **The hint takes the place of w1**, 8 KiB less stack.
+
+Nothing is over 1.00.
+
+**A finding on the way.** With the hashing inlined into its loop the compiler
+kept the words of the secret seeds on the stack: 27 words of rho' after key
+generation and 31 of rho'' after a signature, where the old code left none. No
+test saw it, the residue run did. The absorption is out of line now, and
+`clear4` writes over the lanes the permutation itself keeps on the stack.
+
+**Keccak in std.** What still goes through `std.crypto` one state at a time
+(mu, the challenge, the fifth mask of each attempt) costs no more than
+libcrux's one-state code (callgrind, one signature of several attempts: 0.53
+million instructions against about 0.65). A four-state function in std would
+save the copies of `keccak4` in this package and in mlkem; it is not needed for
+speed.
+
+**Reruns after the last change:** Blood tests 18 of 18, dev and release;
+differential 2,466,994 comparisons, 0 mismatches, 11 of 11 harness tests with
+NIST's ACVP vectors among them (the harness has no second seed); five broken
+copies, all caught. Built with clang: 2,466,994 comparisons, 0 mismatches, 9 of
+9 tests.
+
+**Constant time**, both x86-64 builds: valgrind reports the places accepted
+before under new names: `eta_block`, the one branch the standard leaves on
+secret half-bytes (kept or thrown away; `sample_eta` had it), the sampling of
+the matrix from the public rho (`next_entries`), the challenge
+(`sample_in_ball`) and the decisions and the released hint of `sign_mu`, 26
+places as before. In `next_entries` a coefficient is written to a place that
+depends on the earlier ones: public data. No division. The four-state Keccak,
+the masks, both transforms, `row_times` and the packing have only loops with
+fixed counts; the packing widths of the other parameter sets do not run and
+were read. With clang, both processors: the same functions
+(`harness-ct/accepted/mldsa.txt`); its code was not read.
+
+**Residue:** none of the secrets looked for is found after any operation
+(before, 8 bytes of s1 after a signature; Rust leaves 20 to 32 bytes of it, and
+whole copies of the seeds).
+
+`Matrix` changed shape (row i, column j at `L i + j`). No file was added and no
+exported name changed.
+
 ## How the core uses ML-DSA (read, not changed)
 
 `crates/vulti-core/src/pq_identity.rs` is the only caller of
@@ -203,7 +290,7 @@ What could not be verified:
 - Whether the multiplier on the target CPU is constant time is assumed
   (it is on Apple arm64).
 
-## Speed and size
+## Speed and size on the Mac, before the speed work
 
 Apple M5 Max, release, Blood 0.0.22 against libcrux-ml-dsa 0.0.12 portable
 (what Vulti's features select on arm64), rustc 1.100.0, `lto = true`. Median

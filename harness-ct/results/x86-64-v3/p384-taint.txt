@@ -1,3 +1,4 @@
+blood c_call_alone: answer -122; 0 places, 0 times
 blood scalar_mul: answer 1; 2 places, 2 times
 blood scalar_invert: answer 1; 2 places, 2 times
 blood type_add: answer 1; 2 places, 2 times
@@ -5,31 +6,40 @@ blood type_sub: answer 1; 2 places, 2 times
 blood type_neg: answer 1; 1 places, 1 times
 blood type_mul: answer 1; 2 places, 2 times
 blood type_invert: answer 1; 2 places, 2 times
-blood type_times_g: answer 1; 3 places, 3 times
+blood type_times_g: answer 1; 4 places, 4 times
 blood mul_base: answer 1; 2 places, 2 times
 blood mul_point: answer 1; 2 places, 2 times
 blood ecdh: answer 1; 3 places, 3 times
 blood sign: answer 1; 5 places, 5 times
+blood sign_der: answer 1; 0 places, 0 times
+blood verify: answer 1; 0 places, 0 times
+blood verify_der: answer 1; 0 places, 0 times
+blood point_compressed: answer 1; 0 places, 0 times
+blood point_uncompressed: answer 1; 0 places, 0 times
+blood point_add: answer 1; 0 places, 0 times
+blood field_mul: answer 1; 0 places, 0 times
+blood field_invert: answer 1; 0 places, 0 times
 blood random_scalar: answer 1; 1 places, 1 times
 
 Distinct places (side: what, function+offset, instruction, called from, operations):
-  blood: branch p384.encode+0x2b  `jne 88c3a`  < p384.seam.put_point  [type_times_g]
-  blood: branch p384.encode+0x2b  `jne 88c3a`  < p384.seam.vq_mul_base  [mul_base]
-  blood: branch p384.encode+0x2b  `jne 88c3a`  < p384.seam.vq_mul  [mul_point]
-  blood: branch p384.seam.arith+0x389  `je 8b091`  < vq_scalar  [scalar_mul, scalar_invert]
-  blood: branch p384.seam.arith+0x43a  `je 8b091`  < vq_scalar  [scalar_mul]
-  blood: branch p384.seam.arith+0x7a3  `je 8b1f9`  < vq_scalar  [scalar_invert]
-  blood: branch p384.seam.vq_ecdh+0x90  `je 8b882`  < vq_ecdh  [ecdh]
-  blood: branch p384.seam.vq_ecdh+0xd7  `je 8b884`  < vq_ecdh  [ecdh]
-  blood: branch p384.seam.vq_ecdh+0x37a  `jne 8bb37`  < vq_ecdh  [ecdh]
-  blood: branch p384.seam.vq_mul+0x7b  `je 8c056`  < vq_mul  [mul_point]
-  blood: branch p384.seam.vq_mul_base+0x75  `je 8c36f`  < vq_mul_base  [mul_base]
-  blood: branch p384.seam.vq_random_scalar+0xe4  `jne 8c4d8`  < vq_random_scalar  [random_scalar]
-  blood: branch p384.seam.vq_scalar_type+0x30d  `je 8ccb0`  < vq_scalar_type  [type_add, type_sub, type_neg, type_mul, type_invert, type_times_g]
-  blood: branch p384.seam.vq_scalar_type+0x43a  `je 8ccb7`  < vq_scalar_type  [type_invert]
-  blood: branch p384.seam.vq_scalar_type+0x63a  `je 8ccb0`  < vq_scalar_type  [type_add, type_sub, type_mul, type_times_g]
-  blood: branch p384.sign_prehash+0xb2  `je 8e029`  < p384.seam.vq_sign  [sign]
-  blood: branch p384.sign_prehash+0xfa  `je 8e2e8`  < p384.seam.vq_sign  [sign]
-  blood: branch p384.sign_prehash+0x830  `jne 8dfd0`  < p384.seam.vq_sign  [sign]
-  blood: branch p384.sign_prehash+0xd84  `jne 8dfaa`  < p384.seam.vq_sign  [sign]
-  blood: branch p384.sign_prehash+0xe3d  `jne 8e03d`  < p384.seam.vq_sign  [sign]
+  blood: branch p384.encode+0x26  `jne a2a75`  < p384.seam.put_point  [type_times_g]
+  blood: branch p384.encode+0x26  `jne a2a75`  < p384.seam.vq_mul_base  [mul_base]
+  blood: branch p384.encode+0x26  `jne a2a75`  < p384.seam.vq_mul  [mul_point]
+  blood: branch p384.seam.arith+0x2b2  `je aa045`  < vq_scalar  [scalar_mul, scalar_invert]
+  blood: branch p384.seam.arith+0x60f  `je aa045`  < vq_scalar  [scalar_mul]
+  blood: branch p384.seam.arith+0x6f7  `je aa04c`  < vq_scalar  [scalar_invert]
+  blood: branch p384.seam.vq_ecdh+0x90  `je aa852`  < vq_ecdh  [ecdh]
+  blood: branch p384.seam.vq_ecdh+0xd7  `je aa854`  < vq_ecdh  [ecdh]
+  blood: branch p384.seam.vq_ecdh+0x363  `jne aaae6`  < vq_ecdh  [ecdh]
+  blood: branch p384.seam.vq_mul+0x7b  `je aafb1`  < vq_mul  [mul_point]
+  blood: branch p384.seam.vq_mul_base+0x75  `je ab262`  < vq_mul_base  [mul_base]
+  blood: branch p384.seam.vq_random_scalar+0xe4  `jne aba58`  < vq_random_scalar  [random_scalar]
+  blood: branch p384.seam.vq_scalar_type+0x2d9  `je ac18e`  < vq_scalar_type  [type_add, type_sub, type_neg, type_mul, type_invert, type_times_g]
+  blood: branch p384.seam.vq_scalar_type+0x3fe  `je ac195`  < vq_scalar_type  [type_invert]
+  blood: branch p384.seam.vq_scalar_type+0x58d  `je ac18e`  < vq_scalar_type  [type_add, type_sub, type_mul, type_times_g]
+  blood: branch p384.seam.vq_scalar_type+0x809  `je ac195`  < vq_scalar_type  [type_times_g]
+  blood: branch p384.sign_prehash+0xb2  `je ad854`  < p384.seam.vq_sign  [sign]
+  blood: branch p384.sign_prehash+0xfa  `je adb13`  < p384.seam.vq_sign  [sign]
+  blood: branch p384.sign_prehash+0x81c  `jne ad7fb`  < p384.seam.vq_sign  [sign]
+  blood: branch p384.sign_prehash+0xc67  `jne ad7cd`  < p384.seam.vq_sign  [sign]
+  blood: branch p384.sign_prehash+0xd28  `jne ad868`  < p384.seam.vq_sign  [sign]

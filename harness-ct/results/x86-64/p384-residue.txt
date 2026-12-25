@@ -1,49 +1,49 @@
 control, left: 1 whole copies
 control, wiped: 0 whole copies
 
-| operation | secret | Blood: whole copies / words | Rust: whole copies / words |
+| operation | secret | Blood: whole copies / longest run / bytes in all | Rust |
 |---|---|---|---|
-| scalar_mul | key, bytes | 0 / 0 | 0 / 0 |
-| scalar_mul | key, limbs | 0 / 0 | 0 / 0 |
-| scalar_mul | key, Montgomery | 1 / 12 | 1 / 6 |
-| scalar_invert | key, bytes | 0 / 0 | 0 / 5 |
-| scalar_invert | key, limbs | 1 / 6 | 0 / 0 |
-| scalar_invert | key, Montgomery | 1 / 12 | 1 / 12 |
-| type_add | key, bytes | 0 / 0 | 0 / 0 |
-| type_add | key, limbs | 0 / 0 | 0 / 0 |
-| type_add | key, Montgomery | 1 / 6 | 1 / 6 |
-| type_sub | key, bytes | 0 / 0 | 0 / 0 |
-| type_sub | key, limbs | 0 / 0 | 0 / 0 |
-| type_sub | key, Montgomery | 1 / 6 | 1 / 6 |
-| type_neg | key, bytes | 0 / 0 | 0 / 5 |
-| type_neg | key, limbs | 0 / 1 | 0 / 0 |
-| type_neg | key, Montgomery | 1 / 11 | 1 / 6 |
-| type_mul | key, bytes | 0 / 0 | 0 / 0 |
-| type_mul | key, limbs | 0 / 0 | 0 / 0 |
-| type_mul | key, Montgomery | 1 / 6 | 1 / 6 |
-| type_invert | key, bytes | 0 / 0 | 0 / 5 |
-| type_invert | key, limbs | 1 / 6 | 0 / 0 |
-| type_invert | key, Montgomery | 2 / 15 | 1 / 12 |
-| type_times_g | key, bytes | 0 / 0 | 0 / 0 |
-| type_times_g | key, limbs | 0 / 0 | 0 / 0 |
-| type_times_g | key, Montgomery | 1 / 6 | 0 / 1 |
-| mul_base | key, bytes | 0 / 0 | 0 / 0 |
-| mul_base | key, limbs | 0 / 0 | 0 / 0 |
-| mul_base | key, Montgomery | 0 / 0 | 1 / 6 |
-| mul_point | key, bytes | 0 / 0 | 0 / 0 |
-| mul_point | key, limbs | 0 / 0 | 0 / 0 |
-| mul_point | key, Montgomery | 0 / 0 | 1 / 6 |
-| ecdh | key, bytes | 0 / 0 | 0 / 0 |
-| ecdh | key, limbs | 0 / 3 | 0 / 0 |
-| ecdh | key, Montgomery | 0 / 0 | 1 / 6 |
-| ecdh | shared secret, bytes | 0 / 0 | 0 / 0 |
-| ecdh | shared secret, limbs | 1 / 6 | 0 / 2 |
-| sign | key, bytes | 0 / 0 | 2 / 12 |
-| sign | key, limbs | 0 / 0 | 0 / 0 |
-| sign | key, Montgomery | 0 / 0 | 0 / 2 |
-| sign | nonce, bytes | 0 / 0 | 3 / 18 |
-| sign | nonce, limbs | 0 / 0 | 0 / 0 |
-| sign | nonce, Montgomery | 0 / 6 | 1 / 6 |
-| random_scalar | scalar, bytes | 0 / 0 | 0 / 3 |
-| random_scalar | scalar, limbs | 1 / 6 | 0 / 3 |
-| random_scalar | scalar, Montgomery | 0 / 0 | 1 / 6 |
+| scalar_mul | key, bytes, 48 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| scalar_mul | key, limbs, 48 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| scalar_mul | key, Montgomery, 48 bytes | 1 / 48 / 48 | 1 / 48 / 48 |
+| scalar_invert | key, bytes, 48 bytes | 0 / 0 / 0 | 0 / 47 / 47 |
+| scalar_invert | key, limbs, 48 bytes | 1 / 48 / 48 | 0 / 0 / 0 |
+| scalar_invert | key, Montgomery, 48 bytes | 1 / 48 / 48 | 1 / 48 / 48 |
+| type_add | key, bytes, 48 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| type_add | key, limbs, 48 bytes | 0 / 8 / 8 | 0 / 0 / 0 |
+| type_add | key, Montgomery, 48 bytes | 1 / 48 / 48 | 1 / 48 / 48 |
+| type_sub | key, bytes, 48 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| type_sub | key, limbs, 48 bytes | 0 / 8 / 8 | 0 / 0 / 0 |
+| type_sub | key, Montgomery, 48 bytes | 1 / 48 / 48 | 1 / 48 / 48 |
+| type_neg | key, bytes, 48 bytes | 0 / 0 / 0 | 0 / 47 / 47 |
+| type_neg | key, limbs, 48 bytes | 0 / 8 / 8 | 0 / 0 / 0 |
+| type_neg | key, Montgomery, 48 bytes | 1 / 48 / 48 | 1 / 48 / 48 |
+| type_mul | key, bytes, 48 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| type_mul | key, limbs, 48 bytes | 0 / 8 / 8 | 0 / 0 / 0 |
+| type_mul | key, Montgomery, 48 bytes | 1 / 48 / 48 | 1 / 48 / 48 |
+| type_invert | key, bytes, 48 bytes | 0 / 0 / 0 | 0 / 47 / 47 |
+| type_invert | key, limbs, 48 bytes | 1 / 48 / 48 | 0 / 0 / 0 |
+| type_invert | key, Montgomery, 48 bytes | 2 / 48 / 48 | 1 / 48 / 48 |
+| type_times_g | key, bytes, 48 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| type_times_g | key, limbs, 48 bytes | 0 / 8 / 8 | 0 / 0 / 0 |
+| type_times_g | key, Montgomery, 48 bytes | 1 / 48 / 48 | 0 / 8 / 8 |
+| mul_base | key, bytes, 48 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| mul_base | key, limbs, 48 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| mul_base | key, Montgomery, 48 bytes | 0 / 0 / 0 | 1 / 48 / 48 |
+| mul_point | key, bytes, 48 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| mul_point | key, limbs, 48 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| mul_point | key, Montgomery, 48 bytes | 0 / 0 / 0 | 1 / 48 / 48 |
+| ecdh | key, bytes, 48 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| ecdh | key, limbs, 48 bytes | 0 / 8 / 32 | 0 / 0 / 0 |
+| ecdh | key, Montgomery, 48 bytes | 0 / 0 / 0 | 1 / 48 / 48 |
+| ecdh | shared secret, bytes, 48 bytes | 0 / 0 / 0 | 1 / 48 / 48 |
+| ecdh | shared secret, limbs, 48 bytes | 1 / 48 / 48 | 0 / 0 / 0 |
+| sign | key, bytes, 48 bytes | 0 / 0 / 0 | 2 / 48 / 48 |
+| sign | key, limbs, 48 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | key, Montgomery, 48 bytes | 0 / 0 / 0 | 0 / 23 / 23 |
+| sign | nonce, bytes, 48 bytes | 0 / 0 / 0 | 3 / 48 / 48 |
+| sign | nonce, limbs, 48 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | nonce, Montgomery, 48 bytes | 0 / 0 / 0 | 1 / 48 / 48 |
+| random_scalar | scalar, bytes, 48 bytes | 0 / 0 / 0 | 0 / 24 / 24 |
+| random_scalar | scalar, limbs, 48 bytes | 1 / 48 / 48 | 0 / 24 / 24 |
+| random_scalar | scalar, Montgomery, 48 bytes | 0 / 0 / 0 | 1 / 48 / 48 |

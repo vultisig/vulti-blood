@@ -1,57 +1,69 @@
 function | instructions | branches: all / executed / on a secret / not executed | divisions | other variable-time | indexed: all / on a secret / not executed | cmov, setcc
-frost.binding_factors | 836 | 50 / 30 / 0 / 20 | 0 | 0 | 8 / 0 / 3 | 15
-frost.commit | 118 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-frost.edwards.add | 251 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-frost.edwards.compress | 190 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-frost.edwards.decompress | 151 | 1 / 1 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 2
-frost.edwards.double | 204 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-frost.edwards.double_mul_base_vartime (never entered) | 105 | 4 / 0 / 0 / 4 | 0 | 0 | 2 / 0 / 2 | 0
-frost.edwards.eq_mask (never entered) | 62 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-frost.edwards.is_identity_mask (never entered) | 70 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-frost.edwards.is_small_order (never entered) | 118 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 1
-frost.edwards.is_torsion_free | 151 | 2 / 2 / 0 / 0 | 0 | 0 | 1 / 0 / 0 | 1
-frost.edwards.mul | 539 | 2 / 2 / 0 / 0 | 0 | 0 | 1 / 0 / 0 | 1
-frost.edwards.mul_vartime (never entered) | 77 | 2 / 0 / 0 / 2 | 0 | 0 | 1 / 0 / 1 | 0
-frost.edwards.neg (never entered) | 60 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-frost.edwards.sub (never entered) | 63 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-frost.element | 133 | 3 / 3 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-frost.field.eq_mask | 172 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 1
-frost.field.mul | 349 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-frost.field.pow22501 | 486 | 3 / 3 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-frost.field.sqrt_ratio_i | 228 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-frost.field.square | 214 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-frost.h2 | 95 | 1 / 1 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-frost.h3 | 132 | 1 / 1 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-frost.lagrange | 147 | 3 / 3 / 0 / 0 | 0 | 0 | 1 / 0 / 0 | 0
-frost.moved | 191 | 4 / 4 / 0 / 0 | 0 | 0 | 1 / 0 / 0 | 0
+frost.binding_factors | 804 | 50 / 30 / 0 / 20 | 0 | 0 | 8 / 0 / 3 | 11
+frost.commit | 98 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+frost.edwards.add | 312 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+frost.edwards.add_base_digit | 373 | 3 / 3 / 0 / 0 | 0 | 0 | 2 / 0 / 0 | 4
+frost.edwards.add_pick | 366 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 9
+frost.edwards.compress | 112 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 3
+frost.edwards.decompress | 150 | 1 / 1 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 4
+frost.edwards.double | 156 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+frost.edwards.eq_mask | 197 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 10
+frost.edwards.is_small_order | 38 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 1
+frost.edwards.is_torsion_free | 78 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 1
+frost.edwards.mul | 504 | 4 / 4 / 0 / 0 | 0 | 0 | 6 / 0 / 0 | 2
+frost.edwards.mul_base | 139 | 2 / 2 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+frost.edwards.neg (never entered) | 73 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+frost.edwards.sub (never entered) | 93 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+frost.edwards.sum_vartime | 1732 | 25 / 25 / 0 / 0 | 0 | 0 | 46 / 0 / 0 | 31
+frost.edwards.times_16 | 220 | 1 / 1 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+frost.element | 92 | 3 / 3 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+frost.field.eq_mask | 92 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 5
+frost.field.mul | 164 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 12
+frost.field.pow22501 | 147 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+frost.field.pow2k | 206 | 2 / 2 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 8
+frost.field.sqrt_ratio_i | 332 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 9
+frost.field.square | 107 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 4
+frost.h2 | 195 | 1 / 1 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+frost.h3 | 150 | 1 / 1 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+frost.holds | 141 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 1
+frost.lagrange | 133 | 3 / 3 / 0 / 0 | 0 | 0 | 1 / 0 / 0 | 0
 frost.ordered | 268 | 18 / 10 / 0 / 8 | 0 | 0 | 6 / 0 / 0 | 0
-frost.scalar.add | 75 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 4
-frost.scalar.from_bytes_mod_order (never entered) | 26 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-frost.scalar.from_wide | 161 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 4
-frost.scalar.invert | 67 | 2 / 2 / 0 / 0 | 0 | 0 | 1 / 0 / 0 | 0
-frost.scalar.mont | 205 | 1 / 1 / 0 / 0 | 0 | 0 | 1 / 0 / 0 | 4
+frost.scalar.add | 46 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+frost.scalar.from_bytes_mod_order | 58 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+frost.scalar.invert | 233 | 2 / 2 / 0 / 0 | 0 | 0 | 1 / 0 / 0 | 0
+frost.scalar.mont | 269 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 13
+frost.scalar.mont_sqrs | 186 | 1 / 1 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 6
 frost.scalar.mul | 35 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-frost.scalar.neg | 63 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-frost.scalar.sub | 110 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-frost.seam.a32 (never entered) | 44 | 1 / 0 / 0 / 1 | 0 | 0 | 0 / 0 / 0 | 0
+frost.scalar.neg | 78 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+frost.scalar.sub | 49 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+frost.seam.a32 | 44 | 1 / 1 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
 frost.seam.code (never entered) | 37 | 0 / 0 / 0 / 0 | 0 | 0 | 1 / 0 / 1 | 0
-frost.seam.put_fe (never entered) | 172 | 6 / 0 / 0 / 6 | 0 | 0 | 8 / 0 / 8 | 1
+frost.seam.put_fe (never entered) | 107 | 6 / 0 / 0 / 6 | 0 | 0 | 8 / 0 / 8 | 3
 frost.seam.put_pt | 58 | 6 / 1 / 0 / 5 | 0 | 0 | 8 / 0 / 8 | 1
 frost.seam.put_sc | 84 | 6 / 1 / 0 / 5 | 0 | 0 | 8 / 0 / 8 | 1
+frost.seam.vf_aggregate | 774 | 58 / 35 / 0 / 23 | 0 | 0 | 33 / 0 / 15 | 16
 frost.seam.vf_commit | 117 | 4 / 4 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-frost.seam.vf_fe (never entered) | 375 | 6 / 0 / 0 / 6 | 0 | 0 | 1 / 0 / 1 | 0
-frost.seam.vf_key_package | 273 | 10 / 10 / 1 / 0 | 0 | 0 | 0 / 0 / 0 | 4
-frost.seam.vf_pt | 242 | 11 / 7 / 0 / 4 | 0 | 0 | 1 / 0 / 0 | 3
-frost.seam.vf_sc | 299 | 8 / 7 / 0 / 1 | 0 | 0 | 1 / 0 / 0 | 4
+frost.seam.vf_ed_verify | 346 | 5 / 5 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 6
+frost.seam.vf_fe (never entered) | 349 | 4 / 0 / 0 / 4 | 0 | 0 | 1 / 0 / 1 | 4
+frost.seam.vf_key_package | 326 | 12 / 12 / 1 / 0 | 0 | 0 | 0 / 0 / 0 | 6
+frost.seam.vf_pt | 272 | 11 / 9 / 0 / 2 | 0 | 0 | 1 / 0 / 0 | 3
+frost.seam.vf_sc | 240 | 8 / 7 / 0 / 1 | 0 | 0 | 1 / 0 / 0 | 6
 frost.seam.vf_sign | 316 | 16 / 10 / 0 / 6 | 0 | 0 | 12 / 0 / 8 | 2
-frost.session | 382 | 17 / 11 / 0 / 6 | 0 | 0 | 1 / 0 / 0 | 1
-frost.sign | 633 | 15 / 9 / 1 / 6 | 0 | 0 | 1 / 0 / 0 | 15
-frost.tweak | 104 | 1 / 1 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+frost.seam.vf_verify | 205 | 5 / 5 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 6
+frost.seam.vf_verify_share | 310 | 19 / 17 / 0 / 2 | 0 | 0 | 4 / 0 / 0 | 7
+frost.session | 317 | 16 / 9 / 0 / 7 | 0 | 0 | 0 / 0 / 0 | 1
+frost.share_holds | 178 | 4 / 4 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 1
+frost.sign | 618 | 15 / 9 / 1 / 6 | 0 | 0 | 1 / 0 / 0 | 25
+frost.tweak | 157 | 1 / 1 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+vf_aggregate | 268 | 31 / 29 / 0 / 2 | 0 | 0 | 0 / 0 / 0 | 32
 vf_commit | 228 | 25 / 23 / 0 / 2 | 0 | 0 | 0 / 0 / 0 | 28
+vf_ed_verify | 143 | 17 / 15 / 0 / 2 | 0 | 0 | 0 / 0 / 0 | 6
 vf_key_package | 228 | 27 / 25 / 0 / 2 | 0 | 0 | 0 / 0 / 0 | 26
 vf_pt | 193 | 23 / 21 / 0 / 2 | 0 | 0 | 0 / 0 / 0 | 20
 vf_sc | 179 | 19 / 17 / 0 / 2 | 0 | 0 | 0 / 0 / 0 | 14
 vf_sign | 326 | 39 / 37 / 0 / 2 | 0 | 0 | 0 / 0 / 0 | 44
+vf_verify | 143 | 17 / 15 / 0 / 2 | 0 | 0 | 0 / 0 / 0 | 6
+vf_verify_share | 170 | 23 / 21 / 0 / 2 | 0 | 0 | 0 / 0 / 0 | 10
 std.rt.asan_nocache_flag | 32 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 1
 std.rt.buf_grow_val | 174 | 13 / 8 / 0 / 5 | 0 | 0 | 6 / 0 / 4 | 7
 std.rt.host_multi_threaded | 31 | 1 / 1 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 1
@@ -89,486 +101,533 @@ std.rt.buf_free_sized | 91 | 13 / 2 / 0 / 11 | 0 | 0 | 0 / 0 / 0 | 1
 std.rt.cache_ext_new | 108 | 15 / 4 / 0 / 11 | 0 | 0 | 0 / 0 / 0 | 0
 std.rt.rt_host_alloc_aligned | 22 | 2 / 1 / 0 / 1 | 0 | 0 | 0 / 0 / 0 | 0
 std.rt.tune_glibc_mmap | 87 | 14 / 2 / 0 / 12 | 0 | 0 | 0 / 0 / 0 | 1
-TOTAL {'functions': 90, 'instructions': 18169, 'branches': 974, 'executed': 544, 'secret': 2, 'unexecuted': 430, 'divisions': 7, 'varying': 0, 'indexed': 219, 'indexed_unexecuted': 115}
+TOTAL {'functions': 102, 'instructions': 22886, 'branches': 1172, 'executed': 719, 'secret': 2, 'unexecuted': 453, 'divisions': 7, 'varying': 0, 'indexed': 302, 'indexed_unexecuted': 127}
 
 Not executed, or a division or variable-time instruction, with the three instructions before it:
-  frost.binding_factors+0x1b0: sub $0x40,%rsi | setb %dil | cmp %rbx,%rcx | ja b3666
-  frost.binding_factors+0x1b9: cmp %rbx,%rcx | ja b3666 | test %dil,%dil | jne b3666
-  frost.binding_factors+0x1c2: test %dil,%dil | jne b3666 | cmp %rsi,%rcx | ja b3666
-  frost.binding_factors+0x1cb: cmp %rsi,%rcx | ja b3666 | test %rdx,%rdx | je b2a3d
-  frost.binding_factors+0x1f5: vmovups %ymm0,0x20(%rax,%r12,1) | lea 0x60(%r12),%rsi | cmp %rbx,%rsi | ja b27c0
-  frost.binding_factors+0x590: mov %r15,%rax | cmove %rdx,%rax | cmp $0x40,%rax | jb b3666
-  frost.binding_factors+0x59e: jb b3666 | and $0xffffffffffffffe0,%rax | cmp $0x40,%rax | je b3666
-  frost.binding_factors+0x5b4: test %r15,%r15 | mov 0xa8(%rsp),%r13 | mov 0x20(%rsp),%rcx | je b36a8
-  frost.binding_factors+0x7a6: mov %r15,%rax | cmove %rsi,%rax | cmp $0x9f,%rax | jbe b3666
-  frost.binding_factors+0x7b4: jbe b3666 | test %r15,%r15 | mov 0x78(%rsp),%rax | je b3721
-  frost.binding_factors+0x891: sub %rbx,%rcx | jb b3430 | cmp %rcx,%r12 | ja b3430
-  frost.binding_factors+0x8a4: mov %rdx,%rcx | cmove %rax,%rcx | sub %rbx,%rcx | jb b3666
-  frost.binding_factors+0x8ad: sub %rbx,%rcx | jb b3666 | cmp %rcx,%r12 | ja b3666
-  frost.binding_factors+0x8b6: cmp %rcx,%r12 | ja b3666 | test %rdx,%rdx | je b34f7
-  frost.binding_factors+0x932: sub $0x20,%rax | setb %cl | cmp %r14,%rbx | ja b3666
-  frost.binding_factors+0x93a: cmp %r14,%rbx | ja b3666 | test %cl,%cl | jne b3666
-  frost.binding_factors+0x943: test %cl,%cl | jne b3666 | cmp %rax,%rbx | ja b3666
-  frost.binding_factors+0x94c: cmp %rax,%rbx | ja b3666 | test %rdx,%rdx | je b3496
-  frost.binding_factors+0x96b: vmovups %ymm0,(%r12,%rbx,1) | add $0x20,%rbx | cmp %r14,%rbx | jbe b3100
-  frost.binding_factors+0xe45: lea 0x50(%rsp),%rdi | mov 0x18(%rsp),%rsi | test %rsi,%rsi | je b2ac5
+  frost.binding_factors+0x1b0: sub $0x40,%rsi | setb %dil | cmp %rbx,%rcx | ja e1be7
+  frost.binding_factors+0x1b9: cmp %rbx,%rcx | ja e1be7 | test %dil,%dil | jne e1be7
+  frost.binding_factors+0x1c2: test %dil,%dil | jne e1be7 | cmp %rsi,%rcx | ja e1be7
+  frost.binding_factors+0x1cb: cmp %rsi,%rcx | ja e1be7 | test %rdx,%rdx | je e103d
+  frost.binding_factors+0x1f5: vmovups %ymm0,0x20(%rax,%r12,1) | lea 0x60(%r12),%rsi | cmp %rbx,%rsi | ja e0dc0
+  frost.binding_factors+0x590: mov %r15,%rax | cmove %rdx,%rax | cmp $0x40,%rax | jb e1be7
+  frost.binding_factors+0x59e: jb e1be7 | and $0xffffffffffffffe0,%rax | cmp $0x40,%rax | je e1be7
+  frost.binding_factors+0x5b4: test %r15,%r15 | mov 0xa8(%rsp),%r13 | mov 0x20(%rsp),%rcx | je e1c29
+  frost.binding_factors+0x7a6: mov %r15,%rax | cmove %rsi,%rax | cmp $0x9f,%rax | jbe e1be7
+  frost.binding_factors+0x7b4: jbe e1be7 | test %r15,%r15 | mov 0x78(%rsp),%rax | je e1ca2
+  frost.binding_factors+0x891: sub %rbx,%rcx | jb e19b1 | cmp %rcx,%r12 | ja e19b1
+  frost.binding_factors+0x8a4: mov %rdx,%rcx | cmove %rax,%rcx | sub %rbx,%rcx | jb e1be7
+  frost.binding_factors+0x8ad: sub %rbx,%rcx | jb e1be7 | cmp %rcx,%r12 | ja e1be7
+  frost.binding_factors+0x8b6: cmp %rcx,%r12 | ja e1be7 | test %rdx,%rdx | je e1a78
+  frost.binding_factors+0x932: sub $0x20,%rax | setb %cl | cmp %r14,%rbx | ja e1be7
+  frost.binding_factors+0x93a: cmp %r14,%rbx | ja e1be7 | test %cl,%cl | jne e1be7
+  frost.binding_factors+0x943: test %cl,%cl | jne e1be7 | cmp %rax,%rbx | ja e1be7
+  frost.binding_factors+0x94c: cmp %rax,%rbx | ja e1be7 | test %rdx,%rdx | je e1a17
+  frost.binding_factors+0x96b: vmovups %ymm0,(%r12,%rbx,1) | add $0x20,%rbx | cmp %r14,%rbx | jbe e1700
+  frost.binding_factors+0xdc6: lea 0x50(%rsp),%rdi | mov 0x18(%rsp),%rsi | test %rsi,%rsi | je e10c5
   frost.binding_factors+0x1df: mov %rbx,%rcx | vmovups (%r8),%ymm0 | vmovups 0x20(%r8),%ymm1 | vmovups %ymm1,0x40(%rax,%r12,1)
   frost.binding_factors+0x1e6: vmovups (%r8),%ymm0 | vmovups 0x20(%r8),%ymm1 | vmovups %ymm1,0x40(%rax,%r12,1) | vmovups %ymm0,0x20(%rax,%r12,1)
-  frost.binding_factors+0x95e: je b3496 | mov %r14,%rdx | vmovups 0x2a0(%rsp),%ymm0 | vmovups %ymm0,(%r12,%rbx,1)
-  frost.ordered+0xc9: jmp b83c8 | movabs $0x1000000000000,%rcx | test %rsi,%rsi | je b82de
-  frost.ordered+0x19a: mov %cx,0x40(%rdx) | mov %rdx,%rcx | test %rax,%rax | jne b8330
-  frost.ordered+0x1f5: movabs $0x1000000000000,%rcx | mov $0x6,%eax | test %rsi,%rsi | je b82e0
-  frost.ordered+0x25d: add $0x84,%r8 | add $0xfffffffffffffffe,%r10 | cmp %rdx,%r11 | je b830d
-  frost.ordered+0x27b: nopl 0x0(%rax) | movzwl (%r12),%r13d | cmp 0x42(%r12),%r13w | jbe b84ef
-  frost.ordered+0x2ed: mov %cx,0x40(%r12) | add $0xffffffffffffffbe,%r12 | inc %r15 | jne b8470
-  frost.ordered+0x30b: nopl 0x0(%rax) | movzwl -0x42(%r12),%ecx | cmp (%r12),%cx | jbe b8440
-  frost.ordered+0x37c: mov %r12w,0x40(%rcx) | mov %rcx,%r12 | inc %r15 | jne b8500
-  frost.seam.put_pt+0x3f: call ca9c0 | jmp b92f9 | cmp $0x10,%rax | jb b929b
-  frost.seam.put_pt+0x5f: vmovups %xmm0,-0x10(%rax,%rcx,1) | jmp b92f9 | cmp $0x8,%rax | jb b92b7
-  frost.seam.put_pt+0x7b: mov %rax,-0x8(%rdx,%rcx,1) | jmp b92f9 | cmp $0x4,%rax | jb b92cf
-  frost.seam.put_pt+0x93: mov %eax,-0x4(%rdx,%rcx,1) | jmp b92f9 | cmp $0x2,%rax | jb b92ea
-  frost.seam.put_pt+0xae: mov %dl,-0x1(%rsi,%rcx,1) | jmp b92f9 | cmp $0x1,%rax | jne b92f9
+  frost.binding_factors+0x95e: je e1a17 | mov %r14,%rdx | vmovups 0x2a0(%rsp),%ymm0 | vmovups %ymm0,(%r12,%rbx,1)
+  frost.ordered+0xc9: jmp e8848 | movabs $0x1000000000000,%rcx | test %rsi,%rsi | je e875e
+  frost.ordered+0x19a: mov %cx,0x40(%rdx) | mov %rdx,%rcx | test %rax,%rax | jne e87b0
+  frost.ordered+0x1f5: movabs $0x1000000000000,%rcx | mov $0x6,%eax | test %rsi,%rsi | je e8760
+  frost.ordered+0x25d: add $0x84,%r8 | add $0xfffffffffffffffe,%r10 | cmp %rdx,%r11 | je e878d
+  frost.ordered+0x27b: nopl 0x0(%rax) | movzwl (%r12),%r13d | cmp 0x42(%r12),%r13w | jbe e896f
+  frost.ordered+0x2ed: mov %cx,0x40(%r12) | add $0xffffffffffffffbe,%r12 | inc %r15 | jne e88f0
+  frost.ordered+0x30b: nopl 0x0(%rax) | movzwl -0x42(%r12),%ecx | cmp (%r12),%cx | jbe e88c0
+  frost.ordered+0x37c: mov %r12w,0x40(%rcx) | mov %rcx,%r12 | inc %r15 | jne e8980
+  frost.seam.put_pt+0x3f: call fd9c0 | jmp e9a79 | cmp $0x10,%rax | jb e9a1b
+  frost.seam.put_pt+0x5f: vmovups %xmm0,-0x10(%rax,%rcx,1) | jmp e9a79 | cmp $0x8,%rax | jb e9a37
+  frost.seam.put_pt+0x7b: mov %rax,-0x8(%rdx,%rcx,1) | jmp e9a79 | cmp $0x4,%rax | jb e9a4f
+  frost.seam.put_pt+0x93: mov %eax,-0x4(%rdx,%rcx,1) | jmp e9a79 | cmp $0x2,%rax | jb e9a6a
+  frost.seam.put_pt+0xae: mov %dl,-0x1(%rsi,%rcx,1) | jmp e9a79 | cmp $0x1,%rax | jne e9a79
   frost.seam.put_pt+0x4d: vmovaps -0x30(%rbp),%xmm0 | mov (%rbx),%rax | vmovups %xmm0,(%rax) | vmovups -0x40(%rbp,%rcx,1),%xmm0
   frost.seam.put_pt+0x53: mov (%rbx),%rax | vmovups %xmm0,(%rax) | vmovups -0x40(%rbp,%rcx,1),%xmm0 | vmovups %xmm0,-0x10(%rax,%rcx,1)
   frost.seam.put_pt+0x6b: mov -0x30(%rbp),%rax | mov (%rbx),%rdx | mov %rax,(%rdx) | mov -0x38(%rbp,%rcx,1),%rax
   frost.seam.put_pt+0x70: mov (%rbx),%rdx | mov %rax,(%rdx) | mov -0x38(%rbp,%rcx,1),%rax | mov %rax,-0x8(%rdx,%rcx,1)
   frost.seam.put_pt+0x85: mov -0x30(%rbp),%eax | mov (%rbx),%rdx | mov %eax,(%rdx) | mov -0x34(%rbp,%rcx,1),%eax
   frost.seam.put_pt+0x89: mov (%rbx),%rdx | mov %eax,(%rdx) | mov -0x34(%rbp,%rcx,1),%eax | mov %eax,-0x4(%rdx,%rcx,1)
-  frost.seam.put_pt+0x99: cmp $0x2,%rax | jb b92ea | movzwl -0x30(%rbp),%eax | movzbl -0x31(%rbp,%rcx,1),%edx
+  frost.seam.put_pt+0x99: cmp $0x2,%rax | jb e9a6a | movzwl -0x30(%rbp),%eax | movzbl -0x31(%rbp,%rcx,1),%edx
   frost.seam.put_pt+0xa4: movzbl -0x31(%rbp,%rcx,1),%edx | mov (%rbx),%rsi | mov %ax,(%rsi) | mov %dl,-0x1(%rsi,%rcx,1)
-  frost.seam.put_sc+0x2a: mov %rax,%rsi | jmp ca9c0 | cmp $0x10,%rdx | jb b9344
-  frost.seam.put_sc+0x48: vmovups %xmm0,-0x10(%rdx,%rcx,1) | ret | cmp $0x8,%rdx | jb b935e
-  frost.seam.put_sc+0x62: mov %rax,-0x8(%rsi,%rcx,1) | ret | cmp $0x4,%rdx | jb b9374
-  frost.seam.put_sc+0x78: mov %eax,-0x4(%rsi,%rcx,1) | ret | cmp $0x2,%rdx | jb b938d
-  frost.seam.put_sc+0x91: mov %al,-0x1(%rsi,%rcx,1) | ret | cmp $0x1,%rdx | jne b939b
+  frost.seam.put_sc+0x2a: mov %rax,%rsi | jmp fd9c0 | cmp $0x10,%rdx | jb e9ac4
+  frost.seam.put_sc+0x48: vmovups %xmm0,-0x10(%rdx,%rcx,1) | ret | cmp $0x8,%rdx | jb e9ade
+  frost.seam.put_sc+0x62: mov %rax,-0x8(%rsi,%rcx,1) | ret | cmp $0x4,%rdx | jb e9af4
+  frost.seam.put_sc+0x78: mov %eax,-0x4(%rsi,%rcx,1) | ret | cmp $0x2,%rdx | jb e9b0d
+  frost.seam.put_sc+0x91: mov %al,-0x1(%rsi,%rcx,1) | ret | cmp $0x1,%rdx | jne e9b1b
   frost.seam.put_sc+0x37: vmovups (%rax),%xmm0 | mov (%rsi),%rdx | vmovups %xmm0,(%rdx) | vmovups -0x10(%rax,%rcx,1),%xmm0
   frost.seam.put_sc+0x3d: mov (%rsi),%rdx | vmovups %xmm0,(%rdx) | vmovups -0x10(%rax,%rcx,1),%xmm0 | vmovups %xmm0,-0x10(%rdx,%rcx,1)
   frost.seam.put_sc+0x53: mov (%rax),%rdx | mov (%rsi),%rsi | mov %rdx,(%rsi) | mov -0x8(%rax,%rcx,1),%rax
   frost.seam.put_sc+0x58: mov (%rsi),%rsi | mov %rdx,(%rsi) | mov -0x8(%rax,%rcx,1),%rax | mov %rax,-0x8(%rsi,%rcx,1)
   frost.seam.put_sc+0x6b: mov (%rax),%edx | mov (%rsi),%rsi | mov %edx,(%rsi) | mov -0x4(%rax,%rcx,1),%eax
   frost.seam.put_sc+0x6f: mov (%rsi),%rsi | mov %edx,(%rsi) | mov -0x4(%rax,%rcx,1),%eax | mov %eax,-0x4(%rsi,%rcx,1)
-  frost.seam.put_sc+0x7d: cmp $0x2,%rdx | jb b938d | movzwl (%rax),%edx | movzbl -0x1(%rax,%rcx,1),%eax
+  frost.seam.put_sc+0x7d: cmp $0x2,%rdx | jb e9b0d | movzwl (%rax),%edx | movzbl -0x1(%rax,%rcx,1),%eax
   frost.seam.put_sc+0x88: movzbl -0x1(%rax,%rcx,1),%eax | mov (%rsi),%rsi | mov %dx,(%rsi) | mov %al,-0x1(%rsi,%rcx,1)
-  frost.seam.vf_pt+0x31d: call b4240 | mov $0x2,%eax | cmpb $0x1,-0x258(%rbp) | jne ba4b7
-  frost.seam.vf_pt+0x32e: jne ba4b7 | lea -0x250(%rbp),%rdx | cmp $0x1,%r12d | je ba4dd
-  frost.seam.vf_pt+0x338: cmp $0x1,%r12d | je ba4dd | cmp $0x8,%r12d | je ba4c9
-  frost.seam.vf_pt+0x349: je ba4c9 | mov $0xffffffffffffff9b,%rax | cmp $0x9,%r12d | jne ba4b7
-  frost.seam.vf_sc+0x361: mov %rsi,0xb8(%rsp) | mov $0x2,%eax | or %r9,%rdi | jns baa0d
-  frost.seam.vf_sign+0x4d1: mov $0x1,%eax | jmp bafa4 | cmp $0x10,%rdx | jb baf32
-  frost.seam.vf_sign+0x4f6: mov $0x1,%eax | jmp bafa4 | cmp $0x8,%rdx | jb baf53
-  frost.seam.vf_sign+0x517: mov $0x1,%eax | jmp bafa4 | cmp $0x4,%rdx | jb baf70
-  frost.seam.vf_sign+0x534: mov $0x1,%eax | jmp bafa4 | cmp $0x2,%rdx | jb baf90
-  frost.seam.vf_sign+0x559: jmp bafa4 | mov $0x1,%eax | cmp $0x1,%rdx | jne bafa4
-  frost.seam.vf_sign+0x591: ret | mov -0x190(%rbp),%ebx | test %r14,%r14 | je bafe3
+  frost.seam.vf_aggregate+0x487: mov $0x8,%r14d | xor %r15d,%r15d | test %rsi,%rsi | je e9fd6
+  frost.seam.vf_aggregate+0x4a0: call 10b040 | mov -0x88(%rbp),%rsi | test %rsi,%rsi | je e9ff2
+  frost.seam.vf_aggregate+0x4b5: vzeroupper | call 10b040 | test %r13,%r13 | je ea00b
+  frost.seam.vf_aggregate+0x9c1: jmp ea019 | mov -0x48(%rbp),%rdx | test %rdx,%rdx | je ea713
+  frost.seam.vf_aggregate+0x9d1: mov %r15,%r14 | mov -0x78(%rbp),%rcx | test %rcx,%rcx | je ea74a
+  frost.seam.vf_aggregate+0xa19: lea -0x4e8(%rbp),%rdi | mov -0x50(%rbp),%rdx | cmp -0x60(%rbp),%rsi | je ea797
+  frost.seam.vf_aggregate+0xa3a: movzwl (%rdx,%rax,1),%r15d | xor %eax,%eax | cmp %r15w,(%r14,%rax,1) | je ea58a
+  frost.seam.vf_aggregate+0xa43: je ea58a | add $0x22,%rax | cmp %rax,%r11 | jne ea575
+  frost.seam.vf_aggregate+0xa85: mov -0x70(%rbp),%rsi | mov %rcx,%rax | cmp %r15w,-0x2(%rsi) | je ea5d5
+  frost.seam.vf_aggregate+0xa8e: je ea5d5 | add $0x22,%rsi | dec %rax | jne ea5c0
+  frost.seam.vf_aggregate+0xadd: movzbl %r8b,%eax | neg %rax | test %rax,%rax | je ea83e
+  frost.seam.vf_aggregate+0xaef: je ea83e | call e6d40 | cmpb $0x0,-0x4e8(%rbp) | jne ea87d
+  frost.seam.vf_aggregate+0xb44: mov %rax,%rbx | shr $0x10,%rbx | test %al,%al | jne ea886
+  frost.seam.vf_aggregate+0xb88: movabs $0x14def9dea2f79cd6,%r9 | movabs $0x1000000000000000,%r10 | lea -0x4e8(%rbp),%rdi | jne ea555
+  frost.seam.vf_aggregate+0xba9: mov $0xa,%r14d | jmp ea7ac | cmp $0x10,%rdx | jb ea71c
+  frost.seam.vf_aggregate+0xbd8: mov $0x1,%eax | jmp ea019 | cmpq $0x0,-0x60(%rbp) | jne ea775
+  frost.seam.vf_aggregate+0xbe0: jne ea775 | jmp ea797 | cmp $0x8,%rdx | jb ea7b9
+  frost.seam.vf_aggregate+0xc13: jmp ea019 | cmpq $0x0,-0x60(%rbp) | mov -0x50(%rbp),%rax | je ea797
+  frost.seam.vf_aggregate+0xc2a: lea (%rcx,%rdx,2),%rcx | xor %edx,%edx | cmp %ax,(%r14,%rdx,1) | je ea775
+  frost.seam.vf_aggregate+0xc33: je ea775 | add $0x22,%rdx | cmp %rdx,%rcx | jne ea765
+  frost.seam.vf_aggregate+0xc7d: mov -0x38(%rbp),%rdi | jmp e9fc4 | cmp $0x4,%rdx | jb ea7da
+  frost.seam.vf_aggregate+0xc9e: mov $0x1,%eax | jmp ea019 | cmp $0x2,%rdx | jb ea824
+  frost.seam.vf_aggregate+0xced: jmp ea7ac | mov $0x1,%eax | cmp $0x1,%rdx | jne ea019
+  frost.seam.vf_aggregate+0xa2e: mov %rsi,%rax | shl $0x6,%rax | lea (%rax,%rsi,2),%rax | movzwl (%rdx,%rax,1),%r15d
+  frost.seam.vf_aggregate+0xa35: lea (%rax,%rsi,2),%rax | movzwl (%rdx,%rax,1),%r15d | xor %eax,%eax | cmp %r15w,(%r14,%rax,1)
+  frost.seam.vf_aggregate+0xa59: mov %rbx,-0x90(%rbp) | mov %rsi,-0x68(%rbp) | mov %rdx,-0x50(%rbp) | mov 0x2(%r14,%rax,1),%rsi
+  frost.seam.vf_aggregate+0xa62: mov %rdx,-0x50(%rbp) | mov 0x2(%r14,%rax,1),%rsi | mov %rsi,-0x40(%rbp) | mov 0xa(%r14,%rax,1),%rsi
+  frost.seam.vf_aggregate+0xa6b: mov %rsi,-0x40(%rbp) | mov 0xa(%r14,%rax,1),%rsi | mov %rsi,-0x48(%rbp) | mov 0x12(%r14,%rax,1),%rsi
+  frost.seam.vf_aggregate+0xa74: mov %rsi,-0x48(%rbp) | mov 0x12(%r14,%rax,1),%rsi | mov %rsi,-0x58(%rbp) | mov 0x1a(%r14,%rax,1),%rbx
+  frost.seam.vf_aggregate+0xbba: vmovaps -0x120(%rbp),%xmm0 | mov (%rdi),%rax | vmovups %xmm0,(%rax) | vmovups -0x130(%rbp,%rcx,1),%xmm0
+  frost.seam.vf_aggregate+0xbc3: mov (%rdi),%rax | vmovups %xmm0,(%rax) | vmovups -0x130(%rbp,%rcx,1),%xmm0 | vmovups %xmm0,-0x10(%rax,%rcx,1)
+  frost.seam.vf_aggregate+0xbf3: mov -0x120(%rbp),%rax | mov (%rdi),%rdx | mov %rax,(%rdx) | mov -0x128(%rbp,%rcx,1),%rax
+  frost.seam.vf_aggregate+0xbfb: mov (%rdi),%rdx | mov %rax,(%rdx) | mov -0x128(%rbp,%rcx,1),%rax | mov %rax,-0x8(%rdx,%rcx,1)
+  frost.seam.vf_aggregate+0xc25: shl $0x5,%rcx | lea (%rcx,%rdx,2),%rcx | xor %edx,%edx | cmp %ax,(%r14,%rdx,1)
+  frost.seam.vf_aggregate+0xc85: jb ea7da | mov (%rdi),%rax | mov %r14d,(%rax) | mov -0x124(%rbp,%rcx,1),%edx
+  frost.seam.vf_aggregate+0xc8c: mov (%rdi),%rax | mov %r14d,(%rax) | mov -0x124(%rbp,%rcx,1),%edx | mov %edx,-0x4(%rax,%rcx,1)
+  frost.seam.vf_aggregate+0xca6: jb ea824 | mov %r14d,%eax | shr $0x8,%eax | movzbl -0x121(%rbp,%rcx,1),%edx
+  frost.seam.vf_aggregate+0xcb7: mov (%rdi),%rsi | mov %r14b,(%rsi) | mov %al,0x1(%rsi) | mov %dl,-0x1(%rsi,%rcx,1)
+  frost.seam.vf_pt+0x314: cmp $0x1,%r12d | je ec07c | cmp $0x8,%r12d | je ec068
+  frost.seam.vf_pt+0x325: je ec068 | mov $0xffffffffffffff9b,%rax | cmp $0x9,%r12d | jne ec056
+  frost.seam.vf_sc+0x2b4: mov %rdx,0xb0(%rsp) | mov %rsi,0xb8(%rsp) | test %rdi,%rdi | je ec4a3
+  frost.seam.vf_sign+0x4d1: mov $0x1,%eax | jmp ecaa4 | cmp $0x10,%rdx | jb eca32
+  frost.seam.vf_sign+0x4f6: mov $0x1,%eax | jmp ecaa4 | cmp $0x8,%rdx | jb eca53
+  frost.seam.vf_sign+0x517: mov $0x1,%eax | jmp ecaa4 | cmp $0x4,%rdx | jb eca70
+  frost.seam.vf_sign+0x534: mov $0x1,%eax | jmp ecaa4 | cmp $0x2,%rdx | jb eca90
+  frost.seam.vf_sign+0x559: jmp ecaa4 | mov $0x1,%eax | cmp $0x1,%rdx | jne ecaa4
+  frost.seam.vf_sign+0x591: ret | mov -0x190(%rbp),%ebx | test %r14,%r14 | je ecae3
   frost.seam.vf_sign+0x4df: vmovaps -0x60(%rbp),%xmm0 | mov (%rdi),%rax | vmovups %xmm0,(%rax) | vmovups -0x70(%rbp,%rcx,1),%xmm0
   frost.seam.vf_sign+0x4e5: mov (%rdi),%rax | vmovups %xmm0,(%rax) | vmovups -0x70(%rbp,%rcx,1),%xmm0 | vmovups %xmm0,-0x10(%rax,%rcx,1)
   frost.seam.vf_sign+0x502: mov -0x60(%rbp),%rax | mov (%rdi),%rdx | mov %rax,(%rdx) | mov -0x68(%rbp,%rcx,1),%rax
   frost.seam.vf_sign+0x507: mov (%rdi),%rdx | mov %rax,(%rdx) | mov -0x68(%rbp,%rcx,1),%rax | mov %rax,-0x8(%rdx,%rcx,1)
   frost.seam.vf_sign+0x521: mov -0x60(%rbp),%eax | mov (%rdi),%rdx | mov %eax,(%rdx) | mov -0x64(%rbp,%rcx,1),%eax
   frost.seam.vf_sign+0x525: mov (%rdi),%rdx | mov %eax,(%rdx) | mov -0x64(%rbp,%rcx,1),%eax | mov %eax,-0x4(%rdx,%rcx,1)
-  frost.seam.vf_sign+0x53a: cmp $0x2,%rdx | jb baf90 | movzwl -0x60(%rbp),%eax | movzbl -0x61(%rbp,%rcx,1),%edx
+  frost.seam.vf_sign+0x53a: cmp $0x2,%rdx | jb eca90 | movzwl -0x60(%rbp),%eax | movzbl -0x61(%rbp,%rcx,1),%edx
   frost.seam.vf_sign+0x545: movzbl -0x61(%rbp,%rcx,1),%edx | mov (%rdi),%rsi | mov %ax,(%rsi) | mov %dl,-0x1(%rsi,%rcx,1)
-  frost.session+0x5fc: mov -0x50(%rbp),%rsi | test %rsi,%rsi | mov -0x38(%rbp),%rbx | je bb60c
-  frost.session+0x613: call d8040 | mov -0x48(%rbp),%rsi | test %rsi,%rsi | je bb623
-  frost.session+0x794: mov -0x758(%rbp),%ebx | mov -0x50(%rbp),%rsi | test %rsi,%rsi | je bb7a4
-  frost.session+0x7af: mov -0x48(%rbp),%rsi | test %rsi,%rsi | mov -0x38(%rbp),%r14 | je bb7bf
-  frost.session+0x7f5: jmp bb838 | mov -0x8a8(%rbp),%ebx | test %r15,%r15 | je bb808
-  frost.session+0x81a: mov %ebx,0x8(%rax) | jmp bb76a | test %r15,%r15 | je bb82d
-  frost.sign+0xab: data16 data16 data16 mov %fs:0x0,%rax | lea 0x1(%rbx),%rcx | test %rcx,-0x840(%rax) | je bbada
-  frost.sign+0x1d9: add $0x42,%rdi | add $0xffffffffffffffe0,%rbx | cmp %r15,%r12 | jne bba00
-  frost.sign+0x203: data16 data16 data16 mov %fs:0x0,%rax | lea 0x1(%rbx),%rcx | test %rcx,-0x840(%rax) | je bbd8d
-  frost.sign+0x455: data16 data16 data16 mov %fs:0x0,%rax | lea 0x1(%rbx),%rcx | test %rcx,-0x840(%rax) | je bc31f
-  frost.sign+0x5df: data16 data16 data16 mov %fs:0x0,%rax | lea 0x1(%rbx),%rcx | test %rcx,-0x840(%rax) | je bc2cf
-  frost.sign+0xc22: data16 data16 data16 mov %fs:0x0,%rax | lea 0x1(%r14),%rcx | test %rcx,-0x840(%rax) | je bc4f6
-  vf_commit+0xd7: mov -0x78(%rbp),%rax | mov %rax,(%rcx) | test %r15,(%r12) | je bc86a
-  vf_commit+0xe5: je bc86a | mov -0x38(%rbp),%rax | cmp %rax,0x120(%r12) | je bc84f
-  vf_key_package+0xd0: mov %rax,0x0(%r13) | mov -0x58(%rbp),%rdx | test %r12,(%rdx) | je bcbee
-  vf_key_package+0xdd: je bcbee | mov -0x30(%rbp),%rax | cmp %rax,0x120(%rdx) | je bcbd6
-  vf_pt+0xca: mov -0x78(%rbp),%rax | mov %rax,(%r15) | test %r14,(%rbx) | je bcf68
-  vf_pt+0xd7: je bcf68 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%rbx) | je bcf50
-  vf_sc+0xd3: mov -0x78(%rbp),%rax | mov %rax,0x0(%r13) | test %rbx,(%r14) | je bd272
-  vf_sc+0xe0: je bd272 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r14) | je bd259
-  vf_sign+0xdb: mov %rax,(%r14) | mov -0x58(%rbp),%rdx | test %r13,(%rdx) | je bd529
-  vf_sign+0xe8: je bd529 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%rdx) | je bd511
-  std.rt.buf_grow_val+0xa4: ja be724 | mov 0x8(%r8),%rcx | cmp $0x7,%rcx | jbe be869
-  std.rt.buf_grow_val+0xc8: addq $0x20,-0x608(%rax) | lea -0x1(%rbx),%rax | cmp $0x4,%rax | jae be7f9
-  std.rt.buf_grow_val+0xf2: ja be755 | mov 0x10(%r8),%rcx | cmp $0x8,%rcx | jb be872
-  std.rt.buf_grow_val+0x157: jb be87c | mov (%r8,%rdi,8),%rcx | cmp $0x7,%rcx | jbe be87c
-  std.rt.buf_grow_val+0x17c: sub %rdx,%rsi | add $0xfffffffffffffff8,%rsi | cmp %rdx,%rsi | jae be804
-  std.rt.buf_grow_val+0xd5: cmp $0x4,%rax | jae be7f9 | lea -0xb75d5(%rip),%rax # 7140 | mov -0x8(%rax,%rbx,8),%rdx
-  std.rt.buf_grow_val+0x14f: mov 0x18(%r8),%r8 | cmp $0x8,%r8 | jb be87c | mov (%r8,%rdi,8),%rcx
+  frost.seam.vf_verify_share+0x43f: inc %rsi | add $0x42,%rbx | cmp %rsi,%rax | jne ed230
+  frost.seam.vf_verify_share+0x45f: jmp ed25c | mov $0x1,%ebx | test %r12,%r12 | je ed271
+  frost.session+0x3ea: test %rsi,%rsi | mov -0x30(%rbp),%rbx | mov -0x40(%rbp),%r14 | je ed73a
+  frost.session+0x401: call 10b040 | mov -0x48(%rbp),%rsi | test %rsi,%rsi | je ed750
+  frost.session+0x56f: mov -0x50(%rbp),%rsi | test %rsi,%rsi | mov -0x30(%rbp),%r14 | je ed8bf
+  frost.session+0x595: mov -0x4c0(%rbp),%ebx | mov -0x50(%rbp),%rsi | test %rsi,%rsi | je ed8e5
+  frost.session+0x5b4: test %rsi,%rsi | mov -0x30(%rbp),%r14 | mov -0x40(%rbp),%rdi | je ed900
+  frost.session+0x5fc: jmp ed889 | mov -0x5d0(%rbp),%ebx | test %r15,%r15 | je ed94e
+  frost.session+0x620: mov %ebx,0x8(%rax) | jmp ed889 | test %r15,%r15 | je ed972
+  frost.sign+0xab: data16 data16 data16 mov %fs:0x0,%rax | lea 0x1(%rbx),%rcx | test %rcx,-0x840(%rax) | je edf3d
+  frost.sign+0x239: add $0x42,%rdi | add $0xffffffffffffffe0,%rbx | cmp %r15,%r12 | jne ede60
+  frost.sign+0x266: data16 data16 data16 mov %fs:0x0,%rax | lea 0x1(%rbx),%rcx | test %rcx,-0x840(%rax) | je ee466
+  frost.sign+0x8b8: data16 data16 data16 mov %fs:0x0,%rax | lea 0x1(%rbx),%rcx | test %rcx,-0x840(%rax) | je ee6af
+  frost.sign+0x977: data16 data16 data16 mov %fs:0x0,%rax | lea 0x1(%rbx),%rcx | test %rcx,-0x840(%rax) | je ee79c
+  frost.sign+0xc09: data16 data16 data16 mov %fs:0x0,%rax | lea 0x1(%r14),%rcx | test %rcx,-0x840(%rax) | je ee8dd
+  vf_aggregate+0xd2: mov %rax,(%r14) | mov -0x58(%rbp),%rdx | test %r13,(%rdx) | je eed60
+  vf_aggregate+0xdf: je eed60 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%rdx) | je eed48
+  vf_commit+0xd7: mov -0x78(%rbp),%rax | mov %rax,(%rcx) | test %r15,(%r12) | je ef16a
+  vf_commit+0xe5: je ef16a | mov -0x38(%rbp),%rax | cmp %rax,0x120(%r12) | je ef14f
+  vf_ed_verify+0xd1: mov -0x70(%rbp),%rax | mov %rax,(%r12) | test %rbx,(%r14) | je ef4f0
+  vf_ed_verify+0xde: je ef4f0 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r14) | je ef4d7
+  vf_key_package+0xd0: mov %rax,0x0(%r13) | mov -0x58(%rbp),%rdx | test %r12,(%rdx) | je ef71e
+  vf_key_package+0xdd: je ef71e | mov -0x30(%rbp),%rax | cmp %rax,0x120(%rdx) | je ef706
+  vf_pt+0xca: mov -0x78(%rbp),%rax | mov %rax,(%r15) | test %r14,(%rbx) | je efa98
+  vf_pt+0xd7: je efa98 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%rbx) | je efa80
+  vf_sc+0xd3: mov -0x78(%rbp),%rax | mov %rax,0x0(%r13) | test %rbx,(%r14) | je efda2
+  vf_sc+0xe0: je efda2 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r14) | je efd89
+  vf_sign+0xdb: mov %rax,(%r14) | mov -0x58(%rbp),%rdx | test %r13,(%rdx) | je f0059
+  vf_sign+0xe8: je f0059 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%rdx) | je f0041
+  vf_verify+0xd1: mov -0x70(%rbp),%rax | mov %rax,(%r12) | test %rbx,(%r14) | je f0550
+  vf_verify+0xde: je f0550 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r14) | je f0537
+  vf_verify_share+0xca: mov -0x70(%rbp),%rax | mov %rax,(%r15) | test %r14,(%rbx) | je f0778
+  vf_verify_share+0xd7: je f0778 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%rbx) | je f0760
+  std.rt.buf_grow_val+0xa4: ja f1724 | mov 0x8(%r8),%rcx | cmp $0x7,%rcx | jbe f1869
+  std.rt.buf_grow_val+0xc8: addq $0x20,-0x608(%rax) | lea -0x1(%rbx),%rax | cmp $0x4,%rax | jae f17f9
+  std.rt.buf_grow_val+0xf2: ja f1755 | mov 0x10(%r8),%rcx | cmp $0x8,%rcx | jb f1872
+  std.rt.buf_grow_val+0x157: jb f187c | mov (%r8,%rdi,8),%rcx | cmp $0x7,%rcx | jbe f187c
+  std.rt.buf_grow_val+0x17c: sub %rdx,%rsi | add $0xfffffffffffffff8,%rsi | cmp %rdx,%rsi | jae f1804
+  std.rt.buf_grow_val+0xd5: cmp $0x4,%rax | jae f17f9 | lea -0xeb935(%rip),%rax # 5de0 | mov -0x8(%rax,%rbx,8),%rdx
+  std.rt.buf_grow_val+0x14f: mov 0x18(%r8),%r8 | cmp $0x8,%r8 | jb f187c | mov (%r8,%rdi,8),%rcx
   std.rt.buf_grow_val+0x167: mov %rcx,%r9 | shr $0xc,%r9 | xor (%rcx),%r9 | mov %r9,(%r8,%rdi,8)
-  std.rt.buf_grow_val+0x1cd: jmp be80d | shl $0x3,%rbx | mov $0x8,%edx | movq $0x0,(%rcx,%rbx,1)
-  std.rt.lockdep_capture_env+0x71: cmpb $0x52,0x6(%rsi) | jne bf4f0 | cmpb $0x54,0x7(%rsi) | jne bf4f0
-  std.rt.lockdep_capture_env+0x77: cmpb $0x54,0x7(%rsi) | jne bf4f0 | cmpb $0x5f,0x8(%rsi) | jne bf4f0
-  std.rt.lockdep_capture_env+0x7d: cmpb $0x5f,0x8(%rsi) | jne bf4f0 | cmpb $0x4c,0x9(%rsi) | jne bf4f0
-  std.rt.lockdep_capture_env+0x83: cmpb $0x4c,0x9(%rsi) | jne bf4f0 | cmpb $0x4f,0xa(%rsi) | jne bf4f0
-  std.rt.lockdep_capture_env+0x89: cmpb $0x4f,0xa(%rsi) | jne bf4f0 | cmpb $0x43,0xb(%rsi) | jne bf4f0
-  std.rt.lockdep_capture_env+0x8f: cmpb $0x43,0xb(%rsi) | jne bf4f0 | cmpb $0x4b,0xc(%rsi) | jne bf4f0
-  std.rt.lockdep_capture_env+0x95: cmpb $0x4b,0xc(%rsi) | jne bf4f0 | cmpb $0x44,0xd(%rsi) | jne bf4f0
-  std.rt.lockdep_capture_env+0x9b: cmpb $0x44,0xd(%rsi) | jne bf4f0 | cmpb $0x45,0xe(%rsi) | jne bf4f0
-  std.rt.lockdep_capture_env+0xa1: cmpb $0x45,0xe(%rsi) | jne bf4f0 | cmpb $0x50,0xf(%rsi) | jne bf4f0
-  std.rt.lockdep_capture_env+0xa7: cmpb $0x50,0xf(%rsi) | jne bf4f0 | cmpb $0x3d,0x10(%rsi) | jne bf4f0
-  std.rt.lockdep_capture_env+0xad: cmpb $0x3d,0x10(%rsi) | jne bf4f0 | cmpb $0x73,0x11(%rsi) | jne bf4f0
-  std.rt.lockdep_capture_env+0xb3: cmpb $0x73,0x11(%rsi) | jne bf4f0 | cmpb $0x74,0x12(%rsi) | jne bf4f0
-  std.rt.lockdep_capture_env+0xb9: cmpb $0x74,0x12(%rsi) | jne bf4f0 | cmpb $0x72,0x13(%rsi) | jne bf4f0
-  std.rt.lockdep_capture_env+0xbf: cmpb $0x72,0x13(%rsi) | jne bf4f0 | cmpb $0x69,0x14(%rsi) | jne bf4f0
-  std.rt.lockdep_capture_env+0xc5: cmpb $0x69,0x14(%rsi) | jne bf4f0 | cmpb $0x63,0x15(%rsi) | jne bf4f0
-  std.rt.lockdep_capture_env+0xcb: cmpb $0x63,0x15(%rsi) | jne bf4f0 | cmpb $0x74,0x16(%rsi) | jne bf4f0
-  std.rt.lockdep_capture_env+0xd1: cmpb $0x74,0x16(%rsi) | jne bf4f0 | cmpb $0x0,0x17(%rsi) | je bf5ca
-  std.rt.lockdep_capture_env+0x12d: cmpb $0x52,0x6(%rax) | jne bf590 | cmpb $0x54,0x7(%rax) | jne bf590
-  std.rt.lockdep_capture_env+0x133: cmpb $0x54,0x7(%rax) | jne bf590 | cmpb $0x5f,0x8(%rax) | jne bf590
-  std.rt.lockdep_capture_env+0x139: cmpb $0x5f,0x8(%rax) | jne bf590 | cmpb $0x4c,0x9(%rax) | jne bf590
-  std.rt.lockdep_capture_env+0x13f: cmpb $0x4c,0x9(%rax) | jne bf590 | cmpb $0x4f,0xa(%rax) | jne bf590
-  std.rt.lockdep_capture_env+0x145: cmpb $0x4f,0xa(%rax) | jne bf590 | cmpb $0x43,0xb(%rax) | jne bf590
-  std.rt.lockdep_capture_env+0x14b: cmpb $0x43,0xb(%rax) | jne bf590 | cmpb $0x4b,0xc(%rax) | jne bf590
-  std.rt.lockdep_capture_env+0x151: cmpb $0x4b,0xc(%rax) | jne bf590 | cmpb $0x44,0xd(%rax) | jne bf590
-  std.rt.lockdep_capture_env+0x157: cmpb $0x44,0xd(%rax) | jne bf590 | cmpb $0x45,0xe(%rax) | jne bf590
-  std.rt.lockdep_capture_env+0x15d: cmpb $0x45,0xe(%rax) | jne bf590 | cmpb $0x50,0xf(%rax) | jne bf590
-  std.rt.lockdep_capture_env+0x163: cmpb $0x50,0xf(%rax) | jne bf590 | cmpb $0x3d,0x10(%rax) | jne bf590
-  std.rt.lockdep_capture_env+0x169: cmpb $0x3d,0x10(%rax) | jne bf590 | cmpb $0x31,0x11(%rax) | jne bf590
-  std.rt.lockdep_capture_env+0x16f: cmpb $0x31,0x11(%rax) | jne bf590 | cmpb $0x0,0x12(%rax) | je bf5c1
-  std.rt.prof_env_u64+0xc1: jmp c2eb4 | movzbl (%r8,%rax,1),%r11d | test %r11b,%r11b | je c2eb1
-  std.rt.prof_env_u64+0xea: lea -0x3a(%r11),%ebx | mov $0x2,%r10b | cmp $0xf6,%bl | jb c2eb4
-  std.rt.prof_env_u64+0xef: cmp $0xf6,%bl | jb c2eb4 | cmp %rdx,%r9 | ja c2eb4
-  std.rt.prof_env_u64+0x103: add %r9,%r9 | lea (%r9,%r9,4),%r9 | add %r11,%r9 | jb c2ed2
-  std.rt.prof_env_u64+0x108: add %r11,%r9 | jb c2ed2 | cmp %rcx,%r9 | ja c2eb4
-  std.rt.prof_env_u64+0x111: ja c2eb4 | lea (%rax,%rsi,1),%r10 | inc %r10 | je c2ec6
-  std.rt.prof_env_u64+0x119: je c2ec6 | inc %rsi | sete %bl | je c2ec6
-  std.rt.prof_env_u64+0x123: je c2ec6 | movzbl (%r8,%r10,1),%r11d | test %r11b,%r11b | jne c2e60
-  std.rt.prof_env_u64+0x127: test %r11b,%r11b | jne c2e60 | test %bl,%bl | jne c2eb1
-  std.rt.prof_env_u64+0x12f: jne c2eb1 | mov $0x1,%r10b | cmp %rcx,%r9 | jbe c2eb7
-  std.rt.prof_env_u64+0xb9: jmp c2eb7 | xor %r10d,%r10d | jmp c2eb4 | movzbl (%r8,%rax,1),%r11d
-  std.rt.prof_env_u64+0x11b: inc %rsi | sete %bl | je c2ec6 | movzbl (%r8,%r10,1),%r11d
-  std.rt.rt_dlsym_optional+0x78: shr $0x38,%rbx | and $0x1f,%ebx | test %rbx,%rbx | jne c3c96
-  std.rt.rt_dlsym_optional+0xa4: mov %rax,%r13 | mov %rax,%r12 | test %rax,%rax | je c3d54
-  std.rt.rt_once_commit_u32+0xda: xor %r12d,%r12d | mov $0x0,%edi | and $0x7f,%r14 | jne c3f64
-  std.rt.rt_once_commit_u32+0x125: test %eax,%eax | je c3fee | test $0x1,%cl | je c3fee
-  std.rt.rt_once_commit_u32+0x130: mov -0x40(%rbp),%rdx | mov (%rdx),%edx | cmp -0x2c(%rbp),%edx | jne c3fee
-  std.rt.rt_once_commit_u32+0x135: cmp -0x2c(%rbp),%edx | jne c3fee | cmp $0x1,%eax | jne c3fd5
-  std.rt.rt_once_commit_u32+0x168: movq $0x0,0x1bb0d(%rip) # dfae0 | jmp c3fee | cmp $0x2,%eax | jne c3fee
-  std.rt.rt_once_commit_u32+0x1aa: dec %rbx | add $0xfffffffffffffff0,%r15 | test %rbx,%rbx | je c404b
-  std.rt.rt_once_commit_u32+0x1c9: setne %cl | and %al,%cl | cmp $0x1,%cl | jne c4010
-  std.rt.rt_once_commit_u32+0x252: lock cmpxchg %edx,(%rsi) | sete %al | cmpl $0x2,-0x34(%rbp) | jne c40d1
-  std.rt.rt_once_commit_u32+0x256: cmpl $0x2,-0x34(%rbp) | jne c40d1 | test %al,%al | jne c40d1
-  std.rt.rt_prof_init_env_with+0x74: test %cl,%al | je c47ec | inc %r13 | je c480d
-  std.rt.rt_prof_init_env_with+0xb1: call c2d80 | movzbl -0x40(%rbp),%eax | cmp $0x2,%eax | je c47ec
-  std.rt.rt_prof_init_env_with+0xba: cmp $0x2,%eax | je c47ec | cmp $0x1,%eax | jne c451b
-  std.rt.rt_prof_init_env_with+0xca: call d9d10 | xor %r14d,%r14d | test %eax,%eax | jle c47ef
-  std.rt.rt_prof_init_env_with+0xd5: jle c47ef | mov %eax,%eax | cmp %rax,%r15 | jne c47ef
-  std.rt.rt_prof_init_env_with+0x106: xor %eax,%eax | call d9b70 | test %eax,%eax | jns c4569
-  std.rt.rt_prof_init_env_with+0x11a: setb %cl | xor %r14d,%r14d | cmpl $0x4,(%rax) | jne c47ef
-  std.rt.rt_prof_init_env_with+0x122: cmpl $0x4,(%rax) | jne c47ef | test %cl,%cl | je c4530
-  std.rt.rt_prof_init_env_with+0x12c: je c4530 | jmp c47ef | test %rbx,%rbx | je c4768
-  std.rt.rt_prof_init_env_with+0x138: je c4768 | mov (%rbx),%rax | test %rax,%rax | je c4768
-  std.rt.rt_prof_init_env_with+0x153: mov %rax,%rdx | nopl (%rax) | cmpb $0x42,(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x15d: cmpb $0x42,(%rdx) | jne c4660 | cmpb $0x4c,0x1(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x167: cmpb $0x4c,0x1(%rdx) | jne c4660 | cmpb $0x4f,0x2(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x171: cmpb $0x4f,0x2(%rdx) | jne c4660 | cmpb $0x4f,0x3(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x17b: cmpb $0x4f,0x3(%rdx) | jne c4660 | cmpb $0x44,0x4(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x185: cmpb $0x44,0x4(%rdx) | jne c4660 | cmpb $0x5f,0x5(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x18f: cmpb $0x5f,0x5(%rdx) | jne c4660 | cmpb $0x50,0x6(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x199: cmpb $0x50,0x6(%rdx) | jne c4660 | cmpb $0x52,0x7(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x1a3: cmpb $0x52,0x7(%rdx) | jne c4660 | cmpb $0x4f,0x8(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x1a9: cmpb $0x4f,0x8(%rdx) | jne c4660 | cmpb $0x46,0x9(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x1af: cmpb $0x46,0x9(%rdx) | jne c4660 | cmpb $0x49,0xa(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x1b5: cmpb $0x49,0xa(%rdx) | jne c4660 | cmpb $0x4c,0xb(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x1bb: cmpb $0x4c,0xb(%rdx) | jne c4660 | cmpb $0x45,0xc(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x1c1: cmpb $0x45,0xc(%rdx) | jne c4660 | cmpb $0x5f,0xd(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x1c7: cmpb $0x5f,0xd(%rdx) | jne c4660 | cmpb $0x41,0xe(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x1cd: cmpb $0x41,0xe(%rdx) | jne c4660 | cmpb $0x4c,0xf(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x1d3: cmpb $0x4c,0xf(%rdx) | jne c4660 | cmpb $0x4c,0x10(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x1d9: cmpb $0x4c,0x10(%rdx) | jne c4660 | cmpb $0x4f,0x11(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x1df: cmpb $0x4f,0x11(%rdx) | jne c4660 | cmpb $0x43,0x12(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x1e5: cmpb $0x43,0x12(%rdx) | jne c4660 | cmpb $0x5f,0x13(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x1eb: cmpb $0x5f,0x13(%rdx) | jne c4660 | cmpb $0x53,0x14(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x1f1: cmpb $0x53,0x14(%rdx) | jne c4660 | cmpb $0x49,0x15(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x1f7: cmpb $0x49,0x15(%rdx) | jne c4660 | cmpb $0x54,0x16(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x1fd: cmpb $0x54,0x16(%rdx) | jne c4660 | cmpb $0x45,0x17(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x203: cmpb $0x45,0x17(%rdx) | jne c4660 | cmpb $0x53,0x18(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x209: cmpb $0x53,0x18(%rdx) | jne c4660 | cmpb $0x3d,0x19(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x20f: cmpb $0x3d,0x19(%rdx) | jne c4660 | cmpb $0x31,0x1a(%rdx) | jne c4660
-  std.rt.rt_prof_init_env_with+0x215: cmpb $0x31,0x1a(%rdx) | jne c4660 | cmpb $0x0,0x1b(%rdx) | je c4820
-  std.rt.rt_prof_init_env_with+0x223: je c4820 | nopl 0x0(%rax,%rax,1) | inc %rcx | je c4801
-  std.rt.rt_prof_init_env_with+0x230: je c4801 | mov (%rbx,%rcx,8),%rdx | test %rdx,%rdx | jne c4590
-  std.rt.rt_prof_init_env_with+0x253: movabs $0x2000000000,%r14 | nopl 0x0(%rax,%rax,1) | cmpb $0x42,(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x25d: cmpb $0x42,(%rax) | jne c4750 | cmpb $0x4c,0x1(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x267: cmpb $0x4c,0x1(%rax) | jne c4750 | cmpb $0x4f,0x2(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x271: cmpb $0x4f,0x2(%rax) | jne c4750 | cmpb $0x4f,0x3(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x27b: cmpb $0x4f,0x3(%rax) | jne c4750 | cmpb $0x44,0x4(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x285: cmpb $0x44,0x4(%rax) | jne c4750 | cmpb $0x5f,0x5(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x28f: cmpb $0x5f,0x5(%rax) | jne c4750 | cmpb $0x50,0x6(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x299: cmpb $0x50,0x6(%rax) | jne c4750 | cmpb $0x52,0x7(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x29f: cmpb $0x52,0x7(%rax) | jne c4750 | cmpb $0x4f,0x8(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x2a5: cmpb $0x4f,0x8(%rax) | jne c4750 | cmpb $0x46,0x9(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x2ab: cmpb $0x46,0x9(%rax) | jne c4750 | cmpb $0x49,0xa(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x2b1: cmpb $0x49,0xa(%rax) | jne c4750 | cmpb $0x4c,0xb(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x2b7: cmpb $0x4c,0xb(%rax) | jne c4750 | cmpb $0x45,0xc(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x2bd: cmpb $0x45,0xc(%rax) | jne c4750 | cmpb $0x5f,0xd(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x2c3: cmpb $0x5f,0xd(%rax) | jne c4750 | cmpb $0x48,0xe(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x2c9: cmpb $0x48,0xe(%rax) | jne c4750 | cmpb $0x45,0xf(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x2cf: cmpb $0x45,0xf(%rax) | jne c4750 | cmpb $0x41,0x10(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x2d5: cmpb $0x41,0x10(%rax) | jne c4750 | cmpb $0x50,0x11(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x2db: cmpb $0x50,0x11(%rax) | jne c4750 | cmpb $0x5f,0x12(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x2e1: cmpb $0x5f,0x12(%rax) | jne c4750 | cmpb $0x4c,0x13(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x2e7: cmpb $0x4c,0x13(%rax) | jne c4750 | cmpb $0x49,0x14(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x2ed: cmpb $0x49,0x14(%rax) | jne c4750 | cmpb $0x56,0x15(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x2f3: cmpb $0x56,0x15(%rax) | jne c4750 | cmpb $0x45,0x16(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x2f9: cmpb $0x45,0x16(%rax) | jne c4750 | cmpb $0x3d,0x17(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x2ff: cmpb $0x3d,0x17(%rax) | jne c4750 | cmpb $0x31,0x18(%rax) | jne c4750
-  std.rt.rt_prof_init_env_with+0x305: cmpb $0x31,0x18(%rax) | jne c4750 | cmpb $0x0,0x19(%rax) | je c4819
-  std.rt.rt_prof_init_env_with+0x313: je c4819 | nopl 0x0(%rax,%rax,1) | inc %rcx | je c4801
-  std.rt.rt_prof_init_env_with+0x320: je c4801 | mov (%rbx,%rcx,8),%rax | test %rax,%rax | jne c4690
-  std.rt.rt_prof_init_env_with+0x33a: xor %r14d,%r14d | call d9cd0 | test %eax,%eax | jle c47ec
-  std.rt.rt_prof_init_env_with+0x35f: mov %eax,%edx | or %rcx,%rdx | cmp %rdx,%rax | je c47ac
-  std.rt.rt_prof_init_env_with+0x36a: cmp %rdx,%rax | je c47ac | lock cmpxchg %rdx,0x1b386(%rip) # dfb30 | jne c4790
-  std.rt.rt_prof_init_env_with+0x380: xor %r14d,%r14d | xor %eax,%eax | lock cmpxchg %r15,0x1b360(%rip) # dfb20 | jne c47ef
-  std.rt.rt_prof_init_env_with+0x39c: orb $0x1,-0x7b8(%rax) | mov $0x1,%r14b | testb $0x1,-0x2c(%rbp) | je c47ef
-  std.rt.rt_prof_init_env_with+0x229: nopl 0x0(%rax,%rax,1) | inc %rcx | je c4801 | mov (%rbx,%rcx,8),%rdx
-  std.rt.rt_prof_init_env_with+0x319: nopl 0x0(%rax,%rax,1) | inc %rcx | je c4801 | mov (%rbx,%rcx,8),%rax
-  std.rt.rt_sanitize_init+0x67: inc %r13 | mov 0x1abd4(%rip),%r14d # dfa88 | test %r14d,%r14d | jns c4e9f
-  std.rt.rt_sanitize_init+0xa1: add $0x10,%rsp | mov 0x1ab9a(%rip),%r14d # dfa88 | test %r14d,%r14d | js c5045
-  std.rt.rt_sanitize_init+0xaa: test %r14d,%r14d | js c5045 | test %r14d,%r14d | je c4f1a
-  std.rt.rt_sanitize_init+0xb0: test %r14d,%r14d | je c4f1a | test $0x4,%r14b | jne c4ec0
-  std.rt.rt_sanitize_init+0xc6: mov %r14d,%eax | lock cmpxchg %ecx,0x1ab75(%rip) # dfa88 | mov %ecx,%r14d | je c4ec0
-  std.rt.rt_sanitize_init+0xe4: test %rax,%rax | je c4f40 | add $0x4,%rax | jb c5266
-  std.rt.rt_sanitize_init+0xee: jb c5266 | mov (%rax),%eax | test %eax,%eax | jne c4fbc
-  std.rt.rt_sanitize_init+0x18e: xor %ebx,%ebx | xor %eax,%eax | lock cmpxchg %ecx,0x1aaaa(%rip) # dfa88 | je c5065
-  std.rt.rt_sanitize_init+0x19c: je c5065 | inc %r13 | lea 0x20(%rsp),%rbx | jne c4ead
-  std.rt.rt_sanitize_init+0x1e7: jne c521f | lea 0x40(%rsp),%rax | inc %r13 | je c525a
-  std.rt.rt_sanitize_init+0x1f9: mov %r14,%rbx | jmp c4ead | test $0x4,%r14b | jne c505c
-  std.rt.rt_sanitize_init+0x225: and $0x10000004,%r15 | je c507c | test %al,%al | jne c50ac
-  std.rt.rt_sanitize_init+0x279: cs nopw 0x0(%rax,%rax,1) | mov 0x1aa59(%rip),%rax # dfb20 | test %eax,%eax | je c511d
-  std.rt.rt_sanitize_init+0x281: je c511d | mov %rax,%rcx | and %r13,%rcx | jne c511d
-  std.rt.rt_sanitize_init+0x292: mov %rax,%rcx | or %r13,%rcx | lock cmpxchg %rcx,0x1aa3e(%rip) # dfb20 | jne c50c0
-  std.rt.rt_sanitize_init+0x2a2: lea 0xb65(%rip),%rdi # c5c50 | call d9a70 | test %eax,%eax | je c511d
-  std.rt.rt_sanitize_init+0x2ba: xchg %ax,%ax | mov 0x1aa19(%rip),%rax # dfb20 | test %r13,%rax | je c511d
-  std.rt.rt_sanitize_init+0x2cb: mov %rax,%rdx | and %rcx,%rdx | lock cmpxchg %rdx,0x1aa05(%rip) # dfb20 | jne c5100
-  std.rt.rt_sanitize_init+0x30f: mov 0x88(%rdx),%rax | and $0x1,%eax | or %r15,%rax | jne c518d
-  std.rt.rt_sanitize_init+0x330: mov %rax,%r8 | or $0x2,%r8 | lock cmpxchg %r8,0x1a9b0(%rip) # dfb30 | je c518d
-  std.rt.rt_sanitize_init+0x33b: je c518d | mov 0x1a9a7(%rip),%rax # dfb30 | test $0x2,%al | je c5170
-  std.rt.rt_sanitize_init_0914ef1c0f09e0d5f1f32d55c5d6e25cab6dc876+0x26: mov $0x17,%edi | call d9c30 | test %rax,%rax | je c536e
-  std.rt.sanitize_word+0x55: cmpb $0x52,0x6(%r8) | jne c54a0 | cmpb $0x54,0x7(%r8) | jne c54a0
-  std.rt.sanitize_word+0x5c: cmpb $0x54,0x7(%r8) | jne c54a0 | cmpb $0x5f,0x8(%r8) | jne c54a0
-  std.rt.sanitize_word+0x63: cmpb $0x5f,0x8(%r8) | jne c54a0 | cmpb $0x53,0x9(%r8) | jne c54a0
-  std.rt.sanitize_word+0x6a: cmpb $0x53,0x9(%r8) | jne c54a0 | cmpb $0x43,0xa(%r8) | jne c54a0
-  std.rt.sanitize_word+0x71: cmpb $0x43,0xa(%r8) | jne c54a0 | cmpb $0x52,0xb(%r8) | jne c54a0
-  std.rt.sanitize_word+0x78: cmpb $0x52,0xb(%r8) | jne c54a0 | cmpb $0x55,0xc(%r8) | jne c54a0
-  std.rt.sanitize_word+0x7f: cmpb $0x55,0xc(%r8) | jne c54a0 | cmpb $0x42,0xd(%r8) | jne c54a0
-  std.rt.sanitize_word+0x86: cmpb $0x42,0xd(%r8) | jne c54a0 | cmpb $0x3d,0xe(%r8) | jne c54a0
-  std.rt.sanitize_word+0x8d: cmpb $0x3d,0xe(%r8) | jne c54a0 | cmpb $0x31,0xf(%r8) | jne c54a0
-  std.rt.sanitize_word+0x94: cmpb $0x31,0xf(%r8) | jne c54a0 | cmpb $0x0,0x10(%r8) | je c561c
-  std.rt.sanitize_word+0xfd: cmpb $0x52,0x6(%r9) | jne c5550 | cmpb $0x54,0x7(%r9) | jne c5550
-  std.rt.sanitize_word+0x104: cmpb $0x54,0x7(%r9) | jne c5550 | cmpb $0x5f,0x8(%r9) | jne c5550
-  std.rt.sanitize_word+0x10b: cmpb $0x5f,0x8(%r9) | jne c5550 | cmpb $0x4e,0x9(%r9) | jne c5550
-  std.rt.sanitize_word+0x112: cmpb $0x4e,0x9(%r9) | jne c5550 | cmpb $0x4f,0xa(%r9) | jne c5550
-  std.rt.sanitize_word+0x119: cmpb $0x4f,0xa(%r9) | jne c5550 | cmpb $0x43,0xb(%r9) | jne c5550
-  std.rt.sanitize_word+0x120: cmpb $0x43,0xb(%r9) | jne c5550 | cmpb $0x41,0xc(%r9) | jne c5550
-  std.rt.sanitize_word+0x127: cmpb $0x41,0xc(%r9) | jne c5550 | cmpb $0x43,0xd(%r9) | jne c5550
-  std.rt.sanitize_word+0x12e: cmpb $0x43,0xd(%r9) | jne c5550 | cmpb $0x48,0xe(%r9) | jne c5550
-  std.rt.sanitize_word+0x135: cmpb $0x48,0xe(%r9) | jne c5550 | cmpb $0x45,0xf(%r9) | jne c5550
-  std.rt.sanitize_word+0x13c: cmpb $0x45,0xf(%r9) | jne c5550 | cmpb $0x3d,0x10(%r9) | jne c5550
-  std.rt.sanitize_word+0x143: cmpb $0x3d,0x10(%r9) | jne c5550 | cmpb $0x31,0x11(%r9) | jne c5550
-  std.rt.sanitize_word+0x14a: cmpb $0x31,0x11(%r9) | jne c5550 | cmpb $0x0,0x12(%r9) | je c562e
-  std.rt.sanitize_word+0x19d: cmpb $0x52,0x6(%rcx) | jne c55e0 | cmpb $0x54,0x7(%rcx) | jne c55e0
-  std.rt.sanitize_word+0x1a3: cmpb $0x54,0x7(%rcx) | jne c55e0 | cmpb $0x5f,0x8(%rcx) | jne c55e0
-  std.rt.sanitize_word+0x1a9: cmpb $0x5f,0x8(%rcx) | jne c55e0 | cmpb $0x47,0x9(%rcx) | jne c55e0
-  std.rt.sanitize_word+0x1af: cmpb $0x47,0x9(%rcx) | jne c55e0 | cmpb $0x55,0xa(%rcx) | jne c55e0
-  std.rt.sanitize_word+0x1b5: cmpb $0x55,0xa(%rcx) | jne c55e0 | cmpb $0x41,0xb(%rcx) | jne c55e0
-  std.rt.sanitize_word+0x1bb: cmpb $0x41,0xb(%rcx) | jne c55e0 | cmpb $0x52,0xc(%rcx) | jne c55e0
-  std.rt.sanitize_word+0x1c1: cmpb $0x52,0xc(%rcx) | jne c55e0 | cmpb $0x44,0xd(%rcx) | jne c55e0
-  std.rt.sanitize_word+0x1c7: cmpb $0x44,0xd(%rcx) | jne c55e0 | cmpb $0x3d,0xe(%rcx) | jne c55e0
-  std.rt.sanitize_word+0x1cd: cmpb $0x3d,0xe(%rcx) | jne c55e0 | cmpb $0x31,0xf(%rcx) | jne c55e0
-  std.rt.sanitize_word+0x1d3: cmpb $0x31,0xf(%rcx) | jne c55e0 | cmpb $0x0,0x10(%rcx) | je c5626
-  std.rt.block_new+0x2b: mov $0x20,%eax | shlx %rbx,%rax,%r12 | cmp %r12,%r15 | ja c5fa1
-  std.rt.block_new+0x39: ja c5fa1 | mov %r14d,%eax | and $0x60000000,%eax | jne c5fa1
-  std.rt.block_new+0x56: data16 data16 data16 mov %fs:0x0,%rax | mov -0x828(%rax),%rax | cmp $0x8,%rax | jb c5fa1
-  std.rt.block_new+0x68: lea (%rbx,%rbx,2),%rcx | mov 0x78(%rax,%rcx,8),%rdx | test %rdx,%rdx | je c5fa1
-  std.rt.block_new+0x75: je c5fa1 | mov 0x10(%rdx),%rax | test %rax,%rax | je c5f7b
-  std.rt.block_new+0x109: mov 0x18(%rdx),%rax | add %rax,%r12 | cmp $0x4000,%r12 | ja c5fa1
-  std.rt.block_new+0x116: mov %r12,0x18(%rdx) | incq 0x8(%rdx) | add %rdx,%rax | je c5fa1
-  std.rt.block_new+0x60: cmp $0x8,%rax | jb c5fa1 | lea (%rbx,%rbx,2),%rcx | mov 0x78(%rax,%rcx,8),%rdx
+  std.rt.buf_grow_val+0x1cd: jmp f180d | shl $0x3,%rbx | mov $0x8,%edx | movq $0x0,(%rcx,%rbx,1)
+  std.rt.lockdep_capture_env+0x71: cmpb $0x52,0x6(%rsi) | jne f24f0 | cmpb $0x54,0x7(%rsi) | jne f24f0
+  std.rt.lockdep_capture_env+0x77: cmpb $0x54,0x7(%rsi) | jne f24f0 | cmpb $0x5f,0x8(%rsi) | jne f24f0
+  std.rt.lockdep_capture_env+0x7d: cmpb $0x5f,0x8(%rsi) | jne f24f0 | cmpb $0x4c,0x9(%rsi) | jne f24f0
+  std.rt.lockdep_capture_env+0x83: cmpb $0x4c,0x9(%rsi) | jne f24f0 | cmpb $0x4f,0xa(%rsi) | jne f24f0
+  std.rt.lockdep_capture_env+0x89: cmpb $0x4f,0xa(%rsi) | jne f24f0 | cmpb $0x43,0xb(%rsi) | jne f24f0
+  std.rt.lockdep_capture_env+0x8f: cmpb $0x43,0xb(%rsi) | jne f24f0 | cmpb $0x4b,0xc(%rsi) | jne f24f0
+  std.rt.lockdep_capture_env+0x95: cmpb $0x4b,0xc(%rsi) | jne f24f0 | cmpb $0x44,0xd(%rsi) | jne f24f0
+  std.rt.lockdep_capture_env+0x9b: cmpb $0x44,0xd(%rsi) | jne f24f0 | cmpb $0x45,0xe(%rsi) | jne f24f0
+  std.rt.lockdep_capture_env+0xa1: cmpb $0x45,0xe(%rsi) | jne f24f0 | cmpb $0x50,0xf(%rsi) | jne f24f0
+  std.rt.lockdep_capture_env+0xa7: cmpb $0x50,0xf(%rsi) | jne f24f0 | cmpb $0x3d,0x10(%rsi) | jne f24f0
+  std.rt.lockdep_capture_env+0xad: cmpb $0x3d,0x10(%rsi) | jne f24f0 | cmpb $0x73,0x11(%rsi) | jne f24f0
+  std.rt.lockdep_capture_env+0xb3: cmpb $0x73,0x11(%rsi) | jne f24f0 | cmpb $0x74,0x12(%rsi) | jne f24f0
+  std.rt.lockdep_capture_env+0xb9: cmpb $0x74,0x12(%rsi) | jne f24f0 | cmpb $0x72,0x13(%rsi) | jne f24f0
+  std.rt.lockdep_capture_env+0xbf: cmpb $0x72,0x13(%rsi) | jne f24f0 | cmpb $0x69,0x14(%rsi) | jne f24f0
+  std.rt.lockdep_capture_env+0xc5: cmpb $0x69,0x14(%rsi) | jne f24f0 | cmpb $0x63,0x15(%rsi) | jne f24f0
+  std.rt.lockdep_capture_env+0xcb: cmpb $0x63,0x15(%rsi) | jne f24f0 | cmpb $0x74,0x16(%rsi) | jne f24f0
+  std.rt.lockdep_capture_env+0xd1: cmpb $0x74,0x16(%rsi) | jne f24f0 | cmpb $0x0,0x17(%rsi) | je f25ca
+  std.rt.lockdep_capture_env+0x12d: cmpb $0x52,0x6(%rax) | jne f2590 | cmpb $0x54,0x7(%rax) | jne f2590
+  std.rt.lockdep_capture_env+0x133: cmpb $0x54,0x7(%rax) | jne f2590 | cmpb $0x5f,0x8(%rax) | jne f2590
+  std.rt.lockdep_capture_env+0x139: cmpb $0x5f,0x8(%rax) | jne f2590 | cmpb $0x4c,0x9(%rax) | jne f2590
+  std.rt.lockdep_capture_env+0x13f: cmpb $0x4c,0x9(%rax) | jne f2590 | cmpb $0x4f,0xa(%rax) | jne f2590
+  std.rt.lockdep_capture_env+0x145: cmpb $0x4f,0xa(%rax) | jne f2590 | cmpb $0x43,0xb(%rax) | jne f2590
+  std.rt.lockdep_capture_env+0x14b: cmpb $0x43,0xb(%rax) | jne f2590 | cmpb $0x4b,0xc(%rax) | jne f2590
+  std.rt.lockdep_capture_env+0x151: cmpb $0x4b,0xc(%rax) | jne f2590 | cmpb $0x44,0xd(%rax) | jne f2590
+  std.rt.lockdep_capture_env+0x157: cmpb $0x44,0xd(%rax) | jne f2590 | cmpb $0x45,0xe(%rax) | jne f2590
+  std.rt.lockdep_capture_env+0x15d: cmpb $0x45,0xe(%rax) | jne f2590 | cmpb $0x50,0xf(%rax) | jne f2590
+  std.rt.lockdep_capture_env+0x163: cmpb $0x50,0xf(%rax) | jne f2590 | cmpb $0x3d,0x10(%rax) | jne f2590
+  std.rt.lockdep_capture_env+0x169: cmpb $0x3d,0x10(%rax) | jne f2590 | cmpb $0x31,0x11(%rax) | jne f2590
+  std.rt.lockdep_capture_env+0x16f: cmpb $0x31,0x11(%rax) | jne f2590 | cmpb $0x0,0x12(%rax) | je f25c1
+  std.rt.prof_env_u64+0xc1: jmp f5eb4 | movzbl (%r8,%rax,1),%r11d | test %r11b,%r11b | je f5eb1
+  std.rt.prof_env_u64+0xea: lea -0x3a(%r11),%ebx | mov $0x2,%r10b | cmp $0xf6,%bl | jb f5eb4
+  std.rt.prof_env_u64+0xef: cmp $0xf6,%bl | jb f5eb4 | cmp %rdx,%r9 | ja f5eb4
+  std.rt.prof_env_u64+0x103: add %r9,%r9 | lea (%r9,%r9,4),%r9 | add %r11,%r9 | jb f5ed2
+  std.rt.prof_env_u64+0x108: add %r11,%r9 | jb f5ed2 | cmp %rcx,%r9 | ja f5eb4
+  std.rt.prof_env_u64+0x111: ja f5eb4 | lea (%rax,%rsi,1),%r10 | inc %r10 | je f5ec6
+  std.rt.prof_env_u64+0x119: je f5ec6 | inc %rsi | sete %bl | je f5ec6
+  std.rt.prof_env_u64+0x123: je f5ec6 | movzbl (%r8,%r10,1),%r11d | test %r11b,%r11b | jne f5e60
+  std.rt.prof_env_u64+0x127: test %r11b,%r11b | jne f5e60 | test %bl,%bl | jne f5eb1
+  std.rt.prof_env_u64+0x12f: jne f5eb1 | mov $0x1,%r10b | cmp %rcx,%r9 | jbe f5eb7
+  std.rt.prof_env_u64+0xb9: jmp f5eb7 | xor %r10d,%r10d | jmp f5eb4 | movzbl (%r8,%rax,1),%r11d
+  std.rt.prof_env_u64+0x11b: inc %rsi | sete %bl | je f5ec6 | movzbl (%r8,%r10,1),%r11d
+  std.rt.rt_dlsym_optional+0x78: shr $0x38,%rbx | and $0x1f,%ebx | test %rbx,%rbx | jne f6c96
+  std.rt.rt_dlsym_optional+0xa4: mov %rax,%r13 | mov %rax,%r12 | test %rax,%rax | je f6d54
+  std.rt.rt_once_commit_u32+0xda: xor %r12d,%r12d | mov $0x0,%edi | and $0x7f,%r14 | jne f6f64
+  std.rt.rt_once_commit_u32+0x125: test %eax,%eax | je f6fee | test $0x1,%cl | je f6fee
+  std.rt.rt_once_commit_u32+0x130: mov -0x40(%rbp),%rdx | mov (%rdx),%edx | cmp -0x2c(%rbp),%edx | jne f6fee
+  std.rt.rt_once_commit_u32+0x135: cmp -0x2c(%rbp),%edx | jne f6fee | cmp $0x1,%eax | jne f6fd5
+  std.rt.rt_once_commit_u32+0x168: movq $0x0,0x1c60d(%rip) # 1135e0 | jmp f6fee | cmp $0x2,%eax | jne f6fee
+  std.rt.rt_once_commit_u32+0x1aa: dec %rbx | add $0xfffffffffffffff0,%r15 | test %rbx,%rbx | je f704b
+  std.rt.rt_once_commit_u32+0x1c9: setne %cl | and %al,%cl | cmp $0x1,%cl | jne f7010
+  std.rt.rt_once_commit_u32+0x252: lock cmpxchg %edx,(%rsi) | sete %al | cmpl $0x2,-0x34(%rbp) | jne f70d1
+  std.rt.rt_once_commit_u32+0x256: cmpl $0x2,-0x34(%rbp) | jne f70d1 | test %al,%al | jne f70d1
+  std.rt.rt_prof_init_env_with+0x74: test %cl,%al | je f77ec | inc %r13 | je f780d
+  std.rt.rt_prof_init_env_with+0xb1: call f5d80 | movzbl -0x40(%rbp),%eax | cmp $0x2,%eax | je f77ec
+  std.rt.rt_prof_init_env_with+0xba: cmp $0x2,%eax | je f77ec | cmp $0x1,%eax | jne f751b
+  std.rt.rt_prof_init_env_with+0xca: call 10cf30 | xor %r14d,%r14d | test %eax,%eax | jle f77ef
+  std.rt.rt_prof_init_env_with+0xd5: jle f77ef | mov %eax,%eax | cmp %rax,%r15 | jne f77ef
+  std.rt.rt_prof_init_env_with+0x106: xor %eax,%eax | call 10ce60 | test %eax,%eax | jns f7569
+  std.rt.rt_prof_init_env_with+0x11a: setb %cl | xor %r14d,%r14d | cmpl $0x4,(%rax) | jne f77ef
+  std.rt.rt_prof_init_env_with+0x122: cmpl $0x4,(%rax) | jne f77ef | test %cl,%cl | je f7530
+  std.rt.rt_prof_init_env_with+0x12c: je f7530 | jmp f77ef | test %rbx,%rbx | je f7768
+  std.rt.rt_prof_init_env_with+0x138: je f7768 | mov (%rbx),%rax | test %rax,%rax | je f7768
+  std.rt.rt_prof_init_env_with+0x153: mov %rax,%rdx | nopl (%rax) | cmpb $0x42,(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x15d: cmpb $0x42,(%rdx) | jne f7660 | cmpb $0x4c,0x1(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x167: cmpb $0x4c,0x1(%rdx) | jne f7660 | cmpb $0x4f,0x2(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x171: cmpb $0x4f,0x2(%rdx) | jne f7660 | cmpb $0x4f,0x3(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x17b: cmpb $0x4f,0x3(%rdx) | jne f7660 | cmpb $0x44,0x4(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x185: cmpb $0x44,0x4(%rdx) | jne f7660 | cmpb $0x5f,0x5(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x18f: cmpb $0x5f,0x5(%rdx) | jne f7660 | cmpb $0x50,0x6(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x199: cmpb $0x50,0x6(%rdx) | jne f7660 | cmpb $0x52,0x7(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x1a3: cmpb $0x52,0x7(%rdx) | jne f7660 | cmpb $0x4f,0x8(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x1a9: cmpb $0x4f,0x8(%rdx) | jne f7660 | cmpb $0x46,0x9(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x1af: cmpb $0x46,0x9(%rdx) | jne f7660 | cmpb $0x49,0xa(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x1b5: cmpb $0x49,0xa(%rdx) | jne f7660 | cmpb $0x4c,0xb(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x1bb: cmpb $0x4c,0xb(%rdx) | jne f7660 | cmpb $0x45,0xc(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x1c1: cmpb $0x45,0xc(%rdx) | jne f7660 | cmpb $0x5f,0xd(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x1c7: cmpb $0x5f,0xd(%rdx) | jne f7660 | cmpb $0x41,0xe(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x1cd: cmpb $0x41,0xe(%rdx) | jne f7660 | cmpb $0x4c,0xf(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x1d3: cmpb $0x4c,0xf(%rdx) | jne f7660 | cmpb $0x4c,0x10(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x1d9: cmpb $0x4c,0x10(%rdx) | jne f7660 | cmpb $0x4f,0x11(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x1df: cmpb $0x4f,0x11(%rdx) | jne f7660 | cmpb $0x43,0x12(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x1e5: cmpb $0x43,0x12(%rdx) | jne f7660 | cmpb $0x5f,0x13(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x1eb: cmpb $0x5f,0x13(%rdx) | jne f7660 | cmpb $0x53,0x14(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x1f1: cmpb $0x53,0x14(%rdx) | jne f7660 | cmpb $0x49,0x15(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x1f7: cmpb $0x49,0x15(%rdx) | jne f7660 | cmpb $0x54,0x16(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x1fd: cmpb $0x54,0x16(%rdx) | jne f7660 | cmpb $0x45,0x17(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x203: cmpb $0x45,0x17(%rdx) | jne f7660 | cmpb $0x53,0x18(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x209: cmpb $0x53,0x18(%rdx) | jne f7660 | cmpb $0x3d,0x19(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x20f: cmpb $0x3d,0x19(%rdx) | jne f7660 | cmpb $0x31,0x1a(%rdx) | jne f7660
+  std.rt.rt_prof_init_env_with+0x215: cmpb $0x31,0x1a(%rdx) | jne f7660 | cmpb $0x0,0x1b(%rdx) | je f7820
+  std.rt.rt_prof_init_env_with+0x223: je f7820 | nopl 0x0(%rax,%rax,1) | inc %rcx | je f7801
+  std.rt.rt_prof_init_env_with+0x230: je f7801 | mov (%rbx,%rcx,8),%rdx | test %rdx,%rdx | jne f7590
+  std.rt.rt_prof_init_env_with+0x253: movabs $0x2000000000,%r14 | nopl 0x0(%rax,%rax,1) | cmpb $0x42,(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x25d: cmpb $0x42,(%rax) | jne f7750 | cmpb $0x4c,0x1(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x267: cmpb $0x4c,0x1(%rax) | jne f7750 | cmpb $0x4f,0x2(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x271: cmpb $0x4f,0x2(%rax) | jne f7750 | cmpb $0x4f,0x3(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x27b: cmpb $0x4f,0x3(%rax) | jne f7750 | cmpb $0x44,0x4(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x285: cmpb $0x44,0x4(%rax) | jne f7750 | cmpb $0x5f,0x5(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x28f: cmpb $0x5f,0x5(%rax) | jne f7750 | cmpb $0x50,0x6(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x299: cmpb $0x50,0x6(%rax) | jne f7750 | cmpb $0x52,0x7(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x29f: cmpb $0x52,0x7(%rax) | jne f7750 | cmpb $0x4f,0x8(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x2a5: cmpb $0x4f,0x8(%rax) | jne f7750 | cmpb $0x46,0x9(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x2ab: cmpb $0x46,0x9(%rax) | jne f7750 | cmpb $0x49,0xa(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x2b1: cmpb $0x49,0xa(%rax) | jne f7750 | cmpb $0x4c,0xb(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x2b7: cmpb $0x4c,0xb(%rax) | jne f7750 | cmpb $0x45,0xc(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x2bd: cmpb $0x45,0xc(%rax) | jne f7750 | cmpb $0x5f,0xd(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x2c3: cmpb $0x5f,0xd(%rax) | jne f7750 | cmpb $0x48,0xe(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x2c9: cmpb $0x48,0xe(%rax) | jne f7750 | cmpb $0x45,0xf(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x2cf: cmpb $0x45,0xf(%rax) | jne f7750 | cmpb $0x41,0x10(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x2d5: cmpb $0x41,0x10(%rax) | jne f7750 | cmpb $0x50,0x11(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x2db: cmpb $0x50,0x11(%rax) | jne f7750 | cmpb $0x5f,0x12(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x2e1: cmpb $0x5f,0x12(%rax) | jne f7750 | cmpb $0x4c,0x13(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x2e7: cmpb $0x4c,0x13(%rax) | jne f7750 | cmpb $0x49,0x14(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x2ed: cmpb $0x49,0x14(%rax) | jne f7750 | cmpb $0x56,0x15(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x2f3: cmpb $0x56,0x15(%rax) | jne f7750 | cmpb $0x45,0x16(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x2f9: cmpb $0x45,0x16(%rax) | jne f7750 | cmpb $0x3d,0x17(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x2ff: cmpb $0x3d,0x17(%rax) | jne f7750 | cmpb $0x31,0x18(%rax) | jne f7750
+  std.rt.rt_prof_init_env_with+0x305: cmpb $0x31,0x18(%rax) | jne f7750 | cmpb $0x0,0x19(%rax) | je f7819
+  std.rt.rt_prof_init_env_with+0x313: je f7819 | nopl 0x0(%rax,%rax,1) | inc %rcx | je f7801
+  std.rt.rt_prof_init_env_with+0x320: je f7801 | mov (%rbx,%rcx,8),%rax | test %rax,%rax | jne f7690
+  std.rt.rt_prof_init_env_with+0x33a: xor %r14d,%r14d | call 10cef0 | test %eax,%eax | jle f77ec
+  std.rt.rt_prof_init_env_with+0x35f: mov %eax,%edx | or %rcx,%rdx | cmp %rdx,%rax | je f77ac
+  std.rt.rt_prof_init_env_with+0x36a: cmp %rdx,%rax | je f77ac | lock cmpxchg %rdx,0x1be86(%rip) # 113630 | jne f7790
+  std.rt.rt_prof_init_env_with+0x380: xor %r14d,%r14d | xor %eax,%eax | lock cmpxchg %r15,0x1be60(%rip) # 113620 | jne f77ef
+  std.rt.rt_prof_init_env_with+0x39c: orb $0x1,-0x7b8(%rax) | mov $0x1,%r14b | testb $0x1,-0x2c(%rbp) | je f77ef
+  std.rt.rt_prof_init_env_with+0x229: nopl 0x0(%rax,%rax,1) | inc %rcx | je f7801 | mov (%rbx,%rcx,8),%rdx
+  std.rt.rt_prof_init_env_with+0x319: nopl 0x0(%rax,%rax,1) | inc %rcx | je f7801 | mov (%rbx,%rcx,8),%rax
+  std.rt.rt_sanitize_init+0x67: inc %r13 | mov 0x1b6d4(%rip),%r14d # 113588 | test %r14d,%r14d | jns f7e9f
+  std.rt.rt_sanitize_init+0xa1: add $0x10,%rsp | mov 0x1b69a(%rip),%r14d # 113588 | test %r14d,%r14d | js f8045
+  std.rt.rt_sanitize_init+0xaa: test %r14d,%r14d | js f8045 | test %r14d,%r14d | je f7f1a
+  std.rt.rt_sanitize_init+0xb0: test %r14d,%r14d | je f7f1a | test $0x4,%r14b | jne f7ec0
+  std.rt.rt_sanitize_init+0xc6: mov %r14d,%eax | lock cmpxchg %ecx,0x1b675(%rip) # 113588 | mov %ecx,%r14d | je f7ec0
+  std.rt.rt_sanitize_init+0xe4: test %rax,%rax | je f7f40 | add $0x4,%rax | jb f8266
+  std.rt.rt_sanitize_init+0xee: jb f8266 | mov (%rax),%eax | test %eax,%eax | jne f7fbc
+  std.rt.rt_sanitize_init+0x18e: xor %ebx,%ebx | xor %eax,%eax | lock cmpxchg %ecx,0x1b5aa(%rip) # 113588 | je f8065
+  std.rt.rt_sanitize_init+0x19c: je f8065 | inc %r13 | lea 0x20(%rsp),%rbx | jne f7ead
+  std.rt.rt_sanitize_init+0x1e7: jne f821f | lea 0x40(%rsp),%rax | inc %r13 | je f825a
+  std.rt.rt_sanitize_init+0x1f9: mov %r14,%rbx | jmp f7ead | test $0x4,%r14b | jne f805c
+  std.rt.rt_sanitize_init+0x225: and $0x10000004,%r15 | je f807c | test %al,%al | jne f80ac
+  std.rt.rt_sanitize_init+0x279: cs nopw 0x0(%rax,%rax,1) | mov 0x1b559(%rip),%rax # 113620 | test %eax,%eax | je f811d
+  std.rt.rt_sanitize_init+0x281: je f811d | mov %rax,%rcx | and %r13,%rcx | jne f811d
+  std.rt.rt_sanitize_init+0x292: mov %rax,%rcx | or %r13,%rcx | lock cmpxchg %rcx,0x1b53e(%rip) # 113620 | jne f80c0
+  std.rt.rt_sanitize_init+0x2a2: lea 0xb65(%rip),%rdi # f8c50 | call 10cc90 | test %eax,%eax | je f811d
+  std.rt.rt_sanitize_init+0x2ba: xchg %ax,%ax | mov 0x1b519(%rip),%rax # 113620 | test %r13,%rax | je f811d
+  std.rt.rt_sanitize_init+0x2cb: mov %rax,%rdx | and %rcx,%rdx | lock cmpxchg %rdx,0x1b505(%rip) # 113620 | jne f8100
+  std.rt.rt_sanitize_init+0x30f: mov 0x88(%rdx),%rax | and $0x1,%eax | or %r15,%rax | jne f818d
+  std.rt.rt_sanitize_init+0x330: mov %rax,%r8 | or $0x2,%r8 | lock cmpxchg %r8,0x1b4b0(%rip) # 113630 | je f818d
+  std.rt.rt_sanitize_init+0x33b: je f818d | mov 0x1b4a7(%rip),%rax # 113630 | test $0x2,%al | je f8170
+  std.rt.rt_sanitize_init_0914ef1c0f09e0d5f1f32d55c5d6e25cab6dc876+0x26: mov $0x17,%edi | call 10ce40 | test %rax,%rax | je f836e
+  std.rt.sanitize_word+0x55: cmpb $0x52,0x6(%r8) | jne f84a0 | cmpb $0x54,0x7(%r8) | jne f84a0
+  std.rt.sanitize_word+0x5c: cmpb $0x54,0x7(%r8) | jne f84a0 | cmpb $0x5f,0x8(%r8) | jne f84a0
+  std.rt.sanitize_word+0x63: cmpb $0x5f,0x8(%r8) | jne f84a0 | cmpb $0x53,0x9(%r8) | jne f84a0
+  std.rt.sanitize_word+0x6a: cmpb $0x53,0x9(%r8) | jne f84a0 | cmpb $0x43,0xa(%r8) | jne f84a0
+  std.rt.sanitize_word+0x71: cmpb $0x43,0xa(%r8) | jne f84a0 | cmpb $0x52,0xb(%r8) | jne f84a0
+  std.rt.sanitize_word+0x78: cmpb $0x52,0xb(%r8) | jne f84a0 | cmpb $0x55,0xc(%r8) | jne f84a0
+  std.rt.sanitize_word+0x7f: cmpb $0x55,0xc(%r8) | jne f84a0 | cmpb $0x42,0xd(%r8) | jne f84a0
+  std.rt.sanitize_word+0x86: cmpb $0x42,0xd(%r8) | jne f84a0 | cmpb $0x3d,0xe(%r8) | jne f84a0
+  std.rt.sanitize_word+0x8d: cmpb $0x3d,0xe(%r8) | jne f84a0 | cmpb $0x31,0xf(%r8) | jne f84a0
+  std.rt.sanitize_word+0x94: cmpb $0x31,0xf(%r8) | jne f84a0 | cmpb $0x0,0x10(%r8) | je f861c
+  std.rt.sanitize_word+0xfd: cmpb $0x52,0x6(%r9) | jne f8550 | cmpb $0x54,0x7(%r9) | jne f8550
+  std.rt.sanitize_word+0x104: cmpb $0x54,0x7(%r9) | jne f8550 | cmpb $0x5f,0x8(%r9) | jne f8550
+  std.rt.sanitize_word+0x10b: cmpb $0x5f,0x8(%r9) | jne f8550 | cmpb $0x4e,0x9(%r9) | jne f8550
+  std.rt.sanitize_word+0x112: cmpb $0x4e,0x9(%r9) | jne f8550 | cmpb $0x4f,0xa(%r9) | jne f8550
+  std.rt.sanitize_word+0x119: cmpb $0x4f,0xa(%r9) | jne f8550 | cmpb $0x43,0xb(%r9) | jne f8550
+  std.rt.sanitize_word+0x120: cmpb $0x43,0xb(%r9) | jne f8550 | cmpb $0x41,0xc(%r9) | jne f8550
+  std.rt.sanitize_word+0x127: cmpb $0x41,0xc(%r9) | jne f8550 | cmpb $0x43,0xd(%r9) | jne f8550
+  std.rt.sanitize_word+0x12e: cmpb $0x43,0xd(%r9) | jne f8550 | cmpb $0x48,0xe(%r9) | jne f8550
+  std.rt.sanitize_word+0x135: cmpb $0x48,0xe(%r9) | jne f8550 | cmpb $0x45,0xf(%r9) | jne f8550
+  std.rt.sanitize_word+0x13c: cmpb $0x45,0xf(%r9) | jne f8550 | cmpb $0x3d,0x10(%r9) | jne f8550
+  std.rt.sanitize_word+0x143: cmpb $0x3d,0x10(%r9) | jne f8550 | cmpb $0x31,0x11(%r9) | jne f8550
+  std.rt.sanitize_word+0x14a: cmpb $0x31,0x11(%r9) | jne f8550 | cmpb $0x0,0x12(%r9) | je f862e
+  std.rt.sanitize_word+0x19d: cmpb $0x52,0x6(%rcx) | jne f85e0 | cmpb $0x54,0x7(%rcx) | jne f85e0
+  std.rt.sanitize_word+0x1a3: cmpb $0x54,0x7(%rcx) | jne f85e0 | cmpb $0x5f,0x8(%rcx) | jne f85e0
+  std.rt.sanitize_word+0x1a9: cmpb $0x5f,0x8(%rcx) | jne f85e0 | cmpb $0x47,0x9(%rcx) | jne f85e0
+  std.rt.sanitize_word+0x1af: cmpb $0x47,0x9(%rcx) | jne f85e0 | cmpb $0x55,0xa(%rcx) | jne f85e0
+  std.rt.sanitize_word+0x1b5: cmpb $0x55,0xa(%rcx) | jne f85e0 | cmpb $0x41,0xb(%rcx) | jne f85e0
+  std.rt.sanitize_word+0x1bb: cmpb $0x41,0xb(%rcx) | jne f85e0 | cmpb $0x52,0xc(%rcx) | jne f85e0
+  std.rt.sanitize_word+0x1c1: cmpb $0x52,0xc(%rcx) | jne f85e0 | cmpb $0x44,0xd(%rcx) | jne f85e0
+  std.rt.sanitize_word+0x1c7: cmpb $0x44,0xd(%rcx) | jne f85e0 | cmpb $0x3d,0xe(%rcx) | jne f85e0
+  std.rt.sanitize_word+0x1cd: cmpb $0x3d,0xe(%rcx) | jne f85e0 | cmpb $0x31,0xf(%rcx) | jne f85e0
+  std.rt.sanitize_word+0x1d3: cmpb $0x31,0xf(%rcx) | jne f85e0 | cmpb $0x0,0x10(%rcx) | je f8626
+  std.rt.block_new+0x2b: mov $0x20,%eax | shlx %rbx,%rax,%r12 | cmp %r12,%r15 | ja f8fa1
+  std.rt.block_new+0x39: ja f8fa1 | mov %r14d,%eax | and $0x60000000,%eax | jne f8fa1
+  std.rt.block_new+0x56: data16 data16 data16 mov %fs:0x0,%rax | mov -0x828(%rax),%rax | cmp $0x8,%rax | jb f8fa1
+  std.rt.block_new+0x68: lea (%rbx,%rbx,2),%rcx | mov 0x78(%rax,%rcx,8),%rdx | test %rdx,%rdx | je f8fa1
+  std.rt.block_new+0x75: je f8fa1 | mov 0x10(%rdx),%rax | test %rax,%rax | je f8f7b
+  std.rt.block_new+0x109: mov 0x18(%rdx),%rax | add %rax,%r12 | cmp $0x4000,%r12 | ja f8fa1
+  std.rt.block_new+0x116: mov %r12,0x18(%rdx) | incq 0x8(%rdx) | add %rdx,%rax | je f8fa1
+  std.rt.block_new+0x60: cmp $0x8,%rax | jb f8fa1 | lea (%rbx,%rbx,2),%rcx | mov 0x78(%rax,%rcx,8),%rdx
   std.rt.block_new+0xc3: mov $0xfffffffffffffffe,%r8 | rol %cl,%r8 | and %rsi,%rdi | and %r8,0x80(%rdx,%rdi,1)
-  std.rt.buf_free_bytes+0x56: cmp $0x21,%r14 | setae %cl | test $0x4,%dl | jne c61cc
-  std.rt.buf_free_bytes+0x64: jne c61cc | mov 0x199a6(%rip),%edx # dfa88 | neg %edx | jno c61cc
-  std.rt.buf_free_bytes+0x6e: neg %edx | jno c61cc | cmp $0x20,%r14 | jbe c63fc
-  std.rt.buf_free_bytes+0x7b: jbe c63fc | mov 0x10(%rax),%rdx | cmp %rdx,%rbx | je c653b
-  std.rt.buf_free_bytes+0x85: cmp %rdx,%rbx | je c653b | cmp $0x8,%rdx | jb c6464
-  std.rt.buf_free_bytes+0x96: jb c6464 | mov 0x8(%rdx),%rcx | cmp $0x100,%rcx | jb c6468
-  std.rt.buf_free_bytes+0x111: lea 0x198fa(%rip),%rdx # dfa80 | mov 0x200(%rcx,%rdx,1),%rcx | test %rcx,%rcx | je c61b3
-  std.rt.buf_free_bytes+0x12d: and $0x7fff8,%esi | mov (%rcx,%rsi,1),%rcx | bt %rdx,%rcx | jb c651a
-  std.rt.buf_free_bytes+0x15d: setae %dl | mov 0x8(%rax,%rdx,8),%rdx | cmp %rdx,%rbx | je c653b
-  std.rt.buf_free_bytes+0x184: mov 0x199ca(%rip),%r9 # dfbc8 | sub %rsi,%r9 | cmp %r9,%r8 | jae c62b1
-  std.rt.buf_free_bytes+0x1a9: lea 0x19862(%rip),%r8 # dfa80 | mov 0x200(%rsi,%r8,1),%rsi | test %rsi,%rsi | je c62b1
-  std.rt.buf_free_bytes+0x1cc: and $0x7fff8,%r9d | mov (%rsi,%r9,1),%rsi | bt %r8,%rsi | jae c62b1
-  std.rt.buf_free_bytes+0x1d2: bt %r8,%rsi | jae c62b1 | cmp $0x8,%rcx | jb c64fe
-  std.rt.buf_free_bytes+0x1e8: and $0xffffffffffffc000,%rsi | mov (%rsi),%r8 | cmp %rcx,%r8 | jne c64fe
-  std.rt.buf_free_bytes+0x1ff: mov %ebx,%r8d | and $0x3f80,%r8d | cmp $0x180,%r8d | jb c64fe
-  std.rt.buf_free_bytes+0x21b: shl $0x5,%r8d | or $0x1f,%r8d | test %ebx,%r8d | jne c64fe
-  std.rt.buf_free_bytes+0x22b: mov 0x38(%rsi),%rsi | dec %rsi | cmp %rdi,%rsi | jne c64fe
-  std.rt.buf_free_bytes+0x235: cmp %rdi,%rsi | jne c64fe | cmp $0x8,%rdx | jb c6369
-  std.rt.buf_free_bytes+0x24c: mov 0x8(%rdx),%rsi | and $0x1ff,%esi | cmp $0xff,%rsi | ja c650a
-  std.rt.buf_free_bytes+0x26a: mov %rdx,(%rbx) | mov %rsi,0x8(%rbx) | cmp $0x20,%r14 | ja c647c
-  std.rt.buf_free_bytes+0x28f: mov 0x198bf(%rip),%rdx # dfbc8 | sub %rax,%rdx | cmp %rdx,%rcx | jae c63dc
-  std.rt.buf_free_bytes+0x2b3: lea 0x19758(%rip),%rcx # dfa80 | mov 0x200(%rax,%rcx,1),%rax | test %rax,%rax | je c63dc
-  std.rt.buf_free_bytes+0x2d3: and $0x7fff8,%edx | mov (%rax,%rdx,1),%rax | bt %rcx,%rax | jae c63dc
-  std.rt.buf_free_bytes+0x2ff: mov %rdx,(%rbx) | movq $0x1,0x8(%rbx) | cmp $0x8,%rcx | jae c63e9
-  std.rt.buf_free_bytes+0x305: cmp $0x8,%rcx | jae c63e9 | cmp $0x20,%r14 | jbe c6456
-  std.rt.buf_free_bytes+0x36d: call c3dc0 | jmp c6534 | cmp $0x20,%r14 | ja c647c
-  std.rt.buf_free_bytes+0x383: jmp c6534 | mov 0x8(%rax),%rdx | cmp %rdx,%rbx | je c653b
-  std.rt.buf_free_bytes+0x38d: cmp %rdx,%rbx | je c653b | cmp $0x8,%rdx | jb c6485
-  std.rt.buf_free_bytes+0x39a: jb c6485 | mov 0x8(%rdx),%rcx | cmp $0x100,%rcx | jb c6489
-  std.rt.buf_free_bytes+0x3b6: call c67e0 | jmp c6534 | cmp $0x21,%r14 | jae c64a6
-  std.rt.buf_free_bytes+0x42f: jmp c6534 | mov $0x1,%edx | cmp $0x41,%r14 | jb c64d7
-  std.rt.buf_free_bytes+0x43d: jb c64d7 | mov $0xf,%edx | cmp $0x1008,%r14 | ja c64d7
-  std.rt.buf_free_bytes+0x106: shr $0x27,%rcx | and $0x1f8,%ecx | lea 0x198fa(%rip),%rdx # dfa80 | mov 0x200(%rcx,%rdx,1),%rcx
+  std.rt.buf_free_bytes+0x56: cmp $0x21,%r14 | setae %cl | test $0x4,%dl | jne f91cc
+  std.rt.buf_free_bytes+0x64: jne f91cc | mov 0x1a4a6(%rip),%edx # 113588 | neg %edx | jno f91cc
+  std.rt.buf_free_bytes+0x6e: neg %edx | jno f91cc | cmp $0x20,%r14 | jbe f93fc
+  std.rt.buf_free_bytes+0x7b: jbe f93fc | mov 0x10(%rax),%rdx | cmp %rdx,%rbx | je f953b
+  std.rt.buf_free_bytes+0x85: cmp %rdx,%rbx | je f953b | cmp $0x8,%rdx | jb f9464
+  std.rt.buf_free_bytes+0x96: jb f9464 | mov 0x8(%rdx),%rcx | cmp $0x100,%rcx | jb f9468
+  std.rt.buf_free_bytes+0x111: lea 0x1a3fa(%rip),%rdx # 113580 | mov 0x200(%rcx,%rdx,1),%rcx | test %rcx,%rcx | je f91b3
+  std.rt.buf_free_bytes+0x12d: and $0x7fff8,%esi | mov (%rcx,%rsi,1),%rcx | bt %rdx,%rcx | jb f951a
+  std.rt.buf_free_bytes+0x15d: setae %dl | mov 0x8(%rax,%rdx,8),%rdx | cmp %rdx,%rbx | je f953b
+  std.rt.buf_free_bytes+0x184: mov 0x1a4ca(%rip),%r9 # 1136c8 | sub %rsi,%r9 | cmp %r9,%r8 | jae f92b1
+  std.rt.buf_free_bytes+0x1a9: lea 0x1a362(%rip),%r8 # 113580 | mov 0x200(%rsi,%r8,1),%rsi | test %rsi,%rsi | je f92b1
+  std.rt.buf_free_bytes+0x1cc: and $0x7fff8,%r9d | mov (%rsi,%r9,1),%rsi | bt %r8,%rsi | jae f92b1
+  std.rt.buf_free_bytes+0x1d2: bt %r8,%rsi | jae f92b1 | cmp $0x8,%rcx | jb f94fe
+  std.rt.buf_free_bytes+0x1e8: and $0xffffffffffffc000,%rsi | mov (%rsi),%r8 | cmp %rcx,%r8 | jne f94fe
+  std.rt.buf_free_bytes+0x1ff: mov %ebx,%r8d | and $0x3f80,%r8d | cmp $0x180,%r8d | jb f94fe
+  std.rt.buf_free_bytes+0x21b: shl $0x5,%r8d | or $0x1f,%r8d | test %ebx,%r8d | jne f94fe
+  std.rt.buf_free_bytes+0x22b: mov 0x38(%rsi),%rsi | dec %rsi | cmp %rdi,%rsi | jne f94fe
+  std.rt.buf_free_bytes+0x235: cmp %rdi,%rsi | jne f94fe | cmp $0x8,%rdx | jb f9369
+  std.rt.buf_free_bytes+0x24c: mov 0x8(%rdx),%rsi | and $0x1ff,%esi | cmp $0xff,%rsi | ja f950a
+  std.rt.buf_free_bytes+0x26a: mov %rdx,(%rbx) | mov %rsi,0x8(%rbx) | cmp $0x20,%r14 | ja f947c
+  std.rt.buf_free_bytes+0x28f: mov 0x1a3bf(%rip),%rdx # 1136c8 | sub %rax,%rdx | cmp %rdx,%rcx | jae f93dc
+  std.rt.buf_free_bytes+0x2b3: lea 0x1a258(%rip),%rcx # 113580 | mov 0x200(%rax,%rcx,1),%rax | test %rax,%rax | je f93dc
+  std.rt.buf_free_bytes+0x2d3: and $0x7fff8,%edx | mov (%rax,%rdx,1),%rax | bt %rcx,%rax | jae f93dc
+  std.rt.buf_free_bytes+0x2ff: mov %rdx,(%rbx) | movq $0x1,0x8(%rbx) | cmp $0x8,%rcx | jae f93e9
+  std.rt.buf_free_bytes+0x305: cmp $0x8,%rcx | jae f93e9 | cmp $0x20,%r14 | jbe f9456
+  std.rt.buf_free_bytes+0x36d: call f6dc0 | jmp f9534 | cmp $0x20,%r14 | ja f947c
+  std.rt.buf_free_bytes+0x383: jmp f9534 | mov 0x8(%rax),%rdx | cmp %rdx,%rbx | je f953b
+  std.rt.buf_free_bytes+0x38d: cmp %rdx,%rbx | je f953b | cmp $0x8,%rdx | jb f9485
+  std.rt.buf_free_bytes+0x39a: jb f9485 | mov 0x8(%rdx),%rcx | cmp $0x100,%rcx | jb f9489
+  std.rt.buf_free_bytes+0x3b6: call f97e0 | jmp f9534 | cmp $0x21,%r14 | jae f94a6
+  std.rt.buf_free_bytes+0x42f: jmp f9534 | mov $0x1,%edx | cmp $0x41,%r14 | jb f94d7
+  std.rt.buf_free_bytes+0x43d: jb f94d7 | mov $0xf,%edx | cmp $0x1008,%r14 | ja f94d7
+  std.rt.buf_free_bytes+0x106: shr $0x27,%rcx | and $0x1f8,%ecx | lea 0x1a3fa(%rip),%rdx # 113580 | mov 0x200(%rcx,%rdx,1),%rcx
   std.rt.buf_free_bytes+0x125: mov %rbx,%rsi | shr $0x17,%rsi | and $0x7fff8,%esi | mov (%rcx,%rsi,1),%rcx
   std.rt.buf_free_bytes+0x155: xor %edx,%edx | cmp $0x21,%r14 | setae %dl | mov 0x8(%rax,%rdx,8),%rdx
-  std.rt.buf_free_bytes+0x19e: shr $0x27,%rsi | and $0x1f8,%esi | lea 0x19862(%rip),%r8 # dfa80 | mov 0x200(%rsi,%r8,1),%rsi
+  std.rt.buf_free_bytes+0x19e: shr $0x27,%rsi | and $0x1f8,%esi | lea 0x1a362(%rip),%r8 # 113580 | mov 0x200(%rsi,%r8,1),%rsi
   std.rt.buf_free_bytes+0x1c4: mov %rbx,%r9 | shr $0x17,%r9 | and $0x7fff8,%r9d | mov (%rsi,%r9,1),%rsi
-  std.rt.buf_free_bytes+0x2a8: shr $0x27,%rax | and $0x1f8,%eax | lea 0x19758(%rip),%rcx # dfa80 | mov 0x200(%rax,%rcx,1),%rax
+  std.rt.buf_free_bytes+0x2a8: shr $0x27,%rax | and $0x1f8,%eax | lea 0x1a258(%rip),%rcx # 113580 | mov 0x200(%rax,%rcx,1),%rax
   std.rt.buf_free_bytes+0x2cb: mov %rbx,%rdx | shr $0x17,%rdx | and $0x7fff8,%edx | mov (%rax,%rdx,1),%rax
-  std.rt.buf_free_bytes+0x453: shr $0x5,%eax | and $0x7f,%eax | lea -0xaf743(%rip),%rcx # 16d90 | movzbl (%rax,%rcx,1),%edx
-  std.rt.buf_free_bytes+0x4a6: mov %edi,%eax | and $0xf,%eax | lea -0xaf716(%rip),%rcx # 16e10 | movzwl (%rcx,%rax,2),%edx
-  std.rt.buf_regrow_empty_miss+0x64: mov %r12,%rcx | jmp c678e | blsr %r14,%rax | jne c6764
-  std.rt.buf_regrow_empty_miss+0x7e: mov %r12,%rax | or %r14,%rax | shr $0x20,%rax | je c677d
-  std.rt.buf_regrow_empty_miss+0x85: je c677d | mov %r12,%rax | xor %edx,%edx | div %r14
-  std.rt.buf_regrow_empty_miss+0x92: jmp c6787 | mov %r12d,%eax | xor %edx,%edx | div %r14d
-  std.rt.cache_give+0x44: data16 data16 data16 mov %fs:0x0,%rax | mov -0x838(%rax,%r15,8),%rdx | cmp %rdx,%rbx | je c6cfa
-  std.rt.cache_give+0x6f: mov 0x1905f(%rip),%r8 # dfbc8 | sub %rsi,%r8 | cmp %r8,%rdi | jae c6c1a
-  std.rt.cache_give+0x94: lea 0x18ef7(%rip),%rdi # dfa80 | mov 0x200(%rsi,%rdi,1),%rsi | test %rsi,%rsi | je c6c1a
-  std.rt.cache_give+0xb5: and $0x7fff8,%r8d | mov (%rsi,%r8,1),%rsi | bt %rdi,%rsi | jae c6c1a
-  std.rt.cache_give+0xbb: bt %rdi,%rsi | jae c6c1a | cmp $0x8,%rcx | jb c6cbe
-  std.rt.cache_give+0xd1: and $0xffffffffffffc000,%rsi | mov (%rsi),%rdi | cmp %rcx,%rdi | jne c6cbe
-  std.rt.cache_give+0xe6: mov %ebx,%edi | and $0x3fff,%edi | cmp $0x180,%rdi | jb c6cbe
-  std.rt.cache_give+0x104: dec %r8 | add $0xfffffffffffffe80,%rdi | test %r8,%rdi | jne c6cbe
-  std.rt.cache_give+0x114: mov 0x38(%rsi),%rsi | dec %rsi | cmp %r14,%rsi | jne c6cbe
-  std.rt.cache_give+0x11e: cmp %r14,%rsi | jne c6cbe | cmp $0x8,%rdx | jb c6c56
-  std.rt.cache_give+0x131: mov 0x8(%rdx),%rsi | and $0x1ff,%esi | cmp $0xff,%rsi | ja c6cdf
-  std.rt.cache_give+0x14e: mov %rdx,(%rbx) | mov %rsi,0x8(%rbx) | test %r14,%r14 | je c6c83
-  std.rt.cache_give+0x16c: mov %rdx,(%rbx) | movq $0x1,0x8(%rbx) | cmp $0x8,%rcx | jae c6c7e
-  std.rt.cache_give+0x171: cmp $0x8,%rcx | jae c6c7e | test %r14,%r14 | je c6c89
-  std.rt.cache_give+0x17a: je c6c89 | mov %rbx,0x10(%rax) | test %rbx,%rbx | jne c6c92
-  std.rt.cache_give+0x181: jne c6c92 | jmp c6cb1 | test %r14,%r14 | jne c6c50
-  std.rt.cache_give+0x190: jmp c6cb1 | mov %rbx,0x8(%rax) | test %rbx,%rbx | je c6cb1
+  std.rt.buf_free_bytes+0x453: shr $0x5,%eax | and $0x7f,%eax | lea -0xd8853(%rip),%rcx # 20c80 | movzbl (%rax,%rcx,1),%edx
+  std.rt.buf_free_bytes+0x4a6: mov %edi,%eax | and $0xf,%eax | lea -0xd88c6(%rip),%rcx # 20c60 | movzwl (%rcx,%rax,2),%edx
+  std.rt.buf_regrow_empty_miss+0x64: mov %r12,%rcx | jmp f978e | blsr %r14,%rax | jne f9764
+  std.rt.buf_regrow_empty_miss+0x7e: mov %r12,%rax | or %r14,%rax | shr $0x20,%rax | je f977d
+  std.rt.buf_regrow_empty_miss+0x85: je f977d | mov %r12,%rax | xor %edx,%edx | div %r14
+  std.rt.buf_regrow_empty_miss+0x92: jmp f9787 | mov %r12d,%eax | xor %edx,%edx | div %r14d
+  std.rt.cache_give+0x44: data16 data16 data16 mov %fs:0x0,%rax | mov -0x838(%rax,%r15,8),%rdx | cmp %rdx,%rbx | je f9cfa
+  std.rt.cache_give+0x6f: mov 0x19b5f(%rip),%r8 # 1136c8 | sub %rsi,%r8 | cmp %r8,%rdi | jae f9c1a
+  std.rt.cache_give+0x94: lea 0x199f7(%rip),%rdi # 113580 | mov 0x200(%rsi,%rdi,1),%rsi | test %rsi,%rsi | je f9c1a
+  std.rt.cache_give+0xb5: and $0x7fff8,%r8d | mov (%rsi,%r8,1),%rsi | bt %rdi,%rsi | jae f9c1a
+  std.rt.cache_give+0xbb: bt %rdi,%rsi | jae f9c1a | cmp $0x8,%rcx | jb f9cbe
+  std.rt.cache_give+0xd1: and $0xffffffffffffc000,%rsi | mov (%rsi),%rdi | cmp %rcx,%rdi | jne f9cbe
+  std.rt.cache_give+0xe6: mov %ebx,%edi | and $0x3fff,%edi | cmp $0x180,%rdi | jb f9cbe
+  std.rt.cache_give+0x104: dec %r8 | add $0xfffffffffffffe80,%rdi | test %r8,%rdi | jne f9cbe
+  std.rt.cache_give+0x114: mov 0x38(%rsi),%rsi | dec %rsi | cmp %r14,%rsi | jne f9cbe
+  std.rt.cache_give+0x11e: cmp %r14,%rsi | jne f9cbe | cmp $0x8,%rdx | jb f9c56
+  std.rt.cache_give+0x131: mov 0x8(%rdx),%rsi | and $0x1ff,%esi | cmp $0xff,%rsi | ja f9cdf
+  std.rt.cache_give+0x14e: mov %rdx,(%rbx) | mov %rsi,0x8(%rbx) | test %r14,%r14 | je f9c83
+  std.rt.cache_give+0x16c: mov %rdx,(%rbx) | movq $0x1,0x8(%rbx) | cmp $0x8,%rcx | jae f9c7e
+  std.rt.cache_give+0x171: cmp $0x8,%rcx | jae f9c7e | test %r14,%r14 | je f9c89
+  std.rt.cache_give+0x17a: je f9c89 | mov %rbx,0x10(%rax) | test %rbx,%rbx | jne f9c92
+  std.rt.cache_give+0x181: jne f9c92 | jmp f9cb1 | test %r14,%r14 | jne f9c50
+  std.rt.cache_give+0x190: jmp f9cb1 | mov %rbx,0x8(%rax) | test %rbx,%rbx | je f9cb1
   std.rt.cache_give+0x39: test %r14,%r14 | setne %r15b | data16 data16 data16 mov %fs:0x0,%rax | mov -0x838(%rax,%r15,8),%rdx
-  std.rt.cache_give+0x89: shr $0x27,%rsi | and $0x1f8,%esi | lea 0x18ef7(%rip),%rdi # dfa80 | mov 0x200(%rsi,%rdi,1),%rsi
+  std.rt.cache_give+0x89: shr $0x27,%rsi | and $0x1f8,%esi | lea 0x199f7(%rip),%rdi # 113580 | mov 0x200(%rsi,%rdi,1),%rsi
   std.rt.cache_give+0xad: mov %rbx,%r8 | shr $0x17,%r8 | and $0x7fff8,%r8d | mov (%rsi,%r8,1),%rsi
-  std.rt.cache_give_ext+0x7c: lea 0x18d0f(%rip),%rsi # dfa80 | mov 0x200(%rdx,%rsi,1),%rdx | test %rdx,%rdx | je c6e15
-  std.rt.cache_give_ext+0x9c: and $0x7fff8,%edi | mov (%rdx,%rdi,1),%rdx | bt %rsi,%rdx | jae c6e15
-  std.rt.cache_give_ext+0xa2: bt %rsi,%rdx | jae c6e15 | cmp $0x1,%r14 | ja c6eaa
-  std.rt.cache_give_ext+0xb7: lea -0x840(%r15),%rdx | mov 0x18(%rdx),%rsi | cmp $0x8,%rsi | jb c6e9e
-  std.rt.cache_give_ext+0xcd: and $0xffffffffffffc000,%rdx | mov (%rdx),%rdi | cmp %rsi,%rdi | jne c6e9e
-  std.rt.cache_give_ext+0xe2: mov %ebx,%esi | and $0x3fff,%esi | cmp $0x180,%rsi | jb c6e9e
-  std.rt.cache_give_ext+0xff: dec %rdi | add $0xfffffffffffffe80,%rsi | test %rdi,%rsi | jne c6e9e
-  std.rt.cache_give_ext+0x10f: mov 0x38(%rdx),%rdx | dec %rdx | cmp %r14,%rdx | jne c6e9e
-  std.rt.cache_give_ext+0x19c: call d81a0 | jmp c6d30 | cmp $0x1,%r14 | ja c6eaa
-  std.rt.cache_give_ext+0x1ae: shlx %r14,%rax,%rdx | jmp c6ec0 | cmp $0xe,%r14 | ja c6ebe
-  std.rt.cache_give_ext+0x71: shr $0x27,%rdx | and $0x1f8,%edx | lea 0x18d0f(%rip),%rsi # dfa80 | mov 0x200(%rdx,%rsi,1),%rdx
+  std.rt.cache_give_ext+0x7c: lea 0x1980f(%rip),%rsi # 113580 | mov 0x200(%rdx,%rsi,1),%rdx | test %rdx,%rdx | je f9e15
+  std.rt.cache_give_ext+0x9c: and $0x7fff8,%edi | mov (%rdx,%rdi,1),%rdx | bt %rsi,%rdx | jae f9e15
+  std.rt.cache_give_ext+0xa2: bt %rsi,%rdx | jae f9e15 | cmp $0x1,%r14 | ja f9eaa
+  std.rt.cache_give_ext+0xb7: lea -0x840(%r15),%rdx | mov 0x18(%rdx),%rsi | cmp $0x8,%rsi | jb f9e9e
+  std.rt.cache_give_ext+0xcd: and $0xffffffffffffc000,%rdx | mov (%rdx),%rdi | cmp %rsi,%rdi | jne f9e9e
+  std.rt.cache_give_ext+0xe2: mov %ebx,%esi | and $0x3fff,%esi | cmp $0x180,%rsi | jb f9e9e
+  std.rt.cache_give_ext+0xff: dec %rdi | add $0xfffffffffffffe80,%rsi | test %rdi,%rsi | jne f9e9e
+  std.rt.cache_give_ext+0x10f: mov 0x38(%rdx),%rdx | dec %rdx | cmp %r14,%rdx | jne f9e9e
+  std.rt.cache_give_ext+0x19c: call 10b1a0 | jmp f9d30 | cmp $0x1,%r14 | ja f9eaa
+  std.rt.cache_give_ext+0x1ae: shlx %r14,%rax,%rdx | jmp f9ec0 | cmp $0xe,%r14 | ja f9ebe
+  std.rt.cache_give_ext+0x71: shr $0x27,%rdx | and $0x1f8,%edx | lea 0x1980f(%rip),%rsi # 113580 | mov 0x200(%rdx,%rsi,1),%rdx
   std.rt.cache_give_ext+0x94: mov %rbx,%rdi | shr $0x17,%rdi | and $0x7fff8,%edi | mov (%rdx,%rdi,1),%rdx
-  std.rt.cache_give_ext+0x1b7: cmp $0xe,%r14 | ja c6ebe | lea -0xb00a7(%rip),%rax # 16e10 | movzwl (%rax,%r14,2),%edx
-  std.rt.buf_regrow_u8_val+0xd3: ja c7cee | mov 0x8(%rcx),%rsi | cmp $0x8,%rsi | jb c7e1b
-  std.rt.buf_regrow_u8_val+0xfc: jae c7d17 | mov 0x10(%rcx),%rsi | cmp $0x8,%rsi | jb c7e29
-  std.rt.buf_regrow_u8_val+0x177: add %rdx,-0x608(%rax) | add $0xfffffffffffffff8,%rdx | cmp $0x1,%r14 | jne c7d81
-  std.rt.buf_regrow_u8_val+0x186: mov %rdx,%rcx | jmp c7e05 | blsr %r14,%rax | jne c7d96
-  std.rt.buf_regrow_u8_val+0x1a0: mov %rdx,%rax | or %r14,%rax | shr $0x20,%rax | je c7df5
-  std.rt.buf_regrow_u8_val+0x217: cmp %rcx,%r13 | cmovae %rcx,%r13 | test %rsi,%rsi | jne c7e51
+  std.rt.cache_give_ext+0x1b7: cmp $0xe,%r14 | ja f9ebe | lea -0xd9257(%rip),%rax # 20c60 | movzwl (%rax,%r14,2),%edx
+  std.rt.buf_regrow_u8_val+0xd3: ja facee | mov 0x8(%rcx),%rsi | cmp $0x8,%rsi | jb fae1b
+  std.rt.buf_regrow_u8_val+0xfc: jae fad17 | mov 0x10(%rcx),%rsi | cmp $0x8,%rsi | jb fae29
+  std.rt.buf_regrow_u8_val+0x177: add %rdx,-0x608(%rax) | add $0xfffffffffffffff8,%rdx | cmp $0x1,%r14 | jne fad81
+  std.rt.buf_regrow_u8_val+0x186: mov %rdx,%rcx | jmp fae05 | blsr %r14,%rax | jne fad96
+  std.rt.buf_regrow_u8_val+0x1a0: mov %rdx,%rax | or %r14,%rax | shr $0x20,%rax | je fadf5
+  std.rt.buf_regrow_u8_val+0x217: cmp %rcx,%r13 | cmovae %rcx,%r13 | test %rsi,%rsi | jne fae51
   std.rt.buf_regrow_u8_val+0x164: mov %rsi,%r9 | shr $0xc,%r9 | xor (%rsi),%r9 | mov %r9,(%rcx,%rdi,8)
   std.rt.buf_regrow_u8_val+0x205: mov %eax,%ecx | imul %rcx,%r14 | mov %r14,%rdx | movq $0x0,(%rsi,%rdx,1)
-  std.rt.buf_regrow_u8_val+0x1a7: je c7df5 | mov %rdx,%rax | xor %edx,%edx | div %r14
-  std.rt.buf_regrow_u8_val+0x1f9: jmp c7e46 | mov %edx,%eax | xor %edx,%edx | div %r14d
-  std.rt.buf_regrow_u8_val_slow+0xf5: mov %rax,%rcx | or %r12,%rcx | shr $0x20,%rcx | je c7fcd
-  std.rt.buf_regrow_u8_val_slow+0x193: call c4e50 | mov %rax,%r10 | test %r14,%r14 | jne c7f1c
-  std.rt.buf_regrow_u8_val_slow+0xf9: shr $0x20,%rcx | je c7fcd | xor %edx,%edx | div %r12
-  std.rt.buf_regrow_u8_val_slow+0x12f: movzwl (%rax,%r8,2),%eax | jmp c7f72 | xor %edx,%edx | div %r12d
-  std.rt.buf_grow_val_aligned+0xa7: ja c9ba7 | mov 0x8(%r8),%rcx | cmp $0x7,%rcx | jbe c9cd0
-  std.rt.buf_grow_val_aligned+0xcb: addq $0x20,-0x608(%rax) | lea -0x1(%rbx),%rax | cmp $0x4,%rax | jae c9c7c
-  std.rt.buf_grow_val_aligned+0xf5: ja c9bd8 | mov 0x10(%r8),%rcx | cmp $0x8,%rcx | jb c9cd9
-  std.rt.buf_grow_val_aligned+0xd8: cmp $0x4,%rax | jae c9c7c | lea -0xc2a58(%rip),%rax # 7140 | mov -0x8(%rax,%rbx,8),%rdx
-  std.rt.buf_grow_val_miss+0xaa: jmp c9de3 | lea -0x1(%rbx),%rax | cmp $0x4,%rax | jae c9dda
-  std.rt.buf_grow_val_miss+0xb3: cmp $0x4,%rax | jae c9dda | lea -0xc2c83(%rip),%rax # 7140 | mov -0x8(%rax,%rbx,8),%rdx
-  std.rt.buf_grow_val_slow+0xd5: shlx %rcx,%rax,%rax | mov %rcx,%r8 | sub $0x8,%rax | jb c9f88
-  std.rt.buf_grow_val_slow+0xf2: shrx %rcx,%rax,%r14 | jmp c9f22 | xor %edx,%edx | div %r15d
-  std.rt.buf_resize_aligned+0x195: jne ca197 | mov 0x10(%rax),%rdi | cmp $0x7,%rdi | jbe ca24f
-  std.rt.buf_resize_aligned+0x1b7: mov 0x8(%rax),%rdi | cmp $0x8,%rdi | mov -0x30(%rbp),%rbx | jb ca24f
-  std.rt.buf_resize_aligned+0x1ed: jbe ca24f | mov (%rax,%r14,8),%rdi | cmp $0x8,%rdi | jb ca24f
-  std.rt.buf_resize_aligned+0x253: test %rbx,%rbx | cmove %r12,%rdx | test %rdx,%rdx | je ca223
-  std.rt.buf_resize_aligned+0x266: call d9b20 | mov %r12,%rdi | test %rbx,%rbx | je ca23d
-  std.rt.buf_resize_aligned+0x3fa: and $0xf,%dl | shrx %rdx,%rcx,%rdx | test %rdx,%rdx | je ca3e6
-  std.rt.buf_resize_aligned+0x1e5: mov 0x18(%rax),%rax | cmp $0x7,%rax | jbe ca24f | mov (%rax,%r14,8),%rdi
+  std.rt.buf_regrow_u8_val+0x1a7: je fadf5 | mov %rdx,%rax | xor %edx,%edx | div %r14
+  std.rt.buf_regrow_u8_val+0x1f9: jmp fae46 | mov %edx,%eax | xor %edx,%edx | div %r14d
+  std.rt.buf_regrow_u8_val_slow+0xf5: mov %rax,%rcx | or %r12,%rcx | shr $0x20,%rcx | je fafcd
+  std.rt.buf_regrow_u8_val_slow+0x193: call f7e50 | mov %rax,%r10 | test %r14,%r14 | jne faf1c
+  std.rt.buf_regrow_u8_val_slow+0xf9: shr $0x20,%rcx | je fafcd | xor %edx,%edx | div %r12
+  std.rt.buf_regrow_u8_val_slow+0x12f: movzwl (%rax,%r8,2),%eax | jmp faf72 | xor %edx,%edx | div %r12d
+  std.rt.buf_grow_val_aligned+0xa7: ja fcba7 | mov 0x8(%r8),%rcx | cmp $0x7,%rcx | jbe fccd0
+  std.rt.buf_grow_val_aligned+0xcb: addq $0x20,-0x608(%rax) | lea -0x1(%rbx),%rax | cmp $0x4,%rax | jae fcc7c
+  std.rt.buf_grow_val_aligned+0xf5: ja fcbd8 | mov 0x10(%r8),%rcx | cmp $0x8,%rcx | jb fccd9
+  std.rt.buf_grow_val_aligned+0xd8: cmp $0x4,%rax | jae fcc7c | lea -0xf6db8(%rip),%rax # 5de0 | mov -0x8(%rax,%rbx,8),%rdx
+  std.rt.buf_grow_val_miss+0xaa: jmp fcde3 | lea -0x1(%rbx),%rax | cmp $0x4,%rax | jae fcdda
+  std.rt.buf_grow_val_miss+0xb3: cmp $0x4,%rax | jae fcdda | lea -0xf6fe3(%rip),%rax # 5de0 | mov -0x8(%rax,%rbx,8),%rdx
+  std.rt.buf_grow_val_slow+0xd5: shlx %rcx,%rax,%rax | mov %rcx,%r8 | sub $0x8,%rax | jb fcf88
+  std.rt.buf_grow_val_slow+0xf2: shrx %rcx,%rax,%r14 | jmp fcf22 | xor %edx,%edx | div %r15d
+  std.rt.buf_resize_aligned+0x195: jne fd197 | mov 0x10(%rax),%rdi | cmp $0x7,%rdi | jbe fd24f
+  std.rt.buf_resize_aligned+0x1b7: mov 0x8(%rax),%rdi | cmp $0x8,%rdi | mov -0x30(%rbp),%rbx | jb fd24f
+  std.rt.buf_resize_aligned+0x1ed: jbe fd24f | mov (%rax,%r14,8),%rdi | cmp $0x8,%rdi | jb fd24f
+  std.rt.buf_resize_aligned+0x253: test %rbx,%rbx | cmove %r12,%rdx | test %rdx,%rdx | je fd223
+  std.rt.buf_resize_aligned+0x266: call 10cd60 | mov %r12,%rdi | test %rbx,%rbx | je fd23d
+  std.rt.buf_resize_aligned+0x3fa: and $0xf,%dl | shrx %rdx,%rcx,%rdx | test %rdx,%rdx | je fd3e6
+  std.rt.buf_resize_aligned+0x1e5: mov 0x18(%rax),%rax | cmp $0x7,%rax | jbe fd24f | mov (%rax,%r14,8),%rdi
   std.rt.buf_resize_aligned+0x1fd: mov %rdi,%rcx | shr $0xc,%rcx | xor (%rdi),%rcx | mov %rcx,(%rax,%r14,8)
   std.rt.buf_resize_aligned+0x43a: mov %rax,(%r14) | inc %rcx | mov %rcx,0x8(%r14) | mov %r14,(%rbx,%r12,8)
-  std.rt.buf_resize_realloc+0x9e: test %eax,%eax | je ca537 | bt $0x26,%r15 | jb ca546
-  std.rt.buf_resize_realloc+0x120: mov %rbx,%rsi | call d9ba0 | test %rax,%rax | jne ca4f5
-  std.rt.buf_resize_realloc+0x134: mov %rax,%rcx | or $0x2,%rcx | lock cmpxchg %rcx,0x155bc(%rip) # dfb30 | je ca581
-  std.rt.buf_resize_realloc+0x13f: je ca581 | mov 0x155b3(%rip),%rax # dfb30 | test $0x2,%al | je ca564
-  std.rt.pool_env_scan_byte+0x3d: jne ca921 | mov %rsi,%rax | inc %rax | je ca982
-  std.rt.pool_env_scan_byte+0x47: inc %rax | je ca982 | cmp $0xe,%rax | jae ca921
-  std.rt.pool_env_scan_byte+0x7a: movzbl %r8b,%edx | cmovae %ecx,%edx | cmp %dl,%sil | je ca92e
-  std.rt.pool_env_scan_byte+0xad: jmp ca971 | mov 0x8(%rsi),%rax | test %r8b,%r8b | je ca94a
-  std.rt.pool_env_scan_byte+0xb7: je ca94a | add $0xd0,%r8b | cmp $0xa,%r8b | jae ca914
-  std.rt.pool_env_scan_byte+0xc1: jae ca914 | mov $0xa,%ecx | mul %rcx | jo ca976
-  std.rt.pool_env_scan_byte+0xca: jo ca976 | movzbl %r8b,%ecx | add %rcx,%rax | jb ca976
-  std.rt.pool_env_scan_byte+0xd2: add %rcx,%rax | jb ca976 | cmp $0x1001,%rax | jb ca966
-  std.copy_bytes_bulk+0x9d: vmovups %ymm0,(%r8,%rdx,1) | cmp %rcx,%rax | jae caa6c | vmovups -0x20(%rsi,%rcx,1),%ymm0
-  std.copy_bytes_bulk+0xa6: jae caa6c | vmovups -0x20(%rsi,%rcx,1),%ymm0 | mov (%rdi),%rax | vmovups %ymm0,-0x20(%rax,%rcx,1)
-  std.bytes_reserve_slow+0x33: jae cb85c | nopw 0x0(%rax,%rax,1) | test %rax,%rax | js cb882
-  std.bytes_reserve_slow+0x3b: js cb882 | add %rax,%rax | cmp %r8,%rax | jb cb840
-  std.bytes_reserve_slow+0x78: ret | mov %r8,%rax | cmp %rsi,%rcx | jbe cb861
+  std.rt.buf_resize_realloc+0x9e: test %eax,%eax | je fd537 | bt $0x26,%r15 | jb fd546
+  std.rt.buf_resize_realloc+0x120: mov %rbx,%rsi | call 10cd70 | test %rax,%rax | jne fd4f5
+  std.rt.buf_resize_realloc+0x134: mov %rax,%rcx | or $0x2,%rcx | lock cmpxchg %rcx,0x160bc(%rip) # 113630 | je fd581
+  std.rt.buf_resize_realloc+0x13f: je fd581 | mov 0x160b3(%rip),%rax # 113630 | test $0x2,%al | je fd564
+  std.rt.pool_env_scan_byte+0x3d: jne fd921 | mov %rsi,%rax | inc %rax | je fd982
+  std.rt.pool_env_scan_byte+0x47: inc %rax | je fd982 | cmp $0xe,%rax | jae fd921
+  std.rt.pool_env_scan_byte+0x7a: movzbl %r8b,%edx | cmovae %ecx,%edx | cmp %dl,%sil | je fd92e
+  std.rt.pool_env_scan_byte+0xad: jmp fd971 | mov 0x8(%rsi),%rax | test %r8b,%r8b | je fd94a
+  std.rt.pool_env_scan_byte+0xb7: je fd94a | add $0xd0,%r8b | cmp $0xa,%r8b | jae fd914
+  std.rt.pool_env_scan_byte+0xc1: jae fd914 | mov $0xa,%ecx | mul %rcx | jo fd976
+  std.rt.pool_env_scan_byte+0xca: jo fd976 | movzbl %r8b,%ecx | add %rcx,%rax | jb fd976
+  std.rt.pool_env_scan_byte+0xd2: add %rcx,%rax | jb fd976 | cmp $0x1001,%rax | jb fd966
+  std.copy_bytes_bulk+0x9d: vmovups %ymm0,(%r8,%rdx,1) | cmp %rcx,%rax | jae fda6c | vmovups -0x20(%rsi,%rcx,1),%ymm0
+  std.copy_bytes_bulk+0xa6: jae fda6c | vmovups -0x20(%rsi,%rcx,1),%ymm0 | mov (%rdi),%rax | vmovups %ymm0,-0x20(%rax,%rcx,1)
+  std.bytes_reserve_slow+0x33: jae fe85c | nopw 0x0(%rax,%rax,1) | test %rax,%rax | js fe882
+  std.bytes_reserve_slow+0x3b: js fe882 | add %rax,%rax | cmp %r8,%rax | jb fe840
+  std.bytes_reserve_slow+0x78: ret | mov %r8,%rax | cmp %rsi,%rcx | jbe fe861
   std.crypto.Sha512.update+0x76: vmovups %ymm0,(%rcx) | vmovups 0x20(%rsi),%ymm0 | vmovups %ymm0,0x20(%rcx) | vmovups -0x40(%rsi,%rdx,1),%ymm0
   std.crypto.Sha512.update+0x7c: vmovups 0x20(%rsi),%ymm0 | vmovups %ymm0,0x20(%rcx) | vmovups -0x40(%rsi,%rdx,1),%ymm0 | vmovups %ymm0,-0x40(%rcx,%rdx,1)
-  std.crypto.Sha512.update+0xe2: jb cbb6e | mov (%rsi),%r8 | mov %r8,(%rcx) | mov -0x8(%rsi,%rdx,1),%rsi
+  std.crypto.Sha512.update+0xe2: jb feb6e | mov (%rsi),%r8 | mov %r8,(%rcx) | mov -0x8(%rsi,%rdx,1),%rsi
   std.crypto.Sha512.update+0xe7: mov (%rsi),%r8 | mov %r8,(%rcx) | mov -0x8(%rsi,%rdx,1),%rsi | mov %rsi,-0x8(%rcx,%rdx,1)
-  std.crypto.sha512_pad_write+0x5e: cmp $0x70,%rsi | jb d5079 | cmp $0x77,%rsi | ja d50a5
-  std.crypto.sha512_pad_write+0xa9: vmovdqu %ymm0,0x80(%rbx) | jmp d5139 | cmp $0x7b,%rsi | ja d50dd
-  std.crypto.sha512_pad_write+0xe1: vmovdqu %ymm0,0xa0(%rbx) | jmp d5139 | cmp $0x7f,%rsi | je d5101
-  std.crypto.sha512_pad_write+0x246: jmp d52b6 | mov (%r12),%rax | cmp $0x3,%r14 | ja d526d
-  std.crypto.sha512_pad_write+0x296: vmovdqu %ymm1,(%rax,%rdx,8) | add $0x4,%rdx | cmp %rdx,%rcx | jne d5280
-  std.crypto.sha512_pad_write+0x29b: cmp %rdx,%rcx | jne d5280 | cmp %rcx,%r14 | je d52b6
-  std.crypto.sha512_pad_write+0x2b4: lea 0x1(%rcx),%rdx | mov %rdx,%rcx | cmp %rdx,%r14 | jne d52a0
-  std.crypto.sha512_pad_write+0x305: vzeroupper | ret | cmp $0x67,%rsi | ja d5320
-  std.crypto.sha512_pad_write+0x324: movq $0x0,0xb8(%rbx) | jmp d5139 | cmp $0x6b,%rsi | ja d533d
-  std.crypto.sha512_pad_write+0x341: movl $0x0,0xbc(%rbx) | jmp d5139 | cmp $0x6f,%rsi | je d5139
-  std.crypto.sha512_pad_write+0x60: jb d5079 | cmp $0x77,%rsi | ja d50a5 | movq $0x0,0x50(%rbx,%rax,1)
-  std.crypto.sha512_pad_write+0xab: jmp d5139 | cmp $0x7b,%rsi | ja d50dd | movl $0x0,0x50(%rbx,%rax,1)
+  std.crypto.sha512_pad_write+0x5e: cmp $0x70,%rsi | jb 108079 | cmp $0x77,%rsi | ja 1080a5
+  std.crypto.sha512_pad_write+0xa9: vmovdqu %ymm0,0x80(%rbx) | jmp 108139 | cmp $0x7b,%rsi | ja 1080dd
+  std.crypto.sha512_pad_write+0xe1: vmovdqu %ymm0,0xa0(%rbx) | jmp 108139 | cmp $0x7f,%rsi | je 108101
+  std.crypto.sha512_pad_write+0x246: jmp 1082b6 | mov (%r12),%rax | cmp $0x3,%r14 | ja 10826d
+  std.crypto.sha512_pad_write+0x296: vmovdqu %ymm1,(%rax,%rdx,8) | add $0x4,%rdx | cmp %rdx,%rcx | jne 108280
+  std.crypto.sha512_pad_write+0x29b: cmp %rdx,%rcx | jne 108280 | cmp %rcx,%r14 | je 1082b6
+  std.crypto.sha512_pad_write+0x2b4: lea 0x1(%rcx),%rdx | mov %rdx,%rcx | cmp %rdx,%r14 | jne 1082a0
+  std.crypto.sha512_pad_write+0x305: vzeroupper | ret | cmp $0x67,%rsi | ja 108320
+  std.crypto.sha512_pad_write+0x324: movq $0x0,0xb8(%rbx) | jmp 108139 | cmp $0x6b,%rsi | ja 10833d
+  std.crypto.sha512_pad_write+0x341: movl $0x0,0xbc(%rbx) | jmp 108139 | cmp $0x6f,%rsi | je 108139
+  std.crypto.sha512_pad_write+0x60: jb 108079 | cmp $0x77,%rsi | ja 1080a5 | movq $0x0,0x50(%rbx,%rax,1)
+  std.crypto.sha512_pad_write+0xab: jmp 108139 | cmp $0x7b,%rsi | ja 1080dd | movl $0x0,0x50(%rbx,%rax,1)
   std.crypto.sha512_pad_write+0xef: mov $0x7f,%ecx | sub %rsi,%rcx | lea (%r15,%rax,1),%rdx | movb $0x0,0x50(%rbx,%rax,1)
   std.crypto.sha512_pad_write+0xf6: lea (%r15,%rax,1),%rdx | movb $0x0,0x50(%rbx,%rax,1) | shr $1,%ecx | movb $0x0,(%rcx,%rdx,1)
-  std.crypto.sha512_pad_write+0x280: xor %edx,%edx | vbroadcasti128 -0xcecfe(%rip),%ymm0 # 6580 | xchg %ax,%ax | vmovdqu (%rbx,%rdx,8),%ymm1
+  std.crypto.sha512_pad_write+0x280: xor %edx,%edx | vbroadcasti128 -0x102fee(%rip),%ymm0 # 5290 | xchg %ax,%ax | vmovdqu (%rbx,%rdx,8),%ymm1
   std.crypto.sha512_pad_write+0x28a: xchg %ax,%ax | vmovdqu (%rbx,%rdx,8),%ymm1 | vpshufb %ymm0,%ymm1,%ymm1 | vmovdqu %ymm1,(%rax,%rdx,8)
-  std.crypto.sha512_pad_write+0x2a0: cmp %rcx,%r14 | je d52b6 | nopl (%rax) | mov (%rbx,%rcx,8),%rdx
-  std.crypto.sha512_pad_write+0x2a4: je d52b6 | nopl (%rax) | mov (%rbx,%rcx,8),%rdx | movbe %rdx,(%rax,%rcx,8)
-  std.crypto.sha512_pad_write+0x307: ret | cmp $0x67,%rsi | ja d5320 | movq $0x0,0x50(%rbx,%rax,1)
-  std.crypto.sha512_pad_write+0x326: jmp d5139 | cmp $0x6b,%rsi | ja d533d | movl $0x0,0x50(%rbx,%rax,1)
+  std.crypto.sha512_pad_write+0x2a0: cmp %rcx,%r14 | je 1082b6 | nopl (%rax) | mov (%rbx,%rcx,8),%rdx
+  std.crypto.sha512_pad_write+0x2a4: je 1082b6 | nopl (%rax) | mov (%rbx,%rcx,8),%rdx | movbe %rdx,(%rax,%rcx,8)
+  std.crypto.sha512_pad_write+0x307: ret | cmp $0x67,%rsi | ja 108320 | movq $0x0,0x50(%rbx,%rax,1)
+  std.crypto.sha512_pad_write+0x326: jmp 108139 | cmp $0x6b,%rsi | ja 10833d | movl $0x0,0x50(%rbx,%rax,1)
   std.crypto.sha512_pad_write+0x353: mov $0x6f,%ecx | sub %rsi,%rcx | lea (%r15,%rax,1),%rdx | movb $0x0,0x50(%rbx,%rax,1)
   std.crypto.sha512_pad_write+0x35a: lea (%r15,%rax,1),%rdx | movb $0x0,0x50(%rbx,%rax,1) | shr $1,%ecx | movb $0x0,(%rcx,%rdx,1)
-  std.crypto.sha512_update_blocks+0xa1: xor %r12d,%r12d | jmp d54ad | cmp $0x20,%r12 | jb d55cc
-  std.crypto.sha512_update_blocks+0x11b: mov %r8,-0x38(%rbp) | add %r8,%r12 | cmp $0xff,%r14 | ja d5505
-  std.crypto.sha512_update_blocks+0x166: mov $0x1d,%r8d | call cfe00 | test %r14b,%r14b | jns d5548
-  std.crypto.sha512_update_blocks+0x1d5: vmovups %ymm0,0x10(%rbx,%rax,1) | jmp d55a1 | cmp $0x20,%rax | jb d55f2
-  std.crypto.sha512_update_blocks+0x210: vzeroupper | ret | cmp $0x10,%r12 | jb d5611
-  std.crypto.sha512_update_blocks+0x236: vmovups %xmm0,-0x10(%r12,%rax,1) | jmp d5482 | cmp $0x10,%rax | jb d5631
-  std.crypto.sha512_update_blocks+0x255: vmovups %xmm0,0x40(%rbx,%rax,1) | jmp d55ae | cmp $0x8,%r12 | jb d564d
-  std.crypto.sha512_update_blocks+0x275: mov %rax,-0x8(%r12,%rdx,1) | jmp d5482 | cmp $0x8,%rax | jb d566c
-  std.crypto.sha512_update_blocks+0x291: mov %rcx,0x48(%rbx,%rax,1) | jmp d55ae | cmp $0x4,%r12 | jb d5686
-  std.crypto.sha512_update_blocks+0x2b0: mov %eax,-0x4(%r12,%rdx,1) | jmp d5482 | cmp $0x4,%rax | jb d56b8
-  std.crypto.sha512_update_blocks+0x2c9: mov %ecx,0x4c(%rbx,%rax,1) | jmp d55ae | test %r12,%r12 | je d5482
-  std.crypto.sha512_update_blocks+0xac: cmp $0x20,%r12 | jb d55cc | vmovups (%r8),%ymm0 | vmovups %ymm0,(%rsi,%rax,1)
-  std.crypto.sha512_update_blocks+0x217: cmp $0x10,%r12 | jb d5611 | vmovups (%r8),%xmm0 | vmovups %xmm0,(%rsi,%rax,1)
+  std.crypto.sha512_update_blocks+0xa1: xor %r12d,%r12d | jmp 1084ad | cmp $0x20,%r12 | jb 1085cc
+  std.crypto.sha512_update_blocks+0x11b: mov %r8,-0x38(%rbp) | add %r8,%r12 | cmp $0xff,%r14 | ja 108505
+  std.crypto.sha512_update_blocks+0x166: mov $0x1d,%r8d | call 102e00 | test %r14b,%r14b | jns 108548
+  std.crypto.sha512_update_blocks+0x1d5: vmovups %ymm0,0x10(%rbx,%rax,1) | jmp 1085a1 | cmp $0x20,%rax | jb 1085f2
+  std.crypto.sha512_update_blocks+0x210: vzeroupper | ret | cmp $0x10,%r12 | jb 108611
+  std.crypto.sha512_update_blocks+0x236: vmovups %xmm0,-0x10(%r12,%rax,1) | jmp 108482 | cmp $0x10,%rax | jb 108631
+  std.crypto.sha512_update_blocks+0x255: vmovups %xmm0,0x40(%rbx,%rax,1) | jmp 1085ae | cmp $0x8,%r12 | jb 10864d
+  std.crypto.sha512_update_blocks+0x275: mov %rax,-0x8(%r12,%rdx,1) | jmp 108482 | cmp $0x8,%rax | jb 10866c
+  std.crypto.sha512_update_blocks+0x291: mov %rcx,0x48(%rbx,%rax,1) | jmp 1085ae | cmp $0x4,%r12 | jb 108686
+  std.crypto.sha512_update_blocks+0x2b0: mov %eax,-0x4(%r12,%rdx,1) | jmp 108482 | cmp $0x4,%rax | jb 1086b8
+  std.crypto.sha512_update_blocks+0x2c9: mov %ecx,0x4c(%rbx,%rax,1) | jmp 1085ae | test %r12,%r12 | je 108482
+  std.crypto.sha512_update_blocks+0xac: cmp $0x20,%r12 | jb 1085cc | vmovups (%r8),%ymm0 | vmovups %ymm0,(%rsi,%rax,1)
+  std.crypto.sha512_update_blocks+0x217: cmp $0x10,%r12 | jb 108611 | vmovups (%r8),%xmm0 | vmovups %xmm0,(%rsi,%rax,1)
   std.crypto.sha512_update_blocks+0x21f: vmovups (%r8),%xmm0 | vmovups %xmm0,(%rsi,%rax,1) | add %rsi,%rax | vmovups -0x10(%r8,%r12,1),%xmm0
   std.crypto.sha512_update_blocks+0x226: vmovups %xmm0,(%rsi,%rax,1) | add %rsi,%rax | vmovups -0x10(%r8,%r12,1),%xmm0 | vmovups %xmm0,-0x10(%r12,%rax,1)
-  std.crypto.sha512_update_blocks+0x242: jb d5631 | vmovups (%r15),%xmm0 | vmovups %xmm0,0x50(%rbx) | vmovups -0x10(%r8,%rsi,1),%xmm0
+  std.crypto.sha512_update_blocks+0x242: jb 108631 | vmovups (%r15),%xmm0 | vmovups %xmm0,0x50(%rbx) | vmovups -0x10(%r8,%rsi,1),%xmm0
   std.crypto.sha512_update_blocks+0x249: vmovups (%r15),%xmm0 | vmovups %xmm0,0x50(%rbx) | vmovups -0x10(%r8,%rsi,1),%xmm0 | vmovups %xmm0,0x40(%rbx,%rax,1)
-  std.crypto.sha512_update_blocks+0x25e: jb d564d | mov (%r8),%rcx | lea (%rsi,%rax,1),%rdx | mov %rcx,(%rsi,%rax,1)
+  std.crypto.sha512_update_blocks+0x25e: jb 10864d | mov (%r8),%rcx | lea (%rsi,%rax,1),%rdx | mov %rcx,(%rsi,%rax,1)
   std.crypto.sha512_update_blocks+0x262: mov (%r8),%rcx | lea (%rsi,%rax,1),%rdx | mov %rcx,(%rsi,%rax,1) | mov -0x8(%r8,%r12,1),%rax
   std.crypto.sha512_update_blocks+0x267: lea (%rsi,%rax,1),%rdx | mov %rcx,(%rsi,%rax,1) | mov -0x8(%r8,%r12,1),%rax | mov %rax,-0x8(%r12,%rdx,1)
-  std.crypto.sha512_update_blocks+0x27e: jb d566c | mov (%r15),%rcx | mov %rcx,0x50(%rbx) | mov -0x8(%r8,%rsi,1),%rcx
+  std.crypto.sha512_update_blocks+0x27e: jb 10866c | mov (%r15),%rcx | mov %rcx,0x50(%rbx) | mov -0x8(%r8,%rsi,1),%rcx
   std.crypto.sha512_update_blocks+0x283: mov (%r15),%rcx | mov %rcx,0x50(%rbx) | mov -0x8(%r8,%rsi,1),%rcx | mov %rcx,0x48(%rbx,%rax,1)
-  std.crypto.sha512_update_blocks+0x29a: jb d5686 | mov (%r8),%ecx | lea (%rsi,%rax,1),%rdx | mov %ecx,(%rsi,%rax,1)
+  std.crypto.sha512_update_blocks+0x29a: jb 108686 | mov (%r8),%ecx | lea (%rsi,%rax,1),%rdx | mov %ecx,(%rsi,%rax,1)
   std.crypto.sha512_update_blocks+0x29d: mov (%r8),%ecx | lea (%rsi,%rax,1),%rdx | mov %ecx,(%rsi,%rax,1) | mov -0x4(%r8,%r12,1),%eax
   std.crypto.sha512_update_blocks+0x2a2: lea (%rsi,%rax,1),%rdx | mov %ecx,(%rsi,%rax,1) | mov -0x4(%r8,%r12,1),%eax | mov %eax,-0x4(%r12,%rdx,1)
-  std.crypto.sha512_update_blocks+0x2b8: jb d56b8 | mov (%r15),%ecx | mov %ecx,0x50(%rbx) | mov -0x4(%r8,%rsi,1),%ecx
+  std.crypto.sha512_update_blocks+0x2b8: jb 1086b8 | mov (%r15),%ecx | mov %ecx,0x50(%rbx) | mov -0x4(%r8,%rsi,1),%ecx
   std.crypto.sha512_update_blocks+0x2bd: mov (%r15),%ecx | mov %ecx,0x50(%rbx) | mov -0x4(%r8,%rsi,1),%ecx | mov %ecx,0x4c(%rbx,%rax,1)
-  std.crypto.sha512_update_blocks+0x2d7: je d5482 | movzbl (%r8),%ecx | lea (%rsi,%rax,1),%rdx | mov %cl,(%rsi,%rax,1)
+  std.crypto.sha512_update_blocks+0x2d7: je 108482 | movzbl (%r8),%ecx | lea (%rsi,%rax,1),%rdx | mov %cl,(%rsi,%rax,1)
   std.crypto.sha512_update_blocks+0x2e0: mov %cl,(%rsi,%rax,1) | mov %r12,%rax | shr $1,%rax | movzbl (%r8,%rax,1),%ecx
   std.crypto.sha512_update_blocks+0x2e5: mov %r12,%rax | shr $1,%rax | movzbl (%r8,%rax,1),%ecx | mov %cl,(%rax,%rdx,1)
   std.crypto.sha512_update_blocks+0x2e8: shr $1,%rax | movzbl (%r8,%rax,1),%ecx | mov %cl,(%rax,%rdx,1) | movzbl -0x1(%r8,%r12,1),%eax
@@ -577,38 +636,38 @@ Not executed, or a division or variable-time instruction, with the three instruc
   std.crypto.sha512_update_blocks+0x30a: mov %rax,%rcx | shr $1,%rcx | movzbl (%r15,%rcx,1),%edx | mov %dl,0x50(%rbx,%rcx,1)
   std.crypto.sha512_update_blocks+0x30e: shr $1,%rcx | movzbl (%r15,%rcx,1),%edx | mov %dl,0x50(%rbx,%rcx,1) | movzbl -0x1(%r8,%rsi,1),%ecx
   std.crypto.sha512_update_blocks+0x314: movzbl (%r15,%rcx,1),%edx | mov %dl,0x50(%rbx,%rcx,1) | movzbl -0x1(%r8,%rsi,1),%ecx | mov %cl,0x4f(%rbx,%rax,1)
-  std.rt.buf_free_sized+0x2a: je d8103 | movabs $0x7fff424f58000000,%rax | cmp %rax,%rsi | je d8119
-  std.rt.buf_free_sized+0x3d: je d8119 | movabs $0x7fff424f58313600,%rax | cmp %rax,%rsi | jne d8130
-  std.rt.buf_free_sized+0x46: cmp %rax,%rsi | jne d8130 | test %rdi,%rdi | je d8160
-  std.rt.buf_free_sized+0x50: test %rdi,%rdi | je d8160 | test $0x8,%dil | jne d8169
-  std.rt.buf_free_sized+0x83: lea 0x60000003(%rcx),%rdx | and %rsi,%rdx | cmp %rcx,%rdx | jne d817a
-  std.rt.buf_free_sized+0x8d: cmp %rcx,%rdx | jne d817a | test $0x4,%sil | jne d8170
-  std.rt.buf_free_sized+0x9b: jne d8170 | mov 0x79af(%rip),%ecx # dfa88 | neg %ecx | jno d8170
-  std.rt.buf_free_sized+0xb2: lea -0x840(%rax),%rax | mov 0x140(%rax),%rsi | cmp %rsi,%rbx | je d8169
-  std.rt.buf_free_sized+0xb8: cmp %rsi,%rbx | je d8169 | cmp $0x10,%rsi | jb d8137
-  std.rt.buf_free_sized+0xdc: pop %rbp | jmp c6080 | test %rdi,%rdi | je d8160
-  std.rt.buf_free_sized+0x100: jmp d8160 | xor %ecx,%ecx | cmp $0x1000,%rcx | jae d8184
-  std.rt.cache_ext_new+0x3a: mov $0x10,%esi | call c9240 | test %rax,%rax | jne d81ef
-  std.rt.cache_ext_new+0x6d: jbe d82a8 | mov 0x78be(%rip),%ecx # dfac8 | cmp $0x2,%ecx | jne d82f0
-  std.rt.cache_ext_new+0x7d: jne d82f0 | mov 0x78ce(%rip),%rdx # dfae8 | test %rdx,%rdx | je d82f0
-  std.rt.cache_ext_new+0x97: mov 0x78a7(%rip),%rcx # dfad8 | mov %rax,%rsi | sub %rdi,%rsi | jb d82f0
-  std.rt.cache_ext_new+0xa0: sub %rdi,%rsi | jb d82f0 | test %rdi,%rdi | je d82f0
-  std.rt.cache_ext_new+0xa9: test %rdi,%rdi | je d82f0 | test %rcx,%rcx | je d82f0
-  std.rt.cache_ext_new+0xb6: je d82f0 | mov (%rdx),%rdx | cmp $0x3f,%rdx | ja d82f0
-  std.rt.cache_ext_new+0xc4: ja d82f0 | shrx %rdx,%rsi,%rdx | cmp %rcx,%rdx | jae d82f0
-  std.rt.cache_ext_new+0xd3: jae d82f0 | mov 0x7858(%rip),%ecx # dfac8 | cmp $0x2,%ecx | jne d8320
-  std.rt.cache_ext_new+0xe3: jne d8320 | mov 0x7868(%rip),%rdi # dfae8 | test %rdi,%rdi | je d8320
-  std.rt.cache_ext_new+0x169: ret | call c4e50 | test $0x1,%al | jne d81c8
-  std.rt.rt_host_alloc_aligned+0x2e: lea -0x8(%rbp),%rdi | call d9b90 | test %eax,%eax | jne d8b36
-  std.rt.tune_glibc_mmap+0x3c: cmpq $0x1ffff,-0x608(%rax) | jbe d98c9 | testl $0x60000005,-0x840(%rax) | jne d98c9
-  std.rt.tune_glibc_mmap+0x46: jne d98c9 | mov 0x622c(%rip),%ecx # dfa80 | test %ecx,%ecx | jne d98c9
-  std.rt.tune_glibc_mmap+0x5a: mov %rax,%rbx | xor %eax,%eax | lock cmpxchg %ecx,0x6216(%rip) # dfa80 | jne d98c9
-  std.rt.tune_glibc_mmap+0x66: jne d98c9 | mov 0x638d(%rip),%rax # dfc00 | test %rax,%rax | je d9888
-  std.rt.tune_glibc_mmap+0x6c: test %rax,%rax | je d9888 | add $0x4,%rax | jb d9928
-  std.rt.tune_glibc_mmap+0x76: jb d9928 | mov (%rax),%eax | test %eax,%eax | jne d98c9
-  std.rt.tune_glibc_mmap+0x7f: jne d98c9 | call bf3c0 | test $0x1,%al | jne d98c9
-  std.rt.tune_glibc_mmap+0x8d: lea -0x840(%rbx),%rax | mov (%rax),%rax | test %eax,%eax | jns d98d2
-  std.rt.tune_glibc_mmap+0x94: test %eax,%eax | jns d98d2 | test $0x60000001,%eax | jne d98c9
-  std.rt.tune_glibc_mmap+0xb7: cmove %rbx,%rdi | call d8340 | test $0x1,%al | je d98e0
-  std.rt.tune_glibc_mmap+0xcc: ret | call c4e50 | test $0x60000001,%eax | jne d98c9
-  std.rt.tune_glibc_mmap+0xf9: xor %edi,%edi | call c3c60 | test %rax,%rax | je d98c9
+  std.rt.buf_free_sized+0x2a: je 10b103 | movabs $0x7fff424f58000000,%rax | cmp %rax,%rsi | je 10b119
+  std.rt.buf_free_sized+0x3d: je 10b119 | movabs $0x7fff424f58313600,%rax | cmp %rax,%rsi | jne 10b130
+  std.rt.buf_free_sized+0x46: cmp %rax,%rsi | jne 10b130 | test %rdi,%rdi | je 10b160
+  std.rt.buf_free_sized+0x50: test %rdi,%rdi | je 10b160 | test $0x8,%dil | jne 10b169
+  std.rt.buf_free_sized+0x83: lea 0x60000003(%rcx),%rdx | and %rsi,%rdx | cmp %rcx,%rdx | jne 10b17a
+  std.rt.buf_free_sized+0x8d: cmp %rcx,%rdx | jne 10b17a | test $0x4,%sil | jne 10b170
+  std.rt.buf_free_sized+0x9b: jne 10b170 | mov 0x84af(%rip),%ecx # 113588 | neg %ecx | jno 10b170
+  std.rt.buf_free_sized+0xb2: lea -0x840(%rax),%rax | mov 0x140(%rax),%rsi | cmp %rsi,%rbx | je 10b169
+  std.rt.buf_free_sized+0xb8: cmp %rsi,%rbx | je 10b169 | cmp $0x10,%rsi | jb 10b137
+  std.rt.buf_free_sized+0xdc: pop %rbp | jmp f9080 | test %rdi,%rdi | je 10b160
+  std.rt.buf_free_sized+0x100: jmp 10b160 | xor %ecx,%ecx | cmp $0x1000,%rcx | jae 10b184
+  std.rt.cache_ext_new+0x3a: mov $0x10,%esi | call fc240 | test %rax,%rax | jne 10b1ef
+  std.rt.cache_ext_new+0x6d: jbe 10b2a8 | mov 0x83be(%rip),%ecx # 1135c8 | cmp $0x2,%ecx | jne 10b2f0
+  std.rt.cache_ext_new+0x7d: jne 10b2f0 | mov 0x83ce(%rip),%rdx # 1135e8 | test %rdx,%rdx | je 10b2f0
+  std.rt.cache_ext_new+0x97: mov 0x83a7(%rip),%rcx # 1135d8 | mov %rax,%rsi | sub %rdi,%rsi | jb 10b2f0
+  std.rt.cache_ext_new+0xa0: sub %rdi,%rsi | jb 10b2f0 | test %rdi,%rdi | je 10b2f0
+  std.rt.cache_ext_new+0xa9: test %rdi,%rdi | je 10b2f0 | test %rcx,%rcx | je 10b2f0
+  std.rt.cache_ext_new+0xb6: je 10b2f0 | mov (%rdx),%rdx | cmp $0x3f,%rdx | ja 10b2f0
+  std.rt.cache_ext_new+0xc4: ja 10b2f0 | shrx %rdx,%rsi,%rdx | cmp %rcx,%rdx | jae 10b2f0
+  std.rt.cache_ext_new+0xd3: jae 10b2f0 | mov 0x8358(%rip),%ecx # 1135c8 | cmp $0x2,%ecx | jne 10b320
+  std.rt.cache_ext_new+0xe3: jne 10b320 | mov 0x8368(%rip),%rdi # 1135e8 | test %rdi,%rdi | je 10b320
+  std.rt.cache_ext_new+0x169: ret | call f7e50 | test $0x1,%al | jne 10b1c8
+  std.rt.rt_host_alloc_aligned+0x2e: lea -0x8(%rbp),%rdi | call 10cd50 | test %eax,%eax | jne 10bb36
+  std.rt.tune_glibc_mmap+0x3c: cmpq $0x1ffff,-0x608(%rax) | jbe 10c8c9 | testl $0x60000005,-0x840(%rax) | jne 10c8c9
+  std.rt.tune_glibc_mmap+0x46: jne 10c8c9 | mov 0x6d2c(%rip),%ecx # 113580 | test %ecx,%ecx | jne 10c8c9
+  std.rt.tune_glibc_mmap+0x5a: mov %rax,%rbx | xor %eax,%eax | lock cmpxchg %ecx,0x6d16(%rip) # 113580 | jne 10c8c9
+  std.rt.tune_glibc_mmap+0x66: jne 10c8c9 | mov 0x6e8d(%rip),%rax # 113700 | test %rax,%rax | je 10c888
+  std.rt.tune_glibc_mmap+0x6c: test %rax,%rax | je 10c888 | add $0x4,%rax | jb 10c928
+  std.rt.tune_glibc_mmap+0x76: jb 10c928 | mov (%rax),%eax | test %eax,%eax | jne 10c8c9
+  std.rt.tune_glibc_mmap+0x7f: jne 10c8c9 | call f23c0 | test $0x1,%al | jne 10c8c9
+  std.rt.tune_glibc_mmap+0x8d: lea -0x840(%rbx),%rax | mov (%rax),%rax | test %eax,%eax | jns 10c8d2
+  std.rt.tune_glibc_mmap+0x94: test %eax,%eax | jns 10c8d2 | test $0x60000001,%eax | jne 10c8c9
+  std.rt.tune_glibc_mmap+0xb7: cmove %rbx,%rdi | call 10b340 | test $0x1,%al | je 10c8e0
+  std.rt.tune_glibc_mmap+0xcc: ret | call f7e50 | test $0x60000001,%eax | jne 10c8c9
+  std.rt.tune_glibc_mmap+0xf9: xor %edi,%edi | call f6c60 | test %rax,%rax | je 10c8c9

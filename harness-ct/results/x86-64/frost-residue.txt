@@ -1,21 +1,21 @@
 control, left: 1 whole copies
 control, wiped: 0 whole copies
 
-| operation | secret | Blood: whole copies / words | Rust: whole copies / words |
+| operation | secret | Blood: whole copies / longest run / bytes in all | Rust |
 |---|---|---|---|
-| scalar_mul | scalar | 1 / 4 | 1 / 5 |
-| scalar_invert | scalar | 1 / 4 | 1 / 4 |
-| scalar_add | scalar | 1 / 4 | 1 / 4 |
-| scalar_sub | scalar | 1 / 4 | 1 / 4 |
-| scalar_neg | scalar | 1 / 4 | 1 / 4 |
-| mul_point | scalar | 1 / 4 | 1 / 4 |
-| mul_base | scalar | 1 / 4 | 1 / 4 |
-| commit | hiding nonce | 3 / 15 | 4 / 19 |
-| commit | binding nonce | 5 / 20 | 5 / 20 |
-| commit | signing share | 1 / 4 | 1 / 4 |
-| commit | random bytes | 1 / 14 | 0 / 0 |
-| sign | hiding nonce | 2 / 8 | 1 / 4 |
-| sign | binding nonce | 2 / 8 | 2 / 8 |
-| sign | signing share | 1 / 4 | 2 / 8 |
-| key_package | root share | 0 / 4 | 1 / 6 |
-| key_package | moved share | 1 / 11 | 2 / 11 |
+| scalar_mul | scalar, 32 bytes | 1 / 32 / 32 | 1 / 32 / 32 |
+| scalar_invert | scalar, 32 bytes | 1 / 32 / 32 | 1 / 32 / 32 |
+| scalar_add | scalar, 32 bytes | 1 / 32 / 32 | 1 / 32 / 32 |
+| scalar_sub | scalar, 32 bytes | 1 / 32 / 32 | 1 / 32 / 32 |
+| scalar_neg | scalar, 32 bytes | 1 / 32 / 32 | 1 / 32 / 32 |
+| mul_point | scalar, 32 bytes | 1 / 32 / 32 | 1 / 32 / 32 |
+| mul_base | scalar, 32 bytes | 1 / 32 / 32 | 1 / 32 / 32 |
+| commit | hiding nonce, 32 bytes | 3 / 32 / 32 | 4 / 32 / 32 |
+| commit | binding nonce, 32 bytes | 5 / 32 / 32 | 5 / 32 / 32 |
+| commit | signing share, 32 bytes | 1 / 32 / 32 | 1 / 32 / 32 |
+| commit | random bytes, 64 bytes | 1 / 64 / 64 | 0 / 0 / 0 |
+| sign | hiding nonce, 32 bytes | 2 / 32 / 32 | 2 / 32 / 32 |
+| sign | binding nonce, 32 bytes | 2 / 32 / 32 | 2 / 32 / 32 |
+| sign | signing share, 32 bytes | 1 / 32 / 32 | 2 / 32 / 32 |
+| key_package | root share, 32 bytes | 0 / 8 / 32 | 1 / 32 / 32 |
+| key_package | moved share, 32 bytes | 1 / 32 / 32 | 2 / 32 / 32 |

@@ -9,7 +9,7 @@ any of it. No port was changed: findings are written up, not fixed.
 0.0.22 `--release`, Linux x86-64, in two builds: Blood's default (AVX2 and
 BMI2, "v3" below) and the plain x86-64 baseline (`BLOOD_CPU=-march=x86-64`).
 
-- **One new leak, in the baseline build only: `keys` branches on the digits of
+- **One new leak (fixed since), in the baseline build only: `keys` branches on the digits of
   a key when it writes the key as hex** (finding 1). The same source has no
   such branch in the default build or in the Mac's arm64 build.
 - Otherwise no branch and no address depends on a secret, except where the Mac
@@ -25,6 +25,20 @@ BMI2, "v3" below) and the plain x86-64 baseline (`BLOOD_CPU=-march=x86-64`).
 timing was measured; Linux arm64 was not looked at.
 
 **For the owner and a cryptographer:** five points, at the end.
+
+**After the speed work (same day).** This page is about the code before it
+(64c2b4f); its numbers are of that code. Since then:
+
+- Finding 1 is gone: `keys` writes hex eight digits at a time and no build
+  branches on them (`keys.md`, "Speed against Rust").
+- The compiler undid branch-free source in three more places while the ports
+  were made faster (P-256's and P-384's inversion, FROST's carries). All were
+  found by the taint run and closed. `reports/fork/black-box-list.md` names
+  every place that rests on hiding a value from the optimiser.
+- `harness-ct/check.sh` now fails on a place nobody accepted, in four builds:
+  the two of this page, each with Blood's own LLVM and with clang.
+- `harness-ct/results/` holds the runs on the new code, with what is left on
+  the stack counted three ways: whole copies, longest run, bytes found in all.
 
 ## Method
 

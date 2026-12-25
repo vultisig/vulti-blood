@@ -1,25 +1,25 @@
 control, left: 1 whole copies
 control, wiped: 0 whole copies
 
-| operation | secret | Blood: whole copies / words | Rust: whole copies / words |
+| operation | secret | Blood: whole copies / longest run / bytes in all | Rust |
 |---|---|---|---|
-| keygen | d | 0 / 0 | 0 / 0 |
-| keygen | z | 2 / 8 | 3 / 12 |
-| keygen | sigma | 0 / 0 | 6 / 24 |
-| keygen | s, 24 packed bytes | 1 / 5 | 5 / 15 |
-| keygen | s, 16 coefficients | 0 / 0 | 0 / 0 |
-| encaps | m | 0 / 0 | 1 / 4 |
-| encaps | shared secret | 2 / 11 | 3 / 12 |
-| encaps | r | 0 / 0 | 3 / 12 |
-| decaps | m | 0 / 0 | 2 / 8 |
-| decaps | shared secret | 1 / 7 | 2 / 8 |
-| decaps | r | 0 / 0 | 3 / 12 |
-| decaps | s, 24 packed bytes | 0 / 0 | 1 / 3 |
-| decaps | s, 16 coefficients | 0 / 0 | 0 / 0 |
-| decaps | z | 0 / 0 | 2 / 8 |
-| decaps_rejected | m | 0 / 0 | 0 / 0 |
-| decaps_rejected | rejection secret | 1 / 7 | 2 / 8 |
-| decaps_rejected | r | 0 / 0 | 0 / 0 |
-| decaps_rejected | s, 24 packed bytes | 0 / 0 | 1 / 3 |
-| decaps_rejected | s, 16 coefficients | 0 / 0 | 0 / 0 |
-| decaps_rejected | z | 0 / 0 | 2 / 8 |
+| keygen | d, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| keygen | z, 32 bytes | 2 / 32 / 32 | 3 / 32 / 32 |
+| keygen | sigma, 32 bytes | 0 / 0 / 0 | 6 / 32 / 32 |
+| keygen | s, 24 packed bytes, 24 bytes | 1 / 24 / 24 | 5 / 24 / 24 |
+| keygen | s, 16 coefficients, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| encaps | m, 32 bytes | 0 / 0 / 0 | 1 / 32 / 32 |
+| encaps | shared secret, 32 bytes | 2 / 32 / 32 | 3 / 32 / 32 |
+| encaps | r, 32 bytes | 0 / 0 / 0 | 3 / 32 / 32 |
+| decaps | m, 32 bytes | 0 / 0 / 0 | 2 / 32 / 32 |
+| decaps | shared secret, 32 bytes | 1 / 32 / 32 | 2 / 32 / 32 |
+| decaps | r, 32 bytes | 0 / 0 / 0 | 3 / 32 / 32 |
+| decaps | s, 24 packed bytes, 24 bytes | 0 / 0 / 0 | 1 / 24 / 24 |
+| decaps | s, 16 coefficients, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| decaps | z, 32 bytes | 0 / 0 / 0 | 2 / 32 / 32 |
+| decaps_rejected | m, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| decaps_rejected | rejection secret, 32 bytes | 1 / 32 / 32 | 2 / 32 / 32 |
+| decaps_rejected | r, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| decaps_rejected | s, 24 packed bytes, 24 bytes | 0 / 0 / 0 | 1 / 24 / 24 |
+| decaps_rejected | s, 16 coefficients, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| decaps_rejected | z, 32 bytes | 0 / 0 / 0 | 2 / 32 / 32 |

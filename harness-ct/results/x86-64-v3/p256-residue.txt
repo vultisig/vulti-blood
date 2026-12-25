@@ -1,47 +1,47 @@
 control, left: 1 whole copies
 control, wiped: 0 whole copies
 
-| operation | secret | Blood: whole copies / words | Rust: whole copies / words |
+| operation | secret | Blood: whole copies / longest run / bytes in all | Rust |
 |---|---|---|---|
-| scalar_mul | key, bytes | 0 / 0 | 0 / 0 |
-| scalar_mul | key, limbs | 0 / 0 | 1 / 7 |
-| scalar_mul | key, Montgomery | 2 / 8 | 0 / 0 |
-| scalar_invert | key, bytes | 0 / 0 | 0 / 0 |
-| scalar_invert | key, limbs | 1 / 4 | 1 / 12 |
-| scalar_invert | key, Montgomery | 1 / 7 | 0 / 0 |
-| type_add | key, bytes | 0 / 0 | 0 / 0 |
-| type_add | key, limbs | 0 / 0 | 1 / 7 |
-| type_add | key, Montgomery | 1 / 4 | 0 / 0 |
-| type_sub | key, bytes | 0 / 0 | 0 / 0 |
-| type_sub | key, limbs | 0 / 0 | 1 / 6 |
-| type_sub | key, Montgomery | 1 / 4 | 0 / 0 |
-| type_neg | key, bytes | 0 / 0 | 0 / 2 |
-| type_neg | key, limbs | 0 / 4 | 1 / 6 |
-| type_neg | key, Montgomery | 1 / 7 | 0 / 0 |
-| type_mul | key, bytes | 0 / 0 | 0 / 0 |
-| type_mul | key, limbs | 0 / 0 | 1 / 7 |
-| type_mul | key, Montgomery | 1 / 4 | 0 / 0 |
-| type_invert | key, bytes | 0 / 0 | 0 / 0 |
-| type_invert | key, limbs | 1 / 8 | 1 / 12 |
-| type_invert | key, Montgomery | 2 / 11 | 0 / 0 |
-| type_times_g | key, bytes | 0 / 0 | 0 / 0 |
-| type_times_g | key, limbs | 0 / 0 | 1 / 4 |
-| type_times_g | key, Montgomery | 1 / 4 | 0 / 0 |
-| mul_base | key, bytes | 0 / 0 | 0 / 0 |
-| mul_base | key, limbs | 0 / 4 | 1 / 7 |
-| mul_base | key, Montgomery | 0 / 0 | 0 / 0 |
-| mul_point | key, bytes | 0 / 0 | 0 / 0 |
-| mul_point | key, limbs | 0 / 4 | 1 / 10 |
-| mul_point | key, Montgomery | 0 / 0 | 0 / 0 |
-| ecdh | key, bytes | 0 / 0 | 0 / 0 |
-| ecdh | key, limbs | 1 / 9 | 1 / 4 |
-| ecdh | key, Montgomery | 0 / 0 | 0 / 0 |
-| ecdh | shared secret, bytes | 0 / 0 | 0 / 0 |
-| ecdh | shared secret, limbs | 1 / 4 | 0 / 0 |
-| sign | key, bytes | 0 / 0 | 0 / 0 |
-| sign | key, limbs | 0 / 6 | 0 / 2 |
-| sign | key, Montgomery | 0 / 0 | 0 / 0 |
-| sign | nonce, bytes | 0 / 0 | 2 / 8 |
-| sign | nonce, limbs | 0 / 1 | 1 / 4 |
-| sign | nonce, Montgomery | 0 / 3 | 0 / 0 |
-| hash_to_curve | input | 0 / 0 | 0 / 0 |
+| scalar_mul | key, bytes, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| scalar_mul | key, limbs, 32 bytes | 0 / 0 / 0 | 1 / 32 / 32 |
+| scalar_mul | key, Montgomery, 32 bytes | 2 / 32 / 32 | 0 / 0 / 0 |
+| scalar_invert | key, bytes, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| scalar_invert | key, limbs, 32 bytes | 1 / 32 / 32 | 1 / 32 / 32 |
+| scalar_invert | key, Montgomery, 32 bytes | 1 / 32 / 32 | 0 / 0 / 0 |
+| type_add | key, bytes, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| type_add | key, limbs, 32 bytes | 1 / 32 / 32 | 1 / 32 / 32 |
+| type_add | key, Montgomery, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| type_sub | key, bytes, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| type_sub | key, limbs, 32 bytes | 1 / 32 / 32 | 1 / 32 / 32 |
+| type_sub | key, Montgomery, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| type_neg | key, bytes, 32 bytes | 0 / 0 / 0 | 0 / 16 / 16 |
+| type_neg | key, limbs, 32 bytes | 2 / 32 / 32 | 1 / 32 / 32 |
+| type_neg | key, Montgomery, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| type_mul | key, bytes, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| type_mul | key, limbs, 32 bytes | 1 / 32 / 32 | 1 / 32 / 32 |
+| type_mul | key, Montgomery, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| type_invert | key, bytes, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| type_invert | key, limbs, 32 bytes | 2 / 32 / 32 | 1 / 32 / 32 |
+| type_invert | key, Montgomery, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| type_times_g | key, bytes, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| type_times_g | key, limbs, 32 bytes | 1 / 32 / 32 | 1 / 32 / 32 |
+| type_times_g | key, Montgomery, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| mul_base | key, bytes, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| mul_base | key, limbs, 32 bytes | 0 / 8 / 32 | 1 / 32 / 32 |
+| mul_base | key, Montgomery, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| mul_point | key, bytes, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| mul_point | key, limbs, 32 bytes | 0 / 8 / 32 | 1 / 32 / 32 |
+| mul_point | key, Montgomery, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| ecdh | key, bytes, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| ecdh | key, limbs, 32 bytes | 1 / 32 / 32 | 1 / 32 / 32 |
+| ecdh | key, Montgomery, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| ecdh | shared secret, bytes, 32 bytes | 0 / 0 / 0 | 1 / 32 / 32 |
+| ecdh | shared secret, limbs, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | key, bytes, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | key, limbs, 32 bytes | 0 / 24 / 32 | 0 / 8 / 16 |
+| sign | key, Montgomery, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | nonce, bytes, 32 bytes | 0 / 0 / 0 | 2 / 32 / 32 |
+| sign | nonce, limbs, 32 bytes | 0 / 0 / 0 | 1 / 32 / 32 |
+| sign | nonce, Montgomery, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| hash_to_curve | input, 40 bytes | 0 / 0 / 0 | 0 / 0 / 0 |

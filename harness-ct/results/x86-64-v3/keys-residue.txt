@@ -1,33 +1,33 @@
 control, left: 1 whole copies
 control, wiped: 0 whole copies
 
-| operation | secret | Blood: whole copies / words | Rust: whole copies / words |
+| operation | secret | Blood: whole copies / longest run / bytes in all | Rust |
 |---|---|---|---|
-| hex_round | key | 0 / 0 | 1 / 4 |
-| hmac | key | 0 / 0 | 1 / 4 |
-| hmac_verify | key | 0 / 0 | 1 / 4 |
-| hmac_verify_wrong | key | 0 / 0 | 1 / 4 |
-| same | key | 0 / 0 | 2 / 8 |
-| seal | key | 0 / 0 | 1 / 4 |
-| seal | plaintext, 32 bytes | 0 / 0 | 0 / 0 |
-| open | key | 0 / 0 | 1 / 4 |
-| open | XChaCha20 subkey | 0 / 0 | 0 / 8 |
-| open | plaintext, 32 bytes | 1 / 4 | 1 / 4 |
-| hkdf_tag | shared secret | 0 / 0 | 1 / 4 |
-| hkdf_tag | HKDF middle key | 0 / 0 | 0 / 0 |
-| hkdf_key_hmac | shared secret | 0 / 0 | 0 / 0 |
-| hkdf_key_hmac | HKDF middle key | 0 / 0 | 0 / 0 |
-| hkdf_key_hmac | derived key | 0 / 0 | 1 / 4 |
-| hkdf_key_open | shared secret | 0 / 0 | 0 / 0 |
-| hkdf_key_open | HKDF middle key | 0 / 0 | 0 / 0 |
-| hkdf_key_open | derived key | 0 / 0 | 1 / 4 |
-| hkdf_key_open | XChaCha20 subkey | 0 / 0 | 0 / 8 |
-| pbkdf2 | passphrase | 0 / 0 | 1 / 5 |
-| pbkdf2 | result | 1 / 4 | 1 / 7 |
-| sha256 | plaintext, 32 bytes | 0 / 0 | 0 / 0 |
-| seal_short | key | 0 / 0 | 1 / 4 |
-| open_short | key | 0 / 0 | 1 / 4 |
-| seal_long | key | 0 / 0 | 1 / 4 |
-| open_long | key | 0 / 0 | 1 / 4 |
-| hkdf_key_hex | shared secret | 0 / 0 | 1 / 4 |
-| hkdf_key_hex | derived key | 0 / 0 | 1 / 4 |
+| hex_round | key, 32 bytes | 0 / 0 / 0 | 1 / 32 / 32 |
+| hmac | key, 32 bytes | 0 / 0 / 0 | 1 / 32 / 32 |
+| hmac_verify | key, 32 bytes | 0 / 0 / 0 | 1 / 32 / 32 |
+| hmac_verify_wrong | key, 32 bytes | 0 / 0 / 0 | 1 / 32 / 32 |
+| same | key, 32 bytes | 0 / 0 / 0 | 2 / 32 / 32 |
+| seal | key, 32 bytes | 0 / 0 / 0 | 1 / 32 / 32 |
+| seal | plaintext, 32 bytes, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| open | key, 32 bytes | 0 / 0 / 0 | 1 / 32 / 32 |
+| open | XChaCha20 subkey, 32 bytes | 0 / 0 / 0 | 0 / 16 / 16 |
+| open | plaintext, 32 bytes, 32 bytes | 1 / 32 / 32 | 1 / 32 / 32 |
+| hkdf_tag | shared secret, 32 bytes | 0 / 0 / 0 | 1 / 32 / 32 |
+| hkdf_tag | HKDF middle key, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| hkdf_key_hmac | shared secret, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| hkdf_key_hmac | HKDF middle key, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| hkdf_key_hmac | derived key, 32 bytes | 0 / 0 / 0 | 1 / 32 / 32 |
+| hkdf_key_open | shared secret, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| hkdf_key_open | HKDF middle key, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| hkdf_key_open | derived key, 32 bytes | 0 / 0 / 0 | 1 / 32 / 32 |
+| hkdf_key_open | XChaCha20 subkey, 32 bytes | 0 / 0 / 0 | 0 / 16 / 16 |
+| pbkdf2 | passphrase, 40 bytes | 0 / 0 / 0 | 1 / 40 / 40 |
+| pbkdf2 | result, 32 bytes | 1 / 32 / 32 | 1 / 32 / 32 |
+| sha256 | plaintext, 32 bytes, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| seal_short | key, 32 bytes | 0 / 0 / 0 | 1 / 32 / 32 |
+| open_short | key, 32 bytes | 0 / 0 / 0 | 1 / 32 / 32 |
+| seal_long | key, 32 bytes | 0 / 0 / 0 | 1 / 32 / 32 |
+| open_long | key, 32 bytes | 0 / 0 / 0 | 1 / 32 / 32 |
+| hkdf_key_hex | shared secret, 32 bytes | 0 / 0 / 0 | 1 / 32 / 32 |
+| hkdf_key_hex | derived key, 32 bytes | 0 / 0 / 0 | 1 / 32 / 32 |
