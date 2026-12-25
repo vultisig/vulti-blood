@@ -10,7 +10,7 @@ publish = false
 [workspace]
 
 [dependencies]
-vulti-core = { path = "/Users/dev/Dev/Vulti/worktrees/align-core/crates/vulti-core" }
+vulti-core = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
 # The versions of Vulti's Cargo.lock (worktrees/align-core).
 p256 = { version = "=0.14.0", features = ["arithmetic", "ecdsa"] }   # an independent check of signatures
 sha2 = "=0.11.3"

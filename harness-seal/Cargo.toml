@@ -11,7 +11,7 @@ publish = false
 
 [dependencies]
 # The reference, read-only.
-vulti-core = { path = "/Users/dev/Dev/Vulti/worktrees/align-core/crates/vulti-core" }
+vulti-core = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
 p256 = { version = "=0.14.0", features = ["arithmetic"] }
 rand_core = "0.10"
 sha2 = "=0.11.3"        # the stream of a seed, for the repo's own vectors (tests/vectors.rs)

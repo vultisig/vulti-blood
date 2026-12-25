@@ -1,6 +1,6 @@
 # EXPERIMENT (reports/crypto/pqid.md). The differential harness for
 # blood/pqid: the Blood port of pq_identity.rs against the Rust module
-# itself, read from the align-core worktree (never written). Standalone on
+# itself, from the public repository at a fixed commit. Standalone on
 # purpose (its own workspace): it adds nothing to the repo's Cargo.lock.
 [package]
 name = "vq-pqid"
@@ -12,7 +12,7 @@ publish = false
 
 [dependencies]
 # The real module: vulti_core::pq_identity, at align-core's tip.
-vulti-core = { path = "../../worktrees/align-core/crates/vulti-core" }
+vulti-core = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
 # vulti-core's own pins: its `rng` parameter, and SHA3-256 to name outputs
 # by a digest instead of printing them.
 rand_core = "0.10"

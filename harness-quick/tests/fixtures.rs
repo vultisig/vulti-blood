@@ -11,7 +11,7 @@ const DEVICE_KEY: [u8; 32] = [
     0x29, 0xd0, 0x6a, 0x81, 0x4f, 0xb3, 0x12, 0x77, 0xe9, 0x05, 0x6c, 0xa1, 0x38, 0x9d, 0x42, 0x10,
 ];
 
-const FIXTURE: &str = "/Users/dev/Dev/Vulti/worktrees/align-core/crates/vulti-core/tests/known_answers.json";
+const FIXTURE: &str = concat!(env!("VULTI_CORE_DIR"), "/tests/known_answers.json");
 
 #[test]
 fn the_cores_known_answers() {
