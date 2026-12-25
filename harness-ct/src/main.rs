@@ -13,6 +13,9 @@
 //!       Each operation over a stretch of stack filled with a pattern, then a
 //!       search there for its secrets.
 //!
+//!   secrets speed [part of a name]
+//!       Blood against Rust for every operation.
+//!
 //! Prints names, counts and offsets, never a secret.
 
 use std::hint::black_box;
@@ -267,9 +270,9 @@ mod port {
 mod port {
     use super::*;
     #[cfg(feature = "p256")]
-    use vp_p256::{blood, rust, ADD, INV, MSG_FIXED, MUL, NEG, SUB, TIMES_G};
+    use vp_p256::{blood, rust, ADD, INV, MSG_FIXED, MUL, NEG, SUB, TIMES_G, COMPRESS, MSG_DER};
     #[cfg(feature = "p384")]
-    use vq_p384::{blood, rust, ADD, INV, MSG_FIXED, MUL, NEG, SUB, TIMES_G};
+    use vq_p384::{blood, rust, ADD, INV, MSG_FIXED, MUL, NEG, SUB, TIMES_G, COMPRESS, MSG_DER};
     const N: usize = if cfg!(feature = "p256") { 32 } else { 48 };
     fn sc(op: i64, x: &[u8], y: &[u8]) -> Vec<u8> { rust::scalar(op, x, y).unwrap() }
     /// A scalar as it is held: big-endian bytes, limbs, Montgomery limbs.
@@ -324,6 +327,21 @@ mod port {
             Op { name: "sign", bufs: vec![d.clone(), msg], secret: key(), needles: [forms(KEY, &d), forms(NONCE, &k)].concat(),
                 call: |s, b| run(side!(s, blood::sign(MSG_FIXED, &b[0], &b[1]), rust::sign(MSG_FIXED, &b[0], &b[1]))) },
         ];
+        let der = rust::sign(MSG_DER, &d, b"a message").unwrap();
+        let public = rust::mul_base(&d, COMPRESS).unwrap();
+        let long = rust::mul_base(&d, 0).unwrap();
+        for (name, bufs, call) in [
+            ("sign_der", vec![d.clone(), b"a message".to_vec()], (|s, b| run(side!(s, blood::sign(MSG_DER, &b[0], &b[1]), rust::sign(MSG_DER, &b[0], &b[1])))) as fn(&str, &Bufs) -> i64),
+            ("verify", vec![long.clone(), b"a message".to_vec(), sig.clone()], |s, b| side!(s, blood::verify(MSG_FIXED, &b[0], &b[1], &b[2]), rust::verify(MSG_FIXED, &b[0], &b[1], &b[2]))),
+            ("verify_der", vec![public.clone(), b"a message".to_vec(), der], |s, b| side!(s, blood::verify(MSG_DER, &b[0], &b[1], &b[2]), rust::verify(MSG_DER, &b[0], &b[1], &b[2]))),
+            ("point_compressed", vec![public.clone()], |s, b| run(side!(s, blood::point(&b[0], 0), rust::point(&b[0], 0)))),
+            ("point_uncompressed", vec![long.clone()], |s, b| run(side!(s, blood::point(&b[0], COMPRESS), rust::point(&b[0], COMPRESS)))),
+            ("point_add", vec![long.clone(), public], |s, b| run(side!(s, blood::point_add(&b[0], &b[1], 0), rust::point_add(&b[0], &b[1], 0)))),
+            ("field_mul", vec![x.clone(), long[1..1 + N].to_vec()], |s, b| run(side!(s, blood::field(MUL, &b[0], &b[1]), rust::field(MUL, &b[0], &b[1])))),
+            ("field_invert", vec![x.clone()], |s, b| run(side!(s, blood::field(INV, &b[0], &b[0]), rust::field(INV, &b[0], &b[0])))),
+        ] {
+            v.push(Op { name, bufs, secret: vec![], needles: vec![], call });
+        }
         #[cfg(feature = "p256")]
         {
             let input = s.bytes(40);
@@ -458,6 +476,32 @@ fn residue() {
     }
 }
 
+// ----------------------------------------------------------------- speed
+
+/// Every operation, both sides, run by run in turn: the median of the runs
+/// of each, and of the ratio within a run (which a change of the machine's
+/// speed between runs does not move).
+fn speed(only: &str, runs: usize) {
+    use std::time::Instant;
+    let median = |v: &mut Vec<f64>| { v.sort_by(|a, b| a.total_cmp(b)); v[v.len() / 2] };
+    println!("| Operation | Blood | Rust | Blood / Rust |\n|---|---|---|---|");
+    for op in port::ops().iter().filter(|o| o.name.contains(only)) {
+        let time = |side: &str, n: u32| { let t = Instant::now(); for _ in 0..n { black_box((op.call)(side, black_box(&op.bufs))); } t.elapsed().as_nanos() as f64 / n as f64 };
+        time("blood", 3);
+        time("rust", 3);
+        // Runs of about 2 ms, the same number of calls on both sides.
+        let n = (2e6 / time("blood", 5).max(time("rust", 5))).clamp(1.0, 20000.0) as u32;
+        let (mut b, mut r, mut q) = (vec![], vec![], vec![]);
+        for i in 0..runs {
+            let (x, y) = if i % 2 == 0 { let x = time("blood", n); (x, time("rust", n)) } else { let y = time("rust", n); (time("blood", n), y) };
+            b.push(x);
+            r.push(y);
+            q.push(x / y);
+        }
+        println!("| {} | {:.2} us | {:.2} us | {:.2} |", op.name, median(&mut b) / 1e3, median(&mut r) / 1e3, median(&mut q));
+    }
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     match a.iter().map(|s| s.as_str()).collect::<Vec<_>>()[..] {
@@ -465,6 +509,8 @@ fn main() {
         ["taint", side, op] => once(side, op, true),
         ["plain", side, op] => once(side, op, false),
         ["residue"] => std::thread::Builder::new().stack_size(8 << 20).spawn(residue).unwrap().join().unwrap(),
-        _ => panic!("secrets list | taint|plain <blood|rust> <operation> | residue"),
+        ["speed"] => speed("", 101),
+        ["speed", only] => speed(only, 101),
+        _ => panic!("speed [part of a name] | secrets list | taint|plain <blood|rust> <operation> | residue"),
     }
 }
