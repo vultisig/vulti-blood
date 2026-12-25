@@ -2,7 +2,10 @@
 
 ## State
 
-**Done.** All of vulti-core's `cosign.rs` (commit 3f6bfc16) is in Blood:
+**Correct, but SLOW in one step:** `enroll_part` takes 3.2 times Rust's time
+(59 µs; `decisions.md` 13). The rest is at 0.71 to 0.98.
+
+All of vulti-core's `cosign.rs` (commit 3f6bfc16) is in Blood:
 enrollment, the public shares with and without a co-signer, parts sealed to
 its device key, and the proof of holding a share. Same bytes, or the same
 error naming the same device, as the real module in 2,249,163

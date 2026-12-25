@@ -2,7 +2,8 @@
 
 ## State
 
-**Done: group, rng and sharing are ported and can be built on.** All of
+**SLOW on Ed25519** (2.4 to 2.7 times Rust's time, `decisions.md` 13): being
+worked on. **Correct: group, rng and sharing are ported and can be built on.** All of
 vulti-core's `sharing.rs` (commit 3f6bfc16) is in Blood on P-384, P-256 and
 Ed25519, its JSON forms included. It gave the same bytes, or the same error
 naming the same device, as the real module in 2,102,912 comparisons

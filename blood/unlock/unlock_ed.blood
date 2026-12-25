@@ -47,7 +47,7 @@ fn challenge(id: u8, vs: unlock.shares.ced.Public, ephemeral: unlock.shares.ced.
 /// This device's contribution to opening the blob with `ephemeral`. One
 /// random scalar is drawn, after the share is found and used.
 pub fn partial_unlock(share: unlock.shares.sed.KeyShare, ephemeral: unlock.shares.ced.Public) -> PartialUnlock needs { unlock.shares.Vc } fails { unlock.shares.Error } {
-    defer unlock.overwrite_stack()
+    defer unlock.cover_stack()
     contribution(share, ephemeral)?
 }
 

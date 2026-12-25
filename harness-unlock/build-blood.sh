@@ -20,3 +20,7 @@ mkdir -p "$out"
 cd "${VUN_PKG:-blood/unlock}"
 blood build unlock --release --emit staticlib --emit-header "$out/vun.h" -o "$out/libvun_unlock.a"
 ls -l "$out"
+# The optimiser once left the stack overwriting out (reports/crypto/unlock.md).
+if command -v objdump >/dev/null && [ "$(uname)" = Linux ] && [ -z "${VUN_PKG:-}" ]; then
+    python3 -I "$OLDPWD/harness-unlock/tools/overwrite.py" "$out/libvun_unlock.a"
+fi

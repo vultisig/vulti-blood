@@ -2,7 +2,20 @@
 
 ## State
 
-**Done.** All of vulti-core's `unlock.rs` (commit 3f6bfc16) is in Blood, on
+**Correct, but SLOW on Ed25519** (2.15 times Rust's time, `decisions.md` 13;
+it waits for `blood/shares` to take the faster `blood/frost`).
+
+**One fault found after the full runs, mended.** On Ed25519 the optimiser had
+left the CALL of `overwrite_stack` out, so nothing was overwritten there; on
+P-384 and P-256 it was there. (Seen first by the emergency session in its own
+port.) The function now gives a byte that its caller keeps, and
+`tools/overwrite.py`, run by every build, looks for the calls: it fails on the
+old library and passes on the new one, built by Blood's own back end and by
+clang. The full counts below are of the library BEFORE that change; after it
+only 5% was run (56,775 comparisons, a third seed, 0 mismatches). Both seeds
+will be run again with the next copy of `blood/shares`.
+
+All of vulti-core's `unlock.rs` (commit 3f6bfc16) is in Blood, on
 P-384, P-256 and Ed25519: `partial_unlock`, `combine`, and the JSON of a
 `PartialUnlock`. Same bytes, or the same error naming the same device, as the
 real module in 2,276,150 comparisons over two seeds (1,138,200 and 1,137,950),
@@ -90,7 +103,7 @@ test that they do). The counts above are of the runs after that.
 
 ## Constant time
 
-**Read** (release, x86-64, `objdump`): `contribution` for P-384 branches on:
+**Read** (release, x86-64, `objdump`, Blood's own back end): `contribution` for P-384 branches on:
 whether the share's own id is known, room for the random bytes, whether a
 draw is below n, whether each of three points is the identity, and runtime
 flags. No division, no load by a register index. The other two curves are the
@@ -117,7 +130,8 @@ the same number. Whole copies / 8-byte words found on the stack after a call:
 | Ed25519 | the key share | 2 / 8 | 0 / 0 |
 | all three | the proof's nonce | none | none |
 
-The nonce is gone on both sides: the overwriting does what it is for. The
+No nonce is found on either side. That alone does not show the overwriting
+works: none was found on Ed25519 before the fault was mended either. The
 copies of the share are in the frames ABOVE it, where the harness's exported
 function reads the share from JSON and releases it; `KeyShare.release` wipes
 the variable and not the slots it was moved through (`seal.md`,
