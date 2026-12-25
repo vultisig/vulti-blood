@@ -52,7 +52,8 @@ struct AgentNewSite: Sendable, Equatable, Identifiable {
     let username: String
     let oldSite: String
     let newSite: String
-    var id: String { [username, oldSite, newSite].joined(separator: "\n") }
+    /// The same question put again is another, and an answer is for one of them.
+    let id = UUID()
 }
 
 /// A login as it was when the user allowed the agent to use it, and what

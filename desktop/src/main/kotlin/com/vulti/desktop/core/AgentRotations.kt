@@ -54,9 +54,10 @@ data class AgentChoice(val ids: Set<String>, val minutes: Int)
 
 /**
  * The question before the first fill of a login on a site it did not have when the user gave the access. It has the
- * names the user knew then: the agent can change a login's. Only the user answers it, in the app.
+ * names the user knew then: the agent can change a login's. Only the user answers it, in the app. Two that ask the same
+ * are two: an answer is for one of them.
  */
-data class AgentNewSite(val username: String, val oldSite: String, val newSite: String)
+class AgentNewSite(val username: String, val oldSite: String, val newSite: String)
 
 /** The password the agent asks for. Words: the app's own style. Characters: for sites that limit length. */
 data class AgentPasswordStyle(val kind: Kind = Kind.WORDS, val length: Int? = null, val symbols: Boolean = true) {

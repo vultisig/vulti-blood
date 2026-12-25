@@ -190,7 +190,7 @@ enum AgentTest {
         let rot = await tool(agent, "vulti_start_rotation", id).out?["rotation_id"] as? String ?? ""
         let change: JSON = ["rotation_id": rot, "form": "change"]
         let none = await tool(agent, "vulti_arm_fill", change)
-        check(none.refused.contains("Ask them") && w.newSites == [AgentNewSite(username: "me", oldSite: "shop.example", newSite: "evil.example")],
+        check(none.refused.contains("Ask them") && w.newSites.map { [$0.username, $0.oldSite, $0.newSite] } == [["me", "shop.example", "evil.example"]],
               "a new site: the user is asked, with the login as they knew it, and the agent told so")
         check(await agent.fill(host: "login.evil.example") == nil, "no answer: nothing is filled")
         w.yes = true

@@ -328,8 +328,8 @@ class DesktopModel(
     }
 
     override fun answerAgentSite(site: AgentNewSite, allow: Boolean?) = onMain {
-        // Only the question on the screen: not a click meant for the one before.
-        val f = agentSiteAnswer?.takeIf { agentNewSite == site } ?: return@onMain
+        // Only the question on the screen: not a click meant for the one before, though it asked the same.
+        val f = agentSiteAnswer?.takeIf { agentNewSite === site } ?: return@onMain
         agentNewSite = null; agentSiteAnswer = null; publish()
         f.complete(allow)
     }

@@ -504,7 +504,10 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func answerAgentSite(_ allow: Bool?) {
+    /// The answer to `site`, if it is the question on the screen: not a click
+    /// meant for the one before, though it asked the same.
+    func answerAgentSite(_ site: AgentNewSite, _ allow: Bool?) {
+        guard agentNewSite?.id == site.id else { return }
         agentNewSite = nil
         let c = agentSiteAnswer
         agentSiteAnswer = nil
@@ -2038,7 +2041,7 @@ final class AppModel: ObservableObject {
         // An ask waiting on the sheet is refused; a grant pauses, and the
         // next unlock of this vault carries it on (SPEC.md 6.22).
         answerAgent(nil)
-        answerAgentSite(nil)
+        if let site = agentNewSite { answerAgentSite(site, nil) }
         agent?.locked()
         #endif
         stopFlow()

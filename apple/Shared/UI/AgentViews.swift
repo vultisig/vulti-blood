@@ -110,11 +110,13 @@ struct AgentSheets: ViewModifier {
     @ObservedObject var model: AppModel
 
     func body(content: Content) -> some View {
-        content
+        // Closing the sheet answers the question it shows, not one after it.
+        let shown = model.agentNewSite
+        return content
             .sheet(item: Binding(get: { model.agentAsk }, set: { if $0 == nil && model.agentAsk != nil { model.answerAgent(nil) } })) {
                 AgentAccessSheet(model: model, ask: $0).vultiTheme()
             }
-            .sheet(item: Binding(get: { model.agentNewSite }, set: { if $0 == nil && model.agentNewSite != nil { model.answerAgentSite(nil) } })) {
+            .sheet(item: Binding(get: { model.agentNewSite }, set: { if $0 == nil, let shown { model.answerAgentSite(shown, nil) } })) {
                 AgentNewSiteSheet(model: model, ask: $0).vultiTheme()
             }
     }
@@ -125,6 +127,11 @@ struct AgentSheets: ViewModifier {
 struct AgentNewSiteSheet: View {
     @ObservedObject var model: AppModel
     let ask: AgentNewSite
+    /// The question that has been on the screen for a moment. The agent
+    /// chooses when one comes up: a click already on its way to something
+    /// else, or the second half of a double click on the question before, is
+    /// not a yes.
+    @State private var seen: UUID?
 
     var body: some View {
         VStack(spacing: 14) {
@@ -141,8 +148,9 @@ struct AgentNewSiteSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 4) {
                 // Not what Return does: a password goes out with it.
-                Primary(tr("Allow")) { model.answerAgentSite(true) }
-                Quiet(tr("Decline")) { model.answerAgentSite(false) }
+                Primary(tr("Allow")) { model.answerAgentSite(ask, true) }
+                    .disabled(seen != ask.id)
+                Quiet(tr("Decline")) { model.answerAgentSite(ask, false) }
                     .keyboardShortcut(.cancelAction)
             }
         }
@@ -150,6 +158,10 @@ struct AgentNewSiteSheet: View {
         .padding(24)
         .background(Palette.surface)
         .frame(width: 440)
+        .task(id: ask.id) {
+            guard (try? await Task.sleep(nanoseconds: 1_000_000_000)) != nil else { return }
+            seen = ask.id
+        }
     }
 }
 

@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +40,7 @@ import java.text.DateFormat
 import java.util.Date
 import com.vulti.engine.tr
 import com.vulti.engine.trn
+import kotlinx.coroutines.delay
 
 /** The times the sheet offers, in minutes. */
 private val AGENT_MINUTES = listOf(60, 1440, 10080)
@@ -95,6 +97,9 @@ fun AgentAccessSheet(ask: AgentAsk, a: DesktopActions, lastMinutes: Int = 60) = 
     }
 }
 
+/** How long a question that lets a password out is on the screen before Allow can be pressed. */
+const val ALLOW_AFTER_MS = 1_000L
+
 /** Before the first fill on a site the login did not have when the user gave the access: which login, and where its password would go. */
 @Composable
 fun AgentNewSiteSheet(ask: AgentNewSite, a: DesktopActions) = Overlay({ a.answerAgentSite(ask, null) }, width = 440.dp) {
@@ -105,7 +110,11 @@ fun AgentNewSiteSheet(ask: AgentNewSite, a: DesktopActions) = Overlay({ a.answer
         val login = listOf(ask.oldSite, ask.username).filter { it.isNotEmpty() }.joinToString(" · ")
         Text(tr("The password of {0} would go to {1}. The login was not on that site when you gave the agent access. Allow it only if you know that the new site belongs to the same service.", login, ask.newSite),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        Primary(tr("Allow"), { a.answerAgentSite(ask, true) }, Modifier.testTag("agentSiteAllow"))
+        // The agent chooses when this comes up: a click already on its way to something else, or the second half of a
+        // double click on the question before, is not a yes.
+        var seen by remember(ask) { mutableStateOf(false) }
+        LaunchedEffect(ask) { delay(ALLOW_AFTER_MS); seen = true }
+        Primary(tr("Allow"), { a.answerAgentSite(ask, true) }, Modifier.testTag("agentSiteAllow"), enabled = seen)
         Secondary(tr("Decline"), { a.answerAgentSite(ask, false) }, Modifier.testTag("agentSiteDecline"))
     }
 }

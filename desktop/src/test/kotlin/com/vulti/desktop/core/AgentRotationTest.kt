@@ -63,6 +63,8 @@ class AgentRotationTest : LoopbackHarness() {
         return ask to r
     }
 
+    private fun names(q: AgentNewSite) = listOf(q.username, q.oldSite, q.newSite)
+
     private fun text(r: JsonObject): String {
         @Suppress("UNCHECKED_CAST")
         return ((r["content"] as List<JsonObject>).first()["text"]) as String
@@ -90,7 +92,7 @@ class AgentRotationTest : LoopbackHarness() {
         val change = mapOf("rotation_id" to rot, "form" to "change")
         // Closed without an answer: nothing is filled, and the agent is told to ask the user.
         val (asked, none) = asksAboutASite(d, "vulti_arm_fill", change, null)
-        assertEquals(AgentNewSite("me", "shop.example", "evil.example"), asked, "the login as the user knew it")
+        assertEquals(listOf("me", "shop.example", "evil.example"), names(asked), "the login as the user knew it")
         assertEquals(true, none["isError"])
         assertTrue("Ask them" in text(none), text(none))
         assertNull(page(d, "login.evil.example"))
@@ -620,6 +622,24 @@ class AgentRotationTest : LoopbackHarness() {
             assertEquals(4, asked.size)
             u.ok("vulti_set_site", id + ("url" to "shop.example"))
         }
+    }
+
+    /** The same question put twice is two: an answer to the first is none to the second. */
+    @Test fun anAnswerIsForOneQuestion() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        tool(d, "vulti_set_site", id + ("url" to "evil.example"))
+        val first = asksAboutASite(d, "vulti_check_signin", id, null).first
+        val reply = java.util.concurrent.CompletableFuture<JsonObject>()
+        Thread { reply.complete(mcp(d, "tools/call", mapOf("name" to "vulti_check_signin", "arguments" to id))) }.start()
+        val second = d.await("the question again") { it.agentNewSite != null }.agentNewSite!!
+        assertEquals(names(first), names(second), "it asks the same")
+        d.model.answerAgentSite(first, true)
+        d.model.answerAgentSite(second, null)
+        assertEquals(true, reply.get(10, java.util.concurrent.TimeUnit.SECONDS)["isError"], "the click was for the first")
+        assertNull(page(d, "evil.example"))
     }
 
     /** What an agent made it may retire, until another access begins. */
