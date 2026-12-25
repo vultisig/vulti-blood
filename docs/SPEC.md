@@ -2936,9 +2936,15 @@ another password than the login's; what the user does in Review does not
 count). And it makes no change that would push out of the history a password
 the login has had since the user gave the access, the one it had then
 included, whoever made the others. After either, `vulti_start_rotation`, a
-commit and a keep are refused until the user gives access again; a new
-password that waits stays in Review, for the user. A relaunch that carries the
-grant on (Mac) counts from the next unlock.
+commit and a keep are refused; a new password that waits stays in Review, for
+the user. Another access gives three more changes. The history is looked at
+over all accesses since the user last set the login's password: full, only the
+user can change it, and an access after that starts anew. It is refused
+rather than cleared of the agent's own entries, as one of those may be what
+the site took. The history does not say who set an entry, so this holds for as
+long as the app runs, and on that device: after a restart, and for changes
+made on another device, it counts from the access (on the Mac, for a grant a
+relaunch carries on, from the next unlock).
 
 **The extension's side.** The content script tells the background worker
 when the number of password fields in the top frame changes; the worker

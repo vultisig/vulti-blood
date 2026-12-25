@@ -72,7 +72,7 @@ const SECURE_NOTE: &str = "Secure note";
 const LOCKED: &str = "Vulti is locked. The user needs to unlock it (with a second device) first.";
 const MEANWHILE: &str =
     "The vault was changed meanwhile, so this change was not made. Call this again.";
-const HISTORY_FULL: &str = "This login has had so many passwords since the user gave you access that one more would push one of them out of its history, and it may be the one the site has. A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again.";
+const HISTORY_FULL: &str = "This login has had so many passwords since you first changed it that one more would push one of them out of its history, and it may be the one the site has. A new password that waits stays in Review, where the user can settle it. Tell them which login: only they can change it now. Once they have given it a password of their own, ask for access again.";
 const NO_ACCESS: &str = "No access yet: call vulti_request_access first.";
 const NOT_ALLOWED: &str = "That login is not one the user allowed.";
 const NO_LOGIN: &str = "No such login.";
@@ -601,7 +601,9 @@ struct Allowed {
     asked: u32,
     /// Changes of its password by an agent.
     changed: u32,
-    /// The newest entry of its history then, by when it was replaced.
+    /// The newest entry of its history then, by when it was replaced; or
+    /// before the first change of an agent's, if the user has not set its
+    /// password since.
     replaced: Option<u64>,
 }
 
@@ -611,7 +613,6 @@ impl Allowed {
             site: e.host.clone(),
             username: e.username.clone(),
             sites: sites_of(e).collect(),
-            replaced: last_replaced(e),
             ..Self::default()
         }
     }
@@ -642,6 +643,13 @@ fn sites_of(e: &Entry) -> impl Iterator<Item = String> + '_ {
     site_of_login(&e.host).into_iter().chain(alternate)
 }
 
+/// When the newest of `e`'s earlier passwords was replaced, once for each that
+/// was in that second.
+fn newest(e: &Entry) -> Vec<u64> {
+    let times = e.password_history.iter().map(|p| p.replaced_at);
+    times.take_while(|t| Some(*t) == last_replaced(e)).collect()
+}
+
 fn last_replaced(e: &Entry) -> Option<u64> {
     e.password_history.first().map(|p| p.replaced_at)
 }
@@ -658,6 +666,15 @@ struct Grant {
     session: Option<u64>,
 }
 
+/// Passwords an agent gave a login.
+struct Changed {
+    /// The newest entry of its history before the first of them ([`Allowed`]).
+    replaced: Option<u64>,
+    /// And after the last, with those replaced in the same second: another one
+    /// there now is a change by the user. `None`: not read yet.
+    last: Option<Vec<u64>>,
+}
+
 #[derive(Default)]
 struct Held {
     grant: Option<Grant>,
@@ -672,6 +689,9 @@ struct Held {
     /// was made for. They outlive the rotation (a lock, the end of the
     /// access), so that no other login can be made to look like theirs.
     made_for: BTreeMap<String, String>,
+    /// Logins an agent changed the password of, for as long as the current one
+    /// is an agent's: over several accesses too.
+    changed_by: BTreeMap<String, Changed>,
     /// How many accesses were given.
     grants: u64,
     /// The user is being asked something.
@@ -730,10 +750,34 @@ impl Held {
         }
     }
 
+    /// The vault as it is, read with no change since or under way.
+    fn look(&mut self, v: &Vault) {
+        for (id, c) in &mut self.changed_by {
+            if let (None, Some(e)) = (&c.last, v.entry(id)) {
+                c.last = Some(newest(e));
+            }
+        }
+    }
+
+    /// The newest entry of `e`'s history before all that agents gave it since
+    /// the user last did.
+    fn replaced(&mut self, e: &Entry) -> Option<u64> {
+        match self.changed_by.get(&e.id) {
+            Some(c) if c.last.as_ref().is_none_or(|last| *last == newest(e)) => c.replaced,
+            _ => {
+                self.changed_by.remove(&e.id);
+                last_replaced(e)
+            }
+        }
+    }
+
     /// `e` as the user allows it now, `after` it as it is once they have
     /// answered: an agent can move it while they read.
     fn allow(&mut self, e: &Entry, after: Option<&Entry>) -> Allowed {
-        let now = Allowed::of(e);
+        let now = Allowed {
+            replaced: self.replaced(e),
+            ..Allowed::of(e)
+        };
         let elsewhere = |m: &&Allowed| !m.had(e) || after.is_some_and(|e| !m.had(e));
         let Some(before) = self.moved.get(&e.id).filter(elsewhere) else {
             self.moved.remove(&e.id);
@@ -1123,6 +1167,22 @@ impl Run {
         let done = self.done(step).await;
         if done.is_err() {
             count(&mut self.held(), |n| n.saturating_sub(1));
+        } else if let Some(id) = password_of {
+            {
+                let mut held = self.held();
+                let first = Changed {
+                    replaced: held.allowed(id).and_then(|a| a.replaced),
+                    last: None,
+                };
+                let changed = held.changed_by.entry(id.to_owned()).or_insert(first);
+                changed.last = None;
+            }
+            // As it is after this one, before the user can change it too.
+            let read_at = self.read_at.load(Relaxed);
+            if let Some(v) = self.read().await {
+                self.held().look(&v);
+            }
+            self.read_at.store(read_at, Relaxed);
         }
         drop(changing);
         done
@@ -1188,6 +1248,9 @@ impl Run {
             let mut held = self.held();
             held.tidy_checks(self.now());
             let held = &mut *held;
+            if held.changing == 0 && held.changes == self.read_at.load(Relaxed) {
+                held.look(&v);
+            }
             let Some(g) = &held.grant else {
                 return refuse(NO_ACCESS);
             };
@@ -1257,7 +1320,13 @@ impl Run {
         let Some(v) = self.read().await else {
             return refuse(LOCKED);
         };
-        let known = self.held().names();
+        let known = {
+            let mut held = self.held();
+            if held.changing == 0 && held.changes == self.read_at.load(Relaxed) {
+                held.look(&v);
+            }
+            held.names()
+        };
         let all = v.logins(self.seconds(), &known);
         if all.is_empty() {
             return refuse("This vault has no logins with a password.");

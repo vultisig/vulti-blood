@@ -227,6 +227,7 @@ impl World {
                         self.resolve(&record, keep_for.as_deref());
                         call.next(Answer::Done, self.now)
                     }
+                    Step::Read => call.next(self.read(), self.now),
                     Step::Reply(r) => {
                         let r: Value = serde_json::from_slice(&r).unwrap();
                         break r["result"]["isError"] == false;
@@ -2121,6 +2122,48 @@ fn an_agent_changes_a_password_three_times_in_an_access() {
     assert_eq!(w.entry("shop").password, "typed-again");
 }
 
+/// Several accesses do not add up to a history of the agent's own: what the
+/// user had set is there still, over a lock too.
+#[test]
+fn several_accesses_push_nothing_of_the_users_out() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let mut had = vec![w.entry("shop").password.clone()];
+    let mut last = String::new();
+    for access in 0..6 {
+        for _ in 0..4 {
+            w.now += 1_000;
+            let r = w.result("vulti_start_rotation", json!({"login_id": "shop"}));
+            if r["isError"] == true {
+                last = r["content"][0]["text"].as_str().unwrap().into();
+                continue;
+            }
+            let r = r["structuredContent"]["rotation_id"].as_str().unwrap();
+            w.arm(r, "change");
+            had.push(w.page("shop.example").unwrap().new.to_string());
+            w.filled(r, true, 2);
+            w.of("vulti_commit_rotation", r);
+        }
+        match access % 3 {
+            0 => w.session = Some(w.session.unwrap() + 1),
+            1 => drop(w.tool("vulti_end_session", json!({}))),
+            _ => {}
+        }
+        w.access(&["shop"]);
+    }
+    assert_eq!(had.len(), 11, "the login's and ten of the agent's");
+    assert!(had.iter().all(|p| w.has("shop", p)));
+    assert!(last.contains("only they can change it now"), "{last}");
+    // The user sets one, in the same second even: from there it starts anew.
+    w.now -= 1_000;
+    w.typed("shop", "the user's");
+    w.access(&["shop"]);
+    for _ in 0..3 {
+        let r = w.change("shop", "shop.example");
+        w.of("vulti_commit_rotation", &r);
+    }
+    assert!(w.has("shop", "the user's"));
+}
+
 /// The user changed it too: the password it had at the access is not the
 /// agent's to push out, though it made few of the changes.
 #[test]
@@ -2153,6 +2196,10 @@ fn the_users_own_changes_do_not_help_push_one_out() {
             assert!(said.contains("so many passwords"), "{tool}: {said}");
         }
         assert!(w.has("shop", "before"));
+        // Another access changes nothing in that; a password of the user's does.
+        w.access(&["shop"]);
+        w.refused("vulti_start_rotation", json!({"login_id": "shop"}));
+        w.typed("shop", "after");
         w.access(&["shop"]);
         w.start("shop");
     }
