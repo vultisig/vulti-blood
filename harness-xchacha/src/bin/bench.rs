@@ -89,7 +89,12 @@ fn main() {
             black_box(&okm);
         }));
     }
+    // The C call alone: refused for the length of the key, before any work.
+    let refused = median((0..runs).map(|_| time(200_000, || {
+        assert!(blood::hchacha20(black_box(&key[..31]), &nonce16, &mut okm) < 0);
+    })).collect());
     let (hb, hr, cb, cr) = (median(hb), median(hr), median(cb), median(cr));
     println!("| 32 out | hkdf | {hb:.0} ns | {hr:.0} ns | {:.2} |", hb / hr);
     println!("| 32 out | hchacha20 | {cb:.0} ns | {cr:.0} ns | {:.2} |", cb / cr);
+    println!("| 32 out | of which the C call alone | {refused:.0} ns | — | {:.2} without it |", (cb - refused) / cr);
 }
