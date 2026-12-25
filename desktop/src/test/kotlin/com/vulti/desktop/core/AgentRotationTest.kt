@@ -390,7 +390,12 @@ class AgentRotationTest : LoopbackHarness() {
         fun listed() = (u.ok("vulti_list_pending")["count"] as Number).toInt()
         // For another login too, which the user did not allow.
         v.propose(typed("shop.example", "me", "typed-there"))
-        assertEquals(0, listed(), "for ${twin.id.length} characters of another login too")
+        // Each of the two alone: which of them the save names first is by chance.
+        for (one in listOf(twin.id, shop)) {
+            u.approve = { AgentChoice(setOf(one), 30) }
+            u.ok("vulti_request_access", reason)
+            assertEquals(0, listed(), "for another login too")
+        }
         u.approve = { AgentChoice(setOf(shop, twin.id), 30) }
         u.ok("vulti_request_access", reason)
         assertEquals(1, listed())
@@ -438,6 +443,10 @@ class AgentRotationTest : LoopbackHarness() {
         u.confirm = { null }
         moved(first, shop, "evil.example")
         assertTrue("Ask them" in u.no("vulti_check_signin", id))
+        // The same for a tool's move: where the user put the login meanwhile, it stays.
+        u.confirm = { moved(first, shop, "other.example"); true }
+        assertTrue("changed while the user was asked" in u.no("vulti_set_site", id + ("url" to "new.example")))
+        assertEquals("other.example", first.contents.entries.first { it.id == shop }.host)
         // An alternate site is the user's, whatever a tool did with the login's own.
         val e = first.contents.entries.first { it.id == shop }
         first.save(e.copy(altHosts = listOf("shop-id.example"), updatedAt = e.updatedAt + 1u))
