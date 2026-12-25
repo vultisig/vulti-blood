@@ -44,8 +44,8 @@ namespace p256
     inf: u64,
 }
 
-@inline(always) fn fmul(a: [u64; 4], b: [u64; 4]) -> [u64; 4] { mmul(a, b, FP) }
-@inline(always) fn fsqr(a: [u64; 4]) -> [u64; 4] { mmul(a, a, FP) }
+@inline(always) fn fmul(a: [u64; 4], b: [u64; 4]) -> [u64; 4] { fp_mul(a, b) }
+@inline(always) fn fsqr(a: [u64; 4]) -> [u64; 4] { fp_sqr(a) }
 @inline(always) fn fadd(a: [u64; 4], b: [u64; 4]) -> [u64; 4] { madd(a, b, FP) }
 @inline(always) fn fsub(a: [u64; 4], b: [u64; 4]) -> [u64; 4] { msub(a, b, FP) }
 @inline(always) fn fdbl(a: [u64; 4]) -> [u64; 4] { madd(a, a, FP) }
