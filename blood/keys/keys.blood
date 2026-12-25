@@ -217,27 +217,40 @@ pub fn Key.random_file_key() -> Key needs { Vc } fails { Error } {
     Key { bytes, exportable: true }
 }
 
-/// The value of a hex digit, and all ones when it is one (else zero), without
-/// a branch or a table: `c` may be a digit of a key.
+// Hex digits eight at a time, each a byte of a word, by additions that carry
+// into no other byte: no branch and no table, for they may be digits of a key.
+
+const ONES: u64 = 0x0101010101010101
+
+/// The four bytes of eight hex digits, either case, and zero when all eight
+/// are digits (else some bit set, and bytes not to be used).
+@inline(always)
 @overflow(wrap)
-fn digit(c: u8) -> (u64, u64) {
-    let x = c.to_u64()
-    let d = x - 48
-    let l = x - 97
-    let u = x - 65
-    // (v - n) >> 63 is 1 when v < n, for the small numbers here; a wrapped v
-    // is huge and gives 0.
-    let md = 0 - (((d - 10) >> 63) & ((d >> 63) ^ 1))
-    let ml = 0 - (((l - 6) >> 63) & ((l >> 63) ^ 1))
-    let mu = 0 - (((u - 6) >> 63) & ((u >> 63) ^ 1))
-    ((d & md) | ((l + 10) & ml) | ((u + 10) & mu), md | ml | mu)
+fn four_of(x: u64) -> (u32, u64) {
+    // Bit 7 of a byte c + (128 - n), for c below 128, is c >= n.
+    let c = x & (ONES * 0x7f)
+    let d = (c + ONES * 80) & ~(c + ONES * 70)
+    let lower = c | (ONES * 0x20)
+    let l = (lower + ONES * 31) & ~(lower + ONES * 25)
+    let bad = (~(d | l) | x) & (ONES * 0x80)
+    // '1' is 0x31, 'A' 0x41 and 'a' 0x61: a letter is nine more than its low half.
+    let v = (c & (ONES * 15)) + ((l >> 7) & ONES) * 9
+    // The first digit of two is the high half of its byte.
+    let y = ((v << 4) | (v >> 8)) & 0x00ff00ff00ff00ff
+    y = (y | (y >> 8)) & 0x0000ffff0000ffff
+    ((y | (y >> 16)).to_u32(), bad)
 }
 
-/// The digit of `v` (0..15), lower case, without a branch or a table.
+/// The eight hex digits of four bytes, lower case.
+@inline(always)
 @overflow(wrap)
-fn digit_of(v: u64) -> u8 {
+fn digits_of(x: u32) -> u64 {
+    let y = x.to_u64()
+    y = (y | (y << 16)) & 0x0000ffff0000ffff
+    y = (y | (y << 8)) & 0x00ff00ff00ff00ff
+    let v = ((y >> 4) | (y << 8)) & (ONES * 15)
     // 39 more from ten up: 'a' is 97, 10 + 48 + 39.
-    (v + 48 + ((0 - ((9 - v) >> 63)) & 39)).to_u8()
+    v + ONES * 48 + (((v + ONES * 118) >> 7) & ONES) * 39
 }
 
 /// A file's key from its 64 hex digits, either case (`hex::decode_to_slice`).
@@ -246,15 +259,13 @@ fn digit_of(v: u64) -> u8 {
 pub fn Key.from_hex(text: [u8]) -> Key fails { Error } {
     if text.len() != 2 * KEY_LEN { fail Error.Malformed }
     let bytes = room32()
-    let ok: u64 = 0
-    ok = ~ok
-    for i in 0..KEY_LEN {
-        let (hi, mh) = digit(text[2 * i])
-        let (lo, ml) = digit(text[2 * i + 1])
-        bytes[i] = ((hi << 4) | lo).to_u8()
-        ok = ok & mh & ml
+    let bad: u64 = 0
+    for i in 0..(KEY_LEN / 4) {
+        let (four, b) = four_of(std.bytes.load_u64_le(text, 8 * i))
+        std.bytes.store_u32_le_slice(mut bytes, 4 * i, four)
+        bad = bad | b
     }
-    if ok == 0 {
+    if bad != 0 {
         std.mem.volatile_zero(mut bytes)
         fail Error.Malformed
     }
@@ -266,10 +277,8 @@ pub fn Key.from_hex(text: [u8]) -> Key fails { Error } {
 pub fn KeyRef.put_hex(k: KeyRef, mut out: [u8]) fails { Error } {
     if !k.exportable { fail Error.Seam { code: WRONG_KIND } }
     if out.len() < 2 * KEY_LEN { fail Error.Seam { code: TOO_SMALL } }
-    for i in 0..KEY_LEN {
-        let b = k.bytes[i].to_u64()
-        out[2 * i] = digit_of(b >> 4)
-        out[2 * i + 1] = digit_of(b & 15)
+    for i in 0..(KEY_LEN / 4) {
+        std.bytes.store_u64_le_slice(mut out, 8 * i, digits_of(std.bytes.load_u32_le(k.bytes, 4 * i)))
     }
 }
 
