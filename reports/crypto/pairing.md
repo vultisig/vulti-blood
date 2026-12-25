@@ -2,9 +2,10 @@
 
 ## State
 
-**SLOW (decision 13): correct and checked, but 11 of 20 operations take longer
-than the Rust, up to 2.1 times. What is left is in shared primitives ("Speed
-against Rust").** All of vulti-core's `pairing.rs` (vultisig/vulti 3f6bfc16) is in
+**SLOW (decision 13): correct and checked, but 6 of 20 operations take longer
+than the Rust, up to 1.35 times: reading an offer, a roster's fingerprint and
+the JSON of a purpose. The handshake is under Rust's time now (0.67 to 0.80). What is left is in shared primitives ("Speed against Rust").**
+All of vulti-core's `pairing.rs` (vultisig/vulti 3f6bfc16) is in
 Blood 0.0.22: identities, offers and their QR texts, the three-step handshake
 (P-384 and ML-KEM-768 under the QR's secret, ECDSA and ML-DSA-65 signatures),
 the session, the roster. Linux x86-64 only.
@@ -24,7 +25,8 @@ Nothing here ships and nothing is production ready: no cryptographer has
 reviewed it.
 
 **Open**
-- Speed: waits for `blood/p256`, `p384` and `mldsa`; then resync and measure.
+- Speed: the rest waits for `blood/p384` (through `blood/shares`); then resync
+  and measure.
 - The initiator's ephemeral scalar stays on the stack ("What is left"). It
   waits for the compiler (`reports/decisions.md`, 11).
 - arm64 was not built, and its machine code not read.
@@ -51,10 +53,12 @@ reviewed it.
   `package.blood`, `seam.blood`, `seam_state.blood` and
   `pairing_tests.blood`, and put your package's name in front of `pairing.`,
   by a `sync-copies.sh` with `--check` as here. It holds copies of
-  `blood/shares` (`pairing.shares`), `blood/pqid` with its ML-DSA
+  `blood/shares` (`pairing.shares`), `blood/pqid` with `blood/mldsa`
   (`pairing.pqid`) and `blood/mlkem` (`pairing.mlkem`): use those, a second
-  copy beside them would be other types. `blood/p256/ecdsa.blood` is put into
-  the P-256 of `blood/shares` (`pairing.shares.p256`), so there is one P-256.
+  copy beside them would be other types. P-256
+  (`pairing.shares.p256`) and ML-DSA are copied from `blood/p256` and
+  `blood/mldsa` themselves: the copies in `blood/shares` and `blood/pqid` are
+  older.
 - `long.blood` is in the namespace of the copied P-256 group: copy it too.
 - `Offer`, `Initiator`, `Responder`, `Session` and `SoftwareIdentity` are
   linear: hand them on or `release` them. `Initiator.finish` and
@@ -170,17 +174,17 @@ After the last change for speed. Marked: the random bytes of the ephemeral scala
 the scalar, x and seed kept between the steps; the session keys; the plaintext.
 What is public once made is unmarked where the library makes it
 (`tools/public.py`): the ephemeral public key, the KEM key's matrix seed, the
-transcript's hash. **No address depends on a secret.** The branches:
+transcript's hash. Both back ends ask the same questions. **No address depends on a secret.** The branches:
 
 | Where | On what |
 |---|---|
 | `random_scalar` | whether 48 random bytes are a scalar; those that are not are thrown away |
-| `public`, `ephemeral_pair`, `ecdh384`, `p384.encode` | whether a point is the identity, as Rust asks |
+| `ephemeral_pair`, `ecdh384`, `p384.encode` | whether a point is the identity, as Rust asks |
 | `finish`, `complete` | whether the tag is right: one bit, after a compare that does not stop early (read in the machine code) |
 | `open` | the same of ChaCha20-Poly1305 |
 | `digits` | whether the six digits of the code are text; they are shown to the user |
 | `to_qr`, `from_qr`, `unlink_qr` | whether the QR's text is ASCII, whether its last character is white space, whether all of it is hex |
-| `Scalar.from_bytes` | only in the harness's seam |
+| `Initiator.of_state` | only in the harness's seam |
 
 **Read** (objdump, `harness-passkey/notes/ct_x86.py`): the tag compares and
 the hex check named above.
@@ -199,88 +203,91 @@ memory for the secrets (8 bytes in a row or more), 3 runs, the same each time.
 A child that only handles the keys leaves nothing; one that does not wipe its
 input is found.
 
-| Side | Blood leaves | Rust leaves |
-|---|---|---|
-| initiator | the ephemeral scalar (Montgomery form), whole, 2 places | the same, 1 place; the secret K of its expanded ML-DSA key; both session keys, 3 places each; the ECDH x; the QR's secret |
-| responder | nothing found | both session keys, 2 places each; the ECDH x; the KEM seed, 4 places; the QR's secret |
+Places / longest run / different bytes found of how many, all on the stack; both
+back ends the same. The device's P-256 key was not looked for before, nor were
+the different bytes counted; the old code was measured again for this table.
 
-All of it on the stack; nothing on either heap. Blood's is the scalar type of
-`blood/shares`, passed by value (`sharing.md`); keys, shared secrets and seeds
-are kept in blocks on the heap here, which are wiped. Who has the ephemeral
-scalar and the recorded traffic still lacks the KEM's secret and the QR's.
-Not searched: registers; what a refused handshake or a trap leaves; ECDSA and
-ML-DSA values made while signing.
+| Side | What | Blood before the resync | Blood now | Rust |
+|---|---|---|---|---|
+| initiator | ephemeral scalar, Montgomery form | 2 / 48 / **48 of 48** | **the same** | 1 / 48 / **48** |
+| | device's P-256 key | limbs 3 / 8 / 24 of 32 | nothing | nothing |
+| | K of the expanded ML-DSA key | nothing | nothing | 1 / 32 / **32** |
+| | session keys, each | nothing | nothing | 3 / 32 / **32** |
+| | ECDH x; QR's secret | nothing | nothing | 1 / 48 / **48**; 1 / 16 / **16** |
+| responder | device's P-256 key | limbs 3 / 8 / 24 of 32 | nothing | nothing |
+| | session keys, each | nothing | nothing | 2 / 32 / **32** |
+| | ECDH x; KEM seed; QR's secret | nothing | nothing | 1 / 48 / **48**; 4 / 64 / **64**; 1 / 16 / **16** |
+
+Nothing on either heap. The device's key is held by the test identity only; an
+app's stays in its hardware.
+
+- **On the way**, with the new p256 but the public key still worked out by the
+  general multiplication, the initiator kept the device's key whole in
+  Montgomery form (1 / 32 / 32). With the table (`times_base`) it is gone.
+  Nothing was done for that: it moves with the code, so measure after each
+  change.
+- The ephemeral scalar is `p384.Scalar`, passed by value; `blood/shares` and
+  `blood/p384` were not resynced. Who has it and the recorded traffic still
+  lacks the KEM's secret and the QR's.
+- Not searched: registers (`passkey-scrub.md` found secrets there in
+  passkey); what a refused handshake or a trap leaves; the nonce and other
+  values made while signing.
 
 ## Speed against Rust
 
-Cloud machine, 4 cores, load 0.8 to 0.9; the median of five runs of
-`bench`, each the median of 31. The machine's clock wanders by a third
-between runs, so ratios count, not times. Blood's state is read from bytes at
-each call, which is the harness's work: timed alone and taken off.
+Cloud machine, 4 cores, load about 2 to 3 (the bench is 1 of it); the median of
+five runs of `bench`, each the median of 31. Rust is built with Vulti's release
+profile (opt-level 3, LTO). The machine's clock wanders by a third between
+runs, so ratios count, not times. Blood's state is read from bytes at each
+call, which is the harness's work: timed alone and taken off. "Before" is the
+code before the resync, three runs on the same day.
 
-| Operation | Rust µs | Blood µs | Ratio before | Ratio now (lowest to highest of five) |
-|---|---|---|---|---|
-| `SoftwareIdentity::generate` | 38.1 | 0.2 | not measured | 0.01 |
-| `Pin::from_identity` | 128.8 | 266.4 | not measured | **2.07** (2.00 to 2.26) |
-| `Initiator::new` | 563.9 | 580.6 | 1.03 | **1.03** (1.02 to 1.03) |
-| `Responder::respond` | 1419.7 | 1468.0 | 1.10 | **1.04** (1.03 to 1.13) |
-| `Initiator::finish` | 1238.4 | 1357.9 | 1.23 (state not taken off) | **1.11** (1.08 to 1.21) |
-| `Responder::complete` | 300.6 | 446.3 | 1.70 (state not taken off) | **1.51** (1.48 to 1.66) |
-| `Session::seal`, `open`, 1 kB | 2.4, 2.9 | 0.9, 0.3 | not measured | 0.32, 0.16 |
-| `Session::seal`, `open`, 1 MiB | 976, 837 | 658, 593 | 0.69 (seal) | 0.68, 0.67 |
-| `Offer::from_bytes`, `to_bytes` | 32.2 | 43.3 | not measured | **1.34** (1.15 to 1.35) |
-| `Offer::from_qr` | 34.2 | 44.0 | 1.35 | **1.33** (1.14 to 1.34) |
-| `Offer::from_bytes`, `to_qr`; `Debug` | 37.1; 34.0 | 47.5; 44.5 | not measured | **1.33; 1.31** |
-| `qr_link` | 0.06 | 0.03 | not measured | 0.52 |
-| `unlink_qr` | under 0.01 | about 0.01 | not measured | too short to measure this way |
-| `Roster::peers_of` | 8.9 | 0.8 | not measured | 0.08 |
-| `Roster::id_of` (the key decoded) | 9.4 | 10.7 | not measured | 1.12 (0.98 to 1.37) |
-| `Roster::fingerprint` (the vault key decoded) | 35.0 | 46.9 | not measured | **1.31** (1.20 to 1.37) |
-| `Purpose` from JSON and to it | 0.02 | 0.03 | not measured | 0.91 (0.84 to 1.20) |
-
-**Done here.** One ML-DSA key expansion for a step of the handshake instead
-of two (Rust makes two: `public`, then `sign`); no square root to verify with
-a key that is a point already; keys compared by their limbs, not encoded.
-
-**What is left over 1.00 is in the shared primitives.** Share of the
-instructions of an operation (callgrind, harness included):
-
-| Operation | P-384 | P-256 | ML-DSA | Keccak (std) | this module |
+| Operation | Rust µs | Blood µs | Before | Now, built-in LLVM (lowest to highest) | clang |
 |---|---|---|---|---|---|
-| `Pin::from_identity` | | 57% | 17% | 24% | under 1% |
-| `Initiator::new` | 72% | 26% | | | under 1% |
-| `Responder::respond` | 50% | 19% | 19% | 10% | under 1% |
-| `Initiator::finish` | 33% | 32% | 17% | 14% | under 1% |
-| `Responder::complete` | 7% | 58% | 8% | 17% | under 1% |
-| `Offer::from_qr` | 82% | 18% | | | under 1% |
+| `SoftwareIdentity::generate` | 39.2 | 0.2 | 0.01 | 0.01 | 0.01 |
+| `Pin::from_identity` | 131 | 85.3 | 2.10 | 0.65 (0.64 to 0.65) | 0.64 |
+| `Initiator::new` | 470 | 375 | 1.02 | 0.80 (0.80 to 0.81) | 0.80 |
+| `Responder::respond` | 1289 | 975 | 1.02 | 0.76 (0.75 to 0.77) | 0.76 |
+| `Initiator::finish` | 949 | 707 | 1.12 | 0.70 (0.70 to 0.71) | 0.70 |
+| `Responder::complete` | 237 | 192 | 1.53 | 0.67 (0.65 to 0.67) | 0.67 |
+| `Session::seal`, `open`, 1 kB | 2.2, 3.0 | 5.9, 7.3 with the harness | 0.27, 0.17 | 0.29, 0.19 | 0.27, 0.20 |
+| `Session::seal`, `open`, 1 MiB | 947, 852 | 644, 640 | 0.69, 0.70 | 0.68, 0.68 | 0.66, 0.66 |
+| `Offer::from_bytes`, `to_bytes` | 31.9 | 39.1 | 1.30 | **1.22** (1.21 to 1.23) | **1.22** |
+| `Offer::from_qr` | 32.5 | 39.4 | 1.32 | **1.22** | **1.22** |
+| `Offer::from_bytes`, `to_qr`; `Debug` | 30.7; 31.0 | 37.3; 37.1 | 1.34; 1.32 | **1.22; 1.20** | **1.22; 1.20** |
+| `qr_link` | 0.08 | 0.12 with the harness | 0.54 | 0.55 | 0.52 |
+| `unlink_qr` | 0.04 | 0.10 with the harness | too short to measure this way | the same | the same |
+| `Roster::peers_of` | 38.5 | 21.0 | 0.07 | 0.08 | 0.07 |
+| `Roster::id_of` (the key decoded) | 38.4 | 25.4 | 1.07 | 0.62 (0.59 to 0.67) | 0.65 |
+| `Roster::fingerprint` (the vault key decoded) | 60.6 | 59.8 | 1.30 | **1.35** (1.32 to 1.37) | **1.33** |
+| `Purpose` from JSON and to it | 0.05 | 0.09 | 1.31 | **1.05** (0.86 to 1.21) | **1.72** |
 
-ML-KEM and SHA-256 take the few percent left. By function:
+For the rosters the times include the harness's work on both sides (about 21
+and 31 µs), the ratios do not.
 
-- `p256.mul` (with `double`, `add`, `mmul`): 51% of `Pin::from_identity`, 52%
-  of `complete`. It multiplies the base point like any other, where the Rust
-  uses a table (`BasepointTable`), and `verify` does two whole multiplications
-  one after the other, where the Rust does both in one (wNAF).
-- `p384.mul`: 66% of `Initiator::new`, 44% of `respond`, 26% of `finish`.
-- `p384.mpow` and `p256.mpow`, the square root of a compressed point: 81% and
-  17% of reading an offer.
-- ML-DSA's `inv_ntt` and Keccak one state at a time (`expand_a`), where libcrux
-  does four at once with AVX2.
+**Done here.** The device's public key by `blood/p256`'s table
+(`times_base`; the resync alone had left `Pin::from_identity` at 1.41). Before
+that: one ML-DSA key expansion for a step of the handshake instead of two (Rust
+makes two: `public`, then `sign`); no square root to verify with a key that is
+a point already; keys compared by their limbs, not encoded.
 
-**Back end** (note of 09:52 in BLOOD-SPEED.md). Everything in this report,
-earlier numbers too, was built with Blood's built-in LLVM
-(`BLOOD_RELEASE_CC` not set). The package was also built with
-`BLOOD_RELEASE_CC=clang` (18.1.3), which gives other code:
-the first seed's differential is the same (3,005,971 comparisons, 0
-mismatches), the pins too; ratios within 0.03 for the handshake and the
-offers, 0.72 and 0.74 for 1 MiB sealed and opened, `Purpose` 1.66 (0.85; both
-under 0.1 µs); residue the same; the taint check finds the same questions in
-the same functions, and no address. The second seed and the broken copies were
-run with the built-in one only.
+**What is still over 1.00.** `p384.mmul` alone is 90% of the instructions of
+reading an offer (the square root of a compressed point) and 50% of
+`Roster::fingerprint`, by callgrind, before `times_base`, which neither uses:
+`blood/p384` has not had p256's faster arithmetic when this was written.
+`Purpose` takes a tenth of a microsecond with the call; its ratio is not to be
+relied on.
 
-**Rerun after the last change:** both seeds, the same 6,011,175 comparisons
-and refusals in every test, 0 mismatches; the six pins; 33 of 33 broken
-copies; the taint check (the same answers, no address); residue (the
-initiator's scalar in 2 places, was 3; nothing of the expanded ML-DSA key).
+**Back ends.** Everything was run with both, Blood's built-in LLVM and
+`BLOOD_RELEASE_CC=clang` (18.1.3), but the broken copies, which were run with
+the built-in one.
+
+**Rerun after the last change:** both seeds, both back ends, each time the same
+6,011,175 comparisons and 1,252,840 refusals, 0 mismatches; the six pins; 33 of
+33 broken copies, with the same numbers as in the table; Blood tests 10 of 10,
+dev and `--release`; the taint check, no address; residue. The change of
+`generate`'s test of a key moved one broken copy's text, and ML-DSA and ML-KEM
+brought new names, so `tools/broken.py` and `tools/public.py` were adapted.
 
 ## How to rerun
 

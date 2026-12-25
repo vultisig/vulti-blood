@@ -220,6 +220,13 @@ pub fn Pin.same(a: Pin, b: Pin) -> bool { same_key(a.ec, b.ec) && a.pq.bytes == 
 /// The in-memory identity of pairing.rs, FOR TESTS AND DEVELOPMENT ONLY.
 pub linear struct SoftwareIdentity { priv ec: Vec<u8>, priv pq: pairing.pqid.PqIdentity }
 
+/// Whether `ec` is a P-256 key. Branches on the answer, as the Rust does.
+fn usable(ec: [u8]) -> bool {
+    let k: [u64; 4] = [0; 4]
+    defer std.mem.volatile_zero_slice(mut k)
+    try { pairing.shares.p256.secret_into(ec, mut k)?; true } catch { _ => false }
+}
+
 /// 32 random bytes for the P-256 key, again while they are zero or not below
 /// n; then 32 for the seed of the ML-DSA key.
 pub fn SoftwareIdentity.generate() -> SoftwareIdentity needs { pairing.shares.Vc } fails { Error } {
@@ -227,8 +234,7 @@ pub fn SoftwareIdentity.generate() -> SoftwareIdentity needs { pairing.shares.Vc
     errdefer std.Vec.zeroize(mut ec)
     loop {
         draw(mut ec)?
-        let ok = try { let k = pairing.shares.p256.secret_of(ec)?; std.mem.volatile_zero_slice(mut k); true } catch { _ => false }
-        if ok { break }
+        if usable(ec) { break }
     }
     let seed: [u8; 32] = [0; 32]
     draw(mut seed)?
@@ -237,8 +243,7 @@ pub fn SoftwareIdentity.generate() -> SoftwareIdentity needs { pairing.shares.Vc
 
 /// From the 32 bytes of each key; `.BadPoint` when the first are no key.
 pub fn SoftwareIdentity.from_keys(ec: [u8], seed: [u8; 32]) -> SoftwareIdentity fails { Error } {
-    let k = try { pairing.shares.p256.secret_of(ec)? } catch { _ => { fail .BadPoint } }
-    std.mem.volatile_zero_slice(mut k)
+    if !usable(ec) { fail .BadPoint }
     SoftwareIdentity { ec: ec.to_vec(), pq: pairing.pqid.PqIdentity.from_seed(seed) }
 }
 
@@ -253,7 +258,7 @@ pub fn SoftwareIdentity.public_key(s: SoftwareIdentity) -> [u8; 33] fails { Erro
 fn public_of(ec: [u8]) -> [u8; 33] fails { Error } {
     let k = try { pairing.shares.c256.scalar(ec)? } catch { _ => { fail .BadPoint } }
     defer k.wipe()
-    enc(try { pairing.shares.c256.public(pairing.shares.c256.times(pairing.shares.c256.generator(), k))? } catch { _ => { fail .BadPoint } })
+    enc(try { pairing.shares.c256.public(pairing.shares.p256.times_base(k))? } catch { _ => { fail .BadPoint } })
 }
 
 /// RFC 6979, DER: into `out`, and how many bytes.

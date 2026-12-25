@@ -215,12 +215,14 @@ fn child(side: &str, op: &str, len: usize) {
 }
 
 /// Places of the child's memory with 8 bytes or more of a form, by the kind
-/// of memory, and the longest.
-fn scan(pid: u32, forms: &[(String, Vec<u8>)]) -> Vec<(String, usize, usize)> {
+/// of memory; the longest; and how many different bytes of the form there are
+/// in all of them, of how many (runs of 8 can add up to a whole secret).
+type Line = (String, usize, usize, usize, usize);
+fn scan(pid: u32, forms: &[(String, Vec<u8>)]) -> Vec<Line> {
     use std::os::unix::fs::FileExt;
     let maps = std::fs::read_to_string(format!("/proc/{pid}/maps")).unwrap();
     let mem = std::fs::File::open(format!("/proc/{pid}/mem")).unwrap();
-    let mut found: Vec<(String, usize, usize)> = vec![];
+    let mut found: Vec<(String, usize, usize, Vec<bool>)> = vec![];
     for line in maps.lines() {
         let f: Vec<&str> = line.split_whitespace().collect();
         if !f[1].starts_with("rw") || f.get(5).is_some_and(|p| p.starts_with("[v")) {
@@ -243,15 +245,17 @@ fn scan(pid: u32, forms: &[(String, Vec<u8>)]) -> Vec<(String, usize, usize)> {
                 };
                 let n = m[i..].iter().zip(&form[at..]).take_while(|(x, y)| x == y).count();
                 let label = format!("{name}, {kind}");
-                match found.iter_mut().find(|(l, _, _)| *l == label) {
-                    Some((_, c, most)) => (*c, *most) = (*c + 1, (*most).max(n)),
-                    None => found.push((label, 1, n)),
+                if !found.iter().any(|f| f.0 == label) {
+                    found.push((label.clone(), 0, 0, vec![false; form.len()]));
                 }
+                let (_, c, most, seen) = found.iter_mut().find(|f| f.0 == label).unwrap();
+                (*c, *most) = (*c + 1, (*most).max(n));
+                seen[at..at + n].fill(true);
                 i += n;
             }
         }
     }
-    found
+    found.into_iter().map(|(l, c, m, seen)| (l, c, m, seen.iter().filter(|x| **x).count(), seen.len())).collect()
 }
 
 fn residue() {
@@ -259,7 +263,7 @@ fn residue() {
     let me = std::env::current_exe().unwrap();
     for op in ["initiator", "responder"] {
         for side in ["none", "kept", "blood", "rust"] {
-            let mut lines: std::collections::BTreeMap<(String, usize, usize), u64> = Default::default();
+            let mut lines: std::collections::BTreeMap<Line, u64> = Default::default();
             const RUNS: u64 = 3;
             for seed in 1..=RUNS {
                 let c = case(seed);
@@ -272,7 +276,13 @@ fn residue() {
                 let mont = (0..384).fold(mine, |a, _| a + a);
                 let limbs = |s: &p384::Scalar| s.to_repr().iter().rev().copied().collect::<Vec<u8>>();
                 let who = if op == "initiator" { &c.a } else { &c.b };
+                // The device's P-256 key, which signs (here in the test identity).
+                let d = p256::Scalar::from_repr(who.ec.into()).unwrap();
+                let turned = |s: &p256::Scalar| s.to_repr().iter().rev().copied().collect::<Vec<u8>>();
                 let mut forms: Vec<(String, Vec<u8>)> = vec![
+                    ("P-256 key, bytes".into(), who.ec.to_vec()),
+                    ("P-256 key, limbs".into(), turned(&d)),
+                    ("P-256 key, Montgomery".into(), turned(&(0..256).fold(d, |a, _| a + a))),
                     ("ephemeral scalar, bytes".into(), mine.to_repr().to_vec()),
                     ("ephemeral scalar, limbs".into(), limbs(&mine)),
                     ("ephemeral scalar, Montgomery".into(), limbs(&mont)),
@@ -301,8 +311,8 @@ fn residue() {
                 assert!(p.wait().unwrap().success());
             }
             println!("{op}, {side}:{}", if lines.is_empty() { " nothing found" } else { "" });
-            for ((l, n, most), runs) in lines {
-                println!("    {l}: {n} places, longest {most} bytes ({runs} of {RUNS} runs)");
+            for ((l, n, most, bytes, of), runs) in lines {
+                println!("    {l}: {n} places, longest {most} bytes, {bytes} of {of} in all ({runs} of {RUNS} runs)");
             }
         }
     }

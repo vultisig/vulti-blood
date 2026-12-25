@@ -59,7 +59,7 @@ BROKEN = [
     ("roster_first", "a roster keeps the first pin of an id",
      [("pub fn Roster.insert(mut r: Roster, id: u8, move pin: Pin) {\n", "pub fn Roster.insert(mut r: Roster, id: u8, move pin: Pin) {\n    for d in r.devices { if d.id == id { return } }\n")]),
     ("short_end", "a signed end with no DER is split", [("if b.len() - at <= PQ_LEN + TAG_LEN + PQ_SIG_LEN", "if b.len() - at < PQ_LEN + TAG_LEN + PQ_SIG_LEN")]),
-    ("zero_scalar", "generate takes the first 32 bytes as they are", [("        if ok { break }\n", "        if ok || true { break }\n")]),
+    ("zero_scalar", "generate takes the first 32 bytes as they are", [("        if usable(ec) { break }\n", "        if usable(ec) || true { break }\n")]),
 ]
 
 work = os.path.abspath(sys.argv[1])

@@ -40,7 +40,9 @@ def one(job):
             v = subprocess.Popen([*cmd, "--vgdb=yes", "--vgdb-error=0", f"--vgdb-prefix={d}/v", exe, "taint", side, op], stdout=subprocess.PIPE, stderr=open(d + "/log", "w"), text=True)
             while not any(f.startswith("v") for f in os.listdir(d)): time.sleep(0.1)
             g = subprocess.run(["gdb", "-batch", "-x", os.path.join(os.path.dirname(os.path.abspath(__file__)), "public.py"), exe], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=dict(os.environ, VGDB_PREFIX=d + "/v"))
-            said = v.communicate()[0]
+            try: said = v.communicate(timeout=120)[0]
+            except subprocess.TimeoutExpired:  # gdb gave up and nothing lets it go on
+                v.kill(); said = v.communicate()[0]
             log = open(d + "/log").read()
             marked = (re.search(r"MARKED .*", g.stdout) or [g.stdout[-600:]])[0]
     p = types.SimpleNamespace(stdout=said, stderr=log)
