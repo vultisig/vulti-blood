@@ -1,0 +1,47 @@
+control, left: 1 whole copies (8423 bytes of stack changed)
+control, wiped: 0 whole copies (8423 bytes of stack changed)
+
+| operation | secret | Blood: whole copies / words | Rust: whole copies / words |
+|---|---|---|---|
+| seal | ephemeral scalar, limbs | 0 / 0 | 0 / 2 |
+| seal | ephemeral scalar, Montgomery | 1 / 4 | 0 / 0 |
+| seal | shared x, Montgomery | 1 / 5 | 1 / 5 |
+| seal | shared y, Montgomery | 2 / 8 | 2 / 8 |
+| seal | cipher key | 0 / 0 | 1 / 4 |
+| seal_rejected | ephemeral scalar, limbs | 0 / 0 | 0 / 2 |
+| seal_rejected | ephemeral scalar, Montgomery | 1 / 4 | 0 / 0 |
+| seal_rejected | shared x, Montgomery | 1 / 5 | 1 / 5 |
+| seal_rejected | shared y, Montgomery | 2 / 8 | 2 / 8 |
+| seal_rejected | cipher key | 0 / 0 | 1 / 4 |
+| open_secret | private scalar, limbs | 0 / 0 | 1 / 4 |
+| open_secret | private scalar, Montgomery | 1 / 4 | 0 / 0 |
+| open_secret | shared x, Montgomery | 1 / 5 | 2 / 8 |
+| open_secret | shared y, Montgomery | 1 / 4 | 2 / 9 |
+| open_secret | cipher key | 0 / 0 | 1 / 8 |
+| open_x | shared x, Montgomery | 1 / 4 | 0 / 6 |
+| open_x | shared y, limbs | 0 / 1 | 0 / 0 |
+| open_x | shared y, Montgomery | 1 / 4 | 0 / 0 |
+| open_x | cipher key | 0 / 0 | 1 / 8 |
+| open_shared | shared x, Montgomery | 1 / 4 | 0 / 5 |
+| open_shared | shared y, Montgomery | 1 / 4 | 2 / 8 |
+| open_shared | cipher key | 0 / 0 | 1 / 8 |
+| open_device | shared x, bytes | 0 / 0 | 1 / 4 |
+| open_device | shared x, Montgomery | 1 / 4 | 2 / 8 |
+| open_device | shared y, limbs | 0 / 1 | 0 / 0 |
+| open_device | shared y, Montgomery | 1 / 4 | 1 / 5 |
+| open_device | cipher key | 0 / 0 | 1 / 8 |
+| public_of_secret | private scalar, limbs | 0 / 0 | 1 / 4 |
+| public_of_secret | private scalar, Montgomery | 1 / 4 | 0 / 0 |
+| random_scalar | drawn scalar, bytes | 0 / 0 | 0 / 3 |
+| random_scalar | drawn scalar, limbs | 1 / 4 | 0 / 0 |
+| random_scalar | drawn scalar, Montgomery | 1 / 4 | 0 / 0 |
+| deal | k, limbs | 0 / 0 | 1 / 8 |
+| deal | k, Montgomery | 1 / 4 | 0 / 0 |
+| reshare_part | k_me, limbs | 0 / 0 | 0 / 5 |
+| reshare_part | k_me, Montgomery | 1 / 4 | 0 / 0 |
+| sum | a part, limbs | 0 / 0 | 1 / 7 |
+| sum | the sum, bytes | 0 / 0 | 0 / 2 |
+| sum | the sum, limbs | 1 / 4 | 1 / 4 |
+| interpolate | k, bytes | 0 / 0 | 0 / 4 |
+| interpolate | k, limbs | 1 / 4 | 1 / 5 |
+| interpolate | k, Montgomery | 0 / 4 | 0 / 0 |

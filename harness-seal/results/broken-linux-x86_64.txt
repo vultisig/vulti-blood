@@ -1,0 +1,60 @@
+intact: nothing (control)
+    passes; TOTAL: cases=11500 compared=43915 mismatches=0, tests failed 0 of 10
+    differential (mismatches/comparisons): none fail
+    fixtures failed: none; Blood's own tests: passed=14 failed=0
+info: the HKDF info is "vulti/seal/v2"
+    CAUGHT; TOTAL: cases=11500 compared=42844 mismatches=7339, tests failed 3 of 10
+    differential (mismatches/comparisons): seal_open_round_trips 5814/21442, mutated_blobs 1253/9253, opening_with_the_device 272/1336
+    fixtures failed: hash_pins_seal_is_reproduced known_answers_sealed1_opens the_repos_vectors_of_share_and_device; Blood's own tests: passed=12 failed=2
+reduce: a random scalar not below n is reduced, not rejected
+    CAUGHT; TOTAL: cases=11500 compared=43438 mismatches=2357, tests failed 6 of 10
+    differential (mismatches/comparisons): seal_open_round_trips 405/20965, random_scalars 284/1000, pq_deal 269/2749, pq_reshare_part 185/1000, pq_poly 1126/2855, pq_reshare_across 88/1209
+    fixtures failed: none; Blood's own tests: passed=13 failed=1
+deal_order: deal writes the shares in the members' order, not by id
+    CAUGHT; TOTAL: cases=11500 compared=43915 mismatches=921, tests failed 2 of 10
+    differential (mismatches/comparisons): pq_deal 525/2749, pq_reshare_part 396/1000
+    fixtures failed: every_error_is_its_own; Blood's own tests: passed=13 failed=1
+x_sign: open_with_x tries the even point only
+    CAUGHT; TOTAL: cases=11500 compared=43739 mismatches=1067, tests failed 3 of 10
+    differential (mismatches/comparisons): seal_open_round_trips 667/21442, mutated_blobs 264/10148, opening_with_the_device 136/1336
+    fixtures failed: known_answers_sealed1_opens the_repos_vectors_of_share_and_device; Blood's own tests: passed=12 failed=2
+short_body: a body shorter than a tag is Malformed, not Decrypt
+    CAUGHT; TOTAL: cases=11500 compared=43915 mismatches=108, tests failed 1 of 10
+    differential (mismatches/comparisons): mutated_blobs 108/10324
+    fixtures failed: none; Blood's own tests: passed=13 failed=1
+kdf_order: recipient and ephemeral change places in the HKDF input
+    CAUGHT; TOTAL: cases=11500 compared=42844 mismatches=7339, tests failed 3 of 10
+    differential (mismatches/comparisons): seal_open_round_trips 5814/21442, mutated_blobs 1253/9253, opening_with_the_device 272/1336
+    fixtures failed: hash_pins_seal_is_reproduced known_answers_sealed1_opens the_repos_vectors_of_share_and_device; Blood's own tests: passed=12 failed=2
+nonce: the nonce ends in 1 in seal and in open
+    CAUGHT; TOTAL: cases=11500 compared=42844 mismatches=7339, tests failed 3 of 10
+    differential (mismatches/comparisons): seal_open_round_trips 5814/21442, mutated_blobs 1253/9253, opening_with_the_device 272/1336
+    fixtures failed: hash_pins_seal_is_reproduced known_answers_sealed1_opens the_repos_vectors_of_share_and_device; Blood's own tests: passed=12 failed=2
+no_aad: open does not look at the aad (seal does)
+    CAUGHT; TOTAL: cases=11500 compared=42915 mismatches=4830, tests failed 3 of 10
+    differential (mismatches/comparisons): seal_open_round_trips 3376/21442, mutated_blobs 1182/9324, opening_with_the_device 272/1336
+    fixtures failed: known_answers_sealed1_opens the_repos_vectors_of_share_and_device; Blood's own tests: passed=11 failed=3
+compact: ephemeral_of refuses the compact form (05), which Rust reads
+    CAUGHT; TOTAL: cases=11500 compared=43801 mismatches=311, tests failed 1 of 10
+    differential (mismatches/comparisons): mutated_blobs 311/10210
+    fixtures failed: the_repos_vectors_of_share_and_device; Blood's own tests: passed=14 failed=0
+ask_early: the device is asked before the blob is looked at
+    CAUGHT; TOTAL: cases=11500 compared=43915 mismatches=778, tests failed 1 of 10
+    differential (mismatches/comparisons): opening_with_the_device 778/1336
+    fixtures failed: the_repos_vectors_of_share_and_device; Blood's own tests: passed=14 failed=0
+lagrange: the Lagrange denominator has the wrong sign
+    CAUGHT; TOTAL: cases=11500 compared=43915 mismatches=1775, tests failed 5 of 10
+    differential (mismatches/comparisons): pq_deal 581/2749, pq_reshare_part 219/1000, pq_poly 341/2855, pq_interpolate 344/1000, pq_reshare_across 290/1209
+    fixtures failed: none; Blood's own tests: passed=13 failed=1
+dup_ids: an id given twice is not refused
+    CAUGHT; TOTAL: cases=11500 compared=43915 mismatches=183, tests failed 4 of 10
+    differential (mismatches/comparisons): pq_deal 44/2749, pq_reshare_part 81/1000, pq_poly 46/2855, pq_interpolate 12/1000
+    fixtures failed: none; Blood's own tests: passed=13 failed=1
+threshold: deal takes a threshold above the number of members
+    CAUGHT; TOTAL: cases=11500 compared=43915 mismatches=894, tests failed 2 of 10
+    differential (mismatches/comparisons): pq_deal 492/2749, pq_reshare_part 402/1000
+    fixtures failed: every_error_is_its_own; Blood's own tests: passed=13 failed=1
+carry: the carried bit is forgotten at the end of mmul
+    CAUGHT; TOTAL: cases=11500 compared=25402 mismatches=18394, tests failed 10 of 10
+    differential (mismatches/comparisons): seal_open_round_trips 5938/4000, mutated_blobs 6776/9253, opening_with_the_device 905/1336, random_scalars 194/1000, pq_deal 1338/2749, pq_reshare_part 416/1000, pq_poly 1131/2855, pq_sum 362/1000, pq_interpolate 699/1000, pq_reshare_across 635/1209
+    fixtures failed: hash_pins_seal_is_reproduced known_answers_sealed1_opens every_error_is_its_own the_repos_vectors_of_share_and_device; Blood's own tests: passed=6 failed=8

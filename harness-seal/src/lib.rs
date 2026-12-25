@@ -58,6 +58,11 @@ pub mod host {
         keys.len() as u64 - 1
     }
 
+    /// Another key in its place (src/bin/secrets.rs).
+    pub fn set(ctx: u64, key: Key) {
+        KEYS.lock().unwrap()[ctx as usize].key = key;
+    }
+
     /// How many times it was asked.
     pub fn calls(ctx: u64) -> u64 {
         KEYS.lock().unwrap()[ctx as usize].calls
