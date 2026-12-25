@@ -1,0 +1,72 @@
+// EXPERIMENT, not shipped: xchacha.blood as C functions, for the
+// differential harness (../../harness-xchacha) and nothing else.
+//
+// Every function gives the count of bytes it wrote into `out`, or a code
+// below zero. A trap gives 0 (and blood_last_trap_code() says which), which
+// `vx_open` also gives for an empty plaintext: the harness reads the trap
+// code after every call. Buffers are the caller's; `out` shares no byte with
+// an input.
+namespace xchacha.seam
+
+/// A key or nonce of the wrong length.
+const BAD_ARG: i64 = -101
+const TOO_SMALL: i64 = -102
+const MALFORMED: i64 = -111
+const DECRYPT: i64 = -112
+const TOO_LONG: i64 = -116
+
+fn code(e: xchacha.Error) -> i64 {
+    match e {
+        .Malformed => MALFORMED,
+        .Decrypt => DECRYPT,
+        .TooLong => TOO_LONG,
+        .Room => TOO_SMALL,
+    }
+}
+
+/// HChaCha20: a 32-byte key and a 16-byte nonce in, 32 bytes out.
+@export("vx_hchacha20")
+pub fn vx_hchacha20(key: [u8], nonce: [u8], mut out: [u8]) -> i64 {
+    if key.len() != 32 || nonce.len() != 16 { return BAD_ARG }
+    if out.len() < 32 { return TOO_SMALL }
+    let k: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut k)
+    let _ = std.slice.copy_bytes(mut k, key)
+    let n: [u8; 16] = [0; 16]
+    let _ = std.slice.copy_bytes(mut n, nonce)
+    let r: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut r)
+    xchacha.hchacha20(k, n, mut r)
+    let _ = std.slice.copy_bytes(mut out, r)
+    32
+}
+
+/// `out` = nonce ‖ ciphertext ‖ tag: `plain_len + 40` bytes.
+@export("vx_seal")
+pub fn vx_seal(key: [u8], nonce: [u8], aad: [u8], plain: [u8], mut out: [u8]) -> i64 {
+    if key.len() != 32 || nonce.len() != 24 { return BAD_ARG }
+    let k: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut k)
+    let _ = std.slice.copy_bytes(mut k, key)
+    let n: [u8; 24] = [0; 24]
+    let _ = std.slice.copy_bytes(mut n, nonce)
+    try { xchacha.seal(k, n, aad, plain, mut out)?.to_i64() } catch { e => code(e) }
+}
+
+/// `sealed` = nonce ‖ ciphertext ‖ tag; the plaintext into `out`,
+/// `sealed_len - 40` bytes. On DECRYPT all of `out` is zero.
+@export("vx_open")
+pub fn vx_open(key: [u8], aad: [u8], sealed: [u8], mut out: [u8]) -> i64 {
+    if key.len() != 32 { return BAD_ARG }
+    let k: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut k)
+    let _ = std.slice.copy_bytes(mut k, key)
+    try { xchacha.open(k, aad, sealed, mut out)?.to_i64() } catch { e => code(e) }
+}
+
+/// HKDF-SHA256, extract then expand, to all of `out`. A `salt` of no bytes
+/// is no salt.
+@export("vx_hkdf")
+pub fn vx_hkdf(salt: [u8], ikm: [u8], info: [u8], mut out: [u8]) -> i64 {
+    try { xchacha.hkdf(salt, ikm, info, mut out)?; out.len().to_i64() } catch { e => code(e) }
+}

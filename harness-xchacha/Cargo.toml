@@ -1,0 +1,24 @@
+# EXPERIMENT (reports/crypto/xchacha.md): blood/xchacha against the Rust
+# crates Vulti's core calls. A crate of its own, outside the repo's workspace.
+[package]
+name = "vx-xchacha"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+# The versions of Vulti's Cargo.lock (worktrees/align-core).
+chacha20poly1305 = "=0.10.1"
+chacha20 = "=0.9.1"       # hchacha(), which chacha20poly1305 itself calls
+hkdf = "=0.13.0"
+sha2 = "=0.11.3"
+
+[profile.release]
+opt-level = 3
+debug = false
+lto = true          # as Vulti's release profile
+
+[profile.test]
+opt-level = 3

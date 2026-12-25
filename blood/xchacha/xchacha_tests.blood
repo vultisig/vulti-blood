@@ -1,0 +1,266 @@
+// The published vectors, tampering and the lengths at the edges of a block.
+// Every vector typed here is also checked against the Rust crates by
+// harness-xchacha (tests/vectors.rs), so a typing error in one cannot agree
+// with a bug in the other.
+namespace xchacha.tests
+
+fn unhex(s: str) -> Vec<u8> { std.enc.hex_decode_vec(s) ?? [] }
+
+fn arr32(b: [u8]) -> [u8; 32] {
+    let a: [u8; 32] = [0; 32]
+    assert std.slice.copy_bytes(mut a, b) == 32
+    a
+}
+
+fn arr24(b: [u8]) -> [u8; 24] {
+    let a: [u8; 24] = [0; 24]
+    assert std.slice.copy_bytes(mut a, b) == 24
+    a
+}
+
+fn arr16(b: [u8]) -> [u8; 16] {
+    let a: [u8; 16] = [0; 16]
+    assert std.slice.copy_bytes(mut a, b) == 16
+    a
+}
+
+/// Bytes that count up from `first`.
+fn counting(first: u64, n: u64) -> Vec<u8> { [(first + i).to_u8() for i in 0..n] }
+
+/// Bytes with no pattern a block length could hide.
+fn pattern(n: u64, salt: u64) -> Vec<u8> { [((i * 131 + (i >> 8) * 17 + salt) & 255).to_u8() for i in 0..n] }
+
+fn all_zero(b: [u8]) -> bool {
+    let acc: u8 = 0
+    for x in b { acc = acc | x }
+    acc == 0
+}
+
+/// How `open` fails, with a room that held other bytes before.
+fn open_error(key: [u8; 32], aad: [u8], sealed: [u8], mut out: [u8]) -> Option<xchacha.Error> {
+    for i in 0..out.len() { out[i] = 0xa5 }
+    try { let _ = xchacha.open(key, aad, sealed, mut out)?; .None } catch { e => .Some(e) }
+}
+
+fn seal_error(key: [u8; 32], nonce: [u8; 24], aad: [u8], plain: [u8], mut out: [u8]) -> Option<xchacha.Error> {
+    try { let _ = xchacha.seal(key, nonce, aad, plain, mut out)?; .None } catch { e => .Some(e) }
+}
+
+fn hkdf_hex(salt: [u8], ikm: [u8], info: [u8], n: u64) -> str {
+    let okm: Vec<u8> = [0u8 for _ in 0..n]
+    try { xchacha.hkdf(salt, ikm, info, mut okm)? } catch { _ => { return "failed" } }
+    std.enc.hex_str(okm)
+}
+
+// draft-irtf-cfrg-xchacha-03 §2.2.1
+test "hchacha20: the draft's vector" {
+    let key = arr32(counting(0, 32))
+    let nonce = arr16(unhex("000000090000004a0000000031415927"))
+    let out: [u8; 32] = [0; 32]
+    xchacha.hchacha20(key, nonce, mut out)
+    assert std.enc.hex_str(out) == "82413b4227b27bfed30e42508a877d73a0f9e4d58a74a853c12ec41326d3ecdc"
+}
+
+test "hchacha20: zero key and nonce is not zero, and changes with each input" {
+    let z: [u8; 32] = [0; 32]
+    let n: [u8; 16] = [0; 16]
+    let a: [u8; 32] = [0; 32]
+    xchacha.hchacha20(z, n, mut a)
+    assert !all_zero(a)
+    let k: [u8; 32] = [0; 32]
+    k[31] = 128
+    let b: [u8; 32] = [0; 32]
+    xchacha.hchacha20(k, n, mut b)
+    assert std.enc.hex_str(a) != std.enc.hex_str(b)
+    n[15] = 1
+    let c: [u8; 32] = [0; 32]
+    xchacha.hchacha20(z, n, mut c)
+    assert std.enc.hex_str(a) != std.enc.hex_str(c)
+}
+
+const SUNSCREEN: str = "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it."
+const SUNSCREEN_CT: str = "bd6d179d3e83d43b9576579493c0e939572a1700252bfaccbed2902c21396cbb731c7f1b0b4aa6440bf3a82f4eda7e39ae64c6708c54c216cb96b72e1213b4522f8c9ba40db5d945b11b69b982c1bb9e3f3fac2bc369488f76b2383565d3fff921f9664c97637da9768812f615c68b13b52e"
+const SUNSCREEN_TAG: str = "c0875924c1c7987947deafd8780acf49"
+
+// draft-irtf-cfrg-xchacha-03 §A.3.1
+test "xchacha20-poly1305: the draft's vector, sealed and opened" {
+    let key = arr32(counting(0x80, 32))
+    let nonce = arr24(counting(0x40, 24))
+    let aad = unhex("50515253c0c1c2c3c4c5c6c7")
+    let plain: [u8] = SUNSCREEN
+    assert plain.len() == 114
+    let out: Vec<u8> = [0u8 for _ in 0..154]
+    assert xchacha.seal(key, nonce, aad, plain, mut out)? == 154
+    assert std.enc.hex_str(out[0..24]) == std.enc.hex_str(nonce)
+    assert std.enc.hex_str(out[24..138]) == SUNSCREEN_CT
+    assert std.enc.hex_str(out[138..154]) == SUNSCREEN_TAG
+    let back: Vec<u8> = [0u8 for _ in 0..114]
+    assert xchacha.open(key, aad, out, mut back)? == 114
+    assert std.enc.hex_str(back) == std.enc.hex_str(plain)
+}
+
+// RFC 5869 appendix A.1 to A.3
+test "hkdf-sha256: rfc 5869 cases 1 to 3" {
+    assert hkdf_hex(counting(0, 13), [0x0bu8 for _ in 0..22], counting(0xf0, 10), 42)
+        == "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865"
+    assert hkdf_hex(counting(0x60, 80), counting(0, 80), counting(0xb0, 80), 82)
+        == "b11e398dc80327a1c8e7f78c596a49344f012eda2d4efad8a050cc4c19afa97c59045a99cac7827271cb41c65e590e09da3275600c2f09b8367793a9aca3db71cc30c58179ec3e87c14c01d5c1f3434f1d87"
+    assert hkdf_hex("", [0x0bu8 for _ in 0..22], "", 42)
+        == "8da4e775a563c18f715f802a063c5a31b8a11f5c5ee1879ec3454e5f3c738d2d9d201395faa4b61a96c8"
+}
+
+test "hkdf-sha256: no salt is 32 zero bytes, lengths 0 to 8160, and no more" {
+    let ikm = pattern(48, 3)
+    let zeros: [u8; 32] = [0; 32]
+    assert hkdf_hex("", ikm, "vulti/author-key/v3", 32) == hkdf_hex(zeros, ikm, "vulti/author-key/v3", 32)
+    assert hkdf_hex("", ikm, "a", 0) == ""
+    // A shorter output is the start of a longer one.
+    let long = hkdf_hex("", ikm, "a", 8160)
+    assert long.len() == 16320
+    assert hkdf_hex("", ikm, "a", 33) == long[0..66]
+    assert hkdf_hex("", ikm, "a", 8161) == "failed"
+    // What was to be filled is left as it was.
+    let okm: Vec<u8> = [7u8 for _ in 0..8161]
+    let r = try xchacha.hkdf("", ikm, "a", mut okm)
+    assert r is .Err(.TooLong)
+    assert okm[0] == 7 && okm[8160] == 7
+    let key: [u8; 32] = [0; 32]
+    xchacha.hkdf32("", ikm, "a", mut key)
+    assert std.enc.hex_str(key) == long[0..64]
+}
+
+/// Seals `n` bytes, opens them, then checks that each single change is
+/// refused and leaves the room zero.
+fn round_trip_and_tamper(n: u64, aad_len: u64) {
+    let key = arr32(pattern(32, 1))
+    let nonce = arr24(pattern(24, 2))
+    let aad = pattern(aad_len, 3)
+    let plain = pattern(n, 4)
+    let sealed: Vec<u8> = [0u8 for _ in 0..n + 40]
+    assert seal_error(key, nonce, aad, plain, mut sealed) is .None
+    let back: Vec<u8> = [0xa5u8 for _ in 0..n]
+    assert open_error(key, aad, sealed, mut back) is .None
+    assert back == plain
+    if n > 0 { assert sealed[24..24 + n] != plain[0..n] }
+
+    // The key.
+    let k2 = arr32(key)
+    k2[n % 32] = k2[n % 32] ^ 1
+    assert open_error(k2, aad, sealed, mut back) is .Some(.Decrypt)
+    assert all_zero(back)
+    // The nonce: its HChaCha20 part, and the part ChaCha20 gets.
+    for at in [0u64, 15, 16, 23] {
+        sealed[at] = sealed[at] ^ 0x80
+        assert open_error(key, aad, sealed, mut back) is .Some(.Decrypt)
+        assert all_zero(back)
+        sealed[at] = sealed[at] ^ 0x80
+    }
+    // The aad: a bit, and a byte more or less.
+    if aad_len > 0 {
+        let a2 = aad.clone()
+        a2[aad_len - 1] = a2[aad_len - 1] ^ 4
+        assert open_error(key, a2, sealed, mut back) is .Some(.Decrypt)
+        assert all_zero(back)
+        assert open_error(key, aad[0..aad_len - 1], sealed, mut back) is .Some(.Decrypt)
+        assert all_zero(back)
+    }
+    let a3 = aad.clone()
+    a3.push(0)
+    assert open_error(key, a3, sealed, mut back) is .Some(.Decrypt)
+    assert all_zero(back)
+    // The ciphertext: first and last byte.
+    if n > 0 {
+        for at in [24u64, 23 + n] {
+            sealed[at] = sealed[at] ^ 1
+            assert open_error(key, aad, sealed, mut back) is .Some(.Decrypt)
+            assert all_zero(back)
+            sealed[at] = sealed[at] ^ 1
+        }
+    }
+    // The tag: first and last byte.
+    for at in [24 + n, 39 + n] {
+        sealed[at] = sealed[at] ^ 0x10
+        assert open_error(key, aad, sealed, mut back) is .Some(.Decrypt)
+        assert all_zero(back)
+        sealed[at] = sealed[at] ^ 0x10
+    }
+    // Cut short by a byte: the tag no longer fits what is left, or (of
+    // nothing sealed) there is no longer a nonce and a tag at all.
+    let room: Vec<u8> = [0xa5u8 for _ in 0..n + 8]
+    if n > 0 {
+        assert open_error(key, aad, sealed[0..n + 39], mut room) is .Some(.Decrypt)
+        assert all_zero(room)
+    } else {
+        assert open_error(key, aad, sealed[0..39], mut room) is .Some(.Malformed)
+    }
+    // And whole again it still opens.
+    assert open_error(key, aad, sealed, mut back) is .None
+    assert back == plain
+}
+
+test "tamper: key, nonce, aad, ciphertext, tag, at 0, 1, 63, 64, 65 bytes" {
+    for n in [0u64, 1, 15, 16, 17, 63, 64, 65, 127, 128, 129, 255, 256, 257] {
+        round_trip_and_tamper(n, 0)
+        round_trip_and_tamper(n, 1)
+        round_trip_and_tamper(n, 16)
+        round_trip_and_tamper(n, 37)
+    }
+}
+
+test "tamper: 16 KiB" { round_trip_and_tamper(16384, 20) }
+
+test "tamper: 16 KiB and one byte either side" {
+    round_trip_and_tamper(16383, 0)
+    round_trip_and_tamper(16385, 300)
+}
+
+test "tamper: 1 MiB" { round_trip_and_tamper(1048576, 20) }
+
+test "open: fewer than 40 bytes is malformed, and nothing is written" {
+    let key = arr32(pattern(32, 1))
+    let sealed = pattern(64, 9)
+    let room: Vec<u8> = [0u8 for _ in 0..64]
+    for n in [0u64, 1, 23, 24, 39] {
+        assert open_error(key, "", sealed[0..n], mut room) is .Some(.Malformed)
+        assert room[0] == 0xa5 && room[63] == 0xa5
+    }
+    // 40 bytes of anything is a nonce and a tag of nothing: refused by the tag.
+    assert open_error(key, "", sealed[0..40], mut room) is .Some(.Decrypt)
+    assert all_zero(room)
+}
+
+test "room: too small is refused before anything is written" {
+    let key = arr32(pattern(32, 1))
+    let nonce = arr24(pattern(24, 2))
+    let plain = pattern(100, 4)
+    let small: Vec<u8> = [0xa5u8 for _ in 0..139]
+    assert seal_error(key, nonce, "", plain, mut small) is .Some(.Room)
+    assert small[0] == 0xa5 && small[138] == 0xa5
+    let sealed: Vec<u8> = [0u8 for _ in 0..140]
+    assert seal_error(key, nonce, "", plain, mut sealed) is .None
+    let back: Vec<u8> = [0u8 for _ in 0..99]
+    assert open_error(key, "", sealed, mut back) is .Some(.Room)
+    assert back[0] == 0xa5 && back[98] == 0xa5
+    // Room to spare: only the first bytes are the answer.
+    let wide: Vec<u8> = [0u8 for _ in 0..150]
+    assert xchacha.open(key, "", sealed, mut wide)? == 100
+    assert wide[0..100] == plain[0..100]
+}
+
+test "seal: the same input gives the same bytes, another nonce other bytes" {
+    let key = arr32(pattern(32, 1))
+    let nonce = arr24(pattern(24, 2))
+    let plain = pattern(200, 4)
+    let a: Vec<u8> = [0u8 for _ in 0..240]
+    let b: Vec<u8> = [1u8 for _ in 0..240]
+    assert seal_error(key, nonce, "x", plain, mut a) is .None
+    assert seal_error(key, nonce, "x", plain, mut b) is .None
+    assert a == b
+    // A change in the last 8 bytes of the nonce, and in the first 16.
+    for at in [23u64, 0] {
+        let n2 = arr24(nonce)
+        n2[at] = n2[at] ^ 1
+        assert seal_error(key, n2, "x", plain, mut b) is .None
+        assert a[24..224] != b[24..224]
+    }
+}

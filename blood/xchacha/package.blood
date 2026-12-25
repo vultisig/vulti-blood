@@ -1,0 +1,12 @@
+Package {
+    name: "xchacha"
+    version: "0.1.0"
+    // EXPERIMENT (reports/crypto/xchacha.md): XChaCha20-Poly1305 and HKDF in
+    // Blood, exported for the differential harness (../../harness-xchacha).
+    ffi: Ffi { symbols: [
+        "vx_hchacha20",
+        "vx_seal",
+        "vx_open",
+        "vx_hkdf",
+    ] }
+}
