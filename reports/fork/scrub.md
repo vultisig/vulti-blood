@@ -29,6 +29,7 @@ Commits after the first WIP commit (fa39c17): 4cb6e22 tests check and pass; e9ef
 - `BIR_FN_COST` needed no test change: the test reads the constant. The value 104 is right (one more bool in `BirFunction`), the derived-cost test passes. What did need new pins was `bir_tests` (envelope 256 to 257 bytes).
 - 12 further files (llvm, bir, codec, emit, resolve; 226 tests): 176 passed, 50 failed. Unmodified `dev`: 178 passed, the same 48 failed (all want clang 23). The 2 extra were the pins, fixed since.
 - 5 further files (skill drift, identity drift, stage unit, IR cache, unit keys; 103 tests): 100 passed, 3 failed, the same 3 on `dev` (the install snippet, and two that want clang 23).
+- New for the registers: a test fills `zmm16`-`31` and the masks and looks after the call. With it `llvm_scrub_tests` is 5 of 5 with clang 18. Rebuilt compiler, not yet with clang 23.
 - `blood check` on all touched files: ok. `blood lint`: exit 1 from 7 warnings (`is_and_fallthrough`, `unwired_export`), all on definitions this branch did not add; lint was not run on `dev` to compare.
 - The whole test suite was not run.
 
@@ -195,13 +196,50 @@ Cost, fork compiler, 25 runs in turns, both build locks held (load 3.0 falling t
 
 **Wipe helpers that LLVM drops** (`dropped-wipe/pkg`, `--release`): with `@inline(never)` only the call to `wipe_kept` survives; with `@scrub` the calls to `wipe_plain`, `wipe_slice` and `wipe_kept` all survive.
 
+## Registers
+
+The passkey session found the key in `ymm16` and up after `json`, with every mark in place. **Confirmed,
+and fixed** (d812cce2). `@scrub` left register clearing to LLVM, which clears what the build's CPU level names.
+glibc picks its `memcpy` by the CPU it runs on, and with AVX-512 that is `ymm16` to `ymm31`.
+
+| At the return, x86-64 | Before | Now |
+|---|---|---|
+| general registers, x87 and MMX | cleared | cleared |
+| `xmm0`-`15` (default build: `ymm0`-`15`, to the top) | cleared | cleared |
+| above the low 128 bits of `ymm0`-`15` in a plain x86-64 build | **left** | cleared, unless the result is a vector |
+| `zmm16`-`31` | **left** | cleared when the CPU has AVX-512 |
+| mask registers `k0`-`k7` | **left** | the same |
+| AMX tiles | left | left: nothing here uses them |
+
+On arm64 the upper halves of `v8`-`v15` are cleared now too, and `x18` and the SVE predicates are not. **No
+arm64 code was run.**
+
+Distinct bytes of the key found at the very return of passkey's `json` (hex, of 64): with all marks and the
+old compiler, 64 in `zmm16`-`31`; with the new one, 0. `assert`, `cose` and a refused `json` left nothing there on
+either, in my runs. The report also saw it after refused calls; my refused case (a trailing comma) did not
+show that.
+
+**Cost** of the new clearing, the same marked ports on both compilers: seal +0.8%, open_secret +1.7%,
+passkey `assert` +0.8%, cosign `prove_holds` +0.4%; under 1 us, `deal` +4% and `sum` +8%. About 2 to 3 ns a
+marked call. The CPU is asked once per unit.
+
 ## Limits
 
-- Not wiped: frames of unmarked, non-inlined callees (std.crypto's included; std cannot use the new syntax until the seed is repinned); the returned value; arguments passed on the stack; heap; on arm64 x18 and the upper halves of v8 to v15 (from the arm64 prototype).
-- A trap skips the wipe.
+Each was tried on `vulti/all`, with marked passkey unless it says otherwise.
+
+| Not cleared | Shown |
+|---|---|
+| a trap: no wrapper returns | confirmed: a trap in `sign_with` leaves the whole key on the stack, 32 of 32 bytes |
+| the heap | confirmed: a freed 4 KiB buffer still holds the secret, 2 copies. Passkey wipes its own buffers |
+| functions that are neither marked nor inlined | confirmed on seal ("all holders" above leaves words) |
+| `--opt 0` with marks | confirmed: the whole key, on the stack. Small helpers are real calls there |
+| `--opt s` and `z` with marks | confirmed, less: 8 bytes after `cose` (s), 32 after `json` (z). Clean at 1, 2 and 3 |
+| the dynamic linker, on the **first** call of a libc function | **new**: it saves the vector registers on the stack to look the name up. 16 of the 64 hex digits stayed. Gone with `LD_BIND_NOW=1`, so link with `-z now` |
+| the returned value, arguments passed on the stack | by design; not tried |
+
+- std cannot use the new syntax until the seed compiler is repinned.
 - 64-bit native targets only; a wasm build of a `@scrub` function is refused.
-- The residue check finds verbatim copies in stack memory for one set of inputs. It does not look at registers. Register zeroing is checked only on the assembly in `llvm_scrub_tests`.
-- arm64 was not run with the finished compiler.
+- The searches find verbatim copies for one key.
 
 ## Open
 

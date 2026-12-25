@@ -1,0 +1,12 @@
+namespace heap
+@scrub
+@export("heap_left")
+pub fn heap_left(k: [u8]) -> u64 requires k.len == 32 {
+    let v = std.Vec.zeroed_u8(4096)
+    let _ = std.slice.copy_bytes(mut v[1000..1032], k)
+    let d = std.crypto.sha256(v.view_of())
+    d[0].to_u64()
+}
+@export("vpk_json") pub fn a() -> u64 { 0 }
+@export("vpk_assert") pub fn b() -> u64 { 0 }
+@export("vpk_public") pub fn c() -> u64 { 0 }

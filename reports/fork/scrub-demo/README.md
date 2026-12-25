@@ -8,3 +8,5 @@ standard library store). Test keys only; nothing prints a secret.
 - `cs.c`, `cs.py`, `kept384.py`, `d9.sh`, `d10.sh`: cosign `prove_holds`.
 - `smart.py`: moves single secret multiplications to a scrubbed copy of `mmul`.
 - `residue.txt`, `time.txt`: raw results (`residue.txt` holds the runs of `d2.sh` only).
+- `pk.c`, `stub.S`, `pk.sh`: all registers at the very return of passkey's calls (needs AVX-512), and the
+  stack. `heap.blood`, `h.c`: a freed buffer. `d13.sh`: the three ports on `vulti/all`.
