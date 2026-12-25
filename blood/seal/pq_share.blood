@@ -12,6 +12,11 @@
 // room for one `Share` per member and gets them in the map's order:
 // ascending by id.
 //
+// Forms: a `Scalar` (a share, `k`, a coefficient) is held plain; ids and
+// Lagrange coefficients are in Montgomery form. `qmul` of a Montgomery number
+// and a plain one is plain (a R · b / R), and sums are the same in either
+// form, so no conversion is needed anywhere below.
+//
 // Constant time: device ids, thresholds and counts are public, and every
 // branch and index below is on one of them. Coefficients, shares and `k`
 // only go through `madd` and `mmul`. A Lagrange coefficient is made of ids
@@ -83,7 +88,7 @@ fn lagrange_at_zero(id: u8, ids: [u8]) -> [u64; 4] fails { Error } {
 }
 
 // A polynomial's coefficients lie in one buffer of 32 bytes each (four
-// limbs, little-endian, Montgomery form), made once at its full size: a
+// limbs, little-endian, plain), made once at its full size: a
 // buffer that grows frees its old copy unwiped.
 
 fn coeff(c: [u8], i: u64) -> [u64; 4] {
@@ -96,7 +101,8 @@ fn set_coeff(mut c: [u8], i: u64, v: [u64; 4]) {
     for j in 0..4 { std.bytes.store_u64_le_slice(mut c, 32 * i + 8 * j, v[j]) }
 }
 
-/// The polynomial at `x` (Horner, from the highest coefficient down).
+/// The polynomial at `x` (Horner, from the highest coefficient down): plain
+/// coefficients and `x` in Montgomery form give a plain number.
 fn eval(c: [u8], x: [u64; 4]) -> [u64; 4] {
     let n = c.len() / 32
     let acc: [u64; 4] = [0; 4]

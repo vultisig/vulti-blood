@@ -4,7 +4,7 @@ EXPERIMENT. Nothing here ships.
 
 ## State (2026-12-25, Linux x86-64 cloud machine)
 
-**SLOW** (`reports/decisions.md`, 13), in one operation: `Scalar::random`, 3.0 to 3.5 times Rust's time inside the libraries (see "Resync to the faster P-256"). Everything else, `interpolate` and `reshare_part` included, is now at or below Rust's time inside the libraries; through the C exports the smallest operations pay a call Rust's side does not.
+**At or below Rust's time in every operation, measured inside the libraries** (0.30 to 0.75; `Scalar::random` 0.75 since the scalar is held plain, "A plain Scalar" below). Through the C exports four rows of the smallest operations are over 1.00 by the cost of the call alone (80 to 280 ns), which a caller inside Blood does not pay.
 
 The port matches the Rust modules on every case tried, the harness is shown to fail on broken ports, and the x86-64 code has been read. The one bad finding is about wipes: **several of them do not wipe the copy that holds the secret.** Not production ready; no cryptographer has reviewed it.
 
@@ -32,6 +32,55 @@ For the owner:
 
 1. **Wipes miss their target.** Decided (`reports/decisions.md`, 11): wait for the compiler fork's `vulti/scrub`; the port is not reshaped. What is left on the stack until then is listed under "Wipes on x86-64". It probably concerns every port that wipes a returned array, blood/p256 included; only this package was looked at. The Rust core leaves copies too, though not the same ones.
 2. A sealed blob has more than one encoding (first byte 05), and `open_with_x` tells the parity of the shared point's y by its timing. Both are Rust's behaviour, kept, and described under "Found on the way".
+
+## A plain Scalar (2026-12-25)
+
+`Scalar::random` was 3.0 to 3.5 times Rust's time: every drawn scalar
+was turned into Montgomery form, a multiplication mod n. Now `Scalar`
+holds the number itself, as blood/p256's scalar type does since 205e282
+(seal and cosign were the last two with a Montgomery `Scalar` of their
+own). `from_bytes`, `to_bytes`, `limbs` and `random_scalar` convert
+nothing. In pq_share.blood the ids and Lagrange coefficients stay in
+Montgomery form, and a Montgomery number times a plain one (`mmul`) is
+plain, sums are the same in either form: so polynomial coefficients are
+stored plain, Horner at a Montgomery id gives a plain share, the weighted
+`λ · k_me` and the interpolated `k` come out plain, and no conversion is
+added anywhere. The same random bytes are asked for, 32 at a time, in the
+same order, with the same rule (refused if not below n); every output byte
+is the same.
+
+Reruns (built-in back end; libvs_seal.a, `--emit staticlib`, sha256
+`84b2676a…`; clang `43a01705…`):
+
+- Blood tests 16 of 16, dev and `--release`.
+- Differential 2,201,576 and 2,200,575 comparisons, **0 mismatches**, the
+  counts of before; vectors 4 of 4; `kept` 2 of 2.
+- Broken copies 15 of 15 caught (among them "random scalar reduced, not
+  rejected"); the control passes.
+- Leaky copies: the control 4 places; `index` 5, `skip` 5, `reduce` 37,
+  each caught; `lt_inlined` 4, as before.
+- Taint: 8 places, 0 addresses, as before.
+- Residue (three ways): fewer whole copies than with the Montgomery
+  scalar: after `Scalar::random` 1 (was 2), after `sum` and `interpolate`
+  none (was 1 each); `deal` and `reshare_part` 1, as before, now plain.
+- Speed, inputs changing every call, Rust with LTO; Blood time / Rust
+  time, fastest and median; built-in back end, clang within 0.06:
+
+| operation | inside the libraries | through the exports |
+|---|---|---|
+| Scalar::random | **0.75, 0.73** (7.9 ns against 10.5; was 3.48) | 7.9 (90 ns against 10: the call) |
+| deal, 2 of 3 | 0.74, 0.74 | 1.75 (650 ns against 370) |
+| deal, 3 of 5 | 0.75, 0.74 | 1.23 (980 ns against 800) |
+| reshare_part, 2 of 3 to 2 of 4 | 0.58, 0.58 | 0.67 |
+| interpolate, 2 shares | 0.34, 0.34 | 0.40 |
+| sum, 2 parts | 0.31, 0.31 | 10.2 (310 ns against 30) |
+| seal / open_with_secret / open_with_x / ephemeral_of | | 0.49–0.50 / 0.50–0.51 / 0.61–0.67 / 0.64 |
+
+**Over 1.00, and why:** only the four export rows above, and inside the
+libraries each of them is under. What they pay is the C call of the
+harness (the bytes read and written, the scalars checked again), 80 ns for
+`Scalar::random`, about 280 ns for `deal` 2 of 3 and `sum`, 180 ns for
+`deal` 3 of 5, on calls Rust makes inside one crate.
 
 ## Resync to the faster P-256 (2026-12-25, blood/p256 205e282)
 

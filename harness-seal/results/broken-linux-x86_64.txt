@@ -5,7 +5,7 @@ intact: nothing (control)
 info: the HKDF info is "vulti/seal/v2"
     CAUGHT; TOTAL: cases=11500 compared=42844 mismatches=7339, tests failed 3 of 10
     differential (mismatches/comparisons): seal_open_round_trips 5814/21442, mutated_blobs 1253/9253, opening_with_the_device 272/1336
-    fixtures failed: hash_pins_seal_is_reproduced the_repos_vectors_of_share_and_device known_answers_sealed1_opens; Blood's own tests: passed=14 failed=2
+    fixtures failed: hash_pins_seal_is_reproduced known_answers_sealed1_opens the_repos_vectors_of_share_and_device; Blood's own tests: passed=14 failed=2
 reduce: a random scalar not below n is reduced, not rejected
     CAUGHT; TOTAL: cases=11500 compared=43438 mismatches=2357, tests failed 6 of 10
     differential (mismatches/comparisons): seal_open_round_trips 405/20965, random_scalars 284/1000, pq_deal 269/2749, pq_reshare_part 185/1000, pq_poly 1126/2855, pq_reshare_across 88/1209
@@ -29,7 +29,7 @@ kdf_order: recipient and ephemeral change places in the HKDF input
 nonce: the nonce ends in 1 in seal and in open
     CAUGHT; TOTAL: cases=11500 compared=42844 mismatches=7339, tests failed 3 of 10
     differential (mismatches/comparisons): seal_open_round_trips 5814/21442, mutated_blobs 1253/9253, opening_with_the_device 272/1336
-    fixtures failed: known_answers_sealed1_opens hash_pins_seal_is_reproduced the_repos_vectors_of_share_and_device; Blood's own tests: passed=14 failed=2
+    fixtures failed: hash_pins_seal_is_reproduced known_answers_sealed1_opens the_repos_vectors_of_share_and_device; Blood's own tests: passed=14 failed=2
 no_aad: open does not look at the aad (seal does)
     CAUGHT; TOTAL: cases=11500 compared=42915 mismatches=4830, tests failed 3 of 10
     differential (mismatches/comparisons): seal_open_round_trips 3376/21442, mutated_blobs 1182/9324, opening_with_the_device 272/1336
