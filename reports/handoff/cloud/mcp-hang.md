@@ -1,0 +1,126 @@
+# harden-mcp-hang on Linux; the sync tie; the passkey rpId
+
+2026-12-25, one cloud session, Linux x86-64, 4 cores, rustc 1.100.1. In progress: a line marked PENDING has not run.
+
+## 1. `harden-mcp-hang` at `8261e5a`, first time on Linux
+
+| Run | Result |
+|---|---|
+| `cargo test --locked -p vulti-relay` | 17 passed (16 and 1), 0 failed |
+| relay fmt; relay clippy `-D warnings` | clean; clean |
+| `cargo fmt --all --check`; workspace clippy | clean; clean |
+| `cargo test --locked --workspace --no-fail-fast` | 751 passed, **2 failed**, 15 ignored |
+| desktop, on and off, with `BrowserBridgeTest` and `AgentRotationTest` | PENDING (running) |
+
+The two Rust failures, every run, also with `--test-threads=1`:
+
+```
+thread 'a_handshake_held_on_the_heap_is_wiped_when_dropped' panicked at crates/vulti-core/tests/protocol_wipes.rs:130:5:
+assertion `left == right` failed: responder
+  left: 1
+ right: 0
+thread 'the_allocator_sees_a_secret_that_is_freed_and_one_that_is_wiped' panicked at crates/vulti-core/tests/protocol_wipes.rs:90:5:
+assertion `left == right` failed
+  left: 0
+ right: 1
+```
+
+They are not this branch's: `align-core` gives the same two. They are the ones in `reports/hardening/handshake-wipe/`.
+I found the same on my own: block of 2,392 bytes, offset 1,440, and both tests pass at opt-level 0. Nothing changed here.
+
+## 2a. `harden-sync-tie` (`0ea129d`)
+
+**Confirmed.** The new test `a_save_after_two_in_one_second_has_the_same_change_times_every_time` (`tests/sync_hardening.rs`)
+has two devices edit one login in one second, then saves a new label from 12 fresh sessions over one log. Before the fix:
+
+```
+assertion `left == right` failed: what changed with the label
+  left: {["label"], ["password", "notes", "label"]}
+ right: {["label"]}
+```
+
+So by chance the save also said that the password and notes had changed just then, and would beat another device's real,
+earlier change of them.
+
+**Fix.** Of two versions with one date, `cached_version` takes the one with the higher record id. That is the order `scan` uses
+(`Version::rank`) and the one `tests/merge_fleet.rs` already assumes. The cache is keyed by the record id's bytes, so nothing new is computed.
+
+- **Format:** nothing stored or sent changes shape. Only which of two outcomes, both possible before, is written.
+- **Released devices:** they pick at random between the same two, so none can disagree with this that did not already disagree with itself.
+- **Both paths:** `sync.rs`, `merge.rs` and `vault.rs` are in the core with the switch on or off; no Swift or Kotlin copy exists.
+
+**Does the mixed-fleet model reach equal seconds? Yes, often, but it did not cover this.** Counted with a scratch copy of
+`merge_fleet.rs` (not committed): the two newest versions had one date in
+
+| Test | Merges | Of one second |
+|---|---|---|
+| `an_older_app_undoes_nothing_this_merge_kept` | 372,727 | 152,598 |
+| `every_fleet_settles_whatever_the_order` | 532,125 | 181,562 |
+| `long_use_settles_in_every_fleet` | 616,289 | 186,927 |
+
+The model settles all of them, but its own `newest` has the tie-break the app lacked, and it stamps against the merged version,
+which the app does not (next point).
+
+### New finding, not fixed: the first save after a merge says too much changed
+Not only on a tie. `reconcile` does not put the version it writes into the session's cache. The next save of that login is compared
+with one of the versions *before* the merge, so what came from the other one counts as changed now. Shown by a scratch test:
+password changed at 20 on one device, notes at 21 on the other, merged, then a label saved at 40 in the same session:
+
+```
+second edit at 21, read again before the save: false: password changed 40, notes 21, label 40
+second edit at 21, read again before the save: true:  password changed 20, notes 21, label 40
+```
+
+Effect: a password changed on a third device between 20 and 40 loses to the older one when they sync (it goes to the history).
+Android's `VaultSession.reconcile` normally reads once at unlock, so an ordinary edit after a merge meets this (by reading).
+Likely fix, no format change: `reconcile` puts what it seals into the cache. It is its own issue and wants its own commit, test
+and fleet run, so I left it. **It should be done.**
+
+## 2b. `harden-passkey-rpid`
+
+**Lead 1: confirmed and fixed** (`f0f29b9`). Before: `"10.0.0.1 ." is taken as Ok("10.0.0.1 ")`. A new passkey with white space
+before the last dot of its rpId is now refused, tab and U+00A0 too. Spaces around the whole name are dropped as before.
+- **Only creating is stricter.** The two lookups (`pick`, `QuickStore::passkeys`) read the name exactly as before, so a passkey
+  already stored as `example.com ` is still read, listed, found by `pick` and signs. My first version refused it there too; the coordinator
+  caught that. `a_passkey_stored_with_a_space_in_its_rp_id_is_still_found` passes on `3f6bfc1` and now, and failed on that version.
+- `QuickStore::passkeys` never found such a passkey, at `3f6bfc1` either (it trims the name twice). Left as it was.
+- All of this is in the core, used by both paths. Android refused such a name before the core saw it (`rpMatchesOrigin`).
+- `blood/passkey` copies the old behaviour, and a Blood test pins it: `create` there must follow.
+
+**Finding 8, `okta.com` on `acme.okta.com`: another check, fixed in its own commit** (`f6dd82b`). It is `WebAuthn.rpMatchesOrigin`
+in Kotlin, which compares a request's rpId with the page's origin: input validation, no key involved. `SHARED_HOSTING` made every
+customer's host its own site, so a passkey that browsers allow, and that 26.6 allowed, was refused.
+- Sites are now told apart there by the Public Suffix List alone, as browsers do. Logins are untouched: they stay apart by customer.
+- Still refused, and tested: another customer's rpId, `amazonaws.com` from `bucket.s3.amazonaws.com`, `github.io`, `com`, part of an address.
+- **For the owner:** this accepts again what the stricter rule refused by accident. `evil.okta.com` may ask for an `okta.com`
+  passkey, exactly as browsers let it. If you would rather be stricter than browsers here, drop this commit.
+- Apple has no such check of its own (the system does it); the desktop app offers no passkeys.
+
+### For the owner and a cryptographer (not changed)
+- **Lead 2:** a stored passkey key of 24 to 31 bytes is accepted and read with zeros in front (`SecretKey::from_slice`; `Passkey::signing_key`).
+  `create` always writes 32, so only damaged or foreign data has fewer. Refusing it could make a stored passkey unusable. I only read the code.
+- **Lead 3:** the key's hex in the JSON is written by the `hex` crate with a table lookup indexed by secret nibbles. Local cache timing only.
+
+## 3. Suites on the two branches
+
+| Run | `harden-sync-tie` | `harden-passkey-rpid` |
+|---|---|---|
+| fmt; clippy | clean; clean | clean; clean |
+| workspace | 744 passed, 2 failed (the same two), 15 ignored | 755 passed, 2 failed (the same two), 15 ignored |
+| convergence, `--ignored` | passed | passed |
+| desktop, Android, engine, on and off | PENDING | PENDING |
+
+Neither branch is pushed until these are in.
+
+## Things to know
+- My first `native` run used the older `suite.sh`, which built libtailcat: it cloned `tailscale/tailcat` at the pinned commit and fetched its
+  Go modules. The script no longer does that by default. No other download beyond Cargo's, Gradle's and Maven's declared ones.
+- Maven Central answered `429 Too Many Requests` to the first desktop runs. That is the machine, not the code; later runs went through.
+- The commits end with `Co-Authored-By: Claude Opus 5.6` and a session link, as this session's own attribution rule says, not with the
+  `Claude Fable 5.2` line of the brief: that is the model that did the work.
+
+## Needs a Mac
+- `8261e5a`: `reports/hardening/mcp-hang-tools/build.sh VULTI_CHECKOUT OUT`, `python3 reports/hardening/mcp-hang-tools/pair.py 11 OUT`,
+  then with `VB_HELPERS_BIN` and `VB_HELPERS_TMP` set as in `reports/hardening/mcp-hang.md`: `mcp update 25 23` and `relay_wipe`
+  (the memory scan of the final Swift helper).
+- `harden-sync-tie`, `harden-passkey-rpid`: the unmodified Apple harness and the six typechecks, switch on and off. No Swift file changed.
