@@ -362,3 +362,50 @@ Android SDK 36, `jna-5.17.0.jar` (CI's checksum). Suites: `cloud/suite.sh`.
   sessions' runs: seal, seal3, vault3, vault, pairing, emergency, passkey,
   quick, sshroot, actlog, shares; unlock and cosign finishing. Most are SLOW.
 - `vulti/scrub` does not work yet (invalid code for one case).
+
+## Cloud state, 2026-12-25 10:55 UTC (coordinating session)
+
+Counts are the named sessions' own unless it says "coordinator".
+
+**Tips.** Public `vultisig/vulti`: `align-core` 3f6bfc16 (unmoved), `align-rules` 48ca43b5,
+`align-rules-delete` 1f36563d (new; six commits on 48ca43b; Swift never compiled),
+`harden-mcp-hang` 8261e5a5, `harden-sync-tie` 0ea129d3 (new), `harden-passkey-rpid` f6dd82bb (new).
+Coordinator checked the three new branches: from align-core, no agent-tools commits, no PRs.
+Private `vulti-blood`: `vulti-wip/align-agent` b055451e (NOT final: suites running),
+`vulti-wip/align-agent-delete-r1` adb9b1ed (to be rebased on the final tip),
+`vulti-wip/harden-handshake-wipe` 800ff817.
+
+**Pushed with runs that were not all clean** (each failure passed when repeated; reports say which):
+`align-rules` (desktop on 430 of 431, twice), `harden-sync-tie` (one desktop failure on, one off;
+engine off one failure in each of two runs), `harden-passkey-rpid` (engine 1 of 1,496, the 3.5 s budget).
+Six public commits carry a `Claude-Session:` link line; sessions are told to stop adding it; owner asked.
+
+**New findings (Vulti).**
+- Setup fault = a race in the Kotlin hosts (roster order), also in released apps; fix and forcing test
+  as patches in `reports/handoff/cloud/setup-fault/`; being put on private `vulti-wip/harden-setup-roster`
+  with full suites; coordinator pushes it public after checking. "Silent guest" = test budget only.
+- Open lead: `DesktopLoopbackTest.browserFillsTheCodeOnlyWhileUnlocked` failed once ("locked: only this
+  device's piece"); being looped with a message that says partial or whole. Private until known.
+- First save after a merge stamps the other device's changes as now (not only ties): fix assigned,
+  branch `harden-merge-stamp`, stop if any format would change. Rust reproduction of the HashMap-order
+  stamp: `reports/crypto/vault/stamp_tie.rs`; to be run against `harden-sync-tie`.
+- `harden-passkey-rpid` second commit (f6dd82b): Android accepts okta.com on acme.okta.com again. Owner told.
+
+**Blood.** Every module with a port builds and runs on Linux x86-64, 0 mismatches
+(`reports/crypto/linux-all-modules.md`). `sync` port started 10:38 (plan 7696c20). p384 finished
+(030956a, e9f45fc); `blood/shares` resync (p384 + sjson, no times_base inside shares: option C in
+sharing.md) is with the p384 owner, gate running; seven modules resync after it. p256/mlkem/mldsa/frost/keys
+speed work still unpushed at the ACVP session. Speed done: p384, actlog (3 tiny rows over), emergency,
+totp, sjson; vault/sshroot/passkey/pairing/seal/quick wait on p256, frost, mldsa copies.
+Passkey reverted its register speed-up (residue 24 bytes against 16): register 3.6 again.
+
+**Fork.** `vulti/scrub` works on Linux x86-64 by the fork session's own probe (`reports/fork/scrub.md`):
+seal 15 -> 0, passkey assert 3 -> 0, vault3 deep key 2 -> 0; cost +3 to +6% on big calls; callers must
+be marked; traps and heap not covered; not on arm64. Independent check on passkey assigned
+(`reports/crypto/passkey-scrub.md` when it lands). Ports stay on stock 0.0.22 until the owner decides.
+secret-lint does not see the select-to-branch case; `harness-ct/tools/branch_budget.py` does.
+
+**Needs a Mac, added since 09:52:** Apple harness + six typechecks on/off at `harden-sync-tie`,
+`harden-passkey-rpid`, `align-rules-delete` (Swift never compiled) and, when it exists,
+`harden-setup-roster`; the list at the top of `linux-all-modules.md` (shared harness code changed);
+the mcp-hang confirmation commands in `cloud/mcp-hang.md`.
