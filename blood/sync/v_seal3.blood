@@ -139,6 +139,9 @@ pub fn HybridPublic.show(p: HybridPublic) -> [u8; 30] {
 pub linear struct HybridSecret { priv b: Vec<u8> }
 
 /// A scalar in 1..n-1: `NonZeroScalar::from_repr`, `Malformed` if not.
+/// Inlined, as `draw`: out of line, the scalar it gives back stayed in the
+/// caller's return slot, out of reach of `wipe` and of `overwrite`.
+@inline(always)
 fn scalar(bytes: [u8]) -> sync.vault.shares.p384.Scalar fails { Error } {
     let s = try { sync.vault.shares.c384.scalar(bytes)? } catch { _ => { fail .Malformed } }
     if s.is_zero().black_box() == 1 { fail .Malformed }
@@ -147,6 +150,7 @@ fn scalar(bytes: [u8]) -> sync.vault.shares.p384.Scalar fails { Error } {
 
 /// `NonZeroScalar::generate_from_rng`: 48 bytes at a time, thrown away whole
 /// when they are no number below n, or zero.
+@inline(always)
 fn draw() -> sync.vault.shares.p384.Scalar needs { sync.vault.shares.Vc } fails { Error } {
     loop {
         let s = try { sync.vault.shares.c384.random_scalar()? } catch { _ => { fail .NoRandom } }
@@ -225,7 +229,7 @@ fn public_one(k: HybridSecret) -> HybridPublic fails { Error } {
 /// The public key of `k`, whose scalar is `s`; ML-KEM's private key into
 /// `dk`, which the caller wipes.
 fn half(k: HybridSecret, s: sync.vault.shares.p384.Scalar, mut dk: [u8; 2400]) -> HybridPublic fails { Error } {
-    let ec = try { sync.vault.shares.c384.public(sync.vault.shares.c384.times(sync.vault.shares.c384.generator(), s))? } catch { _ => { fail .BadPoint } }
+    let ec = try { sync.vault.shares.c384.public(sync.vault.shares.p384.times_base(s))? } catch { _ => { fail .BadPoint } }
     let kem: [u8; 1184] = [0; 1184]
     try { sync.vault.seal3.mlkem.keygen_internal(k.b.view_of()[EC_SECRET..80], k.b.view_of()[80..SECRET_LEN], mut kem, mut dk)? } catch { _ => { fail .Malformed } }
     HybridPublic { ec, kem }
@@ -273,7 +277,7 @@ fn seal_one(recipient: HybridPublic, plaintext: [u8], aad: [u8], mut out: [u8]) 
     defer std.mem.volatile_zero(mut z)
     let r = draw()?
     defer r.wipe()
-    let eph = try { sync.vault.shares.c384.public(sync.vault.shares.c384.times(sync.vault.shares.c384.generator(), r))? } catch { _ => { fail .BadPoint } }
+    let eph = try { sync.vault.shares.c384.public(sync.vault.shares.p384.times_base(r))? } catch { _ => { fail .BadPoint } }
     shared(recipient.ec, r, mut z)?
     let m: [u8; 32] = [0; 32]
     defer std.mem.volatile_zero(mut m)

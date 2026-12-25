@@ -216,9 +216,8 @@ fn text_set(v: sync.vault.shares.sjson.Val) -> Option<Ids> {
     while good && it.next(v) is .Some(x) {
         good = false
         if x.text(mut room) is .Some(t) {
-            // `Val.text` lends the bytes as they are; serde refuses these.
-            good = try { std.bytes.validate_utf8(t)?; true } catch { std.Malformed { .. } => false }
-            if good { out.push(t) }
+            good = true
+            out.push(t)
         }
     }
     room.wipe()
