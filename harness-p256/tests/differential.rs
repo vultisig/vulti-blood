@@ -97,9 +97,9 @@ impl Run {
     }
 }
 
-const SALTS: [(&str, u64); 8] = [
+const SALTS: [(&str, u64); 10] = [
     ("field", 0x01), ("scalar", 0x02), ("points", 0x03), ("mul", 0x04), ("ecdh", 0x05), ("sign", 0x06),
-    ("verify", 0x07), ("hash-to-curve", 0x08),
+    ("verify", 0x07), ("hash-to-curve", 0x08), ("scalar-type", 0x09), ("point-eq", 0x0a),
 ];
 
 fn run(name: &'static str, default_cases: u64) -> Run {
@@ -483,5 +483,78 @@ fn hash_to_curve() {
             t.same(i, "expand_message_xmd", &blood::expand_xmd(&dst, &msg, n), &rust::expand_xmd(&dst, &msg, n));
         }
     }
+    t.finish();
+}
+
+/// The scalar as a type (blood/p256/scalar.blood).
+#[test]
+fn scalar_type() {
+    let mut t = run("scalar-type", 1_000_000);
+    let n = rust::order();
+    for i in t.first..t.first + t.cases {
+        let mut rng = t.rng(i);
+        let x = number(&mut rng, &n);
+        let mut y = number(&mut rng, &n);
+        let (op, what) = match rng.upto(31) {
+            0..=4 => (ADD, "add"),
+            5..=9 => (SUB, "sub"),
+            10..=14 => (MUL, "mul"),
+            15..=17 => (SQR, "square"),
+            18..=20 => (NEG, "neg"),
+            21 | 22 => (INV, "invert"),
+            23 | 24 => (SAME, "from_repr, to_repr"),
+            25 | 26 => (REDUCE, "reduce once"),
+            27 => (FROM_U64, "from u64"),
+            28 | 29 => (EQ, "eq"),
+            30 => (TIMES_G, "(a b + a) G"),
+            _ => { let len = rng.upto(40) as usize; if len == 32 { continue } let z = vec![1u8; len];
+                   t.same(i, "wrong length", &blood::scalar_type(ADD, &z, &y), &rust::scalar_type(ADD, &z, &y)); continue }
+        };
+        if op == EQ {
+            // Half the time the same number, a quarter one bit off.
+            match rng.upto(3) {
+                0 | 1 => y = x,
+                2 => { y = x; let bit = rng.upto(255) as usize; y[bit / 8] ^= 1 << (bit % 8); }
+                _ => {}
+            }
+            let r = rust::scalar_type(op, &x, &y);
+            if r == Ok(vec![VALID as u8]) { t.count("  equal"); }
+            t.same(i, what, &blood::scalar_type(op, &x, &y), &r);
+            continue;
+        }
+        let a = if op == FROM_U64 { &x[24..] } else { &x[..] };
+        t.same(i, what, &blood::scalar_type(op, a, &y), &rust::scalar_type(op, a, &y));
+    }
+    t.finish();
+}
+
+#[test]
+fn point_eq() {
+    let mut t = run("point-eq", 100_000);
+    let mut equal = 0u64;
+    for i in t.first..t.first + t.cases {
+        let mut rng = t.rng(i);
+        let p = a_point(&mut rng);
+        let (a, b, what) = match rng.upto(9) {
+            0 | 1 | 2 => (p.clone(), p, "P, P"),
+            3 => { let c = rust::point(&p, COMPRESS).unwrap(); (p, c, "P, P compressed") }
+            4 | 5 => { let q = negated(&p); (p, q, "P, -P (the same x)") }
+            6 => (vec![0], vec![0], "identity, identity"),
+            7 => if rng.upto(1) == 0 { (p, vec![0], "P, identity") } else { (vec![0], p, "P, identity") },
+            _ => { let q = a_point(&mut rng); (p, q, "P, Q") }
+        };
+        // Blood: coordinates times a random number; Rust: moved and back.
+        let l = |rng: &mut Rng| loop {
+            let mut x = [0u8; 32];
+            rng.fill(&mut x);
+            if x < rust::prime() && x != [0u8; 32] { break x }
+        };
+        let (la, lb) = (l(&mut rng), l(&mut rng));
+        let (ta, tb) = (a_point(&mut rng), a_point(&mut rng));
+        let r = rust::point_eq(&a, &b, &ta, &tb);
+        equal += (r == VALID) as u64;
+        t.same_code(i, what, blood::point_eq(&a, &b, &la, &lb), r);
+    }
+    println!("  equal: {equal}");
     t.finish();
 }

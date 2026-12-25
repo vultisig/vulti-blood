@@ -188,3 +188,67 @@ pub fn vq_random_scalar(stream: [u8], flags: i64, mut out: [u8]) -> i64 {
     out[48] = used.to_u8()
     49
 }
+
+fn put_scalar(s: p384.Scalar, mut out: [u8]) -> i64 {
+    s.to_bytes(mut out[0..48])
+    48
+}
+
+/// The scalar type (scalar.blood). Operations 1 to 6 and 8 as `arith`, and
+///   10 48 bytes less n once   11 a of 8 big-endian bytes, From<u64>
+///   12 a == b, answered VALID or INVALID
+///   13 the point (a * b + a) G by `times`, compressed
+/// `out` has room for a compressed point whatever the operation.
+@export("vq_scalar_type")
+pub fn vq_scalar_type(op: i64, a: [u8], b: [u8], mut out: [u8]) -> i64 {
+    if out.len() < 49 { return TOO_SMALL }
+    if op == 10 {
+        if a.len() != 48 { return BAD_ARG }
+        return put_scalar(p384.Scalar.reduce(a), mut out)
+    }
+    if op == 11 {
+        if a.len() != 8 { return BAD_ARG }
+        return put_scalar(p384.Scalar.from_u64(std.bytes.load_u64_be(a, 0)), mut out)
+    }
+    let x = try { p384.Scalar.from_bytes(a)? } catch { e => { return code(e) } }
+    if op == 4 { return put_scalar(x.mul(x), mut out) }
+    if op == 5 { return put_scalar(x.neg(), mut out) }
+    if op == 6 {
+        if x.is_zero() == 1 { return NONE }
+        return put_scalar(x.invert(), mut out)
+    }
+    if op == 8 { return put_scalar(x, mut out) }
+    let y = try { p384.Scalar.from_bytes(b)? } catch { e => { return code(e) } }
+    if op == 1 { return put_scalar(x.add(y), mut out) }
+    if op == 2 { return put_scalar(x.sub(y), mut out) }
+    if op == 3 { return put_scalar(x.mul(y), mut out) }
+    if op == 12 { return if x.eq(y) == 1 { VALID } else { INVALID } }
+    if op == 13 { return put_point(p384.times(p384.generator(), x.mul(y).add(x)), 1, mut out) }
+    BAD_ARG
+}
+
+/// A point (X : Y : Z) times lambda, coordinate by coordinate: the same
+/// point written another way (lambda not zero).
+fn rescaled(p: p384.Point, lambda: [u64; 6]) -> p384.Point {
+    p384.Point {
+        x: p384.mmul(p.x, lambda, p384.FP),
+        y: p384.mmul(p.y, lambda, p384.FP),
+        z: p384.mmul(p.z, lambda, p384.FP),
+    }
+}
+
+/// Whether two SEC1 points (either may be the identity) are the same:
+/// VALID or INVALID. Each is first written with a Z of its own, `la` and
+/// `lb` (48 bytes, a number mod p that is not zero), so that equal points
+/// have different coordinates.
+@export("vq_point_eq")
+pub fn vq_point_eq(a: [u8], b: [u8], la: [u8], lb: [u8]) -> i64 {
+    try {
+        let p = p384.point_of(p384.decode(a)?)
+        let q = p384.point_of(p384.decode(b)?)
+        let l = p384.canon_of(la, p384.FP)?
+        let m = p384.canon_of(lb, p384.FP)?
+        if p384.is_zero(l) == 1 || p384.is_zero(m) == 1 { return NONE }
+        if p384.point_eq(rescaled(p, l), rescaled(q, m)) == 1 { VALID } else { INVALID }
+    } catch { e => code(e) }
+}

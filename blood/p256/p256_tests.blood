@@ -490,3 +490,89 @@ test "hash to curve: the map never leaves the curve, at 0, 1, -1 and where tv2 i
         assert recode(e, false) == e
     }
 }
+
+// ---------------------------------------- the scalar type, equal points
+
+fn sc(h: str) -> p256.Scalar { try { p256.Scalar.from_bytes(unhex(h))? } catch { _ => p256.Scalar.zero() } }
+
+fn shex(s: p256.Scalar) -> str {
+    let out: [u8; 32] = [0; 32]
+    s.to_bytes(mut out)
+    hex(out)
+}
+
+fn sc_refused(h: str) -> bool {
+    try { let _ = p256.Scalar.from_bytes(unhex(h))?; false } catch { p256.Error.BadScalar => true, _ => false }
+}
+
+test "the scalar type: the edges of n" {
+    let one = p256.Scalar.one()
+    let zero = p256.Scalar.zero()
+    let top = sc(N_MINUS_1)
+    assert shex(zero) == ZERO
+    assert shex(one) == ONE
+    assert shex(p256.Scalar.from_u64(1)) == ONE
+    assert shex(p256.Scalar.from_u64(0)) == ZERO
+    assert shex(top) == N_MINUS_1
+    assert shex(top.add(one)) == ZERO
+    assert shex(zero.sub(one)) == N_MINUS_1
+    assert shex(one.neg()) == N_MINUS_1
+    assert shex(zero.neg()) == ZERO
+    assert shex(top.mul(top)) == ONE
+    assert shex(top.invert()) == N_MINUS_1
+    assert zero.is_zero() == 1
+    assert one.is_zero() == 0
+    assert top.add(one).eq(zero) == 1
+    assert top.eq(zero) == 0
+    assert shex(zero.invert()) == ZERO
+    assert sc_refused(N_HEX)
+    assert sc_refused(P_HEX)
+    assert sc_refused("")
+    assert sc_refused(ONE[2..64])
+    assert sc_refused("00${ONE}")
+}
+
+test "the scalar type: reduced once, not refused" {
+    assert shex(p256.Scalar.reduce(unhex(N_HEX))) == ZERO
+    assert shex(p256.Scalar.reduce(unhex(N_MINUS_1))) == N_MINUS_1
+    assert shex(p256.Scalar.reduce(unhex(ONE))) == ONE
+}
+
+test "the scalar type: every small number has its inverse" {
+    for i in 1..256 {
+        let x = p256.Scalar.from_u64(i)
+        assert x.mul(x.invert()).eq(p256.Scalar.one()) == 1
+        assert x.sub(x).is_zero() == 1
+    }
+}
+
+test "the scalar type: wiped is zero" {
+    let x = sc(N_MINUS_1)
+    x.wipe()
+    assert x.is_zero() == 1
+}
+
+test "points: equal whatever their Z, and only then" {
+    let g = p256.generator()
+    let id = p256.identity()
+    // 2 G + G and 3 G: the same point by two ways, so with two Z.
+    let three = p256.times(g, p256.Scalar.from_u64(3))
+    let sum = p256.add(p256.double(g), g)
+    assert p256.eq(three.z, sum.z) == 0
+    assert p256.point_eq(three, sum) == 1
+    assert p256.point_eq(sum, three) == 1
+    assert p256.point_eq(three, g) == 0
+    // The same x, the other y.
+    assert p256.point_eq(three, p256.neg(sum)) == 0
+    // The identity: against itself (another way there too), and no other.
+    let gone = p256.add(sum, p256.neg(three))
+    assert p256.point_eq(id, id) == 1
+    assert p256.point_eq(gone, id) == 1
+    assert p256.point_eq(id, gone) == 1
+    assert p256.point_eq(id, g) == 0
+    assert p256.point_eq(three, id) == 0
+    // The other point with this y: only x tells them apart. (y of G has the
+    // roots x of x^3 - 3x + b - y^2; here Y1 Z2 = Y2 Z1 is forced instead.)
+    let other = p256.Point { x: p256.GY, y: g.y, z: g.z }
+    assert p256.point_eq(g, other) == 0
+}

@@ -179,3 +179,67 @@ pub fn vp_hash_to_curve(dst: [u8], msg: [u8], flags: i64, mut out: [u8]) -> i64 
     let p = try { p256.hash_to_curve(msg, dst)? } catch { e => { return code(e) } }
     put_point(p, flags, mut out)
 }
+
+fn put_scalar(s: p256.Scalar, mut out: [u8]) -> i64 {
+    s.to_bytes(mut out[0..32])
+    32
+}
+
+/// The scalar type (scalar.blood). Operations 1 to 6 and 8 as `arith`, and
+///   10 32 bytes less n once   11 a of 8 big-endian bytes, From<u64>
+///   12 a == b, answered VALID or INVALID
+///   13 the point (a * b + a) G by `times`, compressed
+/// `out` has room for a compressed point whatever the operation.
+@export("vp_scalar_type")
+pub fn vp_scalar_type(op: i64, a: [u8], b: [u8], mut out: [u8]) -> i64 {
+    if out.len() < 33 { return TOO_SMALL }
+    if op == 10 {
+        if a.len() != 32 { return BAD_ARG }
+        return put_scalar(p256.Scalar.reduce(a), mut out)
+    }
+    if op == 11 {
+        if a.len() != 8 { return BAD_ARG }
+        return put_scalar(p256.Scalar.from_u64(std.bytes.load_u64_be(a, 0)), mut out)
+    }
+    let x = try { p256.Scalar.from_bytes(a)? } catch { e => { return code(e) } }
+    if op == 4 { return put_scalar(x.mul(x), mut out) }
+    if op == 5 { return put_scalar(x.neg(), mut out) }
+    if op == 6 {
+        if x.is_zero() == 1 { return NONE }
+        return put_scalar(x.invert(), mut out)
+    }
+    if op == 8 { return put_scalar(x, mut out) }
+    let y = try { p256.Scalar.from_bytes(b)? } catch { e => { return code(e) } }
+    if op == 1 { return put_scalar(x.add(y), mut out) }
+    if op == 2 { return put_scalar(x.sub(y), mut out) }
+    if op == 3 { return put_scalar(x.mul(y), mut out) }
+    if op == 12 { return if x.eq(y) == 1 { VALID } else { INVALID } }
+    if op == 13 { return put_point(p256.times(p256.generator(), x.mul(y).add(x)), 1, mut out) }
+    BAD_ARG
+}
+
+/// A point (X : Y : Z) times lambda, coordinate by coordinate: the same
+/// point written another way (lambda not zero).
+fn rescaled(p: p256.Point, lambda: [u64; 4]) -> p256.Point {
+    p256.Point {
+        x: p256.mmul(p.x, lambda, p256.FP),
+        y: p256.mmul(p.y, lambda, p256.FP),
+        z: p256.mmul(p.z, lambda, p256.FP),
+    }
+}
+
+/// Whether two SEC1 points (either may be the identity) are the same:
+/// VALID or INVALID. Each is first written with a Z of its own, `la` and
+/// `lb` (32 bytes, a number mod p that is not zero), so that equal points
+/// have different coordinates.
+@export("vp_point_eq")
+pub fn vp_point_eq(a: [u8], b: [u8], la: [u8], lb: [u8]) -> i64 {
+    try {
+        let p = p256.point_of(p256.decode(a)?)
+        let q = p256.point_of(p256.decode(b)?)
+        let l = p256.canon_of(la, p256.FP)?
+        let m = p256.canon_of(lb, p256.FP)?
+        if p256.is_zero(l) == 1 || p256.is_zero(m) == 1 { return NONE }
+        if p256.point_eq(rescaled(p, l), rescaled(q, m)) == 1 { VALID } else { INVALID }
+    } catch { e => code(e) }
+}

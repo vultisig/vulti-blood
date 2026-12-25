@@ -1,0 +1,101 @@
+// EXPERIMENT, not shipped (reports/crypto/p256.md, "Added for the shares").
+//
+// Two compositions of what mont.blood and point.blood already have, no new
+// arithmetic: a scalar as a type (the `Scalar` of the `p256` crate: a number
+// below n, with its `+ - *`, negation, `square`, `invert`, `from_repr`,
+// `to_repr`, `From<u64>`, `Reduce<FieldBytes>`), and equality of two
+// projective points (primeorder 0.14.0, projective.rs, `ConstantTimeEq`).
+//
+// Constant time: no function here branches on, indexes by or divides by a
+// scalar's value or a coordinate. `Scalar.from_bytes` tells whether the
+// bytes are a number below n, as the crate's `from_repr` does. `invert`
+// raises to the public exponent n - 2.
+namespace p256
+
+/// A scalar: a number below n, held in Montgomery form. `Copy`, as the
+/// crate's is; `wipe` is its `zeroize`. It has no `Show` and no `Eq`: ask
+/// `eq`.
+@derive(Copy) pub struct Scalar { priv m: [u64; 4] }
+
+pub fn Scalar.zero() -> Scalar {
+    let z: [u64; 4] = [0; 4]
+    Scalar { m: z }
+}
+
+pub fn Scalar.one() -> Scalar { Scalar { m: FQ.one } }
+
+/// `Scalar::from(u64)`.
+pub fn Scalar.from_u64(v: u64) -> Scalar {
+    let x: [u64; 4] = [0; 4]
+    x[0] = v
+    Scalar { m: to_mont(x, FQ) }
+}
+
+/// `Scalar::from_repr`: BYTES big-endian bytes below n.
+pub fn Scalar.from_bytes(b: [u8]) -> Scalar fails { Error } {
+    let x = scalar_of(b)?
+    let s = Scalar { m: to_mont(x, FQ) }
+    std.mem.volatile_zero_slice(mut x)
+    s
+}
+
+/// `<Scalar as Reduce<FieldBytes>>::reduce`: BYTES big-endian bytes, less n
+/// once if they are not below it.
+pub fn Scalar.reduce(b: [u8]) -> Scalar requires b.len == BYTES {
+    let x = limbs_of(b)
+    let r = reduce_small(x, FQ)
+    let s = Scalar { m: to_mont(r, FQ) }
+    std.mem.volatile_zero_slice(mut x)
+    std.mem.volatile_zero_slice(mut r)
+    s
+}
+
+/// `Scalar::to_repr`: BYTES big-endian bytes into `out`, which the caller
+/// wipes.
+pub fn Scalar.to_bytes(s: Scalar, mut out: [u8]) requires out.len == BYTES {
+    let x = from_mont(s.m, FQ)
+    bytes_of(x, mut out)
+    std.mem.volatile_zero_slice(mut x)
+}
+
+/// The number itself, as plain limbs: what `mul` multiplies a point by. The
+/// caller wipes it.
+pub fn Scalar.limbs(s: Scalar) -> [u64; 4] { from_mont(s.m, FQ) }
+
+pub fn Scalar.add(a: Scalar, b: Scalar) -> Scalar { Scalar { m: madd(a.m, b.m, FQ) } }
+pub fn Scalar.sub(a: Scalar, b: Scalar) -> Scalar { Scalar { m: msub(a.m, b.m, FQ) } }
+pub fn Scalar.mul(a: Scalar, b: Scalar) -> Scalar { Scalar { m: mmul(a.m, b.m, FQ) } }
+pub fn Scalar.neg(a: Scalar) -> Scalar { Scalar { m: mneg(a.m, FQ) } }
+
+/// 1 / a, and 0 for 0: the caller asks `is_zero` where the crate's
+/// `CtOption` is looked at.
+pub fn Scalar.invert(a: Scalar) -> Scalar { Scalar { m: minv(a.m, FQ) } }
+
+/// 1 if it is zero.
+pub fn Scalar.is_zero(a: Scalar) -> u64 { is_zero(a.m) }
+
+/// 1 if they are the same number. (Montgomery form is one to one below n.)
+pub fn Scalar.eq(a: Scalar, b: Scalar) -> u64 { eq(a.m, b.m) }
+
+pub fn Scalar.wipe(mut a: Scalar) { std.mem.volatile_zero_slice(mut a.m) }
+
+/// 1 if P and Q are the same point: X1 Z2 = X2 Z1 and Y1 Z2 = Y2 Z1, both
+/// always worked out. Right for the identity (0 : 1 : 0) on either side or
+/// both, since no point has Y = Z = 0.
+///
+/// Never inlined and its answer opaque, for the reason given at `lt`: a
+/// caller branches on the answer and on nothing it was made of.
+@inline(never)
+pub fn point_eq(p: Point, q: Point) -> u64 {
+    let x = eq(fmul(p.x, q.z), fmul(q.x, p.z))
+    let y = eq(fmul(p.y, q.z), fmul(q.y, p.z))
+    (x & y).black_box()
+}
+
+/// k P for a scalar.
+pub fn times(p: Point, k: Scalar) -> Point {
+    let l = k.limbs()
+    let r = mul(p, l)
+    std.mem.volatile_zero_slice(mut l)
+    r
+}

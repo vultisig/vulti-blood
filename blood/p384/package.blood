@@ -15,5 +15,7 @@ Package {
         "vq_verify",
         "vq_sig_der",
         "vq_random_scalar",
+        "vq_scalar_type",
+        "vq_point_eq",
     ] }
 }

@@ -31,6 +31,11 @@ pub const INV: i64 = 6;
 pub const SQRT: i64 = 7;
 pub const SAME: i64 = 8;
 pub const WIDE: i64 = 9;
+/// The scalar type only.
+pub const REDUCE: i64 = 10;
+pub const FROM_U64: i64 = 11;
+pub const EQ: i64 = 12;
+pub const TIMES_G: i64 = 13;
 
 /// Output flags.
 pub const COMPRESS: i64 = 1;
@@ -44,7 +49,7 @@ pub const PREHASH_FIXED: i64 = 2;
 pub const PREHASH_DER: i64 = 3;
 
 pub mod blood {
-    use super::{Out, TRAPPED};
+    use super::{Out, EQ, TRAPPED};
 
     extern "C" {
         fn vp_field(op: i64, a: *const u8, al: usize, b: *const u8, bl: usize, o: *mut u8, ol: usize) -> i64;
@@ -59,6 +64,9 @@ pub mod blood {
         fn vp_sig_der(dir: i64, i: *const u8, il: usize, o: *mut u8, ol: usize) -> i64;
         fn vp_expand_xmd(d: *const u8, dl: usize, m: *const u8, ml: usize, o: *mut u8, ol: usize) -> i64;
         fn vp_hash_to_curve(d: *const u8, dl: usize, m: *const u8, ml: usize, flags: i64, o: *mut u8, ol: usize) -> i64;
+        fn vp_scalar_type(op: i64, a: *const u8, al: usize, b: *const u8, bl: usize, o: *mut u8, ol: usize) -> i64;
+        #[allow(clippy::too_many_arguments)]
+        fn vp_point_eq(a: *const u8, al: usize, b: *const u8, bl: usize, la: *const u8, lal: usize, lb: *const u8, lbl: usize) -> i64;
         fn blood_last_trap_code() -> i32;
     }
 
@@ -92,6 +100,20 @@ pub mod blood {
 
     pub fn scalar(op: i64, a: &[u8], b: &[u8]) -> Out {
         out(32, |o, ol| unsafe { vp_scalar(op, a.as_ptr(), a.len(), b.as_ptr(), b.len(), o, ol) })
+    }
+
+    /// The scalar type; for EQ the one byte VALID or INVALID.
+    pub fn scalar_type(op: i64, a: &[u8], b: &[u8]) -> Out {
+        let r = out(33, |o, ol| unsafe { vp_scalar_type(op, a.as_ptr(), a.len(), b.as_ptr(), b.len(), o, ol) })?;
+        Ok(if op == EQ { vec![r.len() as u8] } else { r })
+    }
+
+    /// VALID, INVALID or a code; `la` and `lb` scale the two points'
+    /// coordinates.
+    pub fn point_eq(a: &[u8], b: &[u8], la: &[u8], lb: &[u8]) -> i64 {
+        checked(unsafe {
+            vp_point_eq(a.as_ptr(), a.len(), b.as_ptr(), b.len(), la.as_ptr(), la.len(), lb.as_ptr(), lb.len())
+        })
     }
 
     pub fn point(p: &[u8], flags: i64) -> Out {
@@ -235,6 +257,40 @@ pub mod rust {
             return Ok(k.to_sec1_point(flags & COMPRESS != 0).as_bytes().to_vec());
         }
         put(&any_point(b)?, flags)
+    }
+
+    /// The operators the shares use on a `Scalar`.
+    pub fn scalar_type(op: i64, a: &[u8], b: &[u8]) -> Out {
+        if op == REDUCE {
+            let r: [u8; 32] = a.try_into().map_err(|_| BAD_ARG)?;
+            return Ok(<Scalar as Reduce<p256::FieldBytes>>::reduce(&r.into()).to_repr().to_vec());
+        }
+        if op == FROM_U64 {
+            let v = u64::from_be_bytes(a.try_into().map_err(|_| BAD_ARG)?);
+            return Ok(Scalar::from(v).to_repr().to_vec());
+        }
+        if op == EQ {
+            let same = any_scalar(a)? == any_scalar(b)?;
+            return Ok(vec![if same { VALID } else { INVALID } as u8]);
+        }
+        if op == TIMES_G {
+            let (x, y) = (any_scalar(a)?, any_scalar(b)?);
+            return put(&(ProjectivePoint::GENERATOR * (x * y + x)).to_affine(), COMPRESS);
+        }
+        scalar(op, a, b)
+    }
+
+    /// `ProjectivePoint`'s `==`, each side first moved by a point of its own
+    /// and back, so that its Z is not 1.
+    pub fn point_eq(a: &[u8], b: &[u8], ta: &[u8], tb: &[u8]) -> i64 {
+        let get = |p: &[u8], t: &[u8]| -> Result<ProjectivePoint, i64> {
+            let (p, t) = (ProjectivePoint::from(any_point(p)?), ProjectivePoint::from(any_point(t)?));
+            Ok((p + t) - t)
+        };
+        match (get(a, ta), get(b, tb)) {
+            (Err(c), _) | (_, Err(c)) => c,
+            (Ok(p), Ok(q)) => if p == q { VALID } else { INVALID },
+        }
     }
 
     pub fn point_add(a: &[u8], b: &[u8], flags: i64) -> Out {

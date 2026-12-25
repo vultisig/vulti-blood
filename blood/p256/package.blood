@@ -16,5 +16,7 @@ Package {
         "vp_sig_der",
         "vp_expand_xmd",
         "vp_hash_to_curve",
+        "vp_scalar_type",
+        "vp_point_eq",
     ] }
 }
