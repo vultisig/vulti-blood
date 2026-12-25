@@ -135,8 +135,21 @@ impl Drop for Helper {
 }
 
 /// What Activity Monitor calls a process's memory, in MiB.
+#[cfg(target_os = "macos")]
 pub fn footprint(pid: u32) -> f64 {
     let mut i: libc::rusage_info_v2 = unsafe { std::mem::zeroed() };
     let r = unsafe { libc::proc_pid_rusage(pid as i32, libc::RUSAGE_INFO_V2, &mut i as *mut _ as *mut libc::rusage_info_t) };
     if r == 0 { i.ri_phys_footprint as f64 / 1048576.0 } else { f64::NAN }
+}
+
+/// Linux has no such number. The nearest: the memory the process has written
+/// itself, held or swapped out. Not to be set beside the Mac's.
+#[cfg(target_os = "linux")]
+pub fn footprint(pid: u32) -> f64 {
+    let Ok(s) = std::fs::read_to_string(format!("/proc/{pid}/smaps_rollup")) else { return f64::NAN };
+    let kib = |name: &str| s.lines().find_map(|l| l.strip_prefix(name)?.trim().strip_suffix("kB")?.trim().parse::<f64>().ok());
+    match (kib("Anonymous:"), kib("Swap:")) {
+        (Some(a), Some(b)) => (a + b) / 1024.0,
+        _ => f64::NAN,
+    }
 }

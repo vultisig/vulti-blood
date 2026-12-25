@@ -1,5 +1,5 @@
-/* Loaded into a helper of this harness (DYLD_INSERT_LIBRARIES; the helpers are
- * signed ad hoc) to look through all the memory it can write, when asked: the
+/* Loaded into a helper of this harness (DYLD_INSERT_LIBRARIES, the helpers being
+ * signed ad hoc; LD_PRELOAD on Linux) to look through all the memory it can write, when asked: the
  * harness puts the secret, masked, in VB_SCAN_DIR/needles and then makes
  * VB_SCAN_DIR/go; the count of places that hold eight bytes in a row of it goes
  * to VB_SCAN_DIR/found. The main thread's stack is looked through too. */

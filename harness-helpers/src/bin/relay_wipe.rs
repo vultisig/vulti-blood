@@ -26,6 +26,10 @@ fn main() {
     for case in relays.into_iter().filter(|_| !ssh_only) {
         for program in ["blood-mcp", "swift-mcp", "blood-native_host", "swift-host"] {
             let mcp = program.ends_with("mcp");
+            // The Swift ones are there to compare with, and only a Mac builds them.
+            if !cfg!(target_os = "macos") && program.starts_with("swift") {
+                continue;
+            }
             if !mcp && ["invalid UTF-8", "id", "id of a line too long", "late id of a line too long", "handed over", "pending"].contains(&case) {
                 continue;
             }

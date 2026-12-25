@@ -7,6 +7,9 @@
 #   test    with relays: Blood's own tests and lint first
 #   agents  the Blood SSH agent and agent, the Kotlin agent of AGENT_COMMIT
 # and always the memory scanner and the harness. Installs and registers nothing.
+# Off macOS the Swift originals are left out (no swiftc, no Foundation of
+# Apple's): what compares with them says that they are not built, and fails.
+# JAVA_HOME names a JDK 17 there, and kotlinc is on the PATH.
 # After it:
 #   export VB_HELPERS_BIN=$1 VB_HELPERS_KT=$1/kt VB_HELPERS_TMP=<a folder with a short path>
 set -euo pipefail
@@ -25,7 +28,13 @@ if [[ $parts == *" relays "* ]]; then
   # packages of blood/helpers are in.
   blood="$out/blood-src"
   mkdir -p "$blood"
-  rsync -a --delete "$here"/../blood/helpers/{relay,mcp,native_host} "$blood/"
+  if command -v rsync > /dev/null; then
+    rsync -a --delete "$here"/../blood/helpers/{relay,mcp,native_host} "$blood/"
+  else
+    # Into an empty folder, so that nothing old is built.
+    [ -z "$(ls "$blood")" ] || { echo "build: no rsync, and $blood is not empty: name another folder" >&2; exit 1; }
+    cp -R "$here"/../blood/helpers/{relay,mcp,native_host} "$blood/"
+  fi
   echo 'Workspace { members: ["relay", "mcp", "native_host"] }' > "$blood/workspace.blood"
   cd "$blood"
   blood check
@@ -39,6 +48,7 @@ if [[ $parts == *" relays "* ]]; then
   shared="apple/Helpers/Relay.swift apple/Shared/Core/RawJSON.swift"
   # shellcheck disable=SC2086
   git -C "$clone" archive "$(cat "$here/APPS_COMMIT")" Cargo.toml Cargo.lock crates apple/MCP apple/NativeHost $shared | tar -x -C "$src"
+  if [ "$(uname -s)" = Darwin ]; then
   # DEBUG: the helpers then take the socket's path from the environment. The
   # files are those of the targets VultiMCP and VultiNativeHost (apple/project.yml).
   for p in mcp:MCP host:NativeHost; do
@@ -56,6 +66,7 @@ if [[ $parts == *" relays "* ]]; then
   mkdir -p "$src/own"
   cp "$here"/swift/own/*.swift "$src/own/"
   (cd "$src" && swiftc -O -swift-version 5 -o "$out/helpers-test" own/main.swift own/support.swift frame.swift apple/Harness/HelpersTest.swift apple/Shared/Core/RawJSON.swift)
+  fi
   # Optimised, with debug assertions: the Rust relay then takes the path too.
   (cd "$src" && CARGO_TARGET_DIR="$out/vulti-target" CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true \
     cargo build --release --locked --offline -j "$jobs" -p vulti-host -p vulti-relay)
@@ -69,6 +80,10 @@ if [[ $parts == *" agents "* ]]; then
   "$here/kotlin/build.sh" "$out/kt"
 fi
 
-xcrun clang -dynamiclib -O1 -Wall -I "$here/../harness-kit/wipe" -o "$out/scan.dylib" "$here/wipe/scan.c"
+if [ "$(uname -s)" = Darwin ]; then
+  xcrun clang -dynamiclib -O1 -Wall -I "$here/../harness-kit/wipe" -o "$out/scan.dylib" "$here/wipe/scan.c"
+else
+  cc -shared -fPIC -D_GNU_SOURCE -O1 -Wall -I "$here/../harness-kit/wipe" -o "$out/scan.so" "$here/wipe/scan.c" -lpthread
+fi
 cd "$here/.."
 cargo build --release --offline -j "$jobs" -p vb-helpers

@@ -8,7 +8,7 @@ impl Scan {
     /// Has `c` load the scanner. `dir`: a folder for it.
     pub fn into(c: &mut Command, dir: &Path) -> Scan {
         std::fs::create_dir_all(dir).unwrap();
-        c.env("DYLD_INSERT_LIBRARIES", crate::bin("scan.dylib")).env("VB_SCAN_DIR", dir);
+        c.env(vb_kit::PRELOAD, crate::bin(if cfg!(target_os = "macos") { "scan.dylib" } else { "scan.so" })).env("VB_SCAN_DIR", dir);
         Scan(dir.into())
     }
     /// Places that hold eight bytes in a row of `secret`.
