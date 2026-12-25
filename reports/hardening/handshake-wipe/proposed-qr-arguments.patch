@@ -1,0 +1,43 @@
+diff --git a/crates/vulti-ffi/src/lib.rs b/crates/vulti-ffi/src/lib.rs
+index 8d1f8b8..e67c379 100644
+--- a/crates/vulti-ffi/src/lib.rs
++++ b/crates/vulti-ffi/src/lib.rs
+@@ -6657,6 +6657,7 @@ pub struct OfferInfo {
+ /// Inspect a scanned QR before deciding to answer it.
+ #[uniffi::export]
+ pub fn read_offer(qr: String) -> Result<OfferInfo> {
++    let qr = Zeroizing::new(qr);
+     let offer = pairing::Offer::from_qr(&qr)?;
+     Ok(OfferInfo {
+         purpose: offer.purpose.into(),
+@@ -6753,6 +6754,7 @@ impl SessionResponder {
+         identity: Arc<dyn IdentityKeyProvider>,
+         allowed_peers: Option<Vec<Vec<u8>>>,
+     ) -> Result<Arc<Self>> {
++        let qr = Zeroizing::new(qr);
+         let offer = pairing::Offer::from_qr(&qr)?;
+         let allowed = parse_keys(allowed_peers)?;
+         let (response, inner) = pairing::Responder::respond(
+diff --git a/crates/vulti-ffi/tests/handshake_wipe.rs b/crates/vulti-ffi/tests/handshake_wipe.rs
+index e7a228a..39ff6bc 100644
+--- a/crates/vulti-ffi/tests/handshake_wipe.rs
++++ b/crates/vulti-ffi/tests/handshake_wipe.rs
+@@ -125,6 +125,18 @@ fn the_code_shown_is_wiped_with_its_session() {
+     assert_eq!(freed_with(text, || drop(init)), 0);
+ }
+ 
++#[test]
++fn a_code_read_is_wiped_after_it() {
++    let (init, _, secret) = pair();
++    let text: String = secret[..N / 2].iter().map(|b| format!("{b:02X}")).collect();
++    let text: &[u8; N] = text.as_bytes().try_into().unwrap();
++    let qr = init.qr();
++    assert_eq!(freed_with(text, || read_offer(qr).unwrap()), 0, "reading");
++    let (qr, me) = (init.qr(), identity());
++    let n = freed_with(text, || SessionResponder::new(qr, me, None).unwrap());
++    assert_eq!(n, 0, "answering");
++}
++
+ #[test]
+ fn a_finished_handshake_leaves_no_copy_of_the_codes_secret() {
+     let (init, resp, secret) = pair();

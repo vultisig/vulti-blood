@@ -1,0 +1,369 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 2050461..85177e6 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -2240,6 +2240,7 @@ dependencies = [
+ name = "vulti-ffi"
+ version = "0.1.0"
+ dependencies = [
++ "chacha20poly1305",
+  "ed25519-dalek",
+  "p256",
+  "p384",
+diff --git a/crates/vulti-core/src/seal3.rs b/crates/vulti-core/src/seal3.rs
+index 265b4c4..3ddf3b7 100644
+--- a/crates/vulti-core/src/seal3.rs
++++ b/crates/vulti-core/src/seal3.rs
+@@ -41,7 +41,7 @@ const STACK: usize = 96 * 1024;
+ /// expanded keys are plain values: each call and move leaves a copy in a
+ /// frame that no `zeroize` of a variable reaches, and there it stays until
+ /// something else happens to write over it, with the vault long locked.
+-pub(crate) fn off_the_stack<T>(f: impl FnOnce() -> T) -> T {
++pub fn off_the_stack<T>(f: impl FnOnce() -> T) -> T {
+     #[inline(never)]
+     fn run<T>(f: impl FnOnce() -> T) -> T {
+         f()
+diff --git a/crates/vulti-ffi/Cargo.toml b/crates/vulti-ffi/Cargo.toml
+index 14d1ec9..e1b3ba6 100644
+--- a/crates/vulti-ffi/Cargo.toml
++++ b/crates/vulti-ffi/Cargo.toml
+@@ -28,6 +28,8 @@ thiserror = "1"
+ zeroize = "1"
+ 
+ [dev-dependencies]
++# Only to know a session's key in memory by what it seals (handshake_stack.rs).
++chacha20poly1305 = "0.10"
+ # An independent Ed25519, only to check in tests the signatures that two
+ # devices make together (docs/SPEC.md 6.31).
+ ed25519-dalek = "=3.0.0"
+diff --git a/crates/vulti-ffi/src/lib.rs b/crates/vulti-ffi/src/lib.rs
+index 8d1f8b8..b689437 100644
+--- a/crates/vulti-ffi/src/lib.rs
++++ b/crates/vulti-ffi/src/lib.rs
+@@ -19,6 +19,7 @@ use vulti_core::frost::{self, RootScalar};
+ use vulti_core::pairing::{self, IdentityKey};
+ use vulti_core::quick::DeviceKey;
+ use vulti_core::rng::OsRng;
++use vulti_core::seal3::off_the_stack;
+ use vulti_core::sharing::{self, DealerSecret, Dealing, PublicShares};
+ use vulti_core::unlock::PartialUnlock;
+ use vulti_core::{activity, pq_share, ssh, vault, Ed25519, PublicKey};
+@@ -6689,16 +6690,18 @@ impl SessionInitiator {
+         purpose: SessionPurpose,
+         identity: Arc<dyn IdentityKeyProvider>,
+     ) -> Result<Arc<Self>> {
+-        let inner = pairing::Initiator::new(
+-            purpose.into(),
+-            &IdentityAdapter(identity.as_ref()),
+-            &mut OsRng,
+-        )?;
+-        Ok(Arc::new(Self {
+-            identity,
+-            qr: Zeroizing::new(inner.offer().to_qr()),
+-            inner: Mutex::new(Some(Box::new(inner))),
+-        }))
++        off_the_stack(|| {
++            let inner = pairing::Initiator::new(
++                purpose.into(),
++                &IdentityAdapter(identity.as_ref()),
++                &mut OsRng,
++            )?;
++            Ok(Arc::new(Self {
++                identity,
++                qr: Zeroizing::new(inner.offer().to_qr()),
++                inner: Mutex::new(Some(Box::new(inner))),
++            }))
++        })
+     }
+ 
+     /// Text to render as a QR code. Show it once and discard it.
+@@ -6715,22 +6718,24 @@ impl SessionInitiator {
+         response: Vec<u8>,
+         allowed_peers: Option<Vec<Vec<u8>>>,
+     ) -> Result<InitiatorResult> {
+-        let allowed = parse_keys(allowed_peers)?;
+-        let inner = self
+-            .inner
+-            .lock()
+-            .unwrap_or_else(|p| p.into_inner())
+-            .take()
+-            .ok_or_else(consumed)?;
+-        let (finish_message, session) = inner.finish_boxed(
+-            &IdentityAdapter(self.identity.as_ref()),
+-            &response,
+-            allowed.as_deref(),
+-            &mut OsRng,
+-        )?;
+-        Ok(InitiatorResult {
+-            finish_message,
+-            session: SecureSession::wrap(session),
++        off_the_stack(|| {
++            let allowed = parse_keys(allowed_peers)?;
++            let inner = self
++                .inner
++                .lock()
++                .unwrap_or_else(|p| p.into_inner())
++                .take()
++                .ok_or_else(consumed)?;
++            let (finish_message, session) = inner.finish_boxed(
++                &IdentityAdapter(self.identity.as_ref()),
++                &response,
++                allowed.as_deref(),
++                &mut OsRng,
++            )?;
++            Ok(InitiatorResult {
++                finish_message,
++                session: SecureSession::wrap(session),
++            })
+         })
+     }
+ }
+@@ -6753,18 +6758,20 @@ impl SessionResponder {
+         identity: Arc<dyn IdentityKeyProvider>,
+         allowed_peers: Option<Vec<Vec<u8>>>,
+     ) -> Result<Arc<Self>> {
+-        let offer = pairing::Offer::from_qr(&qr)?;
+-        let allowed = parse_keys(allowed_peers)?;
+-        let (response, inner) = pairing::Responder::respond(
+-            &offer,
+-            &IdentityAdapter(identity.as_ref()),
+-            allowed.as_deref(),
+-            &mut OsRng,
+-        )?;
+-        Ok(Arc::new(Self {
+-            response,
+-            inner: Mutex::new(Some(Box::new(inner))),
+-        }))
++        off_the_stack(|| {
++            let offer = pairing::Offer::from_qr(&qr)?;
++            let allowed = parse_keys(allowed_peers)?;
++            let (response, inner) = pairing::Responder::respond(
++                &offer,
++                &IdentityAdapter(identity.as_ref()),
++                allowed.as_deref(),
++                &mut OsRng,
++            )?;
++            Ok(Arc::new(Self {
++                response,
++                inner: Mutex::new(Some(Box::new(inner))),
++            }))
++        })
+     }
+ 
+     /// Send this to the device showing the QR.
+@@ -6774,13 +6781,15 @@ impl SessionResponder {
+ 
+     /// Verify the initiator's finish message and open the session.
+     pub fn complete(&self, finish_message: Vec<u8>) -> Result<Arc<SecureSession>> {
+-        let inner = self
+-            .inner
+-            .lock()
+-            .unwrap_or_else(|p| p.into_inner())
+-            .take()
+-            .ok_or_else(consumed)?;
+-        Ok(SecureSession::wrap(inner.complete_boxed(&finish_message)?))
++        off_the_stack(|| {
++            let inner = self
++                .inner
++                .lock()
++                .unwrap_or_else(|p| p.into_inner())
++                .take()
++                .ok_or_else(consumed)?;
++            Ok(SecureSession::wrap(inner.complete_boxed(&finish_message)?))
++        })
+     }
+ }
+ 
+@@ -6824,19 +6833,23 @@ impl SecureSession {
+     }
+ 
+     pub fn seal(&self, plaintext: Vec<u8>) -> Result<Vec<u8>> {
+-        Ok(self
+-            .inner
+-            .lock()
+-            .unwrap_or_else(|p| p.into_inner())
+-            .seal(&plaintext)?)
++        off_the_stack(|| {
++            Ok(self
++                .inner
++                .lock()
++                .unwrap_or_else(|p| p.into_inner())
++                .seal(&plaintext)?)
++        })
+     }
+ 
+     pub fn open(&self, ciphertext: Vec<u8>) -> Result<Vec<u8>> {
+-        Ok(self
+-            .inner
+-            .lock()
+-            .unwrap_or_else(|p| p.into_inner())
+-            .open(&ciphertext)?)
++        off_the_stack(|| {
++            Ok(self
++                .inner
++                .lock()
++                .unwrap_or_else(|p| p.into_inner())
++                .open(&ciphertext)?)
++        })
+     }
+ }
+ 
+diff --git a/crates/vulti-ffi/tests/handshake_stack.rs b/crates/vulti-ffi/tests/handshake_stack.rs
+new file mode 100644
+index 0000000..d26c3ab
+--- /dev/null
++++ b/crates/vulti-ffi/tests/handshake_stack.rs
+@@ -0,0 +1,153 @@
++//! What a session's calls leave on the stack below the binding: neither the
++//! code's secret nor a key of the session. Read back as the dead memory it is.
++//! The handshake is random, so the stack is copied first and searched after.
++
++use chacha20poly1305::aead::{Aead, KeyInit, Payload};
++use chacha20poly1305::ChaCha20Poly1305;
++use std::hint::black_box;
++use std::sync::Arc;
++use vulti_core::rng::OsRng;
++use vulti_ffi::*;
++
++const DEPTH: usize = 512 * 1024;
++
++#[inline(never)]
++fn clear() {
++    black_box(&mut [0u8; DEPTH]);
++}
++
++/// The stack from here down.
++#[inline(never)]
++fn copy(into: &mut [u8]) {
++    let below = std::mem::MaybeUninit::<[u8; DEPTH]>::uninit();
++    let start = black_box(below.as_ptr().cast::<u8>());
++    for (i, b) in into.iter_mut().enumerate() {
++        *b = unsafe { start.add(i).read_volatile() };
++    }
++}
++
++/// `f` in a frame of its own: inlined, what it moves would lie above the
++/// part that is copied.
++#[inline(never)]
++fn apart<T>(f: impl FnOnce() -> T) -> T {
++    let made = f();
++    black_box(());
++    made
++}
++
++/// What `f` returns, and the stack it leaves.
++fn after<T>(f: impl FnOnce() -> T) -> (T, Vec<u8>) {
++    let mut stack = vec![0; DEPTH];
++    clear();
++    let made = apart(f);
++    copy(&mut stack);
++    (made, stack)
++}
++
++fn times(stack: &[u8], secret: &[u8]) -> usize {
++    stack.windows(secret.len()).filter(|w| *w == secret).count()
++}
++
++/// The keys `session` seals its first message with and expects from `other`,
++/// found among the object's bytes by what they seal.
++fn keys(session: &Arc<SecureSession>, other: &Arc<SecureSession>, id: &[u8]) -> [Vec<u8>; 2] {
++    let at = Arc::as_ptr(session).cast::<u8>();
++    let object: Vec<u8> = (0..std::mem::size_of::<SecureSession>())
++        .map(|i| unsafe { at.add(i).read_volatile() })
++        .collect();
++    [session, other].map(|sender| {
++        let sealed = sender.seal(Vec::new()).unwrap();
++        let seals = |key: &&[u8]| {
++            let text = Payload { msg: b"", aad: id };
++            let cipher = ChaCha20Poly1305::new_from_slice(key).unwrap();
++            cipher.encrypt(&[0u8; 12].into(), text).unwrap() == sealed
++        };
++        object.windows(32).find(seals).unwrap().to_vec()
++    })
++}
++
++struct Identity(p256::ecdsa::SigningKey, Vec<u8>);
++
++impl IdentityKeyProvider for Identity {
++    fn public_key(&self) -> Result<Vec<u8>, VultiError> {
++        use p256::elliptic_curve::sec1::ToSec1Point;
++        Ok(p256::PublicKey::from(self.0.verifying_key())
++            .to_sec1_point(false)
++            .as_bytes()
++            .to_vec())
++    }
++    fn sign(&self, message: Vec<u8>) -> Result<Vec<u8>, VultiError> {
++        use p256::ecdsa::signature::Signer;
++        let sig: p256::ecdsa::Signature = self.0.sign(&message);
++        Ok(sig.to_der().as_bytes().to_vec())
++    }
++    fn pq_seed(&self) -> Result<Vec<u8>, VultiError> {
++        Ok(self.1.clone())
++    }
++}
++
++fn identity() -> Arc<Identity> {
++    Arc::new(Identity(
++        <p256::ecdsa::SigningKey as p256::elliptic_curve::Generate>::generate_from_rng(&mut OsRng),
++        new_pq_identity_seed(),
++    ))
++}
++
++fn on_a_large_stack(f: impl FnOnce() + Send + 'static) {
++    let thread = std::thread::Builder::new().stack_size(16 << 20);
++    thread.spawn(f).unwrap().join().unwrap()
++}
++
++#[test]
++fn it_would_be_seen() {
++    #[inline(never)]
++    fn put<const PAD: usize>(secret: &[u8; 16]) {
++        let mut frame = [0u8; PAD];
++        frame[..16].copy_from_slice(secret);
++        black_box(&mut frame);
++    }
++    on_a_large_stack(|| {
++        let secret = [0xA7; 16];
++        for put in [put::<512>, put::<4096>, put::<100_000>] {
++            assert!(times(&after(|| put(&secret)).1, &secret) > 0);
++        }
++    });
++}
++
++#[test]
++fn a_session_leaves_no_secret_on_the_stack() {
++    on_a_large_stack(|| {
++        let (me, phone) = (identity(), identity());
++        let (init, offering) = after(|| SessionInitiator::new(SessionPurpose::Pair, me).unwrap());
++        let offer = vulti_core::pairing::Offer::from_qr(&init.qr()).unwrap();
++        let qr = init.qr();
++        let (resp, answering) = after(|| SessionResponder::new(qr, phone, None).unwrap());
++        let response = resp.response();
++        let (done, finishing) = after(|| init.finish(response, None).unwrap());
++        let finish = done.finish_message;
++        let (theirs, completing) = after(|| resp.complete(finish).unwrap());
++        let mine = done.session;
++        let keys = keys(&mine, &theirs, &offer.session_id);
++        let (sealed, sealing) = after(|| mine.seal(b"hello".to_vec()).unwrap());
++        // The first message `keys` had sealed comes before it.
++        let (refused, opening) = after(|| theirs.open(sealed).is_err());
++        assert!(refused);
++        let steps = [
++            ("offering", offering),
++            ("answering", answering),
++            ("finishing", finishing),
++            ("completing", completing),
++            ("sealing", sealing),
++            ("opening", opening),
++        ];
++        let left: Vec<_> = steps
++            .iter()
++            .map(|(step, stack)| {
++                let [a, b] = keys.each_ref().map(|k| times(stack, k));
++                (*step, times(stack, &offer.secret), a, b)
++            })
++            .filter(|(_, secret, a, b)| secret + a + b > 0)
++            .collect();
++        assert!(left.is_empty(), "step, code's secret, keys: {left:?}");
++    });
++}
