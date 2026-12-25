@@ -644,7 +644,10 @@ pub fn minv(a: [u64; 6], md: Modulus) -> [u64; 6] {
     if is_p(md) { invert_p(a) } else { invert_n(a) }
 }
 
-/// The limbs of BYTES big-endian bytes.
+/// The limbs of BYTES big-endian bytes. Inlined: out of line (as in
+/// blood/shares' build) its result stayed in its return slot, one whole
+/// copy of a drawn scalar that the caller's wipe could not reach.
+@inline(always)
 pub fn limbs_of(b: [u8]) -> [u64; 6] requires b.len == BYTES {
     let r: [u64; 6] = [0; 6]
     for i in 0..N { r[N - 1 - i] = std.bytes.load_u64_be(b, 8 * i) }
