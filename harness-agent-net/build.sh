@@ -10,7 +10,13 @@ if [ "$(uname -s)" != Darwin ]; then
   # package.blood names no library for Linux, and the package agent names a core
   # (vh_agent_*) that this one never calls. So as build-linux.sh does it, with
   # this machine's own compiler: Blood's archive, linked without what is unused.
-  echo 'int vb_agentnet_main(void); int main(void) { int r = vb_agentnet_main(); return r ? r - 1 : 134; }' > "$1.c"
+  # Blood's own main sets the two names it reads the arguments from; an archive has none.
+  cat > "$1.c" <<'C'
+extern int __blood_argc;
+extern char **__blood_argv;
+int vb_agentnet_main(void);
+int main(int n, char **a) { __blood_argc = n; __blood_argv = a; int r = vb_agentnet_main(); return r ? r - 1 : 134; }
+C
   (cd "$here/blood/helpers" && blood build agent_net.main --release --emit staticlib -o "$1.a")
   cc -Wl,--gc-sections -o "$1" "$1.c" "$1.a" "$lib" -lpthread -ldl -lm -lgcc_s
   exit
