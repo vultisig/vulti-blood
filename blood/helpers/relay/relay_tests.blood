@@ -1,17 +1,17 @@
 namespace relay
 
-fn id_is(line: [u8], cut: bool, want: [u8]) -> bool {
-    match request_id(line, cut) { .Some(r) => std.bytes.eq(line[r.from..r.to], want), .None => false }
+fn id_is(line: [u8], want: [u8]) -> bool {
+    match request_id(line) { .Some(r) => std.bytes.eq(line[r.from..r.to], want), .None => false }
 }
 
 test "the id as it was sent" {
-    assert id_is(b"{\"id\":1}", false, b"1")
-    assert id_is(b" {\"x\":[1,{\"id\":2}],\"id\" : \"a\\u00e9\" }\r", false, b"\"a\\u00e9\"")
-    assert id_is(b"{\"id\":[1 , {\"a b\" : [ ] } ],\"z\":0}", false, b"[1 , {\"a b\" : [ ] } ]")
+    assert id_is(b"{\"id\":1}", b"1")
+    assert id_is(b" {\"x\":[1,{\"id\":2}],\"id\" : \"a\\u00e9\" }\r", b"\"a\\u00e9\"")
+    assert id_is(b"{\"id\":[1 , {\"a b\" : [ ] } ],\"z\":0}", b"[1 , {\"a b\" : [ ] } ]")
     for id in ["-1e999", "123456789012345678901234567890", "0.1000", "-0", "1E+2", "true", "\"\\ud800\""] {
-        assert id_is("{\"\\u0069d\": $id }", false, id)
+        assert id_is("{\"\\u0069d\": $id }", id)
     }
-    assert id_is(b"{\"id\":1,\"id\":2}", false, b"2")
+    assert id_is(b"{\"id\":1,\"id\":2}", b"2")
 }
 
 test "no id, or no message" {
@@ -20,14 +20,8 @@ test "no id, or no message" {
         "{\"id\":6,\"x\":\"a\tb\"}", "{\"id\":7,\"x\":tru}", "{\"id\":7", "", "7", "\u{FEFF}{\"id\":7}",
         "{\"id\":7 \"x\":1}", "{\"id\":9,\"x\":-}", "\u{0}{\"id\":7}", "{\"params\":{\"id\":7}}",
     ]
-    for line in lines { assert request_id(line, false).is_none() }
-    assert request_id(b"{\"id\":\"\xFF\"}", false).is_none()
-}
-
-test "the start of a message" {
-    assert id_is(b"{\"id\":25,\"x\":\"aaa", true, b"25")
-    assert request_id(b"{\"id\":25", true).is_none()
-    assert request_id(b"{\"x\":{\"id\":25,", true).is_none()
+    for line in lines { assert request_id(line).is_none() }
+    assert request_id(b"{\"id\":\"\xFF\"}").is_none()
 }
 
 fn is(line: str) -> bool { says("\"method\"", line, "\"initialize\"") }
@@ -54,7 +48,7 @@ test "512 values deep" {
         if one { line.push('1') }
         for _ in 0..n { line.push(']') }
         line.push('}')
-        assert request_id(line, false).is_some() == ok
+        assert request_id(line).is_some() == ok
     }
 }
 

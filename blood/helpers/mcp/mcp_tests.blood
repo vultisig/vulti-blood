@@ -43,6 +43,49 @@ test "a line too long, and the one after it" {
     }
 }
 
+fn id_of(line: [u8], step: u64) -> str {
+    let p = PassingId.new()
+    let i: u64 = 0
+    while i < line.len() {
+        p.read(line[i..std.num.min(line.len(), i + step)])
+        i = i + step
+    }
+    std.bytes.Bytes.from_vec(p.finish().view_of().to_vec()).into_str_lossy()
+}
+
+test "the id of a line that goes by, in any pieces" {
+    for (line, id) in [
+        ("{\"x\":\"a\",\"id\":7}", "7"), (" {\"\\u0069d\" : [1, {\"id\":2}] ,\"x\":{\"id\":3}}", "[1, {\"id\":2}]"), ("{\"id\":\"a\\\"}\" }", "\"a\\\"}\""),
+        ("{\"id\":1,\"id\":-1e999}", "-1e999"), ("{\"id\":1,\"id\":null}", ""), ("{\"x\":{\"id\":3},\"y\":[{\"id\":4}],\"z\":\"\\\"id\\\":5\"}", ""),
+        ("{\"id\":01}", ""), ("{\"id\":7", ""), ("{\"id\":7,", "7"), ("[{\"id\":1}]", ""), ("", ""), ("xx", ""),
+    ] {
+        for step in 1u64..9 { assert id_of(line, step) == id }
+    }
+}
+
+test "all that can be read ahead goes over twice" {
+    provide { std.os.Libc } {
+        let line = std.bytes.Bytes.new()
+        line.push_str("one\n")
+        line.resize(AHEAD, 'x')
+        let l = Lines.new([], holding(line))
+        assert l.read() == .Line
+        let first = raw(move l.hand_over())
+        l.close()
+        let (client, quiet) = std.os.unix_pair()?
+        let m = Lines.new([first], client.borrow().raw_fd())
+        assert m.read() == .Line
+        let second = raw(move m.hand_over())
+        assert second >= 0
+        m.close()
+        let n = Lines.new([], second)
+        assert all_of(mut n) == "3 one\nlong \n"
+        n.close()
+        std.os.close_quiet(move client)
+        std.os.close_quiet(move quiet)
+    }
+}
+
 test "what is handed over is what was not answered" {
     provide { std.os.Libc } {
         // The client says nothing more, and is not waited for.

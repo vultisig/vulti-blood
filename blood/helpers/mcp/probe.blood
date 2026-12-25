@@ -1,0 +1,49 @@
+// A tool of the harness, not part of a helper: what the relays read out of a
+// message, in the form harness-helpers/swift/rawjson.swift gives it.
+namespace mcp
+
+fn show(mut out: std.bytes.Bytes, r: Option<relay.Range>) {
+    if r is .Some(at) { out.push_str("${at.from}-${at.to} ") } else { out.push_str("- ") }
+}
+
+/// In: messages, each a u32 (little-endian) and its bytes. Out: a line for each.
+pub fn probe() -> u8 needs { std.os.Libc } {
+    let input = std.os.from_raw(0)
+    let output = std.os.from_raw(1)
+    let all = std.bytes.Bytes.with_capacity(1 << 20)
+    loop {
+        let got = try { all.read_from_fd(input, 1 << 16)? } catch { std.os.Errno { .. } => 0 }
+        if got == 0 { break }
+    }
+    let out = std.bytes.Bytes.with_capacity(1 << 20)
+    let at: u64 = 0
+    while at + relay.HEADER <= all.len() {
+        let head = std.bytes.Reader.new(all.view_range(at, at + relay.HEADER))
+        let n = (head.u32_le() ?? 0).to_u64()
+        let m: [u8] = all.view_range(at + relay.HEADER, at + relay.HEADER + n)
+        at = at + relay.HEADER + n
+        show(mut out, relay.request_id(m))
+        // The same as of a line too long, which goes by in pieces.
+        let passing = PassingId.new()
+        let from: u64 = 0
+        while from < n {
+            let to = std.num.min(n, from + 1 + (n + from) % 23)
+            passing.read(m[from..to])
+            from = to
+        }
+        let id = move passing.finish()
+        if id.is_empty() { out.push_str("-") } else { for b in id.view_of() { for d in [b >> 4, b & 15] { out.push_byte(if d < 10 { d + 48 } else { d + 87 }) } } }
+        out.push_byte(' ')
+        show(mut out, relay.member("\"method\"", m))
+        show(mut out, relay.member("\"type\"", m))
+        for yes in [relay.says("\"method\"", m, "\"initialize\""), relay.begins("\"type\"", m, "\"agent-"), relay.says("\"type\"", m, "\"code-ask-status\"")] {
+            out.push_str(if yes { "y " } else { "n " })
+        }
+        out.truncate(out.len() - 1)
+        out.push_byte('\n')
+    }
+    let _ = relay.write_all(output, out)
+    let _ = std.os.into_raw(move input)
+    let _ = std.os.into_raw(move output)
+    0
+}

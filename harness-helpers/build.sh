@@ -31,7 +31,7 @@ if [[ $parts == *" relays "* ]]; then
   blood check
   if [[ $parts == *" test "* ]]; then blood test --release; blood lint; fi
   for p in mcp native_host; do blood build $p.main --release -o "$out/blood-$p"; done
-  blood build relay.probe --release -o "$out/blood-probe"
+  blood build mcp.probe --release -o "$out/blood-probe"
 
   src="$out/vulti-src"
   rm -rf "$src"
@@ -45,9 +45,11 @@ if [[ $parts == *" relays "* ]]; then
     # shellcheck disable=SC2086
     (cd "$src" && swiftc -O -D DEBUG -swift-version 5 -o "$out/swift-${p%%:*}" "apple/${p##*:}/main.swift" $shared)
   done
-  # What the relays read out of a message, one at a time: RawJSON.swift alone.
+  # What the relays read out of a message, one at a time: RawJSON.swift, and PassingId out of the helper.
   cp "$here/swift/rawjson.swift" "$src/main.swift"
-  (cd "$src" && swiftc -O -swift-version 5 -o "$out/swift-rawjson" main.swift apple/Shared/Core/RawJSON.swift)
+  sed -n '/^final class PassingId {/,/^}/p' "$src/apple/MCP/main.swift" | cat <(echo "import Foundation") - > "$src/passing.swift"
+  # shellcheck disable=SC2086
+  (cd "$src" && swiftc -O -swift-version 5 -o "$out/swift-rawjson" main.swift passing.swift $shared)
   # Vulti's own test of its helpers, to run on the Blood ones: `helpers-test MCP HOST FOLDER`.
   git -C "$clone" archive "$(cat "$here/APPS_COMMIT")" apple/Harness/HelpersTest.swift apple/Shared/Core/BrowserBridge.swift | tar -x -C "$src"
   sed -n '/^enum NativeFrame {/,/^}/p' "$src/apple/Shared/Core/BrowserBridge.swift" | cat <(echo "import Foundation") - > "$src/frame.swift"

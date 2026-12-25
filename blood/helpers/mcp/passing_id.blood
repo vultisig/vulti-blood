@@ -1,0 +1,108 @@
+// The id of a line too long to keep, found as the line goes by (a port of
+// `PassingId` in apple/MCP/main.swift): wherever in it the id is, as many clients
+// write it last, and the same one however the line is cut into reads. It follows
+// only the strings and the depth of the text; whether a member is the id, and is
+// one, is for relay.request_id.
+namespace mcp
+
+@derive(Copy, Eq) enum Part { Before, Name, Id, Other, After }
+
+pub linear struct PassingId {
+    /// The last one the line had so far, as it was sent; empty: none.
+    id: std.bytes.Bytes
+    part: Part
+    depth: u64
+    in_string: bool
+    escaped: bool
+    /// "{" and the member at hand: its name, and its value if that is the id.
+    kept: std.bytes.Bytes
+}
+
+pub fn PassingId.new() -> PassingId {
+    PassingId { id: std.bytes.Bytes.new(), part: .Before, depth: 0, in_string: false, escaped: false, kept: std.bytes.Bytes.with_capacity(relay.MAX_FRAME) }
+}
+
+/// The id; empty when the line had none. The caller wipes it.
+pub fn PassingId.finish(move p: PassingId) -> std.bytes.Bytes {
+    let PassingId { id, kept, .. } = move p
+    kept.zeroize()
+    move id
+}
+
+/// The next piece of the line.
+pub fn PassingId.read(mut p: PassingId, text: [u8]) {
+    for c in text {
+        if p.part == .After { return }
+        p.take(c)
+    }
+}
+
+fn PassingId.take(mut p: PassingId, c: u8) {
+    if p.in_string {
+        if p.escaped { p.escaped = false } else if c == '\\' { p.escaped = true } else if c == '"' { p.in_string = false }
+        p.keep(c)
+        return
+    }
+    let space = c == ' ' || c == '\t' || c == '\n' || c == '\r'
+    if p.part == .Before {
+        if space { return }
+        if c != '{' { p.part = .After; return }
+        p.depth = 1
+        p.member()
+        return
+    }
+    if c == '"' {
+        p.in_string = true
+    } else if c == '{' || c == '[' {
+        p.depth = p.depth + 1
+    } else if c == '}' || c == ']' {
+        p.depth = p.depth - 1
+        if p.depth == 0 {
+            p.ended()
+            p.part = .After
+            return
+        }
+    } else if c == ',' && p.depth == 1 {
+        p.ended()
+        p.member()
+        return
+    } else if c == ':' && p.part == .Name {
+        let n = p.kept.len()
+        p.kept.push_bytes(b":0}")
+        p.part = if relay.member("\"id\"", p.kept).is_some() { .Id } else { .Other }
+        p.kept.truncate(n)
+    } else if space && p.part == .Name { return }
+    p.keep(c)
+}
+
+/// A member begins.
+fn PassingId.member(mut p: PassingId) {
+    p.kept.truncate_zeroize(0)
+    p.part = .Name
+    p.keep('{')
+}
+
+/// The member at hand is whole. The last of two ids counts, as in relay.member.
+fn PassingId.ended(mut p: PassingId) {
+    if p.part != .Id { return }
+    p.id.truncate_zeroize(0)
+    let n = p.kept.len()
+    p.kept.push_byte('}')
+    if relay.request_id(p.kept) is .Some(r) {
+        // Its full room first, so nothing of it is left behind.
+        p.id = std.bytes.Bytes.with_capacity(r.to - r.from)
+        p.id.push_bytes(p.kept.view_range(r.from, r.to))
+    }
+    p.kept.truncate(n)
+}
+
+fn PassingId.keep(mut p: PassingId, c: u8) {
+    if p.part != .Name && p.part != .Id { return }
+    // Room for what is added to read it. An id longer than that is none.
+    if p.kept.len() >= relay.MAX_FRAME - 3 {
+        if p.part == .Id { p.id.truncate_zeroize(0) }
+        p.part = .Other
+        return
+    }
+    p.kept.push_byte(c)
+}

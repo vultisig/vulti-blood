@@ -199,3 +199,38 @@ than 64 KiB on an oversized line comes back as `null`.
 2. Fix findings 1–3, then 5.
 3. Owner: the four agent-tool points, release switch, D11, release order
    and notes ("update all devices"), when to publish `vulti-wip/*`.
+
+## Tips at hand-off (the two pieces that reported last)
+
+### Small rules — in `vultisig/vulti`
+| Branch | Tip | Holds |
+|---|---|---|
+| `align-rules` | `20e0f6b88cee8ca03b38d2d47798991718a2cb0e` | `c8291d1` ssh unbase64 fix; `b7c95cc` Get limit; `7607c88` joining steps and names; `1dfbda6` items; `20e0f6b` card scan |
+| `align-rules-wip` | `016e49ddc69ec07095ee6d56dc54aef7eabd06b0` | + `7ee144e` WIP roster/pins; `016e49d` WIP placing imported codes |
+
+- Full suites on and off passed at `1dfbda6` (cargo 770, desktop 429,
+  Android 39, engine 1494/107/112, typechecks; Apple harness unmodified
+  with the switch off, scratch copy with it on, whole run not done on).
+  At `20e0f6b` only cargo 774, clippy, fmt and typechecks.
+- WIP commits: compared with old Swift and Kotlin, 200,000 cases for each
+  of 7 groups; typechecks and two desktop classes passed. Not run:
+  workspace tests, clippy, full desktop, engine-test, Apple harness.
+- No deletion branch yet: `harness-rules/tools/del.py` makes the edits; the
+  result was never compiled. Scripts there hold Mac paths.
+- Skipped on purpose: random-character passwords (cryptographer first),
+  "can this item be saved" (slower through the core), item dates (locale).
+- User-visible changes when the switch is on, and five owner items (an
+  imported 2FA code silently overwritten when two land on one login, the
+  code picker, username-only rows dropped, repeats' notes dropped, site
+  guess): `reports/alignment/rules.md`.
+
+### Blood `vulti-mcp` — follows the fixed Swift
+`harness-helpers/APPS_COMMIT` = `22917303f5acb2bb9fd9b4b8d6efc51caa32b197`
+(an ancestor of `harden-mcp-hang`). The new unmodified `HelpersTest.swift`
+passes 14 of 14 on the Blood programs; 0 mismatches in every comparison.
+The update runs were small (12 and 6 sessions): rerun `mcp update 150 82`
+and `mcp swap 60 92` on a quiet Mac, plus `relay_wipe ssh` and the `agents`
+part of `build.sh`. If the pin moves to the tip `8261e5a`, run `mcp long`,
+`mcp rust` and `helpers-test` (the 64 KiB id limit and `dda31b4` are newer
+than the pin). Two differences left on purpose, both about which messages
+start the app: `reports/helpers-2-mcp.md`.

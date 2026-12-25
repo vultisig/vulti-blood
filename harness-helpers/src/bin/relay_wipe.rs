@@ -20,13 +20,13 @@ fn main() {
     let relays = [
         "request", "reply", "invalid UTF-8", "near 1 MiB", "too long", "no app", "app closes", "reply cut short", "burst",
         // For vulti-mcp alone: the id, which an error echoes; one too long of its own; what an update and a helper before this hand on.
-        "id", "id of a line too long", "handed over", "pending",
+        "id", "id of a line too long", "late id of a line too long", "handed over", "pending",
     ];
     let ssh_only = std::env::args().nth(1).as_deref() == Some("ssh");
     for case in relays.into_iter().filter(|_| !ssh_only) {
         for program in ["blood-mcp", "swift-mcp", "blood-native_host", "swift-host"] {
             let mcp = program.ends_with("mcp");
-            if !mcp && ["invalid UTF-8", "id", "id of a line too long", "handed over", "pending"].contains(&case) {
+            if !mcp && ["invalid UTF-8", "id", "id of a line too long", "late id of a line too long", "handed over", "pending"].contains(&case) {
                 continue;
             }
             let (during, after) = one(program, mcp, case, &dir.join("one"));
@@ -86,7 +86,7 @@ fn one(program: &str, mcp: bool, case: &str, d: &Path) -> (Option<usize>, usize)
         }
     });
     // Refused, or answered at once: no moment at which the app has it.
-    let refused = ["burst", "no app", "too long", "id", "id of a line too long"].contains(&case);
+    let refused = ["burst", "no app", "too long", "id", "id of a line too long", "late id of a line too long"].contains(&case);
     if !case.starts_with("no app") && case != "id" {
         app.start();
     }
@@ -102,6 +102,7 @@ fn one(program: &str, mcp: bool, case: &str, d: &Path) -> (Option<usize>, usize)
         "id of a line too long" => format!("{{\"id\":\"{text}\",\"x\":\"{}\"}}", " ".repeat(MAX + 300_000)).into_bytes(),
         "reply" | "reply cut short" => b"{\"id\":1}".to_vec(),
         "invalid UTF-8" => [b"{\"id\":1,\"x\":\"\xff", &s[..], b"\"}"].concat(),
+        "late id of a line too long" => format!("{{\"x\":\"{}\",\"id\":\"{text}\"}}", " ".repeat(MAX + 300_000)).into_bytes(),
         "near 1 MiB" | "too long" => {
             let pad = " ".repeat(if case == "too long" { MAX } else { MAX - 200 });
             format!("{{\"id\":1,\"x\":\"{text}\"{pad},\"y\":\"{text}\"}}").into_bytes()
@@ -143,7 +144,10 @@ fn in_environment(d: &Path) -> usize {
     let mut c = proc::command(&bin("blood-mcp"), d, &d.join("a"));
     c.env("VB_OTHER", String::from_utf8(s.clone()).unwrap());
     let scan = Scan::into(&mut c, &d.join("scan"));
-    let h = proc::Helper::start(&mut c);
+    let mut h = proc::Helper::start(&mut c);
+    // Once it runs: while a program starts, memory the scan reads comes and goes.
+    h.send(b"{\"id\":1}\n");
+    h.wait_len(1);
     let found = scan.count(&s);
     h.end();
     found

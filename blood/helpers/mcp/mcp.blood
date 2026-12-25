@@ -113,7 +113,7 @@ fn Relay.exchange(mut r: Relay) -> bool needs { std.os.Libc } {
 /// update; else that is said for a request, not for a notification.
 fn Relay.fail(mut r: Relay, output: std.os.Fd, rest: str) needs { Update, std.os.Libc } {
     r.exec_updated()
-    if relay.request_id(r.lines.text(), false) is .Some(id) { emit_error(output, r.lines.text()[id.from..id.to], rest) }
+    if relay.request_id(r.lines.text()) is .Some(id) { emit_error(output, r.lines.text()[id.from..id.to], rest) }
 }
 
 /// When the helper's file was replaced, runs the new one in this process with

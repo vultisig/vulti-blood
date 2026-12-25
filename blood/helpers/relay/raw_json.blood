@@ -12,29 +12,28 @@ const MAX_OPEN: u64 = 512
 
 /// Where the value of the object's member `key` is in `b`. `.None`: no such
 /// member, or the text is not one JSON object. A key given twice: the last one.
-/// `cut`: the text may end early (the start of a message that is too long); a
-/// member that is there whole is then found. `key`: letters, with its quotes.
-pub fn member(key: str, b: [u8], cut: bool) -> Option<Range> {
+/// `key`: letters, with its quotes.
+pub fn member(key: str, b: [u8]) -> Option<Range> {
     let found: Option<Range> = .None
-    if object(key, b, mut found) || cut { found } else { .None }
+    if object(key, b, mut found) { found } else { .None }
 }
 
 /// Whether the member `key` is the text `want`. Both with their quotes.
 pub fn says(key: str, b: [u8], want: str) -> bool {
-    let .Some(r) = member(key, b, false) else { return false }
+    let .Some(r) = member(key, b) else { return false }
     text_is(b[r.from..r.to], want, true)
 }
 
 /// Whether the member `key` is a text that begins as `want` does (given with
 /// its first quote).
 pub fn begins(key: str, b: [u8], want: str) -> bool {
-    let .Some(r) = member(key, b, false) else { return false }
+    let .Some(r) = member(key, b) else { return false }
     text_is(b[r.from..r.to], want, false) && is_text(b[r.from..r.to])
 }
 
 /// A JSON-RPC request's id as it was sent. `.None`: a notification (no id, or null).
-pub fn request_id(b: [u8], cut: bool) -> Option<Range> {
-    let r = member("\"id\"", b, cut)?
+pub fn request_id(b: [u8]) -> Option<Range> {
+    let r = member("\"id\"", b)?
     let id: [u8] = b[r.from..r.to]
     if std.bytes.eq(id, b"null") || !is_utf8(id) { .None } else { .Some(r) }
 }
@@ -104,7 +103,6 @@ fn object(key: str, b: [u8], mut found: Option<Range>) -> bool {
             if !value(b, mut i) { return false }
             let to = i
             space(b, mut i)
-            // A number at the end of a cut text may go on: only what is followed counts.
             let more = take(b, mut i, ',')
             if !more && !take(b, mut i, '}') { return false }
             if mine { found = .Some(Range { from, to }) }

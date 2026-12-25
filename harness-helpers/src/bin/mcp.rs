@@ -1,7 +1,8 @@
 //! vulti-mcp in Blood against Vulti's own: apple/MCP/main.swift, byte for byte,
 //! and `vulti-relay mcp` where the two of Vulti's agree by design.
 //!   mcp probe N SEED | directed | ids N SEED | blank | sessions N SEED
-//!       | update N SEED | swap N SEED | pending | rust N SEED | twice | late
+//!       | update N SEED | swap N SEED | pending | rust N SEED | long N SEED
+//!       | twice | late
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -31,9 +32,10 @@ fn main() {
         Some("swap") => sessions(&dir, n(2, 60), n(3, 1), Kind::Swap),
         Some("rust") => sessions(&dir, n(2, 300), n(3, 1), Kind::Rust),
         Some("pending") => pending(&dir),
+        Some("long") => long(&dir, n(2, 1000), n(3, 1)),
         Some("twice") => twice(&dir),
         Some("late") => late(&dir),
-        _ => panic!("mcp probe N SEED | directed | ids N SEED | blank | sessions N SEED | update N SEED | swap N SEED | rust N SEED | pending | twice | late"),
+        _ => panic!("mcp probe N SEED | directed | ids N SEED | blank | sessions N SEED | update N SEED | swap N SEED | rust N SEED | pending | long N SEED | twice | late"),
     };
     std::fs::remove_dir_all(&dir).unwrap();
     println!("{} mismatches", bad);
@@ -57,10 +59,10 @@ fn text(b: &[u8]) -> String {
 
 // ------------------------------------------------------- what is read of a line
 
-/// RawJSON.swift alone against its port, over any bytes at all.
+/// RawJSON.swift, and PassingId of vulti-mcp, alone against their ports, over any bytes at all.
 fn probe(dir: &Path, n: u64, seed: u64) -> usize {
     let mut r = Rng::new(seed);
-    let (mut bad, mut left, mut found, mut cut, mut words, mut marks) = (0, n, 0, 0, [0; 3], 0);
+    let (mut bad, mut left, mut found, mut cut, mut words, mut marks, mut alone) = (0, n, 0, 0, [0; 3], 0, 0);
     while left > 0 {
         let batch = left.min(50_000);
         left -= batch;
@@ -89,14 +91,34 @@ fn probe(dir: &Path, n: u64, seed: u64) -> usize {
                 marks += 1;
                 continue;
             }
+            // Foundation takes the byte A9 on its own for text, and no other byte that is no UTF-8.
+            if w[..5] == v[..5] && w[6] == v[6] && w[5] == "y" && only_a9(m, w[3]) {
+                alone += 1;
+                continue;
+            }
             bad += 1;
             if bad <= 10 {
                 println!("DIFFERS {}\n  swift {s}\n  blood {b}", text(m));
             }
         }
     }
-    println!("{n} messages: {found} with an id, {cut} more when cut, {} initialize, {} agent-, {} code-ask-status; {marks} with a mark joined to agent-", words[0], words[1], words[2]);
+    println!("{n} messages: {found} with an id, {cut} more as it goes by, {} initialize, {} agent-, {} code-ask-status; {marks} with a mark joined to agent-, {alone} with A9 on its own after it", words[0], words[1], words[2]);
     bad
+}
+
+/// Whether the value at `at` ("from-to") is no UTF-8, and is without each A9 that stands alone.
+fn only_a9(m: &[u8], at: &str) -> bool {
+    let Some((from, to)) = at.split_once('-') else { return false };
+    let mut rest = &m[from.parse::<usize>().unwrap()..to.parse::<usize>().unwrap()];
+    let mut some = false;
+    while let Err(e) = std::str::from_utf8(rest) {
+        if rest[e.valid_up_to()] != 0xA9 {
+            return false;
+        }
+        some = true;
+        rest = &rest[e.valid_up_to() + 1..];
+    }
+    some
 }
 
 /// Whether its type is `agent-` and then a mark that joins what is before it.
@@ -182,7 +204,7 @@ fn compare_ids(dir: &Path, lines: &[Vec<u8>], show: bool) -> usize {
     // A line that is no UTF-8 ends the Rust relay: it gets an empty one.
     let plain: Vec<Vec<u8>> = lines.iter().map(|l| if std::str::from_utf8(l).is_ok() { l.clone() } else { vec![] }).collect();
     let u = answers("vulti-relay", dir, &plain);
-    let (mut bad, mut answered, mut rust, mut by_design, mut asked) = (0, 0, 0, [0; 2], 0);
+    let (mut bad, mut answered, mut rust, mut by_design, mut asked) = (0, 0, 0, [0; 3], 0);
     for i in 0..lines.len() {
         answered += !s[i].is_empty() as usize;
         if s[i] != b[i] {
@@ -200,6 +222,8 @@ fn compare_ids(dir: &Path, lines: &[Vec<u8>], show: bool) -> usize {
             by_design[0] += 1;
         } else if deeper_than(&lines[i], 512) {
             by_design[1] += 1;
+        } else if lines[i].len() > MAX && serde_json::from_slice::<&serde_json::value::RawValue>(&lines[i]).is_err() && text(&u[i]).contains("\"id\":null,") {
+            by_design[2] += 1;
         } else {
             rust += 1;
             if show || rust <= 12 {
@@ -208,8 +232,8 @@ fn compare_ids(dir: &Path, lines: &[Vec<u8>], show: bool) -> usize {
         }
     }
     println!(
-        "{} lines without an app: {answered} answered, {bad} not as the Swift; {asked} of them to the Rust, {rust} not as it, but for {} with half a surrogate pair and {} over 512 deep",
-        lines.len(), by_design[0], by_design[1]
+        "{} lines without an app: {answered} answered, {bad} not as the Swift; {asked} of them to the Rust, {rust} not as it, but for {} with half a surrogate pair, {} over 512 deep and {} too long and broken",
+        lines.len(), by_design[0], by_design[1], by_design[2]
     );
     bad + rust
 }
@@ -272,10 +296,6 @@ fn directed(dir: &Path) -> usize {
     for n in [MAX - 1, MAX, MAX + 1, MAX + 2, MAX + 3, ROOM - 1, ROOM, ROOM + 1, ROOM + 2, 3 * MAX, 40 * MAX] {
         for (up, end) in [(true, "\n"), (false, "\n"), (true, "\r\n"), (true, "")] {
             for last in [false, true] {
-                // From the limit's end to what one more read holds, whether the last id is found hangs on the reads (`late`).
-                if last && n > MAX + 1 && n <= ROOM + 2 {
-                    continue;
-                }
                 let (a, z) = if last { ("{\"x\":\"", "\",\"id\":\"sync-\"}") } else { ("{\"id\":\"sync-\",\"x\":\"", "\"}") };
                 let mut input = format!("{a}{}{z}{end}", "a".repeat(n - a.len() - z.len())).into_bytes();
                 if !end.is_empty() {
@@ -287,6 +307,36 @@ fn directed(dir: &Path) -> usize {
         }
     }
     println!("{sizes} cases of a size");
+    bad
+}
+
+/// Lines past the limit with anything in them, whole and damaged: requests in which
+/// one member is long, wherever it and the id are.
+fn long(dir: &Path, n: u64, seed: u64) -> usize {
+    let mut r = Rng::new(seed);
+    let (mut bad, mut left) = (0, n);
+    while left > 0 {
+        let batch = left.min(50);
+        left -= batch;
+        let lines: Vec<Vec<u8>> = (0..batch)
+            .map(|_| {
+                let id = r.chance(9, 10).then(|| gen::json(&mut r, 2));
+                let l = gen::request(&mut r, id);
+                let l = if r.chance(1, 3) { gen::damage(&mut r, &l) } else { l.into_bytes() };
+                let over = *r.pick(&[3, 1000, 1 << 16, 1 << 18]);
+                let filler = vec![*r.pick(b"a ,"); MAX + 1 + r.below(over) as usize];
+                // After the first brace, or before the last.
+                let member = [&b"\"z\":\""[..], &filler, b"\""].concat();
+                match (r.chance(1, 2), l.iter().position(|b| *b == b'{'), l.iter().rposition(|b| *b == b'}')) {
+                    (true, Some(at), _) => [&l[..at + 1], &member, b",", &l[at + 1..]].concat(),
+                    (_, _, Some(at)) => [&l[..at], b",", &member, &l[at..]].concat(),
+                    _ => [&l[..], &member].concat(),
+                }
+            })
+            .map(|l| l.into_iter().map(|b| if b == b'\n' { b' ' } else { b }).collect())
+            .collect();
+        bad += compare_ids(dir, &lines, false);
+    }
     bad
 }
 
@@ -425,9 +475,9 @@ fn run(program: &str, dir: &Path, seed: u64, steps: &[Step], ascii: bool) -> Run
                 let id = format!("sync-{i}.");
                 let from = h.out_len();
                 assert!(h.send(line.replace("SYNC", &id).as_bytes()));
-                // The Swift can wait for the client here (`twice`): a blank line wakes it, and changes nothing else.
-                // The Blood gets eight seconds first (macOS looks at each new file, which takes its time).
-                while replaced && !h.came(id.as_bytes(), from, if program == "blood-mcp" { 8000 } else { 500 }) {
+                // None should wait for the client here (`twice`); a blank line would wake it, and is counted as wrong.
+                // Twenty seconds first: macOS looks at each new file, which takes its time.
+                while replaced && !h.came(id.as_bytes(), from, 20_000) {
                     nudges += 1;
                     assert!(nudges < 60 && h.send(b" \n"), "{program}: no {id}");
                 }
@@ -488,21 +538,21 @@ enum Kind {
     Update,
     /// The same, the Swift alone against the Swift and the Blood by turns.
     Swap,
-    /// Against the Rust: UTF-8, no line over the limit, no update.
+    /// Against the Rust: UTF-8, no line both over the limit and broken, no update.
     Rust,
 }
 
 /// Over 1 MiB: with its id near the start, far from it, null, or none.
-fn too_long(r: &mut Rng) -> Vec<u8> {
+fn too_long(r: &mut Rng, broken: bool) -> Vec<u8> {
     let over = *r.pick(&[3, 1 << 16, 1 << 17, 2 << 20]);
     let n = MAX + 1 + r.below(over) as usize;
     let id = gen::json(r, 1);
     let (a, z) = match r.below(5) {
         0 => ("{\"x\":\"".into(), "\"}".into()),
-        1 if n > ROOM + 100 && id.len() < 60 => ("{\"x\":\"".into(), format!("\",\"id\":{id}}}")),
+        1 => ("{\"x\":\"".into(), format!("\",\"id\":{id}}}")),
         2 => (format!("{{\"params\":{{\"id\":{id}}},\"x\":\""), "\"}".into()),
         // Ends as nothing does.
-        3 => (format!("{{\"id\":{id},\"x\":\""), String::new()),
+        3 if broken => (format!("{{\"id\":{id},\"x\":\""), String::new()),
         _ => (format!("{{\"id\":{id},\"x\":\""), "\"}".into()),
     };
     [a.as_bytes(), &vec![b'a'; n.saturating_sub(a.len() + z.len())], z.as_bytes()].concat()
@@ -523,7 +573,7 @@ fn a_line(r: &mut Rng, kind: Kind) -> Vec<u8> {
             b.push(b'}');
             b
         }
-        3 if kind != Kind::Rust && r.chance(1, 4) => too_long(r),
+        3 if r.chance(1, 4) => too_long(r, kind != Kind::Rust),
         _ => l.into_bytes(),
     }
 }
@@ -593,6 +643,7 @@ fn sessions(dir: &Path, n: u64, seed: u64, kind: Kind) -> usize {
     println!("{n} sessions, {lines} lines and the syncs: {conns} connections, {frames} frames, {errors} errors, {large} too large, {changed} list_changed, {cuts} updates in a burst");
     if updates {
         println!("blank lines it took to wake them: Swift {}, the other {}", nudges[0], nudges[1]);
+        bad += nudges[0] + nudges[1];
     }
     bad
 }
@@ -628,10 +679,10 @@ fn pending(dir: &Path) -> usize {
     cases.iter().map(|(what, steps)| pair(dir, "swift-mcp", 1, steps, what).0).sum()
 }
 
-// ------------------------------------------- where the Blood is not as the Swift
+// ------------------------------------------- where the Swift once hung, or answered by timing
 
-/// One request, and an update twice before it is answered. The Swift then waits
-/// for the client to say more before it hands the line on; the Blood does not.
+/// One request, and an update twice before it is answered: neither helper waits
+/// for the client to say more.
 fn twice(dir: &Path) -> usize {
     let mut bad = 0;
     for program in ["swift-mcp", "blood-mcp"] {
@@ -659,15 +710,14 @@ fn twice(dir: &Path) -> usize {
         let out = h.end().out;
         app.finish();
         println!("{program}: answered while the client waits: {alone}; after its next line: {:?}", String::from_utf8_lossy(&out).replace('\n', " "));
-        // Whatever the wait, both answer all in the end.
         let whole = out.starts_with(b"{\"id\":1}\n") && out.ends_with(b"{\"id\":2}\n");
-        bad += (alone != (program == "blood-mcp") || !whole) as usize;
+        bad += (!alone || !whole) as usize;
     }
     bad
 }
 
 /// The id at the end of a line a little over 1 MiB, the line written in one piece
-/// or in two: whether it is found. The Swift's answer hangs on it; the Blood's not.
+/// or in two: found every time.
 fn late(dir: &Path) -> usize {
     let mut bad = 0;
     let (a, z) = ("{\"x\":\"", "\",\"id\":7}");
@@ -689,7 +739,7 @@ fn late(dir: &Path) -> usize {
             }
         }
         println!("{program}: {seen:?}");
-        bad += (program == "blood-mcp" && seen.keys().any(|k| k.ends_with("found"))) as usize;
+        bad += seen.keys().any(|k| k.ends_with("null")) as usize;
     }
     bad
 }
