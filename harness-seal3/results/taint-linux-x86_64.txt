@@ -1,83 +1,77 @@
 blood random 200: ran; 2 places, 2 times
-    branch at +0xee in seal3_seal3.shares.c384.random_scalar < seal3_seal3.seam.vs3_random < vs3_random < secrets::call
-    branch at +0x188 in seal3_seal3.seam.vs3_random < vs3_random < secrets::call < secrets::main
-blood public 200: ran; 33 places, 2864 times
+    branch at +0x1be in seal3_seal3.seam.vs3_random < vs3_random < secrets::call < secrets::main
+    branch at +0x387 in seal3_seal3.seam.vs3_random < vs3_random < secrets::call < secrets::main
+blood public 200: ran; 27 places, 3019 times
     branch at +0x53 in seal3_seal3.shares.p384.scalar_of < seal3_seal3.HybridSecret.from_parts < seal3_seal3.seam.vs3_public < vs3_public
     branch at +0xd2 in seal3_seal3.HybridSecret.from_parts < seal3_seal3.seam.vs3_public < vs3_public < secrets::call
     branch at +0x96 in seal3_seal3.public_one < seal3_seal3.seam.vs3_public < vs3_public < secrets::call
     branch at +0x171 in seal3_seal3.public_one < seal3_seal3.seam.vs3_public < vs3_public < secrets::call
     branch at +0x8e in seal3_seal3.shares.c384.public < seal3_seal3.half < seal3_seal3.public_one < seal3_seal3.seam.vs3_public
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
+    address at +0x2b5 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one < seal3_seal3.seam.vs3_public
+    address at +0x2d2 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one < seal3_seal3.seam.vs3_public
+    address at +0x301 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one < seal3_seal3.seam.vs3_public
+    address at +0x32f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one < seal3_seal3.seam.vs3_public
+    address at +0x366 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one < seal3_seal3.seam.vs3_public
+    address at +0x38e in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one < seal3_seal3.seam.vs3_public
+    address at +0x3af in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one < seal3_seal3.seam.vs3_public
+    address at +0x3cc in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one < seal3_seal3.seam.vs3_public
+    address at +0x3fb in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one < seal3_seal3.seam.vs3_public
+    address at +0x423 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one < seal3_seal3.seam.vs3_public
+    address at +0x457 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one < seal3_seal3.seam.vs3_public
+    address at +0x47d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one < seal3_seal3.seam.vs3_public
+    address at +0x499 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one < seal3_seal3.seam.vs3_public
+    address at +0x4c4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one < seal3_seal3.seam.vs3_public
+    address at +0x4e4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one < seal3_seal3.seam.vs3_public
+    address at +0x27f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one < seal3_seal3.seam.vs3_public
+    branch at +0x23d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one < seal3_seal3.seam.vs3_public
+    branch at +0x54c in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one < seal3_seal3.seam.vs3_public
+    branch at +0x1fa in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
+    branch at +0x21b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
+    branch at +0x212 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.public_one
     branch at +0x2a in seal3_seal3.shares.p384.encode < seal3_seal3.seam.vs3_public < vs3_public < secrets::call
 blood seal 0: ran; 6 places, 6 times
-    branch at +0xee in seal3_seal3.shares.c384.random_scalar < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
-    branch at +0xf0 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
-    branch at +0x203 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
+    branch at +0x53 in seal3_seal3.shares.p384.scalar_of < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
+    branch at +0x15c in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
+    branch at +0x457 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
     branch at +0x1459 in seal3_seal3.shared < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
     branch at +0x14b8 in seal3_seal3.shared < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
-    branch at +0x468 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
+    branch at +0x6e1 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
 blood seal 32: ran; 6 places, 6 times
-    branch at +0xee in seal3_seal3.shares.c384.random_scalar < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
-    branch at +0xf0 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
-    branch at +0x203 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
+    branch at +0x53 in seal3_seal3.shares.p384.scalar_of < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
+    branch at +0x15c in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
+    branch at +0x457 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
     branch at +0x1459 in seal3_seal3.shared < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
     branch at +0x14b8 in seal3_seal3.shared < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
-    branch at +0x468 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
+    branch at +0x6e1 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
 blood seal 200: ran; 6 places, 6 times
-    branch at +0xee in seal3_seal3.shares.c384.random_scalar < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
-    branch at +0xf0 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
-    branch at +0x203 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
+    branch at +0x53 in seal3_seal3.shares.p384.scalar_of < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
+    branch at +0x15c in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
+    branch at +0x457 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
     branch at +0x1459 in seal3_seal3.shared < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
     branch at +0x14b8 in seal3_seal3.shared < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
-    branch at +0x468 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
+    branch at +0x6e1 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
 blood seal 1024: ran; 6 places, 6 times
-    branch at +0xee in seal3_seal3.shares.c384.random_scalar < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
-    branch at +0xf0 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
-    branch at +0x203 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
+    branch at +0x53 in seal3_seal3.shares.p384.scalar_of < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
+    branch at +0x15c in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
+    branch at +0x457 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
     branch at +0x1459 in seal3_seal3.shared < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
     branch at +0x14b8 in seal3_seal3.shared < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
-    branch at +0x468 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
+    branch at +0x6e1 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
 blood seal 5000: ran; 6 places, 6 times
-    branch at +0xee in seal3_seal3.shares.c384.random_scalar < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
-    branch at +0xf0 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
-    branch at +0x203 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
+    branch at +0x53 in seal3_seal3.shares.p384.scalar_of < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
+    branch at +0x15c in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
+    branch at +0x457 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
     branch at +0x1459 in seal3_seal3.shared < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
     branch at +0x14b8 in seal3_seal3.shared < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
-    branch at +0x468 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
+    branch at +0x6e1 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
 blood seal_rejected 200: ran; 6 places, 7 times
-    branch at +0xee in seal3_seal3.shares.c384.random_scalar < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
-    branch at +0xf0 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
-    branch at +0x203 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
+    branch at +0x53 in seal3_seal3.shares.p384.scalar_of < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
+    branch at +0x15c in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
+    branch at +0x457 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
     branch at +0x1459 in seal3_seal3.shared < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
     branch at +0x14b8 in seal3_seal3.shared < seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal
-    branch at +0x468 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
-blood open 0: ran; 63 places, 5725 times
+    branch at +0x6e1 in seal3_seal3.seal_one < seal3_seal3.seam.vs3_seal < vs3_seal < vs3_seal3::blood::seal
+blood open 0: ran; 51 places, 6035 times
     branch at +0x53 in seal3_seal3.shares.p384.scalar_of < seal3_seal3.HybridSecret.from_parts < seal3_seal3.seam.vs3_open < vs3_open
     branch at +0xd2 in seal3_seal3.HybridSecret.from_parts < seal3_seal3.seam.vs3_open < vs3_open < secrets::call
     branch at +0x53 in seal3_seal3.shares.p384.scalar_of < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
@@ -85,63 +79,51 @@ blood open 0: ran; 63 places, 5725 times
     branch at +0x1459 in seal3_seal3.shared < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
     branch at +0x14b8 in seal3_seal3.shared < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
     branch at +0x8e in seal3_seal3.shares.c384.public < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
+    address at +0x2b5 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x2d2 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x301 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x32f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x366 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x38e in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3af in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3cc in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3fb in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x423 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x457 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x47d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x499 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x4c4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x4e4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x27f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x23d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x54c in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x1fa in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
+    branch at +0x21b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
+    branch at +0x212 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
+    address at +0x2b5 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x2d2 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x301 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x32f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x366 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x38e in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3af in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3cc in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3fb in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x423 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x457 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x47d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x499 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x4c4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x4e4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x27f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x23d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x54c in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x1fa in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
+    branch at +0x21b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
+    branch at +0x212 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
     branch at +0x137 in seal3_seal3.cipher < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
     branch at +0x126 in std.crypto.chacha20_poly1305_open_into < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
-blood open 32: ran; 63 places, 5725 times
+blood open 32: ran; 51 places, 6035 times
     branch at +0x53 in seal3_seal3.shares.p384.scalar_of < seal3_seal3.HybridSecret.from_parts < seal3_seal3.seam.vs3_open < vs3_open
     branch at +0xd2 in seal3_seal3.HybridSecret.from_parts < seal3_seal3.seam.vs3_open < vs3_open < secrets::call
     branch at +0x53 in seal3_seal3.shares.p384.scalar_of < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
@@ -149,63 +131,51 @@ blood open 32: ran; 63 places, 5725 times
     branch at +0x1459 in seal3_seal3.shared < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
     branch at +0x14b8 in seal3_seal3.shared < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
     branch at +0x8e in seal3_seal3.shares.c384.public < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
+    address at +0x2b5 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x2d2 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x301 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x32f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x366 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x38e in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3af in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3cc in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3fb in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x423 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x457 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x47d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x499 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x4c4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x4e4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x27f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x23d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x54c in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x1fa in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
+    branch at +0x21b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
+    branch at +0x212 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
+    address at +0x2b5 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x2d2 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x301 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x32f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x366 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x38e in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3af in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3cc in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3fb in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x423 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x457 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x47d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x499 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x4c4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x4e4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x27f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x23d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x54c in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x1fa in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
+    branch at +0x21b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
+    branch at +0x212 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
     branch at +0x137 in seal3_seal3.cipher < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
     branch at +0x126 in std.crypto.chacha20_poly1305_open_into < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
-blood open 200: ran; 63 places, 5725 times
+blood open 200: ran; 51 places, 6035 times
     branch at +0x53 in seal3_seal3.shares.p384.scalar_of < seal3_seal3.HybridSecret.from_parts < seal3_seal3.seam.vs3_open < vs3_open
     branch at +0xd2 in seal3_seal3.HybridSecret.from_parts < seal3_seal3.seam.vs3_open < vs3_open < secrets::call
     branch at +0x53 in seal3_seal3.shares.p384.scalar_of < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
@@ -213,63 +183,51 @@ blood open 200: ran; 63 places, 5725 times
     branch at +0x1459 in seal3_seal3.shared < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
     branch at +0x14b8 in seal3_seal3.shared < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
     branch at +0x8e in seal3_seal3.shares.c384.public < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
+    address at +0x2b5 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x2d2 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x301 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x32f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x366 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x38e in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3af in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3cc in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3fb in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x423 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x457 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x47d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x499 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x4c4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x4e4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x27f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x23d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x54c in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x1fa in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
+    branch at +0x21b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
+    branch at +0x212 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
+    address at +0x2b5 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x2d2 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x301 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x32f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x366 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x38e in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3af in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3cc in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3fb in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x423 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x457 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x47d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x499 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x4c4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x4e4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x27f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x23d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x54c in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x1fa in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
+    branch at +0x21b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
+    branch at +0x212 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
     branch at +0x137 in seal3_seal3.cipher < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
     branch at +0x126 in std.crypto.chacha20_poly1305_open_into < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
-blood open 1024: ran; 63 places, 5725 times
+blood open 1024: ran; 51 places, 6035 times
     branch at +0x53 in seal3_seal3.shares.p384.scalar_of < seal3_seal3.HybridSecret.from_parts < seal3_seal3.seam.vs3_open < vs3_open
     branch at +0xd2 in seal3_seal3.HybridSecret.from_parts < seal3_seal3.seam.vs3_open < vs3_open < secrets::call
     branch at +0x53 in seal3_seal3.shares.p384.scalar_of < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
@@ -277,63 +235,51 @@ blood open 1024: ran; 63 places, 5725 times
     branch at +0x1459 in seal3_seal3.shared < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
     branch at +0x14b8 in seal3_seal3.shared < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
     branch at +0x8e in seal3_seal3.shares.c384.public < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
+    address at +0x2b5 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x2d2 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x301 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x32f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x366 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x38e in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3af in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3cc in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3fb in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x423 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x457 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x47d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x499 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x4c4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x4e4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x27f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x23d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x54c in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x1fa in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
+    branch at +0x21b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
+    branch at +0x212 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
+    address at +0x2b5 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x2d2 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x301 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x32f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x366 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x38e in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3af in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3cc in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3fb in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x423 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x457 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x47d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x499 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x4c4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x4e4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x27f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x23d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x54c in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x1fa in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
+    branch at +0x21b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
+    branch at +0x212 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
     branch at +0x137 in seal3_seal3.cipher < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
     branch at +0x126 in std.crypto.chacha20_poly1305_open_into < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
-blood open 5000: ran; 63 places, 5725 times
+blood open 5000: ran; 51 places, 6035 times
     branch at +0x53 in seal3_seal3.shares.p384.scalar_of < seal3_seal3.HybridSecret.from_parts < seal3_seal3.seam.vs3_open < vs3_open
     branch at +0xd2 in seal3_seal3.HybridSecret.from_parts < seal3_seal3.seam.vs3_open < vs3_open < secrets::call
     branch at +0x53 in seal3_seal3.shares.p384.scalar_of < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
@@ -341,60 +287,48 @@ blood open 5000: ran; 63 places, 5725 times
     branch at +0x1459 in seal3_seal3.shared < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
     branch at +0x14b8 in seal3_seal3.shared < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
     branch at +0x8e in seal3_seal3.shares.c384.public < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x20a in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x22b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
-    branch at +0x222 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
+    address at +0x2b5 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x2d2 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x301 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x32f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x366 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x38e in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3af in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3cc in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3fb in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x423 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x457 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x47d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x499 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x4c4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x4e4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x27f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x23d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x54c in seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x1fa in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
+    branch at +0x21b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
+    branch at +0x212 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.half < seal3_seal3.open_one
+    address at +0x2b5 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x2d2 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x301 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x32f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x366 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x38e in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3af in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3cc in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x3fb in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x423 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x457 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x47d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x499 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x4c4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x4e4 in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    address at +0x27f in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x23d in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x54c in seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one < seal3_seal3.seam.vs3_open
+    branch at +0x1fa in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
+    branch at +0x21b in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
+    branch at +0x212 in seal3_seal3.mlkem.sample_ntt < seal3_seal3.mlkem.gen_matrix < seal3_seal3.mlkem.kpke_encrypt < seal3_seal3.open_one
     branch at +0x137 in seal3_seal3.cipher < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
     branch at +0x126 in std.crypto.chacha20_poly1305_open_into < seal3_seal3.open_one < seal3_seal3.seam.vs3_open < vs3_open
 rust random 200: ran; 21 places, 909 times
@@ -688,25 +622,43 @@ rust open 5000: ran; 41 places, 1817 times
     branch at +0x15b7 in vulti_core::seal3::off_the_stack::run::<core::result::Result<alloc::vec::Vec<u8>, vulti_core::error::Error>, vulti_core::seal3::open::{closure#0}> < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
 
 Distinct places:
+  blood: address at +0x27f in seal3_seal3.mlkem.gen_matrix  [open, public]
+  blood: address at +0x2b5 in seal3_seal3.mlkem.gen_matrix  [open, public]
+  blood: address at +0x2d2 in seal3_seal3.mlkem.gen_matrix  [open, public]
+  blood: address at +0x301 in seal3_seal3.mlkem.gen_matrix  [open, public]
+  blood: address at +0x32f in seal3_seal3.mlkem.gen_matrix  [open, public]
+  blood: address at +0x366 in seal3_seal3.mlkem.gen_matrix  [open, public]
+  blood: address at +0x38e in seal3_seal3.mlkem.gen_matrix  [open, public]
+  blood: address at +0x3af in seal3_seal3.mlkem.gen_matrix  [open, public]
+  blood: address at +0x3cc in seal3_seal3.mlkem.gen_matrix  [open, public]
+  blood: address at +0x3fb in seal3_seal3.mlkem.gen_matrix  [open, public]
+  blood: address at +0x423 in seal3_seal3.mlkem.gen_matrix  [open, public]
+  blood: address at +0x457 in seal3_seal3.mlkem.gen_matrix  [open, public]
+  blood: address at +0x47d in seal3_seal3.mlkem.gen_matrix  [open, public]
+  blood: address at +0x499 in seal3_seal3.mlkem.gen_matrix  [open, public]
+  blood: address at +0x4c4 in seal3_seal3.mlkem.gen_matrix  [open, public]
+  blood: address at +0x4e4 in seal3_seal3.mlkem.gen_matrix  [open, public]
   blood: branch at +0x126 in std.crypto.chacha20_poly1305_open_into  [open]
   blood: branch at +0x137 in seal3_seal3.cipher  [open]
   blood: branch at +0x1459 in seal3_seal3.shared  [open, seal, seal_rejected]
   blood: branch at +0x14b8 in seal3_seal3.shared  [open, seal, seal_rejected]
+  blood: branch at +0x15c in seal3_seal3.seal_one  [seal, seal_rejected]
   blood: branch at +0x171 in seal3_seal3.public_one  [public]
-  blood: branch at +0x188 in seal3_seal3.seam.vs3_random  [random]
   blood: branch at +0x1a4 in seal3_seal3.open_one  [open]
-  blood: branch at +0x203 in seal3_seal3.seal_one  [seal, seal_rejected]
-  blood: branch at +0x20a in seal3_seal3.mlkem.sample_ntt  [open, public]
-  blood: branch at +0x222 in seal3_seal3.mlkem.sample_ntt  [open, public]
-  blood: branch at +0x22b in seal3_seal3.mlkem.sample_ntt  [open, public]
+  blood: branch at +0x1be in seal3_seal3.seam.vs3_random  [random]
+  blood: branch at +0x1fa in seal3_seal3.mlkem.sample_ntt  [open, public]
+  blood: branch at +0x212 in seal3_seal3.mlkem.sample_ntt  [open, public]
+  blood: branch at +0x21b in seal3_seal3.mlkem.sample_ntt  [open, public]
+  blood: branch at +0x23d in seal3_seal3.mlkem.gen_matrix  [open, public]
   blood: branch at +0x2a in seal3_seal3.shares.p384.encode  [public]
-  blood: branch at +0x468 in seal3_seal3.seal_one  [seal, seal_rejected]
-  blood: branch at +0x53 in seal3_seal3.shares.p384.scalar_of  [open, public]
+  blood: branch at +0x387 in seal3_seal3.seam.vs3_random  [random]
+  blood: branch at +0x457 in seal3_seal3.seal_one  [seal, seal_rejected]
+  blood: branch at +0x53 in seal3_seal3.shares.p384.scalar_of  [open, public, seal, seal_rejected]
+  blood: branch at +0x54c in seal3_seal3.mlkem.gen_matrix  [open, public]
+  blood: branch at +0x6e1 in seal3_seal3.seal_one  [seal, seal_rejected]
   blood: branch at +0x8e in seal3_seal3.shares.c384.public  [open, public]
   blood: branch at +0x96 in seal3_seal3.public_one  [public]
   blood: branch at +0xd2 in seal3_seal3.HybridSecret.from_parts  [open, public]
-  blood: branch at +0xee in seal3_seal3.shares.c384.random_scalar  [random, seal, seal_rejected]
-  blood: branch at +0xf0 in seal3_seal3.seal_one  [seal, seal_rejected]
   rust: address at +0x20c1 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128>  [open, public, random]
   rust: address at +0x20d4 in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128>  [open, public, random]
   rust: address at +0x20da in libcrux_ml_kem::ind_cca::instantiations::avx2::generate_keypair_avx2::<3, 1152, 2400, 1184, 2, 128>  [open, public, random]

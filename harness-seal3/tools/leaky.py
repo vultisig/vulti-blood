@@ -26,7 +26,10 @@ COPIES = [
     ("kem_select", "decapsulation branches on whether the ciphertext was good",
      [(KEM, "    std.crypto.ct_copy_if(bad, mut g[0..32], kbar)", "    if bad == 1 {\n        let _ = std.slice.copy_bytes(mut g[0..32], kbar)\n    }")]),
     ("kem_compare", "the comparison of the ciphertexts stops at the first difference",
-     [(KEM, "        acc = (acc | (a[i] ^ b[i]).to_u64()).black_box()", "        if a[i] != b[i] { return 1 }")]),
+     # The 8 bytes at a time of blood/mlkem's `differ` (a ciphertext's length is a
+     # multiple of 8, so the loop over what is left never runs).
+     [(KEM, "        acc = (acc | (std.bytes.load_u64_le(a, 8 * i) ^ std.bytes.load_u64_le(b, 8 * i))).black_box()",
+       "        if std.bytes.load_u64_le(a, 8 * i) != std.bytes.load_u64_le(b, 8 * i) { return 1 }")]),
 ]
 work = os.path.abspath(sys.argv[1])
 target = os.path.abspath(os.environ["CARGO_TARGET_DIR"])

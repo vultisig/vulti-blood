@@ -31,23 +31,31 @@ fn row(name: &str, n: u32, mut b: impl FnMut(), mut r: impl FnMut()) {
     println!("| {name} | {:.2} | {:.2} | {:.2} | {:.2} | {:.2} | {:.2} |", tb[0], tr[0], tb[0] / tr[0], tb[m], tr[m], tb[m] / tr[m]);
 }
 
+/// How many sets of inputs each operation goes round, a different one each call.
+const SETS: usize = 64;
+
 fn main() {
     let mut rng = Rng::new(7);
-    let mut k = rng.bytes(112);
-    k[0] &= 0x7f;
-    let pk = rust::public(&k, false).unwrap();
-    let mut random = rng.bytes(48 + 32);
-    random[0] &= 0x7f;
-    let mut made_of = rng.bytes(64 + 48);
-    made_of[64] &= 0x7f;
     let aad = b"vulti/entry/v3";
+    let sets: Vec<_> = (0..SETS).map(|_| {
+        let mut k = rng.bytes(112);
+        k[0] &= 0x7f;
+        let pk = rust::public(&k, false).unwrap();
+        let mut random = rng.bytes(48 + 32);
+        random[0] &= 0x7f;
+        let plains: Vec<Vec<u8>> = [32usize, 1024, 65536].iter().map(|&n| rng.bytes(n)).collect();
+        let sealed: Vec<Vec<u8>> = plains.iter().map(|p| rust::seal(&pk, aad, p, &random).0.unwrap()).collect();
+        (k, pk, random, plains, sealed)
+    }).collect();
+    let (mut ib, mut ir) = (0usize, 0usize);
+    let mut nb = || { ib = (ib + 1) % SETS; &sets[ib] };
+    let mut nr = || { ir = (ir + 1) % SETS; &sets[ir] };
+    println!("{SETS} sets of inputs, a different one each call\n");
     println!("| operation | Blood µs, fastest | Rust µs, fastest | Blood / Rust | Blood µs, median | Rust µs, median | Blood / Rust |\n|---|---|---|---|---|---|---|");
-    row("HybridSecret::public", 100, || drop(blood::public(&k, false)), || drop(rust::public(&k, false)));
-    row("HybridPublic::from_bytes, to_bytes", 1000, || drop(blood::public_read(&pk)), || drop(rust::public_read(&pk)));
-    for len in [32usize, 1024, 65536] {
-        let plain = rng.bytes(len);
-        let sealed = rust::seal(&pk, aad, &plain, &random).0.unwrap();
-        row(&format!("seal, {len} bytes"), 100, || drop(blood::seal(&pk, aad, &plain, &random)), || drop(rust::seal(&pk, aad, &plain, &random)));
-        row(&format!("open, {len} bytes"), 100, || drop(blood::open(&k, aad, &sealed)), || drop(rust::open(&k, aad, &sealed)));
+    row("HybridSecret::public", 100, || drop(blood::public(&nb().0, false)), || drop(rust::public(&nr().0, false)));
+    row("HybridPublic::from_bytes, to_bytes", 1000, || drop(blood::public_read(&nb().1)), || drop(rust::public_read(&nr().1)));
+    for (i, len) in [32usize, 1024, 65536].iter().enumerate() {
+        row(&format!("seal, {len} bytes"), 100, || { let s = nb(); drop(blood::seal(&s.1, aad, &s.3[i], &s.2)) }, || { let s = nr(); drop(rust::seal(&s.1, aad, &s.3[i], &s.2)) });
+        row(&format!("open, {len} bytes"), 100, || { let s = nb(); drop(blood::open(&s.0, aad, &s.4[i])) }, || { let s = nr(); drop(rust::open(&s.0, aad, &s.4[i])) });
     }
 }

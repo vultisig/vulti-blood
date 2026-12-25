@@ -1,21 +1,21 @@
 control, left: 1 whole copies
 control, wiped: 0 whole copies
 
-| operation | secret | Blood: whole copies / words | Rust: whole copies / words |
+| operation | secret | Blood: whole copies / words; longest run, different bytes (runs of 8 or more) | Rust: the same |
 |---|---|---|---|
-| random | recipient's scalar, limbs | 1 / 11 | 0 / 0 |
-| random | recipient's scalar, Montgomery | 0 / 2 | 0 / 0 |
+| random | recipient's scalar, limbs | 0 / 8; 40, 48 | 0 / 0; 0, 0 |
+| random | recipient's scalar, Montgomery | 0 / 10; 40, 40 | 0 / 0; 0, 0 |
 | random | 8 secrets looked for; found, Blood and Rust | 2 | 0 |
-| public | recipient's scalar, bytes | 0 / 0 | 1 / 6 |
-| public | ML-KEM seed d | 0 / 0 | 0 / 2 |
-| public | ML-KEM seed z | 0 / 0 | 1 / 4 |
+| public | recipient's scalar, bytes | 0 / 0; 0, 0 | 1 / 6; 48, 48 |
+| public | ML-KEM seed d | 0 / 0; 0, 0 | 0 / 2; 17, 17 |
+| public | ML-KEM seed z | 0 / 0; 0, 0 | 1 / 4; 32, 32 |
 | public | 8 secrets looked for; found, Blood and Rust | 0 | 3 |
 | seal | 13 secrets looked for; found, Blood and Rust | 0 | 0 |
 | seal_rejected | 13 secrets looked for; found, Blood and Rust | 0 | 0 |
-| open | recipient's scalar, bytes | 0 / 0 | 2 / 12 |
-| open | ML-KEM seed d | 0 / 0 | 0 / 2 |
-| open | ML-KEM seed z | 0 / 0 | 1 / 7 |
+| open | recipient's scalar, bytes | 0 / 0; 0, 0 | 2 / 12; 48, 48 |
+| open | ML-KEM seed d | 0 / 0; 0, 0 | 0 / 2; 17, 17 |
+| open | ML-KEM seed z | 0 / 0; 0, 0 | 1 / 7; 32, 32 |
 | open | 17 secrets looked for; found, Blood and Rust | 0 | 3 |
 
 Stack touched: blood random: 11 KiB, rust random: 105 KiB, blood public: 111 KiB, rust public: 107 KiB, blood seal: 110 KiB, rust seal: 108 KiB, blood seal_rejected: 110 KiB, rust seal_rejected: 108 KiB, blood open: 106 KiB, rust open: 105 KiB
-Whole copies lie at: blood random: recipient's scalar, limbs, 11.2 KiB; rust public: recipient's scalar, bytes, 11.2 KiB; rust public: ML-KEM seed z, 11.3 KiB; rust open: recipient's scalar, bytes, 9.5 KiB; rust open: recipient's scalar, bytes, 9.3 KiB; rust open: ML-KEM seed z, 9.5 KiB
+Whole copies lie at: rust public: recipient's scalar, bytes, 11.2 KiB; rust public: ML-KEM seed z, 11.3 KiB; rust open: recipient's scalar, bytes, 9.5 KiB; rust open: recipient's scalar, bytes, 9.3 KiB; rust open: ML-KEM seed z, 9.5 KiB
