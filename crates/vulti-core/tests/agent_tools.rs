@@ -182,7 +182,7 @@ impl World {
     }
 
     /// Runs `call` up to its first change of the vault, and gives that step.
-    fn to_its_change(&mut self, call: &mut Call) -> Step {
+    fn up_to_change(&mut self, call: &mut Call) -> Step {
         let mut answer = Answer::Done;
         loop {
             answer = match call.next(answer, self.now) {
@@ -199,7 +199,7 @@ impl World {
             let m = json!({"id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}});
             self.tools.frame(m.to_string().as_bytes())
         });
-        let steps = [0, 1].map(|i| self.to_its_change(&mut calls[i]));
+        let steps = [0, 1].map(|i| self.up_to_change(&mut calls[i]));
         let mut done = steps
             .into_iter()
             .zip(calls)
