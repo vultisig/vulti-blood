@@ -1,4 +1,4 @@
-Blood's own back end, static library 883333c9d1200a1b
+Blood's own back end, static library 1f57880477f50867
 
 Of each secret's 32 bytes: whole copies, the longest stretch found, how many of its bytes were found.
 
@@ -15,7 +15,7 @@ s the key share, d and e the nonces, rho the binding factor, c the challenge, l 
 | rust commit and sign_share | 0, 0, 0 | 2, 32, 32 | 1, 32, 32 | 2, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
 | rust cosign | 0, 0, 0 | 2, 32, 32 | 1, 32, 32 | 2, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
 
-BLOOD_RELEASE_CC=clang, static library 36efcdee5e964224
+BLOOD_RELEASE_CC=clang, static library a34b167ec0b382ee
 
 Of each secret's 32 bytes: whole copies, the longest stretch found, how many of its bytes were found.
 

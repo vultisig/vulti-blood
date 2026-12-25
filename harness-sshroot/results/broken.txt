@@ -7,6 +7,10 @@
 | letter-too-many-refused | keys_and_lines 1063 / 212719 |
 | base64-tail | keys_and_lines 37990 / 212719 |
 | printable-with-del | agent 108 / 160001, every_character 1 / 662325, keys_and_lines 32 / 212719 |
+| named-key-one-off | signable_parses 5587 / 120000 |
+| agent-data-one-off | agent 20432 / 160001 |
+| agent-key-one-off | agent 20432 / 160001 |
+| flags-not-read | agent 20445 / 160001 |
 | mpint-no-zero | signature_blobs 4978 / 60000 |
 | key-not-checked | refusals 384 / 40000 |
 | with-itself-later | refusals 339 / 40000 |

@@ -397,7 +397,8 @@ fn residue() {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        ["taint", op] => taint(op),
+        // As harness-ct/tools/taint.py asks (ct-check.sh).
+        ["taint", op] | ["taint", "blood", op] => taint(op),
         ["residue"] => residue(),
         ["list"] => println!("{}", OPS.join(" ")),
         _ => panic!("secrets taint <operation> | residue | list"),

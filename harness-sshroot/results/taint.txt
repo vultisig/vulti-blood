@@ -1,4 +1,4 @@
-Blood's own back end, static library 883333c9d1200a1b
+Blood's own back end, static library 1f57880477f50867
 
 commit: ran; 1 kinds of place in Blood, 0 places in the harness
     1 x branch in blood sshroot_sshroot.seam.share_of < blood sshroot_sshroot.seam.vr_commit < vr_commit
@@ -15,7 +15,7 @@ cosign: ran; 8 kinds of place in Blood, 0 places in the harness
     1 x branch in blood sshroot_sshroot.frost.session < blood sshroot_sshroot.frost.sign < blood sshroot_sshroot.seam.vr_cosign
     2 x branch in blood sshroot_sshroot.frost.sign < blood sshroot_sshroot.seam.vr_cosign < vr_cosign
 
-BLOOD_RELEASE_CC=clang, static library 36efcdee5e964224
+BLOOD_RELEASE_CC=clang, static library a34b167ec0b382ee
 
 commit: ran; 1 kinds of place in Blood, 0 places in the harness
     1 x branch in blood sshroot_sshroot.seam.share_of < blood sshroot_sshroot.seam.vr_commit < vr_commit

@@ -220,9 +220,32 @@ No division in vault.rs's own functions.
 key in vault.rs's own functions that was not in the table. New names come from
 the faster copies: `eta_block` (which half-bytes of ML-DSA's secret stream were
 refused, and so how many, not a kept value; libcrux's lookups show it too:
-`mldsa.md`), `sample_uniform4` and `sample_ntt4` (public). The two back ends
-differ only in what was inlined into `sign_retirement`. The list of jumps
-(`ct.py`) was not read again.
+`mldsa.md`), `sample_uniform4` and `sample_ntt4` (public).
+
+**`harness-ct`'s check and the jumps again, 2026-12-25.** `check.sh` there knows
+six ports and not this one; `harness-vault/ct-check.sh` does the same with its
+tools. Four builds (the default processor and plain x86-64, each with both back
+ends): 98 kinds of place (branch or address, by function), 2,139 places, the numbers the same as `ct-accepted.txt`. Of
+the places outside `open_record` I read the jumps of `sign_retirement`,
+`from_parts`, `p384_scalar` and `piece_of` in the machine code, and the lengths
+that HMAC and SHA-256 branch on; the others by function and caller.
+
+- `sign_retirement` has 30 jumps on something marked in the default build, 18 for
+  plain x86-64; with clang ML-DSA is a function of its own and it is 4 + 27 and
+  4 + 15. They are the 26 or 14 of ML-DSA's `sign_mu` and the 1 of
+  `sample_in_ball` that `mldsa.md` accepts (accept or retry, twice; the challenge;
+  the hint of the accepted signature), and ECDSA's: the key is a scalar, the
+  nonce is in range, r and s are not zero, and with clang once more whether it is
+  done.
+- 66 of the 98 are met in `open_record` only: the reader and the
+  writer of JSON, hex, and copies whose length the **decrypted text** gives.
+  HMAC and SHA-256 are among them, on the text's length and not on the key: with
+  the same key and a text that is not marked (saving, `cosign_proof`) they have
+  no such place.
+- The builds for plain x86-64 have no kind of place the others lack, but in reading
+  the text and in hashing it (`sha256_blocks`, on its length).
+- A copy with a branch on a bit of the author key in `derived_key` fails in all
+  four.
 
 **Beyond text and codes, handled as
 the Rust handles them, no branch or index on a key was found.** In
@@ -350,6 +373,7 @@ pieces eight bytes at a time.
     cargo build --offline --release --bin secrets
     $CARGO_TARGET_DIR/release/secrets residue
     python3 -I tools/taint.py $CARGO_TARGET_DIR/release/secrets
+    ./ct-check.sh <scratch folder>
     ./build-blood.sh bench
     VV_BLOOD_LIB_DIR=$PWD/../target/m-vault/blood-bench cargo run --offline --release --bin bench --features bench
 

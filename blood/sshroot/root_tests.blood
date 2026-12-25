@@ -63,7 +63,7 @@ fn t_login(key: [u8; 32]) -> std.bytes.Bytes {
     t_put(mut d, "publickey")
     d.push_byte(1)
     t_put(mut d, "ssh-ed25519")
-    t_put(mut d, sshroot.ssh.ed25519_blob(key).view_of())
+    t_put(mut d, sshroot.ssh.ed25519_blob(key))
     d
 }
 
@@ -80,14 +80,14 @@ fn t_commit_signature() -> std.bytes.Bytes {
 /// tests/frost.rs `sign`: a signature by two devices, as they make one.
 fn t_sign(asker: RootShare, other: RootShare, key_id: [u8], data: [u8], random: u64) -> [u8; 64] fails { sshroot.Error } {
     let key = sshroot.ssh.ed25519_blob(public_key(asker.public(), key_id)?)
-    let message = sshroot.ssh.Signable.parse(data, key.view_of())?
+    let message = sshroot.ssh.Signable.parse(data, key)?
     let mine: [u8; 64] = [0; 64]
     let nonces = commit(asker, key_id, t_random(random), mut mine)?
     // The other device parses the bytes itself.
     let answer: Option<Cosigned> = .None
     let failed: Option<sshroot.Error> = try {
         let key2 = sshroot.ssh.ed25519_blob(public_key(other.public(), key_id)?)
-        let message2 = sshroot.ssh.Signable.parse(data, key2.view_of())?
+        let message2 = sshroot.ssh.Signable.parse(data, key2)?
         answer = .Some(cosign(other, key_id, message2, asker.id(), mine, t_random(random + 1))?)
         .None
     } catch { e => .Some(e) }
@@ -205,7 +205,7 @@ fn other_key_refused(t: Three) fails { sshroot.Error } {
     let other = public_key(t.one.public(), T_OTHER)?
     // The bytes name key `other`; the request says to use key T_KEY.
     let data = t_login(other)
-    let message = sshroot.ssh.Signable.parse(data.view_of(), sshroot.ssh.ed25519_blob(other).view_of())?
+    let message = sshroot.ssh.Signable.parse(data.view_of(), sshroot.ssh.ed25519_blob(other))?
     let mine: [u8; 64] = [0; 64]
     let n = commit(t.one, T_KEY, t_random(300), mut mine)?
     n.discard()
@@ -226,7 +226,7 @@ test "a_sign_in_for_another_key_is_refused_by_either_device" {
 fn wrong_share(t: Three) fails { sshroot.Error } {
     let key = public_key(t.one.public(), T_KEY)?
     let data = t_commit_signature()
-    let message = sshroot.ssh.Signable.parse(data.view_of(), sshroot.ssh.ed25519_blob(key).view_of())?
+    let message = sshroot.ssh.Signable.parse(data.view_of(), sshroot.ssh.ed25519_blob(key))?
     let c: [u8; 64] = [0; 64]
     let first = commit(t.one, T_KEY, t_random(400), mut c)?
     let co: Option<Cosigned> = try { .Some(cosign(t.two, T_KEY, message, 1, c, t_random(401))?) } catch { _ => .None }

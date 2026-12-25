@@ -1,0 +1,7 @@
+The three short rows, 21 runs of the program each (ratio: least, middle, most)
+Signable::parse, a host-bound sign-in built-in 0.86 0.88 0.98
+Signable::parse, a host-bound sign-in clang 0.79 0.92 0.95
+agent_request built-in 0.88 0.9 0.92
+agent_request clang 0.9 0.92 0.95
+ed25519_blob built-in 0.21 0.24 1.03
+ed25519_blob clang 0.21 0.24 1.03

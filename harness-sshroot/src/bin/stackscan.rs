@@ -101,8 +101,13 @@ fn main() {
         let r = Scalar::from_canonical_bytes(signed[32..].try_into().unwrap()).unwrap() - c * x;
         assert!(curve25519_dalek::EdwardsPoint::mul_base(&r).compress().0 == signed[..32], "c is not the one signed");
     }
-    if let Some(op) = std::env::args().nth(1) {
-        return taint(&op, a, b, &key_id, &data, &blob, &parts, &ca, ra, rb);
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args == ["list"] {
+        return println!("commit sign_share cosign");
+    }
+    // `<op>`, or `taint blood <op>` as harness-ct/tools/taint.py asks (ct-check.sh).
+    if let Some(op) = args.last() {
+        return taint(op, a, b, &key_id, &data, &blob, &parts, &ca, ra, rb);
     }
     println!("Of each secret's 32 bytes: whole copies, the longest stretch found, how many of its bytes were found.\n");
     println!("s the key share, d and e the nonces, rho the binding factor, c the challenge, l the Lagrange coefficient.\n");

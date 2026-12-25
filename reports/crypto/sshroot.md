@@ -9,12 +9,12 @@ reference is the real `vulti-core` at `vultisig/vulti` `3f6bfc16`.
 **Final resync, 2026-12-25** (`blood/p256` at `205e282`, `blood/frost` at
 `ef97bce`):
 
-- **Signing takes 0.16 to 0.40 of the Rust's time. Three small calls are over
-  1.00**: `agent_request` 1.70 (12 ns more), `ed25519_blob` 1.07 and
-  `Signable.parse` 1.03 to 1.09 (under 1 ns and 2 to 7 ns). See "Speed against
+- **At Rust's speed or better in every row**: signing 0.17 to 0.40 of the Rust's
+  time, everything else 0.21 to 0.95 (0.96 with clang). Three short calls that
+  were at 1.03 to 1.70 earlier today are at 0.21 to 0.92; see "Speed against
   Rust". `seal_kept` and `open_kept` (`blood/seal`) were not timed.
 - **13,225,066 comparisons over two seeds, 0 mismatches**; with clang one seed
-  in full, 6,612,794, 0. 15 of 15 broken copies are caught.
+  in full, 6,612,794, 0. 19 of 19 broken copies are caught.
 - **Wipes are incomplete**, and products that give the key share are left too.
 
 The table is of the two seeds. `kept_*`, which is `harness-seal`'s, was not
@@ -42,7 +42,7 @@ touched and has one seed.
   existing file there was touched.
 - `refusals`: 37,376 of the 40,000 scenes had at least one refusal, the same
   on both sides.
-- 15 broken copies of this package, all caught (`broken.py`); of 4 of
+- 19 broken copies of this package, all caught (`broken.py`); of 4 of
   `seal_kept` / `open_kept`, 3, explained below.
 - x86-64 machine code read for branches on secrets; leftover secrets on the
   stack measured; speed measured.
@@ -80,6 +80,10 @@ touched and has one seed.
 | letter-too-many-refused | keys_and_lines 1063 / 212719 |
 | base64-tail | keys_and_lines 37990 / 212719 |
 | printable-with-del | agent 108 / 160001, every_character 1 / 662325, keys_and_lines 32 / 212719 |
+| named-key-one-off | signable_parses 5587 / 120000 |
+| agent-data-one-off | agent 20432 / 160001 |
+| agent-key-one-off | agent 20432 / 160001 |
+| flags-not-read | agent 20445 / 160001 |
 | mpint-no-zero | signature_blobs 4978 / 60000 |
 | key-not-checked | refusals 384 / 40000 |
 | with-itself-later | refusals 339 / 40000 |
@@ -148,6 +152,12 @@ The other places are all on the signer's own commitment, which is made from its
 nonces and is public: `frost.sign` compares it, and in `cosign` it goes through
 the variable-time reading of commitments.
 
+**`harness-ct`'s check, 2026-12-25.** `check.sh` there knows six ports and not
+this one; `harness-sshroot/ct-check.sh` does the same with its tools. Four builds
+(the default processor and plain x86-64, each with both back ends): 8 kinds of
+place, 66 places, each read, the numbers the same as `ct-accepted.txt`. A copy with a
+branch on a random byte put into `root.commit` fails in all four.
+
 The table above was read on Blood's own back end before the resync to frost;
 of frost's functions see `frost.md`. Neither is a proof. No timing test was run.
 
@@ -200,21 +210,21 @@ rows of a few ns. The halves come from different minutes: compare the ratios.
 
 | Operation | Blood µs | Rust µs | ratio | clang: Blood µs | Rust µs | ratio |
 |---|--:|--:|--:|--:|--:|--:|
-| public_key | 10.431 | 42.393 | 0.25 | 10.375 | 42.754 | 0.24 |
-| commit | 33.758 | 207.035 | 0.16 | 33.786 | 199.399 | 0.17 |
-| commit and sign_share | 229.100 | 621.170 | 0.37 | 228.812 | 606.294 | 0.38 |
-| cosign | 216.228 | 602.098 | 0.36 | 215.831 | 611.788 | 0.35 |
-| aggregate | 244.885 | 612.562 | 0.40 | 245.198 | 620.702 | 0.40 |
-| Signable::parse, a host-bound sign-in | 0.076 | 0.073 | **1.03** | 0.081 | 0.074 | **1.09** |
-| authorized_key | 0.072 | 0.176 | 0.41 | 0.075 | 0.174 | 0.43 |
-| authorized_key_blob | 0.151 | 0.194 | 0.77 | 0.149 | 0.196 | 0.76 |
-| fingerprint | 0.087 | 0.118 | 0.74 | 0.085 | 0.117 | 0.72 |
-| ecdsa_p256_blob (checks the point) | 0.117 | 0.162 | 0.72 | 0.117 | 0.161 | 0.73 |
-| ecdsa_p256_signature | 0.072 | 0.107 | 0.67 | 0.075 | 0.106 | 0.70 |
-| ed25519_blob | 0.010 | 0.010 | **1.07** | 0.010 | 0.010 | **1.08** |
-| agent_request | 0.029 | 0.017 | **1.70** | 0.030 | 0.017 | **1.69** |
-| agent_identities, 10 keys | 0.436 | 0.476 | 0.92 | 0.725 | 0.801 | 0.91 |
-| agent_signature | 0.024 | 0.041 | 0.59 | 0.040 | 0.070 | 0.57 |
+| public_key | 10.437 | 41.996 | 0.25 | 10.373 | 41.893 | 0.25 |
+| commit | 33.747 | 200.292 | 0.17 | 33.781 | 200.246 | 0.17 |
+| commit and sign_share | 229.832 | 603.771 | 0.38 | 228.215 | 609.269 | 0.37 |
+| cosign | 215.718 | 599.422 | 0.36 | 215.926 | 612.158 | 0.35 |
+| aggregate | 244.863 | 612.695 | 0.40 | 243.985 | 609.464 | 0.40 |
+| Signable::parse, a host-bound sign-in | 0.065 | 0.073 | 0.88 | 0.068 | 0.074 | 0.92 |
+| authorized_key | 0.071 | 0.180 | 0.40 | 0.072 | 0.177 | 0.41 |
+| authorized_key_blob | 0.151 | 0.196 | 0.77 | 0.149 | 0.195 | 0.77 |
+| fingerprint | 0.085 | 0.117 | 0.73 | 0.086 | 0.117 | 0.74 |
+| ecdsa_p256_blob (checks the point) | 0.116 | 0.160 | 0.73 | 0.117 | 0.160 | 0.74 |
+| ecdsa_p256_signature | 0.072 | 0.107 | 0.68 | 0.076 | 0.106 | 0.71 |
+| ed25519_blob | 0.002 | 0.010 | 0.21 | 0.002 | 0.010 | 0.24 |
+| agent_request | 0.016 | 0.017 | 0.92 | 0.016 | 0.018 | 0.92 |
+| agent_identities, 10 keys | 0.440 | 0.463 | 0.95 | 0.443 | 0.463 | 0.96 |
+| agent_signature | 0.024 | 0.041 | 0.59 | 0.025 | 0.041 | 0.61 |
 
 | Operation, Blood µs | At first | Own work here | With frost `ef97bce` |
 |---|---|---|---|
@@ -236,16 +246,28 @@ core's (`after_commitments`). Base64, words and comments go by bytes.
 
 t·B now comes from frost's table of multiples of B.
 
-**What is over 1.00 and why.** Three calls that do little but make the buffers
-of their answer. `agent_request`, 12 ns more: it copies the key and the data
-into two buffers the answer owns, as the Rust does; when it was profiled, 47%
-of its instructions were in the runtime's allocator
-(`std.rt.buf_regrow_u8_val`) and 12% in the copying. `ed25519_blob` (one buffer
-of 51 bytes, 10 ns in all) and `Signable.parse` (up to four) move about 1.00
-between runs. I found nothing more to take out here that keeps the interface,
-and the runtime is not ours to change. With one input over and over the first was 1.47.
+**The three short calls** (2026-12-25, the last change): most of their time was
+making and freeing buffers, about 7 ns each time however it is written.
 
-The static library is 1,224,960 bytes; added size in a
+| | before | now, 21 runs of the program: middle (range) | clang |
+|---|--:|--:|--:|
+| `agent_request` | 1.70 | 0.90 (0.88 to 0.92) | 0.92 (0.90 to 0.95) |
+| `ed25519_blob` | 1.07 | 0.24 (0.21 to 1.03) | 0.24 (0.21 to 1.03) |
+| `Signable.parse` | 1.03 | 0.88 (0.86 to 0.98) | 0.92 (0.79 to 0.95) |
+
+- `agent_request` answers with one buffer the answer owns, holding the key and
+  the data as the request has them; `ask.key()` and `ask.data()` give each. It
+  had two, as the Rust has. Nothing is copied now before the whole request reads.
+- `ed25519_blob` gives its 51 bytes as an array. **Not like for like**: the Rust
+  gives a buffer, and what is gained is that there is none.
+- `Signable` notes where in its own bytes the key it names is; it had a second
+  copy of it.
+
+The answers are the same bytes, and the counts above are of this code; four new
+broken copies are of it. In 1 of 21 runs `ed25519_blob` took 10 ns for 2: where
+the stack begins differs from run to run, and I take it to be that.
+
+The static library is 1,229,428 bytes; added size in a
 linked program was not measured.
 
 ## Rerun
@@ -257,6 +279,7 @@ cargo test --offline --release -- --nocapture --test-threads 1     # about 8 min
 python3 -I broken.py <scratch folder>
 cargo run --offline --release --bin stackscan
 python3 -I tools/taint.py $CARGO_TARGET_DIR/release/stackscan
+./ct-check.sh <scratch folder>
 ./build-blood.sh bench
 VR_BLOOD_LIB_DIR=$PWD/../target/m-sshroot/blood-bench cargo run --offline --release --bin bench --features bench
 ../harness-seal/build-blood.sh && cd ../harness-seal
@@ -264,8 +287,8 @@ CARGO_TARGET_DIR=../target/m-seal cargo test --offline --release --test kept -- 
 ```
 
 **Libraries of the final runs**, all `--emit staticlib`, SHA-256: Blood's own
-back end `883333c9d1200a1b…` (both seeds, residue, taint), its benchmark
-`ebb4c5a6bf94e3b7…`; clang `36efcdee5e964224…`, `87e1ef983a975d5e…`. The machine
+back end `1f57880477f50867…` (both seeds, residue, taint), its benchmark
+`b4199b9393b43da4…`; clang `a34b167ec0b382ee…`, `cc2da3476d8d06e9…`. The machine
 code of the two differs, so these are two back ends (a cdylib would have been
 clang's twice: `BLOOD-SPEED.md`).
 

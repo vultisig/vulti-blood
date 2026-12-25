@@ -67,7 +67,7 @@ fn text(b: [u8]) -> Option<str> {
 pub fn vr_key_blob(kind: u32, key: [u8], mut out: [u8]) -> i64 {
     if kind == 1 {
         if key.len() != 32 { return BAD_ARG }
-        return give(sshroot.ssh.ed25519_blob(a32(key)).view_of(), mut out)
+        return give(sshroot.ssh.ed25519_blob(a32(key)), mut out)
     }
     try { give(sshroot.ssh.ecdsa_p256_blob(key)?.view_of(), mut out) } catch { e => code(e) }
 }
@@ -164,10 +164,10 @@ pub fn vr_agent_request(body: [u8], mut out: [u8]) -> i64 {
     let b = std.bytes.Bytes.new()
     match sshroot.ssh.agent_request(body) {
         .Identities => b.push_byte(1),
-        .Sign { key, data } => {
+        .Sign { ask } => {
             b.push_byte(2)
-            put(mut b, key.view_of())
-            put(mut b, data.view_of())
+            put(mut b, ask.key())
+            put(mut b, ask.data())
         },
         .Other => b.push_byte(3),
     }

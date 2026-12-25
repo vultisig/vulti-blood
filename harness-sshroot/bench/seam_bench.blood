@@ -109,11 +109,16 @@ fn t_answer(reps: u64, s: [std.bytes.Bytes]) {
     }
 }
 
+/// Reads a byte the caller picks, so that all of them have to be there.
+@inline(never)
+fn byte_of(blob: [u8; 51], i: u64) -> u64 { blob[i].to_u64() }
+
+/// The answer is an array and no buffer: it is handed to `byte_of`, or the
+/// compiler would leave the work out.
 @inline(never)
 fn t_ed_blob(reps: u64, k: [Raw]) {
     for r in 0..reps {
-        let i = r & 7
-        let _ = sshroot.ssh.ed25519_blob(k[i].b).len().black_box()
+        let _ = byte_of(sshroot.ssh.ed25519_blob(k[r & 7].b), r & 31).black_box()
     }
 }
 
