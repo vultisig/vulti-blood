@@ -273,7 +273,7 @@ needs macOS as well: here the Kotlin bindings were only made in a temporary fold
 
 ## Answer
 
-still running
+**A rehearsal, stopped on purpose.** `3f9efa1` is not the last tip: more commits and a fix for the defect below are coming. `8b53620` stays as it is, and r4 is made from it.
 
 ## A defect in `3f9efa1`, not from the deletion
 
@@ -310,11 +310,11 @@ would never have come in between. It now comes at the core's second step, after 
 
 ## Suites
 
-still running
+Run: fmt exit 0, clippy exit 0, and `AgentRotationTest` with the switch on: 35 passed, 1 failed (the defect above). **Everything else was not run**; the Rust tests were stopped part way.
 
 ## Kotlin differential
 
-still running
+Not run.
 
 ## For r4
 
@@ -325,6 +325,13 @@ bash $J/delete-check.sh $V <tip> align-agent-delete-r4       # tests that name t
 VULTI_CLONE=$V bash $J/delete-suites.sh OUT $W <tip> align-agent-delete-r4 SEED 1
 VULTI_CLONE=$V bash $J/delete-suites.sh OUT $W <tip> align-agent-delete-r4 SEED 2
 ```
+
+What r3 taught:
+
+- Run `AgentRotationTest` alone before the queue: 4 minutes, and it found both what the deletion had to mend and the defect.
+- A test can compile and still say nothing: look for ones that watch the old code from inside (stack names, `heldTexts`, `RustCore.agent`).
+- Ask for the tip again just before the queue starts.
+- Expect the defect's fix to touch `Allowed` in the core and `AgentAllowed` in both old copies. If it adds a field there, it goes with the others.
 
 The harness's `rev` in `harness-agent-tools/Cargo.toml` must be the core of the tip.
 
