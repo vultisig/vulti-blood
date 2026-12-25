@@ -105,6 +105,54 @@ struct AgentAccessSheet: View {
     }
 }
 
+/// What an agent asks the user.
+struct AgentSheets: ViewModifier {
+    @ObservedObject var model: AppModel
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: Binding(get: { model.agentAsk }, set: { if $0 == nil && model.agentAsk != nil { model.answerAgent(nil) } })) {
+                AgentAccessSheet(model: model, ask: $0).vultiTheme()
+            }
+            .sheet(item: Binding(get: { model.agentNewSite }, set: { if $0 == nil && model.agentNewSite != nil { model.answerAgentSite(nil) } })) {
+                AgentNewSiteSheet(model: model, ask: $0).vultiTheme()
+            }
+    }
+}
+
+/// Before the first fill on a site the login did not have when the user gave
+/// the access: which login, and where its password would go.
+struct AgentNewSiteSheet: View {
+    @ObservedObject var model: AppModel
+    let ask: AgentNewSite
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text(tr("Let the agent fill this login on a new site?"))
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(Palette.onSurface)
+            Text(ask.newSite)
+                .font(.headline)
+                .foregroundStyle(Palette.primary)
+            Text(tr("The password of {0} would go to {1}. The login was not on that site when you gave the agent access. Allow it only if you know that the new site belongs to the same service.",
+                    [ask.oldSite, ask.username].filter { !$0.isEmpty }.joined(separator: " · "), ask.newSite))
+                .font(.callout)
+                .foregroundStyle(Palette.onSurfaceVariant)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 4) {
+                // Not what Return does: a password goes out with it.
+                Primary(tr("Allow")) { model.answerAgentSite(true) }
+                Quiet(tr("Decline")) { model.answerAgentSite(false) }
+                    .keyboardShortcut(.cancelAction)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .padding(24)
+        .background(Palette.surface)
+        .frame(width: 440)
+    }
+}
+
 /// Over the list while an agent may change passwords.
 struct AgentBanner: View {
     @ObservedObject var model: AppModel

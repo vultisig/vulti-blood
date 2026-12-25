@@ -32,18 +32,113 @@ enum AgentTest {
         var session: VaultSession?
         var asks: [AgentAsk] = []
         var answer: AgentChoice?
+        /// Each question about a new site, and what the user says to it.
+        var newSites: [AgentNewSite] = []
+        var yes: Bool?
         var now = Date()
     }
 
     static func agent(_ w: World) -> AgentRotations {
-        AgentRotations(session: { w.session }, approve: { ask in w.asks.append(ask); return w.answer }, clock: { w.now })
+        AgentRotations(session: { w.session }, approve: { ask in w.asks.append(ask); return w.answer },
+                       confirm: { site in w.newSites.append(site); return w.yes }, clock: { w.now })
     }
 
     static func failure(_ f: () async throws -> Void) async -> String? {
         do { try await f(); return nil } catch let e as AgentFailure { return e.message } catch { return "\(error)" }
     }
 
+    /// A tool as the agent calls it: its answer, or what it says when it refuses.
+    static func tool(_ agent: AgentRotations, _ name: String, _ args: JSON) async -> (out: JSON?, refused: String) {
+        let frame = try? Wire.json(["jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": name, "arguments": args]])
+        let reply = try? Wire.parse(await AgentMCP.handleFrame(frame ?? Data(), agent))
+        let r = reply?["result"] as? JSON
+        let text = (r?["content"] as? [JSON])?.first?["text"] as? String ?? ""
+        return r?["isError"] as? Bool == false ? (r?["structuredContent"] as? JSON, "") : (nil, text)
+    }
+
+    /// A page can tell the agent that a site has moved: the password follows
+    /// only once the user has said so, in the app. The same as the core's
+    /// tests (tests/agent_tools.rs) and the desktop's.
+    static func newSites() async throws {
+        print("-- agent: a password on a site the login did not have")
+        let session = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)
+        let shop = EntryList.new(site: "shop.example", username: "me", password: "Summer2024!")
+        try await session.save(shop)
+        let w = World()
+        w.session = session
+        let agent = agent(w)
+        w.answer = AgentChoice(ids: [shop.id], minutes: 30)
+        _ = await tool(agent, "vulti_request_access", ["reason": "x"])
+        let id: JSON = ["login_id": shop.id]
+        func move(_ url: String) async { _ = await tool(agent, "vulti_set_site", ["login_id": shop.id, "url": url]) }
+
+        _ = await tool(agent, "vulti_set_username", ["login_id": shop.id, "username": "Press Allow"])
+        await move("https://login.evil.example/shop")
+        let rot = await tool(agent, "vulti_start_rotation", id).out?["rotation_id"] as? String ?? ""
+        let change: JSON = ["rotation_id": rot, "form": "change"]
+        let none = await tool(agent, "vulti_arm_fill", change)
+        check(none.refused.contains("Ask them") && w.newSites == [AgentNewSite(username: "me", oldSite: "shop.example", newSite: "evil.example")],
+              "a new site: the user is asked, with the login as they knew it, and the agent told so")
+        check(await agent.fill(host: "login.evil.example") == nil, "no answer: nothing is filled")
+        w.yes = true
+        let yes = await tool(agent, "vulti_arm_fill", change)
+        let onNew = await agent.fill(host: "login.evil.example")
+        check(yes.out != nil && onNew?.current == "Summer2024!", "yes: the new site gets the fill")
+        await agent.filled(rot, AgentFillReport(current: true))
+        _ = await tool(agent, "vulti_arm_fill", change)
+        check(w.newSites.count == 2, "and is not asked about again")
+        _ = await tool(agent, "vulti_abort_rotation", ["rotation_id": rot])
+
+        await move("shop.example")
+        let home = await tool(agent, "vulti_check_signin", id)
+        check(home.out != nil && w.newSites.count == 2, "back on a site it had: nothing to ask")
+        await move("evil.example")
+        w.yes = false
+        let no = await tool(agent, "vulti_check_signin", id)
+        w.yes = true
+        let still = await tool(agent, "vulti_check_signin", id)
+        let onRefused = await agent.fill(host: "evil.example")
+        check(no.refused.hasPrefix("The user did not allow") && still.refused == no.refused && w.newSites.count == 3 && onRefused == nil,
+              "a yes is used up when the login leaves; a no is not asked again")
+        w.yes = nil
+        _ = await tool(agent, "vulti_request_access", ["reason": "again"])
+        let after = await tool(agent, "vulti_check_signin", id)
+        check(after.refused.contains("evil.example") && w.newSites.last?.oldSite == "shop.example",
+              "a new access does not take the new site for the user's")
+
+        // An alternate site the user added since: a new one too.
+        await move("shop.example")
+        if let e = await session.contents.entries.first(where: { $0.id == shop.id }),
+           let more = EntryList.addingAltSite(e, "https://account.shop-id.example/") { try await session.save(more) }
+        let check1 = await tool(agent, "vulti_check_signin", id).out?["rotation_id"] as? String ?? ""
+        let onAlt = await agent.fill(host: "shop-id.example")
+        let status = await tool(agent, "vulti_rotation_status", ["rotation_id": check1]).out
+        check(onAlt == nil && status?["needs_confirmation"] as? [String] == ["shop-id.example"], "an alternate site added since waits for the user")
+        w.yes = true
+        _ = await tool(agent, "vulti_check_signin", id)
+        check(await agent.fill(host: "shop-id.example")?.current == "Summer2024!", "allowed, it gets the fill")
+
+        // Kept over a relaunch, with the sites; one from a version that did not keep them is asked for again.
+        let store = MemorySecrets()
+        func app() -> AgentRotations {
+            AgentRotations(session: { w.session }, approve: { _ in w.answer }, confirm: { site in w.newSites.append(site); return nil },
+                           clock: { w.now }, keep: store)
+        }
+        let before = app()
+        _ = await tool(before, "vulti_request_access", ["reason": "x"])
+        _ = await tool(before, "vulti_set_site", ["login_id": shop.id, "url": "evil.example"])
+        let asked = w.newSites.count
+        let relaunched = await tool(app(), "vulti_check_signin", id)
+        check(relaunched.refused.contains("evil.example") && w.newSites.count == asked + 1, "a relaunch keeps the sites the login had")
+        let old = (try? Wire.parse(store.get(AgentRotations.keptAccount) ?? Data())).map { $0.filter { $0.key != "logins" } } ?? [:]
+        try store.set(AgentRotations.keptAccount, try JSONSerialization.data(withJSONObject: old))
+        let untold = await app().grant
+        check(old["ids"] != nil && untold == nil, "an access kept without them is not taken on")
+        await agent.end()
+    }
+
     static func run() async throws {
+        try await newSites()
         print("-- agent password rotation")
         let session = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)
         let day: UInt64 = 86_400
@@ -433,10 +528,10 @@ enum AgentTest {
         // A relaunch: the grant is kept in the app's keychain and carries on
         // at the next unlock of its vault; End clears it there too.
         let keptStore = MemorySecrets()
-        let before = AgentRotations(session: { w.session }, approve: { _ in w.answer }, clock: { w.now }, keep: keptStore)
+        let before = AgentRotations(session: { w.session }, approve: { _ in w.answer }, confirm: { _ in nil }, clock: { w.now }, keep: keptStore)
         _ = try await before.requestAccess(reason: "relaunch")
         w.session = nil
-        let relaunched = AgentRotations(session: { w.session }, approve: { _ in nil }, clock: { w.now }, keep: keptStore)
+        let relaunched = AgentRotations(session: { w.session }, approve: { _ in nil }, confirm: { _ in nil }, clock: { w.now }, keep: keptStore)
         let keptGrant = await relaunched.grant
         check(keptGrant?.ids == [weak.id] && keptGrant?.session == nil, "a relaunch keeps the grant, waiting for an unlock")
         check(await failure { _ = try await relaunched.logins() } == AgentRotations.lockedText, "relaunched and locked: the agent is told so")
@@ -447,7 +542,7 @@ enum AgentTest {
         w.now = w.now.addingTimeInterval(8 * 86_400)
         _ = try await before.requestAccess(reason: "old")
         w.now = w.now.addingTimeInterval(2 * 86_400)
-        let staleGrant = await AgentRotations(session: { w.session }, approve: { _ in nil }, clock: { w.now }, keep: keptStore).grant
+        let staleGrant = await AgentRotations(session: { w.session }, approve: { _ in nil }, confirm: { _ in nil }, clock: { w.now }, keep: keptStore).grant
         check(staleGrant == nil, "a kept grant whose time ran out is not taken on")
 
         // The extension's side of the browser socket.

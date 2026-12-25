@@ -88,6 +88,24 @@ data class AgentAsk(val reason: String, val logins: List<AgentLogin>, val sugges
 /** The user's answer: these logins, for this long. */
 data class AgentChoice(val ids: Set<String>, val minutes: Int)
 
+/**
+ * The question before the first fill of a login on a site it did not have when the user gave the access. It has the
+ * names the user knew then: the agent can change a login's. Only the user answers it, in the app.
+ */
+data class AgentNewSite(val username: String, val oldSite: String, val newSite: String)
+
+/**
+ * A login as it was when the user allowed the agent to use it, and what they said of its sites since. Its password is
+ * filled on the sites it had then ([sites]), and on a new one once the user has said yes to it ([confirmed]): the
+ * agent, or a page it read, can move a login to any address (vulti_set_site).
+ */
+data class AgentAllowed(
+    val site: String, val username: String, val sites: Set<String>,
+    val confirmed: Set<String> = emptySet(), val refused: Set<String> = emptySet(),
+) {
+    fun mayFillOn(site: String) = site in sites || site in confirmed
+}
+
 class AgentFailure(message: String) : Exception(message)
 
 /** The password the agent asks for. Words: the app's own style. Characters: for sites that limit length. */
@@ -182,6 +200,8 @@ class AgentRotations(
     private val session: () -> VaultSession?,
     /** Shows the access sheet and blocks until the user answers (null: not allowed). */
     private val approve: (AgentAsk) -> AgentChoice?,
+    /** Asks whether a login may be filled on a new site, and blocks until the user answers (null: no answer). */
+    private val confirm: (AgentNewSite) -> Boolean?,
     private val clock: () -> Long = System::currentTimeMillis,
     /** Told when the grant starts or ends (the list's banner). */
     private val changed: (Grant?) -> Unit = {},
@@ -203,6 +223,8 @@ class AgentRotations(
         val report: AgentFillReport? = null,
         /** Hosts of pages that asked for a fill while this was armed and were not this login's site. */
         val askedFrom: List<String> = emptyList(),
+        /** Sites of the login's that asked and that the user has yet to allow. */
+        val needs: List<String> = emptyList(),
         val startedAt: Long = 0,
         /** Its new password went into a site's change form: the site may have it now. Kept across later arms. */
         val changeFilled: Boolean = false,
@@ -223,6 +245,7 @@ class AgentRotations(
             if (check) put("kind", "sign-in check")
             if (state == State.ABORTED && !check) put("new_password", if (keptForReview) "kept in Review for the user" else "dropped")
             if (askedFrom.isNotEmpty()) put("other_sites_asked", askedFrom)
+            if (needs.isNotEmpty()) put("needs_confirmation", needs)
             if (keptForReview) put("kept_for_review", "The site's change form had this new password, so the site may have it: Vulti keeps it in Review for the user to settle (Discard, or The site took it). Tell the user which login.")
             uniffi.vulti_ffi.changePasswordUrl(host)?.let { put("start_url", it) }
         }
@@ -234,7 +257,11 @@ class AgentRotations(
      * vault unlocked ends it. [session]: the unlock it is working in; a lock
      * pauses it, and the next unlock of the same vault takes it on.
      */
-    class Grant(val ids: Set<String>, val until: Long, val vault: String, val session: VaultSession)
+    data class Grant(val logins: Map<String, AgentAllowed>, val until: Long, val vault: String, val session: VaultSession,
+        /** Another number for each access given. */
+        val number: Int) {
+        val ids: Set<String> get() = logins.keys
+    }
 
     companion object {
         const val ARM_MS = 120_000L
@@ -262,6 +289,13 @@ class AgentRotations(
         private fun hex(n: Int) = ByteArray(n).also(random::nextBytes).joinToString("") { "%02x".format(it) }
 
         private fun normalize(host: String): String? = try { uniffi.vulti_ffi.normalizeHost(host) } catch (e: Exception) { null }
+
+        private fun alternateSites(e: Entry): Set<String> = e.altHosts.mapNotNull(::normalize).toSet()
+
+        /** The sites a login is filled on: its own, and its alternate sites. */
+        private fun sitesOf(e: Entry): Set<String> = setOfNotNull(com.vulti.engine.loginSite(e.host)) + alternateSites(e)
+
+        private fun notAllowedOn(a: AgentAllowed, site: String) = "The user did not allow this login to be filled on $site: it was on ${a.site} when they gave you access. They are not asked again in this access. Tell them, and leave it."
     }
 
     private val lock = Any()
@@ -269,22 +303,59 @@ class AgentRotations(
     private val rotations = LinkedHashMap<String, Rotation>()
     /** Entries this grant's agent made: it may retire them (a mistake). */
     private val made = mutableSetOf<String>()
+    /** Logins an agent moved to another site, as the user had them: a later access does not take the new site for one of theirs. */
+    private val moved = mutableMapOf<String, AgentAllowed>()
+    private var grants = 0
+    /** The user is being asked: one question on the screen at a time. */
+    private var asking = false
+
+    /** [ask], unless another question is on the screen. */
+    private fun <T> asked(ask: () -> T?): T? {
+        synchronized(lock) { if (asking) return null; asking = true }
+        try { return ask() } finally { synchronized(lock) { asking = false } }
+    }
+
+    /** Changes what is known of an allowed login, while this access holds. */
+    private fun update(login: String, change: (AgentAllowed) -> AgentAllowed) = synchronized(lock) {
+        val g = grant ?: return@synchronized
+        val a = g.logins[login] ?: return@synchronized
+        grant = g.copy(logins = g.logins + (login to change(a)))
+    }
+
+    /** The agent changes where the login is: how the user had it is kept. */
+    private fun remember(login: String) = synchronized(lock) {
+        grant?.logins?.get(login)?.let { moved.putIfAbsent(login, it) }
+    }
+
+    /** [e] as the user allows it now. */
+    private fun allow(e: Entry): AgentAllowed {
+        val here = com.vulti.engine.loginSite(e.host)
+        val before = moved[e.id]?.takeIf { here != null && here !in it.sites }
+        if (before == null) { moved.remove(e.id); return AgentAllowed(e.host, e.username, sitesOf(e)) }
+        // Its alternate sites are the user's: no tool adds one.
+        return AgentAllowed(before.site, before.username, before.sites + alternateSites(e))
+    }
 
     // ------------------------------------------------------------------ grant
 
     /** Asks the user, in the app, which logins the agent may change. */
     fun requestAccess(reason: String): Pair<List<AgentLogin>, Long> {
         val s = session() ?: throw AgentFailure(LOCKED)
-        val all = logins(s.contents.entries, clock())
+        val entries = s.contents.entries
+        val all = logins(entries, clock())
         if (all.isEmpty()) throw AgentFailure("This vault has no logins with a password.")
         val suggested = all.filter { it.weak || it.reused || it.old }.map { it.id }.toSet()
-        val choice = approve(AgentAsk(reason.take(500), all, suggested))
+        val choice = asked { approve(AgentAsk(reason.take(500), all, suggested)) }
         if (choice == null || choice.ids.isEmpty()) throw AgentFailure("The user did not allow it.")
         // The vault may have locked while the user looked.
         if (session() !== s) throw AgentFailure(LOCKED)
         val minutes = choice.minutes.coerceIn(1, MAX_MINUTES)
-        val g = Grant(choice.ids.intersect(all.map { it.id }.toSet()), clock() + minutes * 60_000L, s.slot.name, s)
-        synchronized(lock) { grant = g; made.clear() }
+        val picked = choice.ids.intersect(all.map { it.id }.toSet())
+        val g = synchronized(lock) {
+            // As the user saw them: before the question, not after it.
+            val logins = entries.filter { it.id in picked }.associate { it.id to allow(it) }
+            Grant(logins, clock() + minutes * 60_000L, s.slot.name, s, ++grants).also { grant = it; made.clear() }
+        }
         changed(g)
         return all.filter { it.id in g.ids } to g.until
     }
@@ -315,7 +386,7 @@ class AgentRotations(
             dropUnfilled(s)
             synchronized(lock) {
                 val now = grant ?: throw AgentFailure("No access yet: call vulti_request_access first.")
-                g = Grant(now.ids, now.until, now.vault, s)
+                g = now.copy(session = s)
                 grant = g
                 rotations.clear()
             }
@@ -348,6 +419,12 @@ class AgentRotations(
         val page = try { uniffi.vulti_ffi.normalizeLoginUrl(url, host) } catch (x: Exception) { null }
         val old = com.vulti.engine.agentPage(e) ?: "https://${e.host}/"
         if (host != e.host || page != e.loginUrl) {
+            val left = com.vulti.engine.loginSite(e.host)
+            if (left != null && left != com.vulti.engine.loginSite(host)) {
+                remember(loginId)
+                // A yes is for as long as the login is there.
+                update(loginId) { it.copy(confirmed = it.confirmed - left) }
+            }
             s.edit(e, host, e.username, e.password, e.notes, e.quick, e.totp, loginUrl = page, altHosts = e.altHosts - host)
         }
         return mapOf("login_id" to loginId, "old" to old, "new" to (page ?: "https://$host/"))
@@ -368,6 +445,46 @@ class AgentRotations(
         if (e.item != null || e.file != null) throw AgentFailure("No such login.")
         if (synchronized(lock) { rotations.values.any { it.entryId == loginId && it.holds } }) throw AgentFailure("A rotation of this login is open: commit or abort it first.")
         return s to e
+    }
+
+    /** The sites of [e] whose pages asked while it was armed, and got nothing because the user has yet to allow them. */
+    private fun newSitesAsked(e: Entry): List<String> {
+        val asked = synchronized(lock) { rotations.values.filter { it.entryId == e.id }.flatMap { it.needs }.toSet() }
+        return sitesOf(e).filter { it in asked }
+    }
+
+    /**
+     * Whether the password of [login] may go to [host]'s site: asks the user about it if it is new, and about those of
+     * its alternate sites that [asked]. The question can take minutes: true if there was one, and everything read
+     * before it is to be read again.
+     */
+    private fun confirm(login: String, host: String, asked: List<String>): Boolean {
+        var answered = false
+        val own = com.vulti.engine.loginSite(host)
+        for (site in listOfNotNull(own) + (asked - setOfNotNull(own))) {
+            val g = grant
+            val a = g?.logins?.get(login) ?: throw AgentFailure("That login is not one the user allowed.")
+            if (a.mayFillOn(site)) continue
+            if (site in a.refused) { if (site == own) throw AgentFailure(notAllowedOn(a, site)) else continue }
+            val answer = asked { confirm(AgentNewSite(a.username, a.site, site)) }
+            answered = true
+            // The access may have ended meanwhile, and the login moved.
+            val (s, now) = granted()
+            val there = s.contents.entries.any { it.id == login && !it.deleted && site in sitesOf(it) }
+            if (now.number != g.number || !there) throw AgentFailure("The access or the login changed while the user was asked. Ask again.")
+            when (answer) {
+                true -> {
+                    update(login) { it.copy(confirmed = it.confirmed + site) }
+                    if (site == own) synchronized(lock) { moved.remove(login) }
+                }
+                false -> {
+                    update(login) { it.copy(refused = it.refused + site) }
+                    if (site == own) throw AgentFailure(notAllowedOn(a, site))
+                }
+                null -> if (site == own) throw AgentFailure("Nothing is filled yet: this login was on ${a.site} when the user gave you access, and is on $site now. Only the user can allow its password on a new site, in the Vulti app, and they have not. Ask them, then call this again.")
+            }
+        }
+        return answered
     }
 
     private fun allowed(loginId: String): Pair<VaultSession, Entry> {
@@ -576,13 +693,8 @@ class AgentRotations(
 
     // ---------------------------------------------- sign-in checks and pending saves
 
-    /**
-     * One sign-in fill on the login's site in the next two minutes, with a password Vulti holds: [index] 0 the
-     * login's, 1 the one before it, up to 4; or [pending], the newest pending save's for it. No new password,
-     * nothing to commit: it tells which one the site takes.
-     */
-    fun checkSignin(loginId: String, index: Int, pending: Boolean): Rotation {
-        if (index !in 0..4) throw AgentFailure("password_index is 0 to 4.")
+    /** The login and the password a sign-in check fills. */
+    private fun passwordFor(loginId: String, index: Int, pending: Boolean): Pair<Entry, String> {
         val (s, entry) = allowed(loginId)
         if (entry.host.isEmpty() || entry.item != null || entry.file != null) throw AgentFailure("No such login.")
         if (synchronized(lock) { rotations.values.any { it.entryId == loginId && it.holds } }) throw AgentFailure("A rotation of this login is open: use its own vulti_arm_fill.")
@@ -592,6 +704,21 @@ class AgentRotations(
         } else {
             (listOf(entry.password) + entry.passwordHistory.map { it.password }).getOrNull(index)?.takeIf { it.isNotEmpty() }
                 ?: throw AgentFailure("This login has no password at that index in its history.")
+        }
+        return entry to password
+    }
+
+    /**
+     * One sign-in fill on the login's site in the next two minutes, with a password Vulti holds: [index] 0 the
+     * login's, 1 the one before it, up to 4; or [pending], the newest pending save's for it. No new password,
+     * nothing to commit: it tells which one the site takes.
+     */
+    fun checkSignin(loginId: String, index: Int, pending: Boolean): Rotation {
+        if (index !in 0..4) throw AgentFailure("password_index is 0 to 4.")
+        var (entry, password) = passwordFor(loginId, index, pending)
+        if (confirm(loginId, entry.host, newSitesAsked(entry))) {
+            val again = passwordFor(loginId, index, pending)
+            entry = again.first; password = again.second
         }
         val r = Rotation(hex(8), entry.id, entry.host, entry.username, password, "", "", state = State.ARMED, form = "login",
             armedUntil = clock() + ARM_MS, startedAt = clock(), check = true)
@@ -634,6 +761,8 @@ class AgentRotations(
             throw AgentFailure("That is rotation ${it.id}'s new password: commit or abort the rotation.")
         }
         if (keep && p.agentChange && !siteTookIt) throw AgentFailure("An agent's new password: keep it only once the site showed it took it (site_took_it: true); otherwise discard it.")
+        // An edit may name another site.
+        if (keep && p.editOf != null) remember(login)
         s.resolve(p, if (keep) SaveResolution.Update(login) else SaveResolution.Reject)
         return mapOf("pending_id" to pendingId, "login_id" to login, "settled" to (if (keep) "kept" else "discarded"))
     }
@@ -651,12 +780,19 @@ class AgentRotations(
 
     /** The next form on the login's site gets filled, once, within two minutes. */
     fun arm(id: String, form: String): Rotation {
-        granted()
-        val r = rotation(id)
-        if (!r.open) throw AgentFailure("That rotation is ${r.state.word}.")
-        if (r.check) throw AgentFailure("That is a sign-in check: call vulti_check_signin again.")
-        if (form != "login" && form != "change") throw AgentFailure("form is \"login\" or \"change\".")
-        val armed = r.copy(form = form, state = State.ARMED, armedUntil = clock() + ARM_MS, report = null, askedFrom = emptyList())
+        fun ready(): Rotation {
+            val r = rotation(id)
+            if (!r.open) throw AgentFailure("That rotation is ${r.state.word}.")
+            if (r.check) throw AgentFailure("That is a sign-in check: call vulti_check_signin again.")
+            if (form != "login" && form != "change") throw AgentFailure("form is \"login\" or \"change\".")
+            return r
+        }
+        val (s, _) = granted()
+        val asks = ready()
+        val entry = s.contents.entries.firstOrNull { it.id == asks.entryId && !it.deleted }
+        confirm(asks.entryId, asks.host, entry?.let(::newSitesAsked).orEmpty())
+        val r = ready()
+        val armed = r.copy(form = form, state = State.ARMED, armedUntil = clock() + ARM_MS, report = null, askedFrom = emptyList(), needs = emptyList())
         synchronized(lock) { rotations[id] = armed }
         return armed
     }
@@ -666,21 +802,25 @@ class AgentRotations(
      * rotation for that site, if any; it is disarmed by this. The login's
      * alternate sites count as its site (SPEC.md 6.32: a vendor's sign-in
      * or account pages on another domain): the user's list, read now, which
-     * no agent tool can change.
+     * no agent tool can change. One the login did not have when the user
+     * gave the access is theirs to allow first ([confirm]).
      */
     fun fill(host: String): AgentFill? {
-        val (s, _) = try { granted() } catch (e: AgentFailure) { return null }
+        val (s, g) = try { granted() } catch (e: AgentFailure) { return null }
         val site = normalize(host) ?: return null
         val now = clock()
         val entries = s.contents.entries
         fun onSite(r: Rotation) = com.vulti.engine.loginSite(r.host) == site ||
             entries.firstOrNull { it.id == r.entryId && !it.deleted }?.altHosts.orEmpty().any { normalize(it) == site }
         val r = synchronized(lock) {
-            val r = rotations.values.firstOrNull { it.state == State.ARMED && (it.armedUntil ?: 0) > now && onSite(it) }
+            val r = rotations.values.firstOrNull { it.state == State.ARMED && (it.armedUntil ?: 0) > now && onSite(it) && g.logins[it.entryId]?.mayFillOn(site) == true }
             if (r == null) {
                 // Armed, and a page of another site asked: told in the status (the sign-in is kept on a site not on the login's list).
-                rotations.values.filter { it.state == State.ARMED && (it.armedUntil ?: 0) > now && host !in it.askedFrom && it.askedFrom.size < 3 }
-                    .forEach { rotations[it.id] = it.copy(askedFrom = it.askedFrom + host) }
+                fun more(list: List<String>, one: String) = if (one !in list && list.size < 3) list + one else list
+                rotations.values.filter { it.state == State.ARMED && (it.armedUntil ?: 0) > now }.forEach {
+                    val needs = onSite(it) && site !in g.logins[it.entryId]?.refused.orEmpty()
+                    rotations[it.id] = it.copy(askedFrom = more(it.askedFrom, host), needs = if (needs) more(it.needs, site) else it.needs)
+                }
                 return null
             }
             // The arm stays until the extension says a password went in

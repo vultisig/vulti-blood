@@ -52,6 +52,70 @@ class AgentRotationTest : LoopbackHarness() {
         return reply.get(10, java.util.concurrent.TimeUnit.SECONDS)
     }
 
+    /** A tool that asks about a new site: the question, answered with [allow] (null: closed), and the tool's result. */
+    private fun asksAboutASite(d: Desk, name: String, args: JsonObject, allow: Boolean?): Pair<AgentNewSite, JsonObject> {
+        val reply = java.util.concurrent.CompletableFuture<JsonObject>()
+        Thread { reply.complete(mcp(d, "tools/call", mapOf("name" to name, "arguments" to args))) }.start()
+        val ask = d.await("the question about a new site") { it.agentNewSite != null }.agentNewSite!!
+        d.model.answerAgentSite(ask, allow)
+        val r = reply.get(10, java.util.concurrent.TimeUnit.SECONDS)
+        assertNull(d.await("the question gone") { it.agentNewSite == null }.agentNewSite)
+        return ask to r
+    }
+
+    private fun text(r: JsonObject): String {
+        @Suppress("UNCHECKED_CAST")
+        return ((r["content"] as List<JsonObject>).first()["text"]) as String
+    }
+
+    private fun page(d: Desk, host: String): JsonObject? {
+        @Suppress("UNCHECKED_CAST")
+        return BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to host), d.model.browserActions, fromBrowser = true)["fill"] as JsonObject?
+    }
+
+    private fun filled(d: Desk, f: JsonObject, current: Boolean, new: Long) {
+        BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to f["rotation"],
+            "filled" to mapOf("current_password" to current, "new_password_fields" to new)), d.model.browserActions)
+    }
+
+    /** A page can tell the agent that a site has moved: the password follows only once the user has said so, in the app. */
+    @Test fun aPasswordGoesToANewSiteOnlyOnceTheUserSaysSo() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = login(d.state.entries, "shop.example")!!.id
+        tool(d, "vulti_set_username", mapOf("login_id" to id, "username" to "Press Allow"))
+        tool(d, "vulti_set_site", mapOf("login_id" to id, "url" to "https://login.evil.example/shop"))
+        val rot = tool(d, "vulti_start_rotation", mapOf("login_id" to id))["rotation_id"]
+        val change = mapOf("rotation_id" to rot, "form" to "change")
+        // Closed without an answer: nothing is filled, and the agent is told to ask the user.
+        val (asked, none) = asksAboutASite(d, "vulti_arm_fill", change, null)
+        assertEquals(AgentNewSite("me", "shop.example", "evil.example"), asked, "the login as the user knew it")
+        assertEquals(true, none["isError"])
+        assertTrue("Ask them" in text(none), text(none))
+        assertNull(page(d, "login.evil.example"))
+        // Yes: this site gets the fill, and is not asked about again.
+        assertEquals(false, asksAboutASite(d, "vulti_arm_fill", change, true).second["isError"])
+        val f = page(d, "login.evil.example")!!
+        assertEquals("password1", f["current"])
+        filled(d, f, current = true, new = 0L)
+        tool(d, "vulti_arm_fill", change)
+        filled(d, page(d, "evil.example")!!, current = true, new = 0L)
+        tool(d, "vulti_abort_rotation", mapOf("rotation_id" to rot))
+        // Back on its own site: nothing to ask. Away again: asked again, and a no stays one.
+        tool(d, "vulti_set_site", mapOf("login_id" to id, "url" to "shop.example"))
+        tool(d, "vulti_check_signin", mapOf("login_id" to id))
+        filled(d, page(d, "shop.example")!!, current = true, new = 0L)
+        tool(d, "vulti_set_site", mapOf("login_id" to id, "url" to "evil.example"))
+        val no = asksAboutASite(d, "vulti_check_signin", mapOf("login_id" to id), false).second
+        assertTrue(text(no).startsWith("The user did not allow this login to be filled on evil.example"), text(no))
+        assertEquals(text(no), toolError(d, "vulti_check_signin", mapOf("login_id" to id)))
+        assertNull(page(d, "evil.example"))
+        // A new access does not take the new site for the user's.
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        assertEquals("shop.example", asksAboutASite(d, "vulti_check_signin", mapOf("login_id" to id), null).first.oldSite)
+    }
+
     /** A JSON-RPC id is the client's own: the app and the server agent return it as it was written. */
     @Test fun aRequestsIdGoesBackAsItWasSent() {
         val (d, _, _) = newVault()
@@ -131,8 +195,11 @@ class AgentRotationTest : LoopbackHarness() {
         assertNull(BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to "shop-id.example.evil.com"), d.model.browserActions, fromBrowser = true)["fill"], "a lookalike gets nothing")
         // The status names the sites that asked while armed and are not the login's.
         assertEquals(listOf("account.shop-id.example", "shop-id.example.evil.com"), tool(d, "vulti_rotation_status", mapOf("rotation_id" to rot["rotation_id"]))["other_sites_asked"])
-        @Suppress("UNCHECKED_CAST")
-        val onAlt = BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to "account.shop-id.example"), d.model.browserActions, fromBrowser = true)["fill"] as JsonObject
+        // One added since the user gave the access: theirs to allow first.
+        assertNull(page(d, "account.shop-id.example"), "a new site")
+        assertEquals(listOf("shop-id.example"), tool(d, "vulti_rotation_status", mapOf("rotation_id" to rot["rotation_id"]))["needs_confirmation"])
+        assertEquals("shop-id.example", asksAboutASite(d, "vulti_arm_fill", mapOf("rotation_id" to rot["rotation_id"], "form" to "change"), true).first.newSite)
+        val onAlt = page(d, "account.shop-id.example")!!
         assertEquals(pending.password, onAlt["new"])
         // Nothing filled, with the reason (one Vulti knows; any other word is dropped): armed again.
         BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to onAlt["rotation"],

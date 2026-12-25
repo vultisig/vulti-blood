@@ -26,6 +26,10 @@ enum AgentMCP {
     A rotation whose new password never went into a change form is discarded when your access ends, \
     the vault locks, or 15 minutes pass: the site still has the old password then.
 
+    A login's password is filled only on the sites the login had when the user gave you access. On a new \
+    one (after vulti_set_site) vulti_arm_fill and vulti_check_signin first ask the user in the Vulti \
+    app. Without their yes nothing is filled, and no tool can give it: tell the user, and wait for them.
+
     To sort the user's logins, label each with vulti_set_label (vulti_list_logins with label "none" gives the ones \
     not labelled yet).
 
@@ -63,12 +67,12 @@ enum AgentMCP {
               "password_index": ["type": "integer", "description": "Which password the site still has: 0 (default) is the login's password, 1 the one before it, up to 4. Use 1 when a new password was kept in Vulti but never reached the site; the sign-in and the change form get that one."]],
              required: ["login_id"]),
         tool("vulti_arm_fill",
-             "The next sign-in (\"login\": username, current password, one-time code) or change-password (\"change\": current password and the new one, in each new-password field) form that loads on the login's site in the next two minutes is filled by the Vulti extension, once. Load or reload the page after this call.",
+             "The next sign-in (\"login\": username, current password, one-time code) or change-password (\"change\": current password and the new one, in each new-password field) form that loads on the login's site in the next two minutes is filled by the Vulti extension, once. Load or reload the page after this call. On a site the login did not have when the user gave you access (vulti_set_site moved it), Vulti first asks the user in its app, and this call waits for the answer; without their yes nothing is filled there.",
              ["rotation_id": ["type": "string"],
               "form": ["type": "string", "enum": ["login", "change"]]],
              required: ["rotation_id", "form"]),
         tool("vulti_rotation_status",
-             "The rotation's state (started, armed, filled, committed, aborted) and what the extension filled. When nothing was filled, filled.reason says why: no_fields, sign_up_form, page_moved, other_site_frame, box_refused. other_sites_asked lists sites whose pages asked while armed but are not on the login's list (the sign-in is kept there: the user adds it as an alternate site). After you send a filled form, filled.after_submit says what the page did: left_form, error_shown, asks_code (the page's structure only: a site can refuse a change and still close the form, so left_form alone does not mean it was accepted; read the page before commit or abort).",
+             "The rotation's state (started, armed, filled, committed, aborted) and what the extension filled. When nothing was filled, filled.reason says why: no_fields, sign_up_form, page_moved, other_site_frame, box_refused. other_sites_asked lists sites whose pages asked while armed but are not on the login's list (the sign-in is kept there: the user adds it as an alternate site). needs_confirmation lists those that were added to the login since the user gave you access: the next vulti_arm_fill asks the user about them. After you send a filled form, filled.after_submit says what the page did: left_form, error_shown, asks_code (the page's structure only: a site can refuse a change and still close the form, so left_form alone does not mean it was accepted; read the page before commit or abort).",
              ["rotation_id": ["type": "string"]], required: ["rotation_id"]),
         tool("vulti_commit_rotation",
              "The site has accepted the new password: Vulti saves it as the login's password, keeping the old one in its history. Refused until a \"change\" fill has put the new password into the site's change form.",
@@ -76,7 +80,7 @@ enum AgentMCP {
         tool("vulti_abort_rotation",
              "The site still has the old password: Vulti drops the new one. Only when you are sure the change did not happen. Once a change form had the new password, Vulti keeps it in Review for the user instead (kept_for_review).",
              ["rotation_id": ["type": "string"]], required: ["rotation_id"]),
-        tool("vulti_check_signin", "Arms one sign-in fill on the login's site in the next two minutes with a password Vulti holds, to see which one the site takes: password_index 0 (default) the login's, 1 the one before it, up to 4; or pending: true, its newest pending save's new password. No new password, nothing to commit or keep: load or reload the sign-in page, then vulti_rotation_status (with its rotation_id) says what was filled. Refused while a rotation of the login is open.",
+        tool("vulti_check_signin", "Arms one sign-in fill on the login's site in the next two minutes with a password Vulti holds, to see which one the site takes: password_index 0 (default) the login's, 1 the one before it, up to 4; or pending: true, its newest pending save's new password. No new password, nothing to commit or keep: load or reload the sign-in page, then vulti_rotation_status (with its rotation_id) says what was filled. Refused while a rotation of the login is open. On a site the login did not have when the user gave you access, Vulti asks the user first, as for vulti_arm_fill.",
              ["login_id": ["type": "string"],
               "password_index": ["type": "integer", "description": "0 to 4 (default 0)."],
               "pending": ["type": "boolean", "description": "Use the login's newest pending new password instead."]],
@@ -99,7 +103,7 @@ enum AgentMCP {
               "label": ["type": "string"]],
              required: ["login_id", "label"]),
         tool("vulti_set_site",
-             "Moves a login the user allowed to the site it uses now, when the old one moved or closed (blockchain.info to login.blockchain.com, angel.co to wellfound.com). url: the new sign-in address or just its domain; a path (and a query that names the page, ?action=login) is kept as the login page. AutoFill, Get and the extension follow it. Returns the old and new address, each as a full URL.",
+             "Moves a login the user allowed to the site it uses now, when the old one moved or closed (blockchain.info to login.blockchain.com, angel.co to wellfound.com). url: the new sign-in address or just its domain; a path (and a query that names the page, ?action=login) is kept as the login page. AutoFill, Get and the extension follow it, but your own fills go there only once the user has allowed it in the app (vulti_arm_fill asks them). Returns the old and new address, each as a full URL.",
              ["login_id": ["type": "string"], "url": ["type": "string"]],
              required: ["login_id", "url"]),
         tool("vulti_set_username",

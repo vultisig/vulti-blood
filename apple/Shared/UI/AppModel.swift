@@ -489,6 +489,28 @@ final class AppModel: ObservableObject {
         c?.resume(returning: choice)
     }
 
+    /// The agent wants to fill a login on a site it did not have when the
+    /// user gave the access: asked first.
+    @Published var agentNewSite: AgentNewSite?
+    private var agentSiteAnswer: CheckedContinuation<Bool?, Never>?
+
+    /// Shows the question and waits for the user; nil (no answer) when
+    /// locked, already asking, or closed.
+    func askAgentSite(_ site: AgentNewSite) async -> Bool? {
+        guard isUnlocked, agentNewSite == nil, agentAsk == nil else { return nil }
+        return await withCheckedContinuation { c in
+            agentSiteAnswer = c
+            agentNewSite = site
+        }
+    }
+
+    func answerAgentSite(_ allow: Bool?) {
+        agentNewSite = nil
+        let c = agentSiteAnswer
+        agentSiteAnswer = nil
+        c?.resume(returning: allow)
+    }
+
     /// The unlocked vault the agent works on.
     func agentSession() -> VaultSession? { device?.session }
 
@@ -2016,6 +2038,7 @@ final class AppModel: ObservableObject {
         // An ask waiting on the sheet is refused; a grant pauses, and the
         // next unlock of this vault carries it on (SPEC.md 6.22).
         answerAgent(nil)
+        answerAgentSite(nil)
         #endif
         stopFlow()
         lockedForAutoSync()

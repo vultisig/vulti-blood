@@ -2644,7 +2644,7 @@ the time the user gave; every other lock (by hand, and on the Mac the
 computer sleeping, the screen locking or the window closing) still locks.
 
 **A relaunch (Mac).** The grant (its logins, its end and its vault) is
-kept in the app's own keychain item (`agent-grant`, data-protection
+kept, with the sites its logins had, in the app's own keychain item (`agent-grant`, data-protection
 keychain, this device only), which no other program can read or write,
 and taken back at launch as a paused grant: the next unlock of the same
 vault carries it on, as after a lock, so an update does not cost the user
@@ -2661,6 +2661,35 @@ client reads the list again. On an exec the Mac helper hands the new one
 every line it has read and not answered, in order, through a socket only
 that process holds: never in the environment or a file. The call cut off by the relaunch fails with
 "The Vulti app closed"; the agent calls it again.
+
+**A new site asks the user.** `vulti_set_site` (below) moves a login to any
+address and keeps its password, and an agent reads web pages, which can
+tell it to do so. So a login's password is filled only on the sites the
+login had when the user gave the access: its own and its alternate sites
+(6.32), by the shared site rule (6.7), so two customers of one host are two sites.
+Before the first fill on any other site, `vulti_arm_fill` or
+`vulti_check_signin` asks the user in the app and waits for the answer.
+The question names the login as the user knew it (the site and username it
+had then, whatever a tool has changed since) and the new site. No tool can
+answer it.
+
+- Yes: that login is filled on that site until the access ends or a tool
+  moves the login off it; moved back there, the user is asked again.
+- No: the tool is refused, and the site is not asked about again in this
+  access.
+- No answer (closed, a lock, five minutes on Windows and Linux, another
+  question on the screen): refused, with words that tell the agent to ask
+  the user and call again.
+
+A site the login had needs no question, so a move back is free. An alternate
+site the user adds during the access is a new site too: a page there gets
+nothing, the status lists the site as `needs_confirmation`, and the next arm
+or check asks; the login's other sites are filled meanwhile. After the
+answer the access, the rotation and the login's sites are looked at again.
+An access asked for again after a tool moved a login still knows the sites
+the user had, for as long as the app runs. The Mac keeps the sites with
+the grant (below); a kept grant without them (an older version's) is not
+taken on, and the agent asks again.
 
 **Listing.** A vault can hold hundreds of logins, too many for an agent's
 context at once. `vulti_request_access` answers with counts of the allowed
@@ -2755,7 +2784,9 @@ kept in a history, 6.15), and a retired login can be restored (6.28).
    (6.32) count as its site: a sign-in or change form a vendor keeps on
    another domain is filled when that domain is on the login's list. The
    list is the user's (Edit, or a Get used on that site); no agent tool
-   reads or changes it, and the app reads it at the fill. A sign-in fill
+   reads or changes it, and the app reads it at the fill. A site the login
+   did not have when the user gave the access is asked about first
+   (above). A sign-in fill
    goes into a sign-in form only: a form that makes an account (two
    password boxes, a form or button named for signing up, boxes for a
    name) gets nothing and the arm stands. What is reported filled is what
@@ -2820,7 +2851,7 @@ Three more agent tools, all within the grant:
   fill in the next two minutes with a password Vulti holds (an earlier one
   by index, or the login's newest pending save's), to learn which one the
   site takes. No new password and nothing to commit; refused while a
-  rotation of the login is open.
+  rotation of the login is open. A new site asks the user first (above).
 - `vulti_list_pending` and `vulti_settle_pending(pending_id, keep|discard,
   site_took_it)`: the Review list for allowed logins (no passwords, with
   each one's source) and its buttons. An agent's new password is kept only
@@ -2852,7 +2883,8 @@ asking again, so pages with password fields neither start Vulti nor start a
 stream of helpers.
 
 **What this guarantees.** No password crosses the MCP socket or reaches the
-agent through Vulti. A fill reaches only the login's own site, only while
+agent through Vulti. A fill reaches only a site the login had when the user
+gave the access, or one they allowed since, only while
 armed, once per arm (6.22 step 2), only within the grant. The app answers `agent-fill`
 only for a helper whose parent process is a browser it registers with
 (Mac: signed by Google, Brave or Mozilla, `PeerCheck.startedByBrowser`;
@@ -2868,7 +2900,9 @@ page or read field values can read them (the tool instructions tell it not
 to; nothing enforces that). An agent can commit a password the site did
 not take; the old one is then in the login's history. A page's text can try
 to steer the agent (prompt injection), but it cannot widen the grant or
-send a fill to another site. Like any unlocked use, it relies on the
+send a fill to another site: it can have the login moved there, and the
+user then sees both sites in the question. The user's own Get and AutoFill
+follow a moved login without a question. Like any unlocked use, it relies on the
 unlocked Mac not being compromised (10.2).
 
 ### 6.23 One-time codes while locked and unlocked

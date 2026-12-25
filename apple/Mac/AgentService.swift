@@ -19,12 +19,12 @@ final class AgentService {
         rotations = AgentRotations(
             session: { [weak model] in await model?.agentSession() },
             approve: { [weak model] ask in
-                await MainActor.run {
-                    NSApp.activate()
-                    NSApp.windows.first { $0.styleMask.contains(.titled) && $0.identifier?.rawValue.hasPrefix("help") != true }?
-                        .makeKeyAndOrderFront(nil)
-                }
+                await Self.comeForward()
                 return await model?.askAgent(ask) ?? nil
+            },
+            confirm: { [weak model] site in
+                await Self.comeForward()
+                return await model?.askAgentSite(site) ?? nil
             },
             keep: KeychainStore(service: MacShared.appService),
             changed: { [weak model] grant in
@@ -33,6 +33,13 @@ final class AgentService {
                 }
             })
         model.agent = rotations
+    }
+
+    /// The window with the question, in front of the agent's browser.
+    private static func comeForward() {
+        NSApp.activate()
+        NSApp.windows.first { $0.styleMask.contains(.titled) && $0.identifier?.rawValue.hasPrefix("help") != true }?
+            .makeKeyAndOrderFront(nil)
     }
 
     func start() {

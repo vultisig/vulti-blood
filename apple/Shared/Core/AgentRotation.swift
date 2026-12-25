@@ -91,6 +91,30 @@ struct AgentChoice: Sendable, Equatable {
     let minutes: Int
 }
 
+/// The question before the first fill of a login on a site it did not have
+/// when the user gave the access. It has the names the user knew then: the
+/// agent can change a login's. Only the user answers it, in the app.
+struct AgentNewSite: Sendable, Equatable, Identifiable {
+    let username: String
+    let oldSite: String
+    let newSite: String
+    var id: String { [username, oldSite, newSite].joined(separator: "\n") }
+}
+
+/// A login as it was when the user allowed the agent to use it, and what
+/// they said of its sites since. Its password is filled on the sites it had
+/// then, and on a new one once the user has said yes to it: the agent, or a
+/// page it read, can move a login to any address (vulti_set_site).
+struct AgentAllowed: Sendable, Equatable, Codable {
+    var site: String
+    var username: String
+    var sites: Set<String>
+    var confirmed: Set<String> = []
+    var refused: Set<String> = []
+
+    func mayFill(on site: String) -> Bool { sites.contains(site) || confirmed.contains(site) }
+}
+
 struct AgentFailure: Error, Equatable {
     let message: String
     init(_ message: String) { self.message = message }
@@ -236,6 +260,8 @@ actor AgentRotations {
         /// Hosts of pages that asked for a fill while this was armed and
         /// were not this login's site (a sign-in the site keeps elsewhere).
         var askedFrom: [String] = []
+        /// Sites of the login's that asked and that the user has yet to allow.
+        var needs: [String] = []
         var startedAt = Date.distantPast
         var open: Bool { state == .started || state == .armed || state == .filled }
         /// Its new password went into a site's change form: the site may
@@ -254,7 +280,8 @@ actor AgentRotations {
     }
 
     struct Grant: Sendable {
-        let ids: Set<String>
+        var logins: [String: AgentAllowed]
+        var ids: Set<String> { Set(logins.keys) }
         let until: Date
         /// The vault it was given for (its public key): another vault
         /// unlocked ends it.
@@ -263,6 +290,8 @@ actor AgentRotations {
         /// unlock of the same vault takes it on. nil: kept from before the
         /// app last quit, waiting for that unlock.
         var session: ObjectIdentifier?
+        /// Another number for each access given.
+        var number = 0
     }
 
     /// Where the grant is kept so a relaunch (an update) does not end it:
@@ -275,6 +304,9 @@ actor AgentRotations {
         let vault: Data
         /// Entries this grant's agent made (vulti_move_secret, vulti_convert).
         var made: [String]? = nil
+        /// The logins as the user allowed them; nil from a version that
+        /// did not keep them.
+        var logins: [String: AgentAllowed]? = nil
     }
 
     static let armSeconds: TimeInterval = 120
@@ -282,6 +314,8 @@ actor AgentRotations {
 
     private let session: @Sendable () async -> VaultSession?
     private let approve: @Sendable (AgentAsk) async -> AgentChoice?
+    /// Asks whether a login may be filled on a new site (nil: no answer).
+    private let confirm: @Sendable (AgentNewSite) async -> Bool?
     private let clock: @Sendable () -> Date
     /// Told when the grant starts or ends (the app's banner).
     private let changed: @Sendable (Grant?) -> Void
@@ -290,22 +324,32 @@ actor AgentRotations {
     private var rotations: [String: Rotation] = [:]
     /// Entries this grant's agent made: it may retire them (a mistake).
     private var made: Set<String> = []
+    /// Logins an agent moved to another site, as the user had them: a later
+    /// access does not take the new site for one of theirs.
+    private var moved: [String: AgentAllowed] = [:]
+    /// The user is being asked: one question on the screen at a time.
+    private var asking = false
+    /// How many accesses were given.
+    private var given = 0
 
     init(session: @escaping @Sendable () async -> VaultSession?,
          approve: @escaping @Sendable (AgentAsk) async -> AgentChoice?,
+         confirm: @escaping @Sendable (AgentNewSite) async -> Bool?,
          clock: @escaping @Sendable () -> Date = { Date() },
          keep: SecretStore? = nil,
          changed: @escaping @Sendable (Grant?) -> Void = { _ in }) {
         self.session = session
         self.approve = approve
+        self.confirm = confirm
         self.clock = clock
         self.changed = changed
         self.keep = keep
         // A grant from before a relaunch carries on at the next unlock of its vault.
         if let data = keep?.get(Self.keptAccount), let k = try? JSONDecoder().decode(Kept.self, from: data) {
             let until = Date(timeIntervalSince1970: k.until)
-            if clock() < until, !k.ids.isEmpty {
-                let g = Grant(ids: Set(k.ids), until: until, vault: k.vault, session: nil)
+            // Without the sites the logins had there is no telling a new one.
+            if clock() < until, let logins = k.logins, !logins.isEmpty {
+                let g = Grant(logins: logins, until: until, vault: k.vault, session: nil)
                 grant = g
                 made = Set(k.made ?? [])
                 changed(g)
@@ -318,7 +362,7 @@ actor AgentRotations {
     private func store(_ g: Grant?) {
         guard let keep else { return }
         guard let g else { keep.delete(Self.keptAccount); return }
-        let k = Kept(ids: g.ids.sorted(), until: g.until.timeIntervalSince1970, vault: g.vault, made: made.sorted())
+        let k = Kept(ids: g.ids.sorted(), until: g.until.timeIntervalSince1970, vault: g.vault, made: made.sorted(), logins: g.logins)
         if let data = try? JSONEncoder().encode(k) { try? keep.set(Self.keptAccount, data) }
     }
 
@@ -327,18 +371,28 @@ actor AgentRotations {
     /// Asks the user, in the app, which logins the agent may change.
     func requestAccess(reason: String) async throws -> (logins: [AgentLogin], until: Date) {
         guard let s = await session() else { throw AgentFailure(Self.lockedText) }
-        let all = Self.logins(await s.contents.entries, now: clock())
+        let entries = await s.contents.entries
+        let all = Self.logins(entries, now: clock())
         guard !all.isEmpty else { throw AgentFailure("This vault has no logins with a password.") }
         let suggested = Set(all.filter { $0.weak || $0.reused || $0.old }.map(\.id))
         let ask = AgentAsk(reason: String(reason.prefix(500)), logins: all, suggested: suggested)
-        guard let choice = await approve(ask), !choice.ids.isEmpty else {
+        guard !asking else { throw AgentFailure("The user did not allow it.") }
+        asking = true
+        let answer = await approve(ask)
+        asking = false
+        guard let choice = answer, !choice.ids.isEmpty else {
             throw AgentFailure("The user did not allow it.")
         }
         // The vault may have locked while the user looked.
         guard let now = await session(), now === s else { throw AgentFailure(Self.lockedText) }
         let minutes = min(max(choice.minutes, 1), Self.maxMinutes)
-        let g = Grant(ids: choice.ids.intersection(all.map(\.id)), until: clock().addingTimeInterval(Double(minutes * 60)),
-                      vault: s.stored.vaultPublicKey, session: ObjectIdentifier(s))
+        let picked = choice.ids.intersection(all.map(\.id))
+        // As the user saw them: before the question, not after it.
+        var logins: [String: AgentAllowed] = [:]
+        for e in entries where picked.contains(e.id) { logins[e.id] = allow(e) }
+        let g = Grant(logins: logins, until: clock().addingTimeInterval(Double(minutes * 60)),
+                      vault: s.stored.vaultPublicKey, session: ObjectIdentifier(s), number: given + 1)
+        given = g.number
         grant = g
         made = []
         store(g)
@@ -357,6 +411,92 @@ actor AgentRotations {
         made = []
         store(nil)
         changed(nil)
+    }
+
+    private static func alternateSites(_ e: Entry) -> Set<String> {
+        Set(e.altHosts.compactMap { try? normalizeHost(host: $0) })
+    }
+
+    /// The sites a login is filled on: its own, and its alternate sites.
+    private static func sites(of e: Entry) -> Set<String> {
+        alternateSites(e).union(Sites.ofLogin(e.host).map { [$0] } ?? [])
+    }
+
+    /// Changes what is known of an allowed login, while this access holds.
+    private func update(_ login: String, _ change: (inout AgentAllowed) -> Void) {
+        guard var a = grant?.logins[login] else { return }
+        change(&a)
+        grant?.logins[login] = a
+        store(grant)
+    }
+
+    /// The agent changes where the login is: how the user had it is kept.
+    private func remember(_ login: String) {
+        if moved[login] == nil { moved[login] = grant?.logins[login] }
+    }
+
+    /// `e` as the user allows it now.
+    private func allow(_ e: Entry) -> AgentAllowed {
+        if let before = moved[e.id], let here = Sites.ofLogin(e.host), !before.sites.contains(here) {
+            // Its alternate sites are the user's: no tool adds one.
+            return AgentAllowed(site: before.site, username: before.username, sites: before.sites.union(Self.alternateSites(e)))
+        }
+        moved[e.id] = nil
+        return AgentAllowed(site: e.host, username: e.username, sites: Self.sites(of: e))
+    }
+
+    private static func notAllowed(_ a: AgentAllowed, on site: String) -> AgentFailure {
+        AgentFailure("The user did not allow this login to be filled on \(site): it was on \(a.site) when they gave you access. They are not asked again in this access. Tell them, and leave it.")
+    }
+
+    /// The sites of a login whose pages asked while it was armed, and got
+    /// nothing because the user has yet to allow them.
+    private func newSitesAsked(_ e: Entry) -> [String] {
+        let asked = Set(rotations.values.filter { $0.entryId == e.id }.flatMap(\.needs))
+        return Self.sites(of: e).intersection(asked).sorted()
+    }
+
+    /// Whether the password of `login` may go to `host`'s site: asks the
+    /// user about it if it is new, and about those of its alternate sites
+    /// that `asked`. The question can take minutes: true if there was one,
+    /// and everything read before it is to be read again.
+    private func confirmSites(_ login: String, host: String, asked: [String]) async throws -> Bool {
+        var answered = false
+        let own = Sites.ofLogin(host)
+        for site in (own.map { [$0] } ?? []) + asked.filter({ $0 != own }) {
+            guard let g = grant, let a = g.logins[login] else { throw AgentFailure("That login is not one the user allowed.") }
+            if a.mayFill(on: site) { continue }
+            if a.refused.contains(site) {
+                if site == own { throw Self.notAllowed(a, on: site) }
+                continue
+            }
+            var answer: Bool?
+            if !asking {
+                asking = true
+                answer = await confirm(AgentNewSite(username: a.username, oldSite: a.site, newSite: site))
+                asking = false
+            }
+            answered = true
+            // The access may have ended meanwhile, and the login moved.
+            let (s, _) = try await granted()
+            let there = await s.contents.entries.contains { $0.id == login && !$0.deleted && Self.sites(of: $0).contains(site) }
+            guard grant?.number == g.number, there else {
+                throw AgentFailure("The access or the login changed while the user was asked. Ask again.")
+            }
+            switch answer {
+            case true?:
+                if site == own { moved[login] = nil }
+                update(login) { $0.confirmed.insert(site) }
+            case false?:
+                update(login) { $0.refused.insert(site) }
+                if site == own { throw Self.notAllowed(a, on: site) }
+            case nil:
+                if site == own {
+                    throw AgentFailure("Nothing is filled yet: this login was on \(a.site) when the user gave you access, and is on \(site) now. Only the user can allow its password on a new site, in the Vulti app, and they have not. Ask them, then call this again.")
+                }
+            }
+        }
+        return answered
     }
 
     /// The session, while the grant holds.
@@ -667,6 +807,11 @@ actor AgentRotations {
         e.loginUrl = normalizeLoginUrl(address: url, site: host)
         e.altHosts.removeAll { $0 == host }
         if e.host != e0.host || e.loginUrl != e0.loginUrl {
+            if let left = Sites.ofLogin(e0.host), left != Sites.ofLogin(e.host) {
+                remember(loginId)
+                // A yes is for as long as the login is there.
+                update(loginId) { $0.confirmed.remove(left) }
+            }
             e.updatedAt = max(UInt64(clock().timeIntervalSince1970), e.updatedAt + 1)
             try await s.save(e)
         }
@@ -759,12 +904,8 @@ actor AgentRotations {
 
     // MARK: sign-in checks and pending saves
 
-    /// One sign-in fill on the login's site in the next two minutes, with a
-    /// password Vulti holds: `index` 0 the login's, 1 the one before it, up
-    /// to 4; or `pending`, the newest pending save's for it. No new
-    /// password, nothing to commit: it tells which one the site takes.
-    func checkSignin(loginId: String, index: Int, pending: Bool) async throws -> Rotation {
-        guard (0...4).contains(index) else { throw AgentFailure("password_index is 0 to 4.") }
+    /// The login and the password a sign-in check fills.
+    private func passwordFor(_ loginId: String, index: Int, pending: Bool) async throws -> (Entry, String) {
         let (s, g) = try await granted()
         guard g.ids.contains(loginId) else { throw AgentFailure("That login is not one the user allowed.") }
         let contents = await s.contents
@@ -786,6 +927,19 @@ actor AgentRotations {
                 throw AgentFailure("This login has no password at that index in its history.")
             }
             password = all[index]
+        }
+        return (entry, password)
+    }
+
+    /// One sign-in fill on the login's site in the next two minutes, with a
+    /// password Vulti holds: `index` 0 the login's, 1 the one before it, up
+    /// to 4; or `pending`, the newest pending save's for it. No new
+    /// password, nothing to commit: it tells which one the site takes.
+    func checkSignin(loginId: String, index: Int, pending: Bool) async throws -> Rotation {
+        guard (0...4).contains(index) else { throw AgentFailure("password_index is 0 to 4.") }
+        var (entry, password) = try await passwordFor(loginId, index: index, pending: pending)
+        if try await confirmSites(loginId, host: entry.host, asked: newSitesAsked(entry)) {
+            (entry, password) = try await passwordFor(loginId, index: index, pending: pending)
         }
         for (id, r) in rotations where r.entryId == loginId && r.open && r.check { rotations[id]?.state = .aborted }
         var r = Rotation(id: Wire.hex(Wire.random(8)), entryId: entry.id, host: entry.host, username: entry.username,
@@ -834,6 +988,8 @@ actor AgentRotations {
         if keep && p.agentChange && !siteTookIt {
             throw AgentFailure("An agent's new password: keep it only once the site showed it took it (site_took_it: true); otherwise discard it.")
         }
+        // An edit may name another site.
+        if keep, p.editOf != nil { remember(login) }
         try await s.resolve(p, keep ? .update(entryId: login) : .reject)
         return ["pending_id": pendingId, "login_id": login, "settled": keep ? "kept" : "discarded"]
     }
@@ -863,16 +1019,25 @@ actor AgentRotations {
 
     /// The next form on the login's site gets filled, once, within two minutes.
     func arm(_ id: String, form: String) async throws -> Rotation {
-        _ = try await granted()
-        var r = try rotation(id)
-        guard r.open else { throw AgentFailure("That rotation is \(r.state.rawValue).") }
-        guard !r.check else { throw AgentFailure("That is a sign-in check: call vulti_check_signin again.") }
-        guard form == "login" || form == "change" else { throw AgentFailure("form is \"login\" or \"change\".") }
+        func ready() throws -> Rotation {
+            let r = try rotation(id)
+            guard r.open else { throw AgentFailure("That rotation is \(r.state.rawValue).") }
+            guard !r.check else { throw AgentFailure("That is a sign-in check: call vulti_check_signin again.") }
+            guard form == "login" || form == "change" else { throw AgentFailure("form is \"login\" or \"change\".") }
+            return r
+        }
+        let (s, _) = try await granted()
+        let entries = await s.contents.entries
+        let asks = try ready()
+        let entry = entries.first { $0.id == asks.entryId && !$0.deleted }
+        _ = try await confirmSites(asks.entryId, host: asks.host, asked: entry.map(newSitesAsked) ?? [])
+        var r = try ready()
         r.form = form
         r.state = .armed
         r.armedUntil = clock().addingTimeInterval(Self.armSeconds)
         r.report = nil
         r.askedFrom = []
+        r.needs = []
         rotations[id] = r
         return r
     }
@@ -881,11 +1046,13 @@ actor AgentRotations {
     /// rotation for that site, if any; it is disarmed by this. The login's
     /// alternate sites count as its site (SPEC.md 6.32: a vendor's sign-in
     /// or account pages on another domain): the user's list, read now,
-    /// which no agent tool can change.
+    /// which no agent tool can change. One the login did not have when the
+    /// user gave the access is theirs to allow first (`confirmSites`).
     func fill(host: String) async -> AgentFill? {
         guard let (s, _) = try? await granted(), let site = try? normalizeHost(host: host) else { return nil }
         let entries = await s.contents.entries
         let now = clock()
+        let logins = grant?.logins ?? [:]
         func onSite(_ r: Rotation) -> Bool {
             if Sites.ofLogin(r.host) == site { return true }
             let alt = entries.first(where: { $0.id == r.entryId && !$0.deleted })?.altHosts ?? []
@@ -893,14 +1060,15 @@ actor AgentRotations {
         }
         guard var r = rotations.values.first(where: {
             $0.state == .armed && ($0.armedUntil ?? .distantPast) > now && onSite($0)
+                && logins[$0.entryId]?.mayFill(on: site) == true
         }) else {
             // Armed, and a page of another site asked: told in the status,
             // so the agent learns the sign-in is on a site not on the login's list.
             for var other in rotations.values where other.state == .armed && (other.armedUntil ?? .distantPast) > now {
-                if !other.askedFrom.contains(host), other.askedFrom.count < 3 {
-                    other.askedFrom.append(host)
-                    rotations[other.id] = other
-                }
+                if !other.askedFrom.contains(host), other.askedFrom.count < 3 { other.askedFrom.append(host) }
+                if onSite(other), logins[other.entryId]?.refused.contains(site) != true,
+                   !other.needs.contains(site), other.needs.count < 3 { other.needs.append(site) }
+                rotations[other.id] = other
             }
             return nil
         }
@@ -1032,6 +1200,7 @@ extension AgentRotations.Rotation {
             out["new_password"] = keptForReview ? "kept in Review for the user" : "dropped"
         }
         if !askedFrom.isEmpty { out["other_sites_asked"] = askedFrom }
+        if !needs.isEmpty { out["needs_confirmation"] = needs }
         if keptForReview { out["kept_for_review"] = "The site's change form had this new password, so the site may have it: Vulti keeps it in Review for the user to settle (Discard, or The site took it). Tell the user which login." }
         if let start = changePasswordUrl(host: host) { out["start_url"] = start }
         return out

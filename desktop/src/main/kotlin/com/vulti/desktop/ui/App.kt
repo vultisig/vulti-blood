@@ -127,6 +127,7 @@ fun VultiApp(state: UiState, a: DesktopActions, env: UiEnv = UiEnv.None, bus: Ui
                     state.codeImportSheet?.let { CodeImportSheetView(it, state.entries, a) }
                     state.codeAsk?.let { CodeAskOverlay(it, a) }
                     state.agentAsk?.let { AgentAccessSheet(it, a, state.agentMinutes) }
+                    state.agentNewSite?.let { AgentNewSiteSheet(it, a) }
                     state.memberAsk?.let { MemberAskOverlay(it, a) }
                     // A bot's ask for logins (SPEC.md 6.33): after the code asks.
                     if (state.memberAsk == null && state.codeAsk == null) state.loginAsk?.let { LoginAskOverlay(it, a, env.now()) }

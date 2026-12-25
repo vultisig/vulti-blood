@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.vulti.desktop.core.AgentAsk
 import com.vulti.desktop.core.AgentGrantLine
 import com.vulti.desktop.core.AgentLogin
+import com.vulti.desktop.core.AgentNewSite
 import com.vulti.desktop.core.DesktopActions
 import java.text.DateFormat
 import java.util.Date
@@ -91,6 +92,21 @@ fun AgentAccessSheet(ask: AgentAsk, a: DesktopActions, lastMinutes: Int = 60) = 
         }
         Primary(tr("Allow"), { a.answerAgent(chosen, AGENT_MINUTES[time]) }, Modifier.testTag("agentAllow"), enabled = chosen.isNotEmpty())
         Secondary(tr("Cancel"), { a.declineAgent() })
+    }
+}
+
+/** Before the first fill on a site the login did not have when the user gave the access: which login, and where its password would go. */
+@Composable
+fun AgentNewSiteSheet(ask: AgentNewSite, a: DesktopActions) = Overlay({ a.answerAgentSite(ask, null) }, width = 440.dp) {
+    Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp).testTag("agentNewSite"),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(tr("Let the agent fill this login on a new site?"), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text(ask.newSite, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
+        val login = listOf(ask.oldSite, ask.username).filter { it.isNotEmpty() }.joinToString(" · ")
+        Text(tr("The password of {0} would go to {1}. The login was not on that site when you gave the agent access. Allow it only if you know that the new site belongs to the same service.", login, ask.newSite),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Primary(tr("Allow"), { a.answerAgentSite(ask, true) }, Modifier.testTag("agentSiteAllow"))
+        Secondary(tr("Decline"), { a.answerAgentSite(ask, false) }, Modifier.testTag("agentSiteDecline"))
     }
 }
 
