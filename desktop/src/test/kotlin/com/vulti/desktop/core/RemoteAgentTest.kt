@@ -154,6 +154,8 @@ class RemoteAgentTest : LoopbackHarness() {
         assertEquals(listOf(before.password, before.username, "work"), listOf(after.password, after.username, after.label),
             "nothing else changes")
 
+        // The owner has the note before the agent hears so and drops its copy.
+        assertTrue(eventually { agent.unsynced() == 0 }, "the note leaves the agent")
         // An add that is no text beside a replace: refused, not taken for a replace and called an added line.
         val (mixed, mixedErr) = call(mcp, "vulti_note", mapOf("site" to "mail.example", "username" to "bot@mail.example",
             "add" to 5L, "replace" to "gone", "was" to after.notes))
