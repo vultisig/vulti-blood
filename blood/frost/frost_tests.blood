@@ -530,3 +530,66 @@ fn loose_pair(x: frost.field.Fe, y: frost.field.Fe, k: frost.field.Fe) {
     assert frost.field.eq_mask(frost.field.add(b, y), x) != 0
     assert frost.field.eq_mask(frost.field.square(a), frost.field.mul(a, a)) != 0
 }
+
+/// Whether `frost.element` takes the bytes.
+fn taken(h: str) -> bool { try { let _ = frost.element(arr32(unhex(h)))?; true } catch { _ => false } }
+
+// The points were worked out in Python from the curve's equation.
+test "the order check: points of small order, of mixed order and of order l" {
+    // i T for i from 0 to 7, T of order 8.
+    let small: [str; 8] = [
+        "0100000000000000000000000000000000000000000000000000000000000000",
+        "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+        "0000000000000000000000000000000000000000000000000000000000000080",
+        "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+        "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+        "0000000000000000000000000000000000000000000000000000000000000000",
+        "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+    ]
+    for i in 0..8 {
+        let .Some(p) = frost.edwards.decompress(arr32(unhex(small[i]))) else { assert false; return }
+        assert frost.edwards.is_small_order(p)
+        assert frost.edwards.is_torsion_free(p) == (i == 0)
+        assert !taken(small[i])
+    }
+    // The other encodings of such points, which decompress as dalek's do.
+    let other: [str; 6] = [
+        "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+        "0100000000000000000000000000000000000000000000000000000000000080",
+        "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    ]
+    for h in other {
+        let .Some(p) = frost.edwards.decompress(arr32(unhex(h))) else { assert false; return }
+        assert frost.edwards.is_small_order(p)
+        assert !taken(h)
+    }
+    // 7 B + i T for i from 1 to 7.
+    let mixed: [str; 7] = [
+        "e9b2fe981587efae6478f48ba1fa60cec6126d0e26dde72a0a24f640dcd783e5",
+        "d7fcf1f00e29dd947529006e74d779973e3c1a1bad96b7807ab8644b5604ee50",
+        "16b981d0b88cdf3ab9fa87190822fe4905b475efda3aec7c34abfa92c19320f4",
+        "359dbf604a3b3bedc20d5408b9d4770fbe52c922979b3178d02ab8d41c9c3a4e",
+        "044d0167ea7810519b870b745e059f3139ed92f1d92218d5f5db09bf23287c1a",
+        "16030e0ff1d6226b8ad6ff918b288668c1c3e5e45269487f85479bb4a9fb11af",
+        "d7467e2f477320c5460578e6f7dd01b6fa4b8a1025c51383cb54056d3e6cdf0b",
+    ]
+    for h in mixed {
+        let .Some(p) = frost.edwards.decompress(arr32(unhex(h))) else { assert false; return }
+        assert !frost.edwards.is_small_order(p) && !frost.edwards.is_torsion_free(p)
+        assert !taken(h)
+    }
+    // 7 B and (l - 1) B.
+    let prime: [str; 2] = [
+        "b862409fb5c4c4123df2abf7462b88f041ad36dd6864ce872fd5472be363c5b1",
+        "58666666666666666666666666666666666666666666666666666666666666e6",
+    ]
+    for h in prime {
+        let .Some(p) = frost.edwards.decompress(arr32(unhex(h))) else { assert false; return }
+        assert frost.edwards.is_torsion_free(p) && !frost.edwards.is_small_order(p)
+        assert taken(h)
+    }
+}
