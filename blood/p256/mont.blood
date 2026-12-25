@@ -2,17 +2,16 @@
 //
 // Integers modulo an odd prime of N 64-bit limbs, in Montgomery form. One
 // set of functions serves both the field of the curve (mod p) and its
-// scalars (mod n): the modulus is a parameter. Nothing here knows P-256 but
-// `N` and `BYTES` (params.blood has the numbers); for P-384 they are 6 and
-// 48.
+// scalars (mod n): the modulus is a parameter (params.blood has the numbers).
 //
 // Constant time: every function is straight-line limb arithmetic with
-// carries, and chooses with masks. The loops and indices count limbs. The
-// exception is `mpow`, which branches on the bits of its EXPONENT: it is
-// private and only ever given the fixed public exponents of params.blood
-// (m - 2, (p + 1) / 4, (p - 3) / 4), never a secret. `@overflow(wrap)` is on
+// carries, and chooses with masks. The loops and indices count limbs, bits
+// or the squarings of a fixed power. `@overflow(wrap)` is on
 // everything for the same reason as in blood/mlkem: checked arithmetic puts
 // a trap branch after each operation, on a value computed from secrets.
+//
+// The functions named `fp_` are for p alone and depend on its shape; the
+// others take the modulus.
 namespace p256
 
 /// [u64; 4] of a number: little-endian, 64 bits each.
@@ -289,20 +288,6 @@ pub fn from_mont(a: [u64; 4], md: Modulus) -> [u64; 4] {
     mmul(a, one, md)
 }
 
-/// a^e. VARIABLE TIME IN e: `e` is one of the public exponents of
-/// params.blood, never a secret. In `a` it is constant time.
-fn mpow(a: [u64; 4], e: [u64; 4], md: Modulus) -> [u64; 4] {
-    let r = md.one
-    for k in 0..N {
-        let w = e[N - 1 - k]
-        for s in 0..64 {
-            r = msqr(r, md)
-            if (w >> (63 - s)) & 1 == 1 { r = mmul(r, a, md) }
-        }
-    }
-    r
-}
-
 // ---------------------------------------------------------------- inversion
 //
 // Bernstein and Yang's division steps ("Fast constant-time gcd computation
@@ -506,8 +491,53 @@ pub fn minv(a: [u64; 4], md: Modulus) -> [u64; 4] {
     r
 }
 
-/// a to a public power.
-pub fn mpow_public(a: [u64; 4], e: [u64; 4], md: Modulus) -> [u64; 4] { mpow(a, e, md) }
+/// a^(2^n), n public.
+@inline(always)
+fn fp_sqrs(a: [u64; 4], n: u64) -> [u64; 4] {
+    let r = a
+    for _ in 0..n { r = fp_sqr(r) }
+    r
+}
+
+/// a^(2^30 - 1), a^(2^32 - 1) and a^(2^64 - 2^32 + 1): what the two powers
+/// below begin with. The chains are fixed: nothing depends on a.
+@inline(always)
+fn fp_ones(a: [u64; 4]) -> ([u64; 4], [u64; 4], [u64; 4]) {
+    let x2 = fp_mul(fp_sqr(a), a)
+    let x3 = fp_mul(fp_sqr(x2), a)
+    let x6 = fp_mul(fp_sqrs(x3, 3), x3)
+    let x12 = fp_mul(fp_sqrs(x6, 6), x6)
+    let x15 = fp_mul(fp_sqrs(x12, 3), x3)
+    let x30 = fp_mul(fp_sqrs(x15, 15), x15)
+    let x32 = fp_mul(fp_sqrs(x30, 2), x2)
+    (x30, x32, fp_mul(fp_sqrs(x32, 32), a))
+}
+
+/// a^((p + 1) / 4) = a^(2^254 - 2^222 + 2^190 + 2^94), the square root if
+/// there is one, p being 3 mod 4.
+@inline(never)
+pub fn fp_pow_sqrt(a: [u64; 4]) -> [u64; 4] {
+    let (_, _, t) = fp_ones(a)
+    fp_sqrs(fp_mul(fp_sqrs(t, 96), a), 94)
+}
+
+/// a^((p - 3) / 4) = a^(2^254 - 2^222 + 2^190 + 2^94 - 1), c1 of RFC 9380
+/// §F.2.1.2.
+@inline(never)
+pub fn fp_pow_c1(a: [u64; 4]) -> [u64; 4] {
+    let (x30, x32, t) = fp_ones(a)
+    let u = fp_mul(fp_sqrs(t, 128), x32)
+    let v = fp_mul(fp_sqrs(u, 32), x32)
+    fp_mul(fp_sqrs(v, 30), x30)
+}
+
+/// Into Montgomery form mod p.
+@inline(always)
+pub fn fp_to(a: [u64; 4]) -> [u64; 4] { fp_mul(a, FP.r2) }
+
+/// Out of Montgomery form mod p.
+@inline(always)
+pub fn fp_from(a: [u64; 4]) -> [u64; 4] { fp_reduce(a[0], a[1], a[2], a[3], 0, 0, 0, 0) }
 
 /// The limbs of BYTES big-endian bytes.
 pub fn limbs_of(b: [u8]) -> [u64; 4] requires b.len == BYTES {

@@ -178,18 +178,18 @@ fn curve_rhs(x: [u64; 4]) -> [u64; 4] {
 
 /// A square root of `a` and 1, or anything and 0 if it has none.
 pub fn fsqrt(a: [u64; 4]) -> ([u64; 4], u64) {
-    let r = mpow_public(a, P_SQRT_E, FP)
+    let r = fp_pow_sqrt(a)
     (r, eq(fsqr(r), a))
 }
 
 /// 1 if the number (out of Montgomery form) is odd.
-pub fn is_odd(a: [u64; 4]) -> u64 { from_mont(a, FP)[0] & 1 }
+pub fn is_odd(a: [u64; 4]) -> u64 { fp_from(a)[0] & 1 }
 
 /// The field element of BYTES big-endian bytes below p.
 fn field_of(b: [u8]) -> [u64; 4] fails { Error } requires b.len == BYTES {
     let x = limbs_of(b)
     if lt(x, FP.m) == 0 { fail .BadPoint }
-    to_mont(x, FP)
+    fp_to(x)
 }
 
 /// Octet-String-to-Elliptic-Curve-Point of SEC1 §2.3.4, as the `p256` crate
@@ -224,7 +224,7 @@ pub fn decode(b: [u8]) -> Affine fails { Error } {
     let other = mneg(beta, FP)
     if tag == 5 {
         // The smaller of y and p - y.
-        let smaller = lt(from_mont(beta, FP), from_mont(other, FP))
+        let smaller = lt(fp_from(beta), fp_from(other))
         return Affine { x: x, y: csel(mask_of(smaller), beta, other), inf: 0 }
     }
     let want_odd = (tag & 1).to_u64()
@@ -250,8 +250,8 @@ pub fn encode(a: Affine, compress: bool, mut out: [u8]) -> u64 fails { Error } {
     }
     let n = if compress { 1 + BYTES } else { 1 + 2 * BYTES }
     if out.len() < n { fail .Room }
-    let y = from_mont(a.y, FP)
-    bytes_of(from_mont(a.x, FP), mut out[1..(1 + BYTES)])
+    let y = fp_from(a.y)
+    bytes_of(fp_from(a.x), mut out[1..(1 + BYTES)])
     if compress {
         out[0] = (2 | (y[0] & 1)).to_u8()
     } else {
@@ -292,7 +292,7 @@ pub fn ecdh(secret: [u8], peer: [u8], mut out: [u8]) fails { Error } {
     wipe_point(mut shared)
     // Cannot be: the group has prime order and neither factor is zero.
     if a.inf == 1 { fail .BadPoint }
-    let x = from_mont(a.x, FP)
+    let x = fp_from(a.x)
     bytes_of(x, mut out[0..BYTES])
     std.mem.volatile_zero_slice(mut x)
     std.mem.volatile_zero_slice(mut a.x)

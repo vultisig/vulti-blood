@@ -49,7 +49,7 @@ fn sign_with(xm: [u64; 4], zm: [u64; 4], k: [u64; 4], mut out: [u8]) -> u64 requ
     let big_r = mul_base(k)
     let a = to_affine(big_r)
     // r is public from here: it is half of the signature.
-    let r = reduce_small(from_mont(a.x, FP), FQ)
+    let r = reduce_small(fp_from(a.x), FQ)
     let rm = to_mont(r, FQ)
     let km = to_mont(k, FQ)
     let kinv = minv(km, FQ)
@@ -156,7 +156,7 @@ pub fn verify_prehash(key: [u8], prehash: [u8], sig: [u8]) -> bool fails { Error
     let a = to_affine(add(mul_base(u1), mul(point_of(q), u2)))
     // The identity has no x: the crate compares with 0, which r is not.
     if a.inf == 1 { return false }
-    eq(reduce_small(from_mont(a.x, FP), FQ), r) == 1
+    eq(reduce_small(fp_from(a.x), FQ), r) == 1
 }
 
 pub fn verify(key: [u8], msg: [u8], sig: [u8]) -> bool fails { Error } {

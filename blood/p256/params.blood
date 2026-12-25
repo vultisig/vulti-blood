@@ -27,11 +27,6 @@ pub const FQ: Modulus = Modulus {
     inv62: 0x332e375511ff43b1,
 }
 
-/// (p + 1) / 4: the exponent of a square root, p being 3 mod 4.
-pub const P_SQRT_E: [u64; 4] = [0x0000000000000000, 0x0000000040000000, 0x4000000000000000, 0x3fffffffc0000000]
-/// (p - 3) / 4: c1 of RFC 9380 §F.2.1.2.
-pub const P_C1: [u64; 4] = [0xffffffffffffffff, 0x000000003fffffff, 0x4000000000000000, 0x3fffffffc0000000]
-
 /// b of the curve.
 pub const CURVE_B: [u64; 4] = [0xd89cdf6229c4bddf, 0xacf005cd78843090, 0xe5a220abf7212ed6, 0xdc30061d04874834]
 pub const GX: [u64; 4] = [0x79e730d418a9143c, 0x75ba95fc5fedb601, 0x79fb732b77622510, 0x18905f76a53755c6]

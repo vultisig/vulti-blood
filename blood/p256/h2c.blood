@@ -98,7 +98,7 @@ pub fn sswu(u: [u64; 4]) -> Affine {
 
     // sqrt_ratio(gx, den)
     let uv = fmul(gx, den)
-    let y1 = fmul(mpow_public(fmul(fsqr(den), uv), P_C1, FP), uv)
+    let y1 = fmul(fp_pow_c1(fmul(fsqr(den), uv)), uv)
     let y2 = fmul(y1, SSWU_C2)
     let is_square = eq(fmul(fsqr(y1), den), gx)
     let sq = mask_of(is_square)
