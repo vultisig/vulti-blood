@@ -78,21 +78,41 @@ fn main() {
     let parts = vec![(1u8, ca.clone()), (2u8, cb)];
     let map: BTreeMap<u8, Vec<u8>> = parts.iter().cloned().collect();
     let t = tweak(&root.public.group, &key_id);
+    // What signing works out on the way: c by RFC 8032 from the signature the
+    // two make, the coefficient of ids 1 and 2 at zero, and from the share of
+    // the signature z = d + rho e + l c s the rest. Each gives the key share
+    // or a nonce to whoever has the public transcript.
+    let z = [(&a, &ra), (&b, &rb)].map(|(s, r)| rust::sign_share(s, &key_id, &key_id, r, &data, &blob, &parts).unwrap());
+    let signed = rust::aggregate(&root.public, &key_id, &data, &blob, &parts, &vec![(1, z[0].clone()), (2, z[1].clone())]).unwrap();
+    let c = Scalar::from_bytes_mod_order_wide(&Sha512::new().chain_update(&signed[..32]).chain_update(&blob[19..]).chain_update(&data).finalize().into());
     let secrets = |s: &Share, r: &[u8; 64]| {
-        let moved = (Scalar::from_canonical_bytes(s.secret).unwrap() + t).to_bytes();
-        [("root share", s.secret), ("key share", moved), ("hiding nonce", h3(&r[..32], &moved)), ("binding nonce", h3(&r[32..], &moved))]
+        let moved = Scalar::from_canonical_bytes(s.secret).unwrap() + t;
+        let l = if s.id == 1 { Scalar::from(2u8) } else { -Scalar::ONE };
+        let nonce = |r: &[u8]| Scalar::from_canonical_bytes(h3(r, &moved.to_bytes())).unwrap();
+        let (d, e) = (nonce(&r[..32]), nonce(&r[32..]));
+        let z = Scalar::from_canonical_bytes(z[s.id as usize - 1].clone().try_into().unwrap()).unwrap();
+        let both = z - l * c * moved;
+        [s.secret, moved.to_bytes(), d.to_bytes(), e.to_bytes(), (both - d).to_bytes(), both.to_bytes(), (l * moved).to_bytes(), (c * moved).to_bytes(), (l * c * moved).to_bytes()]
     };
+    {
+        // z1 + z2 = s of the signature, and s = r + c x with x the shares at zero.
+        let own = |s: &Share| Scalar::from_canonical_bytes(s.secret).unwrap() + t;
+        let x = Scalar::from(2u8) * own(&a) - own(&b);
+        let r = Scalar::from_canonical_bytes(signed[32..].try_into().unwrap()).unwrap() - c * x;
+        assert!(curve25519_dalek::EdwardsPoint::mul_base(&r).compress().0 == signed[..32], "c is not the one signed");
+    }
     if let Some(op) = std::env::args().nth(1) {
         return taint(&op, a, b, &key_id, &data, &blob, &parts, &ca, ra, rb);
     }
     println!("Of each secret's 32 bytes: whole copies, the longest stretch found, how many of its bytes were found.\n");
-    println!("| | root share | key share | hiding nonce | binding nonce |\n|---|---|---|---|---|");
+    println!("s the key share, d and e the nonces, rho the binding factor, c the challenge, l the Lagrange coefficient.\n");
+    println!("| | root share | s | d | e | rho e | d + rho e | l s | c s | l c s |\n|---|---|---|---|---|---|---|---|---|---|");
     let mut seen = vec![0u8; DEPTH];
-    let mut row = |name: &str, secrets: [(&str, [u8; 32]); 4], f: &mut dyn FnMut()| {
+    let mut row = |name: &str, secrets: [[u8; 32]; 9], f: &mut dyn FnMut()| {
         scrub();
         f();
         grab(&mut seen);
-        let found: Vec<String> = secrets.iter().map(|(_, s)| {
+        let found: Vec<String> = secrets.iter().map(|s| {
             let one = |s: &[u8; 32]| {
                 let (longest, bytes) = pieces_of(&seen, s);
                 format!("{}, {longest}, {bytes}", count(&seen, s))
