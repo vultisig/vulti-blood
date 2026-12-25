@@ -567,6 +567,11 @@ impl Allowed {
     fn may_fill_on(&self, site: &str) -> bool {
         self.sites.contains(site) || self.confirmed.contains(site)
     }
+
+    /// Whether `e` is where the user had it.
+    fn had(&self, e: &Entry) -> bool {
+        e.host == self.site || site_of_login(&e.host).is_some_and(|s| self.sites.contains(&s))
+    }
 }
 
 /// The sites a login is filled on: its own, and its alternate sites.
@@ -634,12 +639,29 @@ impl Held {
         }
     }
 
-    /// `e` as the user allows it now.
-    fn allow(&mut self, e: &Entry) -> Allowed {
+    /// An access taken on from before the app was started comes without what
+    /// was remembered in it: the logins that are not where it has them (`v`,
+    /// the vault it is for), or all of them when that cannot be seen.
+    fn recall_moves(&mut self, v: Option<&Vault>) {
+        let Some(g) = self.grant.as_ref().filter(|g| g.session.is_none()) else {
+            return;
+        };
+        let v = v.filter(|v| v.id == g.vault);
+        for (id, a) in &g.logins {
+            let confirmed = |e: &Entry| site_of_login(&e.host).is_some_and(|s| a.may_fill_on(&s));
+            let there = |v: &Vault| v.entry(id).is_none_or(|e| a.had(e) || confirmed(e));
+            if !v.is_some_and(there) {
+                self.moved.entry(id.clone()).or_insert_with(|| a.clone());
+            }
+        }
+    }
+
+    /// `e` as the user allows it now, `after` it as it is once they have
+    /// answered: an agent can move it while they read.
+    fn allow(&mut self, e: &Entry, after: Option<&Entry>) -> Allowed {
         let now = Allowed::of(e);
-        let here = site_of_login(&e.host);
-        let moved = self.moved.get(&e.id);
-        let Some(before) = moved.filter(|m| here.is_some_and(|s| !m.sites.contains(&s))) else {
+        let elsewhere = |m: &&Allowed| !m.had(e) || after.is_some_and(|e| !m.had(e));
+        let Some(before) = self.moved.get(&e.id).filter(elsewhere) else {
             self.moved.remove(&e.id);
             return now;
         };
@@ -1040,7 +1062,7 @@ impl Run {
         let away = {
             let mut held = self.held();
             let held = &mut *held;
-            let Some(g) = &mut held.grant else {
+            let Some(g) = &held.grant else {
                 return refuse(NO_ACCESS);
             };
             if g.session == Some(v.session) {
@@ -1048,7 +1070,10 @@ impl Run {
             } else if g.vault == v.id {
                 // Unlocked again: the rotations from before the lock end. What
                 // a form got stays a pending save for the user.
-                g.session = Some(v.session);
+                held.recall_moves(Some(&v));
+                if let Some(g) = &mut held.grant {
+                    g.session = Some(v.session);
+                }
                 let away = held.drop_unfilled(u64::MAX);
                 held.rotations.clear();
                 Some(away)
@@ -1077,6 +1102,7 @@ impl Run {
         let away = {
             let mut held = self.held();
             let away = held.drop_unfilled(u64::MAX);
+            held.recall_moves(vault.as_ref());
             held.grant = None;
             held.rotations.clear();
             held.made.clear();
@@ -1133,9 +1159,12 @@ impl Run {
             let mut held = self.held();
             let held = &mut *held;
             held.grants += 1;
+            held.recall_moves(Some(&after));
             // As the user saw them: before the question, not after it.
             let logins = allowed.iter().filter_map(|l| v.entry(&l.id));
-            let logins: BTreeMap<_, _> = logins.map(|e| (e.id.clone(), held.allow(e))).collect();
+            let logins: BTreeMap<_, _> = logins
+                .map(|e| (e.id.clone(), held.allow(e, after.entry(&e.id))))
+                .collect();
             let before = held.grant.as_ref().and_then(|g| g.session);
             let same_unlock = before == Some(v.session);
             // The rotations of the logins picked again go on. The others end,
@@ -1299,13 +1328,14 @@ impl Run {
         let old = start_page(&e).unwrap_or_else(|| format!("https://{}/", e.host));
         let new = page.clone().unwrap_or_else(|| format!("https://{host}/"));
         if host != e.host || page != e.login_url {
-            let left = site_of_login(&e.host).filter(|s| Some(s) != site_of_login(&host).as_ref());
-            if let Some(left) = left {
+            // An address with no site of its own (one with a port) is left too.
+            let left = site_of_login(&e.host);
+            if left != site_of_login(&host) {
                 let mut held = self.held();
                 held.remember(id);
                 // A yes is for as long as the login is there.
-                if let Some(a) = held.allowed_mut(id) {
-                    a.confirmed.remove(&left);
+                if let (Some(a), Some(left)) = (held.allowed_mut(id), &left) {
+                    a.confirmed.remove(left);
                 }
                 held.changed = true;
             }

@@ -199,11 +199,13 @@ actor AgentRotationsBefore {
         }
         // The vault may have locked while the user looked.
         guard let now = await session(), now === s else { throw AgentFailure(Self.lockedText) }
+        let after = await s.contents.entries
         let minutes = min(max(choice.minutes, 1), Self.maxMinutes)
         let picked = choice.ids.intersection(all.map(\.id))
         // As the user saw them: before the question, not after it.
+        recallMoves(s.stored.vaultPublicKey == grant?.vault ? after : nil)
         var logins: [String: AgentAllowed] = [:]
-        for e in entries where picked.contains(e.id) { logins[e.id] = allow(e) }
+        for e in entries where picked.contains(e.id) { logins[e.id] = allow(e, after: after.first { $0.id == e.id && !$0.deleted }) }
         // The rotations of the logins picked again go on. The others end, and
         // so do those from before a lock.
         let sameUnlock = grant?.session == ObjectIdentifier(s)
@@ -225,7 +227,10 @@ actor AgentRotationsBefore {
     /// that did stays a pending save for the user.
     func end() async {
         guard grant != nil || !rotations.isEmpty else { return }
-        await dropUnfilled(in: await session())
+        let s = await session()
+        await dropUnfilled(in: s)
+        let entries = await s?.contents.entries
+        recallMoves(s?.stored.vaultPublicKey == grant?.vault ? entries : nil)
         grant = nil
         rotations = [:]
         made = []
@@ -255,9 +260,29 @@ actor AgentRotationsBefore {
         if moved[login] == nil { moved[login] = grant?.logins[login] }
     }
 
-    /// `e` as the user allows it now.
-    private func allow(_ e: Entry) -> AgentAllowed {
-        if let before = moved[e.id], let here = Sites.ofLogin(e.host), !before.sites.contains(here) {
+    /// Whether `e` is where the user had it.
+    private static func had(_ a: AgentAllowed, _ e: Entry) -> Bool {
+        e.host == a.site || Sites.ofLogin(e.host).map(a.sites.contains) == true
+    }
+
+    /// A grant taken on from before the app was started comes without what
+    /// was remembered in it: the logins that are not where it has them in
+    /// `entries` (of the vault it is for), or all of them when that is nil.
+    private func recallMoves(_ entries: [Entry]?) {
+        guard let g = grant, g.session == nil else { return }
+        for (id, a) in g.logins where moved[id] == nil {
+            if let entries {
+                guard let e = entries.first(where: { $0.id == id && !$0.deleted }), !Self.had(a, e),
+                      Sites.ofLogin(e.host).map(a.mayFill(on:)) != true else { continue }
+            }
+            moved[id] = a
+        }
+    }
+
+    /// `e` as the user allows it now, `after` it as it is once they have
+    /// answered: an agent can move it while they read.
+    private func allow(_ e: Entry, after: Entry?) -> AgentAllowed {
+        if let before = moved[e.id], !Self.had(before, e) || after.map({ Self.had(before, $0) }) == false {
             // Its alternate sites are the user's: no tool adds one.
             return AgentAllowed(site: before.site, username: before.username, sites: before.sites.union(Self.alternateSites(e)))
         }
@@ -333,6 +358,10 @@ actor AgentRotationsBefore {
             }
             // Unlocked again: rotations begun before the lock end; those
             // that filled a change form stay pending saves for the user.
+            if g.session == nil {
+                recallMoves(await s.contents.entries)
+                guard grant != nil else { throw AgentFailure("No access yet: call vulti_request_access first.") }
+            }
             g.session = ObjectIdentifier(s)
             grant = g
             await dropUnfilled(in: s)
@@ -634,10 +663,12 @@ actor AgentRotationsBefore {
         e.loginUrl = normalizeLoginUrl(address: url, site: host)
         e.altHosts.removeAll { $0 == host }
         if e.host != e0.host || e.loginUrl != e0.loginUrl {
-            if let left = Sites.ofLogin(e0.host), left != Sites.ofLogin(e.host) {
+            // An address with no site of its own (one with a port) is left too.
+            let left = Sites.ofLogin(e0.host)
+            if left != Sites.ofLogin(e.host) {
                 remember(loginId)
                 // A yes is for as long as the login is there.
-                update(loginId) { $0.confirmed.remove(left) }
+                if let left { update(loginId) { $0.confirmed.remove(left) } }
             }
             e.updatedAt = max(UInt64(clock().timeIntervalSince1970), e.updatedAt + 1)
             try await s.save(e)

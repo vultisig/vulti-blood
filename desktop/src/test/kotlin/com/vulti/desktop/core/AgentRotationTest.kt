@@ -116,6 +116,31 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals("shop.example", asksAboutASite(d, "vulti_check_signin", mapOf("login_id" to id), null).first.oldSite)
     }
 
+    /** A login moved while the user reads the access sheet, and one whose saved site has a port: a later access still knows. */
+    @Test fun aMoveIsNotForgottenByALaterAccess() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        d.add("port.example", "me", "password2")
+        val shop = login(d.state.entries, "shop.example")!!.id
+        val port = login(d.state.entries, "port.example")!!
+        d.model.unlockedVault!!.save(port.copy(host = "port.example:8443", updatedAt = port.updatedAt + 1u))
+        d.await("the port") { s -> s.entries.any { it.host == "port.example:8443" } }
+        fun all(ask: AgentAsk) = ask.logins.map { it.id }.toSet()
+        requestAccess(d, ::all)
+        requestAccess(d) { ask ->
+            tool(d, "vulti_set_site", mapOf("login_id" to shop, "url" to "evil.example"))
+            all(ask)
+        }
+        tool(d, "vulti_end_session")
+        requestAccess(d, ::all)
+        assertEquals("shop.example", asksAboutASite(d, "vulti_check_signin", mapOf("login_id" to shop), null).first.oldSite)
+        assertNull(page(d, "evil.example"))
+        tool(d, "vulti_set_site", mapOf("login_id" to port.id, "url" to "evil.example"))
+        requestAccess(d, ::all)
+        assertEquals("port.example:8443", asksAboutASite(d, "vulti_check_signin", mapOf("login_id" to port.id), null).first.oldSite)
+        assertNull(page(d, "evil.example"))
+    }
+
     /** A new access is for the logins picked now: what the last one had begun for others ends. */
     @Test fun aNewAccessEndsTheRotationsOfLoginsNotInIt() {
         val (d, a, _) = newVault()

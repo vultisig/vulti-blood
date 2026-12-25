@@ -36,6 +36,8 @@ enum AgentTest {
         var newSites: [AgentNewSite] = []
         var yes: Bool?
         var now = Date()
+        /// Done once while a question is on the screen.
+        var meanwhile: (@Sendable () async -> Void)?
     }
 
     static func agent(_ w: World) -> AgentRotations {
@@ -396,6 +398,66 @@ enum AgentTest {
         }
     }
 
+    /// A login moved while the user reads the access sheet, one whose saved
+    /// site has a port, and one moved before a relaunch: a later access still
+    /// knows where the user had it.
+    static func movesRemembered() async throws {
+        print("-- agent: a move is not forgotten by a later access")
+        let shop = EntryList.new(site: "shop.example", username: "me", password: "password1")
+        var port = EntryList.new(site: "port.example", username: "me", password: "password2")
+        port.host = "port.example:8443"
+        let store = MemorySecrets()
+        let d = try await Desk([shop, port], keep: store)
+        func asksAgain(_ e: Entry, _ was: String, _ what: String) async {
+            let asked = d.w.newSites.count
+            let r = await d.call("vulti_check_signin", ["login_id": e.id])
+            let filled = await d.agent.fill(host: "evil.example")
+            check(r.refused.contains("Ask them") && d.w.newSites.count == asked + 1 && d.w.newSites.last?.oldSite == was && filled == nil, what)
+        }
+        // The sheet is up: another agent's call comes in.
+        let w = d.w
+        let moving = AgentRotations(session: { w.session }, approve: { _ in
+            if let act = w.meanwhile { w.meanwhile = nil; await act() }
+            return w.answer
+        }, confirm: { site in w.newSites.append(site); return nil }, clock: { w.now })
+        _ = await tool(moving, "vulti_request_access", ["reason": "x"])
+        w.meanwhile = { _ = await tool(moving, "vulti_set_site", ["login_id": shop.id, "url": "evil.example"]) }
+        _ = await tool(moving, "vulti_request_access", ["reason": "x"])
+        _ = await tool(moving, "vulti_end_session", [:])
+        _ = await tool(moving, "vulti_request_access", ["reason": "x"])
+        let r = await tool(moving, "vulti_check_signin", ["login_id": shop.id])
+        let filled = await moving.fill(host: "evil.example")
+        check(r.refused.contains("Ask them") && w.newSites.last?.oldSite == "shop.example" && filled == nil, "moved under the access sheet")
+        _ = await tool(moving, "vulti_set_site", ["login_id": shop.id, "url": "shop.example"])
+        await moving.end()
+
+        await d.access()
+        await d.move(port, "evil.example")
+        await d.access()
+        await asksAgain(port, "port.example:8443", "moved from an address with a port")
+
+        // A relaunch with the access kept, then a new one on top of it, after its end, and after an end while locked.
+        for then in ["asked", "ended", "ended locked"] {
+            await d.move(shop, "shop.example")
+            await d.access()
+            await d.move(shop, "evil.example")
+            let again = AgentRotations(session: { w.session }, approve: { _ in w.answer },
+                                       confirm: { site in w.newSites.append(site); return nil }, clock: { w.now }, keep: store)
+            if then == "ended" { await again.end() }
+            if then == "ended locked" {
+                let open = w.session
+                w.session = nil
+                await again.end()
+                w.session = open
+            }
+            _ = await tool(again, "vulti_request_access", ["reason": "x"])
+            let r = await tool(again, "vulti_check_signin", ["login_id": shop.id])
+            let filled = await again.fill(host: "evil.example")
+            check(r.refused.contains("Ask them") && w.newSites.last?.oldSite == "shop.example" && filled == nil, "moved before a relaunch, \(then)")
+        }
+        await d.agent.end()
+    }
+
     /// Each edit saves the whole login as it read it: one agent's does not
     /// undo another's. Every agent has a connection of its own.
     static func twoAtOnce() async throws {
@@ -455,6 +517,7 @@ enum AgentTest {
     static func run() async throws {
         try await newSites()
         try await madeForOneLogin()
+        try await movesRemembered()
         try await twoAtOnce()
         print("-- agent password rotation")
         let session = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)

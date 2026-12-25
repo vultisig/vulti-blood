@@ -31,6 +31,8 @@ data class AgentAllowed(
     val confirmed: Set<String> = emptySet(), val refused: Set<String> = emptySet(),
 ) {
     fun mayFillOn(site: String) = site in sites || site in confirmed
+    /** Whether [e] is where the user had it. */
+    fun had(e: Entry) = e.host == site || com.vulti.engine.loginSite(e.host) in sites
 }
 
 class AgentFailure(message: String) : Exception(message)
@@ -184,10 +186,9 @@ class AgentRotationsBefore(
         grant?.logins?.get(login)?.let { moved.putIfAbsent(login, it) }
     }
 
-    /** [e] as the user allows it now. */
-    private fun allow(e: Entry): AgentAllowed {
-        val here = com.vulti.engine.loginSite(e.host)
-        val before = moved[e.id]?.takeIf { here != null && here !in it.sites }
+    /** [e] as the user allows it now, [after] it as it is once they have answered: an agent can move it while they read. */
+    private fun allow(e: Entry, after: Entry?): AgentAllowed {
+        val before = moved[e.id]?.takeIf { m -> !m.had(e) || (after != null && !m.had(after)) }
         if (before == null) { moved.remove(e.id); return AgentAllowed(e.host, e.username, sitesOf(e)) }
         // Its alternate sites are the user's: no tool adds one.
         return AgentAllowed(before.site, before.username, before.sites + alternateSites(e))
@@ -208,10 +209,11 @@ class AgentRotationsBefore(
         if (session() !== s) throw AgentFailure(LOCKED)
         val minutes = choice.minutes.coerceIn(1, MAX_MINUTES)
         val picked = choice.ids.intersect(all.map { it.id }.toSet())
+        val after = s.contents.entries.filterNot { it.deleted }.associateBy { it.id }
         val over: List<Rotation>
         val g = synchronized(lock) {
             // As the user saw them: before the question, not after it.
-            val logins = entries.filter { it.id in picked }.associate { it.id to allow(it) }
+            val logins = entries.filter { it.id in picked }.associate { it.id to allow(it, after[it.id]) }
             // The rotations of the logins picked again go on. The others end, and so do those from before a lock.
             val sameUnlock = grant?.session === s
             over = rotations.values.filter { !sameUnlock || it.entryId !in picked }
@@ -291,10 +293,11 @@ class AgentRotationsBefore(
         val old = com.vulti.engine.agentPage(e) ?: "https://${e.host}/"
         if (host != e.host || page != e.loginUrl) {
             val left = com.vulti.engine.loginSite(e.host)
-            if (left != null && left != com.vulti.engine.loginSite(host)) {
+            // An address with no site of its own (one with a port) is left too.
+            if (left != com.vulti.engine.loginSite(host)) {
                 remember(loginId)
                 // A yes is for as long as the login is there.
-                update(loginId) { it.copy(confirmed = it.confirmed - left) }
+                if (left != null) update(loginId) { it.copy(confirmed = it.confirmed - left) }
             }
             s.edit(e, host, e.username, e.password, e.notes, e.quick, e.totp, loginUrl = page, altHosts = e.altHosts - host)
         }
