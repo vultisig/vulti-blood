@@ -8,7 +8,7 @@ Blood 0.0.22: identities, offers and their QR texts, the three-step handshake
 the session, the roster. Linux x86-64 only.
 
 - Against the real module: **0 mismatches in 6,011,175 comparisons** on two
-  seeds (3,005,971 and 3,005,204), 1,253,840 of them refusals.
+  seeds (3,005,971 and 3,005,204), 1,252,840 of them refusals.
 - The core's six pinned outputs of a handshake (`tests/hash_pins.rs`
   `pairing`: response, finish, code, a message each way, the roster's digits)
   are reproduced by Blood.
@@ -38,7 +38,8 @@ reviewed it.
    copies may come from this harness moving the values on, as an app would
    too; which line makes which was not traced, and the shipped builds were not
    looked at. The core's own wipe tests (`protocol_wipes.rs`) look at the heap
-   only, where nothing was found here either.
+   only, where nothing was found here either; `stack_wipe.rs` does not cover
+   pairing.
 2. Nothing else in `pairing.rs` looked wrong.
 
 ## Building on it
