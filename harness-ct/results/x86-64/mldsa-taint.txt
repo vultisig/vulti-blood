@@ -1,0 +1,27 @@
+blood keygen: answer 1; 34 places, 12687 times
+blood sign_a: answer 1; 16 places, 1642 times
+blood sign_b: answer 1; 16 places, 1953 times
+blood sign_c: answer 1; 16 places, 2472 times
+blood sign_d: answer 1; 16 places, 1744 times
+
+Distinct places (side: what, function+offset, instruction, called from, operations):
+  blood: address mldsa.sample_in_ball+0x1b0  `mov (%r12,%rcx,4),%edx`  < mldsa.sign_mu  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.expand_a+0x2ce  `ja e5457`  < mldsa.seam.vd_keygen  [keygen]
+  blood: branch mldsa.sample_eta+0x200  `ja e7510`  < mldsa.seam.vd_keygen  [keygen]
+  blood: branch mldsa.sample_eta+0x213  `ja e752f`  < mldsa.seam.vd_keygen  [keygen]
+  blood: branch mldsa.sample_eta+0x21c  `ja e752f`  < mldsa.seam.vd_keygen  [keygen]
+  blood: branch mldsa.sample_in_ball+0x1fe  `jae e7830`  < mldsa.sign_mu  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0xf04  `jne e8d10`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x118e  `jne e8d10`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1318  `je e98ea`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1332  `je e98c0`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x145d  `je e9a2f`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1477  `je e9a09`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x14b1  `je e9a83`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x14cb  `je e9a59`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1bfd  `je ea1cf`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1c17  `je ea1a9`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1c44  `je ea212`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1c5a  `je ea1f0`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1c9d  `je ea26b`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1cb3  `je ea249`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]

@@ -1,0 +1,15 @@
+blood scalar_mul: answer 1; 0 places, 0 times
+blood scalar_invert: answer 1; 0 places, 0 times
+blood scalar_add: answer 1; 0 places, 0 times
+blood scalar_sub: answer 1; 0 places, 0 times
+blood scalar_neg: answer 1; 0 places, 0 times
+blood scalar_wide: answer 1; 0 places, 0 times
+blood mul_point: answer 1; 0 places, 0 times
+blood mul_base: answer 1; 0 places, 0 times
+blood commit: answer 1; 0 places, 0 times
+blood sign: answer 1; 1 places, 1 times
+blood key_package: answer 1; 1 places, 1 times
+
+Distinct places (side: what, function+offset, instruction, called from, operations):
+  blood: branch frost.seam.vf_key_package+0x20b  `jns ba230`  < vf_key_package  [key_package]
+  blood: branch frost.sign+0x44b  `js bc2a2`  < frost.seam.vf_sign  [sign]

@@ -1,0 +1,12 @@
+blood keygen: answer 1; 27 places, 2825 times
+blood encaps: answer 1; 0 places, 0 times
+blood decaps: answer 1; 0 places, 0 times
+blood decaps_rejected: answer 1; 0 places, 0 times
+
+Distinct places (side: what, function+offset, instruction, called from, operations):
+  blood: branch mlkem.sample_ntt+0x1fa  `ja e3384`  < mlkem.gen_matrix  [keygen]
+  blood: branch mlkem.sample_ntt+0x1fa  `ja e3384`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: branch mlkem.sample_ntt+0x212  `ja e33a5`  < mlkem.gen_matrix  [keygen]
+  blood: branch mlkem.sample_ntt+0x212  `ja e33a5`  < mlkem.seam.vb_mlkem_keygen  [keygen]
+  blood: branch mlkem.sample_ntt+0x21b  `ja e33a5`  < mlkem.gen_matrix  [keygen]
+  blood: branch mlkem.sample_ntt+0x21b  `ja e33a5`  < mlkem.seam.vb_mlkem_keygen  [keygen]

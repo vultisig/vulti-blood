@@ -1,0 +1,25 @@
+control, left: 1 whole copies
+control, wiped: 0 whole copies
+
+| operation | secret | Blood: whole copies / words | Rust: whole copies / words |
+|---|---|---|---|
+| keygen | d | 0 / 0 | 0 / 0 |
+| keygen | z | 2 / 8 | 3 / 12 |
+| keygen | sigma | 0 / 0 | 6 / 24 |
+| keygen | s, 24 packed bytes | 1 / 5 | 5 / 15 |
+| keygen | s, 16 coefficients | 0 / 0 | 0 / 0 |
+| encaps | m | 0 / 0 | 1 / 4 |
+| encaps | shared secret | 2 / 12 | 3 / 12 |
+| encaps | r | 0 / 0 | 3 / 12 |
+| decaps | m | 0 / 0 | 2 / 8 |
+| decaps | shared secret | 1 / 7 | 2 / 8 |
+| decaps | r | 0 / 0 | 3 / 12 |
+| decaps | s, 24 packed bytes | 0 / 0 | 1 / 3 |
+| decaps | s, 16 coefficients | 0 / 0 | 0 / 0 |
+| decaps | z | 0 / 0 | 2 / 8 |
+| decaps_rejected | m | 0 / 0 | 0 / 0 |
+| decaps_rejected | rejection secret | 1 / 8 | 2 / 8 |
+| decaps_rejected | r | 0 / 0 | 0 / 0 |
+| decaps_rejected | s, 24 packed bytes | 0 / 0 | 1 / 3 |
+| decaps_rejected | s, 16 coefficients | 0 / 0 | 0 / 0 |
+| decaps_rejected | z | 0 / 0 | 2 / 8 |

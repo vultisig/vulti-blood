@@ -1,0 +1,31 @@
+blood hex_round: answer 64; 3 places, 17 times
+blood hmac: answer 32; 1 places, 1 times
+blood hmac_verify: answer 0; 2 places, 2 times
+blood hmac_verify_wrong: answer -112; 2 places, 2 times
+blood same: answer 0; 2 places, 2 times
+blood seal: answer 340; 1 places, 1 times
+blood open: answer 300; 2 places, 2 times
+blood hkdf_tag: answer 32; 0 places, 0 times
+blood hkdf_key_hmac: answer 32; 0 places, 0 times
+blood hkdf_key_open: answer 300; 1 places, 1 times
+blood pbkdf2: answer 32; 0 places, 0 times
+blood sha256: answer 32; 0 places, 0 times
+blood seal_short: answer 60; 1 places, 1 times
+blood open_short: answer 20; 2 places, 2 times
+blood seal_long: answer 5040; 1 places, 1 times
+blood open_long: answer 5000; 2 places, 2 times
+blood sha256_long: answer 32; 0 places, 0 times
+blood pbkdf2_long: answer 32; 0 places, 0 times
+blood hkdf_key_hex: answer -104; 0 places, 0 times
+
+Distinct places (side: what, function+offset, instruction, called from, operations):
+  blood: branch keys.Key.from_hex+0x112  `je 711b6`  < keys.seam.vk_hex_round  [hex_round]
+  blood: branch keys.Key.from_hex+0x112  `je 711b6`  < keys.seam.vk_hmac  [hmac]
+  blood: branch keys.Key.from_hex+0x112  `je 711b6`  < keys.seam.vk_hmac_verify  [hmac_verify, hmac_verify_wrong]
+  blood: branch keys.Key.from_hex+0x112  `je 711b6`  < keys.seam.vk_same  [same]
+  blood: branch keys.Key.from_hex+0x112  `je 711b6`  < keys.seam.vk_seal  [seal, seal_short, seal_long]
+  blood: branch keys.Key.from_hex+0x112  `je 711b6`  < keys.seam.vk_open  [open, open_short, open_long]
+  blood: branch keys.seam.vk_hex_round+0x25f  `jae 74093`  < vk_hex_round  [hex_round]
+  blood: branch keys.seam.vk_hex_round+0x27c  `jae 74060`  < vk_hex_round  [hex_round]
+  blood: branch keys.seam.vk_hmac_verify+0xd8  `je 7556c`  < vk_hmac_verify  [hmac_verify, hmac_verify_wrong]
+  blood: branch std.crypto.chacha20_poly1305_open_into+0x12a  `jne ac41c`  < keys.KeyRef.open  [open, hkdf_key_open, open_short, open_long]

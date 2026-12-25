@@ -1,0 +1,254 @@
+function | instructions | branches: all / executed / on a secret / not executed | divisions | other variable-time | indexed: all / on a secret / not executed | cmov, setcc
+p384.Scalar.eq (never entered) | 25 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 1
+p384.Scalar.sub | 40 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 1
+p384.add | 1225 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 38
+p384.curve_rhs | 203 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 5
+p384.decode | 441 | 11 / 6 / 0 / 5 | 0 | 0 | 1 / 0 / 0 | 3
+p384.der_of_sig (never entered) | 137 | 5 / 0 / 0 / 5 | 0 | 0 | 0 / 0 / 0 | 0
+p384.der_put_int (never entered) | 197 | 50 / 0 / 0 / 50 | 0 | 0 | 4 / 0 / 4 | 0
+p384.double | 1134 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 37
+p384.drbg_step | 303 | 9 / 9 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+p384.encode | 117 | 5 / 5 / 1 / 0 | 0 | 0 | 0 / 0 / 0 | 1
+p384.fsqrt (never entered) | 60 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 1
+p384.lt | 60 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 11
+p384.madd | 117 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 2
+p384.mmul | 219 | 1 / 1 / 0 / 0 | 0 | 0 | 1 / 0 / 0 | 12
+p384.mneg (never entered) | 67 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 1
+p384.mpow | 311 | 12 / 12 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+p384.mul | 578 | 3 / 3 / 0 / 0 | 0 | 0 | 1 / 0 / 0 | 1
+p384.seam.arith | 594 | 17 / 12 / 3 / 5 | 0 | 0 | 1 / 0 / 0 | 8
+p384.seam.put | 49 | 1 / 1 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+p384.seam.put_point | 68 | 1 / 1 / 0 / 0 | 0 | 0 | 1 / 0 / 1 | 1
+p384.seam.put_scalar | 49 | 1 / 1 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+p384.seam.vq_ecdh | 347 | 10 / 8 / 3 / 2 | 0 | 0 | 1 / 0 / 1 | 5
+p384.seam.vq_mul | 201 | 6 / 5 / 1 / 1 | 0 | 0 | 2 / 0 / 2 | 3
+p384.seam.vq_mul_base | 205 | 4 / 4 / 1 / 0 | 0 | 0 | 1 / 0 / 1 | 2
+p384.seam.vq_random_scalar | 130 | 4 / 3 / 1 / 1 | 0 | 0 | 0 / 0 / 0 | 2
+p384.seam.vq_scalar_type | 473 | 12 / 10 / 3 / 2 | 0 | 0 | 2 / 0 / 0 | 4
+p384.seam.vq_sign | 150 | 6 / 5 / 0 / 1 | 0 | 0 | 1 / 0 / 1 | 0
+p384.sig_scalars (never entered) | 175 | 5 / 0 / 0 / 5 | 0 | 0 | 0 / 0 / 0 | 2
+p384.sign_prehash | 794 | 12 / 12 / 5 / 0 | 0 | 0 | 0 / 0 / 0 | 12
+p384.times | 47 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+vq_ecdh | 172 | 19 / 17 / 0 / 2 | 0 | 0 | 0 / 0 / 0 | 14
+vq_mul | 179 | 19 / 17 / 0 / 2 | 0 | 0 | 0 / 0 / 0 | 14
+vq_mul_base | 142 | 15 / 13 / 0 / 2 | 0 | 0 | 0 / 0 / 0 | 8
+vq_random_scalar | 142 | 15 / 13 / 0 / 2 | 0 | 0 | 0 / 0 / 0 | 8
+vq_scalar | 177 | 19 / 17 / 0 / 2 | 0 | 0 | 0 / 0 / 0 | 14
+vq_scalar_type | 177 | 19 / 17 / 0 / 2 | 0 | 0 | 0 / 0 / 0 | 14
+vq_sign | 209 | 19 / 17 / 0 / 2 | 0 | 0 | 0 / 0 / 0 | 14
+std.crypto.Sha512.update | 128 | 13 / 13 / 0 / 0 | 0 | 0 | 18 / 0 / 10 | 0
+std.crypto.hmac_init_sha512_pair | 98 | 2 / 2 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+std.crypto.hmac_key_sha512 | 197 | 12 / 4 / 0 / 8 | 0 | 0 | 18 / 0 / 18 | 0
+std.crypto.hmac_sha512_finish_outer | 152 | 12 / 7 / 0 / 5 | 0 | 0 | 6 / 0 / 6 | 0
+std.crypto.hmac_sha512_finish_pair_wipe | 132 | 4 / 4 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+std.crypto.sha512_pad_write | 256 | 27 / 15 / 0 / 12 | 0 | 0 | 22 / 0 / 15 | 0
+std.crypto.sha512_update_blocks | 259 | 20 / 15 / 0 / 5 | 0 | 0 | 46 / 0 / 41 | 0
+std.slice.copy_bytes | 108 | 12 / 6 / 0 / 6 | 0 | 0 | 24 / 0 / 8 | 1
+std.crypto.sha512_compress_one | 3892 | 1 / 1 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
+std.crypto.sha512_compress_soft | 87 | 3 / 2 / 0 / 1 | 0 | 0 | 0 / 0 / 0 | 0
+std.crypto.sha512_oneshot_into | 250 | 24 / 16 / 0 / 8 | 0 | 0 | 25 / 0 / 22 | 0
+TOTAL {'functions': 48, 'instructions': 15273, 'branches': 430, 'executed': 294, 'secret': 18, 'unexecuted': 136, 'divisions': 0, 'varying': 0, 'indexed': 175, 'indexed_unexecuted': 130}
+
+Not executed, or a division or variable-time instruction, with the three instructions before it:
+  p384.decode+0x42: add %rax,%rcx | jmp *%rcx | cmp $0x31,%rdx | jne 867ce
+  p384.decode+0xa1: lea -0x58(%rbp),%rdi | call 88880 | test %rax,%rax | je 867da
+  p384.decode+0x16d: test %rax,%rax | sete %cl | test %rcx,%rcx | je 867da
+  p384.decode+0x24d: mov %r12,-0xd0(%rbp) | pxor %xmm0,%xmm0 | cmp $0x5,%ebx | jne 867fa
+  p384.decode+0x554: movb $0x0,(%r12) | jmp 868fb | cmp $0x1,%rdx | jne 867ce
+  p384.seam.arith+0x4c: jne 8a18b | mov $0xffffffffffffff9b,%rax | cmp $0x60,%rdx | ja 8a5e9
+  p384.seam.arith+0x271: neg %r15 | data16 data16 data16 mov %fs:0x0,%rax | testb $0x1,-0x83c(%rax) | jne 8a458
+  p384.seam.arith+0x2b5: jmp 8a4c0 | mov $0xffffffffffffff9b,%rax | cmp $0x30,%rdx | jne 8a5e9
+  p384.seam.arith+0x8b7: jmp 8a70b | testb $0x1,0x20(%rbp) | mov 0x18(%rbp),%rbx | je 8a5e9
+  p384.seam.arith+0x8d8: lea -0x148(%rbp),%rsi | call 887c0 | cmpq $0x0,-0x2c0(%rbp) | je 8a8a8
+  p384.seam.put_point+0xe4: ret | movsbq %dl,%rax | lea -0x7c80c(%rip),%rcx # e238 | mov (%rcx,%rax,8),%rax
+  p384.seam.vq_ecdh+0x14a: xor %ebx,%ebx | data16 data16 data16 mov %fs:0x0,%rax | test %r12,-0x840(%rax) | jne 8aeda
+  p384.seam.vq_ecdh+0x38a: jne 8af22 | data16 data16 data16 mov %fs:0x0,%rax | test %r13,-0x840(%rax) | jne 8b068
+  p384.seam.vq_ecdh+0x171: mov $0x1,%bl | movzbl %bl,%eax | lea -0x7ca69(%rip),%rcx # e238 | mov (%rcx,%rax,8),%rax
+  p384.seam.vq_mul+0x36a: mov $0xffffffff,%ecx | inc %rcx | test %rcx,-0x840(%rax) | je 8b4d1
+  p384.seam.vq_mul+0x34b: ret | movzbl -0x1c8(%rbp),%eax | lea -0x7d253(%rip),%rcx # e238 | mov (%rcx,%rax,8),%rbx
+  p384.seam.vq_mul+0x3b4: jmp 8b46b | movsbq %dl,%rax | lea -0x7d2bc(%rip),%rcx # e238 | mov (%rcx,%rax,8),%rbx
+  p384.seam.vq_mul_base+0x2bf: jmp 8b78a | movsbq %dl,%rax | lea -0x7d587(%rip),%rcx # e238 | mov (%rcx,%rax,8),%rbx
+  p384.seam.vq_random_scalar+0x11a: movaps %xmm0,-0x60(%rbp) | add $0x30,%r14 | cmp %r12,%r15 | jne 8b860
+  p384.seam.vq_scalar_type+0x48: jne 8bc86 | mov $0xffffffffffffff9b,%rax | cmp $0x30,%rdx | jne 8c13d
+  p384.seam.vq_scalar_type+0x1b2: jmp 8bbc6 | mov $0xffffffffffffff9b,%rax | cmp $0x8,%rdx | jne 8c13d
+  p384.seam.vq_sign+0x1a9: mov %rax,%rcx | mov %rdx,%rax | test %rcx,%rcx | jne 8c482
+  p384.seam.vq_sign+0x1cd: shr $0x8,%rax | movsbq %al,%rax | lea -0x7e255(%rip),%rcx # e238 | mov (%rcx,%rax,8),%rax
+  vq_ecdh+0xd2: mov -0x78(%rbp),%rax | mov %rax,0x0(%r13) | test %r15,(%r12) | je 8d7f5
+  vq_ecdh+0xe0: je 8d7f5 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r12) | je 8d7da
+  vq_mul+0xd2: mov -0x78(%rbp),%rax | mov %rax,(%rbx) | test %r14,(%r15) | je 8daa1
+  vq_mul+0xdf: je 8daa1 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r15) | je 8da88
+  vq_mul_base+0xc7: mov -0x68(%rbp),%rax | mov %rax,(%r15) | test %r12,(%rbx) | je 8dd45
+  vq_mul_base+0xd4: je 8dd45 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%rbx) | je 8dd2d
+  vq_random_scalar+0xc7: mov -0x68(%rbp),%rax | mov %rax,(%r15) | test %r12,(%rbx) | je 8df65
+  vq_random_scalar+0xd4: je 8df65 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%rbx) | je 8df4d
+  vq_scalar+0xce: mov -0x70(%rbp),%rax | mov %rax,0x0(%r13) | test %rbx,(%r15) | je 8e18d
+  vq_scalar+0xdb: je 8e18d | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r15) | je 8e174
+  vq_scalar_type+0xd4: mov -0x78(%rbp),%rax | mov %rax,0x0(%r13) | test %rbx,(%r14) | je 8e443
+  vq_scalar_type+0xe1: je 8e443 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r14) | je 8e42a
+  vq_sign+0xd4: mov -0x78(%rbp),%rax | mov %rax,0x0(%r13) | test %rbx,(%r14) | je 8e6f3
+  vq_sign+0xe1: je 8e6f3 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r14) | je 8e6da
+  std.crypto.Sha512.update+0x82: movups 0x30(%rsi),%xmm1 | movups %xmm1,0x30(%rcx) | movups %xmm0,0x20(%rcx) | movups -0x40(%rsi,%rdx,1),%xmm0
+  std.crypto.Sha512.update+0x87: movups %xmm1,0x30(%rcx) | movups %xmm0,0x20(%rcx) | movups -0x40(%rsi,%rdx,1),%xmm0 | movups -0x30(%rsi,%rdx,1),%xmm1
+  std.crypto.Sha512.update+0x8c: movups %xmm0,0x20(%rcx) | movups -0x40(%rsi,%rdx,1),%xmm0 | movups -0x30(%rsi,%rdx,1),%xmm1 | movups %xmm1,-0x30(%rcx,%rdx,1)
+  std.crypto.Sha512.update+0x91: movups -0x40(%rsi,%rdx,1),%xmm0 | movups -0x30(%rsi,%rdx,1),%xmm1 | movups %xmm1,-0x30(%rcx,%rdx,1) | movups %xmm0,-0x40(%rcx,%rdx,1)
+  std.crypto.Sha512.update+0xe5: jb 8e9b1 | movups (%rsi),%xmm0 | movups %xmm0,(%rcx) | movups -0x10(%rsi,%rdx,1),%xmm0
+  std.crypto.Sha512.update+0xea: movups (%rsi),%xmm0 | movups %xmm0,(%rcx) | movups -0x10(%rsi,%rdx,1),%xmm0 | movups %xmm0,-0x10(%rcx,%rdx,1)
+  std.crypto.Sha512.update+0xfd: jb 8e9c9 | mov (%rsi),%r8 | mov %r8,(%rcx) | mov -0x8(%rsi,%rdx,1),%rsi
+  std.crypto.Sha512.update+0x102: mov (%rsi),%r8 | mov %r8,(%rcx) | mov -0x8(%rsi,%rdx,1),%rsi | mov %rsi,-0x8(%rcx,%rdx,1)
+  std.crypto.Sha512.update+0x115: jb 8e9e6 | mov (%rsi),%r8d | mov %r8d,(%rcx) | mov -0x4(%rsi,%rdx,1),%esi
+  std.crypto.Sha512.update+0x119: mov (%rsi),%r8d | mov %r8d,(%rcx) | mov -0x4(%rsi,%rdx,1),%esi | mov %esi,-0x4(%rcx,%rdx,1)
+  std.crypto.hmac_key_sha512+0x37: cmp $0x30,%rcx | je 8ec73 | cmp $0x40,%rcx | jne 8ecdd
+  std.crypto.hmac_key_sha512+0xe4: pop %rbp | ret | cmp $0x81,%rcx | jb 8ed53
+  std.crypto.hmac_key_sha512+0x15a: jmp 8ecd4 | mov (%r8),%rax | cmp $0x40,%rcx | jb 8ed90
+  std.crypto.hmac_key_sha512+0x194: movups %xmm0,-0x40(%rax,%rcx,1) | jmp 8eda8 | cmp $0x20,%rcx | jb 8ee1a
+  std.crypto.hmac_key_sha512+0x21e: xorps %xmm0,%xmm1 | jmp 8ecd0 | cmp $0x10,%rcx | jb 8ee32
+  std.crypto.hmac_key_sha512+0x236: movups %xmm0,-0x10(%rax,%rcx,1) | jmp 8edbc | cmp $0x8,%rcx | jb 8ee4d
+  std.crypto.hmac_key_sha512+0x251: mov %rdx,-0x8(%rax,%rcx,1) | jmp 8edbc | cmp $0x4,%rcx | jb 8ee64
+  std.crypto.hmac_key_sha512+0x267: mov %edx,-0x4(%rax,%rcx,1) | jmp 8edbc | test %rcx,%rcx | je 8edbc
+  std.crypto.hmac_key_sha512+0x17a: movups 0x30(%rdx),%xmm1 | movups %xmm1,0x30(%rax) | movups %xmm0,0x20(%rax) | movups -0x40(%rdx,%rcx,1),%xmm0
+  std.crypto.hmac_key_sha512+0x17f: movups %xmm1,0x30(%rax) | movups %xmm0,0x20(%rax) | movups -0x40(%rdx,%rcx,1),%xmm0 | movups -0x30(%rdx,%rcx,1),%xmm1
+  std.crypto.hmac_key_sha512+0x184: movups %xmm0,0x20(%rax) | movups -0x40(%rdx,%rcx,1),%xmm0 | movups -0x30(%rdx,%rcx,1),%xmm1 | movups %xmm1,-0x30(%rax,%rcx,1)
+  std.crypto.hmac_key_sha512+0x189: movups -0x40(%rdx,%rcx,1),%xmm0 | movups -0x30(%rdx,%rcx,1),%xmm1 | movups %xmm1,-0x30(%rax,%rcx,1) | movups %xmm0,-0x40(%rax,%rcx,1)
+  std.crypto.hmac_key_sha512+0x1a8: movups 0x10(%rdx),%xmm1 | movups %xmm1,0x10(%rax) | movups %xmm0,(%rax) | movups -0x20(%rdx,%rcx,1),%xmm0
+  std.crypto.hmac_key_sha512+0x1ad: movups %xmm1,0x10(%rax) | movups %xmm0,(%rax) | movups -0x20(%rdx,%rcx,1),%xmm0 | movups -0x10(%rdx,%rcx,1),%xmm1
+  std.crypto.hmac_key_sha512+0x1b2: movups %xmm0,(%rax) | movups -0x20(%rdx,%rcx,1),%xmm0 | movups -0x10(%rdx,%rcx,1),%xmm1 | movups %xmm1,-0x10(%rax,%rcx,1)
+  std.crypto.hmac_key_sha512+0x1b7: movups -0x20(%rdx,%rcx,1),%xmm0 | movups -0x10(%rdx,%rcx,1),%xmm1 | movups %xmm1,-0x10(%rax,%rcx,1) | movups %xmm0,-0x20(%rax,%rcx,1)
+  std.crypto.hmac_key_sha512+0x226: jb 8ee32 | movups (%rdx),%xmm0 | movups %xmm0,(%rax) | movups -0x10(%rdx,%rcx,1),%xmm0
+  std.crypto.hmac_key_sha512+0x22b: movups (%rdx),%xmm0 | movups %xmm0,(%rax) | movups -0x10(%rdx,%rcx,1),%xmm0 | movups %xmm0,-0x10(%rax,%rcx,1)
+  std.crypto.hmac_key_sha512+0x23e: jb 8ee4d | mov (%rdx),%rsi | mov %rsi,(%rax) | mov -0x8(%rdx,%rcx,1),%rdx
+  std.crypto.hmac_key_sha512+0x243: mov (%rdx),%rsi | mov %rsi,(%rax) | mov -0x8(%rdx,%rcx,1),%rdx | mov %rdx,-0x8(%rax,%rcx,1)
+  std.crypto.hmac_key_sha512+0x257: jb 8ee64 | mov (%rdx),%esi | mov %esi,(%rax) | mov -0x4(%rdx,%rcx,1),%edx
+  std.crypto.hmac_key_sha512+0x25b: mov (%rdx),%esi | mov %esi,(%rax) | mov -0x4(%rdx,%rcx,1),%edx | mov %edx,-0x4(%rax,%rcx,1)
+  std.crypto.hmac_key_sha512+0x279: mov %sil,(%rax) | mov %rcx,%rsi | shr $1,%rsi | movzbl (%rdx,%rsi,1),%edi
+  std.crypto.hmac_key_sha512+0x27d: mov %rcx,%rsi | shr $1,%rsi | movzbl (%rdx,%rsi,1),%edi | mov %dil,(%rax,%rsi,1)
+  std.crypto.hmac_key_sha512+0x281: shr $1,%rsi | movzbl (%rdx,%rsi,1),%edi | mov %dil,(%rax,%rsi,1) | movzbl -0x1(%rdx,%rcx,1),%edx
+  std.crypto.hmac_key_sha512+0x286: movzbl (%rdx,%rsi,1),%edi | mov %dil,(%rax,%rsi,1) | movzbl -0x1(%rdx,%rcx,1),%edx | mov %dl,-0x1(%rax,%rcx,1)
+  std.crypto.hmac_sha512_finish_outer+0xc6: mov %rax,%rsi | call 9cb00 | cmp $0x8,%r14 | jne 8eff0
+  std.crypto.hmac_sha512_finish_outer+0x137: jmp 8f0a7 | mov (%r15),%rax | cmp $0x4,%r14 | jae 8f000
+  std.crypto.hmac_sha512_finish_outer+0x1c9: movdqu %xmm2,0x10(%rax,%rdx,8) | add $0x4,%rdx | cmp %rdx,%rcx | jne 8f010
+  std.crypto.hmac_sha512_finish_outer+0x1ce: cmp %rdx,%rcx | jne 8f010 | cmp %rcx,%r14 | je 8f0a7
+  std.crypto.hmac_sha512_finish_outer+0x1e5: lea 0x1(%rcx),%rdx | mov %rdx,%rcx | cmp %rdx,%r14 | jne 8f090
+  std.crypto.hmac_sha512_finish_outer+0x150: xor %edx,%edx | pxor %xmm0,%xmm0 | nopl (%rax) | movdqu (%rbx,%rdx,8),%xmm1
+  std.crypto.hmac_sha512_finish_outer+0x155: pxor %xmm0,%xmm0 | nopl (%rax) | movdqu (%rbx,%rdx,8),%xmm1 | movdqu 0x10(%rbx,%rdx,8),%xmm2
+  std.crypto.hmac_sha512_finish_outer+0x1b7: pshuflw $0x1b,%xmm2,%xmm2 | pshufhw $0x1b,%xmm2,%xmm2 | packuswb %xmm3,%xmm2 | movdqu %xmm1,(%rax,%rdx,8)
+  std.crypto.hmac_sha512_finish_outer+0x1bc: pshufhw $0x1b,%xmm2,%xmm2 | packuswb %xmm3,%xmm2 | movdqu %xmm1,(%rax,%rdx,8) | movdqu %xmm2,0x10(%rax,%rdx,8)
+  std.crypto.hmac_sha512_finish_outer+0x1d0: jne 8f010 | cmp %rcx,%r14 | je 8f0a7 | mov (%rbx,%rcx,8),%rdx
+  std.crypto.hmac_sha512_finish_outer+0x1d7: je 8f0a7 | mov (%rbx,%rcx,8),%rdx | bswap %rdx | mov %rdx,(%rax,%rcx,8)
+  std.crypto.sha512_pad_write+0x5e: cmp $0x70,%rsi | jb 8f2f9 | cmp $0x77,%rsi | ja 8f343
+  std.crypto.sha512_pad_write+0xc7: movdqu %xmm0,0x80(%rbx) | jmp 8f3ea | cmp $0x7b,%rsi | ja 8f389
+  std.crypto.sha512_pad_write+0x10d: movdqu %xmm0,0xa0(%rbx) | jmp 8f3ea | cmp $0x7f,%rsi | je 8f3ad
+  std.crypto.sha512_pad_write+0x1ba: cmp $0x6,%r15 | je 8f440 | cmp $0x8,%r15 | jne 8f4ec
+  std.crypto.sha512_pad_write+0x274: jmp 8f5c7 | mov (%r12),%rax | cmp $0x4,%r15 | jae 8f51e
+  std.crypto.sha512_pad_write+0x281: xor %ecx,%ecx | jmp 8f5b0 | cmp $0x5f,%rsi | ja 8f62d
+  std.crypto.sha512_pad_write+0x329: movdqu %xmm2,0x10(%rax,%rdx,8) | add $0x4,%rdx | cmp %rdx,%rcx | jne 8f530
+  std.crypto.sha512_pad_write+0x32e: cmp %rdx,%rcx | jne 8f530 | cmp %rcx,%r15 | je 8f5c7
+  std.crypto.sha512_pad_write+0x345: lea 0x1(%rcx),%rdx | mov %rdx,%rcx | cmp %rdx,%r15 | jne 8f5b0
+  std.crypto.sha512_pad_write+0x3b1: pop %rbp | ret | cmp $0x67,%rsi | ja 8f64c
+  std.crypto.sha512_pad_write+0x3d0: movq $0x0,0xb8(%rbx) | jmp 8f3ea | cmp $0x6b,%rsi | ja 8f669
+  std.crypto.sha512_pad_write+0x3ed: movl $0x0,0xbc(%rbx) | jmp 8f3ea | cmp $0x6f,%rsi | je 8f3ea
+  std.crypto.sha512_pad_write+0x60: jb 8f2f9 | cmp $0x77,%rsi | ja 8f343 | movq $0x0,0x50(%rbx,%rax,1)
+  std.crypto.sha512_pad_write+0xc9: jmp 8f3ea | cmp $0x7b,%rsi | ja 8f389 | movl $0x0,0x50(%rbx,%rax,1)
+  std.crypto.sha512_pad_write+0x11b: mov $0x7f,%ecx | sub %rsi,%rcx | lea (%r14,%rax,1),%rdx | movb $0x0,0x50(%rbx,%rax,1)
+  std.crypto.sha512_pad_write+0x122: lea (%r14,%rax,1),%rdx | movb $0x0,0x50(%rbx,%rax,1) | shr $1,%ecx | movb $0x0,(%rcx,%rdx,1)
+  std.crypto.sha512_pad_write+0x28b: cmp $0x5f,%rsi | ja 8f62d | pxor %xmm0,%xmm0 | movdqu %xmm0,0x50(%rbx,%rax,1)
+  std.crypto.sha512_pad_write+0x2b0: xor %edx,%edx | pxor %xmm0,%xmm0 | nopw 0x0(%rax,%rax,1) | movdqu (%rbx,%rdx,8),%xmm1
+  std.crypto.sha512_pad_write+0x2b5: pxor %xmm0,%xmm0 | nopw 0x0(%rax,%rax,1) | movdqu (%rbx,%rdx,8),%xmm1 | movdqu 0x10(%rbx,%rdx,8),%xmm2
+  std.crypto.sha512_pad_write+0x317: pshuflw $0x1b,%xmm2,%xmm2 | pshufhw $0x1b,%xmm2,%xmm2 | packuswb %xmm3,%xmm2 | movdqu %xmm1,(%rax,%rdx,8)
+  std.crypto.sha512_pad_write+0x31c: pshufhw $0x1b,%xmm2,%xmm2 | packuswb %xmm3,%xmm2 | movdqu %xmm1,(%rax,%rdx,8) | movdqu %xmm2,0x10(%rax,%rdx,8)
+  std.crypto.sha512_pad_write+0x330: jne 8f530 | cmp %rcx,%r15 | je 8f5c7 | mov (%rbx,%rcx,8),%rdx
+  std.crypto.sha512_pad_write+0x337: je 8f5c7 | mov (%rbx,%rcx,8),%rdx | bswap %rdx | mov %rdx,(%rax,%rcx,8)
+  std.crypto.sha512_pad_write+0x3b3: ret | cmp $0x67,%rsi | ja 8f64c | movq $0x0,0x50(%rbx,%rax,1)
+  std.crypto.sha512_pad_write+0x3d2: jmp 8f3ea | cmp $0x6b,%rsi | ja 8f669 | movl $0x0,0x50(%rbx,%rax,1)
+  std.crypto.sha512_pad_write+0x3ff: mov $0x6f,%ecx | sub %rsi,%rcx | lea (%r14,%rax,1),%rdx | movb $0x0,0x50(%rbx,%rax,1)
+  std.crypto.sha512_pad_write+0x406: lea (%r14,%rax,1),%rdx | movb $0x0,0x50(%rbx,%rax,1) | shr $1,%ecx | movb $0x0,(%rcx,%rdx,1)
+  std.crypto.sha512_update_blocks+0x230: movups %xmm0,0x40(%rbx,%rax,1) | jmp 8f8c4 | cmp $0x8,%r12 | jb 8f959
+  std.crypto.sha512_update_blocks+0x250: mov %rax,-0x8(%r12,%rdx,1) | jmp 8f7d9 | cmp $0x8,%rax | jb 8f978
+  std.crypto.sha512_update_blocks+0x26d: mov %rcx,0x48(%rbx,%rax,1) | jmp 8f8c4 | cmp $0x4,%r12 | jb 8f993
+  std.crypto.sha512_update_blocks+0x28c: mov %eax,-0x4(%r12,%rdx,1) | jmp 8f7d9 | cmp $0x4,%rax | jb 8f9c5
+  std.crypto.sha512_update_blocks+0x2a6: mov %ecx,0x4c(%rbx,%rax,1) | jmp 8f8c4 | test %r12,%r12 | je 8f7d9
+  std.crypto.sha512_update_blocks+0x75: movups (%r8),%xmm0 | movups 0x10(%r8),%xmm1 | lea (%rsi,%rax,1),%rcx | movups %xmm1,0x10(%rsi,%rax,1)
+  std.crypto.sha512_update_blocks+0x7a: movups 0x10(%r8),%xmm1 | lea (%rsi,%rax,1),%rcx | movups %xmm1,0x10(%rsi,%rax,1) | movups %xmm0,(%rsi,%rax,1)
+  std.crypto.sha512_update_blocks+0x88: movups %xmm0,(%rsi,%rax,1) | movups 0x20(%r8),%xmm0 | movups 0x30(%r8),%xmm1 | movups %xmm1,0x30(%rsi,%rax,1)
+  std.crypto.sha512_update_blocks+0x8d: movups 0x20(%r8),%xmm0 | movups 0x30(%r8),%xmm1 | movups %xmm1,0x30(%rsi,%rax,1) | movups %xmm0,0x20(%rsi,%rax,1)
+  std.crypto.sha512_update_blocks+0x92: movups 0x30(%r8),%xmm1 | movups %xmm1,0x30(%rsi,%rax,1) | movups %xmm0,0x20(%rsi,%rax,1) | movups -0x40(%r8,%r12,1),%xmm0
+  std.crypto.sha512_update_blocks+0x98: movups %xmm1,0x30(%rsi,%rax,1) | movups %xmm0,0x20(%rsi,%rax,1) | movups -0x40(%r8,%r12,1),%xmm0 | movups -0x30(%r8,%r12,1),%xmm1
+  std.crypto.sha512_update_blocks+0x9e: movups %xmm0,0x20(%rsi,%rax,1) | movups -0x40(%r8,%r12,1),%xmm0 | movups -0x30(%r8,%r12,1),%xmm1 | movups %xmm1,-0x30(%r12,%rcx,1)
+  std.crypto.sha512_update_blocks+0xa4: movups -0x40(%r8,%r12,1),%xmm0 | movups -0x30(%r8,%r12,1),%xmm1 | movups %xmm1,-0x30(%r12,%rcx,1) | movups %xmm0,-0x40(%r12,%rcx,1)
+  std.crypto.sha512_update_blocks+0xc8: movups (%r8),%xmm0 | movups 0x10(%r8),%xmm1 | lea (%rsi,%rax,1),%rcx | movups %xmm1,0x10(%rsi,%rax,1)
+  std.crypto.sha512_update_blocks+0xcd: movups 0x10(%r8),%xmm1 | lea (%rsi,%rax,1),%rcx | movups %xmm1,0x10(%rsi,%rax,1) | movups %xmm0,(%rsi,%rax,1)
+  std.crypto.sha512_update_blocks+0xd1: lea (%rsi,%rax,1),%rcx | movups %xmm1,0x10(%rsi,%rax,1) | movups %xmm0,(%rsi,%rax,1) | movups -0x20(%r8,%r12,1),%xmm0
+  std.crypto.sha512_update_blocks+0xd7: movups %xmm1,0x10(%rsi,%rax,1) | movups %xmm0,(%rsi,%rax,1) | movups -0x20(%r8,%r12,1),%xmm0 | movups -0x10(%r8,%r12,1),%xmm1
+  std.crypto.sha512_update_blocks+0xdd: movups %xmm0,(%rsi,%rax,1) | movups -0x20(%r8,%r12,1),%xmm0 | movups -0x10(%r8,%r12,1),%xmm1 | movups %xmm1,-0x10(%r12,%rcx,1)
+  std.crypto.sha512_update_blocks+0xe3: movups -0x20(%r8,%r12,1),%xmm0 | movups -0x10(%r8,%r12,1),%xmm1 | movups %xmm1,-0x10(%r12,%rcx,1) | movups %xmm0,-0x20(%r12,%rcx,1)
+  std.crypto.sha512_update_blocks+0x18d: movups 0x30(%r12),%xmm1 | movups %xmm1,0x80(%rbx) | movups %xmm0,0x70(%rbx) | movups -0x40(%rsi,%r14,1),%xmm0
+  std.crypto.sha512_update_blocks+0x193: movups %xmm1,0x80(%rbx) | movups %xmm0,0x70(%rbx) | movups -0x40(%rsi,%r14,1),%xmm0 | movups -0x30(%rsi,%r14,1),%xmm1
+  std.crypto.sha512_update_blocks+0x199: movups %xmm0,0x70(%rbx) | movups -0x40(%rsi,%r14,1),%xmm0 | movups -0x30(%rsi,%r14,1),%xmm1 | movups %xmm1,0x20(%rbx,%rax,1)
+  std.crypto.sha512_update_blocks+0x19e: movups -0x40(%rsi,%r14,1),%xmm0 | movups -0x30(%rsi,%r14,1),%xmm1 | movups %xmm1,0x20(%rbx,%rax,1) | movups %xmm0,0x10(%rbx,%rax,1)
+  std.crypto.sha512_update_blocks+0x1be: movups 0x10(%r12),%xmm1 | movups %xmm1,0x60(%rbx) | movups %xmm0,0x50(%rbx) | movups -0x20(%rsi,%r14,1),%xmm0
+  std.crypto.sha512_update_blocks+0x1c4: movups %xmm1,0x60(%rbx) | movups %xmm0,0x50(%rbx) | movups -0x20(%rsi,%r14,1),%xmm0 | movups -0x10(%rsi,%r14,1),%xmm1
+  std.crypto.sha512_update_blocks+0x1ca: movups %xmm0,0x50(%rbx) | movups -0x20(%rsi,%r14,1),%xmm0 | movups -0x10(%rsi,%r14,1),%xmm1 | movups %xmm1,0x40(%rbx,%rax,1)
+  std.crypto.sha512_update_blocks+0x1cf: movups -0x20(%rsi,%r14,1),%xmm0 | movups -0x10(%rsi,%r14,1),%xmm1 | movups %xmm1,0x40(%rbx,%rax,1) | movups %xmm0,0x30(%rbx,%rax,1)
+  std.crypto.sha512_update_blocks+0x239: jb 8f959 | mov (%r8),%rcx | lea (%rsi,%rax,1),%rdx | mov %rcx,(%rsi,%rax,1)
+  std.crypto.sha512_update_blocks+0x23d: mov (%r8),%rcx | lea (%rsi,%rax,1),%rdx | mov %rcx,(%rsi,%rax,1) | mov -0x8(%r8,%r12,1),%rax
+  std.crypto.sha512_update_blocks+0x242: lea (%rsi,%rax,1),%rdx | mov %rcx,(%rsi,%rax,1) | mov -0x8(%r8,%r12,1),%rax | mov %rax,-0x8(%r12,%rdx,1)
+  std.crypto.sha512_update_blocks+0x25a: jb 8f978 | mov (%r12),%rcx | mov %rcx,0x50(%rbx) | mov -0x8(%rsi,%r14,1),%rcx
+  std.crypto.sha512_update_blocks+0x25f: mov (%r12),%rcx | mov %rcx,0x50(%rbx) | mov -0x8(%rsi,%r14,1),%rcx | mov %rcx,0x48(%rbx,%rax,1)
+  std.crypto.sha512_update_blocks+0x276: jb 8f993 | mov (%r8),%ecx | lea (%rsi,%rax,1),%rdx | mov %ecx,(%rsi,%rax,1)
+  std.crypto.sha512_update_blocks+0x279: mov (%r8),%ecx | lea (%rsi,%rax,1),%rdx | mov %ecx,(%rsi,%rax,1) | mov -0x4(%r8,%r12,1),%eax
+  std.crypto.sha512_update_blocks+0x27e: lea (%rsi,%rax,1),%rdx | mov %ecx,(%rsi,%rax,1) | mov -0x4(%r8,%r12,1),%eax | mov %eax,-0x4(%r12,%rdx,1)
+  std.crypto.sha512_update_blocks+0x295: jb 8f9c5 | mov (%r12),%ecx | mov %ecx,0x50(%rbx) | mov -0x4(%rsi,%r14,1),%ecx
+  std.crypto.sha512_update_blocks+0x29a: mov (%r12),%ecx | mov %ecx,0x50(%rbx) | mov -0x4(%rsi,%r14,1),%ecx | mov %ecx,0x4c(%rbx,%rax,1)
+  std.crypto.sha512_update_blocks+0x2b4: je 8f7d9 | movzbl (%r8),%ecx | lea (%rsi,%rax,1),%rdx | mov %cl,(%rsi,%rax,1)
+  std.crypto.sha512_update_blocks+0x2bd: mov %cl,(%rsi,%rax,1) | mov %r12,%rax | shr $1,%rax | movzbl (%r8,%rax,1),%ecx
+  std.crypto.sha512_update_blocks+0x2c2: mov %r12,%rax | shr $1,%rax | movzbl (%r8,%rax,1),%ecx | mov %cl,(%rax,%rdx,1)
+  std.crypto.sha512_update_blocks+0x2c5: shr $1,%rax | movzbl (%r8,%rax,1),%ecx | mov %cl,(%rax,%rdx,1) | movzbl -0x1(%r8,%r12,1),%eax
+  std.crypto.sha512_update_blocks+0x2cb: movzbl (%r8,%rax,1),%ecx | mov %cl,(%rax,%rdx,1) | movzbl -0x1(%r8,%r12,1),%eax | mov %al,-0x1(%r12,%rdx,1)
+  std.crypto.sha512_update_blocks+0x2e3: mov %cl,0x50(%rbx) | mov %rax,%rcx | shr $1,%rcx | movzbl (%r12,%rcx,1),%edx
+  std.crypto.sha512_update_blocks+0x2e8: mov %rax,%rcx | shr $1,%rcx | movzbl (%r12,%rcx,1),%edx | mov %dl,0x50(%rbx,%rcx,1)
+  std.crypto.sha512_update_blocks+0x2ec: shr $1,%rcx | movzbl (%r12,%rcx,1),%edx | mov %dl,0x50(%rbx,%rcx,1) | movzbl -0x1(%rsi,%r14,1),%ecx
+  std.crypto.sha512_update_blocks+0x2f2: movzbl (%r12,%rcx,1),%edx | mov %dl,0x50(%rbx,%rcx,1) | movzbl -0x1(%rsi,%r14,1),%ecx | mov %cl,0x4f(%rbx,%rax,1)
+  std.slice.copy_bytes+0x75: jbe 8fab0 | jmp 8fb2c | cmp $0x10,%rax | jb 8fb0f
+  std.slice.copy_bytes+0x93: xor %edx,%edx | jmp 8fb2c | cmp $0x8,%rax | jb 8fb6d
+  std.slice.copy_bytes+0xbe: jbe 8fb41 | mov %rdx,%rdi | cmp %rax,%rdi | jb 8fb58
+  std.slice.copy_bytes+0xf1: movups %xmm0,-0x20(%rcx,%rax,1) | ret | cmp $0x4,%rax | jb 8fb83
+  std.slice.copy_bytes+0x107: mov %ecx,-0x4(%rdx,%rax,1) | ret | cmp $0x2,%rax | jb 8fb9c
+  std.slice.copy_bytes+0x120: mov %dl,-0x1(%rsi,%rax,1) | ret | cmp $0x1,%rax | jne 8fb40
+  std.slice.copy_bytes+0x80: movups (%rsi),%xmm0 | mov (%rdi),%rcx | movups %xmm0,(%rcx) | movups -0x10(%rsi,%rax,1),%xmm0
+  std.slice.copy_bytes+0x85: mov (%rdi),%rcx | movups %xmm0,(%rcx) | movups -0x10(%rsi,%rax,1),%xmm0 | movups %xmm0,-0x10(%rcx,%rax,1)
+  std.slice.copy_bytes+0x9e: mov (%rsi),%rcx | mov (%rdi),%rdx | mov %rcx,(%rdx) | mov -0x8(%rsi,%rax,1),%rcx
+  std.slice.copy_bytes+0xa3: mov (%rdi),%rdx | mov %rcx,(%rdx) | mov -0x8(%rsi,%rax,1),%rcx | mov %rcx,-0x8(%rdx,%rax,1)
+  std.slice.copy_bytes+0xfa: mov (%rsi),%ecx | mov (%rdi),%rdx | mov %ecx,(%rdx) | mov -0x4(%rsi,%rax,1),%ecx
+  std.slice.copy_bytes+0xfe: mov (%rdi),%rdx | mov %ecx,(%rdx) | mov -0x4(%rsi,%rax,1),%ecx | mov %ecx,-0x4(%rdx,%rax,1)
+  std.slice.copy_bytes+0x10c: cmp $0x2,%rax | jb 8fb9c | movzwl (%rsi),%ecx | movzbl -0x1(%rsi,%rax,1),%edx
+  std.slice.copy_bytes+0x117: movzbl -0x1(%rsi,%rax,1),%edx | mov (%rdi),%rsi | mov %cx,(%rsi) | mov %dl,-0x1(%rsi,%rax,1)
+  std.crypto.sha512_compress_soft+0x64: mov $0x1d,%r8d | call 94d00 | test %r12b,%r12b | jns 9cb86
+  std.crypto.sha512_oneshot_into+0x1b7: cmp $0x6,%rbx | je 9cd7d | cmp $0x8,%rbx | jne 9ce29
+  std.crypto.sha512_oneshot_into+0x270: jmp 9cf18 | mov (%r14),%rax | cmp $0x4,%rbx | jae 9ce61
+  std.crypto.sha512_oneshot_into+0x32a: movdqu %xmm2,0x10(%rax,%rdx,8) | add $0x4,%rdx | cmp %rdx,%rcx | jne 9ce70
+  std.crypto.sha512_oneshot_into+0x32f: cmp %rdx,%rcx | jne 9ce70 | cmp %rcx,%rbx | je 9cf18
+  std.crypto.sha512_oneshot_into+0x356: lea 0x1(%rcx),%rdx | mov %rdx,%rcx | cmp %rdx,%rbx | jne 9cf00
+  std.crypto.sha512_oneshot_into+0x3a6: mov %rax,-0xe8(%rbp,%rcx,1) | jmp 9ccf1 | cmp $0x4,%rcx | jb 9cfad
+  std.crypto.sha512_oneshot_into+0x3e2: mov $0x2d,%r8d | call 9d030 | test %rbx,%rbx | jne 9cd6d
+  std.crypto.sha512_oneshot_into+0x3f0: jne 9cd6d | jmp 9cf18 | test %rcx,%rcx | je 9ccf1
+  std.crypto.sha512_oneshot_into+0xd8: movups 0x30(%rdx),%xmm1 | movaps %xmm1,-0xb0(%rbp) | movaps %xmm0,-0xc0(%rbp) | movups -0x40(%rdx,%rcx,1),%xmm0
+  std.crypto.sha512_oneshot_into+0xdd: movaps %xmm1,-0xb0(%rbp) | movaps %xmm0,-0xc0(%rbp) | movups -0x40(%rdx,%rcx,1),%xmm0 | movups -0x30(%rdx,%rcx,1),%xmm1
+  std.crypto.sha512_oneshot_into+0xe2: movaps %xmm0,-0xc0(%rbp) | movups -0x40(%rdx,%rcx,1),%xmm0 | movups -0x30(%rdx,%rcx,1),%xmm1 | movups %xmm1,-0x110(%rbp,%rcx,1)
+  std.crypto.sha512_oneshot_into+0xea: movups -0x40(%rdx,%rcx,1),%xmm0 | movups -0x30(%rdx,%rcx,1),%xmm1 | movups %xmm1,-0x110(%rbp,%rcx,1) | movups %xmm0,-0x120(%rbp,%rcx,1)
+  std.crypto.sha512_oneshot_into+0x113: movups 0x10(%rdx),%xmm1 | movaps %xmm1,-0xd0(%rbp) | movaps %xmm0,-0xe0(%rbp) | movdqu -0x20(%rdx,%rcx,1),%xmm0
+  std.crypto.sha512_oneshot_into+0x119: movaps %xmm1,-0xd0(%rbp) | movaps %xmm0,-0xe0(%rbp) | movdqu -0x20(%rdx,%rcx,1),%xmm0 | movdqu -0x10(%rdx,%rcx,1),%xmm1
+  std.crypto.sha512_oneshot_into+0x11f: movaps %xmm0,-0xe0(%rbp) | movdqu -0x20(%rdx,%rcx,1),%xmm0 | movdqu -0x10(%rdx,%rcx,1),%xmm1 | movdqu %xmm1,-0xf0(%rbp,%rcx,1)
+  std.crypto.sha512_oneshot_into+0x128: movdqu -0x20(%rdx,%rcx,1),%xmm0 | movdqu -0x10(%rdx,%rcx,1),%xmm1 | movdqu %xmm1,-0xf0(%rbp,%rcx,1) | movdqu %xmm0,-0x100(%rbp,%rcx,1)
+  std.crypto.sha512_oneshot_into+0x28d: jb 9cf40 | movups (%rdx),%xmm0 | movaps %xmm0,-0xe0(%rbp) | movdqu -0x10(%rdx,%rcx,1),%xmm0
+  std.crypto.sha512_oneshot_into+0x293: movups (%rdx),%xmm0 | movaps %xmm0,-0xe0(%rbp) | movdqu -0x10(%rdx,%rcx,1),%xmm0 | movdqu %xmm0,-0xf0(%rbp,%rcx,1)
+  std.crypto.sha512_oneshot_into+0x2b0: xor %edx,%edx | pxor %xmm0,%xmm0 | nopl 0x0(%rax) | movdqu -0x60(%rbp,%rdx,8),%xmm1
+  std.crypto.sha512_oneshot_into+0x2b6: pxor %xmm0,%xmm0 | nopl 0x0(%rax) | movdqu -0x60(%rbp,%rdx,8),%xmm1 | movdqu -0x50(%rbp,%rdx,8),%xmm2
+  std.crypto.sha512_oneshot_into+0x318: pshuflw $0x1b,%xmm2,%xmm2 | pshufhw $0x1b,%xmm2,%xmm2 | packuswb %xmm3,%xmm2 | movdqu %xmm1,(%rax,%rdx,8)
+  std.crypto.sha512_oneshot_into+0x31d: pshufhw $0x1b,%xmm2,%xmm2 | packuswb %xmm3,%xmm2 | movdqu %xmm1,(%rax,%rdx,8) | movdqu %xmm2,0x10(%rax,%rdx,8)
+  std.crypto.sha512_oneshot_into+0x340: cmp %rcx,%rbx | je 9cf18 | data16 data16 data16 data16 data16 cs nopw 0x0(%rax,%rax,1) | mov -0x60(%rbp,%rcx,8),%rdx
+  std.crypto.sha512_oneshot_into+0x348: data16 data16 data16 data16 data16 cs nopw 0x0(%rax,%rax,1) | mov -0x60(%rbp,%rcx,8),%rdx | bswap %rdx | mov %rdx,(%rax,%rcx,8)
+  std.crypto.sha512_oneshot_into+0x3b0: jb 9cfad | mov (%rdx),%eax | mov %eax,-0xe0(%rbp) | mov -0x4(%rdx,%rcx,1),%eax
+  std.crypto.sha512_oneshot_into+0x3b4: mov (%rdx),%eax | mov %eax,-0xe0(%rbp) | mov -0x4(%rdx,%rcx,1),%eax | mov %eax,-0xe4(%rbp,%rcx,1)
+  std.crypto.sha512_oneshot_into+0x405: mov %al,-0xe0(%rbp) | mov %rcx,%rax | shr $1,%rax | movzbl (%rdx,%rax,1),%esi
+  std.crypto.sha512_oneshot_into+0x409: mov %rcx,%rax | shr $1,%rax | movzbl (%rdx,%rax,1),%esi | mov %sil,-0xe0(%rbp,%rax,1)
+  std.crypto.sha512_oneshot_into+0x411: shr $1,%rax | movzbl (%rdx,%rax,1),%esi | mov %sil,-0xe0(%rbp,%rax,1) | movzbl -0x1(%rdx,%rcx,1),%eax
+  std.crypto.sha512_oneshot_into+0x416: movzbl (%rdx,%rax,1),%esi | mov %sil,-0xe0(%rbp,%rax,1) | movzbl -0x1(%rdx,%rcx,1),%eax | mov %al,-0xe1(%rbp,%rcx,1)

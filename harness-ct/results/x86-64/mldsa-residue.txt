@@ -1,0 +1,26 @@
+control, left: 1 whole copies
+control, wiped: 0 whole copies
+
+| operation | secret | Blood: whole copies / words | Rust: whole copies / words |
+|---|---|---|---|
+| keygen | seed | 0 / 0 | 0 / 3 |
+| keygen | rho' | 0 / 0 | 1 / 8 |
+| keygen | K | 0 / 0 | 3 / 12 |
+| keygen | s1, 32 packed bytes | 0 / 0 | 2 / 8 |
+| keygen | s1, 8 coefficients | 0 / 0 | 1 / 135 |
+| sign_a | K | 0 / 0 | 1 / 4 |
+| sign_a | rho'' | 0 / 0 | 1 / 8 |
+| sign_a | s1, 32 packed bytes | 0 / 0 | 1 / 4 |
+| sign_a | s1, 8 coefficients | 0 / 0 | 0 / 8 |
+| sign_b | K | 0 / 0 | 1 / 4 |
+| sign_b | rho'' | 0 / 0 | 1 / 8 |
+| sign_b | s1, 32 packed bytes | 0 / 0 | 1 / 4 |
+| sign_b | s1, 8 coefficients | 0 / 0 | 0 / 8 |
+| sign_c | K | 0 / 0 | 1 / 4 |
+| sign_c | rho'' | 0 / 0 | 1 / 8 |
+| sign_c | s1, 32 packed bytes | 0 / 0 | 1 / 4 |
+| sign_c | s1, 8 coefficients | 0 / 0 | 0 / 20 |
+| sign_d | K | 0 / 0 | 1 / 4 |
+| sign_d | rho'' | 0 / 0 | 1 / 8 |
+| sign_d | s1, 32 packed bytes | 0 / 0 | 1 / 4 |
+| sign_d | s1, 8 coefficients | 0 / 0 | 0 / 12 |

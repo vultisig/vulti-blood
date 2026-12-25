@@ -1,0 +1,35 @@
+blood scalar_mul: answer 1; 2 places, 2 times
+blood scalar_invert: answer 1; 2 places, 2 times
+blood type_add: answer 1; 2 places, 2 times
+blood type_sub: answer 1; 2 places, 2 times
+blood type_neg: answer 1; 1 places, 1 times
+blood type_mul: answer 1; 2 places, 2 times
+blood type_invert: answer 1; 2 places, 2 times
+blood type_times_g: answer 1; 3 places, 3 times
+blood mul_base: answer 1; 2 places, 2 times
+blood mul_point: answer 1; 2 places, 2 times
+blood ecdh: answer 1; 3 places, 3 times
+blood sign: answer 1; 5 places, 5 times
+blood random_scalar: answer 1; 1 places, 1 times
+
+Distinct places (side: what, function+offset, instruction, called from, operations):
+  blood: branch p384.encode+0x2b  `jne 88c3a`  < p384.seam.put_point  [type_times_g]
+  blood: branch p384.encode+0x2b  `jne 88c3a`  < p384.seam.vq_mul_base  [mul_base]
+  blood: branch p384.encode+0x2b  `jne 88c3a`  < p384.seam.vq_mul  [mul_point]
+  blood: branch p384.seam.arith+0x389  `je 8b091`  < vq_scalar  [scalar_mul, scalar_invert]
+  blood: branch p384.seam.arith+0x43a  `je 8b091`  < vq_scalar  [scalar_mul]
+  blood: branch p384.seam.arith+0x7a3  `je 8b1f9`  < vq_scalar  [scalar_invert]
+  blood: branch p384.seam.vq_ecdh+0x90  `je 8b882`  < vq_ecdh  [ecdh]
+  blood: branch p384.seam.vq_ecdh+0xd7  `je 8b884`  < vq_ecdh  [ecdh]
+  blood: branch p384.seam.vq_ecdh+0x37a  `jne 8bb37`  < vq_ecdh  [ecdh]
+  blood: branch p384.seam.vq_mul+0x7b  `je 8c056`  < vq_mul  [mul_point]
+  blood: branch p384.seam.vq_mul_base+0x75  `je 8c36f`  < vq_mul_base  [mul_base]
+  blood: branch p384.seam.vq_random_scalar+0xe4  `jne 8c4d8`  < vq_random_scalar  [random_scalar]
+  blood: branch p384.seam.vq_scalar_type+0x30d  `je 8ccb0`  < vq_scalar_type  [type_add, type_sub, type_neg, type_mul, type_invert, type_times_g]
+  blood: branch p384.seam.vq_scalar_type+0x43a  `je 8ccb7`  < vq_scalar_type  [type_invert]
+  blood: branch p384.seam.vq_scalar_type+0x63a  `je 8ccb0`  < vq_scalar_type  [type_add, type_sub, type_mul, type_times_g]
+  blood: branch p384.sign_prehash+0xb2  `je 8e029`  < p384.seam.vq_sign  [sign]
+  blood: branch p384.sign_prehash+0xfa  `je 8e2e8`  < p384.seam.vq_sign  [sign]
+  blood: branch p384.sign_prehash+0x830  `jne 8dfd0`  < p384.seam.vq_sign  [sign]
+  blood: branch p384.sign_prehash+0xd84  `jne 8dfaa`  < p384.seam.vq_sign  [sign]
+  blood: branch p384.sign_prehash+0xe3d  `jne 8e03d`  < p384.seam.vq_sign  [sign]

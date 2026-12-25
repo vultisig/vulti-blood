@@ -1,0 +1,39 @@
+blood keygen: answer 1; 34 places, 12687 times
+blood sign_a: answer 1; 28 places, 1642 times
+blood sign_b: answer 1; 28 places, 1953 times
+blood sign_c: answer 1; 28 places, 2472 times
+blood sign_d: answer 1; 28 places, 1744 times
+
+Distinct places (side: what, function+offset, instruction, called from, operations):
+  blood: address mldsa.sample_in_ball+0x180  `mov (%r12,%rcx,4),%edx`  < mldsa.sign_mu  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.expand_a+0x26e  `ja e59b7`  < mldsa.seam.vd_keygen  [keygen]
+  blood: branch mldsa.sample_eta+0x1e0  `ja e82f0`  < mldsa.seam.vd_keygen  [keygen]
+  blood: branch mldsa.sample_eta+0x1f3  `ja e830f`  < mldsa.seam.vd_keygen  [keygen]
+  blood: branch mldsa.sample_eta+0x1fc  `ja e830f`  < mldsa.seam.vd_keygen  [keygen]
+  blood: branch mldsa.sample_in_ball+0x1ce  `jae e8580`  < mldsa.sign_mu  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0xe76  `jne e99a0`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x10fa  `jne e99a0`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1288  `je ea51a`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x12a2  `je ea537`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x12bf  `je ea554`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x12dc  `je ea4f0`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x13f8  `je ea68a`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1412  `je ea6a7`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x142f  `je ea6c4`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x144c  `je ea660`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1b74  `je eae06`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1b8e  `je eae23`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1bab  `je eae40`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1bc8  `je eade0`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1c04  `je eae96`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1c1e  `je eaeb3`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1c3b  `je eaed0`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1c58  `je eae70`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1c94  `je eaf26`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1cae  `je eaf43`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1ccb  `je eaf60`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1ce8  `je eaf00`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1d2d  `je eafbb`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1d43  `je eafd4`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1d5c  `je eafed`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]
+  blood: branch mldsa.sign_mu+0x1d75  `je eaf99`  < vd_sign  [sign_a, sign_b, sign_c, sign_d]

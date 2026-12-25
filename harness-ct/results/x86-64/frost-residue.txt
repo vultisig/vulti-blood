@@ -1,0 +1,21 @@
+control, left: 1 whole copies
+control, wiped: 0 whole copies
+
+| operation | secret | Blood: whole copies / words | Rust: whole copies / words |
+|---|---|---|---|
+| scalar_mul | scalar | 1 / 4 | 1 / 5 |
+| scalar_invert | scalar | 1 / 4 | 1 / 4 |
+| scalar_add | scalar | 1 / 4 | 1 / 4 |
+| scalar_sub | scalar | 1 / 4 | 1 / 4 |
+| scalar_neg | scalar | 1 / 4 | 1 / 4 |
+| mul_point | scalar | 1 / 4 | 1 / 4 |
+| mul_base | scalar | 1 / 4 | 1 / 4 |
+| commit | hiding nonce | 3 / 15 | 4 / 19 |
+| commit | binding nonce | 5 / 20 | 5 / 20 |
+| commit | signing share | 1 / 4 | 1 / 4 |
+| commit | random bytes | 1 / 14 | 0 / 0 |
+| sign | hiding nonce | 2 / 8 | 1 / 4 |
+| sign | binding nonce | 2 / 8 | 2 / 8 |
+| sign | signing share | 1 / 4 | 2 / 8 |
+| key_package | root share | 0 / 4 | 1 / 6 |
+| key_package | moved share | 1 / 11 | 2 / 11 |

@@ -1,0 +1,35 @@
+blood scalar_mul: answer 1; 2 places, 2 times
+blood scalar_invert: answer 1; 2 places, 2 times
+blood type_add: answer 1; 2 places, 2 times
+blood type_sub: answer 1; 2 places, 2 times
+blood type_neg: answer 1; 1 places, 1 times
+blood type_mul: answer 1; 2 places, 2 times
+blood type_invert: answer 1; 2 places, 2 times
+blood type_times_g: answer 1; 3 places, 3 times
+blood mul_base: answer 1; 2 places, 2 times
+blood mul_point: answer 1; 2 places, 2 times
+blood ecdh: answer 1; 3 places, 3 times
+blood sign: answer 1; 5 places, 5 times
+blood hash_to_curve: answer 1; 1 places, 1 times
+
+Distinct places (side: what, function+offset, instruction, called from, operations):
+  blood: branch p256.encode+0x28  `jne 7fff7`  < p256.seam.put_point  [type_times_g]
+  blood: branch p256.encode+0x28  `jne 7fff7`  < p256.seam.vp_mul_base  [mul_base]
+  blood: branch p256.encode+0x28  `jne 7fff7`  < p256.seam.vp_mul  [mul_point]
+  blood: branch p256.encode+0x28  `jne 7fff7`  < p256.seam.vp_hash_to_curve  [hash_to_curve]
+  blood: branch p256.seam.arith+0xf6  `je 81e3e`  < vp_scalar  [scalar_mul, scalar_invert]
+  blood: branch p256.seam.arith+0x16f  `je 81e3e`  < vp_scalar  [scalar_mul]
+  blood: branch p256.seam.arith+0x376  `je 81e45`  < vp_scalar  [scalar_invert]
+  blood: branch p256.seam.vp_ecdh+0x7a  `je 824ca`  < vp_ecdh  [ecdh]
+  blood: branch p256.seam.vp_ecdh+0xb2  `je 824cc`  < vp_ecdh  [ecdh]
+  blood: branch p256.seam.vp_ecdh+0x2c5  `jne 826ea`  < vp_ecdh  [ecdh]
+  blood: branch p256.seam.vp_mul+0x64  `je 82f77`  < vp_mul  [mul_point]
+  blood: branch p256.seam.vp_mul_base+0x5e  `je 83236`  < vp_mul_base  [mul_base]
+  blood: branch p256.seam.vp_scalar_type+0x27f  `je 83871`  < vp_scalar_type  [type_add, type_sub, type_neg, type_mul, type_invert, type_times_g]
+  blood: branch p256.seam.vp_scalar_type+0x378  `je 83878`  < vp_scalar_type  [type_invert]
+  blood: branch p256.seam.vp_scalar_type+0x511  `je 83871`  < vp_scalar_type  [type_add, type_sub, type_mul, type_times_g]
+  blood: branch p256.sign_prehash+0x90  `je 846d5`  < p256.seam.vp_sign  [sign]
+  blood: branch p256.sign_prehash+0xc5  `je 84858`  < p256.seam.vp_sign  [sign]
+  blood: branch p256.sign_prehash+0x48a  `jne 845b9`  < p256.seam.vp_sign  [sign]
+  blood: branch p256.sign_prehash+0x882  `jne 84590`  < p256.seam.vp_sign  [sign]
+  blood: branch p256.sign_prehash+0x908  `jne 846e9`  < p256.seam.vp_sign  [sign]
