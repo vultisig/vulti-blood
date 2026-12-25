@@ -22,6 +22,7 @@ int64_t vs_open_x(const uint8_t*,uint64_t,const uint8_t*,uint64_t,const uint8_t*
 int64_t vs_public_of_secret(const uint8_t*,uint64_t,uint8_t*,uint64_t);
 int64_t vs_random_scalar(const uint8_t*,uint64_t,uint8_t*,uint64_t,uint8_t*,uint64_t);
 int64_t vs_deal(const uint8_t*,uint64_t,int64_t,const uint8_t*,uint64_t,const uint8_t*,uint64_t,uint8_t*,uint64_t,uint8_t*,uint64_t);
+int64_t vs_reshare_part(int64_t,const uint8_t*,uint64_t,const uint8_t*,uint64_t,int64_t,const uint8_t*,uint64_t,const uint8_t*,uint64_t,uint8_t*,uint64_t,uint8_t*,uint64_t);
 int64_t vs_sum(const uint8_t*,uint64_t,uint8_t*,uint64_t);
 int64_t vs_interpolate(const uint8_t*,uint64_t,uint8_t*,uint64_t);
 int32_t vs_host_ecdh(uint64_t c,const uint8_t*p,uint64_t pl,uint8_t*x,uint64_t xl){(void)c;(void)p;(void)pl;(void)x;(void)xl;return -1;}
@@ -34,6 +35,7 @@ static NI void run(void){
  else if(IS("public_of_secret"))rc=vs_public_of_secret(A("sk"),out,sizeof out);
  else if(IS("random_scalar"))rc=vs_random_scalar(A("random"),out,sizeof out,used,8);
  else if(IS("deal"))rc=vs_deal(A("sk"),2,A("members"),A("random"),out,sizeof out,used,8);
+ else if(IS("reshare_part"))rc=vs_reshare_part(1,A("sk"),A("participants"),2,A("members"),A("random"),out,sizeof out,used,8);
  else if(IS("sum"))rc=vs_sum(A("parts"),out,sizeof out);
  else if(IS("interpolate"))rc=vs_interpolate(A("shares"),out,sizeof out);
  else exit(4); }

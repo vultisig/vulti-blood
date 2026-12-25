@@ -26,7 +26,7 @@ if sys.argv[2]=='seal':
     sk,k,c2=sc(),sc(),sc();pk=mul(sk,G);sh=mul(k,pk)
     random_=k.to_bytes(32,'big')+c2.to_bytes(32,'big')
     share=lambda i:(sk+k*i)%N
-    base=[("pk",enc(pk)),("sk",sk.to_bytes(32,'big')),("aad",b"vulti/share/v1"),("plain",R.randbytes(200)),("random",random_),("shared",enc(sh)),("x",sh[0].to_bytes(32,'big')),("members",bytes([1,2,3])),("parts",share(1).to_bytes(32,'big')+share(2).to_bytes(32,'big')),("shares",b''.join(bytes([i])+share(i).to_bytes(32,'big') for i in(1,2)))]
+    base=[("pk",enc(pk)),("sk",sk.to_bytes(32,'big')),("aad",b"vulti/share/v1"),("plain",R.randbytes(200)),("random",random_),("shared",enc(sh)),("x",sh[0].to_bytes(32,'big')),("members",bytes([1,2,3])),("participants",bytes([1,3])),("parts",share(1).to_bytes(32,'big')+share(2).to_bytes(32,'big')),("shares",b''.join(bytes([i])+share(i).to_bytes(32,'big') for i in(1,2)))]
     wr(D+'/case',base);wr(D+'/needles',[]);subprocess.run([exe,D+'/case',D+'/needles','seal',D+'/o'],check=True)
     sealed=open(D+'/o','rb').read();assert sealed[:33]==enc(mul(k,G))
     wr(D+'/case',base+[("sealed",sealed)])
@@ -34,6 +34,7 @@ if sys.argv[2]=='seal':
     forms("seal","ephemeral_scalar",k,N)
     for o in("open_secret","public_of_secret"):forms(o,"private_scalar",sk,N)
     forms("random_scalar","drawn_scalar",k,N);forms("deal","k",sk,N);forms("deal","coefficient",k,N)
+    w=sk*3*pow(2,-1,N)%N;forms("reshare_part","k_me",sk,N);forms("reshare_part","weighted",w,N);forms("reshare_part","coefficient",k,N)
     forms("sum","a_part",share(1),N);forms("sum","the_sum",(share(1)+share(2))%N,N);forms("interpolate","a_share",share(1),N);forms("interpolate","k",sk,N)
     for o in("seal","open_secret","open_x","open_shared"):
         forms(o,"shared_x",sh[0],P);forms(o,"shared_y",sh[1],P);nd.append((o+"/cipher_key",key));nd.append((o+"/HKDF_prk",prk))

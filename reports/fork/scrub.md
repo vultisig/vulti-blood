@@ -70,7 +70,17 @@ Which functions carry the mark:
 
 These sets were chosen by reading, not reduced to the smallest that works.
 
-**Not complete for seal:** `vs_reshare_part` is not in the list and was not run here. The passkey session ran it: `k_me` stays whole.
+**One was missing for seal: `vs_reshare_part`.** With the passkey session's middle list, today's `blood/seal`, b15c6dbe, static library, built-in LLVM:
+
+| `reshare_part` | whole copies / words of `k_me` (limbs) |
+|---|---|
+| no marks | 0 / 0 (one word of a coefficient) |
+| middle list, export unmarked | **1 / 4** |
+| the export marked too | **0 / 0** |
+
+Marking everything below an unmarked export left more than marking nothing. `pq_share.reshare_part`
+is inlined here; mark it too in case it is not one day (also 0). Looked for: `k_me`, its Lagrange multiple and the coefficient. With both marks the
+other nine operations leave 0 and the port's tests pass, 16 of 16.
 
 ### Where the marks belong, and what they cost
 
