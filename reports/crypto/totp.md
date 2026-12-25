@@ -10,6 +10,17 @@ harness's: `vultisig/vulti` `5c9db35`.
 **Later the same day** `join`'s row was settled and nothing is over 1.00 any more:
 `older-modules-speed.md`, "totp". What follows is the state before that.
 
+**2026-12-25, which back end this was.** `harness-totp` loads a cdylib, which
+0.0.22 always compiles with clang (`BLOOD-SPEED.md`): every number here is the
+clang build's, whatever its label says. The older-modules session has since run
+Blood's own back end from a static archive: 12,002,068 comparisons, 0 mismatches;
+`fixed_value` 1.20 and `parse_otpauth` of no link 1.18 of Rust's time (24 and 4
+ns), the rest under 1.00 (`older-modules-speed.md`). A short run of that kind here
+(static archive `e56a415a9f40c105…`, wrapped with `cc -shared`): 20,000 random
+cases, 40,000 of written and damaged codes and the 2,068 vectors, 0 mismatches,
+and `wipe/check.c` found no copy of a secret. Inside `blood/vault`, which is
+linked statically, both back ends were run (`vault.md`).
+
 Every row at or about the Rust's time but `join`, 1.10 to 1.12 through the
 seam. **SLOW** by the letter, for that one row; see below.
 

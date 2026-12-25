@@ -1,43 +1,43 @@
-Blood's own back end
+Blood's own back end, static library ebb4c5a6bf94e3b7
 
 | Operation | Blood µs, fastest | Rust µs | ratio | Blood µs, median | Rust µs | ratio |
 |---|---|---|---|---|---|---|
-| public_key | 9.728 | 41.596 | 0.23 | 9.896 | 43.848 | 0.23 |
-| commit | 31.751 | 199.990 | 0.16 | 32.092 | 204.850 | 0.16 |
-| commit and sign_share | 225.549 | 600.465 | 0.38 | 226.885 | 621.021 | 0.37 |
-| cosign | 212.677 | 598.199 | 0.36 | 214.060 | 623.908 | 0.34 |
-| aggregate | 241.745 | 612.406 | 0.39 | 245.328 | 633.042 | 0.39 |
-| Signable::parse, a host-bound sign-in | 0.115 | 0.112 | 1.03 | 0.127 | 0.116 | 1.09 |
-| authorized_key | 0.109 | 0.338 | 0.32 | 0.111 | 0.344 | 0.32 |
-| authorized_key_blob | 0.224 | 0.308 | 0.73 | 0.226 | 0.320 | 0.71 |
-| fingerprint | 0.105 | 0.191 | 0.55 | 0.106 | 0.196 | 0.54 |
-| ecdsa_p256_blob (checks the point) | 0.149 | 0.234 | 0.64 | 0.151 | 0.237 | 0.64 |
-| ecdsa_p256_signature | 0.117 | 0.147 | 0.80 | 0.119 | 0.151 | 0.79 |
-| ed25519_blob | 0.014 | 0.014 | 0.99 | 0.016 | 0.015 | 1.06 |
-| agent_request | 0.039 | 0.026 | 1.47 | 0.040 | 0.030 | 1.33 |
-| agent_identities, 10 keys | 0.411 | 1.008 | 0.41 | 0.467 | 1.101 | 0.42 |
-| agent_signature | 0.044 | 0.077 | 0.57 | 0.046 | 0.081 | 0.56 |
+| public_key | 10.431 | 42.393 | 0.25 | 10.523 | 44.032 | 0.24 |
+| commit | 33.758 | 207.035 | 0.16 | 34.162 | 211.474 | 0.16 |
+| commit and sign_share | 229.100 | 621.170 | 0.37 | 231.307 | 634.621 | 0.36 |
+| cosign | 216.228 | 602.098 | 0.36 | 217.868 | 628.048 | 0.35 |
+| aggregate | 244.885 | 612.562 | 0.40 | 246.516 | 631.233 | 0.39 |
+| Signable::parse, a host-bound sign-in | 0.076 | 0.073 | 1.03 | 0.077 | 0.074 | 1.03 |
+| authorized_key | 0.072 | 0.176 | 0.41 | 0.074 | 0.181 | 0.41 |
+| authorized_key_blob | 0.151 | 0.194 | 0.77 | 0.155 | 0.196 | 0.79 |
+| fingerprint | 0.087 | 0.118 | 0.74 | 0.088 | 0.120 | 0.73 |
+| ecdsa_p256_blob (checks the point) | 0.117 | 0.162 | 0.72 | 0.119 | 0.163 | 0.73 |
+| ecdsa_p256_signature | 0.072 | 0.107 | 0.67 | 0.073 | 0.108 | 0.68 |
+| ed25519_blob | 0.010 | 0.010 | 1.07 | 0.011 | 0.010 | 1.08 |
+| agent_request | 0.029 | 0.017 | 1.70 | 0.030 | 0.018 | 1.63 |
+| agent_identities, 10 keys | 0.436 | 0.476 | 0.92 | 0.453 | 0.492 | 0.92 |
+| agent_signature | 0.024 | 0.041 | 0.59 | 0.026 | 0.043 | 0.61 |
 
-The slowest against Rust: 1.47
+The slowest against Rust: 1.70
 
-BLOOD_RELEASE_CC=clang
+BLOOD_RELEASE_CC=clang, static library 87e1ef983a975d5e
 
 | Operation | Blood µs, fastest | Rust µs | ratio | Blood µs, median | Rust µs | ratio |
 |---|---|---|---|---|---|---|
-| public_key | 9.711 | 43.132 | 0.23 | 10.106 | 44.978 | 0.22 |
-| commit | 31.774 | 201.523 | 0.16 | 32.129 | 204.334 | 0.16 |
-| commit and sign_share | 224.985 | 614.849 | 0.37 | 227.006 | 629.226 | 0.36 |
-| cosign | 212.954 | 606.553 | 0.35 | 215.161 | 631.207 | 0.34 |
-| aggregate | 243.745 | 609.798 | 0.40 | 244.570 | 630.549 | 0.39 |
-| Signable::parse, a host-bound sign-in | 0.073 | 0.096 | 0.75 | 0.073 | 0.097 | 0.76 |
-| authorized_key | 0.056 | 0.172 | 0.33 | 0.057 | 0.177 | 0.32 |
-| authorized_key_blob | 0.149 | 0.166 | 0.90 | 0.152 | 0.173 | 0.88 |
-| fingerprint | 0.084 | 0.116 | 0.73 | 0.085 | 0.117 | 0.72 |
-| ecdsa_p256_blob (checks the point) | 0.110 | 0.160 | 0.69 | 0.111 | 0.163 | 0.68 |
-| ecdsa_p256_signature | 0.069 | 0.106 | 0.66 | 0.072 | 0.107 | 0.67 |
-| ed25519_blob | 0.008 | 0.009 | 0.86 | 0.008 | 0.010 | 0.85 |
-| agent_request | 0.026 | 0.017 | 1.48 | 0.027 | 0.018 | 1.53 |
-| agent_identities, 10 keys | 0.262 | 0.646 | 0.40 | 0.265 | 0.664 | 0.40 |
-| agent_signature | 0.024 | 0.041 | 0.60 | 0.025 | 0.042 | 0.60 |
+| public_key | 10.375 | 42.754 | 0.24 | 10.690 | 45.384 | 0.24 |
+| commit | 33.786 | 199.399 | 0.17 | 34.252 | 206.718 | 0.17 |
+| commit and sign_share | 228.812 | 606.294 | 0.38 | 231.007 | 626.729 | 0.37 |
+| cosign | 215.831 | 611.788 | 0.35 | 219.441 | 627.625 | 0.35 |
+| aggregate | 245.198 | 620.702 | 0.40 | 248.267 | 635.307 | 0.39 |
+| Signable::parse, a host-bound sign-in | 0.081 | 0.074 | 1.09 | 0.083 | 0.075 | 1.10 |
+| authorized_key | 0.075 | 0.174 | 0.43 | 0.076 | 0.178 | 0.42 |
+| authorized_key_blob | 0.149 | 0.196 | 0.76 | 0.151 | 0.198 | 0.76 |
+| fingerprint | 0.085 | 0.117 | 0.72 | 0.086 | 0.118 | 0.73 |
+| ecdsa_p256_blob (checks the point) | 0.117 | 0.161 | 0.73 | 0.118 | 0.163 | 0.72 |
+| ecdsa_p256_signature | 0.075 | 0.106 | 0.70 | 0.076 | 0.107 | 0.71 |
+| ed25519_blob | 0.010 | 0.010 | 1.08 | 0.011 | 0.010 | 1.07 |
+| agent_request | 0.030 | 0.017 | 1.69 | 0.056 | 0.034 | 1.66 |
+| agent_identities, 10 keys | 0.725 | 0.801 | 0.91 | 0.803 | 0.855 | 0.94 |
+| agent_signature | 0.040 | 0.070 | 0.57 | 0.048 | 0.083 | 0.58 |
 
-The slowest against Rust: 1.48
+The slowest against Rust: 1.69

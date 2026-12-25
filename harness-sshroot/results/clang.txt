@@ -1,0 +1,171 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling typenum v1.20.1
+   Compiling cfg-if v1.0.5
+   Compiling subtle v2.6.1
+   Compiling rand_core v0.10.1
+   Compiling getrandom v0.4.3
+   Compiling libc v0.2.191
+   Compiling cmov v0.5.4
+   Compiling ctutils v0.4.8
+   Compiling const-oid v0.10.3
+   Compiling syn v2.0.119
+   Compiling syn v3.0.10
+   Compiling version_check v0.9.5
+   Compiling generic-array v0.14.7
+   Compiling serde_core v1.0.229
+   Compiling autocfg v1.5.1
+   Compiling num-traits v0.2.19
+   Compiling getrandom v0.2.17
+   Compiling rand_core v0.6.4
+   Compiling serde v1.0.229
+   Compiling ff v0.14.0
+   Compiling base64ct v1.8.3
+   Compiling pem-rfc7468 v1.0.0
+   Compiling cpubits v0.1.1
+   Compiling group v0.14.0
+   Compiling crypto-common v0.1.7
+   Compiling semver v1.0.28
+   Compiling rustc_version v0.4.1
+   Compiling serde_derive v1.0.229
+   Compiling base16ct v1.0.0
+   Compiling cpufeatures v0.2.17
+   Compiling cpufeatures v0.3.1
+   Compiling libcrux-intrinsics v0.0.10
+   Compiling thiserror v2.0.21
+   Compiling thiserror-impl v2.0.21
+   Compiling rand v0.10.4
+   Compiling libcrux-sha3 v0.0.12
+   Compiling either v1.19.0
+   Compiling libcrux-secrets v0.0.8
+   Compiling zeroize_derive v1.5.0
+   Compiling curve25519-dalek-derive v0.1.1
+   Compiling litrs v1.1.0
+   Compiling zeroize v1.9.2
+   Compiling libcrux-traits v0.0.10
+   Compiling hybrid-array v0.4.15
+   Compiling der v0.8.3
+   Compiling document-features v0.2.12
+   Compiling crypto-common v0.2.2
+   Compiling block-buffer v0.12.1
+   Compiling crypto-bigint v0.7.11
+   Compiling digest v0.11.3
+   Compiling spki v0.8.1
+   Compiling pkcs8 v0.11.0
+   Compiling serdect v0.4.3
+   Compiling sec1 v0.8.1
+   Compiling signature v3.0.0
+   Compiling hmac v0.13.0
+   Compiling sha2 v0.11.3
+   Compiling visibility v0.1.1
+   Compiling derive-getters v0.5.0
+   Compiling itertools v0.14.0
+   Compiling curve25519-dalek v5.1.0
+   Compiling elliptic-curve v0.14.3
+   Compiling primefield v0.14.0
+   Compiling wnaf v0.14.1
+   Compiling rfc6979 v0.6.0
+   Compiling curve25519-dalek v4.1.3
+   Compiling inout v0.1.4
+   Compiling block-buffer v0.10.4
+   Compiling libcrux-platform v0.0.4
+   Compiling const-crc32-nostd v1.3.1
+   Compiling zmij v1.0.23
+   Compiling hex v0.4.3
+   Compiling byteorder v1.5.1
+   Compiling digest v0.10.7
+   Compiling cipher v0.4.4
+   Compiling frost-core v3.0.0
+   Compiling primeorder v0.14.0
+   Compiling ecdsa v0.17.0
+   Compiling universal-hash v0.5.1
+   Compiling thiserror v1.0.69
+   Compiling libcrux-ml-dsa v0.0.12
+   Compiling libcrux-ml-kem v0.0.12
+   Compiling opaque-debug v0.3.1
+   Compiling serde_json v1.0.157
+   Compiling poly1305 v0.8.0
+   Compiling frost-rerandomized v3.0.0
+   Compiling chacha20 v0.9.1
+   Compiling sha2 v0.10.9
+   Compiling hash2curve v0.14.0
+   Compiling thiserror-impl v1.0.69
+   Compiling libcrux-macros v0.0.4
+   Compiling aead v0.5.2
+   Compiling memchr v2.8.3
+   Compiling itoa v1.0.19
+   Compiling psl-types v2.0.11
+   Compiling psl v2.1.265
+   Compiling chacha20poly1305 v0.10.1
+   Compiling frost-ed25519 v3.0.0
+   Compiling p256 v0.14.0
+   Compiling p384 v0.14.0
+   Compiling hkdf v0.13.0
+   Compiling ed25519 v3.0.0
+   Compiling sha1 v0.11.0
+   Compiling base32 v0.5.1
+   Compiling vr-sshroot v0.0.0 (/home/user/vulti-blood/harness-sshroot)
+   Compiling ed25519-dalek v3.0.0
+   Compiling vulti-core v0.1.0 (https://github.com/vultisig/vulti?rev=3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8#3f6bfc16)
+    Finished `release` profile [optimized] target(s) in 53.32s
+     Running unittests src/lib.rs (/tmp/claude-0/s/645088011559/scratchpad/bo/clang/d/release/build/vr-sshroot/71209d416aff6335/out/vr_sshroot-71209d416aff6335)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/stackscan.rs (/tmp/claude-0/s/645088011559/scratchpad/bo/clang/d/release/build/vr-sshroot/311249004ebc59a0/out/stackscan-311249004ebc59a0)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/signing.rs (/tmp/claude-0/s/645088011559/scratchpad/bo/clang/d/release/build/vr-sshroot/0335cf3c936bf9dd/out/signing-0335cf3c936bf9dd)
+
+running 4 tests
+test public_keys_and_contexts ... public_keys_and_contexts: cases=40000 compared=80000 mismatches=0 seed=0x56522d5353480000 first=0
+    key_e2=12025 key_e3=5437 key_ok=22538
+ok
+test refusals ... refusals: cases=40000 compared=200000 mismatches=0 seed=0x56522d5353480000 first=0
+    refused_aggregate=28080 refused_commit=5759 refused_cosign=19353 refused_public_key=3090 refused_sign_share=25744 scenes_with_a_refusal=37376
+ok
+test roots_of_the_core_and_reshares ... roots_of_the_core_and_reshares: cases=1000 compared=8000 mismatches=0 seed=0x56522d5353480000 first=0
+    
+ok
+test signings ... signings: cases=25000 compared=225000 mismatches=0 seed=0x56522d5353480000 first=0
+    sign_in=16726 signature=8274
+ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 222.59s
+
+     Running tests/ssh.rs (/tmp/claude-0/s/645088011559/scratchpad/bo/clang/d/release/build/vr-sshroot/ac2bc4217b465054/out/ssh-ac2bc4217b465054)
+
+running 5 tests
+test agent ... agent: cases=200000 compared=800001 mismatches=0 seed=0x56522d5353480000 first=0
+    identities=23321 length_ok=94013 length_refused=105987 other=75311 sign=101368
+ok
+test every_character ... every_character: cases=1114112 compared=3336192 mismatches=0 seed=0x56522d5353480000 first=0
+    no_character=2048 shown_e5=4261 shown_ok=1107803 split_e7=1112039 split_ok=25
+ok
+test keys_and_lines ... keys_and_lines: cases=150000 compared=1063601 mismatches=0 seed=0x56522d5353480000 first=0
+    ecdsa_e7=48323 ecdsa_ok=101677 line_e7=43622 line_ok=106378 near_e7=66294 near_ok=34551
+ok
+test signable_parses ... signable_parses: cases=300000 compared=600000 mismatches=0 seed=0x56522d5353480000 first=0
+    00:ok=15282 01:ok=14951 02:ok=14870 03:e5=13154 03:ok=1879 04:e5=14856 04:ok=198 05:e5=1389 05:e7=12638 05:ok=1003 06:e5=9991 06:ok=5044 07:e5=15190 08:e5=4256 08:ok=10672 09:e5=4216 09:ok=10751 10:e5=6779 10:ok=8180 11:e5=6672 11:ok=8336 12:e5=5856 12:ok=8981 13:e5=14988 14:e5=13975 14:ok=1254 15:e5=14388 15:ok=787 16:e5=11150 16:ok=3668 17:e5=14329 17:ok=372 18:e5=10455 18:ok=4576 19:e5=14791 19:ok=123
+ok
+test signature_blobs ... signature_blobs: cases=150000 compared=300000 mismatches=0 seed=0x56522d5353480000 first=0
+    der_e6=53545 der_ok=96455
+ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.48s
+
+     Running tests/vectors.rs (/tmp/claude-0/s/645088011559/scratchpad/bo/clang/d/release/build/vr-sshroot/8d08e36f26d7d4a1/out/vectors-8d08e36f26d7d4a1)
+
+running 2 tests
+test every_error_is_its_own ... ok
+test hash_pins ... hash_pins.rs: `ssh::fingerprint` and `ssh key` reproduced by blood
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+

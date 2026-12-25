@@ -8,36 +8,29 @@ real `vulti-core` at `vultisig/vulti` `3f6bfc16`.
 
 ## State
 
-**SLOW** (`reports/decisions.md`, 13), by what it stands on. Vault.rs's own
-work is at or under the Rust's time in every row but `clean_alt_hosts` (about
-1.7), a copy of `blood/quick`'s. What seals, opens, unlocks or signs is 1.03 to
-3.1 times the Rust's, nearly all of it in P-384 and ML-DSA ("Speed against
-Rust").
+**Final resync, 2026-12-25** (`blood/shares` at `3743bdb`, `blood/totp` at
+`e13263e`, the text and JSON modules with them):
 
-**Correct, as far as tested.** All of `vault.rs` is ported, and gives what the
-Rust gives in every comparison of the final runs: **6,165,830 comparisons over
-two seeds, 0 mismatches**. The eight pins of `hash_pins.rs` that are vault.rs's
-come out, and so does a vault a released version wrote. All 37 broken copies
-are caught, two of them only after a gap in the tests was closed.
-
-`blood/seal3` and `blood/vault3` landed during this work and were joined: the
-keys, the wrap and the hybrid seal are Blood. **The threshold unlock and
-`pq_share::interpolate` are still answered by Rust.**
-
-**Some key copies stay on the stack** (below): `k` after `create`, the entry
-key's scalar after calls that only make a session, two thirds of the retire
-key's after `sign_retirement`. Rust leaves none there, but leaves the decoy's
-keys after both decoy calls, where Blood leaves half of one or none. *Corrected
-2026-12-25: this said that no copy was found. The check looked for scalars as
-big-endian bytes only, not as the words they are computed with; the sync
-session found it.*
+- **At Rust's speed or better in every row**: 0.17 to 0.93 of the Rust's time,
+  0.17 to 0.94 with clang.
+- **6,165,526 comparisons over two seeds, 0 mismatches**; with clang 770,673 at
+  a quarter of the cases, 0. The eight pins of `hash_pins.rs` that are
+  vault.rs's come out, and a vault a released version wrote opens. All 41
+  broken copies are caught.
+- **All of `vault.rs` is ported and stands on Blood**, the threshold unlock now
+  too. One function is still answered by the real Rust: `pq_share::interpolate`
+  (below).
+- **Wipes are incomplete, and worse than Rust's in places** ("What stays in
+  memory"): both shares after `restore`, `k` after `create`, one-use keys after
+  three calls, and with clang the ECDSA nonce of `sign_retirement`. Rust leaves
+  none of the first three (its own nonce was not looked for); it leaves the
+  decoy's keys, where Blood leaves none. Measured, not changed (decision 11).
 
 **Open**
 
-- `blood/unlock`'s report still says work in progress: not joined, nor
-  `interpolate` (`blood/seal` has it on a P-256 of its own).
-  `upstream.blood`'s service `Up` is the place, three functions in bytes.
-- Speed, as above. It waits for the owners of the primitives.
+- `pq_share::interpolate`: `blood/seal` has it on a P-256 scalar type of its
+  own. `upstream.blood`'s service `Up` is the place, one function in bytes.
+- The wipes.
 - Not checked: listed at the end.
 
 **For the owner** (the Rust was not changed; nothing behaves differently here
@@ -54,15 +47,15 @@ but where 1 says so)
    take. The test `versions_of_one_date` compares exactly that: Rust's save is
    stamped against one of the versions, and Blood's against the last read, both
    by the core's own `merge::stamped`. In 1,347 of the first seed's 4,000 cases
-   it mattered which, and in 691 of those Rust took another than Blood (another
+   it mattered which, and in 754 of those Rust took another than Blood (another
    number at each run). Every other test gives versions dates of
    their own.
 2. Rust's `create_decoy` and `open_decoy` leave 2 and 4 copies of the decoy's
    `m` and keys on the stack, 9 to 23 KiB down: neither runs under
    `off_the_stack`, and `Keys` is, as I read it, returned by value before it
    is boxed.
-3. The overwrite is Rust's 96 KiB. Blood reaches 160 KiB in `create`, `unlock`
-   and `restore`, Rust 119 to 122. No copy of a key was found below
+3. The overwrite is Rust's 96 KiB. Blood reaches 140 to 146 KiB in `create`,
+   `unlock` and `restore`, Rust 119 to 122. No copy of a key was found below
    96 KiB here, though `vault3.md` found one at its own depth; 208 KiB would
    cover what either harness measured. Unchanged, as told.
 
@@ -70,33 +63,34 @@ but where 1 says so)
 
 | Path | Lines | What |
 |---|---|---|
-| `blood/vault/labels.blood` | 245 | note lines, labels, `is_live`, `carry_password_history` |
+| `blood/vault/labels.blood` | 256 | note lines, labels, `is_live`, `carry_password_history` |
 | `blood/vault/credential.blood` | 82 | `Credential` and its JSON |
-| `blood/vault/public.blood` | 300 | `VaultPublic`: JSON, `create`, `unlock`, `restore`, `seal_entry`, `matches` |
+| `blood/vault/public.blood` | 281 | `VaultPublic`: JSON, `create`, `unlock`, `restore`, `seal_entry`, `matches` |
 | `blood/vault/session.blood` | 490 | `UnlockedVault`: records and their cache, pieces of codes, the decoy, this disk, proofs, retirements |
-| `blood/vault/upstream.blood` | 81 | the service `Up`, the stack overwrite |
-| `blood/vault/error.blood`, `seam.blood`, `seam_bench.blood` | 66, 370, 171 | errors as numbers; the C function of the tests, that of the benchmark |
+| `blood/vault/upstream.blood` | 80 | the service `Up`, the stack overwrite |
+| `blood/vault/error.blood`, `seam.blood`; `harness-vault/bench/seam_bench.blood` | 66, 374; 434 | errors as numbers; the C function of the tests, that of the benchmark |
 | `blood/vault/vault_tests.blood` | 216 | 9 tests |
-| `harness-vault` | 2,400 or so | `tests/`, generator, `src/up.rs`, `broken.py`, `tools/` |
+| `harness-vault` | 2,600 or so | `tests/`, generator, `src/up.rs`, `broken.py`, `tools/` |
 
 Everything else in `blood/vault` is a copy made by
 `harness-vault/sync-copies.sh` (the build runs its `--check`, which until 2026-12-25 printed a stale copy but
-could not fail; the commit of the full runs, `558534d`, passes the repaired one): `blood/shares`
+could not fail; the full runs here are of a tree that passes the repaired one): `blood/shares`
 whole, with P-384 and the JSON reader inside it; ECDSA P-384; `entry`,
 `activity`, `merge`; `sites`; `text`, `casing`; `totp`; `xchacha`; `mldsa`;
-`pqid`; `mlkem`, `seal3` and `vault3`, all on that one P-384. `merge.combine` is changed as `harness-sync` changes it.
+`pqid`; `mlkem`, `seal3`, `vault3` and `unlock`, all on that one P-384. `merge.combine` is changed as `harness-sync` changes it.
 
 | Done in Blood | Answered by the harness in Rust |
 |---|---|
-| all the JSON: vault, record, entry, credential, `vulti/backup` bodies | `unlock::partial_unlock`, `combine`: the real module |
-| the keys from `m`, the decoy's, the wrap, its challenge, opening it | `pq_share::interpolate`: the real module |
-| the hybrid seal: P-384, ML-KEM-768, ChaCha20-Poly1305 | random bytes: one seeded stream for both sides |
-| the record's HMAC tag, `derived_key`, `cosign_proof` | the Public Suffix List |
+| all the JSON: vault, record, entry, credential, `vulti/backup` bodies | `pq_share::interpolate`: the real module |
+| `unlock::combine`, with its proofs | random bytes: one seeded stream for both sides |
+| the keys from `m`, the decoy's, the wrap, its challenge, opening it | the Public Suffix List |
+| the hybrid seal: P-384, ML-KEM-768, ChaCha20-Poly1305 | |
+| the record's HMAC tag, `derived_key`, `cosign_proof` | |
 | `seal_local`, `open_local`: XChaCha20-Poly1305 | |
 | the pieces of codes and CVVs | |
 | retirement signatures: ECDSA P-384 and ML-DSA-65 | |
 
-The same cases also ran with the real Rust seal3 and a transcribed vault3 in
+Before the joins the same cases also ran with the real Rust seal3 and a transcribed vault3 in
 place of Blood's, on both seeds, with 0 mismatches (`534dce7`).
 
 ## Against the Rust
@@ -113,7 +107,7 @@ Blood**.
 | entries_alone | 200,000 | 1,200,000 | 0 | `is_live`, `carry_password_history`, wiping an entry |
 | json_read_and_written | 200,000 | 1,200,000 | 0 | `Credential`, `Entry`, `VaultPublic` read and written, half of them damaged |
 | create_and_decoys | 4,000 | 52,601 | 0 | `create`, `create_decoy`, `open_decoy`, `matches`; then the session each gives |
-| unlock | 6,000 | 50,134 | 0 | `unlock` with partials and shares spoilt 15 ways, `challenge`, `same_keys`, `owns` |
+| unlock | 6,000 | 49,830 | 0 | `unlock` with partials and shares spoilt 17 ways, one equation of the proof at a time among them, `challenge`, `same_keys`, `owns` |
 | restore | 3,000 | 7,042 | 0 | `restore`, shares and wrap spoilt |
 | records | 40,000 | 871,999 | 0 | `seal_entry` locked and unlocked, `open_record`, the cached one, `open_entry`; records nobody would write |
 | saves_after_reading | 8,000 | 79,054 | 0 | saves after reading a log: `stamped`, the cache, what it forgets |
@@ -122,7 +116,7 @@ Blood**.
 | retirements | 1,500 | 9,000 | 0 | `sign_retirement` |
 | authored | 10,000 | 120,000 | 0 | `seal_authored`, `open_authored`, `open_sealed` |
 | versions_of_one_date | 4,000 | 16,000 | 0 | two or three versions of an entry with one date, see "For the owner" 1 |
-| **all** | 796,500 | **6,165,830** | **0** | |
+| **all** | 796,500 | **6,165,526** | **0** | |
 
 What the cases hold: vaults of three devices, two of them needed; entries of every kind, dead
 ones, with past passwords, cards and codes; JSON damaged by bytes and by
@@ -156,8 +150,8 @@ cases.
 | entry-key-as-given | create_and_decoys | 14 / 1320 |
 | retire-pq-not-checked | create_and_decoys | 17 / 1320 |
 | decoy-forgets-k | create_and_decoys | 240 / 1320 |
-| k-before-partials | unlock | 8 / 1259 |
-| unlock-not-checked | unlock | 17 / 1259 |
+| k-before-partials | unlock | 1 / 1256 |
+| unlock-not-checked | unlock | 6 / 1256 |
 | restore-says-malformed | restore | 33 / 187 |
 | restore-k-first | restore | 12 / 187 |
 | no-tag-left-out | records | 2000 / 21811 |
@@ -179,17 +173,23 @@ cases.
 | proof-prefix | this_disk_and_proofs | 515 / 18000 |
 | retire-context | retirements | 150 / 225 |
 | seal3-point-malformed | records | 306 / 21811 |
-| vault3-wrap-label | unlock | 118 / 1259 |
+| vault3-wrap-label | unlock | 112 / 1256 |
+| menu-repeat-by-slot | sites_notes_and_labels | 135 / 40000 |
+| unlock-first-equation | unlock | 11 / 1256 |
+| unlock-second-equation | unlock | 13 / 1256 |
+| unlock-of-any-epoch | unlock | 24 / 1256 |
 | menu-order-by-head | sites_notes_and_labels | 82 / 40000 |
 | seal3-label | records | 10526 / 21811 |
 | authored-without-tag | authored | 47 / 3000 |
 
-Two were not caught at first. `null-recent-taken` (a credential whose
+Four were not caught at first. `null-recent-taken` (a credential whose
 `recent` is `null` is read): the generator damaged JSON by bytes and hardly
 ever made a whole value of another type; `gen::reshape` now does.
 `stamped-by-the-oldest`: the test always reconciled the log first, which
 leaves one version of an entry, so newest and oldest were the same; half the
-cases now keep several.
+cases now keep several. `unlock-first-equation` and
+`unlock-second-equation` (one of the two equations of a partial's proof not
+checked): no case broke one and kept the other; partials forged so now do.
 
 ## Constant time (x86-64, `--release`)
 
@@ -214,9 +214,19 @@ Valgrind also reports 9 branches in `stamped` that have nothing to do with a
 key: the optimiser reads the fields of `previous` before it knows there is
 one. They choose between two addresses that are then not used.
 
-No division in vault.rs's own functions. **Beyond text and codes, handled as
+No division in vault.rs's own functions. 
+
+**Taint again on the final source, 2026-12-25**, both back ends: nothing on a
+key in vault.rs's own functions that was not in the table. New names come from
+the faster copies: `eta_block` (which half-bytes of ML-DSA's secret stream were
+refused, and so how many, not a kept value; libcrux's lookups show it too:
+`mldsa.md`), `sample_uniform4` and `sample_ntt4` (public). The two back ends
+differ only in what was inlined into `sign_retirement`. The list of jumps
+(`ct.py`) was not read again.
+
+**Beyond text and codes, handled as
 the Rust handles them, no branch or index on a key was found.** In
-`unlock` and `restore` valgrind saw nothing marked: their secrets come in as
+`unlock` and `restore` valgrind sees nothing marked: their secrets come in as
 shares, which are not. In `create` only `k` is marked, not the `m` it draws;
 the same key code runs marked in `create_decoy`.
 
@@ -231,35 +241,48 @@ byte back, and the call and its `memset` are in the code (as
 whole copies of each secret below the caller, at any depth. A copy left on
 purpose is found, one wiped is not.
 
-A scalar is looked for in three forms: big-endian bytes, words with the lowest
-first, and the words of its Montgomery form. Of each secret: whole copies, the
-longest stretch, and how many of its bytes were found at all. Blood's own back
-end. In full, with depths: `results/residue.txt`.
+**2026-12-25, final source.** Looked for: `m`, the entry key's scalar and
+ML-KEM seed, the author and code keys, the two retire keys, `k`, the entry's
+password; and what is worked out from them and gives them, or what they protect,
+by itself: the agreed points, the wrap's key, the members' shares of x, those
+times their coefficients and their sum, the keys of `seal_local` and
+`cosign_proof`, and of the ECDSA signature the nonce, its inverse, r d and
+z + r d. Scalars and coordinates as big-endian bytes, as words, and as the
+words of the Montgomery form. In full, with depths and pieces:
+`results/residue.txt`.
 
-| Operation | Blood reaches, KiB | Blood left | Rust reaches | Rust left |
-|---|---|---|---|---|
-| `create` | 160 | `k`: 1 (Montgomery), 12 KiB down | 119 | none |
-| `unlock`, `restore` | 160 | none | 121, 122 | none |
-| `create_decoy` | 159 | the decoy's entry scalar: 24 of its 48 bytes, 16 in a row | 120 | the decoy's `m` and every key of it: 2 each; `k`: 3 |
-| `open_decoy` | 160 | none | 119 | the decoy's `m` and every key of it: 4 each; `k`: 1 |
-| save, `open_record`, pieces of codes | 143, 137, 44 | none | 114, 112, 13 | none |
-| `seal_local`, `open_local`, `cosign_proof` | 40 | the entry scalar: 1 (Montgomery), 39 KiB down, and 40 of its 48 bytes as words | 13 to 16 | none |
-| `sign_retirement` | 267 | the retire scalar (Montgomery): 32 of its 48 bytes in a row | 162 | none |
+| Operation | Blood left | With clang | Rust left |
+|---|---|---|---|
+| `create` | `k`: 1 | `k`: 1 | none |
+| `unlock`, save | none | none | none |
+| `restore` | **both members' shares of x: 2 each** | share 1: 2, share 2: 3 | none |
+| `create_decoy` | (the entry scalar) | (part of it) | the decoy's `m` and every key of it: 2 each; `k`: 3 |
+| `open_decoy` | (the entry scalar) | (part of it) | the decoy's `m` and every key of it: 4 each; `k`: 1 |
+| `open_record`, pieces of codes | (the entry scalar) | (part of it) | none |
+| `seal_local`, `open_local` | **the local key: 1**; (the entry scalar) | the same; (part of it) | none |
+| `cosign_proof` | **the proof key: 1**; (the entry scalar) | the same; (part of it) | none |
+| `sign_retirement` | the retire scalar: 32 of its 48 bytes in a row; (the entry scalar) | **the retire scalar, the nonce, 1/nonce, r d and z + r d: 1 each**; (part of the entry scalar) | none (its products were not looked for: it signs another message there) |
 
-Looked for: `m`, the entry key's scalar and ML-KEM seed, the author and code
-keys, the two retire keys, `k`, the entry's password.
+- **In brackets: not the operation's.** The harness makes the session anew at
+  each call, by the test-only `of_secret`, and nothing overwrites the stack
+  after it. It is one whole copy as words and 47 of 48 bytes in Montgomery form;
+  with clang 16 and 31 bytes. An app has a session from `create`, `unlock`,
+  `restore` or `open_decoy`; after the first three none of it is found.
+- **The shares after `restore`** are in Montgomery form, 26 to 31 KiB down. The
+  call reads two shares from JSON, in the seam, before it restores; which of
+  the two leaves them was not separated. An app has to read its shares too.
+- **The local and proof keys** come back by value from `derived_key`; I take
+  that to be the cause (decision 11) and did not trace the slot.
+- **`create`'s `k`** is an argument, and the harness holds it as a scalar just
+  before: not separated either.
+- **The nonce with clang** gives the retire scalar to whoever has a signature.
+- Rust's count of the decoy's keys moves by nothing between runs, its depths by
+  a KiB. No copy of the agreed points or of the wrap's key was found on either
+  side. Projective coordinates, ML-KEM's shared secret, the record's own key and
+  unreduced products were not looked for.
 
-What `seal_local`, `open_local` and `cosign_proof` leave is not theirs: the
-harness makes the session anew at each call, by the test-only `of_secret`, and
-nothing overwrites the stack after it. Making keys leaves it (`vault3`'s
-`entry_of`). An app has a session from `create`, `unlock`, `restore` or
-`open_decoy`; the first three overwrite the stack after, and in `open_decoy`
-the check of the public keys does. Whether an app's own path leaves it was seen
-only as far as those four rows show.
-
-`create`'s `k` comes to it as an argument, and the harness holds it as a scalar
-just before: which of the two left it was not separated. No change was made for
-any of this (decision 11).
+Blood reaches 140 to 170 KiB down, 226 to 233 in `sign_retirement`; Rust 119 to
+122, 162.
 
 This port's first version kept the keys in a value that moved, and left 3 to 13
 copies of each as bytes; `vault3`'s `Keys` holds them in buffers that never
@@ -267,62 +290,55 @@ move, and those went.
 
 ## Speed against Rust
 
-One thread. Each row: 25 batches of each side in turns, the fastest and the
-median. What an operation works on is made before the clock starts, on both
-sides, inside Blood too (`seam_bench.blood`). (An earlier table here timed the
-harness's crossing as well, and made `cosign_proof` look 127 times slower.)
-Shared cloud machine, 4 virtual cores, nothing else of ours running. Ratios
-move by up to about 0.1 between runs.
+**2026-12-25, final source: no row is over 1.00.** One thread. Each row: 25
+batches of each side in turns; the fastest of each is given (medians, which say
+the same, in `results/bench.txt`). Eight inputs in turn, the same random bytes
+on both sides, all made before the clock starts, on both sides. The Rust is
+built as Vulti ships it (`opt-level` 3, `lto = true`). The benchmark's function
+is in a library of its own. Shared cloud machine, 4 virtual cores, nothing else
+of ours running. **The two halves come from different minutes, and the machine's
+speed moves by half: compare the ratios, not the microseconds**; ratios move by
+up to about 0.1 between runs, `restore`'s by more (0.39, 0.54).
 
-| Operation | Blood µs, fastest | Rust µs | ratio | Blood µs, median | Rust µs | ratio |
-|---|---|---|---|---|---|---|
-| clean_alt_hosts, 4 | 1.103 | 0.663 | 1.66 | 1.120 | 0.672 | 1.67 |
-| with_note_line | 0.033 | 0.105 | 0.31 | 0.034 | 0.110 | 0.31 |
-| clean_label | 0.239 | 0.397 | 0.60 | 0.243 | 0.402 | 0.60 |
-| label_menu, 200 in use | 11.315 | 14.449 | 0.78 | 11.486 | 14.767 | 0.78 |
-| carry_password_history (and a clone) | 0.491 | 0.545 | 0.90 | 0.495 | 0.550 | 0.90 |
-| VaultPublic::create | 2308.171 | 1354.678 | 1.70 | 2364.282 | 1372.483 | 1.72 |
-| challenge | 45.836 | 39.691 | 1.15 | 46.664 | 40.953 | 1.14 |
-| unlock | 8584.237 | 7442.748 | 1.15 | 8645.645 | 7619.191 | 1.13 |
-| restore | 12412.337 | 11366.416 | 1.09 | 12992.351 | 12058.605 | 1.08 |
-| seal_entry, locked | 1160.416 | 967.876 | 1.20 | 1187.769 | 982.477 | 1.21 |
-| seal_entry, a login | 1174.918 | 970.018 | 1.21 | 1191.976 | 985.393 | 1.21 |
-| open_record, a login | 1206.787 | 971.109 | 1.24 | 1232.174 | 978.778 | 1.26 |
-| seal_entry, 50 KB of notes | 1424.356 | 1333.380 | 1.07 | 1447.695 | 1356.435 | 1.07 |
-| open_record, 50 KB of notes | 1470.091 | 1428.519 | 1.03 | 1488.241 | 1453.652 | 1.02 |
-| code_pieces, 100 logins | 81.742 | 93.650 | 0.87 | 82.838 | 94.359 | 0.88 |
-| code_pieces, 100 cards | 104.647 | 113.684 | 0.92 | 105.648 | 115.287 | 0.92 |
-| cosigner_pieces, 100 logins | 62.298 | 72.876 | 0.85 | 62.893 | 74.149 | 0.85 |
-| create_decoy | 2150.725 | 1213.873 | 1.77 | 2358.914 | 1380.918 | 1.71 |
-| open_decoy | 1193.220 | 512.605 | 2.33 | 1313.175 | 535.951 | 2.45 |
-| seal_local, 32 bytes | 0.394 | 1.822 | 0.22 | 0.399 | 1.828 | 0.22 |
-| open_local, 32 bytes | 0.379 | 1.807 | 0.21 | 0.383 | 1.819 | 0.21 |
-| seal_local, 1024 bytes | 1.040 | 2.757 | 0.38 | 1.052 | 2.780 | 0.38 |
-| open_local, 1024 bytes | 1.025 | 2.681 | 0.38 | 1.037 | 2.717 | 0.38 |
-| seal_local, 65536 bytes | 39.993 | 65.289 | 0.61 | 40.784 | 66.000 | 0.62 |
-| open_local, 65536 bytes | 40.349 | 63.762 | 0.63 | 40.908 | 64.660 | 0.63 |
-| cosign_proof | 0.231 | 0.322 | 0.72 | 0.233 | 0.327 | 0.71 |
-| cosign_proof_ok | 0.274 | 0.320 | 0.86 | 0.278 | 0.323 | 0.86 |
-| sign_retirement | 1469.005 | 467.415 | 3.14 | 1498.636 | 508.258 | 2.95 |
+| Operation | Blood µs | Rust µs | ratio | clang: Blood µs | Rust µs | ratio |
+|---|--:|--:|--:|--:|--:|--:|
+| clean_alt_hosts, 4 | 0.350 | 0.443 | 0.79 | 0.350 | 0.446 | 0.79 |
+| with_note_line | 0.014 | 0.081 | 0.18 | 0.014 | 0.079 | 0.18 |
+| clean_label | 0.077 | 0.167 | 0.46 | 0.073 | 0.169 | 0.43 |
+| label_menu, 200 in use | 3.555 | 6.620 | 0.54 | 3.442 | 6.583 | 0.52 |
+| carry_password_history (and a clone) | 0.249 | 0.269 | 0.93 | 0.242 | 0.277 | 0.87 |
+| VaultPublic::create | 478.412 | 851.028 | 0.56 | 468.598 | 851.821 | 0.55 |
+| challenge | 14.603 | 24.601 | 0.59 | 14.725 | 24.732 | 0.60 |
+| unlock | 2545.095 | 4624.273 | 0.55 | 2581.370 | 4647.021 | 0.56 |
+| restore | 4112.526 | 10475.010 | 0.39 | 3935.302 | 7307.102 | 0.54 |
+| seal_entry, locked | 406.495 | 983.214 | 0.41 | 342.380 | 607.547 | 0.56 |
+| seal_entry, a login | 407.284 | 991.781 | 0.41 | 320.689 | 602.128 | 0.53 |
+| open_record, a login | 435.644 | 957.976 | 0.45 | 335.662 | 603.193 | 0.56 |
+| seal_entry, 50 KB of notes | 677.040 | 1307.757 | 0.52 | 515.359 | 826.044 | 0.62 |
+| open_record, 50 KB of notes | 752.481 | 1457.734 | 0.52 | 565.724 | 887.230 | 0.64 |
+| code_pieces, 100 logins | 78.124 | 99.194 | 0.79 | 55.675 | 63.943 | 0.87 |
+| cosigner_pieces, 100 logins | 55.129 | 74.415 | 0.74 | 39.665 | 49.321 | 0.80 |
+| code_pieces, 100 cards | 108.281 | 119.461 | 0.91 | 77.305 | 81.908 | 0.94 |
+| create_decoy | 635.195 | 1397.198 | 0.45 | 466.552 | 849.951 | 0.55 |
+| open_decoy | 263.059 | 551.693 | 0.48 | 191.152 | 352.993 | 0.54 |
+| seal_local, 32 bytes | 0.343 | 1.807 | 0.19 | 0.284 | 1.534 | 0.19 |
+| open_local, 32 bytes | 0.314 | 1.820 | 0.17 | 0.269 | 1.558 | 0.17 |
+| seal_local, 1024 bytes | 0.986 | 2.978 | 0.33 | 0.715 | 2.410 | 0.30 |
+| open_local, 1024 bytes | 0.969 | 2.873 | 0.34 | 0.695 | 2.380 | 0.29 |
+| seal_local, 65536 bytes | 39.441 | 65.090 | 0.61 | 25.962 | 50.823 | 0.51 |
+| open_local, 65536 bytes | 38.931 | 63.614 | 0.61 | 26.030 | 49.825 | 0.52 |
+| cosign_proof | 0.222 | 0.309 | 0.72 | 0.212 | 0.285 | 0.74 |
+| cosign_proof_ok | 0.259 | 0.301 | 0.86 | 0.231 | 0.282 | 0.82 |
+| sign_retirement | 286.835 | 447.968 | 0.64 | 239.449 | 337.407 | 0.71 |
 
-The slowest against Rust: 3.14
+**What did it.** The primitives' owners: P-384, ML-KEM and ML-DSA in
+`blood/shares`, `mlkem`, `mldsa` (`sign_retirement` was 3.14, `open_decoy`
+2.33). `clean_alt_hosts` (1.66) is `blood/quick`'s. Here: `label_menu` sorts on
+the first 8 bytes and skips exact repeats by a small table (1.24, then 0.78,
+now 0.54); a code's names are no longer copied twice; in `blood/totp`, the
+pieces eight bytes at a time.
 
-**Done for speed here:** `label_menu` from 1.24 to 0.78 (a sort on the first 8
-bytes in place of a tree); a code's names no longer copied twice; in
-`blood/totp`, the pieces eight bytes at a time (`totp.md`): `code_pieces` of
-logins from 1.17 to 0.87, `cosigner_pieces` from 1.21 to 0.85.
-
-**What is still over 1.00, and where the time is** (callgrind, instructions,
-inside the one operation):
-
-| Rows | Share | Owner |
-|---|---|---|
-| saving and opening a record, `create`, `restore`, `unlock`, `challenge`, both decoys | `p384.mmul` 74 to 80% of the decoys, 59% of a save with 50 KB; with it `p384.double` 5 to 7%, `add` 2% | `blood/p384`, in `blood/shares` |
-| `sign_retirement` | ML-DSA `inv_ntt` 42%, `p384.mmul` 25%, Keccak 16% | `blood/mldsa`, `blood/p384`, `std.crypto` |
-| `clean_alt_hosts` | `normalize_host` 36%; part is the harness's suffix list | `blood/quick` (`sites.blood`) |
-
-`unlock` and `restore` also cross into Rust for unlock.rs, as JSON. Their
-ratios say little until that is joined.
+`unlock` and `restore` cross into Rust once, for `interpolate`.
 
 ## Run it again
 
@@ -331,16 +347,26 @@ ratios say little until that is joined.
     cargo test --offline --profile diff -- --nocapture --test-threads 1
     VV_SEED=0x2025122500000002 cargo test ...        # the second seed; VV_PERCENT for less
     python3 -I broken.py <scratch folder>
-    cargo build --offline --release --bins
-    $CARGO_TARGET_DIR/release/secrets residue; $CARGO_TARGET_DIR/release/bench
+    cargo build --offline --release --bin secrets
+    $CARGO_TARGET_DIR/release/secrets residue
     python3 -I tools/taint.py $CARGO_TARGET_DIR/release/secrets
+    ./build-blood.sh bench
+    VV_BLOOD_LIB_DIR=$PWD/../target/m-vault/blood-bench cargo run --offline --release --bin bench --features bench
+
+`BLOOD_RELEASE_CC=clang` before `build-blood.sh` for the other back end.
+
+**Libraries of the final runs**, all `--emit staticlib`, SHA-256: Blood's own
+back end `8e252d79d92b18c9…` (both seeds, residue, taint), its benchmark
+`b6b4df54db64c18b…`; clang `395d68131e4f5e16…`, `2a5a8aa82d0f87d5…`. The machine
+code of the two differs, so these are two back ends (a cdylib would have been
+clang's twice: `BLOOD-SPEED.md`).
 
 ## Not checked
 
 - arm64, or any other compiler or build than this one.
 - Timing by measurement. The review is a reading and one run of each
   operation, not a proof: valgrind sees only the paths taken.
-- Registers and the heap after a call; partial or changed copies of a secret.
+- Registers and the heap after a call; forms of a secret other than those named.
 - The JSON reader, SHA-256, HMAC and ChaCha20-Poly1305 branch by branch, and
   every indexed load of the copied modules: see their own reports.
 - Two threads on one session: Rust has a mutex on the cache, Blood none.

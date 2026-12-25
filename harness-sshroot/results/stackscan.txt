@@ -1,29 +1,33 @@
-Blood's own back end
+Blood's own back end, static library 883333c9d1200a1b
 
 Of each secret's 32 bytes: whole copies, the longest stretch found, how many of its bytes were found.
 
-| | root share | key share | hiding nonce | binding nonce |
-|---|---|---|---|---|
-| control (a copy left on purpose) | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
-| control (nothing run) | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
-| blood commit | 2, 32, 32 | 1, 32, 32 | 1, 32, 32 | 1, 32, 32 |
-| blood sign_share | 2, 32, 32 | 2, 32, 32 | 1, 32, 32 | 1, 32, 32 |
-| blood cosign | 2, 32, 32 | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 |
-| rust commit | 0, 0, 0 | 0, 0, 0 | 1, 32, 32 | 1, 32, 32 |
-| rust commit and sign_share | 0, 0, 0 | 2, 32, 32 | 1, 32, 32 | 2, 32, 32 |
-| rust cosign | 0, 0, 0 | 2, 32, 32 | 1, 32, 32 | 2, 32, 32 |
+s the key share, d and e the nonces, rho the binding factor, c the challenge, l the Lagrange coefficient.
 
-BLOOD_RELEASE_CC=clang
+| | root share | s | d | e | rho e | d + rho e | l s | c s | l c s |
+|---|---|---|---|---|---|---|---|---|---|
+| control (a copy left on purpose) | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| control (nothing run) | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| blood commit | 2, 32, 32 | 1, 32, 32 | 1, 32, 32 | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| blood sign_share | 2, 32, 32 | 2, 32, 32 | 1, 32, 32 | 1, 32, 32 | 1, 32, 32 | 0, 8, 8 | 1, 32, 32 | 0, 0, 0 | 1, 32, 32 |
+| blood cosign | 2, 32, 32 | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 1, 32, 32 | 0, 8, 8 | 1, 32, 32 | 0, 0, 0 | 1, 32, 32 |
+| rust commit | 0, 0, 0 | 0, 0, 0 | 1, 32, 32 | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| rust commit and sign_share | 0, 0, 0 | 2, 32, 32 | 1, 32, 32 | 2, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| rust cosign | 0, 0, 0 | 2, 32, 32 | 1, 32, 32 | 2, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+
+BLOOD_RELEASE_CC=clang, static library 36efcdee5e964224
 
 Of each secret's 32 bytes: whole copies, the longest stretch found, how many of its bytes were found.
 
-| | root share | key share | hiding nonce | binding nonce |
-|---|---|---|---|---|
-| control (a copy left on purpose) | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
-| control (nothing run) | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
-| blood commit | 2, 32, 32 | 1, 32, 32 | 1, 32, 32 | 1, 32, 32 |
-| blood sign_share | 2, 32, 32 | 2, 32, 32 | 1, 32, 32 | 1, 32, 32 |
-| blood cosign | 2, 32, 32 | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 |
-| rust commit | 0, 0, 0 | 0, 0, 0 | 1, 32, 32 | 1, 32, 32 |
-| rust commit and sign_share | 0, 0, 0 | 2, 32, 32 | 1, 32, 32 | 2, 32, 32 |
-| rust cosign | 0, 0, 0 | 2, 32, 32 | 1, 32, 32 | 2, 32, 32 |
+s the key share, d and e the nonces, rho the binding factor, c the challenge, l the Lagrange coefficient.
+
+| | root share | s | d | e | rho e | d + rho e | l s | c s | l c s |
+|---|---|---|---|---|---|---|---|---|---|
+| control (a copy left on purpose) | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| control (nothing run) | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| blood commit | 2, 32, 32 | 1, 32, 32 | 1, 32, 32 | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| blood sign_share | 2, 32, 32 | 2, 32, 32 | 1, 32, 32 | 1, 32, 32 | 1, 32, 32 | 0, 8, 16 | 1, 32, 32 | 0, 0, 0 | 1, 32, 32 |
+| blood cosign | 2, 32, 32 | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 1, 32, 32 | 0, 8, 16 | 1, 32, 32 | 0, 0, 0 | 1, 32, 32 |
+| rust commit | 0, 0, 0 | 0, 0, 0 | 1, 32, 32 | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| rust commit and sign_share | 0, 0, 0 | 2, 32, 32 | 1, 32, 32 | 2, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| rust cosign | 0, 0, 0 | 2, 32, 32 | 1, 32, 32 | 2, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |

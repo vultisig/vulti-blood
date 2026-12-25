@@ -6,15 +6,19 @@ reference is the real `vulti-core` at `vultisig/vulti` `3f6bfc16`.
 
 ## State
 
-**At Rust's speed or better, but one row.** Signing takes 0.16 to 0.40 of the
-Rust's time, with `blood/frost` as of `ef97bce`. `agent_request` is **over**:
-1.5, some 9 ns, in the runtime's allocator. See "Speed against Rust".
-`seal_kept` and `open_kept` (`blood/seal`) were not timed.
+**Final resync, 2026-12-25** (`blood/p256` at `205e282`, `blood/frost` at
+`ef97bce`):
 
-**Done, all run here**, two seeds, rerun after the last change (the
-resync to frost): 0 mismatches in
-13,225,066 comparisons, and `kept_*`, which is `harness-seal`'s, was not touched
-and has one seed
+- **Signing takes 0.16 to 0.40 of the Rust's time. Three small calls are over
+  1.00**: `agent_request` 1.70 (12 ns more), `ed25519_blob` 1.07 and
+  `Signable.parse` 1.03 to 1.09 (under 1 ns and 2 to 7 ns). See "Speed against
+  Rust". `seal_kept` and `open_kept` (`blood/seal`) were not timed.
+- **13,225,066 comparisons over two seeds, 0 mismatches**; with clang one seed
+  in full, 6,612,794, 0. 15 of 15 broken copies are caught.
+- **Wipes are incomplete**, and products that give the key share are left too.
+
+The table is of the two seeds. `kept_*`, which is `harness-seal`'s, was not
+touched and has one seed.
 
 | Differential test (Blood against the real module) | Cases a seed | Comparisons, both seeds | Mismatches |
 |---|---|---|---|
@@ -152,18 +156,26 @@ of frost's functions see `frost.md`. Neither is a proof. No timing test was run.
 `src/bin/stackscan.rs` zeroes 256 KB of stack, runs one operation, and looks
 there for each secret as its bytes (which are its words too) and as the words
 of its Montgomery form. It gives whole copies, the longest stretch, and how
-many of the 32 bytes were found at all. Wherever anything was found it was
-whole, 32 bytes in a row; no Montgomery form was. A control copy left on
-purpose is found. Both back ends gave the same table (`results/stackscan.txt`).
+many of the 32 bytes were found at all. A control copy left on purpose is found.
 
-| Whole copies | Root share | Key share | Hiding nonce | Binding nonce |
-|---|---|---|---|---|
-| Blood commit | 2 | 1 | 1 | 1 |
-| Blood sign_share (with its commit) | 2 | 2 | 1 | 1 |
-| Blood cosign | 2 | 1 | 0 | 0 |
-| Rust commit | 0 | 0 | 1 | 1 |
-| Rust commit and sign_share | 0 | 2 | 1 | 2 |
-| Rust cosign | 0 | 2 | 1 | 2 |
+**2026-12-25, final source; new: the products of signing.** s is the key share,
+d and e the nonces, ρ the binding factor, c the challenge, λ the coefficient of
+the signer's id. Whole copies, the same with both back ends:
+
+| | root share | s | d | e | ρ e | λ s | λ c s |
+|---|---|---|---|---|---|---|---|
+| Blood commit | 2 | 1 | 1 | 1 | | | |
+| Blood sign_share (with its commit) | 2 | 2 | 1 | 1 | **1** | **1** | **1** |
+| Blood cosign | 2 | 1 | 0 | 0 | **1** | **1** | **1** |
+| Rust commit | 0 | 0 | 1 | 1 | | | |
+| Rust commit and sign_share | 0 | 2 | 1 | 2 | 0 | 0 | 0 |
+| Rust cosign | 0 | 2 | 1 | 2 | 0 | 0 | 0 |
+
+λ, c and ρ are public, so λ s and λ c s each give the key share, and ρ e the
+nonce e. In `cosign`, where d and e themselves are gone, the share is still
+there. c s was found nowhere; d + ρ e only as a stretch of 8 bytes, or two; no
+Montgomery form at all. The products are made in `blood/frost`'s `sign`; nothing
+was changed for them (decision 11). In full: `results/stackscan.txt`.
 
 Before the speed work `sign_share` left 2 of each nonce, and `cosign` 2 of
 everything. How a function is inlined decides these counts: with the
@@ -180,54 +192,29 @@ out of `frost.commit`) and temporaries such as the unreduced sum in
 
 ## Speed against Rust
 
-One thread; each row 25 batches of each side in turns, the fastest and the
-median; what an operation works on is made before the clock starts, on both
-sides. Ratios move by about 0.05 between runs. (The table that stood here timed
-the harness's crossing too.)
+**2026-12-25, final source.** One thread; each row 25 batches of each side in
+turns, the fastest of each (medians in `results/bench.txt`). Eight inputs in
+turn, made before the clock starts, on both sides. The Rust is built as Vulti
+ships it (`lto = true`). Ratios move by about 0.05 between runs, more in the
+rows of a few ns. The halves come from different minutes: compare the ratios.
 
-Blood's own back end:
-
-| Operation | Blood µs, fastest | Rust µs | ratio | Blood µs, median | Rust µs | ratio |
-|---|---|---|---|---|---|---|
-| public_key | 9.728 | 41.596 | 0.23 | 9.896 | 43.848 | 0.23 |
-| commit | 31.751 | 199.990 | 0.16 | 32.092 | 204.850 | 0.16 |
-| commit and sign_share | 225.549 | 600.465 | 0.38 | 226.885 | 621.021 | 0.37 |
-| cosign | 212.677 | 598.199 | 0.36 | 214.060 | 623.908 | 0.34 |
-| aggregate | 241.745 | 612.406 | 0.39 | 245.328 | 633.042 | 0.39 |
-| Signable::parse, a host-bound sign-in | 0.115 | 0.112 | 1.03 | 0.127 | 0.116 | 1.09 |
-| authorized_key | 0.109 | 0.338 | 0.32 | 0.111 | 0.344 | 0.32 |
-| authorized_key_blob | 0.224 | 0.308 | 0.73 | 0.226 | 0.320 | 0.71 |
-| fingerprint | 0.105 | 0.191 | 0.55 | 0.106 | 0.196 | 0.54 |
-| ecdsa_p256_blob (checks the point) | 0.149 | 0.234 | 0.64 | 0.151 | 0.237 | 0.64 |
-| ecdsa_p256_signature | 0.117 | 0.147 | 0.80 | 0.119 | 0.151 | 0.79 |
-| ed25519_blob | 0.014 | 0.014 | 0.99 | 0.016 | 0.015 | 1.06 |
-| agent_request | 0.039 | 0.026 | 1.47 | 0.040 | 0.030 | 1.33 |
-| agent_identities, 10 keys | 0.411 | 1.008 | 0.41 | 0.467 | 1.101 | 0.42 |
-| agent_signature | 0.044 | 0.077 | 0.57 | 0.046 | 0.081 | 0.56 |
-
-The slowest against Rust: 1.47
-
-With `BLOOD_RELEASE_CC=clang`:
-
-| Operation | Blood µs, fastest | Rust µs | ratio | Blood µs, median | Rust µs | ratio |
-|---|---|---|---|---|---|---|
-| public_key | 9.711 | 43.132 | 0.23 | 10.106 | 44.978 | 0.22 |
-| commit | 31.774 | 201.523 | 0.16 | 32.129 | 204.334 | 0.16 |
-| commit and sign_share | 224.985 | 614.849 | 0.37 | 227.006 | 629.226 | 0.36 |
-| cosign | 212.954 | 606.553 | 0.35 | 215.161 | 631.207 | 0.34 |
-| aggregate | 243.745 | 609.798 | 0.40 | 244.570 | 630.549 | 0.39 |
-| Signable::parse, a host-bound sign-in | 0.073 | 0.096 | 0.75 | 0.073 | 0.097 | 0.76 |
-| authorized_key | 0.056 | 0.172 | 0.33 | 0.057 | 0.177 | 0.32 |
-| authorized_key_blob | 0.149 | 0.166 | 0.90 | 0.152 | 0.173 | 0.88 |
-| fingerprint | 0.084 | 0.116 | 0.73 | 0.085 | 0.117 | 0.72 |
-| ecdsa_p256_blob (checks the point) | 0.110 | 0.160 | 0.69 | 0.111 | 0.163 | 0.68 |
-| ecdsa_p256_signature | 0.069 | 0.106 | 0.66 | 0.072 | 0.107 | 0.67 |
-| ed25519_blob | 0.008 | 0.009 | 0.86 | 0.008 | 0.010 | 0.85 |
-| agent_request | 0.026 | 0.017 | 1.48 | 0.027 | 0.018 | 1.53 |
-| agent_identities, 10 keys | 0.262 | 0.646 | 0.40 | 0.265 | 0.664 | 0.40 |
-| agent_signature | 0.024 | 0.041 | 0.60 | 0.025 | 0.042 | 0.60 |
-
-The slowest against Rust: 1.48
+| Operation | Blood µs | Rust µs | ratio | clang: Blood µs | Rust µs | ratio |
+|---|--:|--:|--:|--:|--:|--:|
+| public_key | 10.431 | 42.393 | 0.25 | 10.375 | 42.754 | 0.24 |
+| commit | 33.758 | 207.035 | 0.16 | 33.786 | 199.399 | 0.17 |
+| commit and sign_share | 229.100 | 621.170 | 0.37 | 228.812 | 606.294 | 0.38 |
+| cosign | 216.228 | 602.098 | 0.36 | 215.831 | 611.788 | 0.35 |
+| aggregate | 244.885 | 612.562 | 0.40 | 245.198 | 620.702 | 0.40 |
+| Signable::parse, a host-bound sign-in | 0.076 | 0.073 | **1.03** | 0.081 | 0.074 | **1.09** |
+| authorized_key | 0.072 | 0.176 | 0.41 | 0.075 | 0.174 | 0.43 |
+| authorized_key_blob | 0.151 | 0.194 | 0.77 | 0.149 | 0.196 | 0.76 |
+| fingerprint | 0.087 | 0.118 | 0.74 | 0.085 | 0.117 | 0.72 |
+| ecdsa_p256_blob (checks the point) | 0.117 | 0.162 | 0.72 | 0.117 | 0.161 | 0.73 |
+| ecdsa_p256_signature | 0.072 | 0.107 | 0.67 | 0.075 | 0.106 | 0.70 |
+| ed25519_blob | 0.010 | 0.010 | **1.07** | 0.010 | 0.010 | **1.08** |
+| agent_request | 0.029 | 0.017 | **1.70** | 0.030 | 0.017 | **1.69** |
+| agent_identities, 10 keys | 0.436 | 0.476 | 0.92 | 0.725 | 0.801 | 0.91 |
+| agent_signature | 0.024 | 0.041 | 0.59 | 0.040 | 0.070 | 0.57 |
 
 | Operation, Blood µs | At first | Own work here | With frost `ef97bce` |
 |---|---|---|---|
@@ -249,12 +236,14 @@ core's (`after_commitments`). Base64, words and comments go by bytes.
 
 t·B now comes from frost's table of multiples of B.
 
-**What is over 1.00 and why.** `agent_request`, about 9 ns. It copies the key
-and the data into two buffers the answer owns, as the Rust does; of its
-instructions 47% are in the runtime's allocator (`std.rt.buf_regrow_u8_val`)
-and 12% in the copying. Each timed operation has a small loop of its own on
-both sides, which did not change it. `Signable.parse`, four such buffers, moves
-between 0.75 and 1.09.
+**What is over 1.00 and why.** Three calls that do little but make the buffers
+of their answer. `agent_request`, 12 ns more: it copies the key and the data
+into two buffers the answer owns, as the Rust does; when it was profiled, 47%
+of its instructions were in the runtime's allocator
+(`std.rt.buf_regrow_u8_val`) and 12% in the copying. `ed25519_blob` (one buffer
+of 51 bytes, 10 ns in all) and `Signable.parse` (up to four) move about 1.00
+between runs. I found nothing more to take out here that keeps the interface,
+and the runtime is not ours to change. With one input over and over the first was 1.47.
 
 The static library is 1,224,960 bytes; added size in a
 linked program was not measured.
@@ -274,6 +263,12 @@ VR_BLOOD_LIB_DIR=$PWD/../target/m-sshroot/blood-bench cargo run --offline --rele
 CARGO_TARGET_DIR=../target/m-seal cargo test --offline --release --test kept -- --nocapture
 ```
 
+**Libraries of the final runs**, all `--emit staticlib`, SHA-256: Blood's own
+back end `883333c9d1200a1b…` (both seeds, residue, taint), its benchmark
+`ebb4c5a6bf94e3b7…`; clang `36efcdee5e964224…`, `87e1ef983a975d5e…`. The machine
+code of the two differs, so these are two back ends (a cdylib would have been
+clang's twice: `BLOOD-SPEED.md`).
+
 A broken copy: `VR_PKG=<copy> VR_OUT=<dir> build-blood.sh`, then the tests
 with `VR_BLOOD_LIB_DIR=<dir>`. `VR_PERCENT`, `VR_SEED`, `VR_FIRST` and
 `VR_CASES` scale and replay.
@@ -284,7 +279,7 @@ with `VR_BLOOD_LIB_DIR=<dir>`. `VR_PERCENT`, `VR_SEED`, `VR_FIRST` and
 
 | Copy in `blood/sshroot/` | Source | Source's last commit | Change |
 |---|---|---|---|
-| `p256_mont`, `p256_params`, `p256_point`, `p256_ecdsa.blood` | `blood/p256/{mont,params,point,ecdsa}.blood` | `c3b4847` | namespace `p256` → `sshroot.p256` |
+| `p256_mont`, `p256_params`, `p256_point`, `p256_ecdsa.blood` | `blood/p256/{mont,params,point,ecdsa}.blood` | `205e282` | namespace `p256` → `sshroot.p256` |
 | `frost_field`, `frost_scalar`, `frost_edwards.blood` | `blood/frost/{field,scalar,edwards}.blood` | `ef97bce` | namespace `frost.*` → `sshroot.frost.*` |
 | `frost.blood` | `blood/frost/frost.blood` | `ef97bce` | namespace; and two parts left out: `Nonces.export_for_harness` / `restore_for_harness` (so nothing in this package can write nonces or make them from bytes), and "the core's moved keys" (`tweak`, `moved`, `public_key`, `key_package`), which are now in `root.blood` |
 
