@@ -496,6 +496,28 @@ impl Initiator {
         allowed: Option<&[Pin]>,
         rng: &mut impl CryptoRng,
     ) -> Result<(Vec<u8>, Session)> {
+        self.finish_in_place(identity, response, allowed, rng)
+    }
+
+    /// [`Self::finish`] for an initiator held on the heap: it is wiped where
+    /// it lies. Moving it out of its box would leave its secrets there.
+    pub fn finish_boxed(
+        self: Box<Self>,
+        identity: &dyn IdentityKey,
+        response: &[u8],
+        allowed: Option<&[Pin]>,
+        rng: &mut impl CryptoRng,
+    ) -> Result<(Vec<u8>, Session)> {
+        self.finish_in_place(identity, response, allowed, rng)
+    }
+
+    fn finish_in_place(
+        &self,
+        identity: &dyn IdentityKey,
+        response: &[u8],
+        allowed: Option<&[Pin]>,
+        rng: &mut impl CryptoRng,
+    ) -> Result<(Vec<u8>, Session)> {
         const FIXED: usize = 33 + P384_LEN + EK_LEN;
         if response.len() <= FIXED {
             return Err(Error::Malformed);
@@ -638,6 +660,16 @@ impl Responder {
     }
 
     pub fn complete(self, finish: &[u8]) -> Result<Session> {
+        self.complete_in_place(finish)
+    }
+
+    /// [`Self::complete`] for a responder held on the heap: it is wiped where
+    /// it lies. Moving it out of its box would leave its secrets there.
+    pub fn complete_boxed(self: Box<Self>, finish: &[u8]) -> Result<Session> {
+        self.complete_in_place(finish)
+    }
+
+    fn complete_in_place(&self, finish: &[u8]) -> Result<Session> {
         if finish.len() <= CT_LEN {
             return Err(Error::Malformed);
         }

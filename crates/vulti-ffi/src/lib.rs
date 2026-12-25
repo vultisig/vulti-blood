@@ -6670,7 +6670,8 @@ pub fn read_offer(qr: String) -> Result<OfferInfo> {
 pub struct SessionInitiator {
     identity: Arc<dyn IdentityKeyProvider>,
     qr: String,
-    inner: Mutex<Option<pairing::Initiator>>,
+    /// Boxed, as `take` leaves what it moves: here only a pointer.
+    inner: Mutex<Option<Box<pairing::Initiator>>>,
 }
 
 /// Result of [`SessionInitiator::finish`].
@@ -6696,7 +6697,7 @@ impl SessionInitiator {
         Ok(Arc::new(Self {
             identity,
             qr: inner.offer().to_qr(),
-            inner: Mutex::new(Some(inner)),
+            inner: Mutex::new(Some(Box::new(inner))),
         }))
     }
 
@@ -6721,7 +6722,7 @@ impl SessionInitiator {
             .unwrap_or_else(|p| p.into_inner())
             .take()
             .ok_or_else(consumed)?;
-        let (finish_message, session) = inner.finish(
+        let (finish_message, session) = inner.finish_boxed(
             &IdentityAdapter(self.identity.as_ref()),
             &response,
             allowed.as_deref(),
@@ -6738,7 +6739,8 @@ impl SessionInitiator {
 #[derive(uniffi::Object)]
 pub struct SessionResponder {
     response: Vec<u8>,
-    inner: Mutex<Option<pairing::Responder>>,
+    /// Boxed, as `take` leaves what it moves: here only a pointer.
+    inner: Mutex<Option<Box<pairing::Responder>>>,
 }
 
 #[uniffi::export]
@@ -6761,7 +6763,7 @@ impl SessionResponder {
         )?;
         Ok(Arc::new(Self {
             response,
-            inner: Mutex::new(Some(inner)),
+            inner: Mutex::new(Some(Box::new(inner))),
         }))
     }
 
@@ -6778,7 +6780,7 @@ impl SessionResponder {
             .unwrap_or_else(|p| p.into_inner())
             .take()
             .ok_or_else(consumed)?;
-        Ok(SecureSession::wrap(inner.complete(&finish_message)?))
+        Ok(SecureSession::wrap(inner.complete_boxed(&finish_message)?))
     }
 }
 
