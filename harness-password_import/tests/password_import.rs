@@ -1,6 +1,7 @@
-//! The three-way comparison. The Blood tests are skipped with a note when
-//! its library is not built, unless VB_REQUIRE_BLOOD=1. The reference
-//! runners are built on first use (build-runners.sh; kotlinc and swiftc).
+//! The three-way comparison; without Blood's library every test fails. The
+//! reference runners are built on first use (build-runners.sh; kotlinc and
+//! swiftc). Off macOS there is no Swift one: Blood is compared with Kotlin's
+//! answers as ever, and that Swift's are left out is said.
 
 use std::collections::BTreeMap;
 use vb_kit::Tally;
@@ -36,11 +37,19 @@ fn differences(title: &str, cases: &[Case], k: &[Vec<u8>], s: &[Vec<u8>]) {
 
 /// Three ways: the apps beside each other, and Blood, answers and login
 /// pages, against Kotlin's. Returns the cases on which the apps part.
-fn compare(title: &str, cases: &[Case], k: &[Ran], s: &[Ran]) -> Vec<usize> {
+fn compare(title: &str, cases: &[Case], k: &[Ran], s: Option<&[Ran]>) -> Vec<usize> {
     let answers = |r: &[Ran]| r.iter().map(|r| r.answer.clone()).collect::<Vec<_>>();
-    let (ka, sa) = (answers(k), answers(s));
-    differences(&format!("Kotlin and Swift, {title}"), cases, &ka, &sa);
-    let parted: Vec<usize> = (0..cases.len()).filter(|i| k[*i] != s[*i]).collect();
+    let ka = answers(k);
+    let parted: Vec<usize> = match s {
+        Some(s) => {
+            differences(&format!("Kotlin and Swift, {title}"), cases, &ka, &answers(s));
+            (0..cases.len()).filter(|i| k[*i] != s[*i]).collect()
+        }
+        None => {
+            println!("Kotlin and Swift, {title}: NOT COMPARED, Swift's needs a Mac");
+            vec![]
+        }
+    };
     println!("  with login pages: {}; {} are refused files", parted.len(), ka.iter().filter(|a| a[0] != 1).count());
     let Some(blood) = Blood::load() else { return parted };
     let mut t = Tally::new();
@@ -66,14 +75,17 @@ fn compare(title: &str, cases: &[Case], k: &[Ran], s: &[Ran]) -> Vec<usize> {
     parted
 }
 
-fn both(cases: &[Case]) -> [Vec<Ran>; 2] {
-    [Reference::Kotlin, Reference::Swift].map(|r| r.run(cases))
+/// Kotlin's answers and, on a Mac, Swift's.
+fn both(cases: &[Case]) -> (Vec<Ran>, Option<Vec<Ran>>) {
+    (Reference::Kotlin.run(cases), cfg!(target_os = "macos").then(|| Reference::Swift.run(cases)))
 }
 
 #[test]
 fn vectors_are_the_references() {
     let cases = gen::cases();
-    let [k, s] = both(&cases);
+    let (k, s) = both(&cases);
+    // Without Swift, its column is taken from the file: Kotlin's is checked.
+    let s = s.unwrap_or_else(|| vectors().into_iter().map(|v| v.swift).collect());
     let kept = std::fs::read_to_string(vb_kit::repo_root().join("vectors/password_import.tsv")).unwrap();
     assert!(kept == to_lines(&cases, &k, &s), "stale: run the vectors binary");
     assert!(cases.len() >= 600);
@@ -84,7 +96,7 @@ fn vectors_are_the_references() {
 fn all_three_on_the_vectors() {
     let (cases, runs): (Vec<Case>, Vec<_>) = vectors().into_iter().map(|v| (v.case, (v.kotlin, v.swift))).unzip();
     let (k, s): (Vec<Ran>, Vec<Ran>) = runs.into_iter().unzip();
-    assert_eq!(compare("the vectors", &cases, &k, &s), [0; 0]);
+    assert_eq!(compare("the vectors", &cases, &k, Some(&s)), [0; 0]);
 }
 
 /// Five seeds, each of VB_DIFF_CASES random files and as many more of the
@@ -98,10 +110,10 @@ fn all_three_on_random_cases() {
     for seed in seeds {
         for (what, cases) in [("random", gen::randoms(seed, n)), ("casing", gen::casings(seed, n))] {
             for (at, part) in cases.chunks(10_000).enumerate() {
-                let [k, s] = both(part);
-                let here = compare(&format!("{what}, seed {seed}, from {}", at * 10_000), part, &k, &s);
+                let (k, s) = both(part);
+                let here = compare(&format!("{what}, seed {seed}, from {}", at * 10_000), part, &k, s.as_deref());
                 for i in &here {
-                    println!("{}: {:?}\n  Kotlin {}\n  Swift  {}", part[*i].name, String::from_utf8_lossy(&part[*i].data), says(&k[*i].answer), says(&s[*i].answer));
+                    println!("{}: {:?}\n  Kotlin {}\n  Swift  {}", part[*i].name, String::from_utf8_lossy(&part[*i].data), says(&k[*i].answer), says(&s.as_ref().unwrap()[*i].answer));
                 }
                 all += part.len();
                 *parted.get_mut(what).unwrap() += here.len();
@@ -127,8 +139,8 @@ fn all_three_on_every_character() {
             Case { name: format!("characters from U+{:04X}", part[0] as u32), data: data.into(), ..Case::default() }
         })
         .collect();
-    let [k, s] = both(&cases);
-    assert_eq!(compare("every character", &cases, &k, &s), [0; 0]);
+    let (k, s) = both(&cases);
+    assert_eq!(compare("every character", &cases, &k, s.as_deref()), [0; 0]);
 }
 
 /// One byte over the limit, and the limit.
@@ -140,8 +152,8 @@ fn too_large() {
     data.push(b'x');
     let over = Case { name: "over".into(), data, ..Case::default() };
     let cases = [at, over];
-    let [k, s] = both(&cases);
-    assert!(k == s);
+    let (k, s) = both(&cases);
+    assert!(s.is_none_or(|s| k == s));
     assert_eq!((k[0].answer[0], &k[1].answer[..]), (1, &[5][..]));
     let Some(blood) = Blood::load() else { return };
     for (c, k) in cases.iter().zip(&k) {

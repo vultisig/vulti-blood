@@ -2,7 +2,8 @@
 # Builds the reference runners into $1:
 #   kotlin.jar      PasswordImport.kt, the file the app ships
 #   swift           PasswordImport.swift, the same
-#   core.dylib      vulti-core's answers for their stand-ins ($2, the cdylib)
+#   core.dylib      vulti-core's answers for their stand-ins ($2, the cdylib);
+#                   core.so off macOS, where the Swift one is left out
 # Both as they are in the commit APPS_COMMIT names (Vulti's branch
 # harden-apps), read out of the clone with `git archive`. The small helpers
 # they call live in files that need the whole app; those are cut out of the
@@ -18,10 +19,15 @@ git -C "$clone" archive "$(cat "$here/APPS_COMMIT")" android/vault/src/main/java
 kt="$src/android/vault/src/main/java/com/vulti/engine"
 sw="$src/apple/Shared/Core"
 mkdir -p "$out/gen"
+if [ "$(uname -s)" != Darwin ]; then
+cp "$core" "$out/core.so.new"
+mv "$out/core.so.new" "$out/core.so"
+else
 cp "$core" "$out/core.dylib.new"
 install_name_tool -id "$out/core.dylib" "$out/core.dylib.new" 2>/dev/null
 codesign -f -s - "$out/core.dylib.new" 2>/dev/null
 mv "$out/core.dylib.new" "$out/core.dylib"
+fi
 
 # cut FILE START: from the one line that begins with START to the first line
 # after it that closes at START's own indent, or that line alone when what it
@@ -77,6 +83,7 @@ jna="${VB_PI_JNA:-/Users/dev/Dev/Vulti/vulti/bindings/kotlin-smoke/lib/jna-5.17.
 kotlinc -nowarn -jvm-target 17 -include-runtime -cp "$jna" -d "$out/kotlin.jar" \
   "$kt/PasswordImport.kt" "$out/gen/Engine.kt" "$here/kotlin/ffi.kt" "$here/kotlin/Main.kt" &
 a=$!
+[ "$(uname -s)" = Darwin ] || { wait $a; exit 0; }
 swiftc -O -swift-version 5 -suppress-warnings -module-name Runner -o "$out/swift" \
   "$sw/PasswordImport.swift" "$out/gen/Core.swift" "$here/swift/Standins.swift" "$here/swift/main.swift" "$out/core.dylib"
 wait $a

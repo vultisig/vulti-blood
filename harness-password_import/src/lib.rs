@@ -205,7 +205,11 @@ pub struct Ran {
 
 const JNA: &str = "/Users/dev/Dev/Vulti/vulti/bindings/kotlin-smoke/lib/jna-5.17.0.jar";
 
-const CORE: &str = "libvb_password_import.dylib";
+const CORE: &str = if cfg!(target_os = "macos") { "libvb_password_import.dylib" } else { "libvb_password_import.so" };
+/// The same beside the runners.
+const ITS_CORE: &str = if cfg!(target_os = "macos") { "core.dylib" } else { "core.so" };
+/// What build-runners.sh makes here: Swift's needs a Mac.
+const MADE: &[&str] = if cfg!(target_os = "macos") { &["kotlin.jar", "swift", ITS_CORE] } else { &["kotlin.jar", ITS_CORE] };
 
 /// The folder cargo builds this profile into, from where this program is.
 fn profile() -> PathBuf {
@@ -249,7 +253,7 @@ pub fn runners() -> &'static Path {
         let profile = profile();
         let dir = profile.join("password_import-runners");
         let made = |f: &str| std::fs::metadata(dir.join(f)).and_then(|m| m.modified()).ok();
-        let oldest = ["kotlin.jar", "swift", "core.dylib"].iter().map(|f| made(f)).min().flatten();
+        let oldest = MADE.iter().map(|f| made(f)).min().flatten();
         let newest = ["APPS_COMMIT", "build-runners.sh", "kotlin/ffi.kt", "kotlin/Main.kt", "swift/main.swift", "swift/Standins.swift", "src/core_c.rs"]
             .iter()
             .map(|f| std::fs::metadata(here.join(f)).unwrap().modified().unwrap())
@@ -277,7 +281,7 @@ impl Reference {
                 c
             }
         };
-        c.env("VB_PI_CORE", dir.join("core.dylib"));
+        c.env("VB_PI_CORE", dir.join(ITS_CORE));
         c
     }
 
