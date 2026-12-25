@@ -168,7 +168,7 @@ From the machine code:
 | interpolate | k, Montgomery | 0 / 4 | 0 / 0 |
 
 - Blood's cipher key is never found; Rust's is, in every seal and open.
-- `seal_rejected` (a first draw thrown away) gives the same as `seal` but for a word or two; it is in the raw file.
+- `seal_rejected` (a first draw thrown away) gives the same as `seal`; it is in the raw file.
 - What is found depends on what later calls happen to overwrite, so 0 does not mean wiped. The Poly coefficient is an example: its wipe misses, and it is not found.
 - The harness's wrappers run on the same stack. Rust's take the scalar by value, so some of its scalar copies may be theirs, not vulti-core's; for Blood the exports are included.
 - Not checked: registers, the heap, the Blood runtime's own memory, and what a trap leaves (Blood runs no `defer` on a trap).
