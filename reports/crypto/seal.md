@@ -28,7 +28,7 @@ Open:
 
 For the owner:
 
-1. **Wipes miss their target.** Decide whether the ports should be reshaped so that no secret is returned by value, or wait for the compiler. It probably concerns every port that wipes a returned array, blood/p256 included; only this package was looked at. The Rust core leaves copies too, though not the same ones.
+1. **Wipes miss their target.** Decided (`reports/decisions.md`, 11): wait for the compiler fork's `vulti/scrub`; the port is not reshaped. What is left on the stack until then is listed under "Wipes on x86-64". It probably concerns every port that wipes a returned array, blood/p256 included; only this package was looked at. The Rust core leaves copies too, though not the same ones.
 2. A sealed blob has more than one encoding (first byte 05), and `open_with_x` tells the parity of the shared point's y by its timing. Both are Rust's behaviour, kept, and described under "Found on the way".
 
 ## Broken copies: the harness can fail
