@@ -1,60 +1,93 @@
-# The hang in `vulti-mcp`, and the id of a line too long
+# The hang in `vulti-mcp`, the id of a line too long, and the Rust relay
 
-2026-12-25. Branch `harden-mcp-hang`, from `3f6bfc16`, tip `2291730`. Local, not pushed.
-The findings are those of `reports/helpers-2-mcp.md`, "Found in Vulti".
+2026-12-25. Branch `harden-mcp-hang`, from `3f6bfc16`, tip `8261e5a51338e9c59c07a1d96734c49cd291489f`. Not pushed by its author.
+The first findings are those of `reports/helpers-2-mcp.md`, "Found in Vulti".
 
-## Commits
+## State at hand-off
 
-| Commit | Fixes | Test, failing before |
-|---|---|---|
-| `f71b286` | After two updates before one answer, the answer waited for the client's next line. `Lines.handOver` now reads only what the earlier helper handed over, never stdin. | `HelpersTest.update`: "two updates before one answer" |
-| same | When the first helper had read all it can hold, the second did not hand over and the line failed. One more byte of room lets it see the end. | same: "nor is a line lost when what goes over twice is as much as there can be" |
-| `84ff041` | The id of a line over 1 MiB was found or not by timing. It is now found wherever it is in the line, while the line goes by (`PassingId`). | `HelpersTest.limits`: ten lines whole, and each cut three ways |
-| `2291730` | `vulti-relay mcp` answered such a line with "The Vulti app closed", dropped its connection to the app, and later sent a needless `list_changed`. It now refuses it as the Mac does. | `a_line_too_long_is_refused_by_its_id_and_the_app_stays` |
+**Done and verified: both `vulti-mcp` defects and all five relay points.** There is no `-wip` branch and nothing uncommitted.
 
-## Decisions
+| Commit | Point | Fixes | Test, seen failing before |
+|---|---|---|---|
+| `f71b286` | hang | After two updates before one answer, the answer waited for the client's next line. Also: a full read buffer was not handed over twice. | `HelpersTest.update`, two checks |
+| `84ff041` | id | The Mac found the id of a line over 1 MiB or not by timing. Now found wherever it is. | `HelpersTest.limits`, two checks |
+| `2291730` | id, Rust | Such a line was answered "The Vulti app closed" and the app connection dropped. | `a_line_too_long_is_refused_by_its_id_and_the_app_stays` |
+| `ec63683` | 1 | The relay read a whole line into memory (64 MiB took 100 MB). | `a_line_of_any_length_takes_no_more_memory_than_one_that_fits` |
+| `ed73560` | 3 | The relay ended at a line that is not UTF-8. | `a_line_that_is_not_utf8_is_the_apps_to_answer_and_the_next_is_read` |
+| `dda31b4` | 4 | For a line too long and broken, the Mac gave the id and Rust `null`. Both give `null`. | `HelpersTest.limits`, six more lines |
+| `d463ccc` | 2 | The relay wiped nothing. | `nothing_relayed_is_left_in_memory_given_back`, `a_line_is_wiped_when_the_next_is_read` |
+| `8261e5a` | 5 | The browser host ended at a frame over 1 MiB. Confirmed by running it first. | `tests/host.rs` |
 
-- **The id is returned wherever it is, not `null`.** With `null` a client cannot tell which call was refused, and
-  that call waits. `null` is left for a line with no id of its own. The Rust already found it anywhere.
-  An existing check (3 MiB line, id at the end) wanted `null` and now wants the id; `docs/SPEC.md` 6.22 says so too.
-- **`agent-` and a combining mark: left as it is.** Only Vulti's extension can speak to the host, and its types are
-  fixed words. The app knows no such type. The only effect is that the app is started. The Safari handler has the same line.
-- **The hand-over pattern is nowhere else.** The Swift browser host and the Rust relay neither exec nor read ahead of an answer.
-- `RawJSON` lost its `cut` option: nothing used it any more.
+**Not finished when stopped** (part of one background run, all optional):
+- `mcp update 25`, old Swift against the final Swift. The same test ran on `84ff041`: 79 against 0 wake-ups needed.
+- The memory scan of the final **Swift** helper. `dda31b4` changed `PassingId`, which keeps the id. The scan passed on
+  `84ff041`, and the final Rust passed its own.
+- The desktop app's `BrowserBridgeTest` and `AgentRotationTest`, which run the real relay.
+
+**Not started:** nothing of the five points.
+
+## How it works now
+
+- **Bounded read (1).** The relay reads into one buffer of 1 MiB + 64 KiB + 2 bytes. A longer line goes by through a scanner
+  that keeps only the id (`json.rs`, `PassingId`; the same in `apple/MCP/main.swift`).
+- **Limit on the id.** At most 64 KiB of an id is kept; a longer one gives `null`, on both. Before, the Mac took up to 1 MiB.
+- **Broken lines (4).** `null` is right: JSON-RPC asks for it where the id cannot be told, and lines that fit are treated so already.
+- **Wiping (2).** `zeroize` was in `Cargo.lock` already; only `vulti-relay`'s own dependency list changed. Stdin and stdout are
+  used without std's buffers, which cannot be wiped.
+- **Not UTF-8 (3).** The line goes to the app as bytes. Replies are no longer rewritten either.
+- **Browser frames (5).** Over 1 MiB: `{"ok":false,"error":"Message too large"}`, then the next is read. Over 64 MiB: the relay ends,
+  as the Mac's does. The extension shows whatever `error` it is given. No format changed.
+- **`agent-` and a combining mark: left as it is.** Only the extension speaks to the host, with fixed words; the only effect is
+  that the app is started.
+- `docs/SPEC.md` 6.22 and 8.4 say all this.
 
 ## Results
 
+At the tip unless said otherwise.
+
 | Run | Result |
 |---|---|
-| `HelpersTest.swift`, by the repo's harness (`--helpers`) and alone, `-O` and `-Onone` | 14 ok, 0 failed (10 checks before) |
-| `cargo test -p vulti-relay` | 10 passed, 0 failed; fmt and clippy `-D warnings` clean |
-| Six Swift typechecks, `VULTI_RUST` off and on | 0 errors; 36 / 40 / 12 / 10 / 14 / 0 warnings, the numbers earlier reports give |
-| Repo's harness `--agent` (uses `RawJSON` in the app) | 187 ok, 0 failed |
-| `PassingId` against `RawJSON`, random messages in random pieces | 1,000,000; 0 differ |
-| `mcp twice`, before / after | waits / answers |
-| `mcp late`, before | id found 11 of 20 in one piece, 0 of 20 with a pause |
-| `mcp late`, after | 40 of 40 |
-| `mcp update 40`: blank lines needed to wake it, before / after | 79 / 0 |
-| `mcp swap 40` (old and new hand over to each other), `mcp pending` | 0 mismatches |
-| `mcp directed`, `sessions 150`, `update 40`, before against after | 8, 6 and 3 differ; every one printed is `null` before and the id after |
-| `mcp rust 150`, fixed Swift against fixed Rust | 0 mismatches; also the same on 6 lines too long |
-| `relay_wipe`, fixed helpers | 0 left in every case |
+| `cargo test -p vulti-relay` | 17 passed (16 and 1), 0 failed; fmt and clippy `-D warnings` clean |
+| clippy for Windows x64 and Linux x64, on `d463ccc` | clean; compiled only, never run |
+| `HelpersTest`, repo's harness and alone | 14 ok, 0 failed |
+| Swift id finder against `RawJSON`, a third of the messages damaged | 1,000,000; 0 differ |
+| Fixed Swift against fixed Rust: random lines, some damaged or not UTF-8 | 109,953 lines; the same |
+| the same: lines around and over 1 MiB, in pieces, some broken | 400; the same |
+| the same: sessions with an app that comes and goes, `mcp rust 300`, `host rust 300` | 0 mismatches |
+| the same: 60 browser frames, 36 too large | the same |
+| Memory scan of the running relay, before / after | 53 places / 0 in all 19 cases that apply to it |
+| Six Swift typechecks; harness `--agent` (187 ok), on `84ff041` | 0 errors; no file of the apps changed since |
 
-The harness programs were the ones already built, with the old Swift helper in the place of "swift" and the fixed one
-in the place of "blood". The machine was heavily loaded (load over 100).
+**Never run:** an Xcode or signed build, the real app, a real MCP client or browser, `--agent --mcp-helper`, the relay on Windows or
+Linux, the rest of the Rust workspace.
 
-## Not run
+## Rebuild and rerun
 
-- An Xcode build, a signed build, the real app, a real MCP client.
-- `--agent --mcp-helper` (the helper through the app's own check).
-- The relay on Windows and Linux; the rest of the Rust workspace, which was not touched.
-- The harness was built from a scratch copy without the file-protection option, the Tailcat test and the iroh test.
+Anywhere with the crates fetched:
 
-## Open
+```
+cargo test --locked -p vulti-relay
+cargo fmt --manifest-path crates/vulti-relay/Cargo.toml -- --check
+cargo clippy --locked -p vulti-relay --all-targets -- -D warnings
+```
 
-- **The Blood `vulti-mcp` now differs**: it always gives `null` for an id at the end of a line too long. `mcp late` expects
-  that, and the new `HelpersTest` would fail on it.
-- The Rust relay still reads a whole line into memory before it refuses it, does not wipe it, and ends at a line that is not UTF-8.
-- A line too long that is also broken JSON: the Mac gives the id if it was whole before the break, the Rust gives `null`.
-- The Rust browser host ends at a frame over 1 MiB; the Mac's refuses it and goes on (read, not run).
-- The commits carry `Co-Authored-By: Claude Opus 5.6`, not the Fable 5.2 line the task gave: Opus 5.6 wrote them.
+On a Mac, from the root of vulti-blood. `build.sh` also runs `HelpersTest` and the fuzz:
+
+```
+reports/hardening/mcp-hang-tools/build.sh VULTI_CHECKOUT OUT
+python3 reports/hardening/mcp-hang-tools/pair.py 11 OUT
+```
+
+Sessions: `harness-helpers/build.sh OUT2 relays`, put `OUT/mcp` and `OUT/host` in `OUT2` as `blood-mcp` and `blood-native_host`, and
+`OUT/vulti-relay` over its own. Then with `VB_HELPERS_BIN=OUT2` and `VB_HELPERS_TMP=<short path>`: `mcp rust 300 21`, `host rust 300 22`,
+`mcp update 25 23`, `relay_wipe`.
+
+## Known traps
+
+- **The Blood `vulti-mcp` no longer matches.** It gives `null` for an id at the end of a line too long; `mcp late` and
+  `mcp directed` expect that, and the new `HelpersTest` fails on it. `harness-helpers/APPS_COMMIT` still names `3f6bfc16`.
+- `relay_wipe` runs programs without an argument, so the relay as `mcp` needs a small program in front that adds it. Its last two
+  cases ("handed over", "pending") are for the Mac's helper only and do not end well on the relay.
+- `tests/host.rs` runs only on Unix and in debug builds, where the relay takes the test socket.
+- Each test that watches memory counts its own thread only.
+- The commits carry `Co-Authored-By: Claude Opus 5.6`, as the lead confirmed.
