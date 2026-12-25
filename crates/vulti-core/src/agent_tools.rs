@@ -1672,7 +1672,7 @@ impl Run {
         }
         if pending {
             let saves = v.pending.iter().filter(|p| {
-                p.matches.iter().any(|m| m == id) && !p.retire && !p.password.is_empty()
+                self.login_of(&v, p).as_deref() == Some(id) && !p.retire && !p.password.is_empty()
             });
             // The newest; the first of two as new.
             let newest = saves.reduce(|a, b| if b.saved_at > a.saved_at { b } else { a });
@@ -1901,9 +1901,27 @@ impl Run {
 
     // --------------------------------------------------------- pending saves
 
-    /// The login a pending save is for, of those the user allowed.
-    fn login_of(&self, p: &Pending) -> Option<String> {
-        p.matches.iter().find(|m| self.allows(m)).cloned()
+    /// The login a pending save is for, if the user allowed it: an agent can
+    /// make a login look like another one.
+    fn login_of(&self, v: &Vault, p: &Pending) -> Option<String> {
+        let held = self.held();
+        if let Some(r) = held.rotations.iter().find(|r| r.record == p.record) {
+            return held.allowed(&r.login).map(|_| r.login.clone());
+        }
+        // One that is for another login too is not the agent's to settle.
+        let mut its = p.matches.iter().filter(|m| held.allowed(m).is_some());
+        let login = its.next()?;
+        if its.count() + 1 != p.matches.len() {
+            return None;
+        }
+        // Nor is one the browser made for the name or the site the login has
+        // only since the user gave the access.
+        let (a, e) = (held.allowed(login)?, v.entry(login)?);
+        let as_it_was =
+            e.username == a.username && site_of_login(&e.host) == site_of_login(&a.site);
+        let site = site_of_login(&p.host);
+        let as_known = p.username == a.username && site.is_some_and(|site| a.sites.contains(&site));
+        (p.agent_change || as_it_was || as_known).then(|| login.clone())
     }
 
     /// The pending saves for the logins the user allowed (no passwords).
@@ -1911,7 +1929,7 @@ impl Run {
         let v = self.granted().await?;
         let mut list = Vec::new();
         for p in &v.pending {
-            let Some(login) = self.login_of(p) else {
+            let Some(login) = self.login_of(&v, p) else {
                 continue;
             };
             let held = self.held();
@@ -1951,7 +1969,7 @@ impl Run {
         let Some(p) = v.pending(record) else {
             return refuse("No such pending save.");
         };
-        let Some(login) = self.login_of(p) else {
+        let Some(login) = self.login_of(&v, p) else {
             return refuse("That pending save is not for a login the user allowed.");
         };
         {

@@ -845,3 +845,54 @@ fn a_new_access_after_a_lock_starts_with_no_rotation() {
     assert!(w.page("shop.example").is_none(), "its passwords are wiped");
     assert!(w.waiting.is_empty());
 }
+
+// ----------------------------------------------- saves that are not its own
+
+/// The user signs in to the bank with a password Vulti does not have. The
+/// agent may not touch that login, so it makes one it may touch look like it.
+#[test]
+fn a_renamed_login_does_not_take_anothers_saves() {
+    let mut w = World::allowed(vec![shop(), bank()], &["shop"]);
+    let record = w.propose(login("", "bank.example", "me", "typed-at-the-bank"));
+    let signup = w.propose(login("", "new.example", "me", "just-signed-up"));
+    for (site, record) in [("bank.example", record), ("new.example", signup)] {
+        w.move_to("shop", site);
+        assert_eq!(
+            w.tool("vulti_list_pending", json!({}))["count"],
+            0,
+            "{site}"
+        );
+        for action in ["keep", "discard"] {
+            let args = json!({"pending_id": record, "action": action});
+            let said = w.refused("vulti_settle_pending", args);
+            assert_eq!(
+                said,
+                "That pending save is not for a login the user allowed."
+            );
+        }
+        w.yes = Some(true);
+        let args = json!({"login_id": "shop", "pending": true});
+        let said = w.refused("vulti_check_signin", args);
+        assert_eq!(said, "This login has no pending new password.");
+    }
+    assert_eq!(w.waiting.len(), 2);
+    // Its own, on the site and with the name the user had, are.
+    w.move_to("shop", "shop.example");
+    w.propose(login("", "shop.example", "me", "typed-at-the-shop"));
+    assert_eq!(w.tool("vulti_list_pending", json!({}))["count"], 1);
+}
+
+/// Two logins for one account: what the agent's own rotation made is its own.
+#[test]
+fn a_rotation_of_a_login_there_is_twice_settles() {
+    let mut twin = shop();
+    twin.id = "twin".into();
+    let mut w = World::allowed(vec![shop(), twin], &["shop"]);
+    let r = w.change("shop", "shop.example");
+    assert_eq!(w.tool("vulti_list_pending", json!({}))["count"], 1);
+    w.of("vulti_abort_rotation", &r);
+    let args = json!({"pending_id": "record-1", "action": "keep", "site_took_it": true});
+    w.tool("vulti_settle_pending", args);
+    assert_eq!(w.entry("twin").password, "Summer2024!");
+    assert_ne!(w.entry("shop").password, "Summer2024!");
+}
