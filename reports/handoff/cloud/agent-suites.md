@@ -33,15 +33,12 @@ The independent review (`agent-review.md`) found this commit **not fit to merge*
 
 **F1. `protocol_wipes.rs`, 2 tests, debug only.** `the_allocator_sees_a_secret_that_is_freed_and_one_that_is_wiped` and `a_handshake_held_on_the_heap_is_wiped_when_dropped` fail in debug and **pass in release**. Known, on `align-core` too by the coordinator's run; another session has it. Not looked into.
 
-**F2. A vault setup that fails at once, now and then. Not from this branch; cause not found.** `assertTrue(done is Outcome.SetupDone, "phone 1 set up")` (`TestSupport.kt:384`), in the setup every such test begins with, before any agent code.
+**F2. A vault setup that fails at once, now and then. A race in the app, older than this branch.** Found since: `setup-fault.md`, with a test that forces it and a fix as a patch. The host relays one guest's message to the other before that one has its `roster`.
 
-- Seen in `RemoteAgentTest.askFirstNeedLoginsAndGet` (desktop, off) and `AgentRotationTest.aNewPasswordHandedToAPageIsNotDroppedWithoutWordOfIt` (run 1 of 10, on).
-- It is no timeout: the first failed after 0.28 s, where the wait is 30 s. The desktop logged `setup: SocketException`.
-- A probe that only sets vaults up, over and over: base `3f6bfc1` 1 of 99 failed (479 ms), this branch 1 of 93 (304 ms), both with `setup: RemoteError`. Between the two commits the engine's setup and `TestSupport.kt` have no change.
-- A second probe, to print the phone's reason, had 0 failures in 151 (base) and 150 (branch), so **the reason is not known**. It skipped the drawing and reading of the code's picture.
-- All of this ran with other suites beside it (load 5 to 20), which may make it likelier. Whether the fault is in the test's loopback or in the app's setup is **open**: if it is the app's, a user's setup would now and then fail and have to be begun again. Worth a session of its own.
+- Seen here in `RemoteAgentTest.askFirstNeedLoginsAndGet` (desktop, off) and `AgentRotationTest.aNewPasswordHandedToAPageIsNotDroppedWithoutWordOfIt` (run 1 of 10, on), both in the setup such tests begin with, before any agent code.
+- Probes that only set vaults up: 2 of 493 failed, one on the base `3f6bfc1` and one on this branch.
 
-**F3. "silent guest: the host stops waiting ...", engine test: this machine is too slow for its limit.** `PrevShareTests.kt:406` wants the host done in under 3,500 ms (a 2,000 ms wait and 1,500 ms for the work). With nothing else running, `run.sh prev`, switch on: base 3,824 and 3,805 ms, this branch 3,773 and 3,814 ms, so it fails on both. In these four runs the outcome was right and only the time was over. Under load the host at times had not answered by the 4,000 ms the test waits at most.
+**F3. "silent guest: the host stops waiting ...", engine test: a test's time limit, not the product's.** Corrected since, `setup-fault.md`: it is not only this machine. The debug library and a CPU without SHA instructions each cost about 700 ms. With nothing else running, `run.sh prev`, switch on, against a limit of 3,500 ms: base 3,824 and 3,805 ms, this branch 3,773 and 3,814 ms; this branch on the release core 3,080 and 3,089 ms, which passes.
 
 ## How it was run, and what that means
 
@@ -70,7 +67,7 @@ Also not run here: the apps, the browser extension, a device or an emulator, the
 4. Rust release: 785 passed, 0 failed, 8 ignored, exit 0 (the Mac: 789, with the 4 ARM64 tests).
 5. Against the Mac's 797 tests Linux x86-64 has 793: the 4 of `stack_wipe.rs` are for ARM64 only. CI never runs 7 picture tests, ignored in debug.
 6. Desktop: on 429 passed; off 428 passed and 1 failed (F2), and that class alone passed 3 of 3. Android: 39 passed, on and off.
-7. Engine: on and off, 1 of 1494 failed (F3, this machine's speed, the same on the base); 107 and 112 passed.
+7. Engine: on and off, 1 of 1494 failed (F3, a test's time limit, the same on the base); 107 and 112 passed.
 8. `agent_tools.rs` had no flake in 10 runs. `AgentRotationTest` had none in 10 with the switch off and 1 in 10 with it on (F2).
-9. F2 is the thing to follow up: a vault setup fails at once now and then (2 of 493 probe setups, one on the base and one on the branch), reason unknown. It may be the app's.
+9. F2 is a race in the app, on the base and on `origin/main` too: cause, test and proposed fix in `setup-fault.md`.
 10. Not run: everything Apple, `stack_wipe.rs`, the apps themselves. And the review's verdict stands: `6505d9a` is not fit to merge.

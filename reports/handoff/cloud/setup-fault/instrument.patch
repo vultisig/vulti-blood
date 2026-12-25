@@ -1,0 +1,33 @@
+diff --git a/android/vault/src/main/java/com/vulti/engine/Engine.kt b/android/vault/src/main/java/com/vulti/engine/Engine.kt
+index 330143f..fb9c4ea 100644
+--- a/android/vault/src/main/java/com/vulti/engine/Engine.kt
++++ b/android/vault/src/main/java/com/vulti/engine/Engine.kt
+@@ -645,6 +645,7 @@ class Engine(
+         } catch (e: DeniedException) {
+             Outcome.Denied
+         } catch (e: RemoteError) {
++            System.err.println("FAULT engine remote ${System.nanoTime() / 1000} ${e.reason} ${e.stackTraceToString()}")
+             Outcome.Failed(e.reason)
+         } catch (e: OutOfStepException) {
+             // The other side says the same, with this device's name.
+@@ -652,6 +653,7 @@ class Engine(
+             Outcome.Failed(e.message ?: STALE_SHARE)
+         } catch (e: Throwable) {
+             val reason = describe(e)
++            System.err.println("FAULT engine ${System.nanoTime() / 1000} ${e.stackTraceToString()}")
+             r.fail(reason)
+             Outcome.Failed(reason)
+         } finally {
+diff --git a/desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt b/desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt
+index bcb8583..a965d1a 100644
+--- a/desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt
++++ b/desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt
+@@ -1029,7 +1029,7 @@ class DesktopModel(
+                 val created = try {
+                     SetupHost(platform.identityKey, vaults, host, listener, platform.deviceName).run(at, twoDevices)
+                 } catch (e: Throwable) {
+-                    warn("setup", e)
++                    warn("setup", e); System.err.println("FAULT desktop ${System.nanoTime() / 1000} ${e.stackTraceToString()}")
+                     cancelRun = null
+                     qrRunning(false)
+                     onMain {

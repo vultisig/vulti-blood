@@ -1,0 +1,40 @@
+diff --git a/android/vault/src/main/java/com/vulti/engine/Engine.kt b/android/vault/src/main/java/com/vulti/engine/Engine.kt
+index 330143f..9526541 100644
+--- a/android/vault/src/main/java/com/vulti/engine/Engine.kt
++++ b/android/vault/src/main/java/com/vulti/engine/Engine.kt
+@@ -2206,7 +2206,8 @@ class Engine(
+             val knownTcs = state.tcs.filterKeys { it != lost && it in roster.keys } + (newTc?.let { mapOf(lost to it) } ?: emptyMap())
+             val rosterMsg = mapOf("t" to "roster", "devices" to idJson(roster), "public_shares" to B64.encode(oldPublic),
+                 "names" to JoinProgress.wire(join.joined)) + tcsField(knownTcs, h)
+-            gS.send(rosterMsg); gN.send(rosterMsg)
++            // First to the guest with the higher id, which waits for the other's offer (as in setup).
++            (if (s < lost) listOf(gN, gS) else listOf(gS, gN)).forEach { it.send(rosterMsg) }
+ 
+             // 5. Dealings: the host's and the other device's.
+             val pair = listOf(h, s).sorted()
+@@ -2638,7 +2639,9 @@ class Engine(
+             if (!two) { joined[0].relayTo = joined[1]; joined[1].relayTo = joined[0] }
+             val rosterMsg = mapOf("t" to "roster", "devices" to idJson(roster), "names" to JoinProgress.wire(join.joined)) +
+                 (if (two) mapOf("members" to listOf(1, 2, EMERGENCY_ID)) else emptyMap()) + tcsField(tcs, 1)
+-            joined.forEach { it.send(rosterMsg) }
++            // The guest that waits first: the other, with the lower id, opens the peer link as soon as it has
++            // the roster, and its offer must not reach the third device before that has its own.
++            joined.asReversed().forEach { it.send(rosterMsg) }
+ 
+             // 8. Dealings. A device too old for two devices answers as for three and fails at the roster.
+             val dealings = sortedMapOf(1 to me.dealing())
+diff --git a/desktop/src/main/kotlin/com/vulti/desktop/core/SetupHost.kt b/desktop/src/main/kotlin/com/vulti/desktop/core/SetupHost.kt
+index 74dd2ee..c3887b0 100644
+--- a/desktop/src/main/kotlin/com/vulti/desktop/core/SetupHost.kt
++++ b/desktop/src/main/kotlin/com/vulti/desktop/core/SetupHost.kt
+@@ -127,7 +127,9 @@ class SetupHost(
+             val members = if (twoDevices) listOf(1, 2, EMERGENCY) else listOf(1, 2, 3)
+             val rosterMsg = mapOf("t" to "roster", "devices" to idJson(roster), "names" to JoinProgress.wire(join.joined)) +
+                 (if (twoDevices) mapOf("members" to members) else emptyMap()) + host.tcsField(tcs, 1)
+-            phones.forEach { it.send(rosterMsg) }
++            // The phone that waits first: phone 2 opens the peer link as soon as it has the roster, and its
++            // offer must not reach phone 3 before that has its own.
++            phones.asReversed().forEach { it.send(rosterMsg) }
+ 
+             // 8. Dealings. A phone too old for two devices fails at the roster (it wants ids 1, 2 and 3).
+             val dealings = mutableMapOf(1 to me.dealing())
