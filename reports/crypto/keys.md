@@ -14,6 +14,71 @@ Inside this experiment, symmetric cryptography no longer needs Rust. `blood/keys
 
 Two limits to keep in mind: the constant-time review is of one compiler's output on arm64, read by hand; and the memory check cannot see CPU registers or memory the system has already reused.
 
+## Speed against Rust (2026-12-25, Linux x86-64, BLOOD-SPEED.md)
+
+**State: done,** nothing over 1.00; PBKDF2 is level with Rust.
+
+Machine: this session's Linux x86-64 container (4 vCPU, Intel Xeon), Blood
+0.0.22 `--release` for its default processor (x86-64-v3) with **Blood's
+built-in LLVM** (`BLOOD_RELEASE_CC` not set), Rust `--release` with `lto =
+true`, both called through the same byte-level wrappers, back to back. "Before"
+is commit 64c2b4f. Four passes with every other job of this session stopped,
+before and after in turn, each timing both sides 15 times. The container's
+processor changed speed at times: used are the passes in which Rust's own time
+was within 8% of its median (one or more of each four), and the table gives the
+median of their medians. "Rust" is the crates called directly.
+
+| Operation | Rust | Blood before | Blood after | before / Rust | after / Rust (range) |
+|---|---|---|---|---|---|
+| hex to key to hex | 84 ns | 170 ns | 61 ns | 2.04 | **0.72** (0.65–0.80) |
+| HMAC-SHA256, 64 B | 296 ns | 347 ns | 253 ns | 1.17 | **0.90** (0.90–0.90) |
+| HKDF tag (32 B out) | 411 ns | 374 ns | 353 ns | 0.88 | **0.90** (0.89–0.91) |
+| HKDF key, then HMAC 64 B | 662 ns | 594 ns | 589 ns | 0.91 | **0.90** (0.87–0.91) |
+| seal 64 B (system nonce) | 1.76 µs | 651 ns | 524 ns | 0.36 | **0.30** (0.30–0.31) |
+| open 64 B | 1.71 µs | 374 ns | 278 ns | 0.22 | **0.17** (0.16–0.17) |
+| seal 1 KiB (system nonce) | 2.44 µs | 1.18 µs | 1.01 µs | 0.46 | **0.42** (0.41–0.42) |
+| open 1 KiB | 2.36 µs | 874 ns | 764 ns | 0.37 | **0.32** (0.32–0.33) |
+| seal 64 KiB (system nonce) | 58.8 µs | 30.9 µs | 24.1 µs | 0.53 | **0.42** (0.42–0.42) |
+| open 64 KiB | 59.6 µs | 30.5 µs | 30.4 µs | 0.51 | **0.52** (0.51–0.52) |
+| seal 1 MiB (system nonce) | 955.9 µs | 507.6 µs | 516.9 µs | 0.53 | **0.53** (0.53–0.53) |
+| open 1 MiB | 961.0 µs | 511.6 µs | 511.6 µs | 0.53 | **0.56** (0.53–0.62) |
+| PBKDF2, 2^10 iterations | 128.3 µs | 123.6 µs | 125.2 µs | 0.98 | **0.99** (0.97–1.04) |
+| PBKDF2, 2^20 (an emergency key) | 129.3 ms | 128.0 ms | 127.2 ms | 0.99 | **0.99** (0.96–1.26) |
+
+What was done: a key's hex digits are read and written eight at a time, in
+words of 64 bits, with no branch and no table (`four_of`, `digits_of`; a Blood
+test tries every byte in every place). It was one digit at a time. HMAC, HKDF,
+PBKDF2, sealing and opening are `std.crypto`'s; HMAC's row was slow by the hex
+of its key. HChaCha20 follows `blood/xchacha`.
+
+Left out of the table are drawing random bytes and a new file key: the crates'
+side of the benchmark has nothing to set beside them. PBKDF2 is `std.crypto`'s
+and was not touched; its ratio is 1 but for noise (the 1.26 is one pass).
+
+**A leak closed on the way.** `reports/crypto/linux-ct-primitives.md`, finding
+1: in the build for old x86-64 processors, writing a key as hex branched on its
+digits. The new code has no such branch: the taint run no longer reports it.
+
+**Reruns after the last change:** Blood tests 21 of 21, dev and release (one
+new). Both seeds: 216,384 hex cases, 200,000 HMAC and HKDF cases, 200,000 seal,
+open and refuse cases, 50,000 of random bytes and SHA-256; one seed: 2,020 of
+PBKDF2; 0 mismatches in each; vectors pass. Six broken copies, three of them in
+the new hex code, all caught. Built with clang: the same differential, vectors
+and PBKDF2 test files, 0 mismatches.
+
+**Constant time**, both x86-64 builds: valgrind reports three functions: is the
+text 64 hex digits at all, is the tag right, twice (`Key.from_hex`,
+`vk_hmac_verify` and std's opening). No division but in the runtime, on sizes.
+With clang, both processors: the same three (`harness-ct/accepted/keys.txt`);
+its code was not read.
+
+**Residue:** unchanged, by the same count as before the change (whole copies
+and 8-byte words).
+
+Not rerun: `tests/random.rs` and `tests/wipe.rs` call macOS functions and do
+not link on Linux. `Key.release` did not change, but **the memory scan for a
+released key needs a run on the Mac.**
+
 ## What was built
 
 All files are new. Nothing existing was edited; `blood/xchacha/` was only read.
@@ -152,7 +217,7 @@ Read from the disassembly of the release library. No timing measurements were ma
 
 The library has 18 division instructions, all in the allocator and unwind code, none in a cryptographic function. Length-dependent branches leak lengths, as in Rust. `from_hex` reveals whether the text was valid, not which digit was wrong.
 
-## Speed and size
+## Speed and size on the Mac, before the speed work
 
 Release builds, median of 15 runs, Apple silicon. Each side does the whole operation: key from hex, the operation, key released. "Rust seam" is the crypto-seam library with its handles.
 

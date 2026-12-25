@@ -16,6 +16,59 @@ never write a cryptographic primitive. This task asked for exactly that, as
 an experiment in new folders. It stayed inside them and touches no shipped
 code, wire format or stored data.
 
+## Speed against Rust (2026-12-25, Linux x86-64, BLOOD-SPEED.md)
+
+**State: done.** Nothing is over 1.00 but HChaCha20 called alone through C, by
+the call.
+
+Machine: this session's Linux x86-64 container (4 vCPU, Intel Xeon), Blood
+0.0.22 `--release` for its default processor (x86-64-v3) with **Blood's
+built-in LLVM** (`BLOOD_RELEASE_CC` not set), Rust `--release` with `lto =
+true`, both called through the same byte-level wrappers, back to back. "Before"
+is commit 64c2b4f. Five passes with every other job of this session stopped,
+before and after in turn, each timing both sides 15 times. The container's
+processor changed speed at times: used are the passes in which Rust's own time
+was within 8% of its median (one or more of each five), and the table gives the
+median of their medians.
+
+| Operation | Rust | Blood before | Blood after | before / Rust | after / Rust (range) |
+|---|---|---|---|---|---|
+| 64 seal | 1.72 µs | 298 ns | 289 ns | 0.17 | **0.17** (0.17–0.17) |
+| 64 open | 1.68 µs | 274 ns | 268 ns | 0.17 | **0.16** (0.16–0.16) |
+| 1024 seal | 2.44 µs | 796 ns | 779 ns | 0.33 | **0.33** (0.32–0.36) |
+| 1024 open | 2.39 µs | 761 ns | 752 ns | 0.31 | **0.32** (0.31–0.32) |
+| 65536 seal | 57.8 µs | 30.3 µs | 30.4 µs | 0.52 | **0.52** (0.51–0.53) |
+| 65536 open | 58.9 µs | 30.3 µs | 30.2 µs | 0.51 | **0.51** (0.50–0.51) |
+| 1048576 seal | 912.0 µs | 541.4 µs | 478.1 µs | 0.58 | **0.53** (0.51–0.66) |
+| 1048576 open | 911.3 µs | 549.8 µs | 489.5 µs | 0.59 | **0.54** (0.53–0.66) |
+| 32 out hkdf | 464 ns | 346 ns | 323 ns | 0.74 | **0.70** (0.69–0.78) |
+| 32 out hchacha20 | 100 ns | 118 ns | 112 ns | 1.24 | **1.11** (1.10–1.12) |
+
+What was done: HChaCha20 works on the four rows of its state in Blood's own
+vector type (`simd<u32, 4>`, the one `std.crypto` uses for ChaCha20). It is the
+language's, not a processor's: the build for old x86-64 processors compiles and
+passes too. The state is never in memory, so there is nothing of it to wipe.
+The rest is `std.crypto`'s.
+
+**What is over 1.00, and why:** HChaCha20 alone. A call through C that is
+refused at once for the length of its key takes 14 to 16 ns (29 in a slow
+pass); without it the ratio is 0.93 to 0.96 in the five passes. Inside Blood
+(`seal`, `open`) there is no such call.
+
+**Reruns after the last change:** Blood tests 12 of 12, dev and release, and in
+the build for plain x86-64; differential 1,000,000 comparisons on each of two
+seeds, 0 mismatches, 5 of 5 vector tests; four broken copies, two in the new
+code, all caught. Built with clang: 1,000,000 comparisons, 0 mismatches.
+
+**Constant time.** Read in `vx_hchacha20` (the function is inlined there) in
+three builds: the default one, plain x86-64, and clang's for the default
+processor. One branch in the rounds, their count. The only vectors stored on
+the stack are zeros and the result, which the caller wipes: the state stays in
+registers. `harness-ct` runs this file's copy in `blood/keys` under valgrind
+and looks for what it leaves: `keys.md`.
+
+The signature of `hchacha20` did not change.
+
 ## What was written
 
 | File | Lines | What |
@@ -159,7 +212,7 @@ Three things to know:
 - Wiping was verified by reading machine code, not by inspecting memory after
   a call.
 
-## Speed
+## Speed on the Mac, before the speed work
 
 Apple M5 Max, macOS 26.6, release builds, Rust with `lto = true` as Vulti's
 release profile. Median of 15 runs, each run timing both sides back to back;
