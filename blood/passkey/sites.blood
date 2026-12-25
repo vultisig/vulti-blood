@@ -119,6 +119,14 @@ fn ends_with(h: [u8], tail: [u8]) -> bool {
 /// sites.rs `normalize_host`: the site of a host. `psl` says what the
 /// Public Suffix List says of the name, when it gets that far.
 pub fn normalize_host(host: str, psl: [Domain]) -> str fails { BadHost, UnknownDomain } {
+    let near: u64 = 0
+    normalize_host_near(host, psl, mut near)?
+}
+
+/// `normalize_host` that starts to look in `psl` at `near` and goes round,
+/// and leaves in `near` the place after the one it found. The list says one
+/// thing of a name, so which of two places for it is found does not matter.
+pub fn normalize_host_near(host: str, psl: [Domain], mut near: u64) -> str fails { BadHost, UnknownDomain } {
     let h = cleaned(host)
     let b: [u8] = h
     // IP literals have no registrable domain and never go through the list.
@@ -131,8 +139,13 @@ pub fn normalize_host(host: str, psl: [Domain]) -> str fails { BadHost, UnknownD
             .None => h,
         }
     }
-    for d in psl {
-        if d.name == h {
+    let n = psl.len()
+    if near >= n { near = 0 }
+    for i in 0..n {
+        let at = if near + i < n { near + i } else { near + i - n }
+        let d = psl[at]
+        if d.name.len() == h.len() && d.name == h {
+            near = at + 1
             if d.domain.is_empty() { return h }
             let site: [u8] = d.domain
             // The list knows no deeper suffix here: a customer's name is whole.
@@ -148,10 +161,16 @@ pub fn normalize_host(host: str, psl: [Domain]) -> str fails { BadHost, UnknownD
 /// sites.rs `site_of_login`: the site of a host from the vault, every dot at
 /// its end dropped.
 pub fn site_of_login(host: str, psl: [Domain]) -> Option<str> fails { UnknownDomain } {
+    let near: u64 = 0
+    site_of_login_near(host, psl, mut near)?
+}
+
+/// `site_of_login`, looking as `normalize_host_near` does.
+pub fn site_of_login_near(host: str, psl: [Domain], mut near: u64) -> Option<str> fails { UnknownDomain } {
     let t = trim(host)
     let to = t.len()
     while to > 0 && t.byte(to - 1) == '.' { to = to - 1 }
-    try { .Some(normalize_host(t[..to], psl)?) } catch { BadHost { .. } => .None, _ => ? }
+    try { .Some(normalize_host_near(t[..to], psl, mut near)?) } catch { BadHost { .. } => .None, _ => ? }
 }
 
 /// What follows the last dot of `host`, or all of it.

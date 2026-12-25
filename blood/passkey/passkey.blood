@@ -201,6 +201,10 @@ fn public_point(p: passkey.entry.Passkey, mut out: [u8; 65]) fails { Error } {
 pub fn public_key_cose(p: passkey.entry.Passkey) -> Vec<u8> fails { Error } {
     let pt: [u8; 65] = [0; 65]
     public_point(p, mut pt)?
+    cose_of(pt)
+}
+
+fn cose_of(pt: [u8; 65]) -> Vec<u8> {
     let out = std.bytes.Bytes.with_capacity(77)
     cbor_map(mut out, 5)
     cbor_int(mut out, 1)
@@ -225,6 +229,10 @@ const SPKI_PREFIX: [u8; 26] = [
 pub fn public_key_spki(p: passkey.entry.Passkey) -> Vec<u8> fails { Error } {
     let pt: [u8; 65] = [0; 65]
     public_point(p, mut pt)?
+    spki_of(pt)
+}
+
+fn spki_of(pt: [u8; 65]) -> Vec<u8> {
     let out = std.bytes.Bytes.with_capacity(91)
     out.push_bytes(SPKI_PREFIX)
     out.push_bytes(pt)
@@ -232,8 +240,10 @@ pub fn public_key_spki(p: passkey.entry.Passkey) -> Vec<u8> fails { Error } {
 }
 
 /// rpIdHash, flags, a zero counter and, for a registration, the attested
-/// credential data.
-fn authenticator_data(p: passkey.entry.Passkey, attested: bool) -> Vec<u8> fails { Error } {
+/// credential data: `cose` is the public key's COSE_Key, or empty for a
+/// sign-in. The credential id's length was checked (`check_id`).
+fn authenticator_data(p: passkey.entry.Passkey, cose: [u8]) -> Vec<u8> {
+    let attested = cose.len() != 0
     let out = std.bytes.Bytes.with_capacity(37 + 18 + p.credential_id.len() + 77)
     let rp: [u8] = p.rp_id
     out.push_bytes(std.crypto.sha256(rp))
@@ -241,15 +251,17 @@ fn authenticator_data(p: passkey.entry.Passkey, attested: bool) -> Vec<u8> fails
     out.push_byte(flags)
     out.push_u32_be(0)
     if attested {
-        let id_len = p.credential_id.len()
-        if id_len < 1 || id_len > MAX_CREDENTIAL_ID { fail .BadPasskey }
         out.push_bytes(AAGUID)
-        out.push_u16_be(id_len.to_u16())
+        out.push_u16_be(p.credential_id.len().to_u16())
         out.push_bytes(p.credential_id)
-        let cose = public_key_cose(p)?
         out.push_bytes(cose)
     }
     out.into_vec()
+}
+
+/// The credential id of a registration. As in Rust, before the key is looked at.
+fn check_id(p: passkey.entry.Passkey) fails { Error } {
+    if p.credential_id.len() < 1 || p.credential_id.len() > MAX_CREDENTIAL_ID { fail .BadPasskey }
 }
 
 fn check_hash(h: [u8]) fails { Error } {
@@ -258,9 +270,15 @@ fn check_hash(h: [u8]) fails { Error } {
 
 /// The response to the site's registration (`navigator.credentials.create`).
 /// `client_data_hash` is SHA-256 of the client data JSON, from the platform.
+/// The public key, which Rust works out for each of its three places, is
+/// worked out once.
 pub fn register(p: passkey.entry.Passkey, client_data_hash: [u8]) -> Registration fails { Error } {
     check_hash(client_data_hash)?
-    let auth_data = authenticator_data(p, true)?
+    check_id(p)?
+    let pt: [u8; 65] = [0; 65]
+    public_point(p, mut pt)?
+    let cose = cose_of(pt)
+    let auth_data = authenticator_data(p, cose)
     let att = std.bytes.Bytes.with_capacity(auth_data.len() + 32)
     cbor_map(mut att, 3)
     cbor_text(mut att, "fmt")
@@ -273,8 +291,8 @@ pub fn register(p: passkey.entry.Passkey, client_data_hash: [u8]) -> Registratio
         credential_id: p.credential_id.clone(),
         attestation_object: att.into_vec(),
         authenticator_data: auth_data,
-        public_key_cose: public_key_cose(p)?,
-        public_key_spki: public_key_spki(p)?,
+        public_key_cose: cose,
+        public_key_spki: spki_of(pt),
     }
 }
 
@@ -285,7 +303,7 @@ pub fn register(p: passkey.entry.Passkey, client_data_hash: [u8]) -> Registratio
 /// or the digest: reports/crypto/p256.md). A trap skips the wipe.
 pub fn assert(p: passkey.entry.Passkey, client_data_hash: [u8]) -> Assertion fails { Error } {
     check_hash(client_data_hash)?
-    let auth_data = authenticator_data(p, false)?
+    let auth_data = authenticator_data(p, [])
     let msg = std.bytes.Bytes.with_capacity(auth_data.len() + 32)
     msg.push_bytes(auth_data)
     msg.push_bytes(client_data_hash)
@@ -432,11 +450,13 @@ pub fn folds(entries: [passkey.entry.Entry], psl: [passkey.sites.Domain]) -> Vec
     // The logins, by their place in `entries`, and the site of each.
     let logins: Vec<u64> = []
     let sites: Vec<str> = []
+    // Where the last name was found in `psl`: the next is mostly after it.
+    let near: u64 = 0
     for i in 0..entries.len() {
         let e = entries[i]
         if !(is_live(e) && e.passkey.is_none() && e.item.is_none() && e.file.is_none()
             && !e.password.is_empty() && !e.username.is_empty()) { continue }
-        if passkey.sites.site_of_login(e.host, psl)? is .Some(site) {
+        if passkey.sites.site_of_login_near(e.host, psl, mut near)? is .Some(site) {
             logins.push(i)
             sites.push(site)
         }
@@ -446,7 +466,7 @@ pub fn folds(entries: [passkey.entry.Entry], psl: [passkey.sites.Domain]) -> Vec
         if !(is_live(e) && e.password.is_empty() && e.totp.is_none() && e.item.is_none() && e.file.is_none()
             && !e.username.is_empty()) { continue }
         let .Some(pk) = e.passkey else { continue }
-        let site = try { passkey.sites.normalize_host(pk.rp_id, psl)? } catch { passkey.sites.BadHost { .. } => continue, _ => ? }
+        let site = try { passkey.sites.normalize_host_near(pk.rp_id, psl, mut near)? } catch { passkey.sites.BadHost { .. } => continue, _ => ? }
         // The least by (not the rpId itself, created, id); the first of equals.
         let best: Option<u64> = .None
         for k in 0..logins.len() {

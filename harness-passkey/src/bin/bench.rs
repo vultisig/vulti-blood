@@ -46,6 +46,12 @@ fn main() {
         op!("assert (sign in)", 100, blood::assert(black_box(&j), &hash), rust::assert(black_box(&j), &hash)),
         op!("folds, 100 logins", 100, blood::folds(black_box(&list), &domains), rust::folds(black_box(&list))),
     ];
+    // One operation of one side, over and over, for a profiler.
+    if let [_, side, name, n] = &std::env::args().collect::<Vec<_>>()[..] {
+        let op = ops.iter().find(|o| o.0.starts_with(name.as_str())).expect("no such operation");
+        time(n.parse().unwrap(), if side == "blood" { &op.2 } else { &op.3 });
+        return;
+    }
     println!("| Operation | Blood | Rust | Blood / Rust |\n|---|---|---|---|");
     for (name, n, b, rs) in &ops {
         let (mut tb, mut tr) = (vec![], vec![]);

@@ -9,7 +9,7 @@ repo=$(pwd)
 work=${1:?a folder for the copies}
 mkdir -p "$work"
 work=$(cd "$work" && pwd)
-export CARGO_TARGET_DIR=$work/target VPK_PERCENT=${VPK_PERCENT:-10}
+export CARGO_PROFILE_RELEASE_LTO=off CARGO_TARGET_DIR=$work/target VPK_PERCENT=${VPK_PERCENT:-10}
 missed=0
 # name, file, what to replace (there once), with what
 broken() {
@@ -40,4 +40,16 @@ broken fold-oldest $p 'if a.created_at != b.created_at { return a.created_at < b
 broken fold-id $p 'cmp_bytes(a.id, b.id) < 0' 'false'
 broken order-user-name $p 'if c2 != 0 { return c2 }' ''
 broken order-not-stable $p 'cmp_identity(found[order[at - 1]], found[i]) > 0' 'cmp_identity(found[order[at - 1]], found[i]) >= 0'
+broken id-after-key $p '    check_id(p)?
+    let pt: [u8; 65] = [0; 65]
+    public_point(p, mut pt)?' '    let pt: [u8; 65] = [0; 65]
+    public_point(p, mut pt)?
+    check_id(p)?'
+broken spki-last-byte $p '    out.push_bytes(SPKI_PREFIX)
+    out.push_bytes(pt)' '    out.push_bytes(SPKI_PREFIX)
+    out.push_bytes(pt[0..64])
+    out.push_byte(pt[64] ^ 1)'
+broken list-not-round sites.blood 'for i in 0..n {
+        let at = if' 'for i in 0..n - near {
+        let at = if'
 exit $missed

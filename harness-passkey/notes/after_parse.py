@@ -7,7 +7,7 @@ digits does not hide the rest:
     gdb -batch -x notes/after_parse.py secrets
 
 The key is the 32-byte Vec in what Passkey.from_json gives. What is public
-once it is made, the affine public key (p256.encode) and the signature
+once it is made, the affine public key (p256.encode, or public_point's answer) and the signature
 (p256.sig_scalars), is marked as defined again when it gets there."""
 import gdb, re, struct, subprocess
 
@@ -23,12 +23,15 @@ exe = gdb.current_progspace().filename
 entry = int(re.search(r'Entry point address:\s+(0x[0-9a-f]+)', subprocess.check_output(['readelf', '-h', exe], text=True)).group(1), 16)
 base = int(re.search(r'AT_ENTRY\D*(0x[0-9a-f]+)', run('info auxv')).group(1), 16) - entry
 syms = [l.split() for l in subprocess.check_output(['nm', exe], text=True).splitlines()]
-def at(what):
+def at(what, may_be_inlined=False):
     a = [base + int(l[0], 16) for l in syms if len(l) == 3 and f'passkey_passkey.{what}$' in l[2]]
+    if not a and may_be_inlined: return None
     assert len(a) == 1, (what, a)
     gdb.Breakpoint(f'*{a[0]:#x}', internal=True)
     return a[0]
-parse, encode, sig = at('entry.Passkey.from_json'), at('p256.encode'), at('p256.sig_scalars')
+parse, encode, sig = at('entry.Passkey.from_json'), at('p256.encode', True), at('p256.sig_scalars')
+# Where encode is inlined, its caller: the point is public when it returns.
+point = None if encode else at('public_point')
 print('breakpoints set')
 while True:
     try:
@@ -49,6 +52,12 @@ while True:
     elif pc == encode:
         print('p256.encode: the affine point is public')
         mark('defined', reg('rdi'), 104)
+    elif pc == point:
+        out_at = reg('rsi')
+        back = struct.unpack('<Q', mem(reg('rsp'), 8))[0]
+        gdb.Breakpoint(f'*{back:#x}', internal=True, temporary=True); run('continue')
+        print('public_point: the encoded point is public')
+        mark('defined', out_at, 65)
     elif pc == sig:
         print('p256.sig_scalars: the signature is public')
         mark('defined', reg('rsi'), 64)

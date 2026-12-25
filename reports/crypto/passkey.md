@@ -6,11 +6,15 @@ Reference: vulti-core's `passkey.rs` itself, `vultisig/vulti` at 3f6bfc16,
 through its public functions. Blood 0.0.22. Nothing here ships and no
 cryptographer has reviewed it.
 
+**SLOW (decision 13):** three of six operations take longer than the Rust: the
+public key 3.5 times, `assert` 1.8, `register` 1.2. All that is left of it is
+in `blood/p256` ("Speed against Rust").
+
 **Done**
 - The open mismatch (case 85670) was a fault of the PORT. Fixed.
 - The whole differential suite at full counts, on two seeds: **0 mismatches
   in 2,862,409 comparisons**. Known answers 2 of 2. Blood tests 22 of 22.
-- 11 broken copies, each caught. The first round had found a hole in the
+- 14 broken copies, each caught. The first round had found a hole in the
   harness (below), now closed by a new test.
 - Constant-time review of the x86-64 code, static and with valgrind; a wipe
   check that reads a process's memory after a call; speed and size.
@@ -21,6 +25,7 @@ cryptographer has reviewed it.
   same comparisons and refusals in every test, 0 mismatches.
 
 **Open**
+- Speed: waits for `blood/p256`; then resync and measure again.
 - Key material stays on the stack after `create`, `register`,
   `public_key_*` and `assert` ("Wipes"). It comes from by-value returns in
   the copied p256 code and cannot be wiped from this package.
@@ -57,10 +62,9 @@ gave 74,531 mismatches in 400,000 comparisons; after it, 0.
 
 ## Differential runs
 
-All counts full (`VPK_PERCENT` 100). Run on the final code, and again with the
-same numbers after the reader was resynced from `blood/sjson` at 09ee433. The
-other sections' measurements were made before that resync; of the broken
-copies only the JSON reader's was rerun after it (the same 7,452 of 40,000).
+All counts full (`VPK_PERCENT` 100). Run again on
+the final code, after the reader was resynced from `blood/sjson` and after the
+last change for speed: the same numbers each time.
 
 | Test | Cases | Comparisons, default seed | Comparisons, `VPK_SEED=20261225` | Mismatches |
 |---|---|---|---|---|
@@ -99,6 +103,9 @@ percent of the counts. Mismatches found:
 | fold: lowest id not first | lists 1 of 6,000; ties 291 of 4,000 |
 | identities not by user name | lists 119 of 6,000; ties 365 of 4,000; malformed 18 of 21,581 |
 | identities: equal ones not in the order given | lists 3 of 6,000; ties 289 of 4,000 |
+| `register`: the key looked at before the credential id | malformed 53 of 21,581 |
+| the SPKI's last byte | malformed 2,213 of 21,581; creations 9,554 of 33,662 |
+| `folds`: the search for a name does not go round | lists 967 of 6,000; ties 1,396 of 4,000; malformed 148 of 21,581 |
 
 **The hole this found.** Before `ties` existed, the copy without "the oldest
 login" passed all seven tests at 10 percent: random lists hardly ever offer
@@ -132,7 +139,7 @@ Everything valgrind reported:
 | Where | What depends on the key | Judgement |
 |---|---|---|
 | `create` (inlined `usable`), 2 jumps | candidate below n; candidate zero | the rejection loop, as in Rust: only a refused, unused candidate goes the other way |
-| `public_point`, 2 jumps | key below n; key zero | whether the stored key is a key at all; Rust refuses the same |
+| `public_point`, 3 jumps | key below n; key zero; the public point the identity | whether the stored key is a key at all, which Rust refuses too; the last is never so, and was there before, in `p256.encode`, which is now part of this function |
 | `assert`, 4 jumps | key below n; key zero; nonce candidate usable; r or s zero | RFC 6979's retry, as reports/crypto/p256.md says of the source |
 | `entry.put_hex`, 2 loads | table read at each nibble of the key | **a table lookup on secret data**; Rust's `hex` does the same, see "for the owner" |
 
@@ -165,7 +172,7 @@ that does not wipe its input is found every time.
 |---|---|---|
 | `create` | key limbs on the stack, 1 place, 16 bytes | key on the stack, 5 places, 8 bytes each |
 | JSON read and written | nothing | nothing |
-| COSE key | key limbs on the stack, 4 places, 8 bytes each | nothing |
+| COSE key | key limbs on the stack, 2 or 3 places, 24 bytes at most (4 of 8 bytes before the change for speed) | nothing |
 | `register` | key limbs on the stack, 1 place, 8 bytes | nothing |
 | `assert` | **the whole key** (limbs) on the stack, 4 places; 8 bytes of the nonce | **the whole nonce** on the stack: 2 places as bytes, 2 as limbs |
 
@@ -184,23 +191,44 @@ that does not wipe its input is found every time.
 Not checked: a refused key, `pick`, entries, registers, swapped-out pages,
 and anything a trap leaves (a trap skips `defer`).
 
-## Speed and size
+## Speed against Rust
 
-Median of 15 runs, 4-core cloud machine under a load of about 1.6; both sides
-read the passkey's JSON and frame the answer (`cargo run --release --bin bench`).
+Cloud machine, 4 cores, load 0.8 to 0.9; the median of five runs of
+`bench`, each the median of 15. Both sides read the passkey's JSON and frame
+the answer. The clock wanders by a third between runs: ratios count.
 
-| Operation | Blood | Rust | Blood / Rust |
-|---|---|---|---|
-| create | 0.8 µs | 41.2 µs | 0.02 |
-| read and write its JSON | 1.0 µs | 1.1 µs | 0.90 |
-| public key (COSE) | 144.9 µs | 41.0 µs | 3.53 |
-| register | 432.3 µs | 122.0 µs | 3.54 |
-| assert (sign in) | 161.7 µs | 89.0 µs | 1.82 |
-| folds, 100 logins | 76.5 µs | 62.2 µs | 1.23 |
+| Operation | Rust µs | Blood µs | Ratio before | Ratio now (lowest to highest of five) |
+|---|---|---|---|---|
+| `create` | 42.6 | 0.8 | 0.02 | 0.02 |
+| JSON read and written | 1.3 | 1.2 | 0.90 | 0.87 (0.84 to 0.89) |
+| `public_key_cose` | 36.4 | 130.6 | 3.53 | **3.54** (3.24 to 3.59) |
+| `register` | 107.0 | 129.6 | 3.54 | **1.20** (1.16 to 1.21) |
+| `assert` | 87.5 | 149.4 | 1.82 | **1.76** (1.71 to 1.83) |
+| `folds`, 100 logins | 62.8 | 58.9 | 1.23 | 0.96 (0.94 to 1.00) |
+
+Not measured on their own: `public_key_spki` (the same work as the COSE key),
+`pick`, `identities`, `client_data_json`, `base64url`, `check_rp_id`.
+
+**Done here.** `register` works the public key out once; Rust does it for each
+of its three places. (The credential id is still looked at before the key.)
+`folds` looks for a name in the Public Suffix List's answers from where it
+found the last one, not from the start each time.
+
+**What is left is `blood/p256`:** 98% of the instructions of
+`public_key_cose` and `register`, 95% of `assert` (callgrind). `p256.mul`
+(with `double`, `add`, `mmul`) is 91%, 91% and 82%, the inversions by
+`mpow` 7%, 7% and 13%. It multiplies the base point like any other; the Rust
+uses a table made once (`BasepointTable`).
+
+**Rerun after the last change:** both seeds, the same 2,862,409 comparisons and
+refusals in every test, 0 mismatches; known answers 2 of 2; Blood tests 22 of
+22; 14 of 14 broken copies; valgrind (below); residue.
 
 `create` is not faster arithmetic: Rust's `SigningKey` also computes the
 public key, which `create` never uses, and Blood's port does not. `folds` in
 Blood is handed the Public Suffix List's answers, Rust looks them up.
+
+## Size
 
 Stripped programs that create, register and assert: baseline 290,968 bytes;
 Blood 783,944 (+492,976); Rust 1,297,096 (+1,006,128). Rough: neither side
@@ -286,4 +314,4 @@ Nothing was changed in the Rust. The port matches it in all of these.
 Inside the experiment it answers as the Rust does in every case tried, on two
 seeds. It is not fit for anything else: it leaves the private key on the
 stack, its constant-time review rests on one build for one CPU family, and it
-is two to four times slower where it computes on the curve.
+is up to three and a half times slower where it computes on the curve.
