@@ -58,7 +58,8 @@ measurement, 62 marks / 33 marks / stock; my times are the other two columns.
 - Why the marks cost more in a shared library is only partly explained: the order of functions moves the same code by 3% either way.
 - **Use the 33 marks for passkey**: they leave nothing either, and stay under Rust's time. With 62 both rows are over.
 - Do not take marks off by eye: seal's `random_scalar` without its mark leaves a whole coefficient after `deal` and
-  `reshare_part` (the passkey session, correcting its own advice).
+  `reshare_part` (the passkey session, correcting its own advice). With it that call takes about 1.6 of Rust's time, tens of
+  nanoseconds; accepted.
 
 ## How to build it
 
@@ -73,12 +74,10 @@ export BLOOD_STD_STORE=$OUT/std-store
 $OUT/blood-dev build . --release --emit staticlib -o lib.a   # in a port's folder
 ```
 
-## For the owner
-
-- **A mark for "gets no secret"**, so that a complete copy builds without a warning. New syntax; not built.
-
 ## Left for later
 
+- A mark for "gets no secret", so that a complete copy builds without a warning. The owner decided not to build it (decision 16). Until
+  then compare the warning with the last build's.
 - clang 23, which the compiler's own tests want; arm64, macOS, iOS, Windows.
 - The reason marks cost more in a shared library.
 - `@scrub` on shares, sharing, actlog, FROST `commit`: never tried.

@@ -299,7 +299,7 @@ never see the key.
 - builds for Apple and Windows, and programs or shared libraries.
 
 **Too noisy to be read**, says the passkey session: the right line stood among 29. A mark for "gets no secret", or a list of
-accepted names, would let a clean build be silent. Not built: it is new syntax, so for the owner. Until then,
+accepted names, would let a clean build be silent. Not built, by the owner's decision (16). Until then,
 compare the warning with the last build's.
 
 ## Limits
