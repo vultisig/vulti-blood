@@ -7,7 +7,7 @@ Branch: `vulti-wip/harden-handshake-wipe` in this repo only, tip `800ff81`.
 apps (tags v26.6 and v26.7 have the same three fields; source read, binaries
 not examined).**
 
-State: the Rust runs and the bindings are done; the desktop, Android and engine suites are running.
+State: done on Linux; not merged. The Mac list and the owner's points are open.
 
 ## Reproduced at `3f6bfc16`, before any change
 
@@ -102,9 +102,31 @@ Same machine, same scripts. The new tests are 2 in `protocol_wipes` and 5 in
 | the same with `--release` | 752 passed, 0 failed, 8 ignored | 759 passed, 0 failed, 8 ignored |
 | convergence, `--ignored` | not run | 1 passed |
 | fmt, clippy `-D warnings` | not run | clean, clean |
-| desktop, Android, engine | running | running |
+| `suite.sh native`; bindings as CI makes them | exit 0; same as committed | exit 0; same as committed |
+| `desktop-on` | 424 tests, 1 failed (F2) | 424 tests, 0 failed |
+| `desktop-off` | 424 tests, 0 failed | 424 tests, 1 failed (F2); that class alone after, 9 passed, 3 of 3 |
+| `android-on` / `android-off` | 39 / 39, 0 failed | 39 / 39, 0 failed |
+| `engine-on`: all / retireddecoy / item | 1494 / 107 / 112 passed | first run 1 of 1494 failed (E1), second 2 failed (E2, F3), third, with nothing beside it, 1494 passed; 107 / 112 passed each time |
+| `engine-off`: all / retireddecoy / item | 1 of 1494 failed (E2) / 107 / 112 passed | 1494 / 107 / 112 passed |
 
-The two failures at the base are claims (a) and (b).
+The two Rust failures at the base are claims (a) and (b).
+
+None of the other failures looks like the branch's:
+- **F2**, "phone 1 set up", after 0.23 to 0.25 s: once on each side here
+  (`sharePutsEveryOwnerTicketOnTheMember`, `idsBatchLabelsStatusAndCancel`), and
+  known on the base from `reports/handoff/cloud/agent-suites.md`. Cause unknown.
+- **F3**, "silent guest", 3,670 ms against a limit of 3,500: known, same file.
+- **E2**, "host rebuilt its quick store under the approval it gave for Unlock":
+  once on the base, once on the branch.
+- **E1**, "ask, locked: A's Send code sends its piece with the ask": once, on
+  the branch only. The checks after it passed (the code arrived). The `auto`
+  part it is in, run in turn against the two cores with one jar, passed 8 of 8
+  on each. Taken for a race in the test; not proven.
+
+Several suites ran beside each other, which makes such failures likelier.
+Maven Central answered 429 for about an hour, and one run used a copy of
+`suite.sh` without `onnx-stub.sh`; no test ran in those, and they were run
+again. Android compiles against the ONNX stand-in; no libtailcat was built.
 
 ## CI
 - Dev runs catch each issue now (table above), so `suite.sh` was not changed.
@@ -116,7 +138,7 @@ The two failures at the base are claims (a) and (b).
   picture-key sweeps, which dev builds skip.
 
 ## Not checked
-- macOS, arm64, Windows; Swift callers were read only; no published binary.
+- macOS, arm64, Windows, a device; Swift callers were read only; no published binary.
 - Refused handshakes and panics; registers; core dumps or swap as such.
 - ML-DSA and ECDSA private keys while signing, on heap or stack.
 - `proposed-ssh-nonces.patch` and `proposed-qr-arguments.patch` in release;
@@ -231,3 +253,20 @@ handshake's forward secrecy is meant to prevent. The stack is written over by
 later work, sooner or later.
 Questions: is wrapping at the bindings the place you want, and are 96 KiB
 enough there on arm64 and Windows (deepest secret seen here: 25151 bytes)?
+
+## A note on the commits
+The assignment asked for the trailer "Co-Authored-By: Claude Fable 5.2". The
+commits name Claude Opus 5.6, which made them, as `RULES.md` has it ("the
+attribution your own instructions give").
+
+## Summary
+1. All three claims reproduce at `3f6bfc16`; (c) also leaves the ephemeral scalar, the shared x-coordinate and the ML-KEM seed.
+2. `vulti-wip/harden-handshake-wipe` (`800ff81`, this repo only) has four commits: the self-check, `Responder.pin`, the session objects, the shown code.
+3. Each has a test that failed before and passes after, and dev runs catch every one of them now.
+4. Nothing changes in primitives, formats, derivations, nonces, parameters or exported signatures; the Kotlin bindings are the same file.
+5. Rust: dev 752 passed, 0 failed (base 743 and 2 failed); release 759 passed, 0 failed (base 752); fmt, clippy, convergence clean.
+6. Desktop 424, Android 39, engine 1494 / 107 / 112, on and off: a few single failures under load on both sides; those rerun alone on the branch passed.
+7. Old and new app paths both use these objects, so released apps are affected and the fix needs no app change.
+8. SSH signing nonces have the same fault: measured, proposed patch, not changed.
+9. The stack keeps session keys and handshake secrets too, on the base and on the branch: measured, traced to the code that writes them, proposed patch at the bindings leaves none of the ones searched for.
+10. Open: macOS and arm64 runs, the CI step, the owner's three points, and the two for a cryptographer.
