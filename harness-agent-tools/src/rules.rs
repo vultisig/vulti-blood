@@ -111,6 +111,13 @@ impl Rules {
             }
         }
         if let Some(v) = out["v"].as_array() {
+            // Back on a site it had in this access: the next one has it there.
+            for e in v.iter().filter(|_| self.grant) {
+                let id = text(e, "id");
+                if let Some(site) = site_of_login(text(e, "host")).filter(|s| self.allowed.get(id).is_some_and(|a| a.contains(s))) {
+                    self.stays.insert((id.into(), site));
+                }
+            }
             self.stays.retain(|(id, site)| {
                 let e = v.iter().find(|e| text(e, "id") == id);
                 e.is_some_and(|e| site_of_login(text(e, "host")).as_ref() == Some(site))
