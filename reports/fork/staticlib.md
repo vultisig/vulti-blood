@@ -69,7 +69,7 @@ same way. A fix must give those records another form on that target, and needs a
 - Link and run on Windows.
 - Intel Mac code generation, as above.
 - `compiler/emit/std_archive/build.blood` still starts `llvm-ar`; it was left alone.
-- Lint was not run on this branch.
+- Lint was run on two of the changed files: exit 0, one advice note, on a function this branch did not add. The other files were not linted.
 
 ## Rerun
 
