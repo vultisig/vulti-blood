@@ -142,11 +142,16 @@ fn long_enough(p: [u8]) -> bool {
     n >= MIN_PASSPHRASE
 }
 
-/// seal3.rs's `off_the_stack`: 96 KiB of the stack below the caller.
+/// seal3.rs's `off_the_stack`: 96 KiB of the stack below the caller. What it
+/// gives is read back at a place the compiler cannot know, and its caller keeps
+/// it: with `volatile_zero` alone the optimiser saw a function without an effect
+/// and left the CALL out (read in the x86-64 code).
 @inline(never)
-fn overwrite() {
+fn overwrite() -> u64 {
     let below: [u8; 98304] = [0; 98304]
     std.mem.volatile_zero(mut below)
+    let at: u64 = 49152
+    below[at.black_box() % 98304].to_u64().black_box()
 }
 
 /// PBKDF2-HMAC-SHA256 with 2^`log2_iterations` rounds and one block out, into
@@ -154,7 +159,7 @@ fn overwrite() {
 /// Rust does: the inner and outer states give the key for any salt.
 pub fn stretch(passphrase: [u8], salt: [u8], log2_iterations: u8, mut key: [u8; 32]) requires log2_iterations <= 24 {
     pbkdf2(passphrase, salt, 1u32 << log2_iterations.to_u32(), mut key)
-    overwrite()
+    let _ = overwrite().black_box()
 }
 
 @inline(never)
