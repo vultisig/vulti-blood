@@ -212,6 +212,15 @@ mod port {
             v.push(Op { name, bufs: vec![sk.clone(), msg, rnd], secret: SK_SECRET.map(|r| (0, r)).into_iter().chain([(2, 0..32)]).collect(),
                 needles: vec![("K", sk[32..64].to_vec()), ("rho''", mask.to_vec()), ("s1, 32 packed bytes", sk[128..160].to_vec()), ("s1, 8 coefficients", s1.clone())], call: sign });
         }
+        // Public data only: for the speed.
+        let (msg, mut sig) = (s.bytes(97), vec![0; P.sig_len]);
+        rust::sign(&P, &sk, &msg, b"vulti/id/v3", [0; 32], &mut sig);
+        let mut bad = sig.clone();
+        bad[0] ^= 1;
+        for (name, sig) in [("verify", sig), ("verify_refused", bad)] {
+            v.push(Op { name, bufs: vec![pk.clone(), msg.clone(), sig], secret: vec![], needles: vec![],
+                call: |s, b| side!(s, blood::verify(&b[0], &b[1], b"vulti/id/v3", &b[2]) as i64, rust::verify(&P, &b[0], &b[1], b"vulti/id/v3", &b[2]) as i64) });
+        }
         v
     }
 }
