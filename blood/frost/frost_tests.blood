@@ -480,3 +480,53 @@ test "the tables of B are multiples of B, and every way to multiply agrees" {
         assert frost.edwards.is_torsion_free(slow)
     }
 }
+
+test "sums and differences at the ends of what they take" {
+    let m: u64 = 0xffffffffffffffff
+    let top: u64 = 0x8000000000000000
+    // 0, 1, p - 1, p, 2^255 - 1, 2^255, the largest tight element, and one
+    // with a carry through every word.
+    let tight: Vec<frost.field.Fe> = [
+        frost.field.zero(), frost.field.one(),
+        frost.field.Fe { w0: m - 19, w1: m, w2: m, w3: top - 1 },
+        frost.field.Fe { w0: m - 18, w1: m, w2: m, w3: top - 1 },
+        frost.field.Fe { w0: m, w1: m, w2: m, w3: top - 1 },
+        frost.field.Fe { w0: 0, w1: 0, w2: 0, w3: top },
+        frost.field.Fe { w0: 4095, w1: 0, w2: 0, w3: top },
+        frost.field.Fe { w0: 1, w1: m, w2: m, w3: 5 },
+        frost.field.d(),
+    ]
+    let loose: Vec<frost.field.Fe> = [
+        frost.field.Fe { w0: m, w1: m, w2: m, w3: m },
+        frost.field.Fe { w0: m - 37, w1: m, w2: m, w3: m },
+        frost.field.Fe { w0: m - 38, w1: m, w2: m, w3: m },
+        frost.field.Fe { w0: m - 36, w1: m, w2: m, w3: top },
+    ]
+    // Against `add` and `sub`, and by way of products: (x + y) k = x k + y k.
+    let k = frost.field.sqrt_m1()
+    for x in tight {
+        for y in tight {
+            let a = frost.field.sum(x, y)
+            let b = frost.field.diff(x, y)
+            assert fe_hex(a) == fe_hex(frost.field.add(x, y))
+            assert fe_hex(b) == fe_hex(frost.field.sub(x, y))
+            assert frost.field.eq_mask(frost.field.mul(a, k), frost.field.add(frost.field.mul(x, k), frost.field.mul(y, k))) != 0
+            assert frost.field.eq_mask(frost.field.add(b, y), x) != 0
+        }
+    }
+    for x in loose {
+        for y in tight { loose_pair(x, y, k) }
+        for y in loose { loose_pair(x, y, k) }
+        let n = frost.field.neg(x)
+        assert n.w3 < top || (n.w3 == top && n.w2 == 0 && n.w1 == 0 && n.w0 < 4096)
+        assert frost.field.is_zero_mask(frost.field.add(n, x)) != 0
+    }
+}
+
+fn loose_pair(x: frost.field.Fe, y: frost.field.Fe, k: frost.field.Fe) {
+    let a = frost.field.add(x, y)
+    let b = frost.field.sub(x, y)
+    assert frost.field.eq_mask(frost.field.mul(a, k), frost.field.add(frost.field.mul(x, k), frost.field.mul(y, k))) != 0
+    assert frost.field.eq_mask(frost.field.add(b, y), x) != 0
+    assert frost.field.eq_mask(frost.field.square(a), frost.field.mul(a, a)) != 0
+}

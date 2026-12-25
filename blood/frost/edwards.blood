@@ -14,6 +14,7 @@
 // the wire).
 namespace frost.edwards
 
+/// The four coordinates are tight (field.blood).
 @derive(Copy) pub struct Point { x: frost.field.Fe, y: frost.field.Fe, z: frost.field.Fe, t: frost.field.Fe }
 
 pub fn identity() -> Point {
@@ -61,7 +62,7 @@ fn whole(r: Halves) -> Point {
 
 @inline(always)
 fn cached(p: Point) -> Cached {
-    Cached { yp: frost.field.add(p.y, p.x), ym: frost.field.sub(p.y, p.x), z2: frost.field.add(p.z, p.z), t2d: frost.field.mul(p.t, frost.field.d2()) }
+    Cached { yp: frost.field.sum(p.y, p.x), ym: frost.field.diff(p.y, p.x), z2: frost.field.sum(p.z, p.z), t2d: frost.field.mul(p.t, frost.field.d2()) }
 }
 
 /// The halves of twice (x : y : z). All four with the other sign than in
@@ -71,11 +72,12 @@ fn twice(x: frost.field.Fe, y: frost.field.Fe, z: frost.field.Fe) -> Halves {
     let xx = frost.field.square(x)
     let yy = frost.field.square(y)
     let zz = frost.field.square(z)
-    let h = frost.field.add(yy, xx)
-    let g = frost.field.sub(yy, xx)
+    let h = frost.field.sum(yy, xx)
+    let g = frost.field.diff(yy, xx)
     Halves {
-        e: frost.field.sub(frost.field.square(frost.field.add(x, y)), h),
-        f: frost.field.sub(frost.field.add(zz, zz), g),
+        // h and g are not tight.
+        e: frost.field.sub(frost.field.square(frost.field.sum(x, y)), h),
+        f: frost.field.sub(frost.field.sum(zz, zz), g),
         g: g,
         h: h,
     }
@@ -86,20 +88,20 @@ pub fn double(p: Point) -> Point { whole(twice(p.x, p.y, p.z)) }
 /// p + q.
 @inline(always)
 fn plus(p: Point, q: Cached) -> Halves {
-    let a = frost.field.mul(frost.field.sub(p.y, p.x), q.ym)
-    let b = frost.field.mul(frost.field.add(p.y, p.x), q.yp)
+    let a = frost.field.mul(frost.field.diff(p.y, p.x), q.ym)
+    let b = frost.field.mul(frost.field.sum(p.y, p.x), q.yp)
     let c = frost.field.mul(p.t, q.t2d)
     let d = frost.field.mul(p.z, q.z2)
-    Halves { e: frost.field.sub(b, a), f: frost.field.sub(d, c), g: frost.field.add(d, c), h: frost.field.add(b, a) }
+    Halves { e: frost.field.diff(b, a), f: frost.field.diff(d, c), g: frost.field.sum(d, c), h: frost.field.sum(b, a) }
 }
 
 @inline(always)
 fn plus_affine(p: Point, q: Affine) -> Halves {
-    let a = frost.field.mul(frost.field.sub(p.y, p.x), q.ym)
-    let b = frost.field.mul(frost.field.add(p.y, p.x), q.yp)
+    let a = frost.field.mul(frost.field.diff(p.y, p.x), q.ym)
+    let b = frost.field.mul(frost.field.sum(p.y, p.x), q.yp)
     let c = frost.field.mul(p.t, q.t2d)
-    let d = frost.field.add(p.z, p.z)
-    Halves { e: frost.field.sub(b, a), f: frost.field.sub(d, c), g: frost.field.add(d, c), h: frost.field.add(b, a) }
+    let d = frost.field.sum(p.z, p.z)
+    Halves { e: frost.field.diff(b, a), f: frost.field.diff(d, c), g: frost.field.sum(d, c), h: frost.field.sum(b, a) }
 }
 
 /// 16 p, for p in halves.
