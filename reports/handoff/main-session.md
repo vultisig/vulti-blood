@@ -323,3 +323,23 @@ Android SDK 36, `jna-5.17.0.jar` (CI's checksum). Suites: `cloud/suite.sh`.
 - **Needs a Mac, added:** the review's attack tests as Swift tests, on and
   off, and its items 2 to 5 (`cloud/agent-review.md`, "Needs a Mac"); every
   Swift change of the fix session ("written, not compiled or run").
+
+## Cloud state, 2026-12-25 08:50 UTC
+
+- **Mac verification is in:** `reports/handoff/mac-verify.md`. At `6505d9a`
+  all typechecks and every single harness section pass, on and off; the WHOLE
+  run fails every time, on and off, at `AgentTest.swift:261` ("a new access
+  ends the rotations of logins not in it"); it passed on `align-core`. On
+  `harden-mcp-hang` `8261e5a`, `mcp update 25 23` differs in 6 of 25
+  sessions against the Swift of `2291730`. Both are with the sessions that
+  own those branches; neither is explained yet.
+- `vulti-wip/align-agent` is at `19921bb` (review findings 1 to 5 and 7
+  fixed, Swift written and not compiled); `vulti-wip/harden-handshake-wipe`
+  at `800ff81`, suites running.
+- Blood done since 07:45: group/rng/sharing (`blood/shares`), seal3,
+  emergency, the sjson sweep, the x86-64 constant-time read of the six
+  primitives (`linux-ct-primitives.md`: one new leak, keys' hex digits,
+  baseline x86-64 build only). Running: vault3, vault, pairing, unlock,
+  cosign, all modules on Linux, the fork.
+- A wipe of a local that nobody reads afterwards can vanish from a release
+  build of a Blood port: HANDOFF.md corrected.

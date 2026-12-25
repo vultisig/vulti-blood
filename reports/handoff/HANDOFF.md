@@ -109,7 +109,9 @@ original machine's disk). Worth fetching and running.
 | `activity`, `backup` | `blood/actlog` | `activity` written (928 lines), type-checks, never run. `backup` designed, not written. No tests or harness. Functions that go through `seal3`/`vault`/`sync` are split into a Blood part and named caller steps |
 | `sync` | `blood/sync` | Skeleton and copies only. Needs internal parts of `vault.rs`; plan is a three-call seam |
 | `group`, `rng`, `sharing` | none yet | Design note only: `reports/crypto/shares.md`, eight ordered steps |
-| `vault`, `vault3`, `seal3`, `unlock`, `cosign`, `pairing`, `emergency` | none | Not started. They build on group and sharing |
+| `seal3`, `emergency` | `blood/seal3`, `blood/emergency` | Done on Linux x86-64 by cloud sessions (2026-12-25): `reports/crypto/seal3.md`, `emergency.md` |
+| `vault`, `vault3`, `unlock`, `cosign`, `pairing` | `blood/vault`, ... | In progress in cloud sessions (brief: `cloud/BLOOD-WAVE-2.md`); see each `reports/crypto/<name>.md` |
+| `group`, `rng`, `sharing` | `blood/shares` | Done: `reports/crypto/sharing.md` ("Building on it") |
 
 Suggested order: finish seal's review; fix quick's harness; write sshroot's
 harness; then group and sharing (p256/p384 first need point equality and a
@@ -122,7 +124,7 @@ unlock, cosign, emergency; sync last.
 |---|---|---|---|
 | `vulti/secret-lint` | Mark data secret; compiler rejects branches, indexing, division and overflow-checked arithmetic on it | Attribute, pass, std helpers and 30 tests written; type-checks; the pass's tests have never run | `reports/fork/secret-lint.md` |
 | `vulti/trap-wipe` | Wipe registered secret regions when code traps | Written, type-checks, never run | `trap-wipe.md` |
-| `vulti/scrub` | Zero stack frame and registers on return; wipe source of a move | `@scrub` written with tests, never built. A test pin needs `BIR_FN_COST` 103→104. Move-wipe not started. Blood's `volatile_zero` is already volatile | `scrub.md` |
+| `vulti/scrub` | Zero stack frame and registers on return; wipe source of a move | `@scrub` written with tests, never built. A test pin needs `BIR_FN_COST` 103→104. Move-wipe not started. Blood's `volatile_zero` is NOT enough for a local nobody reads afterwards: in release builds the optimiser removed whole wipe calls (seen by the seal3 and emergency sessions, 2026-12-25; a surviving form is `overwrite` in `blood/seal3/seal3.blood`) | `scrub.md` |
 | `vulti/emit-ir` | Optimized IR and assembly for library packages | Written, never compiled as a whole. The compiler already has `--emit cdylib --emit-ir` | `emit-ir.md` |
 | `vulti/staticlib` | Static libraries for Intel Mac, Linux, Android, Windows | Notes only. Gates located; design is an `ar` writer in `pkg/binfmt` | `staticlib.md` |
 | (not pushed, no commits) `arm64-32` | watchOS arm64_32 target | Notes only: ABI facts from clang, 14-item inventory of 64-bit assumptions, three areas unread | `arm64-32.md` |
