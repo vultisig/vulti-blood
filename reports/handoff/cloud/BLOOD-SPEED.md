@@ -61,3 +61,10 @@ sshroot session found that putting a benchmark's exported function into the
 package changed inlining and left one more copy of each nonce on the stack.
 Keep benchmark exports in a library of their own (as `harness-sshroot` now
 does), and measure residue and read machine code on the library without them.
+
+**How residue is counted (added 10:35 UTC).** The passkey session found that
+"longest run of key bytes in a row" can mislead: one variant left only 8 in a
+row but all 32 bytes of the key. Report, for each secret: whole copies, the
+longest run, and the number of different bytes of it found in all, as
+`harness-passkey`'s `secrets residue` now does. Residue moves with any nearby
+change of code, so remeasure it after every resync and every optimisation.
