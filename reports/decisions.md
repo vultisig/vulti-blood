@@ -26,3 +26,10 @@ and a cryptographer" in `reports/hardening/*.md` and `reports/phase-7/*`.
 Those were reports, not recommendations to change code, and no
 cryptographic behaviour, format or parameter is to be changed on the
 strength of this message.
+
+## 2026-12-25, to the cloud coordinating session
+
+11. **Wipes of secrets returned by value in the Blood ports** (found in
+    `blood/seal`, `reports/crypto/seal.md`): "wait for scrub". The ports are
+    not reshaped; the fix is the compiler fork's `vulti/scrub`. Each port's
+    report states what copies of secrets are left.
