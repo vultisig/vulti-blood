@@ -476,3 +476,35 @@ p256 "0/0/0 after sign" is in doubt: passkey finds key, nonce, r*d, z+r*d whole 
 
 Owner's open answers: importer decisions 1-5, arm64 emulation downloads, Claude-Session links,
 whether agents stay barred from discarding what the browser saved (barred now).
+
+## Cloud state, 2026-12-25 14:00 UTC (coordinating session)
+
+**STEP 4 IS HELD.** Second review of `vulti-wip/align-agent` 044750d (session "second independent
+review", report to be `cloud/agent-review-2.md`) reports a HIGH: an agent with access to a login can push
+the password its site still uses out of the 10-entry history with 11 start/commit rounds, no question
+asked; the `agent-filled` report is accepted from a relay no browser started. Reproduced on desktop model
+and engine, on and off; by reading also Swift, release-26.8 and main. Next: full report, then a fix round
+(failing test first, core + old Kotlin + old Swift, no format change), then a third review.
+
+**Public `vultisig/vulti`, new:** `harden-setup-roster` 67bbb083 (two commits on align-core, built by the
+coordinator from `cloud/setup-fault/branch/`; tree identical to the tested e395b7c). Suites by the fix
+session: Rust debug 743 / 2 known, release 752 / 0, desktop 426 of 427 on and off (two different
+ChoosePicture time-outs under load, pass alone), Android 39 on and off, engine 1494/107/112 on and off.
+Coordinator's own RosterOrderTest run did not start (Maven Central 429). `harden-locked-code` is being
+made as patches (`cloud/locked-code.md`).
+
+**Blood:** `blood/shares` FINAL on main 3743bdb (seed 1 full 4,856,051, seed 2 25% 1,175,006, 0
+mismatches; 14/14 broken; every operation 0.07-0.88 of Rust with changing inputs, b24e227); coordinator's
+`harness-shares/sync-copies.sh --check` exit 0. Dependants released for the final resync: vault, sshroot,
+totp, emergency, actlog, seal3, vault3, sync, pairing; unlock and cosign by the sharing session.
+p384 final at 06de23b (signed-windows patch refused). seal3 30ac985 and vault3 38725f5 at 0.50-0.73.
+mldsa: eta sampling taken, keygen 0.69. Fork: `vulti/all` merges seven branches; scrub clears zmm16-31.
+
+**DECISION 11 BREACH, owner asked:** `scalar_into`/`secret_into` (p256 205e282, passkey, pairing) and
+seal3's two always-inline marks are source changes made for residue, against "the ports are not
+reshaped". Left in place, further ones on hold. Offered and NOT applied: `p256-offers/sign-frame.patch`,
+`p384-offers/sign-frame.patch`, `p384-offers/key-not-returned.patch`. Signing leaves r*d and z+r*d whole
+(both curves; Rust leaves r*d too in P-256).
+
+Owner's open answers: decision 11 (above), importer decisions 1-5, arm64 emulation downloads,
+Claude-Session links, agents barred from discarding browser saves.
