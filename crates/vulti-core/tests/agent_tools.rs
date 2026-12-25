@@ -809,3 +809,39 @@ fn a_kept_access_keeps_its_sites() {
     let kept = w.tools.kept().unwrap();
     assert!(!AgentTools::new("1.3").restore(kept, w.now + 30 * 60_000));
 }
+
+// ------------------------------------------------ one access, then another
+
+/// A new access is for the logins the user picks now, not those of the last.
+#[test]
+fn a_new_access_ends_the_rotations_of_logins_not_in_it() {
+    let mut w = World::allowed(vec![shop(), bank()], &["shop", "bank"]);
+    let unfilled = w.start("shop");
+    w.arm(&unfilled, "login");
+    w.access(&["bank"]);
+    assert!(w.page("shop.example").is_none(), "not allowed any more");
+    assert!(w.waiting.is_empty(), "no form got it");
+    let gone = w.refused("vulti_commit_rotation", json!({"rotation_id": unfilled}));
+    assert_eq!(gone, "No such rotation.");
+    // One the site may have waits in Review. The other login's goes on.
+    let filled = w.change("bank", "bank.example");
+    w.access(&["shop"]);
+    assert_eq!(w.waiting.len(), 1);
+    w.refused("vulti_commit_rotation", json!({"rotation_id": filled}));
+    let r = w.start("shop");
+    w.access(&["shop", "bank"]);
+    assert_eq!(w.of("vulti_rotation_status", &r)["state"], "started");
+}
+
+/// Given again after a lock, before anything else was asked.
+#[test]
+fn a_new_access_after_a_lock_starts_with_no_rotation() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let r = w.start("shop");
+    w.arm(&r, "login");
+    w.tools.locked();
+    w.session = Some(2);
+    w.access(&["shop"]);
+    assert!(w.page("shop.example").is_none(), "its passwords are wiped");
+    assert!(w.waiting.is_empty());
+}
