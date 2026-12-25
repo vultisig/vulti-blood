@@ -105,10 +105,10 @@ const val ALLOW_AFTER_MS = 1_000L
 fun AgentNewSiteSheet(ask: AgentNewSite, a: DesktopActions) = Overlay({ a.answerAgentSite(ask, null) }, width = 440.dp) {
     Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp).testTag("agentNewSite"),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(tr("Let the agent fill this login on a new site?"), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text(tr("Let the agent use this login on a new site?"), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Text(ask.newSite, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
         val login = listOf(ask.oldSite, ask.username).filter { it.isNotEmpty() }.joinToString(" · ")
-        Text(tr("The password of {0} would go to {1}. The login was not on that site when you gave the agent access. Allow it only if you know that the new site belongs to the same service.", login, ask.newSite),
+        Text(tr("The agent wants to use {0} on {1}. Its password would go there, and if the login moves there, your own Get and AutoFill go there too. Allow it only if you know that the new site belongs to the same service.", login, ask.newSite),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         // The agent chooses when this comes up: a click already on its way to something else, or the second half of a
         // double click on the question before, is not a yes.

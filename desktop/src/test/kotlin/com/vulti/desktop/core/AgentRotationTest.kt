@@ -63,6 +63,14 @@ class AgentRotationTest : LoopbackHarness() {
         return ask to r
     }
 
+    /** The login is on another site, and no tool put it there: the user moved it meanwhile, or a sync did. */
+    private fun moved(v: com.vulti.engine.VaultSession, id: Any?, host: String) {
+        val e = v.contents.entries.first { it.id == id }
+        v.save(e.copy(host = host, loginUrl = null, updatedAt = e.updatedAt + 1u))
+    }
+
+    private fun moved(d: Desk, id: Any?, host: String) = moved(d.model.unlockedVault!!, id, host)
+
     private fun names(q: AgentNewSite) = listOf(q.username, q.oldSite, q.newSite)
 
     private fun text(r: JsonObject): String {
@@ -87,7 +95,7 @@ class AgentRotationTest : LoopbackHarness() {
         requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
         val id = login(d.state.entries, "shop.example")!!.id
         tool(d, "vulti_set_username", mapOf("login_id" to id, "username" to "Press Allow"))
-        tool(d, "vulti_set_site", mapOf("login_id" to id, "url" to "https://login.evil.example/shop"))
+        moved(d, id, "login.evil.example")
         val rot = tool(d, "vulti_start_rotation", mapOf("login_id" to id))["rotation_id"]
         val change = mapOf("rotation_id" to rot, "form" to "change")
         // Closed without an answer: nothing is filled, and the agent is told to ask the user.
@@ -108,39 +116,52 @@ class AgentRotationTest : LoopbackHarness() {
         tool(d, "vulti_set_site", mapOf("login_id" to id, "url" to "shop.example"))
         tool(d, "vulti_check_signin", mapOf("login_id" to id))
         filled(d, page(d, "shop.example")!!, current = true, new = 0L)
-        tool(d, "vulti_set_site", mapOf("login_id" to id, "url" to "evil.example"))
+        moved(d, id, "evil.example")
         val no = asksAboutASite(d, "vulti_check_signin", mapOf("login_id" to id), false).second
         assertTrue(text(no).startsWith("The user did not allow this login to be filled on evil.example"), text(no))
         assertEquals(text(no), toolError(d, "vulti_check_signin", mapOf("login_id" to id)))
         assertNull(page(d, "evil.example"))
-        // A new access does not take the new site for the user's.
-        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
-        assertEquals("shop.example", asksAboutASite(d, "vulti_check_signin", mapOf("login_id" to id), null).first.oldSite)
     }
 
-    /** A login moved while the user reads the access sheet, and one whose saved site has a port: a later access still knows. */
-    @Test fun aMoveIsNotForgottenByALaterAccess() {
+    /** vulti_set_site asks before it moves a login: the user's own Get and AutoFill go where it goes. One yes is enough for the fills too. */
+    @Test fun aToolMovesALoginOnlyOnceTheUserSaysSo() {
         val (d, _, _) = newVault()
         d.add("shop.example", "me", "password1")
         d.add("port.example", "me", "password2")
-        val shop = login(d.state.entries, "shop.example")!!.id
-        val port = login(d.state.entries, "port.example")!!
-        d.model.unlockedVault!!.save(port.copy(host = "port.example:8443", updatedAt = port.updatedAt + 1u))
-        d.await("the port") { s -> s.entries.any { it.host == "port.example:8443" } }
         fun all(ask: AgentAsk) = ask.logins.map { it.id }.toSet()
+        val shop = login(d.state.entries, "shop.example")!!.id
+        val port = login(d.state.entries, "port.example")!!.id
+        moved(d, port, "port.example:8443")
         requestAccess(d, ::all)
+        fun host(id: String) = d.model.unlockedVault!!.contents.entries.first { it.id == id }.host
+        val to = mapOf("login_id" to shop, "url" to "https://login.new.example/in")
+        val (asked, none) = asksAboutASite(d, "vulti_set_site", to, null)
+        assertEquals(listOf("me", "shop.example", "new.example"), names(asked))
+        assertTrue(text(none).startsWith("Nothing is moved yet"), text(none))
+        assertEquals("shop.example", host(shop))
+        assertEquals(false, asksAboutASite(d, "vulti_set_site", to, true).second["isError"])
+        assertEquals("login.new.example", host(shop))
+        tool(d, "vulti_check_signin", mapOf("login_id" to shop))
+        assertEquals("password1", page(d, "new.example")!!["current"])
+        // Back to a site it had: nothing to ask. Away again: asked again, and a no stays one.
+        tool(d, "vulti_set_site", mapOf("login_id" to shop, "url" to "shop.example"))
+        val no = asksAboutASite(d, "vulti_set_site", to, false).second
+        assertTrue(text(no).startsWith("The user did not allow"), text(no))
+        assertEquals(text(no), toolError(d, "vulti_set_site", to))
+        // From an address with a port too.
+        assertEquals("port.example:8443", asksAboutASite(d, "vulti_set_site", mapOf("login_id" to port, "url" to "evil.example"), null).first.oldSite)
+        assertEquals(listOf("shop.example", "port.example:8443"), listOf(host(shop), host(port)))
+        // Under the access sheet nothing is moved: one question at a time.
         requestAccess(d) { ask ->
-            tool(d, "vulti_set_site", mapOf("login_id" to shop, "url" to "evil.example"))
+            assertTrue("Ask them" in toolError(d, "vulti_set_site", to + ("url" to "other.example")))
             all(ask)
         }
-        tool(d, "vulti_end_session")
+        assertEquals("shop.example", host(shop))
+        // Allowed once, the site is the login's at the next access.
+        assertEquals(false, asksAboutASite(d, "vulti_set_site", to, true).second["isError"])
         requestAccess(d, ::all)
-        assertEquals("shop.example", asksAboutASite(d, "vulti_check_signin", mapOf("login_id" to shop), null).first.oldSite)
-        assertNull(page(d, "evil.example"))
-        tool(d, "vulti_set_site", mapOf("login_id" to port.id, "url" to "evil.example"))
-        requestAccess(d, ::all)
-        assertEquals("port.example:8443", asksAboutASite(d, "vulti_check_signin", mapOf("login_id" to port.id), null).first.oldSite)
-        assertNull(page(d, "evil.example"))
+        tool(d, "vulti_check_signin", mapOf("login_id" to shop))
+        assertNotNull(page(d, "new.example"))
     }
 
     /** A password with the login's own name or site in it is weak. The agent chooses both, and must not learn from that what is in the password. */
@@ -158,7 +179,7 @@ class AgentRotationTest : LoopbackHarness() {
         tool(d, "vulti_set_username", mapOf("login_id" to a, "username" to "kowalczyk"))
         tool(d, "vulti_set_username", mapOf("login_id" to b, "username" to "me"))
         assertEquals(were, weak(), "the username")
-        tool(d, "vulti_set_site", mapOf("login_id" to a, "url" to "kowalczyk.example"))
+        moved(d, a, "kowalczyk.example")
         assertEquals(were, weak(), "the site")
     }
 
@@ -195,7 +216,7 @@ class AgentRotationTest : LoopbackHarness() {
         val now = 1_700_000_000uL
         val host = "bank.example"
         d.model.unlockedVault!!.propose(uniffi.vulti_ffi.Entry(com.vulti.engine.newEntryId(), host, "me", "typed-there", "", false, now, now, false))
-        tool(d, "vulti_set_site", mapOf("login_id" to shop, "url" to host))
+        moved(d, shop, host)
         assertEquals(0L, (tool(d, "vulti_list_pending")["count"] as Number).toLong(), host)
         val record = d.model.unlockedVault!!.contents.pending.first { it.host == host }.record
         for (action in listOf("keep", "discard"))
@@ -224,7 +245,7 @@ class AgentRotationTest : LoopbackHarness() {
             if (leave == "lock") { d.lock(); unlockHosted(d, a) } else {
                 tool(d, "vulti_end_session"); requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
             }
-            tool(d, "vulti_set_site", mapOf("login_id" to evil, "url" to "bank.example"))
+            moved(d, evil, "bank.example")
             tool(d, "vulti_set_username", mapOf("login_id" to bank, "username" to "x"))
             @Suppress("UNCHECKED_CAST")
             val list = tool(d, "vulti_list_pending")["pending"] as List<JsonObject>
@@ -240,7 +261,7 @@ class AgentRotationTest : LoopbackHarness() {
             requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
             d.model.unlockedVault!!.propose(uniffi.vulti_ffi.Entry(com.vulti.engine.newEntryId(), "bank.example", "x", "agent-made", "", false, t, t, false, agentChange = true))
             assertEquals(1L, (tool(d, "vulti_list_pending")["count"] as Number).toLong())
-            tool(d, "vulti_set_site", mapOf("login_id" to evil, "url" to "bank.example"))
+            moved(d, evil, "bank.example")
             tool(d, "vulti_set_username", mapOf("login_id" to evil, "username" to "x"))
             tool(d, "vulti_set_username", mapOf("login_id" to bank, "username" to "y"))
             assertEquals(1, d.model.unlockedVault!!.contents.pending.size)
@@ -379,7 +400,7 @@ class AgentRotationTest : LoopbackHarness() {
         u.ok("vulti_request_access", reason)
         v.propose(typed("bank.example", "me", "typed-there"))
         assertEquals(1, listed())
-        u.ok("vulti_set_site", mapOf("login_id" to shop, "url" to "bank.example"))
+        moved(v, shop, "bank.example")
         u.ok("vulti_set_username", mapOf("login_id" to bank, "username" to "x"))
         assertEquals(listOf(shop), v.contents.pending.single().matches)
         assertEquals(0, listed(), "the bank's")
@@ -411,11 +432,11 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals(setOf(shop), u.ids, "only what was offered")
         // The login is moved while the question about its site is up: the yes is for nothing.
         val id = mapOf("login_id" to shop)
-        u.ok("vulti_set_site", id + ("url" to "evil.example"))
-        u.confirm = { u.ok("vulti_set_site", id + ("url" to "other.example")); true }
+        moved(first, shop, "evil.example")
+        u.confirm = { moved(first, shop, "other.example"); true }
         assertTrue("changed while the user was asked" in u.no("vulti_check_signin", id))
         u.confirm = { null }
-        u.ok("vulti_set_site", id + ("url" to "evil.example"))
+        moved(first, shop, "evil.example")
         assertTrue("Ask them" in u.no("vulti_check_signin", id))
         // An alternate site is the user's, whatever a tool did with the login's own.
         val e = first.contents.entries.first { it.id == shop }
@@ -426,7 +447,7 @@ class AgentRotationTest : LoopbackHarness() {
         u.confirm = { asked += it.newSite; true }
         u.ok("vulti_check_signin", id)
         assertNotNull(u.agent.fill("shop-id.example"))
-        assertEquals(listOf("evil.example"), asked)
+        assertEquals(emptyList(), asked)
         // Locked and unlocked while the sheet was up.
         u.agent.end()
         u.approve = { d.lock(); unlockHosted(d, a); u.session = d.model.unlockedVault!!; AgentChoice(setOf(shop), 30) }
@@ -606,21 +627,21 @@ class AgentRotationTest : LoopbackHarness() {
             asked.clear()
             answers.forEachIndexed { i, answer ->
                 u.confirm = { asked += it.newSite; answer }
-                u.ok("vulti_set_site", id + ("url" to "evil$i.example"))
+                moved(d, id["login_id"], "evil$i.example")
                 u.no("vulti_check_signin", id)
             }
             u.confirm = { asked += it.newSite; true }
             for (site in listOf("evil2.example", "evil3.example")) {
-                u.ok("vulti_set_site", id + ("url" to site))
+                moved(d, id["login_id"], site)
                 assertTrue("not asked" in u.no("vulti_check_signin", id))
                 assertNull(u.agent.fill(site))
             }
             assertEquals(3, asked.size, "$answers")
             // The next access is asked about it.
             u.ok("vulti_request_access", reason)
-            u.ok("vulti_check_signin", id)
+            u.ok("vulti_set_site", id + ("url" to "evil4.example"))
             assertEquals(4, asked.size)
-            u.ok("vulti_set_site", id + ("url" to "shop.example"))
+            moved(d, id["login_id"], "shop.example")
         }
     }
 
@@ -630,7 +651,7 @@ class AgentRotationTest : LoopbackHarness() {
         d.add("shop.example", "me", "password1")
         requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
         val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
-        tool(d, "vulti_set_site", id + ("url" to "evil.example"))
+        moved(d, id["login_id"], "evil.example")
         val first = asksAboutASite(d, "vulti_check_signin", id, null).first
         val reply = java.util.concurrent.CompletableFuture<JsonObject>()
         Thread { reply.complete(mcp(d, "tools/call", mapOf("name" to "vulti_check_signin", "arguments" to id))) }.start()
@@ -716,7 +737,7 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals(0, old, "of 15 commits, those undone")
 
         // A question on the screen holds up nobody else.
-        tool(d, "vulti_set_site", id + ("url" to "evil.example"))
+        moved(d, id["login_id"], "evil.example")
         val asked = java.util.concurrent.CompletableFuture<JsonObject>()
         Thread { asked.complete(mcp(d, "tools/call", mapOf("name" to "vulti_check_signin", "arguments" to id))) }.start()
         val ask = d.await("the question") { it.agentNewSite != null }.agentNewSite!!
@@ -945,7 +966,8 @@ class AgentRotationTest : LoopbackHarness() {
         // A site that moved and a username fixed: old and new back.
         assertTrue(toolError(d, "vulti_set_site", mapOf("login_id" to bank.id, "url" to "x.com")).startsWith("That login is not one"))
         assertTrue(toolError(d, "vulti_set_site", mapOf("login_id" to weak.id, "url" to "not a site")).startsWith("url is not a site"))
-        val site = tool(d, "vulti_set_site", mapOf("login_id" to weak.id, "url" to "https://login.weak-new.example/signin?x=1"))
+        @Suppress("UNCHECKED_CAST")
+        val site = asksAboutASite(d, "vulti_set_site", mapOf("login_id" to weak.id, "url" to "https://login.weak-new.example/signin?x=1"), true).second["structuredContent"] as JsonObject
         assertEquals("https://weak.example/", site["old"])
         assertEquals("https://login.weak-new.example/signin", site["new"])
         val m = d.await("moved") { st -> st.entries.any { it.id == weak.id && it.host == "login.weak-new.example" } }.entries.first { it.id == weak.id }

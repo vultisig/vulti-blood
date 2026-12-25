@@ -2666,20 +2666,23 @@ every line it has read and not answered, in order, through a socket only
 that process holds: never in the environment or a file. The call cut off by the relaunch fails with
 "The Vulti app closed"; the agent calls it again.
 
-**A new site asks the user.** `vulti_set_site` (below) moves a login to any
-address and keeps its password, and an agent reads web pages, which can
-tell it to do so. So a login's password is filled only on the sites the
-login had when the user gave the access: its own and its alternate sites
-(6.32), by the shared site rule (6.7), so two customers of one host are two sites.
-Before the first fill on any other site, `vulti_arm_fill` or
-`vulti_check_signin` asks the user in the app and waits for the answer.
+**A new site asks the user.** `vulti_set_site` (below) moves a login to
+another address and keeps its password, and an agent reads web pages, which
+can tell it to do so. So a login belongs on the sites it had when the user
+gave the access: its own and its alternate sites (6.32), by the shared site
+rule (6.7), so two customers of one host are two sites. Before
+`vulti_set_site` moves it to any other, it asks the user in the app and waits
+for the answer: the user's own Get and AutoFill go where the login goes. One
+yes is for the move and for the fills there. A site the login has got since in
+another way (the user or a sync moved it, or added an alternate) is asked about
+before the first fill there, by `vulti_arm_fill` or `vulti_check_signin`.
 The question names the login as the user knew it (the site and username it
 had then, whatever a tool has changed since) and the new site. No tool can
 answer it.
 
-- Yes: that login is filled on that site until the access ends or a tool
+- Yes: that login is moved to, and filled on, that site until the access ends or a tool
   moves the login off it; moved back there, the user is asked again.
-- No: the tool is refused, and the site is not asked about again in this
+- No: the tool is refused, nothing is moved or filled, and the site is not asked about again in this
   access.
 - No answer (closed, a lock, five minutes on Windows and Linux, another
   question on the screen): refused, with words that tell the agent to ask
@@ -2946,10 +2949,10 @@ page holds the filled passwords, so an agent that can run script in the
 page or read field values can read them (the tool instructions tell it not
 to; nothing enforces that). An agent can commit a password the site did
 not take; the old one is then in the login's history. A page's text can try
-to steer the agent (prompt injection), but it cannot widen the grant or
-send a fill to another site: it can have the login moved there, and the
-user then sees both sites in the question. The user's own Get and AutoFill
-follow a moved login without a question. Like any unlocked use, it relies on the
+to steer the agent (prompt injection), but it cannot widen the grant,
+move a login or send a fill to another site without the user's yes, and the
+question shows both sites. The user's own Get and AutoFill follow a login
+they let move. Like any unlocked use, it relies on the
 unlocked Mac not being compromised (10.2).
 
 ### 6.23 One-time codes while locked and unlocked

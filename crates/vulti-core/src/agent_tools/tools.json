@@ -92,7 +92,7 @@
     },
     {
       "name": "vulti_arm_fill",
-      "description": "The next sign-in (\"login\": username, current password, one-time code) or change-password (\"change\": current password and the new one, in each new-password field) form that loads on the login's site in the next two minutes is filled by the Vulti extension, once. Load or reload the page after this call. On a site the login did not have when the user gave you access (vulti_set_site moved it), Vulti first asks the user in its app, and this call waits for the answer; without their yes nothing is filled there.",
+      "description": "The next sign-in (\"login\": username, current password, one-time code) or change-password (\"change\": current password and the new one, in each new-password field) form that loads on the login's site in the next two minutes is filled by the Vulti extension, once. Load or reload the page after this call. On a site the login did not have when the user gave you access (added or moved since), Vulti first asks the user in its app, and this call waits for the answer; without their yes nothing is filled there.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -278,7 +278,7 @@
     },
     {
       "name": "vulti_set_site",
-      "description": "Moves a login the user allowed to the site it uses now, when the old one moved or closed (blockchain.info to login.blockchain.com, angel.co to wellfound.com). url: the new sign-in address or just its domain; a path (and a query that names the page, ?action=login) is kept as the login page. AutoFill, Get and the extension follow it, but your own fills go there only once the user has allowed it in the app (vulti_arm_fill asks them). Returns the old and new address, each as a full URL.",
+      "description": "Moves a login the user allowed to the site it uses now, when the old one moved or closed (blockchain.info to login.blockchain.com, angel.co to wellfound.com). url: the new sign-in address or just its domain; a path (and a query that names the page, ?action=login) is kept as the login page. AutoFill, Get and the extension follow it, so for a site the login did not have when the user gave you access Vulti first asks the user in its app, and this call waits for the answer; without their yes nothing is moved. Returns the old and new address, each as a full URL.",
       "inputSchema": {
         "type": "object",
         "properties": {

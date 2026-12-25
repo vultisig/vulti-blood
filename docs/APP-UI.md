@@ -2585,15 +2585,16 @@ the app, the same on each.
   time (1 hour the first time); "3 of 120"
   picked. **Allow** (off with nothing picked) and **Cancel**.
   Locked: the agent is told to ask the user to unlock; no sheet.
-- **The question about a new site**, when the agent wants to fill a login on
-  a site it did not have when the user gave the access. Vulti comes to the
-  front. Title: "Let the agent fill this login on a new site?"; the new site
-  on a line of its own; "The password of shop.example · me would go to
-  new.example. The login was not on that site when you gave the agent
-  access. Allow it only if you know that the new site belongs to the same
-  service." **Allow** and **Decline**. Return does not press Allow. Decline
-  holds until the access ends; closing it is no answer, and the agent may ask
-  again.
+- **The question about a new site**, when the agent wants to move a login to
+  a site it did not have when the user gave the access, or to fill it on one
+  it has got since. Vulti comes to the front. Title: "Let the agent use this
+  login on a new site?"; the new site on a line of its own; "The agent wants
+  to use shop.example · me on new.example. Its password would go there, and if
+  the login moves there, your own Get and AutoFill go there too. Allow it only
+  if you know that the new site belongs to the same service." **Allow**, which
+  can be pressed after a second, and **Decline**. Return does not press Allow.
+  Decline holds until the access ends; closing it is no answer, and the agent
+  may ask again, three times in all for one login.
 - **The banner** over the list while access lasts: "An agent may change
   4 passwords until 14:30." with **End**. Lock ends it too.
 

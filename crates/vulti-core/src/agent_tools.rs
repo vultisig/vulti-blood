@@ -1281,6 +1281,80 @@ impl Run {
         }
     }
 
+    /// Asks the user whether `login` may be on `site`: the access it was asked
+    /// in, and their answer. `None`: they allowed it already. An error when
+    /// they said no, or were asked often enough.
+    async fn ask_about(
+        &self,
+        login: &str,
+        site: &str,
+    ) -> Done<Option<(Option<u64>, Option<bool>)>> {
+        let (number, question) = {
+            let held = self.held();
+            let Some(a) = held.allowed(login) else {
+                return refuse(NOT_ALLOWED);
+            };
+            if a.may_fill_on(site) {
+                return Ok(None);
+            }
+            if a.refused.contains(site) {
+                return refuse(not_allowed_on(a, site));
+            }
+            if a.asked >= MOST_ASKED {
+                return refuse(asked_enough(a, site));
+            }
+            let question = NewSite {
+                username: a.username.clone(),
+                old_site: a.site.clone(),
+                new_site: site.to_owned(),
+            };
+            (held.grant.as_ref().map(|g| g.number), question)
+        };
+        // Another question is on the screen: this one is not put, nor counted.
+        let Some(_asking) = self.asking() else {
+            return Ok(Some((number, None)));
+        };
+        let answer = match self.app(Step::Confirm(question)).await {
+            Answer::Confirmed(answer) => answer,
+            _ => None,
+        };
+        if answer != Some(true) {
+            self.count_question(login, number);
+        }
+        Ok(Some((number, answer)))
+    }
+
+    /// Before a tool moves login `e` to `site`, which it is not on: asks the
+    /// user, unless it is one of its own. The user's Get and AutoFill go
+    /// where the login goes. The login as it is after the answer.
+    async fn confirm_move(&self, e: Zeroizing<Entry>, site: &str) -> Done<Zeroizing<Entry>> {
+        let Some((number, answer)) = self.ask_about(&e.id, site).await? else {
+            return Ok(e);
+        };
+        // The question can have taken minutes.
+        let now = self.editable(&e.id).await?;
+        let mut held = self.held();
+        let same = held.grant.as_ref().map(|g| g.number) == number && now.host == e.host;
+        let Some(a) = held.allowed_mut(&e.id).filter(|_| same) else {
+            return refuse("The access or the login changed while the user was asked. Ask again.");
+        };
+        let why = match answer {
+            Some(true) => {
+                a.confirmed.insert(site.to_owned());
+                None
+            }
+            Some(false) => {
+                a.refused.insert(site.to_owned());
+                Some(not_allowed_on(a, site))
+            }
+            None if a.asked >= MOST_ASKED => Some(asked_enough(a, site)),
+            None => Some(format!("Nothing is moved yet: this login was on {} when the user gave you access. Only the user can allow it on {site}, in the Vulti app, and they have not. Ask them, then call this again.", a.site)),
+        };
+        held.changed = true;
+        drop(held);
+        why.map_or(Ok(now), refuse)
+    }
+
     /// Whether the password of `login` may go to `host`'s site: asks the user
     /// about it if it is new, and about those of its alternate sites that
     /// `asked`. The question can take minutes: `true` if there was one, and
@@ -1291,42 +1365,11 @@ impl Run {
         let own_first = own.iter().map(|s| (s.clone(), true));
         let alternate = asked.into_iter().map(|s| (s, false));
         for (site, own) in own_first.chain(alternate) {
-            let (number, question) = {
-                let held = self.held();
-                let Some(a) = held.allowed(login) else {
-                    return refuse(NOT_ALLOWED);
-                };
-                if a.may_fill_on(&site) {
-                    continue;
-                }
-                if a.refused.contains(&site) {
-                    if own {
-                        return refuse(not_allowed_on(a, &site));
-                    }
-                    continue;
-                }
-                if a.asked >= MOST_ASKED {
-                    if own {
-                        return refuse(asked_enough(a, &site));
-                    }
-                    continue;
-                }
-                let question = NewSite {
-                    username: a.username.clone(),
-                    old_site: a.site.clone(),
-                    new_site: site.clone(),
-                };
-                (held.grant.as_ref().map(|g| g.number), question)
-            };
-            let answer = match self.asking() {
-                Some(_asking) => {
-                    let answer = self.app(Step::Confirm(question)).await;
-                    if !matches!(answer, Answer::Confirmed(Some(true))) {
-                        self.count_question(login, number);
-                    }
-                    answer
-                }
-                None => Answer::Confirmed(None),
+            let (number, answer) = match self.ask_about(login, &site).await {
+                Ok(None) => continue,
+                Ok(Some(asked)) => asked,
+                Err(why) if own => return Err(why),
+                Err(_) => continue,
             };
             answered = true;
             // The access may have ended meanwhile, and the login moved.
@@ -1342,14 +1385,14 @@ impl Run {
                 );
             };
             match answer {
-                Answer::Confirmed(Some(true)) => {
+                Some(true) => {
                     a.confirmed.insert(site);
                     if own {
                         held.moved.remove(login);
                     }
                     held.changed = true;
                 }
-                Answer::Confirmed(Some(false)) => {
+                Some(false) => {
                     a.refused.insert(site.clone());
                     let why = not_allowed_on(a, &site);
                     held.changed = true;
@@ -1416,13 +1459,18 @@ impl Run {
         let Some(host) = host else {
             return refuse("url is not a site: give an address like https://login.example.com/ or example.com.");
         };
+        let to = site_of_login(&host);
+        let site = to.clone().unwrap_or_else(|| host.clone());
+        if host != e.host && (to.is_none() || site_of_login(&e.host) != to) {
+            e = self.confirm_move(e, &site).await?;
+        }
         let page = login_page::normalize_login_url(url, &host);
         let old = start_page(&e).unwrap_or_else(|| format!("https://{}/", e.host));
         let new = page.clone().unwrap_or_else(|| format!("https://{host}/"));
         if host != e.host || page != e.login_url {
             // An address with no site of its own (one with a port) is left too.
             let left = site_of_login(&e.host);
-            if left != site_of_login(&host) {
+            if left != to {
                 let mut held = self.held();
                 held.remember(id);
                 // A yes is for as long as the login is there.
@@ -1435,6 +1483,14 @@ impl Run {
             e.host = host;
             e.login_url = page;
             self.save(&mut e).await?;
+            // Where the user allowed it to be: theirs, at the next access too.
+            let mut held = self.held();
+            if held
+                .allowed(id)
+                .is_some_and(|a| a.confirmed.contains(&site))
+            {
+                held.moved.remove(id);
+            }
         }
         Ok(object! {
             "login_id": Json::text(id),
@@ -2275,7 +2331,7 @@ fn not_allowed_on(a: &Allowed, site: &str) -> String {
 }
 
 fn asked_enough(a: &Allowed, site: &str) -> String {
-    format!("The user was asked {MOST_ASKED} times whether this login may be filled on a new site, and has not allowed it: it was on {} when they gave you access, and is on {site} now. They are not asked about it again in this access. Tell them, and leave it.", a.site)
+    format!("The user was asked {MOST_ASKED} times whether this login may be filled on a new site, and has not allowed it: it was on {} when they gave you access. They are not asked about it again in this access, for {site} or another. Tell them, and leave it.", a.site)
 }
 
 fn still_open(r: &Rotation) -> Done<()> {

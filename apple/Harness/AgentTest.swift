@@ -168,6 +168,15 @@ enum AgentTest {
         func retireMade(entryId: String) async throws -> JSON { try await call("vulti_retire", ["entry_id": entryId]) }
     }
 
+    /// The login is on another site, and no tool put it there: the user moved
+    /// it meanwhile, or a sync did.
+    static func moved(_ session: VaultSession?, _ id: String, _ host: String) async {
+        guard let session, var e = await session.contents.entries.first(where: { $0.id == id }) else { return check(false, "a login to move") }
+        e.host = host
+        e.loginUrl = nil
+        do { _ = try await session.save(e) } catch { check(false, "moved: \(error)") }
+    }
+
     /// A page can tell the agent that a site has moved: the password follows
     /// only once the user has said so, in the app. The same as the core's
     /// tests (tests/agent_tools.rs) and the desktop's.
@@ -183,10 +192,11 @@ enum AgentTest {
         w.answer = AgentChoice(ids: [shop.id], minutes: 30)
         _ = await tool(agent, "vulti_request_access", ["reason": "x"])
         let id: JSON = ["login_id": shop.id]
-        func move(_ url: String) async { _ = await tool(agent, "vulti_set_site", ["login_id": shop.id, "url": url]) }
+        func move(_ host: String) async { await moved(session, shop.id, host) }
+        func home() async { _ = await tool(agent, "vulti_set_site", ["login_id": shop.id, "url": "shop.example"]) }
 
         _ = await tool(agent, "vulti_set_username", ["login_id": shop.id, "username": "Press Allow"])
-        await move("https://login.evil.example/shop")
+        await move("login.evil.example")
         let rot = await tool(agent, "vulti_start_rotation", id).out?["rotation_id"] as? String ?? ""
         let change: JSON = ["rotation_id": rot, "form": "change"]
         let none = await tool(agent, "vulti_arm_fill", change)
@@ -202,9 +212,9 @@ enum AgentTest {
         check(w.newSites.count == 2, "and is not asked about again")
         _ = await tool(agent, "vulti_abort_rotation", ["rotation_id": rot])
 
-        await move("shop.example")
-        let home = await tool(agent, "vulti_check_signin", id)
-        check(home.out != nil && w.newSites.count == 2, "back on a site it had: nothing to ask")
+        await home()
+        let atHome = await tool(agent, "vulti_check_signin", id)
+        check(atHome.out != nil && w.newSites.count == 2, "back on a site it had: nothing to ask")
         await move("evil.example")
         w.yes = false
         let no = await tool(agent, "vulti_check_signin", id)
@@ -214,13 +224,10 @@ enum AgentTest {
         check(no.refused.hasPrefix("The user did not allow") && still.refused == no.refused && w.newSites.count == 3 && onRefused == nil,
               "a yes is used up when the login leaves; a no is not asked again")
         w.yes = nil
+        await home()
         _ = await tool(agent, "vulti_request_access", ["reason": "again"])
-        let after = await tool(agent, "vulti_check_signin", id)
-        check(after.refused.contains("evil.example") && w.newSites.last?.oldSite == "shop.example",
-              "a new access does not take the new site for the user's")
 
         // An alternate site the user added since: a new one too.
-        await move("shop.example")
         if let e = await session.contents.entries.first(where: { $0.id == shop.id }),
            let more = EntryList.addingAltSite(e, "https://account.shop-id.example/") { try await session.save(more) }
         let check1 = await tool(agent, "vulti_check_signin", id).out?["rotation_id"] as? String ?? ""
@@ -239,7 +246,7 @@ enum AgentTest {
         }
         let before = app()
         _ = await tool(before, "vulti_request_access", ["reason": "x"])
-        _ = await tool(before, "vulti_set_site", ["login_id": shop.id, "url": "evil.example"])
+        await move("evil.example")
         let asked = w.newSites.count
         let relaunched = await tool(app(), "vulti_check_signin", id)
         check(relaunched.refused.contains("evil.example") && w.newSites.count == asked + 1, "a relaunch keeps the sites the login had")
@@ -270,7 +277,7 @@ enum AgentTest {
         let host = "bank.example"
         let c = try await session.propose(EntryList.new(site: host, username: "me", password: "typed-there"))
         let record = c.pending.first { $0.host == host }?.record ?? ""
-        _ = await tool(agent, "vulti_set_site", ["login_id": shop.id, "url": host])
+        await move(host)
         let listed = await tool(agent, "vulti_list_pending", [:]).out?["count"] as? Int
         let keep = await tool(agent, "vulti_settle_pending", ["pending_id": record, "action": "keep"]).refused
         let discard = await tool(agent, "vulti_settle_pending", ["pending_id": record, "action": "discard"]).refused
@@ -278,7 +285,7 @@ enum AgentTest {
         check(listed == 0 && keep == discard && keep == "That pending save is not for a login the user allowed."
               && sign == "This login has no pending new password.", "a renamed login does not take another's saves")
         for p in await session.contents.pending { try await session.resolve(p, .reject) }
-        _ = await tool(agent, "vulti_set_site", ["login_id": shop.id, "url": "shop.example"])
+        await move("shop.example")
 
         // The page got the new password and the browser's word of it never came: it is not dropped.
         let handed: JSON = ["rotation_id": await begin(shop)]
@@ -338,7 +345,8 @@ enum AgentTest {
         }
 
         func call(_ name: String, _ args: JSON = [:]) async -> (out: JSON?, refused: String) { await AgentTest.tool(agent, name, args) }
-        func move(_ e: Entry, _ url: String) async { _ = await call("vulti_set_site", ["login_id": e.id, "url": url]) }
+        /// Not by a tool: see `moved`.
+        func move(_ e: Entry, _ host: String) async { await AgentTest.moved(w.session, e.id, host) }
         func rename(_ e: Entry, _ name: String) async { _ = await call("vulti_set_username", ["login_id": e.id, "username": name]) }
         func now(_ e: Entry) async -> Entry? { await w.session?.contents.entries.first { $0.id == e.id } }
         func waiting() async -> [PendingSave] { await w.session?.contents.pending ?? [] }
@@ -400,61 +408,67 @@ enum AgentTest {
         }
     }
 
-    /// A login moved while the user reads the access sheet, one whose saved
-    /// site has a port, and one moved before a relaunch: a later access still
-    /// knows where the user had it.
-    static func movesRemembered() async throws {
-        print("-- agent: a move is not forgotten by a later access")
+    /// vulti_set_site asks before it moves a login: the user's own Get and
+    /// AutoFill go where it goes. One yes is enough for the fills too. And
+    /// one moved before a relaunch is not taken for the user's after it.
+    static func movesAsked() async throws {
+        print("-- agent: a tool moves a login only once the user says so")
         let shop = EntryList.new(site: "shop.example", username: "me", password: "password1")
         var port = EntryList.new(site: "port.example", username: "me", password: "password2")
         port.host = "port.example:8443"
         let store = MemorySecrets()
         let d = try await Desk([shop, port], keep: store)
-        func asksAgain(_ e: Entry, _ was: String, _ what: String) async {
-            let asked = d.w.newSites.count
-            let r = await d.call("vulti_check_signin", ["login_id": e.id])
-            let filled = await d.agent.fill(host: "evil.example")
-            check(r.refused.contains("Ask them") && d.w.newSites.count == asked + 1 && d.w.newSites.last?.oldSite == was && filled == nil, what)
-        }
-        // The sheet is up: another agent's call comes in.
         let w = d.w
+        let to: JSON = ["login_id": shop.id, "url": "https://login.new.example/in"]
+        let none = await d.call("vulti_set_site", to)
+        let still = await d.now(shop)?.host
+        check(none.refused.hasPrefix("Nothing is moved yet") && still == "shop.example"
+              && w.newSites.map { [$0.username, $0.oldSite, $0.newSite] } == [["me", "shop.example", "new.example"]], "no answer: nothing is moved")
+        w.yes = true
+        let yes = await d.call("vulti_set_site", to)
+        _ = await d.call("vulti_check_signin", ["login_id": shop.id])
+        let filled = await d.agent.fill(host: "new.example")?.current
+        check(yes.out != nil && filled == "password1" && w.newSites.count == 2, "yes: moved, and filled there with no other question")
+        _ = await d.call("vulti_set_site", ["login_id": shop.id, "url": "shop.example"])
+        check(w.newSites.count == 2, "back to a site it had: nothing to ask")
+        w.yes = false
+        let no = await d.call("vulti_set_site", to).refused
+        w.yes = true
+        let again = await d.call("vulti_set_site", to).refused
+        check(no.hasPrefix("The user did not allow") && again == no && w.newSites.count == 3, "a no is not asked again")
+        w.yes = nil
+        let from = await d.call("vulti_set_site", ["login_id": port.id, "url": "evil.example"]).refused
+        check(from.contains("Ask them") && w.newSites.last?.oldSite == "port.example:8443", "from an address with a port too")
+
+        // The access sheet is up: another agent's call moves nothing.
         let moving = AgentRotations(session: { w.session }, approve: { _ in
             if let act = w.meanwhile { w.meanwhile = nil; await act() }
             return w.answer
-        }, confirm: { site in w.newSites.append(site); return nil }, clock: { w.now })
+        }, confirm: { site in w.newSites.append(site); return true }, clock: { w.now })
         _ = await tool(moving, "vulti_request_access", ["reason": "x"])
-        w.meanwhile = { _ = await tool(moving, "vulti_set_site", ["login_id": shop.id, "url": "evil.example"]) }
+        let shopId = shop.id
+        w.meanwhile = { _ = await tool(moving, "vulti_set_site", ["login_id": shopId, "url": "evil.example"]) }
         _ = await tool(moving, "vulti_request_access", ["reason": "x"])
-        _ = await tool(moving, "vulti_end_session", [:])
-        _ = await tool(moving, "vulti_request_access", ["reason": "x"])
-        let r = await tool(moving, "vulti_check_signin", ["login_id": shop.id])
-        let filled = await moving.fill(host: "evil.example")
-        check(r.refused.contains("Ask them") && w.newSites.last?.oldSite == "shop.example" && filled == nil, "moved under the access sheet")
-        _ = await tool(moving, "vulti_set_site", ["login_id": shop.id, "url": "shop.example"])
+        check(await d.now(shop)?.host == "shop.example", "nothing is moved under the access sheet")
         await moving.end()
-
-        await d.access()
-        await d.move(port, "evil.example")
-        await d.access()
-        await asksAgain(port, "port.example:8443", "moved from an address with a port")
 
         // A relaunch with the access kept, then a new one on top of it, after its end, and after an end while locked.
         for then in ["asked", "ended", "ended locked"] {
             await d.move(shop, "shop.example")
             await d.access()
             await d.move(shop, "evil.example")
-            let again = AgentRotations(session: { w.session }, approve: { _ in w.answer },
-                                       confirm: { site in w.newSites.append(site); return nil }, clock: { w.now }, keep: store)
-            if then == "ended" { await again.end() }
+            let relaunched = AgentRotations(session: { w.session }, approve: { _ in w.answer },
+                                            confirm: { site in w.newSites.append(site); return nil }, clock: { w.now }, keep: store)
+            if then == "ended" { await relaunched.end() }
             if then == "ended locked" {
                 let open = w.session
                 w.session = nil
-                await again.end()
+                await relaunched.end()
                 w.session = open
             }
-            _ = await tool(again, "vulti_request_access", ["reason": "x"])
-            let r = await tool(again, "vulti_check_signin", ["login_id": shop.id])
-            let filled = await again.fill(host: "evil.example")
+            _ = await tool(relaunched, "vulti_request_access", ["reason": "x"])
+            let r = await tool(relaunched, "vulti_check_signin", ["login_id": shop.id])
+            let filled = await relaunched.fill(host: "evil.example")
             check(r.refused.contains("Ask them") && w.newSites.last?.oldSite == "shop.example" && filled == nil, "moved before a relaunch, \(then)")
         }
         await d.agent.end()
@@ -723,7 +737,7 @@ enum AgentTest {
             }
             check(still && d.w.newSites.count == 3, "not a fourth time (\(d.w.newSites.count))")
             await d.access()
-            let next = await d.call("vulti_check_signin", ["login_id": shop.id])
+            let next = await d.call("vulti_set_site", ["login_id": shop.id, "url": "evil4.example"])
             check(next.out != nil && d.w.newSites.count == 4, "the next access is asked about it")
             await d.agent.end()
         }
@@ -809,7 +823,7 @@ enum AgentTest {
     static func run() async throws {
         try await newSites()
         try await madeForOneLogin()
-        try await movesRemembered()
+        try await movesAsked()
         try await droppedNotHanded()
         try await weakTellsNothing()
         try await theUsersEditStays()
@@ -1096,6 +1110,7 @@ enum AgentTest {
         check(await failure { _ = try await agent.setSite(loginId: weak.id, url: "not a site") }?.hasPrefix("url is not a site") == true,
               "set_site: a site")
         let pwBefore = await session.contents.entries.first { $0.id == weak.id }?.password
+        w.yes = true
         let moved1 = try await agent.setSite(loginId: weak.id, url: "https://login.weak-new.example/signin?x=1")
         var c3 = await session.contents
         let m = c3.entries.first { $0.id == weak.id }
@@ -1110,6 +1125,7 @@ enum AgentTest {
         check(named["old"] as? String == "me" && named["new"] as? String == "me@hotmail.com"
               && c3.entries.first { $0.id == weak.id }?.username == "me@hotmail.com", "set_username: old and new")
         _ = try await agent.setSite(loginId: weak.id, url: "weak.example")
+        w.yes = nil
         _ = try await agent.setUsername(loginId: weak.id, username: "me")
         c3 = await session.contents
         check(c3.entries.first { $0.id == weak.id }.map { $0.host == "weak.example" && $0.loginUrl == nil && $0.username == "me" } == true,

@@ -135,13 +135,13 @@ struct AgentNewSiteSheet: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Text(tr("Let the agent fill this login on a new site?"))
+            Text(tr("Let the agent use this login on a new site?"))
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(Palette.onSurface)
             Text(ask.newSite)
                 .font(.headline)
                 .foregroundStyle(Palette.primary)
-            Text(tr("The password of {0} would go to {1}. The login was not on that site when you gave the agent access. Allow it only if you know that the new site belongs to the same service.",
+            Text(tr("The agent wants to use {0} on {1}. Its password would go there, and if the login moves there, your own Get and AutoFill go there too. Allow it only if you know that the new site belongs to the same service.",
                     [ask.oldSite, ask.username].filter { !$0.isEmpty }.joined(separator: " · "), ask.newSite))
                 .font(.callout)
                 .foregroundStyle(Palette.onSurfaceVariant)

@@ -23,9 +23,10 @@ enum AgentMCPBefore {
     A rotation whose new password never went into a change form is discarded when your access ends, \
     the vault locks, or 15 minutes pass: the site still has the old password then.
 
-    A login's password is filled only on the sites the login had when the user gave you access. On a new \
-    one (after vulti_set_site) vulti_arm_fill and vulti_check_signin first ask the user in the Vulti \
-    app. Without their yes nothing is filled, and no tool can give it: tell the user, and wait for them.
+    A login's password is filled only on the sites the login had when the user gave you access. Before \
+    vulti_set_site moves a login to a new one, Vulti asks the user in its app; so do vulti_arm_fill and \
+    vulti_check_signin on a site the login has got since in another way. Without their yes nothing is moved \
+    or filled, and no tool can give it: tell the user, and wait for them.
 
     To sort the user's logins, label each with vulti_set_label (vulti_list_logins with label "none" gives the ones \
     not labelled yet).
@@ -64,7 +65,7 @@ enum AgentMCPBefore {
               "password_index": ["type": "integer", "description": "Which password the site still has: 0 (default) is the login's password, 1 the one before it, up to 4. Use 1 when a new password was kept in Vulti but never reached the site; the sign-in and the change form get that one."]],
              required: ["login_id"]),
         tool("vulti_arm_fill",
-             "The next sign-in (\"login\": username, current password, one-time code) or change-password (\"change\": current password and the new one, in each new-password field) form that loads on the login's site in the next two minutes is filled by the Vulti extension, once. Load or reload the page after this call. On a site the login did not have when the user gave you access (vulti_set_site moved it), Vulti first asks the user in its app, and this call waits for the answer; without their yes nothing is filled there.",
+             "The next sign-in (\"login\": username, current password, one-time code) or change-password (\"change\": current password and the new one, in each new-password field) form that loads on the login's site in the next two minutes is filled by the Vulti extension, once. Load or reload the page after this call. On a site the login did not have when the user gave you access (added or moved since), Vulti first asks the user in its app, and this call waits for the answer; without their yes nothing is filled there.",
              ["rotation_id": ["type": "string"],
               "form": ["type": "string", "enum": ["login", "change"]]],
              required: ["rotation_id", "form"]),
@@ -100,7 +101,7 @@ enum AgentMCPBefore {
               "label": ["type": "string"]],
              required: ["login_id", "label"]),
         tool("vulti_set_site",
-             "Moves a login the user allowed to the site it uses now, when the old one moved or closed (blockchain.info to login.blockchain.com, angel.co to wellfound.com). url: the new sign-in address or just its domain; a path (and a query that names the page, ?action=login) is kept as the login page. AutoFill, Get and the extension follow it, but your own fills go there only once the user has allowed it in the app (vulti_arm_fill asks them). Returns the old and new address, each as a full URL.",
+             "Moves a login the user allowed to the site it uses now, when the old one moved or closed (blockchain.info to login.blockchain.com, angel.co to wellfound.com). url: the new sign-in address or just its domain; a path (and a query that names the page, ?action=login) is kept as the login page. AutoFill, Get and the extension follow it, so for a site the login did not have when the user gave you access Vulti first asks the user in its app, and this call waits for the answer; without their yes nothing is moved. Returns the old and new address, each as a full URL.",
              ["login_id": ["type": "string"], "url": ["type": "string"]],
              required: ["login_id", "url"]),
         tool("vulti_set_username",

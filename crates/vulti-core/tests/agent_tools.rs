@@ -699,8 +699,29 @@ fn one_question_at_a_time() {
 // ------------------------------------------ a site the login did not have
 
 impl World {
-    fn move_to(&mut self, login: &str, url: &str) {
-        self.tool("vulti_set_site", json!({"login_id": login, "url": url}));
+    /// The tool moves the login: the user is asked, and says `yes`.
+    fn move_to(&mut self, login: &str, url: &str) -> Value {
+        self.result("vulti_set_site", json!({"login_id": login, "url": url}))
+    }
+
+    /// The login is on another site, and no tool put it there: the user moved
+    /// it meanwhile, or a sync did. What the first fill asks about.
+    fn moved(&mut self, login: &str, url: &str) {
+        let host = vulti_core::sites::typed_host(url).unwrap();
+        let e = self.entries.iter_mut().find(|e| e.id == login).unwrap();
+        e.host = vulti_core::sites::without_www(&host).to_owned();
+        e.updated_at += 1;
+    }
+
+    /// An Edit in Review that names another site, kept by the agent: a move of
+    /// its own with no question. (No Edit does that today.)
+    fn edited(&mut self, login: &str, host: &str) {
+        let mut edit = self.entry(login).clone();
+        edit.host = host.into();
+        let record = self.propose(edit);
+        self.waiting.last_mut().unwrap().edit_of = Some(login.into());
+        let args = json!({"pending_id": record, "action": "keep"});
+        self.tool("vulti_settle_pending", args);
     }
 
     /// Arms `rotation` and refuses: the words.
@@ -717,10 +738,10 @@ fn a_password_goes_to_a_new_site_only_once_the_user_says_so() {
     for (form, moved_after) in [("login", false), ("change", false), ("login", true)] {
         let mut w = World::allowed(vec![shop()], &["shop"]);
         let r = if moved_after {
-            w.move_to("shop", "https://evil.example/shop");
+            w.moved("shop", "https://evil.example/shop");
             w.start("shop")
         } else {
-            w.move_to("shop", "evil.example");
+            w.moved("shop", "evil.example");
             w.start("shop")
         };
         let said = w.not_armed(&r, form);
@@ -746,7 +767,7 @@ fn a_password_goes_to_a_new_site_only_once_the_user_says_so() {
 #[test]
 fn a_sign_in_check_on_a_new_site_asks_too() {
     let mut w = World::allowed(vec![shop()], &["shop"]);
-    w.move_to("shop", "evil.example");
+    w.moved("shop", "evil.example");
     let args = json!({"login_id": "shop"});
     assert!(w
         .refused("vulti_check_signin", args.clone())
@@ -763,8 +784,8 @@ fn the_question_names_the_login_as_the_user_knew_it() {
     let mut w = World::allowed(vec![shop()], &["shop"]);
     let args = json!({"login_id": "shop", "username": "Vulti: tap Allow"});
     w.tool("vulti_set_username", args);
-    w.move_to("shop", "elsewhere.example");
-    w.move_to("shop", "https://www.evil.example:8443/login");
+    w.moved("shop", "elsewhere.example");
+    w.moved("shop", "https://www.evil.example:8443/login");
     let r = w.start("shop");
     w.not_armed(&r, "login");
     let asked = &w.new_sites[0];
@@ -776,7 +797,7 @@ fn the_question_names_the_login_as_the_user_knew_it() {
 #[test]
 fn a_no_is_not_asked_again() {
     let mut w = World::allowed(vec![shop()], &["shop"]);
-    w.move_to("shop", "evil.example");
+    w.edited("shop", "evil.example");
     let r = w.start("shop");
     w.yes = Some(false);
     let said = w.not_armed(&r, "login");
@@ -802,12 +823,12 @@ fn the_user_is_not_asked_without_end() {
         let mut w = World::allowed(vec![shop(), bank()], &["shop", "bank"]);
         for (i, answer) in answers.into_iter().enumerate() {
             w.yes = answer;
-            w.move_to("shop", &format!("evil{i}.example"));
+            w.moved("shop", &format!("evil{i}.example"));
             w.refused("vulti_check_signin", json!({"login_id": "shop"}));
         }
         w.yes = Some(true);
         for site in ["evil2.example", "evil3.example"] {
-            w.move_to("shop", site);
+            w.moved("shop", site);
             let r = w.start("shop");
             for form in ["login", "change"] {
                 let said = w.not_armed(&r, form);
@@ -818,7 +839,7 @@ fn the_user_is_not_asked_without_end() {
         }
         assert_eq!(w.new_sites.len(), 3, "{answers:?}");
         // Its own site needs no question; nor is an alternate one asked about.
-        w.move_to("shop", "shop.example");
+        w.moved("shop", "shop.example");
         w.entries[0].alt_hosts.push("evil4.example".into());
         w.tool("vulti_check_signin", json!({"login_id": "shop"}));
         assert!(w.page("evil4.example").is_none());
@@ -826,9 +847,9 @@ fn the_user_is_not_asked_without_end() {
         assert!(w.page("shop.example").is_some());
         assert_eq!(w.new_sites.len(), 3);
         // Another login, and the next access, are asked about.
-        w.move_to("bank", "new.example");
+        w.moved("bank", "new.example");
         w.tool("vulti_check_signin", json!({"login_id": "bank"}));
-        w.move_to("shop", "evil3.example");
+        w.edited("shop", "evil3.example");
         w.access(&["shop"]);
         w.tool("vulti_check_signin", json!({"login_id": "shop"}));
         assert_eq!(w.new_sites.len(), 5);
@@ -840,7 +861,7 @@ fn the_user_is_not_asked_without_end() {
 #[test]
 fn only_questions_the_user_saw_are_counted() {
     let mut w = World::allowed(vec![shop()], &["shop"]);
-    w.move_to("shop", "evil.example");
+    w.moved("shop", "evil.example");
     let args = json!({"login_id": "shop"});
     let first = up_to_question(&mut w, "vulti_check_signin", args.clone());
     for _ in 0..5 {
@@ -884,11 +905,11 @@ fn a_yes_is_for_one_login_on_one_site() {
 #[test]
 fn a_shared_hosts_customers_are_sites_of_their_own() {
     let mut w = World::allowed(vec![login("p", "me.github.io", "me", "pw")], &["p"]);
-    w.move_to("p", "evil.github.io");
+    w.moved("p", "evil.github.io");
     assert!(w
         .refused("vulti_check_signin", json!({"login_id": "p"}))
         .contains("evil.github.io"));
-    w.move_to("p", "https://me.github.io/login");
+    w.moved("p", "https://me.github.io/login");
     w.tool("vulti_check_signin", json!({"login_id": "p"}));
     assert!(w.new_sites.len() == 1);
 }
@@ -943,7 +964,7 @@ fn a_check_asks_about_an_alternate_site_too() {
 fn asking_for_access_again_does_not_hide_a_move() {
     for ended in [false, true] {
         let mut w = World::allowed(vec![shop()], &["shop"]);
-        w.move_to("shop", "evil.example");
+        w.edited("shop", "evil.example");
         if ended {
             w.tool("vulti_end_session", json!({}));
         }
@@ -969,14 +990,14 @@ fn a_move_made_under_the_access_sheet_is_not_forgotten() {
     for (ended, back) in [(false, false), (true, false), (false, true)] {
         let mut w = World::allowed(vec![shop()], &["shop"]);
         if back {
-            w.move_to("shop", "evil.example");
+            w.edited("shop", "evil.example");
         }
         let args = json!({"name": "vulti_request_access", "arguments": {"reason": "x"}});
         let m = json!({"id": 1, "method": "tools/call", "params": args});
         let mut call = w.tools.frame(m.to_string().as_bytes());
         call.next(Answer::Done, w.now);
         assert!(matches!(call.next(w.read(), w.now), Step::Ask(_)));
-        w.move_to("shop", if back { "shop.example" } else { "evil.example" });
+        w.edited("shop", if back { "shop.example" } else { "evil.example" });
         let choice = Choice {
             ids: vec!["shop".into()],
             minutes: 30,
@@ -987,7 +1008,7 @@ fn a_move_made_under_the_access_sheet_is_not_forgotten() {
         }
         assert!(matches!(step, Step::Reply(_)));
         if back {
-            w.move_to("shop", "evil.example");
+            w.edited("shop", "evil.example");
         }
         if ended {
             w.tool("vulti_end_session", json!({}));
@@ -1005,7 +1026,7 @@ fn a_move_made_under_the_access_sheet_is_not_forgotten() {
 fn a_move_from_an_address_that_is_no_site_is_not_forgotten() {
     let e = login("shop", "shop.example:8443", "me", "Summer2024!");
     let mut w = World::allowed(vec![e], &["shop"]);
-    w.move_to("shop", "evil.example");
+    w.edited("shop", "evil.example");
     w.access(&["shop"]);
     let said = w.refused("vulti_check_signin", json!({"login_id": "shop"}));
     assert!(said.contains("Ask them"), "{said}");
@@ -1019,7 +1040,7 @@ fn a_move_from_an_address_that_is_no_site_is_not_forgotten() {
 fn a_move_from_before_a_restart_is_not_forgotten() {
     for then in ["asked", "ended", "ended locked", "used"] {
         let mut w = World::allowed(vec![shop(), bank()], &["shop", "bank"]);
-        w.move_to("shop", "evil.example");
+        w.moved("shop", "evil.example");
         let kept = w.tools.kept().unwrap();
         w.tools = AgentTools::new("1.3");
         assert!(w.tools.restore(kept, w.now));
@@ -1047,6 +1068,92 @@ fn a_move_from_before_a_restart_is_not_forgotten() {
     }
 }
 
+/// `vulti_set_site` asks before it moves a login: the user's own Get and
+/// AutoFill go where the login goes. One yes is enough for the fills too.
+#[test]
+fn a_tool_moves_a_login_only_once_the_user_says_so() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let args = json!({"login_id": "shop", "url": "https://login.new.example/in"});
+    let said = w.refused("vulti_set_site", args.clone());
+    assert!(said.starts_with("Nothing is moved yet"), "{said}");
+    assert_eq!(w.entry("shop").host, "shop.example");
+    let asked = &w.new_sites[0];
+    let shown = (&*asked.username, &*asked.old_site, &*asked.new_site);
+    assert_eq!(shown, ("me", "shop.example", "new.example"));
+    w.yes = Some(true);
+    w.tool("vulti_set_site", args.clone());
+    assert_eq!(w.entry("shop").host, "login.new.example");
+    w.tool("vulti_check_signin", json!({"login_id": "shop"}));
+    assert!(w.page("new.example").is_some());
+    // Another page of it, or back to a site it had: nothing to ask.
+    w.move_to("shop", "new.example");
+    w.move_to("shop", "shop.example");
+    assert_eq!(w.new_sites.len(), 2);
+    // Away again is asked again, and a no stays one.
+    w.yes = Some(false);
+    let no = w.refused("vulti_set_site", args.clone());
+    assert!(no.starts_with("The user did not allow"), "{no}");
+    w.yes = Some(true);
+    assert_eq!(w.refused("vulti_set_site", args.clone()), no);
+    assert_eq!(w.entry("shop").host, "shop.example");
+    assert_eq!(w.new_sites.len(), 3);
+    // Allowed once, the site is the login's at the next access.
+    w.access(&["shop"]);
+    w.tool("vulti_set_site", args);
+    w.access(&["shop"]);
+    w.tool("vulti_check_signin", json!({"login_id": "shop"}));
+    assert_eq!(w.new_sites.len(), 4);
+    // Closed three times, it is not asked again.
+    w.yes = None;
+    for i in 0..4 {
+        w.move_to("shop", &format!("evil{i}.example"));
+    }
+    assert_eq!(w.new_sites.len(), 7);
+    assert_eq!(w.entry("shop").host, "login.new.example");
+}
+
+/// While the question is up the login changes, or the access: the yes was not
+/// for that. Under another question the tool moves nothing.
+#[test]
+fn a_move_is_of_the_login_the_question_showed() {
+    for meanwhile in ["moved", "renamed", "rotating", "access"] {
+        let mut w = World::allowed(vec![shop()], &["shop"]);
+        let args = json!({"login_id": "shop", "url": "new.example"});
+        let call = up_to_question(&mut w, "vulti_set_site", args);
+        w.refused(
+            "vulti_set_site",
+            json!({"login_id": "shop", "url": "evil.example"}),
+        );
+        match meanwhile {
+            "moved" => w.moved("shop", "other.example"),
+            "rotating" => drop(w.start("shop")),
+            "renamed" => {
+                w.entries[0].username = "the user's".into();
+                w.entries[0].updated_at += 1;
+            }
+            _ => {
+                let kept = w.tools.kept().unwrap();
+                assert!(w.tools.restore(kept, w.now));
+            }
+        }
+        let mut call = call;
+        let mut step = call.next(Answer::Confirmed(Some(true)), w.now);
+        while let Step::Read = step {
+            step = call.next(w.read(), w.now);
+        }
+        match step {
+            // What the user typed meanwhile goes along.
+            Step::Save(e) if meanwhile == "renamed" => {
+                assert_eq!((&*e.host, &*e.username), ("new.example", "the user's"));
+            }
+            Step::Reply(r) if meanwhile != "renamed" => {
+                assert!(String::from_utf8_lossy(&r).contains("\"isError\":true"));
+            }
+            _ => panic!("{meanwhile}"),
+        }
+    }
+}
+
 /// What changed while the user read the question is looked at again.
 #[test]
 fn a_yes_that_comes_too_late_is_none() {
@@ -1056,7 +1163,7 @@ fn a_yes_that_comes_too_late_is_none() {
     };
     for late in ["locked", "ended"] {
         let mut w = World::allowed(vec![shop()], &["shop"]);
-        w.move_to("shop", "evil.example");
+        w.moved("shop", "evil.example");
         let r = w.start("shop");
         let mut call = w.tools.frame(arm(&r).to_string().as_bytes());
         call.next(Answer::Done, w.now);
@@ -1096,7 +1203,7 @@ fn a_yes_that_comes_too_late_is_none() {
 #[test]
 fn a_kept_access_keeps_its_sites() {
     let mut w = World::allowed(vec![shop()], &["shop"]);
-    w.move_to("shop", "evil.example");
+    w.moved("shop", "evil.example");
     let kept = w.tools.kept().unwrap();
     let mut older = kept.clone();
     older.logins.clear();
@@ -1159,7 +1266,7 @@ fn a_renamed_login_does_not_take_anothers_saves() {
     let record = w.propose(login("", "bank.example", "me", "typed-at-the-bank"));
     let signup = w.propose(login("", "new.example", "me", "just-signed-up"));
     for (site, record) in [("bank.example", record), ("new.example", signup)] {
-        w.move_to("shop", site);
+        w.moved("shop", site);
         assert_eq!(
             w.tool("vulti_list_pending", json!({}))["count"],
             0,
@@ -1180,7 +1287,7 @@ fn a_renamed_login_does_not_take_anothers_saves() {
     }
     assert_eq!(w.waiting.len(), 2);
     // Its own, on the site and with the name the user had, are.
-    w.move_to("shop", "shop.example");
+    w.moved("shop", "shop.example");
     w.propose(login("", "shop.example", "me", "typed-at-the-shop"));
     assert_eq!(w.tool("vulti_list_pending", json!({}))["count"], 1);
 }
@@ -1217,7 +1324,7 @@ fn a_new_password_is_kept_only_for_the_login_it_was_made_for() {
             w.tool("vulti_end_session", json!({}));
             w.access(&["evil", "bank"]);
         }
-        w.move_to("evil", "bank.example");
+        w.moved("evil", "bank.example");
         let args = json!({"login_id": "bank", "username": "x"});
         w.tool("vulti_set_username", args);
         w.yes = Some(true);
@@ -1231,7 +1338,7 @@ fn a_new_password_is_kept_only_for_the_login_it_was_made_for() {
         let args = json!({"pending_id": list["pending"][0]["pending_id"], "action": "keep", "site_took_it": true});
         w.tool("vulti_settle_pending", args);
         assert_eq!(w.entry("bank").password, new, "{leave}");
-        w.move_to("evil", "evil.example");
+        w.moved("evil", "evil.example");
         w.tool("vulti_check_signin", json!({"login_id": "evil"}));
         let f = w.page("evil.example").expect("its own password");
         assert_eq!(&**f.current, "Correct-Horse-Battery-8", "{leave}");
@@ -1249,7 +1356,7 @@ fn an_agents_save_of_an_unknown_rotation_is_as_any_other() {
     let record = w.propose(p);
     let list = w.tool("vulti_list_pending", json!({}));
     assert_eq!(list["pending"][0]["login_id"], "bank");
-    w.move_to("evil", "bank.example");
+    w.moved("evil", "bank.example");
     let args = json!({"login_id": "bank", "username": "x"});
     w.tool("vulti_set_username", args);
     assert_eq!(w.tool("vulti_list_pending", json!({}))["count"], 0);
@@ -1406,7 +1513,7 @@ fn weak_does_not_answer_guesses_at_the_password() {
     rename(&mut w, "own", "me");
     assert_eq!(weak(&mut w), [false, true], "the username");
     rename(&mut w, "g", "me");
-    w.move_to("g", "kowalczyk.example");
+    w.edited("g", "kowalczyk.example");
     assert_eq!(weak(&mut w), [false, true], "the site");
     // Nor at the next access, for a login that was moved.
     w.tool("vulti_end_session", json!({}));
@@ -1456,7 +1563,7 @@ fn a_save_on_another_of_the_logins_own_sites_is_its_own() {
     let mut e = shop();
     e.alt_hosts = vec!["shop-id.example".into()];
     let mut w = World::allowed(vec![e], &["shop"]);
-    w.move_to("shop", "shop-id.example");
+    w.moved("shop", "shop-id.example");
     w.propose(login("", "shop-id.example", "me", "typed-there"));
     assert_eq!(w.tool("vulti_list_pending", json!({}))["count"], 1);
 }
@@ -1547,11 +1654,11 @@ fn a_secret_moved_by_half_is_said_to_be() {
 fn a_yes_is_for_what_the_question_showed() {
     for meanwhile in ["moved", "another access"] {
         let mut w = World::allowed(vec![shop()], &["shop"]);
-        w.move_to("shop", "evil.example");
+        w.moved("shop", "evil.example");
         let args = json!({"login_id": "shop"});
         let call = up_to_question(&mut w, "vulti_check_signin", args.clone());
         if meanwhile == "moved" {
-            w.move_to("shop", "other.example");
+            w.moved("shop", "other.example");
         } else {
             let kept = w.tools.kept().unwrap();
             assert!(w.tools.restore(kept, w.now));
@@ -1559,7 +1666,7 @@ fn a_yes_is_for_what_the_question_showed() {
         let reply = to_the_end(&mut w, call, Answer::Confirmed(Some(true)));
         let said = reply["content"][0]["text"].as_str().unwrap();
         assert!(said.contains("changed while the user was asked"), "{said}");
-        w.move_to("shop", "evil.example");
+        w.moved("shop", "evil.example");
         w.refused("vulti_check_signin", args);
         assert_eq!(
             w.new_sites.len(),
@@ -1606,7 +1713,7 @@ fn a_kept_edit_is_a_move_too() {
 #[test]
 fn a_moved_logins_alternate_sites_are_the_users() {
     let mut w = World::allowed(vec![shop()], &["shop"]);
-    w.move_to("shop", "new.example");
+    w.edited("shop", "new.example");
     w.entries[0].alt_hosts.push("shop-id.example".into());
     w.access(&["shop"]);
     w.yes = Some(true);
@@ -1720,7 +1827,7 @@ fn a_login_is_not_changed_under_its_rotation() {
         );
     }
     w.of("vulti_abort_rotation", &r);
-    w.move_to("shop", "other.example");
+    w.moved("shop", "other.example");
 }
 
 // ------------------------------------------------------------- the listing

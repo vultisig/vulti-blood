@@ -165,7 +165,7 @@ class AgentRotationsBefore(
         /** The new entry is there and the login is as it was: called again as if nothing had been done, the tool would make a second one. */
         private fun halfDone(made: String) = AgentFailure("Half done: the new entry was saved (entry_id $made), but then the login could not be changed (it was changed meanwhile, or Vulti locked) and still holds the same. Retire the new entry with vulti_retire (entry_id), then call this again.")
 
-        private fun askedEnough(a: AgentAllowed, site: String) = "The user was asked $MOST_ASKED times whether this login may be filled on a new site, and has not allowed it: it was on ${a.site} when they gave you access, and is on $site now. They are not asked about it again in this access. Tell them, and leave it."
+        private fun askedEnough(a: AgentAllowed, site: String) = "The user was asked $MOST_ASKED times whether this login may be filled on a new site, and has not allowed it: it was on ${a.site} when they gave you access. They are not asked about it again in this access, for $site or another. Tell them, and leave it."
 
         private fun notAllowedOn(a: AgentAllowed, site: String) = "The user did not allow this login to be filled on $site: it was on ${a.site} when they gave you access. They are not asked again in this access. Tell them, and leave it."
     }
@@ -331,21 +331,28 @@ class AgentRotationsBefore(
      * with a path its login page. Returns the old and new site.
      */
     fun setSite(loginId: String, url: String): JsonObject {
-        val (s, e) = editable(loginId)
+        var (s, e) = editable(loginId)
         val host = com.vulti.engine.siteToHost(url)?.let { com.vulti.engine.withoutWww(it) }
             ?.takeIf { !it.contains(' ') && (it.contains('.') || it == "localhost") }
             ?: throw AgentFailure("url is not a site: give an address like https://login.example.com/ or example.com.")
+        val to = com.vulti.engine.loginSite(host)
+        if (host != e.host && (to == null || to != com.vulti.engine.loginSite(e.host))) {
+            val now = confirmMove(e, to ?: host)
+            s = now.first; e = now.second
+        }
         val page = try { uniffi.vulti_ffi.normalizeLoginUrl(url, host) } catch (x: Exception) { null }
         val old = com.vulti.engine.agentPage(e) ?: "https://${e.host}/"
         if (host != e.host || page != e.loginUrl) {
             val left = com.vulti.engine.loginSite(e.host)
             // An address with no site of its own (one with a port) is left too.
-            if (left != com.vulti.engine.loginSite(host)) {
+            if (left != to) {
                 remember(loginId)
                 // A yes is for as long as the login is there.
                 if (left != null) update(loginId) { it.copy(confirmed = it.confirmed - left) }
             }
             s.edit(e, host, e.username, e.password, e.notes, e.quick, e.totp, loginUrl = page, altHosts = e.altHosts - host, asRead = true)
+            // Where the user allowed it to be: theirs, at the next access too.
+            synchronized(lock) { if (grant?.logins?.get(loginId)?.confirmed?.contains(to ?: host) == true) moved.remove(loginId) }
         }
         return mapOf("login_id" to loginId, "old" to old, "new" to (page ?: "https://$host/"))
     }
@@ -374,6 +381,48 @@ class AgentRotationsBefore(
     }
 
     /**
+     * Asks the user whether [login] may be on [site]: the access it was asked in, and their answer. Null: they allowed it
+     * already. A failure when they said no, or were asked often enough.
+     */
+    private fun askAbout(login: String, site: String): Pair<Grant, Boolean?>? {
+        val g = grant
+        val a = g?.logins?.get(login) ?: throw AgentFailure("That login is not one the user allowed.")
+        if (a.mayFillOn(site)) return null
+        if (site in a.refused) throw AgentFailure(notAllowedOn(a, site))
+        if (a.asked >= MOST_ASKED) throw AgentFailure(askedEnough(a, site))
+        var shown = false
+        val answer = asked { shown = true; confirm(AgentNewSite(a.username, a.site, site)) }
+        // Closing a question is an answer in the end: an agent that asks until it gets the one it wants, for the same
+        // site or another, is not let to.
+        if (shown && answer != true) synchronized(lock) { if (grant?.number == g.number) update(login) { it.copy(asked = it.asked + 1) } }
+        return g to answer
+    }
+
+    /** Refuses, for a question that got no answer: in the words of the last one there is, or in [words]. */
+    private fun unanswered(login: String, site: String, words: (AgentAllowed) -> String): Nothing {
+        val a = grant?.logins?.get(login) ?: throw AgentFailure("That login is not one the user allowed.")
+        throw AgentFailure(if (a.asked >= MOST_ASKED) askedEnough(a, site) else words(a))
+    }
+
+    /**
+     * Before a tool moves login [e] to [site], which it is not on: asks the user, unless it is one of its own. The user's
+     * Get and AutoFill go where the login goes. The login as it is after the answer.
+     */
+    private fun confirmMove(e: Entry, site: String): Pair<VaultSession, Entry> {
+        val (g, answer) = askAbout(e.id, site) ?: return editable(e.id)
+        // The question can have taken minutes.
+        val now = editable(e.id)
+        val a = grant?.takeIf { it.number == g.number && now.second.host == e.host }?.logins?.get(e.id)
+            ?: throw AgentFailure("The access or the login changed while the user was asked. Ask again.")
+        when (answer) {
+            true -> update(e.id) { it.copy(confirmed = it.confirmed + site) }
+            false -> { update(e.id) { it.copy(refused = it.refused + site) }; throw AgentFailure(notAllowedOn(a, site)) }
+            null -> unanswered(e.id, site) { "Nothing is moved yet: this login was on ${it.site} when the user gave you access. Only the user can allow it on $site, in the Vulti app, and they have not. Ask them, then call this again." }
+        }
+        return now
+    }
+
+    /**
      * Whether the password of [login] may go to [host]'s site: asks the user about it if it is new, and about those of
      * its alternate sites that [asked]. The question can take minutes: true if there was one, and everything read
      * before it is to be read again.
@@ -382,19 +431,8 @@ class AgentRotationsBefore(
         var answered = false
         val own = com.vulti.engine.loginSite(host)
         for (site in listOfNotNull(own) + (asked - setOfNotNull(own))) {
-            val g = grant
-            val a = g?.logins?.get(login) ?: throw AgentFailure("That login is not one the user allowed.")
-            if (a.mayFillOn(site)) continue
-            if (site in a.refused) { if (site == own) throw AgentFailure(notAllowedOn(a, site)) else continue }
-            if (a.asked >= MOST_ASKED) { if (site == own) throw AgentFailure(askedEnough(a, site)) else continue }
-            var shown = false
-            val answer = asked { shown = true; confirm(AgentNewSite(a.username, a.site, site)) }
-            // Closing a question is an answer in the end: an agent that asks until it gets the one it wants, for the same
-            // site or another, is not let to.
-            var times = a.asked
-            if (shown && answer != true) synchronized(lock) {
-                if (grant?.number == g.number) update(login) { now -> now.copy(asked = now.asked + 1).also { times = it.asked } }
-            }
+            val (g, answer) = try { askAbout(login, site) } catch (e: AgentFailure) { if (site == own) throw e else null } ?: continue
+            val a = g.logins.getValue(login)
             answered = true
             // The access may have ended meanwhile, and the login moved.
             val (s, now) = granted()
@@ -409,7 +447,7 @@ class AgentRotationsBefore(
                     update(login) { it.copy(refused = it.refused + site) }
                     if (site == own) throw AgentFailure(notAllowedOn(a, site))
                 }
-                null -> if (site == own) throw AgentFailure(if (times >= MOST_ASKED) askedEnough(a, site) else "Nothing is filled yet: this login was on ${a.site} when the user gave you access, and is on $site now. Only the user can allow its password on a new site, in the Vulti app, and they have not. Ask them, then call this again.")
+                null -> if (site == own) unanswered(login, site) { "Nothing is filled yet: this login was on ${it.site} when the user gave you access, and is on $site now. Only the user can allow its password on a new site, in the Vulti app, and they have not. Ask them, then call this again." }
             }
         }
         return answered
