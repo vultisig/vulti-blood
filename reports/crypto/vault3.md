@@ -29,6 +29,24 @@ For the owner:
 1. **Rust's 96 KiB of overwritten stack does not reach everything Blood leaves: a case for `vulti/scrub` (decision 11).** `vault.rs` calls this module under `off_the_stack`, which overwrites 96 KiB. In Blood, making the keys and their public parts reaches 208 KiB down (Rust: 117 KiB). One secret lies below 96 KiB: a whole copy of the retire key's P-384 scalar (as limbs), 115.4 KiB down, after `from_m`, `random` and `decoy`. The other copies Blood leaves (`r` and x·R) lie 11 to 16 KiB down, where Rust's overwrite reaches them. 128 KiB would reach this copy and 208 KiB all the stack that was touched, counted from the harness's call; the depth in `blood/vault` is another. The port keeps Rust's number: nothing was enlarged.
 2. A wrapped `m` has more than one encoding: with its form byte changed to 05 it still opens when the point is the same (about half of the cases), on both sides. As with `seal.rs` and unlike `seal3.rs`, R goes into the key as it is written again, not as it was stored. Unchanged.
 
+## Final run (2026-12-25, frozen primitives: blood/shares 08f6e04)
+
+The last run before the freeze (decision 15). All copies from blood/shares
+08f6e04, blood/seal3 as on main, blood/mlkem, blood/mldsa, blood/xchacha;
+`sync-copies.sh --check` passes. Static archives: built-in back end
+`732b596ce3372ed2f01c98a700c80c454baf032c00464416001e4e0a87a4b905`, clang `b7e3521a585431eb5243a006db06f86d17d29107026566bea636e23fe515798f`.
+
+- Blood tests 5 of 5, dev and `--release`.
+- Differential 764,657 and 764,495 comparisons, **0 mismatches**; fixtures
+  2 of 2; `pins` passes.
+- Broken copies 21 of 21 caught, control passes.
+- Taint 96 places, 45 addresses, all in the ML-KEM and ML-DSA samplers, as
+  in the run before.
+- Residue: every row the same as in the run before.
+- Branch budget passes, both back ends.
+- Speed, inputs changing every call, Rust with LTO: 0.42 to 0.61 built-in,
+  0.41 to 0.61 clang. **Done**: every operation at or below Rust's time.
+
 ## Final resync (2026-12-25, blood/shares 3743bdb)
 
 Libraries measured and read: `--emit staticlib` both; sha256 of

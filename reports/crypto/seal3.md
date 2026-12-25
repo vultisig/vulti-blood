@@ -29,6 +29,25 @@ For the owner:
 2. In the Rust, `HybridSecret::random` is not run under `off_the_stack`, as `public`, `seal` and `open` are, and the scalar passes through it by value. What it leaves was not seen here: the harness calls `public` straight after it, which overwrites the stack. Unchanged.
 3. In the Rust, `HybridPublic`'s fields are public, so a key whose ML-KEM half never passed the modulus check could be put together by hand and sealed to. No code of the core does. In Blood the fields are private.
 
+## Final run (2026-12-25, frozen primitives: blood/shares 08f6e04)
+
+The last run before the freeze (decision 15). All copies from blood/shares
+08f6e04 (p384 bcce485, p256 and frost 6648ead, sjson 5ef0227) and from
+blood/mlkem, blood/xchacha as on main; `sync-copies.sh --check` passes.
+Static archives: built-in back end `0b364525b61510b450ef9b67b1e067a7dd6fd4bc5ecce5e46b44ea2cc39cdbb5`, clang `fc63860dafff19a2690236b86789acd5f5ce9f1089eb0b1699276f3f04445290`.
+
+- Blood tests 9 of 9, dev and `--release`.
+- Differential 793,463 and 793,559 comparisons, **0 mismatches**; fixtures
+  and pins 3 of 3.
+- Broken copies 20 of 20 caught, control passes (its stack check too).
+- Taint 37 places, 16 addresses, all in ML-KEM's `gen_matrix`, as in the
+  run before; leaky copies 6 of 6 caught.
+- Residue: every row the same as in the run before (nothing after
+  `public`, `seal`, `open`).
+- Branch budget passes, both back ends.
+- Speed, inputs changing every call, Rust with LTO: 0.54 to 0.59 built-in,
+  0.54 to 0.59 clang. **Done**: every operation at or below Rust's time.
+
 ## Final resync (2026-12-25, blood/shares 3743bdb)
 
 Libraries measured and read: `--emit staticlib` both (the harness links

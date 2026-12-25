@@ -1,27 +1,27 @@
-built-in back end:
+built-in back end, staticlib, sha256 0b364525b61510b450ef9b67b1e067a7dd6fd4bc5ecce5e46b44ea2cc39cdbb5:
 64 sets of inputs, a different one each call
 
 | operation | Blood µs, fastest | Rust µs, fastest | Blood / Rust | Blood µs, median | Rust µs, median | Blood / Rust |
 |---|---|---|---|---|---|---|
-| HybridSecret::public | 80.81 | 148.18 | 0.55 | 85.93 | 155.31 | 0.55 |
-| HybridPublic::from_bytes, to_bytes | 17.66 | 30.00 | 0.59 | 18.03 | 30.52 | 0.59 |
-| seal, 32 bytes | 371.59 | 690.46 | 0.54 | 401.76 | 725.34 | 0.55 |
-| open, 32 bytes | 389.77 | 708.99 | 0.55 | 402.51 | 764.25 | 0.53 |
-| seal, 1024 bytes | 373.49 | 692.58 | 0.54 | 379.83 | 713.51 | 0.53 |
-| open, 1024 bytes | 389.83 | 714.05 | 0.55 | 400.00 | 744.04 | 0.54 |
-| seal, 65536 bytes | 408.53 | 757.38 | 0.54 | 632.57 | 1262.93 | 0.50 |
-| open, 65536 bytes | 648.63 | 1261.60 | 0.51 | 678.55 | 1323.57 | 0.51 |
+| HybridSecret::public | 79.76 | 147.47 | 0.54 | 81.40 | 151.39 | 0.54 |
+| HybridPublic::from_bytes, to_bytes | 17.54 | 29.98 | 0.59 | 17.90 | 30.29 | 0.59 |
+| seal, 32 bytes | 371.54 | 686.68 | 0.54 | 375.47 | 695.64 | 0.54 |
+| open, 32 bytes | 388.61 | 708.05 | 0.55 | 390.74 | 714.46 | 0.55 |
+| seal, 1024 bytes | 370.84 | 686.82 | 0.54 | 374.17 | 693.92 | 0.54 |
+| open, 1024 bytes | 388.67 | 710.72 | 0.55 | 391.06 | 714.76 | 0.55 |
+| seal, 65536 bytes | 407.60 | 751.40 | 0.54 | 410.77 | 759.81 | 0.54 |
+| open, 65536 bytes | 421.99 | 772.53 | 0.55 | 431.46 | 784.08 | 0.55 |
 
-clang back end (BLOOD_RELEASE_CC=clang):
+clang back end, staticlib, sha256 fc63860dafff19a2690236b86789acd5f5ce9f1089eb0b1699276f3f04445290:
 64 sets of inputs, a different one each call
 
 | operation | Blood µs, fastest | Rust µs, fastest | Blood / Rust | Blood µs, median | Rust µs, median | Blood / Rust |
 |---|---|---|---|---|---|---|
-| HybridSecret::public | 80.62 | 147.38 | 0.55 | 82.56 | 152.22 | 0.54 |
-| HybridPublic::from_bytes, to_bytes | 17.60 | 30.13 | 0.58 | 17.89 | 30.42 | 0.59 |
-| seal, 32 bytes | 372.36 | 689.26 | 0.54 | 375.82 | 697.90 | 0.54 |
-| open, 32 bytes | 390.28 | 707.75 | 0.55 | 394.91 | 719.33 | 0.55 |
-| seal, 1024 bytes | 373.82 | 688.32 | 0.54 | 377.33 | 697.56 | 0.54 |
-| open, 1024 bytes | 391.64 | 710.22 | 0.55 | 398.07 | 724.48 | 0.55 |
-| seal, 65536 bytes | 407.77 | 755.05 | 0.54 | 414.74 | 763.29 | 0.54 |
-| open, 65536 bytes | 424.13 | 772.84 | 0.55 | 430.61 | 787.12 | 0.55 |
+| HybridSecret::public | 75.94 | 138.90 | 0.55 | 78.06 | 143.54 | 0.54 |
+| HybridPublic::from_bytes, to_bytes | 16.18 | 27.82 | 0.58 | 16.87 | 28.58 | 0.59 |
+| seal, 32 bytes | 335.96 | 627.38 | 0.54 | 354.30 | 653.29 | 0.54 |
+| open, 32 bytes | 389.13 | 708.25 | 0.55 | 392.44 | 713.17 | 0.55 |
+| seal, 1024 bytes | 331.61 | 615.04 | 0.54 | 353.61 | 656.68 | 0.54 |
+| open, 1024 bytes | 349.68 | 629.79 | 0.56 | 371.20 | 680.38 | 0.55 |
+| seal, 65536 bytes | 406.64 | 750.72 | 0.54 | 410.95 | 761.77 | 0.54 |
+| open, 65536 bytes | 422.52 | 771.75 | 0.55 | 428.51 | 776.85 | 0.55 |

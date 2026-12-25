@@ -61,5 +61,5 @@ threshold: deal takes a threshold above the number of members
 carry: the carried bit is forgotten at the end of the product mod p
     CAUGHT; TOTAL: cases=11500 compared=25402 mismatches=13619, tests failed 3 of 10
     differential (mismatches/comparisons): seal_open_round_trips 5938/4000, mutated_blobs 6776/9253, opening_with_the_device 905/1336
-    fixtures failed: hash_pins_seal_is_reproduced every_error_is_its_own known_answers_sealed1_opens the_repos_vectors_of_share_and_device; Blood's own tests: passed=8 failed=8
+    fixtures failed: hash_pins_seal_is_reproduced known_answers_sealed1_opens every_error_is_its_own the_repos_vectors_of_share_and_device; Blood's own tests: passed=8 failed=8
 exit 0

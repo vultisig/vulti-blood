@@ -41,7 +41,7 @@ m_first: seal draws m before the scalar
 not_off_the_stack: the stack is not overwritten
     CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39693 refused by both 9054 mismatches 0; tests failed 0 of 6
     differential (mismatches/comparisons): none fail
-    fixtures failed: 0 of 3; Blood's own tests: passed=9 failed=0; secrets left on the stack by public, seal, open: 2
+    fixtures failed: 0 of 3; Blood's own tests: passed=9 failed=0; secrets left on the stack by public, seal, open: 1
 exit 0
 info: the HKDF info begins "vulti/seal/v4"
     CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39693 refused by both 9054 mismatches 8648; tests failed 4 of 6

@@ -1,5 +1,5 @@
-control, left: 1 whole copies (8411 bytes of stack changed)
-control, wiped: 0 whole copies (8410 bytes of stack changed)
+control, left: 1 whole copies (8423 bytes of stack changed)
+control, wiped: 0 whole copies (8423 bytes of stack changed)
 
 | operation | secret | Blood: whole copies / words; longest run, different bytes (runs of 8 or more) | Rust: the same |
 |---|---|---|---|

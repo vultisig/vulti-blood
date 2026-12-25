@@ -26,8 +26,8 @@ intact: nothing (control)
       branch at +0x212 in seal3_seal3.mlkem.sample_ntt
       branch at +0x21b in seal3_seal3.mlkem.sample_ntt
       branch at +0x23d in seal3_seal3.mlkem.gen_matrix
+      branch at +0x37 in seal3_seal3.shares.p384.scalar_of
       branch at +0x457 in seal3_seal3.seal_one
-      branch at +0x53 in seal3_seal3.shares.p384.scalar_of
       branch at +0x54c in seal3_seal3.mlkem.gen_matrix
       branch at +0x6e1 in seal3_seal3.seal_one
       branch at +0x8e in seal3_seal3.shares.c384.public
@@ -64,8 +64,8 @@ index: mul reads its table at the scalar's digit
       branch at +0x212 in seal3_seal3.mlkem.sample_ntt
       branch at +0x21b in seal3_seal3.mlkem.sample_ntt
       branch at +0x23d in seal3_seal3.mlkem.gen_matrix
+      branch at +0x37 in seal3_seal3.shares.p384.scalar_of
       branch at +0x457 in seal3_seal3.seal_one
-      branch at +0x53 in seal3_seal3.shares.p384.scalar_of
       branch at +0x54c in seal3_seal3.mlkem.gen_matrix
       branch at +0x6e1 in seal3_seal3.seal_one
       branch at +0x8e in seal3_seal3.shares.c384.public
@@ -98,8 +98,8 @@ skip: mul leaves out the addition when the digit is zero
       branch at +0x212 in seal3_seal3.mlkem.sample_ntt
       branch at +0x21b in seal3_seal3.mlkem.sample_ntt
       branch at +0x23d in seal3_seal3.mlkem.gen_matrix
+      branch at +0x37 in seal3_seal3.shares.p384.scalar_of
       branch at +0x457 in seal3_seal3.seal_one
-      branch at +0x53 in seal3_seal3.shares.p384.scalar_of
       branch at +0x54c in seal3_seal3.mlkem.gen_matrix
       branch at +0x6e1 in seal3_seal3.seal_one
       branch at +0x8e in seal3_seal3.shares.c384.public
@@ -134,8 +134,8 @@ base_index: k G reads its table row at the digit
       branch at +0x212 in seal3_seal3.mlkem.sample_ntt
       branch at +0x21b in seal3_seal3.mlkem.sample_ntt
       branch at +0x23d in seal3_seal3.mlkem.gen_matrix
+      branch at +0x37 in seal3_seal3.shares.p384.scalar_of
       branch at +0x457 in seal3_seal3.seal_one
-      branch at +0x53 in seal3_seal3.shares.p384.scalar_of
       branch at +0x54c in seal3_seal3.mlkem.gen_matrix
       branch at +0x6e1 in seal3_seal3.seal_one
       branch at +0x8e in seal3_seal3.shares.c384.public
@@ -168,9 +168,9 @@ base_skip: k G leaves out the addition when the digit is zero
       branch at +0x212 in seal3_seal3.mlkem.sample_ntt
       branch at +0x21b in seal3_seal3.mlkem.sample_ntt
       branch at +0x23d in seal3_seal3.mlkem.gen_matrix
+      branch at +0x37 in seal3_seal3.shares.p384.scalar_of
       branch at +0x3e1 in seal3_seal3.shares.p384.add_base
       branch at +0x457 in seal3_seal3.seal_one
-      branch at +0x53 in seal3_seal3.shares.p384.scalar_of
       branch at +0x54c in seal3_seal3.mlkem.gen_matrix
       branch at +0x6e1 in seal3_seal3.seal_one
       branch at +0x8e in seal3_seal3.shares.c384.public
@@ -203,8 +203,8 @@ kem_select: decapsulation branches on whether the ciphertext was good
       branch at +0x212 in seal3_seal3.mlkem.sample_ntt
       branch at +0x21b in seal3_seal3.mlkem.sample_ntt
       branch at +0x23d in seal3_seal3.mlkem.gen_matrix
+      branch at +0x37 in seal3_seal3.shares.p384.scalar_of
       branch at +0x457 in seal3_seal3.seal_one
-      branch at +0x53 in seal3_seal3.shares.p384.scalar_of
       branch at +0x54c in seal3_seal3.mlkem.gen_matrix
       branch at +0x6e1 in seal3_seal3.seal_one
       branch at +0x8e in seal3_seal3.shares.c384.public
@@ -242,10 +242,10 @@ kem_compare: the comparison of the ciphertexts stops at the first difference
       branch at +0x23d in seal3_seal3.mlkem.gen_matrix
       branch at +0x29 in seal3_seal3.mlkem.differ
       branch at +0x35 in seal3_seal3.mlkem.differ
+      branch at +0x37 in seal3_seal3.shares.p384.scalar_of
       branch at +0x41 in seal3_seal3.mlkem.differ
       branch at +0x457 in seal3_seal3.seal_one
       branch at +0x4d in seal3_seal3.mlkem.differ
-      branch at +0x53 in seal3_seal3.shares.p384.scalar_of
       branch at +0x54c in seal3_seal3.mlkem.gen_matrix
       branch at +0x59 in seal3_seal3.mlkem.differ
       branch at +0x63 in seal3_seal3.mlkem.differ

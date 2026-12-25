@@ -33,6 +33,30 @@ For the owner:
 1. **Wipes miss their target.** Decided (`reports/decisions.md`, 11): wait for the compiler fork's `vulti/scrub`; the port is not reshaped. What is left on the stack until then is listed under "Wipes on x86-64". It probably concerns every port that wipes a returned array, blood/p256 included; only this package was looked at. The Rust core leaves copies too, though not the same ones.
 2. A sealed blob has more than one encoding (first byte 05), and `open_with_x` tells the parity of the shared point's y by its timing. Both are Rust's behaviour, kept, and described under "Found on the way".
 
+## Final run (2026-12-25, frozen primitives)
+
+The last run before the freeze (decision 15). seal's copies of blood/p256
+(`p256_mont`, `p256_params`, `p256_point`) and blood/xchacha did not change
+with p256's last commit (6648ead touched its signing, which seal does not
+copy): the static archives are byte for byte those of the plain-Scalar run,
+built-in `84b2676afbf0d019c0848927e4e7a4a23bfd617ea4ccc8d2cb8ccd79ef6ee2e7`, clang `43a01705062a9456b614335565bc6c8a2a814061fcd60543c7cb03e9996f127b`. `sync-copies.sh --check` passes.
+
+- Blood tests 16 of 16; differential 2,201,576 and 2,200,575 comparisons,
+  **0 mismatches**; vectors 4 of 4; `kept` 2 of 2.
+- Broken copies 15 of 15 caught, control passes; leaky copies caught.
+- Taint 8 places, no address; residue the same as in the run before.
+- Speed as before: every operation at or below Rust's time inside the
+  libraries (0.31 to 0.79); through the harness's exports `Scalar::random`,
+  `deal` and `sum` above 1.00 by the cost of the seam (see "A plain Scalar").
+- **Scrub (the fork session's, not built here):** with the fork's `@scrub`
+  marks, `k_me` stayed once on the stack after `reshare_part` until
+  `vs_reshare_part` and `reshare_part` were marked too; marked, nothing was
+  left. `random_scalar` must keep its mark: without it a whole polynomial
+  coefficient stays after `deal` and `reshare_part`. The list is
+  `harness-passkey/scrub/mark_seal.py` (the passkey session's); stock
+  0.0.22 does not know `@scrub`, so the port itself carries no marks.
+  **Done.**
+
 ## A plain Scalar (2026-12-25)
 
 `Scalar::random` was 3.0 to 3.5 times Rust's time: every drawn scalar
