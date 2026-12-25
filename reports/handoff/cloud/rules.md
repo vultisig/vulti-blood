@@ -7,8 +7,8 @@ Rules, comparisons and what users notice: `reports/alignment/rules.md`.
 
 | Branch (`vultisig/vulti`) | Tip | State |
 |---|---|---|
-| `align-rules` | `48ca43b550f26c4ff4099b65b7733f555ad359ce` | pushed, fast-forward from `20e0f6b` |
-| `align-rules-delete` | `1f36563d11bc2fc414a758aefb3d77382a2f74cf` | pushed, new branch, six commits on `48ca43b`; **its Swift was never compiled** |
+| `align-rules` | `1cc7274fd4abbdd5c41238e6a8753982fe565cc6` | pushed, fast-forward from `48ca43b`; the owner's five decisions, section 4; **its new Swift was never compiled** |
+| `align-rules-delete` | `1f36563d11bc2fc414a758aefb3d77382a2f74cf` | six commits on `48ca43b`, so **behind `align-rules` now**: what it needs is in section 5; its Swift was never compiled |
 | `align-rules-wip` | `016e49d` | left as it was; its content is in `align-rules` |
 
 ## 1. The suites on `align-rules-wip`
@@ -79,11 +79,58 @@ added, 805 removed (Kotlin 29 and 414, Swift 41 and 391). After each commit the 
 
 fmt, clippy, the workspace tests, convergence and the bindings check were not run again on it: `crates/`, `bindings/` and the Cargo files are those of `48ca43b`.
 
-## 4. For the owner
+## 4. The owner's five decisions, coded (decision 14)
 
-Five decisions, with a recommendation each: `reports/alignment/rules.md`, "For the owner". The first loses 2FA codes in the released apps. New since the
-last write-up: it also happens with only one code placed by hand, when another goes to the same login by itself (run against the core); and the picker offers
-logins that have a code already, though picking one makes a new login.
+Five commits on `48ca43b`, one a decision, each in the core and in the old Swift and Kotlin that release builds run. 38 files, 863 lines added, 169
+removed. No format, cryptography or dependency change; nothing stored is read differently. The Swift is written, not compiled.
+
+| Commit | What it does | Its test, seen failing before |
+|---|---|---|
+| `066825b` | One code a login: codes that go to a login by themselves first, then the user's in order, any further one onto a new login | core, and the old Kotlin |
+| `d5d25f9` | The sheet shows "New login" until the user picks; logins that would not take the code are not offered | the desktop sheet, `CodeImportUiTest`, switch on. Android's screen has the same change, compiled only |
+| `1d052a1` | A row with only a username is a login | core, and Kotlin on and off |
+| `85ad723` | A repeated row's other notes and code are added to the first; a login already in the vault is left as it is and counted | core: `("one", false)` at `3f6bfc1`, `("one\ntwo", true)` wanted. Old Kotlin compared with the core on random files |
+| `1cc7274` | A new login's site is never guessed | **not seen here**: the wrong behaviour was the Mac's and iPhone's only, so its test (`ImportTest.swift`) needs a Mac |
+
+Each commit was compiled alone: clippy, desktop (on), Android (on and off). Then every suite at `1cc7274`, one at a time, each started at a load under 1.5:
+
+| Suite | `1cc7274` | `48ca43b` |
+|---|---|---|
+| fmt; clippy `-D warnings` | clean; clean | clean; clean |
+| workspace, debug | 771 passed, **2 failed**, 15 ignored | 768, 2, 15 |
+| workspace, `--release` | 780 passed, 0 failed, 8 ignored: 735 and 5 without `picture::hidden`, 45 and 3 of it, run apart | 777 passed, 0 failed, 8 ignored |
+| convergence (`--ignored`) | 1 passed | 1 passed |
+| Kotlin bindings match the core | same file | same file |
+| Android unit tests, on / off | 40 / 40, 0 failed | 40 / 40, 0 failed |
+| engine-test, on: all, retireddecoy, item | 1494, 107, 112 ok | 1494, 107, 112 ok |
+| engine-test, off | 1494, 107, 112 ok | 1494, 107, 112 ok |
+| desktop, on / off | 433 / 433, 0 failed | 431 / 431, 0 failed |
+
+The two debug failures are the `protocol_wipes.rs` pair of section 1; nothing else failed.
+
+**Good to know**
+- The two new lines on the sheet were translated into the ten languages by machine; nobody who speaks them has read them.
+- The random comparison found a fault in the new core code before it was committed: a note of several lines could be "found" across the notes of two vault
+  logins. Put right and pinned by a test.
+- The form a 2FA setup link opens still guesses a site, on every platform. Decision 5 is about imports, and there the user sees the site before saving.
+- The CSV export leaves out a login with only a username (it needs a site, password or code), so such a login does not survive export and import.
+- A repeated row's own login page or subdomain is still dropped. It was not part of the decision.
+- The import list titles a login without a site "Note", so one with only a username too.
+- The old Kotlin and Swift merge gets slow if one login is repeated an enormous number of times; the core's does not.
+- These commits carry `Co-Authored-By: Claude Opus 5.6` and no session link.
+
+## 5. What `align-rules-delete` needs
+
+Not touched. It stands on `48ca43b`, and has neither the five fixes nor a fast-forward to them.
+
+1. Make it again on `1cc7274` with `harness-rules/tools/del.py`, a commit a rule. The codes commit changes most: `CodeImportBefore` goes with its new
+   rules, while `offered` stays in both languages. The importer's own old code stays, as before.
+2. Expect to repair the script's matches or conflicts in `CodeImport.kt`, `PasswordImport.swift`, `SmallRulesTest.kt` and `ImportTest.swift`.
+3. It cannot be pushed to the same name without a force. It needs a new branch name, or the owner's word to replace the old one.
+4. Every Linux suite again, on and off, then the Mac's typechecks and harness.
+
+The comparison runners in `harness-rules/` still pass the `guess` argument that `1cc7274` removed, and compare with a base that has the old behaviour: the
+codes rule will not build against the new tip until that is changed, and will then differ on purpose.
 
 ## The machine and the script
 
@@ -98,7 +145,7 @@ logins that have a code already, though picking one makes a new login.
 
 ## Needs a Mac
 
-`VB_IOS` = a `bindings/ios` with CTailcat and CVultiNet; the worktree clean; the screen unlocked. For `align-rules` (`48ca43b`) and `align-rules-delete`
+`VB_IOS` = a `bindings/ios` with CTailcat and CVultiNet; the worktree clean; the screen unlocked. For `align-rules` (`1cc7274`) and `align-rules-delete`
 (`1f36563`), each in its own worktree `W`:
 
 ```
@@ -112,6 +159,7 @@ bash real.sh $W /tmp/real-off off
 
 - `align-rules-delete`: the typechecks first, **the watch's above all** (`Identity.swift` loses its `#if VULTI_RUST`). None of its Swift was ever compiled. Then the sections
   whose tests the deletion rewrote: `--fill`, `--join-steps`, `--items`, `--card-scan`, `--refresh`, `--import`.
-- `align-rules`: the unmodified harness has never run on the pins and the codes; the whole run never with the switch on since the first rule.
-- The comparison with the old Swift (`harness-rules/build-runners.sh`, `run.sh OUT 200000`), once at `48ca43b`: its content was compared before the split only.
+- `align-rules`: the six typechecks, on and off, first: new Swift in `PasswordImport.swift`, `ImportViews.swift`, `CodeLinkViews.swift` and `ImportTest.swift`. Then
+  `--import` above all, on and off. The unmodified harness has never run on the pins and the codes; the whole run never with the switch on since the first rule.
+- The comparison with the old Swift (`harness-rules/build-runners.sh`, `run.sh OUT 200000`), once at `48ca43b`, not at the new tip (section 5): its content was compared before the split only.
 - The Xcode project in Release, once each.

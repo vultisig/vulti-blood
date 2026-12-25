@@ -1,7 +1,7 @@
 # The small rules, moved into the core (wave 2b)
 
-Branch `align-rules`, `48ca43b550f26c4ff4099b65b7733f555ad359ce`, from `3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8` (align-core). Deletion of the old
-code: `align-rules-delete`, `1f36563d11bc2fc414a758aefb3d77382a2f74cf`. Both are in `vultisig/vulti`. The rules are behind the switch the earlier steps made
+Branch `align-rules`, `1cc7274fd4abbdd5c41238e6a8753982fe565cc6`, from `3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8` (align-core). Deletion of the old
+code: `align-rules-delete`, `1f36563d11bc2fc414a758aefb3d77382a2f74cf`, made on `48ca43b` and not yet on the new tip. Both are in `vultisig/vulti`. The rules are behind the switch the earlier steps made
 (`VULTI_RUST`, `-Pvulti.rust=on`): on in Apple Debug, Android debug and the desktop's tests, off in releases. On the deletion branch these six rules
 are the core's whatever the switch says. Linux results at both tips: `reports/handoff/cloud/rules.md`.
 
@@ -68,8 +68,8 @@ The counts are of generated cases, which are mostly edges; they are not how ofte
 | Invisible characters round a scanned code | Each app's own trim | The sites' rule: a few more codes read | Kotlin 1,093, Swift 703 | Nobody |
 | Issuer or account that only looks the same (é composed or not) | Swift: one code, the second dropped | Two, as the owner decided for usernames | in "codes" | Nobody in practice |
 
-Kept different on purpose: for a **new login** from an imported code, Mac and iPhone guess the site ("GitHub" gives
-`github.com`, and it is found while locked); Android and the desktop leave it empty. See "For the owner".
+The site of a **new login** from an imported code was guessed on Mac and iPhone only ("GitHub" gave `github.com`), and the counts
+above still have that. Since `1cc7274` it is empty everywhere, as the owner decided. See "For the owner".
 
 ## Secrets
 
@@ -113,8 +113,9 @@ line a user edited by hand is refused by the SSH agent until corrected; the item
 
 ## For the owner
 
-Five decisions. Nothing here is coded. All five behaviours are in the released apps (read in `v26.6`), so a fix goes in the
-core **and** in the old Swift and Kotlin, which release builds still run. 1 and 2 were also run against the core.
+**Decided (decision 14, `reports/decisions.md`): the recommendation in each. Coded on `align-rules`, in the core and in the old
+Swift and Kotlin**: 1 `066825b`, 2 `d5d25f9`, 3 `1d052a1`, 4 `85ad723`, 5 `1cc7274`. The Swift was never compiled. "Today" below is
+what the released apps do (read in `v26.6`) until a release has these commits. Tests and counts: `reports/handoff/cloud/rules.md`.
 
 ### 1. A second imported code silently replaces the first: do this one first
 
@@ -200,8 +201,9 @@ The full suites, at `1dfbda6` (rules 1 to 3):
 
 - `9bfbc8c` pins and `1481ce7` codes: what were `7ee144e` and `016e49d` on `align-rules-wip`, same content, messages without "WIP"
 - `48ca43b` clippy: one line of the pins' test
+- `066825b` to `1cc7274`: the owner's five decisions, a commit each
 
-`align-rules-delete`, on `48ca43b`, a commit a rule: `1f36563` is the last. 26 files, 70 lines added, 805 removed.
+`align-rules-delete`, still on `48ca43b`, a commit a rule: `1f36563` is the last. 26 files, 70 lines added, 805 removed.
 
 Every Linux suite was run on both, on and off (counts, and the tests that ran out of time on a small machine: `reports/handoff/cloud/rules.md`).
 **Not run**: anything Apple on `9bfbc8c` or later. The Swift of the deletion branch was never compiled.
@@ -235,4 +237,4 @@ typechecks and the Apple harness need a Mac.
 ### Next
 
 1. On a Mac: `reports/handoff/cloud/rules.md`, "Needs a Mac". The deletion branch's six typechecks first.
-2. The owner's five decisions above; 1 (a lost code) first.
+2. `align-rules-delete` again, on the new tip: `reports/handoff/cloud/rules.md`, section 5.
