@@ -180,6 +180,20 @@ enum AgentTest {
         check(handedFill != nil && noWord.hasPrefix("Vulti has no word from the browser") && over.contains("has filled a form")
               && ended == "kept in Review for the user" && kept == 1, "a new password handed to a page is not dropped without word of it")
         for p in await session.contents.pending { try await session.resolve(p, .reject) }
+
+        // Two armed on one site: the one begun first is filled, not any.
+        var twins: [Entry] = []
+        for i in 0..<6 { twins.append(EntryList.new(site: "twin.example", username: "u\(i)", password: "password\(i)")) }
+        try await session.saveAll(twins)
+        w.answer = AgentChoice(ids: Set(twins.map(\.id)), minutes: 30)
+        _ = await tool(agent, "vulti_request_access", ["reason": "x"])
+        for t in twins {
+            _ = await tool(agent, "vulti_arm_fill", ["rotation_id": await begin(t), "form": "login"])
+            w.now = w.now.addingTimeInterval(1)
+        }
+        var order: [String] = []
+        for _ in twins { order.append(await agent.fill(host: "twin.example")?.username ?? "") }
+        check(order == twins.map(\.username), "armed on one site: the one begun first is filled first (\(order))")
         await agent.end()
     }
 

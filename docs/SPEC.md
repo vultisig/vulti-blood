@@ -2796,7 +2796,8 @@ kept in a history, 6.15), and a retired login can be restored (6.28).
    holds the value afterwards, in boxes on show. A fill is
    once per arm when a password goes in; a step where none did (only a
    username, or no usable field after all) leaves the rotation armed for
-   the rest of its two minutes. A `login` fill is the extension's normal fill; a `change` fill puts
+   the rest of its two minutes. Of two rotations armed for one site, the one
+   begun first is filled first. A `login` fill is the extension's normal fill; a `change` fill puts
    the current password into the current-password field and the new one
    into the new and confirm fields (by `autocomplete`, then labels, then
    order). The extension reports which fields it filled, never their

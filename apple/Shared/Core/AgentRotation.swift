@@ -1100,7 +1100,8 @@ actor AgentRotations {
             let alt = entries.first(where: { $0.id == r.entryId && !$0.deleted })?.altHosts ?? []
             return alt.contains { (try? normalizeHost(host: $0)) == site }
         }
-        guard var r = rotations.values.first(where: {
+        // Two armed on one site: the one begun first.
+        guard var r = rotations.values.sorted(by: { ($0.startedAt, $0.id) < ($1.startedAt, $1.id) }).first(where: {
             $0.state == .armed && ($0.armedUntil ?? .distantPast) > now && onSite($0)
                 && logins[$0.entryId]?.mayFill(on: site) == true
         }) else {
