@@ -4,6 +4,6 @@ Package {
     version: "0.1.0"
     entry: "mcp.main"
     caps: [.Fs, .Process, .Clock, .Env]
-    ffi: Ffi { symbols: ["vb_helpers_mcp"] }
-    deps: [Dep { name: "relay", source: .Path { path: "../relay" }, caps: [.Fs, .Process, .Clock, .Env], allow_ffi: true }]
+    ffi: Ffi { symbols: ["vb_helpers_mcp", "getenv", "unsetenv", "strlen", "write", "memset_s", "explicit_bzero"] }
+    deps: [Dep { name: "relay", source: .Path { path: "../relay" }, caps: [.Process, .Clock, .Env], allow_ffi: true }]
 }

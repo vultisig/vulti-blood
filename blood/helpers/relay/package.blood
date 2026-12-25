@@ -1,8 +1,8 @@
-// What the two relays share: frames, sockets, a scanner for one JSON line.
+// What the two relays share: frames, the app's socket, one member of a JSON message.
 Package {
     name: "relay"
     version: "0.1.0"
-    caps: [.Fs, .Process, .Clock, .Env]
+    caps: [.Process, .Clock, .Env]
     // std.os.Libc (read, write, Unix sockets); no C of our own.
     ffi: Ffi {}
 }

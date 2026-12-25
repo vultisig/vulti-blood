@@ -1,8 +1,9 @@
 //! The browser's native-messaging host in Blood: against
-//! apple/NativeHost/main.swift as it is, and, with crates/vulti-host as it is
-//! for the app behind it, against that host spoken to directly.
-//!   host sessions N SEED | sizes | dev-host N SEED | launch
-use serde_json::{json, Value};
+//! apple/NativeHost/main.swift as it is, byte for byte; against `vulti-relay`
+//! where Vulti's two agree by design; and, with crates/vulti-host as it is for
+//! the app behind it, against that host spoken to directly.
+//!   host sessions N SEED | rust N SEED | sizes | dev-host N SEED | launch
+use serde_json::json;
 use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::Mutex;
@@ -17,11 +18,12 @@ fn main() {
     let n = |i: usize, or: u64| a.get(i).map_or(or, |s| s.parse().expect("a number"));
     let dir = scratch("h");
     let bad = match a.get(1).map(String::as_str) {
-        Some("sessions") => sessions(&dir, n(2, 300), n(3, 1)),
+        Some("sessions") => sessions(&dir, n(2, 300), n(3, 1), "swift-host"),
+        Some("rust") => sessions(&dir, n(2, 300), n(3, 1), "vulti-relay"),
         Some("sizes") => sizes(&dir),
         Some("dev-host") => dev_host(&dir, n(2, 200), n(3, 1)),
         Some("launch") => launch(&dir),
-        _ => panic!("host sessions N SEED | sizes | dev-host N SEED | launch"),
+        _ => panic!("host sessions N SEED | rust N SEED | sizes | dev-host N SEED | launch"),
     };
     std::fs::remove_dir_all(&dir).unwrap();
     println!("{bad} mismatches");
@@ -32,8 +34,8 @@ fn framed(b: &[u8]) -> Vec<u8> {
     [&(b.len() as u32).to_ne_bytes()[..], b].concat()
 }
 
-/// The frames of a stream, and what is left of it.
-fn frames(mut b: &[u8]) -> (Vec<&[u8]>, &[u8]) {
+/// The whole frames of a stream.
+fn frames(mut b: &[u8]) -> Vec<&[u8]> {
     let mut all = vec![];
     while b.len() >= 4 {
         let n = u32::from_ne_bytes(b[..4].try_into().unwrap()) as usize;
@@ -43,18 +45,7 @@ fn frames(mut b: &[u8]) -> (Vec<&[u8]>, &[u8]) {
         all.push(&b[4..4 + n]);
         b = &b[4 + n..];
     }
-    (all, b)
-}
-
-fn own_error(f: &[u8]) -> Option<Value> {
-    let v: Value = serde_json::from_slice(f).ok()?;
-    (v == json!({"ok": false, "error": "Vulti app did not start"}) || v == json!({"ok": false, "error": "Vulti app closed"})).then_some(v)
-}
-
-/// The same bytes, but for the host's own errors (Swift: keys in any order).
-fn same_out(a: &[u8], b: &[u8]) -> bool {
-    let ((x, r), (y, q)) = (frames(a), frames(b));
-    r == q && x.len() == y.len() && x.iter().zip(&y).all(|(x, y)| x == y || own_error(x).is_some() && own_error(x) == own_error(y))
+    all
 }
 
 enum Step {
@@ -94,7 +85,7 @@ fn run(program: &str, dir: &Path, seed: u64, steps: &[Step]) -> (Vec<Vec<u8>>, p
                     }
                     rest = &rest[n..];
                 }
-                h.wait_out(|o| frames(o).0.len() >= *want, "frames");
+                h.wait_out(|o| frames(o).len() >= *want, "frames");
             }
         }
     }
@@ -102,16 +93,25 @@ fn run(program: &str, dir: &Path, seed: u64, steps: &[Step]) -> (Vec<Vec<u8>>, p
     (app.finish(), end)
 }
 
-fn pair(dir: &Path, seed: u64, steps: &[Step], what: &str) -> usize {
-    let (s, b) = (run("swift-host", dir, seed, steps), run("blood-native_host", dir, seed, steps));
-    let same = [s.0 == b.0, same_out(&s.1.out, &b.1.out), s.1.code == b.1.code && b.1.code == Some(0)];
+/// How often each of the host's own words came from the Blood.
+static WORDS: Mutex<[usize; 3]> = Mutex::new([0; 3]);
+
+fn pair(dir: &Path, other: &str, seed: u64, steps: &[Step], what: &str) -> usize {
+    let (s, b) = (run(other, dir, seed, steps), run("blood-native_host", dir, seed, steps));
+    for f in frames(&b.1.out) {
+        for (n, w) in WORDS.lock().unwrap().iter_mut().zip(["Vulti app did not start", "Vulti app closed", "Message too large"]) {
+            *n += (f == format!("{{\"ok\":false,\"error\":\"{w}\"}}").as_bytes()) as usize;
+        }
+    }
+    let same = [s.0 == b.0, s.1.out == b.1.out, s.1.code == b.1.code && b.1.code == Some(0)];
     if same != [true; 3] {
         println!("DIFFERS {what}: socket {} stdout {} exit {}: {} and {} connections, {} and {} bytes out", same[0], same[1], same[2], s.0.len(), b.0.len(), s.1.out.len(), b.1.out.len());
     }
     (same != [true; 3]) as usize
 }
 
-fn message(r: &mut Rng) -> Vec<u8> {
+/// One message; with `long`, some are past the limit.
+fn message(r: &mut Rng, long: bool) -> Vec<u8> {
     match r.below(10) {
         0 => vec![],
         1 => {
@@ -122,6 +122,10 @@ fn message(r: &mut Rng) -> Vec<u8> {
             let n = MAX - r.below(3) as usize;
             r.bytes(n)
         }
+        3 if long && r.chance(1, 5) => {
+            let over = *r.pick(&[3, 1 << 16, 3 << 20]);
+            vec![b'l'; MAX + 1 + r.below(over) as usize]
+        }
         3 => {
             let j = gen::json(r, 3);
             gen::damage(r, &j)
@@ -130,7 +134,7 @@ fn message(r: &mut Rng) -> Vec<u8> {
     }
 }
 
-fn sessions(dir: &Path, n: u64, seed: u64) -> usize {
+fn sessions(dir: &Path, n: u64, seed: u64, other: &str) -> usize {
     let (mut bad, mut messages, mut ends) = (0, 0, [0; 4]);
     for k in 0..n {
         let mut r = Rng::new(vb_helpers::hash(seed, &k.to_le_bytes()));
@@ -139,10 +143,10 @@ fn sessions(dir: &Path, n: u64, seed: u64) -> usize {
         for _ in 0..r.range(1, 8) {
             let mut b = vec![];
             for _ in 0..r.below(12) {
-                b.extend(framed(&message(&mut r)));
+                b.extend(framed(&message(&mut r, other == "swift-host")));
                 want += 1;
             }
-            messages = messages + frames(&b).0.len();
+            messages = messages + frames(&b).len();
             steps.push(Step::Send(b, want));
             if r.chance(1, 3) {
                 steps.push(if r.chance(1, 2) { Step::Up } else { Step::Down });
@@ -154,33 +158,40 @@ fn sessions(dir: &Path, n: u64, seed: u64) -> usize {
         let after = framed(b"{\"type\":\"status\"}");
         let last = match how {
             0 => vec![],
-            1 => [&(MAX as u32 + 1 + (r.next_u64() as u32 >> r.range(1, 20)).min(u32::MAX - MAX as u32 - 1)).to_ne_bytes()[..], &after].concat(),
+            // Longer than what comes; or, past 64 MiB, no frame at all.
+            1 => [&(MAX as u32 + 1 + (r.next_u64() as u32 >> r.range(0, 11)).min(u32::MAX - MAX as u32 - 1)).to_ne_bytes()[..], &after].concat(),
             2 => vec![1; r.range(1, 3) as usize],
             _ => [&100u32.to_ne_bytes()[..], &vec![b'x'; r.below(100) as usize]].concat(),
         };
         steps.push(Step::Send(last, want));
-        bad += pair(dir, seed ^ k, &steps, &format!("session {k}"));
+        bad += pair(dir, other, seed ^ k, &steps, &format!("session {k}"));
     }
-    println!("{n} sessions, {messages} messages; ended by EOF {}, too long {}, a cut length {}, a cut message {}", ends[0], ends[1], ends[2], ends[3]);
+    println!("{n} sessions, {messages} messages; ended by EOF {}, too long {}, a cut length {}, a cut message {}; {}", ends[0], ends[1], ends[2], ends[3], words());
     bad
+}
+
+fn words() -> String {
+    let [a, b, c] = *WORDS.lock().unwrap();
+    format!("the Blood said \"did not start\" {a} times, \"closed\" {b}, \"too large\" {c}")
 }
 
 /// Both ways at the limit and past it.
 fn sizes(dir: &Path) -> usize {
     let mut bad = 0;
-    for n in [0, 1, MAX - 1, MAX, MAX + 1, MAX + 2, 64 << 20] {
-        // The browser's message; one past the limit ends the host unanswered.
+    let all = [0, 1, MAX - 1, MAX, MAX + 1, MAX + 2, 2 * MAX, 2 * MAX + 1, 64 << 20, (64 << 20) + 1];
+    for n in all {
+        // The browser's message; one past the limit is refused, and past 64 MiB ends the host.
         let mut b = framed(&vec![b'q'; n]);
         b.extend(framed(b"\"sync-\""));
-        let want = if n <= MAX { 2 } else { 0 };
-        bad += pair(dir, 5, &[Step::Up, Step::Send(b, want)], &format!("a message of {n}"));
+        let want = if n <= 64 << 20 { 2 } else { 0 };
+        bad += pair(dir, "swift-host", 5, &[Step::Up, Step::Send(b, want)], &format!("a message of {n}"));
     }
     // The app's: act() answers some frames past the limit.
     let claims = |f: &[u8]| matches!(act(9, f), Act::Broken(n, _) if n as usize > MAX);
     let ask: Vec<Vec<u8>> = (0..4000u32).map(|i| i.to_string().into_bytes()).filter(|f| claims(f)).take(40).collect();
     let b: Vec<u8> = ask.iter().flat_map(|f| framed(f)).collect();
-    bad += pair(dir, 9, &[Step::Up, Step::Send(b, ask.len())], "replies past the limit");
-    println!("7 message sizes, {} replies past the limit", ask.len());
+    bad += pair(dir, "swift-host", 9, &[Step::Up, Step::Send(b, ask.len())], "replies past the limit");
+    println!("{} message sizes, {} replies past the limit; {}", all.len(), ask.len(), words());
     bad
 }
 
@@ -256,15 +267,16 @@ fn dev_host(dir: &Path, n: u64, seed: u64) -> usize {
     bad
 }
 
-/// The launch stub, watched: only a host inside `<x>.app/Contents/MacOS` asks
+/// What starts the app, watched, with a script in place of `/usr/bin/open`: only a helper inside `<x>.app/Contents/MacOS` asks
 /// for its app, never for an agent's fill, and then waits for the socket.
 fn launch(dir: &Path) -> usize {
     let mut bad = 0;
-    let cases: [(&str, &str, bool, &str, bool); 9] = [
+    let cases: [(&str, &str, bool, &str, bool); 10] = [
         ("blood-native_host", "X.app/Contents/MacOS", true, r#"{"type":"status"}"#, true),
         ("blood-native_host", "X.app/Contents/MacOS", true, "no json", true),
         ("blood-native_host", "X.app/Contents/MacOS", true, r#"{"type":"agent-fill","host":"a.example"}"#, false),
         ("blood-native_host", "X.app/Contents/MacOS", true, r#"{"x":1, "type" : "code-ask-status"}"#, false),
+        ("blood-native_host", "X.app/Contents/MacOS", true, r#"{"type":"agent-sites","hosts":["a.example"]}"#, false),
         ("blood-native_host", "X.app/Contents/MacOS", false, r#"{"type":"status"}"#, true),
         ("blood-native_host", "X/Contents/MacOS", true, r#"{"type":"status"}"#, false),
         ("blood-mcp", "X.app/Contents/MacOS", true, r#"{"id":"sync-1"}"#, true),
@@ -278,16 +290,18 @@ fn launch(dir: &Path) -> usize {
         std::fs::create_dir_all(d.join("home")).unwrap();
         let exe = at.join("helper");
         std::fs::copy(bin(program), &exe).unwrap();
-        let log = d.join("stubs");
+        let (log, open) = (d.join("opened"), d.join("open"));
+        std::fs::write(&open, format!("#!/bin/sh\necho \"$*\" > '{}'\n", log.display())).unwrap();
+        std::fs::set_permissions(&open, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
         let mut app = App::new(&d.join("a"), 1);
         let mut c = proc::command(&exe, &d, &d.join("a"));
-        c.env("VULTI_HELPER_STUB_LOG", &log);
+        c.env("VULTI_HELPER_OPEN", &open);
         let mut h = proc::Helper::start(&mut c);
         let mcp = program.ends_with("mcp");
         h.send(&if mcp { format!("{line}\n").into_bytes() } else { framed(line.as_bytes()) });
         let began = std::time::Instant::now();
         if asks {
-            while !log.exists() && began.elapsed().as_secs() < 5 {
+            while std::fs::read(&log).unwrap_or_default().is_empty() && began.elapsed().as_secs() < 5 {
                 std::thread::sleep(std::time::Duration::from_millis(5));
             }
             if comes {
@@ -300,7 +314,7 @@ fn launch(dir: &Path) -> usize {
         let out = String::from_utf8_lossy(&h.end().out).into_owned();
         let noted = std::fs::read_to_string(&log).unwrap_or_default();
         let real = std::fs::canonicalize(&d).unwrap();
-        let want = if asks { format!("launch {}\n", real.join("X.app").display()) } else { String::new() };
+        let want = if asks { format!("-g {}\n", real.join("X.app").display()) } else { String::new() };
         let failed = out.contains("did not start");
         let ok = noted == want && failed == !(asks && comes) && (!asks || comes || (19..23).contains(&took.as_secs()));
         println!("{program} in {place}, {line}: asked for the app {}, {} after {} ms", !noted.is_empty(), if failed { "not reached" } else { "reached" }, took.as_millis());

@@ -1,30 +1,24 @@
 namespace native_host
 
-/// The helper of this experiment: the socket the test names, and stubs for what
-/// only a shipped helper may do.
-layer Real(move socket: str, move app: str): relay.Outside needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
+/// The app of this experiment: the socket the test names, and the program it
+/// names to start it.
+layer Real(move socket: str, move app: str): relay.Outside needs { std.sys.Env, std.sys.Process, std.os.Libc } {
     fn connect() -> Option<std.os.Fd> { relay.connect(socket) }
     fn app() -> Option<str> { if app.is_empty() { .None } else { .Some(app.clone()) } }
-    fn launch(app: str) -> bool { relay.note("launch $app") }
-    // The browser starts a new host itself: this one never runs its replacement.
-    fn stamp() -> Option<relay.Stamp> { .None }
-    fn replace(line: [u8]) -> bool { false }
+    fn launch(app: str) -> bool { relay.open_app(app) }
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.SystemFs, std.sys.SystemProcess, std.sys.SystemEnv, std.sys.Clock.Live, std.os.Libc } {
+    provide { std.sys.SystemProcess, std.sys.SystemEnv, std.sys.Clock.Live, std.os.Libc } {
         let .Some(socket) = relay.test_socket("VULTI_BROWSER_SOCKET") else {
             std.os.write_stderr("vulti-native-host (Blood experiment): VULTI_BROWSER_SOCKET is not set; it never uses the app's own socket\n")
             return 2
         }
-        let exe = relay.own_path() ?? ""
-        let app = relay.enclosing_app(exe) ?? ""
+        let app = relay.enclosing_app(relay.own_path() ?? "") ?? ""
         let quiet = try { std.sys.ignore_sigpipe_scoped()? } catch { std.os.Errno { .. } => return 1 }
         let input = std.os.from_raw(0)
         let output = std.os.from_raw(1)
-        provide { Real(move socket, move app) } {
-            run(input, output)
-        }
+        provide { Real(move socket, move app) } { run(input, output) }
         let _ = std.os.into_raw(move input)
         let _ = std.os.into_raw(move output)
         std.sys.SigpipeGuard.restore(move quiet)

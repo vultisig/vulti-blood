@@ -1,15 +1,14 @@
 // vulti-native-host: the browser's native-messaging host for Vulti, a port of
 // apple/NativeHost/main.swift. It holds no keys and makes no decisions: it
 // relays each length-prefixed JSON message from the browser (stdin) to the
-// running Vulti app over a Unix domain socket, and the reply back (stdout),
-// starting the app first if it is not running.
-//
-// A message is at most 1 MiB each way: what browsers take from a host, and less
-// than they send one. More, or a frame cut short, ends the host. A message and
-// its reply are wiped before the next is read. Nothing is logged.
-//
-// STUB: starting the app (relay/app.blood).
+// running Vulti app over a Unix domain socket and the reply back (stdout),
+// starting the app first if it is not running. A message and its reply go
+// through memory that is wiped after them. One over 1 MiB is refused, and the
+// next one is read as usual. Nothing is logged.
 namespace native_host
+
+/// The most Chrome sends to a native host in one message: a longer length is no frame.
+const MAX_CHROME: u64 = 67108864
 
 /// Messages from `input` to the app, replies back on `output`, until the browser
 /// closes the pipe or sends what is no frame.
@@ -17,18 +16,25 @@ pub fn run(input: std.os.Fd, output: std.os.Fd) needs { relay.Outside, std.sys.C
     let app: Option<std.os.Fd> = .None
     let message = relay.frame_room()
     let reply = relay.frame_room()
-    while relay.read_frame(input, mut message) == .Frame {
-        if app.is_none() {
-            let none = std.mem.replace(mut app, relay.reach(starts_app(relay.body(message))))
-            if move none is .Some(s) { std.os.close_quiet(move s) }
+    loop {
+        let got = relay.read_frame(input, MAX_CHROME, mut message)
+        if got == .End { break }
+        if got == .TooLong {
+            relay.set_frame(mut reply, "{\"ok\":false,\"error\":\"Message too large\"}")
+        } else {
+            if app.is_none() {
+                let none = std.mem.replace(mut app, relay.reach(starts_app(relay.body(message))))
+                if move none is .Some(s) { std.os.close_quiet(move s) }
+            }
+            if app.is_none() {
+                relay.set_frame(mut reply, "{\"ok\":false,\"error\":\"Vulti app did not start\"}")
+            } else if !exchange(app, message, mut reply) {
+                if move std.mem.take(mut app) is .Some(s) { std.os.close_quiet(move s) }
+                relay.set_frame(mut reply, "{\"ok\":false,\"error\":\"Vulti app closed\"}")
+            }
         }
-        let reached = app.is_some()
-        if !exchange(app, mut message, mut reply) {
-            if move std.mem.take(mut app) is .Some(s) { std.os.close_quiet(move s) }
-            relay.start_frame(mut reply)
-            reply.push_str(if reached { "{\"ok\":false,\"error\":\"Vulti app closed\"}" } else { "{\"ok\":false,\"error\":\"Vulti app did not start\"}" })
-        }
-        let _ = relay.write_frame(output, mut reply)
+        message.truncate_zeroize(0)
+        let _ = relay.write_all(output, reply)
         reply.truncate_zeroize(0)
     }
     if move app is .Some(s) { std.os.close_quiet(move s) }
@@ -36,28 +42,23 @@ pub fn run(input: std.os.Fd, output: std.os.Fd) needs { relay.Outside, std.sys.C
     reply.zeroize()
 }
 
-/// The message to the app and its reply; false when there is no app, or it is gone.
-fn exchange(app: Option<std.os.Fd>, mut message: std.bytes.Bytes, mut reply: std.bytes.Bytes) -> bool needs { std.os.Libc } {
+/// The message to the app and its reply; false when the app is gone.
+fn exchange(app: Option<std.os.Fd>, message: std.bytes.Bytes, mut reply: std.bytes.Bytes) -> bool needs { std.os.Libc } {
     let .Some(s) = app else { return false }
-    relay.write_frame(s, mut message) && relay.read_frame(s, mut reply) == .Frame
+    relay.write_all(s, message) && relay.read_frame(s, 0, mut reply) == .Frame
 }
 
 /// The extension asks for an agent fill on every page with a password field
 /// (docs/SPEC.md 6.22), and polls a member's ask for a code (6.30): never a
 /// reason to start the app.
 fn starts_app(message: [u8]) -> bool {
-    if !relay.is_utf8(message) { return true }
-    let s = relay.Scan.new("\"type\"")
-    s.feed(message)
-    let m = s.done()
-    let starts = !m.begins("\"agent-") && !m.says("\"code-ask-status\"")
-    m.wipe()
-    starts
+    !relay.begins("\"type\"", message, "\"agent-") && !relay.says("\"type\"", message, "\"code-ask-status\"")
 }
 
 test "agent fills never start the app" {
     assert !starts_app(b"{\"type\":\"agent-fill\",\"host\":\"example.com\"}")
     assert !starts_app(b"{\"rotation\":\"r\", \"type\" : \"agent-filled\"}")
+    assert !starts_app(b"{\"type\":\"agent-sites\",\"hosts\":[\"a.b.com\"]}")
     assert !starts_app(b"{\"type\":\"code-ask-status\",\"id\":\"1\"}")
     assert starts_app(b"{\"type\":\"code-ask\"}")
     assert starts_app(b"{\"type\":\"query\",\"x\":{\"type\":\"agent-fill\"}}")

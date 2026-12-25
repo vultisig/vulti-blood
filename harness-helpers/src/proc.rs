@@ -70,6 +70,18 @@ impl Helper {
     pub fn wait_for(&self, text: &[u8], from: usize) -> usize {
         self.wait(|o| o.len() >= from && o[from..].windows(text.len()).any(|w| w == text), &String::from_utf8_lossy(text))
     }
+    /// Whether `text` is in what came out from `from` on within `ms`.
+    pub fn came(&self, text: &[u8], from: usize, ms: u64) -> bool {
+        let end = Instant::now() + Duration::from_millis(ms);
+        let mut o = self.out.0.lock().unwrap();
+        loop {
+            if o.0.len() >= from && o.0[from..].windows(text.len()).any(|w| w == text) {
+                return true;
+            }
+            let Some(left) = end.checked_duration_since(Instant::now()) else { return false };
+            o = self.out.1.wait_timeout(o, left).unwrap().0;
+        }
+    }
     pub fn wait_len(&self, n: usize) -> usize {
         self.wait(|o| o.len() >= n, "length")
     }

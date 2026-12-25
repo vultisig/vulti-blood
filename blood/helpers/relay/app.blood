@@ -1,16 +1,12 @@
-// Reaching the Vulti app: its socket, starting it, and the two things only a
-// shipped helper may do (start the app, run the file that replaced it), which
-// are stubs here that a test can watch.
+// Reaching the Vulti app: its socket, and starting it (a port of the rest of
+// apple/Helpers/Relay.swift).
 namespace relay
 
 /// How long a started app has to open its socket, and how often that is tried.
 const START_WAIT_NS: u64 = 20000000000
 const RETRY_NS: i64 = 200000000
 
-/// Which file the helper is: an update puts another in its place.
-@derive(Copy, Eq) pub struct Stamp { pub inode: u64, pub modified: i64 }
-
-/// What lies outside the helper.
+/// The app, as a helper sees it.
 pub service Outside {
     /// The app's socket, connected.
     fn connect() -> Option<std.os.Fd> from {}
@@ -18,11 +14,6 @@ pub service Outside {
     fn app() -> Option<str> from {}
     /// Starts the app in the background.
     fn launch(app: str) -> bool
-    /// The helper's file as it is now.
-    fn stamp() -> Option<Stamp>
-    /// Runs the file that is there now in this process, with `line` to send
-    /// first. Returns only if that is not possible.
-    fn replace(line: [u8]) -> bool
 }
 
 /// The app's socket; with `start`, the app is started when it does not answer.
@@ -46,40 +37,30 @@ pub fn enclosing_app(exe: str) -> Option<str> from {} {
     if at.ends_with(".app") && at.len() > 4 && !at.ends_with("/.app") { .Some(move at) } else { .None }
 }
 
-pub fn stamp_of(path: str) -> Option<Stamp> needs { std.sys.Fs } {
-    try {
-        let st = std.sys.Fs.stat(path)?
-        .Some(Stamp { inode: st.inode, modified: st.modified.ns / 1000000000 })
-    } catch { std.sys.IoError { .. } => .None }
-}
-
-// ------------------------------------------------- the stubs of this experiment
-
-/// The socket named by the variable `name`, and nothing else: this experiment
-/// never goes to the place the real app listens at. A shipped helper would read
-/// the variable in debug builds only and else use that place.
-pub fn test_socket(name: str) -> Option<str> needs { std.sys.Env } {
-    let path = std.sys.Env.var(name)?
-    if path.is_empty() { .None } else { .Some(path) }
+/// This program's file, its links followed.
+pub fn own_path() -> Option<str> needs { std.sys.Process } {
+    try { .Some(std.sys.Process.self_path()?) } catch { std.sys.IoError { .. } => .None }
 }
 
 pub fn connect(path: str) -> Option<std.os.Fd> from {} needs { std.os.Libc } {
     try { .Some(move std.os.unix_connect(path)?) } catch { std.os.Errno { .. } => .None }
 }
 
-/// Instead of an action only a shipped helper may take: its name, on a line of
-/// the file `VULTI_HELPER_STUB_LOG` names. True when it was written.
-pub fn note(action: str) -> bool needs { std.sys.Env, std.sys.Fs } {
-    let .Some(path) = std.sys.Env.var("VULTI_HELPER_STUB_LOG") else { return false }
-    try {
-        let fd = std.sys.Fs.open(path, std.sys.OpenHow.Append)?
-        defer std.sys.Fs.close_quiet(move fd)
-        std.sys.Fs.write_all(fd, "$action\n")?
-        true
-    } catch { std.sys.IoError { .. } => false }
-}
+// ------------------------------------ what this experiment does another way
 
-/// This program's file, its links followed.
-pub fn own_path() -> Option<str> needs { std.sys.Process, std.sys.Fs } {
-    try { .Some(std.sys.Fs.resolve(std.sys.Process.self_path()?)?) } catch { std.sys.IoError { .. } => .None }
+/// The socket named by the variable `name`, and nothing else: this experiment
+/// never goes to the place the real app listens at. A shipped helper would read
+/// the variable in debug builds only and else use that place.
+pub fn test_socket(name: str) -> Option<str> needs { std.sys.Env } { std.sys.Env.var_non_empty(name) }
+
+/// Starts `app` as `/usr/bin/open -g` does, with the program the variable
+/// `VULTI_HELPER_OPEN` names in place of `/usr/bin/open`; without it nothing is
+/// started. This experiment never opens a real app.
+pub fn open_app(app: str) -> bool needs { std.sys.Env, std.sys.Process } {
+    let .Some(open) = std.sys.Env.var_non_empty("VULTI_HELPER_OPEN") else { return false }
+    let run = std.sys.command(open)
+    run.args = ["-g", app.clone()]
+    run.stdout = .Null
+    run.stderr = .Null
+    try { let _ = std.sys.Process.run_status(run)?; true } catch { std.sys.IoError { .. } => false }
 }

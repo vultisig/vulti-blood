@@ -10,7 +10,7 @@ libc = "0.2"
 # Error replies and tool results are compared as JSON values where the original
 # writes its keys in no fixed order.
 serde = "1"
-serde_json = "1"
+serde_json = { version = "1", features = ["raw_value"] }
 # The SSH reference: vulti-core as hardened on Vulti's branch harden-quick.
 vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti", rev = "fac1e20a65c6e7a2d14db4208e043deb25352c65" }
 # The test agent's throwaway keys, by the crates Vulti itself uses.

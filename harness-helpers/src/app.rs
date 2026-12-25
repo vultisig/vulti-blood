@@ -22,6 +22,8 @@ pub enum Act {
     Close,
     /// A header that claims this much, then this many bytes, then closed.
     Broken(u32, usize),
+    /// This, with a header that claims a little more, then closed.
+    CutShort(Vec<u8>),
     /// Part of the header only.
     HeaderPart(usize),
 }
@@ -172,6 +174,10 @@ fn serve(mut s: &UnixStream, i: usize, seen: Arc<Mutex<Seen>>, rule: Rule) {
             Act::Close => false,
             Act::Broken(claims, n) => {
                 let _ = s.write_all(&[&claims.to_le_bytes()[..], &vec![b'x'; n]].concat());
+                false
+            }
+            Act::CutShort(b) => {
+                let _ = s.write_all(&[&(b.len() as u32 + 9).to_le_bytes()[..], &b].concat());
                 false
             }
             Act::HeaderPart(n) => {

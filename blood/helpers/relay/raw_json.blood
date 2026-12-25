@@ -1,0 +1,223 @@
+// One member of a JSON object, found as bytes: neither the value nor what is
+// beside it is copied or read as a number. A port of apple/Shared/Core/RawJSON.swift.
+// The relays pass on messages with passwords in them and need only a word of
+// each; and a JSON-RPC id goes back exactly as it was sent.
+namespace relay
+
+/// Where a value is in the text it was found in: `from..to`.
+@derive(Copy, Eq) pub struct Range { pub from: u64, pub to: u64 }
+
+/// Values that may be open inside a member's value.
+const MAX_OPEN: u64 = 512
+
+/// Where the value of the object's member `key` is in `b`. `.None`: no such
+/// member, or the text is not one JSON object. A key given twice: the last one.
+/// `cut`: the text may end early (the start of a message that is too long); a
+/// member that is there whole is then found. `key`: letters, with its quotes.
+pub fn member(key: str, b: [u8], cut: bool) -> Option<Range> {
+    let found: Option<Range> = .None
+    if object(key, b, mut found) || cut { found } else { .None }
+}
+
+/// Whether the member `key` is the text `want`. Both with their quotes.
+pub fn says(key: str, b: [u8], want: str) -> bool {
+    let .Some(r) = member(key, b, false) else { return false }
+    text_is(b[r.from..r.to], want, true)
+}
+
+/// Whether the member `key` is a text that begins as `want` does (given with
+/// its first quote).
+pub fn begins(key: str, b: [u8], want: str) -> bool {
+    let .Some(r) = member(key, b, false) else { return false }
+    text_is(b[r.from..r.to], want, false) && is_text(b[r.from..r.to])
+}
+
+/// A JSON-RPC request's id as it was sent. `.None`: a notification (no id, or null).
+pub fn request_id(b: [u8], cut: bool) -> Option<Range> {
+    let r = member("\"id\"", b, cut)?
+    let id: [u8] = b[r.from..r.to]
+    if std.bytes.eq(id, b"null") || !is_utf8(id) { .None } else { .Some(r) }
+}
+
+pub fn is_utf8(text: [u8]) -> bool {
+    try { std.bytes.validate_utf8(text)?; true } catch { std.Malformed { .. } => false }
+}
+
+/// Whether the text `raw`, as written with its quotes, says `want` (letters,
+/// with its quotes); without `whole`, only that it begins with it.
+fn text_is(raw: [u8], want: [u8], whole: bool) -> bool {
+    let i: u64 = 0
+    for w in want {
+        if i >= raw.len() { return false }
+        if raw[i] != '\\' {
+            if raw[i] != w { return false }
+            i = i + 1
+            continue
+        }
+        // A letter is only ever written as \u00xx.
+        if raw.len() - i < 6 || raw[i + 1] != 'u' || unit(raw, i + 2) != w.to_u32() { return false }
+        i = i + 6
+    }
+    !whole || i == raw.len()
+}
+
+/// The value of the four hex digits at `at`.
+fn unit(raw: [u8], at: u64) -> u32 {
+    let x: u32 = 0
+    for k in at..at + 4 { x = (x << 4) | (std.enc.hex_nibble(raw[k]) ?? 0).to_u32() }
+    x
+}
+
+/// Whether the string `raw`, already read by [[string]], can be text: UTF-8, and
+/// each half of a surrogate pair with its other.
+fn is_text(raw: [u8]) -> bool {
+    let high = false
+    let i: u64 = 0
+    while i < raw.len() {
+        let escape = raw[i] == '\\'
+        let u = if escape && raw[i + 1] == 'u' { unit(raw, i + 2) } else { 0 }
+        if (u >= 0xDC00 && u <= 0xDFFF) != high { return false }
+        high = u >= 0xD800 && u <= 0xDBFF
+        i = i + (if !escape { 1 } else if raw[i + 1] == 'u' { 6 } else { 2 })
+    }
+    is_utf8(raw)
+}
+
+// RFC 8259 over bytes. Each reads on from `i`; false where the text is not JSON.
+
+/// One object and nothing after it.
+fn object(key: str, b: [u8], mut found: Option<Range>) -> bool {
+    let i: u64 = 0
+    space(b, mut i)
+    if !take(b, mut i, '{') { return false }
+    space(b, mut i)
+    if !take(b, mut i, '}') {
+        loop {
+            space(b, mut i)
+            let name = i
+            if !string(b, mut i) { return false }
+            let mine = text_is(b[name..i], key, true)
+            space(b, mut i)
+            if !take(b, mut i, ':') { return false }
+            space(b, mut i)
+            let from = i
+            if !value(b, mut i) { return false }
+            let to = i
+            space(b, mut i)
+            // A number at the end of a cut text may go on: only what is followed counts.
+            let more = take(b, mut i, ',')
+            if !more && !take(b, mut i, '}') { return false }
+            if mine { found = .Some(Range { from, to }) }
+            if !more { break }
+        }
+    }
+    space(b, mut i)
+    i == b.len()
+}
+
+fn space(b: [u8], mut i: u64) {
+    while i < b.len() && (b[i] == ' ' || b[i] == '\n' || b[i] == '\r' || b[i] == '\t') { i = i + 1 }
+}
+
+fn take(b: [u8], mut i: u64, c: u8) -> bool {
+    if i >= b.len() || b[i] != c { return false }
+    i = i + 1
+    true
+}
+
+fn word(b: [u8], mut i: u64, w: str) -> bool {
+    if b.len() - i < w.len() || !std.bytes.eq(b[i..i + w.len()], w) { return false }
+    i = i + w.len()
+    true
+}
+
+fn string(b: [u8], mut i: u64) -> bool {
+    if !take(b, mut i, '"') { return false }
+    while i < b.len() {
+        let c = b[i]
+        i = i + 1
+        if c == '"' { return true }
+        if c < 0x20 { return false }
+        if c != '\\' { continue }
+        if i >= b.len() { return false }
+        let e = b[i]
+        i = i + 1
+        if e == 'u' {
+            for _ in 0..4 {
+                if i >= b.len() || std.enc.hex_nibble(b[i]).is_none() { return false }
+                i = i + 1
+            }
+        } else if std.bytes.find_byte(b"\"\\/bfnrt", 0, 8, e) == 8 { return false }
+    }
+    false
+}
+
+fn digits(b: [u8], mut i: u64) -> bool {
+    let from = i
+    while i < b.len() && b[i] >= '0' && b[i] <= '9' { i = i + 1 }
+    i > from
+}
+
+fn number(b: [u8], mut i: u64) -> bool {
+    let _ = take(b, mut i, '-')
+    if !take(b, mut i, '0') && !digits(b, mut i) { return false }
+    if take(b, mut i, '.') && !digits(b, mut i) { return false }
+    if take(b, mut i, 'e') || take(b, mut i, 'E') {
+        if !take(b, mut i, '+') { let _ = take(b, mut i, '-') }
+        if !digits(b, mut i) { return false }
+    }
+    true
+}
+
+/// A value; what is open inside it is kept as a bit each (an object's is 1), so
+/// nothing recurses.
+fn value(b: [u8], mut i: u64) -> bool {
+    let objects: [u64; 8] = [0; 8]
+    let open: u64 = 0
+    loop {
+        space(b, mut i)
+        if i >= b.len() || open >= MAX_OPEN { return false }
+        let c = b[i]
+        if c == '{' || c == '[' {
+            i = i + 1
+            space(b, mut i)
+            if !take(b, mut i, if c == '{' { '}' } else { ']' }) {
+                let bit = 1u64 << (open % 64)
+                objects[open / 64] = if c == '{' { objects[open / 64] | bit } else { objects[open / 64] & ~bit }
+                open = open + 1
+                if c == '{' && !name(b, mut i) { return false }
+                continue
+            }
+        } else {
+            let ok = match c {
+                '"' => string(b, mut i),
+                't' => word(b, mut i, "true"),
+                'f' => word(b, mut i, "false"),
+                'n' => word(b, mut i, "null"),
+                _ => number(b, mut i),
+            }
+            if !ok { return false }
+        }
+        // A value has ended: close what ends with it, or go on to the next one.
+        loop {
+            if open == 0 { return true }
+            let in_object = (objects[(open - 1) / 64] >> ((open - 1) % 64)) & 1 == 1
+            space(b, mut i)
+            if take(b, mut i, if in_object { '}' } else { ']' }) {
+                open = open - 1
+                continue
+            }
+            if !take(b, mut i, ',') { return false }
+            if in_object && !name(b, mut i) { return false }
+            break
+        }
+    }
+}
+
+/// A member's name and its colon.
+fn name(b: [u8], mut i: u64) -> bool {
+    space(b, mut i)
+    if !string(b, mut i) { return false }
+    space(b, mut i)
+    take(b, mut i, ':')
+}

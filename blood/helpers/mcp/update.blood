@@ -1,0 +1,97 @@
+// After an update: the file that replaced the helper's runs in this process, and
+// gets what was read and not answered.
+namespace mcp
+
+/// Set across an exec: the descriptor with the lines read and not answered (only its number).
+const HANDOVER: str = "VULTI_MCP_HANDOVER"
+/// Set across an exec: the client had a session with the app before.
+const SEEN: str = "VULTI_MCP_SEEN"
+
+/// Which file the helper is: an update puts another in its place.
+@derive(Copy, Eq) pub struct Stamp { inode: u64, modified: i64 }
+
+/// Where the updated helper comes from.
+pub service Update {
+    /// The helper's file as it is now.
+    fn stamp() -> Option<Stamp>
+    /// Runs the file that is there now in this process, with the lines in
+    /// `handed`. False, and only then does it return: that is not possible.
+    fn exec(handed: std.os.Fd) -> bool
+}
+
+/// The helper at `path`, and `path` run anew.
+pub layer File(move path: str): Update needs { std.sys.Env, std.sys.Fs, std.sys.ProcSys, std.os.Libc } {
+    fn stamp() -> Option<Stamp> {
+        try {
+            let st = std.sys.Fs.stat(path)?
+            .Some(Stamp { inode: st.inode, modified: st.modified.ns / 1000000000 })
+        } catch { std.sys.IoError { .. } => .None }
+    }
+    fn exec(handed: std.os.Fd) -> bool {
+        let raw = handed.borrow().raw_fd()
+        let words: Vec<str> = [if std.os.argv0_bytes() is .Some(b) { b.into_str_lossy() } else { path.clone() }]
+        for w in std.os.args() { words.push(w.clone()) }
+        try {
+            let env = std.sys.Env.snapshot().set(HANDOVER, "$raw")?.set(SEEN, "1")?
+            // Every other descriptor but stdin, stdout and stderr closes in an exec.
+            let _ = std.os.Libc.fcntl(raw, std.os.F_SETFD, 0)?
+            std.sys.exec_replace(path, words, env)?
+            false
+        } catch { std.os.Errno { .. } | std.Malformed { .. } => false }
+    }
+}
+
+/// What the helper before an exec left: its lines, each a descriptor to read
+/// in turn, and whether the client had a session with the app before.
+pub struct Before { pub from: Vec<i32>, pub seen: bool }
+
+/// This process's own environment, where a variable is: read in place, so that
+/// what is wiped there is nowhere else.
+@target(os: "linux", os: "macos")
+pub extern service Own {
+    fn getenv(name: std.ffi.CStr) -> Option<std.ffi.MutPtr<u8>> = "getenv"
+    fn unsetenv(name: std.ffi.CStr) -> i32 = "unsetenv"
+    fn strlen(s: std.ffi.MutPtr<u8>) -> std.ffi.CSize = "strlen"
+    fn write(fd: i32, from: std.ffi.MutPtr<u8>, count: std.ffi.CSize) -> i64 = "write"
+    @target(os: "macos")
+    fn memset_s(s: std.ffi.MutPtr<u8>, room: std.ffi.CSize, c: i32, n: std.ffi.CSize) -> i32 = "memset_s"
+    @target(os: "linux")
+    fn explicit_bzero(s: std.ffi.MutPtr<u8>, n: std.ffi.CSize) = "explicit_bzero"
+}
+
+pub fn before() -> Before needs { Own, std.sys.Env, std.os.Libc } {
+    let from: Vec<i32> = []
+    if std.sys.Env.var(HANDOVER) is .Some(v) {
+        let raw = std.text.parse_i64(v) ?? -1
+        if raw > 2 && raw <= 65535 && is_open(raw.to_i32()) { from.push(raw.to_i32()) }
+    }
+    let seen = std.sys.Env.var_bytes(SEEN).is_some()
+    if take_pending() is .Some(raw) { from.push(raw) }
+    let _ = Own.unsetenv(c"VULTI_MCP_HANDOVER")
+    let _ = Own.unsetenv(c"VULTI_MCP_SEEN")
+    Before { from: move from, seen }
+}
+
+/// Whether `raw` is a descriptor; it is closed in a later exec then.
+fn is_open(raw: i32) -> bool needs { std.os.Libc } {
+    try { std.sys.close_on_exec(raw)?; true } catch { std.os.Errno { .. } => false }
+}
+
+/// The line that a helper of 0.1.12 or before left in `VULTI_MCP_PENDING`, in a
+/// socket; wiped where `ps e` reads it.
+fn take_pending() -> Option<i32> needs { Own, std.os.Libc } {
+    let at = Own.getenv(c"VULTI_MCP_PENDING")?
+    let size = Own.strlen(at)
+    let n = size.to_u64()
+    let raw: Option<i32> = if n > relay.MAX_FRAME { .None } else {
+        try {
+            let (out, into) = std.os.unix_pair()?
+            let whole = make_room(out, into) && (n == 0 || Own.write(into.borrow().raw_fd(), at, size) == n.to_i64()) && relay.write_all(into, b"\n")
+            std.os.close_quiet(move into)
+            if whole { .Some(std.os.into_raw(move out)) } else { std.os.close_quiet(move out); .None }
+        } catch { std.os.Errno { .. } => .None }
+    }
+    if std.os.target() is .Linux { Own.explicit_bzero(at, size) } else { let _ = Own.memset_s(at, size, 0, size) }
+    let _ = Own.unsetenv(c"VULTI_MCP_PENDING")
+    raw
+}

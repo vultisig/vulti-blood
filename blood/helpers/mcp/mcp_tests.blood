@@ -1,0 +1,75 @@
+namespace mcp
+
+/// Reads all lines there are: `len text`, `long id`, one to a line.
+fn all_of(mut l: Lines) -> str needs { std.os.Libc } {
+    let out = ""
+    loop {
+        match l.read() {
+            .Line => { out.push("${l.text().len()} "); out.push(std.bytes.Bytes.from_vec(l.text().to_vec()).into_str_lossy()); out.push("\n") },
+            .TooLong => { out.push("long "); out.push(std.bytes.Bytes.from_vec(l.long_id.view_of().to_vec()).into_str_lossy()); out.push("\n") },
+            .End => return out,
+        }
+        l.done()
+    }
+}
+
+fn raw(move held: Option<std.os.Fd>) -> i32 { match move held { .Some(fd) => std.os.into_raw(move fd), .None => -1 } }
+
+fn holding(bytes: [u8]) -> i32 needs { std.os.Libc } { raw(move hold(bytes)) }
+
+test "lines, from one source into the next" {
+    provide { std.os.Libc } {
+        let l = Lines.new([holding(b"a\r\n\nbc"), holding(b"")], holding(b"d\r\r\nlast\r"))
+        assert all_of(mut l) == "1 a\n0 \n4 bcd\r\n4 last\n"
+        l.close()
+    }
+}
+
+test "a line too long, and the one after it" {
+    provide { std.os.Libc } {
+        for (n, long) in [(relay.MAX_FRAME, false), (relay.MAX_FRAME + 1, true)] {
+            let line = std.bytes.Bytes.new()
+            line.push_str("{\"id\":7,\"x\":\"")
+            line.resize(n - 2, 'x')
+            line.push_str("\"}\r\nok\n")
+            let l = Lines.new([], holding(line))
+            if long { assert all_of(mut l) == "long 7\n2 ok\n" } else {
+                assert l.read() == .Line && l.text().len() == n
+                l.done()
+                assert all_of(mut l) == "2 ok\n"
+            }
+            l.close()
+        }
+    }
+}
+
+test "what is handed over is what was not answered" {
+    provide { std.os.Libc } {
+        // The client says nothing more, and is not waited for.
+        let (client, quiet) = std.os.unix_pair()?
+        let l = Lines.new([holding(b"one\r\r\ntwo\nthr")], client.borrow().raw_fd())
+        assert l.read() == .Line && l.text().len() == 4
+        let again = raw(move l.hand_over())
+        l.close()
+        let m = Lines.new([again], holding(b"ee\n"))
+        assert all_of(mut m) == "4 one\r\n3 two\n5 three\n"
+        m.close()
+        std.os.close_quiet(move client)
+        std.os.close_quiet(move quiet)
+    }
+}
+
+test "what is wiped when a line is done" {
+    provide { std.os.Libc } {
+        let l = Lines.new([], holding(b"secret\nrest"))
+        assert l.read() == .Line
+        l.done()
+        assert std.bytes.eq(l.bytes, b"\0\0\0\0\0\0\0rest")
+        l.close()
+    }
+}
+
+test "blank lines" {
+    for line in ["", " ", "\t \r"] { assert is_blank(line) }
+    for line in ["\u{A0}", "\u{3000}", "\u{B}", "{}"] { assert !is_blank(line) }
+}

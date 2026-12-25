@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds $1/agent.jar: Vulti's remote agent as it is in the commit APPS_COMMIT
+# Builds $1/agent.jar: Vulti's remote agent as it is in the commit AGENT_COMMIT
 # names, over the stand-ins here. The sources are read out of the clone with
 # `git archive`; small declarations from files that need the whole app are cut
 # out of them, unchanged. Writes only under $1.
@@ -13,7 +13,7 @@ clone="${VULTI_CLONE:-/Users/dev/Dev/Vulti/vulti}"
 engine=android/vault/src/main/java/com/vulti/engine
 agent=desktop/src/main/kotlin/com/vulti/desktop/agent
 fs=desktop/src/main/kotlin/com/vulti/desktop/core/Fs.kt
-git -C "$clone" archive "$(cat "$here/../APPS_COMMIT")" $engine $agent $fs | tar -x -C "$src"
+git -C "$clone" archive "$(cat "$here/../AGENT_COMMIT")" $engine $agent $fs | tar -x -C "$src"
 
 # cut FILE START: the declaration whose one line begins with START, to its close.
 cut_out() {

@@ -1,0 +1,180 @@
+// The client's lines, read ahead into one block of memory that is wiped line by
+// line (a port of `Lines` in apple/MCP/main.swift).
+namespace mcp
+
+const CHUNK: u64 = 65536
+/// A whole line with its "\r\n", and one more read.
+const ROOM: u64 = relay.MAX_FRAME + 2 + CHUNK
+const STDIN: i32 = 0
+
+@derive(Copy, Eq) pub enum Got {
+    /// [[Lines.text]] is one.
+    Line,
+    /// Over `MAX_FRAME`, and gone; [[Lines.long_id]] is its id, when it was near
+    /// enough to the start to be found.
+    TooLong,
+    End,
+}
+
+pub linear struct Lines {
+    /// Read and not answered: from `start` to its end; the line in hand ends at
+    /// `next`, and without its line break at `end`.
+    bytes: std.bytes.Bytes
+    start: u64
+    end: u64
+    next: u64
+    /// How far the last [[Lines.more]] moved what is kept towards the start.
+    moved: u64
+    /// Where to read, the last first: the client, and before it what the helper
+    /// before an exec had read.
+    from: Vec<i32>
+    long_id: std.bytes.Bytes
+}
+
+/// `from`: descriptors in turn, `client` after them.
+pub fn Lines.new(from: [i32], client: i32) -> Lines {
+    let all: Vec<i32> = [client]
+    for i in 0..from.len() { all.push(from[from.len() - 1 - i]) }
+    Lines { bytes: std.bytes.Bytes.with_capacity(ROOM), start: 0, end: 0, next: 0, moved: 0, from: move all, long_id: std.bytes.Bytes.new() }
+}
+
+/// Closes what the helper before had handed over; the client's end is not closed.
+pub fn Lines.close(move l: Lines) needs { std.os.Libc } {
+    let Lines { bytes, long_id, from, .. } = move l
+    for i in 1..from.len() { std.os.close_quiet(std.os.from_raw(from[i])) }
+    bytes.zeroize()
+    long_id.zeroize()
+}
+
+/// The line in hand, valid until [[Lines.done]].
+pub fn Lines.text(l: Lines) -> [u8] from { l } { l.bytes.view_range(l.start, l.end) }
+
+pub fn Lines.read(mut l: Lines) -> Got needs { std.os.Libc } {
+    let looked = l.start
+    loop {
+        let len = l.bytes.len()
+        let at = std.bytes.find_byte(l.bytes, looked, len, '\n')
+        if at < len {
+            l.next = at + 1
+            return l.line(at)
+        }
+        looked = len
+        if len - l.start > relay.MAX_FRAME + 1 { return l.drop() }
+        if !l.more(true) {
+            l.next = l.bytes.len()
+            return if l.next > l.start { l.line(l.next) } else { .End }
+        }
+        looked = looked - l.moved
+    }
+}
+
+/// Wipes the line in hand: it was answered.
+pub fn Lines.done(mut l: Lines) {
+    let gone = l.bytes.slice_mut(l.start, l.next)
+    std.mem.volatile_zero(mut gone)
+    l.long_id.zeroize()
+    l.start = l.next
+    if l.start == l.bytes.len() {
+        l.bytes.truncate(0)
+        l.start = 0
+        l.next = 0
+    }
+    l.end = l.start
+}
+
+/// The line that ends at `at`.
+fn Lines.line(mut l: Lines, at: u64) -> Got {
+    l.end = if at > l.start && l.bytes.byte(at - 1) == '\r' { at - 1 } else { at }
+    if l.end - l.start <= relay.MAX_FRAME { return .Line }
+    let id = l.id_so_far()
+    l.done()
+    l.long_id = move id
+    .TooLong
+}
+
+/// Reads on; false at the end of all there is. Without `client` the client is
+/// not waited for: false when all that was handed over is read.
+fn Lines.more(mut l: Lines, client: bool) -> bool needs { std.os.Libc } {
+    l.moved = 0
+    if l.bytes.cap() - l.bytes.len() < CHUNK && l.start > 0 {
+        let kept = l.bytes.len() - l.start
+        l.bytes.copy_within(0, l.start, kept)
+        l.bytes.truncate_zeroize(kept)
+        l.moved = l.start
+        l.end = l.end - l.start
+        l.next = l.next - l.start
+        l.start = 0
+    }
+    while l.from.len() > (if client { 0 } else { 1 }) {
+        let fd = std.os.from_raw(l.from[l.from.len() - 1])
+        let got = relay.read_some(fd, ROOM - l.bytes.len(), mut l.bytes)
+        let raw = std.os.into_raw(move fd)
+        if got > 0 { return true }
+        l.from.truncate(l.from.len() - 1)
+        if raw != STDIN { std.os.close_quiet(std.os.from_raw(raw)) }
+    }
+    false
+}
+
+/// Drops the rest of a line too long to keep.
+fn Lines.drop(mut l: Lines) -> Got needs { std.os.Libc } {
+    l.end = l.bytes.len()
+    let id = l.id_so_far()
+    loop {
+        let len = l.bytes.len()
+        let at = std.bytes.find_byte(l.bytes, l.start, len, '\n')
+        l.next = if at < len { at + 1 } else { len }
+        l.done()
+        if at < len || !l.more(true) { break }
+    }
+    l.long_id = move id
+    .TooLong
+}
+
+/// The id of a line too long, looked for in as much of it as is read of every
+/// such line. (The Swift looks through all it has read by then, so whether it
+/// finds an id a little past 1 MiB hangs on how the line came in.)
+fn Lines.id_so_far(l: Lines) -> std.bytes.Bytes {
+    let text: [u8] = l.bytes.view_range(l.start, std.num.min(l.end, l.start + relay.MAX_FRAME + 2))
+    let out = std.bytes.Bytes.new()
+    if relay.request_id(text, true) is .Some(r) {
+        // Its full room first, so nothing of it is left behind.
+        out = std.bytes.Bytes.with_capacity(r.to - r.from)
+        out.push_bytes(text[r.from..r.to])
+    }
+    out
+}
+
+/// What is read and not answered, the line in hand first, in a socket for the
+/// program this process execs: held by the kernel, reachable by this process
+/// only, and at its end once it is read. `.None`: not possible.
+///
+/// Unlike the Swift it never waits for the client here: it reads on only what
+/// an earlier helper handed over, which goes on too and fits, as it did there.
+pub fn Lines.hand_over(mut l: Lines) -> Option<std.os.Fd> from {} needs { std.os.Libc } {
+    while l.from.len() > 1 && l.bytes.len() - l.start < ROOM && l.more(false) {}
+    if l.from.len() > 1 { return .None }
+    hold(l.bytes.view_range(l.start, l.bytes.len()))
+}
+
+/// A socket with `bytes` in it and nothing after them.
+pub fn hold(bytes: [u8]) -> Option<std.os.Fd> from {} needs { std.os.Libc } {
+    let (out, into) = try { std.os.unix_pair()? } catch { std.os.Errno { .. } => return .None }
+    let whole = make_room(out, into) && relay.write_all(into, bytes)
+    std.os.close_quiet(move into)
+    if whole { return .Some(move out) }
+    std.os.close_quiet(move out)
+    .None
+}
+
+/// Room for all this helper can hold, both ways; and a write never waits, as
+/// nobody reads the other end yet.
+pub fn make_room(out: std.os.Fd, into: std.os.Fd) -> bool needs { std.os.Libc } {
+    let room = std.os.SockOpt { value: (ROOM + 1024).to_i32() }
+    try {
+        let _ = std.os.Libc.setsockopt(out.borrow().raw_fd(), std.os.SOL_SOCKET, std.os.SO_RCVBUF, room, 4)?
+        let _ = std.os.Libc.setsockopt(into.borrow().raw_fd(), std.os.SOL_SOCKET, std.os.SO_SNDBUF, room, 4)?
+        std.os.fcntl_nonblocking(into.borrow().raw_fd(), true)?
+        true
+    } catch { std.os.Errno { .. } => false }
+}

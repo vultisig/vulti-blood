@@ -1,0 +1,79 @@
+namespace relay
+
+fn id_is(line: [u8], cut: bool, want: [u8]) -> bool {
+    match request_id(line, cut) { .Some(r) => std.bytes.eq(line[r.from..r.to], want), .None => false }
+}
+
+test "the id as it was sent" {
+    assert id_is(b"{\"id\":1}", false, b"1")
+    assert id_is(b" {\"x\":[1,{\"id\":2}],\"id\" : \"a\\u00e9\" }\r", false, b"\"a\\u00e9\"")
+    assert id_is(b"{\"id\":[1 , {\"a b\" : [ ] } ],\"z\":0}", false, b"[1 , {\"a b\" : [ ] } ]")
+    for id in ["-1e999", "123456789012345678901234567890", "0.1000", "-0", "1E+2", "true", "\"\\ud800\""] {
+        assert id_is("{\"\\u0069d\": $id }", false, id)
+    }
+    assert id_is(b"{\"id\":1,\"id\":2}", false, b"2")
+}
+
+test "no id, or no message" {
+    let lines: Vec<str> = [
+        "{}", "[1]", "{\"id\":null}", "{\"id\":2,\"id\":null}", "{\"id\":05}", "{\"id\":1.}", "{\"id\":7}x", "{\"id\":5,}", "{\"id\":[1,]}",
+        "{\"id\":6,\"x\":\"a\tb\"}", "{\"id\":7,\"x\":tru}", "{\"id\":7", "", "7", "\u{FEFF}{\"id\":7}",
+        "{\"id\":7 \"x\":1}", "{\"id\":9,\"x\":-}", "\u{0}{\"id\":7}", "{\"params\":{\"id\":7}}",
+    ]
+    for line in lines { assert request_id(line, false).is_none() }
+    assert request_id(b"{\"id\":\"\xFF\"}", false).is_none()
+}
+
+test "the start of a message" {
+    assert id_is(b"{\"id\":25,\"x\":\"aaa", true, b"25")
+    assert request_id(b"{\"id\":25", true).is_none()
+    assert request_id(b"{\"x\":{\"id\":25,", true).is_none()
+}
+
+fn is(line: str) -> bool { says("\"method\"", line, "\"initialize\"") }
+
+test "initialize" {
+    assert is("{\"method\":\"initialize\"}")
+    assert is("{\"method\":\"\\u0069nitialize\",\"id\":1}")
+    assert !is("{\"method\":\"initialized\"}")
+    assert !is("{\"params\":{\"method\":\"initialize\"}}")
+    assert !is("{\"method\":\"initialize\"")
+}
+
+test "a message's type" {
+    let m: str = "{\"type\":\"agent-\\u0066ill\",\"host\":\"a.b\"}"
+    assert begins("\"type\"", m, "\"agent-") && !says("\"type\"", m, "\"agent-\"") && says("\"type\"", m, "\"agent-fill\"")
+    assert begins("\"type\"", "{\"type\":\"agent-\\ud83d\\ude00\"}", "\"agent-")
+    assert !begins("\"type\"", "{\"type\":\"agent-\\ud83d\"}", "\"agent-")
+}
+
+test "512 values deep" {
+    for (n, one, ok) in [(511u64, true, true), (512u64, true, false), (512u64, false, true), (513u64, false, false)] {
+        let line: Vec<u8> = b"{\"id\":1,\"x\":"
+        for _ in 0..n { line.push('[') }
+        if one { line.push('1') }
+        for _ in 0..n { line.push(']') }
+        line.push('}')
+        assert request_id(line, false).is_some() == ok
+    }
+}
+
+test "the app a helper stands in" {
+    assert (enclosing_app("/A/Vulti.app/Contents/MacOS/vulti-mcp") ?? "") == "/A/Vulti.app"
+    assert enclosing_app("/usr/local/bin/vulti-mcp").is_none()
+    assert enclosing_app("vulti-mcp").is_none()
+}
+
+test "frames" {
+    provide { std.os.Libc } {
+        let (a, b) = std.os.unix_pair()?
+        let room = frame_room()
+        assert write_all(a, b"\x02\x00\x00\x00ok\x00\x00\x00\x00\x01\x00\x10\x00xyz")
+        assert read_frame(b, 0, mut room) == .Frame && std.bytes.eq(body(room), b"ok")
+        assert read_frame(b, 0, mut room) == .Frame && body(room).len() == 0
+        std.os.close_quiet(move a)
+        // One byte too long, and it ends early; past `drain` nothing of it is read.
+        assert read_frame(b, MAX_FRAME + 1, mut room) == .End && room.len() == HEADER
+        std.os.close_quiet(move b)
+    }
+}

@@ -1,6 +1,6 @@
 // Frames on a socket or pipe: a 4-byte length, then that many bytes, at most
-// 1 MiB. The length is little-endian, which is native order on every machine
-// Blood builds for.
+// 1 MiB (a port of `Frame` in apple/Helpers/Relay.swift). The length is
+// little-endian, which is native order on every machine Blood builds for.
 //
 // Every buffer has its full room first, so none grows and leaves its old block
 // behind, and what was read or sent is wiped as soon as it is done with.
@@ -13,12 +13,17 @@ pub const HEADER: u64 = 4
 /// Room for one frame, its header and a newline after it.
 pub fn frame_room() -> std.bytes.Bytes { std.bytes.Bytes.with_capacity(HEADER + MAX_FRAME + 1) }
 
+/// At most `most` bytes from `fd` onto `out`: how many; 0 when it ended or failed.
+pub fn read_some(fd: std.os.Fd, most: u64, mut out: std.bytes.Bytes) -> u64 needs { std.os.Libc } {
+    try { out.read_from_fd_upto(fd, most)? } catch { std.os.Errno { .. } => 0 }
+}
+
 /// `count` more bytes from `fd` onto `out`, however few come at a time; false
 /// when it ends or fails first.
-pub fn read_exact(fd: std.os.Fd, count: u64, mut out: std.bytes.Bytes) -> bool needs { std.os.Libc } {
+fn read_exact(fd: std.os.Fd, count: u64, mut out: std.bytes.Bytes) -> bool needs { std.os.Libc } {
     let left = count
     while left > 0 {
-        let got = try { out.read_from_fd_upto(fd, left)? } catch { std.os.Errno { .. } => 0 }
+        let got = read_some(fd, left, mut out)
         if got == 0 { return false }
         left = left - got
     }
@@ -26,77 +31,37 @@ pub fn read_exact(fd: std.os.Fd, count: u64, mut out: std.bytes.Bytes) -> bool n
 }
 
 /// How reading a frame ended.
-@derive(Copy, Eq) pub enum Got { Frame, End, Broken }
+@derive(Copy, Eq) pub enum Got { Frame, TooLong, End }
 
-/// The next frame, header first, in place of what `out` held. `.End` when `fd`
-/// ends before a frame begins; `.Broken` when it ends inside one, fails, or
-/// claims more than [[MAX_FRAME]] (of which nothing is read).
-pub fn read_frame(fd: std.os.Fd, mut out: std.bytes.Bytes) -> Got needs { std.os.Libc } {
+/// The next frame, header first, in place of what `out` held. A body over
+/// [[MAX_FRAME]] is read to its end and dropped, so the frame after it is still
+/// found; a length over `drain` is taken for no frame at all.
+pub fn read_frame(fd: std.os.Fd, drain: u64, mut out: std.bytes.Bytes) -> Got needs { std.os.Libc } {
     out.truncate_zeroize(0)
-    if !read_exact(fd, HEADER, mut out) { return if out.is_empty() { .End } else { .Broken } }
+    if !read_exact(fd, HEADER, mut out) { return .End }
     let header = std.bytes.Reader.new(out)
-    let n = (header.u32_le() ?? 0).to_u64()
-    if n > MAX_FRAME { return .Broken }
-    if read_exact(fd, n, mut out) { .Frame } else { .Broken }
+    let left = (header.u32_le() ?? 0).to_u64()
+    if left <= MAX_FRAME { return if read_exact(fd, left, mut out) { .Frame } else { .End } }
+    if left > drain { return .End }
+    while left > 0 {
+        let got = read_some(fd, std.num.min(left, MAX_FRAME), mut out)
+        out.truncate_zeroize(HEADER)
+        if got == 0 { return .End }
+        left = left - got
+    }
+    .TooLong
 }
 
-/// Begins a frame in `out`: room for its header.
-pub fn start_frame(mut out: std.bytes.Bytes) {
+/// A frame with the body `text`, in place of what `out` held.
+pub fn set_frame(mut out: std.bytes.Bytes, text: str) {
     out.truncate_zeroize(0)
-    out.push_u32_le(0)
+    out.push_u32_le(text.len().to_u32())
+    out.push_str(text)
 }
 
 /// What is in the frame, without its header.
 pub fn body(frame: std.bytes.Bytes) -> [u8] from { frame } { frame.view_range(HEADER, frame.len()) }
 
-/// Writes the frame in `frame`, whose header is filled in here. False when it
-/// is over the limit (nothing is written) or the other end is gone.
-pub fn write_frame(fd: std.os.Fd, mut frame: std.bytes.Bytes) -> bool needs { std.os.Libc } {
-    let n = frame.len() - HEADER
-    if n > MAX_FRAME { return false }
-    frame.put_u32_le(0, n.to_u32())
-    write_all(fd, frame)
-}
-
 pub fn write_all(fd: std.os.Fd, bytes: [u8]) -> bool needs { std.os.Libc } {
     try { std.os.write_all(fd, bytes)?; true } catch { std.os.Errno { .. } => false }
-}
-
-pub fn is_utf8(text: [u8]) -> bool {
-    try { std.bytes.validate_utf8(text)?; true } catch { std.Malformed { .. } => false }
-}
-
-/// `text` onto `out` as UTF-8: each piece that is not becomes U+FFFD, as Swift
-/// and Rust read text. False when it does not fit in what room `out` has left.
-pub fn push_repaired(mut out: std.bytes.Bytes, text: [u8]) -> bool {
-    let at: u64 = 0
-    let end = text.len()
-    while at < end {
-        let n = try { std.bytes.utf8_step(text, at)? } catch { std.Malformed { .. } => 0 }
-        if out.cap() - out.len() < (if n > 0 { n } else { 3 }) { return false }
-        if n > 0 { out.push_bytes(text[at..at + n]) } else { out.push_bytes(b"\xEF\xBF\xBD") }
-        at = at + (if n > 0 { n } else { piece(text, at) })
-    }
-    true
-}
-
-/// How many bytes one U+FFFD stands for at `at`, where no character starts:
-/// those that could begin one, or the first alone.
-fn piece(text: [u8], at: u64) -> u64 {
-    let b = text[at]
-    let (low, high, more): (u8, u8, u64) = if b >= 0xC2 && b <= 0xDF { (0x80, 0xBF, 1) }
-        else if b == 0xE0 { (0xA0, 0xBF, 2) }
-        else if b == 0xED { (0x80, 0x9F, 2) }
-        else if b >= 0xE1 && b <= 0xEF { (0x80, 0xBF, 2) }
-        else if b == 0xF0 { (0x90, 0xBF, 3) }
-        else if b >= 0xF1 && b <= 0xF3 { (0x80, 0xBF, 3) }
-        else if b == 0xF4 { (0x80, 0x8F, 3) }
-        else { return 1 }
-    let n: u64 = 1
-    while n <= more && at + n < text.len() {
-        let c = text[at + n]
-        if c < (if n == 1 { low } else { 0x80 }) || c > (if n == 1 { high } else { 0xBF }) { break }
-        n = n + 1
-    }
-    n
 }
