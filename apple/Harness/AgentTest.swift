@@ -655,6 +655,28 @@ enum AgentTest {
         await d.agent.end()
     }
 
+    /// An access lasts a week: a sign-in check that is over holds no password,
+    /// and there are not more of them for each one made.
+    static func checksOver() async throws {
+        print("-- agent: a sign-in check that is over holds nothing")
+        let shop = EntryList.new(site: "shop.example", username: "me", password: "password1")
+        let d = try await Desk([shop])
+        let w = d.w
+        let old = AgentRotationsBefore(session: { w.session }, approve: { _ in w.answer }, confirm: { _ in nil }, clock: { w.now })
+        _ = try await old.requestAccess(reason: "x")
+        var last = ""
+        for _ in 0..<5 { last = try await old.checkSignin(loginId: shop.id, index: 0, pending: false).id }
+        let armed = await old.all.map(\.current).sorted()
+        _ = await old.fill(host: "shop.example")
+        await old.filled(last, AgentFillReport(current: true))
+        let done = await old.all.map(\.current)
+        _ = try await old.checkSignin(loginId: shop.id, index: 0, pending: false)
+        w.now = w.now.addingTimeInterval(121)
+        _ = try await old.logins()
+        let late = await old.all.map(\.current)
+        check(armed == ["", "password1"] && done == ["", ""] && late == ["", ""], "the last two are kept, and only one armed holds its password")
+    }
+
     /// Each edit saves the whole login as it read it: one agent's does not
     /// undo another's. Every agent has a connection of its own.
     static func twoAtOnce() async throws {
@@ -720,6 +742,7 @@ enum AgentTest {
         try await theUsersEditStays()
         try await lockLetsGo()
         try await wrongTypes()
+        try await checksOver()
         try await twoAtOnce()
         print("-- agent password rotation")
         let session = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)

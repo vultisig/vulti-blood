@@ -91,6 +91,8 @@ class AgentRotationsBefore(
         val holds: Boolean get() = open && !check
         /** Whether the site may have the new password. */
         val siteMayHaveIt: Boolean get() = changeFilled || unreported > 0
+        /** Ended for good: no form gets its passwords any more, and nothing is settled with them. */
+        fun over(state: State) = copy(state = state, armedUntil = null, current = "", new = "")
 
         val json: JsonObject get() = buildMap {
             put("rotation_id", id); put("login_id", entryId); put("site", host); put("username", username)
@@ -277,6 +279,7 @@ class AgentRotationsBefore(
             }
             away.forEach { throwAway(s, it) }
         }
+        synchronized(lock) { tidyChecks() }
         // A rotation left with no change form filled (its agent stopped): its new password goes.
         synchronized(lock) { endUnfilled(clock() - ABANDON_MS) }.forEach { throwAway(s, it) }
         return s to g
@@ -290,13 +293,26 @@ class AgentRotationsBefore(
 
     private fun settled(record: String) = synchronized(lock) { madeFor.remove(record) }
 
+    /** Ends [login]'s sign-in checks. Of those that are over, the last one alone is kept, for its status. Under [lock]. */
+    private fun endChecks(login: String) {
+        val checks = rotations.values.filter { it.check && it.entryId == login }
+        checks.dropLast(1).forEach { rotations.remove(it.id) }
+        checks.lastOrNull()?.takeIf { it.open }?.let { rotations[it.id] = it.over(State.ABORTED) }
+    }
+
+    /** The checks whose time ran out let go of their password. Under [lock]. */
+    private fun tidyChecks() {
+        val now = clock()
+        rotations.values.filter { it.check && it.current.isNotEmpty() && (it.armedUntil ?: 0) <= now }.forEach { rotations[it.id] = it.copy(current = "") }
+    }
+
     /**
      * Ends the open rotations (begun before [startedBefore]) whose new password no form got, and gives their pending
      * saves, to be thrown away. Call with [lock] held, and throw away after it: a page that asks meanwhile gets nothing.
      */
     private fun endUnfilled(startedBefore: Long = Long.MAX_VALUE): List<String> {
         val gone = rotations.values.filter { it.open && !it.siteMayHaveIt && it.startedAt < startedBefore }
-        gone.forEach { rotations[it.id] = it.copy(state = State.ABORTED, armedUntil = null) }
+        gone.forEach { rotations[it.id] = it.over(State.ABORTED) }
         return gone.map { it.record }
     }
 
@@ -562,7 +578,7 @@ class AgentRotationsBefore(
         val current = (listOf(entry.password) + entry.passwordHistory.map { it.password }).getOrNull(index)
         if (current.isNullOrEmpty()) throw AgentFailure("This login has no password at that index in its history.")
         val earlier = synchronized(lock) {
-            rotations.values.filter { it.entryId == loginId && it.open && it.check }.forEach { rotations[it.id] = it.copy(state = State.ABORTED, armedUntil = null) }
+            endChecks(loginId)
             rotations.values.filter { it.entryId == loginId && it.holds }
         }
         for (r in earlier) {
@@ -631,7 +647,7 @@ class AgentRotationsBefore(
         val r = Rotation(hex(8), entry.id, entry.host, entry.username, password, "", "", state = State.ARMED, form = "login",
             armedUntil = clock() + ARM_MS, startedAt = clock(), check = true)
         synchronized(lock) {
-            rotations.values.filter { it.entryId == loginId && it.open && it.check }.forEach { rotations[it.id] = it.copy(state = State.ABORTED, armedUntil = null) }
+            endChecks(loginId)
             rotations[r.id] = r
         }
         return r
@@ -773,7 +789,7 @@ class AgentRotationsBefore(
         val r = r0.copy(changeFilled = r0.changeFilled || (report.new > 0 && !r0.check),
             unreported = if (report.after == null) maxOf(0, r0.unreported - 1) else r0.unreported)
         if (r.state != State.FILLED) { rotations[id] = r; return }
-        if (r.check && report.current) { rotations[id] = r.copy(report = report, state = State.DONE, armedUntil = null); return }
+        if (r.check && report.current) { rotations[id] = r.copy(report = report).over(State.DONE); return }
         // No password went in: armed again for the rest of its two minutes, for the sign-in's next step.
         val again = !report.current && report.new == 0 && (r.armedUntil ?: 0) > clock()
         val changed = r.changeFilled
@@ -815,7 +831,7 @@ class AgentRotationsBefore(
             val kept = !r.check && r.siteMayHaveIt && waiting.any { it.record == r.record }
             // Ended before its save is thrown away: a page that asks meanwhile gets nothing.
             val ended = r.copy(state = State.ABORTED, armedUntil = null, keptForReview = kept)
-            rotations[id] = ended
+            rotations[id] = if (r.check || kept) ended.over(State.ABORTED) else ended
             if (r.check || kept) return ended
         }
         settle(id, commit = false, s)
@@ -844,10 +860,10 @@ class AgentRotationsBefore(
             if (commit && now != r.new) throw AgentFailure("The new password was already settled in Vulti, and not kept. Nothing changed.")
             if (!commit && now == r.new) {
                 // The user kept it in Review: ended, and said plainly.
-                synchronized(lock) { rotations[id] = r.copy(state = State.ABORTED, armedUntil = null) }
+                synchronized(lock) { rotations[id] = r.over(State.ABORTED) }
                 throw AgentFailure("Not aborted cleanly: the user kept this new password in Vulti before you finished, so Vulti now holds it while the site may still have the old one. Tell the user which login, so they can sign in with the old password and set this one, or put the old one back in Vulti.")
             }
         }
-        synchronized(lock) { rotations[id] = r.copy(state = if (commit) State.COMMITTED else State.ABORTED, armedUntil = null) }
+        synchronized(lock) { rotations[id] = r.over(if (commit) State.COMMITTED else State.ABORTED) }
     }
 }

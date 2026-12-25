@@ -54,7 +54,7 @@ actor AgentRotationsBefore {
         let entryId: String
         let host: String
         let username: String
-        /// Empty once the vault has locked.
+        /// Empty once it is over, or the vault has locked.
         var current: String
         var new: String
         /// The pending save's record (`PendingSave.record`).
@@ -88,6 +88,15 @@ actor AgentRotationsBefore {
         var holds: Bool { open && !check }
         /// Whether the site may have the new password.
         var siteMayHaveIt: Bool { changeFilled || unreported > 0 }
+
+        /// Ended for good: no form gets its passwords any more, and nothing
+        /// is settled with them.
+        mutating func over(_ state: State) {
+            self.state = state
+            armedUntil = nil
+            current = ""
+            new = ""
+        }
     }
 
     struct Grant: Sendable {
@@ -395,6 +404,7 @@ actor AgentRotationsBefore {
             rotations = [:]
             for record in away { await throwAway(record, in: s) }
         }
+        tidyChecks()
         // A rotation left with no change form filled (its agent stopped):
         // its new password goes, so no one keeps it by mistake.
         for record in endUnfilled(startedBefore: clock().addingTimeInterval(-Self.abandonSeconds)) { await throwAway(record, in: s) }
@@ -404,14 +414,28 @@ actor AgentRotationsBefore {
     /// An open rotation with no change form filled for this long is dropped.
     static let abandonSeconds: TimeInterval = 15 * 60
 
+    /// Ends `login`'s sign-in checks. Of those that are over, the last one
+    /// alone is kept, for its status.
+    private func endChecks(_ login: String) {
+        let checks = rotations.values.filter { $0.check && $0.entryId == login }
+            .sorted { ($0.open ? 1 : 0, $0.startedAt) < ($1.open ? 1 : 0, $1.startedAt) }
+        for r in checks.dropLast() { rotations[r.id] = nil }
+        if let last = checks.last, last.open { rotations[last.id]?.over(.aborted) }
+    }
+
+    /// The checks whose time ran out let go of their password.
+    private func tidyChecks() {
+        let now = clock()
+        for (id, r) in rotations where r.check && (r.armedUntil ?? .distantPast) <= now { rotations[id]?.current = "" }
+    }
+
     /// Ends the open rotations (begun before `startedBefore`) whose new
     /// password no form got, and gives their pending saves, to be thrown away
     /// after: a page that asks meanwhile gets nothing.
     private func endUnfilled(startedBefore: Date = .distantFuture) -> [String] {
         var gone: [String] = []
         for (id, r) in rotations where r.open && !r.siteMayHaveIt && r.startedAt < startedBefore {
-            rotations[id]?.state = .aborted
-            rotations[id]?.armedUntil = nil
+            rotations[id]?.over(.aborted)
             gone.append(r.record)
         }
         return gone
@@ -788,7 +812,7 @@ actor AgentRotationsBefore {
         let all = [entry.password] + entry.passwordHistory.map(\.password)
         guard index < all.count, !all[index].isEmpty else { throw AgentFailure("This login has no password at that index in its history.") }
         let current = all[index]
-        for (id, r) in rotations where r.entryId == loginId && r.open && r.check { rotations[id]?.state = .aborted }
+        endChecks(loginId)
         for (id, _) in rotations.filter({ $0.value.entryId == loginId && $0.value.holds }) {
             // A form was filled: the site may have the new password already.
             // (As it is now: a page can have asked while an earlier one was settled.)
@@ -863,7 +887,7 @@ actor AgentRotationsBefore {
         if try await confirmSites(loginId, host: entry.host, asked: newSitesAsked(entry)) {
             (entry, password) = try await passwordFor(loginId, index: index, pending: pending)
         }
-        for (id, r) in rotations where r.entryId == loginId && r.open && r.check { rotations[id]?.state = .aborted }
+        endChecks(loginId)
         var r = Rotation(id: Wire.hex(Wire.random(8)), entryId: entry.id, host: entry.host, username: entry.username,
                          current: password, new: "", record: "")
         r.check = true
@@ -1052,8 +1076,7 @@ actor AgentRotationsBefore {
         guard r.state == .filled else { rotations[id] = r; return }
         r.report = report
         if r.check, report.current {
-            r.state = .done
-            r.armedUntil = nil
+            r.over(.done)
             rotations[id] = r
             return
         }
@@ -1104,6 +1127,7 @@ actor AgentRotationsBefore {
         r.armedUntil = nil
         // The change form had it: the site may have it, so it is not dropped.
         r.keptForReview = !r.check && r.siteMayHaveIt && waiting.contains { $0.record == r.record }
+        if r.check || r.keptForReview { r.over(.aborted) }
         rotations[id] = r
         if r.check || r.keptForReview { return r }
         try await settle(id, .reject, in: s)
@@ -1133,14 +1157,12 @@ actor AgentRotationsBefore {
             if !commit && now == r.new {
                 // The user pressed Update on it in Review: the rotation ends
                 // as aborted, but Vulti now holds a password the site may not have.
-                r.state = .aborted
-                r.armedUntil = nil
+                r.over(.aborted)
                 rotations[id] = r
                 throw AgentFailure("Not aborted cleanly: the user kept this new password in Vulti before you finished, so Vulti now holds it while the site may still have the old one. Tell the user which login, so they can sign in with the old password and set this one, or put the old one back in Vulti.")
             }
         }
-        r.state = commit ? .committed : .aborted
-        r.armedUntil = nil
+        r.over(commit ? .committed : .aborted)
         rotations[id] = r
     }
 }

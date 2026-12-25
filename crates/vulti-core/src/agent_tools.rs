@@ -491,6 +491,16 @@ impl Rotation {
     fn end(&mut self, state: State) {
         self.state = state;
         self.armed_until = None;
+        // A check that is over fills nothing more: a new one is begun.
+        if self.check {
+            self.forget();
+        }
+    }
+
+    /// No form gets its passwords any more, and nothing is settled with them.
+    fn forget(&mut self) {
+        self.current.zeroize();
+        self.new.zeroize();
     }
 
     fn json(&self) -> Json {
@@ -706,10 +716,28 @@ impl Held {
         self.rotations.iter().any(|r| r.holds(login))
     }
 
+    /// Ends the sign-in checks of `login`. Of those that are over, the last
+    /// one alone is kept, for its status.
     fn end_checks(&mut self, login: &str) {
+        let its = |r: &Rotation| r.check && r.login == login;
+        let Some(last) = self.rotations.iter().rposition(its) else {
+            return;
+        };
+        if self.rotations[last].open() {
+            self.rotations[last].end(State::Aborted);
+        }
+        let mut at = 0;
+        self.rotations.retain(|r| {
+            at += 1;
+            !its(r) || at - 1 == last
+        });
+    }
+
+    /// The sign-in checks whose time ran out let go of their password.
+    fn tidy_checks(&mut self, now: u64) {
         for r in &mut self.rotations {
-            if r.check && r.open() && r.login == login {
-                r.end(State::Aborted);
+            if r.check && r.armed_until.is_none_or(|t| t <= now) {
+                r.forget();
             }
         }
     }
@@ -721,6 +749,7 @@ impl Held {
         let gone = open.filter(|r| !r.site_may_have_it() && r.started_at < before);
         gone.map(|r| {
             r.end(State::Aborted);
+            r.forget();
             r.record.clone()
         })
         .collect()
@@ -1090,6 +1119,7 @@ impl Run {
         let abandoned = self.now().saturating_sub(ABANDON_MS);
         let away = {
             let mut held = self.held();
+            held.tidy_checks(self.now());
             let held = &mut *held;
             let Some(g) = &held.grant else {
                 return refuse(NO_ACCESS);
@@ -2009,6 +2039,7 @@ impl Run {
             // meanwhile gets nothing.
             r.end(State::Aborted);
             if r.check || r.kept_for_review {
+                r.forget();
                 return Ok(r.json());
             }
         }
@@ -2052,6 +2083,9 @@ impl Run {
             }
             // The user kept it in Review: ended, and said plainly.
             end(State::Aborted);
+            if let Ok(r) = self.held().rotation(id) {
+                r.forget();
+            }
             return refuse("Not aborted cleanly: the user kept this new password in Vulti before you finished, so Vulti now holds it while the site may still have the old one. Tell the user which login, so they can sign in with the old password and set this one, or put the old one back in Vulti.");
         }
         end(if commit {
@@ -2059,6 +2093,9 @@ impl Run {
         } else {
             State::Aborted
         });
+        if let Ok(r) = self.held().rotation(id) {
+            r.forget();
+        }
         Ok(())
     }
 
@@ -2371,4 +2408,75 @@ fn listing(logins: Vec<Login>, args: &Json) -> Done<Json> {
         out.put("next_offset", Json::whole(next));
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn vault() -> Answer {
+        let e = Entry {
+            id: "shop".into(),
+            host: "shop.example".into(),
+            username: "me".into(),
+            password: "password1".into(),
+            ..Entry::default()
+        };
+        Answer::Vault(Vault::new(1, vec![1], vec![e], Vec::new()))
+    }
+
+    fn tool(tools: &AgentTools, name: &str, now: u64) {
+        let m = format!(
+            r#"{{"id":1,"method":"tools/call","params":{{"name":"{name}","arguments":{{"reason":"x","login_id":"shop"}}}}}}"#
+        );
+        let mut call = tools.frame(m.as_bytes());
+        let mut answer = Answer::Done;
+        loop {
+            answer = match call.next(answer, now) {
+                Step::Read => vault(),
+                Step::Ask(_) => Answer::Choice(Some(Choice {
+                    ids: vec!["shop".into()],
+                    minutes: MAX_MINUTES,
+                })),
+                Step::Reply(r) => {
+                    let said = String::from_utf8_lossy(&r).into_owned();
+                    return assert!(said.contains(r#""isError":false"#), "{said}");
+                }
+                _ => panic!("no other step"),
+            };
+        }
+    }
+
+    /// An access lasts a week: a check that is over holds no password, and
+    /// there are not more of them for each one made.
+    #[test]
+    fn a_sign_in_check_that_is_over_holds_nothing() {
+        let (tools, now) = (AgentTools::new("1"), 1_700_000_000_000);
+        tool(&tools, "vulti_request_access", now);
+        let held = |tools: &AgentTools| {
+            let held = tools.held();
+            let passwords = held.rotations.iter().filter(|r| !r.current.is_empty());
+            (held.rotations.len(), passwords.count())
+        };
+        for _ in 0..20 {
+            tool(&tools, "vulti_check_signin", now);
+        }
+        assert_eq!(held(&tools), (2, 1), "the one armed and the one before");
+        tool(&tools, "vulti_list_logins", now + ARM_MS);
+        assert_eq!(held(&tools), (2, 0), "its time ran out");
+        tool(&tools, "vulti_check_signin", now + ARM_MS);
+        let id = tools.held().rotations[1].id.clone();
+        let mut page = tools.fill("shop.example".into());
+        page.next(Answer::Done, now + ARM_MS);
+        assert!(matches!(
+            page.next(vault(), now + ARM_MS),
+            Step::Fill(Some(_))
+        ));
+        let report = Report {
+            current: true,
+            ..Report::default()
+        };
+        tools.filled(&id, report, now + ARM_MS);
+        assert_eq!(held(&tools), (2, 0), "a password went in");
+    }
 }

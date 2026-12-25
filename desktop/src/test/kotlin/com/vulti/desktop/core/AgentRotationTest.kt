@@ -549,6 +549,29 @@ class AgentRotationTest : LoopbackHarness() {
         tool(d, "vulti_check_signin", args + mapOf("password_index" to null, "pending" to null))
     }
 
+    /** An access lasts a week: a sign-in check that is over holds no password, and there are not more of them for each one made. */
+    @Test fun aSignInCheckThatIsOverHoldsNothing() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        fun check() = mapOf("rotation_id" to tool(d, "vulti_check_signin", id)["rotation_id"])
+        val off = !com.vulti.engine.RustCore.agent
+        fun holds() = "password1" in heldTexts(d.model.agent)
+        val (first, second, third) = listOf(check(), check(), check())
+        assertEquals("No such rotation.", toolError(d, "vulti_rotation_status", first))
+        assertEquals("aborted", tool(d, "vulti_rotation_status", second)["state"])
+        assertEquals(off, holds(), "armed")
+        filled(d, page(d, "shop.example")!!, current = true, new = 0L)
+        assertEquals("done", tool(d, "vulti_rotation_status", third)["state"])
+        assertFalse(holds(), "a password went in")
+        check()
+        assertEquals(off, holds(), "armed again")
+        d.now.addAndGet(120_001)
+        tool(d, "vulti_list_logins")
+        assertFalse(holds(), "its time ran out")
+    }
+
     /** What an agent made it may retire, until another access begins. */
     @Test fun anEarlierAccessesEntriesAreTheUsers() {
         val (d, _, _) = newVault()
