@@ -11,7 +11,11 @@ COPIES = {
     "p384-lt": ("p384", "mont.blood", LT, "libvq_p384.a"),
     "mlkem-early-exit": ("mlkem", "mlkem.blood", [("        acc = (acc | (std.bytes.load_u64_le(a, 8 * i) ^ std.bytes.load_u64_le(b, 8 * i))).black_box()", "        if std.bytes.load_u64_le(a, 8 * i) != std.bytes.load_u64_le(b, 8 * i) { return 1 }")], "libvb_mlkem.a"),
     "mldsa-norm-early-exit": ("mldsa", "field.blood", [("        acc = acc | ((bound - 1 - t) >> 31)", "        if t >= bound { return -1 }")], "libvd_mldsa.a"),
-    "frost-table-index": ("frost", "edwards.blood", [("        acc = add(acc, pick)", "        acc = add(acc, table[w])")], "libvf_frost.a"),
+    "frost-table-index": ("frost", "edwards.blood", [("    for j in 0..8 {\n        let m = 0 - std.crypto.ct_is_zero_u64(n ^ (j + 1))\n        yp", "    for _ in 0..1 {\n        let j = (n - 1) & 7\n        let m = none ^ 0xffffffffffffffff\n        yp")], "libvf_frost.a"),
+    # Carries and signs that the optimiser made branches of, before they were
+    # hidden from it (reports/crypto/frost.md, p256.md, "Speed against Rust").
+    "frost-carry": ("frost", "field.blood", [("    let (x, _) = std.u64.borrowing_sub(0, 0, k)\n    x.black_box() & 38", "    let (x, _) = std.u64.carrying_add(0, 0, k)\n    x * 38")], "libvf_frost.a"),
+    "p256-inverse-sign": ("p256", "mont.blood", [(f"let {v} = sign_of({w}[4]).black_box()", f"let {v} = sign_of({w}[4])") for v, w in (("s1", "d"), ("flip", "f"), ("s2", "d"))], "libvp_p256.a"),
 }
 for name, (pkg, file, changes, lib) in COPIES.items():
     src, d = f"{root}/blood/{pkg}", f"{dst}/{name}"
