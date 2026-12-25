@@ -29,7 +29,7 @@ fn fixed(seed: u64, n: usize) -> Vec<u8> {
 /// (p256 0.13) to the key of 0x5eed. Read from the core's own file.
 #[test]
 fn known_answers_sealed1_opens() {
-    let path = "/Users/dev/Dev/Vulti/worktrees/align-core/crates/vulti-core/tests/known_answers.json";
+    let path = concat!(env!("VULTI_CORE_DIR"), "/tests/known_answers.json");
     let text = std::fs::read_to_string(path).expect(path);
     let at = text.find("\"sealed1\": \"").expect("sealed1") + 12;
     let sealed = unhex(&text[at..at + text[at..].find('"').unwrap()]);

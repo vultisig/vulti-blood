@@ -6,7 +6,7 @@
 use crate::*;
 use std::fmt::Write;
 
-pub const CORE_FIXTURE: &str = "/Users/dev/Dev/Vulti/worktrees/align-core/crates/vulti-core/tests/known_answers.json";
+pub const CORE_FIXTURE: &str = concat!(env!("VULTI_CORE_DIR"), "/tests/known_answers.json");
 /// CLIENT_DATA_HASH of the core's tests/known_answers.rs.
 pub const CORE_HASH: [u8; 32] = [7u8; 32];
 

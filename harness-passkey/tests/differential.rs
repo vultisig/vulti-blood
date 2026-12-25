@@ -571,6 +571,88 @@ fn malformed() {
     run.done();
 }
 
+/// What is between the quotes of a text that may be ill-formed: letters,
+/// every escape, halves of surrogate pairs, bytes that are no UTF-8, control
+/// characters, escapes that are none or cut short.
+fn raw_text(r: &mut Rng) -> Vec<u8> {
+    const FINE: &[&[u8]] = &[b"a", b"zz", b" ", b"\\n", b"\\\"", b"\\\\", b"\\/", b"\\b", b"\\f", b"\\r", b"\\t", b"\\u00e9", b"\\uD83D\\uDD11", b"\xc3\xa9", b"\xf0\x9f\x94\x91", b"\x7f", b"0123456789abcdefghij"];
+    const UNUSABLE: &[&[u8]] = &[b"\xef", b"\xff", b"\x80", b"\xc3", b"\xc0\xaf", b"\xed\xa0\x80", b"\xf4\x90\x80\x80", b"\xf0\x9f\x94", b"\\ud800", b"\\uDC00", b"\\udc00\\ud800", b"\\ud800x"];
+    const NO_TEXT: &[&[u8]] = &[b"\n", b"\0", b"\x1f", b"\\x", b"\\u12", b"\\u12g4", b"\\U0041", b"\\", b"\"", b"\\\xff", b"\\u\xff\xff\xff\xff"];
+    let mut t = Vec::new();
+    for _ in 0..r.upto(5) {
+        let from = if r.chance(12) { NO_TEXT } else if r.chance(3) { UNUSABLE } else { FINE };
+        t.extend_from_slice(r.pick(from));
+    }
+    t
+}
+
+fn quoted(t: &[u8]) -> Vec<u8> {
+    [b"\"", t, b"\""].concat()
+}
+
+fn raw_value(r: &mut Rng, depth: u32) -> Vec<u8> {
+    match r.upto(if depth == 0 { 4 } else { 8 }) {
+        0..=3 => quoted(&raw_text(r)),
+        4 => r.pick(&[&b"null"[..], b"1", b"-0", b"1e999", b"true"]).to_vec(),
+        5..=6 => {
+            let items: Vec<Vec<u8>> = (0..r.upto(3)).map(|_| raw_value(r, depth - 1)).collect();
+            [b"[", items.join(&b","[..]).as_slice(), b"]"].concat()
+        }
+        _ => {
+            let items: Vec<Vec<u8>> = (0..r.upto(3)).map(|_| [quoted(&raw_text(r)), raw_value(r, depth - 1)].join(&b":"[..])).collect();
+            [b"{", items.join(&b","[..]).as_slice(), b"}"].concat()
+        }
+    }
+}
+
+/// `j` (an object with members) with one more member, first or last.
+fn one_more(r: &mut Rng, j: &[u8], name: &[u8], value: &[u8]) -> Vec<u8> {
+    let member = [quoted(name), value.to_vec()].join(&b":"[..]);
+    if r.chance(2) {
+        [b"{", &member[..], b",", &j[1..]].concat()
+    } else {
+        [&j[..j.len() - 1], b",", &member[..], b"}"].concat()
+    }
+}
+
+/// 200,000 members serde only passes over, or that it uses, whose texts and
+/// names may be ill-formed (case 85670 of `malformed` was the one such case
+/// there): in a passkey, and in an entry and the passkey it carries.
+#[test]
+fn passed_over() {
+    let mut run = Run::new("passed over", 0x77, 200_000);
+    for i in run.first..run.first + run.cases {
+        let mut r = run.rng(i);
+        let name = match r.upto(9) {
+            0 => raw_text(&mut r),
+            1 => b"user_display_name".to_vec(),
+            2 => b"user_display_nam\\u0065".to_vec(),
+            _ => b"zz".to_vec(),
+        };
+        let value = raw_value(&mut r, 3);
+        let p: Value = json!({"rp_id": "a.com", "credential_id": "00", "user_handle": "01", "user_name": "jo", "private_key": "", "created_at": 1});
+        let ill = std::str::from_utf8(&value).is_err();
+        let more = one_more(&mut r, &serde_json::to_vec(&p).unwrap(), &name, &value);
+        let rs = rust::json(&more);
+        run.same(i, "passkey with one more member", &blood::json(&more), &rs);
+        if rs.is_ok() {
+            run.count("  of them read");
+            if ill {
+                run.count("  of them read, not UTF-8");
+            }
+        }
+        // An entry with it, and an entry whose passkey has it.
+        let e = br#"{"id":"a","host":"a.com","username":"jo","password":"","notes":"","quick":true,"updated_at":1}"#;
+        let src = if r.chance(2) { list(&[one_more(&mut r, e, &name, &value)]) } else { list(&[one_more(&mut r, e, b"passkey", &more)]) };
+        let rs = rust::identities(&src);
+        run.same(i, "identities of an entry with one more member", &blood::identities(&src), &rs);
+        if rs.is_ok() && ill {
+            run.count("  of them read, not UTF-8 (entry)");
+        }
+    }
+    run.done();
+}
+
 const HOSTS: &[&str] = &[
     "example.com", "www.example.com", "login.example.com", "Example.COM", "example.com.", "example.com..", " example.com ", "acme.okta.com",
     "okta.com", "www.okta.com", "other.okta.com", "OKTA.com", "bank.co.uk", "login.bank.co.uk", "www.bank.co.uk", "localhost", "10.0.0.1", "10.0.0.01",

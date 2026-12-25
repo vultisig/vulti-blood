@@ -228,6 +228,10 @@ pub mod blood {
     pub fn call(op: i64, dev: Dev, store: &[u8], a: &[u8], b: &[u8], c: &[u8], random: &[u8]) -> Answer {
         let d: &[u8] = match dev { Dev::Soft(k) => &k[..], Dev::Platform => &[] };
         let mut room = 4096 + 2 * (store.len() + a.len() + b.len() + c.len());
+        if let Dev::Platform = dev {
+            // Never a second call: it would count the key's operations twice.
+            room += 1 << 20;
+        }
         loop {
             let mut out = vec![0u8; room];
             let r = checked(unsafe {
@@ -272,6 +276,7 @@ pub mod blood {
 pub mod rust {
     use super::*;
     use core::convert::Infallible;
+    use p256::elliptic_curve::sec1::ToSec1Point;
     use rand_core::{TryCryptoRng, TryRng};
     use vulti_core::item::Item;
     use vulti_core::quick::{Found, QuickStore};
@@ -654,7 +659,7 @@ pub mod make {
 
     fn label(g: &mut Gen) -> String {
         let n = 1 + g.below(8);
-        (0..n).map(|_| *g.pick::<str>(&["a", "b", "c", "x", "y", "z", "0", "7", "-", "w"])).collect()
+        (0..n).map(|_| g.pick::<str>(&["a", "b", "c", "x", "y", "z", "0", "7", "-", "w"])).collect()
     }
 
     /// The same host as it may be typed: case, a trailing dot, white space.
@@ -685,7 +690,7 @@ pub mod make {
 
     pub fn text(g: &mut Gen, max: usize) -> String {
         let n = g.below(max + 1);
-        (0..n).map(|_| *g.pick::<str>(PIECES)).collect()
+        (0..n).map(|_| g.pick::<str>(PIECES)).collect()
     }
 
     pub fn word(g: &mut Gen) -> String {
@@ -695,7 +700,7 @@ pub mod make {
 
     pub fn totp(g: &mut Gen) -> Totp {
         Totp {
-            secret: (0..16 + g.below(17)).map(|_| *g.pick::<str>(&["A", "B", "C", "2", "7", "Z"])).collect(),
+            secret: (0..16 + g.below(17)).map(|_| g.pick::<str>(&["A", "B", "C", "2", "7", "Z"])).collect(),
             issuer: text(g, 4),
             account: text(g, 4),
             digits: [6, 7, 8, 0, 255][g.below(5)],
@@ -715,8 +720,8 @@ pub mod make {
     pub fn passkey(g: &mut Gen) -> Passkey {
         Passkey {
             rp_id: g.pick(RP_IDS).to_string(),
-            credential_id: g.bytes([16, 16, 1, 0, 32][g.below(5)]),
-            user_handle: g.bytes(1 + g.below(8)),
+            credential_id: { let n = [16, 16, 1, 0, 32][g.below(5)]; g.bytes(n) },
+            user_handle: { let n = 1 + g.below(8); g.bytes(n) },
             user_name: text(g, 4),
             user_display_name: text(g, 3),
             private_key: g.bytes(32),

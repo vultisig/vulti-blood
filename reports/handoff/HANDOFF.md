@@ -36,14 +36,20 @@ cache at `blood/helpers/.blood` that shows as modified.
 - **Blood 0.0.22.** Install the released toolchain (`blood --version` must say
   0.0.22). The ports were built with it. It is also the seed that builds the
   fork's `dev` branch.
-- **Harness paths.** Every `harness-*/Cargo.toml` that tests a core MODULE
-  (pqid, seal, quick, passkey, and the unfinished ones) depends on vulti-core
-  by the absolute path `/Users/dev/Dev/Vulti/worktrees/align-core/crates/vulti-core`.
-  Replace it with a git dependency on `vultisig/vulti` at rev `3f6bfc1...`.
-  Some `tests/vectors.rs` / `tests/fixtures.rs` files read fixture files from
-  the same absolute path; repoint those too. Harnesses that test a PRIMITIVE
+- **Harness paths.** Done: the harnesses that test a core MODULE (pqid, seal,
+  quick, passkey) depend on vulti-core by git, `vultisig/vulti` at rev
+  `3f6bfc1...`; do the same in a new one. Tests that read the core's fixture
+  files find them through `env!("VULTI_CORE_DIR")`, which `build.rs` sets.
+  Older harnesses name `file:///Users/dev/Dev/Vulti/vulti` as their git URL:
+  on another machine, redirect it with
+  `git config --global url."<your clone>".insteadOf file:///Users/dev/Dev/Vulti/vulti`.
+  Harnesses that test a PRIMITIVE
   (xchacha, mlkem, mldsa, frost, p256, p384, keys) depend only on crates.io
   crates pinned in their own `Cargo.lock`.
+- **Linux x86-64 works.** Setup proved there on 2026-12-25 by rerunning
+  `xchacha.md` (2,500,000 comparisons) and `pqid.md` (748,298 comparisons):
+  0 mismatches. The Blood version check ignores the build hash, which differs
+  per platform. Outputs keep their `.dylib` names there; they are ELF files.
 - **Each harness is its own cargo workspace** and is listed in `exclude` in the
   root `Cargo.toml`. Add any new harness there.
 - **Build order for a port:** `harness-<name>/build-blood.sh` builds the Blood

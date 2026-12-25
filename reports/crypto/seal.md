@@ -2,6 +2,16 @@
 
 EXPERIMENT. Nothing here ships.
 
+## State (2026-12-25, Linux x86-64 cloud machine)
+
+Work in progress; this section is kept current.
+
+- **Done: the full differential rerun on Linux x86-64.** 575,000 cases, 2,201,576 comparisons, 0 mismatches, plus the 4 fixture tests. The count of every kind of case is the same as in the arm64 run below. Raw: `harness-seal/results/differential-linux-x86_64.txt`.
+- **Done: Blood's own tests**, 14 of 14 in the dev build and in `--release`, rerun on Linux.
+- **Open**: constant-time and wipe review of the x86-64 code, broken copies, speed.
+
+Everything under "HANDOFF" below is the previous session's, on arm64 macOS.
+
 ## HANDOFF (work in progress)
 
 Stopped on the owner's wind-down, with the port and its differential testing done and the review half not done. Nothing is committed (the coordinator commits).

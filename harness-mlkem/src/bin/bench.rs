@@ -53,12 +53,14 @@ fn speed() {
     race("keygen", &mut [
         ("Blood", &mut |i| { black_box(blood::keygen(black_box(&seeds[i]))); }),
         ("libcrux (as Vulti)", &mut |i| { black_box(reference::keygen(Flavor::Multiplexed, black_box(&seeds[i]))); }),
+        #[cfg(target_arch = "aarch64")]
         ("libcrux neon", &mut |i| { black_box(reference::keygen(Flavor::Neon, black_box(&seeds[i]))); }),
         ("libcrux portable", &mut |i| { black_box(reference::keygen(Flavor::Portable, black_box(&seeds[i]))); }),
     ]);
     race("encaps", &mut [
         ("Blood", &mut |i| { black_box(blood::encaps(black_box(&keys[i].0), &ms[i]).unwrap()); }),
         ("libcrux (as Vulti)", &mut |i| { black_box(reference::encaps(Flavor::Multiplexed, black_box(&keys[i].0), &ms[i])); }),
+        #[cfg(target_arch = "aarch64")]
         ("libcrux neon", &mut |i| { black_box(reference::encaps(Flavor::Neon, black_box(&keys[i].0), &ms[i])); }),
         ("libcrux portable", &mut |i| { black_box(reference::encaps(Flavor::Portable, black_box(&keys[i].0), &ms[i])); }),
     ]);
@@ -72,6 +74,7 @@ fn speed() {
         ("Blood (unchecked)", &mut |i| { black_box(blood::decaps_internal(black_box(&keys[i].1), &cts[i])); }),
         ("Blood (hash check)", &mut |i| { black_box(blood::decaps(black_box(&keys[i].1), &cts[i]).unwrap()); }),
         ("libcrux (as Vulti)", &mut |i| { black_box(reference::decaps(Flavor::Multiplexed, black_box(&keys[i].1), &cts[i])); }),
+        #[cfg(target_arch = "aarch64")]
         ("libcrux neon", &mut |i| { black_box(reference::decaps(Flavor::Neon, black_box(&keys[i].1), &cts[i])); }),
         ("libcrux portable", &mut |i| { black_box(reference::decaps(Flavor::Portable, black_box(&keys[i].1), &cts[i])); }),
     ]);

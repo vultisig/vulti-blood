@@ -450,3 +450,38 @@ test "passkeys.rs: a passkey is shown with its login" {
     all[0].deleted = true
     assert one_fold(all) == ""
 }
+
+/// Whether a passkey with `extra` (a member and its comma) in front is read.
+fn read_with(extra: [u8]) -> bool {
+    let j = std.bytes.Bytes.new()
+    j.push_byte('{')
+    j.push_bytes(extra)
+    j.push_str("\"rp_id\":\"a.com\",\"credential_id\":\"00\",\"user_handle\":\"01\",\"user_name\":\"jo\",\"private_key\":\"\",\"created_at\":1}")
+    passkey.parse(j.view_of()).is_some()
+}
+
+/// `head`, bytes that are not UTF-8, `tail`.
+fn member(head: str, tail: str) -> Vec<u8> {
+    let bad: [u8; 4] = [0xef, 0xe4, 0xb8, 0xad]
+    let b = std.bytes.Bytes.new()
+    b.push_str(head)
+    b.push_bytes(bad)
+    b.push_str(tail)
+    b.into_vec()
+}
+
+test "a text serde passes over may be no UTF-8, one it uses may not (case 85670)" {
+    // Unknown members: the value, and a name inside it.
+    assert read_with(member("\"zz\":\"", "\","))
+    assert read_with(member("\"zz\":\"\\n", "\\ud800\\u0001\","))
+    assert read_with(member("\"zz\":[{\"", "\":1}],"))
+    // A name at the top and a member that is known are used.
+    assert !read_with(member("\"", "\":1,"))
+    assert !read_with(member("\"user_display_name\":\"", "\","))
+    // Passed over, but still no text: an escape there is not, one cut
+    // short, a control character, no end.
+    assert !read_with(member("\"zz\":\"", "\\x\","))
+    assert !read_with(member("\"zz\":\"", "\\u12g4\","))
+    assert !read_with(member("\"zz\":\"", "\n\","))
+    assert !read_with(member("\"zz\":\"", "\\\","))
+}
