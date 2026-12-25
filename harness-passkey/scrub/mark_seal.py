@@ -2,12 +2,14 @@
 """Marked copies of blood/seal, for the times of `deal` and `sum` (EXPERIMENT,
 reports/crypto/passkey-scrub.md). `mark_seal.py <new folder> <none|middle|few>`:
 middle is the list of reports/fork/scrub.md with the layer above the field;
-few leaves out the small functions on scalars and polynomials."""
+few leaves out the small functions on scalars and polynomials.
+`random_scalar` needs its mark in middle: without it a whole coefficient of the
+polynomial stays on the stack after `deal` and `reshare_part`."""
 import os, re, shutil, sys
 
-SEAM = {"seam.blood": ["vs_seal", "vs_open_secret", "vs_open_shared", "vs_open_x", "vs_public_of_secret", "vs_random_scalar", "vs_deal", "vs_sum", "vs_interpolate", "put_shares"],
+SEAM = {"seam.blood": ["vs_seal", "vs_open_secret", "vs_open_shared", "vs_open_x", "vs_public_of_secret", "vs_random_scalar", "vs_deal", "vs_reshare_part", "vs_sum", "vs_interpolate", "put_shares"],
         "seal.blood": ["seal", "cipher", "open_with_shared", "open_with_x", "open_with_secret", "PublicKey.of_secret"],
-        "p256_point.blood": ["mul", "mul_base", "add_affine", "times_16", "to_affine", "add", "double"], "p256_mont.blood": ["minv", "divsteps"], "pq_share.blood": ["deal", "sum", "interpolate"]}
+        "p256_point.blood": ["mul", "mul_base", "add_affine", "times_16", "to_affine", "add", "double"], "p256_mont.blood": ["minv", "divsteps"], "pq_share.blood": ["deal", "reshare_part", "sum", "interpolate"]}
 SMALL = {"seal.blood": ["times", "PublicKey.from_bytes", "PublicKey.put"], "rng.blood": ["Scalar.from_bytes", "Scalar.limbs", "Scalar.to_bytes", "random_scalar"],
          "p256_mont.blood": ["from_mont", "to_mont", "limbs_of", "bytes_of"], "p256_point.blood": ["scalar_into", "secret_into", "decode", "decode_key", "fsqrt"],
          "pq_share.blood": ["coeff", "eval", "Poly.new", "Poly.share_for", "set_coeff", "lagrange_at_zero"]}

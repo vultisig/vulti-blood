@@ -45,6 +45,15 @@ restarted since the third check and is noisier; `folds` went up for stock too
   library is the same as at fceb58a (`bab0b3e7`).
 - Not run on this commit: valgrind, broken copies, other `--opt` levels, a trap.
 
+**seal, a correction** (`scrub/mark_seal.py`, `blood/seal` 8c2c6ee, this commit, both
+back ends). The third check says `random_scalar` should carry no mark of its own.
+That was read from its time alone and is **wrong**: without the mark, "middle"
+leaves a coefficient of the sharing polynomial whole on the stack after `deal`
+and `reshare_part` (32 of 32 bytes); with one share it gives the secret of a
+threshold of two. Nor is it surely faster (1.13 to 1.54 of Rust in three runs).
+It keeps its mark. `vs_reshare_part` and `reshare_part` are marked now too, and
+"middle" then leaves nothing in any row.
+
 ## Third check, addition: 6a1067b, and the shared library
 
 The fork's head moved to 6a1067b. **Its static library of marked passkey (few,
@@ -188,7 +197,7 @@ runs, built-in LLVM; ratio to Rust.
 - So the fork's +26% and +74% are real (here +26% and +53% through the export),
   but they are of calls of 0.4 and 0.03 µs in Rust, whose C call alone costs
   more than that. A caller inside Blood stays under Rust's time, except
-  `random_scalar`, which should not carry a mark of its own.
+  `random_scalar` (it needs its mark all the same: see the fourth check).
 - Residue (`secrets residue`): middle leaves nothing but k_me after `reshare_part`,
   whose export is not in scrub.md's list; few also 8 bytes of a coefficient after
   `deal`. So for `deal` the small functions do need their marks.
