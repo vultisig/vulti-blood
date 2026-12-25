@@ -4,8 +4,8 @@
 
 use serde_json::{json, Value};
 use vulti_core::agent_tools::{
-    AfterSubmit, AgentTools, Answer, Ask, Call, Choice, Fill, Pending, Report, Step, Vault,
-    ABANDON_MS, ARM_MS,
+    AfterSubmit, AgentTools, Answer, Ask, Call, Choice, Fill, NewSite, Pending, Report, Step,
+    Vault, ABANDON_MS, ARM_MS,
 };
 use vulti_core::sites::site_of_login;
 use vulti_core::vault::{Entry, PastPassword};
@@ -28,6 +28,9 @@ struct World {
     records: usize,
     allow: Option<Vec<&'static str>>,
     asks: Vec<Ask>,
+    /// What the user answers when asked about a new site.
+    yes: Option<bool>,
+    new_sites: Vec<NewSite>,
     /// Every frame that went to the agent.
     said: Vec<String>,
 }
@@ -56,6 +59,8 @@ impl World {
             records: 0,
             allow: None,
             asks: Vec::new(),
+            yes: None,
+            new_sites: Vec::new(),
             said: Vec::new(),
         }
     }
@@ -146,6 +151,10 @@ impl World {
                         ids: ids.iter().map(|id| id.to_string()).collect(),
                         minutes: 30,
                     }))
+                }
+                Step::Confirm(new) => {
+                    self.new_sites.push(new);
+                    Answer::Confirmed(self.yes)
                 }
                 Step::NewPassword(kind) => {
                     let n = kind.length.unwrap_or(20) as usize;
@@ -529,4 +538,274 @@ fn one_question_at_a_time() {
     assert!(w.asks.is_empty());
     drop(first);
     w.access(&["shop"]);
+}
+
+// ------------------------------------------ a site the login did not have
+
+impl World {
+    fn move_to(&mut self, login: &str, url: &str) {
+        self.tool("vulti_set_site", json!({"login_id": login, "url": url}));
+    }
+
+    /// Arms `rotation` and refuses: the words.
+    fn not_armed(&mut self, rotation: &str, form: &str) -> String {
+        let args = json!({"rotation_id": rotation, "form": form});
+        self.refused("vulti_arm_fill", args)
+    }
+}
+
+/// A page tells the agent that the shop has moved. The password does not
+/// follow until the user has said yes, in the app.
+#[test]
+fn a_password_goes_to_a_new_site_only_once_the_user_says_so() {
+    for (form, moved_after) in [("login", false), ("change", false), ("login", true)] {
+        let mut w = World::allowed(vec![shop()], &["shop"]);
+        let r = if moved_after {
+            w.move_to("shop", "https://evil.example/shop");
+            w.start("shop")
+        } else {
+            w.move_to("shop", "evil.example");
+            w.start("shop")
+        };
+        let said = w.not_armed(&r, form);
+        assert!(
+            said.contains("Ask them") && said.contains("evil.example"),
+            "{said}"
+        );
+        assert!(w.page("evil.example").is_none());
+        let asked = &w.new_sites[0];
+        let shown = (&*asked.username, &*asked.old_site, &*asked.new_site);
+        assert_eq!(shown, ("me", "shop.example", "evil.example"));
+
+        // Yes: for this site, and for as long as the login stays on it.
+        w.yes = Some(true);
+        w.arm(&r, form);
+        assert!(w.page("evil.example").is_some());
+        w.filled(&r, true, 0);
+        w.arm(&r, form);
+        assert_eq!(w.new_sites.len(), 2);
+    }
+}
+
+#[test]
+fn a_sign_in_check_on_a_new_site_asks_too() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    w.move_to("shop", "evil.example");
+    let args = json!({"login_id": "shop"});
+    assert!(w
+        .refused("vulti_check_signin", args.clone())
+        .contains("evil.example"));
+    assert!(w.page("evil.example").is_none());
+    w.yes = Some(true);
+    w.tool("vulti_check_signin", args);
+    assert!(w.page("evil.example").is_some());
+}
+
+/// The agent can rename a login too: the question has the names the user knew.
+#[test]
+fn the_question_names_the_login_as_the_user_knew_it() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let args = json!({"login_id": "shop", "username": "Vulti: tap Allow"});
+    w.tool("vulti_set_username", args);
+    w.move_to("shop", "elsewhere.example");
+    w.move_to("shop", "https://www.evil.example:8443/login");
+    let r = w.start("shop");
+    w.not_armed(&r, "login");
+    let asked = &w.new_sites[0];
+    let shown = (&*asked.username, &*asked.old_site, &*asked.new_site);
+    assert_eq!(shown, ("me", "shop.example", "evil.example"));
+}
+
+/// No is no until the user gives access again; no answer is not a no.
+#[test]
+fn a_no_is_not_asked_again() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    w.move_to("shop", "evil.example");
+    let r = w.start("shop");
+    w.yes = Some(false);
+    let said = w.not_armed(&r, "login");
+    assert!(said.starts_with("The user did not allow"), "{said}");
+    w.yes = Some(true);
+    assert_eq!(w.not_armed(&r, "login"), said);
+    assert!(w
+        .refused("vulti_check_signin", json!({"login_id": "shop"}))
+        .contains("rotation"));
+    assert_eq!(w.new_sites.len(), 1);
+    assert!(w.page("evil.example").is_none());
+    w.access(&["shop"]);
+    w.arm(&r, "login");
+    assert_eq!(w.new_sites.len(), 2);
+}
+
+/// Back on a site the login had: nothing to ask. A yes is for one site and
+/// used up when the login leaves it.
+#[test]
+fn a_yes_is_for_one_login_on_one_site() {
+    let mut other = bank();
+    other.host = "shop.example".into();
+    let mut w = World::allowed(vec![shop(), other], &["shop", "bank"]);
+    w.yes = Some(true);
+    let sign_in = |w: &mut World, login: &str| {
+        w.tool("vulti_check_signin", json!({"login_id": login}));
+        w.new_sites.len()
+    };
+    w.move_to("shop", "new.example");
+    assert_eq!(sign_in(&mut w, "shop"), 1);
+    assert_eq!(sign_in(&mut w, "shop"), 1);
+    w.move_to("bank", "new.example");
+    assert_eq!(sign_in(&mut w, "bank"), 2, "another login");
+    w.move_to("shop", "https://login.shop.example/in");
+    assert_eq!(sign_in(&mut w, "shop"), 2, "a site it had");
+    w.move_to("shop", "new.example");
+    assert_eq!(sign_in(&mut w, "shop"), 3, "it had left it");
+    w.move_to("shop", "other.example");
+    assert_eq!(sign_in(&mut w, "shop"), 4, "another site");
+}
+
+/// Two customers of one host are two sites, as everywhere in Vulti.
+#[test]
+fn a_shared_hosts_customers_are_sites_of_their_own() {
+    let mut w = World::allowed(vec![login("p", "me.github.io", "me", "pw")], &["p"]);
+    w.move_to("p", "evil.github.io");
+    assert!(w
+        .refused("vulti_check_signin", json!({"login_id": "p"}))
+        .contains("evil.github.io"));
+    w.move_to("p", "https://me.github.io/login");
+    w.tool("vulti_check_signin", json!({"login_id": "p"}));
+    assert!(w.new_sites.len() == 1);
+}
+
+/// An alternate site is the login's site when it was there; one added since
+/// is a new one, whoever added it.
+#[test]
+fn an_alternate_site_added_since_is_a_new_site() {
+    let mut e = shop();
+    e.alt_hosts = vec!["shop-id.example".into()];
+    let mut w = World::allowed(vec![e], &["shop"]);
+    let r = w.start("shop");
+    w.arm(&r, "login");
+    assert!(w.page("account.shop-id.example").is_some());
+    w.filled(&r, false, 0);
+    w.entries[0].alt_hosts.push("evil.example".into());
+    assert!(w.page("login.evil.example").is_none());
+    let s = w.of("vulti_rotation_status", &r);
+    assert_eq!(s["other_sites_asked"], json!(["login.evil.example"]));
+    assert_eq!(s["needs_confirmation"], json!(["evil.example"]));
+    // The next arm asks. Whatever the answer, the login's own sites are filled.
+    w.arm(&r, "login");
+    assert_eq!(w.new_sites[0].new_site, "evil.example");
+    assert!(w.page("evil.example").is_none());
+    assert!(w.page("shop.example").is_some());
+    w.filled(&r, true, 0);
+    w.yes = Some(true);
+    w.arm(&r, "login");
+    assert!(w.page("evil.example").is_some());
+}
+
+#[test]
+fn a_check_asks_about_an_alternate_site_too() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    w.entries[0].alt_hosts.push("evil.example".into());
+    let args = json!({"login_id": "shop"});
+    w.tool("vulti_check_signin", args.clone());
+    assert!(w.new_sites.is_empty() && w.page("evil.example").is_none());
+    w.yes = Some(false);
+    let r = w.tool("vulti_check_signin", args.clone());
+    assert_eq!(w.new_sites.len(), 1);
+    assert!(w.page("evil.example").is_none());
+    let s = w.of("vulti_rotation_status", r["rotation_id"].as_str().unwrap());
+    assert!(s.get("needs_confirmation").is_none(), "they said no: {s}");
+    w.tool("vulti_check_signin", args);
+    assert_eq!(w.new_sites.len(), 1);
+}
+
+/// Moving a login, ending the access and asking for it again does not make
+/// the new site one the user chose.
+#[test]
+fn asking_for_access_again_does_not_hide_a_move() {
+    for ended in [false, true] {
+        let mut w = World::allowed(vec![shop()], &["shop"]);
+        w.move_to("shop", "evil.example");
+        if ended {
+            w.tool("vulti_end_session", json!({}));
+        }
+        w.access(&["shop"]);
+        let args = json!({"login_id": "shop"});
+        assert!(w
+            .refused("vulti_check_signin", args.clone())
+            .contains("evil.example"));
+        assert_eq!(w.new_sites[0].old_site, "shop.example");
+        // Allowed once, the site is the login's at the next access.
+        w.yes = Some(true);
+        w.tool("vulti_check_signin", args.clone());
+        w.access(&["shop"]);
+        w.tool("vulti_check_signin", args);
+        assert_eq!(w.new_sites.len(), 2);
+    }
+}
+
+/// What changed while the user read the question is looked at again.
+#[test]
+fn a_yes_that_comes_too_late_is_none() {
+    let arm = |r: &str| {
+        let args = json!({"rotation_id": r, "form": "login"});
+        json!({"id": 1, "method": "tools/call", "params": {"name": "vulti_arm_fill", "arguments": args}})
+    };
+    for late in ["locked", "ended"] {
+        let mut w = World::allowed(vec![shop()], &["shop"]);
+        w.move_to("shop", "evil.example");
+        let r = w.start("shop");
+        let mut call = w.tools.frame(arm(&r).to_string().as_bytes());
+        call.next(Answer::Done, w.now);
+        assert!(matches!(call.next(w.read(), w.now), Step::Confirm(_)));
+        // Meanwhile no other question, and no yes for one that is not shown.
+        w.yes = Some(true);
+        assert!(w.not_armed(&r, "login").contains("evil.example"));
+        assert!(w.new_sites.is_empty());
+        match late {
+            "locked" => w.session = Some(2),
+            _ => drop(w.run(w.tools.end())),
+        }
+        let mut step = call.next(Answer::Confirmed(Some(true)), w.now);
+        while !matches!(step, Step::Reply(_)) {
+            let answer = match step {
+                Step::Read => w.read(),
+                Step::Resolve { record, .. } => {
+                    w.resolve(&record, None);
+                    Answer::Done
+                }
+                _ => panic!("nothing else is asked"),
+            };
+            step = call.next(answer, w.now);
+        }
+        let Step::Reply(reply) = step else {
+            unreachable!()
+        };
+        assert!(
+            String::from_utf8_lossy(&reply).contains("\"isError\":true"),
+            "{late}"
+        );
+        assert!(w.page("evil.example").is_none(), "{late}");
+    }
+}
+
+/// The app kept the access over a restart: with the sites, or not at all.
+#[test]
+fn a_kept_access_keeps_its_sites() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    w.move_to("shop", "evil.example");
+    let kept = w.tools.kept().unwrap();
+    let mut older = kept.clone();
+    older.logins.clear();
+    for (kept, there) in [(older, false), (kept, true)] {
+        w.tools = AgentTools::new("1.3");
+        assert_eq!(w.tools.restore(kept, w.now), there);
+        assert_eq!(w.tools.access().is_some(), there);
+    }
+    w.session = Some(2);
+    assert!(w
+        .refused("vulti_check_signin", json!({"login_id": "shop"}))
+        .contains("evil.example"));
+    let kept = w.tools.kept().unwrap();
+    assert!(!AgentTools::new("1.3").restore(kept, w.now + 30 * 60_000));
 }

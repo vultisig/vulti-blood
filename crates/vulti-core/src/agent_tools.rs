@@ -35,7 +35,7 @@ use crate::vault::{
 use crate::{health, login_page};
 use json::{object, Json};
 use rand_core::Rng;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -71,6 +71,10 @@ pub enum Step {
     Read,
     /// Ask the user which logins the agent may change: [`Answer::Choice`].
     Ask(Ask),
+    /// Ask the user whether a login may be filled on a site it did not have
+    /// when they gave the access: [`Answer::Confirmed`]. A question for the
+    /// user alone, in the app's own window.
+    Confirm(NewSite),
     /// Make a new password: [`Answer::Password`].
     NewPassword(PasswordKind),
     /// Seal this as a proposal, a pending save: [`Answer::Vault`] as it is after.
@@ -96,6 +100,8 @@ pub enum Answer {
     Vault(Vault),
     Locked,
     Choice(Option<Choice>),
+    /// Yes, no, or no answer.
+    Confirmed(Option<bool>),
     Password(Secret),
     Done,
     /// It could not be done.
@@ -161,6 +167,15 @@ pub struct Choice {
     pub minutes: u32,
 }
 
+/// The question before the first fill on a new site. It has the names the
+/// user knew when they gave the access: the agent can change a login's.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NewSite {
+    pub username: String,
+    pub old_site: String,
+    pub new_site: String,
+}
+
 /// The password the agent asked for. The app makes it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PasswordKind {
@@ -218,6 +233,30 @@ pub const REASONS: [&str; 5] = [
 pub struct Access {
     pub until: u64,
     pub ids: Vec<String>,
+}
+
+/// The access as the app may keep it over a restart. No password.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Kept {
+    pub until: u64,
+    /// The vault's public key.
+    pub vault: Vec<u8>,
+    /// Entries the agent made.
+    pub made: Vec<String>,
+    pub logins: Vec<KeptLogin>,
+}
+
+/// A login of the access: its id, and as it was when the user allowed it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct KeptLogin {
+    pub id: String,
+    pub site: String,
+    pub username: String,
+    /// The sites it had.
+    pub sites: Vec<String>,
+    /// New sites the user allowed since, and those they did not.
+    pub confirmed: Vec<String>,
+    pub refused: Vec<String>,
 }
 
 impl Vault {
@@ -392,6 +431,8 @@ struct Rotation {
     /// Hosts of pages that asked for a fill while this was armed, on sites
     /// that are not the login's.
     asked_from: Vec<String>,
+    /// Sites of the login's that asked and that the user has yet to allow.
+    needs: Vec<String>,
     started_at: u64,
     /// The new password went into a form: the site may have it.
     change_filled: bool,
@@ -449,6 +490,9 @@ impl Rotation {
         if !self.asked_from.is_empty() {
             o.put("other_sites_asked", texts(&self.asked_from));
         }
+        if !self.needs.is_empty() {
+            o.put("needs_confirmation", texts(&self.needs));
+        }
         if self.kept_for_review {
             o.put("kept_for_review", Json::text("The site's change form had this new password, so the site may have it: Vulti keeps it in Review for the user to settle (Discard, or The site took it). Tell the user which login."));
         }
@@ -488,9 +532,45 @@ impl Report {
     }
 }
 
+/// A login as it was when the user allowed the agent to use it, and what they
+/// said of its sites since. Its password is filled on the sites it had then,
+/// and on a new one once the user has said yes to it: the agent, or a page it
+/// read, can move a login to any address (`vulti_set_site`).
+#[derive(Clone, Default)]
+struct Allowed {
+    site: String,
+    username: String,
+    sites: BTreeSet<String>,
+    confirmed: BTreeSet<String>,
+    refused: BTreeSet<String>,
+}
+
+impl Allowed {
+    fn of(e: &Entry) -> Self {
+        Self {
+            site: e.host.clone(),
+            username: e.username.clone(),
+            sites: sites_of(e).collect(),
+            ..Self::default()
+        }
+    }
+
+    fn may_fill_on(&self, site: &str) -> bool {
+        self.sites.contains(site) || self.confirmed.contains(site)
+    }
+}
+
+/// The sites a login is filled on: its own, and its alternate sites.
+fn sites_of(e: &Entry) -> impl Iterator<Item = String> + '_ {
+    let alternate = e.alt_hosts.iter().filter_map(|a| normalize_host(a).ok());
+    site_of_login(&e.host).into_iter().chain(alternate)
+}
+
 /// What the user allowed: these logins, until then, in this vault.
 struct Grant {
-    ids: BTreeSet<String>,
+    /// Another number for each access given.
+    number: u64,
+    logins: BTreeMap<String, Allowed>,
     until: u64,
     vault: Vec<u8>,
     /// The unlock it works in. A lock pauses it, and the next unlock of the
@@ -505,6 +585,11 @@ struct Held {
     rotations: Vec<Rotation>,
     /// Entries this access's agent made: it may retire them again.
     made: BTreeSet<String>,
+    /// Logins an agent moved to another site, as the user had them: a later
+    /// access does not take the new site for one of theirs.
+    moved: BTreeMap<String, Allowed>,
+    /// How many accesses were given.
+    grants: u64,
     /// The user is being asked something.
     asking: bool,
     /// Something the app shows or keeps is not as it last read it.
@@ -516,6 +601,40 @@ impl Held {
         let mut all = self.rotations.iter_mut();
         all.find(|r| r.id == id)
             .ok_or(Stop::say("No such rotation."))
+    }
+
+    fn allowed(&self, login: &str) -> Option<&Allowed> {
+        self.grant.as_ref()?.logins.get(login)
+    }
+
+    fn allowed_mut(&mut self, login: &str) -> Option<&mut Allowed> {
+        self.grant.as_mut()?.logins.get_mut(login)
+    }
+
+    /// The agent changes where the login is: how the user had it is kept.
+    fn remember(&mut self, login: &str) {
+        if let Some(a) = self.allowed(login).cloned() {
+            self.moved.entry(login.to_owned()).or_insert(a);
+        }
+    }
+
+    /// `e` as the user allows it now.
+    fn allow(&mut self, e: &Entry) -> Allowed {
+        let now = Allowed::of(e);
+        let here = site_of_login(&e.host);
+        let moved = self.moved.get(&e.id);
+        let Some(before) = moved.filter(|m| here.is_some_and(|s| !m.sites.contains(&s))) else {
+            self.moved.remove(&e.id);
+            return now;
+        };
+        // Its alternate sites are the user's: no tool adds one.
+        let alternate = e.alt_hosts.iter().filter_map(|a| normalize_host(a).ok());
+        Allowed {
+            site: before.site.clone(),
+            username: before.username.clone(),
+            sites: before.sites.iter().cloned().chain(alternate).collect(),
+            ..Allowed::default()
+        }
     }
 
     fn holds(&self, login: &str) -> bool {
@@ -643,8 +762,60 @@ impl AgentTools {
     pub fn access(&self) -> Option<Access> {
         self.held().grant.as_ref().map(|g| Access {
             until: g.until,
-            ids: g.ids.iter().cloned().collect(),
+            ids: g.logins.keys().cloned().collect(),
         })
+    }
+
+    /// The access, for the app to keep where only it can read.
+    pub fn kept(&self) -> Option<Kept> {
+        let held = self.held();
+        let list = |s: &BTreeSet<String>| s.iter().cloned().collect();
+        let g = held.grant.as_ref()?;
+        let logins = g.logins.iter().map(|(id, a)| KeptLogin {
+            id: id.clone(),
+            site: a.site.clone(),
+            username: a.username.clone(),
+            sites: list(&a.sites),
+            confirmed: list(&a.confirmed),
+            refused: list(&a.refused),
+        });
+        Some(Kept {
+            until: g.until,
+            vault: g.vault.clone(),
+            made: list(&held.made),
+            logins: logins.collect(),
+        })
+    }
+
+    /// Takes on an access kept before a restart, from the next unlock of its
+    /// vault. `false`: there is none to take on. One kept by a version that
+    /// did not keep the logins' sites is none.
+    pub fn restore(&self, kept: Kept, now: u64) -> bool {
+        if now >= kept.until || kept.logins.is_empty() {
+            return false;
+        }
+        let mut held = self.held();
+        held.grants += 1;
+        let logins = kept.logins.into_iter().map(|l| {
+            let allowed = Allowed {
+                site: l.site,
+                username: l.username,
+                sites: l.sites.into_iter().collect(),
+                confirmed: l.confirmed.into_iter().collect(),
+                refused: l.refused.into_iter().collect(),
+            };
+            (l.id, allowed)
+        });
+        held.grant = Some(Grant {
+            number: held.grants,
+            logins: logins.collect(),
+            until: kept.until,
+            vault: kept.vault,
+            session: None,
+        });
+        held.made = kept.made.into_iter().collect();
+        held.changed = true;
+        true
     }
 
     /// Whether the access or the rotations changed since this was last asked.
@@ -903,8 +1074,13 @@ impl Run {
         let until = self.now() + u64::from(minutes) * 60_000;
         {
             let mut held = self.held();
+            held.grants += 1;
+            // As the user saw them: before the question, not after it.
+            let logins = allowed.iter().filter_map(|l| v.entry(&l.id));
+            let logins = logins.map(|e| (e.id.clone(), held.allow(e))).collect();
             held.grant = Some(Grant {
-                ids: allowed.iter().map(|l| l.id.clone()).collect(),
+                number: held.grants,
+                logins,
                 until,
                 vault: v.id.clone(),
                 session: Some(v.session),
@@ -918,8 +1094,87 @@ impl Run {
     }
 
     fn allows(&self, id: &str) -> bool {
+        self.held().allowed(id).is_some()
+    }
+
+    /// The sites of `e` whose pages asked while it was armed, and got nothing
+    /// because the user has yet to allow them.
+    fn new_sites_asked(&self, e: &Entry) -> Vec<String> {
         let held = self.held();
-        held.grant.as_ref().is_some_and(|g| g.ids.contains(id))
+        let its = held.rotations.iter().filter(|r| r.login == e.id);
+        let asked: BTreeSet<&String> = its.flat_map(|r| &r.needs).collect();
+        sites_of(e).filter(|s| asked.contains(s)).collect()
+    }
+
+    /// Whether the password of `login` may go to `host`'s site: asks the user
+    /// about it if it is new, and about those of its alternate sites that
+    /// `asked`. The question can take minutes: `true` if there was one, and
+    /// everything read before it is to be read again.
+    async fn confirm(&self, login: &str, host: &str, asked: Vec<String>) -> Done<bool> {
+        let mut answered = false;
+        let own = site_of_login(host);
+        let own_first = own.iter().map(|s| (s.clone(), true));
+        let alternate = asked.into_iter().map(|s| (s, false));
+        for (site, own) in own_first.chain(alternate) {
+            let (number, question) = {
+                let held = self.held();
+                let Some(a) = held.allowed(login) else {
+                    return refuse(NOT_ALLOWED);
+                };
+                if a.may_fill_on(&site) {
+                    continue;
+                }
+                if a.refused.contains(&site) {
+                    if own {
+                        return refuse(not_allowed_on(a, &site));
+                    }
+                    continue;
+                }
+                let question = NewSite {
+                    username: a.username.clone(),
+                    old_site: a.site.clone(),
+                    new_site: site.clone(),
+                };
+                (held.grant.as_ref().map(|g| g.number), question)
+            };
+            let answer = match self.asking() {
+                Some(_asking) => self.app(Step::Confirm(question)).await,
+                None => Answer::Confirmed(None),
+            };
+            answered = true;
+            // The access may have ended meanwhile, and the login moved.
+            let v = self.granted().await?;
+            let mut held = self.held();
+            let there = v
+                .entry(login)
+                .is_some_and(|e| sites_of(e).any(|s| s == site));
+            let same = held.grant.as_ref().map(|g| g.number) == number && there;
+            let Some(a) = held.allowed_mut(login).filter(|_| same) else {
+                return refuse(
+                    "The access or the login changed while the user was asked. Ask again.",
+                );
+            };
+            match answer {
+                Answer::Confirmed(Some(true)) => {
+                    a.confirmed.insert(site);
+                    if own {
+                        held.moved.remove(login);
+                    }
+                    held.changed = true;
+                }
+                Answer::Confirmed(Some(false)) => {
+                    a.refused.insert(site.clone());
+                    let why = not_allowed_on(a, &site);
+                    held.changed = true;
+                    if own {
+                        return refuse(why);
+                    }
+                }
+                _ if own => return refuse(format!("Nothing is filled yet: this login was on {} when the user gave you access, and is on {site} now. Only the user can allow its password on a new site, in the Vulti app, and they have not. Ask them, then call this again.", a.site)),
+                _ => {}
+            }
+        }
+        Ok(answered)
     }
 
     /// A login the user allowed.
@@ -976,6 +1231,16 @@ impl Run {
         let old = start_page(&e).unwrap_or_else(|| format!("https://{}/", e.host));
         let new = page.clone().unwrap_or_else(|| format!("https://{host}/"));
         if host != e.host || page != e.login_url {
+            let left = site_of_login(&e.host).filter(|s| Some(s) != site_of_login(&host).as_ref());
+            if let Some(left) = left {
+                let mut held = self.held();
+                held.remember(id);
+                // A yes is for as long as the login is there.
+                if let Some(a) = held.allowed_mut(id) {
+                    a.confirmed.remove(&left);
+                }
+                held.changed = true;
+            }
             e.alt_hosts = clean_alt_hosts(&host, &e.alt_hosts);
             e.host = host;
             e.login_url = page;
@@ -1367,6 +1632,7 @@ impl Run {
             armed_until: None,
             report: None,
             asked_from: Vec::new(),
+            needs: Vec::new(),
             started_at: self.now(),
             change_filled: false,
             kept_for_review: false,
@@ -1379,11 +1645,13 @@ impl Run {
         Ok(out)
     }
 
-    /// One sign-in fill in the next two minutes with a password Vulti holds:
-    /// the login's, an earlier one, or its newest pending save's. It tells
-    /// which one the site takes.
-    async fn check_signin(&self, id: &str, index: i64, pending: bool) -> Done<Json> {
-        let index = password_index(index)?;
+    /// The login and the password a sign-in check fills.
+    async fn password_for(
+        &self,
+        id: &str,
+        index: usize,
+        pending: bool,
+    ) -> Done<(Zeroizing<Entry>, Secret)> {
         let (v, e) = self.allowed(id).await?;
         if e.host.is_empty() || e.item.is_some() || e.file.is_some() {
             return refuse(NO_LOGIN);
@@ -1391,7 +1659,7 @@ impl Run {
         if self.held().holds(id) {
             return refuse("A rotation of this login is open: use its own vulti_arm_fill.");
         }
-        let password = if pending {
+        if pending {
             let saves = v.pending.iter().filter(|p| {
                 p.matches.iter().any(|m| m == id) && !p.retire && !p.password.is_empty()
             });
@@ -1400,10 +1668,22 @@ impl Run {
             let Some(p) = newest else {
                 return refuse("This login has no pending new password.");
             };
-            p.password.clone()
-        } else {
-            nth_password(&e, index)?
-        };
+            let password = p.password.clone();
+            return Ok((e, password));
+        }
+        let password = nth_password(&e, index)?;
+        Ok((e, password))
+    }
+
+    /// One sign-in fill in the next two minutes with a password Vulti holds:
+    /// the login's, an earlier one, or its newest pending save's. It tells
+    /// which one the site takes.
+    async fn check_signin(&self, id: &str, index: i64, pending: bool) -> Done<Json> {
+        let index = password_index(index)?;
+        let (mut e, mut password) = self.password_for(id, index, pending).await?;
+        if self.confirm(id, &e.host, self.new_sites_asked(&e)).await? {
+            (e, password) = self.password_for(id, index, pending).await?;
+        }
         let now = self.now();
         let r = Rotation {
             id: random_hex::<8>(),
@@ -1418,6 +1698,7 @@ impl Run {
             armed_until: Some(now + ARM_MS),
             report: None,
             asked_from: Vec::new(),
+            needs: Vec::new(),
             started_at: now,
             change_filled: false,
             kept_for_review: false,
@@ -1432,33 +1713,52 @@ impl Run {
 
     /// The next form on the login's site is filled, once, within two minutes.
     async fn arm(&self, id: &str, form: &str) -> Done<Json> {
-        self.granted().await?;
+        let change = form == "change";
+        let ready = |r: &Rotation| {
+            still_open(r)?;
+            if r.check {
+                return refuse("That is a sign-in check: call vulti_check_signin again.");
+            }
+            if !change && form != "login" {
+                return refuse("form is \"login\" or \"change\".");
+            }
+            Ok(())
+        };
+        let v = self.granted().await?;
+        let (login, host) = {
+            let mut held = self.held();
+            let r = held.rotation(id)?;
+            ready(r)?;
+            (r.login.clone(), r.host.clone())
+        };
+        let asked = v
+            .entry(&login)
+            .map_or(Vec::new(), |e| self.new_sites_asked(e));
+        drop(v);
+        self.confirm(&login, &host, asked).await?;
         let now = self.now();
         let mut held = self.held();
         let r = held.rotation(id)?;
-        still_open(r)?;
-        if r.check {
-            return refuse("That is a sign-in check: call vulti_check_signin again.");
-        }
-        if form != "login" && form != "change" {
-            return refuse("form is \"login\" or \"change\".");
-        }
-        r.change = form == "change";
+        ready(r)?;
+        r.change = change;
         r.state = State::Armed;
         r.armed_until = Some(now + ARM_MS);
         r.report = None;
         r.asked_from.clear();
+        r.needs.clear();
         Ok(r.json())
     }
 
     /// A page on `host` has a password form: the rotation armed for its site,
     /// if any. The login's alternate sites count as its own: the user's list,
-    /// read now, which no tool can add to.
+    /// read now, which no tool can add to. One the login did not have when the
+    /// user gave the access is theirs to allow first ([`confirm`](Run::confirm)).
     async fn fill(&self, host: &str) -> Option<Fill> {
         let v = self.granted().await.ok()?;
         let site = normalize_host(host).ok()?;
         let now = self.now();
         let mut held = self.held();
+        let held = &mut *held;
         let on_site = |r: &Rotation| {
             let alternate = |e: &Entry| {
                 e.alt_hosts
@@ -1468,13 +1768,21 @@ impl Run {
             site_of_login(&r.host).as_ref() == Some(&site)
                 || v.entry(&r.login).is_some_and(alternate)
         };
+        let logins = held.grant.as_ref().map(|g| &g.logins)?;
+        let may = |r: &Rotation| logins.get(&r.login).is_some_and(|a| a.may_fill_on(&site));
         let mut armed = held.rotations.iter_mut().filter(|r| r.armed(now));
-        let Some(r) = armed.find(|r| on_site(r)) else {
+        let Some(r) = armed.find(|r| on_site(r) && may(r)) else {
             // The status tells: the sign-in may be on a site that is not on
             // the login's list.
             for r in held.rotations.iter_mut().filter(|r| r.armed(now)) {
                 if r.asked_from.len() < 3 && !r.asked_from.iter().any(|h| h == host) {
                     r.asked_from.push(host.to_owned());
+                }
+                let refused = logins
+                    .get(&r.login)
+                    .is_some_and(|a| a.refused.contains(&site));
+                if on_site(r) && !refused && r.needs.len() < 3 && !r.needs.contains(&site) {
+                    r.needs.push(site.clone());
                 }
             }
             return None;
@@ -1648,6 +1956,10 @@ impl Run {
         if keep && p.agent_change && !site_took_it {
             return refuse("An agent's new password: keep it only once the site showed it took it (site_took_it: true); otherwise discard it.");
         }
+        if keep && p.edit {
+            // It may name another site.
+            self.held().remember(&login);
+        }
         self.done(Step::Resolve {
             record: record.to_owned(),
             keep_for: keep.then(|| login.clone()),
@@ -1677,6 +1989,10 @@ impl Vault {
 }
 
 // ------------------------------------------------------------------- helpers
+
+fn not_allowed_on(a: &Allowed, site: &str) -> String {
+    format!("The user did not allow this login to be filled on {site}: it was on {} when they gave you access. They are not asked again in this access. Tell them, and leave it.", a.site)
+}
 
 fn still_open(r: &Rotation) -> Done<()> {
     if r.open() {

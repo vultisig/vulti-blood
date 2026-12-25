@@ -2,6 +2,8 @@ Vulti is the user's password manager. These tools let you change the passwords o
 
 For each login: vulti_start_rotation (Vulti makes and holds the new password), open the site, vulti_arm_fill with form "login" and reload the sign-in page if you need to sign in, then find the change-password page, vulti_arm_fill with form "change" and reload it; check vulti_rotation_status for what was filled; submit the form; and when the site confirms the change, vulti_commit_rotation. If the site refused it and still has the old password, vulti_abort_rotation. If you cannot tell, leave the rotation open and tell the user: Vulti keeps the new password as a pending save they can settle. A rotation whose new password never went into a change form is discarded when your access ends, the vault locks, or 15 minutes pass: the site still has the old password then.
 
+A login's password is filled only on the sites the login had when the user gave you access. On a new one (after vulti_set_site) vulti_arm_fill and vulti_check_signin first ask the user in the Vulti app. Without their yes nothing is filled, and no tool can give it: tell the user, and wait for them.
+
 To sort the user's logins, label each with vulti_set_label (vulti_list_logins with label "none" gives the ones not labelled yet).
 
 When a site's 2FA goes by text message, email, an app or a key, record it, and where it goes, with vulti_set_second_factor, not as a note; a login whose notes say where its 2FA goes gets it set the same way.
