@@ -110,7 +110,7 @@ test "curve_p384: a forged partial is refused, by name" {
         let x = unlock.shares.c384.point(real.point)
         forged.point = unlock.shares.c384.public(unlock.shares.c384.add(x, x))?
         assert said(q, ch, [good, forged]) == "partial 2"
-        // Only its second equation wrong, and only its first.
+        // Each proof commitment in the other's place.
         let a = real
         a.proof.a1 = real.proof.a2
         assert said(q, ch, [good, a]) == "partial 2"
@@ -141,5 +141,37 @@ test "a share its own public shares do not know gives nothing, and draws nothing
         let before = std.sync.Shared.with_mutex<At, u64>(st, |mut x: At| -> u64 { x.at })
         assert (try { let _ = unlock.u384.partial_unlock(s[0], ch)?; false } catch { unlock.shares.Error.BadDeviceId => true, _ => false })
         assert std.sync.Shared.with_mutex<At, u64>(st, |mut x: At| -> u64 { x.at }) == before
+    }
+}
+
+/// A partial of device 2 that cheats, its challenge right: `s` made of `x`
+/// and the point `y` R.
+fn cheat(share: unlock.shares.s384.KeyShare, ch: unlock.shares.c384.Public, x: unlock.shares.p384.Scalar, y: unlock.shares.p384.Scalar) -> unlock.u384.PartialUnlock needs { unlock.shares.Vc } fails { unlock.shares.Error } {
+    let k = unlock.shares.c384.random_scalar()?
+    let r = unlock.shares.c384.point(ch)
+    let point = unlock.shares.c384.public(unlock.shares.c384.times(r, y))?
+    let a1 = unlock.shares.c384.public(unlock.shares.c384.times(unlock.shares.c384.generator(), k))?
+    let a2 = unlock.shares.c384.public(unlock.shares.c384.times(r, k))?
+    let .Some(vs) = share.public.verification_share(share.id) else { fail .BadDeviceId }
+    let c = unlock.u384.challenge(share.id, vs, ch, point, a1, a2)
+    unlock.u384.PartialUnlock { id: share.id, epoch: 0, point, proof: unlock.u384.DleqProof { a1, a2, s: k.add(c.mul(x)) } }
+}
+
+test "each of the two equations is needed" {
+    let st = start()
+    defer std.sync.Shared.release_mutex<At>(move st)
+    provide { Fixed(4, st) } {
+        let s = dkg()?
+        defer drop_all(move s)
+        let q = s[0].public.clone()
+        let (ch, _) = challenge(q.group_public)?
+        let good = unlock.u384.partial_unlock(s[0], ch)?
+        let x = s[1].secret_scalar()
+        let y = unlock.shares.p384.Scalar.from_u64(5)
+        assert said(q, ch, [good, cheat(s[1], ch, x, x)?]) == "ok"
+        // The real share proved, another point given: only the first holds.
+        assert said(q, ch, [good, cheat(s[1], ch, x, y)?]) == "partial 2"
+        // Another number proved and used: only the second holds.
+        assert said(q, ch, [good, cheat(s[1], ch, y, y)?]) == "partial 2"
     }
 }

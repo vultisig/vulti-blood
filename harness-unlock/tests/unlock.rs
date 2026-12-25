@@ -191,7 +191,7 @@ fn tampered(c: i64) {
         for _ in 0..1 + (r.upto(3) == 0) as u8 {
             // Mostly one that is looked at.
             let k = r.upto(w.threshold as u64 - 1) as usize % p.len().max(1);
-            let what = match r.upto(18) {
+            let what = match r.upto(20) {
                 _ if p.is_empty() => "no partials",
                 0 => { p.truncate(r.upto(p.len() as u64) as usize); "fewer partials" }
                 1 => { let x = p[k].clone(); let at = r.upto(p.len() as u64) as usize; p.insert(at, x); "a partial twice" }
@@ -211,6 +211,15 @@ fn tampered(c: i64) {
                 15 => { let id = p[k]["id"].to_string(); if !q["verification_shares"][&id].is_null() { q["verification_shares"][&id] = negated(c, &q["verification_shares"][&id]) } "a verification share negated" }
                 // A co-signer with a member's id: the member's share counts.
                 16 => { let id = p[k]["id"].to_string(); let x = value(&a_point(&mut r, c)); if q["cosigners"].is_null() { q["cosigners"] = Value::Object(Default::default()) } q["cosigners"][&id] = x; "a co-signer of the same id" }
+                // Forged with care: each satisfies one of the two equations.
+                18 | 19 => {
+                    let id = p[k]["id"].as_u64().unwrap() as u8;
+                    if let Some(j) = w.ids.iter().position(|x| *x == id) {
+                        let first = r.upto(1) == 0;
+                        p[k] = forged(&mut r, c, &w.shares[j], &e, first);
+                        if first { "forged: only the first equation holds" } else { "forged: only the second equation holds" }
+                    } else { "from another id" }
+                }
                 17 => { q["group_public"] = negated(c, &q["group_public"]); "the group's key (not looked at)" }
                 _ => { p.reverse(); "in another order" }
             };
@@ -221,6 +230,73 @@ fn tampered(c: i64) {
         t.same(i, "combine", &blood::combine(c, &q, &e, &p), &rust::combine(c, &q, &e, &p));
     }
     t.finish();
+}
+
+/// A partial of a device that cheats, its challenge right: with s made of its
+/// real share but the point another (only sG = A1 + cV holds), or with
+/// another share throughout (only sR = A2 + cP holds).
+fn forged(r: &mut Rng, c: i64, share: &[u8], e: &[u8], first: bool) -> Value {
+    use p256::elliptic_curve::ff::PrimeField;
+    fn s_of<S: PrimeField>(k: &[u8], c: &[u8], x: &[u8]) -> Vec<u8> {
+        let get = |b: &[u8]| { let mut r = S::Repr::default(); r.as_mut().copy_from_slice(b); S::from_repr(r).unwrap() };
+        (get(k) + get(c) * get(x)).to_repr().as_ref().to_vec()
+    }
+    let v = value(share);
+    let id = v["id"].as_u64().unwrap() as u8;
+    let enc = |p: &Value| rust::group(c, 9, &bytes(p), &[]).unwrap();
+    let ephemeral = value(e);
+    let base = generator(c);
+    let real = rust::group(c, 11, &bytes(&v["secret"]), &[]).unwrap();
+    let other = in_range(r, c);
+    let k = in_range(r, c);
+    let (a1, a2, point) = (times(c, &base, &k), times(c, &ephemeral, &k), times(c, &ephemeral, &other));
+    // The device's own verification share, a member's or a co-signer's.
+    let vs = [&v["public"]["verification_shares"], &v["public"]["cosigners"]].iter().find_map(|m| m.get(id.to_string()).cloned()).unwrap();
+    let mut parts = vec![1, 0, 0, 0, id];
+    for p in [&vs, &ephemeral, &point, &a1, &a2] { let b = enc(p); parts.extend((b.len() as u32).to_le_bytes()); parts.extend(b); }
+    let h = challenge(c, &parts);
+    let x = if first { &real } else { &other };
+    let s = match c { 256 => s_of::<p256::Scalar>(&k, &h, x), 384 => s_of::<p384::Scalar>(&k, &h, x), _ => s_of::<curve25519_dalek::Scalar>(&k, &h, x) };
+    serde_json::json!({"id": id, "epoch": v["public"]["epoch"], "point": point, "proof": {"a1": a1, "a2": a2, "s": value(&rust::group(c, 10, &s, &[]).unwrap())}})
+}
+fn challenge(c: i64, parts: &[u8]) -> Vec<u8> { rust::group(c, 5, b"vulti/unlock-dleq/v1", parts).unwrap() }
+
+/// The forgeries are what they say: with the right point the first kind is
+/// honest, and with the real share the second is.
+#[test]
+fn forgeries_are_careful() {
+    for c in [256, 384, 25519] {
+        let t = Run::new("forgeries", 1);
+        for i in 0..20 {
+            let mut r = t.rng(i);
+            let w = world(&mut r, c);
+            let e = a_point(&mut r, c);
+            for first in [true, false] {
+                let p = forged(&mut r, c, &w.shares[0], &e, first);
+                let id = w.ids[0];
+                let holds = |g: &Value, y: &Value, a: &Value| {
+                    // s g = a + c y, by (s g) and the crate's own sum.
+                    let s = rust::group(c, 11, &bytes(&p["proof"]["s"]), &[]).unwrap();
+                    let vs = &value(&w.public)["verification_shares"][id.to_string()];
+                    let mut parts = vec![1, 0, 0, 0, id];
+                    for q in [vs, &value(&e), &p["point"], &p["proof"]["a1"], &p["proof"]["a2"]] { let b = rust::group(c, 9, &bytes(q), &[]).unwrap(); parts.extend((b.len() as u32).to_le_bytes()); parts.extend(b); }
+                    times(c, g, &s) == sum(c, a, &times(c, y, &challenge(c, &parts)))
+                };
+                let g = generator(c);
+                let one = holds(&g, &value(&w.public)["verification_shares"][id.to_string()], &p["proof"]["a1"]);
+                let two = holds(&value(&e), &p["point"], &p["proof"]["a2"]);
+                assert_eq!((one, two), (first, !first), "curve {c}");
+            }
+        }
+    }
+}
+fn generator(c: i64) -> Value { let mut b = vec![0; len(c)]; let at = if c == 25519 { 0 } else { len(c) - 1 }; b[at] = 1; value(&rust::group(c, 8, &rust::group(c, 6, &b, &[]).unwrap(), &[]).unwrap()) }
+fn sum(c: i64, a: &Value, b: &Value) -> Value {
+    match c {
+        256 => { let (a, b): (p256::PublicKey, p256::PublicKey) = (serde_json::from_value(a.clone()).unwrap(), serde_json::from_value(b.clone()).unwrap()); serde_json::to_value(p256::PublicKey::from_affine((a.to_projective() + b.to_projective()).to_affine()).unwrap()).unwrap() }
+        384 => { let (a, b): (p384::PublicKey, p384::PublicKey) = (serde_json::from_value(a.clone()).unwrap(), serde_json::from_value(b.clone()).unwrap()); serde_json::to_value(p384::PublicKey::from_affine((a.to_projective() + b.to_projective()).to_affine()).unwrap()).unwrap() }
+        _ => { let g = |v: &Value| curve25519_dalek::edwards::CompressedEdwardsY(rust::group(c, 9, &bytes(v), &[]).unwrap().try_into().unwrap()).decompress().unwrap(); value(&rust::group(c, 8, (g(a) + g(b)).compress().as_bytes(), &[]).unwrap()) }
+    }
 }
 
 fn contribution(t: &mut Run, i: u64, r: &mut Rng, w: &World, e: &[u8]) {
