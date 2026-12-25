@@ -4,7 +4,9 @@ EXPERIMENT. Nothing here ships, and no cryptographer has reviewed it.
 
 ## State (2026-12-25, Linux x86-64 cloud machine)
 
-**Done.** `blood/vault3` gives the same answer as vulti-core's `vault3.rs` at `3f6bfc16` in every case tried, on two seeds, and reproduces the core's "vault" and "decoy vault" pins.
+**SLOW** (`reports/decisions.md`, 13): every operation is over 1.00, making the keys most (2.62 to 2.69). Not done until every operation is at or below the Rust's time.
+
+`blood/vault3` gives the same answer as vulti-core's `vault3.rs` at `3f6bfc16` in every case tried, on two seeds, and reproduces the core's "vault" and "decoy vault" pins.
 
 | | result |
 |---|---|
@@ -168,6 +170,8 @@ Shared cloud machine (Xeon, 4 virtual cores), release, Rust with LTO, both sides
 | wrap | 848.30 | 671.89 | 1.26 | 1.26–1.28 |
 | challenge | 37.92 | 28.52 | 1.33 | 1.32–1.35 |
 | unwrap | 114.98 | 88.68 | 1.30 | 1.28–1.30 |
+
+**Where the time goes** (callgrind, one call, instructions): `p384.mmul` of the P-384 copy is 96% of `unwrap` and 71% of `from_m` with `public`; Keccak is 8% and `p384.double` 6% of the latter. The rest of a first call is mostly `std.rt.pool_env_*`, the runtime reading its environment once per process, which the timings above do not see. So the gain has to come from `blood/p384` (see `seal3.md`), and after it from `blood/mldsa`. Nothing in `vault3.blood` itself is worth changing for speed.
 
 ## Building on it
 

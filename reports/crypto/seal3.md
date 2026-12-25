@@ -4,7 +4,9 @@ EXPERIMENT. Nothing here ships, and no cryptographer has reviewed it.
 
 ## State (2026-12-25, Linux x86-64 cloud machine)
 
-**Done.** `blood/seal3` gives the same answer as vulti-core's `seal3.rs` at `3f6bfc16` in every case tried, on two seeds, and reproduces both pins of the core that concern it.
+**SLOW** (`reports/decisions.md`, 13): every operation is over 1.00, `public` most (2.84 to 2.89). Not done until every operation is at or below the Rust's time.
+
+`blood/seal3` gives the same answer as vulti-core's `seal3.rs` at `3f6bfc16` in every case tried, on two seeds, and reproduces both pins of the core that concern it.
 
 | | result |
 |---|---|
@@ -162,6 +164,8 @@ Times are the fastest batch of the first run; the range is over three runs, fast
 | open, 65536 bytes | 940.03 | 763.29 | 1.23 | 1.23–1.23 |
 
 `public` is slowest against Rust: the `p384` crate multiplies the base point with a table made beforehand, and this multiplies it like any other point.
+
+**Where the time goes** (callgrind, one call, instructions): the field multiplication of the P-384 copy, `p384.mmul`, is 78% of `open` and 76% of `public`; `p384.double` and `add` 9%; ML-KEM and Keccak about 5%. The rest of a first call is mostly `std.rt.pool_env_*`, the runtime reading its environment once per process, which the timings above do not see. So the gain has to come from `blood/p384`: a faster `mmul`, a squaring of its own (`fsqr` is `mmul(a, a)`), and for `public` and half of `seal` a table of the base point. Nothing in `seal3.blood` itself is worth changing for speed.
 
 ## Rerun
 

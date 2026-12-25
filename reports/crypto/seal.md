@@ -4,6 +4,8 @@ EXPERIMENT. Nothing here ships.
 
 ## State (2026-12-25, Linux x86-64 cloud machine)
 
+**SLOW** (`reports/decisions.md`, 13): sealing and opening are faster than the Rust, but `deal`, `reshare_part`, `interpolate`, `sum` and `Scalar::random` are slower (1.8 to 12 times). Not done until every operation is at or below the Rust's time.
+
 The port matches the Rust modules on every case tried, the harness is shown to fail on broken ports, and the x86-64 code has been read. The one bad finding is about wipes: **several of them do not wipe the copy that holds the secret.** Not production ready; no cryptographer has reviewed it.
 
 Done, all rerun in this session on Linux x86-64:
@@ -201,6 +203,8 @@ Measured on a shared cloud machine (Xeon at 2.60 GHz, 4 virtual cores), release 
 - The curve work decides seal and open. Rust multiplies the generator like any other point here.
 - `Scalar::random` and `sum` are probably dominated by the harness's exports, not the arithmetic (not measured apart): `vs_random_scalar` makes a shared cell for its generator, and `vs_sum` clears room for 255 scalars twice.
 - In `reshare_part` and `interpolate` the inversion is plain square-and-multiply (see `reports/crypto/p256.md`).
+
+**Where the time goes** (callgrind, one call, instructions): `interpolate` is 92% `p256.mmul`, nearly all of it in the inversion. A call of `sum`, 2,931 instructions, is a third `mmul`, and more than half the export clearing and copying room for 255 scalars. The rest of a first call is mostly `std.rt.pool_env_*`, the runtime reading its environment once per process, which the timings above do not see. `interpolate` and `reshare_part` need a faster inversion in `blood/p256`. `deal`, `sum` and `Scalar::random` must first be measured without the harness's exports, which allocate or clear on every call.
 
 ## Rerun on Linux
 
