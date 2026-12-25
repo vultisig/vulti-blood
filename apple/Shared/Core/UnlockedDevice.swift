@@ -749,6 +749,10 @@ final class UnlockedDevice: @unchecked Sendable {
         cb?(s)
     }
 
+    /// Whether this vault is the device's main vault now: the user may have
+    /// deleted it, or made another the main one, since it was opened.
+    private var stillMain: Bool { store.map { $0.isMain(session.stored.vault) } ?? true }
+
     /// One rebuild at a time; changes during a rebuild cause one more.
     private func scheduleRebuild() {
         guard let quick else { return }
@@ -783,13 +787,8 @@ final class UnlockedDevice: @unchecked Sendable {
                     try await quick.rebuild(entries: written, session: self.grant, memo: memo,
                                             unlocked: self.session.unlocked, recent: Array(recent.keys), decoyIds: decoyIds)
                     self.lock.withLock { self.builtOrder = QuickTier.order(entries, recent: Set(recent.keys)) }
-                    // No longer the main vault: what was just written goes.
-                    // Otherwise the system lists this vault's passkeys.
-                    if self.quick == nil {
-                        await quick.erase()
-                        PasskeyList.clear()
-                        if let dir = self.store?.dir { SshKeyList.clear(dir) }
-                    } else {
+                    // The system lists the main vault's passkeys.
+                    if self.stillMain {
                         PasskeyList.replace(with: entries)
                         // The SSH agent's list: public keys only (SPEC.md 6.31);
                         // and this device's share of the signing root, to sign while locked.
@@ -797,6 +796,15 @@ final class UnlockedDevice: @unchecked Sendable {
                         if let dir = self.store?.dir {
                             SshKeyList.save(SshKeyList.keys(in: entries, me: self.session.stored.deviceId), dir: dir)
                         }
+                    }
+                    // Deleted while this ran, or another vault made the main
+                    // one: what was just written goes. Asked after all of it
+                    // is written (`VaultStore.clearMain` removes the vault
+                    // first and the quick stores after it).
+                    if !self.stillMain {
+                        await quick.erase()
+                        PasskeyList.clear()
+                        if let dir = self.store?.dir { SshKeyList.clear(dir) }
                     }
                     // The store was just written: its times go back in
                     // line with the slots' (VaultStore.level).
