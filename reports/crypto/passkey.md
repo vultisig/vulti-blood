@@ -225,10 +225,11 @@ residue`, 5 keys:
 | with `folds` changed only (now) | 4 | 8 | 16 |
 | with `register` changed too | 2 or 3 | 16 or 24 | 24 |
 
-Ten other ways to write it (inlined or not, the point from the COSE key, a
-point function of its own) left 16 to 32 of the 32 bytes, some of them more
-after `create` too, which none of them touches; none was as good as before in
-every operation. "Longest in a row" alone misleads: one of them had 8 in a row
+Eleven other ways to write it were tried (inlined or not, the point from the
+COSE key, a point function of its own). The eight for which all bytes were
+counted left 16 to 32 of the 32, most of them more after `create` too, which
+none of them touches; the other three left 16 or 24 in a row. None was as good
+as before in every operation. "Longest in a row" alone misleads: one of them had 8 in a row
 and all 32 bytes. What is left behind is `p256.secret_of`'s value on the stack
 and moves with every change near it, so the change should be made again when
 the compiler can wipe a frame (decision 11), or when `blood/p256` changes.
