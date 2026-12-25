@@ -7,7 +7,7 @@ Library of each: <output dir>/<name>/lib (for V?_BLOOD_LIB_DIR)."""
 import os, subprocess, sys
 root, dst = map(os.path.abspath, sys.argv[1:3])
 only = sys.argv[3] if len(sys.argv) > 3 else ""
-LIB = {"p256": "vp", "p384": "vq", "mlkem": "vb", "mldsa": "vd", "frost": "vf"}
+LIB = {"p256": "vp", "p384": "vq", "mlkem": "vb", "mldsa": "vd", "frost": "vf", "keys": "vk", "xchacha": "vx"}
 def curve(pkg):
     return {
         f"{pkg}-carry": (pkg, "mont.blood", [("    csel(mask_of(hi | (bw ^ 1)), r, t)", "    csel(mask_of(bw ^ 1), r, t)")]),
@@ -33,6 +33,16 @@ COPIES = {
     "frost-own-commitment": ("frost", "frost.blood", [("if !std.crypto.ct_eq(s.signers[at].commitment, own) { fail .IncorrectCommitment }", "let _ = own")]),
     "frost-verify-range": ("frost", "ed25519.blood", [("    if ok == 0 { return false }\n", "    let _ = ok\n")]),
     "frost-last-cheater": ("frost", "frost.blood", [("for i in 0..s.signers.len() {\n            let id = s.signers[i].id", "for i0 in 0..s.signers.len() {\n            let i = s.signers.len() - 1 - i0\n            let id = s.signers[i].id")]),
+    "keys-hex-g": ("keys", "keys.blood", [("ONES * 25", "ONES * 24")]),
+    "keys-hex-pair": ("keys", "keys.blood", [("(v << 4) | (v >> 8)", "v | (v >> 4)")]),
+    "keys-hex-out": ("keys", "keys.blood", [("(v + ONES * 118)", "(v + ONES * 117)")]),
+    "keys-no-label": ("keys", "keys.blood", [("hkdf_sha256_expand_into(prk, info, mut okm)", "hkdf_sha256_expand_into(prk, none, mut okm)")]),
+    "keys-one-more-round": ("keys", "pbkdf2.blood", [("pbkdf2_hmac_sha256_into(passphrase, salt, iterations, mut key)", "pbkdf2_hmac_sha256_into(passphrase, salt, iterations + 1, mut key)")]),
+    "keys-short-nonce": ("keys", "keys.blood", [("    fill(mut nonce)?", "    fill(mut nonce[0..23])?")]),
+    "xchacha-nine-rounds": ("xchacha", "xchacha.blood", [("for _ in 0..10 {", "for _ in 0..9 {")]),
+    "xchacha-wrong-turn": ("xchacha", "xchacha.blood", [("turned(c1, 2)", "turned(c1, 1)")]),
+    "xchacha-nonce-place": ("xchacha", "xchacha.blood", [("copy_bytes(mut nonce12[4..12], nonce[16..24])", "copy_bytes(mut nonce12[0..8], nonce[16..24])")]),
+    "xchacha-empty-tag": ("xchacha", "xchacha.blood", [("            std.mem.volatile_zero(mut out)\n            fail .Decrypt", "            std.mem.volatile_zero(mut out)\n            if n == 0 { return 0 }\n            fail .Decrypt")]),
 }
 bad = 0
 for name, (pkg, file, changes) in COPIES.items():
@@ -47,7 +57,14 @@ for name, (pkg, file, changes) in COPIES.items():
                     if a not in t: sys.exit(f"{name}: the text to change is gone: {a}")
                     t = t.replace(a, b)
             open(f"{d}/src/{f}", "w").write(t)
-    r = subprocess.run(["blood", "build", pkg, "--release", "--emit", "staticlib", "-o", f"{d}/lib/lib{LIB[pkg]}_{pkg}.a"], cwd=f"{d}/src", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    out = f"{d}/lib/lib{LIB[pkg]}_{pkg}.a"
+    if pkg == "keys":  # the test mode of harness-keys/build-blood.sh
+        out = f"{d}/lib/libvk_keys_test.a"
+        os.replace(f"{d}/src/stream_tests.blood", f"{d}/src/stream.blood")
+        for f in ["testseam.blood", "package.blood"]:
+            open(f"{d}/src/{f}", "w").write(open(f"{root}/harness-keys/testmode/{f}").read())
+        os.remove(f"{d}/src/keys_tests.blood")
+    r = subprocess.run(["blood", "build", pkg, "--release", "--emit", "staticlib", "-o", out], cwd=f"{d}/src", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if r.returncode: bad = 1
     print(name, "built" if r.returncode == 0 else r.stdout[-600:])
 sys.exit(bad)
