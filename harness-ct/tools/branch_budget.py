@@ -41,11 +41,11 @@ BUDGET = {
         "Scalar.add": (0, ""), "Scalar.sub": (0, ""), "Scalar.mul": (0, ""), "Scalar.invert": (0, ""),
     },
 }
-# blood/shares holds a copy of blood/p384 (sync-copies.sh): the same budget,
-# but for what it does not use yet (k G by the table, Scalar.eq), which the
-# linker leaves out. Put them back when group_p384 calls times_base.
-UNUSED_IN_SHARES = {"add_base", "mul_base", "times_base", "Scalar.eq"}
-BUDGET["shares"] = {"p384." + f: v for f, v in BUDGET["p384"].items() if f not in UNUSED_IN_SHARES}
+# blood/shares holds a copy of blood/p384 (sync-copies.sh): the same budget
+# (k G by the table included, since 3743bdb), but Scalar.eq, which it does not
+# use and the linker leaves out.
+BUDGET["shares"] = {"p384." + f: v for f, v in BUDGET["p384"].items() if f != "Scalar.eq"}
+
 # seal3 holds blood/shares' copy, k G by the table included. Not functions of
 # their own there: invert_n, point_eq, Scalar.sub, Scalar.eq (not used), and
 # mul and times, inlined into seal3's `shared` (the ECDH), whose 5 branches
