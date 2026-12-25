@@ -113,8 +113,9 @@ Rust, three passes with the machine to itself, main and the patch:
 Blood tests 30 of 30 with one added (k P against bit-by-bit multiplication for
 476 scalars at the edges of digits and limbs, and for the identity);
 `harness-ct/check.sh`: the same 76 places in four builds, all accepted.
-Its differential against Rust was still running when this was written. Not run
-on it: the broken copies. It is the other session's to take
+The differential against Rust: 4,018,230 comparisons, 0 mismatches, 16 of 16
+tests (all this on 030956a with the patch; it applies to e9f45fc unchanged). Not
+run on it: the broken copies. The patch is the other session's to take
 or refuse; blood/p384 is under Rust's time without it.
 
 ## How to rerun
