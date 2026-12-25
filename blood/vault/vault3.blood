@@ -1,0 +1,265 @@
+// A COPY of blood/vault3/vault3.blood (harness-vault/sync-copies.sh): edit the source.
+// EXPERIMENT, not shipped (reports/crypto/vault3.md).
+//
+// vulti-core's vault3.rs: the keys of a vault (docs/PQ-HYBRID.md 5.2, 5.3).
+//
+//   m (32 random bytes), wrapped under x·R (P-384 threshold) AND k (Shamir)
+//     ├─ entry key  = P-384 scalar (hash of m) + ML-KEM-768 seed (HKDF of m)
+//     ├─ retire key = ECDSA P-384 scalar (hash of m) + ML-DSA-65 seed
+//     ├─ author     = HKDF(m): the HMAC on authenticated records
+//     ├─ codes      = HKDF(m): the code pieces' coefficients
+//     └─ decoy m    = HKDF(m): the decoy vault's m, derived the same way
+//
+//   wrapped = 0x03 ‖ R (49, compressed P-384) ‖ ciphertext of m (32) ‖ tag (16)
+//   key     = HKDF-SHA256(no salt, x·R (49) ‖ k (32, big-endian)).expand(
+//             "vulti/vault-key/v3" ‖ R ‖ the group's key (49), 32)
+//   cipher  = ChaCha20-Poly1305 (RFC 8439), 12 zero bytes for a nonce, the
+//             label "vulti/vault-key/v3" as its aad
+//
+// Everything stands on copies: blood/shares (both curves, the hash to a
+// scalar), blood/seal3 (the hybrid key), blood/pqid (the ML-DSA key),
+// blood/xchacha (HKDF). In Rust this module is private to the core; here
+// too it is for blood/vault and not for an app.
+//
+// Constant time: nothing below branches on, or indexes by, a bit of m, k or
+// a key made of them, with the exceptions Rust has too: whether a scalar is
+// zero or was drawn again, whether a point is the identity, whether the tag
+// was right.
+//
+// Rust runs what calls this module under `off_the_stack` (vault.rs), and not
+// the module itself: so does whoever builds on this.
+namespace vault.vault3
+
+/// The vault secret.
+pub const M_LEN: u64 = 32
+const WRAP: [u8] = b"vulti/vault-key/v3"
+const WRAP_VERSION: u8 = 3
+/// A wrapped m: version, R, m, tag.
+pub const WRAPPED_LEN: u64 = 98
+/// FIPS 204 context of the retire key's ML-DSA signatures.
+pub const RETIRE_CONTEXT: [u8] = b"vulti/retire/v3"
+const EC_LEN: u64 = 49
+
+@derive(Copy, Eq, Show) pub enum Error {
+    /// invalid curve point
+    BadPoint,
+    /// sealed data is malformed
+    Malformed,
+    /// decryption failed
+    Decrypt,
+    /// Not Rust's: the source of random bytes failed. (Rust's panics.)
+    NoRandom,
+}
+
+/// HKDF-SHA256 with no salt over m. The lengths here are valid ones.
+fn hkdf(m: [u8], label: [u8], mut out: [u8]) {
+    let none: [u8; 0] = []
+    try { vault.xchacha.hkdf(none, m, label, mut out)? } catch { _ => { assert false } }
+}
+
+/// The hash of m under `dst` as a scalar in 1..n-1, big-endian, into `out`.
+fn p384_scalar(m: [u8], dst: [u8], mut out: [u8]) fails { Error } {
+    let parts: [[u8]; 1] = [m]
+    let s = vault.shares.c384.hash_to_scalar(dst, parts)
+    defer s.wipe()
+    if s.is_zero().black_box() == 1 { fail .Malformed }
+    s.to_bytes(mut out)
+}
+
+// -------------------------------------------------------------- the keys
+
+// Where each lies in the buffer of `Keys`.
+const M: u64 = 0
+const AUTHOR: u64 = 32
+const CODES: u64 = 64
+const RETIRE_EC: u64 = 96
+const SHAMIR: u64 = 144
+const KEYS_LEN: u64 = 176
+
+/// Everything derived from `m`. Held only by an unlocked session. Linear:
+/// whoever has it gives it to `release`, which wipes it (Rust's `Drop`). No
+/// `Show`. The secrets lie in buffers that are never moved or grown.
+pub linear struct Keys {
+    priv b: Vec<u8>,
+    /// Whether this session knows the Shamir key `k`: the dealer, or a device
+    /// that unlocked. Lets an unlocked session make the decoy vault.
+    priv has_k: bool,
+    /// What the vault's records are sealed to.
+    pub entry: vault.seal3.HybridSecret,
+    /// The retire key's ML-DSA half.
+    pub retire_pq: vault.pqid.PqIdentity,
+}
+
+fn entry_of(m: [u8]) -> vault.seal3.HybridSecret fails { Error } {
+    let e: [u8; 48] = [0; 48]
+    defer std.mem.volatile_zero(mut e)
+    p384_scalar(m, b"vulti/entry-key/v3", mut e)?
+    let kem_seed: [u8; 64] = [0; 64]
+    defer std.mem.volatile_zero(mut kem_seed)
+    hkdf(m, b"vulti/entry-kem/v3", mut kem_seed)
+    try { vault.seal3.HybridSecret.from_parts(e, kem_seed)? } catch { _ => { fail .Malformed } }
+}
+
+fn retire_pq_of(m: [u8]) -> vault.pqid.PqIdentity {
+    let seed: [u8; 32] = [0; 32]
+    hkdf(m, b"vulti/retire-pq/v3", mut seed)
+    // `generate` takes the seed as it is and wipes it here.
+    vault.pqid.PqIdentity.generate(mut seed)
+}
+
+pub fn Keys.from_m(m: [u8]) -> Keys fails { Error } requires m.len == M_LEN {
+    let b = std.Vec.zeroed_u8(KEYS_LEN)
+    match try p384_scalar(m, b"vulti/retire-ec/v3", mut b[RETIRE_EC..SHAMIR]) {
+        .Ok(_) => {},
+        .Err(e) => { fail e },
+    }
+    hkdf(m, b"vulti/author-key/v3", mut b[AUTHOR..CODES])
+    hkdf(m, b"vulti/code-piece-key/v3", mut b[CODES..RETIRE_EC])
+    let _ = std.slice.copy_bytes(mut b[M..AUTHOR], m)
+    match try entry_of(m) {
+        .Ok(entry) => Keys { b: move b, has_k: false, entry: move entry, retire_pq: retire_pq_of(m) },
+        .Err(e) => {
+            std.mem.volatile_zero(mut b)
+            fail e
+        },
+    }
+}
+
+/// A new vault's: `m` is the next 32 random bytes.
+pub fn Keys.random() -> Keys needs { vault.shares.Vc } fails { Error } {
+    let m: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut m)
+    try { vault.shares.fill_bytes(mut m)? } catch { _ => { fail .NoRandom } }
+    Keys.from_m(m)?
+}
+
+/// The decoy vault's keys: one-way, they say nothing about these. The same
+/// `k`, if it is known.
+pub fn Keys.decoy(k: Keys) -> Keys fails { Error } {
+    let m: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut m)
+    hkdf(k.m(), b"vulti/decoy/v3", mut m)
+    let d = Keys.from_m(m)?
+    if k.has_k {
+        let _ = std.slice.copy_bytes(mut d.b[SHAMIR..KEYS_LEN], k.b.view_of()[SHAMIR..KEYS_LEN])
+        d.has_k = true
+    }
+    move d
+}
+
+pub fn Keys.with_k(move keys: Keys, k: vault.shares.p256.Scalar) -> Keys {
+    k.to_bytes(mut keys.b[SHAMIR..KEYS_LEN])
+    keys.has_k = true
+    move keys
+}
+
+/// The vault secret itself.
+pub fn Keys.m(k: Keys) -> [u8] from { k } { k.b.view_of()[M..AUTHOR] }
+/// The key of the HMAC on authenticated records.
+pub fn Keys.author(k: Keys) -> [u8] from { k } { k.b.view_of()[AUTHOR..CODES] }
+/// The key of the code pieces' coefficients.
+pub fn Keys.codes(k: Keys) -> [u8] from { k } { k.b.view_of()[CODES..RETIRE_EC] }
+/// The retire key's ECDSA half: a P-384 scalar in 1..n-1, big-endian.
+pub fn Keys.retire_ec(k: Keys) -> [u8] from { k } { k.b.view_of()[RETIRE_EC..SHAMIR] }
+pub fn Keys.knows_k(k: Keys) -> bool { k.has_k }
+/// The Shamir key `k` (32 bytes, big-endian); zeros when it is not known.
+pub fn Keys.shamir(k: Keys) -> [u8] from { k } { k.b.view_of()[SHAMIR..KEYS_LEN] }
+
+pub fn Keys.release(move k: Keys) {
+    let Keys { b, has_k: _, entry, retire_pq } = move k
+    std.mem.volatile_zero(mut b)
+    entry.release()
+    retire_pq.release()
+}
+
+/// The public keys derived from `m`.
+pub struct PublicParts {
+    pub entry: vault.seal3.HybridPublic,
+    pub retire_ec: vault.shares.c384.Public,
+    pub retire_pq: vault.pqid.PqPublic,
+}
+
+pub fn Keys.public(k: Keys) -> PublicParts fails { Error } {
+    let s = try { vault.shares.c384.scalar(k.retire_ec())? } catch { _ => { fail .Malformed } }
+    defer s.wipe()
+    PublicParts {
+        entry: k.entry.public(),
+        retire_ec: times(vault.shares.c384.generator(), s)?,
+        retire_pq: k.retire_pq.public(),
+    }
+}
+
+/// Rust's `==`.
+pub fn PublicParts.same(a: PublicParts, b: PublicParts) -> bool {
+    a.entry.same(b.entry) && a.retire_pq == b.retire_pq
+        && vault.shares.c384.same(vault.shares.c384.point(a.retire_ec), vault.shares.c384.point(b.retire_ec))
+}
+
+// ---------------------------------------------------------- the wrapped m
+
+/// `s` × `p` as a public key: `BadPoint` for the identity.
+fn times(p: vault.shares.p384.Point, s: vault.shares.p384.Scalar) -> vault.shares.c384.Public fails { Error } {
+    try { vault.shares.c384.public(vault.shares.c384.times(p, s))? } catch { _ => { fail .BadPoint } }
+}
+
+/// The key `m` is wrapped under, into `key`, which the caller wipes.
+fn wrap_key(x_r: vault.shares.c384.Public, k: vault.shares.p256.Scalar, r: vault.shares.c384.Public, group: vault.shares.c384.Public, mut key: [u8; 32]) {
+    let ikm: [u8; 81] = [0; 81]
+    defer std.mem.volatile_zero(mut ikm)
+    vault.shares.c384.encode(x_r, mut ikm[0..EC_LEN])
+    k.to_bytes(mut ikm[EC_LEN..81])
+    let info: [u8; 116] = [0; 116]
+    let _ = std.slice.copy_bytes(mut info[0..18], WRAP)
+    vault.shares.c384.encode(r, mut info[18..67])
+    vault.shares.c384.encode(group, mut info[67..116])
+    hkdf(ikm, info, mut key)
+}
+
+/// `wrapped_m`, into `out`. The dealer knows `k` and computes `x·R` as `r·P`.
+/// `r` is drawn as `NonZeroScalar::generate_from_rng` draws it: 48 bytes at a
+/// time, thrown away whole when they are no number below n, or zero.
+pub fn wrap(m: [u8], group: vault.shares.c384.Public, k: vault.shares.p256.Scalar, mut out: [u8]) needs { vault.shares.Vc } fails { Error } requires m.len == M_LEN && out.len == WRAPPED_LEN {
+    let r = draw()?
+    defer r.wipe()
+    let big_r = times(vault.shares.c384.generator(), r)?
+    let x_r = times(vault.shares.c384.point(group), r)?
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    // R is fresh for every wrap, so a fixed nonce is safe.
+    wrap_key(x_r, k, big_r, group, mut key)
+    let nonce: [u8; 12] = [0; 12]
+    try { std.crypto.chacha20_poly1305_seal_into(key, nonce, WRAP, m, mut out[(1 + EC_LEN)..WRAPPED_LEN])? } catch { _ => { fail .Malformed } }
+    out[0] = WRAP_VERSION
+    vault.shares.c384.encode(big_r, mut out[1..(1 + EC_LEN)])
+}
+
+fn draw() -> vault.shares.p384.Scalar needs { vault.shares.Vc } fails { Error } {
+    loop {
+        let s = try { vault.shares.c384.random_scalar()? } catch { _ => { fail .NoRandom } }
+        if s.is_zero().black_box() == 0 { return s }
+    }
+}
+
+/// The point each device multiplies by its share of `x` to unlock. VARIABLE
+/// TIME: it is public.
+pub fn challenge(wrapped: [u8]) -> vault.shares.c384.Public fails { Error } {
+    if wrapped.len() != WRAPPED_LEN || wrapped[0] != WRAP_VERSION { fail .Malformed }
+    try { vault.shares.c384.decode(wrapped[1..(1 + EC_LEN)])? } catch { _ => { fail .BadPoint } }
+}
+
+/// `m`, from `x·R` (combined partials) and `k` (interpolated shares), into
+/// `out`, which the caller wipes; zeros when it fails with `Decrypt`. R goes
+/// into the key as it is written again, not as it was stored.
+pub fn unwrap(wrapped: [u8], x_r: vault.shares.c384.Public, k: vault.shares.p256.Scalar, group: vault.shares.c384.Public, mut out: [u8]) fails { Error } requires out.len == M_LEN {
+    let r = challenge(wrapped)?
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    wrap_key(x_r, k, r, group, mut key)
+    let nonce: [u8; 12] = [0; 12]
+    try { std.crypto.chacha20_poly1305_open_into(key, nonce, WRAP, wrapped[(1 + EC_LEN)..WRAPPED_LEN], mut out)? } catch {
+        _ => {
+            std.mem.volatile_zero(mut out)
+            fail .Decrypt
+        },
+    }
+}

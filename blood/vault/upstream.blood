@@ -1,35 +1,19 @@
 // EXPERIMENT, not shipped (reports/crypto/vault.md).
 //
-// The modules vault.rs calls that had no Blood port when this was written:
-// seal3.rs, vault3.rs, unlock.rs, and pq_share.rs's `interpolate` (blood/seal
-// has that one, on a P-256 of its own). They are one service, in bytes, so
-// that a port can take each place without a change to vault.rs's part; the
-// harness answers with the real modules (vault3's private ones transcribed).
+// What vault.rs calls and has no finished Blood port: unlock.rs, and
+// pq_share.rs's `interpolate` (blood/seal has that one, on a P-256 of its
+// own). They are one service, in bytes, so that a port can take their place
+// without a change to vault.rs's part; the harness answers with the real
+// modules. seal3 and vault3 are Blood's own (copies of blood/seal3 and
+// blood/vault3) and are called as they are.
 //
-// Each function gives 0, or a length, or an `Error.code` below zero. Points
-// are SEC1 compressed, 49 bytes; scalars big-endian. What draws random bytes
-// draws them from the caller's `rng`, which the provider holds: the same
-// stream `vault.shares.Vc` reads.
+// Each function of the service gives 0, or a length, or an `Error.code` below
+// zero. Points are SEC1 compressed, 49 bytes; scalars big-endian. What draws
+// random bytes draws them from the caller's `rng`, which the provider holds:
+// the same stream `vault.shares.Vc` reads.
 namespace vault
 
 pub service Up {
-    /// `HybridPublic::from_bytes` then `to_bytes`: the entry key as it is
-    /// written, 1233 bytes.
-    fn seal3_public(entry: [u8], mut out: [u8]) -> i64;
-    /// `seal3::seal`: `plaintext.len + 1154` bytes.
-    fn seal3_seal(entry: [u8], plaintext: [u8], aad: [u8], mut out: [u8]) -> i64;
-    /// `seal3::open` with the secret `ec` (48) and `kem_seed` (64).
-    fn seal3_open(ec: [u8], kem_seed: [u8], sealed: [u8], aad: [u8], mut out: [u8]) -> i64;
-    /// `vault3::Keys::from_m`: `KEYS_LEN` bytes, as `Keys.of` reads them.
-    fn vault3_keys(m: [u8], mut out: [u8]) -> i64;
-    /// The decoy's m (`Keys::decoy`): 32 bytes.
-    fn vault3_decoy(m: [u8], mut out: [u8]) -> i64;
-    /// `vault3::wrap`: 98 bytes.
-    fn vault3_wrap(m: [u8], group: [u8], k: [u8], mut out: [u8]) -> i64;
-    /// `vault3::challenge`: the point.
-    fn vault3_challenge(wrapped: [u8], mut out: [u8]) -> i64;
-    /// `vault3::unwrap`: m.
-    fn vault3_unwrap(wrapped: [u8], x_r: [u8], k: [u8], group: [u8], mut out: [u8]) -> i64;
     /// `unlock::partial_unlock` of a key share (its JSON): the partial's JSON.
     fn unlock_partial(share: [u8], ephemeral: [u8], mut out: [u8]) -> i64;
     /// `unlock::combine` of the public shares (JSON) and the partials (a JSON
@@ -39,12 +23,7 @@ pub service Up {
     fn interpolate(shares: [u8], mut out: [u8]) -> i64;
 }
 
-/// Bytes `seal3::seal` adds.
-pub const SEAL_OVERHEAD: u64 = 1154
-pub const ENTRY_KEY_LEN: u64 = 1233
-pub const POINT_LEN: u64 = 49
-/// `0x03 || R (49) || m and its tag (48)`.
-pub const WRAPPED_LEN: u64 = 98
+const POINT_LEN: u64 = 49
 
 fn done(answer: i64) -> u64 fails { Error } {
     if answer < 0 { fail Error.of_code(answer) }
@@ -56,91 +35,25 @@ fn exactly(answer: i64, want: u64) fails { Error } {
     if done(answer)? != want { fail .Upstream }
 }
 
-// ------------------------------------------------------------------- vault3
-
-const SECRETS: u64 = 256
-const KEYS_LEN: u64 = 3490
-
-/// vault3.rs's `Keys`: everything derived from `m`. Held only by an unlocked
-/// session. Linear: `release` wipes it (Rust's `Drop`, and those of the
-/// types inside). The public keys Rust works out at each `public()` are kept
-/// beside the secrets here.
-linear struct Keys {
-    priv m: [u8; 32],
-    /// The entry key's secret: a P-384 scalar and the ML-KEM seed.
-    priv ec: [u8; 48],
-    priv kem_seed: [u8; 64],
-    priv author: [u8; 32],
-    priv codes: [u8; 32],
-    priv retire_ec: [u8; 48],
-    priv retire_pq: [u8; 32],
-    /// The Shamir key `k`, when this session knows it: the dealer, or a
-    /// device that unlocked.
-    priv has_k: bool,
-    priv k: [u8; 32],
-    priv public: PublicParts,
-}
-
-/// The public keys derived from `m`.
-struct PublicParts { entry: Vec<u8>, retire_ec: vault.shares.c384.Public, retire_pq: Vec<u8> }
-
-fn vec_of(b: [u8]) -> Vec<u8> {
-    let v = std.Vec.zeroed_u8(b.len())
-    let _ = std.slice.copy_bytes(mut v, b)
-    v
-}
-
-/// `Keys::from_m`, and `with_k` when `k` is given (32 bytes; none: empty).
-@inline(never)
-fn Keys.of(m: [u8; 32], k: [u8]) -> Keys needs { Up } fails { Error } {
-    let all = std.Vec.zeroed_u8(KEYS_LEN)
-    defer std.mem.volatile_zero(mut all)
-    exactly(Up.vault3_keys(m, mut all), KEYS_LEN)?
-    let b = all.view_of()
-    let ec = try { vault.shares.c384.decode(b[1489..1538])? } catch { _ => { fail .Upstream } }
-    let keys = Keys {
-        m, ec: [0; 48], kem_seed: [0; 64], author: [0; 32], codes: [0; 32], retire_ec: [0; 48], retire_pq: [0; 32],
-        has_k: k.len() == 32, k: [0; 32],
-        public: PublicParts { entry: vec_of(b[SECRETS..1489]), retire_ec: ec, retire_pq: vec_of(b[1538..KEYS_LEN]) },
+/// seal3's error as this module gives it.
+fn of_seal3(e: vault.seal3.Error) -> Error {
+    match e {
+        .BadPoint => .BadPoint,
+        .Malformed => .Malformed,
+        .Decrypt => .Decrypt,
+        .Room => .Room,
+        .NoRandom => .NoRandom,
     }
-    let _ = std.slice.copy_bytes(mut keys.ec, b[0..48])
-    let _ = std.slice.copy_bytes(mut keys.kem_seed, b[48..112])
-    let _ = std.slice.copy_bytes(mut keys.author, b[112..144])
-    let _ = std.slice.copy_bytes(mut keys.codes, b[144..176])
-    let _ = std.slice.copy_bytes(mut keys.retire_ec, b[176..224])
-    let _ = std.slice.copy_bytes(mut keys.retire_pq, b[224..256])
-    if keys.has_k { let _ = std.slice.copy_bytes(mut keys.k, k) }
-    keys
 }
 
-/// `Keys::random`, and `with_k`.
-fn Keys.random(k: [u8]) -> Keys needs { Up, vault.shares.Vc } fails { Error } {
-    let m: [u8; 32] = [0; 32]
-    defer std.mem.volatile_zero(mut m)
-    fill(mut m)?
-    Keys.of(m, k)?
-}
-
-/// `Keys::decoy`: the decoy vault's keys, with this session's `k`.
-fn Keys.decoy(keys: Keys) -> Keys needs { Up } fails { Error } {
-    let m: [u8; 32] = [0; 32]
-    defer std.mem.volatile_zero(mut m)
-    exactly(Up.vault3_decoy(keys.m, mut m), 32)?
-    if keys.has_k { Keys.of(m, keys.k)? } else { Keys.of(m, keys.k[0..0])? }
-}
-
-fn Keys.release(move keys: Keys) {
-    std.mem.volatile_zero(mut keys.m)
-    std.mem.volatile_zero(mut keys.ec)
-    std.mem.volatile_zero(mut keys.kem_seed)
-    std.mem.volatile_zero(mut keys.author)
-    std.mem.volatile_zero(mut keys.codes)
-    std.mem.volatile_zero(mut keys.retire_ec)
-    std.mem.volatile_zero(mut keys.retire_pq)
-    std.mem.volatile_zero(mut keys.k)
-    let Keys {
-        m: _, ec: _, kem_seed: _, author: _, codes: _, retire_ec: _, retire_pq: _, has_k: _, k: _, public: _,
-    } = move keys
+/// vault3's.
+fn of_vault3(e: vault.vault3.Error) -> Error {
+    match e {
+        .BadPoint => .BadPoint,
+        .Malformed => .Malformed,
+        .Decrypt => .Decrypt,
+        .NoRandom => .NoRandom,
+    }
 }
 
 /// `rng.fill_bytes`.

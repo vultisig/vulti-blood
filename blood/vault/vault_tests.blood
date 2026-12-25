@@ -1,78 +1,8 @@
 // Tests of labels, credential, public and session.blood. FOR TESTS ONLY.
 //
-// The modules vault.rs calls (`Up`) are a TOY here: a "seal" that hides
-// nothing and a "key" that is a hash of m. They are enough to see what THIS
-// module does with them; that the real ones are asked rightly is what
-// ../../harness-vault shows against the core. No key here is anybody's.
+// The keys and the seals are the real ones, from fixed "random" bytes. Unlock
+// is tested by ../../harness-vault, against the core. No key here is anybody's.
 namespace vault
-
-fn t_copy(mut out: [u8], b: [u8]) -> i64 {
-    let _ = std.slice.copy_bytes(mut out[0..b.len()], b)
-    b.len().to_i64()
-}
-
-fn t_hash(tag: str, m: [u8]) -> [u8; 32] {
-    let h = std.crypto.Sha256.new()
-    h.update(tag)
-    h.update(m)
-    h.finish()
-}
-
-/// The toy: a seal is 3, the entry key's first 32 bytes, zeros up to 1138, a
-/// tag over the aad and the text, the text.
-layer Toy: Up {
-    fn seal3_public(entry: [u8], mut out: [u8]) -> i64 {
-        if entry.len() != 1233 { return Error.Malformed.code() }
-        t_copy(mut out, entry)
-    }
-    fn seal3_seal(entry: [u8], plaintext: [u8], aad: [u8], mut out: [u8]) -> i64 {
-        out[0] = 3
-        let _ = t_copy(mut out[1..33], entry[0..32])
-        let _ = t_copy(mut out[1138..1154], std.crypto.hmac_sha256(aad, plaintext)[0..16])
-        let n = out.len()
-        let _ = t_copy(mut out[1154..n], plaintext)
-        (plaintext.len() + 1154).to_i64()
-    }
-    fn seal3_open(ec: [u8], kem_seed: [u8], sealed: [u8], aad: [u8], mut out: [u8]) -> i64 {
-        if sealed.len() < 1154 || sealed[0] != 3 { return Error.Malformed.code() }
-        let text = sealed[1154..sealed.len()]
-        if !std.bytes.eq(sealed[1..33], ec[0..32]) || !std.bytes.eq(sealed[1138..1154], std.crypto.hmac_sha256(aad, text)[0..16]) {
-            return Error.Decrypt.code()
-        }
-        t_copy(mut out, text)
-    }
-    fn vault3_keys(m: [u8], mut out: [u8]) -> i64 {
-        for i in 0..out.len() { out[i] = 0 }
-        let key = t_hash("entry", m)
-        let _ = t_copy(mut out[0..48], key)
-        let _ = t_copy(mut out[112..144], t_hash("author", m))
-        let _ = t_copy(mut out[144..176], t_hash("codes", m))
-        out[223] = 5
-        let _ = t_copy(mut out[224..256], t_hash("pq", m))
-        // "Public" keys: the secret's own bytes, and a real point.
-        let _ = t_copy(mut out[256..1489], key)
-        let point: [u8; 49] = [0; 49]
-        let p = try { vault.shares.c384.public(vault.shares.c384.generator())? } catch { _ => { return -1 } }
-        vault.shares.c384.encode(p, mut point)
-        let _ = t_copy(mut out[1489..1538], point)
-        3490
-    }
-    fn vault3_decoy(m: [u8], mut out: [u8]) -> i64 { t_copy(mut out, t_hash("decoy", m)) }
-    fn vault3_wrap(m: [u8], group: [u8], k: [u8], mut out: [u8]) -> i64 {
-        out[0] = 3
-        let _ = t_copy(mut out[1..50], group)
-        let _ = t_copy(mut out[50..82], m)
-        98
-    }
-    fn vault3_challenge(wrapped: [u8], mut out: [u8]) -> i64 {
-        if wrapped.len() != 98 || wrapped[0] != 3 { return Error.Malformed.code() }
-        t_copy(mut out, wrapped[1..50])
-    }
-    fn vault3_unwrap(wrapped: [u8], x_r: [u8], k: [u8], group: [u8], mut out: [u8]) -> i64 { t_copy(mut out, wrapped[50..82]) }
-    fn unlock_partial(share: [u8], ephemeral: [u8], mut out: [u8]) -> i64 { Error.BadDeviceId.code() }
-    fn unlock_combine(shares: [u8], ephemeral: [u8], partials: [u8], mut out: [u8]) -> i64 { t_copy(mut out, ephemeral) }
-    fn interpolate(shares: [u8], mut out: [u8]) -> i64 { t_copy(mut out, shares[1..33]) }
-}
 
 /// The same byte again and again.
 layer Same(b: u8): vault.shares.Vc {
@@ -156,8 +86,8 @@ test "an error is its code and back" {
     assert Error.of_code(-1) == Error.Upstream
 }
 
-/// Everything a session does, on the toy; what it gives back is what failed.
-fn t_session(v: VaultPublic, mut u: UnlockedVault) needs { Up, vault.shares.Vc } fails { Error } {
+/// Everything a session does; what it gives back is what failed.
+fn t_session(v: VaultPublic, mut u: UnlockedVault) needs { vault.shares.Vc } fails { Error } {
     let old = t_login("a", "one", 10)
     let proposal = v.seal_entry(old)?
     let sealed = u.seal_entry(v, old)?
@@ -232,8 +162,8 @@ fn t_session(v: VaultPublic, mut u: UnlockedVault) needs { Up, vault.shares.Vc }
 }
 
 test "a vault made, its session, its decoy, and the decoy's session" {
-    provide { Toy, Same(9), NoList } {
-        let k: [u8; 32] = [7; 32]
+    provide { Same(9), NoList } {
+        let k = vault.shares.p256.Scalar.from_u64(7)
         let made = VaultPublic.create(t_group()?, k)?
         let Opened { vault: v, session } = move made
         let bad: Option<Error> = try {
@@ -256,7 +186,7 @@ test "a vault made, its session, its decoy, and the decoy's session" {
 }
 
 test "without k there is no decoy; without random bytes no vault" {
-    provide { Toy, Same(9) } {
+    provide { Same(9) } {
         let m: [u8; 32] = [1; 32]
         let none: [u8; 0] = []
         let u = UnlockedVault.of_secret(m, none)?
@@ -264,8 +194,8 @@ test "without k there is no decoy; without random bytes no vault" {
         u.release()
         assert e == Option.Some(Error.Malformed)
     }
-    provide { Toy, Dry } {
-        let k: [u8; 32] = [7; 32]
+    provide { Dry } {
+        let k = vault.shares.p256.Scalar.from_u64(7)
         let e: Option<Error> = try { VaultPublic.create(t_group()?, k)?.release(); .None } catch { e => .Some(e) }
         assert e == Option.Some(Error.NoRandom)
     }

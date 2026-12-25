@@ -1,11 +1,10 @@
 //! What the Blood side asks its host for: the modules vault.rs calls that
-//! have no Blood port (upstream.blood's `Up`), random bytes, the Public
-//! Suffix List.
+//! have no finished Blood port (upstream.blood's `Up`: unlock and pq_share,
+//! here the real modules), random bytes, the Public Suffix List.
 //!
-//! unlock and pq_share are the real modules (seal3 is Blood's own). vault3's functions are
-//! `pub(crate)`: they are TRANSCRIBED here from vault3.rs with the crates it
-//! uses, and every test that compares a vault, a wrap or a session with the
-//! real `VaultPublic` checks them.
+//! And vault3's functions as far as the TESTS need them (the keys of a
+//! session, to forge records and to look for): they are `pub(crate)`, so they
+//! are transcribed here from vault3.rs. Blood does not use them.
 
 use crate::{code, Rng};
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
@@ -13,7 +12,6 @@ use chacha20poly1305::{ChaCha20Poly1305, Nonce};
 use p256::elliptic_curve::PrimeField;
 use p384::elliptic_curve::ops::Reduce;
 use p384::elliptic_curve::sec1::ToSec1Point;
-use p384::elliptic_curve::Generate;
 use p384::{NonZeroScalar, PublicKey};
 use sha2::{Digest, Sha256, Sha384};
 use std::cell::RefCell;
@@ -104,16 +102,6 @@ fn wrap_cipher(x_r: &PublicKey, k: &[u8], r: &PublicKey, group: &PublicKey) -> C
     ChaCha20Poly1305::new((&key).into())
 }
 
-fn wrap(m: &[u8], group: &PublicKey, k: &[u8], rng: &mut Rng) -> Result<Vec<u8>> {
-    let r = NonZeroScalar::generate_from_rng(rng);
-    let big_r = PublicKey::from_secret_scalar(&r);
-    let x_r = PublicKey::from_affine((group.to_projective() * *r).to_affine()).map_err(|_| Error::BadPoint)?;
-    let body = wrap_cipher(&x_r, k, &big_r, group)
-        .encrypt(&Nonce::default(), Payload { msg: m, aad: WRAP })
-        .map_err(|_| Error::Malformed)?;
-    Ok([&[3u8][..], &ec(&big_r), &body].concat())
-}
-
 fn challenge(wrapped: &[u8]) -> Result<PublicKey> {
     if wrapped.len() != 98 || wrapped[0] != 3 {
         return Err(Error::Malformed);
@@ -132,9 +120,6 @@ pub fn unwrap(wrapped: &[u8], x_r: &PublicKey, k: &[u8], group: &PublicKey) -> R
 
 thread_local! {
     static RNG: RefCell<Option<Rng>> = const { RefCell::new(None) };
-    /// Keys already made: a session crosses as its m at every call.
-    static MADE: RefCell<std::collections::HashMap<Vec<u8>, Vec<u8>>> = RefCell::default();
-    static OPENS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 /// Runs `f` with `rng` as the Blood side's random bytes; `rng` goes on from
@@ -144,11 +129,6 @@ pub fn with<T>(rng: &mut Rng, f: impl FnOnce() -> T) -> T {
     let out = f();
     *rng = RNG.with(|r| r.borrow_mut().take()).expect("the case's random bytes");
     out
-}
-
-/// How often Blood opened a seal on this thread.
-pub fn opens() -> u64 {
-    OPENS.with(|o| o.get())
 }
 
 /// The call's random bytes, or a panic (a trap of the harness's own): Blood
@@ -161,35 +141,19 @@ fn point(b: &[u8]) -> PublicKey {
     PublicKey::from_sec1_bytes(b).expect("a point Blood encoded")
 }
 
-fn up(op: i64, a: &[u8], b: &[u8], c: &[u8], d: &[u8]) -> Result<Vec<u8>> {
+fn up(op: i64, a: &[u8], b: &[u8], c: &[u8]) -> Result<Vec<u8>> {
     match op {
-        // seal3 is Blood's own; it says when it opens one.
-        3 => {
-            OPENS.with(|o| o.set(o.get() + 1));
-            Ok(Vec::new())
-        }
-        4 => Ok(MADE.with(|made| {
-            let mut made = made.borrow_mut();
-            if made.len() > 64 {
-                made.clear();
-            }
-            made.entry(a.to_vec()).or_insert_with(|| Keys::of(a).0).clone()
-        })),
-        5 => Ok(decoy(a).to_vec()),
-        6 => rng(|r| wrap(a, &point(b), c, r)),
-        7 => Ok(ec(&challenge(a)?).to_vec()),
-        8 => unwrap(a, &point(b), c, &point(d)),
-        9 => {
+        1 => {
             let share: vulti_core::sharing::KeyShare = serde_json::from_slice(a).expect("a share Blood wrote");
             let p = rng(|r| vulti_core::unlock::partial_unlock(&share, &point(b), r))?;
             Ok(serde_json::to_vec(&p).unwrap())
         }
-        10 => {
+        2 => {
             let shares: vulti_core::sharing::PublicShares = serde_json::from_slice(a).expect("shares Blood wrote");
             let partials: Vec<vulti_core::unlock::PartialUnlock> = serde_json::from_slice(c).expect("partials");
             Ok(ec(&vulti_core::unlock::combine(&shares, &point(b), &partials)?).to_vec())
         }
-        11 => {
+        3 => {
             let ks: Vec<(u8, p256::Scalar)> =
                 a.chunks(33).map(|c| (c[0], crate::scalar(c[1..].try_into().unwrap()))).collect();
             Ok(vulti_core::pq_share::interpolate(&ks)?.to_repr().to_vec())
@@ -206,10 +170,10 @@ unsafe fn slice<'a>(p: *const u8, n: usize) -> &'a [u8] {
 /// Called by the Blood library with its own buffers.
 #[no_mangle]
 pub unsafe extern "C" fn vv_host_up(
-    op: i64, a: *const u8, al: usize, b: *const u8, bl: usize, c: *const u8, cl: usize, d: *const u8, dl: usize,
+    op: i64, a: *const u8, al: usize, b: *const u8, bl: usize, c: *const u8, cl: usize, _d: *const u8, _dl: usize,
     out: *mut u8, ol: usize,
 ) -> i64 {
-    match up(op, slice(a, al), slice(b, bl), slice(c, cl), slice(d, dl)) {
+    match up(op, slice(a, al), slice(b, bl), slice(c, cl)) {
         Ok(v) if v.len() <= ol => {
             std::ptr::copy_nonoverlapping(v.as_ptr(), out, v.len());
             v.len() as i64

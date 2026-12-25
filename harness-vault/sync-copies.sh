@@ -61,4 +61,7 @@ sed -e 's/^namespace seal3$/namespace vault.seal3/' -e '/^ *\/\//!s/\bseal3\.sha
 for f in params field poly kpke mlkem; do
     sed -e 's/^namespace mlkem$/namespace vault.seal3.mlkem/' blood/mlkem/$f.blood | put blood/mlkem/$f.blood $d/mlkem_$f.blood
 done
+# vault3, on the same P-384, seal3, ML-DSA key and HKDF.
+sed -e 's/^namespace vault3$/namespace vault.vault3/' -e '/^ *\/\//!s/\bvault3\.seal3\.xchacha\./vault.xchacha./g; /^ *\/\//!s/\bvault3\.\(shares\|seal3\|pqid\)\./vault.\1./g' \
+    blood/vault3/vault3.blood | put blood/vault3/vault3.blood $d/vault3.blood
 exit $bad

@@ -190,14 +190,13 @@ fn saves_after_reading() {
         }
         let kept = pieces(&read);
         let (vj, nj, s) = (own.json(), json(&next), own.secret());
-        let before = up::opens();
         let _ = both(t, r, "save", || blood::with(32, 0, &s, &kept, &live, &[&vj, &nj]), |r| res(own.session.seal_entry(&own.public, &next, r), |b| b));
-        t.must("each record is opened once", up::opens() - before == read.len() as u64);
         // A record read before is not opened again.
         let one = r.pick(&left).clone();
-        let before = up::opens();
         t.same("read again", &blood::with(31, 0, &s, &kept, &live, &[&one]), &opened(own.session.open_record(&one)));
-        t.must("from the cache", up::opens() - before == read.len() as u64);
+        // The cache holds each record of the log that opens, once: not those
+        // that are gone, and none again for being read again.
+        t.same("remembered", &blood::with(49, 0, &s, &kept, &live, &[&one]), &res(own.session.open_record(&one), |_| (known.len() as u64).to_be_bytes().to_vec()));
         if at.len() > 1 {
             t.count("several_versions_read");
         }
