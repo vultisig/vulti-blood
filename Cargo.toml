@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
 members = ["harness", "harness-*", "crypto-seam", "crypto-seam/kit"]
+# Experiments with a workspace and a lock of their own.
+exclude = ["harness-mlkem", "harness-xchacha", "harness-p256", "harness-frost", "harness-mldsa"]
 
 [profile.release]
 lto = true
