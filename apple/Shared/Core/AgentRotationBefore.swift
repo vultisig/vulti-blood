@@ -170,6 +170,8 @@ actor AgentRotationsBefore {
     private var changedBy: [String: (first: UInt64?, last: [UInt64])] = [:]
     /// The user is being asked: one question on the screen at a time.
     private var asking = false
+    /// A tool is moving a login: where it is, is not yet what the tools know.
+    private var moving = false
     /// How many accesses were given.
     private var given = 0
 
@@ -297,6 +299,15 @@ actor AgentRotationsBefore {
         store(grant)
     }
 
+    /// The logins as they are now, but while a tool moves one.
+    private func look(_ entries: [Entry]) {
+        guard !moving, let logins = grant?.logins else { return }
+        for e in entries where !e.deleted {
+            let now = Self.sites(of: e)
+            if let a = logins[e.id], a.at != now { update(e.id) { $0.look(now) } }
+        }
+    }
+
     /// The logins as the user had them, before an agent changed any.
     private func known() -> [String: AgentAllowed] {
         moved.merging(grant?.logins ?? [:]) { _, now in now }
@@ -332,10 +343,10 @@ actor AgentRotationsBefore {
         if let before = moved[e.id], !Self.had(before, e) || after.map({ Self.had(before, $0) }) == false {
             // Its alternate sites are the user's: no tool adds one.
             return AgentAllowed(site: before.site, username: before.username, sites: before.sites.union(Self.alternateSites(e)),
-                                replaced: beforeAgents(e))
+                                at: Self.sites(of: e), replaced: beforeAgents(e))
         }
         moved[e.id] = nil
-        return AgentAllowed(site: e.host, username: e.username, sites: Self.sites(of: e), replaced: beforeAgents(e))
+        return AgentAllowed(site: e.host, username: e.username, sites: Self.sites(of: e), at: Self.sites(of: e), replaced: beforeAgents(e))
     }
 
     private static func replaced(_ e: Entry) -> UInt64? { e.passwordHistory.first?.replacedAt }
@@ -380,11 +391,11 @@ actor AgentRotationsBefore {
     }
 
     private static func askedEnough(_ a: AgentAllowed, on site: String) -> AgentFailure {
-        AgentFailure("The user was asked \(mostAsked) times whether this login may be filled on a new site, and has not allowed it: it was on \(a.site) when they gave you access. They are not asked about it again in this access, for \(site) or another. Tell them, and leave it.")
+        AgentFailure("The user was asked \(mostAsked) times whether this login may be filled on a new site, and has not allowed it: \(a.why(site)). They are not asked about it again in this access, for \(site) or another. Tell them, and leave it.")
     }
 
     private static func notAllowed(_ a: AgentAllowed, on site: String) -> AgentFailure {
-        AgentFailure("The user did not allow this login to be filled on \(site): it was on \(a.site) when they gave you access. They are not asked again in this access. Tell them, and leave it.")
+        AgentFailure("The user did not allow this login to be filled on \(site): \(a.why(site)). They are not asked again in this access. Tell them, and leave it.")
     }
 
     /// The sites of a login whose pages asked while it was armed, and got
@@ -397,7 +408,7 @@ actor AgentRotationsBefore {
     /// Asks the user whether `login` may be on `site`: the access it was asked
     /// in, and their answer. nil: they allowed it already. Throws when they
     /// said no, or were asked often enough.
-    private func askAbout(_ login: String, _ site: String) async throws -> (Grant, Bool?)? {
+    private func askAbout(_ login: String, _ site: String, host: String) async throws -> (Grant, Bool?)? {
         guard let g = grant, let a = g.logins[login] else { throw AgentFailure("That login is not one the user allowed.") }
         if a.mayFill(on: site) { return nil }
         if a.refused.contains(site) { throw Self.notAllowed(a, on: site) }
@@ -405,7 +416,7 @@ actor AgentRotationsBefore {
         // Another question is on the screen: this one is not put, nor counted.
         guard !asking else { return (g, nil) }
         asking = true
-        let answer = await confirm(AgentNewSite(username: a.username, oldSite: a.site, newSite: site))
+        let answer = await confirm(AgentNewSite(username: a.username, oldSite: a.left.contains(site) ? host : a.site, newSite: site))
         asking = false
         // Closing a question is an answer in the end: an agent that asks until
         // it gets the one it wants, for the same site or another, is not let to.
@@ -417,7 +428,7 @@ actor AgentRotationsBefore {
     /// user, unless it is one of its own. The user's Get and AutoFill go where
     /// the login goes. The login as it is after the answer.
     private func confirmMove(_ e: Entry, to site: String) async throws -> (VaultSession, Entry) {
-        guard let (g, answer) = try await askAbout(e.id, site) else { return try await allowedLogin(e.id) }
+        guard let (g, answer) = try await askAbout(e.id, site, host: e.host) else { return try await allowedLogin(e.id) }
         // The question can have taken minutes.
         let now = try await allowedLogin(e.id)
         guard grant?.number == g.number, now.1.host == e.host, let a = grant?.logins[e.id] else {
@@ -425,13 +436,13 @@ actor AgentRotationsBefore {
         }
         switch answer {
         case true?:
-            update(e.id) { $0.confirmed.insert(site) }
+            update(e.id) { $0.confirm(site) }
         case false?:
             update(e.id) { $0.refused.insert(site) }
             throw Self.notAllowed(a, on: site)
         case nil:
             if a.asked >= Self.mostAsked { throw Self.askedEnough(a, on: site) }
-            throw AgentFailure("Nothing is moved yet: this login was on \(a.site) when the user gave you access. Only the user can allow it on \(site), in the Vulti app, and they have not. Ask them, then call this again.")
+            throw AgentFailure("Nothing is moved yet: \(a.why(site)). Only the user can allow it on \(site), in the Vulti app, and they have not. Ask them, then call this again.")
         }
         return now
     }
@@ -445,7 +456,7 @@ actor AgentRotationsBefore {
         let own = Sites.ofLogin(host)
         for site in (own.map { [$0] } ?? []) + asked.filter({ $0 != own }) {
             let put: (Grant, Bool?)?
-            do { put = try await askAbout(login, site) } catch {
+            do { put = try await askAbout(login, site, host: host) } catch {
                 if site == own { throw error }
                 continue
             }
@@ -460,7 +471,7 @@ actor AgentRotationsBefore {
             switch answer {
             case true?:
                 if site == own { moved[login] = nil }
-                update(login) { $0.confirmed.insert(site) }
+                update(login) { $0.confirm(site) }
             case false?:
                 update(login) { $0.refused.insert(site) }
                 if site == own { throw Self.notAllowed(a, on: site) }
@@ -505,6 +516,8 @@ actor AgentRotationsBefore {
             for record in away { await throwAway(record, in: s) }
         }
         tidyChecks()
+        look(entries)
+        g = grant ?? g
         // A rotation left with no change form filled (its agent stopped):
         // its new password goes, so no one keeps it by mistake.
         for record in endUnfilled(startedBefore: clock().addingTimeInterval(-Self.abandonSeconds)) { await throwAway(record, in: s) }
@@ -848,7 +861,11 @@ actor AgentRotationsBefore {
                 if let left { update(loginId) { $0.confirmed.remove(left) } }
             }
             e.updatedAt = max(UInt64(clock().timeIntervalSince1970), e.updatedAt + 1)
+            moving = true
+            defer { moving = false }
             try await save(e, over: e0, in: s)
+            let at = Self.sites(of: e)
+            update(loginId) { $0.at = at }
             // Where the user allowed it to be: theirs, at the next access too.
             if grant?.logins[loginId]?.confirmed.contains(to ?? host) == true { moved[loginId] = nil }
         }

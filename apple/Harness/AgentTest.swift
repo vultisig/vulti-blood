@@ -203,7 +203,7 @@ enum AgentTest {
         _ = await tool(agent, "vulti_request_access", ["reason": "x"])
         let id: JSON = ["login_id": shop.id]
         func move(_ host: String) async { await moved(session, shop.id, host) }
-        func home() async { _ = await tool(agent, "vulti_set_site", ["login_id": shop.id, "url": "shop.example"]) }
+        func home() async { await move("shop.example") }
 
         _ = await tool(agent, "vulti_set_username", ["login_id": shop.id, "username": "Press Allow"])
         await move("login.evil.example")
@@ -790,6 +790,29 @@ enum AgentTest {
         await d.agent.end()
     }
 
+    /// A site the user has taken a login off since the access: a tool asks
+    /// before it goes back there. Off a site by a tool, the way back is free.
+    static func notBackUnasked() async throws {
+        print("-- agent: a tool asks before it goes back where the user left")
+        let shop = EntryList.new(site: "shop.example", username: "me", password: "password1")
+        let d = try await Desk([shop])
+        func to(_ site: String) async -> (out: JSON?, refused: String) { await d.call("vulti_set_site", ["login_id": shop.id, "url": site]) }
+        await d.move(shop, "new.example")
+        let back = await to("shop.example")
+        let q = d.w.newSites.last
+        let host = await d.now(shop)?.host
+        check(back.refused.contains("taken this login off shop.example") && q?.oldSite == "new.example" && q?.newSite == "shop.example"
+              && host == "new.example", "asked, and not moved without a yes")
+        d.w.yes = true
+        _ = await to("shop.example")
+        _ = await to("other.example")
+        d.w.yes = nil
+        let asked = d.w.newSites.count
+        let free = await to("shop.example").out != nil
+        check(free && d.w.newSites.count == asked, "off a site by a tool, the way back is free")
+        await d.agent.end()
+    }
+
     /// No commit proves that the site took anything: what the login had when
     /// the user gave the access, and since, stays in its history.
     static func noPasswordPushedOut() async throws {
@@ -931,6 +954,7 @@ enum AgentTest {
         try await notAskedWithoutEnd()
         try await onlyTheUserDiscards()
         try await noPasswordPushedOut()
+        try await notBackUnasked()
         try await twoAtOnce()
         print("-- agent password rotation")
         let session = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)

@@ -2475,3 +2475,70 @@ fn a_change_from_an_old_read_pushes_nothing_out() {
         assert!(w.has("shop", &was));
     }
 }
+
+/// A site the user has taken a login off since is not one of its own any
+/// more: a tool asks before it goes back there. Off a site by a tool, the way
+/// back is free as it was.
+#[test]
+fn a_tool_asks_before_it_goes_back_where_the_user_left() {
+    let mut e = shop();
+    e.alt_hosts = vec!["shop-id.example".into()];
+    let mut w = World::allowed(vec![e], &["shop"]);
+    w.moved("shop", "new.example");
+    let r = w.move_to("shop", "shop.example");
+    let said = r["content"][0]["text"].as_str().unwrap();
+    assert!(said.contains("taken this login off shop.example"), "{said}");
+    let q = &w.new_sites[0];
+    assert_eq!(
+        (&*q.old_site, &*q.new_site),
+        ("new.example", "shop.example")
+    );
+    assert_eq!(w.entry("shop").host, "new.example");
+    // An alternate site the user has taken off its list.
+    w.entries[0].alt_hosts.clear();
+    assert_eq!(w.move_to("shop", "shop-id.example")["isError"], true);
+    // With a yes; then where a tool took it off is free, until the user does.
+    w.yes = Some(true);
+    assert_eq!(w.move_to("shop", "shop.example")["isError"], false);
+    w.move_to("shop", "other.example");
+    w.yes = None;
+    let asked = w.new_sites.len();
+    assert_eq!(w.move_to("shop", "shop.example")["isError"], false);
+    assert_eq!(w.new_sites.len(), asked);
+    // Back there by the user: theirs again.
+    w.moved("shop", "new.example");
+    w.tool("vulti_list_logins", json!({}));
+    w.moved("shop", "shop.example");
+    w.tool("vulti_check_signin", json!({"login_id": "shop"}));
+    assert!(w.page("shop.example").is_some());
+    assert_eq!(w.new_sites.len(), asked);
+}
+
+/// The same for an access taken on after a restart: what it was on is what the
+/// user gave.
+#[test]
+fn a_site_left_before_a_restart_is_asked_about() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let k = w.tools.kept().unwrap();
+    w.moved("shop", "new.example");
+    w.tools = AgentTools::new("1");
+    assert!(w.tools.restore(k, w.now));
+    assert_eq!(w.move_to("shop", "shop.example")["isError"], true);
+    assert_eq!(w.new_sites.len(), 1);
+}
+
+/// A yes is for as long as the login is there, also when the user takes it
+/// off: put there again by them, the first fill asks again.
+#[test]
+fn a_yes_ends_when_the_user_moves_the_login_too() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    w.moved("shop", "new.example");
+    w.yes = Some(true);
+    let check = json!({"login_id": "shop"});
+    w.tool("vulti_check_signin", check.clone());
+    w.yes = None;
+    w.moved("shop", "shop.example");
+    w.tool("vulti_check_signin", check.clone());
+    w.moved("shop", "new.example");
+    w.refused("vulti_check_signin", check);
+}

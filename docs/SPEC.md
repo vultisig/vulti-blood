@@ -2696,7 +2696,10 @@ the tool says so. The agent chooses when a question comes up, so Allow can
 be pressed only once it has been on the screen for a second, and an answer
 counts for the question it was given to, not for one that took its place.
 
-A site the login had needs no question, so a move back is free. An alternate
+A site the login had needs no question, so a move back is free: but for one
+the user has taken it off since they gave the access (its own or an
+alternate), which is asked about like a new one, until they put it back
+there. The question then names the site it is on now. An alternate
 site the user adds during the access is a new site too: a page there gets
 nothing, the status lists the site as `needs_confirmation`, and the next arm
 or check asks; the login's other sites are filled meanwhile. After the

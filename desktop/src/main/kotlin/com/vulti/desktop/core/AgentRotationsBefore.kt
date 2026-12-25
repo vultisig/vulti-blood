@@ -29,6 +29,8 @@ val SECRET_TYPES: List<String> by lazy {
 data class AgentAllowed(
     val site: String, val username: String, val sites: Set<String>,
     val confirmed: Set<String> = emptySet(), val refused: Set<String> = emptySet(),
+    /** The sites it is on as the tools know it, and those the user has taken it off since: a tool asks before it goes back there. */
+    val at: Set<String> = sites, val left: Set<String> = emptySet(),
     /** Questions about its sites that the user closed or said no to. */
     val asked: Int = 0,
     /** Changes of its password by an agent. */
@@ -36,7 +38,13 @@ data class AgentAllowed(
     /** The newest entry of its history then, by when it was replaced; or before the first change of an agent's, if the user has not set its password since. */
     val replaced: ULong? = null,
 ) {
-    fun mayFillOn(site: String) = site in sites || site in confirmed
+    fun mayFillOn(site: String) = site !in left && (site in sites || site in confirmed)
+    /** It is on [now]: what no tool changed in that, the user did. A yes is for as long as the login is there. */
+    fun look(now: Set<String>) = if (now == at) this else copy(at = now, left = left - now + (at - now), confirmed = confirmed - (at - now))
+    /** The user said yes to [site]. */
+    fun confirm(site: String) = copy(confirmed = confirmed + site, left = left - site)
+    /** Why [on] is asked about. */
+    fun why(on: String) = if (on in left) "the user has taken this login off $on since they gave you access" else "this login was on $site when the user gave you access"
     /** How many passwords [e] has had, and has no more, since the access: the one it had then is the last of them. */
     fun since(e: Entry) = e.passwordHistory.indexOfLast { it.replacedAt == replaced }.takeIf { it >= 0 } ?: e.passwordHistory.size
     /** Whether [e] is where the user had it. */
@@ -185,9 +193,9 @@ class AgentRotationsBefore(
         /** The new entry is there and the login is as it was: called again as if nothing had been done, the tool would make a second one. */
         private fun halfDone(made: String) = AgentFailure("Half done: the new entry was saved (entry_id $made), but then the login could not be changed (it was changed meanwhile, or Vulti locked) and still holds the same. Retire the new entry with vulti_retire (entry_id), then call this again.")
 
-        private fun askedEnough(a: AgentAllowed, site: String) = "The user was asked $MOST_ASKED times whether this login may be filled on a new site, and has not allowed it: it was on ${a.site} when they gave you access. They are not asked about it again in this access, for $site or another. Tell them, and leave it."
+        private fun askedEnough(a: AgentAllowed, site: String) = "The user was asked $MOST_ASKED times whether this login may be filled on a new site, and has not allowed it: ${a.why(site)}. They are not asked about it again in this access, for $site or another. Tell them, and leave it."
 
-        private fun notAllowedOn(a: AgentAllowed, site: String) = "The user did not allow this login to be filled on $site: it was on ${a.site} when they gave you access. They are not asked again in this access. Tell them, and leave it."
+        private fun notAllowedOn(a: AgentAllowed, site: String) = "The user did not allow this login to be filled on $site: ${a.why(site)}. They are not asked again in this access. Tell them, and leave it."
     }
 
     private val lock = Any()
@@ -211,6 +219,15 @@ class AgentRotationsBefore(
     private var grants = 0
     /** The user is being asked: one question on the screen at a time. */
     private var asking = false
+    /** A tool is moving a login: where it is, is not yet what the tools know. */
+    private var moving = false
+
+    /** The logins as they are now, but while a tool moves one. Under [lock]. */
+    private fun look(s: VaultSession) {
+        if (moving) return
+        val now = s.contents.entries.filterNot { it.deleted }.associateBy { it.id }
+        grant?.logins?.forEach { (id, a) -> now[id]?.let { e -> a.look(sitesOf(e)).takeIf { it !== a }?.let { b -> update(id) { b } } } }
+    }
 
     /** [ask], unless another question is on the screen. */
     private fun <T> asked(ask: () -> T?): T? {
@@ -263,7 +280,7 @@ class AgentRotationsBefore(
         val before = moved[e.id]?.takeIf { m -> !m.had(e) || (after != null && !m.had(after)) }
         if (before == null) { moved.remove(e.id); return AgentAllowed(e.host, e.username, sitesOf(e), replaced = before(e)) }
         // Its alternate sites are the user's: no tool adds one.
-        return AgentAllowed(before.site, before.username, before.sites + alternateSites(e), replaced = before(e))
+        return AgentAllowed(before.site, before.username, before.sites + alternateSites(e), at = sitesOf(e), replaced = before(e))
     }
 
     // ------------------------------------------------------------------ grant
@@ -339,7 +356,8 @@ class AgentRotationsBefore(
             }
             away.forEach { throwAway(s, it) }
         }
-        synchronized(lock) { tidyChecks() }
+        synchronized(lock) { tidyChecks(); look(s) }
+        g = grant ?: g
         // A rotation left with no change form filled (its agent stopped): its new password goes.
         synchronized(lock) { endUnfilled(clock() - ABANDON_MS) }.forEach { throwAway(s, it) }
         return s to g
@@ -401,7 +419,11 @@ class AgentRotationsBefore(
                 // A yes is for as long as the login is there.
                 if (left != null) update(loginId) { it.copy(confirmed = it.confirmed - left) }
             }
-            s.edit(e, host, e.username, e.password, e.notes, e.quick, e.totp, loginUrl = page, altHosts = e.altHosts - host, asRead = true)
+            synchronized(lock) { moving = true }
+            try {
+                val moved = s.edit(e, host, e.username, e.password, e.notes, e.quick, e.totp, loginUrl = page, altHosts = e.altHosts - host, asRead = true)
+                update(loginId) { it.copy(at = sitesOf(moved)) }
+            } finally { synchronized(lock) { moving = false } }
             // Where the user allowed it to be: theirs, at the next access too.
             synchronized(lock) { if (grant?.logins?.get(loginId)?.confirmed?.contains(to ?: host) == true) moved.remove(loginId) }
         }
@@ -435,14 +457,14 @@ class AgentRotationsBefore(
      * Asks the user whether [login] may be on [site]: the access it was asked in, and their answer. Null: they allowed it
      * already. A failure when they said no, or were asked often enough.
      */
-    private fun askAbout(login: String, site: String): Pair<Grant, Boolean?>? {
+    private fun askAbout(login: String, site: String, host: String): Pair<Grant, Boolean?>? {
         val g = grant
         val a = g?.logins?.get(login) ?: throw AgentFailure("That login is not one the user allowed.")
         if (a.mayFillOn(site)) return null
         if (site in a.refused) throw AgentFailure(notAllowedOn(a, site))
         if (a.asked >= MOST_ASKED) throw AgentFailure(askedEnough(a, site))
         var shown = false
-        val answer = asked { shown = true; confirm(AgentNewSite(a.username, a.site, site)) }
+        val answer = asked { shown = true; confirm(AgentNewSite(a.username, if (site in a.left) host else a.site, site)) }
         // Closing a question is an answer in the end: an agent that asks until it gets the one it wants, for the same
         // site or another, is not let to.
         if (shown && answer != true) synchronized(lock) { if (grant?.number == g.number) update(login) { it.copy(asked = it.asked + 1) } }
@@ -460,15 +482,15 @@ class AgentRotationsBefore(
      * Get and AutoFill go where the login goes. The login as it is after the answer.
      */
     private fun confirmMove(e: Entry, site: String): Pair<VaultSession, Entry> {
-        val (g, answer) = askAbout(e.id, site) ?: return editable(e.id)
+        val (g, answer) = askAbout(e.id, site, e.host) ?: return editable(e.id)
         // The question can have taken minutes.
         val now = editable(e.id)
         val a = grant?.takeIf { it.number == g.number && now.second.host == e.host }?.logins?.get(e.id)
             ?: throw AgentFailure("The access or the login changed while the user was asked. Ask again.")
         when (answer) {
-            true -> update(e.id) { it.copy(confirmed = it.confirmed + site) }
+            true -> update(e.id) { it.confirm(site) }
             false -> { update(e.id) { it.copy(refused = it.refused + site) }; throw AgentFailure(notAllowedOn(a, site)) }
-            null -> unanswered(e.id, site) { "Nothing is moved yet: this login was on ${it.site} when the user gave you access. Only the user can allow it on $site, in the Vulti app, and they have not. Ask them, then call this again." }
+            null -> unanswered(e.id, site) { "Nothing is moved yet: ${it.why(site)}. Only the user can allow it on $site, in the Vulti app, and they have not. Ask them, then call this again." }
         }
         return now
     }
@@ -482,7 +504,7 @@ class AgentRotationsBefore(
         var answered = false
         val own = com.vulti.engine.loginSite(host)
         for (site in listOfNotNull(own) + (asked - setOfNotNull(own))) {
-            val (g, answer) = try { askAbout(login, site) } catch (e: AgentFailure) { if (site == own) throw e else null } ?: continue
+            val (g, answer) = try { askAbout(login, site, host) } catch (e: AgentFailure) { if (site == own) throw e else null } ?: continue
             val a = g.logins.getValue(login)
             answered = true
             // The access may have ended meanwhile, and the login moved.
@@ -491,7 +513,7 @@ class AgentRotationsBefore(
             if (now.number != g.number || !there) throw AgentFailure("The access or the login changed while the user was asked. Ask again.")
             when (answer) {
                 true -> {
-                    update(login) { it.copy(confirmed = it.confirmed + site) }
+                    update(login) { it.confirm(site) }
                     if (site == own) synchronized(lock) { moved.remove(login) }
                 }
                 false -> {

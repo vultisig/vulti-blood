@@ -597,6 +597,10 @@ struct Allowed {
     sites: BTreeSet<String>,
     confirmed: BTreeSet<String>,
     refused: BTreeSet<String>,
+    /// The sites it is on as the tools know it, and those the user has taken it
+    /// off since: a tool asks before it goes back there.
+    at: BTreeSet<String>,
+    left: BTreeSet<String>,
     /// Questions about its sites that the user closed or said no to.
     asked: u32,
     /// Changes of its password by an agent.
@@ -613,12 +617,42 @@ impl Allowed {
             site: e.host.clone(),
             username: e.username.clone(),
             sites: sites_of(e).collect(),
+            at: sites_of(e).collect(),
             ..Self::default()
         }
     }
 
     fn may_fill_on(&self, site: &str) -> bool {
-        self.sites.contains(site) || self.confirmed.contains(site)
+        !self.left.contains(site) && (self.sites.contains(site) || self.confirmed.contains(site))
+    }
+
+    /// `e` as it is now: what no tool changed in where it is, the user did.
+    fn look(&mut self, e: &Entry) {
+        let now: BTreeSet<String> = sites_of(e).collect();
+        self.left.retain(|s| !now.contains(s));
+        for gone in self.at.difference(&now) {
+            // A yes is for as long as the login is there.
+            self.confirmed.remove(gone);
+            self.left.insert(gone.clone());
+        }
+        self.at = now;
+    }
+
+    /// The user said yes to `site`.
+    fn confirm(&mut self, site: &str) {
+        self.confirmed.insert(site.to_owned());
+        self.left.remove(site);
+    }
+
+    /// Why `site` is asked about.
+    fn why(&self, site: &str) -> String {
+        if self.left.contains(site) {
+            return format!("the user has taken this login off {site} since they gave you access");
+        }
+        format!(
+            "this login was on {} when the user gave you access",
+            self.site
+        )
     }
 
     /// How many passwords `e` has had, and has no more, since the access: the
@@ -757,6 +791,11 @@ impl Held {
                 c.last = Some(newest(e));
             }
         }
+        for (id, a) in self.grant.iter_mut().flat_map(|g| &mut g.logins) {
+            if let Some(e) = v.entry(id) {
+                a.look(e);
+            }
+        }
     }
 
     /// The newest entry of `e`'s history before all that agents gave it since
@@ -789,6 +828,7 @@ impl Held {
             site: before.site.clone(),
             username: before.username.clone(),
             sites: before.sites.iter().cloned().chain(alternate).collect(),
+            at: now.at,
             replaced: now.replaced,
             ..Allowed::default()
         }
@@ -981,6 +1021,8 @@ impl AgentTools {
             let allowed = Allowed {
                 site: l.site,
                 username: l.username,
+                // Where it is now is seen at the next unlock.
+                at: l.sites.iter().chain(&l.confirmed).cloned().collect(),
                 sites: l.sites.into_iter().collect(),
                 confirmed: l.confirmed.into_iter().collect(),
                 refused: l.refused.into_iter().collect(),
@@ -1422,6 +1464,7 @@ impl Run {
         &self,
         login: &str,
         site: &str,
+        host: &str,
     ) -> Done<Option<(Option<u64>, Option<bool>)>> {
         let (number, question) = {
             let held = self.held();
@@ -1439,7 +1482,7 @@ impl Run {
             }
             let question = NewSite {
                 username: a.username.clone(),
-                old_site: a.site.clone(),
+                old_site: if a.left.contains(site) { host } else { &a.site }.to_owned(),
                 new_site: site.to_owned(),
             };
             (held.grant.as_ref().map(|g| g.number), question)
@@ -1462,7 +1505,7 @@ impl Run {
     /// user, unless it is one of its own. The user's Get and AutoFill go
     /// where the login goes. The login as it is after the answer.
     async fn confirm_move(&self, e: Zeroizing<Entry>, site: &str) -> Done<Zeroizing<Entry>> {
-        let Some((number, answer)) = self.ask_about(&e.id, site).await? else {
+        let Some((number, answer)) = self.ask_about(&e.id, site, &e.host).await? else {
             return Ok(e);
         };
         // The question can have taken minutes.
@@ -1474,7 +1517,7 @@ impl Run {
         };
         let why = match answer {
             Some(true) => {
-                a.confirmed.insert(site.to_owned());
+                a.confirm(site);
                 None
             }
             Some(false) => {
@@ -1482,7 +1525,7 @@ impl Run {
                 Some(not_allowed_on(a, site))
             }
             None if a.asked >= MOST_ASKED => Some(asked_enough(a, site)),
-            None => Some(format!("Nothing is moved yet: this login was on {} when the user gave you access. Only the user can allow it on {site}, in the Vulti app, and they have not. Ask them, then call this again.", a.site)),
+            None => Some(format!("Nothing is moved yet: {}. Only the user can allow it on {site}, in the Vulti app, and they have not. Ask them, then call this again.", a.why(site))),
         };
         held.changed = true;
         drop(held);
@@ -1499,7 +1542,7 @@ impl Run {
         let own_first = own.iter().map(|s| (s.clone(), true));
         let alternate = asked.into_iter().map(|s| (s, false));
         for (site, own) in own_first.chain(alternate) {
-            let (number, answer) = match self.ask_about(login, &site).await {
+            let (number, answer) = match self.ask_about(login, &site, host).await {
                 Ok(None) => continue,
                 Ok(Some(asked)) => asked,
                 Err(why) if own => return Err(why),
@@ -1520,7 +1563,7 @@ impl Run {
             };
             match answer {
                 Some(true) => {
-                    a.confirmed.insert(site);
+                    a.confirm(&site);
                     if own {
                         held.moved.remove(login);
                     }
@@ -1619,6 +1662,9 @@ impl Run {
             self.save(&mut e).await?;
             // Where the user allowed it to be: theirs, at the next access too.
             let mut held = self.held();
+            if let Some(a) = held.allowed_mut(id) {
+                a.at = sites_of(&e).collect();
+            }
             if held
                 .allowed(id)
                 .is_some_and(|a| a.confirmed.contains(&site))
@@ -2481,11 +2527,11 @@ fn half_done(made: &str) -> Stop {
 }
 
 fn not_allowed_on(a: &Allowed, site: &str) -> String {
-    format!("The user did not allow this login to be filled on {site}: it was on {} when they gave you access. They are not asked again in this access. Tell them, and leave it.", a.site)
+    format!("The user did not allow this login to be filled on {site}: {}. They are not asked again in this access. Tell them, and leave it.", a.why(site))
 }
 
 fn asked_enough(a: &Allowed, site: &str) -> String {
-    format!("The user was asked {MOST_ASKED} times whether this login may be filled on a new site, and has not allowed it: it was on {} when they gave you access. They are not asked about it again in this access, for {site} or another. Tell them, and leave it.", a.site)
+    format!("The user was asked {MOST_ASKED} times whether this login may be filled on a new site, and has not allowed it: {}. They are not asked about it again in this access, for {site} or another. Tell them, and leave it.", a.why(site))
 }
 
 fn changed_enough() -> String {

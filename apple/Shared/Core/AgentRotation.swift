@@ -69,6 +69,11 @@ struct AgentAllowed: Sendable, Equatable, Codable {
     /// Questions about its sites that the user closed or said no to. Not kept
     /// over a relaunch: what is kept is as it was.
     var asked = 0
+    /// The sites it is on as the tools know it (nil: not looked at yet), and
+    /// those the user has taken it off since: a tool asks before it goes back
+    /// there. Not kept over a relaunch.
+    var at: Set<String>?
+    var left: Set<String> = []
     /// Changes of its password by an agent. Not kept over a relaunch.
     var changed = 0
     /// The newest entry of its history then, by when it was replaced. Not
@@ -77,7 +82,28 @@ struct AgentAllowed: Sendable, Equatable, Codable {
 
     private enum CodingKeys: String, CodingKey { case site, username, sites, confirmed, refused }
 
-    func mayFill(on site: String) -> Bool { sites.contains(site) || confirmed.contains(site) }
+    func mayFill(on site: String) -> Bool { !left.contains(site) && (sites.contains(site) || confirmed.contains(site)) }
+
+    /// It is on `now`: what no tool changed in that, the user did.
+    /// A yes is for as long as the login is there.
+    mutating func look(_ now: Set<String>) {
+        let gone = (at ?? sites.union(confirmed)).subtracting(now)
+        left = left.subtracting(now).union(gone)
+        confirmed.subtract(gone)
+        at = now
+    }
+
+    /// The user said yes to `site`.
+    mutating func confirm(_ site: String) {
+        confirmed.insert(site)
+        left.remove(site)
+    }
+
+    /// Why `on` is asked about.
+    func why(_ on: String) -> String {
+        left.contains(on) ? "the user has taken this login off \(on) since they gave you access"
+            : "this login was on \(site) when the user gave you access"
+    }
 }
 
 struct AgentFailure: Error, Equatable {

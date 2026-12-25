@@ -112,8 +112,8 @@ class AgentRotationTest : LoopbackHarness() {
         tool(d, "vulti_arm_fill", change)
         filled(d, page(d, "evil.example")!!, current = true, new = 0L)
         tool(d, "vulti_abort_rotation", mapOf("rotation_id" to rot))
-        // Back on its own site: nothing to ask. Away again: asked again, and a no stays one.
-        tool(d, "vulti_set_site", mapOf("login_id" to id, "url" to "shop.example"))
+        // Back on its own site, by the user: nothing to ask. Away again: asked again, and a no stays one.
+        moved(d, id, "shop.example")
         tool(d, "vulti_check_signin", mapOf("login_id" to id))
         filled(d, page(d, "shop.example")!!, current = true, new = 0L)
         moved(d, id, "evil.example")
@@ -251,7 +251,7 @@ class AgentRotationTest : LoopbackHarness() {
             val list = tool(d, "vulti_list_pending")["pending"] as List<JsonObject>
             assertEquals(listOf<Any?>(bank), list.map { it["login_id"] }, "$leave: the bank's still")
             tool(d, "vulti_settle_pending", mapOf("pending_id" to list[0]["pending_id"], "action" to "keep", "site_took_it" to true))
-            tool(d, "vulti_set_site", mapOf("login_id" to evil, "url" to "evil.example"))
+            moved(d, evil, "evil.example")
             tool(d, "vulti_check_signin", mapOf("login_id" to evil))
             assertEquals("password1", page(d, "evil.example")!!["current"], "$leave: its own password, not the bank's")
             assertEquals(f["new"], d.model.unlockedVault!!.contents.entries.first { it.id == bank }.password)
@@ -410,7 +410,7 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals(listOf(shop), v.contents.pending.single().matches)
         assertEquals(0, listed(), "the bank's")
         u.ok("vulti_set_username", mapOf("login_id" to bank, "username" to "me"))
-        u.ok("vulti_set_site", mapOf("login_id" to shop, "url" to "shop.example"))
+        moved(v, shop, "shop.example")
         v.contents.pending.forEach { v.resolve(it, uniffi.vulti_ffi.SaveResolution.Reject) }
         // On another of its own sites, it is its own.
         val e = v.contents.entries.first { it.id == shop }
@@ -935,6 +935,31 @@ class AgentRotationTest : LoopbackHarness() {
         tool(d, "vulti_settle_pending", mapOf("pending_id" to waiting(), "action" to "keep"))
         val now = d.model.unlockedVault!!.contents.entries.first { it.id == id["login_id"] }
         assertEquals("me2" to "typed-since", now.username to now.password)
+    }
+
+    /** A site the user has taken a login off since the access: a tool asks before it goes back there. Off a site by a tool, the way back is free. */
+    @Test fun aToolAsksBeforeItGoesBackWhereTheUserLeft() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val shop = login(d.state.entries, "shop.example")!!.id
+        fun host() = d.model.unlockedVault!!.contents.entries.first { it.id == shop }.host
+        fun to(url: String) = mapOf("login_id" to shop, "url" to url)
+        moved(d, shop, "new.example")
+        val (asked, none) = asksAboutASite(d, "vulti_set_site", to("shop.example"), null)
+        assertEquals(listOf("me", "new.example", "shop.example"), names(asked))
+        assertTrue("taken this login off shop.example" in text(none), text(none))
+        assertEquals("new.example", host())
+        assertEquals(false, asksAboutASite(d, "vulti_set_site", to("shop.example"), true).second["isError"])
+        assertEquals(false, asksAboutASite(d, "vulti_set_site", to("other.example"), true).second["isError"])
+        tool(d, "vulti_set_site", to("shop.example"))
+        assertEquals("shop.example", host())
+        // Back there by the user: theirs again.
+        moved(d, shop, "new.example")
+        tool(d, "vulti_list_logins")
+        moved(d, shop, "shop.example")
+        tool(d, "vulti_check_signin", mapOf("login_id" to shop))
+        assertNotNull(page(d, "shop.example"))
     }
 
     /** By what a fill's report says a new password is kept or dropped: an agent that starts the relay itself neither claims a fill nor denies one. */
