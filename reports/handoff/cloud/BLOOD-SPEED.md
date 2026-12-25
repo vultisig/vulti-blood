@@ -68,3 +68,10 @@ row but all 32 bytes of the key. Report, for each secret: whole copies, the
 longest run, and the number of different bytes of it found in all, as
 `harness-passkey`'s `secrets residue` now does. Residue moves with any nearby
 change of code, so remeasure it after every resync and every optimisation.
+
+**Nanosecond rows: check the bench before the port (added 11:00 UTC).** The
+actlog session's two "slow" rows (1.31 and 1.10) were its benchmark: Blood's
+timing loop sat in one very large function that kept its running count in
+memory, which cost more than the call. With the same small loop on both sides
+they are 0.90 and 0.93. Give each timed operation a small loop function of its
+own, written alike on both sides.
