@@ -1,4 +1,4 @@
-# tools/run.py, Linux x86-64 cloud machine, 2026-12-25: two seeds, all cases
+# tools/run.py, Linux x86-64 cloud machine, 2026-12-25 (after the P-384 resync): two seeds, all cases
 keys: cases 40000 comparisons 150098 refused by both 5378 mismatches 0 ok
     from_m:ok=7087 from_m_decoy:ok=3608 from_m_with_k:e122=1727 from_m_with_k:ok=8813 from_m_with_k_decoy:e122=865 from_m_with_k_decoy:ok=4506 random:e140=466 random:ok=3207 random_decoy:e140=216 random_decoy:ok=1571 random_with_k:e122=752 random_with_k:e140=626 random_with_k:ok=3922 random_with_k_decoy:e122=388 random_with_k_decoy:e140=338 random_with_k_decoy:ok=1908
 wrap_and_unwrap: cases 60000 comparisons 422559 refused by both 1988 mismatches 0 ok

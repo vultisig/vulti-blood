@@ -1,22 +1,16 @@
-# src/bin/bench.rs, three runs, shared cloud machine, 2026-12-25
 | operation | Blood µs, fastest | Rust µs, fastest | Blood / Rust | Blood µs, median | Rust µs, median | Blood / Rust |
 |---|---|---|---|---|---|---|
-| Keys::from_m and public | 929.35 | 350.77 | 2.65 | 975.07 | 372.44 | 2.62 |
-| the same and decoy | 929.52 | 483.69 | 1.92 | 977.58 | 516.56 | 1.89 |
-| wrap | 848.30 | 671.89 | 1.26 | 854.33 | 677.48 | 1.26 |
-| challenge | 37.92 | 28.52 | 1.33 | 38.28 | 28.83 | 1.33 |
-| unwrap | 114.98 | 88.68 | 1.30 | 115.68 | 89.55 | 1.29 |
+| Keys::from_m and public | 240.42 | 355.34 | 0.68 | 266.84 | 380.33 | 0.70 |
+| the same and decoy | 247.48 | 493.29 | 0.50 | 269.76 | 515.69 | 0.52 |
+| wrap | 351.67 | 672.12 | 0.52 | 355.14 | 679.08 | 0.52 |
+| challenge | 16.97 | 28.49 | 0.60 | 17.32 | 28.94 | 0.60 |
+| unwrap | 51.97 | 88.53 | 0.59 | 52.86 | 89.59 | 0.59 |
+
+clang back end (BLOOD_RELEASE_CC=clang):
 | operation | Blood µs, fastest | Rust µs, fastest | Blood / Rust | Blood µs, median | Rust µs, median | Blood / Rust |
 |---|---|---|---|---|---|---|
-| Keys::from_m and public | 895.20 | 341.39 | 2.62 | 977.07 | 371.16 | 2.63 |
-| the same and decoy | 943.17 | 486.81 | 1.94 | 966.78 | 517.14 | 1.87 |
-| wrap | 851.23 | 673.02 | 1.26 | 858.18 | 679.31 | 1.26 |
-| challenge | 38.11 | 28.46 | 1.34 | 38.26 | 28.81 | 1.33 |
-| unwrap | 114.55 | 88.65 | 1.29 | 115.47 | 89.36 | 1.29 |
-| operation | Blood µs, fastest | Rust µs, fastest | Blood / Rust | Blood µs, median | Rust µs, median | Blood / Rust |
-|---|---|---|---|---|---|---|
-| Keys::from_m and public | 949.47 | 352.52 | 2.69 | 995.06 | 376.39 | 2.64 |
-| the same and decoy | 956.77 | 495.46 | 1.93 | 982.97 | 517.92 | 1.90 |
-| wrap | 857.34 | 671.29 | 1.28 | 864.68 | 679.76 | 1.27 |
-| challenge | 35.69 | 26.36 | 1.35 | 37.35 | 28.24 | 1.32 |
-| unwrap | 102.49 | 79.28 | 1.29 | 105.47 | 82.09 | 1.28 |
+| Keys::from_m and public | 265.32 | 364.15 | 0.73 | 379.38 | 537.46 | 0.71 |
+| the same and decoy | 258.68 | 497.65 | 0.52 | 266.24 | 518.90 | 0.51 |
+| wrap | 352.89 | 674.35 | 0.52 | 357.24 | 678.79 | 0.53 |
+| challenge | 17.02 | 28.69 | 0.59 | 17.38 | 29.02 | 0.60 |
+| unwrap | 51.84 | 88.67 | 0.58 | 52.74 | 89.49 | 0.59 |

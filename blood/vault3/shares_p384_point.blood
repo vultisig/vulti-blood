@@ -13,8 +13,10 @@
 // branch, index or early exit that depends on a coordinate or a scalar. The
 // formulas are complete, so P + P, P + (-P) and the identity take the same
 // path as any other sum. `mul` reads its table of sixteen multiples by
-// going over all sixteen with masks. `decode` is VARIABLE TIME and marked
-// so: what it reads is a public key or a point from the wire.
+// going over all sixteen with masks; `mul_base` reads all eight multiples
+// of each row of the table of G (params.blood) the same way. `decode` is
+// VARIABLE TIME and marked so: what it reads is a public key or a point
+// from the wire.
 namespace vault3.shares.p384
 
 @derive(Copy, Eq, Show) pub enum Error {
@@ -48,8 +50,6 @@ namespace vault3.shares.p384
     inf: u64,
 }
 
-@inline(always) fn fmul(a: [u64; 6], b: [u64; 6]) -> [u64; 6] { mmul(a, b, FP) }
-@inline(always) fn fsqr(a: [u64; 6]) -> [u64; 6] { mmul(a, a, FP) }
 @inline(always) fn fadd(a: [u64; 6], b: [u64; 6]) -> [u64; 6] { madd(a, b, FP) }
 @inline(always) fn fsub(a: [u64; 6], b: [u64; 6]) -> [u64; 6] { msub(a, b, FP) }
 @inline(always) fn fdbl(a: [u64; 6]) -> [u64; 6] { madd(a, a, FP) }
@@ -165,8 +165,80 @@ pub fn mul(p: Point, k: [u64; 6]) -> Point {
     acc
 }
 
-/// k G.
-pub fn mul_base(k: [u64; 6]) -> Point { mul(generator(), k) }
+/// P + (x, y), for any P and an affine point that is not the identity
+/// (algorithm 5: algorithm 4 with Z2 = 1).
+fn add_affine(p: Point, x: [u64; 6], y: [u64; 6]) -> Point {
+    let xx = fmul(p.x, x)
+    let yy = fmul(p.y, y)
+    let xy = fsub(fmul(fadd(p.x, p.y), fadd(x, y)), fadd(xx, yy))
+    let yz = fadd(fmul(y, p.z), p.y)
+    let xz = fadd(fmul(x, p.z), p.x)
+
+    let bz3 = ftriple(fsub(xz, fmul(CURVE_B, p.z)))
+    let yy_m = fsub(yy, bz3)
+    let yy_p = fadd(yy, bz3)
+
+    let z3 = ftriple(p.z)
+    let bxz3 = ftriple(fsub(fmul(CURVE_B, xz), fadd(z3, xx)))
+    let xx3_m = fsub(ftriple(xx), z3)
+
+    Point {
+        x: fsub(fmul(yy_p, xy), fmul(yz, bxz3)),
+        y: fadd(fmul(yy_p, yy_m), fmul(xx3_m, bxz3)),
+        z: fadd(fmul(yy_m, yz), fmul(xy, xx3_m)),
+    }
+}
+
+/// P + digit 2^(16 i) G for a digit of -8..8 given as its size (0 to 8) and
+/// its sign (1 if negative). All eight multiples are read, whatever the
+/// digit is; for 0 the sum is worked out with the first of them and thrown
+/// away by a mask.
+@inline(never)
+@overflow(wrap)
+fn add_base(p: Point, i: u64, size: u64, negative: u64) -> Point requires i < 25 {
+    let pick: [u64; 12] = BASE[i][0]
+    for j in 1..8 {
+        let m = mask_of(std.crypto.ct_is_zero_u64((j + 1) ^ size))
+        for l in 0..12 { pick[l] = pick[l] ^ (m & (pick[l] ^ BASE[i][j][l])) }
+    }
+    let x: [u64; 6] = [pick[0], pick[1], pick[2], pick[3], pick[4], pick[5]]
+    let y: [u64; 6] = [pick[6], pick[7], pick[8], pick[9], pick[10], pick[11]]
+    y = csel(mask_of(negative), mneg(y, FP), y)
+    let r = psel(mask_of(std.crypto.ct_is_zero_u64(size)), p, add_affine(p, x, y))
+    std.mem.volatile_zero_slice(mut pick)
+    std.mem.volatile_zero_slice(mut x)
+    std.mem.volatile_zero_slice(mut y)
+    r
+}
+
+/// k G, for any k below 2^384 (plain limbs), from the table of multiples of
+/// G in params.blood. k is written in base 16 with digits d_0 to d_96 of
+/// -8..8, and d_(4 i + s) 16^s is taken from the multiples of 2^(16 i) G: 97
+/// additions, and twelve doublings for the four values of s, always.
+@overflow(wrap)
+pub fn mul_base(k: [u64; 6]) -> Point {
+    let size: [u64; 97] = [0; 97]
+    let negative: [u64; 97] = [0; 97]
+    let carry: u64 = 0
+    for i in 0..96 {
+        let d = ((k[i / 16] >> (4 * (i % 16))) & 15) + carry
+        // 8 and more become d - 16, with 1 carried up.
+        carry = (d + 8) >> 4
+        negative[i] = carry
+        size[i] = (d ^ (0 - carry)) + 17 * carry
+    }
+    size[96] = carry
+    let acc = identity()
+    for t in 0..4 {
+        let s = 3 - t
+        if t > 0 { acc = double(double(double(double(acc)))) }
+        if s == 0 { acc = add_base(acc, 24, size[96], 0) }
+        for i in 0..24 { acc = add_base(acc, i, size[4 * i + s], negative[4 * i + s]) }
+    }
+    std.mem.volatile_zero_slice(mut size)
+    std.mem.volatile_zero_slice(mut negative)
+    acc
+}
 
 /// The affine point. One inversion; the identity (Z = 0) comes out as
 /// x = y = 0 with `inf` set, by the same steps.
@@ -180,9 +252,35 @@ fn curve_rhs(x: [u64; 6]) -> [u64; 6] {
     fadd(fsub(fmul(fsqr(x), x), ftriple(x)), CURVE_B)
 }
 
+/// a^(2^n), n a public count.
+fn fsqr_n(a: [u64; 6], n: u64) -> [u64; 6] {
+    let r = a
+    for _ in 0..n { r = fsqr(r) }
+    r
+}
+
+/// a^((p + 1) / 4), p being 3 mod 4: the exponent is
+/// 2^30 (1 + 2^64 (2^32 - 1) + 2^97 (2^255 - 1)), and x<k> below is
+/// a^(2^k - 1). 383 squarings and 13 multiplications whatever a is.
+fn root_power(a: [u64; 6]) -> [u64; 6] {
+    let x2 = fmul(fsqr(a), a)
+    let x3 = fmul(fsqr(x2), a)
+    let x6 = fmul(fsqr_n(x3, 3), x3)
+    let x12 = fmul(fsqr_n(x6, 6), x6)
+    let x15 = fmul(fsqr_n(x12, 3), x3)
+    let x30 = fmul(fsqr_n(x15, 15), x15)
+    let x32 = fmul(fsqr_n(x30, 2), x2)
+    let x60 = fmul(fsqr_n(x30, 30), x30)
+    let x120 = fmul(fsqr_n(x60, 60), x60)
+    let x240 = fmul(fsqr_n(x120, 120), x120)
+    let x255 = fmul(fsqr_n(x240, 15), x15)
+    let r = fmul(fsqr_n(x255, 33), x32)
+    fsqr_n(fmul(fsqr_n(r, 64), a), 30)
+}
+
 /// A square root of `a` and 1, or anything and 0 if it has none.
 pub fn fsqrt(a: [u64; 6]) -> ([u64; 6], u64) {
-    let r = mpow_public(a, P_SQRT_E, FP)
+    let r = root_power(a)
     (r, eq(fsqr(r), a))
 }
 

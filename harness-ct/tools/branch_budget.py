@@ -53,6 +53,12 @@ BUDGET["shares"] = {"p384." + f: v for f, v in BUDGET["p384"].items() if f not i
 BUDGET["seal3"] = {"shares.p384." + f: v for f, v in BUDGET["p384"].items()
                    if f not in {"invert_n", "point_eq", "Scalar.sub", "Scalar.eq", "mul", "times"}}
 BUDGET["seal3"]["shared"] = (5, "mul's 3 loop counters; 2 accept-or-refuse answers")
+# vault3 holds the same copies, and seal3's code under vault3.seal3.
+BUDGET["vault3"] = {f: v for f, v in BUDGET["seal3"].items() if f != "shared"}
+# There mul is inlined into the harness's vk3_wrap (vault3.wrap's x·R):
+# 27 branches read: lengths, results of calls, allocation and reference
+# counts, runtime flags, the retry of a drawn r, and mul's 3 loop counters.
+BUDGET["vault3"]["seam.vk3_wrap"] = (30, "read: 27 with the built-in back end, clang 3 more tests of the runtime flag word; mul's are 3 loop counters")
 
 port, libs = sys.argv[1], sys.argv[2:]
 bad = 0

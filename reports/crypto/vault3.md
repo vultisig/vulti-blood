@@ -4,7 +4,7 @@ EXPERIMENT. Nothing here ships, and no cryptographer has reviewed it.
 
 ## State (2026-12-25, Linux x86-64 cloud machine)
 
-**SLOW** (`reports/decisions.md`, 13): every operation is over 1.00, making the keys most (2.62 to 2.69). Not done until every operation is at or below the Rust's time.
+**At or below Rust's time in every operation** (0.50 to 0.73, both back ends), since the resync to the faster blood/p384 ("Resync to the faster P-384" below). Was SLOW (`reports/decisions.md`, 13).
 
 `blood/vault3` gives the same answer as vulti-core's `vault3.rs` at `3f6bfc16` in every case tried, on two seeds, and reproduces the core's "vault" and "decoy vault" pins.
 
@@ -15,8 +15,8 @@ EXPERIMENT. Nothing here ships, and no cryptographer has reviewed it.
 | Blood's own tests | 5 of 5, dev and `--release`; their 10 pins are what the core's file gives |
 | Broken copies | 21 built, **21 caught**; the unbroken control passes |
 | Branches on secrets, x86-64 | only accept-or-refuse decisions and the samplers FIPS 203 and 204 prescribe; no address made from a secret; no division |
-| Secrets left on the stack | some, in both languages: the retire key's scalar and `k` after making the keys; `r`, `k` and x·R after `wrap`; x·R after `unwrap` |
-| Speed (shared cloud machine) | times Rust's: Keys::from_m and public 2.62 to 2.69, the same and decoy 1.87 to 1.94, wrap 1.26 to 1.28, challenge 1.32 to 1.35, unwrap 1.28 to 1.30 |
+| Secrets left on the stack | fewer than before the resync: x·R after `wrap` (a whole copy, as Rust); no whole copy of the retire key's scalar or of `r` any more; loose words |
+| Speed (shared cloud machine) | times Rust's: Keys::from_m and public 0.68 to 0.73, the same and decoy 0.50 to 0.52, wrap 0.52 to 0.53, challenge 0.59 to 0.60, unwrap 0.58 to 0.59, both back ends (before the resync: 2.62 to 2.69, 1.87 to 1.94, 1.26 to 1.28, 1.32 to 1.35, 1.28 to 1.30) |
 
 Open:
 
@@ -28,6 +28,50 @@ For the owner:
 
 1. **Rust's 96 KiB of overwritten stack does not reach everything Blood leaves: a case for `vulti/scrub` (decision 11).** `vault.rs` calls this module under `off_the_stack`, which overwrites 96 KiB. In Blood, making the keys and their public parts reaches 208 KiB down (Rust: 117 KiB). One secret lies below 96 KiB: a whole copy of the retire key's P-384 scalar (as limbs), 115.4 KiB down, after `from_m`, `random` and `decoy`. The other copies Blood leaves (`r` and x·R) lie 11 to 16 KiB down, where Rust's overwrite reaches them. 128 KiB would reach this copy and 208 KiB all the stack that was touched, counted from the harness's call; the depth in `blood/vault` is another. The port keeps Rust's number: nothing was enlarged.
 2. A wrapped `m` has more than one encoding: with its form byte changed to 05 it still opens when the point is the same (about half of the cases), on both sides. As with `seal.rs` and unlike `seal3.rs`, R goes into the key as it is written again, not as it was stored. Unchanged.
+
+## Resync to the faster P-384 (2026-12-25)
+
+**What changed.** The P-384 copies (`shares_p384_*.blood`) follow
+blood/shares at 5beed0c (blood/p384 at 06de23b), and `seal3.blood` is
+blood/seal3 at 30ac985 (`times_base` for its own s G; `scalar` and
+`draw` inlined). In `vault3.blood`: `times_g(s)`, s G by the table of
+multiples of G (`shares.p384.times_base`), for the retire key and for R in
+`wrap`; the same bytes. The ML-KEM, ML-DSA and xchacha copies were left
+as they were (their sources changed on main for their owners' speed
+work): `sync-copies.sh --check` fails on those alone, and the library was
+built with the check skipped (`VK3_PKG`).
+
+**Reruns** (built-in back end unless said):
+
+- Blood tests 5 of 5, dev and `--release`.
+- Differential: seed `0x564b335641554c54` 196,000 cases, 764,657
+  comparisons; seed `0x2` 196,000 cases, 764,495; **0 mismatches**, the
+  very counts of before. Fixtures 2 of 2; `pins` passes (the core's
+  "vault" and "decoy vault").
+- Broken copies: 21 of 21 caught; the control passes.
+- Taint: 27 places (32 before), 0 addresses. Each read: 20
+  accept-or-refuse answers (a scalar or x in range or zero, a point the
+  identity, the tag, a drawn r thrown away), 4 in the sampling of the
+  public matrices (ML-KEM `sample_ntt` 3, ML-DSA 1), 3 in `sample_eta`.
+  Fewer places because the compiler now inlines differently (the matrix
+  sampling shows in fewer distinct branches).
+- Residue: no row with more whole copies than before; the whole copies of
+  the retire key's limbs (after making keys, and in `decoy`) and of r's
+  limbs (after `wrap`) are gone.
+- `harness-ct/tools/branch_budget.py vault3`: passes, both back ends.
+  `mul` is inlined into the harness's `vk3_wrap` (`wrap`'s x·R); its 27
+  branches (30 with clang: three more tests of the runtime's flag word)
+  were read.
+- Speed (load 0.9; Rust with `lto = true`, opt-level 3, as vultisig/vulti's
+  workspace release profile), Blood time / Rust time, fastest and median:
+
+| operation | built-in back end | clang back end | before |
+|---|---|---|---|
+| Keys::from_m and public | 0.68, 0.70 | 0.73, 0.71 | 2.62–2.69 |
+| the same and decoy | 0.50, 0.52 | 0.52, 0.51 | 1.87–1.94 |
+| wrap | 0.52, 0.52 | 0.52, 0.53 | 1.26–1.28 |
+| challenge | 0.60, 0.60 | 0.59, 0.60 | 1.32–1.35 |
+| unwrap | 0.59, 0.59 | 0.58, 0.59 | 1.28–1.30 |
 
 ## What was written
 

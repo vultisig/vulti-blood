@@ -42,6 +42,7 @@ zero_scalar: a drawn zero is not drawn again
     CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 37226 refused by both 6171 mismatches 358; tests failed 1 of 3
     differential (mismatches/comparisons): wrap_and_unwrap 358/20144
     fixtures failed: 0 of 2; Blood's own tests: passed=5 failed=0
+exit 0
 entry_ec: the label of the entry key's scalar is another
     CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 6171 mismatches 1720; tests failed 1 of 3
     differential (mismatches/comparisons): keys 1720/7482
@@ -86,3 +87,4 @@ same: any two sets of public parts are the same
     CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 6171 mismatches 70; tests failed 1 of 3
     differential (mismatches/comparisons): keys 70/7482
     fixtures failed: 0 of 2; Blood's own tests: passed=4 failed=1
+exit 0
