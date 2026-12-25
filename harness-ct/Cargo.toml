@@ -1,0 +1,35 @@
+# EXPERIMENT (reports/crypto/linux-ct-primitives.md). Watches the six
+# primitive ports while they run on secrets: valgrind taint and what is left
+# on the stack. Uses the bindings of the ports' own harnesses, unchanged. One
+# feature per port, one at a time: each Blood library brings its own copy of
+# the runtime, and two in one program would clash. No crate that those
+# harnesses' locks do not have.
+[package]
+name = "vct"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[features]
+keys = ["dep:vk-keys"]
+mlkem = ["dep:vb-mlkem", "dep:libcrux-sha3"]
+mldsa = ["dep:vd-mldsa", "dep:libcrux-sha3"]
+frost = ["dep:vf-frost"]
+p256 = ["dep:vp-p256"]
+p384 = ["dep:vq-p384"]
+
+[dependencies]
+vk-keys = { path = "../harness-keys", optional = true }
+vb-mlkem = { path = "../harness-mlkem", optional = true }
+vd-mldsa = { path = "../harness-mldsa", optional = true }
+vf-frost = { path = "../harness-frost", optional = true }
+vp-p256 = { path = "../harness-p256", optional = true }
+vq-p384 = { path = "../harness-p384", optional = true }
+libcrux-sha3 = { version = "=0.0.12", optional = true }
+
+[profile.release]
+opt-level = 3
+debug = false
+lto = true          # as the harnesses

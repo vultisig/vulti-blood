@@ -1,0 +1,470 @@
+//! What the compiled primitives do with secrets, looked at while they run.
+//! The method, `paint`, `left_by` and `request` are harness-shares's
+//! (src/bin/secrets.rs); the operations are those of one port, chosen by the
+//! feature.
+//!
+//!   secrets list
+//!   secrets taint <blood|rust> <operation>    under valgrind (tools/taint.py)
+//!       The secret inputs are marked "undefined" for memcheck, which then
+//!       reports every branch on, and every address made from, anything
+//!       computed from them.
+//!   secrets plain <blood|rust> <operation>    the same call, nothing marked
+//!   secrets residue
+//!       Each operation over a stretch of stack filled with a pattern, then a
+//!       search there for its secrets.
+//!
+//! Prints names, counts and offsets, never a secret.
+
+use std::hint::black_box;
+use std::ops::Range;
+
+type Bufs = [Vec<u8>];
+
+/// One public call: its inputs, which bytes of them are secret, and the
+/// secrets (given and computed on the way) to look for afterwards.
+struct Op {
+    name: &'static str,
+    bufs: Vec<Vec<u8>>,
+    secret: Vec<(usize, Range<usize>)>,
+    needles: Vec<(&'static str, Vec<u8>)>,
+    call: fn(&str, &Bufs) -> i64,
+}
+
+/// A fixed stream of test bytes (splitmix64); not a secret.
+struct Seq(u64);
+impl Seq {
+    fn bytes(&mut self, n: usize) -> Vec<u8> {
+        (0..n)
+            .map(|_| {
+                self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+                let z = (self.0 ^ (self.0 >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+                (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb) as u8 ^ (z >> 56) as u8
+            })
+            .collect()
+    }
+}
+
+/// Keeps an answer from being optimised away; its value is not looked at.
+#[allow(dead_code)]
+fn done<T>(x: T) -> i64 {
+    black_box(&x);
+    1
+}
+
+macro_rules! side {
+    ($s:expr, $b:expr, $r:expr) => {
+        if $s == "blood" { $b } else { $r }
+    };
+}
+
+#[cfg(feature = "keys")]
+mod port {
+    use super::*;
+    use vk_keys::{blood, rust};
+    fn hex(b: &[u8]) -> Vec<u8> {
+        b.iter().flat_map(|x| format!("{x:02x}").into_bytes()).collect()
+    }
+    pub fn ops() -> Vec<Op> {
+        let mut s = Seq(1);
+        let (key, shared, pass) = (s.bytes(32), s.bytes(32), s.bytes(40));
+        let key_hex = hex(&key);
+        let k: [u8; 32] = key[..].try_into().unwrap();
+        let plain = s.bytes(300);
+        let mut stream = rust::Stream::new(b"nonce");
+        let mut sealed = vec![0u8; 340];
+        rust::seal(&k, &mut stream, b"aad", &plain, &mut sealed);
+        let derived = rust::hkdf32(&shared, b"info");
+        let mut sealed_d = vec![0u8; 340];
+        rust::seal(&derived, &mut stream, b"aad", &plain, &mut sealed_d);
+        let long = s.bytes(5000);
+        let mut short = vec![0u8; 60];
+        rust::seal(&k, &mut stream, b"aad", &plain[..20], &mut short);
+        let mut sealed_long = vec![0u8; 5040];
+        rust::seal(&k, &mut stream, b"aad", &long, &mut sealed_long);
+        let tag = rust::hmac(&key, b"data").to_vec();
+        let mut wrong = tag.clone();
+        wrong[31] ^= 1;
+        let sub = rust::subkey(&k, &sealed[..24]).to_vec();
+        let sub_d = rust::subkey(&derived, &sealed_d[..24]).to_vec();
+        let prk = rust::hkdf_prk(&shared).to_vec();
+        let kn = ("key", key.clone());
+        let given = |n| ("plaintext, 32 bytes", { let v: &Vec<u8> = n; v[64..96].to_vec() });
+        vec![
+            Op { name: "hex_round", bufs: vec![key_hex.clone()], secret: vec![(0, 0..64)], needles: vec![kn.clone()],
+                call: |s, b| side!(s, blood::hex_round(&b[0], &mut [0; 64]), done(rust::hex_round(&b[0]))) },
+            Op { name: "hmac", bufs: vec![key_hex.clone()], secret: vec![(0, 0..64)], needles: vec![kn.clone()],
+                call: |s, b| side!(s, blood::hmac(&b[0], b"data", &mut [0; 32]), done(rust::hmac(&rust::key_of(&b[0]), b"data"))) },
+            Op { name: "hmac_verify", bufs: vec![key_hex.clone(), tag], secret: vec![(0, 0..64)], needles: vec![kn.clone()],
+                call: |s, b| side!(s, blood::hmac_verify(&b[0], b"data", &b[1]), done(rust::hmac_verify(&rust::key_of(&b[0]), b"data", &b[1]))) },
+            Op { name: "hmac_verify_wrong", bufs: vec![key_hex.clone(), wrong], secret: vec![(0, 0..64)], needles: vec![kn.clone()],
+                call: |s, b| side!(s, blood::hmac_verify(&b[0], b"data", &b[1]), done(rust::hmac_verify(&rust::key_of(&b[0]), b"data", &b[1]))) },
+            Op { name: "same", bufs: vec![key_hex.clone(), hex(&shared)], secret: vec![(0, 0..64), (1, 0..64)], needles: vec![kn.clone()],
+                call: |s, b| side!(s, blood::same(&b[0], &b[1]), done(rust::key_of(&b[0]))) },
+            Op { name: "seal", bufs: vec![key_hex.clone(), plain.clone()], secret: vec![(0, 0..64), (1, 0..300)], needles: vec![kn.clone(), given(&plain)],
+                call: |s, b| side!(s, blood::seal(&b[0], b"aad", &b[1], &mut [0; 340]),
+                    done(rust::seal(&rust::key_of(&b[0]), &mut rust::Stream::new(b"nonce"), b"aad", &b[1], &mut [0; 340]))) },
+            Op { name: "open", bufs: vec![key_hex.clone(), sealed.clone()], secret: vec![(0, 0..64)], needles: vec![kn.clone(), ("XChaCha20 subkey", sub), given(&plain)],
+                call: |s, b| side!(s, blood::open(&b[0], b"aad", &b[1], &mut [0; 300]), rust::open(&rust::key_of(&b[0]), b"aad", &b[1], &mut [0; 300])) },
+            Op { name: "hkdf_tag", bufs: vec![shared.clone()], secret: vec![(0, 0..32)], needles: vec![("shared secret", shared.clone()), ("HKDF middle key", prk.clone())],
+                call: |s, b| side!(s, blood::hkdf_tag(&b[0], b"info", &mut [0; 32]), done(rust::hkdf32(&b[0], b"info"))) },
+            Op { name: "hkdf_key_hmac", bufs: vec![shared.clone()], secret: vec![(0, 0..32)], needles: vec![("shared secret", shared.clone()), ("HKDF middle key", prk.clone()), ("derived key", derived.to_vec())],
+                call: |s, b| side!(s, blood::hkdf_key_hmac(&b[0], b"info", b"data", &mut [0; 32]), done(rust::hmac(&rust::hkdf32(&b[0], b"info"), b"data"))) },
+            Op { name: "hkdf_key_open", bufs: vec![shared.clone(), sealed_d], secret: vec![(0, 0..32)], needles: vec![("shared secret", shared.clone()), ("HKDF middle key", prk), ("derived key", derived.to_vec()), ("XChaCha20 subkey", sub_d)],
+                call: |s, b| side!(s, blood::hkdf_key_open(&b[0], b"info", b"aad", &b[1], &mut [0; 300]), rust::open(&rust::hkdf32(&b[0], b"info"), b"aad", &b[1], &mut [0; 300])) },
+            Op { name: "pbkdf2", bufs: vec![pass.clone()], secret: vec![(0, 0..40)], needles: vec![("passphrase", pass.clone()), ("result", rust::pbkdf2(&pass, b"salt salt salt s", 50).to_vec())],
+                call: |s, b| side!(s, blood::pbkdf2(&b[0], b"salt salt salt s", 50, &mut [0; 32]), done(rust::pbkdf2(&b[0], b"salt salt salt s", 50))) },
+            Op { name: "sha256", bufs: vec![plain.clone()], secret: vec![(0, 0..300)], needles: vec![given(&plain)],
+                call: |s, b| side!(s, blood::sha256(&b[0], 100, &mut [0; 32]), done(rust::sha256(&b[0]))) },
+            // The same calls at the lengths where std takes other code.
+            Op { name: "seal_short", bufs: vec![key_hex.clone(), plain[..20].to_vec()], secret: vec![(0, 0..64), (1, 0..20)], needles: vec![kn.clone()],
+                call: |s, b| side!(s, blood::seal(&b[0], b"aad", &b[1], &mut [0; 60]),
+                    done(rust::seal(&rust::key_of(&b[0]), &mut rust::Stream::new(b"nonce"), b"aad", &b[1], &mut [0; 60]))) },
+            Op { name: "open_short", bufs: vec![key_hex.clone(), short], secret: vec![(0, 0..64)], needles: vec![kn.clone()],
+                call: |s, b| side!(s, blood::open(&b[0], b"aad", &b[1], &mut [0; 20]), rust::open(&rust::key_of(&b[0]), b"aad", &b[1], &mut [0; 20])) },
+            Op { name: "seal_long", bufs: vec![key_hex.clone(), long.clone()], secret: vec![(0, 0..64), (1, 0..5000)], needles: vec![kn.clone()],
+                call: |s, b| side!(s, blood::seal(&b[0], &[7; 700], &b[1], &mut vec![0; 5040]),
+                    done(rust::seal(&rust::key_of(&b[0]), &mut rust::Stream::new(b"nonce"), &[7; 700], &b[1], &mut vec![0; 5040]))) },
+            Op { name: "open_long", bufs: vec![key_hex.clone(), sealed_long], secret: vec![(0, 0..64)], needles: vec![kn],
+                call: |s, b| side!(s, blood::open(&b[0], b"aad", &b[1], &mut vec![0; 5000]), rust::open(&rust::key_of(&b[0]), b"aad", &b[1], &mut vec![0; 5000])) },
+            Op { name: "sha256_long", bufs: vec![long.clone()], secret: vec![(0, 0..5000)], needles: vec![],
+                call: |s, b| side!(s, blood::sha256(&b[0], 100, &mut [0; 32]), done(rust::sha256(&b[0]))) },
+            Op { name: "pbkdf2_long", bufs: vec![long[..90].to_vec()], secret: vec![(0, 0..90)], needles: vec![],
+                call: |s, b| side!(s, blood::pbkdf2(&b[0], b"salt salt salt s", 50, &mut [0; 32]), done(rust::pbkdf2(&b[0], b"salt salt salt s", 50))) },
+            Op { name: "hkdf_key_hex", bufs: vec![shared.clone()], secret: vec![(0, 0..32)], needles: vec![("shared secret", shared), ("derived key", derived.to_vec())],
+                call: |s, b| side!(s, blood::hkdf_key_hex(&b[0], b"info", &mut [0; 64]), done(rust::hkdf32(&b[0], b"info"))) },
+        ]
+    }
+}
+
+#[cfg(feature = "mlkem")]
+mod port {
+    use super::*;
+    use vb_mlkem::{blood, reference as rust, reference::Flavor::Multiplexed as F};
+    /// The secret of a decapsulation key: s, and z. ek and its hash are public.
+    const DK_SECRET: [Range<usize>; 2] = [0..1152, 2368..2400];
+    fn a<const N: usize>(b: &[u8]) -> &[u8; N] { b.try_into().unwrap() }
+    /// The first 16 coefficients of s as the i16 they are computed in.
+    fn coefficients(dk: &[u8]) -> Vec<u8> {
+        dk[..24].chunks(3).flat_map(|c| {
+            let (x, y) = (c[0] as u16 | (c[1] as u16 & 15) << 8, (c[1] >> 4) as u16 | (c[2] as u16) << 4);
+            [x.to_le_bytes(), y.to_le_bytes()].concat()
+        }).collect()
+    }
+    pub fn ops() -> Vec<Op> {
+        let mut s = Seq(2);
+        let (seed, m) = (s.bytes(64), s.bytes(32));
+        let (ek, dk) = rust::keygen(F, a(&seed));
+        let (ct, ss) = rust::encaps(F, &ek, a(&m));
+        let mut bad = ct;
+        bad[7] ^= 4;
+        let g = libcrux_sha3::sha512(&[&m[..], &libcrux_sha3::sha256(&ek)].concat());
+        let gd = libcrux_sha3::sha512(&[&seed[..32], &[3]].concat());
+        let dks = || DK_SECRET.map(|r| (0, r)).to_vec();
+        let kem = |ss: &[u8]| vec![("m", m.clone()), ("shared secret", ss.to_vec()), ("r", g[32..].to_vec()), ("s, 24 packed bytes", dk[..24].to_vec()), ("s, 16 coefficients", coefficients(&dk)), ("z", dk[2368..].to_vec())];
+        let mut rej = kem(&rust::rejection(&dk, &bad));
+        rej[1].0 = "rejection secret";
+        vec![
+            Op { name: "keygen", bufs: vec![seed.clone()], secret: vec![(0, 0..64)],
+                needles: vec![("d", seed[..32].to_vec()), ("z", seed[32..].to_vec()), ("sigma", gd[32..].to_vec()), ("s, 24 packed bytes", dk[..24].to_vec()), ("s, 16 coefficients", coefficients(&dk))],
+                call: |s, b| side!(s, done(blood::keygen(a(&b[0]))), done(rust::keygen(F, a(&b[0])))) },
+            Op { name: "encaps", bufs: vec![ek.to_vec(), m.clone()], secret: vec![(1, 0..32)], needles: kem(&ss)[..3].to_vec(),
+                call: |s, b| side!(s, done(blood::encaps(a(&b[0]), a(&b[1])).unwrap()), done(rust::encaps(F, a(&b[0]), a(&b[1])))) },
+            Op { name: "decaps", bufs: vec![dk.to_vec(), ct.to_vec()], secret: dks(), needles: kem(&ss),
+                call: |s, b| side!(s, done(blood::decaps(a(&b[0]), a(&b[1])).unwrap()), done(rust::decaps(F, a(&b[0]), a(&b[1])))) },
+            Op { name: "decaps_rejected", bufs: vec![dk.to_vec(), bad.to_vec()], secret: dks(), needles: rej,
+                call: |s, b| side!(s, done(blood::decaps_internal(a(&b[0]), a(&b[1]))), done(rust::decaps(F, a(&b[0]), a(&b[1])))) },
+        ]
+    }
+}
+
+#[cfg(feature = "mldsa")]
+mod port {
+    use super::*;
+    use vd_mldsa::{blood, rust, ML_DSA_65 as P};
+    /// Of the signing key: K, s1, s2, t0. rho and tr are public.
+    const SK_SECRET: [Range<usize>; 2] = [32..64, 128..4032];
+    fn sign(s: &str, b: &Bufs) -> i64 {
+        let mut sig = vec![0; P.sig_len];
+        side!(s, blood::sign(&b[0], &b[1], b"vulti/id/v3", &b[2], &mut sig), rust::sign(&P, &b[0], &b[1], b"vulti/id/v3", b[2][..].try_into().unwrap(), &mut sig)) as i64
+    }
+    pub fn ops() -> Vec<Op> {
+        let mut s = Seq(3);
+        let seed = s.bytes(32);
+        let (mut pk, mut sk) = (vec![0; P.pk_len], vec![0; P.sk_len]);
+        rust::keygen(&P, seed[..].try_into().unwrap(), &mut pk, &mut sk);
+        let expanded = libcrux_sha3::shake256::<128>(&[&seed[..], &[6, 5]].concat());
+        // s1's first eight coefficients (eta - nibble) as i32.
+        let s1: Vec<u8> = sk[128..132].iter().flat_map(|b| [4 - (b & 15) as i32, 4 - (b >> 4) as i32]).flat_map(|c| c.to_le_bytes()).collect();
+        let mut v = vec![Op { name: "keygen", bufs: vec![seed.clone()], secret: vec![(0, 0..32)],
+            needles: vec![("seed", seed.clone()), ("rho'", expanded[32..96].to_vec()), ("K", sk[32..64].to_vec()), ("s1, 32 packed bytes", sk[128..160].to_vec()), ("s1, 8 coefficients", s1.clone())],
+            call: |s, b| {
+                let (mut pk, mut sk) = (vec![0; P.pk_len], vec![0; P.sk_len]);
+                side!(s, blood::keygen(&b[0], &mut pk, &mut sk) as i64, done(rust::keygen(&P, b[0][..].try_into().unwrap(), &mut pk, &mut sk)))
+            } }];
+        // Several messages, so that signatures with refused attempts are among them.
+        for name in ["sign_a", "sign_b", "sign_c", "sign_d"] {
+            let (msg, rnd) = (s.bytes(97), s.bytes(32));
+            let mu = libcrux_sha3::shake256::<64>(&[&sk[64..128], &[0, 11], b"vulti/id/v3", &msg].concat());
+            let mask = libcrux_sha3::shake256::<64>(&[&sk[32..64], &rnd, &mu].concat());
+            v.push(Op { name, bufs: vec![sk.clone(), msg, rnd], secret: SK_SECRET.map(|r| (0, r)).into_iter().chain([(2, 0..32)]).collect(),
+                needles: vec![("K", sk[32..64].to_vec()), ("rho''", mask.to_vec()), ("s1, 32 packed bytes", sk[128..160].to_vec()), ("s1, 8 coefficients", s1.clone())], call: sign });
+        }
+        v
+    }
+}
+
+#[cfg(feature = "frost")]
+mod port {
+    use super::*;
+    use vf_frost::{blood, rust, Member, Rng, Signer};
+    fn a<const N: usize>(b: &[u8]) -> &[u8; N] { b.try_into().unwrap() }
+    fn sign(s: &str, b: &Bufs) -> i64 {
+        // 0 nonces, 1 share, 2 both commitments, 3 verifying share, 4 key
+        let me = Member { id: 1, secret: *a(&b[1]), verifying_share: *a(&b[3]) };
+        let list: [Signer; 2] = [(1, *a(&b[2][..64])), (2, *a(&b[2][64..]))];
+        let (n, c, k) = (a(&b[0]), a(&b[2][..64]), a(&b[4]));
+        side!(s, done(blood::sign(n, c, &me, k, 2, &list, b"message").unwrap()), done(rust::sign(n, c, &me, k, 2, &list, b"message").unwrap()))
+    }
+    pub fn ops() -> Vec<Op> {
+        let mut s = Seq(4);
+        let (key, m) = rust::deal(&[1, 2, 3], 2, &mut Rng(9));
+        let (r1, r2, id) = (s.bytes(64), s.bytes(64), s.bytes(16));
+        let share = m[0].secret.to_vec();
+        let (n1, c1) = rust::commit(&m[0].secret, a(&r1)).unwrap();
+        let (_, c2) = rust::commit(&m[1].secret, a(&r2)).unwrap();
+        let point = rust::pt(5, &[0; 32], &[0; 32], a(&s.bytes(32))).1.to_vec();
+        let moved = rust::key_package(1, &m[0].secret, &key, &m[0].verifying_share, a(&id)).unwrap().0.to_vec();
+        let mut wide = s.bytes(64);
+        wide[63] &= 15;
+        let nonces = vec![("hiding nonce", n1[..32].to_vec()), ("binding nonce", n1[32..].to_vec()), ("signing share", share.clone())];
+        vec![
+            Op { name: "scalar_mul", bufs: vec![share.clone(), n1[..32].to_vec()], secret: vec![(0, 0..32), (1, 0..32)], needles: vec![("scalar", share.clone())],
+                call: |s, b| side!(s, blood::sc(2, &b[0], &b[1], &mut [0; 32]), done(rust::sc(2, &b[0], &b[1]))) },
+            Op { name: "scalar_invert", bufs: vec![share.clone()], secret: vec![(0, 0..32)], needles: vec![("scalar", share.clone())],
+                call: |s, b| side!(s, blood::sc(3, &b[0], &[0; 32], &mut [0; 32]), done(rust::sc(3, &b[0], &[0; 32]))) },
+            Op { name: "scalar_add", bufs: vec![share.clone(), n1[..32].to_vec()], secret: vec![(0, 0..32), (1, 0..32)], needles: vec![("scalar", share.clone())],
+                call: |s, b| side!(s, blood::sc(0, &b[0], &b[1], &mut [0; 32]), done(rust::sc(0, &b[0], &b[1]))) },
+            Op { name: "scalar_sub", bufs: vec![share.clone(), n1[..32].to_vec()], secret: vec![(0, 0..32), (1, 0..32)], needles: vec![("scalar", share.clone())],
+                call: |s, b| side!(s, blood::sc(1, &b[0], &b[1], &mut [0; 32]), done(rust::sc(1, &b[0], &b[1]))) },
+            Op { name: "scalar_neg", bufs: vec![share.clone()], secret: vec![(0, 0..32)], needles: vec![("scalar", share.clone())],
+                call: |s, b| side!(s, blood::sc(4, &b[0], &[0; 32], &mut [0; 32]), done(rust::sc(4, &b[0], &[0; 32]))) },
+            Op { name: "scalar_wide", bufs: vec![wide], secret: vec![(0, 0..64)], needles: vec![],
+                call: |s, b| side!(s, blood::sc(6, &b[0], &[0; 32], &mut [0; 32]), done(rust::sc(6, &b[0], &[0; 32]))) },
+            Op { name: "mul_point", bufs: vec![point, share.clone()], secret: vec![(1, 0..32)], needles: vec![("scalar", share.clone())],
+                call: |s, b| side!(s, blood::pt(4, &b[0], &[0; 32], &b[1], &mut [0; 32]), done(rust::pt(4, a(&b[0]), &[0; 32], a(&b[1])))) },
+            Op { name: "mul_base", bufs: vec![share.clone()], secret: vec![(0, 0..32)], needles: vec![("scalar", share.clone())],
+                call: |s, b| side!(s, blood::pt(5, &[0; 32], &[0; 32], &b[0], &mut [0; 32]), done(rust::pt(5, &[0; 32], &[0; 32], a(&b[0])))) },
+            Op { name: "commit", bufs: vec![share.clone(), r1.clone()], secret: vec![(0, 0..32), (1, 0..64)], needles: [&nonces[..], &[("random bytes", r1.clone())]].concat(),
+                call: |s, b| side!(s, done(blood::commit(a(&b[0]), a(&b[1])).unwrap()), done(rust::commit(a(&b[0]), a(&b[1])).unwrap())) },
+            Op { name: "sign", bufs: vec![n1.to_vec(), share.clone(), [c1, c2].concat(), m[0].verifying_share.to_vec(), key.to_vec()], secret: vec![(0, 0..64), (1, 0..32)], needles: nonces, call: sign },
+            Op { name: "key_package", bufs: vec![share.clone(), key.to_vec(), m[0].verifying_share.to_vec(), id], secret: vec![(0, 0..32)], needles: vec![("root share", share), ("moved share", moved)],
+                call: |s, b| side!(s, done(blood::key_package(1, a(&b[0]), a(&b[1]), a(&b[2]), a(&b[3])).unwrap()), done(rust::key_package(1, a(&b[0]), a(&b[1]), a(&b[2]), a(&b[3])).unwrap())) },
+        ]
+    }
+}
+
+#[cfg(any(feature = "p256", feature = "p384"))]
+mod port {
+    use super::*;
+    #[cfg(feature = "p256")]
+    use vp_p256::{blood, rust, ADD, INV, MSG_FIXED, MUL, NEG, SUB, TIMES_G};
+    #[cfg(feature = "p384")]
+    use vq_p384::{blood, rust, ADD, INV, MSG_FIXED, MUL, NEG, SUB, TIMES_G};
+    const N: usize = if cfg!(feature = "p256") { 32 } else { 48 };
+    fn sc(op: i64, x: &[u8], y: &[u8]) -> Vec<u8> { rust::scalar(op, x, y).unwrap() }
+    /// A scalar as it is held: big-endian bytes, limbs, Montgomery limbs.
+    fn forms(names: [&'static str; 3], x: &[u8]) -> Vec<(&'static str, Vec<u8>)> {
+        let mut m = x.to_vec();
+        for _ in 0..8 * N { m = sc(ADD, &m, &m) }
+        let rev = |v: &[u8]| v.iter().rev().copied().collect::<Vec<u8>>();
+        vec![(names[0], x.to_vec()), (names[1], rev(x)), (names[2], rev(&m))]
+    }
+    const KEY: [&str; 3] = ["key, bytes", "key, limbs", "key, Montgomery"];
+    const NONCE: [&str; 3] = ["nonce, bytes", "nonce, limbs", "nonce, Montgomery"];
+    fn run(r: Result<Vec<u8>, i64>) -> i64 { match r { Ok(v) => done(v), Err(e) => e } }
+    pub fn ops() -> Vec<Op> {
+        let mut s = Seq(5);
+        let mut scalar = || { let mut k = s.bytes(N); k[0] &= 0x7f; k };
+        let (d, peer) = (scalar(), rust::mul_base(&scalar(), 0).unwrap());
+        let msg = b"a message".to_vec();
+        // The nonce, from the signature: k = (z + r d) / s, z the digest.
+        let sig = rust::sign(MSG_FIXED, &d, &msg).unwrap();
+        let z = digest(&msg);
+        let k = sc(MUL, &sc(ADD, &z, &sc(MUL, &sig[..N], &d)), &sc(INV, &sig[N..], &d));
+        assert_eq!(rust::mul_base(&k, 0).unwrap()[1..1 + N], sig[..N], "the nonce");
+        let x = rust::ecdh(&d, &peer).unwrap();
+        let mut ecdh = forms(KEY, &d);
+        ecdh.push(("shared secret, bytes", x.clone()));
+        ecdh.push(("shared secret, limbs", x.iter().rev().copied().collect()));
+        let key = || vec![(0, 0..N)];
+        #[allow(unused_mut)]
+        let mut v = vec![
+            Op { name: "scalar_mul", bufs: vec![d.clone(), k.clone()], secret: vec![(0, 0..N), (1, 0..N)], needles: forms(KEY, &d),
+                call: |s, b| run(side!(s, blood::scalar(MUL, &b[0], &b[1]), rust::scalar(MUL, &b[0], &b[1]))) },
+            Op { name: "scalar_invert", bufs: vec![d.clone()], secret: key(), needles: forms(KEY, &d),
+                call: |s, b| run(side!(s, blood::scalar(INV, &b[0], &b[0]), rust::scalar(INV, &b[0], &b[0]))) },
+            Op { name: "type_add", bufs: vec![d.clone(), k.clone()], secret: vec![(0, 0..N), (1, 0..N)], needles: forms(KEY, &d),
+                call: |s, b| run(side!(s, blood::scalar_type(ADD, &b[0], &b[1]), rust::scalar_type(ADD, &b[0], &b[1]))) },
+            Op { name: "type_sub", bufs: vec![d.clone(), k.clone()], secret: vec![(0, 0..N), (1, 0..N)], needles: forms(KEY, &d),
+                call: |s, b| run(side!(s, blood::scalar_type(SUB, &b[0], &b[1]), rust::scalar_type(SUB, &b[0], &b[1]))) },
+            Op { name: "type_neg", bufs: vec![d.clone(), k.clone()], secret: vec![(0, 0..N), (1, 0..N)], needles: forms(KEY, &d),
+                call: |s, b| run(side!(s, blood::scalar_type(NEG, &b[0], &b[1]), rust::scalar_type(NEG, &b[0], &b[1]))) },
+            Op { name: "type_mul", bufs: vec![d.clone(), k.clone()], secret: vec![(0, 0..N), (1, 0..N)], needles: forms(KEY, &d),
+                call: |s, b| run(side!(s, blood::scalar_type(MUL, &b[0], &b[1]), rust::scalar_type(MUL, &b[0], &b[1]))) },
+            Op { name: "type_invert", bufs: vec![d.clone(), k.clone()], secret: vec![(0, 0..N), (1, 0..N)], needles: forms(KEY, &d),
+                call: |s, b| run(side!(s, blood::scalar_type(INV, &b[0], &b[1]), rust::scalar_type(INV, &b[0], &b[1]))) },
+            Op { name: "type_times_g", bufs: vec![d.clone(), k.clone()], secret: vec![(0, 0..N), (1, 0..N)], needles: forms(KEY, &d),
+                call: |s, b| run(side!(s, blood::scalar_type(TIMES_G, &b[0], &b[1]), rust::scalar_type(TIMES_G, &b[0], &b[1]))) },
+            Op { name: "mul_base", bufs: vec![d.clone()], secret: key(), needles: forms(KEY, &d),
+                call: |s, b| run(side!(s, blood::mul_base(&b[0], 0), rust::mul_base(&b[0], 0))) },
+            Op { name: "mul_point", bufs: vec![d.clone(), peer.clone()], secret: key(), needles: forms(KEY, &d),
+                call: |s, b| run(side!(s, blood::mul(&b[0], &b[1], 0), rust::mul(&b[0], &b[1], 0))) },
+            Op { name: "ecdh", bufs: vec![d.clone(), peer], secret: key(), needles: ecdh,
+                call: |s, b| run(side!(s, blood::ecdh(&b[0], &b[1]), rust::ecdh(&b[0], &b[1]))) },
+            Op { name: "sign", bufs: vec![d.clone(), msg], secret: key(), needles: [forms(KEY, &d), forms(NONCE, &k)].concat(),
+                call: |s, b| run(side!(s, blood::sign(MSG_FIXED, &b[0], &b[1]), rust::sign(MSG_FIXED, &b[0], &b[1]))) },
+        ];
+        #[cfg(feature = "p256")]
+        {
+            let input = s.bytes(40);
+            v.push(Op { name: "hash_to_curve", bufs: vec![input.clone()], secret: vec![(0, 0..40)], needles: vec![("input", input)],
+                call: |s, b| run(side!(s, blood::hash_to_curve(b"tag", &b[0], 0), rust::hash_to_curve(b"tag", &b[0], 0))) });
+        }
+        #[cfg(feature = "p384")]
+        v.push(Op { name: "random_scalar", bufs: vec![k.clone()], secret: key(), needles: forms(["scalar, bytes", "scalar, limbs", "scalar, Montgomery"], &k),
+            call: |s, b| run(side!(s, blood::random_scalar(&b[0], 0), rust::random_scalar(&b[0], 0))) });
+        v
+    }
+    /// SHA-256 or SHA-384 of `b"a message"` from build.rs, checked by the assert in `ops`.
+    fn digest(_: &[u8]) -> Vec<u8> {
+        let h = if N == 32 { env!("VCT_SHA256") } else { env!("VCT_SHA384") };
+        (0..N).map(|i| u8::from_str_radix(&h[2 * i..2 * i + 2], 16).unwrap()).collect()
+    }
+}
+
+// ----------------------------------------------------------------- taint
+
+/// A memcheck client request (valgrind.h, amd64); nothing when not under it.
+#[cfg(target_arch = "x86_64")]
+fn request(what: u64, p: *const u8, n: usize) {
+    let args: [u64; 6] = [what, p as u64, n as u64, 0, 0, 0];
+    let mut _r: u64 = 0;
+    unsafe {
+        std::arch::asm!(
+            "rol rdi, 3", "rol rdi, 13", "rol rdi, 61", "rol rdi, 51", "xchg rbx, rbx",
+            in("rax") args.as_ptr(), inout("rdx") _r, inout("rdi") 0u64 => _,
+        );
+    }
+}
+#[cfg(not(target_arch = "x86_64"))]
+fn request(_: u64, _: *const u8, _: usize) {
+    panic!("only written for x86-64");
+}
+
+/// The one call that is watched: tools/taint.py turns callgrind on in it.
+#[inline(never)]
+#[no_mangle]
+extern "C" fn vct_watched(op: &Op, side: u64) -> i64 {
+    black_box((op.call)(if side == 0 { "blood" } else { "rust" }, &op.bufs))
+}
+
+fn once(side: &str, name: &str, mark: bool) {
+    let op = black_box(port::ops().into_iter().find(|o| o.name == name).unwrap_or_else(|| panic!("no operation {name}")));
+    if mark {
+        for (b, r) in &op.secret {
+            // VG_USERREQ__MAKE_MEM_UNDEFINED
+            request(0x4d43_0001, op.bufs[*b][r.clone()].as_ptr(), r.len());
+        }
+    }
+    let r = vct_watched(&op, (side != "blood") as u64);
+    // VG_USERREQ__MAKE_MEM_DEFINED
+    request(0x4d43_0002, &r as *const i64 as *const u8, 8);
+    println!("{side} {name}: answer {}", black_box(r));
+}
+
+// --------------------------------------------------------------- residue
+
+const AREA: usize = 256 * 1024;
+const PAD: usize = 8192;
+const PATTERN: u8 = 0xa5;
+
+/// Fills AREA bytes of stack below the caller with the pattern.
+#[inline(never)]
+fn paint() {
+    let mut a = [0u8; AREA + PAD];
+    for b in a.iter_mut() {
+        unsafe { std::ptr::write_volatile(b, PATTERN) };
+    }
+    black_box(&mut a);
+}
+
+/// Calls `f` PAD bytes further down, out of the way of what looks later.
+#[inline(never)]
+fn deeper(f: &mut dyn FnMut()) {
+    let mut pad = [0u8; PAD];
+    black_box(&mut pad);
+    f();
+    black_box(&mut pad);
+}
+
+/// What `f` left on the stack.
+#[inline(never)]
+fn left_by(f: &mut dyn FnMut(), copy: &mut [u8]) {
+    let here = 0u8;
+    let top = black_box(&here as *const u8 as usize) - PAD;
+    paint();
+    deeper(f);
+    // Dead stack of this thread, painted above; nothing between runs there.
+    unsafe { std::ptr::copy_nonoverlapping((top - AREA + PAD) as *const u8, copy.as_mut_ptr(), copy.len()) };
+}
+
+/// Whole copies, and 8-byte words of it anywhere (a limb spilled alone).
+fn find(hay: &[u8], needle: &[u8]) -> (usize, usize) {
+    let whole = hay.windows(needle.len()).filter(|w| *w == needle).count();
+    let words = hay.windows(8).filter(|w| needle.chunks(8).any(|c| c == *w)).count();
+    (whole, words)
+}
+
+fn residue() {
+    let mut copy = vec![0u8; AREA];
+    let known = Seq(77).bytes(32);
+    // Controls: a secret left there is found, one wiped is not.
+    for wiped in [false, true] {
+        let mut leave = || {
+            let mut a: [u8; 32] = known.clone().try_into().unwrap();
+            black_box(&mut a);
+            if wiped { a.iter_mut().for_each(|b| unsafe { std::ptr::write_volatile(b, 0) }) }
+        };
+        left_by(&mut leave, &mut copy);
+        println!("control, {}: {} whole copies", if wiped { "wiped" } else { "left" }, find(&copy, &known).0);
+        assert_eq!(find(&copy, &known).0 == 0, wiped);
+    }
+    println!("\n| operation | secret | Blood: whole copies / words | Rust: whole copies / words |\n|---|---|---|---|");
+    for op in port::ops() {
+        let got = ["blood", "rust"].map(|side| {
+            // Twice: the first call of a thread sets things up.
+            (op.call)(side, &op.bufs);
+            left_by(&mut || { black_box((op.call)(side, &op.bufs)); }, &mut copy);
+            // The harness itself touched the stack, so the search can work.
+            assert!(copy.iter().any(|b| *b != PATTERN));
+            // Deepest byte that is not the pattern: it must not be the edge.
+            assert!(copy[0] == PATTERN && copy[1] == PATTERN, "{}: used more than AREA", op.name);
+            op.needles.iter().map(|(_, s)| find(&copy, s)).collect::<Vec<_>>()
+        });
+        for (i, (name, _)) in op.needles.iter().enumerate() {
+            let (b, r) = (got[0][i], got[1][i]);
+            println!("| {} | {name} | {} / {} | {} / {} |", op.name, b.0, b.1, r.0, r.1);
+        }
+    }
+}
+
+fn main() {
+    let a: Vec<String> = std::env::args().skip(1).collect();
+    match a.iter().map(|s| s.as_str()).collect::<Vec<_>>()[..] {
+        ["list"] => port::ops().iter().for_each(|o| println!("{}", o.name)),
+        ["taint", side, op] => once(side, op, true),
+        ["plain", side, op] => once(side, op, false),
+        ["residue"] => std::thread::Builder::new().stack_size(8 << 20).spawn(residue).unwrap().join().unwrap(),
+        _ => panic!("secrets list | taint|plain <blood|rust> <operation> | residue"),
+    }
+}
