@@ -2685,14 +2685,22 @@ answer it.
   question on the screen): refused, with words that tell the agent to ask
   the user and call again.
 
+After three questions about one login that the user saw and closed or said
+no to, whatever the sites, it is not asked about again in that access, and
+the tool says so. The agent chooses when a question comes up, so Allow can
+be pressed only once it has been on the screen for a second, and an answer
+counts for the question it was given to, not for one that took its place.
+
 A site the login had needs no question, so a move back is free. An alternate
 site the user adds during the access is a new site too: a page there gets
 nothing, the status lists the site as `needs_confirmation`, and the next arm
 or check asks; the login's other sites are filled meanwhile. After the
 answer the access, the rotation and the login's sites are looked at again.
 An access asked for again after a tool moved a login still knows the sites
-the user had, for as long as the app runs; a site they said yes to, with the
-login still on it, is one of them. The Mac keeps the sites with
+the user had, for as long as the app runs: also when the login was moved
+while the access sheet was up, from an address that is no site of its own
+(one with a port), or before a relaunch that kept the grant. A site they
+said yes to, with the login still on it, is one of them. The Mac keeps the sites with
 the grant (above); a kept grant without them (an older version's) is not
 taken on, and the agent asks again.
 
@@ -2700,7 +2708,12 @@ taken on, and the agent asks again.
 them share the one access. A tool that edits saves the whole login as it
 read it, so the app takes one call at a time, except while a question waits
 for the user: what was read before it is read again after it. The core also
-refuses an edit when a login has changed since the call read the vault.
+refuses an edit when a login has changed since the call read the vault. The
+user's own edits and a sync do not wait for that, so the vault compares, in
+the same step as the save, the login as it is with what the edit was made
+from; when they differ nothing is saved and the agent is told to call again.
+An argument that is there and is not of its type is refused, never taken as
+absent.
 
 **Listing.** A vault can hold hundreds of logins, too many for an agent's
 context at once. `vulti_request_access` answers with counts of the allowed
@@ -2710,7 +2723,10 @@ password. `vulti_list_logins` gives the same counts and a page of the
 allowed logins in that order, filtered by `site` (contains, any case) and
 `problem` (`any`, `weak`, `reused`, `old`), `limit` 1 to 200 (default 50)
 from `offset`; `next_offset` is there while more match. Neither ever
-includes a password. Each login comes with its notes.
+includes a password. Each login comes with its notes. `weak` counts words of
+the login's own site and username (6.14), which an agent can change, so for
+an agent it is worked out with the site and username the user had when they
+gave the access.
 
 **Notes.** `vulti_note` {login_id, add | replace + was} writes an
 allowed login's notes, saved at once (the vault is open). `add` is one
@@ -2755,7 +2771,9 @@ how many characters moved and whether notes are left: never the text, so
 the agent passes no secret it did not already read. `vulti_add_secret`
 {type, title, text} adds a new one from the agent's own text (at most
 20,000 characters). Neither new entry is part of the grant: the agent
-cannot read or change it afterwards. Both save at once.
+cannot read or change it afterwards. Both save at once. Should the login not
+be changed once the new entry is saved, the answer says that the entry is
+there, its id, and to retire it before calling again.
 `vulti_convert` {login_id, type, title} turns a login that is not a web
 account (a wallet's or a network's password) into a secret key or secure
 note: its password is the secret (a secure note's first line, "Password:
@@ -2873,12 +2891,14 @@ Three more agent tools, all within the grant:
   each one's source) and its buttons. An agent's new password is kept only
   with `site_took_it`; an open rotation's is settled by commit or abort.
   Reconcile matches a save to every login with its site and username, and
-  an agent can change both on an allowed login. So a save is an allowed
-  login's only if no other login has the same site and username, unless
-  that one is allowed too, and, for a save no agent made, only if the
-  login still has the site and username it had when the user gave the
-  access, or had the save's then. The same holds for `pending` in
-  `vulti_check_signin`.
+  an agent can change both on an allowed login. So the save of a rotation is
+  the login's that it was made for, which the app knows for as long as it
+  runs, over a lock and a new access too. Any other save, a browser's or that
+  of a rotation the app does not know (from before a relaunch, or another
+  device's), is an allowed login's only if no other login has the same site
+  and username, unless that one is allowed too, and only if the login still
+  has the site and username it had when the user gave the access, or had the
+  save's then. The same holds for `pending` in `vulti_check_signin`.
 - `vulti_retire` with `entry_id`: retires an entry this grant's agent made
   (`vulti_move_secret`, `vulti_convert`), as a mistake undone. No other
   entry.
@@ -2894,7 +2914,8 @@ password never went into a change form (a `change` fill that filled a new
 field) is discarded (`Reject`) when the grant ends (End,
 `vulti_end_session`, its time, another vault), when the vault locks, and
 when it has been open 15 minutes: its agent stopped, and the site still has
-the old password. One that filled a change form stays a pending save for
+the old password. A rotation is ended before its save is thrown away, by an
+abort too, so that no page is filled with a password that is being dropped. One that filled a change form stays a pending save for
 the user to settle, since the site may have the new password.
 
 **The extension's side.** The content script tells the background worker
