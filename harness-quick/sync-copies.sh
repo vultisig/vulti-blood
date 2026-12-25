@@ -25,6 +25,10 @@ done
 { head blood/xchacha/xchacha.blood; sed -e 's/^namespace xchacha$/namespace quick.xchacha/' blood/xchacha/xchacha.blood; } > blood/quick/xchacha.blood.new
 put blood/quick/xchacha.blood
 { head blood/sjson/sjson.blood; sed -e 's/^namespace sjson$/namespace quick.sjson/' blood/sjson/sjson.blood; } > blood/quick/sjson.blood.new
+# One change of this package's own, the same as harness-passkey's (the source
+# has the fault still: reports/crypto/quick.md): a text serde only passes over
+# is not checked for UTF-8.
+patch -s blood/quick/sjson.blood.new harness-quick/sjson-passed-over.patch
 put blood/quick/sjson.blood
 { head blood/merge/entry.blood; sed -e 's/^namespace merge\.entry$/namespace quick.entry/' -e 's/merge\.sjson\./quick.sjson./g; s/merge\.entry\./quick.entry./g' blood/merge/entry.blood; } > blood/quick/entry.blood.new
 put blood/quick/entry.blood

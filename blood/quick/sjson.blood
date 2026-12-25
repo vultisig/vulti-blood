@@ -34,7 +34,8 @@ const NONE: u64 = 18446744073709551615
     kind: Kind
     /// A text: it has an escape.
     escaped: bool
-    /// A text: it has half of a surrogate pair. An object: a name in it has.
+    /// A text: it has half of a surrogate pair, or is not UTF-8: it can be
+    /// passed over but not used. An object: a name in it is one.
     broken: bool
 }
 
@@ -183,15 +184,44 @@ fn text_node(src: [u8], at: u64, mut nodes: Vec<Node>) -> Option<u64> {
     let broken = false
     let whole = std.json.scan_string_span(src, at, .Reject)
     if whole.is_none() {
-        // Half of a surrogate pair in it, or no text at all.
+        // Half of a surrogate pair in it, bytes that are not UTF-8, or no
+        // text at all.
         broken = true
-        whole = std.json.scan_string_span(src, at, .Replace)
+        whole = passed_over(src, at)
     }
     let span = whole?
     nodes.push(Node {
         at, end: span.end, next: nodes.len() + 1, count: 0, kind: .Text, escaped: span.has_escape, broken,
     })
     .Some(span.end)
+}
+
+/// The text at `at` as far as serde_json checks one it only passes over
+/// (`ignore_str` of its reader of bytes): no control character, every escape
+/// one there is, a quote at its end. Not its UTF-8, nor surrogate pairs.
+fn passed_over(src: [u8], at: u64) -> Option<std.json.StringSpan> {
+    if at >= src.len() || src[at] != '"' { return .None }
+    let i = at + 1
+    let has_escape = false
+    while i < src.len() {
+        let c = src[i]
+        if c == '"' { return .Some(std.json.StringSpan { end: i + 1, has_escape }) }
+        if c < 0x20 { return .None }
+        i = i + 1
+        if c != '\\' { continue }
+        has_escape = true
+        if i >= src.len() { return .None }
+        let e = src[i]
+        i = i + 1
+        if e == 'u' {
+            if src.len() - i < 4 { return .None }
+            for k in i..i + 4 { if std.enc.hex_nibble(src[k]).is_none() { return .None } }
+            i = i + 4
+        } else if !(e == '"' || e == '\\' || e == '/' || e == 'b' || e == 'f' || e == 'n' || e == 'r' || e == 't') {
+            return .None
+        }
+    }
+    .None
 }
 
 /// The number or word at `at`: where it ends (`at` when there is none) and

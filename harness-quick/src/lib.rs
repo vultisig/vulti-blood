@@ -228,6 +228,10 @@ pub mod blood {
     pub fn call(op: i64, dev: Dev, store: &[u8], a: &[u8], b: &[u8], c: &[u8], random: &[u8]) -> Answer {
         let d: &[u8] = match dev { Dev::Soft(k) => &k[..], Dev::Platform => &[] };
         let mut room = 4096 + 2 * (store.len() + a.len() + b.len() + c.len());
+        if let Dev::Platform = dev {
+            // Never a second call: it would count the key's operations twice.
+            room += 1 << 20;
+        }
         loop {
             let mut out = vec![0u8; room];
             let r = checked(unsafe {
