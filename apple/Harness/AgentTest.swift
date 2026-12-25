@@ -38,6 +38,8 @@ enum AgentTest {
         var now = Date()
         /// Done once while a question is on the screen.
         var meanwhile: (@Sendable () async -> Void)?
+        /// The rotation it began.
+        var begun: String?
     }
 
     static func agent(_ w: World) -> AgentRotations {
@@ -677,6 +679,27 @@ enum AgentTest {
         check(armed == ["", "password1"] && done == ["", ""] && late == ["", ""], "the last two are kept, and only one armed holds its password")
     }
 
+    /// After an unlock a page asks while an agent begins a rotation: that one
+    /// is not from before the lock, and goes on.
+    static func begunStays() async throws {
+        print("-- agent: a page's question does not end a rotation just begun")
+        let shop = EntryList.new(site: "shop.example", username: "me", password: "password1")
+        let d = try await Desk([shop])
+        let w = d.w
+        let agent = AgentRotations(session: {
+            if let act = w.meanwhile { w.meanwhile = nil; await act() }
+            return w.session
+        }, approve: { _ in w.answer }, confirm: { _ in nil }, clock: { w.now })
+        _ = await tool(agent, "vulti_request_access", ["reason": "x"])
+        try d.relock()
+        let id = shop.id
+        w.meanwhile = { w.begun = await tool(agent, "vulti_start_rotation", ["login_id": id]).out?["rotation_id"] as? String }
+        _ = await agent.fill(host: "other.example")
+        let state = await tool(agent, "vulti_rotation_status", ["rotation_id": w.begun ?? ""]).out?["state"] as? String
+        check(state == "started", "it goes on (\(state ?? "gone"))")
+        await agent.end()
+    }
+
     /// Each edit saves the whole login as it read it: one agent's does not
     /// undo another's. Every agent has a connection of its own.
     static func twoAtOnce() async throws {
@@ -743,6 +766,7 @@ enum AgentTest {
         try await lockLetsGo()
         try await wrongTypes()
         try await checksOver()
+        try await begunStays()
         try await twoAtOnce()
         print("-- agent password rotation")
         let session = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)

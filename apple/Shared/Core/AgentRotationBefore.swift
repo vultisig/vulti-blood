@@ -382,11 +382,16 @@ actor AgentRotationsBefore {
 
     /// The session, while the grant holds.
     private func granted() async throws -> (VaultSession, Grant) {
-        guard var g = grant else { throw AgentFailure("No access yet: call vulti_request_access first.") }
-        guard clock() < g.until else { await end(); throw AgentFailure("Access ended: its time ran out. Ask again.") }
+        guard let asked = grant else { throw AgentFailure("No access yet: call vulti_request_access first.") }
+        guard clock() < asked.until else { await end(); throw AgentFailure("Access ended: its time ran out. Ask again.") }
         // Locked: the grant waits for the next unlock.
         guard let s = await session() else { throw AgentFailure(Self.lockedText) }
-        guard grant != nil else { throw AgentFailure("No access yet: call vulti_request_access first.") }
+        let entries = await s.contents.entries
+        // As it is after the waits, and nothing waits from here until the
+        // rotations from before the lock are ended: another call can have
+        // taken the grant on meanwhile (a page's question runs beside a
+        // tool), and begun a rotation that is not one of those.
+        guard var g = grant else { throw AgentFailure("No access yet: call vulti_request_access first.") }
         if ObjectIdentifier(s) != g.session {
             guard s.stored.vaultPublicKey == g.vault else {
                 await end()
@@ -394,10 +399,7 @@ actor AgentRotationsBefore {
             }
             // Unlocked again: rotations begun before the lock end; those
             // that filled a change form stay pending saves for the user.
-            if g.session == nil {
-                recallMoves(await s.contents.entries)
-                guard grant != nil else { throw AgentFailure("No access yet: call vulti_request_access first.") }
-            }
+            recallMoves(entries)
             g.session = ObjectIdentifier(s)
             grant = g
             let away = endUnfilled()

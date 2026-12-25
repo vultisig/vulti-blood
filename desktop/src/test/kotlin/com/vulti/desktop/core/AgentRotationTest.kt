@@ -314,7 +314,9 @@ class AgentRotationTest : LoopbackHarness() {
     /** The agents' calls on [d]'s open vault, with this test in the user's place. */
     private inner class Alone(var session: com.vulti.engine.VaultSession?, var approve: (AgentAsk) -> AgentChoice?, var confirm: (AgentNewSite) -> Boolean? = { null }) {
         var ids: Set<String>? = null
-        val agent = AgentRotations({ session }, { approve(it) }, { confirm(it) }, changed = { ids = it?.ids })
+        /** Done once, when the vault is next asked for: between what a call has looked at and what it reads. */
+        var meanwhile: (() -> Unit)? = null
+        val agent = AgentRotations({ meanwhile?.let { meanwhile = null; it() }; session }, { approve(it) }, { confirm(it) }, changed = { ids = it?.ids })
         @Suppress("UNCHECKED_CAST")
         fun call(name: String, args: JsonObject = emptyMap()): JsonObject {
             val req = mapOf("jsonrpc" to "2.0", "id" to 1, "method" to "tools/call", "params" to mapOf("name" to name, "arguments" to args))
@@ -570,6 +572,24 @@ class AgentRotationTest : LoopbackHarness() {
         d.now.addAndGet(120_001)
         tool(d, "vulti_list_logins")
         assertFalse(holds(), "its time ran out")
+    }
+
+    /** After an unlock a page asks while an agent begins a rotation: that one is not from before the lock, and goes on. */
+    @Test fun aPagesQuestionDoesNotEndARotationJustBegun() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val u = Alone(d.model.unlockedVault!!, { AgentChoice(it.logins.map { l -> l.id }.toSet(), 30) })
+        u.ok("vulti_request_access", reason)
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        d.lock()
+        u.agent.locked()
+        unlockHosted(d, a)
+        u.session = d.model.unlockedVault!!
+        var rot: JsonObject? = null
+        u.meanwhile = { rot = mapOf("rotation_id" to u.ok("vulti_start_rotation", id)["rotation_id"]) }
+        assertNull(u.agent.fill("other.example"))
+        assertEquals("started", u.ok("vulti_rotation_status", rot!!)["state"])
+        u.ok("vulti_abort_rotation", rot!!)
     }
 
     /** What an agent made it may retire, until another access begins. */

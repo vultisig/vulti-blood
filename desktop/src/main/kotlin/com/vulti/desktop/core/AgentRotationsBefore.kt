@@ -273,7 +273,10 @@ class AgentRotationsBefore(
             // filled a change form stay pending saves for the user.
             val away = synchronized(lock) {
                 val now = grant ?: throw AgentFailure("No access yet: call vulti_request_access first.")
-                g = now.copy(session = s)
+                // Another call can have taken it on since [g] was read (a page's question runs beside a tool), and begun
+                // a rotation: that is not one from before the lock.
+                g = if (now.session === s) now else now.copy(session = s)
+                if (now.session === s) return@synchronized emptyList<String>()
                 grant = g
                 endUnfilled().also { rotations.clear() }
             }
