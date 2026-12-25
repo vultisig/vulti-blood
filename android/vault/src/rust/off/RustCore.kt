@@ -13,6 +13,4 @@ object RustCore {
     val imports: Boolean = on
     /** The vault list (`list_model.rs`). */
     val list: Boolean = on
-    /** The local agent's tools (`agent_tools.rs`). */
-    val agent: Boolean = on
 }
