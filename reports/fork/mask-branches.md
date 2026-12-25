@@ -60,8 +60,9 @@ combine three things, in this order of worth:
 2. **The two passes off** (this branch). Costs nothing and needs nobody to remember `black_box`.
 3. **`@constant_time` in the source** (`vulti/secret-lint`), so the check knows which functions it is about.
 
-An attribute alone cannot do it: LLVM 18 and 20 have none that forbids making a branch from a select.
-Disabling passes per function is not offered by LLVM's C interface either; these two are switches for the
+An attribute alone will not do it: I know of none in LLVM 18 or 20 that forbids making a branch from a
+select (from memory, not looked up).
+I found no way to turn these passes off per function either; the two options are switches for the
 whole process. Until 1 is built in, keep every `black_box`.
 
 ## Rerun
