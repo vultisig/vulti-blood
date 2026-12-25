@@ -1,0 +1,274 @@
+// quick.rs's own unit test and the core's tests/quick.rs and
+// tests/quick_items.rs, in Blood, where they need nothing but this module.
+// The comparison with the Rust is harness-quick's; here the list of public
+// suffixes is a table that knows what these tests ask.
+namespace quick.tests
+
+layer Table: quick.sites.Psl {
+    fn domain(name: str) -> Option<str> {
+        let two: [str; 3] = ["co.uk", "com.au", "github.io"]
+        let b: [u8] = name
+        let labels: u64 = 2
+        for t in two { if name == t { return .None }; if name.ends_with(".$t") { labels = 3 } }
+        let at = b.len()
+        let dots: u64 = 0
+        while at > 0 {
+            if b[at - 1] == '.' {
+                dots = dots + 1
+                if dots == labels { break }
+            }
+            at = at - 1
+        }
+        if dots + 1 < labels { return .None }
+        .Some(name[at..b.len()].clone())
+    }
+}
+
+fn stream(seed: u64, n: u64) -> Vec<u8> {
+    let v: Vec<u8> = std.Vec.zeroed_u8(n)
+    let x = seed + 1
+    for i in 0..n {
+        x = (x * 16807) % 2147483647
+        v[i] = (x % 256).to_u8()
+    }
+    v
+}
+
+fn device(seed: u8) -> quick.SoftwareDeviceKey fails { quick.Error } {
+    let b: [u8; 32] = [seed; 32]
+    quick.SoftwareDeviceKey.from_bytes(b)?
+}
+
+fn cred(user: str, pw: str) -> quick.Credential {
+    quick.Credential { username: user.clone(), password: pw.clone() }
+}
+
+/// An entry as its JSON has it: what every test here makes its own from.
+fn entry(json: str) -> quick.entry.Entry {
+    let b: [u8] = json
+    let .Some(e) = quick.entry.Entry.parse(b) else { assert false; return entry("") }
+    e
+}
+
+fn login(id: str, host: str, user: str, pw: str) -> quick.entry.Entry {
+    entry("{\"id\":\"$id\",\"host\":\"$host\",\"username\":\"$user\",\"password\":\"$pw\",\"notes\":\"\",\"quick\":true,\"created_at\":1,\"updated_at\":1,\"deleted\":false}")
+}
+
+fn item(id: str, kind: str, title: str, fields: str, notes: str) -> quick.entry.Entry {
+    entry("{\"id\":\"$id\",\"host\":\"\",\"username\":\"\",\"password\":\"\",\"notes\":\"$notes\",\"quick\":false,\"created_at\":10,\"updated_at\":10,\"deleted\":false,\"item\":{\"kind\":\"$kind\",\"title\":\"$title\",\"fields\":$fields}}")
+}
+
+fn json_of(s: quick.Store) -> str {
+    let out = std.bytes.Bytes.new()
+    s.write_json(mut out)
+    out.to_str() ?? ""
+}
+
+test "quick lookup returns only the asked site" {
+    let d = device(7)?
+    let r = stream(1, 4096)
+    let rng = quick.Rng.of(r)
+    let s = quick.Store.new()
+    provide { quick.DeviceKey.Software(d), Table } {
+        s.put("bank.com", [cred("alice", "pw1")], mut rng)?
+        s.put("mail.example", [cred("alice@mail", "pw2")], mut rng)?
+        assert s.get("bank.com")? == .Some([cred("alice", "pw1")])
+        assert s.get("https-not-saved.org")? == .None
+        // Subdomains resolve to the registrable domain; lookalikes do not.
+        assert s.get("Login.Bank.com.")? == .Some([cred("alice", "pw1")])
+        assert s.get("bank.com.evil.net")? == .None
+        // An empty list removes it.
+        s.put("bank.com", [], mut rng)?
+        assert s.get("bank.com")? == .None && s.len() == 1
+    }
+}
+
+test "the store is blind and bound to its device" {
+    let d = device(7)?
+    let r = stream(2, 4096)
+    let rng = quick.Rng.of(r)
+    let s = quick.Store.new()
+    provide { quick.DeviceKey.Software(d), Table } { s.put("bank.com", [cred("alice", "hunter2")], mut rng)? }
+    s.add_decoys(5, mut rng)?
+    assert s.len() == 6
+    let on_disk = json_of(s)
+    assert !on_disk.contains("bank") && !on_disk.contains("alice") && !on_disk.contains("hunter2")
+    let thief = device(9)?
+    let copied = quick.Store.from_json(on_disk)?
+    assert copied == s
+    provide { quick.DeviceKey.Software(thief), Table } { assert copied.get("bank.com")? == .None }
+    provide { quick.DeviceKey.Software(d), Table } { assert copied.get("bank.com")? == .Some([cred("alice", "hunter2")]) }
+}
+
+test "find matches a bare site name across domains" {
+    let d = device(3)?
+    let r = stream(3, 8192)
+    let rng = quick.Rng.of(r)
+    let all = [
+        login("1", "accounts.google.com", "alice", "pw-com"), login("2", "google.de", "alice", "pw-de"),
+        login("3", "github.com", "bob", "pw-gh"), login("4", "192.168.1.10", "admin", "pw-ip"),
+    ]
+    provide { quick.DeviceKey.Software(d), Table } {
+        let s = quick.Store.rebuild(all, 0, mut rng)?
+        // 4 host slots and 2 name slots; the IP address has no name.
+        assert s.len() == 6 && quick.key_operations(all) == 3
+        let hits = s.find(" Google ")?
+        assert hits.len() == 2
+        assert hits[0].site == "google.com" && hits[0].password == "pw-com"
+        assert hits[1].site == "google.de" && hits[1].password == "pw-de"
+        assert s.find("google.de")?.len() == 1
+        assert s.find("192.168.1.10")?.len() == 1
+        assert s.find("goog")?.is_empty()
+        // The exact lookup browsers use never falls back to a name.
+        assert s.get("google")? == .None
+        // A locked save shows up under the name at once.
+        s.upsert("google.de", cred("alice", "pw-de2"), mut rng)?
+        s.upsert("github.net", cred("bob", "pw-net"), mut rng)?
+        assert s.find("google")?[1].password == "pw-de2"
+        assert s.find("github")?.len() == 2
+        // Without the store: the same rows, and no key operation.
+        assert quick.find_in_entries(all, "google")? == hits
+    }
+}
+
+test "a locked edit renames in both slots and sets notes" {
+    let d = device(4)?
+    let r = stream(4, 4096)
+    let rng = quick.Rng.of(r)
+    provide { quick.DeviceKey.Software(d), Table } {
+        let s = quick.Store.rebuild([login("1", "bank.com", "alice", "pw")], 0, mut rng)?
+        let edited = cred("alice.b", "pw2")
+        edited.notes = "new notes"
+        s.upsert_edit("bank.com", "alice", edited.clone(), mut rng)?
+        assert s.get("bank.com")? == .Some([edited.clone()])
+        let f = s.find("bank")?
+        assert f.len() == 1 && f[0].username == "alice.b" && f[0].notes == "new notes"
+        // A plain upsert keeps the notes.
+        s.upsert("bank.com", cred("alice.b", "pw3"), mut rng)?
+        assert s.find("bank")?[0].notes == "new notes" && s.find("bank")?[0].password == "pw3"
+    }
+}
+
+test "the number of slots tells only how many sixteens" {
+    let d = device(5)?
+    let r = stream(5, 32768)
+    for n in 0..9 {
+        let all: Vec<quick.entry.Entry> = []
+        for i in 0..n { all.push(login("e$i", "site$i.com", "u", "p")) }
+        let rng = quick.Rng.of(r)
+        provide { quick.DeviceKey.Software(d), Table } {
+            let s = quick.Store.rebuild(all, 3, mut rng)?
+            assert s.len() % 16 == 0 && s.len() >= 2 * n + 3 && s.len() < 2 * n + 19
+            let bare = quick.Store.rebuild(all, 0, mut rng)?
+            assert bare.len() == 2 * n
+        }
+    }
+}
+
+test "host names" {
+    provide { Table } {
+        let good: [(str, str); 12] = [
+            ("WWW.Example.COM", "example.com"), ("a.b.bank.co.uk", "bank.co.uk"), ("alice.github.io", "alice.github.io"),
+            ("localhost", "localhost"), ("[::1]", "::1"), (" Bank.com. ", "bank.com"), ("10.0.0.01", "10.0.0.1"),
+            ("0x7f.1", "127.0.0.1"), ("256.1.1.1", "256.1.1.1"), ("nas.server.01", "nas.server.01"),
+            ("acme.okta.com", "acme.okta.com"), ("www.okta.com", "okta.com"),
+        ]
+        for (typed, site) in good { assert quick.sites.normalize_host(typed)? == site }
+        let bad: [str; 8] = ["", "https://bank.com", "user@bank.com", "bank com", "bank.com:8443", "a..b", "bank.com..", "."]
+        for b in bad {
+            let refused = try { let _ = quick.sites.normalize_host(b)?; false } catch { quick.sites.BadHost { .. } => true }
+            assert refused
+        }
+    }
+}
+
+test "a locked Get finds ids, Wi-Fi, notes and SSH keys, never a private key" {
+    let d = device(6)?
+    let r = stream(6, 16384)
+    let rng = quick.Rng.of(r)
+    let all = [
+        item("i", "identity", "My passport", "{\"document\":\"Passport\",\"name\":\"Jo Smith\",\"number\":\"PA123\"}", ""),
+        item("w", "wifi", "Harbour Farm", "{\"ssid\":\"HomeNet\",\"password\":\"w1f1-pass\"}", ""),
+        item("n", "note", "A b", "{}", "1234 then #"),
+        item("s", "ssh", "Server", "{\"private_key\":\"SECRET\",\"public_key\":\"ssh-ed25519 AAAA jo\",\"passphrase\":\"pp\"}", ""),
+    ]
+    provide { quick.DeviceKey.Software(d), Table } {
+        let s = quick.Store.rebuild(all, 0, mut rng)?
+        for q in ["passport", "id", "my passport", "wifi", "farm", "FARM", "Harbour  Farm", "note", "a b", "ssh", "server"] {
+            assert s.find_with_files(q)?.len() == 1
+        }
+        // One-letter words are not keys of their own.
+        assert s.find_with_files("a")?.is_empty() && s.find_with_files("b")?.is_empty()
+        // Autofill's lookup never gives an item.
+        assert s.find("wifi")?.is_empty()
+        assert s.find_with_files("note")?[0].notes == "1234 then #"
+        let ssh = s.find_with_files("ssh")?
+        let .Some(it) = ssh[0].item else { assert false; return }
+        assert it.fields.len() == 1 && it.fields.get_view("public_key").is_some()
+    }
+}
+
+/// The slot of github.com's own, for a store the test writes itself.
+fn read(s: quick.Store, slot: quick.Slot) -> i64 {
+    try { match s.read_creds(slot)? { .Some(list) => list.len().to_i64(), .None => 0 } } catch { e => match e { .Decrypt => -1, .Malformed => -2, _ => -3 } }
+}
+
+/// quick.rs's own `a_damaged_slot_is_an_error`: a slot whose key is known,
+/// its content damaged before it is sealed and after. An error, never a trap.
+test "a damaged slot is an error" {
+    let slot = quick.Slot { tag: std.enc.hex_str([0u8; 32]), key: [7; 32] }
+    let r = stream(8, 24)
+    let x: u64 = 5
+    let good: u64 = 0
+    for case in 0..2000 {
+        let user = std.text.with_capacity(500)
+        x = (x * 48271) % 2147483647
+        for _ in 0..x % 400 { user.push("u") }
+        let plain = std.bytes.Bytes.new()
+        plain.resize(4, 0)
+        quick.creds_to_json([cred(user, "pw"), cred("uuu", "pw")], mut plain)
+        quick.pad(mut plain)?
+        assert plain.len() % 256 == 0
+        let p = plain.view_of().to_vec()
+        x = (x * 48271) % 2147483647
+        let how = case % 5
+        if how == 1 {
+            let n = x % (p.len() + 1)
+            while p.len() > n { let _ = p.pop()? }
+        } else if how == 2 {
+            p[0] = 255
+        } else if how == 3 {
+            let at = x % p.len()
+            p[at] = p[at] ^ 1
+        }
+        let s = quick.Store.new()
+        let rng = quick.Rng.of(r)
+        s.seal_slot(slot, p, mut rng)?
+        let got = read(s, slot)
+        if how == 0 || how == 4 { assert got == 2 }
+        if how == 2 { assert got == -2 }
+        if got == 2 { good = good + 1 }
+        // After it is sealed any change is refused.
+        let blob = s.slots[0].blob.clone()
+        let cut = x % blob.len()
+        if cut == 0 { cut = 1 }
+        s.insert(slot.tag.clone(), blob[0..cut].clone())
+        assert read(s, slot) < 0
+        s.insert(slot.tag.clone(), "0$blob")
+        assert read(s, slot) == -2
+        s.insert(slot.tag.clone(), "${blob}00")
+        assert read(s, slot) == -1
+    }
+    assert good > 800
+}
+
+test "random bytes that run out are an error" {
+    let d = device(4)?
+    let r = stream(4, 23)
+    let rng = quick.Rng.of(r)
+    let s = quick.Store.new()
+    provide { quick.DeviceKey.Software(d), Table } {
+        let e = try { s.put("bank.com", [cred("a", "b")], mut rng)?; false } catch { e => e == quick.Error.Random }
+        assert e && s.is_empty() && rng.taken() == 0
+    }
+}

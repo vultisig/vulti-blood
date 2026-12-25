@@ -231,6 +231,9 @@ pub mod blood {
         if let Dev::Platform = dev {
             // Never a second call: it would count the key's operations twice.
             room += 1 << 20;
+        } else if matches!(op, super::REBUILD | super::REBUILD_RANKED) {
+            // Nor for a rebuild, which is timed: every name gives slots.
+            room += 1 << 18;
         }
         loop {
             let mut out = vec![0u8; room];
