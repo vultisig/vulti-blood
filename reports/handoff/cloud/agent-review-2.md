@@ -6,7 +6,7 @@
 "Swift off" is `AgentRotationBefore.swift`. "Desktop" means shown on the real desktop model and engine. **All Swift was read, not run.**
 
 - The first review's holes are closed: its attacks no longer work, except parts of 6 and 9 (table below). I found no way to get a password filled on a site the user has not allowed.
-- What is left is mostly **loss**, not leak. Findings 1 to 4 are older than this branch, and their code is in `release-26.8` and `main` too (read there, not run). Finding 2 is the one the branch claims to have closed.
+- What is left is mostly **loss**, not leak. Findings 1 to 4 are older than this branch, and their code is in `release-26.8` and `main` too (finding 1 was run on `release-26.8`; the rest read). Finding 2 is the one the branch claims to have closed.
 - I read the code before `agent-fixes.md`, and that file before I ran my attacks.
 
 ## Findings
@@ -17,9 +17,27 @@
 SPEC 6.22 rests on "the old one is then in the login's history". Each commit pushes one password in, and nothing limits the commits. After 11 rounds of start, fill, commit the user's password is not in the login, its history or Review. The site never changed anything, so the user is locked out.
 A page that steers the agent is enough. 0 questions were asked, and it was still gone after a lock and unlock.
 
-**Reproduce:** `rev2HistoryWithForms`, `rev2HistoryWithNoBrowser` (`desktop.patch`); `r2_*` (`core-attacks.patch`).
-**Direction:** a rule in the tools, no format change: allow a login only a few commits per access, and refuse one that would push out the password the login had when the user gave the access. Restarting the count at each access still lets several accesses add up; the user approves each.
-The model run in `harness-agent-tools` goes at most 8 acts deep, so it cannot see this.
+**How old it is.** Run, not only read: the same two tests also fail at `align-core` `3f6bfc1` and at `release-26.8` (desktop, released Kotlin code): "password1 still in the vault: false", with and without a browser.
+- **Older than the branch, and released:** all of it. The 10-entry history, commits with no limit, `agent-filled` taken from any relay, and a report counted when nothing was filled. `main` has the same `commit` and `filled`, word for word (read). The Swift at `3f6bfc1` has the same condition in `commit` (read).
+- **Added by the branch:** the same behaviour written again in the Rust core (switch on). The branch neither caused the hole nor made it worse, and its fixes do not touch it.
+
+**What the agent needs:**
+- An access that includes the login. Weak, reused and old logins are ticked when the sheet opens. No second yes.
+- Either a page on the login's own site whose change form gets filled 11 times (it need not be sent), or no browser: a shell that can start the bundled relay (finding 3).
+- 33 tool calls and 11 reports; with a browser, 11 more calls to arm.
+
+**What the user sees:** no question and nothing in Review. The login shows a new password and a history of ten, all made by the agent and none of them right. The site then refuses the sign-in. The way back is the site's own password reset, or a backup made before.
+
+**Reproduce:** `rev2HistoryWithForms`, `rev2HistoryWithNoBrowser` (`desktop.patch`, on and off; `desktop-released.patch` for `3f6bfc1` and `release-26.8`); `r2_*` (`core-attacks.patch`).
+
+**Directions**, all possible in the core, the old Kotlin and the old Swift with no stored or synced format changed:
+1. **A cap, the one that closes it within an access.** Count per login in the access every new password kept by `vulti_commit_rotation` **and** by `vulti_settle_pending` keep (abort, then keep with `site_took_it: true`, is the same way in). Refuse after a few, in words that tell the agent to ask the user. I suggest three. Since the old password was the login's at the start, it is then still in the history.
+   The count belongs with the access, as the count of questions does. So it starts again at a new access, and on the Mac at a relaunch: several accesses can still add up to ten.
+2. **`agent-filled` only from a relay a browser started, and only for a rotation with a fill out.** Needed for finding 3. **Not enough alone:** the variant with forms still works.
+3. **Not a history that keeps the displaced password beyond ten.** The cut to ten is in the vault and in merging (`carry_password_history`, `merge.rs`, `sync.rs`), so an older device would drop it again and devices could disagree.
+4. "Only unconfirmed rotations count" is weaker than it sounds: the only confirmation is the agent's word or the same report. Count them all.
+
+The model run in `harness-agent-tools` goes at most 8 acts deep, so it cannot see this. A rule there, "the password at the access is still somewhere", with sessions of 11 commits, would.
 
 ### 2. MEDIUM. The agent can discard a password a page has, if it was saved as an Edit
 **Paths:** on and off (desktop); Swift off (read). **Where:** core 2278 (`!p.edit`), Kotlin off 764, Swift off 1007. **Decision 12 (i) does not hold here.**
@@ -153,6 +171,7 @@ Findings 1, 2, 3 and 4. All need an agent the user gave access to, or for 4 an a
 | FFI: the wipe test; tests with "agent" in the name | 1 passed; 3 passed |
 | desktop `AgentRotationTest`, branch as it is, off | 28 passed |
 | the same, on | 27 passed, 1 failed; passed in every other run (below) |
+| desktop at `3f6bfc1` and at `release-26.8`, `desktop-released.patch` | 2 tests each, **both failed on both: finding 1** |
 | desktop with `desktop.patch`, off | 44 tests, **9 failed: findings 1 to 6** |
 | the same, on | 44 tests, **7 failed: findings 1 to 5**; the two for 6 pass |
 
@@ -179,4 +198,4 @@ Nothing here is for a cryptographer. No primitive, format or key handling is tou
 ## Patches
 
 In `agent-review-2/`, against `044750d`, tests only. In `*attacks*` and `rev2*` a failing test is an open hole; `gap2*` pass now.
-`git apply core-attacks.patch` or `core-gaps.patch` (one at a time: both add to the end of the same file), and `desktop.patch`.
+`git apply core-attacks.patch` or `core-gaps.patch` (one at a time: both add to the end of the same file), and `desktop.patch`. `desktop-released.patch` is finding 1 alone, for `3f6bfc1` and `release-26.8`.
