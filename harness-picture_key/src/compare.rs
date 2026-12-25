@@ -3,6 +3,26 @@
 
 use std::collections::BTreeMap;
 use vb_kit::{Out, Trap};
+use crate::api::Case;
+
+/// On x86-64, `got` with `want`'s zero where a case asks `math` for the least
+/// or the greatest (its functions 10 and 11) of 0 and -0; elsewhere `got` as
+/// it is. Rust says either may come back, and arm64 orders the two as the
+/// Blood does where x86-64 gives the second operand. Nothing else is let by.
+pub fn either_zero(c: &Case, want: &Out, got: Out) -> Out {
+    let (Some(w), Some(g)) = (want.bytes(), got.bytes()) else { return got };
+    if !cfg!(target_arch = "x86_64") || c.name() != "math" || ![10, 11].contains(&c.nums[0]) || w.len() != g.len() {
+        return got;
+    }
+    let mut out = g.to_vec();
+    for ((ab, w), o) in c.slices[0].chunks_exact(8).zip(w.chunks_exact(8)).zip(out.chunks_exact_mut(8)) {
+        let zeros = |b: &[u8]| b[..3] == [0; 3] && b[3] & 0x7F == 0;
+        if zeros(&ab[..4]) && zeros(&ab[4..]) && ab[3] != ab[7] && zeros(&w[..4]) && zeros(&o[..4]) {
+            o[..4].copy_from_slice(&w[..4]);
+        }
+    }
+    Out::Bytes(out)
+}
 
 /// Per operation: cases, cases with something found, mismatches, traps, and
 /// where the first mismatches were.

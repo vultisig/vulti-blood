@@ -1,7 +1,7 @@
 //! The vectors file: the generator makes it again byte for byte, the
 //! reference through its C symbols reproduces it, and the Blood library.
 
-use vb_kit::Tally;
+use vb_kit::{with_nans_of, Tally};
 use vb_picture_gallery::api::{Blood, Case, Direct, Fns, RustC, Seam, OPS};
 use vb_picture_gallery::vectors::{self, Answer};
 use vb_picture_gallery::gen;
@@ -12,6 +12,7 @@ fn load() -> Vec<(Case, Answer)> {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "the file holds the answers of the Mac's libm; the_cases_agree_here")]
 fn the_reference_writes_the_same_file() {
     let file = std::fs::read(vectors::path()).expect("vectors/picture_gallery.bin");
     assert!(vectors::write(&gen::vector_cases(), &Direct) == file, "the file is stale");
@@ -30,6 +31,7 @@ fn every_operation_has_results_and_refusals() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "the file holds the answers of the Mac's libm; the_cases_agree_here")]
 fn the_reference_reproduces_the_vectors_through_c() {
     let c = RustC(Fns::reference());
     let mut t = Tally::new();
@@ -41,6 +43,7 @@ fn the_reference_reproduces_the_vectors_through_c() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "the file holds the answers of the Mac's libm; the_cases_agree_here")]
 fn blood_reproduces_the_vectors() {
     let Some(blood) = Blood::load_or_skip() else { return };
     let mut t = Tally::new();
@@ -74,6 +77,7 @@ fn moved(case: &Case) -> bool {
 /// for others now. Pictures of 320 x 240 are kept as digests: how far those
 /// moved is in tests/vulti.rs.
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "the file holds the answers of the Mac's libm; the_cases_agree_here")]
 fn the_answers_from_before_stand() {
     let file = std::fs::read(vectors::path_before()).expect("vectors/picture_gallery.before.bin");
     let old = vectors::read(&file).expect("a well-formed vectors file");
@@ -122,4 +126,34 @@ fn the_answers_from_before_stand() {
         assert!(far.0 * 10_000 < far.1, "{who}: {} bytes", far.0);
         assert_eq!(n.values().sum::<usize>(), old.len());
     }
+}
+
+/// Off the Mac, where libm rounds some answers another way: the file's cases
+/// again, with the reference as it is built here to compare with, and how many
+/// of the file's answers that reference gives.
+#[test]
+#[cfg_attr(target_os = "macos", ignore = "the file is this system's own: the other tests")]
+fn the_cases_agree_here() {
+    let blood = Blood::load_or_skip();
+    let c = RustC(Fns::reference());
+    let (mut through, mut t) = (Tally::new(), Tally::new());
+    let (mut nans, mut others) = (0, 0);
+    let v = load();
+    for (i, (case, stored)) in v.iter().enumerate() {
+        let want = Direct.run(case);
+        through.case(case.name(), i, want.bytes(), c.run(case).bytes(), None);
+        others += (Answer::of(&want) != *stored) as usize;
+        if let Some(b) = &blood {
+            let (got, n) = with_nans_of(want.bytes(), b.run(case).bytes());
+            nans += n;
+            t.case(case.name(), i, want.bytes(), got.as_deref(), b.lib.take_trap().as_ref());
+        }
+    }
+    println!(
+        "{others} of the file's {} answers are not this system's reference's, NaNs' bits \
+         counted; Blood against that reference, {nans} NaNs of other bits passed over:\n{}",
+        v.len(), t.report()
+    );
+    through.assert_clean();
+    t.assert_clean();
 }

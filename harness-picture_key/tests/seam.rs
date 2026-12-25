@@ -3,6 +3,7 @@
 
 use vb_kit::{VB_NONE, VB_TOO_SMALL};
 use vb_picture_key::api::{Blood, Case, Direct, Fns, Seam, OPS};
+use vb_picture_key::compare::either_zero;
 use vb_picture_key::gen::{self, Kind, SMALL};
 use vb_picture_key::picture::hidden::{self, image::Gray};
 
@@ -89,7 +90,7 @@ fn blood_serves_several_threads_at_once() {
             s.spawn(|| {
                 let b = Blood::load_or_skip().unwrap();
                 for (c, w) in cases.iter().zip(&want) {
-                    assert!(b.run(c) == *w, "{}", c.name());
+                    assert!(either_zero(c, w, b.run(c)) == *w, "{}", c.name());
                     assert!(b.lib.take_trap().is_none());
                 }
             });

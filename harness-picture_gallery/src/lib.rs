@@ -17,7 +17,7 @@ pub mod ops;
 pub mod seam_c;
 pub mod vectors;
 
-/// Whether a test that cannot run here (no Blood library, no Vulti clone)
+/// Whether a test that cannot run here (no Vulti clone)
 /// may be passed over: only if `VB_ALLOW_SKIP=1` says so. A test that
 /// checked nothing must not look like one that passed.
 pub fn may_skip(what: &str) {

@@ -2,7 +2,7 @@
 //! bit: `VB_DIFF_CASES` of them (default 500: the cases are large) from
 //! seed `VB_DIFF_SEED` (default 1).
 
-use vb_kit::Tally;
+use vb_kit::{with_nans_of, Tally};
 use vb_picture::api::{Blood, Direct, Seam};
 use vb_picture::compare::Drift;
 use vb_picture::gen;
@@ -15,16 +15,19 @@ fn env(name: &str, default: u64) -> u64 {
 fn blood_agrees_with_the_reference_on_random_cases() {
     let Some(blood) = Blood::load_or_skip() else { return };
     let (n, seed) = (env("VB_DIFF_CASES", 500), env("VB_DIFF_SEED", 1));
-    let (mut t, mut d, mut results) = (Tally::new(), Drift::default(), 0);
+    let (mut t, mut d, mut results, mut nans) = (Tally::new(), Drift::default(), 0, 0);
     for (i, case) in gen::random_cases(seed, n as usize).iter().enumerate() {
         let want = Direct.run(case);
         let got = blood.run(case);
         results += want.bytes().is_some() as usize;
         d.add(case.name(), want.bytes(), got.bytes());
-        t.case(case.name(), i, want.bytes(), got.bytes(), blood.lib.take_trap().as_ref());
+        let (got, n) = with_nans_of(want.bytes(), got.bytes());
+        nans += n;
+        t.case(case.name(), i, want.bytes(), got.as_deref(), blood.lib.take_trap().as_ref());
     }
     println!(
-        "Blood against the reference, {n} random cases, seed {seed} ({results} with a result):\n{}{}",
+        "Blood against the reference, {n} random cases, seed {seed} ({results} with a result), \
+         {nans} NaNs of other bits passed over:\n{}{}",
         t.report(),
         d.report()
     );

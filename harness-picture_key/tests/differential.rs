@@ -5,7 +5,7 @@
 
 use vb_kit::Rng;
 use vb_picture_key::api::{Blood, Case, Direct, Seam};
-use vb_picture_key::compare::Tally;
+use vb_picture_key::compare::{either_zero, Tally};
 use vb_picture_key::gen::{self, Kind};
 
 fn env(name: &str, default: u64) -> u64 {
@@ -14,7 +14,7 @@ fn env(name: &str, default: u64) -> u64 {
 
 fn check(blood: &Blood, t: &mut Tally, name: &str, c: &Case) {
     let want = Direct.run(c);
-    t.case(c.name(), name, want.bytes(), &blood.run(c), blood.lib.take_trap());
+    t.case(c.name(), name, want.bytes(), &either_zero(c, &want, blood.run(c)), blood.lib.take_trap());
 }
 
 #[test]

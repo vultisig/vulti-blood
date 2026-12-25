@@ -1,5 +1,5 @@
 //! The reference is a copy (src/reference/): each file is byte for byte
-//! the one at the pinned commit of the local Vulti clone (the last of its
+//! the one at the pinned commit of the local Vulti clone (`VULTI_CLONE`, else ../vulti; the last of its
 //! branch harden-picture_key; the port before that was of 336499a3). Skipped, with a
 //! note, where that clone is not there.
 
@@ -14,7 +14,7 @@ const FILES: [&str; 11] = [
 #[test]
 fn the_copy_is_the_pinned_source() {
     let root = vb_kit::repo_root();
-    let clone = root.join("../vulti");
+    let clone = std::env::var_os("VULTI_CLONE").map_or(root.join("../vulti"), Into::into);
     if !clone.is_dir() {
         println!("{} is not there: skipped", clone.display());
         return;

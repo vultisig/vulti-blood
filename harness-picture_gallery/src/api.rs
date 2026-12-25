@@ -209,13 +209,9 @@ pub struct Blood {
 }
 
 impl Blood {
-    /// `None` when it is not built and skipping is allowed
-    /// ([`crate::may_skip`]); otherwise that fails the test.
+    /// Not built is a panic ([`Lib::load_or_skip`]).
     pub fn load_or_skip() -> Option<Blood> {
-        let Some(lib) = Lib::load_or_skip("picture_gallery") else {
-            crate::may_skip("the Blood library is not built");
-            return None;
-        };
+        let lib = Lib::load_or_skip("picture_gallery")?;
         assert_ne!(
             lib.addr("vb_picture_gallery_info"),
             Some(seam_c::vb_picture_gallery_info as *const () as usize),

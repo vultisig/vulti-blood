@@ -244,7 +244,7 @@ pub struct Blood {
 }
 
 impl Blood {
-    /// `None` when it is not built ([`Lib::load_or_skip`]).
+    /// Not built is a panic ([`Lib::load_or_skip`]).
     pub fn load_or_skip() -> Option<Blood> {
         let lib = Lib::load_or_skip("picture_key")?;
         assert_ne!(

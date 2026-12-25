@@ -36,6 +36,7 @@ fn a_very_long_picture_of_the_users_own_is_answered() {
 /// where trees moved. (At the app's size the old noise was up to an eighth
 /// too strong, which grew with the picture: issue 4 of HARDENING.md.)
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "the bound is of the Mac's libm, in Rust before against Rust now; no Blood in it")]
 fn how_far_the_pictures_moved() {
     let large = std::env::var("VB_LARGE").as_deref() == Ok("1");
     let sizes: &[(usize, usize, f64)] = if large { &[(320, 240, 0.1), (2048, 1536, 2.0)] } else { &[(320, 240, 0.1)] };
