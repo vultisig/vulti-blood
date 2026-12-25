@@ -47,3 +47,11 @@ time after, ratio; what was done; what is still over 1.00 and exactly why;
 and that the differential, broken copies, constant-time read and residue were
 rerun after the last change, with counts. Numbers on a loaded 4-core cloud
 machine are noisy: state the load and repeat a ratio near 1.00.
+
+**Which compiler back end (added 09:52 UTC).** The fork session found that on
+Linux the recipes in `reports/fork/read-optimized-code.md` show clang's
+output, while release builds use Blood's built-in LLVM unless
+`BLOOD_RELEASE_CC=clang` is set. So for every speed number and every
+constant-time read, state which back end produced the code that was measured
+or read, and check both where they differ: a result for one is not a result
+for the other.

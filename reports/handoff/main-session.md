@@ -343,3 +343,22 @@ Android SDK 36, `jna-5.17.0.jar` (CI's checksum). Suites: `cloud/suite.sh`.
   cosign, all modules on Linux, the fork.
 - A wipe of a local that nobody reads afterwards can vanish from a release
   build of a Blood port: HANDOFF.md corrected.
+
+## Cloud state, 2026-12-25 09:52 UTC
+
+- **Public:** `align-rules` fast-forwarded to `48ca43b` (three commits, no
+  agent-tools work; `cloud/rules.md`). Not strictly clean: no whole desktop
+  run with the switch on passed at that tip (one `TwoDeviceTest` picture
+  time-out each run, a different test each time, 23 of 23 alone, machine
+  loaded). `align-rules-delete` not pushed yet.
+- **Private:** `vulti-wip/align-agent` at `b055451`: review findings 1 to 9,
+  both rules of decision 12, and a harness change for the Mac's whole-run
+  failure (judged a test-isolation fault by reading). Full suites at that tip
+  running; not final. Swift not compiled.
+- **Owner's decision 13:** a Blood port slower than the Rust is not done
+  (`cloud/BLOOD-SPEED.md`). p384 is with the seal3 session, p256 and the
+  post-quantum code with the ACVP session.
+- **Inventory:** `cloud/core-inventory.md`. Blood modules correct by their
+  sessions' runs: seal, seal3, vault3, vault, pairing, emergency, passkey,
+  quick, sshroot, actlog, shares; unlock and cosign finishing. Most are SLOW.
+- `vulti/scrub` does not work yet (invalid code for one case).
