@@ -37,3 +37,4 @@ opt-level = 3
 [profile.diff]
 inherits = "release"
 lto = false
+incremental = true    # broken.py builds it once per broken copy

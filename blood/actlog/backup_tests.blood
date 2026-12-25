@@ -118,6 +118,11 @@ test "bytes that are no text are passed over only where serde_json does" {
     assert error_of_public(with_more("plain")).is_none()
     assert error_of_public(with_more([0xffu8])).is_none()
     assert error_of_public(with_more([0xc3u8, 0xc3, 0xa9, 0xe2, 0x82])).is_none()
+    // Not a name, even between the halves of a pair (found by the harness).
+    let name = public_json().view_of()[0..public_json().len() - 1].to_vec()
+    let more: [u8] = ",\"\\ud83d#\\ude00\":0}"
+    for b in more { name.push(if b == '#' { 0xffu8 } else { b }) }
+    assert error_of_public(head_of(name).view_of()) == .Some(actlog.Error.NotBackup)
     // An escape cannot be one of them, nor may a control character be there.
     assert error_of_public(with_more(['\\', 0xffu8])) == .Some(actlog.Error.NotBackup)
     assert error_of_public(with_more([0xffu8, 0x01])) == .Some(actlog.Error.NotBackup)

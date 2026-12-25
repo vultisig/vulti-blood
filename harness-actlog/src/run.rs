@@ -70,8 +70,8 @@ impl Tally {
     }
 }
 
-/// Runs `case` for each case number, on every thread with a state of its own
-/// (`state`, from a generator of the thread). Fails on any mismatch.
+/// Runs `case` for each case number. Each thread has a state of its own, all
+/// made the same, and no case leaves anything in it another would see. Fails on any mismatch.
 pub fn run<S>(
     name: &str, salt: u64, cases: u64, state: impl Fn(&mut Rng) -> S + Sync, case: impl Fn(&mut S, &mut Rng, &mut Tally) + Sync,
 ) {
@@ -84,11 +84,11 @@ pub fn run<S>(
     let start = std::time::Instant::now();
     let tallies: Vec<Tally> = std::thread::scope(|s| {
         let all: Vec<_> = (0..threads)
-            .map(|t| {
+            .map(|_| {
                 let (state, case, next) = (&state, &case, &next);
                 s.spawn(move || {
                     let mut tally = Tally::default();
-                    let mut st = state(&mut Rng::for_case(seed ^ 0x7374_6174_65, t));
+                    let mut st = state(&mut Rng::for_case(seed ^ 0x7374_6174_65, 0));
                     loop {
                         let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                         if i >= first + cases {

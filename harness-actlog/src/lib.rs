@@ -155,6 +155,11 @@ impl Rng {
         r
     }
 
+    /// From this state as it is (tests/pins.rs).
+    pub fn raw(state: u64) -> Self {
+        Rng(state)
+    }
+
     pub fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
         let mut z = self.0;
@@ -253,9 +258,13 @@ impl Vault {
         use p384::elliptic_curve::Generate;
         let group = p384::PublicKey::from_secret_scalar(&p384::NonZeroScalar::generate_from_rng(rng));
         let k = p256::Scalar::from(rng.next());
+        Self::create(group, &k, rng)
+    }
+
+    pub fn create(group: p384::PublicKey, k: &p256::Scalar, rng: &mut Rng) -> Self {
         let mut m = [0; 32];
         rng.clone().fill(&mut m);
-        let (public, session) = VaultPublic::create(&group, &k, rng).unwrap();
+        let (public, session) = VaultPublic::create(&group, k, rng).unwrap();
         Self::of(group, public, session, m)
     }
 

@@ -70,6 +70,7 @@ fn box_bytes() {
 #[test]
 fn set_decoy_and_record() {
     run("set_decoy and record", 13, 40_000, vaults, |(v, d, b), r, t| {
+        let b = &mut b.clone();
         // Another salt; a decoy key that is one, or bytes that are none.
         let salt = r.bytes(16);
         b[AT_MARKS - 16..AT_MARKS].copy_from_slice(&salt);
@@ -119,9 +120,7 @@ fn set_decoy_and_record() {
         let mut cell = seal3::seal(&v.to, &plain[..PLAIN], AAD, &mut same).unwrap();
         cell.extend(seal3::seal(&to, &plain[PLAIN..], AAD, &mut same).unwrap());
         let after = rust.to_bytes();
-        t.same("record", &blood::call(14, 0, 0, b, &cell, &[], &[]), &Ok((true, after.clone())));
-        *b = after;
-        b[4..4 + KEY].copy_from_slice(&key);
+        t.same("record", &blood::call(14, 0, 0, b, &cell, &[], &[]), &Ok((true, after)));
     });
 }
 
