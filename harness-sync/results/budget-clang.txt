@@ -1,22 +1,19 @@
 libvy_sync.a, clang
-  ok   lt: 0 of 0
-  ok   fmul: 0 of 0
-  ok   fsqr: 0 of 0
-  ok   qmul: 0 of 0
-  ok   from_mont_p: 0 of 0
-  ok   from_mont_n: 0 of 0
-  ok   madd: 0 of 0
-  ok   mneg: 0 of 0
-  ok   divsteps: 1 of 1
-  ok   invert_p: 1 of 1
-  ok   invert_n: 1 of 1
-  ok   add: 0 of 0
-  ok   double: 0 of 0
-  ok   add_base: 1 of 1
-  ok   mul_base: 5 of 5
-  ok   mul: 3 of 3
-  FAIL point_eq: not in this library (inlined, or not used): read its callers
-  ok   times: 0 of 0
-  ok   times_base: 0 of 0
-  FAIL Scalar.sub: not in this library (inlined, or not used): read its callers
-  FAIL Scalar.eq: not in this library (inlined, or not used): read its callers
+  ok   vault.shares.p384.lt: 0 of 0
+  ok   vault.shares.p384.fmul: 0 of 0
+  ok   vault.shares.p384.fsqr: 0 of 0
+  ok   vault.shares.p384.qmul: 0 of 0
+  ok   vault.shares.p384.from_mont_p: 0 of 0
+  ok   vault.shares.p384.from_mont_n: 0 of 0
+  ok   vault.shares.p384.madd: 0 of 0
+  ok   vault.shares.p384.mneg: 0 of 0
+  ok   vault.shares.p384.divsteps: 1 of 1
+  ok   vault.shares.p384.invert_p: 1 of 1
+  ok   vault.shares.p384.invert_n: 1 of 1
+  ok   vault.shares.p384.add: 0 of 0
+  ok   vault.shares.p384.double: 0 of 0
+  ok   vault.shares.p384.add_base: 1 of 1
+  ok   vault.shares.p384.mul_base: 5 of 5
+  ok   vault.shares.p384.mul: 3 of 3
+  ok   vault.shares.p384.times: 0 of 0
+  ok   vault.shares.p384.times_base: 0 of 0

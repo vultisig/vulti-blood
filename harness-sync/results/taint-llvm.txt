@@ -9,45 +9,45 @@ cryptography: 261 places in 33 functions, 184 of them branches
     address in sync_sync.vault.pqid.mldsa.sample_uniform4: +1f5 mov %ebx,(%rsi,%r9,4); +1f5 mov %ebx,(%rsi,%r9,4); +23e mov %r14d,(%rsi,%r12,4); +23e mov %r14d,(%rsi,%r12,4); +260 mov %r11d,(%rsi,%rbx,4); +260 mov %r11d,(%rsi,%rbx,4); and 10 more
     address in sync_sync.vault.seal3.mlkem.sample_ntt4: +15e mov %r10w,(%rsi,%r11,2); +194 mov %r8w,(%rsi,%r10,2); +1b1 mov %r8w,(%rsi,%r10,2); +1e0 mov %r9w,(%rsi,%r11,2); +20e mov %r10w,(%rsi,%r8,2); +245 mov %r11w,(%rsi,%r10,2); and 10 more
     address in sync_sync.vault.shares.p384.der_put_int: +106 movb $0x2,(%rdx,%rcx,1); +114 movb $0x0,0x2(%rdx,%rcx,1)
-    branch in __blood_drop_t_Buf_u8_b7cb056e25b4444f47a3fa38f7535739: +7 je 4e1b66
-    branch in __blood_drop_t_Str_ba7992b8bbece8fbe2a98561824a235a: +7 jg 4e156a; +7 jg 4e156a; +7 jg 4e156a; +7 jg 4e156a; +7 jg 4e156a; +7 jg 4e156a; and 7 more
-    branch in __blood_retain_t_Buf_PastPassword_b96b3a75ffa265a9ee71681c43161484: +18 jne 4e30b5; +65 je 4e30aa; +7f jne 4e30f0
-    branch in __blood_retain_t_Str_ba7992b8bbece8fbe2a98561824a235a: +7 jg 4e1da9; +7 jg 4e1da9; +7 jg 4e1da9; +7 jg 4e1da9; +7 jg 4e1da9; +7 jg 4e1da9; and 9 more
-    branch in std.crypto.cc_aead_stitched_slice: +53 ja 4c1d92; +68 jb 4c1d92; +79 jb 4c1d92; +c7 jae 4bec28; +836 je 4bf5fb; +85b jae 4bf4d8; and 21 more
-    branch in std.crypto.cc_aead_tail_row_mac: +26 jb 4c2742; +4e jb 4c2742; +74 ja 4c271e; +33c jbe 4c272a; +3bc je 4c236c; +6b7 jb 4c26fd; and 1 more
-    branch in std.crypto.cc_poly_feed_raw: +39 jb 4c32b7; +84 jae 4c3397; +8e jb 4c33e8; +a3 ja 4c33e8; +b3 ja 4c33e8; +142 jb 4c32e0; and 1 more
-    branch in std.crypto.cc_poly_feed_tail: +18 jbe 4c3583; +22 ja 4c3583; +3a jb 4c3443; +3c jne 4c3489
-    branch in std.crypto.chacha20_poly1305_open_into: +126 jne 4c375a
-    branch in std.crypto.chacha20_poly1305_seal_into: +17 jb 4b6b7d; +27 jne 4b6b7d; +3f ja 4b6b60; +55 jb 4b6b0a; +100 jb 4b6b6e; +106 jbe 4b6b6e
-    branch in std.crypto.ct_eq: +2c je 4b2978; +74 jne 4b2940
-    branch in std.crypto.hmac_sha256_into: +33 jae 499505; +33 jae 499505; +3c jae 49951a; +3c jae 49951a; +232 jae 498e6b; +232 jae 498e6b; and 6 more
-    branch in sync_sync.vault.pqid.mldsa.eta_block: +32d jne 427f4a; +3f5 jae 427bfe; +460 je 427f08; +4c1 je 427f08; +522 je 427f08; +585 je 427f08; and 4 more
-    branch in sync_sync.vault.pqid.mldsa.expand_s: +ce je 42819d; +f4 jbe 428120; +13b ja 4280ff; +15b ja 428108; +17b ja 4280a0; +22e je 4282fd; and 8 more
-    branch in sync_sync.vault.pqid.mldsa.pack_hint: +92 je 43b624; +aa je 43b640; +c6 je 43b65c; +e2 je 43b600; +131 je 43b6c3; +14c je 43b6e2; and 18 more
-    branch in sync_sync.vault.pqid.mldsa.sample_in_ball: +1ce jae 43c200
-    branch in sync_sync.vault.pqid.mldsa.sample_uniform4: +1ad ja 44eb90; +1ad ja 44eb90; +369 jne 44eb60; +369 jne 44eb60
-    branch in sync_sync.vault.pqid.mldsa.sign_mu: +103f jne 43cc80; +1289 jne 43cc80
-    branch in sync_sync.vault.seal3.HybridSecret.from_parts: +da jne 3c6173
-    branch in sync_sync.vault.seal3.mlkem.sample_ntt: +20a ja 3ee354; +222 ja 3ee375; +22b ja 3ee375
-    branch in sync_sync.vault.seal3.mlkem.sample_ntt4: +11d ja 3ee540; +426 jne 3ee510
-    branch in sync_sync.vault.seal3.open_one: +19b jne 48fb27
-    branch in sync_sync.vault.seal3.seal_one_4d82195556108c38813b59448454877a0: +18 jb 490bf8
-    branch in sync_sync.vault.shares.c384.public: +8e jne 42b219; +8e jne 42b219
-    branch in sync_sync.vault.shares.p384.Scalar.from_bytes: +67 je 42f49e
-    branch in sync_sync.vault.shares.p384.der_of_sig: +ed jae 3d62be; +110 jae 3d63a5; +11a jb 3d62f7
-    branch in sync_sync.vault.shares.p384.der_put_int: +2c jb 3d6481; +36 jb 3d6596; +41 je 3d6419; +112 jns 3d64d9
-    branch in sync_sync.vault.shares.p384.encode: +2f jne 42b381
-    branch in sync_sync.vault.shares.p384.scalar_of: +53 je 470331; +53 je 470331
-    branch in sync_sync.vault.shares.p384.sig_scalars: +aa je 3daf4d; +c2 je 3daf4d; +10a je 3daf4d; +14b jne 3daf69
-    branch in sync_sync.vault.shares.p384.sign_prehash: +b0 je 43f2c9; +35e jne 43efd3; +3b3 jne 43f079
-    branch in sync_sync.vault.shares.p384.sign_with: +2aa jne 43f609
-    branch in sync_sync.vault.vault3.p384_scalar: +44 jne 3ca9ce; +44 jne 3ca9ce
+    branch in __blood_drop_t_Buf_u8_b7cb056e25b4444f47a3fa38f7535739: +7 je 4efd66
+    branch in __blood_drop_t_Str_ba7992b8bbece8fbe2a98561824a235a: +7 jg 4ef76a; +7 jg 4ef76a; +7 jg 4ef76a; +7 jg 4ef76a; +7 jg 4ef76a; +7 jg 4ef76a; and 7 more
+    branch in __blood_retain_t_Buf_PastPassword_b96b3a75ffa265a9ee71681c43161484: +18 jne 4f12b5; +65 je 4f12aa; +7f jne 4f12f0
+    branch in __blood_retain_t_Str_ba7992b8bbece8fbe2a98561824a235a: +7 jg 4effa9; +7 jg 4effa9; +7 jg 4effa9; +7 jg 4effa9; +7 jg 4effa9; +7 jg 4effa9; and 9 more
+    branch in std.crypto.cc_aead_stitched_slice: +53 ja 4cff92; +68 jb 4cff92; +79 jb 4cff92; +c7 jae 4cce28; +836 je 4cd7fb; +85b jae 4cd6d8; and 21 more
+    branch in std.crypto.cc_aead_tail_row_mac: +26 jb 4d0942; +4e jb 4d0942; +74 ja 4d091e; +33c jbe 4d092a; +3bc je 4d056c; +6b7 jb 4d08fd; and 1 more
+    branch in std.crypto.cc_poly_feed_raw: +39 jb 4d14b7; +84 jae 4d1597; +8e jb 4d15e8; +a3 ja 4d15e8; +b3 ja 4d15e8; +142 jb 4d14e0; and 1 more
+    branch in std.crypto.cc_poly_feed_tail: +18 jbe 4d1783; +22 ja 4d1783; +3a jb 4d1643; +3c jne 4d1689
+    branch in std.crypto.chacha20_poly1305_open_into: +126 jne 4d195a
+    branch in std.crypto.chacha20_poly1305_seal_into: +17 jb 4c4d7d; +27 jne 4c4d7d; +3f ja 4c4d60; +55 jb 4c4d0a; +100 jb 4c4d6e; +106 jbe 4c4d6e
+    branch in std.crypto.ct_eq: +2c je 4c0b78; +74 jne 4c0b40
+    branch in std.crypto.hmac_sha256_into: +33 jae 4a7705; +33 jae 4a7705; +3c jae 4a771a; +3c jae 4a771a; +232 jae 4a706b; +232 jae 4a706b; and 6 more
+    branch in sync_sync.vault.pqid.mldsa.eta_block: +32d jne 43628a; +3f5 jae 435f3e; +460 je 436248; +4c1 je 436248; +522 je 436248; +585 je 436248; and 4 more
+    branch in sync_sync.vault.pqid.mldsa.expand_s: +ce je 4364dd; +f4 jbe 436460; +13b ja 43643f; +15b ja 436448; +17b ja 4363e0; +22e je 43663d; and 8 more
+    branch in sync_sync.vault.pqid.mldsa.pack_hint: +92 je 449964; +aa je 449980; +c6 je 44999c; +e2 je 449940; +131 je 449a03; +14c je 449a22; and 18 more
+    branch in sync_sync.vault.pqid.mldsa.sample_in_ball: +1ce jae 44a540
+    branch in sync_sync.vault.pqid.mldsa.sample_uniform4: +1ad ja 45ced0; +1ad ja 45ced0; +369 jne 45cea0; +369 jne 45cea0
+    branch in sync_sync.vault.pqid.mldsa.sign_mu: +103f jne 44afc0; +1289 jne 44afc0
+    branch in sync_sync.vault.seal3.HybridSecret.from_parts: +da jne 3d4fb3
+    branch in sync_sync.vault.seal3.mlkem.sample_ntt: +20a ja 3fc4d4; +222 ja 3fc4f5; +22b ja 3fc4f5
+    branch in sync_sync.vault.seal3.mlkem.sample_ntt4: +11d ja 3fc6c0; +426 jne 3fc690
+    branch in sync_sync.vault.seal3.open_one: +19b jne 49dd27
+    branch in sync_sync.vault.seal3.seal_one_4d82195556108c38813b59448454877a0: +18 jb 49edf8
+    branch in sync_sync.vault.shares.c384.public: +8e jne 439559; +8e jne 439559
+    branch in sync_sync.vault.shares.p384.Scalar.from_bytes: +67 je 43d7de
+    branch in sync_sync.vault.shares.p384.der_of_sig: +ed jae 3e50fe; +110 jae 3e51e5; +11a jb 3e5137
+    branch in sync_sync.vault.shares.p384.der_put_int: +2c jb 3e52c1; +36 jb 3e53d6; +41 je 3e5259; +112 jns 3e5319
+    branch in sync_sync.vault.shares.p384.encode: +2f jne 4396c1
+    branch in sync_sync.vault.shares.p384.scalar_of: +53 je 47e671; +53 je 47e671
+    branch in sync_sync.vault.shares.p384.sig_scalars: +aa je 3e9d8d; +c2 je 3e9d8d; +10a je 3e9d8d; +14b jne 3e9da9
+    branch in sync_sync.vault.shares.p384.sign_prehash: +b0 je 44d609; +35e jne 44d313; +3b3 jne 44d3b9
+    branch in sync_sync.vault.shares.p384.sign_with: +2aa jne 44d949
+    branch in sync_sync.vault.vault3.p384_scalar: +44 jne 3d980e; +44 jne 3d980e
 SHA-256 (of texts, records and messages): 50 places in 7 functions, 31 of them branches
 sync.rs's own part: 85 places in 19 functions, 67 of them branches
 vault.rs's part: 41 places in 7 functions, 33 of them branches
 entries, JSON, merge, sites as text: 382 places in 33 functions, 321 of them branches
-the harness and its suffix list: 117 places in 14 functions, 85 of them branches
+the harness and its suffix list: 117 places in 15 functions, 85 of them branches
 std (text, maps, copying): 758 places in 54 functions, 611 of them branches
 other: 2 places in 2 functions, 2 of them branches
-    branch in priv._own.84c1f139a33b0dc3c2c40fc309a19db2690d5954458356ca4b1821: +64 jle 415a32
-    branch in qfnthunk_a1607159447fb300ad715911a5126d10: +62 jne 3f00c2
+    branch in priv._own.812e831022f7a168e4d23166051ea25923a4f7335ee37a9255470a: +64 jle 423bb2
+    branch in qfnthunk_a1607159447fb300ad715911a5126d10: +62 jne 3fe242

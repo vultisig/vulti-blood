@@ -6,21 +6,21 @@ real `vulti-core` at `vultisig/vulti` `3f6bfc16`.
 
 ## State
 
-**SLOW on two rows, so not done by decision 13:** reading a log or a delta of
-long texts from JSON (1.03 and 1.13 of Rust's time in the last run; between
-0.96 and 1.23 over several). The cause is in `blood/sjson`; a patch for its
-owner is under "Speed against Rust". Every other operation takes no longer than
-the Rust's.
+**SLOW, so not done by decision 13:** `VaultLog from JSON` takes 1.04 and
+`Delta from JSON` 1.21 of Rust's time (medians). The cause is in `blood/sjson`; a patch for its owner is under
+"Speed against Rust". Every other row is at or under 1.00.
 
 **Correct, as far as tested.** Every function of `sync.rs` is in Blood and
-gives what the Rust gives in every comparison: **6,305,374 over two seeds, 0
-mismatches**, 263,104 of them of whole reconciles and resolves. The core's own
-sync tests pass, 5,725 of their calls run in Blood too and alike (532 more, on
-big logs, were not compared). Every pin of `hash_pins.rs` that is sync.rs's
-comes out. All 124 broken copies are caught.
+gives what the Rust gives in every comparison: **6,305,382 over two seeds, 0
+mismatches**, 263,112 of them of whole reconciles and resolves; and
+3,151,580 more on a third seed, with the library that clang made, 0 mismatches.
+The core's own sync tests pass, 5,723 of their calls run in Blood too and
+alike (532 more, on big logs, were not compared). Every pin of `hash_pins.rs`
+that is sync.rs's comes out. All 124 broken copies are caught.
 
-**Nothing of a key or a password was found on the stack** after a reconcile or
-a resolve, with either back end.
+**Nothing of a key, a password, an agreed point or a signature's nonce was
+found on Blood's stack** after a reconcile or a resolve, with either back end.
+The Rust leaves most of a nonce there ("For the owner" 5).
 
 **Open**
 
@@ -29,7 +29,26 @@ a resolve, with either back end.
   stops while a copy is stale) everything below is to be run again.
 - Not checked: listed at the end.
 
-**For the owner:** four points, near the end.
+**For the owner:** five points, near the end.
+
+### Which library each result is of
+
+Always the release build as a STATIC library (`--emit staticlib`), linked into
+the harness. No cdylib is built or measured here, so `BLOOD_RELEASE_CC=clang`
+having no effect on a cdylib does not touch this report; the hashes show that
+it did change this one.
+
+| Library | sha256 | Results |
+|---|---|---|
+| Blood's own LLVM | `8006122a8825b5add56bb0300ce9c53173c9402113012cd2cb358f642b37eca9` | seeds 1 and 2, pins, core tests |
+| Blood's own LLVM, built in another folder | `cfdb8754d225ff98c3b4135ad5faff2e705d493937dfed494e518f1585b2d823` | residue, taint, budget, overwrite |
+| clang | `2d0b425319db4332befa5c01904f7245d866b694da9ed7cac60eef6c6d917b59` | seed 3, pins, residue, taint, budget, overwrite |
+| Blood's own LLVM, with the benchmark in it | `328e862cb147a764fef845a2d22d72805253cc64be986f435ac6803ad3068f60` | speed |
+
+The first two are the same code: compared by objdump, with its relocations, all
+2,380 functions are alike. A hash hangs on the package's folder: one `priv`
+function is named after it. Each broken copy is a build of its own, by Blood's
+own LLVM.
 
 ## What is where
 
@@ -38,11 +57,11 @@ a resolve, with either back end.
 | `blood/sync/log.blood` | 701 | `Batch`, `VaultLog`, `Summary`, `Delta` and their JSON; `split`, `add`, `delta_for`, `apply`, `mend`, `merge_from`, `retire_all` |
 | `blood/sync/packed.blood` | 159 | packed summaries and deltas |
 | `blood/sync/sketch.blood` | 219 | `Sketch`, `fingerprint`, `delta_for_sketch` |
-| `blood/sync/rules.blood` | 404 | the rules on entries alone |
+| `blood/sync/rules.blood` | 409 | the rules on entries alone |
 | `blood/sync/reconcile.blood` | 996 | `scan`, `reconcile`, `reconcile_merging`, `reconcile_copies`, `resolve`, folds and joins |
 | `blood/sync/error.blood`, `seam.blood` | 26, 372 | errors; the C function of the tests |
 | `blood/sync/log_tests.blood`, `reconcile_tests.blood` | 124, 160 | 12 tests |
-| `harness-sync` | about 3,800 | generators, tests, `broken.py`, `core-tests`, benchmark, `tools/` |
+| `harness-sync` | about 3,300 | generators, tests, `broken.py`, `core-tests`, benchmark, `tools/` |
 
 Every function of `sync.rs` is ported, private ones too; the `Debug` forms are
 not (Blood prints none of these types). Every other file in `blood/sync` is a
@@ -89,9 +108,9 @@ Blood**.
 | applying | 40,000 | 160,000 | 0 | `apply`, `merge_from`: good, forged and damaged batches |
 | mending | 12,000 | 72,000 | 0 | `mend`, by way of `resolve`; once only |
 | rules | 200,000 | 3,600,000 | 0 | `edit_changes`, `note_edit`, `proposal_key`, `names_released_site`, both accepted ids; `normalize_login_url`, `released_site`, `site_of_login` |
-| reconcile_and_resolve | 24,000 | 263,104 | 0 | the three reconciles and `resolve`, over up to three rounds |
+| reconcile_and_resolve | 24,000 | 263,112 | 0 | the three reconciles and `resolve`, over up to three rounds |
 | many_batches | 1,200 | 4,800 | 0 | `retire_all`: up to 1,030 records at once, 30 to 38 batches held |
-| **all** | 509,200 | **6,305,374** | **0** | |
+| **all** | 509,200 | **6,305,382** | **0** | |
 
 What the cases hold: logs with misnamed, damaged and foreign records and
 batches; batches that list ids out of order, twice, or more than 1,024; entries
@@ -104,7 +123,7 @@ dates at the end of time; records of a later version.
 run against a `vulti_core` that is the real one, but every `reconcile` and
 `resolve` in them also runs in Blood from the same bytes and must give the same.
 
-19 files, 154 tests passed, 0 failed (2 are ignored in the core too). **5,725 calls compared, no
+19 files, 154 tests passed, 0 failed (2 are ignored in the core too). **5,723 calls compared, no
 difference** (61 of them on logs of over 300 records; 532 more of those were not compared, because
 Blood's session here is new at each call and opens every record again).
 `hash_pins.rs` is not run this way: it pins what a reconcile writes from the
@@ -131,8 +150,8 @@ Blood gives one of them (the version read last: the greatest record id).
 The differential accepts exactly that set: only when the log holds such a tie,
 and the answers differ, the real Rust is asked again from the same start with
 new sessions, up to 400 times, until it gives Blood's answer to the byte. Any
-other difference is a mismatch. It mattered in 76
-and 111 calls of the two seeds, and Rust gave Blood's answer every time.
+other difference is a mismatch. It mattered in 93
+and 103 calls of the two seeds, and Rust gave Blood's answer every time.
 
 ## The harness can fail
 
@@ -194,7 +213,7 @@ mismatch.
 | passkey-has-a-login | reconcile_and_resolve | 4 / 4210 |
 | locked-delete-taken | reconcile_and_resolve | 3 / 104 |
 | locked-item-edit-taken | reconcile_and_resolve | 3 / 572 |
-| locked-passkey-edit-taken | reconcile_and_resolve | 3 / 19478 |
+| locked-passkey-edit-taken | reconcile_and_resolve | 3 / 19476 |
 | accepted-keeps-page | reconcile_and_resolve | 3 / 126 |
 | accepted-keeps-sites | reconcile_and_resolve | 3 / 164 |
 | accepted-label-as-sent | reconcile_and_resolve | 3 / 126 |
@@ -204,7 +223,7 @@ mismatch.
 | together-old-name | reconcile_and_resolve | 3 / 5852 |
 | together-line-twice | reconcile_and_resolve | 3 / 12484 |
 | together-edit-carries-code | reconcile_and_resolve | 3 / 5498 |
-| together-factor-of-any | reconcile_and_resolve | 3 / 12732 |
+| together-factor-of-any | reconcile_and_resolve | 3 / 12730 |
 | together-page-of-newest | reconcile_and_resolve | 3 / 5452 |
 | stays-by-date-only | reconcile_and_resolve | 3 / 104 |
 | fill-in-from-oldest | reconcile_and_resolve | 3 / 354 |
@@ -301,7 +320,7 @@ and lists it.
 | sync.rs's own part | 85 / 19 | 87 / 19 |
 | vault.rs's part | 41 / 7 | 45 / 7 |
 | entries, JSON, merge, sites as text | 382 / 33 | 391 / 33 |
-| the harness and its suffix list | 117 / 14 | 115 / 15 |
+| the harness and its suffix list | 117 / 15 | 115 / 16 |
 | std (text, maps, copying) | 758 / 54 | 772 / 54 |
 | other | 2 / 2 | 2 / 2 |
 
@@ -315,9 +334,10 @@ identity, whether a tag was right, ML-KEM's and ML-DSA's rejection sampling, ML-
 the hint and the DER form of a finished signature, lengths of what is sealed.
 No other branch or address on a key was found.
 
-`branch_budget.py p384`: every function of P-384 in this library is within its
-budget with both back ends. It also says FAIL for `point_eq`,
-`Scalar.sub` and `Scalar.eq`, which are not here: nothing in a sync calls them.
+`harness-ct/tools/branch_budget.py sync`: all 18 functions of P-384 in this
+library are within their budget with both back ends. Not in its list, because
+they are not in the library: `point_eq`, `Scalar.sub`, `Scalar.eq` (nothing in
+a sync calls them).
 
 **The stack overwrite is in the release library** (objdump, both back ends):
 `seal3.overwrite` calls `memset` for 0x18000 bytes, and is called after the
@@ -327,21 +347,38 @@ seal and after the opening of every record.
 
 `secrets residue`: 768 KiB of stack filled with a pattern, one operation, then
 each secret looked for: whole copies / longest run / bytes in all. A copy left
-on purpose is found, one wiped is not. Looked for: `m`, `k`, the entry key's
-scalar in both orders of its bytes, the ML-KEM seed, the author and code keys,
-both retire keys, and five texts of 32 bytes: a password that stays, one that
-lost, one taken in, one that waits, notes that merge.
+on purpose is found, one wiped is not.
+
+Looked for, in every row:
+
+- `m`; `k` as bytes, as words (lowest first) and in Montgomery form; the
+  scalars of the entry key and of the retire key in the same three forms; the
+  ML-KEM seed, the author key, the code key, the ML-DSA seed;
+- five texts of 32 bytes: a password that stays, one that lost, one taken in,
+  one that waits, notes that merge.
+
+And what each run works out, computed with the Rust crates from the log before
+and after it (`derived` in `src/bin/secrets.rs`):
+
+- the x of the point agreed for every record opened or sealed, in the three
+  forms;
+- for every retirement signed: ECDSA's nonce, its inverse, `r d` and
+  `z + r d`, in the three forms. The nonce is checked: its point's x is `r`.
 
 | operation | side | stack used, KiB | found |
 |---|---|---|---|
-| empty_log | blood | 125 | none |
+| empty_log | looked for | | 19 forms of 13 secrets |
+| empty_log | blood | 124 | none |
 | empty_log | rust | 38 | none |
-| reconcile | blood | 204 | none |
-| reconcile | rust | 156 | none |
+| reconcile | looked for | | 49 forms of 23 secrets |
+| reconcile | blood | 203 | none |
+| reconcile | rust | 156 | nonce, batch 0 (48 bytes) 0 / 35 / 35, 38 KiB down; nonce, batch 0, Montgomery (48 bytes) 0 / 24 / 24, 37 KiB down |
+| resolve_update | looked for | | 46 forms of 22 secrets |
 | resolve_update | blood | 194 | none |
-| resolve_update | rust | 146 | none |
+| resolve_update | rust | 146 | nonce, batch 0 (48 bytes) 0 / 35 / 35, 27 KiB down; nonce, batch 0, Montgomery (48 bytes) 0 / 24 / 24, 27 KiB down |
+| resolve_new | looked for | | 46 forms of 22 secrets |
 | resolve_new | blood | 194 | none |
-| resolve_new | rust | 146 | none |
+| resolve_new | rust | 146 | nonce, batch 0 (48 bytes) 0 / 35 / 35, 27 KiB down; nonce, batch 0, Montgomery (48 bytes) 0 / 24 / 24, 27 KiB down |
 
 With clang the same, 1 to 6 KiB deeper.
 
@@ -351,63 +388,76 @@ overwrites the stack after it, as `VaultPublic.unlock` does; before that the
 table had 40 of its 48 bytes after `reconcile`. (Told to the owner of
 `blood/vault`, whose own check now looks for that form.)
 
-Not looked at: the heap, registers, changed forms of a key other than these.
+Not looked at: the heap, registers, forms of a key other than these, ML-KEM's and
+ML-DSA's own products (`mldsa.md` has those of a signature).
 
 ## Speed against Rust
 
-One thread, 25 batches of each side in turns, load average 1.14, 1.24, 2.23 at the
+One thread, 25 batches of each side in turns, load average 1.20, 1.37, 2.36 at the
 start. What an operation works on is made before the clock
 starts, on both sides, and what it changes is copied while the clock stands.
 The benchmark is a library of its own (`run-bench.sh`). Blood's own LLVM.
-The log: 1,500 records of 1.6 KB, 1,000 retired. The vault: 200 logins.
+The Rust is built as Vulti's release (LTO). The log: 1,500 records of 1.6 KB,
+1,000 retired. The vault: 200 logins. "64 in turn": the rules on a new one of
+64 random entries each time, half of them Edits as the differential makes them;
+"the loop alone" reads one number of each. This showed what one entry had
+hidden: `names_released_site` at 1.03, for entries that are no Edit. Its first
+question is now inlined.
 
 | Operation | Blood µs, fastest | Rust µs | ratio | Blood µs, median | Rust µs | ratio |
 |---|---|---|---|---|---|---|
-| VaultLog from JSON, 5 MB | 2012.59 | 1910.84 | 1.05 | 2040.99 | 1982.96 | 1.03 |
-| VaultLog to JSON | 762.00 | 2077.01 | 0.37 | 786.71 | 2208.20 | 0.36 |
-| add | 1.06 | 3.23 | 0.33 | 1.08 | 3.32 | 0.33 |
-| summary | 12.52 | 78.11 | 0.16 | 12.77 | 80.26 | 0.16 |
-| delta_for, half | 455.05 | 532.84 | 0.85 | 463.91 | 543.67 | 0.85 |
-| fingerprint | 129.92 | 139.10 | 0.93 | 133.03 | 143.07 | 0.93 |
-| sketch | 509.82 | 546.58 | 0.93 | 521.52 | 561.96 | 0.93 |
-| Sketch::pack | 7.73 | 17.68 | 0.44 | 7.87 | 19.35 | 0.41 |
-| Sketch::unpack | 12.36 | 26.71 | 0.46 | 12.75 | 27.50 | 0.46 |
-| delta_for_sketch, half | 951.50 | 967.21 | 0.98 | 975.19 | 993.83 | 0.98 |
-| apply, 750 records, 1 batch | 2103.53 | 14271.32 | 0.15 | 2651.78 | 16092.86 | 0.16 |
-| merge_from, the same | 2835.07 | 15393.45 | 0.18 | 3589.72 | 19669.64 | 0.18 |
-| Summary::pack | 52.80 | 664.21 | 0.08 | 60.24 | 683.56 | 0.09 |
-| Summary::unpack | 39.11 | 254.34 | 0.15 | 40.49 | 284.20 | 0.14 |
-| Delta::pack | 1149.41 | 14318.25 | 0.08 | 1215.54 | 14541.38 | 0.08 |
-| Delta::unpack | 280.54 | 2375.67 | 0.12 | 306.75 | 2492.24 | 0.12 |
-| Delta::split, 900 KB | 30.38 | 51.41 | 0.59 | 39.91 | 71.33 | 0.56 |
-| Delta from JSON | 543.50 | 451.39 | 1.20 | 630.01 | 557.34 | 1.13 |
-| Summary from JSON | 52.25 | 162.28 | 0.32 | 53.72 | 168.25 | 0.32 |
-| Summary to JSON | 35.83 | 49.91 | 0.72 | 38.85 | 52.91 | 0.73 |
-| Delta to JSON | 362.13 | 901.32 | 0.40 | 367.89 | 944.40 | 0.39 |
-| len, version, batch_count | 0.00 | 0.00 | 0.50 | 0.00 | 0.00 | 0.50 |
-| edit_changes | 0.03 | 0.17 | 0.17 | 0.03 | 0.18 | 0.17 |
-| accepted_save_id | 0.17 | 0.27 | 0.65 | 0.18 | 0.27 | 0.64 |
-| proposal_key | 0.09 | 0.13 | 0.71 | 0.09 | 0.13 | 0.72 |
-| names_released_site | 0.16 | 0.22 | 0.73 | 0.17 | 0.23 | 0.74 |
-| accepted_entry_id | 0.21 | 0.30 | 0.69 | 0.21 | 0.31 | 0.67 |
-| note_edit | 0.00 | 0.00 | 0.42 | 0.00 | 0.00 | 0.45 |
-| Changes::names | 0.01 | 0.04 | 0.34 | 0.01 | 0.04 | 0.34 |
-| reconcile, 200 records, a new session | 70788.29 | 152625.78 | 0.46 | 111314.74 | 226973.49 | 0.49 |
-| reconcile, 200 records, all read before | 1074.24 | 4524.57 | 0.24 | 1292.31 | 5308.93 | 0.24 |
-| reconcile, and a save that waits | 1004.32 | 4196.13 | 0.24 | 1277.72 | 5429.83 | 0.24 |
-| reconcile_copies, all read before | 725.15 | 3211.59 | 0.23 | 981.39 | 4089.82 | 0.24 |
-| reconcile_merging, all read before | 701.43 | 3213.73 | 0.22 | 757.48 | 3433.61 | 0.22 |
-| resolve, Reject | 776.12 | 3486.98 | 0.22 | 824.75 | 3699.22 | 0.22 |
-| resolve, AddAsNew | 1143.58 | 4091.12 | 0.28 | 1447.62 | 5232.71 | 0.28 |
-| resolve, Update | 1231.11 | 4372.29 | 0.28 | 1466.11 | 5241.65 | 0.28 |
+| VaultLog from JSON, 5 MB | 1892.24 | 1845.86 | 1.03 | 1993.76 | 1915.12 | 1.04 |
+| VaultLog to JSON | 729.95 | 2057.60 | 0.35 | 751.13 | 2140.32 | 0.35 |
+| add | 1.35 | 4.09 | 0.33 | 1.37 | 4.16 | 0.33 |
+| summary | 16.95 | 101.30 | 0.17 | 18.45 | 104.37 | 0.18 |
+| delta_for, half | 481.35 | 540.58 | 0.89 | 495.66 | 553.01 | 0.90 |
+| fingerprint | 129.46 | 138.73 | 0.93 | 131.87 | 142.50 | 0.93 |
+| sketch | 396.43 | 431.87 | 0.92 | 510.51 | 557.77 | 0.92 |
+| Sketch::pack | 5.67 | 14.17 | 0.40 | 5.78 | 15.46 | 0.37 |
+| Sketch::unpack | 8.21 | 19.49 | 0.42 | 8.66 | 19.80 | 0.44 |
+| delta_for_sketch, half | 716.96 | 776.99 | 0.92 | 740.44 | 806.92 | 0.92 |
+| apply, 750 records, 1 batch | 2112.70 | 14506.42 | 0.15 | 2288.20 | 15400.94 | 0.15 |
+| merge_from, the same | 2857.83 | 15950.99 | 0.18 | 3028.53 | 16144.92 | 0.19 |
+| Summary::pack | 41.35 | 527.75 | 0.08 | 49.73 | 554.65 | 0.09 |
+| Summary::unpack | 31.73 | 199.73 | 0.16 | 32.02 | 207.55 | 0.15 |
+| Delta::pack | 900.19 | 11546.67 | 0.08 | 964.57 | 12106.95 | 0.08 |
+| Delta::unpack | 279.35 | 2350.05 | 0.12 | 289.33 | 2408.59 | 0.12 |
+| Delta::split, 900 KB | 26.81 | 47.75 | 0.56 | 28.25 | 51.53 | 0.55 |
+| Delta from JSON | 551.81 | 458.87 | 1.20 | 561.30 | 465.49 | 1.21 |
+| Summary from JSON | 51.41 | 156.22 | 0.33 | 52.42 | 159.53 | 0.33 |
+| Summary to JSON | 35.48 | 48.87 | 0.73 | 37.48 | 51.71 | 0.72 |
+| Delta to JSON | 379.78 | 940.66 | 0.40 | 450.89 | 1138.16 | 0.40 |
+| len, version, batch_count | 0.0005 | 0.0010 | 0.52 | 0.0005 | 0.0010 | 0.53 |
+| edit_changes | 0.0288 | 0.1696 | 0.17 | 0.0295 | 0.1748 | 0.17 |
+| accepted_save_id | 0.2850 | 0.4099 | 0.70 | 0.2902 | 0.4140 | 0.70 |
+| proposal_key | 0.1461 | 0.2117 | 0.69 | 0.1493 | 0.2137 | 0.70 |
+| names_released_site | 0.2530 | 0.3561 | 0.71 | 0.2573 | 0.3613 | 0.71 |
+| accepted_entry_id | 0.2476 | 0.4381 | 0.57 | 0.2518 | 0.4455 | 0.57 |
+| note_edit | 0.0008 | 0.0020 | 0.39 | 0.0008 | 0.0020 | 0.39 |
+| Changes::names | 0.0231 | 0.0597 | 0.39 | 0.0235 | 0.0606 | 0.39 |
+| (the loop alone), 64 in turn | 0.0006 | 0.0008 | 0.72 | 0.0006 | 0.0008 | 0.74 |
+| edit_changes, 64 in turn | 0.0050 | 0.0085 | 0.59 | 0.0052 | 0.0087 | 0.59 |
+| accepted_save_id, 64 in turn | 0.2363 | 0.3728 | 0.63 | 0.3028 | 0.4773 | 0.63 |
+| proposal_key, 64 in turn | 0.0935 | 0.1021 | 0.92 | 0.0946 | 0.1038 | 0.91 |
+| names_released_site, 64 in turn | 0.0068 | 0.0080 | 0.85 | 0.0069 | 0.0081 | 0.85 |
+| note_edit, 64 in turn | 0.0014 | 0.0019 | 0.71 | 0.0014 | 0.0020 | 0.70 |
+| Changes::names, 64 in turn | 0.0220 | 0.0461 | 0.48 | 0.0223 | 0.0469 | 0.48 |
+| reconcile, 200 records, a new session | 63207.70 | 115923.92 | 0.55 | 80959.75 | 148554.57 | 0.54 |
+| reconcile, 200 records, all read before | 693.54 | 3270.72 | 0.21 | 732.92 | 3435.02 | 0.21 |
+| reconcile, and a save that waits | 681.30 | 3221.35 | 0.21 | 710.00 | 3288.48 | 0.22 |
+| reconcile_copies, all read before | 869.48 | 4130.08 | 0.21 | 897.42 | 4175.17 | 0.21 |
+| reconcile_merging, all read before | 671.67 | 3253.30 | 0.21 | 710.15 | 3286.76 | 0.22 |
+| resolve, Reject | 787.52 | 3657.70 | 0.22 | 810.22 | 3706.66 | 0.22 |
+| resolve, AddAsNew | 1220.87 | 4204.21 | 0.29 | 1248.48 | 4225.35 | 0.30 |
+| resolve, Update | 1216.91 | 4184.14 | 0.29 | 1242.63 | 4220.58 | 0.29 |
 
 **Done for speed** (ratio of the medians, before and after): `Summary` as one
-block of text for each set (`summary` 3.32 to 0.16), `Delta.retired` as a list
-in order, and `delta_for` one walk along both logs (1.66 to 0.85); `split` looks
-at a batch once, not at each of its retirements (1.86 to 0.56); a sketch asked
-by the quotient of the hash (1.25 to 0.98); hashing from one buffer
+block of text for each set (`summary` 3.32 to 0.18), `Delta.retired` as a list
+in order, and `delta_for` one walk along both logs (1.66 to 0.90); `split` looks
+at a batch once, not at each of its retirements (1.86 to 0.55); a sketch asked
+by the quotient of the hash (1.25 to 0.92); hashing from one buffer
 (`fingerprint` 1.12 to 0.93). A new session's reconcile went from 1.24 to
-0.49 with the P-384 that `blood/shares` took in at `5beed0c` and the
+0.54 with the P-384 that `blood/shares` took in at `5beed0c` and the
 `blood/seal3` of `30ac985`. `delta_for_sketch` is
 close to 1.00, and moves by a few hundredths.
 
@@ -437,12 +487,23 @@ owner; its ten Blood tests pass with it, its harness was not run.
 4. **`apply`'s last check of a retirement's batch cannot fail** (`!checked ...
    && !self.batches...`): every batch there is of one of the two kinds. Left
    out of the port; no input tells the two apart.
+5. **The Rust leaves most of the ECDSA nonce of a retirement on its stack**
+   (35 of 48 bytes in one piece, and 24 of its Montgomery form, after a
+   reconcile and a resolve, 27 to 38 KiB down). With the signature, which is in
+   the log, a whole nonce gives the retire key. This is nearly one: by
+   reckoning, not tried, the 13 bytes missing are about 2^52 steps of a search
+   for a discrete logarithm in a known interval, and the two forms together
+   should give the rest without one. Whoever can read that stack can
+   often read the open session's keys too. It comes from the `p384` crate's
+   signing, not from sync.rs. Blood leaves none: vault overwrites its stack.
 
 ## Run it again
 
     harness-sync/build-blood.sh
     python3 -I harness-sync/run-tests.py                                # the first seed
     VY_SEED=0x2025122500000002 python3 -I harness-sync/run-tests.py     # the second
+    VY_BLOOD_LIB_DIR=<folder>/lib CARGO_TARGET_DIR=<another> VY_SEED=0x2025122500000003 \
+        python3 -I harness-sync/run-tests.py                            # the third, on run-ct.sh's clang library
     python3 -I harness-sync/core-tests.py
     python3 -I harness-sync/broken.py <scratch folder>
     harness-sync/tools/run-ct.sh llvm <folder>; harness-sync/tools/run-ct.sh clang <folder>
@@ -456,7 +517,7 @@ One case alone: `VY_FIRST=<case> VY_CASES=1` and the test's name.
 - arm64, or any other compiler or build than these two.
 - Timing by measurement. The review is one run of each operation and a
   reading, not a proof: valgrind sees only the paths taken.
-- The heap after a call, registers, changed copies of a secret.
+- The heap after a call, registers, forms of a secret other than those listed.
 - Two threads on one session: Rust has a mutex on the cache, Blood none.
 - Fleets that mix this port with a RELEASED core (`336499a`), as the earlier
   design below proposed: only `sync_released.rs`'s fixture stands for them.

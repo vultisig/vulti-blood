@@ -53,7 +53,7 @@
 | passkey-has-a-login | reconcile_and_resolve | 4 / 4210 |
 | locked-delete-taken | reconcile_and_resolve | 3 / 104 |
 | locked-item-edit-taken | reconcile_and_resolve | 3 / 572 |
-| locked-passkey-edit-taken | reconcile_and_resolve | 3 / 19478 |
+| locked-passkey-edit-taken | reconcile_and_resolve | 3 / 19476 |
 | accepted-keeps-page | reconcile_and_resolve | 3 / 126 |
 | accepted-keeps-sites | reconcile_and_resolve | 3 / 164 |
 | accepted-label-as-sent | reconcile_and_resolve | 3 / 126 |
@@ -63,7 +63,7 @@
 | together-old-name | reconcile_and_resolve | 3 / 5852 |
 | together-line-twice | reconcile_and_resolve | 3 / 12484 |
 | together-edit-carries-code | reconcile_and_resolve | 3 / 5498 |
-| together-factor-of-any | reconcile_and_resolve | 3 / 12732 |
+| together-factor-of-any | reconcile_and_resolve | 3 / 12730 |
 | together-page-of-newest | reconcile_and_resolve | 3 / 5452 |
 | stays-by-date-only | reconcile_and_resolve | 3 / 104 |
 | fill-in-from-oldest | reconcile_and_resolve | 3 / 354 |
