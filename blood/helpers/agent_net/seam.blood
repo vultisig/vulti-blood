@@ -1,0 +1,174 @@
+// Vulti's Rust: ../../../seam/helpers_agentnet_core.h says each call.
+namespace agent_net
+
+extern service Vh {
+    fn call(request: [u8]) -> i64 = "vh_agentnet_call";
+    fn take(mut out: [u8]) = "vh_agentnet_take";
+}
+
+pub service Vulti {
+    fn call(request: [u8]) -> std.bytes.Bytes from {}
+}
+
+pub layer Rust: Vulti needs { Vh } {
+    fn call(request: [u8]) -> std.bytes.Bytes {
+        let n = Vh.call(request).to_u64()
+        let v = std.Vec.zeroed_u8(if n < 64 { 64 } else { n })
+        Vh.take(mut v)
+        let b = std.bytes.Bytes.from_vec(move v)
+        b.truncate(n)
+        b
+    }
+}
+
+/// What went wrong. `kind`: "protocol", "remote" (the other side said so),
+/// "eof", "io", "timeout", "unreached", or the name of the core's error.
+pub struct Oops { kind: str, why: str }
+
+fn bad(why: str) -> Oops { Oops { kind: "protocol", why: why.clone() } }
+
+fn core_error(o: Oops) -> bool {
+    match o.kind { "protocol" | "remote" | "eof" | "io" | "timeout" | "unreached" => false, _ => true }
+}
+
+/// As the owner's device and the command line are told it (Engine.describe).
+fn Oops.told(o: Oops) -> str {
+    match o.kind {
+        "UnknownDevice" => "unknown device",
+        "HandshakeFailed" => "handshake failed",
+        "StaleShare" => "Keys out of step: a device missed the last key change. Unlock with your other devices.",
+        "eof" => "connection closed",
+        "io" | "unreached" => "network: ${o.why}",
+        _ => o.why.clone(),
+    }
+}
+
+/// Fields one after the other, each its length (u32, big-endian) and its bytes.
+pub fn put(mut out: std.bytes.Bytes, s: [u8]) {
+    let n = s.len()
+    agent.add(mut out, [(n >> 24).to_u8(), (n >> 16).to_u8(), (n >> 8).to_u8(), n.to_u8()])
+    agent.add(mut out, s)
+}
+
+/// Fields read. It may hold secrets, so it is wiped; linear, so that it is.
+pub linear struct Fields { bytes: std.bytes.Bytes, at: Vec<(u64, u64)> }
+
+pub fn Fields.of(move bytes: std.bytes.Bytes) -> Fields {
+    let at: Vec<(u64, u64)> = []
+    let i: u64 = 0
+    while i + 4 <= bytes.len() {
+        let n = u32_at(bytes, i)
+        if n > bytes.len() - i - 4 { break }
+        at.push((i + 4, i + 4 + n))
+        i = i + 4 + n
+    }
+    Fields { bytes, at }
+}
+
+fn u32_at(s: [u8], i: u64) -> u64 { s[i].to_u64() << 24 | s[i + 1].to_u64() << 16 | s[i + 2].to_u64() << 8 | s[i + 3].to_u64() }
+
+pub fn Fields.len(f: Fields) -> u64 { f.at.len() }
+
+/// Field `i`; empty when there is none.
+pub fn Fields.get(f: Fields, i: u64) -> [u8] from { f } {
+    let (a, b) = if i < f.at.len() { f.at[i] } else { (0u64, 0u64) }
+    f.bytes.view_range(a, b)
+}
+
+pub fn Fields.text(f: Fields, i: u64) -> str { std.text.from_utf8_lossy(f.get(i)) }
+pub fn Fields.int(f: Fields, i: u64) -> i64 { whole(f.get(i)) }
+pub fn Fields.own(f: Fields, i: u64) -> std.bytes.Bytes { copy(f.get(i)) }
+
+pub fn Fields.wipe(move f: Fields) {
+    let Fields { bytes, at: _ } = move f
+    bytes.zeroize()
+}
+
+fn copy(s: [u8]) -> std.bytes.Bytes {
+    let b = agent.block(s.len())
+    b.push_bytes(s)
+    b
+}
+
+/// A decimal number, or 0.
+fn whole(s: [u8]) -> i64 {
+    if s.is_empty() || s.len() > 19 { return 0 }
+    let minus = s[0] == '-'
+    let n: i64 = 0
+    for c in if minus { s[1..] } else { s } {
+        if c < '0' || c > '9' { return 0 }
+        let d = (c - '0').to_i64()
+        if n > (9223372036854775807 - d) / 10 { return 0 }
+        n = n * 10 + d
+    }
+    if minus { -n } else { n }
+}
+
+/// A call being put together: `ask("sha256").with(key).go()?`.
+linear struct Ask { bytes: std.bytes.Bytes }
+
+fn ask(name: str) -> Ask {
+    let b = agent.block(256)
+    put(mut b, name)
+    Ask { bytes: move b }
+}
+
+fn Ask.with(move a: Ask, s: [u8]) -> Ask {
+    put(mut a.bytes, s)
+    a
+}
+
+fn Ask.num(move a: Ask, n: i64) -> Ask { (move a).with("$n") }
+
+/// Its results.
+fn Ask.go(move a: Ask) -> Fields needs { Vulti } fails { Oops } {
+    let Ask { bytes } = move a
+    let f = Fields.of(Vulti.call(bytes))
+    bytes.zeroize()
+    if !std.bytes.eq(f.get(0), "ok") {
+        let o = Oops { kind: f.text(1), why: f.text(2) }
+        f.wipe()
+        fail move o
+    }
+    // Without the "ok".
+    let rest: Vec<(u64, u64)> = []
+    for i in 1..f.at.len() { rest.push(f.at[i]) }
+    f.at = move rest
+    f
+}
+
+/// Its first result, for a call that gives no secret.
+fn Ask.one(move a: Ask) -> std.bytes.Bytes needs { Vulti } fails { Oops } {
+    let f = (move a).go()?
+    let b = f.own(0)
+    f.wipe()
+    b
+}
+
+fn Ask.done(move a: Ask) needs { Vulti } {
+    try { let f = (move a).go()?
+        f.wipe()
+    } catch { Oops { .. } => {} }
+}
+
+/// Lets go of a session, package or grant.
+fn drop_handle(h: str) needs { Vulti } { if !h.is_empty() { ask("drop").with(h).done() } }
+
+fn hex_of(b: [u8]) -> str {
+    let out = std.bytes.Bytes.new()
+    for x in b { out.push_hex(x.to_u64(), 2, .Lower) }
+    std.text.from_utf8_lossy(out)
+}
+
+fn random_hex() -> str needs { Vulti } { hex_of(ask("random").num(16).one() ?? std.bytes.Bytes.new()) }
+
+fn random_uuid() -> str needs { Vulti } {
+    let b = ask("random").num(16).one() ?? std.bytes.Bytes.new()
+    let h = hex_of(b)
+    // Version 4, variant 1.
+    let v = match h[16..17] { "0" | "4" | "8" | "c" => "8", "1" | "5" | "9" | "d" => "9", "2" | "6" | "a" | "e" => "a", _ => "b" }
+    "${h[0..8]}-${h[8..12]}-4${h[13..16]}-$v${h[17..20]}-${h[20..32]}"
+}
+
+fn now_ms() -> i64 needs { std.sys.Clock } { std.time.wall_ns() / 1000000 }
+fn now_s() -> i64 needs { std.sys.Clock } { std.time.wall_ns() / 1000000000 }

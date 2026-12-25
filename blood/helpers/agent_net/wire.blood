@@ -1,0 +1,391 @@
+// A connection to another device (engine/Wire.kt): frames, each its length (u32,
+// big-endian) and JSON, 1 MiB at most; or, first byte 1, a sealed message as its
+// bytes. No read and no write here waits: `poll_all` does, for all of them.
+namespace agent_net
+
+const HELLO_MS: i64 = 15000
+const CONNECT_MS: i64 = 5000
+
+@derive(Copy, Eq) enum Phase { Connecting, Offer, Hello, Open, Gone }
+
+pub struct Conn {
+    /// The host it is to: its instance's name, and where it is.
+    name: str
+    to: std.sys.SocketAddr
+    fd: i32
+    phase: Phase
+    /// When the wait it is in ends.
+    until: i64
+    began: i64
+    readable: bool
+    writable: bool
+    ended: bool
+    /// The core's session, once there is one.
+    session: str
+    /// The peer reads raw frames.
+    raw: bool
+    inn: std.bytes.Bytes
+    out: std.bytes.Bytes
+    received: i64
+    sent: i64
+    guest: Guest
+    blobs: Pipe
+}
+
+/// A message: its JSON, and the bytes that came beside it as the field `field`.
+struct Msg { json: std.bytes.Bytes, field: str, bytes: std.bytes.Bytes }
+
+/// It may hold a code.
+fn Msg.wipe(mut m: Msg) {
+    m.json.zeroize()
+    m.bytes.zeroize()
+}
+
+/// The bytes of the field `name`: those beside it, or base64.
+fn Msg.blob(m: Msg, o: agent.sjson.Val, name: str) -> std.bytes.Bytes fails { Oops } {
+    if m.field == name { return copy(m.bytes) }
+    let t = str_of(o.get(name)) ?? fail bad("missing \"$name\"")
+    unb64(t) ?? fail bad("bad base64")
+}
+
+fn java_text(code: i32) -> str {
+    if code == std.os.ECONNREFUSED { return "Connection refused" }
+    if code == std.os.ECONNRESET { return "Connection reset" }
+    if code == std.os.ETIMEDOUT { return "Operation timed out" }
+    if code == std.os.EPIPE { return "Broken pipe" }
+    if code == std.os.EHOSTUNREACH { return "No route to host" }
+    if code == std.os.ENETUNREACH { return "Network is unreachable" }
+    "error $code"
+}
+
+fn unreached(code: i32) -> Oops { Oops { kind: "unreached", why: java_text(code) } }
+
+/// Starts connecting; [[Conn.connected]] says how it went.
+fn Conn.to(name: str, to: std.sys.SocketAddr) -> Conn needs { std.os.Libc, std.sys.Clock } {
+    let now = now_ms()
+    let c = Conn {
+        name: name.clone(), to, fd: -1, phase: .Connecting, until: now + CONNECT_MS, began: now, readable: false, writable: false, ended: false,
+        session: "", raw: false, inn: std.bytes.Bytes.new(), out: std.bytes.Bytes.new(), received: now, sent: now, guest: Guest.new(), blobs: Pipe.new(),
+    }
+    try {
+        match move std.os.tcp_connect_start(to)? {
+            .Connected { fd } => c.fd = std.os.into_raw(move fd),
+            .InProgress { fd } => c.fd = std.os.into_raw(move fd),
+        }
+    } catch { std.os.Errno { .. } => {} }
+    c
+}
+
+/// Whether it is connected now; a failure is "unreached".
+fn Conn.connected(mut c: Conn) -> bool needs { std.os.Libc, std.sys.Clock } fails { Oops } {
+    if c.fd < 0 { fail unreached(std.os.ECONNREFUSED) }
+    if !c.writable {
+        if now_ms() >= c.until { fail Oops { kind: "unreached", why: "Connect timed out" } }
+        return false
+    }
+    let f = std.os.from_raw(c.fd)
+    let code = try { std.os.tcp_connect_finish(f)?
+        0
+    } catch { std.os.Errno { code } => code }
+    let _ = std.os.into_raw(move f)
+    if code != 0 { fail unreached(code) }
+    true
+}
+
+/// Reads what is there.
+fn Conn.fill(mut c: Conn) needs { std.os.Libc, std.sys.Clock } fails { Oops } {
+    if !c.readable || c.fd < 0 || c.ended { return }
+    c.readable = false
+    let f = std.os.from_raw(c.fd)
+    let chunk = std.Vec.zeroed_u8(65536)
+    let code = 0
+    for _ in 0..32 {
+        let n = try { std.os.recv(f, mut chunk)? } catch { std.os.Errno { code: e } => {
+            if e != std.os.EAGAIN { code = e }
+            break
+        } }
+        if n == 0 {
+            c.ended = true
+            break
+        }
+        agent.add(mut c.inn, chunk[0..n])
+        c.received = now_ms()
+    }
+    let _ = std.os.into_raw(move f)
+    if code != 0 { fail Oops { kind: if code == std.os.ECONNRESET || code == std.os.EPIPE { "eof" } else { "io" }, why: java_text(code) } }
+}
+
+/// The next message, opened if it came sealed; `.None` when none is whole yet.
+/// What the other side says is an error is one.
+fn Conn.next(mut c: Conn) -> Option<Msg> needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
+    c.fill()?
+    loop {
+        if c.inn.len() < 4 { break }
+        let head = u32_at(c.inn, 0)
+        let raw = head >> 24 == 1
+        let n = if raw { head & 16777215 } else { head }
+        if n > MAX_FRAME { fail bad("frame length ${n.to_u32().to_i32()} out of range") }
+        if c.inn.len() < 4 + n { break }
+        let body = copy(c.inn.view_range(4, 4 + n))
+        let rest = copy(c.inn.view_range(4 + n, c.inn.len()))
+        c.inn = move rest
+        if raw {
+            if c.session.is_empty() { continue }
+            return .Some(attached(ask("session.open").with(c.session).with(body).go()?)?)
+        }
+        let d = parse(body) ?? fail bad("bad JSON")
+        let o = d.root()
+        let t = str_of(o.get("t")) ?? ""
+        if t == "error" { fail Oops { kind: "remote", why: str_of(o.get("reason")) ?? "" } }
+        if c.session.is_empty() { return .Some(Msg { json: copy(body), field: "", bytes: std.bytes.Bytes.new() }) }
+        if t != "s" { continue }
+        let sealed = unb64(str_of(o.get("c")) ?? fail bad("missing \"c\"")) ?? fail bad("bad base64")
+        let f = ask("session.open").with(c.session).with(sealed).go()?
+        let m = Msg { json: f.own(0), field: "", bytes: std.bytes.Bytes.new() }
+        f.wipe()
+        return .Some(said(move m)?)
+    }
+    if c.ended { fail Oops { kind: "eof", why: "EOFException" } }
+    .None
+}
+
+/// A raw frame's plain bytes: its JSON's length, that, the bytes beside it.
+fn attached(move f: Fields) -> Msg fails { Oops } {
+    defer Fields.wipe(move f)
+    let p = f.get(0)
+    if p.len() < 4 { fail bad("short raw frame") }
+    let n = u32_at(p, 0)
+    if n > p.len() - 4 { fail bad("bad raw frame") }
+    let m = Msg { json: copy(p[4..4 + n]), field: "", bytes: std.bytes.Bytes.new() }
+    let field = ""
+    {
+        let d = parse(m.json) ?? fail bad("bad inner JSON")
+        if d.root().get("_att") is .Some(a) {
+            field = a.own() ?? ""
+            if field == "" || field == "t" || field == "_att" || d.root().get(field).is_some() { fail bad("bad attachment") }
+        }
+    }
+    if field != "" {
+        m.field = move field
+        m.bytes = copy(p[4 + n..])
+    }
+    said(move m)?
+}
+
+fn said(move m: Msg) -> Msg fails { Oops } {
+    let why: Option<str> = .None
+    {
+        let d = parse(m.json) ?? fail bad("bad inner JSON")
+        if d.root().get("t") is .Some(t) { if t.is("error") { why = .Some(str_of(d.root().get("reason")) ?? "") } }
+    }
+    if move why is .Some(w) { fail Oops { kind: "remote", why: move w } }
+    m
+}
+
+/// Puts a message in line: sealed once the session is open.
+fn Conn.send(mut c: Conn, move j: Json) needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
+    let b = (move j).end()
+    if c.session.is_empty() {
+        c.frame(b, 0)?
+    } else if c.raw {
+        let plain = agent.block(b.len() + 4)
+        put(mut plain, b)
+        let f = ask("session.seal").with(c.session).with(plain).go()?
+        plain.zeroize()
+        defer Fields.wipe(move f)
+        c.frame(f.get(0), 1)?
+    } else {
+        let s = ask("session.seal").with(c.session).with(b).one()?
+        let o = message("s")
+        o.b64("c", s)
+        c.frame((move o).end(), 0)?
+    }
+    b.zeroize()
+    c.sent = now_ms()
+    c.flush()
+}
+
+fn Conn.frame(mut c: Conn, b: [u8], mark: u64) fails { Oops } {
+    if b.len() > MAX_FRAME { fail bad("frame too large") }
+    let n = b.len()
+    agent.add(mut c.out, [mark.to_u8(), (n >> 16).to_u8(), (n >> 8).to_u8(), n.to_u8()])
+    agent.add(mut c.out, b)
+}
+
+/// Writes what goes without waiting. A peer that is gone shows when it is read.
+fn Conn.flush(mut c: Conn) needs { std.os.Libc } {
+    if c.fd < 0 || c.out.is_empty() { return }
+    let f = std.os.from_raw(c.fd)
+    let done: u64 = 0
+    while done < c.out.len() {
+        let n = try { std.os.send(f, c.out.view_range(done, c.out.len()))? } catch { std.os.Errno { code } => {
+            if code != std.os.EAGAIN { done = c.out.len() }
+            break
+        } }
+        done = done + n
+    }
+    let _ = std.os.into_raw(move f)
+    let rest = copy(c.out.view_range(done, c.out.len()))
+    c.out.zeroize()
+    c.out = move rest
+}
+
+/// Closes, after what is still to go (2 s at most).
+fn Conn.close(mut c: Conn) needs { Vulti, std.os.Libc, std.sys.Clock } {
+    let until = now_ms() + 2000
+    while c.fd >= 0 && c.phase != .Connecting && !c.out.is_empty() && now_ms() < until {
+        let _ = std.os.term_poll(c.fd, std.os.POLLOUT, 100)
+        c.flush()
+    }
+    if c.fd >= 0 {
+        std.os.close_quiet(std.os.from_raw(c.fd))
+        c.fd = -1
+    }
+    drop_handle(c.session)
+    c.session = ""
+    c.inn.zeroize()
+    c.out.zeroize()
+    c.phase = .Gone
+}
+
+/// Waits up to `ms` for any of `all`, or for `input` (-1: none) to have
+/// something to read: whether it has. No more than 15 connections at once.
+fn poll_all(mut all: Vec<Conn>, input: i32, ms: i64) -> bool needs { std.os.Libc } {
+    let batch = std.os.poll_batch(input, std.os.POLLIN)
+    let which: Vec<u64> = []
+    for i in 0..all.len() {
+        if all[i].fd < 0 || which.len() == 15 { continue }
+        let out = all[i].phase == .Connecting || !all[i].out.is_empty()
+        let events = if all[i].phase == .Connecting { std.os.POLLOUT } else if out { std.os.POLLIN | std.os.POLLOUT } else { std.os.POLLIN }
+        which.push(i)
+        batch.items[which.len()] = std.os.PollFd { fd: all[i].fd, events, revents: 0 }
+    }
+    let n = std.os.Libc.poll(mut batch, std.ffi.CNfds.from_u64(which.len() + 1), ms.to_i32()) ?? 0
+    if n <= 0 { return false }
+    for k in 0..which.len() {
+        let got = batch.items[k + 1].revents
+        if got == 0 { continue }
+        let i = which[k]
+        all[i].readable = all[i].phase != .Connecting
+        all[i].writable = true
+    }
+    batch.items[0].revents != 0
+}
+
+// ------------------------------------------------------------------ hello
+
+/// Answers a host's offer `qr`; `pins`: the only identities it may have (none: any).
+fn Conn.hello(mut c: Conn, qr: [u8], sid: [u8], pins: Vec<std.bytes.Bytes>) needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
+    let a = ask("session.respond").with(qr)
+    for p in pins { a = (move a).with(p) }
+    let f = (move a).go()?
+    defer Fields.wipe(move f)
+    let j = message("hello")
+    j.str("sid", hex_of(sid))
+    j.b64("response", f.get(1))
+    for flag in ["raw", "pack", "sketch"] { j.int(flag, 1) }
+    c.send(move j)?
+    c.guest.handle = f.text(0)
+    c.phase = .Hello
+    c.until = now_ms() + HELLO_MS
+}
+
+/// The host's `finish`: the session is open. Gives the host's identity.
+fn Conn.finish(mut c: Conn, o: agent.sjson.Val) -> std.bytes.Bytes needs { Vulti, std.sys.Clock } fails { Oops } {
+    let finish = unb64(str_of(o.get("finish")) ?? fail bad("missing \"finish\"")) ?? fail bad("bad base64")
+    let peer = ask("session.finish").with(c.guest.handle).with(finish).one()?
+    c.raw = (loose(o.get("raw")) ?? 0) == 1
+    c.session = std.mem.take(mut c.guest.handle)
+    c.phase = .Open
+    c.received = now_ms()
+    peer
+}
+
+// ------------------------------------------------------------------ blobs
+
+/// The shared files' blobs coming in (engine/BlobPipe.kt).
+/// `kept`: how many are on the disk now.
+struct Pipe { asked: Vec<str>, awaiting: Vec<str>, id: str, seq: i64, bytes: std.bytes.Bytes, kept: u64 }
+
+fn Pipe.new() -> Pipe { Pipe { asked: [], awaiting: [], id: "", seq: 0, bytes: std.bytes.Bytes.new(), kept: 0 } }
+
+fn is_blob(id: str) -> bool {
+    let b: [u8] = id
+    for c in b { if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) { return false } }
+    b.len() == 64
+}
+
+/// Asks for those of `ids` not held and not asked for yet.
+fn Conn.want(mut c: Conn, s: Store, ids: Vec<str>) needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
+    let held = list_files(s.path("member/blobs"))
+    let some: Vec<str> = []
+    for id in ids {
+        if !is_blob(id) || has(held, id) || has(c.blobs.asked, id) { continue }
+        c.blobs.asked.push(id.clone())
+        c.blobs.awaiting.push(id.clone())
+        some.push(id.clone())
+        if some.len() == 64 { c.want_these(std.mem.take(mut some))? }
+    }
+    if !some.is_empty() { c.want_these(move some)? }
+}
+
+fn Conn.want_these(mut c: Conn, move ids: Vec<str>) needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
+    let j = message("blob_want")
+    j.raw("ids", strings(ids))
+    c.send(move j)?
+}
+
+fn Pipe.drop(mut p: Pipe, id: str) {
+    if p.id == id {
+        p.id = ""
+        p.bytes = std.bytes.Bytes.new()
+    }
+    p.awaiting = without(std.mem.take(mut p.awaiting), id)
+}
+
+/// A message about blobs, or false. One is kept only if it was asked for, came
+/// whole and in order, and is the one its id names.
+fn Conn.blob(mut c: Conn, s: Store, t: str, m: Msg, o: agent.sjson.Val) -> bool needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
+    match t {
+        // A member never gives one; while joining it says nothing to that.
+        "blob_want" => if c.guest.ours { for id in texts(o.get("ids"), 4096) {
+            let j = message("blob_none")
+            j.str("id", id)
+            c.send(move j)?
+        } },
+        "blob_none" => if str_of(o.get("id")) is .Some(id) { c.blobs.drop(id) },
+        "blob" => c.blobs.take(s, m, o),
+        _ => return false,
+    }
+    true
+}
+
+fn Pipe.take(mut p: Pipe, s: Store, m: Msg, o: agent.sjson.Val) needs { Vulti, std.os.Libc } {
+    let id = str_of(o.get("id")) ?? return
+    if !has(p.awaiting, id) { return }
+    let seq = long(o.get("seq")) ?? return p.drop(id)
+    let data = m.blob(o, "data") ?? return p.drop(id)
+    if p.id != id {
+        if p.id != "" { let other = p.id.clone(); p.drop(other) }
+        if seq != 0 { return p.drop(id) }
+        p.id = id.clone()
+        p.seq = 0
+        p.bytes = std.bytes.Bytes.new()
+    }
+    let most = whole(ask("blob.most").one() ?? std.bytes.Bytes.new()).to_u64()
+    if seq != p.seq || p.bytes.len() + data.len() > most { return p.drop(id) }
+    p.bytes.push_bytes(data)
+    p.seq = p.seq + 1
+    if o.get("last") is .Some(l) {
+        if l.as_bool() == .Some(true) {
+            if std.bytes.eq(ask("blob.id").with(p.bytes).one() ?? std.bytes.Bytes.new(), id) && s.is_member() {
+                try { ensure_dir(s.path("member"))?
+                    ensure_dir(s.path("member/blobs"))?
+                    s.write("member/blobs/$id", p.bytes)?
+                    p.kept = p.kept + 1
+                } catch { Oops { .. } => {} }
+            }
+            p.drop(id)
+        }
+    }
+}

@@ -1,1 +1,1 @@
-Workspace { members: ["relay", "mcp", "native_host", "ssh_agent", "agent"] }
+Workspace { members: ["relay", "mcp", "native_host", "ssh_agent", "agent", "agent_net"] }

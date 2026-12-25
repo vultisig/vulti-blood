@@ -1,0 +1,17 @@
+namespace a
+
+struct Row { id: str, n: u64 }
+
+fn give(mut out: Vec<str>, s: str) { out.push(s.clone()) }
+
+fn all(rows: Vec<Row>, mut out: Vec<str>) {
+    // Refused (BorrowedWrite). `for r in rows { give(mut out, r.id) }` is accepted.
+    for r in rows { for s in [r.id, "${r.n}"] { give(mut out, s) } }
+}
+
+pub fn main() -> u8 {
+    let rows: Vec<Row> = [Row { id: "x", n: 1 }]
+    let out: Vec<str> = []
+    all(rows, mut out)
+    out.len().to_u8()
+}

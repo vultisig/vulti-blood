@@ -1,0 +1,139 @@
+// Messages and files are JSON: how one is put together, and what is read of one.
+namespace agent_net
+
+/// An object being written.
+struct Json { b: std.bytes.Bytes }
+
+fn Json.new() -> Json {
+    let b = agent.block(512)
+    agent.add(mut b, "{")
+    Json { b: move b }
+}
+
+/// A message of type `t`.
+fn message(t: str) -> Json {
+    let j = Json.new()
+    j.str("t", t)
+    j
+}
+
+fn Json.name(mut j: Json, name: str) {
+    if j.b.len() > 1 { agent.add(mut j.b, ",") }
+    agent.add_json(mut j.b, name)
+    agent.add(mut j.b, ":")
+}
+
+fn Json.str(mut j: Json, name: str, v: [u8]) {
+    j.name(name)
+    agent.add_json(mut j.b, v)
+}
+
+/// `v` is JSON.
+fn Json.raw(mut j: Json, name: str, v: [u8]) {
+    j.name(name)
+    agent.add(mut j.b, v)
+}
+
+fn Json.int(mut j: Json, name: str, n: i64) { j.raw(name, "$n") }
+fn Json.b64(mut j: Json, name: str, v: [u8]) { j.str(name, b64(v)) }
+
+fn Json.end(move j: Json) -> std.bytes.Bytes {
+    let Json { b } = move j
+    agent.add(mut b, "}")
+    b
+}
+
+/// An array being written.
+struct List { b: std.bytes.Bytes }
+
+fn List.new() -> List {
+    let b = agent.block(256)
+    agent.add(mut b, "[")
+    List { b: move b }
+}
+
+fn List.raw(mut l: List, v: [u8]) {
+    if l.b.len() > 1 { agent.add(mut l.b, ",") }
+    agent.add(mut l.b, v)
+}
+
+fn List.str(mut l: List, v: [u8]) {
+    if l.b.len() > 1 { agent.add(mut l.b, ",") }
+    agent.add_json(mut l.b, v)
+}
+
+fn List.end(move l: List) -> std.bytes.Bytes {
+    let List { b } = move l
+    agent.add(mut b, "]")
+    b
+}
+
+fn strings(v: Vec<str>) -> std.bytes.Bytes {
+    let l = List.new()
+    for s in v { l.str(s) }
+    (move l).end()
+}
+
+fn b64(s: [u8]) -> str { std.enc.base64_str(s, .Standard) }
+
+fn unb64(s: [u8]) -> Option<std.bytes.Bytes> {
+    try { .Some(std.bytes.Bytes.from_vec(std.enc.base64_decode_vec(s, .Standard)?)) } catch { std.Malformed { .. } => .None }
+}
+
+// ---------------------------------------------------------------- reading
+
+fn parse(b: [u8]) -> Option<agent.sjson.Doc> from { b } {
+    let d = agent.sjson.Doc.parse(b, agent.sjson.Limits { depth: 32 })?
+    if d.root().is_object() { .Some(move d) } else { .None }
+}
+
+/// A text; for what is no secret.
+fn str_of(v: Option<agent.sjson.Val>) -> Option<str> { v?.own() }
+
+/// A whole number written as one, as the original's `Long`.
+fn long(v: Option<agent.sjson.Val>) -> Option<i64> {
+    let x = v?
+    if !x.is_number() { return .None }
+    let raw = x.raw()
+    for c in raw { if c == '.' || c == 'e' || c == 'E' { return .None } }
+    .Some(whole(raw))
+}
+
+/// Any number, cut to a whole one.
+fn loose(v: Option<agent.sjson.Val>) -> Option<i64> {
+    if long(v) is .Some(n) { return .Some(n) }
+    .Some((v?.as_f64()?).to_i64())
+}
+
+/// A whole number, not under 0; else 0.
+fn count(v: Option<agent.sjson.Val>) -> i64 {
+    let n = long(v) ?? 0
+    if n > 0 { n } else { 0 }
+}
+
+/// The texts of an array, each once, `most` at most looked at.
+fn texts(v: Option<agent.sjson.Val>, most: u64) -> Vec<str> {
+    let all: Vec<str> = []
+    let .Some(list) = v else { return all }
+    let it = list.elems()
+    let n: u64 = 0
+    while it.next(list) is .Some(x) {
+        if n == most { break }
+        if x.own() is .Some(s) {
+            n = n + 1
+            if !has(all, s) { all.push(move s) }
+        }
+    }
+    all
+}
+
+fn has(all: Vec<str>, s: str) -> bool {
+    for x in all { if x == s { return true } }
+    false
+}
+
+fn without(move all: Vec<str>, s: str) -> Vec<str> {
+    let rest: Vec<str> = []
+    for x in move all { if x != s { rest.push(move x) } }
+    rest
+}

@@ -1,0 +1,253 @@
+// vulti-agent: Vulti for an AI agent on its own server (docs/REMOTE-AGENT.md),
+// as desktop/agent/AgentMain.kt has it. stdout is MCP's in `mcp`; everything
+// else goes to stderr.
+namespace agent_net
+
+/// The test build's, which the original reads from a file its build writes.
+const VERSION: str = "9.8.7"
+const JOIN_TRIES: i64 = 3
+const USAGE: str = "usage: vulti-agent [--dir DIR] [--name NAME] join '<share code>'\n       vulti-agent [--dir DIR] mcp\n       vulti-agent [--dir DIR] status\n       vulti-agent --version\nDIR defaults to ~/.vulti-agent. NAME (what the owner sees) is kept from join."
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemProcess, std.sys.SystemEnv, std.sys.Clock.Live, std.os.Libc, Vh, Rust } {
+        let quiet = try { std.sys.ignore_sigpipe_scoped()? } catch { std.os.Errno { .. } => return 1 }
+        let code = try { run()?
+            0u8
+        } catch {
+            Oops { kind, why } => {
+                let shown = Oops { kind: kind.clone(), why: why.clone() }
+                std.os.write_stderr("${shown.told()}\n")
+                if kind == "help" { 0u8 } else { 1u8 }
+            }
+        }
+        std.sys.SigpipeGuard.restore(move quiet)
+        code
+    }
+}
+
+/// `main` for a link that Blood cannot make itself: one more than the exit
+/// code; 0 is a trap's.
+@export("vb_agentnet_main")
+pub fn vb_agentnet_main() -> i32 { main().to_i32() + 1 }
+
+fn say(s: str) needs { std.os.Libc } {
+    let out = std.os.from_raw(1)
+    try { std.os.write_all(out, "$s\n")? } catch { std.os.Errno { .. } => {} }
+    let _ = std.os.into_raw(move out)
+}
+
+fn run() needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.Env } fails { Oops } {
+    let args = std.os.args()
+    let dir = "${std.sys.Env.var_non_empty("HOME") ?? "."}/.vulti-agent"
+    let given: Option<str> = .None
+    let words: Vec<str> = []
+    let i: u64 = 0
+    while i < args.len() {
+        match args[i] {
+            "--dir" => {
+                i = i + 1
+                if i >= args.len() { fail bad("--dir needs a folder") }
+                dir = args[i].clone()
+            },
+            "--name" => {
+                i = i + 1
+                if i >= args.len() { fail bad("--name needs a name") }
+                given = .Some(args[i].clone())
+            },
+            "-h" | "--help" => fail Oops { kind: "help", why: USAGE.clone() },
+            "-V" | "--version" => return say("vulti-agent $VERSION"),
+            a => words.push(a.clone()),
+        }
+        i = i + 1
+    }
+    let kept: Option<str> = .None
+    if read_file("$dir/name.txt") is .Some(b) { kept = .Some(std.text.trim(std.text.from_utf8_lossy(b))) }
+    let shown = given.clone() ?? kept.clone() ?? "Agent on ${host_name()}"
+    match if words.is_empty() { "" } else { words[0] } {
+        "join" => {
+            if words.len() < 2 { fail bad("join needs the share code") }
+            let h = Hub.open(dir, shown.clone())?
+            if given.is_some() || kept.is_none() { write_name("$dir/name.txt", shown)? }
+            std.os.write_stderr("Waiting for the owner to answer \"Share with $shown?\"…\n")
+            let o = h.join_with_retry(words[1])
+            h.close()
+            match move o {
+                .SharedBy { from, updated } => say(if updated { "Updated from $from." } else { "Shared by $from." }),
+                .NotShared => fail bad("Not shared."),
+                .NoLongerShared => fail bad("No longer shared: the owner removed this agent."),
+                .Failed { why } => fail bad(if why == "unknown device" {
+                    "Failed: the share code's device is not one this agent knows as its owner's; nothing was changed."
+                } else { "Failed: $why. Is the share code still showing?" }),
+            }
+        },
+        "mcp" => mcp(dir, shown)?,
+        "status" => {
+            let h = Hub.open(dir, shown.clone())?
+            if h.store.is_member() {
+                let from = if h.store.member() is .Some(m) { m.from.clone() } else { "" }
+                if std.text.trim(from) == "" { from = "the owner" }
+                say("Shared by $from, as \"$shown\". Saves not yet delivered: ${h.store.saves().len()}.")
+            } else {
+                say("Nothing shared yet.")
+            }
+            h.close()
+        },
+        _ => fail bad(USAGE),
+    }
+}
+
+fn host_name() -> str needs { Vulti } {
+    let all = std.text.from_utf8_lossy(ask("host.name").one() ?? return "server")
+    let end = std.text.find(all, ".") ?? all.len()
+    if all == "" { "server" } else { all[0..end].clone() }
+}
+
+/// Not a secret, and readable as the original leaves it.
+fn write_name(path: str, name: str) needs { std.os.Libc } fails { Oops } {
+    let ok = try {
+        let f = std.os.open(path, std.os.O_WRONLY | std.os.O_CREAT | std.os.O_TRUNC, 420)?
+        let all = try { std.os.write_all(f, name)?
+            true
+        } catch { std.os.Errno { .. } => false }
+        std.os.close_quiet(move f)
+        all
+    } catch { std.os.Errno { .. } => false }
+    if !ok { fail cannot(path) }
+}
+
+/// Again, up to three times, when the owner's device was not reached. A No is final.
+fn Hub.join_with_retry(mut h: Hub, code: str) -> Outcome needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.Env } {
+    let n: i64 = 1
+    loop {
+        let o = h.join(code)
+        let why = if o is .Failed { why } { why.clone() } else { "" }
+        // A device it refused is the answer, not a network problem.
+        if !(o is .Failed { .. }) || why == "unknown device" || n == JOIN_TRIES { return o }
+        n = n + 1
+        std.os.write_stderr("Could not finish ($why); trying again ($n of $JOIN_TRIES)…\n")
+        h.pause(3000)
+    }
+}
+
+// ------------------------------------------------------------------ `mcp`
+
+/// The longest line, and how many calls may wait for the owner: ../agent/mcp.blood's.
+const MAX_LINE: u64 = 4194304
+const MAX_WAITS: u64 = 64
+const LOOK_MS: i64 = 250
+
+/// A call that waits for the owner, and its request's id as it was written.
+struct Wait { id: std.bytes.Bytes, w: agent.Waiting }
+
+fn mcp(dir: str, name: str) needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.Env } fails { Oops } {
+    let hub = std.sync.Mutex.new(Hub.open(dir, name.clone())?)
+    provide { Real(hub), agent.OnDisk } {
+        let a = agent.Agent.new(dir.clone(), name.clone(), VERSION.clone())
+        try { a.start()? } catch { agent.Failed { .. } => {} }
+        serve(mut a, hub)
+        a.close()
+    }
+    let h = std.sync.Mutex.into_inner(move hub)
+    h.close()
+}
+
+/// One loop for the client's lines, the owner's devices and the calls that wait,
+/// until the client's end closes and what waits then is answered.
+fn serve(mut a: agent.Agent, hub: std.sync.Mutex<Hub>) needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.Env, agent.Core, agent.Files } {
+    let (input, output) = (std.os.from_raw(0), std.os.from_raw(1))
+    let (line, out, chunk) = (agent.block(4096), agent.block(4096), std.bytes.Bytes.with_capacity(65536))
+    let waits: Vec<Wait> = []
+    let (open, long, gone) = (true, false, false)
+    let look: i64 = 0
+    while !gone && (open || !waits.is_empty()) {
+        let (ready, told) = (false, false)
+        hub.with() { mut h => {
+            ready = h.turn(if open { 0 } else { -1 }, if waits.is_empty() { -1 } else { LOOK_MS })
+            if std.mem.replace(mut h.news, false) { look = 0 }
+            told = !h.events.is_empty()
+        } }
+        // A core call that does nothing takes them along: a grant is on the
+        // disk when it came, not at the next call.
+        if told { a.pass(0) }
+        if ready {
+            let got = try { chunk.read_from_fd_upto(input, 65536)? } catch { std.os.Errno { .. } => 0 }
+            let from: u64 = 0
+            while from < chunk.len() || (got == 0 && open) {
+                let end = std.bytes.find_byte(chunk, from, chunk.len(), '\n')
+                if line.len() + end - from > MAX_LINE { long = true }
+                if !long { agent.add(mut line, chunk.view_range(from, end)) }
+                if got == 0 { open = false }
+                if end < chunk.len() || !open {
+                    take_line(mut a, line, long, mut waits, mut out)
+                    line.truncate_zeroize(0)
+                    long = false
+                    if !send(output, mut out) { gone = true }
+                }
+                from = end + 1
+            }
+            chunk.truncate_zeroize(0)
+        }
+        if waits.is_empty() || now_ms() < look { continue }
+        look = now_ms() + LOOK_MS
+        let still: Vec<Wait> = []
+        for x in move std.mem.take(mut waits) {
+            if a.answered(x.w, mut out) { if !send(output, mut out) { gone = true } } else { still.push(move x) }
+        }
+        waits = move still
+    }
+    line.zeroize()
+    out.zeroize()
+    chunk.zeroize()
+    let _ = (std.os.into_raw(move input), std.os.into_raw(move output))
+}
+
+fn take_line(mut a: agent.Agent, line: [u8], long: bool, mut waits: Vec<Wait>, mut out: std.bytes.Bytes) needs { agent.Core, agent.Files } {
+    if long {
+        agent.add(mut out, "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32700,\"message\":\"parse error\"}}")
+        return
+    }
+    let blank = true
+    for b in line { if b != ' ' && !(b >= 9 && b <= 13) { blank = false } }
+    if blank { return }
+    let id = std.bytes.Bytes.new()
+    if parse(line) is .Some(d) {
+        let o = d.root()
+        if o.get("id") is .Some(v) { id = copy(v.raw()) }
+        // A call taken back gets no reply; its ask stays open with the owner.
+        if id.is_empty() && (str_of(o.get("method")) ?? "") == "notifications/cancelled" {
+            if o.get("params") is .Some(p) { if p.get("requestId") is .Some(r) {
+                let still: Vec<Wait> = []
+                for x in move std.mem.take(mut waits) { if !same_id(x.id, r) { still.push(move x) } }
+                waits = move still
+            } }
+        }
+    }
+    if move a.handle(line, mut out) is .Some(w) {
+        if waits.len() < MAX_WAITS {
+            waits.push(Wait { id: move id, w: move w })
+        } else {
+            agent.add(mut out, "{\"jsonrpc\":\"2.0\",\"id\":")
+            agent.add(mut out, id)
+            agent.add(mut out, ",\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"Too many calls wait for the owner. Wait for their replies.\"}],\"isError\":true}}")
+        }
+    }
+}
+
+/// The same id, however each is written.
+fn same_id(id: [u8], v: agent.sjson.Val) -> bool {
+    if std.bytes.eq(id, v.raw()) { return true }
+    let d = agent.sjson.Doc.parse(id, agent.sjson.Limits { depth: 1 }) ?? return false
+    if v.own() is .Some(a) { if d.root().own() is .Some(b) { return a == b } }
+    false
+}
+
+/// Writes a reply, if there is one: false when nobody reads any more.
+fn send(output: std.os.Fd, mut out: std.bytes.Bytes) -> bool needs { std.os.Libc } {
+    if out.is_empty() { return true }
+    agent.add(mut out, "\n")
+    let ok = try { std.os.write_all(output, out)?
+        true
+    } catch { std.os.Errno { .. } => false }
+    out.truncate_zeroize(0)
+    ok
+}

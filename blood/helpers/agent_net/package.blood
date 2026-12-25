@@ -1,0 +1,15 @@
+// vulti-agent in Blood, the whole program: its command line, joining, automatic
+// sync with the owner's devices over TCP, its files, and MCP over the tools of
+// ../agent. Keys, primitives and the vault's formats are Vulti's Rust
+// (../../../seam/helpers_agentnet_core.h), linked in by `build.sh`.
+Package {
+    name: "agent_net"
+    version: "0.1.0"
+    entry: "agent_net.main"
+    caps: [.Clock, .Env, .Fs, .Process]
+    ffi: Ffi {
+        symbols: ["vh_agentnet_*", "vb_agentnet_*"]
+        macos: Link { lib_dirs: ["native"], libs: ["vb_agent_net"], frameworks: ["Security", "CoreFoundation"] }
+    }
+    deps: [Dep { name: "agent", source: .Path { path: "../agent" }, caps: [], allow_ffi: true }]
+}

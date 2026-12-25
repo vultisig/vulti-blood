@@ -1,0 +1,469 @@
+// The agent's files (desktop/core/DesktopStore.kt, Fs.kt, engine/Store.kt), as
+// far as a member of someone's shared logins has them:
+//
+//   secrets/          the keys (the core's: keys.load)
+//   store/slots/      fillers, made once
+//   store/member.json who shares, from which package
+//   store/member/     the owner's public vault, the quick store, the package,
+//                     waiting.bin, blobs/
+//   store/owner-keys.json, store/inbox/
+//
+// All only the user's to read; each write whole or not at all.
+namespace agent_net
+
+const MAX_FRAME: u64 = 1048576
+const MAX_SAVES: u64 = 256
+const MAX_SAVE: u64 = 65536
+
+fn read_file(path: str) -> Option<std.bytes.Bytes> needs { std.os.Libc } {
+    let b = std.bytes.Bytes.new()
+    try { std.os.read_file(path, mut b)? } catch { std.os.Errno { .. } => return .None }
+    .Some(move b)
+}
+
+fn cannot(path: str) -> Oops { Oops { kind: "io", why: "$path could not be written" } }
+
+fn write_file(path: str, bytes: [u8]) needs { Vulti, std.os.Libc } fails { Oops } {
+    let dir = std.path.parent(path) ?? "."
+    let new = "$dir/.${random_hex()}.tmp"
+    let ok = try {
+        let f = std.os.open(new, std.os.O_WRONLY | std.os.O_CREAT | std.os.O_EXCL, 384)?
+        let all = try { std.os.write_all(f, bytes)?
+            std.os.sync_as(f, .Stable)?
+            true
+        } catch { std.os.Errno { .. } => false }
+        std.os.close_quiet(move f)
+        if all { std.os.rename(new, path)? }
+        all
+    } catch { std.os.Errno { .. } => false }
+    if !ok {
+        std.os.unlink_quiet(new)
+        fail cannot(path)
+    }
+}
+
+/// Makes `dir`, and what it is in, and makes it the user's alone.
+fn ensure_dir(dir: str) needs { std.os.Libc } fails { Oops } {
+    let at: u64 = 1
+    while at <= dir.len() {
+        let end = std.bytes.find_byte(dir, at, dir.len(), '/')
+        // Those there already say so; the last one is opened below.
+        try { std.os.mkdir_bytes(dir[0..end], 511)? } catch { std.os.Errno { .. } => {} }
+        at = end + 1
+    }
+    let ok = try {
+        let f = std.os.open(dir, std.os.O_RDONLY, 0)?
+        let set = try { std.os.fchmod(std.os.Fd.borrow(f).raw_fd(), 448)?
+            true
+        } catch { std.os.Errno { .. } => false }
+        std.os.close_quiet(move f)
+        set
+    } catch { std.os.Errno { .. } => false }
+    if !ok { fail cannot(dir) }
+}
+
+fn list_dir(dir: str) -> Vec<std.sys.DirEntry> needs { std.os.Libc } {
+    try {
+        let d = std.os.DirFd.open_dir(dir)?
+        let all = d.list_dir() ?? []
+        std.os.DirFd.close_quiet(move d)
+        all
+    } catch { std.os.Errno { .. } => [] }
+}
+
+fn list_files(dir: str) -> Vec<str> needs { std.os.Libc } {
+    let all: Vec<str> = []
+    for e in list_dir(dir) { if e.kind == .File { all.push(e.name.clone()) } }
+    all
+}
+
+fn is_dir(dir: str) -> bool needs { std.os.Libc } {
+    try {
+        std.os.DirFd.close_quiet(std.os.DirFd.open_dir(dir)?)
+        true
+    } catch { std.os.Errno { .. } => false }
+}
+
+fn delete_tree(path: str) needs { std.os.Libc } {
+    for e in list_dir(path) { delete_tree("$path/${e.name}") }
+    std.os.unlink_quiet(path)
+    try { std.os.rmdir(path)? } catch { std.os.Errno { .. } => {} }
+}
+
+// ------------------------------------------------------------- membership
+
+pub struct Member {
+    id: str, from: str, seq: i64, key: std.bytes.Bytes, roster: Vec<(i64, std.bytes.Bytes)>, mark: str, owner: Option<i64>, version: i64,
+    /// The owner devices' tailcat addresses and since when: kept, not dialed here.
+    tcs: Vec<(i64, str)>, at: Vec<(i64, i64)>,
+}
+
+/// The same device: the same P-256 key (the first 65 bytes).
+fn same_device(a: [u8], b: [u8]) -> bool { a.len() >= 65 && b.len() >= 65 && std.bytes.eq(a[0..65], b[0..65]) }
+
+fn valid_pin(k: [u8]) -> bool { k.len() == 2017 && k[0] == 4 }
+
+fn newer(version: i64, seq: i64, than_version: i64, than_seq: i64) -> bool { version > than_version || (version == than_version && seq > than_seq) }
+
+/// The owner device whose identity `k` is, or 0.
+fn Member.id_of(m: Member, k: [u8]) -> i64 {
+    for (id, pin) in m.roster { if same_device(pin, k) { return id } }
+    0
+}
+
+fn device_id(name: agent.sjson.Val) -> i64 {
+    match name.own() ?? "" { "1" => 1, "2" => 2, "3" => 3, _ => 0 }
+}
+
+fn is_tc(s: str) -> bool { s.starts_with("tc") && { let (n, _) = agent.utf16(s, 601); n <= 600 } }
+
+fn get_id<T: std.Copy>(all: Vec<(i64, T)>, id: i64) -> Option<T> {
+    for (k, v) in all { if k == id { return .Some(v) } }
+    .None
+}
+
+fn tcs_of(v: Option<agent.sjson.Val>) -> Vec<(i64, str)> {
+    let all: Vec<(i64, str)> = []
+    let .Some(o) = v else { return all }
+    for id in 1..4i64 {
+        if str_of(o.get("$id")) is .Some(s) { if is_tc(s) { all.push((id, move s)) } }
+    }
+    all
+}
+
+fn at_of(v: Option<agent.sjson.Val>) -> Vec<(i64, i64)> {
+    let all: Vec<(i64, i64)> = []
+    let .Some(o) = v else { return all }
+    for id in 1..4i64 { if count(o.get("$id")) > 0 { all.push((id, count(o.get("$id")))) } }
+    all
+}
+
+fn Member.parse(b: [u8]) -> Option<Member> {
+    let d = parse(b)?
+    let o = d.root()
+    if (loose(o.get("v")) ?? 0) != 1 { return .None }
+    let roster: Vec<(i64, std.bytes.Bytes)> = []
+    let r = o.get("roster")?
+    if !r.is_object() { return .None }
+    let it = r.members()
+    while it.next(r) is .Some(m) {
+        let name = m.name.own()?
+        let id = std.text.parse_i64(name) ?? return .None
+        roster.push((id, unb64(m.value.own() ?? "")?))
+    }
+    .Some(Member {
+        id: str_of(o.get("member"))?, from: str_of(o.get("from"))?, seq: loose(o.get("seq")) ?? 0, key: unb64(str_of(o.get("key"))?)?, roster,
+        mark: str_of(o.get("mark"))?, owner: loose(o.get("owner")), version: loose(o.get("version")) ?? 0, tcs: tcs_of(o.get("tcs")),
+        at: at_of(o.get("tcs_at")),
+    })
+}
+
+fn Member.bytes(m: Member) -> std.bytes.Bytes {
+    let j = Json.new()
+    j.int("v", 1)
+    j.str("member", m.id)
+    j.str("from", m.from)
+    j.int("seq", m.seq)
+    j.b64("key", m.key)
+    let r = Json.new()
+    for id in 0..256i64 { for (k, v) in m.roster { if k == id { r.b64("$id", v) } } }
+    j.raw("roster", (move r).end())
+    if m.owner is .Some(uid) { j.int("owner", uid) }
+    if m.version > 0 { j.int("version", m.version) }
+    if !m.tcs.is_empty() {
+        let (t, a) = (Json.new(), Json.new())
+        let dated = false
+        for id in 1..4i64 {
+            for (k, v) in m.tcs {
+                if k != id { continue }
+                t.str("$id", v)
+                if get_id(m.at, id) is .Some(s) { a.int("$id", s); dated = true }
+            }
+        }
+        j.raw("tcs", (move t).end())
+        if dated { j.raw("tcs_at", (move a).end()) }
+    }
+    j.str("mark", m.mark)
+    (move j).end()
+}
+
+/// Puts address `tc` in the place of device `id`'s.
+fn Member.set_tc(mut m: Member, id: i64, move tc: str, at: i64) {
+    let (tcs, dates): (Vec<(i64, str)>, Vec<(i64, i64)>) = ([], [])
+    for (k, v) in m.tcs { if k != id { tcs.push((k, v.clone())) } }
+    for (k, v) in m.at { if k != id { dates.push((k, v)) } }
+    tcs.push((id, move tc))
+    if at > 0 { dates.push((id, at)) }
+    m.tcs = move tcs
+    m.at = move dates
+}
+
+fn Member.tc(m: Member, id: i64) -> str {
+    for (k, v) in m.tcs { if k == id { return v.clone() } }
+    ""
+}
+
+/// The files of one agent, in the folder `dir` (its `store`).
+pub struct Store { dir: str }
+
+/// A save for the owner: its inbox item, sealed, with its notes ({} for none).
+struct Outgoing { id: str, sealed: std.bytes.Bytes, notes: std.bytes.Bytes }
+
+fn Store.open(move dir: str) -> Store needs { std.os.Libc } fails { Oops } {
+    ensure_dir(dir)?
+    // Half-written files of a write that was cut short.
+    for d in ["", "/slots", "/inbox", "/blobs", "/member"] {
+        for e in list_dir("$dir$d") { if e.name.ends_with(".tmp") { delete_tree("$dir$d/${e.name}") } }
+    }
+    Store { dir }
+}
+
+fn Store.path(s: Store, name: str) -> str { "${s.dir}/$name" }
+fn Store.read(s: Store, name: str) -> Option<std.bytes.Bytes> needs { std.os.Libc } { read_file(s.path(name)) }
+fn Store.remove(s: Store, name: str) needs { std.os.Libc } { std.os.unlink_quiet(s.path(name)) }
+
+fn Store.write(s: Store, name: str, bytes: [u8]) needs { Vulti, std.os.Libc } fails { Oops } {
+    if name.starts_with("member/") { ensure_dir(s.path("member"))? }
+    write_file(s.path(name), bytes)?
+}
+
+/// 5 to 11 fillers, so that the number of files never says how many vaults there are.
+fn Store.ensure_slots(s: Store) needs { Vulti, std.os.Libc } fails { Oops } {
+    if is_dir(s.path("slots")) { return }
+    let tmp = s.path("${random_hex()}.tmp")
+    ensure_dir(tmp)?
+    let all = ask("slots.decoys").go()?
+    defer Fields.wipe(move all)
+    for i in 0..all.len() / 2 { write_file("$tmp/${all.text(2 * i)}", all.get(2 * i + 1))? }
+    try { std.os.rename(tmp, s.path("slots"))? } catch { std.os.Errno { .. } => fail cannot(s.path("slots")) }
+}
+
+fn Store.is_member(s: Store) -> bool needs { std.os.Libc } { s.read("member.json").is_some() }
+
+/// `.None` too when the file is not as it should be.
+fn Store.member(s: Store) -> Option<Member> needs { std.os.Libc } { Member.parse(s.read("member.json")?) }
+
+fn Store.vault(s: Store) -> Option<std.bytes.Bytes> needs { std.os.Libc } { if s.is_member() { s.read("member/main.vault") } else { .None } }
+
+fn sha(b: [u8]) -> std.bytes.Bytes needs { Vulti } { ask("sha256").with(b).one() ?? std.bytes.Bytes.new() }
+
+/// The first 8 bytes of a vault's SHA-256: what ties a save, and a package, to it.
+fn vault_mark(vault: [u8]) -> std.bytes.Bytes needs { Vulti } {
+    let b = sha(vault)
+    b.truncate(8)
+    b
+}
+
+// ------------------------------------------------------------------ inbox
+
+fn is_item(name: str) -> bool {
+    let b: [u8] = name
+    for c in b { if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) { return false } }
+    !name.is_empty()
+}
+
+fn Store.inbox(s: Store) -> Vec<str> needs { std.os.Libc } {
+    let all: Vec<str> = []
+    for f in move list_files(s.path("inbox")) { if is_item(f) { all.push(move f) } }
+    all
+}
+
+fn Store.remove_inbox(s: Store, id: str) needs { std.os.Libc } {
+    if !is_item(id) { return }
+    for end in ["", ".note", ".meta", ".notes"] { s.remove("inbox/$id$end") }
+}
+
+/// `meta`: the id the save will have, when it is not the usual one.
+fn Store.add_inbox(s: Store, vault: [u8], sealed: [u8], note: [u8], notes: [u8], id: str) needs { Vulti, std.os.Libc } fails { Oops } {
+    ensure_dir(s.path("inbox"))?
+    let name = "inbox/${random_hex()}"
+    if !id.is_empty() {
+        let j = Json.new()
+        j.str("blob", "")
+        j.raw("carried", "false")
+        j.str("id", id)
+        s.write("$name.meta", (move j).end())?
+    }
+    let item = vault_mark(vault)
+    item.push_bytes(sealed)
+    s.write(name, item)?
+    // The save stands without its notes.
+    if !note.is_empty() { try { s.write("$name.note", note)? } catch { Oops { .. } => {} } }
+    if !notes.is_empty() { try { s.write("$name.notes", notes)? } catch { Oops { .. } => {} } }
+}
+
+/// The notes kept beside a save, as they go out: those that are none are left out.
+fn notes_out(file: Option<std.bytes.Bytes>) -> (std.bytes.Bytes, u64) {
+    let (j, size, n) = (Json.new(), 0u64, 0u64)
+    if file is .Some(b) {
+        if parse(b) is .Some(d) {
+            let o = d.root()
+            let it = o.members()
+            while it.next(o) is .Some(m) {
+                if n == 8 { break }
+                let (k, v) = (m.name.own() ?? "", m.value.own() ?? "")
+                let ok = k.len() == 16
+                let name: [u8] = k
+                for c in name { if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) { ok = false } }
+                if !ok || v.is_empty() || v.len() > 1024 { continue }
+                j.str(k, v)
+                size = size + k.len() + v.len() + 6
+                n = n + 1
+            }
+        }
+    }
+    ((move j).end(), size)
+}
+
+/// The saves for the owner, as many as fit one message with room to spare.
+fn Store.saves(s: Store) -> Vec<Outgoing> needs { Vulti, std.os.Libc } {
+    let all: Vec<Outgoing> = []
+    let .Some(vault) = s.vault() else { return all }
+    let mark = vault_mark(vault)
+    let size: u64 = 0
+    for id in move list_files(s.path("inbox")) {
+        if id.ends_with(".note") || id.ends_with(".meta") || id.ends_with(".notes") { continue }
+        let item = s.read("inbox/$id") ?? continue
+        if item.len() < 8 || !std.bytes.eq(item.view_range(0, 8), mark) { continue }
+        let n = item.len() - 8
+        if n == 0 || n > MAX_SAVE {
+            // It can never be taken in.
+            s.remove_inbox(id)
+            continue
+        }
+        let (notes, more) = notes_out(s.read("inbox/$id.notes"))
+        let encoded = (n + 2) / 3 * 4 + 6 + more
+        if all.len() >= MAX_SAVES || size + encoded > MAX_FRAME / 2 { continue }
+        size = size + encoded
+        all.push(Outgoing { id: move id, sealed: copy(item.view_range(8, item.len())), notes: move notes })
+    }
+    all
+}
+
+/// The keys of the owner's devices, to seal a save's notes to.
+fn Store.owner_keys(s: Store) -> Vec<std.bytes.Bytes> needs { std.os.Libc } {
+    let all: Vec<std.bytes.Bytes> = []
+    let b = s.read("owner-keys.json") ?? return all
+    let d = parse(b) ?? return all
+    for t in texts(d.root().get("keys"), 1000) {
+        if unb64(t) is .Some(k) { if all.len() < 8 && k.len() == 65 && k.view_of()[0] == 4 { all.push(move k) } }
+    }
+    all
+}
+
+// ------------------------------------------------------------- the package
+
+/// Keeps an accepted package `p` (the fields of package.open, `sealed` as it
+/// came) with its quick store. The membership goes last, as it is removed first.
+fn Store.accept(s: Store, p: Package, sealed: [u8], quick: [u8], key: [u8]) needs { Vulti, std.os.Libc } fails { Oops } {
+    s.write("member/main.vault", p.vault)?
+    s.write("member/quick.bin", quick)?
+    s.write("member/package.bin", sealed)?
+    for b in list_files(s.path("member/blobs")) { if !has(p.blobs, b) { s.remove("member/blobs/$b") } }
+    let (l, seen): (List, Vec<str>) = (List.new(), [])
+    for k in p.note_keys {
+        let t = b64(k)
+        if k.len() != 65 || k.view_of()[0] != 4 || seen.len() == 8 || has(seen, t) { continue }
+        l.str(t)
+        seen.push(move t)
+    }
+    if seen.is_empty() {
+        s.remove("owner-keys.json")
+    } else {
+        let j = Json.new()
+        j.int("v", 1)
+        j.raw("keys", (move l).end())
+        s.write("owner-keys.json", (move j).end())?
+    }
+    let m = Member {
+        id: p.member.clone(), from: p.from.clone(), seq: p.seq, key: copy(key), roster: p.roster.clone(), mark: p.mark.clone(), owner: .None,
+        version: p.version, tcs: [], at: [],
+    }
+    // The addresses already learned stay, for devices whose key did not change.
+    if s.member() is .Some(old) {
+        m.owner = old.owner
+        for (id, tc) in old.tcs {
+            for (a, x) in old.roster { for (b, y) in p.roster {
+                if a == id && b == id && same_device(x, y) { m.set_tc(id, tc.clone(), get_id(old.at, id) ?? 0) }
+            } }
+        }
+    }
+    s.write("member.json", m.bytes())?
+}
+
+fn Store.leave(s: Store) needs { Vulti, std.os.Libc } {
+    if !s.is_member() { return }
+    let vault = s.vault()
+    s.remove("member.json")
+    if vault is .Some(v) {
+        let mark = vault_mark(v)
+        for id in s.inbox() {
+            if s.read("inbox/$id") is .Some(b) { if b.len() >= 8 && std.bytes.eq(b.view_range(0, 8), mark) { s.remove_inbox(id) } }
+        }
+    }
+    for f in ["member/main.vault", "member/quick.bin", "member/package.bin"] { s.remove(f) }
+    for b in list_files(s.path("member/blobs")) { s.remove("member/blobs/$b") }
+    s.remove("owner-keys.json")
+    s.remove("member/waiting.bin")
+}
+
+/// The owner device `who`'s own address, as it sent it: the current one.
+fn Store.remember_tc(s: Store, who: [u8], move tc: str, at: i64) needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
+    let m = s.member() ?? return
+    let id = m.id_of(who)
+    let known = get_id(m.at, id) ?? 0
+    if id == 0 || (m.tc(id) == tc && (at <= 0 || known == at)) { return }
+    let now = now_s()
+    m.set_tc(id, move tc, if at > 0 { at } else if now > known { now } else { known + 1 })
+    s.write("member.json", m.bytes())?
+}
+
+/// The others' addresses as an owner device knows them: only a later one replaces one.
+fn Store.learn_tcs(s: Store, o: agent.sjson.Val) needs { Vulti, std.os.Libc } fails { Oops } {
+    let m = s.member() ?? return
+    let (tcs, at) = (tcs_of(o.get("tcs")), at_of(o.get("tcs_at")))
+    let changed = false
+    for (id, tc) in tcs {
+        let ours = false
+        for (k, _) in m.roster { if k == id { ours = true } }
+        let (heard, known) = (get_id(at, id) ?? 0, get_id(m.at, id) ?? 0)
+        if !ours || (!m.tc(id).is_empty() && heard <= known) { continue }
+        m.set_tc(id, tc.clone(), heard)
+        changed = true
+    }
+    if changed { s.write("member.json", m.bytes())? }
+}
+
+/// What a message `o` from the owner device `who` says of addresses.
+fn Store.take_addresses(s: Store, o: agent.sjson.Val, who: [u8]) needs { Vulti, std.os.Libc, std.sys.Clock } {
+    try {
+        if str_of(o.get("tc")) is .Some(tc) { if is_tc(tc) { s.remember_tc(who, move tc, count(o.get("tc_at")))? } }
+        s.learn_tcs(o)?
+    } catch { Oops { .. } => {} }
+}
+
+/// waiting.bin: "VWS1", version, seq (u64, big-endian), the sealed package.
+struct Waits { version: i64, seq: i64, sealed: std.bytes.Bytes }
+
+fn Store.waiting(s: Store) -> Option<Waits> needs { std.os.Libc } {
+    if !s.is_member() { return .None }
+    let b = s.read("member/waiting.bin")?
+    if b.len() < 20 || !std.bytes.eq(b.view_range(0, 4), "VWS1") { return .Some(Waits { version: 0, seq: 0, sealed: move b }) }
+    let (v, q) = (u32_at(b, 4) << 32 | u32_at(b, 8), u32_at(b, 12) << 32 | u32_at(b, 16))
+    .Some(Waits { version: v.to_i64(), seq: q.to_i64(), sealed: copy(b.view_range(20, b.len())) })
+}
+
+/// Kept for the next Get if it is newer than the one in use and one that waits.
+fn Store.keep_waiting(s: Store, sealed: [u8], version: i64, seq: i64) needs { Vulti, std.os.Libc } fails { Oops } {
+    let m = s.member() ?? return
+    if !newer(version, seq, m.version, m.seq) { return }
+    if s.waiting() is .Some(w) { if !newer(version, seq, w.version, w.seq) { return } }
+    let b = std.bytes.Bytes.with_capacity(sealed.len() + 20)
+    b.push_bytes("VWS1")
+    for n in [version, seq] {
+        b.push_u32_be((n.to_u64() >> 32).to_u32())
+        b.push_u32_be((n.to_u64() & 4294967295).to_u32())
+    }
+    b.push_bytes(sealed)
+    s.write("member/waiting.bin", b)?
+}

@@ -1,0 +1,269 @@
+// What the tools of ../agent stand on (`agent.Core`), answered from the hub:
+// desktop/agent/RemoteAgent.kt over engine/Quick.kt's shared half.
+namespace agent_net
+
+/// `hub` is locked for one call at a time; the program has one thread.
+pub layer Real(hub: view std.sync.Mutex<Hub>): agent.Core needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.Env } {
+    fn call(request: [u8]) -> std.bytes.Bytes {
+        let a = Fields.of(copy(request))
+        let out = agent.block(256)
+        hub.with() { mut h => {
+            let results: Vec<std.bytes.Bytes> = []
+            let ok = true
+            try { h.answer(a.text(0), a, mut results)? } catch { Oops { kind, why } => {
+                ok = false
+                let shown = Oops { kind: kind.clone(), why: why.clone() }.told()
+                for r in mut results { r.zeroize() }
+                results = [copy(if kind == "protocol" || kind == "refused" { "refused" } else { kind }), copy(shown)]
+            } }
+            put(mut out, if ok { "ok" } else { "no" })
+            put(mut out, "${h.events.len()}")
+            for e in h.events { put(mut out, e) }
+            h.events = []
+            for r in mut results {
+                put(mut out, r)
+                r.zeroize()
+            }
+        } }
+        a.wipe()
+        out
+    }
+}
+
+fn give(mut out: Vec<std.bytes.Bytes>, s: [u8]) { out.push(copy(s)) }
+
+fn give_all(mut out: Vec<std.bytes.Bytes>, move f: Fields) {
+    for i in 0..f.len() { out.push(f.own(i)) }
+    f.wipe()
+}
+
+fn flag(b: bool) -> str { if b { "1" } else { "0" } }
+
+/// Argument `i` of a call: its name is field 0.
+fn rest(a: Fields, from: u64) -> Vec<str> {
+    let all: Vec<str> = []
+    for i in from..a.len() { all.push(a.text(i)) }
+    all
+}
+
+fn Hub.answer(mut h: Hub, name: str, a: Fields, mut out: Vec<std.bytes.Bytes>) needs { Vulti, std.os.Libc, std.sys.Clock, std.sys.Env } fails { Oops } {
+    match name {
+        "ensure_slots" => h.store.ensure_slots()?,
+        "authorize" => ask("key.authorize").with(a.get(1)).done(),
+        "approved" => {},
+        "waiting" => h.use_waiting(),
+        "settled" => h.settled(),
+        "start" => h.start(),
+        "stop" => h.stop(),
+        "now" => give(mut out, "${now_ms()}"),
+        "sleep" => std.sys.Clock.sleep(std.time.Duration { ns: a.int(1) * 1000000 }),
+        "random" | "sha256" | "labels" | "methods" | "words" => give_all(mut out, ask(name).with(a.get(1)).with(a.get(2)).go()?),
+        "host" => give_all(mut out, ask("site.typed").with(a.get(1)).go()?),
+        "clean_label" => give_all(mut out, ask("label.clean").with(a.get(1)).go()?),
+        "label_name" => give_all(mut out, ask("label.name").with(a.get(1)).go()?),
+        "note_line" => give_all(mut out, ask("note.line").with(a.get(1)).with(a.get(2)).go()?),
+        "member" => give(mut out, flag(h.store.is_member())),
+        "from" => if h.store.member() is .Some(m) { if std.text.trim(m.from) != "" { give(mut out, m.from) } },
+        "unsynced" => give(mut out, "${h.store.saves().len()}"),
+        "inbox" => for id in h.store.inbox() { give(mut out, id) },
+        "remove_inbox" => h.store.remove_inbox(a.text(1)),
+        "sites" => h.from_package("package.sites", mut out)?,
+        "opened" => h.from_package("package.logins", mut out)?,
+        "package" => if h.store.is_member() { if h.store.read("member/package.bin") is .Some(b) { give(mut out, b) } },
+        "find" => h.find(a.text(1), mut out)?,
+        "save" => h.save(a)?,
+        "restore" => h.restore(a)?,
+        "keep_grants_for" => h.keep_grants_for(rest(a, 1)),
+        "restored" => h.restore_grants(a, 1),
+        "granted" => if h.holder(a.text(1)) is .Some(i) { give_all(mut out, ask("grant.login").with(h.grants[i].handle).with(a.get(1)).go()?) },
+        "granted_until" => {
+            let id = a.text(1)
+            let until: i64 = 0
+            if h.holder(id) is .Some(_) { for g in h.grants { if has(g.logins, id) && g.until > until { until = g.until } } }
+            if until > 0 { give(mut out, "$until") }
+        },
+        "used" => h.used(a.text(1)),
+        "change" => for c in h.changes {
+            if c.id != a.text(1) { continue }
+            give(mut out, c.username)
+            give(mut out, c.password)
+            give(mut out, c.notes)
+        },
+        "note_change" => {
+            let id = a.text(1)
+            if h.holder(id).is_none() { return }
+            let kept: Vec<Change> = []
+            for c in move std.mem.take(mut h.changes) { if c.id == id { c.wipe() } else { kept.push(move c) } }
+            kept.push(Change { id: move id, username: a.own(2), password: a.own(3), notes: a.own(4) })
+            h.changes = move kept
+        },
+        "ask_logins" => if h.ask_logins(a.text(1), a.text(2), a.text(3), rest(a, 4))? is .Some(id) { give(mut out, id) },
+        "login_ask" | "pending_login_ask" => {
+            h.end_logins()
+            for x in h.logins {
+                if if a.len() > 1 { x.id != a.text(1) } else { x.state != .Asking } { continue }
+                give(mut out, x.id)
+                give(mut out, x.purpose)
+                give(mut out, x.state.word())
+                give(mut out, "${x.until}")
+                give(mut out, "${x.logins.len()}")
+                for s in x.logins { give(mut out, s) }
+                for s in x.allowed { give(mut out, s) }
+                break
+            }
+        },
+        "ask_code" => if h.ask_code(a.text(1), a.text(2), a.text(3)) is .Some(id) { give(mut out, id) },
+        "code_ask" | "pending_code_ask" => {
+            h.end_codes()
+            for x in h.codes {
+                if if a.len() > 1 { x.id != a.text(1) } else { x.state != .Asking } { continue }
+                give(mut out, x.id)
+                give(mut out, x.host)
+                give(mut out, x.username)
+                give(mut out, x.state.word())
+                give(mut out, x.code)
+                give(mut out, "${x.until}")
+                give(mut out, x.next)
+                give(mut out, "${x.period}")
+                break
+            }
+        },
+        "grants" => {
+            h.end_logins()
+            for g in h.grants {
+                give(mut out, g.id)
+                give(mut out, g.purpose)
+                give(mut out, "${g.until}")
+                give(mut out, "${g.logins.len()}")
+                for s in g.logins { give(mut out, s) }
+            }
+        },
+        _ => fail bad("no such call"),
+    }
+}
+
+/// The package kept, opened for one question.
+fn Hub.from_package(h: Hub, what: str, mut out: Vec<std.bytes.Bytes>) needs { Vulti, std.os.Libc } fails { Oops } {
+    let m = h.store.member() ?? return
+    let sealed = h.store.read("member/package.bin") ?? return
+    let p = Package.open(m.key, sealed)?
+    defer drop_handle(p.handle)
+    give_all(mut out, ask(what).with(p.handle).go()?)
+}
+
+fn Hub.find(mut h: Hub, site: str, mut out: Vec<std.bytes.Bytes>) needs { Vulti, std.os.Libc } fails { Oops } {
+    let q = ask("site.query").with(site).go()?
+    defer Fields.wipe(move q)
+    if q.len() == 0 || !h.store.is_member() || h.store.read("member/main.vault").is_none() { return }
+    // What arrived answers first, from its entries; its quick store is made after.
+    if h.opened.is_none() { h.open_waiting() }
+    if h.opened is .Some(p) { return give_all(mut out, ask("package.find").with(p.handle).with(q.get(0)).go()?) }
+    let store = h.store.read("member/quick.bin") ?? return
+    give_all(mut out, ask("quick.find").with(store).with(q.get(0)).go()?)
+}
+
+// ------------------------------------------------- a package that waits
+
+fn Hub.use_waiting(mut h: Hub) needs { Vulti, std.os.Libc, std.sys.Clock } {
+    h.settled()
+    h.open_waiting()
+    h.settled()
+}
+
+/// Opens what waits; drops what does not count. Without the device key's
+/// approval it waits on.
+fn Hub.open_waiting(mut h: Hub) needs { Vulti, std.os.Libc } {
+    let m = h.store.member() ?? return
+    let w = h.store.waiting() ?? return
+    let p = try { Package.open(m.key, w.sealed)? } catch { Oops { kind, .. } => {
+        if kind != "DeviceKey" { h.drop_waiting(w.sealed) }
+        return
+    } }
+    let fine = p.mark == m.mark && p.member == m.id && newer(p.version, p.seq, m.version, m.seq) && p.roster_ok()
+        && try { let f = ask("vault.check").with(p.vault).go()?
+            f.wipe()
+            true
+        } catch { Oops { .. } => false }
+    if fine {
+        h.opened = .Some(move p)
+    } else {
+        drop_handle(p.handle)
+        h.drop_waiting(w.sealed)
+    }
+}
+
+/// Unless a newer one came in its place.
+fn Hub.drop_waiting(h: Hub, sealed: [u8]) needs { std.os.Libc } {
+    if h.store.waiting() is .Some(w) { if std.bytes.eq(w.sealed, sealed) { h.store.remove("member/waiting.bin") } }
+}
+
+/// Makes the quick store of the package opened, and keeps both.
+fn Hub.settled(mut h: Hub) needs { Vulti, std.os.Libc } {
+    let .Some(p) = std.mem.replace(mut h.opened, .None) else { return }
+    if h.store.waiting() is .Some(w) {
+        try {
+            let f = ask("package.build").with(p.handle).num(WINDOW_MS).go()?
+            defer Fields.wipe(move f)
+            // The key's window passed: it waits for the next Get.
+            if f.len() > 1 {
+                h.store.accept(p, w.sealed, f.get(1), h.key)?
+                h.drop_waiting(w.sealed)
+            }
+        } catch { Oops { .. } => h.drop_waiting(w.sealed) }
+    }
+    drop_handle(p.handle)
+}
+
+// ------------------------------------------------------------------ saves
+
+/// A save for the owner: sealed with its vault's public bytes into the inbox,
+/// and into this agent's quick store, so that a Get finds it at once.
+fn Hub.save(mut h: Hub, a: Fields) needs { Vulti, std.os.Libc, std.sys.Clock } fails { Oops } {
+    let typed = ask("site.typed").with(a.get(1)).go()?
+    defer Fields.wipe(move typed)
+    if typed.len() == 0 { fail refused("not a site") }
+    let host = typed.text(0)
+    if a.get(3).is_empty() { fail refused("empty password") }
+    let vault = h.store.vault() ?? fail refused("no vault")
+    // One that waits first, so that this save is not lost to it.
+    h.use_waiting()
+    let (edit_of, retire) = (a.text(5), a.text(9) == "1")
+    if retire && edit_of == "" { fail refused("retire needs the login") }
+    let label = ask("label.clean").with(a.get(10)).go()?
+    defer Fields.wipe(move label)
+    if label.len() == 0 { fail refused("a label is 24 characters at most") }
+    let now = now_s()
+    let r = ask("entry.seal").with(vault).num(now).with(host)
+    for i in 2..10u64 { r = (move r).with(a.get(i)) }
+    r = (move r).with(label.get(0)).with(a.get(11)).with(a.get(12))
+    let e = (move r).go()?
+    defer Fields.wipe(move e)
+    // Notes beside it, for the owner's devices: which login it is about.
+    let (notes, own) = (Json.new(), std.bytes.Bytes.new())
+    let kind = if retire { "retire" } else if edit_of == "" { "add" } else { "edit" }
+    let some = false
+    for k in h.store.owner_keys() {
+        let id = sha(k)
+        let n = ask("note.seal").with(k).with(host).with(a.get(2)).with(kind).num(now).one() ?? continue
+        notes.b64(hex_of(id.view_range(0, 8)), n)
+        some = true
+    }
+    // For this agent alone, to its own key.
+    try { own = ask("note.seal").with(h.key).with(host).with(a.get(2)).with(kind).num(now).one()? } catch { Oops { .. } => {} }
+    h.store.add_inbox(vault, e.get(0), own, if some { (move notes).end() } else { std.bytes.Bytes.new() }, e.text(1))?
+    if retire || a.text(13) != "1" { return }
+    h.upsert(host, edit_of, a, 2)?
+}
+
+/// Puts username, password and notes (from field `i`) in the quick store.
+fn Hub.upsert(h: Hub, host: str, edit_of: str, a: Fields, i: u64) needs { Vulti, std.os.Libc } fails { Oops } {
+    let store = h.store.read("member/quick.bin") ?? copy("new")
+    let new = ask("quick.upsert").with(store).with(host).with(edit_of).with(a.get(i)).with(a.get(i + 1)).with(a.get(i + 2)).one()?
+    h.store.write("member/quick.bin", new)?
+}
+
+/// A save taken back: its login is again as it was.
+fn Hub.restore(mut h: Hub, a: Fields) needs { Vulti, std.os.Libc } fails { Oops } {
+    h.settled()
+    if h.store.is_member() && h.store.read("member/quick.bin").is_some() { h.upsert(a.text(1), a.text(2), a, 3)? }
+}
