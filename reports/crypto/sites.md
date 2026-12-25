@@ -6,7 +6,7 @@ EXPERIMENT, 2026-12-25, Linux x86-64. Nothing here ships.
 `vulti_core::sites` (3f6bfc1, 357 lines), held against the Rust directly: 0
 mismatches. Before, only what `quick.rs` calls was ported.
 
-**State:** at or under 1.00 but `trim` of text that is not ASCII, by a nanosecond.
+**State:** at or under 1.00 but `trim` of text that is not ASCII (1.2, two nanoseconds).
 
 ## For who wants to use it
 
