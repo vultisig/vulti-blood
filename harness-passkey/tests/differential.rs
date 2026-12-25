@@ -797,6 +797,41 @@ fn lists() {
     run.done();
 }
 
+/// 20,000 lists made of ties: logins and passkeys of one site and one user,
+/// so that which login a passkey is shown with, and the order of identities,
+/// hang on the last rules (the rpId itself, then the oldest, then the lowest
+/// id; rpId, then user name, then credential id, then the order given).
+/// `lists` alone did not notice when "the oldest" was taken out.
+#[test]
+fn ties() {
+    let mut run = Run::new("ties", 0x88, 20_000);
+    const SAME_SITE: &[&str] = &["example.com", "www.example.com", "login.example.com", "Example.COM", " example.com "];
+    for i in run.first..run.first + run.cases {
+        let mut r = run.rng(i);
+        let id = |r: &mut Rng| (*r.pick(&["a", "b", "c", "B", "aa", "ab", ""])).to_owned();
+        let es: Vec<Vec<u8>> = (0..2 + r.upto(8))
+            .map(|_| {
+                let mut e = json!({"id": id(&mut r), "host": *r.pick(SAME_SITE), "username": *r.pick(&["jo", "Jo"]), "password": "pw", "notes": "",
+                    "quick": true, "updated_at": 1, "created_at": r.upto(2)});
+                if r.chance(3) {
+                    e["password"] = json!("");
+                    e["passkey"] = json!({"rp_id": *r.pick(&["example.com", "login.example.com"]), "credential_id": *r.pick(&["00", "01", "0100"]),
+                        "user_handle": hex::encode(r.bytes(4)), "user_name": *r.pick(&["jo", "Jo"]), "private_key": "", "created_at": 1});
+                }
+                serde_json::to_vec(&e).unwrap()
+            })
+            .collect();
+        let src = list(&es);
+        let rf = rust::folds(&src);
+        run.same(i, "folds", &blood::folds(&src, &rust::domains(&src)), &rf);
+        if rf.as_ref().unwrap().len() > 4 {
+            run.count("  folds: lists with at least one fold");
+        }
+        run.same(i, "identities", &blood::identities(&src), &rust::identities(&src));
+    }
+    run.done();
+}
+
 /// base64url, client_data_json and check_rp_id (through `create`, which
 /// stores its answer) on random input.
 #[test]

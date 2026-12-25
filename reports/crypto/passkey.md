@@ -1,13 +1,30 @@
 # passkey.rs in Blood (experiment, not shipped)
 
-## State (cloud session, Linux x86-64, 2026-12-25; in progress)
+## State (2026-12-25, cloud session, Linux x86-64)
 
-- **Case 85670 is diagnosed and fixed: the PORT was wrong.** All seven
-  differential tests now run at full counts with 0 mismatches in 1,391,315
-  comparisons (section "Case 85670" and the table there).
-- Open: broken copies, the constant-time and wipe review on x86-64, speed.
+Reference: vulti-core's `passkey.rs` itself, `vultisig/vulti` at 3f6bfc16,
+through its public functions. Blood 0.0.22. Nothing here ships and no
+cryptographer has reviewed it.
 
-### Case 85670
+**Done**
+- The open mismatch (case 85670) was a fault of the PORT. Fixed.
+- The whole differential suite at full counts, on two seeds: **0 mismatches
+  in 2,862,409 comparisons**. Known answers 2 of 2. Blood tests 22 of 22.
+- 11 broken copies, each caught. The first round had found a hole in the
+  harness (below), now closed by a new test.
+- Constant-time review of the x86-64 code, static and with valgrind; a wipe
+  check that reads a process's memory after a call; speed and size.
+
+**Open**
+- Key material stays on the stack after `create`, `register`,
+  `public_key_*` and `assert` ("Wipes"). It comes from by-value returns in
+  the copied p256 code and cannot be wiped from this package.
+- The Blood JSON reader's fault is fixed in this package's copy only.
+- What was not checked is listed at the end of each section.
+
+**For the owner**: five points, at the end of this report.
+
+## Case 85670
 
 The damage dropped one letter of a member's name (`user_display_name` became
 `userdisplay_name`) and put a byte EF that is no UTF-8 into its value. The
@@ -34,114 +51,155 @@ Random damage met this once in 100,000 cases, so there is a new test,
 nested, in a passkey and in an entry. Against the library before the fix it
 gave 74,531 mismatches in 400,000 comparisons; after it, 0.
 
-| Run (full counts, Linux x86-64) | Cases | Comparisons | Mismatches |
+## Differential runs
+
+Final library, all counts full (`VPK_PERCENT` 100).
+
+| Test | Cases | Comparisons, default seed | Comparisons, `VPK_SEED=20261225` | Mismatches |
+|---|---|---|---|---|
+| `creations` | 50,000 | 381,408 | 380,792 | 0 |
+| `assertions` | 50,000 | 250,000 | 250,000 | 0 |
+| `malformed` | 100,000 | 216,907 | 217,302 | 0 |
+| `passed_over` (new) | 200,000 | 400,000 | 400,000 | 0 |
+| `lists` | 20,000 | 60,000 | 60,000 | 0 |
+| `ties` (new) | 20,000 | 40,000 | 40,000 | 0 |
+| `texts` | 60,000 | 60,000 | 60,000 | 0 |
+| `cbor` | 20,000 | 23,000 | 23,000 | 0 |
+| Sum | | 1,431,315 | 1,431,094 | **0** |
+
+`known`: the core's own fixture (JSON, COSE key, SPKI, signature) reproduced
+by Blood, and `vectors_tests.blood` up to date: 2 of 2.
+
+Not compared: Rust's `Debug` text of a `Passkey` (`passkey.show` is a
+stand-in). There are no WebAuthn specification vectors in the crate sources.
+
+## Broken copies
+
+`harness-passkey/broken-copies.sh <empty folder>` (about 10 minutes) breaks
+one place at a time, outside the repo, and runs the differential tests at 10
+percent of the counts. Mismatches found:
+
+| What is broken | Caught by |
+|---|---|
+| "backed up" flag not set | assertions 5,000 of 5,000; malformed 1,881 of 21,581; creations 4,777 of 33,662 |
+| CBOR head of 2 bytes from 5 on | cbor 169 of 2,300; malformed 2,213 of 21,581; creations 9,554 of 33,662 |
+| no rejection of a key that is 0 or not below n | creations 625 of 34,064 |
+| short stored key put on the left | malformed 456 of 21,581; assertions 621 of 22,516 |
+| rpId trimmed again after its dots | lists 1 of 6,000; texts 223 of 6,000; malformed 65 of 21,581; creations 26 of 38,257 |
+| JSON reader as before the fix | passed over 7,452 of 40,000 |
+| fold: the login on the rpId itself not first | ties 689 of 4,000 |
+| fold: the oldest login not first | ties 518 of 4,000 |
+| fold: lowest id not first | lists 1 of 6,000; ties 291 of 4,000 |
+| identities not by user name | lists 119 of 6,000; ties 365 of 4,000; malformed 18 of 21,581 |
+| identities: equal ones not in the order given | lists 3 of 6,000; ties 289 of 4,000 |
+
+**The hole this found.** Before `ties` existed, the copy without "the oldest
+login" passed all seven tests at 10 percent: random lists hardly ever offer
+two logins for one passkey. `ties` makes lists of nothing else. The port was
+right; the tests had not shown it. A trial of a different order in any other
+rule not in this table is not shown to be caught.
+
+## Constant time, x86-64
+
+One build: the release static library of Blood 0.0.22 linked into the release
+harness. Three looks, each repeatable (commands at the end):
+
+1. `notes/ct_x86.py` on objdump's output: no division in passkey, its p256
+   copy or the seam but two in the JSON reader's `Val.fields`, by the number
+   of a type's members. Blood's allocator and runtime divide by sizes.
+   `mmul`, `mul`, `mpow`, `bytes_of` and
+   `limbs_of` have only counted loops and `mpow`'s public exponent; `lt`,
+   `csel`, `psel`, `is_zero`, `add`, `double` have no conditional jump.
+2. valgrind (memcheck) with the key marked as undefined memory, so that every
+   conditional jump and every address made from it is reported (the ctgrind
+   method). For `create` the 32 random bytes are marked. For a stored key it
+   is marked once its JSON has been read (`notes/after_parse.py`), and the
+   public key and the signature as public again when they are finished.
+3. Instructions executed (callgrind) for 4 keys each: `create`, `json` and
+   `cose` the same number for all 4; `assert` 2,504,367 for three and
+   2,504,368 for one, one signature being encoded differently. A weak check,
+   on few keys.
+
+Everything valgrind reported:
+
+| Where | What depends on the key | Judgement |
+|---|---|---|
+| `create` (inlined `usable`), 2 jumps | candidate below n; candidate zero | the rejection loop, as in Rust: only a refused, unused candidate goes the other way |
+| `public_point`, 2 jumps | key below n; key zero | whether the stored key is a key at all; Rust refuses the same |
+| `assert`, 4 jumps | key below n; key zero; nonce candidate usable; r or s zero | RFC 6979's retry, as reports/crypto/p256.md says of the source |
+| `entry.put_hex`, 2 loads | table read at each nibble of the key | **a table lookup on secret data**; Rust's `hex` does the same, see "for the owner" |
+
+The comparison with n is the branch-free `lt` as a call and the jump is on
+its answer; the optimiser did not bring back the limb-by-limb branch that
+p256.md found on arm64.
+
+**Reading the key's hex from JSON** is not constant time by address:
+`std.enc.hex_nibble` reads a 256-entry table at each digit (`Val.is_hex`).
+Other jumps in the reader depend on what kind of byte it sees (a quote, a
+backslash, a hex digit or not). valgrind also reports many jumps on lengths
+and positions there; they follow from marking the text whose end the reader
+is looking for. They were not gone through one by one.
+
+Not checked: arm64 (the session before read part of it); other CPUs' builds;
+timing on hardware; the paths where a nonce or a signature is thrown away
+(never met); `pick` and entries that carry a passkey under valgrind;
+micro-architectural leaks. memcheck does not report conditional moves.
+
+## Wipes
+
+`secrets residue`: a child process makes one call, wipes the buffers it was
+given and stops; the parent reads all its writable memory and counts the
+places that hold 8 or more bytes of the key (as bytes, hex, limbs, Montgomery
+form) or, for `assert`, of the nonce and its inverse. Five keys, the same
+result for each. Controls: a child that calls nothing leaves nothing, one
+that does not wipe its input is found every time.
+
+| Call | Blood leaves | Rust leaves |
+|---|---|---|
+| `create` | key limbs on the stack, 1 place, 16 bytes | key on the stack, 5 places, 8 bytes each |
+| JSON read and written | nothing | nothing |
+| COSE key | key limbs on the stack, 4 places, 8 bytes each | nothing |
+| `register` | key limbs on the stack, 1 place, 8 bytes | nothing |
+| `assert` | **the whole key** (limbs) on the stack, 4 places; 8 bytes of the nonce | **the whole nonce** on the stack: 2 places as bytes, 2 as limbs |
+
+- Blood's come from `p256.secret_of`, which gives the scalar by value: the
+  copy the caller names is wiped, the compiler's own are not. In `vpk_assert`
+  one of them (`0x7a0(%rsp)`) is written once and never cleared. This
+  confirms finding 1 of the session before. The source has nothing to wipe
+  them with; it is what the fork's `vulti/scrub` is for. The nonce's 8 bytes
+  were not traced.
+- **Fixed here:** `passkey.Given`, the layer that hands out the caller's
+  random bytes, kept its own copy of them, the new private key among them,
+  and freed it as it was (16 bytes of the key were still on the heap after
+  `create`). It now wipes each byte as it hands it out. The bytes given and
+  their order are the same.
+
+Not checked: a refused key, `pick`, entries, registers, swapped-out pages,
+and anything a trap leaves (a trap skips `defer`).
+
+## Speed and size
+
+Median of 15 runs, 4-core cloud machine under a load of about 1.6; both sides
+read the passkey's JSON and frame the answer (`cargo run --release --bin bench`).
+
+| Operation | Blood | Rust | Blood / Rust |
 |---|---|---|---|
-| `creations` | 50,000 | 381,408 | 0 |
-| `assertions` | 50,000 | 250,000 | 0 |
-| `malformed` | 100,000 | 216,907 | 0 |
-| `passed_over` (new) | 200,000 | 400,000 | 0 |
-| `lists` | 20,000 | 60,000 | 0 |
-| `texts` | 60,000 | 60,000 | 0 |
-| `cbor` | 20,000 | 23,000 | 0 |
-| `known` | 2 tests | | pass |
+| create | 0.8 µs | 41.2 µs | 0.02 |
+| read and write its JSON | 1.0 µs | 1.1 µs | 0.90 |
+| public key (COSE) | 144.9 µs | 41.0 µs | 3.53 |
+| register | 432.3 µs | 122.0 µs | 3.54 |
+| assert (sign in) | 161.7 µs | 89.0 µs | 1.82 |
+| folds, 100 logins | 76.5 µs | 62.2 µs | 1.23 |
 
-Blood tests: 22 passed, 0 failed (one new, for this case).
+`create` is not faster arithmetic: Rust's `SigningKey` also computes the
+public key, which `create` never uses, and Blood's port does not. `folds` in
+Blood is handed the Public Suffix List's answers, Rust looks them up.
 
-## HANDOFF of the session before (macOS arm64; its numbers, now superseded)
+Stripped programs that create, register and assert: baseline 290,968 bytes;
+Blood 783,944 (+492,976); Rust 1,297,096 (+1,006,128). Rough: neither side
+was trimmed to only these functions.
 
-Stopped on 2026-12-25 for a handoff, before the work was complete. Nothing is
-committed: the files are in place in `blood/passkey/`, `harness-passkey/` and
-this report. The root `Cargo.toml` `exclude` list was NOT edited
-(`harness-passkey` has its own `[workspace]` and builds from its own folder).
-
-### State in one line
-
-The whole module is ported and builds; 21 Blood tests pass; the differential
-harness ran at full counts with **one open mismatch** (a damaged passkey JSON
-that Rust reads and Blood refuses, 1 in 30,014 damaged texts). Constant-time
-review is partly done; broken-copy self-test, speed and size are not started.
-
-### Finished and tested (numbers actually seen)
-
-Reference: the real `vulti-core` `passkey.rs` at branch `align-core`, driven
-through its public functions; same random stream on both sides.
-
-| Run | Cases | Comparisons | Mismatches |
-|---|---|---|---|
-| `creations` (passkey JSON with key and credential id, random bytes drawn, COSE key, SPKI, identity, whole registration with attestation object; attestation object and COSE key read and rewritten by `ciborium`) | 50,000 | 381,408 | 0 |
-| `assertions` (signature byte-identical; Blood's verified by the `p256` crate, Rust's by Blood; neither verifies for other data) | 50,000 | 250,000 | 0 |
-| `malformed` (rpIds in every form, handle and hash lengths, credential ids at 0/1023/1024/70000, keys that are no key, damaged passkey JSON, damaged entry lists) | 100,000 | 216,905 | **1** |
-| `lists` (`identities`, `folds`, `pick`) | 20,000 | 60,000 | 0 |
-| `texts` (`base64url`, `client_data_json`, `check_rp_id` through `create`) | 60,000 | 60,000 | 0 |
-| `cbor` (the CBOR writer against `ciborium`) | 20,000 | 23,000 | 0 |
-| `known` (the core's own `tests/known_answers.json` passkey: JSON, COSE, SPKI, signature reproduced by Blood; `vectors_tests.blood` up to date) | 2 tests | | pass |
-
-The first full run of the first five passed with 0 mismatches except
-`malformed`, which stopped on a bug in the test generator (fixed); its full
-rerun gave the one mismatch below. `lists` had 1,233 lists with at least one
-fold and 4,225 picks that picked something, so those are not vacuous.
-
-Blood tests: `blood test` in `blood/passkey`: 21 passed, 0 failed (the five
-unit tests of `passkey.rs`, three from `tests/passkeys.rs`, the hardening
-cases 39c00a8, 6bbea79, d265aea, and 8 known answers made by the Rust plus
-the core's fixture).
-
-### Known failing
-
-`malformed` case 85670: Rust reads a damaged passkey JSON (308 bytes out),
-Blood answers "not a passkey" (code -1, no trap). Not diagnosed. Replay:
-
-    cd harness-passkey
-    VPK_FIRST=85670 VPK_CASES=1 cargo test --offline --release --test differential malformed -- --nocapture
-
-The reader is the copied `sjson.blood` / `entry.blood` (`Passkey.from_json`),
-not new code, so the cause is probably there and would also affect
-`blood/merge`. First step: print which `damaged()` branch case 85670 takes
-(never the key bytes) and reduce it.
-
-### Written but not done
-
-- **Constant-time review: partial.** Disassembled the release arm64 static
-  library. Checked `public_point`, `scalar_into`, and `assert` with
-  `sign_prehash` inlined into `vpk_assert`: no `udiv`/`sdiv`; conditional
-  branches are on lengths (key length 24..32, hash length, buffer sizes), on
-  whether a stored key is valid (zero or not below n: refused, as Rust), on the
-  RFC 6979 retry and r/s zero (already in reports/crypto/p256.md), on public
-  signature bytes, and on runtime flags. Not checked: `create`/`usable` as
-  inlined into `vpk_create`, and no local constant-time checker was looked for.
-- **Findings so far, to confirm:**
-  1. `p256.secret_of` returns the scalar limbs by value and its own copy is
-     never wiped. Inlined into `public_point` that copy sits at a stack slot
-     that is overwritten on the success path only by chance, and is left when
-     the key is refused.
-  2. The key's hex in the JSON is written with a table lookup indexed by each
-     secret nibble (`std.enc.hex_digit_lower`, in the copied `entry.blood`).
-     Rust's `hex` crate does the same.
-- **Found in the Rust (needs the owner):** `check_rp_id` trims, then drops
-  trailing dots, and returns that, while the host check trims again. So
-  `example.com .` is stored as `example.com ` (with the space), and
-  `10.0.0.1 .` is accepted as the rpId `10.0.0.1 `, past the "no IP address"
-  rule of 39c00a8. The port matches this exactly (a Blood test pins it). Such
-  an rpId hashes to nothing a site uses, so severity looks low.
-- Also matched and worth knowing: a stored private key of 24 to 31 bytes is
-  accepted and read with zeros in front (`SecretKey::from_slice`).
-
-### Not started
-
-- Broken copies to prove the harness can fail (planned: flip `FLAG_BS`, emit
-  the COSE map with a 2-byte head, drop the rejection loop in `create`).
-- Speed (Blood vs Rust) and added binary size. Only number: the release
-  cdylib is 550,577 bytes, the static library 1,828,208.
-- Rust's `Debug` for `Passkey` is not ported byte for byte (`passkey.show` is
-  a redacted stand-in, not compared).
-- The task named "flags and counters" and CBOR parsing as inputs: the module
-  has neither. Flags are fixed (0x1d, 0x5d), the counter is always 0, and
-  `passkey.rs` only writes CBOR (ciborium is used by its tests alone). The
-  CBOR written: unsigned and negative integers, byte strings, text strings
-  and map heads, shortest head each. Nothing is parsed.
-- No WebAuthn spec vectors exist in the cached crate sources (searched).
-
-### Design decisions the next person should know
+## Design decisions the next person should know
 
 - **Signing is deterministic RFC 6979**, no added randomness (`Signer::sign`
   in `ecdsa` 0.17.0), so randomness is an input only to `create`.
@@ -156,47 +214,76 @@ not new code, so the cause is probably there and would also affect
   the harness supplies it from the `psl` crate. `check_rp_id` needs no list.
 - **Copies** (made by `harness-passkey/sync-copies.sh`, `--check` verifies):
   `blood/p256/{mont,params,point,ecdsa}.blood` at 3cac255 as `p256_*.blood`
-  (namespace `passkey.p256`); `blood/sjson/sjson.blood` at 70ec577;
+  (namespace `passkey.p256`); `blood/sjson/sjson.blood` at 70ec577,
+  with this package's patch (case 85670);
   `blood/merge/entry.blood` at 70ec577; the IP-address part of
   `blood/merge/quick.blood` at 70ec577 as `ip.blood`. The existing Blood code
   for passkey (the type and its JSON in `entry.blood`) is used as is. No
   primitive was written.
-- New code: `passkey.blood` (595 lines), `sites.blood` (224), `given.blood`
-  (31), `seam.blood` (332), `passkey_tests.blood` (452), generated
-  `vectors_tests.blood` (51). Harness: `src/lib.rs` 429, `src/vectors.rs`
-  101, `tests/differential.rs` 785, `tests/known.rs` 31.
 
-### Rebuild and rerun
+New code of this package: `passkey.blood`, `sites.blood`, `given.blood`,
+`seam.blood`, the tests, and the patch of `sjson.blood`.
 
-Needs Blood 0.0.22 (`BLOOD_VERSION`) and the Vulti checkout at branch
-`align-core`. `harness-passkey/Cargo.toml` and `src/vectors.rs` name it by an
-absolute path on the original machine,
-`/Users/dev/Dev/Vulti/worktrees/align-core/crates/vulti-core`: change both.
-`Cargo.lock` is a copy of that checkout's.
+## Rebuild and rerun
 
-    cd blood/passkey && blood test                       # 21 tests
-    harness-passkey/build-blood.sh                       # library into target/m-passkey/blood
+    harness-passkey/build-blood.sh                 # library into target/m-passkey/blood
+    (cd blood/passkey && blood test)               # 22 tests
     cd harness-passkey
-    export CARGO_TARGET_DIR=../target/m-passkey
-    cargo test --offline --release -- --nocapture        # all; about 4 minutes
-    VPK_PERCENT=5 cargo test --offline --release         # a quick pass
-    cargo run --offline --release --bin gen_vectors -- ../blood/passkey/vectors_tests.blood
+    export CARGO_TARGET_DIR=$PWD/../target/m-passkey
+    cargo fetch --locked                           # once: vulti-core at 3f6bfc16
+    cargo test --offline --release -- --nocapture  # all, about 70 s after building
+    VPK_PERCENT=5 cargo test --offline --release   # a quick pass
+    ./broken-copies.sh <empty folder>
+    cargo build --offline --release --bins
+    R=$CARGO_TARGET_DIR/release
+    $R/bench
+    $R/secrets residue
+    objdump -dr --no-show-raw-insn ../target/m-passkey/blood/libvpk_passkey.a > code.s
+    notes/ct_x86.py -v code.s public_point 'p256.*' 'seam.vpk_*'
+    valgrind --error-limit=no $R/secrets mark blood create     # or rust; json, cose, register, assert
+    valgrind --vgdb-error=0 --log-file=LOG $R/secrets plain blood assert &
+    gdb -batch -x notes/after_parse.py $R/secrets
+    valgrind --tool=callgrind --toggle-collect='secrets::call*' $R/secrets plain blood json 3
 
-Constant-time notes: `harness-passkey/notes/ct.py <otool -tv output> <function names>`
-counts conditional branches and divisions per function;
-`objdump -d -r --no-show-raw-insn target/m-passkey/blood/libvpk_passkey.a`
-gives the call targets.
+`notes/ct.py` is the same reading for macOS's `otool -tv` (arm64).
 
-### Exact next steps
+## For the owner
 
-1. Diagnose case 85670; fix in the source of the copy if it is the reader's.
-2. Rerun everything at full counts and replace the table above.
-3. Broken copies, speed, size.
-4. Finish the constant-time pass (`vpk_create`), confirm the two findings.
-5. Add `harness-passkey` to the root `Cargo.toml` `exclude` list.
+Nothing was changed in the Rust. The port matches it in all of these.
 
-### Fitness so far
+1. **`check_rp_id` and the trailing space** (known). The rule is pinned by the
+   harness: a copy of the port that trims once more after the dots differs
+   from the Rust in 223 of 6,000 text cases, and in one list `pick` finds a
+   passkey for an rpId where the Rust finds none. So a corrected Rust will
+   answer differently for a passkey already stored with the space: `pick`
+   would no longer find it under the name it was stored with. The Blood port
+   must then be changed too, or this harness will fail against the new Rust.
+2. **A stored key of 24 to 31 bytes** (known). Confirmed on 6,237 signatures
+   of the default seed: Rust reads such a key with zeros in front and signs
+   with it, and the signatures verify.
+3. **Hex by table lookup on secret nibbles** (known). Confirmed in the Rust's
+   compiled code: valgrind reports two loads at addresses made from the key in
+   `passkey::hex_bytes::serialize` when `create`'s passkey is written as JSON,
+   and no other address made from the key there. Blood's writer has the same
+   two.
+4. **New: the Rust leaves the whole signing nonce on the stack** after
+   `Passkey::assert` (32 bytes, 5 of 5 keys, this harness's release build:
+   opt-level 3, LTO, x86-64). With the signature, which the site gets, the
+   nonce gives the private key. It takes someone who can read the process's
+   memory, who may well find the key itself in an unlocked vault, so severity
+   looks low. It comes from the `p256`/`ecdsa`/`rfc6979` crates, not from
+   `passkey.rs`; which one was not traced, nor whether the shipped builds do
+   the same. Blood's port is worse: it leaves the key itself.
+5. **The Blood JSON reader refuses what serde reads** (case 85670) in
+   `blood/sjson` and every other package's copy of it. Only stored or
+   received JSON with invalid UTF-8 in a member no version knows is affected,
+   but the rule is that nothing stored may be read differently. The fix is
+   `harness-passkey/sjson-passed-over.patch`; whoever owns `blood/sjson` can
+   apply it there, and then the patch step in `sync-copies.sh` goes away.
 
-Not yet fit to stand in for the Rust module even inside the experiment: one
-accept/reject difference on stored JSON is open, and that is exactly the kind
-that makes stored data read differently.
+## Fitness
+
+Inside the experiment it answers as the Rust does in every case tried, on two
+seeds. It is not fit for anything else: it leaves the private key on the
+stack, its constant-time review rests on one build for one CPU family, and it
+is two to four times slower where it computes on the curve.

@@ -5,27 +5,36 @@
 // caller that draws from the system (blood/keys) would hand them on.
 //
 // NOT a generator: the bytes are used once each, in order, and when they
-// give out every later call fails. Whoever provides it wipes nothing here:
-// the bytes it was given are its caller's.
+// give out every later call fails. A new key is among them, so each is wiped
+// here as it is handed out. Those never asked for are not.
 namespace passkey
 
-@derive(Copy) priv struct At { priv at: u64 }
+priv struct Left { priv at: u64, priv bytes: Vec<u8> }
 
-fn advance(state: std.sync.Shared<std.sync.Mutex<At>>, n: u64) -> u64 {
-    std.sync.Shared.with_mutex<At, u64>(state, |mut st: At| -> u64 {
+fn hold(move bytes: Vec<u8>) -> std.sync.Shared<std.sync.Mutex<Left>> {
+    std.sync.Shared.new_mutex<Left>(Left { at: 0, bytes: move bytes })
+}
+
+/// The next `n` bytes, wiped where they lay; none when fewer are left.
+fn take(state: std.sync.Shared<std.sync.Mutex<Left>>, n: u64) -> Vec<u8> {
+    std.sync.Shared.with_mutex<Left, Vec<u8>>(state, |mut st: Left| -> Vec<u8> {
         let from = st.at
+        if n > st.bytes.len() - from { return [] }
+        let out = vec_of(st.bytes.view_of()[from..from + n])
+        std.mem.volatile_zero_slice(mut st.bytes[from..from + n])
         st.at = from + n
-        from
+        out
     })
 }
 
 /// `bytes`, in order. A call for more than are left fails and gives none.
 pub layer Given(move bytes: Vec<u8>): Rng {
-    let state: std.sync.Shared<std.sync.Mutex<At>> = std.sync.Shared.new_mutex<At>(At { at: 0 })
+    let state: std.sync.Shared<std.sync.Mutex<Left>> = hold(move bytes)
     fn fill(mut buf: [u8]) -> i32 {
-        let from = advance(state, buf.len())
-        if from > bytes.len() || buf.len() > bytes.len() - from { return -1 }
-        let _ = std.slice.copy_bytes(mut buf, bytes.view_of()[from..from + buf.len()])
+        let got = take(state, buf.len())
+        if got.len() != buf.len() { return -1 }
+        let _ = std.slice.copy_bytes(mut buf, got)
+        std.Vec.zeroize(mut got)
         0
     }
 }
