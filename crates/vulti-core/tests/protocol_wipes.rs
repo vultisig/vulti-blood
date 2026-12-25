@@ -72,7 +72,9 @@ fn freed_with<T>(secret: &[u8], run: impl FnOnce() -> T) -> usize {
     SECRET.with(|s| unsafe { (&mut *s.get())[..secret.len()].copy_from_slice(secret) });
     FOUND.with(|f| f.set(0));
     LEN.with(|l| l.set(secret.len()));
-    drop(run());
+    // Opaque to the optimiser: it may drop writes to a block that is about to
+    // be freed, and then a secret in `run`'s result would never be there.
+    drop(std::hint::black_box(run()));
     LEN.with(|l| l.set(0));
     FOUND.with(|f| f.get())
 }
