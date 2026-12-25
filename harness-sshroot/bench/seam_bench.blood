@@ -1,7 +1,8 @@
 // EXPERIMENT, not shipped: the operations of this package run again and again
-// inside Blood, FOR THE BENCHMARK ONLY (../../harness-sshroot/src/bin/
-// bench.rs). What they work on is read before the clock starts, as on the
-// Rust side, so the time is the operation's own.
+// inside Blood, FOR THE BENCHMARK ONLY (../src/bin/bench.rs), which builds it
+// with the package into a library of its own. What they work on is read before
+// the clock starts, as on the Rust side. Each has a small loop of its own, over
+// EIGHT inputs in turn.
 namespace sshroot.seam_bench
 
 extern service Clock {
@@ -9,111 +10,234 @@ extern service Clock {
     fn tick(start: i32) -> i32 = "vr_host_tick";
 }
 
-fn text(b: [u8]) -> str { std.text.from_utf8_lossy(b) }
+fn owned(b: [u8]) -> std.bytes.Bytes {
+    let one = std.bytes.Bytes.with_capacity(b.len())
+    one.push_bytes(b)
+    one
+}
 
-// Each a small loop of its own, as the Rust side has it.
-@inline(never)
-fn t_parse(reps: u64, data: [u8], key: [u8]) fails { sshroot.Error } { for _ in 0..reps { let _ = sshroot.ssh.Signable.parse(data, key)?.bytes().len().black_box() } }
+/// The pieces of `b`, each after its length (4 bytes, big-endian).
+fn parts(b: [u8]) -> Vec<std.bytes.Bytes> {
+    let r = std.bytes.Reader.new(b)
+    let out: Vec<std.bytes.Bytes> = []
+    while !r.is_empty() {
+        let .Some(n) = r.u32_be() else { break }
+        let .Some(p) = r.take(n.to_u64()) else { break }
+        out.push(owned(p))
+    }
+    out
+}
 
-@inline(never)
-fn t_line(reps: u64, blob: [u8], said: str) fails { sshroot.Error } { for _ in 0..reps { let _ = sshroot.ssh.authorized_key(blob, said)?.len().black_box() } }
+fn texts(b: [u8]) -> Vec<str> {
+    let out: Vec<str> = []
+    for p in parts(b) { out.push(std.text.from_utf8_lossy(p.view_of())) }
+    out
+}
 
-@inline(never)
-fn t_of_line(reps: u64, line: str) fails { sshroot.Error } { for _ in 0..reps { let _ = sshroot.ssh.authorized_key_blob(line)?.len().black_box() } }
-
-@inline(never)
-fn t_print(reps: u64, blob: [u8]) { for _ in 0..reps { let _ = sshroot.ssh.fingerprint(blob).len().black_box() } }
-
-@inline(never)
-fn t_ec_blob(reps: u64, p: [u8]) fails { sshroot.Error } { for _ in 0..reps { let _ = sshroot.ssh.ecdsa_p256_blob(p)?.len().black_box() } }
-
-@inline(never)
-fn t_ec_sig(reps: u64, der: [u8]) fails { sshroot.Error } { for _ in 0..reps { let _ = sshroot.ssh.ecdsa_p256_signature(der)?.len().black_box() } }
-
-@inline(never)
-fn t_request(reps: u64, body: [u8]) { for _ in 0..reps { let _ = (sshroot.ssh.agent_request(body) is .Sign { .. }).black_box() } }
-
-@inline(never)
-fn t_identities(reps: u64, all: [sshroot.ssh.Identity]) { for _ in 0..reps { let _ = sshroot.ssh.agent_identities(all).len().black_box() } }
-
-@inline(never)
-fn t_answer(reps: u64, sig: [u8]) { for _ in 0..reps { let _ = sshroot.ssh.agent_signature(sig).len().black_box() } }
+struct Keys { all: Vec<sshroot.ssh.Identity> }
+@derive(Copy) struct Raw { b: [u8; 32] }
 
 @inline(never)
-fn t_ed_blob(reps: u64, key: [u8; 32]) { for _ in 0..reps { let _ = sshroot.ssh.ed25519_blob(key).len().black_box() } }
+fn t_parse(reps: u64, d: [std.bytes.Bytes], k: [std.bytes.Bytes]) fails { sshroot.Error } {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = sshroot.ssh.Signable.parse(d[i].view_of(), k[i].view_of())?.bytes().len().black_box()
+    }
+}
 
-/// What needs no root: a and b by the operation.
+@inline(never)
+fn t_line(reps: u64, b: [std.bytes.Bytes], said: [str]) fails { sshroot.Error } {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = sshroot.ssh.authorized_key(b[i].view_of(), said[i])?.len().black_box()
+    }
+}
+
+@inline(never)
+fn t_of_line(reps: u64, line: [str]) fails { sshroot.Error } {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = sshroot.ssh.authorized_key_blob(line[i])?.len().black_box()
+    }
+}
+
+@inline(never)
+fn t_print(reps: u64, b: [std.bytes.Bytes]) {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = sshroot.ssh.fingerprint(b[i].view_of()).len().black_box()
+    }
+}
+
+@inline(never)
+fn t_ec_blob(reps: u64, p: [std.bytes.Bytes]) fails { sshroot.Error } {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = sshroot.ssh.ecdsa_p256_blob(p[i].view_of())?.len().black_box()
+    }
+}
+
+@inline(never)
+fn t_ec_sig(reps: u64, der: [std.bytes.Bytes]) fails { sshroot.Error } {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = sshroot.ssh.ecdsa_p256_signature(der[i].view_of())?.len().black_box()
+    }
+}
+
+@inline(never)
+fn t_request(reps: u64, body: [std.bytes.Bytes]) {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = (sshroot.ssh.agent_request(body[i].view_of()) is .Sign { .. }).black_box()
+    }
+}
+
+@inline(never)
+fn t_identities(reps: u64, k: [Keys]) {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = sshroot.ssh.agent_identities(k[i].all).len().black_box()
+    }
+}
+
+@inline(never)
+fn t_answer(reps: u64, s: [std.bytes.Bytes]) {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = sshroot.ssh.agent_signature(s[i].view_of()).len().black_box()
+    }
+}
+
+@inline(never)
+fn t_ed_blob(reps: u64, k: [Raw]) {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = sshroot.ssh.ed25519_blob(k[i].b).len().black_box()
+    }
+}
+
+/// What needs no root: a and b by the operation, eight pieces each.
 fn plain(op: u32, reps: u64, a: [u8], b: [u8]) needs { Clock } fails { sshroot.Error } {
-    let said = text(b)
-    let line = if op == 3 { text(a) } else { "" }
-    let key: [u8; 32] = [0; 32]
-    if op == 10 { let _ = std.slice.copy_bytes(mut key, a) }
-    let all: Vec<sshroot.ssh.Identity> = []
+    let (pa, pb) = (parts(a), parts(b))
+    let (ta, tb) = (texts(a), texts(b))
+    let raw: Vec<Raw> = []
+    let keys: Vec<Keys> = []
+    if op == 10 { for p in pa { raw.push(Raw { b: sshroot.seam.a32(p.view_of()) }) } }
     if op == 8 {
-        for _ in 0..10 {
-            let blob = std.bytes.Bytes.with_capacity(a.len())
-            blob.push_bytes(a)
-            all.push(sshroot.ssh.Identity { blob: move blob, comment: text(b) })
+        for i in 0..8u64 {
+            let all: Vec<sshroot.ssh.Identity> = []
+            for j in 0..10u64 { all.push(sshroot.ssh.Identity { blob: pa[(i + j) & 7].clone(), comment: tb[(i + j) & 7].clone() }) }
+            keys.push(Keys { all: move all })
         }
     }
     let _ = Clock.tick(1)
     if op == 1 {
-        t_parse(reps, a, b)?
+        t_parse(reps, pa, pb)?
     } else if op == 2 {
-        t_line(reps, a, said)?
+        t_line(reps, pa, tb)?
     } else if op == 3 {
-        t_of_line(reps, line)?
+        t_of_line(reps, ta)?
     } else if op == 4 {
-        t_print(reps, a)
+        t_print(reps, pa)
     } else if op == 5 {
-        t_ec_blob(reps, a)?
+        t_ec_blob(reps, pa)?
     } else if op == 6 {
-        t_ec_sig(reps, a)?
+        t_ec_sig(reps, pa)?
     } else if op == 7 {
-        t_request(reps, a)
+        t_request(reps, pa)
     } else if op == 8 {
-        t_identities(reps, all)
+        t_identities(reps, keys)
     } else if op == 9 {
-        t_answer(reps, a)
+        t_answer(reps, pa)
     } else if op == 10 {
-        t_ed_blob(reps, key)
+        t_ed_blob(reps, raw)
     } else {
         fail .Malformed
     }
     let _ = Clock.tick(0)
 }
 
-/// What a member does with its share of the root.
-fn signing(op: u32, reps: u64, share: sshroot.root.RootShare, key_id: [u8], data: [u8], key: [u8], random: [u8; 64], cs: sshroot.root.Parts, zs: sshroot.root.Parts, other: [u8])
-    needs { Clock } fails { sshroot.Error }
-{
+/// One signature's inputs.
+struct Round {
+    key_id: std.bytes.Bytes,
+    message: sshroot.ssh.Signable,
+    random: [u8; 64],
+    cs: sshroot.root.Parts,
+    zs: sshroot.root.Parts,
+    other: std.bytes.Bytes,
+}
+
+@inline(never)
+fn t_public_key(reps: u64, s: sshroot.root.RootShare, x: [Round]) fails { sshroot.Error } {
+    for r in 0..reps { let _ = sshroot.root.public_key(s.public(), x[r & 7].key_id.view_of())?[0].black_box() }
+}
+
+@inline(never)
+fn t_commit(reps: u64, s: sshroot.root.RootShare, x: [Round]) fails { sshroot.Error } {
     let c: [u8; 64] = [0; 64]
+    for r in 0..reps { sshroot.root.commit(s, x[r & 7].key_id.view_of(), x[r & 7].random, mut c)?.discard() }
+}
+
+/// Nonces sign once: each round has its own, and so has Rust's.
+@inline(never)
+fn t_sign(reps: u64, s: sshroot.root.RootShare, x: [Round]) fails { sshroot.Error } {
+    let c: [u8; 64] = [0; 64]
+    for r in 0..reps {
+        let i = r & 7
+        let n = sshroot.root.commit(s, x[i].key_id.view_of(), x[i].random, mut c)?
+        let _ = sshroot.root.sign_share(s, x[i].key_id.view_of(), x[i].message, x[i].cs, move n)?[0].black_box()
+    }
+}
+
+@inline(never)
+fn t_cosign(reps: u64, s: sshroot.root.RootShare, x: [Round]) fails { sshroot.Error } {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = sshroot.root.cosign(s, x[i].key_id.view_of(), x[i].message, 1, x[i].other.view_of(), x[i].random)?.share[0].black_box()
+    }
+}
+
+@inline(never)
+fn t_aggregate(reps: u64, s: sshroot.root.RootShare, x: [Round]) fails { sshroot.Error } {
+    for r in 0..reps {
+        let i = r & 7
+        let _ = sshroot.root.aggregate(s.public(), x[i].key_id.view_of(), x[i].message, x[i].cs, x[i].zs)?[0].black_box()
+    }
+}
+
+/// What a member does with its share of the root.
+fn signing(op: u32, reps: u64, s: sshroot.root.RootShare, x: [Round]) needs { Clock } fails { sshroot.Error } {
+    let _ = Clock.tick(1)
     if op == 20 {
-        let _ = Clock.tick(1)
-        for _ in 0..reps { let _ = sshroot.root.public_key(share.public(), key_id)?[0].black_box() }
+        t_public_key(reps, s, x)?
     } else if op == 21 {
-        let _ = Clock.tick(1)
-        for _ in 0..reps { sshroot.root.commit(share, key_id, random, mut c)?.discard() }
+        t_commit(reps, s, x)?
     } else if op == 22 {
-        // Nonces sign once: each round has its own, and so has Rust's.
-        let message = sshroot.ssh.Signable.parse(data, key)?
-        let _ = Clock.tick(1)
-        for _ in 0..reps {
-            let n = sshroot.root.commit(share, key_id, random, mut c)?
-            let _ = sshroot.root.sign_share(share, key_id, message, cs, move n)?[0].black_box()
-        }
+        t_sign(reps, s, x)?
     } else if op == 23 {
-        let message = sshroot.ssh.Signable.parse(data, key)?
-        let _ = Clock.tick(1)
-        for _ in 0..reps { let _ = sshroot.root.cosign(share, key_id, message, 1, other, random)?.share[0].black_box() }
+        t_cosign(reps, s, x)?
     } else if op == 24 {
-        let message = sshroot.ssh.Signable.parse(data, key)?
-        let _ = Clock.tick(1)
-        for _ in 0..reps { let _ = sshroot.root.aggregate(share.public(), key_id, message, cs, zs)?[0].black_box() }
+        t_aggregate(reps, s, x)?
     } else {
         fail .Malformed
     }
     let _ = Clock.tick(0)
+}
+
+fn rounds(key_id: [u8], data: [u8], key: [u8], random: [u8], commitments: [u8], shares: [u8], other: [u8]) -> Vec<Round> fails { sshroot.Error } {
+    let (ks, ds, bs, rs) = (parts(key_id), parts(data), parts(key), parts(random))
+    let (cs, zs, os) = (parts(commitments), parts(shares), parts(other))
+    let out: Vec<Round> = []
+    for i in 0..8u64 {
+        let .Some(c) = sshroot.seam.parts_of(cs[i].view_of()) else { fail .Malformed }
+        let .Some(z) = sshroot.seam.parts_of(zs[i].view_of()) else { fail .Malformed }
+        out.push(Round {
+            key_id: ks[i].clone(), message: sshroot.ssh.Signable.parse(ds[i].view_of(), bs[i].view_of())?,
+            random: sshroot.seam.a64(rs[i].view_of()), cs: move c, zs: move z, other: os[i].clone(),
+        })
+    }
+    out
 }
 
 @export("vr_bench")
@@ -125,12 +249,10 @@ pub fn vr_bench(op: u32, reps: u64, share: [u8], key_id: [u8], data: [u8], key: 
                 1
             } catch { e => sshroot.seam.code(e) }
         }
-        let .Some(cs) = sshroot.seam.parts_of(commitments) else { return -1 }
-        let .Some(zs) = sshroot.seam.parts_of(shares) else { return -1 }
-        if random.len() != 64 { return -1 }
+        let x = try { rounds(key_id, data, key, random, commitments, shares, other)? } catch { e => return sshroot.seam.code(e) }
         let s = try { sshroot.seam.share_of(share)? } catch { e => return sshroot.seam.code(e) }
         let r: i64 = try {
-            signing(op, reps, s, key_id, data, key, sshroot.seam.a64(random), cs, zs, other)?
+            signing(op, reps, s, x)?
             1
         } catch { e => sshroot.seam.code(e) }
         s.wipe()

@@ -9,8 +9,8 @@
 //!       Runs each operation over a stretch of stack filled with a pattern
 //!       and looks for its secrets there: what the wipes left.
 //!
-//! The modules without a Blood port run in the harness, on the same stack:
-//! what THEY leave is found too. The keys of a session are made before.
+//! Interpolating `k` runs in the harness, on the same stack: what THAT leaves
+//! is found too. The keys of a session are made before.
 //!
 //! Nothing here prints a secret: only names and counts.
 
@@ -216,6 +216,105 @@ fn find(hay: &[u8], needle: &[u8]) -> usize {
     hay.windows(needle.len()).filter(|w| *w == needle).count()
 }
 
+/// p of P-384, big-endian.
+const P: &str = "fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff";
+
+/// x * 2^384 mod p, all big-endian: a coordinate's Montgomery form.
+fn mont_p(x: &[u8]) -> Vec<u8> {
+    let p = hex::decode(P).unwrap();
+    let mut x = x.to_vec();
+    for _ in 0..384 {
+        let mut carry = 0;
+        for b in x.iter_mut().rev() {
+            (*b, carry) = ((*b << 1) | carry, *b >> 7);
+        }
+        if carry == 1 || x >= p {
+            let mut borrow = 0i16;
+            for (a, b) in x.iter_mut().zip(&p).rev() {
+                let d = *a as i16 - *b as i16 - borrow;
+                (*a, borrow) = (d as u8, (d < 0) as i16);
+            }
+        }
+    }
+    x
+}
+
+type Named = Vec<(String, Vec<u8>)>;
+
+/// A coordinate in the forms it is computed with.
+fn coordinate(name: &str, point: &p384::PublicKey) -> Named {
+    let x = &up::ec(point)[1..];
+    let le = |b: &[u8]| b.iter().rev().copied().collect::<Vec<u8>>();
+    vec![(name.to_string(), x.to_vec()), (format!("{name}, words"), le(x)), (format!("{name}, Montgomery"), le(&mont_p(x)))]
+}
+
+/// What an operation works out from its secrets and that gives them, or what
+/// they protect, by itself: agreed points, the products of a signature, keys
+/// of one use. Made with the crates, from what the operation was given and
+/// what it answered. (Rust draws the same random bytes and answers the same,
+/// but in `sign_retirement`, where it signs another message: see there.)
+fn derived(op: &str, c: &Case, answer: &[u8], scalar384: &dyn Fn(&str, &[u8]) -> Named) -> Named {
+    use sha2::Digest;
+    let sc = |b: &[u8]| -> p384::Scalar { Option::from(p384::Scalar::from_repr(p384::FieldBytes::try_from(b).unwrap())).unwrap() };
+    let times = |r: &[u8], x: p384::Scalar| {
+        p384::PublicKey::from_affine((p384::PublicKey::from_sec1_bytes(r).unwrap().to_projective() * x).to_affine()).unwrap()
+    };
+    let share = |i: usize| -> p384::Scalar {
+        let v = serde_json::to_value(&c.setup.shares[i]).unwrap();
+        serde_json::from_value(v["secret"].clone()).unwrap()
+    };
+    // Ids 1 and 2 at zero: 2 and -1.
+    let (a, b) = (share(0).double(), -share(1));
+    let x = a + b;
+    let key = |label: &[u8]| sha2::Sha256::new().chain_update(label).chain_update(c.v.keys.author()).finalize().to_vec();
+    match op {
+        "create" | "unlock" | "restore" => {
+            assert_eq!(up::ec(&p384::PublicKey::from_secret_scalar(&p384::NonZeroScalar::new(x).unwrap())), up::ec(&c.v.group));
+            let w = if op == "create" {
+                let from = answer.iter().position(|b| *b == b'{').unwrap();
+                let v: serde_json::Value = serde_json::Deserializer::from_slice(&answer[from..]).into_iter().next().unwrap().unwrap();
+                hex::decode(v["wrapped_m"].as_str().unwrap()).unwrap()
+            } else {
+                hex::decode(&c.v.public.wrapped_m).unwrap()
+            };
+            let z = times(&w[1..50], x);
+            let k: [u8; 32] = c.setup.k.to_repr().into();
+            let info = [&b"vulti/vault-key/v3"[..], &w[1..50], &up::ec(&c.v.group)].concat();
+            let mut wrap = vec![0; 32];
+            hkdf::Hkdf::<sha2::Sha256>::new(None, &[&up::ec(&z)[..], &k].concat()).expand(&info, &mut wrap).unwrap();
+            let mut v = coordinate("x R", &z);
+            v.push(("wrap key".into(), wrap));
+            if op == "restore" {
+                v.extend(scalar384("x", &x.to_repr()));
+                v.extend(scalar384("share 1", &share(0).to_repr()));
+                v.extend(scalar384("share 2", &share(1).to_repr()));
+                v.extend(scalar384("share 1 times its coefficient", &a.to_repr()));
+                v.extend(scalar384("share 2 times its coefficient", &b.to_repr()));
+            }
+            v
+        }
+        "save" => coordinate("e R", &times(&answer[1..50], sc(&c.v.keys.0[..48]))),
+        "open_record" => coordinate("e R", &times(&c.record[1..50], sc(&c.v.keys.0[..48]))),
+        "seal_local" | "open_local" => vec![("local key".into(), key(b"vulti/local/v1/label"))],
+        "cosign_proof" => vec![("proof key".into(), key(b"vulti/cosign-request/v1"))],
+        "sign_retirement" => {
+            let (r, s) = (sc(&answer[..48]), sc(&answer[48..96]));
+            let d = sc(&c.v.keys.0[176..224]);
+            let z = <p384::Scalar as p384::elliptic_curve::ops::Reduce<p384::FieldBytes>>::reduce(&sha2::Sha384::digest(b"a message"));
+            let inverse = s * Option::<p384::Scalar>::from((z + r * d).invert()).unwrap();
+            let nonce: p384::Scalar = Option::from(inverse.invert()).unwrap();
+            // The nonce is the one: its point's x is r.
+            let point = p384::PublicKey::from_secret_scalar(&p384::NonZeroScalar::new(nonce).unwrap());
+            assert!(up::ec(&point)[1..] == answer[..48]);
+            [("nonce", nonce), ("1/nonce", inverse), ("r d", r * d), ("z + r d", z + r * d)]
+                .iter()
+                .flat_map(|(n, x)| scalar384(n, &x.to_repr()))
+                .collect()
+        }
+        _ => vec![],
+    }
+}
+
 fn residue() {
     let c = case();
     let mut copy = vec![0u8; AREA];
@@ -272,7 +371,8 @@ fn residue() {
         secrets.push(("k, Montgomery".into(), words(mont)));
         secrets.push(("password".into(), PASSWORD.into()));
         // Once before, so that nothing is set up while it is looked at.
-        blood_does(op, &c, &s).unwrap();
+        let answer = blood_does(op, &c, &s).unwrap();
+        secrets.extend(derived(op, &c, &answer.1, &scalar384));
         let show = |copy: &[u8]| -> String {
             let all: Vec<String> = secrets
                 .iter()
