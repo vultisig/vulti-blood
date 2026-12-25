@@ -83,7 +83,8 @@ fn records() {
         match r.below(8) {
             0 => plain = serde_json::to_vec(&serde_json::json!({ "body": body })).unwrap(),
             1 => plain = serde_json::to_vec(&serde_json::json!([body, auth])).unwrap(),
-            2 | 3 => plain = gen::damage(r, &plain),
+            2 => plain = gen::damage(r, &plain),
+            3 => plain = gen::reshape(r, &plain),
             _ => {}
         }
         let aad: &[u8] = if r.one_in(12) { b"vulti/backup/v1" } else { ENTRY_AAD };

@@ -276,3 +276,61 @@ pub fn credential(r: &mut Rng) -> Credential {
         home: if r.one_in(3) { site(r) } else { String::new() },
     }
 }
+
+/// `json` with one value in it another (of another type, mostly), a member
+/// gone, twice or unknown, or an object as the list of its values: still
+/// JSON, and read as serde reads the type or refused. (`damage` changes
+/// bytes, and seldom gives JSON of another shape.)
+pub fn reshape(r: &mut Rng, json: &[u8]) -> Vec<u8> {
+    use serde_json::{json, Value};
+    fn count(v: &Value) -> u64 {
+        1 + match v {
+            Value::Object(m) => m.values().map(count).sum(),
+            Value::Array(l) => l.iter().map(count).sum(),
+            _ => 0,
+        }
+    }
+    fn at<'a>(v: &'a mut Value, n: &mut u64) -> Option<&'a mut Value> {
+        if *n == 0 {
+            return Some(v);
+        }
+        *n -= 1;
+        match v {
+            Value::Object(m) => m.values_mut().find_map(|x| at(x, n)),
+            Value::Array(l) => l.iter_mut().find_map(|x| at(x, n)),
+            _ => None,
+        }
+    }
+    let mut v: Value = serde_json::from_slice(json).unwrap();
+    let mut n = r.below(count(&v));
+    let to = r.pick(&[json!(null), json!(null), json!(true), json!(0), json!(-1), json!(1.5), json!(256), json!(""), json!("a"), json!([]), json!({}), json!(["a"])]).clone();
+    let kind = r.below(8);
+    let twice = format!("\"{}\":{},", r.pick(&["id", "username", "recent", "totp", "digits", "body", "nobody"]), to);
+    let x = at(&mut v, &mut n).expect("a value there is");
+    match kind {
+        0 => {
+            if let Value::Object(m) = x {
+                let keys: Vec<String> = m.keys().cloned().collect();
+                if !keys.is_empty() {
+                    m.remove(r.pick(&keys));
+                }
+            }
+        }
+        1 => {
+            if let Value::Object(m) = x {
+                // In the order the type has them, which `json` was written in.
+                let text = String::from_utf8_lossy(json);
+                let mut all: Vec<(&String, &Value)> = m.iter().collect();
+                all.sort_by_key(|(k, _)| text.find(&format!("\"{k}\":")));
+                *x = Value::Array(all.into_iter().map(|(_, v)| v.clone()).collect());
+            }
+        }
+        2 => {
+            // A member before the others, perhaps one that comes again.
+            let b = serde_json::to_vec(&v).unwrap();
+            return [b"{", twice.as_bytes(), &b[1..]].concat();
+        }
+        _ => *x = to,
+    }
+    serde_json::to_vec(&v).unwrap()
+}

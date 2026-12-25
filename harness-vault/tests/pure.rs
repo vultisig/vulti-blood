@@ -82,8 +82,8 @@ fn entries_alone() {
     });
 }
 
-/// Entries, quick-tier logins and vaults as JSON: whole, damaged once to
-/// three times.
+/// Entries, quick-tier logins and vaults as JSON: whole, with bytes changed,
+/// or with a value, a member or the shape of an object another.
 #[test]
 fn json_read_and_written() {
     let state = |r: &mut Rng| {
@@ -92,7 +92,11 @@ fn json_read_and_written() {
     };
     run("json_read_and_written", 3, 200_000, state, |vaults, r, t| {
         let one = |t: &mut run::Tally, r: &mut Rng, what: &str, op: i64, whole: Vec<u8>, read: &dyn Fn(&[u8]) -> Option<Vec<u8>>| {
-            let j = if r.one_in(4) { whole } else { gen::damage(r, &whole) };
+            let j = match r.below(4) {
+                0 => whole,
+                1 => gen::damage(r, &whole),
+                _ => gen::reshape(r, &whole),
+            };
             let rust = read(&j);
             t.count(&format!("{what}_{}", if rust.is_some() { "read" } else { "refused" }));
             t.same(what, &blood::call(op, 0, &[&j]), &opt(rust));

@@ -152,9 +152,17 @@ fn fill(mut out: [u8]) needs { vault.shares.Vc } fails { Error } {
 const STACK: u64 = 98304
 
 /// The second half of seal3.rs's `off_the_stack`: overwrites the stack below
-/// its caller, where the call before left its copies of scalars and keys.
+/// its caller, where the call before left its copies of scalars and keys. What
+/// it gives is read back at a place the compiler cannot know, and the caller
+/// keeps it: with the wipe alone the optimiser saw a function without an
+/// effect and left out the CALL in `create` (read in the x86-64 code; found
+/// first in blood/emergency).
 @inline(never)
-fn overwrite_the_stack() {
+fn overwrite() -> u64 {
     let below: [u8; 98304] = [0; 98304]
     std.mem.volatile_zero(mut below)
+    let at: u64 = 49152
+    below[at.black_box() % STACK].to_u64().black_box()
 }
+
+fn overwrite_the_stack() { let _ = overwrite().black_box() }
