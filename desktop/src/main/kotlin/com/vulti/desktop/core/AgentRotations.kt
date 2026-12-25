@@ -10,6 +10,7 @@
 // password made. What the agent never gets is a password.
 package com.vulti.desktop.core
 
+import com.vulti.engine.ChangedException
 import com.vulti.engine.JsonObject
 import com.vulti.engine.LockedException
 import com.vulti.engine.RustCore
@@ -202,10 +203,13 @@ class AgentRotations(
 
     private fun steps(call: AgentCall): AgentStep {
         var s: VaultSession? = null
+        // The logins as the core was given them: an edit is saved only over what it was made from.
+        var read: List<uniffi.vulti_ffi.Entry> = emptyList()
         var answer: AgentAnswer = AgentAnswer.Done
         while (true) {
             val step = call.next(answer, clock().toULong())
             tell()
+            (answer as? AgentAnswer.Vault)?.let { read = it.entries }
             answer = when (step) {
                 is AgentStep.Read -> { s = session(); s?.let(::read) ?: AgentAnswer.Locked }
                 is AgentStep.Ask -> aside { approve(AgentAsk(step.reason, step.logins.map(::login), step.suggested.toSet())) }
@@ -214,7 +218,7 @@ class AgentRotations(
                 is AgentStep.NewPassword -> AgentAnswer.Password(AgentPasswordStyle(
                     if (step.characters) AgentPasswordStyle.Kind.CHARACTERS else AgentPasswordStyle.Kind.WORDS, step.length?.toInt(), step.symbols).generate())
                 is AgentStep.Propose -> changing(s) { it.propose(step.entry); read(it) }
-                is AgentStep.Save -> changing(s) { it.save(step.entry); AgentAnswer.Done }
+                is AgentStep.Save -> changing(s) { v -> v.save(step.entry, read.firstOrNull { it.id == step.entry.id }); AgentAnswer.Done }
                 is AgentStep.Resolve -> changing(s) { v ->
                     v.contents.pending.firstOrNull { it.record == step.record }
                         ?.let { p -> v.resolve(p, step.keepFor?.let { SaveResolution.Update(it) } ?: SaveResolution.Reject) }
@@ -229,6 +233,8 @@ class AgentRotations(
         s?.let(change) ?: AgentAnswer.Locked
     } catch (e: LockedException) {
         AgentAnswer.Locked
+    } catch (e: ChangedException) {
+        s?.let(::read) ?: AgentAnswer.Locked // as it is now: the core tells the agent that nothing was saved
     } catch (e: Exception) {
         AgentAnswer.Failed
     }

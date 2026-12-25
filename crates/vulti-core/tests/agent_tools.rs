@@ -1305,6 +1305,26 @@ fn an_edit_from_an_old_read_does_not_undo_a_later_one() {
     assert!(matches!(step, Step::Reply(_)), "not saved over the note");
 }
 
+/// The user, or a sync, changed the login after the call read it: the app
+/// saves nothing and says so, and the agent is told to call again.
+#[test]
+fn an_edit_over_the_users_own_is_refused() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let args = json!({"login_id": "shop", "label": "finance"});
+    let m = json!({"id": 1, "method": "tools/call", "params": {"name": "vulti_set_label", "arguments": args.clone()}});
+    let mut call = w.tools.frame(m.to_string().as_bytes());
+    assert!(matches!(w.up_to_change(&mut call), Step::Save(_)));
+    w.entries[0].notes = "the user's".into();
+    w.entries[0].updated_at += 1;
+    let now = w.read();
+    let reply = to_the_end(&mut w, call, now);
+    let said = reply["content"][0]["text"].as_str().unwrap();
+    assert!(said.starts_with("The vault was changed meanwhile"), "{said}");
+    w.tool("vulti_set_label", args);
+    let e = w.entry("shop");
+    assert_eq!((&*e.notes, &*e.label), ("the user's", "finance"));
+}
+
 /// The yes was for a login on a site, in an access: not for it elsewhere, nor
 /// for another access.
 #[test]

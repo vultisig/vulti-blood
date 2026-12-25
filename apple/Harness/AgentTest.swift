@@ -535,6 +535,45 @@ enum AgentTest {
         await d.agent.end()
     }
 
+    /// The user edits a login after a tool read it and before it saves:
+    /// refused, and theirs stays.
+    static func theUsersEditStays() async throws {
+        print("-- agent: an edit does not undo the user's own")
+        let shop = EntryList.new(site: "shop.example", username: "me", password: "password1")
+        let d = try await Desk([shop])
+        guard let session = d.w.session, let read = await d.now(shop) else { return check(false, "a login") }
+        var theirs = read
+        theirs.notes = "the user's"
+        try await session.save(theirs)
+        var stale = read
+        stale.label = "finance"
+        var said = false
+        do { try await session.save(stale, over: read) } catch is ChangedMeanwhile { said = true }
+        let kept = await d.now(shop)
+        check(said && kept?.notes == "the user's" && kept?.label == "", "saved over what it was not made from: refused")
+        if let kept {
+            var next = kept
+            next.label = "finance"
+            try await session.save(next, over: kept)
+        }
+        check(await d.now(shop)?.label == "finance", "and over what it was made from, saved")
+
+        // Through the tools: the user types while an agent labels.
+        var undone = 0
+        for n in 0..<20 {
+            let agent = d.agent, id = shop.id
+            async let labels: Void = { for i in 0..<10 { _ = await tool(agent, "vulti_set_label", ["login_id": id, "label": "round \(n).\(i)"]) } }()
+            if var e = await d.now(shop) {
+                e.notes = "typed \(n)"
+                try await session.save(e)
+            }
+            await labels
+            if await d.now(shop)?.notes != "typed \(n)" { undone += 1 }
+        }
+        check(undone == 0, "the user's notes while an agent labels: \(undone) of 20 undone")
+        await d.agent.end()
+    }
+
     /// Each edit saves the whole login as it read it: one agent's does not
     /// undo another's. Every agent has a connection of its own.
     static func twoAtOnce() async throws {
@@ -597,6 +636,7 @@ enum AgentTest {
         try await movesRemembered()
         try await droppedNotHanded()
         try await weakTellsNothing()
+        try await theUsersEditStays()
         try await twoAtOnce()
         print("-- agent password rotation")
         let session = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)

@@ -330,7 +330,11 @@ actor AgentRotations {
     private func run(_ call: AgentCall) async -> AgentStep {
         var vault: VaultSession?
         var answer = AgentAnswer.done
+        // The logins as the core was given them: an edit is saved only over
+        // what it was made from.
+        var read: [Entry] = []
         while true {
+            if case .vault(_, _, let entries, _) = answer { read = entries }
             let step = call.next(answer: answer, now: Self.millis(clock()))
             tell()
             switch step {
@@ -349,7 +353,8 @@ actor AgentRotations {
             case .propose(let entry):
                 answer = await Self.changing(vault) { Self.read($0, try await $0.propose(entry)) }
             case .save(let entry):
-                answer = await Self.changing(vault) { try await $0.save(entry); return .done }
+                let was = read.first { $0.id == entry.id }
+                answer = await Self.changing(vault) { try await $0.save(entry, over: was); return .done }
             case .resolve(let record, let keepFor):
                 answer = await Self.changing(vault) { v in
                     if let p = await v.contents.pending.first(where: { $0.record == record }) {
@@ -365,7 +370,14 @@ actor AgentRotations {
 
     private static func changing(_ vault: VaultSession?, _ change: (VaultSession) async throws -> AgentAnswer) async -> AgentAnswer {
         guard let vault else { return .locked }
-        do { return try await change(vault) } catch { return .failed }
+        do {
+            return try await change(vault)
+        } catch is ChangedMeanwhile {
+            // As it is now: the core tells the agent that nothing was saved.
+            return read(vault, await vault.contents)
+        } catch {
+            return .failed
+        }
     }
 
     private static func read(_ s: VaultSession, _ c: VaultContents) -> AgentAnswer {

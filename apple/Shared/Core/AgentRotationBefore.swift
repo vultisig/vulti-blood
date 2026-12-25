@@ -398,6 +398,11 @@ actor AgentRotationsBefore {
         return gone
     }
 
+    /// Saves `e`, made from `read`, unless the login has changed since.
+    private func save(_ e: Entry, over read: Entry, in s: VaultSession) async throws {
+        do { try await s.save(e, over: read) } catch is ChangedMeanwhile { throw AgentFailure(Self.meanwhileText) }
+    }
+
     private func throwAway(_ record: String, in s: VaultSession) async {
         guard let p = await s.contents.pending.first(where: { $0.record == record }) else { return }
         // One that cannot be now stays in Review, for the user.
@@ -405,6 +410,7 @@ actor AgentRotationsBefore {
         madeFor[record] = nil
     }
 
+    static let meanwhileText = "The vault was changed meanwhile, so this change was not made. Call this again."
     static let lockedText = "Vulti is locked. The user needs to unlock it (with a second device) first."
 
     func logins() async throws -> [AgentLogin] {
@@ -448,6 +454,7 @@ actor AgentRotationsBefore {
         guard var e = await s.contents.entries.first(where: { $0.id == loginId && !$0.deleted }) else {
             throw AgentFailure("No such login.")
         }
+        let read = e
         if method.isEmpty {
             e.secondFactor = nil
         } else {
@@ -457,7 +464,7 @@ actor AgentRotationsBefore {
             e.secondFactor = SecondFactor(method: method, detail: detail.trimmingCharacters(in: .whitespaces))
         }
         e.updatedAt = max(UInt64(clock().timeIntervalSince1970), e.updatedAt + 1)
-        try await s.save(e)
+        try await save(e, over: read, in: s)
         var out: JSON = ["login_id": loginId]
         if let f = e.secondFactor { out["second_factor"] = f.method; out["second_factor_detail"] = f.detail }
         return out
@@ -474,10 +481,11 @@ actor AgentRotationsBefore {
         guard var e = await s.contents.entries.first(where: { $0.id == loginId && !$0.deleted }) else {
             throw AgentFailure("No such login.")
         }
+        let read = e
         if e.label != label {
             e.label = label
             e.updatedAt = max(UInt64(clock().timeIntervalSince1970), e.updatedAt + 1)
-            try await s.save(e)
+            try await save(e, over: read, in: s)
         }
         return ["login_id": loginId, "label": label]
     }
@@ -493,6 +501,7 @@ actor AgentRotationsBefore {
         guard var e = await s.contents.entries.first(where: { $0.id == loginId && !$0.deleted }) else {
             throw AgentFailure("No such login.")
         }
+        let read = e
         let notes: String
         if let add {
             let line = add.split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -508,7 +517,7 @@ actor AgentRotationsBefore {
         if notes != e.notes {
             e.notes = notes
             e.updatedAt = max(UInt64(clock().timeIntervalSince1970), e.updatedAt + 1)
-            try await s.save(e)
+            try await save(e, over: read, in: s)
         }
         return ["login_id": loginId, "notes": notes]
     }
@@ -557,6 +566,7 @@ actor AgentRotationsBefore {
         guard var e = await s.contents.entries.first(where: { $0.id == loginId && !$0.deleted }) else {
             throw AgentFailure("No such login.")
         }
+        let read = e
         guard e.item == nil, e.file == nil else { throw AgentFailure("That is not a login.") }
         guard from == "notes" || from == "username" else { throw AgentFailure("from is notes or username.") }
         if rotations.values.contains(where: { $0.entryId == loginId && $0.holds }) {
@@ -586,7 +596,7 @@ actor AgentRotationsBefore {
             e.totp = code
             e.notes = Self.notes(e.notes, without: moved)
             e.updatedAt = max(now, e.updatedAt + 1)
-            try await s.save(e)
+            try await save(e, over: read, in: s)
             return ["login_id": loginId, "type": type, "moved_characters": moved.count, "notes_left": !e.notes.isEmpty]
         }
         // Default title: the login's site, and its username when the secret
@@ -612,7 +622,7 @@ actor AgentRotationsBefore {
         if retire, e.retiredAt == 0 { e.retiredAt = t; changed = true }
         if changed {
             e.updatedAt = t
-            try await s.save(e)
+            try await save(e, over: read, in: s)
         }
         return ["entry_id": note.id, "title": noteTitle, "type": type, "moved_characters": moved.count,
                 "notes_left": !e.notes.isEmpty, "retired": e.retiredAt != 0,
@@ -666,7 +676,7 @@ actor AgentRotationsBefore {
         let t = max(now, e.updatedAt + 1)
         e.retiredAt = t
         e.updatedAt = t
-        try await s.save(e)
+        try await save(e, over: e0, in: s)
         return ["entry_id": made.id, "title": entryTitle, "type": type, "login_id": loginId, "retired": true]
     }
 
@@ -693,7 +703,7 @@ actor AgentRotationsBefore {
                 if let left { update(loginId) { $0.confirmed.remove(left) } }
             }
             e.updatedAt = max(UInt64(clock().timeIntervalSince1970), e.updatedAt + 1)
-            try await s.save(e)
+            try await save(e, over: e0, in: s)
         }
         return ["login_id": loginId, "old": old, "new": e.loginUrl ?? "https://\(host)/"]
     }
@@ -708,7 +718,7 @@ actor AgentRotationsBefore {
         e.username = u
         if u != e0.username {
             e.updatedAt = max(UInt64(clock().timeIntervalSince1970), e.updatedAt + 1)
-            try await s.save(e)
+            try await save(e, over: e0, in: s)
         }
         return ["login_id": loginId, "old": e0.username, "new": u]
     }
@@ -732,6 +742,7 @@ actor AgentRotationsBefore {
         guard var e = await s.contents.entries.first(where: { $0.id == loginId && !$0.deleted }) else {
             throw AgentFailure("No such login.")
         }
+        let read = e
         guard e.retiredAt == 0 else { return ["login_id": loginId, "retired": true] }
         if rotations.values.contains(where: { $0.entryId == loginId && $0.holds }) {
             throw AgentFailure("A rotation of this login is open: commit or abort it first.")
@@ -739,7 +750,7 @@ actor AgentRotationsBefore {
         let t = max(UInt64(clock().timeIntervalSince1970), e.updatedAt + 1)
         e.retiredAt = t
         e.updatedAt = t
-        try await s.save(e)
+        try await save(e, over: read, in: s)
         return ["login_id": loginId, "retired": true]
     }
 
@@ -917,11 +928,12 @@ actor AgentRotationsBefore {
         guard var e = await s.contents.entries.first(where: { $0.id == entryId && !$0.deleted }) else {
             throw AgentFailure("No such entry.")
         }
+        let read = e
         guard e.retiredAt == 0 else { return ["entry_id": entryId, "retired": true] }
         let t = max(UInt64(clock().timeIntervalSince1970), e.updatedAt + 1)
         e.retiredAt = t
         e.updatedAt = t
-        try await s.save(e)
+        try await save(e, over: read, in: s)
         return ["entry_id": entryId, "retired": true]
     }
 

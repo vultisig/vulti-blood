@@ -430,6 +430,69 @@ class AgentRotationTest : LoopbackHarness() {
         assertNull(u.ids)
     }
 
+    /** The user edits a login, or a sync brings an edit, after a tool read it and before it saves: refused, and theirs stays. */
+    @Test fun anAgentsEditDoesNotUndoTheUsersOwn() {
+        val (d, a, b) = newVault()
+        d.add("shop.example", "me", "password1")
+        val v = d.model.unlockedVault!!
+        fun shop() = v.contents.entries.first { it.host == "shop.example" }
+        val read = shop()
+        v.edit(read, read.host, read.username, read.password, "the user's", read.quick)
+        for (save in listOf<() -> Unit>(
+            { v.save(read.copy(label = "finance", updatedAt = read.updatedAt + 9u), read) },
+            { v.edit(read, read.host, "agent", read.password, read.notes, read.quick, asRead = true) },
+            { v.setLabel(read, "finance", asRead = true) },
+            { v.setSecondFactor(read, null, asRead = true) },
+            { v.setRetired(read, true, asRead = true) },
+        )) {
+            kotlin.test.assertFailsWith<com.vulti.engine.ChangedException> { save() }
+            assertEquals("the user's", shop().notes)
+        }
+        v.setLabel(shop(), "home", asRead = true)
+        assertEquals(listOf("the user's", "home"), listOf(shop().notes, shop().label))
+
+        // Through a tool: it saves a new entry first, and the edit comes in just then.
+        val u = Alone(v, { AgentChoice(setOf(shop().id), 30) })
+        u.ok("vulti_request_access", reason)
+        val id = mapOf("login_id" to shop().id)
+        u.ok("vulti_note", id + ("add" to "seed: alpha beta"))
+        /** Moves the seed out while [meanwhile] happens between the new entry's save and the login's: refused. */
+        fun moved(u: Alone, v: com.vulti.engine.VaultSession, meanwhile: () -> Unit): String {
+            var once = false
+            val comes = object : com.vulti.engine.VaultSession.Listener {
+                override fun onContents(contents: uniffi.vulti_ffi.VaultContents) { if (!once) { once = true; meanwhile() } }
+            }
+            v.listeners.add(comes)
+            try { return u.no("vulti_move_secret", id + mapOf("type" to "Private key", "part" to "seed: alpha beta")) } finally { v.listeners.remove(comes) }
+        }
+        val now = shop()
+        moved(u, v) { v.edit(now, now.host, "typed", now.password, now.notes, now.quick) }
+        assertEquals("typed", shop().username, "the user's edit stays")
+        assertTrue("seed: alpha beta" in shop().notes, "and what was to be moved is still there")
+        // The same from another device of the vault: it had the login, and edits it while this one is locked.
+        d.lock()
+        unlockHosted(d, a)
+        val other = a.vault!!
+        assertTrue(eventually { other.contents.entries.any { it.id == now.id && it.username == "typed" } })
+        val synced = d.model.unlockedVault!!.summary()
+        d.lock()
+        assertTrue(eventually { a.link?.linked != true })
+        val there = other.contents.entries.first { it.id == now.id }
+        other.edit(there, there.host, "synced", there.password, there.notes, there.quick)
+        val delta = other.deltaFor(synced)
+        assertFalse(delta.isEmpty())
+        a.lock()
+        unlockHosted(d, b)
+        val w = d.model.unlockedVault!!
+        val u2 = Alone(w, { AgentChoice(setOf(now.id), 30) })
+        u2.ok("vulti_request_access", reason)
+        // A link takes what comes, and settles it a moment later: only the log has it at the save.
+        moved(u2, w) { w.takeDelta(delta) }
+        w.settle()
+        assertEquals("synced", w.contents.entries.first { it.id == now.id }.username)
+        assertTrue("seed: alpha beta" in w.contents.entries.first { it.id == now.id }.notes)
+    }
+
     /** What an agent made it may retire, until another access begins. */
     @Test fun anEarlierAccessesEntriesAreTheUsers() {
         val (d, _, _) = newVault()

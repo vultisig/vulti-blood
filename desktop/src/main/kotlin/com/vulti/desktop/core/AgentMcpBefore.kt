@@ -173,6 +173,8 @@ object AgentMcpBefore {
                     result(mapOf("content" to listOf(mapOf("type" to "text", "text" to (e.message ?: "Failed"))), "isError" to true))
                 } catch (e: com.vulti.engine.LockedException) {
                     result(mapOf("content" to listOf(mapOf("type" to "text", "text" to AgentRotationsBefore.LOCKED)), "isError" to true))
+                } catch (e: com.vulti.engine.ChangedException) {
+                    result(mapOf("content" to listOf(mapOf("type" to "text", "text" to AgentRotationsBefore.MEANWHILE)), "isError" to true))
                 } catch (e: Exception) {
                     result(mapOf("content" to listOf(mapOf("type" to "text", "text" to "Vulti could not do that.")), "isError" to true))
                 }

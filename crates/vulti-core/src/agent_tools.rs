@@ -17,7 +17,8 @@
 //!
 //! An edit saves the whole login as it was read. The app takes one call at a
 //! time, but for its questions; should two overlap all the same, the edit made
-//! from what is no longer so is refused, and never undoes the other.
+//! from what is no longer so is refused, and never undoes the other. The app
+//! refuses one made from before an edit of the user's, or a sync.
 //!
 //! For each login: **start** makes a new password and keeps it as a pending
 //! save from then on, so a password the site took is never lost; **arm** lets
@@ -86,7 +87,10 @@ pub enum Step {
     NewPassword(PasswordKind),
     /// Seal this as a proposal, a pending save: [`Answer::Vault`] as it is after.
     Propose(Zeroizing<Entry>),
-    /// Save this entry: [`Answer::Done`].
+    /// Save this entry: [`Answer::Done`]. Compared with what the vault has at
+    /// the save, under its own lock: when a login is not as this call read it
+    /// (the user edited it, or a sync did), [`Answer::Vault`] and nothing
+    /// saved.
     Save(Zeroizing<Entry>),
     /// Settle a pending save, as this login's password or (`None`) thrown
     /// away: [`Answer::Done`].
@@ -1018,6 +1022,8 @@ impl Run {
         match self.app(step).await {
             Answer::Done => Ok(()),
             Answer::Locked => refuse(LOCKED),
+            // Not as it was read: nothing was saved.
+            Answer::Vault(_) => refuse(MEANWHILE),
             _ => Err(Stop::Failed),
         }
     }

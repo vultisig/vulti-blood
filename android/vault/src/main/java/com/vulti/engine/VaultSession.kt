@@ -24,6 +24,9 @@ fun newEntryId(): String = ByteArray(16).also { SecureRandom().nextBytes(it) }.l
 
 class LockedException : ProtocolException("locked")
 
+/** What was to be saved over has changed since it was read, by the user or by a sync: nothing was saved. */
+class ChangedException : ProtocolException("changed meanwhile")
+
 class VaultSession(
     private val vault: Vault,
     private val log: VaultLog,
@@ -381,6 +384,19 @@ class VaultSession(
         decoyKey = null; decoyVault = null; decoyLog = null; decoyBytes = null
     }
 
+    /** A delta is in the log that [contents] does not have yet. Under [lock]. */
+    private var taken = false
+
+    /**
+     * Refuses when [read] is not what the vault has now: an edit saves the whole login as it was read, and would undo
+     * what the user or a sync has changed since. Call it inside [mutate], before anything is added to the log.
+     */
+    private fun stillAs(read: Entry) {
+        // What a link took and has not settled, from a copy of the log as in [preview].
+        val now = if (taken) unlocked.reconcile(vault, VaultLog.fromBytes(log.toBytes()), now()) else contents
+        if (now.entries.firstOrNull { it.id == read.id } != read) throw ChangedException()
+    }
+
     /** Run [body], reconcile, persist, notify. Returns true if the log's summary changed. */
     private fun mutate(body: () -> Unit): Boolean {
         val (changed, c) = synchronized(lock) {
@@ -393,6 +409,7 @@ class VaultSession(
             c.goneBlobs.forEach { blobs.delete(it) }
             contents = c
             ready = true
+            taken = false
             !before.contentEquals(log.summary()) to c
         }
         listeners.forEach { it.onContents(c) }
@@ -446,48 +463,52 @@ class VaultSession(
     /**
      * Edit keeps id and createdAt. A changed password goes into the login's password history.
      * The login page stays as it is unless [loginUrl] is given (null removes it); the label unless [label] is given.
+     * [asRead]: only if [old] is still what the vault has ([ChangedException]).
      */
     fun edit(old: Entry, host: String, username: String, password: String, notes: String, quick: Boolean,
              totp: Totp? = null, loginUrl: String? = old.loginUrl, secondFactor: SecondFactor? = old.secondFactor,
-             label: String = old.label, altHosts: List<String> = old.altHosts): Entry {
+             label: String = old.label, altHosts: List<String> = old.altHosts, asRead: Boolean = false): Entry {
         val t = now()
         // Its alternate sites (SPEC.md 6.32) stay unless [altHosts] is given; never the (new) site itself.
         val alt = uniffi.vulti_ffi.cleanAltHosts(host, altHosts)
         val e = withPasswordHistory(old, old.copy(host = host, username = username, password = password, notes = notes, quick = quick,
             totp = totp, loginUrl = loginUrl, secondFactor = secondFactor, label = label, altHosts = alt,
             updatedAt = maxOf(t, old.updatedAt + 1u), deleted = false), t)
-        mutate { log.add(unlocked.sealEntry(vault, e)) }
+        mutate { if (asRead) stillAs(old); log.add(unlocked.sealEntry(vault, e)) }
         return e
     }
 
-    /** [e] as it is, in place of what the login or item was: made by the core, times and history too. */
-    fun save(e: Entry) {
-        mutate { log.add(unlocked.sealEntry(vault, e)) }
+    /**
+     * [e] as it is, in place of what the login or item was: made by the core, times and history too. [read]: only if
+     * that is still what the vault has ([ChangedException]).
+     */
+    fun save(e: Entry, read: Entry? = null) {
+        mutate { read?.let(::stillAs); log.add(unlocked.sealEntry(vault, e)) }
     }
 
-    /** Retire [old] now, or restore it ([retired] false) (SPEC.md 6.28). Nothing else changes. */
-    fun setRetired(old: Entry, retired: Boolean): Entry {
+    /** Retire [old] now, or restore it ([retired] false) (SPEC.md 6.28). Nothing else changes. [asRead]: as in [edit]. */
+    fun setRetired(old: Entry, retired: Boolean, asRead: Boolean = false): Entry {
         val t = now()
         val e = old.copy(retiredAt = if (retired) t else 0u, updatedAt = maxOf(t, old.updatedAt + 1u))
-        mutate { log.add(unlocked.sealEntry(vault, e)) }
+        mutate { if (asRead) stillAs(old); log.add(unlocked.sealEntry(vault, e)) }
         return e
     }
 
-    /** A login's second factor, set or cleared (SPEC.md 6.28). Nothing else changes. */
-    fun setSecondFactor(old: Entry, f: SecondFactor?): Entry {
+    /** A login's second factor, set or cleared (SPEC.md 6.28). Nothing else changes. [asRead]: as in [edit]. */
+    fun setSecondFactor(old: Entry, f: SecondFactor?, asRead: Boolean = false): Entry {
         val t = now()
         val e = old.copy(secondFactor = f, updatedAt = maxOf(t, old.updatedAt + 1u))
-        mutate { log.add(unlocked.sealEntry(vault, e)) }
+        mutate { if (asRead) stillAs(old); log.add(unlocked.sealEntry(vault, e)) }
         return e
     }
 
-    /** A login's label (`loginLabels`, "" for none), set or cleared. Nothing else changes. */
-    fun setLabel(old: Entry, label: String): Entry {
+    /** A login's label (`loginLabels`, "" for none), set or cleared. Nothing else changes. [asRead]: as in [edit]. */
+    fun setLabel(old: Entry, label: String, asRead: Boolean = false): Entry {
         val t = now()
         // As typed: a built-in's name gives the built-in; too long is refused.
         val clean = uniffi.vulti_ffi.cleanLabel(label) ?: throw ProtocolException(shown("a label is 24 characters at most"))
         val e = old.copy(label = clean, updatedAt = maxOf(t, old.updatedAt + 1u))
-        mutate { log.add(unlocked.sealEntry(vault, e)) }
+        mutate { if (asRead) stillAs(old); log.add(unlocked.sealEntry(vault, e)) }
         return e
     }
 
@@ -1251,6 +1272,7 @@ class VaultSession(
             if (isLocked) throw LockedException()
             val start = if (from != null && pushed.containsKey(from)) log.summary() else null
             log.apply(vault, delta)
+            taken = true
             val after = log.summary()
             // What that device just sent, it has: never pushed back to it.
             if (from != null && start != null && !start.contentEquals(after)) {
@@ -1273,6 +1295,7 @@ class VaultSession(
             c.goneBlobs.forEach { blobs.delete(it) }
             contents = c
             ready = true
+            taken = false
             !before.contentEquals(log.summary()) to c
         }
         listeners.forEach { it.onContents(c) }

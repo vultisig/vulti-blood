@@ -122,6 +122,7 @@ class AgentRotationsBefore(
         /** An open rotation with no change form filled for this long is dropped. */
         const val ABANDON_MS = 15 * 60_000L
         const val MAX_MINUTES = 10080
+        const val MEANWHILE = "The vault was changed meanwhile, so this change was not made. Call this again."
         const val LOCKED = "Vulti is locked. The user needs to unlock it (with a second device) first."
         private val random = SecureRandom()
 
@@ -310,7 +311,7 @@ class AgentRotationsBefore(
                 // A yes is for as long as the login is there.
                 if (left != null) update(loginId) { it.copy(confirmed = it.confirmed - left) }
             }
-            s.edit(e, host, e.username, e.password, e.notes, e.quick, e.totp, loginUrl = page, altHosts = e.altHosts - host)
+            s.edit(e, host, e.username, e.password, e.notes, e.quick, e.totp, loginUrl = page, altHosts = e.altHosts - host, asRead = true)
         }
         return mapOf("login_id" to loginId, "old" to old, "new" to (page ?: "https://$host/"))
     }
@@ -320,7 +321,7 @@ class AgentRotationsBefore(
         val (s, e) = editable(loginId)
         val u = username.trim()
         if (u.length > 500 || '\n' in u) throw AgentFailure("A username is one line, 500 characters at most.")
-        if (u != e.username) s.edit(e, e.host, u, e.password, e.notes, e.quick, e.totp)
+        if (u != e.username) s.edit(e, e.host, u, e.password, e.notes, e.quick, e.totp, asRead = true)
         return mapOf("login_id" to loginId, "old" to e.username, "new" to u)
     }
 
@@ -391,7 +392,7 @@ class AgentRotationsBefore(
             if (method !in uniffi.vulti_ffi.secondFactorMethods()) throw AgentFailure("second_factor is one of " + uniffi.vulti_ffi.secondFactorMethods().joinToString(", "))
             SecondFactor(method, detail.trim())
         }
-        val saved = s.setSecondFactor(e, f)
+        val saved = s.setSecondFactor(e, f, asRead = true)
         return buildMap {
             put("login_id", loginId)
             saved.secondFactor?.let { put("second_factor", it.method); put("second_factor_detail", it.detail) }
@@ -403,7 +404,7 @@ class AgentRotationsBefore(
         val (s, e) = allowed(loginId)
         val clean = uniffi.vulti_ffi.cleanLabel(label) ?: throw AgentFailure("label is one of " + uniffi.vulti_ffi.loginLabels().joinToString(", ") +
             ", one of the user's own (24 characters at most), or empty to clear it")
-        if (e.label != clean) s.setLabel(e, clean)
+        if (e.label != clean) s.setLabel(e, clean, asRead = true)
         return mapOf("login_id" to loginId, "label" to clean)
     }
 
@@ -423,7 +424,7 @@ class AgentRotationsBefore(
             if (was == null || was != e.notes) throw AgentFailure("Read the notes with vulti_list_logins first and pass them, unchanged, as was: replace is only for notes you have read.")
             replace ?: ""
         }
-        if (notes != e.notes) s.edit(e, e.host, e.username, e.password, notes, e.quick, e.totp)
+        if (notes != e.notes) s.edit(e, e.host, e.username, e.password, notes, e.quick, e.totp, asRead = true)
         return mapOf("login_id" to loginId, "notes" to notes)
     }
 
@@ -465,7 +466,7 @@ class AgentRotationsBefore(
             if (e.totp != null) throw AgentFailure("The login has a code already: nothing was moved.")
             val code = setupKey(moved, e.host, e.username)
                 ?: throw AgentFailure("That is not a 2FA setup key (base32, 16 characters or more, or an otpauth:// address): nothing was moved.")
-            val login = s.edit(e, e.host, e.username, e.password, notesWithout(e.notes, moved), e.quick, code)
+            val login = s.edit(e, e.host, e.username, e.password, notesWithout(e.notes, moved), e.quick, code, asRead = true)
             return mapOf("login_id" to loginId, "type" to type, "moved_characters" to moved.length, "notes_left" to login.notes.isNotEmpty())
         }
         val fallback = listOf(e.host, if (from == "notes") e.username else "").filter { it.isNotEmpty() }.joinToString(" · ")
@@ -476,13 +477,13 @@ class AgentRotationsBefore(
         var login = e
         if (from == "notes") {
             val left = notesWithout(field, moved)
-            if (left != e.notes) login = s.edit(e, e.host, e.username, e.password, left, e.quick, e.totp)
+            if (left != e.notes) login = s.edit(e, e.host, e.username, e.password, left, e.quick, e.totp, asRead = true)
         } else if (!retire) {
             // A password saved as the username: it leaves it, empty until the user puts the real one in.
             val left = if (moved == field) "" else field.replace(moved, "").trim()
-            if (left != e.username) login = s.edit(e, e.host, left, e.password, e.notes, e.quick, e.totp)
+            if (left != e.username) login = s.edit(e, e.host, left, e.password, e.notes, e.quick, e.totp, asRead = true)
         }
-        if (retire && login.retiredAt == 0uL) s.setRetired(login, true)
+        if (retire && login.retiredAt == 0uL) s.setRetired(if (login === e) e else s.entry(e.id) ?: login, true, asRead = true)
         return mapOf("entry_id" to made.id, "title" to noteTitle, "type" to type, "moved_characters" to moved.length,
             "notes_left" to login.notes.isNotEmpty(), "retired" to (retire || login.retiredAt != 0uL),
             "username_cleared" to (from == "username" && !retire && login.username.isEmpty()))
@@ -521,7 +522,7 @@ class AgentRotationsBefore(
         val made = if (type == "Secure note") s.addItem("note", entryTitle, emptyMap(), listOf("Password: ${e.password}", rest).filter { it.isNotEmpty() }.joinToString("\n\n"))
             else s.addItem("secret", entryTitle, mapOf("type" to type, "secret" to e.password), rest)
         synchronized(lock) { this.made += made.id }
-        s.setRetired(e, true)
+        s.setRetired(e, true, asRead = true)
         return mapOf("entry_id" to made.id, "title" to entryTitle, "type" to type, "login_id" to loginId, "retired" to true)
     }
 
@@ -536,7 +537,7 @@ class AgentRotationsBefore(
         val (s, e) = allowed(loginId)
         if (e.retiredAt != 0uL) return mapOf("login_id" to loginId, "retired" to true)
         if (synchronized(lock) { rotations.values.any { it.entryId == loginId && it.holds } }) throw AgentFailure("A rotation of this login is open: commit or abort it first.")
-        s.setRetired(e, true)
+        s.setRetired(e, true, asRead = true)
         return mapOf("login_id" to loginId, "retired" to true)
     }
 
@@ -693,7 +694,7 @@ class AgentRotationsBefore(
         val (s, _) = granted()
         if (synchronized(lock) { entryId !in made }) throw AgentFailure("Only an entry you made in this access (vulti_move_secret, vulti_convert) can be retired this way.")
         val e = s.contents.entries.firstOrNull { it.id == entryId && !it.deleted } ?: throw AgentFailure("No such entry.")
-        if (e.retiredAt == 0uL) s.setRetired(e, true)
+        if (e.retiredAt == 0uL) s.setRetired(e, true, asRead = true)
         return mapOf("entry_id" to entryId, "retired" to true)
     }
 
