@@ -57,7 +57,7 @@ fn negated(p: &Value) -> Value {
 fn either(r: &mut Rng, b: Out, k: Out) -> Out { if r.upto(1) == 0 { b } else { k } }
 
 fn split(t: &mut Run) {
-    if let Ok(s) = std::env::var("VUN_SPLIT") {
+    if let Ok(s) = std::env::var("VCO_SPLIT") {
         let (k, n) = s.split_once('/').unwrap();
         let (k, n): (u64, u64) = (k.parse().unwrap(), n.parse().unwrap());
         let (from, to) = (t.cases * k / n, t.cases * (k + 1) / n);
