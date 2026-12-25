@@ -1,20 +1,21 @@
 # Integration of the hardening branches: notes for review
 
-**Branch `integrate-hardening`** (local, never pushed), worktree
+**Branch `integrate-hardening`** (the coordinator published it up to `5e81b86`; the
+later commits are local), worktree
 `/Users/dev/Dev/Vulti/worktrees/integrate-hardening`, from `336499a`.
-Tip: `5e81b869d2b33105b102abda1d6f25e054b9f70f`.
+Tip: `9f7e2b60c1c1e0a1c41a1edff0bb1edc094ba4be`.
 
-It holds all 22 hardening branches: 251 commits, each kept as it was, 25 merge
-commits, and 14 commits of mine or applied by me that make them fit together.
-The last two merges brought harden-apps to `17f022f` and harden-sync to
-`f17ee6e`, their final tips.
+It holds all 22 hardening branches: 255 commits, each kept as it was, 26 merge
+commits, and 15 commits of mine or applied by me that make them fit together.
+The last merges brought harden-apps to `17f022f` and harden-sync to
+`7ff5c92`, their final tips.
 
-- **The fault that could delete a login from every device is fixed** (R1). A
-  smaller one is open, with a two-line fix to approve (R2).
-- **Tests:** the core has 699 passed, 0 failed, 8 ignored (391, 0 and 4 before).
+- **The fault that could delete a login from every device is fixed** (R1). So
+  is a smaller one (R2). What remains of it needs a new field: your decision, D11.
+- **Tests:** the core has 704 passed, 0 failed, 8 ignored (391, 0 and 4 before).
   Desktop 409 of 409, Android 39 of 39, extension 172 of 172. The Apple checks
   pass, with one reservation ("State of the tree").
-- **Your decisions:** eleven, D0 to D10.
+- **Your decisions:** twelve, D0 to D11.
 - **A security fix users need soon:** the browser extension could give a login
   to another owner's frame (L3). It needs a release of both app and extension.
 
@@ -51,20 +52,21 @@ runs the real old and new cores, 2,000 runs for each mix. All runs settle and
 end the same. "Login gone" means that nobody deleted it and no entry for its
 site and username is left:
 
-| Devices | Login gone: before | after | Unlocked password nowhere: before | after | Locked password nowhere: before | after |
+| Devices | Login gone: before | now | Unlocked password nowhere: before | now | Locked password nowhere: before | now |
 |---|---|---|---|---|---|---|
 | three old | 0 | **0** | 306 | 306 | 229 | 229 |
-| three new | 0 | **0** | 6 | 3 | 19 | 2 |
-| old + new | 57 | **0** | 85 | 61 | 226 | 111 |
+| three new | 0 | **0** | 6 | 0 | 19 | 0 |
+| old + new | 57 | **0** | 85 | 61 | 226 | 108 |
 | old + old + new | 63 | **0** | 147 | 121 | 250 | 139 |
-| old + new + old | 63 | **0** | 135 | 114 | 242 | 123 |
-| new + old + old | 57 | **0** | 155 | 134 | 236 | 129 |
-| old + new + new | 56 | **0** | 91 | 70 | 210 | 94 |
-| new + old + new | 68 | **0** | 108 | 80 | 233 | 93 |
-| new + new + old | 59 | **0** | 99 | 68 | 207 | 88 |
+| old + new + old | 63 | **0** | 135 | 113 | 242 | 123 |
+| new + old + old | 57 | **0** | 155 | 132 | 236 | 128 |
+| old + new + new | 56 | **0** | 91 | 69 | 210 | 93 |
+| new + old + new | 68 | **0** | 108 | 78 | 233 | 92 |
+| new + new + old | 59 | **0** | 99 | 65 | 207 | 87 |
 
-The models ran on `b80e0e4`; the one commit after it changes only the decoy's
-copies. My first model, 2,000 runs for each of four mixes: all settle, none differ, no
+"Before" is `cbe4a5b`, without the fixes for R1 and R2; "now" is the tip.
+
+My first model, 2,000 runs for each of four mixes: all settle, none differ, no
 password lost, seed 833 included.
 
 **What remains, for the release notes:** *"Update all your devices. Until
@@ -75,40 +77,52 @@ mixed, the author counts 57 to 198 lost unlocked passwords in 16,200 runs of eac
 model is harsher and counts more, but fewer than with old devices only, in
 every mix.
 
-### R2. Joining two logins can drop an edit made meanwhile: open, rare
+### R2. Joining two logins could drop an edit made meanwhile: fixed
 
-Found by the wider model, with **new devices only**: an unlocked password lost
-in 3 of 2,000 runs, a locked one in 2. Traced (seed 112):
+**What it was.** Two logins of one site get the same password on one device,
+which joins them and deletes one. Meanwhile that one got a new password on
+another device. The deletion was dated by the newer of the two logins, so it was
+newer than that password, which went with no review.
 
-1. A site has two logins, A and B, with the same username.
-2. On one device, A gets the password that B has. The device joins them into
-   one and deletes B.
-3. Meanwhile, on another device, B got a new password.
-4. The deletion of B is dated by A's change, so it is newer than B's new
-   password. That password is gone, with no review.
+**The fix** (`fd6f0f7`) dates the deletion one second after the login it deletes.
+My model lost a password in 3 of 2,000 runs with new devices only, and now in
+none. harden-sync's author found three more cases:
 
-`df17d0d` puts the same fault right for folded copies. Its message says that
-joined logins are already dated so; they are not.
+- `8449246`: a password that waits for review after a fold is not dropped by that
+  fold's own deletion once the login is renamed.
+- `7232027`: several saves for a login renamed since all leave their passwords.
+- `7ff5c92`: the same as the first, for a join.
 
-**Candidate, in a scratch copy only:** in the join in `sync.rs`, date each
-deletion `e.updated_at + 1` instead of `newest + 1`, in both places. With it, new
-devices lost 0 and 0 in 2,000 runs, no mix got worse, and all still settle.
-The core's seven test files on syncing and merging pass with it (70 tests). It has
-no test of its own yet. I did not commit it: it is new sync behaviour, for harden-sync's author.
+**Look at `7ff5c92`: it guesses.** A deletion does not say why it was made. One
+dated exactly one second after the version it beat is taken for a join. The
+apps date the user's own deletion "now, or one second after the login if that
+is later". So the guess is wrong whenever the clock of the deleting device is
+behind the login's last change, not only in the same second, as its comment
+says. I tried it: a password change is waiting for review, and the user deletes
+the login on such a device. The login **comes back, with the waiting
+password, on every device**. Before `7ff5c92` it stayed deleted.
 
-**Question:** take it before the release? I would.
+It is safe in this sense: nothing is lost, all devices agree, and the old app
+brings the login back in this case whatever the clock says. In
+my nine mixes the guess changed no count, for better or worse. But a user can
+see a login they deleted again. D11 would end the guessing.
+
+**What remains.** With new devices only, the author still counts 22 of 16,200
+runs that lose an unlocked password, and 3 a locked one. An edit older than a
+login that was joined away arrives late, and the deletion does not say where the
+login went. My model had no such run. This needs D11.
 
 ## How to review this
 
 Each commit in the last section has a class and a risk mark: **decide** (11),
-**look** (57), or low (183). Read the marked ones; sample the rest.
+**look** (60), or low (184). Read the marked ones; sample the rest.
 
 | Sitting (about an hour) | What | Where |
 |---|---|---|
-| 1 | R1, R2 and decisions D0 to D10, then the reconciliation commits | this file |
+| 1 | R1, R2 and decisions D0 to D11, then the reconciliation commits | this file |
 | 2 | Who gets a login: extension, login page, host reader | L3, L9; harden-extension-site, harden-login_page |
 | 3 | Sync, first half: merging versions | D1; harden-merge, `6bbf6cc` |
-| 4 | Sync, second half: the log, deletions, batches, old and new devices | R1, R2, D0, L4; harden-sync, `b9f046a`, `b80e0e4` |
+| 4 | Sync, second half: the log, deletions, batches, old and new devices | R1, R2, D0, D11, L4; harden-sync, `b9f046a`, `b80e0e4` |
 | 5 | Code near the cryptography, with a cryptographer if you can | L1, L2, D5, D9; harden-cproto, harden-hashes, `dfab87e`, `2e56ceb` |
 | 6 | One-time codes, importing, CSV | D4, L8, L11; harden-totp, harden-code_import, harden-csv, `ecc3a44` |
 | 7 | Password health, generated passwords, use history, lost devices | L7, L10, L12, D7 |
@@ -275,6 +289,13 @@ A user name or namespace with characters nobody sees, or that turn the text
 around, is no longer signed. If one device of the pair is old, the new one
 refuses. **Question:** accept that such a name stops working?
 
+### D11. A new field that says where a joined login went (not done)
+
+harden-sync's author proposes `joined_into` on the deletion of a login that was
+joined or folded into another. An edit that arrives late could then go into that
+login's history, and the guess of `7ff5c92` could go. Old versions ignore the
+field. It changes the stored format, so nobody did it. **Question:** add it?
+
 ## Look
 
 **What reverting would cost.** I tried it in memory on the merged tree. Clean:
@@ -335,7 +356,7 @@ sandboxed pages, nested payment frames and hidden card boxes get nothing.
   computer now judges by its own record of what it sent. Old ones may still
   resend until updated.
 - **`09b5be2`, `a0bde25`:** an edit no newer than a deletion does not bring the
-  login back.
+  login back. One exception: the guess of `7ff5c92` (R2).
 
 **Question:** still open is a locked edit that arrives after the deletion. It
 becomes a login again (765 of 17,220 modelled runs). The fix is a format
@@ -484,6 +505,7 @@ with passwords through memory that is wiped after each, and refuse one over
 | hashes onto totp | `totp.rs` | New crate names; wiped copies | Both: the new names in totp's code |
 | apps onto extension-site | SPEC.md 8.4 | Each changed other rows | Row by row, the side that changed it |
 | apps, last part (`cbe4a5b`); sync, last part (`85fbf7a`) | none | | |
+| sync, joins (`2a0dfbf`) | `sync.rs`, two lines of the join | The deletion dated without overflow; dated by the login it deletes | Both, as the author says: `later(0, e.updated_at)` |
 
 ## Reconciliation commits
 
@@ -505,6 +527,7 @@ These fix what merged without a conflict but did not fit.
 | S12 | `a7ca1a9` | **Five pinned outputs of harden-hashes changed when harden-quick came in.** Cause: the padding draws more of the test's fixed random bytes, which moves everything after it. Shown by building the store with the old number of decoys: all pins hold, unchanged. No key, seal or hash differs |
 | S13 | `b80e0e4` | The patch for harden-sync beside harden-quick, as its author wrote it (R1). harden-quick made each customer of a shared domain a site of its own; which copy an old device deletes is now read by the site that the old device sees |
 | S14 | `5e81b86` | **A fault that a merge brought in:** harden-merge keeps every password a losing version had. The decoy vault's copies are versions too, so each password you replaced went into the history of the decoy's copy, which the code promises never to do. The newest copy now wins whole. The engine test for this failed and passes again; a new core test covers two devices. **Look at this one:** I wrote it |
+| S15 | `9f7e2b6` | harden-sync's author reviewed S14 and found a hole: a decoy opened by its own password after a sync put the replaced password into the copy's history, and it stayed. The next real unlock now takes it out. Until then, whoever has the decoy's password can read that one old password. The patch is the author's; I saw its test fail before and pass after |
 
 ## Decisions resolved during the merge
 
@@ -526,12 +549,12 @@ harden-sync and after harden-quick: no difference in the bindings.
 
 ## State of the tree
 
-At the tip `5e81b86`, unless a line says otherwise.
+At the tip `9f7e2b6`, unless a line says otherwise.
 
 | What | Result |
 |---|---|
 | Core, before (`336499a`) | 37 result lines, 391 passed, 0 failed, 4 ignored; no warnings |
-| Core, after (`5e81b86`) | 69 result lines, 699 passed, 0 failed, 8 ignored; no warnings. An earlier run at the same tip, with my models running beside it, had one failure: `a_picture_made_to_be_slow_is_given_up_on` took 8.5 s and may take 8. Alone it passes. It measures time, so a busy machine can fail it |
+| Core, after (`9f7e2b6`) | 69 result lines, 704 passed, 0 failed, 8 ignored; no warnings. The test `a_picture_made_to_be_slow_is_given_up_on` measures time: beside other work it once took 8.5 s, and may take 8. Alone it passes |
 | Desktop | 409 tests, 0 skipped, 0 failures, 0 errors |
 | Android unit tests | 39 tests, 0 skipped, 0 failures, 0 errors; without the step that checks for the phone's native libraries, which are not built in this worktree |
 | Extension `sites.mjs` | 172 passed, 0 failed, 0 known gaps. The 5 that failed in the branch's report passed here three times, so machine load is the likely cause |
@@ -598,11 +621,11 @@ Core suites whose number changed (23 others are the same):
 | vulti-core tests/stack_wipe.rs | new | 4 | 0 |
 | vulti-core tests/sync.rs | 20 | 21 | 0 |
 | vulti-core tests/sync_fuzz.rs | new | 4 | 0 |
-| vulti-core tests/sync_hardening.rs | new | 26 | 0 |
+| vulti-core tests/sync_hardening.rs | new | 30 | 0 |
 | vulti-core tests/sync_released.rs | new | 4 | 0 |
 | vulti-core tests/totp_wipe.rs | new | 1 | 0 |
 | vulti-core tests/vault_wipe.rs | new | 7 | 0 |
-| vulti-ffi src/lib.rs | 69 | 85 | 0 |
+| vulti-ffi src/lib.rs | 69 | 86 | 0 |
 | vulti-ffi tests/picture_size.rs | new | 1 | 0 |
 | vulti-host src/main.rs | 0 | 1 | 0 |
 | vulti-relay src/main.rs | 8 | 9 | 0 |
@@ -629,7 +652,8 @@ Core suites whose number changed (23 others are the same):
 
 **Can lose or expose something**
 
-- **R2**, above.
+- **What remains of R1 and R2**: a password in rare cases, until every device is
+  updated, and rarer still after that (D11).
 - **A device record from a later version is overwritten** by an older app's
   use history (`uses_entry` in vulti-ffi takes "cannot read" for "none").
 - **A reshare** with a participant that lacks the signing root makes shares
@@ -663,9 +687,17 @@ in `reports/hardening/cproto.md`; 1 to 6 in `cvault.md`, among them the PBKDF2
 rounds and that the signing root reveals a decoy vault; in `quick.md`, that
 decoys can be told from real slots by comparing two copies of the file.
 
+**Also for the cryptographer: someone who has the decoy's password can tell from
+its raw records that it is a decoy** (by its author's report, not checked by
+me). Copies carry no dates for single fields, as merged logins of a real vault
+do. On screen nothing shows it, and without the decoy's password nothing
+differs. More under "Can merging tell a decoy from a real vault?" in
+`reports/hardening/sync.md`.
+
 ## Still to merge
 
-No hardening branch is left. Open: the candidate of R2.
+No hardening branch is left. `patches/stored-hosts.patch` of harden-sync is not
+applied here: it needs the site rule of `align-core`.
 
 ## Every commit
 
@@ -1008,6 +1040,10 @@ No hardening branch is left. Open: the candidate of R2.
 | `5613a63` | A login keeps the earlier passwords of the early copy folded into it | sync.rs, sync_hardening.rs | format, sync | **look** | Its earlier passwords go to the login's history (R1) |
 | `13ec46e` | A save waiting for review no longer names a login folded away in the same read | sync.rs, sync_hardening.rs | behaviour | low |  |
 | `f17ee6e` | Sort a login's earlier passwords the way clippy asks | sync.rs | tests, docs | low | Style only |
+| `fd6f0f7` | A new password is no longer lost when its login is joined to another elsewhere | sync.rs, sync_hardening.rs | format, sync | **look** | The R2 fix: a joined login's deletion is dated by that login (R2) |
+| `8449246` | The password of a folded copy is no longer dropped once its login is renamed | sync.rs, sync_hardening.rs | format, sync | **look** | A fold's review Edit survives the fold's own deletion |
+| `7232027` | Saves for a login that was renamed since all leave their passwords | sync.rs, sync_hardening.rs | format, sync | low |  |
+| `7ff5c92` | A waiting change is not dropped when its login was joined to another | sync.rs, sync_hardening.rs | format, sync | **look** | A guess from dates: a delete by a device whose clock is behind passes for a join (R2) |
 
 **harden-quick**
 
