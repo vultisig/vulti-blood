@@ -2583,7 +2583,8 @@ the app, the same on each.
   ("weak", "reused", "400 days old"). Weak, reused and old logins start
   ticked. **For**: 1 hour, 1 day, 1 week, starting on the one picked last
   time (1 hour the first time); "3 of 120"
-  picked. **Allow** (off with nothing picked) and **Cancel**.
+  picked. **Allow** (off with nothing picked, and for the first second) and
+  **Cancel**. Return does not press Allow.
   Locked: the agent is told to ask the user to unlock; no sheet.
 - **The question about a new site**, when the agent wants to move a login to
   a site it did not have when the user gave the access, or to fill it on one

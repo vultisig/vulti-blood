@@ -310,6 +310,7 @@ class FakeActions(initial: UiState) : DesktopActions {
             list = Fixtures.list(state.entries, query, state.sort, kind, only, pill, state.recent))
     }
 
+    override fun answerAgent(ids: Set<String>, minutes: Int) = note("answerAgent:$ids")
     override fun answerAgentSite(site: com.vulti.desktop.core.AgentNewSite, allow: Boolean?) = note("answerAgentSite:$allow")
     override fun back() = note("back")
     override fun done() = note("done")

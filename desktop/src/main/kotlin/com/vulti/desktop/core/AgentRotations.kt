@@ -46,8 +46,8 @@ data class AgentLogin(
     val notes: String = "",
 )
 
-/** What the app shows the user when the agent asks for access. */
-data class AgentAsk(val reason: String, val logins: List<AgentLogin>, val suggested: Set<String>)
+/** What the app shows the user when the agent asks for access. Two that ask the same are two. */
+class AgentAsk(val reason: String, val logins: List<AgentLogin>, val suggested: Set<String>)
 
 /** The user's answer: these logins, for this long. */
 data class AgentChoice(val ids: Set<String>, val minutes: Int)

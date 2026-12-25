@@ -2635,7 +2635,9 @@ brings the app forward with a sheet that lists every login with a site and
 a password (not files, items, passkeys or codes alone), with the weak,
 reused and old ones (6.14) picked to start with, and the agent's one-line
 reason. The user picks logins and a time (1 hour, 1 day or 1 week; the
-sheet starts on the time picked last). The
+sheet starts on the time picked last). The agent chooses when the sheet comes
+up, so Allow can be pressed only once it has been on the screen for a second,
+and Return does not press it. The
 grant ends at that time, when the user presses End on the list's banner, or
 at `vulti_end_session`. A lock pauses it: while locked every tool answers
 that Vulti is locked, and the next unlock of the same vault carries the

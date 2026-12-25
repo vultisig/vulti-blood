@@ -10,6 +10,9 @@ struct AgentAccessSheet: View {
     /// The time picked last time (a week, usually, for a long cleanup).
     @AppStorage("agentGrantMinutes") private var minutes = 60
     @State private var filter = ""
+    /// The question that has been on the screen for a moment: see
+    /// `AgentNewSiteSheet`.
+    @State private var seen: UUID?
 
     init(model: AppModel, ask: AgentAsk) {
         self.model = model
@@ -87,9 +90,10 @@ struct AgentAccessSheet: View {
                 Text(tr("{0} of {1}", chosen.count, ask.logins.count)).foregroundStyle(Palette.onSurfaceVariant)
             }
             VStack(spacing: 4) {
+                // Not what Return does: the app comes to the front when the
+                // agent asks, over whatever the user is typing.
                 Primary(tr("Allow")) { model.answerAgent(AgentChoice(ids: chosen, minutes: minutes)) }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(chosen.isEmpty)
+                    .disabled(chosen.isEmpty || seen != ask.id)
                 Quiet(tr("Cancel")) { model.answerAgent(nil) }
                     .keyboardShortcut(.cancelAction)
             }
@@ -98,6 +102,10 @@ struct AgentAccessSheet: View {
         .padding(.horizontal, Self.margin)
         .background(Palette.surface)
         .frame(width: 480, height: 640)
+        .task(id: ask.id) {
+            guard (try? await Task.sleep(nanoseconds: 1_000_000_000)) != nil else { return }
+            seen = ask.id
+        }
     }
 
     static func flags(_ l: AgentLogin) -> [String] {
