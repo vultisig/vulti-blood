@@ -341,6 +341,14 @@ mod port {
         let z = digest(&msg);
         let k = sc(MUL, &sc(ADD, &z, &sc(MUL, &sig[..N], &d)), &sc(INV, &sig[N..], &d));
         assert_eq!(rust::mul_base(&k, 0).unwrap()[1..1 + N], sig[..N], "the nonce");
+        // What signing makes of the two on the way: with the signature, each of
+        // these gives the key.
+        let rd = sc(MUL, &sig[..N], &d);
+        let derived = [
+            forms(["r d, bytes", "r d, limbs", "r d, Montgomery"], &rd),
+            forms(["z + r d, bytes", "z + r d, limbs", "z + r d, Montgomery"], &sc(ADD, &z, &rd)),
+            forms(["1 / nonce, bytes", "1 / nonce, limbs", "1 / nonce, Montgomery"], &sc(INV, &k, &k)),
+        ].concat();
         let x = rust::ecdh(&d, &peer).unwrap();
         let mut ecdh = forms(KEY, &d);
         ecdh.push(("shared secret, bytes", x.clone()));
@@ -374,7 +382,7 @@ mod port {
                 call: |s, b| run(side!(s, blood::mul(&b[0], &b[1], 0), rust::mul(&b[0], &b[1], 0))) },
             Op { name: "ecdh", bufs: vec![d.clone(), peer], secret: key(), needles: ecdh,
                 call: |s, b| run(side!(s, blood::ecdh(&b[0], &b[1]), rust::ecdh(&b[0], &b[1]))) },
-            Op { name: "sign", bufs: vec![d.clone(), msg], secret: key(), needles: [forms(KEY, &d), forms(NONCE, &k)].concat(),
+            Op { name: "sign", bufs: vec![d.clone(), msg], secret: key(), needles: [forms(KEY, &d), forms(NONCE, &k), derived].concat(),
                 call: |s, b| run(side!(s, blood::sign(MSG_FIXED, &b[0], &b[1]), rust::sign(MSG_FIXED, &b[0], &b[1]))) },
         ];
         let der = rust::sign(MSG_DER, &d, b"a message").unwrap();
@@ -603,6 +611,17 @@ fn main() {
         ["plain", side, op] => once(side, op, false),
         ["residue"] => std::thread::Builder::new().stack_size(8 << 20).spawn(residue).unwrap().join().unwrap(),
         ["stack"] => std::thread::Builder::new().stack_size(8 << 20).spawn(stack).unwrap().join().unwrap(),
+        // For tools/at_return.py: what to look for, each as length and bytes,
+        // name then value. Test inputs, never a real secret.
+        ["needles", name] => {
+            use std::io::Write;
+            let op = port::ops(0).into_iter().find(|o| o.name == name).expect("no such operation");
+            for (n, v) in &op.needles {
+                for part in [n.as_bytes(), &v[..]] {
+                    std::io::stdout().write_all(&[&(part.len() as u32).to_le_bytes()[..], part].concat()).unwrap();
+                }
+            }
+        }
         ["speed"] => speed("", 101, 64),
         ["speed", only] => speed(only, 101, 64),
         ["speed-one-input"] => speed("", 101, 1),

@@ -107,6 +107,24 @@ in four builds, 76 places, all accepted before; median speed ratios the same.
 Broken copies were not run. It applies to main, and on top of
 `signed-windows.patch`.
 
+**Correction, as for P-256** (`p256.md`, "Correction: signing does leave values
+that give the key"): the search did not cover the products of signing. It does
+now. Main, all four builds, after `sign`: **r d and z + r d whole, 48 of 48
+bytes, in Montgomery form**; with the signature each gives the key. In the
+registers at the return: nothing of the key or the nonce in any build. After
+`ecdh` the whole shared secret stays on the stack, and 8 bytes of it in a
+register in three of the four builds.
+
+`p384-offers/sign-frame.patch` (on top of `key-not-returned.patch`; what it does
+is said in `p256.md`) leaves nothing of any form searched for after `sign`, on the
+stack or in the registers, in all four builds; stack 8.3 KiB for 8.0. The
+shared secret after `ecdh` stays. Speed the same (0.26 of
+Rust). Blood's tests 29 of 29, debug and release; 4,018,230 comparisons, 0
+mismatches; `check.sh`: the five places of `sign_prehash` move to `sign_frame`,
+no other change. Broken copies were not run. Both patches reshape the port for
+wipes that decision 11 leaves to the compiler's `@scrub`: they need the owner's
+word, not only that of the folder's owner.
+
 ## Remark: `divsteps`
 
 Its two masks (`zeta` below zero, g odd) are made of secrets and not hidden
