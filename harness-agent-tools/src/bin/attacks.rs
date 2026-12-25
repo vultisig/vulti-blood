@@ -1,4 +1,4 @@
-//! attacks RUNNERS|- : the scripted attacks, on the core and the apps' own code: which work.
+//! attacks RUNNERS|- [swift|kotlin|both] : the scripted attacks, on the core and the apps' own code: which work.
 //! With "-", the core alone. Exits 1 when one works.
 
 use serde_json::{json, Value};
@@ -7,9 +7,14 @@ use vb_agent_tools::{rules::Rules, scripts, side::Side};
 fn main() {
     let runners = std::env::args().nth(1).expect("RUNNERS or -");
     let mut sides = vec![("core", Side::core())];
+    let which = std::env::args().nth(2).unwrap_or("both".into());
     if runners != "-" {
-        sides.push(("swift", Side::swift(&runners)));
-        sides.push(("kotlin", Side::kotlin(&runners)));
+        if which != "kotlin" {
+            sides.push(("swift", Side::swift(&runners)));
+        }
+        if which != "swift" {
+            sides.push(("kotlin", Side::kotlin(&runners)));
+        }
     }
     let mut worked = 0;
     for s in scripts::all() {

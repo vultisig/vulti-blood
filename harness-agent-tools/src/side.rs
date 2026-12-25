@@ -33,6 +33,8 @@ impl Side {
         let jna = std::env::var("VB_JNA").unwrap_or("/Users/dev/Dev/Vulti/vulti/bindings/kotlin-smoke/lib/jna-5.17.0.jar".into());
         let mut c = Command::new(format!("{java}/bin/java"));
         c.arg(format!("-Djna.library.path={runners}"));
+        // Without a locale (a container) Java 17 reads and writes ASCII.
+        c.arg("-Dfile.encoding=UTF-8");
         c.args(["-cp", &format!("{runners}/agent.jar:{runners}/engine.jar:{jna}"), "com.vulti.desktop.core.MainKt"]);
         Self::process(c)
     }

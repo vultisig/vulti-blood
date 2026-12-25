@@ -1,5 +1,5 @@
 #!/bin/bash
-# build-runners.sh OUT COMMIT base|rule|wrap
+# build-runners.sh OUT COMMIT base|rule|wrap|off
 # Builds, from Vulti's sources at COMMIT read out of the clone with `git
 # archive`, unmodified, and only under OUT, the two tool layers of the apps over
 # the vaults in memory here:
@@ -7,6 +7,9 @@
 #   swift       AgentRotation*.swift and AgentMCP.swift
 # base: before the rule on new sites. rule: from the commit that has it.
 # wrap: the wrappers of the core, the switch on. Else the apps' own code: off.
+# off: the same wrappers, the switch off: the old Kotlin as a release build runs it
+# (Kotlin only; for a commit that has the wrappers and the files named Before).
+# On Linux: the Kotlin side only (give "kotlin" to threeway and attacks).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 out="$1"; commit="$2"; when="$3"
@@ -16,7 +19,8 @@ rm -rf "$src" "$out/gen"
 mkdir -p "$src" "$out/gen"
 git -C "$clone" archive "$commit" | tar -x -C "$src"
 [ -n "${VB_SKIP_CORE:-}" ] || (cd "$src" && . scripts/env.sh && CARGO_TARGET_DIR="${VB_TARGET:-$out/target}" cargo build --offline --release -j 6 -p vulti-ffi)
-cp "${VB_TARGET:-$out/target}"/release/libvulti_ffi.{dylib,a} "$out/"
+[ "$(uname -s)" = Linux ] && lib=so || lib=dylib
+cp "${VB_TARGET:-$out/target}"/release/libvulti_ffi.{$lib,a} "$out/"
 kt="$src/android/vault/src"; dk="$src/desktop/src/main/kotlin/com/vulti/desktop/core"; sw="$src/apple/Shared/Core"
 
 cut_out() {
@@ -52,8 +56,9 @@ jna="${VB_JNA:-$clone/bindings/kotlin-smoke/lib/jna-5.17.0.jar}"
 sw_dir=off; on=(); [ $when = wrap ] && { sw_dir=on; on=(-D VULTI_RUST); }
 export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17}"
 ( kotlinc -nowarn -jvm-target 17 -cp "$jna" -d "$out/engine.jar" "$src/bindings/kotlin/uniffi/vulti_ffi/vulti_ffi.kt" "$kt"/main/java/com/vulti/engine/*.kt "$kt"/rust/$sw_dir/*.kt
-  kotlinc -nowarn -jvm-target 17 -include-runtime -cp "$out/engine.jar:$jna" -d "$out/agent.jar" "$dk"/AgentRotations*.kt "$dk"/AgentMcp*.kt "$here"/kotlin/*.kt "$here/kotlin/$when"/*.kt ) &
+  kotlinc -nowarn -jvm-target 17 -include-runtime -cp "$out/engine.jar:$jna" -d "$out/agent.jar" "$dk"/AgentRotations*.kt "$dk"/AgentMcp*.kt "$here"/kotlin/*.kt "$here/kotlin/${when/off/wrap}"/*.kt ) &
 a=$!
+if [ $lib = so ] || [ $when = off ]; then wait $a; exit; fi
 swiftc "${on[@]+"${on[@]}"}" -O -wmo -swift-version 5 -suppress-warnings -target arm64-apple-macosx14.0 -module-name Runner -o "$out/swift" \
   -I "$src/bindings/swift" -Xcc -fmodule-map-file="$src/bindings/swift/vulti_ffiFFI.modulemap" \
   "${swrot[@]}" "$sw/RawJSON.swift" "$out/gen/Cut.swift" "$here"/swift/*.swift "$here/swift/$when"/*.swift "$src/bindings/swift/vulti_ffi.swift" \
