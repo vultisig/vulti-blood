@@ -2844,7 +2844,10 @@ kept in a history, 6.15), and a retired login can be restored (6.28).
 
 A rotation counts as filled once a new password went into any box (a
 change form, or a reset page's new-password boxes under a `login` arm),
-whenever the extension's report arrives. An aborted rotation's result
+whenever the extension's report arrives. It counts too while the
+extension has not said what became of a fill it was given: the page may have
+the new password. Then commit is refused, with words on what to do, abort
+keeps the save in Review, and starting again is refused. An aborted rotation's result
 says what became of its new password (`new_password`: dropped, or kept in
 Review for the user).
 

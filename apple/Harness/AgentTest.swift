@@ -167,6 +167,19 @@ enum AgentTest {
               && sign == "This login has no pending new password.", "a renamed login does not take another's saves")
         for p in await session.contents.pending { try await session.resolve(p, .reject) }
         _ = await tool(agent, "vulti_set_site", ["login_id": shop.id, "url": "shop.example"])
+
+        // The page got the new password and the browser's word of it never came: it is not dropped.
+        let handed: JSON = ["rotation_id": await begin(shop)]
+        _ = await tool(agent, "vulti_arm_fill", handed.merging(["form": "change"]) { a, _ in a })
+        let handedFill = await agent.fill(host: "shop.example")
+        let noWord = await tool(agent, "vulti_commit_rotation", handed).refused
+        _ = await tool(agent, "vulti_arm_fill", handed.merging(["form": "login"]) { a, _ in a })
+        let over = await tool(agent, "vulti_start_rotation", ["login_id": shop.id]).refused
+        let ended = await tool(agent, "vulti_abort_rotation", handed).out?["new_password"] as? String
+        let kept = await waiting()
+        check(handedFill != nil && noWord.hasPrefix("Vulti has no word from the browser") && over.contains("has filled a form")
+              && ended == "kept in Review for the user" && kept == 1, "a new password handed to a page is not dropped without word of it")
+        for p in await session.contents.pending { try await session.resolve(p, .reject) }
         await agent.end()
     }
 
@@ -270,12 +283,15 @@ enum AgentTest {
         _ = try await agent.arm(r.id, form: "change")
         let onAlt = await agent.fill(host: "account.weak-id.example")
         check(onAlt?.current == "Summer2024!" && onAlt?.new == r.new, "the login's alternate site gets the fill")
+        await agent.filled(r.id, AgentFillReport(current: true))
+        let never = await failure { _ = try await agent.commit(r.id) }
+        check(never?.hasPrefix("The site's change form was never filled") == true, "commit refused before a change form had the new password")
         _ = try await agent.arm(r.id, form: "change")
         check(await agent.fill(host: "weak.example")?.code == nil, "a change form gets no code")
 
-        // Commit is refused until the change form had the new password.
+        // Commit is refused until the browser says a form had the new password.
         let early = await failure { _ = try await agent.commit(r.id) }
-        check(early?.hasPrefix("The site's change form was never filled") == true, "commit refused before the change form had the new password")
+        check(early?.hasPrefix("Vulti has no word from the browser") == true, "commit refused before the browser said so")
         await agent.filled(r.id, AgentFillReport(username: false, current: true, new: 2, code: false))
         // A sign-in afterwards (to check the new password) keeps that.
         _ = try await agent.arm(r.id, form: "login")
@@ -334,6 +350,7 @@ enum AgentTest {
         _ = try await agent.arm(rep.id, form: "change")
         let repChange = await agent.fill(host: "weak.example")
         check(repChange?.current == previousPw, "password_index 1: so does the change form's current password")
+        await agent.filled(rep.id, AgentFillReport(current: true))
         _ = try await agent.abort(rep.id)
         c = await session.contents
         check(!c.pending.contains { $0.record == rep.record }, "abort before the change form: the new password is dropped")

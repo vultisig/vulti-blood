@@ -158,6 +158,27 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals(1, d.model.unlockedVault!!.contents.pending.size)
     }
 
+    /** The page got the new password and the browser's word of it never came: it is not dropped. */
+    @Test fun aNewPasswordHandedToAPageIsNotDroppedWithoutWordOfIt() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = login(d.state.entries, "shop.example")!!.id
+        val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", mapOf("login_id" to id))["rotation_id"])
+        tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+        assertNotNull(page(d, "shop.example"))
+        assertTrue(toolError(d, "vulti_commit_rotation", rot).startsWith("Vulti has no word from the browser"))
+        tool(d, "vulti_arm_fill", rot + ("form" to "login"))
+        assertTrue("has filled a form" in toolError(d, "vulti_start_rotation", mapOf("login_id" to id)))
+        assertEquals("kept in Review for the user", tool(d, "vulti_abort_rotation", rot)["new_password"])
+        // Word that nothing new went in: dropped, as before.
+        val none = mapOf("rotation_id" to tool(d, "vulti_start_rotation", mapOf("login_id" to id))["rotation_id"])
+        tool(d, "vulti_arm_fill", none + ("form" to "change"))
+        filled(d, page(d, "shop.example")!!, current = true, new = 0L)
+        assertEquals("dropped", tool(d, "vulti_abort_rotation", none)["new_password"])
+        assertEquals(1, d.model.unlockedVault!!.contents.pending.size)
+    }
+
     /** A JSON-RPC id is the client's own: the app and the server agent return it as it was written. */
     @Test fun aRequestsIdGoesBackAsItWasSent() {
         val (d, _, _) = newVault()
@@ -442,7 +463,9 @@ class AgentRotationTest : LoopbackHarness() {
         // password_index 1: the sign-in and the change form get password1.
         val rep = tool(d, "vulti_start_rotation", mapOf("login_id" to id, "password_index" to 1L))
         tool(d, "vulti_arm_fill", mapOf("rotation_id" to rep["rotation_id"], "form" to "login"))
-        assertEquals("password1", fill()["current"])
+        val signIn = fill()
+        assertEquals("password1", signIn["current"])
+        filled(d, signIn, current = true, new = 0L)
         tool(d, "vulti_abort_rotation", mapOf("rotation_id" to rep["rotation_id"]))
         assertEquals(kept, d.await("as it was") { it.pending.isEmpty() }.let { login(it.entries, "shop.example")!!.password })
         val rep2 = tool(d, "vulti_start_rotation", mapOf("login_id" to id, "password_index" to 1L))

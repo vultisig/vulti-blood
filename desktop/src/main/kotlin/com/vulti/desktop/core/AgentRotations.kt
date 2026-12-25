@@ -228,6 +228,8 @@ class AgentRotations(
         val startedAt: Long = 0,
         /** Its new password went into a site's change form: the site may have it now. Kept across later arms. */
         val changeFilled: Boolean = false,
+        /** Fills given to the browser that it has not said anything of yet: the page may have the new password. */
+        val unreported: Int = 0,
         /** Aborted after its change form had the new password: the pending save stays in Review (the site may have it). */
         val keptForReview: Boolean = false,
         /** A sign-in check (vulti_check_signin): one login fill with a password Vulti holds, nothing to commit. */
@@ -238,7 +240,7 @@ class AgentRotations(
         /** Holds the login: no other change to it while open. */
         val holds: Boolean get() = open && !check
         /** Whether the site may have the new password. */
-        val siteMayHaveIt: Boolean get() = changeFilled
+        val siteMayHaveIt: Boolean get() = changeFilled || unreported > 0
 
         val json: JsonObject get() = buildMap {
             put("rotation_id", id); put("login_id", entryId); put("site", host); put("username", username)
@@ -685,7 +687,7 @@ class AgentRotations(
         }
         for (r in earlier) {
             // A form was filled: the site may have the new password already.
-            if (r.state == State.FILLED) throw AgentFailure("Rotation ${r.id} for this login has filled a form: commit or abort it first.")
+            if (r.state == State.FILLED || r.siteMayHaveIt) throw AgentFailure("Rotation ${r.id} for this login has filled a form: commit or abort it first.")
             settle(r.id, commit = false, s)
         }
         val password = style.generate()
@@ -855,7 +857,7 @@ class AgentRotations(
             }
             // The arm stays until the extension says a password went in
             // ([filled]): a step with no usable password field yet does not spend it.
-            r.copy(state = State.FILLED).also { rotations[it.id] = it }
+            r.copy(state = State.FILLED, unreported = r.unreported + if (r.check) 0 else 1).also { rotations[it.id] = it }
         }
         val code = if (r.form == "login") s.contents.entries.firstOrNull { it.id == r.entryId }?.totp?.let {
             try { uniffi.vulti_ffi.totpCode(it, (now / 1000).toULong()).code } catch (e: Exception) { null }
@@ -871,7 +873,8 @@ class AgentRotations(
         if (!r0.open) return
         // A new password went into a box (a change form, or a reset page's new-password boxes),
         // whenever the report comes: the site may have it.
-        val r = if (report.new > 0 && !r0.check) r0.copy(changeFilled = true) else r0
+        val r = r0.copy(changeFilled = r0.changeFilled || (report.new > 0 && !r0.check),
+            unreported = if (report.after == null) maxOf(0, r0.unreported - 1) else r0.unreported)
         if (r.state != State.FILLED) { rotations[id] = r; return }
         if (r.check && report.current) { rotations[id] = r.copy(report = report, state = State.DONE, armedUntil = null); return }
         // No password went in: armed again for the rest of its two minutes, for the sign-in's next step.
@@ -899,6 +902,7 @@ class AgentRotations(
         if (r.check) throw AgentFailure("A sign-in check has nothing to commit.")
         // Kept only once the site's change form had it, unless the user kept it already.
         val kept = s.contents.entries.firstOrNull { it.id == r.entryId }?.password == r.new
+        if (!r.changeFilled && !kept && r.unreported > 0) throw AgentFailure("Vulti has no word from the browser that a form took this new password. If the site confirmed the change, abort this rotation: the new password then stays in Review, and is kept with vulti_settle_pending or by the user. If not, arm a \"change\" fill and reload the change form.")
         if (!r.changeFilled && !kept) throw AgentFailure("The site's change form was never filled with this new password, so the site still has the old one. Arm a \"change\" fill and fill the change form first, or abort.")
         settle(id, commit = true, s)
         return rotation(id)

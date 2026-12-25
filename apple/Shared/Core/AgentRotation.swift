@@ -268,6 +268,9 @@ actor AgentRotations {
         /// have it now. Until then the site still has the old one. Kept
         /// across later arms (a sign-in to check the new password).
         var changeFilled = false
+        /// Fills given to the browser that it has not said anything of yet:
+        /// the page may have the new password.
+        var unreported = 0
         /// Aborted after its change form had the new password: the pending
         /// save stays in Review for the user (the site may have it).
         var keptForReview = false
@@ -278,7 +281,7 @@ actor AgentRotations {
         /// Holds the login: no other change to it while open.
         var holds: Bool { open && !check }
         /// Whether the site may have the new password.
-        var siteMayHaveIt: Bool { changeFilled }
+        var siteMayHaveIt: Bool { changeFilled || unreported > 0 }
     }
 
     struct Grant: Sendable {
@@ -892,7 +895,7 @@ actor AgentRotations {
         for (id, r) in rotations where r.entryId == loginId && r.open && r.check { rotations[id]?.state = .aborted }
         for (id, r) in rotations where r.entryId == loginId && r.holds {
             // A form was filled: the site may have the new password already.
-            guard r.state != .filled else {
+            guard r.state != .filled, !r.siteMayHaveIt else {
                 throw AgentFailure("Rotation \(id) for this login has filled a form: commit or abort it first.")
             }
             try await settle(id, .reject, in: s)
@@ -1107,6 +1110,7 @@ actor AgentRotations {
         // (`filled`): a step with no usable password field yet (one still
         // drawing in, a username-first sign-in) does not spend it.
         r.state = .filled
+        if !r.check { r.unreported += 1 }
         rotations[r.id] = r
         var code: String?
         if r.form == "login", let totp = entries.first(where: { $0.id == r.entryId })?.totp {
@@ -1130,6 +1134,7 @@ actor AgentRotations {
         // A new password went into a box (a change form, or a reset page's
         // new-password boxes), whenever the report comes: the site may have it.
         if report.new > 0 && !r.check { r.changeFilled = true }
+        if report.after == nil { r.unreported = max(0, r.unreported - 1) }
         guard r.state == .filled else { rotations[id] = r; return }
         r.report = report
         if r.check, report.current {
@@ -1166,6 +1171,9 @@ actor AgentRotations {
         guard !r.check else { throw AgentFailure("A sign-in check has nothing to commit.") }
         // Kept only once the site's change form had it, unless the user kept it already.
         let kept = await s.contents.entries.first { $0.id == r.entryId }?.password == r.new
+        guard r.changeFilled || kept || r.unreported == 0 else {
+            throw AgentFailure("Vulti has no word from the browser that a form took this new password. If the site confirmed the change, abort this rotation: the new password then stays in Review, and is kept with vulti_settle_pending or by the user. If not, arm a \"change\" fill and reload the change form.")
+        }
         guard r.changeFilled || kept else { throw AgentFailure("The site's change form was never filled with this new password, so the site still has the old one. Arm a \"change\" fill and fill the change form first, or abort.") }
         try await settle(id, .update(entryId: r.entryId), in: s)
         return try rotation(id)
