@@ -24,8 +24,13 @@ are caught, two of them only after a gap in the tests was closed.
 keys, the wrap and the hybrid seal are Blood. **The threshold unlock and
 `pq_share::interpolate` are still answered by Rust.**
 
-**No whole copy of a key was found on the stack after any operation**, at any
-depth; Rust leaves the decoy's keys there (below).
+**Some key copies stay on the stack** (below): `k` after `create`, the entry
+key's scalar after calls that only make a session, two thirds of the retire
+key's after `sign_retirement`. Rust leaves none there, but leaves the decoy's
+keys after both decoy calls, where Blood leaves half of one or none. *Corrected
+2026-12-25: this said that no copy was found. The check looked for scalars as
+big-endian bytes only, not as the words they are computed with; the sync
+session found it.*
 
 **Open**
 
@@ -57,7 +62,7 @@ but where 1 says so)
    `off_the_stack`, and `Keys` is, as I read it, returned by value before it
    is boxed.
 3. The overwrite is Rust's 96 KiB. Blood reaches 160 KiB in `create`, `unlock`
-   and `restore`, Rust 119 to 122. No whole copy of a key was found below
+   and `restore`, Rust 119 to 122. No copy of a key was found below
    96 KiB here, though `vault3.md` found one at its own depth; 208 KiB would
    cover what either harness measured. Unchanged, as told.
 
@@ -75,7 +80,8 @@ but where 1 says so)
 | `harness-vault` | 2,400 or so | `tests/`, generator, `src/up.rs`, `broken.py`, `tools/` |
 
 Everything else in `blood/vault` is a copy made by
-`harness-vault/sync-copies.sh` (the build runs its `--check`): `blood/shares`
+`harness-vault/sync-copies.sh` (the build runs its `--check`, which until 2026-12-25 printed a stale copy but
+could not fail; the commit of the full runs, `558534d`, passes the repaired one): `blood/shares`
 whole, with P-384 and the JSON reader inside it; ECDSA P-384; `entry`,
 `activity`, `merge`; `sites`; `text`, `casing`; `totp`; `xchacha`; `mldsa`;
 `pqid`; `mlkem`, `seal3` and `vault3`, all on that one P-384. `merge.combine` is changed as `harness-sync` changes it.
@@ -225,19 +231,39 @@ byte back, and the call and its `memset` are in the code (as
 whole copies of each secret below the caller, at any depth. A copy left on
 purpose is found, one wiped is not.
 
-| Operation | Blood reaches, KiB | Blood: copies | Rust reaches | Rust: copies |
+A scalar is looked for in three forms: big-endian bytes, words with the lowest
+first, and the words of its Montgomery form. Of each secret: whole copies, the
+longest stretch, and how many of its bytes were found at all. Blood's own back
+end. In full, with depths: `results/residue.txt`.
+
+| Operation | Blood reaches, KiB | Blood left | Rust reaches | Rust left |
 |---|---|---|---|---|
-| `create`, `unlock`, `restore` | 160 | none | 119 to 122 | none |
-| `create_decoy` | 159 | none | 120 | the decoy's `m` and keys but the retire ECDSA one: 2 each |
-| `open_decoy` | 160 | none | 119 | the same: 4 each |
-| save, `open_record` | 143, 137 | none | 114, 112 | none |
-| pieces, this disk, proof | 40 to 44 | none | 13 to 16 | none |
-| `sign_retirement` | 267 | none | 162 | none |
+| `create` | 160 | `k`: 1 (Montgomery), 12 KiB down | 119 | none |
+| `unlock`, `restore` | 160 | none | 121, 122 | none |
+| `create_decoy` | 159 | the decoy's entry scalar: 24 of its 48 bytes, 16 in a row | 120 | the decoy's `m` and every key of it: 2 each; `k`: 3 |
+| `open_decoy` | 160 | none | 119 | the decoy's `m` and every key of it: 4 each; `k`: 1 |
+| save, `open_record`, pieces of codes | 143, 137, 44 | none | 114, 112, 13 | none |
+| `seal_local`, `open_local`, `cosign_proof` | 40 | the entry scalar: 1 (Montgomery), 39 KiB down, and 40 of its 48 bytes as words | 13 to 16 | none |
+| `sign_retirement` | 267 | the retire scalar (Montgomery): 32 of its 48 bytes in a row | 162 | none |
 
 Looked for: `m`, the entry key's scalar and ML-KEM seed, the author and code
-keys, the two retire keys, `k`, the entry's password. This port's first
-version kept the keys in a value that moved, and left 3 to 13 copies of each;
-`vault3`'s `Keys` holds them in buffers that never move, and they went.
+keys, the two retire keys, `k`, the entry's password.
+
+What `seal_local`, `open_local` and `cosign_proof` leave is not theirs: the
+harness makes the session anew at each call, by the test-only `of_secret`, and
+nothing overwrites the stack after it. Making keys leaves it (`vault3`'s
+`entry_of`). An app has a session from `create`, `unlock`, `restore` or
+`open_decoy`; the first three overwrite the stack after, and in `open_decoy`
+the check of the public keys does. Whether an app's own path leaves it was seen
+only as far as those four rows show.
+
+`create`'s `k` comes to it as an argument, and the harness holds it as a scalar
+just before: which of the two left it was not separated. No change was made for
+any of this (decision 11).
+
+This port's first version kept the keys in a value that moved, and left 3 to 13
+copies of each as bytes; `vault3`'s `Keys` holds them in buffers that never
+move, and those went.
 
 ## Speed against Rust
 

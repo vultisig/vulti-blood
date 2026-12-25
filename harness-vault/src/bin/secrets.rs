@@ -14,6 +14,7 @@
 //!
 //! Nothing here prints a secret: only names and counts.
 
+use p256::elliptic_curve::PrimeField;
 use std::hint::black_box;
 use vulti_core::sharing::PublicShares;
 use vulti_core::vault::Entry;
@@ -37,7 +38,6 @@ struct Case {
 const PASSWORD: &str = "correct horse battery staple, 32";
 
 fn case() -> Case {
-    use p256::elliptic_curve::PrimeField;
     let mut rng = Rng::for_case(0x5345_4352, 1);
     let r = &mut rng;
     let setup = Setup::new(r);
@@ -189,6 +189,24 @@ fn depths(hay: &[u8], needle: &[u8]) -> Vec<usize> {
     at
 }
 
+/// The longest stretch of `s` found, and how many of its bytes were found at
+/// all, in stretches of 8 or more.
+fn pieces_of(hay: &[u8], s: &[u8]) -> (usize, usize) {
+    let (mut longest, mut seen) = (0, vec![false; s.len()]);
+    let mut at: std::collections::HashMap<&[u8], Vec<usize>> = Default::default();
+    for (i, w) in s.windows(8).enumerate() {
+        at.entry(w).or_default().push(i);
+    }
+    for (h, w) in hay.windows(8).enumerate() {
+        for &i in at.get(w).into_iter().flatten() {
+            let n = hay[h..].iter().zip(&s[i..]).take_while(|(a, b)| a == b).count();
+            longest = longest.max(n);
+            seen[i..i + n].fill(true);
+        }
+    }
+    (longest, seen.iter().filter(|x| **x).count())
+}
+
 /// How far down the stack was written, in KiB.
 fn reached(hay: &[u8]) -> usize {
     (hay.len() - hay.iter().position(|b| *b != PATTERN).unwrap_or(hay.len())) / 1024
@@ -211,18 +229,30 @@ fn residue() {
         println!("control, {}: {} copies", if wiped { "wiped" } else { "left" }, find(&copy, &c.v.m));
         assert_eq!(find(&copy, &c.v.m) == 0, wiped);
     }
-    let of = |m: [u8; 32]| {
+    // A scalar lies in memory as its big-endian bytes, as its words (the
+    // lowest first), or as the words of its Montgomery form (times 2^384, or
+    // 2^256 for `k`). Everything else has one form.
+    let scalar384 = |name: &str, be: &[u8]| {
+        let x: p384::Scalar = Option::from(p384::Scalar::from_repr(p384::FieldBytes::try_from(be).unwrap())).unwrap();
+        let mut mont = x;
+        (0..384).for_each(|_| mont += mont);
+        let words = |x: p384::Scalar| x.to_repr().iter().rev().copied().collect::<Vec<u8>>();
+        vec![(name.to_string(), be.to_vec()), (format!("{name}, words"), words(x)), (format!("{name}, Montgomery"), words(mont))]
+    };
+    let of = |who: &str, m: [u8; 32]| {
         let k = up::Keys::of(&m).0;
-        let mut v: Vec<(&str, Vec<u8>)> = vec![("m", m.to_vec())];
-        for (name, from, to) in
-            [("entry ec", 0, 48), ("kem seed", 48, 112), ("author", 112, 144), ("codes", 144, 176), ("retire ec", 176, 224), ("retire pq", 224, 256)]
-        {
-            v.push((name, k[from..to].to_vec()));
+        let mut v = vec![(format!("{who}m"), m.to_vec())];
+        v.extend(scalar384(&format!("{who}entry ec"), &k[..48]));
+        for (name, from, to) in [("kem seed", 48, 112), ("author", 112, 144), ("codes", 144, 176)] {
+            v.push((format!("{who}{name}"), k[from..to].to_vec()));
         }
+        v.extend(scalar384(&format!("{who}retire ec"), &k[176..224]));
+        v.push((format!("{who}retire pq"), k[224..256].to_vec()));
         v
     };
-    println!("\nCopies left, each with how many KiB below the call it lies.\n");
-    println!("| operation | Blood reaches, KiB | Blood: copies left | Rust reaches | Rust: copies left |\n|---|---|---|---|---|");
+    println!("\nWhat each operation left. Of each secret: at how many KiB below the call each whole copy lies;");
+    println!("then, when there is more or less than whole copies, the longest stretch and how many of its bytes were found (in stretches of 8 or more).\n");
+    println!("| operation | Blood reaches, KiB | Blood left | Rust reaches | Rust left |\n|---|---|---|---|---|");
     for op in OPS {
         let s = c.v.secret();
         // The m a new vault draws, a decoy's, or this vault's.
@@ -230,17 +260,32 @@ fn residue() {
         if op == "create" {
             c.rng.clone().fill(&mut m);
         }
-        let mut secrets = of(m);
+        let mut secrets = of("", m);
         if op.ends_with("decoy") {
-            secrets.extend(of(up::decoy(&m)).into_iter().map(|(n, b)| (Box::leak(format!("decoy's {n}").into_boxed_str()) as &str, b)));
+            secrets.extend(of("decoy's ", up::decoy(&m)));
         }
-        secrets.push(("k", c.v.k.to_vec()));
-        secrets.push(("password", PASSWORD.into()));
-        // Once before: the harness's own derivation of keys is then done.
+        let mut mont = c.setup.k;
+        (0..256).for_each(|_| mont += mont);
+        let words = |x: p256::Scalar| x.to_repr().iter().rev().copied().collect::<Vec<u8>>();
+        secrets.push(("k".into(), c.v.k.to_vec()));
+        secrets.push(("k, words".into(), words(c.setup.k)));
+        secrets.push(("k, Montgomery".into(), words(mont)));
+        secrets.push(("password".into(), PASSWORD.into()));
+        // Once before, so that nothing is set up while it is looked at.
         blood_does(op, &c, &s).unwrap();
         let show = |copy: &[u8]| -> String {
-            let all: Vec<String> = secrets.iter().map(|(n, b)| (n, depths(copy, b))).filter(|x| !x.1.is_empty()).map(|(n, x)| format!("{n} {x:?}")).collect();
-            format!("{} | {}", reached(copy), if all.is_empty() { "none".into() } else { all.join(", ") })
+            let all: Vec<String> = secrets
+                .iter()
+                .filter_map(|(n, b)| {
+                    let (whole, (longest, bytes)) = (depths(copy, b), pieces_of(copy, b));
+                    match (whole.is_empty(), bytes) {
+                        (true, 0) => None,
+                        (true, _) => Some(format!("{n}: no whole copy, {longest} in a row, {bytes} of {}", b.len())),
+                        _ => Some(format!("{n} {whole:?}")),
+                    }
+                })
+                .collect();
+            format!("{} | {}", reached(copy), if all.is_empty() { "none".into() } else { all.join("; ") })
         };
         left_by(&mut || drop(black_box(blood_does(op, &c, &s))), &mut copy);
         let b = show(&copy);

@@ -11,13 +11,16 @@
 set -eu
 cd "$(dirname "$0")/.."
 check=${1:-}
-bad=0
+# `put` runs at the end of a pipe, in a shell of its own: what it finds goes
+# through a file, not a variable.
+stale=$(mktemp)
+trap 'rm -f "$stale"' EXIT
 d=blood/vault
 put() {
     # $1 source, $2 copy; the copy's text on stdin
     { printf '// A COPY of %s (harness-vault/sync-copies.sh): edit the source.\n' "$1"; cat; } > "$2.new"
     if [ "$check" = --check ]; then
-        cmp -s "$2.new" "$2" || { echo "sync-copies: $2 is not a copy of $1" >&2; bad=1; }
+        cmp -s "$2.new" "$2" || { echo "sync-copies: $2 is not a copy of $1" >&2; echo "$2" >> "$stale"; }
         rm "$2.new"
     else
         mv "$2.new" "$2"
@@ -64,4 +67,4 @@ done
 # vault3, on the same P-384, seal3, ML-DSA key and HKDF.
 sed -e 's/^namespace vault3$/namespace vault.vault3/' -e '/^ *\/\//!s/\bvault3\.seal3\.xchacha\./vault.xchacha./g; /^ *\/\//!s/\bvault3\.\(shares\|seal3\|pqid\)\./vault.\1./g' \
     blood/vault3/vault3.blood | put blood/vault3/vault3.blood $d/vault3.blood
-exit $bad
+if [ -s "$stale" ]; then exit 1; fi

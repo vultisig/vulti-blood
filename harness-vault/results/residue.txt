@@ -1,19 +1,20 @@
 control, left: 1 copies
 control, wiped: 0 copies
 
-Copies left, each with how many KiB below the call it lies.
+What each operation left. Of each secret: at how many KiB below the call each whole copy lies;
+then, when there is more or less than whole copies, the longest stretch and how many of its bytes were found (in stretches of 8 or more).
 
-| operation | Blood reaches, KiB | Blood: copies left | Rust reaches | Rust: copies left |
+| operation | Blood reaches, KiB | Blood left | Rust reaches | Rust left |
 |---|---|---|---|---|
-| create | 160 | none | 119 | none |
+| create | 160 | k, Montgomery [12] | 119 | none |
 | unlock | 160 | none | 121 | none |
 | restore | 160 | none | 122 | none |
-| create_decoy | 159 | none | 120 | decoy's m [18, 23], decoy's entry ec [18, 23], decoy's kem seed [18, 23], decoy's author [18, 22], decoy's codes [18, 22], decoy's retire pq [18, 22] |
-| open_decoy | 160 | none | 119 | decoy's m [9, 9, 11, 18], decoy's entry ec [10, 11, 12, 18], decoy's kem seed [10, 11, 12, 18], decoy's author [10, 11, 12, 18], decoy's codes [10, 11, 12, 18], decoy's retire pq [10, 11, 12, 18] |
+| create_decoy | 159 | decoy's entry ec, words: no whole copy, 16 in a row, 24 of 48 | 120 | decoy's m [18, 23]; decoy's entry ec [18, 23]; decoy's kem seed [18, 23]; decoy's author [18, 22]; decoy's codes [18, 22]; decoy's retire ec, Montgomery [18, 23]; decoy's retire pq [18, 22]; k, words [18, 23, 23] |
+| open_decoy | 160 | none | 119 | decoy's m [9, 9, 11, 18]; decoy's entry ec [10, 11, 12, 18]; decoy's kem seed [10, 11, 12, 18]; decoy's author [10, 11, 12, 18]; decoy's codes [10, 11, 12, 18]; decoy's retire ec, Montgomery [10, 11, 12, 18]; decoy's retire pq [10, 11, 12, 18]; k, words [18] |
 | save | 143 | none | 114 | none |
 | open_record | 137 | none | 112 | none |
 | code_pieces | 44 | none | 13 | none |
-| seal_local | 40 | none | 16 | none |
-| open_local | 40 | none | 14 | none |
-| cosign_proof | 40 | none | 13 | none |
-| sign_retirement | 267 | none | 162 | none |
+| seal_local | 40 | entry ec, words: no whole copy, 24 in a row, 40 of 48; entry ec, Montgomery [39] | 16 | none |
+| open_local | 40 | entry ec, words: no whole copy, 24 in a row, 40 of 48; entry ec, Montgomery [39] | 14 | none |
+| cosign_proof | 40 | entry ec, words: no whole copy, 24 in a row, 40 of 48; entry ec, Montgomery [39] | 13 | none |
+| sign_retirement | 267 | retire ec, Montgomery: no whole copy, 32 in a row, 32 of 48 | 162 | none |
