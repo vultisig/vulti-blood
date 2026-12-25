@@ -73,42 +73,132 @@ fn Fields.settle(mut f: Fields) {
 pub fn Item.to_json(it: Item) -> std.bytes.Bytes {
     // Its exact length: a buffer that grows leaves its old copy behind.
     let len: u64 = 64 + json_len(it.kind) + json_len(it.title) + json_len(it.folder)
-    for e in it.fields.entries { len = len + 6 + json_len(e.key) + json_len(e.value) }
+    let raw: u64 = 64 + it.kind.len() + it.title.len() + it.folder.len()
+    for i in 0..it.fields.entries.len() {
+        let e: view Entry = it.fields.entries[i]
+        len = len + 6 + json_len(e.key) + json_len(e.value)
+        raw = raw + 6 + e.key.len() + e.value.len()
+    }
+    let plain = len == raw
     let out = std.bytes.Bytes.with_capacity(len)
     out.push_str("{\"kind\":")
-    std.json.push_str(mut out, it.kind)
+    push_json(mut out, it.kind, plain)
     if !it.title.is_empty() {
         out.push_str(",\"title\":")
-        std.json.push_str(mut out, it.title)
+        push_json(mut out, it.title, plain)
     }
     if !it.fields.entries.is_empty() {
         let lead = ",\"fields\":{"
-        for e in it.fields.entries {
+        for i in 0..it.fields.entries.len() {
+            let e: view Entry = it.fields.entries[i]
             out.push_str(lead)
-            std.json.push_str(mut out, e.key)
+            push_json(mut out, e.key, plain)
             out.push_byte(':')
-            std.json.push_str(mut out, e.value)
+            push_json(mut out, e.value, plain)
             lead = ","
         }
         out.push_byte('}')
     }
     if !it.folder.is_empty() {
         out.push_str(",\"folder\":")
-        std.json.push_str(mut out, it.folder)
+        push_json(mut out, it.folder, plain)
     }
     out.push_byte('}')
     out
 }
 
+/// A bit for each of eight bytes, its highest, where the byte needs an escape:
+/// `"`, `\\` or under 32. The lowest bit set is right; those above it may not be.
+@inline(always) @overflow(wrap)
+fn escapes(w: u64) -> u64 {
+    let ones: u64 = 0x0101010101010101
+    let quote = w ^ (ones * 34)
+    let slash = w ^ (ones * 92)
+    (((w - ones * 32) & ~w) | ((quote - ones) & ~quote) | ((slash - ones) & ~slash)) & (ones * 128)
+}
+
 /// How long `s` is between the quotes of a JSON string.
 fn json_len(s: [u8]) -> u64 {
     let n = s.len()
-    for b in s {
-        if b == '"' || b == '\\' || (b >= 8 && b <= 10) || b == 12 || b == 13 {
-            n = n + 1
-        } else if b < 32 {
-            n = n + 5
-        }
+    if n >= 4 && n < 8 {
+        let ends = std.bytes.load_u32_le(s, 0).to_u64() | std.bytes.load_u32_le(s, n - 4).to_u64() << 32
+        if escapes(ends) == 0 { return n }
     }
-    n
+    let len = n
+    let at: u64 = 0
+    while at < n {
+        if at + 8 <= n {
+            let w = std.bytes.load_u64_le(s, at)
+            if escapes(w) == 0 { at = at + 8; continue }
+            let control = zeros(w & 0xe0e0e0e0e0e0e0e0)
+            if control == zeros(w ^ 0x0a0a0a0a0a0a0a0a) | zeros(w ^ 0x0909090909090909) {
+                // Quotes, backslashes, ends of lines and tabs: one more each.
+                len = len + std.u64.popcount(control | zeros(w ^ 0x2222222222222222) | zeros(w ^ 0x5c5c5c5c5c5c5c5c))
+                at = at + 8
+                continue
+            }
+        } else if n >= 8 && escapes(std.bytes.load_u64_le(s, n - 8)) == 0 {
+            break
+        }
+        // These eight, or what is left.
+        for i in at..std.num.min(at + 8, n) { len = len + escape_len(s[i]) }
+        at = at + 8
+    }
+    len
+}
+
+/// The highest bit of each byte of `w` that is 0, and no other bit.
+@inline(always) @overflow(wrap)
+fn zeros(w: u64) -> u64 {
+    let low: u64 = 0x7f7f7f7f7f7f7f7f
+    ~(((w & low) + low) | w | low)
+}
+
+/// How much longer `b` is when written.
+@inline(always)
+fn escape_len(b: u8) -> u64 {
+    if b == '"' || b == '\\' { return 1 }
+    if b >= 32 { return 0 }
+    if (b >= 8 && b <= 10) || b == 12 || b == 13 { 1 } else { 5 }
+}
+
+/// `s` as a JSON string, as serde_json writes one; `out` has room for it.
+/// `plain`: nothing in it needs an escape.
+fn push_json(mut out: std.bytes.Bytes, s: [u8], plain: bool) {
+    out.push_byte('"')
+    if plain { out.push_bytes(s) } else { push_escaped(mut out, s) }
+    out.push_byte('"')
+}
+
+fn push_escaped(mut out: std.bytes.Bytes, s: [u8]) {
+    let at: u64 = 0
+    while at < s.len() {
+        if at + 8 <= s.len() {
+            let w = std.bytes.load_u64_le(s, at)
+            let found = escapes(w)
+            out.push_u64_le(w)
+            if found == 0 { at = at + 8; continue }
+            // Those before the first that needs one stay.
+            let before = std.u64.trailing_zeros(found) / 8
+            out.truncate(out.len() - 8 + before)
+            at = at + before
+        }
+        let b = s[at]
+        at = at + 1
+        if b >= 32 && b != '"' && b != '\\' { out.push_byte(b); continue }
+        out.push_byte('\\')
+        let short = match b {
+            '"' | '\\' => b,
+            8 => 'b',
+            9 => 't',
+            10 => 'n',
+            12 => 'f',
+            13 => 'r',
+            _ => 0u8,
+        }
+        if short != 0 { out.push_byte(short); continue }
+        out.push_str("u00")
+        out.push_byte('0' + b / 16)
+        out.push_byte(if b % 16 < 10 { '0' + b % 16 } else { 'a' - 10 + b % 16 })
+    }
 }

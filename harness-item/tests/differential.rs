@@ -56,3 +56,34 @@ fn blood_agrees_on_every_character() {
     println!("every character:\n{}", t.report());
     t.assert_clean();
 }
+
+/// A field asked for among many (over 16, where Blood halves) whose keys are
+/// alike: the same first bytes, lengths about eight, zeros in them.
+#[test]
+fn blood_finds_a_key_among_many_like_it() {
+    let Some(blood) = BloodSeam::load_or_skip() else { return };
+    let mut rng = Rng::new(env("VB_DIFF_SEED", 1));
+    let mut t = Tally::new();
+    let key = |rng: &mut Rng| -> String {
+        let n = rng.bytes(1)[0] % 12;
+        let same = rng.bytes(1)[0] % 6;
+        (0..n).map(|i| if i < same { 'a' } else { ['a', 'b', '\0', 'é', 'p'][rng.bytes(1)[0] as usize % 5] }).collect()
+    };
+    for i in 0..(env("VB_DIFF_CASES", 5_000) / 10) as usize {
+        let count = 10 + rng.bytes(1)[0] as usize % 50;
+        let fields: Vec<(String, String)> = (0..count).map(|k| (key(&mut rng), k.to_string())).collect();
+        let fields: Vec<(&str, &str)> = fields.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+        let j = gen::plain("identity", "", &fields);
+        for (k, _) in &fields {
+            compare(&mut t, &blood, "a key that is there", "field", i, &[j.as_bytes(), k.as_bytes()]);
+        }
+        for _ in 0..5 {
+            compare(&mut t, &blood, "any key", "field", i, &[j.as_bytes(), key(&mut rng).as_bytes()]);
+        }
+        let mut ids = vb_kit::Frame::new();
+        ids.count(1).str("p1");
+        compare(&mut t, &blood, "photos put among them", "with_photos", i, &[j.as_bytes(), &ids.into_vec()]);
+    }
+    println!("{}", t.report());
+    t.assert_clean();
+}

@@ -1,0 +1,155 @@
+// The operations of `item` in loops of their own, on inputs read once, for
+// harness-item's bin/item-speed.rs. scripts/bench-lib.sh puts it beside a copy
+// of the package.
+namespace item.bench
+
+/// On the item in `json` (or on the text `json`, from 20 on). Gives a count of
+/// what came out, and in `ns` the time of the loop.
+@export("vbb_item")
+pub fn vbb_item(op: i64, times: u64, json: [u8], arg: [u8], mut ns: [u8]) -> u64 {
+    let .Some(text) = item.text.of_bytes(json) else { return 0 }
+    let .Some(key) = item.text.of_bytes(arg) else { return 0 }
+    let start = std.perf.now_ns()
+    let n = if op == 1 {
+        read(times, json)
+    } else if op == 2 {
+        with_photos(times, json, key)
+    } else if op == 20 {
+        from_wifi(times, text)
+    } else if op == 21 {
+        network(times, text)
+    } else if op == 22 {
+        kinds(times, text)
+    } else {
+        let .Some(it) = item.Item.from_json(json) else { return 0 }
+        start = std.perf.now_ns()
+        let n = one(op, times, it, key)
+        std.bytes.store_u64_le_slice(mut ns, 0, std.perf.now_ns() - start)
+        item.Item.wipe(move it)
+        return n
+    }
+    std.bytes.store_u64_le_slice(mut ns, 0, std.perf.now_ns() - start)
+    n
+}
+
+fn one(op: i64, times: u64, it: item.Item, key: str) -> u64 {
+    if op == 3 { return written(times, it) }
+    if op == 4 { return field(times, it, key) }
+    if op == 5 { return photos(times, it) }
+    if op == 6 { return id_name(times, it) }
+    if op == 7 { return photo_label(times, it) }
+    if op == 8 { return display_title(times, it) }
+    if op == 9 { return auto_title(times, it) }
+    if op == 10 { return search_text(times, it) }
+    wifi_qr(times, it)
+}
+
+@inline(never)
+fn read(times: u64, json: [u8]) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times {
+        let .Some(it) = item.Item.from_json(json) else { return 0 }
+        n = n + it.kind.len().black_box()
+        item.Item.wipe(move it)
+    }
+    n
+}
+@inline(never)
+fn with_photos(times: u64, json: [u8], id: str) -> u64 {
+    let ids: Vec<str> = [id.clone(), id.clone()]
+    let n: u64 = 0
+    for _ in 0..times {
+        let .Some(it) = item.Item.from_json(json) else { return 0 }
+        let with = item.Item.with_photos(move it, ids)
+        n = n + with.field(item.PHOTOS).len().black_box()
+        item.Item.wipe(move with)
+    }
+    n
+}
+@inline(never)
+fn from_wifi(times: u64, text: str) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times {
+        let .Some(it) = item.Item.from_wifi_qr(text) else { return 0 }
+        n = n + it.title.len().black_box()
+        item.Item.wipe(move it)
+    }
+    n
+}
+@inline(never)
+fn network(times: u64, text: str) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { if item.card_network(text) is .Some(s) { n = n + s.len().black_box() } }
+    n
+}
+/// `kind` of the name, and its fields counted.
+@inline(never)
+fn kinds(times: u64, text: str) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { if item.kind(item.KINDS, text) is .Some(k) { n = n + k.fields.len().black_box() } }
+    n
+}
+/// Written, and wiped by the caller.
+@inline(never)
+fn written(times: u64, it: item.Item) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times {
+        let b = it.to_json()
+        n = n + b.len().black_box()
+        b.zeroize()
+    }
+    n
+}
+@inline(never)
+fn field(times: u64, it: item.Item, key: str) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { n = n + it.field(key).len().black_box() }
+    n
+}
+@inline(never)
+fn photos(times: u64, it: item.Item) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { n = n + it.photos().len().black_box() }
+    n
+}
+@inline(never)
+fn id_name(times: u64, it: item.Item) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { n = n + it.id_name().len().black_box() }
+    n
+}
+@inline(never)
+fn photo_label(times: u64, it: item.Item) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { n = n + it.photo_label().len().black_box() }
+    n
+}
+@inline(never)
+fn display_title(times: u64, it: item.Item) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { n = n + it.display_title().len().black_box() }
+    n
+}
+@inline(never)
+fn auto_title(times: u64, it: item.Item) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { n = n + it.auto_title().len().black_box() }
+    n
+}
+@inline(never)
+fn search_text(times: u64, it: item.Item) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { n = n + it.search_text().len().black_box() }
+    n
+}
+@inline(never)
+fn wifi_qr(times: u64, it: item.Item) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times {
+        if it.wifi_qr() is .Some(s) {
+            n = n + s.len().black_box()
+            std.text.zeroize(mut s)
+        }
+    }
+    n
+}

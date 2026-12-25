@@ -1,0 +1,129 @@
+halving-stops-early
+item.blood
+        if there < first { lo = mid + 1; continue }
+        if there < first { lo = mid + 2; continue }
+
+four-bytes-of-a-key
+item.blood
+    if n >= 8 { return std.bytes.load_u64_be(s, 0) }
+    if n >= 8 { return std.bytes.load_u64_be(s, 0) >> 32 << 32 }
+
+key-of-five-to-seven
+item.blood
+| low << (8 * (8 - n))
+| low
+
+first-of-sixteen
+item.blood
+        for i in 0..n { if it.fields
+        for i in 1..n { if it.fields
+
+wifi-comma-stays
+item.blood
+w ^ (ones * 44)
+w ^ (ones * 45)
+
+wifi-colon-stays
+item.blood
+(w | ones) ^ (ones * 0x3b)
+w ^ (ones * 0x3b)
+
+wifi-password-first
+item.blood
+        it.fields.entries.push(Entry { key: item.text.own("password")
+        it.fields.entries.push(Entry { key: item.text.own("t")
+
+wifi-last-backslash
+item.blood
+            } else {\n                value.push_byte(c)\n            }
+            }
+
+wifi-key-goes-on
+item.blood
+            name = at\n
+\n
+
+wifi-value-goes-on
+item.blood
+            value.truncate(0)\n
+\n
+
+wifi-open-keeps
+item.blood
+if !open && !code.password
+if !code.password
+
+four-digits-are-enough
+item.blood
+if digits.count >= CARD_DIGITS {
+if digits.count >= 4 {
+
+network-by-three
+item.blood
+std.num.min(d.count, 4)
+std.num.min(d.count, 3)
+
+last-four-are-first
+item.blood
+for d in digits.ends[4..]
+for d in digits.ends[..4]
+
+del-is-visible
+text.blood
+b > ' ' && b < 127
+b > ' '
+
+no-spaces-at-the-end
+text.blood
+(visible(b[0]) && visible(b[b.len() - 1]))
+visible(b[0])
+
+capital-z
+text.blood
+0x2525252525252525
+0x2626262626262626
+
+capital-at-sign
+text.blood
+0x3f3f3f3f3f3f3f3f
+0x4040404040404040
+
+sigma-always-final
+text.blood
+if ends_word(s, at) { "\u{3c2}" }
+if true { "\u{3c2}" }
+
+escape-slash-missed
+json.blood
+let slash = w ^ (ones * 92)
+let slash = w ^ (ones * 93)
+
+escape-control-missed
+json.blood
+((w - ones * 32) & ~w)
+((w - ones * 31) & ~w)
+
+escape-one-too-late
+json.blood
+let before = std.u64.trailing_zeros(found) / 8
+let before = std.u64.trailing_zeros(found) / 8 + 1
+
+escape-capital-hex
+json.blood
+'a' - 10 + b % 16
+'A' - 10 + b % 16
+
+plain-by-the-first
+json.blood
+    let plain = len == raw
+    let plain = json_len(it.kind) == it.kind.len()
+
+length-of-short-texts
+json.blood
+        if escapes(ends) == 0 { return n }
+        return n
+
+repeated-key-first-wins
+json.blood
+            f.entries.swap(last, i)\n            Entry.wipe
+            Entry.wipe

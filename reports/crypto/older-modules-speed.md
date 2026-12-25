@@ -149,3 +149,114 @@ mismatches; with clang one seed, 3,000,000, 0 mismatches; the vectors (2,438), t
 statistics, the wipe checks; 13 of 13 broken copies caught; 12 Blood tests.
 
 **Secrets.** Which word is loaded depends on the draw, as before and as in the Rust.
+
+## item
+
+**SLOW in one case: reading an item of 70 KB whose 200 fields each hold escapes
+and letters that are not ASCII**, 1.05 to 1.18 of Rust's time (1.20 with clang), and so what
+reads one first (`with_photos` of it, 1.17). That time is the shared JSON reader's
+(below). Of the rest nothing is over 1.00 but by a hundredth.
+
+| Operation | Rust µs | Blood before µs | Blood now µs | Before | Now (three runs) | Now, clang |
+|---|--:|--:|--:|--:|--:|--:|
+| read, a card | 0.765 | 0.687 | 0.637 | 0.78 | 0.83 (0.83 to 0.97) | 0.81 |
+| written, a card | 0.259 | 0.238 | 0.231 | 1.12 | 0.89 (0.87 to 0.95) | 0.93 |
+| read, with_photos, a card | 1.272 | 0.701 | 1.026 | 0.84 | 0.81 (0.79 to 0.82) | 0.81 |
+| field, a card | 0.015 | 0.006 | 0.009 | 0.77 | 0.59 (0.58 to 0.69) | 0.60 |
+| photos, a card | 0.029 | 0.016 | 0.018 | 0.87 | 0.59 (0.54 to 0.65) | 0.61 |
+| id_name, a card | 0.075 | 0.051 | 0.045 | 1.06 | 0.60 (0.57 to 0.64) | 0.65 |
+| photo_label, a card | 0.237 | 0.190 | 0.127 | 0.90 | 0.54 (0.53 to 0.58) | 0.56 |
+| display_title, a card | 0.203 | 0.165 | 0.121 | 0.95 | 0.60 (0.58 to 0.60) | 0.62 |
+| auto_title, a card | 0.238 | 0.163 | 0.151 | 0.94 | 0.64 (0.59 to 0.64) | 0.64 |
+| search_text, a card | 0.315 | 0.239 | 0.164 | 0.89 | 0.52 (0.49 to 0.55) | 0.51 |
+| wifi_qr, a card | 0.003 | 0.002 | 0.002 | 0.69 | 0.68 (0.64 to 0.69) | 0.69 |
+| read, an ID | 0.759 | 0.552 | 0.635 | 0.80 | 0.84 (0.83 to 0.85) | 0.83 |
+| written, an ID | 0.253 | 0.204 | 0.201 | 1.12 | 0.80 (0.77 to 0.89) | 0.81 |
+| read, with_photos, an ID | 1.126 | 0.724 | 0.951 | 0.86 | 0.84 (0.76 to 0.89) | 0.82 |
+| field, an ID | 0.007 | 0.013 | 0.004 | 1.97 | 0.54 (0.53 to 0.60) | 0.53 |
+| photos, an ID | 0.069 | 0.045 | 0.036 | 0.74 | 0.52 (0.50 to 0.52) | 0.52 |
+| id_name, an ID | 0.112 | 0.089 | 0.098 | 1.63 | 0.88 (0.87 to 0.89) | 0.88 |
+| photo_label, an ID | 0.234 | 0.110 | 0.120 | 1.05 | 0.51 (0.48 to 0.56) | 0.52 |
+| display_title, an ID | 0.113 | 0.105 | 0.104 | 1.55 | 0.92 (0.91 to 0.92) | 0.87 |
+| auto_title, an ID | 0.100 | 0.096 | 0.092 | 1.58 | 0.92 (0.91 to 0.94) | 0.89 |
+| search_text, an ID | 0.537 | 0.472 | 0.333 | 1.54 | 0.62 (0.60 to 0.63) | 0.63 |
+| read, Wi-Fi | 0.528 | 0.307 | 0.505 | 0.90 | 0.96 (0.89 to 0.99) | 0.97 |
+| written, Wi-Fi | 0.135 | 0.094 | 0.117 | 1.06 | 0.87 (0.82 to 0.88) | 0.83 |
+| read, with_photos, Wi-Fi | 0.645 | 0.459 | 0.634 | 1.07 | 0.98 (0.95 to 1.00) | 0.97 |
+| field, Wi-Fi | 0.008 | 0.009 | 0.005 | 2.50 | 0.64 (0.62 to 0.65) | 0.65 |
+| photos, Wi-Fi | 0.022 | 0.015 | 0.012 | 1.20 | 0.53 (0.52 to 0.56) | 0.58 |
+| id_name, Wi-Fi | 0.029 | 0.036 | 0.026 | 2.05 | 0.90 (0.89 to 0.95) | 0.93 |
+| photo_label, Wi-Fi | 0.063 | 0.014 | 0.013 | 0.35 | 0.20 (0.19 to 0.21) | 0.24 |
+| display_title, Wi-Fi | 0.019 | 0.009 | 0.004 | 0.73 | 0.22 (0.20 to 0.22) | 0.21 |
+| auto_title, Wi-Fi | 0.035 | 0.016 | 0.014 | 0.83 | 0.41 (0.41 to 0.41) | 0.41 |
+| search_text, Wi-Fi | 0.157 | 0.074 | 0.081 | 0.82 | 0.52 (0.51 to 0.56) | 0.61 |
+| wifi_qr, Wi-Fi | 0.116 | 0.122 | 0.098 | 1.90 | 0.84 (0.78 to 0.86) | 0.91 |
+| read, an SSH key | 0.491 | 0.228 | 0.390 | 0.69 | 0.79 (0.77 to 0.80) | 0.78 |
+| written, an SSH key | 0.112 | 0.089 | 0.088 | 1.14 | 0.79 (0.76 to 0.80) | 0.76 |
+| read, with_photos, an SSH key | 0.627 | 0.366 | 0.557 | 0.91 | 0.89 (0.83 to 0.91) | 0.88 |
+| field, an SSH key | 0.007 | 0.006 | 0.004 | 1.59 | 0.56 (0.53 to 0.56) | 0.59 |
+| photos, an SSH key | 0.021 | 0.010 | 0.013 | 1.09 | 0.61 (0.55 to 0.68) | 0.63 |
+| id_name, an SSH key | 0.019 | 0.027 | 0.013 | 1.50 | 0.66 (0.63 to 0.70) | 0.69 |
+| photo_label, an SSH key | 0.200 | 0.202 | 0.141 | 1.59 | 0.71 (0.69 to 0.72) | 0.71 |
+| display_title, an SSH key | 0.150 | 0.198 | 0.134 | 2.06 | 0.90 (0.90 to 0.92) | 0.93 |
+| auto_title, an SSH key | 0.095 | 0.193 | 0.093 | 2.08 | 0.98 (0.90 to 0.98) | 0.90 |
+| search_text, an SSH key | 0.136 | 0.063 | 0.081 | 0.79 | 0.59 (0.58 to 0.61) | 0.59 |
+| read, a secret key | 0.670 | 0.306 | 0.602 | 0.90 | 0.90 (0.88 to 0.97) | 0.95 |
+| written, a secret key | 0.127 | 0.106 | 0.115 | 1.15 | 0.90 (0.85 to 0.96) | 0.86 |
+| read, with_photos, a secret key | 0.643 | 0.462 | 0.649 | 1.09 | 1.01 (0.97 to 1.02) | 0.98 |
+| field, a secret key | 0.007 | 0.010 | 0.007 | 2.50 | 0.92 (0.77 to 1.02) | 0.99 |
+| photos, a secret key | 0.016 | 0.014 | 0.012 | 1.39 | 0.75 (0.73 to 0.82) | 0.80 |
+| id_name, a secret key | 0.030 | 0.036 | 0.026 | 2.04 | 0.88 (0.86 to 0.92) | 0.94 |
+| photo_label, a secret key | 0.063 | 0.020 | 0.011 | 0.31 | 0.17 (0.17 to 0.19) | 0.17 |
+| display_title, a secret key | 0.013 | 0.009 | 0.002 | 0.73 | 0.17 (0.16 to 0.20) | 0.17 |
+| auto_title, a secret key | 0.023 | 0.016 | 0.008 | 0.75 | 0.37 (0.34 to 0.39) | 0.36 |
+| search_text, a secret key | 0.148 | 0.096 | 0.093 | 0.91 | 0.63 (0.62 to 0.65) | 0.61 |
+| read, a large ID | 118.9 | 95.798 | 125.0 | 1.19 | 1.05 (1.03 to 1.18) | 1.20 |
+| written, a large ID | 78.885 | 91.095 | 60.172 | 1.36 | 0.76 (0.75 to 0.91) | 0.84 |
+| read, with_photos, a large ID | 92.256 | 95.786 | 107.8 | 1.21 | 1.17 (1.02 to 1.19) | 1.14 |
+| field, a large ID | 0.031 | 0.036 | 0.025 | 2.19 | 0.80 (0.78 to 0.84) | 0.85 |
+| photos, a large ID | 31.246 | 7.456 | 4.609 | 0.30 | 0.15 (0.14 to 0.16) | 0.15 |
+| id_name, a large ID | 0.150 | 0.156 | 0.137 | 1.80 | 0.91 (0.89 to 0.91) | 0.93 |
+| photo_label, a large ID | 0.157 | 0.163 | 0.101 | 1.33 | 0.64 (0.60 to 0.64) | 0.64 |
+| display_title, a large ID | 0.159 | 0.173 | 0.143 | 1.89 | 0.90 (0.90 to 0.93) | 0.92 |
+| auto_title, a large ID | 0.150 | 0.163 | 0.137 | 1.90 | 0.92 (0.89 to 0.93) | 0.93 |
+| search_text, a large ID | 2.849 | 7.537 | 0.852 | 3.13 | 0.30 (0.29 to 0.30) | 0.31 |
+| from_wifi_qr, a code | 0.568 | 0.418 | 0.200 | 0.77 | 0.35 (0.35 to 0.43) | 0.37 |
+| from_wifi_qr, a long one, escaped | 0.739 | 0.873 | 0.337 | 1.30 | 0.46 (0.45 to 0.53) | 0.47 |
+| from_wifi_qr, no code | 0.005 | 0.000 | 0.000 | 0.00 | 0.00 (0.00 to 0.00) | 0.00 |
+| card_network, 4000 0000 0000 0002 | 0.038 | 0.031 | 0.020 | 0.82 | 0.52 (0.52 to 0.71) | 0.51 |
+| card_network, 3095-0000-0000-00 | 0.051 | 0.049 | 0.032 | 0.98 | 0.63 (0.63 to 0.73) | 0.62 |
+| card_network, 9999 | 0.039 | 0.039 | 0.027 | 1.06 | 0.69 (0.68 to 0.72) | 0.71 |
+| kind, card | 0.001 | 0.001 | 0.001 | 0.87 | 0.86 (0.78 to 0.88) | 0.81 |
+| kind, ssh | 0.001 | 0.001 | 0.001 | 0.85 | 0.81 (0.80 to 0.92) | 0.86 |
+| kind, passport | 0.001 | 0.001 | 0.001 | 0.67 | 0.66 (0.66 to 0.67) | 0.64 |
+
+Items, and the texts that hold a secret, are wiped on both sides. "read,
+with_photos" reads the item each time, since `with_photos` takes it.
+
+**What was done**
+- A field of up to 16 is looked for one after the other; among more, keys are first
+  compared as numbers of eight bytes.
+- `trim`, `next_word`, `before` give the text itself when there is nothing to cut;
+  lower-casing goes eight bytes at a time up to a character that is not ASCII.
+- JSON is written by the module's own few lines, eight bytes at a time; an item
+  without a character to escape is copied as it is. The length is still counted
+  first, so the buffer never grows.
+- A Wi-Fi code is read byte by byte, the field names where they lie; the two texts
+  are moved into the item, not copied and wiped.
+- Of a card number only the first and last four digits are kept to name it, on the
+  stack and wiped, where a copy of all of them was made before.
+
+**The reader** (`blood/sjson`, the quick session's; callgrind, reading the large
+item): `sound` 18 %, `unescape` with what it calls 32 %, and `validate_utf8_slow` 14 %: each text
+with an escape has its UTF-8 checked a second time by `into_str` in `Val.own`.
+
+**Rerun after the last change:** 18,452,546 comparisons over two seeds, 0
+mismatches; with clang one seed, 9,231,656, 0 mismatches; every one of the 1,112,064
+characters in both; the vectors; the two memory checks (196 calls, nothing left);
+26 of 26 broken copies caught; 19 Blood tests. Two of the broken copies were missed at
+first: no case had many keys alike. `blood_finds_a_key_among_many_like_it`
+was written for that.
+
+**Copies elsewhere:** `item.blood`, `json.blood` and `text.blood` are the source of copies
+in `quick`, `vault` and `actlog` (`text`), which their owners must resync.
