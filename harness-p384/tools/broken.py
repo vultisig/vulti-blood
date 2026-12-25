@@ -33,6 +33,11 @@ BROKEN = [
     ("matrix_sign", "a negative factor of the matrix taken as positive for d and e", [(M, "row((u ^ su) - su, csel(su, nd, d))", "row((u ^ su) - su, d)")]),
     # The chain for square roots.
     ("root_chain", "one squaring too few in the square root", [(P, "fsqr_n(x255, 33)", "fsqr_n(x255, 32)")]),
+    # The table of multiples of G.
+    ("base_sign", "a negative digit of k G taken as positive", [(P, "    y = csel(mask_of(negative), mneg(y, FP), y)\n", "")]),
+    ("base_zero", "the sum kept for a digit of zero", [(P, "psel(mask_of(std.crypto.ct_is_zero_u64(size)), p, add_affine(p, x, y))", "add_affine(p, x, y)")]),
+    ("base_top", "the last carry of k G dropped", [(P, "    size[96] = carry\n", "")]),
+    ("base_table", "one bit wrong in the table of multiples of G", [("params.blood", "/// BASE[i][j]", None)]),
 ]
 work = os.path.abspath(sys.argv[1])
 rest = sys.argv[2:]
@@ -54,8 +59,8 @@ for j, (name, what, edits) in enumerate(BROKEN):
     for f, old, new in edits:
         path = os.path.join(pkg, f)
         text = open(path).read()
-        if new is None:  # the last bit of the last limb of the last entry but one
-            at = text.rindex("],\n        [0x") - 1
+        if new is None:  # the last bit of the last limb of BASE[1][0], 2^16 G
+            at = text.index("],\n        [0x", text.index("    ],\n    [", text.index("pub const BASE"))) - 1
             old, new = text[at - 40:at + 40], text[at - 40:at] + "%x" % (int(text[at], 16) ^ 1) + text[at + 1:at + 40]
         assert text.count(old) == 1, f"{name}: {f} has {text.count(old)} of the text to break"
         open(path, "w").write(text.replace(old, new))

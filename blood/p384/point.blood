@@ -11,8 +11,10 @@
 // branch, index or early exit that depends on a coordinate or a scalar. The
 // formulas are complete, so P + P, P + (-P) and the identity take the same
 // path as any other sum. `mul` reads its table of sixteen multiples by
-// going over all sixteen with masks. `decode` is VARIABLE TIME and marked
-// so: what it reads is a public key or a point from the wire.
+// going over all sixteen with masks; `mul_base` reads all eight multiples
+// of each row of the table of G (params.blood) the same way. `decode` is
+// VARIABLE TIME and marked so: what it reads is a public key or a point
+// from the wire.
 namespace p384
 
 @derive(Copy, Eq, Show) pub enum Error {
@@ -161,8 +163,80 @@ pub fn mul(p: Point, k: [u64; 6]) -> Point {
     acc
 }
 
-/// k G.
-pub fn mul_base(k: [u64; 6]) -> Point { mul(generator(), k) }
+/// P + (x, y), for any P and an affine point that is not the identity
+/// (algorithm 5: algorithm 4 with Z2 = 1).
+fn add_affine(p: Point, x: [u64; 6], y: [u64; 6]) -> Point {
+    let xx = fmul(p.x, x)
+    let yy = fmul(p.y, y)
+    let xy = fsub(fmul(fadd(p.x, p.y), fadd(x, y)), fadd(xx, yy))
+    let yz = fadd(fmul(y, p.z), p.y)
+    let xz = fadd(fmul(x, p.z), p.x)
+
+    let bz3 = ftriple(fsub(xz, fmul(CURVE_B, p.z)))
+    let yy_m = fsub(yy, bz3)
+    let yy_p = fadd(yy, bz3)
+
+    let z3 = ftriple(p.z)
+    let bxz3 = ftriple(fsub(fmul(CURVE_B, xz), fadd(z3, xx)))
+    let xx3_m = fsub(ftriple(xx), z3)
+
+    Point {
+        x: fsub(fmul(yy_p, xy), fmul(yz, bxz3)),
+        y: fadd(fmul(yy_p, yy_m), fmul(xx3_m, bxz3)),
+        z: fadd(fmul(yy_m, yz), fmul(xy, xx3_m)),
+    }
+}
+
+/// P + digit 2^(16 i) G for a digit of -8..8 given as its size (0 to 8) and
+/// its sign (1 if negative). All eight multiples are read, whatever the
+/// digit is; for 0 the sum is worked out with the first of them and thrown
+/// away by a mask.
+@inline(never)
+@overflow(wrap)
+fn add_base(p: Point, i: u64, size: u64, negative: u64) -> Point requires i < 25 {
+    let pick: [u64; 12] = BASE[i][0]
+    for j in 1..8 {
+        let m = mask_of(std.crypto.ct_is_zero_u64((j + 1) ^ size))
+        for l in 0..12 { pick[l] = pick[l] ^ (m & (pick[l] ^ BASE[i][j][l])) }
+    }
+    let x: [u64; 6] = [pick[0], pick[1], pick[2], pick[3], pick[4], pick[5]]
+    let y: [u64; 6] = [pick[6], pick[7], pick[8], pick[9], pick[10], pick[11]]
+    y = csel(mask_of(negative), mneg(y, FP), y)
+    let r = psel(mask_of(std.crypto.ct_is_zero_u64(size)), p, add_affine(p, x, y))
+    std.mem.volatile_zero_slice(mut pick)
+    std.mem.volatile_zero_slice(mut x)
+    std.mem.volatile_zero_slice(mut y)
+    r
+}
+
+/// k G, for any k below 2^384 (plain limbs), from the table of multiples of
+/// G in params.blood. k is written in base 16 with digits d_0 to d_96 of
+/// -8..8, and d_(4 i + s) 16^s is taken from the multiples of 2^(16 i) G: 97
+/// additions, and twelve doublings for the four values of s, always.
+@overflow(wrap)
+pub fn mul_base(k: [u64; 6]) -> Point {
+    let size: [u64; 97] = [0; 97]
+    let negative: [u64; 97] = [0; 97]
+    let carry: u64 = 0
+    for i in 0..96 {
+        let d = ((k[i / 16] >> (4 * (i % 16))) & 15) + carry
+        // 8 and more become d - 16, with 1 carried up.
+        carry = (d + 8) >> 4
+        negative[i] = carry
+        size[i] = (d ^ (0 - carry)) + 17 * carry
+    }
+    size[96] = carry
+    let acc = identity()
+    for t in 0..4 {
+        let s = 3 - t
+        if t > 0 { acc = double(double(double(double(acc)))) }
+        if s == 0 { acc = add_base(acc, 24, size[96], 0) }
+        for i in 0..24 { acc = add_base(acc, i, size[4 * i + s], negative[4 * i + s]) }
+    }
+    std.mem.volatile_zero_slice(mut size)
+    std.mem.volatile_zero_slice(mut negative)
+    acc
+}
 
 /// The affine point. One inversion; the identity (Z = 0) comes out as
 /// x = y = 0 with `inf` set, by the same steps.

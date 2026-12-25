@@ -304,6 +304,14 @@ pub mod rust {
         put(&(p + q).to_affine(), flags)
     }
 
+    /// k G by the crate's own table for G (`Group::mul_by_generator`, what
+    /// `PublicKey::from_secret_scalar` and signing use). For the bench.
+    pub fn mul_by_generator(k: &[u8], flags: i64) -> Out {
+        use p384::elliptic_curve::group::Group;
+        let k = any_scalar(k)?;
+        put(&ProjectivePoint::mul_by_generator(&k).to_affine(), flags)
+    }
+
     pub fn mul(k: &[u8], p: &[u8], flags: i64) -> Out {
         let k = any_scalar(k)?;
         let p = ProjectivePoint::from(any_point(p)?);

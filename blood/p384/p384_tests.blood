@@ -547,3 +547,23 @@ test "points: equal whatever their Z, and only then" {
     let other = p384.Point { x: p384.GY, y: g.y, z: g.z }
     assert p384.point_eq(g, other) == 0
 }
+
+test "the table of multiples of G" {
+    // Every entry by itself, both signs: j 2^(16 i) G and -j 2^(16 i) G.
+    for i in 0..24 {
+        for j in 1..9 {
+            let k: [u64; 6] = [0; 6]
+            k[i / 4] = j << (16 * (i % 4))
+            let want = p384.mul(p384.generator(), k)
+            assert p384.point_eq(p384.mul_base(k), want) == 1
+            // (16 - j) 2^(16 i) is 2^(16 i + 4) less j 2^(16 i).
+            k[i / 4] = (16 - j) << (16 * (i % 4))
+            assert p384.point_eq(p384.mul_base(k), p384.mul(p384.generator(), k)) == 1
+        }
+    }
+    // The last row, by the carry out of the top digit; and nothing at all.
+    let ones: [u64; 6] = [0xffffffffffffffff; 6]
+    assert p384.point_eq(p384.mul_base(ones), p384.mul(p384.generator(), ones)) == 1
+    let none: [u64; 6] = [0; 6]
+    assert p384.mul_base(none).is_identity() == 1
+}

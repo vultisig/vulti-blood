@@ -62,6 +62,8 @@ fn main() {
                                               Box::new(|| { black_box(rust::point(black_box(&peer), KEY)).ok(); })),
         ("k × G", 500, Box::new(|| { black_box(blood::mul_base(black_box(&k), COMPRESS)).ok(); }),
                        Box::new(|| { black_box(rust::mul_base(black_box(&k), COMPRESS)).ok(); })),
+        ("k × G (Rust by its table for G)", 500, Box::new(|| { black_box(blood::mul_base(black_box(&k), COMPRESS)).ok(); }),
+                       Box::new(|| { black_box(rust::mul_by_generator(black_box(&k), COMPRESS)).ok(); })),
         ("k × P", 500, Box::new(|| { black_box(blood::mul(black_box(&k), &peer, COMPRESS)).ok(); }),
                        Box::new(|| { black_box(rust::mul(black_box(&k), &peer, COMPRESS)).ok(); })),
         ("ECDH", 500, Box::new(|| { black_box(blood::ecdh(black_box(&k), &peer)).ok(); }),
