@@ -75,3 +75,11 @@ timing loop sat in one very large function that kept its running count in
 memory, which cost more than the call. With the same small loop on both sides
 they are 0.90 and 0.93. Give each timed operation a small loop function of its
 own, written alike on both sides.
+
+**Build the Rust side as Vulti ships it (added 11:43 UTC).** The sjson session
+measured with link-time optimisation off and reported every row at or under
+serde_json; with it on, as the workspace's release profile has it, two rows
+were over 1.00. Every "Speed against Rust" table must say how the Rust was
+built, and the ratio that counts is against the release profile of
+`vultisig/vulti`'s Cargo.toml (lto, codegen-units, opt-level as there).
+Tables measured otherwise are to be rerun, or labelled.
