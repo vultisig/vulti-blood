@@ -117,6 +117,18 @@ line a user edited by hand is refused by the SSH agent until corrected; the item
 Swift and Kotlin**: 1 `066825b`, 2 `d5d25f9`, 3 `1d052a1`, 4 `85ad723`, 5 `1cc7274`. The Swift was never compiled. "Today" below is
 what the released apps do (read in `v26.6`) until a release has these commits. Tests and counts: `reports/handoff/cloud/rules.md`.
 
+### Open: the CSV export leaves out a login with only a username
+
+Since `1d052a1` such a login can be imported, but **the CSV export leaves it out, and does not say so**. Whoever moves to another app by CSV loses it.
+- **Where:** `crates/vulti-core/src/csv.rs`, `is_login`, line 128 (its last condition, line 136), used by the export at line 248, at `1cc7274`. A login needs a
+  site, a password or a code; a username or notes do not count. All the apps export through it, whatever the switch.
+- **Released:** yes. The same condition is in `v26.6`, `v26.7` and `v26.8` (`csv.rs` line 17 in each).
+- **It already matters there:** the released importers take a row with a username and notes but no site, password or code, and the export leaves that out too. With only a
+  username the row was not imported at all, so `1d052a1` adds a case; it did not make the fault.
+- **Run at `1cc7274`:** a row with only `jo`, and one with `jo` and a note, are each imported as one login and exported as the header line alone. The released versions were read, not run.
+
+Not changed. **To decide:** should the export take a login that has only a username or notes? **Recommendation: yes**, so that a file Vulti exports holds every login it imported.
+
 ### 1. A second imported code silently replaces the first: do this one first
 
 **Today.** When the user places codes by hand, two codes can go to one login. Both are saved onto it, the second over the
@@ -236,5 +248,6 @@ typechecks and the Apple harness need a Mac.
 
 ### Next
 
-1. On a Mac: `reports/handoff/cloud/rules.md`, "Needs a Mac". The deletion branch's six typechecks first.
-2. `align-rules-delete` again, on the new tip: `reports/handoff/cloud/rules.md`, section 5.
+1. On a Mac: `reports/handoff/cloud/rules.md`, "Needs a Mac", for `align-rules`.
+2. After that, `align-rules-delete-2` on the new tip: `reports/handoff/cloud/rules.md`, section 5.
+3. The owner: the open question on the CSV export.

@@ -8,7 +8,7 @@ Rules, comparisons and what users notice: `reports/alignment/rules.md`.
 | Branch (`vultisig/vulti`) | Tip | State |
 |---|---|---|
 | `align-rules` | `1cc7274fd4abbdd5c41238e6a8753982fe565cc6` | pushed, fast-forward from `48ca43b`; the owner's five decisions, section 4; **its new Swift was never compiled** |
-| `align-rules-delete` | `1f36563d11bc2fc414a758aefb3d77382a2f74cf` | six commits on `48ca43b`, so **behind `align-rules` now**: what it needs is in section 5; its Swift was never compiled |
+| `align-rules-delete` | `1f36563d11bc2fc414a758aefb3d77382a2f74cf` | six commits on `48ca43b`, so **behind `align-rules` now**: what comes next is in section 5; its Swift was never compiled |
 | `align-rules-wip` | `016e49d` | left as it was; its content is in `align-rules` |
 
 ## 1. The suites on `align-rules-wip`
@@ -113,24 +113,27 @@ The two debug failures are the `protocol_wipes.rs` pair of section 1; nothing el
 - The random comparison found a fault in the new core code before it was committed: a note of several lines could be "found" across the notes of two vault
   logins. Put right and pinned by a test.
 - The form a 2FA setup link opens still guesses a site, on every platform. Decision 5 is about imports, and there the user sees the site before saving.
-- The CSV export leaves out a login with only a username (it needs a site, password or code), so such a login does not survive export and import.
+- The CSV export leaves out a login with only a username: `reports/alignment/rules.md`, "For the owner", "Open".
 - A repeated row's own login page or subdomain is still dropped. It was not part of the decision.
 - The import list titles a login without a site "Note", so one with only a username too.
 - The old Kotlin and Swift merge gets slow if one login is repeated an enormous number of times; the core's does not.
 - These commits carry `Co-Authored-By: Claude Opus 5.6` and no session link.
 
-## 5. What `align-rules-delete` needs
+## 5. For the next session: `align-rules-delete-2`
 
-Not touched. It stands on `48ca43b`, and has neither the five fixes nor a fast-forward to them.
+**Wait until a Mac has compiled `align-rules`** (the coordinator's decision). Until then `align-rules-delete` stays at `1f36563`, untouched: it stands on `48ca43b`
+and has none of the five fixes. Then:
 
-1. Make it again on `1cc7274` with `harness-rules/tools/del.py`, a commit a rule. The codes commit changes most: `CodeImportBefore` goes with its new
-   rules, while `offered` stays in both languages. The importer's own old code stays, as before.
-2. Expect to repair the script's matches or conflicts in `CodeImport.kt`, `PasswordImport.swift`, `SmallRulesTest.kt` and `ImportTest.swift`.
-3. It cannot be pushed to the same name without a force. It needs a new branch name, or the owner's word to replace the old one.
-4. Every Linux suite again, on and off, then the Mac's typechecks and harness.
-
-The comparison runners in `harness-rules/` still pass the `guess` argument that `1cc7274` removed, and compare with a base that has the old behaviour: the
-codes rule will not build against the new tip until that is changed, and will then differ on purpose.
+1. A new branch, **`align-rules-delete-2`**, from the tip of `align-rules` (`1cc7274`, or what the Mac's fixes make of it). Never force the old name.
+2. Correct `harness-rules/tools/del.py`, rule `codes`, before running it. `1cc7274` removed `guess` from `codeImportActions` but not from `codeSite`, so:
+   - Kotlin, the `codeImportActions(…, guess = false)` pair (lines 184 and 185): the argument is gone from the tip's text, so take it out of both.
+   - Swift, the `codeSite(issuer: issuer, guess: true)` pair (line 193): the tip says `guess: guess`, and `CodeImportBefore.site(issuer, guess: guess)`.
+   - `codeSite("GitHub", true)` in the test it writes (line 218) still compiles, but its words, "guessed on Apple's only", are no longer true. So does line 3 of `dmsg/codes`.
+3. Run it, a commit a rule. Expect texts that no longer match in `CodeImport.kt`, `PasswordImport.swift`, `SmallRulesTest.kt` and `ImportTest.swift`. Keep the new
+   tests for one code a login and for no guessed site; `offered` stays in both languages, and so does the importer's own old code.
+4. Compile each commit, then every Linux suite, on and off, one at a time; then "Needs a Mac" for the new branch.
+5. `harness-rules/`'s runners call the apps' own functions and pass no `guess`, so by reading they need no change (not built against the new tip). The `codes`
+   rule will now differ from the base on purpose, in the guessed site and in two codes for one login: the counts in `reports/alignment/rules.md` are from before.
 
 ## The machine and the script
 
@@ -145,8 +148,8 @@ codes rule will not build against the new tip until that is changed, and will th
 
 ## Needs a Mac
 
-`VB_IOS` = a `bindings/ios` with CTailcat and CVultiNet; the worktree clean; the screen unlocked. For `align-rules` (`1cc7274`) and `align-rules-delete`
-(`1f36563`), each in its own worktree `W`:
+`VB_IOS` = a `bindings/ios` with CTailcat and CVultiNet; the worktree clean; the screen unlocked. For `align-rules` (`1cc7274`), and later
+`align-rules-delete-2` (section 5), each in its own worktree `W`:
 
 ```
 cd vulti-blood/harness-agent-tools/suites
@@ -157,7 +160,7 @@ bash real.sh $W /tmp/real-on on               # the harness unmodified, net-lab 
 bash real.sh $W /tmp/real-off off
 ```
 
-- `align-rules-delete`: the typechecks first, **the watch's above all** (`Identity.swift` loses its `#if VULTI_RUST`). None of its Swift was ever compiled. Then the sections
+- `align-rules-delete-2`: the typechecks first, **the watch's above all** (`Identity.swift` loses its `#if VULTI_RUST`). None of its Swift was ever compiled. Then the sections
   whose tests the deletion rewrote: `--fill`, `--join-steps`, `--items`, `--card-scan`, `--refresh`, `--import`.
 - `align-rules`: the six typechecks, on and off, first: new Swift in `PasswordImport.swift`, `ImportViews.swift`, `CodeLinkViews.swift` and `ImportTest.swift`. Then
   `--import` above all, on and off. The unmodified harness has never run on the pins and the codes; the whole run never with the switch on since the first rule.
