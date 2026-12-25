@@ -6,10 +6,8 @@
 (`vultisig/vulti` at `3f6bfc1`) in every comparison of the final runs:
 **4,952,190 comparisons over two seeds, 0 mismatches**. Blood also gives the two
 values the core's own `hash_pins.rs` pins for the activity box. All 35 deliberately broken copies are caught.
-**SLOW in two operations:** `header_len` (1.31 of Rust's time) and `split`
-(1.10), each by about half a nanosecond a call; every other one is at or under
-1.00 ("Speed against Rust"). The counts are of the rerun after the last
-optimisation.
+No operation takes longer than the Rust ("Speed against Rust"). The counts are
+of the rerun after the last optimisation.
 Linux x86-64, Blood 0.0.22. Nothing here ships, none of it is production
 ready, and no cryptographer has read it.
 
@@ -48,7 +46,7 @@ Copies (`harness-actlog/sync-copies.sh`; `--check` compares, and the build
 runs it): `sjson` from `blood/sjson` (`09ee433`), `entry` from `blood/merge`
 (`fb6745d`), `text` and `casing` from `blood/item` (`fb6745d`), `sites` from
 `blood/quick` (`313b244`), `p384_{mont,params,point}` from `blood/p384`
-(`9a31be5`). No new primitive: SHA-256 and HMAC are `std.crypto`'s.
+(`030956a`). No new primitive: SHA-256 and HMAC are `std.crypto`'s.
 
 | Rust | Blood part | Left to the caller (not in Blood) |
 |---|---|---|
@@ -232,32 +230,32 @@ seal, no key derived, no reconcile), so both sides do the same work. Inputs are
 read once, outside the loop. "Before" was run earlier, and the machine was up to
 twice as slow in the last runs: compare the ratios, not the microseconds.
 
-| Operation | Rust µs | Blood before µs | Blood now µs | Ratio before | Ratio now (three runs) |
-|---|---|---|---|---|---|
-| `Event::new` | 0.337 | 0.210 | 0.065 | 0.57 | 0.19 (0.19 to 0.20) |
-| `Event::line`, 18 events | 0.709 | 0.235 | 0.323 | 0.42 | 0.44 (0.43 to 0.45) |
-| `newest`, 35 events | 5.589 | 8.311 | 2.047 | 1.41 | 0.36 (0.35 to 0.39) |
-| `newest`, 300 events | 78.945 | 172.870 | 27.097 | 1.70 | 0.35 (0.35 to 0.36) |
-| `newest`, 2,000 events | 613.552 | 1491.025 | 437.390 | 2.09 | 0.72 (0.70 to 0.72) |
-| `record_entry`, 35 events | 90.298 | 85.588 | 63.140 | 0.75 | 0.70 (0.70 to 0.71) |
-| `record_entry`, 300 events | 1952.650 | 1681.049 | 1450.888 | 0.81 | 0.76 (0.75 to 0.80) |
-| `read_record` | 15.971 | 22.870 | 10.540 | 1.45 | 0.67 (0.65 to 0.71) |
-| `record_device` | 0.003 | 0.009 | 0.002 | 2.22 | 0.74 (0.68 to 0.77) |
-| `events_of`, 3 records | 84.752 | 118.003 | 46.107 | 1.35 | 0.54 (0.54 to 0.57) |
-| `logins_of`, 203 entries | 6.429 | 7.209 | 5.055 | 0.81 | 0.79 (0.78 to 0.80) |
-| `add_to`, 3 records, 2 events | 1522.043 | 1365.685 | 1222.377 | 0.79 | 0.79 (0.77 to 0.80) |
-| `keep_decoy_with`, 3 and 2 records | 4314.572 | 3928.534 | 3495.601 | 0.80 | 0.78 (0.76 to 0.80) |
-| `ActivityBox::from_bytes`, `to_bytes` | 22.871 | 175.276 | 15.512 | 7.23 | 0.70 (0.65 to 0.71) |
-| `ActivityBox::new` without its seals | 33.362 | 174.937 | 24.157 | 4.52 | 0.72 (0.70 to 0.77) |
-| `ActivityBox::record`, 3 logins | 1.616 | 87.505 | 1.473 | 39.96 | 0.87 (0.87 to 0.90) |
-| `ActivityBox::set_decoy`, 10 logins | 21.286 | 39.380 | 16.078 | 1.60 | 0.75 (0.69 to 0.77) |
-| `ActivityBox::open` without its seals | 54.085 | 96.806 | 31.770 | 1.30 | 0.58 (0.54 to 0.61) |
-| `header_len` | 0.002 | 0.003 | 0.002 | 1.68 | 1.31 (1.28 to 1.35) |
-| `split` | 0.002 | 0.004 | 0.002 | 2.18 | 1.10 (1.08 to 1.11) |
-| `backup_public` | 2.121 | 1.070 | 0.740 | 0.44 | 0.37 (0.37 to 0.39) |
-| `backup_header` without its seal, 200 records | 465.703 | 140.013 | 161.075 | 0.31 | 0.36 (0.35 to 0.46) |
-| `open_backup` without its seal, 200 records | 196.007 | 139.269 | 124.356 | 0.56 | 0.65 (0.59 to 0.65) |
-| `read_blobs`, one of 4 MiB | 5060.498 | 3286.318 | 4930.474 | 0.97 | 1.01 (0.99 to 1.01) |
+| Operation | Rust µs | Blood before µs | Blood now µs | Ratio before | Ratio now | Ratio now, clang |
+|---|---|---|---|---|---|---|
+| `Event::new` | 0.497 | 0.210 | 0.108 | 0.57 | 0.21 (0.19 to 0.24) | 0.20 (0.20 to 0.25) |
+| `Event::line`, 18 events | 0.841 | 0.235 | 0.365 | 0.42 | 0.43 (0.38 to 0.44) | 0.42 (0.41 to 0.42) |
+| `newest`, 35 events | 8.953 | 8.311 | 3.564 | 1.41 | 0.41 (0.38 to 0.42) | 0.39 (0.38 to 0.41) |
+| `newest`, 300 events | 116.818 | 172.870 | 41.515 | 1.70 | 0.36 (0.35 to 0.37) | 0.36 (0.36 to 0.37) |
+| `newest`, 2,000 events | 811.162 | 1491.025 | 558.587 | 2.09 | 0.70 (0.67 to 0.70) | 0.73 (0.67 to 0.73) |
+| `record_entry`, 35 events | 103.800 | 85.588 | 66.131 | 0.75 | 0.64 (0.58 to 0.65) | 0.66 (0.60 to 0.67) |
+| `record_entry`, 300 events | 2409.097 | 1681.049 | 1582.845 | 0.81 | 0.65 (0.63 to 0.69) | 0.65 (0.64 to 0.71) |
+| `read_record` | 15.771 | 22.870 | 10.076 | 1.45 | 0.65 (0.64 to 0.67) | 0.64 (0.63 to 0.72) |
+| `record_device` | 0.005 | 0.009 | 0.004 | 2.22 | 0.78 (0.74 to 0.79) | 0.64 (0.57 to 0.75) |
+| `events_of`, 3 records | 74.679 | 118.003 | 41.460 | 1.35 | 0.56 (0.54 to 0.57) | 0.54 (0.54 to 0.59) |
+| `logins_of`, 203 entries | 13.084 | 7.209 | 10.796 | 0.81 | 0.83 (0.80 to 0.83) | 0.80 (0.71 to 0.87) |
+| `add_to`, 3 records, 2 events | 1438.381 | 1365.685 | 976.112 | 0.79 | 0.69 (0.63 to 0.70) | 0.71 (0.65 to 0.72) |
+| `keep_decoy_with`, 3 and 2 records | 3773.198 | 3928.534 | 2669.004 | 0.80 | 0.71 (0.64 to 0.71) | 0.72 (0.69 to 0.72) |
+| `ActivityBox::from_bytes`, `to_bytes` | 23.653 | 175.276 | 15.465 | 7.23 | 0.65 (0.60 to 0.71) | 0.69 (0.60 to 0.72) |
+| `ActivityBox::new` without its seals | 31.321 | 174.937 | 24.858 | 4.52 | 0.81 (0.68 to 0.89) | 0.88 (0.75 to 0.88) |
+| `ActivityBox::record`, 3 logins | 1.975 | 87.505 | 1.759 | 39.96 | 0.88 (0.88 to 0.89) | 0.90 (0.90 to 0.91) |
+| `ActivityBox::set_decoy`, 10 logins | 21.958 | 39.380 | 16.747 | 1.60 | 0.77 (0.69 to 0.78) | 0.87 (0.82 to 0.88) |
+| `ActivityBox::open` without its seals | 75.902 | 96.806 | 44.086 | 1.30 | 0.59 (0.58 to 0.60) | 0.60 (0.60 to 0.62) |
+| `header_len` | 0.001 | 0.003 | 0.001 | 1.68 | 0.90 (0.87 to 1.01) | 0.89 (0.89 to 0.90) |
+| `split` | 0.003 | 0.004 | 0.002 | 2.18 | 0.93 (0.87 to 0.94) | 0.94 (0.94 to 0.94) |
+| `backup_public` | 1.984 | 1.070 | 0.738 | 0.44 | 0.37 (0.36 to 0.37) | 0.38 (0.38 to 0.38) |
+| `backup_header` without its seal, 200 records | 325.503 | 140.013 | 131.819 | 0.31 | 0.38 (0.31 to 0.44) | 0.41 (0.40 to 0.48) |
+| `open_backup` without its seal, 200 records | 150.767 | 139.269 | 95.662 | 0.56 | 0.63 (0.59 to 0.68) | 0.64 (0.60 to 0.65) |
+| `read_blobs`, one of 4 MiB | 4389.761 | 3286.318 | 4336.244 | 0.97 | 1.00 (0.99 to 1.01) | 0.99 (0.95 to 1.00) |
 
 **What was done.** The first bench hid most of this behind the JSON the harness
 crosses in.
@@ -270,18 +268,28 @@ crosses in.
 - `set_decoy` keeps the HMAC state of the seed and the salt instead of making it
   for every filler mark; a mark's place is found by halving.
 
-**Still over 1.00**
-- `header_len` and `split`: about 2 ns against 1.5. Blood runs FEWER
-  instructions (27 against 38, 31 against 39, counted by callgrind, loop and
-  all), so the cause is not extra work; what it is was not found.
-- `read_blobs` is 1.01 (0.99 to 1.01), within the noise of 1.00: 99.6 % of its instructions are
-  `std.crypto`'s SHA-256.
+**Nothing is over 1.00.** `read_blobs` is at it (0.99 to 1.01): 99.6 % of its
+instructions are `std.crypto`'s SHA-256.
+
+**`header_len` and `split` were never slow; the bench was.** It gave 1.31 and
+1.10. Both sides already ran 100,000 calls inside one function, so the library
+boundary was not it. Blood's loop sat in one very large function, which kept
+its running count in memory; adding to it there took longer than the call. In
+a loop of its own (`len_many`, `split_many` in the seam), and with the very
+same loop on Rust's side, they come out as in the table.
+
+**Which back end.** "Ratio now" is Blood's built-in LLVM, what a release build
+uses; all tests, the residue check and the machine code read are of it. The
+last column is the same source built with `BLOOD_RELEASE_CC=clang` (18). The
+taint check was run on both and names the same branches in the same functions,
+and no address. With clang the differential, the broken copies and the residue
+check were not run.
 
 **Rerun after the last change**, and after taking the faster `blood/p384`: both seeds, 4,952,190 comparisons, 0
 mismatches; 35 of 35 broken copies; the pins; the taint check; the residue check,
 which finds less than before.
 
-The release static library is 2,270,648 bytes with its runtime and the copies;
+The release static library is 2,271,780 bytes with its runtime and the copies;
 what a program links of it was not measured.
 
 ## Blood notes

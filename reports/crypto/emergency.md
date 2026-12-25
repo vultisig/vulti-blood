@@ -198,30 +198,39 @@ One thread, a shared cloud machine (Intel Xeon 2.30 GHz, 4 cores), load about
 ratio is the median of the 31. Three such runs: the middle one, and the range.
 Inputs are read once, outside the loop; random bytes are the system's.
 
-| Operation | Rust µs | Blood before µs | Blood now µs | Ratio before | Ratio now (three runs) |
-|---|---|---|---|---|---|
-| `seal_emergency_key` | 119430.851 | 112612.811 | 118309.856 | 0.98 | 0.97 (0.94 to 1.03) |
-| `decoy_emergency_key` | 118001.813 | 114875.045 | 113696.572 | 1.00 | 0.97 (0.96 to 0.99) |
-| `seal_emergency_code` | 115308.826 | 112624.605 | 118120.223 | 0.98 | 0.99 (0.97 to 1.02) |
-| `decoy_emergency_code` | 115071.181 | 112777.763 | 113697.711 | 0.98 | 0.97 (0.96 to 1.19) |
-| `open_emergency_key`, 2^20 rounds | 111866.507 | 113230.650 | 110567.837 | 0.97 | 0.99 (0.99 to 1.11) |
-| `open_emergency_key`, 2^10 rounds | 113.215 | 111.268 | 109.998 | 0.95 | 0.97 (0.97 to 1.09) |
-| `is_emergency_key` | 0.630 | 0.242 | 0.241 | 0.36 | 0.38 (0.38 to 0.39) |
-| `OpenedKey::share_for` | 433.804 | 420.231 | 387.076 | 0.88 | 0.89 (0.89 to 0.89) |
-| `restore_pair` | 3394.052 | 2824.886 | 2786.418 | 0.81 | 0.82 (0.81 to 0.82) |
-| `HiddenKey::random`, `to_bytes` | 0.224 | 0.216 | 0.223 | 0.98 | 0.98 (0.97 to 0.98) |
-| `HiddenKey` equality | 0.001 | 0.003 | 0.001 | 4.19 | 0.72 (0.71 to 0.72) |
-| `HiddenKey::seal` | 2.316 | 0.840 | 0.842 | 0.36 | 0.37 (0.36 to 0.37) |
-| `HiddenKey::decoy_sealed` | 0.545 | 0.540 | 0.541 | 1.00 | 0.99 (0.97 to 0.99) |
-| `HiddenKey::open` | 3.468 | 0.761 | 0.787 | 0.22 | 0.22 (0.22 to 0.23) |
-| `HiddenKey::spare_from` | 3.500 | 0.796 | 0.790 | 0.23 | 0.23 (0.23 to 0.25) |
-| `export_members` | 0.018 | 0.085 | 0.014 | 4.59 | 0.79 (0.78 to 0.94) |
+| Operation | Rust µs | Blood before µs | Blood now µs | Ratio before | Ratio now | Ratio now, clang |
+|---|---|---|---|---|---|---|
+| `seal_emergency_key` | 119430.851 | 112612.811 | 118309.856 | 0.98 | 0.97 (0.94 to 1.03) | 1.01 (1.00 to 1.03) |
+| `decoy_emergency_key` | 118001.813 | 114875.045 | 113696.572 | 1.00 | 0.97 (0.96 to 0.99) | 1.01 (1.00 to 1.20) |
+| `seal_emergency_code` | 115308.826 | 112624.605 | 118120.223 | 0.98 | 0.99 (0.97 to 1.02) | 1.01 (1.00 to 1.03) |
+| `decoy_emergency_code` | 115071.181 | 112777.763 | 113697.711 | 0.98 | 0.97 (0.96 to 1.19) | 1.01 (1.00 to 1.03) |
+| `open_emergency_key`, 2^20 rounds | 111866.507 | 113230.650 | 110567.837 | 0.97 | 0.99 (0.99 to 1.11) | 1.00 (0.99 to 1.03) |
+| `open_emergency_key`, 2^10 rounds | 113.215 | 111.268 | 109.998 | 0.95 | 0.97 (0.97 to 1.09) | 0.98 (0.98 to 1.01) |
+| `is_emergency_key` | 0.630 | 0.242 | 0.241 | 0.36 | 0.38 (0.38 to 0.39) | 0.38 (0.37 to 0.38) |
+| `OpenedKey::share_for` | 433.804 | 420.231 | 387.076 | 0.88 | 0.89 (0.89 to 0.89) | 0.89 (0.85 to 0.89) |
+| `restore_pair` | 3394.052 | 2824.886 | 2786.418 | 0.81 | 0.82 (0.81 to 0.82) | 0.82 (0.81 to 0.82) |
+| `HiddenKey::random`, `to_bytes` | 0.224 | 0.216 | 0.223 | 0.98 | 0.98 (0.97 to 0.98) | 0.97 (0.96 to 0.97) |
+| `HiddenKey` equality | 0.001 | 0.003 | 0.001 | 4.19 | 0.72 (0.71 to 0.72) | 0.72 (0.72 to 0.72) |
+| `HiddenKey::seal` | 2.316 | 0.840 | 0.842 | 0.36 | 0.37 (0.36 to 0.37) | 0.36 (0.36 to 0.37) |
+| `HiddenKey::decoy_sealed` | 0.545 | 0.540 | 0.541 | 1.00 | 0.99 (0.97 to 0.99) | 0.99 (0.97 to 0.99) |
+| `HiddenKey::open` | 3.468 | 0.761 | 0.787 | 0.22 | 0.22 (0.22 to 0.23) | 0.22 (0.22 to 0.23) |
+| `HiddenKey::spare_from` | 3.500 | 0.796 | 0.790 | 0.23 | 0.23 (0.23 to 0.25) | 0.23 (0.23 to 0.25) |
+| `export_members` | 0.018 | 0.085 | 0.014 | 4.59 | 0.79 (0.78 to 0.94) | 0.74 (0.73 to 0.77) |
 
-**No operation is over 1.00.** The PBKDF2 rows are all std's PBKDF2 against the
+**No operation is over 1.00** in a release build; with clang the 2^20-round
+rows are 1.00 to 1.01. The PBKDF2 rows are all std's PBKDF2 against the
 core's loop and lie close to it: single runs came out as high as 1.19 and as
 low as 0.93 on this shared machine, but five more runs in a row of
 `open_emergency_key` gave 0.98 to 1.00, and Blood runs 17 % fewer instructions
 there (callgrind, 20 openings: 130.8 against 158.2 thousand million).
+
+**Which back end.** "Ratio now" and everything else in this report is Blood's
+built-in LLVM, what a release build uses. The last column is the same source
+built with `BLOOD_RELEASE_CC=clang` (18), three runs. Taint on both names the
+same 18 places. Residue with clang: one or two copies more in a few rows
+(`hidden_share_for`, the root: 2 instead of 0; `hidden_open` and `open`: one
+more of x, k and the root). With clang the differential and the broken copies
+were not run.
 
 **The 2.08 reported before was not `HiddenKey::seal`.** That bench read a key
 share's JSON at every call. Reading one with a signing root takes about 280 µs,

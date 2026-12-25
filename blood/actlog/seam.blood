@@ -405,6 +405,20 @@ fn device_of(id: str) -> u64 { if actlog.activity.record_device(id) is .Some(x) 
 fn len_of(p: [u8]) -> u64 fails { actlog.Error } { actlog.backup.header_len(p)?.black_box() }
 @inline(never)
 fn split_of(p: [u8]) -> u64 fails { actlog.Error } { actlog.backup.split(p)?.black_box() }
+// Loops of their own for these two: `again` is so large that its count lives
+// in memory, and adding to it there takes longer than they do.
+@inline(never)
+fn len_many(p: [u8], times: u64) -> u64 fails { actlog.Error } {
+    let out: u64 = 0
+    for _ in 0..times { out = out + len_of(p)? }
+    out
+}
+@inline(never)
+fn split_many(p: [u8], times: u64) -> u64 fails { actlog.Error } {
+    let out: u64 = 0
+    for _ in 0..times { out = out + split_of(p)? }
+    out
+}
 
 /// The operations of `activity` and `backup`, by the same numbers and on the
 /// same arguments, `times` times on inputs read once. Two are whole here:
@@ -474,7 +488,7 @@ fn again(op: i64, times: u64, n1: u64, n2: u64, a: [u8], b: [u8], c: [u8], d: [u
         // As many plaintexts as a box has cells.
         for _ in 0..times { for _ in 0..actlog.activity.BOX_CELLS { if actlog.activity.opened(a, device(n1)?) is .Some(e) { out = out + e.id.len() } } }
     } else if op == 20 {
-        for _ in 0..times { out = out + len_of(a)? }
+        out = len_many(a, times)?
     } else if op == 23 {
         for _ in 0..times { out = out + actlog.backup.backup_public(a)?.wrapped_m.len() }
     } else if op == 24 {
@@ -495,7 +509,7 @@ fn again(op: i64, times: u64, n1: u64, n2: u64, a: [u8], b: [u8], c: [u8], d: [u
             out = out + under.len() + actlog.backup.read_header(a[end..a.len()], v)?.blobs.len()
         }
     } else if op == 27 {
-        for _ in 0..times { out = out + split_of(a)? }
+        out = split_many(a, times)?
     } else if op == 28 {
         let list = blobs(a)?
         for _ in 0..times { out = out + actlog.backup.read_blobs(list, b)?.len() }

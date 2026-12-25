@@ -178,6 +178,23 @@ fn len_of(p: &[u8]) -> usize {
 fn split_of(p: &[u8]) -> usize {
     black_box(backup::split(p).unwrap().0.len())
 }
+/// The same loop as seam.blood's `len_many` and `split_many`: at a nanosecond
+/// a call, the loop around it is part of what is measured.
+#[inline(never)]
+fn many(f: impl Fn(&[u8]) -> usize, p: &[u8], times: u64) -> usize {
+    let mut out = 0;
+    for _ in 0..times {
+        out += f(p);
+    }
+    out
+}
+fn bare(f: impl Fn(&[u8]) -> usize + Copy + 'static, p: Vec<u8>) -> Rust {
+    Box::new(move |times| {
+        let t = Instant::now();
+        let n = many(f, black_box(&p), times);
+        (t.elapsed(), n as i64)
+    })
+}
 
 /// An event as devices make them.
 fn usual(r: &mut Rng, at: u64) -> vulti_core::activity::Event {
@@ -308,9 +325,9 @@ fn lines() -> Vec<Line> {
     };
     let head = UnlockedVault.backup_header(&public, &v.group, &log, &list, true, NOW, &mut Fast).unwrap();
     let h = head.clone();
-    line!("`header_len`", 20, 100_000, (0, 0), [head[..16].to_vec(), none(), none(), none()], plain(move || len_of(black_box(&h[..16]))));
+    line!("`header_len`", 20, 100_000, (0, 0), [head[..16].to_vec(), none(), none(), none()], bare(len_of, h[..16].to_vec()));
     let h = head.clone();
-    line!("`split`", 27, 100_000, (0, 0), [head.clone(), none(), none(), none()], plain(move || split_of(black_box(&h))));
+    line!("`split`", 27, 100_000, (0, 0), [head.clone(), none(), none(), none()], bare(split_of, h));
     let h = head.clone();
     line!("`backup_public`", 23, 2_000, (0, 0), [head.clone(), none(), none(), none()], plain(move || black_box(backup::backup_public(&h).unwrap()).wrapped_m.len()));
     let (p, g, l, bl) = (public.clone(), v.group, log.clone(), list.clone());
