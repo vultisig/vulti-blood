@@ -121,14 +121,25 @@ marked: it comes in as JSON, and a text reader looks at every character.
 ## What is left behind
 
 Rust overwrites 96 KiB of stack after a contribution, and so does this, by
-the same number. Whole copies / 8-byte words found on the stack after a call:
+the same number. What is on the stack after a call: whole copies, the longest
+run in one place, and how many different bytes of the secret can be put
+together from every run of 8 or more. Ten sets of secrets, the same on both of
+Blood's back ends (`results/residue-linux-x86_64.txt`, with every form):
 
-| Curve | Secret | Blood | Rust |
+| Curve | Secret (bytes) | Blood: copies, longest, different | Rust: copies, longest, different |
 |---|---|---|---|
-| P-384 | the key share | 2 / 17 | 1 / 13 |
-| P-256 | the key share | 3 / 12 | 0 / 7 |
-| Ed25519 | the key share | 2 / 8 | 0 / 0 |
+| P-384 | the key share (48) | 2, 48, 48 | 1, 48, 48 |
+| P-256 | the key share (32) | 3, 32, 32 | 0, 25, 32 |
+| Ed25519 | the key share (32) | 2, 32, 32 | none |
 | all three | the proof's nonce | none | none |
+| all three | challenge x key share | none | none |
+
+The last row is there because `prove_holds` of `cosign.md`, which does not
+overwrite its stack, leaves that product, and the challenge is public. It is
+the only product or sum of a scalar secret with a public value here (the sum
+s and the point are the answer). For Ed25519 the 52-bit words curve25519-dalek
+multiplies in were looked for too, and the nonce's 64 random bytes. Products
+before their reduction mod n were not.
 
 No nonce is found on either side. That alone does not show the overwriting
 works: none was found on Ed25519 before the fault was mended either. The

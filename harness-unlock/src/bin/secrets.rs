@@ -9,7 +9,10 @@
 //!       "undefined" too, on both sides.
 //!   secrets residue
 //!       Runs each operation over a stretch of stack filled with a pattern
-//!       and then looks for its secrets there: what the wipes left.
+//!       and then looks for its secrets there: what the wipes left. Counted
+//!       three ways, over CASES different sets of secrets: whole copies, the
+//!       longest run of a secret in one place, and how many different bytes
+//!       of it can be put together from every run of 8 bytes or more.
 //!
 //! Nothing here prints a secret: only names, counts and offsets.
 
@@ -22,9 +25,9 @@ struct One { c: i64, random: Vec<u8>, nonce: Vec<u8>, share: Vec<u8>, ephemeral:
 struct Case(Vec<One>);
 fn one<'a>(k: &'a Case, op: &str) -> &'a One { let c: i64 = op.split_once('-').unwrap().1.parse().unwrap(); k.0.iter().find(|x| x.c == c).unwrap() }
 
-fn case() -> Case {
+fn case(n: u64) -> Case {
     Case([384, 256, 25519].iter().map(|&c| {
-        let mut r = Rng::new(0x5345_4352 + c as u64);
+        let mut r = Rng::new(0x5345_4352 + c as u64 + (n << 32));
         let mut random = draw(&mut r, c);
         if c == 25519 { random.extend(r.bytes(32)) }
         // The nonce as either side draws it: the proof's A1 is not needed.
@@ -88,7 +91,7 @@ fn secret(b: &[u8]) {
 
 /// Marks the random bytes, and only those.
 fn taint(side: &str, op: &str) {
-    let mut k = case();
+    let mut k = case(0);
     secret(&one(&k, op).random);
     let k = black_box(&mut k);
     let r = call(side, op, k);
@@ -132,36 +135,67 @@ fn left_by(f: &mut dyn FnMut(), copy: &mut [u8]) {
     unsafe { std::ptr::copy_nonoverlapping((top - AREA + PAD) as *const u8, copy.as_mut_ptr(), copy.len()) };
 }
 
-/// Whole copies, and 8-byte words of it anywhere (a limb spilled alone).
-fn find(hay: &[u8], needle: &[u8]) -> (usize, usize) {
+/// Whole copies; the longest run of `needle` in one place; how many of its
+/// different bytes lie in runs of 8 or more, all places together.
+fn find(hay: &[u8], needle: &[u8]) -> [usize; 3] {
     let whole = hay.windows(needle.len()).filter(|w| *w == needle).count();
-    let words = hay.windows(8).filter(|w| needle.chunks(8).any(|c| c == *w)).count();
-    (whole, words)
+    let (mut longest, mut seen) = (0, vec![false; needle.len()]);
+    for i in 0..hay.len() - 7 {
+        for at in 0..needle.len() - 7 {
+            if hay[i..i + 8] != needle[at..at + 8] { continue }
+            let n = hay[i..].iter().zip(&needle[at..]).take_while(|(x, y)| x == y).count();
+            longest = longest.max(n);
+            seen[at..at + n].fill(true);
+        }
+    }
+    [whole, longest, seen.iter().filter(|x| **x).count()]
 }
 
-/// x R mod n in the core's own arithmetic, as the limbs lie in memory: the
-/// Montgomery form Blood's scalars have. (Ed25519's are held as they are, but
-/// multiplied in that form.)
-fn mont(c: i64, b: &[u8]) -> Vec<u8> {
+/// a - b, and a times or over a power of two, mod n, in the core's own
+/// arithmetic; scalars as the curve writes them.
+fn sums(c: i64, a: &[u8], minus: Option<&[u8]>, twos: i32) -> Vec<u8> {
     use p256::elliptic_curve::ff::PrimeField;
-    fn of<S: PrimeField>(b: &[u8], bits: usize) -> Vec<u8> {
-        let mut r = S::Repr::default();
-        r.as_mut().copy_from_slice(b);
-        let mut x = S::from_repr(r).unwrap();
-        for _ in 0..bits { x = x.double() }
+    fn of<S: PrimeField>(a: &[u8], minus: Option<&[u8]>, twos: i32) -> Vec<u8> {
+        let read = |b: &[u8]| {
+            let mut r = S::Repr::default();
+            r.as_mut().copy_from_slice(b);
+            S::from_repr(r).unwrap()
+        };
+        let mut x = read(a);
+        if let Some(b) = minus { x -= read(b) }
+        for _ in 0..twos { x = x.double() }
+        for _ in twos..0 { x *= S::TWO_INV }
         x.to_repr().as_ref().to_vec()
     }
     match c {
-        256 => { let mut v = of::<p256::Scalar>(b, 256); v.reverse(); v }
-        384 => { let mut v = of::<p384::Scalar>(b, 384); v.reverse(); v }
-        _ => of::<curve25519_dalek::Scalar>(b, 256),
+        256 => of::<p256::Scalar>(a, minus, twos),
+        384 => of::<p384::Scalar>(a, minus, twos),
+        _ => of::<curve25519_dalek::Scalar>(a, minus, twos),
     }
 }
+fn less(c: i64, a: &[u8], b: &[u8]) -> Vec<u8> { sums(c, a, Some(b), 0) }
 
+/// A little-endian number as five words of 52 bits: how curve25519-dalek
+/// holds a scalar while it multiplies.
+fn words52(b: &[u8]) -> Vec<u8> {
+    let bit = |i: usize| b.get(i / 8).map_or(0, |x| (x >> (i % 8) & 1) as u64);
+    (0..5).flat_map(|w| (0..52).fold(0u64, |a, i| a | bit(52 * w + i) << i).to_le_bytes()).collect()
+}
+
+/// The forms either side holds a scalar in. "Montgomery" is x R mod n, as
+/// the limbs lie in memory: how Blood's and the RustCrypto scalars are held.
+/// (Ed25519's are held as they are, but multiplied in that form.)
 fn forms(v: &mut Vec<(String, Vec<u8>)>, c: i64, name: &str, b: &[u8]) {
+    let back = |b: Vec<u8>| -> Vec<u8> { b.into_iter().rev().collect() };
     v.push((format!("{name}, bytes"), b.to_vec()));
-    if c != 25519 { v.push((format!("{name}, limbs"), b.iter().rev().copied().collect())) }
-    v.push((format!("{name}, Montgomery"), mont(c, b)));
+    if c == 25519 {
+        v.push((format!("{name}, Montgomery"), sums(c, b, None, 256)));
+        v.push((format!("{name}, 52-bit words"), words52(b)));
+        v.push((format!("{name} / 2^260, 52-bit words"), words52(&sums(c, b, None, -260))));
+    } else {
+        v.push((format!("{name}, limbs"), back(b.to_vec())));
+        v.push((format!("{name}, Montgomery"), back(sums(c, b, None, c as i32))));
+    }
 }
 
 fn secrets_of(op: &str, k: &Case) -> Vec<(String, Vec<u8>)> {
@@ -169,40 +203,66 @@ fn secrets_of(op: &str, k: &Case) -> Vec<(String, Vec<u8>)> {
     let mut v = vec![];
     forms(&mut v, k.c, "the key share", &scalar_of(k.c, &k.share, "secret"));
     forms(&mut v, k.c, "the proof's nonce", &k.nonce);
+    if k.c == 25519 { v.push(("the nonce's 64 random bytes".into(), k.random.clone())) }
+    // s = nonce + challenge x share, and s is in the answer.
+    let answer = rust::partial(k.c, &k.share, &k.ephemeral, &k.random).0.unwrap();
+    forms(&mut v, k.c, "challenge x share", &less(k.c, &scalar_of(k.c, &bytes(&value(&answer)["proof"]), "s"), &k.nonce));
     v
 }
 
+const CASES: u64 = 10;
+
 fn residue() {
     let mut copy = vec![0u8; AREA];
-    let k = case();
-    // Controls: a secret left there is found, one wiped is not.
+    // Controls: a secret left there is found, half of one is found as half,
+    // one wiped is not found.
     let c = in_range_bytes();
-    for wiped in [false, true] {
+    for (name, keep, want) in [("left", 48, [1, 48, 48]), ("half wiped", 24, [0, 24, 24]), ("wiped", 0, [0, 0, 0])] {
         let mut leave = || {
-            let mut a: [u8; 48] = c.clone().try_into().unwrap();
+            // A byte at a time and in place, so that this is the only copy.
+            let mut a = [0u8; 48];
+            for (a, c) in a.iter_mut().zip(&c) { unsafe { std::ptr::write_volatile(a, std::ptr::read_volatile(c)) } }
             black_box(&mut a);
-            if wiped { a.iter_mut().for_each(|b| unsafe { std::ptr::write_volatile(b, 0) }) }
+            a[keep..].iter_mut().for_each(|b| unsafe { std::ptr::write_volatile(b, 0) });
         };
         left_by(&mut leave, &mut copy);
-        println!("control, {}: {} whole copies", if wiped { "wiped" } else { "left" }, find(&copy, &c).0);
-        assert_eq!(find(&copy, &c).0 == 0, wiped);
+        let got = find(&copy, &c);
+        println!("control, {name}: whole copies, longest run, different bytes: {got:?}");
+        assert_eq!(got, want);
     }
-    println!("\n| operation | secret | Blood: whole copies / words | Rust: whole copies / words |\n|---|---|---|---|");
+    // And the forms: there and back again, and 1 written each way.
+    let mut one = [0u8; 32];
+    one[0] = 1;
+    assert_eq!(sums(25519, &sums(25519, &one, None, -260), None, 260), one);
+    assert_eq!(words52(&[0xff; 32])[24..], [&[0xff; 6][..], &[0x0f, 0], &[0xff; 6], &[0, 0]].concat());
+    println!("\n{CASES} sets of secrets; a-b: the fewest and the most seen.\n");
+    println!("| operation | secret | its bytes | Blood: whole copies | longest run | different bytes | Rust: whole copies | longest run | different bytes |\n|---|---|---|---|---|---|---|---|---|");
     for op in OPS {
-        let secrets = secrets_of(op, &k);
-        let got: Vec<Vec<(usize, usize)>> = ["blood", "rust"].iter().map(|side| {
-            let mut r = 0;
-            // Twice: the first call of a thread sets things up.
-            call(side, op, &k);
-            left_by(&mut || r = call(side, op, &k), &mut copy);
-            assert!(r > 0, "{side} {op}: {r}");
-            secrets.iter().map(|(_, s)| find(&copy, s)).collect()
-        }).collect();
-        for (i, (name, _)) in secrets.iter().enumerate() {
-            let (b, r) = (got[0][i], got[1][i]);
-            if b.1 + r.1 > 0 { println!("| {op} | {name} | {} / {} | {} / {} |", b.0, b.1, r.0, r.1) }
+        // By secret, then side: the least and the most of each count.
+        let mut rows: Vec<(String, usize, [[(usize, usize); 3]; 2])> = vec![];
+        for n in 0..CASES {
+            let k = case(n);
+            let secrets = secrets_of(op, &k);
+            if n == 0 { rows = secrets.iter().map(|(name, s)| (name.clone(), s.len(), [[(usize::MAX, 0); 3]; 2])).collect() }
+            for (side, name) in ["blood", "rust"].iter().enumerate() {
+                let mut r = 0;
+                // Twice: the first call of a thread sets things up.
+                call(name, op, &k);
+                left_by(&mut || r = call(name, op, &k), &mut copy);
+                assert!(r > 0, "{name} {op}: {r}");
+                for (row, (_, s)) in rows.iter_mut().zip(&secrets) {
+                    for (m, x) in row.2[side].iter_mut().zip(find(&copy, s)) { *m = (m.0.min(x), m.1.max(x)) }
+                }
+            }
         }
-        if got.iter().flatten().all(|x| x.1 == 0) { println!("| {op} | (none found) | 0 | 0 |") }
+        let mut none = true;
+        for (name, len, got) in &rows {
+            if got.iter().flatten().all(|m| m.1 == 0) { continue }
+            none = false;
+            let cells: Vec<String> = got.iter().flatten().map(|m| if m.0 == m.1 { m.0.to_string() } else { format!("{}-{}", m.0, m.1) }).collect();
+            println!("| {op} | {name} | {len} | {} |", cells.join(" | "));
+        }
+        if none { println!("| {op} | (none found) | | 0 | 0 | 0 | 0 | 0 | 0 |") }
     }
 }
 fn in_range_bytes() -> Vec<u8> { Rng::new(77).bytes(48) }

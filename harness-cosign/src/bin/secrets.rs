@@ -19,9 +19,9 @@
 use std::hint::black_box;
 use vco_cosign::*;
 
-const OPS: [&str; 5] = ["enroll_part", "enroll_finish", "seal_part", "open_part", "prove_holds"];
+const OPS: [&str; 6] = ["enroll_part", "enroll_part, higher id", "enroll_finish", "seal_part", "open_part", "prove_holds"];
 
-struct Case { share: Vec<u8>, seed: [u8; 32], public: Vec<u8>, parts: Vec<u8>, part: Vec<u8>, key: Vec<u8>, ctx: u64, random: Vec<u8>, sealed: Vec<u8> }
+struct Case { share: Vec<u8>, other: Vec<u8>, part2: Vec<u8>, seed: [u8; 32], public: Vec<u8>, parts: Vec<u8>, part: Vec<u8>, key: Vec<u8>, ctx: u64, random: Vec<u8>, sealed: Vec<u8> }
 
 fn case(n: u64) -> Case {
     let mut r = Rng::new(0x5345_4352 + n);
@@ -35,7 +35,7 @@ fn case(n: u64) -> Case {
     let ctx = host::add(host::Key::Software(device.try_into().unwrap()));
     let random = draw(&mut r, 384);
     let sealed = rust::seal_part(&parts[0], &key, &random).0.unwrap();
-    Case { public: bytes(&value(&s[0])["public"]), share: s[0].clone(), seed, part: parts[0].clone(), parts: [&b"["[..], &parts.join(&b','), b"]"].concat(), key, ctx, random, sealed }
+    Case { public: bytes(&value(&s[0])["public"]), share: s[0].clone(), other: s[1].clone(), part2: parts[1].clone(), seed, part: parts[0].clone(), parts: [&b"["[..], &parts.join(&b','), b"]"].concat(), key, ctx, random, sealed }
 }
 
 fn bytes(v: &serde_json::Value) -> Vec<u8> { serde_json::to_vec(v).unwrap() }
@@ -64,6 +64,7 @@ fn call(side: &str, op: &str, k: &Case) -> i64 {
     macro_rules! both { ($f:ident ( $($a:expr),* )) => { if side == "blood" { blood::$f($($a),*) } else { rust::$f($($a),*) } }; }
     let r: Out = match op {
         "enroll_part" => both!(enroll_part(&k.share, &[1, 2], 6, &k.seed)),
+        "enroll_part, higher id" => both!(enroll_part(&k.other, &[1, 2], 6, &k.seed)),
         "enroll_finish" => both!(enroll_finish(6, &k.public, &k.parts)),
         "seal_part" => both!(seal_part(&k.part, &k.key, &k.random)).0,
         "open_part" => both!(open_part(k.ctx, &k.key, &k.sealed)),
@@ -103,7 +104,7 @@ fn secret(b: &[u8]) {
 fn taint(side: &str, op: &str) {
     let mut k = case(0);
     match op {
-        "enroll_part" => secret(&k.seed),
+        "enroll_part" | "enroll_part, higher id" => secret(&k.seed),
         "seal_part" => secret(&k.random),
         "prove_holds" => secret(&k.random),
         _ => {}
@@ -166,40 +167,101 @@ fn find(hay: &[u8], needle: &[u8]) -> [usize; 3] {
     [whole, longest, seen.iter().filter(|x| **x).count()]
 }
 
-/// x R mod n in the core's own arithmetic, as the limbs lie in memory: the
-/// Montgomery form Blood's scalars have. (Ed25519's are held as they are, but
-/// multiplied in that form.)
-fn mont(c: i64, b: &[u8]) -> Vec<u8> {
+/// a - b, and a times or over a power of two, mod n, in the core's own
+/// arithmetic; scalars as the curve writes them.
+fn sums(c: i64, a: &[u8], minus: Option<&[u8]>, twos: i32) -> Vec<u8> {
     use p256::elliptic_curve::ff::PrimeField;
-    fn of<S: PrimeField>(b: &[u8], bits: usize) -> Vec<u8> {
-        let mut r = S::Repr::default();
-        r.as_mut().copy_from_slice(b);
-        let mut x = S::from_repr(r).unwrap();
-        for _ in 0..bits { x = x.double() }
+    fn of<S: PrimeField>(a: &[u8], minus: Option<&[u8]>, twos: i32) -> Vec<u8> {
+        let read = |b: &[u8]| {
+            let mut r = S::Repr::default();
+            r.as_mut().copy_from_slice(b);
+            S::from_repr(r).unwrap()
+        };
+        let mut x = read(a);
+        if let Some(b) = minus { x -= read(b) }
+        for _ in 0..twos { x = x.double() }
+        for _ in twos..0 { x *= S::TWO_INV }
         x.to_repr().as_ref().to_vec()
     }
     match c {
-        256 => { let mut v = of::<p256::Scalar>(b, 256); v.reverse(); v }
-        384 => { let mut v = of::<p384::Scalar>(b, 384); v.reverse(); v }
-        _ => of::<curve25519_dalek::Scalar>(b, 256),
+        256 => of::<p256::Scalar>(a, minus, twos),
+        384 => of::<p384::Scalar>(a, minus, twos),
+        _ => of::<curve25519_dalek::Scalar>(a, minus, twos),
+    }
+}
+fn less(c: i64, a: &[u8], b: &[u8]) -> Vec<u8> { sums(c, a, Some(b), 0) }
+
+/// A little-endian number as five words of 52 bits: how curve25519-dalek
+/// holds a scalar while it multiplies.
+fn words52(b: &[u8]) -> Vec<u8> {
+    let bit = |i: usize| b.get(i / 8).map_or(0, |x| (x >> (i % 8) & 1) as u64);
+    (0..5).flat_map(|w| (0..52).fold(0u64, |a, i| a | bit(52 * w + i) << i).to_le_bytes()).collect()
+}
+
+/// The forms either side holds a scalar in. "Montgomery" is x R mod n, as
+/// the limbs lie in memory: how Blood's and the RustCrypto scalars are held.
+/// (Ed25519's are held as they are, but multiplied in that form.)
+fn forms(v: &mut Vec<(String, Vec<u8>)>, c: i64, name: &str, b: &[u8]) {
+    let back = |b: Vec<u8>| -> Vec<u8> { b.into_iter().rev().collect() };
+    v.push((format!("{name}, bytes"), b.to_vec()));
+    if c == 25519 {
+        v.push((format!("{name}, Montgomery"), sums(c, b, None, 256)));
+        v.push((format!("{name}, 52-bit words"), words52(b)));
+        v.push((format!("{name} / 2^260, 52-bit words"), words52(&sums(c, b, None, -260))));
+    } else {
+        v.push((format!("{name}, limbs"), back(b.to_vec())));
+        v.push((format!("{name}, Montgomery"), back(sums(c, b, None, c as i32))));
     }
 }
 
-fn forms(v: &mut Vec<(String, Vec<u8>)>, c: i64, name: &str, b: &[u8]) {
-    v.push((format!("{name}, bytes"), b.to_vec()));
-    if c != 25519 { v.push((format!("{name}, limbs"), b.iter().rev().copied().collect())) }
-    v.push((format!("{name}, Montgomery"), mont(c, b)));
+/// The x of scalar times point, P-256.
+fn agreed(key: &[u8], scalar: &[u8]) -> [u8; 32] {
+    use p256::elliptic_curve::{ff::PrimeField, sec1::ToSec1Point};
+    let s = p256::Scalar::from_repr(<[u8; 32]>::try_from(scalar).unwrap().into()).unwrap();
+    let p = p256::ProjectivePoint::from(*p256::PublicKey::from_sec1_bytes(key).unwrap().as_affine()) * s;
+    p.to_affine().to_sec1_point(false).as_bytes()[1..33].try_into().unwrap()
+}
+/// x 2^256 mod the field's p, big-endian.
+fn mont_p256(mut x: [u8; 32]) -> [u8; 32] {
+    let p: [u8; 32] = unhex("ffffffff00000001000000000000000000000000ffffffffffffffffffffffff").try_into().unwrap();
+    for _ in 0..256 {
+        let over = x[0] >> 7;
+        let mut d = [0u8; 32];
+        for i in 0..32 { d[i] = x[i] << 1 | x.get(i + 1).map_or(0, |b| b >> 7) }
+        if over == 1 || d >= p {
+            let mut borrow = 0i16;
+            for i in (0..32).rev() {
+                let t = d[i] as i16 - p[i] as i16 - borrow;
+                borrow = (t < 0) as i16;
+                d[i] = t as u8;
+            }
+        }
+        x = d;
+    }
+    x
 }
 
 fn secrets_of(op: &str, k: &Case) -> Vec<(String, Vec<u8>)> {
     let mut v = vec![];
     match op {
-        "enroll_part" => {
-            forms(&mut v, 384, "the key share", &scalar_of(384, &k.share, "secret"));
-            forms(&mut v, 256, "its share of k", &scalar_of(256, &k.share, "pq"));
-            for (c, name, tag) in [(384, "the mask of x", b"vulti/cosign-mask/x/v1"), (256, "the mask of k", b"vulti/cosign-mask/k/v1")] {
+        "enroll_part" | "enroll_part, higher id" => {
+            let low = op == "enroll_part";
+            let (share, part) = if low { (&k.share, &k.part) } else { (&k.other, &k.part2) };
+            forms(&mut v, 384, "the key share", &scalar_of(384, share, "secret"));
+            forms(&mut v, 256, "its share of k", &scalar_of(256, share, "pq"));
+            for (c, x, name, times, tag) in [
+                (384, "x", "the mask of x", "Lagrange x key share", b"vulti/cosign-mask/x/v1"),
+                (256, "k", "the mask of k", "Lagrange x share of k", b"vulti/cosign-mask/k/v1"),
+            ] {
                 let parts = [&32u32.to_le_bytes()[..], &k.seed, &1u32.to_le_bytes(), &[6]].concat();
-                forms(&mut v, c, name, &rust::group(c, 5, tag, &parts).unwrap());
+                let m = rust::group(c, 5, tag, &parts).unwrap();
+                let minus = less(c, &less(c, &m, &m), &m);
+                forms(&mut v, c, name, &m);
+                forms(&mut v, c, &format!("minus {name}"), &minus);
+                // The part is Lagrange x share + mask (- mask for the higher id).
+                let p = scalar_of(c, part, x);
+                forms(&mut v, c, times, &less(c, &p, if low { &m } else { &minus }));
+                forms(&mut v, c, &format!("{x} of the part (the answer)"), &p);
             }
             v.push(("the seed".into(), k.seed.to_vec()));
         }
@@ -207,16 +269,28 @@ fn secrets_of(op: &str, k: &Case) -> Vec<(String, Vec<u8>)> {
             let new = rust::enroll_finish(6, &k.public, &k.parts).unwrap();
             forms(&mut v, 384, "the new share", &scalar_of(384, &new, "secret"));
             forms(&mut v, 256, "its share of k", &scalar_of(256, &new, "pq"));
+            for (name, p) in [("first", &k.part), ("second", &k.part2)] {
+                forms(&mut v, 384, &format!("x of the {name} part"), &scalar_of(384, p, "x"));
+                forms(&mut v, 256, &format!("k of the {name} part"), &scalar_of(256, p, "k"));
+            }
         }
         "seal_part" | "open_part" => {
             forms(&mut v, 384, "x of the part", &scalar_of(384, &k.part, "x"));
             forms(&mut v, 256, "k of the part", &scalar_of(256, &k.part, "k"));
             v.push(("the part's text".into(), k.part.clone()));
             if op == "seal_part" { forms(&mut v, 256, "ephemeral scalar", &k.random[..32]) }
+            // Ephemeral scalar x device key: what the two agree on.
+            let x = agreed(&k.key, &k.random[..32]);
+            v.push(("the agreed x, bytes".into(), x.to_vec()));
+            v.push(("the agreed x, limbs".into(), x.iter().rev().copied().collect()));
+            v.push(("the agreed x, Montgomery".into(), mont_p256(x).iter().rev().copied().collect()));
         }
         _ => {
             forms(&mut v, 384, "the key share", &scalar_of(384, &k.share, "secret"));
             forms(&mut v, 384, "the proof's nonce", &k.random);
+            // s = nonce + challenge x share, and s is in the answer.
+            let proof = rust::prove_holds(&k.share, b"context", &k.random).0.unwrap();
+            forms(&mut v, 384, "challenge x share", &less(384, &scalar_of(384, &proof, "s"), &k.random));
         }
     }
     v
@@ -242,6 +316,13 @@ fn residue() {
         println!("control, {name}: whole copies, longest run, different bytes: {got:?}");
         assert_eq!(got, want);
     }
+    // And the forms: there and back again, and 1 written each way.
+    let mut one = [0u8; 32];
+    one[0] = 1;
+    assert_eq!(sums(25519, &sums(25519, &one, None, -260), None, 260), one);
+    assert_eq!(words52(&[0xff; 32])[24..], [&[0xff; 6][..], &[0x0f, 0], &[0xff; 6], &[0, 0]].concat());
+    one.reverse();
+    assert_eq!(mont_p256(one).to_vec(), unhex("00000000fffffffeffffffffffffffffffffffff000000000000000000000001"));
     println!("\n{CASES} sets of secrets; a-b: the fewest and the most seen.\n");
     println!("| operation | secret | its bytes | Blood: whole copies | longest run | different bytes | Rust: whole copies | longest run | different bytes |\n|---|---|---|---|---|---|---|---|---|");
     for op in OPS {

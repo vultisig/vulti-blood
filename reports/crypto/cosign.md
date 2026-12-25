@@ -136,14 +136,30 @@ heap or registers.
 |---|---|---|---|
 | `enroll_part` | the key share (48) | 2, 48, 48 | 1, 48, 48 |
 | `enroll_part` | its share of k (32) | 3-4, 32, 32 | 1, 32, 32 |
-| `enroll_part` | the masks, their seed | none | none |
+| `enroll_part` | Lagrange coefficient x key share (48) | 1, 48, 48 | 0, 33, 33 |
+| `enroll_part` | Lagrange coefficient x share of k (32) | 1, 32, 32 | 0, 8, 8 |
+| `enroll_part` | the answer: x of the part (48) | 2, 48, 48 | 2, 48, 48 |
+| `enroll_part` | the answer: k of the part (32) | 3, 32, 32 | 1, 32, 32 |
+| `enroll_part` | the masks, minus the masks, their seed | none | none |
 | `enroll_finish` | the new share (48) | 3, 48, 48 | 2, 48, 48 |
 | `enroll_finish` | its share of k (32) | 3, 32, 32 | 0, 8, 32 |
+| `enroll_finish` | x and k of the two parts | none | none |
 | `seal_part` | x of the part (48) | 2, 48, 48 | none |
 | `seal_part` | k of the part (32) | 2, 32, 32 | none |
 | `seal_part` | the ephemeral scalar (32) | 1, 32, 32 | 0, 16, 16 |
+| `seal_part` | the x agreed with the device key (32) | 1, 32, 32 | none |
 | `open_part` | x of the part (48) | 2, 48, 48 | 0, 40, 48 |
 | `open_part` | k of the part (32) | 3, 32, 32 | 0, 24, 32 |
+| `open_part` | the x agreed with the device key (32) | 1, 32, 32 | 0, 17, 17 |
+
+**Products and sums of a secret with a public value** were added after the
+fork session found one here on stock Blood (`reports/fork/scrub.md`). Each
+gives the secret by itself. Lagrange coefficients are worked out from public
+ids, so the first two products above give the member's shares; the agreed x
+opens the sealed part. `enroll_part` was run for the lower id and the higher
+(whose masks are subtracted): same counts but one, 3 copies of the share of k
+in Blood where the table says 3-4. Products before their reduction mod n were
+not looked for.
 
 **Blood leaves more whole copies than Rust here.** The cause is taken to be the
 known one: a value returned or moved by value stays in the slot it came
@@ -163,16 +179,20 @@ it was found, in Blood a whole copy stays.
 | the nonce w, plain limbs | 0, 8, 32 | 0, 0, 0 |
 | the nonce w, big-endian bytes | 0, 0, 0 | 0, 0, 0 |
 | the key share, Montgomery | **2, 48, 48** | 0, 0, 0 |
+| challenge x key share, Montgomery | **1, 48, 48** | 0, 24, 24 |
 
 The same counts in all ten sets, and on both of Blood's back ends (its
 built-in LLVM and `BLOOD_RELEASE_CC=clang`). Linux x86-64, release.
 
 What it is worth to someone who reads that stack: the proof is s = w + c x
 with s and c public, so w gives the key share x = (s - w) / c. The same call
-also leaves x itself twice, so wiping the nonce alone would not be enough.
+also leaves x itself twice, and c x once, which gives x because c is public:
+wiping the nonce alone would not be enough. **Of c x the Rust leaves half too**
+(24 bytes in a row): `c * share.secret` is a temporary that `w.zeroize()` does
+not reach. For the owner; nothing was changed.
 
 The port is not reshaped for it (`decisions.md` 11): these rows are a test
-case for the compiler's scrub, which has to bring all four to 0, 0, 0. The
+case for the compiler's scrub, which has to bring all five to 0, 0, 0. The
 search can see it: its controls find 1, 48, 48 for a secret left, 0, 24, 24
 for one half wiped and nothing for one wiped.
 
