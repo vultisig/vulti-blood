@@ -1,0 +1,7 @@
+Package {
+    name: "sites"
+    version: "0.1.0"
+    // EXPERIMENT (reports/crypto/sites.md): the whole of vulti-core's sites.rs,
+    // exported for the differential harness (../../harness-siterules). Not shipped.
+    ffi: Ffi { symbols: ["vs_*"] }
+}

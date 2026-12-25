@@ -1,0 +1,50 @@
+// The functions of blood/sites in loops of their own, for bin/bench.rs: not in
+// the package, so that no measuring changes it (bench.sh puts it beside a copy).
+namespace sites.bench
+
+/// `times` over: every line of `text` through one function. Gives the lengths of
+/// all the answers. The numbers are the seam's.
+@export("vsb_loop")
+pub fn vsb_loop(op: i64, text: [u8], times: u64) -> u64 {
+    let all = try { std.text.from_utf8_slice(text)? } catch { std.Malformed { .. } => return 0 }
+    let lines: Vec<str> = []
+    for l in std.text.split(all, "\n") { lines.push(l.clone()) }
+    let sum: u64 = 0
+    provide { sites.seam.Host, sites.seam.List } {
+        for _ in 0..times {
+            for s in lines { sum = sum + one(op, s) }
+        }
+    }
+    sum
+}
+
+@inline
+fn one(op: i64, s: str) -> u64 needs { sites.rules.Psl } {
+    if op == 1 { return try { sites.rules.normalize_host(s)?.len() } catch { sites.rules.BadHost { .. } => 0 } }
+    if op == 7 { return sites.trim(s).len() }
+    if op == 8 { return sites.lower(s).len() }
+    if op == 9 { return sites.fold(s).len() }
+    if op == 10 { return sites.clean(s).len() }
+    if op == 13 { return sites.without_www(s).len() }
+    if op == 14 { return sites.to_store(s).len() }
+    if op == 15 { return sites.key(s).len() }
+    if op == 16 {
+        let l = sites.labels(s)
+        return l.shown.len() + l.name.len() + l.key.len()
+    }
+    if op == 18 { return if sites.from_text(s) is .Some(w) { w.len() } else { 0 } }
+    let got = if op == 2 {
+        sites.rules.released_site(s)
+    } else if op == 3 {
+        sites.rules.site_of_login(s)
+    } else if op == 4 {
+        sites.rules.site_name(s)
+    } else if op == 11 {
+        sites.typed_host(s)
+    } else if op == 12 {
+        sites.lookup(s)
+    } else {
+        sites.query(s)
+    }
+    if got is .Some(t) { t.len() } else { 0 }
+}

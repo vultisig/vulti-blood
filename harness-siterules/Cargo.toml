@@ -1,0 +1,32 @@
+# EXPERIMENT (reports/crypto/sites.md): blood/sites against vulti-core's
+# sites.rs itself. A crate of its own, outside the repo's workspace.
+[package]
+name = "vs-siterules"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+# The real module. Cargo.lock began as harness-quick's, of that commit.
+vulti-core = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
+psl = "=2.1.265"          # the Public Suffix List the Blood side asks for
+# For the functions sites.rs keeps private: its own text, built here (lib.rs).
+zeroize = "1"
+vb-kit = { path = "../harness-kit" }
+
+[features]
+bench = []                # src/bin/bench.rs, with the library bench.sh makes
+
+[[bin]]
+name = "bench"
+required-features = ["bench"]
+
+[profile.release]
+opt-level = 3
+debug = false
+lto = true          # as Vulti's release profile
+
+[profile.test]
+opt-level = 3

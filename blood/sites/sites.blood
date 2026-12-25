@@ -1,0 +1,316 @@
+// EXPERIMENT, not shipped (reports/crypto/sites.md): vulti-core's sites.rs, the
+// one place that says which site an address belongs to.
+//
+// The rules for a host (`normalize_host`, `released_site`, `site_of_login`,
+// `site_name`, `ends_in_number`, IPv4 as browsers read it, the shared hosting)
+// are rules.blood, a copy of blood/quick/sites.blood. This file is the rest:
+// what finds the host in what a person types, a file holds or a browser hands
+// over, and how a list names a login's site.
+//
+// The Public Suffix List is the service `sites.rules.Psl`, which whoever runs
+// this provides: `psl::domain_str` of the Rust.
+namespace sites
+
+/// White space of any script, the ASCII separators, and the invisible U+200B
+/// and U+FEFF that spreadsheets and web pages leave behind.
+pub fn is_space(c: u32) -> bool {
+    (c >= 0x09 && c <= 0x0D) || (c >= 0x1C && c <= 0x20) || c == 0x85 || c == 0xA0 || c == 0x1680
+        || (c >= 0x2000 && c <= 0x200B) || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F
+        || c == 0x3000 || c == 0xFEFF
+}
+
+/// `s` without the white space at its ends.
+pub fn trim(s: str) -> view str {
+    // Neither end is white space, as nearly always.
+    if s.len() > 0 && inked(s.byte(0)) && inked(s.byte(s.len() - 1)) { return s[0..s.len()] }
+    let (from, to) = ends(s, 0, s.len())
+    s[from..to]
+}
+
+/// `b[start..end]` without the white space at its ends: where it lies.
+fn ends(b: [u8], start: u64, end: u64) -> (u64, u64) {
+    let from = start
+    let to = end
+    while from < to {
+        let n = space_at(b, from, to)
+        if n == 0 { break }
+        from = from + n
+    }
+    while to > from {
+        let c = b[to - 1]
+        // Of UTF-8, only a character's first byte is what `space_at` looks for.
+        let n = if c < 0x80 { 1 } else if to - from >= 2 && b[to - 2] == 0xC2 { 2 } else { 3 }
+        if to - from < n || space_at(b, to - n, to) != n { break }
+        to = to - n
+    }
+    (from, to)
+}
+
+/// How many bytes the white space at `i` has, of those before `end`; 0 when it is
+/// none (`is_space`, of a character's bytes).
+@inline
+@overflow(wrap)
+fn space_at(b: [u8], i: u64, end: u64) -> u64 {
+    let c = b[i]
+    if c <= 0x20 { return if (c >= 0x09 && c <= 0x0D) || c >= 0x1C { 1 } else { 0 } }
+    if c < 0xC2 || i + 1 >= end { return 0 }
+    let d = b[i + 1]
+    if c == 0xC2 { return if d == 0x85 || d == 0xA0 { 2 } else { 0 } }
+    if i + 2 >= end { return 0 }
+    let e = b[i + 2]
+    let space = (c == 0xE2 && d == 0x80 && (e <= 0x8B || e == 0xA8 || e == 0xA9 || e == 0xAF)) || (c == 0xE2 && d == 0x81 && e == 0x9F)
+        || (c == 0xE1 && d == 0x9A && e == 0x80) || (c == 0xE3 && d == 0x80 && e == 0x80) || (c == 0xEF && d == 0xBB && e == 0xBF)
+    if space { 3 } else { 0 }
+}
+
+/// An ASCII character that is seen.
+@inline
+fn inked(b: u8) -> bool { b > 0x20 && b < 0x7F }
+
+/// `s` in lower case, letter by letter: Latin, Greek, Cyrillic and Armenian,
+/// whose letters no longer change between Unicode versions. A Greek capital
+/// sigma is always σ, as in a site's address.
+pub fn lower(s: str) -> str {
+    if std.bytes.is_ascii(s) { return ascii_lower(s) }
+    let out = lowered(s)
+    try { move out.into_str()? } catch { std.Malformed { .. } => "" }
+}
+
+/// Of ASCII; a short one takes no block.
+fn ascii_lower(s: str) -> str {
+    let out = ""
+    out.push(std.text.ascii_lower_str(s))
+    out
+}
+
+/// `lower`, in a block that never moves: no letter takes more than half as much
+/// room again.
+fn lowered(s: str) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(s.len() + s.len() / 2 + 1)
+    if std.bytes.is_ascii(s) {
+        out.push_str(s)
+        small(mut out.slice_mut(0, s.len()))
+        return out
+    }
+    let at: u64 = 0
+    while at < s.len() {
+        let d = std.text.decode_char(s, at)
+        let c: u32 = d.c
+        let cased = c < 0x590 || (c >= 0x1E00 && c <= 0x1FFF) || (c >= 0xFF21 && c <= 0xFF3A)
+        put_char(mut out, if cased { std.text.lower_char(d.c) } else { d.c })
+        // The capital I with a dot is an i and a dot above it.
+        if c == 0x130 { out.push_str("\u{307}") }
+        at = at + d.len
+    }
+    out
+}
+
+@overflow(wrap)
+fn small(mut b: [u8]) {
+    for i in 0..b.len() {
+        let c = b[i]
+        b[i] = if c >= 'A' && c <= 'Z' { c + 32 } else { c }
+    }
+}
+
+@inline
+fn put_char(mut out: std.bytes.Bytes, c: u32) {
+    if c < 0x80 { out.push_byte(c.to_u8()) } else { let _ = out.push_scalar(c) }
+}
+
+/// `s` as a list compares, groups and searches text: in lower case, a Greek
+/// final sigma as any other.
+pub fn fold(s: str) -> str {
+    if std.bytes.is_ascii(s) { return ascii_lower(s) }
+    let out = std.bytes.Bytes.with_capacity(s.len() + s.len() / 2 + 1)
+    let at: u64 = 0
+    while at < s.len() {
+        let d = std.text.decode_char(s, at)
+        let c: u32 = std.text.lower_char(d.c)
+        put_char(mut out, if c == 0x3C2 { 0x3C3 } else { c })
+        if d.c == 0x130 { out.push_str("\u{307}") }
+        at = at + d.len
+    }
+    try { move out.into_str()? } catch { std.Malformed { .. } => "" }
+}
+
+/// The host in an address, in lower case and not checked:
+/// `https://me@www.Bank.com:443/login` is `www.bank.com`. Text that holds no
+/// host comes back as text no host is equal to. Cleaning twice is cleaning
+/// once.
+///
+/// As a browser reads one: a scheme only before the first `/`, `?` or `#`
+/// (`bank.com/?next=https://evil.com` is `bank.com`), a port only of digits,
+/// and a backslash is a slash to it (`evil.com\@bank.com` is on `evil.com`),
+/// so what is before an `@` is not dropped where there is one.
+pub fn clean(address: str) -> str {
+    // It may hold a name and a password, before the `@`.
+    let text = lowered(trim(address))
+    defer text.zeroize()
+    let b: [u8] = text.view_of()
+    let from: u64 = 0
+    let to = path_at(b, 0)
+    if to < b.len() && b[to] == '/' && to > 0 && b[to - 1] == ':' && to + 1 < b.len() && b[to + 1] == '/' {
+        from = to + 2
+        to = path_at(b, from)
+    }
+    let at = std.bytes.rfind_byte(b[from..to], '@')
+    if at is .Some(i) {
+        if std.bytes.find_byte_opt(b[from..to], '\\').is_none() { from = from + i + 1 }
+    }
+    let (f, t) = trimmed(b, from, to)
+    let end = without_port(b, f, t)
+    let (f2, t2) = trimmed(b, f, end)
+    own(b[f2..t2])
+}
+
+/// Where the first `/`, `?` or `#` from `from` on is; the end without one.
+fn path_at(b: [u8], from: u64) -> u64 { std.bytes.find_byte3(b, from, b.len(), '/', '?', '#') }
+
+/// Where the host ends whose port, a colon and digits or none, comes after it.
+fn without_port(b: [u8], from: u64, to: u64) -> u64 {
+    let at = to
+    if from < to && b[from] == '[' {
+        // The brackets hold an IPv6 address.
+        let close = std.bytes.find_byte(b, from, to, ']')
+        if close + 1 < to && b[close + 1] == ':' { at = close + 1 }
+    } else {
+        // More than one colon is an IPv6 address, which has no port here.
+        let first = std.bytes.find_byte(b, from, to, ':')
+        if first < to && std.bytes.find_byte(b, first + 1, to, ':') == to { at = first }
+    }
+    if at == to { return to }
+    for c in b[at + 1..to] { if c < '0' || c > '9' { return to } }
+    at
+}
+
+/// Where `trim` leaves a part of a text that is cut where ASCII is.
+fn trimmed(b: [u8], from: u64, to: u64) -> (u64, u64) {
+    if from >= to || (inked(b[from]) && inked(b[to - 1])) { return (from, to) }
+    ends(b, from, to)
+}
+
+fn own(b: [u8]) -> str { try { std.text.from_utf8_slice(b)? } catch { std.Malformed { .. } => "" } }
+
+/// The whole host an address names, without the trailing dot of a full name:
+/// `https://Login.Bank.com:443/x` is `login.bank.com`. `.None` when it names
+/// none.
+pub fn typed_host(address: str) -> Option<str> needs { sites.rules.Psl } {
+    let host = clean(address)
+    if !is_host(host) { return .None }
+    if host.byte(host.len() - 1) == '.' { return .Some(host[..host.len() - 1].clone()) }
+    .Some(host)
+}
+
+fn is_host(host: str) -> bool needs { sites.rules.Psl } {
+    try { let _ = sites.rules.normalize_host(host)?; true } catch { sites.rules.BadHost { .. } => false }
+}
+
+/// The site of an address: what a page's logins are found by. `.None` when it
+/// names no host.
+pub fn lookup(address: str) -> Option<str> needs { sites.rules.Psl } {
+    try { .Some(sites.rules.normalize_host(clean(address))?) } catch { sites.rules.BadHost { .. } => .None }
+}
+
+/// `host` without a leading `www.`, when it is the same site without it:
+/// `www.com`, `www.gov.uk` (every name under `gov.uk` is a site of its own)
+/// and `www.acme.okta.com` stay as they are.
+pub fn without_www(host: str) -> view str needs { sites.rules.Psl } {
+    let b: [u8] = host
+    let www = b.len() > 4 && (b[0] | 32) == 'w' && (b[1] | 32) == 'w' && (b[2] | 32) == 'w' && b[3] == '.'
+    if !www || std.bytes.find_byte(b, 4, b.len(), '.') == b.len() { return host[0..host.len()] }
+    if sites.rules.site_of_login(host[4..]) == sites.rules.site_of_login(host) { host[4..] } else { host[0..host.len()] }
+}
+
+/// What a new login's site is stored as: `clean`, `without_www`.
+pub fn to_store(address: str) -> str needs { sites.rules.Psl } {
+    let host = clean(address)
+    without_www(host).to_owned()
+}
+
+/// How a list names a login's site, finds it and groups by it.
+@derive(Eq) pub struct Labels {
+    /// The site (`site_of_login`): `beta.foreflight.com` is `foreflight.com`,
+    /// beside the site's other logins. What is no host is shown as it is,
+    /// without a leading `www.`.
+    pub shown: str
+    /// What a search looks in: the site without its public suffix
+    /// (`foreflight`; `bbc` for `login.bbc.co.uk`), so neither a subdomain nor
+    /// `.com` finds it. An address is whole.
+    pub name: str
+    /// What the logins of one site have in common.
+    pub key: str
+}
+
+fn shown(host: str) -> str needs { sites.rules.Psl } {
+    if sites.rules.site_of_login(host) is .Some(site) { return site }
+    without_www(host).to_owned()
+}
+
+/// `Labels.key` alone.
+pub fn key(host: str) -> str needs { sites.rules.Psl } { lower(shown(host)) }
+
+/// The `Labels` of a login's host as the vault has it.
+pub fn labels(host: str) -> Labels needs { sites.rules.Psl } {
+    let shown = shown(host)
+    let name = fold(shown)
+    if first_label(name) is .Some((from, to)) { name = name[from..to].clone() }
+    let key = lower(shown)
+    Labels { shown, name, key }
+}
+
+/// Where the first label that is not empty is; `.None` for an address, and
+/// where there is none.
+fn first_label(name: [u8]) -> Option<(u64, u64)> {
+    let digits = true
+    for c in name {
+        if c == ':' { return .None }
+        if c != '.' && (c < '0' || c > '9') { digits = false }
+    }
+    if digits { return .None }
+    let from: u64 = 0
+    while from < name.len() && name[from] == '.' { from = from + 1 }
+    .Some((from, std.bytes.find_byte(name, from, name.len(), '.')))
+}
+
+/// What Get looks up for what was typed: a bare name in lower case (`github`,
+/// or `tax return`, which can name a file), otherwise the address's host
+/// (`typed_host`). `.None` when it is neither.
+pub fn query(typed: str) -> Option<str> needs { sites.rules.Psl } {
+    let t = trim(typed)
+    if !t.is_empty() && !is_address(t) {
+        // `str::to_lowercase`, where a sigma that ends a word is ς.
+        let name = t.to_owned()
+        return .Some(if name.is_ascii() { lower(name) } else { sites.text.lower(name) })
+    }
+    typed_host(typed)
+}
+
+fn is_address(t: [u8]) -> bool {
+    for c in t { if c == '.' || c == ':' || c == '/' || c == '@' || c == '?' || c == '#' { return true } }
+    false
+}
+
+/// The web address in text shared to Vulti (some apps share a title and then
+/// the address): the first `https` or `http` address that names a host.
+pub fn from_text(text: str) -> Option<view str> needs { sites.rules.Psl } {
+    let b: [u8] = text
+    let from: u64 = 0
+    while from < b.len() {
+        let to = from
+        while to < b.len() && !(b[to] == ' ' || (b[to] >= 0x09 && b[to] <= 0x0D)) { to = to + 1 }
+        if is_web(b[from..to]) && typed_host(text[from..to]).is_some() { return .Some(text[from..to]) }
+        from = to + 1
+    }
+    .None
+}
+
+fn is_web(w: [u8]) -> bool {
+    starts(w, "https://") || starts(w, "http://")
+}
+
+fn starts(w: [u8], with: [u8]) -> bool {
+    if w.len() < with.len() { return false }
+    for i in 0..with.len() { if std.text.ascii_lower(w[i]) != with[i] { return false } }
+    true
+}

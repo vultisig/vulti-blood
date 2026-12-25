@@ -1,0 +1,71 @@
+// The C functions of the harness (../../harness-siterules): one for all, by
+// number. `extern` below is the Public Suffix List, which the harness has.
+namespace sites.seam
+
+pub extern service Host {
+    fn psl_domain(name: [u8], mut out: [u8]) -> i64 = "vs_host_psl_domain";
+}
+
+pub layer List: sites.rules.Psl needs { Host } {
+    fn domain(name: str) -> Option<str> {
+        let out: [u8; 256] = [0; 256]
+        let n = Host.psl_domain(name, mut out)
+        if n < 0 || n > 256 { return .None }
+        text(out[..n.to_u64()])
+    }
+}
+
+fn text(b: [u8]) -> Option<str> { try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None } }
+
+const NONE: i64 = -1
+
+fn put(s: str, mut out: [u8]) -> i64 {
+    if s.len() > out.len() { return -2 }
+    std.slice.copy_bytes(mut out, s).to_i64()
+}
+
+fn put_or_none(s: Option<str>, mut out: [u8]) -> i64 {
+    match s { .Some(t) => put(t, mut out), .None => NONE }
+}
+
+/// The answer's length, -1 for none, -2 for too little room.
+@export("vs_call")
+pub fn vs_call(op: i64, input: [u8], mut out: [u8]) -> i64 {
+    let .Some(s) = text(input) else { return -3 }
+    // An address may hold a password.
+    defer std.text.zeroize(mut s)
+    provide { Host, List } { answer(op, s, mut out) }
+}
+
+fn answer(op: i64, s: str, mut out: [u8]) -> i64 needs { sites.rules.Psl } {
+    if op == 1 { return try { put(sites.rules.normalize_host(s)?, mut out) } catch { sites.rules.BadHost { .. } => NONE } }
+    if op == 2 { return put_or_none(sites.rules.released_site(s), mut out) }
+    if op == 3 { return put_or_none(sites.rules.site_of_login(s), mut out) }
+    if op == 4 { return put_or_none(sites.rules.site_name(s), mut out) }
+    if op == 5 { return if sites.rules.ends_in_number(s) { 1 } else { 0 } }
+    if op == 6 { return if sites.rules.ipv4(s) is .Some(v) { v.to_i64() } else { NONE } }
+    if op == 7 { return put(sites.trim(s), mut out) }
+    if op == 8 { return put(sites.lower(s), mut out) }
+    if op == 9 { return put(sites.fold(s), mut out) }
+    if op == 10 { return put(sites.clean(s), mut out) }
+    if op == 11 { return put_or_none(sites.typed_host(s), mut out) }
+    if op == 12 { return put_or_none(sites.lookup(s), mut out) }
+    if op == 13 { return put(sites.without_www(s), mut out) }
+    if op == 14 { return put(sites.to_store(s), mut out) }
+    if op == 15 { return put(sites.key(s), mut out) }
+    if op == 16 {
+        // Three texts with a byte between them that none of them can have.
+        let l = sites.labels(s)
+        let all = std.bytes.Bytes.with_capacity(l.shown.len() + l.name.len() + l.key.len() + 2)
+        all.push_str(l.shown)
+        all.push_byte(0xFF)
+        all.push_str(l.name)
+        all.push_byte(0xFF)
+        all.push_str(l.key)
+        if all.len() > out.len() { return -2 }
+        return std.slice.copy_bytes(mut out, all).to_i64()
+    }
+    if op == 17 { return put_or_none(sites.query(s), mut out) }
+    if op == 18 { return if sites.from_text(s) is .Some(w) { put(w, mut out) } else { NONE } }
+    -3
+}

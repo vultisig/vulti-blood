@@ -100,6 +100,7 @@ the reference, fixed vectors and random ones together.
 | device | 5 | not in a report | 6,596 | 0 | 532 and 5,000 (3) | 0 | phase-6/seam.md | 0.91 to 0.95 |
 | vaults | 4 | not in a report | 6,269, and 6,672,384 names | 0 | 423 and 5,000 (3), and 6,672,384 names | 0 | phase-6/seam.md | SLOW 0.15 to 1.01 (seam-modules.md) |
 | quick | 9 | none run | 11,659,183 (earlier today) | 0 | none run | | quick.md | 0.15 to 0.98; two of 10 and 19 ns over (quick.md) |
+| sites (new) | 3 | none | 53,567,082 of each seed | 0 | not run | | sites.md | 0.49 to 1.16 (sites.md) |
 | pqid | 9 | see pqid.md | 748,298 | 0 | 748,298 | 0 | HANDOFF.md | SLOW 0.70 to 1.06 (pqid.md) |
 | xchacha | 12 | 12 | 1,000,000, one seed | 0 | 2,500,000, two seeds | 0 | xchacha.md | 0.16 to 0.71; HChaCha20 alone 1.24 |
 | helpers/relay, mcp | 44 (4) | see helpers.md | 300 sessions, 7,934 lines, with the Rust | 0 | 600 sessions, 16,231 lines, with the Swift | 0 | helpers.md | 0.54 to 0.98 (helpers-speed.md) |

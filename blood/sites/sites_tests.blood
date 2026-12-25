@@ -1,0 +1,53 @@
+// What the comments of sites.blood say, with a list of a few suffixes. The rest
+// is held against the Rust itself (../../harness-siterules).
+namespace sites
+
+layer Few: sites.rules.Psl {
+    fn domain(name: str) -> Option<str> {
+        for suffix in [".co.uk", ".uk", ".com", ".gr"] {
+            if !name.ends_with(suffix) { continue }
+            let b: [u8] = name
+            let from = b.len() - suffix.len()
+            if from == 0 { return .None }
+            while from > 0 && b[from - 1] != '.' { from = from - 1 }
+            return .Some(name[from..].clone())
+        }
+        .None
+    }
+}
+
+test "the host in an address" {
+    assert clean("https://me@www.Bank.com:443/login") == "www.bank.com"
+    assert clean("bank.com/?next=https://evil.com") == "bank.com"
+    assert clean("evil.com\\@bank.com") == "evil.com\\@bank.com"
+    assert clean(" [::1]:80 ") == "[::1]"
+    assert clean("::1") == "::1"
+    assert clean("bank.com:80a") == "bank.com:80a"
+    assert clean("ΣΑΣ.gr/x") == "σασ.gr"
+    assert clean("") == ""
+}
+
+test "the site of what was typed" {
+    provide { Few } {
+        assert typed_host("https://Login.Bank.com.:443/x") == .Some("login.bank.com")
+        assert typed_host("no host") == .None
+        assert lookup("https://login.bank.co.uk/") == .Some("bank.co.uk")
+        assert query(" GitHub ") == .Some("github")
+        assert query("Tax Return") == .Some("tax return")
+        assert query("ΟΔΟΣ") == .Some("οδος")
+        assert query("a@") == .None
+        assert to_store("https://www.bank.com/login") == "bank.com"
+        assert to_store("www.com") == "www.com"
+        assert from_text("Sign in: HTTPS://bank.com/x now") == .Some("HTTPS://bank.com/x")
+        assert from_text("https:// nothing") == .None
+    }
+}
+
+test "how a list names a site" {
+    provide { Few } {
+        assert labels("login.bbc.co.uk") == Labels { shown: "bbc.co.uk", name: "bbc", key: "bbc.co.uk" }
+        assert labels("10.0.0.1") == Labels { shown: "10.0.0.1", name: "10.0.0.1", key: "10.0.0.1" }
+        assert labels("www.my Router.x").shown == "my Router.x"
+        assert key("ΣΑΣ x") == "σασ x"
+    }
+}
