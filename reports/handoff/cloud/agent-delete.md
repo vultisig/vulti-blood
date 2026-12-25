@@ -156,3 +156,72 @@ bash real.sh $W /tmp/real-on on
 - `--agent` prints fewer checks than on `6505d9a`, as `listing()` is gone. Release build of the Xcode project, once: `VULTI_RUST=NO` is its default.
 - The Swift side of the differential harness against the deletion:
   `bash harness-agent-tools/build-runners.sh OUT adb9b1e wrap`, then `threeway OUT 20000 41 both` and `attacks OUT both`.
+
+---
+
+# r2, 2026-12-25, afternoon: the deletion on the fixed `align-agent`
+
+`vulti-wip/align-agent-delete-r2` at `c937ee3` = `align-agent` `044750d` and one commit, the deletion of `adb9b1e` made again on it. Same machine, tools and script as
+above. `-delete` and `-delete-r1` were not touched. **No Swift was compiled.**
+
+## Answer
+
+still running
+
+## Conflicts
+
+The deletion won every one. Whether the core has the fix was checked by its test, all of which run below.
+
+| Conflict | What the fixes had changed there | Taken | The core's version |
+|---|---|---|---|
+| `AgentRotationsBefore.kt`, `AgentRotationBefore.swift`: changed / deleted | the old code's half of each fix | deleted | has each, next table |
+| `AgentMcpBefore.kt`, `AgentMCPBefore.swift`: changed / deleted | wrong types, "changed meanwhile", new words | deleted | `an_argument_of_another_type_is_refused`, `an_edit_over_the_users_own_is_refused`; the words are in `tools.json`, `instructions.txt` |
+| `AgentRotations.kt`, `locked()` | a lock told to the old code too | `tools.locked()` | always did; `agent_tools_wipe.rs` |
+| `AgentRotation.swift`, `locked()` | the same | `tools.locked()` | the same |
+| `AgentRotation.swift`, `AgentAllowed` | `asked`, and `CodingKeys` to leave it out of what is kept | both gone, with `mayFill`: only the old code read them. The keys left are the same five, so what a Mac keeps reads as before | counts its own questions: `the_user_is_not_asked_without_end` |
+
+What the fixes changed in the wrappers themselves stays: an edit is saved only over what it was made from (`ChangedException`, `ChangedMeanwhile`), a question is one of its own, and
+the app's sheets.
+
+| Fix that touched the old code | Core's test |
+|---|---|
+| `d8f5ec8` a new password only for its login | `a_new_password_is_kept_only_for_the_login_it_was_made_for` |
+| `ef21978` a move is remembered | `a_move_made_under_the_access_sheet_is_not_forgotten` and two more |
+| `c4b9ef0`, `bc0c4d1` out of reach before it is dropped | `a_page_gets_no_new_password_that_is_being_dropped` |
+| `c00439e` weak | `weak_does_not_answer_guesses_at_the_password` |
+| `5bd88c5` the user's own edit | `an_edit_over_the_users_own_is_refused` |
+| `19921bb` a lock lets go (old code only) | the core did before; `agent_tools_wipe.rs` |
+| `f5d5ba6` wrong types | `an_argument_of_another_type_is_refused` |
+| `23d173c` moved by half | `a_secret_moved_by_half_is_said_to_be` |
+| `9dc08b8` sign-in checks | `a_sign_in_check_that_is_over_holds_nothing` |
+| `1117c0d` a page's question (old code only) | the core did before; **no Rust test of its own**, the desktop's `aPagesQuestionDoesNotEndARotationJustBegun` runs against it |
+| `bb083b3` not without end | `the_user_is_not_asked_without_end` |
+| `c7ab0fe`, `c21eef6` decision 12 | `only_the_user_discards_what_a_page_may_have_had`, `a_tool_moves_a_login_only_once_the_user_says_so` |
+
+## Tests that drove the old code
+
+Git merged these without a conflict, and they would not have compiled.
+
+- `AgentTest.swift`, `lockLetsGo` and `checksOver` made an `AgentRotationsBefore` and looked at the passwords it held. Rewritten through the tools, for what an agent can see: a rotation
+  open at a lock is gone after the unlock, and its save dropped; of three sign-in checks the first is gone, the second aborted, the third armed. That no password is held
+  is tested in Rust. **Written, not compiled.**
+- `AgentRotationTest.kt`, `aLockLetsGoOfTheRotationsPasswords` and `aSignInCheckThatIsOverHoldsNothing` asked `RustCore.agent` whether to find passwords on the Kotlin side. They now want none
+  at any time. That is weaker than it reads: with the old code gone nothing shows that the search would find one.
+- All the other tests the fixes added go through the wrapper and stay as they are.
+
+Left on purpose: `asRead` on four calls of the engine's `VaultSession.kt`. Only the old agent code used it; `AgentRotationTest` still tests it. It can go in a commit of its own.
+
+`delete-check.sh`: 14 files, +37 -2,924; nothing in `crates/`, `bindings/`, the engine or its test; no old name left; the Xcode project whole (28 lines out, none in; the `TEMP_` ids renamed).
+
+## Suites
+
+still running
+
+## Kotlin differential
+
+still running
+
+## Needs a Mac
+
+The list above, on `c937ee3`, and first of all the typechecks. In `--agent`, look at `lockLetsGo` and `checksOver`: they are new and have never been compiled. `scripts/build-bindings.sh`
+needs macOS as well: here the Kotlin bindings were only made in a temporary folder and compared, by `suite.sh`'s `bindings`.

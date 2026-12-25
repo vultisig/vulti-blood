@@ -4,8 +4,8 @@
 set -uo pipefail
 V=$1 B=$2 D=$3 bad=0
 echo "== files"; git -C "$V" diff --stat=140 "$B" "$D"
-echo "== must be empty: changes to the core, bindings, or the desktop's and engine's tests"
-o=$(git -C "$V" diff --stat "$B" "$D" -- crates bindings desktop/src/test android/engine-test); echo "$o"; [ -z "$o" ] || bad=1
+echo "== must be empty: changes to the core, bindings, the engine or its test"
+o=$(git -C "$V" diff --stat "$B" "$D" -- crates bindings android/engine-test android/vault/src/main); echo "$o"; [ -z "$o" ] || bad=1
 echo "== must be empty: names that went"
 git -C "$V" grep -nE 'AgentMCPBefore|AgentMcpBefore|AgentRotations?Before|RustCore\.agent|agentNote(Line)?Max|mayFill|weakestFirst' "$D" -- apple desktop android docs && bad=1
 echo "== read these: every line added"
