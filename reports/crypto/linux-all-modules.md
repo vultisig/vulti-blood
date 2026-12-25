@@ -7,6 +7,55 @@ only `package.blood` link lines, scripts and harnesses, each by platform.
 "Mine" is this session's run on Linux. "Mac" is what the named report says of
 Apple silicon; I did not rerun it and have no Mac.
 
+## Needs a Mac: run this first
+
+Nothing in this piece was compiled on macOS, and it changed code that every
+harness shares. From the root of the repository, with the tools the harnesses
+always needed there. Shared code comes first: if a line of part 1 fails, what
+follows says nothing.
+
+```sh
+# 1. Shared code: the kit (load_or_skip, memory, with_nans_of), vb_scan.h, build-blood.sh,
+#    the crypto seam. "release" must still read the library's names with `nm -gU`.
+crypto-seam/build.sh
+for m in behind blob code_import csv device genpass health idscan item list_model \
+  login_page merge password_import picture picture_gallery picture_key share sjson \
+  totp usage vaults; do scripts/build-blood.sh $m; done
+cargo test --offline --locked --release -p vb-kit -p vc-crypto -p vc-kit
+
+# 2. Every search of memory. Each finds its planted copy first, then 0.
+cargo test --offline --locked --release -p vb-item --test wiped
+cargo test --offline --locked --release -p vb-idscan -p vb-picture_key --test wipe
+cargo test --offline --locked --release -p vb-genpass -p vb-csv -p vb-health -p vb-merge \
+  -p vb-code-import -p vb-totp -p vb-sjson
+
+# 3. The picture harnesses. They must say "0 NaNs of other bits passed over", run the
+#    tests of the vector files, and ignore `the_cases_agree_here`.
+cargo test --offline --locked --release -p vb-picture -p vb-picture_gallery -p vb-picture_key -- --nocapture
+
+# 4. Both apps compared; nothing ignored for want of Swift.
+harness-list_model/build-refs.sh
+cargo test --offline --locked --release -p vb-list-model -p vb-password-import -- --nocapture
+
+# 5. The rest of the workspace.
+cargo test --offline --locked --release --workspace
+
+# 6. The helpers with the Swift originals (then the runs of reports/helpers.md),
+#    the agent's tools, the networked agent. OUT, OUT2: empty folders.
+harness-helpers/build.sh OUT relays test agents
+export VB_HELPERS_BIN=$PWD/OUT VB_HELPERS_KT=$PWD/OUT/kt VB_HELPERS_TMP=/tmp/vh; mkdir -p /tmp/vh
+target/m-helpers/release/mcp directed && target/m-helpers/release/mcp sessions 300 1
+target/m-helpers/release/host sessions 300 1 && target/m-helpers/release/host sizes
+target/m-helpers/release/relay_wipe && target/m-helpers/release/ssh e2e
+harness-agent-blood/build.sh OUT2 && target/m-agentblood/release/diff 300000 4 301 && OUT2/wipe
+# harness-agent-net: steps 1 to 4 of "Rebuild and rerun" in reports/helpers-2-agent-program.md
+#    expected: 45 scenarios, 42 lines differ
+
+# 7. Since then, for speed: blood/sjson and its copies, blood/quick.
+harness-quick/build-blood.sh && (cd harness-quick && cargo test --offline --locked -- --nocapture)
+harness-quick/bench-hosts.sh OUT3 && cargo run --offline --locked --release -p vb-sjson --bin bench
+```
+
 ## State
 
 - **Every module with a port builds, and its Blood tests and its harness run, on
@@ -19,49 +68,49 @@ Apple silicon; I did not rerun it and have no Mac.
   systems, from the same seeds.
 - Not comparable here: the apps' Swift, which needs a Mac; the drawn UI, which
   is AppKit.
-- **Nothing was rerun on a Mac.** The list at the end is what must be.
+- **Nothing was rerun on a Mac.** The list above is what must be.
 
 ## The table
 
 Default counts and seeds of each harness. "Comparisons" are cases compared with
 the reference, fixed vectors and random ones together.
 
-| Module | Blood tests, mine | Blood tests, Mac | Comparisons, mine | Mismatches, mine | Comparisons, Mac | Mismatches, Mac | Mac's from |
-|---|--:|--:|--:|--:|--:|--:|---|
-| usage | 15 | 15 | 5,634 | 0 | 5,634 | 0 | verify.md |
-| login_page | 20 | 20 | 7,379 | 0 | 7,379 | 0 | verify.md |
-| genpass | 12 | 12 | 7,438 | 0 | 7,438 | 0 | verify.md |
-| csv | 18 | 18 | 29,560 | 0 | 29,560 | 0 | verify.md |
-| totp | 35 | 35 | 7,068 | 0 | 7,068 | 0 | verify.md |
-| item | 19 | 19 | 2,232,673 | 0 | 2,232,673 | 0 | verify.md |
-| idscan | 32 | 32 | 2,247,218 | 0 | 2,247,218 | 0 | verify.md |
-| merge | 23 | 23 | 8,000 | 0 | 8,000 | 0 | verify.md |
-| code_import | 22 | 22 | 9,110 | 0 | 9,110 | 0 | verify.md |
-| health | 26 | 26 | 19,806 | 0 | 19,806 | 0 | verify.md |
-| behind | 16 | 16 | 312,470 | 0 | 312,470 | 0 | verify.md |
-| picture | 17 | 17 | 2,314 (1) | 0 | 2,314 | 0 | verify.md |
-| picture_gallery | 18 | not in a report | 3,979 (1) | 0 | not in a report | | |
-| picture_key | 17 | not in a report | 5,888 (1) | 0 | not in a report | | |
-| password_import | 19 | 18 (2) | 53,491, with Kotlin alone | 0 | 5,705 (2) | 0 | verify.md |
-| list_model | 30 | 29 (2) | 18,734 with the rule; 5,580 with Kotlin | 0; 13 as documented | 5,780 (2) with the rule | 0 | verify.md |
-| sjson | 10 | not in a report | 4,971,109 | 0 | not in a report | | |
-| cryp | 3 | not in a report | through the four below | | | | |
-| blob | 3 | not in a report | 5,999 | 0 | 333 vectors, 5,000 random (3) | 0 | phase-6/seam.md |
-| share | 4 | not in a report | 6,296 | 0 | 432 and 5,000 (3) | 0 | phase-6/seam.md |
-| device | 5 | not in a report | 6,596 | 0 | 532 and 5,000 (3) | 0 | phase-6/seam.md |
-| vaults | 4 | not in a report | 6,269, and 6,672,384 names | 0 | 423 and 5,000 (3), and 6,672,384 names | 0 | phase-6/seam.md |
-| quick | 9 | none run | 11,659,183 (earlier today) | 0 | none run | | quick.md |
-| pqid | 9 | see pqid.md | 748,298 | 0 | 748,298 | 0 | HANDOFF.md |
-| xchacha | 12 | 12 | 1,000,000, one seed | 0 | 2,500,000, two seeds | 0 | xchacha.md |
-| helpers/relay, mcp | 44 (4) | see helpers.md | 300 sessions, 7,934 lines, with the Rust | 0 | 600 sessions, 16,231 lines, with the Swift | 0 | helpers.md |
-| helpers/native_host | 44 (4) | " | 300 sessions, 7,129 messages, with the Rust; 200 to `vulti-host` | 0 | 300 sessions, 6,676, with the Swift; 1,500 to `vulti-host` | 0 | helpers.md |
-| helpers/ssh_agent | 44 (4) | " | 1,190 texts, 484 vectors, 2,215,606 and 1,112,064 characters, 1,000,000 random | 0 | the same, and three more seeds | 0 | helpers.md |
-| helpers/agent, with Kotlin | 44 (4) | " | 200 sessions, 5,913 lines, 156,879 calls | 0 | 2,400 sessions, 72,674 lines, 961,637 calls | 0 | helpers.md |
-| helpers/agent, the tools' rules with the Rust | 44 (4) | 22 | 4,842,909 calls in 300,000 sessions; 200,000 broken sessions | 0; 0 | 4,842,909; the same | 0; 0 | helpers-2-agent-tools.md |
-| helpers/agent_net, with Kotlin | 44 (4) | " | 45 scenarios, 2,852 lines | 42 lines, the same ones | 45 scenarios, 2,850 lines | 42 lines | helpers-2-agent-program.md |
-| ui_proto | 6 | 6 | no harness | | no harness | | phase-5/prototype.md |
-| ui_scout/ui_probe, native_in_blood | 4, 2 | 4, not stated | no harness | | no harness | | phase-5/scout.md |
-| sync | none written | none | no harness | | no harness | | sync.md |
+| Module | Blood tests, mine | Blood tests, Mac | Comparisons, mine | Mismatches, mine | Comparisons, Mac | Mismatches, Mac | Mac's from | Speed: Blood / Rust, mine (5) |
+|---|--:|--:|--:|--:|--:|--:|---|---|
+| usage | 15 | 15 | 5,634 | 0 | 5,634 | 0 | verify.md | **0.38 to 0.52** |
+| login_page | 20 | 20 | 7,379 | 0 | 7,379 | 0 | verify.md | 0.81 to 1.00 |
+| genpass | 12 | 12 | 7,438 | 0 | 7,438 | 0 | verify.md | SLOW 1.19 to 1.55 |
+| csv | 18 | 18 | 29,560 | 0 | 29,560 | 0 | verify.md | 0.74 |
+| totp | 35 | 35 | 7,068 | 0 | 7,068 | 0 | verify.md | SLOW 0.57 to 1.10 |
+| item | 19 | 19 | 2,232,673 | 0 | 2,232,673 | 0 | verify.md | SLOW 0.87 to 1.64 |
+| idscan | 32 | 32 | 2,247,218 | 0 | 2,247,218 | 0 | verify.md | SLOW 1.00 to 1.04 |
+| merge | 23 | 23 | 8,000 | 0 | 8,000 | 0 | verify.md | SLOW 0.78 to 1.37 |
+| code_import | 22 | 22 | 9,110 | 0 | 9,110 | 0 | verify.md | SLOW 0.84 to 1.11 |
+| health | 26 | 26 | 19,806 | 0 | 19,806 | 0 | verify.md | SLOW 0.53 to 4.3, and one below |
+| behind | 16 | 16 | 312,470 | 0 | 312,470 | 0 | verify.md | SLOW 0.41 to 1.03 |
+| picture | 17 | 17 | 2,314 (1) | 0 | 2,314 | 0 | verify.md | SLOW 0.34 to 1.11, and 2.0 |
+| picture_gallery | 18 | not in a report | 3,979 (1) | 0 | not in a report | | | SLOW 0.73 to 1.06 (6) |
+| picture_key | 17 | not in a report | 5,888 (1) | 0 | not in a report | | | SLOW 1.00 to 1.10 (6) |
+| password_import | 19 | 18 (2) | 53,491, with Kotlin alone | 0 | 5,705 (2) | 0 | verify.md | not measured (7) |
+| list_model | 30 | 29 (2) | 18,734 with the rule; 5,580 with Kotlin | 0; 13 as documented | 5,780 (2) with the rule | 0 | verify.md | against Kotlin 0.30 to 2.5 (7) |
+| sjson | 10 | not in a report | 4,971,109 | 0 | not in a report | | | 0.14 to 0.96; **1.16** (sjson.md) |
+| cryp | 3 | not in a report | through the four below | | | | |  |
+| blob | 3 | not in a report | 5,999 | 0 | 333 vectors, 5,000 random (3) | 0 | phase-6/seam.md | SLOW 0.52 to 1.79, and 13 |
+| share | 4 | not in a report | 6,296 | 0 | 432 and 5,000 (3) | 0 | phase-6/seam.md | SLOW 0.89 to 1.17 |
+| device | 5 | not in a report | 6,596 | 0 | 532 and 5,000 (3) | 0 | phase-6/seam.md | 0.91 to 0.95 |
+| vaults | 4 | not in a report | 6,269, and 6,672,384 names | 0 | 423 and 5,000 (3), and 6,672,384 names | 0 | phase-6/seam.md | SLOW 0.64 to 1.06, and 6 and 13 |
+| quick | 9 | none run | 11,659,183 (earlier today) | 0 | none run | | quick.md | 0.15 to 0.98; two of 10 and 19 ns over (quick.md) |
+| pqid | 9 | see pqid.md | 748,298 | 0 | 748,298 | 0 | HANDOFF.md | SLOW 1.13 to 1.83 |
+| xchacha | 12 | 12 | 1,000,000, one seed | 0 | 2,500,000, two seeds | 0 | xchacha.md | 0.16 to 0.71; HChaCha20 alone 1.24 |
+| helpers/relay, mcp | 44 (4) | see helpers.md | 300 sessions, 7,934 lines, with the Rust | 0 | 600 sessions, 16,231 lines, with the Swift | 0 | helpers.md | not measured (7) |
+| helpers/native_host | 44 (4) | " | 300 sessions, 7,129 messages, with the Rust; 200 to `vulti-host` | 0 | 300 sessions, 6,676, with the Swift; 1,500 to `vulti-host` | 0 | helpers.md | not measured (7) |
+| helpers/ssh_agent | 44 (4) | " | 1,190 texts, 484 vectors, 2,215,606 and 1,112,064 characters, 1,000,000 random | 0 | the same, and three more seeds | 0 | helpers.md | not measured (7) |
+| helpers/agent, with Kotlin | 44 (4) | " | 200 sessions, 5,913 lines, 156,879 calls | 0 | 2,400 sessions, 72,674 lines, 961,637 calls | 0 | helpers.md | not measured (7) |
+| helpers/agent, the tools' rules with the Rust | 44 (4) | 22 | 4,842,909 calls in 300,000 sessions; 200,000 broken sessions | 0; 0 | 4,842,909; the same | 0; 0 | helpers-2-agent-tools.md | not measured (7) |
+| helpers/agent_net, with Kotlin | 44 (4) | " | 45 scenarios, 2,852 lines | 42 lines, the same ones | 45 scenarios, 2,850 lines | 42 lines | helpers-2-agent-program.md | not measured (7) |
+| ui_proto | 6 | 6 | no harness | | no harness | | phase-5/prototype.md |  |
+| ui_scout/ui_probe, native_in_blood | 4, 2 | 4, not stated | no harness | | no harness | | phase-5/scout.md |  |
+| sync | none written | none | no harness | | no harness | | sync.md |  |
 
 `picture_key`'s Blood tests need a quiet machine: with other work on all four
 cores, 3 of the 17 ran into Blood's limit of 30 s a test; alone, 17 pass. Its harness takes most of an hour on four cores, nearly all of it hiding.
@@ -71,6 +120,16 @@ cores, 3 of the 17 ran into Blood's limit of 30 s a test; alone, 17 pass. Its ha
 3. The harness counts each vector three times (Rust direct, Rust through C,
    Blood), so 3 x 333 + 5,000 = 5,999: the same cases on both systems.
 4. The helpers are one workspace: `blood test` in any of its folders runs all 44.
+5. Measured at `64951c1`, one benchmark at a time, Rust with link-time optimisation as Vulti
+   ships it, Blood by its own back end: the ratio of the fastest runs, over the
+   operations the module's own benchmark has. SLOW: one of them is over 1.00 (decision 13).
+   Most of these benchmarks time one side after the other, and this machine changes speed by up
+   to 2 for seconds at a time: a ratio within about 0.1 of 1.00 says little. `quick`'s and `sjson`'s take
+   turns and give medians.
+6. The benchmark was cut off by my time limit: 12 gallery pictures of its list, 4 operations of
+   `picture_key`.
+7. These benchmarks need the Swift original, and stop without it; `list_model`'s does its
+   Kotlin half.
 
 Wipe and escape checks (a secret looked for in the process's memory after the
 call, each with a planted copy that must be found) pass on Linux in `blob`,
@@ -79,6 +138,24 @@ call, each with a planted copy that must be found) pass on Linux in `blob`,
 but for one case of `blood-mcp` ("For the owner"). `usage`, `login_page`, `behind`,
 `picture_gallery`, `password_import` and `list_model` have none.
 20 rules taken out of `helpers/agent` one at a time: 20 caught, as on the Mac.
+
+**What is over 1.00**, by module (the ratio of the fastest runs):
+
+| Module | Operations |
+|---|---|
+| vaults | `normalize` 13.5 (3.6 us against 0.3), `split_qr` 6.0 (3.9 us against 0.7), `derive` 1.06 |
+| blob | `folder_path` 13 (3.4 us against 0.3), 1 KB sealed 1.70 and opened 1.79 (10 us against 6) |
+| health | `estimate_bits` of 13 characters 4.3 (0.09 ms against 0.02), `breach_prefixes` 1.07 to 1.13; `analyze` of no logins 0.07 ms where the Rust takes well under a microsecond |
+| picture | `conv_decode` of 0 bits, the call alone, 2.0 (0.7 us more); fft 1.09 to 1.11, xcorr, blur by 2, resize and whiten 1.04 to 1.09 |
+| pqid | `sign` 1.83, `public` 1.44, `verify` 1.13: ML-DSA and P-384 copies older than their faster sources, not mine to resync |
+| item | `from_wifi_qr` 1.64, `kinds` 1.26, `json` of a large ID 1.25, `search_text` of it 1.05, `json` of a card 1.06 |
+| genpass | `password_bits` 1.55, `generate_password` 1.28, `strength_line` and `human_duration` 1.19 (all under 0.1 us apart) |
+| merge | 20 KB of notes 1.05 to 1.37, one login 1.24, edits apart 1.12 to 1.98, `combine` 1.10 to 1.15 |
+| share | `digest` 1.17, `note_open` 1.10, `note_seal` 1.01 |
+| code_import, totp, behind, idscan, picture_gallery, picture_key | `plan` 1.11; `join` 1.10 and three at 1.01 to 1.04; `of_devices` 1.03; 1.00 to 1.04; five pictures 1.02 to 1.06; `embed` 1.06 to 1.10 |
+
+The new JSON reader is not the cause: `merge`, `item`, `code_import`, `csv`, `health` and
+`totp` with the old one time alike. None of these but `sjson` and `quick` was given to me to speed up.
 
 Two things were run on the way and are not in the counts: the first `agent_net` run
 had 18 scenarios more that differed, all from this container having no UTF-8 locale
@@ -108,7 +185,7 @@ Linux whole runs passed with the Blood side never called.
 ## Can the harnesses fail here? Broken copies
 
 One line changed in a copy outside the repository, built, and compared on Linux.
-The unbroken copies of the three picture modules pass. Of 26 broken ones, 25 are caught:
+The unbroken copies of the three picture modules pass. All 28 broken ones are caught:
 
 | Module | Change | Found |
 |---|---|---|
@@ -125,11 +202,16 @@ The unbroken copies of the three picture modules pass. Of 26 broken ones, 25 are
 | behind | `updated_at > held` to `>=` | 123 of 2,878 |
 | password_import | a comma inside quotes splits | 121 of 710 |
 | list_model | `long < 4` to `< 5`; `same.len() < 2` to `< 3` | 2 and 97 of 5,000 |
-| list_model | `bytes < 1000` to `< 1001` | **not found** by the random cases, the one test I ran it on |
+| list_model | `bytes < 1000` to `< 1001`; `bytes < 999500` to `< 999501`; `>= 50000` to `> 50000` | 2, 2 and 8 of 7,588 |
 | blob, share, device, vaults | an id's length; the padding; retired entries; the slot's size | 9 of 333, 48 of 432, 60 of 532, 58 of 423 |
 | picture | a neighbour too far; 1e-7 of a blur's width; a number where a NaN was | 30, 32 and 4 of 500 |
 | picture_gallery | 128 to 128.4 in JPEG; a NaN made black | 70 and 6 of 300 |
 | picture_key | the greatest gives the least; the least of 0 and -0 is -1 | 1 and 1 of 17 lists |
+
+The first of the three in `list_model`'s file sizes was missed at first: random sizes
+seldom fall on a boundary. `sizes_about_every_boundary` was written for it (every
+size to 2,099 and 60 to either side of 14 more), and Blood's own tests got the sizes
+1,000, 1,499 and 1,500. It runs on a Mac too.
 
 So the allowances for NaNs and zeros hide neither a NaN that became a number nor a
 last place. No broken copies were made here of the relays, the SSH agent, `agent_net`,
@@ -186,20 +268,49 @@ hidden on one system and read on the other was not tested here.
 
 ## For the owner
 
-1. **`blood-mcp` on Linux can keep a piece of a line that an old helper hands it
-   in `VULTI_MCP_PENDING`.** In 5 of 10 runs of `relay_wipe`, 8 to 30 places
-   on its main stack still held 8 bytes in a row of the 60-letter secret after the
-   answer (15 to 37 letters of it). 0 in the 13 other `blood-mcp` cases and in the
-   browser host. Seen from outside by reading `/proc/PID/mem`, a piece was there
-   in 8 of 30 runs with the scanner loaded, and in 0 of 30 without it, so it
-   needs the scanner's second thread. Lazy binding is not the cause. **I did not find the
-   cause.** The port was not changed. The Mac's report has no such leftover.
+1. **`blood-mcp` on Linux kept a piece of a line handed over in `VULTI_MCP_PENDING`,
+   while the harness's scanner ran in it.**
+   - *What the line holds:* one message of the AI program to Vulti, not answered
+     yet when the helper was updated. **It can hold a secret:** `vulti_add_secret`
+     takes a private key or a seed phrase in it, `vulti_note` a login's notes.
+   - *Where:* the main thread's stack, below its live frames, among pieces of other
+     environment variables and addresses inside the C library and its loader. So it looks like
+     registers saved while the program started. Not on the heap or another stack.
+   - *When:* only with the scanner loaded, which starts a second thread in the
+     helper. `relay_wipe`: 5 of 10 runs, 15 to 37 of 60 letters. From outside,
+     `/proc/PID/mem`: 43 of 60 runs with the scanner, 8 letters in one place;
+     **0 of 60 without it** (0 of 60 in an earlier set too). A C program that only
+     wipes the variable, under the same scanner: 0 of 60. So it takes the scanner's
+     thread and something this program does; **what exactly I did not find.**
+   - *The others:* the Swift helper reads the variable too; the Mac's scan found
+     nothing of it in the Blood one, and I cannot run Swift. The Rust `vulti-relay` does
+     not read it at all: it has no such case.
+   - *How likely:* the variable is written only by the Swift helper of 0.1.12 and
+     before, which exists on a Mac alone. On Linux nothing sets it.
+   - *To see it:* `harness-helpers/build.sh OUT relays`, then
+     `harness-helpers/wipe/pending.py OUT`. The port was not changed.
 2. **`build-linux.sh` of `harness-agent-net` makes a program without arguments.** Its
    C `main` does not set `__blood_argc` and `__blood_argv`, which Blood's own `main`
    does, so the program only prints its usage. I met the same in the native build
    and fixed it there (`build.sh`); the zig script I could not run, and left.
 3. The picture differences between systems, above.
 
+
+## Where `sites` lives in Blood
+
+The Rust module `sites` (`crates/vulti-core/src/sites.rs`, 357 lines) has **no Blood
+package of its own and is ported in part**, in `blood/quick/sites.blood`; `blood/actlog`,
+`blood/vault`, `blood/passkey` (cut out of it) and `blood/sync` have copies.
+
+| Function of sites.rs | In Blood | Compared with the Rust |
+|---|---|---|
+| `normalize_host`, `released_site`, `SHARED_HOSTING` | yes | yes: `harness-quick`, test `hosts`, 500,000 hosts a seed, two seeds, 0 mismatches |
+| `site_of_login`, `site_name`, `ends_in_number`, `ipv4` | yes | through what calls them (`find`, `rebuild`, `name_key`): not one by one |
+| `is_space`, `trim`, `lower`, `fold`, `clean`, `typed_host`, `lookup`, `without_www`, `to_store`, `key`, `labels`, `query`, `from_text` | **no**, not in this file | no |
+
+`blood/login_page` and `blood/list_model` have address and label rules of their own,
+ports of other Rust or of the apps, compared by their own harnesses. `harness-sites`
+compares the Rust with the apps and runs no Blood.
 
 ## Not in this piece
 
@@ -209,33 +320,8 @@ hidden on one system and read on the other was not tested here.
 `linux-and-acvp.md` has the primitives. `harness-sites`, `-rules`, `-import-rust`,
 `-list-rust` and `-agent-tools` compare Rust with the apps and test no Blood module.
 
-Not checked: speed on Linux, constant time of any code on Linux, glibc other than
+Not checked: constant time of any code on Linux, glibc other than
 this machine's, musl, arm64 Linux.
-
-## Needs a Mac
-
-Nothing below was compiled on macOS. The changes for the Mac are meant to be none
-in what is computed or compared. The first line is the one that matters most.
-
-```sh
-# 0. libraries, then every harness of the workspace, as before
-crypto-seam/build.sh
-for m in behind blob code_import csv device genpass health idscan item list_model \
-  login_page merge password_import picture picture_gallery picture_key share sjson \
-  totp usage vaults; do scripts/build-blood.sh $m; done
-harness-list_model/build-refs.sh
-cargo test --offline --locked --release --workspace
-```
-
-| Changed | What to run on its own | What to look for |
-|---|---|---|
-| `vb_kit::memory` (the Mac's region loop moved into the kit) | `cargo test --release -p vb-item --test wiped`; `-p vb-idscan --test wipe`; `-p vb-picture_key --test wipe` | the control is found, then 0 |
-| `vb_scan.h`, `escaped.c`, the `watch.c` files | `cargo test --release -p vb-genpass -p vb-csv -p vb-health -p vb-merge -p vb-code-import -p vb-totp -p vb-sjson` (`wipe`, `escaped`) | the same |
-| `crypto-seam` | `cargo test --release -p vc-crypto -p vc-kit` | `release` still reads the names with `nm -gU` |
-| Picture harnesses | `cargo test --release -p vb-picture -p vb-picture_gallery -p vb-picture_key` | "0 NaNs of other bits passed over"; the vector files' tests run, `the_cases_agree_here` is ignored |
-| `list_model`, `password_import` | the tests of both | both apps compared; nothing `ignored` for want of Swift |
-| `harness-helpers` | `harness-helpers/build.sh OUT relays test agents`, then the runs of `reports/helpers.md` | the Swift comparisons; `relay_wipe` with four programs |
-| `harness-agent-blood`, `harness-agent-net` | their `build.sh`, `diff 300000 4 301`, `scripts/suite.sh` | the numbers in the table |
 
 ## How to rerun on Linux
 

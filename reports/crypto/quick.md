@@ -25,7 +25,8 @@ from git at `3f6bfc1`.
   fault of this package's own was fixed (slot keys left on the stack); the
   software device key and its shared secret still stay on the stack, from the
   P-256 copies.
-- Speed: 1.06 to 1.22 of the Rust's time where there is a key operation.
+- Speed: 0.15 to 0.88 of the Rust's time where there is a key operation, 0.50 to 0.98 for
+  the site rules. **Two operations of a few nanoseconds are over 1.00** ("Speed against Rust").
 
 **Open**
 
@@ -33,7 +34,7 @@ from git at `3f6bfc1`.
 - Since then `blood/sjson` itself was fixed (`reports/crypto/sjson-utf8.md`)
   and `blood/quick/sjson.blood` is a plain copy again; the full differential
   was rerun on it, 0 mismatches.
-- Not done: arm64 on this source, added binary size, any timing measurement.
+- Not done: arm64 on this source, added binary size, any measurement of timing leaks.
 
 **For the owner** — see the section of that name. Nothing blocks.
 
@@ -162,6 +163,8 @@ Montgomery form), the HKDF key, slot keys, a password, notes, a file key, a
 passkey's private key as bytes and as hex. It keeps them masked, and checks
 first that it sees a planted copy and finds nothing before the call.
 
+(As it was before the faster P-256; now: "Residue, three ways", below.)
+
 | Call | Blood leaves on the stack | Rust leaves on the stack |
 |---|---|---|
 | `generate` | device key | not measured |
@@ -191,27 +194,84 @@ written over it later, so an empty cell is this build's luck as much as a wipe.
 Not covered: registers; a trap, which skips every wipe; pages given back to the
 system.
 
-## Speed
+## Speed against Rust
 
-Release, same call and same JSON on both sides, median of 15 runs in turns, on
-a shared cloud machine (Xeon at 2.10 GHz). An earlier run gave absolute times
-up to 1.5 times as long, with ratios within about 0.1 of these for the calls
-that make at most two key operations.
+Release builds with link-time optimisation on the Rust side, the same call and the same
+JSON on both, 15 or 31 runs in turns, a shared 4-core cloud machine (Xeon at 2.10 GHz),
+nothing else of mine running. "Before" is this port before the speed work of 2026-12-25.
 
-| Microseconds per call | Blood | Rust | Blood / Rust |
-|---|---|---|---|
-| `blind_slot` (one key operation) | 391.7 | 321.4 | 1.22 |
-| `get`, a store of 100 logins | 462.5 | 414.9 | 1.11 |
-| `find` by name | 357.7 | 314.2 | 1.14 |
-| `upsert` | 660.5 | 625.2 | 1.06 |
-| read and write that store | 84.8 | 127.9 | 0.66 |
-| `rebuild`, 10 logins | 2,661 | 2,202 | 1.21 |
-| `rebuild`, 100 logins | 27,213 | 22,901 | 1.19 |
-| `find_in_entries`, 100 entries | 145.8 | 218.8 | 0.67 |
-| `key_operations`, 100 entries | 205.3 | 236.1 | 0.87 |
-| `normalize_host` | 0.6 | 0.2 | 3.17 |
+| Microseconds per call | Blood before | Blood | Rust | Ratio, own back end | Ratio, clang |
+|---|--:|--:|--:|--:|--:|
+| `blind_slot` (one key operation) | 266.2 | 163.0 | 209.6 | 0.78 | 0.78 |
+| `get`, a store of 100 logins | 329.7 | 234.8 | 271.5 | 0.86 | 0.88 |
+| `find` by name | 331.2 | 230.6 | 271.9 | 0.85 | 0.87 |
+| `find_with_files` | | 239.1 | 273.1 | 0.88 | |
+| `put` | | 263.2 | 368.0 | 0.72 | |
+| `upsert` | 622.8 | 432.5 | 592.6 | 0.73 | 0.78 |
+| `upsert_edit` | | 436.3 | 595.6 | 0.73 | |
+| `passkeys`, a store of 10 | | 172.8 | 222.8 | 0.78 | |
+| `add_decoys`, 10 | | 98.4 | 174.2 | 0.56 | |
+| read and write that store | 91.2 | 92.5 | 163.7 | 0.57 | 0.73 |
+| `rebuild`, 10 logins | 2,698 | 1,676 | 2,191 | 0.77 | 0.80 |
+| `rebuild`, 100 logins | 26,721 | 16,845 | 22,400 | 0.75 | 0.80 |
+| `rebuild_ranked`, 10 logins | | 1,679 | 2,196 | 0.76 | |
+| `find_in_entries`, 100 entries | 123.9 | 125.5 | 203.0 | 0.62 | 0.67 |
+| `find_in_entries_ranked`, 100 entries | | 125.1 | 200.0 | 0.63 | |
+| `key_operations`, 100 entries | 218.7 | 184.8 | 224.4 | 0.82 | 0.86 |
+| `SoftwareDeviceKey`: public key | | 25.4 | 168.0 | 0.15 | |
+| `SoftwareDeviceKey`: `ecdh` | | 136.0 | 168.7 | 0.81 | |
 
-`normalize_host` includes the crossing back into Rust for the suffix list.
+What is too short to time through the harness's buffers loops inside the library
+(`harness-quick/bench-hosts.sh`, a library of its own). Nanoseconds a host, the crossing
+into Rust for the Public Suffix List included on Blood's side:
+
+| | Blood before | Blood | Rust | Ratio |
+|---|--:|--:|--:|--:|
+| `normalize_host`: sites | 215 | 124 | 141 | 0.88 |
+| the same: shared hosting | 205 | 118 | 121 | 0.98 |
+| the same: names alone, IPv4, IPv6, no hosts | 101, 204, 395, 84 | 50, 94, 130, 33 | 57, 189, 181, 42 | 0.87, 0.50, 0.72, 0.79 |
+| `released_site`: all six kinds | 84 to 272 | 32 to 129 | 42 to 179 | 0.70 to 0.93 |
+| `site_of_login`: all six kinds | 103 to 295 | 37 to 133 | 49 to 195 | 0.51 to 0.96 |
+| `clean_alt_hosts`: all six kinds | 106 to 332 | 37 to 158 | 52 to 217 | 0.52 to 0.98 |
+| `shared_item`, read and written | | 898 | 962 | 0.93 |
+| `SoftwareDeviceKey`: `generate` | | 10 | 7 | **1.49** |
+| `SoftwareDeviceKey`: `from_bytes`, `to_bytes` | | 19 | 7 | **2.61** |
+
+**Over 1.00:** the last two, by 3 and 12 ns a key. I first took it for the wipes; without
+them it is the same. Without the check that the key is in range `from_bytes` takes 13 ns:
+that check is P-256's `lt`, which is never inlined and hidden from the optimiser so that it
+stays constant time. The rest is copies of 32 bytes. Nothing was changed for it.
+
+**What was done.** The faster `blood/p256` (`c3b4847`) and `blood/xchacha` copied in, which is
+all of the gain where there is a key operation: the profile had it there and nowhere in this
+package. The site rules: one look at each byte says which steps can change anything, a refusal
+copies nothing, a short name takes no block, addresses need no vectors. The JSON reader (`sjson.md`).
+
+**Rerun after the last change:** 0 mismatches in 11,659,183 comparisons and, from seed
+20261225, in 11,659,154; the core's known answers; 9 Blood tests; the wipes. The 17 broken copies,
+8 of them new and of the site rules, were all caught on the resynced P-256, before the JSON
+reader's last change.
+
+**Residue, three ways** (whole copies / longest run / different bytes in all, of 32; on the stack;
+the heap is clean):
+
+| Call | Device key, bytes | Device key, limbs | Shared x-coordinate | With the old P-256 |
+|---|---|---|---|---|
+| `generate` | 2 / 32 / 32 | 1 / 32 / 32 | | the same |
+| `ecdh` | 1 / 32 / 32 | 1 / 32 / 32 | Montgomery form 1 / 32 / 32 | the plain limbs too, a whole copy |
+| `get`, `passkeys`, `rebuild` | 1 / 32 / 32 | 0 / 8 / 8 | **none** | plain limbs 1 / 32 / 32, Montgomery 0 / 8 / 8 |
+| `find_with_files` | 1 / 32 / 32 | 0 / 8 / 8 | none | key limbs 0 / 15 / 31 |
+| `upsert` | 1 / 32 / 32 | 0 / 8 / 8 | **none** | key limbs 0 / 15 / 23, x 0 / 8 / 8 in both forms |
+
+The Rust leaves two whole copies of the key and one of its limbs in each call measured. No
+slot key, HKDF key, password, note, file key or passkey was found after any call of Blood.
+
+**Constant time.** `harness-quick/tools/taint.sh` marks the device key as unknown and has
+valgrind report what depends on it, in `vq_key`'s four operations and `blind_slot`, with
+Blood's own back end and with clang: 14 places each, all of them accepting or refusing a key or a result
+(`scalar_of`, `secret_of`, `ecdh` and `encode` for the point at infinity, and the harness's seam);
+no address. A copy whose `csel` branches gives thousands. Not done: the
+stores' operations under it, plain x86-64 without newer instructions, arm64.
 
 ## For the owner (nothing was changed)
 
