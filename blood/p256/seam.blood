@@ -97,8 +97,9 @@ pub fn vp_point_add(a: [u8], b: [u8], flags: i64, mut out: [u8]) -> i64 {
 /// k × point, k of 32 bytes below n (zero too), the point any SEC1 point.
 @export("vp_mul")
 pub fn vp_mul(k: [u8], point: [u8], flags: i64, mut out: [u8]) -> i64 {
-    let s = try { p256.scalar_of(k)? } catch { e => { return code(e) } }
+    let s: [u64; 4] = [0; 4]
     defer std.mem.volatile_zero_slice(mut s)
+    try { p256.scalar_into(k, mut s)? } catch { e => { return code(e) } }
     let p = try { p256.decode(point)? } catch { e => { return code(e) } }
     put_point(p256.mul(p256.point_of(p), s), flags, mut out)
 }
@@ -106,8 +107,9 @@ pub fn vp_mul(k: [u8], point: [u8], flags: i64, mut out: [u8]) -> i64 {
 /// k × G.
 @export("vp_mul_base")
 pub fn vp_mul_base(k: [u8], flags: i64, mut out: [u8]) -> i64 {
-    let s = try { p256.scalar_of(k)? } catch { e => { return code(e) } }
+    let s: [u64; 4] = [0; 4]
     defer std.mem.volatile_zero_slice(mut s)
+    try { p256.scalar_into(k, mut s)? } catch { e => { return code(e) } }
     put_point(p256.mul_base(s), flags, mut out)
 }
 
