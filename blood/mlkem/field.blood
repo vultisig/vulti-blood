@@ -85,27 +85,35 @@ fn ntt(mut r: [i16; 256]) {
     for i in 0..256u64 { r[i] = barrett_reduce(r[i]) }
 }
 
+/// One layer of the inverse NTT: groups of 2 LEN coefficients, the roots taken
+/// downwards from ZETAS[k]. LEN and k are constants at every call, which is
+/// what lets the compiler make vector code of each layer.
+@inline(always)
+@overflow(wrap)
+fn inv_layer(mut r: [i16; 256], len: u64, k: u64) {
+    for g in 0..(128 / len) {
+        let zeta: i16 = ZETAS[k - g]
+        let start: u64 = 2 * len * g
+        for j in start..(start + len) {
+            let t: i16 = r[j]
+            let u: i16 = r[j + len]
+            r[j] = barrett_reduce(t + u)
+            r[j + len] = fqmul(zeta, u - t)
+        }
+    }
+}
+
 /// Inverse NTT in place, times the Montgomery factor 2^16; output in (-q, q).
 @inline(never)
 @overflow(wrap)
 fn inv_ntt(mut r: [i16; 256]) {
-    let k: u64 = 127
-    let len: u64 = 2
-    while len <= 128 {
-        let start: u64 = 0
-        while start < 256 {
-            let zeta: i16 = ZETAS[k]
-            k = k - 1
-            for j in start..(start + len) {
-                let t: i16 = r[j]
-                let u: i16 = r[j + len]
-                r[j] = barrett_reduce(t + u)
-                r[j + len] = fqmul(zeta, u - t)
-            }
-            start = start + 2 * len
-        }
-        len = len << 1
-    }
+    inv_layer(mut r, 2, 127)
+    inv_layer(mut r, 4, 63)
+    inv_layer(mut r, 8, 31)
+    inv_layer(mut r, 16, 15)
+    inv_layer(mut r, 32, 7)
+    inv_layer(mut r, 64, 3)
+    inv_layer(mut r, 128, 1)
     // 2^32 / 128 mod q
     for i in 0..256u64 { r[i] = fqmul(r[i], 1441) }
 }
