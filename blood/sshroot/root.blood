@@ -228,7 +228,7 @@ fn tweak(root: [u8; 32], key_id: [u8]) -> Tweak fails { sshroot.Error } {
     h.update(n)
     h.update(key_id)
     let t = sshroot.frost.scalar.from_wide(h.finish())
-    Tweak { t, by: sshroot.frost.edwards.mul_vartime(sshroot.frost.edwards.base(), t) }
+    Tweak { t, by: sshroot.frost.edwards.mul_base(t) }
 }
 
 /// P + t·B, which must not be the identity. P is a point of the prime-order

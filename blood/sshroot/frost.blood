@@ -351,7 +351,7 @@ fn share_holds(s: Session, at: u64, share: sshroot.frost.scalar.Sc, verifying_sh
     let r_share = sshroot.frost.edwards.add(hiding, sshroot.frost.edwards.mul_vartime(binding, s.rho[at]))
     let cl = sshroot.frost.scalar.mul(s.c, lagrange(s.signers, at))
     let right = sshroot.frost.edwards.add(r_share, sshroot.frost.edwards.mul_vartime(verifying_share, cl))
-    let left = sshroot.frost.edwards.mul_vartime(sshroot.frost.edwards.base(), share)
+    let left = sshroot.frost.edwards.mul_base(share)
     sshroot.frost.edwards.eq_mask(left, right) != 0
 }
 
