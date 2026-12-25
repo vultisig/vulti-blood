@@ -16,5 +16,7 @@ Package {
             "vb_picture_key_range", "vb_picture_key_math", "vb_picture_key_hide",
             "vb_picture_key_embed_checked",
         ]
+        // Apple's __sincosf_stret and __sincos_stret, on Linux.
+        linux: Link { c_sources: ["linux/sincos.c"], libs: ["m"] }
     }
 }
