@@ -9,7 +9,8 @@ naming the same device, as the real module in 2,102,912 comparisons
 (1,682,088 on the first seed, 420,824 on the second), 565,004 of them
 refusals, **0 mismatches**. With group and rng: 6,007,712 comparisons, 0
 mismatches. The core's stored P-384 key generation (`known_answers.json`) is
-read, reproduced and written back byte for byte. Twelve broken copies are
+read, reproduced and written back byte for byte, and the three pins of
+dealings in its `hash_pins.rs` come out of Blood. Twelve broken copies are
 all caught. Linux x86-64 only.
 
 Nothing here ships and nothing is production ready: no cryptographer has
@@ -20,7 +21,8 @@ reviewed it.
 - arm64 was not built, and its machine code not read.
 - The `KeyShare::clone` of Rust has no counterpart: a key share is linear.
 
-**For the owner** (nothing was changed; the port does what Rust does)
+**For the owner and a cryptographer** (nothing was changed; the port does what
+Rust does)
 1. **A stored scalar with digits missing is accepted.** serdect 0.4.3 does
    not check the length of a hex text that is too short: `"secret":"01"` in
    a key share, `pq`, or the `s` of a proof is read as the byte 01 followed
@@ -90,6 +92,10 @@ twice, unknown members, `null`, and 127 levels of nesting.
 
 ## Tests
 
+No test here can be skipped for want of the Blood library: it is linked
+statically, and the harness does not build without it (`build.rs`). The older
+kit's `VB_REQUIRE_BLOOD` is not used.
+
 Blood: 9 of 9, dev and `--release`: the Rust tests of `flow.rs`,
 `curve_p384.rs` and `frost.rs` that concern sharing. What those unlock or
 sign with is another module, so the shares are put together in the open
@@ -124,7 +130,8 @@ UTF-8; Rust passes over it. Another session found this in the passkey port.
 The tests here did not try it. Now they do: 56 of 10,304 cases on Ed25519
 differed with the old reader, none with the mended one. The source,
 `blood/sjson`, has since been mended too (`sjson-utf8.md`), and this package's
-copy is again the source as it is.
+copy is again the source as it is. Both full runs were repeated after that:
+the same 6,007,712 comparisons, 0 mismatches.
 
 **Broken copies**, each on 2% of the cases (mismatches of comparisons):
 

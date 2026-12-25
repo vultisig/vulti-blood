@@ -568,3 +568,52 @@ fn known_answers() {
         assert!(blood::json(384, 3, want).as_deref() == Ok(want));
     }
 }
+
+/// hash_pins.rs `Fixed`: SplitMix64. What it fills is always a multiple of 8
+/// bytes here, so it is one stream.
+struct Fixed(u64);
+impl rand_core::TryRng for Fixed {
+    type Error = core::convert::Infallible;
+    fn try_next_u32(&mut self) -> Result<u32, Self::Error> { Ok(self.try_next_u64()? as u32) }
+    fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        Ok(z ^ (z >> 31))
+    }
+    fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Self::Error> {
+        for part in dst.chunks_mut(8) { let n = self.try_next_u64()?.to_le_bytes(); part.copy_from_slice(&n[..part.len()]); }
+        Ok(())
+    }
+}
+impl rand_core::TryCryptoRng for Fixed {}
+fn stream_of(seed: u64, n: usize) -> Vec<u8> {
+    let mut v = vec![0; n];
+    rand_core::TryRng::try_fill_bytes(&mut Fixed(seed), &mut v).unwrap();
+    v
+}
+
+/// hash_pins.rs `Pins`: length, and FNV-1a of 128 bits.
+fn pin(b: &[u8]) -> String {
+    let h = b.iter().fold(0x6c62_272e_07bb_0142_62b8_2175_6295_c58d_u128, |h, b| (h ^ u128::from(*b)).wrapping_mul(0x0000_0000_0100_0000_0000_0000_0000_013b));
+    format!("{} bytes, {h:032x}", b.len())
+}
+
+/// The three pins of dealings in the core's tests/hash_pins.rs ("dealings,
+/// P-256" and so on), dealt by Blood from the same numbers.
+#[test]
+fn hash_pins() {
+    let src = std::fs::read_to_string(concat!(env!("VULTI_CORE_DIR"), "/tests/hash_pins.rs")).unwrap();
+    let want = |name: &str| src.split(&format!("\"{name}\",")).nth(1).unwrap().split('"').nth(1).unwrap().to_owned();
+    let s = stream_of(2, 1 << 14);
+    let mut at = 0;
+    for (c, name) in [(256, "dealings, P-256"), (384, "dealings, P-384"), (25519, "dealings, Ed25519")] {
+        let d: Vec<Vec<u8>> = (1..=3).map(|m| {
+            let (o, used) = blood::dkg_deal(c, m, 2, b"hash-pins", &s[at..], &[]);
+            at += used as usize;
+            o.unwrap()
+        }).collect();
+        assert_eq!(pin(&array(&d)), want(name));
+    }
+}
