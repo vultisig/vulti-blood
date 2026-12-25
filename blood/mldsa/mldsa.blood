@@ -158,15 +158,15 @@ fn split_w(mut w1: Poly, mut w: Poly) {
     }
 }
 
-/// The hint polynomial of (w0, w1) and the number of bits set in it, with
-/// no branch on either.
+/// The hint polynomial of (w0, w1), in the place of w1, and the number of
+/// bits set in it, with no branch on either.
 @inline(never)
 @overflow(wrap)
-fn hint_poly(mut h: Poly, w0: Poly, w1: Poly) -> i32 {
+fn hint_poly(mut w1: Poly, w0: Poly) -> i32 {
     let n: i32 = 0
     for i in 0..256u64 {
         let b: i32 = make_hint(w0.c[i], w1.c[i])
-        h.c[i] = b
+        w1.c[i] = b
         n = n + b
     }
     n
@@ -221,8 +221,6 @@ fn sign_mu(sk: [u8], mu: [u8], rnd: [u8], mut sig: [u8]) fails { Error } {
     defer w0.wipe()
     let w1 = PolyVec.zero()
     defer w1.wipe()
-    let hint = PolyVec.zero()
-    defer hint.wipe()
     let c = Poly.zero()
     defer c.wipe()
     let tmp = Poly.zero()
@@ -277,8 +275,9 @@ fn sign_mu(sk: [u8], mu: [u8], rnd: [u8], mut sig: [u8]) fails { Error } {
         }
         let bad: i32 = vec_exceeds(z, L, GAMMA1 - BETA) | vec_exceeds(w0, K, GAMMA2 - BETA)
         if bad == 0 {
-            // c t0, its norm, and the hint of (w - c s2 + c t0, w1); again
-            // one public decision over both conditions.
+            // c t0, its norm, and the hint of (w - c s2 + c t0, w1), which
+            // takes the place of w1; again one public decision over both
+            // conditions.
             let ones: i32 = 0
             let far: i32 = 0
             for i in 0..K {
@@ -287,7 +286,7 @@ fn sign_mu(sk: [u8], mu: [u8], rnd: [u8], mut sig: [u8]) fails { Error } {
                 reduce(mut tmp.c)
                 far = far | norm_exceeds(tmp.c, GAMMA2)
                 add_to(mut w0.p[i].c, tmp.c)
-                ones = ones + hint_poly(mut hint.p[i], w0.p[i], w1.p[i])
+                ones = ones + hint_poly(mut w1.p[i], w0.p[i])
             }
             // All ones when ones > OMEGA.
             let many: i32 = (OMEGA.to_i32() - ones) >> 31
@@ -297,7 +296,7 @@ fn sign_mu(sk: [u8], mu: [u8], rnd: [u8], mut sig: [u8]) fails { Error } {
                 for j in 0..L {
                     pack(mut sig[(CTILDE_LEN + Z_POLY_LEN * j)..(CTILDE_LEN + Z_POLY_LEN * (j + 1))], z.p[j], Z_BITS, GAMMA1, -1)
                 }
-                pack_hint(mut sig[(CTILDE_LEN + L * Z_POLY_LEN)..SIG_LEN], hint)
+                pack_hint(mut sig[(CTILDE_LEN + L * Z_POLY_LEN)..SIG_LEN], w1)
                 done = true
             }
         }

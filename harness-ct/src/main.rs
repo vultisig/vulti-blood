@@ -452,6 +452,24 @@ fn find(hay: &[u8], needle: &[u8]) -> (usize, usize) {
     (whole, words)
 }
 
+/// How deep each operation goes: from the call down to the last byte of the
+/// painted stack that it changed.
+fn stack() {
+    let mut copy = vec![0u8; AREA];
+    left_by(&mut || {}, &mut copy);
+    let used = |copy: &[u8]| AREA - copy.iter().position(|b| *b != PATTERN).unwrap_or(AREA);
+    let own = used(&copy);
+    println!("| Operation | Blood, KiB of stack | Rust |\n|---|---|---|");
+    for op in port::ops() {
+        let [b, r] = ["blood", "rust"].map(|side| {
+            (op.call)(side, &op.bufs);
+            left_by(&mut || { black_box((op.call)(side, &op.bufs)); }, &mut copy);
+            (used(&copy) - own) as f64 / 1024.0
+        });
+        println!("| {} | {b:.1} | {r:.1} |", op.name);
+    }
+}
+
 fn residue() {
     let mut copy = vec![0u8; AREA];
     let known = Seq(77).bytes(32);
@@ -518,8 +536,9 @@ fn main() {
         ["taint", side, op] => once(side, op, true),
         ["plain", side, op] => once(side, op, false),
         ["residue"] => std::thread::Builder::new().stack_size(8 << 20).spawn(residue).unwrap().join().unwrap(),
+        ["stack"] => std::thread::Builder::new().stack_size(8 << 20).spawn(stack).unwrap().join().unwrap(),
         ["speed"] => speed("", 101),
         ["speed", only] => speed(only, 101),
-        _ => panic!("speed [part of a name] | secrets list | taint|plain <blood|rust> <operation> | residue"),
+        _ => panic!("speed [part of a name] | secrets list | taint|plain <blood|rust> <operation> | residue | stack"),
     }
 }
