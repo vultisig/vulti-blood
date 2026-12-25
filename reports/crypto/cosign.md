@@ -169,7 +169,9 @@ not looked for.
 `blood/seal`, and one rose: the agreed x after `seal_part`, 1 to 2 (1 with clang). That code is
 `blood/seal`'s and P-256's, copied. `enroll_part` subtracts the higher id's
 masks where Rust negates them and adds: the same number, and the negated mask
-does not stay on the stack, as it did with the new shares until then.
+does not stay on the stack, as it did with the new shares until then: with
+the part, which is the answer, it gives the share. `enroll_part` took 0.53 of
+Rust's time before and after (`decisions.md` 14).
 
 **Blood leaves more whole copies than Rust here.** The cause is taken to be the
 known one: a value returned or moved by value stays in the slot it came
@@ -229,6 +231,14 @@ the first version, timed with one fixed input.
 `enroll_part` was slow for its two inversions, which were plain powers;
 blood/p256 and blood/p384 have a faster one now. `is_cosigner`, one
 comparison of the id with two numbers, was not timed.
+
+## Which library
+
+Every result of the present code is of `libvco_cosign.a`, `--emit staticlib`. SHA-256,
+first 16 digits: Blood's built-in LLVM `d105db15c72e3972`, `BLOOD_RELEASE_CC=clang`
+`130542ab3fa9687c`. Two different files, and each came out the same when built again.
+The differential and the broken copies ran on the built-in one only; speed,
+residue and the watching on both.
 
 ## How to rerun
 

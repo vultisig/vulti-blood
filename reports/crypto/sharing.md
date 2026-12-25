@@ -35,6 +35,9 @@ Rust does)
    work out the dealer's constant from the public proof), in `reshare_deal`
    the weighted share, and in `deal` the vector of coefficients when a
    commitment is refused, which is freed as it is.
+   Looked for since: after `reshare_deal` a whole copy of Lagrange x key
+   share is on Rust's stack, on all three curves. The coefficient is public,
+   so it gives the old share. Blood leaves none of it, but the share itself.
 3. **Writing an Ed25519 key share as JSON takes a time that depends on it,**
    on both sides: its bytes are decimal numbers of one to three digits. In
    Rust, serde_json also looks up every character of a NIST scalar's hex in
@@ -378,6 +381,14 @@ They are private to the core's crate and none shows in an operation above.
   done now: eight packages hold copies of this one.
 
 Size was not measured.
+
+## Which library
+
+Every result of the present code is of `libvsh_shares.a`, `--emit staticlib`. SHA-256,
+first 16 digits: Blood's built-in LLVM `9edbff5af735f193`, `BLOOD_RELEASE_CC=clang`
+`bd5bae4dcba22339`. Two different files, and each came out the same when built again.
+The differential and the broken copies ran on the built-in one only; speed,
+residue and the watching on both.
 
 ## How to rerun
 

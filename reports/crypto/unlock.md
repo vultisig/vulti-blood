@@ -176,6 +176,14 @@ ratio of the first version, timed with one fixed input.
 | Ed25519 combine | 795.4 | 606.0 | 2.15 | **0.76** | 0.74 |
 | Ed25519 partial read, written | 132.9 | 110.2 | not timed | **0.83** | 0.83 |
 
+## Which library
+
+Every result of the present code is of `libvun_unlock.a`, `--emit staticlib`. SHA-256,
+first 16 digits: Blood's built-in LLVM `e60ab4114656c165`, `BLOOD_RELEASE_CC=clang`
+`13e8662a3c52ef19`. Two different files, and each came out the same when built again.
+The differential and the broken copies ran on the built-in one only; speed,
+residue and the watching on both.
+
 ## How to rerun
 
 ```sh
