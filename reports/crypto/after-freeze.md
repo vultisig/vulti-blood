@@ -19,8 +19,8 @@ Improvements found or offered after the primitives were frozen. Not applied: eac
 ## blood/p256
 
 - **`Scalar.from_bytes` without a returned scalar** (offered by the
-  blood/shares session, 2026-12-25, before p256's last push: strike this out
-  if that push has it). Not `Scalar { m: scalar_of(b)? }` but the number
+  blood/shares session, 2026-12-25). Not in p256's last push, 6648ead, so
+  still open. Not `Scalar { m: scalar_of(b)? }` but the number
   written in place:
 
       let s = Scalar.zero()

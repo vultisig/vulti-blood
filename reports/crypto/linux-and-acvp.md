@@ -13,8 +13,8 @@ any of it. No port and no Rust was changed.
 - **Linux x86-64: `keys`, `mlkem`, `mldsa`, `frost`, `p256`, `p384` build and
   match Rust with 0 mismatches**, in the same numbers of cases as the Mac
   reports give. (`xchacha` and `pqid` were proved before.)
-- **linux-arm64:** all eight static libraries build here. None was run:
-  nothing on this machine can run or link them.
+- **linux-arm64:** all eight static libraries build here, and have since been run
+  under emulation with 0 mismatches: `linux-arm64.md`.
 - **Speed** measured again, Blood against Rust.
 
 **Open**
@@ -23,8 +23,8 @@ any of it. No port and no Rust was changed.
   calls. They pass here only with `linux-keys-harness.patch` (beside this
   file), which is not applied: see "For the owner".
 - `--asan` and `--ubsan` did not run: Clang's runtime for them is not installed.
-- The Linux arm64 machine code was not read for constant time. x86-64 since has
-  been: `linux-ct-primitives.md`.
+- Constant time on arm64 was only read, not checked by a tool
+  (`linux-arm64.md`). x86-64 was checked: `linux-ct-primitives.md`.
 
 **For the owner:** four points, at the end.
 
@@ -192,6 +192,9 @@ source. They do not replace the differential tests, which hit the boundaries.
 
 ## 3. linux-arm64
 
+**Superseded by `linux-arm64.md`,** which ran them later the same day. This was
+the state before anything was downloaded:
+
 | Step | Result |
 |---|---|
 | Static library, `--target aarch64-unknown-linux-gnu` | built for all eight: xchacha, keys, mlkem, mldsa, frost, p256, p384, pqid. The objects of mlkem and p256 were checked to be AArch64 ELF |
@@ -201,8 +204,8 @@ source. They do not replace the differential tests, which hit the boundaries.
 | Harness for arm64 | not built: Rust's arm64 target is not installed |
 | Running anything | **not run**: the processor is x86-64 and there is no emulator |
 
-That a library builds says nothing about whether it is right. What it would
-take to run them, and a reading of their machine code: `linux-arm64.md`.
+That a library builds says nothing about whether it is right. The runs,
+and a reading of the machine code: `linux-arm64.md`.
 
 ## 4. Speed
 
