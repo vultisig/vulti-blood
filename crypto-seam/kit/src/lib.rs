@@ -188,7 +188,7 @@ pub struct Crypto {
 
 impl Crypto {
     pub fn path() -> std::path::PathBuf {
-        repo_root().join("target/crypto/libvulti_crypto.dylib")
+        repo_root().join(if cfg!(target_os = "macos") { "target/crypto/libvulti_crypto.dylib" } else { "target/crypto/libvulti_crypto.so" })
     }
 
     pub fn load() -> Crypto {

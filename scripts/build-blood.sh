@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the Blood modules as the C libraries the harness loads:
-#   target/blood/libvb_usage.dylib   the usage seam (seam/usage.h)
+#   target/blood/libvb_usage.dylib   the usage seam (seam/usage.h); .so off macOS
 #   target/blood/vb_usage.h          the header Blood writes for it
 # Release build. Blood must be installed already (BLOOD_VERSION says which).
 set -eu
@@ -23,8 +23,11 @@ root=$(pwd)
 if [ $# -eq 0 ]; then
     set -- $(for d in blood/*/package.blood; do basename "$(dirname "$d")"; done)
 fi
+# The name vb_kit::Lib looks for.
+ext=so
+[ "$(uname -s)" != Darwin ] || ext=dylib
 for m in "$@"; do
     cd "$root/blood/$m"
-    blood build "$m" --release --emit cdylib --emit-header "$out/vb_$m.h" -o "$out/libvb_$m.dylib"
-    ls -l "$out/libvb_$m.dylib"
+    blood build "$m" --release --emit cdylib --emit-header "$out/vb_$m.h" -o "$out/libvb_$m.$ext"
+    ls -l "$out/libvb_$m.$ext"
 done

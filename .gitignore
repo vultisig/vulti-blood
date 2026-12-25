@@ -1,3 +1,5 @@
 target/
 .DS_Store
 .blood/
+# crypto-seam/build.sh, off macOS
+blood/*/crypto/*.so

@@ -8,5 +8,6 @@ Package {
     ffi: Ffi {
         symbols: ["vc_*"]
         macos: Link { lib_dirs: ["crypto"], libs: ["vulti_crypto"] }
+        linux: Link { lib_dirs: ["crypto"], libs: ["vulti_crypto"] }
     }
 }

@@ -1,6 +1,6 @@
 //! The library that ships has the functions of seam/crypto.h, no others, and
-//! nothing of the test mode. macOS only (`nm`).
-#![cfg(target_os = "macos")]
+//! nothing of the test mode. macOS and Linux (`nm`).
+#![cfg(any(target_os = "macos", target_os = "linux"))]
 
 use std::path::Path;
 use std::process::Command;
@@ -30,11 +30,17 @@ fn a_build_without_the_feature_has_no_test_mode() {
         .status()
         .unwrap();
     assert!(built.success());
-    let nm = Command::new("nm").arg("-gU").arg(target.join("release/libvulti_crypto.dylib")).output().unwrap();
+    // Mach-O's names have an underscore before them, ELF's have none.
+    let (args, lib, before): (&[&str], _, _) = if cfg!(target_os = "macos") {
+        (&["-gU"], "libvulti_crypto.dylib", " _")
+    } else {
+        (&["-D", "--defined-only"], "libvulti_crypto.so", " T ")
+    };
+    let nm = Command::new("nm").args(args).arg(target.join("release").join(lib)).output().unwrap();
     let mut names: Vec<String> = String::from_utf8(nm.stdout)
         .unwrap()
         .lines()
-        .filter_map(|l| l.split(" _").nth(1))
+        .filter_map(|l| l.split(before).nth(1))
         .filter(|n| n.starts_with("vc_"))
         .map(str::to_owned)
         .collect();
