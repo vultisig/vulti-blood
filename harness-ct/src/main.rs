@@ -483,11 +483,20 @@ fn left_by(f: &mut dyn FnMut(), copy: &mut [u8]) {
     unsafe { std::ptr::copy_nonoverlapping((top - AREA + PAD) as *const u8, copy.as_mut_ptr(), copy.len()) };
 }
 
-/// Whole copies, and 8-byte words of it anywhere (a limb spilled alone).
-fn find(hay: &[u8], needle: &[u8]) -> (usize, usize) {
+/// Whole copies; the longest run of its bytes, of 8 or more; and how many of
+/// its bytes can be put together from all such runs, which is what tells how
+/// bad it is (as harness-passkey counts).
+fn find(hay: &[u8], needle: &[u8]) -> (usize, usize, usize) {
     let whole = hay.windows(needle.len()).filter(|w| *w == needle).count();
-    let words = hay.windows(8).filter(|w| needle.chunks(8).any(|c| c == *w)).count();
-    (whole, words)
+    let (mut longest, mut seen, mut i) = (0, vec![false; needle.len()], 0);
+    while i + 8 <= hay.len() {
+        let Some(at) = needle.windows(8).position(|x| x == &hay[i..i + 8]) else { i += 1; continue };
+        let n = hay[i..].iter().zip(&needle[at..]).take_while(|(x, y)| x == y).count();
+        longest = longest.max(n);
+        seen[at..at + n].fill(true);
+        i += n;
+    }
+    (whole, longest, seen.iter().filter(|x| **x).count())
 }
 
 /// How deep each operation goes: from the call down to the last byte of the
@@ -522,7 +531,7 @@ fn residue() {
         println!("control, {}: {} whole copies", if wiped { "wiped" } else { "left" }, find(&copy, &known).0);
         assert_eq!(find(&copy, &known).0 == 0, wiped);
     }
-    println!("\n| operation | secret | Blood: whole copies / words | Rust: whole copies / words |\n|---|---|---|---|");
+    println!("\n| operation | secret | Blood: whole copies / longest run / bytes in all | Rust |\n|---|---|---|---|");
     for op in port::ops() {
         let got = ["blood", "rust"].map(|side| {
             // Twice: the first call of a thread sets things up.
@@ -536,7 +545,7 @@ fn residue() {
         });
         for (i, (name, _)) in op.needles.iter().enumerate() {
             let (b, r) = (got[0][i], got[1][i]);
-            println!("| {} | {name} | {} / {} | {} / {} |", op.name, b.0, b.1, r.0, r.1);
+            println!("| {} | {name}, {} bytes | {} / {} / {} | {} / {} / {} |", op.name, op.needles[i].1.len(), b.0, b.1, b.2, r.0, r.1, r.2);
         }
     }
 }
@@ -563,7 +572,8 @@ fn speed(only: &str, runs: usize) {
             r.push(y);
             q.push(x / y);
         }
-        println!("| {} | {:.2} us | {:.2} us | {:.2} |", op.name, median(&mut b) / 1e3, median(&mut r) / 1e3, median(&mut q));
+        let show = |ns: f64| if ns < 1e4 { format!("{ns:.0} ns") } else { format!("{:.1} us", ns / 1e3) };
+        println!("| {} | {} | {} | {:.2} |", op.name, show(median(&mut b)), show(median(&mut r)), median(&mut q));
     }
 }
 
