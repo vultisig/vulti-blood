@@ -1011,10 +1011,10 @@ fn a_big_vault_is_listed_worst_first_a_page_at_a_time() {
             0 => format!("abc{i}"),
             _ => format!("xK9#mQ2$vL{i:03}pR7&wZ4!"),
         };
-        let age = if i % 5 == 0 { 800 + i } else { i % 5 };
+        let age = if i.is_multiple_of(5) { 800 + i } else { i % 5 };
         let mut e = login(&format!("id{i:03}"), &host, "me", &password);
         (e.created_at, e.updated_at) = (now - age * DAY, now - age * DAY);
-        e.label = if i % 4 == 0 {
+        e.label = if i.is_multiple_of(4) {
             "finance".into()
         } else {
             String::new()
