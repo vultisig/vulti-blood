@@ -1,0 +1,76 @@
+// FOR TESTS ONLY. A file named *_tests.blood is in the test batch, which a
+// build of this package skips: the release library has no byte of this
+// (harness-keys/tests/release.rs looks). `blood test` compiles it, and
+// harness-keys/build-blood.sh copies it into the separate test-mode package
+// it assembles under target/, as crypto-seam's cargo feature `test-mode`
+// does on the Rust side.
+//
+// Random bytes that can be repeated: crypto-seam/src/test_mode.rs's `Stream`.
+// The seed itself, then SHA-256 of the seed and a counter (u64,
+// little-endian), 0, 1, 2 and on.
+namespace keys.stream
+
+@derive(Copy) priv struct State { priv at: u64 }
+
+fn byte(seed: [u8], at: u64, mut block: [u8; 32], mut have: u64) -> u8 {
+    if at < seed.len() { return seed[at] }
+    let rest = at - seed.len()
+    let index = rest / 32
+    if have != index {
+        let h = std.crypto.Sha256.new()
+        h.update(seed)
+        let c: [u8; 8] = [0; 8]
+        std.bytes.store_u64_le_slice(mut c, 0, index)
+        h.update(c)
+        h.finish_into_wipe(mut block)
+        have = index
+    }
+    block[rest % 32]
+}
+
+fn take(seed: [u8], from: u64, mut out: [u8]) {
+    let block: [u8; 32] = [0; 32]
+    let have: u64 = std.u64.MAX
+    for i in 0..out.len() { out[i] = byte(seed, from + i, mut block, mut have) }
+}
+
+fn start(at: u64) -> std.sync.Shared<std.sync.Mutex<State>> {
+    std.sync.Shared.new_mutex<State>(State { at })
+}
+
+/// Where the next `n` bytes start; the stream moves on by `n`.
+fn advance(state: std.sync.Shared<std.sync.Mutex<State>>, n: u64) -> u64 {
+    std.sync.Shared.with_mutex<State, u64>(state, |mut st: State| -> u64 {
+        let from = st.at
+        st.at = from + n
+        from
+    })
+}
+
+/// The stream of `seed`, from its byte `at` on. Each `provide` starts one.
+pub layer Stream(move seed: Vec<u8>, at: u64): keys.Vc {
+    let state: std.sync.Shared<std.sync.Mutex<State>> = start(at)
+    fn entropy(mut buf: [u8]) -> i32 {
+        take(seed, advance(state, buf.len()), mut buf)
+        0
+    }
+}
+
+/// A system that has no random bytes: every call fails, and leaves in the
+/// room what must not be used.
+pub layer Broken: keys.Vc {
+    fn entropy(mut buf: [u8]) -> i32 {
+        for i in 0..buf.len() { buf[i] = 0x5a }
+        -1
+    }
+}
+
+/// A system that fails from its `good`+1st call on: the bytes of the calls
+/// before must not be used either.
+pub layer Fading(good: u64): keys.Vc {
+    let state: std.sync.Shared<std.sync.Mutex<State>> = start(0)
+    fn entropy(mut buf: [u8]) -> i32 {
+        for i in 0..buf.len() { buf[i] = 0x5a }
+        if advance(state, 1) < good { 0 } else { -1 }
+    }
+}

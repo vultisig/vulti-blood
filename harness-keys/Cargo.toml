@@ -1,0 +1,27 @@
+# EXPERIMENT (reports/crypto/keys.md): blood/keys against the Rust crates
+# Vulti's core calls, and against crypto-seam, the seam it would replace. A
+# crate of its own, outside the repo's workspace.
+[package]
+name = "vk-keys"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+# The versions of Vulti's Cargo.lock (worktrees/align-core).
+chacha20poly1305 = "=0.10.1"
+hkdf = "=0.13.0"
+hmac = "=0.13.0"
+sha2 = "=0.11.3"          # block_api: the emergency key's PBKDF2 loop
+hex = "=0.4.3"
+chacha20 = "=0.9.1"       # hchacha(), for the subkey tests/wipe.rs looks for
+
+[profile.release]
+opt-level = 3
+debug = false
+lto = true          # as Vulti's release profile
+
+[profile.test]
+opt-level = 3

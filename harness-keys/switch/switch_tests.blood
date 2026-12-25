@@ -1,0 +1,36 @@
+// blood/blob/blob_tests.blood's test of a file, with `blob.cryp` read as
+// `keys` and the system's random bytes provided in Blood. (The original also
+// counts Rust's live handles, which do not exist here: a key that is not
+// released does not compile.)
+namespace blob.switched
+
+test "a file is opened by its entry alone, with no Rust behind it" {
+    provide { keys.Os, keys.System } {
+        let out = std.bytes.Bytes.zeroed(64 + 4 + 40)
+        let id = blob.seal_file(b"file", mut out.slice_mut(0, 108))?
+        let key = out.view_of()[..64]
+        let sealed = out.view_of()[64..]
+        assert blob.blob_id(sealed)? == id
+        let plain = std.bytes.Bytes.zeroed(4)
+        assert blob.open_file(4, id, key, sealed, mut plain.slice_mut(0, 4))? == 4
+        assert plain.view_of() == b"file"
+        // Another length, another id, another key, a byte less.
+        assert (try blob.open_file(5, id, key, sealed, mut plain.slice_mut(0, 4))) == .Err(.Decrypt)
+        assert (try blob.open_file(4, id[1..], key, sealed, mut plain.slice_mut(0, 4))) == .Err(.Decrypt)
+        assert (try blob.open_file(4, id, id, sealed, mut plain.slice_mut(0, 4))) == .Err(.Decrypt)
+        assert (try blob.open_file(4, id, b"none", sealed, mut plain.slice_mut(0, 4))) == .Err(.Malformed)
+        assert (try blob.open_file(4, id, key, sealed[1..], mut plain.slice_mut(0, 4))) == .Err(.Decrypt)
+    }
+}
+
+// The key and the nonce from a stream: the file key is its first 32 bytes,
+// the nonce the next 24.
+test "a sealed file from a stream of known bytes" {
+    let seed: Vec<u8> = [(i * 3 + 1).to_u8() for i in 0..56]
+    let out = std.bytes.Bytes.zeroed(64 + 4 + 40)
+    provide { keys.stream.Stream(seed.clone(), 0) } {
+        let _ = blob.seal_file(b"file", mut out.slice_mut(0, 108))?
+    }
+    assert std.text.from_utf8_slice(out.view_of()[..64])? == std.enc.hex_str(seed[0..32])
+    assert std.enc.hex_str(out.view_of()[64..88]) == std.enc.hex_str(seed[32..56])
+}

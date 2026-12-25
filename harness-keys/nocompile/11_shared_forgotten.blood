@@ -1,0 +1,7 @@
+// expect: linear_not_consumed
+// A device key's answer that is never released.
+namespace nc
+fn f(mut x: [u8]) -> [u8; 32] fails { keys.Error } {
+    let s = keys.Shared.from_bytes(mut x)
+    s.tag(b"label")?
+}

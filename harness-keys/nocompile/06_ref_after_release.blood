@@ -1,0 +1,9 @@
+// expect: live_view
+// A reference kept past the release of its key.
+namespace nc
+fn f() -> [u8; 32] fails { keys.Error } {
+    let k = keys.Key.from_hex("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f")?
+    let r = k.held()
+    k.release()
+    r.hmac(b"data")?
+}

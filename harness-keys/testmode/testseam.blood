@@ -1,0 +1,151 @@
+// TEST MODE: only in the library harness-keys/build-blood.sh makes from the
+// package it assembles under target/m-keys/pkg-testmode, never in a build of
+// blood/keys. The operations that draw random bytes, over the stream of a
+// seed (stream_tests.blood) instead of the system: crypto-seam's
+// `vc_test_seed`. The stream of each call starts at byte `at` of the seed's
+// stream; a call says nothing of how far it read (seal reads 24, a file key
+// 32), the harness knows.
+namespace keys.seam.test
+
+fn seed_of(seed: [u8]) -> Vec<u8> { seed.to_vec() }
+
+@export("vkt_random")
+pub fn vkt_random(seed: [u8], at: u64, mut out: [u8]) -> i64 {
+    provide { keys.stream.Stream(seed_of(seed), at) } { keys.seam.count(try keys.seam.random(mut out)) }
+}
+
+@export("vkt_file_key_hex")
+pub fn vkt_file_key_hex(seed: [u8], at: u64, mut out: [u8]) -> i64 {
+    provide { keys.stream.Stream(seed_of(seed), at) } { keys.seam.count(try keys.seam.file_key_hex(mut out)) }
+}
+
+@export("vkt_seal")
+pub fn vkt_seal(seed: [u8], at: u64, key_hex: [u8], aad: [u8], plain: [u8], mut out: [u8]) -> i64 {
+    provide { keys.stream.Stream(seed_of(seed), at) } { keys.seam.count(try keys.seam.seal(key_hex, aad, plain, mut out)) }
+}
+
+/// A new file key, then a seal under it, from one stream: the key's hex into
+/// `key_out`, the sealed bytes into `out`.
+@export("vkt_new_key_seal")
+pub fn vkt_new_key_seal(seed: [u8], aad: [u8], plain: [u8], mut key_out: [u8], mut out: [u8]) -> i64 {
+    provide { keys.stream.Stream(seed_of(seed), 0) } {
+        keys.seam.count(try {
+            let k = keys.Key.random_file_key()?
+            defer k.release()
+            k.held().put_hex(mut key_out)?
+            k.held().seal(aad, plain, mut out)?
+        })
+    }
+}
+
+/// The system has no random bytes: what each drawing operation answers.
+/// `which` 0 random, 1 a file key, 2 seal.
+@export("vkt_no_random")
+pub fn vkt_no_random(which: u64, key_hex: [u8], mut out: [u8]) -> i64 {
+    provide { keys.stream.Broken } {
+        keys.seam.count(try {
+            if which == 0 { keys.seam.random(mut out)? }
+            else if which == 1 { keys.seam.file_key_hex(mut out)? }
+            else { keys.seam.seal(key_hex, b"", b"plain", mut out)? }
+        })
+    }
+}
+
+// ------------------------------------------- controls of the memory check
+//
+// harness-keys/tests/wipe.rs searches the whole process for the bytes of a
+// key after the call that used it. These two leave bytes behind on purpose,
+// as a missing wipe would, so that the search is known to find them.
+
+/// Decodes hex into a buffer on the heap and frees it unwiped.
+@export("vkt_leak_heap")
+pub fn vkt_leak_heap(text: [u8]) -> i64 {
+    let v = std.enc.hex_decode_vec(std.text.from_utf8_lossy(text)) ?? []
+    v.len().to_i64()
+}
+
+/// Decodes hex into an array on the stack and returns without wiping it.
+@export("vkt_leak_stack")
+pub fn vkt_leak_stack(text: [u8]) -> i64 {
+    let a: [u8; 32] = [0; 32]
+    let n = std.enc.hex_decode(std.text.from_utf8_lossy(text), mut a) ?? 0
+    n.to_i64() + a[31].to_i64() - a[31].to_i64()
+}
+
+/// Called while a key is held: the harness searches memory from inside it.
+extern service Probe {
+    fn probe(what: u64) = "vk_test_probe";
+}
+
+/// Makes a file key, lets the harness look while it is held, releases it.
+@export("vkt_probe_key")
+pub fn vkt_probe_key(key_hex: [u8]) -> i64 needs { Probe } {
+    keys.seam.count(try {
+        let k = keys.Key.from_hex(key_hex)?
+        defer k.release()
+        Probe.probe(1)
+        let tag = k.held().hmac(b"data")?
+        Probe.probe(2)
+        tag[0].to_u64() - tag[0].to_u64()
+    })
+}
+
+/// The same for a derived key and the answer it is derived from.
+@export("vkt_probe_derived")
+pub fn vkt_probe_derived(shared: [u8], info: [u8]) -> i64 needs { Probe } {
+    keys.seam.count(try {
+        let own: Vec<u8> = shared.to_vec()
+        let s = keys.Shared.from_bytes(mut own)
+        defer s.release()
+        let k = s.key(info)?
+        defer k.release()
+        Probe.probe(3)
+        0u64
+    })
+}
+
+/// Releases a key, with its wipe (`wiped` 1) or without (0), and lets the
+/// harness look BEFORE the call returns: 5 after a release with the wipe, 6
+/// after one without.
+@export("vkt_probe_released")
+pub fn vkt_probe_released(key_hex: [u8], wiped: u64) -> i64 needs { Probe } {
+    keys.seam.count(try {
+        let k = keys.Key.from_hex(key_hex)?
+        if wiped == 1 {
+            k.release()
+            Probe.probe(5)
+        } else {
+            k.release_unwiped()
+            Probe.probe(6)
+        }
+        0u64
+    })
+}
+
+/// CONTROL: hex decoded into an array on the stack; the harness looks while
+/// the array is live (7), and the function returns without wiping it.
+@export("vkt_probe_stack")
+pub fn vkt_probe_stack(text: [u8]) -> i64 needs { Probe } {
+    let a: [u8; 32] = [0; 32]
+    let n = std.enc.hex_decode(std.text.from_utf8_lossy(text), mut a) ?? 0
+    Probe.probe(7)
+    n.to_i64() + a[31].to_i64() - a[31].to_i64()
+}
+
+/// CONTROL: a key whose release forgot the wipe.
+@export("vkt_leak_key")
+pub fn vkt_leak_key(key_hex: [u8]) -> i64 {
+    keys.seam.count(try {
+        let k = keys.Key.from_hex(key_hex)?
+        k.release_unwiped()
+        0u64
+    })
+}
+
+namespace keys
+
+/// CONTROL, test mode only: `release` with its wipe left out.
+pub fn Key.release_unwiped(move k: Key) {
+    let Key { bytes, .. } = move k
+    let _ = bytes.len()
+}

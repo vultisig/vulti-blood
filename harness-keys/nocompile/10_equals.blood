@@ -1,0 +1,10 @@
+// expect: trait_impl
+// Keys compared with ==, which stops at the first byte that differs.
+namespace nc
+fn f() -> bool fails { keys.Error } {
+    let a = keys.Key.from_hex("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f")?
+    defer a.release()
+    let b = keys.Key.from_hex("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f")?
+    defer b.release()
+    a.held() == b.held()
+}

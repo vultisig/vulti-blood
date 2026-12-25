@@ -1,0 +1,9 @@
+Package {
+    name: "keys"
+    version: "0.1.0"
+    // EXPERIMENT (reports/crypto/keys.md): random bytes, keys held in Blood,
+    // PBKDF2, and the symmetric operations of blood/cryp without Rust.
+    // `getentropy` is the one C function it calls; the rest are its own
+    // exports, for the differential harness (../../harness-keys).
+    ffi: Ffi { symbols: ["getentropy", "vk_*"] }
+}

@@ -1,0 +1,8 @@
+// expect: linear_not_consumed
+// Released at the end, but not when put_hex fails on the way.
+namespace nc
+fn f(mut out: [u8]) fails { keys.Error } {
+    let k = keys.Key.from_hex("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f")?
+    k.held().put_hex(mut out)?
+    k.release()
+}

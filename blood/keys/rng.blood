@@ -1,0 +1,58 @@
+// EXPERIMENT, not shipped (reports/crypto/keys.md).
+//
+// Where random bytes come from: the operating system, and nothing else.
+//
+// `Vc` is the service a module asks for, named as blood/cryp names what it
+// asks of Rust: a module's `needs { cryp.Vc }` reads `needs { keys.Vc }`. Its
+// one layer in this package is `System`, which calls getentropy(2) straight
+// into the caller's room: no buffer in between, so no copy of the bytes is
+// left anywhere. (std.sys.Random.bytes gives a Vec that is freed unwiped.)
+//
+// It fails closed. When the system gives an error, the room is wiped and the
+// call fails with `Seam { code: -121 }` (VC_NO_RANDOM): there is no other
+// source, no retry with a weaker one, and no way to get bytes that are not
+// the system's. That rule is `fill`'s, below every layer, so it holds for any
+// source.
+//
+// A deterministic stream for tests is NOT in this file and not in a build of
+// this package: it is the layer `keys.stream.Stream` of stream_tests.blood,
+// which only `blood test` and the harness's test-mode library compile
+// (harness-keys/build-blood.sh; tests/release.rs checks the release library
+// has none of it). `Os` itself cannot be replaced by a layer at all: Blood
+// refuses a layer for an `extern service`.
+namespace keys
+
+/// getentropy(2): fills all of `buf` (at most 256 bytes) and gives 0, or
+/// gives -1 and promises nothing about `buf`. It has no short read.
+pub extern service Os {
+    fn getentropy(mut buf: [u8]) -> i32 = "getentropy";
+}
+
+/// What a module of this package needs from outside it.
+pub service Vc {
+    /// As getentropy(2): all of `buf` (at most 256 bytes) and 0, or not 0.
+    fn entropy(mut buf: [u8]) -> i32;
+}
+
+/// The system's generator: the one layer a build of this package has.
+pub layer System: Vc needs { Os } {
+    fn entropy(mut buf: [u8]) -> i32 { Os.getentropy(mut buf) }
+}
+
+/// The most getentropy fills in one call.
+const STEP: u64 = 256
+
+/// Fills all of `out` with the system's random bytes, or fails: then `out`
+/// is zero.
+fn fill(mut out: [u8]) needs { Vc } fails { Error } {
+    let n = out.len()
+    let at: u64 = 0
+    while at < n {
+        let end = if n - at > STEP { at + STEP } else { n }
+        if Vc.entropy(mut out[at..end]) != 0 {
+            std.mem.volatile_zero(mut out)
+            fail Error.Seam { code: NO_RANDOM }
+        }
+        at = end
+    }
+}

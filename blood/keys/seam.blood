@@ -1,0 +1,241 @@
+// EXPERIMENT, not shipped: keys.blood as C functions, for the differential
+// harness (../../harness-keys) and nothing else.
+//
+// Every function gives the count of bytes it wrote into `out` (0 where it
+// writes none), or a code of seam/crypto.h below zero. A trap gives 0 too:
+// the harness reads blood_last_trap_code() after every call.
+//
+// A key comes in as its 64 hex digits, the one way a module can make a key of
+// its own choice (`Key.from_hex`), and is released before the function
+// returns. Random bytes are the system's: `provide { keys.Os, keys.System }`
+// is written out in each function that draws, and this package has no other
+// layer to write there.
+namespace keys.seam
+
+const INTERNAL: i64 = -122
+
+pub fn code(e: keys.Error) -> i64 {
+    match e {
+        .Malformed => -111,
+        .Decrypt => -112,
+        .BadPoint => -113,
+        .DeviceKey => -115,
+        .Seam { code } => code,
+        _ => INTERNAL,
+    }
+}
+
+fn count(r: Result<u64, keys.Error>) -> i64 {
+    match r {
+        .Ok(n) => n.to_i64(),
+        .Err(e) => code(e),
+    }
+}
+
+/// A device key's answer from the harness's bytes, which stay the harness's.
+fn shared_of(bytes: [u8]) -> keys.Shared {
+    let own: Vec<u8> = std.Vec.zeroed_u8(bytes.len())
+    let _ = std.slice.copy_bytes(mut own, bytes)
+    keys.Shared.from_bytes(mut own)
+}
+
+// ---------------------------------------------- the operations, any source
+
+pub fn random(mut out: [u8]) -> u64 needs { keys.Vc } fails { keys.Error } {
+    keys.random(mut out)?
+    out.len()
+}
+
+/// A new file key, as hex.
+pub fn file_key_hex(mut out: [u8]) -> u64 needs { keys.Vc } fails { keys.Error } {
+    let k = keys.Key.random_file_key()?
+    defer k.release()
+    k.held().put_hex(mut out)?
+    64
+}
+
+/// Hex to a key and back.
+pub fn hex_round(text: [u8], mut out: [u8]) -> u64 fails { keys.Error } {
+    let k = keys.Key.from_hex(text)?
+    defer k.release()
+    k.held().put_hex(mut out)?
+    64
+}
+
+pub fn hmac(key_hex: [u8], data: [u8], mut out: [u8]) -> u64 fails { keys.Error } {
+    if out.len() < 32 { fail keys.Error.Seam { code: keys.TOO_SMALL } }
+    let k = keys.Key.from_hex(key_hex)?
+    defer k.release()
+    let _ = std.slice.copy_bytes(mut out[0..32], k.held().hmac(data)?)
+    32
+}
+
+pub fn hmac_verify(key_hex: [u8], data: [u8], tag: [u8]) -> u64 fails { keys.Error } {
+    let k = keys.Key.from_hex(key_hex)?
+    defer k.release()
+    k.held().verify(data, tag)?
+    0
+}
+
+pub fn same(a_hex: [u8], b_hex: [u8]) -> u64 fails { keys.Error } {
+    let a = keys.Key.from_hex(a_hex)?
+    defer a.release()
+    let b = keys.Key.from_hex(b_hex)?
+    defer b.release()
+    if a.held().same(b.held()) { 1 } else { 0 }
+}
+
+pub fn hkdf_tag(shared: [u8], info: [u8], mut out: [u8]) -> u64 fails { keys.Error } {
+    if out.len() < 32 { fail keys.Error.Seam { code: keys.TOO_SMALL } }
+    let s = shared_of(shared)
+    defer s.release()
+    let _ = std.slice.copy_bytes(mut out[0..32], s.tag(info)?)
+    32
+}
+
+/// A derived key cannot be read: what is compared is its HMAC of `data`.
+pub fn hkdf_key_hmac(shared: [u8], info: [u8], data: [u8], mut out: [u8]) -> u64 fails { keys.Error } {
+    if out.len() < 32 { fail keys.Error.Seam { code: keys.TOO_SMALL } }
+    let s = shared_of(shared)
+    defer s.release()
+    let k = s.key(info)?
+    defer k.release()
+    let _ = std.slice.copy_bytes(mut out[0..32], k.held().hmac(data)?)
+    32
+}
+
+/// Always refused: a derived key is not to be had.
+pub fn hkdf_key_hex(shared: [u8], info: [u8], mut out: [u8]) -> u64 fails { keys.Error } {
+    let s = shared_of(shared)
+    defer s.release()
+    let k = s.key(info)?
+    defer k.release()
+    k.held().put_hex(mut out)?
+    64
+}
+
+/// Opens with the derived key what was sealed under it.
+pub fn hkdf_key_open(shared: [u8], info: [u8], aad: [u8], sealed: [u8], mut out: [u8]) -> u64 fails { keys.Error } {
+    let s = shared_of(shared)
+    defer s.release()
+    let k = s.key(info)?
+    defer k.release()
+    k.held().open(aad, sealed, mut out)?
+}
+
+pub fn seal(key_hex: [u8], aad: [u8], plain: [u8], mut out: [u8]) -> u64 needs { keys.Vc } fails { keys.Error } {
+    let k = keys.Key.from_hex(key_hex)?
+    defer k.release()
+    k.held().seal(aad, plain, mut out)?
+}
+
+pub fn open(key_hex: [u8], aad: [u8], sealed: [u8], mut out: [u8]) -> u64 fails { keys.Error } {
+    let k = keys.Key.from_hex(key_hex)?
+    defer k.release()
+    k.held().open(aad, sealed, mut out)?
+}
+
+// ------------------------------------------------------------ the exports
+
+@export("vk_random")
+pub fn vk_random(mut out: [u8]) -> i64 {
+    provide { keys.Os, keys.System } { count(try random(mut out)) }
+}
+
+@export("vk_file_key_hex")
+pub fn vk_file_key_hex(mut out: [u8]) -> i64 {
+    provide { keys.Os, keys.System } { count(try file_key_hex(mut out)) }
+}
+
+@export("vk_hex_round")
+pub fn vk_hex_round(text: [u8], mut out: [u8]) -> i64 { count(try hex_round(text, mut out)) }
+
+@export("vk_hmac")
+pub fn vk_hmac(key_hex: [u8], data: [u8], mut out: [u8]) -> i64 { count(try hmac(key_hex, data, mut out)) }
+
+@export("vk_hmac_verify")
+pub fn vk_hmac_verify(key_hex: [u8], data: [u8], tag: [u8]) -> i64 { count(try hmac_verify(key_hex, data, tag)) }
+
+@export("vk_same")
+pub fn vk_same(a_hex: [u8], b_hex: [u8]) -> i64 { count(try same(a_hex, b_hex)) }
+
+@export("vk_hkdf_tag")
+pub fn vk_hkdf_tag(shared: [u8], info: [u8], mut out: [u8]) -> i64 { count(try hkdf_tag(shared, info, mut out)) }
+
+@export("vk_hkdf_key_hmac")
+pub fn vk_hkdf_key_hmac(shared: [u8], info: [u8], data: [u8], mut out: [u8]) -> i64 {
+    count(try hkdf_key_hmac(shared, info, data, mut out))
+}
+
+@export("vk_hkdf_key_hex")
+pub fn vk_hkdf_key_hex(shared: [u8], info: [u8], mut out: [u8]) -> i64 { count(try hkdf_key_hex(shared, info, mut out)) }
+
+@export("vk_hkdf_key_open")
+pub fn vk_hkdf_key_open(shared: [u8], info: [u8], aad: [u8], sealed: [u8], mut out: [u8]) -> i64 {
+    count(try hkdf_key_open(shared, info, aad, sealed, mut out))
+}
+
+/// `out` = a random nonce ‖ ciphertext ‖ tag: `plain_len + 40` bytes.
+@export("vk_seal")
+pub fn vk_seal(key_hex: [u8], aad: [u8], plain: [u8], mut out: [u8]) -> i64 {
+    provide { keys.Os, keys.System } { count(try seal(key_hex, aad, plain, mut out)) }
+}
+
+@export("vk_open")
+pub fn vk_open(key_hex: [u8], aad: [u8], sealed: [u8], mut out: [u8]) -> i64 {
+    count(try open(key_hex, aad, sealed, mut out))
+}
+
+fn feed(mut h: keys.Hash, a: [u8], b: [u8]) fails { keys.Error } {
+    h.update(a)?
+    h.update(b)?
+}
+
+/// A hash that fails part way is still released: without the second arm
+/// this does not compile.
+pub fn in_parts(a: [u8], b: [u8]) -> [u8; 32] fails { keys.Error } {
+    let h = keys.Hash.new()?
+    match try feed(mut h, a, b) {
+        .Ok(_) => h.finish()?,
+        .Err(e) => {
+            h.release()
+            fail e
+        },
+    }
+}
+
+/// In two parts when `cut` is inside the data, else whole.
+pub fn sha256(data: [u8], cut: u64, mut out: [u8]) -> u64 fails { keys.Error } {
+    if out.len() < 32 { fail keys.Error.Seam { code: keys.TOO_SMALL } }
+    if cut < data.len() {
+        let _ = std.slice.copy_bytes(mut out[0..32], in_parts(data[0..cut], data[cut..data.len()])?)
+    } else {
+        let _ = std.slice.copy_bytes(mut out[0..32], keys.sha256(data)?)
+    }
+    32
+}
+
+@export("vk_sha256")
+pub fn vk_sha256(data: [u8], cut: u64, mut out: [u8]) -> i64 { count(try sha256(data, cut, mut out)) }
+
+/// PBKDF2-HMAC-SHA256, 32 bytes out. -101 for a count of 0.
+@export("vk_pbkdf2")
+pub fn vk_pbkdf2(passphrase: [u8], salt: [u8], iterations: u32, mut out: [u8]) -> i64 {
+    if out.len() < 32 { return keys.TOO_SMALL }
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    try { keys.pbkdf2.derive(passphrase, salt, iterations, mut key)? } catch { _ => { return keys.BAD_ARG } }
+    let _ = std.slice.copy_bytes(mut out[0..32], key)
+    32
+}
+
+/// emergency.rs's `stretch`: 2^log2 iterations.
+@export("vk_stretch")
+pub fn vk_stretch(passphrase: [u8], salt: [u8], log2_iterations: u8, mut out: [u8]) -> i64 {
+    if out.len() < 32 { return keys.TOO_SMALL }
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    try { keys.pbkdf2.stretch(passphrase, salt, log2_iterations, mut key)? } catch { _ => { return keys.BAD_ARG } }
+    let _ = std.slice.copy_bytes(mut out[0..32], key)
+    32
+}

@@ -1,0 +1,8 @@
+// expect: use_after_move
+// A key used after it was released.
+namespace nc
+fn f() -> [u8; 32] fails { keys.Error } {
+    let k = keys.Key.from_hex("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f")?
+    k.release()
+    k.held().hmac(b"data")?
+}

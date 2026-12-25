@@ -1,0 +1,46 @@
+// EXPERIMENT, not shipped (reports/crypto/keys.md).
+//
+// The stretch of the emergency key (vulti-core's emergency.rs):
+// PBKDF2-HMAC-SHA256 (RFC 8018) of the passphrase and a 16-byte random salt,
+// 2^20 iterations, one block of 32 bytes out, which is the key of
+// ChaCha20-Poly1305. The count is stored as its logarithm in the second byte
+// of the sealed text; `open` there accepts 10 to 24.
+//
+// The arithmetic is std.crypto's pbkdf2_hmac_sha256_into, which keeps the two
+// keyed SHA-256 states, forks them for each iteration, and wipes them, the
+// running block and the result's accumulator on every way out. Rust does the
+// same work on the bare compression function (sha2's block_api), two
+// compressions an iteration; the bytes are the same (harness-keys).
+//
+// The time it takes depends on the count and on the lengths of the
+// passphrase and the salt, never on their bytes.
+namespace keys.pbkdf2
+
+pub const KEY_LEN: u64 = 32
+pub const SALT_LEN: u64 = 16
+/// What `seal_emergency_key` writes.
+pub const LOG2_ITERATIONS: u8 = 20
+/// What `open_emergency_key` accepts.
+pub const LOG2_MIN: u8 = 10
+pub const LOG2_MAX: u8 = 24
+
+@derive(Copy, Eq, Show) pub enum Error {
+    /// A count of 0, or a logarithm outside what a u32 holds.
+    Iterations,
+}
+
+/// PBKDF2-HMAC-SHA256 with `iterations` rounds: 32 bytes into `key`, which
+/// the caller wipes. On failure `key` is untouched.
+pub fn derive(passphrase: [u8], salt: [u8], iterations: u32, mut key: [u8; 32]) fails { Error } {
+    if iterations == 0 { fail .Iterations }
+    try { std.crypto.pbkdf2_hmac_sha256_into(passphrase, salt, iterations, mut key)? } catch {
+        // 32 bytes is a length it gives, and the count is not 0.
+        _ => { fail .Iterations },
+    }
+}
+
+/// emergency.rs's `stretch`: 2^`log2_iterations` rounds.
+pub fn stretch(passphrase: [u8], salt: [u8], log2_iterations: u8, mut key: [u8; 32]) fails { Error } {
+    if log2_iterations > 31 { fail .Iterations }
+    derive(passphrase, salt, 1u32 << log2_iterations.to_u32(), mut key)?
+}

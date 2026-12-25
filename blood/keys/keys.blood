@@ -1,0 +1,319 @@
+// EXPERIMENT, not shipped (reports/crypto/keys.md).
+//
+// The symmetric half of blood/cryp/cryp.blood with nothing behind it but
+// Blood: the same names, the same arguments and the same errors, so a module
+// written against `cryp` reads `keys` instead. There a key is a number that
+// names 32 bytes Rust holds. Here a key IS the 32 bytes, in memory Blood
+// owns.
+//
+// What keeps them:
+//
+//   linear        `Key`, `Shared` and `Hash` must be given to `release` (or
+//                 to an operation that consumes them) exactly once. A function
+//                 that forgets does not compile; nor does one that uses a key
+//                 after it gave it away. (A trap skips `release`: see the
+//                 report.)
+//   not copied    They have no `Copy` and `.clone()` is refused for a linear
+//                 type. The 32 bytes lie on the heap, in a buffer made once
+//                 and never grown, so moving a key moves a pointer and leaves
+//                 no second copy of the bytes behind on the stack.
+//   not shown     No `Show`, no `Eq`: "$key" and `a == b` do not compile. The
+//                 fields are `priv`: no other package can read them.
+//   compared      only by `KeyRef.same`, in constant time.
+//   wiped         `release` overwrites the bytes with zeros (a write the
+//                 optimiser may not drop) before the buffer is freed.
+//
+// Only a file's key can be had as text (`put_hex`); a derived key says
+// `Seam { code: -104 }` as Rust's table does.
+//
+// Nothing here branches on, or indexes by, a byte of a key: the hex digits of
+// a key are read and written with masks, not with a table.
+//
+// What `cryp` has and this has not: the P-256 operations (`point`,
+// `hash_to_point`, `DeviceKey.ecdh`, `seal`, `ephemeral_of`, `Shared.open`),
+// and handles the app holds (`Key.into_handle`, `KeyRef.of`). Those stay with
+// Rust; `Shared.from_bytes` takes what Rust's device key answered.
+namespace keys
+
+/// The errors of vulti-core's error.rs that the modules raise: cryp's, one for
+/// one.
+@derive(Copy, Eq, Show) pub enum Error {
+    /// sealed data is malformed
+    Malformed,
+    /// decryption failed
+    Decrypt,
+    /// invalid curve point
+    BadPoint,
+    /// device key operation failed (what the key said stays with the app)
+    DeviceKey,
+    /// invalid vault name
+    BadVaultName,
+    /// file is larger than 16 MB
+    FileTooLarge,
+    /// A fault of this side: the code Rust's seam gives for the same fault.
+    Seam { code: i64 },
+}
+
+/// What a module's seam gives for the error: a byte that is not 0.
+pub fn Error.tag(e: Error) -> u8 {
+    match e {
+        .Malformed => 1,
+        .Decrypt => 2,
+        .BadPoint => 3,
+        .DeviceKey => 4,
+        .BadVaultName => 5,
+        .FileTooLarge => 6,
+        .Seam { .. } => 7,
+    }
+}
+
+/// seam/crypto.h's codes for the faults that can happen here.
+pub const BAD_ARG: i64 = -101
+pub const TOO_SMALL: i64 = -102
+pub const WRONG_KIND: i64 = -104
+pub const NO_RANDOM: i64 = -121
+pub const INTERNAL: i64 = -122
+
+pub const KEY_LEN: u64 = 32
+/// The most random bytes one call gives (crypto-seam's MAX_RANDOM).
+pub const MAX_RANDOM: u64 = 1048576
+
+/// 32 bytes on the heap, zero.
+fn room32() -> Vec<u8> { std.Vec.zeroed_u8(KEY_LEN) }
+
+/// A key: of a file (it can be had as hex) or derived (it cannot). Whoever
+/// has this value releases it.
+pub linear struct Key { priv bytes: Vec<u8>, priv exportable: bool }
+
+/// A key someone else releases: it lives no longer than the `Key`.
+@derive(Copy) pub struct KeyRef { priv bytes: [u8], priv exportable: bool }
+
+/// A device key's answer (the x of an ECDH point): the input of HKDF.
+pub linear struct Shared { priv bytes: Vec<u8> }
+
+/// A SHA-256 in parts.
+pub linear struct Hash { priv state: std.crypto.Sha256 }
+
+/// Wipes the key, then frees it.
+pub fn Key.release(move k: Key) {
+    let Key { bytes, .. } = move k
+    std.mem.volatile_zero(mut bytes)
+}
+
+/// Wipes the answer, then frees it.
+pub fn Shared.release(move s: Shared) {
+    let Shared { bytes } = move s
+    std.mem.volatile_zero(mut bytes)
+}
+
+pub fn Key.held(k: Key) -> KeyRef from { k } { KeyRef { bytes: k.bytes.view_of(), exportable: k.exportable } }
+
+/// What Rust's device key answered, taken over: `src` is zero afterwards.
+/// (In `cryp` this is `DeviceKey.ecdh`, which stays in Rust.)
+pub fn Shared.from_bytes(mut src: [u8]) -> Shared {
+    let bytes: Vec<u8> = std.Vec.zeroed_u8(src.len())
+    let _ = std.slice.copy_bytes(mut bytes, src)
+    std.mem.volatile_zero(mut src)
+    Shared { bytes }
+}
+
+// ------------------------------------------------------------- randomness
+
+/// Fills `out` with the system's random bytes.
+pub fn random(mut out: [u8]) needs { Vc } fails { Error } {
+    if out.len() > MAX_RANDOM { fail Error.Seam { code: BAD_ARG } }
+    fill(mut out)?
+}
+
+// ---------------------------------------------------------------- SHA-256
+//
+// These cannot fail here. They say `fails { Error }` all the same, as cryp's
+// do, so that a caller's `?` stays as it is.
+
+pub fn sha256(data: [u8]) -> [u8; 32] fails { Error } { std.crypto.sha256(data) }
+
+pub fn Hash.new() -> Hash fails { Error } { Hash { state: std.crypto.Sha256.new() } }
+
+pub fn Hash.update(mut h: Hash, data: [u8]) fails { Error } { h.state.update(data) }
+
+pub fn Hash.finish(move h: Hash) -> [u8; 32] fails { Error } {
+    let Hash { state } = move h
+    let out: [u8; 32] = [0; 32]
+    state.finish_into_wipe(mut out)
+    out
+}
+
+/// For a hash that is not finished after all.
+pub fn Hash.release(move h: Hash) {
+    let Hash { state } = move h
+    state.wipe()
+}
+
+// ------------------------------------------------------------------- MACs
+
+/// HMAC-SHA256 of `data`: a tag, which is no secret.
+pub fn KeyRef.hmac(k: KeyRef, data: [u8]) -> [u8; 32] fails { Error } {
+    let out: [u8; 32] = [0; 32]
+    std.crypto.hmac_sha256_into(k.bytes, data, mut out)
+    out
+}
+
+/// Fails with `Decrypt` when `tag` is not data's. The comparison takes the
+/// same time wherever the tags differ.
+pub fn KeyRef.verify(k: KeyRef, data: [u8], tag: [u8]) fails { Error } {
+    if !std.crypto.hmac_sha256_verify(k.bytes, data, tag) { fail Error.Decrypt }
+}
+
+/// Whether two keys are the same 32 bytes, in constant time. The only
+/// comparison there is.
+pub fn KeyRef.same(a: KeyRef, b: KeyRef) -> bool { std.crypto.ct_eq_fixed(a.bytes, b.bytes) }
+
+// ------------------------------------------------------------- derivation
+
+/// HKDF-SHA256 with no salt, as `Hkdf::<Sha256>::new(None, shared).expand(info, okm)`.
+/// The key between its two steps is wiped here.
+fn expand(shared: [u8], info: [u8], mut okm: [u8]) fails { Error } requires okm.len == 32 {
+    let prk: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut prk)
+    let none: [u8; 0] = []
+    std.crypto.hkdf_sha256_extract_into(none, shared, mut prk)
+    // 32 bytes is a length HKDF gives. Should it fail all the same, that is
+    // an error (Rust's VC_INTERNAL), never a key of zeros.
+    try { std.crypto.hkdf_sha256_expand_into(prk, info, mut okm)? } catch {
+        _ => {
+            std.mem.volatile_zero(mut okm)
+            fail Error.Seam { code: INTERNAL }
+        },
+    }
+}
+
+/// Its 32 bytes under a label, for a tag that is stored in the open. Never
+/// the label of a key.
+pub fn Shared.tag(s: Shared, info: [u8]) -> [u8; 32] fails { Error } {
+    let out: [u8; 32] = [0; 32]
+    expand(s.bytes, info, mut out)?
+    out
+}
+
+/// Its key under a label: derived straight into the key's own memory.
+pub fn Shared.key(s: Shared, info: [u8]) -> Key fails { Error } {
+    let bytes = room32()
+    expand(s.bytes, info, mut bytes)?
+    Key { bytes, exportable: false }
+}
+
+// ----------------------------------------------------------- a file's key
+
+/// 32 random bytes, drawn straight into the key's own memory.
+pub fn Key.random_file_key() -> Key needs { Vc } fails { Error } {
+    let bytes = room32()
+    try { fill(mut bytes)? } catch {
+        e => {
+            // Zero already; the buffer is freed here, and there is no key.
+            std.mem.volatile_zero(mut bytes)
+            fail e
+        },
+    }
+    Key { bytes, exportable: true }
+}
+
+/// The value of a hex digit, and all ones when it is one (else zero), without
+/// a branch or a table: `c` may be a digit of a key.
+@overflow(wrap)
+fn digit(c: u8) -> (u64, u64) {
+    let x = c.to_u64()
+    let d = x - 48
+    let l = x - 97
+    let u = x - 65
+    // (v - n) >> 63 is 1 when v < n, for the small numbers here; a wrapped v
+    // is huge and gives 0.
+    let md = 0 - (((d - 10) >> 63) & ((d >> 63) ^ 1))
+    let ml = 0 - (((l - 6) >> 63) & ((l >> 63) ^ 1))
+    let mu = 0 - (((u - 6) >> 63) & ((u >> 63) ^ 1))
+    ((d & md) | ((l + 10) & ml) | ((u + 10) & mu), md | ml | mu)
+}
+
+/// The digit of `v` (0..15), lower case, without a branch or a table.
+@overflow(wrap)
+fn digit_of(v: u64) -> u8 {
+    // 39 more from ten up: 'a' is 97, 10 + 48 + 39.
+    (v + 48 + ((0 - ((9 - v) >> 63)) & 39)).to_u8()
+}
+
+/// A file's key from its 64 hex digits, either case (`hex::decode_to_slice`).
+/// Anything else is `Malformed`; which digit was wrong is not told, and takes
+/// no different time.
+pub fn Key.from_hex(text: [u8]) -> Key fails { Error } {
+    if text.len() != 2 * KEY_LEN { fail Error.Malformed }
+    let bytes = room32()
+    let ok: u64 = 0
+    ok = ~ok
+    for i in 0..KEY_LEN {
+        let (hi, mh) = digit(text[2 * i])
+        let (lo, ml) = digit(text[2 * i + 1])
+        bytes[i] = ((hi << 4) | lo).to_u8()
+        ok = ok & mh & ml
+    }
+    if ok == 0 {
+        std.mem.volatile_zero(mut bytes)
+        fail Error.Malformed
+    }
+    Key { bytes, exportable: true }
+}
+
+/// A file's key as 64 digits into `out`, which the caller wipes: how the
+/// entry stores it. No other key can be had.
+pub fn KeyRef.put_hex(k: KeyRef, mut out: [u8]) fails { Error } {
+    if !k.exportable { fail Error.Seam { code: WRONG_KIND } }
+    if out.len() < 2 * KEY_LEN { fail Error.Seam { code: TOO_SMALL } }
+    for i in 0..KEY_LEN {
+        let b = k.bytes[i].to_u64()
+        out[2 * i] = digit_of(b >> 4)
+        out[2 * i + 1] = digit_of(b & 15)
+    }
+}
+
+// ----------------------------------------------------- XChaCha20-Poly1305
+
+/// What sealing adds: the nonce and the tag.
+pub const XCHACHA_OVERHEAD: u64 = 40
+
+/// Into `out`, a random nonce of its own first: how many bytes. The nonce is
+/// drawn here, never the caller's.
+pub fn KeyRef.seal(k: KeyRef, aad: [u8], plain: [u8], mut out: [u8]) -> u64 needs { Vc } fails { Error } {
+    let n = plain.len() + XCHACHA_OVERHEAD
+    if out.len() < n { fail Error.Seam { code: TOO_SMALL } }
+    let nonce: [u8; 24] = [0; 24]
+    fill(mut nonce)?
+    try { keys.xchacha.seal(k.bytes, nonce, aad, plain, mut out[0..n])? } catch {
+        // Too long for ChaCha20's counter, the one way sealing fails.
+        _ => {
+            std.mem.volatile_zero(mut out[0..n])
+            fail Error.Malformed
+        },
+    }
+}
+
+/// The plaintext into `out`, which the caller wipes: how many bytes. When the
+/// tag is wrong nothing of the plaintext is in `out`: its place is zero.
+pub fn KeyRef.open(k: KeyRef, aad: [u8], sealed: [u8], mut out: [u8]) -> u64 fails { Error } {
+    if sealed.len() < XCHACHA_OVERHEAD { fail Error.Malformed }
+    let n = sealed.len() - XCHACHA_OVERHEAD
+    if out.len() < n { fail Error.Seam { code: TOO_SMALL } }
+    try { keys.xchacha.open(k.bytes, aad, sealed, mut out[0..n])? } catch {
+        keys.xchacha.Error.Decrypt => { fail Error.Decrypt },
+        _ => { fail Error.Malformed },
+    }
+}
+
+// ------------------------------------------------------------------- text
+
+/// Bytes that are no secret as hex digits, lower case.
+pub fn hex(bytes: [u8]) -> str {
+    let out = std.text.with_capacity(2 * bytes.len())
+    for b in bytes {
+        out.push_byte(std.enc.hex_digit_lower((b >> 4).to_u64()) & 127)
+        out.push_byte(std.enc.hex_digit_lower((b & 15).to_u64()) & 127)
+    }
+    out
+}

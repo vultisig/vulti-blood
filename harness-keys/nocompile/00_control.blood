@@ -1,0 +1,10 @@
+// expect: ok
+// The same function written rightly: it compiles, so each refusal beside it
+// is the mistake's and not the file's.
+namespace nc
+fn f(mut out: [u8]) -> [u8; 32] fails { keys.Error } {
+    let k = keys.Key.from_hex("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f")?
+    defer k.release()
+    k.held().put_hex(mut out)?
+    k.held().hmac(b"data")?
+}

@@ -1,0 +1,439 @@
+// What each operation gives and refuses, on published vectors and at the
+// edges. Vectors typed here are also checked against the Rust crates by
+// harness-keys (tests/vectors.rs), so a typing error in one cannot agree with
+// a bug in the other. No test prints a key.
+namespace keys.tests
+
+fn unhex(s: str) -> Vec<u8> { std.enc.hex_decode_vec(s) ?? [] }
+
+fn counting(first: u64, n: u64) -> Vec<u8> { [(first + i).to_u8() for i in 0..n] }
+
+fn all_zero(b: [u8]) -> bool {
+    let acc: u8 = 0
+    for x in b { acc = acc | x }
+    acc == 0
+}
+
+fn all_are(b: [u8], v: u8) -> bool {
+    for x in b { if x != v { return false } }
+    true
+}
+
+/// The seam code of a failure, 0 for none, 1 for an error that is no fault.
+fn fault(r: Result<u64, keys.Error>) -> i64 {
+    match r {
+        .Ok(_) => 0,
+        .Err(e) => match e {
+            .Seam { code } => code,
+            _ => 1,
+        },
+    }
+}
+
+fn is_err(r: Result<u64, keys.Error>, want: keys.Error) -> bool {
+    match r {
+        .Ok(_) => false,
+        .Err(e) => e == want,
+    }
+}
+
+const KEY_HEX: str = "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f"
+
+fn round(text: [u8], mut out: [u8]) -> u64 fails { keys.Error } {
+    let k = keys.Key.from_hex(text)?
+    defer k.release()
+    k.held().put_hex(mut out)?
+    64
+}
+
+// ------------------------------------------------------------ random bytes
+
+test "random: the system fills every length, and two draws differ" {
+    provide { keys.Os, keys.System } {
+        for n in [1u64, 31, 32, 255, 256, 257, 512, 513, 1000, 65536, 1048576] {
+            let a: Vec<u8> = std.Vec.zeroed_u8(n)
+            keys.random(mut a)?
+            // Each 256-byte step was filled: none is all zero (2^-2048 by chance).
+            let at: u64 = 0
+            while n >= 32 && at < n {
+                let end = if n - at > 256 { at + 256 } else { n }
+                if end - at >= 16 { assert !all_zero(a[at..end]) }
+                at = end
+            }
+        }
+        let a: [u8; 32] = [0; 32]
+        let b: [u8; 32] = [0; 32]
+        keys.random(mut a)?
+        keys.random(mut b)?
+        assert !std.crypto.ct_eq_fixed(a, b)
+        let none: [u8; 0] = []
+        keys.random(mut none)?
+    }
+}
+
+test "random: more than 1 MiB in one call is refused, and nothing is written" {
+    provide { keys.Os, keys.System } {
+        let a: Vec<u8> = [0xa5u8 for _ in 0..1048577]
+        assert fault(try { keys.random(mut a)?; 0u64 }) == keys.BAD_ARG
+        assert all_are(a, 0xa5)
+    }
+}
+
+test "random: a system without random bytes is an error, never bytes" {
+    provide { keys.stream.Broken } {
+        let a: [u8; 32] = [0xa5; 32]
+        assert fault(try { keys.random(mut a)?; 0u64 }) == keys.NO_RANDOM
+        assert all_zero(a)
+        // No key comes of it.
+        assert fault(try {
+            let k = keys.Key.random_file_key()?
+            k.release()
+            0u64
+        }) == keys.NO_RANDOM
+        // Nothing is sealed, and nothing is written.
+        let k = keys.Key.from_hex(KEY_HEX)?
+        defer k.release()
+        let out: [u8; 45] = [0xa5; 45]
+        assert fault(try k.held().seal(b"aad", b"plain", mut out)) == keys.NO_RANDOM
+        assert all_are(out, 0xa5)
+    }
+}
+
+test "the stream of a seed: the seed, then SHA-256 of seed and counter" {
+    let seed = counting(1, 5)
+    provide { keys.stream.Stream(seed.clone(), 0) } {
+        let a: [u8; 3] = [0; 3]
+        keys.random(mut a)?
+        assert std.enc.hex_str(a) == "010203"
+        let b: [u8; 40] = [0; 40]
+        keys.random(mut b)?
+        // 04 05, then SHA-256(01 02 03 04 05 ‖ 0u64), then the first 6 of counter 1.
+        let c0: [u8; 13] = [1, 2, 3, 4, 5, 0, 0, 0, 0, 0, 0, 0, 0]
+        let c1: [u8; 13] = [1, 2, 3, 4, 5, 1, 0, 0, 0, 0, 0, 0, 0]
+        assert std.enc.hex_str(b[0..2]) == "0405"
+        assert std.enc.hex_str(b[2..34]) == std.enc.hex_str(std.crypto.sha256(c0))
+        assert std.enc.hex_str(b[34..40]) == std.enc.hex_str(std.crypto.sha256(c1)[0..6])
+    }
+    // From an offset, the same stream.
+    provide { keys.stream.Stream(seed.clone(), 3) } {
+        let b: [u8; 2] = [0; 2]
+        keys.random(mut b)?
+        assert std.enc.hex_str(b) == "0405"
+    }
+}
+
+test "random: an error part way wipes what the earlier steps gave" {
+    // 600 bytes are three steps; the system fails at the third.
+    provide { keys.stream.Fading(2) } {
+        let a: Vec<u8> = [0xa5u8 for _ in 0..600]
+        assert fault(try { keys.random(mut a)?; 0u64 }) == keys.NO_RANDOM
+        assert all_zero(a)
+    }
+    provide { keys.stream.Fading(3) } {
+        let a: Vec<u8> = [0xa5u8 for _ in 0..600]
+        keys.random(mut a)?
+        assert all_are(a, 0x5a)
+    }
+}
+
+// --------------------------------------------------------------- a file key
+
+test "a file key: hex in, hex out, either case in, lower case out" {
+    let out: [u8; 64] = [0; 64]
+    assert round(KEY_HEX, mut out)? == 64
+    assert std.enc.hex_str(unhex(std.text.from_utf8_slice(out)?)) == KEY_HEX
+    assert std.text.from_utf8_slice(out)? == KEY_HEX
+    let upper = "808182838485868788898A8B8C8D8E8F909192939495969798999A9B9C9D9E9F"
+    assert round(upper, mut out)? == 64
+    assert std.text.from_utf8_slice(out)? == KEY_HEX
+    let mixed = "00112233445566778899aAbBcCdDeEfF00112233445566778899AabbCCddEEff"
+    assert round(mixed, mut out)? == 64
+    assert std.text.from_utf8_slice(out)? == "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+    // Every byte value, through both functions.
+    for first in [0u64, 32, 64, 96, 128, 160, 192, 224] {
+        let want = std.enc.hex_str(counting(first, 32))
+        assert round(want, mut out)? == 64
+        assert std.text.from_utf8_slice(out)? == want
+    }
+}
+
+test "a file key: text that is not 64 hex digits is malformed" {
+    let out: [u8; 64] = [0xa5; 64]
+    let bad: Vec<str> = [
+        "",
+        "80",
+        // 63 and 65 digits (odd), 62 and 66 (wrong size)
+        "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9",
+        "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f0",
+        "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e",
+        "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f00",
+        // one character that is no digit: first, last, and each neighbour of the digits
+        "g08182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f",
+        "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9G",
+        "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9/",
+        "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9:",
+        "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9@",
+        "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9`",
+        "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9 ",
+        "0x8182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f",
+        " 08182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f",
+    ]
+    for t in bad {
+        assert is_err(try round(t, mut out), keys.Error.Malformed)
+        assert all_are(out, 0xa5)
+    }
+    // A byte above 127, and a NUL.
+    let raw = std.bytes.of_str(KEY_HEX)
+    raw[10] = 0xe9
+    assert is_err(try round(raw, mut out), keys.Error.Malformed)
+    raw[10] = 0
+    assert is_err(try round(raw, mut out), keys.Error.Malformed)
+}
+
+test "a file key: room for fewer than 64 digits is the module's fault" {
+    let k = keys.Key.from_hex(KEY_HEX)?
+    defer k.release()
+    let out: [u8; 63] = [0xa5; 63]
+    assert fault(try { k.held().put_hex(mut out)?; 0u64 }) == keys.TOO_SMALL
+    assert all_are(out, 0xa5)
+}
+
+test "a new file key is random, and can be had as hex" {
+    provide { keys.Os, keys.System } {
+        let a = keys.Key.random_file_key()?
+        defer a.release()
+        let b = keys.Key.random_file_key()?
+        defer b.release()
+        assert !a.held().same(b.held())
+        assert a.held().same(a.held())
+        let out: [u8; 64] = [0; 64]
+        defer std.mem.volatile_zero(mut out)
+        a.held().put_hex(mut out)?
+        let again = keys.Key.from_hex(out)?
+        defer again.release()
+        assert again.held().same(a.held())
+    }
+}
+
+// ------------------------------------------------------------------ HMAC
+
+// RFC 4231 cases 1, 2 and 6 (a key longer than a block is hashed first; a
+// key here is always 32 bytes, so 6 is std's, through hmac_sha256).
+test "hmac-sha256: rfc 4231, and a 32-byte key against std" {
+    assert std.enc.hex_str(std.crypto.hmac_sha256([0x0bu8 for _ in 0..20], "Hi There"))
+        == "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"
+    assert std.enc.hex_str(std.crypto.hmac_sha256("Jefe", "what do ya want for nothing?"))
+        == "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
+    let k = keys.Key.from_hex(KEY_HEX)?
+    defer k.release()
+    let tag = k.held().hmac("what do ya want for nothing?")?
+    assert std.enc.hex_str(tag) == std.enc.hex_str(std.crypto.hmac_sha256(unhex(KEY_HEX), "what do ya want for nothing?"))
+    assert std.enc.hex_str(k.held().hmac("")?) == std.enc.hex_str(std.crypto.hmac_sha256(unhex(KEY_HEX), ""))
+}
+
+test "hmac-sha256: verify takes the tag and nothing else" {
+    let k = keys.Key.from_hex(KEY_HEX)?
+    defer k.release()
+    let data = "the data"
+    let tag = k.held().hmac(data)?
+    k.held().verify(data, tag)?
+    for bit in [0u64, 1, 7, 8, 128, 248, 255] {
+        let t = tag
+        t[bit / 8] = t[bit / 8] ^ (1u8 << (bit % 8).to_u8())
+        assert is_err(try { k.held().verify(data, t)?; 0u64 }, keys.Error.Decrypt)
+    }
+    assert is_err(try { k.held().verify(data, tag[0..31])?; 0u64 }, keys.Error.Decrypt)
+    assert is_err(try { k.held().verify(data, tag[0..0])?; 0u64 }, keys.Error.Decrypt)
+    let long: [u8; 33] = [0; 33]
+    let _ = std.slice.copy_bytes(mut long[0..32], tag)
+    assert is_err(try { k.held().verify(data, long)?; 0u64 }, keys.Error.Decrypt)
+    assert is_err(try { k.held().verify("the datb", tag)?; 0u64 }, keys.Error.Decrypt)
+}
+
+// ------------------------------------------------------------------ HKDF
+
+// RFC 5869 A.3: no salt, no info. The first block of its 42 bytes is what a
+// 32-byte expand gives.
+test "hkdf: rfc 5869 case 3, and a key is the tag's bytes and cannot be had" {
+    let ikm: Vec<u8> = [0x0bu8 for _ in 0..22]
+    let s = keys.Shared.from_bytes(mut ikm)
+    defer s.release()
+    // The bytes were taken over.
+    assert all_zero(ikm)
+    assert std.enc.hex_str(s.tag("")?) == "8da4e775a563c18f715f802a063c5a31b8a11f5c5ee1879ec3454e5f3c738d2d"
+    // Under one label the key and the tag are the same bytes (which is why a
+    // label is never used for both).
+    let tag = s.tag("a label")?
+    let k = s.key("a label")?
+    defer k.release()
+    let same = keys.Key.from_hex(std.enc.hex_str(tag))?
+    defer same.release()
+    assert k.held().same(same.held())
+    let other = s.key("a labem")?
+    defer other.release()
+    assert !k.held().same(other.held())
+    let out: [u8; 64] = [0xa5; 64]
+    assert fault(try { k.held().put_hex(mut out)?; 0u64 }) == keys.WRONG_KIND
+    assert all_are(out, 0xa5)
+}
+
+// ----------------------------------------------------- XChaCha20-Poly1305
+
+const SUNSCREEN: str = "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it."
+const SUNSCREEN_CT: str = "bd6d179d3e83d43b9576579493c0e939572a1700252bfaccbed2902c21396cbb731c7f1b0b4aa6440bf3a82f4eda7e39ae64c6708c54c216cb96b72e1213b4522f8c9ba40db5d945b11b69b982c1bb9e3f3fac2bc369488f76b2383565d3fff921f9664c97637da9768812f615c68b13b52e"
+const SUNSCREEN_TAG: str = "c0875924c1c7987947deafd8780acf49"
+
+// draft-irtf-cfrg-xchacha-03 §A.3.1, with the nonce drawn from a stream whose
+// first 24 bytes are the draft's nonce.
+test "seal draws its nonce: the draft's vector from a stream that starts with its nonce" {
+    let k = keys.Key.from_hex(KEY_HEX)?
+    defer k.release()
+    let aad = unhex("50515253c0c1c2c3c4c5c6c7")
+    let plain: [u8] = SUNSCREEN
+    let out: Vec<u8> = std.Vec.zeroed_u8(154)
+    provide { keys.stream.Stream(counting(0x40, 24), 0) } {
+        assert k.held().seal(aad, plain, mut out)? == 154
+        assert std.enc.hex_str(out[0..24]) == std.enc.hex_str(counting(0x40, 24))
+        assert std.enc.hex_str(out[24..138]) == SUNSCREEN_CT
+        assert std.enc.hex_str(out[138..154]) == SUNSCREEN_TAG
+        // The next seal draws the next 24 bytes: another nonce.
+        let next: Vec<u8> = std.Vec.zeroed_u8(154)
+        assert k.held().seal(aad, plain, mut next)? == 154
+        assert std.enc.hex_str(next[0..24]) != std.enc.hex_str(out[0..24])
+        let back: Vec<u8> = std.Vec.zeroed_u8(114)
+        assert k.held().open(aad, next, mut back)? == 114
+        assert std.enc.hex_str(back) == std.enc.hex_str(plain)
+    }
+    let back: Vec<u8> = std.Vec.zeroed_u8(114)
+    assert k.held().open(aad, out, mut back)? == 114
+    assert std.enc.hex_str(back) == std.enc.hex_str(plain)
+}
+
+test "seal with the system's nonce: two seals differ, both open" {
+    provide { keys.Os, keys.System } {
+        let k = keys.Key.random_file_key()?
+        defer k.release()
+        let a: [u8; 45] = [0; 45]
+        let b: [u8; 45] = [0; 45]
+        assert k.held().seal(b"aad", b"plain", mut a)? == 45
+        assert k.held().seal(b"aad", b"plain", mut b)? == 45
+        assert !std.crypto.ct_eq_fixed(a[0..24], b[0..24])
+        assert !all_zero(a[0..24])
+        let back: [u8; 5] = [0; 5]
+        assert k.held().open(b"aad", a, mut back)? == 5
+        assert std.enc.hex_str(back) == std.enc.hex_str(b"plain")
+        assert k.held().open(b"aad", b, mut back)? == 5
+        // An empty plaintext is 40 bytes.
+        let e: [u8; 40] = [0; 40]
+        let none: [u8; 0] = []
+        assert k.held().seal(none, none, mut e)? == 40
+        assert k.held().open(none, e, mut back)? == 0
+    }
+}
+
+test "open: what it refuses, and what it leaves in the room" {
+    let k = keys.Key.from_hex(KEY_HEX)?
+    defer k.release()
+    let other = keys.Key.from_hex("818182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f")?
+    defer other.release()
+    let sealed: Vec<u8> = std.Vec.zeroed_u8(45)
+    provide { keys.stream.Stream(counting(7, 24), 0) } {
+        assert k.held().seal(b"aad", b"plain", mut sealed)? == 45
+    }
+    let room: [u8; 8] = [0xa5; 8]
+    // Too short to hold a nonce and a tag: nothing is written.
+    assert is_err(try k.held().open(b"aad", sealed[0..39], mut room), keys.Error.Malformed)
+    assert is_err(try k.held().open(b"aad", sealed[0..0], mut room), keys.Error.Malformed)
+    assert all_are(room, 0xa5)
+    // Room too small: the module's fault, nothing is written.
+    assert fault(try k.held().open(b"aad", sealed, mut room[0..4])) == keys.TOO_SMALL
+    assert all_are(room, 0xa5)
+    // A wrong tag: the plaintext's place is zero, the rest of the room is the caller's.
+    for at in [0u64, 23, 24, 28, 29, 44] {
+        let t = sealed.clone()
+        t[at] = t[at] ^ 1
+        for i in 0..8 { room[i] = 0xa5 }
+        assert is_err(try k.held().open(b"aad", t, mut room), keys.Error.Decrypt)
+        assert all_zero(room[0..5])
+        assert all_are(room[5..8], 0xa5)
+    }
+    assert is_err(try k.held().open(b"aae", sealed, mut room), keys.Error.Decrypt)
+    assert is_err(try other.held().open(b"aad", sealed, mut room), keys.Error.Decrypt)
+    assert is_err(try k.held().open(b"aad", sealed[0..44], mut room), keys.Error.Decrypt)
+    assert k.held().open(b"aad", sealed, mut room)? == 5
+    assert std.enc.hex_str(room[0..5]) == std.enc.hex_str(b"plain")
+}
+
+test "seal: room too small is the module's fault, before a nonce is drawn" {
+    let k = keys.Key.from_hex(KEY_HEX)?
+    defer k.release()
+    provide { keys.stream.Stream(counting(7, 24), 0) } {
+        let out: [u8; 44] = [0xa5; 44]
+        assert fault(try k.held().seal(b"aad", b"plain", mut out)) == keys.TOO_SMALL
+        assert all_are(out, 0xa5)
+        // The stream did not move.
+        let n: [u8; 1] = [0]
+        keys.random(mut n)?
+        assert n[0] == 7
+    }
+}
+
+// ---------------------------------------------------------------- SHA-256
+
+test "sha-256 whole and in parts" {
+    let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    assert keys.hex(keys.sha256(b"abc")?) == abc
+    assert keys.hex(keys.seam.in_parts(b"a", b"bc")?) == abc
+    assert keys.hex(keys.seam.in_parts(b"", b"abc")?) == abc
+    let other = keys.Hash.new()?
+    let fed = try other.update(b"never finished")
+    other.release()
+    assert fed.is_ok()
+}
+
+// ----------------------------------------------------------------- PBKDF2
+
+fn pb(p: [u8], s: [u8], n: u32) -> str {
+    let k: [u8; 32] = [0; 32]
+    try { keys.pbkdf2.derive(p, s, n, mut k)? } catch { _ => { return "refused" } }
+    std.enc.hex_str(k)
+}
+
+fn st(p: [u8], s: [u8], log2: u8) -> str {
+    let k: [u8; 32] = [0; 32]
+    try { keys.pbkdf2.stretch(p, s, log2, mut k)? } catch { _ => { return "refused" } }
+    std.enc.hex_str(k)
+}
+
+// The PBKDF2-HMAC-SHA256 answers to RFC 6070's inputs (the RFC itself is
+// SHA-1), and RFC 7914 §11's first vector cut to 32 bytes.
+test "pbkdf2-hmac-sha256: the usual vectors at 1, 2 and 4096 iterations" {
+    assert pb("password", "salt", 1) == "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b"
+    assert pb("password", "salt", 2) == "ae4d0c95af6b46d32d0adff928f06dd02a303f8ef3c251dfd6e2d85a95474c43"
+    assert pb("password", "salt", 4096) == "c5e478d59288c841aa530db6845c4c8d962893a001ce4e11a4963873aa98134a"
+    assert pb("passwd", "salt", 1) == "55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc"
+    assert st("passwd", "salt", 0) == pb("passwd", "salt", 1)
+    assert st("password", "salt", 1) == pb("password", "salt", 2)
+    assert st("password", "salt", 12) == pb("password", "salt", 4096)
+}
+
+test "pbkdf2: a count of 0 and a logarithm past 31 are refused, the key untouched" {
+    let k: [u8; 32] = [0xa5; 32]
+    assert (try { keys.pbkdf2.derive("p", "s", 0, mut k)?; 0u64 }).is_err()
+    assert (try { keys.pbkdf2.stretch("p", "s", 32, mut k)?; 0u64 }).is_err()
+    assert (try { keys.pbkdf2.stretch("p", "s", 255, mut k)?; 0u64 }).is_err()
+    assert all_are(k, 0xa5)
+    // Empty passphrase and salt are PBKDF2's to take (the core refuses a
+    // short passphrase before it gets here).
+    assert pb("", "", 1) != "refused"
+    assert pb("", "", 1) != pb("", "s", 1)
+}
+
+// 2^20: what an emergency key costs. Its bytes are compared with Rust's in
+// harness-keys; here only that it runs, and differs from 2^19.
+test "pbkdf2: the emergency key's real count, 2^20" {
+    let salt = counting(0x10, 16)
+    let a = st("correct horse battery staple", salt, keys.pbkdf2.LOG2_ITERATIONS)
+    assert a != "refused"
+    assert a != st("correct horse battery staple", salt, 19)
+}
