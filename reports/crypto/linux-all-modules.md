@@ -95,12 +95,12 @@ the reference, fixed vectors and random ones together.
 | list_model | 30 | 29 (2) | 18,734 with the rule; 5,580 with Kotlin | 0; 13 as documented | 5,780 (2) with the rule | 0 | verify.md | against Kotlin 0.30 to 2.5 (7) |
 | sjson | 10 | not in a report | 4,971,109 | 0 | not in a report | | | 0.14 to 0.96; **1.16** (sjson.md) |
 | cryp | 3 | not in a report | through the four below | | | | |  |
-| blob | 3 | not in a report | 5,999 | 0 | 333 vectors, 5,000 random (3) | 0 | phase-6/seam.md | SLOW 0.52 to 1.79, and 13 |
-| share | 4 | not in a report | 6,296 | 0 | 432 and 5,000 (3) | 0 | phase-6/seam.md | SLOW 0.89 to 1.17 |
+| blob | 3 | not in a report | 5,999 | 0 | 333 vectors, 5,000 random (3) | 0 | phase-6/seam.md | 0.52 to 0.98 (seam-modules.md) |
+| share | 4 | not in a report | 6,296 | 0 | 432 and 5,000 (3) | 0 | phase-6/seam.md | 0.80 to 1.01 (seam-modules.md) |
 | device | 5 | not in a report | 6,596 | 0 | 532 and 5,000 (3) | 0 | phase-6/seam.md | 0.91 to 0.95 |
-| vaults | 4 | not in a report | 6,269, and 6,672,384 names | 0 | 423 and 5,000 (3), and 6,672,384 names | 0 | phase-6/seam.md | SLOW 0.64 to 1.06, and 6 and 13 |
+| vaults | 4 | not in a report | 6,269, and 6,672,384 names | 0 | 423 and 5,000 (3), and 6,672,384 names | 0 | phase-6/seam.md | SLOW 0.15 to 1.01 (seam-modules.md) |
 | quick | 9 | none run | 11,659,183 (earlier today) | 0 | none run | | quick.md | 0.15 to 0.98; two of 10 and 19 ns over (quick.md) |
-| pqid | 9 | see pqid.md | 748,298 | 0 | 748,298 | 0 | HANDOFF.md | SLOW 1.13 to 1.83 |
+| pqid | 9 | see pqid.md | 748,298 | 0 | 748,298 | 0 | HANDOFF.md | SLOW 0.70 to 1.06 (pqid.md) |
 | xchacha | 12 | 12 | 1,000,000, one seed | 0 | 2,500,000, two seeds | 0 | xchacha.md | 0.16 to 0.71; HChaCha20 alone 1.24 |
 | helpers/relay, mcp | 44 (4) | see helpers.md | 300 sessions, 7,934 lines, with the Rust | 0 | 600 sessions, 16,231 lines, with the Swift | 0 | helpers.md | not measured (7) |
 | helpers/native_host | 44 (4) | " | 300 sessions, 7,129 messages, with the Rust; 200 to `vulti-host` | 0 | 300 sessions, 6,676, with the Swift; 1,500 to `vulti-host` | 0 | helpers.md | not measured (7) |
@@ -143,15 +143,13 @@ but for one case of `blood-mcp` ("For the owner"). `usage`, `login_page`, `behin
 
 | Module | Operations |
 |---|---|
-| vaults | `normalize` 13.5 (3.6 us against 0.3), `split_qr` 6.0 (3.9 us against 0.7), `derive` 1.06 |
-| blob | `folder_path` 13 (3.4 us against 0.3), 1 KB sealed 1.70 and opened 1.79 (10 us against 6) |
+| vaults | `derive`, `derive_decoy` 1.01: the seam's calls. (13.5 and 6.0 were the benchmark's own calls, on Blood's side only: seam-modules.md) |
 | health | `estimate_bits` of 13 characters 4.3 (0.09 ms against 0.02), `breach_prefixes` 1.07 to 1.13; `analyze` of no logins 0.07 ms where the Rust takes well under a microsecond |
 | picture | `conv_decode` of 0 bits, the call alone, 2.0 (0.7 us more); fft 1.09 to 1.11, xcorr, blur by 2, resize and whiten 1.04 to 1.09 |
-| pqid | `sign` 1.83, `public` 1.44, `verify` 1.13: ML-DSA and P-384 copies older than their faster sources, not mine to resync |
+| pqid | `public` 1.06: `blood/mldsa`'s key generation (pqid.md) |
 | item | `from_wifi_qr` 1.64, `kinds` 1.26, `json` of a large ID 1.25, `search_text` of it 1.05, `json` of a card 1.06 |
 | genpass | `password_bits` 1.55, `generate_password` 1.28, `strength_line` and `human_duration` 1.19 (all under 0.1 us apart) |
 | merge | 20 KB of notes 1.05 to 1.37, one login 1.24, edits apart 1.12 to 1.98, `combine` 1.10 to 1.15 |
-| share | `digest` 1.17, `note_open` 1.10, `note_seal` 1.01 |
 | code_import, totp, behind, idscan, picture_gallery, picture_key | `plan` 1.11; `join` 1.10 and three at 1.01 to 1.04; `of_devices` 1.03; 1.00 to 1.04; five pictures 1.02 to 1.06; `embed` 1.06 to 1.10 |
 
 The new JSON reader is not the cause: `merge`, `item`, `code_import`, `csv`, `health` and

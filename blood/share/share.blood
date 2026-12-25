@@ -124,12 +124,26 @@ pub fn digest(parts: [[u8]]) -> str needs { share.cryp.Vc } fails { share.cryp.E
     }
 }
 
+/// Short parts go to the hash together: each `update` is a call over the seam.
 fn feed(h: share.cryp.Hash, parts: [[u8]]) needs { share.cryp.Vc } fails { share.cryp.Error } {
-    h.update(b"vulti/shared-digest/v1")?
+    let held: [u8; 4096] = [0; 4096]
+    // Logins, copied.
+    defer std.mem.volatile_zero(mut held)
+    let n = std.slice.copy_bytes(mut held, b"vulti/shared-digest/v1")
     for p in parts {
-        let n = std.bytes.Bytes.with_capacity(8)
-        n.push_u64_be(p.len())
-        h.update(n)?
-        h.update(p)?
+        if n + 8 + p.len() > held.len() {
+            h.update(held[..n])?
+            n = 0
+        }
+        std.bytes.store_u64_be_slice(mut held, n, p.len())
+        n += 8
+        if p.len() > held.len() - 8 {
+            h.update(held[..n])?
+            h.update(p)?
+            n = 0
+        } else {
+            n += std.slice.copy_bytes(mut held[n..], p)
+        }
     }
+    h.update(held[..n])?
 }

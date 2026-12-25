@@ -86,6 +86,35 @@ fn notes_that_are_not_utf8() {
     assert_eq!(differ, 0);
 }
 
+/// Blood hands the hash short parts together, 4096 bytes at most: every way
+/// that such a block can end, with the 22 bytes of the label and the 8 of each
+/// length in it.
+#[test]
+fn a_digest_does_not_depend_on_how_its_parts_go_over() {
+    let Some(blood) = MODULE.blood() else { return };
+    let rust = MODULE.direct();
+    let mut r = Rng::new(6);
+    let (mut n, mut differ) = (0, 0);
+    let edges = [0, 1, 4079, 4080, 4081, 4087, 4088, 4089, 4096, 9000];
+    for first in (0..3).chain(4040..4100) {
+        for second in edges {
+            for third in [0, 5, 4088, 4089] {
+                let mut f = vb_kit::Frame::new();
+                f.u32(3);
+                [first, second, third].iter().for_each(|k| {
+                    f.bytes(&r.bytes(*k));
+                });
+                let c = Case::new("digest", vec![b(f.into_vec())]);
+                n += 1;
+                differ += (MODULE.answer(&blood, &c) != MODULE.answer(&rust, &c)) as u32;
+                assert!(blood.take_trap().is_none());
+            }
+        }
+    }
+    println!("digests at the edges of a block: {n}, {differ} differ");
+    assert_eq!(differ, 0);
+}
+
 /// What was sealed, and the key's answer, once the caller has wiped its own
 /// buffers: neither Blood nor Rust has a copy.
 #[test]
@@ -104,6 +133,9 @@ fn no_secret_is_left_in_memory() {
     let secrets = |x: Vec<u8>| [("package", Secret::Known(plain.clone())), ("answer", Secret::Known(x))];
     left.extend(MODULE.leaks(out, "seal", &seal, &secrets(x(&sealed))));
     left.extend(MODULE.leaks(out, "open", &open("open", 1, &plain, b"wipe"), &secrets(x(&sealed))));
+    // The shared logins themselves.
+    let digest = Case::new("digest", vec![b([&[1, 0, 0, 0][..], &300u32.to_le_bytes(), &plain].concat())]);
+    left.extend(MODULE.leaks(out, "digest", &digest, &[("login", Secret::Known(plain.clone()))]));
     // Short enough to lie in a `str` itself, long, and with escapes.
     for (what, n, more) in [("short", 16, ""), ("long", 60, ""), ("escaped", 16, "\"\n\u{1}"), ("long-escaped", 60, "\\\t")] {
         let [site, user, by] = [2, 3, 4].map(|s| vc_kit::secret(n, s) + more);
