@@ -261,8 +261,11 @@ impl Rng {
     }
 
     /// The generator of case `i` under `seed`: any case replays alone.
+    /// VQ_SEED (default 0) gives every test other cases.
     pub fn for_case(seed: u64, i: u64) -> Self {
-        Rng::new(seed ^ i.wrapping_mul(0xd6e8_feb8_6659_fd93).rotate_left(17))
+        static OTHER: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+        let other = *OTHER.get_or_init(|| std::env::var("VQ_SEED").map_or(0, |v| v.parse().unwrap()));
+        Rng::new(other.wrapping_mul(0x9e6c_63d0_876a_3f6b) ^ seed ^ i.wrapping_mul(0xd6e8_feb8_6659_fd93).rotate_left(17))
     }
 
     pub fn u64(&mut self) -> u64 {

@@ -3,6 +3,62 @@
 EXPERIMENT, 2026-12-25. Nothing here ships; no existing code, format or
 parameter was changed.
 
+## Speed against Rust (Linux x86-64, later on 2026-12-25)
+
+**State: SLOW**: `public()` is 1.05 to 1.10 of Rust, and that is the key
+generation of `blood/mldsa`, not this wrapper. Signing is even, verifying 0.70.
+
+`blood/pqid` was resynced to the ML-DSA of `adfa52f`; nothing else in it
+changed. 4-core Xeon at 2.10 GHz (a shared cloud machine), release, `lto = true`
+on the Rust side, `VQ_RUNS=25`, three passes, own back end and clang in turn;
+microseconds, median pass:
+
+| Operation | Rust | Blood before | after | ratio | with `BLOOD_RELEASE_CC=clang` |
+|---|---|---|---|---|---|
+| `public()` | 81.7 | 1.44 of Rust | 86.8 | **1.06** (1.05-1.10) | 1.07 (1.07-1.08) |
+| `sign`, 64-byte message | 293.9 | 1.83 of Rust | 299.7 | **1.01** (0.99-1.02) | 0.95 (0.94-0.97) |
+| `verify` | 85.4 | 1.13 of Rust | 59.3 | 0.70 (0.69-0.71) | 0.70 |
+
+**Why `public()` is still over 1.00.** On this machine `harness-mldsa`'s own
+benchmark gives key generation alone 84.3 against 81.5 us, 1.03, where
+`reports/crypto/mldsa.md` has 0.68. Called from C with the same seed every time
+it takes 58-59 us, with another seed each time 82: `eta_block` has a branch for
+each half-byte of the stream, taken 9 times in 16 as the seed has it. Repeating
+one seed lets the processor learn the pattern. A real key is made from a seed
+seen once, so the slower figure is the honest one.
+
+`reports/crypto/mldsa-eta-block.patch` is a tried cure for the owner of
+`blood/mldsa`, **not applied**: the block's half-bytes are always written and
+only counted when kept, as `take_block` already does for the matrix. Key
+generation then takes 59 us with changing seeds, which should put `public()`
+near 0.77 of Rust and take the same 23 us off every signature (worked out, not
+measured in this package). `harness-mldsa` with it: 2,466,994 comparisons, 0
+mismatches, known answers pass. Not done with it: ACVP (needs its files), taint,
+machine code, residue, broken copies, clang. To weigh: the branch on a
+secret-derived half-byte becomes an address that depends on how many were
+thrown away before it. Both tell the same thing, which positions were refused,
+which every implementation of the standard shows; it is still an address made
+from a secret, and that is the owner's to accept.
+
+Reruns on the resynced copy:
+
+- Differential, 748,298 comparisons each: seed 0, seed 20261225 (`VQ_SEED`, new:
+  other cases in every test) and the clang build with seed 0: 0 mismatches.
+  Known answers pass. `blood test` 9 of 9.
+- Broken copies A to E, now a script (`harness-pqid/broken.sh`) at 5% of the
+  counts: all five caught, and the unchanged control passes.
+- Taint, `harness-pqid/src/bin/secrets.rs` under valgrind, both back ends: the
+  places are in `eta_block`, `sample_uniform4` (public rho), `sample_in_ball`
+  (the challenge) and the signing loop, which is inlined into
+  `PqIdentity.sign_in`: 26 places there. These are the places
+  `reports/crypto/mldsa.md` accepts. None is the wrapper's own. The new machine
+  code of the wrapper was not read again on x86-64.
+- Residue on the stack, both back ends: of the seed, rho', K, s1 (packed and as
+  coefficients), the randomness and rho'' nothing is left after `public` or four
+  signatures: 0 whole copies, longest run 0, 0 bytes in all. The Rust leaves
+  whole copies of K, rho', rho'', the randomness and s1 (the standard's names;
+  for the owner). Registers and the heap were not searched.
+
 ## Result
 
 The whole module was ported and it agrees with the Rust
@@ -19,7 +75,7 @@ dependency, not written) on every case tried:
 | Wrong lengths: seeds of 0..200 bytes and longer, keys of 0..40 and 1900..2000 bytes and others, signatures of every length 0..3500 and longer | 3,861 (9,548 comparisons) | 0 |
 | Known answers (three rows, both contexts), asserted against the Rust module and against Blood | 3 | 0 |
 
-No Blood call trapped. Speed is 1.3x to 1.5x the Rust module's time. Making
+No Blood call trapped. Speed then was 1.3x to 1.5x the Rust module's time. Making
 the key pair again from the seed is about a quarter of every signature.
 
 Fitness: good enough to stand in for `pq_identity.rs` **inside the
@@ -193,7 +249,7 @@ What could not be verified:
 - The caller's copy of a seed handed to `from_seed`/`from_slice` is the
   caller's to wipe, as in the Rust.
 
-## Speed and size
+## Speed and size on the Mac, before the resync
 
 Apple M5 Max, release, Blood 0.0.22 against the Rust module (libcrux-ml-dsa
 0.0.12 portable underneath), `lto = true`. Median of 15 runs, each the mean
@@ -254,4 +310,6 @@ CARGO_TARGET_DIR=../target/m-pqid cargo build --offline --release && ../target/m
 ```
 
 `VQ_SCALE=10` runs a tenth of the counts; `VQ_BLOOD_LIB_DIR` points the
-harness at another build of the Blood library.
+harness at another build of the Blood library; `VQ_SEED` gives other cases.
+`harness-pqid/broken.sh <folder>`; `secrets residue`; `harness-ct/tools/taint.py
+<secrets> blood`.

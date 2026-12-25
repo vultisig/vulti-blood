@@ -1,0 +1,26 @@
+--- a/blood/mldsa/poly.blood
++++ b/blood/mldsa/poly.blood
+@@ -376,13 +376,22 @@
+ @overflow(wrap)
+ fn eta_block(mut r: Poly, n0: u64, s: [u64; 100], l: u64) -> u64 {
+     let n: u64 = n0
++    let out: [u8; 512] = [0; 512]
++    let m: u64 = 0
+     for i in 0..17u64 {
+         let w: u64 = s[4 * i + l]
+         for _ in 0..16u64 {
+-            n = take_half(mut r, n, (w & 15).to_i32())
++            let z: u64 = w & 15
++            out[m & 511] = z.to_u8()
++            m = m + ((z - 9) >> 63)
+             w = w >> 4
+         }
+     }
++    let k: u64 = 0
++    while k < m && n < 256 { r.c[n] = 4 - out[k & 511].to_i32()
++        n = n + 1
++        k = k + 1 }
++    std.mem.volatile_zero(mut out)
+     n
+ }
+ 
