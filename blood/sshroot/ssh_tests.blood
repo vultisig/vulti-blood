@@ -1,0 +1,245 @@
+// Tests of ssh.blood: the unit tests of vulti-core's ssh.rs under their
+// own names, and a few edges of the parts written out by hand here (base64,
+// white space). Test data only: no key here is anybody's.
+namespace sshroot.ssh
+
+fn unhex(s: str) -> Vec<u8> { std.enc.hex_decode_vec(s) ?? [] }
+
+fn filled(n: u64, b: u8) -> Vec<u8> {
+    let v = std.Vec.zeroed_u8(n)
+    for i in 0..n { v[i] = b }
+    v
+}
+
+fn key32(b: u8) -> [u8; 32] { [b; 32] }
+
+fn t_login(user: [u8], method: str, kind: str, key: [u8], host: Option<Vec<u8>>) -> std.bytes.Bytes {
+    let d = std.bytes.Bytes.new()
+    put(mut d, filled(32, 7))
+    d.push_byte(50)
+    put(mut d, user)
+    put(mut d, "ssh-connection")
+    put(mut d, method)
+    d.push_byte(1)
+    put(mut d, kind)
+    put(mut d, key)
+    if host is .Some(h) { put(mut d, h) }
+    d
+}
+
+fn t_sshsig(name: [u8], hash: str, len: u64) -> std.bytes.Bytes {
+    let d = std.bytes.Bytes.new()
+    d.push_str("SSHSIG")
+    put(mut d, name)
+    put(mut d, "")
+    put(mut d, hash)
+    put(mut d, filled(len, 9))
+    d
+}
+
+fn parse_err(data: [u8], key: [u8]) -> Option<sshroot.Error> {
+    let r: Option<sshroot.Error> = try { let _ = Signable.parse(data, key)?; .None } catch { e => .Some(e) }
+    r
+}
+
+fn key_err(blob: [u8]) -> Option<sshroot.Error> {
+    let r: Option<sshroot.Error> = try { let _ = key_type(blob)?; .None } catch { e => .Some(e) }
+    r
+}
+
+fn line_err(line: str) -> Option<sshroot.Error> {
+    let r: Option<sshroot.Error> = try { let _ = authorized_key_blob(line)?; .None } catch { e => .Some(e) }
+    r
+}
+
+fn check_err(s: Signable, public: [u8; 32]) -> Option<sshroot.Error> {
+    let r: Option<sshroot.Error> = try { s.check_ed25519(public)?; .None } catch { e => .Some(e) }
+    r
+}
+
+test "a_sign_in_is_signable_only_for_the_key_it_names" {
+    let key = ed25519_blob(key32(1))
+    let other = ed25519_blob(key32(2))
+    let data = t_login("git", "publickey", ED25519, key.view_of(), .None)
+    let s = Signable.parse(data.view_of(), key.view_of())?
+    match s.what() {
+        .Login { user, host_key } => {
+            assert user == "git"
+            assert host_key.is_none()
+        },
+        .Signature { name: _ } => { assert false },
+    }
+    assert std.bytes.eq(s.bytes(), data.view_of())
+    assert parse_err(data.view_of(), other.view_of()) == Option.Some(sshroot.Error.NotSignable)
+    assert check_err(s, key32(1)) == Option.None
+    assert check_err(s, key32(2)) == Option.Some(sshroot.Error.NotSignable)
+
+    let bound = t_login("root", HOST_BOUND, ED25519, key.view_of(), .Some(unhex(std.enc.hex_str(other.view_of()))))
+    let b = Signable.parse(bound.view_of(), key.view_of())?
+    match b.what() {
+        .Login { user, host_key } => {
+            assert user == "root"
+            if host_key is .Some(h) { assert std.bytes.eq(h.view_of(), other.view_of()) } else { assert false }
+        },
+        .Signature { name: _ } => { assert false },
+    }
+}
+
+test "a_name_that_does_not_show_what_it_is_is_not_signable" {
+    let key = ed25519_blob(key32(1))
+    for c in [0xADu32, 0x61C, 0x180E, 0x200B, 0x200D, 0x200F, 0x202E, 0x2066, 0x3164, 0xFE0F, 0xFEFF, 0xE0041] {
+        let name = "ro"
+        std.text.push_char(mut name, std.text.Char(c))
+        name.push("ot")
+        let nb: [u8] = name
+        assert parse_err(t_login(nb, "publickey", ED25519, key.view_of(), .None).view_of(), key.view_of()) == Option.Some(sshroot.Error.NotSignable)
+        assert parse_err(t_sshsig(nb, "sha256", 32).view_of(), key.view_of()) == Option.Some(sshroot.Error.NotSignable)
+    }
+    for name in ["jürgen", "ольга", "由美", "svc_git-1.x"] {
+        assert parse_err(t_login(name, "publickey", ED25519, key.view_of(), .None).view_of(), key.view_of()) == Option.None
+    }
+}
+
+test "every range of hidden characters, at both ends and one past each" {
+    for (low, high) in HIDDEN {
+        assert hidden(low) && hidden(high)
+        assert !hidden(low - 1)
+        assert !hidden(high + 1)
+    }
+}
+
+test "a_signature_is_signable_under_its_namespace" {
+    let key = ed25519_blob(key32(1))
+    let s = Signable.parse(t_sshsig("git", "sha512", 64).view_of(), key.view_of())?
+    match s.what() {
+        .Signature { name } => { assert name == "git" },
+        .Login { user: _, host_key: _ } => { assert false },
+    }
+    // It names no key, so any key may sign it.
+    assert check_err(s, key32(5)) == Option.None
+    assert parse_err(t_sshsig("file", "sha256", 32).view_of(), key.view_of()) == Option.None
+}
+
+test "nothing_else_is_signable" {
+    let key = ed25519_blob(key32(1))
+    let k = key.view_of()
+    let good = t_login("git", "publickey", ED25519, k, .None)
+    let no = Option.Some(sshroot.Error.NotSignable)
+    let longer = t_login("git", "publickey", ED25519, k, .None)
+    longer.push_byte(0)
+    let other_service = std.bytes.Bytes.new()
+    put(mut other_service, filled(32, 7))
+    other_service.push_byte(50)
+    put(mut other_service, "git")
+    put(mut other_service, "ssh-userauth")
+    assert parse_err("", k) == no
+    assert parse_err("hello", k) == no
+    assert parse_err(good.view_of()[0..good.len() - 1], k) == no
+    assert parse_err(longer.view_of(), k) == no
+    assert parse_err(other_service.view_of(), k) == no
+    assert parse_err(t_login("git", "password", ED25519, k, .None).view_of(), k) == no
+    assert parse_err(t_login("git", "publickey", ECDSA_P256, k, .None).view_of(), k) == no
+    assert parse_err(t_login("a b", "publickey", ED25519, k, .None).view_of(), k) == no
+    assert parse_err(t_login("", "publickey", ED25519, k, .None).view_of(), k) == no
+    assert parse_err(t_login("git", "publickey", ED25519, k, .Some(unhex(std.enc.hex_str(k)))).view_of(), k) == no
+    assert parse_err(t_login("git", HOST_BOUND, ED25519, k, .None).view_of(), k) == no
+    assert parse_err(t_sshsig("git", "sha512", 32).view_of(), k) == no
+    assert parse_err(t_sshsig("git", "md5", 16).view_of(), k) == no
+    assert parse_err(t_sshsig("", "sha256", 32).view_of(), k) == no
+    assert parse_err(t_sshsig("two words", "sha256", 32).view_of(), k) == no
+    assert parse_err("SSHSIG", k) == no
+    assert parse_err(good.view_of(), "junk") == Option.Some(sshroot.Error.BadSshKey)
+    // Every cut of a good sign-in, and names at and past the longest.
+    for n in 0..good.len() { assert parse_err(good.view_of()[0..n], k) == no }
+    assert parse_err(t_login(filled(255, 97), "publickey", ED25519, k, .None).view_of(), k) == Option.None
+    assert parse_err(t_login(filled(256, 97), "publickey", ED25519, k, .None).view_of(), k) == no
+    assert parse_err(t_sshsig(filled(64, 97), "sha256", 32).view_of(), k) == Option.None
+    assert parse_err(t_sshsig(filled(65, 97), "sha256", 32).view_of(), k) == no
+}
+
+const G: str = "046b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c2964fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5"
+
+test "key_lines_round_trip" {
+    let blob = ed25519_blob(key32(3))
+    let line = authorized_key(blob.view_of(), "me@laptop\n")?
+    assert std.text.starts_with(line, "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI")
+    assert std.text.ends_with(line, " me@laptop")
+    assert std.bytes.eq(authorized_key_blob(line)?.view_of(), blob.view_of())
+    assert key_type(blob.view_of())? == Kind.Ed25519
+    assert words(authorized_key(blob.view_of(), "")?, 9).len() == 2
+
+    let ec = ecdsa_p256_blob(unhex(G))?
+    assert key_type(ec.view_of())? == Kind.EcdsaP256
+    let eline = authorized_key(ec.view_of(), "mac")?
+    assert std.text.starts_with(eline, "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTY")
+    assert std.bytes.eq(authorized_key_blob(eline)?.view_of(), ec.view_of())
+
+    let bad = Option.Some(sshroot.Error.BadSshKey)
+    let e: Option<sshroot.Error> = try { let _ = ecdsa_p256_blob(filled(65, 4))?; .None } catch { e => .Some(e) }
+    assert e == bad
+    assert key_err(ec.view_of()[0..ec.len() - 1]) == bad
+    assert line_err("ssh-rsa AAAA") == bad
+    assert line_err("") == bad
+    assert line_err("ssh-ed25519") == bad
+    // The type word must be the blob's.
+    let (_, b1) = words(eline, 2)[1]
+    let (b0, _) = words(eline, 2)[1]
+    let eb: [u8] = eline
+    let swapped = "ssh-ed25519 ${std.text.from_utf8_lossy(eb[b0..b1])}"
+    assert line_err(swapped) == bad
+}
+
+test "mpints_are_minimal_and_positive" {
+    assert std.bytes.eq(mpint([0u8, 0, 0x7f]).view_of(), [0x7fu8])
+    assert std.bytes.eq(mpint([0x80u8, 1]).view_of(), [0u8, 0x80, 1])
+    assert mpint([0u8, 0]).len() == 0
+}
+
+test "base64: every length, there and back" {
+    assert base64("") == ""
+    assert base64("f") == "Zg=="
+    assert base64("fo") == "Zm8="
+    assert base64("foo") == "Zm9v"
+    assert base64("foobar") == "Zm9vYmFy"
+    for n in 0..70 {
+        let v = std.Vec.zeroed_u8(n)
+        for i in 0..n { v[i] = ((i * 37 + n * 11) & 255).to_u8() }
+        let text = base64(v)
+        let tb: [u8] = text
+        if unbase64(tb) is .Some(b) { assert std.bytes.eq(b.view_of(), v) } else { assert false }
+    }
+    // align-core's reading: a letter too many is read past.
+    if unbase64("Zm9vA") is .Some(b) { assert std.bytes.eq(b.view_of(), "foo") } else { assert false }
+    assert unbase64("Zm9*").is_none()
+    assert unbase64("Zm=v").is_none()
+}
+
+test "agent_frames" {
+    assert agent_request([11u8]) is .Identities
+    assert agent_request([11u8, 0]) is .Other
+    assert agent_request("") is .Other
+    assert agent_request([17u8, 1, 2]) is .Other
+    let sign = std.bytes.Bytes.new()
+    sign.push_byte(13)
+    put(mut sign, "key")
+    put(mut sign, "data")
+    sign.push_u32_be(0)
+    match agent_request(sign.view_of()) {
+        .Sign { key, data } => {
+            assert std.bytes.eq(key.view_of(), "key")
+            assert std.bytes.eq(data.view_of(), "data")
+        },
+        _ => { assert false },
+    }
+    assert agent_request(sign.view_of()[0..sign.len() - 1]) is .Other
+
+    assert std.bytes.eq(agent_failure().view_of(), [0u8, 0, 0, 1, 5])
+    assert agent_body_length([0u8, 0, 0, 1]) == Option.Some(1)
+    assert agent_body_length([0u8, 0, 0, 0]) == Option.None
+    assert agent_body_length([0u8, 4, 0, 0]) == Option.Some(262144)
+    assert agent_body_length([0u8, 4, 0, 1]) == Option.None
+    assert agent_body_length([0u8, 0, 1]) == Option.None
+    let list = agent_identities([Identity { blob: owned("blob"), comment: "c" }])
+    assert std.bytes.eq(list.view_of(), [0u8, 0, 0, 18, 12, 0, 0, 0, 1, 0, 0, 0, 4, 98, 108, 111, 98, 0, 0, 0, 1, 99])
+    assert std.bytes.eq(agent_signature("sig").view_of(), [0u8, 0, 0, 8, 14, 0, 0, 0, 3, 115, 105, 103])
+}

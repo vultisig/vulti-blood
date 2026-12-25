@@ -1,0 +1,329 @@
+// Tests of root.blood: vulti-core's tests/frost.rs under its own names.
+// Every signature is checked by std.crypto's Ed25519, which knows nothing
+// of how it was made. TEST KEYS ONLY: roots are dealt here from a counter.
+//
+// Dealing (sharing.rs) and emergency.rs are not in this package, so: a
+// reshare is another line through the same root, not reshare_deal's; and
+// `two_devices_make_a_root_for_every_member` and
+// `the_emergency_key_carries_its_share_of_the_root` are not here.
+namespace sshroot.root
+
+const T_KEY: [u8; 16] = [7; 16]
+const T_OTHER: [u8; 16] = [8; 16]
+
+/// 64 bytes nobody should ever use again.
+fn t_random(n: u64) -> [u8; 64] {
+    let b: [u8; 8] = [0; 8]
+    std.bytes.store_u64_le_slice(mut b, 0, n)
+    std.crypto.sha512(b)
+}
+
+fn t_scalar(n: u64) -> sshroot.frost.scalar.Sc { sshroot.frost.scalar.from_wide(t_random(n)) }
+
+/// f(id) of the line `a + b x`, as bytes.
+fn t_share(a: sshroot.frost.scalar.Sc, b: sshroot.frost.scalar.Sc, id: u8) -> [u8; 32] {
+    let s = sshroot.frost.scalar.add(a, sshroot.frost.scalar.mul(b, sshroot.frost.scalar.from_u64(id.to_u64())))
+    let out: [u8; 32] = [0; 32]
+    sshroot.frost.scalar.encode(s, mut out)
+    out
+}
+
+fn t_point(s: [u8; 32]) -> [u8; 32] {
+    let out: [u8; 32] = [0; 32]
+    sshroot.frost.edwards.compress(sshroot.frost.edwards.mul_base(sshroot.frost.scalar.from_bytes_mod_order(s)), mut out)
+    out
+}
+
+/// The root whose secret is scalar `root`, dealt with the slope `slope` to
+/// members 1..=n; its public half, and member `me`'s share.
+fn t_public(root: u64, slope: u64, epoch: u32, n: u8) -> PublicShares fails { sshroot.Error } {
+    let a = t_scalar(root)
+    let b = t_scalar(slope)
+    let ms: Vec<Member> = []
+    for i in 1..n.to_u64() + 1 { ms.push(Member { id: i.to_u8(), point: t_point(t_share(a, b, i.to_u8())) }) }
+    PublicShares.new(epoch, 2, t_point(t_share(a, b, 0)), ms, [])?
+}
+
+fn t_root(root: u64, slope: u64, epoch: u32, n: u8, me: u8) -> RootShare fails { sshroot.Error } {
+    RootShare.new(me, t_share(t_scalar(root), t_scalar(slope), me), t_public(root, slope, epoch, n)?)?
+}
+
+fn t_put(mut out: std.bytes.Bytes, s: [u8]) {
+    out.push_u32_be(s.len().to_u32())
+    out.push_bytes(s)
+}
+
+fn t_login(key: [u8; 32]) -> std.bytes.Bytes {
+    let d = std.bytes.Bytes.new()
+    let session: [u8; 32] = [3; 32]
+    t_put(mut d, session)
+    d.push_byte(50)
+    t_put(mut d, "git")
+    t_put(mut d, "ssh-connection")
+    t_put(mut d, "publickey")
+    d.push_byte(1)
+    t_put(mut d, "ssh-ed25519")
+    t_put(mut d, sshroot.ssh.ed25519_blob(key).view_of())
+    d
+}
+
+fn t_commit_signature() -> std.bytes.Bytes {
+    let d = std.bytes.Bytes.new()
+    d.push_str("SSHSIG")
+    t_put(mut d, "git")
+    t_put(mut d, "")
+    t_put(mut d, "sha512")
+    t_put(mut d, std.crypto.sha512("tree 1234\n"))
+    d
+}
+
+/// tests/frost.rs `sign`: a signature by two devices, as they make one.
+fn t_sign(asker: RootShare, other: RootShare, key_id: [u8], data: [u8], random: u64) -> [u8; 64] fails { sshroot.Error } {
+    let key = sshroot.ssh.ed25519_blob(public_key(asker.public(), key_id)?)
+    let message = sshroot.ssh.Signable.parse(data, key.view_of())?
+    let mine: [u8; 64] = [0; 64]
+    let nonces = commit(asker, key_id, t_random(random), mut mine)?
+    // The other device parses the bytes itself.
+    let answer: Option<Cosigned> = .None
+    let failed: Option<sshroot.Error> = try {
+        let key2 = sshroot.ssh.ed25519_blob(public_key(other.public(), key_id)?)
+        let message2 = sshroot.ssh.Signable.parse(data, key2.view_of())?
+        answer = .Some(cosign(other, key_id, message2, asker.id(), mine, t_random(random + 1))?)
+        .None
+    } catch { e => .Some(e) }
+    if failed is .Some(e) {
+        nonces.discard()
+        fail e
+    }
+    let .Some(theirs) = answer else {
+        nonces.discard()
+        fail .SignFailed
+    }
+    let commitments = Parts.new()
+    commitments.insert(asker.id(), mine)
+    commitments.insert(other.id(), theirs.commitment)
+    let own = sign_share(asker, key_id, message, commitments, move nonces)?
+    let shares = Parts.new()
+    shares.insert(asker.id(), own)
+    shares.insert(other.id(), theirs.share)
+    aggregate(asker.public(), key_id, message, commitments, shares)?
+}
+
+fn t_err(asker: RootShare, other: RootShare, key_id: [u8], data: [u8], random: u64) -> Option<sshroot.Error> {
+    let r: Option<sshroot.Error> = try { let _ = t_sign(asker, other, key_id, data, random)?; .None } catch { e => .Some(e) }
+    r
+}
+
+/// Members 1, 2 and 3 of one root. Linear, as they are.
+linear struct Three { one: RootShare, two: RootShare, three: RootShare }
+
+fn t_member(root: u64, slope: u64, epoch: u32, me: u8) -> RootShare {
+    let made: Option<RootShare> = try { .Some(t_root(root, slope, epoch, 3, me)?) } catch { _ => .None }
+    // The deals here are good: a failure is a trap.
+    assert made.is_some()
+    let .Some(s) = move made else { return t_member(root, slope, epoch, me) }
+    s
+}
+
+fn t_three(root: u64, slope: u64, epoch: u32) -> Three {
+    Three { one: t_member(root, slope, epoch, 1), two: t_member(root, slope, epoch, 2), three: t_member(root, slope, epoch, 3) }
+}
+
+fn Three.wipe(move t: Three) {
+    let Three { one, two, three } = move t
+    one.wipe()
+    two.wipe()
+    three.wipe()
+}
+
+fn t_verifies(key: [u8; 32], data: [u8], signature: [u8; 64]) -> bool {
+    std.crypto.ed25519_verify_bytes(key, data, signature) == std.crypto.SignatureCheck.Valid
+}
+
+fn any_two(t: Three) fails { sshroot.Error } {
+    let key = public_key(t.one.public(), T_KEY)?
+    assert public_key(t.two.public(), T_KEY)? == key
+    assert public_key(t.three.public(), T_KEY)? == key
+    let a = t_login(key)
+    let b = t_commit_signature()
+    for round in 0..2 {
+        let data = if round == 0 { a.view_of() } else { b.view_of() }
+        let s12 = t_sign(t.one, t.two, T_KEY, data, 100)?
+        let s21 = t_sign(t.two, t.one, T_KEY, data, 102)?
+        let s13 = t_sign(t.one, t.three, T_KEY, data, 104)?
+        let s32 = t_sign(t.three, t.two, T_KEY, data, 106)?
+        assert t_verifies(key, data, s12)
+        assert t_verifies(key, data, s21)
+        assert t_verifies(key, data, s13)
+        assert t_verifies(key, data, s32)
+        assert !t_verifies(key, "other", s12)
+    }
+}
+
+test "any_two_devices_sign_and_plain_ed25519_verifies" {
+    let t = t_three(1, 2, 0)
+    let e: Option<sshroot.Error> = try { any_two(t)?; .None } catch { e => .Some(e) }
+    t.wipe()
+    assert e == Option.None
+}
+
+fn moved_by_hash(t: Three) fails { sshroot.Error } {
+    let root = t.one.public().group_public()
+    // H("vulti/ssh-key/v1", R, key id), every part length-prefixed.
+    let pre = std.bytes.Bytes.new()
+    t_put(mut pre, "vulti/ssh-key/v1")
+    t_put(mut pre, root)
+    t_put(mut pre, T_KEY)
+    let h = sshroot.frost.scalar.from_wide(std.crypto.sha512(pre.view_of()))
+    let sum = sshroot.frost.scalar.add(t_scalar(1), h)
+    let want: [u8; 32] = [0; 32]
+    sshroot.frost.edwards.compress(sshroot.frost.edwards.mul_base(sum), mut want)
+    assert public_key(t.one.public(), T_KEY)? == want
+    // Another id is another key, and neither signs for the other.
+    let other = public_key(t.one.public(), T_OTHER)?
+    assert other != want
+    let data = t_commit_signature()
+    let s = t_sign(t.one, t.two, T_KEY, data.view_of(), 200)?
+    assert t_verifies(want, data.view_of(), s)
+    assert !t_verifies(other, data.view_of(), s)
+    let short: [u8; 15] = [1; 15]
+    let long: [u8; 17] = [1; 17]
+    let e: Option<sshroot.Error> = try { let _ = public_key(t.one.public(), short)?; .None } catch { e => .Some(e) }
+    assert e == Option.Some(sshroot.Error.Malformed)
+    let e2: Option<sshroot.Error> = try { let _ = public_key(t.one.public(), long)?; .None } catch { e => .Some(e) }
+    assert e2 == Option.Some(sshroot.Error.Malformed)
+}
+
+test "a_key_is_the_root_moved_by_a_hash_of_its_id" {
+    let t = t_three(1, 2, 0)
+    let e: Option<sshroot.Error> = try { moved_by_hash(t)?; .None } catch { e => .Some(e) }
+    t.wipe()
+    assert e == Option.None
+}
+
+fn other_key_refused(t: Three) fails { sshroot.Error } {
+    let other = public_key(t.one.public(), T_OTHER)?
+    // The bytes name key `other`; the request says to use key T_KEY.
+    let data = t_login(other)
+    let message = sshroot.ssh.Signable.parse(data.view_of(), sshroot.ssh.ed25519_blob(other).view_of())?
+    let mine: [u8; 64] = [0; 64]
+    let n = commit(t.one, T_KEY, t_random(300), mut mine)?
+    n.discard()
+    let e: Option<sshroot.Error> = try { let _ = cosign(t.two, T_KEY, message, 1, mine, t_random(301))?; .None } catch { e => .Some(e) }
+    assert e == Option.Some(sshroot.Error.NotSignable)
+    assert t_err(t.one, t.two, T_KEY, data.view_of(), 302) == Option.Some(sshroot.Error.NotSignable)
+    // And bytes that are no SSH request at all are never signable.
+    assert t_err(t.one, t.two, T_KEY, "pay mallory", 304) == Option.Some(sshroot.Error.NotSignable)
+}
+
+test "a_sign_in_for_another_key_is_refused_by_either_device" {
+    let t = t_three(1, 2, 0)
+    let e: Option<sshroot.Error> = try { other_key_refused(t)?; .None } catch { e => .Some(e) }
+    t.wipe()
+    assert e == Option.None
+}
+
+fn wrong_share(t: Three) fails { sshroot.Error } {
+    let key = public_key(t.one.public(), T_KEY)?
+    let data = t_commit_signature()
+    let message = sshroot.ssh.Signable.parse(data.view_of(), sshroot.ssh.ed25519_blob(key).view_of())?
+    let c: [u8; 64] = [0; 64]
+    let first = commit(t.one, T_KEY, t_random(400), mut c)?
+    let co: Option<Cosigned> = try { .Some(cosign(t.two, T_KEY, message, 1, c, t_random(401))?) } catch { _ => .None }
+    let theirs = co ?? Cosigned { commitment: [0; 64], share: [0; 32] }
+    let commitments = Parts.new()
+    commitments.insert(1, c)
+    commitments.insert(2, theirs.commitment)
+    let own = sign_share(t.one, T_KEY, message, commitments, move first)?
+    let shares = Parts.new()
+    shares.insert(1, own)
+    shares.insert(2, theirs.share)
+    assert t_verifies(key, data.view_of(), aggregate(t.one.public(), T_KEY, message, commitments, shares)?)
+    theirs.share[0] = theirs.share[0] ^ 1
+    shares.insert(2, theirs.share)
+    let e: Option<sshroot.Error> = try { let _ = aggregate(t.one.public(), T_KEY, message, commitments, shares)?; .None } catch { e => .Some(e) }
+    assert e == Option.Some(sshroot.Error.SignFailed)
+    let e2: Option<sshroot.Error> = try { let _ = cosign(t.one, T_KEY, message, 1, c, t_random(402))?; .None } catch { e => .Some(e) }
+    assert e2 == Option.Some(sshroot.Error.BadDeviceId)
+    // One commitment is not a signing set.
+    let n3 = commit(t.one, T_KEY, t_random(403), mut c)?
+    let alone = Parts.new()
+    alone.insert(1, c)
+    let e3: Option<sshroot.Error> = try { let _ = sign_share(t.one, T_KEY, message, alone, move n3)?; .None } catch { e => .Some(e) }
+    assert e3 == Option.Some(sshroot.Error.NotEnoughDevices { need: 2, have: 1 })
+    // Nonces made for one key do not sign with another.
+    let n4 = commit(t.one, T_KEY, t_random(404), mut c)?
+    let both = Parts.new()
+    both.insert(1, c)
+    both.insert(2, theirs.commitment)
+    let e4: Option<sshroot.Error> = try { let _ = sign_share(t.one, T_OTHER, message, both, move n4)?; .None } catch { e => .Some(e) }
+    assert e4 == Option.Some(sshroot.Error.SignFailed)
+    // Nonces behind another commitment than the one sent.
+    let n5 = commit(t.one, T_KEY, t_random(405), mut c)?
+    let e5: Option<sshroot.Error> = try { let _ = sign_share(t.one, T_KEY, message, commitments, move n5)?; .None } catch { e => .Some(e) }
+    assert e5 == Option.Some(sshroot.Error.SignFailed)
+}
+
+test "a_wrong_share_fails_and_a_device_cannot_co_sign_with_itself" {
+    let t = t_three(1, 2, 0)
+    let e: Option<sshroot.Error> = try { wrong_share(t)?; .None } catch { e => .Some(e) }
+    t.wipe()
+    assert e == Option.None
+}
+
+fn after_reshare(old: Three, fresh: Three) fails { sshroot.Error } {
+    let key = public_key(old.one.public(), T_KEY)?
+    assert public_key(fresh.three.public(), T_KEY)? == key
+    assert fresh.one.public().epoch() == old.one.public().epoch() + 1
+    let data = t_login(key)
+    assert t_verifies(key, data.view_of(), t_sign(fresh.three, fresh.one, T_KEY, data.view_of(), 500)?)
+    // The lost device's share makes nothing with a new one.
+    assert t_err(old.three, fresh.one, T_KEY, data.view_of(), 502) == Option.Some(sshroot.Error.SignFailed)
+    assert t_err(fresh.one, old.three, T_KEY, data.view_of(), 504) == Option.Some(sshroot.Error.SignFailed)
+}
+
+test "a_reshare_keeps_every_key_and_kills_the_lost_share" {
+    // Another line through the same root: what a reshare leaves.
+    let old = t_three(1, 2, 0)
+    let fresh = t_three(1, 3, 1)
+    let e: Option<sshroot.Error> = try { after_reshare(old, fresh)?; .None } catch { e => .Some(e) }
+    old.wipe()
+    fresh.wipe()
+    assert e == Option.None
+}
+
+test "root_context: the parts in order" {
+    let c = root_context([2u8, 9], 0x01020304, [1u8, 3])
+    let want = std.bytes.Bytes.new()
+    want.push_str("vulti/sign-root/v1")
+    want.push_bytes([2u8, 9, 1, 2, 3, 4, 1, 3])
+    assert std.bytes.eq(c.view_of(), want.view_of())
+}
+
+test "Parts and members: in the order of ids, a later entry replaces" {
+    let p = Parts.new()
+    p.insert(9, "nine")
+    p.insert(1, "one")
+    p.insert(200, "x")
+    p.insert(9, "NINE")
+    assert p.len() == 3
+    assert p.ids[0] == 1 && p.ids[1] == 9 && p.ids[2] == 200
+    assert std.bytes.eq(p.items[1].view_of(), "NINE")
+    assert p.has(200) && !p.has(2)
+}
+
+test "a share that is no scalar, points that are none: refused" {
+    let id: [u8; 32] = [0; 32]
+    id[0] = 1
+    // The identity, an x that is no curve point's, and a small-order point (y = 0).
+    let e: Option<sshroot.Error> = try { let _ = PublicShares.new(0, 2, id, [], [])?; .None } catch { e => .Some(e) }
+    assert e == Option.Some(sshroot.Error.BadPoint)
+    let zero: [u8; 32] = [0; 32]
+    let g = t_point(t_share(t_scalar(1), t_scalar(2), 0))
+    let e2: Option<sshroot.Error> = try { let _ = PublicShares.new(0, 2, g, [Member { id: 1, point: zero }], [])?; .None } catch { e => .Some(e) }
+    assert e2 == Option.Some(sshroot.Error.BadPoint)
+    let ff: [u8; 32] = [255; 32]
+    let p = PublicShares.new(0, 2, g, [Member { id: 1, point: g }], [])?
+    let made: Option<sshroot.Error> = try { let s = RootShare.new(1, ff, move p)?; s.wipe(); .None } catch { e => .Some(e) }
+    assert made == Option.Some(sshroot.Error.Malformed)
+}
