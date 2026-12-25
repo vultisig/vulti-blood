@@ -16,7 +16,6 @@
 set -eu
 cd "$(dirname "$0")/.."
 check=${1:-}
-bad=0
 d=blood/sync
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -25,7 +24,7 @@ put() {
     { printf '// A COPY of %s (harness-sync/sync-copies.sh): edit the source.\n' "$1"; cat; } > "$tmp/new"
     touch "$tmp/made/$(basename "$2")"
     if [ "$check" = --check ]; then
-        cmp -s "$tmp/new" "$2" || { echo "sync-copies: $2 is not a copy of $1" >&2; bad=1; }
+        cmp -s "$tmp/new" "$2" || { echo "sync-copies: $2 is not a copy of $1" >&2; : > "$tmp/bad"; }
     else
         cp "$tmp/new" "$2"
     fi
@@ -52,6 +51,8 @@ sed -e 's/^namespace login_page$/namespace sync.login_page/' \
 # A copy nothing makes any more.
 for f in $(grep -l '^// A COPY of' "$d"/*.blood); do
     [ -e "$tmp/made/$(basename "$f")" ] && continue
-    if [ "$check" = --check ]; then echo "sync-copies: $f is a copy no rule makes" >&2; bad=1; else rm "$f"; fi
+    if [ "$check" = --check ]; then echo "sync-copies: $f is a copy no rule makes" >&2; : > "$tmp/bad"; else rm "$f"; fi
 done
-exit $bad
+# (A file, not a variable: `put` runs at the end of a pipe, in a shell of its
+# own, and what it sets there is gone.)
+[ ! -e "$tmp/bad" ]

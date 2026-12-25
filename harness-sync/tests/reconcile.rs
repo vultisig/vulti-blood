@@ -1,6 +1,7 @@
 //! `reconcile`, `reconcile_copies`, `reconcile_merging` and `resolve` on logs
 //! of a few entries that meet each other: small sets of ids, sites, names,
 //! passwords and dates, so that every rule has its cases.
+use sha2::Digest;
 use vulti_core::blob::FileRef;
 use vulti_core::item::Item;
 use vulti_core::sync::{accepted_save_id, Resolution, VaultLog};
@@ -277,6 +278,59 @@ fn reconcile_and_resolve() {
                     let x = Entry { file: None, item: None, passkey: None, deleted: r.one_in(20), ..x };
                     log.add(&v.seal_authored(&serde_json::to_string(&x).unwrap(), AAD, r));
                     known.push(x);
+                }
+            }
+            if r.one_in(5) {
+                // A login, deleted or not, while a change waits for it or for
+                // its shared host as a whole; perhaps another on that host.
+                let hosts = ["acme.okta.com", "evil.okta.com", "okta.com", "bank.com"];
+                let (one, two) = (*r.pick(&hosts), *r.pick(&hosts));
+                let was = Entry { id: "sh0".into(), host: one.into(), updated_at: 100, ..Entry { username: "al".into(), password: password(r), ..Default::default() } };
+                let gone = Entry { id: "sh0".into(), deleted: true, updated_at: 100 + *r.pick(&[1, 2, 5]), ..Entry::default() };
+                let other = Entry { id: "sh1".into(), host: two.into(), password: password(r), updated_at: date(r), ..was.clone() };
+                let mut edit = Entry { id: "sh2".into(), host: (*r.pick(&[one, one, "okta.com", "okta.com.."])).into(), password: password(r), updated_at: 98 + r.below(8), edit_of: Some("al".into()), ..was.clone() };
+                if r.one_in(2) {
+                    edit.changes = vec!["password".into()];
+                }
+                match r.below(6) {
+                    0 => {
+                        // The Edit that a fold of `sh0` left (`fold_edit_id`).
+                        edit.updated_at = 100;
+                        let d = sha2::Sha256::digest(b"vulti/accepted/v1fold:sh0:100");
+                        edit.id = hex::encode(&d[..16]);
+                    }
+                    1 => {
+                        // An Add, and the deletion of the entry it became
+                        // before, dated about the same.
+                        edit.edit_of = None;
+                        let id = accepted_save_id(&edit, &[]);
+                        let marker = Entry { id, deleted: true, updated_at: edit.updated_at + 1 - r.below(3), ..Entry::default() };
+                        log.add(&v.seal_authored(&serde_json::to_string(&marker).unwrap(), AAD, r));
+                    }
+                    _ => {}
+                }
+                for e in [Some(was), r.one_in(2).then_some(gone), r.one_in(2).then_some(other)].into_iter().flatten() {
+                    log.add(&v.seal_authored(&serde_json::to_string(&e).unwrap(), AAD, r));
+                    known.push(e);
+                }
+                log.add(&v.public.seal_entry(&edit, r).unwrap());
+            }
+            if r.one_in(6) {
+                // Early copies of a login, as this version and as a released
+                // one names them, beside it; its host written in ways that one
+                // of the two reads as another site.
+                let hosts: &[&str] = *r.pick(&[&["acme.okta.com"][..], &["10.0.0.1", "10.0.0.01"], &["127.0.0.1", "127.1"], &["bank.com", "www.bank.com"]]);
+                let id_for = |host: &str| accepted_save_id(&Entry { host: host.into(), username: "al".into(), ..Entry::default() }, &[]);
+                for i in 0..2 + r.below(2) {
+                    let host = *r.pick(hosts);
+                    let id = match r.below(4) {
+                        0 => id_for(&vulti_core::sites::released_site(host).unwrap()),
+                        1 => id_for(host),
+                        _ => format!("typed{i}"),
+                    };
+                    let e = Entry { id, host: host.into(), username: "al".into(), file: None, item: None, passkey: None, deleted: false, ..an_entry(r) };
+                    log.add(&v.seal_authored(&serde_json::to_string(&e).unwrap(), AAD, r));
+                    known.push(e);
                 }
             }
             let now = if r.one_in(20) { date(r) } else { 100 + r.below(20) };
