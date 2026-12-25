@@ -545,6 +545,36 @@ fn a_message_is_answered_as_json_rpc() {
         .contains(r#""code":-32602,"message":"unknown tool vulti_get_password""#));
 }
 
+/// A name given again has the value given last, in the place it had first.
+#[test]
+fn a_name_given_twice_has_its_last_value() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let m = r#"{"id":5,"method":"x","params":{"name":"vulti_note","arguments":{"add":"one","login_id":"none","add":null,"login_id":"shop","a":1,"add":"two"}},"id":[7],"method":"tools/call"}"#;
+    let reply = w.frame(m);
+    assert!(reply.starts_with(r#"{"jsonrpc":"2.0","id":[7],"#), "{reply}");
+    assert_eq!(w.entry("shop").notes, "two");
+}
+
+/// The time a message takes grows with its length, not with its square: the
+/// other agents wait for it.
+#[test]
+fn a_message_of_many_names_is_read_in_time() {
+    let mut w = World::new(Vec::new());
+    let mut time = |n: usize| {
+        let names: Vec<String> = (0..n).map(|i| format!("\"{i:x}\":1")).collect();
+        let m = format!("{{\"id\":1,\"method\":\"ping\",{}}}", names.join(","));
+        let one = |w: &mut World| {
+            let at = std::time::Instant::now();
+            assert!(w.frame(&m).contains("result"));
+            at.elapsed()
+        };
+        (0..3).map(|_| one(&mut w)).min().unwrap()
+    };
+    let (few, many) = (time(4_000), time(64_000));
+    // 16 times the names; 256 times the work when each is looked up.
+    assert!(many < few * 80, "{few:?}, then {many:?}");
+}
+
 /// The table is a file: what it says of the core's own lists is true.
 #[test]
 fn the_tools_are_listed_with_what_they_take() {

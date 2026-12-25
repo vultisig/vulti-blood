@@ -178,6 +178,30 @@ fn quote(s: &str, out: &mut String) {
     out.push('"');
 }
 
+/// A name given twice keeps its first place and has its last value. (By
+/// sorting: a message of a hundred thousand names must not hold up the other
+/// agents, and looking each up among those before it did.)
+fn each_once(mut members: Vec<(Secret, Json)>) -> Vec<(Secret, Json)> {
+    let mut order: Vec<usize> = (0..members.len()).collect();
+    order.sort_by(|&a, &b| members[a].0.as_str().cmp(members[b].0.as_str()));
+    let mut again = vec![false; members.len()];
+    // Equal names are side by side now, in the order written.
+    let mut first = 0;
+    for (i, &at) in order.iter().enumerate() {
+        if i > 0 && members[at].0 == members[first].0 {
+            members[first].1 = std::mem::replace(&mut members[at].1, Json::Null);
+            again[at] = true;
+        } else {
+            first = at;
+        }
+    }
+    if again.contains(&true) {
+        let mut again = again.into_iter();
+        members.retain(|_| !again.next().unwrap_or(false));
+    }
+    members
+}
+
 struct Parser<'a> {
     text: &'a str,
     at: usize,
@@ -265,12 +289,9 @@ impl Parser<'_> {
             } else {
                 self.value()?
             };
-            match members.iter_mut().find(|(k, _)| **k == *key) {
-                Some(there) => there.1 = v,
-                None => members.push((key, v)),
-            }
+            members.push((key, v));
             if !self.more(b'}')? {
-                return Some(Json::Object(members));
+                return Some(Json::Object(each_once(members)));
             }
         }
     }
