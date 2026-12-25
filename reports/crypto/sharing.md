@@ -6,9 +6,9 @@
 13). **Correct: group, rng and sharing are ported and can be built on.** All of
 vulti-core's `sharing.rs` (commit 3f6bfc16) is in Blood on P-384, P-256 and
 Ed25519, its JSON forms included. It gave the same bytes, or the same error
-naming the same device, as the real module in 2,126,257 comparisons
-(1,700,765 on the first seed, 425,492 on the second), 566,315 of them
-refusals, **0 mismatches**. With group and rng: 6,031,057 comparisons, 0
+naming the same device, as the real module in 3,401,336 comparisons
+(1,700,765 on the first seed, 1,700,571 on the second), 906,012 of them
+refusals, **0 mismatches**. With group and rng: 9,712,164 comparisons, 0
 mismatches. The core's stored P-384 key generation (`known_answers.json`) is
 read, reproduced and written back byte for byte, and the three pins of
 dealings in its `hash_pins.rs` come out of Blood. Fourteen broken copies are
@@ -110,13 +110,13 @@ The code this describes is the code of this commit; every run below was on it.
   none. It checks nothing, as there. The scalars stay the caller's to wipe;
   `public` and `sign` are taken over. The harness makes shares anew with it
   and compares with what Rust writes of the same parts: 18,677 comparisons
-  on the first seed, 4,668 on the second.
+  on the first seed, 18,853 on the second.
 
 **Gate, Linux x86-64**
 - Blood tests 10 of 10, dev and `--release`.
 - Differential: first seed in full **4,856,051 comparisons, 0 mismatches**,
-  1,186,094 refused by both; seed 2 at 25% **1,175,006, 0 mismatches**,
-  296,859 refused. The cases are the earlier ones; what is added is
+  1,186,094 refused by both; seed 2 in full **4,856,113, 0 mismatches**,
+  1,184,354 refused (at 25% before the push, in full after it). The cases are the earlier ones; what is added is
   `from_parts`. `known_answers` and `hash_pins` pass.
 - Broken copies: 14 of 14 caught (table below), two of them new.
 - Taint: 20 places, **0 addresses**, on the built-in back end and on clang:
@@ -195,8 +195,8 @@ Blood: 10 of 10, dev and `--release`: the Rust tests of `flow.rs`,
 sign with is another module, so the shares are put together in the open
 instead.
 
-Differential, first seed (`harness-shares/results/`; the second seed ran a
-quarter of these):
+Differential, first seed (`harness-shares/results/`; the second seed ran as
+many):
 
 | Part | P-384 | P-256 | Ed25519 |
 |---|---|---|---|
