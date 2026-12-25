@@ -36,6 +36,32 @@ fn logs(op: i64, reps: u64, v: [u8], log: [u8], a: [u8]) needs { Clock } fails {
         let _ = Clock.tick(0)
         return
     }
+    if op == 41 || op == 42 {
+        let s = summary(a)?
+        let _ = Clock.tick(1)
+        for _ in 0..reps {
+            if op == 41 {
+                let _ = summary(a)?.records.len().black_box()
+            } else {
+                let out = std.bytes.Bytes.new()
+                s.write_json(mut out)
+                let _ = out.len().black_box()
+            }
+        }
+        let _ = Clock.tick(0)
+        return
+    }
+    if op == 43 {
+        let d = sync.seam.a_delta(a)?
+        let _ = Clock.tick(1)
+        for _ in 0..reps {
+            let out = std.bytes.Bytes.new()
+            d.write_json(mut out)
+            let _ = out.len().black_box()
+        }
+        let _ = Clock.tick(0)
+        return
+    }
     if op == 14 {
         let s = summary(a)?
         let _ = Clock.tick(1)
@@ -85,6 +111,9 @@ fn logs(op: i64, reps: u64, v: [u8], log: [u8], a: [u8]) needs { Clock } fails {
     } else if op == 3 {
         let _ = Clock.tick(1)
         for _ in 0..reps { let _ = l.add(a).black_box() }
+    } else if op == 44 {
+        let _ = Clock.tick(1)
+        loop_counts(l, reps)
     } else if op == 4 {
         let _ = Clock.tick(1)
         for _ in 0..reps { let _ = l.summary().records.len().black_box() }
@@ -139,6 +168,15 @@ fn loop_released(e: sync.vault.entry.Entry, reps: u64) needs { sync.vault.sites.
 @inline(never)
 fn loop_entry_id(e: sync.vault.entry.Entry, reps: u64) { for _ in 0..reps { let _ = sync.accepted_entry_id("sealed").len().black_box() } }
 
+@inline(never)
+fn loop_note_edit(e: sync.vault.entry.Entry, reps: u64) { for _ in 0..reps { let _ = sync.note_edit(e).is_some().black_box() } }
+
+@inline(never)
+fn loop_names(c: sync.Changes, reps: u64) { for _ in 0..reps { let _ = c.names().len().black_box() } }
+
+@inline(never)
+fn loop_counts(l: sync.VaultLog, reps: u64) { for _ in 0..reps { let _ = (l.len().black_box() + l.version().black_box() + l.batch_count().black_box()).black_box() } }
+
 fn rules(op: i64, reps: u64, a: [u8]) needs { Clock, sync.vault.sites.Psl } fails { sync.seam.Bad } {
     let e = an_entry(a)?
     let _ = Clock.tick(1)
@@ -150,6 +188,10 @@ fn rules(op: i64, reps: u64, a: [u8]) needs { Clock, sync.vault.sites.Psl } fail
         loop_key(e, reps)
     } else if op == 23 {
         loop_released(e, reps)
+    } else if op == 24 {
+        loop_note_edit(e, reps)
+    } else if op == 26 {
+        loop_names(sync.edit_changes(e), reps)
     } else if op == 25 {
         loop_entry_id(e, reps)
     } else {
@@ -168,7 +210,7 @@ fn session_of(s: [u8]) -> sync.vault.UnlockedVault fails { sync.vault.Error } {
 /// 32: as 31, with the sealed locked save `a` added. 33, 34, 35: resolve that
 /// save (it is held): Reject, AddAsNew, Update of entry `b`.
 fn session(op: i64, reps: u64, s: [u8], v: sync.vault.VaultPublic, log: sync.VaultLog, a: [u8], b: str)
-    needs { Clock, sync.vault.sites.Psl, sync.vault.shares.Vc } fails { sync.Error }
+    needs { Clock, sync.seam.Host, sync.vault.sites.Psl, sync.vault.shares.Vc } fails { sync.Error }
 {
     let start = copy_of(log)
     if op > 31 { let _ = start.add(a) }
@@ -192,7 +234,14 @@ fn session(op: i64, reps: u64, s: [u8], v: sync.vault.VaultPublic, log: sync.Vau
                 continue
             }
             let _ = Clock.tick(2)
-            if op < 33 {
+            if op == 36 {
+                let r = sync.reconcile_copies(mut made, v, mut x, 100)?
+                r.wipe()
+            } else if op == 37 {
+                // An entry with one version: the caller is asked for nothing.
+                let r = provide { sync.seam.HostMerge(b.clone()) } { sync.reconcile_merging(mut made, v, mut x, 100)? }
+                r.wipe()
+            } else if op < 33 {
                 let r = sync.reconcile(mut made, v, mut x, 100)?
                 r.wipe()
             } else {
@@ -210,7 +259,7 @@ fn session(op: i64, reps: u64, s: [u8], v: sync.vault.VaultPublic, log: sync.Vau
 pub fn vy_bench(op: i64, reps: u64, s: [u8], v: [u8], log: [u8], a: [u8], b: [u8]) -> i64 {
     provide { Clock, sync.seam.Host, sync.seam.List, sync.seam.Random } {
         try {
-            if op < 20 {
+            if op < 20 || op > 40 {
                 logs(op, reps, v, log, a)?
             } else if op < 30 {
                 rules(op, reps, a)?

@@ -180,6 +180,11 @@ fn main() {
     bench.row("Delta::split, 900 KB", |n| blood(18, n, &[], &dj, &[]), made(|| delta.clone(), |d| d.split(900_000)));
     bench.row("Delta from JSON", |n| blood(19, n, &[], &dj, &[]), looped(|| serde_json::from_slice::<Delta>(&dj).unwrap()));
 
+    bench.row("Summary from JSON", |n| blood(41, n, &[], &sj, &[]), looped(|| serde_json::from_slice::<Summary>(&sj).unwrap()));
+    bench.row("Summary to JSON", |n| blood(42, n, &[], &sj, &[]), looped(|| serde_json::to_string(&sum).unwrap()));
+    bench.row("Delta to JSON", |n| blood(43, n, &[], &dj, &[]), looped(|| serde_json::to_string(&delta).unwrap()));
+    bench.row("len, version, batch_count", |n| blood(44, n, &lj, &[], &[]), looped(|| black_box(black_box(&log).len()) as u64 + black_box(log.version()) + black_box(log.batch_count()) as u64));
+
     let mut e = Entry {
         id: "a1b2c3d4".into(),
         host: "login.example.com".into(),
@@ -196,6 +201,11 @@ fn main() {
     bench.row("proposal_key", |n| blood(22, n, &[], &ej, &[]), looped(|| proposal_key(&e)));
     bench.row("names_released_site", |n| blood(23, n, &[], &ej, &[]), looped(|| names_released_site(&e)));
     bench.row("accepted_entry_id", |n| blood(25, n, &[], &ej, &[]), looped(|| accepted_entry_id(b"sealed")));
+
+    let note = Entry { item: serde_json::from_str(r#"{"kind":"note","title":"t"}"#).unwrap(), changes: vec!["title".into(), "notes".into()], ..e.clone() };
+    let (nj, c) = (json(&note), edit_changes(&note));
+    bench.row("note_edit", |n| blood(24, n, &[], &nj, &[]), looped(|| note_edit(black_box(&note))));
+    bench.row("Changes::names", |n| blood(26, n, &[], &nj, &[]), looped(|| black_box(c).names()));
 
     // A vault of 200 logins, tidy; a locked change of one of them.
     e.edit_of = None;
@@ -258,6 +268,17 @@ fn main() {
         "reconcile, and a save that waits",
         |n| blood(32, n, &rj, &sealed, &[]),
         made(|| held.clone(), |mut l| (v.session.reconcile(&v.public, &mut l, 100, &mut rr()).unwrap(), l)),
+    );
+    bench.row(
+        "reconcile_copies, all read before",
+        |n| blood(36, n, &rj, &sealed, &[]),
+        made(|| held.clone(), |mut l| (v.session.reconcile_copies(&v.public, &mut l, 100, &mut rr()).unwrap(), l)),
+    );
+    let keep = |_: &Entry, _: &[Entry]| None;
+    bench.row(
+        "reconcile_merging, all read before",
+        |n| blood(37, n, &rj, &sealed, b"id7"),
+        made(|| held.clone(), |mut l| (v.session.reconcile_merging(&v.public, &mut l, 100, &mut rr(), Some(&Merge { id: "id7", merge: &keep })).unwrap(), l)),
     );
     for (op, name, how) in [
         (33, "resolve, Reject", Resolution::Reject),

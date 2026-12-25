@@ -5,11 +5,11 @@ Whole copies / longest run / bytes in all, of each secret; what is not listed is
 
 | operation | side | stack used, KiB | found |
 |---|---|---|---|
-| empty_log | blood | 124 | none |
+| empty_log | blood | 125 | none |
 | empty_log | rust | 38 | none |
-| reconcile | blood | 205 | none |
+| reconcile | blood | 204 | none |
 | reconcile | rust | 156 | none |
-| resolve_update | blood | 195 | none |
+| resolve_update | blood | 194 | none |
 | resolve_update | rust | 146 | none |
-| resolve_new | blood | 195 | none |
+| resolve_new | blood | 194 | none |
 | resolve_new | rust | 146 | none |
