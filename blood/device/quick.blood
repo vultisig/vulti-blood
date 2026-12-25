@@ -27,7 +27,8 @@ pub fn clean_alt_hosts(host: str, alt: [str], domains: [Domain]) -> Vec<str> fai
     let out: Vec<str> = []
     for a in alt {
         let h = try { normalize_host(a, domains)? } catch { BadHost { .. } => continue, _ => ? }
-        if own != .Some(h.clone()) && !out.contains(h) && out.len() < device.entry.MAX_ALT_HOSTS {
+        let its_own = match own { .Some(o) => o == h, .None => false }
+        if !its_own && !out.contains(h) && out.len() < device.entry.MAX_ALT_HOSTS {
             out.push(h)
         }
     }
@@ -95,7 +96,8 @@ fn lowercase(s: str) -> str {
     let out = std.bytes.Bytes.with_capacity(s.len())
     let b: [u8] = s
     for c in b { out.push_byte(if c >= 'A' && c <= 'Z' { c + 32 } else { c }) }
-    out.to_str() ?? ""
+    // The same block; it is UTF-8 as `s` is.
+    try { move out.into_str()? } catch { std.Malformed { .. } => "" }
 }
 
 // ---------------------------------------------------------- IP addresses

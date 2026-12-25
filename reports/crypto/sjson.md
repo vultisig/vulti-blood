@@ -3,19 +3,90 @@
 EXPERIMENT. Nothing here ships and nothing is production ready. What it reads
 and refuses: `sjson-utf8.md`.
 
-## State (2026-12-25, cloud session, Linux x86-64)
+## State (2026-12-25, cloud session, Linux x86-64): SLOW, in the rows named here
 
-- **At or under serde_json wherever a document is read and used**: 0.14 to 0.96 of
-  its time. serde_json is built as Vulti ships it, with link-time optimisation.
+- **At or under serde_json wherever a document is read and used**, 0.14 to 0.94 of its time by
+  clang; by Blood's built-in back end one row is over: 500 numbers read out, 1.02. serde_json is built as
+  Vulti ships it, with link-time optimisation.
 - **Over 1.00, and why** (all below): only checking a document and using nothing
-  of it, up to 1.16; a struct with a map in it from text, 1.16, which is the
-  harness's map.
+  of it, up to 1.20; a struct with a map in it, 1.01 to 1.07 from bytes and 1.14 to 1.20 from text, which is
+  the harness's map.
 - The reader answers as before: **0 differences** in both seeds, 21 deliberately
   broken copies all caught, every module that has a copy from my scripts rerun.
-- Every Blood build measured here is by Blood's own LLVM back end; the reader was
-  not measured with clang.
+- Correction: the tables below were labelled "Blood's own LLVM". They are of a `cdylib`, which
+  on Linux is always compiled by clang. Both back ends are in the next section.
+- Long texts with escapes, 1.86 before, and texts of 3 KB in documents of megabytes, 1.05 to 1.25
+  in `blood/sync`, are under 1.00 since 2026-12-25, 16:00 UTC (next section).
 
-**To resync by their owners** (the reader changed twice today; `64951c1` is the last):
+## Long texts (2026-12-25, 16:00 UTC)
+
+Two sessions found rows over Rust's time that mine did not have: `item` reading a 70 KB ID full of escapes,
+and `sync` reading records of 3 KB. The benchmark has such rows now, and takes 16 documents of each kind in
+turns, so that the processor cannot learn one by heart.
+
+- clang: `--emit cdylib`, sha256 `b2653fe29b7b` (before: `e1a09214b1a6`)
+- built-in: `--emit staticlib`, linked by `scripts/builtin-lib.sh`, sha256 `7a5e480b0ea1`
+
+Microseconds, medians of 31 runs in turns, and the ratio to serde_json beside it; load 2 to 3.
+
+| Read from bytes | serde_json | clang before | clang now | built-in now |
+|---|--:|--:|--:|--:|
+| a note of 60 KB, escapes in each line, all of it out | 41.9 | 76.7, 1.86 | 36.6, **0.87** | 35.9, **0.87** |
+| the same, only checked | 25.0 | 31.1, 1.24 | 19.6, 0.78 | 19.2, 0.77 |
+| a note of 60 KB, mostly escapes, all of it out | 119 | 191, 1.63 | 76.2, 0.64 | 77.5, 0.64 |
+| the same, only checked | 69.6 | 110, 1.51 | 29.7, 0.43 | 29.3, 0.42 |
+| 200 texts of 3 KB, all of them out | 218 | 127, 0.65 | 107, 0.49 | 97.7, 0.46 |
+| a quick store, 100 slots of hex, only checked | 11.6 | 10.2, 0.89 | 7.0, 0.60 | 7.0, 0.61 |
+| 100 texts with escapes, all of them out | 10.6 | 8.8, 0.83 | 7.8, 0.74 | 7.8, 0.73 |
+| 100 logins, all of them out | 157 | 48.4, 0.31 | 50.4, 0.32 | 47.5, 0.30 |
+| 500 numbers, all of them out | 16.3 | 15.2, 0.93 | 15.2, 0.93 | 16.5, **1.02** |
+| one login, only checked | 0.20 | 0.23, 1.12 | 0.23, 1.12 | 0.23, 1.18 |
+| 100 logins, spaced, only checked | 23.9 | 28.4, 1.20 | 28.5, 1.19 | 28.3, 1.20 |
+
+No row there was before got slower by more than the noise, 2 to 4%.
+
+**In the modules that had the rows** (scratch copies with this reader; ratio of medians, each range over 4 runs
+of each back end, `item` over 2; `sync` static archives, clang `5a0c32d7f54a`, built-in `58d72a171d15`):
+
+| | with the old reader | now |
+|---|---|---|
+| `sync`, `VaultLog` from JSON, 5 MB, built-in and clang | 1.04 to 1.08 | 0.83 to 0.89 |
+| `sync`, `Delta` from JSON, 2.4 MB | 1.18 to 1.25 | 0.91 to 1.00 |
+| `item`, read a large ID (`0715bc153fa5` clang, `2250425975bc` built-in) | 1.25, 1.28 (clang) | 0.68 to 0.78 |
+
+`Delta` is close: one run of eight gave 1.00 (583 against 582 us). `item`, **written**, a large ID is
+1.17 to 1.22 by clang and 1.02 built-in; that is its writer and not this file.
+
+What was done:
+
+1. **All escapes of 64 bytes from one look.** Reader and copier went from each escape to the next, and where
+   that is cannot be foretold: one wrong guess each. One subtraction on the bits of the backslashes now tells
+   which of them begin an escape, runs of them included.
+2. **Texts are copied out 32 or 64 bytes at a time**, a two-byte escape by a table. The block is first made as
+   long as the text, and what was written past the end is cleared at once.
+3. **32 bytes at a time after a text's first 64**: the patch of the `sync` session, as it was.
+4. **A document over 256 KB is looked at for UTF-8 text by text**, not first as a whole: that read all of it
+   once more, from slow memory. A text of plain ASCII needs no look of its own.
+
+Not done: **the second look at a text's UTF-8 when it becomes a `str`** (`Val.own`). Blood's std has no
+function that makes a `str` of bytes it does not check; `Bytes.into_str`, `std.text.from_utf8` and
+`push_utf8` all do. It was not what made the 1.86: that row makes no `str`. Tried and thrown away: a check of
+UTF-8 for each text by `std.bytes.is_valid_utf8_range`, which made 200 texts of 3 KB half as slow again
+(`is_valid_utf8` of the slice is quick).
+
+**Checks**, on the final source:
+
+- `blood test` 10 of 10. `harness-sjson` with seeds 1 and 20261225, on the clang and the built-in library, and
+  on one that takes *every* document for a long one (`AT_ONCE` 0): 0 differences.
+- New tests: every escape, sound or not, after 0 to 135 bytes and before 0 to 200 (3,540,896 documents);
+  1,000,000 texts of runs of escapes and backslashes; 50,000 documents of 270 KB. The search for secrets left
+  in memory has a text long enough for the new code: nothing left, on or off the stack, 140 calls.
+- 37 broken copies caught, 17 of them new or rewritten for this code; the control passes. Two more were
+  tried that nothing can see from outside (said in `tools/broken.py`).
+- The modules with a copy from my scripts, `quick` and `helpers/agent` (100,000 sessions a seed) rerun with both
+  seeds, 0 mismatches; `share` and `device` on both back ends.
+
+**To resync by their owners** (the last change is that of 16:00 UTC; it is speed alone):
 `actlog` (`harness-actlog/sync-copies.sh`), `passkey`, `shares`, `sync`, `vault` and any
 other package with a copy (their harness's `sync-copies.sh`). Done here: `merge`, `health`, `item`,
 `csv`, `totp`, `code_import`, `helpers/agent`, `share`, `device`, `quick`.

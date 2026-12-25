@@ -274,3 +274,109 @@ fn every_byte_in_a_text_agrees() {
     texts.done("every byte, passed over");
     assert_eq!(n.differ + texts.differ, 0);
 }
+
+/// Every kind of escape, sound or not, after 0 to 135 other bytes and before 0 to
+/// 200: the reader takes 16, 32 and 64 bytes at a time. What is around them is ASCII,
+/// letters of two bytes, or escapes.
+#[test]
+fn every_escape_at_every_place_agrees() {
+    let Some(blood) = Blood::load_or_skip() else { return };
+    let mut count = Count::default();
+    let mut kinds: Vec<Vec<u8>> = (0..=255u8).map(|b| vec![b'\\', b]).collect();
+    for k in [
+        r"\u0041", r"\u00e9", r"\u4E2d", r"\ud83d\ude00", r"\ud800", r"\udc00", r"\ud800\ud800", r"\ud800x", r"\ud800\n", r"\ud83d\u0041", r"\udbff\udfff",
+        r"\u", r"\u1", r"\u123", r"\u12g4", r"\U0041", r"\\u0041", r#"\\""#, r"\n\n\t", r"\/\/", r"\u0000", "\u{1f}", "\u{7f}", "\"", "é",
+    ] {
+        kinds.push(k.as_bytes().to_vec());
+    }
+    kinds.push(b"\xff".to_vec());
+    kinds.push(b"\\n\xc3".to_vec());
+    for kind in &kinds {
+        for before in 0..=135 {
+            for after in [0, 1, 2, 5, 13, 14, 15, 16, 17, 29, 30, 31, 32, 33, 40, 63, 64, 65, 71, 127, 128, 129, 200] {
+                for around in [&b"x"[..], "é".as_bytes(), b"\\n", b"\\\\"] {
+                    let mut doc = b"[\"".to_vec();
+                    doc.extend(around.iter().cycle().take(before / around.len() * around.len()));
+                    doc.extend(kind);
+                    doc.extend(around.iter().cycle().take(after / around.len() * around.len()));
+                    doc.extend(b"\"]");
+                    count.add("an escape", &doc, serde_value(&doc), blood.value(&doc));
+                }
+            }
+        }
+    }
+    count.done("every escape at every place");
+}
+
+/// Texts of up to some 600 bytes made of pieces: plain ones of any length,
+/// runs of escapes, runs of backslashes; a third with one byte changed. The
+/// reader looks at 64 bytes at a time, so what matters is where they fall.
+#[test]
+fn texts_of_many_escapes_agree() {
+    let Some(blood) = Blood::load_or_skip() else { return };
+    let mut r = Rng::new(env("VB_DIFF_SEED", 1) + 5000);
+    let mut count = Count::default();
+    for _ in 0..env("VB_DIFF_CASES", 1_000_000) {
+        let mut doc = b"{\"a\":\"".to_vec();
+        for _ in 0..r.below(12) {
+            match r.below(6) {
+                0 | 1 => (0..r.below(90)).for_each(|_| doc.push(b"abcdefgh /u"[r.below(11) as usize])),
+                2 => (0..r.below(70)).for_each(|_| doc.extend(b"\\\\")),
+                3 => (0..r.below(20)).for_each(|_| { doc.push(b'\\'); doc.push(b"nrtbf/\"\\"[r.below(8) as usize]) }),
+                4 => doc.extend(r.pick(&[r"\u0041", r"\u00e9", r"\u4E2d", r"\ud83d\ude00", r"\\\u0009"]).as_bytes()),
+                _ => (0..r.below(20)).for_each(|_| doc.extend("é".as_bytes())),
+            }
+        }
+        doc.extend(b"\",\"b\":\"x\\ny\"}");
+        if r.below(3) == 0 {
+            let at = r.below(doc.len() as u64) as usize;
+            doc[at] = b"\\\"u\x1f\x00n\xc3d"[r.below(8) as usize];
+        }
+        count.add("texts of escapes", &doc, serde_value(&doc), blood.value(&doc));
+    }
+    count.done("texts of many escapes");
+}
+
+/// Documents over 256 KB, whose UTF-8 is looked at text by text and not at
+/// once: small ones with blanks before or after them, and texts of 0 to 200 bytes
+/// with any one byte anywhere.
+#[test]
+fn documents_too_long_to_check_at_once_agree() {
+    let Some(blood) = Blood::load_or_skip() else { return };
+    let mut r = Rng::new(env("VB_DIFF_SEED", 1) + 6000);
+    let (mut values, mut shapes, mut texts) = (Count::default(), Count::default(), Count::default());
+    let mut long = vec![b' '; 270_000];
+    for i in 0..env("VB_DIFF_CASES", 1_000_000) / 20 {
+        let mut doc = if i % 2 == 0 {
+            gen::document(&mut r, u64::MAX)
+        } else {
+            let mut doc = b"{\"a\":\"".to_vec();
+            (0..r.below(200)).for_each(|_| doc.push(b"abcdefgh !#[]~\x7f"[r.below(15) as usize]));
+            if r.chance(1, 3) {
+                doc.extend(r.pick(&["é", "密", "😀", "\\n", "\\u00e9"]).as_bytes());
+                (0..r.below(80)).for_each(|_| doc.push(b'x'));
+            }
+            if r.chance(2, 3) {
+                let at = 6 + r.below(doc.len() as u64 - 5) as usize;
+                doc.insert(at, r.below(256) as u8);
+            }
+            doc.extend(b"\"}");
+            doc
+        };
+        if r.chance(1, 3) {
+            vb_kit::ill_formed(&mut r, &mut doc);
+        }
+        let before = *r.pick(&[270_000usize, 0, 1, 135_000]);
+        long.truncate(before);
+        long.extend(&doc);
+        long.resize(270_000 + doc.len(), b' ');
+        values.add("value", &long, serde_value(&long), blood.value(&long));
+        shapes.add("struct", &long, serde_shape(&long), blood.shape(&long));
+        texts.add("struct, from text", &long, serde_shape_text(&long), blood.shape_text(&long));
+        long.iter_mut().for_each(|b| *b = b' ');
+        long.resize(270_000, b' ');
+    }
+    values.done("a long document, as a Value");
+    shapes.done("a long document, as a struct");
+    texts.done("a long document, as a struct, from text");
+}
