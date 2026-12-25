@@ -267,11 +267,11 @@ class AgentRotationTest : LoopbackHarness() {
         return f == null || c.pending.any { it.password == f["new"] } || c.entries.any { it.password == f["new"] }
     }
 
-    /** A page asks while the new password is being thrown away, as the access or the rotation's 15 minutes end: it gets nothing Vulti has not. */
+    /** A page asks while the new password is being thrown away, however its rotation ends: it gets nothing Vulti has not. */
     @Test fun aPageGetsNoNewPasswordThatIsBeingDropped() {
         val (d, _, _) = newVault()
         d.add("shop.example", "me", "password1")
-        for (ends in listOf("End", "vulti_end_session", "15 minutes")) {
+        for (ends in listOf("End", "vulti_end_session", "15 minutes", "vulti_abort_rotation", "vulti_start_rotation")) {
             requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
             val id = login(d.state.entries, "shop.example")!!.id
             val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", mapOf("login_id" to id))["rotation_id"])
@@ -282,11 +282,13 @@ class AgentRotationTest : LoopbackHarness() {
                 when (ends) {
                     "End" -> d.model.agent.end()
                     "vulti_end_session" -> tool(d, "vulti_end_session")
+                    "vulti_abort_rotation" -> tool(d, ends, rot)
+                    "vulti_start_rotation" -> tool(d, ends, mapOf("login_id" to id))
                     else -> tool(d, "vulti_list_logins")
                 }
             }
             assertTrue(holds(d, got), "$ends: the page has a new password that Vulti has dropped")
-            assertTrue(d.model.unlockedVault!!.contents.pending.isEmpty(), "$ends: dropped")
+            assertEquals(if (ends == "vulti_start_rotation") 1 else 0, d.model.unlockedVault!!.contents.pending.size, "$ends: dropped")
         }
     }
 

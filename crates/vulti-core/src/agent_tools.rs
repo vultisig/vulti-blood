@@ -1685,10 +1685,15 @@ impl Run {
         for r in earlier {
             // The site may have the new password already.
             let filled = |r: &Rotation| r.state == State::Filled || r.site_may_have_it();
-            if filled(self.held().rotation(&r)?) {
-                return refuse(format!(
-                    "Rotation {r} for this login has filled a form: commit or abort it first."
-                ));
+            {
+                let mut held = self.held();
+                let earlier = held.rotation(&r)?;
+                if filled(earlier) {
+                    return refuse(format!(
+                        "Rotation {r} for this login has filled a form: commit or abort it first."
+                    ));
+                }
+                earlier.end(State::Aborted);
             }
             self.settle(&mut v, &r, false).await?;
         }
@@ -1965,8 +1970,10 @@ impl Run {
             still_open(r)?;
             // The site may have it: not dropped.
             r.kept_for_review = !r.check && r.site_may_have_it() && v.pending(&r.record).is_some();
+            // Ended before its save is thrown away: a page that asks
+            // meanwhile gets nothing.
+            r.end(State::Aborted);
             if r.check || r.kept_for_review {
-                r.end(State::Aborted);
                 return Ok(r.json());
             }
         }
@@ -1976,7 +1983,8 @@ impl Run {
 
     /// Settles a rotation's pending save. One settled already, by the user or
     /// on another device: a commit holds if the login has the new password,
-    /// an abort if it does not.
+    /// an abort if it does not. One to abort is ended already, and is as it
+    /// was started when its save could not be thrown away.
     async fn settle(&self, v: &mut Vault, id: &str, commit: bool) -> Done<()> {
         let (record, login, new) = {
             let mut held = self.held();
@@ -1994,7 +2002,12 @@ impl Run {
                 record: record.clone(),
                 keep_for: commit.then_some(login),
             };
-            self.change(step, false).await?;
+            if let Err(why) = self.change(step, false).await {
+                if !commit {
+                    end(State::Started);
+                }
+                return Err(why);
+            }
             self.held().made_for.remove(&record);
         } else if v.has_password(&login, &new) != commit {
             if commit {

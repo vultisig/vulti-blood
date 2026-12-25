@@ -496,6 +496,22 @@ enum AgentTest {
             for p in await d.waiting() { _ = try await d.w.session?.resolve(p, .reject) }
         }
         check(lost == 0, "at the end of the access: \(lost) of 20 rounds handed out a new password and dropped it")
+        for name in ["vulti_abort_rotation", "vulti_start_rotation"] {
+            lost = 0
+            await d.access()
+            for _ in 0..<20 {
+                let rot = await d.start(logins[0])
+                await d.arm(rot, "change")
+                let args = rot.merging(["login_id": logins[0].id]) { a, _ in a }
+                let agent = d.agent
+                let got = await newPasswordMeanwhile(d, "s0.example") { _ = await tool(agent, name, args) }
+                if await !holds(d, got) { lost += 1 }
+                await d.agent.end()
+                for p in await d.waiting() { _ = try await d.w.session?.resolve(p, .reject) }
+                await d.access()
+            }
+            check(lost == 0, "\(name): \(lost) of 20 rounds handed out a new password and dropped it")
+        }
     }
 
     /// Each edit saves the whole login as it read it: one agent's does not

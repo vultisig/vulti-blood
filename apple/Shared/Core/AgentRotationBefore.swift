@@ -743,11 +743,14 @@ actor AgentRotationsBefore {
         guard index < all.count, !all[index].isEmpty else { throw AgentFailure("This login has no password at that index in its history.") }
         let current = all[index]
         for (id, r) in rotations where r.entryId == loginId && r.open && r.check { rotations[id]?.state = .aborted }
-        for (id, r) in rotations where r.entryId == loginId && r.holds {
+        for (id, _) in rotations.filter({ $0.value.entryId == loginId && $0.value.holds }) {
             // A form was filled: the site may have the new password already.
-            guard r.state != .filled, !r.siteMayHaveIt else {
+            // (As it is now: a page can have asked while an earlier one was settled.)
+            guard let now = rotations[id], now.state != .filled, !now.siteMayHaveIt else {
                 throw AgentFailure("Rotation \(id) for this login has filled a form: commit or abort it first.")
             }
+            rotations[id]?.state = .aborted
+            rotations[id]?.armedUntil = nil
             try await settle(id, .reject, in: s)
         }
         let password = try style.generate()
@@ -1042,34 +1045,35 @@ actor AgentRotationsBefore {
 
     func abort(_ id: String) async throws -> Rotation {
         let (s, _) = try await granted()
-        let r = try rotation(id)
+        let waiting = await s.contents.pending
+        var r = try rotation(id)
         guard r.open else { throw AgentFailure("That rotation is \(r.state.rawValue).") }
-        if r.check {
-            rotations[id]?.state = .aborted
-            rotations[id]?.armedUntil = nil
-            return try rotation(id)
-        }
+        // Ended before its save is thrown away, and nothing waits in between:
+        // a page that asks meanwhile gets nothing.
+        r.state = .aborted
+        r.armedUntil = nil
         // The change form had it: the site may have it, so it is not dropped.
-        if r.siteMayHaveIt, await s.contents.pending.contains(where: { $0.record == r.record }) {
-            var kept = r
-            kept.state = .aborted
-            kept.armedUntil = nil
-            kept.keptForReview = true
-            rotations[id] = kept
-            return kept
-        }
+        r.keptForReview = !r.check && r.siteMayHaveIt && waiting.contains { $0.record == r.record }
+        rotations[id] = r
+        if r.check || r.keptForReview { return r }
         try await settle(id, .reject, in: s)
         return try rotation(id)
     }
 
     /// Resolves the rotation's pending save. Already settled (by the user,
     /// or on another device): commit holds if the login now has the new
-    /// password, abort if it does not.
+    /// password, abort if it does not. One to abort is ended already, and is
+    /// as it was started when its save could not be thrown away.
     private func settle(_ id: String, _ how: SaveResolution, in s: VaultSession) async throws {
         guard var r = rotations[id] else { return }
         let commit = how != .reject
         if let p = await s.contents.pending.first(where: { $0.record == r.record }) {
-            try await s.resolve(p, how)
+            do {
+                try await s.resolve(p, how)
+            } catch {
+                if !commit { rotations[id]?.state = .started }
+                throw error
+            }
             madeFor[r.record] = nil
         } else {
             let now = await s.contents.entries.first { $0.id == r.entryId }?.password

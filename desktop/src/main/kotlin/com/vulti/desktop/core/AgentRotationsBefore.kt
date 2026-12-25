@@ -549,8 +549,12 @@ class AgentRotationsBefore(
             rotations.values.filter { it.entryId == loginId && it.holds }
         }
         for (r in earlier) {
-            // A form was filled: the site may have the new password already.
-            if (r.state == State.FILLED || r.siteMayHaveIt) throw AgentFailure("Rotation ${r.id} for this login has filled a form: commit or abort it first.")
+            synchronized(lock) {
+                val now = rotations[r.id] ?: return@synchronized
+                // A form was filled: the site may have the new password already.
+                if (now.state == State.FILLED || now.siteMayHaveIt) throw AgentFailure("Rotation ${r.id} for this login has filled a form: commit or abort it first.")
+                rotations[r.id] = now.copy(state = State.ABORTED, armedUntil = null)
+            }
             settle(r.id, commit = false, s)
         }
         val password = style.generate()
@@ -786,17 +790,16 @@ class AgentRotationsBefore(
 
     fun abort(id: String): Rotation {
         val (s, _) = granted()
-        val r = rotation(id)
-        if (!r.open) throw AgentFailure("That rotation is ${r.state.word}.")
-        if (r.check) {
-            synchronized(lock) { rotations[id] = r.copy(state = State.ABORTED, armedUntil = null) }
-            return rotation(id)
-        }
-        // The change form had it: the site may have it, so it is not dropped.
-        if (r.siteMayHaveIt && s.contents.pending.any { it.record == r.record }) {
-            val kept = r.copy(state = State.ABORTED, armedUntil = null, keptForReview = true)
-            synchronized(lock) { rotations[id] = kept }
-            return kept
+        val waiting = s.contents.pending
+        synchronized(lock) {
+            val r = rotation(id)
+            if (!r.open) throw AgentFailure("That rotation is ${r.state.word}.")
+            // The change form had it: the site may have it, so it is not dropped.
+            val kept = !r.check && r.siteMayHaveIt && waiting.any { it.record == r.record }
+            // Ended before its save is thrown away: a page that asks meanwhile gets nothing.
+            val ended = r.copy(state = State.ABORTED, armedUntil = null, keptForReview = kept)
+            rotations[id] = ended
+            if (r.check || kept) return ended
         }
         settle(id, commit = false, s)
         return rotation(id)
@@ -805,13 +808,19 @@ class AgentRotationsBefore(
     /**
      * Resolves the rotation's pending save. Already settled (by the user, or
      * on another device): commit holds if the login now has the new
-     * password, abort if it does not.
+     * password, abort if it does not. One to abort is ended already, and is
+     * as it was started when its save could not be thrown away.
      */
     private fun settle(id: String, commit: Boolean, s: VaultSession) {
         val r = synchronized(lock) { rotations[id] } ?: return
         val p = s.contents.pending.firstOrNull { it.record == r.record }
         if (p != null) {
-            s.resolve(p, if (commit) SaveResolution.Update(r.entryId) else SaveResolution.Reject)
+            try {
+                s.resolve(p, if (commit) SaveResolution.Update(r.entryId) else SaveResolution.Reject)
+            } catch (e: Exception) {
+                if (!commit) synchronized(lock) { rotations[id]?.let { rotations[id] = it.copy(state = State.STARTED) } }
+                throw e
+            }
             settled(r.record)
         } else {
             val now = s.contents.entries.firstOrNull { it.id == r.entryId }?.password

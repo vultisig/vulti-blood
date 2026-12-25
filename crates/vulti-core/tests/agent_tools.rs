@@ -1125,6 +1125,33 @@ fn a_fill_with_no_word_of_it_may_have_reached_the_site() {
     assert_eq!(w.of("vulti_abort_rotation", &r)["new_password"], "dropped");
 }
 
+/// A page asks while the app throws the new password away: it gets nothing,
+/// for Vulti would have no copy of what it got.
+#[test]
+fn a_page_gets_no_new_password_that_is_being_dropped() {
+    for name in ["vulti_abort_rotation", "vulti_start_rotation"] {
+        let mut w = World::allowed(vec![shop()], &["shop"]);
+        let r = w.start("shop");
+        w.arm(&r, "change");
+        let args = json!({"rotation_id": r, "login_id": "shop"});
+        let m = json!({"id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}});
+        let mut call = w.tools.frame(m.to_string().as_bytes());
+        let Step::Resolve { record, .. } = w.up_to_change(&mut call) else {
+            panic!("{name}: the save is thrown away");
+        };
+        assert!(w.page("shop.example").is_none(), "{name}");
+        // It cannot be thrown away after all: the rotation is there still.
+        assert!(matches!(
+            call.next(Answer::Failed, w.now),
+            Step::Reply(_)
+        ));
+        assert_eq!(w.of("vulti_rotation_status", &r)["state"], "started");
+        assert_eq!(w.waiting[0].record, record);
+        w.arm(&r, "change");
+        assert!(w.page("shop.example").is_some());
+    }
+}
+
 /// Nor does another start throw away one that a form had.
 #[test]
 fn a_start_does_not_drop_what_the_site_may_have() {
