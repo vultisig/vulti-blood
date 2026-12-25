@@ -1,0 +1,18 @@
+#!/bin/sh
+# A module as a shared library compiled by Blood's built-in LLVM.
+#   scripts/builtin-lib.sh <package folder> <module> <out.so>
+# On Linux `--emit cdylib` is always compiled by clang, with thin LTO, whatever
+# BLOOD_RELEASE_CC says; only `--emit staticlib` uses the built-in LLVM. So this
+# builds the archive and links that, with the exports a cdylib has.
+#   VB_BLOOD_LIB_<MODULE>=<out.so>      the harness then loads it
+set -eu
+out=$(cd "$(dirname "$3")" && pwd)/$(basename "$3")
+PATH="$HOME/.blood/bin:$PATH"
+export PATH
+unset BLOOD_RELEASE_CC BLOOD_CC
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+(cd "$1" && blood build "$2" --release --emit staticlib -o "$tmp/lib.a")
+echo '{ global: vb_*; vbb_*; blood_*; local: *; };' > "$tmp/exports"
+cc -shared -fuse-ld=lld -Wl,--whole-archive "$tmp/lib.a" -Wl,--no-whole-archive -Wl,--gc-sections \
+    -Wl,--version-script="$tmp/exports" ${VB_SYMBOLS:+-g} -lm -lpthread -ldl -o "$out"

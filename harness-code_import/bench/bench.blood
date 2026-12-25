@@ -1,0 +1,60 @@
+// The operations of `code_import` in loops of their own, on inputs read once,
+// for harness-code_import's bin/code_import-speed.rs. scripts/bench-lib.sh puts
+// it beside a copy of the package. In the seam's namespace for its readers.
+namespace code_import.seam
+
+/// 1 parse_migration, 2 parse_export of `a`. What is made is wiped. Gives a
+/// count of what came out, and in `ns` the time of the loop.
+@export("vbb_codes")
+pub fn vbb_codes(op: i64, times: u64, a: [u8], mut ns: [u8]) -> u64 {
+    let text = std.text.from_utf8_lossy(a)
+    let start = std.perf.now_ns()
+    let n = if op == 1 { migrations(times, text) } else { exports(times, a) }
+    std.bytes.store_u64_le_slice(mut ns, 0, std.perf.now_ns() - start)
+    n
+}
+
+fn done(move c: code_import.Codes) -> u64 {
+    let n = c.codes.len() * 1000 + c.skipped.len() + 1
+    c.zeroize()
+    n
+}
+
+@inline(never)
+fn migrations(times: u64, link: str) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { match move try code_import.parse_migration(link) { .Ok(c) => { n = n + done(move c) }, .Err(_) => return 0 } }
+    n
+}
+@inline(never)
+fn exports(times: u64, data: [u8]) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { match move try code_import.parse_export(data) { .Ok(c) => { n = n + done(move c) }, .Err(_) => return 0 } }
+    n
+}
+
+/// plan, the roots worked out before the clock (the caller's work).
+@export("vbb_plan")
+pub fn vbb_plan(times: u64, entries: [u8], roots: [u8], codes: [u8], mut ns: [u8]) -> u64 {
+    let list: Vec<code_import.Entry> = []
+    let r = std.bytes.Reader.new(roots)
+    let c = std.bytes.Reader.new(codes)
+    let totps: Vec<code_import.Totp> = []
+    if read_entries(entries, mut list).is_none() || read_totps(mut c, mut totps).is_none() { return 0 }
+    let .Some(hosts) = read_roots(mut r) else { return 0 }
+    let .Some(issuers) = read_roots(mut r) else { return 0 }
+    let start = std.perf.now_ns()
+    let n = plans(times, list, hosts, totps, issuers)
+    std.bytes.store_u64_le_slice(mut ns, 0, std.perf.now_ns() - start)
+    n
+}
+@inline(never)
+fn plans(times: u64, list: [code_import.Entry], hosts: [Option<str>], codes: [code_import.Totp], issuers: [Option<str>]) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times {
+        for p in code_import.plan(list, hosts, codes, issuers) {
+            n = n + match p { .Attach(_) => 1, .AlreadyThere(_) => 1000, .NewLogin(_) => 1000000, .Place(ids) => 1000000000 + ids.len() }
+        }
+    }
+    n
+}

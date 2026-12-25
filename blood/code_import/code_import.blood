@@ -624,8 +624,15 @@ pub fn parse_export(data: [u8]) -> Codes fails { Error } {
     let out = Codes {}
     errdefer out.zeroize()
     if text.starts_with("{") {
-        let .Some(doc) = code_import.json.parse(text, MAX_VALUES) else { fail .NotCodeExport }
-        read_json(doc.root(), mut out)?
+        if code_import.json.parse(text, MAX_VALUES) is .Some(doc) {
+            read_json(doc.root(), mut out)?
+        } else {
+            let plain = std.bytes.Bytes.with_capacity(text.len())
+            defer plain.zeroize()
+            plain_json(text, mut plain)
+            let .Some(doc) = code_import.json.parse(plain, MAX_VALUES) else { fail .NotCodeExport }
+            read_json(doc.root(), mut out)?
+        }
     } else {
         read_lines(text, mut out)?
     }
@@ -633,31 +640,91 @@ pub fn parse_export(data: [u8]) -> Codes fails { Error } {
     out
 }
 
-fn setting(v: Option<code_import.sjson.Val>, key: str) -> Setting {
-    let .Some(node) = v else { return .Absent }
-    let .Some(x) = node.get(key) else { return .Absent }
+/// `text` with the escapes of characters that need none written out. The Rust
+/// does this to every file before it reads the JSON. It makes a difference only
+/// where an escape cut short has one of these after it, which completes it:
+/// `\u00f\u0064` is then `\u00fd`. As it stands no such file is JSON, so this is
+/// for the files that do not parse.
+fn plain_json(text: [u8], mut out: std.bytes.Bytes) {
+    let from: u64 = 0
+    let i: u64 = 0
+    let quoted = false
+    while i < text.len() {
+        if text[i] == '"' { quoted = !quoted }
+        if text[i] != '\\' || !quoted {
+            i = i + 1
+            continue
+        }
+        let c: u8 = 0
+        let len: u64 = 2
+        if i + 1 < text.len() && text[i + 1] == '/' {
+            c = '/'
+        } else if i + 6 <= text.len() && text[i + 1] == 'u' && text[i + 2] == '0' && text[i + 3] == '0' {
+            if code_import.text.hex_byte(text[i + 4], text[i + 5]) is .Some(b) {
+                if b >= ' ' && b <= '~' && b != '"' && b != '\\' {
+                    c = b
+                    len = 6
+                }
+            }
+        }
+        if c != 0 {
+            out.push_bytes(text[from..i])
+            out.push_byte(c)
+            from = i + len
+        }
+        i = i + len
+    }
+    if from < text.len() { out.push_bytes(text[from..]) }
+}
+
+/// The members of `v` named in `names`, each at its name's place: of a name
+/// given twice the last. One walk for all of them. Not `there`: none.
+fn members_of(v: code_import.sjson.Val, there: bool, names: [str]) -> Vec<Option<code_import.sjson.Val>> from { v } {
+    let out: Vec<Option<code_import.sjson.Val>> = Vec.with_capacity(names.len())
+    for _ in 0..names.len() { out.push(.None) }
+    if !there { return out }
+    let it = v.members()
+    while it.next(v) is .Some(m) {
+        for i in 0..names.len() {
+            if m.name.is(names[i]) {
+                out[i] = .Some(m.value)
+                break
+            }
+        }
+    }
+    out
+}
+
+fn setting(v: Option<code_import.sjson.Val>) -> Setting {
+    let .Some(x) = v else { return .Absent }
     if x.is_null() { return .Absent }
     if x.own() is .Some(s) {
-        defer std.text.zeroize(mut s)
-        return text_setting(s)
+        let t = trimmed(move s)
+        return if t.is_empty() { .Absent } else { .Text(move t) }
     }
     if x.is_number() && code_import.json.whole(x) is .Some(n) { return .Number(n) }
     .Other
 }
 
-fn text_of(v: Option<code_import.sjson.Val>, key: str) -> str {
-    let .Some(node) = v else { return "" }
-    let .Some(x) = node.get(key) else { return "" }
+fn text_of(v: Option<code_import.sjson.Val>) -> str {
+    let .Some(x) = v else { return "" }
     let .Some(s) = x.own() else { return "" }
-    defer std.text.zeroize(mut s)
-    code_import.text.trim(s).to_owned()
+    trimmed(move s)
 }
 
-fn secret_of(v: Option<code_import.sjson.Val>) -> str { text_of(v, "secret") }
+/// `s` trimmed: itself when there is nothing to trim, else a copy, and `s` is
+/// wiped.
+fn trimmed(move s: str) -> str {
+    let it = move s
+    if code_import.text.trim(it).len() == it.len() { return it }
+    let t = code_import.text.trim(it).to_owned()
+    std.text.zeroize(mut it)
+    t
+}
 
 /// Something other than null and blank text.
 fn has(v: code_import.sjson.Val, key: str) -> bool {
-    !(setting(.Some(v), key) is .Absent)
+    !(setting(v.get(key)) is .Absent)
 }
 
 fn read_json(json: code_import.sjson.Val, mut out: Codes) fails { Error } {
@@ -667,6 +734,23 @@ fn read_json(json: code_import.sjson.Val, mut out: Codes) fails { Error } {
     if has(json, "encryptedData") && has(json, "kdfParams") { fail .EncryptedCodeExport }
     fail .NotCodeExport
 }
+
+/// What entry `m` (its `AEGIS`) says, its `info` if it is `there`.
+fn aegis_said(m: [Option<code_import.sjson.Val>], info: code_import.sjson.Val, there: bool) -> Said {
+    let i = members_of(info, there, AEGIS_INFO)
+    Said {
+        kind: setting(m[0]),
+        secret: text_of(i[0]),
+        issuer: text_of(m[1]),
+        account: text_of(m[2]),
+        algorithm: setting(i[1]),
+        digits: setting(i[2]),
+        period: setting(i[3]),
+    }
+}
+
+const AEGIS: [str; 4] = ["type", "issuer", "name", "info"]
+const AEGIS_INFO: [str; 4] = ["secret", "algo", "digits", "period"]
 
 /// Aegis's export: `{"version":1,"header":{"slots":..,"params":..},
 /// "db":{"version":..,"entries":[{"type":"totp","name":..,"issuer":..,
@@ -679,20 +763,36 @@ fn read_aegis(db: code_import.sjson.Val, header: code_import.sjson.Val, mut out:
     if !entries.is_array() { fail .NotCodeExport }
     let it = entries.elems()
     while it.next(entries) is .Some(e) {
-        let info = e.get("info")
-        let said = Said {
-            kind: setting(.Some(e), "type"),
-            secret: secret_of(info),
-            issuer: text_of(.Some(e), "issuer"),
-            account: text_of(.Some(e), "name"),
-            algorithm: setting(info, "algo"),
-            digits: setting(info, "digits"),
-            period: setting(info, "period"),
-        }
+        let m = members_of(e, true, AEGIS)
+        let said = match m[3] { .Some(info) => aegis_said(m, info, true), .None => aegis_said(m, e, false) }
         defer said.zeroize()
         said.read(mut out)?
     }
 }
+
+/// What service `m` (its `SERVICE`) says, its `otp` if it is `there`.
+fn service_said(m: [Option<code_import.sjson.Val>], otp: code_import.sjson.Val, there: bool) -> Said {
+    let o = members_of(otp, there, SERVICE_OTP)
+    let issuer = text_of(o[1])
+    if issuer.is_empty() { issuer = text_of(m[0]) }
+    let account = text_of(o[0])
+    if account.is_empty() {
+        let (_, a) = label(text_of(o[6]))
+        account = a
+    }
+    Said {
+        kind: setting(o[5]),
+        secret: text_of(m[1]),
+        issuer,
+        account,
+        algorithm: setting(o[4]),
+        digits: setting(o[2]),
+        period: setting(o[3]),
+    }
+}
+
+const SERVICE: [str; 3] = ["name", "secret", "otp"]
+const SERVICE_OTP: [str; 7] = ["account", "issuer", "digits", "period", "algorithm", "tokenType", "label"]
 
 /// 2FAS's `.2fas` backup: `{"services":[{"name":..,"secret":..,"otp":{
 /// "account":..,"issuer":..,"digits":..,"period":..,"algorithm":..,
@@ -711,23 +811,8 @@ fn read_two_fas(json: code_import.sjson.Val, mut out: Codes) fails { Error } {
     if !is_list { fail .NotCodeExport }
     let it = list.elems()
     while it.next(list) is .Some(s) {
-        let otp = s.get("otp")
-        let issuer = text_of(otp, "issuer")
-        if issuer.is_empty() { issuer = text_of(.Some(s), "name") }
-        let account = text_of(otp, "account")
-        if account.is_empty() {
-            let (_, a) = label(text_of(otp, "label"))
-            account = a
-        }
-        let said = Said {
-            kind: setting(otp, "tokenType"),
-            secret: secret_of(.Some(s)),
-            issuer,
-            account,
-            algorithm: setting(otp, "algorithm"),
-            digits: setting(otp, "digits"),
-            period: setting(otp, "period"),
-        }
+        let m = members_of(s, true, SERVICE)
+        let said = match m[2] { .Some(otp) => service_said(m, otp, true), .None => service_said(m, s, false) }
         defer said.zeroize()
         said.read(mut out)?
     }
@@ -887,12 +972,12 @@ fn issuer_keys(issuer: str, root: Option<str>) -> (Option<str>, str) {
 
 /// Letters and digits only: "Amazon Web Services" -> "amazonwebservices".
 fn squash(s: str) -> str {
-    let out = std.text.with_capacity(s.len())
+    let out = std.bytes.Bytes.with_capacity(s.len())
     let bytes: [u8] = s
     for b in bytes {
-        if std.text.is_ascii_alnum(b) { out.push_byte(std.text.ascii_lower(b) & 127) }
+        if std.text.is_ascii_alnum(b) { out.push_byte(std.text.ascii_lower(b)) }
     }
-    out
+    try { move out.into_str()? } catch { std.Malformed { .. } => "" }
 }
 
 /// A login's site, worked out once for all the codes.
@@ -927,15 +1012,78 @@ fn Site.name(mut s: Site, l: view str) {
     if !n.is_empty() { s.names.push(n) }
 }
 
-/// How well it fits a code's issuer: 2 the same site, 1 the site's name
-/// (bank.com for "Bank"), 0 not at all.
-fn Site.fit(s: Site, site: Option<str>, name: str) -> u8 {
-    if site.is_some() && site == s.root { return 2 }
-    for n in s.names {
-        // The lengths first: this is asked for every code and login.
-        if n.len() == name.len() && n == name { return 1 }
+/// The codes' keys (`issuer_keys`), and which logins fit each: the same site,
+/// or the site's name (bank.com for "Bank").
+///
+/// The Rust asks this of every code and login. Here each login's few keys are
+/// looked for among the codes', which are sorted: an import may hold thousands
+/// of codes, and a vault thousands of logins.
+struct Fits {
+    sites: Vec<Option<str>>
+    names: Vec<str>
+    /// The codes, by site and by name.
+    by_site: Vec<u64>
+    by_name: Vec<u64>
+    /// For each code the logins that fit, in their order: those of its site,
+    /// and those that have its name alone.
+    same_site: Vec<Vec<u64>>
+    same_name: Vec<Vec<u64>>
+}
+
+fn Fits.of(codes: [Totp], issuer_roots: [Option<str>]) -> Fits {
+    let n = codes.len()
+    let f = Fits {
+        sites: Vec.with_capacity(n), names: Vec.with_capacity(n), by_site: Vec.with_capacity(n), by_name: Vec.with_capacity(n),
+        same_site: Vec.with_capacity(n), same_name: Vec.with_capacity(n),
     }
-    0
+    for c in 0..n {
+        let (site, name) = issuer_keys(codes[c].issuer, issuer_roots[c])
+        if site.is_some() { f.by_site.push(c) }
+        if !name.is_empty() { f.by_name.push(c) }
+        f.sites.push(move site)
+        f.names.push(move name)
+        f.same_site.push([])
+        f.same_name.push([])
+    }
+    let (sites, names): ([Option<str>], [str]) = (f.sites, f.names)
+    f.by_site.sort_unstable_by(|a, b| std.text.cmp(some(sites[a]), some(sites[b])))
+    f.by_name.sort_unstable_by(|a, b| std.text.cmp(names[a], names[b]))
+    f
+}
+
+/// What is there, or "".
+fn some(s: Option<str>) -> view str from { s } { match s { .Some(x) => x, .None => "" } }
+
+/// Login `i`, for every code it fits.
+fn Fits.add(mut f: Fits, i: u64, site: Site) {
+    let .Some(root) = site.root else { return }
+    let at = first_not_less(f.by_site.len(), |k| std.text.cmp(some(f.sites[f.by_site[k]]), root))
+    while at < f.by_site.len() && some(f.sites[f.by_site[at]]) == root {
+        f.same_site[f.by_site[at]].push(i)
+        at = at + 1
+    }
+    for name in site.names {
+        let at = first_not_less(f.by_name.len(), |k| std.text.cmp(f.names[f.by_name[k]], name))
+        while at < f.by_name.len() && f.names[f.by_name[at]] == name {
+            let c = f.by_name[at]
+            // Not by its site, nor by another of its names that is the same.
+            if !ends_with(f.same_site[c], i) && !ends_with(f.same_name[c], i) { f.same_name[c].push(i) }
+            at = at + 1
+        }
+    }
+}
+
+fn ends_with(list: [u64], i: u64) -> bool { list.len() > 0 && list[list.len() - 1] == i }
+
+/// The first of `n` in order that `order` does not call less.
+fn first_not_less(n: u64, order: |u64| -> std.Ordering) -> u64 {
+    let low: u64 = 0
+    let high = n
+    while low < high {
+        let mid = low + (high - low) / 2
+        if order(mid) == .Less { low = mid + 1 } else { high = mid }
+    }
+    low
 }
 
 /// What the numbers a code gives depend on. A stored code's odd digits or
@@ -970,15 +1118,17 @@ fn makes(t: Totp) -> Option<Totp> {
 /// `host_roots` and `issuer_roots`: `quick::normalize_host` of each entry's
 /// host and each code's issuer, `.None` where it fails.
 pub fn plan(entries: [Entry], host_roots: [Option<str>], codes: [Totp], issuer_roots: [Option<str>]) -> Vec<Placement> {
+    let fits = Fits.of(codes, issuer_roots)
     let logins: Vec<Login> = []
     let there: Vec<There> = []
     for i in 0..entries.len() {
-        let e = entries[i]
+        let e: view Entry = entries[i]
         if e.deleted { continue }
         if e.totp is .Some(t) && makes(t) is .Some(code) { there.push(There { entry: i, code }) }
         if e.file || e.item || e.host.is_empty() { continue }
         let username = code_import.text.lower(code_import.text.trim(e.username))
-        logins.push(Login { entry: i, site: Site.of(e.host, host_roots[i]), username })
+        fits.add(logins.len(), Site.of(e.host, host_roots[i]))
+        logins.push(Login { entry: i, username })
     }
     // Sorted, for the first of each: a vault and an import may both be large.
     let order: Vec<u64> = Vec.with_capacity(there.len())
@@ -988,14 +1138,13 @@ pub fn plan(entries: [Entry], host_roots: [Option<str>], codes: [Totp], issuer_r
         if x == .Equal { a.cmp(b) } else { x }
     })
     let out: Vec<Placement> = Vec.with_capacity(codes.len())
-    for c in 0..codes.len() { out.push(place(entries, there, order, mut logins, codes[c], issuer_roots[c])) }
+    for c in 0..codes.len() { out.push(place(entries, there, order, mut logins, codes[c], fits.sites[c], fits.same_site[c], fits.same_name[c])) }
     for t in mut there { std.text.zeroize(mut t.code.secret) }
     out
 }
 
 struct Login {
     entry: u64
-    site: Site
     username: str
     /// One of the codes is on it now.
     taken: bool = false
@@ -1005,7 +1154,13 @@ struct Login {
 struct There { entry: u64, code: Totp }
 
 /// One code of [[plan]] (the closure in the Rust).
-fn place(entries: [Entry], there: [There], order: [u64], mut logins: Vec<Login>, code: Totp, issuer_root: Option<str>) -> Placement {
+///
+/// `site`: its issuer's, if that is one; the logins that fit it by their site
+/// and by their name (`Fits`).
+fn place(
+    entries: [Entry], there: [There], order: [u64], mut logins: Vec<Login>, code: Totp, site: Option<str>, same_site: [u64],
+    same_name: [u64],
+) -> Placement {
     // A code already in the vault, on any entry: done.
     if makes(code) is .Some(made) {
         defer std.text.zeroize(mut made.secret)
@@ -1020,17 +1175,11 @@ fn place(entries: [Entry], there: [There], order: [u64], mut logins: Vec<Login>,
             if by_code(t.code, made) == .Equal { return .AlreadyThere(entries[t.entry].id.clone()) }
         }
     }
-    let (site, name) = issuer_keys(code.issuer, issuer_root)
+    if same_site.is_empty() && same_name.is_empty() { return .NewLogin(site.clone().unwrap_or("")) }
     // The logins that fit, the same site before the site's name.
-    let fits: Vec<u64> = []
-    let by_name: Vec<u64> = []
-    for i in 0..logins.len() {
-        let fit = logins[i].site.fit(site, name)
-        if fit == 2 { fits.push(i) }
-        if fit == 1 { by_name.push(i) }
-    }
-    for i in by_name { fits.push(i) }
-    if fits.is_empty() { return .NewLogin(site.unwrap_or("")) }
+    let fits: Vec<u64> = Vec.with_capacity(same_site.len() + same_name.len())
+    for i in same_site { fits.push(i) }
+    for i in same_name { fits.push(i) }
     let account = code_import.text.lower(code_import.text.trim(code.account))
     let by_account: Vec<u64> = []
     if !account.is_empty() {

@@ -361,7 +361,9 @@ fn quote(r: &mut Rng, s: &str) -> String {
             '\\' => out.push_str("\\\\"),
             c if (c as u32) < 0x20 || (r.chance(1, 20)) => {
                 for u in c.encode_utf16(&mut [0; 2]) {
-                    out.push_str(&format!("\\u{u:04x}"));
+                    let e = format!("\\u{u:04x}");
+                    // Now and then cut short: what comes next may complete it.
+                    out.push_str(&e[..e.len() - r.chance(1, 60) as usize]);
                 }
             }
             c => out.push(c),
@@ -1025,6 +1027,11 @@ fn hardened(file: &mut dyn FnMut(String, String)) {
     for s in [
         "GEZDGNBV\\u003d", "GEZDGNBV\\u003D\\u003d", "\\u0047EZDGNBV", "GEZD\\nGNBV", "GEZD\\/GNBV", "GEZD\\u0022", "GEZD\\u005c",
         "GEZD\\u0000", "GEZD\\u00a0GNBV", "GEZD\\u007f", "GEZD\\u0020GNBV", "GEZD\\\\u003d", "GEZD\\u003", "GEZD\\", "GEZD\\u00g0",
+        // Escapes cut short, and what the Rust makes of them: it writes the
+        // next one out first.
+        "GEZD\\u004\\u0031", "GEZD\\u004\\u0031\\u003d", "GEZD\\u004\\u0047", "GEZD\\u00\\u0034\\u0031", "GEZD\\u\\u0030\\u0030\\u0034\\u0031",
+        "GEZD\\u004\\/", "GEZD\\u004\\u0022", "GEZD\\u004\\u005c", "GEZD\\u004\\u001f", "GEZD\\u004\\u007f", "GEZD\\u004\\u007e", "GEZD\\u004\\n",
+        "GEZD\\\\u004\\u0031", "GEZD\\u004\\\\u0031", "GEZD\\ud83\\u0064\\ude00", "GEZD\\ud83d\\ude0\\u0030", "GEZD\\u004\\u003", "GEZD\\u004\\u0131",
     ] {
         file(
             format!("a secret written {s}"),
@@ -1065,6 +1072,9 @@ fn plan_edges() -> Vec<(String, Case)> {
         ("İ", "i\u{307}", "i"),
         ("ẞ", "ß", "ss"),
         ("\u{3000}JO\u{A0}", "jo", "j"),
+        // Eight bytes and more, and what is next to the letters.
+        ("@ABCWXYZ[`az{", "@abcwxyz[`az{", "@abcwxyz{`az["),
+        ("ZZZZZZZZ", "zzzzzzzz", "zzzzzzz"),
     ] {
         for (first, second) in [(right, wrong), (wrong, right)] {
             let entries = [login("1", "shop.com", first), login("2", "shop.com", second)];
@@ -1211,5 +1221,33 @@ pub fn large() -> Vec<(&'static str, Case)> {
         ("export: 2FAS, 1,000 codes", Case::Export(two.into_bytes())),
         ("export: 1,000 otpauth lines", Case::Export(txt.into_bytes())),
         ("plan: 200 codes, 1,000 logins", plan_case(&entries, &codes)),
+    ]
+}
+
+/// One of each, as small as they come: for the benchmark.
+pub fn small() -> Vec<(&'static str, Case)> {
+    let mut r = Rng::new(7);
+    let secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+    let mut m = Vec::new();
+    for (n, b) in [(1u64, r.bytes(20)), (2, b"Bank:me@example.com".to_vec()), (3, b"Bank".to_vec())] {
+        varint(&mut m, (n << 3) | 2);
+        varint(&mut m, b.len() as u64);
+        m.extend(b);
+    }
+    m.extend([0x20, 1, 0x28, 1, 0x30, 2]);
+    let mut pay = vec![0x0a];
+    varint(&mut pay, m.len() as u64);
+    pay.extend(m);
+    let link = format!("otpauth-migration://offline?data={}", percent(&mut Rng::new(1), &base64(&mut Rng::new(3), &pay)));
+    let two = format!(r#"{{"services":[{{"name":"Bank","secret":"{secret}","otp":{{"account":"me","issuer":"Bank","digits":6,"period":30,"algorithm":"SHA1","tokenType":"TOTP"}}}}],"schemaVersion":4}}"#);
+    let line = format!("otpauth://totp/Bank:me%40example.com?secret={secret}&issuer=Bank&digits=6&period=30&algorithm=SHA1\n");
+    let entry = |i: u64, host: &str| Entry { id: format!("id-{i}"), host: host.into(), username: "me@example.com".into(), ..Entry::default() };
+    let entries = [entry(1, "www.bank.com"), entry(2, "github.com"), entry(3, "mail.example.co.uk")];
+    let codes = [Totp::from_secret(secret, "Bank", "me@example.com").unwrap()];
+    vec![
+        ("migration: one code", Case::Migration(link.into_bytes())),
+        ("export: 2FAS, one code", Case::Export(two.into_bytes())),
+        ("export: one otpauth line", Case::Export(line.into_bytes())),
+        ("plan: one code, 3 logins", plan_case(&entries, &codes)),
     ]
 }

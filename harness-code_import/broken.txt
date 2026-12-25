@@ -1,0 +1,94 @@
+fit-not-by-its-second-name
+code_import.blood
+    for name in site.names {\n        let at
+    for name in site.names[..1] {\n        let at
+
+fit-twice
+code_import.blood
+            if !ends_with(f.same_site[c], i) && !ends_with(f.same_name[c], i) { f.same_name[c].push(i) }
+            f.same_name[c].push(i)
+
+fit-one-code-of-a-site
+code_import.blood
+        f.same_site[f.by_site[at]].push(i)\n        at = at + 1
+        f.same_site[f.by_site[at]].push(i)\n        break
+
+fit-one-code-of-a-name
+code_import.blood
+            at = at + 1\n        }\n    }\n}\n\nfn ends_with
+            break\n        }\n    }\n}\n\nfn ends_with
+
+names-before-sites
+code_import.blood
+    for i in same_site { fits.push(i) }\n    for i in same_name { fits.push(i) }
+    for i in same_name { fits.push(i) }\n    for i in same_site { fits.push(i) }
+
+search-one-off
+code_import.blood
+if order(mid) == .Less { low = mid + 1 } else { high = mid }
+if order(mid) != .Greater { low = mid + 1 } else { high = mid }
+
+first-of-a-name-given-twice
+code_import.blood
+            if m.name.is(names[i]) {\n                out[i] = .Some(m.value)
+            if m.name.is(names[i]) {\n                if out[i].is_none() { out[i] = .Some(m.value) }
+
+label-for-account
+code_import.blood
+let (_, a) = label(text_of(o[6]))
+let (a, _) = label(text_of(o[6]))
+
+name-not-for-issuer
+code_import.blood
+if issuer.is_empty() { issuer = text_of(m[0]) }
+let _ = m[0].is_some()
+
+not-trimmed
+code_import.blood
+if code_import.text.trim(it).len() == it.len() { return it }
+if code_import.text.trim(it).len() <= it.len() { return it }
+
+wide-letters-are-capitals
+text.blood
+ & ~w & 0x8080808080808080
+ & 0x8080808080808080
+
+capital-z
+text.blood
+low + 0x2525252525252525
+low + 0x2626262626262626
+
+wide-space-at-the-end
+text.blood
+fn visible(b: u8) -> bool { b > ' ' && b < 127 }
+fn visible(b: u8) -> bool { b > ' ' }
+
+taken-again
+code_import.blood
+            logins[i].taken = true
+            logins[i].taken = false
+
+digits-over-eight
+code_import.blood
+digits > 8
+digits > 7
+
+spare-bits-kept
+code_import.blood
+((value >> spare) << spare)
+value
+
+plain-json-not-tried
+code_import.blood
+            plain_json(text, mut plain)
+            plain.push_bytes(text)
+
+plain-json-writes-a-quote
+code_import.blood
+b <= '~' && b != '"' && b != '\\' {
+b <= '~' && b != '\\' {
+
+plain-json-outside-strings
+code_import.blood
+        if text[i] == '"' { quoted = !quoted }
+        quoted = true

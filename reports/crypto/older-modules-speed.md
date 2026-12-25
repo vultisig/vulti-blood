@@ -9,29 +9,41 @@ while timing. **Nothing was run on a Mac.**
 ## How it was measured
 
 - Rust: `vulti-core` at each harness's pin, `opt-level` 3 and `lto = true`, as
-  the repo's and Vulti's release profile has it. Blood: `--release` by its own
-  LLVM, what a release build uses; "clang" is the same source with
-  `BLOOD_RELEASE_CC=clang` (18.1.3).
+  the repo's and Vulti's release profile has it. Blood: `--release`, in
+  two builds. "clang" is `--emit cdylib`, which on Linux is always compiled by
+  clang 18.1.3 with thin LTO. "Built-in" is Blood's own LLVM, which only
+  `--emit staticlib` uses, linked into a shared library (`scripts/builtin-lib.sh`).
 - `harness-<module>/src/bin/<module>-speed.rs` and
   `harness-<module>/bench/bench.blood`: each operation in a small loop of its
   own on both sides, on inputs read once, each side timing its own loop. The
   Blood loops are in a library of their own (`scripts/bench-lib.sh`), so the one
   that is checked does not have them.
 - A run is the median of 31 rounds of each side in turns (9 where one takes over
-  20 ms). "Now" is the middle one of three runs, and their range; "Before" and
-  "clang" the middle one of three. The microseconds of two columns come from
+  20 ms). "Now" is the middle one of three runs, and their range; "before"
+  the middle one of three. The microseconds of two columns come from
   different minutes and the machine's speed moves: compare the ratios.
 - The older benchmarks (`baseline`) also time each side's glue: reading JSON,
   framing answers. That is where some of the ratios in `linux-all-modules.md`
   come from (`password_bits` 1.55 there is 0.45 alone).
 
-Broken copies: `scripts/broken.py` with `harness-<module>/broken.txt`.
+**Correction.** Up to `f3151ee` this report called the cdylib "Blood's own LLVM" and
+had a second column "clang", built with `BLOOD_RELEASE_CC=clang`. That variable does
+nothing for a cdylib: the two libraries were the same bytes, so the second column and
+the "with clang one seed" runs were repeats, and the built-in back end had not been
+measured or tested. Both are done now. The clang figures were right but for their name.
+The built-in back end is slower in some calls of a few nanoseconds; each section says
+where it is over 1.00.
+
+Broken copies: `scripts/broken.py` with `harness-<module>/broken.txt`, on the clang
+build only.
 
 ```
 scripts/bench-lib.sh health /tmp/b
 VB_BENCH_LIB=/tmp/b/libhealth.so cargo run --release -p vb-health --bin health-speed
 scripts/build-blood.sh health && cargo test --release -p vb-health
 VB_DIFF_SEED=20261225 VB_DIFF_VAULTS=10000 VB_DIFF_CASES=200000 cargo test --release -p vb-health --test differential
+scripts/builtin-lib.sh blood/health health /tmp/b/health.so    # then VB_BLOOD_LIB_HEALTH=/tmp/b/health.so
+VB_BACK_END=builtin scripts/bench-lib.sh health /tmp/b-builtin
 scripts/broken.py health /tmp/broken <the built test programs>
 ```
 
@@ -42,36 +54,36 @@ without those two; the crates' versions are those of `Cargo.lock`.
 
 ## health
 
-**Nothing is over 1.00.** `estimate_bits` of 13 characters 4.6 to 0.16, `analyze` of
+**Nothing is over 1.00, with either back end.** `estimate_bits` of 13 characters 4.6 to 0.16, `analyze` of
 one login 15 to 0.46.
 
-| Operation | Rust µs | Blood before µs | Blood now µs | Before | Now (three runs) | Now, clang |
-|---|--:|--:|--:|--:|--:|--:|
-| breach_prefix, 13 characters | 0.100 | 0.065 | 0.051 | 0.57 | 0.51 (0.41 to 0.53) | 0.51 |
-| breach_prefix, 480 characters | 0.512 | 0.323 | 0.388 | 0.79 | 0.76 (0.76 to 0.76) | 0.75 |
-| breach_count, a reply of 900 lines | 32.936 | 19.481 | 5.798 | 1.35 | 0.18 (0.18 to 0.35) | 0.35 |
-| change_password_url, accounts.example.co.uk | 0.381 | 0.173 | 0.274 | 0.79 | 0.72 (0.71 to 0.76) | 0.77 |
-| change_password_url, 192.168.0.1:8443 | 0.457 | 0.338 | 0.319 | 0.71 | 0.70 (0.68 to 0.71) | 0.71 |
-| change_password_url, [2001:db8::1] | 0.283 | 0.097 | 0.101 | 0.35 | 0.36 (0.34 to 0.36) | 0.36 |
-| estimate_bits, 0 characters: | 0.126 | 36.128 | 0.055 | 264 | 0.44 (0.43 to 0.45) | 0.45 |
-| estimate_bits, 1 characters: a | 0.173 | 36.102 | 0.102 | 206 | 0.59 (0.51 to 0.59) | 0.59 |
-| estimate_bits, 13 characters: BridgeOrbit4. | 17.070 | 42.616 | 2.786 | 4.59 | 0.16 (0.16 to 0.16) | 0.16 |
-| estimate_bits, 13 characters: Tr0ub4dor&3xQ | 7.796 | 39.736 | 2.239 | 9.73 | 0.29 (0.29 to 0.29) | 0.30 |
-| estimate_bits, 20 characters: x7Kp9vQ2mTfe4#Lz81Wq | 17.959 | 43.391 | 4.334 | 4.71 | 0.24 (0.24 to 0.24) | 0.24 |
-| estimate_bits, 28 characters: correct horse batter | 10.641 | 45.748 | 2.682 | 3.94 | 0.25 (0.25 to 0.26) | 0.25 |
-| estimate_bits, 20006 characters: qwertyuiop-Zx9qwerty | 2,120 | 1,547 | 1,339 | 0.68 | 0.63 (0.63 to 0.88) | 0.63 |
-| breach_prefixes, 0 logins | 0.012 | 0.004 | 0.004 | 0.28 | 0.34 (0.33 to 0.35) | 0.33 |
-| analyze, 0 logins | 0.015 | 36.768 | 0.002 | 2,050 | 0.12 (0.12 to 0.16) | 0.12 |
-| analyze_with_usage, 0 logins | 0.013 | 36.167 | 0.004 | 2,458 | 0.35 (0.35 to 0.45) | 0.37 |
-| breach_prefixes, 1 logins | 0.140 | 0.074 | 0.062 | 0.48 | 0.44 (0.44 to 0.45) | 0.44 |
-| analyze, 1 logins | 3.582 | 39.487 | 1.636 | 14.64 | 0.46 (0.45 to 0.46) | 0.44 |
-| analyze_with_usage, 1 logins | 2.766 | 42.928 | 1.242 | 14.30 | 0.45 (0.44 to 0.46) | 0.46 |
-| breach_prefixes, 50 logins | 7.886 | 4.370 | 3.053 | 0.59 | 0.39 (0.38 to 0.39) | 0.43 |
-| analyze, 50 logins | 1,420 | 796.4 | 429.4 | 0.57 | 0.30 (0.29 to 0.30) | 0.29 |
-| analyze_with_usage, 50 logins | 1,385 | 842.2 | 429.8 | 0.58 | 0.31 (0.30 to 0.32) | 0.30 |
-| breach_prefixes, 5000 logins | 1,551 | 1,121 | 792.6 | 0.70 | 0.51 (0.50 to 0.52) | 0.51 |
-| analyze, 5000 logins | 156,866 | 86,662 | 67,509 | 0.58 | 0.43 (0.42 to 0.43) | 0.41 |
-| analyze_with_usage, 5000 logins | 164,921 | 89,360 | 73,370 | 0.59 | 0.44 (0.43 to 0.44) | 0.44 |
+| Operation | Rust µs | clang: before µs | now µs | before | now (three runs) | built-in: before | now (three runs) |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| breach_prefix, 13 characters | 0.100 | 0.065 | 0.051 | 0.57 | 0.51 (0.41 to 0.53) | - | 0.54 (0.54 to 0.55) |
+| breach_prefix, 480 characters | 0.512 | 0.323 | 0.388 | 0.79 | 0.76 (0.76 to 0.76) | - | 0.77 (0.77 to 0.77) |
+| breach_count, a reply of 900 lines | 32.936 | 19.481 | 5.798 | 1.35 | 0.18 (0.18 to 0.35) | - | 0.37 (0.37 to 0.37) |
+| change_password_url, accounts.example.co.uk | 0.381 | 0.173 | 0.274 | 0.79 | 0.72 (0.71 to 0.76) | - | 0.82 (0.81 to 0.83) |
+| change_password_url, 192.168.0.1:8443 | 0.457 | 0.338 | 0.319 | 0.71 | 0.70 (0.68 to 0.71) | - | 0.74 (0.74 to 0.75) |
+| change_password_url, [2001:db8::1] | 0.283 | 0.097 | 0.101 | 0.35 | 0.36 (0.34 to 0.36) | - | 0.40 (0.39 to 0.40) |
+| estimate_bits, 0 characters: | 0.126 | 36.128 | 0.055 | 264 | 0.44 (0.43 to 0.45) | - | 0.48 (0.47 to 0.48) |
+| estimate_bits, 1 characters: a | 0.173 | 36.102 | 0.102 | 206 | 0.59 (0.51 to 0.59) | - | 0.58 (0.58 to 0.58) |
+| estimate_bits, 13 characters: BridgeOrbit4. | 17.070 | 42.616 | 2.786 | 4.59 | 0.16 (0.16 to 0.16) | - | 0.14 (0.14 to 0.15) |
+| estimate_bits, 13 characters: Tr0ub4dor&3xQ | 7.796 | 39.736 | 2.239 | 9.73 | 0.29 (0.29 to 0.29) | - | 0.28 (0.28 to 0.29) |
+| estimate_bits, 20 characters: x7Kp9vQ2mTfe4#Lz81Wq | 17.959 | 43.391 | 4.334 | 4.71 | 0.24 (0.24 to 0.24) | - | 0.23 (0.23 to 0.24) |
+| estimate_bits, 28 characters: correct horse batter | 10.641 | 45.748 | 2.682 | 3.94 | 0.25 (0.25 to 0.26) | - | 0.25 (0.24 to 0.25) |
+| estimate_bits, 20006 characters: qwertyuiop-Zx9qwerty | 2,120 | 1,547 | 1,339 | 0.68 | 0.63 (0.63 to 0.88) | - | 0.63 (0.63 to 0.63) |
+| breach_prefixes, 0 logins | 0.012 | 0.004 | 0.004 | 0.28 | 0.34 (0.33 to 0.35) | - | 0.33 (0.33 to 0.33) |
+| analyze, 0 logins | 0.015 | 36.768 | 0.002 | 2,050 | 0.12 (0.12 to 0.16) | - | 0.10 (0.09 to 0.10) |
+| analyze_with_usage, 0 logins | 0.013 | 36.167 | 0.004 | 2,458 | 0.35 (0.35 to 0.45) | - | 0.36 (0.33 to 0.36) |
+| breach_prefixes, 1 logins | 0.140 | 0.074 | 0.062 | 0.48 | 0.44 (0.44 to 0.45) | - | 0.46 (0.44 to 0.46) |
+| analyze, 1 logins | 3.582 | 39.487 | 1.636 | 14.64 | 0.46 (0.45 to 0.46) | - | 0.47 (0.47 to 0.48) |
+| analyze_with_usage, 1 logins | 2.766 | 42.928 | 1.242 | 14.30 | 0.45 (0.44 to 0.46) | - | 0.47 (0.46 to 0.47) |
+| breach_prefixes, 50 logins | 7.886 | 4.370 | 3.053 | 0.59 | 0.39 (0.38 to 0.39) | - | 0.44 (0.44 to 0.44) |
+| analyze, 50 logins | 1,420 | 796.4 | 429.4 | 0.57 | 0.30 (0.29 to 0.30) | - | 0.32 (0.32 to 0.33) |
+| analyze_with_usage, 50 logins | 1,385 | 842.2 | 429.8 | 0.58 | 0.31 (0.30 to 0.32) | - | 0.33 (0.33 to 0.34) |
+| breach_prefixes, 5000 logins | 1,551 | 1,121 | 792.6 | 0.70 | 0.51 (0.50 to 0.52) | - | 0.56 (0.55 to 0.59) |
+| analyze, 5000 logins | 156,866 | 86,662 | 67,509 | 0.58 | 0.43 (0.42 to 0.43) | - | 0.43 (0.43 to 0.43) |
+| analyze_with_usage, 5000 logins | 164,921 | 89,360 | 73,370 | 0.59 | 0.44 (0.43 to 0.44) | - | 0.45 (0.44 to 0.45) |
 
 **What was done**
 - The two word lists were made into sets at every call (36 µs; the Rust does it
@@ -86,7 +98,7 @@ one login 15 to 0.46.
 - An empty vault is answered at once.
 
 **Rerun after the last change:** 860,008 comparisons over two seeds, 0
-mismatches; with clang one seed, 430,004, 0 mismatches; the vectors (802), the
+mismatches; on the built-in back end one seed, 409,806, 0 mismatches; the vectors (802), the
 other tests of the harness, the wipe checks; 20 of 20 broken copies caught; 28
 Blood tests.
 
@@ -98,34 +110,37 @@ find a copy of the number in a register or a spill.
 
 ## genpass
 
-**Nothing is over 1.00.** `generate_password` 1.99 to 0.81. `crack_times` is within
-a few hundredths of 1.00 (single runs 0.83 to 1.29, at 2 to 4 ns); it was not changed.
+**Nothing is over 1.00 but `crack_times` of 10 words with clang** (1.16, single runs 0.93
+to 1.32, at 4 ns; its other rows are under). It was not changed. `generate_password`
+1.99 to 0.80. On the built-in back end `password_bits` was at 4.0 to 8.4 (24 ns): it
+took the logarithms of constants each time, which clang works out beforehand. They are
+constants of the module now, and it is at 0.44 to 0.59.
 
-| Operation | Rust µs | Blood before µs | Blood now µs | Before | Now (three runs) | Now, clang |
-|---|--:|--:|--:|--:|--:|--:|
-| password_bits, the default | 0.003 | 0.001 | 0.001 | 0.45 | 0.46 (0.46 to 0.46) | 0.45 |
-| crack_times, the default | 0.002 | 0.002 | 0.002 | 0.99 | 0.96 (0.96 to 1.04) | 0.97 |
-| strength_line, the default | 0.122 | 0.099 | 0.075 | 0.81 | 0.62 (0.56 to 0.62) | 0.61 |
-| generate_password, the default | 0.025 | 0.056 | 0.021 | 1.99 | 0.81 (0.81 to 0.82) | 0.81 |
-| generate_password, the default, the system's random | 1.011 | 0.390 | 0.340 | 0.38 | 0.34 (0.33 to 0.36) | 0.34 |
-| password_bits, 5 bare words | 0.002 | 0.001 | 0.001 | 0.59 | 0.59 (0.56 to 0.59) | 0.59 |
-| crack_times, 5 bare words | 0.003 | 0.003 | 0.002 | 0.83 | 0.84 (0.83 to 1.06) | 0.84 |
-| strength_line, 5 bare words | 0.145 | 0.132 | 0.075 | 0.90 | 0.51 (0.47 to 0.51) | 0.51 |
-| generate_password, 5 bare words | 0.032 | 0.071 | 0.020 | 2.02 | 0.63 (0.63 to 0.66) | 0.64 |
-| generate_password, 5 bare words, the system's random | 1.054 | 0.424 | 0.347 | 0.39 | 0.33 (0.32 to 0.34) | 0.33 |
-| password_bits, 10 words | 0.003 | 0.001 | 0.001 | 0.46 | 0.46 (0.46 to 0.53) | 0.45 |
-| crack_times, 10 words | 0.004 | 0.004 | 0.003 | 0.94 | 0.93 (0.93 to 1.29) | 0.91 |
-| strength_line, 10 words | 0.056 | 0.034 | 0.030 | 0.53 | 0.54 (0.52 to 0.54) | 0.53 |
-| generate_password, 10 words | 0.064 | 0.155 | 0.034 | 1.86 | 0.52 (0.52 to 0.54) | 0.55 |
-| generate_password, 10 words, the system's random | 2.481 | 0.562 | 0.349 | 0.20 | 0.14 (0.14 to 0.15) | 0.15 |
-| human_duration: under a second | 0.015 | 0.001 | 0.003 | 0.18 | 0.17 (0.16 to 0.17) | 0.17 |
-| human_duration: 45 seconds | 0.043 | 0.033 | 0.033 | 0.75 | 0.78 (0.60 to 0.80) | 0.78 |
-| human_duration: 10 hours | 0.044 | 0.038 | 0.037 | 0.84 | 0.84 (0.65 to 0.86) | 0.81 |
-| human_duration: 7 months | 0.044 | 0.039 | 0.035 | 0.78 | 0.80 (0.53 to 0.81) | 0.77 |
-| human_duration: 11,000 years | 0.079 | 0.108 | 0.039 | 1.32 | 0.49 (0.44 to 0.50) | 0.50 |
-| human_duration: 4.8 million years | 0.143 | 0.059 | 0.053 | 0.35 | 0.37 (0.32 to 0.37) | 0.37 |
-| human_duration: 23 billion years | 0.107 | 0.071 | 0.054 | 0.48 | 0.50 (0.50 to 0.57) | 0.50 |
-| human_duration: more than a trillion years | 0.015 | 0.017 | 0.008 | 0.72 | 0.55 (0.55 to 0.58) | 0.54 |
+| Operation | Rust µs | clang: before µs | now µs | before | now (three runs) | built-in: before | now (three runs) |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| password_bits, the default | 0.003 | 0.001 | 0.001 | 0.45 | 0.45 (0.45 to 0.47) | - | 0.44 (0.43 to 0.45) |
+| crack_times, the default | 0.002 | 0.002 | 0.002 | 0.99 | 0.99 (0.96 to 1.22) | - | 0.78 (0.77 to 0.98) |
+| strength_line, the default | 0.132 | 0.099 | 0.080 | 0.81 | 0.61 (0.55 to 0.61) | - | 0.64 (0.59 to 0.64) |
+| generate_password, the default | 0.026 | 0.056 | 0.021 | 1.99 | 0.80 (0.79 to 0.83) | - | 0.87 (0.84 to 1.06) |
+| generate_password, the default, the system's random | 1.035 | 0.390 | 0.341 | 0.38 | 0.33 (0.33 to 0.35) | - | 0.35 (0.34 to 0.35) |
+| password_bits, 5 bare words | 0.002 | 0.001 | 0.001 | 0.59 | 0.58 (0.52 to 0.60) | - | 0.59 (0.57 to 0.60) |
+| crack_times, 5 bare words | 0.003 | 0.003 | 0.003 | 0.83 | 0.86 (0.84 to 1.19) | - | 0.68 (0.67 to 0.92) |
+| strength_line, 5 bare words | 0.164 | 0.132 | 0.081 | 0.90 | 0.50 (0.45 to 0.51) | - | 0.46 (0.46 to 0.53) |
+| generate_password, 5 bare words | 0.035 | 0.071 | 0.023 | 2.02 | 0.66 (0.63 to 0.66) | - | 0.77 (0.68 to 0.92) |
+| generate_password, 5 bare words, the system's random | 1.470 | 0.424 | 0.489 | 0.39 | 0.33 (0.32 to 0.33) | - | 0.34 (0.33 to 0.34) |
+| password_bits, 10 words | 0.003 | 0.001 | 0.001 | 0.46 | 0.46 (0.46 to 0.49) | - | 0.45 (0.45 to 0.45) |
+| crack_times, 10 words | 0.004 | 0.004 | 0.005 | 0.94 | 1.16 (0.93 to 1.32) | - | 0.75 (0.72 to 0.92) |
+| strength_line, 10 words | 0.106 | 0.034 | 0.056 | 0.53 | 0.53 (0.50 to 0.53) | - | 0.57 (0.55 to 0.57) |
+| generate_password, 10 words | 0.124 | 0.155 | 0.063 | 1.86 | 0.51 (0.50 to 0.54) | - | 0.60 (0.54 to 0.65) |
+| generate_password, 10 words, the system's random | 3.405 | 0.562 | 0.501 | 0.20 | 0.15 (0.15 to 0.15) | - | 0.15 (0.15 to 0.16) |
+| human_duration: under a second | 0.014 | 0.001 | 0.003 | 0.18 | 0.20 (0.16 to 0.20) | - | 0.17 (0.17 to 0.20) |
+| human_duration: 45 seconds | 0.082 | 0.033 | 0.047 | 0.75 | 0.57 (0.55 to 0.77) | - | 0.76 (0.61 to 0.80) |
+| human_duration: 10 hours | 0.080 | 0.038 | 0.052 | 0.84 | 0.66 (0.63 to 0.84) | - | 0.87 (0.67 to 0.90) |
+| human_duration: 7 months | 0.085 | 0.039 | 0.053 | 0.78 | 0.62 (0.59 to 0.79) | - | 0.81 (0.62 to 0.82) |
+| human_duration: 11,000 years | 0.143 | 0.108 | 0.062 | 1.32 | 0.44 (0.39 to 0.49) | - | 0.49 (0.41 to 0.50) |
+| human_duration: 4.8 million years | 0.268 | 0.059 | 0.091 | 0.35 | 0.34 (0.32 to 0.37) | - | 0.38 (0.33 to 0.38) |
+| human_duration: 23 billion years | 0.184 | 0.071 | 0.086 | 0.48 | 0.47 (0.44 to 0.50) | - | 0.52 (0.47 to 0.53) |
+| human_duration: more than a trillion years | 0.025 | 0.017 | 0.017 | 0.72 | 0.68 (0.54 to 0.75) | - | 0.78 (0.76 to 0.83) |
 
 The Rust leaves wiping the password to its caller; the benchmark wipes on both
 sides. "The system's random": Blood asks the system once a password, the Rust once
@@ -144,8 +159,8 @@ a draw.
 Same bytes for the same draws, and the same draws taken: the harness compares how
 many random bytes were used.
 
-**Rerun after the last change:** 6,000,000 comparisons over two seeds, 0
-mismatches; with clang one seed, 3,000,000, 0 mismatches; the vectors (2,438), the
+**Rerun after the last change:** 3,000,000 comparisons over two seeds, 0
+mismatches; on the built-in back end one seed, 500,000, 0 mismatches; the vectors (2,438), the
 statistics, the wipe checks; 13 of 13 broken copies caught; 12 Blood tests.
 
 **Secrets.** Which word is loaded depends on the draw, as before and as in the Rust.
@@ -153,83 +168,86 @@ statistics, the wipe checks; 13 of 13 broken copies caught; 12 Blood tests.
 ## item
 
 **SLOW in one case: reading an item of 70 KB whose 200 fields each hold escapes
-and letters that are not ASCII**, 1.05 to 1.18 of Rust's time (1.20 with clang), and so what
+and letters that are not ASCII**, 1.03 to 1.18 of Rust's time (to 1.24 on the built-in back end), and so what
 reads one first (`with_photos` of it, 1.17). That time is the shared JSON reader's
-(below). Of the rest nothing is over 1.00 but by a hundredth.
+(below). Of the rest nothing is over 1.00 with clang but by a
+hundredth. **On the built-in back end `kind` is at 1.6 to 2.2** (1 to 3 ns, a call that
+does next to nothing), and `id_name`, `wifi_qr` and `card_network` of the odd input at
+1.06 to 1.12.
 
-| Operation | Rust µs | Blood before µs | Blood now µs | Before | Now (three runs) | Now, clang |
-|---|--:|--:|--:|--:|--:|--:|
-| read, a card | 0.765 | 0.687 | 0.637 | 0.78 | 0.83 (0.83 to 0.97) | 0.81 |
-| written, a card | 0.259 | 0.238 | 0.231 | 1.12 | 0.89 (0.87 to 0.95) | 0.93 |
-| read, with_photos, a card | 1.272 | 0.701 | 1.026 | 0.84 | 0.81 (0.79 to 0.82) | 0.81 |
-| field, a card | 0.015 | 0.006 | 0.009 | 0.77 | 0.59 (0.58 to 0.69) | 0.60 |
-| photos, a card | 0.029 | 0.016 | 0.018 | 0.87 | 0.59 (0.54 to 0.65) | 0.61 |
-| id_name, a card | 0.075 | 0.051 | 0.045 | 1.06 | 0.60 (0.57 to 0.64) | 0.65 |
-| photo_label, a card | 0.237 | 0.190 | 0.127 | 0.90 | 0.54 (0.53 to 0.58) | 0.56 |
-| display_title, a card | 0.203 | 0.165 | 0.121 | 0.95 | 0.60 (0.58 to 0.60) | 0.62 |
-| auto_title, a card | 0.238 | 0.163 | 0.151 | 0.94 | 0.64 (0.59 to 0.64) | 0.64 |
-| search_text, a card | 0.315 | 0.239 | 0.164 | 0.89 | 0.52 (0.49 to 0.55) | 0.51 |
-| wifi_qr, a card | 0.003 | 0.002 | 0.002 | 0.69 | 0.68 (0.64 to 0.69) | 0.69 |
-| read, an ID | 0.759 | 0.552 | 0.635 | 0.80 | 0.84 (0.83 to 0.85) | 0.83 |
-| written, an ID | 0.253 | 0.204 | 0.201 | 1.12 | 0.80 (0.77 to 0.89) | 0.81 |
-| read, with_photos, an ID | 1.126 | 0.724 | 0.951 | 0.86 | 0.84 (0.76 to 0.89) | 0.82 |
-| field, an ID | 0.007 | 0.013 | 0.004 | 1.97 | 0.54 (0.53 to 0.60) | 0.53 |
-| photos, an ID | 0.069 | 0.045 | 0.036 | 0.74 | 0.52 (0.50 to 0.52) | 0.52 |
-| id_name, an ID | 0.112 | 0.089 | 0.098 | 1.63 | 0.88 (0.87 to 0.89) | 0.88 |
-| photo_label, an ID | 0.234 | 0.110 | 0.120 | 1.05 | 0.51 (0.48 to 0.56) | 0.52 |
-| display_title, an ID | 0.113 | 0.105 | 0.104 | 1.55 | 0.92 (0.91 to 0.92) | 0.87 |
-| auto_title, an ID | 0.100 | 0.096 | 0.092 | 1.58 | 0.92 (0.91 to 0.94) | 0.89 |
-| search_text, an ID | 0.537 | 0.472 | 0.333 | 1.54 | 0.62 (0.60 to 0.63) | 0.63 |
-| read, Wi-Fi | 0.528 | 0.307 | 0.505 | 0.90 | 0.96 (0.89 to 0.99) | 0.97 |
-| written, Wi-Fi | 0.135 | 0.094 | 0.117 | 1.06 | 0.87 (0.82 to 0.88) | 0.83 |
-| read, with_photos, Wi-Fi | 0.645 | 0.459 | 0.634 | 1.07 | 0.98 (0.95 to 1.00) | 0.97 |
-| field, Wi-Fi | 0.008 | 0.009 | 0.005 | 2.50 | 0.64 (0.62 to 0.65) | 0.65 |
-| photos, Wi-Fi | 0.022 | 0.015 | 0.012 | 1.20 | 0.53 (0.52 to 0.56) | 0.58 |
-| id_name, Wi-Fi | 0.029 | 0.036 | 0.026 | 2.05 | 0.90 (0.89 to 0.95) | 0.93 |
-| photo_label, Wi-Fi | 0.063 | 0.014 | 0.013 | 0.35 | 0.20 (0.19 to 0.21) | 0.24 |
-| display_title, Wi-Fi | 0.019 | 0.009 | 0.004 | 0.73 | 0.22 (0.20 to 0.22) | 0.21 |
-| auto_title, Wi-Fi | 0.035 | 0.016 | 0.014 | 0.83 | 0.41 (0.41 to 0.41) | 0.41 |
-| search_text, Wi-Fi | 0.157 | 0.074 | 0.081 | 0.82 | 0.52 (0.51 to 0.56) | 0.61 |
-| wifi_qr, Wi-Fi | 0.116 | 0.122 | 0.098 | 1.90 | 0.84 (0.78 to 0.86) | 0.91 |
-| read, an SSH key | 0.491 | 0.228 | 0.390 | 0.69 | 0.79 (0.77 to 0.80) | 0.78 |
-| written, an SSH key | 0.112 | 0.089 | 0.088 | 1.14 | 0.79 (0.76 to 0.80) | 0.76 |
-| read, with_photos, an SSH key | 0.627 | 0.366 | 0.557 | 0.91 | 0.89 (0.83 to 0.91) | 0.88 |
-| field, an SSH key | 0.007 | 0.006 | 0.004 | 1.59 | 0.56 (0.53 to 0.56) | 0.59 |
-| photos, an SSH key | 0.021 | 0.010 | 0.013 | 1.09 | 0.61 (0.55 to 0.68) | 0.63 |
-| id_name, an SSH key | 0.019 | 0.027 | 0.013 | 1.50 | 0.66 (0.63 to 0.70) | 0.69 |
-| photo_label, an SSH key | 0.200 | 0.202 | 0.141 | 1.59 | 0.71 (0.69 to 0.72) | 0.71 |
-| display_title, an SSH key | 0.150 | 0.198 | 0.134 | 2.06 | 0.90 (0.90 to 0.92) | 0.93 |
-| auto_title, an SSH key | 0.095 | 0.193 | 0.093 | 2.08 | 0.98 (0.90 to 0.98) | 0.90 |
-| search_text, an SSH key | 0.136 | 0.063 | 0.081 | 0.79 | 0.59 (0.58 to 0.61) | 0.59 |
-| read, a secret key | 0.670 | 0.306 | 0.602 | 0.90 | 0.90 (0.88 to 0.97) | 0.95 |
-| written, a secret key | 0.127 | 0.106 | 0.115 | 1.15 | 0.90 (0.85 to 0.96) | 0.86 |
-| read, with_photos, a secret key | 0.643 | 0.462 | 0.649 | 1.09 | 1.01 (0.97 to 1.02) | 0.98 |
-| field, a secret key | 0.007 | 0.010 | 0.007 | 2.50 | 0.92 (0.77 to 1.02) | 0.99 |
-| photos, a secret key | 0.016 | 0.014 | 0.012 | 1.39 | 0.75 (0.73 to 0.82) | 0.80 |
-| id_name, a secret key | 0.030 | 0.036 | 0.026 | 2.04 | 0.88 (0.86 to 0.92) | 0.94 |
-| photo_label, a secret key | 0.063 | 0.020 | 0.011 | 0.31 | 0.17 (0.17 to 0.19) | 0.17 |
-| display_title, a secret key | 0.013 | 0.009 | 0.002 | 0.73 | 0.17 (0.16 to 0.20) | 0.17 |
-| auto_title, a secret key | 0.023 | 0.016 | 0.008 | 0.75 | 0.37 (0.34 to 0.39) | 0.36 |
-| search_text, a secret key | 0.148 | 0.096 | 0.093 | 0.91 | 0.63 (0.62 to 0.65) | 0.61 |
-| read, a large ID | 118.9 | 95.798 | 125.0 | 1.19 | 1.05 (1.03 to 1.18) | 1.20 |
-| written, a large ID | 78.885 | 91.095 | 60.172 | 1.36 | 0.76 (0.75 to 0.91) | 0.84 |
-| read, with_photos, a large ID | 92.256 | 95.786 | 107.8 | 1.21 | 1.17 (1.02 to 1.19) | 1.14 |
-| field, a large ID | 0.031 | 0.036 | 0.025 | 2.19 | 0.80 (0.78 to 0.84) | 0.85 |
-| photos, a large ID | 31.246 | 7.456 | 4.609 | 0.30 | 0.15 (0.14 to 0.16) | 0.15 |
-| id_name, a large ID | 0.150 | 0.156 | 0.137 | 1.80 | 0.91 (0.89 to 0.91) | 0.93 |
-| photo_label, a large ID | 0.157 | 0.163 | 0.101 | 1.33 | 0.64 (0.60 to 0.64) | 0.64 |
-| display_title, a large ID | 0.159 | 0.173 | 0.143 | 1.89 | 0.90 (0.90 to 0.93) | 0.92 |
-| auto_title, a large ID | 0.150 | 0.163 | 0.137 | 1.90 | 0.92 (0.89 to 0.93) | 0.93 |
-| search_text, a large ID | 2.849 | 7.537 | 0.852 | 3.13 | 0.30 (0.29 to 0.30) | 0.31 |
-| from_wifi_qr, a code | 0.568 | 0.418 | 0.200 | 0.77 | 0.35 (0.35 to 0.43) | 0.37 |
-| from_wifi_qr, a long one, escaped | 0.739 | 0.873 | 0.337 | 1.30 | 0.46 (0.45 to 0.53) | 0.47 |
-| from_wifi_qr, no code | 0.005 | 0.000 | 0.000 | 0.00 | 0.00 (0.00 to 0.00) | 0.00 |
-| card_network, 4000 0000 0000 0002 | 0.038 | 0.031 | 0.020 | 0.82 | 0.52 (0.52 to 0.71) | 0.51 |
-| card_network, 3095-0000-0000-00 | 0.051 | 0.049 | 0.032 | 0.98 | 0.63 (0.63 to 0.73) | 0.62 |
-| card_network, 9999 | 0.039 | 0.039 | 0.027 | 1.06 | 0.69 (0.68 to 0.72) | 0.71 |
-| kind, card | 0.001 | 0.001 | 0.001 | 0.87 | 0.86 (0.78 to 0.88) | 0.81 |
-| kind, ssh | 0.001 | 0.001 | 0.001 | 0.85 | 0.81 (0.80 to 0.92) | 0.86 |
-| kind, passport | 0.001 | 0.001 | 0.001 | 0.67 | 0.66 (0.66 to 0.67) | 0.64 |
+| Operation | Rust µs | clang: before µs | now µs | before | now (three runs) | built-in: before | now (three runs) |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| read, a card | 0.765 | 0.687 | 0.637 | 0.78 | 0.83 (0.83 to 0.97) | 0.80 | 0.80 (0.77 to 0.85) |
+| written, a card | 0.259 | 0.238 | 0.231 | 1.12 | 0.89 (0.87 to 0.95) | 1.18 | 0.87 (0.83 to 0.89) |
+| read, with_photos, a card | 1.272 | 0.701 | 1.026 | 0.84 | 0.81 (0.79 to 0.82) | 0.86 | 0.80 (0.78 to 0.83) |
+| field, a card | 0.015 | 0.006 | 0.009 | 0.77 | 0.59 (0.58 to 0.69) | 0.74 | 0.72 (0.57 to 0.73) |
+| photos, a card | 0.029 | 0.016 | 0.018 | 0.87 | 0.59 (0.54 to 0.65) | 0.88 | 0.76 (0.56 to 0.86) |
+| id_name, a card | 0.075 | 0.051 | 0.045 | 1.06 | 0.60 (0.57 to 0.64) | 1.07 | 0.68 (0.65 to 0.70) |
+| photo_label, a card | 0.237 | 0.190 | 0.127 | 0.90 | 0.54 (0.53 to 0.58) | 0.92 | 0.51 (0.49 to 0.52) |
+| display_title, a card | 0.203 | 0.165 | 0.121 | 0.95 | 0.60 (0.58 to 0.60) | 0.99 | 0.55 (0.55 to 0.56) |
+| auto_title, a card | 0.238 | 0.163 | 0.151 | 0.94 | 0.64 (0.59 to 0.64) | 0.98 | 0.55 (0.55 to 0.56) |
+| search_text, a card | 0.315 | 0.239 | 0.164 | 0.89 | 0.52 (0.49 to 0.55) | 0.95 | 0.53 (0.47 to 0.53) |
+| wifi_qr, a card | 0.003 | 0.002 | 0.002 | 0.69 | 0.68 (0.64 to 0.69) | 0.69 | 0.70 (0.69 to 0.81) |
+| read, an ID | 0.759 | 0.552 | 0.635 | 0.80 | 0.84 (0.83 to 0.85) | 0.81 | 0.80 (0.78 to 0.89) |
+| written, an ID | 0.253 | 0.204 | 0.201 | 1.12 | 0.80 (0.77 to 0.89) | 1.16 | 0.72 (0.71 to 0.76) |
+| read, with_photos, an ID | 1.126 | 0.724 | 0.951 | 0.86 | 0.84 (0.76 to 0.89) | 0.89 | 0.83 (0.80 to 0.90) |
+| field, an ID | 0.007 | 0.013 | 0.004 | 1.97 | 0.54 (0.53 to 0.60) | 1.98 | 0.55 (0.51 to 0.56) |
+| photos, an ID | 0.069 | 0.045 | 0.036 | 0.74 | 0.52 (0.50 to 0.52) | 0.74 | 0.50 (0.50 to 0.53) |
+| id_name, an ID | 0.112 | 0.089 | 0.098 | 1.63 | 0.88 (0.87 to 0.89) | 1.74 | 0.87 (0.87 to 0.87) |
+| photo_label, an ID | 0.234 | 0.110 | 0.120 | 1.05 | 0.51 (0.48 to 0.56) | 1.09 | 0.52 (0.50 to 0.53) |
+| display_title, an ID | 0.113 | 0.105 | 0.104 | 1.55 | 0.92 (0.91 to 0.92) | 1.72 | 0.87 (0.86 to 0.88) |
+| auto_title, an ID | 0.100 | 0.096 | 0.092 | 1.58 | 0.92 (0.91 to 0.94) | 1.71 | 0.87 (0.87 to 0.89) |
+| search_text, an ID | 0.537 | 0.472 | 0.333 | 1.54 | 0.62 (0.60 to 0.63) | 1.71 | 0.64 (0.64 to 0.65) |
+| read, Wi-Fi | 0.528 | 0.307 | 0.505 | 0.90 | 0.96 (0.89 to 0.99) | 0.84 | 0.82 (0.81 to 0.98) |
+| written, Wi-Fi | 0.135 | 0.094 | 0.117 | 1.06 | 0.87 (0.82 to 0.88) | 1.16 | 0.76 (0.76 to 0.84) |
+| read, with_photos, Wi-Fi | 0.645 | 0.459 | 0.634 | 1.07 | 0.98 (0.95 to 1.00) | 1.10 | 0.93 (0.93 to 1.06) |
+| field, Wi-Fi | 0.008 | 0.009 | 0.005 | 2.50 | 0.64 (0.62 to 0.65) | 2.20 | 0.66 (0.66 to 0.67) |
+| photos, Wi-Fi | 0.022 | 0.015 | 0.012 | 1.20 | 0.53 (0.52 to 0.56) | 1.17 | 0.62 (0.56 to 0.63) |
+| id_name, Wi-Fi | 0.029 | 0.036 | 0.026 | 2.05 | 0.90 (0.89 to 0.95) | 2.06 | 1.07 (0.99 to 1.11) |
+| photo_label, Wi-Fi | 0.063 | 0.014 | 0.013 | 0.35 | 0.20 (0.19 to 0.21) | 0.37 | 0.25 (0.20 to 0.25) |
+| display_title, Wi-Fi | 0.019 | 0.009 | 0.004 | 0.73 | 0.22 (0.20 to 0.22) | 0.73 | 0.20 (0.20 to 0.23) |
+| auto_title, Wi-Fi | 0.035 | 0.016 | 0.014 | 0.83 | 0.41 (0.41 to 0.41) | 1.05 | 0.66 (0.61 to 0.67) |
+| search_text, Wi-Fi | 0.157 | 0.074 | 0.081 | 0.82 | 0.52 (0.51 to 0.56) | 0.89 | 0.68 (0.58 to 0.70) |
+| wifi_qr, Wi-Fi | 0.116 | 0.122 | 0.098 | 1.90 | 0.84 (0.78 to 0.86) | 1.90 | 1.12 (0.96 to 1.14) |
+| read, an SSH key | 0.491 | 0.228 | 0.390 | 0.69 | 0.79 (0.77 to 0.80) | 0.64 | 0.62 (0.62 to 0.81) |
+| written, an SSH key | 0.112 | 0.089 | 0.088 | 1.14 | 0.79 (0.76 to 0.80) | 1.25 | 0.71 (0.68 to 0.82) |
+| read, with_photos, an SSH key | 0.627 | 0.366 | 0.557 | 0.91 | 0.89 (0.83 to 0.91) | 0.95 | 0.79 (0.78 to 0.97) |
+| field, an SSH key | 0.007 | 0.006 | 0.004 | 1.59 | 0.56 (0.53 to 0.56) | 1.37 | 0.59 (0.58 to 0.59) |
+| photos, an SSH key | 0.021 | 0.010 | 0.013 | 1.09 | 0.61 (0.55 to 0.68) | 1.05 | 0.69 (0.61 to 0.70) |
+| id_name, an SSH key | 0.019 | 0.027 | 0.013 | 1.50 | 0.66 (0.63 to 0.70) | 1.54 | 0.76 (0.75 to 0.77) |
+| photo_label, an SSH key | 0.200 | 0.202 | 0.141 | 1.59 | 0.71 (0.69 to 0.72) | 1.68 | 0.62 (0.62 to 0.64) |
+| display_title, an SSH key | 0.150 | 0.198 | 0.134 | 2.06 | 0.90 (0.90 to 0.92) | 2.17 | 0.80 (0.79 to 0.80) |
+| auto_title, an SSH key | 0.095 | 0.193 | 0.093 | 2.08 | 0.98 (0.90 to 0.98) | 2.23 | 0.80 (0.79 to 0.81) |
+| search_text, an SSH key | 0.136 | 0.063 | 0.081 | 0.79 | 0.59 (0.58 to 0.61) | 0.92 | 0.67 (0.66 to 0.70) |
+| read, a secret key | 0.670 | 0.306 | 0.602 | 0.90 | 0.90 (0.88 to 0.97) | 0.84 | 0.83 (0.82 to 0.98) |
+| written, a secret key | 0.127 | 0.106 | 0.115 | 1.15 | 0.90 (0.85 to 0.96) | 1.20 | 0.80 (0.78 to 0.90) |
+| read, with_photos, a secret key | 0.643 | 0.462 | 0.649 | 1.09 | 1.01 (0.97 to 1.02) | 1.13 | 0.96 (0.95 to 1.10) |
+| field, a secret key | 0.007 | 0.010 | 0.007 | 2.50 | 0.92 (0.77 to 1.02) | 2.23 | 0.98 (0.97 to 1.03) |
+| photos, a secret key | 0.016 | 0.014 | 0.012 | 1.39 | 0.75 (0.73 to 0.82) | 1.39 | 0.85 (0.78 to 0.86) |
+| id_name, a secret key | 0.030 | 0.036 | 0.026 | 2.04 | 0.88 (0.86 to 0.92) | 2.05 | 1.07 (0.97 to 1.12) |
+| photo_label, a secret key | 0.063 | 0.020 | 0.011 | 0.31 | 0.17 (0.17 to 0.19) | 0.31 | 0.20 (0.17 to 0.20) |
+| display_title, a secret key | 0.013 | 0.009 | 0.002 | 0.73 | 0.17 (0.16 to 0.20) | 0.73 | 0.17 (0.17 to 0.19) |
+| auto_title, a secret key | 0.023 | 0.016 | 0.008 | 0.75 | 0.37 (0.34 to 0.39) | 0.79 | 0.45 (0.44 to 0.49) |
+| search_text, a secret key | 0.148 | 0.096 | 0.093 | 0.91 | 0.63 (0.62 to 0.65) | 1.00 | 0.65 (0.65 to 0.68) |
+| read, a large ID | 118.9 | 95.798 | 125.0 | 1.19 | 1.05 (1.03 to 1.18) | 1.23 | 1.24 (1.03 to 1.24) |
+| written, a large ID | 78.885 | 91.095 | 60.172 | 1.36 | 0.76 (0.75 to 0.91) | 1.43 | 0.71 (0.69 to 0.79) |
+| read, with_photos, a large ID | 92.256 | 95.786 | 107.8 | 1.21 | 1.17 (1.02 to 1.19) | 1.23 | 1.21 (1.03 to 1.23) |
+| field, a large ID | 0.031 | 0.036 | 0.025 | 2.19 | 0.80 (0.78 to 0.84) | 2.24 | 0.87 (0.80 to 0.88) |
+| photos, a large ID | 31.246 | 7.456 | 4.609 | 0.30 | 0.15 (0.14 to 0.16) | 0.30 | 0.15 (0.15 to 0.16) |
+| id_name, a large ID | 0.150 | 0.156 | 0.137 | 1.80 | 0.91 (0.89 to 0.91) | 2.05 | 0.95 (0.90 to 0.95) |
+| photo_label, a large ID | 0.157 | 0.163 | 0.101 | 1.33 | 0.64 (0.60 to 0.64) | 1.59 | 0.63 (0.61 to 0.64) |
+| display_title, a large ID | 0.159 | 0.173 | 0.143 | 1.89 | 0.90 (0.90 to 0.93) | 2.11 | 0.93 (0.90 to 0.93) |
+| auto_title, a large ID | 0.150 | 0.163 | 0.137 | 1.90 | 0.92 (0.89 to 0.93) | 2.08 | 0.92 (0.91 to 0.95) |
+| search_text, a large ID | 2.849 | 7.537 | 0.852 | 3.13 | 0.30 (0.29 to 0.30) | 3.41 | 0.31 (0.29 to 0.31) |
+| from_wifi_qr, a code | 0.568 | 0.418 | 0.200 | 0.77 | 0.35 (0.35 to 0.43) | 0.74 | 0.41 (0.41 to 0.47) |
+| from_wifi_qr, a long one, escaped | 0.739 | 0.873 | 0.337 | 1.30 | 0.46 (0.45 to 0.53) | 1.34 | 0.49 (0.49 to 0.55) |
+| from_wifi_qr, no code | 0.005 | 0.000 | 0.000 | 0.00 | 0.00 (0.00 to 0.00) | 0.00 | 0.00 (0.00 to 0.00) |
+| card_network, 4000 0000 0000 0002 | 0.038 | 0.031 | 0.020 | 0.82 | 0.52 (0.52 to 0.71) | 0.83 | 0.54 (0.52 to 0.77) |
+| card_network, 3095-0000-0000-00 | 0.051 | 0.049 | 0.032 | 0.98 | 0.63 (0.63 to 0.73) | 1.08 | 0.90 (0.88 to 1.07) |
+| card_network, 9999 | 0.039 | 0.039 | 0.027 | 1.06 | 0.69 (0.68 to 0.72) | 1.21 | 1.06 (1.06 to 1.12) |
+| kind, card | 0.001 | 0.001 | 0.001 | 0.87 | 0.86 (0.78 to 0.88) | 1.59 | 1.60 (1.56 to 1.72) |
+| kind, ssh | 0.001 | 0.001 | 0.001 | 0.85 | 0.81 (0.80 to 0.92) | 2.03 | 2.03 (2.02 to 2.78) |
+| kind, passport | 0.001 | 0.001 | 0.001 | 0.67 | 0.66 (0.66 to 0.67) | 2.19 | 2.21 (2.19 to 3.26) |
 
 Items, and the texts that hold a secret, are wiped on both sides. "read,
 with_photos" reads the item each time, since `with_photos` takes it.
@@ -252,7 +270,7 @@ item): `sound` 18 %, `unescape` with what it calls 32 %, and `validate_utf8_slow
 with an escape has its UTF-8 checked a second time by `into_str` in `Val.own`.
 
 **Rerun after the last change:** 18,452,546 comparisons over two seeds, 0
-mismatches; with clang one seed, 9,231,656, 0 mismatches; every one of the 1,112,064
+mismatches; on the built-in back end one seed, 3,729,044, 0 mismatches; every one of the 1,112,064
 characters in both; the vectors; the two memory checks (196 calls, nothing left);
 26 of 26 broken copies caught; 19 Blood tests. Two of the broken copies were missed at
 first: no case had many keys alike. `blood_finds_a_key_among_many_like_it`
@@ -265,38 +283,38 @@ in `quick`, `vault` and `actlog` (`text`), which their owners must resync.
 
 **SLOW in two rows, both in code that is not the module's:** reading a login
 from its JSON (1.12 to 1.20) and `stamp` alone (1.3 to 1.7: 10 to 13 ns against 8).
-`merge_versions` 1.87 to 0.89 at most, `combine` 1.83 to 0.38 and 1.37 to 0.95.
+On the built-in back end the same rows, at 1.21 and 1.24 to 1.56. `merge_versions` 1.87 to 0.89 at most, `combine` 1.83 to 0.38 and 1.37 to 0.95.
 
-| Operation | Rust µs | Blood before µs | Blood now µs | Before | Now (three runs) | Now, clang |
-|---|--:|--:|--:|--:|--:|--:|
-| merge_versions of 6, a plain login | 3.966 | 3.900 | 1.693 | 0.98 | 0.43 (0.40 to 0.44) | 0.43 |
-| normal, a plain login | 1.418 | 1.380 | 0.848 | 0.98 | 0.60 (0.53 to 0.61) | 0.60 |
-| read, a plain login | 1.200 | 1.543 | 1.340 | 1.27 | 1.12 (1.12 to 1.29) | 1.11 |
-| written, a plain login | 0.381 | 0.298 | 0.293 | 0.78 | 0.77 (0.75 to 0.81) | 0.77 |
-| stamp, a plain login | 0.008 | 0.014 | 0.014 | 1.72 | 1.70 (1.53 to 1.71) | 1.71 |
-| compact, a plain login | 0.446 | 0.620 | 0.184 | 1.41 | 0.41 (0.41 to 0.47) | 0.41 |
-| stamped, new, a plain login | 0.778 | 0.611 | 0.572 | 0.78 | 0.73 (0.66 to 0.73) | 0.74 |
-| stamped, an edit, a plain login | 1.127 | 0.826 | 0.717 | 0.74 | 0.64 (0.56 to 0.65) | 0.65 |
-| merge_versions of 6, a full login | 5.301 | 8.184 | 3.194 | 1.54 | 0.60 (0.52 to 0.60) | 0.60 |
-| normal, a full login | 1.941 | 2.546 | 1.397 | 1.31 | 0.72 (0.65 to 0.72) | 0.72 |
-| read, a full login | 3.394 | 4.125 | 4.074 | 1.22 | 1.20 (1.19 to 1.20) | 1.19 |
-| written, a full login | 1.697 | 0.958 | 0.965 | 0.56 | 0.57 (0.57 to 0.63) | 0.57 |
-| stamp, a full login | 0.008 | 0.011 | 0.011 | 1.32 | 1.32 (1.24 to 1.32) | 1.30 |
-| compact, a full login | 0.704 | 0.862 | 0.443 | 1.25 | 0.63 (0.61 to 0.63) | 0.62 |
-| stamped, new, a full login | 0.995 | 0.870 | 0.812 | 0.84 | 0.82 (0.82 to 0.83) | 0.83 |
-| stamped, an edit, a full login | 1.275 | 1.142 | 1.030 | 0.91 | 0.81 (0.81 to 0.81) | 0.82 |
-| merge_versions of 6, 20 KB of notes | 14.041 | 10.831 | 6.323 | 0.79 | 0.45 (0.42 to 0.45) | 0.45 |
-| normal, 20 KB of notes | 5.674 | 3.476 | 2.232 | 0.58 | 0.39 (0.39 to 0.40) | 0.39 |
-| read, 20 KB of notes | 12.243 | 12.272 | 12.251 | 1.00 | 1.00 (0.98 to 1.00) | 1.00 |
-| written, 20 KB of notes | 12.247 | 8.646 | 8.797 | 0.72 | 0.72 (0.71 to 0.72) | 0.72 |
-| stamp, 20 KB of notes | 0.008 | 0.010 | 0.011 | 1.30 | 1.32 (1.31 to 1.33) | 1.30 |
-| compact, 20 KB of notes | 3.988 | 1.523 | 1.077 | 0.38 | 0.27 (0.27 to 0.27) | 0.27 |
-| stamped, new, 20 KB of notes | 4.453 | 1.557 | 1.431 | 0.33 | 0.32 (0.32 to 0.33) | 0.32 |
-| stamped, an edit, 20 KB of notes | 5.448 | 2.221 | 2.145 | 0.40 | 0.39 (0.38 to 0.39) | 0.40 |
-| merge_versions of 6, all of one second | 2.989 | 5.915 | 2.660 | 1.87 | 0.89 (0.89 to 0.91) | 0.88 |
-| normal, all of one second | 1.735 | 1.790 | 0.731 | 1.03 | 0.42 (0.41 to 0.42) | 0.42 |
-| combine, two alike | 2.995 | 4.072 | 2.839 | 1.37 | 0.95 (0.93 to 0.96) | 0.95 |
-| combine, two alike, 20 KB of notes | 19.811 | 36.183 | 7.577 | 1.83 | 0.38 (0.38 to 0.38) | 0.38 |
+| Operation | Rust µs | clang: before µs | now µs | before | now (three runs) | built-in: before | now (three runs) |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| merge_versions of 6, a plain login | 3.966 | 3.900 | 1.693 | 0.98 | 0.43 (0.40 to 0.44) | 0.95 | 0.44 (0.43 to 0.44) |
+| normal, a plain login | 1.418 | 1.380 | 0.848 | 0.98 | 0.60 (0.53 to 0.61) | 1.18 | 0.70 (0.69 to 0.72) |
+| read, a plain login | 1.200 | 1.543 | 1.340 | 1.27 | 1.12 (1.12 to 1.29) | 1.36 | 1.21 (1.20 to 1.21) |
+| written, a plain login | 0.381 | 0.298 | 0.293 | 0.78 | 0.77 (0.75 to 0.81) | 0.90 | 0.88 (0.85 to 0.91) |
+| stamp, a plain login | 0.008 | 0.014 | 0.014 | 1.72 | 1.70 (1.53 to 1.71) | 1.59 | 1.56 (1.56 to 1.56) |
+| compact, a plain login | 0.446 | 0.620 | 0.184 | 1.41 | 0.41 (0.41 to 0.47) | 1.80 | 0.51 (0.51 to 0.51) |
+| stamped, new, a plain login | 0.778 | 0.611 | 0.572 | 0.78 | 0.73 (0.66 to 0.73) | 0.92 | 0.91 (0.89 to 0.94) |
+| stamped, an edit, a plain login | 1.127 | 0.826 | 0.717 | 0.74 | 0.64 (0.56 to 0.65) | 0.83 | 0.72 (0.72 to 0.75) |
+| merge_versions of 6, a full login | 5.301 | 8.184 | 3.194 | 1.54 | 0.60 (0.52 to 0.60) | 1.55 | 0.61 (0.60 to 0.61) |
+| normal, a full login | 1.941 | 2.546 | 1.397 | 1.31 | 0.72 (0.65 to 0.72) | 1.43 | 0.79 (0.77 to 0.79) |
+| read, a full login | 3.394 | 4.125 | 4.074 | 1.22 | 1.20 (1.19 to 1.20) | 1.25 | 1.21 (1.09 to 1.22) |
+| written, a full login | 1.697 | 0.958 | 0.965 | 0.56 | 0.57 (0.57 to 0.63) | 0.66 | 0.64 (0.62 to 0.64) |
+| stamp, a full login | 0.008 | 0.011 | 0.011 | 1.32 | 1.32 (1.24 to 1.32) | 1.36 | 1.24 (1.24 to 1.26) |
+| compact, a full login | 0.704 | 0.862 | 0.443 | 1.25 | 0.63 (0.61 to 0.63) | 1.40 | 0.73 (0.72 to 0.73) |
+| stamped, new, a full login | 0.995 | 0.870 | 0.812 | 0.84 | 0.82 (0.82 to 0.83) | 0.90 | 0.97 (0.94 to 0.97) |
+| stamped, an edit, a full login | 1.275 | 1.142 | 1.030 | 0.91 | 0.81 (0.81 to 0.81) | 0.94 | 0.91 (0.90 to 0.92) |
+| merge_versions of 6, 20 KB of notes | 14.041 | 10.831 | 6.323 | 0.79 | 0.45 (0.42 to 0.45) | 0.86 | 0.45 (0.45 to 0.45) |
+| normal, 20 KB of notes | 5.674 | 3.476 | 2.232 | 0.58 | 0.39 (0.39 to 0.40) | 0.63 | 0.42 (0.41 to 0.42) |
+| read, 20 KB of notes | 12.243 | 12.272 | 12.251 | 1.00 | 1.00 (0.98 to 1.00) | 0.93 | 0.98 (0.98 to 0.99) |
+| written, 20 KB of notes | 12.247 | 8.646 | 8.797 | 0.72 | 0.72 (0.71 to 0.72) | 0.62 | 0.69 (0.69 to 0.72) |
+| stamp, 20 KB of notes | 0.008 | 0.010 | 0.011 | 1.30 | 1.32 (1.31 to 1.33) | 1.33 | 1.27 (1.27 to 1.29) |
+| compact, 20 KB of notes | 3.988 | 1.523 | 1.077 | 0.38 | 0.27 (0.27 to 0.27) | 0.39 | 0.29 (0.29 to 0.30) |
+| stamped, new, 20 KB of notes | 4.453 | 1.557 | 1.431 | 0.33 | 0.32 (0.32 to 0.33) | 0.34 | 0.36 (0.35 to 0.36) |
+| stamped, an edit, 20 KB of notes | 5.448 | 2.221 | 2.145 | 0.40 | 0.39 (0.38 to 0.39) | 0.42 | 0.42 (0.41 to 0.42) |
+| merge_versions of 6, all of one second | 2.989 | 5.915 | 2.660 | 1.87 | 0.89 (0.89 to 0.91) | 1.98 | 0.92 (0.88 to 0.92) |
+| normal, all of one second | 1.735 | 1.790 | 0.731 | 1.03 | 0.42 (0.41 to 0.42) | 1.17 | 0.46 (0.46 to 0.46) |
+| combine, two alike | 2.995 | 4.072 | 2.839 | 1.37 | 0.95 (0.93 to 0.96) | 1.46 | 1.01 (0.99 to 1.01) |
+| combine, two alike, 20 KB of notes | 19.811 | 36.183 | 7.577 | 1.83 | 0.38 (0.38 to 0.38) | 1.91 | 0.39 (0.38 to 0.39) |
 
 What is made is wiped on both sides.
 
@@ -320,7 +338,7 @@ What is made is wiped on both sides.
 `std.BTreeMap<str, u64>`; the merge itself does not call it any more.
 
 **Rerun after the last change:** 5,631,898 comparisons over two seeds, 0 mismatches;
-with clang one seed, 2,012,710, 0 mismatches; the vectors (1,000), the properties, the two
+on the built-in back end one seed, 2,015,710, 0 mismatches; the vectors (1,000), the properties, the two
 memory checks (280 calls, nothing left); 21 of 21 broken copies caught; 27
 Blood tests. The harness could not see three things, and does now: `normal` was not
 compared at all (it is in the seam now, `vb_merge_normal`), no login had over
@@ -332,34 +350,35 @@ compared at all (it is in the seam now, `vb_merge_normal`), no login had over
 ## totp
 
 **Nothing is over 1.00** but by the noise of a 20 ns row (`fixed_value` 0.98, single
-runs to 1.02). `join`'s 1.10 (`totp.md`) was not `join`, which was at 0.84 to 1.03 and
+runs to 1.02) with clang. On the built-in back end `fixed_value` is at 1.20 and
+`parse_otpauth` of what is no link at 1.18: 24 and 4 ns. `join`'s 1.10 (`totp.md`) was not `join`, which was at 0.84 to 1.03 and
 is at 0.72 to 0.87: it was reading the two codes' JSON, 2.1 to 0.7.
 
-| Operation | Rust µs | Blood before µs | Blood now µs | Before | Now (three runs) | Now, clang |
-|---|--:|--:|--:|--:|--:|--:|
-| code_at, SHA-1, 20 bytes | 0.358 | 0.274 | 0.220 | 0.65 | 0.62 (0.62 to 0.63) | 0.59 |
-| piece_for, SHA-1, 20 bytes | 0.461 | 0.519 | 0.354 | 0.92 | 0.77 (0.76 to 0.78) | 0.76 |
-| join, SHA-1, 20 bytes | 0.495 | 0.543 | 0.431 | 1.03 | 0.87 (0.77 to 0.88) | 0.88 |
-| read, SHA-1, 20 bytes | 0.152 | 0.451 | 0.117 | 1.93 | 0.77 (0.69 to 0.79) | 0.74 |
-| written, SHA-1, 20 bytes | 0.185 | 0.085 | 0.073 | 0.40 | 0.39 (0.37 to 0.39) | 0.41 |
-| is_owner_marker | 0.000 | 0.000 | 0.000 | 0.63 | 0.67 (0.66 to 0.74) | 0.51 |
-| code_at, SHA-256, 10 bytes | 0.377 | 0.258 | 0.248 | 0.65 | 0.66 (0.65 to 0.67) | 0.67 |
-| piece_for, SHA-256, 10 bytes | 0.360 | 0.443 | 0.306 | 0.93 | 0.85 (0.82 to 0.85) | 0.85 |
-| join, SHA-256, 10 bytes | 0.284 | 0.385 | 0.230 | 0.94 | 0.81 (0.80 to 0.82) | 0.85 |
-| read, SHA-256, 10 bytes | 0.141 | 0.352 | 0.099 | 2.10 | 0.71 (0.68 to 0.73) | 0.68 |
-| written, SHA-256, 10 bytes | 0.108 | 0.053 | 0.053 | 0.50 | 0.49 (0.49 to 0.51) | 0.55 |
-| code_at, SHA-512, 40 bytes | 1.099 | 0.858 | 0.835 | 0.74 | 0.76 (0.76 to 0.78) | 0.68 |
-| piece_for, SHA-512, 40 bytes | 0.886 | 0.797 | 0.684 | 0.88 | 0.77 (0.75 to 0.80) | 0.80 |
-| join, SHA-512, 40 bytes | 0.724 | 0.492 | 0.520 | 0.78 | 0.72 (0.64 to 0.76) | 0.68 |
-| read, SHA-512, 40 bytes | 0.146 | 0.299 | 0.107 | 2.06 | 0.73 (0.70 to 0.78) | 0.84 |
-| written, SHA-512, 40 bytes | 0.164 | 0.056 | 0.056 | 0.34 | 0.34 (0.33 to 0.39) | 0.35 |
-| parse_otpauth, a link | 0.776 | 0.624 | 0.581 | 0.86 | 0.75 (0.74 to 0.81) | 0.78 |
-| parse_otpauth, the least there is | 0.513 | 0.311 | 0.292 | 0.67 | 0.57 (0.53 to 0.60) | 0.59 |
-| parse_otpauth, 32 KB | 80.426 | 36.946 | 33.401 | 0.55 | 0.42 (0.40 to 0.43) | 0.42 |
-| parse_otpauth, no link | 0.003 | 0.004 | 0.003 | 1.05 | 0.98 (0.98 to 1.10) | 0.99 |
-| from_secret, as stored | 0.194 | 0.146 | 0.086 | 0.67 | 0.44 (0.41 to 0.47) | 0.44 |
-| from_secret, typed | 0.222 | 0.378 | 0.127 | 1.26 | 0.57 (0.57 to 0.60) | 0.62 |
-| fixed_value, a CVV | 0.020 | 0.028 | 0.019 | 1.38 | 0.98 (0.97 to 1.02) | 1.02 |
+| Operation | Rust µs | clang: before µs | now µs | before | now (three runs) | built-in: before | now (three runs) |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| code_at, SHA-1, 20 bytes | 0.358 | 0.274 | 0.220 | 0.65 | 0.62 (0.62 to 0.63) | 0.61 | 0.64 (0.63 to 0.66) |
+| piece_for, SHA-1, 20 bytes | 0.461 | 0.519 | 0.354 | 0.92 | 0.77 (0.76 to 0.78) | 0.84 | 0.80 (0.78 to 0.82) |
+| join, SHA-1, 20 bytes | 0.495 | 0.543 | 0.431 | 1.03 | 0.87 (0.77 to 0.88) | 0.83 | 0.75 (0.73 to 0.75) |
+| read, SHA-1, 20 bytes | 0.152 | 0.451 | 0.117 | 1.93 | 0.77 (0.69 to 0.79) | 1.93 | 0.70 (0.68 to 0.70) |
+| written, SHA-1, 20 bytes | 0.185 | 0.085 | 0.073 | 0.40 | 0.39 (0.37 to 0.39) | 0.44 | 0.45 (0.44 to 0.45) |
+| is_owner_marker | 0.000 | 0.000 | 0.000 | 0.63 | 0.67 (0.66 to 0.74) | 0.74 | 0.72 (0.69 to 0.74) |
+| code_at, SHA-256, 10 bytes | 0.377 | 0.258 | 0.248 | 0.65 | 0.66 (0.65 to 0.67) | 0.69 | 0.70 (0.69 to 0.70) |
+| piece_for, SHA-256, 10 bytes | 0.360 | 0.443 | 0.306 | 0.93 | 0.85 (0.82 to 0.85) | 0.89 | 0.85 (0.85 to 0.86) |
+| join, SHA-256, 10 bytes | 0.284 | 0.385 | 0.230 | 0.94 | 0.81 (0.80 to 0.82) | 0.84 | 0.79 (0.79 to 0.80) |
+| read, SHA-256, 10 bytes | 0.141 | 0.352 | 0.099 | 2.10 | 0.71 (0.68 to 0.73) | 1.91 | 0.63 (0.63 to 0.66) |
+| written, SHA-256, 10 bytes | 0.108 | 0.053 | 0.053 | 0.50 | 0.49 (0.49 to 0.51) | 0.60 | 0.59 (0.59 to 0.62) |
+| code_at, SHA-512, 40 bytes | 1.099 | 0.858 | 0.835 | 0.74 | 0.76 (0.76 to 0.78) | 0.79 | 0.78 (0.74 to 0.79) |
+| piece_for, SHA-512, 40 bytes | 0.886 | 0.797 | 0.684 | 0.88 | 0.77 (0.75 to 0.80) | 0.87 | 0.79 (0.78 to 0.80) |
+| join, SHA-512, 40 bytes | 0.724 | 0.492 | 0.520 | 0.78 | 0.72 (0.64 to 0.76) | 0.76 | 0.65 (0.65 to 0.84) |
+| read, SHA-512, 40 bytes | 0.146 | 0.299 | 0.107 | 2.06 | 0.73 (0.70 to 0.78) | 1.89 | 0.68 (0.63 to 0.68) |
+| written, SHA-512, 40 bytes | 0.164 | 0.056 | 0.056 | 0.34 | 0.34 (0.33 to 0.39) | 0.42 | 0.43 (0.43 to 0.43) |
+| parse_otpauth, a link | 0.776 | 0.624 | 0.581 | 0.86 | 0.75 (0.74 to 0.81) | 0.86 | 0.76 (0.75 to 0.79) |
+| parse_otpauth, the least there is | 0.513 | 0.311 | 0.292 | 0.67 | 0.57 (0.53 to 0.60) | 0.67 | 0.54 (0.54 to 0.69) |
+| parse_otpauth, 32 KB | 80.426 | 36.946 | 33.401 | 0.55 | 0.42 (0.40 to 0.43) | 0.57 | 0.43 (0.42 to 0.43) |
+| parse_otpauth, no link | 0.003 | 0.004 | 0.003 | 1.05 | 0.98 (0.98 to 1.10) | 1.13 | 1.18 (1.16 to 1.20) |
+| from_secret, as stored | 0.194 | 0.146 | 0.086 | 0.67 | 0.44 (0.41 to 0.47) | 0.62 | 0.46 (0.45 to 0.47) |
+| from_secret, typed | 0.222 | 0.378 | 0.127 | 1.26 | 0.57 (0.57 to 0.60) | 0.98 | 0.60 (0.58 to 0.61) |
+| fixed_value, a CVV | 0.020 | 0.028 | 0.019 | 1.38 | 0.98 (0.97 to 1.02) | 1.51 | 1.20 (1.18 to 1.21) |
 
 What is made is wiped on both sides. "Before" is `f8d2c1e`, the vault session's work.
 
@@ -376,7 +395,7 @@ A first version of the short way took a `piece` of 256 for 0. A Blood test found
 it, the harness could not have; `blood_reads_written_and_damaged_codes` can.
 
 **Rerun after the last change:** 24,004,136 comparisons over two seeds, 0
-mismatches; with clang one seed, 12,002,068, 0 mismatches; the vectors (2,068, in
+mismatches; on the built-in back end one seed, 12,002,068, 0 mismatches; the vectors (2,068, in
 each run); the two memory checks; 20 of 20 broken copies caught (the 8 of
 `harness-totp/broken.py` are among them); 39 Blood tests.
 
@@ -384,24 +403,26 @@ each run); the two memory checks; 20 of 20 broken copies caught (the 8 of
 
 ## behind
 
-**Nothing is over 1.00.** The Rust is Vulti's own code as `harness-behind/src/reference`
+**Nothing is over 1.00 with clang.** On the built-in back end `of_devices` with
+logins is at 1.12 to 1.14, and was at 0.87 to 0.89: the loop without a branch gains from
+clang's vector code (0.93 to 0.59) and loses without it. The Rust is Vulti's own code as `harness-behind/src/reference`
 has it. `written_over` 1.20 to 1.44 is 0.51 to 0.81, a vault with nothing but its
 devices' records 1.52 is 0.57.
 
-| Operation | Rust µs | Blood before µs | Blood now µs | Before | Now (three runs) | Now, clang |
-|---|--:|--:|--:|--:|--:|--:|
-| of_entries, 0 logins, 8 devices | 1.377 | 1.897 | 0.784 | 1.52 | 0.57 (0.54 to 0.62) | 0.62 |
-| of_devices, 0 logins, 8 devices | 0.149 | 0.047 | 0.039 | 0.40 | 0.26 (0.26 to 0.27) | 0.27 |
-| of_entries, 100 logins, 8 devices | 8.002 | 3.737 | 3.086 | 0.66 | 0.39 (0.37 to 0.41) | 0.39 |
-| of_devices, 100 logins, 8 devices | 0.728 | 0.686 | 0.434 | 0.78 | 0.60 (0.52 to 0.64) | 0.61 |
-| of_entries, 10000 logins, 8 devices | 552.6 | 349.7 | 197.2 | 0.40 | 0.36 (0.36 to 0.37) | 0.38 |
-| of_devices, 10000 logins, 8 devices | 52.555 | 83.638 | 31.131 | 0.93 | 0.59 (0.59 to 0.60) | 0.60 |
-| unseen_devices, 8 devices | 0.111 | 0.089 | 0.064 | 0.56 | 0.58 (0.58 to 0.65) | 0.60 |
-| unrecorded_devices, all recorded | 0.120 | 0.020 | 0.015 | 0.12 | 0.12 (0.11 to 0.13) | 0.12 |
-| unrecorded_devices, none recorded | 0.024 | 0.012 | 0.011 | 0.47 | 0.46 (0.45 to 0.47) | 0.40 |
-| written_over, notes "" | 0.063 | 0.080 | 0.051 | 1.29 | 0.81 (0.80 to 0.81) | 0.76 |
-| written_over, notes "{\"w\":1700000000}" | 0.089 | 0.130 | 0.054 | 1.44 | 0.61 (0.61 to 0.64) | 0.63 |
-| written_over, notes "{\"w\":1700000000,\"s\":1700000500}" | 0.123 | 0.244 | 0.062 | 1.20 | 0.51 (0.51 to 0.52) | 0.52 |
+| Operation | Rust µs | clang: before µs | now µs | before | now (three runs) | built-in: before | now (three runs) |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| of_entries, 0 logins, 8 devices | 1.377 | 1.897 | 0.784 | 1.52 | 0.57 (0.54 to 0.62) | 1.81 | 0.74 (0.74 to 0.77) |
+| of_devices, 0 logins, 8 devices | 0.149 | 0.047 | 0.039 | 0.40 | 0.26 (0.26 to 0.27) | 0.64 | 0.62 (0.59 to 0.63) |
+| of_entries, 100 logins, 8 devices | 8.002 | 3.737 | 3.086 | 0.66 | 0.39 (0.37 to 0.41) | 0.76 | 0.48 (0.47 to 0.48) |
+| of_devices, 100 logins, 8 devices | 0.728 | 0.686 | 0.434 | 0.78 | 0.60 (0.52 to 0.64) | 0.87 | 1.12 (1.07 to 1.15) |
+| of_entries, 10000 logins, 8 devices | 552.6 | 349.7 | 197.2 | 0.40 | 0.36 (0.36 to 0.37) | 0.42 | 0.43 (0.42 to 0.45) |
+| of_devices, 10000 logins, 8 devices | 52.555 | 83.638 | 31.131 | 0.93 | 0.59 (0.59 to 0.60) | 0.89 | 1.14 (1.14 to 1.33) |
+| unseen_devices, 8 devices | 0.111 | 0.089 | 0.064 | 0.56 | 0.58 (0.58 to 0.65) | 0.76 | 0.76 (0.66 to 0.77) |
+| unrecorded_devices, all recorded | 0.120 | 0.020 | 0.015 | 0.12 | 0.12 (0.11 to 0.13) | 0.09 | 0.09 (0.08 to 0.10) |
+| unrecorded_devices, none recorded | 0.024 | 0.012 | 0.011 | 0.47 | 0.46 (0.45 to 0.47) | 0.48 | 0.51 (0.51 to 0.64) |
+| written_over, notes "" | 0.063 | 0.080 | 0.051 | 1.29 | 0.81 (0.80 to 0.81) | 1.30 | 0.87 (0.86 to 0.88) |
+| written_over, notes "{\"w\":1700000000}" | 0.089 | 0.130 | 0.054 | 1.44 | 0.61 (0.61 to 0.64) | 1.65 | 0.83 (0.82 to 0.84) |
+| written_over, notes "{\"w\":1700000000,\"s\":1700000500}" | 0.123 | 0.244 | 0.062 | 1.20 | 0.51 (0.51 to 0.52) | 1.36 | 0.67 (0.67 to 0.67) |
 
 Where the Rust takes a list, each time has one of its own, made before the clock.
 
@@ -413,6 +434,54 @@ Where the Rust takes a list, each time has one of its own, made before the clock
   without a list of them.
 
 **Rerun after the last change:** 2,604,940 comparisons over two seeds, 0 mismatches,
-with all 8^n combinations of watermarks of one to six devices in each; with clang one
-seed, 1,302,470, 0 mismatches; 60 sealed vaults; 14 of 14 broken copies caught; 16 Blood
+with all 8^n combinations of watermarks of one to six devices in each; on the
+built-in back end one seed, 502,470, 0 mismatches; 60 sealed vaults; 14 of 14 broken copies caught; 16 Blood
 tests. No secrets here.
+
+## code_import
+
+**Nothing is over 1.00 with clang.** `plan` of 200 codes against 1,000 logins 1.34 to
+0.52. On the built-in back end `plan` of one code against 3 logins is at 1.07 (1 us). That
+row is the price of the big one: 0.81 to 0.94 with clang, 0.84 to 1.07 built-in.
+
+| Operation | Rust µs | clang: before µs | now µs | before | now (three runs) | built-in: before | now (three runs) |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| migration: 1,000 codes in one link | 829.3 | 744.6 | 726.0 | 0.86 | 0.88 (0.87 to 0.88) | 0.86 | 0.85 (0.85 to 0.85) |
+| export: Aegis, 1,000 codes | 1,057 | 929.1 | 778.4 | 0.89 | 0.74 (0.74 to 0.76) | 0.87 | 0.75 (0.75 to 0.77) |
+| export: 2FAS, 1,000 codes | 1,138 | 951.0 | 821.7 | 0.84 | 0.72 (0.71 to 0.73) | 0.81 | 0.74 (0.73 to 0.78) |
+| export: 1,000 otpauth lines | 656.6 | 560.1 | 514.3 | 0.82 | 0.78 (0.78 to 0.79) | 0.85 | 0.80 (0.79 to 0.81) |
+| plan: 200 codes, 1,000 logins | 1,266 | 1,709 | 663.4 | 1.34 | 0.52 (0.51 to 0.52) | 1.33 | 0.52 (0.52 to 0.54) |
+| migration: one code | 0.571 | 0.414 | 0.435 | 0.74 | 0.76 (0.75 to 0.78) | 0.83 | 0.82 (0.79 to 0.83) |
+| export: 2FAS, one code | 0.775 | 0.888 | 0.751 | 1.13 | 0.97 (0.96 to 0.97) | 1.09 | 1.00 (0.99 to 1.05) |
+| export: one otpauth line | 0.511 | 0.421 | 0.412 | 0.82 | 0.81 (0.80 to 0.82) | 0.91 | 0.87 (0.86 to 0.90) |
+| plan: one code, 3 logins | 1.018 | 0.814 | 0.957 | 0.81 | 0.94 (0.94 to 0.97) | 0.84 | 1.07 (1.06 to 1.08) |
+
+What is made is wiped on both sides. The Rust's `plan` takes hosts as they are typed
+and normalizes them; Blood's caller does that, so its time is added to Blood's.
+
+**What was done**
+- `plan`: the codes are sorted by site and by name once, and each login is looked up in
+  them, where each code went through all logins.
+- The members of an object are found in one walk for all names wanted.
+- `trim` gives the text itself when there is nothing to cut; lower-casing goes eight
+  bytes at a time.
+
+**A difference from the Rust, found and mended.** With 1,500,000 random cases `export`
+had 12 mismatches, in the code from before this work too; the 5,000 cases a plain
+test run does had not shown it. The Rust writes the escapes of plain characters out
+(`plain_json`) before it reads the JSON, so an escape cut short is completed by the next
+one: `"\u00f\u0064"` becomes `"\u00fd"` and is read. Blood refused such a file. It now
+does the same writing out when a file does not parse, and tries once more; a file that is
+JSON costs nothing extra. 18 vectors, a case in the generator and three broken copies
+were added.
+
+**For the owner:** that the Rust takes such files at all is probably not meant. No
+app writes them, and all that comes of it is a damaged file read where it could be refused,
+with a name or a secret that has another character in it. Nothing was changed in the Rust.
+
+**Rerun after the last change:** 4,500,000 random cases over three seeds, 0 mismatches, and
+each time every character lower-cased as Rust does (695,040 cases); on the built-in back end
+one seed, 1,500,000 and the same 695,040, 0 mismatches; the vectors (1,392, written
+again by the reference); the checks for secrets and wipes; 19 of 19 broken copies caught;
+22 Blood tests. One broken copy (`Z` not lower-cased) was missed at first: two plans
+with longer names were added.

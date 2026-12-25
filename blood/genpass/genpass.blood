@@ -147,12 +147,16 @@ pub fn generate_password_system(style: PasswordStyle) -> Password needs { std.sy
     }
 }
 
+// The logarithms [[password_bits]] adds up, taken when this is compiled.
+const WORD_BITS: f64 = std.f64.log2(WORD_COUNT.to_f64())
+const DIGITS_BITS: f64 = std.f64.log2(1000.0)
+const SPECIAL_BITS: f64 = std.f64.log2(SPECIALS.len().to_f64())
+
 /// Bits of strength of a password made this way (for the form's hint).
 pub fn password_bits(style: PasswordStyle) -> u32 {
-    let n = WORD_COUNT.to_f64()
-    let bits = style.words.to_f64() * std.f64.log2(n)
-    if style.digits { bits = bits + std.f64.log2(1000.0) }
-    if style.special { bits = bits + std.f64.log2(SPECIALS.len().to_f64()) }
+    let bits = style.words.to_f64() * WORD_BITS
+    if style.digits { bits = bits + DIGITS_BITS }
+    if style.special { bits = bits + SPECIAL_BITS }
     std.f64.floor(bits).to_u32()
 }
 

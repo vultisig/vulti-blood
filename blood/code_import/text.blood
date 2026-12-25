@@ -6,6 +6,8 @@ namespace code_import.text
 /// `str::trim`: Unicode whitespace. Blood's trims ASCII only.
 pub fn trim(s: view str) -> view str {
     let bytes: [u8] = s
+    // Most texts have none at either end.
+    if bytes.len() > 0 && visible(bytes[0]) && visible(bytes[bytes.len() - 1]) { return s }
     let from: u64 = 0
     while from < bytes.len() {
         let b = bytes[from]
@@ -33,6 +35,10 @@ pub fn trim(s: view str) -> view str {
     }
     s[from..to]
 }
+
+/// ASCII, and no space.
+@inline(always)
+fn visible(b: u8) -> bool { b > ' ' && b < 127 }
 
 /// `is_whitespace` of an ASCII character.
 pub fn is_space(b: u8) -> bool { b == ' ' || (b >= 9 && b <= 13) }
@@ -65,12 +71,23 @@ pub fn parse_uint(s: str, max: u64) -> Option<u64> {
     if n > max { .None } else { .Some(n) }
 }
 
-/// `to_ascii_lowercase` of a view. The copy is for the checker: it refuses a
-/// view as the argument of `ascii_lower_str` (`view_escapes`).
-pub fn ascii_lower(s: view str) -> str {
-    let own = s.to_owned()
-    defer std.text.zeroize(mut own)
-    std.text.ascii_lower_str(own)
+/// `to_ascii_lowercase`, in a block of its own size: nothing is left behind.
+@overflow(wrap)
+pub fn ascii_lower(s: [u8]) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len())
+    let at: u64 = 0
+    while at + 8 <= s.len() {
+        let w = std.bytes.load_u64_le(s, at)
+        // Eight at once: the high bit of each byte that is `A` to `Z`, worked
+        // out of the low seven so that nothing carries, and not of a byte
+        // that is over 127.
+        let low = w & 0x7f7f7f7f7f7f7f7f
+        let capital = (low + 0x3f3f3f3f3f3f3f3f) & ~(low + 0x2525252525252525) & ~w & 0x8080808080808080
+        out.push_u64_le(w | (capital >> 2))
+        at = at + 8
+    }
+    for b in s[at..] { out.push_byte(std.text.ascii_lower(b)) }
+    try { move out.into_str()? } catch { std.Malformed { .. } => "" }
 }
 
 /// `str::to_lowercase`: Blood's `lower_char` maps one character to one, so

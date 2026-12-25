@@ -80,7 +80,7 @@ fn flag(r: &mut Reader) -> Option<bool> {
     r.u8().filter(|b| *b < 2).map(|b| b == 1)
 }
 
-fn read_totps(src: &[u8]) -> Option<Vec<Totp>> {
+pub fn read_totps(src: &[u8]) -> Option<Vec<Totp>> {
     let mut r = Reader::new(src);
     let mut out = Vec::new();
     for _ in 0..r.count()? {
