@@ -306,11 +306,11 @@ One at a time, `suite.sh`.
 | workspace tests, `--release` | 830 passed, 0 failed, 8 ignored |
 | native | exit 0 |
 | desktop, switch off | 455 passed, 0 failed, 0 skipped (exit 0) |
-| desktop, switch on | running |
-| android, switch off | running |
-| android, switch on | running |
-| engine, switch off | running |
-| engine, switch on | running |
+| desktop, switch on | 455 passed, 0 failed, 0 skipped (exit 0) |
+| android, switch off | 39 passed, 0 failed, 0 skipped (exit 0) |
+| android, switch on | 39 passed, 0 failed, 0 skipped (exit 0) |
+| engine, switch off | all exit=0; retireddecoy exit=0; item exit=0: 1494, 107, 112 checks |
+| engine, switch on | all exit=0; retireddecoy exit=0; item exit=0: 1494, 107, 112 checks |
 
 ## For the owner
 
