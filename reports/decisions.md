@@ -43,3 +43,25 @@ strength of this message.
     optimisations to target rust speed or better." A Blood port with a public
     operation slower than the Rust is not done. How, and what may not change
     for it: `reports/handoff/cloud/BLOOD-SPEED.md`.
+
+14. **Owner, 2026-12-25 ("I'll take your recommendation on your questions"),
+    the coordinator's recommendations as put to the owner:**
+    - **Decision 11 amended.** A port may be reshaped for a wipe only where a
+      measured patch at the same speed removes key-revealing residue. Keep
+      `scalar_into` in p256; apply the sign-frame patches in p256, p384 (with
+      `key-not-returned.patch`, which it stands on) and frost. `@scrub`
+      remains the answer for the rest. Numbers:
+      `reports/crypto/sign-patch-or-scrub.md`.
+    - **Importer and 2FA codes** (`reports/alignment/rules.md`, "For the
+      owner"): the recommended choice in each of the five, the first first.
+    - **Agent tools:** at most 3 agent password changes per login per access
+      (commits and settle-keep both count), with the guard that entries an
+      agent made leave the history before any the user set; agents stay barred
+      from discarding what the browser saved; a tool asks before moving a
+      login back to a site the user took it off; a name an agent gave is not
+      counted as the user's.
+    - **Passkeys:** `okta.com` on `acme.okta.com` is allowed, as browsers do.
+    - **`Claude-Session:` lines** in six public commits stay; no new ones.
+    - **`harden-quick-race`** may go public once its Swift passes on a Mac.
+    - **arm64 emulation downloads:** NOT covered; the coordinator had given no
+      recommendation and asks again.
