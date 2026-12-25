@@ -65,3 +65,17 @@ strength of this message.
     - **`harden-quick-race`** may go public once its Swift passes on a Mac.
     - **arm64 emulation downloads:** NOT covered; the coordinator had given no
       recommendation and asks again.
+
+15. **Owner, 2026-12-25 ("I'll take your recommendations"), the two the
+    coordinator had put:**
+    - **Freeze.** After the release now in flight (p256 and frost with the
+      sign-frame patches, p384 bcce485, the batched sjson, then ONE resync of
+      blood/shares and one last run of each dependant) the primitives and
+      the JSON reader are frozen: later improvements go into a list
+      (`reports/crypto/after-freeze.md`), not into the ports. Rows under about
+      20 ns are recorded as at the call floor and not worked on. A Blood
+      session is closed when its module's final report is pushed.
+    - **arm64.** The emulation packages may be downloaded from Ubuntu's
+      archive (qemu-user and the arm64 cross libc) and the Rust aarch64
+      standard library from static.rust-lang.org, to RUN the ports on
+      linux-arm64. Nothing else.
