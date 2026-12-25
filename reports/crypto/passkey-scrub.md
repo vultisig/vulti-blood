@@ -5,11 +5,45 @@ vultisig/blood at aece3d4, built here and not changed, on `blood/passkey` as at
 952436e (p256 205e282, sjson 64951c1). Linux x86-64, one machine, with
 AVX-512. Nothing here ships and no cryptographer has reviewed it.
 
-**Read this first. Three checks, the newest at the top. Where it stands
-(third check, 2026-12-25, `vulti/all` at fceb58a and at its later head 6a1067b): marked passkey is
-under Rust's time in every operation and leaves nothing, with no change to the
-port but the marks (built-in LLVM; with clang too with 33 marks, not with 62). But this commit stopped clearing the mask registers, and in
-code that compares secret TEXT they hold a leak. Clear them again.**
+**Read this first. Four checks, the newest at the top. Where it stands (fourth
+check, `vulti/all` at b15c6db): nothing is left by marked passkey, nor in the
+mask registers by the probe. With 33 marks it costs no time that can be measured,
+and all operations are under Rust's time with the built-in LLVM. A trap still
+leaves key and nonce (second check; not run again).**
+
+## Fourth check: `vulti/all` at b15c6db
+
+The mask registers are cleared again when the body calls out, and the wipe ends
+at the body's stack pointer, not below it. Built here, on the same
+`blood/passkey` (9b07136).
+
+- **The leak is closed.** `scrub/probe`: 24 of 24 rows silent, static and shared; at
+  6a1067b text `==` text showed in all six lengths.
+- **Leftovers:** 18 of 18 looks find nothing for few (33 marks), static with both
+  back ends and shared, and for middle (62), static with the built-in LLVM. No
+  register varies with the key but rax after `assert` (the answer's length).
+- few, both back ends, static: both seeds, 0 mismatches in 2,862,409 comparisons
+  each.
+
+Medians of 13 runs of 7, builds in turns, load about 1.2 to 2. The machine had
+restarted since the third check and is noisier; `folds` went up for stock too
+(0.91 before), so compare within this table only.
+
+| Ratio to Rust | stock | **few** | middle | clang: stock | clang: few | shared: stock | shared: few |
+|---|---|---|---|---|---|---|---|
+| JSON | 0.88 | **0.87** | 1.02 | 0.89 | 0.91 | 0.91 | 0.92 |
+| COSE key | 0.57 | **0.57** | 0.54 | 0.56 | 0.57 | 0.54 | 0.54 |
+| `register` | 0.19 | **0.20** | 0.19 | 0.19 | 0.20 | 0.18 | 0.18 |
+| `assert` | 0.30 | **0.31** | 0.29 | 0.30 | 0.31 | 0.29 | 0.30 |
+| `folds` | 0.99 (0.88 to 1.04) | **0.96** (0.84 to 1.02) | 1.08 | 1.06 | 1.05 | 1.05 | 1.04 |
+
+- 33 marks: within the noise of stock everywhere. Where clang and the shared
+  library are over 1.00 in `folds`, stock is as well.
+- 62 marks: JSON 1.02 (the fork's estimate was 1.03), `folds` 1.08.
+- sha256: stock `1fc81703`, clang `97b96a43`, shared `8ecc01bc`; few `72c2a0ee`,
+  clang `8012a963`, shared `f8b46d73`; middle `1071f4a6`. Without marks the fork's
+  library is the same as at fceb58a (`bab0b3e7`).
+- Not run on this commit: valgrind, broken copies, other `--opt` levels, a trap.
 
 ## Third check, addition: 6a1067b, and the shared library
 
