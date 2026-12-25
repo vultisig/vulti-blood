@@ -1303,11 +1303,9 @@ enum RustCore {
     #if VULTI_RUST
     static let sites = true
     static let list = true
-    static let agent = true
     #else
     static let sites = false
     static let list = false
-    static let agent = false
     #endif
     /// The importer, and how a new login is made (PasswordImport.swift).
     static let imports = sites

@@ -620,27 +620,20 @@ enum AgentTest {
         await d.agent.end()
     }
 
-    /// A lock leaves no password with the old rotations (the core's are
-    /// wiped by the core, tests/agent_tools_wipe.rs).
+    /// A rotation open at a lock is over at the next unlock, and its new
+    /// password, which no page had, is dropped. (That a lock leaves none in
+    /// memory is the core's: vulti-ffi's tests/agent_tools_wipe.rs.)
     static func lockLetsGo() async throws {
-        print("-- agent: a lock lets go of the rotations' passwords")
+        print("-- agent: a rotation open at a lock is dropped at the next unlock")
         let shop = EntryList.new(site: "shop.example", username: "me", password: "password1")
         let d = try await Desk([shop])
-        let w = d.w
-        let old = AgentRotationsBefore(session: { w.session }, approve: { _ in w.answer }, confirm: { _ in nil }, clock: { w.now })
-        _ = try await old.requestAccess(reason: "x")
-        let r = try await old.start(loginId: shop.id, style: AgentPasswordStyle())
-        func held() async -> [String] {
-            await old.all.flatMap { [$0.current, $0.new] }
-        }
-        let open = await held()
-        w.session = nil
-        await old.locked()
-        let locked = await held()
-        check(open == ["password1", r.new] && locked == ["", ""], "a lock lets go of them")
+        let r = await d.call("vulti_start_rotation", ["login_id": shop.id]).out?["rotation_id"] as? String ?? ""
+        let open = await d.waiting().count
         try d.relock()
-        _ = try await old.logins()
-        check(await d.waiting().isEmpty, "and the next unlock drops the unfilled one")
+        let gone = await d.call("vulti_rotation_status", ["rotation_id": r]).refused
+        let left = await d.waiting().count
+        check(open == 1 && left == 0 && gone == "No such rotation.", "it is gone, and its password (\(open), \(left), \(gone))")
+        await d.agent.end()
     }
 
     /// `"1"` is not 1, and is not nothing either: refused, not run with
@@ -675,26 +668,20 @@ enum AgentTest {
         await d.agent.end()
     }
 
-    /// An access lasts a week: a sign-in check that is over holds no password,
-    /// and there are not more of them for each one made.
+    /// An access lasts a week: of a login's sign-in checks only the one armed
+    /// and the one before are kept. (That one that is over holds no password is
+    /// the core's: a test in agent_tools.rs.)
     static func checksOver() async throws {
-        print("-- agent: a sign-in check that is over holds nothing")
+        print("-- agent: a sign-in check that is over is not kept for each one made")
         let shop = EntryList.new(site: "shop.example", username: "me", password: "password1")
         let d = try await Desk([shop])
-        let w = d.w
-        let old = AgentRotationsBefore(session: { w.session }, approve: { _ in w.answer }, confirm: { _ in nil }, clock: { w.now })
-        _ = try await old.requestAccess(reason: "x")
-        var last = ""
-        for _ in 0..<5 { last = try await old.checkSignin(loginId: shop.id, index: 0, pending: false).id }
-        let armed = await old.all.map(\.current).sorted()
-        _ = await old.fill(host: "shop.example")
-        await old.filled(last, AgentFillReport(current: true))
-        let done = await old.all.map(\.current)
-        _ = try await old.checkSignin(loginId: shop.id, index: 0, pending: false)
-        w.now = w.now.addingTimeInterval(121)
-        _ = try await old.logins()
-        let late = await old.all.map(\.current)
-        check(armed == ["", "password1"] && done == ["", ""] && late == ["", ""], "the last two are kept, and only one armed holds its password")
+        var ids: [String] = []
+        for _ in 0..<3 { ids.append(await d.call("vulti_check_signin", ["login_id": shop.id]).out?["rotation_id"] as? String ?? "") }
+        let first = await d.call("vulti_rotation_status", ["rotation_id": ids[0]]).refused
+        let second = await d.call("vulti_rotation_status", ["rotation_id": ids[1]]).out?["state"] as? String
+        let third = await d.call("vulti_rotation_status", ["rotation_id": ids[2]]).out?["state"] as? String
+        check(first == "No such rotation." && second == "aborted" && third == "armed", "\(first) \(second ?? "none"), \(third ?? "none")")
+        await d.agent.end()
     }
 
     /// After an unlock a page asks while an agent begins a rotation: that one
@@ -1507,36 +1494,6 @@ enum AgentTest {
     }
 
     /// The Mac's Password health page: reused and weak in total, and the time to change them.
-    /// A big vault: request_access and list_logins give counts and one page, worst first.
-    static func listing() throws {
-        print("-- agent: counts and the worst logins first, a page at a time")
-        var logins: [AgentLogin] = []
-        for i in 0..<130 {
-            logins.append(AgentLogin(id: "id\(i)", site: i % 2 == 0 ? "s\(i).example" : "github\(i).com", username: "me",
-                                     ageDays: i, weak: i % 3 == 0, reused: i % 5 == 0, old: i % 7 == 0, changeUrl: nil))
-        }
-        let first = try AgentMCPBefore.listing(logins, [:])
-        let counts = first["counts"] as? [String: Int]
-        check(counts == ["allowed": 130, "weak": 44, "reused": 26, "old": 19,
-                         "fine": logins.filter { $0.problems == 0 }.count], "counts of every allowed login (\(counts ?? [:]))")
-        let page = (first["logins"] as? [JSON]) ?? []
-        check(page.count == AgentMCPBefore.page && first["next_offset"] as? Int == AgentMCPBefore.page && first["matching"] as? Int == 130,
-              "one page of \(AgentMCPBefore.page), and where the next starts")
-        // i = 105 is weak, reused and old, the oldest such; 0 too, but younger.
-        check(page.first?["login_id"] as? String == "id105" && page.dropFirst().first?["login_id"] as? String == "id0",
-              "worst first: all three problems, the oldest password first")
-        let problems = page.map { l in ["weak", "reused", "old"].filter { l[$0] as? Bool == true }.count }
-        check(problems == problems.sorted(by: >), "never fewer problems before more")
-        let last = try AgentMCPBefore.listing(logins, ["offset": 100, "limit": 50])
-        check((last["logins"] as? [JSON])?.count == 30 && last["next_offset"] == nil, "the last page has no next_offset")
-        let weakGit = try AgentMCPBefore.listing(logins, ["site": "GitHub", "problem": "weak"])
-        check(weakGit["matching"] as? Int == logins.filter { $0.site.hasPrefix("github") && $0.weak }.count
-              && ((weakGit["logins"] as? [JSON]) ?? []).allSatisfy { ($0["site"] as? String)?.hasPrefix("github") == true && $0["weak"] as? Bool == true },
-              "filter by site and problem")
-        check((try? AgentMCPBefore.listing(logins, ["problem": "bad"])) == nil, "an unknown problem is refused")
-        check(((try AgentMCPBefore.listing(logins + logins + logins, ["limit": 5000]))["logins"] as? [JSON])?.count == AgentMCPBefore.maxPage, "at most \(AgentMCPBefore.maxPage)")
-    }
-
     static func plan() throws {
         print("-- password health: what to change, and how long")
         let now = VaultOps.now()

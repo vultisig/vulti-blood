@@ -2602,9 +2602,7 @@ messages, the access, the rotations and their passwords) is the core's
 (`crates/vulti-core/src/agent_tools.rs`), which asks the app a step at a time to
 read or change the vault, ask the user or make a password:
 `apple/Shared/Core/AgentRotation.swift`, `apple/Mac/AgentService.swift` and,
-on Windows and Linux, `desktop/.../core/AgentRotations.kt`. A build without
-`VULTI_RUST` (`-Pvulti.rust=on`) runs the same in Swift and Kotlin (the files
-named `Before`). The helpers are `apple/MCP/main.swift` and
+on Windows and Linux, `desktop/.../core/AgentRotations.kt`. The helpers are `apple/MCP/main.swift` and
 `crates/vulti-relay` (`mcp`), the browser's side `extension/background.js`.
 
 **Transport.** The agent's MCP client starts `vulti-mcp`, a helper in

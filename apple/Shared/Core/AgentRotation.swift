@@ -55,50 +55,6 @@ struct AgentNewSite: Sendable, Equatable, Identifiable {
     let id = UUID()
 }
 
-/// A login as it was when the user allowed the agent to use it, and what
-/// they said of its sites since. Its password is filled on the sites it had
-/// then, and on a new one once the user has said yes to it: the agent, or a
-/// page it read, can move a login to any address (vulti_set_site).
-struct AgentAllowed: Sendable, Equatable {
-    var site: String
-    var username: String
-    var sites: Set<String>
-    var confirmed: Set<String> = []
-    var refused: Set<String> = []
-    /// Questions about its sites that the user closed or said no to.
-    var asked = 0
-    /// The sites it is on as the tools know it (nil: not looked at yet), and
-    /// those the user has taken it off since: a tool asks before it goes back
-    /// there.
-    var at: Set<String>?
-    var left: Set<String> = []
-    /// Changes of its password by an agent.
-    var changed = 0
-
-    func mayFill(on site: String) -> Bool { !left.contains(site) && (sites.contains(site) || confirmed.contains(site)) }
-
-    /// It is on `now`: what no tool changed in that, the user did.
-    /// A yes is for as long as the login is there.
-    mutating func look(_ now: Set<String>) {
-        let gone = (at ?? sites.union(confirmed)).subtracting(now)
-        left = left.subtracting(now).union(gone)
-        confirmed.subtract(gone)
-        at = now
-    }
-
-    /// The user said yes to `site`.
-    mutating func confirm(_ site: String) {
-        confirmed.insert(site)
-        left.remove(site)
-    }
-
-    /// Why `on` is asked about.
-    func why(_ on: String) -> String {
-        left.contains(on) ? "the user has taken this login off \(on) since they gave you access"
-            : "this login was on \(site) when the user gave you access"
-    }
-}
-
 struct AgentFailure: Error, Equatable {
     let message: String
     init(_ message: String) { self.message = message }
@@ -264,7 +220,6 @@ actor AgentRotations {
     private let changed: @Sendable (Grant?) -> Void
     private let tools: AgentTools
     private let turns: Turns
-    private let before: AgentRotationsBefore?
 
     init(session: @escaping @Sendable () async -> VaultSession?,
          approve: @escaping @Sendable (AgentAsk) async -> AgentChoice?,
@@ -282,18 +237,10 @@ actor AgentRotations {
         self.clock = clock
         self.changed = changed
         tools = AgentTools(version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")
-        before = RustCore.agent ? nil
-            : AgentRotationsBefore(session: session, approve: approve, confirm: confirm, clock: clock,
-                                   changed: { g in changed(g.map { Grant(ids: $0.ids, until: $0.until) }) })
         keep?.delete(Self.keptAccount)
     }
 
-    var grant: Grant? {
-        get async {
-            guard let before else { return Self.grant(tools) }
-            return await before.grant.map { Grant(ids: $0.ids, until: $0.until) }
-        }
-    }
+    var grant: Grant? { Self.grant(tools) }
 
     /// The reply to one frame from the agent; empty for a notification (no reply).
     func handleFrame(_ body: Data) async -> Data {
@@ -304,7 +251,6 @@ actor AgentRotations {
     }
 
     private func answer(_ body: Data) async -> Data {
-        if let before { return await AgentMCPBefore.handleFrame(body, before) }
         guard case .reply(let frame) = await run(tools.frame(body: body)) else { return Data() }
         return frame
     }
@@ -312,14 +258,12 @@ actor AgentRotations {
     /// From the extension: a page on `host` has a password form. What to fill
     /// in it, if anything.
     func fill(host: String) async -> AgentFill? {
-        if let before { return await before.fill(host: host) }
         guard case .fill(let rotation, let change, let username, let current, let new, let code) = await run(tools.fill(host: host)) else { return nil }
         return AgentFill(rotation: rotation, form: change ? "change" : "login", username: username, current: current, new: new, code: code)
     }
 
     /// From the extension: what it filled.
-    func filled(_ id: String, _ report: AgentFillReport) async {
-        if let before { return await before.filled(id, report) }
+    func filled(_ id: String, _ report: AgentFillReport) {
         let after = report.after.map { AgentToolAfter(leftForm: $0.leftForm, errorShown: $0.errorShown, asksCode: $0.asksCode) }
         tools.filled(rotation: id, report: AgentToolReport(username: report.username, current: report.current, new: UInt32(clamping: report.new),
                                                            code: report.code, reason: report.reason, after: after), now: Self.millis(clock()))
@@ -327,14 +271,13 @@ actor AgentRotations {
 
     /// The user, or the end of its time, ends the access.
     func end() async {
-        if let before { return await before.end() }
         _ = await run(tools.end())
     }
 
     /// The vault locked: the rotations' passwords go from memory. The access
     /// waits for the next unlock.
     nonisolated func locked() {
-        if let before { Task { await before.locked() } } else { tools.locked() }
+        tools.locked()
     }
 
     /// Takes the core's steps until the call's end, which it returns.

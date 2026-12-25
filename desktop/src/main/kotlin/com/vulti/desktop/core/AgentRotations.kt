@@ -13,7 +13,6 @@ package com.vulti.desktop.core
 import com.vulti.engine.ChangedException
 import com.vulti.engine.JsonObject
 import com.vulti.engine.LockedException
-import com.vulti.engine.RustCore
 import com.vulti.engine.VaultSession
 import uniffi.vulti_ffi.AgentAnswer
 import uniffi.vulti_ffi.AgentCall
@@ -162,41 +161,34 @@ class AgentRotations(
         turn.unlock()
         try { return ask() } finally { turn.lock() }
     }
-
-    private val before = if (RustCore.agent) null
-        else AgentRotationsBefore(session, { aside { approve(it) } }, { aside { confirm(it) } }, clock) { g -> changed(g?.let { Grant(it.ids, it.until) }) }
     private val tools by lazy { AgentTools(com.vulti.desktop.agent.agentVersion) }
     private val telling = Any()
 
     /** The reply to one frame from the agent; empty for a notification (no reply). */
     fun handleFrame(body: ByteArray): ByteArray = turn.withLock {
-        before?.let { return AgentMcpBefore.handleFrame(body, it) }
         (run(tools.frame(body)) as AgentStep.Reply).frame
     }
 
     /** From the extension: a page on [host] has a password form. What to fill in it, if anything. */
     fun fill(host: String): AgentFill? {
-        before?.let { return it.fill(host) }
         val f = run(tools.fill(host)) as? AgentStep.Fill ?: return null
         return AgentFill(f.rotation, if (f.change) "change" else "login", f.username, f.current, f.new, f.code)
     }
 
     /** From the extension: what it filled. */
     fun filled(id: String, report: AgentFillReport) {
-        before?.let { it.filled(id, report); return }
         tools.filled(id, AgentToolReport(report.username, report.current, report.new.coerceAtLeast(0).toUInt(), report.code, report.reason,
             report.after?.let { AgentToolAfter(it.leftForm, it.errorShown, it.asksCode) }), clock().toULong())
     }
 
     /** The user, or the end of its time, ends the access. */
     fun end() {
-        before?.let { it.end(); return }
         run(tools.end())
     }
 
     /** The vault locked: the rotations' passwords go from memory. The access waits for the next unlock. */
     fun locked() {
-        if (before == null) tools.locked() else before.locked()
+        tools.locked()
     }
 
     /** Takes the core's steps until the call's end, which it returns. */
