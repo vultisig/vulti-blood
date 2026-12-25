@@ -247,3 +247,55 @@ Details and replay commands: `reports/crypto/passkey.md`.
    nothing a released version stored may become unreadable.
 3. Lower priority, same rule: the passkey key's hex in the JSON is written
    by table lookup indexed by secret nibbles (the `hex` crate).
+
+## Cloud state, 2026-12-25 07:15 UTC (coordinating cloud session)
+
+Everything below "run by a session" is that session's own report, not rerun
+by the coordinator. Each piece runs in its own cloud session; its report is
+the file named.
+
+### Tips
+| Branch | Where | Tip | State |
+|---|---|---|---|
+| `vulti-wip/align-agent` | vulti-blood | `6505d9a` | `5438597` + the clippy rename (same content as `9cd3328`, subject without WIP). Fast-forward. |
+| `vulti-wip/align-agent-delete-r1` | vulti-blood | `adb9b1e` | the deletion commit rebased on `6505d9a`, no conflicts. New name because the old branch could only be moved by force. Unverified. |
+| `align-rules`, `align-rules-wip`, `harden-mcp-hang`, `align-core` | vulti | unchanged | |
+
+### Run by the coordinator on Linux x86-64, `6505d9a`
+- `cargo fmt --all --check`: clean. `cargo clippy --locked --workspace --all-targets -- -D warnings`: clean.
+- `cargo test --locked --workspace --no-fail-fast` (debug): 776 passed, **2 failed**, 15 ignored.
+  Both in `crates/vulti-core/tests/protocol_wipes.rs`, every run, also single-threaded:
+  `the_allocator_sees_a_secret_that_is_freed_and_one_that_is_wiped` (line 90, left 0, right 1) and
+  `a_handshake_held_on_the_heap_is_wiped_when_dropped` (line 130, "responder", left 1, right 0).
+  The file is unchanged since `align-core`, is not on `main`, and had only run on a Mac. Under diagnosis.
+- `cargo test --locked -p vulti-core --test convergence -- --ignored`: 1 passed.
+- Not run by the coordinator: release tests, desktop, Android, engine (moved to a session: `cloud/agent-suites.md`).
+
+### Sessions and their reports (`reports/handoff/cloud/` unless a path is given)
+| Piece | Report | State at 07:15 |
+|---|---|---|
+| align-agent suites, on and off | `agent-suites.md` | started 07:13 |
+| align-agent-delete-r1 suites | `agent-delete.md` | running |
+| Independent review of agent tools | `agent-review.md` | running |
+| Small rules | `rules.md` | running |
+| harden-mcp-hang Linux checks; sync tie; passkey rpId | `mcp-hang.md` | running |
+| Blood: seal | `reports/crypto/seal.md` | done (session's numbers) |
+| Blood: sshroot, seal_kept/open_kept | `reports/crypto/sshroot.md` | done (session's numbers) |
+| Blood: quick | `reports/crypto/quick.md` | done (session's numbers); now the sjson non-UTF-8 sweep, `reports/crypto/sjson-utf8.md` |
+| Blood: passkey | `reports/crypto/passkey.md` | case 85670 fixed in the port; review running |
+| Blood: actlog | `reports/crypto/actlog.md` | running |
+| Blood: group, rng, sharing | `reports/crypto/group.md` etc. | running |
+| Blood: ACVP and Linux runs | `reports/crypto/linux-and-acvp.md` | ACVP passes both sides; p256, p384, mlkem runs open |
+| Compiler fork | `reports/fork/cloud-status.md` | secret-lint running |
+
+### Machine
+Environment "vulti": tools under `/opt/vt` (`. /opt/vt/env.sh`): Blood 0.0.22,
+Temurin 17.0.21 (the checksum of `scripts/ci-java.sh`), kotlinc 2.4.21,
+Android SDK 36, `jna-5.17.0.jar` (CI's checksum). Suites: `cloud/suite.sh`.
+
+### Needs a Mac (running list)
+- `6505d9a` and `adb9b1e`: `apple.sh` on and off (six typechecks, harness on a copy); `real.sh` on and off (unmodified harness; switch on never run; `net-lab` and `whole` never finished off). Commands: `reports/alignment/agent-tools.md`, "How to run".
+- `8261e5a`: `mcp-hang-tools/build.sh`, `pair.py 11`, the memory scan of the final Swift helper, `mcp update 25 23`.
+- Blood `vulti-mcp`: `mcp update 150 82`, `mcp swap 60 92`, `relay_wipe ssh`, the `agents` part of `harness-helpers/build.sh`.
+- `protocol_wipes` on a Mac in DEBUG as well as release, to compare with the Linux failures.
+- Every Blood port: the arm64 machine code after today's changes.
