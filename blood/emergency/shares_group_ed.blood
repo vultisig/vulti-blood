@@ -43,6 +43,13 @@ pub fn identity() -> emergency.shares.frost.edwards.Point { emergency.shares.fro
 pub fn generator() -> emergency.shares.frost.edwards.Point { emergency.shares.frost.edwards.base() }
 pub fn add(p: emergency.shares.frost.edwards.Point, q: emergency.shares.frost.edwards.Point) -> emergency.shares.frost.edwards.Point { emergency.shares.frost.edwards.add(p, q) }
 pub fn times(p: emergency.shares.frost.edwards.Point, k: Scalar) -> emergency.shares.frost.edwards.Point { emergency.shares.frost.edwards.mul(p, k.s) }
+/// k B, by the table of multiples of B.
+pub fn times_base(k: Scalar) -> emergency.shares.frost.edwards.Point { emergency.shares.frost.edwards.mul_base(k.s) }
+/// k P for a k that is PUBLIC (a challenge, a Lagrange coefficient): VARIABLE
+/// TIME.
+pub fn times_public(p: emergency.shares.frost.edwards.Point, k: Scalar) -> emergency.shares.frost.edwards.Point { emergency.shares.frost.edwards.mul_vartime(p, k.s) }
+/// 2 P.
+pub fn double(p: emergency.shares.frost.edwards.Point) -> emergency.shares.frost.edwards.Point { emergency.shares.frost.edwards.double(p) }
 /// Whether they are the same point. One bit, and the caller branches on it.
 pub fn same(p: emergency.shares.frost.edwards.Point, q: emergency.shares.frost.edwards.Point) -> bool {
     emergency.shares.frost.edwards.eq_mask(p, q).black_box() != 0

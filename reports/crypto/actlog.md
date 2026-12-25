@@ -7,7 +7,7 @@
 **4,952,190 comparisons over two seeds, 0 mismatches**. Blood also gives the two
 values the core's own `hash_pins.rs` pins for the activity box. All 35 deliberately broken copies are caught.
 No operation takes longer than the Rust ("Speed against Rust"). The counts are
-of the rerun after the last optimisation.
+of the rerun on the final copies of the shared code.
 Linux x86-64, Blood 0.0.22. Nothing here ships, none of it is production
 ready, and no cryptographer has read it.
 
@@ -43,10 +43,10 @@ ready, and no cryptographer has read it.
 | `harness-actlog/results` | `differential-full.txt`: the output of the final runs |
 
 Copies (`harness-actlog/sync-copies.sh`; `--check` compares, and the build
-runs it): `sjson` from `blood/sjson` (`09ee433`), `entry` from `blood/merge`
-(`fb6745d`), `text` and `casing` from `blood/item` (`fb6745d`), `sites` from
-`blood/quick` (`313b244`), `p384_{mont,params,point}` from `blood/p384`
-(`030956a`). No new primitive: SHA-256 and HMAC are `std.crypto`'s.
+runs it): `sjson` from `blood/sjson` (`64951c1`), `entry` from `blood/merge`
+(`a1c96fa`), `text` and `casing` from `blood/item` (`4549046`, `fb6745d`), `sites`
+from `blood/quick` (`3a6ade5`), `p384_{mont,params,point}` from `blood/p384`
+(`06de23b`). No new primitive: SHA-256 and HMAC are `std.crypto`'s.
 
 | Rust | Blood part | Left to the caller (not in Blood) |
 |---|---|---|
@@ -205,18 +205,25 @@ is secret. Secrets here: the logins' passwords (`mark`), the filler seed
   of `mark` and `copy_tag`). The seam wipes
   the logins and entries it read. The two keys are the caller's to wipe.
 - What stays on the stack was looked for (`tests/residue.rs`: 512 KiB below
-  the caller, 16-byte pieces, after painting it):
+  the caller, 8 bytes or more in a row, after painting it).
 
-| After | the key | padded, inner / outer | hash state, inner / outer |
-|---|---|---|---|
-| Blood `set_decoy_with` | 0 | 0 / 0 | 0 / 0 (2 / 2 before the optimisations) |
-| Blood `keep_decoy_plan` | 0 | 0 / 0 | 0 / 0 |
-| the Rust `hmac` crate, one use | **2** | 0 / 0 | **2 / 0** |
+Whole copies / longest run / different bytes, of 32, of each form:
 
-  A keyed state is as good as the key for making the HMAC. The zeros mean "not found there after this build's run", not
-  "wiped": later calls may have written over them. (A run of an earlier build
-  showed the crate's outer state instead of its inner one.) Registers, the
-  heap and traps (which skip `defer`) were not checked.
+| After | the key | padded, inner | padded, outer | hash state, inner | hash state, outer |
+|---|---|---|---|---|---|
+| Blood `set_decoy_with` | 0 | 0 | 0 | **1 / 32 / 32** | **1 / 32 / 32** |
+| Blood `keep_decoy_plan` | 0 | 0 | 0 | 0 | 0 |
+| the Rust `hmac` crate, one use | 0 | 0 | 0 / 8 / 8 | 0 | 0 / 24 / 24 |
+
+  The same with both back ends. **Both keyed states stay after `set_decoy_with`**, and
+  a keyed state is as good as the key for making the HMAC. The earlier report had
+  0 there: it was measured on a library with the bench's loops in it, which changed
+  what is inlined. The code wipes the state it holds (`defer keyed.wipe()`); what is
+  left is most likely the slot `std.crypto.HmacSha256.new` returned it in (not traced in the
+  machine code). Not reshaped (decision 11).
+  The zeros mean "not found there after this build's run", not "wiped": later calls may
+  have written over them, and what the Rust crate leaves moved between builds too.
+  Registers, the heap and traps (which skip `defer`) were not checked.
 
 ## Speed against Rust
 
@@ -227,35 +234,35 @@ ratio is the median of the 31. Three such runs: the middle one, and the range.
 `harness-actlog/src/bin/bench.rs` compiles the core's own `activity.rs` and
 `backup.rs` as they are, with stand-ins for what Blood leaves to its caller (no
 seal, no key derived, no reconcile), so both sides do the same work. Inputs are
-read once, outside the loop. "Before" was run earlier, and the machine was up to
-twice as slow in the last runs: compare the ratios, not the microseconds.
+read once, outside the loop: eight sets of them, one a round in turn. The ratios
+before the optimisations are in this file's history.
 
-| Operation | Rust µs | Blood before µs | Blood now µs | Ratio before | Ratio now | Ratio now, clang |
-|---|---|---|---|---|---|---|
-| `Event::new` | 0.497 | 0.210 | 0.108 | 0.57 | 0.21 (0.19 to 0.24) | 0.20 (0.20 to 0.25) |
-| `Event::line`, 18 events | 0.841 | 0.235 | 0.365 | 0.42 | 0.43 (0.38 to 0.44) | 0.42 (0.41 to 0.42) |
-| `newest`, 35 events | 8.953 | 8.311 | 3.564 | 1.41 | 0.41 (0.38 to 0.42) | 0.39 (0.38 to 0.41) |
-| `newest`, 300 events | 116.818 | 172.870 | 41.515 | 1.70 | 0.36 (0.35 to 0.37) | 0.36 (0.36 to 0.37) |
-| `newest`, 2,000 events | 811.162 | 1491.025 | 558.587 | 2.09 | 0.70 (0.67 to 0.70) | 0.73 (0.67 to 0.73) |
-| `record_entry`, 35 events | 103.800 | 85.588 | 66.131 | 0.75 | 0.64 (0.58 to 0.65) | 0.66 (0.60 to 0.67) |
-| `record_entry`, 300 events | 2409.097 | 1681.049 | 1582.845 | 0.81 | 0.65 (0.63 to 0.69) | 0.65 (0.64 to 0.71) |
-| `read_record` | 15.771 | 22.870 | 10.076 | 1.45 | 0.65 (0.64 to 0.67) | 0.64 (0.63 to 0.72) |
-| `record_device` | 0.005 | 0.009 | 0.004 | 2.22 | 0.78 (0.74 to 0.79) | 0.64 (0.57 to 0.75) |
-| `events_of`, 3 records | 74.679 | 118.003 | 41.460 | 1.35 | 0.56 (0.54 to 0.57) | 0.54 (0.54 to 0.59) |
-| `logins_of`, 203 entries | 13.084 | 7.209 | 10.796 | 0.81 | 0.83 (0.80 to 0.83) | 0.80 (0.71 to 0.87) |
-| `add_to`, 3 records, 2 events | 1438.381 | 1365.685 | 976.112 | 0.79 | 0.69 (0.63 to 0.70) | 0.71 (0.65 to 0.72) |
-| `keep_decoy_with`, 3 and 2 records | 3773.198 | 3928.534 | 2669.004 | 0.80 | 0.71 (0.64 to 0.71) | 0.72 (0.69 to 0.72) |
-| `ActivityBox::from_bytes`, `to_bytes` | 23.653 | 175.276 | 15.465 | 7.23 | 0.65 (0.60 to 0.71) | 0.69 (0.60 to 0.72) |
-| `ActivityBox::new` without its seals | 31.321 | 174.937 | 24.858 | 4.52 | 0.81 (0.68 to 0.89) | 0.88 (0.75 to 0.88) |
-| `ActivityBox::record`, 3 logins | 1.975 | 87.505 | 1.759 | 39.96 | 0.88 (0.88 to 0.89) | 0.90 (0.90 to 0.91) |
-| `ActivityBox::set_decoy`, 10 logins | 21.958 | 39.380 | 16.747 | 1.60 | 0.77 (0.69 to 0.78) | 0.87 (0.82 to 0.88) |
-| `ActivityBox::open` without its seals | 75.902 | 96.806 | 44.086 | 1.30 | 0.59 (0.58 to 0.60) | 0.60 (0.60 to 0.62) |
-| `header_len` | 0.001 | 0.003 | 0.001 | 1.68 | 0.90 (0.87 to 1.01) | 0.89 (0.89 to 0.90) |
-| `split` | 0.003 | 0.004 | 0.002 | 2.18 | 0.93 (0.87 to 0.94) | 0.94 (0.94 to 0.94) |
-| `backup_public` | 1.984 | 1.070 | 0.738 | 0.44 | 0.37 (0.36 to 0.37) | 0.38 (0.38 to 0.38) |
-| `backup_header` without its seal, 200 records | 325.503 | 140.013 | 131.819 | 0.31 | 0.38 (0.31 to 0.44) | 0.41 (0.40 to 0.48) |
-| `open_backup` without its seal, 200 records | 150.767 | 139.269 | 95.662 | 0.56 | 0.63 (0.59 to 0.68) | 0.64 (0.60 to 0.65) |
-| `read_blobs`, one of 4 MiB | 4389.761 | 3286.318 | 4336.244 | 0.97 | 1.00 (0.99 to 1.01) | 0.99 (0.95 to 1.00) |
+| Operation | Rust µs | Blood µs | Blood / Rust, built-in | clang |
+|---|--:|--:|--:|--:|
+| `Event::new` | 0.393 | 0.072 | 0.20 (0.20 to 0.22) | 0.21 (0.19 to 0.24) |
+| `Event::line`, 18 events | 0.601 | 0.255 | 0.43 (0.40 to 0.44) | 0.42 (0.41 to 0.43) |
+| `newest`, 35 events | 6.488 | 2.337 | 0.40 (0.39 to 0.42) | 0.40 (0.40 to 0.41) |
+| `newest`, 300 events | 115.082 | 40.596 | 0.35 (0.34 to 0.36) | 0.36 (0.36 to 0.37) |
+| `newest`, 2,000 events | 891.147 | 592.323 | 0.67 (0.66 to 0.69) | 0.68 (0.67 to 0.72) |
+| `record_entry`, 35 events | 84.813 | 57.346 | 0.68 (0.66 to 0.71) | 0.69 (0.66 to 0.73) |
+| `record_entry`, 300 events | 1565.849 | 1198.519 | 0.74 (0.73 to 0.77) | 0.75 (0.75 to 0.80) |
+| `read_record` | 12.492 | 7.816 | 0.65 (0.58 to 0.67) | 0.65 (0.64 to 0.66) |
+| `record_device` | 0.002 | 0.002 | 0.77 (0.73 to 0.79) | 0.75 (0.62 to 0.77) |
+| `events_of`, 3 records | 59.576 | 33.010 | 0.55 (0.54 to 0.56) | 0.54 (0.52 to 0.54) |
+| `logins_of`, 203 entries | 8.606 | 5.614 | 0.65 (0.65 to 0.70) | 0.67 (0.66 to 0.71) |
+| `add_to`, 3 records, 2 events | 1303.046 | 1032.934 | 0.77 (0.76 to 0.79) | 0.76 (0.73 to 0.80) |
+| `keep_decoy_with`, 3 and 2 records | 4423.795 | 3503.795 | 0.76 (0.76 to 0.80) | 0.77 (0.73 to 0.82) |
+| `ActivityBox::from_bytes`, `to_bytes` | 24.506 | 16.890 | 0.70 (0.68 to 0.71) | 0.65 (0.58 to 0.66) |
+| `ActivityBox::new` without its seals | 30.695 | 24.191 | 0.78 (0.78 to 0.79) | 0.76 (0.60 to 0.78) |
+| `ActivityBox::record`, 3 logins | 1.614 | 1.156 | 0.71 (0.70 to 0.72) | 0.69 (0.67 to 0.72) |
+| `ActivityBox::set_decoy`, 10 logins | 17.794 | 11.841 | 0.67 (0.66 to 0.69) | 0.80 (0.77 to 0.81) |
+| `ActivityBox::open` without its seals | 50.567 | 29.115 | 0.59 (0.58 to 0.59) | 0.59 (0.58 to 0.60) |
+| `header_len` | 0.001 | 0.001 | 0.90 (0.90 to 0.90) | 0.90 (0.89 to 0.90) |
+| `split` | 0.001 | 0.001 | 0.91 (0.91 to 0.94) | 0.91 (0.86 to 0.94) |
+| `backup_public` | 1.705 | 0.535 | 0.34 (0.34 to 0.35) | 0.34 (0.33 to 0.35) |
+| `backup_header` without its seal, 200 records | 354.149 | 122.729 | 0.35 (0.32 to 0.43) | 0.33 (0.30 to 0.34) |
+| `open_backup` without its seal, 200 records | 154.302 | 121.157 | 0.77 (0.69 to 0.83) | 0.79 (0.78 to 0.80) |
+| `read_blobs`, one of 4 MiB | 3769.208 | 3874.556 | 1.00 (0.99 to 1.02) | 1.02 (0.95 to 1.03) |
 
 **What was done.** The first bench hid most of this behind the JSON the harness
 crosses in.
@@ -268,29 +275,28 @@ crosses in.
 - `set_decoy` keeps the HMAC state of the seed and the salt instead of making it
   for every filler mark; a mark's place is found by halving.
 
-**Nothing is over 1.00.** `read_blobs` is at it (0.99 to 1.01): 99.6 % of its
-instructions are `std.crypto`'s SHA-256.
+**Nothing is over 1.00** but `read_blobs`, which is at it (0.99 to 1.02; clang 0.95 to 1.03):
+99.6 % of its instructions are `std.crypto`'s SHA-256.
 
 **`header_len` and `split` were never slow; the bench was.** It gave 1.31 and
 1.10. Both sides already ran 100,000 calls inside one function, so the library
 boundary was not it. Blood's loop sat in one very large function, which kept
 its running count in memory; adding to it there took longer than the call. In
-a loop of its own (`len_many`, `split_many` in the seam), and with the very
+a loop of its own (`len_many`, `split_many` in `bench.blood`), and with the very
 same loop on Rust's side, they come out as in the table.
 
-**Which back end.** "Ratio now" is Blood's built-in LLVM, what a release build
-uses; all tests, the residue check and the machine code read are of it. The
-last column is the same source built with `BLOOD_RELEASE_CC=clang` (18). The
-taint check was run on both and names the same branches in the same functions,
-and no address. Also with clang, one seed: 2,476,151 comparisons, 0
-mismatches, both pins; 35 of 35 broken copies caught; the residue check finds
-nothing after `set_decoy_with` and `keep_decoy_plan` (`p384` at `030956a`).
+**Libraries** (all `--emit staticlib`, linked into the harness; the first 16 digits of
+each one's SHA-256): built-in LLVM `447c4d8afd118b3a`, clang 18.1.3 (`BLOOD_RELEASE_CC=clang`)
+`bf4002e15c852e30`; with the bench's loops, for the timing alone, `60adb7ee33fb599a` and
+`d659bcde8c4c8ce7`. The loops are not in the checked libraries any more
+(`harness-actlog/bench/bench.blood`).
 
-**Rerun after the last change**, and after taking the faster `blood/p384`: both seeds, 4,952,190 comparisons, 0
-mismatches; 35 of 35 broken copies; the pins; the taint check; the residue check,
-which finds less than before.
+**The final run**, on the copies above: both seeds, 4,952,190 comparisons, 0
+mismatches; clang, one seed, 2,476,151, 0 mismatches; both pins; 35 of 35 broken copies
+caught; the taint check names the same branches in the same functions with both back
+ends, and no address; the residue check, above.
 
-The release static library is 2,271,780 bytes with its runtime and the copies;
+The release static library is 2,218,970 bytes with its runtime and the copies;
 what a program links of it was not measured.
 
 ## Blood notes
@@ -308,7 +314,8 @@ harness-actlog/build-blood.sh
 cd harness-actlog
 cargo test --profile diff -- --nocapture --test-threads=1          # VA_SEED, VA_PERCENT, VA_FIRST, VA_CASES
 python3 -I broken.py <scratch folder outside the repo>
-cargo run --release --bin bench
+VA_BENCH=1 ../harness-actlog/build-blood.sh     # the library with the bench's loops, apart
+VA_BLOOD_LIB_DIR=$PWD/../target/m-actlog/blood-bench cargo run --release --features bench --bin bench
 objdump -dr --no-show-raw-insn ../target/m-actlog/blood/libva_actlog.a > dis.txt
 python3 -I tools/ct.py dis.txt mark copy_tag
 ```

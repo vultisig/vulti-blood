@@ -28,6 +28,13 @@ sha2 = { version = "=0.11.3", features = ["zeroize"] }
 serde = { version = "1", features = ["derive"] }
 zeroize = "1"
 
+[features]
+bench = []    # needs the library built with the bench's loops (build-blood.sh)
+
+[[bin]]
+name = "bench"
+required-features = ["bench"]
+
 [profile.release]
 opt-level = 3
 debug = false

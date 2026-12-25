@@ -158,37 +158,120 @@ fn row(x: u64, b: [u64; 6]) -> [u64; 7] {
     [w0.lo, r1, r2, r3, r4, r5, r6]
 }
 
-/// t += r 2^(64 at), the limb above being zero until now.
+/// a * b, twelve limbs: the rows of `row` added up as `add_row` does,
+/// written out in one body. Calls to the two did not always inline: in
+/// blood/shares' copy `fmul` called them out of line, twelve calls a product.
 @inline(always)
 @overflow(wrap)
-fn add_row(mut t: [u64; 12], r: [u64; 7], at: u64) requires at <= 5 {
-    let (s0, c0) = std.u64.carrying_add(t[at], r[0], false)
-    let (s1, c1) = std.u64.carrying_add(t[at + 1], r[1], c0)
-    let (s2, c2) = std.u64.carrying_add(t[at + 2], r[2], c1)
-    let (s3, c3) = std.u64.carrying_add(t[at + 3], r[3], c2)
-    let (s4, c4) = std.u64.carrying_add(t[at + 4], r[4], c3)
-    let (s5, c5) = std.u64.carrying_add(t[at + 5], r[5], c4)
-    let (s6, _) = std.u64.carrying_add(r[6], 0, c5)
-    t[at] = s0
-    t[at + 1] = s1
-    t[at + 2] = s2
-    t[at + 3] = s3
-    t[at + 4] = s4
-    t[at + 5] = s5
-    t[at + 6] = s6
-}
-
-/// a * b, twelve limbs.
-@inline(always)
 fn wide_mul(a: [u64; 6], b: [u64; 6]) -> [u64; 12] {
-    let t: [u64; 12] = [0; 12]
-    add_row(mut t, row(a[0], b), 0)
-    add_row(mut t, row(a[1], b), 1)
-    add_row(mut t, row(a[2], b), 2)
-    add_row(mut t, row(a[3], b), 3)
-    add_row(mut t, row(a[4], b), 4)
-    add_row(mut t, row(a[5], b), 5)
-    t
+    let w00 = std.u64.mul_wide(a[0], b[0])
+    let w01 = std.u64.mul_wide(a[0], b[1])
+    let w02 = std.u64.mul_wide(a[0], b[2])
+    let w03 = std.u64.mul_wide(a[0], b[3])
+    let w04 = std.u64.mul_wide(a[0], b[4])
+    let w05 = std.u64.mul_wide(a[0], b[5])
+    let (r01, c01) = std.u64.carrying_add(w00.hi, w01.lo, false)
+    let (r02, c02) = std.u64.carrying_add(w01.hi, w02.lo, c01)
+    let (r03, c03) = std.u64.carrying_add(w02.hi, w03.lo, c02)
+    let (r04, c04) = std.u64.carrying_add(w03.hi, w04.lo, c03)
+    let (r05, c05) = std.u64.carrying_add(w04.hi, w05.lo, c04)
+    let (r06, _) = std.u64.carrying_add(w05.hi, 0, c05)
+    let w10 = std.u64.mul_wide(a[1], b[0])
+    let w11 = std.u64.mul_wide(a[1], b[1])
+    let w12 = std.u64.mul_wide(a[1], b[2])
+    let w13 = std.u64.mul_wide(a[1], b[3])
+    let w14 = std.u64.mul_wide(a[1], b[4])
+    let w15 = std.u64.mul_wide(a[1], b[5])
+    let (r11, c11) = std.u64.carrying_add(w10.hi, w11.lo, false)
+    let (r12, c12) = std.u64.carrying_add(w11.hi, w12.lo, c11)
+    let (r13, c13) = std.u64.carrying_add(w12.hi, w13.lo, c12)
+    let (r14, c14) = std.u64.carrying_add(w13.hi, w14.lo, c13)
+    let (r15, c15) = std.u64.carrying_add(w14.hi, w15.lo, c14)
+    let (r16, _) = std.u64.carrying_add(w15.hi, 0, c15)
+    let (s10, d10) = std.u64.carrying_add(r01, w10.lo, false)
+    let (s11, d11) = std.u64.carrying_add(r02, r11, d10)
+    let (s12, d12) = std.u64.carrying_add(r03, r12, d11)
+    let (s13, d13) = std.u64.carrying_add(r04, r13, d12)
+    let (s14, d14) = std.u64.carrying_add(r05, r14, d13)
+    let (s15, d15) = std.u64.carrying_add(r06, r15, d14)
+    let (s16, _) = std.u64.carrying_add(r16, 0, d15)
+    let w20 = std.u64.mul_wide(a[2], b[0])
+    let w21 = std.u64.mul_wide(a[2], b[1])
+    let w22 = std.u64.mul_wide(a[2], b[2])
+    let w23 = std.u64.mul_wide(a[2], b[3])
+    let w24 = std.u64.mul_wide(a[2], b[4])
+    let w25 = std.u64.mul_wide(a[2], b[5])
+    let (r21, c21) = std.u64.carrying_add(w20.hi, w21.lo, false)
+    let (r22, c22) = std.u64.carrying_add(w21.hi, w22.lo, c21)
+    let (r23, c23) = std.u64.carrying_add(w22.hi, w23.lo, c22)
+    let (r24, c24) = std.u64.carrying_add(w23.hi, w24.lo, c23)
+    let (r25, c25) = std.u64.carrying_add(w24.hi, w25.lo, c24)
+    let (r26, _) = std.u64.carrying_add(w25.hi, 0, c25)
+    let (s20, d20) = std.u64.carrying_add(s11, w20.lo, false)
+    let (s21, d21) = std.u64.carrying_add(s12, r21, d20)
+    let (s22, d22) = std.u64.carrying_add(s13, r22, d21)
+    let (s23, d23) = std.u64.carrying_add(s14, r23, d22)
+    let (s24, d24) = std.u64.carrying_add(s15, r24, d23)
+    let (s25, d25) = std.u64.carrying_add(s16, r25, d24)
+    let (s26, _) = std.u64.carrying_add(r26, 0, d25)
+    let w30 = std.u64.mul_wide(a[3], b[0])
+    let w31 = std.u64.mul_wide(a[3], b[1])
+    let w32 = std.u64.mul_wide(a[3], b[2])
+    let w33 = std.u64.mul_wide(a[3], b[3])
+    let w34 = std.u64.mul_wide(a[3], b[4])
+    let w35 = std.u64.mul_wide(a[3], b[5])
+    let (r31, c31) = std.u64.carrying_add(w30.hi, w31.lo, false)
+    let (r32, c32) = std.u64.carrying_add(w31.hi, w32.lo, c31)
+    let (r33, c33) = std.u64.carrying_add(w32.hi, w33.lo, c32)
+    let (r34, c34) = std.u64.carrying_add(w33.hi, w34.lo, c33)
+    let (r35, c35) = std.u64.carrying_add(w34.hi, w35.lo, c34)
+    let (r36, _) = std.u64.carrying_add(w35.hi, 0, c35)
+    let (s30, d30) = std.u64.carrying_add(s21, w30.lo, false)
+    let (s31, d31) = std.u64.carrying_add(s22, r31, d30)
+    let (s32, d32) = std.u64.carrying_add(s23, r32, d31)
+    let (s33, d33) = std.u64.carrying_add(s24, r33, d32)
+    let (s34, d34) = std.u64.carrying_add(s25, r34, d33)
+    let (s35, d35) = std.u64.carrying_add(s26, r35, d34)
+    let (s36, _) = std.u64.carrying_add(r36, 0, d35)
+    let w40 = std.u64.mul_wide(a[4], b[0])
+    let w41 = std.u64.mul_wide(a[4], b[1])
+    let w42 = std.u64.mul_wide(a[4], b[2])
+    let w43 = std.u64.mul_wide(a[4], b[3])
+    let w44 = std.u64.mul_wide(a[4], b[4])
+    let w45 = std.u64.mul_wide(a[4], b[5])
+    let (r41, c41) = std.u64.carrying_add(w40.hi, w41.lo, false)
+    let (r42, c42) = std.u64.carrying_add(w41.hi, w42.lo, c41)
+    let (r43, c43) = std.u64.carrying_add(w42.hi, w43.lo, c42)
+    let (r44, c44) = std.u64.carrying_add(w43.hi, w44.lo, c43)
+    let (r45, c45) = std.u64.carrying_add(w44.hi, w45.lo, c44)
+    let (r46, _) = std.u64.carrying_add(w45.hi, 0, c45)
+    let (s40, d40) = std.u64.carrying_add(s31, w40.lo, false)
+    let (s41, d41) = std.u64.carrying_add(s32, r41, d40)
+    let (s42, d42) = std.u64.carrying_add(s33, r42, d41)
+    let (s43, d43) = std.u64.carrying_add(s34, r43, d42)
+    let (s44, d44) = std.u64.carrying_add(s35, r44, d43)
+    let (s45, d45) = std.u64.carrying_add(s36, r45, d44)
+    let (s46, _) = std.u64.carrying_add(r46, 0, d45)
+    let w50 = std.u64.mul_wide(a[5], b[0])
+    let w51 = std.u64.mul_wide(a[5], b[1])
+    let w52 = std.u64.mul_wide(a[5], b[2])
+    let w53 = std.u64.mul_wide(a[5], b[3])
+    let w54 = std.u64.mul_wide(a[5], b[4])
+    let w55 = std.u64.mul_wide(a[5], b[5])
+    let (r51, c51) = std.u64.carrying_add(w50.hi, w51.lo, false)
+    let (r52, c52) = std.u64.carrying_add(w51.hi, w52.lo, c51)
+    let (r53, c53) = std.u64.carrying_add(w52.hi, w53.lo, c52)
+    let (r54, c54) = std.u64.carrying_add(w53.hi, w54.lo, c53)
+    let (r55, c55) = std.u64.carrying_add(w54.hi, w55.lo, c54)
+    let (r56, _) = std.u64.carrying_add(w55.hi, 0, c55)
+    let (s50, d50) = std.u64.carrying_add(s41, w50.lo, false)
+    let (s51, d51) = std.u64.carrying_add(s42, r51, d50)
+    let (s52, d52) = std.u64.carrying_add(s43, r52, d51)
+    let (s53, d53) = std.u64.carrying_add(s44, r53, d52)
+    let (s54, d54) = std.u64.carrying_add(s45, r54, d53)
+    let (s55, d55) = std.u64.carrying_add(s46, r55, d54)
+    let (s56, _) = std.u64.carrying_add(r56, 0, d55)
+    [w00.lo, s10, s20, s30, s40, s50, s51, s52, s53, s54, s55, s56]
 }
 
 /// a^2, twelve limbs: each cross product once, their sum doubled, and the
@@ -562,7 +645,10 @@ pub fn minv(a: [u64; 6], md: Modulus) -> [u64; 6] {
     if is_p(md) { invert_p(a) } else { invert_n(a) }
 }
 
-/// The limbs of BYTES big-endian bytes.
+/// The limbs of BYTES big-endian bytes. Inlined: out of line (as in
+/// blood/shares' build) its result stayed in its return slot, one whole
+/// copy of a drawn scalar that the caller's wipe could not reach.
+@inline(always)
 pub fn limbs_of(b: [u8]) -> [u64; 6] requires b.len == BYTES {
     let r: [u64; 6] = [0; 6]
     for i in 0..N { r[N - 1 - i] = std.bytes.load_u64_be(b, 8 * i) }

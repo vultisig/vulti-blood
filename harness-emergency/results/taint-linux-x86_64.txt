@@ -1,75 +1,74 @@
 blood hidden_random: ran; 0 places, 0 times
 blood hidden_seal: ran; 0 places, 0 times
 blood hidden_open: ran; 15 places, 57 times
-    branch at +0x126 in std.crypto.chacha20_poly1305_open_into < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x126 in std.crypto.chacha20_poly1305_open_into < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x1c8 in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0xfd in emergency_emergency.shares.ced.scalar < emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call
-    branch at +0x262 in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x35c in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x26 in emergency_emergency.OpenedKey.share_for < emergency_emergency.seam.put_opened < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x1b6 in emergency_emergency.OpenedKey.share_for < emergency_emergency.seam.put_opened < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x292 in emergency_emergency.OpenedKey.share_for < emergency_emergency.seam.put_opened < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x2ab in emergency_emergency.OpenedKey.share_for < emergency_emergency.seam.put_opened < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x457 in emergency_emergency.OpenedKey.share_for < emergency_emergency.seam.put_opened < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x1c7 in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0xdb in emergency_emergency.shares.ced.scalar < emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call
+    branch at +0x261 in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x336 in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x2f in emergency_emergency.OpenedKey.share_for < emergency_emergency.seam.put_opened < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x225 in emergency_emergency.OpenedKey.share_for < emergency_emergency.seam.put_opened < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x30c in emergency_emergency.OpenedKey.share_for < emergency_emergency.seam.put_opened < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x32c in emergency_emergency.OpenedKey.share_for < emergency_emergency.seam.put_opened < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0xf9d in emergency_emergency.OpenedKey.share_for < emergency_emergency.seam.put_opened < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
     branch at +0x19 in emergency_emergency.shares.json.put_u8 < emergency_emergency.shares.ced.put_scalar_json < emergency_emergency.shares.sed.KeyShare.put_json < emergency_emergency.shares.s384.KeyShare.put_json
     branch at +0x61 in emergency_emergency.shares.json.put_u8 < emergency_emergency.shares.ced.put_scalar_json < emergency_emergency.shares.sed.KeyShare.put_json < emergency_emergency.shares.s384.KeyShare.put_json
     branch at +0x19 in emergency_emergency.shares.json.put_u8 < emergency_emergency.shares.ced.put_scalar_json < emergency_emergency.shares.sed.KeyShare.put_json < emergency_emergency.shares.s384.KeyShare.put_json
     branch at +0x61 in emergency_emergency.shares.json.put_u8 < emergency_emergency.shares.ced.put_scalar_json < emergency_emergency.shares.sed.KeyShare.put_json < emergency_emergency.shares.s384.KeyShare.put_json
 blood hidden_share_for: ran; 15 places, 57 times
-    branch at +0x126 in std.crypto.chacha20_poly1305_open_into < emergency_emergency.HiddenKey.open < emergency_emergency.HiddenKey.share_for < emergency_emergency.seam.call
-    branch at +0x126 in std.crypto.chacha20_poly1305_open_into < emergency_emergency.HiddenKey.open < emergency_emergency.HiddenKey.share_for < emergency_emergency.seam.call
-    branch at +0x1c8 in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.HiddenKey.share_for < emergency_emergency.seam.call
-    branch at +0xfd in emergency_emergency.shares.ced.scalar < emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.HiddenKey.share_for
-    branch at +0x262 in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.HiddenKey.share_for < emergency_emergency.seam.call
-    branch at +0x35c in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.HiddenKey.share_for < emergency_emergency.seam.call
-    branch at +0x26 in emergency_emergency.OpenedKey.share_for < emergency_emergency.HiddenKey.share_for < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x1b6 in emergency_emergency.OpenedKey.share_for < emergency_emergency.HiddenKey.share_for < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x292 in emergency_emergency.OpenedKey.share_for < emergency_emergency.HiddenKey.share_for < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x2ab in emergency_emergency.OpenedKey.share_for < emergency_emergency.HiddenKey.share_for < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x457 in emergency_emergency.OpenedKey.share_for < emergency_emergency.HiddenKey.share_for < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < emergency_emergency.HiddenKey.open < emergency_emergency.HiddenKey.share_for < emergency_emergency.seam.call
+    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < emergency_emergency.HiddenKey.open < emergency_emergency.HiddenKey.share_for < emergency_emergency.seam.call
+    branch at +0x1c7 in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.HiddenKey.share_for < emergency_emergency.seam.call
+    branch at +0xdb in emergency_emergency.shares.ced.scalar < emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.HiddenKey.share_for
+    branch at +0x261 in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.HiddenKey.share_for < emergency_emergency.seam.call
+    branch at +0x336 in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.HiddenKey.share_for < emergency_emergency.seam.call
+    branch at +0x2f in emergency_emergency.OpenedKey.share_for < emergency_emergency.HiddenKey.share_for < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x225 in emergency_emergency.OpenedKey.share_for < emergency_emergency.HiddenKey.share_for < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x30c in emergency_emergency.OpenedKey.share_for < emergency_emergency.HiddenKey.share_for < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x32c in emergency_emergency.OpenedKey.share_for < emergency_emergency.HiddenKey.share_for < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0xf9d in emergency_emergency.OpenedKey.share_for < emergency_emergency.HiddenKey.share_for < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
     branch at +0x19 in emergency_emergency.shares.json.put_u8 < emergency_emergency.shares.ced.put_scalar_json < emergency_emergency.shares.sed.KeyShare.put_json < emergency_emergency.shares.s384.KeyShare.put_json
     branch at +0x61 in emergency_emergency.shares.json.put_u8 < emergency_emergency.shares.ced.put_scalar_json < emergency_emergency.shares.sed.KeyShare.put_json < emergency_emergency.shares.s384.KeyShare.put_json
     branch at +0x19 in emergency_emergency.shares.json.put_u8 < emergency_emergency.shares.ced.put_scalar_json < emergency_emergency.shares.sed.KeyShare.put_json < emergency_emergency.shares.s384.KeyShare.put_json
     branch at +0x61 in emergency_emergency.shares.json.put_u8 < emergency_emergency.shares.ced.put_scalar_json < emergency_emergency.shares.sed.KeyShare.put_json < emergency_emergency.shares.s384.KeyShare.put_json
-blood restore_pair: ran; 37 places, 82 times
-    branch at +0x126 in std.crypto.chacha20_poly1305_open_into < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x1c8 in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0xfd in emergency_emergency.shares.ced.scalar < emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call
-    branch at +0x262 in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x35c in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x126 in std.crypto.chacha20_poly1305_open_into < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x126 in std.crypto.chacha20_poly1305_open_into < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x1c8 in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0xfd in emergency_emergency.shares.ced.scalar < emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call
-    branch at +0x262 in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x35c in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x39 in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
-    branch at +0x4a1 in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
-    branch at +0x90a in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
-    branch at +0xa25 in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
-    branch at +0xb3f in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
-    branch at +0x45e7882 in memmove < emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x45e78ad in memmove < emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x45e78b6 in memmove < emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    address at +0x45e7901 in memmove < emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x45e7931 in memmove < emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    address at +0x45e7908 in memmove < emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    address at +0x45e7962 in memmove < emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    address at +0x45e7965 in memmove < emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x45e7970 in memmove < emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x45e7882 in memmove < emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x45e78ad in memmove < emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x45e78b6 in memmove < emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    address at +0x45e7901 in memmove < emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x45e7931 in memmove < emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    address at +0x45e7908 in memmove < emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    address at +0x45e7962 in memmove < emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    address at +0x45e7965 in memmove < emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x45e7970 in memmove < emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+blood restore_pair: ran; 36 places, 41 times
+    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x1c7 in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0xdb in emergency_emergency.shares.ced.scalar < emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call
+    branch at +0x261 in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x336 in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x1c7 in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0xdb in emergency_emergency.shares.ced.scalar < emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call
+    branch at +0x261 in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x336 in emergency_emergency.opened_of < emergency_emergency.HiddenKey.open < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x2a in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
+    branch at +0x47c in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
+    branch at +0x893 in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
+    branch at +0x99a in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
+    branch at +0xaa0 in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
+    address at +0xd6b in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
+    address at +0xda3 in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
+    address at +0xdad in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
+    address at +0xdb8 in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
+    address at +0xdbd in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
+    address at +0xdce in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
+    address at +0xe8b in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
+    address at +0xebd in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
+    address at +0xf48 in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
+    address at +0xfcf in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
+    address at +0xfff in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
+    address at +0x1014 in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
+    address at +0x1075 in emergency_emergency.restore_pair < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
     branch at +0x15 in std.bytes.Bytes.push_u64 < emergency_emergency.shares.s384.put_public_shares < emergency_emergency.shares.s384.KeyShare.put_json < emergency_emergency.seam.call
-    branch at +0x2f in emergency_emergency.shares.p384.encode < emergency_emergency.shares.c384.put_public_json < emergency_emergency.shares.s384.put_points < emergency_emergency.shares.s384.put_public_shares
+    branch at +0x19 in emergency_emergency.shares.json.put_u8 < emergency_emergency.shares.s384.put_public_shares < emergency_emergency.shares.s384.KeyShare.put_json < emergency_emergency.seam.call
+    branch at +0x61 in emergency_emergency.shares.json.put_u8 < emergency_emergency.shares.s384.put_public_shares < emergency_emergency.shares.s384.KeyShare.put_json < emergency_emergency.seam.call
+    branch at +0x2a in emergency_emergency.shares.p384.encode < emergency_emergency.shares.c384.put_public_json < emergency_emergency.shares.s384.put_points < emergency_emergency.shares.s384.put_public_shares
     branch at +0x15 in std.bytes.Bytes.push_u64 < emergency_emergency.shares.s384.put_public_shares < emergency_emergency.shares.s384.KeyShare.put_json < emergency_emergency.seam.call
+    branch at +0x19 in emergency_emergency.shares.json.put_u8 < emergency_emergency.shares.s384.put_public_shares < emergency_emergency.shares.s384.KeyShare.put_json < emergency_emergency.seam.call
+    branch at +0x61 in emergency_emergency.shares.json.put_u8 < emergency_emergency.shares.s384.put_public_shares < emergency_emergency.shares.s384.KeyShare.put_json < emergency_emergency.seam.call
 blood open: ran; 29 places, 71 times
     branch at +0x7d in std.bytes.validate_utf8 < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
     branch at +0x65 in emergency_emergency.trim < emergency_emergency.open_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
@@ -86,24 +85,24 @@ blood open: ran; 29 places, 71 times
     branch at +0x1ea in emergency_emergency.trim < emergency_emergency.open_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
     branch at +0x1f9 in emergency_emergency.trim < emergency_emergency.open_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
     branch at +0x24d in emergency_emergency.trim < emergency_emergency.open_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x126 in std.crypto.chacha20_poly1305_open_into < emergency_emergency.open_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x1c8 in emergency_emergency.opened_of < emergency_emergency.open_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0xfd in emergency_emergency.shares.ced.scalar < emergency_emergency.opened_of < emergency_emergency.open_emergency_key < emergency_emergency.seam.call
-    branch at +0x262 in emergency_emergency.opened_of < emergency_emergency.open_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x35c in emergency_emergency.opened_of < emergency_emergency.open_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x26 in emergency_emergency.OpenedKey.share_for < emergency_emergency.seam.put_opened < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x1b6 in emergency_emergency.OpenedKey.share_for < emergency_emergency.seam.put_opened < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x292 in emergency_emergency.OpenedKey.share_for < emergency_emergency.seam.put_opened < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x2ab in emergency_emergency.OpenedKey.share_for < emergency_emergency.seam.put_opened < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x457 in emergency_emergency.OpenedKey.share_for < emergency_emergency.seam.put_opened < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x124 in std.crypto.chacha20_poly1305_open_into < emergency_emergency.open_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x1c7 in emergency_emergency.opened_of < emergency_emergency.open_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0xdb in emergency_emergency.shares.ced.scalar < emergency_emergency.opened_of < emergency_emergency.open_emergency_key < emergency_emergency.seam.call
+    branch at +0x261 in emergency_emergency.opened_of < emergency_emergency.open_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x336 in emergency_emergency.opened_of < emergency_emergency.open_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x2f in emergency_emergency.OpenedKey.share_for < emergency_emergency.seam.put_opened < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x225 in emergency_emergency.OpenedKey.share_for < emergency_emergency.seam.put_opened < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x30c in emergency_emergency.OpenedKey.share_for < emergency_emergency.seam.put_opened < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x32c in emergency_emergency.OpenedKey.share_for < emergency_emergency.seam.put_opened < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0xf9d in emergency_emergency.OpenedKey.share_for < emergency_emergency.seam.put_opened < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
     branch at +0x19 in emergency_emergency.shares.json.put_u8 < emergency_emergency.shares.ced.put_scalar_json < emergency_emergency.shares.sed.KeyShare.put_json < emergency_emergency.shares.s384.KeyShare.put_json
     branch at +0x61 in emergency_emergency.shares.json.put_u8 < emergency_emergency.shares.ced.put_scalar_json < emergency_emergency.shares.sed.KeyShare.put_json < emergency_emergency.shares.s384.KeyShare.put_json
     branch at +0x19 in emergency_emergency.shares.json.put_u8 < emergency_emergency.shares.ced.put_scalar_json < emergency_emergency.shares.sed.KeyShare.put_json < emergency_emergency.shares.s384.KeyShare.put_json
     branch at +0x61 in emergency_emergency.shares.json.put_u8 < emergency_emergency.shares.ced.put_scalar_json < emergency_emergency.shares.sed.KeyShare.put_json < emergency_emergency.shares.s384.KeyShare.put_json
 blood decoy_key: ran; 23 places, 686 times
     branch at +0x7d in std.bytes.validate_utf8 < emergency_emergency.seam.call < emergency_emergency.seam.vem_call < vem_call
-    branch at +0xcd in emergency_emergency.decoy_body < emergency_emergency.decoy_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x53 in emergency_emergency.shares.p256.Scalar.from_bytes < emergency_emergency.decoy_body < emergency_emergency.decoy_emergency_key < emergency_emergency.seam.call
+    branch at +0xdd in emergency_emergency.decoy_body < emergency_emergency.decoy_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x423 in emergency_emergency.decoy_body < emergency_emergency.decoy_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
     branch at +0x65 in emergency_emergency.trim < emergency_emergency.seal_body < emergency_emergency.decoy_emergency_key < emergency_emergency.seam.call
     branch at +0x51 in std.decode_char_lossy_to < emergency_emergency.trim < emergency_emergency.seal_body < emergency_emergency.decoy_emergency_key
     branch at +0x91 in emergency_emergency.trim < emergency_emergency.seal_body < emergency_emergency.decoy_emergency_key < emergency_emergency.seam.call
@@ -118,61 +117,65 @@ blood decoy_key: ran; 23 places, 686 times
     branch at +0x1ea in emergency_emergency.trim < emergency_emergency.seal_body < emergency_emergency.decoy_emergency_key < emergency_emergency.seam.call
     branch at +0x1f9 in emergency_emergency.trim < emergency_emergency.seal_body < emergency_emergency.decoy_emergency_key < emergency_emergency.seam.call
     branch at +0x24d in emergency_emergency.trim < emergency_emergency.seal_body < emergency_emergency.decoy_emergency_key < emergency_emergency.seam.call
-    branch at +0x6f in emergency_emergency.seal_body < emergency_emergency.decoy_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
-    branch at +0x81 in emergency_emergency.seal_body < emergency_emergency.decoy_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x5f in emergency_emergency.seal_body < emergency_emergency.decoy_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
+    branch at +0x71 in emergency_emergency.seal_body < emergency_emergency.decoy_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
     address at +0x458 in emergency_emergency.seal_body < emergency_emergency.decoy_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
     address at +0x467 in emergency_emergency.seal_body < emergency_emergency.decoy_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
     address at +0x4a9 in emergency_emergency.seal_body < emergency_emergency.decoy_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
     address at +0x4b8 in emergency_emergency.seal_body < emergency_emergency.decoy_emergency_key < emergency_emergency.seam.call < emergency_emergency.seam.vem_call
 
 Distinct places:
+  blood: address at +0x1014 in emergency_emergency.restore_pair  [restore_pair]
+  blood: address at +0x1075 in emergency_emergency.restore_pair  [restore_pair]
   blood: address at +0x458 in emergency_emergency.seal_body  [decoy_key]
-  blood: address at +0x45e7901 in memmove  [restore_pair]
-  blood: address at +0x45e7908 in memmove  [restore_pair]
-  blood: address at +0x45e7962 in memmove  [restore_pair]
-  blood: address at +0x45e7965 in memmove  [restore_pair]
   blood: address at +0x467 in emergency_emergency.seal_body  [decoy_key]
   blood: address at +0x4a9 in emergency_emergency.seal_body  [decoy_key]
   blood: address at +0x4b8 in emergency_emergency.seal_body  [decoy_key]
-  blood: branch at +0x126 in std.crypto.chacha20_poly1305_open_into  [hidden_open, hidden_share_for, open, restore_pair]
+  blood: address at +0xd6b in emergency_emergency.restore_pair  [restore_pair]
+  blood: address at +0xda3 in emergency_emergency.restore_pair  [restore_pair]
+  blood: address at +0xdad in emergency_emergency.restore_pair  [restore_pair]
+  blood: address at +0xdb8 in emergency_emergency.restore_pair  [restore_pair]
+  blood: address at +0xdbd in emergency_emergency.restore_pair  [restore_pair]
+  blood: address at +0xdce in emergency_emergency.restore_pair  [restore_pair]
+  blood: address at +0xe8b in emergency_emergency.restore_pair  [restore_pair]
+  blood: address at +0xebd in emergency_emergency.restore_pair  [restore_pair]
+  blood: address at +0xf48 in emergency_emergency.restore_pair  [restore_pair]
+  blood: address at +0xfcf in emergency_emergency.restore_pair  [restore_pair]
+  blood: address at +0xfff in emergency_emergency.restore_pair  [restore_pair]
+  blood: branch at +0x124 in std.crypto.chacha20_poly1305_open_into  [hidden_open, hidden_share_for, open, restore_pair]
   blood: branch at +0x15 in std.bytes.Bytes.push_u64  [restore_pair]
   blood: branch at +0x16d in emergency_emergency.trim  [decoy_key, open]
-  blood: branch at +0x19 in emergency_emergency.shares.json.put_u8  [hidden_open, hidden_share_for, open]
+  blood: branch at +0x19 in emergency_emergency.shares.json.put_u8  [hidden_open, hidden_share_for, open, restore_pair]
   blood: branch at +0x19a in emergency_emergency.trim  [decoy_key, open]
   blood: branch at +0x19f in emergency_emergency.trim  [decoy_key, open]
-  blood: branch at +0x1b6 in emergency_emergency.OpenedKey.share_for  [hidden_open, hidden_share_for, open]
-  blood: branch at +0x1c8 in emergency_emergency.opened_of  [hidden_open, hidden_share_for, open, restore_pair]
+  blood: branch at +0x1c7 in emergency_emergency.opened_of  [hidden_open, hidden_share_for, open, restore_pair]
   blood: branch at +0x1ea in emergency_emergency.trim  [decoy_key, open]
   blood: branch at +0x1f9 in emergency_emergency.trim  [decoy_key, open]
+  blood: branch at +0x225 in emergency_emergency.OpenedKey.share_for  [hidden_open, hidden_share_for, open]
   blood: branch at +0x24d in emergency_emergency.trim  [decoy_key, open]
-  blood: branch at +0x26 in emergency_emergency.OpenedKey.share_for  [hidden_open, hidden_share_for, open]
-  blood: branch at +0x262 in emergency_emergency.opened_of  [hidden_open, hidden_share_for, open, restore_pair]
-  blood: branch at +0x292 in emergency_emergency.OpenedKey.share_for  [hidden_open, hidden_share_for, open]
-  blood: branch at +0x2ab in emergency_emergency.OpenedKey.share_for  [hidden_open, hidden_share_for, open]
-  blood: branch at +0x2f in emergency_emergency.shares.p384.encode  [restore_pair]
-  blood: branch at +0x35c in emergency_emergency.opened_of  [hidden_open, hidden_share_for, open, restore_pair]
-  blood: branch at +0x39 in emergency_emergency.restore_pair  [restore_pair]
-  blood: branch at +0x457 in emergency_emergency.OpenedKey.share_for  [hidden_open, hidden_share_for, open]
-  blood: branch at +0x45e7882 in memmove  [restore_pair]
-  blood: branch at +0x45e78ad in memmove  [restore_pair]
-  blood: branch at +0x45e78b6 in memmove  [restore_pair]
-  blood: branch at +0x45e7931 in memmove  [restore_pair]
-  blood: branch at +0x45e7970 in memmove  [restore_pair]
-  blood: branch at +0x4a1 in emergency_emergency.restore_pair  [restore_pair]
+  blood: branch at +0x261 in emergency_emergency.opened_of  [hidden_open, hidden_share_for, open, restore_pair]
+  blood: branch at +0x2a in emergency_emergency.restore_pair  [restore_pair]
+  blood: branch at +0x2a in emergency_emergency.shares.p384.encode  [restore_pair]
+  blood: branch at +0x2f in emergency_emergency.OpenedKey.share_for  [hidden_open, hidden_share_for, open]
+  blood: branch at +0x30c in emergency_emergency.OpenedKey.share_for  [hidden_open, hidden_share_for, open]
+  blood: branch at +0x32c in emergency_emergency.OpenedKey.share_for  [hidden_open, hidden_share_for, open]
+  blood: branch at +0x336 in emergency_emergency.opened_of  [hidden_open, hidden_share_for, open, restore_pair]
+  blood: branch at +0x423 in emergency_emergency.decoy_body  [decoy_key]
+  blood: branch at +0x47c in emergency_emergency.restore_pair  [restore_pair]
   blood: branch at +0x50 in std.text.floor_char_boundary  [decoy_key, open]
   blood: branch at +0x51 in std.decode_char_lossy_to  [decoy_key, open]
-  blood: branch at +0x53 in emergency_emergency.shares.p256.Scalar.from_bytes  [decoy_key]
-  blood: branch at +0x61 in emergency_emergency.shares.json.put_u8  [hidden_open, hidden_share_for, open]
+  blood: branch at +0x5f in emergency_emergency.seal_body  [decoy_key]
+  blood: branch at +0x61 in emergency_emergency.shares.json.put_u8  [hidden_open, hidden_share_for, open, restore_pair]
   blood: branch at +0x65 in emergency_emergency.trim  [decoy_key, open]
-  blood: branch at +0x6f in emergency_emergency.seal_body  [decoy_key]
+  blood: branch at +0x71 in emergency_emergency.seal_body  [decoy_key]
   blood: branch at +0x7d in std.bytes.validate_utf8  [decoy_key, open]
-  blood: branch at +0x81 in emergency_emergency.seal_body  [decoy_key]
-  blood: branch at +0x90a in emergency_emergency.restore_pair  [restore_pair]
+  blood: branch at +0x893 in emergency_emergency.restore_pair  [restore_pair]
   blood: branch at +0x91 in emergency_emergency.trim  [decoy_key, open]
   blood: branch at +0x96 in emergency_emergency.trim  [decoy_key, open]
-  blood: branch at +0xa25 in emergency_emergency.restore_pair  [restore_pair]
-  blood: branch at +0xb3f in emergency_emergency.restore_pair  [restore_pair]
-  blood: branch at +0xcd in emergency_emergency.decoy_body  [decoy_key]
+  blood: branch at +0x99a in emergency_emergency.restore_pair  [restore_pair]
+  blood: branch at +0xaa0 in emergency_emergency.restore_pair  [restore_pair]
+  blood: branch at +0xdb in emergency_emergency.shares.ced.scalar  [hidden_open, hidden_share_for, open, restore_pair]
+  blood: branch at +0xdd in emergency_emergency.decoy_body  [decoy_key]
   blood: branch at +0xde in emergency_emergency.trim  [decoy_key, open]
   blood: branch at +0xe9 in emergency_emergency.trim  [decoy_key, open]
-  blood: branch at +0xfd in emergency_emergency.shares.ced.scalar  [hidden_open, hidden_share_for, open, restore_pair]
+  blood: branch at +0xf9d in emergency_emergency.OpenedKey.share_for  [hidden_open, hidden_share_for, open]

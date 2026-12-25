@@ -1,59 +1,29 @@
-warning: variable does not need to be mutable
-   --> src/lib.rs:255:13
-    |
-255 |         let mut run = |f: &mut dyn FnMut() -> u64| (0..times).map(|_| black_box(f())).sum::<u64>() as i64;
-    |             ----^^^
-    |             |
-    |             help: remove this `mut`
-    |
-warning: `vem-emergency` (lib) generated 1 warning (run `cargo fix --lib -p vem-emergency` to apply 1 suggestion)
-    Finished `diff` profile [optimized] target(s) in 0.46s
-test opens ... opens: cases=60000 compared=240000 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=30.3
+test opens ... opens: cases=60000 compared=240000 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=27.9
     open: -113=19761 open: -114=8817 open: ok=31422 share_for: -115=65114 share_for: a share, root=false=9265 share_for: a share, root=true=4450 share_for: ok=12593
 ok
-test pairs ... pairs: cases=30000 compared=60000 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=54.6
+test pairs ... pairs: cases=30000 compared=60000 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=60.3
     a point is none=2523 restore_pair: -116=2417 restore_pair: -117=9259 restore_pair: -118=2523 restore_pair: ok=15801
 ok
-test small ... small: cases=100000 compared=1618052 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=40.3
+test small ... small: cases=100000 compared=1618052 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=27.9
     decoy_sealed: -119=3962 decoy_sealed: ok=96038 export_members: ok=100000 from_bytes: -101=95013 from_bytes: ok=4987 is_key_id: no=99196 is_key_id: ok=804 open: ok=72684 random: -119=444 random: ok=99556 same: no=50053 same: ok=49947 seal: -111=19951 seal: -113=7101 seal: -119=264 seal: ok=72684
 ok
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 125.12s
-warning: variable does not need to be mutable
-   --> src/lib.rs:255:13
-    |
-255 |         let mut run = |f: &mut dyn FnMut() -> u64| (0..times).map(|_| black_box(f())).sum::<u64>() as i64;
-    |             ----^^^
-    |             |
-    |             help: remove this `mut`
-    |
-warning: `vem-emergency` (lib) generated 1 warning (run `cargo fix --lib -p vem-emergency` to apply 1 suggestion)
-    Finished `diff` profile [optimized] target(s) in 0.21s
-test every_character ... every character: cases=1114112 compared=4588064 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=0.7
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 116.08s
+test every_character ... every character: cases=1114112 compared=4588064 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=1.1
     after: no=1112039 after: ok=25 before: no=1112039 before: ok=25 seven: -112=69904
 ok
-test not_sealed ... not sealed: cases=60000 compared=720000 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=18.0
+test not_sealed ... not sealed: cases=60000 compared=720000 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=15.7
     code, bad share: -111=43556 code, bad share: -113=16444 code, short: -111=53578 code, short: -112=5832 code, short: -113=590 decoy code, short: -112=60000 decoy key, short: -112=60000 key, bad share: -111=29944 key, bad share: -113=30056 key, short: -111=36816 key, short: -112=21163 key, short: -113=2021
 ok
-test opened ... opened: cases=40000 compared=160000 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=16.4
+test opened ... opened: cases=40000 compared=160000 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=16.7
     open: -113=9746 open: -114=10252 open: ok=20002 spare_from: -113=9746 spare_from: -114=10252 spare_from: -116=13536 spare_from: ok=6466
 ok
-test parsed ... parsed: cases=300000 compared=600000 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=0.4
+test parsed ... parsed: cases=300000 compared=600000 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=0.5
     is_emergency_key: no=208610 is_emergency_key: ok=91390
 ok
-test sealed ... sealed: cases=400 compared=1013 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=34.3
+test sealed ... sealed: cases=400 compared=1013 mismatches=0 seed=0x56454d2d454d4700 first=0 seconds=44.6
     decoy_emergency_code: -112=2 decoy_emergency_code: ok=98 decoy_emergency_key: -112=1 decoy_emergency_key: ok=93 open: ok=71 seal_emergency_code: -112=6 seal_emergency_code: ok=81 seal_emergency_key: -112=1 seal_emergency_key: ok=118
 ok
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 69.82s
-warning: variable does not need to be mutable
-   --> src/lib.rs:255:13
-    |
-255 |         let mut run = |f: &mut dyn FnMut() -> u64| (0..times).map(|_| black_box(f())).sum::<u64>() as i64;
-    |             ----^^^
-    |             |
-    |             help: remove this `mut`
-    |
-warning: `vem-emergency` (lib) generated 1 warning (run `cargo fix --lib -p vem-emergency` to apply 1 suggestion)
-    Finished `diff` profile [optimized] target(s) in 0.22s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 78.53s
 test emergency_keys ... all five pins of hash_pins.rs `emergency_keys` are Blood's
 ok
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s

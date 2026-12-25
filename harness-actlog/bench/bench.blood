@@ -1,0 +1,134 @@
+// For `bench` alone: loops over the operations. In a library of its own
+// (VA_BENCH=1 harness-actlog/build-blood.sh), since a loop changes what is
+// inlined, and so what the checked library leaves on the stack.
+namespace actlog.seam
+
+// Three so small that the loop would make them once: they stay calls here,
+// and on the Rust side too.
+@inline(never)
+fn device_of(id: str) -> u64 { if actlog.activity.record_device(id) is .Some(x) { x.to_u64().black_box() } else { 0 } }
+@inline(never)
+fn len_of(p: [u8]) -> u64 fails { actlog.Error } { actlog.backup.header_len(p)?.black_box() }
+@inline(never)
+fn split_of(p: [u8]) -> u64 fails { actlog.Error } { actlog.backup.split(p)?.black_box() }
+// Loops of their own for these two: `again` is so large that its count lives
+// in memory, and adding to it there takes longer than they do.
+@inline(never)
+fn len_many(p: [u8], times: u64) -> u64 fails { actlog.Error } {
+    let out: u64 = 0
+    for _ in 0..times { out = out + len_of(p)? }
+    out
+}
+@inline(never)
+fn split_many(p: [u8], times: u64) -> u64 fails { actlog.Error } {
+    let out: u64 = 0
+    for _ in 0..times { out = out + split_of(p)? }
+    out
+}
+
+/// The operations of `activity` and `backup`, by the same numbers and on the
+/// same arguments, `times` times on inputs read once. Two are whole here:
+/// 13 is `record_plan` and `push_cell` (of the cell `d`), 24 `header_parts` and
+/// `frame` (of the body as it is), 26 `parts`, `aad` and `read_header` (`a` a
+/// head whose sealed part is the body). Gives a count of what came out.
+fn again(op: i64, times: u64, n1: u64, n2: u64, a: [u8], b: [u8], c: [u8], d: [u8]) -> u64
+    needs { actlog.sites.Psl } fails { BadArg, actlog.Error }
+{
+    let out: u64 = 0
+    if op == 1 {
+        let kind = text(a)?
+        let site = text(b)?
+        let name = text(c)?
+        for _ in 0..times { out = out + actlog.activity.Event.new(kind, site, name, n2.to_u32(), n1, d).id.len() }
+    } else if op == 2 {
+        let list = events(a)?
+        for _ in 0..times { for e in list { out = out + e.line().len() } }
+    } else if op == 3 {
+        let list = events(a)?
+        for _ in 0..times { out = out + actlog.activity.newest(list).len() }
+    } else if op == 4 {
+        let list = events(a)?
+        for _ in 0..times { out = out + actlog.activity.record_entry(device(n1)?, list, n2).notes.len() }
+    } else if op == 5 {
+        let .Some(e) = actlog.entry.Entry.parse(a) else { fail BadArg {} }
+        for _ in 0..times { if actlog.activity.read_record(e) is .Some(r) { out = out + r.events.len() } }
+    } else if op == 6 {
+        let id = text(a)?
+        for _ in 0..times { out = out + device_of(id) }
+    } else if op == 7 {
+        let list = entries(a)?
+        for _ in 0..times { out = out + actlog.activity.events_of(list).len() }
+    } else if op == 8 {
+        let more = events(b)?
+        let list = entries(a)?
+        for _ in 0..times { if actlog.activity.add_plan(list, device(n1)?, more, n2) is .Some(e) { out = out + e.notes.len() } }
+    } else if op == 9 {
+        let real = entries(b)?
+        let decoy = entries(c)?
+        let wanted = entries(d)?
+        for _ in 0..times {
+            let p = actlog.activity.keep_decoy_plan(a, real, decoy, device(n1)?, wanted, n2)
+            out = out + p.decoy.len()
+        }
+    } else if op == 10 {
+        let list = entries(a)?
+        for _ in 0..times { out = out + actlog.activity.logins_of(list).len() }
+    } else if op == 11 {
+        for _ in 0..times { out = out + actlog.activity.ActivityBox.from_bytes(a)?.to_bytes().len() }
+    } else if op == 12 {
+        for _ in 0..times { out = out + actlog.activity.ActivityBox.assemble(a, b, c).to_bytes().len() }
+    } else if op == 13 {
+        let x = the_box(a)?
+        let e = one(b)?
+        let list = logins(c)?
+        for _ in 0..times {
+            let s = x.record_plan(e, list)
+            x.push_cell(d)
+            out = out + s.real.len() + s.decoy.len()
+        }
+    } else if op == 15 {
+        let x = the_box(a)?
+        let list = logins(d)?
+        for _ in 0..times { if !x.set_decoy_with(b, c, list) { out = out + 1 } }
+    } else if op == 16 {
+        // As many plaintexts as a box has cells.
+        for _ in 0..times { for _ in 0..actlog.activity.BOX_CELLS { if actlog.activity.opened(a, device(n1)?) is .Some(e) { out = out + e.id.len() } } }
+    } else if op == 20 {
+        out = len_many(a, times)?
+    } else if op == 23 {
+        for _ in 0..times { out = out + actlog.backup.backup_public(a)?.wrapped_m.len() }
+    } else if op == 24 {
+        let .Some(doc) = actlog.sjson.Doc.parse(c, actlog.sjson.Limits {}) else { fail BadArg {} }
+        let .Some(log) = actlog.backup.VaultLog.from_json(doc.root()) else { fail BadArg {} }
+        let v = vault(a)?
+        let group = point(b)?
+        let list = blobs(d)?
+        for _ in 0..times {
+            let p = actlog.backup.header_parts(v, group, log, list, n2 != 0, n1)?
+            out = out + actlog.backup.frame(p.public.view_of(), p.body.view_of())?.len()
+        }
+    } else if op == 26 {
+        let v = vault(b)?
+        for _ in 0..times {
+            let end = actlog.backup.parts(a)?
+            let under = actlog.backup.aad(a[actlog.backup.PREAMBLE_LEN + 4..end])
+            out = out + under.len() + actlog.backup.read_header(a[end..a.len()], v)?.blobs.len()
+        }
+    } else if op == 27 {
+        out = split_many(a, times)?
+    } else if op == 28 {
+        let list = blobs(a)?
+        for _ in 0..times { out = out + actlog.backup.read_blobs(list, b)?.len() }
+    } else {
+        fail BadArg {}
+    }
+    out
+}
+
+@export("va_again")
+pub fn va_again(op: i64, times: u64, n1: u64, n2: u64, a: [u8], b: [u8], c: [u8], d: [u8]) -> i64 {
+    provide { Host, List } {
+        let r: Option<u64> = try again(op, times, n1, n2, a, b, c, d)
+        if r is .Some(x) { x.to_i64() } else { BAD_ARG }
+    }
+}

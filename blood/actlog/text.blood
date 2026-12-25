@@ -7,7 +7,38 @@
 namespace actlog.text
 
 /// `str::trim`: Unicode whitespace.
+@inline
 pub fn trim(s: view str) -> view str {
+    let b: [u8] = s
+    // Most texts have none at either end.
+    if b.len() == 0 || (visible(b[0]) && visible(b[b.len() - 1])) { return s }
+    trim_spaces(s)
+}
+
+/// The digits of a card number: how many, the first four and the last four (0
+/// where there are fewer). No copy of the others is made.
+@derive(Copy) pub struct Digits { count: u64, ends: [u8; 8] }
+
+/// `chars().filter(char::is_ascii_digit)`, for the caller to wipe (`ends`).
+pub fn card_digits(s: [u8]) -> Digits {
+    let d = Digits { count: 0, ends: [0; 8] }
+    for b in s {
+        if b < '0' || b > '9' { continue }
+        if d.count < 4 { d.ends[d.count] = b }
+        d.ends[4] = d.ends[5]
+        d.ends[5] = d.ends[6]
+        d.ends[6] = d.ends[7]
+        d.ends[7] = b
+        d.count = d.count + 1
+    }
+    d
+}
+
+/// An ASCII character that is no space (nor a control character).
+@inline(always)
+fn visible(b: u8) -> bool { b > ' ' && b < 127 }
+
+fn trim_spaces(s: view str) -> view str {
     let from: u64 = 0
     while from < s.len() {
         let d = std.text.decode_char(s, from)
@@ -26,18 +57,24 @@ pub fn trim(s: view str) -> view str {
 /// `split_whitespace`, a word at a time: the next from `at`, which moves
 /// past it.
 pub fn next_word(s: view str, mut at: u64) -> Option<view str> {
-    while at < s.len() {
+    let b: [u8] = s
+    while at < b.len() && !visible(b[at]) {
         let d = std.text.decode_char(s, at)
         if !std.text.is_whitespace(d.c) { break }
         at = at + d.len
     }
-    if at >= s.len() { return .None }
+    if at >= b.len() { return .None }
     let from = at
-    while at < s.len() {
+    while at < b.len() {
+        if visible(b[at]) {
+            at = at + 1
+            continue
+        }
         let d = std.text.decode_char(s, at)
         if std.text.is_whitespace(d.c) { break }
         at = at + d.len
     }
+    if from == 0 && at == b.len() { return .Some(s) }
     .Some(s[from..at])
 }
 
@@ -74,7 +111,8 @@ pub fn first_line(s: view str) -> view str {
 /// part of `split`.
 pub fn before(s: view str, b: u8) -> view str {
     let bytes: [u8] = s
-    s[0..std.bytes.find_byte(bytes, 0, bytes.len(), b)]
+    let to = std.bytes.find_byte(bytes, 0, bytes.len(), b)
+    if to == bytes.len() { s } else { s[0..to] }
 }
 
 /// `chars().filter(char::is_ascii_digit).collect()`, for the caller to wipe.
@@ -89,6 +127,7 @@ pub fn digits_of(s: [u8]) -> str {
 
 /// `s` after `sep`, unless `s` is empty: the parts that are not empty,
 /// joined.
+@inline
 pub fn push_part(mut out: str, s: str, sep: str) {
     if s.is_empty() { return }
     if !out.is_empty() { out.push(sep) }
@@ -107,21 +146,37 @@ pub fn eq_ignore_ascii_case(a: [u8], b: [u8]) -> bool {
 /// `str::to_lowercase`.
 pub fn lower(s: str) -> str {
     if s.is_ascii() { return std.text.ascii_lower_str(s) }
-    let out = std.text.with_capacity(s.len())
+    let b: [u8] = s
+    let out = std.bytes.Bytes.with_capacity(s.len() + 8)
     let at: u64 = 0
-    while at < s.len() {
+    while at < b.len() {
+        // ASCII eight at a time.
+        while at + 8 <= b.len() {
+            let w = std.bytes.load_u64_le(b, at)
+            if w & 0x8080808080808080 != 0 { break }
+            // The high bit of each byte that is `A` to `Z`: 32 more is its small letter.
+            let capital = (w + 0x3f3f3f3f3f3f3f3f) & ~(w + 0x2525252525252525) & 0x8080808080808080
+            out.push_u64_le(w | (capital >> 2))
+            at = at + 8
+        }
+        if at == b.len() { break }
+        if b[at] < 128 {
+            out.push_byte(std.text.ascii_lower(b[at]))
+            at = at + 1
+            continue
+        }
         let d = std.text.decode_char(s, at)
         if d.c == 0x3A3 {
-            out.push_scalar(if ends_word(s, at) { 0x3C2 } else { 0x3C3 })
+            out.push_str(if ends_word(s, at) { "\u{3c2}" } else { "\u{3c3}" })
         } else if d.c == 0x130 {
-            out.push_scalar(0x69)
-            out.push_scalar(0x307)
+            out.push_str("i\u{307}")
         } else {
-            out.push_scalar(std.text.lower_char(d.c))
+            out.push_str(std.text.from_scalar(std.text.lower_char(d.c)))
         }
         at = at + d.len
     }
-    out
+    // It is UTF-8: whole characters were put.
+    try { move out.into_str()? } catch { std.Malformed { .. } => "" }
 }
 
 /// Whether the "Σ" at `at` ends a word: a cased character before it and

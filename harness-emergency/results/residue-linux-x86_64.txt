@@ -1,35 +1,43 @@
-control, left: 1 whole copies
-control, wiped: 0 whole copies
+control, left: whole copies, longest run, different bytes: [1, 48, 48]
+control, half wiped: whole copies, longest run, different bytes: [0, 24, 24]
+control, wiped: whole copies, longest run, different bytes: [0, 0, 0]
 
-| Operation | Secret | Blood: whole copies / words | Rust: whole copies / words |
-|---|---|---|---|
-| hidden_random | the hidden key | 1 / 3 | 0 / 0 |
-| hidden_seal | the hidden key | 1 / 2 | 0 / 0 |
-| hidden_seal | its cipher key | 0 / 0 | 1 / 4 |
-| hidden_seal | x, bytes | 0 / 0 | 1 / 6 |
-| hidden_seal | x, Montgomery | 3 / 18 | 0 / 0 |
-| hidden_seal | k, bytes | 0 / 0 | 1 / 4 |
-| hidden_seal | k, limbs | 0 / 3 | 0 / 0 |
-| hidden_seal | k, Montgomery | 1 / 5 | 0 / 0 |
-| hidden_seal | root, bytes | 3 / 12 | 5 / 27 |
-| hidden_open | the hidden key | 1 / 2 | 0 / 0 |
-| hidden_open | x, Montgomery | 4 / 24 | 3 / 18 |
-| hidden_open | k, limbs | 0 / 0 | 3 / 12 |
-| hidden_open | k, Montgomery | 4 / 16 | 0 / 0 |
-| hidden_open | root, bytes | 2 / 8 | 2 / 8 |
-| hidden_share_for | the hidden key | 1 / 2 | 0 / 0 |
-| hidden_share_for | x, Montgomery | 3 / 18 | 3 / 18 |
-| hidden_share_for | k, limbs | 0 / 0 | 3 / 12 |
-| hidden_share_for | k, Montgomery | 3 / 12 | 0 / 0 |
-| hidden_share_for | root, bytes | 0 / 0 | 2 / 8 |
-| restore_pair | the hidden key | 1 / 2 | 0 / 0 |
-| restore_pair | x, Montgomery | 6 / 36 | 3 / 18 |
-| restore_pair | k, bytes | 0 / 0 | 0 / 2 |
-| restore_pair | k, limbs | 0 / 0 | 3 / 13 |
-| restore_pair | k, Montgomery | 6 / 24 | 0 / 0 |
-| restore_pair | root, bytes | 2 / 8 | 1 / 4 |
-| open | x, Montgomery | 4 / 24 | 3 / 23 |
-| open | k, limbs | 0 / 0 | 4 / 16 |
-| open | k, Montgomery | 4 / 16 | 0 / 0 |
-| open | root, bytes | 2 / 8 | 3 / 12 |
-| decoy_key | the stretched key | 0 / 0 | 1 / 4 |
+10 sets of secrets; a-b: the fewest and the most seen.
+
+| Operation | Secret | its bytes | Blood: whole copies | longest run | different bytes | Rust: whole copies | longest run | different bytes |
+|---|---|--:|--:|--:|--:|--:|--:|--:|
+| hidden_random | the hidden key | 16 | 1 | 16 | 16 | 0 | 0 | 0 |
+| hidden_seal | the hidden key | 16 | 1 | 16 | 16 | 0 | 0 | 0 |
+| hidden_seal | its cipher key | 32 | 0 | 0 | 0 | 1 | 32 | 32 |
+| hidden_seal | x, bytes | 48 | 0 | 0 | 0 | 0 | 21 | 21 |
+| hidden_seal | x, Montgomery | 48 | 2 | 48 | 48 | 0 | 0 | 0 |
+| hidden_seal | k, bytes | 32 | 0 | 0 | 0 | 1 | 32 | 32 |
+| hidden_seal | k, limbs | 32 | 3 | 32 | 32 | 0 | 0 | 0 |
+| hidden_seal | root, bytes | 32 | 1-2 | 32 | 32 | 5 | 32 | 32 |
+| hidden_seal | root, 52-bit words | 40 | 0 | 8 | 8 | 0 | 8 | 8 |
+| hidden_open | the hidden key | 16 | 1 | 16 | 16 | 0 | 0 | 0 |
+| hidden_open | x, limbs | 48 | 0 | 8 | 8 | 0 | 0 | 0 |
+| hidden_open | x, Montgomery | 48 | 6 | 48 | 48 | 2 | 48 | 48 |
+| hidden_open | k, limbs | 32 | 6 | 32 | 32 | 3 | 32 | 32 |
+| hidden_open | root, bytes | 32 | 3 | 32 | 32 | 2 | 32 | 32 |
+| hidden_open | root, 52-bit words | 40 | 0 | 8 | 8 | 0 | 0 | 0 |
+| hidden_share_for | the hidden key | 16 | 1 | 16 | 16 | 0 | 0 | 0 |
+| hidden_share_for | x, limbs | 48 | 0 | 8 | 8 | 0 | 0 | 0 |
+| hidden_share_for | x, Montgomery | 48 | 4 | 48 | 48 | 3 | 48 | 48 |
+| hidden_share_for | k, limbs | 32 | 5 | 32 | 32 | 2 | 32 | 32 |
+| hidden_share_for | root, bytes | 32 | 1 | 32 | 32 | 2 | 32 | 32 |
+| hidden_share_for | root, 52-bit words | 40 | 0 | 8 | 8 | 0 | 0 | 0 |
+| restore_pair | the hidden key | 16 | 1 | 16 | 16 | 0 | 0 | 0 |
+| restore_pair | x, Montgomery | 48 | 6 | 48 | 48 | 3 | 48 | 48 |
+| restore_pair | k, bytes | 32 | 0 | 0 | 0 | 0 | 8-16 | 16-24 |
+| restore_pair | k, limbs | 32 | 5 | 32 | 32 | 3 | 32 | 32 |
+| restore_pair | root, bytes | 32 | 2 | 32 | 32 | 1 | 32 | 32 |
+| restore_pair | root, 52-bit words | 40 | 0 | 8 | 8 | 0 | 0 | 0 |
+| open | x, limbs | 48 | 0 | 8 | 8 | 0 | 0 | 0 |
+| open | x, Montgomery | 48 | 6 | 48 | 48 | 2 | 48 | 48 |
+| open | k, limbs | 32 | 6 | 32 | 32 | 4 | 32 | 32 |
+| open | root, bytes | 32 | 3 | 32 | 32 | 3 | 32 | 32 |
+| open | root, 52-bit words | 40 | 0 | 8 | 8 | 0 | 0 | 0 |
+| decoy_key | the stretched key | 32 | 0 | 0 | 0 | 1 | 32 | 32 |
+
+Looked for and not found on either side: hidden_random: its cipher key; hidden_seal: x, limbs; hidden_seal: k, Montgomery; hidden_seal: root, Montgomery; hidden_seal: root / 2^260, 52-bit words; hidden_open: its cipher key; hidden_open: x, bytes; hidden_open: k, bytes; hidden_open: k, Montgomery; hidden_open: root, Montgomery; hidden_open: root / 2^260, 52-bit words; hidden_share_for: its cipher key; hidden_share_for: x, bytes; hidden_share_for: k, bytes; hidden_share_for: k, Montgomery; hidden_share_for: root, Montgomery; hidden_share_for: root / 2^260, 52-bit words; restore_pair: its cipher key; restore_pair: x, bytes; restore_pair: x, limbs; restore_pair: k, Montgomery; restore_pair: root, Montgomery; restore_pair: root / 2^260, 52-bit words; open: the passphrase; open: the stretched key; open: the inner state; open: the outer state; open: x, bytes; open: k, bytes; open: k, Montgomery; open: root, Montgomery; open: root / 2^260, 52-bit words; decoy_key: the passphrase; decoy_key: the inner state; decoy_key: the outer state; decoy_key: x, drawn; decoy_key: k, drawn.

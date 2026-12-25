@@ -76,13 +76,15 @@ pub mod blood {
             op: i64, n: u64, a: *const u8, al: usize, b: *const u8, bl: usize, c: *const u8, cl: usize, d: *const u8, dl: usize,
             r: *const u8, rl: usize, u: *mut u8, ul: usize, o: *mut u8, ol: usize,
         ) -> i64;
+        #[cfg(feature = "bench")]
         fn vem_again(
             op: i64, times: u64, n: u64, a: *const u8, al: usize, b: *const u8, bl: usize, c: *const u8, cl: usize, d: *const u8, dl: usize,
         ) -> i64;
         fn blood_last_trap_code() -> i32;
     }
 
-    /// The operation `times` times on inputs read once (seam.blood, `again`).
+    /// The operation `times` times on inputs read once (bench/bench.blood).
+    #[cfg(feature = "bench")]
     pub fn again(op: i64, times: u64, x: Args) -> i64 {
         let r = unsafe {
             vem_again(
@@ -241,6 +243,7 @@ pub mod rust {
 }
 
 /// The Rust side of `blood::again`: the same numbers come out.
+#[cfg(feature = "bench")]
 pub mod rust_again {
     use super::*;
     use std::hint::black_box;
@@ -250,9 +253,17 @@ pub mod rust_again {
     pub fn again(op: i64, times: u64, x: Args) -> i64 {
         let share = |b: &[u8]| -> KeyShare { serde_json::from_slice(b).unwrap() };
         let text = |b| std::str::from_utf8(b).unwrap();
-        let hidden = |b| HiddenKey::from_bytes(b).unwrap();
+        let hidden = |b: &[u8]| HiddenKey::from_bytes(b).unwrap();
         let rng = &mut vulti_core::rng::OsRng;
-        let mut run = |f: &mut dyn FnMut() -> u64| (0..times).map(|_| black_box(f())).sum::<u64>() as i64;
+        let run = |f: &mut dyn FnMut() -> u64| (0..times).map(|_| black_box(f())).sum::<u64>() as i64;
+        // `n` sets of inputs in turn, each argument a list.
+        let nth = |mut all: &[u8], i: usize| -> Vec<u8> {
+            for _ in 0..i { all = &all[4 + u32::from_be_bytes(all[..4].try_into().unwrap()) as usize..] }
+            all[4..4 + u32::from_be_bytes(all[..4].try_into().unwrap()) as usize].to_vec()
+        };
+        let n = x.n as usize;
+        let mut i = 0;
+        let mut next = move || { i += 1; (i - 1) % n };
         match op {
             SEAL_KEY => {
                 let (k, p) = (share(x.a), text(x.b));
@@ -273,25 +284,25 @@ pub mod rust_again {
                 run(&mut || (open_emergency_key(t, p).unwrap().epoch & 1) as u64 + 1)
             }
             RESTORE_PAIR => {
-                let h = hidden(x.a);
-                let (a, b) = (h.open(x.b).unwrap(), h.open(x.c).unwrap());
-                let group = p384::PublicKey::from_sec1_bytes(x.d).unwrap();
-                run(&mut || restore_pair(&a, &b, &group).unwrap().0.id as u64)
+                let all: Vec<_> = (0..n).map(|i| {
+                    let h = hidden(&nth(x.a, i));
+                    (h.open(&nth(x.b, i)).unwrap(), h.open(&nth(x.c, i)).unwrap(), p384::PublicKey::from_sec1_bytes(&nth(x.d, i)).unwrap())
+                }).collect();
+                run(&mut || { let (a, b, group) = &all[next()]; restore_pair(a, b, group).unwrap().0.id as u64 })
             }
             HIDDEN_RANDOM => run(&mut || black_box(HiddenKey::random(rng).to_bytes()).len() as u64 / 16),
             HIDDEN_SEAL => {
-                let (h, k) = (hidden(x.a), share(x.b));
-                run(&mut || h.seal(&k, rng).unwrap().len() as u64)
+                let all: Vec<_> = (0..n).map(|i| (hidden(&nth(x.a, i)), share(&nth(x.b, i)))).collect();
+                run(&mut || { let (h, k) = &all[next()]; h.seal(k, rng).unwrap().len() as u64 })
             }
             DECOY_SEALED => run(&mut || black_box(HiddenKey::decoy_sealed(rng)).len() as u64),
             HIDDEN_OPEN => {
-                let h = hidden(x.a);
-                run(&mut || (h.open(x.b).unwrap().epoch & 1) as u64 + 1)
+                let all: Vec<_> = (0..n).map(|i| (hidden(&nth(x.a, i)), nth(x.b, i))).collect();
+                run(&mut || { let (h, b) = &all[next()]; (h.open(b).unwrap().epoch & 1) as u64 + 1 })
             }
             HIDDEN_SHARE_FOR => {
-                let (h, own) = (hidden(x.a), share(x.b));
-                let o = h.open(x.c).unwrap();
-                run(&mut || o.share_for(&own).unwrap().id as u64)
+                let all: Vec<_> = (0..n).map(|i| (hidden(&nth(x.a, i)).open(&nth(x.c, i)).unwrap(), share(&nth(x.b, i)))).collect();
+                run(&mut || { let (o, own) = &all[next()]; o.share_for(own).unwrap().id as u64 })
             }
             SPARE_FROM => {
                 let h = hidden(x.a);

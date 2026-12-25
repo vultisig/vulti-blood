@@ -43,7 +43,7 @@ cryptographer has read it.
 | Path | Lines | |
 |---|---|---|
 | `blood/emergency/emergency.blood` | 630 | the module |
-| `parts_p384.blood`, `parts_ed.blood` | 39 | see below |
+| `parts_p384.blood` | 22 | see below |
 | `seam.blood` | 364 | two C functions, 16 operations |
 | `emergency_tests.blood` | 185 | 6 tests |
 | `shares_*.blood` | | copies of `blood/shares` (`da995c2`), by `harness-emergency/sync-copies.sh`; the build runs its `--check` |
@@ -149,88 +149,107 @@ source; `std.crypto` other than by this watching, on a CPU with SHA-NI.
 
 ## What is left on the stack
 
-`secrets residue`, whole copies / 8-byte words found below the caller. (Blood
-holds NIST scalars in Montgomery form.) Whatever is not listed was not found;
-the heap and registers were not searched.
+`secrets residue`, in 256 KiB below the caller, over ten sets of secrets (a-b: the
+fewest and the most seen): whole copies, the longest run of it in one place, and how many
+of its different bytes were found in runs of 8 or more. Built-in LLVM, on the library
+without the bench's loops. The forms looked for: as bytes; as limbs; in Montgomery form
+(NIST); the root also in the forms a multiplication of Ed25519 scalars holds. The module
+makes no product of a secret scalar with another scalar, so there is none to look for:
+it only multiplies points by them. Whatever is not listed was not found; the heap and
+registers were not searched.
 
-| Operation | Secret | Blood: whole copies / words | Rust: whole copies / words |
-|---|---|---|---|
-| hidden_random | the hidden key | 1 / 3 | 0 / 0 |
-| hidden_seal | the hidden key | 1 / 2 | 0 / 0 |
-| hidden_seal | its cipher key | 0 / 0 | 1 / 4 |
-| hidden_seal | x, bytes | 0 / 0 | 0 / 2 |
-| hidden_seal | x, Montgomery | 2 / 17 | 0 / 0 |
-| hidden_seal | k, bytes | 0 / 0 | 1 / 4 |
-| hidden_seal | k, limbs | 0 / 3 | 0 / 0 |
-| hidden_seal | k, Montgomery | 1 / 4 | 0 / 0 |
-| hidden_seal | root, bytes | 3 / 12 | 5 / 27 |
-| hidden_open | the hidden key | 1 / 2 | 0 / 0 |
-| hidden_open | x, Montgomery | 5 / 30 | 2 / 17 |
-| hidden_open | k, limbs | 0 / 0 | 3 / 12 |
-| hidden_open | k, Montgomery | 5 / 20 | 0 / 0 |
-| hidden_open | root, bytes | 2 / 8 | 2 / 8 |
-| hidden_share_for | the hidden key | 1 / 2 | 0 / 0 |
-| hidden_share_for | x, Montgomery | 3 / 18 | 3 / 18 |
-| hidden_share_for | k, limbs | 0 / 0 | 2 / 9 |
-| hidden_share_for | k, Montgomery | 3 / 12 | 0 / 0 |
-| hidden_share_for | root, bytes | 1 / 4 | 2 / 8 |
-| restore_pair | the hidden key | 1 / 2 | 0 / 0 |
-| restore_pair | x, Montgomery | 6 / 36 | 3 / 18 |
-| restore_pair | k, bytes | 0 / 0 | 0 / 2 |
-| restore_pair | k, limbs | 0 / 0 | 3 / 13 |
-| restore_pair | k, Montgomery | 6 / 24 | 0 / 0 |
-| restore_pair | root, bytes | 2 / 8 | 1 / 4 |
-| open | x, Montgomery | 5 / 30 | 2 / 22 |
-| open | k, limbs | 0 / 0 | 4 / 16 |
-| open | k, Montgomery | 5 / 20 | 0 / 0 |
-| open | root, bytes | 2 / 8 | 3 / 12 |
-| decoy_key | the stretched key | 0 / 0 | 1 / 4 |
+| Operation | Secret | its bytes | Blood: whole copies | longest run | different bytes | Rust: whole copies | longest run | different bytes |
+|---|---|--:|--:|--:|--:|--:|--:|--:|
+| hidden_random | the hidden key | 16 | 1 | 16 | 16 | 0 | 0 | 0 |
+| hidden_seal | the hidden key | 16 | 1 | 16 | 16 | 0 | 0 | 0 |
+| hidden_seal | its cipher key | 32 | 0 | 0 | 0 | 1 | 32 | 32 |
+| hidden_seal | x, bytes | 48 | 0 | 0 | 0 | 0 | 21 | 21 |
+| hidden_seal | x, Montgomery | 48 | 2 | 48 | 48 | 0 | 0 | 0 |
+| hidden_seal | k, bytes | 32 | 0 | 0 | 0 | 1 | 32 | 32 |
+| hidden_seal | k, limbs | 32 | 3 | 32 | 32 | 0 | 0 | 0 |
+| hidden_seal | root, bytes | 32 | 1-2 | 32 | 32 | 5 | 32 | 32 |
+| hidden_seal | root, 52-bit words | 40 | 0 | 8 | 8 | 0 | 8 | 8 |
+| hidden_open | the hidden key | 16 | 1 | 16 | 16 | 0 | 0 | 0 |
+| hidden_open | x, limbs | 48 | 0 | 8 | 8 | 0 | 0 | 0 |
+| hidden_open | x, Montgomery | 48 | 6 | 48 | 48 | 2 | 48 | 48 |
+| hidden_open | k, limbs | 32 | 6 | 32 | 32 | 3 | 32 | 32 |
+| hidden_open | root, bytes | 32 | 3 | 32 | 32 | 2 | 32 | 32 |
+| hidden_open | root, 52-bit words | 40 | 0 | 8 | 8 | 0 | 0 | 0 |
+| hidden_share_for | the hidden key | 16 | 1 | 16 | 16 | 0 | 0 | 0 |
+| hidden_share_for | x, limbs | 48 | 0 | 8 | 8 | 0 | 0 | 0 |
+| hidden_share_for | x, Montgomery | 48 | 4 | 48 | 48 | 3 | 48 | 48 |
+| hidden_share_for | k, limbs | 32 | 5 | 32 | 32 | 2 | 32 | 32 |
+| hidden_share_for | root, bytes | 32 | 1 | 32 | 32 | 2 | 32 | 32 |
+| hidden_share_for | root, 52-bit words | 40 | 0 | 8 | 8 | 0 | 0 | 0 |
+| restore_pair | the hidden key | 16 | 1 | 16 | 16 | 0 | 0 | 0 |
+| restore_pair | x, Montgomery | 48 | 6 | 48 | 48 | 3 | 48 | 48 |
+| restore_pair | k, bytes | 32 | 0 | 0 | 0 | 0 | 8-16 | 16-24 |
+| restore_pair | k, limbs | 32 | 5 | 32 | 32 | 3 | 32 | 32 |
+| restore_pair | root, bytes | 32 | 2 | 32 | 32 | 1 | 32 | 32 |
+| restore_pair | root, 52-bit words | 40 | 0 | 8 | 8 | 0 | 0 | 0 |
+| open | x, limbs | 48 | 0 | 8 | 8 | 0 | 0 | 0 |
+| open | x, Montgomery | 48 | 6 | 48 | 48 | 2 | 48 | 48 |
+| open | k, limbs | 32 | 6 | 32 | 32 | 4 | 32 | 32 |
+| open | root, bytes | 32 | 3 | 32 | 32 | 3 | 32 | 32 |
+| open | root, 52-bit words | 40 | 0 | 8 | 8 | 0 | 0 | 0 |
+| decoy_key | the stretched key | 32 | 0 | 0 | 0 | 1 | 32 | 32 |
+
+With clang the same but for these rows:
+
+| Operation | Secret | its bytes | Blood: whole copies | longest run | different bytes | Rust: whole copies | longest run | different bytes |
+|---|---|--:|--:|--:|--:|--:|--:|--:|
+| hidden_seal | k, limbs | 32 | 4 | 32 | 32 | 0 | 0 | 0 |
+| hidden_seal | root, bytes | 32 | 0-1 | 31-32 | 31-32 | 5 | 32 | 32 |
+| hidden_seal | root, 52-bit words | 40 | 0 | 0-8 | 0-8 | 0 | 8 | 8 |
+| hidden_open | k, limbs | 32 | 7 | 32 | 32 | 3 | 32 | 32 |
+| hidden_open | root, bytes | 32 | 5 | 32 | 32 | 2 | 32 | 32 |
+| hidden_share_for | root, bytes | 32 | 3 | 32 | 32 | 2 | 32 | 32 |
+| open | k, limbs | 32 | 7 | 32 | 32 | 4 | 32 | 32 |
+| open | root, bytes | 32 | 5 | 32 | 32 | 3 | 32 | 32 |
 
 The passphrase and its two HMAC states were not found on either side. Blood's
 copies are the known ones: a value returned or moved by value stays in the
 slot it came in. The hidden key's is one register spill in `from_bytes`, read
-in the machine code.
+in the machine code of an earlier build.
 
 ## Speed against Rust
 
 One thread, a shared cloud machine (Intel Xeon 2.30 GHz, 4 cores), load about
 1, nothing else of mine running. Blood and Rust alternate, 31 of each; the
 ratio is the median of the 31. Three such runs: the middle one, and the range.
-Inputs are read once, outside the loop; random bytes are the system's.
+Eight sets of inputs, read once, outside the loop: `share_for`, `restore_pair`, `seal`
+and `open` take them in turn call by call, the others round by round. Random bytes are
+the system's.
 
-| Operation | Rust µs | Blood before µs | Blood now µs | Ratio before | Ratio now | Ratio now, clang |
-|---|---|---|---|---|---|---|
-| `seal_emergency_key` | 119430.851 | 112612.811 | 118309.856 | 0.98 | 0.97 (0.94 to 1.03) | 1.01 (1.00 to 1.03) |
-| `decoy_emergency_key` | 118001.813 | 114875.045 | 113696.572 | 1.00 | 0.97 (0.96 to 0.99) | 1.01 (1.00 to 1.20) |
-| `seal_emergency_code` | 115308.826 | 112624.605 | 118120.223 | 0.98 | 0.99 (0.97 to 1.02) | 1.01 (1.00 to 1.03) |
-| `decoy_emergency_code` | 115071.181 | 112777.763 | 113697.711 | 0.98 | 0.97 (0.96 to 1.19) | 1.01 (1.00 to 1.03) |
-| `open_emergency_key`, 2^20 rounds | 111866.507 | 113230.650 | 110567.837 | 0.97 | 0.99 (0.99 to 1.11) | 1.00 (0.99 to 1.03) |
-| `open_emergency_key`, 2^10 rounds | 113.215 | 111.268 | 109.998 | 0.95 | 0.97 (0.97 to 1.09) | 0.98 (0.98 to 1.01) |
-| `is_emergency_key` | 0.630 | 0.242 | 0.241 | 0.36 | 0.38 (0.38 to 0.39) | 0.38 (0.37 to 0.38) |
-| `OpenedKey::share_for` | 433.804 | 420.231 | 387.076 | 0.88 | 0.89 (0.89 to 0.89) | 0.89 (0.85 to 0.89) |
-| `restore_pair` | 3394.052 | 2824.886 | 2786.418 | 0.81 | 0.82 (0.81 to 0.82) | 0.82 (0.81 to 0.82) |
-| `HiddenKey::random`, `to_bytes` | 0.224 | 0.216 | 0.223 | 0.98 | 0.98 (0.97 to 0.98) | 0.97 (0.96 to 0.97) |
-| `HiddenKey` equality | 0.001 | 0.003 | 0.001 | 4.19 | 0.72 (0.71 to 0.72) | 0.72 (0.72 to 0.72) |
-| `HiddenKey::seal` | 2.316 | 0.840 | 0.842 | 0.36 | 0.37 (0.36 to 0.37) | 0.36 (0.36 to 0.37) |
-| `HiddenKey::decoy_sealed` | 0.545 | 0.540 | 0.541 | 1.00 | 0.99 (0.97 to 0.99) | 0.99 (0.97 to 0.99) |
-| `HiddenKey::open` | 3.468 | 0.761 | 0.787 | 0.22 | 0.22 (0.22 to 0.23) | 0.22 (0.22 to 0.23) |
-| `HiddenKey::spare_from` | 3.500 | 0.796 | 0.790 | 0.23 | 0.23 (0.23 to 0.25) | 0.23 (0.23 to 0.25) |
-| `export_members` | 0.018 | 0.085 | 0.014 | 4.59 | 0.79 (0.78 to 0.94) | 0.74 (0.73 to 0.77) |
+| Operation | Rust µs | Blood µs | Blood / Rust, built-in | clang |
+|---|--:|--:|--:|--:|
+| `seal_emergency_key` | 114782.275 | 113171.027 | 0.98 (0.96 to 0.99) | 0.99 (0.98 to 1.03) |
+| `decoy_emergency_key` | 122940.186 | 120352.031 | 0.98 (0.96 to 0.98) | 1.03 (1.03 to 1.11) |
+| `seal_emergency_code` | 121318.433 | 118300.024 | 0.96 (0.95 to 0.98) | 1.03 (1.02 to 1.03) |
+| `decoy_emergency_code` | 115255.136 | 114192.327 | 0.99 (0.99 to 1.00) | 1.03 (1.03 to 1.04) |
+| `open_emergency_key`, 2^20 rounds | 114251.087 | 115778.652 | 0.99 (0.96 to 0.99) | 1.03 (1.03 to 1.04) |
+| `open_emergency_key`, 2^10 rounds | 117.520 | 114.013 | 0.97 (0.94 to 0.98) | 1.01 (1.00 to 1.01) |
+| `is_emergency_key` | 0.604 | 0.244 | 0.41 (0.41 to 0.41) | 0.40 (0.38 to 0.40) |
+| `OpenedKey::share_for` | 494.930 | 306.339 | 0.62 (0.61 to 0.62) | 0.62 (0.60 to 0.63) |
+| `restore_pair` | 3456.623 | 1914.806 | 0.55 (0.52 to 0.56) | 0.54 (0.51 to 0.56) |
+| `HiddenKey::random`, `to_bytes` | 0.226 | 0.221 | 0.98 (0.97 to 0.99) | 0.96 (0.94 to 0.97) |
+| `HiddenKey` equality | 0.001 | 0.001 | 0.72 (0.71 to 0.72) | 0.76 (0.72 to 0.79) |
+| `HiddenKey::seal` | 2.481 | 0.907 | 0.36 (0.36 to 0.37) | 0.37 (0.37 to 0.39) |
+| `HiddenKey::decoy_sealed` | 0.546 | 0.533 | 0.97 (0.94 to 0.98) | 0.97 (0.96 to 0.99) |
+| `HiddenKey::open` | 3.369 | 0.692 | 0.21 (0.20 to 0.21) | 0.21 (0.21 to 0.23) |
+| `HiddenKey::spare_from` | 3.685 | 0.793 | 0.21 (0.21 to 0.21) | 0.23 (0.21 to 0.23) |
+| `export_members` | 0.018 | 0.014 | 0.81 (0.78 to 0.83) | 0.74 (0.74 to 0.84) |
 
-**No operation is over 1.00** in a release build; with clang the 2^20-round
-rows are 1.00 to 1.01. The PBKDF2 rows are all std's PBKDF2 against the
-core's loop and lie close to it: single runs came out as high as 1.19 and as
-low as 0.93 on this shared machine, but five more runs in a row of
-`open_emergency_key` gave 0.98 to 1.00, and Blood runs 17 % fewer instructions
-there (callgrind, 20 openings: 130.8 against 158.2 thousand million).
+**No operation is over 1.00** with the built-in LLVM; with clang the rows that are 2^20
+rounds of PBKDF2 are at 0.99 to 1.03 (one run 1.11), and 2^10 at 1.01. Those are all std's PBKDF2 against
+the core's loop and lie close to it. `share_for` and `restore_pair` were at 0.89 and 0.82:
+the faster P-384 of `blood/shares`.
 
-**Which back end.** "Ratio now" and everything else in this report is Blood's
-built-in LLVM, what a release build uses. The last column is the same source
-built with `BLOOD_RELEASE_CC=clang` (18), three runs. Taint on both names the
-same 18 places. Residue with clang: one or two copies more in a few rows
-(`hidden_share_for`, the root: 2 instead of 0; `hidden_open` and `open`: one
-more of x, k and the root). Also with clang, one seed: 7,987,129
-comparisons, 0 mismatches, the five pins; 25 of 25 broken copies caught.
+**Libraries** (all `--emit staticlib`, linked into the harness; the first 16 digits of
+each one's SHA-256): built-in LLVM `9b57051129c2d1b3`, clang 18.1.3 (`BLOOD_RELEASE_CC=clang`)
+`05cb10221ba8bdf9`; with the bench's loops, for the timing alone, `8c32f681c9fb0ad9` and
+`b1d67ce9ef7e14c0`. The loops are not in the checked libraries any more
+(`harness-emergency/bench/bench.blood`).
 
 **The 2.08 reported before was not `HiddenKey::seal`.** That bench read a key
 share's JSON at every call. Reading one with a signing root takes about 280 µs,
@@ -242,12 +261,15 @@ optimised there. The operation itself takes 0.37 of Rust's time.
 of going through a table of 256; two hidden keys are compared as two 64-bit
 words each, still without a branch (read in the machine code: one `vptest`).
 
-**Rerun after the change:** both seeds, 15,974,157 comparisons, 0 mismatches; 25
-of 25 broken copies (two rewritten for the new code); the five pins; taint: the
-same answers; residue: within one copy of the table above, up and down, on
-both sides (the bench's own export changes what is inlined).
+**The final run**, on `blood/shares` at `3743bdb`, with its `KeyShare.from_parts` in place
+of this package's own: both seeds, 15,974,157 comparisons, 0 mismatches; clang, one seed,
+7,987,129, 0 mismatches; the five pins; 25 of 25 broken copies caught;
+taint names the same functions with both back ends. It now names addresses in
+`restore_pair` too, where it named `memmove` before: read in the machine code, a
+conditional move picks which of two places on the stack is copied first, by which order
+of the two keys fitted, as listed under "Constant time".
 
-The static library is 2,581,330 bytes with its runtime and all copies.
+The static library is 2,498,524 bytes with its runtime and all copies.
 
 ## Commands
 
@@ -259,7 +281,8 @@ cd harness-emergency
 cargo test --profile diff -- --nocapture --test-threads=1     # VE_SEED, VE_PERCENT, VE_FIRST, VE_CASES; about 4 minutes on 4 cores
 python3 -I broken.py <scratch folder outside the repo>
 cargo build --release --bins
-target/release/bench
 target/release/secrets residue
 python3 -I tools/taint.py target/release/secrets blood
+VE_BENCH=1 ../harness-emergency/build-blood.sh     # the library with the bench's loops, apart
+VE_BLOOD_LIB_DIR=$PWD/../target/m-emergency/blood-bench cargo run --release --features bench --bin bench
 ```

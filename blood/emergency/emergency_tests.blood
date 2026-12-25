@@ -130,7 +130,7 @@ fn share_of(l: (emergency.shares.p384.Scalar, emergency.shares.p384.Scalar), id:
         epoch, threshold: 2, group_public: at(l, 0)?, verification_shares: move shown,
         cosigners: emergency.shares.s384.Points.new(),
     }
-    emergency.shares.s384.KeyShare.of_parts(id, on(l, id.to_u64()), public, emergency.shares.p256.Scalar.from_u64(id.to_u64()), .None)
+    emergency.shares.s384.KeyShare.from_parts(id, on(l, id.to_u64()), move public, .Some(emergency.shares.p256.Scalar.from_u64(id.to_u64())), .None)
 }
 
 fn sealed(h: HiddenKey, l: (emergency.shares.p384.Scalar, emergency.shares.p384.Scalar), id: u8, epoch: u32) -> Vec<u8>

@@ -206,8 +206,8 @@ fn usual(r: &mut Rng, at: u64) -> vulti_core::activity::Event {
     e
 }
 
-fn lines() -> Vec<Line> {
-    let mut rng = Rng::for_case(1, 1);
+fn lines(set: u64) -> Vec<Line> {
+    let mut rng = Rng::for_case(1, 1 + set);
     let r = &mut rng;
     let mut all: Vec<Line> = vec![];
     let none = || -> Vec<u8> { vec![] };
@@ -365,7 +365,9 @@ impl rand_core::TryCryptoRng for Fast {}
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let all = lines();
+    // Eight sets of inputs, one round each in turn.
+    let sets: Vec<Vec<Line>> = (0..8).map(lines).collect();
+    let all = &sets[0];
     let blood = |l: &Line, times: u64| blood::again(l.op, times, l.n, [&l.args[0], &l.args[1], &l.args[2], &l.args[3]]);
     if let [side, what, times] = &args[..] {
         let l = all.iter().find(|l| l.what.contains(what.as_str())).unwrap();
@@ -373,13 +375,16 @@ fn main() {
         return println!("{}", if side == "blood" { blood(l, times) } else { (l.rust)(times).1 });
     }
     println!("| Operation | Rust µs | Blood µs | Blood / Rust |\n|---|---|---|---|");
-    for l in all.iter().filter(|l| args.first().is_none_or(|a| l.what.contains(a.as_str()))) {
-        let (b, r) = (blood(l, 3), (l.rust)(3).1);
-        if b != r {
-            println!("{}: NOT THE SAME WORK: {b} and {r}", l.what);
+    for (at, l) in all.iter().enumerate().filter(|(_, l)| args.first().is_none_or(|a| l.what.contains(a.as_str()))) {
+        for l in sets.iter().map(|s| &s[at]) {
+            let (b, r) = (blood(l, 3), (l.rust)(3).1);
+            if b != r {
+                println!("{}: NOT THE SAME WORK: {b} and {r}", l.what);
+            }
         }
         let mut t = [vec![], vec![]];
-        for _ in 0..31 {
+        for round in 0..31 {
+            let l = &sets[round % sets.len()][at];
             let s = Instant::now();
             black_box(blood(l, l.times));
             t[0].push(s.elapsed().as_secs_f64() * 1e6 / l.times as f64);

@@ -430,11 +430,11 @@ pub fn OpenedKey.share_for(o: OpenedKey, own: emergency.shares.s384.KeyShare) ->
             fail .EpochMismatch
         }
         drop_root(move sign)
-        return emergency.shares.s384.KeyShare.of_parts(
-            id, o.x, own.public, o.k, .Some(emergency.shares.sed.KeyShare.of_root(id, o.root, move public)),
+        return emergency.shares.s384.KeyShare.from_parts(
+            id, o.x, own.public.clone(), .Some(o.k), .Some(emergency.shares.sed.KeyShare.from_parts(id, o.root, move public, .None, .None)),
         )
     }
-    emergency.shares.s384.KeyShare.of_parts(id, o.x, own.public, o.k, move sign)
+    emergency.shares.s384.KeyShare.from_parts(id, o.x, own.public.clone(), .Some(o.k), move sign)
 }
 
 fn drop_root(move s: Option<emergency.shares.sed.KeyShare>) {
@@ -476,8 +476,8 @@ pub fn restore_pair(a: OpenedKey, b: OpenedKey, group_public: emergency.shares.c
             epoch: a.epoch, threshold: 2, group_public, verification_shares: move shown,
             cosigners: emergency.shares.s384.Points.new(),
         }
-        let ka = emergency.shares.s384.KeyShare.of_parts(ia, a.x, public, a.k, .None)
-        let kb = emergency.shares.s384.KeyShare.of_parts(ib, b.x, public, b.k, .None)
+        let ka = emergency.shares.s384.KeyShare.from_parts(ia, a.x, public.clone(), .Some(a.k), .None)
+        let kb = emergency.shares.s384.KeyShare.from_parts(ib, b.x, move public, .Some(b.k), .None)
         return if ia == EMERGENCY_ID { Pair { four: move ka, five: move kb } } else { Pair { four: move kb, five: move ka } }
     }
     fail .OtherVault
