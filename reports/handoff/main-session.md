@@ -234,3 +234,16 @@ part of `build.sh`. If the pin moves to the tip `8261e5a`, run `mcp long`,
 `mcp rust` and `helpers-test` (the 64 KiB id limit and `dda31b4` are newer
 than the pin). Two differences left on purpose, both about which messages
 start the app: `reports/helpers-2-mcp.md`.
+
+## Late leads from the side chat (unverified; from porting `passkey.rs` at `3f6bfc1`)
+Details and replay commands: `reports/crypto/passkey.md`.
+1. `check_rp_id` reportedly accepts `10.0.0.1 .` as the rpId `10.0.0.1 `
+   (trailing space), getting past the no-IP-address rule of `39c00a8`; and
+   `example.com .` is stored with its space. Confirm, then fix with a
+   failing-before test in its own commit.
+2. A stored passkey private key of 24 to 31 bytes is reportedly accepted and
+   zero-padded rather than refused. **Key handling: cryptography rule —
+   report to the owner and a cryptographer; do not change on your own**, and
+   nothing a released version stored may become unreadable.
+3. Lower priority, same rule: the passkey key's hex in the JSON is written
+   by table lookup indexed by secret nibbles (the `hex` crate).
