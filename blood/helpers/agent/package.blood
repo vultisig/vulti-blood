@@ -3,5 +3,5 @@
 Package {
     name: "agent"
     version: "0.1.0"
-    ffi: Ffi { symbols: ["vb_agent_*", "vh_agent_*"] }
+    ffi: Ffi { symbols: ["vb_agent_*", "vh_agent_*", "vb_desk_*"] }
 }

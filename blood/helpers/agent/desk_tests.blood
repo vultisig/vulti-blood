@@ -1,0 +1,478 @@
+// The rules of the desktop tools, a test for each: every one fails when its rule
+// is taken out. The vault and the core's rules of sites are made up here; the
+// real ones are behind the harness (harness-agent-blood).
+namespace agent.desk
+
+struct Kin { id: str, host: str, password: str }
+
+struct Waits { record: str, host: str, password: str, login: str, agents: bool }
+
+struct World { session: u64, locked: bool, logins: Vec<Kin>, waiting: Vec<Waits>, records: u64, drawn: u64 }
+
+fn World.new() -> World {
+    let logins: Vec<Kin> = []
+    for id in ["blog", "shop", "bank"] { logins.push(Kin { id: id.clone(), host: "$id.test", password: "old-$id" }) }
+    World { session: 1, locked: false, logins: move logins, waiting: [], records: 0, drawn: 0 }
+}
+
+layer Made: Host {
+    let world: std.sync.Mutex<World> = std.sync.Mutex.new(World.new())
+    fn call(request: [u8]) -> std.bytes.Bytes {
+        let a = parts(request)
+        world.with { mut w => w.answer(a) }
+    }
+}
+
+fn parts(b: [u8]) -> Vec<str> {
+    let h = agent.Held.new()
+    let all: Vec<str> = []
+    for t in h.fields(h.put(b)) ?? [] { all.push(std.text.from_utf8_lossy(h.get(t))) }
+    h.wipe()
+    all
+}
+
+fn joined(all: Vec<str>) -> std.bytes.Bytes {
+    let o = std.bytes.Bytes.new()
+    for s in all { field(mut o, s) }
+    o
+}
+
+fn World.answer(mut w: World, a: Vec<str>) -> std.bytes.Bytes {
+    let name = a[0].clone()
+    match name {
+        "read" => w.vault(),
+        // What the app and the user do.
+        "lock" => {
+            w.locked = true
+            joined(["ok"])
+        },
+        "unlock" => {
+            w.locked = false
+            w.session = w.session + 1
+            joined(["ok"])
+        },
+        "propose" => {
+            w.records = w.records + 1
+            let login = ""
+            for l in w.logins { if l.host == a[2] { login = l.id.clone() } }
+            w.waiting.push(Waits { record: "record-${w.records}", host: a[2].clone(), password: a[4].clone(), login: move login, agents: a.len() > 5 })
+            w.vault()
+        },
+        "waiting" => joined(["ok", "${w.waiting.len()}"]),
+        // The core.
+        "password" => joined(["ok", w.login(a[1]).password.clone()]),
+        "same" => if w.login(a[1]).password == a[2] { joined(["ok", "1"]) } else { joined(["ok"]) },
+        "pending_same" => {
+            for p in w.waiting { if p.record == a[1] && p.password == a[2] { return joined(["ok", "1"]) } }
+            joined(["ok"])
+        },
+        "save" => {
+            for i in 0..w.logins.len() { if w.logins[i].id == a[1] { w.logins[i].host = a[2].clone() } }
+            joined(["ok"])
+        },
+        "resolve" => {
+            for p in w.waiting { if p.record == a[1] && a.len() > 2 { for i in 0..w.logins.len() { if w.logins[i].id == a[2] { w.logins[i].password = p.password.clone() } } } }
+            w.waiting.retain { p => p.record != a[1] }
+            joined(["ok"])
+        },
+        "random" => {
+            w.drawn = w.drawn + 1
+            joined(["ok", "id-${w.drawn}"])
+        },
+        "health" => {
+            let o = joined(["ok"])
+            for _ in 2..a.len() { field(mut o, "") }
+            o
+        },
+        "site" | "page_site" | "clean" | "typed_host" | "without_www" | "lower" | "label" => joined(["ok", a[1].clone()]),
+        _ => joined(["ok"]),
+    }
+}
+
+fn World.login(w: World, id: str) -> Kin {
+    for l in w.logins { if l.id == id { return l.clone() } }
+    Kin { id: "", host: "", password: "" }
+}
+
+fn World.vault(w: World) -> std.bytes.Bytes {
+    if w.locked { return joined(["no", "locked"]) }
+    let o = joined(["ok", "${w.session}", "vault", "${w.logins.len()}"])
+    for l in w.logins {
+        for s in [l.id.clone(), l.host.clone(), "me", "", "", "p", "", "", "", "0", "1000", "0"] { field(mut o, s) }
+    }
+    field(mut o, "${w.waiting.len()}")
+    for p in w.waiting {
+        for s in [p.record.clone(), p.host.clone(), "me", if p.agents { "ap" } else { "p" }, "1000"] { field(mut o, s) }
+        if p.login == "" { field(mut o, "0") } else {
+            field(mut o, "1")
+            field(mut o, p.login)
+        }
+    }
+    o
+}
+
+const NOW: u64 = 1700000000000
+
+/// What came of a step: the reply or what the page gets, or what is waited for.
+linear struct Went { said: str, asks: str, call: Option<Call> }
+
+fn went(move t: Turn) -> Went {
+    match move t {
+        .Reply(b) => Went { said: std.text.from_utf8_lossy(b), asks: "", call: .None },
+        .Page(b) => Went { said: std.text.from_utf8_lossy(b), asks: "", call: .None },
+        .Ended => Went { said: "", asks: "", call: .None },
+        .Waits(c) => {
+            let q = parts(c.question())
+            let asks = std.text.join(q, "|")
+            Went { said: "", asks: move asks, call: .Some(move c) }
+        },
+    }
+}
+
+fn end_of(mut d: Desk, move w: Went) -> str {
+    let Went { said, call, .. } = move w
+    if move call is .Some(c) { d.give_up(move c) }
+    said
+}
+
+fn ask(mut d: Desk, tool: str, args: str, now: u64) -> Went needs { Host } {
+    went(d.message("{\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"vulti_$tool\",\"arguments\":$args}}", now))
+}
+
+fn say(mut d: Desk, tool: str, args: str) -> str needs { Host } { end_of(mut d, move ask(mut d, tool, args, NOW)) }
+
+/// The host answers what `w` waits for.
+fn told(mut d: Desk, move w: Went, answer: Vec<str>) -> Went needs { Host } {
+    let Went { call, said, .. } = move w
+    if move call is .Some(c) { went(d.answer(move c, joined(answer), NOW)) } else { Went { said, asks: "", call: .None } }
+}
+
+fn page(mut d: Desk, host: str) -> str needs { Host } { end_of(mut d, move went(d.page(host, NOW))) }
+
+fn access(mut d: Desk, answer: Vec<str>) -> str needs { Host } {
+    let asked = ask(mut d, "request_access", "{\"reason\":\"x\"}", NOW)
+    end_of(mut d, move told(mut d, move asked, answer))
+}
+
+fn allow(mut d: Desk, ids: Vec<str>) -> str needs { Host } {
+    let answer = ["ok", "30"].to_vec()
+    for i in ids { answer.push(i.clone()) }
+    access(mut d, answer)
+}
+
+/// A rotation of `login` up to the vault's word that the new password is kept.
+fn proposed(mut d: Desk, login: str) -> Went needs { Host } {
+    let asked = ask(mut d, "start_rotation", "{\"login_id\":\"$login\"}", NOW)
+    told(mut d, move asked, ["ok", "new-$login"])
+}
+
+fn kept(mut d: Desk, move w: Went) -> str needs { Host } {
+    let asks = w.asks.clone()
+    let q = std.text.split(asks, "|")
+    let vault = Host.call(joined(["propose", "x", q[2].clone(), "me", q[4].clone(), "agent"]))
+    let Went { call, said, .. } = move w
+    if move call is .Some(c) { end_of(mut d, move went(d.answer(move c, vault, NOW))) } else { said }
+}
+
+fn start(mut d: Desk, login: str) -> str needs { Host } {
+    let w = proposed(mut d, login)
+    kept(mut d, move w)
+}
+
+fn between(s: str, from: str, to: str) -> str {
+    let all = std.text.split(s, from)
+    if all.len() < 2 { return "" }
+    std.text.split(all[1], to)[0].clone()
+}
+
+/// The rotation in an answer.
+fn rotation_of(s: str) -> str { between(s, "\"rotation_id\":\"", "\"") }
+
+fn arm(mut d: Desk, rotation: str, form: str) -> str needs { Host } { say(mut d, "arm_fill", "{\"rotation_id\":\"$rotation\",\"form\":\"$form\"}") }
+
+fn waiting() -> str needs { Host } { parts(Host.call(joined(["waiting"])))[1].clone() }
+
+fn filled(new: u32) -> Report { Report { username: true, current: true, new, code: false, reason: .None, after: .None } }
+
+// ------------------------------------------------------------- the six rules
+
+test "a password goes to a new site only once the user says yes in the app" {
+    provide { Made } {
+        let d = Desk.new("0")
+        let _ = allow(mut d, ["shop"])
+        let _ = say(mut d, "set_site", "{\"login_id\":\"shop\",\"url\":\"evil.test\"}")
+        // A sign-in check asks, and nothing is filled while it does.
+        let w = ask(mut d, "check_signin", "{\"login_id\":\"shop\"}", NOW)
+        assert w.asks == "confirm|me|shop.test|evil.test"
+        assert page(mut d, "evil.test") == ""
+        // No answer is no yes.
+        assert end_of(mut d, move told(mut d, move w, ["no", "failed"])).contains("Nothing is filled yet")
+        assert page(mut d, "evil.test") == ""
+        // So does a rotation, for either form.
+        let r = rotation_of(start(mut d, "shop"))
+        let a = ask(mut d, "arm_fill", "{\"rotation_id\":\"$r\",\"form\":\"change\"}", NOW)
+        assert a.asks == "confirm|me|shop.test|evil.test"
+        assert end_of(mut d, move told(mut d, move a, ["ok", "0"])).contains("did not allow")
+        assert page(mut d, "evil.test") == ""
+        // A no is for the whole access.
+        let again = ask(mut d, "arm_fill", "{\"rotation_id\":\"$r\",\"form\":\"login\"}", NOW)
+        assert again.asks == ""
+        assert end_of(mut d, move again).contains("They are not asked again")
+        assert page(mut d, "evil.test") == ""
+        d.close()
+    }
+}
+
+test "after a yes the password goes there, and only there" {
+    provide { Made } {
+        let d = Desk.new("0")
+        let _ = allow(mut d, ["shop"])
+        let _ = say(mut d, "set_site", "{\"login_id\":\"shop\",\"url\":\"new.test\"}")
+        let w = ask(mut d, "check_signin", "{\"login_id\":\"shop\"}", NOW)
+        assert end_of(mut d, move told(mut d, move w, ["ok", "1"])).contains("\"state\":\"armed\"")
+        assert page(mut d, "evil.test") == ""
+        assert page(mut d, "new.test").contains("old-shop")
+        d.close()
+    }
+}
+
+test "a new access is no yes to a site the agent moved a login to" {
+    provide { Made } {
+        let d = Desk.new("0")
+        let _ = allow(mut d, ["shop"])
+        let _ = say(mut d, "set_site", "{\"login_id\":\"shop\",\"url\":\"evil.test\"}")
+        let _ = allow(mut d, ["shop"])
+        let w = ask(mut d, "check_signin", "{\"login_id\":\"shop\"}", NOW)
+        assert w.asks == "confirm|me|shop.test|evil.test"
+        let _ = end_of(mut d, move w)
+        d.close()
+    }
+}
+
+test "a new access ends what the last one had begun for other logins" {
+    provide { Made } {
+        let d = Desk.new("0")
+        let _ = allow(mut d, ["shop", "blog"])
+        let (shop, blog) = (rotation_of(start(mut d, "shop")), rotation_of(start(mut d, "blog")))
+        let _ = arm(mut d, shop, "login")
+        let _ = arm(mut d, blog, "login")
+        assert waiting() == "2"
+        let _ = allow(mut d, ["blog"])
+        assert page(mut d, "shop.test") == ""
+        assert say(mut d, "rotation_status", "{\"rotation_id\":\"$shop\"}").contains("No such rotation")
+        // Its new password reached no page: thrown away. The other goes on.
+        assert waiting() == "1"
+        assert page(mut d, "blog.test").contains("old-blog")
+        d.close()
+    }
+}
+
+test "a pending save is settled only for a login the user allowed" {
+    provide { Made } {
+        let d = Desk.new("0")
+        let _ = allow(mut d, ["shop"])
+        let _ = Host.call(joined(["propose", "x", "bank.test", "me", "typed-by-the-user"]))
+        assert say(mut d, "list_pending", "{}").contains("\"count\":0")
+        assert say(mut d, "settle_pending", "{\"pending_id\":\"record-1\",\"action\":\"discard\"}").contains("not for a login the user allowed")
+        assert say(mut d, "settle_pending", "{\"pending_id\":\"record-1\",\"action\":\"keep\"}").contains("not for a login the user allowed")
+        assert waiting() == "1"
+        d.close()
+    }
+}
+
+test "a login made to look like another one does not get its pending save" {
+    provide { Made } {
+        let d = Desk.new("0")
+        let _ = allow(mut d, ["shop"])
+        let _ = say(mut d, "set_site", "{\"login_id\":\"shop\",\"url\":\"gone.test\"}")
+        let _ = Host.call(joined(["propose", "x", "gone.test", "me", "typed-by-the-user"]))
+        assert say(mut d, "settle_pending", "{\"pending_id\":\"record-1\",\"action\":\"keep\"}").contains("not for a login the user allowed")
+        assert waiting() == "1"
+        d.close()
+    }
+}
+
+test "a new password a page got is not dropped without word of it" {
+    provide { Made } {
+        let d = Desk.new("0")
+        let _ = allow(mut d, ["shop"])
+        let r = rotation_of(start(mut d, "shop"))
+        let _ = arm(mut d, r, "change")
+        assert page(mut d, "shop.test").contains("new-shop")
+        // The extension's word of it is lost.
+        assert ask_commit(mut d, r).contains("no word from the browser")
+        assert say(mut d, "start_rotation", "{\"login_id\":\"shop\"}").contains("commit or abort it first")
+        assert say(mut d, "abort_rotation", "{\"rotation_id\":\"$r\"}").contains("\"state\":\"aborted\"")
+        assert waiting() == "1"
+        d.close()
+    }
+}
+
+fn ask_commit(mut d: Desk, r: str) -> str needs { Host } { say(mut d, "commit_rotation", "{\"rotation_id\":\"$r\"}") }
+
+test "nor when the access ends, a new one begins or the time runs out" {
+    provide { Made } {
+        let d = Desk.new("0")
+        for end in ["end", "access", "time"] {
+            let _ = allow(mut d, ["shop"])
+            let r = rotation_of(start(mut d, "shop"))
+            let _ = arm(mut d, r, "change")
+            assert page(mut d, "shop.test").contains("new-shop")
+            let before = waiting()
+            match end {
+                "end" => { let _ = say(mut d, "end_session", "{}") },
+                "access" => { let _ = allow(mut d, ["blog"]) },
+                _ => { let _ = end_of(mut d, move ask(mut d, "list_pending", "{}", NOW + ABANDON_MS + 1)) },
+            }
+            assert waiting() == before
+        }
+        d.close()
+    }
+}
+
+test "one that no page got is thrown away when the access ends" {
+    provide { Made } {
+        let d = Desk.new("0")
+        let _ = allow(mut d, ["shop"])
+        let _ = start(mut d, "shop")
+        assert waiting() == "1"
+        let _ = say(mut d, "end_session", "{}")
+        assert waiting() == "0"
+        d.close()
+    }
+}
+
+test "a start whose access ended meanwhile begins nothing" {
+    provide { Made } {
+        let d = Desk.new("0")
+        let _ = allow(mut d, ["shop"])
+        // It ends while the new password is made and kept.
+        let w = proposed(mut d, "shop")
+        d.end_access(NOW)
+        assert kept(mut d, move w).contains("nothing was started")
+        assert waiting() == "0"
+        // One that ended and was given again is another one.
+        let _ = allow(mut d, ["shop"])
+        let x = proposed(mut d, "shop")
+        let _ = allow(mut d, ["shop"])
+        assert kept(mut d, move x).contains("nothing was started")
+        assert waiting() == "0" && page(mut d, "shop.test") == ""
+        d.close()
+    }
+}
+
+test "access is for logins that were offered, whatever is answered" {
+    provide { Made } {
+        let d = Desk.new("0")
+        let _ = allow(mut d, ["shop", "nope", "", "record-1"])
+        let k = d.kept()
+        assert k.is_some()
+        if k is .Some(k) { assert k.logins.len() == 1 && k.logins[0].id == "shop" }
+        assert say(mut d, "check_signin", "{\"login_id\":\"nope\"}").contains("not one the user allowed")
+        assert say(mut d, "check_signin", "{\"login_id\":\"bank\"}").contains("not one the user allowed")
+        d.close()
+    }
+}
+
+// ------------------------------------------------------------- and the others
+
+test "a no, or no answer, is no access" {
+    provide { Made } {
+        let d = Desk.new("0")
+        assert access(mut d, ["no", "failed"]).contains("did not allow")
+        assert d.kept().is_none()
+        assert say(mut d, "list_logins", "{}").contains("No access yet")
+        d.close()
+    }
+}
+
+test "one question at a time" {
+    provide { Made } {
+        let d = Desk.new("0")
+        let first = ask(mut d, "request_access", "{\"reason\":\"x\"}", NOW)
+        assert first.asks.starts_with("ask|x|")
+        assert say(mut d, "request_access", "{\"reason\":\"y\"}").contains("did not allow")
+        let _ = end_of(mut d, move told(mut d, move first, ["ok", "30", "shop"]))
+        let again = ask(mut d, "request_access", "{\"reason\":\"z\"}", NOW)
+        assert again.asks.starts_with("ask|z|")
+        let _ = end_of(mut d, move again)
+        d.close()
+    }
+}
+
+test "a question answered after a lock gives nothing" {
+    provide { Made } {
+        let d = Desk.new("0")
+        let w = ask(mut d, "request_access", "{\"reason\":\"x\"}", NOW)
+        let _ = Host.call(joined(["lock"]))
+        d.locked()
+        let _ = Host.call(joined(["unlock"]))
+        assert end_of(mut d, move told(mut d, move w, ["ok", "30", "shop"])).contains("locked")
+        assert d.kept().is_none()
+        d.close()
+    }
+}
+
+test "a rotation from before a lock fills nothing" {
+    provide { Made } {
+        let d = Desk.new("0")
+        let _ = allow(mut d, ["shop"])
+        let r = rotation_of(start(mut d, "shop"))
+        let _ = arm(mut d, r, "login")
+        let _ = Host.call(joined(["lock"]))
+        d.locked()
+        assert page(mut d, "shop.test") == ""
+        let _ = Host.call(joined(["unlock"]))
+        assert page(mut d, "shop.test") == ""
+        assert waiting() == "0"
+        d.close()
+    }
+}
+
+test "the access and an arm run out" {
+    provide { Made } {
+        let d = Desk.new("0")
+        let _ = allow(mut d, ["shop"])
+        let _ = say(mut d, "check_signin", "{\"login_id\":\"shop\"}")
+        assert end_of(mut d, move went(d.page("shop.test", NOW + ARM_MS))) == ""
+        assert end_of(mut d, move went(d.page("shop.test", NOW + ARM_MS - 1))).contains("old-shop")
+        assert end_of(mut d, move ask(mut d, "list_logins", "{}", NOW + 30 * 60000)).contains("its time ran out")
+        d.close()
+    }
+}
+
+test "no answer to the agent has a password in it" {
+    provide { Made } {
+        let d = Desk.new("0")
+        let all = std.bytes.Bytes.new()
+        all.push_str(allow(mut d, ["shop", "blog"]))
+        let started = start(mut d, "shop")
+        let r = rotation_of(started)
+        all.push_str(started)
+        all.push_str(arm(mut d, r, "change"))
+        assert page(mut d, "shop.test").contains("new-shop")
+        d.filled(r, filled(2), NOW)
+        all.push_str(say(mut d, "rotation_status", "{\"rotation_id\":\"$r\"}"))
+        all.push_str(say(mut d, "list_pending", "{}"))
+        all.push_str(ask_commit(mut d, r))
+        all.push_str(say(mut d, "check_signin", "{\"login_id\":\"shop\",\"password_index\":0}"))
+        all.push_str(say(mut d, "convert", "{\"login_id\":\"blog\",\"type\":\"Secure note\"}"))
+        all.push_str(say(mut d, "list_logins", "{}"))
+        let s = std.text.from_utf8_lossy(all)
+        assert s.contains("\"state\":\"committed\"") && s.contains("\"retired\":true")
+        assert !s.contains("old-") && !s.contains("new-")
+        d.close()
+    }
+}
+
+test "the tools there are" {
+    provide { Made } {
+        let d = Desk.new("7")
+        let list = end_of(mut d, move went(d.message("{\"id\":1,\"method\":\"tools/list\"}", NOW)))
+        assert std.text.split(list, "\"inputSchema\"").len() == 21
+        assert end_of(mut d, move went(d.message("{\"id\":1,\"method\":\"initialize\"}", NOW))).contains("\"serverInfo\":{\"name\":\"vulti\",\"version\":\"7\"}")
+        assert end_of(mut d, move went(d.message("{\"method\":\"tools/call\"}", NOW))) == ""
+        assert say(mut d, "get_password", "{}").contains("unknown tool vulti_get_password")
+        d.close()
+    }
+}

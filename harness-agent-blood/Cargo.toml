@@ -1,0 +1,11 @@
+[package]
+name = "vb-agent-blood"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+# The oracle: Vulti's branch align-agent, pinned.
+vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti", rev = "7d46538ee99fa29fcdc6bcecfb554a5e45919ce7" }
+serde_json = "1"
+zeroize = "1"

@@ -1,0 +1,379 @@
+// What an AI agent on this computer may do with the vault (SPEC.md 6.22): the
+// access the user gave it and the rotations it runs, as the core has them
+// (crates/vulti-core/src/agent_tools.rs). These are the desktop app's 20 tools,
+// not vulti-agent's 13 (tools.blood).
+//
+// The agent never gets a password. It reads web pages, so what it asks for may
+// be what a page told it to ask: every tool is written for a caller that means
+// harm.
+//
+// The vault, the rules of sites, labels and codes, and everything random are
+// behind `Host`: the core. What takes no time is asked of it at once. Where the
+// user or a new password is waited for, the call becomes a `Call` that the host
+// answers later; other calls go on meanwhile. So between two waits nothing else
+// runs, and what was read before a wait is read again after it.
+namespace agent.desk
+
+/// The next form is filled within this long of being asked for.
+pub const ARM_MS: u64 = 120000
+/// An open rotation whose new password no form got is dropped after this long.
+pub const ABANDON_MS: u64 = 900000
+/// The longest access the user can give: a week.
+pub const MAX_MINUTES: u64 = 10080
+const NEVER: u64 = 18446744073709551615
+
+const LOCKED: str = "Vulti is locked. The user needs to unlock it (with a second device) first."
+const NO_ACCESS: str = "No access yet: call vulti_request_access first."
+const NOT_ALLOWED: str = "That login is not one the user allowed."
+const NO_LOGIN: str = "No such login."
+const NOT_GIVEN: str = "The user did not allow it."
+
+/// The core. A request is a name and its arguments, an answer "ok" and its
+/// results or "no" and "locked" or "failed": fields, each its length (u32,
+/// big-endian) and its bytes. Which there are: seam/helpers_agent_desk.h.
+pub service Host {
+    fn call(request: [u8]) -> std.bytes.Bytes from {}
+}
+
+/// Why a tool stops. `Say`: in words, for the agent.
+@derive(Copy) enum Stop { Say { why: agent.Text }, Failed, NoTool }
+
+@derive(Copy, Eq) enum State { Started, Armed, Filled, Committed, Aborted, Done }
+
+/// What the extension says it filled: which fields, nothing typed.
+pub struct Report {
+    pub username: bool
+    pub current: bool
+    /// New-password fields filled.
+    pub new: u32
+    pub code: bool
+    /// Why nothing was filled.
+    pub reason: Option<str>
+    /// What the page did once the form was sent.
+    pub after: Option<After>
+}
+
+@derive(Copy) pub struct After { pub left_form: bool, pub error_shown: bool, pub asks_code: bool }
+
+/// One login's change of password, or a sign-in check (`check`): one fill with
+/// a password Vulti holds, nothing new and nothing to commit. Linear: its
+/// passwords are wiped with it.
+linear struct Rotation {
+    id: str
+    login: str
+    host: str
+    username: str
+    current: std.bytes.Bytes
+    new: std.bytes.Bytes
+    /// The pending save that holds the new password.
+    record: str
+    state: State
+    /// The form it was last armed for: a change of password, or a sign-in.
+    change: bool
+    /// 0: not armed.
+    armed_until: u64
+    report: Option<Report>
+    /// Hosts of pages that asked for a fill while this was armed, on sites that
+    /// are not the login's.
+    asked_from: Vec<str>
+    /// Sites of the login's that asked and that the user has yet to allow.
+    needs: Vec<str>
+    started_at: u64
+    /// The new password went into a form: the site may have it.
+    change_filled: bool
+    /// Fills given to the browser that it has not said anything of yet.
+    unreported: u32
+    /// Aborted, with the new password kept in Review: the site may have it.
+    kept_for_review: bool
+    check: bool
+}
+
+fn Rotation.wipe(move r: Rotation) {
+    let Rotation { current, new, .. } = move r
+    current.zeroize()
+    new.zeroize()
+}
+
+fn Rotation.open(r: Rotation) -> bool { r.state == .Started || r.state == .Armed || r.state == .Filled }
+
+/// Holds the login: nothing else changes it meanwhile.
+fn Rotation.holds(r: Rotation, login: [u8]) -> bool { r.open() && !r.check && std.bytes.eq(r.login, login) }
+
+/// Whether the site may have the new password.
+fn Rotation.site_may_have_it(r: Rotation) -> bool { r.change_filled || r.unreported > 0 }
+
+fn Rotation.armed(r: Rotation, now: u64) -> bool { r.state == .Armed && r.armed_until > now }
+
+fn Rotation.end(mut r: Rotation, state: State) {
+    r.state = state
+    r.armed_until = 0
+}
+
+fn word(s: State) -> str {
+    match s {
+        .Started => "started",
+        .Armed => "armed",
+        .Filled => "filled",
+        .Committed => "committed",
+        .Aborted => "aborted",
+        .Done => "done",
+    }
+}
+
+/// A login as it was when the user allowed the agent to use it, and what they
+/// said of its sites since. Its password is filled on the sites it had then,
+/// and on a new one once the user has said yes to it: the agent, or a page it
+/// read, can move a login to any address (vulti_set_site). Lists are sorted.
+pub struct Allowed {
+    pub id: str
+    pub site: str
+    pub username: str
+    pub sites: Vec<str>
+    pub confirmed: Vec<str>
+    pub refused: Vec<str>
+}
+
+fn Allowed.may_fill_on(a: Allowed, site: [u8]) -> bool { has(a.sites, site) || has(a.confirmed, site) }
+
+/// What the user allowed: these logins, until then, in this vault.
+struct Grant {
+    /// Another number for each access given.
+    number: u64
+    /// By id, in its order.
+    logins: Vec<Allowed>
+    until: u64
+    vault: std.bytes.Bytes
+    /// The unlock it works in. A lock pauses it, and the next unlock of the same
+    /// vault takes it on. `.None`: kept from before the app was started.
+    session: Option<u64>
+}
+
+fn Grant.none() -> Grant { Grant { number: 0, logins: [], until: 0, vault: std.bytes.Bytes.new(), session: .None } }
+
+/// The access as the app may keep it over a restart. No password.
+pub struct Kept {
+    pub until: u64
+    /// Which vault it is for.
+    pub vault: std.bytes.Bytes
+    /// Entries the agent made.
+    pub made: Vec<str>
+    pub logins: Vec<Allowed>
+}
+
+/// Everything the tools remember: the access, and the rotations with their
+/// passwords.
+pub linear struct Desk {
+    /// The app's version, which `initialize` gives.
+    version: str
+    /// There is an access: `grant`.
+    given: bool
+    grant: Grant
+    /// In the order they were started.
+    rotations: Vec<Rotation>
+    /// Entries this access's agent made: it may retire them again.
+    made: Vec<str>
+    /// Logins an agent moved to another site, as the user had them: a later
+    /// access does not take the new site for one of theirs.
+    moved: Vec<Allowed>
+    /// How many accesses were given.
+    grants: u64
+    /// The user is being asked something.
+    asking: bool
+    /// Something the app shows or keeps is not as it last read it.
+    changed: bool
+}
+
+pub fn Desk.new(move version: str) -> Desk {
+    Desk { version, given: false, grant: Grant.none(), rotations: Vec.new_linear<Rotation>(), made: [], moved: [], grants: 0, asking: false, changed: false }
+}
+
+pub fn Desk.close(move d: Desk) {
+    let Desk { rotations, .. } = move d
+    std.Vec.drain_with(move rotations) { move r => Rotation.wipe(move r) }
+}
+
+/// The extension says what it filled for `rotation`.
+pub fn Desk.filled(mut d: Desk, rotation: [u8], move report: Report, now: u64) {
+    let .Some(i) = d.find(rotation) else { return }
+    let state = d.rotations[i].state
+    // A sign-in check is done once a password went in; what the page did after
+    // the form was sent comes later, and is kept.
+    if state == .Done && report.after.is_some() {
+        d.rotations[i].report = .Some(move report)
+        return
+    }
+    if !d.rotations[i].open() { return }
+    // Whenever the report comes, and whatever form it was armed for (a reset
+    // page has new-password boxes too): the site may have it.
+    if report.after.is_none() && d.rotations[i].unreported > 0 { d.rotations[i].unreported = d.rotations[i].unreported - 1 }
+    let check = d.rotations[i].check
+    if report.new > 0 && !check { d.rotations[i].change_filled = true }
+    if state != .Filled { return }
+    let current = report.current
+    let nothing = !current && report.new == 0
+    d.rotations[i].report = .Some(move report)
+    if check && current {
+        d.rotations[i].end(.Done)
+    } else if nothing && d.rotations[i].armed_until > now {
+        // Armed for the rest of its time: the sign-in's next step.
+        d.rotations[i].state = .Armed
+    } else {
+        d.rotations[i].armed_until = 0
+    }
+}
+
+/// The vault locked: the passwords are wiped now. What has to be thrown away
+/// is, at the next unlock.
+pub fn Desk.locked(mut d: Desk) {
+    for i in 0..d.rotations.len() {
+        d.rotations[i].current.truncate_zeroize(0)
+        d.rotations[i].new.truncate_zeroize(0)
+    }
+}
+
+/// The access there is, for the app to show and to keep where only it can read.
+pub fn Desk.kept(d: Desk) -> Option<Kept> {
+    if !d.given { return .None }
+    .Some(Kept { until: d.grant.until, vault: d.grant.vault.clone(), made: d.made.clone(), logins: d.grant.logins.clone() })
+}
+
+/// Takes on an access kept before a restart, from the next unlock of its vault.
+/// `false`: there is none to take on. One kept by a version that did not keep
+/// the logins' sites is none.
+pub fn Desk.restore(mut d: Desk, move kept: Kept, now: u64) -> bool {
+    if now >= kept.until || kept.logins.is_empty() { return false }
+    d.grants = d.grants + 1
+    let Kept { until, vault, made, logins } = move kept
+    let all: Vec<Allowed> = []
+    for a in move logins {
+        let Allowed { id, site, username, sites, confirmed, refused } = move a
+        put_allowed(mut all, Allowed { id: move id, site: move site, username: move username, sites: sorted(sites), confirmed: sorted(confirmed), refused: sorted(refused) })
+    }
+    d.grant = Grant { number: d.grants, logins: move all, until, vault: move vault, session: .None }
+    d.given = true
+    d.made = sorted(made)
+    d.changed = true
+    true
+}
+
+/// Whether the access or the rotations changed since this was last asked.
+pub fn Desk.take_changed(mut d: Desk) -> bool { std.mem.replace(mut d.changed, false) }
+
+fn Desk.find(d: Desk, id: [u8]) -> Option<u64> {
+    for i in 0..d.rotations.len() { if std.bytes.eq(d.rotations[i].id, id) { return .Some(i) } }
+    .None
+}
+
+/// Where in the access the login is.
+fn Desk.allowed(d: Desk, login: [u8]) -> Option<u64> {
+    if d.given { index_of(d.grant.logins, login) } else { .None }
+}
+
+/// Which access this is; 0 when there is none.
+fn Desk.number(d: Desk) -> u64 { if d.given { d.grant.number } else { 0 } }
+
+fn Desk.holds(d: Desk, login: [u8]) -> bool {
+    for r in d.rotations { if r.holds(login) { return true } }
+    false
+}
+
+fn Desk.end_checks(mut d: Desk, login: [u8]) {
+    for i in 0..d.rotations.len() {
+        let r = d.rotations[i]
+        if r.check && r.open() && std.bytes.eq(r.login, login) { d.rotations[i].end(.Aborted) }
+    }
+}
+
+/// The agent changes where the login is: how the user had it is kept.
+fn Desk.remember(mut d: Desk, login: [u8]) {
+    let .Some(i) = d.allowed(login) else { return }
+    if index_of(d.moved, login).is_none() { put_allowed(mut d.moved, d.grant.logins[i].clone()) }
+}
+
+/// Ends the open rotations begun before `before` whose new password no form
+/// got, and gives their pending saves, to be thrown away.
+fn Desk.drop_unfilled(mut d: Desk, before: u64) -> Vec<str> {
+    let gone: Vec<str> = []
+    for i in 0..d.rotations.len() {
+        let r = d.rotations[i]
+        if r.open() && !r.site_may_have_it() && r.started_at < before {
+            gone.push(r.record.clone())
+            d.rotations[i].end(.Aborted)
+        }
+    }
+    gone
+}
+
+/// The agent has no access any more.
+fn Desk.no_grant(mut d: Desk) {
+    d.given = false
+    d.grant = Grant.none()
+}
+
+/// Forgets the rotations, wiping their passwords.
+fn Desk.clear_rotations(mut d: Desk) {
+    let all = std.mem.replace(mut d.rotations, Vec.new_linear<Rotation>())
+    std.Vec.drain_with(move all) { move r => Rotation.wipe(move r) }
+}
+
+// ------------------------------------------------------------- sorted lists
+
+/// Which of two texts comes first, by their bytes.
+fn order(a: [u8], b: [u8]) -> Ordering {
+    let n = if a.len() < b.len() { a.len() } else { b.len() }
+    for i in 0..n { if a[i] != b[i] { return a[i].cmp(b[i]) } }
+    a.len().cmp(b.len())
+}
+
+fn has(all: Vec<str>, s: [u8]) -> bool {
+    for x in all { if std.bytes.eq(x, s) { return true } }
+    false
+}
+
+fn put(mut all: Vec<str>, s: [u8]) {
+    let i: u64 = 0
+    while i < all.len() {
+        match order(all[i], s) {
+            .Less => i = i + 1,
+            .Equal => return,
+            .Greater => break,
+        }
+    }
+    all.insert(i, std.text.from_utf8_lossy(s)) ?? ()
+}
+
+fn take(mut all: Vec<str>, s: [u8]) {
+    for i in 0..all.len() {
+        if std.bytes.eq(all[i], s) {
+            all.remove(i) ?? ""
+            return
+        }
+    }
+}
+
+fn sorted(all: Vec<str>) -> Vec<str> {
+    let out: Vec<str> = []
+    for s in all { put(mut out, s) }
+    out
+}
+
+fn index_of(all: Vec<Allowed>, id: [u8]) -> Option<u64> {
+    for i in 0..all.len() { if std.bytes.eq(all[i].id, id) { return .Some(i) } }
+    .None
+}
+
+/// In its place by id; one there already is replaced.
+fn put_allowed(mut all: Vec<Allowed>, move a: Allowed) {
+    let i: u64 = 0
+    while i < all.len() {
+        match order(all[i].id, a.id) {
+            .Less => i = i + 1,
+            .Equal => {
+                all[i] = move a
+                return
+            },
+            .Greater => break,
+        }
+    }
+    all.insert(i, move a) ?? ()
+}

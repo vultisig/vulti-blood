@@ -1,0 +1,427 @@
+// A call under way: a message of the agent's, a page's question or an end of
+// access; what it asks of the core, and what the host answers when it waits.
+// All its texts lie in blocks of its own (`Held`), wiped when it is over.
+namespace agent.desk
+
+/// What a call waits for.
+@derive(Copy, Eq) enum Wants { Nothing, Access, Site, Password, Proposal }
+
+@derive(Copy, Eq) enum Kind { Message, Page, End }
+
+pub linear struct Call {
+    h: agent.Held
+    /// Unix milliseconds, since it was last answered.
+    now: u64
+    kind: Kind
+    /// The message's id as it was written.
+    id: std.bytes.Bytes
+    /// The tool's name.
+    tool: agent.Text
+    wants: Wants
+    question: std.bytes.Bytes
+    /// The user is being asked by this call.
+    asking: bool
+    // What is kept over a wait.
+    login: agent.Text
+    /// `NOTHING` for a sign-in check.
+    rotation: agent.Text
+    change: bool
+    index: u64
+    pending: bool
+    /// Sites the user may have to allow, whether each is the login's own, and
+    /// which is looked at.
+    sites: Vec<(agent.Text, bool)>
+    at: u64
+    answered: bool
+    /// The access there was, and the vault as it was read.
+    number: u64
+    vault: Vault
+    rows: Vec<Row>
+    current: agent.Text
+    new: agent.Text
+}
+
+/// What a call came to. `Page`: what goes into the form, as fields: rotation,
+/// "change" or "login", username, current and new password, and the one-time
+/// code if there is one; empty when nothing does. `Reply`: the frame for the
+/// agent, empty for none. The host wipes both.
+pub enum Turn { Reply(std.bytes.Bytes), Page(std.bytes.Bytes), Ended, Waits(Call) }
+
+/// What the core said.
+struct Got { ok: bool, locked: bool, all: Vec<agent.Text> }
+
+/// The vault, read for one step. No password is in it: those are asked for one
+/// by one ("password"), or compared where they are ("same").
+struct Vault {
+    /// Which unlock this is, and which vault.
+    session: u64
+    id: agent.Text
+    entries: Vec<Entry>
+    alts: Vec<agent.Text>
+    pending: Vec<Pending>
+    matches: Vec<agent.Text>
+}
+
+/// An entry that is not deleted.
+@derive(Copy) struct Entry {
+    id: agent.Text, host: agent.Text, username: agent.Text, notes: agent.Text, label: agent.Text,
+    has_factor: bool, method: agent.Text, detail: agent.Text,
+    has_page: bool, page: agent.Text,
+    file: bool, item: bool, passkey: bool, password: bool, code: bool, quick: bool,
+    retired: u64, updated: u64,
+    /// Its alternate sites, in the vault's list.
+    from: u64, to: u64,
+}
+
+/// A save that waits in Review.
+@derive(Copy) struct Pending {
+    record: agent.Text, host: agent.Text, username: agent.Text,
+    /// An edit of a login, not a password alone.
+    edit: bool, retire: bool, agent_change: bool, password: bool,
+    saved_at: u64,
+    /// The logins it is for, in the vault's list.
+    from: u64, to: u64,
+}
+
+/// A login with a site and a password: not a file, an item, a code alone or a passkey.
+fn is_login(v: Vault, e: Entry) -> bool {
+    e.retired == 0 && !e.file && !e.item && !e.passkey && e.host.from != e.host.to && e.password
+}
+
+fn Vault.none() -> Vault { Vault { session: 0, id: agent.NOTHING, entries: [], alts: [], pending: [], matches: [] } }
+
+fn Call.new(kind: Kind, now: u64) -> Call {
+    let none = agent.NOTHING
+    Call {
+        h: agent.Held.new(), now, kind, id: std.bytes.Bytes.new(), tool: none, wants: .Nothing, question: agent.block(0), asking: false,
+        login: none, rotation: none, change: false, index: 0, pending: false, sites: [], at: 0, answered: false,
+        number: 0, vault: Vault.none(), rows: [], current: none, new: none,
+    }
+}
+
+fn Call.wipe(move c: Call) {
+    let Call { h, question, .. } = move c
+    h.wipe()
+    question.zeroize()
+}
+
+/// What it waits for: "ask" (the reason; each login's id, site, username, age,
+/// its problems, start page, 2FA's method and detail, label and notes),
+/// "confirm" (username, old and new site, as the user knew them), "password"
+/// (characters or not, how many or "", symbols) or "propose" (id, login's site
+/// and username, new password, quick, now): fields, as `Host` takes them.
+pub fn Call.question(c: Call) -> [u8] from { c } { c.question }
+
+/// The host gives a call up: room for the next question.
+pub fn Desk.give_up(mut d: Desk, move c: Call) {
+    if c.asking { d.asking = false }
+    c.wipe()
+}
+
+fn Call.seconds(c: Call) -> u64 { c.now / 1000 }
+
+// --------------------------------------------------------------- the core
+
+fn field(mut b: std.bytes.Bytes, s: [u8]) {
+    let n = s.len().to_u32()
+    agent.add(mut b, [(n >> 24).to_u8(), (n >> 16).to_u8(), (n >> 8).to_u8(), n.to_u8()])
+    agent.add(mut b, s)
+}
+
+fn Call.core(mut c: Call, name: str, args: [agent.Text]) -> Got needs { Host } {
+    let size = name.len() + 4
+    for t in args { size = size + 4 + c.h.get(t).len() }
+    let request = agent.block(size)
+    field(mut request, name)
+    for t in args { field(mut request, c.h.get(t)) }
+    let answer = c.h.hold(Host.call(request))
+    request.zeroize()
+    c.took(answer)
+}
+
+fn Call.took(c: Call, answer: agent.Text) -> Got {
+    let all = c.h.fields(answer) ?? []
+    let ok = !all.is_empty() && c.h.is(all[0], "ok")
+    let locked = !ok && all.len() > 1 && c.h.is(all[1], "locked")
+    let rest: Vec<agent.Text> = []
+    if ok { for t in all[1..] { rest.push(t) } }
+    Got { ok, locked, all: move rest }
+}
+
+/// The first result, if there is one.
+fn Call.one(mut c: Call, name: str, args: [agent.Text]) -> Option<agent.Text> needs { Host } {
+    let got = c.core(name, args)
+    if got.all.is_empty() { .None } else { .Some(got.all[0]) }
+}
+
+/// A change of the vault.
+fn Call.done(mut c: Call, name: str, args: [agent.Text]) needs { Host } fails { Stop } {
+    let got = c.core(name, args)
+    if got.locked { fail c.no(LOCKED) }
+    if !got.ok { fail Stop.Failed }
+}
+
+fn Call.no(mut c: Call, why: str) -> Stop { Stop.Say { why: c.h.put(why) } }
+
+/// `form` with each `%` one of `texts`.
+fn Call.no_as(mut c: Call, form: str, texts: [agent.Text]) -> Stop { Stop.Say { why: c.h.say(form, texts) } }
+
+fn Call.number(mut c: Call, n: u64) -> agent.Text { c.h.put("$n") }
+
+fn Call.random(mut c: Call, bytes: u64) -> agent.Text needs { Host } {
+    let n = c.number(bytes)
+    c.one("random", [n]) ?? agent.NOTHING
+}
+
+/// The site a login is for, from its host as the vault has it.
+fn Call.site_of(mut c: Call, host: agent.Text) -> Option<agent.Text> needs { Host } { c.one("site", [host]) }
+
+/// The site of a host as a page has it.
+fn Call.site_at(mut c: Call, host: agent.Text) -> Option<agent.Text> needs { Host } { c.one("page_site", [host]) }
+
+fn Call.same_site(mut c: Call, a: agent.Text, b: agent.Text) -> bool needs { Host } { same(c, c.site_of(a), c.site_of(b)) }
+
+/// Both none, or both the same.
+fn same(c: Call, a: Option<agent.Text>, b: Option<agent.Text>) -> bool {
+    if a is .Some(x) { if b is .Some(y) { return c.h.same(x, y) } }
+    a.is_none() && b.is_none()
+}
+
+/// The sites a login is filled on: its own, and its alternate sites.
+fn Call.sites_of(mut c: Call, v: Vault, e: Entry) -> Vec<agent.Text> needs { Host } {
+    let all: Vec<agent.Text> = []
+    if c.site_of(e.host) is .Some(s) { all.push(s) }
+    for i in e.from..e.to { if c.site_at(v.alts[i]) is .Some(s) { all.push(s) } }
+    all
+}
+
+fn Call.among(c: Call, all: [agent.Text], s: agent.Text) -> bool {
+    for t in all { if c.h.same(t, s) { return true } }
+    false
+}
+
+// --------------------------------------------------------------- the vault
+
+/// `.None`: locked.
+fn Call.read(mut c: Call) -> Option<Vault> needs { Host } {
+    let got = c.core("read", [])
+    if got.ok { .Some(c.vault_of(got.all)) } else { .None }
+}
+
+/// The vault as "read" and "propose" give it: seam/helpers_agent_desk.h.
+fn Call.vault_of(c: Call, f: [agent.Text]) -> Vault {
+    let v = Vault { session: c.h.int(f[0]).to_u64(), id: f[1], entries: [], alts: [], pending: [], matches: [] }
+    let i: u64 = 3
+    for _ in 0..c.h.int(f[2]).to_u64() {
+        let is = c.h.get(f[i + 5])
+        let from = v.alts.len()
+        let n = c.h.int(f[i + 11]).to_u64()
+        for k in 0..n { v.alts.push(f[i + 12 + k]) }
+        v.entries.push(Entry {
+            id: f[i], host: f[i + 1], username: f[i + 2], notes: f[i + 3], label: f[i + 4],
+            has_factor: flag(is, '2'), method: f[i + 6], detail: f[i + 7],
+            has_page: flag(is, 'u'), page: f[i + 8],
+            file: flag(is, 'f'), item: flag(is, 'i'), passkey: flag(is, 'k'), password: flag(is, 'p'), code: flag(is, 'c'), quick: flag(is, 'q'),
+            retired: c.h.int(f[i + 9]).to_u64(), updated: c.h.int(f[i + 10]).to_u64(), from, to: from + n,
+        })
+        i = i + 12 + n
+    }
+    let saves = c.h.int(f[i]).to_u64()
+    i = i + 1
+    for _ in 0..saves {
+        let is = c.h.get(f[i + 3])
+        let from = v.matches.len()
+        let n = c.h.int(f[i + 5]).to_u64()
+        for k in 0..n { v.matches.push(f[i + 6 + k]) }
+        v.pending.push(Pending {
+            record: f[i], host: f[i + 1], username: f[i + 2],
+            edit: flag(is, 'e'), retire: flag(is, 'r'), agent_change: flag(is, 'a'), password: flag(is, 'p'),
+            saved_at: c.h.int(f[i + 4]).to_u64(), from, to: from + n,
+        })
+        i = i + 6 + n
+    }
+    v
+}
+
+fn flag(all: [u8], c: u8) -> bool { std.bytes.count_byte(all, c) > 0 }
+
+fn Call.entry(c: Call, v: Vault, id: agent.Text) -> Option<Entry> {
+    for e in v.entries { if c.h.same(e.id, id) { return .Some(e) } }
+    .None
+}
+
+fn Call.pending(c: Call, v: Vault, record: [u8]) -> Option<Pending> {
+    for p in v.pending { if std.bytes.eq(c.h.get(p.record), record) { return .Some(p) } }
+    .None
+}
+
+fn Call.has_password(mut c: Call, login: agent.Text, password: agent.Text) -> bool needs { Host } {
+    c.one("same", [login, password]).is_some()
+}
+
+/// Password `index` of a login: its own, or an earlier one.
+fn Call.nth_password(mut c: Call, id: agent.Text, index: u64) -> agent.Text needs { Host } fails { Stop } {
+    let n = c.number(index)
+    if c.one("password", [id, n]) is .Some(p) { if !c.h.empty(p) { return p } }
+    fail c.no("This login has no password at that index in its history.")
+}
+
+/// Saves `entry` as changed now. `code`: a 2FA code it gets, as an address or a
+/// key ("uri", "key"), and that.
+fn Call.save(mut c: Call, v: Vault, entry: Entry, code: Option<(str, agent.Text)>) needs { Host } fails { Stop } {
+    let e = entry
+    e.updated = if c.seconds() > e.updated { c.seconds() } else { e.updated + 1 }
+    let has = c.h.put("${if e.has_factor { "2" } else { "" }}${if e.has_page { "u" } else { "" }}")
+    let args = [e.id, e.host, e.username, e.notes, e.label, has, e.method, e.detail, e.page, c.number(e.retired), c.number(e.updated)]
+    let all: Vec<agent.Text> = args.to_vec()
+    if code is .Some(k) {
+        all.push(c.h.put(k.0))
+        all.push(k.1)
+    } else {
+        all.push(agent.NOTHING)
+        all.push(agent.NOTHING)
+    }
+    for i in e.from..e.to { all.push(v.alts[i]) }
+    c.done("save", all)?
+}
+
+/// Throws pending saves away. One that cannot be now stays in Review, for the
+/// user.
+fn Call.throw_away(mut c: Call, mut v: Vault, records: Vec<str>) needs { Host } {
+    for r in records {
+        if c.pending(v, r).is_none() { continue }
+        c.forget(mut v, r)
+        let record = c.h.put(r)
+        let _ = c.core("resolve", [record])
+    }
+}
+
+fn Call.forget(c: Call, mut v: Vault, record: [u8]) {
+    let left: Vec<Pending> = []
+    for p in v.pending { if !std.bytes.eq(c.h.get(p.record), record) { left.push(p) } }
+    v.pending = move left
+}
+
+// ------------------------------------------------------------------- texts
+
+/// White space of any script, the ASCII separators, and the invisible U+200B
+/// and U+FEFF that spreadsheets and web pages leave behind (sites.rs).
+fn is_space(c: u32) -> bool {
+    (c >= 9 && c <= 13) || (c >= 0x1C && c <= 0x20) || c == 0x85 || c == 0xA0 || c == 0x1680 || (c >= 0x2000 && c <= 0x200B)
+        || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000 || c == 0xFEFF
+}
+
+/// `t` without the white space at its ends.
+fn Call.trim(c: Call, t: agent.Text) -> agent.Text {
+    let s = c.h.get(t)
+    let (from, to, i): (u64, u64, u64) = (0, 0, 0)
+    while i < s.len() {
+        let (x, n) = agent.char_at(s, i)
+        if !is_space(x) {
+            if to == 0 { from = i }
+            to = i + n
+        }
+        i = i + n
+    }
+    agent.Text { block: t.block, from: t.from + from.to_u32(), to: t.from + to.to_u32() }
+}
+
+/// Length as the apps count it: UTF-16 units.
+fn Call.length(c: Call, t: agent.Text) -> u64 { agent.utf16(c.h.get(t), NEVER).0 }
+
+/// The first `max` of `length`, no character cut in two.
+fn Call.cut(c: Call, t: agent.Text, max: u64) -> agent.Text {
+    let (_, end) = agent.utf16(c.h.get(t), max)
+    agent.Text { block: t.block, from: t.from, to: t.from + end.to_u32() }
+}
+
+fn find(s: [u8], part: [u8], from: u64) -> Option<u64> {
+    let i = from
+    while i + part.len() <= s.len() {
+        if std.bytes.eq(s[i..i + part.len()], part) { return .Some(i) }
+        i = i + 1
+    }
+    .None
+}
+
+/// `t` with `with` for each `part`, which is not empty.
+fn Call.replaced(mut c: Call, t: agent.Text, part: agent.Text, with: str) -> agent.Text {
+    let s = c.h.get(t)
+    let p = c.h.get(part)
+    let out = agent.block(s.len())
+    let from: u64 = 0
+    while find(s, p, from) is .Some(i) {
+        agent.add(mut out, s[from..i])
+        agent.add(mut out, with)
+        from = i + p.len()
+    }
+    agent.add(mut out, s[from..])
+    c.h.hold(move out)
+}
+
+/// `notes` without `moved`, and without the blank lines it leaves.
+fn Call.without(mut c: Call, notes: agent.Text, moved: agent.Text) -> agent.Text {
+    let left = c.replaced(notes, moved, "")
+    let three = c.h.put("\n\n\n")
+    while find(c.h.get(left), "\n\n\n", 0).is_some() { left = c.replaced(left, three, "\n\n") }
+    c.trim(left)
+}
+
+/// Those of `parts` that are not empty, with `with` between them.
+fn Call.joined(mut c: Call, parts: [agent.Text], with: str) -> agent.Text {
+    let out = agent.block(200)
+    for p in parts {
+        if c.h.empty(p) { continue }
+        if out.len() > 0 { agent.add(mut out, with) }
+        agent.add(mut out, c.h.get(p))
+    }
+    c.h.hold(move out)
+}
+
+// ------------------------------------------------------------ JSON, written
+
+/// The next member's name: `{"a":1` and `"b"` give `{"a":1,"b":`.
+fn name(mut o: std.bytes.Bytes, key: str) {
+    let last = o.byte(o.len() - 1)
+    agent.add(mut o, if last == '{' || last == '[' { "\"" } else { ",\"" })
+    agent.add(mut o, key)
+    agent.add(mut o, "\":")
+}
+
+fn text(mut o: std.bytes.Bytes, key: str, value: [u8]) {
+    name(mut o, key)
+    agent.add_json(mut o, value)
+}
+
+fn truth(mut o: std.bytes.Bytes, key: str, value: bool) {
+    name(mut o, key)
+    agent.add(mut o, if value { "true" } else { "false" })
+}
+
+fn whole(mut o: std.bytes.Bytes, key: str, value: u64) {
+    name(mut o, key)
+    agent.add(mut o, "$value")
+}
+
+fn texts(mut o: std.bytes.Bytes, key: str, all: Vec<str>) {
+    name(mut o, key)
+    agent.add(mut o, "[")
+    for i in 0..all.len() {
+        if i > 0 { agent.add(mut o, ",") }
+        agent.add_json(mut o, all[i])
+    }
+    agent.add(mut o, "]")
+}
+
+/// An object begun with one text; `end` closes it.
+fn begin(c: Call, key: str, value: agent.Text) -> std.bytes.Bytes {
+    let o = agent.block(300)
+    agent.add(mut o, "{")
+    text(mut o, key, c.h.get(value))
+    o
+}
+
+fn end(move o: std.bytes.Bytes) -> std.bytes.Bytes {
+    agent.add(mut o, "}")
+    o
+}

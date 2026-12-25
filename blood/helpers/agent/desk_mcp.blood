@@ -1,0 +1,344 @@
+// The desktop tools as an MCP server (Model Context Protocol, JSON-RPC 2.0).
+// The bundled helper only relays: a line from the agent's MCP client is one
+// message here, and the reply one line back; an empty reply is none (a
+// notification).
+namespace agent.desk
+
+/// A message from the agent.
+pub fn Desk.message(mut d: Desk, body: [u8], now: u64) -> Turn needs { Host } {
+    let c = Call.new(.Message, now)
+    let parsed = agent.sjson.Doc.parse(body, agent.sjson.Limits { depth: 32 })
+    let good = if parsed is .Some(doc) { doc.is_message() } else { false }
+    if !good {
+        c.id.push_str("null")
+        return failure(move c, "-32700", "parse error")
+    }
+    let .Some(doc) = parsed else { return failure(move c, "-32700", "parse error") }
+    let m = doc.root()
+    // A notification: nothing is done, and nothing answered.
+    let .Some(id) = given(m, "id") else {
+        c.wipe()
+        return .Reply(std.bytes.Bytes.new())
+    }
+    c.id.push_bytes(id.raw())
+    let room = agent.sjson.Room.new(body.len())
+    let turn = d.request(move c, m, mut room)
+    room.wipe()
+    turn
+}
+
+/// A page on `host`, in the browser, has a password form. No fields: nothing
+/// goes into it, whatever the reason.
+pub fn Desk.page(mut d: Desk, host: [u8], now: u64) -> Turn needs { Host } {
+    let c = Call.new(.Page, now)
+    let at = c.h.put(host)
+    let fill = try { d.fill(mut c, at)? } catch { Stop.Say { .. } | Stop.Failed | Stop.NoTool => std.bytes.Bytes.new() }
+    c.wipe()
+    .Page(move fill)
+}
+
+/// The user ends the access.
+pub fn Desk.end_access(mut d: Desk, now: u64) needs { Host } {
+    let c = Call.new(.End, now)
+    d.end(mut c)
+    c.wipe()
+}
+
+/// The answer to what `c` waits for (`Call.question`): "ok" and its results or
+/// "no", as `Host` answers. For "ask": minutes, then the logins picked; "no"
+/// for none. For "confirm": "1" or "0"; "no" when they did not say. For
+/// "password": it. For "propose": the vault as it is after, as for "read".
+pub fn Desk.answer(mut d: Desk, move c: Call, answer: [u8], now: u64) -> Turn needs { Host } {
+    c.now = now
+    c.question.truncate_zeroize(0)
+    if c.asking {
+        c.asking = false
+        d.asking = false
+    }
+    let got = c.took(c.h.put(answer))
+    let wants = c.wants
+    c.wants = .Nothing
+    let done = try d.go_on(mut c, wants, got)
+    over(move c, done)
+}
+
+fn Desk.go_on(mut d: Desk, mut c: Call, wants: Wants, got: Got) -> Option<std.bytes.Bytes> needs { Host } fails { Stop } {
+    match wants {
+        .Access => .Some(d.access_given(mut c, got)?),
+        .Site => {
+            let said: Option<bool> = if got.ok && !got.all.is_empty() { .Some(c.h.is(got.all[0], "1")) } else { .None }
+            d.confirmed(mut c, said)?
+            if c.h.empty(c.rotation) {
+                d.checked(mut c, .None)?
+            } else {
+                d.armed(mut c)?
+            }
+        },
+        .Password => {
+            d.password_made(mut c, got)?
+            .None
+        },
+        .Proposal => .Some(d.proposed(mut c, got)?),
+        .Nothing => fail Stop.Failed,
+    }
+}
+
+// ----------------------------------------------------------------- replies
+
+fn begin_reply(c: Call, size: u64) -> std.bytes.Bytes {
+    let o = agent.block(size + c.id.len() + 128)
+    agent.add(mut o, "{\"jsonrpc\":\"2.0\",\"id\":")
+    agent.add(mut o, c.id)
+    o
+}
+
+fn failure(move c: Call, code: str, message: str) -> Turn {
+    let o = begin_reply(c, message.len())
+    agent.add(mut o, ",\"error\":{\"code\":$code")
+    text(mut o, "message", message)
+    agent.add(mut o, "}}")
+    c.wipe()
+    .Reply(move o)
+}
+
+/// `result`: JSON.
+fn success(move c: Call, result: [u8]) -> Turn {
+    let o = begin_reply(c, result.len())
+    agent.add(mut o, ",\"result\":")
+    agent.add(mut o, result)
+    agent.add(mut o, "}")
+    c.wipe()
+    .Reply(move o)
+}
+
+/// A tool call's end, or that it waits.
+fn over(move c: Call, move done: Result<Option<std.bytes.Bytes>, Stop>) -> Turn {
+    let why: agent.Text = agent.NOTHING
+    match move done {
+        .Ok(.None) => return .Waits(move c),
+        .Ok(.Some(out)) => {
+            let o = begin_reply(c, out.len() * 3)
+            agent.add(mut o, ",\"result\":{\"content\":[{\"type\":\"text\"")
+            text(mut o, "text", out)
+            agent.add(mut o, "}],\"structuredContent\":")
+            agent.add(mut o, out)
+            agent.add(mut o, ",\"isError\":false}}")
+            out.zeroize()
+            c.wipe()
+            return .Reply(move o)
+        },
+        .Err(.NoTool) => {
+            let message = c.own(c.tool)
+            return failure(move c, "-32602", "unknown tool $message")
+        },
+        .Err(.Say { why: w }) => why = w,
+        .Err(.Failed) => why = c.h.put("Vulti could not do that."),
+    }
+    let o = begin_reply(c, 2 * c.h.get(why).len())
+    agent.add(mut o, ",\"result\":{\"content\":[{\"type\":\"text\"")
+    text(mut o, "text", c.h.get(why))
+    agent.add(mut o, "}],\"isError\":true}}")
+    c.wipe()
+    .Reply(move o)
+}
+
+// ------------------------------------------------------------------ requests
+
+/// A member that is there and not null.
+fn given(v: agent.sjson.Val, key: str) -> Option<agent.sjson.Val> from { v } {
+    let x = v.get(key)?
+    if x.is_null() { .None } else { .Some(x) }
+}
+
+fn object(v: agent.sjson.Val, key: str) -> Option<agent.sjson.Val> from { v } {
+    let x = v.get(key)?
+    if x.is_object() { .Some(x) } else { .None }
+}
+
+fn Desk.request(mut d: Desk, move c: Call, m: agent.sjson.Val, mut room: agent.sjson.Room) -> Turn needs { Host } {
+    let method = c.str(m, "method", mut room)
+    let is = if method is .Some(t) { c.own(t) } else { "" }
+    let params = object(m, "params")
+    match is {
+        "initialize" => {
+            let asked: Option<agent.Text> = if params is .Some(p) { c.str(p, "protocolVersion", mut room) } else { .None }
+            let protocol = asked ?? c.h.put(PROTOCOL)
+            let o = begin(c, "protocolVersion", protocol)
+            agent.add(mut o, ",\"capabilities\":{\"tools\":{\"listChanged\":true}},\"serverInfo\":{\"name\":\"vulti\"")
+            text(mut o, "version", d.version)
+            agent.add(mut o, "}")
+            text(mut o, "instructions", INSTRUCTIONS)
+            agent.add(mut o, "}")
+            success(move c, o)
+        },
+        "ping" => success(move c, "{}"),
+        "tools/list" => {
+            let o = agent.block(16384)
+            agent.add(mut o, "{\"tools\":[")
+            for i in 0..TOOLS.len() {
+                if i > 0 { agent.add(mut o, ",") }
+                agent.add(mut o, TOOLS[i])
+            }
+            agent.add(mut o, "]}")
+            success(move c, o)
+        },
+        "tools/call" => {
+            let called: Option<agent.Text> = if params is .Some(p) { c.str(p, "name", mut room) } else { .None }
+            let .Some(tool) = called else { return failure(move c, "-32602", "missing tool name") }
+            c.tool = tool
+            let args: Option<agent.sjson.Val> = if params is .Some(p) { object(p, "arguments") } else { .None }
+            let done = try d.tool(mut c, args, mut room)
+            over(move c, done)
+        },
+        _ => failure(move c, "-32601", "method not found"),
+    }
+}
+
+/// A member that is a text; anything else is as if it were not there.
+fn Call.str(mut c: Call, v: agent.sjson.Val, key: str, mut room: agent.sjson.Room) -> Option<agent.Text> { .Some(c.h.put(given(v, key)?.text(mut room)?)) }
+
+fn Call.arg(mut c: Call, a: Option<agent.sjson.Val>, key: str, mut room: agent.sjson.Room) -> Option<agent.Text> { c.str(a?, key, mut room) }
+
+/// One that must be there.
+fn Call.needed(mut c: Call, a: Option<agent.sjson.Val>, key: str, mut room: agent.sjson.Room) -> agent.Text fails { Stop } {
+    if c.arg(a, key, mut room) is .Some(t) { if !c.h.empty(t) { return t } }
+    fail c.no("missing $key")
+}
+
+/// One that is a text or is not there: anything else is refused, not taken as
+/// not there.
+fn Call.maybe(mut c: Call, a: Option<agent.sjson.Val>, key: str, mut room: agent.sjson.Room) -> Option<agent.Text> fails { Stop } {
+    let .Some(g) = a else { return .None }
+    let .Some(v) = given(g, key) else { return .None }
+    if !v.is_str() { fail c.no("$key is text.") }
+    c.str(g, key, mut room)
+}
+
+fn truth_of(a: Option<agent.sjson.Val>, key: str) -> Option<bool> { given(a?, key)?.as_bool() }
+
+fn number_of(a: Option<agent.sjson.Val>, key: str) -> Option<i64> { given(a?, key)?.whole() }
+
+/// Runs the tool `c.tool`: its result, `.None` when it waits.
+fn Desk.tool(mut d: Desk, mut c: Call, a: Option<agent.sjson.Val>, mut room: agent.sjson.Room) -> Option<std.bytes.Bytes> needs { Host } fails { Stop } {
+    let called = c.own(c.tool)
+    let index = number_of(a, "password_index") ?? 0
+    let out = match called {
+        "vulti_request_access" => {
+            let reason = c.needed(a, "reason", mut room)?
+            d.request_access(mut c, reason)?
+            return .None
+        },
+        "vulti_list_logins" => {
+            let site = c.arg(a, "site", mut room) ?? agent.NOTHING
+            let label = c.arg(a, "label", mut room) ?? agent.NOTHING
+            let problem = c.arg(a, "problem", mut room) ?? agent.NOTHING
+            d.list_logins(mut c, Filter { site, label, problem, offset: number_of(a, "offset") ?? 0, limit: number_of(a, "limit") ?? 50 })?
+        },
+        "vulti_start_rotation" => {
+            let kind = c.arg(a, "kind", mut room)
+            let characters = false
+            if kind is .Some(k) {
+                characters = c.h.is(k, "characters")
+                if !characters && !c.h.is(k, "words") { fail c.no("kind is words or characters") }
+            }
+            let w = Wanted { characters, length: number_of(a, "length"), symbols: truth_of(a, "symbols") ?? true }
+            let id = c.needed(a, "login_id", mut room)?
+            d.start(mut c, id, w, index)?
+            return .None
+        },
+        "vulti_arm_fill" => {
+            let id = c.needed(a, "rotation_id", mut room)?
+            let form = c.needed(a, "form", mut room)?
+            return d.arm(mut c, id, form)?
+        },
+        "vulti_rotation_status" => {
+            let id = c.needed(a, "rotation_id", mut room)?
+            d.status(mut c, id)?
+        },
+        "vulti_commit_rotation" => {
+            let id = c.needed(a, "rotation_id", mut room)?
+            d.commit(mut c, id)?
+        },
+        "vulti_abort_rotation" => {
+            let id = c.needed(a, "rotation_id", mut room)?
+            d.abort(mut c, id)?
+        },
+        "vulti_check_signin" => {
+            let id = c.needed(a, "login_id", mut room)?
+            return d.check_signin(mut c, id, index, truth_of(a, "pending") ?? false)?
+        },
+        "vulti_list_pending" => d.list_pending(mut c)?,
+        "vulti_settle_pending" => {
+            let action = c.needed(a, "action", mut room)?
+            let keep = c.h.is(action, "keep")
+            if !keep && !c.h.is(action, "discard") { fail c.no("action is keep or discard.") }
+            let record = c.needed(a, "pending_id", mut room)?
+            d.settle_pending(mut c, record, keep, truth_of(a, "site_took_it") ?? false)?
+        },
+        "vulti_set_second_factor" => {
+            let method = c.arg(a, "second_factor", mut room) ?? agent.NOTHING
+            let detail = c.arg(a, "second_factor_detail", mut room) ?? agent.NOTHING
+            let id = c.needed(a, "login_id", mut room)?
+            d.set_second_factor(mut c, id, method, detail)?
+        },
+        "vulti_set_label" => {
+            let label = c.arg(a, "label", mut room) ?? agent.NOTHING
+            let id = c.needed(a, "login_id", mut room)?
+            d.set_label(mut c, id, label)?
+        },
+        "vulti_set_site" => {
+            let id = c.needed(a, "login_id", mut room)?
+            let url = c.needed(a, "url", mut room)?
+            d.set_site(mut c, id, url)?
+        },
+        "vulti_set_username" => {
+            let id = c.needed(a, "login_id", mut room)?
+            let username = c.needed(a, "username", mut room)?
+            d.set_username(mut c, id, username)?
+        },
+        "vulti_note" => {
+            let id = c.needed(a, "login_id", mut room)?
+            let line = c.maybe(a, "add", mut room)?
+            let replace = c.maybe(a, "replace", mut room)?
+            let was = c.maybe(a, "was", mut room)?
+            d.note(mut c, id, line, replace, was)?
+        },
+        "vulti_retire" => {
+            let entry = c.arg(a, "entry_id", mut room) ?? agent.NOTHING
+            if c.h.empty(entry) {
+                let id = c.needed(a, "login_id", mut room)?
+                d.retire(mut c, id)?
+            } else {
+                d.retire_made(mut c, entry)?
+            }
+        },
+        "vulti_move_secret" => {
+            let id = c.needed(a, "login_id", mut room)?
+            let kind = c.needed(a, "type", mut room)?
+            let from = c.arg(a, "from", mut room) ?? c.h.put("notes")
+            let part = c.arg(a, "part", mut room)
+            let title = c.arg(a, "title", mut room)
+            d.move_secret(mut c, id, Move { kind, from, part, title, retire: truth_of(a, "retire") ?? false })?
+        },
+        "vulti_convert" => {
+            let id = c.needed(a, "login_id", mut room)?
+            let kind = c.needed(a, "type", mut room)?
+            let title = c.arg(a, "title", mut room)
+            d.convert(mut c, id, kind, title)?
+        },
+        "vulti_add_secret" => {
+            let kind = c.needed(a, "type", mut room)?
+            let title = c.needed(a, "title", mut room)?
+            let secret = c.needed(a, "text", mut room)?
+            d.add_secret(mut c, kind, title, secret)?
+        },
+        "vulti_end_session" => {
+            d.end(mut c)
+            let o = agent.block(16)
+            agent.add(mut o, "{\"ended\":true}")
+            o
+        },
+        _ => fail Stop.NoTool,
+    }
+    .Some(move out)
+}

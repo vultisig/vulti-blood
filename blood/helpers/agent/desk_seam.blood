@@ -1,0 +1,185 @@
+// The seam of the desktop tools' harness (../../../seam/helpers_agent_desk.h).
+namespace agent.desk.seam
+
+layer Core: agent.desk.Host needs { agent.seam.Vh } {
+    fn call(request: [u8]) -> std.bytes.Bytes { ask(request) }
+}
+
+fn ask(request: [u8]) -> std.bytes.Bytes needs { agent.seam.Vh } {
+    let n = agent.seam.Vh.call(request).to_u64()
+    let v = std.Vec.zeroed_u8(if n < 64 { 64 } else { n })
+    agent.seam.Vh.take(mut v)
+    let b = std.bytes.Bytes.from_vec(move v)
+    b.truncate(n)
+    b
+}
+
+linear struct Waiting { n: u64, call: agent.desk.Call }
+
+fn take(mut all: Vec<Waiting>, n: u64) -> Option<agent.desk.Call> {
+    let found: Option<u64> = .None
+    let v = std.Vec.view_linear(all)
+    for i in 0..v.len() { if v[i].n == n { found = .Some(i) } }
+    let at = found?
+    if move std.Vec.try_remove(mut all, at) is .Some(w) {
+        let Waiting { call, .. } = move w
+        return .Some(move call)
+    }
+    .None
+}
+
+fn counted(mut o: std.bytes.Bytes, all: Vec<str>) {
+    agent.desk.field(mut o, "${all.len()}")
+    for s in all { agent.desk.field(mut o, s) }
+}
+
+fn state(d: agent.desk.Desk) -> std.bytes.Bytes {
+    let o = agent.block(256)
+    let .Some(k) = d.kept() else { return o }
+    agent.desk.field(mut o, "${k.until}")
+    agent.desk.field(mut o, k.vault)
+    counted(mut o, k.made)
+    agent.desk.field(mut o, "${k.logins.len()}")
+    for a in k.logins {
+        agent.desk.field(mut o, a.id)
+        agent.desk.field(mut o, a.site)
+        agent.desk.field(mut o, a.username)
+        counted(mut o, a.sites)
+        counted(mut o, a.confirmed)
+        counted(mut o, a.refused)
+    }
+    o
+}
+
+struct Fields { h: Vec<str>, at: u64 }
+
+fn Fields.next(mut f: Fields) -> str {
+    f.at = f.at + 1
+    f.h[f.at - 1].clone()
+}
+
+fn Fields.count(mut f: Fields) -> u64 { std.num.parse_u64(f.next()) ?? 0 }
+
+fn Fields.list(mut f: Fields) -> Vec<str> {
+    let all: Vec<str> = []
+    for _ in 0..f.count() { all.push(f.next()) }
+    all
+}
+
+fn kept_of(s: [u8]) -> agent.desk.Kept {
+    let h = agent.Held.new()
+    let t = h.put(s)
+    let f = Fields { h: [], at: 0 }
+    for x in h.fields(t) ?? [] { f.h.push(std.text.from_utf8_lossy(h.get(x))) }
+    h.wipe()
+    let until = f.count()
+    let vault = std.bytes.Bytes.new()
+    vault.push_str(f.next())
+    let made = f.list()
+    let logins: Vec<agent.desk.Allowed> = []
+    for _ in 0..f.count() {
+        let (id, site, username) = (f.next(), f.next(), f.next())
+        let (sites, confirmed, refused) = (f.list(), f.list(), f.list())
+        logins.push(agent.desk.Allowed { id, site, username, sites, confirmed, refused })
+    }
+    agent.desk.Kept { until, vault, made, logins }
+}
+
+@export("vb_desk_run")
+pub fn vb_desk_run() -> i32 {
+    provide { agent.seam.Vh, Core } {
+        let d = agent.desk.Desk.new("0")
+        let waiting = Vec.new_linear<Waiting>()
+        let calls: u64 = 0
+        let did = agent.block(4096)
+        agent.desk.field(mut did, "desk.next")
+        loop {
+            let h = agent.Held.new()
+            let next = h.hold(ask(did))
+            did.truncate_zeroize(0)
+            agent.desk.field(mut did, "desk.next")
+            let f = h.fields(next) ?? []
+            let op = if f.is_empty() { "stop" } else { std.text.from_utf8_lossy(h.get(f[0])) }
+            let last = if f.is_empty() { 0 } else { h.int(f[f.len() - 1]).to_u64() }
+            if op == "stop" {
+                h.wipe()
+                break
+            }
+            let turn: agent.desk.Turn = match op {
+                "new" => {
+                    agent.desk.Desk.close(move std.mem.replace(mut d, agent.desk.Desk.new(std.text.from_utf8_lossy(h.get(f[1])))))
+                    for w in move std.mem.replace(mut waiting, Vec.new_linear<Waiting>()) {
+                        let Waiting { call, .. } = move w
+                        d.give_up(move call)
+                    }
+                    calls = 0
+                    .Ended
+                },
+                "message" => d.message(h.get(f[1]), last),
+                "page" => d.page(h.get(f[1]), last),
+                "end" => {
+                    d.end_access(last)
+                    .Ended
+                },
+                "locked" => {
+                    d.locked()
+                    .Ended
+                },
+                "answer" => {
+                    if move take(mut waiting, h.int(f[1]).to_u64()) is .Some(c) { d.answer(move c, h.get(f[2]), last) } else { .Ended }
+                },
+                "give_up" => {
+                    if move take(mut waiting, h.int(f[1]).to_u64()) is .Some(c) { d.give_up(move c) }
+                    .Ended
+                },
+                "filled" => {
+                    let is = h.get(f[2])
+                    let after: Option<agent.desk.After> = if agent.desk.flag(is, 'a') {
+                        .Some(agent.desk.After { left_form: agent.desk.flag(is, 'l'), error_shown: agent.desk.flag(is, 'e'), asks_code: agent.desk.flag(is, 'k') })
+                    } else { .None }
+                    let reason: Option<str> = if agent.desk.flag(is, 'r') { .Some(std.text.from_utf8_lossy(h.get(f[4]))) } else { .None }
+                    d.filled(h.get(f[1]), agent.desk.Report {
+                        username: agent.desk.flag(is, 'u'), current: agent.desk.flag(is, 'c'), new: h.int(f[3]).to_u32(), code: agent.desk.flag(is, 'o'), reason, after,
+                    }, last)
+                    .Ended
+                },
+                "restore" => {
+                    let _ = d.restore(kept_of(h.get(f[2])), h.int(f[1]).to_u64())
+                    .Ended
+                },
+                _ => .Ended,
+            }
+            match move turn {
+                .Reply(b) => {
+                    agent.desk.field(mut did, "reply")
+                    agent.desk.field(mut did, b)
+                    b.zeroize()
+                },
+                .Page(b) => {
+                    agent.desk.field(mut did, "page")
+                    agent.desk.field(mut did, b)
+                    b.zeroize()
+                },
+                .Ended => agent.desk.field(mut did, "done"),
+                .Waits(c) => {
+                    calls = calls + 1
+                    agent.desk.field(mut did, "waits")
+                    agent.desk.field(mut did, "$calls")
+                    agent.desk.field(mut did, c.question())
+                    waiting.push_linear(Waiting { n: calls, call: move c })
+                },
+            }
+            let s = state(d)
+            agent.desk.field(mut did, s)
+            agent.desk.field(mut did, if d.take_changed() { "1" } else { "0" })
+            h.wipe()
+        }
+        did.zeroize()
+        for w in move waiting {
+            let Waiting { call, .. } = move w
+            d.give_up(move call)
+        }
+        agent.desk.Desk.close(move d)
+    }
+    1
+}

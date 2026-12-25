@@ -1,0 +1,348 @@
+// What a login says, and secrets that leave it for an entry of their own.
+namespace agent.desk
+
+const METHODS: [str; 5] = ["app", "sms", "email", "key", "other"]
+const SECURE_NOTE: str = "Secure note"
+const SECRET_TYPES: [str; 3] = ["Private key", "API key", "Secure note"]
+/// The longest line an agent may add to a login's notes, and the longest secret
+/// or note it may add.
+const NOTE_LINE_MAX: u64 = 500
+const NOTE_MAX: u64 = 20000
+
+fn changed(c: Call, id: agent.Text, old: agent.Text, new: agent.Text) -> std.bytes.Bytes {
+    let o = begin(c, "login_id", id)
+    text(mut o, "old", c.h.get(old))
+    text(mut o, "new", c.h.get(new))
+    end(move o)
+}
+
+/// A site that moved: the address as the Edit form takes it, its host the new
+/// site and a page with a path the login page.
+fn Desk.set_site(mut d: Desk, mut c: Call, id: agent.Text, url: agent.Text) -> std.bytes.Bytes needs { Host } fails { Stop } {
+    let (v, e) = d.editable(mut c, id)?
+    let typed = c.one("typed_host", [url])
+    let host = if typed is .Some(h) { c.one("without_www", [h]) ?? agent.NOTHING } else { agent.NOTHING }
+    if std.bytes.count_byte(c.h.get(host), '.') == 0 && !c.h.is(host, "localhost") {
+        fail c.no("url is not a site: give an address like https://login.example.com/ or example.com.")
+    }
+    let page = c.one("login_page", [url, host])
+    let old = c.start_page(e) ?? c.h.say("https://%/", [e.host])
+    let new = page ?? c.h.say("https://%/", [host])
+    let same_page = same(c, page, if e.has_page { .Some(e.page) } else { .None })
+    if !c.h.same(host, e.host) || !same_page {
+        if c.site_of(e.host) is .Some(left) {
+            if !c.same_site(e.host, host) {
+                d.remember(c.h.get(id))
+                // A yes is for as long as the login is there.
+                if d.allowed(c.h.get(id)) is .Some(i) { take(mut d.grant.logins[i].confirmed, c.h.get(left)) }
+                d.changed = true
+            }
+        }
+        let args = [host].to_vec()
+        for i in e.from..e.to { args.push(v.alts[i]) }
+        e.from = v.alts.len()
+        for a in c.core("alt_hosts", args).all { v.alts.push(a) }
+        e.to = v.alts.len()
+        e.host = host
+        e.has_page = page.is_some()
+        e.page = page ?? agent.NOTHING
+        c.save(v, e, .None)?
+    }
+    changed(c, id, old, new)
+}
+
+fn Desk.set_username(mut d: Desk, mut c: Call, id: agent.Text, asked: agent.Text) -> std.bytes.Bytes needs { Host } fails { Stop } {
+    let (v, e) = d.editable(mut c, id)?
+    let username = c.trim(asked)
+    if c.length(username) > 500 || std.bytes.count_byte(c.h.get(username), '\n') > 0 {
+        fail c.no("A username is one line, 500 characters at most.")
+    }
+    let old = e.username
+    if !c.h.same(old, username) {
+        e.username = username
+        c.save(v, e, .None)?
+    }
+    changed(c, id, old, username)
+}
+
+/// The 2FA a site uses when it is not a code Vulti holds; no method clears it.
+fn Desk.set_second_factor(mut d: Desk, mut c: Call, id: agent.Text, method: agent.Text, detail: agent.Text) -> std.bytes.Bytes needs { Host } fails { Stop } {
+    let (v, e) = d.allowed_entry(mut c, id)?
+    let known = c.h.empty(method)
+    for m in METHODS { if c.h.is(method, m) { known = true } }
+    if !known { fail c.no("second_factor is one of app, sms, email, key, other") }
+    e.has_factor = !c.h.empty(method)
+    e.method = method
+    e.detail = if e.has_factor { c.trim(detail) } else { agent.NOTHING }
+    c.save(v, e, .None)?
+    let o = begin(c, "login_id", id)
+    second_factor(c, mut o, e)
+    end(move o)
+}
+
+fn Desk.set_label(mut d: Desk, mut c: Call, id: agent.Text, asked: agent.Text) -> std.bytes.Bytes needs { Host } fails { Stop } {
+    let (v, e) = d.allowed_entry(mut c, id)?
+    let .Some(label) = c.one("label", [asked]) else {
+        fail c.no("label is one of finance, work, home, health, shopping, social, entertainment, travel, government, education, other, one of the user's own (24 characters at most), or empty to clear it")
+    }
+    if !c.h.same(e.label, label) {
+        e.label = label
+        c.save(v, e, .None)?
+    }
+    let o = begin(c, "login_id", id)
+    text(mut o, "label", c.h.get(label))
+    end(move o)
+}
+
+/// `add`: one line under the login's notes. `replace`: all of them, only with
+/// `was`, the notes the agent read, so none it has not read is lost.
+fn Desk.note(mut d: Desk, mut c: Call, id: agent.Text, add: Option<agent.Text>, replace: Option<agent.Text>, was: Option<agent.Text>) -> std.bytes.Bytes needs { Host } fails { Stop } {
+    let (v, e) = d.allowed_entry(mut c, id)?
+    if add.is_some() == replace.is_some() { fail c.no("Give add (a line to append) or replace, not both.") }
+    let notes = agent.NOTHING
+    if add is .Some(a) {
+        let line = c.one_line(a)
+        if c.h.empty(line) { fail c.no("Empty note.") }
+        if c.length(line) > NOTE_LINE_MAX { fail c.no("A note line is $NOTE_LINE_MAX characters at most.") }
+        notes = c.one("note_line", [e.notes, line]) ?? e.notes
+    }
+    if replace is .Some(r) {
+        let read = if was is .Some(w) { c.h.same(w, e.notes) } else { false }
+        if !read { fail c.no("Read the notes with vulti_list_logins first and pass them, unchanged, as was: replace is only for notes you have read.") }
+        notes = r
+    }
+    if !c.h.same(notes, e.notes) {
+        e.notes = notes
+        c.save(v, e, .None)?
+    }
+    let o = begin(c, "login_id", id)
+    text(mut o, "notes", c.h.get(notes))
+    end(move o)
+}
+
+/// The words of `t`, one space between them.
+fn Call.one_line(mut c: Call, t: agent.Text) -> agent.Text {
+    let s = c.h.get(t)
+    let out = agent.block(s.len())
+    let i: u64 = 0
+    let gap = false
+    while i < s.len() {
+        let (x, n) = agent.char_at(s, i)
+        if is_space(x) {
+            gap = out.len() > 0
+        } else {
+            if gap { agent.add(mut out, " ") }
+            gap = false
+            agent.add(mut out, s[i..i + n])
+        }
+        i = i + n
+    }
+    c.h.hold(move out)
+}
+
+/// Set aside on every device, not deleted: the user can restore it.
+fn Desk.retire(mut d: Desk, mut c: Call, id: agent.Text) -> std.bytes.Bytes needs { Host } fails { Stop } {
+    let (v, e) = d.allowed_entry(mut c, id)?
+    if e.retired == 0 {
+        d.not_rotating(mut c, id)?
+        c.set_retired(v, e)?
+    }
+    let o = begin(c, "login_id", id)
+    truth(mut o, "retired", true)
+    end(move o)
+}
+
+fn Call.set_retired(mut c: Call, v: Vault, entry: Entry) needs { Host } fails { Stop } {
+    let e = entry
+    e.retired = if c.seconds() > e.updated { c.seconds() } else { e.updated + 1 }
+    c.save(v, e, .None)?
+}
+
+/// One this access's agent made by mistake.
+fn Desk.retire_made(mut d: Desk, mut c: Call, id: agent.Text) -> std.bytes.Bytes needs { Host } fails { Stop } {
+    let v = d.granted(mut c)?
+    if !has(d.made, c.h.get(id)) { fail c.no("Only an entry you made in this access (vulti_move_secret, vulti_convert) can be retired this way.") }
+    let .Some(e) = c.entry(v, id) else { fail c.no("No such entry.") }
+    if e.retired == 0 { c.set_retired(v, e)? }
+    let o = begin(c, "entry_id", id)
+    truth(mut o, "retired", true)
+    end(move o)
+}
+
+// ----------------------------------------------------------------- secrets
+
+fn is_secret_type(c: Call, kind: agent.Text) -> bool {
+    for t in SECRET_TYPES { if c.h.is(kind, t) { return true } }
+    false
+}
+
+fn secret_type(mut c: Call, kind: agent.Text) fails { Stop } {
+    if !is_secret_type(c, kind) { fail c.no("type is one of: Private key, API key, Secure note.") }
+}
+
+/// A new secret key or secure note holding `secret`; its id.
+fn Call.new_secret(mut c: Call, kind: agent.Text, title: agent.Text, secret: agent.Text, notes: agent.Text) -> agent.Text needs { Host } fails { Stop } {
+    let id = c.random(16)
+    c.done("add", [id, kind, c.trim(title), secret, notes, c.number(c.seconds())])?
+    id
+}
+
+/// Text of the agent's own, kept. It cannot read or change it afterwards.
+fn Desk.add_secret(mut d: Desk, mut c: Call, kind: agent.Text, asked: agent.Text, secret: agent.Text) -> std.bytes.Bytes needs { Host } fails { Stop } {
+    let _ = d.granted(mut c)?
+    let title = c.trim(asked)
+    if c.h.empty(title) { fail c.no("It needs a title.") }
+    if c.length(title) > 200 { fail c.no("A title is 200 characters at most.") }
+    if c.h.empty(c.trim(secret)) { fail c.no("Empty note.") }
+    if c.length(secret) > NOTE_MAX { fail c.no("It is $NOTE_MAX characters at most.") }
+    secret_type(mut c, kind)?
+    let made = c.new_secret(kind, title, secret, agent.NOTHING)?
+    let o = begin(c, "entry_id", made)
+    text(mut o, "title", c.h.get(title))
+    text(mut o, "type", c.h.get(kind))
+    end(move o)
+}
+
+/// The title asked for, at most 200 characters, else `fallback`, else `last`.
+fn Call.title(mut c: Call, asked: Option<agent.Text>, fallback: agent.Text, last: str) -> agent.Text {
+    let t = c.cut(c.trim(asked ?? agent.NOTHING), 200)
+    if !c.h.empty(t) { t } else if !c.h.empty(fallback) { fallback } else { c.h.put(last) }
+}
+
+/// What `vulti_move_secret` is asked.
+@derive(Copy) struct Move { kind: agent.Text, from: agent.Text, part: Option<agent.Text>, title: Option<agent.Text>, retire: bool }
+
+/// What a login holds in its notes or its username, or a part of it, into an
+/// entry of its own. The agent passes no value: `part` is text it has already
+/// read.
+fn Desk.move_secret(mut d: Desk, mut c: Call, id: agent.Text, m: Move) -> std.bytes.Bytes needs { Host } fails { Stop } {
+    let code = c.h.is(m.kind, "Code")
+    if !code && !is_secret_type(c, m.kind) { fail c.no("type is one of: Private key, API key, Secure note, Code.") }
+    let (v, e) = d.allowed_entry(mut c, id)?
+    if e.item || e.file { fail c.no("That is not a login.") }
+    let notes = c.h.is(m.from, "notes")
+    if !notes && !c.h.is(m.from, "username") { fail c.no("from is notes or username.") }
+    d.not_rotating(mut c, id)?
+    let whole_field = if notes { e.notes } else { e.username }
+    let moved = whole_field
+    if m.part is .Some(p) {
+        if !c.h.empty(p) {
+            if find(c.h.get(whole_field), c.h.get(p), 0).is_none() {
+                fail c.no_as("part is not in the login's %: pass text exactly as vulti_list_logins gave it.", [m.from])
+            }
+            moved = p
+        }
+    }
+    if c.h.empty(c.trim(moved)) { fail c.no_as("Nothing to move: the % is empty.", [m.from]) }
+    let characters = c.length(moved)
+    if code {
+        e.notes = c.move_code(v, e, moved, m)?
+        let o = begin(c, "login_id", id)
+        text(mut o, "type", c.h.get(m.kind))
+        whole(mut o, "moved_characters", characters)
+        truth(mut o, "notes_left", !c.h.empty(e.notes))
+        return end(move o)
+    }
+    // The username is not in the title when it was the secret.
+    let named = c.joined([e.host, if notes { e.username } else { agent.NOTHING }], " · ")
+    let title = c.title(m.title, named, "Moved from a login")
+    let made = c.new_secret(m.kind, title, moved, agent.NOTHING)?
+    put(mut d.made, c.h.get(made))
+    let is_changed = false
+    if notes {
+        let left = c.without(whole_field, moved)
+        is_changed = !c.h.same(left, e.notes)
+        e.notes = left
+    } else if !m.retire {
+        // A password saved as the username: it leaves it, empty until the user
+        // puts the real one in.
+        let left = c.trim(c.replaced(whole_field, moved, ""))
+        is_changed = !c.h.same(left, e.username)
+        e.username = left
+    }
+    let retired = e.retired != 0
+    if m.retire && !retired {
+        c.set_retired(v, e)?
+        retired = true
+    } else if is_changed {
+        c.save(v, e, .None)?
+    }
+    let o = begin(c, "entry_id", made)
+    text(mut o, "title", c.h.get(title))
+    text(mut o, "type", c.h.get(m.kind))
+    whole(mut o, "moved_characters", characters)
+    truth(mut o, "notes_left", !c.h.empty(e.notes))
+    truth(mut o, "retired", retired)
+    truth(mut o, "username_cleared", !notes && !m.retire && c.h.empty(e.username))
+    end(move o)
+}
+
+/// A 2FA setup key in the notes becomes the login's own code, which Vulti then
+/// fills. Gives the notes that are left.
+fn Call.move_code(mut c: Call, v: Vault, entry: Entry, moved: agent.Text, m: Move) -> agent.Text needs { Host } fails { Stop } {
+    let e = entry
+    if !c.h.is(m.from, "notes") { fail c.no("A code is moved from the notes.") }
+    if m.retire { fail c.no("A code stays with its login: retire is not taken with Code.") }
+    if e.code { fail c.no("The login has a code already: nothing was moved.") }
+    let .Some(k) = c.setup_key(moved, e.host, e.username) else {
+        fail c.no("That is not a 2FA setup key (base32, 16 characters or more, or an otpauth:// address): nothing was moved.")
+    }
+    e.notes = c.without(e.notes, moved)
+    c.save(v, e, .Some(k))?
+    e.notes
+}
+
+/// An `otpauth://` address, or a base32 key of 16 characters or more; which,
+/// and it. `.None` for anything else, so a password or a word never becomes a
+/// code. The core reads both.
+fn Call.setup_key(mut c: Call, t: agent.Text, issuer: agent.Text, account: agent.Text) -> Option<(str, agent.Text)> needs { Host } {
+    let it = c.trim(t)
+    let scheme = "otpauth://"
+    let uri = {
+        let s = c.h.get(it)
+        s.len() >= scheme.len() && std.text.eq_ignore_ascii_case(std.text.from_utf8_lossy(s[..scheme.len()]), scheme)
+    }
+    if uri { return if c.one("is_code", [c.h.put("uri"), it, issuer, account]).is_some() { .Some(("uri", it)) } else { .None } }
+    let key = agent.block(c.h.get(it).len())
+    for b in c.h.get(it) {
+        if b == ' ' || b == '-' { continue }
+        key.push_byte(if b >= 'a' && b <= 'z' { b - 32 } else { b })
+    }
+    while key.len() > 0 && key.byte(key.len() - 1) == '=' { key.truncate_zeroize(key.len() - 1) }
+    let base32 = key.len() >= 16
+    for i in 0..key.len() {
+        let b = key.byte(i)
+        if !((b >= 'A' && b <= 'Z') || (b >= '2' && b <= '7')) { base32 = false }
+    }
+    let held = c.h.hold(move key)
+    if base32 && c.one("is_code", [c.h.put("key"), held, issuer, account]).is_some() { .Some(("key", held)) } else { .None }
+}
+
+/// A login that is not a web account (a wallet's or a network's password) as a
+/// secret key or secure note: its password, username, site and notes go with
+/// it, and the login is retired.
+fn Desk.convert(mut d: Desk, mut c: Call, id: agent.Text, kind: agent.Text, asked: Option<agent.Text>) -> std.bytes.Bytes needs { Host } fails { Stop } {
+    secret_type(mut c, kind)?
+    let (v, e) = d.editable(mut c, id)?
+    if !e.password { fail c.no("The login has no password to convert.") }
+    let fallback = if c.h.empty(e.label) { c.joined([e.host, e.username], " · ") } else { e.label }
+    let title = c.title(asked, fallback, "Converted login")
+    let username = c.line("Username: %", e.username)
+    let site = c.line("Site: %", e.host)
+    let about = c.joined([username, site], "\n")
+    let rest = c.joined([about, e.notes], "\n\n")
+    let password = c.nth_password(id, 0)?
+    let secret = if c.h.is(kind, SECURE_NOTE) { c.joined([c.line("Password: %", password), rest], "\n\n") } else { password }
+    let made = c.new_secret(kind, title, secret, rest)?
+    put(mut d.made, c.h.get(made))
+    c.set_retired(v, e)?
+    let o = begin(c, "entry_id", made)
+    text(mut o, "title", c.h.get(title))
+    text(mut o, "type", c.h.get(kind))
+    text(mut o, "login_id", c.h.get(id))
+    truth(mut o, "retired", true)
+    end(move o)
+}
+
+/// `form` with `value`, or nothing when that is empty.
+fn Call.line(mut c: Call, form: str, value: agent.Text) -> agent.Text { if c.h.empty(value) { value } else { c.h.say(form, [value]) } }

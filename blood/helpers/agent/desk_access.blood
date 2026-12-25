@@ -1,0 +1,407 @@
+// The access: what the user allowed, its end, the question on a new site, and
+// the list of the logins allowed.
+namespace agent.desk
+
+/// A login of the vault, with what is wrong with it.
+@derive(Copy) struct Row { e: Entry, age: u64, weak: bool, reused: bool, old: bool }
+
+fn Row.problems(r: Row) -> u64 { (if r.weak { 1u64 } else { 0 }) + (if r.reused { 1u64 } else { 0 }) + (if r.old { 1u64 } else { 0 }) }
+
+/// What `vulti_list_logins` shows.
+@derive(Copy) struct Filter { site: agent.Text, label: agent.Text, problem: agent.Text, offset: i64 = 0, limit: i64 = 50 }
+
+fn Filter.all() -> Filter { Filter { site: agent.NOTHING, label: agent.NOTHING, problem: agent.NOTHING } }
+
+/// The logins an agent can be allowed, by site, username and id.
+fn Call.logins(mut c: Call, v: Vault) -> Vec<Row> needs { Host } {
+    let now = c.seconds()
+    let ask = [c.number(now)].to_vec()
+    let all: Vec<Row> = []
+    for e in v.entries {
+        if !is_login(v, e) { continue }
+        ask.push(e.id)
+        all.push(Row { e, age: (if now > e.updated { now - e.updated } else { 0 }) / 86400, weak: false, reused: false, old: false })
+    }
+    let got = c.core("health", ask)
+    for i in 0..all.len() {
+        if i >= got.all.len() { break }
+        let is = c.h.get(got.all[i])
+        all[i].weak = flag(is, 'w')
+        all[i].reused = flag(is, 'r')
+        all[i].old = flag(is, 'o')
+    }
+    all.sort_by { (a: Row, b: Row) -> Ordering => by_name(c, a, b) }
+    all
+}
+
+fn by_name(c: Call, a: Row, b: Row) -> Ordering {
+    order(c.h.get(a.e.host), c.h.get(b.e.host)).then(order(c.h.get(a.e.username), c.h.get(b.e.username))).then(order(c.h.get(a.e.id), c.h.get(b.e.id)))
+}
+
+/// Worst first: most problems, then weak before reused before old, then the one
+/// longest unchanged.
+fn worst_first(c: Call, a: Row, b: Row) -> Ordering {
+    b.problems().cmp(a.problems()).then(ones(b.weak).cmp(ones(a.weak))).then(ones(b.reused).cmp(ones(a.reused)))
+        .then(ones(b.old).cmp(ones(a.old))).then(b.age.cmp(a.age)).then(by_name(c, a, b))
+}
+
+fn ones(b: bool) -> u64 { if b { 1 } else { 0 } }
+
+/// Where an agent is told to start: the login page as it is shown when that is
+/// on the login's own site, else the site's root; never the stored text.
+fn Call.start_page(mut c: Call, e: Entry) -> Option<agent.Text> needs { Host } {
+    let host = c.one("clean", [e.host]) ?? agent.NOTHING
+    if e.has_page {
+        let site = c.site_of(host)
+        if c.one("login_page", [e.page, host]) is .Some(p) {
+            let there = c.one("clean", [p]) ?? agent.NOTHING
+            if site.is_some() && same(c, c.site_at(there), site) { return .Some(p) }
+        }
+    }
+    c.one("change_url", [e.host])
+}
+
+fn second_factor(c: Call, mut o: std.bytes.Bytes, e: Entry) {
+    if !e.has_factor { return }
+    text(mut o, "second_factor", c.h.get(e.method))
+    text(mut o, "second_factor_detail", c.h.get(e.detail))
+}
+
+/// Counts of all `rows`, then one page of those `f` picks, worst first: a vault
+/// can hold hundreds, too many for an agent at once. Not closed yet.
+fn Call.listing(mut c: Call, rows: Vec<Row>, f: Filter) -> std.bytes.Bytes needs { Host } fails { Stop } {
+    let (weak, reused, old, fine): (u64, u64, u64, u64) = (0, 0, 0, 0)
+    for r in rows {
+        weak = weak + ones(r.weak)
+        reused = reused + ones(r.reused)
+        old = old + ones(r.old)
+        fine = fine + ones(r.problems() == 0)
+    }
+    let site = c.one("lower", [c.trim(f.site)]) ?? agent.NOTHING
+    let unlabelled = c.h.is(f.label, "none")
+    let label = agent.NOTHING
+    if !unlabelled && !c.h.empty(f.label) {
+        label = c.one("label", [f.label]) ?? agent.NOTHING
+        if c.h.empty(label) { fail c.no("label is none or a label of 24 characters at most") }
+        label = c.one("lower", [label]) ?? agent.NOTHING
+    }
+    let problem = c.h.get(f.problem)
+    let known = problem.is_empty()
+    for p in ["any", "weak", "reused", "old"] { if std.bytes.eq(problem, p) { known = true } }
+    if !known { fail c.no("problem is any, weak, reused or old") }
+    let (any, is_weak, is_reused, is_old) = (c.h.is(f.problem, "any"), c.h.is(f.problem, "weak"), c.h.is(f.problem, "reused"), c.h.is(f.problem, "old"))
+    let picked: Vec<Row> = []
+    for r in rows {
+        if (any && r.problems() == 0) || (is_weak && !r.weak) || (is_reused && !r.reused) || (is_old && !r.old) { continue }
+        if unlabelled && !c.h.empty(r.e.label) { continue }
+        if !c.h.empty(label) && !c.h.same(c.one("lower", [r.e.label]) ?? agent.NOTHING, label) { continue }
+        if !c.h.empty(site) {
+            let host = c.one("lower", [r.e.host]) ?? agent.NOTHING
+            if find(c.h.get(host), c.h.get(site), 0).is_none() { continue }
+        }
+        picked.push(r)
+    }
+    picked.sort_by { (a: Row, b: Row) -> Ordering => worst_first(c, a, b) }
+    let offset = std.num.clamp(f.offset, 0, 2147483647).to_u64()
+    let limit = std.num.clamp(f.limit, 1, 200).to_u64()
+
+    let o = agent.block(4096)
+    agent.add(mut o, "{\"counts\":{\"allowed\":${rows.len()},\"weak\":$weak,\"reused\":$reused,\"old\":$old,\"fine\":$fine},\"matching\":${picked.len()},\"logins\":[")
+    let next = offset
+    while next < picked.len() && next < offset + limit {
+        let r = picked[next]
+        agent.add(mut o, if next > offset { ",{" } else { "{" })
+        text(mut o, "login_id", c.h.get(r.e.id))
+        text(mut o, "site", c.h.get(r.e.host))
+        text(mut o, "username", c.h.get(r.e.username))
+        whole(mut o, "password_age_days", r.age)
+        truth(mut o, "weak", r.weak)
+        truth(mut o, "reused", r.reused)
+        truth(mut o, "old", r.old)
+        if c.start_page(r.e) is .Some(url) { text(mut o, "start_url", c.h.get(url)) }
+        second_factor(c, mut o, r.e)
+        text(mut o, "label", c.h.get(r.e.label))
+        text(mut o, "notes", c.h.get(r.e.notes))
+        agent.add(mut o, "}")
+        next = next + 1
+    }
+    agent.add(mut o, "]")
+    if next < picked.len() { whole(mut o, "next_offset", next) }
+    // Open yet: the caller closes it.
+    o
+}
+
+/// The vault, while the access holds.
+fn Desk.granted(mut d: Desk, mut c: Call) -> Vault needs { Host } fails { Stop } {
+    if !d.given { fail c.no(NO_ACCESS) }
+    if c.now >= d.grant.until {
+        d.end(mut c)
+        fail c.no("Access ended: its time ran out. Ask again.")
+    }
+    let .Some(v) = c.read() else { fail c.no(LOCKED) }
+    let away: Vec<str> = []
+    if d.grant.session == .Some(v.session) {
+        away = d.drop_unfilled(if c.now > ABANDON_MS { c.now - ABANDON_MS } else { 0 })
+    } else if std.bytes.eq(d.grant.vault, c.h.get(v.id)) {
+        // Unlocked again: the rotations from before the lock end. What a form
+        // got stays a pending save for the user.
+        d.grant.session = .Some(v.session)
+        away = d.drop_unfilled(NEVER)
+        d.clear_rotations()
+    } else {
+        d.end(mut c)
+        fail c.no("Access ended: another vault is open. Ask again.")
+    }
+    c.throw_away(mut v, away)
+    v
+}
+
+/// Ends the access. A new password no form got is thrown away: the site has the
+/// old one. One that a form got stays a pending save.
+fn Desk.end(mut d: Desk, mut c: Call) needs { Host } {
+    if !d.given && d.rotations.is_empty() { return }
+    let away = d.drop_unfilled(NEVER)
+    d.no_grant()
+    d.clear_rotations()
+    d.made = []
+    d.changed = true
+    if c.read() is .Some(v) {
+        let there = v
+        c.throw_away(mut there, away)
+    }
+}
+
+/// Asks the user which logins the agent may change.
+fn Desk.request_access(mut d: Desk, mut c: Call, reason: agent.Text) needs { Host } fails { Stop } {
+    let .Some(v) = c.read() else { fail c.no(LOCKED) }
+    let all = c.logins(v)
+    if all.is_empty() { fail c.no("This vault has no logins with a password.") }
+    if d.asking { fail c.no(NOT_GIVEN) }
+    let q = agent.block(4096)
+    field(mut q, "ask")
+    field(mut q, c.h.get(c.cut(reason, 500)))
+    for r in all {
+        for t in [r.e.id, r.e.host, r.e.username] { field(mut q, c.h.get(t)) }
+        field(mut q, "${r.age}")
+        field(mut q, "${if r.weak { "w" } else { "" }}${if r.reused { "r" } else { "" }}${if r.old { "o" } else { "" }}${if r.e.has_factor { "2" } else { "" }}")
+        field(mut q, c.h.get(c.start_page(r.e) ?? agent.NOTHING))
+        for t in [r.e.method, r.e.detail, r.e.label, r.e.notes] { field(mut q, c.h.get(t)) }
+    }
+    c.vault = move v
+    c.rows = move all
+    d.asks(mut c, .Access, move q)
+}
+
+/// One question on the screen at a time: this call's.
+fn Desk.asks(mut d: Desk, mut c: Call, wants: Wants, move q: std.bytes.Bytes) {
+    d.asking = true
+    c.asking = true
+    c.wants = wants
+    c.question = move q
+}
+
+/// The user's answer: how many minutes, and which logins.
+fn Desk.access_given(mut d: Desk, mut c: Call, got: Got) -> std.bytes.Bytes needs { Host } fails { Stop } {
+    if !got.ok || got.all.len() < 2 { fail c.no(NOT_GIVEN) }
+    let v = std.mem.replace(mut c.vault, Vault.none())
+    // It may have locked while the user read.
+    let .Some(after) = c.read() else { fail c.no(LOCKED) }
+    if after.session != v.session { fail c.no(LOCKED) }
+    // Only what was offered can be picked, and as the user saw it: before the
+    // question, not after it.
+    let rows: Vec<Row> = []
+    for r in c.rows { if c.among(got.all[1..], r.e.id) { rows.push(r) } }
+    let until = c.now + std.num.clamp(c.h.int(got.all[0]), 1, MAX_MINUTES.to_i64()).to_u64() * 60000
+    d.grants = d.grants + 1
+    let logins: Vec<Allowed> = []
+    for r in rows { put_allowed(mut logins, d.allow(mut c, v, r.e)) }
+    let same_unlock = d.given && d.grant.session == .Some(v.session)
+    // The rotations of the logins picked again go on. The others end, and so do
+    // those from before a lock: their passwords are wiped.
+    let away: Vec<str> = []
+    let on = Vec.new_linear<Rotation>()
+    for r in move std.mem.replace(mut d.rotations, Vec.new_linear<Rotation>()) {
+        if same_unlock && index_of(logins, r.login).is_some() {
+            on.push_linear(move r)
+        } else {
+            if r.open() && !r.site_may_have_it() { away.push(r.record.clone()) }
+            Rotation.wipe(move r)
+        }
+    }
+    std.Vec.drain_with(move std.mem.replace(mut d.rotations, move on)) { move r => Rotation.wipe(move r) }
+    let vault = std.bytes.Bytes.new()
+    vault.push_bytes(c.h.get(v.id))
+    d.grant = Grant { number: d.grants, logins: move logins, until, vault: move vault, session: .Some(v.session) }
+    d.given = true
+    d.made = []
+    d.changed = true
+    c.throw_away(mut after, away)
+    let o = c.listing(rows, Filter.all())?
+    text(mut o, "until", utc(until / 1000))
+    end(move o)
+}
+
+/// `e` as the user allows it now.
+fn Desk.allow(mut d: Desk, mut c: Call, v: Vault, e: Entry) -> Allowed needs { Host } {
+    let id = c.own(e.id)
+    let sites: Vec<str> = []
+    if index_of(d.moved, id) is .Some(i) {
+        let here = c.site_of(e.host)
+        let away = if here is .Some(s) { !has(d.moved[i].sites, c.h.get(s)) } else { false }
+        if away {
+            // Its alternate sites are the user's: no tool adds one.
+            for s in d.moved[i].sites { put(mut sites, s) }
+            for k in e.from..e.to { if c.site_at(v.alts[k]) is .Some(s) { put(mut sites, c.h.get(s)) } }
+            return Allowed { id, site: d.moved[i].site.clone(), username: d.moved[i].username.clone(), sites, confirmed: [], refused: [] }
+        }
+        d.settled(id)
+    }
+    for s in c.sites_of(v, e) { put(mut sites, c.h.get(s)) }
+    Allowed { id, site: c.own(e.host), username: c.own(e.username), sites, confirmed: [], refused: [] }
+}
+
+/// The login is where the user has it.
+fn Desk.settled(mut d: Desk, login: [u8]) {
+    d.moved.retain { a => !std.bytes.eq(a.id, login) }
+}
+
+/// A copy that is remembered: for what is no secret.
+fn Call.own(c: Call, t: agent.Text) -> str { std.text.from_utf8_lossy(c.h.get(t)) }
+
+/// A login the user allowed.
+fn Desk.allowed_entry(mut d: Desk, mut c: Call, id: agent.Text) -> (Vault, Entry) needs { Host } fails { Stop } {
+    let v = d.granted(mut c)?
+    if d.allowed(c.h.get(id)).is_none() { fail c.no(NOT_ALLOWED) }
+    let .Some(e) = c.entry(v, id) else { fail c.no(NO_LOGIN) }
+    (move v, e)
+}
+
+/// One to change, with no rotation open: that would put the site and the
+/// username back as they were.
+fn Desk.editable(mut d: Desk, mut c: Call, id: agent.Text) -> (Vault, Entry) needs { Host } fails { Stop } {
+    let (v, e) = d.allowed_entry(mut c, id)?
+    if e.item || e.file { fail c.no(NO_LOGIN) }
+    d.not_rotating(mut c, id)?
+    (move v, e)
+}
+
+fn Desk.not_rotating(d: Desk, mut c: Call, id: agent.Text) fails { Stop } {
+    if d.holds(c.h.get(id)) { fail c.no("A rotation of this login is open: commit or abort it first.") }
+}
+
+fn Desk.list_logins(mut d: Desk, mut c: Call, f: Filter) -> std.bytes.Bytes needs { Host } fails { Stop } {
+    let v = d.granted(mut c)?
+    let rows: Vec<Row> = []
+    for r in c.logins(v) { if d.allowed(c.h.get(r.e.id)).is_some() { rows.push(r) } }
+    end(move c.listing(rows, f)?)
+}
+
+// ------------------------------------------------------------- a new site
+
+/// The sites `c.sites` are to be looked at for: the login's own, from `host`,
+/// then those of its alternate sites whose pages asked while it was armed and
+/// got nothing because the user has yet to allow them.
+fn Desk.new_sites(d: Desk, mut c: Call, v: Vault, login: agent.Text, host: agent.Text) needs { Host } {
+    c.login = login
+    c.sites = []
+    c.at = 0
+    c.answered = false
+    if c.site_of(host) is .Some(s) { c.sites.push((s, true)) }
+    if c.entry(v, login) is .Some(e) {
+        for s in c.sites_of(v, e) {
+            for r in d.rotations {
+                if std.bytes.eq(r.login, c.h.get(login)) && has(r.needs, c.h.get(s)) {
+                    c.sites.push((s, false))
+                    break
+                }
+            }
+        }
+    }
+}
+
+/// Whether the password of `c.login` may go to the sites in `c.sites`: asks the
+/// user about each that is new, and gives `false` while it waits for them. The
+/// question can take minutes: `c.answered` if there was one, and everything
+/// read before it is to be read again.
+fn Desk.confirm(mut d: Desk, mut c: Call) -> bool needs { Host } fails { Stop } {
+    while c.at < c.sites.len() {
+        let (site, own) = c.sites[c.at]
+        let .Some(i) = d.allowed(c.h.get(c.login)) else { fail c.no(NOT_ALLOWED) }
+        let a = d.grant.logins[i]
+        if a.may_fill_on(c.h.get(site)) {
+            c.at = c.at + 1
+            continue
+        }
+        if has(a.refused, c.h.get(site)) {
+            if own { fail c.not_allowed_on(a.site, site) }
+            c.at = c.at + 1
+            continue
+        }
+        c.number = d.grant.number
+        if d.asking {
+            d.confirmed(mut c, .None)?
+            continue
+        }
+        // The names the user knew when they gave the access: the agent can
+        // change a login's.
+        let q = agent.block(256)
+        field(mut q, "confirm")
+        field(mut q, a.username)
+        field(mut q, a.site)
+        field(mut q, c.h.get(site))
+        d.asks(mut c, .Site, move q)
+        return false
+    }
+    true
+}
+
+/// The user said yes, no, or nothing.
+fn Desk.confirmed(mut d: Desk, mut c: Call, answer: Option<bool>) needs { Host } fails { Stop } {
+    let (site, own) = c.sites[c.at]
+    c.answered = true
+    // The access may have ended meanwhile, and the login moved.
+    let v = d.granted(mut c)?
+    let there = if c.entry(v, c.login) is .Some(e) { c.among(c.sites_of(v, e), site) } else { false }
+    let at = d.allowed(c.h.get(c.login))
+    if !there || d.number() != c.number || at.is_none() { fail c.no("The access or the login changed while the user was asked. Ask again.") }
+    let i = at ?? 0
+    let was = d.grant.logins[i].site.clone()
+    if answer == .Some(true) { put(mut d.grant.logins[i].confirmed, c.h.get(site)) }
+    if answer == .Some(false) { put(mut d.grant.logins[i].refused, c.h.get(site)) }
+    if answer.is_some() { d.changed = true }
+    if answer == .Some(true) && own {
+        d.settled(c.h.get(c.login))
+    }
+    if own && answer == .Some(false) { fail c.not_allowed_on(was, site) }
+    if own && answer.is_none() {
+        let old = c.h.put(was)
+        fail c.no_as("Nothing is filled yet: this login was on % when the user gave you access, and is on % now. Only the user can allow its password on a new site, in the Vulti app, and they have not. Ask them, then call this again.", [old, site])
+    }
+    c.at = c.at + 1
+}
+
+fn Call.not_allowed_on(mut c: Call, was: str, site: agent.Text) -> Stop {
+    let old = c.h.put(was)
+    c.no_as("The user did not allow this login to be filled on %: it was on % when they gave you access. They are not asked again in this access. Tell them, and leave it.", [site, old])
+}
+
+/// `2026-12-25T09:30:00Z`.
+fn utc(seconds: u64) -> str {
+    // Days since 1 March of year 0 (H. Hinnant's days-to-civil).
+    let days = seconds / 86400 + 719468
+    let (era, day) = (days / 146097, days % 146097)
+    let year = (day - day / 1460 + day / 36524 - day / 146096) / 365
+    day = day - (365 * year + year / 4 - year / 100)
+    let month = (5 * day + 2) / 153
+    day = day - (153 * month + 2) / 5 + 1
+    month = if month < 10 { month + 3 } else { month - 9 }
+    year = era * 400 + year + ones(month <= 2)
+    let s = seconds % 86400
+    "${digits(year, 4)}-${digits(month, 2)}-${digits(day, 2)}T${digits(s / 3600, 2)}:${digits(s / 60 % 60, 2)}:${digits(s % 60, 2)}Z"
+}
+
+fn digits(n: u64, least: u64) -> str {
+    let s = "$n"
+    while s.len() < least { s = "0$s" }
+    s
+}

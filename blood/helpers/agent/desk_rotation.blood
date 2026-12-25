@@ -1,0 +1,439 @@
+// The rotations. For each login: `start` makes a new password and keeps it as a
+// pending save from then on, so a password the site took is never lost; `arm`
+// lets the next form on the login's site be filled, once, within two minutes;
+// `commit` makes the pending save the login's password; `abort` drops it, unless
+// the site may have it. And the saves that wait.
+namespace agent.desk
+
+const NO_ROTATION: str = "No such rotation."
+
+/// Not closed yet.
+fn Desk.rotation_json(d: Desk, mut c: Call, i: u64) -> std.bytes.Bytes needs { Host } {
+    let r = d.rotations[i]
+    let url = c.one("change_url", [c.h.put(r.host)])
+    let o = begin(c, "rotation_id", c.h.put(r.id))
+    text(mut o, "login_id", r.login)
+    text(mut o, "site", r.host)
+    text(mut o, "username", r.username)
+    text(mut o, "state", word(r.state))
+    text(mut o, "form", if r.change { "change" } else { "login" })
+    if r.report is .Some(f) {
+        name(mut o, "filled")
+        agent.add(mut o, "{")
+        agent.add(mut o, "\"username\":${f.username},\"current_password\":${f.current},\"new_password_fields\":${f.new},\"code\":${f.code}")
+        if f.reason is .Some(why) { text(mut o, "reason", why) }
+        if f.after is .Some(a) {
+            agent.add(mut o, ",\"after_submit\":{\"left_form\":${a.left_form},\"error_shown\":${a.error_shown},\"asks_code\":${a.asks_code}}")
+        }
+        agent.add(mut o, "}")
+    }
+    if r.check {
+        text(mut o, "kind", "sign-in check")
+    } else if r.state == .Aborted {
+        text(mut o, "new_password", if r.kept_for_review { "kept in Review for the user" } else { "dropped" })
+    }
+    if !r.asked_from.is_empty() { texts(mut o, "other_sites_asked", r.asked_from) }
+    if !r.needs.is_empty() { texts(mut o, "needs_confirmation", r.needs) }
+    if r.kept_for_review {
+        text(mut o, "kept_for_review", "The site's change form had this new password, so the site may have it: Vulti keeps it in Review for the user to settle (Discard, or The site took it). Tell the user which login.")
+    }
+    if url is .Some(u) { text(mut o, "start_url", c.h.get(u)) }
+    end(move o)
+}
+
+fn Desk.rotation(d: Desk, mut c: Call, id: agent.Text) -> u64 fails { Stop } {
+    if d.find(c.h.get(id)) is .Some(i) { i } else { fail c.no(NO_ROTATION) }
+}
+
+fn Desk.still_open(d: Desk, mut c: Call, i: u64) fails { Stop } {
+    if !d.rotations[i].open() { fail c.no("That rotation is ${word(d.rotations[i].state)}.") }
+}
+
+/// A new rotation or check, not armed.
+fn Desk.begun(mut d: Desk, c: Call, id: agent.Text, e: Entry, current: agent.Text, new: agent.Text, record: agent.Text, check: bool) -> u64 {
+    d.rotations.push_linear(Rotation {
+        id: c.own(id), login: c.own(e.id), host: c.own(e.host), username: c.own(e.username),
+        current: secret(c.h.get(current)), new: secret(c.h.get(new)), record: c.own(record),
+        state: .Started, change: !check, armed_until: 0, report: .None, asked_from: [], needs: [], started_at: c.now,
+        change_filled: false, unreported: 0, kept_for_review: false, check,
+    })
+    d.rotations.len() - 1
+}
+
+/// In a block of its own, which never moves.
+fn secret(s: [u8]) -> std.bytes.Bytes {
+    let b = agent.block(s.len())
+    b.push_bytes(s)
+    b
+}
+
+fn password_index(mut c: Call, index: i64) -> u64 fails { Stop } {
+    if index < 0 || index > 4 { fail c.no("password_index is 0 to 4.") }
+    index.to_u64()
+}
+
+// ------------------------------------------------------------------- start
+
+/// The password the agent asked for. The host makes it.
+@derive(Copy) struct Wanted { characters: bool, length: Option<i64>, symbols: bool }
+
+/// `index`: which password the site still has, 0 the login's, 1 the one before
+/// it (a new one was kept in Vulti but never reached the site), up to 4. The
+/// fills use that one as the current password.
+fn Desk.start(mut d: Desk, mut c: Call, id: agent.Text, w: Wanted, index: i64) needs { Host } fails { Stop } {
+    let nth = password_index(mut c, index)?
+    let (v, e) = d.allowed_entry(mut c, id)?
+    c.number = d.number()
+    if c.h.empty(e.host) || !e.password { fail c.no(NO_LOGIN) }
+    c.current = c.nth_password(id, nth)?
+    d.end_checks(c.h.get(id))
+    let earlier: Vec<str> = []
+    for r in d.rotations { if r.holds(c.h.get(id)) { earlier.push(r.id.clone()) } }
+    for r in earlier {
+        let t = c.h.put(r)
+        let i = d.rotation(mut c, t)?
+        // The site may have the new password already.
+        if d.rotations[i].state == .Filled || d.rotations[i].site_may_have_it() {
+            fail c.no_as("Rotation % for this login has filled a form: commit or abort it first.", [t])
+        }
+        d.settle(mut c, mut v, t, false)?
+    }
+    c.login = id
+    c.vault = move v
+    let q = agent.block(64)
+    field(mut q, "password")
+    field(mut q, if w.characters { "1" } else { "0" })
+    field(mut q, if w.length is .Some(n) { "${std.num.clamp(n, 0, 1000)}" } else { "" })
+    field(mut q, if w.symbols { "1" } else { "0" })
+    c.question = move q
+    c.wants = .Password
+}
+
+/// The new password is made: held as a locked Add for the same site and
+/// username (kept, it changes only the password), marked on every device: the
+/// site has not taken it yet.
+fn Desk.password_made(mut d: Desk, mut c: Call, got: Got) needs { Host } fails { Stop } {
+    if !got.ok || got.all.is_empty() { fail Stop.Failed }
+    c.new = got.all[0]
+    let .Some(e) = c.entry(c.vault, c.login) else { fail c.no(NO_LOGIN) }
+    let id = c.random(16)
+    let q = agent.block(512)
+    field(mut q, "propose")
+    for t in [id, e.host, e.username, c.new] { field(mut q, c.h.get(t)) }
+    field(mut q, if e.quick { "1" } else { "0" })
+    field(mut q, "${c.seconds()}")
+    c.question = move q
+    c.wants = .Proposal
+}
+
+/// It is a pending save now.
+fn Desk.proposed(mut d: Desk, mut c: Call, got: Got) -> std.bytes.Bytes needs { Host } fails { Stop } {
+    if got.locked { fail c.no(LOCKED) }
+    if !got.ok || got.all.len() < 3 { fail Stop.Failed }
+    let after = c.vault_of(got.all)
+    let mine: Option<Pending> = .None
+    for p in after.pending {
+        if mine.is_none() && c.among(after.matches[p.from..p.to], c.login) && c.one("pending_same", [p.record, c.new]).is_some() { mine = .Some(p) }
+    }
+    let .Some(p) = mine else { fail c.no("Vulti could not hold the new password; nothing was changed.") }
+    // Meanwhile the access may have ended, or another call begun one.
+    let login = c.own(c.login)
+    if d.number() != c.number || !d.given || after.session != c.vault.session || d.allowed(login).is_none() || d.holds(login) {
+        c.throw_away(mut after, [c.own(p.record)])
+        fail c.no("The access or the login changed meanwhile; nothing was started. Ask again.")
+    }
+    let .Some(e) = c.entry(c.vault, c.login) else { fail c.no(NO_LOGIN) }
+    let i = d.begun(c, c.random(8), e, c.current, c.new, p.record, false)
+    d.changed = true
+    d.rotation_json(mut c, i)
+}
+
+// --------------------------------------------------------- a sign-in check
+
+/// One sign-in fill in the next two minutes with a password Vulti holds: the
+/// login's, an earlier one, or its newest pending save's. It tells which one
+/// the site takes. `.None`: it waits for the user.
+fn Desk.check_signin(mut d: Desk, mut c: Call, id: agent.Text, index: i64, pending: bool) -> Option<std.bytes.Bytes> needs { Host } fails { Stop } {
+    c.index = password_index(mut c, index)?
+    c.pending = pending
+    c.login = id
+    let (v, e) = d.password_for(mut c)?
+    d.new_sites(mut c, v, id, e.host)
+    d.checked(mut c, .Some(e))?
+}
+
+/// The login, and in `c.current` the password a sign-in check fills.
+fn Desk.password_for(mut d: Desk, mut c: Call) -> (Vault, Entry) needs { Host } fails { Stop } {
+    let (v, e) = d.allowed_entry(mut c, c.login)?
+    if c.h.empty(e.host) || e.item || e.file { fail c.no(NO_LOGIN) }
+    if d.holds(c.h.get(c.login)) { fail c.no("A rotation of this login is open: use its own vulti_arm_fill.") }
+    if !c.pending {
+        c.current = c.nth_password(c.login, c.index)?
+        return (move v, e)
+    }
+    // The newest; the first of two as new.
+    let newest: Option<Pending> = .None
+    for p in v.pending {
+        if p.retire || !p.password { continue }
+        let its = if d.login_of(mut c, v, p) is .Some(l) { c.h.same(l, c.login) } else { false }
+        if its && (if newest is .Some(n) { p.saved_at > n.saved_at } else { true }) { newest = .Some(p) }
+    }
+    let .Some(p) = newest else { fail c.no("This login has no pending new password.") }
+    c.current = c.one("pending_password", [p.record]) ?? agent.NOTHING
+    (move v, e)
+}
+
+/// `e`: the login as it was read, when nothing was asked since.
+fn Desk.checked(mut d: Desk, mut c: Call, e: Option<Entry>) -> Option<std.bytes.Bytes> needs { Host } fails { Stop } {
+    if !d.confirm(mut c)? {
+        return .None
+    }
+    let it = e
+    if c.answered {
+        let (_, again) = d.password_for(mut c)?
+        it = .Some(again)
+    }
+    let .Some(login) = it else { fail Stop.Failed }
+    let id = c.random(8)
+    d.end_checks(c.h.get(c.login))
+    let i = d.begun(c, id, login, c.current, agent.NOTHING, agent.NOTHING, true)
+    d.rotations[i].state = .Armed
+    d.rotations[i].armed_until = c.now + ARM_MS
+    .Some(d.rotation_json(mut c, i))
+}
+
+// --------------------------------------------------------------------- arm
+
+/// The next form on the login's site is filled, once, within two minutes.
+/// `.None`: it waits for the user.
+fn Desk.arm(mut d: Desk, mut c: Call, id: agent.Text, form: agent.Text) -> Option<std.bytes.Bytes> needs { Host } fails { Stop } {
+    let v = d.granted(mut c)?
+    c.rotation = id
+    c.change = c.h.is(form, "change")
+    let i = d.ready(mut c, c.change || c.h.is(form, "login"))?
+    let (login, host) = (c.h.put(d.rotations[i].login), c.h.put(d.rotations[i].host))
+    d.new_sites(mut c, v, login, host)
+    d.armed(mut c)?
+}
+
+fn Desk.ready(d: Desk, mut c: Call, known: bool) -> u64 fails { Stop } {
+    let i = d.rotation(mut c, c.rotation)?
+    d.still_open(mut c, i)?
+    if d.rotations[i].check { fail c.no("That is a sign-in check: call vulti_check_signin again.") }
+    if !known { fail c.no("form is \"login\" or \"change\".") }
+    i
+}
+
+fn Desk.armed(mut d: Desk, mut c: Call) -> Option<std.bytes.Bytes> needs { Host } fails { Stop } {
+    if !d.confirm(mut c)? {
+        return .None
+    }
+    let i = d.ready(mut c, true)?
+    d.rotations[i].change = c.change
+    d.rotations[i].state = .Armed
+    d.rotations[i].armed_until = c.now + ARM_MS
+    d.rotations[i].report = .None
+    d.rotations[i].asked_from = []
+    d.rotations[i].needs = []
+    .Some(d.rotation_json(mut c, i))
+}
+
+/// A page on `host` has a password form: the rotation armed for its site, if
+/// any, as fields. The login's alternate sites count as its own: the user's
+/// list, read now, which no tool can add to. One the login did not have when the
+/// user gave the access is theirs to allow first (`confirm`).
+fn Desk.fill(mut d: Desk, mut c: Call, host: agent.Text) -> std.bytes.Bytes needs { Host } fails { Stop } {
+    let nothing = std.bytes.Bytes.new()
+    let v = d.granted(mut c)?
+    let .Some(site) = c.site_at(host) else { return nothing }
+    let to = c.own(site)
+    let from = c.own(host)
+    let armed: Vec<(u64, bool)> = []
+    for i in 0..d.rotations.len() {
+        if !d.rotations[i].armed(c.now) { continue }
+        let login = c.h.put(d.rotations[i].login)
+        let its = c.site_of(c.h.put(d.rotations[i].host))
+        let on_site = same(c, its, .Some(site))
+        let e = c.entry(v, login)
+        if e is .Some(x) {
+            for k in x.from..x.to { if same(c, c.site_at(v.alts[k]), .Some(site)) { on_site = true } }
+        }
+        armed.push((i, on_site))
+        let may = if d.allowed(d.rotations[i].login) is .Some(a) { d.grant.logins[a].may_fill_on(to) } else { false }
+        if !on_site || !may { continue }
+        // The arm lasts until the extension says that a password went in: a step
+        // with no password box yet does not spend it.
+        d.rotations[i].state = .Filled
+        // The page may have the new password from here on.
+        if !d.rotations[i].check { d.rotations[i].unreported = d.rotations[i].unreported + 1 }
+        let code: Option<agent.Text> = .None
+        if e is .Some(x) { if x.code && !d.rotations[i].change { code = c.one("code", [x.id, c.number(c.seconds())]) } }
+        let r = d.rotations[i]
+        let o = agent.block(r.username.len() + r.current.len() + r.new.len() + 128)
+        field(mut o, r.id)
+        field(mut o, if r.change { "change" } else { "login" })
+        field(mut o, r.username)
+        field(mut o, r.current)
+        field(mut o, r.new)
+        if code is .Some(t) { field(mut o, c.h.get(t)) }
+        return o
+    }
+    // The status tells: the sign-in may be on a site that is not on the login's list.
+    for (i, on_site) in armed {
+        if d.rotations[i].asked_from.len() < 3 && !has(d.rotations[i].asked_from, from) { d.rotations[i].asked_from.push(from.clone()) }
+        let refused = if d.allowed(d.rotations[i].login) is .Some(a) { has(d.grant.logins[a].refused, to) } else { false }
+        if on_site && !refused && d.rotations[i].needs.len() < 3 && !has(d.rotations[i].needs, to) { d.rotations[i].needs.push(to.clone()) }
+    }
+    nothing
+}
+
+// ------------------------------------------------------ its state, its end
+
+fn Desk.status(mut d: Desk, mut c: Call, id: agent.Text) -> std.bytes.Bytes needs { Host } fails { Stop } {
+    let _ = d.granted(mut c)?
+    let i = d.rotation(mut c, id)?
+    if d.rotations[i].state == .Armed && !d.rotations[i].armed(c.now) { d.rotations[i].end(.Started) }
+    d.rotation_json(mut c, i)
+}
+
+fn Desk.commit(mut d: Desk, mut c: Call, id: agent.Text) -> std.bytes.Bytes needs { Host } fails { Stop } {
+    let v = d.granted(mut c)?
+    let i = d.rotation(mut c, id)?
+    d.still_open(mut c, i)?
+    if d.rotations[i].check { fail c.no("A sign-in check has nothing to commit.") }
+    // Only once a form had it, unless the user has kept it already.
+    if !d.rotations[i].change_filled && !d.has_new(mut c, i) {
+        if d.rotations[i].unreported > 0 {
+            fail c.no("Vulti has no word from the browser that a form took this new password. If the site confirmed the change, abort this rotation: the new password then stays in Review, and is kept with vulti_settle_pending or by the user. If not, arm a \"change\" fill and reload the change form.")
+        }
+        fail c.no("The site's change form was never filled with this new password, so the site still has the old one. Arm a \"change\" fill and fill the change form first, or abort.")
+    }
+    d.settle(mut c, mut v, id, true)?
+    d.rotation_json(mut c, i)
+}
+
+fn Desk.abort(mut d: Desk, mut c: Call, id: agent.Text) -> std.bytes.Bytes needs { Host } fails { Stop } {
+    let v = d.granted(mut c)?
+    let i = d.rotation(mut c, id)?
+    d.still_open(mut c, i)?
+    // The site may have it: not dropped.
+    let check = d.rotations[i].check
+    let kept = !check && d.rotations[i].site_may_have_it() && c.pending(v, d.rotations[i].record).is_some()
+    d.rotations[i].kept_for_review = kept
+    if check || kept {
+        d.rotations[i].end(.Aborted)
+    } else {
+        d.settle(mut c, mut v, id, false)?
+    }
+    d.rotation_json(mut c, i)
+}
+
+/// Whether the login has the rotation's new password.
+fn Desk.has_new(d: Desk, mut c: Call, i: u64) -> bool needs { Host } {
+    let login = c.h.put(d.rotations[i].login)
+    let new = c.h.put(d.rotations[i].new)
+    c.has_password(login, new)
+}
+
+/// Settles a rotation's pending save. One settled already, by the user or on
+/// another device: a commit holds if the login has the new password, an abort if
+/// it does not.
+fn Desk.settle(mut d: Desk, mut c: Call, mut v: Vault, id: agent.Text, commit: bool) needs { Host } fails { Stop } {
+    let i = d.rotation(mut c, id)?
+    let record = c.h.put(d.rotations[i].record)
+    if c.pending(v, d.rotations[i].record).is_some() {
+        c.forget(mut v, d.rotations[i].record)
+        if commit {
+            c.done("resolve", [record, c.h.put(d.rotations[i].login)])?
+        } else {
+            c.done("resolve", [record])?
+        }
+    } else if d.has_new(mut c, i) != commit {
+        if commit { fail c.no("The new password was already settled in Vulti, and not kept. Nothing changed.") }
+        // The user kept it in Review: ended, and said plainly.
+        d.rotations[i].end(.Aborted)
+        fail c.no("Not aborted cleanly: the user kept this new password in Vulti before you finished, so Vulti now holds it while the site may still have the old one. Tell the user which login, so they can sign in with the old password and set this one, or put the old one back in Vulti.")
+    }
+    d.rotations[i].end(if commit { .Committed } else { .Aborted })
+}
+
+// ----------------------------------------------------------- pending saves
+
+/// The login a pending save is for, if the user allowed it: an agent can make a
+/// login look like another one.
+fn Desk.login_of(d: Desk, mut c: Call, v: Vault, p: Pending) -> Option<agent.Text> needs { Host } {
+    for r in d.rotations {
+        if std.bytes.eq(r.record, c.h.get(p.record)) { return if d.allowed(r.login).is_some() { .Some(c.h.put(r.login)) } else { .None } }
+    }
+    // One that is for another login too is not the agent's to settle.
+    let its: Option<agent.Text> = .None
+    for m in v.matches[p.from..p.to] {
+        if d.allowed(c.h.get(m)).is_none() { return .None }
+        if its.is_none() { its = .Some(m) }
+    }
+    let login = its?
+    // Nor is one the browser made for the name or the site the login has only
+    // since the user gave the access.
+    let a = d.grant.logins[d.allowed(c.h.get(login))?]
+    let e = c.entry(v, login)?
+    if p.agent_change { return .Some(login) }
+    let as_it_was = std.bytes.eq(c.h.get(e.username), a.username) && c.same_site(e.host, c.h.put(a.site))
+    let as_known = std.bytes.eq(c.h.get(p.username), a.username) && (if c.site_of(p.host) is .Some(s) { has(a.sites, c.h.get(s)) } else { false })
+    if as_it_was || as_known { .Some(login) } else { .None }
+}
+
+/// The pending saves for the logins the user allowed (no passwords).
+fn Desk.list_pending(mut d: Desk, mut c: Call) -> std.bytes.Bytes needs { Host } fails { Stop } {
+    let v = d.granted(mut c)?
+    let o = agent.block(1024)
+    agent.add(mut o, "{\"pending\":[")
+    let count: u64 = 0
+    for p in v.pending {
+        let .Some(login) = d.login_of(mut c, v, p) else { continue }
+        let source = if p.agent_change { "an agent's rotation (ended)" } else if p.retire { "a retire" } else if p.edit { "an edit" } else { "a sign-in or sign-up in the browser" }
+        for r in d.rotations {
+            if std.bytes.eq(r.record, c.h.get(p.record)) {
+                source = "rotation ${r.id} (${word(r.state)})"
+                break
+            }
+        }
+        agent.add(mut o, if count > 0 { ",{" } else { "{" })
+        text(mut o, "pending_id", c.h.get(p.record))
+        text(mut o, "login_id", c.h.get(login))
+        text(mut o, "site", c.h.get(p.host))
+        text(mut o, "username", c.h.get(p.username))
+        truth(mut o, "agent_change", p.agent_change)
+        text(mut o, "source", source)
+        whole(mut o, "saved_at", p.saved_at)
+        text(mut o, "kind", if p.retire { "retire" } else if p.edit { "edit" } else { "password" })
+        agent.add(mut o, "}")
+        count = count + 1
+    }
+    agent.add(mut o, "]")
+    whole(mut o, "count", count)
+    end(move o)
+}
+
+/// Keeps or discards a pending save, as the user's Review buttons do. An
+/// agent's new password is kept only when the site showed that it took it; an
+/// open rotation's is settled by commit or abort.
+fn Desk.settle_pending(mut d: Desk, mut c: Call, record: agent.Text, keep: bool, site_took_it: bool) -> std.bytes.Bytes needs { Host } fails { Stop } {
+    let v = d.granted(mut c)?
+    let .Some(p) = c.pending(v, c.own(record)) else { fail c.no("No such pending save.") }
+    let .Some(login) = d.login_of(mut c, v, p) else { fail c.no("That pending save is not for a login the user allowed.") }
+    for r in d.rotations {
+        if r.open() && std.bytes.eq(r.record, c.h.get(record)) {
+            fail c.no_as("That is rotation %'s new password: commit or abort the rotation.", [c.h.put(r.id)])
+        }
+    }
+    if keep && p.agent_change && !site_took_it {
+        fail c.no("An agent's new password: keep it only once the site showed it took it (site_took_it: true); otherwise discard it.")
+    }
+    // It may name another site.
+    if keep && p.edit { d.remember(c.h.get(login)) }
+    if keep { c.done("resolve", [record, login])? } else { c.done("resolve", [record])? }
+    let o = begin(c, "pending_id", record)
+    text(mut o, "login_id", c.h.get(login))
+    text(mut o, "settled", if keep { "kept" } else { "discarded" })
+    end(move o)
+}

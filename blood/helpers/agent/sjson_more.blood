@@ -1,0 +1,39 @@
+// What the desktop tools ask of a message beyond sjson.blood (a copy of
+// blood/sjson, not edited here).
+namespace agent.sjson
+
+/// Whether every text can be used and every number is within f64's range, but
+/// for a number that is the message's own `id`: that one is only given back.
+pub fn Doc.is_message(d: Doc) -> bool {
+    if !d.root().is_object() { return false }
+    let ids: Vec<u64> = []
+    let it = d.root().members()
+    while it.next(d.root()) is .Some(m) { if m.name.is("id") { ids.push(m.value.i) } }
+    for i in 0..d.nodes.len() {
+        let n = d.nodes[i]
+        if n.broken { return false }
+        if n.kind == .Number && !ids.contains(i) && !finite(d.src[n.at..n.end]) { return false }
+    }
+    true
+}
+
+fn finite(n: [u8]) -> bool {
+    // Without an exponent it takes over 300 digits to be too large.
+    if n.len() <= 300 && std.bytes.count_byte(n, 'e') + std.bytes.count_byte(n, 'E') == 0 { return true }
+    if real(n) is .Some(f) { f.is_finite() } else { false }
+}
+
+/// The nearest f64, as Rust's `parse` gives it.
+fn real(n: [u8]) -> Option<f64> {
+    try { .Some(std.num.parse_f64(std.text.from_utf8_lossy(n))?) } catch { std.Malformed { .. } => .None }
+}
+
+/// A number without its fraction; past i64's range, its end.
+pub fn Val.whole(v: Val) -> Option<i64> {
+    if !v.is_number() { return .None }
+    let raw = v.raw()
+    if raw.len() <= 20 {
+        try { return .Some(std.text.parse_i64(std.text.from_utf8_lossy(raw))?) } catch { std.Malformed { .. } => {}, std.Overflow => {} }
+    }
+    .Some(real(raw)?.to_i64())
+}
