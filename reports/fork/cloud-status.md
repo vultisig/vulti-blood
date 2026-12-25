@@ -4,10 +4,15 @@ Use **`vulti/all` at b15c6dbe** in `vultisig/blood`: all eight branches on `dev`
 has reviewed it, and nothing was sent upstream. Everything was run on one Linux x86-64 machine (4 cores, 15 GB) with
 clang 18 and the built-in LLVM 20.
 
+## The last independent check
+
+The passkey session, on b15c6dbe: nothing found against it (`reports/crypto/passkey-scrub.md`, "Fourth check"). The mask leak is
+closed, 18 of 18 looks at passkey find nothing, and the 33-mark copy matches Rust with 0 mismatches in 2,862,409 comparisons for each
+of two seeds, on both back ends.
+
 ## Still running
 
 - **The compiler's own test suite on b15c6dbe**, and the failing files again on `dev`. No verdict yet.
-- **The passkey session's last independent check** of b15c6dbe.
 
 ## What each branch fixes, and what it does not
 
@@ -38,19 +43,22 @@ Each branch's tests and counts are in its own report. No branch holds a handoff 
 
 ## Cost of the marks
 
-Passkey with 62 marks, against the same code without. **The Rust column is an estimate** unless it says measured.
+Passkey with 62 marks, against the same code without. The Rust column is the passkey session's
+measurement, 62 marks / 33 marks / stock; my times are the other two columns.
 
 | | No marks | Marks | Of Rust |
 |---|---|---|---|
-| JSON, static library | 717 ns | 860 ns (median of 16 link orders) | 1.03 |
-| `folds`, static | 60.9 us | 63.6 us (same) | 0.91 |
-| JSON, shared library | 721 ns | 871 ns | measured by the passkey session on 6a1067b6: 1.02; 0.93 with 33 marks |
-| `folds`, shared | 64.2 us | 72.5 us | the same: 1.07; 0.99 with 33 |
+| JSON, static library | 717 ns | 860 ns (median of 16 link orders) | 1.02 / 0.87 / 0.88 |
+| `folds`, static | 60.9 us | 63.6 us (same) | 1.08 / 0.96 / 0.99 |
+| JSON, shared library | 721 ns | 871 ns | 1.02 / 0.93 / 0.89, on 6a1067b6 |
+| `folds`, shared | 64.2 us | 72.5 us | 1.07 / 0.99 / 0.98, on 6a1067b6 |
 | calls over 30 us in seal and cosign | | 1 to 4% more (at fceb58a6) | |
 | seal's `sum`, 0.36 us | | 74% more (at fceb58a6) | |
 
 - Why the marks cost more in a shared library is only partly explained: the order of functions moves the same code by 3% either way.
-- Fewer marks are cheaper; the 33 left nothing either, in the passkey session's check.
+- **Use the 33 marks for passkey**: they leave nothing either, and stay under Rust's time. With 62 both rows are over.
+- Do not take marks off by eye: seal's `random_scalar` without its mark leaves a whole coefficient after `deal` and
+  `reshare_part` (the passkey session, correcting its own advice).
 
 ## How to build it
 

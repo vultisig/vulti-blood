@@ -80,7 +80,8 @@ These sets were chosen by reading, not reduced to the smallest that works.
 
 Marking everything below an unmarked export left more than marking nothing. `pq_share.reshare_part`
 is inlined here; mark it too in case it is not one day (also 0). Looked for: `k_me`, its Lagrange multiple and the coefficient. With both marks the
-other nine operations leave 0 and the port's tests pass, 16 of 16.
+other nine operations leave 0 and the port's tests pass, 16 of 16. **Keep the mark on `random_scalar`**: without it the passkey session
+found a whole coefficient after `deal` and `reshare_part`.
 
 ### Where the marks belong, and what they cost
 
@@ -268,9 +269,9 @@ These numbers replace the costs given further up, which are of the first version
 
 **Since then** (`vulti/all` b15c6dbe, masks cleared and the exact wipe): about **3% more on JSON and 1.5% on `folds`**, medians
 over 16 random orders of the functions in the finished program (835 to 860 ns, 62.6 to 63.6 us). Order alone moves the same code
-by 3% either way: the 0.80 us above was a lucky one. Marked JSON is then at about 1.03 of Rust by the
-estimate, and `folds` at about 0.91; the passkey session measured 0.97 and 0.99 on fceb58a6, before this 3%, and 0.87 for both with 33
-marks instead of 62. In a shared library, one order: 871 ns and 72.5 us, unchanged. The other rows were not run again.
+by 3% either way: the 0.80 us above was a lucky one. The passkey session then measured this
+commit against Rust, one order: JSON 1.02 with 62 marks and **0.87 with 33**, `folds` 1.08 and **0.96**; stock 0.88 and 0.99. My
+estimate for `folds`, 0.91, was too low. In a shared library, one order: 871 ns and 72.5 us, unchanged. The other rows were not run again.
 
 With the new wrapper seal's nine operations and passkey's seven calls leave 0, the ports' own tests pass with the marks (16, 22, 5),
 and cosign was run for `prove_holds` only (0).
