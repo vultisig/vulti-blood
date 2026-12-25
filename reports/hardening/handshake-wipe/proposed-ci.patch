@@ -1,0 +1,15 @@
+diff --git a/.github/workflows/desktop.yml b/.github/workflows/desktop.yml
+index ef1b690..d656304 100644
+--- a/.github/workflows/desktop.yml
++++ b/.github/workflows/desktop.yml
+@@ -85,6 +85,10 @@ jobs:
+         run: |
+           if [ "$RUNNER_OS" = Windows ]; then cargo test --workspace --exclude vulti-host; else cargo test --workspace; fi
+ 
++      - name: Rust wipe tests, as released
++        # What a finished secret leaves in memory differs between dev and release code.
++        run: cargo test --release -p vulti-core -p vulti-ffi --test protocol_wipes --test handshake_wipe --test password_import_wipe
++
+       - name: Native core and relay
+         # Debug for the tests (they load target/debug), release for the app.
+         run: |

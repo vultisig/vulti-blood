@@ -1,0 +1,85 @@
+diff --git a/crates/vulti-core/src/frost.rs b/crates/vulti-core/src/frost.rs
+index 5b7b08c..0fb206f 100644
+--- a/crates/vulti-core/src/frost.rs
++++ b/crates/vulti-core/src/frost.rs
+@@ -258,6 +258,29 @@ pub fn sign_share(
+     message: &Signable,
+     commitments: &BTreeMap<DeviceId, Vec<u8>>,
+     nonces: Nonces,
++) -> Result<Vec<u8>> {
++    sign_in_place(share, key_id, message, commitments, &nonces)
++}
++
++/// [`sign_share`] with nonces held on the heap: they are wiped where they
++/// lie. Moving them out of their box would leave them there.
++pub fn sign_share_boxed(
++    share: &RootShare,
++    key_id: &[u8],
++    message: &Signable,
++    commitments: &BTreeMap<DeviceId, Vec<u8>>,
++    nonces: Box<Nonces>,
++) -> Result<Vec<u8>> {
++    sign_in_place(share, key_id, message, commitments, &nonces)
++}
++
++/// Not public: a caller could sign twice with what it only lends.
++fn sign_in_place(
++    share: &RootShare,
++    key_id: &[u8],
++    message: &Signable,
++    commitments: &BTreeMap<DeviceId, Vec<u8>>,
++    nonces: &Nonces,
+ ) -> Result<Vec<u8>> {
+     if nonces.key_id != key_id || !commitments.contains_key(&share.id) {
+         return Err(Error::SignFailed);
+diff --git a/crates/vulti-ffi/src/lib.rs b/crates/vulti-ffi/src/lib.rs
+index 8d1f8b8..9a138cc 100644
+--- a/crates/vulti-ffi/src/lib.rs
++++ b/crates/vulti-ffi/src/lib.rs
+@@ -1647,7 +1647,7 @@ impl SshShare {
+             root,
+             key_id,
+             commitment,
+-            nonces: Mutex::new(Some(nonces)),
++            nonces: Mutex::new(Some(Box::new(nonces))),
+         }))
+     }
+ 
+@@ -1733,7 +1733,8 @@ pub struct SshSignSession {
+     root: frost::RootShare,
+     key_id: Vec<u8>,
+     commitment: Vec<u8>,
+-    nonces: Mutex<Option<frost::Nonces>>,
++    /// Boxed, as `take` leaves what it moves: here only a pointer.
++    nonces: Mutex<Option<Box<frost::Nonces>>>,
+ }
+ 
+ #[uniffi::export]
+@@ -1760,7 +1761,8 @@ impl SshSignSession {
+             (self.root.id, self.commitment.clone()),
+             (cosigner, unhex(&theirs.c)?),
+         ]);
+-        let mine = frost::sign_share(&self.root, &self.key_id, &message, &commitments, nonces)?;
++        let mine =
++            frost::sign_share_boxed(&self.root, &self.key_id, &message, &commitments, nonces)?;
+         let shares = BTreeMap::from([(self.root.id, mine), (cosigner, unhex(&theirs.s)?)]);
+         let signature = frost::aggregate(
+             &self.root.public,
+diff --git a/crates/vulti-ffi/tests/handshake_wipe.rs b/crates/vulti-ffi/tests/handshake_wipe.rs
+index e7a228a..50a79d9 100644
+--- a/crates/vulti-ffi/tests/handshake_wipe.rs
++++ b/crates/vulti-ffi/tests/handshake_wipe.rs
+@@ -108,6 +108,13 @@ fn the_sessions_hold_no_handshake_inline() {
+     assert!(size_of::<SessionResponder>() < size_of::<Responder>());
+ }
+ 
++#[test]
++fn a_signature_holds_no_nonces_inline() {
++    use std::mem::size_of;
++    use vulti_core::frost::{Nonces, RootShare};
++    assert!(size_of::<SshSignSession>() < size_of::<RootShare>() + size_of::<Nonces>());
++}
++
+ #[test]
+ fn an_abandoned_handshake_leaves_no_copy_of_the_codes_secret() {
+     let (init, resp, secret) = pair();
