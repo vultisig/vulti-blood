@@ -50,11 +50,11 @@ fn sign_with(xm: [u64; 4], zm: [u64; 4], k: [u64; 4], mut out: [u8]) -> u64 requ
     let big_r = mul_base(k)
     let a = to_affine(big_r)
     // r is public from here: it is half of the signature.
-    let r = reduce_small(from_mont(a.x, FP), FQ)
-    let rm = to_mont(r, FQ)
-    let km = to_mont(k, FQ)
+    let r = reduce_small(fp_from(a.x), FQ)
+    let rm = fq_mul(r, FQ.r2)
+    let km = fq_mul(k, FQ.r2)
     let kinv = minv(km, FQ)
-    let s = from_mont(mmul(kinv, madd(zm, mmul(rm, xm, FQ), FQ), FQ), FQ)
+    let s = from_mont(fq_mul(kinv, madd(zm, fq_mul(rm, xm), FQ)), FQ)
     std.mem.volatile_zero_slice(mut km)
     std.mem.volatile_zero_slice(mut kinv)
     let ok = (is_zero(r) | is_zero(s)) ^ 1
@@ -73,8 +73,8 @@ pub fn sign_prehash_with_nonce(d: [u8], prehash: [u8], nonce: [u8], mut out: [u8
     if prehash.len() == 0 { fail .BadInput }
     let x = secret_of(d)?
     let k = secret_of(nonce)?
-    let xm = to_mont(x, FQ)
-    let zm = to_mont(scalar_of_digest(prehash), FQ)
+    let xm = fq_mul(x, FQ.r2)
+    let zm = fq_mul(scalar_of_digest(prehash), FQ.r2)
     let ok = sign_with(xm, zm, k, mut out)
     std.mem.volatile_zero_slice(mut x)
     std.mem.volatile_zero_slice(mut k)
@@ -88,8 +88,9 @@ pub fn sign_prehash_with_nonce(d: [u8], prehash: [u8], nonce: [u8], mut out: [u8
 pub fn sign_prehash(d: [u8], prehash: [u8], mut out: [u8]) fails { Error } {
     if out.len() < 2 * BYTES { fail .Room }
     if prehash.len() == 0 { fail .BadInput }
-    let x = secret_of(d)?
+    let x: [u64; 4] = [0; 4]
     defer std.mem.volatile_zero_slice(mut x)
+    secret_into(d, mut x)?
     let z = scalar_of_digest(prehash)
     defer std.mem.volatile_zero_slice(mut z)
     let h1: [u8; 32] = [0; 32]
@@ -105,9 +106,9 @@ pub fn sign_prehash(d: [u8], prehash: [u8], mut out: [u8]) fails { Error } {
     drbg_step(mut kk, mut v, 0, d, h1)
     drbg_step(mut kk, mut v, 1, d, h1)
 
-    let xm = to_mont(x, FQ)
+    let xm = fq_mul(x, FQ.r2)
     defer std.mem.volatile_zero_slice(mut xm)
-    let zm = to_mont(z, FQ)
+    let zm = fq_mul(z, FQ.r2)
     defer std.mem.volatile_zero_slice(mut zm)
     let done = false
     while !done {
@@ -151,13 +152,13 @@ pub fn verify_prehash(key: [u8], prehash: [u8], sig: [u8]) -> bool fails { Error
     let (r, s) = sig_scalars(sig)?
     if prehash.len() == 0 { fail .BadInput }
     let z = scalar_of_digest(prehash)
-    let w = minv(to_mont(s, FQ), FQ)
-    let u1 = from_mont(mmul(to_mont(z, FQ), w, FQ), FQ)
-    let u2 = from_mont(mmul(to_mont(r, FQ), w, FQ), FQ)
+    let w = minv(fq_mul(s, FQ.r2), FQ)
+    let u1 = from_mont(fq_mul(fq_mul(z, FQ.r2), w), FQ)
+    let u2 = from_mont(fq_mul(fq_mul(r, FQ.r2), w), FQ)
     let a = to_affine(add(mul_base(u1), mul(point_of(q), u2)))
     // The identity has no x: the crate compares with 0, which r is not.
     if a.inf == 1 { return false }
-    eq(reduce_small(from_mont(a.x, FP), FQ), r) == 1
+    eq(reduce_small(fp_from(a.x), FQ), r) == 1
 }
 
 pub fn verify(key: [u8], msg: [u8], sig: [u8]) -> bool fails { Error } {

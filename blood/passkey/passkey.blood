@@ -130,9 +130,10 @@ pub fn check_rp_id(rp_id: str) -> str fails { Error } {
 /// that is refused is thrown away, and one that is taken is known to be in
 /// range by anyone who has the public key.
 fn usable(b: [u8]) -> bool {
+    let k: [u64; 4] = [0; 4]
+    defer std.mem.volatile_zero_slice(mut k)
     try {
-        let k = passkey.p256.secret_of(b)?
-        std.mem.volatile_zero_slice(mut k)
+        passkey.p256.secret_into(b, mut k)?
         true
     } catch { _ => false }
 }
@@ -190,9 +191,10 @@ fn public_point(p: passkey.entry.Passkey, mut out: [u8; 65]) fails { Error } {
     let d: [u8; 32] = [0; 32]
     defer std.mem.volatile_zero(mut d)
     scalar_into(p, mut d)?
-    let k = try { passkey.p256.secret_of(d)? } catch { _ => { fail .Malformed } }
+    let k: [u64; 4] = [0; 4]
+    defer std.mem.volatile_zero_slice(mut k)
+    try { passkey.p256.secret_into(d, mut k)? } catch { _ => { fail .Malformed } }
     let a = passkey.p256.to_affine(passkey.p256.mul_base(k))
-    std.mem.volatile_zero_slice(mut k)
     let _ = try { passkey.p256.encode(a, false, mut out)? } catch { _ => { fail .Malformed } }
 }
 
@@ -201,6 +203,10 @@ fn public_point(p: passkey.entry.Passkey, mut out: [u8; 65]) fails { Error } {
 pub fn public_key_cose(p: passkey.entry.Passkey) -> Vec<u8> fails { Error } {
     let pt: [u8; 65] = [0; 65]
     public_point(p, mut pt)?
+    cose_of(pt)
+}
+
+fn cose_of(pt: [u8; 65]) -> Vec<u8> {
     let out = std.bytes.Bytes.with_capacity(77)
     cbor_map(mut out, 5)
     cbor_int(mut out, 1)
@@ -225,6 +231,10 @@ const SPKI_PREFIX: [u8; 26] = [
 pub fn public_key_spki(p: passkey.entry.Passkey) -> Vec<u8> fails { Error } {
     let pt: [u8; 65] = [0; 65]
     public_point(p, mut pt)?
+    spki_of(pt)
+}
+
+fn spki_of(pt: [u8; 65]) -> Vec<u8> {
     let out = std.bytes.Bytes.with_capacity(91)
     out.push_bytes(SPKI_PREFIX)
     out.push_bytes(pt)
@@ -232,8 +242,9 @@ pub fn public_key_spki(p: passkey.entry.Passkey) -> Vec<u8> fails { Error } {
 }
 
 /// rpIdHash, flags, a zero counter and, for a registration, the attested
-/// credential data.
-fn authenticator_data(p: passkey.entry.Passkey, attested: bool) -> Vec<u8> fails { Error } {
+/// credential data: `cose` is the COSE_Key, or empty for a sign-in.
+fn authenticator_data(p: passkey.entry.Passkey, cose: [u8]) -> Vec<u8> {
+    let attested = cose.len() != 0
     let out = std.bytes.Bytes.with_capacity(37 + 18 + p.credential_id.len() + 77)
     let rp: [u8] = p.rp_id
     out.push_bytes(std.crypto.sha256(rp))
@@ -241,15 +252,17 @@ fn authenticator_data(p: passkey.entry.Passkey, attested: bool) -> Vec<u8> fails
     out.push_byte(flags)
     out.push_u32_be(0)
     if attested {
-        let id_len = p.credential_id.len()
-        if id_len < 1 || id_len > MAX_CREDENTIAL_ID { fail .BadPasskey }
         out.push_bytes(AAGUID)
-        out.push_u16_be(id_len.to_u16())
+        out.push_u16_be(p.credential_id.len().to_u16())
         out.push_bytes(p.credential_id)
-        let cose = public_key_cose(p)?
         out.push_bytes(cose)
     }
     out.into_vec()
+}
+
+/// As in Rust, before the key is looked at.
+fn check_id(p: passkey.entry.Passkey) fails { Error } {
+    if p.credential_id.len() < 1 || p.credential_id.len() > MAX_CREDENTIAL_ID { fail .BadPasskey }
 }
 
 fn check_hash(h: [u8]) fails { Error } {
@@ -260,7 +273,11 @@ fn check_hash(h: [u8]) fails { Error } {
 /// `client_data_hash` is SHA-256 of the client data JSON, from the platform.
 pub fn register(p: passkey.entry.Passkey, client_data_hash: [u8]) -> Registration fails { Error } {
     check_hash(client_data_hash)?
-    let auth_data = authenticator_data(p, true)?
+    check_id(p)?
+    let pt: [u8; 65] = [0; 65]
+    public_point(p, mut pt)?
+    let cose = cose_of(pt)
+    let auth_data = authenticator_data(p, cose)
     let att = std.bytes.Bytes.with_capacity(auth_data.len() + 32)
     cbor_map(mut att, 3)
     cbor_text(mut att, "fmt")
@@ -273,8 +290,8 @@ pub fn register(p: passkey.entry.Passkey, client_data_hash: [u8]) -> Registratio
         credential_id: p.credential_id.clone(),
         attestation_object: att.into_vec(),
         authenticator_data: auth_data,
-        public_key_cose: public_key_cose(p)?,
-        public_key_spki: public_key_spki(p)?,
+        public_key_cose: cose,
+        public_key_spki: spki_of(pt),
     }
 }
 
@@ -285,7 +302,7 @@ pub fn register(p: passkey.entry.Passkey, client_data_hash: [u8]) -> Registratio
 /// or the digest: reports/crypto/p256.md). A trap skips the wipe.
 pub fn assert(p: passkey.entry.Passkey, client_data_hash: [u8]) -> Assertion fails { Error } {
     check_hash(client_data_hash)?
-    let auth_data = authenticator_data(p, false)?
+    let auth_data = authenticator_data(p, [])
     let msg = std.bytes.Bytes.with_capacity(auth_data.len() + 32)
     msg.push_bytes(auth_data)
     msg.push_bytes(client_data_hash)

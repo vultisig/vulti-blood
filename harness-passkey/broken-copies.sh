@@ -11,6 +11,7 @@ mkdir -p "$work"
 work=$(cd "$work" && pwd)
 export CARGO_PROFILE_RELEASE_LTO=off CARGO_TARGET_DIR=$work/target VPK_PERCENT=${VPK_PERCENT:-10}
 missed=0
+# BROKEN_ONLY="name name": those alone.
 # Another copy of the package to break, and another compiler to build it with
 # (scrub/build.sh's, reports/crypto/passkey-scrub.md).
 from=${BROKEN_FROM:-blood/passkey}
@@ -21,6 +22,7 @@ build() {
 }
 # name, file, what to replace (there once), with what
 broken() {
+    case " ${BROKEN_ONLY:-$1} " in *" $1 "*) ;; *) return 0;; esac
     rm -rf "${work:?}/$1" && mkdir "$work/$1" && cp "$from"/*.blood "$work/$1/"
     python3 -I - "$work/$1/$2" "$3" "$4" <<'P'
 import sys
@@ -48,8 +50,10 @@ broken fold-oldest $p 'if a.created_at != b.created_at { return a.created_at < b
 broken fold-id $p 'cmp_bytes(a.id, b.id) < 0' 'false'
 broken order-user-name $p 'if c2 != 0 { return c2 }' ''
 broken order-not-stable $p 'cmp_identity(found[order[at - 1]], found[i]) > 0' 'cmp_identity(found[order[at - 1]], found[i]) >= 0'
-broken id-after-key $p '        let id_len = p.credential_id.len()' '        let _ = public_key_cose(p)?
-        let id_len = p.credential_id.len()'
+broken id-after-key $p '    check_id(p)?
+    let pt' '    let _ = public_key_cose(p)?
+    check_id(p)?
+    let pt'
 broken spki-last-byte $p '    out.push_bytes(SPKI_PREFIX)
     out.push_bytes(pt)' '    out.push_bytes(SPKI_PREFIX)
     out.push_bytes(pt[0..64])
