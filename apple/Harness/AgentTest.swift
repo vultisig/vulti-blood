@@ -597,6 +597,38 @@ enum AgentTest {
         check(await d.waiting().isEmpty, "and the next unlock drops the unfilled one")
     }
 
+    /// `"1"` is not 1, and is not nothing either: refused, not run with
+    /// another meaning.
+    static func wrongTypes() async throws {
+        print("-- agent: an argument of another type")
+        let shop = EntryList.new(site: "shop.example", username: "me", password: "password1")
+        let d = try await Desk([shop])
+        let args: JSON = ["login_id": shop.id, "pending_id": "p", "action": "keep", "type": "API key"]
+        let number = "a number", truth = "true or false"
+        let wrong: [(String, String, Any, String)] = [
+            ("vulti_check_signin", "password_index", "1", number), ("vulti_check_signin", "password_index", true, number),
+            ("vulti_check_signin", "pending", "true", truth), ("vulti_check_signin", "pending", 1, truth),
+            ("vulti_start_rotation", "password_index", true, number), ("vulti_start_rotation", "length", [20], number),
+            ("vulti_start_rotation", "symbols", 0, truth), ("vulti_start_rotation", "kind", 1, "text"),
+            ("vulti_settle_pending", "site_took_it", "yes", truth), ("vulti_list_logins", "site", 1, "text"),
+            ("vulti_list_logins", "label", false, "text"), ("vulti_list_logins", "problem", 1, "text"),
+            ("vulti_list_logins", "offset", "50", number), ("vulti_list_logins", "limit", "50", number),
+            ("vulti_set_label", "label", 1, "text"), ("vulti_set_second_factor", "second_factor", 1, "text"),
+            ("vulti_set_second_factor", "second_factor_detail", 1, "text"), ("vulti_retire", "entry_id", 1, "text"),
+            ("vulti_move_secret", "from", 1, "text"), ("vulti_move_secret", "part", 1, "text"),
+            ("vulti_move_secret", "title", 1, "text"), ("vulti_move_secret", "retire", "no", truth),
+            ("vulti_convert", "title", 1, "text"),
+        ]
+        for (name, key, value, kind) in wrong {
+            let said = await d.call(name, args.merging([key: value]) { _, new in new }).refused
+            check(said == "\(key) is \(kind).", "\(name): \(said)")
+        }
+        let one = await d.call("vulti_check_signin", args.merging(["password_index": 0, "pending": false]) { _, new in new })
+        let none = await d.call("vulti_check_signin", args.merging(["password_index": NSNull(), "pending": NSNull()]) { _, new in new })
+        check(one.out != nil && none.out != nil, "the right types, and null as absent")
+        await d.agent.end()
+    }
+
     /// Each edit saves the whole login as it read it: one agent's does not
     /// undo another's. Every agent has a connection of its own.
     static func twoAtOnce() async throws {
@@ -661,6 +693,7 @@ enum AgentTest {
         try await weakTellsNothing()
         try await theUsersEditStays()
         try await lockLetsGo()
+        try await wrongTypes()
         try await twoAtOnce()
         print("-- agent password rotation")
         let session = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)

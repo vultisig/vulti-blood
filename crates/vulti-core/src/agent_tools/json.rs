@@ -49,22 +49,6 @@ impl Json {
         }
     }
 
-    pub fn bool(&self, key: &str) -> Option<bool> {
-        match self.get(key) {
-            Some(Json::Bool(b)) => Some(*b),
-            _ => None,
-        }
-    }
-
-    /// A member that is a number, its fraction cut off.
-    pub fn number(&self, key: &str) -> Option<i64> {
-        match self.get(key) {
-            Some(Json::Whole(n)) => Some(*n),
-            Some(Json::Real(r)) => Some(*r as i64),
-            _ => None,
-        }
-    }
-
     pub fn is_object(&self) -> bool {
         matches!(self, Json::Object(_))
     }

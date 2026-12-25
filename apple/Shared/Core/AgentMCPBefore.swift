@@ -204,17 +204,34 @@ enum AgentMCPBefore {
 
     struct UnknownTool: Error { let name: String }
 
+    // An argument that is absent, or of its type: anything else is refused,
+    // never read as absent. (To Foundation 1 is a Bool and true a number.)
+    private static func text(_ args: JSON, _ key: String) throws -> String? {
+        guard let v = args[key], !(v is NSNull) else { return nil }
+        guard let s = v as? String else { throw AgentFailure("\(key) is text.") }
+        return s
+    }
+
+    private static func truth(_ args: JSON, _ key: String) throws -> Bool? {
+        guard let v = args[key], !(v is NSNull) else { return nil }
+        guard let n = v as? NSNumber, CFGetTypeID(n) == CFBooleanGetTypeID() else { throw AgentFailure("\(key) is true or false.") }
+        return n.boolValue
+    }
+
+    private static func number(_ args: JSON, _ key: String) throws -> Int? {
+        guard let v = args[key], !(v is NSNull) else { return nil }
+        guard let n = v as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { throw AgentFailure("\(key) is a number.") }
+        return n.intValue
+    }
+
     static func call(_ name: String, _ args: JSON, _ agent: AgentRotationsBefore) async throws -> JSON {
         func string(_ key: String) throws -> String {
             guard let s = args[key] as? String, !s.isEmpty else { throw AgentFailure("missing \(key)") }
             return s
         }
-        // Absent, or a string: anything else is refused, never read as absent.
-        func text(_ key: String) throws -> String? {
-            guard let v = args[key], !(v is NSNull) else { return nil }
-            guard let s = v as? String else { throw AgentFailure("\(key) is text.") }
-            return s
-        }
+        func text(_ key: String) throws -> String? { try Self.text(args, key) }
+        func yes(_ key: String) throws -> Bool { try Self.truth(args, key) ?? false }
+        func index() throws -> Int { try Self.number(args, "password_index") ?? 0 }
         switch name {
         case "vulti_request_access":
             let (logins, until) = try await agent.requestAccess(reason: try string("reason"))
@@ -225,14 +242,14 @@ enum AgentMCPBefore {
             return try listing(try await agent.logins(), args)
         case "vulti_start_rotation":
             var style = AgentPasswordStyle()
-            if let k = args["kind"] as? String {
+            if let k = try text("kind") {
                 guard let kind = AgentPasswordStyle.Kind(rawValue: k) else { throw AgentFailure("kind is words or characters") }
                 style.kind = kind
             }
-            style.length = (args["length"] as? NSNumber)?.intValue
-            if let s = args["symbols"] as? Bool { style.symbols = s }
-            let index = (args["password_index"] as? NSNumber)?.intValue ?? 0
-            return try await agent.start(loginId: try string("login_id"), style: style, index: index).json
+            let id = try string("login_id")
+            style.length = try number(args, "length")
+            if let s = try truth(args, "symbols") { style.symbols = s }
+            return try await agent.start(loginId: id, style: style, index: try index()).json
         case "vulti_arm_fill":
             return try await agent.arm(try string("rotation_id"), form: try string("form")).json
         case "vulti_rotation_status":
@@ -242,23 +259,21 @@ enum AgentMCPBefore {
         case "vulti_abort_rotation":
             return try await agent.abort(try string("rotation_id")).json
         case "vulti_set_second_factor":
-            return try await agent.setSecondFactor(loginId: try string("login_id"), method: args["second_factor"] as? String ?? "",
-                                                   detail: args["second_factor_detail"] as? String ?? "")
+            return try await agent.setSecondFactor(loginId: try string("login_id"), method: try text("second_factor") ?? "",
+                                                   detail: try text("second_factor_detail") ?? "")
         case "vulti_set_site":
             return try await agent.setSite(loginId: try string("login_id"), url: try string("url"))
         case "vulti_set_username":
             return try await agent.setUsername(loginId: try string("login_id"), username: try string("username"))
         case "vulti_set_label":
-            return try await agent.setLabel(loginId: try string("login_id"), label: args["label"] as? String ?? "")
+            return try await agent.setLabel(loginId: try string("login_id"), label: try text("label") ?? "")
         case "vulti_note":
             return try await agent.note(loginId: try string("login_id"), add: try text("add"), replace: try text("replace"), was: try text("was"))
         case "vulti_retire":
-            if let e = args["entry_id"] as? String, !e.isEmpty { return try await agent.retireMade(entryId: e) }
+            if let e = try text("entry_id"), !e.isEmpty { return try await agent.retireMade(entryId: e) }
             return try await agent.retire(loginId: try string("login_id"))
         case "vulti_check_signin":
-            let index = (args["password_index"] as? NSNumber)?.intValue ?? 0
-            return try await agent.checkSignin(loginId: try string("login_id"), index: index,
-                                               pending: args["pending"] as? Bool ?? false).json
+            return try await agent.checkSignin(loginId: try string("login_id"), index: try index(), pending: try yes("pending")).json
         case "vulti_list_pending":
             let list = try await agent.pendingList()
             return ["pending": list, "count": list.count]
@@ -266,14 +281,13 @@ enum AgentMCPBefore {
             let action = try string("action")
             guard action == "keep" || action == "discard" else { throw AgentFailure("action is keep or discard.") }
             return try await agent.settlePending(try string("pending_id"), keep: action == "keep",
-                                                 siteTookIt: args["site_took_it"] as? Bool ?? false)
+                                                 siteTookIt: try yes("site_took_it"))
         case "vulti_move_secret":
             return try await agent.moveSecret(loginId: try string("login_id"), type: try string("type"),
-                                              from: args["from"] as? String ?? "notes",
-                                              part: args["part"] as? String, title: args["title"] as? String,
-                                              retire: args["retire"] as? Bool ?? false)
+                                              from: try text("from") ?? "notes", part: try text("part"),
+                                              title: try text("title"), retire: try yes("retire"))
         case "vulti_convert":
-            return try await agent.convert(loginId: try string("login_id"), type: try string("type"), title: args["title"] as? String)
+            return try await agent.convert(loginId: try string("login_id"), type: try string("type"), title: try text("title"))
         case "vulti_add_secret":
             return try await agent.addSecret(type: try string("type"), title: try string("title"), text: try string("text"))
         case "vulti_end_session":
@@ -287,17 +301,17 @@ enum AgentMCPBefore {
     /// Counts of all [logins], then one page of those [args] picks (site, problem, offset, limit), worst first.
     static func listing(_ logins: [AgentLogin], _ args: JSON) throws -> JSON {
         var picked = logins
-        if let site = (args["site"] as? String)?.trimmingCharacters(in: .whitespaces).lowercased(), !site.isEmpty {
+        if let site = try text(args, "site")?.trimmingCharacters(in: .whitespaces).lowercased(), !site.isEmpty {
             picked = picked.filter { $0.site.lowercased().contains(site) }
         }
-        switch args["label"] as? String {
+        switch try text(args, "label") {
         case nil, "": break
         case "none": picked = picked.filter { $0.label.isEmpty }
         case let l?:
             guard let l = cleanLabel(text: l), !l.isEmpty else { throw AgentFailure("label is none or a label of 24 characters at most") }
             picked = picked.filter { $0.label.lowercased() == l.lowercased() }
         }
-        switch args["problem"] as? String {
+        switch try text(args, "problem") {
         case nil, "": break
         case "any": picked = picked.filter { $0.problems > 0 }
         case "weak": picked = picked.filter(\.weak)
@@ -306,8 +320,8 @@ enum AgentMCPBefore {
         default: throw AgentFailure("problem is any, weak, reused or old")
         }
         picked.sort(by: AgentLogin.weakestFirst)
-        let offset = max(0, (args["offset"] as? NSNumber)?.intValue ?? 0)
-        let limit = min(max(1, (args["limit"] as? NSNumber)?.intValue ?? page), maxPage)
+        let offset = try max(0, number(args, "offset") ?? 0)
+        let limit = try min(max(1, number(args, "limit") ?? page), maxPage)
         let shown = Array(picked.dropFirst(offset).prefix(limit))
         var out: JSON = [
             "counts": ["allowed": logins.count, "weak": logins.filter(\.weak).count,

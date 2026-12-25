@@ -521,6 +521,30 @@ class AgentRotationTest : LoopbackHarness() {
         assertTrue(d.await("dropped") { it.pending.isEmpty() }.pending.isEmpty())
     }
 
+    /** `"1"` is not 1, and is not nothing either: refused, not run with another meaning. */
+    @Test fun anArgumentOfAnotherTypeIsRefused() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val args = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id, "pending_id" to "p", "action" to "keep", "type" to "API key")
+        val number = "a number"; val truth = "true or false"
+        for ((name, key, wrong) in listOf(
+            Triple("vulti_check_signin", "password_index", "1" to number), Triple("vulti_check_signin", "pending", "true" to truth),
+            Triple("vulti_start_rotation", "password_index", true to number), Triple("vulti_start_rotation", "length", listOf(20L) to number),
+            Triple("vulti_start_rotation", "symbols", 0L to truth), Triple("vulti_start_rotation", "kind", 1L to "text"),
+            Triple("vulti_settle_pending", "site_took_it", "yes" to truth), Triple("vulti_list_logins", "site", 1L to "text"),
+            Triple("vulti_list_logins", "label", false to "text"), Triple("vulti_list_logins", "problem", 1L to "text"),
+            Triple("vulti_list_logins", "offset", "50" to number), Triple("vulti_list_logins", "limit", "50" to number),
+            Triple("vulti_set_label", "label", 1L to "text"), Triple("vulti_set_second_factor", "second_factor", 1L to "text"),
+            Triple("vulti_set_second_factor", "second_factor_detail", 1L to "text"), Triple("vulti_retire", "entry_id", 1L to "text"),
+            Triple("vulti_move_secret", "from", 1L to "text"), Triple("vulti_move_secret", "part", 1L to "text"),
+            Triple("vulti_move_secret", "title", 1L to "text"), Triple("vulti_move_secret", "retire", "no" to truth),
+            Triple("vulti_convert", "title", 1L to "text"),
+        )) assertEquals("$key is ${wrong.second}.", toolError(d, name, args + (key to wrong.first)), name)
+        assertTrue(d.model.unlockedVault!!.contents.pending.isEmpty(), "nothing was begun")
+        tool(d, "vulti_check_signin", args + mapOf("password_index" to null, "pending" to null))
+    }
+
     /** What an agent made it may retire, until another access begins. */
     @Test fun anEarlierAccessesEntriesAreTheUsers() {
         val (d, _, _) = newVault()

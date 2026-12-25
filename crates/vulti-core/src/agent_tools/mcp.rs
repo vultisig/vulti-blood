@@ -108,7 +108,7 @@ fn needed<'a>(args: &'a Json, key: &str) -> Done<&'a str> {
 
 /// An argument that is a text or is not there: anything else is refused, not
 /// taken as not there.
-fn text<'a>(args: &'a Json, key: &str) -> Done<Option<&'a str>> {
+pub(super) fn text<'a>(args: &'a Json, key: &str) -> Done<Option<&'a str>> {
     match args.get(key) {
         None => Ok(None),
         Some(Json::Text(s)) => Ok(Some(s)),
@@ -116,33 +116,56 @@ fn text<'a>(args: &'a Json, key: &str) -> Done<Option<&'a str>> {
     }
 }
 
+/// The same for a number, its fraction cut off.
+pub(super) fn number(args: &Json, key: &str) -> Done<Option<i64>> {
+    match args.get(key) {
+        None => Ok(None),
+        Some(Json::Whole(n)) => Ok(Some(*n)),
+        Some(Json::Real(r)) => Ok(Some(*r as i64)),
+        Some(_) => refuse(format!("{key} is a number.")),
+    }
+}
+
+/// The same for a yes or no.
+fn truth(args: &Json, key: &str) -> Done<Option<bool>> {
+    match args.get(key) {
+        None => Ok(None),
+        Some(Json::Bool(b)) => Ok(Some(*b)),
+        Some(_) => refuse(format!("{key} is true or false.")),
+    }
+}
+
 async fn call(run: &Run, name: &str, args: &Json) -> Done<Json> {
     let login = || needed(args, "login_id");
     let rotation = || needed(args, "rotation_id");
-    let index = args.number("password_index").unwrap_or(0);
-    let yes = |key: &str| args.bool(key).unwrap_or(false);
+    let index = || Done::Ok(number(args, "password_index")?.unwrap_or(0));
+    let yes = |key: &str| Done::Ok(truth(args, key)?.unwrap_or(false));
     match name {
         "vulti_request_access" => run.request_access(needed(args, "reason")?).await,
         "vulti_list_logins" => run.list_logins(args).await,
         "vulti_start_rotation" => {
-            let characters = match args.str("kind") {
+            let characters = match text(args, "kind")? {
                 None | Some("words") => false,
                 Some("characters") => true,
                 _ => return refuse("kind is words or characters"),
             };
-            let length = args.number("length");
+            let id = login()?;
+            let length = number(args, "length")?;
             let kind = PasswordKind {
                 characters,
                 length: length.map(|n| n.clamp(0, 1000) as u32),
-                symbols: args.bool("symbols").unwrap_or(true),
+                symbols: truth(args, "symbols")?.unwrap_or(true),
             };
-            run.start(login()?, kind, index).await
+            run.start(id, kind, index()?).await
         }
         "vulti_arm_fill" => run.arm(rotation()?, needed(args, "form")?).await,
         "vulti_rotation_status" => run.status(rotation()?).await,
         "vulti_commit_rotation" => run.commit(rotation()?).await,
         "vulti_abort_rotation" => run.abort(rotation()?).await,
-        "vulti_check_signin" => run.check_signin(login()?, index, yes("pending")).await,
+        "vulti_check_signin" => {
+            let id = login()?;
+            run.check_signin(id, index()?, yes("pending")?).await
+        }
         "vulti_list_pending" => run.list_pending().await,
         "vulti_settle_pending" => {
             let keep = match needed(args, "action")? {
@@ -151,16 +174,19 @@ async fn call(run: &Run, name: &str, args: &Json) -> Done<Json> {
                 _ => return refuse("action is keep or discard."),
             };
             let record = needed(args, "pending_id")?;
-            run.settle_pending(record, keep, yes("site_took_it")).await
+            let took_it = yes("site_took_it")?;
+            run.settle_pending(record, keep, took_it).await
         }
         "vulti_set_second_factor" => {
-            let method = args.str("second_factor").unwrap_or("");
-            let detail = args.str("second_factor_detail").unwrap_or("");
-            run.set_second_factor(login()?, method, detail).await
+            let id = login()?;
+            let method = text(args, "second_factor")?.unwrap_or("");
+            let detail = text(args, "second_factor_detail")?.unwrap_or("");
+            run.set_second_factor(id, method, detail).await
         }
         "vulti_set_label" => {
-            let label = args.str("label").unwrap_or("");
-            run.set_label(login()?, label).await
+            let id = login()?;
+            let label = text(args, "label")?.unwrap_or("");
+            run.set_label(id, label).await
         }
         "vulti_set_site" => run.set_site(login()?, needed(args, "url")?).await,
         "vulti_set_username" => {
@@ -172,7 +198,7 @@ async fn call(run: &Run, name: &str, args: &Json) -> Done<Json> {
             let (add, replace) = (text(args, "add")?, text(args, "replace")?);
             run.note(id, add, replace, text(args, "was")?).await
         }
-        "vulti_retire" => match args.str("entry_id").filter(|e| !e.is_empty()) {
+        "vulti_retire" => match text(args, "entry_id")?.filter(|e| !e.is_empty()) {
             Some(entry) => run.retire_made(entry).await,
             None => run.retire(login()?).await,
         },
@@ -180,17 +206,17 @@ async fn call(run: &Run, name: &str, args: &Json) -> Done<Json> {
             let id = login()?;
             let asked = MoveSecret {
                 kind: needed(args, "type")?,
-                from: args.str("from").unwrap_or("notes"),
-                part: args.str("part"),
-                title: args.str("title"),
-                retire: yes("retire"),
+                from: text(args, "from")?.unwrap_or("notes"),
+                part: text(args, "part")?,
+                title: text(args, "title")?,
+                retire: yes("retire")?,
             };
             run.move_secret(id, &asked).await
         }
         "vulti_convert" => {
             let id = login()?;
-            run.convert(id, needed(args, "type")?, args.str("title"))
-                .await
+            let kind = needed(args, "type")?;
+            run.convert(id, kind, text(args, "title")?).await
         }
         "vulti_add_secret" => {
             let kind = needed(args, "type")?;

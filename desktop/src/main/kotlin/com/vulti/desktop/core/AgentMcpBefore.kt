@@ -183,13 +183,18 @@ object AgentMcpBefore {
         }
     }
 
-    private fun num(v: Any?): Int? = (v as? Number)?.toLong()?.coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong())?.toInt()
+    // An argument that is absent, or of its type: anything else is refused, never read as absent.
+    private fun text(args: JsonObject, key: String): String? = args[key]?.let { it as? String ?: throw AgentFailure("$key is text.") }
+    private fun truth(args: JsonObject, key: String): Boolean? = args[key]?.let { it as? Boolean ?: throw AgentFailure("$key is true or false.") }
+    private fun number(args: JsonObject, key: String): Int? = args[key]?.let { it as? Number ?: throw AgentFailure("$key is a number.") }
+        ?.toLong()?.coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong())?.toInt()
 
     /** The tool's answer; null for a tool that does not exist. */
     fun call(name: String, args: JsonObject, agent: AgentRotationsBefore): JsonObject? {
         fun string(key: String): String = (args[key] as? String)?.takeIf { it.isNotEmpty() } ?: throw AgentFailure("missing $key")
-        // Absent, or a string: anything else is refused, never read as absent.
-        fun text(key: String): String? = args[key]?.let { it as? String ?: throw AgentFailure("$key is text.") }
+        fun text(key: String) = text(args, key)
+        fun yes(key: String) = truth(args, key) ?: false
+        fun index() = number(args, "password_index") ?: 0
         return when (name) {
             "vulti_request_access" -> {
                 val (logins, until) = agent.requestAccess(string("reason"))
@@ -197,35 +202,33 @@ object AgentMcpBefore {
             }
             "vulti_list_logins" -> listing(agent.logins(), args)
             "vulti_start_rotation" -> {
-                val kind = when (args["kind"] as? String) {
+                val kind = when (text("kind")) {
                     null -> AgentPasswordStyle.Kind.WORDS
                     "words" -> AgentPasswordStyle.Kind.WORDS
                     "characters" -> AgentPasswordStyle.Kind.CHARACTERS
                     else -> throw AgentFailure("kind is words or characters")
                 }
-                agent.start(string("login_id"), AgentPasswordStyle(kind, num(args["length"]), args["symbols"] as? Boolean ?: true), num(args["password_index"]) ?: 0).json
+                agent.start(string("login_id"), AgentPasswordStyle(kind, number(args, "length"), truth(args, "symbols") ?: true), index()).json
             }
             "vulti_arm_fill" -> agent.arm(string("rotation_id"), string("form")).json
             "vulti_rotation_status" -> agent.status(string("rotation_id")).json
             "vulti_commit_rotation" -> agent.commit(string("rotation_id")).json
             "vulti_abort_rotation" -> agent.abort(string("rotation_id")).json
-            "vulti_set_second_factor" -> agent.setSecondFactor(string("login_id"), args["second_factor"] as? String ?: "",
-                args["second_factor_detail"] as? String ?: "")
-            "vulti_set_label" -> agent.setLabel(string("login_id"), args["label"] as? String ?: "")
+            "vulti_set_second_factor" -> agent.setSecondFactor(string("login_id"), text("second_factor") ?: "", text("second_factor_detail") ?: "")
+            "vulti_set_label" -> agent.setLabel(string("login_id"), text("label") ?: "")
             "vulti_note" -> agent.note(string("login_id"), text("add"), text("replace"), text("was"))
-            "vulti_retire" -> (args["entry_id"] as? String)?.takeIf { it.isNotEmpty() }?.let { agent.retireMade(it) } ?: agent.retire(string("login_id"))
-            "vulti_check_signin" -> agent.checkSignin(string("login_id"), num(args["password_index"]) ?: 0, args["pending"] as? Boolean ?: false).json
+            "vulti_retire" -> text("entry_id")?.takeIf { it.isNotEmpty() }?.let { agent.retireMade(it) } ?: agent.retire(string("login_id"))
+            "vulti_check_signin" -> agent.checkSignin(string("login_id"), index(), yes("pending")).json
             "vulti_list_pending" -> agent.pendingList().let { mapOf("pending" to it, "count" to it.size) }
             "vulti_settle_pending" -> {
                 val action = string("action")
                 if (action != "keep" && action != "discard") throw AgentFailure("action is keep or discard.")
-                agent.settlePending(string("pending_id"), action == "keep", args["site_took_it"] as? Boolean ?: false)
+                agent.settlePending(string("pending_id"), action == "keep", yes("site_took_it"))
             }
             "vulti_set_site" -> agent.setSite(string("login_id"), string("url"))
             "vulti_set_username" -> agent.setUsername(string("login_id"), string("username"))
-            "vulti_convert" -> agent.convert(string("login_id"), string("type"), args["title"] as? String)
-            "vulti_move_secret" -> agent.moveSecret(string("login_id"), string("type"), args["from"] as? String ?: "notes",
-                args["part"] as? String, args["title"] as? String, args["retire"] as? Boolean ?: false)
+            "vulti_convert" -> agent.convert(string("login_id"), string("type"), text("title"))
+            "vulti_move_secret" -> agent.moveSecret(string("login_id"), string("type"), text("from") ?: "notes", text("part"), text("title"), yes("retire"))
             "vulti_add_secret" -> agent.addSecret(string("type"), string("title"), string("text"))
             "vulti_end_session" -> { agent.end(); mapOf("ended" to true) }
             else -> null
@@ -235,8 +238,8 @@ object AgentMcpBefore {
     /** Counts of all [logins], then one page of those [args] picks (site, label, problem, offset, limit), worst first. */
     fun listing(logins: List<AgentLogin>, args: JsonObject): JsonObject {
         var picked = logins
-        (args["site"] as? String)?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }?.let { site -> picked = picked.filter { site in it.site.lowercase() } }
-        when (val l = args["label"] as? String) {
+        text(args, "site")?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }?.let { site -> picked = picked.filter { site in it.site.lowercase() } }
+        when (val l = text(args, "label")) {
             null, "" -> {}
             "none" -> picked = picked.filter { it.label.isEmpty() }
             else -> {
@@ -244,7 +247,7 @@ object AgentMcpBefore {
                 picked = picked.filter { it.label.equals(clean, ignoreCase = true) }
             }
         }
-        picked = when (args["problem"] as? String) {
+        picked = when (text(args, "problem")) {
             null, "" -> picked
             "any" -> picked.filter { it.problems > 0 }
             "weak" -> picked.filter { it.weak }
@@ -253,8 +256,8 @@ object AgentMcpBefore {
             else -> throw AgentFailure("problem is any, weak, reused or old")
         }
         picked = picked.sortedWith(weakestFirst)
-        val offset = maxOf(0, num(args["offset"]) ?: 0)
-        val limit = (num(args["limit"]) ?: PAGE).coerceIn(1, MAX_PAGE)
+        val offset = maxOf(0, number(args, "offset") ?: 0)
+        val limit = (number(args, "limit") ?: PAGE).coerceIn(1, MAX_PAGE)
         val shown = picked.drop(offset).take(limit)
         return buildMap {
             put("counts", mapOf("allowed" to logins.size, "weak" to logins.count { it.weak }, "reused" to logins.count { it.reused },

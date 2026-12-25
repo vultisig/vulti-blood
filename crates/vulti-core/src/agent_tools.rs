@@ -39,6 +39,7 @@ use crate::vault::{
 };
 use crate::{health, login_page};
 use json::{object, Json};
+use mcp::{number, text};
 use rand_core::Rng;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::future::Future;
@@ -2318,9 +2319,9 @@ fn listing(logins: Vec<Login>, args: &Json) -> Done<Json> {
         "fine": count(|l| l.problems() == 0),
     };
     let mut picked = logins;
-    let site = sites::lower(trim(args.str("site").unwrap_or("")));
+    let site = sites::lower(trim(text(args, "site")?.unwrap_or("")));
     picked.retain(|l| sites::lower(&l.site).contains(&site));
-    match args.str("label").unwrap_or("") {
+    match text(args, "label")?.unwrap_or("") {
         "" => {}
         "none" => picked.retain(|l| l.label.is_empty()),
         label => {
@@ -2331,7 +2332,7 @@ fn listing(logins: Vec<Login>, args: &Json) -> Done<Json> {
             picked.retain(|l| sites::lower(&l.label) == label);
         }
     }
-    match args.str("problem").unwrap_or("") {
+    match text(args, "problem")?.unwrap_or("") {
         "" => {}
         "any" => picked.retain(|l| l.problems() > 0),
         "weak" => picked.retain(|l| l.weak),
@@ -2340,11 +2341,10 @@ fn listing(logins: Vec<Login>, args: &Json) -> Done<Json> {
         _ => return refuse("problem is any, weak, reused or old"),
     }
     picked.sort_by(Login::worst_first);
-    let offset = args
-        .number("offset")
-        .unwrap_or(0)
-        .clamp(0, i64::from(i32::MAX)) as usize;
-    let limit = args.number("limit").unwrap_or(PAGE).clamp(1, MAX_PAGE) as usize;
+    let offset = number(args, "offset")?.unwrap_or(0);
+    let offset = offset.clamp(0, i64::from(i32::MAX)) as usize;
+    let limit = number(args, "limit")?.unwrap_or(PAGE);
+    let limit = limit.clamp(1, MAX_PAGE) as usize;
     let shown: Vec<Json> = picked
         .iter()
         .skip(offset)

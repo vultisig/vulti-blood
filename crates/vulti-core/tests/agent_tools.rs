@@ -551,7 +551,10 @@ fn a_name_given_twice_has_its_last_value() {
     let mut w = World::allowed(vec![shop()], &["shop"]);
     let m = r#"{"id":5,"method":"x","params":{"name":"vulti_note","arguments":{"add":"one","login_id":"none","add":null,"login_id":"shop","a":1,"add":"two"}},"id":[7],"method":"tools/call"}"#;
     let reply = w.frame(m);
-    assert!(reply.starts_with(r#"{"jsonrpc":"2.0","id":[7],"#), "{reply}");
+    assert!(
+        reply.starts_with(r#"{"jsonrpc":"2.0","id":[7],"#),
+        "{reply}"
+    );
     assert_eq!(w.entry("shop").notes, "two");
 }
 
@@ -573,6 +576,78 @@ fn a_message_of_many_names_is_read_in_time() {
     let (few, many) = (time(4_000), time(64_000));
     // 16 times the names; 256 times the work when each is looked up.
     assert!(many < few * 80, "{few:?}, then {many:?}");
+}
+
+/// `"1"` is not 1, and is not nothing either: the tool is refused, not run
+/// with another meaning (the login's password for the one before it).
+#[test]
+fn an_argument_of_another_type_is_refused() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    for (tool, key, value, said) in [
+        (
+            "vulti_check_signin",
+            "password_index",
+            json!("1"),
+            "a number",
+        ),
+        (
+            "vulti_check_signin",
+            "pending",
+            json!("true"),
+            "true or false",
+        ),
+        (
+            "vulti_start_rotation",
+            "password_index",
+            json!(true),
+            "a number",
+        ),
+        ("vulti_start_rotation", "length", json!([20]), "a number"),
+        ("vulti_start_rotation", "symbols", json!(0), "true or false"),
+        ("vulti_start_rotation", "kind", json!(1), "text"),
+        (
+            "vulti_settle_pending",
+            "site_took_it",
+            json!("yes"),
+            "true or false",
+        ),
+        ("vulti_list_logins", "site", json!(1), "text"),
+        ("vulti_list_logins", "label", json!(false), "text"),
+        ("vulti_list_logins", "problem", json!({}), "text"),
+        ("vulti_list_logins", "offset", json!("50"), "a number"),
+        ("vulti_list_logins", "limit", json!("50"), "a number"),
+        ("vulti_set_label", "label", json!(1), "text"),
+        ("vulti_set_second_factor", "second_factor", json!(1), "text"),
+        (
+            "vulti_set_second_factor",
+            "second_factor_detail",
+            json!(1),
+            "text",
+        ),
+        ("vulti_retire", "entry_id", json!(1), "text"),
+        ("vulti_move_secret", "from", json!(1), "text"),
+        ("vulti_move_secret", "part", json!(1), "text"),
+        ("vulti_move_secret", "title", json!(1), "text"),
+        ("vulti_move_secret", "retire", json!("no"), "true or false"),
+        ("vulti_convert", "title", json!(1), "text"),
+    ] {
+        let mut args =
+            json!({"login_id": "shop", "pending_id": "p", "action": "keep", "type": "API key"});
+        args[key] = value;
+        assert_eq!(
+            w.refused(tool, args.clone()),
+            format!("{key} is {said}."),
+            "{tool}"
+        );
+        args[key] = Value::Null;
+        let r = w.result(tool, args);
+        let text = r["content"][0]["text"].as_str().unwrap();
+        assert!(
+            !text.starts_with(key),
+            "{tool} {key}: null is not there: {text}"
+        );
+        w = World::allowed(vec![shop()], &["shop"]);
+    }
 }
 
 /// The table is a file: what it says of the core's own lists is true.
@@ -1118,7 +1193,10 @@ fn an_agents_save_of_an_unknown_rotation_is_as_any_other() {
     assert_eq!(w.tool("vulti_list_pending", json!({}))["count"], 0);
     let args = json!({"pending_id": record, "action": "keep", "site_took_it": true});
     let said = w.refused("vulti_settle_pending", args);
-    assert_eq!(said, "That pending save is not for a login the user allowed.");
+    assert_eq!(
+        said,
+        "That pending save is not for a login the user allowed."
+    );
 }
 
 // ---------------------------------------- a password the site may have (2)
@@ -1173,17 +1251,15 @@ fn a_page_gets_no_new_password_that_is_being_dropped() {
         let r = w.start("shop");
         w.arm(&r, "change");
         let args = json!({"rotation_id": r, "login_id": "shop"});
-        let m = json!({"id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}});
+        let m =
+            json!({"id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}});
         let mut call = w.tools.frame(m.to_string().as_bytes());
         let Step::Resolve { record, .. } = w.up_to_change(&mut call) else {
             panic!("{name}: the save is thrown away");
         };
         assert!(w.page("shop.example").is_none(), "{name}");
         // It cannot be thrown away after all: the rotation is there still.
-        assert!(matches!(
-            call.next(Answer::Failed, w.now),
-            Step::Reply(_)
-        ));
+        assert!(matches!(call.next(Answer::Failed, w.now), Step::Reply(_)));
         assert_eq!(w.of("vulti_rotation_status", &r)["state"], "started");
         assert_eq!(w.waiting[0].record, record);
         w.arm(&r, "change");
@@ -1259,7 +1335,10 @@ fn weak_does_not_answer_guesses_at_the_password() {
     };
     assert_eq!(weak(&mut w), [false, true]);
     let rename = |w: &mut World, id: &str, name: &str| {
-        w.tool("vulti_set_username", json!({"login_id": id, "username": name}));
+        w.tool(
+            "vulti_set_username",
+            json!({"login_id": id, "username": name}),
+        );
     };
     rename(&mut w, "g", "kowalczyk");
     rename(&mut w, "own", "me");
@@ -1349,7 +1428,10 @@ fn an_edit_over_the_users_own_is_refused() {
     let now = w.read();
     let reply = to_the_end(&mut w, call, now);
     let said = reply["content"][0]["text"].as_str().unwrap();
-    assert!(said.starts_with("The vault was changed meanwhile"), "{said}");
+    assert!(
+        said.starts_with("The vault was changed meanwhile"),
+        "{said}"
+    );
     w.tool("vulti_set_label", args);
     let e = w.entry("shop");
     assert_eq!((&*e.notes, &*e.label), ("the user's", "finance"));
@@ -1375,7 +1457,11 @@ fn a_yes_is_for_what_the_question_showed() {
         assert!(said.contains("changed while the user was asked"), "{said}");
         w.move_to("shop", "evil.example");
         w.refused("vulti_check_signin", args);
-        assert_eq!(w.new_sites.len(), 1, "{meanwhile}: asked, not taken as said");
+        assert_eq!(
+            w.new_sites.len(),
+            1,
+            "{meanwhile}: asked, not taken as said"
+        );
     }
 }
 
