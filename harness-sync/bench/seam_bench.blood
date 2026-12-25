@@ -63,7 +63,12 @@ fn logs(op: i64, reps: u64, v: [u8], log: [u8], a: [u8]) needs { Clock } fails {
                 let _ = Clock.tick(0)
                 let x = sync.Delta { records: d.records.clone(), retired: d.retired.clone(), batches: d.batches.clone() }
                 let _ = Clock.tick(2)
-                let _ = sync.Delta.split(move x, 900000).len().black_box()
+                let parts = sync.Delta.split(move x, 900000)
+                let _ = parts.len().black_box()
+                // Freeing what it gave is not timed on the Rust side.
+                let _ = Clock.tick(0)
+                parts.clear()
+                let _ = Clock.tick(2)
             }
         }
         let _ = Clock.tick(0)

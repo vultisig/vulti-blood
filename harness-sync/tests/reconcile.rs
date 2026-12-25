@@ -202,7 +202,7 @@ fn a_save(r: &mut Rng, known: &[Entry]) -> Entry {
             e.note_line = (*r.pick(&["two", " four ", ""])).into();
         }
         e.agent_change = r.one_in(10);
-        if r.one_in(10) {
+        if r.one_in(6) {
             e.retired_at = e.updated_at;
         }
     }
@@ -348,7 +348,11 @@ fn reconcile_and_resolve() {
             t.add("dropped", given.dropped as u64);
             t.add("live", given.entries.len() as u64);
             for p in given.pending.iter().take(2) {
-                let to = p.matches.first().cloned().unwrap_or("id0".into());
+                let mut to = p.matches.first().cloned().unwrap_or("id0".into());
+                if let Some(e) = given.entries.iter().find(|e| p.retire && e.retired_at != 0) {
+                    // A Retire of a login that is retired already.
+                    to = e.id.clone();
+                }
                 let (what, how) = match r.below(5) {
                     0 => ("reject", Resolution::Reject),
                     1 => ("add_as_new", Resolution::AddAsNew),

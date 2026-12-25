@@ -29,30 +29,55 @@ const FINGERPRINT_DST: [u8] = b"vulti/log-fingerprint/v1"
 const HELD: u8 = 'r'
 const GONE: u8 = 't'
 
-fn sketch_hash(salt: [u8; 16], tag: u8, id: str, n: u32) -> u64 {
-    let h = std.crypto.Sha256.new()
-    h.update(SKETCH_DST)
-    h.update(salt)
-    let t: [u8; 1] = [tag]
-    h.update(t)
-    h.update(id)
-    std.u64.mul_hi(std.bytes.load_u64_be(h.finish(), 0), n.to_u64() << SKETCH_BITS)
+/// Where an item is put together to be hashed: the domain and the salt stay.
+fn hashed(salt: [u8; 16]) -> Vec<u8> {
+    let b: Vec<u8> = Vec.with_capacity(256)
+    b.push_bytes(SKETCH_DST)
+    b.push_bytes(salt)
+    b
+}
+
+/// The hash of an item, put together in `b` (`hashed`).
+fn sketch_hash(mut b: Vec<u8>, tag: u8, id: str, n: u32) -> u64 {
+    b.truncate(SKETCH_DST.len() + 16)
+    b.push_byte(tag)
+    b.push_str(id)
+    let d: [u8; 32] = [0; 32]
+    std.crypto.sha256_into(b, mut d)
+    std.u64.mul_hi(std.bytes.load_u64_be(d, 0), n.to_u64() << SKETCH_BITS)
 }
 
 /// The fingerprint of the log it was made from (`VaultLog.fingerprint`).
 pub fn Sketch.fingerprint(s: Sketch) -> [u8; 32] { s.fingerprint }
 
+/// At each quotient (`hash >> SKETCH_BITS`), the place of the first hash with
+/// that or a greater one; then the count of hashes.
+fn Sketch.places(s: Sketch) -> Vec<u32> {
+    let n = s.n.to_u64()
+    let first: Vec<u32> = Vec.with_capacity(n + 1)
+    let i: u64 = 0
+    for q in 0..=n {
+        while i < s.hashes.len() && s.hashes[i] >> SKETCH_BITS < q { i = i + 1 }
+        first.push(i.to_u32())
+    }
+    first
+}
+
 /// Whether the log it was made from may hold this item (it surely does not
-/// when false).
-fn Sketch.may_hold(s: Sketch, tag: u8, id: str) -> bool {
+/// when false). `first` is the sketch's `places`, `item` a `hashed` of its salt.
+fn Sketch.may_hold(s: Sketch, first: [u32], mut item: Vec<u8>, tag: u8, id: str) -> bool {
     if s.n == 0 { return false }
-    let h = sketch_hash(s.salt, tag, id, s.n)
-    let (from, to) = (0u64, s.hashes.len())
+    let h = sketch_hash(mut item, tag, id, s.n)
+    // Few hashes share a quotient, if whoever made the sketch was honest; if
+    // not, this is still a search by halves.
+    let q = h >> SKETCH_BITS
+    let (from, to) = (first[q].to_u64(), first[q + 1].to_u64())
+    let end = to
     while from < to {
         let mid = from + (to - from) / 2
         if s.hashes[mid] < h { from = mid + 1 } else { to = mid }
     }
-    from < s.hashes.len() && s.hashes[from] == h
+    from < end && s.hashes[from] == h
 }
 
 /// Bits, the first the most significant of its byte.
@@ -150,20 +175,26 @@ pub fn Sketch.unpack(packed: [u8]) -> Sketch fails { Error } {
     x
 }
 
+@inline
+fn hash_item(mut h: std.crypto.Sha256, mut b: Vec<u8>, tag: u8, id: str) {
+    b.push_byte(tag)
+    b.push_str(id)
+    if b.len() >= 16384 {
+        h.update(b)
+        b.clear()
+    }
+}
+
 /// The whole log in 32 bytes: two copies that hold the same records and
 /// retirements give the same one, any difference another.
 pub fn VaultLog.fingerprint(log: VaultLog) -> [u8; 32] {
     let h = std.crypto.Sha256.new()
-    h.update(FINGERPRINT_DST)
-    let (held, gone): ([u8; 1], [u8; 1]) = ([HELD], [GONE])
-    log.records.for_each { id, _ =>
-        h.update(held)
-        h.update(id)
-    }
-    log.retired.for_each { id, _ =>
-        h.update(gone)
-        h.update(id)
-    }
+    // Hashed 16 KB at a time: many short pieces cost more than their hash.
+    let b: Vec<u8> = Vec.with_capacity(16640)
+    b.push_bytes(FINGERPRINT_DST)
+    log.records.for_each { id, _ => hash_item(mut h, mut b, HELD, id) }
+    log.retired.for_each { id, _ => hash_item(mut h, mut b, GONE, id) }
+    h.update(b)
     h.finish()
 }
 
@@ -172,8 +203,9 @@ pub fn VaultLog.fingerprint(log: VaultLog) -> [u8; 32] {
 pub fn VaultLog.sketch(log: VaultLog, salt: [u8; 16]) -> Sketch {
     let n = (log.records.len() + log.retired.len()).to_u32()
     let hashes: Vec<u64> = Vec.with_capacity(n.to_u64())
-    log.records.for_each { id, _ => hashes.push(sketch_hash(salt, HELD, id, n)) }
-    log.retired.for_each { id, _ => hashes.push(sketch_hash(salt, GONE, id, n)) }
+    let b = hashed(salt)
+    log.records.for_each { id, _ => hashes.push(sketch_hash(mut b, HELD, id, n)) }
+    log.retired.for_each { id, _ => hashes.push(sketch_hash(mut b, GONE, id, n)) }
     // Two items may hash the same: both stay, so the count is the range's.
     hashes.sort()
     Sketch { salt, fingerprint: log.fingerprint(), hashes, n }
@@ -182,5 +214,6 @@ pub fn VaultLog.sketch(log: VaultLog, salt: [u8; 16]) -> Sketch {
 /// What the device whose sketch this is surely lacks: as `delta_for`, each
 /// record and retirement it does not seem to hold.
 pub fn VaultLog.delta_for_sketch(log: VaultLog, theirs: Sketch) -> Delta {
-    log.delta_where({ id => theirs.may_hold(HELD, id) || theirs.may_hold(GONE, id) }, { id => theirs.may_hold(GONE, id) })
+    let (at, x, y) = (theirs.places(), hashed(theirs.salt), hashed(theirs.salt))
+    log.delta_where({ id => theirs.may_hold(at, mut x, HELD, id) || theirs.may_hold(at, mut x, GONE, id) }, { id => theirs.may_hold(at, mut y, GONE, id) })
 }

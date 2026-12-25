@@ -79,9 +79,9 @@ pub fn Summary.pack(s: Summary) -> Option<Vec<u8>> {
     let good = true
     if s.records.len() > 4294967295 || s.retired.len() > 4294967295 { return .None }
     out.push_u32_be(s.records.len().to_u32())
-    s.records.for_each { id => good = good && put_id(mut out, id) }
+    for id in s.records { good = good && put_id(mut out, id) }
     out.push_u32_be(s.retired.len().to_u32())
-    s.retired.for_each { id => good = good && put_id(mut out, id) }
+    for id in s.retired { good = good && put_id(mut out, id) }
     if good { .Some(out) } else { .None }
 }
 
@@ -90,8 +90,10 @@ fn unpacked_summary(packed: [u8]) -> Option<Summary> {
     let p = Packed { b: packed, at: 0 }
     if p.take(1)?[0] != PACKED_SUMMARY { return .None }
     let s = Summary {}
-    for _ in 0..p.count()? { let _ = s.records.insert(p.id()?) }
-    for _ in 0..p.count()? { let _ = s.retired.insert(p.id()?) }
+    for _ in 0..p.count()? { s.records.push(p.id()?) }
+    for _ in 0..p.count()? { s.retired.push(p.id()?) }
+    settle_texts(mut s.records)
+    settle_texts(mut s.retired)
     if p.is_at_end() { .Some(s) } else { .None }
 }
 
@@ -116,8 +118,8 @@ pub fn Delta.pack(d: Delta) -> Option<Vec<u8>> {
     for r in d.records { if !put_bytes(mut out, r) { return .None } }
     let good = true
     out.push_u32_be(d.retired.len().to_u32())
-    d.retired.for_each { id, value =>
-        good = good && put_id(mut out, id) && match batch_of(value) { .Some(b) => put_id(mut out, b), .None => false }
+    for r in d.retired {
+        good = good && put_id(mut out, r.id) && match batch_of(r.value) { .Some(b) => put_id(mut out, b), .None => false }
     }
     if !good { return .None }
     out.push_u32_be(d.batches.len().to_u32())
@@ -137,8 +139,9 @@ fn unpacked_delta(packed: [u8]) -> Option<Delta> {
     for _ in 0..p.count()? { d.records.push(p.bytes()?) }
     for _ in 0..p.count()? {
         let id = p.id()?
-        d.retired.insert(id, in_batch(p.id()?))
+        d.retired.push(Retired { id, value: in_batch(p.id()?) })
     }
+    settle(mut d.retired)
     for _ in 0..p.count()? {
         let b = p.id()?
         let ids: Vec<str> = []

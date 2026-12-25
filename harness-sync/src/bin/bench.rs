@@ -201,12 +201,12 @@ fn main() {
     e.edit_of = None;
     let mut real = VaultLog::default();
     for i in 0..200 {
-        let x = Entry { id: format!("id{i}"), host: format!("site{i}.example.com"), updated_at: 50, created_at: 50, ..e.clone() };
+        let x = Entry { id: format!("id{i}"), host: format!("site{i}.org"), updated_at: 50, created_at: 50, ..e.clone() };
         assert!(real.add(&v.session.seal_entry(&v.public, &x, r).unwrap()));
     }
     v.session.reconcile(&v.public, &mut real, 100, r).unwrap();
     let rj = log_json(&real);
-    let save = Entry { id: "s".into(), host: "site7.example.com".into(), password: "another password".into(), updated_at: 90, ..e.clone() };
+    let save = Entry { id: "s".into(), host: "site7.org".into(), password: "another password".into(), updated_at: 90, ..e.clone() };
     let sealed = v.public.seal_entry(&save, r).unwrap();
     let record = logs::id_of(&sealed);
     let mut held = real.clone();
@@ -229,7 +229,7 @@ fn main() {
         let w = Vault::create(setup.group(), &setup.k, &mut Rng::raw(9));
         let mut log = VaultLog::default();
         for i in 0..200 {
-            let x = Entry { id: format!("id{i}"), host: format!("site{i}.example.com"), updated_at: 50, created_at: 50, ..e.clone() };
+            let x = Entry { id: format!("id{i}"), host: format!("site{i}.org"), updated_at: 50, created_at: 50, ..e.clone() };
             assert!(log.add(&w.session.seal_entry(&w.public, &x, r).unwrap()));
         }
         w.session.reconcile(&w.public, &mut log, 100, r).unwrap();

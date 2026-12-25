@@ -45,18 +45,60 @@ pub struct VaultLog {
     mended: bool = false,
 }
 
-/// What a device has, without the contents.
-pub struct Summary {
-    records: std.BTreeSet<str> = std.BTreeSet.new(),
-    retired: std.BTreeSet<str> = std.BTreeSet.new(),
-}
+/// What a device has, without the contents. Each list is in order and has none
+/// twice (Rust's sets): `settle_texts` makes one so.
+pub struct Summary { records: Vec<str> = [], retired: Vec<str> = [] }
+
+/// A retired record's id and its value in the log.
+pub struct Retired { id: str, value: str }
 
 /// What the other device is missing.
 pub struct Delta {
     records: Vec<str> = [],
-    retired: std.BTreeMap<str, str> = std.BTreeMap.new(),
+    /// In the order of the ids, none twice (Rust's map): `settle` makes it so.
+    retired: Vec<Retired> = [],
     /// The batches the retirements name.
     batches: std.BTreeMap<str, Batch> = std.BTreeMap.new(),
+}
+
+/// A list as a set: in order, none twice. Mostly it is that already.
+fn settle_texts(mut list: Vec<str>) {
+    for i in 1..std.num.max(list.len(), 1) {
+        if std.text.cmp(list[i - 1], list[i]) != .Less {
+            list.sort_by { a, b => std.text.cmp(a, b) }
+            list.dedup()
+            return
+        }
+    }
+}
+
+/// Retirements as a map: in the order of the ids, of several with one id the
+/// last. Mostly they are that already.
+fn settle(mut list: Vec<Retired>) {
+    let good = true
+    for i in 1..std.num.max(list.len(), 1) { if good && std.text.cmp(list[i - 1].id, list[i].id) != .Less { good = false } }
+    if good { return }
+    // The sort keeps equal ones as they came.
+    list.sort_by { a, b => std.text.cmp(a.id, b.id) }
+    let all = std.mem.replace(mut list, Vec.with_capacity(list.len()))
+    for r in move all {
+        if list.len() > 0 && list[list.len() - 1].id == r.id { list.truncate(list.len() - 1) }
+        list.push(r)
+    }
+}
+
+/// Whether ids, asked for in order, are in a list that is in order.
+struct Walk { at: u64 = 0 }
+
+fn Walk.meets(mut w: Walk, list: [str], id: str) -> bool {
+    while w.at < list.len() {
+        match std.text.cmp(list[w.at], id) {
+            .Less => { w.at = w.at + 1 },
+            .Equal => { return true },
+            .Greater => { return false },
+        }
+    }
+    false
 }
 
 @derive(Copy, Eq) pub struct Applied { records_added: u64 = 0, records_retired: u64 = 0 }
@@ -147,11 +189,18 @@ fn text_list(v: sync.vault.shares.sjson.Val) -> Option<Vec<str>> {
     .Some(out)
 }
 
-fn text_set(v: sync.vault.shares.sjson.Val) -> Option<std.BTreeSet<str>> {
-    if !v.is_array() { return .None }
-    let out: std.BTreeSet<str> = std.BTreeSet.new()
-    let it = v.elems()
-    while it.next(v) is .Some(x) { let _ = out.insert(x.own()?) }
+fn text_set(v: sync.vault.shares.sjson.Val) -> Option<Vec<str>> {
+    let out = text_list(v)?
+    settle_texts(mut out)
+    .Some(out)
+}
+
+fn retired_list(v: sync.vault.shares.sjson.Val) -> Option<Vec<Retired>> {
+    if !v.is_map() { return .None }
+    let out: Vec<Retired> = Vec.with_capacity(v.len())
+    let it = v.members()
+    while it.next(v) is .Some(m) { out.push(Retired { id: m.name.own()?, value: m.value.own()? }) }
+    settle(mut out)
     .Some(out)
 }
 
@@ -183,7 +232,7 @@ pub fn Summary.parse(json: [u8]) -> Option<Summary> {
 pub fn Delta.parse(json: [u8]) -> Option<Delta> {
     let doc = sync.vault.shares.sjson.Doc.parse(json, sync.vault.shares.sjson.Limits {})?
     let m = doc.root().fields(LOG)?
-    .Some(Delta { records: text_list(m[0]?)?, retired: text_map(m[1]?)?, batches: batch_map(m[2])? })
+    .Some(Delta { records: text_list(m[0]?)?, retired: retired_list(m[1]?)?, batches: batch_map(m[2])? })
 }
 
 fn put_text_map(mut out: std.bytes.Bytes, m: std.BTreeMap<str, str>) {
@@ -205,17 +254,6 @@ fn put_list(mut out: std.bytes.Bytes, list: [str]) {
         if i > 0 { out.push_byte(',') }
         std.json.push_str(mut out, list[i])
     }
-    out.push_byte(']')
-}
-
-fn put_set(mut out: std.bytes.Bytes, s: std.BTreeSet<str>) {
-    let next: u8 = '['
-    s.for_each { x =>
-        out.push_byte(next)
-        next = ','
-        std.json.push_str(mut out, x)
-    }
-    if next == '[' { out.push_byte('[') }
     out.push_byte(']')
 }
 
@@ -257,9 +295,9 @@ pub fn VaultLog.write_json(log: VaultLog, mut out: std.bytes.Bytes) {
 
 pub fn Summary.write_json(s: Summary, mut out: std.bytes.Bytes) {
     out.push_str("{\"records\":")
-    put_set(mut out, s.records)
+    put_list(mut out, s.records)
     out.push_str(",\"retired\":")
-    put_set(mut out, s.retired)
+    put_list(mut out, s.retired)
     out.push_byte('}')
 }
 
@@ -267,7 +305,14 @@ pub fn Delta.write_json(d: Delta, mut out: std.bytes.Bytes) {
     out.push_str("{\"records\":")
     put_list(mut out, d.records)
     out.push_str(",\"retired\":")
-    put_text_map(mut out, d.retired)
+    out.push_byte('{')
+    for i in 0..d.retired.len() {
+        if i > 0 { out.push_byte(',') }
+        std.json.push_str(mut out, d.retired[i].id)
+        out.push_byte(':')
+        std.json.push_str(mut out, d.retired[i].value)
+    }
+    out.push_byte('}')
     put_batches(mut out, d.batches)
 }
 
@@ -279,8 +324,6 @@ fn Batch.json_len(b: Batch) -> u64 {
     b.write_json(mut out)
     out.len()
 }
-
-@derive(Copy) struct Retirement { id: view str, sig: view str }
 
 /// What a part being filled holds: its size, and its biggest batch that does
 /// not fit a part on its own. That one does not count against the room its
@@ -295,50 +338,57 @@ const FRAME: u64 = 64
 /// its own. Retirements come first. A record bigger than `max` gets a part to
 /// itself. Always at least one part, empty when there is nothing to send.
 pub fn Delta.split(move d: Delta, max: u64) -> Vec<Delta> {
+    let Delta { records, retired, batches } = move d
     let parts: Vec<Delta> = []
-    let part = Delta {}
-    let retired: Vec<(str, str)> = []
-    while d.retired.pop_first() is .Some(r) { retired.push(move r) }
-    // Those of one batch together, so that few parts carry it.
-    retired.sort_by { a, b =>
-        let o = std.text.cmp(a.1, b.1)
-        if o == .Equal { std.text.cmp(a.0, b.0) } else { o }
-    }
+    // Mostly one part takes it all.
+    let part = Delta { records: Vec.with_capacity(records.len()), retired: Vec.with_capacity(retired.len()) }
+    // Those of one batch together, so that few parts carry it. (They are in the
+    // order of the ids, and the sort keeps equal ones as they are.)
+    if !one_batch(retired) { retired.sort_by { a, b => std.text.cmp(a.value, b.value) } }
     let at = Filled { size: FRAME, big: 0 }
-    // The batch the last retirement named, and what it takes in a part.
-    let last = ""
-    let takes: u64 = 0
+    // Of the batch that the last retirement named: whether it is here, what it
+    // takes in a part, and whether this part has it.
+    let last: Option<str> = .None
+    let (named, takes, carried) = (false, 0u64, false)
     for r in move retired {
-        let (id, sig) = move r
-        let n = id.len() + sig.len() + 6
-        // Each part carries the batches its retirements name, so any part
-        // applies on its own.
-        let named = false
-        if batch_of(sig) is .Some(b) {
-            if d.batches.get_view(b.to_owned()) is .Some(batch) {
-                named = true
-                if last != b || takes == 0 {
-                    last = b.to_owned()
+        let new = match last { .Some(l) => l != r.value, .None => true }
+        if new {
+            carried = false
+            named = false
+            takes = 0
+            if batch_of(r.value) is .Some(b) {
+                if batches.get_view(b.to_owned()) is .Some(batch) {
+                    named = true
                     takes = batch.json_len() + b.len() + 6
                 }
             }
+            last = .Some(r.value.clone())
         }
+        let n = r.id.len() + r.value.len() + 6
+        // Each part carries the batches its retirements name, so any part
+        // applies on its own.
         let big = if FRAME + takes > max { takes } else { 0 }
-        let need = if named && !part.batches.contains(last) { takes } else { 0 }
+        let need = if named && !carried { takes } else { 0 }
         let over = if need > 0 { big } else { 0 }
         if at.size + n + need - std.num.max(at.big, over) > max && at.size > FRAME {
+            settle(mut part.retired)
             parts.push(std.mem.replace(mut part, Delta {}))
             at = Filled { size: FRAME, big: 0 }
+            carried = false
         }
-        if named && !part.batches.contains(last) {
-            if d.batches.get_view(last) is .Some(batch) { part.batches.insert(last.clone(), batch.to_owned()) }
+        if named && !carried {
+            carried = true
+            if batch_of(r.value) is .Some(b) {
+                if batches.get_view(b.to_owned()) is .Some(batch) { part.batches.insert(b.to_owned(), batch.to_owned()) }
+            }
             at.size = at.size + takes
             at.big = std.num.max(at.big, big)
         }
         at.size = at.size + n
-        part.retired.insert(id, sig)
+        part.retired.push(r)
     }
-    for record in move d.records {
+    settle(mut part.retired)
+    for record in move records {
         let n = record.len() + 3
         if at.size + n - at.big > max && at.size > FRAME {
             parts.push(std.mem.replace(mut part, Delta {}))
@@ -349,6 +399,11 @@ pub fn Delta.split(move d: Delta, max: u64) -> Vec<Delta> {
     }
     parts.push(move part)
     parts
+}
+
+fn one_batch(list: [Retired]) -> bool {
+    for i in 1..std.num.max(list.len(), 1) { if list[i].value != list[0].value { return false } }
+    true
 }
 
 // ---------------------------------------------------------------------- log
@@ -374,15 +429,14 @@ pub fn VaultLog.add(mut log: VaultLog, sealed: [u8]) -> bool {
 }
 
 pub fn VaultLog.summary(log: VaultLog) -> Summary {
-    let s = Summary {}
-    log.records.for_each { id, _ => let _ = s.records.insert(id.clone()) }
-    log.retired.for_each { id, _ => let _ = s.retired.insert(id.clone()) }
-    s
+    Summary { records: log.records.keys_cloned(), retired: log.retired.keys_cloned() }
 }
 
 /// Everything we have that the device with `theirs` lacks.
 pub fn VaultLog.delta_for(log: VaultLog, theirs: Summary) -> Delta {
-    log.delta_where({ id => theirs.records.contains(id) || theirs.retired.contains(id) }, { id => theirs.retired.contains(id) })
+    // `delta_where` asks in the order of the ids, for each of its two.
+    let (records, retired, gone) = (Walk {}, Walk {}, Walk {})
+    log.delta_where({ id => records.meets(theirs.records, id) || retired.meets(theirs.retired, id) }, { id => gone.meets(theirs.retired, id) })
 }
 
 /// The records the other device does not have (`has_record`: holds or retired
@@ -390,27 +444,26 @@ pub fn VaultLog.delta_for(log: VaultLog, theirs: Summary) -> Delta {
 fn VaultLog.delta_where(log: VaultLog, has_record: |str| -> bool, has_retired: |str| -> bool) -> Delta {
     let d = Delta {}
     log.retired.for_each { id, value =>
-        if !has_retired(id) { d.retired.insert(id.clone(), value.clone()) }
+        if !has_retired(id) { d.retired.push(Retired { id: id.clone(), value: value.clone() }) }
     }
     // Each batch once: one can be named by every retirement there is.
-    let named = batches_named(d.retired)
-    log.batches.for_each { b, batch => if named.contains(b) { d.batches.insert(b.clone(), batch.clone()) } }
+    let named = Named {}
+    for r in d.retired { named.add(r.value) }
+    log.batches.for_each { b, batch => if named.all.contains(b) { d.batches.insert(b.clone(), batch.clone()) } }
     log.records.for_each { id, blob => if !has_record(id) { d.records.push(blob.clone()) } }
     d
 }
 
-fn batches_named(retired: std.BTreeMap<str, str>) -> std.BTreeSet<str> {
-    let named: std.BTreeSet<str> = std.BTreeSet.new()
-    let last = ""
-    retired.for_each { _, value =>
-        if batch_of(value) is .Some(b) {
-            if last != b || last.is_empty() {
-                last = b.to_owned()
-                let _ = named.insert(last.clone())
-            }
-        }
+/// The batches that values name.
+struct Named { all: std.BTreeSet<str> = std.BTreeSet.new(), last: str = "" }
+
+fn Named.add(mut n: Named, value: str) {
+    // Neighbours are often of one batch.
+    if !n.last.is_empty() && n.last == value { return }
+    if batch_of(value) is .Some(b) {
+        n.last = value.clone()
+        let _ = n.all.insert(b.to_owned())
     }
-    named
 }
 
 /// Merge what another device sent. Retirements are only honoured if they
@@ -431,9 +484,10 @@ pub fn VaultLog.apply(mut log: VaultLog, vault: sync.vault.VaultPublic, delta: D
     if bad is .Some(e) { fail e }
     // Every batch of the delta is checked now, and one held here was when it
     // came: Rust's third refusal cannot be reached.
-    delta.retired.for_each { id, value =>
+    for r in delta.retired {
+        let id = r.id
         if bad.is_none() {
-            let good = match batch_of(value) {
+            let good = match batch_of(r.value) {
                 .Some(b) => match delta.batches.get_view(b.to_owned()) {
                     .Some(batch) => lists(batch.ids, id),
                     .None => match log.batches.get_view(b.to_owned()) { .Some(batch) => lists(batch.ids, id), .None => false },
@@ -478,14 +532,15 @@ pub fn VaultLog.apply(mut log: VaultLog, vault: sync.vault.VaultPublic, delta: D
         }
     }
     let applied = Applied {}
-    delta.retired.for_each { id, value =>
+    for r in delta.retired {
+        let id = r.id
         // One known here stays under the batch it has: what should move to a
         // bigger one did, above.
         let held = match log.retired.get_view(id) {
             .Some(v) => match batch_of(v) { .Some(b) => log.batches.contains(b.to_owned()), .None => false },
             .None => false,
         }
-        if !held { log.retired.insert(id.clone(), value.clone()) }
+        if !held { log.retired.insert(id.clone(), r.value.clone()) }
         if log.records.remove(id).is_some() { applied.records_retired = applied.records_retired + 1 }
     }
     for blob in blobs {
@@ -528,9 +583,10 @@ fn VaultLog.mend(mut log: VaultLog, vault: sync.vault.VaultPublic) {
 /// The batches no retirement names go.
 fn VaultLog.drop_unnamed_batches(mut log: VaultLog) {
     if log.batches.is_empty() { return }
-    let named = batches_named(log.retired)
+    let named = Named {}
+    log.retired.for_each { _, value => named.add(value) }
     let unnamed: Vec<str> = []
-    log.batches.for_each { b, _ => if !named.contains(b) { unnamed.push(b.clone()) } }
+    log.batches.for_each { b, _ => if !named.all.contains(b) { unnamed.push(b.clone()) } }
     for b in unnamed { let _ = log.batches.remove(b) }
 }
 

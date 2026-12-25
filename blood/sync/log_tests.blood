@@ -62,13 +62,13 @@ test "packed bytes give the same back, and capitals are not packed" {
     let .Some(b) = move p else { assert false; return }
     assert b.len() == 9 + 64 && b[0] == PACKED_SUMMARY
     let again = Summary.unpack(b)?
-    assert again.records.to_vec_cloned() == s.records.to_vec_cloned()
+    assert again.records == s.records
     let d = Delta {}
     d.records.push("0AFF")
     assert d.pack().is_none()
     d.records[0] = "0aff"
     assert d.pack().is_some()
-    d.retired.insert(record_id("x"), "not in a batch")
+    d.retired.push(Retired { id: record_id("x"), value: "not in a batch" })
     assert d.pack().is_none()
 }
 
