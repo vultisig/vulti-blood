@@ -1,0 +1,173 @@
+diff --git a/crates/vulti-core/src/sync.rs b/crates/vulti-core/src/sync.rs
+index 04f4883..a029609 100644
+--- a/crates/vulti-core/src/sync.rs
++++ b/crates/vulti-core/src/sync.rs
+@@ -30,7 +30,7 @@
+ //! it, [`VaultLog::apply`] the result.
+ 
+ use crate::error::{Error, Result};
+-use crate::quick::{normalize_host, released_site};
++use crate::sites::{released_site, site_of_login};
+ use crate::vault::{
+     clean_label, with_note_line, Entry, PastPassword, RetireSig, UnlockedVault, VaultPublic,
+     PASSWORD_HISTORY,
+@@ -1120,9 +1120,7 @@ fn login_key(entry: &Entry) -> Option<(String, String)> {
+     if entry.passkey.is_some() {
+         return None;
+     }
+-    normalize_host(&entry.host)
+-        .ok()
+-        .map(|host| (host, entry.username.clone()))
++    site_of_login(&entry.host).map(|host| (host, entry.username.clone()))
+ }
+ 
+ /// What a locked device may write: see [`UnlockedVault::scan`].
+@@ -1254,9 +1252,19 @@ pub fn proposal_key(entry: &Entry) -> Option<(String, String)> {
+         .edit_of
+         .clone()
+         .unwrap_or_else(|| entry.username.clone());
+-    normalize_host(&entry.host)
+-        .ok()
+-        .map(|host| (host, username))
++    site_of_login(&entry.host).map(|host| (host, username))
++}
++
++/// The site a locked Edit names, if it is one as a released version reads
++/// it, whole (`okta.com`, not `acme.okta.com`): the Edit can then be for a
++/// login on another host of it ([`UnlockedVault::reconcile`]). The Edit that
++/// a fold makes has the copy's host as it is stored, `okta.com..` too.
++pub fn names_released_site(edit: &Entry) -> Option<String> {
++    if edit.edit_of.is_none() || edit.item.is_some() {
++        return None;
++    }
++    let site = released_site(&edit.host)?;
++    (site == edit.host || site_of_login(&edit.host).as_ref() == Some(&site)).then_some(site)
+ }
+ 
+ /// The entry id given to a locked save when it is accepted. Derived from the
+@@ -1730,11 +1738,7 @@ impl UnlockedVault {
+         let mut by_released: Option<BTreeMap<(String, &str), &(String, String)>> = None;
+         let mut out = Vec::new();
+         for (key, group) in groups.iter_mut() {
+-            let names_site = |v: &Version| {
+-                v.entry.edit_of.is_some()
+-                    && v.entry.item.is_none()
+-                    && released_site(&v.entry.host).is_some_and(|s| s == v.entry.host)
+-            };
++            let names_site = |v: &Version| names_released_site(&v.entry).is_some();
+             if by_login.contains_key(key) || !group.iter().any(names_site) {
+                 continue;
+             }
+@@ -1757,8 +1761,8 @@ impl UnlockedVault {
+             let (edits, rest) = std::mem::take(group).into_iter().partition(names_site);
+             *group = rest;
+             for v in edits {
+-                let k = (v.entry.host.clone(), key.1.as_str());
+-                match logins.get(&k) {
++                let site = names_released_site(&v.entry).unwrap_or_default();
++                match logins.get(&(site, key.1.as_str())) {
+                     Some(login) => out.push(((*login).clone(), vec![v])),
+                     None => group.push(v),
+                 }
+diff --git a/crates/vulti-core/tests/sync_hardening.rs b/crates/vulti-core/tests/sync_hardening.rs
+index bcce1cf..6709440 100644
+--- a/crates/vulti-core/tests/sync_hardening.rs
++++ b/crates/vulti-core/tests/sync_hardening.rs
+@@ -985,3 +985,31 @@ fn a_waiting_change_outlives_a_joining_and_a_rename() {
+         }
+     }
+ }
++
++/// Released versions took every form here for `bank.com`, stored it as it
++/// was, and name the login `bank.com` in a locked Edit of it.
++#[test]
++fn a_locked_edit_finds_its_login_whatever_form_its_host_was_stored_in() {
++    for (stored, named) in [
++        ("bank.com..", "bank.com"),
++        ("BANK.com...", "bank.com"),
++        ("bank.com", "bank.com.."),
++        ("10.0.0.1..", "10.0.0.1"),
++        // The Edit a released version's fold makes has the copy's own host.
++        ("acme.okta.com..", "okta.com.."),
++        ("acme.okta.com", "okta.com.."),
++    ] {
++        let (v, u) = setup();
++        let mut log = VaultLog::default();
++        save(&v, &u, &mut log, &login("a", stored, "al", "old", 10));
++        let new = login("x", named, "al", "new", 30);
++        locked_save(&v, &mut log, &edit(&new, &["password"], 30));
++        let got = read(&v, &u, &mut log, NOW);
++        assert_eq!(
++            (got.entries.len(), got.pending.len()),
++            (1, 1),
++            "{named} for {stored}"
++        );
++        assert_eq!(got.entries[0].password, "old");
++    }
++}
+diff --git a/crates/vulti-ffi/src/lib.rs b/crates/vulti-ffi/src/lib.rs
+index bb9f1b0..dabe722 100644
+--- a/crates/vulti-ffi/src/lib.rs
++++ b/crates/vulti-ffi/src/lib.rs
+@@ -3268,9 +3268,7 @@ impl UnlockedVault {
+         let existing = entries.iter().find(|e| {
+             !e.deleted
+                 && e.file.is_none()
+-                && vulti_core::quick::normalize_host(&e.host)
+-                    .ok()
+-                    .is_some_and(|h| h == target.0)
++                && vulti_core::sites::site_of_login(&e.host).is_some_and(|h| h == target.0)
+                 && e.username == target.1
+         });
+         if let Some(e) = existing {
+@@ -3279,8 +3277,7 @@ impl UnlockedVault {
+         // An Edit that names the site as a released version reads it is for
+         // a login on another host (`UnlockedVault::reconcile`): shared too.
+         let released = vulti_core::quick::released_site;
+-        let named = released(&save.host).filter(|s| save.edit_of.is_some() && *s == save.host);
+-        named.is_none_or(|site| {
++        vulti_core::sync::names_released_site(&save).is_none_or(|site| {
+             entries
+                 .iter()
+                 .filter(|e| !e.deleted && e.file.is_none() && e.username == target.1)
+diff --git a/crates/vulti-ffi/src/shared_tests.rs b/crates/vulti-ffi/src/shared_tests.rs
+index ed8447b..e1d52af 100644
+--- a/crates/vulti-ffi/src/shared_tests.rs
++++ b/crates/vulti-ffi/src/shared_tests.rs
+@@ -2134,3 +2134,36 @@ fn a_members_edit_named_by_the_released_site_is_for_a_shared_login_only() {
+     // A new login for the domain itself changes none of them.
+     assert!(allowed(None, &["b"]));
+ }
++
++/// A login a released app stored as `bank.com..` is `bank.com`'s: a member's
++/// save for that site changes it, so it must be shared.
++#[test]
++fn a_members_save_for_a_login_stored_with_dots_is_for_a_shared_login_only() {
++    let p = Pair::new();
++    let login = |host: &str, password: &str| Entry {
++        id: "a".into(),
++        host: host.into(),
++        username: "jo".into(),
++        password: password.into(),
++        ..Entry::default()
++    };
++    for (stored, named) in [
++        ("bank.com..", "bank.com"),
++        ("bank.com", "bank.com.."),
++        ("acme.okta.com..", "okta.com.."),
++    ] {
++        let save = Entry {
++            edit_of: Some("jo".into()),
++            changes: vec!["password".into()],
++            ..login(named, "new")
++        };
++        let sealed = p.vault.seal_entry(save).unwrap();
++        let allowed = |ids: &[&str]| {
++            let entries = vec![login(stored, "old")];
++            p.unlocked
++                .member_save_allowed(sealed.clone(), entries, sharing(false, ids, &[]))
++        };
++        assert!(!allowed(&["b"]), "{named} for {stored}");
++        assert!(allowed(&["a"]), "{named} for {stored}");
++    }
++}
