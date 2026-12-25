@@ -4,8 +4,9 @@ Package {
     // The operations of ../../seam/sjson.h, for harness-sjson alone.
     ffi: Ffi {
         symbols: [
-            "vb_sjson_value",
-            "vb_sjson_shape", "vb_sjson_shape_text",
+            "vb_sjson_value", "vb_sjson_value_once",
+            "vb_sjson_shape", "vb_sjson_shape_text", "vb_sjson_shape_once", "vb_sjson_shape_text_once",
+            "vb_sjson_parse", "vb_sjson_parse_text",
         ]
     }
 }

@@ -68,7 +68,8 @@ pub fn serde_shape_text(json: &[u8]) -> Option<Vec<u8>> {
     serde_json::from_str(std::str::from_utf8(json).ok()?).ok().map(frame)
 }
 
-fn frame(s: Shape) -> Vec<u8> {
+/// A `Shape` as the seam writes it.
+pub fn frame(s: Shape) -> Vec<u8> {
     let mut f = Frame::new();
     f.str(&s.a).u64(s.b);
     match &s.c {
@@ -94,13 +95,20 @@ fn frame(s: Shape) -> Vec<u8> {
     f.into_vec()
 }
 
-type Read = unsafe extern "C" fn(*const u8, usize, *mut u8, usize) -> i32;
+/// The seam's one signature.
+pub type Read = unsafe extern "C" fn(*const u8, usize, *mut u8, usize) -> i32;
 
 pub struct Blood {
     lib: Lib,
-    value: Read,
-    shape: Read,
-    shape_text: Read,
+    pub value: Read,
+    pub shape: Read,
+    pub shape_text: Read,
+    /// For the benchmark: each text read once; and reading alone.
+    pub value_once: Read,
+    pub shape_once: Read,
+    pub shape_text_once: Read,
+    pub parse: Read,
+    pub parse_text: Read,
 }
 
 impl Blood {
@@ -112,7 +120,9 @@ impl Blood {
         // The signatures of seam/sjson.h.
         let sym = |name| unsafe { lib.sym::<Read>(name).unwrap() };
         let (value, shape, shape_text) = (sym("vb_sjson_value"), sym("vb_sjson_shape"), sym("vb_sjson_shape_text"));
-        Some(Blood { lib, value, shape, shape_text })
+        let (value_once, parse, parse_text) = (sym("vb_sjson_value_once"), sym("vb_sjson_parse"), sym("vb_sjson_parse_text"));
+        let (shape_once, shape_text_once) = (sym("vb_sjson_shape_once"), sym("vb_sjson_shape_text_once"));
+        Some(Blood { lib, value, shape, shape_text, value_once, shape_once, shape_text_once, parse, parse_text })
     }
 
     fn call(&self, f: Read, json: &[u8]) -> Option<Vec<u8>> {
@@ -137,6 +147,35 @@ impl Blood {
 
     pub fn shape_text(&self, json: &[u8]) -> Option<Vec<u8>> {
         self.call(self.shape_text, json)
+    }
+}
+
+/// A value as the seam writes it: the same bytes `vb_sjson_value` gives.
+pub fn put_value(v: &Value, f: &mut Frame) {
+    match v {
+        Value::Null => {
+            f.u8(0);
+        }
+        Value::Bool(b) => {
+            f.u8(if *b { 1 } else { 2 });
+        }
+        Value::Number(n) => {
+            f.u8(3).u8(n.is_u64() as u8).u64(n.as_u64().unwrap_or(0)).u64(n.as_f64().expect("a number").to_bits());
+        }
+        Value::String(s) => {
+            f.u8(4).str(s);
+        }
+        Value::Array(a) => {
+            f.u8(5).count(a.len() as u32);
+            a.iter().for_each(|x| put_value(x, f));
+        }
+        Value::Object(o) => {
+            f.u8(6).count(o.len() as u32);
+            for (k, x) in o {
+                f.str(k);
+                put_value(x, f);
+            }
+        }
     }
 }
 

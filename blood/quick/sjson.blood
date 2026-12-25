@@ -34,7 +34,7 @@ const NONE: u64 = 18446744073709551615
     /// How many values or members are in it.
     count: u32
     kind: Kind
-    /// A text: it has an escape.
+    /// A text: it has an escape. A number: it has an exponent.
     escaped: bool
     /// A text: it has half of a surrogate pair, or is not UTF-8: it can be
     /// passed over but not used. An object: a name in it is one.
@@ -83,15 +83,21 @@ pub fn Room.wipe(move r: Room) {
 /// The document in `src`, which it borrows, or `.None` when it is not JSON or
 /// past a limit. As serde_json's `from_slice`.
 pub fn Doc.parse(src: [u8], limits: Limits) -> Option<Doc> {
-    let nodes: Vec<Node> = Vec.with_capacity(src.len() / 16 + 8)
-    if read(src, limits, mut nodes) { .Some(Doc { src, nodes }) } else { .None }
+    // Nearly every document is UTF-8, and to look once at all of it is quicker
+    // than at each text.
+    of_bytes(src, limits, std.bytes.is_valid_utf8(src))
+}
+
+fn of_bytes(src: [u8], limits: Limits, utf8: bool) -> Option<Doc> {
+    let nodes: Vec<Node> = Vec.with_capacity(src.len() / 8 + 16)
+    if read(src, limits, utf8, mut nodes) { .Some(Doc { src, nodes }) } else { .None }
 }
 
 /// The document in a text, as serde_json's `from_str`: `src` must be UTF-8 from
 /// end to end, what is passed over too.
 pub fn Doc.parse_text(src: [u8], limits: Limits) -> Option<Doc> {
     try { std.bytes.validate_utf8(src)? } catch { std.Malformed { .. } => return .None }
-    Doc.parse(src, limits)
+    of_bytes(src, limits, true)
 }
 
 pub fn Doc.root(d: Doc) -> Val from { d } { Val { doc: d, i: 0 } }
@@ -102,13 +108,16 @@ pub fn Doc.root(d: Doc) -> Val from { d } { Val { doc: d, i: 0 } }
 pub fn Doc.is_value(d: Doc) -> bool {
     for n in d.nodes {
         if n.broken { return false }
-        if n.kind == .Number && !in_range(d.src[n.at..n.end]) { return false }
+        // Without an exponent it takes over 300 digits to be past the range.
+        if n.kind == .Number && (n.escaped || n.end - n.at > 300) && serde_f64(d.src[n.at..n.end]).is_none() { return false }
     }
     true
 }
 
 /// No recursion: an open array or object keeps the one it is in as its `next`.
-fn read(src: [u8], limits: Limits, mut nodes: Vec<Node>) -> bool {
+/// `utf8`: `src` is known to be UTF-8.
+@overflow(wrap)
+fn read(src: [u8], limits: Limits, utf8: bool, mut nodes: Vec<Node>) -> bool {
     let at = std.json.skip_ws(src, 0)
     let open = NONE
     let depth: u64 = 0
@@ -130,7 +139,7 @@ fn read(src: [u8], limits: Limits, mut nodes: Vec<Node>) -> bool {
             if src[at] != c + 2 {
                 open = i
                 depth = depth + 1
-                if c == '{' { at = name(src, at, open, mut nodes) }
+                if c == '{' { at = name(src, at, open, utf8, mut nodes) }
                 if at == NONE { return false }
                 continue
             }
@@ -138,12 +147,12 @@ fn read(src: [u8], limits: Limits, mut nodes: Vec<Node>) -> bool {
             nodes[i].end = at
             nodes[i].next = i + 1
         } else if c == '"' {
-            let .Some(end) = text_node(src, at, mut nodes) else { return false }
+            let .Some(end) = text_node(src, at, utf8, mut nodes) else { return false }
             at = end
         } else {
-            let (end, kind) = scalar(src, at)
+            let (end, kind, exponent) = scalar(src, at)
             if end == at { return false }
-            nodes.push(Node { at, end, next: i + 1, count: 0, kind, escaped: false, broken: false })
+            nodes.push(Node { at, end, next: i + 1, count: 0, kind, escaped: exponent, broken: false })
             at = end
         }
         // A value has ended here, and with it perhaps those it is in.
@@ -159,7 +168,7 @@ fn read(src: [u8], limits: Limits, mut nodes: Vec<Node>) -> bool {
                 if values >= limits.values { return false }
                 values = values + 1
                 at = std.json.skip_ws(src, at)
-                if object { at = name(src, at, open, mut nodes) }
+                if object { at = name(src, at, open, utf8, mut nodes) }
                 if at == NONE { return false }
                 break
             }
@@ -175,11 +184,11 @@ fn read(src: [u8], limits: Limits, mut nodes: Vec<Node>) -> bool {
 
 /// The name of a member of `object` at `at`, to where its value starts, or
 /// `NONE`.
-@inline
-fn name(src: [u8], at: u64, object: u64, mut nodes: Vec<Node>) -> u64 {
+@inline @overflow(wrap)
+fn name(src: [u8], at: u64, object: u64, utf8: bool, mut nodes: Vec<Node>) -> u64 {
     if at >= src.len() || src[at] != '"' { return NONE }
     let i = nodes.len()
-    let .Some(end) = text_node(src, at, mut nodes) else { return NONE }
+    let .Some(end) = text_node(src, at, utf8, mut nodes) else { return NONE }
     if nodes[i].broken { nodes[object].broken = true }
     let colon = std.json.skip_ws(src, end)
     if colon >= src.len() || src[colon] != ':' { return NONE }
@@ -188,8 +197,15 @@ fn name(src: [u8], at: u64, object: u64, mut nodes: Vec<Node>) -> u64 {
 
 /// The text at `at`, checked (its escapes, control characters, UTF-8), as a
 /// node, and where it ends.
-@inline
-fn text_node(src: [u8], at: u64, mut nodes: Vec<Node>) -> Option<u64> {
+@inline @overflow(wrap)
+fn text_node(src: [u8], at: u64, utf8: bool, mut nodes: Vec<Node>) -> Option<u64> {
+    if utf8 {
+        let (end, escaped) = sound(src, at)
+        if end != NONE {
+            nodes.push(Node { at, end, next: nodes.len() + 1, count: 0, kind: .Text, escaped, broken: false })
+            return .Some(end)
+        }
+    }
     let broken = false
     let whole = std.json.scan_string_span(src, at, .Reject)
     if whole.is_none() {
@@ -205,9 +221,54 @@ fn text_node(src: [u8], at: u64, mut nodes: Vec<Node>) -> Option<u64> {
     .Some(span.end)
 }
 
+/// In a document that is UTF-8, where a text at `at` ends that has nothing
+/// wrong in it, and whether it has an escape; else `NONE`, for the caller to
+/// see what it is.
+@inline @overflow(wrap)
+fn sound(src: [u8], at: u64) -> (u64, bool) {
+    if src[at] != '"' { return (NONE, false) }
+    let i = at + 1
+    let escaped = false
+    loop {
+        i = plain_end(src, i)
+        if i + 1 >= src.len() { return (if i < src.len() && src[i] == '"' { i + 1 } else { NONE }, escaped) }
+        if src[i] == '"' { return (i + 1, escaped) }
+        if src[i] != '\\' { return (NONE, false) }
+        escaped = true
+        let e = src[i + 1]
+        if e == 'u' {
+            // Not a half of a pair: those are for the caller.
+            if src.len() - i < 6 { return (NONE, false) }
+            for k in i + 2..i + 6 { if std.enc.hex_nibble(src[k]).is_none() { return (NONE, false) } }
+            if (hex4(src, i + 2) & 0xF800) == 0xD800 { return (NONE, false) }
+            i = i + 6
+        } else if e == '"' || e == '\\' || e == '/' || e == 'b' || e == 'f' || e == 'n' || e == 'r' || e == 't' {
+            i = i + 2
+        } else {
+            return (NONE, false)
+        }
+    }
+}
+
+/// The first quote, backslash or control character from `from` on, or the
+/// document's end. As `std.json.stop_at`, which stops at bytes past ASCII too.
+@inline @overflow(wrap)
+fn plain_end(src: [u8], from: u64) -> u64 {
+    let i = from
+    while i + 16 <= src.len() {
+        let v = std.simd.u8x16.load(src, i)
+        let m = ((v < std.simd.u8x16.splat(32)) | (v == std.simd.u8x16.splat(34)) | (v == std.simd.u8x16.splat(92))).bitmask()
+        if m != 0 { return i + m.trailing_zeros().to_u64() }
+        i = i + 16
+    }
+    while i < src.len() && src[i] >= 32 && src[i] != '"' && src[i] != '\\' { i = i + 1 }
+    i
+}
+
 /// The text at `at` as far as serde_json checks one it only passes over
 /// (`ignore_str` of its reader of bytes): no control character, every escape
 /// one there is, a quote at its end. Not its UTF-8, nor surrogate pairs.
+@overflow(wrap)
 fn passed_over(src: [u8], at: u64) -> Option<std.json.StringSpan> {
     if at >= src.len() || src[at] != '"' { return .None }
     let i = at + 1
@@ -233,43 +294,58 @@ fn passed_over(src: [u8], at: u64) -> Option<std.json.StringSpan> {
     .None
 }
 
-/// The number or word at `at`: where it ends (`at` when there is none) and
-/// which it is.
-fn scalar(src: [u8], at: u64) -> (u64, Kind) {
+/// The number or word at `at`: where it ends (`at` when there is none), which
+/// it is, and whether it is a number with an exponent.
+@overflow(wrap)
+fn scalar(src: [u8], at: u64) -> (u64, Kind, bool) {
     let c = src[at]
-    if c == 't' { return (word(src, at, b"true"), .True) }
-    if c == 'f' { return (word(src, at, b"false"), .False) }
-    if c == 'n' { return (word(src, at, b"null"), .Null) }
+    if c == 't' { return (word(src, at, b"true"), .True, false) }
+    if c == 'f' { return (word(src, at, b"false"), .False, false) }
+    if c == 'n' { return (word(src, at, b"null"), .Null, false) }
     let i = if c == '-' { at + 1 } else { at }
     let whole = digits(src, i)
     // One digit at least, and no 0 before another.
-    if whole == i || (whole > i + 1 && src[i] == '0') { return (at, .Number) }
+    if whole == i || (whole > i + 1 && src[i] == '0') { return (at, .Number, false) }
     i = whole
     if i < src.len() && src[i] == '.' {
         let end = digits(src, i + 1)
-        if end == i + 1 { return (at, .Number) }
+        if end == i + 1 { return (at, .Number, false) }
         i = end
     }
-    if i < src.len() && (src[i] == 'e' || src[i] == 'E') {
+    let exponent = i < src.len() && (src[i] == 'e' || src[i] == 'E')
+    if exponent {
         i = i + 1
         if i < src.len() && (src[i] == '+' || src[i] == '-') { i = i + 1 }
         let end = digits(src, i)
-        if end == i { return (at, .Number) }
+        if end == i { return (at, .Number, false) }
         i = end
     }
-    (i, .Number)
+    (i, .Number, exponent)
 }
 
+@inline @overflow(wrap)
 fn word(src: [u8], at: u64, w: [u8]) -> u64 {
     if src.len() - at >= w.len() && std.bytes.eq(src[at..at + w.len()], w) { at + w.len() } else { at }
 }
 
+/// Past the digits at `from`. Eight bytes at once: `t` is a digit's value, 0 to
+/// 9, where there is one, and only a byte that is none has its top bit set in
+/// `t` or in `t + 0x76`. A byte's sum can run over into the next one, but only
+/// past the first that is no digit.
+@inline @overflow(wrap)
 fn digits(src: [u8], from: u64) -> u64 {
     let i = from
+    while i + 8 <= src.len() {
+        let t = std.bytes.load_u64_le(src, i) ^ 0x3030303030303030
+        let none = ((t + 0x7676767676767676) | t) & 0x8080808080808080
+        if none != 0 { return i + (none.trailing_zeros() >> 3) }
+        i = i + 8
+    }
     while i < src.len() && is_digit(src[i]) { i = i + 1 }
     i
 }
 
+@inline
 fn is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
 
 // ----------------------------------------------------------------- values
@@ -314,15 +390,13 @@ pub fn Val.as_bool(v: Val) -> Option<bool> {
 pub fn Val.as_u64(v: Val) -> Option<u64> {
     let n = node(v)
     if n.kind != .Number || n.end - n.at > 20 { return .None }
-    let x: u64 = 0
-    for b in v.doc.src[n.at..n.end] {
-        if !is_digit(b) { return .None }
-        let d = (b - '0').to_u64()
-        if x > (18446744073709551615 - d) / 10 { return .None }
-        x = x * 10 + d
-    }
-    .Some(x)
+    let (end, x) = add_digits(v.doc.src[n.at..n.end], 0, 0)
+    if end == n.end - n.at { .Some(x) } else { .None }
 }
+
+/// Whether `x * 10 + d`, `d` a digit, is past a u64.
+@inline
+fn no_room(x: u64, d: u64) -> bool { x > 1844674407370955161 || (x == 1844674407370955161 && d > 5) }
 
 /// The f64 serde_json makes of a number ([[serde_f64]]).
 pub fn Val.as_f64(v: Val) -> Option<f64> {
@@ -403,7 +477,7 @@ pub fn Val.fields(v: Val, names: [str]) -> Option<Vec<Option<Val>>> from { v } {
     let it = v.members()
     while it.next(v) is .Some(m) {
         for i in 0..names.len() {
-            let at = (next + i) % names.len()
+            let at = if next + i < names.len() { next + i } else { next + i - names.len() }
             if m.name.is(names[at]) {
                 if out[at].is_some() { return .None }
                 out[at] = .Some(m.value)
@@ -439,7 +513,9 @@ pub fn Val.text(v: Val, mut room: Room) -> Option<[u8]> from { v, room } {
     if n.kind != .Text || n.broken { return .None }
     let raw = inside(v, n)
     if !n.escaped { return .Some(raw) }
-    room.bytes.zeroize()
+    // All that was ever written in it since it was last wiped: not the whole
+    // block, which is as long as the document.
+    room.bytes.truncate_zeroize(0)
     if room.bytes.cap() < raw.len() { room.bytes = std.bytes.Bytes.with_capacity(raw.len()) }
     unescape(raw, mut room.bytes)
     .Some(room.bytes.view_of())
@@ -563,45 +639,27 @@ fn utf8(c: u32) -> ([u8; 4], u64) {
 
 // ---------------------------------------------------------------- numbers
 
-/// Whether serde_json reads the number at all.
-fn in_range(n: [u8]) -> bool {
-    // Without an exponent it takes over 300 digits to be too large.
-    if n.len() <= 300 && std.bytes.find_byte(n, 0, n.len(), 'e') == n.len() && std.bytes.find_byte(n, 0, n.len(), 'E') == n.len() {
-        return true
-    }
-    serde_f64(n).is_some()
-}
-
 /// The f64 serde_json 1.0 makes of the well-formed number `n`, step for step
 /// as its `parse_integer`, `parse_decimal`, `parse_exponent` and
 /// `f64_from_parts` do it (without `float_roundtrip`): the digits that fit a
 /// u64, times a power of ten; `.None` where it refuses the document because
 /// that is infinite. Its rounding differs from a correct one.
+@overflow(wrap)
 pub fn serde_f64(n: [u8]) -> Option<f64> {
-    let significand: u64 = 0
-    let exponent: i64 = 0
-    let full = false
-    let fraction = false
     let zero: f64 = if n[0] == '-' { -0.0 } else { 0.0 }
-    let i: u64 = if n[0] == '-' { 1 } else { 0 }
-    while i < n.len() && n[i] != 'e' && n[i] != 'E' {
-        let c = n[i]
-        i = i + 1
-        if c == '.' {
-            fraction = true
-            // An integer part past u64 leaves room for no digit, but
-            // serde_json tries the fraction's again.
-            full = false
-            continue
-        }
-        let digit = (c - '0').to_u64()
-        if !full && significand <= (18446744073709551615 - digit) / 10 {
-            significand = significand * 10 + digit
-            if fraction { exponent = exponent - 1 }
-        } else {
-            full = true
-            if !fraction { exponent = exponent + 1 }
-        }
+    let (i, significand) = add_digits(n, if n[0] == '-' { 1 } else { 0 }, 0)
+    // The digits there was no room for.
+    let end = digits(n, i)
+    let exponent = (end - i).to_i64()
+    i = end
+    if i < n.len() && n[i] == '.' {
+        // An integer part past u64 leaves room for no digit, but serde_json
+        // tries the fraction's again.
+        let from = i + 1
+        let (to, more) = add_digits(n, from, significand)
+        significand = more
+        exponent = exponent - (to - from).to_i64()
+        i = digits(n, to)
     }
     if significand == 0 { return .Some(zero) }
     if i < n.len() {
@@ -631,7 +689,44 @@ pub fn serde_f64(n: [u8]) -> Option<f64> {
     .Some(if n[0] == '-' { -f } else { f })
 }
 
-/// 10 to the power of `e`, 0 to 308: serde_json's table.
-fn power_of_ten(e: i64) -> f64 {
-    try { std.num.parse_f64("1e$e")? } catch { std.Malformed { .. } => 1e308 }
+/// The digits from `from` on after those of `x`, as many as there is room for
+/// in a u64: where that ends, and all of them.
+@inline @overflow(wrap)
+fn add_digits(n: [u8], from: u64, x: u64) -> (u64, u64) {
+    let i = from
+    let v = x
+    while i < n.len() {
+        let d = (n[i] - '0').to_u64()
+        if d > 9 || no_room(v, d) { break }
+        v = v * 10 + d
+        i = i + 1
+    }
+    (i, v)
 }
+
+/// 10 to the power of `e`, 0 to 308: serde_json's table.
+@inline
+fn power_of_ten(e: i64) -> f64 { POWERS[e.to_u64()] }
+
+const POWERS: [f64; 309] = [
+    1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15,
+    1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22, 1e23, 1e24, 1e25, 1e26, 1e27, 1e28, 1e29, 1e30, 1e31,
+    1e32, 1e33, 1e34, 1e35, 1e36, 1e37, 1e38, 1e39, 1e40, 1e41, 1e42, 1e43, 1e44, 1e45, 1e46, 1e47,
+    1e48, 1e49, 1e50, 1e51, 1e52, 1e53, 1e54, 1e55, 1e56, 1e57, 1e58, 1e59, 1e60, 1e61, 1e62, 1e63,
+    1e64, 1e65, 1e66, 1e67, 1e68, 1e69, 1e70, 1e71, 1e72, 1e73, 1e74, 1e75, 1e76, 1e77, 1e78, 1e79,
+    1e80, 1e81, 1e82, 1e83, 1e84, 1e85, 1e86, 1e87, 1e88, 1e89, 1e90, 1e91, 1e92, 1e93, 1e94, 1e95,
+    1e96, 1e97, 1e98, 1e99, 1e100, 1e101, 1e102, 1e103, 1e104, 1e105, 1e106, 1e107, 1e108, 1e109, 1e110, 1e111,
+    1e112, 1e113, 1e114, 1e115, 1e116, 1e117, 1e118, 1e119, 1e120, 1e121, 1e122, 1e123, 1e124, 1e125, 1e126, 1e127,
+    1e128, 1e129, 1e130, 1e131, 1e132, 1e133, 1e134, 1e135, 1e136, 1e137, 1e138, 1e139, 1e140, 1e141, 1e142, 1e143,
+    1e144, 1e145, 1e146, 1e147, 1e148, 1e149, 1e150, 1e151, 1e152, 1e153, 1e154, 1e155, 1e156, 1e157, 1e158, 1e159,
+    1e160, 1e161, 1e162, 1e163, 1e164, 1e165, 1e166, 1e167, 1e168, 1e169, 1e170, 1e171, 1e172, 1e173, 1e174, 1e175,
+    1e176, 1e177, 1e178, 1e179, 1e180, 1e181, 1e182, 1e183, 1e184, 1e185, 1e186, 1e187, 1e188, 1e189, 1e190, 1e191,
+    1e192, 1e193, 1e194, 1e195, 1e196, 1e197, 1e198, 1e199, 1e200, 1e201, 1e202, 1e203, 1e204, 1e205, 1e206, 1e207,
+    1e208, 1e209, 1e210, 1e211, 1e212, 1e213, 1e214, 1e215, 1e216, 1e217, 1e218, 1e219, 1e220, 1e221, 1e222, 1e223,
+    1e224, 1e225, 1e226, 1e227, 1e228, 1e229, 1e230, 1e231, 1e232, 1e233, 1e234, 1e235, 1e236, 1e237, 1e238, 1e239,
+    1e240, 1e241, 1e242, 1e243, 1e244, 1e245, 1e246, 1e247, 1e248, 1e249, 1e250, 1e251, 1e252, 1e253, 1e254, 1e255,
+    1e256, 1e257, 1e258, 1e259, 1e260, 1e261, 1e262, 1e263, 1e264, 1e265, 1e266, 1e267, 1e268, 1e269, 1e270, 1e271,
+    1e272, 1e273, 1e274, 1e275, 1e276, 1e277, 1e278, 1e279, 1e280, 1e281, 1e282, 1e283, 1e284, 1e285, 1e286, 1e287,
+    1e288, 1e289, 1e290, 1e291, 1e292, 1e293, 1e294, 1e295, 1e296, 1e297, 1e298, 1e299, 1e300, 1e301, 1e302, 1e303,
+    1e304, 1e305, 1e306, 1e307, 1e308,
+]

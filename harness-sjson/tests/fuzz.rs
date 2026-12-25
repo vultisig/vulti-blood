@@ -195,3 +195,82 @@ fn the_modules_structs_agree() {
     items.done("Item, by item");
     codes.done("Totp, by totp");
 }
+
+/// Numbers of every length to 340 digits, with fractions and exponents, at the
+/// edges of a u64 and of an f64, each at the document's end and before more of
+/// it (the reader goes through digits eight at once).
+#[test]
+fn numbers_agree() {
+    let blood = Blood::load_or_skip().unwrap();
+    let r = &mut Rng::new(env("VB_DIFF_SEED", 1) + 7000);
+    let mut n = Count::default();
+    let digits = |r: &mut Rng, most: u64| -> String {
+        let one = *r.pick(b"0123456789999") as char;
+        let same = r.chance(1, 6);
+        (0..r.below(most + 1)).map(|_| if same { one } else { *r.pick(b"0123456789") as char }).collect()
+    };
+    let edges = ["18446744073709551615", "18446744073709551616", "1844674407370955161", "18446744073709551609", "9007199254740993", "0", "00", "1e308", "1e309", "17976931348623157e292", "5e-324", "2e-325"];
+    for i in 0..env("VB_DIFF_CASES", 1_000_000) {
+        let mut x = String::new();
+        if r.chance(1, 5) {
+            x.push('-');
+        }
+        let most = *r.pick(&[3, 9, 18, 22, 22, 40, 340]);
+        x += &if r.chance(1, 8) { r.pick(&edges).to_string() } else { digits(r, most) };
+        if r.chance(1, 3) {
+            x.push('.');
+            x += &digits(r, most);
+        }
+        if r.chance(1, 4) {
+            x += *r.pick(&["e", "E", "e+", "e-", "E-"]);
+            x += &digits(r, 4);
+        }
+        if r.chance(1, 30) {
+            let at = r.below(x.len() as u64 + 1) as usize;
+            x.insert(at, *r.pick(b"x :/;e.-+\x01") as char);
+        }
+        let doc = if i % 2 == 0 { x } else { format!("[{x},{x}]") };
+        n.add("a number", doc.as_bytes(), serde_value(doc.as_bytes()), blood.value(doc.as_bytes()));
+    }
+    n.done("numbers");
+    assert_eq!(n.differ, 0);
+}
+
+/// Every byte at every place of texts of 0 to 40 bytes, as it is and after a
+/// backslash, and every byte at each place of a `\\u` escape: the reader looks at
+/// sixteen at once, and at what is left one by one.
+#[test]
+fn every_byte_in_a_text_agrees() {
+    let blood = Blood::load_or_skip().unwrap();
+    let (mut n, mut texts) = (Count::default(), Count::default());
+    let mut one = |text: &[u8], after: &[u8]| {
+        let doc = [b"[\"", text, b"\"", after, b"]"].concat();
+        n.add("a text", &doc, serde_value(&doc), blood.value(&doc));
+        let passed = [b"{\"a\":\"\",\"x\":\"", text, b"\"", after, b"}"].concat();
+        texts.add("passed over", &passed, serde_shape_text(&passed), blood.shape_text(&passed));
+        texts.add("passed over, bytes", &passed, serde_shape(&passed), blood.shape(&passed));
+    };
+    let plain = b"The quick brown fox jumps over a lazy dog";
+    for len in 0..=40usize {
+        for at in 0..=len {
+            for b in 0..=255u8 {
+                let raw = [&plain[..at], &[b], &plain[at..len]].concat();
+                one(&raw, b"");
+                let escaped = [&plain[..at], &[b'\\', b], &plain[at..len]].concat();
+                one(&escaped, b"");
+            }
+        }
+    }
+    for lead in [0usize, 3, 11, 15] {
+        for k in 0..4 {
+            for b in 0..=255u8 {
+                let mut hex = *b"0061";
+                hex[k] = b;
+                one(&[&plain[..lead], b"\\u", &hex, b"z"].concat(), b"");
+            }
+        }
+    }
+    n.done("every byte, used");
+    texts.done("every byte, passed over");
+    assert_eq!(n.differ + texts.differ, 0);
+}

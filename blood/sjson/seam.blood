@@ -6,45 +6,60 @@ const NONE: i32 = -1
 const TOO_SMALL: i32 = -2
 
 @export("vb_sjson_value")
-pub fn vb_sjson_value(json: [u8], mut out: [u8]) -> i32 {
+pub fn vb_sjson_value(json: [u8], mut out: [u8]) -> i32 { value(json, true, mut out) }
+
+/// The same, each text read once: for the benchmark.
+@export("vb_sjson_value_once")
+pub fn vb_sjson_value_once(json: [u8], mut out: [u8]) -> i32 { value(json, false, mut out) }
+
+fn value(json: [u8], checked: bool, mut out: [u8]) -> i32 {
     let .Some(doc) = sjson.Doc.parse(json, sjson.Limits { depth: 127 }) else { return NONE }
     if !doc.is_value() { return NONE }
     // At most 18 bytes for a value of one, and 5 more than a text has.
     let b = std.bytes.Bytes.with_capacity(20 * json.len() + 64)
-    defer b.zeroize()
+    // All that was written, and not the block, which is mostly never touched.
+    defer b.truncate_zeroize(0)
     let room = sjson.Room.new(json.len())
     defer sjson.Room.wipe(move room)
-    put_value(doc.root(), mut room, mut b)
+    put_value(doc.root(), checked, mut room, mut b)
     put(b, mut out)
 }
 
-fn put_value(v: sjson.Val, mut room: sjson.Room, mut b: std.bytes.Bytes) {
+fn put_value(v: sjson.Val, checked: bool, mut room: sjson.Room, mut b: std.bytes.Bytes) {
     if v.is_null() {
         b.push_byte(0)
     } else if v.as_bool() is .Some(x) {
         b.push_byte(if x { 1 } else { 2 })
     } else if v.as_f64() is .Some(f) {
         b.push_byte(3)
-        b.push_byte(if v.as_u64().is_some() { 1 } else { 0 })
-        b.push_u64_le(v.as_u64() ?? 0)
+        let whole = v.as_u64()
+        b.push_byte(if whole.is_some() { 1 } else { 0 })
+        b.push_u64_le(whole ?? 0)
         b.push_u64_le(f.to_bits())
     } else if v.is_str() {
         b.push_byte(4)
-        put_text(v, mut room, mut b)
+        put_a_text(v, checked, mut room, mut b)
     } else if v.is_array() {
         b.push_byte(5)
         b.push_u32_le(v.len().to_u32())
         let it = v.elems()
-        while it.next(v) is .Some(x) { put_value(x, mut room, mut b) }
+        while it.next(v) is .Some(x) { put_value(x, checked, mut room, mut b) }
     } else {
         b.push_byte(6)
         b.push_u32_le(v.len().to_u32())
         let it = v.members()
         while it.next(v) is .Some(m) {
-            put_text(m.name, mut room, mut b)
-            put_value(m.value, mut room, mut b)
+            put_a_text(m.name, checked, mut room, mut b)
+            put_value(m.value, checked, mut room, mut b)
         }
     }
+}
+
+fn put_a_text(v: sjson.Val, checked: bool, mut room: sjson.Room, mut b: std.bytes.Bytes) {
+    if checked { put_text(v, mut room, mut b); return }
+    let .Some(t) = v.text(mut room) else { assert false; return }
+    b.push_u32_le(t.len().to_u32())
+    b.push_bytes(t)
 }
 
 /// A text by each of the three ways to one, which must agree.
@@ -58,50 +73,76 @@ fn put_text(v: sjson.Val, mut room: sjson.Room, mut b: std.bytes.Bytes) {
     b.push_bytes(t)
 }
 
+/// Reading and no more, for the benchmark: whether there is a document.
+@export("vb_sjson_parse")
+pub fn vb_sjson_parse(json: [u8], mut out: [u8]) -> i32 { read(sjson.Doc.parse(json, sjson.Limits {}), mut out) }
+
+@export("vb_sjson_parse_text")
+pub fn vb_sjson_parse_text(json: [u8], mut out: [u8]) -> i32 { read(sjson.Doc.parse_text(json, sjson.Limits {}), mut out) }
+
+fn read(doc: Option<sjson.Doc>, mut out: [u8]) -> i32 {
+    if doc.is_none() { return NONE }
+    if out.len() == 0 { return TOO_SMALL }
+    out[0] = 1
+    1
+}
+
 const SHAPE: [str; 6] = ["a", "b", "c", "d", "e", "f"]
 const INNER: [str; 2] = ["a", "n"]
 
 @export("vb_sjson_shape")
 pub fn vb_sjson_shape(json: [u8], mut out: [u8]) -> i32 {
-    match sjson.Doc.parse(json, sjson.Limits {}) { .Some(doc) => shape_of(doc, json, mut out), .None => NONE }
+    match sjson.Doc.parse(json, sjson.Limits {}) { .Some(doc) => shape_of(doc, json, true, mut out), .None => NONE }
 }
 
 @export("vb_sjson_shape_text")
 pub fn vb_sjson_shape_text(json: [u8], mut out: [u8]) -> i32 {
-    match sjson.Doc.parse_text(json, sjson.Limits {}) { .Some(doc) => shape_of(doc, json, mut out), .None => NONE }
+    match sjson.Doc.parse_text(json, sjson.Limits {}) { .Some(doc) => shape_of(doc, json, true, mut out), .None => NONE }
 }
 
-fn shape_of(doc: sjson.Doc, json: [u8], mut out: [u8]) -> i32 {
+/// Each text read once: for the benchmark.
+@export("vb_sjson_shape_once")
+pub fn vb_sjson_shape_once(json: [u8], mut out: [u8]) -> i32 {
+    match sjson.Doc.parse(json, sjson.Limits {}) { .Some(doc) => shape_of(doc, json, false, mut out), .None => NONE }
+}
+
+@export("vb_sjson_shape_text_once")
+pub fn vb_sjson_shape_text_once(json: [u8], mut out: [u8]) -> i32 {
+    match sjson.Doc.parse_text(json, sjson.Limits {}) { .Some(doc) => shape_of(doc, json, false, mut out), .None => NONE }
+}
+
+fn shape_of(doc: sjson.Doc, json: [u8], checked: bool, mut out: [u8]) -> i32 {
     let b = std.bytes.Bytes.with_capacity(20 * json.len() + 64)
-    defer b.zeroize()
+    // All that was written, and not the block, which is mostly never touched.
+    defer b.truncate_zeroize(0)
     let room = sjson.Room.new(json.len())
     defer sjson.Room.wipe(move room)
-    if put_shape(doc, mut room, mut b).is_none() { return NONE }
+    if put_shape(doc, checked, mut room, mut b).is_none() { return NONE }
     put(b, mut out)
 }
 
-fn put_shape(doc: sjson.Doc, mut room: sjson.Room, mut b: std.bytes.Bytes) -> Option<()> {
+fn put_shape(doc: sjson.Doc, checked: bool, mut room: sjson.Room, mut b: std.bytes.Bytes) -> Option<()> {
     let m = doc.root().fields(SHAPE)?
-    need_text(m[0]?, mut room, mut b)?
+    need_text(m[0]?, checked, mut room, mut b)?
     b.push_u64_le(match m[1] { .Some(v) => v.as_u64()?, .None => 0 })
     if m[2] is .Some(v) && !v.is_null() {
         if !v.is_array() { return .None }
         b.push_byte(1)
         b.push_u32_le(v.len().to_u32())
         let it = v.elems()
-        while it.next(v) is .Some(x) { need_text(x, mut room, mut b)? }
+        while it.next(v) is .Some(x) { need_text(x, checked, mut room, mut b)? }
     } else {
         b.push_byte(0)
     }
     if m[3] is .Some(v) {
-        put_map(v, mut room, mut b)?
+        put_map(v, checked, mut room, mut b)?
     } else {
         b.push_u32_le(0)
     }
     if m[4] is .Some(v) && !v.is_null() {
         let i = v.fields(INNER)?
         b.push_byte(1)
-        need_text(i[0]?, mut room, mut b)?
+        need_text(i[0]?, checked, mut room, mut b)?
         let n = match i[1] { .Some(x) => x.as_u64()?, .None => 0 }
         if n > 255 { return .None }
         b.push_byte(n.to_u8())
@@ -113,15 +154,15 @@ fn put_shape(doc: sjson.Doc, mut room: sjson.Room, mut b: std.bytes.Bytes) -> Op
 }
 
 /// By name, the last of two with one.
-fn put_map(v: sjson.Val, mut room: sjson.Room, mut b: std.bytes.Bytes) -> Option<()> {
+fn put_map(v: sjson.Val, checked: bool, mut room: sjson.Room, mut b: std.bytes.Bytes) -> Option<()> {
     if !v.is_map() { return .None }
     let names: std.BTreeMap<str, u64> = std.BTreeMap.new()
-    let n: u64 = 0
+    let values: Vec<sjson.Val> = Vec.with_capacity(v.len())
     let it = v.members()
     while it.next(v) is .Some(m) {
         if !m.value.is_text() { return .None }
-        names.insert(m.name.own()?, n)
-        n = n + 1
+        names.insert(m.name.own()?, values.len())
+        values.push(m.value)
     }
     b.push_u32_le(names.len().to_u32())
     while names.pop_first() is .Some(x) {
@@ -130,19 +171,14 @@ fn put_map(v: sjson.Val, mut room: sjson.Room, mut b: std.bytes.Bytes) -> Option
         defer std.text.zeroize(mut key)
         b.push_u32_le(key.len().to_u32())
         b.push_str(key)
-        let i: u64 = 0
-        let again = v.members()
-        while again.next(v) is .Some(m) {
-            if i == at { need_text(m.value, mut room, mut b)? }
-            i = i + 1
-        }
+        need_text(values[at], checked, mut room, mut b)?
     }
     .Some(())
 }
 
-fn need_text(v: sjson.Val, mut room: sjson.Room, mut b: std.bytes.Bytes) -> Option<()> {
+fn need_text(v: sjson.Val, checked: bool, mut room: sjson.Room, mut b: std.bytes.Bytes) -> Option<()> {
     if !v.is_text() { return .None }
-    put_text(v, mut room, mut b)
+    put_a_text(v, checked, mut room, mut b)
     .Some(())
 }
 

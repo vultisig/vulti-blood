@@ -33,4 +33,15 @@ int32_t vb_sjson_shape(const uint8_t *json, size_t json_len, uint8_t *out, size_
  * anywhere is no UTF-8. */
 int32_t vb_sjson_shape_text(const uint8_t *json, size_t json_len, uint8_t *out, size_t out_cap);
 
+/* vb_sjson_value, _shape and _shape_text without their checks of the reader
+ * against itself, for the benchmark. */
+int32_t vb_sjson_shape_once(const uint8_t *json, size_t json_len, uint8_t *out, size_t out_cap);
+int32_t vb_sjson_shape_text_once(const uint8_t *json, size_t json_len, uint8_t *out, size_t out_cap);
+int32_t vb_sjson_value_once(const uint8_t *json, size_t json_len, uint8_t *out, size_t out_cap);
+
+/* Doc.parse and Doc.parse_text alone, for the benchmark: one byte, 1, or
+ * VB_NONE. */
+int32_t vb_sjson_parse(const uint8_t *json, size_t json_len, uint8_t *out, size_t out_cap);
+int32_t vb_sjson_parse_text(const uint8_t *json, size_t json_len, uint8_t *out, size_t out_cap);
+
 #endif
