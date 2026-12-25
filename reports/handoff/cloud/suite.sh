@@ -1,6 +1,7 @@
 #!/bin/bash
-# suite.sh <worktree> <label> <part...>   parts: rust native desktop-on desktop-off android-on android-off engine-on engine-off
+# suite.sh <worktree> <label> <part...>   parts: rust release bindings repeat native desktop-on desktop-off android-on android-off engine-on engine-off
 # Linux cloud machine (tools from the "vulti" environment, /opt/vt). Logs to $VB_OUT/<label>-<part>.log, one status line per part in <label>.status. Never stops at a failure.
+# release: the workspace tests as the Mac ran them. bindings: CI's "Bindings match the core". repeat: agent_tools.rs and AgentRotationTest, N times each (10); bindings and repeat want native first.
 # TAILCAT=1: native also builds libtailcat, which clones it from GitHub and fetches its Go modules; no suite here needs it.
 W=$1; L=$2; shift 2
 H=$(cd "$(dirname "$0")" && pwd)
@@ -17,6 +18,22 @@ for p in "$@"; do
       cargo clippy --locked --workspace --all-targets -- -D warnings > "$S/$L-clippy.log" 2>&1; st clippy $?
       cargo test --locked --workspace --no-fail-fast > "$log" 2>&1; st rust-test $?
       cargo test --locked -p vulti-core --test convergence -- --ignored > "$S/$L-conv.log" 2>&1; st convergence $? ;;
+    release)
+      cargo test --locked --release --workspace --no-fail-fast > "$log" 2>&1; st release-test $? ;;
+    bindings)
+      k=$(mktemp -d)
+      { cargo run --locked -q -p vulti-ffi --features cli --bin uniffi-bindgen -- generate --library target/debug/libvulti_ffi.so --language kotlin --out-dir "$k" --no-format &&
+        sh scripts/guard-kotlin-handles.sh "$k/uniffi/vulti_ffi/vulti_ffi.kt" &&
+        sha256sum "$k/uniffi/vulti_ffi/vulti_ffi.kt" bindings/kotlin/uniffi/vulti_ffi/vulti_ffi.kt &&
+        diff -q "$k/uniffi/vulti_ffi/vulti_ffi.kt" bindings/kotlin/uniffi/vulti_ffi/vulti_ffi.kt; } > "$log" 2>&1; st bindings $? ;;
+    repeat)
+      for i in $(seq ${N:-10}); do
+        cargo test --locked -p vulti-core --test agent_tools > "$S/$L-agent_tools-$i.log" 2>&1; st agent_tools-$i $?
+        for sw in on off; do
+          (cd desktop && xvfb-run -a ./gradlew test --tests '*AgentRotationTest' --no-daemon --rerun -Pvulti.rust=$sw) > "$S/$L-rotation-$sw-$i.log" 2>&1; st rotation-$sw-$i $?
+          rm -rf "$S/$L-rotation-$sw-$i-results"; cp -r desktop/build/test-results/test "$S/$L-rotation-$sw-$i-results" 2>/dev/null
+        done
+      done ;;
     native)
       { cargo build --locked -p vulti-ffi -p vulti-relay && cargo build --locked --release -p vulti-ffi -p vulti-relay &&
         mkdir -p desktop/native/linux-x86-64 desktop/appResources/linux-x64 &&
