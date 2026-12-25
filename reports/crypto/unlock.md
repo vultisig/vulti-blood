@@ -2,7 +2,7 @@
 
 ## State
 
-**Correct, and under Rust's time in every operation** (0.38 to 0.83;
+**Correct, and under Rust's time in every operation** (0.41 to 0.82;
 `decisions.md` 13).
 
 All of vulti-core's `unlock.rs` (commit 3f6bfc16) is in Blood, on
@@ -13,7 +13,7 @@ real module in 2,276,150 comparisons over two seeds (1,138,200 and 1,137,950),
 (`known_answers.json`) combine to its stored point, and its pin "partial
 unlock" (`hash_pins.rs`) comes out of Blood byte for byte. Twelve broken
 copies, all caught. All of it was run again on the code as it is now: with
-the overwriting mended (below), the new copy of `blood/shares` (3743bdb) and
+the overwriting mended (below), the new copy of `blood/shares` (08f6e04, the last before the freeze) and
 the tables of the base points. Linux x86-64 only.
 
 Nothing here ships and nothing is production ready: no cryptographer has
@@ -166,21 +166,21 @@ ratio of the first version, timed with one fixed input.
 
 | Operation | Rust µs | Blood µs | Before | Blood / Rust | with clang |
 |---|---|---|---|---|---|
-| P-384 partial_unlock | 1807.6 | 717.3 | 0.78 | **0.40** | 0.38 |
-| P-384 combine | 5099.8 | 2343.5 | 0.73 | **0.46** | 0.46 |
-| P-384 partial read, written | 7.0 | 2.9 | not timed | **0.42** | 0.42 |
-| P-256 partial_unlock | 524.8 | 200.8 | 1.05 | **0.38** | 0.41 |
-| P-256 combine | 1408.2 | 654.1 | 0.97 | **0.46** | 0.46 |
-| P-256 partial read, written | 5.3 | 2.3 | not timed | **0.45** | 0.43 |
-| Ed25519 partial_unlock | 423.6 | 324.4 | 2.15 | **0.77** | 0.79 |
-| Ed25519 combine | 795.4 | 606.0 | 2.15 | **0.76** | 0.74 |
-| Ed25519 partial read, written | 132.9 | 110.2 | not timed | **0.83** | 0.83 |
+| P-384 partial_unlock | 1588.9 | 646.0 | 0.78 | **0.41** | 0.41 |
+| P-384 combine | 4123.9 | 1892.2 | 0.73 | **0.46** | 0.46 |
+| P-384 partial read, written | 7.0 | 2.9 | not timed | **0.42** | 0.41 |
+| P-256 partial_unlock | 410.8 | 171.0 | 1.05 | **0.42** | 0.41 |
+| P-256 combine | 1401.9 | 651.6 | 0.97 | **0.46** | 0.46 |
+| P-256 partial read, written | 5.4 | 2.3 | not timed | **0.43** | 0.43 |
+| Ed25519 partial_unlock | 429.0 | 353.7 | 2.15 | **0.82** | 0.81 |
+| Ed25519 combine | 877.4 | 646.4 | 2.15 | **0.74** | 0.76 |
+| Ed25519 partial read, written | 134.6 | 110.9 | not timed | **0.82** | 0.82 |
 
 ## Which library
 
 Every result of the present code is of `libvun_unlock.a`, `--emit staticlib`. SHA-256,
-first 16 digits: Blood's built-in LLVM `e60ab4114656c165`, `BLOOD_RELEASE_CC=clang`
-`13e8662a3c52ef19`. Two different files, and each came out the same when built again.
+first 16 digits: Blood's built-in LLVM `9f42eef8af38564b`, `BLOOD_RELEASE_CC=clang`
+`5982572a76ec58d8`. Two different files, and each came out the same when built again.
 The differential and the broken copies ran on the built-in one only; speed,
 residue and the watching on both.
 

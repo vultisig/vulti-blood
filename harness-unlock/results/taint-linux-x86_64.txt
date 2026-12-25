@@ -1,7 +1,7 @@
 blood partial_unlock-384: ran; 7 places, 7 times
-    branch at +0x586 in unlock_unlock.u384.contribution < unlock_unlock.seam384.partial < unlock_unlock.seam.vun_partial < vun_partial
-    branch at +0x97d in unlock_unlock.u384.contribution < unlock_unlock.seam384.partial < unlock_unlock.seam.vun_partial < vun_partial
-    branch at +0xb89 in unlock_unlock.u384.contribution < unlock_unlock.seam384.partial < unlock_unlock.seam.vun_partial < vun_partial
+    branch at +0x5c3 in unlock_unlock.u384.contribution < unlock_unlock.seam384.partial < unlock_unlock.seam.vun_partial < vun_partial
+    branch at +0x888 in unlock_unlock.u384.contribution < unlock_unlock.seam384.partial < unlock_unlock.seam.vun_partial < vun_partial
+    branch at +0xa72 in unlock_unlock.u384.contribution < unlock_unlock.seam384.partial < unlock_unlock.seam.vun_partial < vun_partial
     branch at +0x2a in unlock_unlock.shares.p384.encode < unlock_unlock.u384.challenge < unlock_unlock.u384.contribution < unlock_unlock.seam384.partial
     branch at +0x2a in unlock_unlock.shares.p384.encode < unlock_unlock.u384.challenge < unlock_unlock.u384.contribution < unlock_unlock.seam384.partial
     branch at +0x2a in unlock_unlock.shares.p384.encode < unlock_unlock.shares.c384.put_public_json < unlock_unlock.u384.PartialUnlock.put_json < unlock_unlock.seam384.partial
@@ -32,9 +32,9 @@ Distinct places:
   blood: branch at +0x42a in unlock_unlock.ued.contribution  [partial_unlock-25519]
   blood: branch at +0x4f7 in unlock_unlock.ued.contribution  [partial_unlock-25519]
   blood: branch at +0x531 in unlock_unlock.u256.contribution  [partial_unlock-256]
-  blood: branch at +0x586 in unlock_unlock.u384.contribution  [partial_unlock-384]
   blood: branch at +0x59e in unlock_unlock.ued.contribution  [partial_unlock-25519]
+  blood: branch at +0x5c3 in unlock_unlock.u384.contribution  [partial_unlock-384]
   blood: branch at +0x61 in unlock_unlock.shares.json.put_u8  [partial_unlock-25519]
   blood: branch at +0x670 in unlock_unlock.u256.contribution  [partial_unlock-256]
-  blood: branch at +0x97d in unlock_unlock.u384.contribution  [partial_unlock-384]
-  blood: branch at +0xb89 in unlock_unlock.u384.contribution  [partial_unlock-384]
+  blood: branch at +0x888 in unlock_unlock.u384.contribution  [partial_unlock-384]
+  blood: branch at +0xa72 in unlock_unlock.u384.contribution  [partial_unlock-384]

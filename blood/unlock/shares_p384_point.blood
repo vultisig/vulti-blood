@@ -363,20 +363,37 @@ pub fn encode(a: Affine, compress: bool, mut out: [u8]) -> u64 fails { Error } {
     n
 }
 
-/// The scalar of BYTES big-endian bytes below n, as plain limbs.
-pub fn scalar_of(b: [u8]) -> [u64; 6] fails { Error } {
+/// The scalar of BYTES big-endian bytes below n, as plain limbs, into `k`,
+/// which the caller wipes, also when it is refused. Not returned: a number
+/// that comes back with a possible error comes back inside a value that the
+/// caller cannot wipe. And a function of its own: inlined, the compiler keeps
+/// a copy of the number in the caller's frame across the call of `lt`.
+@inline(never)
+pub fn scalar_into(b: [u8], mut k: [u64; 6]) fails { Error } {
     if b.len() != BYTES { fail .BadScalar }
-    let k = limbs_of(b)
+    for i in 0..N { k[N - 1 - i] = std.bytes.load_u64_be(b, 8 * i) }
     // Whether a scalar is in range is not a secret: a key that is not is
     // refused.
     if lt(k, FQ.m) == 0 { fail .BadScalar }
+}
+
+/// A secret key into `k`: a scalar in 1..n-1.
+pub fn secret_into(b: [u8], mut k: [u64; 6]) fails { Error } {
+    scalar_into(b, mut k)?
+    if is_zero(k) == 1 { fail .BadScalar }
+}
+
+/// `scalar_into`, returned.
+pub fn scalar_of(b: [u8]) -> [u64; 6] fails { Error } {
+    let k: [u64; 6] = [0; 6]
+    scalar_into(b, mut k)?
     k
 }
 
-/// A secret key: a scalar in 1..n-1.
+/// `secret_into`, returned.
 pub fn secret_of(b: [u8]) -> [u64; 6] fails { Error } {
-    let k = scalar_of(b)?
-    if is_zero(k) == 1 { fail .BadScalar }
+    let k: [u64; 6] = [0; 6]
+    secret_into(b, mut k)?
     k
 }
 
@@ -386,8 +403,9 @@ pub fn secret_of(b: [u8]) -> [u64; 6] fails { Error } {
 /// big-endian bytes in 1..n-1; `peer` a SEC1 public key.
 pub fn ecdh(secret: [u8], peer: [u8], mut out: [u8]) fails { Error } {
     if out.len() < BYTES { fail .Room }
-    let k = secret_of(secret)?
+    let k: [u64; 6] = [0; 6]
     defer std.mem.volatile_zero_slice(mut k)
+    secret_into(secret, mut k)?
     let q = decode_key(peer)?
     let shared = mul(point_of(q), k)
     let a = to_affine(shared)
