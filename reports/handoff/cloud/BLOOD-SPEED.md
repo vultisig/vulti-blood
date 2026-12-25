@@ -55,3 +55,9 @@ output, while release builds use Blood's built-in LLVM unless
 constant-time read, state which back end produced the code that was measured
 or read, and check both where they differ: a result for one is not a result
 for the other.
+
+**Benchmarks stay out of the measured library (added 10:33 UTC).** The
+sshroot session found that putting a benchmark's exported function into the
+package changed inlining and left one more copy of each nonce on the stack.
+Keep benchmark exports in a library of their own (as `harness-sshroot` now
+does), and measure residue and read machine code on the library without them.
