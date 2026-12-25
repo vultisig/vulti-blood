@@ -2,14 +2,15 @@
 """Copy blood/mldsa or blood/mlkem to a scratch folder and mark its secret-handling functions
 @constant_time. The originals are never written.
 
-  annotate.py mldsa|mlkem raw|declassified SRC DST
+  annotate.py mldsa|mlkem raw|declassified SRC DST [N]    (N: leave DECLASS entry N out)
 
 raw           every parameter that is not a public size, counter or published value is secret,
               and nothing is declassified: shows every place the check objects to.
 declassified  the same marks, plus std.crypto.declassify* at each place listed in DECLASS.
 """
 import re, shutil, sys
-pkg, mode, src, dst = sys.argv[1:]
+pkg, mode, src, dst = sys.argv[1:5]
+skip = int(sys.argv[5]) if len(sys.argv) > 5 else -1
 
 # function -> parameters that are public (sizes, counters, published values)
 MARKS = {
@@ -53,7 +54,6 @@ DECLASS = {
  "mlkem": [
   ("kpke.blood", "gen_matrix(mut a, g[0..32], false)", "gen_matrix(mut a, std.crypto.declassify_slice(g[0..32]), false)", 1, "rho is published in the public key"),
   ("mlkem.blood", "kpke_encrypt(dk[ek_at..h_at],", "kpke_encrypt(std.crypto.declassify_slice(dk[ek_at..h_at]),", 1, "the public key kept inside dk"),
-  ("mlkem.blood", "dk[(DK_PKE_LEN + EK_LEN)..(DK_PKE_LEN + EK_LEN + 32)]) == 0\n}", "dk[(DK_PKE_LEN + EK_LEN)..(DK_PKE_LEN + EK_LEN + 32)]) == 0\n}", 1, "(result handled at the caller)"),
   ("mlkem.blood", "if !check_dk(dk) { fail .DecapsKey }", "if !std.crypto.declassify(check_dk(dk)) { fail .DecapsKey }", 1, "whether the stored hash of the public key matches"),
  ],
 }
@@ -70,8 +70,8 @@ for f in glob.glob(dst + "/*.blood"):
     if b.endswith("_tests.blood") or b in ("package.blood", "seam.blood"): continue
     s = open(f).read()
     if mode == "declassified":
-        for (g, old, new, n, _why) in DECLASS[pkg]:
-            if g == b:
+        for k, (g, old, new, n, _why) in enumerate(DECLASS[pkg]):
+            if g == b and k != skip:
                 assert s.count(old) == n, (b, old, s.count(old))
                 s = s.replace(old, new)
     def mark(m):

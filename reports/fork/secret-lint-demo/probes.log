@@ -1,0 +1,28 @@
+refused            method writes self: a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public (pro
+refused            method result: a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public (pro
+refused            loop carried: a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public (pro
+refused            loop accumulator: a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public (pro
+refused            block value: a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public (pro
+refused            swap of two locals: a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public (pro
+refused            for over secret slice: a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public (pro
+refused            struct spread: a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public (pro
+refused            tuple return: a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public (pro
+refused            enum payload: a `match` depends on a secret: which arm runs must be public (probe.f) at lib.blood:13:62 (expr 3)
+refused            option payload: a `match` depends on a secret: which arm runs must be public (probe.f) at lib.blood:13:72 (expr 4)
+refused            caught result: a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public (pro
+refused            sub-slice returned by a callee: a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public (pro
+refused            vec push: a secret is passed to the intrinsic `buf_push`, which is not known to run in constant time (probe.f) at lib.bl
+refused            vec of secrets indexed: a secret is used as an offset or a bound of `buf_get`: the address it reads or writes, and its bounds check, d
+refused            hash then branch: a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public (pro
+refused            mask to bool: a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public (pro
+refused            shift count unwrapped: overflow-checked arithmetic on a secret: the trap it branches to depends on the secret; put `@overflow(wrap)` 
+refused            compound assign: overflow-checked arithmetic on a secret: the trap it branches to depends on the secret; put `@overflow(wrap)` 
+refused            copy_bytes: a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public (pro
+refused            array equality: a secret is passed through a trait, layer or closure call, which has no one body to check (probe.f) at lib.blo
+refused            min: a secret is passed to `std.num.min`, which is not `@constant_time` (probe.f) at lib.blood:13:38 (expr 0)
+refused            string interpolation: a secret is passed through a trait, layer or closure call, which has no one body to check (probe.f) at lib.blo
+refused            early return through and: a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public (pro
+refused            defer reads: a secret is used as an index: the address it reads or writes, and its bounds check, depend on the secret (prob
+refused            const table by field: a secret is used as an index: the address it reads or writes, and its bounds check, depend on the secret (prob
+ACCEPTED (missed)  secret minted by a callee (documented gap): 
+not refused: 1 of 27

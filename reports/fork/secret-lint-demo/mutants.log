@@ -1,0 +1,92 @@
+mldsa: baseline rc=0 refusals=0
+mldsa: without declassify 0 (rho is published in the public key): refused
+      mldsa.keygen_internal mldsa.blood:38  expand_a(mut a, seeds[0..32])
+        a secret is passed to `mldsa.expand_a`, which is not `@constant_time`
+mldsa: without declassify 1 (rho is published in the public key): refused
+      mldsa.sign_mu mldsa.blood:201  expand_a(mut a, sk[0..32])
+        a secret is passed to `mldsa.expand_a`, which is not `@constant_time`
+mldsa: without declassify 2 (tr is the hash of the public key): refused
+      mldsa.sign mldsa.blood:120  message_rep(mut mu, sk[64..128], true, ctx, msg)
+        a secret is passed as argument 2 of `mldsa.message_rep`, whose `@constant_time` lists that parameter `public`
+      mldsa.sign_internal mldsa.blood:130  message_rep(mut mu, sk[64..128], false, none, mprime)
+        a secret is passed as argument 2 of `mldsa.message_rep`, whose `@constant_time` lists that parameter `public`
+mldsa: without declassify 3 (accept or retry, FIPS 204 3.6.3): refused
+      mldsa.sign_mu mldsa.blood:277  if bad == 0 {
+        a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public
+mldsa: without declassify 4 (accept or retry, FIPS 204 3.6.3): refused
+      mldsa.sign_mu mldsa.blood:292  if ((far | many) & 1) == 0 {
+        a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public
+mldsa: without declassify 5 (challenge hash, Dilithium 5.5): refused
+      mldsa.sign_mu mldsa.blood:259  sample_in_ball(mut c, ctilde[0..CTILDE_LEN])
+        a secret is passed as argument 2 of `mldsa.sample_in_ball`, whose `@constant_time` lists that parameter `public`
+mldsa: without declassify 6 (the hint of an accepted signature is published): refused
+      mldsa.pack_hint poly.blood:242  if h.p[i].c[j] != 0 {
+        a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public
+mldsa: without declassify 7 (keep or reject a half-byte): refused
+      mldsa.sample_eta poly.blood:108  if z0 < 15 {
+        a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public
+mldsa: without declassify 8 (keep or reject a half-byte): refused
+      mldsa.sample_eta poly.blood:112  if z1 < 15 && n < 256 {
+        a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public
+mldsa: without declassify 9 (keep or reject a half-byte): refused
+      mldsa.sample_eta poly.blood:117  if z0 < 9 {
+        a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public
+mldsa: without declassify 10 (keep or reject a half-byte): refused
+      mldsa.sample_eta poly.blood:121  if z1 < 9 && n < 256 {
+        a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public
+mldsa: leak: overflow trap on the hint-count sum (sign_mu): refused
+      mldsa.sign_mu mldsa.blood:287  ones = ones + hint_poly(mut hint.p[i], w0.p[i], w1.p[i])
+        overflow-checked arithmetic on a secret: the trap it branches to depends on the secret; put `@overflow(wrap)` on the function, or use `wrapping_add` a
+mldsa: leak: overflow trap on the hint count (hint_poly): refused
+      mldsa.hint_poly mldsa.blood:164  n = n + b
+        overflow-checked arithmetic on a secret: the trap it branches to depends on the secret; put `@overflow(wrap)` on the function, or use `wrapping_add` a
+mldsa: leak: early exit in the norm check: refused
+      mldsa.norm_exceeds field.blood:281  if t >= bound { return -1 }
+        a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public
+mldsa: leak: table lookup by a coefficient: refused
+      mldsa.inv_ntt field.blood:138  for i in 0..256u64 { r[i] = fqmul(ZETAS[(r[i] & 255).to_u64()], r[i]) }
+        a secret is used as an index: the address it reads or writes, and its bounds check, depend on the secret
+mldsa: leak: `%` in the reduction: refused
+      mldsa.reduce32 field.blood:69  a % Q
+        `/` or `%` on a secret: a division takes time that depends on its operands, and traps on a zero divisor
+mldsa: leak: `/` in Decompose: refused
+      mldsa.decompose field.blood:218  let a1: i32 = (a + 127) / 128
+        `/` or `%` on a secret: a division takes time that depends on its operands, and traps on a zero divisor
+mldsa: leak: branch on the sign of a coefficient: refused
+      mldsa.caddq field.blood:76  fn caddq(a: i32) -> i32 { if a < 0 { a + Q } else { a } }
+        a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public
+mldsa: leak: `&&` over two secret comparisons in MakeHint: refused
+      mldsa.make_hint field.blood:246  if over == 0 && under == 0 { is_edge & nz & 1 } else { 1 }
+        a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public
+mlkem: baseline rc=0 refusals=0
+mlkem: without declassify 0 (rho is published in the public key): refused
+      mlkem.kpke_keygen kpke.blood:18  gen_matrix(mut a, g[0..32], false)
+        a secret is passed to `mlkem.gen_matrix`, which is not `@constant_time`
+mlkem: without declassify 1 (the public key kept inside dk): refused
+      mlkem.decaps_internal mlkem.blood:111  kpke_encrypt(dk[ek_at..h_at], m, g[32..64], mut c2[0..CT_LEN])
+        a secret is passed as argument 1 of `mlkem.kpke_encrypt`, whose `@constant_time` lists that parameter `public`
+mlkem: without declassify 2 (whether the stored hash of the public key matches): refused
+      mlkem.decaps mlkem.blood:122  if !check_dk(dk) { fail .DecapsKey }
+        a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public
+mlkem: leak: `/ q` in Compress (KyberSlash): refused
+      mlkem.compress poly.blood:138  (n / 3329) & ((1u64 << d) - 1)
+        `/` or `%` on a secret: a division takes time that depends on its operands, and traps on a zero divisor
+mlkem: leak: early exit in the ciphertext compare: refused
+      mlkem.differ mlkem.blood:44  if a[i] != b[i] { return 1 }
+        a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public
+mlkem: leak: branch on implicit rejection: refused
+      mlkem.decaps_internal mlkem.blood:114  if bad != 0 { let _ = std.slice.copy_bytes(mut g[0..32], kbar) }
+        a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public
+mlkem: leak: overflow trap in polynomial addition: refused
+      mlkem.add_to field.blood:161  for i in 0..256u64 { r[i] = r[i] + a[i] }
+        overflow-checked arithmetic on a secret: the trap it branches to depends on the secret; put `@overflow(wrap)` on the function, or use `wrapping_add` a
+mlkem: leak: branch on the sign of a coefficient: refused
+      mlkem.canon field.blood:65  if x < 0 { (x + Q).to_u64() } else { x.to_u64() }
+        a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public
+mlkem: leak: branch on a decoded message bit: refused
+      mlkem.decode_poly poly.blood:198  let v: u64 = if d == 12 { y } else { if y == 0 { 0 } else { decompress(y, d) } }
+        a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public
+mlkem: leak: secret passed to a function outside the check: refused
+      mlkem.kpke_keygen kpke.blood:38  to_mont(mut t.c)
+        a secret is passed to `mlkem.to_mont`, which is not `@constant_time`
+unexpected results: 0

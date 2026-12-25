@@ -1,58 +1,81 @@
 # secret-lint: compile-time secret-flow check (`@constant_time`)
 
-## HANDOFF (work in progress)
+## State (cloud session, 2026-12-25, Linux x86-64)
 
-Stopped mid-task for a handoff. Branch `vulti/secret-lint` of the Blood fork (base `dev` at 589866c1),
-one WIP commit, not pushed. A copy of this file is committed at the branch root as
-`HANDOFF-secret-lint.md` (delete it before any upstream PR).
+Branch `vulti/secret-lint`. It builds, its tests pass, and it has been run on the ML-DSA and ML-KEM
+ports. It reads source, not machine code, so a function it accepts is **not** proven constant-time.
+Nobody but its authors has reviewed it.
 
-### State in one line
-Attribute plumbing, the analysis pass, the std helpers and a test file are written and pass
-`blood check`; the pass's own tests have NEVER been run; nothing else of the plan is done.
+| What | Result |
+|---|---|
+| Compiler with the check (seed 0.0.22, `--dev`) | builds, about 2.5 min on a quiet machine |
+| `compiler/check/secret_flow_tests.blood` | 32 / 32 (first run ever: 19 / 32) |
+| New tests: resolve, codec round-trip, printer round-trip of the attribute | 3 / 3 |
+| Neighbouring suites: codec function, print items, resolve items_more, diag render, `std/crypto/ct` | 257 / 257, plus 1 refused for a pinned array length, since fixed and passing |
+| `cfg_passes`, `check`, `range_cfg`, `sig_node` tests | 139 / 139 |
+| `compiler/derive/ir_tests` with codec function tests | 28 / 28 |
+| `skill_drift_tests` | 22 / 23. The failure, `SKILL.md install snippet aborts safely on failure`, also fails on unmodified `dev` here |
+| `blood lint` on touched files | five notes on this branch's own code, fixed; lint not rerun after |
 
-### Finished and tested (numbers I actually have)
-- `std/crypto/ct.blood`: `declassify`, `declassify_slice`, `declassify_view`, `classify` (identity
-  functions). `blood test std/crypto/ct_tests.blood` with the installed 0.0.22 compiler:
-  11 picked, 11 passed, 0 failed (includes the one new test).
-- `blood check` (installed 0.0.22, run from the worktree root) reports `ok: check` for:
-  `compiler/check/cfg_passes/secret_flow.blood`, `compiler/check/secret_flow_tests.blood`,
-  `compiler/resolve/items_more.blood`, `compiler/codec/function.blood`,
-  `compiler/print/items/items.blood`, `compiler/check/stage/body.blood`, `compiler/ir/diag.blood`,
-  `compiler/check/sig/node/export.blood`, `std/crypto/ct.blood`.
-  That is type-checking only, not behaviour.
-- Baseline before my edits: the installed 0.0.22 builds `dev`
-  (`blood build --dev blood.drive.main -o <out>/blood-dev`, about 2 minutes); 
-  `blood test compiler/check/range_cfg_tests.blood` 9/9.
+Not run: the whole compiler test suite, and `check-examples`.
 
-### Written but untested
-- `@constant_time` / `@constant_time(public: [a, b])` / `@constant_time(public: a)` on top-level
-  functions: resolve (`compiler/resolve/items_more.blood`, `item_constant_time`), `DefFn.constant_time`
-  (`compiler/def.blood`), wire codec (`compiler/codec/function.blood`, ext bit 16, trailer byte 67),
-  signature (`SigNode.Fn.constant_time`, `compiler/ir/sig.blood`, filled in
-  `compiler/check/sig/node/export.blood`), printer (`compiler/print/items/items.blood`).
-  No resolve, codec round-trip or printer round-trip test exists yet.
-- The pass `compiler/check/cfg_passes/secret_flow.blood`, called from `state_finish` in
-  `compiler/check/stage/body.blood` before the min/max and pattern-view lowerings.
-- Diagnostic code `secret_flow` (`compiler/ir/codes.blood`, `compiler/ir/diag.blood`, rows in
-  `apps/bdev/skill/errors.blood` and `skills/blood/references/errors.md`, the latter edited by hand,
-  not regenerated with `blood-dev gen-errors`).
-- `compiler/check/secret_flow_tests.blood`: 30 tests, accept and reject for each rule. The first run
-  stopped at a syntax error in the test file (fixed since); NO test in it has executed. Expect some
-  to fail on first run: fixture sources are guesses at what the std-less fixture accepts
-  (closure syntax, trait call, `@intrinsic("min")`, `requires` lowering, the `other: <code>` path).
+### What the first run found
 
-### Not started
-- Running the new tests and fixing what they find; existing suites for regression (resolve, codec
-  `compiler/codec/tests/codec_function_tests.blood`, print, check, `compiler/diag/render_tests.blood`,
-  `compiler/derive/ir_tests.blood` name pins, `compiler/drive/skill_drift_tests.blood`).
-- `blood lint` on touched files.
-- Docs: `skills/blood/references/language.md` (attribute), any attribute list in guides.
-- Rebuilding the compiler with the change, building a std store from the worktree.
-- The whole demonstration on the ML-DSA signing and ML-KEM decapsulation ports (no annotated
-  copies exist; nothing to copy from scratch).
-- Draft upstream issue.
+- **A real fault in the check.** It refused every range slice of a secret array: the intrinsics
+  `buf_slice` and `buf_slice_mut` were missing from its table. They, and `buf_get`, `buf_set` and
+  `buf_swap`, now need only their positions to be public. Most of the 13 failures were this.
+- **A real fault in the message.** The compiler printed the general rule and dropped the sentence
+  saying which use was refused. Fixed.
+- **Wrong fixtures.** Blood has no `&` on `bool`; closures are written `|x| ..`; an `@intrinsic`
+  may be declared only in `std`; `assert` becomes a branch unless the function has the assertion
+  service. The fixtures were rewritten and the rules they test were kept. One was replaced: the
+  test combining two `bool`s with `&` now combines the two words before a single comparison. The
+  trait test now asserts the refusal the check gives for a trait call ("no one body to check").
 
-### Design as written (so the next person can judge it against the tests)
+## Demonstration on the ports
+
+Scratch copies only; `blood/mldsa` and `blood/mlkem` are unchanged. `secret-lint-demo/annotate.py`
+marks every function that handles secrets (36 in ML-DSA, 28 in ML-KEM), with every parameter secret
+except sizes, counters and published values. `secret-lint-demo/mutants.py` runs the experiments;
+its output is `mutants.log`.
+
+**No division, no overflow trap and no secret index was found in either port.** Everything
+flagged is one of these 15 places:
+
+| Port | Place | Flagged as | Verdict |
+|---|---|---|---|
+| ML-DSA | `sample_eta`, `if z0 < 15`, `z1 < 15`, `z0 < 9`, `z1 < 9` (4) | branch | **Real.** Keeps or rejects half-bytes derived from the key seed. The standard's own sampler; key generation only. ML-DSA-65 uses the `< 9` pair |
+| ML-DSA | `sign_mu`, `if bad == 0` and `if ((far \| many) & 1) == 0` (2) | branch | **Real**, public by design: accept or retry |
+| ML-DSA | `sign_mu`, `sample_in_ball(ctilde)` | secret passed to variable-time code | **Real**, accepted by the specification: the challenge of a rejected attempt is never published |
+| ML-DSA | `pack_hint`, `if h.p[i].c[j] != 0` | branch | False alarm: runs only after acceptance, when the hint is published. The check ignores program order |
+| ML-DSA | `keygen_internal` and `sign_mu`, `expand_a(rho)` (2) | secret passed to variable-time code | False alarm: ρ is in the public key, but sits in a buffer with secrets |
+| ML-DSA | `sign` and `sign_internal`, `message_rep(sk[64..128])` (2) | secret passed as a `public` parameter | False alarm: that part of the key is a hash of the public key |
+| ML-KEM | `kpke_keygen`, `gen_matrix(rho)` | secret passed to variable-time code | False alarm: ρ is public |
+| ML-KEM | `decaps_internal`, `kpke_encrypt(dk[ek_at..h_at])` | secret passed as a `public` parameter | False alarm: the public key stored inside the private one |
+| ML-KEM | `decaps`, `if !check_dk(dk)` | branch | False alarm: depends only on the public key and its hash, both inside `dk` |
+
+So 7 real and 8 false. Seven of the false alarms have one cause: a public field inside a buffer that
+also holds secrets. The 7 real ones were already listed as exceptions in
+`reports/crypto/mldsa.md`; **the check found no new leak.** All 15 are cleared by 14 `declassify`
+edits (one edit covers two places), after which both copies pass with no refusal.
+
+### Can it fail?
+
+- Each of the 14 `declassify` edits removed alone: 14 of 14 refused, at that line.
+- 15 deliberate leaks, one at a time: 15 of 15 refused, at the leaking line. ML-DSA (8): no
+  `@overflow(wrap)` on `sign_mu` (the trap branches once found by hand in the machine code) or on
+  `hint_poly`, an early exit in the norm check, a table lookup by a coefficient, `%` in the
+  reduction, `/` in Decompose, a branch on a sign, `&&` over two secret comparisons. ML-KEM (7):
+  `/ q` in Compress (the KyberSlash fault), an early exit in the ciphertext compare, a branch on
+  implicit rejection, no `@overflow(wrap)` on addition, a branch on a sign, a branch on a decoded
+  message value, a secret passed to a function outside the check.
+- 27 small functions that leak by a roundabout path (`secret-lint-demo/probes.py`: through a method,
+  a loop, a swap, a slice, an enum, a caught error, a `Vec`, a hash, a `defer`): 26 refused. The one
+  accepted is the documented gap where a callee creates the secret itself.
+- The marked and declassified copies still pass the ports' own tests with this compiler: 16 / 16
+  each. They were not rerun against the Rust libraries.
+
+## Design
 - All parameters of a `@constant_time` function are secret unless listed in `public:`; a slice
   length is always public. Not allowed on impl/layer ops or intrinsics.
 - Per-function, flow-insensitive taint over the checked CFG: marks on temps and on index-erased
@@ -70,36 +93,36 @@ Attribute plumbing, the analysis pass, the std helpers and a test file are writt
   honoured only for rows whose package is vouched std. Cutover glue, to become attributes later.
 - Secret shift amounts are NOT flagged (constant-time on arm64 and x86-64; not on every target).
 
-### Known gaps to state in the final report
-- Source/CFG-level only. LLVM may still introduce branches or variable-time selects; lowering is
-  NOT pinned by this change (the `ct_*` helpers keep their `black_box` barriers).
-- A `@constant_time` callee that mints a secret from no secret argument returns "public" to its caller.
-- Flow-insensitive: a local that ever holds a secret is secret everywhere (false positives; the
-  workaround is a second local or `declassify`).
-- The ports use std calls not in the vouch table (`std.bytes.Bytes.zeroed`, `std.mem.volatile_zero*`
-  are intrinsics or need rows, `std.bytes.load_u32_le`/`store_u32_le_slice` are intrinsics handled
-  by the allow-list, `std.num.min`, `std.enc.hex_str`): expect to extend the table during the demo.
-- Compiler quirks met with the seed compiler: a `view T -> view T from {x}` identity given a slice
-  temporary inline, and a `[T] -> [T] from {x}` identity given an array to coerce, both fail with
-  `[lower] invalid_bir (rule 33)`; let-bound slices and slice expressions work.
+## Known gaps
 
-### Exact next steps
-1. From the fork checkout on branch `vulti/secret-lint`:
-   `blood load --stage-only .` then `blood test compiler/check/secret_flow_tests.blood`
-   (installed release 0.0.22; first run about 20 to 60 s). Fix failures in the pass or the fixtures.
-2. Add resolve, codec round-trip and printer tests for the attribute; run the suites listed above;
-   `blood check` and `blood lint` on every touched file; regenerate `errors.md`.
-3. `blood build --dev blood.drive.main -o <out>/blood-dev`; build a std store from the worktree
-   (`--std-store DIR` / `BLOOD_STD_STORE`) so scratch packages see the new std helpers.
-4. Demo: copy the `blood/mldsa` and `blood/mlkem` packages of the ports repository to a scratch
-   folder, put `@constant_time` on signing (`sign_mu` and what it calls) and decapsulation, add
-   `declassify` at: the two accept/retry decisions in `sign_mu` (`if bad == 0`,
-   `if ((far | many) & 1) == 0`), `sample_in_ball` on the challenge hash, hint and `z` after
-   acceptance (`pack_hint`), `rho` (`sk[0..32]`) for `expand_a`, `sample_eta` rejection. Then show:
-   removing `@overflow(wrap)` from the hint-count sum (`ones = ones + hint_poly(...)` in `sign_mu`,
-   `n = n + b` in `hint_poly`) is refused; three injected leaks (secret branch, secret index, `%`)
-   are refused; count false positives and how each was worked around.
-5. Write the full report and the upstream issue draft.
+- **Machine code is not checked.** LLVM may turn a mask into a branch or a select. The P-256 case in
+  `reports/crypto/p256.md`, where the optimiser put the branch in, would pass this check.
+- Only marked functions are checked. The exported C functions in `seam.blood` are not marked.
+- std's SHA-2, SHA-3, SHAKE and `ct_*` are taken on trust by name, not checked. The seed compiler
+  does not know the attribute, so std cannot carry it yet.
+- A `@constant_time` function that makes a secret itself from public arguments returns "public" to
+  its caller unless the caller uses `classify`.
+- A `match` or `is` on an enum or `Option` that carries a secret payload is refused even when the
+  variant itself is public.
+- Program order is ignored: a local that ever holds a secret is secret everywhere.
+- Secret shift amounts are not flagged (constant time on arm64 and x86-64, not on every target).
+- The driver prints one refusal per function, also with `--all-errors`; the next one appears once
+  the first is dealt with. The check itself collects them all. This is how the compiler renders
+  every refusal, and was left alone.
 
-### Known failing tests
-None observed, because the new tests have not run.
+## Rerun
+
+```sh
+W=<fork worktree on vulti/secret-lint>; O=<empty folder outside it>; cd $W
+export BLOOD_DB=$W/.blood/store
+blood load --stage-only . && blood test compiler/check/secret_flow_tests.blood
+blood build --dev blood.drive.main -o $O/blood-dev
+BLOOD_CACHE_DIR=$O/cache BLOOD_DB=$O/store $O/blood-dev build --std-store $O/std-store
+```
+Then `secret-lint-demo/README.md`.
+
+## Open
+
+- Run the full compiler suite and `check-examples`.
+- Let a caller mark part of a slice public, which would remove most false alarms.
+- The upstream issue draft is in `upstream-issues.md`, not posted.
