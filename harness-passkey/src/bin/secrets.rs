@@ -5,7 +5,7 @@
 //! 1. What branches on it, or uses it as an address. The key is marked as
 //!    undefined memory (a memcheck client request) and valgrind reports every
 //!    conditional jump and every address made from it:
-//!        valgrind --error-limit=no --num-callers=6 secrets mark <blood|rust> <op>
+//!        valgrind --error-limit=no --num-callers=6 secrets <mark|plain> <op>
 //!    For what the key does once its JSON is read: notes/after_parse.py, on
 //!    `secrets plain`, the same call with nothing marked.
 //! 2. What is left of it. A child process makes one call, wipes the buffers
@@ -144,6 +144,8 @@ fn forms(key: &[u8; 32], op: &str, answer: &[u8]) -> Vec<(&'static str, Vec<u8>)
         f.push(("nonce, limbs", limbs(&k)));
         f.push(("nonce, Montgomery", limbs(&mont(&k))));
         f.push(("nonce inverse, Montgomery", limbs(&mont(&k.invert().unwrap()))));
+        f.push(("r times the key, Montgomery", limbs(&mont(&(*sig.r() * d)))));
+        f.push(("z + r times the key, Montgomery", limbs(&mont(&(z + *sig.r() * d)))));
     }
     f
 }
@@ -236,6 +238,46 @@ fn residue() {
     }
 }
 
+/// For notes/at_return.py: the forms to look for, and what the child is given.
+/// In files, not shown. `how` spoils the stored passkey so that Blood refuses
+/// it after having read the key: "id", an id too long; "high", a key over the
+/// order; "long", a key of 33 bytes; "tail", a comma after the last field.
+fn write_needles(op: &str, seed: &str, how: &str, needles: &str, given: &str) {
+    let seed = seed.parse().unwrap();
+    let (mut b, at, mut key) = input(op, seed);
+    let answer = rust::assert(&input("assert", seed).0, &HASH).unwrap();
+    let list = if how == "high" {
+        key[..8].fill(0xff);
+        b[at.clone()].copy_from_slice(hex::encode(key).as_bytes());
+        // Not the first eight bytes: ff is everywhere.
+        let turned = key[8..].iter().rev().copied().collect();
+        vec![("key, bytes", key[8..].to_vec()), ("key, hex", hex::encode(&key[8..]).into_bytes()), ("key, limbs", turned)]
+    } else {
+        forms(&key, op, &answer)
+    };
+    let mut put = |after: &str, more: &str| {
+        let s = String::from_utf8(b.clone()).unwrap();
+        assert_eq!(s.matches(after).count(), 1);
+        b = s.replace(after, &format!("{after}{more}")).into_bytes();
+    };
+    match how {
+        "" | "high" => {}
+        "id" => put("\"credential_id\":\"", &"ab".repeat(1100)),
+        "long" => put("\"private_key\":\"", "01"),
+        "tail" => put("\"created_at\":7", ","),
+        _ => panic!("how"),
+    }
+    let mut n = Vec::new();
+    for (name, form) in list {
+        for part in [name.as_bytes(), &form] {
+            n.extend_from_slice(&(part.len() as u32).to_le_bytes());
+            n.extend_from_slice(part);
+        }
+    }
+    std::fs::write(needles, n).unwrap();
+    std::fs::write(given, b).unwrap();
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     match a.iter().map(String::as_str).collect::<Vec<_>>()[1..] {
@@ -244,6 +286,8 @@ fn main() {
         ["plain", side, op, seed] => mark(side, op, seed.parse().unwrap(), false),
         ["child", side, op, len] => child(side, op, len.parse().unwrap()),
         ["residue"] => residue(),
+        ["needles", op, seed, needles, given] => write_needles(op, seed, "", needles, given),
+        ["needles", op, seed, how, needles, given] => write_needles(op, seed, how, needles, given),
         _ => panic!("secrets <mark|plain> <blood|rust> <op> [seed] | secrets residue"),
     }
 }

@@ -11,9 +11,17 @@ mkdir -p "$work"
 work=$(cd "$work" && pwd)
 export CARGO_PROFILE_RELEASE_LTO=off CARGO_TARGET_DIR=$work/target VPK_PERCENT=${VPK_PERCENT:-10}
 missed=0
+# Another copy of the package to break, and another compiler to build it with
+# (scrub/build.sh's, reports/crypto/passkey-scrub.md).
+from=${BROKEN_FROM:-blood/passkey}
+build() {
+    if [ -z "${BLOOD_DEV:-}" ]; then VPK_SRC=$work/$1 VPK_OUT=$work/$1.out harness-passkey/build-blood.sh; return; fi
+    mkdir -p "$work/$1.out"
+    (cd "$work/$1" && "$BLOOD_DEV" build passkey --release --emit staticlib -o "$work/$1.out/libvpk_passkey.a")
+}
 # name, file, what to replace (there once), with what
 broken() {
-    rm -rf "${work:?}/$1" && mkdir "$work/$1" && cp blood/passkey/*.blood "$work/$1/"
+    rm -rf "${work:?}/$1" && mkdir "$work/$1" && cp "$from"/*.blood "$work/$1/"
     python3 -I - "$work/$1/$2" "$3" "$4" <<'P'
 import sys
 path, old, new = sys.argv[1:]
@@ -21,7 +29,7 @@ s = open(path).read()
 assert s.count(old) == 1, (path, old, s.count(old))
 open(path, 'w').write(s.replace(old, new))
 P
-    VPK_SRC=$work/$1 VPK_OUT=$work/$1.out harness-passkey/build-blood.sh > "$work/$1.build" 2>&1 || { tail "$work/$1.build"; echo "$1: does not build"; exit 1; }
+    build "$1" > "$work/$1.build" 2>&1 || { tail "$work/$1.build"; echo "$1: does not build"; exit 1; }
     (cd "$repo/harness-passkey" && VPK_BLOOD_LIB_DIR=$work/$1.out cargo test --offline --release --test differential -- --nocapture) > "$work/$1.txt" 2>&1 || true
     [ "$(grep -c 'comparisons,' "$work/$1.txt")" = 8 ] || { echo "$1: not all tests ran"; exit 1; }
     by=$(sed -nE 's/^([a-z ]+): [0-9]+ cases.* ([0-9]+) comparisons.* ([1-9][0-9]*) mismatches$/\1 \3 of \2;/p' "$work/$1.txt" | tr '\n' ' ')
