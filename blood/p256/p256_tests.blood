@@ -618,6 +618,24 @@ fn limbs_at(i: u64) -> [u64; 4] {
     r
 }
 
+test "the table of the base point: every row" {
+    let g = p256.generator()
+    for i in 0..33 {
+        let c = g
+        for j in 0..8 {
+            let row = p256.BASE[8 * i + j]
+            let a = p256.Affine { x: [0; 4], y: [0; 4], inf: 0 }
+            for l in 0..4 {
+                a.x[l] = row[l]
+                a.y[l] = row[4 + l]
+            }
+            assert p256.point_eq(p256.point_of(a), c) == 1
+            c = p256.add(c, g)
+        }
+        for _ in 0..8 { g = p256.add(g, g) }
+    }
+}
+
 test "k P and k G: as bit by bit, for any k and for the identity" {
     let g = p256.generator()
     let id = p256.identity()

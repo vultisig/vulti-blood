@@ -8,8 +8,8 @@
 // Constant time: `add`, `double`, `mul`, `mul_base` and `to_affine` have no
 // branch, index or early exit that depends on a coordinate or a scalar. The
 // formulas are complete, so P + P, P + (-P) and the identity take the same
-// path as any other sum. `mul` reads its table by going over
-// all eight entries with masks. `decode` is VARIABLE TIME and marked
+// path as any other sum. `mul` and `mul_base` read their tables by going over
+// all eight entries of a digit with masks. `decode` is VARIABLE TIME and marked
 // so: what it reads is a public key or a point from the wire.
 namespace p256
 
@@ -219,8 +219,63 @@ pub fn mul(p: Point, k: [u64; 4]) -> Point {
     acc
 }
 
-/// k G.
-pub fn mul_base(k: [u64; 4]) -> Point { mul(generator(), k) }
+/// P + Q for any P and an affine Q that is not the identity (algorithm 5).
+fn add_affine(p: Point, qx: [u64; 4], qy: [u64; 4]) -> Point {
+    let xx = fmul(p.x, qx)
+    let yy = fmul(p.y, qy)
+    let xy = fsub(fmul(fadd(p.x, p.y), fadd(qx, qy)), fadd(xx, yy))
+    let yz = fadd(fmul(qy, p.z), p.y)
+    let xz = fadd(fmul(qx, p.z), p.x)
+
+    let bz3 = ftriple(fsub(xz, fmul(CURVE_B, p.z)))
+    let yy_m = fsub(yy, bz3)
+    let yy_p = fadd(yy, bz3)
+
+    let z3 = ftriple(p.z)
+    let bxz3 = ftriple(fsub(fmul(CURVE_B, xz), fadd(z3, xx)))
+    let xx3_m = fsub(ftriple(xx), z3)
+
+    Point {
+        x: fsub(fmul(yy_p, xy), fmul(yz, bxz3)),
+        y: fadd(fmul(yy_p, yy_m), fmul(xx3_m, bxz3)),
+        z: fadd(fmul(yy_m, yz), fmul(xy, xx3_m)),
+    }
+}
+
+/// acc + digit(at) 256^(at / 2) G, from the table of params.blood. Which
+/// eight entries are read is public; which of them is taken is not, and all
+/// are read.
+@inline(always)
+fn add_base_digit(acc: Point, k: [u64; 4], at: u64) -> Point requires at < DIGITS {
+    let (size, neg) = digit(k, at)
+    let x: [u64; 4] = [0; 4]
+    let y: [u64; 4] = [0; 4]
+    let row = (at >> 1) * 8
+    for j in 0..8 {
+        let m = mask_of(std.crypto.ct_is_zero_u64((j + 1) ^ size))
+        for i in 0..N {
+            x[i] = x[i] | (BASE[row + j][i] & m)
+            y[i] = y[i] | (BASE[row + j][N + i] & m)
+        }
+    }
+    y = csel(neg, mneg(y, FP), y)
+    // With digit 0 the sum is of a point that is none: not taken.
+    let sum = add_affine(acc, x, y)
+    let r = psel(mask_of(std.crypto.ct_is_zero_u64(size)), acc, sum)
+    std.mem.volatile_zero_slice(mut x)
+    std.mem.volatile_zero_slice(mut y)
+    r
+}
+
+/// k G, for any k below 2^256: the odd digits, times 16, and the even ones,
+/// each times an entry of a fixed table of multiples of G.
+pub fn mul_base(k: [u64; 4]) -> Point {
+    let acc = identity()
+    for i in 0..(DIGITS / 2) { acc = add_base_digit(acc, k, 2 * i + 1) }
+    acc = times_16(acc)
+    for i in 0..(DIGITS / 2 + 1) { acc = add_base_digit(acc, k, 2 * i) }
+    acc
+}
 
 /// The affine point. One inversion; the identity (Z = 0) comes out as
 /// x = y = 0 with `inf` set, by the same steps.
