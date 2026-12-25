@@ -1,0 +1,154 @@
+// A COPY of blood/unlock/unlock_p384.blood (harness-sync/sync-copies.sh): edit the source.
+// EXPERIMENT, not shipped (reports/crypto/unlock.md).
+//
+// vulti-core's unlock.rs: threshold unlock (threshold ECDH). Each member uses
+// its share to compute a contribution to one wrapper and proves the
+// calculation; `threshold` of them combine into x·R without anyone putting x
+// together. THE SOURCE is unlock_p384.blood; the copies for P-256 and Ed25519
+// are made by harness-unlock/sync-copies.sh (Rust's is generic).
+//
+// A device answering a partial-unlock request is a decryption oracle for the
+// requester. Callers MUST authenticate the requester as a paired device and
+// get the user's approval before calling `partial_unlock`.
+//
+// Constant time: the share and the proof's nonce go only through the scalar
+// arithmetic and `times`. One bit of them leaves where Rust's does: a product
+// is the identity or not. Everything in `combine` is public.
+namespace sync.vault.unlock.u384
+
+const DLEQ_DST: [u8] = b"vulti/unlock-dleq/v1"
+
+/// Chaum-Pedersen proof that the partial used the device's real share.
+@derive(Copy) pub struct DleqProof {
+    a1: sync.vault.shares.c384.Public,
+    a2: sync.vault.shares.c384.Public,
+    s: sync.vault.shares.p384.Scalar,
+}
+
+/// One device's contribution to an unlock, not tied to a session. No `Show`.
+@derive(Copy) pub struct PartialUnlock {
+    id: u8,
+    epoch: u32,
+    point: sync.vault.shares.c384.Public,
+    proof: DleqProof,
+}
+
+fn challenge(id: u8, vs: sync.vault.shares.c384.Public, ephemeral: sync.vault.shares.c384.Public, point: sync.vault.shares.c384.Public, a1: sync.vault.shares.c384.Public, a2: sync.vault.shares.c384.Public) -> sync.vault.shares.p384.Scalar {
+    let who: [u8; 1] = [id]
+    let b: [[u8; 49]; 5] = [[0; 49]; 5]
+    sync.vault.shares.c384.encode(vs, mut b[0])
+    sync.vault.shares.c384.encode(ephemeral, mut b[1])
+    sync.vault.shares.c384.encode(point, mut b[2])
+    sync.vault.shares.c384.encode(a1, mut b[3])
+    sync.vault.shares.c384.encode(a2, mut b[4])
+    sync.vault.shares.c384.hash_to_scalar(DLEQ_DST, [who, b[0], b[1], b[2], b[3], b[4]])
+}
+
+/// This device's contribution to opening the blob with `ephemeral`. One
+/// random scalar is drawn, after the share is found and used.
+pub fn partial_unlock(share: sync.vault.shares.s384.KeyShare, ephemeral: sync.vault.shares.c384.Public) -> PartialUnlock needs { sync.vault.shares.Vc } fails { sync.vault.shares.Error } {
+    defer sync.vault.unlock.cover_stack()
+    contribution(share, ephemeral)?
+}
+
+@inline(never)
+fn contribution(share: sync.vault.shares.s384.KeyShare, ephemeral: sync.vault.shares.c384.Public) -> PartialUnlock needs { sync.vault.shares.Vc } fails { sync.vault.shares.Error } {
+    let .Some(vs) = share.public.verification_share(share.id) else { fail .BadDeviceId }
+    let secret = share.secret_scalar()
+    defer secret.wipe()
+    let r = sync.vault.shares.c384.point(ephemeral)
+    let point = sync.vault.shares.c384.public(sync.vault.shares.c384.times(r, secret))?
+    let k = sync.vault.shares.c384.random_scalar()?
+    defer k.wipe()
+    let a1 = sync.vault.shares.c384.public(sync.vault.shares.c384.times(sync.vault.shares.c384.generator(), k))?
+    let a2 = sync.vault.shares.c384.public(sync.vault.shares.c384.times(r, k))?
+    let c = challenge(share.id, vs, ephemeral, point, a1, a2)
+    let s = k.add(c.mul(secret))
+    PartialUnlock { id: share.id, epoch: share.public.epoch, point, proof: DleqProof { a1, a2, s } }
+}
+
+/// Verify and combine partials into the Diffie-Hellman point x·R that unwraps
+/// the vault secret. The first `threshold` of them are used, in the order
+/// given; the rest are not looked at.
+pub fn combine(public: sync.vault.shares.s384.PublicShares, ephemeral: sync.vault.shares.c384.Public, partials: [PartialUnlock]) -> sync.vault.shares.c384.Public fails { sync.vault.shares.Error, sync.vault.unlock.BadPartial } {
+    let need = public.threshold.to_u64()
+    if partials.len() < need { fail .NotEnoughDevices { need, have: partials.len() } }
+    let ids: Vec<u8> = Vec.with_capacity(need)
+    for i in 0..need { ids.push(partials[i].id) }
+    sync.vault.shares.check_ids(ids)?
+    let r = sync.vault.shares.c384.point(ephemeral)
+    let acc = sync.vault.shares.c384.identity()
+    for i in 0..need {
+        let p = partials[i]
+        if p.epoch != public.epoch { fail .EpochMismatch }
+        let .Some(vs) = public.verification_share(p.id) else { fail sync.vault.unlock.BadPartial { device: p.id } }
+        let c = challenge(p.id, vs, ephemeral, p.point, p.proof.a1, p.proof.a2)
+        let point = sync.vault.shares.c384.point(p.point)
+        let ok1 = sync.vault.shares.c384.same(
+            sync.vault.shares.c384.times(sync.vault.shares.c384.generator(), p.proof.s),
+            sync.vault.shares.c384.add(sync.vault.shares.c384.point(p.proof.a1), sync.vault.shares.c384.times(sync.vault.shares.c384.point(vs), c)))
+        let ok2 = sync.vault.shares.c384.same(
+            sync.vault.shares.c384.times(r, p.proof.s),
+            sync.vault.shares.c384.add(sync.vault.shares.c384.point(p.proof.a2), sync.vault.shares.c384.times(point, c)))
+        if !(ok1 && ok2) { fail sync.vault.unlock.BadPartial { device: p.id } }
+        acc = sync.vault.shares.c384.add(acc, sync.vault.shares.c384.times(point, sync.vault.shares.c384.lagrange_at_zero(p.id, ids)?))
+    }
+    sync.vault.shares.c384.public(acc)?
+}
+
+// ------------------------------------------------------- the form in JSON
+
+const PARTIAL: [str; 4] = ["id", "epoch", "point", "proof"]
+const PROOF: [str; 3] = ["a1", "a2", "s"]
+
+pub fn PartialUnlock.put_json(p: PartialUnlock, mut b: std.bytes.Bytes) {
+    b.push_str("{\"id\":")
+    sync.vault.shares.json.put_u8(p.id, mut b)
+    b.push_str(",\"epoch\":")
+    b.push_u64(p.epoch.to_u64())
+    b.push_str(",\"point\":")
+    sync.vault.shares.c384.put_public_json(p.point, mut b)
+    b.push_str(",\"proof\":{\"a1\":")
+    sync.vault.shares.c384.put_public_json(p.proof.a1, mut b)
+    b.push_str(",\"a2\":")
+    sync.vault.shares.c384.put_public_json(p.proof.a2, mut b)
+    b.push_str(",\"s\":")
+    sync.vault.shares.c384.put_scalar_json(p.proof.s, mut b)
+    b.push_str("}}")
+}
+
+pub fn PartialUnlock.to_json(p: PartialUnlock) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    p.put_json(mut b)
+    b
+}
+
+/// One of a document already read, at depth `depth` (the outermost is 1).
+pub fn partial_of(v: sync.vault.shares.sjson.Val, depth: u64) -> PartialUnlock fails { sync.vault.shares.Error } {
+    let m = sync.vault.shares.json.fields(v, PARTIAL, depth)?
+    let id = sync.vault.shares.json.u8_of(sync.vault.shares.json.must(m[0])?)?
+    let epoch = sync.vault.shares.json.u32_of(sync.vault.shares.json.must(m[1])?)?
+    let point = sync.vault.shares.c384.public_of_json(sync.vault.shares.json.must(m[2])?)?
+    let f = sync.vault.shares.json.fields(sync.vault.shares.json.must(m[3])?, PROOF, depth + 1)?
+    let a1 = sync.vault.shares.c384.public_of_json(sync.vault.shares.json.must(f[0])?)?
+    let a2 = sync.vault.shares.c384.public_of_json(sync.vault.shares.json.must(f[1])?)?
+    let s = sync.vault.shares.c384.scalar_of_json(sync.vault.shares.json.must(f[2])?, depth + 2)?
+    PartialUnlock { id, epoch, point, proof: DleqProof { a1, a2, s } }
+}
+
+/// From bytes, as serde_json's `from_slice`.
+pub fn PartialUnlock.from_json(text: [u8]) -> PartialUnlock fails { sync.vault.shares.Error } {
+    let .Some(doc) = sync.vault.shares.sjson.Doc.parse(text, sync.vault.shares.sjson.Limits {}) else { fail .BadJson }
+    partial_of(doc.root(), 1)?
+}
+
+/// A `Vec<PartialUnlock>`.
+pub fn partials_from_json(text: [u8]) -> Vec<PartialUnlock> fails { sync.vault.shares.Error } {
+    let .Some(doc) = sync.vault.shares.sjson.Doc.parse(text, sync.vault.shares.sjson.Limits {}) else { fail .BadJson }
+    let v = doc.root()
+    if !v.is_array() { fail .BadJson }
+    let all: Vec<PartialUnlock> = Vec.with_capacity(v.len())
+    let it = v.elems()
+    while it.next(v) is .Some(p) { all.push(partial_of(p, 2)?) }
+    all
+}

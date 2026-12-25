@@ -1,30 +1,17 @@
 // A COPY of blood/vault/upstream.blood (harness-sync/sync-copies.sh): edit the source.
 // EXPERIMENT, not shipped (reports/crypto/vault.md).
 //
-// What vault.rs calls and has no finished Blood port: unlock.rs, and
-// pq_share.rs's `interpolate` (blood/seal has that one, on a P-256 of its
-// own). They are one service, in bytes, so that a port can take their place
-// without a change to vault.rs's part; the harness answers with the real
-// modules. seal3 and vault3 are Blood's own (copies of blood/seal3 and
-// blood/vault3) and are called as they are.
-//
-// Each function of the service gives 0, or a length, or an `Error.code` below
-// zero. Points are SEC1 compressed, 49 bytes; scalars big-endian. What draws
-// random bytes draws them from the caller's `rng`, which the provider holds:
-// the same stream `vault.shares.Vc` reads.
+// What vault.rs calls that is not in this package: pq_share.rs's
+// `interpolate`. blood/seal has it, on a P-256 and a scalar type of its own;
+// the harness answers with the real module. seal3, vault3 and unlock are
+// Blood's own (copies) and are called as they are.
 namespace sync.vault
 
 pub service Up {
-    /// `unlock::partial_unlock` of a key share (its JSON): the partial's JSON.
-    fn unlock_partial(share: [u8], ephemeral: [u8], mut out: [u8]) -> i64;
-    /// `unlock::combine` of the public shares (JSON) and the partials (a JSON
-    /// list): the point x·R.
-    fn unlock_combine(shares: [u8], ephemeral: [u8], partials: [u8], mut out: [u8]) -> i64;
-    /// `pq_share::interpolate` of (id, 32 bytes) after one another: k.
+    /// `pq_share::interpolate` of (id, 32 bytes, big-endian) after one
+    /// another: k, 32, or an `Error.code` below zero.
     fn interpolate(shares: [u8], mut out: [u8]) -> i64;
 }
-
-const POINT_LEN: u64 = 49
 
 fn done(answer: i64) -> u64 fails { Error } {
     if answer < 0 { fail Error.of_code(answer) }
@@ -34,6 +21,18 @@ fn done(answer: i64) -> u64 fails { Error } {
 /// As `done`, of an answer that can only be `want` bytes.
 fn exactly(answer: i64, want: u64) fails { Error } {
     if done(answer)? != want { fail .Upstream }
+}
+
+/// blood/shares' error, as far as unlock gives it.
+fn of_shares(e: sync.vault.shares.Error) -> Error {
+    match e {
+        .BadDeviceId => .BadDeviceId,
+        .BadPoint => .BadPoint,
+        .EpochMismatch => .EpochMismatch,
+        .NotEnoughDevices { need, have } => .NotEnoughDevices { need, have },
+        .NoRandom => .NoRandom,
+        _ => .Upstream,
+    }
 }
 
 /// seal3's error as this module gives it.

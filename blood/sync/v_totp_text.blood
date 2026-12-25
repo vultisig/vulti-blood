@@ -5,7 +5,15 @@
 namespace sync.vault.totp.text
 
 /// `str::trim`.
+@inline
 pub fn trim(s: str) -> view str {
+    // Most texts have none at either end.
+    let b: [u8] = s
+    if b.len() > 0 && b[0] > ' ' && b[0] < 127 && b[b.len() - 1] > ' ' && b[b.len() - 1] < 127 { return s }
+    trim_spaces(s)
+}
+
+fn trim_spaces(s: str) -> view str {
     let from: u64 = 0
     while from < s.len() {
         let d = std.text.decode_char(s, from)

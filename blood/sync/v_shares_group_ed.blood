@@ -43,6 +43,13 @@ pub fn identity() -> sync.vault.shares.frost.edwards.Point { sync.vault.shares.f
 pub fn generator() -> sync.vault.shares.frost.edwards.Point { sync.vault.shares.frost.edwards.base() }
 pub fn add(p: sync.vault.shares.frost.edwards.Point, q: sync.vault.shares.frost.edwards.Point) -> sync.vault.shares.frost.edwards.Point { sync.vault.shares.frost.edwards.add(p, q) }
 pub fn times(p: sync.vault.shares.frost.edwards.Point, k: Scalar) -> sync.vault.shares.frost.edwards.Point { sync.vault.shares.frost.edwards.mul(p, k.s) }
+/// k B, by the table of multiples of B.
+pub fn times_base(k: Scalar) -> sync.vault.shares.frost.edwards.Point { sync.vault.shares.frost.edwards.mul_base(k.s) }
+/// k P for a k that is PUBLIC (a challenge, a Lagrange coefficient): VARIABLE
+/// TIME.
+pub fn times_public(p: sync.vault.shares.frost.edwards.Point, k: Scalar) -> sync.vault.shares.frost.edwards.Point { sync.vault.shares.frost.edwards.mul_vartime(p, k.s) }
+/// 2 P.
+pub fn double(p: sync.vault.shares.frost.edwards.Point) -> sync.vault.shares.frost.edwards.Point { sync.vault.shares.frost.edwards.double(p) }
 /// Whether they are the same point. One bit, and the caller branches on it.
 pub fn same(p: sync.vault.shares.frost.edwards.Point, q: sync.vault.shares.frost.edwards.Point) -> bool {
     sync.vault.shares.frost.edwards.eq_mask(p, q).black_box() != 0

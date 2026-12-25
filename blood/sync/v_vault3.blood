@@ -184,7 +184,7 @@ pub fn Keys.public(k: Keys) -> PublicParts fails { Error } {
     defer s.wipe()
     PublicParts {
         entry: k.entry.public(),
-        retire_ec: times(sync.vault.shares.c384.generator(), s)?,
+        retire_ec: times_g(s)?,
         retire_pq: k.retire_pq.public(),
     }
 }
@@ -200,6 +200,11 @@ pub fn PublicParts.same(a: PublicParts, b: PublicParts) -> bool {
 /// `s` × `p` as a public key: `BadPoint` for the identity.
 fn times(p: sync.vault.shares.p384.Point, s: sync.vault.shares.p384.Scalar) -> sync.vault.shares.c384.Public fails { Error } {
     try { sync.vault.shares.c384.public(sync.vault.shares.c384.times(p, s))? } catch { _ => { fail .BadPoint } }
+}
+
+/// s G, by the table of multiples of G: `times(generator(), s)`.
+fn times_g(s: sync.vault.shares.p384.Scalar) -> sync.vault.shares.c384.Public fails { Error } {
+    try { sync.vault.shares.c384.public(sync.vault.shares.p384.times_base(s))? } catch { _ => { fail .BadPoint } }
 }
 
 /// The key `m` is wrapped under, into `key`, which the caller wipes.
@@ -221,7 +226,7 @@ fn wrap_key(x_r: sync.vault.shares.c384.Public, k: sync.vault.shares.p256.Scalar
 pub fn wrap(m: [u8], group: sync.vault.shares.c384.Public, k: sync.vault.shares.p256.Scalar, mut out: [u8]) needs { sync.vault.shares.Vc } fails { Error } requires m.len == M_LEN && out.len == WRAPPED_LEN {
     let r = draw()?
     defer r.wipe()
-    let big_r = times(sync.vault.shares.c384.generator(), r)?
+    let big_r = times_g(r)?
     let x_r = times(sync.vault.shares.c384.point(group), r)?
     let key: [u8; 32] = [0; 32]
     defer std.mem.volatile_zero(mut key)

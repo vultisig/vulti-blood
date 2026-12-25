@@ -24,6 +24,12 @@ pub fn identity() -> sync.vault.shares.p384.Point { sync.vault.shares.p384.ident
 pub fn generator() -> sync.vault.shares.p384.Point { sync.vault.shares.p384.generator() }
 pub fn add(p: sync.vault.shares.p384.Point, q: sync.vault.shares.p384.Point) -> sync.vault.shares.p384.Point { sync.vault.shares.p384.add(p, q) }
 pub fn times(p: sync.vault.shares.p384.Point, k: sync.vault.shares.p384.Scalar) -> sync.vault.shares.p384.Point { sync.vault.shares.p384.times(p, k) }
+/// k G, by the table of multiples of G.
+pub fn times_base(k: sync.vault.shares.p384.Scalar) -> sync.vault.shares.p384.Point { sync.vault.shares.p384.times_base(k) }
+/// k P for a k that is PUBLIC (a challenge, a Lagrange coefficient).
+pub fn times_public(p: sync.vault.shares.p384.Point, k: sync.vault.shares.p384.Scalar) -> sync.vault.shares.p384.Point { sync.vault.shares.p384.times(p, k) }
+/// 2 P.
+pub fn double(p: sync.vault.shares.p384.Point) -> sync.vault.shares.p384.Point { sync.vault.shares.p384.double(p) }
 /// Whether they are the same point. One bit, and the caller branches on it.
 pub fn same(p: sync.vault.shares.p384.Point, q: sync.vault.shares.p384.Point) -> bool { sync.vault.shares.p384.point_eq(p, q) == 1 }
 
@@ -56,6 +62,8 @@ pub fn scalar(b: [u8]) -> sync.vault.shares.p384.Scalar fails { sync.vault.share
 /// `Scalar::random`: 48 bytes are asked for at a time, read as a big-endian
 /// number, and taken if it is below n: rejection, never reduction. Zero is
 /// taken. That a draw was thrown away says nothing of the one that is kept.
+/// Inline: a call would leave the scalar in one slot more.
+@inline(always)
 pub fn random_scalar() -> sync.vault.shares.p384.Scalar needs { sync.vault.shares.Vc } fails { sync.vault.shares.Error } {
     let bytes: [u8; 48] = [0; 48]
     defer std.mem.volatile_zero(mut bytes)
