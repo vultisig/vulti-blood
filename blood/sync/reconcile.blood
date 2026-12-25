@@ -437,7 +437,7 @@ fn group_saves(mut w: Work) needs { sync.vault.sites.Psl } {
     let n: u64 = 0
     for v in move all {
         let key = match note_edit(v.entry) {
-            .Some(id) => Login { host: NOTE_KEY, user: id.clone() },
+            .Some(id) => Login { host: NOTE_KEY, user: id.to_owned() },
             .None => match proposal_login(v.entry) { .Some(k) => k.clone(), .None => Login { host: "\u{0}$n", user: "" } },
         }
         n = n + 1

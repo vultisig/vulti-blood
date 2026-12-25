@@ -120,10 +120,11 @@ fn names(e: sync.vault.entry.Entry, field: str) -> bool {
 }
 
 /// The note a member's note Edit is for: its entry id (`edit_of`).
-pub fn note_edit(e: sync.vault.entry.Entry) -> Option<str> {
+@inline
+pub fn note_edit(e: sync.vault.entry.Entry) -> Option<view str> from { e } {
     let .Some(i) = e.item else { return .None }
     if i.kind != NOTE { return .None }
-    e.edit_of.clone()
+    match e.edit_of { .Some(id) => .Some(id), .None => .None }
 }
 
 /// A member's Retire of a shared login: a locked edit that carries

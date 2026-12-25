@@ -210,7 +210,7 @@ fn text_list(v: sync.vault.shares.sjson.Val) -> Option<Vec<str>> {
 fn text_set(v: sync.vault.shares.sjson.Val) -> Option<Ids> {
     if !v.is_array() { return .None }
     let out = Ids.with_room(v.len())
-    let room = sync.vault.shares.sjson.Room.new(80)
+    let room = sync.vault.shares.sjson.Room.new(0)
     let good = true
     let it = v.elems()
     while good && it.next(v) is .Some(x) {

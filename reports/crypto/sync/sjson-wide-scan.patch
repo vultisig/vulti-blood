@@ -1,0 +1,29 @@
+--- a/blood/sjson/sjson.blood
++++ b/blood/sjson/sjson.blood
+@@ -263,12 +263,26 @@
+     }
+ }
+ 
++/// `plain_end` of a long text, 32 bytes at a time.
++@inline(never) @overflow(wrap)
++fn plain_end_long(src: [u8], from: u64) -> u64 {
++    let i = from
++    while i + 32 <= src.len() {
++        let v = std.simd.u8x32.load(src, i)
++        let m = ((v < std.simd.u8x32.splat(32)) | (v == std.simd.u8x32.splat(34)) | (v == std.simd.u8x32.splat(92))).bitmask()
++        if m != 0 { return i + m.trailing_zeros().to_u64() }
++        i = i + 32
++    }
++    plain_end(src, i)
++}
++
+ /// The first quote, backslash or control character from `from` on, or the
+ /// document's end. As `std.json.stop_at`, which stops at bytes past ASCII too.
+ @inline @overflow(wrap)
+ fn plain_end(src: [u8], from: u64) -> u64 {
+     let i = from
+     while i + 16 <= src.len() {
++        if i - from == 64 && i + 32 <= src.len() { return plain_end_long(src, i) }
+         let v = std.simd.u8x16.load(src, i)
+         let m = ((v < std.simd.u8x16.splat(32)) | (v == std.simd.u8x16.splat(34)) | (v == std.simd.u8x16.splat(92))).bitmask()
+         if m != 0 { return i + m.trailing_zeros().to_u64() }

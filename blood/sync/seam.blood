@@ -121,7 +121,8 @@ fn rule_call(op: i64, a: [u8], b: [u8], mut res: std.bytes.Bytes) -> bool needs 
         return true
     }
     let t: Option<str> = if op == 21 {
-        sync.note_edit(an_entry(a)?)
+        let e = an_entry(a)?
+        match sync.note_edit(e) { .Some(id) => .Some(id.to_owned()), .None => .None }
     } else if op == 23 {
         sync.names_released_site(an_entry(a)?)
     } else if op == 24 {
