@@ -1,0 +1,87 @@
+
+p384: control, a copy of the nonce left on purpose (20 keys, 22 forms looked for, 127 bytes of stack used)
+    nonce, bytes: bytes 0..48 (48 long), 119 below the call, 20 of 20
+
+p384: SigningKey::sign (20 keys, 22 forms looked for, 5295 bytes of stack used)
+    1/nonce, Montgomery limbs: bytes 0..48 (48 long), 1943 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 0..48 (48 long), 1303 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 0..48 (48 long), 1527 below the call, 20 of 20
+    nonce, bytes: bytes 0..48 (48 long), 1255 below the call, 20 of 20
+
+p384: control, SigningKey::sign, then the stack overwritten (20 keys, 22 forms looked for, 131167 bytes of stack used)
+    nothing
+
+p384: hazmat::sign_prehashed, the nonce given by reference (20 keys, 22 forms looked for, 3055 bytes of stack used)
+    1/nonce, Montgomery limbs: bytes 0..48 (48 long), 519 below the call, 20 of 20
+
+p384: NonZeroScalar::from_repr(nonce bytes) (20 keys, 22 forms looked for, 575 bytes of stack used)
+    nonce, Montgomery limbs: bytes 0..40 (40 long), 407 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 0..48 (48 long), 199 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 0..48 (48 long), 327 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 8..16 (8 long), 567 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 8..48 (40 long), 255 below the call, 20 of 20
+
+p384: Scalar::invert(nonce) (20 keys, 22 forms looked for, 1391 bytes of stack used)
+    1/nonce, Montgomery limbs: bytes 0..48 (48 long), 143 below the call, 20 of 20
+    1/nonce, Montgomery limbs: bytes 0..48 (48 long), 311 below the call, 20 of 20
+    1/nonce, Montgomery limbs: bytes 0..48 (48 long), 359 below the call, 20 of 20
+    1/nonce, Montgomery limbs: bytes 0..48 (48 long), 695 below the call, 7 of 20
+    1/nonce, Montgomery limbs: bytes 8..48 (40 long), 191 below the call, 20 of 20
+    1/nonce, Montgomery limbs: bytes 8..48 (40 long), 895 below the call, 7 of 20
+    1/nonce, Montgomery limbs: bytes 16..24 (8 long), 783 below the call, 7 of 20
+    1/nonce, Montgomery limbs: bytes 24..32 (8 long), 791 below the call, 7 of 20
+    1/nonce, Montgomery limbs: bytes 32..40 (8 long), 911 below the call, 7 of 20
+    1/nonce, Montgomery limbs: bytes 40..48 (8 long), 919 below the call, 7 of 20
+    nonce, Montgomery limbs: bytes 16..32 (16 long), 471 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 32..48 (16 long), 639 below the call, 20 of 20
+
+p384: ProjectivePoint::mul_by_generator(nonce) (20 keys, 22 forms looked for, 2287 bytes of stack used)
+    nonce, radix-16 digits: bytes 0..97 (97 long), 967 below the call, 20 of 20
+
+p384: 1/nonce * (z + r * key) (20 keys, 22 forms looked for, 543 bytes of stack used)
+    1/nonce, Montgomery limbs: bytes 0..48 (48 long), 247 below the call, 20 of 20
+    z+r*key, Montgomery limbs: bytes 0..8 (8 long), 423 below the call, 20 of 20
+    z+r*key, Montgomery limbs: bytes 8..16 (8 long), 431 below the call, 20 of 20
+    z+r*key, Montgomery limbs: bytes 8..48 (40 long), 287 below the call, 20 of 20
+    z+r*key, Montgomery limbs: bytes 16..24 (8 long), 439 below the call, 20 of 20
+    z+r*key, Montgomery limbs: bytes 24..32 (8 long), 447 below the call, 20 of 20
+    z+r*key, Montgomery limbs: bytes 32..40 (8 long), 455 below the call, 20 of 20
+    z+r*key, Montgomery limbs: bytes 40..48 (8 long), 463 below the call, 20 of 20
+
+p256: control, a copy of the nonce left on purpose (20 keys, 23 forms looked for, 111 bytes of stack used)
+    nonce, bytes: bytes 0..32 (32 long), 103 below the call, 20 of 20
+
+p256: SigningKey::sign (20 keys, 23 forms looked for, 3271 bytes of stack used)
+    1/nonce, limbs: bytes 0..32 (32 long), 1367 below the call, 20 of 20
+    nonce, bytes: bytes 0..8 (8 long), 1303 below the call, 20 of 20
+    nonce, bytes: bytes 0..32 (32 long), 807 below the call, 20 of 20
+    nonce, limbs: bytes 0..32 (32 long), 999 below the call, 20 of 20
+    nonce, limbs: bytes 0..32 (32 long), 1063 below the call, 20 of 20
+
+p256: control, SigningKey::sign, then the stack overwritten (20 keys, 23 forms looked for, 131167 bytes of stack used)
+    nothing
+
+p256: hazmat::sign_prehashed, the nonce given by reference (20 keys, 23 forms looked for, 2311 bytes of stack used)
+    1/nonce, limbs: bytes 0..32 (32 long), 407 below the call, 20 of 20
+
+p256: NonZeroScalar::from_repr(nonce bytes) (20 keys, 23 forms looked for, 352 bytes of stack used)
+    nonce, bytes: bytes 0..32 (32 long), 183 below the call, 20 of 20
+    nonce, limbs: bytes 0..32 (32 long), 119 below the call, 20 of 20
+    nonce, limbs: bytes 0..32 (32 long), 263 below the call, 20 of 20
+    nonce, limbs: bytes 8..32 (24 long), 215 below the call, 20 of 20
+
+p256: Scalar::invert(nonce) (20 keys, 23 forms looked for, 943 bytes of stack used)
+    1/nonce, limbs: bytes 0..32 (32 long), 111 below the call, 20 of 20
+    1/nonce, limbs: bytes 0..32 (32 long), 191 below the call, 20 of 20
+    1/nonce, limbs: bytes 0..32 (32 long), 391 below the call, 6 of 20
+    1/nonce, limbs: bytes 0..32 (32 long), 615 below the call, 6 of 20
+    nonce, limbs: bytes 0..16 (16 long), 279 below the call, 20 of 20
+    nonce, limbs: bytes 16..32 (16 long), 295 below the call, 20 of 20
+
+p256: ProjectivePoint::mul_by_generator(nonce) (20 keys, 23 forms looked for, 1719 bytes of stack used)
+    nonce, radix-16 digits: bytes 0..65 (65 long), 304 below the call, 20 of 20
+
+p256: 1/nonce * (z + r * key) (20 keys, 23 forms looked for, 471 bytes of stack used)
+    1/nonce, limbs: bytes 0..32 (32 long), 183 below the call, 20 of 20
+    z+r*key, limbs: bytes 7..32 (25 long), 208 below the call, 1 of 20
+    z+r*key, limbs: bytes 8..32 (24 long), 207 below the call, 19 of 20

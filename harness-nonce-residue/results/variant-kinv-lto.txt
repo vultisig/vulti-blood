@@ -1,0 +1,49 @@
+
+p384: SigningKey::sign (20 keys, 22 forms looked for, 6023 bytes of stack used)
+    1/nonce, Montgomery limbs: bytes 0..48 (48 long), 2591 below the call, 20 of 20
+    DRBG K, xor opad: bytes 0..48 (48 long), 1599 below the call, 20 of 20
+    DRBG V, bytes: bytes 0..48 (48 long), 1327 below the call, 20 of 20
+    DRBG V, bytes: bytes 0..48 (48 long), 1919 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 0..48 (48 long), 1447 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 8..24 (16 long), 2095 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 24..32 (8 long), 2103 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 32..40 (8 long), 2079 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 40..48 (8 long), 2111 below the call, 20 of 20
+    nonce, bytes: bytes 0..48 (48 long), 1695 below the call, 20 of 20
+    nonce, limbs: bytes 1..48 (47 long), 1070 below the call, 20 of 20
+    nonce, limbs: bytes 40..48 (8 long), 2063 below the call, 20 of 20
+    z+r*key, Montgomery limbs: bytes 16..24 (8 long), 2919 below the call, 20 of 20
+    z+r*key, Montgomery limbs: bytes 24..32 (8 long), 2935 below the call, 20 of 20
+    z+r*key, Montgomery limbs: bytes 31..40 (9 long), 2952 below the call, 1 of 20
+    z+r*key, Montgomery limbs: bytes 32..40 (8 long), 2951 below the call, 18 of 20
+    z+r*key, Montgomery limbs: bytes 32..41 (9 long), 2951 below the call, 1 of 20
+    z+r*key, Montgomery limbs: bytes 40..48 (8 long), 2967 below the call, 20 of 20
+
+p384: sign in a function of its own, then zeroize_stack::<16 KiB> (20 keys, 22 forms looked for, 16471 bytes of stack used)
+    nothing
+
+p384: hazmat::sign_prehashed, the nonce given by reference (20 keys, 22 forms looked for, 2999 bytes of stack used)
+    1/nonce, Montgomery limbs: bytes 0..48 (48 long), 751 below the call, 20 of 20
+    z+r*key, Montgomery limbs: bytes 16..24 (8 long), 1079 below the call, 20 of 20
+    z+r*key, Montgomery limbs: bytes 24..32 (8 long), 1095 below the call, 20 of 20
+    z+r*key, Montgomery limbs: bytes 32..40 (8 long), 1111 below the call, 20 of 20
+    z+r*key, Montgomery limbs: bytes 40..48 (8 long), 1127 below the call, 20 of 20
+
+p256: SigningKey::sign (20 keys, 23 forms looked for, 3119 bytes of stack used)
+    DRBG K, xor opad: bytes 0..32 (32 long), 991 below the call, 20 of 20
+    DRBG V, bytes: bytes 0..32 (32 long), 815 below the call, 20 of 20
+    DRBG V, bytes: bytes 9..32 (23 long), 1142 below the call, 20 of 20
+    nonce, bytes: bytes 0..32 (32 long), 703 below the call, 20 of 20
+    nonce, bytes: bytes 0..32 (32 long), 1039 below the call, 20 of 20
+    nonce, limbs: bytes 0..8 (8 long), 1271 below the call, 20 of 20
+    nonce, limbs: bytes 0..32 (32 long), 871 below the call, 20 of 20
+    nonce, limbs: bytes 8..16 (8 long), 1927 below the call, 20 of 20
+    nonce, limbs: bytes 8..16 (8 long), 2055 below the call, 20 of 20
+    nonce, limbs: bytes 8..24 (16 long), 1255 below the call, 20 of 20
+    nonce, limbs: bytes 24..32 (8 long), 1263 below the call, 20 of 20
+
+p256: sign in a function of its own, then zeroize_stack::<16 KiB> (20 keys, 23 forms looked for, 16471 bytes of stack used)
+    nothing
+
+p256: hazmat::sign_prehashed, the nonce given by reference (20 keys, 23 forms looked for, 2031 bytes of stack used)
+    nothing

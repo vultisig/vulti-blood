@@ -1,0 +1,24 @@
+# reports/crypto/rust-nonce-residue.md. A crate of its own, outside the repo's
+# workspace. Cargo.lock began as Vulti's (rev 3f6bfc16); nothing was added.
+[package]
+name = "nonce-residue"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+p256 = "=0.14.0"
+p384 = "=0.14.0"
+sha2 = "=0.11.3"
+hmac = "=0.13.0"
+ecdsa = "=0.17.0"
+zeroize = "=1.9.2"
+
+[profile.release]
+opt-level = 3
+
+[profile.lto]
+inherits = "release"
+lto = true

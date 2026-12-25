@@ -1,0 +1,84 @@
+
+p384: sign, then nothing (20 keys, 22 forms looked for, 5295 bytes of stack used)
+    1/nonce, Montgomery limbs: bytes 0..48 (48 long), 1943 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 0..48 (48 long), 1303 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 0..48 (48 long), 1527 below the call, 20 of 20
+    nonce, bytes: bytes 0..48 (48 long), 1255 below the call, 20 of 20
+
+p384: sign, then SHA-2 of 1 MiB (20 keys, 22 forms looked for, 5295 bytes of stack used)
+    1/nonce, Montgomery limbs: bytes 0..48 (48 long), 1943 below the call, 20 of 20
+
+p384: sign, then format! of a float and a string (20 keys, 22 forms looked for, 5295 bytes of stack used)
+    nonce, Montgomery limbs: bytes 0..48 (48 long), 1303 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 0..48 (48 long), 1527 below the call, 20 of 20
+    nonce, bytes: bytes 0..48 (48 long), 1255 below the call, 20 of 20
+
+p384: sign, then a file read (20 keys, 22 forms looked for, 5295 bytes of stack used)
+    1/nonce, Montgomery limbs: bytes 0..48 (48 long), 1943 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 0..48 (48 long), 1303 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 0..48 (48 long), 1527 below the call, 20 of 20
+    nonce, bytes: bytes 0..48 (48 long), 1255 below the call, 20 of 20
+
+p384: sign, then a sort of 10,000 numbers (20 keys, 22 forms looked for, 6263 bytes of stack used)
+    1/nonce, Montgomery limbs: bytes 0..48 (48 long), 1943 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 0..48 (48 long), 1303 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 0..48 (48 long), 1527 below the call, 20 of 20
+    nonce, bytes: bytes 0..48 (48 long), 1255 below the call, 20 of 20
+
+p384: sign, then a thread made and joined (20 keys, 22 forms looked for, 5295 bytes of stack used)
+    1/nonce, Montgomery limbs: bytes 0..48 (48 long), 1943 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 0..48 (48 long), 1303 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 0..48 (48 long), 1527 below the call, 20 of 20
+    nonce, bytes: bytes 0..48 (48 long), 1255 below the call, 20 of 20
+
+p384: sign, then a verification with another key (20 keys, 22 forms looked for, 13775 bytes of stack used)
+    nothing
+
+p384: sign, then a signature with another key (20 keys, 22 forms looked for, 5295 bytes of stack used)
+    nothing
+
+p256: sign, then nothing (20 keys, 23 forms looked for, 3271 bytes of stack used)
+    1/nonce, limbs: bytes 0..32 (32 long), 1367 below the call, 20 of 20
+    nonce, bytes: bytes 0..8 (8 long), 1303 below the call, 20 of 20
+    nonce, bytes: bytes 0..32 (32 long), 807 below the call, 20 of 20
+    nonce, limbs: bytes 0..32 (32 long), 999 below the call, 20 of 20
+    nonce, limbs: bytes 0..32 (32 long), 1063 below the call, 20 of 20
+
+p256: sign, then SHA-2 of 1 MiB (20 keys, 23 forms looked for, 3271 bytes of stack used)
+    1/nonce, limbs: bytes 0..32 (32 long), 1367 below the call, 20 of 20
+    nonce, bytes: bytes 0..8 (8 long), 1303 below the call, 20 of 20
+    nonce, bytes: bytes 0..32 (32 long), 807 below the call, 20 of 20
+    nonce, bytes: bytes 16..24 (8 long), 1575 below the call, 1 of 20
+    nonce, limbs: bytes 0..32 (32 long), 999 below the call, 20 of 20
+    nonce, limbs: bytes 0..32 (32 long), 1063 below the call, 20 of 20
+
+p256: sign, then format! of a float and a string (20 keys, 23 forms looked for, 3271 bytes of stack used)
+    1/nonce, limbs: bytes 0..32 (32 long), 1367 below the call, 20 of 20
+    nonce, bytes: bytes 0..8 (8 long), 1303 below the call, 20 of 20
+    nonce, bytes: bytes 0..32 (32 long), 807 below the call, 20 of 20
+    nonce, limbs: bytes 0..32 (32 long), 999 below the call, 20 of 20
+    nonce, limbs: bytes 0..32 (32 long), 1063 below the call, 20 of 20
+
+p256: sign, then a file read (20 keys, 23 forms looked for, 3271 bytes of stack used)
+    1/nonce, limbs: bytes 0..32 (32 long), 1367 below the call, 20 of 20
+    nonce, bytes: bytes 0..8 (8 long), 1303 below the call, 19 of 20
+    nonce, bytes: bytes 0..9 (9 long), 1303 below the call, 1 of 20
+
+p256: sign, then a sort of 10,000 numbers (20 keys, 23 forms looked for, 6263 bytes of stack used)
+    1/nonce, limbs: bytes 0..32 (32 long), 1367 below the call, 20 of 20
+    nonce, bytes: bytes 0..8 (8 long), 1303 below the call, 20 of 20
+    nonce, bytes: bytes 0..32 (32 long), 807 below the call, 20 of 20
+    nonce, limbs: bytes 0..32 (32 long), 999 below the call, 20 of 20
+    nonce, limbs: bytes 0..32 (32 long), 1063 below the call, 20 of 20
+
+p256: sign, then a thread made and joined (20 keys, 23 forms looked for, 3271 bytes of stack used)
+    1/nonce, limbs: bytes 0..32 (32 long), 1367 below the call, 20 of 20
+    nonce, bytes: bytes 0..8 (8 long), 1303 below the call, 20 of 20
+    nonce, limbs: bytes 0..32 (32 long), 1063 below the call, 20 of 20
+
+p256: sign, then a verification with another key (20 keys, 23 forms looked for, 9463 bytes of stack used)
+    nothing
+
+p256: sign, then a signature with another key (20 keys, 23 forms looked for, 3271 bytes of stack used)
+    nonce, bytes: bytes 24..32 (8 long), 783 below the call, 20 of 20
+    nonce, limbs: bytes 16..28 (12 long), 983 below the call, 20 of 20

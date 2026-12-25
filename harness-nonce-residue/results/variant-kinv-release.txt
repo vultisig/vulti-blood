@@ -1,0 +1,26 @@
+
+p384: SigningKey::sign (20 keys, 22 forms looked for, 5359 bytes of stack used)
+    1/nonce, Montgomery limbs: bytes 0..48 (48 long), 2231 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 0..48 (48 long), 1159 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 0..48 (48 long), 1359 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 0..48 (48 long), 1591 below the call, 20 of 20
+    nonce, bytes: bytes 0..48 (48 long), 1303 below the call, 20 of 20
+
+p384: sign in a function of its own, then zeroize_stack::<16 KiB> (20 keys, 22 forms looked for, 16463 bytes of stack used)
+    nothing
+
+p384: hazmat::sign_prehashed, the nonce given by reference (20 keys, 22 forms looked for, 3055 bytes of stack used)
+    1/nonce, Montgomery limbs: bytes 0..48 (48 long), 743 below the call, 20 of 20
+
+p256: SigningKey::sign (20 keys, 23 forms looked for, 3303 bytes of stack used)
+    nonce, bytes: bytes 0..8 (8 long), 1319 below the call, 20 of 20
+    nonce, bytes: bytes 0..32 (32 long), 775 below the call, 20 of 20
+    nonce, limbs: bytes 0..32 (32 long), 999 below the call, 20 of 20
+    nonce, limbs: bytes 0..32 (32 long), 1031 below the call, 20 of 20
+    nonce, limbs: bytes 0..32 (32 long), 1071 below the call, 20 of 20
+
+p256: sign in a function of its own, then zeroize_stack::<16 KiB> (20 keys, 23 forms looked for, 16463 bytes of stack used)
+    nothing
+
+p256: hazmat::sign_prehashed, the nonce given by reference (20 keys, 23 forms looked for, 2327 bytes of stack used)
+    nothing

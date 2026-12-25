@@ -1,0 +1,106 @@
+diff ecdsa-0.17.0/src/hazmat.rs
+--- ecdsa-0.17.0/src/hazmat.rs
++++ ecdsa-0.17.0/src/hazmat.rs
+@@ -21,6 +21,7 @@
+     ops::{Invert, MulByGeneratorVartime, Reduce},
+     point::AffineCoordinates,
+     scalar::IsHigh,
++    zeroize::Zeroize,
+ };
+ 
+ #[cfg(feature = "digest")]
+@@ -61,7 +62,8 @@
+     let z = bytes2scalar::<C>(z);
+ 
+     // Compute scalar inversion of 𝑘.
+-    let k_inv = k.invert();
++    #[allow(unused_mut)]
++    let mut k_inv = k.invert();
+ 
+     // Compute 𝑹 = 𝑘×𝑮.
+     let R = ProjectivePoint::<C>::mul_by_generator(k).to_affine();
+@@ -71,7 +73,13 @@
+     let r = bytes2scalar::<C>(&R.x());
+ 
+     // Compute 𝒔 as a signature over 𝒓 and 𝒛.
+-    let s = *k_inv * (z + (r * d.as_ref()));
++    #[allow(unused_mut)]
++    let mut e = z + (r * d.as_ref());
++    let s = *k_inv * e;
++    if cfg!(z_kinv) {
++        k_inv.zeroize();
++        e.zeroize();
++    }
+ 
+     // NOTE: `Signature::from_scalars` checks that both `r` and `s` are non-zero.
+     let mut signature = Signature::from_scalars(r, s)?;
+@@ -115,8 +123,17 @@
+         let mut k_bytes = FieldBytes::<C>::default();
+         kgen.fill_next_k(&mut k_bytes);
+ 
+-        if let Some(k) = NonZeroScalar::<C>::from_repr(k_bytes).into_option() {
+-            if let Ok(ret) = sign_prehashed(d, &k, z) {
++        #[allow(unused_mut)]
++        let mut candidate = NonZeroScalar::<C>::from_repr(k_bytes).into_option();
++        if cfg!(z_kbytes) {
++            k_bytes.zeroize();
++        }
++        if let Some(k) = candidate.as_mut() {
++            let ret = sign_prehashed(d, k, z);
++            if cfg!(z_k) {
++                k.zeroize();
++            }
++            if let Ok(ret) = ret {
+                 return ret;
+             }
+         }
+diff primeorder-0.14.0/src/tables/radix16.rs
+--- primeorder-0.14.0/src/tables/radix16.rs
++++ primeorder-0.14.0/src/tables/radix16.rs
+@@ -55,6 +55,13 @@
+     }
+ }
+ 
++#[cfg(z_digits)]
++impl<Digits: ArraySize> Drop for Radix16Decomposition<Digits> {
++    fn drop(&mut self) {
++        elliptic_curve::zeroize::Zeroize::zeroize(&mut self.digits[..]);
++    }
++}
++
+ impl<Digits: ArraySize> Index<usize> for Radix16Decomposition<Digits> {
+     type Output = i8;
+ 
+diff rfc6979-0.6.0/Cargo.toml
+--- rfc6979-0.6.0/Cargo.toml
++++ rfc6979-0.6.0/Cargo.toml
+@@ -53,6 +53,10 @@
+ default-features = false
+ package = "crypto-bigint"
+ 
++[dependencies.zeroize]
++version = "1"
++default-features = false
++
+ [dependencies.hmac]
+ version = "0.13"
+ default-features = false
+diff rfc6979-0.6.0/src/hmac_drbg.rs
+--- rfc6979-0.6.0/src/hmac_drbg.rs
++++ rfc6979-0.6.0/src/hmac_drbg.rs
+@@ -79,6 +79,15 @@
+     }
+ }
+ 
++#[cfg(z_drbg)]
++impl<D: OutputSizeUser> Drop for HmacDrbg<D> {
++    fn drop(&mut self) {
++        use zeroize::Zeroize;
++        self.k.zeroize();
++        self.v.zeroize();
++    }
++}
++
+ impl<D> Debug for HmacDrbg<D>
+ where
+     D: OutputSizeUser,
