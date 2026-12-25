@@ -508,3 +508,41 @@ reshaped". Left in place, further ones on hold. Offered and NOT applied: `p256-o
 
 Owner's open answers: decision 11 (above), importer decisions 1-5, arm64 emulation downloads,
 Claude-Session links, agents barred from discarding browser saves.
+
+## Cloud state, 2026-12-25 15:00 UTC (coordinating session)
+
+**Agent tools:** second review DONE, `cloud/agent-review-2.md` fbe8f26, patches in `cloud/agent-review-2/`.
+Verdict: fit for a private integration branch with findings 1-4 as blockers, not fit to ship. HIGH (history
+flush) reproduced by running on release-26.8 and align-core, so it is in released apps. Second fix round
+started in the fix session on `vulti-wip/align-agent` from 044750d: order MEDIUM 3 (locked Edit discarded),
+MEDIUM 4 (agent-filled from a relay no browser started), HIGH (cap as one constant, placeholder 3, counting
+commits and settle keep; plus a guard inside the ten entries, across accesses, tested on a mixed pair; no
+format change), access sheet not answerable by an action already under way, 13 unprotected checks, the
+lost password with the switch off. Then a THIRD review. Step 4 stays held. `align-agent-delete-r2`
+c937ee34: fmt, clippy, Rust dev 804/2 known, engine on/off done; the rest running; will need r3.
+
+**Public, unchanged since 14:00.** Coordinator's own RosterOrderTest on `harden-setup-roster` 67bbb083:
+3 of 3 on and off (after building target/debug in the worktree). `harden-quick-race` (private) passed its
+Linux suites; its four Swift files were never compiled: FIRST item for the Mac. `harden-locked-code` in work.
+
+**Blood, final on released sources:** shares (both seeds in full), vault, sshroot, seal, seal3, vault3,
+pairing, passkey; sync complete (two JSON rows over, waiting for ONE batched sjson release: second UTF-8
+check + `sync/sjson-wide-scan.patch`; then one shares resync and the dependants once more). Owed: unlock
+and cosign (sharing session), emergency, actlog, quick, pqid. p256 reviewed, no finding (1eea1f8).
+Rows over the bar: sshroot agent_request 1.70 and two tiny ones, totp fixed_value 1.20 (built-in),
+ssh_agent two 12 ns functions, sync's two JSON rows, unlock's two.
+
+**Back ends:** `--emit cdylib` ignores BLOOD_RELEASE_CC (always clang-18 thin LTO); rule in BLOOD-SPEED.md
+3cea627. Confirmed two real back ends by hash: primitives, vault, sshroot, p384, seal, seal3, vault3, sync.
+Affected and being rerun: health, genpass, item, merge, totp, behind. No answer yet: shares/unlock/cosign,
+quick and its modules, passkey/pairing, the fork's own findings.
+
+**Fork:** `vulti/all` fceb58a6 (adds `vulti/inline-copies`; warning for unmarked callees). Independent
+check at f5fd94b: passkey at Rust's speed and nothing left with 33 marks, built-in back end. OPEN: fceb58a6
+stopped clearing k0-k7 and x87/MMX, to be tested by the passkey session. Traps and heap not covered.
+Compiler suite on vulti/all still running.
+
+Owner's open answers: decision 11 (sign-frame patches, scalar_into; numbers in
+`reports/crypto/sign-patch-or-scrub.md`), cap of 3 agent password changes, importer 1-5, arm64 downloads,
+Claude-Session links, agents barred from discarding browser saves, quick-race public after a Mac run,
+okta.com rule, moving a login back to a removed site, agent-given names.
