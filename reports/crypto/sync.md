@@ -1,6 +1,58 @@
-# sync.rs in Blood (experiment)
+# sync.rs in Blood (experiment, 2026-12-25)
 
-## HANDOFF (work in progress)
+EXPERIMENT. Nothing here ships, none of it is production ready, and no
+cryptographer has read it. Blood 0.0.22, Linux x86-64. The reference is the
+real `vulti-core` at `vultisig/vulti` `3f6bfc16`.
+
+## State
+
+**Planned. No function of `sync.rs` is ported yet.** /opt/vt is there and works.
+
+## Plan
+
+`sync.rs` is 2,475 lines, 50 of them its own tests. Its parts, and what each
+stands on in Blood:
+
+| Part of `sync.rs` | Lines | Goes to | Stands on |
+|---|---|---|---|
+| 1a. `VaultLog`, `Summary`, `Delta`, `Batch` and their JSON; `Delta::split` | 65-218 | `log.blood` | sjson (in `blood/shares`) |
+| 1b. Packed summaries and deltas | 220-388 | `packed.blood` | hex, bytes |
+| 1c. Sketches, `fingerprint` | 390-604 | `sketch.blood` | SHA-256 |
+| 1d. `add`, `delta_for`, `apply`, `mend`, `proven_retired`, `merge_from` | 719-975 | `log.blood` | `Batch::verify`: P-384 ECDSA (`blood/shares`' P-384, `blood/p384`'s ecdsa), ML-DSA (`pqid`) |
+| 2. The rules on entries alone: `later`, `marker`, `wipe`, `edit_changes`, `proposable`, the ids, the keys, `accepted_together`, `stays`, `filled_in`, `with_past_of` | 1033-1508 | `rules.blood` | `vault`'s labels, `sites`, `login_page`'s `of_proposal` |
+| 3a. `retire_all` | 987-1022 | `log.blood` | `vault`'s `sign_retirement` |
+| 3b. `scan`, `write`, `fold_early_logins`, `edits_of_released_sites`, `reconcile`, `_merging`, `_copies`, `resolve` | 1510-2423 | `reconcile.blood` | `vault`'s session (cache, `stamped`, `seal_exact`, `open_authored`), which stands on seal3, vault3; `merge` |
+
+`pairing`, `activity`, `item` and `backup` are not called by `sync.rs`: it is
+called by them (`activity`), or carried by them (`pairing`). Of `item.rs` it
+uses the word `note`, of `blob.rs` the type `FileRef`, of `activity.rs`, by way
+of `merge.rs`, `is_record`.
+
+**Copies.** The namespace is `sync`; `blood/vault`'s own files go under
+`sync.vault`, and under that what `blood/vault` itself copies, from the same
+sources by the same rules. So there is one P-384, one P-256 and one JSON
+reader, `blood/shares`'. `harness-sync/sync-copies.sh` replaces the stale one.
+
+**Differential.** `harness-sync` calls the real `sync.rs` and one C function
+of the Blood library, linked statically, from the same random bytes. A log
+crosses as its JSON and the flag `mended`, which serde leaves out. A session
+crosses as the secret it is made of. A log is compared as bytes, after errors
+too: Rust leaves a partly changed one behind.
+
+**Ties.** Where two authenticated versions of an entry have one `updated_at`,
+Rust's `cached_version` takes the one its `HashMap` gives last, and the next
+`write` of that entry in the same call is stamped against it. Then the set of
+right answers is what the real Rust gives over many new sessions. The harness
+asks the Rust again with new sessions until it gives Blood's answer, and only
+when the log holds such a tie; a difference in any other case, or an answer
+that no session gives, is a mismatch. The cases where it mattered are counted.
+
+**Order.** Parts 1, 2, 3 in turn, each with its differential on two seeds, its
+pins, its broken copies and its Blood tests, pushed before the next begins.
+Then machine code, taint, residue and speed.
+
+
+## The earlier session's hand-off (superseded; its design notes stand)
 
 **State: stopped during setup. No line of `sync.rs` is ported yet, no harness
 exists, nothing was tested. What exists is the package skeleton, the copies of
