@@ -9,6 +9,7 @@ pub struct Blood {
     entry: Fn1,
     stamp: Fn2,
     compact: Fn1,
+    normal: Fn1,
     stamped: Fn2,
     versions: Fn1,
     combine: Fn2,
@@ -26,6 +27,7 @@ impl Blood {
                 entry: lib.sym("vb_merge_entry").unwrap(),
                 stamp: lib.sym("vb_merge_stamp").unwrap(),
                 compact: lib.sym("vb_merge_compact").unwrap(),
+                normal: lib.sym("vb_merge_normal").unwrap(),
                 stamped: lib.sym("vb_merge_stamped").unwrap(),
                 versions: lib.sym("vb_merge_versions").unwrap(),
                 combine: lib.sym("vb_merge_combine").unwrap(),
@@ -45,6 +47,11 @@ impl Blood {
 
     pub fn lib(&self) -> &Lib {
         &self.lib
+    }
+
+    /// merge.normal, which is not among the operations of [`Merge`].
+    pub fn normal(&self, entry: &[u8]) -> Option<Vec<u8>> {
+        self.one(self.normal, entry)
     }
 
     fn one(&self, f: Fn1, a: &[u8]) -> Option<Vec<u8>> {

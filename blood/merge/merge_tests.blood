@@ -378,3 +378,74 @@ test "the last change counts though it set the same value" {
     assert stamp(xyz, "label") == 304
     assert reconciled([xyz.clone(), w.clone()]).label == "home"
 }
+
+test "a field's place is found by its name" {
+    for i in 0..FIELDS.len() { assert place(FIELDS[i]) == i }
+    let none: Vec<str> = ["", "hos", "hostt", "itemx", "filE", "p", "passkeys", "labels", "zzzz", "\u{e9}\u{e9}"]
+    for n in none { assert place(n) == 14 }
+}
+
+test "each field is compared, taken and ordered at its own place" {
+    // An entry that differs from an empty one in field `i` alone.
+    for i in 0..FIELDS.len() {
+        let json = match i {
+            0 => "\"host\":\"a\"", 1 => "\"username\":\"a\"", 2 => "\"password\":\"a\"", 3 => "\"notes\":\"a\"",
+            4 => "\"quick\":true",
+            5 => "\"totp\":{\"secret\":\"a\",\"issuer\":\"\",\"account\":\"\",\"digits\":6,\"period\":30}",
+            6 => "\"passkey\":{\"rp_id\":\"\",\"credential_id\":\"\",\"user_handle\":\"\",\"user_name\":\"\",\"private_key\":\"00\"}",
+            7 => "\"item\":{\"kind\":\"note\"}",
+            8 => "\"file\":{\"label\":\"\",\"name\":\"\",\"mime\":\"\",\"size\":1,\"blob\":\"\",\"key\":\"\"}",
+            9 => "\"login_url\":\"\"", 10 => "\"retired_at\":1", 11 => "\"second_factor\":{\"method\":\"\"}",
+            12 => "\"label\":\"a\"", _ => "\"alt_hosts\":[\"a\"]",
+        }
+        let rest: str = ""
+        for m in ["\"host\":", "\"username\":", "\"password\":", "\"notes\":", "\"quick\":"] {
+            if !json.starts_with(m) { rest.push(",$m${if m == "\"quick\":" { "false" } else { "\"\"" }}") }
+        }
+        let .Some(e) = merge.entry.Entry.parse("{\"id\":\"\",\"updated_at\":0,$json$rest}") else { assert false; return }
+        let empty = merge.entry.Entry {}
+        for k in 0..FIELDS.len() {
+            assert same(e, empty, k) == (k != i)
+            assert (order(e, empty, k) == .Equal) == (k != i)
+        }
+        let to = merge.entry.Entry {}
+        for k in 0..FIELDS.len() { if k != i { take(mut to, e, k) } }
+        assert to == empty
+        take(mut to, e, i)
+        assert to == e
+    }
+}
+
+test "past passwords by either way are the same" {
+    let versions: Vec<merge.entry.Entry> = []
+    for v in 0u64..4 {
+        let e = merge.entry.Entry { id: "a", password: "p${v % 2}", updated_at: 50 + v }
+        for k in 0u64..20 { e.password_history.push(past("p${(k * 7 + v * 3) % 23}", k * 31 % 40)) }
+        e.password_history.push(past("", 90))
+        versions.push(move e)
+    }
+    let views: Vec<view merge.entry.Entry> = []
+    for i in 0..versions.len() { let v: view merge.entry.Entry = versions[i]; views.push(move v) }
+    let times = times_of(views)
+    let (a, b) = (few("p1", views, times, 88), many("p1", views, times, 88))
+    assert a.len() == b.len() && a.len() > 15
+    for p in a {
+        let found: u64 = 0
+        for q in b { if p.text(views) == q.text(views) && p.at == q.at { found = found + 1 } }
+        assert found == 1
+    }
+}
+
+test "stamps keep every name, in any order" {
+    for names in [FIELDS[..], ["username", "alt_hosts", "x", "totp", "file", "file"]] {
+        let list: str = ""
+        for i in 0..names.len() { list.push("${if i > 0 { "," } else { "" }}\"${names[i]}\":$i") }
+        let json = "{\"id\":\"\",\"host\":\"\",\"username\":\"\",\"password\":\"\",\"notes\":\"\",\"quick\":false,\"updated_at\":9,\"stamps\":{$list}}"
+        let .Some(e) = merge.entry.Entry.parse(json) else { assert false; return }
+        for i in 0..names.len() {
+            let last = i
+            for k in i..names.len() { if names[k] == names[i] { last = k } }
+            assert e.stamps.get_cloned(names[i]) == .Some(last)
+        }
+    }
+}

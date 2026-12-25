@@ -16,3 +16,5 @@ vb-kit = { path = "../harness-kit" }
 serde_json = "1"
 # The public suffix list normalize_host asks, as Vulti's Cargo.lock has it.
 psl = "=2.1.265"
+# For the bench: what is made is wiped on both sides. vulti-core's own.
+zeroize = "1"

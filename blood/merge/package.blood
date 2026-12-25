@@ -7,6 +7,7 @@ Package {
             "vb_merge_entry",
             "vb_merge_stamp",
             "vb_merge_compact",
+            "vb_merge_normal",
             "vb_merge_stamped",
             "vb_merge_versions",
             "vb_merge_combine",

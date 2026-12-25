@@ -1,0 +1,104 @@
+places-of-two-fields
+merge.blood
+        'p' => if b.len() == 8 { 2 } else { 6 },
+        'p' => 2,
+
+label-is-login-url
+merge.blood
+        'l' => if b.len() == 5 { 12 } else { 9 },
+        'l' => 9,
+
+stamp-past-its-date
+merge.blood
+        if i < 14 { t.at[i] = std.num.min(s, e.updated_at) }
+        if i < 14 { t.at[i] = s }
+
+tie-keeps-the-lesser
+merge.blood
+order(versions[best], versions[i], field) != .Greater
+order(versions[best], versions[i], field) == .Greater
+
+older-wins
+merge.blood
+        if a < b || (a == b
+        if a > b || (a == b
+
+compact-keeps-its-date
+merge.blood
+    e.stamps.for_each { _, s => if s >= at { some = true } }
+    e.stamps.for_each { _, s => if s > at { some = true } }
+
+normal-keeps-its-date
+merge.blood
+        if at < before || before
+        if at <= before || before
+
+stamped-forgets-before
+merge.blood
+at = std.num.min(times.at[i], at)
+at = std.num.min(times.at[0], at)
+
+past-date-not-latest
+merge.blood
+            } else if p.at > once[at].at {
+            } else if p.at < once[at].at {
+
+past-of-the-password-itself
+merge.blood
+            if t.is_empty() || t == password { continue }\n            let at = once.len()
+            if t.is_empty() { continue }\n            let at = once.len()
+
+past-neighbour-unchecked
+merge.blood
+            if next < at && alike(once[next].text(versions), t) {
+            if next < at {
+
+past-order-of-ties
+merge.blood
+        if a.at != b.at { b.at.cmp(a.at) } else { std.text.cmp(a.text(versions), b.text(versions)) }
+        b.at.cmp(a.at)
+
+many-are-none
+merge.blood
+        if once.len() > 0 && once[once.len() - 1].text(versions) == t { continue }
+        if once.len() > 0 { continue }
+
+many-by-the-first-date
+merge.blood
+        if o != .Equal { o } else { b.at.cmp(a.at) }
+        if o != .Equal { o } else { a.at.cmp(b.at) }
+
+notes-as-long-differ
+merge.blood
+(if a.len() == b.len() { a == b } else { a.contains(b) })
+(if a.len() == b.len() { true } else { a.contains(b) })
+
+notes-of-the-second-alone
+merge.blood
+        both.push(a)
+        both.push("")
+
+code-by-issuer-first
+merge.blood
+    let o = std.text.cmp(a.secret, b.secret)
+    let o = std.text.cmp(a.account, b.account)
+
+passkey-key-not-looked-at
+merge.blood
+    o = bytes(a.private_key, b.private_key)
+    o = bytes(a.private_key, a.private_key)
+
+stamp-names-in-order-only
+entry.blood
+let name = if next < STAMPED.len() { STAMPED[next].clone() } else { m.name.own()? }
+let name = if next < STAMPED.len() { STAMPED[next].clone() } else { "x" }
+
+stamp-of-the-first-name
+entry.blood
+{ STAMPED[next].clone() }
+{ STAMPED[0].clone() }
+
+file-by-key-before-blob
+merge.blood
+    o = std.text.cmp(a.blob, b.blob)
+    o = std.text.cmp(a.key, b.key)

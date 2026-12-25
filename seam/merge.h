@@ -40,6 +40,11 @@ int32_t vb_merge_stamp(const uint8_t *entry, size_t entry_len,
 int32_t vb_merge_compact(const uint8_t *entry, size_t entry_len,
                          uint8_t *out, size_t out_cap);
 
+/* normal(entry). Out: ENTRY. (The Blood library alone; the reference is
+ * called directly.) */
+int32_t vb_merge_normal(const uint8_t *entry, size_t entry_len,
+                        uint8_t *out, size_t out_cap);
+
 /* stamped(entry, previous). `previous` with length 0 is none. Out: ENTRY. */
 int32_t vb_merge_stamped(const uint8_t *entry, size_t entry_len,
                          const uint8_t *previous, size_t previous_len,

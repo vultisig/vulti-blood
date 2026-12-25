@@ -17,7 +17,7 @@ pub fn write(e: &Entry) -> Vec<u8> {
     serde_json::to_string(e).expect("an entry is JSON").into_bytes()
 }
 
-fn entries(src: &[u8]) -> Option<Vec<Entry>> {
+pub fn entries(src: &[u8]) -> Option<Vec<Entry>> {
     let mut r = Reader::new(src);
     let n = r.count()?;
     let mut out = Vec::new();

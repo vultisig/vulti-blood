@@ -1,0 +1,116 @@
+// The operations of `merge` in loops of their own, on entries read once, for
+// harness-merge's bin/merge-speed.rs. scripts/bench-lib.sh puts it beside a copy
+// of the package. In the seam's namespace for its readers.
+namespace merge.seam
+
+/// On the entries of `docs`. 1 the first read, 2 written, 3 stamp of its
+/// password, 4 compact of a copy, 5 stamped with nothing before it, 6 with the
+/// second before it, 7 normal, 8 merge_versions, 9 combine. What is made is
+/// wiped. Gives a count of what came out, and in `ns` the time of the loop.
+@export("vbb_merge")
+pub fn vbb_merge(op: i64, times: u64, docs: [u8], first: [u8], domains: [u8], mut ns: [u8]) -> u64 {
+    let .Some(list) = entries(docs) else { return 0 }
+    let .Some(known) = names(domains) else { return 0 }
+    let start = std.perf.now_ns()
+    let n = if op == 1 {
+        read(times, first)
+    } else if op == 2 {
+        written(times, list[0], 6 * first.len() + 4096)
+    } else if op == 3 {
+        stamps(times, list[0])
+    } else if op == 4 {
+        compacted(times, list[0])
+    } else if op == 5 {
+        stamped_new(times, list[0])
+    } else if op == 6 {
+        stamped_after(times, list)
+    } else if op == 7 {
+        normals(times, list[0])
+    } else if op == 8 {
+        versions(times, list)
+    } else {
+        combined(times, list, known)
+    }
+    std.bytes.store_u64_le_slice(mut ns, 0, std.perf.now_ns() - start)
+    wipe_all(mut list)
+    n
+}
+
+/// How much an entry holds; then it is wiped.
+fn done(move e: merge.entry.Entry) -> u64 {
+    let n = e.notes.len() + e.password_history.len() + e.stamps.len() + e.alt_hosts.len()
+    e.wipe()
+    n
+}
+
+@inline(never)
+fn read(times: u64, json: [u8]) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times {
+        let .Some(e) = entry_of(json) else { return 0 }
+        n = n + done(move e)
+    }
+    n
+}
+/// `room`: the first one's as the seam has it.
+@inline(never)
+fn written(times: u64, e: merge.entry.Entry, room: u64) -> u64 {
+    let n: u64 = 0
+    let b = std.bytes.Bytes.with_capacity(room)
+    for _ in 0..times {
+        b.truncate(0)
+        e.write_json(mut b)
+        n = n + b.len().black_box()
+    }
+    b.zeroize()
+    n
+}
+@inline(never)
+fn stamps(times: u64, e: merge.entry.Entry) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { n = n + merge.stamp(e, "password").black_box() % 1000 }
+    n
+}
+@inline(never)
+fn compacted(times: u64, e: merge.entry.Entry) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { n = n + done(merge.compact(e.clone())) }
+    n
+}
+@inline(never)
+fn stamped_new(times: u64, e: merge.entry.Entry) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { n = n + done(merge.stamped(e, .None)) }
+    n
+}
+@inline(never)
+fn stamped_after(times: u64, list: [merge.entry.Entry]) -> u64 {
+    let before: Option<merge.entry.Entry> = .Some(list[1].clone())
+    let n: u64 = 0
+    for _ in 0..times { n = n + done(merge.stamped(list[0], before)) }
+    n
+}
+@inline(never)
+fn normals(times: u64, e: merge.entry.Entry) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { n = n + done(merge.normal(e)) }
+    n
+}
+@inline(never)
+fn versions(times: u64, list: [merge.entry.Entry]) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times {
+        let made = merge.merge_versions(list[0], list[1..])
+        n = n + if move made is .Some(e) { done(move e) } else { 1 }
+    }
+    n
+}
+@inline(never)
+fn combined(times: u64, list: [merge.entry.Entry], known: [merge.quick.Domain]) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times {
+        let made = try { merge.combine(list, known)? } catch { merge.quick.UnknownDomain { .. } => return 0 }
+        if move made is .Some(e) { n = n + done(move e) }
+    }
+    n
+}

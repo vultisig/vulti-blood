@@ -260,3 +260,71 @@ was written for that.
 
 **Copies elsewhere:** `item.blood`, `json.blood` and `text.blood` are the source of copies
 in `quick`, `vault` and `actlog` (`text`), which their owners must resync.
+
+## merge
+
+**SLOW in two rows, both in code that is not the module's:** reading a login
+from its JSON (1.12 to 1.20) and `stamp` alone (1.3 to 1.7: 10 to 13 ns against 8).
+`merge_versions` 1.87 to 0.89 at most, `combine` 1.83 to 0.38 and 1.37 to 0.95.
+
+| Operation | Rust µs | Blood before µs | Blood now µs | Before | Now (three runs) | Now, clang |
+|---|--:|--:|--:|--:|--:|--:|
+| merge_versions of 6, a plain login | 3.966 | 3.900 | 1.693 | 0.98 | 0.43 (0.40 to 0.44) | 0.43 |
+| normal, a plain login | 1.418 | 1.380 | 0.848 | 0.98 | 0.60 (0.53 to 0.61) | 0.60 |
+| read, a plain login | 1.200 | 1.543 | 1.340 | 1.27 | 1.12 (1.12 to 1.29) | 1.11 |
+| written, a plain login | 0.381 | 0.298 | 0.293 | 0.78 | 0.77 (0.75 to 0.81) | 0.77 |
+| stamp, a plain login | 0.008 | 0.014 | 0.014 | 1.72 | 1.70 (1.53 to 1.71) | 1.71 |
+| compact, a plain login | 0.446 | 0.620 | 0.184 | 1.41 | 0.41 (0.41 to 0.47) | 0.41 |
+| stamped, new, a plain login | 0.778 | 0.611 | 0.572 | 0.78 | 0.73 (0.66 to 0.73) | 0.74 |
+| stamped, an edit, a plain login | 1.127 | 0.826 | 0.717 | 0.74 | 0.64 (0.56 to 0.65) | 0.65 |
+| merge_versions of 6, a full login | 5.301 | 8.184 | 3.194 | 1.54 | 0.60 (0.52 to 0.60) | 0.60 |
+| normal, a full login | 1.941 | 2.546 | 1.397 | 1.31 | 0.72 (0.65 to 0.72) | 0.72 |
+| read, a full login | 3.394 | 4.125 | 4.074 | 1.22 | 1.20 (1.19 to 1.20) | 1.19 |
+| written, a full login | 1.697 | 0.958 | 0.965 | 0.56 | 0.57 (0.57 to 0.63) | 0.57 |
+| stamp, a full login | 0.008 | 0.011 | 0.011 | 1.32 | 1.32 (1.24 to 1.32) | 1.30 |
+| compact, a full login | 0.704 | 0.862 | 0.443 | 1.25 | 0.63 (0.61 to 0.63) | 0.62 |
+| stamped, new, a full login | 0.995 | 0.870 | 0.812 | 0.84 | 0.82 (0.82 to 0.83) | 0.83 |
+| stamped, an edit, a full login | 1.275 | 1.142 | 1.030 | 0.91 | 0.81 (0.81 to 0.81) | 0.82 |
+| merge_versions of 6, 20 KB of notes | 14.041 | 10.831 | 6.323 | 0.79 | 0.45 (0.42 to 0.45) | 0.45 |
+| normal, 20 KB of notes | 5.674 | 3.476 | 2.232 | 0.58 | 0.39 (0.39 to 0.40) | 0.39 |
+| read, 20 KB of notes | 12.243 | 12.272 | 12.251 | 1.00 | 1.00 (0.98 to 1.00) | 1.00 |
+| written, 20 KB of notes | 12.247 | 8.646 | 8.797 | 0.72 | 0.72 (0.71 to 0.72) | 0.72 |
+| stamp, 20 KB of notes | 0.008 | 0.010 | 0.011 | 1.30 | 1.32 (1.31 to 1.33) | 1.30 |
+| compact, 20 KB of notes | 3.988 | 1.523 | 1.077 | 0.38 | 0.27 (0.27 to 0.27) | 0.27 |
+| stamped, new, 20 KB of notes | 4.453 | 1.557 | 1.431 | 0.33 | 0.32 (0.32 to 0.33) | 0.32 |
+| stamped, an edit, 20 KB of notes | 5.448 | 2.221 | 2.145 | 0.40 | 0.39 (0.38 to 0.39) | 0.40 |
+| merge_versions of 6, all of one second | 2.989 | 5.915 | 2.660 | 1.87 | 0.89 (0.89 to 0.91) | 0.88 |
+| normal, all of one second | 1.735 | 1.790 | 0.731 | 1.03 | 0.42 (0.41 to 0.42) | 0.42 |
+| combine, two alike | 2.995 | 4.072 | 2.839 | 1.37 | 0.95 (0.93 to 0.96) | 0.95 |
+| combine, two alike, 20 KB of notes | 19.811 | 36.183 | 7.577 | 1.83 | 0.38 (0.38 to 0.38) | 0.38 |
+
+What is made is wiped on both sides.
+
+**What was done**
+- The fields are compared, taken and ordered by their places, not by their names,
+  and each version's change times are read once into 14 numbers: a merge of six
+  asked the map of stamps hundreds of times.
+- Two values of one second are compared part by part until one differs; every part
+  was compared before the first was looked at.
+- Past passwords (up to 100 in all) are found among those found already, first where the last
+  version had them; more than that are sorted as before, so that another's login
+  with a long history costs no more than it did.
+- Of two notes of one length the search of one in the other is a comparison;
+  notes put together get their room first. (That one also left a copy of the
+  notes behind when it grew.)
+- The names of the 14 stamps are constants when an entry is read.
+
+**What is still over 1.00.** Reading: callgrind gives `blood/sjson` 55 % (`read`
+12, `as_u64` 11, `sound` 8, `text_node` 6, `fields` 5 and the rest) and
+`std.BTreeMap`'s insertion 16 % (14 stamps a login). `stamp` is one lookup in a
+`std.BTreeMap<str, u64>`; the merge itself does not call it any more.
+
+**Rerun after the last change:** 5,631,898 comparisons over two seeds, 0 mismatches;
+with clang one seed, 2,012,710, 0 mismatches; the vectors (1,000), the properties, the two
+memory checks (280 calls, nothing left); 21 of 21 broken copies caught; 27
+Blood tests. The harness could not see three things, and does now: `normal` was not
+compared at all (it is in the seam now, `vb_merge_normal`), no login had over
+100 past passwords, and no two versions tied in every part of a passkey but one.
+
+**Copies elsewhere** to resync: `entry.blood` (`vault`, `passkey`, `actlog`, `device`),
+`merge.blood` (`vault`), `quick.blood` (`device`, `passkey`).

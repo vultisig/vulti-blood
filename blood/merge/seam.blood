@@ -33,6 +33,15 @@ pub fn vb_merge_compact(entry: [u8], mut out: [u8]) -> i32 {
     put_entry(merge.compact(move e), entry.len(), mut out)
 }
 
+/// merge.normal.
+@export("vb_merge_normal")
+pub fn vb_merge_normal(entry: [u8], mut out: [u8]) -> i32 {
+    let .Some(e) = entry_of(entry) else { return NONE }
+    let made = merge.normal(e)
+    e.wipe()
+    put_entry(move made, entry.len(), mut out)
+}
+
 /// merge.stamped. `previous` empty is none.
 @export("vb_merge_stamped")
 pub fn vb_merge_stamped(entry: [u8], previous: [u8], mut out: [u8]) -> i32 {
