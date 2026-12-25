@@ -61,6 +61,22 @@ def look():
             out += [(kind, *h) for h in hits(mem.read(z - a), a)]
     return out
 
+if os.environ.get('UNRESOLVED'):
+    # As if no function of libc had been called yet, in a program linked with
+    # -z lazy: each slot of the table gets back what the file has there.
+    import subprocess
+    exe = gdb.current_progspace().filename
+    tool = lambda *a: subprocess.check_output(['readelf', '-W', *a, exe], text=True)
+    entry = int(re.search(r'Entry point address:\s+(0x[0-9a-f]+)', tool('-h')).group(1), 16)
+    base = int(re.search(r'AT_ENTRY\D*(0x[0-9a-f]+)', run('info auxv')).group(1), 16) - entry
+    loads = [[int(x, 16) for x in l.split()[1:6]] for l in tool('-l').splitlines() if l.split()[:1] == ['LOAD']]
+    slots = re.findall(r'^([0-9a-f]+)\s+\S+\s+R_X86_64_JUMP_SLO\w*\s+\S+\s+(\S+)', tool('-r'), re.M)
+    assert slots, 'not linked with -z lazy'
+    data = open(exe, 'rb').read()
+    for at_, name in slots:
+        v = int(at_, 16)
+        off = next(v - l[1] + l[0] for l in loads if l[1] <= v < l[1] + l[3])
+        me.write_memory(base + v, struct.pack('<Q', base + struct.unpack_from('<Q', data, off)[0]))
 rsp = reg('rsp')
 word = lambda k: struct.unpack('<Q', bytes(me.read_memory(rsp + 8 * k, 8)))[0]
 answer, room = {'create': lambda: (word(6), word(7)), 'json': lambda: (reg('rdx'), reg('rcx')), 'cose': lambda: (reg('rcx'), reg('r8')),
@@ -84,7 +100,9 @@ for i in range(32 if wide == 'zmm' else 16):
     for k in range(8 if wide == 'zmm' else 4):
         w = struct.pack('<Q', int(gdb.parse_and_eval(f'${wide}{i}.v{8 if wide == "zmm" else 4}_int64[{k}]')) & (1 << 64) - 1)
         (low if i < 16 and k < 4 else high).append(w)
-found += [('registers', 0, *h[1:]) for h in hits(b''.join(low), 0)] + [('registers zmm16-31', 0, *h[1:]) for h in hits(b''.join(high), 0)]
+if wide == 'zmm':  # the mask registers
+    for i in range(8): high.append(struct.pack('<Q', int(gdb.parse_and_eval(f'$k{i}')) & (1 << 64) - 1))
+found += [('registers', 0, *h[1:]) for h in hits(b''.join(low), 0)] + [('registers zmm16-31, k', 0, *h[1:]) for h in hits(b''.join(high), 0)]
 sums = {}
 for kind, a, i, o, n in found:
     s = sums.setdefault((forms[i][0], kind), [0, 0, set()])

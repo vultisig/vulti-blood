@@ -5,6 +5,128 @@ vultisig/blood at aece3d4, built here and not changed, on `blood/passkey` as at
 952436e (p256 205e282, sjson 64951c1). Linux x86-64, one machine, with
 AVX-512. Nothing here ships and no cryptographer has reviewed it.
 
+**Read this first: repeated the same day on `vulti/all`, where the hole below
+is closed. The answer there is yes, with one change to the port: section "Second
+check". The rest is the first check, on `vulti/scrub` at aece3d4, as it was.**
+
+## Second check: `vulti/all` at f5fd94b
+
+The seven fork branches merged, built here (4 min 24 s, nothing downloaded),
+on `blood/passkey` as at 9b07136. Same machine, same harness; the search at the
+return looks at the mask registers k0 to k7 too.
+
+**Verdict: Rust's speed AND nothing left, both, with Blood's built-in LLVM.** All
+six operations are at 0.02 to 0.92 of Rust's time and nothing is found on the
+stack, on the heap or in any register looked at. It takes 33 marks and two small
+helpers of the package's own ("few" with "hex" below), and a build at `--opt`
+1, 2, 3 or s. With clang the same is left (nothing), and only `folds` is over,
+at 1.08; stock Blood with clang has 1.02 to 1.04 there. It does not hold after a
+trap.
+
+### What is left behind
+
+18 looks at each build: `secrets residue` for the five operations (5 keys), the
+return of the same five, and the return of eight calls with a spoiled passkey
+(id too long, key over the order, key of 33 bytes, a comma after the last field).
+How many found nothing:
+
+| Marks | Built-in LLVM | clang |
+|---|---|---|
+| none | 10 of 18 | 10 of 18 |
+| middle (62) | **18** | **18** |
+| **few (33)** | **18** | **18** |
+| few, with "hex" | **18** | **18** |
+
+- **The hole is closed**: zmm16 to zmm31 hold nothing after the JSON call and
+  after the three refused calls that showed it. Without marks they still hold
+  the key's 64 digits, so the search can see it.
+- **`--opt`**, middle: 1, 2, 3 and s 18 of 18; **z 12, 0 only 7**, as before (the
+  key whole after the JSON call). few at 1, 2 and s: 18 of 18; not tried at z
+  and 0.
+- **First call.** scrub.md found 16 digits left by the dynamic linker when a
+  function of libc is looked up during the call. Not seen here. This harness is
+  linked with `-z now` (Rust's default). Linked with `-z lazy`, and with every
+  entry of the table put back to "not looked up" just before the call
+  (`UNRESOLVED=1`), about 1 KiB more stack is used, so the lookups do happen,
+  and still nothing is left in any of the 13 calls. That is this program, not a
+  proof: which function is first called with a secret in the registers differs
+  from host to host. `-z now` stays the right advice.
+- **A trap** (`trap`, right after the nonce is used), whole copies left, all 32
+  bytes each:
+
+| | middle | middle, with `wipe_array_on_trap` on the key in `assert` and on the state of the nonce's generator |
+|---|---|---|
+| key: bytes on the stack | 1 | **0** |
+| nonce: bytes on the stack | 1 | **0** |
+| key: bytes on the heap | 1 | 1 |
+| key: limbs; Montgomery form | 1; 2 | 1; 2 |
+| nonce: limbs; Montgomery form | 2; 1 | 2; 1 |
+| r·d; z + r·d | 1; 1 | 1; 1 |
+
+  It clears what it is given, and no more. Not reachable with it here: arrays of
+  words (it takes bytes only), the copies the compiler makes, and the passkey's
+  own buffer, which the block would borrow while `assert` needs the passkey. So
+  a trap still leaves the key and the nonce. What would cover it is wiping the
+  whole stack the call used, and its heap, where the export catches the trap.
+
+### Speed, and where it went
+
+Medians of five runs of 7, load about 1. Ratio to Rust (its release profile).
+
+| Operation | stock | none | middle (62) | few (33) | **few, hex** | clang: stock | clang: middle | clang: few | clang: few, hex |
+|---|---|---|---|---|---|---|---|---|---|
+| `create` | 0.02 | 0.02 | 0.03 | 0.02 | **0.02** | 0.02 | 0.03 | 0.02 | 0.02 |
+| JSON read and written | 0.88 | 1.07 | 1.30 | 1.07 | **0.92** (0.91 to 0.95) | 0.87 | 1.33 | 1.08 | 0.94 |
+| COSE key | 0.56 | 0.56 | 0.62 | 0.64 | **0.64** | 0.57 | 0.62 | 0.64 | 0.64 |
+| `register` | 0.19 | 0.19 | 0.22 | 0.22 | **0.23** | 0.19 | 0.21 | 0.22 | 0.22 |
+| `assert` | 0.31 | 0.31 | 0.34 | 0.34 | **0.35** | 0.31 | 0.34 | 0.35 | 0.34 |
+| `folds`, 100 logins | 0.91 | 0.91 | 1.15 | 0.94 | **0.90** (0.87 to 1.01) | 1.02 | 1.26 | 1.00 | 1.08 (1.01 to 1.10) |
+
+(middle was measured a quarter of an hour earlier than the others.) JSON's extra
+time had two causes:
+
+1. **The wrapper's fixed cost, on short functions.** Counted in the first
+   check's build: one JSON call goes through 23 wrappers, `folds` through 704
+   (500 of them the JSON reader's `own`), each 70 to 260 instructions on short
+   calls. **few** leaves the small functions that read and write JSON without a
+   mark and marks the exports around them and the curve code. Nothing more is
+   left, since the export's wrapper clears the registers and these functions
+   were not seen to leave a copy on the stack. That was measured, not shown to
+   hold: search again after every change of the JSON reader.
+2. **The fork's build, marks or not** (none: 1.07). `std.enc.hex_nibble` and
+   `hex_digit_lower` are `@inline`. Stock 0.0.22 gives their bodies to the
+   package's units (`available_externally` in the IR), so LLVM inlines them; this
+   build only declares them, so each of the key's and ids' digits is a call.
+   `compiler/emit/direct/leaves.blood` hands such bodies out within a budget per
+   unit, and the fork's branches do not change that file: either the `dev` it was
+   cut from does, or the separate store of std. Which was not looked for.
+   **hex** gives the package its own two helpers (`@inline(always)`, the same
+   tables): 1.07 to 0.90 without marks.
+
+"hex" is a change to the port's copies, made in scratch copies only.
+
+### Answers and constant time
+
+- few, and few with hex: both seeds, both back ends, 0 mismatches in 2,862,409
+  comparisons for each of the four builds; known answers 2 of 2. few: 14 of 14
+  broken copies caught (built-in LLVM). middle was not run again.
+- The wrapper was read again: it asks once what registers the processor has
+  and keeps the answer; its branches are on that and on the two addresses.
+  valgrind, few: the same questions as before, both back ends, none in a
+  wrapper. few with hex, built-in LLVM: the same; the table read at a digit of
+  the key is now in `put_hex`, as in stock.
+
+### Not checked here
+
+arm64; clang 23; `--lto`; `pick` and `identities` (marked in few, but their
+unmarked readers handle a stored key and were not searched); the other fork
+branches on their own; whether passwords, not keys, are left by `folds`.
+
+    harness-passkey/scrub/build.sh $dev $F few few hex        # dev, store and cache from vulti/all
+    UNRESOLVED=1 ...at_return.py                              # needs RUSTFLAGS="-C relro-level=partial -C link-arg=-z -C link-arg=lazy"
+
+# First check: `vulti/scrub` at aece3d4
+
 ## Verdict
 
 - **Rust's speed and nothing left: nearly, not quite.** With the marks,
