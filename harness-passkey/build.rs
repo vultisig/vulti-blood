@@ -6,10 +6,19 @@ fn main() {
     let dir = std::env::var("VPK_BLOOD_LIB_DIR").map(PathBuf::from).unwrap_or_else(|_| {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../target/m-passkey/blood")
     });
-    let lib = dir.join("libvpk_passkey.a");
+    // VPK_BLOOD_KIND=dylib: a shared library, which the compiler makes another
+    // way (reports/crypto/passkey-scrub.md).
+    println!("cargo:rerun-if-env-changed=VPK_BLOOD_KIND");
+    let shared = std::env::var("VPK_BLOOD_KIND").is_ok_and(|v| v == "dylib");
+    let lib = dir.join(if shared { "libvpk_passkey.so" } else { "libvpk_passkey.a" });
     assert!(lib.exists(), "{} is missing: run harness-passkey/build-blood.sh first", lib.display());
     println!("cargo:rustc-link-search=native={}", dir.display());
-    println!("cargo:rustc-link-lib=static=vpk_passkey");
+    if shared {
+        println!("cargo:rustc-link-lib=dylib=vpk_passkey");
+        println!("cargo:rustc-link-arg=-Wl,-rpath,{}", dir.display());
+    } else {
+        println!("cargo:rustc-link-lib=static=vpk_passkey");
+    }
     println!("cargo:rerun-if-changed={}", lib.display());
     println!("cargo:rerun-if-env-changed=VPK_BLOOD_LIB_DIR");
     vulti_core_dir();

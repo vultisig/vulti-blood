@@ -6,10 +6,42 @@ vultisig/blood at aece3d4, built here and not changed, on `blood/passkey` as at
 AVX-512. Nothing here ships and no cryptographer has reviewed it.
 
 **Read this first. Three checks, the newest at the top. Where it stands
-(third check, 2026-12-25 15:30 UTC, `vulti/all` at fceb58a): marked passkey is
+(third check, 2026-12-25, `vulti/all` at fceb58a and at its later head 6a1067b): marked passkey is
 under Rust's time in every operation and leaves nothing, with no change to the
 port but the marks (built-in LLVM; with clang too with 33 marks, not with 62). But this commit stopped clearing the mask registers, and in
 code that compares secret TEXT they hold a leak. Clear them again.**
+
+## Third check, addition: 6a1067b, and the shared library
+
+The fork's head moved to 6a1067b. **Its static library of marked passkey (few,
+built-in LLVM) is byte for byte that of fceb58a** (sha256 `8707b0b6…`), so what the
+third check says of that one holds for it.
+
+Its session asked for the shared library too (`--emit cdylib`, which is always
+clang with ThinLTO; `VPK_BLOOD_KIND=dylib` for the harness). Not looked at in the
+checks before.
+
+| Operation | stock .so `8ecc01bc` | none `86b1f656` | few `45fbc39b` | middle `3a8763b4` |
+|---|---|---|---|---|
+| `create` | 0.02 | 0.02 | 0.02 | 0.02 |
+| JSON read and written | 0.89 | 0.91 | **0.93** | **1.02** (1.01 to 1.02) |
+| COSE key | 0.55 | 0.54 | 0.54 | 0.55 |
+| `register` | 0.19 | 0.19 | 0.19 | 0.19 |
+| `assert` | 0.30 | 0.28 | 0.30 | 0.30 |
+| `folds`, 100 logins | 0.98 (0.97 to 1.05) | 0.99 | **0.99** (0.94 to 1.00) | **1.07** (1.05 to 1.08) |
+
+- Of the 18 looks few and middle pass 18, none 11. No register varies with the
+  key but rax after `assert`.
+- Without marks this build leaves something else after `assert` than the static
+  one does: not the key itself but the nonce, its inverse, r·d and z + r·d, each
+  whole. Any of them gives the key, with the signature. Stock 0.0.22's shared
+  library does the same.
+- The mask registers: the same leak as below, at every length.
+- few and middle: both seeds, 0 mismatches in 2,862,409 comparisons each.
+- So with 33 marks passkey is at or under Rust's time as a shared library too; with
+  62 JSON and `folds` are over.
+- Not run on it: valgrind, the broken copies, `--opt` other than the default, a
+  trap.
 
 ## Third check: `vulti/all` at fceb58a
 
@@ -130,7 +162,7 @@ runs, built-in LLVM; ratio to Rust.
 
 ### Which library was which
 
-Every library of the three checks, and of `passkey.md` and `pairing.md`, was built
+Every library of the three checks (but for the addition above), and of `passkey.md` and `pairing.md`, was built
 with `--emit staticlib`, never as a cdylib, so "both back ends" are two back ends.
 sha256 of the .a, first 8 digits, built-in / clang, and all pairs differ; the same
 source built again gives the same hash (tried with stock passkey).
