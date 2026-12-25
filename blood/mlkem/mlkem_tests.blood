@@ -431,3 +431,28 @@ test "accumulated vectors, 10000 keys (Go and RustCrypto expected values)" {
     assert r.0 == "8a518cc63da366322a8e7a818c7a0d63483cb3528d34a4cf42f35d5ad73f22fc"
     assert r.1 == "f959d18d3d1180121433bf0e05f11e7908cf9d03edc150b2b07cb90bef5bc1c1"
 }
+
+test "each width packs and unpacks as bit by bit does" {
+    for seed in 0..40u64 {
+        let a = Poly.zero()
+        let x: u64 = seed.wrapping_mul(0x9e3779b97f4a7c15) + 1
+        for i in 0..256u64 {
+            x = (x ^ (x >> 29)).wrapping_mul(0xbf58476d1ce4e5b9) ^ (x >> 32)
+            a.c[i] = (x % 6657).to_i16() - 3328
+        }
+        for d in [12u64, 11, 10, 5, 4, 1] {
+            let fast: [u8; 384] = [0; 384]
+            let slow: [u8; 384] = [0; 384]
+            encode_poly(mut fast[0..(32 * d)], a, d)
+            encode_bits(mut slow[0..(32 * d)], a, d)
+            assert std.crypto.ct_eq(fast, slow)
+            // Random bytes too: 12-bit values of q and more.
+            for i in 0..(32 * d) { slow[i] = slow[i] ^ (x >> (i & 31)).to_u8() }
+            let p = Poly.zero()
+            let q = Poly.zero()
+            decode_poly(mut p, slow[0..(32 * d)], d)
+            decode_bits(mut q, slow[0..(32 * d)], d)
+            for i in 0..256u64 { assert p.c[i] == q.c[i] }
+        }
+    }
+}

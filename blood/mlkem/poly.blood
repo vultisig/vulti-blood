@@ -144,11 +144,52 @@ fn decompress(y: u64, d: u64) -> u64 {
 
 /// ByteEncode_d of a polynomial with coefficients in (-q, q): for d = 12 the
 /// canonical coefficients, for d < 12 their compression (so d = 1 is the
-/// message encoding). `dst.len` must be 32 * d. The inner loop runs on the
-/// public bit count only.
+/// message encoding). `dst.len` must be 32 * d. The widths of the three
+/// parameter sets (12, 11, 10, 5, 4, 1) and no other; d is public.
 @inline(never)
 @overflow(wrap)
-fn encode_poly(mut dst: [u8], a: Poly, d: u64) {
+fn encode_poly(mut dst: [u8], a: Poly, d: u64) requires dst.len == 32 * d {
+    let v: [u16; 256] = [0; 256]
+    if d == 12 {
+        for i in 0..256u64 { v[i] = canon(a.c[i]).to_u16() }
+        for i in 0..128u64 {
+            let x: u32 = v[2 * i].to_u32() | (v[2 * i + 1].to_u32() << 12)
+            dst[3 * i] = x.to_u8()
+            dst[3 * i + 1] = (x >> 8).to_u8()
+            dst[3 * i + 2] = (x >> 16).to_u8()
+        }
+    } else if d == 10 {
+        for i in 0..256u64 { v[i] = compress(canon(a.c[i]), 10).to_u16() }
+        for i in 0..64u64 {
+            let x: u64 = v[4 * i].to_u64() | (v[4 * i + 1].to_u64() << 10) | (v[4 * i + 2].to_u64() << 20) | (v[4 * i + 3].to_u64() << 30)
+            dst[5 * i] = x.to_u8()
+            dst[5 * i + 1] = (x >> 8).to_u8()
+            dst[5 * i + 2] = (x >> 16).to_u8()
+            dst[5 * i + 3] = (x >> 24).to_u8()
+            dst[5 * i + 4] = (x >> 32).to_u8()
+        }
+    } else if d == 4 {
+        for i in 0..256u64 { v[i] = compress(canon(a.c[i]), 4).to_u16() }
+        for i in 0..128u64 { dst[i] = (v[2 * i] | (v[2 * i + 1] << 4)).to_u8() }
+    } else if d == 1 {
+        for i in 0..256u64 { v[i] = compress(canon(a.c[i]), 1).to_u16() }
+        for i in 0..32u64 {
+            let x: u16 = 0
+            for j in 0..8u64 { x = x | (v[8 * i + j] << j.to_u16()) }
+            dst[i] = x.to_u8()
+        }
+    } else {
+        encode_bits(mut dst, a, d)
+    }
+    std.mem.volatile_zero_slice(mut v)
+}
+
+/// Any width, bit by bit: for the widths of the other parameter sets, and
+/// what the tests compare the rest with. The inner loop runs on the public
+/// bit count only.
+@inline(never)
+@overflow(wrap)
+fn encode_bits(mut dst: [u8], a: Poly, d: u64) {
     let acc: u64 = 0
     let bits: u64 = 0
     let o: u64 = 0
@@ -170,10 +211,43 @@ fn encode_poly(mut dst: [u8], a: Poly, d: u64) {
 
 /// ByteDecode_d: for d = 12 the raw 12-bit values (not reduced: the caller
 /// checks or tolerates values >= q), for d < 12 their decompression.
-/// `src.len` must be 32 * d.
+/// `src.len` must be 32 * d. The same widths as `encode_poly`.
 @inline(never)
 @overflow(wrap)
-fn decode_poly(mut r: Poly, src: [u8], d: u64) {
+fn decode_poly(mut r: Poly, src: [u8], d: u64) requires src.len == 32 * d {
+    if d == 12 {
+        for i in 0..128u64 {
+            let x: u32 = src[3 * i].to_u32() | (src[3 * i + 1].to_u32() << 8) | (src[3 * i + 2].to_u32() << 16)
+            r.c[2 * i] = (x & 4095).to_i16()
+            r.c[2 * i + 1] = (x >> 12).to_i16()
+        }
+    } else if d == 10 {
+        for i in 0..64u64 {
+            let x: u64 = src[5 * i].to_u64() | (src[5 * i + 1].to_u64() << 8) | (src[5 * i + 2].to_u64() << 16) | (src[5 * i + 3].to_u64() << 24) | (src[5 * i + 4].to_u64() << 32)
+            r.c[4 * i] = (x & 1023).to_i16()
+            r.c[4 * i + 1] = ((x >> 10) & 1023).to_i16()
+            r.c[4 * i + 2] = ((x >> 20) & 1023).to_i16()
+            r.c[4 * i + 3] = (x >> 30).to_i16()
+        }
+        for i in 0..256u64 { r.c[i] = decompress(r.c[i].to_u64(), 10).to_i16() }
+    } else if d == 4 {
+        for i in 0..128u64 {
+            r.c[2 * i] = decompress((src[i] & 15).to_u64(), 4).to_i16()
+            r.c[2 * i + 1] = decompress((src[i] >> 4).to_u64(), 4).to_i16()
+        }
+    } else if d == 1 {
+        for i in 0..32u64 {
+            for j in 0..8u64 { r.c[8 * i + j] = decompress((src[i].to_u64() >> j) & 1, 1).to_i16() }
+        }
+    } else {
+        decode_bits(mut r, src, d)
+    }
+}
+
+/// `decode_poly` for any width, bit by bit.
+@inline(never)
+@overflow(wrap)
+fn decode_bits(mut r: Poly, src: [u8], d: u64) {
     let acc: u64 = 0
     let bits: u64 = 0
     let p: u64 = 0
