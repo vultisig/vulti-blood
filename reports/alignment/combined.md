@@ -1,11 +1,11 @@
 # Rust-core alignment: the three steps as one branch
 
-2026-12-25. Agent: aligncore. Nothing pushed; vulti-blood changed only here.
+2026-12-25. Agent: aligncore. Nothing pushed. In vulti-blood: this file, and the pins of the three harnesses (below), not committed.
 
 | Branch | Tip | What it is |
 |---|---|---|
-| `align-core` | `688c02d` | sites + import + list + `integrate-hardening` 5e81b86, both old and new code, the switch chooses |
-| `align-core-delete` | `34b2ce9` | the same, and the old Swift and Kotlin and the switch gone |
+| `align-core` | `3f6bfc1` | sites + import + list + `integrate-hardening` 9f7e2b6 + the stored-hosts patch, both old and new code, the switch chooses |
+| `align-core-delete` | `bec84a5` | the same, and the old Swift and Kotlin and the switch gone |
 
 Worktrees: `/Users/dev/Dev/Vulti/worktrees/align-core`, `.../align-core-delete`.
 
@@ -21,6 +21,16 @@ Worktrees: `/Users/dev/Dev/Vulti/worktrees/align-core`, `.../align-core-delete`.
 | cea3243 | merge `integrate-hardening` 5e81b86 |
 | ac56a06 | slow-picture test asks for the count of work, not the clock |
 | 688c02d | shared-file test waits for a file that is briefly away |
+| faa9f5a | merge `integrate-hardening` 9f7e2b6 (no conflict) |
+| c61e0da | `stored-hosts.patch` from reports/hardening/sync.md, unchanged |
+| 440be0c | sync.rs: the comment on the date guess corrected, and a test that pins it as a known limitation |
+| 75f41fa | the 6 clippy findings, no behaviour change |
+| 41da007 | two-owners test: each folder against its own count |
+| 3f6bfc1 | Apple harness: what handlers bring is added under a lock |
+
+`align-core-delete` was **recreated by rebasing its three commits** (list, import, sites) onto the new tip; its old hashes (34b2ce9 and before) are gone from the branch. No conflict.
+
+Every commit of both branches, author and committer, is vulti-admin (all of a7ca1a9..tip, and every author in the history).
 
 ## Conflicts
 
@@ -35,34 +45,47 @@ Worktrees: `/Users/dev/Dev/Vulti/worktrees/align-core`, `.../align-core-delete`.
 - `a_sketch_never_brings_more_than_a_summary_would`: **a test bug**. A sketch hides any one item with chance 1 in 4,096 by design, and another salt shows it. The test allowed that for records but asked for every retirement under each salt. Old test: 6 of 500 runs failed; new: 0 of 600. The new one also asks that five salts together hide nothing.
 - `a_picture_made_to_be_slow_is_given_up_on`: an 8 s wall-clock limit. It now asks that the reader's work budget ends the read; with the budget removed it fails. It no longer notices work that the budget does not count.
 - `sharingWithAnotherAccount` (desktop) failed once here, line 718, switch on. Cause found by reading, not reproduced: the owner's app, when it shares, removes a blob not its own and writes it again, and the test looked in between. No alignment code is involved. The test now waits.
+- `twoOwnersEachKeepTheirFolderCurrent` (desktop) failed once at 75f41fa, switch off, with (4, 2) packages written. The test lets the folders start with two packages and one, then asked both for more than the *first* folder had. After a change the first often writes two and the second one (4 of 7 runs measured), so a (2, 1) start gives (4, 2). That start is inferred, not seen: the old message did not print it. Now each is asked for more than it had, and a failure prints both. If it fails again from (2, 2), a package was really missed.
+- Apple `--auto`, "a piece that asks for the code back arrives so": failed 2 of 5 runs on the deletion branch and 0 of 5 on align-core (the sites step saw it once too, also on its deletion branch). It looked like a regression and is not: two pieces arrive at once on two threads, and the harness read its list and set it again without a lock, so one could be lost. With that gap made 50 ms, the old harness built from **align-core** failed 3 of 3, the fixed one passed every finished run.
+- The first desktop run after the merge took 1 s: **Gradle reuses old results when only the native core changed**. Every Gradle result below was forced with `--rerun`.
 
-## Results
+## Results at the final tips
 
 | Suite | align-core, switch on | align-core, switch off | align-core-delete |
 |---|---|---|---|
-| `cargo test --offline --release --workspace` | 748 passed, 0 failed, 8 ignored | (no switch in Rust) | 748 passed, 0 failed, 8 ignored |
-| Desktop | 424 tests, 0 failed (run again; the first had the one failure above) | 424 tests, 0 failed | 414 tests, 0 failed |
+| `cargo test --offline --release --workspace` | 756 passed, 0 failed, 8 ignored | (no switch in Rust) | 756 passed, 0 failed, 8 ignored |
+| `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --all --check` | clean | | clean |
+| Desktop | 424 tests, 0 failed | 424 tests, 0 failed | 414 tests, 0 failed |
 | Android unit (`-x :vault:checkNativeLibs`) | 39, 0 failed | 39, 0 failed | 39, 0 failed |
-| engine-test, all | 1494 checks passed | 1494 checks passed | 1494 checks passed |
-| engine-test retireddecoy / item | 107 / 112 passed | 107 / 112 passed | 107 / 112 passed |
+| engine-test all / retireddecoy / item | 1494 / 107 / 112, all passed | the same | the same |
 | Six Swift typechecks | 0 errors; warnings 36, 40, 12, 10, 14, 0 | the same | the same |
-| Apple harness, 33 sections | 2,516 ok, all exit 0 | 2,515 ok, all exit 0 | 2,500 ok, all exit 0 |
-| `cargo fmt --all --check` | ok | | ok |
+| Apple harness, unmodified, 33 sections | 2,516 ok, all exit 0 | 2,515 ok, all exit 0 | 2,500 ok, all exit 0 |
 
-- Extension (align-core; extension, flows and crates are the same on both branches): sites 172 passed 0 failed; extension, frames, frames --old-app: all checks passed.
+- Extension (align-core at 75f41fa; the extension and the crates are the same on both branches): sites 172 passed, 0 failed; extension, frames, frames --old-app: all checks passed.
+- The commits after 75f41fa change one desktop test (41da007) and the Apple harness (3f6bfc1). The Rust, engine and extension results are from 75f41fa's code, the desktop and Android ones from 41da007's, the Apple ones from the final tips. No code they test changed in between.
 - The counts differ only where the old code was compared with the new (sites, import, list), and in one check for the core's rule only (`--fill`).
-- The Rust suite, clippy and the extension ran on ac56a06; 688c02d changes one desktop test only. So did the "off" and first "on" desktop runs; the second "on" run was at 688c02d.
-- **Apple harness**: the Mac's screen was locked, so it ran from a scratch copy with only the file-protection write option removed. Tailcat, iroh, net-lab and the default whole run were not run (network, or no section of their own).
-- **Clippy fails with the project's setting** (`-D warnings`) under the 1.100.0 toolchain here: 6 findings in `sync.rs`, `picture/hidden/read.rs`, `idscan.rs` and `tests/picture_key_wipe.rs`. None is in alignment code; left alone.
+- **Apple harness, unmodified** (protected files, built from the worktrees' own files, screen unlocked). Also run on all three builds, all exit 0: card-scan 28, wifi-scan 6, id-scan 63, ssh 37, net-lab 33. The only stand-ins are for `TailcatTest` and `IrohTest`, which need the internet and were not run.
+- **The default whole run**, unmodified: align-core off exit 0, 1,866 ok; align-core-delete exit 0, 1,861 ok; align-core on **did not finish**: once it stopped at the rename check below (146 ok), twice at the SSH section (1,827 ok before it), because the screen had locked again at 07:17. From the scratch copy without protection, the whole run with the switch on passed twice: exit 0, 1,867 ok.
+- **Known gap the net lab prints, not a failure**: a save in a vault of 1,500 logins takes 1.0 to 1.3 s unlinked and 1.1 to 1.5 s linked (limit 150 ms), debug builds on a busy Mac. The same before the alignment: 1.2 s and 1.0 s at 9f7e2b6.
+- **With the screen locked** a protected write fails with POSIX error 1, "Operation not permitted", and `--ssh` fails at "ssh-keygen signs with the co key" on every build, 9f7e2b6 too. The same section from a copy without the protection option passes.
+- **The scratch copy without protection** gave the same counts in every section on all three builds, except one failure of `--cosigner` with the switch on (first point below).
+- Clippy ran as CI runs it, but on macOS (CI: Linux), so code only for Linux was not linted.
 
-### Differential harnesses, against ac56a06 (688c02d changes one desktop test only)
+### Two tests that fail now and then, before the alignment too
 
-Run in a scratch copy (`scratchpad/aligncore/vb`) with the pins pointed at `align-core`. **The pins in vulti-blood still name the old commits**: `harness-sites` 6bf6508, `harness-import-rust` 690cd38, `harness-list-rust` the `align-list` path.
+Neither is fixed, and I do not know the cause of either.
+
+- `--cosigner` and `--watch`, "a session that ends while both are in front opens again": 2 of 8 runs at 9f7e2b6; 4 of 24 over the three new builds (on 2, off 1, delete 1), and once in `--cosigner`. The watch code has not changed since a7ca1a9. **It may be an app bug**: the phone did not get its session with the watch back within 10 s.
+- The whole run, "all three devices hold the vault under the new name, unchanged": failed once with the switch on and once at 9f7e2b6; `--rename` alone passed 6 of 6 on each. The check covers three things in one line (the vault loads, its log is the same, the device numbers), so the failure does not say which.
+
+### Differential harnesses at 3f6bfc1
+
+The pins of `harness-sites`, `harness-import-rust` and `harness-list-rust` in vulti-blood now name 3f6bfc1 (all as git revs; the list one was a path), and `Cargo.lock` follows. Not committed. Run in a scratch copy with the same manifests, so `vulti-core` is that commit.
 
 | Harness | Cases | Undecided |
 |---|---|---|
 | sites `fourway 200000 7` | 200,000 random, 130,096 odd addresses, 1,112,064 characters | 0 |
-| import `importways 70000 23` | 210,710 files | 0 |
+| import `importways 70000 23` | 210,710 files, apps built from the same commit | 0 |
 | list `threeway 100000 7` | 366,484 questions | 0 |
 
 The differences that remain are the decided ones in sites.md, import.md and list.md.
@@ -87,28 +110,22 @@ Open, for a decision:
 2. **A panic in the core** during a list call: Swift stops the app (`try!`), Kotlin throws, and the desktop's `publish()` does not catch it. No input was found that panics.
 3. A list made from an app's own entries (not from `reconcile`) goes only with the garbage collector or ARC.
 4. The caches of site names per host outlive a lock. They hold hosts, no secrets; the old code had them too.
-5. `sync.rs` still matches stored hosts strictly, so a locked Edit does not find `bank.com..`. Left alone as told: the sync author has it.
+5. The date guess in `sync.rs`: a login deleted on a device whose clock is behind the login's last change comes back with a password that was waiting. Test `known_limitation_a_login_deleted_by_a_clock_that_is_behind_...` pins it; the proposed `joined_into` field would end it. (Stored hosts are settled by c61e0da.)
 
 ## Lines
 
 `git diff --numstat`, added / removed, generated bindings apart.
 
-| | align-core vs a7ca1a9 | delete vs a7ca1a9 | delete vs 5e81b86 (alignment alone) |
+| | align-core vs a7ca1a9 | delete vs a7ca1a9 | delete vs 9f7e2b6 (alignment alone) |
 |---|---|---|---|
 | App Swift | +1743 / -705 | +1224 / -939 | +454 / -661 |
 | App Kotlin | +1218 / -677 | +627 / -691 | +403 / -631 |
-| Rust source, inline tests included | +3729 / -239 | +3729 / -239 | +3535 / -223 |
-| Rust tests | +2392 / -16 | +2392 / -16 | +2160 / -15 |
-| App tests | +1921 / -66 | +1250 / -88 | +215 / -64 |
+| Rust source, inline tests included | +3878 / -277 | the same | +3607 / -252 |
+| Rust tests | +2587 / -18 | the same | +2236 / -17 |
+| App tests | +1945 / -83 | +1274 / -105 | +239 / -81 |
 | Bindings (generated) | +12320 / -5880 | the same | the same |
 
-The alignment removes 1,292 app lines and adds 857: 435 fewer.
-
-The a7ca1a9 columns include the 20 hardening commits; the last column is the alignment itself.
-
-## Still to do
-
-- Merge the next tip of `integrate-hardening` once the coordinator names it, then apply `reports/hardening/patches/stored-hosts.patch` as its own commit, crediting reports/hardening/sync.md. Then rebuild the deletion branch on that and run the suites again. Neither branch has any of this yet. The patch settles open point 5.
+The a7ca1a9 columns include the hardening commits. The alignment removes 1,292 app lines and adds 857: 435 fewer.
 
 ## To disclose
 

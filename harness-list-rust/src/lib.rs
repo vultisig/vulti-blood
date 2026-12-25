@@ -1,5 +1,5 @@
 //! The list rule in Vulti's core (`vulti_core::list_model`, branch
-//! align-list) against the apps' own Kotlin and Swift as they were before it
+//! align-core) against the apps' own Kotlin and Swift as they were before it
 //! (APPS_COMMIT, unmodified; build-refs.sh builds them into programs), on
 //! harness-list_model's cases and on nastier ones (`nasty`).
 
