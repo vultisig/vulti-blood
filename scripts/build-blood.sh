@@ -8,8 +8,9 @@ cd "$(dirname "$0")/.."
 PATH="$HOME/.blood/bin:$PATH"
 export PATH
 
-want=$(cat BLOOD_VERSION 2>/dev/null || true)
-have=$(blood --version)
+# The build hash differs per platform; version and store vintage must match.
+want=$(sed 's/(#[0-9a-f]*, /(/' BLOOD_VERSION 2>/dev/null || true)
+have=$(blood --version | sed 's/(#[0-9a-f]*, /(/')
 if [ -n "$want" ] && [ "$want" != "$have" ]; then
     echo "build-blood: installed '$have', pinned '$want' (BLOOD_VERSION)" >&2
     exit 1
