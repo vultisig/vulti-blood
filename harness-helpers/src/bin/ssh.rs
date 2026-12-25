@@ -1,6 +1,6 @@
 //! The SSH agent library in Blood against vulti-core's ssh.rs (as hardened on
 //! harden-quick) and the reply rule of apple/Shared/Core/SshAgent.swift.
-//!   ssh cases | fuzz N SEED | chars | e2e | vectors [write] | serve SOCKET
+//!   ssh cases | fuzz N SEED | chars | e2e | vectors [write] | serve SOCKET | speed
 //! Keys are made here, in memory, for the run; `vh_ssh_*` is the core the
 //! library asks (seam/helpers_ssh.h).
 #[cfg(not(blood_ssh))]
@@ -280,6 +280,86 @@ mod run {
         }
     }
 
+    // ---------------------------------------------------- speed
+
+    #[cfg(not(ssh_bench))]
+    fn speed() {
+        panic!("built without the loops: harness-helpers/bench-ssh.sh");
+    }
+
+    /// Each function beside vulti-core's, in turn: 61 runs of about a
+    /// millisecond, each side in a loop of its own. What Blood asks of the core
+    /// goes through C; `reply` does so itself.
+    #[cfg(ssh_bench)]
+    fn speed() {
+        use std::hint::black_box;
+        extern "C" {
+            fn vbb_ssh(what: u32, a: *const u8, n: usize, b: *const u8, m: usize, times: u64) -> u64;
+        }
+        let k = keys();
+        let mut room = vec![0u8; 1 << 16];
+        let (o, c) = (room.as_mut_ptr(), room.len());
+        let [ed, ec] = &k.blobs;
+        let data = login(32, "git", b"ssh-connection", b"publickey", 1, b"ssh-ed25519", ed, None);
+        let bound = login(32, "git", b"ssh-connection", HOST_BOUND, 1, b"ssh-ed25519", ed, Some(ec));
+        let signed = sshsig("git", b"", "sha512", 64);
+        let ask = sign_request(ed, &data, 0);
+        let lines = [ed, ec].map(|b| ssh::authorized_key(b, "me@this Mac").unwrap());
+        let point: Vec<u8> = k.ec.verifying_key().to_sec1_point(false).as_bytes().to_vec();
+        println!("nanoseconds a call, median (fastest)\n\n| | Rust | Blood | ratio of medians (of fastest) |\n|---|---|---|---|");
+        let row = |name: &str, blood: &dyn Fn(u64) -> u64, rust: &dyn Fn() -> usize| {
+            let reference = |n: u64| (0..n).fold(0, |s, _| s + rust() as u64);
+            assert_eq!(blood(3), reference(3), "{name}: a different answer");
+            let clock = |f: &dyn Fn(u64) -> u64, n: u64| {
+                let t = std::time::Instant::now();
+                black_box(f(n));
+                t.elapsed().as_nanos() as f64 / n as f64
+            };
+            let n = (1e6 / clock(&reference, 50)).clamp(10.0, 1e6) as u64;
+            let mut t = [vec![], vec![]];
+            for _ in 0..61 {
+                t[0].push(clock(&reference, n));
+                t[1].push(clock(blood, n));
+            }
+            t.iter_mut().for_each(|v| v.sort_by(f64::total_cmp));
+            let [(rm, rf), (bm, bf)] = [0, 1].map(|i| (t[i][30], t[i][0]));
+            println!("| {name} | {rm:.0} ({rf:.0}) | {bm:.0} ({bf:.0}) | {:.2} ({:.2}) |", bm / rm, bf / rf);
+        };
+        let looped = |name: &str, what: u32, a: &[u8], b: &[u8], rust: &dyn Fn(&[u8], &[u8]) -> usize| {
+            row(name, &|n| unsafe { vbb_ssh(what, a.as_ptr(), a.len(), b.as_ptr(), b.len(), n) }, &|| rust(black_box(a), black_box(b)));
+        };
+        fn str(b: &[u8]) -> &str {
+            // SAFETY: the comment and the lines are UTF-8, and Blood's loop has them once.
+            unsafe { std::str::from_utf8_unchecked(b) }
+        }
+        let asked = |b: &[u8]| match ssh::agent_request(b) { AgentRequest::Sign { key, data } => key.len() + data.len(), _ => 0 };
+        let shown = |d: &[u8], key: &[u8]| match black_box(Signable::parse(d, key).ok().unwrap()).what() {
+            SshUse::Login { user, host_key } => user.len() + host_key.as_ref().map_or(0, |h| h.len()),
+            SshUse::Signature { namespace } => namespace.len(),
+        };
+        let keep = |v: Vec<u8>| black_box(v).len();
+        let line = |b: &[u8], c: &[u8]| keep(ssh::authorized_key(b, str(c)).unwrap().into());
+        looped("body_length", 0, &[0, 0, 1, 0], b"", &|b, _| ssh::agent_body_length(b).unwrap() as usize);
+        looped("request to sign", 1, &ask, b"", &|b, _| asked(b));
+        looped("signable, a login", 2, &data, ed, &shown);
+        looped("signable, a login bound to its host", 2, &bound, ed, &shown);
+        looped("signable, a file", 2, &signed, ed, &shown);
+        looped("key_line, Ed25519", 3, ed, b"me@this Mac", &line);
+        looped("key_line, P-256", 3, ec, b"me@this Mac", &line);
+        looped("key_line, a comment to clean", 3, ed, " J\u{fc}rgens\u{7} Mac \n".as_bytes(), &line);
+        looped("key_line_blob, Ed25519", 4, b"", lines[0].as_bytes(), &|_, l| keep(ssh::authorized_key_blob(str(l)).unwrap()));
+        looped("key_line_blob, P-256", 4, b"", lines[1].as_bytes(), &|_, l| keep(ssh::authorized_key_blob(str(l)).unwrap()));
+        looped("fingerprint", 5, ed, b"", &|b, _| keep(ssh::fingerprint(b).into()));
+        looped("blob, Ed25519", 6, &data[..32], b"", &|b, _| keep(ssh::ed25519_blob(b.try_into().unwrap())));
+        looped("blob, P-256", 7, &point, b"", &|b, _| keep(ssh::ecdsa_p256_blob(b).unwrap()));
+        looped("signature, Ed25519", 8, &[1; 64], b"", &|b, _| keep(ssh::ed25519_signature(b.try_into().unwrap())));
+        looped("signature, P-256 (Rust by way of DER)", 9, &[0x81; 64], b"", &|b, _| keep(signature(2, b.try_into().unwrap())));
+        looped("nothing but a heap block of 51 bytes", 10, b"", b"", &|_, _| black_box(Vec::<u8>::with_capacity(51)).capacity() / 1000);
+        let through = |b: &[u8], n: u64| (0..n).map(|_| unsafe { vb_ssh_reply(b.as_ptr(), b.len(), o, c) } as u64).sum::<u64>();
+        row("reply: the keys", &|n| through(&[11], n), &|| keep(reply(&[11]).0));
+        row("reply: signs a login", &|n| { let s = through(&ask, n); ASKED.lock().unwrap().clear(); s }, &|| keep(reply(&ask).0));
+    }
+
     // ---------------------------------------------------- inputs
 
     const HOST_BOUND: &[u8] = b"publickey-hostbound-v00@openssh.com";
@@ -543,6 +623,22 @@ mod run {
         for l in ["", "ssh-rsa AAAA", "ssh-ed25519", "ssh-ed25519 AAAA=x", "ssh-ed25519 ====", "\u{2003}ssh-ed25519\u{a0}A"] {
             c.line(l);
         }
+        // White space of each length around and between, and comments with it.
+        let spaces = ["", " ", "  ", "\t", "\u{85}", "\u{a0}", "\u{1680}", "\u{2003}", "\u{3000} ", " \u{200b}", "\u{7}", "\u{7f}"];
+        for b in k {
+            let line = ssh::authorized_key(b, "").unwrap();
+            let (kind, digits) = line.split_once(' ').unwrap();
+            for (before, after) in spaces.iter().flat_map(|a| spaces.map(|b| (*a, b))) {
+                for comment in ["a", "a b", "~", "J\u{fc}rgen"] {
+                    c.key(b, &format!("{before}{comment}{after}"));
+                }
+                c.key(b, &format!("{before}{after}"));
+                for end in ["", "=", "A", "\u{2003}me"] {
+                    c.line(&format!("{before}{kind}{after}{digits}{end}"));
+                    c.line(&format!("{kind}{before}{digits}{end}{after}"));
+                }
+            }
+        }
         println!("{} texts to sign", all.len());
         c
     }
@@ -730,8 +826,9 @@ mod run {
             Some("chars") => chars(),
             Some("e2e") => Count { bad: e2e(), ..Count::default() },
             Some("vectors") => vectors(a.get(2).is_some_and(|w| w == "write")),
+            Some("speed") => return speed(),
             Some("serve") => return alone(Path::new(&a[2])),
-            _ => panic!("ssh cases | fuzz N SEED | chars | e2e | vectors [write] | serve SOCKET"),
+            _ => panic!("ssh cases | fuzz N SEED | chars | e2e | vectors [write] | serve SOCKET | speed"),
         };
         println!(
             "{} mismatches, {} traps; {} signatures, {} signable, {} key lines; {:.1} s",

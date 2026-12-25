@@ -12,23 +12,31 @@ pub fn Kind.name(k: Kind) -> str {
 
 const POINT: u64 = 65
 
+// What stands before the bytes of a key or a signature: each a length and a
+// string, and the length of what follows.
+const ED25519_KEY: [u8] = b"\x00\x00\x00\x0Bssh-ed25519\x00\x00\x00\x20"
+const ED25519_SIGNATURE: [u8] = b"\x00\x00\x00\x0Bssh-ed25519\x00\x00\x00\x40"
+const ECDSA_KEY: [u8] = b"\x00\x00\x00\x13ecdsa-sha2-nistp256\x00\x00\x00\x08nistp256\x00\x00\x00\x41"
+
 /// The blob of an Ed25519 key, 32 bytes.
 pub fn ed25519_blob(key: [u8]) -> Option<std.bytes.Bytes> {
     if key.len() != 32 { return .None }
-    let out = std.bytes.Bytes.with_capacity(51)
-    put(mut out, Kind.Ed25519.name())
-    put(mut out, key)
-    .Some(move out)
+    .Some(after(ED25519_KEY, key[..32]))
 }
 
 /// The blob of a P-256 key, from its X9.63 form, uncompressed.
 pub fn ecdsa_blob(point: [u8]) -> Option<std.bytes.Bytes> needs { Core } {
     if !is_point(point) { return .None }
-    let out = std.bytes.Bytes.with_capacity(104)
-    put(mut out, Kind.EcdsaP256.name())
-    put(mut out, "nistp256")
-    put(mut out, point)
-    .Some(move out)
+    .Some(after(ECDSA_KEY, point[..65]))
+}
+
+/// Both of a length known where it is called, so that neither copy is a call.
+@inline(always)
+fn after(head: [u8], bytes: [u8]) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(head.len() + bytes.len())
+    out.push_bytes(head)
+    out.push_bytes(bytes)
+    out
 }
 
 fn is_point(p: [u8]) -> bool needs { Core } { p.len() == POINT && p[0] == 4 && Core.on_curve(p) }
@@ -51,78 +59,104 @@ pub fn key_kind(blob: [u8]) -> Option<Kind> needs { Core } {
 /// A comment as it may stand on a line and in a list: no control characters, no
 /// space around it.
 pub fn clean_comment(comment: str) -> str {
-    let kept = ""
+    if simple(comment) is .Some(all) { return all.to_owned() }
+    let kept = std.text.with_capacity(comment.len())
+    // Where the last character that is no space ends.
+    let end: u64 = 0
     for c: u32 in comment.chars() {
-        if !(c < 32 || (c >= 127 && c < 160)) { std.text.push_char(mut kept, std.text.Char(c)) }
-    }
-    let all = words(kept, 1)
-    if all.is_empty() { return "" }
-    let (from, _) = all[0]
-    // The end: where the space after the last word begins.
-    let end = kept.len()
-    let spaces = false
-    for (at, c) in kept.char_indices() {
+        if c < 32 || (c >= 127 && c < 160) { continue }
         let space = std.text.is_whitespace(std.text.Char(c))
-        if space && !spaces { end = at }
-        spaces = space
+        if space && kept.is_empty() { continue }
+        std.text.push_char(mut kept, std.text.Char(c))
+        if !space { end = kept.len() }
     }
-    if !spaces { end = kept.len() }
-    kept[from..end].clone()
+    if end == kept.len() { kept } else { kept[..end].clone() }
 }
 
-/// Where the first `most` words of a text lie. (std's trim and split know
-/// ASCII's spaces only, Rust's all of Unicode's.)
-fn words(text: str, most: u64) -> Vec<(u64, u64)> {
-    let all: Vec<(u64, u64)> = []
-    let from: Option<u64> = .None
-    for (at, c) in text.char_indices() {
-        let space = std.text.is_whitespace(std.text.Char(c))
-        if from is .Some(f) && space {
-            all.push((f, at))
-            from = .None
-            if all.len() == most { return all }
+/// The comment without the spaces around it, if it is all of ASCII's visible
+/// characters and spaces, as most are.
+fn simple(comment: str) -> Option<view str> {
+    let bytes: [u8] = comment
+    for b in bytes { if b < 0x20 || b > 0x7E { return .None } }
+    let from: u64 = 0
+    let to = bytes.len()
+    while from < to && bytes[from] == ' ' { from = from + 1 }
+    while to > from && bytes[to - 1] == ' ' { to = to - 1 }
+    .Some(comment[from..to])
+}
+
+/// Where the first word from `from` on lies. (std's trim and split know ASCII's
+/// spaces only, Rust's all of Unicode's.)
+fn word(text: str, from: u64) -> Option<(u64, u64)> {
+    let start: Option<u64> = .None
+    let at = from
+    while at < text.len() {
+        let c = std.text.Char(text.byte(at).to_u32())
+        let len: u64 = 1
+        if text.byte(at) >= 0x80 {
+            let d = std.text.decode_char(text, at)
+            c = d.c
+            len = d.len
         }
-        if from.is_none() && !space { from = .Some(at) }
+        let space = std.text.is_whitespace(c)
+        if start is .Some(f) {
+            if space { return .Some((f, at)) }
+        } else if !space {
+            start = .Some(at)
+        }
+        at = at + len
     }
-    if from is .Some(f) { all.push((f, text.len())) }
-    all
+    .Some((start?, text.len()))
 }
 
 /// `type base64 comment`, as in `authorized_keys`.
 pub fn key_line(blob: [u8], comment: str) -> Option<str> needs { Core } {
     let kind = key_kind(blob)?
-    let encoded = std.enc.base64_str(blob, .Standard)
-    let said = clean_comment(comment)
-    .Some(if said.is_empty() { "${kind.name()} $encoded" } else { "${kind.name()} $encoded $said" })
+    let line = std.text.with_capacity(kind.name().len() + 2 + (blob.len() + 2) / 3 * 4 + comment.len())
+    line.push(kind.name())
+    line.push(" ")
+    std.enc.push_base64(mut line, blob, blob.len(), .Standard)
+    if simple(comment) is .Some(said) {
+        if !said.is_empty() {
+            line.push(" ")
+            line.push(said)
+        }
+    } else {
+        let said = clean_comment(comment)
+        if !said.is_empty() {
+            line.push(" ")
+            line.push(said)
+        }
+    }
+    .Some(line)
 }
 
 /// The blob on such a line.
 pub fn key_line_blob(line: str) -> Option<std.bytes.Bytes> needs { Core } {
-    let two = words(line, 2)
-    if two.len() < 2 { return .None }
-    let (k0, k1) = two[0]
-    let (b0, b1) = two[1]
-    let encoded = unpadded(line[b0..b1])
-    if encoded.contains("=") { return .None }
+    let (k0, k1) = word(line, 0)?
+    let (b0, b1) = word(line, k1)?
+    let digits = unpadded(line[b0..b1])
+    if digits.contains("=") { return .None }
     // One letter too many carries no byte. Rust reads past it; so the line of
     // before stays readable.
-    let odd = encoded.len() % 4 == 1
-    if odd {
-        encoded.push("AAA")
-    }
+    let odd = digits.len() % 4 == 1
     let blob = try {
-        std.bytes.Bytes.from_vec(std.enc.base64_decode_vec_with(encoded, .Standard, .Lenient)?)
+        std.bytes.Bytes.from_vec(if odd {
+            std.enc.base64_decode_vec_with("${digits}AAA", .Standard, .Lenient)?
+        } else {
+            std.enc.base64_decode_vec_with(digits, .Standard, .Lenient)?
+        })
     } catch { std.Malformed { .. } => return .None }
     if odd { blob.truncate(blob.len() - 3) }
     if key_kind(blob)?.name() != line[k0..k1] { return .None }
     .Some(move blob)
 }
 
-fn unpadded(text: str) -> str {
+fn unpadded(text: view str) -> view str {
     let bytes: [u8] = text
     let n = text.len()
     while n > 0 && bytes[n - 1] == '=' { n = n - 1 }
-    text[..n].clone()
+    text[..n]
 }
 
 /// As `ssh-keygen -l` prints it.
@@ -136,16 +170,12 @@ pub fn fingerprint(blob: [u8]) -> str needs { Core } {
 /// Ed25519 signature (RFC 8709 6), or r and s of an ECDSA one (RFC 5656 3.1.2).
 pub fn signature_blob(kind: Kind, signature: [u8]) -> Option<std.bytes.Bytes> {
     if signature.len() != 64 { return .None }
+    if kind == .Ed25519 { return .Some(after(ED25519_SIGNATURE, signature[..64])) }
+    let inner = std.bytes.Bytes.with_capacity(74)
+    put_mpint(mut inner, signature[..32])
+    put_mpint(mut inner, signature[32..])
     let out = std.bytes.Bytes.with_capacity(104)
     put(mut out, kind.name())
-    match kind {
-        .Ed25519 => put(mut out, signature),
-        .EcdsaP256 => {
-            let inner = std.bytes.Bytes.with_capacity(74)
-            put_mpint(mut inner, signature[..32])
-            put_mpint(mut inner, signature[32..])
-            put(mut out, inner)
-        },
-    }
+    put(mut out, inner)
     .Some(move out)
 }

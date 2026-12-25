@@ -92,7 +92,9 @@ fn signed(key: [u8], data: [u8]) -> Option<std.bytes.Bytes> needs { Core } {
 }
 
 pub fn identities(keys: Vec<Listed>) -> std.bytes.Bytes {
-    let out = start(IDENTITIES_ANSWER)
+    let room: u64 = 9
+    for k in keys { room = room + 8 + k.blob.len() + k.name.len() }
+    let out = start(IDENTITIES_ANSWER, room)
     out.push_u32_be(keys.len().to_u32())
     for k in keys {
         put(mut out, k.blob)
@@ -102,15 +104,16 @@ pub fn identities(keys: Vec<Listed>) -> std.bytes.Bytes {
 }
 
 pub fn signature_answer(signature: [u8]) -> std.bytes.Bytes {
-    let out = start(SIGN_RESPONSE)
+    let out = start(SIGN_RESPONSE, 9 + signature.len())
     put(mut out, signature)
     finish(move out)
 }
 
-pub fn failure() -> std.bytes.Bytes { finish(start(FAILURE)) }
+pub fn failure() -> std.bytes.Bytes { finish(start(FAILURE, 5)) }
 
-fn start(kind: u8) -> std.bytes.Bytes {
-    let out = std.bytes.Bytes.new()
+/// `room`: how long the answer gets at most.
+fn start(kind: u8, room: u64) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(room)
     out.push_u32_be(0)
     out.push_byte(kind)
     out

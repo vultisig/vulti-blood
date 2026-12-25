@@ -14,7 +14,7 @@ extern service Vh {
 
 layer Harness: ssh_agent.Core needs { Vh } {
     fn keys() -> Vec<ssh_agent.Listed> {
-        let room: [u8; 65536] = [0; 65536]
+        let room: [u8; 4096] = [0; 4096]
         let n = Vh.keys(mut room)
         read_keys(room[..n.to_u64()])
     }
