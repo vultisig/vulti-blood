@@ -1974,3 +1974,29 @@ fn an_edit_does_not_undo_a_commit() {
         assert_eq!(done, w.entry("shop").password == new);
     }
 }
+
+/// By what a report says a new password is kept or thrown away: one of no
+/// fill is none, and what the page did after it comes once more.
+#[test]
+fn a_report_is_of_a_fill() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let r = w.start("shop");
+    let after = Report {
+        new: 2,
+        after: Some(AfterSubmit::default()),
+        ..Report::default()
+    };
+    w.filled(&r, true, 2);
+    w.tools.filled(&r, after, w.now);
+    let said = w.refused("vulti_commit_rotation", json!({"rotation_id": r}));
+    assert!(said.contains("was never filled"), "{said}");
+    assert!(w.of("vulti_rotation_status", &r)["filled"].is_null());
+    // Two pages got it: that one says nothing went in is not of the other.
+    for _ in 0..2 {
+        w.arm(&r, "change");
+        w.page("shop.example").unwrap();
+    }
+    w.filled(&r, false, 0);
+    w.of("vulti_abort_rotation", &r);
+    assert_eq!(w.waiting.len(), 1);
+}

@@ -2946,6 +2946,10 @@ under Program Files, `WindowsBrowser`, as a parent process can be chosen
 there), since
 any program can start the helper and that request has no user check; from
 any other helper the answer is "no fill" and the rotation stays armed.
+What was filled (`agent-filled`) is taken from the same helpers only, and
+only for a rotation that gave a fill not yet reported (or once more, with
+`after_submit`): by it a new password is kept or thrown away, so an agent
+that starts a helper can neither claim a fill nor deny one.
 Not run with a real browser. **[unverified]** What it does not guarantee: the
 page holds the filled passwords, so an agent that can run script in the
 page or read field values can read them (the tool instructions tell it not
@@ -4287,7 +4291,7 @@ Sources: `apple/Shared/Core/BrowserBridge.swift`, `apple/Mac/BrowserService.swif
 | `{"type":"code-ask-status","id":I}` | `{"ok":true,"state":"asking"\|"given"\|"declined"\|"ended","code"?,"remaining"?,"next"?,"period"?}`: `code` and its whole seconds left once given, while it lasts, and until the first code runs out the one after it with the seconds that one lasts (an older app sends `next` with no `period`: 30); `ended` when no answer came in 2 minutes or the code ran out. Never starts the app |
 | `{"type":"agent-fill","host":H}` | Mac and desktop apps: `{"ok":true,"fill":{rotation,form,username,current,new,code?}}` while an agent's rotation is armed for H's site, else `"fill":null` (6.22). The helpers do not start the app for it. Others: an error |
 | `{"type":"agent-sites","hosts":[H,...]}` | `{"ok":true,"sites":[S or null,...]}`: the site of each host (`normalize_host`, 6.7), in the order asked, `null` for what is no host name; at most 64 (the dev host sets no limit). The extension asks before it treats a frame on another host as the page's own site (8.3). Nothing of the vault goes out, so no user check. The `agent-` name keeps the helpers, released ones too, from starting the app for it. An older app answers `unrecognised request`, and frames on other hosts then get nothing |
-| `{"type":"agent-filled","rotation":R,"filled":{username,current_password,new_password_fields,code,reason?,after_submit?}}` | Mac and desktop apps: `{"ok":true}`; which fields the extension filled, no values; `reason`, why nothing was, in words of the extension's own; `after_submit`, `{left_form,error_shown,asks_code}`, what the page did once the form was sent (6.22) |
+| `{"type":"agent-filled","rotation":R,"filled":{username,current_password,new_password_fields,code,reason?,after_submit?}}` | Mac and desktop apps: `{"ok":true}`; which fields the extension filled, no values; `reason`, why nothing was, in words of the extension's own; `after_submit`, `{left_form,error_shown,asks_code}`, what the page did once the form was sent (6.22). From a helper no browser started, or with no fill to report, it changes nothing |
 | any error | `{"ok":false,"error":"..."}` |
 
 **The Mac app** is the product host. On every launch it writes Chrome's

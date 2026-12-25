@@ -843,7 +843,9 @@ class AgentRotationsBefore(
         val r0 = rotations[id] ?: return
         // A sign-in check is done once a password went in; what the page did after it was sent comes later, and is kept.
         if (r0.check && r0.state == State.DONE && report.after != null) { rotations[id] = r0.copy(report = report); return }
-        if (!r0.open) return
+        // Of a fill it gave. What the page did after the form was sent comes once more, after the report of its fill.
+        val gave = r0.check || r0.unreported > 0 || (report.after != null && r0.report != null)
+        if (!r0.open || !gave) return
         // A new password went into a box (a change form, or a reset page's new-password boxes),
         // whenever the report comes: the site may have it.
         val r = r0.copy(changeFilled = r0.changeFilled || (report.new > 0 && !r0.check),

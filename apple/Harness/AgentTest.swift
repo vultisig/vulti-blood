@@ -1289,12 +1289,22 @@ enum AgentTest {
         let stranger = await BrowserRequests.handle(["type": "agent-fill", "host": "weak.example"], Forward(agent: agent.rotations))
         check(stranger["ok"] as? Bool == true && stranger["fill"] is NSNull, "browser: no fill for a helper no browser started")
         check(try await agent.status(br.id).state == .armed, "browser: and the rotation stays armed")
+        // What was filled: nothing yet, so there is nothing to report; and later not by a helper no browser started.
+        let forward = Forward(agent: agent.rotations)
+        func says(_ new: Int, browser: Bool) async {
+            _ = await BrowserRequests.handle(["type": "agent-filled", "rotation": br.id,
+                                              "filled": ["current_password": new > 0, "new_password_fields": new]], forward, fromBrowser: browser)
+        }
+        await says(2, browser: false)
+        await says(2, browser: true)
+        check(try await agent.status(br.id).report == nil, "browser: a report of no fill is none")
         let none = await BrowserRequests.handle(["type": "agent-fill", "host": "other.example"], Forward(agent: agent.rotations), fromBrowser: true)
         check(none["ok"] as? Bool == true && none["fill"] is NSNull, "browser: no fill for another site")
         let got = await BrowserRequests.handle(["type": "agent-fill", "host": "weak.example"], Forward(agent: agent.rotations), fromBrowser: true)
         check((got["fill"] as? JSON)?["new"] as? String == br.new, "browser: the armed fill for the site")
-        _ = await BrowserRequests.handle(["type": "agent-filled", "rotation": br.id,
-                                          "filled": ["current_password": true, "new_password_fields": 2]], Forward(agent: agent.rotations))
+        await says(0, browser: false)
+        check(try await agent.status(br.id).report == nil, "browser: a helper no browser started does not deny the fill")
+        await says(2, browser: true)
         check(try await agent.status(br.id).report == AgentFillReport(username: false, current: true, new: 2, code: false),
               "browser: the fill report reaches the rotation")
         _ = try await agent.abort(br.id)

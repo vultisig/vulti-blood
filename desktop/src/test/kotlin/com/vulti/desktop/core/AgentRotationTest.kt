@@ -85,7 +85,7 @@ class AgentRotationTest : LoopbackHarness() {
 
     private fun filled(d: Desk, f: JsonObject, current: Boolean, new: Long) {
         BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to f["rotation"],
-            "filled" to mapOf("current_password" to current, "new_password_fields" to new)), d.model.browserActions)
+            "filled" to mapOf("current_password" to current, "new_password_fields" to new)), d.model.browserActions, fromBrowser = true)
     }
 
     /** A page can tell the agent that a site has moved: the password follows only once the user has said so, in the app. */
@@ -726,6 +726,34 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals(2, waiting().size)
     }
 
+    /** By what a fill's report says a new password is kept or dropped: an agent that starts the relay itself neither claims a fill nor denies one. */
+    @Test fun onlyABrowserSaysWhatWasFilled() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        fun start() = mapOf("rotation_id" to tool(d, "vulti_start_rotation", id)["rotation_id"])
+        fun says(rot: JsonObject, new: Long, browser: Boolean, more: JsonObject = emptyMap()) = BrowserRequests.handle(mapOf("type" to "agent-filled",
+            "rotation" to rot["rotation_id"], "filled" to mapOf("current_password" to (new > 0), "new_password_fields" to new) + more), d.model.browserActions, fromBrowser = browser)
+        // No page ever had it.
+        val rot = start()
+        for (browser in listOf(false, true)) for (more in listOf(emptyMap(), mapOf("after_submit" to mapOf("left_form" to true)))) says(rot, 2, browser, more)
+        assertNull(tool(d, "vulti_rotation_status", rot)["filled"])
+        assertTrue("was never filled" in toolError(d, "vulti_commit_rotation", rot))
+        // A page has it.
+        tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+        val got = page(d, "shop.example")!!["new"]
+        says(rot, 0, false, mapOf("reason" to "no_fields"))
+        assertEquals("kept in Review for the user", tool(d, "vulti_abort_rotation", rot)["new_password"])
+        assertEquals(got, d.model.unlockedVault!!.contents.pending.single().password)
+        // The browser's own word that nothing went in is one: it can be dropped.
+        val next = start()
+        tool(d, "vulti_arm_fill", next + ("form" to "change"))
+        assertNotNull(page(d, "shop.example"))
+        says(next, 0, true, mapOf("reason" to "no_fields"))
+        assertEquals("dropped", tool(d, "vulti_abort_rotation", next)["new_password"])
+    }
+
     /** A JSON-RPC id is the client's own: the app and the server agent return it as it was written. */
     /** Two agents' calls at the same moment, as each connection's thread makes them: their results. */
     private fun atOnce(d: Desk, vararg calls: Pair<String, JsonObject>): List<JsonObject> {
@@ -838,11 +866,11 @@ class AgentRotationTest : LoopbackHarness() {
         assertNull(BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to "shop.example"), d.model.browserActions, fromBrowser = true)["fill"], "once per arm")
         // A step where no password went in leaves it armed for the next step.
         BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to fill["rotation"],
-            "filled" to mapOf("current_password" to false, "new_password_fields" to 0L)), d.model.browserActions)
+            "filled" to mapOf("current_password" to false, "new_password_fields" to 0L)), d.model.browserActions, fromBrowser = true)
         assertEquals("armed", tool(d, "vulti_rotation_status", mapOf("rotation_id" to rot["rotation_id"]))["state"])
         assertNotNull(BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to "shop.example"), d.model.browserActions, fromBrowser = true)["fill"], "the next step gets the fill")
         BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to fill["rotation"],
-            "filled" to mapOf("current_password" to true, "new_password_fields" to 2L)), d.model.browserActions)
+            "filled" to mapOf("current_password" to true, "new_password_fields" to 2L)), d.model.browserActions, fromBrowser = true)
         val status = tool(d, "vulti_rotation_status", mapOf("rotation_id" to rot["rotation_id"]))
         assertEquals("filled", status["state"])
         assertEquals(2L, (status["filled"] as Map<*, *>)["new_password_fields"])
@@ -862,17 +890,17 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals(pending.password, onAlt["new"])
         // Nothing filled, with the reason (one Vulti knows; any other word is dropped): armed again.
         BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to onAlt["rotation"],
-            "filled" to mapOf("current_password" to false, "new_password_fields" to 0L, "reason" to "sign_up_form")), d.model.browserActions)
+            "filled" to mapOf("current_password" to false, "new_password_fields" to 0L, "reason" to "sign_up_form")), d.model.browserActions, fromBrowser = true)
         val why = tool(d, "vulti_rotation_status", mapOf("rotation_id" to rot["rotation_id"]))
         assertEquals("armed" to "sign_up_form", why["state"] to (why["filled"] as Map<*, *>)["reason"])
         @Suppress("UNCHECKED_CAST")
         val again = BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to "shop.example"), d.model.browserActions, fromBrowser = true)["fill"] as JsonObject
         BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to again["rotation"],
-            "filled" to mapOf("current_password" to true, "new_password_fields" to 2L, "reason" to "anything else")), d.model.browserActions)
+            "filled" to mapOf("current_password" to true, "new_password_fields" to 2L, "reason" to "anything else")), d.model.browserActions, fromBrowser = true)
         assertNull((tool(d, "vulti_rotation_status", mapOf("rotation_id" to rot["rotation_id"]))["filled"] as Map<*, *>)["reason"])
         // Once the form is sent: what the page did.
         BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to again["rotation"],
-            "filled" to mapOf("current_password" to true, "new_password_fields" to 2L, "after_submit" to mapOf("left_form" to true, "asks_code" to true))), d.model.browserActions)
+            "filled" to mapOf("current_password" to true, "new_password_fields" to 2L, "after_submit" to mapOf("left_form" to true, "asks_code" to true))), d.model.browserActions, fromBrowser = true)
         val sent = tool(d, "vulti_rotation_status", mapOf("rotation_id" to rot["rotation_id"]))
         assertEquals("filled", sent["state"])
         assertEquals(mapOf("left_form" to true, "error_shown" to false, "asks_code" to true), (sent["filled"] as Map<*, *>)["after_submit"])
@@ -1050,7 +1078,7 @@ class AgentRotationTest : LoopbackHarness() {
             tool(d, "vulti_arm_fill", mapOf("rotation_id" to rot["rotation_id"], "form" to "change"))
             val f = fill()
             BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to f["rotation"],
-                "filled" to mapOf("current_password" to true, "new_password_fields" to 2L)), d.model.browserActions)
+                "filled" to mapOf("current_password" to true, "new_password_fields" to 2L)), d.model.browserActions, fromBrowser = true)
         }
         // A new password kept in Vulti (the site never got it): password1 is in its history.
         val first = tool(d, "vulti_start_rotation", mapOf("login_id" to id))
@@ -1070,7 +1098,7 @@ class AgentRotationTest : LoopbackHarness() {
         val f = fill()
         assertEquals("password1", f["current"])
         BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to f["rotation"],
-            "filled" to mapOf("current_password" to true, "new_password_fields" to 2L)), d.model.browserActions)
+            "filled" to mapOf("current_password" to true, "new_password_fields" to 2L)), d.model.browserActions, fromBrowser = true)
         assertEquals("committed", tool(d, "vulti_commit_rotation", mapOf("rotation_id" to rep2["rotation_id"]))["state"])
         d.await("repaired") { s -> login(s.entries, "shop.example")?.password == f["new"] }
         // Aborted after the change form had it: kept in Review, flagged; the login unchanged.
@@ -1078,7 +1106,7 @@ class AgentRotationTest : LoopbackHarness() {
         tool(d, "vulti_arm_fill", mapOf("rotation_id" to late["rotation_id"], "form" to "change"))
         val lf = fill()
         BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to lf["rotation"],
-            "filled" to mapOf("current_password" to true, "new_password_fields" to 2L)), d.model.browserActions)
+            "filled" to mapOf("current_password" to true, "new_password_fields" to 2L)), d.model.browserActions, fromBrowser = true)
         val ab = tool(d, "vulti_abort_rotation", mapOf("rotation_id" to late["rotation_id"]))
         assertEquals("aborted", ab["state"]); assertNotNull(ab["kept_for_review"])
         val st = d.await("kept for review") { s -> s.pending.any { it.password == lf["new"] } }
@@ -1098,7 +1126,7 @@ class AgentRotationTest : LoopbackHarness() {
             return BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to "shop.example"), d.model.browserActions, fromBrowser = true)["fill"] as JsonObject
         }
         fun filled(f: JsonObject, current: Boolean, new: Long) = BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to f["rotation"],
-            "filled" to mapOf("current_password" to current, "new_password_fields" to new)), d.model.browserActions)
+            "filled" to mapOf("current_password" to current, "new_password_fields" to new)), d.model.browserActions, fromBrowser = true)
         // A reset page's new boxes under a "login" arm, reported late: abort keeps it in Review.
         val rot = tool(d, "vulti_start_rotation", mapOf("login_id" to id))
         tool(d, "vulti_arm_fill", mapOf("rotation_id" to rot["rotation_id"], "form" to "login"))
@@ -1121,7 +1149,7 @@ class AgentRotationTest : LoopbackHarness() {
         filled(cf, current = true, new = 0L)
         assertEquals("done", tool(d, "vulti_rotation_status", mapOf("rotation_id" to chk["rotation_id"]))["state"])
         BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to cf["rotation"],
-            "filled" to mapOf("current_password" to true, "new_password_fields" to 0L, "after_submit" to mapOf("error_shown" to true))), d.model.browserActions)
+            "filled" to mapOf("current_password" to true, "new_password_fields" to 0L, "after_submit" to mapOf("error_shown" to true))), d.model.browserActions, fromBrowser = true)
         assertEquals(true, ((tool(d, "vulti_rotation_status", mapOf("rotation_id" to chk["rotation_id"]))["filled"] as Map<*, *>)["after_submit"] as Map<*, *>)["error_shown"])
         tool(d, "vulti_settle_pending", mapOf("pending_id" to p["pending_id"], "action" to "keep", "site_took_it" to true))
         assertEquals(f["new"], d.await("kept") { s -> login(s.entries, "shop.example")?.password == f["new"] }.let { login(it.entries, "shop.example")!!.password })

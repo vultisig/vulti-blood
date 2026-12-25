@@ -395,6 +395,11 @@ enum BrowserRequests {
             }]
         case "agent-filled":
             guard let rotation = req["rotation"] as? String else { return fail("missing rotation") }
+            // As for the fill: Vulti keeps or drops a new password by what this says.
+            guard fromBrowser else {
+                Log.net("browser: agent fill reported by a helper no browser started")
+                return ["ok": true]
+            }
             let f = req["filled"] as? JSON ?? [:]
             let report = AgentFillReport(username: f["username"] as? Bool ?? false,
                                          current: f["current_password"] as? Bool ?? false,

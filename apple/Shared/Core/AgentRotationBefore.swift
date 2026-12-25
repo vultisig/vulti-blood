@@ -1125,7 +1125,9 @@ actor AgentRotationsBefore {
             rotations[id] = r
             return
         }
-        guard r.open else { return }
+        // Of a fill it gave. What the page did after the form was sent comes
+        // once more, after the report of its fill.
+        guard r.open, r.check || r.unreported > 0 || (report.after != nil && r.report != nil) else { return }
         // A new password went into a box (a change form, or a reset page's
         // new-password boxes), whenever the report comes: the site may have it.
         if report.new > 0 && !r.check { r.changeFilled = true }

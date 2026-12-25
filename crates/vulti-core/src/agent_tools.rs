@@ -489,6 +489,13 @@ impl Rotation {
         self.change_filled || self.unreported > 0
     }
 
+    /// Whether `report` is of a fill this gave. What the page did after the
+    /// form was sent comes once more, after the report of its fill.
+    fn gave(&self, report: &Report) -> bool {
+        let told = report.after.is_some() && self.report.is_some();
+        self.check || self.unreported > 0 || told
+    }
+
     fn armed(&self, now: u64) -> bool {
         self.state == State::Armed && self.armed_until.is_some_and(|t| t > now)
     }
@@ -816,7 +823,8 @@ impl AgentTools {
         }
     }
 
-    /// The extension says what it filled for `rotation`.
+    /// The extension says what it filled for `rotation`: only from a helper
+    /// that a browser started, as for [`fill`](Self::fill).
     pub fn filled(&self, rotation: &str, report: Report, now: u64) {
         let mut held = self.held();
         let Ok(r) = held.rotation(rotation) else {
@@ -828,7 +836,7 @@ impl AgentTools {
             r.report = Some(report);
             return;
         }
-        if !r.open() {
+        if !r.open() || !r.gave(&report) {
             return;
         }
         // Whenever the report comes, and whatever form it was armed for (a
