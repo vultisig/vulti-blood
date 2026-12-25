@@ -179,16 +179,28 @@ pub fn json(what: i64, text: [u8], mut out: [u8]) -> i64 {
     } catch { e => shares.seam.code(e) }
 }
 
-pub fn with(text: [u8], pq: [u8], sign: [u8], mut out: [u8]) -> i64 {
+/// The share with these two beside it; if `anew`, one made out of its parts
+/// (`KeyShare.from_parts`) with nothing else of it. One function, so that the
+/// reading of a share keeps one caller less: what the optimiser puts inline,
+/// and so what is left on the stack, depends on their number.
+pub fn with(anew: bool, text: [u8], pq: [u8], sign: [u8], mut out: [u8]) -> i64 {
     try {
         let k = shares.s384.KeyShare.from_json(text)?
         errdefer k.release()
-        if pq.len() != 0 {
-            let x = shares.c256.scalar(pq)?
-            k = k.with_pq(x)
-            x.wipe()
-        }
+        let x = if pq.len() != 0 { shares.c256.scalar(pq)? } else { shares.p256.Scalar.zero() }
+        defer x.wipe()
         let s: Option<shares.sed.KeyShare> = if sign.len() == 0 { .None } else { .Some(shares.sed.KeyShare.from_json(sign)?) }
-        put_share(k.with_sign(move s), mut out)
+        if anew {
+            let has: Option<shares.p256.Scalar> = if pq.len() != 0 { .Some(x) } else { .None }
+            let secret = k.secret_scalar()
+            let new = shares.s384.KeyShare.from_parts(k.id, secret, k.public.clone(), has, move s)
+            secret.wipe()
+            k.release()
+            k = move new
+        } else {
+            if pq.len() != 0 { k = k.with_pq(x) }
+            k = k.with_sign(move s)
+        }
+        put_share(move k, mut out)
     } catch { e => shares.seam.code(e) }
 }

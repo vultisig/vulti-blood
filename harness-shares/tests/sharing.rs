@@ -513,6 +513,14 @@ fn json(c: i64) {
             let k = if r.upto(2) == 0 { vec![] } else { number(&mut r, 256) };
             let s = if r.upto(2) == 0 { vec![] } else { whole_share(&mut r, 25519, 1) };
             t.same(i, "with_pq, with_sign", &blood::with(c, &text, &k, &s), &rust::with(c, &text, &k, &s));
+            // Out of its parts: the core reads what is left when the share
+            // has nothing beside it, then puts these two in.
+            if rust::json(c, 3, &text).is_ok() {
+                let mut v: serde_json::Value = serde_json::from_slice(&text).unwrap();
+                v.as_object_mut().unwrap().retain(|k, _| ["id", "secret", "public"].contains(&k.as_str()));
+                t.same(i, "from_parts", &blood::parts(c, &text, &k, &s), &rust::with(c, &serde_json::to_vec(&v).unwrap(), &k, &s));
+                t.count("a share from its parts");
+            }
         }
     }
     t.finish();

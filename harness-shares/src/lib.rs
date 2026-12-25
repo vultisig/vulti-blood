@@ -54,7 +54,7 @@ pub mod blood {
         fn vsh_reshare_finalize(c: i64, me: u8, q: P, ql: usize, p: P, pl: usize, t: u8, m: P, ml: usize, j: P, jl: usize, s: P, sl: usize, o: *mut u8, ol: usize) -> i64;
         fn vsh_share_at(c: i64, op: i64, q: P, ql: usize, id: u8, o: *mut u8, ol: usize) -> i64;
         fn vsh_json(c: i64, what: i64, t: P, tl: usize, o: *mut u8, ol: usize) -> i64;
-        fn vsh_with(c: i64, t: P, tl: usize, k: P, kl: usize, s: P, sl: usize, o: *mut u8, ol: usize) -> i64;
+        fn vsh_with(c: i64, anew: i64, t: P, tl: usize, k: P, kl: usize, s: P, sl: usize, o: *mut u8, ol: usize) -> i64;
         fn blood_last_trap_code() -> i32;
     }
 
@@ -128,7 +128,10 @@ pub mod blood {
         out(|o, ol| unsafe { vsh_json(c, what, t.as_ptr(), t.len(), o, ol) })
     }
     pub fn with(c: i64, t: &[u8], pq: &[u8], sign: &[u8]) -> Out {
-        out(|o, ol| unsafe { vsh_with(c, t.as_ptr(), t.len(), pq.as_ptr(), pq.len(), sign.as_ptr(), sign.len(), o, ol) })
+        out(|o, ol| unsafe { vsh_with(c, 0, t.as_ptr(), t.len(), pq.as_ptr(), pq.len(), sign.as_ptr(), sign.len(), o, ol) })
+    }
+    pub fn parts(c: i64, t: &[u8], pq: &[u8], sign: &[u8]) -> Out {
+        out(|o, ol| unsafe { vsh_with(c, 1, t.as_ptr(), t.len(), pq.as_ptr(), pq.len(), sign.as_ptr(), sign.len(), o, ol) })
     }
 }
 

@@ -227,9 +227,9 @@ pub fn vsh_json(curve: i64, what: i64, text: [u8], mut out: [u8]) -> i64 {
 /// `KeyShare::with_sign`: of `sign`, a key share's JSON on Ed25519, or of
 /// nothing when it is empty.
 @export("vsh_with")
-pub fn vsh_with(curve: i64, text: [u8], pq: [u8], sign: [u8], mut out: [u8]) -> i64 {
-    if curve == 256 { return shares.seam256.with(text, pq, sign, mut out) }
-    if curve == 384 { return shares.seam384.with(text, pq, sign, mut out) }
-    if curve == 25519 { return shares.seamed.with(text, pq, sign, mut out) }
+pub fn vsh_with(curve: i64, anew: i64, text: [u8], pq: [u8], sign: [u8], mut out: [u8]) -> i64 {
+    if curve == 256 { return shares.seam256.with(anew != 0, text, pq, sign, mut out) }
+    if curve == 384 { return shares.seam384.with(anew != 0, text, pq, sign, mut out) }
+    if curve == 25519 { return shares.seamed.with(anew != 0, text, pq, sign, mut out) }
     BAD_ARG
 }

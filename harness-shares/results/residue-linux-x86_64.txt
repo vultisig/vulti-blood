@@ -1,38 +1,107 @@
-control, left: 1 whole copies
-control, wiped: 0 whole copies
+Blood's built-in LLVM back end (what the harness builds)
 
-| operation | secret | Blood: whole copies / words | Rust: whole copies / words |
-|---|---|---|---|
-| random_scalar 384 | drawn scalar, bytes | 0 / 0 | 0 / 1 |
-| random_scalar 384 | drawn scalar, limbs | 0 / 0 | 1 / 6 |
-| random_scalar 384 | drawn scalar, Montgomery | 2 / 12 | 2 / 12 |
-| dkg_deal 384 | constant, Montgomery | 1 / 6 | 1 / 6 |
-| dkg_deal 384 | nonce, limbs | 0 / 1 | 0 / 0 |
-| dkg_deal 384 | nonce, Montgomery | 1 / 6 | 1 / 6 |
-| dkg_finalize 384 | the key share, Montgomery | 4 / 24 | 3 / 23 |
-| reshare_deal 384 | the key share, Montgomery | 2 / 12 | 1 / 8 |
-| reshare_deal 384 | coefficient, limbs | 0 / 1 | 0 / 0 |
-| reshare_finalize 384 | the new key share, Montgomery | 3 / 18 | 4 / 29 |
-| key_share_json 384 | the key share, Montgomery | 3 / 18 | 2 / 12 |
-| random_scalar 256 | drawn scalar, limbs | 0 / 0 | 0 / 4 |
-| random_scalar 256 | drawn scalar, Montgomery | 2 / 8 | 0 / 0 |
-| dkg_deal 256 | constant, limbs | 0 / 0 | 1 / 6 |
-| dkg_deal 256 | constant, Montgomery | 1 / 4 | 0 / 0 |
-| dkg_deal 256 | nonce, limbs | 0 / 1 | 2 / 8 |
-| dkg_deal 256 | nonce, Montgomery | 1 / 4 | 0 / 0 |
-| dkg_finalize 256 | the key share, limbs | 0 / 0 | 3 / 12 |
-| dkg_finalize 256 | the key share, Montgomery | 3 / 12 | 0 / 0 |
-| reshare_deal 256 | the key share, limbs | 0 / 0 | 1 / 8 |
-| reshare_deal 256 | the key share, Montgomery | 2 / 8 | 0 / 0 |
-| reshare_deal 256 | coefficient, limbs | 0 / 1 | 0 / 0 |
-| reshare_finalize 256 | the new key share, limbs | 0 / 0 | 3 / 15 |
-| reshare_finalize 256 | the new key share, Montgomery | 3 / 12 | 0 / 0 |
-| key_share_json 256 | the key share, limbs | 0 / 1 | 2 / 8 |
-| key_share_json 256 | the key share, Montgomery | 2 / 11 | 0 / 0 |
-| random_scalar 25519 | drawn scalar, bytes | 2 / 8 | 0 / 0 |
-| dkg_deal 25519 | constant, bytes | 1 / 4 | 1 / 4 |
-| dkg_deal 25519 | nonce, bytes | 1 / 4 | 1 / 4 |
-| dkg_finalize 25519 | the key share, bytes | 4 / 16 | 2 / 9 |
-| reshare_deal 25519 | the key share, bytes | 2 / 8 | 1 / 5 |
-| reshare_finalize 25519 | the new key share, bytes | 3 / 12 | 4 / 16 |
-| key_share_json 25519 | the key share, bytes | 2 / 8 | 2 / 8 |
+control, left: whole copies, longest run, different bytes: [1, 48, 48]
+control, half wiped: whole copies, longest run, different bytes: [0, 24, 24]
+control, wiped: whole copies, longest run, different bytes: [0, 0, 0]
+
+10 sets of secrets; a-b: the fewest and the most seen.
+
+| operation | secret | its bytes | Blood: whole copies | longest run | different bytes | Rust: whole copies | longest run | different bytes |
+|---|---|---|---|---|---|---|---|---|
+| random_scalar-384 | drawn scalar, bytes | 48 | 0 | 0 | 0 | 0 | 8 | 8 |
+| random_scalar-384 | drawn scalar, limbs | 48 | 0 | 40 | 48 | 1 | 48 | 48 |
+| random_scalar-384 | drawn scalar, Montgomery | 48 | 2 | 48 | 48 | 2 | 48 | 48 |
+| random_scalar-256 | drawn scalar, limbs | 32 | 2 | 32 | 32 | 0 | 8 | 32 |
+| random_scalar-25519 | drawn scalar, bytes | 32 | 2 | 32 | 32 | 0 | 0 | 0 |
+| dkg_deal-384 | constant, Montgomery | 48 | 0 | 0 | 0 | 1 | 48 | 48 |
+| dkg_deal-384 | nonce, Montgomery | 48 | 1 | 48 | 48 | 1 | 48 | 48 |
+| dkg_deal-384 | challenge x constant, Montgomery | 48 | 1 | 48 | 48 | 0 | 0 | 0 |
+| dkg_deal-384 | 3 x coefficient, Montgomery | 48 | 2 | 48 | 48 | 0 | 24 | 24 |
+| dkg_deal-256 | constant, limbs | 32 | 0 | 0-8 | 0-8 | 1 | 32 | 32 |
+| dkg_deal-256 | nonce, limbs | 32 | 0 | 31 | 31 | 2 | 32 | 32 |
+| dkg_deal-256 | challenge x constant, limbs | 32 | 1 | 32 | 32 | 0 | 8 | 8 |
+| dkg_deal-256 | 3 x coefficient, limbs | 32 | 2 | 32 | 32 | 0 | 8 | 8 |
+| dkg_deal-25519 | constant, bytes | 32 | 1 | 32 | 32 | 1 | 32 | 32 |
+| dkg_deal-25519 | coefficient, 52-bit words | 40 | 0 | 0 | 0 | 0 | 31 | 31 |
+| dkg_deal-25519 | nonce, bytes | 32 | 1 | 32 | 32 | 1 | 32 | 32 |
+| dkg_deal-25519 | challenge x constant, bytes | 32 | 1 | 32 | 32 | 0 | 0 | 0 |
+| dkg_deal-25519 | 3 x coefficient, bytes | 32 | 2 | 32 | 32 | 0 | 24 | 24 |
+| dkg_deal-25519 | 3 x coefficient, 52-bit words | 40 | 0 | 0 | 0 | 0 | 31-33 | 31-33 |
+| dkg_finalize-384 | the key share, Montgomery | 48 | 3 | 48 | 48 | 4 | 48 | 48 |
+| dkg_finalize-256 | the key share, limbs | 32 | 4 | 32 | 32 | 3 | 32 | 32 |
+| dkg_finalize-25519 | the key share, bytes | 32 | 4 | 32 | 32 | 2 | 32 | 32 |
+| dkg_finalize-25519 | the key share, 52-bit words | 40 | 0 | 8 | 8 | 0 | 0 | 0 |
+| reshare_deal-384 | the key share, Montgomery | 48 | 2 | 48 | 48 | 1 | 48 | 48 |
+| reshare_deal-384 | Lagrange x key share, Montgomery | 48 | 0 | 0 | 0 | 1 | 48 | 48 |
+| reshare_deal-384 | 3 x coefficient, Montgomery | 48 | 1 | 48 | 48 | 0 | 8 | 8 |
+| reshare_deal-256 | the key share, limbs | 32 | 2 | 32 | 32 | 1 | 32 | 32 |
+| reshare_deal-256 | Lagrange x key share, limbs | 32 | 0 | 0 | 0 | 1 | 32 | 32 |
+| reshare_deal-256 | 3 x coefficient, limbs | 32 | 2 | 32 | 32 | 0 | 8-9 | 8-9 |
+| reshare_deal-25519 | the key share, bytes | 32 | 2 | 32 | 32 | 1 | 32 | 32 |
+| reshare_deal-25519 | the key share, 52-bit words | 40 | 0 | 8 | 8 | 0 | 0 | 0 |
+| reshare_deal-25519 | coefficient, 52-bit words | 40 | 0 | 0 | 0 | 1 | 40 | 40 |
+| reshare_deal-25519 | Lagrange x key share, bytes | 32 | 0 | 0 | 0 | 1 | 32 | 32 |
+| reshare_deal-25519 | 3 x coefficient, bytes | 32 | 2 | 32 | 32 | 0 | 24 | 24 |
+| reshare_deal-25519 | 3 x coefficient, 52-bit words | 40 | 0 | 0 | 0 | 0 | 31 | 31 |
+| reshare_finalize-384 | the new key share, Montgomery | 48 | 3 | 48 | 48 | 4 | 48 | 48 |
+| reshare_finalize-256 | the new key share, limbs | 32 | 3 | 32 | 32 | 3 | 32 | 32 |
+| reshare_finalize-25519 | the new key share, bytes | 32 | 2 | 32 | 32 | 4 | 32 | 32 |
+| reshare_finalize-25519 | the new key share, 52-bit words | 40 | 0 | 8 | 8 | 0 | 0 | 0 |
+| key_share_json-384 | the key share, Montgomery | 48 | 2 | 48 | 48 | 2 | 48 | 48 |
+| key_share_json-256 | the key share, limbs | 32 | 2 | 32 | 32 | 2 | 32 | 32 |
+| key_share_json-25519 | the key share, bytes | 32 | 2 | 32 | 32 | 2 | 32 | 32 |
+| key_share_json-25519 | the key share, 52-bit words | 40 | 0 | 8 | 8 | 0 | 0 | 0 |
+
+BLOOD_RELEASE_CC=clang
+
+control, left: whole copies, longest run, different bytes: [1, 48, 48]
+control, half wiped: whole copies, longest run, different bytes: [0, 24, 24]
+control, wiped: whole copies, longest run, different bytes: [0, 0, 0]
+
+10 sets of secrets; a-b: the fewest and the most seen.
+
+| operation | secret | its bytes | Blood: whole copies | longest run | different bytes | Rust: whole copies | longest run | different bytes |
+|---|---|---|---|---|---|---|---|---|
+| random_scalar-384 | drawn scalar, bytes | 48 | 0 | 0 | 0 | 0 | 8 | 8 |
+| random_scalar-384 | drawn scalar, limbs | 48 | 0 | 40 | 48 | 1 | 48 | 48 |
+| random_scalar-384 | drawn scalar, Montgomery | 48 | 2 | 48 | 48 | 2 | 48 | 48 |
+| random_scalar-256 | drawn scalar, limbs | 32 | 2 | 32 | 32 | 0 | 8 | 32 |
+| random_scalar-25519 | drawn scalar, bytes | 32 | 2 | 32 | 32 | 0 | 0 | 0 |
+| dkg_deal-384 | constant, Montgomery | 48 | 0 | 0 | 0 | 1 | 48 | 48 |
+| dkg_deal-384 | nonce, Montgomery | 48 | 1-2 | 48 | 48 | 1 | 48 | 48 |
+| dkg_deal-384 | challenge x constant, Montgomery | 48 | 1 | 48 | 48 | 0 | 0 | 0 |
+| dkg_deal-384 | 3 x coefficient, Montgomery | 48 | 2 | 48 | 48 | 0 | 24 | 24 |
+| dkg_deal-256 | constant, limbs | 32 | 0 | 0-8 | 0-8 | 1 | 32 | 32 |
+| dkg_deal-256 | nonce, limbs | 32 | 0 | 31 | 31 | 2 | 32 | 32 |
+| dkg_deal-256 | challenge x constant, limbs | 32 | 1 | 32 | 32 | 0 | 8 | 8 |
+| dkg_deal-256 | 3 x coefficient, limbs | 32 | 2 | 32 | 32 | 0 | 8 | 8 |
+| dkg_deal-25519 | constant, bytes | 32 | 1 | 32 | 32 | 1 | 32 | 32 |
+| dkg_deal-25519 | coefficient, 52-bit words | 40 | 0 | 0 | 0 | 0 | 31 | 31 |
+| dkg_deal-25519 | nonce, bytes | 32 | 1 | 32 | 32 | 1 | 32 | 32 |
+| dkg_deal-25519 | challenge x constant, bytes | 32 | 1 | 32 | 32 | 0 | 0 | 0 |
+| dkg_deal-25519 | 3 x coefficient, bytes | 32 | 2 | 32 | 32 | 0 | 24 | 24 |
+| dkg_deal-25519 | 3 x coefficient, 52-bit words | 40 | 0 | 0 | 0 | 0 | 31-33 | 31-33 |
+| dkg_finalize-384 | the key share, Montgomery | 48 | 4 | 48 | 48 | 4 | 48 | 48 |
+| dkg_finalize-256 | the key share, limbs | 32 | 4 | 32 | 32 | 3 | 32 | 32 |
+| dkg_finalize-25519 | the key share, bytes | 32 | 4 | 32 | 32 | 2 | 32 | 32 |
+| dkg_finalize-25519 | the key share, 52-bit words | 40 | 0 | 8 | 8 | 0 | 0 | 0 |
+| reshare_deal-384 | the key share, Montgomery | 48 | 2 | 48 | 48 | 1 | 48 | 48 |
+| reshare_deal-384 | Lagrange x key share, Montgomery | 48 | 0 | 0 | 0 | 1 | 48 | 48 |
+| reshare_deal-384 | 3 x coefficient, Montgomery | 48 | 1 | 48 | 48 | 0 | 8 | 8 |
+| reshare_deal-256 | the key share, limbs | 32 | 2 | 32 | 32 | 1 | 32 | 32 |
+| reshare_deal-256 | Lagrange x key share, limbs | 32 | 0 | 0 | 0 | 1 | 32 | 32 |
+| reshare_deal-256 | 3 x coefficient, limbs | 32 | 2 | 32 | 32 | 0 | 8-9 | 8-9 |
+| reshare_deal-25519 | the key share, bytes | 32 | 2 | 32 | 32 | 1 | 32 | 32 |
+| reshare_deal-25519 | the key share, 52-bit words | 40 | 0 | 8 | 8 | 0 | 0 | 0 |
+| reshare_deal-25519 | coefficient, 52-bit words | 40 | 0 | 0 | 0 | 1 | 40 | 40 |
+| reshare_deal-25519 | Lagrange x key share, bytes | 32 | 0 | 0 | 0 | 1 | 32 | 32 |
+| reshare_deal-25519 | 3 x coefficient, bytes | 32 | 2 | 32 | 32 | 0 | 24 | 24 |
+| reshare_deal-25519 | 3 x coefficient, 52-bit words | 40 | 0 | 0 | 0 | 0 | 31 | 31 |
+| reshare_finalize-384 | the new key share, Montgomery | 48 | 5 | 48 | 48 | 4 | 48 | 48 |
+| reshare_finalize-256 | the new key share, limbs | 32 | 5 | 32 | 32 | 3 | 32 | 32 |
+| reshare_finalize-25519 | the new key share, bytes | 32 | 4 | 32 | 32 | 4 | 32 | 32 |
+| reshare_finalize-25519 | the new key share, 52-bit words | 40 | 0 | 8 | 8 | 0 | 0 | 0 |
+| key_share_json-384 | the key share, Montgomery | 48 | 2 | 48 | 48 | 2 | 48 | 48 |
+| key_share_json-256 | the key share, limbs | 32 | 2 | 32 | 32 | 2 | 32 | 32 |
+| key_share_json-25519 | the key share, bytes | 32 | 2 | 32 | 32 | 2 | 32 | 32 |
+| key_share_json-25519 | the key share, 52-bit words | 40 | 0 | 8 | 8 | 0 | 0 | 0 |

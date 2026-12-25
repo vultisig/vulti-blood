@@ -164,39 +164,46 @@ sharing-dkg_p384: comparisons 81396, refused by both 30, mismatches 0; slices pa
   dkg_finalize_from                            2091
   every device: the same public shares         2616
   every pair: the group's key                  13704
+sharing-hash_pins: comparisons 0, refused by both 0, mismatches 0; slices passed 1/1
 sharing-json_depth: comparisons 417, refused by both 30, mismatches 0; slices passed 1/1
     refused: JSON refused                      30
   nested                                       402
   passed over                                  15
-sharing-json_ed: comparisons 206283, refused by both 72880, mismatches 0; slices passed 2/2
+sharing-json_ed: comparisons 212566, refused by both 73253, mismatches 0; slices passed 2/2
     as an array                                12421
-    refused: BadScalar                         373
+    refused: BadScalar                         746
     refused: JSON refused                      72507
   PublicShares                                 24921
   a Dealing                                    25070
   a KeyShare                                   24898
+  a share from its parts                       6283
   changed                                      100000
   dealings                                     25111
+  from_parts                                   6283
   with_pq, with_sign                           6283
-sharing-json_p256: comparisons 206281, refused by both 73152, mismatches 0; slices passed 2/2
+sharing-json_p256: comparisons 212562, refused by both 73493, mismatches 0; slices passed 2/2
     as an array                                12621
-    refused: BadScalar                         341
+    refused: BadScalar                         682
     refused: JSON refused                      72811
   PublicShares                                 24823
   a Dealing                                    25087
   a KeyShare                                   25109
+  a share from its parts                       6281
   changed                                      100000
   dealings                                     24981
+  from_parts                                   6281
   with_pq, with_sign                           6281
-sharing-json_p384: comparisons 206113, refused by both 73000, mismatches 0; slices passed 2/2
+sharing-json_p384: comparisons 212226, refused by both 73352, mismatches 0; slices passed 2/2
     as an array                                12524
-    refused: BadScalar                         352
+    refused: BadScalar                         704
     refused: JSON refused                      72648
   PublicShares                                 25328
   a Dealing                                    24960
   a KeyShare                                   24856
+  a share from its parts                       6113
   changed                                      100000
   dealings                                     24856
+  from_parts                                   6113
   with_pq, with_sign                           6113
 sharing-known_answers: comparisons 0, refused by both 0, mismatches 0; slices passed 1/1
 sharing-reshare_ed: comparisons 162696, refused by both 28, mismatches 0; slices passed 8/8
@@ -358,5 +365,5 @@ sharing-tampered_p384: comparisons 109954, refused by both 77454, mismatches 0; 
   reshare_finalize                             30143
   verification_share                           9954
   verification_share_at                        9954
-TOTAL: comparisons 4837374, refused by both 1185028, mismatches 0
+TOTAL: comparisons 4856051, refused by both 1186094, mismatches 0
 no slice failed

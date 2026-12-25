@@ -7,7 +7,7 @@ import os,re,shutil,subprocess,sys,glob
 S=os.path.abspath(sys.argv[1]); R=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 C='(shares\\.c(?:384|256|ed))'
 M=[ # name, file glob, regex, replacement
-('share not checked','sharing_*',r'if !'+C+r'\.same\('+C+r'\.times\('+C+r'\.generator\(\), share\), want\)','if false'),
+('share not checked','sharing_*',r'if !'+C+r'\.same\('+C+r'\.times_base\(share\), want\)','if false'),
 ('proof not checked','sharing_*',r'if !'+C+r'\.same\(left, right\)','if false'),
 ('id checked before the first draw','sharing_*',r'(let constant = '+C+r'\.random_scalar\(\)\?)',r'let _ = \2.id_scalar(dealer)?\n    \1'),
 ('Lagrange sign','lagrange_*',r'xj\.sub\(xi\)','xi.sub(xj)'),
@@ -19,6 +19,8 @@ M=[ # name, file glob, regex, replacement
 ('u32 big-endian','rng*',r'load_u32_le','load_u32_be'),
 ('short hex scalar refused','group_p*',r'let _ = shares\.json\.hex_of\(v, mut x\)\?','if shares.json.hex_of(v, mut x)? != x.len() { fail .BadJson }'),
 ('random scalar reduced, not rejected','group_p*',r'try \{ return shares\.p(384|256)\.Scalar\.from_bytes\(bytes\)\? \} catch \{ _ => \{\} \}',r'return shares.p\1.Scalar.reduce(bytes)'),
+('id times a point loses a bit','sharing_*',r'if x & top != 0 \{ acc','if x & top != 0 && top != 2 { acc'),
+('parts: the share of k left out','sharing_*',r'if pq is \.Some\(x\) \{ k = \(move k\)\.with_pq\(x\) \}','if pq is .Some(x) && x.is_zero() == 1 { k = (move k).with_pq(x) }'),
 ]
 k,n=map(int,sys.argv[2].split('/'))
 env=dict(os.environ,PATH=os.path.expanduser('~/.blood/bin:')+os.environ['PATH'],BLOOD_TOOLCHAIN_AUTO='0',BLOOD_OFFLINE='1',CARGO_TARGET_DIR=f'{R}/target/m-shares-broken{k}')

@@ -109,6 +109,29 @@ test "flow: a wrong share is caught, and a dealing of another session" {
     }
 }
 
+test "a key share out of its parts is the key share" {
+    let st = start()
+    defer std.sync.Shared.release_mutex<At>(move st)
+    provide { Fixed(5, st) } {
+        let all = dkg()?
+        defer drop_all(move all)
+        let x = all[0].secret_scalar()
+        let bare = shares.s384.KeyShare.from_parts(all[0].id, x, all[0].public.clone(), .None, .None)
+        defer bare.release()
+        assert std.bytes.eq(bare.to_json().view_of(), all[0].to_json().view_of())
+        assert bare.pq_scalar().is_none()
+        let k = shares.p256.Scalar.from_u64(7)
+        let full = shares.s384.KeyShare.from_parts(all[0].id, x, all[0].public.clone(), .Some(k), .None)
+        defer full.release()
+        let .Some(y) = full.pq_scalar() else { assert false; return }
+        assert y.eq(k) == 1
+        let again = shares.s384.KeyShare.from_json(full.to_json().view_of())?
+        defer again.release()
+        assert std.bytes.eq(again.to_json().view_of(), full.to_json().view_of())
+        assert !std.bytes.eq(full.to_json().view_of(), bare.to_json().view_of())
+    }
+}
+
 test "flow: a reshare keeps the key and kills the lost share" {
     let st = start()
     defer std.sync.Shared.release_mutex<At>(move st)
