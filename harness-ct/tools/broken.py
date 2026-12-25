@@ -25,6 +25,14 @@ COPIES = {
     "mldsa-verify-bound": ("mldsa", "mldsa.blood", [("vec_exceeds(z, L, GAMMA1 - BETA) != 0", "vec_exceeds(z, L, GAMMA1 - BETA + 1) != 0")]),
     "mldsa-low-bits": ("mldsa", "mldsa.blood", [("vec_exceeds(w0, K, GAMMA2 - BETA)", "vec_exceeds(w0, K, GAMMA2 - BETA + 1)")]),
     "mldsa-context": ("mldsa", "mldsa.blood", [("CTX_MAX { fail .Context }", "CTX_MAX + 1000 { fail .Context }")]),
+    "frost-field-carry": ("frost", "field.blood", [("let (r2, c2) = mac(l2, h2, 38, c1)", "let (r2, c2) = mac(l2, h2, 38, 0)")]),
+    "frost-second-carry": ("frost", "field.blood", [("Fe { w0: b0 + back(k3), w1: b1", "Fe { w0: b0, w1: b1")]),
+    "frost-table": ("frost", "edwards.blood", [("    [0xbf7bbb8a42a975fc, ", "    [0x0000000000000001, ")]),
+    "frost-scalar-l": ("frost", "scalar.blood", [("(sub_words(x, l(), mut d), Sc { w: x })", "(sub_words(x, [L0 + 1, L1, L2, L3], mut d), Sc { w: x })")]),
+    "frost-sign-of-zero": ("frost", "edwards.blood", [("    let x = frost.field.select(sign, frost.field.neg(r), r)\n", "    if sign != 0 && frost.field.is_zero_mask(r) != 0 { return .None }\n    let x = frost.field.select(sign, frost.field.neg(r), r)\n")]),
+    "frost-own-commitment": ("frost", "frost.blood", [("if !std.crypto.ct_eq(s.signers[at].commitment, own) { fail .IncorrectCommitment }", "let _ = own")]),
+    "frost-verify-range": ("frost", "ed25519.blood", [("    if ok == 0 { return false }\n", "    let _ = ok\n")]),
+    "frost-last-cheater": ("frost", "frost.blood", [("for i in 0..s.signers.len() {\n            let id = s.signers[i].id", "for i0 in 0..s.signers.len() {\n            let i = s.signers.len() - 1 - i0\n            let id = s.signers[i].id")]),
 }
 bad = 0
 for name, (pkg, file, changes) in COPIES.items():
