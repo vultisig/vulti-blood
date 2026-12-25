@@ -59,10 +59,7 @@ while let line = readLine() {
         let (first, last) = w.vaults[name]!
         let held = await last?.contents
         let s = VaultSession(name: name, entries: held?.entries ?? first)
-        for p in held?.pending ?? [] {
-            _ = try await s.propose(Entry(id: "", host: p.host, username: p.username, password: p.password, notes: p.notes, quick: false,
-                                          createdAt: p.savedAt, updatedAt: p.savedAt, deleted: false, agentChange: p.agentChange))
-        }
+        if let last { await s.carryOn(last) }
         w.vaults[name] = (first, s)
         w.session = s
         if ProcessInfo.processInfo.environment["VB_REUSE"] == nil { w.kept.append(s) }

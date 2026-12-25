@@ -28,7 +28,7 @@ class VaultSession(val slot: Slot, start: List<Entry>, private val clock: () -> 
             siteOfLogin(it.host).let { s -> s != null && s == siteOfLogin(p.host) } && it.username == (p.editOf ?: p.username)
     }.map { it.id }
 
-    /** [read]: only over what the vault still has (from 4103ac9 on; the commits before it never give one). */
+    /** [read]: only over what the vault still has (from 5bd88c5 on; the commits before it never give one). */
     private fun put(e: Entry, read: Entry? = null): Entry {
         if (closed) throw LockedException()
         if (read != null && entry(read.id) != read) throw ChangedException()
@@ -73,6 +73,9 @@ class VaultSession(val slot: Slot, start: List<Entry>, private val clock: () -> 
             put(withPasswordHistory(e, e.copy(password = pending.password, updatedAt = maxOf(now(), e.updatedAt + 1u)), now()))
         }
     }
+
+    /** The same vault unlocked again: what waited still does, each under its own record. */
+    fun carryOn(last: VaultSession) { waiting += last.waiting; records = last.records }
 
     // ---- what the user and other devices do
 

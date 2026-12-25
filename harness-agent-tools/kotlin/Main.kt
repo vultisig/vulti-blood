@@ -56,7 +56,7 @@ fun main() {
                 val world = w
                 val (first, last) = w.vaults[name]!!
                 val s = VaultSession(Slot(name), last?.contents?.entries ?: first, { world.now / 1000 })
-                last?.contents?.pending?.forEach { s.propose(Entry("", it.host, it.username, it.password, it.notes, false, it.savedAt, it.savedAt, false, agentChange = it.agentChange)) }
+                last?.let(s::carryOn)
                 w.vaults[name] = first to s
                 w.session = s
             }

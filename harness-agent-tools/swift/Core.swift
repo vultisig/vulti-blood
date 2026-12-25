@@ -33,13 +33,17 @@ actor VaultSession {
 
     init(name: String, entries: [Entry]) { Self.unlocks += 1; unlock = Self.unlocks; stored = Stored(vaultPublicKey: Data(name.utf8)); all = entries }
 
+    /// The same vault unlocked again: what waited still does, each under its own record.
+    func carryOn(_ last: VaultSession) async { (waiting, records) = await last.waits }
+    private var waits: ([PendingSave], Int) { (waiting, records) }
+
     private func matching(_ p: PendingSave) -> [String] {
         guard let site = siteOfLogin(host: p.host) else { return [] }
         return all.filter { !$0.deleted && $0.retiredAt == 0 && $0.item == nil && $0.file == nil && $0.passkey == nil
             && siteOfLogin(host: $0.host) == site && $0.username.utf8.elementsEqual((p.editOf ?? p.username).utf8) }.map(\.id)
     }
 
-    /// `over`: only over what the vault still has (from 4103ac9 on; the commits before it never give one).
+    /// `over`: only over what the vault still has (from 5bd88c5 on; the commits before it never give one).
     func save(_ e: Entry, over read: Entry? = nil) throws {
         if let read, all.first(where: { $0.id == read.id }) != read { throw ChangedMeanwhile() }
         if let i = all.firstIndex(where: { $0.id == e.id }) { all[i] = e } else { all.append(e) }

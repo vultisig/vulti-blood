@@ -235,9 +235,7 @@ impl World {
                 self.sessions += 1;
                 let s = self.vaults.get_mut(&name).unwrap();
                 s.number = self.sessions;
-                // As the other two make a session again.
-                s.records = (1..=s.waiting.len() as u64).collect();
-                s.last = s.waiting.len() as u64;
+                // A save keeps its record over a lock, as in the engine: the tools know a rotation's by it.
                 self.open = Some(name);
             }
             "lock" => {
