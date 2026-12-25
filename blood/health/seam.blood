@@ -74,7 +74,7 @@ pub fn vb_health_change_password_url(host_utf8: [u8], mut out: [u8]) -> i32 {
 pub fn vb_health_estimate_bits(password_utf8: [u8], mut out: [u8]) -> i32 {
     let .Some(password) = text(password_utf8) else { return NONE }
     let b: Vec<u8> = []
-    b.push_u64_le(health.estimate_bits(password, [], health.Lists.new()))
+    b.push_u64_le(health.estimate_bits(password, []))
     std.text.zeroize(mut password)
     put(b, mut out)
 }

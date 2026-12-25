@@ -1,0 +1,73 @@
+// The operations of `health` in loops of their own, on inputs read once, for
+// harness-health's bin/health-speed.rs. scripts/bench-lib.sh puts it beside a
+// copy of the package. In the seam's namespace for its readers.
+namespace health.seam
+
+/// 1 breach_prefix, 2 breach_count, 3 change_password_url, 4 estimate_bits.
+/// Gives a count of what came out, and in `ns` the time of the loop.
+@export("vbb_text")
+pub fn vbb_text(op: i64, times: u64, a: [u8], b: [u8], mut ns: [u8]) -> u64 {
+    let .Some(x) = text(a) else { return 0 }
+    let .Some(y) = text(b) else { return 0 }
+    let start = std.perf.now_ns()
+    let n = if op == 1 {
+        prefixes(times, x)
+    } else if op == 2 {
+        counts(times, x, y)
+    } else if op == 3 {
+        urls(times, x)
+    } else {
+        bits(times, x)
+    }
+    std.bytes.store_u64_le_slice(mut ns, 0, std.perf.now_ns() - start)
+    n
+}
+
+@inline(never)
+fn prefixes(times: u64, x: str) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { n = n + health.breach_prefix(x).len().black_box() }
+    n
+}
+@inline(never)
+fn counts(times: u64, x: str, y: str) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { n = n + health.breach_count(x, y).black_box() }
+    n
+}
+@inline(never)
+fn urls(times: u64, x: str) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { if health.change_password_url(x) is .Some(u) { n = n + u.len().black_box() } }
+    n
+}
+@inline(never)
+fn bits(times: u64, x: str) -> u64 {
+    let n: u64 = 0
+    for _ in 0..times { n = n + health.estimate_bits(x, []).black_box() }
+    n
+}
+
+/// 1 breach_prefixes, 2 analyze, 3 analyze_with_usage.
+@export("vbb_entries")
+pub fn vbb_entries(op: i64, times: u64, entries: [u8], now: u64, ranges: [u8], usage: [u8], mut ns: [u8]) -> u64 {
+    let .Some(list) = entries_of(entries) else { return 0 }
+    let .Some(replies) = ranges_of(ranges) else { return 0 }
+    let .Some(records) = records_of(usage) else { return 0 }
+    let summary = health.usage.summary(records, now)
+    let n: u64 = 0
+    let start = std.perf.now_ns()
+    for _ in 0..times {
+        n = n + if op == 1 {
+            health.breach_prefixes(list).len()
+        } else if op == 2 {
+            count_of(health.analyze(list, now, replies))
+        } else {
+            count_of(health.analyze_with_usage(list, now, replies, summary))
+        }
+    }
+    std.bytes.store_u64_le_slice(mut ns, 0, std.perf.now_ns() - start)
+    n
+}
+
+fn count_of(r: health.Report) -> u64 { r.logins.len() + r.weak.to_u64() + r.checked.to_u64() + 1 }

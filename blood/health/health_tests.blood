@@ -1,8 +1,8 @@
 // The tests of health.rs, in its order.
 namespace health
 
-fn weak(pw: str) -> bool { weak_line(pw, [], Lists.new()).is_some() }
-fn bits(pw: str) -> u64 { estimate_bits(pw, [], Lists.new()) }
+fn weak(pw: str) -> bool { weak_line(pw, []).is_some() }
+fn bits(pw: str) -> u64 { estimate_bits(pw, []) }
 
 fn made_of(unit: str, chars: u64) -> str { std.text.repeat(unit, chars / unit.len() + 1) }
 
@@ -55,7 +55,7 @@ const NOW: u64 = 1800000000
 const DAY: u64 = 86400
 
 test "generated passwords measure as the generator says" {
-    assert genpass.human_duration(guess_secs("BridgeOrbitTiger482!", [], Lists.new())) == "11 years"
+    assert genpass.human_duration(guess_secs("BridgeOrbitTiger482!", [])) == "11 years"
     assert !weak("BridgeOrbitTiger482!")
     // The generator's own options: two words need the digits and the
     // special character, three pass bare.
@@ -86,7 +86,7 @@ test "strong passwords" {
         "x7#Kp9!vQ2$$m", "correct horse battery staple", "Tr0ub4dor&3xQ", "hT8@qL2!zR5w", "9fK2mX7pQ4vB8nL3",
     ]
     for pw in some { assert !weak(pw) }
-    assert (weak_line("password", [], Lists.new()) ?? "").contains("under a second")
+    assert (weak_line("password", []) ?? "").contains("under a second")
 }
 
 test "passwords that only look strong" {
@@ -138,7 +138,6 @@ test "passwords that only look strong" {
 }
 
 test "every build scores the same" {
-    let lists = Lists.new()
     let some: Vec<(str, u64, u64)> = [
         ("Tr0ub4dor&3xQ", 60098237, 4785658203079546591),
         ("BridgeOrbit4!", 33938550, 4673338502515171978),
@@ -146,8 +145,8 @@ test "every build scores the same" {
         ("\u{d6}lkanne", 36539203, 4684547163647240033),
     ]
     for p in some {
-        assert estimate_bits(p.0, [], lists) == p.1
-        assert guess_secs(p.0, [], lists).to_bits() == p.2
+        assert estimate_bits(p.0, []) == p.1
+        assert guess_secs(p.0, []).to_bits() == p.2
     }
     assert std.f64.is_finite(exp2(0xffffffffffffffff))
 }
@@ -201,10 +200,9 @@ test "digits a generator drew in a row do not make it weak" {
 }
 
 test "a word costs what the list says" {
-    let lists = Lists.new()
-    for w in lists.bip39.items_view() {
+    for w in genpass.word_list().items_view() {
         let up = std.text.ascii_upper_str(w[..1].clone())
-        let cost = estimate_bits("$up${w[1..]}", [], lists)
+        let cost = estimate_bits("$up${w[1..]}", [])
         assert cost <= 12 * BIT && cost > 12 * BIT - BIT / 50
     }
 }

@@ -23,6 +23,8 @@
 //! `Lib` is for one thread (its trap record is the thread's): a second
 //! thread loads its own with `Lib::load`, which gives the same library.
 
+pub mod speed;
+
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::ffi::{c_char, c_int, c_void, CStr, CString};

@@ -1,0 +1,99 @@
+common-as-bip39
+health.blood
+{ 1 + (slot & 1) }
+{ 1 }
+
+twelve-letters
+health.blood
+const MAX_WORD: u64 = 13
+const MAX_WORD: u64 = 12
+
+base-26
+health.blood
+number * 27 +
+number * 26 +
+
+backwards-is-forwards
+health.blood
+let at = listed(word[1])
+let at = listed(word[0])
+
+no-bit-for-backwards
+health.blood
+word_bits(at) + BIT + case_bits
+word_bits(at) + case_bits
+
+backwards-with-digits
+health.blood
+} else if w == .Plain {
+} else {
+
+two-letters-are-a-word
+health.blood
+if len < 3 { continue }
+if len < 4 { continue }
+
+common-word-in-the-shape
+health.blood
+let known = listed(word[0]) == 1
+let known = listed(word[0]) != 0
+
+one-keyboard
+health.blood
+ASCII_KEYS[keyboard * 128 + c.to_u64()] } else
+ASCII_KEYS[c.to_u64()] } else
+
+no-keys-past-ascii
+health.blood
+else { key(keyboard, c) })
+else { 0 })
+
+walks-of-four
+health.blood
+(turns == 0 && len >= 3)
+(turns == 0 && len > 3)
+
+runs-of-four
+health.blood
+for len in 3..run + 1 { least
+for len in 4..run + 1 { least
+
+prefix-of-other-bits
+health.blood
+std.bytes.load_u32_be(hash, 0) >> 12
+std.bytes.load_u32_be(hash, 0) >> 11
+
+small-hex
+health.blood
+'A' - 10 + d
+'a' - 10 + d
+
+prefixes-not-sorted
+health.blood
+    all.sort()\n
+\n
+
+prefixes-twice
+health.blood
+    all.dedup()\n
+\n
+
+line-end-kept
+health.blood
+        while from < to && is_space(body[to - 1]) { to = to - 1 }\n
+\n
+
+last-line-lost
+health.blood
+    while at < body.len() {\n        let from = at
+    while at + 40 < body.len() {\n        let from = at
+
+a-year-is-one-more
+health.blood
+> OLD_AFTER_SECS
+>= OLD_AFTER_SECS
+
+empty-counts-as-checked
+health.blood
+!e.file && !e.password.is_empty()
+!e.file

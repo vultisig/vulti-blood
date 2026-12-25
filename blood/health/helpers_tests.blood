@@ -19,6 +19,36 @@ test "the word list is whole" {
     assert list.contains_str("abandon") && list.contains_str("zoo") && !list.contains_str("")
 }
 
+fn as_number(w: str) -> u64 {
+    let n: u64 = 0
+    for c in w.chars() { n = longer(n, c) }
+    n
+}
+
+test "the table holds the words of both lists and no other" {
+    let bip39 = genpass.word_list()
+    let both: u64 = 0
+    for w in bip39.items_view() { assert listed(as_number(w)) == 1 }
+    let common = genpass.set_of(COMMON)
+    for w in common.items_view() {
+        let known = bip39.contains_str(w)
+        if known { both = both + 1 }
+        assert w.len() <= MAX_WORD && listed(as_number(w)) == (if known { 1 } else { 2 })
+    }
+    let held: u64 = 0
+    for s in WORD_SLOTS { if s != 0 { held = held + 1 } }
+    assert held == bip39.len() + common.len() - both
+    assert listed(as_number("zzzzzzzzzzzzz")) == 0 && listed(as_number("a")) == 0
+}
+
+test "every ASCII character is where the keyboards have it" {
+    for keyboard in 0u64..3 {
+        for c in 0u32..128 { assert ASCII_KEYS[keyboard * 128 + c.to_u64()] == key(keyboard, c) }
+    }
+    assert ASCII_KEYS['q'] == 2 * 64 + 1 && ASCII_KEYS[128 + 'y'] == 4 * 64 + 1 && ASCII_KEYS[2 * 128 + '1'] == 64 + 1
+    assert key(2, 0xe9) == 64 + 2 && ASCII_KEYS[0] == 0
+}
+
 test "crack time wording" {
     assert genpass.human_duration(0.2) == "under a second"
     assert genpass.human_duration(1.0) == "1 second"

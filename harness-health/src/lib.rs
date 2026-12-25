@@ -79,7 +79,7 @@ fn text(b: &[u8]) -> Option<&str> {
     std::str::from_utf8(b).ok()
 }
 
-fn entries_of(b: &[u8]) -> Option<Vec<Entry>> {
+pub fn entries_of(b: &[u8]) -> Option<Vec<Entry>> {
     let mut r = Reader::new(b);
     let mut out = Vec::new();
     for _ in 0..r.count()? {
@@ -88,7 +88,7 @@ fn entries_of(b: &[u8]) -> Option<Vec<Entry>> {
     r.finished().then_some(out)
 }
 
-fn ranges_of(b: &[u8]) -> Option<HashMap<String, String>> {
+pub fn ranges_of(b: &[u8]) -> Option<HashMap<String, String>> {
     let mut r = Reader::new(b);
     let mut out = HashMap::new();
     for _ in 0..r.count()? {
@@ -97,7 +97,7 @@ fn ranges_of(b: &[u8]) -> Option<HashMap<String, String>> {
     r.finished().then_some(out)
 }
 
-fn records_of(b: &[u8]) -> Option<Vec<(u8, usage::Record)>> {
+pub fn records_of(b: &[u8]) -> Option<Vec<(u8, usage::Record)>> {
     let mut r = Reader::new(b);
     let mut out = Vec::new();
     for _ in 0..r.count()? {

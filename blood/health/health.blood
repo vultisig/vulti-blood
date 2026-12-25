@@ -44,13 +44,21 @@ pub const WEAK_BELOW_SECS: f64 = 7.0 * 3600.0
 /// list stays short for a vault that is looked after.
 pub const OLD_AFTER_SECS: u64 = 365 * 86400
 
-/// The word lists, looked up by word. The Rust builds each once per process
-/// behind a `OnceLock`; Blood has no global that is filled at run time, so
-/// whoever scores passwords makes them once and passes them down.
-pub struct Lists { bip39: Set<str>, common: Set<str> }
+/// A word as table.blood has it: `number` with one letter (`a` to `z`) more
+/// at its end.
+@inline(always) @overflow(wrap)
+fn longer(number: u64, letter: u32) -> u64 { number * 27 + (letter - 96).to_u64() }
 
-pub fn Lists.new() -> Lists {
-    Lists { bip39: genpass.word_list(), common: genpass.set_of(COMMON) }
+/// Where a word (as a number, of `MAX_WORD` letters at most) is: 1 in the
+/// BIP-39 list, 2 in `COMMON` alone, 0 in neither. The Rust fills two hash
+/// sets once per process, behind a `OnceLock`; Blood has no global that is
+/// filled at run time, and sets made at every call take longer than a
+/// password's score.
+@inline(always) @overflow(wrap)
+fn listed(number: u64) -> u64 {
+    let h = number * WORD_MIX
+    let slot = WORD_SLOTS[((h >> 24) + WORD_SHIFTS[h >> 54].to_u64()) & 4095]
+    if slot >> 1 == number { 1 + (slot & 1) } else { 0 }
 }
 
 /// How long guessing a password takes (on average) if a site's password
@@ -65,16 +73,16 @@ pub fn Lists.new() -> Lists {
 /// generator always sets), so a password the generator made keeps its own.
 /// That words were chosen for their meaning (`AppleOrangeLemon`) cannot be
 /// told from the draw that gives them.
-fn guess_secs(password: str, own: [Vec<u32>], lists: Lists) -> f64 {
-    let estimate = exp2(estimate_bits(password, own, lists)) / 2.0 / genpass.PROPER_GUESSES_PER_SEC
-    let .Some(style) = vulti_style(password, lists) else { return estimate }
+fn guess_secs(password: str, own: [Vec<u32>]) -> f64 {
+    let estimate = exp2(estimate_bits(password, own)) / 2.0 / genpass.PROPER_GUESSES_PER_SEC
+    let .Some(style) = vulti_style(password) else { return estimate }
     let made = genpass.crack_times(style).proper_secs
     if made < estimate { made } else { estimate }
 }
 
 /// The detail's line for `password` if it is weak.
-fn weak_line(password: str, own: [Vec<u32>], lists: Lists) -> Option<str> {
-    let secs = guess_secs(password, own, lists)
+fn weak_line(password: str, own: [Vec<u32>]) -> Option<str> {
+    let secs = guess_secs(password, own)
     if secs >= WEAK_BELOW_SECS { return .None }
     let d = genpass.human_duration(secs)
     let about = if d.starts_with("under") { "" } else { "about " }
@@ -83,7 +91,7 @@ fn weak_line(password: str, own: [Vec<u32>], lists: Lists) -> Option<str> {
 
 /// The generator's shape: capitalised BIP-39 words, then optionally three
 /// digits, then optionally one of `genpass.is_special`.
-fn vulti_style(pw: str, lists: Lists) -> Option<genpass.PasswordStyle> {
+fn vulti_style(pw: str) -> Option<genpass.PasswordStyle> {
     let rest: [u8] = pw
     let special = rest.len() > 0 && genpass.is_special(rest[rest.len() - 1])
     if special { rest = rest[..rest.len() - 1] }
@@ -99,10 +107,10 @@ fn vulti_style(pw: str, lists: Lists) -> Option<genpass.PasswordStyle> {
     for i in 1..=rest.len() {
         if i == rest.len() || std.text.is_ascii_upper(rest[i]) {
             if i - start > MAX_WORD { return .None }
-            let w: [u8; 14] = [0; 14]
-            for k in start..i { w[k - start] = std.text.ascii_lower(rest[k]) }
-            let known = lists.bip39.contains_bytes(w[..i - start])
-            std.mem.volatile_zero_slice(mut w)
+            let word: [u64; 1] = [0]
+            for k in start..i { word[0] = longer(word[0], std.text.ascii_lower(rest[k]).to_u32()) }
+            let known = listed(word[0]) == 1
+            std.mem.volatile_zero_slice(mut word)
             if !known { return .None }
             if count == 255 { return .None }
             count = count + 1
@@ -178,19 +186,11 @@ fn class_bits(c: u32) -> u64 {
     }
 }
 
-/// No word in the lists is longer.
-const MAX_WORD: u64 = 14
+/// No word in the lists is longer (the Rust says 14, and finds none of 14).
+const MAX_WORD: u64 = 13
 
-/// Bits for picking a word from the lists, if it is there.
-fn Lists.bits(l: Lists, word: [u8]) -> Option<u64> {
-    if l.bip39.contains_bytes(word) {
-        .Some(log2(2048))
-    } else if l.common.contains_bytes(word) {
-        .Some(log2(COMMON_SIZE))
-    } else {
-        .None
-    }
-}
+/// Bits for picking a word that is `listed`.
+fn word_bits(at: u64) -> u64 { if at == 1 { log2(2048) } else { log2(COMMON_SIZE) } }
 
 /// How a word can be written: as it is, or with digits for letters, `1`,
 /// `!` and `|` for an `i` or for an `l`.
@@ -269,6 +269,17 @@ fn key(keyboard: u64, c: u32) -> i32 {
         }
     }
     0
+}
+
+/// `key` of every ASCII character: 128 for each keyboard.
+const ASCII_KEYS: [i32; 384] = ascii_keys()
+
+fn ascii_keys() -> [i32; 384] {
+    let all: [i32; 384] = [0; 384]
+    for keyboard in 0u64..3 {
+        for c in 0u32..128 { all[keyboard * 128 + c.to_u64()] = key(keyboard, c) }
+    }
+    all
 }
 
 /// A step from a key to the one beside it, or in the next row; .None for
@@ -407,12 +418,14 @@ fn written(piece: [u32], word: [u32]) -> Option<u64> {
 /// Bits of the cheapest way to build `pw` (its first `MAX_SCORED`
 /// characters) from the pieces listed at the top of this file, in 2^-20ths
 /// (`BIT`). `own` is what `own_words` gives for its login.
-pub fn estimate_bits(pw: str, own: [Vec<u32>], lists: Lists) -> u64 {
+pub fn estimate_bits(pw: str, own: [Vec<u32>]) -> u64 {
     let chars = scored(pw)
     let low = lower(chars)
     let n = chars.len()
     let keys: Vec<i32> = Vec.with_capacity(3 * n)
-    for keyboard in 0u64..3 { for c in low { keys.push(key(keyboard, c)) } }
+    for keyboard in 0u64..3 { for c in low {
+            keys.push(if c < 128 { ASCII_KEYS[keyboard * 128 + c.to_u64()] } else { key(keyboard, c) })
+        }  }
     // The least for the characters from each on; filled from the end.
     let best: Vec<u64> = Vec.filled(n + 1, 0)
     // How far the text from each place on goes on like that from `i` on, as
@@ -424,7 +437,7 @@ pub fn estimate_bits(pw: str, own: [Vec<u32>], lists: Lists) -> u64 {
         // One character on its own.
         let single = class_bits(chars[i])
         let least = single + best[i + 1]
-        words(chars[i..], low[i..], own, lists, best[i..], mut least)
+        words(chars[i..], low[i..], own, best[i..], mut least)
 
         // A year, 1900 to 2099, or a date.
         let rest: [u32] = low[i..]
@@ -527,30 +540,33 @@ fn all(s: [u32], c: u32) -> bool {
 
 /// The words that start `chars` (`low`: lowercase). `best[len]` is the least
 /// for what follows the first `len` characters.
-fn words(chars: [u32], low: [u32], own: [Vec<u32>], lists: Lists, best: [u64], mut least: u64) {
+fn words(chars: [u32], low: [u32], own: [Vec<u32>], best: [u64], mut least: u64) {
     // From the lists; or one backwards, with no digits for letters (`Trap4`
     // is not `apart`).
-    let word: [u8; 14] = [0; 14]
-    let turned: [u8; 14] = [0; 14]
+    // Forwards and backwards.
+    let word: [u64; 2] = [0; 2]
     for w in WRITINGS {
+        word = [0; 2]
+        // 27 to the power of the letters so far.
+        let place: u64 = 1
         for k in 0..std.num.min(low.len(), MAX_WORD) {
             let c = w.read(low[k])
             if !is_lower(c) { break }
-            word[k] = c.to_u8()
+            word[0] = longer(word[0], c)
+            word[1] = word[1] + (c - 96).to_u64() * place
+            place = place * 27
             let len = k + 1
             if len < 3 { continue }
-            if lists.bits(word[..len]) is .Some(b) {
-                least = std.num.min(least, w.bits() + b + case_bits(chars[..len]) + best[len])
+            let at = listed(word[0])
+            if at != 0 {
+                least = std.num.min(least, w.bits() + word_bits(at) + case_bits(chars[..len]) + best[len])
             } else if w == .Plain {
-                for j in 0..len { turned[j] = word[len - 1 - j] }
-                if lists.bits(turned[..len]) is .Some(b) {
-                    least = std.num.min(least, b + BIT + case_bits(chars[..len]) + best[len])
-                }
+                let at = listed(word[1])
+                if at != 0 { least = std.num.min(least, word_bits(at) + BIT + case_bits(chars[..len]) + best[len]) }
             }
         }
     }
     std.mem.volatile_zero_slice(mut word)
-    std.mem.volatile_zero_slice(mut turned)
     // One of the login's own, as if from a list of 32.
     for w in own {
         let len = w.len()
@@ -575,11 +591,23 @@ fn sha1_hex(password: str) -> str {
 
 /// What a breach check sends for `password`: the first five hex characters
 /// of its SHA-1 (`GET https://api.pwnedpasswords.com/range/<prefix>`).
-pub fn breach_prefix(password: str) -> str {
-    let hash = sha1_hex(password)
-    let prefix = hash[..5].clone()
-    std.text.zeroize(mut hash)
-    prefix
+pub fn breach_prefix(password: str) -> str { prefix_text(prefix_of(password)) }
+
+/// The first five hex characters of the SHA-1 as a number.
+fn prefix_of(password: str) -> u32 {
+    let hash = std.crypto.sha1(password)
+    let first = std.bytes.load_u32_be(hash, 0) >> 12
+    std.mem.volatile_zero(mut hash)
+    first
+}
+
+fn prefix_text(prefix: u32) -> str {
+    let hex: [u8; 5] = [0; 5]
+    for i in 0u32..5 {
+        let d = (prefix >> (16 - 4 * i) & 15).to_u8()
+        hex[i.to_u64()] = if d < 10 { '0' + d } else { 'A' - 10 + d }
+    }
+    try { std.bytes.to_str_ascii(hex)? } catch { std.Malformed { .. } => "" }
 }
 
 /// A reply is read this far (bytes): twenty times the longest there is.
@@ -604,7 +632,7 @@ pub fn breach_count(password: str, range: str) -> u64 {
     let at: u64 = 0
     while at < body.len() {
         let from = at
-        while at < body.len() && body[at] != '\n' { at = at + 1 }
+        at = std.bytes.find_byte(body, at, body.len(), '\n')
         let to = at
         at = at + 1
         while from < to && is_space(body[from]) { from = from + 1 }
@@ -698,10 +726,14 @@ fn is_login(e: vault.Entry) -> bool {
 
 /// The prefixes a breach check asks for, one per distinct password, sorted.
 pub fn breach_prefixes(entries: [vault.Entry]) -> Vec<str> {
-    let out: Vec<str> = []
-    for e in entries { if is_login(e) { out.push(breach_prefix(e.password)) } }
-    out.sort()
-    out.dedup()
+    // As numbers they sort as their texts do.
+    let all: Vec<u32> = []
+    // By place: `for e in entries` copies each.
+    for i in 0..entries.len() { if is_login(entries[i]) { all.push(prefix_of(entries[i].password)) } }
+    all.sort()
+    all.dedup()
+    let out: Vec<str> = Vec.with_capacity(all.len())
+    for p in all { out.push(prefix_text(p)) }
     out
 }
 
@@ -709,6 +741,7 @@ pub fn breach_prefixes(entries: [vault.Entry]) -> Vec<str> {
 /// `ranges` holds the breach check's replies by prefix; a prefix that is
 /// missing (check off, or its fetch failed) counts as not breached.
 pub fn analyze(entries: [vault.Entry], now: u64, ranges: std.BTreeMap<str, str>) -> Report {
+    if entries.is_empty() { return Report {} }
     analyze_with_usage(entries, now, ranges, usage.Summary.new())
 }
 
@@ -722,6 +755,7 @@ pub fn analyze_with_usage(
     ranges: std.BTreeMap<str, str>,
     usage: usage.Summary,
 ) -> Report {
+    if entries.is_empty() { return Report {} }
     // Unused needs half a year of counting first.
     let counting = match usage.since {
         .Some(s) => std.u64.saturating_sub(now, s) >= health.usage.UNUSED_AFTER_SECS,
@@ -747,7 +781,6 @@ pub fn analyze_with_usage(
     // Each distinct password is scored and looked for once.
     let known: Vec<Option<Known>> = []
     for _ in 0..uses.len() { known.push(.None) }
-    let lists = Lists.new()
     let report = Report { checked: logins.len().to_u32() }
     for i in logins {
         let e: view vault.Entry = entries[i]
@@ -757,12 +790,12 @@ pub fn analyze_with_usage(
                 .Some(r) => breach_count(e.password, r),
                 .None => 0,
             }
-            known[distinct[i]] = .Some(Known { weak: weak_line(e.password, [], lists), breaches })
+            known[distinct[i]] = .Some(Known { weak: weak_line(e.password, []), breaches })
         }
         let k = known[distinct[i]].clone() ?? Known { weak: .None, breaches: 0 }
         // And again for a login whose own site or username is in it.
         let own = own_words(e)
-        let weak = if own.is_empty() { k.weak.clone() } else { weak_line(e.password, own, lists) }
+        let weak = if own.is_empty() { k.weak.clone() } else { weak_line(e.password, own) }
         let last = std.num.max(std.num.max(usage.last_used.get_cloned(e.id) ?? 0, e.updated_at), e.created_at)
         let unused = counting && std.u64.saturating_sub(now, last) > health.usage.UNUSED_AFTER_SECS
         let h = LoginHealth {
