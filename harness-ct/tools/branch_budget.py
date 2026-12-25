@@ -28,6 +28,11 @@ BUDGET = {
         "Scalar.sub": (0, ""), "Scalar.eq": (0, ""),
     },
 }
+# blood/shares holds a copy of blood/p384 (sync-copies.sh): the same budget,
+# but for what it does not use yet (k G by the table, Scalar.eq), which the
+# linker leaves out. Put them back when group_p384 calls times_base.
+UNUSED_IN_SHARES = {"add_base", "mul_base", "times_base", "Scalar.eq"}
+BUDGET["shares"] = {"p384." + f: v for f, v in BUDGET["p384"].items() if f not in UNUSED_IN_SHARES}
 
 port, libs = sys.argv[1], sys.argv[2:]
 bad = 0
@@ -51,7 +56,7 @@ for lib in libs:
     print(lib)
     for f, (allowed, what) in BUDGET[port].items():
         if f not in count:
-            print(f"  FAIL {f}: not a function of its own here (inlined): read its callers")
+            print(f"  FAIL {f}: not in this library (inlined, or not used): read its callers")
             bad += 1
         elif count[f] > allowed or div[f]:
             print(f"  FAIL {f}: {count[f]} conditional branches, {div[f]} divisions; allowed {allowed} ({what})")
