@@ -409,3 +409,28 @@ secret-lint does not see the select-to-branch case; `harness-ct/tools/branch_bud
 `harden-passkey-rpid`, `align-rules-delete` (Swift never compiled) and, when it exists,
 `harden-setup-roster`; the list at the top of `linux-all-modules.md` (shared harness code changed);
 the mcp-hang confirmation commands in `cloud/mcp-hang.md`.
+
+## Cloud state, 2026-12-25 11:27 UTC (coordinating session)
+
+Tips unchanged on the public repo since 10:55. Private, new: `vulti-wip/harden-merge-stamp` 2df18a7b
+(HELD: owner to choose a/b/c, `cloud/mcp-hang.md` 2a: mixed fleets, 24 fields newly wrong against 1,144
+mended with one of three devices updated; none wrong with all updated), `vulti-wip/harden-quick-race`
+d8799c36 (Kotlin 885bc1c run 99 of 99 on/off; Swift d8799c3 NOT compiled; the reachable fault is Mac and
+iPhone: `_quick` never cleared, quick.bin stays after Delete vault during a rebuild).
+`vulti-wip/align-agent` still b055451e, suites running (desktop off 446 passed).
+
+For the owner, new: on Mac and iPhone every Delete vault leaves ssh-root.bin and quick-memo.bin
+(by reading; key material, not changed). 2FA-while-locked lead: probable cause strips the code
+(harmless direction); loops still running. `harden-sync-tie` passes `reports/crypto/vault/stamp_tie.rs`.
+
+Blood primitives released at or under Rust's time: p384 (e9f45fc; one offered patch undecided),
+p256 80108a0, mlkem and mldsa 8f97e2f, frost bbc9171; keys and xchacha to come. Residue of the key
+after k G / k P went UP in p256 (24 to 32 of 32 bytes) and p384 (24 to 32 of 48): reviewers asked.
+unlock and cosign done for correctness (1a518e3); SLOW rows: unlock Ed25519 2.15, cosign enroll_part 3.2,
+shares Ed25519 2.4-2.7. cosign prove_holds leaves nonce and share where Rust clears them
+(cosign.md): acceptance case for scrub. `blood/shares` resync still in its gate (seed 2 clean).
+sync: logs, packed bytes, sketches, entry rules, reconcile and resolve written (338fdb8, 0c960a0);
+differential clean so far, broken copies running. Fork: scrub numbers 15b8a61; trap-wipe counts 68dddff.
+
+Needs a Mac, added: `vulti-wip/harden-quick-race` d8799c3 first (typecheck, harness, the new test);
+`harden-merge-stamp` harness on/off if the owner takes it.
