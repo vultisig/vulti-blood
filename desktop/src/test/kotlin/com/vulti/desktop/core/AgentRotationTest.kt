@@ -706,6 +706,24 @@ class AgentRotationTest : LoopbackHarness() {
         d.model.unlockedVault!!.propose(typed("shop.example", "me", "typed-there"))
         assertTrue("only the user may discard" in discarded(waiting().first { !it.agentChange }.record), "the browser's")
         assertEquals(2, waiting().size)
+        // The popup's Edit while Vulti is locked: held, and the extension then puts the new password into the page's form.
+        fun edited(password: String): uniffi.vulti_ffi.PendingSave {
+            d.lock()
+            assertEquals(mapOf<String, Any?>("ok" to true, "locked" to true), BrowserRequests.handle(mapOf("type" to "edit", "host" to "shop.example",
+                "username" to "me", "new_username" to "me2", "password" to password), d.model.browserActions, fromBrowser = true))
+            unlockHosted(d, a)
+            d.await("the edit in Review") { s -> s.pending.any { it.editOf != null } }
+            return waiting().single { it.editOf != null }
+        }
+        val edit = edited("the-site-has-it")
+        assertFalse(edit.keepsPassword)
+        assertTrue("only the user may discard" in discarded(edit.record), "an edit's")
+        d.model.unlockedVault!!.resolve(edit, uniffi.vulti_ffi.SaveResolution.Reject)
+        // One that leaves the password as it is.
+        val name = edited("password1")
+        assertTrue(name.keepsPassword)
+        tool(d, "vulti_settle_pending", mapOf("pending_id" to name.record, "action" to "discard"))
+        assertEquals(2, waiting().size)
     }
 
     /** A JSON-RPC id is the client's own: the app and the server agent return it as it was written. */

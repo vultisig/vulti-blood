@@ -2894,8 +2894,10 @@ Three more agent tools, all within the grant:
   each one's source) and its buttons. An agent's new password is kept only
   with `site_took_it`; an open rotation's is settled by commit or abort.
   Only the user may discard a save that a page may have had, as it could be
-  the only copy of what the site took: a browser's, one a rotation filled, or
-  an agent's whose rotation the app no longer knows. It stays in Review.
+  the only copy of what the site took: a browser's, an Edit with a new password
+  (the extension puts it into the page's form as it saves it, 8.4), one a
+  rotation filled, or an agent's whose rotation the app no longer knows. It
+  stays in Review.
   Reconcile matches a save to every login with its site and username, and
   an agent can change both on an allowed login. So the save of a rotation is
   the login's that it was made for, which the app knows for as long as it

@@ -772,6 +772,21 @@ enum AgentTest {
         let there = await d.waiting().count
         check(known.contains("only the user may discard") && unknown.contains("only the user may discard") && there == 1,
               "refused, before a lock and after")
+        // An Edit saved while locked: the extension puts its new password into
+        // the page's form as it saves it. One that keeps the password was in none.
+        for (password, keeps) in [("the-site-has-it", false), ("password1", true)] {
+            var edit = EntryList.new(site: "shop.example", username: "me2", password: password)
+            edit.host = "shop.example"
+            edit.editOf = "me"
+            edit.keepsPassword = keeps
+            _ = try await d.w.session?.propose(edit)
+            let record = await d.waiting().first { $0.editOf != nil }?.record ?? ""
+            let r = await d.call("vulti_settle_pending", ["pending_id": record, "action": "discard"])
+            let left = await d.waiting().count
+            check(!record.isEmpty && r.refused.contains("only the user may discard") == !keeps && left == (keeps ? 1 : 2),
+                  keeps ? "an edit that keeps the password is discarded" : "an edit's new password is not")
+            if !keeps, let p = await d.waiting().first(where: { $0.record == record }) { _ = try await d.w.session?.resolve(p, .reject) }
+        }
         await d.agent.end()
     }
 

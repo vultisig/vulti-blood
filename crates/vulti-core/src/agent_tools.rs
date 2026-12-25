@@ -143,6 +143,8 @@ pub struct Pending {
     pub password: Secret,
     /// An edit of a login, not a password alone.
     pub edit: bool,
+    /// An edit that leaves the password as it is.
+    pub keeps_password: bool,
     pub saved_at: u64,
     /// The logins it is for.
     pub matches: Vec<String>,
@@ -2273,9 +2275,10 @@ impl Run {
             }
         }
         // Discarded, it would be nowhere: an agent does not do that to one a page
-        // had. The browser's were typed into one; an agent's was in none only
-        // if its rotation is known still and says so.
-        if !keep && !p.edit && !p.retire {
+        // had. The browser's were typed into one, and an edit's goes from the
+        // extension into the page's form; an agent's was in none only if its
+        // rotation is known still and says so.
+        if !keep && !p.keeps_password && !p.retire {
             let held = self.held();
             let rotation = held.rotations.iter().find(|r| r.record == record);
             if rotation.is_none_or(Rotation::site_may_have_it) {

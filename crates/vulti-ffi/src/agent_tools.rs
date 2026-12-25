@@ -316,6 +316,7 @@ fn waiting(mut p: PendingSave) -> tools::Pending {
         username: p.username,
         password: Zeroizing::new(p.password),
         edit: p.edit_of.is_some(),
+        keeps_password: p.keeps_password,
         saved_at: p.saved_at,
         matches: p.matches,
         retire: p.retire,

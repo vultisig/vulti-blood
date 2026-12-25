@@ -17,6 +17,7 @@ struct Save {
     entry: Entry,
     /// An edit of this login, not a password alone.
     edit_of: Option<String>,
+    keeps_password: bool,
 }
 
 struct World {
@@ -105,6 +106,7 @@ impl World {
             username: s.entry.username.clone(),
             password: Zeroizing::new(s.entry.password.clone()),
             edit: s.edit_of.is_some(),
+            keeps_password: s.keeps_password,
             saved_at: s.entry.updated_at,
             matches: match &s.edit_of {
                 Some(id) => vec![id.clone()],
@@ -129,6 +131,7 @@ impl World {
             record: record.clone(),
             entry,
             edit_of: None,
+            keeps_password: false,
         });
         record
     }
@@ -1785,9 +1788,14 @@ fn only_the_user_discards_what_a_page_may_have_had() {
     let mut w = World::allowed(vec![shop()], &["shop"]);
     let typed = w.propose(login("", "shop.example", "me", "typed-there"));
     discard(&mut w, &typed);
-    // An edit was in no page.
-    let edit = w.propose(shop());
+    // An edit's new password: the extension puts it into the page's form.
+    let edit = w.propose(login("", "shop.example", "me", "the-site-has-it"));
     w.waiting[1].edit_of = Some("shop".into());
+    let said = discard(&mut w, &edit);
+    assert!(said.contains("only the user may discard"), "{said}");
+    assert_eq!(w.waiting.len(), 2);
+    // One that leaves the password as it is was in no page.
+    w.waiting[1].keeps_password = true;
     let args = json!({"pending_id": edit, "action": "discard"});
     w.tool("vulti_settle_pending", args);
     assert_eq!(w.waiting.len(), 1);
