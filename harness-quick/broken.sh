@@ -1,0 +1,47 @@
+#!/bin/sh
+# Proves the harness can fail: builds deliberately broken copies of blood/quick
+# outside the repository's sources and runs the tests against each. Every one
+# must be caught.
+#   harness-quick/broken.sh <scratch folder> [copy ...]
+# VQ_PERCENT (default 2) of the differential counts.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+scratch=$1; shift
+[ $# -gt 0 ] || set -- dst step short_blob whole_code merge_passkey boundary extra_operation slot_key utf8
+export VQ_PERCENT="${VQ_PERCENT:-2}" VQ_DYLIB=0
+edit() { # file, old, new: the old text must be there once
+    python3 - "$src/$1" "$2" "$3" <<'PY'
+import sys
+p, old, new = sys.argv[1:]
+s = open(p).read()
+assert s.count(old) == 1, (p, old, s.count(old))
+open(p, "w").write(s.replace(old, new))
+PY
+}
+missed=0
+for name in "$@"; do
+    src=$scratch/$name/quick
+    rm -rf "$scratch/$name/quick"; mkdir -p "$src"
+    cp "$here"/../blood/quick/*.blood "$src"
+    case $name in
+        dst) edit quick.blood 'vulti/quick/v1/P256_XMD' 'vulti/quick/v2/P256_XMD' ;;
+        step) edit quick.blood 'const SLOT_STEP: u64 = 16' 'const SLOT_STEP: u64 = 8' ;;
+        short_blob) edit quick.blood 'if blob.len() < NONCE_LEN + AEAD_TAG { fail .Decrypt }' 'if blob.len() < NONCE_LEN + AEAD_TAG { fail .Malformed }' ;;
+        whole_code) edit quick.blood 'for c in mut named { keep_quick_code(mut c.totp) }' '' ;;
+        merge_passkey) edit quick.blood 'creds[i].username == replacing && creds[i].passkey.is_none()' 'creds[i].username == replacing' ;;
+        boundary) edit quick.blood '(4 + json + BUCKET - 1) / BUCKET * BUCKET' '(4 + json + BUCKET) / BUCKET * BUCKET' ;;
+        extra_operation) edit build.blood '        if names.contains(g.by_name[ni].name) { continue }
+' '' ;;
+        slot_key) edit quick.blood 'fn Slot.wipe(mut s: Slot) { std.mem.volatile_zero(mut s.key) }' 'fn Slot.wipe(mut s: Slot) { s.tag = "" }' ;;
+        utf8) edit sjson.blood 'whole = passed_over(src, at)' 'whole = std.json.scan_string_span(src, at, .Replace)' ;;
+        none) ;;
+        *) echo "no such copy: $name" >&2; exit 2 ;;
+    esac
+    VQ_SRC=$src VQ_OUT=$scratch/$name/lib "$here/build-blood.sh" > "$scratch/$name/build.txt" 2>&1 || { echo "$name: DOES NOT BUILD"; tail -5 "$scratch/$name/build.txt"; missed=1; continue; }
+    (cd "$here" && VQ_BLOOD_LIB_DIR=$scratch/$name/lib cargo test --offline --locked --no-fail-fast -- --nocapture --test-threads=1) > "$scratch/$name/test.txt" 2>&1 && caught=no || caught=yes
+    if ! grep -q '^test result:' "$scratch/$name/test.txt"; then echo "$name: THE TESTS DID NOT RUN"; missed=1; continue; fi
+    echo "$name: caught=$caught by: $(sed -n 's/^    \([a-z_]*\)$/\1/p' "$scratch/$name/test.txt" | sort -u | tr '\n' ' ')"
+    grep -Eo '[a-z_]+: cases=[0-9]+ compared=[0-9]+ mismatches=[1-9][0-9]*' "$scratch/$name/test.txt" | sed 's/^/    /' || true
+    [ $caught = yes ] || missed=1
+done
+exit $missed

@@ -662,24 +662,24 @@ fn named_to_json(named: [NamedCred], mut out: std.bytes.Bytes) {
 
 // -------------------------------------------------------------- the slots
 
-/// A slot: its lookup tag (hex) and its key. Whoever has one wipes it.
+/// A slot: its lookup tag (hex) and its key. Whoever has one wipes it. It is
+/// made where it stays (`mut slot`), never returned: a returned one leaves a
+/// copy of its key on the stack, which nothing wipes.
 struct Slot {
-    tag: str
-    key: [u8; 32]
+    tag: str = ""
+    key: [u8; 32] = [0; 32]
 }
 
 fn Slot.wipe(mut s: Slot) { std.mem.volatile_zero(mut s.key) }
 
 /// A lookup tag (hex) and a key from a key answer, under the caller's
 /// labels: HKDF-SHA256 with no salt.
-fn expand(z: [u8; 32], tag_info: [u8], key_info: [u8]) -> Slot {
+fn expand(z: [u8; 32], tag_info: [u8], key_info: [u8], mut slot: Slot) {
     let none: [u8; 0] = []
     let tag: [u8; 32] = [0; 32]
-    let slot = Slot { tag: "", key: [0; 32] }
     quick.xchacha.hkdf32(none, z, tag_info, mut tag)
     quick.xchacha.hkdf32(none, z, key_info, mut slot.key)
     slot.tag = std.enc.hex_str(tag)
-    slot
 }
 
 /// The key's answer for `input`: one hardware operation.
@@ -701,22 +701,23 @@ fn blind_z(input: [u8], dst: [u8], bad_input: Error, mut z: [u8; 32]) needs { De
 /// into a lookup tag (hex, 64 bytes into `tag`) and a key under the caller's
 /// labels. The quick tier and the vault slots both find things this way.
 pub fn blind_slot(input: [u8], dst: [u8], tag_info: [u8], key_info: [u8], bad_input: Error, mut tag: [u8], mut key: [u8; 32]) needs { DeviceKey } fails { Error } requires tag.len == 64 {
-    let slot = blind_input(input, dst, tag_info, key_info, bad_input)?
+    let slot = Slot {}
+    defer slot.wipe()
+    blind_input(input, dst, tag_info, key_info, bad_input, mut slot)?
     let t: [u8] = slot.tag
     let _ = std.slice.copy_bytes(mut tag, t)
     let _ = std.slice.copy_bytes(mut key, slot.key)
-    slot.wipe()
 }
 
-fn blind_input(input: [u8], dst: [u8], tag_info: [u8], key_info: [u8], bad_input: Error) -> Slot needs { DeviceKey } fails { Error } {
+fn blind_input(input: [u8], dst: [u8], tag_info: [u8], key_info: [u8], bad_input: Error, mut slot: Slot) needs { DeviceKey } fails { Error } {
     let z: [u8; 32] = [0; 32]
     defer std.mem.volatile_zero(mut z)
     blind_z(input, dst, bad_input, mut z)?
-    expand(z, tag_info, key_info)
+    expand(z, tag_info, key_info, mut slot)
 }
 
-fn derive_input(input: [u8]) -> Slot needs { DeviceKey } fails { Error } {
-    blind_input(input, H2C_DST, TAG_V1, KEY_V1, .BadHost)?
+fn derive_input(input: [u8], mut slot: Slot) needs { DeviceKey } fails { Error } {
+    blind_input(input, H2C_DST, TAG_V1, KEY_V1, .BadHost, mut slot)?
 }
 
 /// "name:" and the name.
@@ -729,10 +730,10 @@ fn name_input(name: str) -> std.bytes.Bytes {
 
 /// The slot for a bare site name. ':' cannot appear in a host name, so a
 /// name slot can never be the slot of a host.
-fn derive_name(name: str) -> Slot needs { DeviceKey } fails { Error } {
+fn derive_name(name: str, mut slot: Slot) needs { DeviceKey } fails { Error } {
     let input = name_input(name)
     defer input.zeroize()
-    derive_input(input.view_of())?
+    derive_input(input.view_of(), mut slot)?
 }
 
 /// A name's key answer: its name slot and its hosts' slots.
@@ -742,20 +743,19 @@ fn name_z(name: str, mut z: [u8; 32]) needs { DeviceKey } fails { Error } {
     blind_z(input.view_of(), H2C_DST, .BadHost, mut z)?
 }
 
-fn name_slot(z: [u8; 32]) -> Slot { expand(z, TAG_V1, KEY_V1) }
+fn name_slot(z: [u8; 32], mut slot: Slot) { expand(z, TAG_V1, KEY_V1, mut slot) }
 
 /// A host slot: from its name's key answer, the (normalised) host in the labels.
-fn host_slot(z: [u8; 32], host: str) -> Slot {
+fn host_slot(z: [u8; 32], host: str, mut slot: Slot) {
     let t = std.bytes.Bytes.with_capacity(HOST_TAG_V2.len() + host.len())
     t.push_str(HOST_TAG_V2)
     t.push_str(host)
     let k = std.bytes.Bytes.with_capacity(HOST_KEY_V2.len() + host.len())
     k.push_str(HOST_KEY_V2)
     k.push_str(host)
-    let slot = expand(z, t.view_of(), k.view_of())
+    expand(z, t.view_of(), k.view_of(), mut slot)
     t.zeroize()
     k.zeroize()
-    slot
 }
 
 fn norm(host: str) -> str needs { quick.sites.Psl } fails { Error } {
@@ -764,16 +764,16 @@ fn norm(host: str) -> str needs { quick.sites.Psl } fails { Error } {
 
 /// A host's slot: one key operation, on its name or, for an IP address, on
 /// the host.
-fn slot_for(host: str) -> Slot needs { DeviceKey, quick.sites.Psl } fails { Error } {
+fn slot_for(host: str, mut slot: Slot) needs { DeviceKey, quick.sites.Psl } fails { Error } {
     let h = norm(host)?
     match quick.sites.site_name(h) {
         .Some(name) => {
             let z: [u8; 32] = [0; 32]
             defer std.mem.volatile_zero(mut z)
             name_z(name, mut z)?
-            host_slot(z, h)
+            host_slot(z, h, mut slot)
         },
-        .None => derive_input(h)?,
+        .None => derive_input(h, mut slot)?,
     }
 }
 
@@ -985,8 +985,9 @@ fn Store.write_named(mut s: Store, slot: Slot, named: [NamedCred], mut rng: Rng)
 /// Logins for exactly this host, or none. One user approval. A whole code
 /// not kept on one device is left out.
 pub fn Store.get(s: Store, host: str) -> Option<Vec<Credential>> needs { DeviceKey, quick.sites.Psl } fails { Error } {
-    let slot = slot_for(host)?
+    let slot = Slot {}
     defer slot.wipe()
+    slot_for(host, mut slot)?
     let found = s.read_creds(slot)?
     match move found {
         .Some(list) => {
@@ -1055,8 +1056,9 @@ pub fn Store.find_with_files(s: Store, query: str) -> Vec<Found> needs { DeviceK
 }
 
 fn Store.read_name(s: Store, name: str) -> Vec<NamedCred> needs { DeviceKey } fails { Error } {
-    let slot = derive_name(name)?
+    let slot = Slot {}
     defer slot.wipe()
+    derive_name(name, mut slot)?
     let named: Vec<NamedCred> = s.read_named(slot)? ?? []
     for c in mut named { keep_quick_code(mut c.totp) }
     named
@@ -1065,8 +1067,9 @@ fn Store.read_name(s: Store, name: str) -> Vec<NamedCred> needs { DeviceKey } fa
 /// Replace all logins for this host (empty list removes it). One approval.
 /// Does not touch the name slot; `upsert` and `rebuild` do.
 pub fn Store.put(mut s: Store, host: str, creds: [Credential], mut rng: Rng) needs { DeviceKey, quick.sites.Psl } fails { Error } {
-    let slot = slot_for(host)?
+    let slot = Slot {}
     defer slot.wipe()
+    slot_for(host, mut slot)?
     s.write_creds(slot, creds, mut rng)?
 }
 
@@ -1094,8 +1097,9 @@ fn Store.save(mut s: Store, host: str, replacing: str, move cred: Credential, wh
     keep_quick_code(mut cred.totp)
     // A passkey's slot is its rpId's site, as in a rebuild (`group`).
     let h: str = if cred.passkey is .Some(p) { p.rp_id.clone() } else { host.clone() }
-    let slot = slot_for(h)?
+    let slot = Slot {}
     defer slot.wipe()
+    slot_for(h, mut slot)?
     let creds: Vec<Credential> = s.read_creds(slot)? ?? []
     defer wipe_creds(mut creds)
     if cred.passkey is .Some(pk) {
@@ -1142,8 +1146,9 @@ fn Store.save(mut s: Store, host: str, replacing: str, move cred: Credential, wh
 fn Store.save_name(mut s: Store, host: str, replacing: str, cred: Credential, whole: bool, mut rng: Rng) needs { DeviceKey, quick.sites.Psl } fails { Error } {
     let h = norm(host)?
     let .Some(name) = quick.sites.site_name(h) else { return }
-    let slot = derive_name(name)?
+    let slot = Slot {}
     defer slot.wipe()
+    derive_name(name, mut slot)?
     let named: Vec<NamedCred> = s.read_named(slot)? ?? []
     defer wipe_named(mut named)
     let at: Option<u64> = .None

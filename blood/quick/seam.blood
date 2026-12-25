@@ -386,7 +386,8 @@ fn call(op: i64, store: [u8], a: [u8], b: [u8], c: [u8], mut rng: quick.Rng, mut
 
 fn run(op: i64, store: [u8], a: [u8], b: [u8], c: [u8], random: [u8], mut out: [u8]) -> i64 needs { quick.DeviceKey, quick.sites.Psl } {
     let rng = quick.Rng.of(random)
-    let res = std.bytes.Bytes.new()
+    // Its room first: one that grows leaves its old copies behind.
+    let res = std.bytes.Bytes.with_capacity(out.len())
     defer res.zeroize()
     let r = try call(op, store, a, b, c, mut rng, mut res)
     if r is .Err(e) { return code(e) }

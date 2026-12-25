@@ -1,0 +1,320 @@
+//! What a call leaves in memory: every writable page of the process is
+//! searched, after the call, for the secrets it handled. The searched-for
+//! bytes are kept masked and the caller's own buffers are zeroed first, so a
+//! hit is a copy the library left. Registers are not looked at.
+//!
+//! It prints the counts (`--nocapture`). It asserts that the search sees a
+//! planted copy, that nothing is found before a call, that the heap is clean
+//! after one of Blood's, and the stack but for the software device key and the
+//! shared x-coordinate, which the P-256 copies leave there.
+#![cfg(target_os = "linux")]
+
+use vq_quick::*;
+use vulti_core::quick::{DeviceKey, SoftwareDeviceKey};
+
+extern "C" {
+    fn vq_key(what: i64, b: *const u8, bl: usize, p: *const u8, pl: usize, o: *mut u8, ol: usize) -> i64;
+    fn vq_key_generate(r: *const u8, rl: usize, o: *mut u8, ol: usize) -> i64;
+    fn vq_call(
+        op: i64, d: *const u8, dl: usize, s: *const u8, sl: usize, a: *const u8, al: usize,
+        b: *const u8, bl: usize, c: *const u8, cl: usize, r: *const u8, rl: usize, o: *mut u8, ol: usize,
+    ) -> i64;
+}
+
+const MASK: u8 = 0xa5;
+
+/// A secret, masked. Each half of it is looked for, 14 bytes or more.
+struct Needle {
+    name: &'static str,
+    masked: Vec<u8>,
+}
+
+fn mask(b: &[u8]) -> Vec<u8> {
+    b.iter().map(|x| std::hint::black_box(x ^ MASK)).collect()
+}
+
+fn zero(b: &mut [u8]) {
+    for x in b { unsafe { std::ptr::write_volatile(x, 0) } }
+}
+
+/// The dead stack below, overwritten.
+#[inline(never)]
+fn clear() {
+    std::hint::black_box(&mut [0u8; 1 << 20]);
+}
+
+/// How often a half of each needle is in writable memory: (this thread's
+/// stack, elsewhere). One pass over it all.
+#[inline(never)]
+fn count(needles: &[Needle]) -> Vec<(usize, usize)> {
+    let here = std::ptr::addr_of!(needles) as usize;
+    let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
+    let mut found = vec![(0, 0); needles.len()];
+    // Which needles' halves begin with a byte.
+    let mut starts = vec![vec![]; 256];
+    for (i, n) in needles.iter().enumerate() {
+        for part in n.masked.chunks(n.masked.len() / 2) { starts[usize::from(part[0] ^ MASK)].push((i, part)); }
+    }
+    for l in maps.lines() {
+        let mut w = l.split_whitespace();
+        let (range, perm) = (w.next().unwrap(), w.next().unwrap());
+        if !perm.starts_with("rw") || l.contains("[v") { continue; }
+        let (a, b) = range.split_once('-').unwrap();
+        let (a, b) = (usize::from_str_radix(a, 16).unwrap(), usize::from_str_radix(b, 16).unwrap());
+        for p in a..b {
+            let at = |i: usize| unsafe { std::ptr::read_volatile((p + i) as *const u8) };
+            for (i, part) in &starts[usize::from(at(0))] {
+                if p + part.len() <= b && part.iter().enumerate().all(|(k, m)| at(k) ^ MASK == *m) {
+                    if (a..b).contains(&here) { found[*i].0 += 1 } else { found[*i].1 += 1 }
+                }
+            }
+        }
+    }
+    found
+}
+
+/// `f` well below this frame, so that looking for what it left does not
+/// write over it.
+#[inline(never)]
+fn deep(f: &dyn Fn()) {
+    let below = std::hint::black_box([0u8; 1 << 16]);
+    f();
+    std::hint::black_box(&below);
+}
+
+/// Runs `call`, which zeroes the buffers it lends, once in this process if it
+/// is the one asked for (VQ_WIPES_WHAT), and counts what is left.
+fn after(what: &str, needles: &[Needle], call: impl Fn()) {
+    if std::env::var("VQ_WIPES_WHAT").as_deref() != Ok(what) { return; }
+    clear();
+    assert!(count(needles).iter().all(|n| *n == (0, 0)), "{what}: something is found before the call");
+    deep(&call);
+    let found = count(needles);
+    let line: String = needles.iter().zip(&found).map(|(n, (s, h))| format!(" {}={s}/{h}", n.name)).collect();
+    println!("{what} (halves, stack/elsewhere):{line}");
+    if what.starts_with("blood") {
+        assert!(found.iter().all(|(_, h)| *h == 0), "{what}: a secret is left on the heap");
+        // What the P-256 copies and the software key leave (reports/crypto/quick.md)
+        // is counted only; everything else is this package's own to wipe.
+        for (n, (s, _)) in needles.iter().zip(&found) {
+            assert!(*s == 0 || n.name.starts_with("device_key") || n.name.starts_with("z"), "{what}: {} is left on the stack", n.name);
+        }
+    }
+}
+
+const CALLS: &[&str] = &["blood generate", "blood ecdh", "blood get", "blood find_with_files", "blood passkeys", "blood upsert",
+    "blood rebuild", "rust ecdh", "rust get", "rust find_with_files", "rust upsert", "rust rebuild"];
+
+/// a * 2^256 mod p: a field element in Montgomery form, little-endian bytes.
+fn mont(a: &[u8; 32]) -> Vec<u8> {
+    let p: [u64; 4] = [u64::MAX, 0xffff_ffff, 0, 0xffff_ffff_0000_0001];
+    let mut x = [0u64; 4];
+    for i in 0..4 { x[3 - i] = u64::from_be_bytes(a[8 * i..8 * i + 8].try_into().unwrap()); }
+    for _ in 0..256 {
+        let top = x[3] >> 63;
+        for i in (1..4).rev() { x[i] = x[i] << 1 | x[i - 1] >> 63; }
+        x[0] <<= 1;
+        let (mut y, mut borrow) = (x, false);
+        for i in 0..4 {
+            let (d, b1) = y[i].overflowing_sub(p[i]);
+            let (d, b2) = d.overflowing_sub(borrow.into());
+            (y[i], borrow) = (d, b1 | b2);
+        }
+        if top == 1 || !borrow { x = y; }
+    }
+    x.iter().flat_map(|l| l.to_le_bytes()).collect()
+}
+
+fn reversed(b: &[u8]) -> Vec<u8> {
+    b.iter().rev().copied().collect()
+}
+
+struct Set {
+    key: Vec<u8>,
+    needles: Vec<Needle>,
+    entries: Vec<u8>,
+    cred: Vec<u8>,
+    random: Vec<u8>,
+}
+
+const H2C_DST: &[u8] = b"vulti/quick/v1/P256_XMD:SHA-256_SSWU_RO_";
+
+/// Made on another thread, whose stack is gone when it ends.
+fn set() -> Set {
+    use p256::hash2curve::GroupDigest;
+    let mut g = Gen(77);
+    let key = g.key();
+    let soft = SoftwareDeviceKey::from_bytes(key).unwrap();
+    let point = p256::NistP256::hash_from_bytes(&[b"name:github"], &[H2C_DST]).unwrap();
+    let z = soft.ecdh(&p256::PublicKey::from_affine(point.to_affine()).unwrap()).unwrap();
+    let (_, host_key) = rust::host_slot(&soft, "github.com");
+    let (_, name_key) = rust::blind_slot(&soft, b"name:github", H2C_DST, b"vulti/quick/tag/v1", b"vulti/quick/key/v1", OTHER).unwrap();
+    let (prk, _) = hkdf::Hkdf::<sha2::Sha256>::extract(None, &z);
+    let text = |g: &mut Gen| (0..28).map(|_| (b'a' + g.below(26) as u8) as char).collect::<String>();
+    let (password, notes, file_key) = (text(&mut g), text(&mut g), text(&mut g));
+    let private = g.bytes(32);
+    let pk = vulti_core::passkey::Passkey {
+        rp_id: "github.com".into(), credential_id: vec![1; 16], user_handle: vec![2], user_name: "jo".into(),
+        user_display_name: String::new(), private_key: private.clone(), created_at: 1,
+    };
+    let login = vulti_core::vault::Entry {
+        id: "a".into(), host: "github.com".into(), username: "jo".into(), password: password.clone(), notes: notes.clone(),
+        quick: true, ..Default::default()
+    };
+    let mut with_key = login.clone();
+    with_key.passkey = Some(pk.clone());
+    let mut file = login.clone();
+    (file.password, file.host) = (String::new(), String::new());
+    file.file = Some(vulti_core::blob::FileRef { label: "github".into(), name: "f".into(), key: file_key.clone(), ..Default::default() });
+    let entries = make::packed(&[login, with_key, file]);
+    let cred = serde_json::to_vec(&vulti_core::vault::Credential {
+        username: "jo".into(), password: password.clone(), notes: notes.clone(), ..Default::default()
+    }).unwrap();
+    let needle = |name, b: &[u8]| Needle { name, masked: mask(b) };
+    Set {
+        needles: vec![
+            needle("device_key", &key), needle("device_key_limbs", &reversed(&key)),
+            needle("z", &z), needle("z_limbs", &reversed(&z)), needle("z_montgomery", &mont(&z)),
+            needle("prk", &prk), needle("host_slot_key", &host_key), needle("name_slot_key", &name_key),
+            needle("password", password.as_bytes()), needle("notes", notes.as_bytes()), needle("file_key", file_key.as_bytes()),
+            needle("passkey", &private), needle("passkey_hex", hex::encode(&private).as_bytes()),
+        ],
+        key: mask(&key),
+        entries: mask(&entries),
+        cred: mask(&cred),
+        random: g.bytes(8000),
+    }
+}
+
+/// Buffers of the caller: filled from masked bytes, zeroed after.
+fn lend(masked: &[u8], room: &mut [u8]) -> usize {
+    for (r, m) in room.iter_mut().zip(masked) { unsafe { std::ptr::write_volatile(r, m ^ MASK) } }
+    masked.len()
+}
+
+#[test]
+fn what_is_left() {
+    // The Rust heap of making the set is in this process: a child makes it.
+    if std::env::var_os("VQ_WIPES_CHILD").is_none() {
+        let me = std::env::current_exe().unwrap();
+        let made = std::process::Command::new(&me).args(["--exact", "make_set", "--nocapture", "--ignored"]).env("VQ_WIPES_CHILD", "1").output().unwrap();
+        assert!(made.status.success());
+        let out = String::from_utf8(made.stdout).unwrap();
+        let line = out.lines().find_map(|l| l.split("SET ").nth(1)).unwrap();
+        let mut failed = Vec::new();
+        for what in CALLS {
+            let done = std::process::Command::new(&me).args(["--exact", "measure", "--nocapture", "--ignored"])
+                .env("VQ_WIPES_CHILD", line).env("VQ_WIPES_WHAT", what).output().unwrap();
+            let out = String::from_utf8_lossy(&done.stdout);
+            let said: Vec<&str> = out.lines().filter(|l| l.contains("halves, ")).collect();
+            println!("{}", said.join("\n"));
+            if !done.status.success() || said.len() != 1 { failed.push(*what); }
+        }
+        assert!(failed.is_empty(), "{failed:?}");
+    }
+}
+
+/// Everything masked, so no secret is in the pipe or the environment as it is
+/// (they are this test's own random bytes in any case).
+#[test]
+#[ignore = "run by what_is_left"]
+fn make_set() {
+    if std::env::var_os("VQ_WIPES_CHILD").is_none() { return; }
+    let s = set();
+    let mut parts = vec![hex::encode(&s.key), hex::encode(&s.entries), hex::encode(&s.cred), hex::encode(&s.random)];
+    for n in &s.needles { parts.push(format!("{}:{}", n.name, hex::encode(&n.masked))); }
+    println!("\nSET {}", parts.join(","));
+}
+
+#[test]
+#[ignore = "run by what_is_left"]
+fn measure() {
+    let Some(line) = std::env::var("VQ_WIPES_CHILD").ok().filter(|l| l.contains(',')) else { return };
+    let line: &'static str = Box::leak(line.into_boxed_str());
+    std::thread::Builder::new().stack_size(16 << 20).spawn(move || measure_here(line)).unwrap().join().unwrap();
+}
+
+fn measure_here(line: &'static str) {
+    let mut w = line.split(',');
+    let mut next = || hex::decode(w.next().unwrap()).unwrap();
+    let (key, entries, cred, random) = (next(), next(), next(), next());
+    let needles: Vec<Needle> = w.map(|p| { let (n, h) = p.split_once(':').unwrap(); Needle { name: n, masked: hex::decode(h).unwrap() } }).collect();
+    let mut k = [0u8; 32];
+    let mut room = vec![0u8; 1 << 16];
+    let mut out = vec![0u8; 1 << 16];
+    let (kp, rp, op) = (k.as_mut_ptr() as usize, room.as_mut_ptr() as usize, out.as_mut_ptr() as usize);
+    let k_of = || unsafe { std::slice::from_raw_parts_mut(kp as *mut u8, 32) };
+    let room_of = || unsafe { std::slice::from_raw_parts_mut(rp as *mut u8, 1 << 16) };
+    let out_of = || unsafe { std::slice::from_raw_parts_mut(op as *mut u8, 1 << 16) };
+
+    // The search sees a planted copy.
+    lend(&key, k_of());
+    let seen = count(&needles[..1])[0];
+    assert!(seen.0 >= 2, "a planted copy is not seen: {seen:?}");
+    zero(k_of());
+
+    // One call of the module with this key, its buffers zeroed after. The
+    // store comes back unmasked (it holds no secret in the clear).
+    let call = |op_: i64, store: &[u8], a: &[u8], b: &[u8], masked: &[u8], at_a: bool| -> Vec<u8> {
+        lend(&key, k_of());
+        let n = lend(masked, room_of());
+        let (a, b) = if at_a { (&room_of()[..n], b) } else { (a, &room_of()[..n]) };
+        let c = 0u64.to_le_bytes();
+        let r = unsafe {
+            vq_call(op_, k_of().as_ptr(), 32, store.as_ptr(), store.len(), a.as_ptr(), a.len(), b.as_ptr(), b.len(), c.as_ptr(), 8,
+                random.as_ptr(), random.len(), op as *mut u8, 1 << 16)
+        };
+        assert!(r > 8, "code {r}");
+        let got = if matches!(op_, REBUILD | UPSERT | PUT) { out_of()[8..r as usize].to_vec() } else { vec![] };
+        zero(k_of());
+        zero(room_of());
+        zero(out_of());
+        got
+    };
+    let store = call(REBUILD, b"", b"", b"", &entries, true);
+    after("blood generate", &needles[..2], || {
+        lend(&key, k_of());
+        unsafe { vq_key_generate(k_of().as_ptr(), 32, op as *mut u8, 64) };
+        zero(k_of());
+        zero(out_of());
+    });
+    // The peer: the point every lookup of this name multiplies.
+    use p256::elliptic_curve::sec1::ToSec1Point;
+    use p256::hash2curve::GroupDigest;
+    let point = p256::NistP256::hash_from_bytes(&[b"name:github"], &[H2C_DST]).unwrap();
+    let peer = p256::PublicKey::from_affine(point.to_affine()).unwrap();
+    let peer_bytes = peer.to_sec1_point(true).as_bytes().to_vec();
+    after("blood ecdh", &needles[..5], || {
+        lend(&key, k_of());
+        unsafe { vq_key(4, k_of().as_ptr(), 32, peer_bytes.as_ptr(), 33, op as *mut u8, 64) };
+        zero(k_of());
+        zero(out_of());
+    });
+    let host = b"github.com";
+    after("blood get", &needles, || { call(GET, &store, host, b"", b"", false); });
+    after("blood find_with_files", &needles, || { call(FIND_WITH_FILES, &store, b"github", b"", b"", false); });
+    after("blood passkeys", &needles, || { call(PASSKEYS, &store, host, b"", b"", false); });
+    after("blood upsert", &needles, || { call(UPSERT, &store, host, b"", &cred, false); });
+    after("blood rebuild", &needles, || { call(REBUILD, b"", b"", b"", &entries, true); });
+
+    // Rust, the module's own calls, for the key material (what it returns is
+    // the caller's, so logins are not looked for).
+    let parsed: vulti_core::quick::QuickStore = serde_json::from_slice(&store).unwrap();
+    let soft = |f: &dyn Fn(&SoftwareDeviceKey)| {
+        lend(&key, k_of());
+        let d = SoftwareDeviceKey::from_bytes(*std::hint::black_box(&k_of().as_ref().try_into().unwrap())).unwrap();
+        zero(k_of());
+        f(&d);
+    };
+    after("rust ecdh", &needles[..5], || soft(&|d| { let mut z = d.ecdh(&peer).unwrap(); zero(&mut z); }));
+    after("rust get", &needles[..8], || soft(&|d| { std::hint::black_box(parsed.get(d, "github.com").unwrap()); }));
+    after("rust find_with_files", &needles[..8], || soft(&|d| { std::hint::black_box(parsed.find_with_files(d, "github").unwrap()); }));
+    let zeros = [0u8; 4096];
+    after("rust upsert", &needles[..8], || soft(&|d| {
+        parsed.clone().upsert(d, "github.com", vulti_core::vault::Credential::default(), &mut rust::Stream::of(&zeros)).unwrap();
+    }));
+    let login = vulti_core::vault::Entry { host: "github.com".into(), password: "x".into(), quick: true, ..Default::default() };
+    after("rust rebuild", &needles[..8], || soft(&|d| {
+        std::hint::black_box(vulti_core::quick::QuickStore::rebuild(d, std::slice::from_ref(&login), 0, &mut rust::Stream::of(&zeros)).unwrap());
+    }));
+}

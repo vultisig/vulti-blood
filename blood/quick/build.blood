@@ -494,8 +494,9 @@ pub fn Store.rebuild_ranked(entries: [quick.entry.Entry], recent: [str], decoys:
                 hosts_of[lo].push(hi)
             },
             .None => {
-                let slot = derive_input(g.by_host[hi].host)?
+                let slot = Slot {}
                 defer slot.wipe()
+                derive_input(g.by_host[hi].host, mut slot)?
                 store.write_creds(slot, g.by_host[hi].creds, mut rng)?
             },
         }
@@ -506,21 +507,24 @@ pub fn Store.rebuild_ranked(entries: [quick.entry.Entry], recent: [str], decoys:
         name_z(names[ni], mut z)?
         for k in 0..hosts_of[ni].len() {
             let hi = hosts_of[ni][k]
-            let slot = host_slot(z, g.by_host[hi].host)
+            let slot = Slot {}
             defer slot.wipe()
+            host_slot(z, g.by_host[hi].host, mut slot)
             store.write_creds(slot, g.by_host[hi].creds, mut rng)?
         }
         if g.find_name(names[ni]) is .Some(at) {
-            let slot = name_slot(z)
+            let slot = Slot {}
             defer slot.wipe()
+            name_slot(z, mut slot)
             store.write_named(slot, g.by_name[at].rows, mut rng)?
         }
     }
     // Names that are only file labels.
     for ni in 0..g.by_name.len() {
         if names.contains(g.by_name[ni].name) { continue }
-        let slot = derive_name(g.by_name[ni].name)?
+        let slot = Slot {}
         defer slot.wipe()
+        derive_name(g.by_name[ni].name, mut slot)?
         store.write_named(slot, g.by_name[ni].rows, mut rng)?
     }
     if decoys > 0 {
