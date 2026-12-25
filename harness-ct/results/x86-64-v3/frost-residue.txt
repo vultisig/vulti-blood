@@ -15,7 +15,32 @@ control, wiped: 0 whole copies
 | commit | signing share, 32 bytes | 1 / 32 / 32 | 1 / 32 / 32 |
 | commit | random bytes, 64 bytes | 1 / 64 / 64 | 0 / 0 / 0 |
 | sign | hiding nonce, 32 bytes | 2 / 32 / 32 | 2 / 32 / 32 |
+| sign | hiding nonce / R, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | hiding nonce, 52-bit limbs, 40 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | hiding nonce / R, 52-bit limbs, 40 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
 | sign | binding nonce, 32 bytes | 2 / 32 / 32 | 2 / 32 / 32 |
+| sign | binding nonce / R, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | binding nonce, 52-bit limbs, 40 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | binding nonce / R, 52-bit limbs, 40 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
 | sign | signing share, 32 bytes | 1 / 32 / 32 | 2 / 32 / 32 |
+| sign | signing share / R, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | signing share, 52-bit limbs, 40 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | signing share / R, 52-bit limbs, 40 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | rho e, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | rho e / R, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | rho e, 52-bit limbs, 40 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | rho e / R, 52-bit limbs, 40 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | d + rho e, 32 bytes | 0 / 0 / 0 | 1 / 32 / 32 |
+| sign | d + rho e / R, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | d + rho e, 52-bit limbs, 40 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | d + rho e / R, 52-bit limbs, 40 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | lambda s, 32 bytes | 0 / 0 / 0 | 0 / 16 / 16 |
+| sign | lambda s / R, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | lambda s, 52-bit limbs, 40 bytes | 0 / 0 / 0 | 1 / 40 / 40 |
+| sign | lambda s / R, 52-bit limbs, 40 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | lambda c s, 32 bytes | 0 / 0 / 0 | 0 / 8 / 8 |
+| sign | lambda c s / R, 32 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
+| sign | lambda c s, 52-bit limbs, 40 bytes | 0 / 0 / 0 | 1 / 40 / 40 |
+| sign | lambda c s / R, 52-bit limbs, 40 bytes | 0 / 0 / 0 | 0 / 0 / 0 |
 | key_package | root share, 32 bytes | 0 / 8 / 32 | 1 / 32 / 32 |
 | key_package | moved share, 32 bytes | 1 / 32 / 32 | 2 / 32 / 32 |

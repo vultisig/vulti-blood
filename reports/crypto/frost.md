@@ -32,20 +32,38 @@ cannot be used twice.
   dalek (dalek keeps its field private); nothing was reviewed by a
   cryptographer.
 
-## Correction: signing leaves values that give the key share
+## Signing: a frame of its own, the stack below written over (decision 14)
 
-`sign` leaves rho e, lambda s and lambda c s whole on the dead stack. lambda and c
-are public, so each of the last two gives the key share. Earlier searches here
-did not look for products. Found by the sshroot session. What they are, what
-Rust leaves (more), a patch offered and not applied, and `@scrub` are in
-`sign-patch-or-scrub.md`; it waits for the owner's word on decision 11.
+**rho e, lambda s and lambda c s were left whole on the stack by every `sign`.**
+lambda and c are public, so each of the last two gives the key share. Earlier
+searches here did not look for products; the sshroot session found them.
+
+`sign` now runs in `sign_frame` and then writes over the 10 KiB of stack below it.
+At the return of `frost.sign`, in four builds with six sets of inputs, nothing of the
+nonces, the share, rho e, d + rho e, lambda s or lambda c s is on the stack, in any
+of the four forms looked for. **Still there:** 8 bytes of lambda c s in a register,
+in two of the four builds, which waits for the compiler's `@scrub`. Rust's side leaves the share,
+the nonces, d + rho e, lambda s and lambda c s whole (`sign-patch-or-scrub.md`).
+
+Not covered: `commit`, and the frames of a package that calls `sign`.
+`harness-ct/residue.sh frost <check.sh's work dir>` fails if any of it comes back; it
+failed in all 24 runs on a copy where the writing over is lost.
+
+Gate, on 6648ead: Blood's tests 17 of 17, debug and release; 2,580,000
+comparisons, 0 mismatches, with each back end (this harness has no second
+seed), the RFC 9591 vector among the tests; 9 of 9 broken copies caught, 8 by the
+differential, one of them of the new frame, and 1 by Blood's tests alone, as
+before; `check.sh` 8 places in four builds, the one of `sign` now in `sign_frame`.
+There is no branch budget for this port. Speed, before and after in turn, 64 sets
+of inputs, 5 passes: `sign` 0.47 and 0.46 of Rust, no other row moves beyond its
+spread. Stack 12.2 KiB for 10.0 (Rust 12.7).
 
 ## Speed against Rust (2026-12-25, Linux x86-64, BLOOD-SPEED.md)
 
 **Libraries.** Everything in this section and the checks that go with it link
 the static archive (`--emit staticlib`), never a cdylib, so the two back ends
 are two. SHA-256 of `blood/frost` as it is now, x86-64-v3, first 16 digits:
-Blood's own LLVM `a517b8197c87ecf3`, clang 18 `683116832089864c`.
+Blood's own LLVM `10a4214277efc522`, clang 18 `1e8e2503044b9fa3`.
 
 **State: done,** nothing over 1.00.
 

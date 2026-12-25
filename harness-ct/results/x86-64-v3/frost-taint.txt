@@ -18,5 +18,5 @@ blood verify_share: answer 1; 0 places, 0 times
 blood aggregate: answer 1; 0 places, 0 times
 
 Distinct places (side: what, function+offset, instruction, called from, operations):
-  blood: branch frost.seam.vf_key_package+0x1f9  `je ebc1b`  < vf_key_package  [key_package]
-  blood: branch frost.sign+0x4fb  `je ee58f`  < frost.seam.vf_sign  [sign]
+  blood: branch frost.seam.vf_key_package+0x1f9  `je f079b`  < vf_key_package  [key_package]
+  blood: branch frost.sign_frame+0x4fb  `je f318f`  < frost.sign  [sign]

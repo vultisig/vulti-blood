@@ -1,7 +1,12 @@
 # What signing leaves behind (P-256, P-384, FROST): the patches or `@scrub`
 
 EXPERIMENT, 2026-12-25, for the owner's choice under decision 11. Nothing here
-ships and no cryptographer has reviewed it. No port was changed.
+ships and no cryptographer has reviewed it.
+
+**Decided the same day (decision 14):** the patches go in, and `scalar_into`
+stays. P-256 and FROST have theirs (`p256.md`, `frost.md`: the full gate, and
+hashes of the libraries as they are now); P-384's is its owner's to apply. "Now" below is
+before that.
 
 ## In short
 
@@ -37,7 +42,8 @@ Apart from "all holders" in P-256 the ranges of the passes overlap.
 
 "Patch" is `p256-offers/sign-frame.patch`; for P-384
 `p384-offers/key-not-returned.patch` with `p384-offers/sign-frame.patch`; and
-`frost-offers/sign-frame.patch`. All are offered, none is applied. In `passkey`
+`frost-offers/sign-frame.patch`; the first and the last are applied, and are in the
+history at 2c926dc. In `passkey`
 (scratch copies) the P-256 patch leaves the nonce in registers only, `@scrub`
 nothing; today's code leaves key, nonce and both products whole.
 
@@ -127,10 +133,3 @@ All `--emit staticlib`, x86-64-v3; SHA-256, first 16 digits.
 | P-256 and P-384, patch with two marks | 397,891; 401,853 | 0 | not run |
 | P-256, each marked copy | 397,891 | 0 | not run |
 | P-384, each marked copy | 401,853 | 0 | not run |
-
-## For the owner
-
-1. May the patches go in now, before `@scrub`? They reshape the ports for a
-   wipe, which decision 11 rules out. They would not be undone later: with them
-   `@scrub` needs two marks in place of 10 to 16.
-2. Keep `scalar_into` in P-256 (205e282), the same kind of change, already in?

@@ -4,7 +4,8 @@ p256.Scalar.invert | 34 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
 p256.Scalar.mul | 29 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
 p256.Scalar.sub | 32 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 1
 p256.add | 1065 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 50
-p256.add_affine | 854 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 40
+p256.add_affine | 886 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 40
+p256.clear_below | 28 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
 p256.curve_rhs | 178 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 7
 p256.decode | 467 | 11 / 10 / 0 / 1 | 0 | 0 | 1 / 0 / 0 | 11
 p256.der_get_int | 72 | 10 / 10 / 0 / 0 | 0 | 0 | 4 / 0 / 0 | 2
@@ -28,22 +29,24 @@ p256.mul | 537 | 4 / 4 / 0 / 0 | 0 | 0 | 2 / 0 / 0 | 12
 p256.mul_base | 449 | 4 / 4 / 0 / 0 | 0 | 0 | 3 / 0 / 0 | 22
 p256.point_eq | 121 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 2
 p256.reduce_wide | 199 | 7 / 2 / 0 / 5 | 0 | 0 | 4 / 0 / 4 | 3
+p256.scalar_into | 75 | 1 / 1 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 1
 p256.scalar_of_digest | 117 | 5 / 1 / 0 / 4 | 0 | 0 | 4 / 0 / 4 | 2
 p256.seam.arith | 324 | 14 / 11 / 3 / 3 | 0 | 0 | 1 / 0 / 0 | 5
 p256.seam.put | 43 | 1 / 1 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
 p256.seam.put_point | 61 | 1 / 1 / 0 / 0 | 0 | 0 | 1 / 0 / 1 | 1
-p256.seam.vp_ecdh | 294 | 10 / 8 / 3 / 2 | 0 | 0 | 1 / 0 / 1 | 6
+p256.seam.vp_ecdh | 310 | 10 / 7 / 3 / 3 | 0 | 0 | 1 / 0 / 1 | 8
 p256.seam.vp_hash_to_curve | 245 | 4 / 3 / 0 / 1 | 0 | 0 | 1 / 0 / 1 | 3
-p256.seam.vp_mul | 195 | 6 / 5 / 1 / 1 | 0 | 0 | 2 / 0 / 2 | 3
-p256.seam.vp_mul_base | 125 | 4 / 4 / 1 / 0 | 0 | 0 | 1 / 0 / 1 | 2
+p256.seam.vp_mul | 145 | 4 / 4 / 1 / 0 | 0 | 0 | 2 / 0 / 2 | 2
+p256.seam.vp_mul_base | 130 | 3 / 3 / 1 / 0 | 0 | 0 | 2 / 0 / 2 | 2
 p256.seam.vp_point | 99 | 5 / 3 / 0 / 2 | 0 | 0 | 1 / 0 / 1 | 0
 p256.seam.vp_point_add | 228 | 4 / 4 / 0 / 0 | 0 | 0 | 1 / 0 / 1 | 2
-p256.seam.vp_scalar_type | 326 | 13 / 11 / 4 / 2 | 0 | 0 | 2 / 0 / 0 | 5
+p256.seam.vp_scalar_type | 312 | 11 / 9 / 4 / 2 | 0 | 0 | 3 / 0 / 0 | 5
 p256.seam.vp_sign | 122 | 6 / 6 / 0 / 0 | 0 | 0 | 1 / 0 / 1 | 0
 p256.seam.vp_verify | 149 | 9 / 9 / 0 / 0 | 0 | 0 | 1 / 0 / 1 | 0
 p256.sig_of_der | 142 | 17 / 16 / 0 / 1 | 0 | 0 | 0 / 0 / 0 | 2
 p256.sig_scalars | 99 | 5 / 5 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 2
-p256.sign_prehash | 522 | 11 / 10 / 5 / 1 | 0 | 0 | 0 / 0 / 0 | 11
+p256.sign_frame | 592 | 11 / 9 / 5 / 2 | 0 | 0 | 0 / 0 / 0 | 13
+p256.sign_prehash | 26 | 2 / 1 / 0 / 1 | 0 | 0 | 0 / 0 / 0 | 2
 p256.sswu | 631 | 0 / 0 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 25
 p256.times_16 | 632 | 1 / 1 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 25
 p256.verify_prehash | 299 | 5 / 5 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 5
@@ -59,7 +62,7 @@ vp_scalar_type | 177 | 19 / 17 / 0 / 2 | 0 | 0 | 0 / 0 / 0 | 14
 vp_sign | 177 | 19 / 17 / 0 / 2 | 0 | 0 | 0 / 0 / 0 | 14
 vp_verify | 134 | 17 / 15 / 0 / 2 | 0 | 0 | 0 / 0 / 0 | 6
 std.crypto.HmacSha256.finish_into_wipe | 85 | 3 / 3 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-std.crypto.HmacSha256.new | 251 | 18 / 8 / 0 / 10 | 0 | 0 | 12 / 0 / 12 | 0
+std.crypto.HmacSha256.new | 251 | 18 / 9 / 0 / 9 | 0 | 0 | 12 / 0 / 12 | 0
 std.crypto.Sha256.update | 109 | 14 / 14 / 0 / 0 | 0 | 0 | 14 / 0 / 6 | 0
 std.crypto.hmac_sha256_finish_outer | 123 | 6 / 3 / 0 / 3 | 0 | 0 | 0 / 0 / 0 | 0
 std.crypto.sha256_update_blocks | 299 | 28 / 23 / 0 / 5 | 0 | 0 | 31 / 0 / 24 | 0
@@ -67,157 +70,159 @@ std.crypto.Sha256.finish_into_wipe | 219 | 17 / 11 / 0 / 6 | 0 | 0 | 1 / 0 / 0 |
 std.copy_bytes_bulk | 64 | 8 / 8 / 0 / 0 | 0 | 0 | 8 / 0 / 0 | 3
 std.slice.copy_bytes | 91 | 12 / 7 / 0 / 5 | 0 | 0 | 16 / 0 / 10 | 1
 std.crypto.sha256_into | 234 | 24 / 10 / 0 / 14 | 0 | 0 | 17 / 0 / 14 | 0
-TOTAL {'functions': 68, 'instructions': 17015, 'branches': 570, 'executed': 441, 'secret': 18, 'unexecuted': 129, 'divisions': 0, 'varying': 0, 'indexed': 169, 'indexed_unexecuted': 111}
+TOTAL {'functions': 71, 'instructions': 17203, 'branches': 568, 'executed': 438, 'secret': 18, 'unexecuted': 130, 'divisions': 0, 'varying': 0, 'indexed': 171, 'indexed_unexecuted': 112}
 
 Not executed, or a division or variable-time instruction, with the three instructions before it:
-  p256.decode+0x52a: movb $0x0,(%r15) | jmp 98346 | cmp $0x1,%rdx | jne 981ca
-  p256.der_of_sig+0xf9: mov %rbx,%rdx | jmp 985d4 | cmp $0x10,%rdx | jb 98592
-  p256.der_of_sig+0x116: vmovups %xmm0,-0x10(%rbx,%rdx,1) | jmp 985d4 | cmp $0x8,%rdx | jb 985ab
-  p256.der_of_sig+0x12f: mov %rax,-0x8(%rbx,%rdx,1) | jmp 985d4 | cmp $0x4,%rdx | jb 985c0
-  p256.der_of_sig+0x104: jb 98592 | vmovaps -0x70(%rbp),%xmm0 | vmovups %xmm0,(%rbx) | vmovups -0x80(%rbp,%rdx,1),%xmm0
+  p256.decode+0x52a: movb $0x0,(%r15) | jmp 9a746 | cmp $0x1,%rdx | jne 9a5ca
+  p256.der_of_sig+0xf9: mov %rbx,%rdx | jmp 9a9d4 | cmp $0x10,%rdx | jb 9a992
+  p256.der_of_sig+0x116: vmovups %xmm0,-0x10(%rbx,%rdx,1) | jmp 9a9d4 | cmp $0x8,%rdx | jb 9a9ab
+  p256.der_of_sig+0x12f: mov %rax,-0x8(%rbx,%rdx,1) | jmp 9a9d4 | cmp $0x4,%rdx | jb 9a9c0
+  p256.der_of_sig+0x104: jb 9a992 | vmovaps -0x70(%rbp),%xmm0 | vmovups %xmm0,(%rbx) | vmovups -0x80(%rbp,%rdx,1),%xmm0
   p256.der_of_sig+0x10a: vmovaps -0x70(%rbp),%xmm0 | vmovups %xmm0,(%rbx) | vmovups -0x80(%rbp,%rdx,1),%xmm0 | vmovups %xmm0,-0x10(%rbx,%rdx,1)
-  p256.der_of_sig+0x11f: jb 985ab | mov -0x70(%rbp),%rax | mov %rax,(%rbx) | mov -0x78(%rbp,%rdx,1),%rax
+  p256.der_of_sig+0x11f: jb 9a9ab | mov -0x70(%rbp),%rax | mov %rax,(%rbx) | mov -0x78(%rbp,%rdx,1),%rax
   p256.der_of_sig+0x124: mov -0x70(%rbp),%rax | mov %rax,(%rbx) | mov -0x78(%rbp,%rdx,1),%rax | mov %rax,-0x8(%rbx,%rdx,1)
-  p256.der_of_sig+0x136: jb 985c0 | mov -0x70(%rbp),%eax | mov %eax,(%rbx) | mov -0x74(%rbp,%rdx,1),%eax
+  p256.der_of_sig+0x136: jb 9a9c0 | mov -0x70(%rbp),%eax | mov %eax,(%rbx) | mov -0x74(%rbp,%rdx,1),%eax
   p256.der_of_sig+0x13a: mov -0x70(%rbp),%eax | mov %eax,(%rbx) | mov -0x74(%rbp,%rdx,1),%eax | mov %eax,-0x4(%rbx,%rdx,1)
-  p256.der_of_sig+0x140: mov -0x74(%rbp,%rdx,1),%eax | mov %eax,-0x4(%rbx,%rdx,1) | jmp 985d4 | movzbl -0x71(%rbp,%rdx,1),%ecx
+  p256.der_of_sig+0x140: mov -0x74(%rbp,%rdx,1),%eax | mov %eax,-0x4(%rbx,%rdx,1) | jmp 9a9d4 | movzbl -0x71(%rbp,%rdx,1),%ecx
   p256.der_of_sig+0x14b: movzbl -0x71(%rbp,%rdx,1),%ecx | movb $0x30,(%rbx) | mov %al,0x1(%rbx) | mov %cl,-0x1(%rbx,%rdx,1)
-  p256.der_put_int+0x40: jmp 98808 | mov $0x1,%eax | cmpb $0x0,0x1(%rdi) | jne 98808
-  p256.der_put_int+0x4f: jne 98808 | mov $0x2,%eax | cmpb $0x0,0x2(%rdi) | jne 98808
-  p256.der_put_int+0x5e: jne 98808 | mov $0x3,%eax | cmpb $0x0,0x3(%rdi) | jne 98808
-  p256.der_put_int+0x6d: jne 98808 | mov $0x4,%eax | cmpb $0x0,0x4(%rdi) | jne 98808
-  p256.der_put_int+0x7c: jne 98808 | mov $0x5,%eax | cmpb $0x0,0x5(%rdi) | jne 98808
-  p256.der_put_int+0x8b: jne 98808 | mov $0x6,%eax | cmpb $0x0,0x6(%rdi) | jne 98808
-  p256.der_put_int+0x9a: jne 98808 | mov $0x7,%eax | cmpb $0x0,0x7(%rdi) | jne 98808
-  p256.der_put_int+0xa9: jne 98808 | mov $0x8,%eax | cmpb $0x0,0x8(%rdi) | jne 98808
-  p256.der_put_int+0xb8: jne 98808 | mov $0x9,%eax | cmpb $0x0,0x9(%rdi) | jne 98808
-  p256.der_put_int+0xc7: jne 98808 | mov $0xa,%eax | cmpb $0x0,0xa(%rdi) | jne 98808
-  p256.der_put_int+0xd6: jne 98808 | mov $0xb,%eax | cmpb $0x0,0xb(%rdi) | jne 98808
-  p256.der_put_int+0xe5: jne 98808 | mov $0xc,%eax | cmpb $0x0,0xc(%rdi) | jne 98808
-  p256.der_put_int+0xf4: jne 98808 | mov $0xd,%eax | cmpb $0x0,0xd(%rdi) | jne 98808
-  p256.der_put_int+0x103: jne 98808 | mov $0xe,%eax | cmpb $0x0,0xe(%rdi) | jne 98808
-  p256.der_put_int+0x112: jne 98808 | mov $0xf,%eax | cmpb $0x0,0xf(%rdi) | jne 98808
-  p256.der_put_int+0x121: jne 98808 | mov $0x10,%eax | cmpb $0x0,0x10(%rdi) | jne 98808
-  p256.der_put_int+0x130: jne 98808 | mov $0x11,%eax | cmpb $0x0,0x11(%rdi) | jne 98808
-  p256.der_put_int+0x13f: jne 98808 | mov $0x12,%eax | cmpb $0x0,0x12(%rdi) | jne 98808
-  p256.der_put_int+0x14e: jne 98808 | mov $0x13,%eax | cmpb $0x0,0x13(%rdi) | jne 98808
-  p256.der_put_int+0x159: jne 98808 | mov $0x14,%eax | cmpb $0x0,0x14(%rdi) | jne 98808
-  p256.der_put_int+0x164: jne 98808 | mov $0x15,%eax | cmpb $0x0,0x15(%rdi) | jne 98808
-  p256.der_put_int+0x16f: jne 98808 | mov $0x16,%eax | cmpb $0x0,0x16(%rdi) | jne 98808
-  p256.der_put_int+0x17a: jne 98808 | mov $0x17,%eax | cmpb $0x0,0x17(%rdi) | jne 98808
-  p256.der_put_int+0x185: jne 98808 | mov $0x18,%eax | cmpb $0x0,0x18(%rdi) | jne 98808
-  p256.der_put_int+0x190: jne 98808 | mov $0x19,%eax | cmpb $0x0,0x19(%rdi) | jne 98808
-  p256.der_put_int+0x19b: jne 98808 | mov $0x1a,%eax | cmpb $0x0,0x1a(%rdi) | jne 98808
-  p256.der_put_int+0x1a6: jne 98808 | mov $0x1b,%eax | cmpb $0x0,0x1b(%rdi) | jne 98808
-  p256.der_put_int+0x1b1: jne 98808 | mov $0x1c,%eax | cmpb $0x0,0x1c(%rdi) | jne 98808
-  p256.der_put_int+0x1bc: jne 98808 | mov $0x1d,%eax | cmpb $0x0,0x1d(%rdi) | jne 98808
-  p256.der_put_int+0x216: test %rax,%rax | je 98870 | cmp $0x10,%rax | ja 9888a
-  p256.der_put_int+0x24e: call acf80 | jmp 988db | cmp $0x18,%rax | ja 988a4
-  p256.der_put_int+0x268: mov %rdx,0x18(%rcx) | jmp 988db | cmp $0x1c,%rax | ja 988ba
-  p256.der_put_int+0x27e: mov %edx,0x1c(%rcx) | jmp 988db | cmp $0x1f,%rax | jne 988c4
-  p256.der_put_int+0x218: je 98870 | cmp $0x10,%rax | ja 9888a | vmovups (%rdi,%rax,1),%xmm0
-  p256.der_put_int+0x250: jmp 988db | cmp $0x18,%rax | ja 988a4 | mov (%rdi,%rax,1),%rdx
-  p256.der_put_int+0x26a: jmp 988db | cmp $0x1c,%rax | ja 988ba | mov (%rdi,%rax,1),%edx
-  p256.der_put_int+0x284: jne 988c4 | mov %dl,(%rcx) | jmp 988db | movzbl 0x1(%rdi,%rax,1),%esi
+  p256.der_put_int+0x40: jmp 9ac08 | mov $0x1,%eax | cmpb $0x0,0x1(%rdi) | jne 9ac08
+  p256.der_put_int+0x4f: jne 9ac08 | mov $0x2,%eax | cmpb $0x0,0x2(%rdi) | jne 9ac08
+  p256.der_put_int+0x5e: jne 9ac08 | mov $0x3,%eax | cmpb $0x0,0x3(%rdi) | jne 9ac08
+  p256.der_put_int+0x6d: jne 9ac08 | mov $0x4,%eax | cmpb $0x0,0x4(%rdi) | jne 9ac08
+  p256.der_put_int+0x7c: jne 9ac08 | mov $0x5,%eax | cmpb $0x0,0x5(%rdi) | jne 9ac08
+  p256.der_put_int+0x8b: jne 9ac08 | mov $0x6,%eax | cmpb $0x0,0x6(%rdi) | jne 9ac08
+  p256.der_put_int+0x9a: jne 9ac08 | mov $0x7,%eax | cmpb $0x0,0x7(%rdi) | jne 9ac08
+  p256.der_put_int+0xa9: jne 9ac08 | mov $0x8,%eax | cmpb $0x0,0x8(%rdi) | jne 9ac08
+  p256.der_put_int+0xb8: jne 9ac08 | mov $0x9,%eax | cmpb $0x0,0x9(%rdi) | jne 9ac08
+  p256.der_put_int+0xc7: jne 9ac08 | mov $0xa,%eax | cmpb $0x0,0xa(%rdi) | jne 9ac08
+  p256.der_put_int+0xd6: jne 9ac08 | mov $0xb,%eax | cmpb $0x0,0xb(%rdi) | jne 9ac08
+  p256.der_put_int+0xe5: jne 9ac08 | mov $0xc,%eax | cmpb $0x0,0xc(%rdi) | jne 9ac08
+  p256.der_put_int+0xf4: jne 9ac08 | mov $0xd,%eax | cmpb $0x0,0xd(%rdi) | jne 9ac08
+  p256.der_put_int+0x103: jne 9ac08 | mov $0xe,%eax | cmpb $0x0,0xe(%rdi) | jne 9ac08
+  p256.der_put_int+0x112: jne 9ac08 | mov $0xf,%eax | cmpb $0x0,0xf(%rdi) | jne 9ac08
+  p256.der_put_int+0x121: jne 9ac08 | mov $0x10,%eax | cmpb $0x0,0x10(%rdi) | jne 9ac08
+  p256.der_put_int+0x130: jne 9ac08 | mov $0x11,%eax | cmpb $0x0,0x11(%rdi) | jne 9ac08
+  p256.der_put_int+0x13f: jne 9ac08 | mov $0x12,%eax | cmpb $0x0,0x12(%rdi) | jne 9ac08
+  p256.der_put_int+0x14e: jne 9ac08 | mov $0x13,%eax | cmpb $0x0,0x13(%rdi) | jne 9ac08
+  p256.der_put_int+0x159: jne 9ac08 | mov $0x14,%eax | cmpb $0x0,0x14(%rdi) | jne 9ac08
+  p256.der_put_int+0x164: jne 9ac08 | mov $0x15,%eax | cmpb $0x0,0x15(%rdi) | jne 9ac08
+  p256.der_put_int+0x16f: jne 9ac08 | mov $0x16,%eax | cmpb $0x0,0x16(%rdi) | jne 9ac08
+  p256.der_put_int+0x17a: jne 9ac08 | mov $0x17,%eax | cmpb $0x0,0x17(%rdi) | jne 9ac08
+  p256.der_put_int+0x185: jne 9ac08 | mov $0x18,%eax | cmpb $0x0,0x18(%rdi) | jne 9ac08
+  p256.der_put_int+0x190: jne 9ac08 | mov $0x19,%eax | cmpb $0x0,0x19(%rdi) | jne 9ac08
+  p256.der_put_int+0x19b: jne 9ac08 | mov $0x1a,%eax | cmpb $0x0,0x1a(%rdi) | jne 9ac08
+  p256.der_put_int+0x1a6: jne 9ac08 | mov $0x1b,%eax | cmpb $0x0,0x1b(%rdi) | jne 9ac08
+  p256.der_put_int+0x1b1: jne 9ac08 | mov $0x1c,%eax | cmpb $0x0,0x1c(%rdi) | jne 9ac08
+  p256.der_put_int+0x1bc: jne 9ac08 | mov $0x1d,%eax | cmpb $0x0,0x1d(%rdi) | jne 9ac08
+  p256.der_put_int+0x216: test %rax,%rax | je 9ac70 | cmp $0x10,%rax | ja 9ac8a
+  p256.der_put_int+0x24e: call af300 | jmp 9acdb | cmp $0x18,%rax | ja 9aca4
+  p256.der_put_int+0x268: mov %rdx,0x18(%rcx) | jmp 9acdb | cmp $0x1c,%rax | ja 9acba
+  p256.der_put_int+0x27e: mov %edx,0x1c(%rcx) | jmp 9acdb | cmp $0x1f,%rax | jne 9acc4
+  p256.der_put_int+0x218: je 9ac70 | cmp $0x10,%rax | ja 9ac8a | vmovups (%rdi,%rax,1),%xmm0
+  p256.der_put_int+0x250: jmp 9acdb | cmp $0x18,%rax | ja 9aca4 | mov (%rdi,%rax,1),%rdx
+  p256.der_put_int+0x26a: jmp 9acdb | cmp $0x1c,%rax | ja 9acba | mov (%rdi,%rax,1),%edx
+  p256.der_put_int+0x284: jne 9acc4 | mov %dl,(%rcx) | jmp 9acdb | movzbl 0x1(%rdi,%rax,1),%esi
   p256.der_put_int+0x297: movzbl 0x1f(%rdi),%edi | mov %dl,(%rcx) | mov %sil,0x1(%rcx) | mov %dil,(%rcx,%rax,1)
-  p256.expand_xmd+0x134: mov $0x1a,%r8d | call ab940 | cmpb $0x1,-0x240(%rbp) | je 9a499
-  p256.expand_xmd+0x7d4: jmp 9a300 | nopl 0x0(%rax) | cmp $0x10,%rcx | jb 9a2c0
-  p256.expand_xmd+0x804: jmp 9a300 | data16 data16 data16 data16 cs nopw 0x0(%rax,%rax,1) | cmp $0x8,%rcx | jb 9a2dc
-  p256.expand_xmd+0x820: mov %rcx,-0x8(%rax,%r14,1) | jmp 9a300 | cmp $0x4,%rcx | jb 9a31b
-  p256.expand_xmd+0x863: jmp 9a348 | movzbl -0x80(%rbp),%edx | cmp $0x2,%rcx | jb 9a341
-  p256.expand_xmd+0x218: jb 99ceb | vmovups (%rdx),%xmm0 | vmovups %xmm0,-0x198(%rbp) | vmovups -0x10(%r15,%rdx,1),%xmm0
+  p256.expand_xmd+0x134: mov $0x1a,%r8d | call adcc0 | cmpb $0x1,-0x240(%rbp) | je 9c899
+  p256.expand_xmd+0x7d4: jmp 9c700 | nopl 0x0(%rax) | cmp $0x10,%rcx | jb 9c6c0
+  p256.expand_xmd+0x804: jmp 9c700 | data16 data16 data16 data16 cs nopw 0x0(%rax,%rax,1) | cmp $0x8,%rcx | jb 9c6dc
+  p256.expand_xmd+0x820: mov %rcx,-0x8(%rax,%r14,1) | jmp 9c700 | cmp $0x4,%rcx | jb 9c71b
+  p256.expand_xmd+0x863: jmp 9c748 | movzbl -0x80(%rbp),%edx | cmp $0x2,%rcx | jb 9c741
+  p256.expand_xmd+0x218: jb 9c0eb | vmovups (%rdx),%xmm0 | vmovups %xmm0,-0x198(%rbp) | vmovups -0x10(%r15,%rdx,1),%xmm0
   p256.expand_xmd+0x21f: vmovups (%rdx),%xmm0 | vmovups %xmm0,-0x198(%rbp) | vmovups -0x10(%r15,%rdx,1),%xmm0 | vmovups %xmm0,-0x1a8(%rbp,%r15,1)
-  p256.expand_xmd+0x23b: jb 99d0a | mov (%rdx),%rax | mov %rax,-0x198(%rbp) | mov -0x8(%rdx,%r15,1),%rax
+  p256.expand_xmd+0x23b: jb 9c10a | mov (%rdx),%rax | mov %rax,-0x198(%rbp) | mov -0x8(%rdx,%r15,1),%rax
   p256.expand_xmd+0x240: mov (%rdx),%rax | mov %rax,-0x198(%rbp) | mov -0x8(%rdx,%r15,1),%rax | mov %rax,-0x1a0(%rbp,%r15,1)
-  p256.expand_xmd+0x258: jb 99d27 | mov (%rdx),%eax | mov %eax,-0x198(%rbp) | mov -0x4(%r15,%rdx,1),%eax
+  p256.expand_xmd+0x258: jb 9c127 | mov (%rdx),%eax | mov %eax,-0x198(%rbp) | mov -0x4(%r15,%rdx,1),%eax
   p256.expand_xmd+0x25d: mov (%rdx),%eax | mov %eax,-0x198(%rbp) | mov -0x4(%r15,%rdx,1),%eax | mov %eax,-0x19c(%rbp,%r15,1)
-  p256.expand_xmd+0x7df: jb 9a2c0 | vmovaps -0x80(%rbp),%xmm0 | vmovups %xmm0,(%rax) | vmovups -0x90(%rbp,%r14,1),%xmm0
+  p256.expand_xmd+0x7df: jb 9c6c0 | vmovaps -0x80(%rbp),%xmm0 | vmovups %xmm0,(%rax) | vmovups -0x90(%rbp,%r14,1),%xmm0
   p256.expand_xmd+0x7e9: vmovaps -0x80(%rbp),%xmm0 | vmovups %xmm0,(%rax) | vmovups -0x90(%rbp,%r14,1),%xmm0 | vmovups %xmm0,-0x10(%rax,%r14,1)
-  p256.expand_xmd+0x80d: jb 9a2dc | mov -0x80(%rbp),%rcx | mov %rcx,(%rax) | mov -0x88(%rbp,%r14,1),%rcx
+  p256.expand_xmd+0x80d: jb 9c6dc | mov -0x80(%rbp),%rcx | mov %rcx,(%rax) | mov -0x88(%rbp,%r14,1),%rcx
   p256.expand_xmd+0x815: mov -0x80(%rbp),%rcx | mov %rcx,(%rax) | mov -0x88(%rbp,%r14,1),%rcx | mov %rcx,-0x8(%rax,%r14,1)
-  p256.expand_xmd+0x827: jb 9a31b | mov -0x80(%rbp),%ecx | mov %ecx,(%rax) | mov -0x84(%rbp,%r14,1),%ecx
+  p256.expand_xmd+0x827: jb 9c71b | mov -0x80(%rbp),%ecx | mov %ecx,(%rax) | mov -0x84(%rbp,%r14,1),%ecx
   p256.expand_xmd+0x82f: mov -0x80(%rbp),%ecx | mov %ecx,(%rax) | mov -0x84(%rbp,%r14,1),%ecx | mov %ecx,-0x4(%rax,%r14,1)
-  p256.expand_xmd+0x869: cmp $0x2,%rcx | jb 9a341 | movzbl -0x7f(%rbp),%ecx | movzbl -0x81(%rbp,%r14,1),%esi
+  p256.expand_xmd+0x869: cmp $0x2,%rcx | jb 9c741 | movzbl -0x7f(%rbp),%ecx | movzbl -0x81(%rbp,%r14,1),%esi
   p256.expand_xmd+0x877: movzbl -0x81(%rbp,%r14,1),%esi | mov %dl,(%rax) | mov %cl,0x1(%rax) | mov %sil,-0x1(%rax,%r14,1)
-  p256.reduce_wide+0x66: call acf80 | jmp 9e588 | cmp $0x10,%rdx | jb 9e53d
-  p256.reduce_wide+0x81: vmovaps %xmm0,-0x60(%rbp) | jmp 9e588 | cmp $0x8,%rdx | jb 9e554
-  p256.reduce_wide+0x98: mov %rax,-0x58(%rbp) | jmp 9e588 | cmp $0x4,%rdx | jb 9e567
-  p256.reduce_wide+0xab: mov %eax,-0x54(%rbp) | jmp 9e588 | cmp $0x2,%rdx | jb 9e57d
-  p256.reduce_wide+0xc1: mov %dl,-0x51(%rbp) | jmp 9e588 | cmp $0x1,%rdx | jne 9e588
-  p256.reduce_wide+0x70: jb 9e53d | vmovups (%rsi),%xmm0 | vmovups %xmm0,(%rax) | vmovups -0x10(%rsi,%rdx,1),%xmm0
-  p256.reduce_wide+0x89: jb 9e554 | mov (%rsi),%rcx | mov %rcx,(%rax) | mov -0x8(%rsi,%rdx,1),%rax
-  p256.reduce_wide+0x9e: jb 9e567 | mov (%rsi),%ecx | mov %ecx,(%rax) | mov -0x4(%rsi,%rdx,1),%eax
-  p256.reduce_wide+0xb0: cmp $0x2,%rdx | jb 9e57d | movzwl (%rsi),%ecx | movzbl -0x1(%rsi,%rdx,1),%edx
-  p256.scalar_of_digest+0x50: call acf80 | jmp 9e831 | cmp $0x10,%rdx | jb 9e7e7
-  p256.scalar_of_digest+0x6b: vmovaps %xmm0,-0x20(%rbp) | jmp 9e831 | cmp $0x8,%rdx | jb 9e7fe
-  p256.scalar_of_digest+0x82: mov %rax,-0x18(%rbp) | jmp 9e831 | cmp $0x4,%rdx | jb 9e811
-  p256.scalar_of_digest+0x98: jmp 9e831 | movzbl (%rsi),%edi | cmp $0x2,%rdx | jb 9e82e
-  p256.scalar_of_digest+0x5a: jb 9e7e7 | vmovups (%rsi),%xmm0 | vmovups %xmm0,(%rax) | vmovups -0x10(%rsi,%rcx,1),%xmm0
-  p256.scalar_of_digest+0x73: jb 9e7fe | mov (%rsi),%rdx | mov %rdx,(%rax) | mov -0x8(%rsi,%rcx,1),%rax
-  p256.scalar_of_digest+0x88: jb 9e811 | mov (%rsi),%edx | mov %edx,(%rax) | mov -0x4(%rsi,%rcx,1),%eax
-  p256.scalar_of_digest+0x9e: cmp $0x2,%rdx | jb 9e82e | movzbl 0x1(%rsi),%edx | movzbl -0x1(%rsi,%rcx,1),%ecx
-  p256.seam.arith+0x42: jne 9e9b5 | mov $0xffffffffffffff9b,%rax | cmp $0x40,%rdx | ja 9eb90
-  p256.seam.arith+0x375: mov %r15,%rdx | jmp 9ecaf | testb $0x1,0x20(%rbp) | je 9eb90
-  p256.seam.arith+0x399: vzeroupper | call 9c2c0 | cmpq $0x0,0x140(%rsp) | je 9eecc
-  p256.seam.put_point+0xb4: ret | movsbq %dl,%rax | lea -0x8f38c(%rip),%rcx # fc88 | mov (%rcx,%rax,8),%rax
-  p256.seam.vp_ecdh+0x107: xor %ebx,%ebx | data16 data16 data16 mov %fs:0x0,%rax | test %r14,-0x840(%rax) | jne 9f31e
-  p256.seam.vp_ecdh+0x2e8: data16 data16 data16 mov %fs:0x0,%rax | movabs $0x100000000,%rdi | test %rdi,-0x840(%rax) | jne 9f4e2
-  p256.seam.vp_ecdh+0x124: mov $0x1,%bl | movzbl %bl,%eax | lea -0x8f4bc(%rip),%rcx # fc88 | mov (%rcx,%rax,8),%rax
-  p256.seam.vp_hash_to_curve+0x3a6: mov %rax,%r14 | data16 data16 data16 mov %fs:0x0,%rax | test %rbx,-0x840(%rax) | jne 9f946
-  p256.seam.vp_hash_to_curve+0x41b: shr $0x8,%r14d | movsbq %r14b,%rax | lea -0x8fd13(%rip),%rcx # fc88 | mov (%rcx,%rax,8),%rax
-  p256.seam.vp_mul+0x2da: data16 data16 data16 mov %fs:0x0,%rax | lea 0x1(%r13),%rcx | test %rcx,-0x840(%rax) | je 9fcc1
-  p256.seam.vp_mul+0x2bf: ret | movzbl 0x78(%rsp),%eax | lea -0x8fff7(%rip),%rcx # fc88 | mov (%rcx,%rax,8),%rbx
-  p256.seam.vp_mul+0x31a: jmp 9fc61 | movsbq %dl,%rax | lea -0x90052(%rip),%rcx # fc88 | mov (%rcx,%rax,8),%rbx
-  p256.seam.vp_mul_base+0x1e7: jmp 9febb | movsbq %dl,%rax | lea -0x9025f(%rip),%rcx # fc88 | mov (%rcx,%rax,8),%rbx
-  p256.seam.vp_point+0x71: lea -0xa0(%rbp),%rdi | call 97c80 | cmpb $0x0,-0xa0(%rbp) | jne a0011
-  p256.seam.vp_point+0x7f: jne a0011 | mov -0x58(%rbp),%rcx | cmp $0x1,%rcx | jne 9ff94
-  p256.seam.vp_point+0x8e: xor %eax,%eax | movsbq %al,%rax | lea -0x90306(%rip),%rcx # fc88 | mov (%rcx,%rax,8),%rax
-  p256.seam.vp_point_add+0x3f1: jmp a042a | movzbl -0x1a8(%rbp),%eax | lea -0x907a9(%rip),%rcx # fc88 | mov (%rcx,%rax,8),%rax
-  p256.seam.vp_scalar_type+0x5a: jne a05a7 | mov $0xffffffffffffff9b,%rax | cmp $0x20,%rdx | jne a0469
-  p256.seam.vp_scalar_type+0x13d: jmp a078e | mov $0xffffffffffffff9b,%rax | cmp $0x8,%rdx | jne a0469
-  p256.seam.vp_sign+0x159: shr $0x8,%rax | movsbq %al,%rax | lea -0x90ed1(%rip),%rcx # fc88 | mov (%rcx,%rax,8),%rax
-  p256.seam.vp_verify+0x7c: xor %eax,%eax | movsbq %al,%rax | lea -0x90f74(%rip),%rcx # fc88 | mov (%rcx,%rax,8),%rax
-  p256.sig_of_der+0xba: jne a0e3e | mov $0x1,%r9d | cmpb $0x0,0x5(%rdi) | jns a0e8c
-  p256.sign_prehash+0x90b: vmovdqu %ymm1,0x290(%rsp) | vmovdqu %ymm0,0x270(%rsp) | cmpb $0x0,0x2e0(%rsp) | je a1360
-  vp_ecdh+0xd2: mov -0x78(%rbp),%rax | mov %rax,0x0(%r13) | test %r15,(%r12) | je a3695
-  vp_ecdh+0xe0: je a3695 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r12) | je a367a
-  vp_field+0xce: mov -0x70(%rbp),%rax | mov %rax,0x0(%r13) | test %rbx,(%r15) | je a393d
-  vp_field+0xdb: je a393d | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r15) | je a3924
-  vp_hash_to_curve+0xd2: mov -0x78(%rbp),%rax | mov %rax,(%rbx) | test %r14,(%r15) | je a3bf1
-  vp_hash_to_curve+0xdf: je a3bf1 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r15) | je a3bd8
-  vp_mul+0xd2: mov -0x78(%rbp),%rax | mov %rax,(%rbx) | test %r14,(%r15) | je a3ea1
-  vp_mul+0xdf: je a3ea1 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r15) | je a3e88
-  vp_mul_base+0xc7: mov -0x68(%rbp),%rax | mov %rax,(%r15) | test %r12,(%rbx) | je a4145
-  vp_mul_base+0xd4: je a4145 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%rbx) | je a412d
-  vp_point+0xc7: mov -0x68(%rbp),%rax | mov %rax,(%r15) | test %r12,(%rbx) | je a4365
-  vp_point+0xd4: je a4365 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%rbx) | je a434d
-  vp_point_add+0xd2: mov -0x78(%rbp),%rax | mov %rax,(%rbx) | test %r14,(%r15) | je a4591
-  vp_point_add+0xdf: je a4591 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r15) | je a4578
-  vp_scalar+0xce: mov -0x70(%rbp),%rax | mov %rax,0x0(%r13) | test %rbx,(%r15) | je a483d
-  vp_scalar+0xdb: je a483d | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r15) | je a4824
-  vp_scalar_type+0xd4: mov -0x78(%rbp),%rax | mov %rax,0x0(%r13) | test %rbx,(%r14) | je a4af3
-  vp_scalar_type+0xe1: je a4af3 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r14) | je a4ada
-  vp_sign+0xd4: mov -0x78(%rbp),%rax | mov %rax,0x0(%r13) | test %rbx,(%r14) | je a4da3
-  vp_sign+0xe1: je a4da3 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r14) | je a4d8a
-  vp_verify+0xce: mov -0x70(%rbp),%rax | mov %rax,0x0(%r13) | test %rbx,(%r15) | je a504d
-  vp_verify+0xdb: je a504d | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r15) | je a5034
-  std.crypto.HmacSha256.new+0x135: vxorps 0x10(%rsi),%xmm0,%xmm1 | jmp ab641 | cmp $0x41,%rdx | jb ab650
-  std.crypto.HmacSha256.new+0x194: vmovups %ymm0,-0x40(%rbp) | jmp ab729 | cmp $0x40,%rdx | jne ab66e
-  std.crypto.HmacSha256.new+0x1b2: vmovups %ymm1,-0x40(%rbp) | jmp ab6f8 | cmp $0x20,%rdx | jb ab68b
-  std.crypto.HmacSha256.new+0x1cf: vmovups %ymm0,-0x80(%rbp,%rdx,1) | jmp ab6f8 | cmp $0x10,%rdx | jb ab6a8
-  std.crypto.HmacSha256.new+0x1ec: vmovups %xmm0,-0x70(%rbp,%rdx,1) | jmp ab6f8 | cmp $0x8,%rdx | jb ab6c1
-  std.crypto.HmacSha256.new+0x205: mov %rax,-0x68(%rbp,%rdx,1) | jmp ab6f8 | cmp $0x4,%rdx | jb ab6d6
-  std.crypto.HmacSha256.new+0x219: mov %eax,-0x64(%rbp,%rdx,1) | jmp ab6f8 | test %rdx,%rdx | je ab6f8
-  std.crypto.HmacSha256.new+0x35e: xor %ecx,%ecx | cpuid | cmp $0x7,%eax | jb ab855
-  std.crypto.HmacSha256.new+0x371: cpuid | not %ecx | test $0x80200,%ecx | jne ab855
-  std.crypto.HmacSha256.new+0x391: sbb $0x0,%al | mov %al,0x14879(%rip) # c00c8 | cmp $0x2,%al | je ab802
-  std.crypto.HmacSha256.new+0x1bd: jb ab68b | vmovups (%rsi),%ymm0 | vmovups %ymm0,-0x60(%rbp) | vmovups -0x20(%rsi,%rdx,1),%ymm0
+  p256.reduce_wide+0x66: call af300 | jmp a0988 | cmp $0x10,%rdx | jb a093d
+  p256.reduce_wide+0x81: vmovaps %xmm0,-0x60(%rbp) | jmp a0988 | cmp $0x8,%rdx | jb a0954
+  p256.reduce_wide+0x98: mov %rax,-0x58(%rbp) | jmp a0988 | cmp $0x4,%rdx | jb a0967
+  p256.reduce_wide+0xab: mov %eax,-0x54(%rbp) | jmp a0988 | cmp $0x2,%rdx | jb a097d
+  p256.reduce_wide+0xc1: mov %dl,-0x51(%rbp) | jmp a0988 | cmp $0x1,%rdx | jne a0988
+  p256.reduce_wide+0x70: jb a093d | vmovups (%rsi),%xmm0 | vmovups %xmm0,(%rax) | vmovups -0x10(%rsi,%rdx,1),%xmm0
+  p256.reduce_wide+0x89: jb a0954 | mov (%rsi),%rcx | mov %rcx,(%rax) | mov -0x8(%rsi,%rdx,1),%rax
+  p256.reduce_wide+0x9e: jb a0967 | mov (%rsi),%ecx | mov %ecx,(%rax) | mov -0x4(%rsi,%rdx,1),%eax
+  p256.reduce_wide+0xb0: cmp $0x2,%rdx | jb a097d | movzwl (%rsi),%ecx | movzbl -0x1(%rsi,%rdx,1),%edx
+  p256.scalar_of_digest+0x50: call af300 | jmp a0cb1 | cmp $0x10,%rdx | jb a0c67
+  p256.scalar_of_digest+0x6b: vmovaps %xmm0,-0x20(%rbp) | jmp a0cb1 | cmp $0x8,%rdx | jb a0c7e
+  p256.scalar_of_digest+0x82: mov %rax,-0x18(%rbp) | jmp a0cb1 | cmp $0x4,%rdx | jb a0c91
+  p256.scalar_of_digest+0x98: jmp a0cb1 | movzbl (%rsi),%edi | cmp $0x2,%rdx | jb a0cae
+  p256.scalar_of_digest+0x5a: jb a0c67 | vmovups (%rsi),%xmm0 | vmovups %xmm0,(%rax) | vmovups -0x10(%rsi,%rcx,1),%xmm0
+  p256.scalar_of_digest+0x73: jb a0c7e | mov (%rsi),%rdx | mov %rdx,(%rax) | mov -0x8(%rsi,%rcx,1),%rax
+  p256.scalar_of_digest+0x88: jb a0c91 | mov (%rsi),%edx | mov %edx,(%rax) | mov -0x4(%rsi,%rcx,1),%eax
+  p256.scalar_of_digest+0x9e: cmp $0x2,%rdx | jb a0cae | movzbl 0x1(%rsi),%edx | movzbl -0x1(%rsi,%rcx,1),%ecx
+  p256.seam.arith+0x42: jne a0e35 | mov $0xffffffffffffff9b,%rax | cmp $0x40,%rdx | ja a1010
+  p256.seam.arith+0x375: mov %r15,%rdx | jmp a112f | testb $0x1,0x20(%rbp) | je a1010
+  p256.seam.arith+0x399: vzeroupper | call 9e6c0 | cmpq $0x0,0x140(%rsp) | je a134c
+  p256.seam.put_point+0xb4: ret | movsbq %dl,%rax | lea -0x91484(%rip),%rcx # 10010 | mov (%rcx,%rax,8),%rax
+  p256.seam.vp_ecdh+0xe8: jne a159c | data16 data16 data16 mov %fs:0x0,%rax | testb $0x1,-0x83c(%rax) | jne a1746
+  p256.seam.vp_ecdh+0x28d: jne a178e | data16 data16 data16 mov %fs:0x0,%rax | testb $0x1,-0x83c(%rax) | jne a1914
+  p256.seam.vp_ecdh+0x525: jmp a153f | data16 data16 data16 mov %fs:0x0,%rax | testb $0x1,-0x83c(%rax) | jne a19e4
+  p256.seam.vp_ecdh+0x2e: shr $0x8,%ebx | movsbq %bl,%rax | lea -0x914be(%rip),%rcx # 10010 | mov (%rcx,%rax,8),%rax
+  p256.seam.vp_hash_to_curve+0x3a6: mov %rax,%r14 | data16 data16 data16 mov %fs:0x0,%rax | test %rbx,-0x840(%rax) | jne a1e06
+  p256.seam.vp_hash_to_curve+0x41b: shr $0x8,%r14d | movsbq %r14b,%rax | lea -0x91e4b(%rip),%rcx # 10010 | mov (%rcx,%rax,8),%rax
+  p256.seam.vp_mul+0x260: mov $0xffffffff,%r14d | movzbl -0xa0(%rbp),%eax | lea -0x920d0(%rip),%rcx # 10010 | mov (%rcx,%rax,8),%rbx
+  p256.seam.vp_mul+0x274: jmp a2039 | movsbq %dl,%rax | lea -0x920e4(%rip),%rcx # 10010 | mov (%rcx,%rax,8),%rbx
+  p256.seam.vp_mul_base+0x183: shr $0x8,%eax | movsbq %al,%rax | lea -0x92273(%rip),%rcx # 10010 | mov (%rcx,%rax,8),%rbx
+  p256.seam.vp_mul_base+0x197: jmp a21ec | movsbq %dl,%rax | lea -0x92287(%rip),%rcx # 10010 | mov (%rcx,%rax,8),%rbx
+  p256.seam.vp_point+0x71: lea -0xa0(%rbp),%rdi | call 9a080 | cmpb $0x0,-0xa0(%rbp) | jne a23d1
+  p256.seam.vp_point+0x7f: jne a23d1 | mov -0x58(%rbp),%rcx | cmp $0x1,%rcx | jne a2354
+  p256.seam.vp_point+0x8e: xor %eax,%eax | movsbq %al,%rax | lea -0x9233e(%rip),%rcx # 10010 | mov (%rcx,%rax,8),%rax
+  p256.seam.vp_point_add+0x3f1: jmp a27ea | movzbl -0x1a8(%rbp),%eax | lea -0x927e1(%rip),%rcx # 10010 | mov (%rcx,%rax,8),%rax
+  p256.seam.vp_scalar_type+0x48: jne a2950 | mov $0xffffffffffffff9b,%rax | cmp $0x20,%rdx | jne a2b00
+  p256.seam.vp_scalar_type+0x12b: jmp a2af7 | mov $0xffffffffffffff9b,%rax | cmp $0x8,%rdx | jne a2b00
+  p256.seam.vp_sign+0x159: shr $0x8,%rax | movsbq %al,%rax | lea -0x92e89(%rip),%rcx # 10010 | mov (%rcx,%rax,8),%rax
+  p256.seam.vp_verify+0x7c: xor %eax,%eax | movsbq %al,%rax | lea -0x92f2c(%rip),%rcx # 10010 | mov (%rcx,%rax,8),%rax
+  p256.sig_of_der+0xba: jne a317e | mov $0x1,%r9d | cmpb $0x0,0x5(%rdi) | jns a31cc
+  p256.sign_frame+0x853: vmovdqu %ymm1,-0x320(%rbp) | vmovdqu %ymm0,-0x340(%rbp) | cmpb $0x0,-0x2d0(%rbp) | je a3620
+  p256.sign_frame+0xa24: data16 data16 data16 mov %fs:0x0,%rax | lea 0x1(%r14),%rcx | test %rcx,-0x840(%rax) | je a3e30
+  p256.sign_prehash+0x35: ret | mov $0x101,%eax | test %rcx,%rcx | jne a3ea6
+  vp_ecdh+0xd2: mov -0x78(%rbp),%rax | mov %rax,0x0(%r13) | test %r15,(%r12) | je a5a15
+  vp_ecdh+0xe0: je a5a15 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r12) | je a59fa
+  vp_field+0xce: mov -0x70(%rbp),%rax | mov %rax,0x0(%r13) | test %rbx,(%r15) | je a5cbd
+  vp_field+0xdb: je a5cbd | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r15) | je a5ca4
+  vp_hash_to_curve+0xd2: mov -0x78(%rbp),%rax | mov %rax,(%rbx) | test %r14,(%r15) | je a5f71
+  vp_hash_to_curve+0xdf: je a5f71 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r15) | je a5f58
+  vp_mul+0xd2: mov -0x78(%rbp),%rax | mov %rax,(%rbx) | test %r14,(%r15) | je a6221
+  vp_mul+0xdf: je a6221 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r15) | je a6208
+  vp_mul_base+0xc7: mov -0x68(%rbp),%rax | mov %rax,(%r15) | test %r12,(%rbx) | je a64c5
+  vp_mul_base+0xd4: je a64c5 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%rbx) | je a64ad
+  vp_point+0xc7: mov -0x68(%rbp),%rax | mov %rax,(%r15) | test %r12,(%rbx) | je a66e5
+  vp_point+0xd4: je a66e5 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%rbx) | je a66cd
+  vp_point_add+0xd2: mov -0x78(%rbp),%rax | mov %rax,(%rbx) | test %r14,(%r15) | je a6911
+  vp_point_add+0xdf: je a6911 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r15) | je a68f8
+  vp_scalar+0xce: mov -0x70(%rbp),%rax | mov %rax,0x0(%r13) | test %rbx,(%r15) | je a6bbd
+  vp_scalar+0xdb: je a6bbd | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r15) | je a6ba4
+  vp_scalar_type+0xd4: mov -0x78(%rbp),%rax | mov %rax,0x0(%r13) | test %rbx,(%r14) | je a6e73
+  vp_scalar_type+0xe1: je a6e73 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r14) | je a6e5a
+  vp_sign+0xd4: mov -0x78(%rbp),%rax | mov %rax,0x0(%r13) | test %rbx,(%r14) | je a7123
+  vp_sign+0xe1: je a7123 | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r14) | je a710a
+  vp_verify+0xce: mov -0x70(%rbp),%rax | mov %rax,0x0(%r13) | test %rbx,(%r15) | je a73cd
+  vp_verify+0xdb: je a73cd | mov -0x30(%rbp),%rax | cmp %rax,0x120(%r15) | je a73b4
+  std.crypto.HmacSha256.new+0x135: vxorps 0x10(%rsi),%xmm0,%xmm1 | jmp ad9c1 | cmp $0x41,%rdx | jb ad9d0
+  std.crypto.HmacSha256.new+0x194: vmovups %ymm0,-0x40(%rbp) | jmp adaa9 | cmp $0x40,%rdx | jne ad9ee
+  std.crypto.HmacSha256.new+0x1b2: vmovups %ymm1,-0x40(%rbp) | jmp ada78 | cmp $0x20,%rdx | jb ada0b
+  std.crypto.HmacSha256.new+0x1cf: vmovups %ymm0,-0x80(%rbp,%rdx,1) | jmp ada78 | cmp $0x10,%rdx | jb ada28
+  std.crypto.HmacSha256.new+0x1ec: vmovups %xmm0,-0x70(%rbp,%rdx,1) | jmp ada78 | cmp $0x8,%rdx | jb ada41
+  std.crypto.HmacSha256.new+0x205: mov %rax,-0x68(%rbp,%rdx,1) | jmp ada78 | cmp $0x4,%rdx | jb ada56
+  std.crypto.HmacSha256.new+0x219: mov %eax,-0x64(%rbp,%rdx,1) | jmp ada78 | test %rdx,%rdx | je ada78
+  std.crypto.HmacSha256.new+0x371: cpuid | not %ecx | test $0x80200,%ecx | jne adbd5
+  std.crypto.HmacSha256.new+0x391: sbb $0x0,%al | mov %al,0x14939(%rip) # c2508 | cmp $0x2,%al | je adb82
+  std.crypto.HmacSha256.new+0x1bd: jb ada0b | vmovups (%rsi),%ymm0 | vmovups %ymm0,-0x60(%rbp) | vmovups -0x20(%rsi,%rdx,1),%ymm0
   std.crypto.HmacSha256.new+0x1c3: vmovups (%rsi),%ymm0 | vmovups %ymm0,-0x60(%rbp) | vmovups -0x20(%rsi,%rdx,1),%ymm0 | vmovups %ymm0,-0x80(%rbp,%rdx,1)
-  std.crypto.HmacSha256.new+0x1da: jb ab6a8 | vmovups (%rsi),%xmm0 | vmovaps %xmm0,-0x60(%rbp) | vmovups -0x10(%rsi,%rdx,1),%xmm0
+  std.crypto.HmacSha256.new+0x1da: jb ada28 | vmovups (%rsi),%xmm0 | vmovaps %xmm0,-0x60(%rbp) | vmovups -0x10(%rsi,%rdx,1),%xmm0
   std.crypto.HmacSha256.new+0x1e0: vmovups (%rsi),%xmm0 | vmovaps %xmm0,-0x60(%rbp) | vmovups -0x10(%rsi,%rdx,1),%xmm0 | vmovups %xmm0,-0x70(%rbp,%rdx,1)
-  std.crypto.HmacSha256.new+0x1f5: jb ab6c1 | mov (%rsi),%rax | mov %rax,-0x60(%rbp) | mov -0x8(%rsi,%rdx,1),%rax
+  std.crypto.HmacSha256.new+0x1f5: jb ada41 | mov (%rsi),%rax | mov %rax,-0x60(%rbp) | mov -0x8(%rsi,%rdx,1),%rax
   std.crypto.HmacSha256.new+0x1fa: mov (%rsi),%rax | mov %rax,-0x60(%rbp) | mov -0x8(%rsi,%rdx,1),%rax | mov %rax,-0x68(%rbp,%rdx,1)
-  std.crypto.HmacSha256.new+0x20c: jb ab6d6 | mov (%rsi),%eax | mov %eax,-0x60(%rbp) | mov -0x4(%rsi,%rdx,1),%eax
+  std.crypto.HmacSha256.new+0x20c: jb ada56 | mov (%rsi),%eax | mov %eax,-0x60(%rbp) | mov -0x4(%rsi,%rdx,1),%eax
   std.crypto.HmacSha256.new+0x210: mov (%rsi),%eax | mov %eax,-0x60(%rbp) | mov -0x4(%rsi,%rdx,1),%eax | mov %eax,-0x64(%rbp,%rdx,1)
   std.crypto.HmacSha256.new+0x227: mov %al,-0x60(%rbp) | mov %rdx,%rax | shr $1,%rax | movzbl (%rsi,%rax,1),%ecx
   std.crypto.HmacSha256.new+0x22b: mov %rdx,%rax | shr $1,%rax | movzbl (%rsi,%rax,1),%ecx | mov %cl,-0x60(%rbp,%rax,1)
@@ -225,84 +230,84 @@ Not executed, or a division or variable-time instruction, with the three instruc
   std.crypto.HmacSha256.new+0x234: movzbl (%rsi,%rax,1),%ecx | mov %cl,-0x60(%rbp,%rax,1) | movzbl -0x1(%rsi,%rdx,1),%eax | mov %al,-0x61(%rbp,%rdx,1)
   std.crypto.Sha256.update+0x89: vmovups %ymm0,(%r8) | vmovups 0x20(%rsi),%ymm0 | vmovups %ymm0,0x20(%r8) | vmovups -0x40(%rsi,%rdx,1),%ymm0
   std.crypto.Sha256.update+0x8f: vmovups 0x20(%rsi),%ymm0 | vmovups %ymm0,0x20(%r8) | vmovups -0x40(%rsi,%rdx,1),%ymm0 | vmovups %ymm0,-0x40(%r8,%rdx,1)
-  std.crypto.Sha256.update+0xdb: jb aba2a | vmovups (%rsi),%xmm0 | vmovups %xmm0,(%r8) | vmovups -0x10(%rsi,%rdx,1),%xmm0
+  std.crypto.Sha256.update+0xdb: jb addaa | vmovups (%rsi),%xmm0 | vmovups %xmm0,(%r8) | vmovups -0x10(%rsi,%rdx,1),%xmm0
   std.crypto.Sha256.update+0xe1: vmovups (%rsi),%xmm0 | vmovups %xmm0,(%r8) | vmovups -0x10(%rsi,%rdx,1),%xmm0 | vmovups %xmm0,-0x10(%r8,%rdx,1)
-  std.crypto.Sha256.update+0xf6: jb aba42 | mov (%rsi),%r9 | mov %r9,(%r8) | mov -0x8(%rsi,%rdx,1),%rsi
+  std.crypto.Sha256.update+0xf6: jb addc2 | mov (%rsi),%r9 | mov %r9,(%r8) | mov -0x8(%rsi,%rdx,1),%rsi
   std.crypto.Sha256.update+0xfb: mov (%rsi),%r9 | mov %r9,(%r8) | mov -0x8(%rsi,%rdx,1),%rsi | mov %rsi,-0x8(%r8,%rdx,1)
-  std.crypto.hmac_sha256_finish_outer+0x5c: xor %ecx,%ecx | cpuid | cmp $0x7,%eax | jb abb93
-  std.crypto.hmac_sha256_finish_outer+0x6f: cpuid | not %ecx | test $0x80200,%ecx | jne abb93
-  std.crypto.hmac_sha256_finish_outer+0x8f: sbb $0x0,%al | mov %al,0x1453b(%rip) # c00c8 | cmp $0x2,%al | je abb44
-  std.crypto.sha256_update_blocks+0xc1: vmovups %xmm0,-0x10(%r12,%rax,1) | jmp abd5f | cmp $0x8,%r12 | jb abd1a
-  std.crypto.sha256_update_blocks+0xde: mov %rax,-0x8(%r12,%rdx,1) | jmp abd5f | cmp $0x4,%r12 | jb abd36
-  std.crypto.sha256_update_blocks+0xf9: mov %eax,-0x4(%r12,%rdx,1) | jmp abd5f | test %r12,%r12 | je abd5f
-  std.crypto.sha256_update_blocks+0x150: xor %ecx,%ecx | cpuid | cmp $0x7,%eax | jb abdc6
-  std.crypto.sha256_update_blocks+0x163: cpuid | not %ecx | test $0x80200,%ecx | jne abdc6
-  std.crypto.sha256_update_blocks+0x77: cmp $0x20,%r12 | jb abcda | vmovups (%r9),%ymm0 | vmovups %ymm0,(%rsi,%rax,1)
+  std.crypto.hmac_sha256_finish_outer+0x5c: xor %ecx,%ecx | cpuid | cmp $0x7,%eax | jb adf13
+  std.crypto.hmac_sha256_finish_outer+0x6f: cpuid | not %ecx | test $0x80200,%ecx | jne adf13
+  std.crypto.hmac_sha256_finish_outer+0x8f: sbb $0x0,%al | mov %al,0x145fb(%rip) # c2508 | cmp $0x2,%al | je adec4
+  std.crypto.sha256_update_blocks+0xc1: vmovups %xmm0,-0x10(%r12,%rax,1) | jmp ae0df | cmp $0x8,%r12 | jb ae09a
+  std.crypto.sha256_update_blocks+0xde: mov %rax,-0x8(%r12,%rdx,1) | jmp ae0df | cmp $0x4,%r12 | jb ae0b6
+  std.crypto.sha256_update_blocks+0xf9: mov %eax,-0x4(%r12,%rdx,1) | jmp ae0df | test %r12,%r12 | je ae0df
+  std.crypto.sha256_update_blocks+0x150: xor %ecx,%ecx | cpuid | cmp $0x7,%eax | jb ae146
+  std.crypto.sha256_update_blocks+0x163: cpuid | not %ecx | test $0x80200,%ecx | jne ae146
+  std.crypto.sha256_update_blocks+0x77: cmp $0x20,%r12 | jb ae05a | vmovups (%r9),%ymm0 | vmovups %ymm0,(%rsi,%rax,1)
   std.crypto.sha256_update_blocks+0x7f: vmovups (%r9),%ymm0 | vmovups %ymm0,(%rsi,%rax,1) | add %rsi,%rax | vmovups -0x20(%r9,%r12,1),%ymm0
   std.crypto.sha256_update_blocks+0x86: vmovups %ymm0,(%rsi,%rax,1) | add %rsi,%rax | vmovups -0x20(%r9,%r12,1),%ymm0 | vmovups %ymm0,-0x20(%r12,%rax,1)
-  std.crypto.sha256_update_blocks+0xca: jb abd1a | mov (%r9),%rcx | lea (%rsi,%rax,1),%rdx | mov %rcx,(%rsi,%rax,1)
+  std.crypto.sha256_update_blocks+0xca: jb ae09a | mov (%r9),%rcx | lea (%rsi,%rax,1),%rdx | mov %rcx,(%rsi,%rax,1)
   std.crypto.sha256_update_blocks+0xce: mov (%r9),%rcx | lea (%rsi,%rax,1),%rdx | mov %rcx,(%rsi,%rax,1) | mov -0x8(%r9,%r12,1),%rax
   std.crypto.sha256_update_blocks+0xd3: lea (%rsi,%rax,1),%rdx | mov %rcx,(%rsi,%rax,1) | mov -0x8(%r9,%r12,1),%rax | mov %rax,-0x8(%r12,%rdx,1)
-  std.crypto.sha256_update_blocks+0xe7: jb abd36 | mov (%r9),%ecx | lea (%rsi,%rax,1),%rdx | mov %ecx,(%rsi,%rax,1)
+  std.crypto.sha256_update_blocks+0xe7: jb ae0b6 | mov (%r9),%ecx | lea (%rsi,%rax,1),%rdx | mov %ecx,(%rsi,%rax,1)
   std.crypto.sha256_update_blocks+0xea: mov (%r9),%ecx | lea (%rsi,%rax,1),%rdx | mov %ecx,(%rsi,%rax,1) | mov -0x4(%r9,%r12,1),%eax
   std.crypto.sha256_update_blocks+0xef: lea (%rsi,%rax,1),%rdx | mov %ecx,(%rsi,%rax,1) | mov -0x4(%r9,%r12,1),%eax | mov %eax,-0x4(%r12,%rdx,1)
-  std.crypto.sha256_update_blocks+0x103: je abd5f | movzbl (%r9),%ecx | lea (%rsi,%rax,1),%rdx | mov %cl,(%rsi,%rax,1)
+  std.crypto.sha256_update_blocks+0x103: je ae0df | movzbl (%r9),%ecx | lea (%rsi,%rax,1),%rdx | mov %cl,(%rsi,%rax,1)
   std.crypto.sha256_update_blocks+0x10c: mov %cl,(%rsi,%rax,1) | mov %r12,%rax | shr $1,%rax | movzbl (%r9,%rax,1),%ecx
   std.crypto.sha256_update_blocks+0x111: mov %r12,%rax | shr $1,%rax | movzbl (%r9,%rax,1),%ecx | mov %cl,(%rax,%rdx,1)
   std.crypto.sha256_update_blocks+0x114: shr $1,%rax | movzbl (%r9,%rax,1),%ecx | mov %cl,(%rax,%rdx,1) | movzbl -0x1(%r9,%r12,1),%eax
   std.crypto.sha256_update_blocks+0x11a: movzbl (%r9,%rax,1),%ecx | mov %cl,(%rax,%rdx,1) | movzbl -0x1(%r9,%r12,1),%eax | mov %al,-0x1(%r12,%rdx,1)
-  std.crypto.sha256_update_blocks+0x27a: cmp $0x40,%rax | ja abfee | jne abed9 | vmovups -0x40(%r9,%r15,1),%ymm0
-  std.crypto.sha256_update_blocks+0x287: jne abed9 | vmovups -0x40(%r9,%r15,1),%ymm0 | vmovups %ymm0,0x30(%r14) | vmovups -0x20(%r9,%r15,1),%ymm0
-  std.crypto.sha256_update_blocks+0x2ab: jb abefb | vmovups 0x0(%r13),%ymm0 | vmovups %ymm0,0x30(%r14) | vmovups -0x20(%r9,%r15,1),%ymm0
+  std.crypto.sha256_update_blocks+0x27a: cmp $0x40,%rax | ja ae36e | jne ae259 | vmovups -0x40(%r9,%r15,1),%ymm0
+  std.crypto.sha256_update_blocks+0x287: jne ae259 | vmovups -0x40(%r9,%r15,1),%ymm0 | vmovups %ymm0,0x30(%r14) | vmovups -0x20(%r9,%r15,1),%ymm0
+  std.crypto.sha256_update_blocks+0x2ab: jb ae27b | vmovups 0x0(%r13),%ymm0 | vmovups %ymm0,0x30(%r14) | vmovups -0x20(%r9,%r15,1),%ymm0
   std.crypto.sha256_update_blocks+0x2b2: vmovups 0x0(%r13),%ymm0 | vmovups %ymm0,0x30(%r14) | vmovups -0x20(%r9,%r15,1),%ymm0 | vmovups %ymm0,0x10(%r14,%rax,1)
-  std.crypto.sha256_update_blocks+0x2cd: jb abf1d | vmovups 0x0(%r13),%xmm0 | vmovups %xmm0,0x30(%r14) | vmovups -0x10(%r9,%r15,1),%xmm0
+  std.crypto.sha256_update_blocks+0x2cd: jb ae29d | vmovups 0x0(%r13),%xmm0 | vmovups %xmm0,0x30(%r14) | vmovups -0x10(%r9,%r15,1),%xmm0
   std.crypto.sha256_update_blocks+0x2d4: vmovups 0x0(%r13),%xmm0 | vmovups %xmm0,0x30(%r14) | vmovups -0x10(%r9,%r15,1),%xmm0 | vmovups %xmm0,0x20(%r14,%rax,1)
-  std.crypto.sha256_update_blocks+0x2eb: jb abf37 | mov 0x0(%r13),%rcx | mov %rcx,0x30(%r14) | mov -0x8(%r9,%r15,1),%rcx
+  std.crypto.sha256_update_blocks+0x2eb: jb ae2b7 | mov 0x0(%r13),%rcx | mov %rcx,0x30(%r14) | mov -0x8(%r9,%r15,1),%rcx
   std.crypto.sha256_update_blocks+0x2f0: mov 0x0(%r13),%rcx | mov %rcx,0x30(%r14) | mov -0x8(%r9,%r15,1),%rcx | mov %rcx,0x28(%r14,%rax,1)
-  std.crypto.sha256_update_blocks+0x305: jb abf51 | mov 0x0(%r13),%ecx | mov %ecx,0x30(%r14) | mov -0x4(%r9,%r15,1),%ecx
+  std.crypto.sha256_update_blocks+0x305: jb ae2d1 | mov 0x0(%r13),%ecx | mov %ecx,0x30(%r14) | mov -0x4(%r9,%r15,1),%ecx
   std.crypto.sha256_update_blocks+0x30a: mov 0x0(%r13),%ecx | mov %ecx,0x30(%r14) | mov -0x4(%r9,%r15,1),%ecx | mov %ecx,0x2c(%r14,%rax,1)
-  std.crypto.Sha256.finish_into_wipe+0x57: cmp $0x37,%rsi | jbe acd92 | cmp $0x3f,%rsi | je acd70
-  std.crypto.Sha256.finish_into_wipe+0x7d: lea 0x10(%r14),%rdi | movzbl 0x1334e(%rip),%eax # c00c9 | test %al,%al | je acdad
-  std.crypto.Sha256.finish_into_wipe+0x81: test %al,%al | je acdad | cmp $0x2,%al | jne acdf4
-  std.crypto.Sha256.finish_into_wipe+0xb6: xor %ecx,%ecx | cpuid | cmp $0x7,%eax | jb acded
-  std.crypto.Sha256.finish_into_wipe+0xc9: cpuid | not %ecx | test $0x80200,%ecx | jne acded
-  std.crypto.Sha256.finish_into_wipe+0xe9: sbb $0x0,%al | mov %al,0x132e2(%rip) # c00c9 | cmp $0x2,%al | je acd83
-  std.slice.copy_bytes+0x61: jbe ad070 | jmp ad0dc | cmp $0x10,%rax | jb ad0bf
-  std.slice.copy_bytes+0x83: xor %ecx,%ecx | jmp ad0dc | cmp $0x8,%rax | jb ad11a
-  std.slice.copy_bytes+0xde: vzeroupper | ret | cmp $0x4,%rax | jb ad130
-  std.slice.copy_bytes+0xf4: mov %ecx,-0x4(%rdx,%rax,1) | ret | cmp $0x2,%rax | jb ad149
-  std.slice.copy_bytes+0x10d: mov %dl,-0x1(%rsi,%rax,1) | ret | cmp $0x1,%rax | jne ad0f0
+  std.crypto.Sha256.finish_into_wipe+0x57: cmp $0x37,%rsi | jbe af112 | cmp $0x3f,%rsi | je af0f0
+  std.crypto.Sha256.finish_into_wipe+0x7d: lea 0x10(%r14),%rdi | movzbl 0x1340e(%rip),%eax # c2509 | test %al,%al | je af12d
+  std.crypto.Sha256.finish_into_wipe+0x81: test %al,%al | je af12d | cmp $0x2,%al | jne af174
+  std.crypto.Sha256.finish_into_wipe+0xb6: xor %ecx,%ecx | cpuid | cmp $0x7,%eax | jb af16d
+  std.crypto.Sha256.finish_into_wipe+0xc9: cpuid | not %ecx | test $0x80200,%ecx | jne af16d
+  std.crypto.Sha256.finish_into_wipe+0xe9: sbb $0x0,%al | mov %al,0x133a2(%rip) # c2509 | cmp $0x2,%al | je af103
+  std.slice.copy_bytes+0x61: jbe af3f0 | jmp af45c | cmp $0x10,%rax | jb af43f
+  std.slice.copy_bytes+0x83: xor %ecx,%ecx | jmp af45c | cmp $0x8,%rax | jb af49a
+  std.slice.copy_bytes+0xde: vzeroupper | ret | cmp $0x4,%rax | jb af4b0
+  std.slice.copy_bytes+0xf4: mov %ecx,-0x4(%rdx,%rax,1) | ret | cmp $0x2,%rax | jb af4c9
+  std.slice.copy_bytes+0x10d: mov %dl,-0x1(%rsi,%rax,1) | ret | cmp $0x1,%rax | jne af470
   std.slice.copy_bytes+0x6e: vmovups (%rsi),%xmm0 | mov (%rdi),%rcx | vmovups %xmm0,(%rcx) | vmovups -0x10(%rsi,%rax,1),%xmm0
   std.slice.copy_bytes+0x74: mov (%rdi),%rcx | vmovups %xmm0,(%rcx) | vmovups -0x10(%rsi,%rax,1),%xmm0 | vmovups %xmm0,-0x10(%rcx,%rax,1)
   std.slice.copy_bytes+0x8e: mov (%rsi),%rcx | mov (%rdi),%rdx | mov %rcx,(%rdx) | mov -0x8(%rsi,%rax,1),%rcx
   std.slice.copy_bytes+0x93: mov (%rdi),%rdx | mov %rcx,(%rdx) | mov -0x8(%rsi,%rax,1),%rcx | mov %rcx,-0x8(%rdx,%rax,1)
-  std.slice.copy_bytes+0xc7: vmovups %ymm0,(%r8,%rcx,1) | cmp %rax,%rdx | jae ad0f0 | vmovups -0x20(%rsi,%rax,1),%ymm0
-  std.slice.copy_bytes+0xd0: jae ad0f0 | vmovups -0x20(%rsi,%rax,1),%ymm0 | mov (%rdi),%rcx | vmovups %ymm0,-0x20(%rcx,%rax,1)
+  std.slice.copy_bytes+0xc7: vmovups %ymm0,(%r8,%rcx,1) | cmp %rax,%rdx | jae af470 | vmovups -0x20(%rsi,%rax,1),%ymm0
+  std.slice.copy_bytes+0xd0: jae af470 | vmovups -0x20(%rsi,%rax,1),%ymm0 | mov (%rdi),%rcx | vmovups %ymm0,-0x20(%rcx,%rax,1)
   std.slice.copy_bytes+0xe7: mov (%rsi),%ecx | mov (%rdi),%rdx | mov %ecx,(%rdx) | mov -0x4(%rsi,%rax,1),%ecx
   std.slice.copy_bytes+0xeb: mov (%rdi),%rdx | mov %ecx,(%rdx) | mov -0x4(%rsi,%rax,1),%ecx | mov %ecx,-0x4(%rdx,%rax,1)
-  std.slice.copy_bytes+0xf9: cmp $0x2,%rax | jb ad149 | movzwl (%rsi),%ecx | movzbl -0x1(%rsi,%rax,1),%edx
+  std.slice.copy_bytes+0xf9: cmp $0x2,%rax | jb af4c9 | movzwl (%rsi),%ecx | movzbl -0x1(%rsi,%rax,1),%edx
   std.slice.copy_bytes+0x104: movzbl -0x1(%rsi,%rax,1),%edx | mov (%rdi),%rsi | mov %cx,(%rsi) | mov %dl,-0x1(%rsi,%rax,1)
-  std.crypto.sha256_into+0x65: shr $0x6,%rdx | movzbl 0xcce7(%rip),%eax # c00ca | test %al,%al | je b33ff
-  std.crypto.sha256_into+0x69: test %al,%al | je b33ff | cmp $0x2,%al | jne b344f
-  std.crypto.sha256_into+0x8b: xor %ecx,%ecx | cpuid | cmp $0x7,%eax | jb b3445
-  std.crypto.sha256_into+0x9e: cpuid | not %ecx | test $0x80200,%ecx | jne b3445
-  std.crypto.sha256_into+0xc1: mov %al,0xcc8e(%rip) # c00ca | mov %rsi,%rdx | cmp $0x2,%al | je b33eb
-  std.crypto.sha256_into+0x122: vmovups %ymm0,-0x90(%rbp,%rax,1) | movb $0x80,-0x70(%rbp,%rax,1) | cmp $0x37,%rax | jbe b35b5
-  std.crypto.sha256_into+0x131: jbe b35b5 | movzbl 0xcc1b(%rip),%eax # c00ca | test %al,%al | je b3544
-  std.crypto.sha256_into+0x139: test %al,%al | je b3544 | cmp $0x2,%al | jne b358f
-  std.crypto.sha256_into+0x1a7: movb $0x80,-0x70(%rbp,%rax,1) | jmp b35b5 | cmp $0x4,%eax | jb b3689
-  std.crypto.sha256_into+0x1cd: xor %ecx,%ecx | cpuid | cmp $0x7,%eax | jb b3588
-  std.crypto.sha256_into+0x1e0: cpuid | not %ecx | test $0x80200,%ecx | jne b3588
-  std.crypto.sha256_into+0x200: sbb $0x0,%al | mov %al,0xcb4c(%rip) # c00ca | cmp $0x2,%al | je b34bf
-  std.crypto.sha256_into+0x24c: test %al,%al | je b35e8 | cmp $0x2,%al | jne b362f
-  std.crypto.sha256_into+0x30c: vzeroupper | ret | test %rax,%rax | je b36ad
-  std.crypto.sha256_into+0x109: jbe b34dc | vmovups (%r12),%ymm0 | vmovups %ymm0,-0x70(%rbp) | vmovups -0x20(%r12,%rax,1),%ymm0
+  std.crypto.sha256_into+0x65: shr $0x6,%rdx | movzbl 0xcda7(%rip),%eax # c250a | test %al,%al | je b577f
+  std.crypto.sha256_into+0x69: test %al,%al | je b577f | cmp $0x2,%al | jne b57cf
+  std.crypto.sha256_into+0x8b: xor %ecx,%ecx | cpuid | cmp $0x7,%eax | jb b57c5
+  std.crypto.sha256_into+0x9e: cpuid | not %ecx | test $0x80200,%ecx | jne b57c5
+  std.crypto.sha256_into+0xc1: mov %al,0xcd4e(%rip) # c250a | mov %rsi,%rdx | cmp $0x2,%al | je b576b
+  std.crypto.sha256_into+0x122: vmovups %ymm0,-0x90(%rbp,%rax,1) | movb $0x80,-0x70(%rbp,%rax,1) | cmp $0x37,%rax | jbe b5935
+  std.crypto.sha256_into+0x131: jbe b5935 | movzbl 0xccdb(%rip),%eax # c250a | test %al,%al | je b58c4
+  std.crypto.sha256_into+0x139: test %al,%al | je b58c4 | cmp $0x2,%al | jne b590f
+  std.crypto.sha256_into+0x1a7: movb $0x80,-0x70(%rbp,%rax,1) | jmp b5935 | cmp $0x4,%eax | jb b5a09
+  std.crypto.sha256_into+0x1cd: xor %ecx,%ecx | cpuid | cmp $0x7,%eax | jb b5908
+  std.crypto.sha256_into+0x1e0: cpuid | not %ecx | test $0x80200,%ecx | jne b5908
+  std.crypto.sha256_into+0x200: sbb $0x0,%al | mov %al,0xcc0c(%rip) # c250a | cmp $0x2,%al | je b583f
+  std.crypto.sha256_into+0x24c: test %al,%al | je b5968 | cmp $0x2,%al | jne b59af
+  std.crypto.sha256_into+0x30c: vzeroupper | ret | test %rax,%rax | je b5a2d
+  std.crypto.sha256_into+0x109: jbe b585c | vmovups (%r12),%ymm0 | vmovups %ymm0,-0x70(%rbp) | vmovups -0x20(%r12,%rax,1),%ymm0
   std.crypto.sha256_into+0x110: vmovups (%r12),%ymm0 | vmovups %ymm0,-0x70(%rbp) | vmovups -0x20(%r12,%rax,1),%ymm0 | vmovups %ymm0,-0x90(%rbp,%rax,1)
   std.crypto.sha256_into+0x119: vmovups %ymm0,-0x70(%rbp) | vmovups -0x20(%r12,%rax,1),%ymm0 | vmovups %ymm0,-0x90(%rbp,%rax,1) | movb $0x80,-0x70(%rbp,%rax,1)
-  std.crypto.sha256_into+0x16c: jb b3503 | vmovups (%r12),%xmm0 | vmovaps %xmm0,-0x70(%rbp) | vmovups -0x10(%r12,%rax,1),%xmm0
+  std.crypto.sha256_into+0x16c: jb b5883 | vmovups (%r12),%xmm0 | vmovaps %xmm0,-0x70(%rbp) | vmovups -0x10(%r12,%rax,1),%xmm0
   std.crypto.sha256_into+0x173: vmovups (%r12),%xmm0 | vmovaps %xmm0,-0x70(%rbp) | vmovups -0x10(%r12,%rax,1),%xmm0 | vmovups %xmm0,-0x80(%rbp,%rax,1)
   std.crypto.sha256_into+0x179: vmovaps %xmm0,-0x70(%rbp) | vmovups -0x10(%r12,%rax,1),%xmm0 | vmovups %xmm0,-0x80(%rbp,%rax,1) | movb $0x80,-0x70(%rbp,%rax,1)
-  std.crypto.sha256_into+0x1b4: jb b3689 | mov (%r12),%ecx | mov %ecx,-0x70(%rbp) | mov -0x4(%r12,%rax,1),%ecx
+  std.crypto.sha256_into+0x1b4: jb b5a09 | mov (%r12),%ecx | mov %ecx,-0x70(%rbp) | mov -0x4(%r12,%rax,1),%ecx
   std.crypto.sha256_into+0x1b9: mov (%r12),%ecx | mov %ecx,-0x70(%rbp) | mov -0x4(%r12,%rax,1),%ecx | mov %ecx,-0x74(%rbp,%rax,1)
   std.crypto.sha256_into+0x1bd: mov %ecx,-0x70(%rbp) | mov -0x4(%r12,%rax,1),%ecx | mov %ecx,-0x74(%rbp,%rax,1) | movb $0x80,-0x70(%rbp,%rax,1)
   std.crypto.sha256_into+0x31a: mov %cl,-0x70(%rbp) | mov %eax,%ecx | shr $1,%ecx | movzbl (%r12,%rcx,1),%edx
