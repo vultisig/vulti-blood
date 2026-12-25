@@ -3,7 +3,7 @@ it): marks as defined again what is public once it is made, where the library
 as built makes it, so that what is done with it does not hide the rest:
 
   mlkem.sample_ntt4    rho, the public seed of the KEM key's matrix
-  shares.c384.encode   the ephemeral public key (but not from ecdh384, where
+  shares.p384.encode   the ephemeral public key (but not from ecdh384, where
                        it is the shared point)
   signed_message       the transcript's hash, which is signed over
 """
@@ -25,7 +25,7 @@ def at(name):
     gdb.Breakpoint(f'*{a[0]:#x}', internal=True)
     return a[0]
 def inside(pc): return [n for x, n in syms if x <= pc][-1]
-matrix, encode, signed = at('mlkem.sample_ntt4'), at('shares.c384.encode'), at('signed_message')
+matrix, encode, signed = at('mlkem.sample_ntt4'), at('shares.p384.encode'), at('signed_message')
 count = {}
 while True:
     try: out = run('continue')

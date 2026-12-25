@@ -258,7 +258,7 @@ pub fn SoftwareIdentity.public_key(s: SoftwareIdentity) -> [u8; 33] fails { Erro
 fn public_of(ec: [u8]) -> [u8; 33] fails { Error } {
     let k = try { pairing.shares.c256.scalar(ec)? } catch { _ => { fail .BadPoint } }
     defer k.wipe()
-    enc(try { pairing.shares.c256.public(pairing.shares.p256.times_base(k))? } catch { _ => { fail .BadPoint } })
+    enc(try { pairing.shares.c256.public(pairing.shares.c256.times_base(k))? } catch { _ => { fail .BadPoint } })
 }
 
 /// RFC 6979, DER: into `out`, and how many bytes.
@@ -469,7 +469,7 @@ fn draw(mut out: [u8]) needs { pairing.shares.Vc } fails { Error } {
 /// wipe. `.BadPoint` for zero.
 fn ephemeral_pair() -> (pairing.shares.p384.Scalar, Option<pairing.shares.c384.Public>) needs { pairing.shares.Vc } fails { Error } {
     let k = try { pairing.shares.c384.random_scalar()? } catch { _ => { fail .NoRandom } }
-    let p = try { Option.Some(pairing.shares.c384.public(pairing.shares.c384.times(pairing.shares.c384.generator(), k))?) } catch { _ => .None }
+    let p = try { Option.Some(pairing.shares.c384.public(pairing.shares.c384.times_base(k))?) } catch { _ => .None }
     (k, p)
 }
 

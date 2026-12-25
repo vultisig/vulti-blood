@@ -2,23 +2,23 @@ Microseconds.
 
 | Step | Blood | Rust | harness, Blood | harness, Rust | Blood / Rust, without the harness |
 |---|---|---|---|---|---|
-| SoftwareIdentity::generate | 0.20 | 39.21 |  |  | 0.01 |
-| Pin::from_identity | 85.29 | 131.35 |  |  | 0.65 |
-| Initiator::new | 356.88 | 442.50 |  |  | 0.81 |
-| Responder::respond | 924.26 | 1227.62 |  |  | 0.75 |
-| Initiator::finish | 699.17 | 937.29 | 37.79 |  | 0.71 |
-| Responder::complete | 190.69 | 229.71 | 37.93 |  | 0.67 |
-| Session::seal, 1 kB | 5.53 | 2.07 | 4.94 |  | 0.29 |
-| Session::open, 1 kB | 5.81 | 2.21 | 5.16 |  | 0.29 |
-| Session::seal, 1 MiB | 526.77 | 762.40 | 6.12 |  | 0.68 |
-| Session::open, 1 MiB | 534.10 | 778.84 | 6.27 |  | 0.68 |
-| Offer::from_bytes, to_bytes | 36.53 | 30.00 |  |  | 1.22 |
-| Offer::from_qr, to_bytes | 36.73 | 30.21 |  |  | 1.22 |
-| Offer::from_bytes, to_qr | 36.70 | 30.28 |  |  | 1.21 |
-| Offer::from_bytes, Debug | 36.78 | 30.76 |  |  | 1.20 |
-| qr_link | 0.12 | 0.08 | 0.10 | 0.04 | 0.55 |
-| unlink_qr | 0.10 | 0.04 | 0.10 | 0.04 | -2.08 |
-| Roster::id_of | 25.40 | 37.89 | 20.54 | 30.65 | 0.67 |
-| Roster::peers_of | 20.95 | 38.47 | 20.35 | 30.42 | 0.08 |
-| Roster::fingerprint | 56.19 | 57.55 | 20.34 | 30.48 | 1.32 |
-| Purpose from JSON and to it | 0.09 | 0.05 | 0.07 | 0.03 | 1.21 |
+| SoftwareIdentity::generate | 0.29 | 46.96 |  |  | 0.01 |
+| Pin::from_identity | 85.46 | 132.85 |  |  | 0.64 |
+| Initiator::new | 97.56 | 634.23 |  |  | 0.15 |
+| Responder::respond | 565.29 | 1332.74 |  |  | 0.42 |
+| Initiator::finish | 580.73 | 995.91 | 20.53 |  | 0.56 |
+| Responder::complete | 182.21 | 239.74 | 19.76 |  | 0.68 |
+| Session::seal, 1 kB | 5.98 | 2.17 | 5.27 |  | 0.32 |
+| Session::open, 1 kB | 9.27 | 6.48 | 7.93 |  | 0.21 |
+| Session::seal, 1 MiB | 1107.20 | 1420.69 | 10.59 |  | 0.77 |
+| Session::open, 1 MiB | 672.88 | 1006.97 | 7.99 |  | 0.66 |
+| Offer::from_bytes, to_bytes | 24.00 | 38.29 |  |  | 0.63 |
+| Offer::from_qr, to_bytes | 24.15 | 38.57 |  |  | 0.63 |
+| Offer::from_bytes, to_qr | 24.15 | 38.59 |  |  | 0.63 |
+| Offer::from_bytes, Debug | 24.29 | 39.37 |  |  | 0.62 |
+| qr_link | 0.14 | 0.10 | 0.12 | 0.05 | 0.55 |
+| unlink_qr | 0.13 | 0.05 | 0.12 | 0.05 | -3.11 |
+| Roster::id_of | 32.16 | 47.68 | 26.30 | 38.33 | 0.63 |
+| Roster::peers_of | 26.80 | 46.69 | 26.19 | 38.19 | 0.07 |
+| Roster::fingerprint | 48.81 | 72.80 | 26.19 | 38.01 | 0.65 |
+| Purpose from JSON and to it | 0.10 | 0.06 | 0.09 | 0.05 | 0.86 |

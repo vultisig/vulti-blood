@@ -193,6 +193,11 @@ Both back ends leave the same now.
   Here the same source leaves them, 5 of 5 keys: the compiler puts all of
   signing into `vpk_assert`'s own frame. A result for a package does not carry
   over to a copy of it in another.
+- **An offer that clears the stack**, not taken: `p256-offers/sign-frame.patch`
+  (its author asks the owner first; decision 11). In a scratch copy of this
+  package, both back ends: after `assert` none of the four is left on the
+  stack, 5 of 5 keys; the nonce in the registers stays; `assert` 0.31, as
+  without. Only residue and speed were run on it, not the differential.
 - **At the very return** (`notes/at_return.py`: gdb stops at the instruction the
   export returns to, and looks in the registers too) there is more than the
   table says, which looks a little later: after `assert` the whole nonce in
@@ -239,6 +244,11 @@ Blood tests 22 of 22; 14 of 14 broken copies (built-in only; the one that looks
 at the key before the credential id was written anew for the new `register`);
 valgrind and residue with both.
 
+After that `entry.blood` was resynced (a1c96fa: names of stamps read faster,
+nothing about keys) and all of it run again, with the same counts and the same
+residue; ratios 0.02, 0.88, 0.56, 0.20, 0.31, 0.89 in the order of the table,
+with clang 0.02, 0.90, 0.56, 0.19, 0.30, 1.04.
+
 `create` is not faster arithmetic: Rust's `SigningKey` also computes the
 public key, which `create` never uses, and Blood's port does not. `folds` in
 Blood is handed the Public Suffix List's answers, Rust looks them up.
@@ -265,7 +275,7 @@ was trimmed to only these functions.
 - **Copies** (made by `harness-passkey/sync-copies.sh`, `--check` verifies):
   `blood/p256/{mont,params,point,ecdsa}.blood` at 205e282 as `p256_*.blood`
   (namespace `passkey.p256`); `blood/sjson/sjson.blood` at 64951c1;
-  `blood/merge/entry.blood` at 70ec577; the IP-address part of
+  `blood/merge/entry.blood` at a1c96fa; the IP-address part of
   `blood/merge/quick.blood` at 70ec577 as `ip.blood`. The existing Blood code
   for passkey (the type and its JSON in `entry.blood`) is used as is. No
   primitive was written.

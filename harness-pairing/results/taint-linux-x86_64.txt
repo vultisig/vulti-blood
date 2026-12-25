@@ -1,20 +1,20 @@
 blood new: ran (MARKED {'ephemeral public key': 7, 'rho': 4, 'transcript hash': 3}); 2 places, 2 times
-    branch at +0xb8 in pairing_pairing.ephemeral_pair < pairing_pairing.seam.vpr_new < vpr_new < vpr_pairing::blood::new
-    branch at +0x47f in pairing_pairing.ephemeral_pair < pairing_pairing.seam.vpr_new < vpr_new < vpr_pairing::blood::new
+    branch at +0xfe in pairing_pairing.ephemeral_pair < pairing_pairing.seam.vpr_new < vpr_new < vpr_pairing::blood::new
+    branch at +0x475 in pairing_pairing.ephemeral_pair < pairing_pairing.seam.vpr_new < vpr_new < vpr_pairing::blood::new
 blood respond: ran (MARKED {'ephemeral public key': 9, 'rho': 6, 'transcript hash': 4}); 4 places, 4 times
-    branch at +0xb8 in pairing_pairing.ephemeral_pair < pairing_pairing.Responder.respond < pairing_pairing.seam.vpr_respond < vpr_respond
-    branch at +0x47f in pairing_pairing.ephemeral_pair < pairing_pairing.Responder.respond < pairing_pairing.seam.vpr_respond < vpr_respond
-    branch at +0x1ef in pairing_pairing.ecdh384 < pairing_pairing.Responder.respond < pairing_pairing.seam.vpr_respond < vpr_respond
-    branch at +0x2f in pairing_pairing.shares.p384.encode < pairing_pairing.ecdh384 < pairing_pairing.Responder.respond < pairing_pairing.seam.vpr_respond
+    branch at +0xfe in pairing_pairing.ephemeral_pair < pairing_pairing.Responder.respond < pairing_pairing.seam.vpr_respond < vpr_respond
+    branch at +0x475 in pairing_pairing.ephemeral_pair < pairing_pairing.Responder.respond < pairing_pairing.seam.vpr_respond < vpr_respond
+    branch at +0x1b2 in pairing_pairing.ecdh384 < pairing_pairing.Responder.respond < pairing_pairing.seam.vpr_respond < vpr_respond
+    branch at +0x21c in pairing_pairing.ecdh384 < pairing_pairing.Responder.respond < pairing_pairing.seam.vpr_respond < vpr_respond
 blood finish: ran (MARKED {'ephemeral public key': 8, 'rho': 6, 'transcript hash': 5}); 5 places, 5 times
-    branch at +0x44 in pairing_pairing.shares.p384.scalar_of < pairing_pairing.Initiator.of_state < pairing_pairing.seam.finish_into < pairing_pairing.seam.vpr_finish
-    branch at +0x1ef in pairing_pairing.ecdh384 < pairing_pairing.Initiator.finished < pairing_pairing.Initiator.finish < pairing_pairing.seam.finish_into
-    branch at +0x2f in pairing_pairing.shares.p384.encode < pairing_pairing.ecdh384 < pairing_pairing.Initiator.finished < pairing_pairing.Initiator.finish
+    branch at +0x7b in pairing_pairing.Initiator.of_state < pairing_pairing.seam.finish_into < pairing_pairing.seam.vpr_finish < vpr_finish
+    branch at +0x1b2 in pairing_pairing.ecdh384 < pairing_pairing.Initiator.finished < pairing_pairing.Initiator.finish < pairing_pairing.seam.finish_into
+    branch at +0x21c in pairing_pairing.ecdh384 < pairing_pairing.Initiator.finished < pairing_pairing.Initiator.finish < pairing_pairing.seam.finish_into
     branch at +0x3e9 in pairing_pairing.Initiator.finished < pairing_pairing.Initiator.finish < pairing_pairing.seam.finish_into < pairing_pairing.seam.vpr_finish
     branch at +0x61 in std.bytes.to_str < pairing_pairing.digits < pairing_pairing.schedule < pairing_pairing.Initiator.answer
 blood complete: ran (MARKED {'ephemeral public key': 6, 'rho': 8, 'transcript hash': 4}); 2 places, 2 times
     branch at +0x61 in std.bytes.to_str < pairing_pairing.digits < pairing_pairing.schedule < pairing_pairing.Responder.completed
-    branch at +0x50 in pairing_pairing.believe < pairing_pairing.Responder.completed < pairing_pairing.Responder.complete < pairing_pairing.seam.vpr_complete
+    branch at +0x50 in pairing_pairing.believe < pairing_pairing.Responder.completed < pairing_pairing.seam.complete_into < pairing_pairing.seam.vpr_complete
 blood seal: ran; 0 places, 0 times
 blood open: ran; 1 places, 1 times
     branch at +0x126 in std.crypto.chacha20_poly1305_open_into < pairing_pairing.seam.vpr_session < vpr_session < vpr_pairing::blood::open
@@ -36,17 +36,17 @@ Distinct places:
   blood: branch at +0x126 in std.crypto.chacha20_poly1305_open_into  [open]
   blood: branch at +0x175 in pairing_pairing.unlink_qr  [from_qr]
   blood: branch at +0x188 in pairing_pairing.unlink_qr  [from_qr]
+  blood: branch at +0x1b2 in pairing_pairing.ecdh384  [finish, respond]
   blood: branch at +0x1b8 in pairing_pairing.unlink_qr  [from_qr]
   blood: branch at +0x1c4 in pairing_pairing.unlink_qr  [from_qr]
-  blood: branch at +0x1ef in pairing_pairing.ecdh384  [finish, respond]
   blood: branch at +0x211 in pairing_pairing.unlink_qr  [from_qr]
+  blood: branch at +0x21c in pairing_pairing.ecdh384  [finish, respond]
   blood: branch at +0x220 in pairing_pairing.unlink_qr  [from_qr]
-  blood: branch at +0x2f in pairing_pairing.shares.p384.encode  [finish, respond]
   blood: branch at +0x3e9 in pairing_pairing.Initiator.finished  [finish]
-  blood: branch at +0x44 in pairing_pairing.shares.p384.scalar_of  [finish]
-  blood: branch at +0x47f in pairing_pairing.ephemeral_pair  [new, respond]
+  blood: branch at +0x475 in pairing_pairing.ephemeral_pair  [new, respond]
   blood: branch at +0x50 in pairing_pairing.believe  [complete]
   blood: branch at +0x51 in std.decode_char_lossy_to  [from_qr]
   blood: branch at +0x61 in std.bytes.to_str  [complete, finish]
+  blood: branch at +0x7b in pairing_pairing.Initiator.of_state  [finish]
   blood: branch at +0xa1b in pairing_pairing.seam.vpr_offer  [from_qr]
-  blood: branch at +0xb8 in pairing_pairing.ephemeral_pair  [new, respond]
+  blood: branch at +0xfe in pairing_pairing.ephemeral_pair  [new, respond]
