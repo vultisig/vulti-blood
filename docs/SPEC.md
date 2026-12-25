@@ -2691,7 +2691,8 @@ nothing, the status lists the site as `needs_confirmation`, and the next arm
 or check asks; the login's other sites are filled meanwhile. After the
 answer the access, the rotation and the login's sites are looked at again.
 An access asked for again after a tool moved a login still knows the sites
-the user had, for as long as the app runs. The Mac keeps the sites with
+the user had, for as long as the app runs; a site they said yes to, with the
+login still on it, is one of them. The Mac keeps the sites with
 the grant (above); a kept grant without them (an older version's) is not
 taken on, and the agent asks again.
 
