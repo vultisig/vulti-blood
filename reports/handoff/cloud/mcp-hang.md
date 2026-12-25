@@ -3,7 +3,7 @@
 2026-12-25, one cloud session, Linux x86-64, 4 cores, rustc 1.100.1. Finished.
 
 **In short.** `harden-mcp-hang` holds on Linux: no failure is its own. Both findings are confirmed and fixed on two new branches of `vultisig/vulti`, from
-`3f6bfc1`: `harden-sync-tie` `0ea129d` and `harden-passkey-rpid` `f6dd82b`. Not merged; no pull request. One new sync finding is **not** fixed (2a).
+`3f6bfc1`: `harden-sync-tie` `0ea129d` and `harden-passkey-rpid` `f6dd82b`. Not merged; no pull request. A new sync finding is fixed on `harden-merge-stamp` (2a). One new fault in the quick store is **not** fixed (3, D).
 
 ## 1. `harden-mcp-hang` at `8261e5a`, first time on Linux
 
@@ -16,7 +16,7 @@
 | desktop, switch on | 424 tests, **1 failed**: `SigningRootTest.thisComputerAsksBeforeAnyDeviceSaves`, "phone 1 set up" |
 | desktop, switch off | 424 tests, 0 failed |
 | of those, on and off | `BrowserBridgeTest` 20 of 20, `AgentRotationTest` 7 of 7 |
-| `SigningRootTest` alone, 5 times on and 5 off | passed every time; cause not found (B in section 3) |
+| `SigningRootTest` alone, 5 times on and 5 off | passed every time; a race in the app's setup, `setup-fault.md` (B in section 3) |
 
 The two Rust failures, every run, also with `--test-threads=1`:
 
@@ -88,20 +88,29 @@ earlier change of them.
 The model settles all of them, but its own `newest` has the tie-break the app lacked, and it stamps against the merged version,
 which the app does not (next point).
 
-### New finding, not fixed: the first save after a merge says too much changed
-Not only on a tie. `reconcile` does not put the version it writes into the session's cache. The next save of that login is compared
-with one of the versions *before* the merge, so what came from the other one counts as changed now. Shown by a scratch test:
-password changed at 20 on one device, notes at 21 on the other, merged, then a label saved at 40 in the same session:
+**An independent test agrees.** `reports/crypto/vault/stamp_tie.rs` (the Blood vault session's, failing at `3f6bfc1`) passes on `harden-sync-tie`: 1 passed.
+The fix is complete as it stands; nothing was added to that branch.
+
+### The first save after a merge says too much changed: `harden-merge-stamp` (`d32a826`)
+Not only on a tie. `reconcile` did not put the version it wrote into the session's cache. The next save of that login was compared
+with one of the versions *before* the merge, so what came from the other one counted as changed now.
+
+**It loses a real change.** `tests/merge_stamps.rs`: one device sets the password at 20, another the notes at 21, a third sets a newer password at 30.
+The first merges the two at 25 and saves a label at 40. Before the fix, 2 failed:
 
 ```
-second edit at 21, read again before the save: false: password changed 40, notes 21, label 40
-second edit at 21, read again before the save: true:  password changed 20, notes 21, label 40
+a_save_after_a_merge_changes_only_what_it_changes: password at 20, notes at 21, read 1:  left: "old"  right: "new"
+a_locked_label_read_with_a_merge_changes_only_the_label:  left: ("old", "note", "work")  right: ("new", "note", "work")
 ```
 
-Effect: a password changed on a third device between 20 and 40 loses to the older one when they sync (it goes to the history).
-Android's `VaultSession.reconcile` normally reads once at unlock, so an ordinary edit after a merge meets this (by reading).
-Likely fix, no format change: `reconcile` puts what it seals into the cache. It is its own issue and wants its own commit, test
-and fleet run, so I left it. **It should be done.**
+The older password won on every device (the newer one goes to the history). The second test is a label that a locked Edit sets in the very read that merges.
+
+**Fix.** What a read of the log writes (merges, folds, markers, accepted saves) is opened into the cache at once, as the next read would do.
+- **Format:** nothing changes in what is stored or sent, or in how versions merge. Only the times in `stamps` are now the true ones.
+- **Released devices** read those as they always have. Theirs still write the too-late times until updated, so the fault stays possible for *their* saves.
+- **Both paths:** all in the core; no Swift or Kotlin copy takes part.
+- **Cost:** none in all: the record is opened now instead of at the next read.
+- It merges cleanly with `harden-sync-tie`, `harden-passkey-rpid` and `harden-mcp-hang`.
 
 ## 2b. `harden-passkey-rpid`
 
@@ -150,18 +159,36 @@ the same: none of A to D is in code the branches change, and each passes when re
 | | Failure | Repeated | What it is |
 |---|---|---|---|
 | A | `DesktopLoopbackTest.sharingWithAnotherAccount`, line 716 | alone 6 of 6 here, 6 of 6 on `8261e5a` | Known race in the test (`alignment/combined.md`): the owner's app puts its file back before the test looks. `688c02d` made only the next look wait. |
-| B | "phone 1 set up", in 0.2 s, in two different tests: here and once on `8261e5a` | the two classes: base off 6 of 6, here on 2 of 2, off 2 of 2; `SigningRootTest` alone on `8261e5a` 10 of 10 | **Not explained.** The assertion does not say what the phone answered; it should print it. Quick, so not a time limit. |
-| C | "silent guest: the host stops waiting", 3,692 to 3,749 ms | group `prev` on a quiet machine: base 3 of 3, here 3 of 3 | Must take under 3,500 ms. Takes 3,193 to 3,271 when quiet: too thin a margin for this machine. |
-| D | "quick race: the rebuild that was running writes no quick store (1 writes)" | alone: base 25 of 25, here 25 of 25; passed in the four other full runs | **Not explained.** One write too many, seen once. Could be the app's own rebuild on the link's thread, or a real race. |
+| B | "phone 1 set up", in 0.2 s, in two different tests: here and once on `8261e5a` | the two classes: base off 6 of 6, here on 2 of 2, off 2 of 2; `SigningRootTest` alone on `8261e5a` 10 of 10 | **A real race in the app's setup**, found by another session: `setup-fault.md` 1. |
+| C | "silent guest: the host stops waiting", 3,692 to 3,749 ms | group `prev` on a quiet machine: base 3 of 3, here 3 of 3 | Must take under 3,500 ms. Takes 3,193 to 3,271 when quiet: too thin a margin for this machine (also in `setup-fault.md`). |
+| D | "quick race: the rebuild that was running writes no quick store (1 writes)" | alone: base 25 of 25, here 25 of 25; passed in the four other full runs | **A real fault in the product**, see below. |
 | E | "Use for Get and Add on", two checks: only at the base, in one engine run on a heavily loaded machine, stopped at 9 minutes | passed in all five full engine runs since | The test gives one approval a short time; probably load, not shown. |
 
-A, C and D's tests, and B's message, want their own small fixes; none made here.
+A's test wants its own small fix; none made here.
+
+### `harden-merge-stamp` `d32a826`
+PENDING: its suites are running, one at a time. fmt and clippy: clean. Not pushed until they are in.
+
+### D is the product, not the test: a quick store can outlive "Use for Get and Add" (**not fixed**)
+Repeating does not show it (50 of 50 alone, 80 of 80 with six at a time at the base). Done on purpose it fails 3 of 3 at `3f6bfc1`:
+
+```
+FAIL  quick race: turned off as the store is written, no quick store is left (main false, left 21201 bytes)
+```
+
+- **Cause.** `QuickTier.rebuildWanted` (`engine/Quick.kt`) asks `vaults.hasMain()` and then writes, under its own lock. `Vaults.clearMain()` (`Store.kt`) holds
+  another one, so it can remove the store in between, and the rebuild then writes it again. The failing full run had one write too many, which fits.
+- **Effect.** The quick store, sealed to the device's key, stays on the device after "Use for Get and Add" is turned off or the main vault is deleted
+  (`Vaults.delete` calls `clearMain` too). Get does not use it while there is no main vault, and the next main vault removes it. The window is very short.
+- **By reading only:** `setMain` for another vault has the same gap, and there the old vault's store would be taken for the new one's. The Swift was not looked at.
+- **Fix, proposed:** ask and write under the lock `clearMain` and `setMain` hold, and ask whether it is still *this* vault. No format changes.
+- The test is `reports/hardening/quick-race/failing-test.patch`; it applies to `3f6bfc1`.
 
 ## Things to know
 - My first `native` runs used the older `suite.sh`, which built libtailcat: it cloned `tailscale/tailcat` at the pinned commit and fetched its
   Go modules. The script no longer does that by default. No other download beyond Cargo's, Gradle's and Maven's declared ones.
 - Maven Central answered `429 Too Many Requests` to the first desktop runs. That is the machine, not the code; later runs went through.
-- The commits end with `Co-Authored-By: Claude Opus 5.6` and a session link, as this session's own attribution rule says, not with the
+- The commits end with `Co-Authored-By: Claude Opus 5.6` (the first three on the public repo with a session link too; none since), not with the
   `Claude Fable 5.2` line of the brief: that is the model that did the work.
 
 ## Needs a Mac
@@ -173,4 +200,4 @@ A, C and D's tests, and B's message, want their own small fixes; none made here.
   VB_HELPERS_BIN=S/OUT2 VB_HELPERS_TMP=/tmp/vbh S/OUT2/mcp update 25 23
   ```
   Expected: `6 mismatches` in sessions 2, 10, 11, 12, 14, 24 with `dda31b4~1`; `0 mismatches` with `dda31b4`.
-- `harden-sync-tie`, `harden-passkey-rpid`: the unmodified Apple harness and the six typechecks, switch on and off. No Swift file changed.
+- `harden-sync-tie`, `harden-passkey-rpid`, `harden-merge-stamp`: the unmodified Apple harness and the six typechecks, switch on and off. No Swift file changed.

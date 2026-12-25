@@ -1,0 +1,38 @@
+diff --git a/android/engine-test/DecoyTests.kt b/android/engine-test/DecoyTests.kt
+index ed07cc8..fb29ac2 100644
+--- a/android/engine-test/DecoyTests.kt
++++ b/android/engine-test/DecoyTests.kt
+@@ -421,5 +421,18 @@ fun quickRaceTest(net: LocalNet) {
+     check(hook == null && !a.vaults.hasMain(), "quick race: the vault stopped being main during the rebuild")
+     check(q.rebuilds == 0 && a.store.quickWrites == writes && a.store.quick == null,
+         "quick race: the rebuild that was running writes no quick store (${a.store.quickWrites - writes} writes)")
++    // The same a moment later: the rebuild has seen that there is a main vault, and is about to write.
++    a.vaults.setMain(a.vault!!.vaultBytes); q.locked()
++    a.key.authenticate(); q.approved()
++    q.noteEntries(a.vault!!.vaultBytes, a.entries(), a.vault)
++    var off: Thread? = null
++    a.store.beforeQuickWrite = {
++        a.store.beforeQuickWrite = null
++        off = kotlin.concurrent.thread { a.vaults.clearMain(); q.locked() }.also { it.join(1_000) }
++    }
++    q.rebuildIfApproved()
++    off?.join()
++    check(off != null && !a.vaults.hasMain() && a.store.quick == null,
++        "quick race: turned off as the store is written, no quick store is left (main ${a.vaults.hasMain()}, left ${a.store.quick?.size ?: 0} bytes)")
+     a.lock(); b.lock()
+ }
+diff --git a/android/engine-test/Harness.kt b/android/engine-test/Harness.kt
+index 853262f..7e2bf8d 100644
+--- a/android/engine-test/Harness.kt
++++ b/android/engine-test/Harness.kt
+@@ -106,7 +106,9 @@ class MemoryStore : DeviceStore {
+     override fun loadMain() = main
+     override fun saveMain(vault: ByteArray?) { main = vault }
+     override fun loadQuick() = quick
+-    @Synchronized override fun saveQuick(bytes: ByteArray?) { quick = bytes; quickWrites++ }
++    /** Tests: called before a quick store is written, outside this store's lock. */
++    @Volatile var beforeQuickWrite: (() -> Unit)? = null
++    override fun saveQuick(bytes: ByteArray?) { if (bytes != null) beforeQuickWrite?.invoke(); synchronized(this) { quick = bytes; quickWrites++ } }
+     /** The decoy's quick store (Get held). */
+     var decoyQuick: ByteArray? = null
+     override fun loadDecoyQuick() = decoyQuick
