@@ -48,7 +48,7 @@ fn main() {
         time(40, runs, || assert!(blood.raw(c.ask.op(), &v, &a).bytes().is_some()))
     };
     for (i, (name, c)) in list.iter().enumerate() {
-        let cell = |r: usize| refs[r].as_ref().map_or("not built".into(), |t| show(t[i]));
+        let cell = |r: usize| refs.get(r).and_then(Option::as_ref).map_or("not built".into(), |t| show(t[i]));
         println!("{name:<34} {:>6} {:>18} {:>18} {:>18}", rows(c), cell(0), cell(1), show(blood_time(c)));
     }
     println!("{:<34} {:>6} {:>18} {:>18} {:>18}", "mixed: only reading the vault", "", "-", "-", show(blood_time(&read)));

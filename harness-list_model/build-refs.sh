@@ -12,7 +12,11 @@ REPO=${VULTI_REPO:-/Users/dev/Dev/Vulti/vulti}
 JNA=${VB_JNA:-$REPO/bindings/kotlin-smoke/lib/jna-5.17.0.jar}
 apps=${VB_APPS_COMMIT:-$(cat "$here/APPS_COMMIT")}
 R=${1:-$root/target/m-list_model/refs-$(printf %.8s "$apps")}
-for t in git cargo kotlinc swiftc; do
+# Off macOS there is no swiftc with Apple's Foundation: Kotlin's runner alone.
+mac=
+lib=so
+[ "$(uname -s)" != Darwin ] || { mac=swiftc; lib=dylib; }
+for t in git cargo kotlinc $mac; do
   command -v $t > /dev/null || { echo "build-refs: $t is not installed" >&2; exit 1; }
 done
 [ -f "$JNA" ] || { echo "build-refs: no JNA at $JNA (VB_JNA)" >&2; exit 1; }
@@ -24,7 +28,7 @@ mkdir -p "$W" "$R/mod"
 # The core, from the same commit's files.
 if [ ! -f "$R/libvulti_ffi.a" ]; then
   (cd "$W" && CARGO_TARGET_DIR=$R/core cargo build --release --offline --locked -p vulti-ffi)
-  cp "$R/core/release/libvulti_ffi.dylib" "$R/core/release/libvulti_ffi.a" "$R/"
+  cp "$R/core/release/libvulti_ffi.$lib" "$R/core/release/libvulti_ffi.a" "$R/"
 fi
 
 # Kotlin: the whole engine and the UniFFI bindings.
@@ -32,6 +36,8 @@ printf '%s' "$JNA" > "$R/jna-path"
 kotlinc "$W/bindings/kotlin/uniffi/vulti_ffi/vulti_ffi.kt" "$W"/android/vault/src/main/java/com/vulti/engine/*.kt \
   -nowarn -jvm-target 17 -cp "$JNA" -include-runtime -d "$R/engine.jar"
 kotlinc "$here/kotlin/Runner.kt" -nowarn -jvm-target 17 -cp "$R/engine.jar:$JNA" -d "$R/runner.jar"
+
+[ -n "$mac" ] || { ls -l "$R/runner.jar" "$R/engine.jar"; exit 0; }
 
 # Swift: the three files whole; from QuickTier.swift and VaultOps.swift (the
 # locked tier and the sealed log, which need the keychain) only the

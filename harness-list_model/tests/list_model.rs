@@ -1,7 +1,7 @@
 //! Blood against the rule, the rule against the apps, and every example in
 //! DIFFERENCES.md against the app it speaks of. The apps' runners come from
-//! build-refs.sh; without them (or the Blood library) a test says so and
-//! passes, unless VB_REQUIRE_BLOOD=1.
+//! build-refs.sh; without them, or the Blood library, a test fails. Off macOS
+//! there is Kotlin's alone, and the tests that need both apps are ignored.
 
 use std::rc::Rc;
 use vb_kit::{Frame, Tally};
@@ -38,6 +38,7 @@ fn blood_matches_the_rule_on_random_cases() {
 /// ship, give one answer, Blood gives it too. Where they part, Blood is with
 /// one of them or neither, which is counted. VB_LM_CASES cases a seed.
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "needs Swift's runner: a Mac")]
 fn blood_answers_as_the_apps_where_they_agree() {
     let Some(blood) = Blood::load() else { return };
     if !ready() {
@@ -138,7 +139,7 @@ fn vectors() {
         assert!(counts.iter().all(|c| c.by.keys().all(|k| k.0 != "filter" && k.0 != "menu options" && k.0 != "recents")));
     }
     if ready() {
-        for r in REFS {
+        for &r in REFS {
             let now = r.run(&cases);
             let same = now.iter().zip(&all).filter(|(a, v)| **a == if r == Ref::Kotlin { v.kotlin.clone() } else { v.swift.clone() }).count();
             println!("{r:?} runner / vectors: {same} of {} the same", all.len());
@@ -206,6 +207,7 @@ fn new_in_18(c: char) -> bool {
 /// the apps agree and Blood does not are letters whose other case is new in
 /// Unicode 18, which Blood has and the apps' systems not yet.
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "needs Swift's runner: a Mac")]
 fn every_character_as_the_apps_where_they_agree() {
     let Some(blood) = Blood::load() else { return };
     if !ready() {
@@ -230,6 +232,7 @@ fn every_character_as_the_apps_where_they_agree() {
 /// Folders alike but for one character's case, for every character that has
 /// another: which of two comes first.
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "needs Swift's runner: a Mac")]
 fn folders_alike_but_for_case_as_the_apps_where_they_agree() {
     let Some(blood) = Blood::load() else { return };
     if !ready() {
@@ -298,7 +301,7 @@ fn apps_depart_from_the_rule_only_as_documented() {
         return;
     }
     let cases: Vec<Case> = gen::cases(0xD0C, 500, 10, |r, _| 1 + r.below(60) as usize).into_iter().map(|c| c.1).collect();
-    for r in REFS {
+    for &r in REFS {
         let mut t = Counts::default();
         for (c, b) in cases.iter().zip(r.run(&cases)) {
             if r == Ref::Kotlin && matches!(&c.ask, Ask::View { factor, .. } if factor.0 != 0) {
@@ -380,10 +383,14 @@ fn the_examples_in_differences_md() {
     if !ready() {
         return;
     }
-    let (k, s) = (Ref::Kotlin.run(&cases), Ref::Swift.run(&cases));
+    // Swift's only on a Mac.
+    let both = |cases: &[Case]| (Ref::Kotlin.run(cases), REFS.contains(&Ref::Swift).then(|| Ref::Swift.run(cases)));
+    let (k, s) = both(&cases);
     for (i, l) in list.iter().enumerate() {
         assert_eq!(rows(&cases[i], &k[i]), l.2, "Kotlin: {}", l.0);
-        assert_eq!(rows(&cases[i], &s[i]), l.3, "Swift: {}", l.0);
+        if let Some(s) = &s {
+            assert_eq!(rows(&cases[i], &s[i]), l.3, "Swift: {}", l.0);
+        }
     }
 
     // Headings, on which all three now agree; and 9.
@@ -401,11 +408,13 @@ fn the_examples_in_differences_md() {
         Answer::View(v) => v.groups.into_iter().map(|g| (g.1, g.2)).collect::<Vec<_>>(),
         _ => unreachable!(),
     };
-    let (k, s) = (Ref::Kotlin.run(&cases), Ref::Swift.run(&cases));
+    let (k, s) = both(&cases);
     for (i, (_, want)) in c.iter().enumerate() {
         assert_eq!(&heads(&rule::answer(&cases[i]).frame()), want, "rule: {i}");
         assert_eq!(&heads(&k[i]), want, "Kotlin: {i}");
-        assert_eq!(&heads(&s[i]) == want, i < 4, "Swift: {i}");
+        if let Some(s) = &s {
+            assert_eq!(&heads(&s[i]) == want, i < 4, "Swift: {i}");
+        }
     }
 
     // Files: 1-3.
@@ -421,10 +430,13 @@ fn the_examples_in_differences_md() {
         Answer::Files(f) => f.inside,
         _ => unreachable!(),
     }).collect::<Vec<_>>();
-    let (k, s, r) = (inside(Ref::Kotlin.run(&c)), inside(Ref::Swift.run(&c)), inside(c.iter().map(|c| rule::answer(c).frame()).collect()));
+    let (k, s) = both(&c);
+    let (k, s, r) = (inside(k), s.map(inside), inside(c.iter().map(|c| rule::answer(c).frame()).collect()));
     println!("files: Kotlin {k:?}\n Swift {s:?}\n rule {r:?}");
     assert_eq!(k, r);
-    assert_eq!((&s[0][..], &s[1][..], &s[4][..]), (&[1, 0][..], &[1, 0][..], &[1, 0][..]));
+    if let Some(s) = s {
+        assert_eq!((&s[0][..], &s[1][..], &s[4][..]), (&[1, 0][..], &[1, 0][..], &[1, 0][..]));
+    }
 }
 
 #[test]

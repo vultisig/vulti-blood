@@ -21,14 +21,14 @@ fn dir() -> &'static Path {
 }
 
 /// Whether the runners are there, built first when they are missing or older
-/// than what they are built from. When they cannot be built, says so, and
-/// panics under VB_REQUIRE_BLOOD=1.
+/// than what they are built from. When they cannot be built, a panic: a run
+/// that did not compare with the apps must not pass.
 pub fn ready() -> bool {
     static DONE: OnceLock<bool> = OnceLock::new();
     *DONE.get_or_init(|| {
         let here = Path::new(env!("CARGO_MANIFEST_DIR"));
         let at = |p: PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
-        let made = ["engine.jar", "runner.jar", "runner-swift"].iter().map(|f| at(dir().join(f))).min().flatten();
+        let made = MADE.iter().map(|f| at(dir().join(f))).min().flatten();
         let from = ["APPS_COMMIT", "build-refs.sh", "kotlin/Runner.kt", "swift/main.swift"].iter().map(|f| at(here.join(f))).max().flatten();
         if made >= from || std::env::var_os("VB_LM_REFS").is_some() {
             return true;
@@ -38,9 +38,7 @@ pub fn ready() -> bool {
             return true;
         }
         let why = "harness-list_model/build-refs.sh failed (it needs kotlinc, swiftc, cargo and Vulti's clone): not compared with the apps";
-        assert!(std::env::var("VB_REQUIRE_BLOOD").as_deref() != Ok("1"), "{why}");
-        println!("{why}");
-        false
+        panic!("{why}");
     })
 }
 
@@ -50,7 +48,10 @@ pub enum Ref {
     Swift,
 }
 
-pub const REFS: [Ref; 2] = [Ref::Kotlin, Ref::Swift];
+/// Those that can run here: Swift's needs a Mac.
+pub const REFS: &[Ref] = if cfg!(target_os = "macos") { &[Ref::Kotlin, Ref::Swift] } else { &[Ref::Kotlin] };
+/// What build-refs.sh makes here.
+const MADE: &[&str] = if cfg!(target_os = "macos") { &["engine.jar", "runner.jar", "runner-swift"] } else { &["engine.jar", "runner.jar"] };
 
 impl Ref {
     fn command(self, locale: &str) -> Command {
