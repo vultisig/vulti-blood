@@ -30,7 +30,89 @@ best-effort.
 
 ## Speed against Rust (2026-12-25, Linux x86-64, BLOOD-SPEED.md)
 
-**State: done,** nothing over 1.00.
+**State: done,** nothing over 1.00, but signing is only just under it.
+
+**Correction.** This report gave key generation as 0.68 of libcrux and signing
+as 0.80 to 0.94. Those figures repeated one seed, key and message. With inputs
+that change every call, that code was at **0.95 to 0.96 for key generation and 0.92 to
+1.01 for signing** (medians 0.95 and 0.97 to 0.99). A real key is made from a
+seed seen once, so these are the figures that count. (The quick/pqid session
+found it, and measured 1.03 with `harness-mldsa`'s own benchmark.) In key
+generation the processor had learned the branches the seed decides; they have
+since been removed (next section). Now:
+
+| Operation | Rust | Blood | Blood / Rust (range) | with one input repeated |
+|---|---|---|---|---|
+| keygen | 68.5 µs | 46.9 µs | **0.69** (0.68–0.73) | 0.75 |
+| sign a | 189.9 µs | 192.3 µs | **0.99** (0.97–1.00) | 0.81 |
+| sign b | 162.3 µs | 158.2 µs | **0.95** (0.93–0.99) | 0.90 |
+| sign c | 177.3 µs | 176.3 µs | **0.97** (0.94–0.98) | 0.95 |
+| sign d | 184.2 µs | 184.9 µs | **0.98** (0.95–0.99) | 0.85 |
+| verify | 77.2 µs | 51.5 µs | **0.67** (0.67–0.76) | 0.66 |
+| verify refused | 76.5 µs | 51.0 µs | **0.68** (0.67–0.77) | 0.66 |
+
+64 sets of seeds, keys, messages and random bytes in turn, the same on both
+sides (`harness-ct`: `vct speed`; the last column is `vct speed-one-input`);
+median of 5 passes of 101 runs, nothing else of this session running, Blood's
+built-in LLVM. Signing moved mostly for another reason than key generation: each
+row now averages 64 signatures of different numbers of attempts, and the more
+attempts, the nearer to 1.00. The four old rows added up give 0.93, against
+about 0.97 now; what is left, about 0.04, was not traced.
+
+### The half-bytes of the secret vectors: what shows, in each implementation
+
+s1 and s2 are made by refusal: a half-byte of a stream made from the secret
+seed is kept if it is below 9 (for eta = 4), else thrown away. A real key is
+made from a seed seen once, so the branch this file had for each half-byte was
+often guessed wrong: about a quarter of the time of a key generation. A
+benchmark that repeats one seed hides that.
+
+`eta_block` now writes every half-byte and counts only the kept ones, then
+copies the kept ones out. (From the quick/pqid session's
+`mldsa-eta-block.patch`, taken with one change: the patch was for eta = 4
+only, and this file also serves eta = 2.) What an observer of every branch and
+every address would learn:
+
+| | A branch on | An address made from | So what shows |
+|---|---|---|---|
+| Blood before | each half-byte: kept or not | how many were kept so far (the place written) | which positions were refused, and so how many |
+| Blood now | how many were kept in the block, and whether the polynomial is full | how many were kept so far | the same |
+| libcrux 0.0.12, AVX2 | whether the polynomial is full | the refusal pattern of 4 half-bytes, as an index into its shuffle table; how many were kept so far | the same |
+| libcrux 0.0.12, portable | each half-byte: kept or not | how many were kept so far | the same |
+
+**No new leak.** The old code already wrote to an address made from the
+count; valgrind did not report it because the count came about through a
+branch, which it does not follow. In none of the four does a *kept* value, a
+coefficient of the key, decide a branch or an address. The refused positions
+do not tell the kept values if the stream is as good as random, which the
+standard assumes. libcrux marks the refusals as declassified and says why in
+`src/simd/avx2/rejection_sample/less_than_eta.rs`: it cites the Dilithium
+round 3 specification, section 5.5, and the reference implementation, and adds
+that **the text may be meant for signing only**. The reference's own code was
+not at hand to read; that it does the same is libcrux's statement.
+
+**For the owner and a cryptographer:** whether showing the refused positions
+in key generation is acceptable. It is a question for libcrux as much as for
+Blood, and this change does not alter it.
+
+Checks of the change: Blood's tests 18 of 18, debug and release (one compares
+with `sample_eta`, which is as it was); 2,466,994 comparisons with libcrux, 0
+mismatches, NIST's ACVP vectors among the tests; ML-DSA-44 and -87 (eta = 2) in
+scratch copies, a tenth of the counts, 0 mismatches; five of five broken copies
+caught. Constant time in four builds: no branch follows a half-byte in any of
+them; `eta_block` has 19 to 21 addresses and 6 to 10 branches, `expand_s` 14 to
+20 branches, each read, each made from a count. No division. Both functions are
+kept out of line so that the accepted list names them and not all of key
+generation. Residue: none of the secrets looked for, in four builds. With
+clang: 2,466,994 comparisons, 0 mismatches.
+
+**A hole in the check, closed.** `check.sh` failed only on *more* places than
+accepted. A copy in which a kept half-byte decides a branch had fewer, and
+passed. The numbers must now be the same; that copy is in
+`harness-ct/tools/leaky.py` and is caught, and the recorded runs of all six
+ports still pass.
+
+### What was done, measured with one input repeated
 
 Machine: this session's Linux x86-64 container (4 vCPU, Intel Xeon), Blood
 0.0.22 `--release` for its default processor (x86-64-v3) with **Blood's
@@ -75,8 +157,6 @@ What was done, a commit each:
 5. **One reduction for a whole row** of matrix times vector.
 6. **The hint takes the place of w1**, 8 KiB less stack.
 
-Nothing is over 1.00.
-
 **A finding on the way.** With the hashing inlined into its loop the compiler
 kept the words of the secret seeds on the stack: 27 words of rho' after key
 generation and 31 of rho'' after a signature, where the old code left none. No
@@ -97,8 +177,8 @@ copies, all caught. Built with clang: 2,466,994 comparisons, 0 mismatches, 9 of
 9 tests.
 
 **Constant time**, both x86-64 builds: valgrind reports the places accepted
-before under new names: `eta_block`, the one branch the standard leaves on
-secret half-bytes (kept or thrown away; `sample_eta` had it), the sampling of
+before under new names: `eta_block`, which shows which secret half-bytes were
+refused (at that time by a branch, `sample_eta` had it), the sampling of
 the matrix from the public rho (`next_entries`), the challenge
 (`sample_in_ball`) and the decisions and the released hint of `sign_mu`, 26
 places as before. In `next_entries` a coefficient is written to a place that
@@ -260,7 +340,8 @@ The exceptions, stated plainly:
    is accepted. Public by FIPS 204 and the Dilithium specification (5.5).
    The number of attempts, hence signing time, depends on the secret key and
    message, as in every implementation.
-2. **`sample_eta`** branches on each half-byte of SHAKE256(ρ′ ‖ nonce) to
+2. **`sample_eta`** (now `eta_block`, without that branch, and the same shown:
+   "The half-bytes of the secret vectors" above) branches on each half-byte of SHAKE256(ρ′ ‖ nonce) to
    keep or reject it. This is the standard's rejection sampler and libcrux
    and the reference code do the same; it shows which stream positions were
    rejected, not the values kept. Key generation only.

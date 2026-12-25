@@ -45,6 +45,42 @@ median of their medians. "Rust" is the crates called directly.
 | PBKDF2, 2^10 iterations | 128.3 µs | 123.6 µs | 125.2 µs | 0.98 | **0.99** (0.97–1.04) |
 | PBKDF2, 2^20 (an emergency key) | 129.3 ms | 128.0 ms | 127.2 ms | 0.99 | **0.99** (0.96–1.26) |
 
+### The same with inputs that change every call
+
+The table above repeats one key, which the processor can learn
+if code branches on them (it did so for ML-DSA, `mldsa.md`). Measured again
+with 64 sets of keys, seeds and nonces used in turn, the same on both sides
+(`harness-ct`: `vct speed`; the last column is `vct speed-one-input`). Median
+of 10 passes of 101 runs, with nothing else of this session running, Blood's
+built-in LLVM; the machine changes speed, so the ranges are wide. No row moves
+beyond the spread between passes: nothing to correct. Two rows are over 1.00
+and not in the table above: SHA-256 of 300 bytes (1.23) and of 5,000 (1.01).
+They are not like for like: the harness hands Blood the data in two pieces and
+Rust in one, and Blood's call goes through C. What each of these costs was not
+measured.
+
+| Operation | Rust | Blood | Blood / Rust (range) | with one input repeated |
+|---|---|---|---|---|
+| hex round | 74 ns | 54 ns | **0.76** (0.74–0.93) | 0.80 |
+| hmac | 258 ns | 200 ns | **0.78** (0.70–0.82) | 0.79 |
+| hmac verify | 264 ns | 202 ns | **0.77** (0.75–0.81) | 0.77 |
+| hmac verify wrong | 264 ns | 202 ns | **0.77** (0.76–0.89) | 0.77 |
+| same | 68 ns | 62 ns | **0.91** (0.89–1.39) | 0.94 |
+| seal | 2.1 µs | 742 ns | **0.35** (0.34–0.43) | 0.35 |
+| open | 2.0 µs | 482 ns | **0.23** (0.23–0.28) | 0.24 |
+| hkdf tag | 430 ns | 381 ns | **0.90** (0.88–1.04) | 0.89 |
+| hkdf key hmac | 636 ns | 546 ns | **0.86** (0.85–0.99) | 0.85 |
+| hkdf key open | 2.4 µs | 836 ns | **0.35** (0.35–0.43) | 0.35 |
+| pbkdf2 | 11.9 µs | 6.3 µs | **0.52** (0.46–0.59) | 0.52 |
+| sha256 | 222 ns | 277 ns | **1.23** (1.18–1.25) | 1.25 |
+| seal short | 1.9 µs | 534 ns | **0.29** (0.29–0.32) | 0.29 |
+| open short | 1.8 µs | 272 ns | **0.15** (0.15–0.17) | 0.16 |
+| seal long | 5.9 µs | 3.0 µs | **0.51** (0.50–0.58) | 0.51 |
+| open long | 5.8 µs | 2.5 µs | **0.43** (0.42–0.53) | 0.43 |
+| sha256 long | 3.2 µs | 3.2 µs | **1.01** (0.98–1.03) | 1.02 |
+| pbkdf2 long | 16.4 µs | 6.2 µs | **0.37** (0.35–0.42) | 0.37 |
+| hkdf key hex | 413 ns | 394 ns | **0.95** (0.90–1.08) | 0.92 |
+
 What was done: a key's hex digits are read and written eight at a time, in
 words of 64 bits, with no branch and no table (`four_of`, `digits_of`; a Blood
 test tries every byte in every place). It was one digit at a time. HMAC, HKDF,

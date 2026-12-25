@@ -11,6 +11,8 @@ COPIES = {
     "p384-lt": ("p384", "mont.blood", LT, "libvq_p384.a"),
     "mlkem-early-exit": ("mlkem", "mlkem.blood", [("        acc = (acc | (std.bytes.load_u64_le(a, 8 * i) ^ std.bytes.load_u64_le(b, 8 * i))).black_box()", "        if std.bytes.load_u64_le(a, 8 * i) != std.bytes.load_u64_le(b, 8 * i) { return 1 }")], "libvb_mlkem.a"),
     "mldsa-norm-early-exit": ("mldsa", "field.blood", [("        acc = acc | ((bound - 1 - t) >> 31)", "        if t >= bound { return -1 }")], "libvd_mldsa.a"),
+    # A kept half-byte of the key decides a branch, beside those on how many were kept.
+    "mldsa-eta-value": ("mldsa", "poly.blood", [("        let z: i32 = kept[k & 511].to_i32()\n", "        let z: i32 = kept[k & 511].to_i32()\n        if z == 8 { std.mem.volatile_zero(mut kept) }\n")], "libvd_mldsa.a"),
     "frost-table-index": ("frost", "edwards.blood", [("    for j in 0..8 {\n        let m = 0 - std.crypto.ct_is_zero_u64(n ^ (j + 1))\n        yp", "    for _ in 0..1 {\n        let j = (n - 1) & 7\n        let m = none ^ 0xffffffffffffffff\n        yp")], "libvf_frost.a"),
     # Carries and signs that the optimiser made branches of, before they were
     # hidden from it (reports/crypto/frost.md, p256.md, "Speed against Rust").

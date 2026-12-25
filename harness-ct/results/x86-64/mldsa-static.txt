@@ -2,7 +2,8 @@ function | instructions | branches: all / executed / on a secret / not executed 
 mldsa.absorb4 | 130 | 7 / 7 / 0 / 0 | 0 | 0 | 6 / 0 / 0 | 0
 mldsa.add_to | 36 | 1 / 1 / 0 / 0 | 0 | 0 | 12 / 0 / 0 | 0
 mldsa.caddq_all | 62 | 1 / 1 / 0 / 0 | 0 | 0 | 4 / 0 / 0 | 0
-mldsa.eta_block | 194 | 33 / 33 / 32 / 0 | 0 | 0 | 17 / 0 / 0 | 0
+mldsa.eta_block | 343 | 7 / 7 / 6 / 0 | 0 | 0 | 23 / 19 / 0 | 1
+mldsa.expand_s | 346 | 26 / 17 / 14 / 9 | 0 | 0 | 0 / 0 / 0 | 13
 mldsa.hint_poly | 97 | 1 / 1 / 0 / 0 | 0 | 0 | 6 / 0 / 0 | 0
 mldsa.inv_ntt | 933 | 12 / 12 / 0 / 0 | 0 | 0 | 33 / 0 / 0 | 0
 mldsa.keccak4 | 796 | 3 / 3 / 0 / 0 | 0 | 0 | 102 / 0 / 0 | 0
@@ -19,7 +20,7 @@ mldsa.reduce | 69 | 1 / 1 / 0 / 0 | 0 | 0 | 4 / 0 / 0 | 0
 mldsa.row_times | 47 | 1 / 1 / 0 / 0 | 0 | 0 | 11 / 0 / 0 | 0
 mldsa.sample_in_ball | 164 | 5 / 4 / 1 / 1 | 0 | 0 | 4 / 1 / 0 | 3
 mldsa.seam.vd_field (never entered) | 140 | 2 / 0 / 0 / 2 | 0 | 0 | 2 / 0 / 2 | 5
-mldsa.seam.vd_keygen | 801 | 32 / 25 / 0 / 7 | 0 | 0 | 0 / 0 / 0 | 17
+mldsa.seam.vd_keygen | 571 | 9 / 9 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 5
 mldsa.sign_mu | 2366 | 82 / 74 / 14 / 8 | 0 | 0 | 92 / 0 / 0 | 23
 mldsa.split_t | 64 | 1 / 1 / 0 / 0 | 0 | 0 | 3 / 0 / 0 | 0
 mldsa.split_w | 91 | 1 / 1 / 0 / 0 | 0 | 0 | 3 / 0 / 0 | 0
@@ -27,10 +28,10 @@ mldsa.sub_from | 36 | 1 / 1 / 0 / 0 | 0 | 0 | 12 / 0 / 0 | 0
 mldsa.unpack | 281 | 9 / 7 / 0 / 2 | 0 | 0 | 39 / 0 / 11 | 0
 mldsa.unpack_bits (never entered) | 137 | 9 / 0 / 0 / 9 | 0 | 0 | 5 / 0 / 5 | 0
 mldsa.vec_exceeds | 83 | 1 / 1 / 0 / 0 | 0 | 0 | 0 / 0 / 0 | 0
-mldsa.verify_any | 770 | 41 / 41 / 0 / 0 | 0 | 0 | 28 / 0 / 0 | 7
+mldsa.verify_any | 779 | 41 / 41 / 0 / 0 | 0 | 0 | 28 / 0 / 0 | 7
 vd_keygen | 183 | 20 / 18 / 0 / 2 | 0 | 0 | 0 / 0 / 0 | 18
 vd_sign | 258 | 30 / 28 / 0 / 2 | 0 | 0 | 1 / 0 / 1 | 26
-vd_verify | 169 | 22 / 20 / 0 / 2 | 0 | 0 | 1 / 0 / 0 | 8
+vd_verify | 201 | 22 / 20 / 0 / 2 | 0 | 0 | 1 / 0 / 0 | 8
 std.copy_bytes_bulk | 101 | 8 / 5 / 0 / 3 | 0 | 0 | 16 / 0 / 8 | 3
 std.crypto.ct_eq | 83 | 3 / 3 / 0 / 0 | 0 | 0 | 2 / 0 / 0 | 3
 std.crypto.keccak_absorb_blocks | 345 | 31 / 1 / 0 / 30 | 0 | 0 | 46 / 0 / 46 | 2
@@ -42,11 +43,20 @@ std.crypto.KeccakSponge.squeeze | 705 | 107 / 20 / 0 / 87 | 0 | 0 | 48 / 0 / 40 
 std.crypto.KeccakSponge.update | 169 | 23 / 23 / 0 / 0 | 0 | 0 | 10 / 0 / 2 | 3
 std.crypto.KeccakSponge.update_blocks | 493 | 69 / 27 / 0 / 42 | 0 | 0 | 22 / 0 / 14 | 7
 std.crypto.Shake256.finish_into_wipe | 432 | 66 / 39 / 0 / 27 | 0 | 0 | 7 / 0 / 5 | 0
-TOTAL {'functions': 43, 'instructions': 14133, 'branches': 871, 'executed': 481, 'secret': 52, 'unexecuted': 390, 'divisions': 0, 'varying': 0, 'indexed': 779, 'indexed_unexecuted': 229}
+TOTAL {'functions': 44, 'instructions': 14439, 'branches': 848, 'executed': 456, 'secret': 40, 'unexecuted': 392, 'divisions': 0, 'varying': 0, 'indexed': 785, 'indexed_unexecuted': 229}
 
 Not executed, or a division or variable-time instruction, with the three instructions before it:
-  mldsa.pack+0x292: add $0x3,%rcx | add $0x10,%rdx | cmp $0xc2,%rcx | jne 109d30
-  mldsa.pack+0x4ac: add $0x9,%rcx | add $0x10,%rdx | cmp $0x248,%rcx | jne 109f00
+  mldsa.expand_s+0xf1: cmp $0xff,%r15 | jbe 107c90 | cmp $0xff,%rbx | jbe 107cad
+  mldsa.expand_s+0xfa: cmp $0xff,%rbx | jbe 107cad | cmp $0xff,%r14 | jbe 107ccd
+  mldsa.expand_s+0x103: cmp $0xff,%r14 | jbe 107ccd | cmp $0xff,%r13 | ja 107c20
+  mldsa.expand_s+0x251: cmp $0xff,%r15 | jbe 107df0 | cmp $0xff,%rbx | jbe 107e0d
+  mldsa.expand_s+0x25a: cmp $0xff,%rbx | jbe 107e0d | cmp $0xff,%r14 | jbe 107e2d
+  mldsa.expand_s+0x263: cmp $0xff,%r14 | jbe 107e2d | cmp $0xff,%r13 | ja 107d80
+  mldsa.expand_s+0x3c1: cmp $0xff,%r13 | jbe 107f60 | cmp $0xff,%r12 | jbe 107f7d
+  mldsa.expand_s+0x3ca: cmp $0xff,%r12 | jbe 107f7d | cmp $0xff,%r14 | jbe 107f9d
+  mldsa.expand_s+0x3d3: cmp $0xff,%r14 | jbe 107f9d | cmp $0xff,%rbx | ja 107ef0
+  mldsa.pack+0x292: add $0x3,%rcx | add $0x10,%rdx | cmp $0xc2,%rcx | jne 10bdb0
+  mldsa.pack+0x4ac: add $0x9,%rcx | add $0x10,%rdx | cmp $0x248,%rcx | jne 10bf80
   mldsa.pack+0x274: or %esi,%ebx | shl $0x12,%eax | or %ebx,%eax | mov %sil,-0x2(%rdi,%rcx,1)
   mldsa.pack+0x279: shl $0x12,%eax | or %ebx,%eax | mov %sil,-0x2(%rdi,%rcx,1) | mov %bh,-0x1(%rdi,%rcx,1)
   mldsa.pack+0x280: mov %sil,-0x2(%rdi,%rcx,1) | mov %bh,-0x1(%rdi,%rcx,1) | shr $0x10,%eax | mov %al,(%rdi,%rcx,1)
@@ -59,24 +69,17 @@ Not executed, or a division or variable-time instruction, with the three instruc
   mldsa.pack+0x485: mov %esi,%r11d | shl $0x6,%r11d | or %r10d,%r11d | mov %r11b,-0x2(%rdi,%rcx,1)
   mldsa.pack+0x491: mov %r11b,-0x2(%rdi,%rcx,1) | mov %esi,%r10d | shr $0x2,%r10d | mov %r10b,-0x1(%rdi,%rcx,1)
   mldsa.pack+0x499: shr $0x2,%r10d | mov %r10b,-0x1(%rdi,%rcx,1) | shr $0xa,%esi | mov %sil,(%rdi,%rcx,1)
-  mldsa.sample_in_ball+0x22c: movq $0x88,-0x40(%rbp) | mov %rax,(%rbx) | cmpb $0x1,-0x67(%rbp) | je 10a50c
-  mldsa.seam.vd_keygen+0x311: cmp $0xff,%rbx | jbe 10aa60 | cmp $0xff,%r14 | jbe 10aa80
-  mldsa.seam.vd_keygen+0x31a: cmp $0xff,%r14 | jbe 10aa80 | cmp $0xff,%r13 | jbe 10aaa3
-  mldsa.seam.vd_keygen+0x323: cmp $0xff,%r13 | jbe 10aaa3 | cmp $0xff,%r15 | ja 10a9f0
-  mldsa.seam.vd_keygen+0x498: lea -0x5a30(%rbp),%rdi | jbe 10abe0 | cmp $0xff,%r12 | jbe 10abfc
-  mldsa.seam.vd_keygen+0x4a1: cmp $0xff,%r12 | jbe 10abfc | cmp $0xff,%r15 | ja 10ab50
-  mldsa.seam.vd_keygen+0x5c5: cmp $0xff,%r12 | jbe 10ad10 | cmp $0xff,%r15 | jbe 10ad30
-  mldsa.seam.vd_keygen+0x5ce: cmp $0xff,%r15 | jbe 10ad30 | cmp $0xff,%r14 | ja 10acb0
-  mldsa.sign_mu+0x1c0f: jmp 10db5b | mov -0x60(%rbp),%rbx | and (%r15),%rbx | je 10d419
-  mldsa.sign_mu+0x1e8f: xor %esi,%esi | call 114b90 | test %rbx,%rbx | je 10d541
-  mldsa.sign_mu+0x1f5f: xor %esi,%esi | call 114b90 | test %rbx,%rbx | je 10d611
-  mldsa.sign_mu+0x202f: xor %esi,%esi | call 114b90 | test %rbx,%rbx | je 10d6e7
-  mldsa.sign_mu+0x2105: xor %esi,%esi | call 114b90 | test %rbx,%rbx | je 10d7e0
-  mldsa.sign_mu+0x221a: xor %esi,%esi | call 114b90 | test %rbx,%rbx | je 10d8cc
-  mldsa.sign_mu+0x22ea: xor %esi,%esi | call 114b90 | test %rbx,%rbx | je 10d9a2
-  mldsa.sign_mu+0x23c5: call 114b90 | mov $0x201,%eax | test %rbx,%rbx | je 10da62
-  mldsa.unpack+0x1f1: add $0x3,%rcx | add $0x10,%rax | cmp $0xc2,%rcx | jne 10e720
-  mldsa.unpack+0x3c6: add $0x9,%rcx | add $0x10,%rax | cmp $0x248,%rcx | jne 10e8b0
+  mldsa.sample_in_ball+0x22c: movq $0x88,-0x40(%rbp) | mov %rax,(%rbx) | cmpb $0x1,-0x67(%rbp) | je 10c58c
+  mldsa.sign_mu+0x1c0f: jmp 10f75b | mov -0x60(%rbp),%rbx | and (%r15),%rbx | je 10f019
+  mldsa.sign_mu+0x1e8f: xor %esi,%esi | call 1167d0 | test %rbx,%rbx | je 10f141
+  mldsa.sign_mu+0x1f5f: xor %esi,%esi | call 1167d0 | test %rbx,%rbx | je 10f211
+  mldsa.sign_mu+0x202f: xor %esi,%esi | call 1167d0 | test %rbx,%rbx | je 10f2e7
+  mldsa.sign_mu+0x2105: xor %esi,%esi | call 1167d0 | test %rbx,%rbx | je 10f3e0
+  mldsa.sign_mu+0x221a: xor %esi,%esi | call 1167d0 | test %rbx,%rbx | je 10f4cc
+  mldsa.sign_mu+0x22ea: xor %esi,%esi | call 1167d0 | test %rbx,%rbx | je 10f5a2
+  mldsa.sign_mu+0x23c5: call 1167d0 | mov $0x201,%eax | test %rbx,%rbx | je 10f662
+  mldsa.unpack+0x1f1: add $0x3,%rcx | add $0x10,%rax | cmp $0xc2,%rcx | jne 110320
+  mldsa.unpack+0x3c6: add $0x9,%rcx | add $0x10,%rax | cmp $0x248,%rcx | jne 1104b0
   mldsa.unpack+0x1a0: lea 0xc(%rdi),%rax | mov $0x2,%ecx | data16 cs nopw 0x0(%rax,%rax,1) | movzbl -0x2(%rsi,%rcx,1),%edx
   mldsa.unpack+0x1a5: mov $0x2,%ecx | data16 cs nopw 0x0(%rax,%rax,1) | movzbl -0x2(%rsi,%rcx,1),%edx | movzbl -0x1(%rsi,%rcx,1),%r10d
   mldsa.unpack+0x1af: movzbl -0x2(%rsi,%rcx,1),%edx | movzbl -0x1(%rsi,%rcx,1),%r10d | shl $0x8,%r10d | movzbl (%rsi,%rcx,1),%r11d
@@ -88,62 +91,62 @@ Not executed, or a division or variable-time instruction, with the three instruc
   mldsa.unpack+0x383: movzbl -0x3(%rsi,%rcx,1),%edx | shl $0x4,%edx | or %r10d,%edx | movzbl -0x2(%rsi,%rcx,1),%r10d
   mldsa.unpack+0x39f: or %edx,%r11d | mov %r11d,-0x4(%rax) | shr $0x6,%r10d | movzbl -0x1(%rsi,%rcx,1),%edx
   mldsa.unpack+0x3a8: shr $0x6,%r10d | movzbl -0x1(%rsi,%rcx,1),%edx | lea (%r10,%rdx,4),%edx | movzbl (%rsi,%rcx,1),%r10d
-  vd_keygen+0xd5: mov %rax,(%rcx) | xor %eax,%eax | test %r12,(%r15) | je 10fe8d
-  vd_keygen+0xe6: je 10fe8d | mov -0x30(%rbp),%rcx | cmp %rcx,0x120(%r15) | je 10fcbf
-  vd_sign+0xd4: mov %rax,(%rcx) | xor %eax,%eax | test %r15,(%rbx) | je 1102c0
-  vd_sign+0xe5: je 1102c0 | mov -0x30(%rbp),%rcx | cmp %rcx,0x120(%rbx) | je 10ff9e
-  vd_sign+0x31f: shr $0x8,%eax | movsbq %al,%rax | lea -0x1000cf(%rip),%rcx # 10100 | mov (%rcx,%rax,4),%r14d
-  vd_verify+0xd0: mov %rax,(%r12) | xor %eax,%eax | test %rbx,(%r15) | je 110547
-  vd_verify+0xe1: je 110547 | mov -0x30(%rbp),%rcx | cmp %rcx,0x120(%r15) | je 1103ca
-  std.copy_bytes_bulk+0x47: nopl 0x0(%rax) | lea 0x40(%r10),%rdx | cmp %rax,%rdx | ja 110605
-  std.copy_bytes_bulk+0x7d: movups %xmm0,0x20(%r9,%r10,1) | mov %rdx,%r10 | cmp %r8,%rdx | jbe 1105c0
-  std.copy_bytes_bulk+0x9a: jbe 11061e | mov %rdx,%rax | cmp %rcx,%rax | jb 11063a
-  std.copy_bytes_bulk+0x49: lea 0x40(%r10),%rdx | cmp %rax,%rdx | ja 110605 | movups (%rsi,%r10,1),%xmm0
-  std.copy_bytes_bulk+0x4e: cmp %rax,%rdx | ja 110605 | movups (%rsi,%r10,1),%xmm0 | movups 0x10(%rsi,%r10,1),%xmm1
-  std.copy_bytes_bulk+0x54: ja 110605 | movups (%rsi,%r10,1),%xmm0 | movups 0x10(%rsi,%r10,1),%xmm1 | movups %xmm1,0x10(%r9,%r10,1)
+  vd_keygen+0xd5: mov %rax,(%rcx) | xor %eax,%eax | test %r12,(%r15) | je 111aad
+  vd_keygen+0xe6: je 111aad | mov -0x30(%rbp),%rcx | cmp %rcx,0x120(%r15) | je 1118df
+  vd_sign+0xd4: mov %rax,(%rcx) | xor %eax,%eax | test %r15,(%rbx) | je 111ee0
+  vd_sign+0xe5: je 111ee0 | mov -0x30(%rbp),%rcx | cmp %rcx,0x120(%rbx) | je 111bbe
+  vd_sign+0x31f: shr $0x8,%eax | movsbq %al,%rax | lea -0x101987(%rip),%rcx # 10468 | mov (%rcx,%rax,4),%r14d
+  vd_verify+0xd0: mov %rax,(%r12) | xor %eax,%eax | test %rbx,(%r15) | je 112167
+  vd_verify+0xe1: je 112167 | mov -0x30(%rbp),%rcx | cmp %rcx,0x120(%r15) | je 111fea
+  std.copy_bytes_bulk+0x47: nopl 0x0(%rax) | lea 0x40(%r10),%rdx | cmp %rax,%rdx | ja 112245
+  std.copy_bytes_bulk+0x7d: movups %xmm0,0x20(%r9,%r10,1) | mov %rdx,%r10 | cmp %r8,%rdx | jbe 112200
+  std.copy_bytes_bulk+0x9a: jbe 11225e | mov %rdx,%rax | cmp %rcx,%rax | jb 11227a
+  std.copy_bytes_bulk+0x49: lea 0x40(%r10),%rdx | cmp %rax,%rdx | ja 112245 | movups (%rsi,%r10,1),%xmm0
+  std.copy_bytes_bulk+0x4e: cmp %rax,%rdx | ja 112245 | movups (%rsi,%r10,1),%xmm0 | movups 0x10(%rsi,%r10,1),%xmm1
+  std.copy_bytes_bulk+0x54: ja 112245 | movups (%rsi,%r10,1),%xmm0 | movups 0x10(%rsi,%r10,1),%xmm1 | movups %xmm1,0x10(%r9,%r10,1)
   std.copy_bytes_bulk+0x5a: movups (%rsi,%r10,1),%xmm0 | movups 0x10(%rsi,%r10,1),%xmm1 | movups %xmm1,0x10(%r9,%r10,1) | movups %xmm0,(%r9,%r10,1)
   std.copy_bytes_bulk+0x5f: movups 0x10(%rsi,%r10,1),%xmm1 | movups %xmm1,0x10(%r9,%r10,1) | movups %xmm0,(%r9,%r10,1) | movups 0x20(%rsi,%r10,1),%xmm0
   std.copy_bytes_bulk+0x65: movups %xmm1,0x10(%r9,%r10,1) | movups %xmm0,(%r9,%r10,1) | movups 0x20(%rsi,%r10,1),%xmm0 | movups 0x30(%rsi,%r10,1),%xmm1
   std.copy_bytes_bulk+0x6b: movups %xmm0,(%r9,%r10,1) | movups 0x20(%rsi,%r10,1),%xmm0 | movups 0x30(%rsi,%r10,1),%xmm1 | movups %xmm1,0x30(%r9,%r10,1)
   std.copy_bytes_bulk+0x71: movups 0x20(%rsi,%r10,1),%xmm0 | movups 0x30(%rsi,%r10,1),%xmm1 | movups %xmm1,0x30(%r9,%r10,1) | movups %xmm0,0x20(%r9,%r10,1)
-  std.crypto.keccak_absorb_blocks+0x3c: pop %rbp | jmp 110d40 | cmp %rdx,%rcx | jbe 110786
-  std.crypto.keccak_absorb_blocks+0x4d: mov %rdx,%r12 | jmp 110aa6 | cmp $0x8f,%r8 | jg 11085b
-  std.crypto.keccak_absorb_blocks+0x57: cmp $0x8f,%r8 | jg 11085b | cmp $0x48,%r8 | je 1109fc
-  std.crypto.keccak_absorb_blocks+0x61: cmp $0x48,%r8 | je 1109fc | cmp $0x68,%r8 | jne 1109a2
-  std.crypto.keccak_absorb_blocks+0x6b: cmp $0x68,%r8 | jne 1109a2 | cmp $0x67,%rdx | jbe 110aa3
-  std.crypto.keccak_absorb_blocks+0x78: jbe 110aa3 | add $0xffffffffffffff98,%rdx | cmp %rdx,%rcx | ja 110aa3
-  std.crypto.keccak_absorb_blocks+0x110: mov %rbx,%rdx | mov %r12,%rcx | cmp %rbx,%r12 | jbe 1107c0
-  std.crypto.keccak_absorb_blocks+0x122: jbe 1107c0 | jmp 110aa6 | cmp $0x90,%r8 | je 110a8e
-  std.crypto.keccak_absorb_blocks+0x12f: cmp $0x90,%r8 | je 110a8e | cmp $0xa8,%r8 | jne 1109a2
-  std.crypto.keccak_absorb_blocks+0x13c: cmp $0xa8,%r8 | jne 1109a2 | cmp $0xa7,%rdx | jbe 110aa3
-  std.crypto.keccak_absorb_blocks+0x14c: jbe 110aa3 | add $0xffffffffffffff58,%rdx | cmp %rdx,%rcx | ja 110aa3
-  std.crypto.keccak_absorb_blocks+0x257: mov %rbx,%rdx | mov %r12,%rcx | cmp %rbx,%r12 | jbe 1108a0
-  std.crypto.keccak_absorb_blocks+0x280: setb %sil | or %al,%sil | mov %rdx,-0x40(%rbp) | jne 110aa3
-  std.crypto.keccak_absorb_blocks+0x289: mov %rdx,-0x40(%rbp) | jne 110aa3 | cmp %rdx,%rcx | ja 110aa3
-  std.crypto.keccak_absorb_blocks+0x297: ja 110aa3 | cmp $0x7,%r8 | mov %r8,-0x30(%rbp) | ja 110b97
-  std.crypto.keccak_absorb_blocks+0x2b5: mov %rbx,%rdx | add -0x30(%rbp),%r12 | cmp %rbx,%r12 | jbe 1109e0
-  std.crypto.keccak_absorb_blocks+0x2c0: jbe 1109e0 | jmp 110aa6 | cmp $0x47,%rdx | jbe 110aa3
-  std.crypto.keccak_absorb_blocks+0x2cd: jbe 110aa3 | add $0xffffffffffffffb8,%rdx | cmp %rdx,%rcx | ja 110aa3
-  std.crypto.keccak_absorb_blocks+0x34a: mov %rbx,%rdx | mov %r12,%rcx | cmp %rbx,%r12 | jbe 110a20
-  std.crypto.keccak_absorb_blocks+0x355: jbe 110a20 | jmp 110aa6 | cmp $0x8f,%rdx | jbe 110aa3
-  std.crypto.keccak_absorb_blocks+0x361: jbe 110aa3 | add $0xffffffffffffff70,%rdx | cmp %rdx,%rcx | jbe 110ac0
-  std.crypto.keccak_absorb_blocks+0x44c: mov %rbx,%rdx | mov %r12,%rcx | cmp %rbx,%r12 | jbe 110ac0
-  std.crypto.keccak_absorb_blocks+0x48a: add %r8,%rbx | mov -0x40(%rbp),%rdx | cmp %rdx,%r12 | ja 110aa6
-  std.crypto.keccak_absorb_blocks+0x494: cmp %rdx,%r12 | ja 110aa6 | cmp $0x20,%r8 | jae 110bdd
-  std.crypto.keccak_absorb_blocks+0x4c7: movups %xmm0,0x10(%r14) | mov -0x38(%rbp),%rcx | cmp $0x4,%ecx | je 110d2c
-  std.crypto.keccak_absorb_blocks+0x4f6: movups %xmm2,0x20(%r14) | movups %xmm0,0x30(%r14) | cmp $0x8,%ecx | je 110d2c
-  std.crypto.keccak_absorb_blocks+0x525: movups %xmm2,0x40(%r14) | movups %xmm0,0x50(%r14) | cmp $0xc,%ecx | je 110d2c
-  std.crypto.keccak_absorb_blocks+0x554: movups %xmm2,0x60(%r14) | movups %xmm0,0x70(%r14) | cmp $0x10,%ecx | je 110d2c
-  std.crypto.keccak_absorb_blocks+0x595: movups %xmm2,0x80(%r14) | movups %xmm0,0x90(%r14) | cmp $0x14,%ecx | je 110d2c
-  std.crypto.keccak_absorb_blocks+0x5f2: lea 0x1(%rax),%rcx | mov %rcx,%rax | cmp %rcx,%r13 | jne 110d20
-  std.crypto.keccak_absorb_blocks+0x84: ja 110aa3 | xchg %ax,%ax | lea 0x68(%rcx),%r12 | movups (%r15,%rcx,1),%xmm0
+  std.crypto.keccak_absorb_blocks+0x3c: pop %rbp | jmp 112980 | cmp %rdx,%rcx | jbe 1123c6
+  std.crypto.keccak_absorb_blocks+0x4d: mov %rdx,%r12 | jmp 1126e6 | cmp $0x8f,%r8 | jg 11249b
+  std.crypto.keccak_absorb_blocks+0x57: cmp $0x8f,%r8 | jg 11249b | cmp $0x48,%r8 | je 11263c
+  std.crypto.keccak_absorb_blocks+0x61: cmp $0x48,%r8 | je 11263c | cmp $0x68,%r8 | jne 1125e2
+  std.crypto.keccak_absorb_blocks+0x6b: cmp $0x68,%r8 | jne 1125e2 | cmp $0x67,%rdx | jbe 1126e3
+  std.crypto.keccak_absorb_blocks+0x78: jbe 1126e3 | add $0xffffffffffffff98,%rdx | cmp %rdx,%rcx | ja 1126e3
+  std.crypto.keccak_absorb_blocks+0x110: mov %rbx,%rdx | mov %r12,%rcx | cmp %rbx,%r12 | jbe 112400
+  std.crypto.keccak_absorb_blocks+0x122: jbe 112400 | jmp 1126e6 | cmp $0x90,%r8 | je 1126ce
+  std.crypto.keccak_absorb_blocks+0x12f: cmp $0x90,%r8 | je 1126ce | cmp $0xa8,%r8 | jne 1125e2
+  std.crypto.keccak_absorb_blocks+0x13c: cmp $0xa8,%r8 | jne 1125e2 | cmp $0xa7,%rdx | jbe 1126e3
+  std.crypto.keccak_absorb_blocks+0x14c: jbe 1126e3 | add $0xffffffffffffff58,%rdx | cmp %rdx,%rcx | ja 1126e3
+  std.crypto.keccak_absorb_blocks+0x257: mov %rbx,%rdx | mov %r12,%rcx | cmp %rbx,%r12 | jbe 1124e0
+  std.crypto.keccak_absorb_blocks+0x280: setb %sil | or %al,%sil | mov %rdx,-0x40(%rbp) | jne 1126e3
+  std.crypto.keccak_absorb_blocks+0x289: mov %rdx,-0x40(%rbp) | jne 1126e3 | cmp %rdx,%rcx | ja 1126e3
+  std.crypto.keccak_absorb_blocks+0x297: ja 1126e3 | cmp $0x7,%r8 | mov %r8,-0x30(%rbp) | ja 1127d7
+  std.crypto.keccak_absorb_blocks+0x2b5: mov %rbx,%rdx | add -0x30(%rbp),%r12 | cmp %rbx,%r12 | jbe 112620
+  std.crypto.keccak_absorb_blocks+0x2c0: jbe 112620 | jmp 1126e6 | cmp $0x47,%rdx | jbe 1126e3
+  std.crypto.keccak_absorb_blocks+0x2cd: jbe 1126e3 | add $0xffffffffffffffb8,%rdx | cmp %rdx,%rcx | ja 1126e3
+  std.crypto.keccak_absorb_blocks+0x34a: mov %rbx,%rdx | mov %r12,%rcx | cmp %rbx,%r12 | jbe 112660
+  std.crypto.keccak_absorb_blocks+0x355: jbe 112660 | jmp 1126e6 | cmp $0x8f,%rdx | jbe 1126e3
+  std.crypto.keccak_absorb_blocks+0x361: jbe 1126e3 | add $0xffffffffffffff70,%rdx | cmp %rdx,%rcx | jbe 112700
+  std.crypto.keccak_absorb_blocks+0x44c: mov %rbx,%rdx | mov %r12,%rcx | cmp %rbx,%r12 | jbe 112700
+  std.crypto.keccak_absorb_blocks+0x48a: add %r8,%rbx | mov -0x40(%rbp),%rdx | cmp %rdx,%r12 | ja 1126e6
+  std.crypto.keccak_absorb_blocks+0x494: cmp %rdx,%r12 | ja 1126e6 | cmp $0x20,%r8 | jae 11281d
+  std.crypto.keccak_absorb_blocks+0x4c7: movups %xmm0,0x10(%r14) | mov -0x38(%rbp),%rcx | cmp $0x4,%ecx | je 11296c
+  std.crypto.keccak_absorb_blocks+0x4f6: movups %xmm2,0x20(%r14) | movups %xmm0,0x30(%r14) | cmp $0x8,%ecx | je 11296c
+  std.crypto.keccak_absorb_blocks+0x525: movups %xmm2,0x40(%r14) | movups %xmm0,0x50(%r14) | cmp $0xc,%ecx | je 11296c
+  std.crypto.keccak_absorb_blocks+0x554: movups %xmm2,0x60(%r14) | movups %xmm0,0x70(%r14) | cmp $0x10,%ecx | je 11296c
+  std.crypto.keccak_absorb_blocks+0x595: movups %xmm2,0x80(%r14) | movups %xmm0,0x90(%r14) | cmp $0x14,%ecx | je 11296c
+  std.crypto.keccak_absorb_blocks+0x5f2: lea 0x1(%rax),%rcx | mov %rcx,%rax | cmp %rcx,%r13 | jne 112960
+  std.crypto.keccak_absorb_blocks+0x84: ja 1126e3 | xchg %ax,%ax | lea 0x68(%rcx),%r12 | movups (%r15,%rcx,1),%xmm0
   std.crypto.keccak_absorb_blocks+0xa3: movups 0x20(%r14),%xmm2 | movups 0x30(%r14),%xmm3 | movups %xmm1,(%r14) | movups 0x10(%r15,%rcx,1),%xmm1
   std.crypto.keccak_absorb_blocks+0xb1: movups 0x10(%r15,%rcx,1),%xmm1 | xorps %xmm0,%xmm1 | movups %xmm1,0x10(%r14) | movups 0x20(%r15,%rcx,1),%xmm0
   std.crypto.keccak_absorb_blocks+0xbf: movups 0x20(%r15,%rcx,1),%xmm0 | xorps %xmm2,%xmm0 | movups %xmm0,0x20(%r14) | movups 0x30(%r15,%rcx,1),%xmm0
   std.crypto.keccak_absorb_blocks+0xcd: movups 0x30(%r15,%rcx,1),%xmm0 | xorps %xmm3,%xmm0 | movups %xmm0,0x30(%r14) | movups 0x40(%r15,%rcx,1),%xmm0
   std.crypto.keccak_absorb_blocks+0xe0: movups 0x40(%r14),%xmm1 | xorps %xmm0,%xmm1 | movups %xmm1,0x40(%r14) | movups 0x50(%r15,%rcx,1),%xmm0
   std.crypto.keccak_absorb_blocks+0xf3: movups 0x50(%r14),%xmm1 | xorps %xmm0,%xmm1 | movups %xmm1,0x50(%r14) | mov 0x60(%r15,%rcx,1),%rax
-  std.crypto.keccak_absorb_blocks+0x167: ja 110aa3 | data16 data16 data16 data16 cs nopw 0x0(%rax,%rax,1) | lea 0xa8(%rcx),%r12 | movups (%r15,%rcx,1),%xmm0
+  std.crypto.keccak_absorb_blocks+0x167: ja 1126e3 | data16 data16 data16 data16 cs nopw 0x0(%rax,%rax,1) | lea 0xa8(%rcx),%r12 | movups (%r15,%rcx,1),%xmm0
   std.crypto.keccak_absorb_blocks+0x186: movups 0x20(%r14),%xmm2 | movups 0x30(%r14),%xmm3 | movups %xmm1,(%r14) | movups 0x10(%r15,%rcx,1),%xmm1
   std.crypto.keccak_absorb_blocks+0x194: movups 0x10(%r15,%rcx,1),%xmm1 | xorps %xmm0,%xmm1 | movups %xmm1,0x10(%r14) | movups 0x20(%r15,%rcx,1),%xmm0
   std.crypto.keccak_absorb_blocks+0x1a2: movups 0x20(%r15,%rcx,1),%xmm0 | xorps %xmm2,%xmm0 | movups %xmm0,0x20(%r14) | movups 0x30(%r15,%rcx,1),%xmm0
@@ -154,7 +157,7 @@ Not executed, or a division or variable-time instruction, with the three instruc
   std.crypto.keccak_absorb_blocks+0x1fc: movups 0x70(%r14),%xmm1 | xorps %xmm0,%xmm1 | movups %xmm1,0x70(%r14) | movups 0x80(%r15,%rcx,1),%xmm0
   std.crypto.keccak_absorb_blocks+0x218: movups 0x80(%r14),%xmm1 | xorps %xmm0,%xmm1 | movups %xmm1,0x80(%r14) | movups 0x90(%r15,%rcx,1),%xmm0
   std.crypto.keccak_absorb_blocks+0x234: movups 0x90(%r14),%xmm1 | xorps %xmm0,%xmm1 | movups %xmm1,0x90(%r14) | mov 0xa0(%r15,%rcx,1),%rax
-  std.crypto.keccak_absorb_blocks+0x2e4: ja 110aa3 | data16 data16 data16 cs nopw 0x0(%rax,%rax,1) | lea 0x48(%rcx),%r12 | movups (%r15,%rcx,1),%xmm0
+  std.crypto.keccak_absorb_blocks+0x2e4: ja 1126e3 | data16 data16 data16 cs nopw 0x0(%rax,%rax,1) | lea 0x48(%rcx),%r12 | movups (%r15,%rcx,1),%xmm0
   std.crypto.keccak_absorb_blocks+0x303: movups 0x20(%r14),%xmm2 | movups 0x30(%r14),%xmm3 | movups %xmm1,(%r14) | movups 0x10(%r15,%rcx,1),%xmm1
   std.crypto.keccak_absorb_blocks+0x311: movups 0x10(%r15,%rcx,1),%xmm1 | xorps %xmm0,%xmm1 | movups %xmm1,0x10(%r14) | movups 0x20(%r15,%rcx,1),%xmm0
   std.crypto.keccak_absorb_blocks+0x31f: movups 0x20(%r15,%rcx,1),%xmm0 | xorps %xmm2,%xmm0 | movups %xmm0,0x20(%r14) | movups 0x30(%r15,%rcx,1),%xmm0
@@ -168,88 +171,88 @@ Not executed, or a division or variable-time instruction, with the three instruc
   std.crypto.keccak_absorb_blocks+0x3f6: movups 0x50(%r14),%xmm1 | xorps %xmm0,%xmm1 | movups %xmm1,0x50(%r14) | movups 0x60(%r15,%rcx,1),%xmm0
   std.crypto.keccak_absorb_blocks+0x409: movups 0x60(%r14),%xmm1 | xorps %xmm0,%xmm1 | movups %xmm1,0x60(%r14) | movups 0x70(%r15,%rcx,1),%xmm0
   std.crypto.keccak_absorb_blocks+0x41c: movups 0x70(%r14),%xmm1 | xorps %xmm0,%xmm1 | movups %xmm1,0x70(%r14) | movups 0x80(%r15,%rcx,1),%xmm0
-  std.crypto.keccak_absorb_blocks+0x49d: jae 110bdd | xor %eax,%eax | jmp 110d20 | movups (%r15,%r12,1),%xmm0
-  std.crypto.keccak_absorb_blocks+0x4a2: xor %eax,%eax | jmp 110d20 | movups (%r15,%r12,1),%xmm0 | movups 0x10(%r15,%r12,1),%xmm1
-  std.crypto.keccak_absorb_blocks+0x4cd: mov -0x38(%rbp),%rcx | cmp $0x4,%ecx | je 110d2c | movups 0x20(%r15,%r12,1),%xmm0
-  std.crypto.keccak_absorb_blocks+0x4d3: cmp $0x4,%ecx | je 110d2c | movups 0x20(%r15,%r12,1),%xmm0 | movups 0x30(%r15,%r12,1),%xmm1
-  std.crypto.keccak_absorb_blocks+0x4fc: movups %xmm0,0x30(%r14) | cmp $0x8,%ecx | je 110d2c | movups 0x40(%r15,%r12,1),%xmm0
-  std.crypto.keccak_absorb_blocks+0x502: cmp $0x8,%ecx | je 110d2c | movups 0x40(%r15,%r12,1),%xmm0 | movups 0x50(%r15,%r12,1),%xmm1
-  std.crypto.keccak_absorb_blocks+0x52b: movups %xmm0,0x50(%r14) | cmp $0xc,%ecx | je 110d2c | movups 0x60(%r15,%r12,1),%xmm0
-  std.crypto.keccak_absorb_blocks+0x531: cmp $0xc,%ecx | je 110d2c | movups 0x60(%r15,%r12,1),%xmm0 | movups 0x70(%r15,%r12,1),%xmm1
-  std.crypto.keccak_absorb_blocks+0x55a: movups %xmm0,0x70(%r14) | cmp $0x10,%ecx | je 110d2c | movups 0x80(%r15,%r12,1),%xmm0
-  std.crypto.keccak_absorb_blocks+0x563: cmp $0x10,%ecx | je 110d2c | movups 0x80(%r15,%r12,1),%xmm0 | movups 0x90(%r15,%r12,1),%xmm1
-  std.crypto.keccak_absorb_blocks+0x597: movups %xmm0,0x90(%r14) | cmp $0x14,%ecx | je 110d2c | movups 0xa0(%r15,%r12,1),%xmm0
-  std.crypto.keccak_absorb_blocks+0x5a0: cmp $0x14,%ecx | je 110d2c | movups 0xa0(%r15,%r12,1),%xmm0 | movups 0xb0(%r15,%r12,1),%xmm1
-  std.crypto.keccak_absorb_blocks+0x5e0: movups %xmm0,0xb0(%r14) | jmp 110d2c | data16 data16 data16 data16 data16 cs nopw 0x0(%rax,%rax,1) | mov (%rbx,%rax,8),%rcx
-  std.crypto.keccak_absorb_blocks+0x5e4: jmp 110d2c | data16 data16 data16 data16 data16 cs nopw 0x0(%rax,%rax,1) | mov (%rbx,%rax,8),%rcx | xor %rcx,(%r14,%rax,8)
-  std.crypto.keccak_squeeze_blocks+0x19b: jmp 111fc4 | sub %r12,%rax | cmp $0xa8,%rax | jb 111fc4
-  std.crypto.keccak_squeeze_blocks+0x1a8: jb 111fc4 | mov (%rsi),%r15 | test $0x1,%r8b | je 1119f6
-  std.crypto.keccak_squeeze_blocks+0x1bd: call 110e80 | mov -0x30(%rbp),%rcx | cmp $0xffffffffffffff57,%r12 | ja 111fe2
-  std.crypto.keccak_squeeze_blocks+0x1d1: lea 0xa8(%r12),%r14 | mov %rcx,%r13 | sub %r14,%r13 | jb 111fe2
-  std.crypto.keccak_squeeze_blocks+0x25b: mov 0xa0(%rbx),%rax | mov %rax,0xa0(%r15,%r12,1) | cmp $0xa8,%r13 | jb 111fc1
-  std.crypto.keccak_squeeze_blocks+0x283: call 110e80 | mov -0x30(%rbp),%rax | cmp $0xffffffffffffff57,%r14 | ja 111fe2
-  std.crypto.keccak_squeeze_blocks+0x293: ja 111fe2 | lea 0xa8(%r14),%r12 | cmp %rax,%r12 | ja 111fe2
-  std.crypto.keccak_squeeze_blocks+0x327: add $0xffffffffffffff58,%r13 | mov %r12,%r14 | cmp $0xa7,%r13 | ja 111ab0
-  std.crypto.keccak_squeeze_blocks+0x335: ja 111ab0 | jmp 111fc4 | cmp %r14,%rax | jb 111fc4
-  std.crypto.keccak_squeeze_blocks+0x33f: cmp %r14,%rax | jb 111fc4 | cmp $0x7,%r14 | jbe 111f72
-  std.crypto.keccak_squeeze_blocks+0x349: cmp $0x7,%r14 | jbe 111f72 | cmp $0x8,%rcx | jb 111fee
-  std.crypto.keccak_squeeze_blocks+0x37f: sub %r12,%rax | mov $0x1,%r8b | cmp %r14,%rax | jb 111fc4
-  std.crypto.keccak_squeeze_blocks+0x389: cmp %r14,%rax | jb 111fc4 | test $0x1,%r8b | je 111be1
-  std.crypto.keccak_squeeze_blocks+0x3a4: mov -0x38(%rbp),%r14 | mov -0x30(%rbp),%rcx | cmp %r13,%r12 | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x3b5: mov (%rbx),%rax | mov %rax,(%rdx,%r12,1) | cmp $0x1,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x3bf: je 111bb0 | lea 0x8(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x3d2: mov 0x8(%rbx),%rax | mov %rax,0x8(%rdx,%r12,1) | cmp $0x2,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x3dc: je 111bb0 | lea 0x10(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x3ef: mov 0x10(%rbx),%rax | mov %rax,0x10(%rdx,%r12,1) | cmp $0x3,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x3fd: je 111bb0 | lea 0x18(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x410: mov 0x18(%rbx),%rax | mov %rax,0x18(%rdx,%r12,1) | cmp $0x4,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x41e: je 111bb0 | lea 0x20(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x431: mov 0x20(%rbx),%rax | mov %rax,0x20(%rdx,%r12,1) | cmp $0x5,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x43f: je 111bb0 | lea 0x28(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x452: mov 0x28(%rbx),%rax | mov %rax,0x28(%rdx,%r12,1) | cmp $0x6,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x460: je 111bb0 | lea 0x30(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x473: mov 0x30(%rbx),%rax | mov %rax,0x30(%rdx,%r12,1) | cmp $0x7,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x481: je 111bb0 | lea 0x38(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x494: mov 0x38(%rbx),%rax | mov %rax,0x38(%rdx,%r12,1) | cmp $0x8,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x4a2: je 111bb0 | lea 0x40(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x4b5: mov 0x40(%rbx),%rax | mov %rax,0x40(%rdx,%r12,1) | cmp $0x9,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x4c3: je 111bb0 | lea 0x48(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x4d6: mov 0x48(%rbx),%rax | mov %rax,0x48(%rdx,%r12,1) | cmp $0xa,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x4e4: je 111bb0 | lea 0x50(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x4f7: mov 0x50(%rbx),%rax | mov %rax,0x50(%rdx,%r12,1) | cmp $0xb,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x505: je 111bb0 | lea 0x58(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x518: mov 0x58(%rbx),%rax | mov %rax,0x58(%rdx,%r12,1) | cmp $0xc,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x526: je 111bb0 | lea 0x60(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x539: mov 0x60(%rbx),%rax | mov %rax,0x60(%rdx,%r12,1) | cmp $0xd,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x547: je 111bb0 | lea 0x68(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x55a: mov 0x68(%rbx),%rax | mov %rax,0x68(%rdx,%r12,1) | cmp $0xe,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x568: je 111bb0 | lea 0x70(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x57b: mov 0x70(%rbx),%rax | mov %rax,0x70(%rdx,%r12,1) | cmp $0xf,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x589: je 111bb0 | lea 0x78(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x59c: mov 0x78(%rbx),%rax | mov %rax,0x78(%rdx,%r12,1) | cmp $0x10,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x5ad: je 111bb0 | lea 0x80(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x5c6: mov 0x80(%rbx),%rax | mov %rax,0x80(%rdx,%r12,1) | cmp $0x11,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x5d7: je 111bb0 | lea 0x88(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x5f0: mov 0x88(%rbx),%rax | mov %rax,0x88(%rdx,%r12,1) | cmp $0x12,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x601: je 111bb0 | lea 0x90(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x61a: mov 0x90(%rbx),%rax | mov %rax,0x90(%rdx,%r12,1) | cmp $0x13,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x62b: je 111bb0 | lea 0x98(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x644: mov 0x98(%rbx),%rax | mov %rax,0x98(%rdx,%r12,1) | cmp $0x14,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x655: je 111bb0 | lea 0xa0(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x66e: mov 0xa0(%rbx),%rax | mov %rax,0xa0(%rdx,%r12,1) | cmp $0x15,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x67f: je 111bb0 | lea 0xa8(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x698: mov 0xa8(%rbx),%rax | mov %rax,0xa8(%rdx,%r12,1) | cmp $0x16,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x6a9: je 111bb0 | lea 0xb0(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x6c2: mov 0xb0(%rbx),%rax | mov %rax,0xb0(%rdx,%r12,1) | cmp $0x17,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x6d3: je 111bb0 | lea 0xb8(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x6ec: mov 0xb8(%rbx),%rax | mov %rax,0xb8(%rdx,%r12,1) | cmp $0x18,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x6fd: je 111bb0 | lea 0xc0(%r12),%rax | cmp %r13,%rax | ja 111ffc
-  std.crypto.keccak_squeeze_blocks+0x716: mov 0xc0(%rbx),%rax | mov %rax,0xc0(%rdx,%r12,1) | cmp $0x19,%r15 | je 111bb0
-  std.crypto.keccak_squeeze_blocks+0x736: mov $0x19,%edx | call 102bb0 | test $0x1,%r8b | je 111f84
-  std.crypto.keccak_squeeze_blocks+0x750: mov %rcx,%rax | sub %r12,%rax | cmp %r14,%rax | jb 111fc4
-  std.crypto.keccak_squeeze_blocks+0x775: mov -0x30(%rbp),%rax | add %r12,%rax | cmp %r14,%rax | jae 111fa0
-  std.crypto.keccak_squeeze_blocks+0x7b2: lea 0x645b(%rip),%rdi # 118444 | call 102b10 | test $0x1,%r8b | je 111ffc
-  std.crypto.keccak_squeeze_blocks+0x1da: sub %r14,%r13 | jb 111fe2 | movups (%rbx),%xmm0 | movups %xmm0,(%r15,%r12,1)
+  std.crypto.keccak_absorb_blocks+0x49d: jae 11281d | xor %eax,%eax | jmp 112960 | movups (%r15,%r12,1),%xmm0
+  std.crypto.keccak_absorb_blocks+0x4a2: xor %eax,%eax | jmp 112960 | movups (%r15,%r12,1),%xmm0 | movups 0x10(%r15,%r12,1),%xmm1
+  std.crypto.keccak_absorb_blocks+0x4cd: mov -0x38(%rbp),%rcx | cmp $0x4,%ecx | je 11296c | movups 0x20(%r15,%r12,1),%xmm0
+  std.crypto.keccak_absorb_blocks+0x4d3: cmp $0x4,%ecx | je 11296c | movups 0x20(%r15,%r12,1),%xmm0 | movups 0x30(%r15,%r12,1),%xmm1
+  std.crypto.keccak_absorb_blocks+0x4fc: movups %xmm0,0x30(%r14) | cmp $0x8,%ecx | je 11296c | movups 0x40(%r15,%r12,1),%xmm0
+  std.crypto.keccak_absorb_blocks+0x502: cmp $0x8,%ecx | je 11296c | movups 0x40(%r15,%r12,1),%xmm0 | movups 0x50(%r15,%r12,1),%xmm1
+  std.crypto.keccak_absorb_blocks+0x52b: movups %xmm0,0x50(%r14) | cmp $0xc,%ecx | je 11296c | movups 0x60(%r15,%r12,1),%xmm0
+  std.crypto.keccak_absorb_blocks+0x531: cmp $0xc,%ecx | je 11296c | movups 0x60(%r15,%r12,1),%xmm0 | movups 0x70(%r15,%r12,1),%xmm1
+  std.crypto.keccak_absorb_blocks+0x55a: movups %xmm0,0x70(%r14) | cmp $0x10,%ecx | je 11296c | movups 0x80(%r15,%r12,1),%xmm0
+  std.crypto.keccak_absorb_blocks+0x563: cmp $0x10,%ecx | je 11296c | movups 0x80(%r15,%r12,1),%xmm0 | movups 0x90(%r15,%r12,1),%xmm1
+  std.crypto.keccak_absorb_blocks+0x597: movups %xmm0,0x90(%r14) | cmp $0x14,%ecx | je 11296c | movups 0xa0(%r15,%r12,1),%xmm0
+  std.crypto.keccak_absorb_blocks+0x5a0: cmp $0x14,%ecx | je 11296c | movups 0xa0(%r15,%r12,1),%xmm0 | movups 0xb0(%r15,%r12,1),%xmm1
+  std.crypto.keccak_absorb_blocks+0x5e0: movups %xmm0,0xb0(%r14) | jmp 11296c | data16 data16 data16 data16 data16 cs nopw 0x0(%rax,%rax,1) | mov (%rbx,%rax,8),%rcx
+  std.crypto.keccak_absorb_blocks+0x5e4: jmp 11296c | data16 data16 data16 data16 data16 cs nopw 0x0(%rax,%rax,1) | mov (%rbx,%rax,8),%rcx | xor %rcx,(%r14,%rax,8)
+  std.crypto.keccak_squeeze_blocks+0x19b: jmp 113c04 | sub %r12,%rax | cmp $0xa8,%rax | jb 113c04
+  std.crypto.keccak_squeeze_blocks+0x1a8: jb 113c04 | mov (%rsi),%r15 | test $0x1,%r8b | je 113636
+  std.crypto.keccak_squeeze_blocks+0x1bd: call 112ac0 | mov -0x30(%rbp),%rcx | cmp $0xffffffffffffff57,%r12 | ja 113c22
+  std.crypto.keccak_squeeze_blocks+0x1d1: lea 0xa8(%r12),%r14 | mov %rcx,%r13 | sub %r14,%r13 | jb 113c22
+  std.crypto.keccak_squeeze_blocks+0x25b: mov 0xa0(%rbx),%rax | mov %rax,0xa0(%r15,%r12,1) | cmp $0xa8,%r13 | jb 113c01
+  std.crypto.keccak_squeeze_blocks+0x283: call 112ac0 | mov -0x30(%rbp),%rax | cmp $0xffffffffffffff57,%r14 | ja 113c22
+  std.crypto.keccak_squeeze_blocks+0x293: ja 113c22 | lea 0xa8(%r14),%r12 | cmp %rax,%r12 | ja 113c22
+  std.crypto.keccak_squeeze_blocks+0x327: add $0xffffffffffffff58,%r13 | mov %r12,%r14 | cmp $0xa7,%r13 | ja 1136f0
+  std.crypto.keccak_squeeze_blocks+0x335: ja 1136f0 | jmp 113c04 | cmp %r14,%rax | jb 113c04
+  std.crypto.keccak_squeeze_blocks+0x33f: cmp %r14,%rax | jb 113c04 | cmp $0x7,%r14 | jbe 113bb2
+  std.crypto.keccak_squeeze_blocks+0x349: cmp $0x7,%r14 | jbe 113bb2 | cmp $0x8,%rcx | jb 113c2e
+  std.crypto.keccak_squeeze_blocks+0x37f: sub %r12,%rax | mov $0x1,%r8b | cmp %r14,%rax | jb 113c04
+  std.crypto.keccak_squeeze_blocks+0x389: cmp %r14,%rax | jb 113c04 | test $0x1,%r8b | je 113821
+  std.crypto.keccak_squeeze_blocks+0x3a4: mov -0x38(%rbp),%r14 | mov -0x30(%rbp),%rcx | cmp %r13,%r12 | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x3b5: mov (%rbx),%rax | mov %rax,(%rdx,%r12,1) | cmp $0x1,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x3bf: je 1137f0 | lea 0x8(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x3d2: mov 0x8(%rbx),%rax | mov %rax,0x8(%rdx,%r12,1) | cmp $0x2,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x3dc: je 1137f0 | lea 0x10(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x3ef: mov 0x10(%rbx),%rax | mov %rax,0x10(%rdx,%r12,1) | cmp $0x3,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x3fd: je 1137f0 | lea 0x18(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x410: mov 0x18(%rbx),%rax | mov %rax,0x18(%rdx,%r12,1) | cmp $0x4,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x41e: je 1137f0 | lea 0x20(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x431: mov 0x20(%rbx),%rax | mov %rax,0x20(%rdx,%r12,1) | cmp $0x5,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x43f: je 1137f0 | lea 0x28(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x452: mov 0x28(%rbx),%rax | mov %rax,0x28(%rdx,%r12,1) | cmp $0x6,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x460: je 1137f0 | lea 0x30(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x473: mov 0x30(%rbx),%rax | mov %rax,0x30(%rdx,%r12,1) | cmp $0x7,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x481: je 1137f0 | lea 0x38(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x494: mov 0x38(%rbx),%rax | mov %rax,0x38(%rdx,%r12,1) | cmp $0x8,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x4a2: je 1137f0 | lea 0x40(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x4b5: mov 0x40(%rbx),%rax | mov %rax,0x40(%rdx,%r12,1) | cmp $0x9,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x4c3: je 1137f0 | lea 0x48(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x4d6: mov 0x48(%rbx),%rax | mov %rax,0x48(%rdx,%r12,1) | cmp $0xa,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x4e4: je 1137f0 | lea 0x50(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x4f7: mov 0x50(%rbx),%rax | mov %rax,0x50(%rdx,%r12,1) | cmp $0xb,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x505: je 1137f0 | lea 0x58(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x518: mov 0x58(%rbx),%rax | mov %rax,0x58(%rdx,%r12,1) | cmp $0xc,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x526: je 1137f0 | lea 0x60(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x539: mov 0x60(%rbx),%rax | mov %rax,0x60(%rdx,%r12,1) | cmp $0xd,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x547: je 1137f0 | lea 0x68(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x55a: mov 0x68(%rbx),%rax | mov %rax,0x68(%rdx,%r12,1) | cmp $0xe,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x568: je 1137f0 | lea 0x70(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x57b: mov 0x70(%rbx),%rax | mov %rax,0x70(%rdx,%r12,1) | cmp $0xf,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x589: je 1137f0 | lea 0x78(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x59c: mov 0x78(%rbx),%rax | mov %rax,0x78(%rdx,%r12,1) | cmp $0x10,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x5ad: je 1137f0 | lea 0x80(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x5c6: mov 0x80(%rbx),%rax | mov %rax,0x80(%rdx,%r12,1) | cmp $0x11,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x5d7: je 1137f0 | lea 0x88(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x5f0: mov 0x88(%rbx),%rax | mov %rax,0x88(%rdx,%r12,1) | cmp $0x12,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x601: je 1137f0 | lea 0x90(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x61a: mov 0x90(%rbx),%rax | mov %rax,0x90(%rdx,%r12,1) | cmp $0x13,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x62b: je 1137f0 | lea 0x98(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x644: mov 0x98(%rbx),%rax | mov %rax,0x98(%rdx,%r12,1) | cmp $0x14,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x655: je 1137f0 | lea 0xa0(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x66e: mov 0xa0(%rbx),%rax | mov %rax,0xa0(%rdx,%r12,1) | cmp $0x15,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x67f: je 1137f0 | lea 0xa8(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x698: mov 0xa8(%rbx),%rax | mov %rax,0xa8(%rdx,%r12,1) | cmp $0x16,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x6a9: je 1137f0 | lea 0xb0(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x6c2: mov 0xb0(%rbx),%rax | mov %rax,0xb0(%rdx,%r12,1) | cmp $0x17,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x6d3: je 1137f0 | lea 0xb8(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x6ec: mov 0xb8(%rbx),%rax | mov %rax,0xb8(%rdx,%r12,1) | cmp $0x18,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x6fd: je 1137f0 | lea 0xc0(%r12),%rax | cmp %r13,%rax | ja 113c3c
+  std.crypto.keccak_squeeze_blocks+0x716: mov 0xc0(%rbx),%rax | mov %rax,0xc0(%rdx,%r12,1) | cmp $0x19,%r15 | je 1137f0
+  std.crypto.keccak_squeeze_blocks+0x736: mov $0x19,%edx | call 1044d0 | test $0x1,%r8b | je 113bc4
+  std.crypto.keccak_squeeze_blocks+0x750: mov %rcx,%rax | sub %r12,%rax | cmp %r14,%rax | jb 113c04
+  std.crypto.keccak_squeeze_blocks+0x775: mov -0x30(%rbp),%rax | add %r12,%rax | cmp %r14,%rax | jae 113be0
+  std.crypto.keccak_squeeze_blocks+0x7b2: lea 0x65b3(%rip),%rdi # 11a1dc | call 104430 | test $0x1,%r8b | je 113c3c
+  std.crypto.keccak_squeeze_blocks+0x1da: sub %r14,%r13 | jb 113c22 | movups (%rbx),%xmm0 | movups %xmm0,(%r15,%r12,1)
   std.crypto.keccak_squeeze_blocks+0x1e3: movups (%rbx),%xmm0 | movups %xmm0,(%r15,%r12,1) | movups 0x10(%rbx),%xmm0 | movups %xmm0,0x10(%r15,%r12,1)
   std.crypto.keccak_squeeze_blocks+0x1ed: movups 0x10(%rbx),%xmm0 | movups %xmm0,0x10(%r15,%r12,1) | movups 0x20(%rbx),%xmm0 | movups %xmm0,0x20(%r15,%r12,1)
   std.crypto.keccak_squeeze_blocks+0x1f7: movups 0x20(%rbx),%xmm0 | movups %xmm0,0x20(%r15,%r12,1) | movups 0x30(%rbx),%xmm0 | movups %xmm0,0x30(%r15,%r12,1)
@@ -260,7 +263,7 @@ Not executed, or a division or variable-time instruction, with the three instruc
   std.crypto.keccak_squeeze_blocks+0x22c: movups 0x70(%rbx),%xmm0 | movups %xmm0,0x70(%r15,%r12,1) | movups 0x80(%rbx),%xmm0 | movups %xmm0,0x80(%r15,%r12,1)
   std.crypto.keccak_squeeze_blocks+0x23c: movups 0x80(%rbx),%xmm0 | movups %xmm0,0x80(%r15,%r12,1) | movups 0x90(%rbx),%xmm0 | movups %xmm0,0x90(%r15,%r12,1)
   std.crypto.keccak_squeeze_blocks+0x24c: movups 0x90(%rbx),%xmm0 | movups %xmm0,0x90(%r15,%r12,1) | mov 0xa0(%rbx),%rax | mov %rax,0xa0(%r15,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x29c: cmp %rax,%r12 | ja 111fe2 | movups (%rbx),%xmm0 | movups %xmm0,(%r15,%r14,1)
+  std.crypto.keccak_squeeze_blocks+0x29c: cmp %rax,%r12 | ja 113c22 | movups (%rbx),%xmm0 | movups %xmm0,(%r15,%r14,1)
   std.crypto.keccak_squeeze_blocks+0x2a5: movups (%rbx),%xmm0 | movups %xmm0,(%r15,%r14,1) | movups 0x10(%rbx),%xmm0 | movups %xmm0,0x10(%r15,%r14,1)
   std.crypto.keccak_squeeze_blocks+0x2af: movups 0x10(%rbx),%xmm0 | movups %xmm0,0x10(%r15,%r14,1) | movups 0x20(%rbx),%xmm0 | movups %xmm0,0x20(%r15,%r14,1)
   std.crypto.keccak_squeeze_blocks+0x2b9: movups 0x20(%rbx),%xmm0 | movups %xmm0,0x20(%r15,%r14,1) | movups 0x30(%rbx),%xmm0 | movups %xmm0,0x30(%r15,%r14,1)
@@ -271,372 +274,372 @@ Not executed, or a division or variable-time instruction, with the three instruc
   std.crypto.keccak_squeeze_blocks+0x2ee: movups 0x70(%rbx),%xmm0 | movups %xmm0,0x70(%r15,%r14,1) | movups 0x80(%rbx),%xmm0 | movups %xmm0,0x80(%r15,%r14,1)
   std.crypto.keccak_squeeze_blocks+0x2fe: movups 0x80(%rbx),%xmm0 | movups %xmm0,0x80(%r15,%r14,1) | movups 0x90(%rbx),%xmm0 | movups %xmm0,0x90(%r15,%r14,1)
   std.crypto.keccak_squeeze_blocks+0x30e: movups 0x90(%rbx),%xmm0 | movups %xmm0,0x90(%r15,%r14,1) | mov 0xa0(%rbx),%rax | mov %rax,0xa0(%r15,%r14,1)
-  std.crypto.keccak_squeeze_blocks+0x3ad: cmp %r13,%r12 | ja 111ffc | mov (%rbx),%rax | mov %rax,(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x3c9: cmp %r13,%rax | ja 111ffc | mov 0x8(%rbx),%rax | mov %rax,0x8(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x3e6: cmp %r13,%rax | ja 111ffc | mov 0x10(%rbx),%rax | mov %rax,0x10(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x407: cmp %r13,%rax | ja 111ffc | mov 0x18(%rbx),%rax | mov %rax,0x18(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x428: cmp %r13,%rax | ja 111ffc | mov 0x20(%rbx),%rax | mov %rax,0x20(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x449: cmp %r13,%rax | ja 111ffc | mov 0x28(%rbx),%rax | mov %rax,0x28(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x46a: cmp %r13,%rax | ja 111ffc | mov 0x30(%rbx),%rax | mov %rax,0x30(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x48b: cmp %r13,%rax | ja 111ffc | mov 0x38(%rbx),%rax | mov %rax,0x38(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x4ac: cmp %r13,%rax | ja 111ffc | mov 0x40(%rbx),%rax | mov %rax,0x40(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x4cd: cmp %r13,%rax | ja 111ffc | mov 0x48(%rbx),%rax | mov %rax,0x48(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x4ee: cmp %r13,%rax | ja 111ffc | mov 0x50(%rbx),%rax | mov %rax,0x50(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x50f: cmp %r13,%rax | ja 111ffc | mov 0x58(%rbx),%rax | mov %rax,0x58(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x530: cmp %r13,%rax | ja 111ffc | mov 0x60(%rbx),%rax | mov %rax,0x60(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x551: cmp %r13,%rax | ja 111ffc | mov 0x68(%rbx),%rax | mov %rax,0x68(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x572: cmp %r13,%rax | ja 111ffc | mov 0x70(%rbx),%rax | mov %rax,0x70(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x593: cmp %r13,%rax | ja 111ffc | mov 0x78(%rbx),%rax | mov %rax,0x78(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x5ba: cmp %r13,%rax | ja 111ffc | mov 0x80(%rbx),%rax | mov %rax,0x80(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x5e4: cmp %r13,%rax | ja 111ffc | mov 0x88(%rbx),%rax | mov %rax,0x88(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x60e: cmp %r13,%rax | ja 111ffc | mov 0x90(%rbx),%rax | mov %rax,0x90(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x638: cmp %r13,%rax | ja 111ffc | mov 0x98(%rbx),%rax | mov %rax,0x98(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x662: cmp %r13,%rax | ja 111ffc | mov 0xa0(%rbx),%rax | mov %rax,0xa0(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x68c: cmp %r13,%rax | ja 111ffc | mov 0xa8(%rbx),%rax | mov %rax,0xa8(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x6b6: cmp %r13,%rax | ja 111ffc | mov 0xb0(%rbx),%rax | mov %rax,0xb0(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x6e0: cmp %r13,%rax | ja 111ffc | mov 0xb8(%rbx),%rax | mov %rax,0xb8(%rdx,%r12,1)
-  std.crypto.keccak_squeeze_blocks+0x70a: cmp %r13,%rax | ja 111ffc | mov 0xc0(%rbx),%rax | mov %rax,0xc0(%rdx,%r12,1)
-  std.crypto.shake256_into+0x175: xor %rax,-0xc0(%rbp) | mov $0x38,%eax | cmp $0x7,%rcx | je 11225b
-  std.crypto.shake256_into+0x18f: xor %rax,-0xb8(%rbp) | mov $0x40,%eax | cmp $0x8,%rcx | je 11225b
-  std.crypto.shake256_into+0x1a9: xor %rax,-0xb0(%rbp) | mov $0x48,%eax | cmp $0x9,%rcx | je 11225b
-  std.crypto.shake256_into+0x1c3: xor %rax,-0xa8(%rbp) | mov $0x50,%eax | cmp $0xa,%rcx | je 11225b
-  std.crypto.shake256_into+0x1dd: xor %rax,-0xa0(%rbp) | mov $0x58,%eax | cmp $0xb,%rcx | je 11225b
-  std.crypto.shake256_into+0x1f3: xor %rax,-0x98(%rbp) | mov $0x60,%eax | cmp $0xc,%rcx | je 11225b
-  std.crypto.shake256_into+0x209: xor %rax,-0x90(%rbp) | mov $0x68,%eax | cmp $0xd,%rcx | je 11225b
-  std.crypto.shake256_into+0x21f: xor %rax,-0x88(%rbp) | mov $0x70,%eax | cmp $0xe,%rcx | je 11225b
-  std.crypto.shake256_into+0x232: xor %rax,-0x80(%rbp) | mov $0x78,%eax | cmp $0xf,%rcx | je 11225b
-  std.crypto.shake256_into+0x245: xor %rax,-0x78(%rbp) | mov $0x80,%eax | cmp $0x10,%rcx | jne 112c84
-  std.crypto.shake256_into+0x28e: or %rdi,%rdx | or $0x10,%rcx | cmp %r15,%rsi | jae 1122af
-  std.crypto.shake256_into+0x2f5: call 111840 | mov %r14,%r13 | sub %rax,%r13 | jbe 112be4
-  std.crypto.shake256_into+0x30a: mov %r12,%rdi | call 110e80 | cmp $0x8,%r13 | jb 112773
-  std.crypto.shake256_into+0x317: jb 112773 | lea -0x8(%r14),%rax | cmp %rax,%r15 | ja 112b2c
-  std.crypto.shake256_into+0x337: lea 0x8(%r15),%rsi | lea -0x8(%r13),%rcx | cmp $0x8,%rcx | jb 1127ac
-  std.crypto.shake256_into+0x340: cmp $0x8,%rcx | jb 1127ac | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x35e: lea 0x10(%r15),%rsi | lea -0x10(%r13),%rcx | cmp $0x8,%rcx | jb 1127e6
-  std.crypto.shake256_into+0x367: cmp $0x8,%rcx | jb 1127e6 | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x385: lea 0x18(%r15),%rsi | lea -0x18(%r13),%rcx | cmp $0x8,%rcx | jb 112820
-  std.crypto.shake256_into+0x38e: cmp $0x8,%rcx | jb 112820 | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x3ac: lea 0x20(%r15),%rsi | lea -0x20(%r13),%rcx | cmp $0x8,%rcx | jb 11285a
-  std.crypto.shake256_into+0x3b5: cmp $0x8,%rcx | jb 11285a | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x3d3: lea 0x28(%r15),%rsi | lea -0x28(%r13),%rcx | cmp $0x8,%rcx | jb 112894
-  std.crypto.shake256_into+0x3dc: cmp $0x8,%rcx | jb 112894 | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x3fa: lea 0x30(%r15),%rsi | lea -0x30(%r13),%rcx | cmp $0x8,%rcx | jb 1128ce
-  std.crypto.shake256_into+0x403: cmp $0x8,%rcx | jb 1128ce | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x421: lea 0x38(%r15),%rsi | lea -0x38(%r13),%rcx | cmp $0x8,%rcx | jb 112908
-  std.crypto.shake256_into+0x42a: cmp $0x8,%rcx | jb 112908 | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x448: lea 0x40(%r15),%rsi | lea -0x40(%r13),%rcx | cmp $0x8,%rcx | jb 112942
-  std.crypto.shake256_into+0x451: cmp $0x8,%rcx | jb 112942 | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x46f: lea 0x48(%r15),%rsi | lea -0x48(%r13),%rcx | cmp $0x8,%rcx | jb 11297c
-  std.crypto.shake256_into+0x478: cmp $0x8,%rcx | jb 11297c | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x496: lea 0x50(%r15),%rsi | lea -0x50(%r13),%rcx | cmp $0x8,%rcx | jb 1129b6
-  std.crypto.shake256_into+0x49f: cmp $0x8,%rcx | jb 1129b6 | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x4bd: lea 0x58(%r15),%rsi | lea -0x58(%r13),%rcx | cmp $0x8,%rcx | jb 1129f0
-  std.crypto.shake256_into+0x4c6: cmp $0x8,%rcx | jb 1129f0 | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x4e4: lea 0x60(%r15),%rsi | lea -0x60(%r13),%rcx | cmp $0x8,%rcx | jb 112a2a
-  std.crypto.shake256_into+0x4ed: cmp $0x8,%rcx | jb 112a2a | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x50b: lea 0x68(%r15),%rsi | lea -0x68(%r13),%rcx | cmp $0x8,%rcx | jb 112a61
-  std.crypto.shake256_into+0x514: cmp $0x8,%rcx | jb 112a61 | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x532: lea 0x70(%r15),%rsi | lea -0x70(%r13),%rcx | cmp $0x8,%rcx | jb 112a95
-  std.crypto.shake256_into+0x53b: cmp $0x8,%rcx | jb 112a95 | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x556: lea 0x78(%r15),%rsi | lea -0x78(%r13),%rcx | cmp $0x8,%rcx | jb 112b08
-  std.crypto.shake256_into+0x55f: cmp $0x8,%rcx | jb 112b08 | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x57d: lea 0x80(%r15),%rsi | lea -0x80(%r13),%rcx | cmp $0x8,%rcx | jb 112b38
-  std.crypto.shake256_into+0x586: cmp $0x8,%rcx | jb 112b38 | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x5aa: lea 0x88(%r15),%rsi | lea -0x88(%r13),%rcx | cmp $0x8,%rcx | jb 112b3e
-  std.crypto.shake256_into+0x5b3: cmp $0x8,%rcx | jb 112b3e | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x5d7: lea 0x90(%r15),%rsi | lea -0x90(%r13),%rcx | cmp $0x8,%rcx | jb 112b44
-  std.crypto.shake256_into+0x5e0: cmp $0x8,%rcx | jb 112b44 | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x604: lea 0x98(%r15),%rsi | lea -0x98(%r13),%rcx | cmp $0x8,%rcx | jb 112b4a
-  std.crypto.shake256_into+0x60d: cmp $0x8,%rcx | jb 112b4a | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x631: lea 0xa0(%r15),%rsi | lea -0xa0(%r13),%rcx | cmp $0x8,%rcx | jb 112b50
-  std.crypto.shake256_into+0x63a: cmp $0x8,%rcx | jb 112b50 | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x65e: lea 0xa8(%r15),%rsi | lea -0xa8(%r13),%rcx | cmp $0x8,%rcx | jb 112b56
-  std.crypto.shake256_into+0x667: cmp $0x8,%rcx | jb 112b56 | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x68b: lea 0xb0(%r15),%rsi | lea -0xb0(%r13),%rcx | cmp $0x8,%rcx | jb 112b5c
-  std.crypto.shake256_into+0x694: cmp $0x8,%rcx | jb 112b5c | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x6b8: lea 0xb8(%r15),%rsi | lea -0xb8(%r13),%rcx | cmp $0x8,%rcx | jb 112b62
-  std.crypto.shake256_into+0x6c1: cmp $0x8,%rcx | jb 112b62 | cmp %rax,%rsi | ja 112b2c
-  std.crypto.shake256_into+0x6e5: add $0xc0,%r15 | lea -0xc0(%r13),%rcx | cmp $0x8,%rcx | jb 112b68
-  std.crypto.shake256_into+0x6ee: cmp $0x8,%rcx | jb 112b68 | cmp %rax,%r15 | ja 112b2c
-  std.crypto.shake256_into+0x707: mov %rax,(%rdx,%r15,1) | add $0xffffffffffffff38,%r13 | cmp $0x7,%r13 | ja 112c9a
-  std.crypto.shake256_into+0x710: cmp $0x7,%r13 | ja 112c9a | test %r13,%r13 | je 112be4
-  std.crypto.shake256_into+0x908: lea -0xb8(%rbp),%r12 | jmp 112b6f | cmp $0x40,%rcx | jb 112b2c
-  std.crypto.shake256_into+0x91d: mov -0xb0(%rbp),%rsi | mov %rsi,0x40(%rax) | cmp $0x9,%rdx | jne 11294e
-  std.crypto.shake256_into+0x942: lea -0xb0(%rbp),%r12 | jmp 112b6f | cmp $0x48,%rcx | jb 112b2c
-  std.crypto.shake256_into+0x957: mov -0xa8(%rbp),%rsi | mov %rsi,0x48(%rax) | cmp $0xa,%rdx | jne 112988
-  std.crypto.shake256_into+0x97c: lea -0xa8(%rbp),%r12 | jmp 112b6f | cmp $0x50,%rcx | jb 112b2c
-  std.crypto.shake256_into+0x991: mov -0xa0(%rbp),%rsi | mov %rsi,0x50(%rax) | cmp $0xb,%rdx | jne 1129c2
-  std.crypto.shake256_into+0x9b6: lea -0xa0(%rbp),%r12 | jmp 112b6f | cmp $0x58,%rcx | jb 112b2c
-  std.crypto.shake256_into+0x9cb: mov -0x98(%rbp),%rsi | mov %rsi,0x58(%rax) | cmp $0xc,%rdx | jne 1129fc
-  std.crypto.shake256_into+0x9f0: lea -0x98(%rbp),%r12 | jmp 112b6f | cmp $0x60,%rcx | jb 112b2c
-  std.crypto.shake256_into+0xa05: mov -0x90(%rbp),%rsi | mov %rsi,0x60(%rax) | cmp $0xd,%rdx | jne 112a36
-  std.crypto.shake256_into+0xa2a: lea -0x90(%rbp),%r12 | jmp 112b6f | cmp $0x68,%rcx | jb 112b2c
-  std.crypto.shake256_into+0xa3f: mov -0x88(%rbp),%rsi | mov %rsi,0x68(%rax) | cmp $0xe,%rdx | jne 112a6d
-  std.crypto.shake256_into+0xa61: lea -0x88(%rbp),%r12 | jmp 112b6f | cmp $0x70,%rcx | jb 112b2c
-  std.crypto.shake256_into+0xa73: mov -0x80(%rbp),%rsi | mov %rsi,0x70(%rax) | cmp $0xf,%rdx | jne 112a9e
-  std.crypto.shake256_into+0xa92: lea -0x80(%rbp),%r12 | jmp 112b6f | cmp $0x78,%rcx | jb 112b2c
-  std.crypto.shake256_into+0xaa4: mov -0x78(%rbp),%rsi | mov %rsi,0x78(%rax) | cmp $0x10,%rdx | jne 112b0e
-  std.crypto.shake256_into+0xac9: je 112be4 | mov -0xf0(%rbp,%rax,8),%rdx | cmp $0x4,%rcx | jb 112b9d
-  std.crypto.shake256_into+0xad6: jb 112b9d | mov %r14,%rax | sub $0x4,%rax | jb 112c48
-  std.crypto.shake256_into+0xadf: sub $0x4,%rax | jb 112c48 | cmp %rax,%rsi | ja 112c48
-  std.crypto.shake256_into+0xb05: lea -0x78(%rbp),%r12 | jmp 112b6f | cmp $0x80,%rcx | jb 112b2c
-  std.crypto.shake256_into+0xb16: mov -0x70(%rbp),%rcx | mov %rcx,0x80(%rax) | cmp $0x11,%rdx | je 112be4
-  std.crypto.shake256_into+0xb62: lea -0x30(%rbp),%r12 | mov %r15,%rsi | test %rcx,%rcx | je 112be4
-  std.crypto.shake256_into+0xb6c: je 112be4 | mov (%r12),%rdx | cmp $0x4,%rcx | jb 112b9d
-  std.crypto.shake256_into+0xb75: jb 112b9d | lea -0x4(%r14),%rax | cmp %rax,%rsi | ja 112c48
-  std.crypto.shake256_into+0xb91: add $0x4,%rsi | add $0xfffffffffffffffc,%rcx | cmp $0x2,%rcx | jb 112bcf
-  std.crypto.shake256_into+0xb96: cmp $0x2,%rcx | jb 112bcf | cmp %r14,%rsi | jae 112c54
-  std.crypto.shake256_into+0xba9: mov %dl,(%rdi,%rsi,1) | lea 0x1(%rsi),%rax | cmp %r14,%rax | jae 112c72
-  std.crypto.shake256_into+0xbc3: add $0x2,%rsi | add $0xfffffffffffffffe,%rcx | cmp $0x1,%rcx | jne 112be4
-  std.crypto.shake256_into+0xbc8: cmp $0x1,%rcx | jne 112be4 | cmp %r14,%rsi | jae 112c63
-  std.crypto.shake256_into+0x260: xor %ecx,%ecx | mov %rax,%rdi | jmp 112279 | mov (%r14,%rax,1),%edx
-  std.crypto.shake256_into+0x27c: cmp %r15,%rsi | jb 1122a0 | jmp 1122af | movzwl (%r14,%rdi,1),%edi
-  std.crypto.shake256_into+0x290: or $0x10,%rcx | cmp %r15,%rsi | jae 1122af | movzbl (%r14,%rsi,1),%esi
-  std.crypto.shake256_into+0x327: ja 112b2c | mov (%rbx),%rdx | mov -0xf0(%rbp),%rcx | mov %rcx,(%rdx,%r15,1)
-  std.crypto.shake256_into+0x34d: cmp %rax,%rsi | ja 112b2c | mov -0xe8(%rbp),%rcx | mov %rcx,0x8(%rdx,%r15,1)
-  std.crypto.shake256_into+0x374: cmp %rax,%rsi | ja 112b2c | mov -0xe0(%rbp),%rcx | mov %rcx,0x10(%rdx,%r15,1)
-  std.crypto.shake256_into+0x39b: cmp %rax,%rsi | ja 112b2c | mov -0xd8(%rbp),%rcx | mov %rcx,0x18(%rdx,%r15,1)
-  std.crypto.shake256_into+0x3c2: cmp %rax,%rsi | ja 112b2c | mov -0xd0(%rbp),%rcx | mov %rcx,0x20(%rdx,%r15,1)
-  std.crypto.shake256_into+0x3e9: cmp %rax,%rsi | ja 112b2c | mov -0xc8(%rbp),%rcx | mov %rcx,0x28(%rdx,%r15,1)
-  std.crypto.shake256_into+0x410: cmp %rax,%rsi | ja 112b2c | mov -0xc0(%rbp),%rcx | mov %rcx,0x30(%rdx,%r15,1)
-  std.crypto.shake256_into+0x437: cmp %rax,%rsi | ja 112b2c | mov -0xb8(%rbp),%rcx | mov %rcx,0x38(%rdx,%r15,1)
-  std.crypto.shake256_into+0x45e: cmp %rax,%rsi | ja 112b2c | mov -0xb0(%rbp),%rcx | mov %rcx,0x40(%rdx,%r15,1)
-  std.crypto.shake256_into+0x485: cmp %rax,%rsi | ja 112b2c | mov -0xa8(%rbp),%rcx | mov %rcx,0x48(%rdx,%r15,1)
-  std.crypto.shake256_into+0x4ac: cmp %rax,%rsi | ja 112b2c | mov -0xa0(%rbp),%rcx | mov %rcx,0x50(%rdx,%r15,1)
-  std.crypto.shake256_into+0x4d3: cmp %rax,%rsi | ja 112b2c | mov -0x98(%rbp),%rcx | mov %rcx,0x58(%rdx,%r15,1)
-  std.crypto.shake256_into+0x4fa: cmp %rax,%rsi | ja 112b2c | mov -0x90(%rbp),%rcx | mov %rcx,0x60(%rdx,%r15,1)
-  std.crypto.shake256_into+0x521: cmp %rax,%rsi | ja 112b2c | mov -0x88(%rbp),%rcx | mov %rcx,0x68(%rdx,%r15,1)
-  std.crypto.shake256_into+0x545: cmp %rax,%rsi | ja 112b2c | mov -0x80(%rbp),%rcx | mov %rcx,0x70(%rdx,%r15,1)
-  std.crypto.shake256_into+0x569: cmp %rax,%rsi | ja 112b2c | mov -0x78(%rbp),%rcx | mov %rcx,0x78(%rdx,%r15,1)
-  std.crypto.shake256_into+0x590: cmp %rax,%rsi | ja 112b2c | mov -0x70(%rbp),%rcx | mov %rcx,0x80(%rdx,%r15,1)
-  std.crypto.shake256_into+0x5bd: cmp %rax,%rsi | ja 112b2c | mov -0x68(%rbp),%rcx | mov %rcx,0x88(%rdx,%r15,1)
-  std.crypto.shake256_into+0x5ea: cmp %rax,%rsi | ja 112b2c | mov -0x60(%rbp),%rcx | mov %rcx,0x90(%rdx,%r15,1)
-  std.crypto.shake256_into+0x617: cmp %rax,%rsi | ja 112b2c | mov -0x58(%rbp),%rcx | mov %rcx,0x98(%rdx,%r15,1)
-  std.crypto.shake256_into+0x644: cmp %rax,%rsi | ja 112b2c | mov -0x50(%rbp),%rcx | mov %rcx,0xa0(%rdx,%r15,1)
-  std.crypto.shake256_into+0x671: cmp %rax,%rsi | ja 112b2c | mov -0x48(%rbp),%rcx | mov %rcx,0xa8(%rdx,%r15,1)
-  std.crypto.shake256_into+0x69e: cmp %rax,%rsi | ja 112b2c | mov -0x40(%rbp),%rcx | mov %rcx,0xb0(%rdx,%r15,1)
-  std.crypto.shake256_into+0x6cb: cmp %rax,%rsi | ja 112b2c | mov -0x38(%rbp),%rcx | mov %rcx,0xb8(%rdx,%r15,1)
-  std.crypto.shake256_into+0x6f8: cmp %rax,%r15 | ja 112b2c | mov -0x30(%rbp),%rax | mov %rax,(%rdx,%r15,1)
-  std.crypto.shake256_into+0xabd: mov $0x80,%esi | test %rcx,%rcx | je 112be4 | mov -0xf0(%rbp,%rax,8),%rdx
-  std.crypto.shake256_into+0xae8: cmp %rax,%rsi | ja 112c48 | mov (%rbx),%rax | mov %edx,(%rax,%rsi,1)
-  std.crypto.shake256_into+0xb7e: cmp %rax,%rsi | ja 112c48 | mov (%rbx),%rax | mov %edx,(%rax,%rsi,1)
-  std.crypto.shake256_into+0xb9f: cmp %r14,%rsi | jae 112c54 | mov (%rbx),%rdi | mov %dl,(%rdi,%rsi,1)
-  std.crypto.shake256_into+0xbaf: lea 0x1(%rsi),%rax | cmp %r14,%rax | jae 112c72 | mov %dh,0x1(%rdi,%rsi,1)
-  std.crypto.shake256_into+0xbd1: cmp %r14,%rsi | jae 112c63 | mov (%rbx),%rax | mov %dl,(%rax,%rsi,1)
-  std.crypto.KeccakSponge.squeeze+0x82: je 112fd8 | mov 0x8(%rbx),%r12 | test %r12,%r12 | je 1134e7
-  std.crypto.KeccakSponge.squeeze+0x9a: lea 0x8(%rbx),%r11 | mov 0xd0(%r15),%r13 | test %rax,%rax | je 11304d
-  std.crypto.KeccakSponge.squeeze+0xa6: je 11304d | mov %r13,%rbx | sub %rax,%rbx | jbe 11304f
-  std.crypto.KeccakSponge.squeeze+0xb5: cmp %rbx,%r12 | cmovb %r12,%rbx | test $0x7,%al | je 1134f8
-  std.crypto.KeccakSponge.squeeze+0xc8: mov %rax,%rsi | shr $0x3,%rsi | cmp $0xc8,%rax | jae 1136ef
-  std.crypto.KeccakSponge.squeeze+0x102: sete %r8b | or %sil,%r8b | mov $0x1,%esi | jne 113500
-  std.crypto.KeccakSponge.squeeze+0x115: mov %rcx,%rsi | shr $0x3,%rsi | cmp $0xc7,%rax | je 1136ef
-  std.crypto.KeccakSponge.squeeze+0x11f: cmp $0xc7,%rax | je 1136ef | cmp $0x1,%r12 | je 113735
-  std.crypto.KeccakSponge.squeeze+0x150: sete %r8b | or %sil,%r8b | mov $0x2,%esi | jne 113500
-  std.crypto.KeccakSponge.squeeze+0x163: mov %rcx,%rsi | shr $0x3,%rsi | cmp $0xc5,%rax | ja 1136ef
-  std.crypto.KeccakSponge.squeeze+0x16d: cmp $0xc5,%rax | ja 1136ef | cmp $0x2,%r12 | je 113735
-  std.crypto.KeccakSponge.squeeze+0x19e: sete %r8b | or %sil,%r8b | mov $0x3,%esi | jne 113500
-  std.crypto.KeccakSponge.squeeze+0x1b1: mov %rcx,%rsi | shr $0x3,%rsi | cmp $0xc5,%rax | je 1136ef
-  std.crypto.KeccakSponge.squeeze+0x1bb: cmp $0xc5,%rax | je 1136ef | cmp $0x3,%r12 | je 113735
-  std.crypto.KeccakSponge.squeeze+0x1ec: sete %r8b | or %sil,%r8b | mov $0x4,%esi | jne 113500
-  std.crypto.KeccakSponge.squeeze+0x1ff: mov %rcx,%rsi | shr $0x3,%rsi | cmp $0xc3,%rax | ja 1136ef
-  std.crypto.KeccakSponge.squeeze+0x209: cmp $0xc3,%rax | ja 1136ef | cmp $0x4,%r12 | je 113735
-  std.crypto.KeccakSponge.squeeze+0x23a: sete %r8b | or %sil,%r8b | mov $0x5,%esi | jne 113500
-  std.crypto.KeccakSponge.squeeze+0x24d: mov %rcx,%rsi | shr $0x3,%rsi | cmp $0xc3,%rax | je 1136ef
-  std.crypto.KeccakSponge.squeeze+0x257: cmp $0xc3,%rax | je 1136ef | cmp $0x5,%r12 | je 113735
-  std.crypto.KeccakSponge.squeeze+0x288: sete %r8b | or %sil,%r8b | mov $0x6,%esi | jne 113500
-  std.crypto.KeccakSponge.squeeze+0x29b: mov %rcx,%rsi | shr $0x3,%rsi | cmp $0xc1,%rax | ja 1136ef
-  std.crypto.KeccakSponge.squeeze+0x2a5: cmp $0xc1,%rax | ja 1136ef | cmp $0x6,%r12 | je 113735
-  std.crypto.KeccakSponge.squeeze+0x2d6: sete %r8b | or %sil,%r8b | mov $0x7,%esi | jne 113500
-  std.crypto.KeccakSponge.squeeze+0x2e9: mov %rcx,%rsi | shr $0x3,%rsi | cmp $0xc1,%rax | je 1136ef
-  std.crypto.KeccakSponge.squeeze+0x2f3: cmp $0xc1,%rax | je 1136ef | cmp $0x7,%r12 | je 113735
-  std.crypto.KeccakSponge.squeeze+0x3f4: jmp 113321 | test $0x7,%al | mov -0x30(%rbp),%r12 | je 11331b
-  std.crypto.KeccakSponge.squeeze+0x3fd: mov -0x30(%rbp),%r12 | je 11331b | test %r14,%r14 | je 1134dd
-  std.crypto.KeccakSponge.squeeze+0x410: mov %rax,%r8 | shr $0x3,%r8 | cmp $0xc8,%rax | jae 11371d
-  std.crypto.KeccakSponge.squeeze+0x41e: jae 11371d | mov 0x8(%r12),%rdx | cmp %rdx,%rbx | jae 113774
-  std.crypto.KeccakSponge.squeeze+0x448: lea 0x1(%rbx),%rsi | mov %r14,%rdi | dec %rdi | je 113316
-  std.crypto.KeccakSponge.squeeze+0x455: je 113316 | mov %ecx,%r8d | and $0x7,%r8d | je 113316
-  std.crypto.KeccakSponge.squeeze+0x468: mov %rcx,%r8 | shr $0x3,%r8 | cmp $0xc7,%rax | je 11371d
-  std.crypto.KeccakSponge.squeeze+0x471: cmp $0xc7,%rax | je 11371d | cmp %rdx,%rsi | jae 113777
-  std.crypto.KeccakSponge.squeeze+0x495: lea 0x2(%rbx),%rsi | mov %r14,%rdi | add $0xfffffffffffffffe,%rdi | je 113316
-  std.crypto.KeccakSponge.squeeze+0x4a2: je 113316 | mov %ecx,%r8d | and $0x7,%r8d | je 113316
-  std.crypto.KeccakSponge.squeeze+0x4b5: mov %rcx,%r8 | shr $0x3,%r8 | cmp $0xc5,%rax | ja 11371d
-  std.crypto.KeccakSponge.squeeze+0x4be: cmp $0xc5,%rax | ja 11371d | cmp %rdx,%rsi | jae 113777
-  std.crypto.KeccakSponge.squeeze+0x4e2: lea 0x3(%rbx),%rsi | mov %r14,%rdi | add $0xfffffffffffffffd,%rdi | je 113316
-  std.crypto.KeccakSponge.squeeze+0x4ef: je 113316 | mov %ecx,%r8d | and $0x7,%r8d | je 113316
-  std.crypto.KeccakSponge.squeeze+0x502: mov %rcx,%r8 | shr $0x3,%r8 | cmp $0xc5,%rax | je 11371d
-  std.crypto.KeccakSponge.squeeze+0x50b: cmp $0xc5,%rax | je 11371d | cmp %rdx,%rsi | jae 113777
-  std.crypto.KeccakSponge.squeeze+0x52f: lea 0x4(%rbx),%rsi | mov %r14,%rdi | add $0xfffffffffffffffc,%rdi | je 113316
-  std.crypto.KeccakSponge.squeeze+0x53c: je 113316 | mov %ecx,%r8d | and $0x7,%r8d | je 113316
-  std.crypto.KeccakSponge.squeeze+0x54f: mov %rcx,%r8 | shr $0x3,%r8 | cmp $0xc3,%rax | ja 11371d
-  std.crypto.KeccakSponge.squeeze+0x558: cmp $0xc3,%rax | ja 11371d | cmp %rdx,%rsi | jae 113777
-  std.crypto.KeccakSponge.squeeze+0x57c: lea 0x5(%rbx),%rsi | mov %r14,%rdi | add $0xfffffffffffffffb,%rdi | je 113316
-  std.crypto.KeccakSponge.squeeze+0x589: je 113316 | mov %ecx,%r8d | and $0x7,%r8d | je 113316
-  std.crypto.KeccakSponge.squeeze+0x59c: mov %rcx,%r8 | shr $0x3,%r8 | cmp $0xc3,%rax | je 11371d
-  std.crypto.KeccakSponge.squeeze+0x5a5: cmp $0xc3,%rax | je 11371d | cmp %rdx,%rsi | jae 113777
-  std.crypto.KeccakSponge.squeeze+0x5c9: lea 0x6(%rbx),%rsi | mov %r14,%rdi | add $0xfffffffffffffffa,%rdi | je 113316
-  std.crypto.KeccakSponge.squeeze+0x5d6: je 113316 | mov %ecx,%r8d | and $0x7,%r8d | je 113316
-  std.crypto.KeccakSponge.squeeze+0x5e5: mov %rcx,%r8 | shr $0x3,%r8 | cmp $0xc1,%rax | ja 11371d
-  std.crypto.KeccakSponge.squeeze+0x5ee: cmp $0xc1,%rax | ja 11371d | cmp %rdx,%rsi | jae 113777
-  std.crypto.KeccakSponge.squeeze+0x612: lea 0x7(%rbx),%rsi | mov %r14,%rdi | add $0xfffffffffffffff9,%rdi | je 113316
-  std.crypto.KeccakSponge.squeeze+0x61b: je 113316 | mov %ecx,%r8d | and $0x7,%r8d | je 113316
-  std.crypto.KeccakSponge.squeeze+0x62a: mov %rcx,%r8 | shr $0x3,%r8 | cmp $0xc1,%rax | je 11371d
-  std.crypto.KeccakSponge.squeeze+0x633: cmp $0xc1,%rax | je 11371d | cmp %rdx,%rsi | jae 113777
-  std.crypto.KeccakSponge.squeeze+0x789: test %rdi,%rdi | je 1134dd | cmp $0x19,%rsi | jae 113700
-  std.crypto.KeccakSponge.squeeze+0x797: jae 113700 | mov (%r15,%rsi,8),%rcx | cmp $0x4,%rdi | jb 113486
-  std.crypto.KeccakSponge.squeeze+0x7a4: mov -0x38(%rbp),%rdx | mov (%rdx),%rdx | sub $0x4,%rdx | jb 113711
-  std.crypto.KeccakSponge.squeeze+0x7ad: sub $0x4,%rdx | jb 113711 | cmp %rdx,%rbx | ja 113711
-  std.crypto.KeccakSponge.squeeze+0x7ca: add $0x4,%rbx | add $0xfffffffffffffffc,%rdi | cmp $0x2,%rdi | jb 1134c0
-  std.crypto.KeccakSponge.squeeze+0x7d6: mov -0x38(%rbp),%rdx | mov (%rdx),%rdx | cmp %rdx,%rbx | jae 113747
-  std.crypto.KeccakSponge.squeeze+0x7ea: mov %cl,(%rsi,%rbx,1) | lea 0x1(%rbx),%r8 | cmp %rdx,%r8 | jae 113765
-  std.crypto.KeccakSponge.squeeze+0x804: add $0x2,%rbx | add $0xfffffffffffffffe,%rdi | cmp $0x1,%rdi | jne 1134dd
-  std.crypto.KeccakSponge.squeeze+0x810: mov -0x38(%rbp),%rdx | mov (%rdx),%rdx | cmp %rdx,%rbx | jae 113756
-  std.crypto.KeccakSponge.squeeze+0x84b: mov %rcx,%r8 | shr $0x3,%r8 | cmp $0x8,%rdx | jb 11361c
-  std.crypto.KeccakSponge.squeeze+0x858: jb 11361c | mov %r12,%rdi | sub $0x8,%rdi | jb 1137cd
-  std.crypto.KeccakSponge.squeeze+0x8ba: mov (%rcx),%rcx | cmovb %r10,%r9 | cmp $0x3,%r9 | jbe 1135f0
-  std.crypto.KeccakSponge.squeeze+0x91d: movups %xmm1,(%rsi,%r14,8) | add $0x4,%r14 | cmp %r14,%r9 | jne 1135c0
-  std.crypto.KeccakSponge.squeeze+0x934: mov -0x38(%rbp),%r11 | cs nopw 0x0(%rax,%rax,1) | cmp $0x19,%r8 | jae 1137e2
-  std.crypto.KeccakSponge.squeeze+0x93d: cmp $0x19,%r8 | jae 1137e2 | cmp %rdi,%rsi | ja 1137d6
-  std.crypto.KeccakSponge.squeeze+0x95a: add $0x8,%rsi | add $0xfffffffffffffff8,%rdx | cmp $0x7,%rdx | ja 1135f0
-  std.crypto.KeccakSponge.squeeze+0x95f: cmp $0x7,%rdx | ja 1135f0 | test %rdx,%rdx | je 1136b4
-  std.crypto.KeccakSponge.squeeze+0x969: test %rdx,%rdx | je 1136b4 | cmp $0x19,%r8 | jae 113729
-  std.crypto.KeccakSponge.squeeze+0x977: jae 113729 | mov (%r15,%r8,8),%rcx | cmp $0x4,%rdx | jb 113665
-  std.crypto.KeccakSponge.squeeze+0x980: jb 113665 | mov %r12,%rdi | sub $0x4,%rdi | jb 113711
-  std.crypto.KeccakSponge.squeeze+0x989: sub $0x4,%rdi | jb 113711 | cmp %rdi,%rsi | ja 113711
-  std.crypto.KeccakSponge.squeeze+0x9a9: add $0x4,%rsi | add $0xfffffffffffffffc,%rdx | cmp $0x2,%rdx | jb 11369b
-  std.crypto.KeccakSponge.squeeze+0x9ae: cmp $0x2,%rdx | jb 11369b | cmp %r12,%rsi | jae 113783
-  std.crypto.KeccakSponge.squeeze+0x9c5: mov %cl,(%rdi,%rsi,1) | lea 0x1(%rsi),%r8 | cmp %r12,%r8 | jae 1137a1
-  std.crypto.KeccakSponge.squeeze+0x9df: add $0x2,%rsi | add $0xfffffffffffffffe,%rdx | cmp $0x1,%rdx | jne 1136b4
-  std.crypto.KeccakSponge.squeeze+0x9e4: cmp $0x1,%rdx | jne 1136b4 | cmp %r12,%rsi | jae 113792
-  std.crypto.KeccakSponge.squeeze+0x9fa: mov %cl,(%rdx,%rsi,1) | add %rbx,%rax | cmp %r12,%rbx | jae 1134e0
-  std.crypto.KeccakSponge.squeeze+0xafa: mov %r12,%rdx | call 102bb0 | cmp $0xc7,%rcx | jbe 1137d6
-  std.crypto.KeccakSponge.squeeze+0xb14: mov $0x19,%edx | call 102bb0 | cmp $0xc7,%rcx | ja 1137e2
-  std.crypto.KeccakSponge.squeeze+0xd5: jae 1136ef | mov -0x30(%rbp),%rcx | mov (%rcx),%rdi | mov (%r15,%rsi,8),%rdx
-  std.crypto.KeccakSponge.squeeze+0x125: je 1136ef | cmp $0x1,%r12 | je 113735 | mov (%r15,%rsi,8),%rdx
-  std.crypto.KeccakSponge.squeeze+0x173: ja 1136ef | cmp $0x2,%r12 | je 113735 | mov (%r15,%rsi,8),%rdx
-  std.crypto.KeccakSponge.squeeze+0x1c1: je 1136ef | cmp $0x3,%r12 | je 113735 | mov (%r15,%rsi,8),%rdx
-  std.crypto.KeccakSponge.squeeze+0x20f: ja 1136ef | cmp $0x4,%r12 | je 113735 | mov (%r15,%rsi,8),%rdx
-  std.crypto.KeccakSponge.squeeze+0x25d: je 1136ef | cmp $0x5,%r12 | je 113735 | mov (%r15,%rsi,8),%rdx
-  std.crypto.KeccakSponge.squeeze+0x2ab: ja 1136ef | cmp $0x6,%r12 | je 113735 | mov (%r15,%rsi,8),%rdx
-  std.crypto.KeccakSponge.squeeze+0x2f9: je 1136ef | cmp $0x7,%r12 | je 113735 | mov (%r15,%rsi,8),%rdx
-  std.crypto.KeccakSponge.squeeze+0x428: cmp %rdx,%rbx | jae 113774 | mov (%r12),%r9 | mov (%r15,%r8,8),%rsi
+  std.crypto.keccak_squeeze_blocks+0x3ad: cmp %r13,%r12 | ja 113c3c | mov (%rbx),%rax | mov %rax,(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x3c9: cmp %r13,%rax | ja 113c3c | mov 0x8(%rbx),%rax | mov %rax,0x8(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x3e6: cmp %r13,%rax | ja 113c3c | mov 0x10(%rbx),%rax | mov %rax,0x10(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x407: cmp %r13,%rax | ja 113c3c | mov 0x18(%rbx),%rax | mov %rax,0x18(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x428: cmp %r13,%rax | ja 113c3c | mov 0x20(%rbx),%rax | mov %rax,0x20(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x449: cmp %r13,%rax | ja 113c3c | mov 0x28(%rbx),%rax | mov %rax,0x28(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x46a: cmp %r13,%rax | ja 113c3c | mov 0x30(%rbx),%rax | mov %rax,0x30(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x48b: cmp %r13,%rax | ja 113c3c | mov 0x38(%rbx),%rax | mov %rax,0x38(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x4ac: cmp %r13,%rax | ja 113c3c | mov 0x40(%rbx),%rax | mov %rax,0x40(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x4cd: cmp %r13,%rax | ja 113c3c | mov 0x48(%rbx),%rax | mov %rax,0x48(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x4ee: cmp %r13,%rax | ja 113c3c | mov 0x50(%rbx),%rax | mov %rax,0x50(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x50f: cmp %r13,%rax | ja 113c3c | mov 0x58(%rbx),%rax | mov %rax,0x58(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x530: cmp %r13,%rax | ja 113c3c | mov 0x60(%rbx),%rax | mov %rax,0x60(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x551: cmp %r13,%rax | ja 113c3c | mov 0x68(%rbx),%rax | mov %rax,0x68(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x572: cmp %r13,%rax | ja 113c3c | mov 0x70(%rbx),%rax | mov %rax,0x70(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x593: cmp %r13,%rax | ja 113c3c | mov 0x78(%rbx),%rax | mov %rax,0x78(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x5ba: cmp %r13,%rax | ja 113c3c | mov 0x80(%rbx),%rax | mov %rax,0x80(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x5e4: cmp %r13,%rax | ja 113c3c | mov 0x88(%rbx),%rax | mov %rax,0x88(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x60e: cmp %r13,%rax | ja 113c3c | mov 0x90(%rbx),%rax | mov %rax,0x90(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x638: cmp %r13,%rax | ja 113c3c | mov 0x98(%rbx),%rax | mov %rax,0x98(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x662: cmp %r13,%rax | ja 113c3c | mov 0xa0(%rbx),%rax | mov %rax,0xa0(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x68c: cmp %r13,%rax | ja 113c3c | mov 0xa8(%rbx),%rax | mov %rax,0xa8(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x6b6: cmp %r13,%rax | ja 113c3c | mov 0xb0(%rbx),%rax | mov %rax,0xb0(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x6e0: cmp %r13,%rax | ja 113c3c | mov 0xb8(%rbx),%rax | mov %rax,0xb8(%rdx,%r12,1)
+  std.crypto.keccak_squeeze_blocks+0x70a: cmp %r13,%rax | ja 113c3c | mov 0xc0(%rbx),%rax | mov %rax,0xc0(%rdx,%r12,1)
+  std.crypto.shake256_into+0x175: xor %rax,-0xc0(%rbp) | mov $0x38,%eax | cmp $0x7,%rcx | je 113e9b
+  std.crypto.shake256_into+0x18f: xor %rax,-0xb8(%rbp) | mov $0x40,%eax | cmp $0x8,%rcx | je 113e9b
+  std.crypto.shake256_into+0x1a9: xor %rax,-0xb0(%rbp) | mov $0x48,%eax | cmp $0x9,%rcx | je 113e9b
+  std.crypto.shake256_into+0x1c3: xor %rax,-0xa8(%rbp) | mov $0x50,%eax | cmp $0xa,%rcx | je 113e9b
+  std.crypto.shake256_into+0x1dd: xor %rax,-0xa0(%rbp) | mov $0x58,%eax | cmp $0xb,%rcx | je 113e9b
+  std.crypto.shake256_into+0x1f3: xor %rax,-0x98(%rbp) | mov $0x60,%eax | cmp $0xc,%rcx | je 113e9b
+  std.crypto.shake256_into+0x209: xor %rax,-0x90(%rbp) | mov $0x68,%eax | cmp $0xd,%rcx | je 113e9b
+  std.crypto.shake256_into+0x21f: xor %rax,-0x88(%rbp) | mov $0x70,%eax | cmp $0xe,%rcx | je 113e9b
+  std.crypto.shake256_into+0x232: xor %rax,-0x80(%rbp) | mov $0x78,%eax | cmp $0xf,%rcx | je 113e9b
+  std.crypto.shake256_into+0x245: xor %rax,-0x78(%rbp) | mov $0x80,%eax | cmp $0x10,%rcx | jne 1148c4
+  std.crypto.shake256_into+0x28e: or %rdi,%rdx | or $0x10,%rcx | cmp %r15,%rsi | jae 113eef
+  std.crypto.shake256_into+0x2f5: call 113480 | mov %r14,%r13 | sub %rax,%r13 | jbe 114824
+  std.crypto.shake256_into+0x30a: mov %r12,%rdi | call 112ac0 | cmp $0x8,%r13 | jb 1143b3
+  std.crypto.shake256_into+0x317: jb 1143b3 | lea -0x8(%r14),%rax | cmp %rax,%r15 | ja 11476c
+  std.crypto.shake256_into+0x337: lea 0x8(%r15),%rsi | lea -0x8(%r13),%rcx | cmp $0x8,%rcx | jb 1143ec
+  std.crypto.shake256_into+0x340: cmp $0x8,%rcx | jb 1143ec | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x35e: lea 0x10(%r15),%rsi | lea -0x10(%r13),%rcx | cmp $0x8,%rcx | jb 114426
+  std.crypto.shake256_into+0x367: cmp $0x8,%rcx | jb 114426 | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x385: lea 0x18(%r15),%rsi | lea -0x18(%r13),%rcx | cmp $0x8,%rcx | jb 114460
+  std.crypto.shake256_into+0x38e: cmp $0x8,%rcx | jb 114460 | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x3ac: lea 0x20(%r15),%rsi | lea -0x20(%r13),%rcx | cmp $0x8,%rcx | jb 11449a
+  std.crypto.shake256_into+0x3b5: cmp $0x8,%rcx | jb 11449a | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x3d3: lea 0x28(%r15),%rsi | lea -0x28(%r13),%rcx | cmp $0x8,%rcx | jb 1144d4
+  std.crypto.shake256_into+0x3dc: cmp $0x8,%rcx | jb 1144d4 | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x3fa: lea 0x30(%r15),%rsi | lea -0x30(%r13),%rcx | cmp $0x8,%rcx | jb 11450e
+  std.crypto.shake256_into+0x403: cmp $0x8,%rcx | jb 11450e | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x421: lea 0x38(%r15),%rsi | lea -0x38(%r13),%rcx | cmp $0x8,%rcx | jb 114548
+  std.crypto.shake256_into+0x42a: cmp $0x8,%rcx | jb 114548 | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x448: lea 0x40(%r15),%rsi | lea -0x40(%r13),%rcx | cmp $0x8,%rcx | jb 114582
+  std.crypto.shake256_into+0x451: cmp $0x8,%rcx | jb 114582 | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x46f: lea 0x48(%r15),%rsi | lea -0x48(%r13),%rcx | cmp $0x8,%rcx | jb 1145bc
+  std.crypto.shake256_into+0x478: cmp $0x8,%rcx | jb 1145bc | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x496: lea 0x50(%r15),%rsi | lea -0x50(%r13),%rcx | cmp $0x8,%rcx | jb 1145f6
+  std.crypto.shake256_into+0x49f: cmp $0x8,%rcx | jb 1145f6 | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x4bd: lea 0x58(%r15),%rsi | lea -0x58(%r13),%rcx | cmp $0x8,%rcx | jb 114630
+  std.crypto.shake256_into+0x4c6: cmp $0x8,%rcx | jb 114630 | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x4e4: lea 0x60(%r15),%rsi | lea -0x60(%r13),%rcx | cmp $0x8,%rcx | jb 11466a
+  std.crypto.shake256_into+0x4ed: cmp $0x8,%rcx | jb 11466a | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x50b: lea 0x68(%r15),%rsi | lea -0x68(%r13),%rcx | cmp $0x8,%rcx | jb 1146a1
+  std.crypto.shake256_into+0x514: cmp $0x8,%rcx | jb 1146a1 | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x532: lea 0x70(%r15),%rsi | lea -0x70(%r13),%rcx | cmp $0x8,%rcx | jb 1146d5
+  std.crypto.shake256_into+0x53b: cmp $0x8,%rcx | jb 1146d5 | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x556: lea 0x78(%r15),%rsi | lea -0x78(%r13),%rcx | cmp $0x8,%rcx | jb 114748
+  std.crypto.shake256_into+0x55f: cmp $0x8,%rcx | jb 114748 | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x57d: lea 0x80(%r15),%rsi | lea -0x80(%r13),%rcx | cmp $0x8,%rcx | jb 114778
+  std.crypto.shake256_into+0x586: cmp $0x8,%rcx | jb 114778 | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x5aa: lea 0x88(%r15),%rsi | lea -0x88(%r13),%rcx | cmp $0x8,%rcx | jb 11477e
+  std.crypto.shake256_into+0x5b3: cmp $0x8,%rcx | jb 11477e | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x5d7: lea 0x90(%r15),%rsi | lea -0x90(%r13),%rcx | cmp $0x8,%rcx | jb 114784
+  std.crypto.shake256_into+0x5e0: cmp $0x8,%rcx | jb 114784 | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x604: lea 0x98(%r15),%rsi | lea -0x98(%r13),%rcx | cmp $0x8,%rcx | jb 11478a
+  std.crypto.shake256_into+0x60d: cmp $0x8,%rcx | jb 11478a | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x631: lea 0xa0(%r15),%rsi | lea -0xa0(%r13),%rcx | cmp $0x8,%rcx | jb 114790
+  std.crypto.shake256_into+0x63a: cmp $0x8,%rcx | jb 114790 | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x65e: lea 0xa8(%r15),%rsi | lea -0xa8(%r13),%rcx | cmp $0x8,%rcx | jb 114796
+  std.crypto.shake256_into+0x667: cmp $0x8,%rcx | jb 114796 | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x68b: lea 0xb0(%r15),%rsi | lea -0xb0(%r13),%rcx | cmp $0x8,%rcx | jb 11479c
+  std.crypto.shake256_into+0x694: cmp $0x8,%rcx | jb 11479c | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x6b8: lea 0xb8(%r15),%rsi | lea -0xb8(%r13),%rcx | cmp $0x8,%rcx | jb 1147a2
+  std.crypto.shake256_into+0x6c1: cmp $0x8,%rcx | jb 1147a2 | cmp %rax,%rsi | ja 11476c
+  std.crypto.shake256_into+0x6e5: add $0xc0,%r15 | lea -0xc0(%r13),%rcx | cmp $0x8,%rcx | jb 1147a8
+  std.crypto.shake256_into+0x6ee: cmp $0x8,%rcx | jb 1147a8 | cmp %rax,%r15 | ja 11476c
+  std.crypto.shake256_into+0x707: mov %rax,(%rdx,%r15,1) | add $0xffffffffffffff38,%r13 | cmp $0x7,%r13 | ja 1148da
+  std.crypto.shake256_into+0x710: cmp $0x7,%r13 | ja 1148da | test %r13,%r13 | je 114824
+  std.crypto.shake256_into+0x908: lea -0xb8(%rbp),%r12 | jmp 1147af | cmp $0x40,%rcx | jb 11476c
+  std.crypto.shake256_into+0x91d: mov -0xb0(%rbp),%rsi | mov %rsi,0x40(%rax) | cmp $0x9,%rdx | jne 11458e
+  std.crypto.shake256_into+0x942: lea -0xb0(%rbp),%r12 | jmp 1147af | cmp $0x48,%rcx | jb 11476c
+  std.crypto.shake256_into+0x957: mov -0xa8(%rbp),%rsi | mov %rsi,0x48(%rax) | cmp $0xa,%rdx | jne 1145c8
+  std.crypto.shake256_into+0x97c: lea -0xa8(%rbp),%r12 | jmp 1147af | cmp $0x50,%rcx | jb 11476c
+  std.crypto.shake256_into+0x991: mov -0xa0(%rbp),%rsi | mov %rsi,0x50(%rax) | cmp $0xb,%rdx | jne 114602
+  std.crypto.shake256_into+0x9b6: lea -0xa0(%rbp),%r12 | jmp 1147af | cmp $0x58,%rcx | jb 11476c
+  std.crypto.shake256_into+0x9cb: mov -0x98(%rbp),%rsi | mov %rsi,0x58(%rax) | cmp $0xc,%rdx | jne 11463c
+  std.crypto.shake256_into+0x9f0: lea -0x98(%rbp),%r12 | jmp 1147af | cmp $0x60,%rcx | jb 11476c
+  std.crypto.shake256_into+0xa05: mov -0x90(%rbp),%rsi | mov %rsi,0x60(%rax) | cmp $0xd,%rdx | jne 114676
+  std.crypto.shake256_into+0xa2a: lea -0x90(%rbp),%r12 | jmp 1147af | cmp $0x68,%rcx | jb 11476c
+  std.crypto.shake256_into+0xa3f: mov -0x88(%rbp),%rsi | mov %rsi,0x68(%rax) | cmp $0xe,%rdx | jne 1146ad
+  std.crypto.shake256_into+0xa61: lea -0x88(%rbp),%r12 | jmp 1147af | cmp $0x70,%rcx | jb 11476c
+  std.crypto.shake256_into+0xa73: mov -0x80(%rbp),%rsi | mov %rsi,0x70(%rax) | cmp $0xf,%rdx | jne 1146de
+  std.crypto.shake256_into+0xa92: lea -0x80(%rbp),%r12 | jmp 1147af | cmp $0x78,%rcx | jb 11476c
+  std.crypto.shake256_into+0xaa4: mov -0x78(%rbp),%rsi | mov %rsi,0x78(%rax) | cmp $0x10,%rdx | jne 11474e
+  std.crypto.shake256_into+0xac9: je 114824 | mov -0xf0(%rbp,%rax,8),%rdx | cmp $0x4,%rcx | jb 1147dd
+  std.crypto.shake256_into+0xad6: jb 1147dd | mov %r14,%rax | sub $0x4,%rax | jb 114888
+  std.crypto.shake256_into+0xadf: sub $0x4,%rax | jb 114888 | cmp %rax,%rsi | ja 114888
+  std.crypto.shake256_into+0xb05: lea -0x78(%rbp),%r12 | jmp 1147af | cmp $0x80,%rcx | jb 11476c
+  std.crypto.shake256_into+0xb16: mov -0x70(%rbp),%rcx | mov %rcx,0x80(%rax) | cmp $0x11,%rdx | je 114824
+  std.crypto.shake256_into+0xb62: lea -0x30(%rbp),%r12 | mov %r15,%rsi | test %rcx,%rcx | je 114824
+  std.crypto.shake256_into+0xb6c: je 114824 | mov (%r12),%rdx | cmp $0x4,%rcx | jb 1147dd
+  std.crypto.shake256_into+0xb75: jb 1147dd | lea -0x4(%r14),%rax | cmp %rax,%rsi | ja 114888
+  std.crypto.shake256_into+0xb91: add $0x4,%rsi | add $0xfffffffffffffffc,%rcx | cmp $0x2,%rcx | jb 11480f
+  std.crypto.shake256_into+0xb96: cmp $0x2,%rcx | jb 11480f | cmp %r14,%rsi | jae 114894
+  std.crypto.shake256_into+0xba9: mov %dl,(%rdi,%rsi,1) | lea 0x1(%rsi),%rax | cmp %r14,%rax | jae 1148b2
+  std.crypto.shake256_into+0xbc3: add $0x2,%rsi | add $0xfffffffffffffffe,%rcx | cmp $0x1,%rcx | jne 114824
+  std.crypto.shake256_into+0xbc8: cmp $0x1,%rcx | jne 114824 | cmp %r14,%rsi | jae 1148a3
+  std.crypto.shake256_into+0x260: xor %ecx,%ecx | mov %rax,%rdi | jmp 113eb9 | mov (%r14,%rax,1),%edx
+  std.crypto.shake256_into+0x27c: cmp %r15,%rsi | jb 113ee0 | jmp 113eef | movzwl (%r14,%rdi,1),%edi
+  std.crypto.shake256_into+0x290: or $0x10,%rcx | cmp %r15,%rsi | jae 113eef | movzbl (%r14,%rsi,1),%esi
+  std.crypto.shake256_into+0x327: ja 11476c | mov (%rbx),%rdx | mov -0xf0(%rbp),%rcx | mov %rcx,(%rdx,%r15,1)
+  std.crypto.shake256_into+0x34d: cmp %rax,%rsi | ja 11476c | mov -0xe8(%rbp),%rcx | mov %rcx,0x8(%rdx,%r15,1)
+  std.crypto.shake256_into+0x374: cmp %rax,%rsi | ja 11476c | mov -0xe0(%rbp),%rcx | mov %rcx,0x10(%rdx,%r15,1)
+  std.crypto.shake256_into+0x39b: cmp %rax,%rsi | ja 11476c | mov -0xd8(%rbp),%rcx | mov %rcx,0x18(%rdx,%r15,1)
+  std.crypto.shake256_into+0x3c2: cmp %rax,%rsi | ja 11476c | mov -0xd0(%rbp),%rcx | mov %rcx,0x20(%rdx,%r15,1)
+  std.crypto.shake256_into+0x3e9: cmp %rax,%rsi | ja 11476c | mov -0xc8(%rbp),%rcx | mov %rcx,0x28(%rdx,%r15,1)
+  std.crypto.shake256_into+0x410: cmp %rax,%rsi | ja 11476c | mov -0xc0(%rbp),%rcx | mov %rcx,0x30(%rdx,%r15,1)
+  std.crypto.shake256_into+0x437: cmp %rax,%rsi | ja 11476c | mov -0xb8(%rbp),%rcx | mov %rcx,0x38(%rdx,%r15,1)
+  std.crypto.shake256_into+0x45e: cmp %rax,%rsi | ja 11476c | mov -0xb0(%rbp),%rcx | mov %rcx,0x40(%rdx,%r15,1)
+  std.crypto.shake256_into+0x485: cmp %rax,%rsi | ja 11476c | mov -0xa8(%rbp),%rcx | mov %rcx,0x48(%rdx,%r15,1)
+  std.crypto.shake256_into+0x4ac: cmp %rax,%rsi | ja 11476c | mov -0xa0(%rbp),%rcx | mov %rcx,0x50(%rdx,%r15,1)
+  std.crypto.shake256_into+0x4d3: cmp %rax,%rsi | ja 11476c | mov -0x98(%rbp),%rcx | mov %rcx,0x58(%rdx,%r15,1)
+  std.crypto.shake256_into+0x4fa: cmp %rax,%rsi | ja 11476c | mov -0x90(%rbp),%rcx | mov %rcx,0x60(%rdx,%r15,1)
+  std.crypto.shake256_into+0x521: cmp %rax,%rsi | ja 11476c | mov -0x88(%rbp),%rcx | mov %rcx,0x68(%rdx,%r15,1)
+  std.crypto.shake256_into+0x545: cmp %rax,%rsi | ja 11476c | mov -0x80(%rbp),%rcx | mov %rcx,0x70(%rdx,%r15,1)
+  std.crypto.shake256_into+0x569: cmp %rax,%rsi | ja 11476c | mov -0x78(%rbp),%rcx | mov %rcx,0x78(%rdx,%r15,1)
+  std.crypto.shake256_into+0x590: cmp %rax,%rsi | ja 11476c | mov -0x70(%rbp),%rcx | mov %rcx,0x80(%rdx,%r15,1)
+  std.crypto.shake256_into+0x5bd: cmp %rax,%rsi | ja 11476c | mov -0x68(%rbp),%rcx | mov %rcx,0x88(%rdx,%r15,1)
+  std.crypto.shake256_into+0x5ea: cmp %rax,%rsi | ja 11476c | mov -0x60(%rbp),%rcx | mov %rcx,0x90(%rdx,%r15,1)
+  std.crypto.shake256_into+0x617: cmp %rax,%rsi | ja 11476c | mov -0x58(%rbp),%rcx | mov %rcx,0x98(%rdx,%r15,1)
+  std.crypto.shake256_into+0x644: cmp %rax,%rsi | ja 11476c | mov -0x50(%rbp),%rcx | mov %rcx,0xa0(%rdx,%r15,1)
+  std.crypto.shake256_into+0x671: cmp %rax,%rsi | ja 11476c | mov -0x48(%rbp),%rcx | mov %rcx,0xa8(%rdx,%r15,1)
+  std.crypto.shake256_into+0x69e: cmp %rax,%rsi | ja 11476c | mov -0x40(%rbp),%rcx | mov %rcx,0xb0(%rdx,%r15,1)
+  std.crypto.shake256_into+0x6cb: cmp %rax,%rsi | ja 11476c | mov -0x38(%rbp),%rcx | mov %rcx,0xb8(%rdx,%r15,1)
+  std.crypto.shake256_into+0x6f8: cmp %rax,%r15 | ja 11476c | mov -0x30(%rbp),%rax | mov %rax,(%rdx,%r15,1)
+  std.crypto.shake256_into+0xabd: mov $0x80,%esi | test %rcx,%rcx | je 114824 | mov -0xf0(%rbp,%rax,8),%rdx
+  std.crypto.shake256_into+0xae8: cmp %rax,%rsi | ja 114888 | mov (%rbx),%rax | mov %edx,(%rax,%rsi,1)
+  std.crypto.shake256_into+0xb7e: cmp %rax,%rsi | ja 114888 | mov (%rbx),%rax | mov %edx,(%rax,%rsi,1)
+  std.crypto.shake256_into+0xb9f: cmp %r14,%rsi | jae 114894 | mov (%rbx),%rdi | mov %dl,(%rdi,%rsi,1)
+  std.crypto.shake256_into+0xbaf: lea 0x1(%rsi),%rax | cmp %r14,%rax | jae 1148b2 | mov %dh,0x1(%rdi,%rsi,1)
+  std.crypto.shake256_into+0xbd1: cmp %r14,%rsi | jae 1148a3 | mov (%rbx),%rax | mov %dl,(%rax,%rsi,1)
+  std.crypto.KeccakSponge.squeeze+0x82: je 114c18 | mov 0x8(%rbx),%r12 | test %r12,%r12 | je 115127
+  std.crypto.KeccakSponge.squeeze+0x9a: lea 0x8(%rbx),%r11 | mov 0xd0(%r15),%r13 | test %rax,%rax | je 114c8d
+  std.crypto.KeccakSponge.squeeze+0xa6: je 114c8d | mov %r13,%rbx | sub %rax,%rbx | jbe 114c8f
+  std.crypto.KeccakSponge.squeeze+0xb5: cmp %rbx,%r12 | cmovb %r12,%rbx | test $0x7,%al | je 115138
+  std.crypto.KeccakSponge.squeeze+0xc8: mov %rax,%rsi | shr $0x3,%rsi | cmp $0xc8,%rax | jae 11532f
+  std.crypto.KeccakSponge.squeeze+0x102: sete %r8b | or %sil,%r8b | mov $0x1,%esi | jne 115140
+  std.crypto.KeccakSponge.squeeze+0x115: mov %rcx,%rsi | shr $0x3,%rsi | cmp $0xc7,%rax | je 11532f
+  std.crypto.KeccakSponge.squeeze+0x11f: cmp $0xc7,%rax | je 11532f | cmp $0x1,%r12 | je 115375
+  std.crypto.KeccakSponge.squeeze+0x150: sete %r8b | or %sil,%r8b | mov $0x2,%esi | jne 115140
+  std.crypto.KeccakSponge.squeeze+0x163: mov %rcx,%rsi | shr $0x3,%rsi | cmp $0xc5,%rax | ja 11532f
+  std.crypto.KeccakSponge.squeeze+0x16d: cmp $0xc5,%rax | ja 11532f | cmp $0x2,%r12 | je 115375
+  std.crypto.KeccakSponge.squeeze+0x19e: sete %r8b | or %sil,%r8b | mov $0x3,%esi | jne 115140
+  std.crypto.KeccakSponge.squeeze+0x1b1: mov %rcx,%rsi | shr $0x3,%rsi | cmp $0xc5,%rax | je 11532f
+  std.crypto.KeccakSponge.squeeze+0x1bb: cmp $0xc5,%rax | je 11532f | cmp $0x3,%r12 | je 115375
+  std.crypto.KeccakSponge.squeeze+0x1ec: sete %r8b | or %sil,%r8b | mov $0x4,%esi | jne 115140
+  std.crypto.KeccakSponge.squeeze+0x1ff: mov %rcx,%rsi | shr $0x3,%rsi | cmp $0xc3,%rax | ja 11532f
+  std.crypto.KeccakSponge.squeeze+0x209: cmp $0xc3,%rax | ja 11532f | cmp $0x4,%r12 | je 115375
+  std.crypto.KeccakSponge.squeeze+0x23a: sete %r8b | or %sil,%r8b | mov $0x5,%esi | jne 115140
+  std.crypto.KeccakSponge.squeeze+0x24d: mov %rcx,%rsi | shr $0x3,%rsi | cmp $0xc3,%rax | je 11532f
+  std.crypto.KeccakSponge.squeeze+0x257: cmp $0xc3,%rax | je 11532f | cmp $0x5,%r12 | je 115375
+  std.crypto.KeccakSponge.squeeze+0x288: sete %r8b | or %sil,%r8b | mov $0x6,%esi | jne 115140
+  std.crypto.KeccakSponge.squeeze+0x29b: mov %rcx,%rsi | shr $0x3,%rsi | cmp $0xc1,%rax | ja 11532f
+  std.crypto.KeccakSponge.squeeze+0x2a5: cmp $0xc1,%rax | ja 11532f | cmp $0x6,%r12 | je 115375
+  std.crypto.KeccakSponge.squeeze+0x2d6: sete %r8b | or %sil,%r8b | mov $0x7,%esi | jne 115140
+  std.crypto.KeccakSponge.squeeze+0x2e9: mov %rcx,%rsi | shr $0x3,%rsi | cmp $0xc1,%rax | je 11532f
+  std.crypto.KeccakSponge.squeeze+0x2f3: cmp $0xc1,%rax | je 11532f | cmp $0x7,%r12 | je 115375
+  std.crypto.KeccakSponge.squeeze+0x3f4: jmp 114f61 | test $0x7,%al | mov -0x30(%rbp),%r12 | je 114f5b
+  std.crypto.KeccakSponge.squeeze+0x3fd: mov -0x30(%rbp),%r12 | je 114f5b | test %r14,%r14 | je 11511d
+  std.crypto.KeccakSponge.squeeze+0x410: mov %rax,%r8 | shr $0x3,%r8 | cmp $0xc8,%rax | jae 11535d
+  std.crypto.KeccakSponge.squeeze+0x41e: jae 11535d | mov 0x8(%r12),%rdx | cmp %rdx,%rbx | jae 1153b4
+  std.crypto.KeccakSponge.squeeze+0x448: lea 0x1(%rbx),%rsi | mov %r14,%rdi | dec %rdi | je 114f56
+  std.crypto.KeccakSponge.squeeze+0x455: je 114f56 | mov %ecx,%r8d | and $0x7,%r8d | je 114f56
+  std.crypto.KeccakSponge.squeeze+0x468: mov %rcx,%r8 | shr $0x3,%r8 | cmp $0xc7,%rax | je 11535d
+  std.crypto.KeccakSponge.squeeze+0x471: cmp $0xc7,%rax | je 11535d | cmp %rdx,%rsi | jae 1153b7
+  std.crypto.KeccakSponge.squeeze+0x495: lea 0x2(%rbx),%rsi | mov %r14,%rdi | add $0xfffffffffffffffe,%rdi | je 114f56
+  std.crypto.KeccakSponge.squeeze+0x4a2: je 114f56 | mov %ecx,%r8d | and $0x7,%r8d | je 114f56
+  std.crypto.KeccakSponge.squeeze+0x4b5: mov %rcx,%r8 | shr $0x3,%r8 | cmp $0xc5,%rax | ja 11535d
+  std.crypto.KeccakSponge.squeeze+0x4be: cmp $0xc5,%rax | ja 11535d | cmp %rdx,%rsi | jae 1153b7
+  std.crypto.KeccakSponge.squeeze+0x4e2: lea 0x3(%rbx),%rsi | mov %r14,%rdi | add $0xfffffffffffffffd,%rdi | je 114f56
+  std.crypto.KeccakSponge.squeeze+0x4ef: je 114f56 | mov %ecx,%r8d | and $0x7,%r8d | je 114f56
+  std.crypto.KeccakSponge.squeeze+0x502: mov %rcx,%r8 | shr $0x3,%r8 | cmp $0xc5,%rax | je 11535d
+  std.crypto.KeccakSponge.squeeze+0x50b: cmp $0xc5,%rax | je 11535d | cmp %rdx,%rsi | jae 1153b7
+  std.crypto.KeccakSponge.squeeze+0x52f: lea 0x4(%rbx),%rsi | mov %r14,%rdi | add $0xfffffffffffffffc,%rdi | je 114f56
+  std.crypto.KeccakSponge.squeeze+0x53c: je 114f56 | mov %ecx,%r8d | and $0x7,%r8d | je 114f56
+  std.crypto.KeccakSponge.squeeze+0x54f: mov %rcx,%r8 | shr $0x3,%r8 | cmp $0xc3,%rax | ja 11535d
+  std.crypto.KeccakSponge.squeeze+0x558: cmp $0xc3,%rax | ja 11535d | cmp %rdx,%rsi | jae 1153b7
+  std.crypto.KeccakSponge.squeeze+0x57c: lea 0x5(%rbx),%rsi | mov %r14,%rdi | add $0xfffffffffffffffb,%rdi | je 114f56
+  std.crypto.KeccakSponge.squeeze+0x589: je 114f56 | mov %ecx,%r8d | and $0x7,%r8d | je 114f56
+  std.crypto.KeccakSponge.squeeze+0x59c: mov %rcx,%r8 | shr $0x3,%r8 | cmp $0xc3,%rax | je 11535d
+  std.crypto.KeccakSponge.squeeze+0x5a5: cmp $0xc3,%rax | je 11535d | cmp %rdx,%rsi | jae 1153b7
+  std.crypto.KeccakSponge.squeeze+0x5c9: lea 0x6(%rbx),%rsi | mov %r14,%rdi | add $0xfffffffffffffffa,%rdi | je 114f56
+  std.crypto.KeccakSponge.squeeze+0x5d6: je 114f56 | mov %ecx,%r8d | and $0x7,%r8d | je 114f56
+  std.crypto.KeccakSponge.squeeze+0x5e5: mov %rcx,%r8 | shr $0x3,%r8 | cmp $0xc1,%rax | ja 11535d
+  std.crypto.KeccakSponge.squeeze+0x5ee: cmp $0xc1,%rax | ja 11535d | cmp %rdx,%rsi | jae 1153b7
+  std.crypto.KeccakSponge.squeeze+0x612: lea 0x7(%rbx),%rsi | mov %r14,%rdi | add $0xfffffffffffffff9,%rdi | je 114f56
+  std.crypto.KeccakSponge.squeeze+0x61b: je 114f56 | mov %ecx,%r8d | and $0x7,%r8d | je 114f56
+  std.crypto.KeccakSponge.squeeze+0x62a: mov %rcx,%r8 | shr $0x3,%r8 | cmp $0xc1,%rax | je 11535d
+  std.crypto.KeccakSponge.squeeze+0x633: cmp $0xc1,%rax | je 11535d | cmp %rdx,%rsi | jae 1153b7
+  std.crypto.KeccakSponge.squeeze+0x789: test %rdi,%rdi | je 11511d | cmp $0x19,%rsi | jae 115340
+  std.crypto.KeccakSponge.squeeze+0x797: jae 115340 | mov (%r15,%rsi,8),%rcx | cmp $0x4,%rdi | jb 1150c6
+  std.crypto.KeccakSponge.squeeze+0x7a4: mov -0x38(%rbp),%rdx | mov (%rdx),%rdx | sub $0x4,%rdx | jb 115351
+  std.crypto.KeccakSponge.squeeze+0x7ad: sub $0x4,%rdx | jb 115351 | cmp %rdx,%rbx | ja 115351
+  std.crypto.KeccakSponge.squeeze+0x7ca: add $0x4,%rbx | add $0xfffffffffffffffc,%rdi | cmp $0x2,%rdi | jb 115100
+  std.crypto.KeccakSponge.squeeze+0x7d6: mov -0x38(%rbp),%rdx | mov (%rdx),%rdx | cmp %rdx,%rbx | jae 115387
+  std.crypto.KeccakSponge.squeeze+0x7ea: mov %cl,(%rsi,%rbx,1) | lea 0x1(%rbx),%r8 | cmp %rdx,%r8 | jae 1153a5
+  std.crypto.KeccakSponge.squeeze+0x804: add $0x2,%rbx | add $0xfffffffffffffffe,%rdi | cmp $0x1,%rdi | jne 11511d
+  std.crypto.KeccakSponge.squeeze+0x810: mov -0x38(%rbp),%rdx | mov (%rdx),%rdx | cmp %rdx,%rbx | jae 115396
+  std.crypto.KeccakSponge.squeeze+0x84b: mov %rcx,%r8 | shr $0x3,%r8 | cmp $0x8,%rdx | jb 11525c
+  std.crypto.KeccakSponge.squeeze+0x858: jb 11525c | mov %r12,%rdi | sub $0x8,%rdi | jb 11540d
+  std.crypto.KeccakSponge.squeeze+0x8ba: mov (%rcx),%rcx | cmovb %r10,%r9 | cmp $0x3,%r9 | jbe 115230
+  std.crypto.KeccakSponge.squeeze+0x91d: movups %xmm1,(%rsi,%r14,8) | add $0x4,%r14 | cmp %r14,%r9 | jne 115200
+  std.crypto.KeccakSponge.squeeze+0x934: mov -0x38(%rbp),%r11 | cs nopw 0x0(%rax,%rax,1) | cmp $0x19,%r8 | jae 115422
+  std.crypto.KeccakSponge.squeeze+0x93d: cmp $0x19,%r8 | jae 115422 | cmp %rdi,%rsi | ja 115416
+  std.crypto.KeccakSponge.squeeze+0x95a: add $0x8,%rsi | add $0xfffffffffffffff8,%rdx | cmp $0x7,%rdx | ja 115230
+  std.crypto.KeccakSponge.squeeze+0x95f: cmp $0x7,%rdx | ja 115230 | test %rdx,%rdx | je 1152f4
+  std.crypto.KeccakSponge.squeeze+0x969: test %rdx,%rdx | je 1152f4 | cmp $0x19,%r8 | jae 115369
+  std.crypto.KeccakSponge.squeeze+0x977: jae 115369 | mov (%r15,%r8,8),%rcx | cmp $0x4,%rdx | jb 1152a5
+  std.crypto.KeccakSponge.squeeze+0x980: jb 1152a5 | mov %r12,%rdi | sub $0x4,%rdi | jb 115351
+  std.crypto.KeccakSponge.squeeze+0x989: sub $0x4,%rdi | jb 115351 | cmp %rdi,%rsi | ja 115351
+  std.crypto.KeccakSponge.squeeze+0x9a9: add $0x4,%rsi | add $0xfffffffffffffffc,%rdx | cmp $0x2,%rdx | jb 1152db
+  std.crypto.KeccakSponge.squeeze+0x9ae: cmp $0x2,%rdx | jb 1152db | cmp %r12,%rsi | jae 1153c3
+  std.crypto.KeccakSponge.squeeze+0x9c5: mov %cl,(%rdi,%rsi,1) | lea 0x1(%rsi),%r8 | cmp %r12,%r8 | jae 1153e1
+  std.crypto.KeccakSponge.squeeze+0x9df: add $0x2,%rsi | add $0xfffffffffffffffe,%rdx | cmp $0x1,%rdx | jne 1152f4
+  std.crypto.KeccakSponge.squeeze+0x9e4: cmp $0x1,%rdx | jne 1152f4 | cmp %r12,%rsi | jae 1153d2
+  std.crypto.KeccakSponge.squeeze+0x9fa: mov %cl,(%rdx,%rsi,1) | add %rbx,%rax | cmp %r12,%rbx | jae 115120
+  std.crypto.KeccakSponge.squeeze+0xafa: mov %r12,%rdx | call 1044d0 | cmp $0xc7,%rcx | jbe 115416
+  std.crypto.KeccakSponge.squeeze+0xb14: mov $0x19,%edx | call 1044d0 | cmp $0xc7,%rcx | ja 115422
+  std.crypto.KeccakSponge.squeeze+0xd5: jae 11532f | mov -0x30(%rbp),%rcx | mov (%rcx),%rdi | mov (%r15,%rsi,8),%rdx
+  std.crypto.KeccakSponge.squeeze+0x125: je 11532f | cmp $0x1,%r12 | je 115375 | mov (%r15,%rsi,8),%rdx
+  std.crypto.KeccakSponge.squeeze+0x173: ja 11532f | cmp $0x2,%r12 | je 115375 | mov (%r15,%rsi,8),%rdx
+  std.crypto.KeccakSponge.squeeze+0x1c1: je 11532f | cmp $0x3,%r12 | je 115375 | mov (%r15,%rsi,8),%rdx
+  std.crypto.KeccakSponge.squeeze+0x20f: ja 11532f | cmp $0x4,%r12 | je 115375 | mov (%r15,%rsi,8),%rdx
+  std.crypto.KeccakSponge.squeeze+0x25d: je 11532f | cmp $0x5,%r12 | je 115375 | mov (%r15,%rsi,8),%rdx
+  std.crypto.KeccakSponge.squeeze+0x2ab: ja 11532f | cmp $0x6,%r12 | je 115375 | mov (%r15,%rsi,8),%rdx
+  std.crypto.KeccakSponge.squeeze+0x2f9: je 11532f | cmp $0x7,%r12 | je 115375 | mov (%r15,%rsi,8),%rdx
+  std.crypto.KeccakSponge.squeeze+0x428: cmp %rdx,%rbx | jae 1153b4 | mov (%r12),%r9 | mov (%r15,%r8,8),%rsi
   std.crypto.KeccakSponge.squeeze+0x436: mov (%r15,%r8,8),%rsi | lea 0x0(,%rax,8),%ecx | shr %cl,%rsi | mov %sil,(%r9,%rbx,1)
-  std.crypto.KeccakSponge.squeeze+0x477: je 11371d | cmp %rdx,%rsi | jae 113777 | mov (%r15,%r8,8),%rsi
+  std.crypto.KeccakSponge.squeeze+0x477: je 11535d | cmp %rdx,%rsi | jae 1153b7 | mov (%r15,%r8,8),%rsi
   std.crypto.KeccakSponge.squeeze+0x481: mov (%r15,%r8,8),%rsi | shl $0x3,%ecx | shr %cl,%rsi | mov %sil,0x1(%r9,%rbx,1)
-  std.crypto.KeccakSponge.squeeze+0x4c4: ja 11371d | cmp %rdx,%rsi | jae 113777 | mov (%r15,%r8,8),%rsi
+  std.crypto.KeccakSponge.squeeze+0x4c4: ja 11535d | cmp %rdx,%rsi | jae 1153b7 | mov (%r15,%r8,8),%rsi
   std.crypto.KeccakSponge.squeeze+0x4ce: mov (%r15,%r8,8),%rsi | shl $0x3,%ecx | shr %cl,%rsi | mov %sil,0x2(%r9,%rbx,1)
-  std.crypto.KeccakSponge.squeeze+0x511: je 11371d | cmp %rdx,%rsi | jae 113777 | mov (%r15,%r8,8),%rsi
+  std.crypto.KeccakSponge.squeeze+0x511: je 11535d | cmp %rdx,%rsi | jae 1153b7 | mov (%r15,%r8,8),%rsi
   std.crypto.KeccakSponge.squeeze+0x51b: mov (%r15,%r8,8),%rsi | shl $0x3,%ecx | shr %cl,%rsi | mov %sil,0x3(%r9,%rbx,1)
-  std.crypto.KeccakSponge.squeeze+0x55e: ja 11371d | cmp %rdx,%rsi | jae 113777 | mov (%r15,%r8,8),%rsi
+  std.crypto.KeccakSponge.squeeze+0x55e: ja 11535d | cmp %rdx,%rsi | jae 1153b7 | mov (%r15,%r8,8),%rsi
   std.crypto.KeccakSponge.squeeze+0x568: mov (%r15,%r8,8),%rsi | shl $0x3,%ecx | shr %cl,%rsi | mov %sil,0x4(%r9,%rbx,1)
-  std.crypto.KeccakSponge.squeeze+0x5ab: je 11371d | cmp %rdx,%rsi | jae 113777 | mov (%r15,%r8,8),%rsi
+  std.crypto.KeccakSponge.squeeze+0x5ab: je 11535d | cmp %rdx,%rsi | jae 1153b7 | mov (%r15,%r8,8),%rsi
   std.crypto.KeccakSponge.squeeze+0x5b5: mov (%r15,%r8,8),%rsi | shl $0x3,%ecx | shr %cl,%rsi | mov %sil,0x5(%r9,%rbx,1)
-  std.crypto.KeccakSponge.squeeze+0x5f4: ja 11371d | cmp %rdx,%rsi | jae 113777 | mov (%r15,%r8,8),%rsi
+  std.crypto.KeccakSponge.squeeze+0x5f4: ja 11535d | cmp %rdx,%rsi | jae 1153b7 | mov (%r15,%r8,8),%rsi
   std.crypto.KeccakSponge.squeeze+0x5fe: mov (%r15,%r8,8),%rsi | shl $0x3,%ecx | shr %cl,%rsi | mov %sil,0x6(%r9,%rbx,1)
-  std.crypto.KeccakSponge.squeeze+0x639: je 11371d | cmp %rdx,%rsi | jae 113777 | mov (%r15,%r8,8),%rdx
+  std.crypto.KeccakSponge.squeeze+0x639: je 11535d | cmp %rdx,%rsi | jae 1153b7 | mov (%r15,%r8,8),%rdx
   std.crypto.KeccakSponge.squeeze+0x643: mov (%r15,%r8,8),%rdx | shl $0x3,%ecx | shr %cl,%rdx | mov %dl,0x7(%r9,%rbx,1)
-  std.crypto.KeccakSponge.squeeze+0x78f: je 1134dd | cmp $0x19,%rsi | jae 113700 | mov (%r15,%rsi,8),%rcx
-  std.crypto.KeccakSponge.squeeze+0x7b7: cmp %rdx,%rbx | ja 113711 | mov (%r12),%rdx | mov %ecx,(%rdx,%rbx,1)
-  std.crypto.KeccakSponge.squeeze+0x7e0: cmp %rdx,%rbx | jae 113747 | mov (%r12),%rsi | mov %cl,(%rsi,%rbx,1)
-  std.crypto.KeccakSponge.squeeze+0x7f0: lea 0x1(%rbx),%r8 | cmp %rdx,%r8 | jae 113765 | mov %ch,0x1(%rsi,%rbx,1)
-  std.crypto.KeccakSponge.squeeze+0x81a: cmp %rdx,%rbx | jae 113756 | mov (%r12),%rdx | mov %cl,(%rdx,%rbx,1)
+  std.crypto.KeccakSponge.squeeze+0x78f: je 11511d | cmp $0x19,%rsi | jae 115340 | mov (%r15,%rsi,8),%rcx
+  std.crypto.KeccakSponge.squeeze+0x7b7: cmp %rdx,%rbx | ja 115351 | mov (%r12),%rdx | mov %ecx,(%rdx,%rbx,1)
+  std.crypto.KeccakSponge.squeeze+0x7e0: cmp %rdx,%rbx | jae 115387 | mov (%r12),%rsi | mov %cl,(%rsi,%rbx,1)
+  std.crypto.KeccakSponge.squeeze+0x7f0: lea 0x1(%rbx),%r8 | cmp %rdx,%r8 | jae 1153a5 | mov %ch,0x1(%rsi,%rbx,1)
+  std.crypto.KeccakSponge.squeeze+0x81a: cmp %rdx,%rbx | jae 115396 | mov (%r12),%rdx | mov %cl,(%rdx,%rbx,1)
   std.crypto.KeccakSponge.squeeze+0x900: add %r9,%r8 | xor %r14d,%r14d | nopl 0x0(%rax,%rax,1) | movups -0x10(%r11,%r14,8),%xmm0
   std.crypto.KeccakSponge.squeeze+0x906: xor %r14d,%r14d | nopl 0x0(%rax,%rax,1) | movups -0x10(%r11,%r14,8),%xmm0 | movups (%r11,%r14,8),%xmm1
   std.crypto.KeccakSponge.squeeze+0x90b: nopl 0x0(%rax,%rax,1) | movups -0x10(%r11,%r14,8),%xmm0 | movups (%r11,%r14,8),%xmm1 | movups %xmm0,-0x10(%rsi,%r14,8)
   std.crypto.KeccakSponge.squeeze+0x911: movups -0x10(%r11,%r14,8),%xmm0 | movups (%r11,%r14,8),%xmm1 | movups %xmm0,-0x10(%rsi,%r14,8) | movups %xmm1,(%rsi,%r14,8)
-  std.crypto.KeccakSponge.squeeze+0x943: jae 1137e2 | cmp %rdi,%rsi | ja 1137d6 | mov (%r15,%r8,8),%r9
-  std.crypto.KeccakSponge.squeeze+0x947: cmp %rdi,%rsi | ja 1137d6 | mov (%r15,%r8,8),%r9 | mov %r9,(%rcx,%rsi,1)
-  std.crypto.KeccakSponge.squeeze+0x96f: je 1136b4 | cmp $0x19,%r8 | jae 113729 | mov (%r15,%r8,8),%rcx
-  std.crypto.KeccakSponge.squeeze+0x996: ja 113711 | mov -0x30(%rbp),%rdi | mov (%rdi),%rdi | mov %ecx,(%rdi,%rsi,1)
-  std.crypto.KeccakSponge.squeeze+0x9bb: jae 113783 | mov -0x30(%rbp),%rdi | mov (%rdi),%rdi | mov %cl,(%rdi,%rsi,1)
-  std.crypto.KeccakSponge.squeeze+0x9cb: lea 0x1(%rsi),%r8 | cmp %r12,%r8 | jae 1137a1 | mov %ch,0x1(%rdi,%rsi,1)
-  std.crypto.KeccakSponge.squeeze+0x9f1: jae 113792 | mov -0x30(%rbp),%rdx | mov (%rdx),%rdx | mov %cl,(%rdx,%rsi,1)
+  std.crypto.KeccakSponge.squeeze+0x943: jae 115422 | cmp %rdi,%rsi | ja 115416 | mov (%r15,%r8,8),%r9
+  std.crypto.KeccakSponge.squeeze+0x947: cmp %rdi,%rsi | ja 115416 | mov (%r15,%r8,8),%r9 | mov %r9,(%rcx,%rsi,1)
+  std.crypto.KeccakSponge.squeeze+0x96f: je 1152f4 | cmp $0x19,%r8 | jae 115369 | mov (%r15,%r8,8),%rcx
+  std.crypto.KeccakSponge.squeeze+0x996: ja 115351 | mov -0x30(%rbp),%rdi | mov (%rdi),%rdi | mov %ecx,(%rdi,%rsi,1)
+  std.crypto.KeccakSponge.squeeze+0x9bb: jae 1153c3 | mov -0x30(%rbp),%rdi | mov (%rdi),%rdi | mov %cl,(%rdi,%rsi,1)
+  std.crypto.KeccakSponge.squeeze+0x9cb: lea 0x1(%rsi),%r8 | cmp %r12,%r8 | jae 1153e1 | mov %ch,0x1(%rdi,%rsi,1)
+  std.crypto.KeccakSponge.squeeze+0x9f1: jae 1153d2 | mov -0x30(%rbp),%rdx | mov (%rdx),%rdx | mov %cl,(%rdx,%rsi,1)
   std.crypto.KeccakSponge.update+0x7c: shl %cl,%rax | mov %r9,%rcx | and $0xfffffffffffffff8,%rcx | xor %rax,(%rdi,%rcx,1)
-  std.crypto.KeccakSponge.update+0x112: add $0x10,%rcx | cmp %rax,%r8 | jae 113920 | movzbl (%rsi,%r8,1),%r11d
-  std.crypto.KeccakSponge.update_blocks+0x72: seta %dil | or %cl,%r8b | or %dil,%r8b | jne 113d17
-  std.crypto.KeccakSponge.update_blocks+0x7f: jne 113d17 | mov %rax,%rcx | and $0x7,%rcx | je 113b34
-  std.crypto.KeccakSponge.update_blocks+0x98: cmovb %rdx,%r8 | shl $0x3,%ecx | cmp $0x4,%r8 | jb 113b42
-  std.crypto.KeccakSponge.update_blocks+0x112: mov %r10,%rdi | or $0x2,%rdi | cmp %r8,%rdi | jbe 113b77
-  std.crypto.KeccakSponge.update_blocks+0x149: or %r10,%r9 | add $0x10,%rcx | cmp %r8,%rdi | jae 113b99
-  std.crypto.KeccakSponge.update_blocks+0x167: and $0xfffffffffffffff8,%rcx | xor %r9,(%rbx,%rcx,1) | cmp %rdx,%rdi | je 113d17
-  std.crypto.KeccakSponge.update_blocks+0x17b: shr $0x3,%r8 | lea 0x8(%rdi),%rcx | cmp %rdx,%rcx | jbe 113bc2
-  std.crypto.KeccakSponge.update_blocks+0x193: lea -0x8(%rdx),%rcx | cs nopw 0x0(%rax,%rax,1) | cmp %rcx,%rdi | ja 113ebb
-  std.crypto.KeccakSponge.update_blocks+0x19d: cmp %rcx,%rdi | ja 113ebb | cmp $0x19,%r8 | jae 113ee2
-  std.crypto.KeccakSponge.update_blocks+0x1bc: add $0x10,%rdi | cmp %rdx,%rdi | mov %r9,%rdi | jbe 113bd0
-  std.crypto.KeccakSponge.update_blocks+0x1c1: mov %r9,%rdi | jbe 113bd0 | cmp %rdx,%r9 | jae 113d17
-  std.crypto.KeccakSponge.update_blocks+0x1ce: jae 113d17 | lea 0x4(%r9),%r10 | cmp %rdx,%r10 | jbe 113cb6
-  std.crypto.KeccakSponge.update_blocks+0x26e: jae 113d4c | lea 0x4(%r8),%r9 | cmp %r14,%r9 | jbe 113cd0
-  std.crypto.KeccakSponge.update_blocks+0x289: mov %r10,%r9 | lea 0x2(%r9),%r10 | cmp %rdx,%r10 | jbe 113cea
-  std.crypto.KeccakSponge.update_blocks+0x2a3: mov %r9,%r8 | lea 0x2(%r8),%r9 | cmp %r14,%r9 | jbe 113d1f
-  std.crypto.KeccakSponge.update_blocks+0x2bc: or %r9,%rdi | or $0x10,%rcx | cmp %rdx,%r10 | jae 113d09
-  std.crypto.KeccakSponge.update_blocks+0x2cd: shl %cl,%rsi | or %rsi,%rdi | cmp $0x19,%r8 | jae 114012
-  std.crypto.KeccakSponge.update_blocks+0x2f1: or %r8,%rdi | or $0x10,%rcx | cmp %r14,%r9 | jae 113d3e
-  std.crypto.KeccakSponge.update_blocks+0x302: shl %cl,%r8 | or %r8,%rdi | cmp $0x19,%rax | jae 113fe8
-  std.crypto.KeccakSponge.update_blocks+0x36f: xor %edi,%edi | xor %eax,%eax | cmp %rdx,%r8 | jae 113db8
-  std.crypto.KeccakSponge.update_blocks+0x412: mov 0x20(%rsi),%rax | xor %rax,0x20(%rbx) | cmp $0x30,%rdx | jae 113e64
-  std.crypto.KeccakSponge.update_blocks+0x430: mov 0x28(%rsi),%rax | xor %rax,0x28(%rbx) | cmp $0x38,%rdx | jae 113e82
-  std.crypto.KeccakSponge.update_blocks+0x44e: mov 0x30(%rsi),%rax | xor %rax,0x30(%rbx) | cmp $0x40,%rdx | jae 113ea0
-  std.crypto.KeccakSponge.update_blocks+0x46c: mov 0x38(%rsi),%rax | xor %rax,0x38(%rbx) | cmp $0x48,%rdx | jae 113ec7
-  std.crypto.KeccakSponge.update_blocks+0x493: mov 0x40(%rsi),%rax | xor %rax,0x40(%rbx) | cmp $0x50,%rdx | jae 113f0a
-  std.crypto.KeccakSponge.update_blocks+0x4d6: mov 0x48(%rsi),%rax | xor %rax,0x48(%rbx) | cmp $0x58,%rdx | jae 113f88
-  std.crypto.KeccakSponge.update_blocks+0x55a: xor %rax,0x50(%rbx) | mov %rdx,%rcx | cmp $0x60,%rdx | jae 113fac
-  std.crypto.KeccakSponge.update_blocks+0x578: mov 0x58(%r9),%rax | xor %rax,0x58(%rbx) | cmp $0x68,%rcx | jae 113fca
-  std.crypto.KeccakSponge.update_blocks+0x596: mov 0x60(%r9),%rax | xor %rax,0x60(%rbx) | cmp $0x70,%rcx | jae 113ff4
-  std.crypto.KeccakSponge.update_blocks+0x5c0: mov 0x68(%r9),%rax | xor %rax,0x68(%rbx) | cmp $0x78,%rcx | jae 11401e
-  std.crypto.KeccakSponge.update_blocks+0x5ed: mov 0x70(%r9),%rax | xor %rax,0x70(%rbx) | cmp $0x80,%rcx | jae 11403f
-  std.crypto.KeccakSponge.update_blocks+0x60e: mov 0x78(%r9),%rax | xor %rax,0x78(%rbx) | cmp $0x88,%rcx | jae 114060
-  std.crypto.KeccakSponge.update_blocks+0x635: mov 0x80(%r9),%rax | xor %rax,0x80(%rbx) | cmp $0x90,%rcx | jae 114087
-  std.crypto.KeccakSponge.update_blocks+0x65c: mov 0x88(%r9),%rax | xor %rax,0x88(%rbx) | cmp $0x98,%rcx | jae 1140ae
-  std.crypto.KeccakSponge.update_blocks+0x683: mov 0x90(%r9),%rax | xor %rax,0x90(%rbx) | cmp $0xa0,%rcx | jae 1140d5
-  std.crypto.KeccakSponge.update_blocks+0x6aa: mov 0x98(%r9),%rax | xor %rax,0x98(%rbx) | cmp $0xa8,%rcx | jae 1140fc
-  std.crypto.KeccakSponge.update_blocks+0x6d1: mov 0xa0(%r9),%rax | xor %rax,0xa0(%rbx) | cmp $0xb0,%rcx | jae 114120
-  std.crypto.KeccakSponge.update_blocks+0x6f5: mov 0xa8(%r9),%rax | xor %rax,0xa8(%rbx) | cmp $0xb8,%rcx | jae 114144
-  std.crypto.KeccakSponge.update_blocks+0x719: mov 0xb0(%r9),%rax | xor %rax,0xb0(%rbx) | cmp $0xc0,%rcx | jae 114168
-  std.crypto.KeccakSponge.update_blocks+0x73d: mov 0xb8(%r9),%rax | xor %rax,0xb8(%rbx) | cmp $0xc8,%rcx | jae 1141a0
-  std.crypto.KeccakSponge.update_blocks+0x755: mov %rcx,%rdx | mov %r9,%rsi | cmp %rdx,%r8 | jae 113db8
-  std.crypto.KeccakSponge.update_blocks+0x785: mov $0xc8,%r8d | mov %rcx,%rdx | cmp %rdx,%r8 | jae 113db8
-  std.crypto.KeccakSponge.update_blocks+0x137: jbe 113c1d | mov %r10,%rdi | jmp 113c2c | movzwl (%rsi,%r10,1),%r10d
-  std.crypto.KeccakSponge.update_blocks+0x14b: add $0x10,%rcx | cmp %r8,%rdi | jae 113b99 | movzbl (%rsi,%rdi,1),%r10d
+  std.crypto.KeccakSponge.update+0x112: add $0x10,%rcx | cmp %rax,%r8 | jae 115560 | movzbl (%rsi,%r8,1),%r11d
+  std.crypto.KeccakSponge.update_blocks+0x72: seta %dil | or %cl,%r8b | or %dil,%r8b | jne 115957
+  std.crypto.KeccakSponge.update_blocks+0x7f: jne 115957 | mov %rax,%rcx | and $0x7,%rcx | je 115774
+  std.crypto.KeccakSponge.update_blocks+0x98: cmovb %rdx,%r8 | shl $0x3,%ecx | cmp $0x4,%r8 | jb 115782
+  std.crypto.KeccakSponge.update_blocks+0x112: mov %r10,%rdi | or $0x2,%rdi | cmp %r8,%rdi | jbe 1157b7
+  std.crypto.KeccakSponge.update_blocks+0x149: or %r10,%r9 | add $0x10,%rcx | cmp %r8,%rdi | jae 1157d9
+  std.crypto.KeccakSponge.update_blocks+0x167: and $0xfffffffffffffff8,%rcx | xor %r9,(%rbx,%rcx,1) | cmp %rdx,%rdi | je 115957
+  std.crypto.KeccakSponge.update_blocks+0x17b: shr $0x3,%r8 | lea 0x8(%rdi),%rcx | cmp %rdx,%rcx | jbe 115802
+  std.crypto.KeccakSponge.update_blocks+0x193: lea -0x8(%rdx),%rcx | cs nopw 0x0(%rax,%rax,1) | cmp %rcx,%rdi | ja 115afb
+  std.crypto.KeccakSponge.update_blocks+0x19d: cmp %rcx,%rdi | ja 115afb | cmp $0x19,%r8 | jae 115b22
+  std.crypto.KeccakSponge.update_blocks+0x1bc: add $0x10,%rdi | cmp %rdx,%rdi | mov %r9,%rdi | jbe 115810
+  std.crypto.KeccakSponge.update_blocks+0x1c1: mov %r9,%rdi | jbe 115810 | cmp %rdx,%r9 | jae 115957
+  std.crypto.KeccakSponge.update_blocks+0x1ce: jae 115957 | lea 0x4(%r9),%r10 | cmp %rdx,%r10 | jbe 1158f6
+  std.crypto.KeccakSponge.update_blocks+0x26e: jae 11598c | lea 0x4(%r8),%r9 | cmp %r14,%r9 | jbe 115910
+  std.crypto.KeccakSponge.update_blocks+0x289: mov %r10,%r9 | lea 0x2(%r9),%r10 | cmp %rdx,%r10 | jbe 11592a
+  std.crypto.KeccakSponge.update_blocks+0x2a3: mov %r9,%r8 | lea 0x2(%r8),%r9 | cmp %r14,%r9 | jbe 11595f
+  std.crypto.KeccakSponge.update_blocks+0x2bc: or %r9,%rdi | or $0x10,%rcx | cmp %rdx,%r10 | jae 115949
+  std.crypto.KeccakSponge.update_blocks+0x2cd: shl %cl,%rsi | or %rsi,%rdi | cmp $0x19,%r8 | jae 115c52
+  std.crypto.KeccakSponge.update_blocks+0x2f1: or %r8,%rdi | or $0x10,%rcx | cmp %r14,%r9 | jae 11597e
+  std.crypto.KeccakSponge.update_blocks+0x302: shl %cl,%r8 | or %r8,%rdi | cmp $0x19,%rax | jae 115c28
+  std.crypto.KeccakSponge.update_blocks+0x36f: xor %edi,%edi | xor %eax,%eax | cmp %rdx,%r8 | jae 1159f8
+  std.crypto.KeccakSponge.update_blocks+0x412: mov 0x20(%rsi),%rax | xor %rax,0x20(%rbx) | cmp $0x30,%rdx | jae 115aa4
+  std.crypto.KeccakSponge.update_blocks+0x430: mov 0x28(%rsi),%rax | xor %rax,0x28(%rbx) | cmp $0x38,%rdx | jae 115ac2
+  std.crypto.KeccakSponge.update_blocks+0x44e: mov 0x30(%rsi),%rax | xor %rax,0x30(%rbx) | cmp $0x40,%rdx | jae 115ae0
+  std.crypto.KeccakSponge.update_blocks+0x46c: mov 0x38(%rsi),%rax | xor %rax,0x38(%rbx) | cmp $0x48,%rdx | jae 115b07
+  std.crypto.KeccakSponge.update_blocks+0x493: mov 0x40(%rsi),%rax | xor %rax,0x40(%rbx) | cmp $0x50,%rdx | jae 115b4a
+  std.crypto.KeccakSponge.update_blocks+0x4d6: mov 0x48(%rsi),%rax | xor %rax,0x48(%rbx) | cmp $0x58,%rdx | jae 115bc8
+  std.crypto.KeccakSponge.update_blocks+0x55a: xor %rax,0x50(%rbx) | mov %rdx,%rcx | cmp $0x60,%rdx | jae 115bec
+  std.crypto.KeccakSponge.update_blocks+0x578: mov 0x58(%r9),%rax | xor %rax,0x58(%rbx) | cmp $0x68,%rcx | jae 115c0a
+  std.crypto.KeccakSponge.update_blocks+0x596: mov 0x60(%r9),%rax | xor %rax,0x60(%rbx) | cmp $0x70,%rcx | jae 115c34
+  std.crypto.KeccakSponge.update_blocks+0x5c0: mov 0x68(%r9),%rax | xor %rax,0x68(%rbx) | cmp $0x78,%rcx | jae 115c5e
+  std.crypto.KeccakSponge.update_blocks+0x5ed: mov 0x70(%r9),%rax | xor %rax,0x70(%rbx) | cmp $0x80,%rcx | jae 115c7f
+  std.crypto.KeccakSponge.update_blocks+0x60e: mov 0x78(%r9),%rax | xor %rax,0x78(%rbx) | cmp $0x88,%rcx | jae 115ca0
+  std.crypto.KeccakSponge.update_blocks+0x635: mov 0x80(%r9),%rax | xor %rax,0x80(%rbx) | cmp $0x90,%rcx | jae 115cc7
+  std.crypto.KeccakSponge.update_blocks+0x65c: mov 0x88(%r9),%rax | xor %rax,0x88(%rbx) | cmp $0x98,%rcx | jae 115cee
+  std.crypto.KeccakSponge.update_blocks+0x683: mov 0x90(%r9),%rax | xor %rax,0x90(%rbx) | cmp $0xa0,%rcx | jae 115d15
+  std.crypto.KeccakSponge.update_blocks+0x6aa: mov 0x98(%r9),%rax | xor %rax,0x98(%rbx) | cmp $0xa8,%rcx | jae 115d3c
+  std.crypto.KeccakSponge.update_blocks+0x6d1: mov 0xa0(%r9),%rax | xor %rax,0xa0(%rbx) | cmp $0xb0,%rcx | jae 115d60
+  std.crypto.KeccakSponge.update_blocks+0x6f5: mov 0xa8(%r9),%rax | xor %rax,0xa8(%rbx) | cmp $0xb8,%rcx | jae 115d84
+  std.crypto.KeccakSponge.update_blocks+0x719: mov 0xb0(%r9),%rax | xor %rax,0xb0(%rbx) | cmp $0xc0,%rcx | jae 115da8
+  std.crypto.KeccakSponge.update_blocks+0x73d: mov 0xb8(%r9),%rax | xor %rax,0xb8(%rbx) | cmp $0xc8,%rcx | jae 115de0
+  std.crypto.KeccakSponge.update_blocks+0x755: mov %rcx,%rdx | mov %r9,%rsi | cmp %rdx,%r8 | jae 1159f8
+  std.crypto.KeccakSponge.update_blocks+0x785: mov $0xc8,%r8d | mov %rcx,%rdx | cmp %rdx,%r8 | jae 1159f8
+  std.crypto.KeccakSponge.update_blocks+0x137: jbe 11585d | mov %r10,%rdi | jmp 11586c | movzwl (%rsi,%r10,1),%r10d
+  std.crypto.KeccakSponge.update_blocks+0x14b: add $0x10,%rcx | cmp %r8,%rdi | jae 1157d9 | movzbl (%rsi,%rdi,1),%r10d
   std.crypto.KeccakSponge.update_blocks+0x160: inc %rdi | mov %rax,%rcx | and $0xfffffffffffffff8,%rcx | xor %r9,(%rbx,%rcx,1)
-  std.crypto.KeccakSponge.update_blocks+0x1a3: ja 113ebb | cmp $0x19,%r8 | jae 113ee2 | mov (%rsi,%rdi,1),%r9
-  std.crypto.KeccakSponge.update_blocks+0x1a7: cmp $0x19,%r8 | jae 113ee2 | mov (%rsi,%rdi,1),%r9 | xor %r9,(%rbx,%r8,8)
-  std.crypto.KeccakSponge.update_blocks+0x276: xor %edi,%edi | xor %ecx,%ecx | jmp 113cdc | mov (%rsi,%r9,1),%edi
-  std.crypto.KeccakSponge.update_blocks+0x290: jbe 113cea | mov %r9,%r10 | jmp 113cf9 | mov (%rsi,%r8,1),%edi
-  std.crypto.KeccakSponge.update_blocks+0x2aa: jbe 113d1f | mov %r8,%r9 | jmp 113d2e | movzwl (%rsi,%r9,1),%r9d
-  std.crypto.KeccakSponge.update_blocks+0x2be: or $0x10,%rcx | cmp %rdx,%r10 | jae 113d09 | movzbl (%rsi,%r10,1),%esi
-  std.crypto.KeccakSponge.update_blocks+0x2d3: or %rsi,%rdi | cmp $0x19,%r8 | jae 114012 | xor %rdi,(%rbx,%r8,8)
-  std.crypto.KeccakSponge.update_blocks+0x2df: xor %rdi,(%rbx,%r8,8) | add %rax,%rdx | jmp 113db8 | movzwl (%rsi,%r8,1),%r8d
-  std.crypto.KeccakSponge.update_blocks+0x2f3: or $0x10,%rcx | cmp %r14,%r9 | jae 113d3e | movzbl (%rsi,%r9,1),%r8d
-  std.crypto.KeccakSponge.update_blocks+0x308: or %r8,%rdi | cmp $0x19,%rax | jae 113fe8 | xor %rdi,(%rbx,%rax,8)
-  std.crypto.KeccakSponge.update_blocks+0x52f: or $0x10,%rcx | cmp %rdx,%r10 | jae 113f7a | movzbl (%rsi,%r10,1),%esi
-  std.crypto.Shake256.finish_into_wipe+0x456: xor %edx,%edx | jmp 114819 | cmp $0x80,%rcx | jb 1148a8
-  std.crypto.Shake256.finish_into_wipe+0x46e: mov 0x80(%rbx),%rsi | mov %rsi,0x80(%rax) | cmp $0x11,%rdx | jne 114658
-  std.crypto.Shake256.finish_into_wipe+0x48f: xor %edx,%edx | jmp 114819 | cmp $0x88,%rcx | jb 1148a8
-  std.crypto.Shake256.finish_into_wipe+0x4a7: mov 0x88(%rbx),%rsi | mov %rsi,0x88(%rax) | cmp $0x12,%rdx | jne 114691
-  std.crypto.Shake256.finish_into_wipe+0x4c8: xor %edx,%edx | jmp 114819 | cmp $0x90,%rcx | jb 1148a8
-  std.crypto.Shake256.finish_into_wipe+0x4e0: mov 0x90(%rbx),%rsi | mov %rsi,0x90(%rax) | cmp $0x13,%rdx | jne 1146ca
-  std.crypto.Shake256.finish_into_wipe+0x501: xor %edx,%edx | jmp 114819 | cmp $0x98,%rcx | jb 1148a8
-  std.crypto.Shake256.finish_into_wipe+0x519: mov 0x98(%rbx),%rsi | mov %rsi,0x98(%rax) | cmp $0x14,%rdx | jne 114703
-  std.crypto.Shake256.finish_into_wipe+0x53a: xor %edx,%edx | jmp 114819 | cmp $0xa0,%rcx | jb 1148a8
-  std.crypto.Shake256.finish_into_wipe+0x552: mov 0xa0(%rbx),%rsi | mov %rsi,0xa0(%rax) | cmp $0x15,%rdx | jne 11473c
-  std.crypto.Shake256.finish_into_wipe+0x573: xor %edx,%edx | jmp 114819 | cmp $0xa8,%rcx | jb 1148a8
-  std.crypto.Shake256.finish_into_wipe+0x58b: mov 0xa8(%rbx),%rsi | mov %rsi,0xa8(%rax) | cmp $0x16,%rdx | jne 114775
-  std.crypto.Shake256.finish_into_wipe+0x5ac: xor %edx,%edx | jmp 114819 | cmp $0xb0,%rcx | jb 1148a8
-  std.crypto.Shake256.finish_into_wipe+0x5c4: mov 0xb0(%rbx),%rsi | mov %rsi,0xb0(%rax) | cmp $0x17,%rdx | jne 1147ab
-  std.crypto.Shake256.finish_into_wipe+0x5e2: xor %edx,%edx | jmp 114819 | cmp $0xb8,%rcx | jb 1148a8
-  std.crypto.Shake256.finish_into_wipe+0x5fa: mov 0xb8(%rbx),%rsi | mov %rsi,0xb8(%rax) | cmp $0x18,%rdx | jne 1147e1
-  std.crypto.Shake256.finish_into_wipe+0x618: xor %edx,%edx | jmp 114819 | cmp $0xc0,%rcx | jb 1148a8
-  std.crypto.Shake256.finish_into_wipe+0x630: mov 0xc0(%rbx),%rcx | mov %rcx,0xc0(%rax) | cmp $0x19,%rdx | jne 1148f0
-  std.crypto.Shake256.finish_into_wipe+0x654: test %rcx,%rcx | je 114227 | test %dl,%dl | jne 114894
-  std.crypto.Shake256.finish_into_wipe+0x65e: jne 114894 | mov (%rbx,%rax,8),%rdx | cmp $0x4,%rcx | jb 114850
-  std.crypto.Shake256.finish_into_wipe+0x667: jb 114850 | mov %r15,%rax | sub $0x4,%rax | jb 1148b4
-  std.crypto.Shake256.finish_into_wipe+0x66c: sub $0x4,%rax | jb 1148b4 | cmp %rax,%rsi | ja 1148b4
-  std.crypto.Shake256.finish_into_wipe+0x684: or $0x4,%rsi | add $0xfffffffffffffffc,%rcx | cmp $0x2,%rcx | jb 11487a
-  std.crypto.Shake256.finish_into_wipe+0x689: cmp $0x2,%rcx | jb 11487a | cmp %r15,%rsi | jae 1148c0
-  std.crypto.Shake256.finish_into_wipe+0x698: mov %dl,(%rdi,%rsi,1) | lea 0x1(%rsi),%rax | cmp %r15,%rax | jae 1148de
-  std.crypto.Shake256.finish_into_wipe+0x6ae: add $0x2,%rsi | add $0xfffffffffffffffe,%rcx | cmp $0x1,%rcx | jne 114227
-  std.crypto.Shake256.finish_into_wipe+0x6b7: cmp $0x1,%rcx | jne 114227 | cmp %r15,%rsi | jae 1148cf
-  std.crypto.Shake256.finish_into_wipe+0x656: je 114227 | test %dl,%dl | jne 114894 | mov (%rbx,%rax,8),%rdx
-  std.crypto.Shake256.finish_into_wipe+0x671: cmp %rax,%rsi | ja 1148b4 | mov (%r14),%rax | mov %edx,(%rax,%rsi,1)
-  std.crypto.Shake256.finish_into_wipe+0x68e: cmp %r15,%rsi | jae 1148c0 | mov (%r14),%rdi | mov %dl,(%rdi,%rsi,1)
-  std.crypto.Shake256.finish_into_wipe+0x69a: lea 0x1(%rsi),%rax | cmp %r15,%rax | jae 1148de | mov %dh,0x1(%rdi,%rsi,1)
-  std.crypto.Shake256.finish_into_wipe+0x6bc: cmp %r15,%rsi | jae 1148cf | mov (%r14),%rax | mov %dl,(%rax,%rsi,1)
+  std.crypto.KeccakSponge.update_blocks+0x1a3: ja 115afb | cmp $0x19,%r8 | jae 115b22 | mov (%rsi,%rdi,1),%r9
+  std.crypto.KeccakSponge.update_blocks+0x1a7: cmp $0x19,%r8 | jae 115b22 | mov (%rsi,%rdi,1),%r9 | xor %r9,(%rbx,%r8,8)
+  std.crypto.KeccakSponge.update_blocks+0x276: xor %edi,%edi | xor %ecx,%ecx | jmp 11591c | mov (%rsi,%r9,1),%edi
+  std.crypto.KeccakSponge.update_blocks+0x290: jbe 11592a | mov %r9,%r10 | jmp 115939 | mov (%rsi,%r8,1),%edi
+  std.crypto.KeccakSponge.update_blocks+0x2aa: jbe 11595f | mov %r8,%r9 | jmp 11596e | movzwl (%rsi,%r9,1),%r9d
+  std.crypto.KeccakSponge.update_blocks+0x2be: or $0x10,%rcx | cmp %rdx,%r10 | jae 115949 | movzbl (%rsi,%r10,1),%esi
+  std.crypto.KeccakSponge.update_blocks+0x2d3: or %rsi,%rdi | cmp $0x19,%r8 | jae 115c52 | xor %rdi,(%rbx,%r8,8)
+  std.crypto.KeccakSponge.update_blocks+0x2df: xor %rdi,(%rbx,%r8,8) | add %rax,%rdx | jmp 1159f8 | movzwl (%rsi,%r8,1),%r8d
+  std.crypto.KeccakSponge.update_blocks+0x2f3: or $0x10,%rcx | cmp %r14,%r9 | jae 11597e | movzbl (%rsi,%r9,1),%r8d
+  std.crypto.KeccakSponge.update_blocks+0x308: or %r8,%rdi | cmp $0x19,%rax | jae 115c28 | xor %rdi,(%rbx,%rax,8)
+  std.crypto.KeccakSponge.update_blocks+0x52f: or $0x10,%rcx | cmp %rdx,%r10 | jae 115bba | movzbl (%rsi,%r10,1),%esi
+  std.crypto.Shake256.finish_into_wipe+0x456: xor %edx,%edx | jmp 116459 | cmp $0x80,%rcx | jb 1164e8
+  std.crypto.Shake256.finish_into_wipe+0x46e: mov 0x80(%rbx),%rsi | mov %rsi,0x80(%rax) | cmp $0x11,%rdx | jne 116298
+  std.crypto.Shake256.finish_into_wipe+0x48f: xor %edx,%edx | jmp 116459 | cmp $0x88,%rcx | jb 1164e8
+  std.crypto.Shake256.finish_into_wipe+0x4a7: mov 0x88(%rbx),%rsi | mov %rsi,0x88(%rax) | cmp $0x12,%rdx | jne 1162d1
+  std.crypto.Shake256.finish_into_wipe+0x4c8: xor %edx,%edx | jmp 116459 | cmp $0x90,%rcx | jb 1164e8
+  std.crypto.Shake256.finish_into_wipe+0x4e0: mov 0x90(%rbx),%rsi | mov %rsi,0x90(%rax) | cmp $0x13,%rdx | jne 11630a
+  std.crypto.Shake256.finish_into_wipe+0x501: xor %edx,%edx | jmp 116459 | cmp $0x98,%rcx | jb 1164e8
+  std.crypto.Shake256.finish_into_wipe+0x519: mov 0x98(%rbx),%rsi | mov %rsi,0x98(%rax) | cmp $0x14,%rdx | jne 116343
+  std.crypto.Shake256.finish_into_wipe+0x53a: xor %edx,%edx | jmp 116459 | cmp $0xa0,%rcx | jb 1164e8
+  std.crypto.Shake256.finish_into_wipe+0x552: mov 0xa0(%rbx),%rsi | mov %rsi,0xa0(%rax) | cmp $0x15,%rdx | jne 11637c
+  std.crypto.Shake256.finish_into_wipe+0x573: xor %edx,%edx | jmp 116459 | cmp $0xa8,%rcx | jb 1164e8
+  std.crypto.Shake256.finish_into_wipe+0x58b: mov 0xa8(%rbx),%rsi | mov %rsi,0xa8(%rax) | cmp $0x16,%rdx | jne 1163b5
+  std.crypto.Shake256.finish_into_wipe+0x5ac: xor %edx,%edx | jmp 116459 | cmp $0xb0,%rcx | jb 1164e8
+  std.crypto.Shake256.finish_into_wipe+0x5c4: mov 0xb0(%rbx),%rsi | mov %rsi,0xb0(%rax) | cmp $0x17,%rdx | jne 1163eb
+  std.crypto.Shake256.finish_into_wipe+0x5e2: xor %edx,%edx | jmp 116459 | cmp $0xb8,%rcx | jb 1164e8
+  std.crypto.Shake256.finish_into_wipe+0x5fa: mov 0xb8(%rbx),%rsi | mov %rsi,0xb8(%rax) | cmp $0x18,%rdx | jne 116421
+  std.crypto.Shake256.finish_into_wipe+0x618: xor %edx,%edx | jmp 116459 | cmp $0xc0,%rcx | jb 1164e8
+  std.crypto.Shake256.finish_into_wipe+0x630: mov 0xc0(%rbx),%rcx | mov %rcx,0xc0(%rax) | cmp $0x19,%rdx | jne 116530
+  std.crypto.Shake256.finish_into_wipe+0x654: test %rcx,%rcx | je 115e67 | test %dl,%dl | jne 1164d4
+  std.crypto.Shake256.finish_into_wipe+0x65e: jne 1164d4 | mov (%rbx,%rax,8),%rdx | cmp $0x4,%rcx | jb 116490
+  std.crypto.Shake256.finish_into_wipe+0x667: jb 116490 | mov %r15,%rax | sub $0x4,%rax | jb 1164f4
+  std.crypto.Shake256.finish_into_wipe+0x66c: sub $0x4,%rax | jb 1164f4 | cmp %rax,%rsi | ja 1164f4
+  std.crypto.Shake256.finish_into_wipe+0x684: or $0x4,%rsi | add $0xfffffffffffffffc,%rcx | cmp $0x2,%rcx | jb 1164ba
+  std.crypto.Shake256.finish_into_wipe+0x689: cmp $0x2,%rcx | jb 1164ba | cmp %r15,%rsi | jae 116500
+  std.crypto.Shake256.finish_into_wipe+0x698: mov %dl,(%rdi,%rsi,1) | lea 0x1(%rsi),%rax | cmp %r15,%rax | jae 11651e
+  std.crypto.Shake256.finish_into_wipe+0x6ae: add $0x2,%rsi | add $0xfffffffffffffffe,%rcx | cmp $0x1,%rcx | jne 115e67
+  std.crypto.Shake256.finish_into_wipe+0x6b7: cmp $0x1,%rcx | jne 115e67 | cmp %r15,%rsi | jae 11650f
+  std.crypto.Shake256.finish_into_wipe+0x656: je 115e67 | test %dl,%dl | jne 1164d4 | mov (%rbx,%rax,8),%rdx
+  std.crypto.Shake256.finish_into_wipe+0x671: cmp %rax,%rsi | ja 1164f4 | mov (%r14),%rax | mov %edx,(%rax,%rsi,1)
+  std.crypto.Shake256.finish_into_wipe+0x68e: cmp %r15,%rsi | jae 116500 | mov (%r14),%rdi | mov %dl,(%rdi,%rsi,1)
+  std.crypto.Shake256.finish_into_wipe+0x69a: lea 0x1(%rsi),%rax | cmp %r15,%rax | jae 11651e | mov %dh,0x1(%rdi,%rsi,1)
+  std.crypto.Shake256.finish_into_wipe+0x6bc: cmp %r15,%rsi | jae 11650f | mov (%r14),%rax | mov %dl,(%rax,%rsi,1)

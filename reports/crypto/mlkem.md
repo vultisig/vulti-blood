@@ -41,6 +41,23 @@ the median of their medians. libcrux runs its AVX2 code here.
 | decaps | 22.9 µs | 35.5 µs | 20.6 µs | 1.55 | **0.90** (0.89–0.91) |
 | decaps rejected | 23.0 µs | 33.2 µs | 18.9 µs | 1.44 | **0.80** (0.79–0.82) |
 
+### The same with inputs that change every call
+
+The table above repeats one key, seed and nonce, which the processor can learn
+if code branches on them (it did so for ML-DSA, `mldsa.md`). Measured again
+with 64 sets of keys, seeds and nonces used in turn, the same on both sides
+(`harness-ct`: `vct speed`; the last column is `vct speed-one-input`). Median
+of 10 passes of 101 runs, with nothing else of this session running, Blood's
+built-in LLVM; the machine changes speed, so the ranges are wide. No ratio
+moves by more than 0.02, and no range leaves the other: nothing to correct.
+
+| Operation | Rust | Blood | Blood / Rust (range) | with one input repeated |
+|---|---|---|---|---|
+| keygen | 23.4 µs | 17.1 µs | **0.70** (0.67–0.78) | 0.70 |
+| encaps | 23.2 µs | 17.2 µs | **0.73** (0.70–0.80) | 0.71 |
+| decaps | 23.4 µs | 21.3 µs | **0.91** (0.88–0.97) | 0.89 |
+| decaps rejected | 23.8 µs | 19.2 µs | **0.81** (0.78–0.83) | 0.80 |
+
 `decaps` includes the hash check of the key, which libcrux does not do.
 
 What was done, a commit each:

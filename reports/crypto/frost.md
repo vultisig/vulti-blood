@@ -68,6 +68,39 @@ variable-base multiplications here.
 | verify share | 457.6 µs | 1024.8 µs | 361.5 µs | 2.21 | **0.79** (0.78–0.80) |
 | aggregate | 455.3 µs | 715.6 µs | 264.5 µs | 1.56 | **0.58** (0.58–0.59) |
 
+### The same with inputs that change every call
+
+The table above repeats one key, seed and nonce, which the processor can learn
+if code branches on them (it did so for ML-DSA, `mldsa.md`). Measured again
+with 64 sets of keys, seeds and nonces used in turn, the same on both sides
+(`harness-ct`: `vct speed`; the last column is `vct speed-one-input`). Median
+of 10 passes of 101 runs, with nothing else of this session running, Blood's
+built-in LLVM; the machine changes speed, so the ranges are wide. No ratio of
+an operation of the protocol moves by more than 0.02. The scalar operations of
+about 0.1 µs move with the processor's speed, in both ways of measuring:
+nothing to correct.
+
+| Operation | Rust | Blood | Blood / Rust (range) | with one input repeated |
+|---|---|---|---|---|
+| scalar mul | 195 ns | 134 ns | **0.68** (0.61–0.73) | 0.62 |
+| scalar invert | 12.7 µs | 7.0 µs | **0.56** (0.54–0.58) | 0.54 |
+| scalar add | 136 ns | 92 ns | **0.66** (0.58–0.81) | 0.59 |
+| scalar sub | 122 ns | 70 ns | **0.59** (0.58–0.82) | 0.59 |
+| scalar neg | 146 ns | 70 ns | **0.48** (0.47–0.65) | 0.48 |
+| scalar wide | 103 ns | 66 ns | **0.65** (0.64–0.84) | 0.65 |
+| mul point | 40.4 µs | 35.6 µs | **0.90** (0.88–0.99) | 0.88 |
+| mul base | 14.1 µs | 11.2 µs | **0.79** (0.69–0.80) | 0.80 |
+| commit | 75.6 µs | 25.1 µs | **0.33** (0.30–0.35) | 0.32 |
+| sign | 466.8 µs | 212.8 µs | **0.46** (0.45–0.48) | 0.46 |
+| key package | 177.6 µs | 79.3 µs | **0.45** (0.44–0.47) | 0.45 |
+| check point | 76.4 µs | 57.8 µs | **0.80** (0.76–0.91) | 0.78 |
+| point add | 11.6 µs | 9.6 µs | **0.83** (0.82–0.83) | 0.83 |
+| a P plus b B | 40.9 µs | 36.7 µs | **0.91** (0.88–1.05) | 0.93 |
+| ed25519 verify | 41.3 µs | 37.6 µs | **0.92** (0.89–1.05) | 0.92 |
+| frost verify | 214.9 µs | 86.7 µs | **0.41** (0.40–0.50) | 0.41 |
+| verify share | 451.8 µs | 358.4 µs | **0.80** (0.78–0.88) | 0.80 |
+| aggregate | 451.0 µs | 265.8 µs | **0.59** (0.58–0.61) | 0.59 |
+
 What was done, a commit each:
 
 1. **Carries from the processor** (`std.u64.carrying_add`, `mul_wide`) in

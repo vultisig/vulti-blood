@@ -5,7 +5,7 @@
 #   harness-ct/check.sh <keys|mlkem|mldsa|frost|p256|p384> <work dir> [--accept] [package dir]
 # Four builds: for the default processor and for plain x86-64, each with Blood's
 # own LLVM and with clang (BLOOD_RELEASE_CC=clang). What each may report, and in
-# how many places, is accepted/<port>.txt; --accept writes it, for someone who
+# how many places exactly, is accepted/<port>.txt; --accept writes it, for someone who
 # has read every place named. The package dir is for a copy with a leak put in.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(dirname "$here")

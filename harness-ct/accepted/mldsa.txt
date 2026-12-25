@@ -1,6 +1,8 @@
+address mldsa.eta_block 21 19 19 19
 address mldsa.next_entries 8 8 8 8
 address mldsa.sample_in_ball 1 1 1 1
-branch mldsa.eta_block 32 32 32 32
+branch mldsa.eta_block 10 6 6 6
+branch mldsa.expand_s 14 14 20 20
 branch mldsa.next_entries 2 5 5 5
 branch mldsa.sample_in_ball 1 1 1 1
 branch mldsa.sign_mu 26 14 26 14
