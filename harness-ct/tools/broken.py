@@ -3,7 +3,8 @@
 repository: each must be caught by the port's own harness. The changes are
 those described in reports/crypto/<port>.md, kept in step with the source.
     python3 -I harness-ct/tools/broken.py <repo root> <output dir> [name part]
-Library of each: <output dir>/<name>/lib (for V?_BLOOD_LIB_DIR)."""
+Library of each: <output dir>/<name>/lib (for V?_BLOOD_LIB_DIR).
+BROKEN_TARGET=aarch64-unknown-linux-gnu builds them for that target."""
 import os, subprocess, sys
 root, dst = map(os.path.abspath, sys.argv[1:3])
 only = sys.argv[3] if len(sys.argv) > 3 else ""
@@ -67,7 +68,7 @@ for name, (pkg, file, changes) in COPIES.items():
         for f in ["testseam.blood", "package.blood"]:
             open(f"{d}/src/{f}", "w").write(open(f"{root}/harness-keys/testmode/{f}").read())
         os.remove(f"{d}/src/keys_tests.blood")
-    r = subprocess.run(["blood", "build", pkg, "--release", "--emit", "staticlib", "-o", out], cwd=f"{d}/src", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    r = subprocess.run(["blood", "build", pkg, "--release", "--emit", "staticlib", "-o", out] + (["--target", os.environ["BROKEN_TARGET"]] if os.environ.get("BROKEN_TARGET") else []), cwd=f"{d}/src", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if r.returncode: bad = 1
     print(name, "built" if r.returncode == 0 else r.stdout[-600:])
 sys.exit(bad)
