@@ -1,0 +1,40 @@
+diff --git a/crates/vulti-core/tests/agent_tools.rs b/crates/vulti-core/tests/agent_tools.rs
+index b47022c..47fce98 100644
+--- a/crates/vulti-core/tests/agent_tools.rs
++++ b/crates/vulti-core/tests/agent_tools.rs
+@@ -2121,6 +2121,35 @@ fn an_agent_changes_a_password_three_times_in_an_access() {
+     assert_eq!(w.entry("shop").password, "typed-again");
+ }
+ 
++/// The same, when the last change before the access and the first after it are
++/// of one second: when it was replaced does not tell the two apart.
++#[test]
++fn two_changes_in_one_second_do_not_push_one_out() {
++    let mut e = shop();
++    e.password_history = vec![PastPassword {
++        password: "older".into(),
++        replaced_at: 1_700_000_000,
++    }];
++    let had = e.password.clone();
++    let mut w = World::allowed(vec![e], &["shop"]);
++    for i in 0..10 {
++        let e = w.entries.iter_mut().find(|e| e.id == "shop").unwrap();
++        let before = e.clone();
++        e.password = format!("typed-{i}");
++        e.carry_password_history(&before, 1_700_000_000 + i);
++    }
++    assert_eq!(w.entry("shop").password_history[9].password, had);
++    let r = w.result("vulti_start_rotation", json!({"login_id": "shop"}));
++    if r["isError"] == false {
++        let r = r["structuredContent"]["rotation_id"].as_str().unwrap();
++        w.arm(r, "change");
++        w.page("shop.example").unwrap();
++        w.filled(r, true, 2);
++        w.of("vulti_commit_rotation", r);
++    }
++    assert!(w.has("shop", &had), "lost");
++}
++
+ /// The user changed it too: the password it had at the access is not the
+ /// agent's to push out, though it made few of the changes.
+ #[test]
