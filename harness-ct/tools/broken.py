@@ -18,6 +18,9 @@ def curve(pkg):
 COPIES = {
     **curve("p256"), **curve("p384"),
     "p256-sswu-sign": ("p256", "h2c.blood", [("csel(mask_of(same), y3, mneg(y3, FP))", "y3")]),
+    # The frame that signing runs in forgets, or changes, what went wrong inside.
+    "p256-frame-error": ("p256", "ecdsa.blood", [("    let .Some(e) = bad else { return }\n    fail e\n", "    let _ = bad\n")]),
+    "frost-frame-error": ("frost", "frost.blood", [("    if bad is .Some(e) { fail e }\n", "    let _ = bad\n")]),
     "mlkem-rounding": ("mlkem", "poly.blood", [("(x << d) + 1664", "(x << d) + 1665")]),
     "mlkem-short-copy": ("mlkem", "mlkem.blood", [("ct_copy_if(bad, mut g[0..32], kbar)", "ct_copy_if(bad, mut g[0..31], kbar[0..31])")]),
     "mldsa-decompose": ("mldsa", "field.blood", [("a1 * 1025", "a1 * 1024")]),

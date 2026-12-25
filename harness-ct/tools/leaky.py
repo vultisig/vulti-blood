@@ -13,6 +13,9 @@ COPIES = {
     "mldsa-norm-early-exit": ("mldsa", "field.blood", [("        acc = acc | ((bound - 1 - t) >> 31)", "        if t >= bound { return -1 }")], "libvd_mldsa.a"),
     # A kept half-byte of the key decides a branch, beside those on how many were kept.
     "mldsa-eta-value": ("mldsa", "poly.blood", [("        let z: i32 = kept[k & 511].to_i32()\n", "        let z: i32 = kept[k & 511].to_i32()\n        if z == 8 { std.mem.volatile_zero(mut kept) }\n")], "libvd_mldsa.a"),
+    # The stack below signing is not written over: for `residue.sh`, not check.sh.
+    "p256-frame-kept": ("p256", "ecdsa.blood", [("    if clear_below() != 0 { fail .BadScalar }\n", "    let _ = clear_below()\n"), ("    a[639].black_box()\n", "    a[639]\n")], "libvp_p256.a"),
+    "frost-frame-kept": ("frost", "frost.blood", [("    if clear_below() != 0 { fail .BadScalar }\n", "    let _ = clear_below()\n"), ("    a[1279].black_box()\n", "    a[1279]\n")], "libvf_frost.a"),
     "frost-table-index": ("frost", "edwards.blood", [("    for j in 0..8 {\n        let m = 0 - std.crypto.ct_is_zero_u64(n ^ (j + 1))\n        yp", "    for _ in 0..1 {\n        let j = (n - 1) & 7\n        let m = none ^ 0xffffffffffffffff\n        yp")], "libvf_frost.a"),
     # Carries and signs that the optimiser made branches of, before they were
     # hidden from it (reports/crypto/frost.md, p256.md, "Speed against Rust").

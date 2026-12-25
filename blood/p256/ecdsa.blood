@@ -82,9 +82,32 @@ pub fn sign_prehash_with_nonce(d: [u8], prehash: [u8], nonce: [u8], mut out: [u8
     if ok == 0 { fail .BadScalar }
 }
 
+/// Writes over the stack that the call before it used, and gives 0. As deep as
+/// signing goes (`vct stack`); to be measured again after a change. The 0 must be
+/// used: the compiler drops the call of a function that only wipes its own array.
+@inline(never)
+fn clear_below() -> u64 {
+    let a: [u64; 640] = [0; 640]
+    std.mem.volatile_zero_slice(mut a)
+    a[639].black_box()
+}
+
 /// Signs a digest: r ‖ s, 2 BYTES bytes, into `out`. `d` is the secret key,
 /// BYTES big-endian bytes in 1..n-1.
+///
+/// All of it runs in `sign_frame`, never in a caller's frame, and the stack that
+/// used is then written over: r d and z + r d, which with the signature give the
+/// key, stay there where no wipe reaches them (decision 14).
+@inline(never)
 pub fn sign_prehash(d: [u8], prehash: [u8], mut out: [u8]) fails { Error } {
+    let bad: Option<Error> = try { sign_frame(d, prehash, mut out)?; .None } catch { e => .Some(e) }
+    if clear_below() != 0 { fail .BadScalar }
+    let .Some(e) = bad else { return }
+    fail e
+}
+
+@inline(never)
+fn sign_frame(d: [u8], prehash: [u8], mut out: [u8]) fails { Error } {
     if out.len() < 2 * BYTES { fail .Room }
     if prehash.len() == 0 { fail .BadInput }
     let x: [u64; 4] = [0; 4]
