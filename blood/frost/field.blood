@@ -201,14 +201,9 @@ pub fn encode(x: Fe, mut out: [u8; 32]) {
     std.bytes.store_u64_le_slice(mut out, 24, (l3 >> 39) | (l4 << 12))
 }
 
-/// The field element of 32 bytes, as curve25519-dalek reads them: bit 255
-/// is ignored, and a value of p or more is taken mod p (not refused).
-@overflow(wrap)
-pub fn decode(b: [u8; 32]) -> Fe {
-    let w0 = std.bytes.load_u64_le(b, 0)
-    let w1 = std.bytes.load_u64_le(b, 8)
-    let w2 = std.bytes.load_u64_le(b, 16)
-    let w3 = std.bytes.load_u64_le(b, 24)
+/// The number of four words, lowest first, mod p; bit 255 is ignored.
+@inline(always) @overflow(wrap)
+pub fn of_words(w0: u64, w1: u64, w2: u64, w3: u64) -> Fe {
     Fe {
         a0: w0 & M51,
         a1: ((w0 >> 51) | (w1 << 13)) & M51,
@@ -216,6 +211,12 @@ pub fn decode(b: [u8; 32]) -> Fe {
         a3: ((w2 >> 25) | (w3 << 39)) & M51,
         a4: (w3 >> 12) & M51,
     }
+}
+
+/// The field element of 32 bytes, as curve25519-dalek reads them: bit 255
+/// is ignored, and a value of p or more is taken mod p (not refused).
+pub fn decode(b: [u8; 32]) -> Fe {
+    of_words(std.bytes.load_u64_le(b, 0), std.bytes.load_u64_le(b, 8), std.bytes.load_u64_le(b, 16), std.bytes.load_u64_le(b, 24))
 }
 
 /// All ones when x == y mod p, else zero.
@@ -251,6 +252,12 @@ pub fn select(mask: u64, x: Fe, y: Fe) -> Fe {
         a3: (x.a3 & mask) | (y.a3 & n),
         a4: (x.a4 & mask) | (y.a4 & n),
     }
+}
+
+/// x with y's bits where `mask` is all ones: one step of reading a table.
+@inline(always)
+pub fn or_under(x: Fe, y: Fe, mask: u64) -> Fe {
+    Fe { a0: x.a0 | (y.a0 & mask), a1: x.a1 | (y.a1 & mask), a2: x.a2 | (y.a2 & mask), a3: x.a3 | (y.a3 & mask), a4: x.a4 | (y.a4 & mask) }
 }
 
 /// curve25519-dalek's `sqrt_ratio_i`: (all ones, +sqrt(u/v)) when u/v is a

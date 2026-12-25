@@ -367,7 +367,7 @@ fn share_holds(s: Session, at: u64, share: frost.scalar.Sc, verifying_share: fro
     let r_share = frost.edwards.add(hiding, frost.edwards.mul_vartime(binding, s.rho[at]))
     let cl = frost.scalar.mul(s.c, lagrange(s.signers, at))
     let right = frost.edwards.add(r_share, frost.edwards.mul_vartime(verifying_share, cl))
-    let left = frost.edwards.mul_vartime(frost.edwards.base(), share)
+    let left = frost.edwards.mul_base(share)
     frost.edwards.eq_mask(left, right) != 0
 }
 
@@ -456,7 +456,7 @@ pub fn tweak(root: [u8; 32], key_id: [u8; 16]) -> frost.scalar.Sc {
 /// of the prime-order subgroup other than the identity. Variable time: P
 /// and t are public.
 pub fn moved(p: [u8; 32], t: frost.scalar.Sc) -> [u8; 32] fails { Error } {
-    let q = frost.edwards.add(element(p)?, frost.edwards.mul_vartime(frost.edwards.base(), t))
+    let q = frost.edwards.add(element(p)?, frost.edwards.mul_base(t))
     if frost.edwards.is_identity_mask(q) != 0 { fail .BadPoint }
     let out: [u8; 32] = [0; 32]
     frost.edwards.compress(q, mut out)

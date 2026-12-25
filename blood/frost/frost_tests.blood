@@ -438,3 +438,45 @@ test "frost: identifiers, and nonces that sign nothing" {
     assert std.enc.hex_str(c[0..32]) == std.enc.hex_str(c2[0..32])
     assert std.enc.hex_str(c[32..64]) != std.enc.hex_str(c2[32..64])
 }
+
+test "the tables of B are multiples of B, and every way to multiply agrees" {
+    let b = frost.edwards.base()
+    let row = b
+    for i in 0..32u64 {
+        let p = row
+        for j in 0..8u64 {
+            assert frost.edwards.eq_mask(frost.edwards.of_table(frost.edwards.BASE[8 * i + j]), p) != 0
+            p = frost.edwards.add(p, row)
+        }
+        for _ in 0..8 { row = frost.edwards.double(row) }
+    }
+    let p = b
+    for j in 0..64u64 {
+        assert frost.edwards.eq_mask(frost.edwards.of_table(frost.edwards.ODD[j]), p) != 0
+        p = frost.edwards.add(p, frost.edwards.double(b))
+    }
+    // Scalars with runs of zeros and ones, small ones, and l - 1.
+    let s = frost.scalar.from_u64(1)
+    let list: Vec<frost.scalar.Sc> = [frost.scalar.zero(), s, frost.scalar.neg(s), frost.scalar.from_u64(8), frost.scalar.from_u64(9), frost.scalar.from_u64(0xffffffffffffffff)]
+    let x = frost.scalar.from_u64(0x123456789abcdef1)
+    for _ in 0..12 {
+        x = frost.scalar.mul(x, x)
+        list.push(x)
+    }
+    let q = frost.edwards.double(frost.edwards.add(b, frost.edwards.double(b)))
+    for k in list {
+        // By doubling and adding, from the formulas alone.
+        let slow = frost.edwards.identity()
+        for i in 0..253u64 {
+            slow = frost.edwards.double(slow)
+            let at = 252 - i
+            if (k.w[at >> 6] >> (at & 63)) & 1 == 1 { slow = frost.edwards.add(slow, b) }
+        }
+        assert frost.edwards.eq_mask(frost.edwards.mul_base(k), slow) != 0
+        assert frost.edwards.eq_mask(frost.edwards.mul(b, k), slow) != 0
+        assert frost.edwards.eq_mask(frost.edwards.mul_vartime(b, k), slow) != 0
+        let both = frost.edwards.double_mul_base_vartime(x, q, k)
+        assert frost.edwards.eq_mask(both, frost.edwards.add(frost.edwards.mul(q, x), slow)) != 0
+        assert frost.edwards.is_torsion_free(slow)
+    }
+}
