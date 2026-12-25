@@ -27,6 +27,19 @@ BUDGET = {
         "point_eq": (0, ""), "times": (0, ""), "times_base": (0, ""),
         "Scalar.sub": (0, ""), "Scalar.eq": (0, ""),
     },
+    "p256": {
+        "lt": (0, ""),
+        "fp_mul": (0, ""), "fp_sqr": (0, ""), "fq_mul": (0, ""), "mmul": (0, ""),
+        "divsteps": (1, "the 60 steps"),
+        "minv": (2, "the 10 rounds; the limbs, where not unrolled"),
+        "fp_pow_sqrt": (2, "runs of squarings"), "fp_pow_c1": (1, "runs of squarings"),
+        "add": (0, ""), "double": (0, ""), "add_affine": (0, ""),
+        "times_16": (1, "the 4 doublings"),
+        "mul_base": (7, "the two passes over the digits, the 8 points of a row, the limb edges of a digit's place"),
+        "mul": (6, "windows, the 8 points of the table, the limb edges of a digit's place"),
+        "point_eq": (0, ""),
+        "Scalar.add": (0, ""), "Scalar.sub": (0, ""), "Scalar.mul": (0, ""), "Scalar.invert": (0, ""),
+    },
 }
 # blood/shares holds a copy of blood/p384 (sync-copies.sh): the same budget,
 # but for what it does not use yet (k G by the table, Scalar.eq), which the
