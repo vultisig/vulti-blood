@@ -1,0 +1,52 @@
+// The site rules in a loop of their own, for harness-quick's bin/hosts.rs: not
+// in blood/quick, so that no measuring changes the library that is measured
+// for what it leaves in memory (reports/handoff/cloud/BLOOD-SPEED.md).
+// harness-quick/bench-hosts.sh puts it beside a copy of the package.
+namespace quick.bench
+
+extern service Host {
+    fn psl_domain(name: [u8], mut out: [u8]) -> i64 = "vq_host_psl_domain";
+}
+
+layer List: quick.sites.Psl needs { Host } {
+    fn domain(name: str) -> Option<str> {
+        let out: [u8; 256] = [0; 256]
+        let n = Host.psl_domain(name, mut out)
+        if n < 0 || n > 256 { return .None }
+        quick.text.of_bytes(out[0..n.to_u64()])
+    }
+}
+
+/// `times` over: every line of `hosts` through one rule, and how long all the
+/// answers are. 1 normalize_host, 2 released_site, 3 site_of_login, 5
+/// clean_alt_hosts of all the lines for the first, 6 the list alone.
+@export("vqb_hosts")
+pub fn vqb_hosts(what: i64, hosts: [u8], times: u64) -> u64 {
+    let .Some(text) = quick.text.of_bytes(hosts) else { return 0 }
+    let list: Vec<str> = []
+    for l in std.text.split(text, "\n") { list.push(l.clone()) }
+    let sum: u64 = 0
+    provide { Host, List } {
+        for _ in 0..times {
+            if what == 5 {
+                for s in quick.sites.clean_alt_hosts(list[0], list) { sum = sum + s.len() }
+                continue
+            }
+            for h in list { sum = sum + one(what, h) }
+        }
+    }
+    sum
+}
+
+@inline
+fn one(what: i64, h: str) -> u64 needs { quick.sites.Psl } {
+    if what == 1 { return try { quick.sites.normalize_host(h)?.len() } catch { quick.sites.BadHost { .. } => 0 } }
+    let r = if what == 2 {
+        quick.sites.released_site(h)
+    } else if what == 3 {
+        quick.sites.site_of_login(h)
+    } else {
+        quick.sites.Psl.domain(h)
+    }
+    match r { .Some(s) => s.len(), .None => 0 }
+}

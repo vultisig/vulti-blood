@@ -7,7 +7,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 scratch=$1; shift
-[ $# -gt 0 ] || set -- dst step short_blob whole_code merge_passkey boundary extra_operation slot_key utf8
+[ $# -gt 0 ] || set -- dst step short_blob whole_code merge_passkey boundary extra_operation slot_key utf8 site_digits site_hex site_capital site_fourth site_group site_hundred site_space site_empty
 export VQ_PERCENT="${VQ_PERCENT:-2}" VQ_DYLIB=0
 edit() { # file, old, new: the old text must be there once
     python3 - "$src/$1" "$2" "$3" <<'PY'
@@ -34,6 +34,15 @@ for name in "$@"; do
 ' '' ;;
         slot_key) edit quick.blood 'fn Slot.wipe(mut s: Slot) { std.mem.volatile_zero(mut s.key) }' 'fn Slot.wipe(mut s: Slot) { s.tag = "" }' ;;
         utf8) edit sjson.blood 'whole = passed_over(src, at)' 'whole = std.json.scan_string_span(src, at, .Replace)' ;;
+        # The site rules' one look at each byte, and the addresses without vectors.
+        site_digits) edit sites.blood 'address: other || !letters,' 'address: other,' ;;
+        site_hex) edit sites.blood "number: from < b.len() && b[from] >= '0'" "number: from < b.len() && b[from] > '0'" ;;
+        site_capital) edit sites.blood '            capital = true' '' ;;
+        site_fourth) edit sites.blood 'n > 255 || front >= 3' 'n > 255 || front >= 2' ;;
+        site_group) edit sites.blood 'mut rest[..7 - head]' 'mut rest[..8 - head]' ;;
+        site_hundred) edit sites.blood 'if n >= 100 {' 'if n > 100 {' ;;
+        site_space) edit sites.blood 'b > 0x20 && b < 0x7F' 'b > 0x20' ;;
+        site_empty) edit sites.blood 'if i == from { empty = true }' '' ;;
         none) ;;
         *) echo "no such copy: $name" >&2; exit 2 ;;
     esac

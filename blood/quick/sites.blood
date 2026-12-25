@@ -32,20 +32,65 @@ pub const SHARED_HOSTING: [str; 12] = [
 /// The most alternate sites a login keeps.
 pub const MAX_ALT_HOSTS: u64 = 12
 
+/// What a host's bytes are, from one look at each.
+@derive(Copy) struct Look {
+    /// Labels between dots, none empty, of ASCII letters, digits and hyphens;
+    /// at most 253 bytes in all.
+    name: bool
+    /// Perhaps an IP address: digits and dots alone, or with a byte that no
+    /// name has. (Of what an address is written with, a name has all but `:`
+    /// and the brackets, and one without `:` is digits and dots.)
+    address: bool
+    dot: bool
+    /// The last label starts with a digit, as each number does.
+    number: bool
+    /// A capital, A to Z.
+    capital: bool
+}
+
+@overflow(wrap)
+fn look(b: [u8]) -> Look {
+    let from: u64 = 0
+    let empty = false
+    let letters = false
+    let capital = false
+    let other = false
+    for i in 0..b.len() {
+        let c = b[i]
+        if (c >= 'a' && c <= 'z') || c == '-' {
+            letters = true
+        } else if c == '.' {
+            if i == from { empty = true }
+            from = i + 1
+        } else if c >= 'A' && c <= 'Z' {
+            letters = true
+            capital = true
+        } else if c < '0' || c > '9' {
+            other = true
+        }
+    }
+    Look {
+        name: !other && !empty && from < b.len() && b.len() <= 253,
+        address: other || !letters,
+        dot: from > 0,
+        number: from < b.len() && b[from] >= '0' && b[from] <= '9',
+        capital,
+    }
+}
+
 /// Reduce a host name to the string that is hashed: sites.rs's
-/// `normalize_host`, step for step.
+/// `normalize_host`, step for step but for the steps that [`look`] shows to
+/// change nothing.
 pub fn normalize_host(host: str) -> str needs { Psl } fails { BadHost } {
     let t = trim(host)
     let cut: view str = if t.len() > 0 && t.byte(t.len() - 1) == '.' { t[0..t.len() - 1] } else { t }
-    let h = lowercase(cut)
-    let b: [u8] = h
+    let seen = look(cut)
     // IP literals have no registrable domain and must never go through the
     // suffix list, or 10.0.1.10 and 192.168.1.10 would share a slot.
-    let bare: [u8] = b
-    if b.len() >= 2 && b[0] == '[' && b[b.len() - 1] == ']' { bare = b[1..b.len() - 1] }
-    if ip(bare) is .Some(address) { return address }
-    if !valid_name(b) { fail BadHost {} }
-    if has_dot(b) && ends_in_number(h) {
+    if seen.address && address_of(cut) is .Some(address) { return address }
+    if !seen.name { fail BadHost {} }
+    let h: str = if seen.capital { lowercase(cut) } else { ascii(cut) }
+    if seen.dot && seen.number && ends_in_number(h) {
         return match ipv4(h) { .Some(v) => show_ipv4(v), .None => h }
     }
     let .Some(site) = Psl.domain(h) else { return h }
@@ -56,6 +101,13 @@ pub fn normalize_host(host: str) -> str needs { Psl } fails { BadHost } {
     if shared && !www { h } else { site }
 }
 
+/// The address `h` is, in brackets or not, as Rust writes it. Its letters may
+/// be capitals: they are read alike.
+fn address_of(h: str) -> Option<str> {
+    let b: [u8] = h
+    if b.len() >= 2 && b[0] == '[' && b[b.len() - 1] == ']' { ip(b[1..b.len() - 1]) } else { ip(b) }
+}
+
 /// The site of `host` as versions released before `SHARED_HOSTING` read it
 /// (`acme.okta.com` was `okta.com`). Never for finding a login. None for
 /// what they took for no host.
@@ -63,36 +115,12 @@ pub fn released_site(host: str) -> Option<str> needs { Psl } {
     let t = trim(host)
     let to = t.len()
     while to > 0 && t.byte(to - 1) == '.' { to = to - 1 }
-    let h = lowercase(t[0..to])
-    let b: [u8] = h
-    let bare: [u8] = b
-    if b.len() >= 2 && b[0] == '[' && b[b.len() - 1] == ']' { bare = b[1..b.len() - 1] }
-    if ip(bare) is .Some(address) { return .Some(address) }
-    if !valid_name(b) { return .None }
+    let cut: view str = t[0..to]
+    let seen = look(cut)
+    if seen.address && address_of(cut) is .Some(address) { return .Some(address) }
+    if !seen.name { return .None }
+    let h: str = if seen.capital { lowercase(cut) } else { ascii(cut) }
     match Psl.domain(h) { .Some(site) => .Some(site), .None => .Some(h) }
-}
-
-/// Labels between dots, none empty, of ASCII letters, digits and hyphens;
-/// at most 253 bytes in all.
-fn valid_name(b: [u8]) -> bool {
-    if b.len() == 0 || b.len() > 253 { return false }
-    let label: u64 = 0
-    for c in b {
-        if c == '.' {
-            if label == 0 { return false }
-            label = 0
-        } else if c == '-' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') {
-            label = label + 1
-        } else {
-            return false
-        }
-    }
-    label > 0
-}
-
-fn has_dot(b: [u8]) -> bool {
-    for c in b { if c == '.' { return true } }
-    false
 }
 
 /// Whether browsers take `host` (lowercase, no trailing dot) for an IPv4
@@ -113,23 +141,23 @@ pub fn ends_in_number(host: str) -> bool {
 /// the bytes that are left.
 fn ipv4(host: str) -> Option<u32> {
     let b: [u8] = host
-    let numbers: Vec<u64> = []
+    // The numbers before the last, in their places, and how many.
+    let front: u64 = 0
+    let v: u64 = 0
+    let small = true
     let from: u64 = 0
-    for i in 0..=b.len() {
-        if i == b.len() || b[i] == '.' {
-            numbers.push(ipv4_number(b[from..i])?)
+    for i in 0..b.len() {
+        if b[i] == '.' {
+            let n = ipv4_number(b[from..i])?
+            if n > 255 || front >= 3 { small = false } else { v = v | (n << (24 - 8 * front)) }
+            front = front + 1
             from = i + 1
         }
     }
-    let front = numbers.len() - 1
-    let last = numbers[front]
-    if front > 3 { return .None }
-    for i in 0..front { if numbers[i] > 255 { return .None } }
+    let last = ipv4_number(b[from..b.len()])?
     // 1 << (32 - 8 * front), front at most 3.
-    let limit: u64 = 4294967296 >> (8 * front)
-    if last >= limit { return .None }
-    let v = last
-    for i in 0..front { v = v | (numbers[i] << (24 - 8 * i)) }
+    if !small || front > 3 || last >= (4294967296u64 >> (8 * front)) { return .None }
+    v = v | last
     if v > 4294967295 { return .None }
     .Some(v.to_u32())
 }
@@ -209,6 +237,8 @@ pub fn check_rp_id(rp_id: str) -> Option<str> needs { Psl } {
 
 /// `s` without white space (Unicode's, as Rust's `trim`) at either end.
 pub fn trim(s: str) -> view str {
+    // Neither end is white space, as nearly always.
+    if s.len() > 0 && inked(s.byte(0)) && inked(s.byte(s.len() - 1)) { return s[0..s.len()] }
     let from: u64 = 0
     let to = s.len()
     while from < to {
@@ -224,6 +254,10 @@ pub fn trim(s: str) -> view str {
     s[from..to]
 }
 
+/// An ASCII character that is seen.
+@inline
+fn inked(b: u8) -> bool { b > 0x20 && b < 0x7F }
+
 pub fn is_white_space(c: u32) -> bool {
     (c >= 0x09 && c <= 0x0D) || c == 0x20 || c == 0x85 || c == 0xA0 || c == 0x1680
         || (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F
@@ -235,8 +269,12 @@ pub fn lowercase(s: str) -> str {
     let out = std.bytes.Bytes.with_capacity(s.len())
     let b: [u8] = s
     for c in b { out.push_byte(if c >= 'A' && c <= 'Z' { c + 32 } else { c }) }
-    out.to_str() ?? ""
+    try { move out.into_str()? } catch { std.Malformed { .. } => "" }
 }
+
+/// A `str` of its own of text that is ASCII; a short one takes no block.
+@inline
+fn ascii(b: [u8]) -> str { try { std.bytes.to_str_ascii(b)? } catch { std.Malformed { .. } => "" } }
 
 // ---------------------------------------------------------- IP addresses
 
@@ -247,9 +285,8 @@ fn ip(s: [u8]) -> Option<str> {
         if at == s.len() { return .Some(show_ipv4(v)) }
     }
     at = 0
-    if read_ipv6(s, mut at) is .Some(groups) {
-        if at == s.len() { return .Some(show_ipv6(groups)) }
-    }
+    let groups: [u32; 8] = [0; 8]
+    if read_ipv6(s, mut at, mut groups) && at == s.len() { return .Some(show_ipv6(groups)) }
     .None
 }
 
@@ -291,58 +328,78 @@ fn read_ipv4(s: [u8], mut at: u64) -> Option<u32> {
     .Some(v)
 }
 
-/// Groups between colons, `limit` at most, the last two perhaps written as
-/// an IPv4 address: the groups, and whether they were.
-fn read_groups(s: [u8], mut at: u64, limit: u64) -> (Vec<u32>, bool) {
-    let out: Vec<u32> = []
+/// Groups between colons into `out`, as many as it has room for at most, the
+/// last two perhaps written as an IPv4 address: how many, and whether they
+/// were.
+fn read_groups(s: [u8], mut at: u64, mut out: [u32]) -> (u64, bool) {
+    let limit = out.len()
     for n in 0..limit {
         // There must be at least two groups left for an IPv4 address.
         if n + 1 < limit {
             let i = at
             if n == 0 || read_char(s, mut i, ':') {
                 if read_ipv4(s, mut i) is .Some(v) {
-                    out.push(v / 65536)
-                    out.push(v % 65536)
+                    out[n] = v / 65536
+                    out[n + 1] = v % 65536
                     at = i
-                    return (out, true)
+                    return (n + 2, true)
                 }
             }
         }
         let i = at
-        if n > 0 && !read_char(s, mut i, ':') { return (out, false) }
-        let .Some(g) = read_number(s, mut i, 16, 4, true, 65535) else { return (out, false) }
-        out.push(g)
+        if n > 0 && !read_char(s, mut i, ':') { return (n, false) }
+        let .Some(g) = read_number(s, mut i, 16, 4, true, 65535) else { return (n, false) }
+        out[n] = g
         at = i
     }
-    (out, false)
+    (limit, false)
 }
 
-fn read_ipv6(s: [u8], mut at: u64) -> Option<Vec<u32>> {
+/// The eight groups into `out`, which is all zeros; whether there are.
+fn read_ipv6(s: [u8], mut at: u64, mut out: [u32; 8]) -> bool {
     let i = at
     // The front part: the whole address, or up to the first `::`.
-    let head = read_groups(s, mut i, 8)
-    let groups = head.0.clone()
-    if groups.len() < 8 {
+    let (head, short) = read_groups(s, mut i, mut out[..])
+    if head < 8 {
         // An IPv4 part is not allowed before `::`.
-        if head.1 { return .None }
-        if !read_char(s, mut i, ':') || !read_char(s, mut i, ':') { return .None }
+        if short { return false }
+        if !read_char(s, mut i, ':') || !read_char(s, mut i, ':') { return false }
         // `::` stands for at least one group.
-        let tail = read_groups(s, mut i, 8 - (groups.len() + 1))
-        while groups.len() < 8 - tail.0.len() { groups.push(0) }
-        for g in tail.0 { groups.push(g) }
+        let rest: [u32; 8] = [0; 8]
+        let (tail, _) = read_groups(s, mut i, mut rest[..7 - head])
+        for k in 0..tail { out[8 - tail + k] = rest[k] }
     }
     at = i
-    .Some(groups)
+    true
 }
 
+/// The longest address there is, 45 bytes, and room to spare.
+fn written() -> std.bytes.Bytes { std.bytes.Bytes.with_capacity(48) }
+
+fn done(move out: std.bytes.Bytes) -> str { try { move out.into_str()? } catch { std.Malformed { .. } => "" } }
+
 fn show_ipv4(v: u32) -> str {
-    "${v / 16777216}.${v / 65536 % 256}.${v / 256 % 256}.${v % 256}"
+    let out = written()
+    put_ipv4(v, mut out)
+    done(move out)
+}
+
+fn put_ipv4(v: u32, mut out: std.bytes.Bytes) {
+    for k in 0..4u32 {
+        if k > 0 { out.push_byte('.') }
+        let n = ((v >> (24 - 8 * k)) & 255).to_u8()
+        if n >= 100 { out.push_byte('0' + n / 100) }
+        if n >= 10 { out.push_byte('0' + n / 10 % 10) }
+        out.push_byte('0' + n % 10)
+    }
 }
 
 fn show_ipv6(g: [u32]) -> str {
+    let out = written()
     if g[0] == 0 && g[1] == 0 && g[2] == 0 && g[3] == 0 && g[4] == 0 && g[5] == 65535 {
-        let v4 = show_ipv4(g[6] * 65536 + g[7])
-        return "::ffff:$v4"
+        out.push_str("::ffff:")
+        put_ipv4(g[6] * 65536 + g[7], mut out)
+        return done(move out)
     }
     // The longest run of zeros, the first of two as long, is `::`.
     let start: u64 = 0
@@ -355,14 +412,17 @@ fn show_ipv6(g: [u32]) -> str {
             start = i + 1 - run
         }
     }
-    if len < 2 { return show_groups(g) }
-    let before = show_groups(g[..start])
-    let after = show_groups(g[start + len..])
-    "$before::$after"
+    if len < 2 {
+        put_groups(g, mut out)
+    } else {
+        put_groups(g[..start], mut out)
+        out.push_str("::")
+        put_groups(g[start + len..], mut out)
+    }
+    done(move out)
 }
 
-fn show_groups(g: [u32]) -> str {
-    let out = std.bytes.Bytes.new()
+fn put_groups(g: [u32], mut out: std.bytes.Bytes) {
     for i in 0..g.len() {
         if i > 0 { out.push_byte(':') }
         // Hex, without zeros in front.
@@ -374,5 +434,4 @@ fn show_groups(g: [u32]) -> str {
             shift = shift - 4
         }
     }
-    out.to_str() ?? ""
 }
