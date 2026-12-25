@@ -7,7 +7,8 @@
 //! vault's entries the first time), `lock`, `clock`, `frame` (a message of the
 //! agent's, in hex), `fill` (a page asks), `filled` (the extension reports),
 //! `end`, `choice` and `yes` (what the user answers from now on), and what the
-//! user and other devices do: `save`, `propose`, `alts`, `resolve`. Each op
+//! user and other devices do: `save`, `typed` (another password), `propose`, `alts`,
+//! `resolve`. Each op
 //! gives the answer (`a`), the whole vault (`v`), the pending saves (`p`), the
 //! access (`g`) and what the user was asked (`asked`).
 //!

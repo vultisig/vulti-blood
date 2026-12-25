@@ -64,7 +64,11 @@ pub fn entry(o: &Value) -> Entry {
         created_at: n("created"),
         updated_at: n("updated"),
         deleted: o["deleted"] == true,
-        password_history: texts(&o["history"]).into_iter().map(|password| PastPassword { password, replaced_at: 1 }).collect(),
+        password_history: texts(&o["history"]).into_iter().enumerate().map(|(i, password)| PastPassword { password, replaced_at: 100 - i as u64 }).collect(),
+        // Only on what is proposed: an edit of the login named so, one that keeps its password, an agent's new password.
+        edit_of: o["edit"].as_str().map(str::to_owned),
+        keeps_password: o["keeps"] == true,
+        agent_change: o["agent"] == true,
         login_url: o["page"].as_str().map(str::to_owned),
         retired_at: n("retired"),
         label: text(o, "label").into(),
@@ -130,6 +134,7 @@ impl World {
             username: p.username.clone(),
             password: Zeroizing::new(p.password.clone()),
             edit: p.edit_of.is_some(),
+            keeps_password: p.keeps_password,
             saved_at: p.updated_at,
             matches: matches(s, p),
             retire: false,
@@ -163,7 +168,9 @@ impl World {
         let p = s.waiting.remove(i);
         if let Some(old) = keep.and_then(|id| s.entries.iter().find(|e| e.id == id)).cloned() {
             let mut e = old.clone();
-            e.password = p.password.clone();
+            if !p.keeps_password {
+                e.password = p.password.clone();
+            }
             e.updated_at = now.max(old.updated_at + 1);
             e.carry_password_history(&old, now);
             self.save(e);
@@ -276,6 +283,15 @@ impl World {
             "yes" => self.yes = op["yes"].as_bool(),
             "save" => self.save(entry(&op["entry"])),
             "propose" => self.propose(entry(&op["entry"])),
+            "typed" => {
+                let now = self.now / 1000;
+                if let Some(e) = self.session().and_then(|s| s.entries.iter_mut().find(|e| e.id == op["id"] && !e.password.is_empty())) {
+                    let old = e.clone();
+                    e.password = text(op, "password").into();
+                    e.updated_at = now.max(old.updated_at + 1);
+                    e.carry_password_history(&old, now);
+                }
+            }
             "alts" => {
                 if let Some(e) = self.session().and_then(|s| s.entries.iter_mut().find(|e| e.id == op["id"])) {
                     e.alt_hosts = clean_alt_hosts(&e.host, &texts(&op["alts"]));
@@ -291,7 +307,7 @@ impl World {
             Some(s) => {
                 let pending = s.waiting.iter().zip(&s.records).map(|(p, n)| {
                     json!({"record": format!("record-{n}"), "host": p.host, "username": p.username, "password": p.password,
-                        "saved": p.updated_at, "agent": p.agent_change, "matches": matches(s, p)})
+                        "saved": p.updated_at, "agent": p.agent_change, "keeps": p.keeps_password, "matches": matches(s, p)})
                 });
                 (s.entries.iter().map(shown).collect(), pending.collect())
             }

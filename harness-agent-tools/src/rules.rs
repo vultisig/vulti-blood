@@ -27,6 +27,15 @@ pub struct Rules {
     /// Whose each password a rotation made is: the login it was begun for, and
     /// any the user (never the agent) kept it for.
     made_for: BTreeMap<String, BTreeSet<String>>,
+    /// The passwords each allowed login has had since the user gave the access: its history keeps them all, whatever
+    /// the agent does.
+    since: BTreeMap<String, BTreeSet<String>>,
+    /// New passwords given to a page: how often with no word of it yet, and whether one took it.
+    at_page: BTreeMap<String, (u32, bool)>,
+    new_of: BTreeMap<String, String>,
+    newest: String,
+    /// What waited after the last op.
+    waited: Vec<Value>,
     grant: bool,
     pub fills: u64,
     pub confirmed: u64,
@@ -72,7 +81,9 @@ impl Rules {
         }
         let said = &out["a"]["result"]["structuredContent"];
         if let (Some(rotation), Some(login)) = (said["rotation_id"].as_str(), said["login_id"].as_str()) {
-            self.of.insert(rotation.into(), login.into());
+            if self.of.insert(rotation.into(), login.into()).is_none() {
+                self.newest = rotation.into();
+            }
             if tool == "vulti_start_rotation" {
                 let new = out["p"].as_array().into_iter().flatten().filter(|p| p["agent"] == true);
                 for p in new.map(|p| text(p, "password")).filter(|p| p.starts_with('«')) {
@@ -106,6 +117,7 @@ impl Rules {
         } else if tool == "vulti_request_access" && out["a"]["result"]["isError"] == false || !self.grant {
             self.grant = true;
             self.yes.clear();
+            self.since = out["g"][1].as_array().into_iter().flatten().filter_map(Value::as_str).map(|id| (id.to_owned(), BTreeSet::new())).collect();
             let ids = out["g"][1].as_array().into_iter().flatten().filter_map(Value::as_str);
             self.allowed = ids.map(|id| (id.to_owned(), self.users.get(id).cloned().unwrap_or_default())).collect();
             for (id, site) in &self.stays {
@@ -114,6 +126,7 @@ impl Rules {
                 }
             }
         }
+        self.kept(op, out)?;
         // To the agent: never a password.
         if text(op, "op") == "frame" {
             if let Some(p) = self.secrets.iter().find(|p| raw.contains(p.as_str())) {
@@ -138,12 +151,62 @@ impl Rules {
             if !self.yes.contains(&site) && !self.allowed.get(login).is_some_and(|s| s.contains(&site)) {
                 return Err(format!("a login's fill on {site}, another login's site"));
             }
+            if let Some(new) = out["a"]["new"].as_str().filter(|p| !p.is_empty()) {
+                self.at_page.entry(new.into()).or_default().0 += 1;
+                self.new_of.insert(text(&out["a"], "rotation").into(), new.into());
+            }
             for p in ["current", "new"].map(|k| text(&out["a"], k)) {
                 if self.made_for.get(p).is_some_and(|whose| !whose.contains(login)) {
                     return Err("a fill with the new password of another login".into());
                 }
             }
         }
+        Ok(())
+    }
+
+    /// Nothing the agent does loses a password a site may have: not one a login had since the user gave the access, nor
+    /// one that waits and that a page may have had.
+    fn kept(&mut self, op: &Value, out: &Value) -> Result<(), String> {
+        let what = text(op, "op");
+        if what == "filled" {
+            let rotation = Some(text(op, "rotation")).filter(|r| *r != "«R*»").unwrap_or(&self.newest);
+            if let Some(at) = self.new_of.get(rotation).and_then(|p| self.at_page.get_mut(p)) {
+                // Of a fill there was: one of none says nothing.
+                if at.0 > 0 && op["report"]["new"].as_u64().unwrap_or(0) > 0 {
+                    at.1 = true;
+                }
+                if op["report"]["after"].is_null() {
+                    at.0 = at.0.saturating_sub(1);
+                }
+            }
+        }
+        let Some(logins) = out["v"].as_array() else { return Ok(()) };
+        let has = |e: &Value| -> BTreeSet<String> {
+            let past = e["history"].as_array().into_iter().flatten().filter_map(Value::as_str);
+            past.chain([text(e, "password")]).filter(|p| !p.is_empty()).map(str::to_owned).collect()
+        };
+        let agents = matches!(what, "frame" | "fill" | "end");
+        for e in logins {
+            let Some(since) = self.since.get_mut(text(e, "id")) else { continue };
+            let has = has(e);
+            if agents && !since.is_subset(&has) {
+                return Err("the agent pushed a password out of a login's history".into());
+            }
+            since.retain(|p| has.contains(p));
+            since.extend(Some(text(e, "password").to_owned()).filter(|p| !p.is_empty()));
+        }
+        let waits: Vec<Value> = out["p"].as_array().cloned().unwrap_or_default();
+        if agents {
+            let all: BTreeSet<String> = logins.iter().flat_map(has).chain(waits.iter().map(|p| text(p, "password").to_owned())).collect();
+            for p in self.waited.iter().filter(|p| !all.contains(text(p, "password")) && p["keeps"] != true) {
+                let password = text(p, "password");
+                let free = self.made_for.contains_key(password) && self.at_page.get(password).is_none_or(|(n, took)| *n == 0 && !took);
+                if !free {
+                    return Err("the agent threw away a password a page may have had".into());
+                }
+            }
+        }
+        self.waited = waits;
         Ok(())
     }
 }

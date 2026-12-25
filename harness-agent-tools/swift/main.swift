@@ -22,14 +22,18 @@ func entry(_ o: JSON) -> Entry {
     func s(_ k: String) -> String { o[k] as? String ?? "" }
     func n(_ k: String) -> UInt64 { (o[k] as? NSNumber)?.uint64Value ?? 0 }
     let second = o["second"] as? [String]
-    return Entry(id: s("id"), host: s("host"), username: s("username"), password: s("password"), notes: s("notes"),
+    var e = Entry(id: s("id"), host: s("host"), username: s("username"), password: s("password"), notes: s("notes"),
                  quick: o["quick"] as? Bool ?? false, createdAt: n("created"), updatedAt: n("updated"), deleted: o["deleted"] as? Bool ?? false,
                  totp: s("totp").isEmpty ? nil : try! totpFromSecret(secret: s("totp"), issuer: "i", account: "a"),
                  passkey: o["passkey"] as? Bool == true ? Passkey(rpId: "x.example", credentialId: Data([0]), userHandle: Data([0]), userName: "u", privateKey: Data([0])) : nil,
-                 passwordHistory: (o["history"] as? [String] ?? []).map { PastPassword(password: $0, replacedAt: 1) },
+                 passwordHistory: (o["history"] as? [String] ?? []).enumerated().map { PastPassword(password: $1, replacedAt: UInt64(100 - $0)) },
                  item: s("item").isEmpty ? nil : Item(kind: s("item"), title: "t", fields: [:]),
                  loginUrl: o["page"] as? String, retiredAt: n("retired"), secondFactor: second.map { SecondFactor(method: $0[0], detail: $0[1]) },
                  label: s("label"), altHosts: cleanAltHosts(host: s("host"), alt: o["alts"] as? [String] ?? []))
+    e.editOf = o["edit"] as? String
+    e.keepsPassword = o["keeps"] as? Bool ?? false
+    e.agentChange = o["agent"] as? Bool ?? false
+    return e
 }
 
 func shown(_ e: Entry) -> JSON {
@@ -41,7 +45,7 @@ func shown(_ e: Entry) -> JSON {
 }
 
 func shown(_ p: PendingSave) -> JSON {
-    ["record": p.record, "host": p.host, "username": p.username, "password": p.password, "saved": p.savedAt, "agent": p.agentChange, "matches": p.matches]
+    ["record": p.record, "host": p.host, "username": p.username, "password": p.password, "saved": p.savedAt, "agent": p.agentChange, "keeps": p.keepsPassword, "matches": p.matches]
 }
 
 setvbuf(stdout, nil, _IOFBF, 1 << 16)
@@ -79,6 +83,13 @@ while let line = readLine() {
     case "yes": w.yes = op["yes"] as? Bool
     case "save": try await w.session?.save(entry(op["entry"] as! JSON))
     case "propose": _ = try await w.session?.propose(entry(op["entry"] as! JSON))
+    case "typed":
+        if let s = w.session, let e = await s.contents.entries.first(where: { $0.id == op["id"] as? String }), !e.password.isEmpty {
+            var x = e
+            x.password = op["password"] as! String
+            x.updatedAt = max(VaultOps.now(), e.updatedAt + 1)
+            try await s.save(withPasswordHistory(previous: e, edited: x, now: VaultOps.now()))
+        }
     case "alts":
         if let s = w.session, var e = await s.contents.entries.first(where: { $0.id == op["id"] as? String }) {
             e.altHosts = cleanAltHosts(host: e.host, alt: op["alts"] as! [String])

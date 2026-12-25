@@ -11,6 +11,6 @@ base = []
 
 [dependencies]
 # The tools under test, against runners from APPS_COMMIT's "rule".
-vulti-core = { git = "https://github.com/vultisig/vulti-blood", rev = "c21eef6750d3ccf1b963dc0706780525cc2b019c" }
+vulti-core = { git = "https://github.com/vultisig/vulti-blood", rev = "3f9efa11f2c7d9ce84c0684632afe627e70435d5" }
 serde_json = "1"
 zeroize = "1"

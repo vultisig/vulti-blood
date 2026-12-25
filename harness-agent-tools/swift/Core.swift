@@ -52,7 +52,7 @@ actor VaultSession {
     func propose(_ e: Entry) throws -> VaultContents {
         records += 1
         waiting.append(PendingSave(record: "record-\(records)", host: e.host, username: e.username, password: e.password, notes: e.notes,
-                                   editOf: e.editOf, secondFactor: nil, keepsPassword: false, savedAt: e.updatedAt, matches: [], agentChange: e.agentChange))
+                                   editOf: e.editOf, secondFactor: nil, keepsPassword: e.keepsPassword, savedAt: e.updatedAt, matches: [], agentChange: e.agentChange))
         return contents
     }
 
@@ -60,7 +60,7 @@ actor VaultSession {
         waiting.removeAll { $0.record == p.record }
         if case .update(let id) = how, let e = all.first(where: { $0.id == id }) {
             var x = e
-            x.password = p.password
+            if !p.keepsPassword { x.password = p.password }
             x.updatedAt = max(VaultOps.now(), e.updatedAt + 1)
             try save(withPasswordHistory(previous: e, edited: x, now: VaultOps.now()))
         }

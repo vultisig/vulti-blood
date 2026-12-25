@@ -1,4 +1,5 @@
-//! threeway RUNNERS SESSIONS SEED [swift|kotlin|both] : random sessions over the core and the apps' own code.
+//! threeway RUNNERS SESSIONS SEED [swift|kotlin|both|core] : random sessions over the core and the apps' own code.
+//! core: the core alone, held to the rules of `rules.rs`.
 
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -70,10 +71,10 @@ fn main() {
     let which = a.get(4).map_or("both", |s| s);
     let mut core = Side::core();
     let mut others = Vec::new();
-    if which != "kotlin" {
+    if which == "swift" || which == "both" {
         others.push(("swift", Side::swift(runners)));
     }
-    if which != "swift" {
+    if which == "kotlin" || which == "both" {
         others.push(("kotlin", Side::kotlin(runners)));
     }
     let mut kinds: BTreeMap<String, (u64, String)> = BTreeMap::new();
@@ -86,7 +87,8 @@ fn main() {
         let mut s = Session::new(seed.wrapping_mul(1_000_003).wrapping_add(n));
         let mut first = s.start();
         first.reverse();
-        let length = first.len() + 10 + s.rng.below(50);
+        // Some long enough to fill a history.
+        let length = first.len() + 10 + s.rng.below(50) + if s.rng.one_in(10) { 100 } else { 0 };
         let mut live = vec![true; others.len()];
         let mut rules_kept = Rules::default();
         let mut log: Vec<String> = Vec::new();
@@ -133,7 +135,7 @@ fn main() {
                     e.0 += 1;
                 }
             }
-            if !live.iter().any(|l| *l) {
+            if !live.is_empty() && !live.iter().any(|l| *l) {
                 break;
             }
         }

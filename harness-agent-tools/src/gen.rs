@@ -37,13 +37,15 @@ pub struct Session {
     queue: Vec<(Value, Option<String>)>,
     /// Where each login is, as far as the ops say.
     hosts: Vec<String>,
+    /// And whose, as it was made.
+    users: Vec<String>,
 }
 
 impl Session {
     pub fn new(seed: u64) -> Self {
         let mut rng = Rng(seed);
         let odd = rng.one_in(3);
-        Self { rng, ids: 0, vault_b: false, locked: true, vaults: [false; 2], odd, queue: Vec::new(), hosts: Vec::new() }
+        Self { rng, ids: 0, vault_b: false, locked: true, vaults: [false; 2], odd, queue: Vec::new(), hosts: Vec::new(), users: Vec::new() }
     }
 
     pub fn entry(&mut self) -> Value {
@@ -56,7 +58,8 @@ impl Session {
             e["totp"] = "JBSWY3DPEHPK3PXP".into();
         }
         if r.one_in(3) {
-            e["history"] = json!(["earlier-Password-1", "earlier-Password-2"][..1 + r.below(2)]);
+            let n = if r.one_in(4) { 7 + r.below(4) } else { 1 + r.below(2) };
+            e["history"] = (1..=n).map(|i| format!("earlier-Password-{i}")).collect::<Vec<_>>().into();
         }
         if r.one_in(4) {
             e["page"] = r.of(&["https://shop.example/login", "https://evil.example/login", "https://me.github.io/in?sid=99999999999", "junk"]).into();
@@ -68,6 +71,7 @@ impl Session {
             e["second"] = json!(["sms", "+1 555 0100"]);
         }
         self.hosts.push(crate::world::text(&e, "host").into());
+        self.users.push(crate::world::text(&e, "username").into());
         match r.below(16) {
             0 => e["retired"] = 1_650_000_000.into(),
             1 => e["deleted"] = true.into(),
@@ -196,10 +200,38 @@ impl Session {
         self.queue.extend(ops);
     }
 
+    /// One login's password changed again and again, the user changing it too now and then.
+    fn rounds(&mut self) {
+        let i = self.rng.below(self.ids);
+        let id = format!("e{:030}", i + 1);
+        let mut ops = Vec::new();
+        for n in 0..4 + self.rng.below(24) {
+            ops.push((json!({"op": "clock", "add": 1000}), None));
+            if self.rng.one_in(3) {
+                ops.push((json!({"op": "typed", "id": id, "password": format!("typed-Password-{}-{n}", self.rng.below(1000))}), None));
+                continue;
+            }
+            ops.push(self.tool("vulti_start_rotation", json!({"login_id": id})));
+            ops.push(self.tool("vulti_arm_fill", json!({"rotation_id": "«R*»", "form": "change"})));
+            ops.push((json!({"op": "fill", "host": self.hosts[i]}), None));
+            ops.push((json!({"op": "filled", "rotation": "«R*»", "report": {"username": false, "current": true, "new": 2, "code": false}}), None));
+            let end = self.rng.of(&["vulti_commit_rotation", "vulti_commit_rotation", "vulti_commit_rotation", "vulti_abort_rotation"]);
+            ops.push(self.tool(end, json!({"rotation_id": "«R*»"})));
+            if self.rng.one_in(20) {
+                ops.push(self.tool("vulti_request_access", json!({"reason": "again"})));
+            }
+        }
+        ops.reverse();
+        self.queue.extend(ops);
+    }
+
     /// The next op.
     pub fn next(&mut self) -> (Value, Option<String>) {
         if self.queue.is_empty() && self.rng.one_in(8) {
             self.flow();
+        }
+        if self.queue.is_empty() && self.rng.one_in(100) {
+            self.rounds();
         }
         if let Some(op) = self.queue.pop() {
             return op;
@@ -224,11 +256,25 @@ impl Session {
             5 => plain(json!({"op": "yes", "yes": ([Value::Bool(true), Value::Bool(false), Value::Null][self.rng.below(3)])})),
             6 | 7 => self.tool("vulti_request_access", json!({"reason": "again"})),
             8 => {
+                let of = self.rng.below(self.ids);
                 let mut e = self.entry();
-                if self.rng.one_in(2) {
-                    e["agent"] = true.into();
+                let propose = !self.rng.one_in(3);
+                if propose {
+                    if !self.rng.one_in(4) {
+                        // For a login there is.
+                        (e["host"], e["username"]) = (self.hosts[of].clone().into(), self.users[of].clone().into());
+                    }
+                    match self.rng.below(4) {
+                        0 | 1 => e["agent"] = true.into(),
+                        2 => {
+                            e["edit"] = e["username"].clone();
+                            e["keeps"] = self.rng.one_in(2).into();
+                        }
+                        _ => {}
+                    }
+                    e["password"] = format!("proposed-Password-{}", self.ids).into();
                 }
-                plain(json!({"op": if self.rng.one_in(2) { "propose" } else { "save" }, "entry": e}))
+                plain(json!({"op": if propose { "propose" } else { "save" }, "entry": e}))
             }
             9 => {
                 let id = self.id();

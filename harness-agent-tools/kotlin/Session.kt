@@ -60,7 +60,7 @@ class VaultSession(val slot: Slot, start: List<Entry>, private val clock: () -> 
 
     fun propose(e: Entry): Contents {
         if (closed) throw LockedException()
-        waiting += PendingSave("record-${++records}", e.host, e.username, e.password, e.notes, e.editOf, null, false, e.updatedAt,
+        waiting += PendingSave("record-${++records}", e.host, e.username, e.password, e.notes, e.editOf, null, e.keepsPassword, e.updatedAt,
             emptyList(), agentChange = e.agentChange)
         return contents
     }
@@ -70,7 +70,7 @@ class VaultSession(val slot: Slot, start: List<Entry>, private val clock: () -> 
         waiting.removeAll { it.record == pending.record }
         if (resolution is SaveResolution.Update) {
             val e = all.firstOrNull { it.id == resolution.entryId } ?: return
-            put(withPasswordHistory(e, e.copy(password = pending.password, updatedAt = maxOf(now(), e.updatedAt + 1u)), now()))
+            put(withPasswordHistory(e, e.copy(password = if (pending.keepsPassword) e.password else pending.password, updatedAt = maxOf(now(), e.updatedAt + 1u)), now()))
         }
     }
 

@@ -25,10 +25,11 @@ private fun entry(o: JsonObject): Entry {
     return Entry(s("id"), s("host"), s("username"), s("password"), s("notes"), o["quick"] == true, n("created"), n("updated"), o["deleted"] == true,
         totp = s("totp").ifEmpty { null }?.let { totpFromSecret(it, "i", "a") },
         passkey = if (o["passkey"] == true) Passkey("x.example", ByteArray(1), ByteArray(1), "u", "", ByteArray(1)) else null,
-        passwordHistory = (o["history"] as? List<String>).orEmpty().map { PastPassword(it, 1uL) },
+        passwordHistory = (o["history"] as? List<String>).orEmpty().mapIndexed { i, p -> PastPassword(p, (100 - i).toULong()) },
         item = s("item").ifEmpty { null }?.let { Item(it, "t", emptyMap()) },
         loginUrl = o["page"] as? String, retiredAt = n("retired"), secondFactor = second?.let { SecondFactor(it[0], it[1]) },
-        label = s("label"), altHosts = cleanAltHosts(s("host"), (o["alts"] as? List<String>).orEmpty()))
+        label = s("label"), altHosts = cleanAltHosts(s("host"), (o["alts"] as? List<String>).orEmpty()),
+        editOf = o["edit"] as? String, keepsPassword = o["keeps"] == true, agentChange = o["agent"] == true)
 }
 
 private fun shown(e: Entry): JsonObject = mapOf("id" to e.id, "host" to e.host, "username" to e.username, "password" to e.password, "notes" to e.notes,
@@ -37,7 +38,7 @@ private fun shown(e: Entry): JsonObject = mapOf("id" to e.id, "host" to e.host, 
     "label" to e.label, "alts" to e.altHosts, "item" to e.item?.let { mapOf("kind" to it.kind, "title" to it.title, "fields" to it.fields.toSortedMap()) })
 
 private fun shown(p: PendingSave): JsonObject = mapOf("record" to p.record, "host" to p.host, "username" to p.username, "password" to p.password,
-    "saved" to p.savedAt.toLong(), "agent" to p.agentChange, "matches" to p.matches)
+    "saved" to p.savedAt.toLong(), "agent" to p.agentChange, "keeps" to p.keepsPassword, "matches" to p.matches)
 
 @Suppress("UNCHECKED_CAST")
 fun main() {
@@ -75,6 +76,9 @@ fun main() {
             "yes" -> w.yes = op["yes"] as? Boolean
             "save" -> w.session?.save(entry(op["entry"] as JsonObject))
             "propose" -> w.session?.propose(entry(op["entry"] as JsonObject))
+            "typed" -> w.session?.let { s -> s.entry(op["id"] as String)?.takeIf { it.password.isNotEmpty() }?.let {
+                val t = (w.now / 1000).toULong()
+                s.save(withPasswordHistory(it, it.copy(password = op["password"] as String, updatedAt = maxOf(t, it.updatedAt + 1u)), t)) } }
             "alts" -> w.session?.let { s -> s.entry(op["id"] as String)?.let { s.save(it.copy(altHosts = cleanAltHosts(it.host, op["alts"] as List<String>))) } }
             "resolve" -> w.session?.let { s ->
                 s.contents.pending.firstOrNull { it.record == op["record"] }?.let { p ->
