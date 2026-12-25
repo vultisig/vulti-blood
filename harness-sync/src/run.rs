@@ -16,9 +16,10 @@ pub fn env(name: &str, default: u64) -> u64 {
 #[derive(Default)]
 pub struct Tally {
     pub case: u64,
+    ran: u64,
     compared: u64,
     mismatches: u64,
-    bad: Vec<String>,
+    pub bad: Vec<String>,
     notes: BTreeMap<String, u64>,
 }
 
@@ -35,6 +36,10 @@ impl Tally {
                 self.notes.insert(what.into(), n);
             }
         }
+    }
+
+    pub fn counted(&self, what: &str) -> u64 {
+        self.notes.get(what).copied().unwrap_or(0)
     }
 
     pub fn fail(&mut self, what: &str, detail: String) {
@@ -73,6 +78,7 @@ pub fn run<S>(
     let seed = base ^ salt;
     let cases = env("VY_CASES", (cases * env("VY_PERCENT", 100)).div_ceil(100));
     let first = env("VY_FIRST", 0);
+    let stop = env("VY_STOP", u64::MAX);
     let threads = env("VY_THREADS", 4).min(cases.max(1));
     let next = std::sync::atomic::AtomicU64::new(first);
     let start = std::time::Instant::now();
@@ -84,8 +90,14 @@ pub fn run<S>(
                     let mut tally = Tally::default();
                     let mut st = state(&mut Rng::for_case(seed ^ 0x7374_6174_65, 0));
                     loop {
+                        // VY_STOP: enough mismatches, for a copy that is broken.
+                        if tally.mismatches >= stop {
+                            return tally;
+                        }
+                        tally.ran += 1;
                         let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                         if i >= first + cases {
+                            tally.ran -= 1;
                             return tally;
                         }
                         tally.case = i;
@@ -98,6 +110,7 @@ pub fn run<S>(
     });
     let mut sum = Tally::default();
     for t in tallies {
+        sum.ran += t.ran;
         sum.compared += t.compared;
         sum.mismatches += t.mismatches;
         sum.bad.extend(t.bad);
@@ -107,7 +120,8 @@ pub fn run<S>(
     }
     let notes: Vec<String> = sum.notes.iter().map(|(w, n)| format!("{w}={n}")).collect();
     println!(
-        "{name}: cases={cases} compared={} mismatches={} seed={base:#x} first={first} seconds={:.1}\n    {}",
+        "{name}: cases={} compared={} mismatches={} seed={base:#x} first={first} seconds={:.1}\n    {}",
+        sum.ran,
         sum.compared,
         sum.mismatches,
         start.elapsed().as_secs_f64(),

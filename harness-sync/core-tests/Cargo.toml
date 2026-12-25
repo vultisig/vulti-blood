@@ -1,0 +1,33 @@
+# EXPERIMENT (reports/crypto/sync.md): vulti-core's own tests of sync.rs, run
+# against a `vulti_core` that is the real one but for one thing: every
+# `reconcile` and `resolve` also runs in Blood, and must give the same.
+# ../core-tests.py copies the tests here from cargo's checkout of the core.
+[package]
+name = "vy-core-tests"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "vulti_core"
+
+[workspace]
+
+[dependencies]
+real = { package = "vulti-core", git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
+vy-sync = { path = ".." }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rand_core = "=0.10.1"
+hex = "=0.4.3"
+sha2 = "=0.11.3"
+p256 = { version = "=0.14.0", features = ["arithmetic", "ecdsa"] }
+p384 = { version = "=0.14.0", features = ["arithmetic", "ecdsa", "serde"] }
+chacha20poly1305 = "=0.10.1"
+hkdf = "=0.13.0"
+hmac = "0.13"
+sha1 = "0.11"
+curve25519-dalek = { version = "=5.1.0", default-features = false, features = ["alloc", "serde"] }
+
+[profile.release]
+opt-level = 3

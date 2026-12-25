@@ -22,7 +22,8 @@ const TRIES: u64 = 400;
 pub enum Op {
     Reconcile,
     Copies,
-    /// `reconcile_merging` of this entry by [`joined_notes`].
+    /// `reconcile_merging` of this entry by [`joined_notes`], or by the
+    /// caller's merge inside [`merging`].
     Merging(String),
     Resolve(String, Resolution),
 }
@@ -41,6 +42,13 @@ thread_local! {
     static MERGER: RefCell<Option<Merger>> = const { RefCell::new(None) };
 }
 
+fn merged(newest: &Entry, others: &[Entry]) -> Option<Entry> {
+    MERGER.with(|m| match &*m.borrow() {
+        Some(f) => f(newest, others),
+        None => joined_notes(newest, others),
+    })
+}
+
 /// # Safety
 /// Called by the Blood library with its own buffers.
 #[no_mangle]
@@ -54,11 +62,7 @@ pub unsafe extern "C" fn vy_host_merge(newest: *const u8, nl: usize, others: *co
         all.push(read(&rest[4..4 + n]));
         rest = &rest[4 + n..];
     }
-    let merged = MERGER.with(|m| match &*m.borrow() {
-        Some(f) => f(&newest, &all),
-        None => joined_notes(&newest, &all),
-    });
-    match merged {
+    match merged(&newest, &all) {
         Some(e) => {
             let b = json(&e);
             assert!(b.len() <= room);
@@ -69,7 +73,7 @@ pub unsafe extern "C" fn vy_host_merge(newest: *const u8, nl: usize, others: *co
     }
 }
 
-/// Runs `f` with Blood's merges made by `merger`. It is only called in there.
+/// Runs `f` with both sides' merges made by `merger`. It is only called in there.
 pub fn merging<T>(merger: &dyn Fn(&Entry, &[Entry]) -> Option<Entry>, f: impl FnOnce() -> T) -> T {
     // The borrow ends before this returns: it is taken out again below.
     let long: &'static dyn Fn(&Entry, &[Entry]) -> Option<Entry> = unsafe { std::mem::transmute(merger) };
@@ -120,7 +124,7 @@ pub fn rust(u: &UnlockedVault, v: &VaultPublic, log: &mut VaultLog, op: &Op, now
     match op {
         Op::Reconcile => u.reconcile(v, log, now, rng).map(Some),
         Op::Copies => u.reconcile_copies(v, log, now, rng).map(Some),
-        Op::Merging(id) => u.reconcile_merging(v, log, now, rng, Some(&Merge { id, merge: &joined_notes })).map(Some),
+        Op::Merging(id) => u.reconcile_merging(v, log, now, rng, Some(&Merge { id, merge: &merged })).map(Some),
         Op::Resolve(record, how) => u.resolve(v, log, record, how.clone(), now, rng).map(|()| None),
     }
 }
@@ -159,22 +163,36 @@ pub fn has_tie(u: &UnlockedVault, log: &VaultLog) -> bool {
         .any(|(e, _)| !seen.insert((e.id, e.updated_at)))
 }
 
+/// A session as both sides know it.
+pub struct Side<'a> {
+    pub session: &'a UnlockedVault,
+    pub public: &'a VaultPublic,
+    /// Its `m` and `k`.
+    pub secret: Vec<u8>,
+}
+
+impl Vault {
+    pub fn side(&self) -> Side<'_> {
+        Side { session: &self.session, public: &self.public, secret: self.secret() }
+    }
+}
+
 /// Both sides, from `log` as it is and `rng` as it is; both go on from where
 /// Rust left them. `again` makes a new session of the same vault.
 pub fn both(
-    t: &mut Tally, what: &str, v: &Vault, again: &dyn Fn() -> UnlockedVault, log: &mut VaultLog, mended: bool, op: &Op, now: u64, rng: &mut Rng,
+    t: &mut Tally, what: &str, v: &Side, again: &dyn Fn() -> UnlockedVault, log: &mut VaultLog, mended: bool, op: &Op, now: u64, rng: &mut Rng,
 ) -> Given {
     let (before, start) = (log.clone(), rng.clone());
-    let (secret, vault, lj) = (v.secret(), v.json(), log_json(log));
+    let (vault, lj) = (serde_json::to_vec(v.public).unwrap(), log_json(log));
     let mut rb = rng.clone();
-    let b = blood(&secret, &vault, &lj, mended, op, now, &mut rb);
-    let mut given = rust(&v.session, &v.public, log, op, now, rng);
+    let b = blood(&v.secret, &vault, &lj, mended, op, now, &mut rb);
+    let mut given = rust(v.session, v.public, log, op, now, rng);
     let mut a = answer(log, &given);
     let same = |a: &Answer, b: &Answer, x: &Rng, y: &Rng| a == b && x.clone().next() == y.clone().next();
-    if !same(&a, &b, rng, &rb) && has_tie(&v.session, &before) {
-        for _ in 0..TRIES {
+    if !same(&a, &b, rng, &rb) && has_tie(v.session, &before) {
+        for _ in 0..crate::run::env("VY_TRIES", TRIES) {
             let (mut l, mut r) = (before.clone(), start.clone());
-            let g = rust(&again(), &v.public, &mut l, op, now, &mut r);
+            let g = rust(&again(), v.public, &mut l, op, now, &mut r);
             let x = answer(&l, &g);
             if same(&x, &b, &r, &rb) {
                 (*log, *rng, given, a) = (l, r, g, x);

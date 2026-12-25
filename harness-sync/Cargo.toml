@@ -26,6 +26,13 @@ hkdf = "=0.13.0"
 hmac = "0.13"
 sha2 = "=0.11.3"
 
+[features]
+bench = []          # src/bin/bench.rs: needs the library of build-blood.sh bench
+
+[[bin]]
+name = "bench"
+required-features = ["bench"]
+
 [profile.release]
 opt-level = 3
 debug = false

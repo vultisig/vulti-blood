@@ -6,6 +6,7 @@ use vulti_core::item::Item;
 use vulti_core::sync::{accepted_save_id, Resolution, VaultLog};
 use vulti_core::totp::Totp;
 use vulti_core::vault::{Entry, PastPassword, SecondFactor};
+use vy_sync::logs;
 use vy_sync::run::run;
 use vy_sync::sessions::{both, Op};
 use vy_sync::*;
@@ -251,6 +252,12 @@ fn reconcile_and_resolve() {
                         // As it is, with its own change times; or as an app
                         // saves it, stamped against what it read.
                         if k < 13 {
+                            // A piece of a code, which no session writes, makes
+                            // what is written of it fail.
+                            let mut e = e;
+                            if r.one_in(30) {
+                                e.totp.iter_mut().for_each(|t| t.piece = 2);
+                            }
                             v.seal_authored(&serde_json::to_string(&e).unwrap(), AAD, r)
                         } else {
                             match v.session.seal_entry(&v.public, &e, r) {
@@ -262,13 +269,23 @@ fn reconcile_and_resolve() {
                 };
                 log.add(&sealed);
             }
+            if r.one_in(5) {
+                // One login added on several devices before they met.
+                let e = Entry { password: password(r), file: None, item: None, passkey: None, deleted: false, retired_at: 0, ..an_entry(r) };
+                for i in 0..2 + r.below(3) {
+                    let x = Entry { id: format!("ap{i}"), host: e.host.clone(), username: e.username.clone(), password: e.password.clone(), ..an_entry(r) };
+                    let x = Entry { file: None, item: None, passkey: None, deleted: r.one_in(20), ..x };
+                    log.add(&v.seal_authored(&serde_json::to_string(&x).unwrap(), AAD, r));
+                    known.push(x);
+                }
+            }
             let now = if r.one_in(20) { date(r) } else { 100 + r.below(20) };
             let (what, op) = match r.below(6) {
                 0 => ("reconcile_copies", Op::Copies),
                 1 => ("reconcile_merging", Op::Merging(known.first().map_or("id1".into(), |e| e.id.clone()))),
                 _ => ("reconcile", Op::Reconcile),
             };
-            let given = both(t, what, &v, &again, &mut log, mended, &op, now, r);
+            let given = both(t, what, &v.side(), &again, &mut log, mended, &op, now, r);
             mended = true;
             let Ok(Some(given)) = given else { break };
             t.add("accepted", given.accepted as u64);
@@ -285,9 +302,64 @@ fn reconcile_and_resolve() {
                     _ => ("update", Resolution::Update { entry_id: to }),
                 };
                 let record = if r.one_in(30) { "none".into() } else { p.record.clone() };
-                let _ = both(t, what, &v, &again, &mut log, mended, &Op::Resolve(record, how), now + 1, r);
+                let _ = both(t, what, &v.side(), &again, &mut log, mended, &Op::Resolve(record, how), now + 1, r);
             }
             known.extend(given.entries);
         }
+    });
+}
+
+/// Logs that have retired much: with few and many batches, near the number at
+/// which a reconcile signs them all again, and near what one batch lists.
+#[test]
+fn many_batches() {
+    let state = |r: &mut Rng| {
+        let setup = Setup::new(r);
+        let v = Vault::create(setup.group(), &setup.k, r);
+        let other = Vault::create(setup.group(), &setup.k, r);
+        let small: Vec<_> = (0..38)
+            .map(|_| {
+                let mut ids: Vec<String> = (0..1 + r.below(4)).map(|_| hex::encode(r.bytes(32))).collect();
+                ids.sort();
+                logs::sign(&v.keys, ids, r)
+            })
+            .collect();
+        let full: Vec<_> = [1024, 1000, 990]
+            .map(|n| {
+                let mut ids: Vec<String> = (0..n).map(|_| hex::encode(r.bytes(32))).collect();
+                ids.sort();
+                logs::sign(&v.keys, ids, r)
+            })
+            .into();
+        let foreign = logs::sign(&other.keys, vec![hex::encode(r.bytes(32))], r);
+        (setup, v, small, full, foreign)
+    };
+    run("many_batches", 32, 1_200, state, |(setup, v, small, full, foreign), r, t| {
+        let mut p = logs::Parts::default();
+        let hold = |p: &mut logs::Parts, (b, batch): &(String, vulti_core::sync::Batch)| {
+            p.retired.extend(batch.ids.iter().map(|id| (id.clone(), format!("b:{b}"))));
+            p.batches.insert(b.clone(), batch.clone());
+        };
+        for b in full.iter().filter(|_| r.one_in(2)) {
+            hold(&mut p, b);
+        }
+        let n = 30 + r.below(6) as usize;
+        for b in small.iter().skip(r.below(3) as usize).take(n) {
+            hold(&mut p, b);
+        }
+        if r.one_in(4) {
+            hold(&mut p, foreign);
+        }
+        // Junk, which a reconcile retires: none, a few, or many.
+        for _ in 0..*r.pick(&[0, 0, 1, 3, 40, 1030]) {
+            let b = r.bytes(20);
+            p.records.insert(logs::id_of(&b), hex::encode(b));
+        }
+        let mut log = p.log();
+        // Mended first or not: only what is proven is signed again.
+        let before = log.batch_count();
+        let again = || Vault::create(setup.group(), &setup.k, &mut Rng::raw(1)).session;
+        let _ = both(t, "reconcile", &v.side(), &again, &mut log, false, &Op::Reconcile, 100, r);
+        t.count(if log.batch_count() < before { "merged" } else { "not_merged" });
     });
 }

@@ -10,8 +10,12 @@ pub struct Poly { c: [i32; 256] }
 /// Up to eight polynomials; the first K or L are used.
 pub struct PolyVec { p: [Poly; 8] }
 
-/// The matrix A, row i column j at `m[8 * i + j]`. Public data.
-pub struct Matrix { m: [Poly; 64] }
+/// The matrix A, row i column j at `m[L * i + j]`: 56 entries for ML-DSA-87,
+/// the largest set, of which the first K * L are used. Public data.
+pub struct Matrix { m: [[i32; 256]; 56] }
+
+/// Four entries of the matrix at a time, for the callers that use each once.
+pub struct Entries { m: [[i32; 256]; 4] }
 
 fn Poly.zero() -> Poly { Poly { c: [0; 256] } }
 fn Poly.wipe(mut p: Poly) { std.mem.volatile_zero_slice(mut p.c) }
@@ -29,20 +33,162 @@ fn PolyVec.wipe(mut v: PolyVec) {
     for i in 0..8u64 { v.p[i].wipe() }
 }
 
-fn Matrix.zero() -> Matrix {
-    Matrix { m: [
-        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
-        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
-        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
-        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
-        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
-        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
-        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
-        Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(), Poly.zero(),
-    ] }
-}
+fn Matrix.zero() -> Matrix { Matrix { m: [[0; 256]; 56] } }
+fn Entries.zero() -> Entries { Entries { m: [[0; 256]; 4] } }
 
 // ---- sampling -------------------------------------------------------------
+
+// Four SHAKE states at once, for the calls that come in groups: the matrix,
+// the secret vectors and the masks. Keccak-f[1600] of FIPS 202; for one state
+// alone the code is std.crypto's.
+//
+// Lane i of state l is s[4 i + l]. The round is written for one state, inside
+// a loop over the four: the compiler makes vector code of it. Constant time:
+// no branch, index or shift count but the round and public counters.
+
+const RC4: [u64; 24] = [
+    0x0000000000000001, 0x0000000000008082, 0x800000000000808a,
+    0x8000000080008000, 0x000000000000808b, 0x0000000080000001,
+    0x8000000080008081, 0x8000000000008009, 0x000000000000008a,
+    0x0000000000000088, 0x0000000080008009, 0x000000008000000a,
+    0x000000008000808b, 0x800000000000008b, 0x8000000000008089,
+    0x8000000000008003, 0x8000000000008002, 0x8000000000000080,
+    0x000000000000800a, 0x800000008000000a, 0x8000000080008081,
+    0x8000000000008080, 0x0000000080000001, 0x8000000080008008,
+]
+
+/// t = one round of s.
+@inline(always)
+@overflow(wrap)
+fn round4(s: [u64; 100], mut t: [u64; 100], rc: u64) {
+    for l in 0..4u64 {
+        let c0 = s[0 + l] ^ s[20 + l] ^ s[40 + l] ^ s[60 + l] ^ s[80 + l]
+        let c1 = s[4 + l] ^ s[24 + l] ^ s[44 + l] ^ s[64 + l] ^ s[84 + l]
+        let c2 = s[8 + l] ^ s[28 + l] ^ s[48 + l] ^ s[68 + l] ^ s[88 + l]
+        let c3 = s[12 + l] ^ s[32 + l] ^ s[52 + l] ^ s[72 + l] ^ s[92 + l]
+        let c4 = s[16 + l] ^ s[36 + l] ^ s[56 + l] ^ s[76 + l] ^ s[96 + l]
+        let d0 = c4 ^ ((c1 << 1) | (c1 >> 63))
+        let d1 = c0 ^ ((c2 << 1) | (c2 >> 63))
+        let d2 = c1 ^ ((c3 << 1) | (c3 >> 63))
+        let d3 = c2 ^ ((c4 << 1) | (c4 >> 63))
+        let d4 = c3 ^ ((c0 << 1) | (c0 >> 63))
+        let x0 = s[0 + l] ^ d0
+        let b0 = x0
+        let x1 = s[24 + l] ^ d1
+        let b1 = (x1 << 44) | (x1 >> 20)
+        let x2 = s[48 + l] ^ d2
+        let b2 = (x2 << 43) | (x2 >> 21)
+        let x3 = s[72 + l] ^ d3
+        let b3 = (x3 << 21) | (x3 >> 43)
+        let x4 = s[96 + l] ^ d4
+        let b4 = (x4 << 14) | (x4 >> 50)
+        let x5 = s[12 + l] ^ d3
+        let b5 = (x5 << 28) | (x5 >> 36)
+        let x6 = s[36 + l] ^ d4
+        let b6 = (x6 << 20) | (x6 >> 44)
+        let x7 = s[40 + l] ^ d0
+        let b7 = (x7 << 3) | (x7 >> 61)
+        let x8 = s[64 + l] ^ d1
+        let b8 = (x8 << 45) | (x8 >> 19)
+        let x9 = s[88 + l] ^ d2
+        let b9 = (x9 << 61) | (x9 >> 3)
+        let x10 = s[4 + l] ^ d1
+        let b10 = (x10 << 1) | (x10 >> 63)
+        let x11 = s[28 + l] ^ d2
+        let b11 = (x11 << 6) | (x11 >> 58)
+        let x12 = s[52 + l] ^ d3
+        let b12 = (x12 << 25) | (x12 >> 39)
+        let x13 = s[76 + l] ^ d4
+        let b13 = (x13 << 8) | (x13 >> 56)
+        let x14 = s[80 + l] ^ d0
+        let b14 = (x14 << 18) | (x14 >> 46)
+        let x15 = s[16 + l] ^ d4
+        let b15 = (x15 << 27) | (x15 >> 37)
+        let x16 = s[20 + l] ^ d0
+        let b16 = (x16 << 36) | (x16 >> 28)
+        let x17 = s[44 + l] ^ d1
+        let b17 = (x17 << 10) | (x17 >> 54)
+        let x18 = s[68 + l] ^ d2
+        let b18 = (x18 << 15) | (x18 >> 49)
+        let x19 = s[92 + l] ^ d3
+        let b19 = (x19 << 56) | (x19 >> 8)
+        let x20 = s[8 + l] ^ d2
+        let b20 = (x20 << 62) | (x20 >> 2)
+        let x21 = s[32 + l] ^ d3
+        let b21 = (x21 << 55) | (x21 >> 9)
+        let x22 = s[56 + l] ^ d4
+        let b22 = (x22 << 39) | (x22 >> 25)
+        let x23 = s[60 + l] ^ d0
+        let b23 = (x23 << 41) | (x23 >> 23)
+        let x24 = s[84 + l] ^ d1
+        let b24 = (x24 << 2) | (x24 >> 62)
+        t[0 + l] = b0 ^ (~b1 & b2) ^ rc
+        t[4 + l] = b1 ^ (~b2 & b3)
+        t[8 + l] = b2 ^ (~b3 & b4)
+        t[12 + l] = b3 ^ (~b4 & b0)
+        t[16 + l] = b4 ^ (~b0 & b1)
+        t[20 + l] = b5 ^ (~b6 & b7)
+        t[24 + l] = b6 ^ (~b7 & b8)
+        t[28 + l] = b7 ^ (~b8 & b9)
+        t[32 + l] = b8 ^ (~b9 & b5)
+        t[36 + l] = b9 ^ (~b5 & b6)
+        t[40 + l] = b10 ^ (~b11 & b12)
+        t[44 + l] = b11 ^ (~b12 & b13)
+        t[48 + l] = b12 ^ (~b13 & b14)
+        t[52 + l] = b13 ^ (~b14 & b10)
+        t[56 + l] = b14 ^ (~b10 & b11)
+        t[60 + l] = b15 ^ (~b16 & b17)
+        t[64 + l] = b16 ^ (~b17 & b18)
+        t[68 + l] = b17 ^ (~b18 & b19)
+        t[72 + l] = b18 ^ (~b19 & b15)
+        t[76 + l] = b19 ^ (~b15 & b16)
+        t[80 + l] = b20 ^ (~b21 & b22)
+        t[84 + l] = b21 ^ (~b22 & b23)
+        t[88 + l] = b22 ^ (~b23 & b24)
+        t[92 + l] = b23 ^ (~b24 & b20)
+        t[96 + l] = b24 ^ (~b20 & b21)
+    }
+}
+
+/// The permutation: its last 2 * `pairs` rounds, 12 for all of them.
+@inline(never)
+@overflow(wrap)
+fn keccak4(mut s: [u64; 100], pairs: u64) requires pairs <= 12 {
+    let t: [u64; 100] = [0; 100]
+    for r in (12 - pairs)..12u64 {
+        round4(s, mut t, RC4[2 * r])
+        round4(t, mut s, RC4[2 * r + 1])
+    }
+    std.mem.volatile_zero_slice(mut t)
+}
+
+/// Wipes a state that held a secret, and the stack `keccak4` used for it: the
+/// compiler keeps lanes there, out of reach of the wipe above. Two rounds on
+/// zeros write every one of those places again.
+@inline(always)
+fn clear4(mut s: [u64; 100]) {
+    std.mem.volatile_zero_slice(mut s)
+    keccak4(mut s, 1)
+    std.mem.volatile_zero_slice(mut s)
+}
+
+/// Four states that have absorbed seed || tail(l), two bytes of tail, as a
+/// SHAKE does; `rate` is the rate in lanes. Out of line:
+/// inlined into a loop, the compiler keeps the seed on the stack for it.
+@inline(never)
+@overflow(wrap)
+fn absorb4(mut s: [u64; 100], seed: [u8], tail: [u64; 4], rate: u64) {
+    let n: u64 = seed.len() / 8
+    for i in 0..100u64 { s[i] = 0 }
+    for i in 0..n {
+        let w: u64 = std.bytes.load_u64_le(seed, 8 * i)
+        for l in 0..4u64 { s[4 * i + l] = w }
+    }
+    for l in 0..4u64 {
+        s[4 * n + l] = tail[l] | (0x1f << 16)
+        s[4 * (rate - 1) + l] = s[4 * (rate - 1) + l] ^ 0x8000000000000000
+    }
+}
 
 /// Algorithm 30, RejNTTPoly: a uniform polynomial (already in the NTT
 /// domain) from SHAKE128(rho || col || row). VARIABLE TIME on the stream,
@@ -69,12 +215,66 @@ fn sample_uniform(mut r: Poly, rho: [u8], col: u8, row: u8) {
     h.wipe()
 }
 
+/// The coefficients below q in one block of a SHAKE128 stream, appended to
+/// `out` at `n`; gives the new n. Everything here is public. A coefficient is
+/// always written and only counted if it is below q, so that no branch has to
+/// be guessed.
+@inline(always)
+@overflow(wrap)
+fn take_block(mut out: [i32; 512], n0: u64, s: [u64; 100], l: u64) -> u64 {
+    let n: u64 = n0
+    // Three lanes are 24 bytes: 8 candidates of 23 bits in 3 bytes each.
+    for i in 0..7u64 {
+        let w0: u64 = s[12 * i + l]
+        let w1: u64 = s[12 * i + 4 + l]
+        let w2: u64 = s[12 * i + 8 + l]
+        let v: [u64; 8] = [w0, w0 >> 24, (w0 >> 48) | (w1 << 16), w1 >> 8, w1 >> 32, (w1 >> 56) | (w2 << 8), w2 >> 16, w2 >> 40]
+        for j in 0..8u64 {
+            let c: u64 = v[j] & 0x7fffff
+            out[n & 511] = c.to_i32()
+            n = n + ((c - 8380417) >> 63)
+        }
+    }
+    n
+}
+
+/// Entries e to e + 3 of the matrix, counted along the rows: A[i][j] from
+/// rho || j || i. VARIABLE TIME on public data, as `sample_uniform`.
+@overflow(wrap)
+fn sample_uniform4(mut a: Entries, rho: [u8], e: u64) {
+    let tail: [u64; 4] = [0; 4]
+    for l in 0..4u64 {
+        let i: u64 = (e + l) / L
+        tail[l] = ((e + l) - L * i) | (i << 8)
+    }
+    let s: [u64; 100] = [0; 100]
+    absorb4(mut s, rho, tail, 21)
+    let out: [[i32; 512]; 4] = [[0; 512]; 4]
+    let n: [u64; 4] = [0; 4]
+    // Five blocks (280 candidates) are nearly always enough.
+    let blocks: u64 = 0
+    while blocks < 5 || n[0] < 256 || n[1] < 256 || n[2] < 256 || n[3] < 256 {
+        keccak4(mut s, 12)
+        blocks = blocks + 1
+        for l in 0..4u64 { if n[l] < 256 { n[l] = take_block(mut out[l], n[l], s, l) } }
+    }
+    for l in 0..4u64 {
+        for i in 0..256u64 { a.m[l][i] = out[l][i] }
+    }
+}
+
+/// Before entry e of the matrix is used from `a.m[e & 3]`, with e counting up
+/// from 0: the next four, when it is time for them.
+fn next_entries(mut a: Entries, rho: [u8], e: u64) {
+    if e & 3 == 0 { sample_uniform4(mut a, rho, e) }
+}
+
 /// Algorithm 32, ExpandA: A[i][j] from rho || j || i.
 fn expand_a(mut a: Matrix, rho: [u8]) {
-    for i in 0..K {
-        for j in 0..L {
-            sample_uniform(mut a.m[8 * i + j], rho, j.to_u8(), i.to_u8())
-        }
+    let four = Entries.zero()
+    for e in 0..(K * L) {
+        next_entries(mut four, rho, e)
+        for i in 0..256u64 { a.m[e][i] = four.m[e & 3][i] }
     }
 }
 
@@ -127,6 +327,101 @@ fn sample_eta(mut r: Poly, seed: [u8], nonce: u64) {
     h.wipe()
 }
 
+/// One half-byte of the stream of `sample_eta`: kept or thrown away.
+@inline(always)
+@overflow(wrap)
+fn take_half(mut r: Poly, n: u64, z: i32) -> u64 {
+    if ETA == 2 {
+        if z < 15 && n < 256 {
+            r.c[n] = 2 - (z - ((205 * z) >> 10) * 5)
+            return n + 1
+        }
+    } else {
+        if z < 9 && n < 256 {
+            r.c[n] = 4 - z
+            return n + 1
+        }
+    }
+    n
+}
+
+/// Algorithm 33, ExpandS: s1 with the nonces 0 to L - 1, s2 with L to
+/// L + K - 1, four at a time. SECRET; what `sample_eta` says of its branch
+/// holds here.
+@overflow(wrap)
+fn expand_s(mut s1: PolyVec, mut s2: PolyVec, seed: [u8]) {
+    let s: [u64; 100] = [0; 100]
+    defer clear4(mut s)
+    let first: u64 = 0
+    while first < K + L {
+        absorb4(mut s, seed, [first, first + 1, first + 2, first + 3], 17)
+        let n: [u64; 4] = [0; 4]
+        for l in 0..4u64 { if first + l >= K + L { n[l] = 256 } }
+        while n[0] < 256 || n[1] < 256 || n[2] < 256 || n[3] < 256 {
+            keccak4(mut s, 12)
+            for l in 0..4u64 {
+                if n[l] < 256 {
+                    if first + l < L {
+                        n[l] = eta_block(mut s1.p[(first + l) & 7], n[l], s, l)
+                    } else {
+                        n[l] = eta_block(mut s2.p[(first + l - L) & 7], n[l], s, l)
+                    }
+                }
+            }
+        }
+        first = first + 4
+    }
+}
+
+/// One block of the stream of state l, from coefficient n0 on; gives the new n.
+@overflow(wrap)
+fn eta_block(mut r: Poly, n0: u64, s: [u64; 100], l: u64) -> u64 {
+    let n: u64 = n0
+    for i in 0..17u64 {
+        let w: u64 = s[4 * i + l]
+        for _ in 0..16u64 {
+            n = take_half(mut r, n, (w & 15).to_i32())
+            w = w >> 4
+        }
+    }
+    n
+}
+
+/// Algorithm 34, ExpandMask: L masks with the nonces from `nonce` on, four at
+/// a time and what is left one by one. SECRET; straight-line.
+@overflow(wrap)
+fn expand_mask(mut y: PolyVec, seed: [u8], nonce: u64) {
+    let j: u64 = 0
+    while j + 4 <= L {
+        sample_mask4(mut y, j, seed, nonce + j)
+        j = j + 4
+    }
+    while j < L {
+        sample_mask(mut y.p[j], seed, nonce + j)
+        j = j + 1
+    }
+}
+
+/// Four masks into `y` from `at` on.
+@overflow(wrap)
+fn sample_mask4(mut y: PolyVec, at: u64, seed: [u8], nonce: u64) requires at <= 4 {
+    let s: [u64; 100] = [0; 100]
+    defer clear4(mut s)
+    // Five blocks: 680 bytes, of which 576 or 640 are used.
+    let buf: [[u8; 680]; 4] = [[0; 680]; 4]
+    defer for l in 0..4u64 { std.mem.volatile_zero(mut buf[l]) }
+    let tail: [u64; 4] = [0; 4]
+    for l in 0..4u64 { tail[l] = (nonce + l) & 65535 }
+    absorb4(mut s, seed, tail, 17)
+    for b in 0..5u64 {
+        keccak4(mut s, 12)
+        for l in 0..4u64 {
+            for i in 0..17u64 { std.bytes.store_u64_le_slice(mut buf[l], 136 * b + 8 * i, s[4 * i + l]) }
+        }
+    }
+    for l in 0..4u64 { unpack(mut y.p[at + l], buf[l][0..Z_POLY_LEN], Z_BITS, GAMMA1, -1) }
+}
+
 /// One polynomial of Algorithm 34, ExpandMask: coefficients in
 /// (-gamma1, gamma1] from SHAKE256(seed || nonce). SECRET; straight-line.
 fn sample_mask(mut r: Poly, seed: [u8], nonce: u64) {
@@ -174,13 +469,198 @@ fn sample_in_ball(mut c: Poly, seed: [u8]) {
 
 // ---- bit packing ----------------------------------------------------------
 
+/// One value of `pack`.
+@inline(always)
+@overflow(wrap)
+fn one(c: i32, base: i32, sign: i32, mask: u32) -> u32 { (base + sign * c).to_u32() & mask }
+
 /// 256 coefficients at `d` bits each into `dst` (32 * d bytes): the value
 /// packed is `base + sign * c`, so (0, 1) packs c itself (t1, w1) and
 /// (b, -1) packs b - c (s1, s2 with b = eta; t0 with b = 2^12; z with
-/// b = gamma1). The inner loop runs on the public bit count only.
+/// b = gamma1). A loop of its own for each width of the three parameter
+/// sets; d is public.
 @inline(never)
 @overflow(wrap)
-fn pack(mut dst: [u8], a: Poly, d: u64, base: i32, sign: i32) {
+fn pack(mut dst: [u8], a: Poly, d: u64, base: i32, sign: i32) requires dst.len == 32 * d {
+    let mask: u32 = (1u32 << d.to_u32()) - 1
+    if d == 20 {
+        for i in 0..128u64 {
+            let v0: u32 = one(a.c[2 * i], base, sign, mask)
+            let v1: u32 = one(a.c[2 * i + 1], base, sign, mask)
+            let x: u64 = v0.to_u64() | (v1.to_u64() << 20)
+            dst[5 * i] = x.to_u8()
+            dst[5 * i + 1] = (x >> 8).to_u8()
+            dst[5 * i + 2] = (x >> 16).to_u8()
+            dst[5 * i + 3] = (x >> 24).to_u8()
+            dst[5 * i + 4] = (x >> 32).to_u8()
+        }
+    } else if d == 18 {
+        for i in 0..64u64 {
+            let v0: u32 = one(a.c[4 * i], base, sign, mask)
+            let v1: u32 = one(a.c[4 * i + 1], base, sign, mask)
+            let v2: u32 = one(a.c[4 * i + 2], base, sign, mask)
+            let v3: u32 = one(a.c[4 * i + 3], base, sign, mask)
+            dst[9 * i] = v0.to_u8()
+            dst[9 * i + 1] = (v0 >> 8).to_u8()
+            dst[9 * i + 2] = ((v0 >> 16) | (v1 << 2)).to_u8()
+            dst[9 * i + 3] = (v1 >> 6).to_u8()
+            dst[9 * i + 4] = ((v1 >> 14) | (v2 << 4)).to_u8()
+            dst[9 * i + 5] = (v2 >> 4).to_u8()
+            dst[9 * i + 6] = ((v2 >> 12) | (v3 << 6)).to_u8()
+            dst[9 * i + 7] = (v3 >> 2).to_u8()
+            dst[9 * i + 8] = (v3 >> 10).to_u8()
+        }
+    } else if d == 13 {
+        for i in 0..32u64 {
+            let v0: u32 = one(a.c[8 * i], base, sign, mask)
+            let v1: u32 = one(a.c[8 * i + 1], base, sign, mask)
+            let v2: u32 = one(a.c[8 * i + 2], base, sign, mask)
+            let v3: u32 = one(a.c[8 * i + 3], base, sign, mask)
+            let v4: u32 = one(a.c[8 * i + 4], base, sign, mask)
+            let v5: u32 = one(a.c[8 * i + 5], base, sign, mask)
+            let v6: u32 = one(a.c[8 * i + 6], base, sign, mask)
+            let v7: u32 = one(a.c[8 * i + 7], base, sign, mask)
+            dst[13 * i] = v0.to_u8()
+            dst[13 * i + 1] = ((v0 >> 8) | (v1 << 5)).to_u8()
+            dst[13 * i + 2] = (v1 >> 3).to_u8()
+            dst[13 * i + 3] = ((v1 >> 11) | (v2 << 2)).to_u8()
+            dst[13 * i + 4] = ((v2 >> 6) | (v3 << 7)).to_u8()
+            dst[13 * i + 5] = (v3 >> 1).to_u8()
+            dst[13 * i + 6] = ((v3 >> 9) | (v4 << 4)).to_u8()
+            dst[13 * i + 7] = (v4 >> 4).to_u8()
+            dst[13 * i + 8] = ((v4 >> 12) | (v5 << 1)).to_u8()
+            dst[13 * i + 9] = ((v5 >> 7) | (v6 << 6)).to_u8()
+            dst[13 * i + 10] = (v6 >> 2).to_u8()
+            dst[13 * i + 11] = ((v6 >> 10) | (v7 << 3)).to_u8()
+            dst[13 * i + 12] = (v7 >> 5).to_u8()
+        }
+    } else if d == 10 {
+        for i in 0..64u64 {
+            let v0: u32 = one(a.c[4 * i], base, sign, mask)
+            let v1: u32 = one(a.c[4 * i + 1], base, sign, mask)
+            let v2: u32 = one(a.c[4 * i + 2], base, sign, mask)
+            let v3: u32 = one(a.c[4 * i + 3], base, sign, mask)
+            let x: u64 = v0.to_u64() | (v1.to_u64() << 10) | (v2.to_u64() << 20) | (v3.to_u64() << 30)
+            dst[5 * i] = x.to_u8()
+            dst[5 * i + 1] = (x >> 8).to_u8()
+            dst[5 * i + 2] = (x >> 16).to_u8()
+            dst[5 * i + 3] = (x >> 24).to_u8()
+            dst[5 * i + 4] = (x >> 32).to_u8()
+        }
+    } else if d == 6 {
+        for i in 0..64u64 {
+            let v0: u32 = one(a.c[4 * i], base, sign, mask)
+            let v1: u32 = one(a.c[4 * i + 1], base, sign, mask)
+            let v2: u32 = one(a.c[4 * i + 2], base, sign, mask)
+            let v3: u32 = one(a.c[4 * i + 3], base, sign, mask)
+            let x: u64 = v0.to_u64() | (v1.to_u64() << 6) | (v2.to_u64() << 12) | (v3.to_u64() << 18)
+            dst[3 * i] = x.to_u8()
+            dst[3 * i + 1] = (x >> 8).to_u8()
+            dst[3 * i + 2] = (x >> 16).to_u8()
+        }
+    } else if d == 4 {
+        for i in 0..128u64 {
+            let v0: u32 = one(a.c[2 * i], base, sign, mask)
+            let v1: u32 = one(a.c[2 * i + 1], base, sign, mask)
+            let x: u64 = v0.to_u64() | (v1.to_u64() << 4)
+            dst[i] = x.to_u8()
+        }
+    } else if d == 3 {
+        for i in 0..32u64 {
+            let v0: u32 = one(a.c[8 * i], base, sign, mask)
+            let v1: u32 = one(a.c[8 * i + 1], base, sign, mask)
+            let v2: u32 = one(a.c[8 * i + 2], base, sign, mask)
+            let v3: u32 = one(a.c[8 * i + 3], base, sign, mask)
+            let v4: u32 = one(a.c[8 * i + 4], base, sign, mask)
+            let v5: u32 = one(a.c[8 * i + 5], base, sign, mask)
+            let v6: u32 = one(a.c[8 * i + 6], base, sign, mask)
+            let v7: u32 = one(a.c[8 * i + 7], base, sign, mask)
+            let x: u64 = v0.to_u64() | (v1.to_u64() << 3) | (v2.to_u64() << 6) | (v3.to_u64() << 9) | (v4.to_u64() << 12) | (v5.to_u64() << 15) | (v6.to_u64() << 18) | (v7.to_u64() << 21)
+            dst[3 * i] = x.to_u8()
+            dst[3 * i + 1] = (x >> 8).to_u8()
+            dst[3 * i + 2] = (x >> 16).to_u8()
+        }
+    } else {
+        pack_bits(mut dst, a, d, base, sign)
+    }
+}
+
+/// The inverse: c = sign * (v - base) for each d-bit value v. Nothing is
+/// range-checked here (as FIPS 204's BitUnpack, and as libcrux). The same
+/// widths as `pack`.
+@inline(never)
+@overflow(wrap)
+fn unpack(mut r: Poly, src: [u8], d: u64, base: i32, sign: i32) requires src.len == 32 * d {
+    if d == 20 {
+        for i in 0..128u64 {
+            let x: u64 = src[5 * i].to_u64() | (src[5 * i + 1].to_u64() << 8) | (src[5 * i + 2].to_u64() << 16) | (src[5 * i + 3].to_u64() << 24) | (src[5 * i + 4].to_u64() << 32)
+            r.c[2 * i] = (x & 1048575).to_i32()
+            r.c[2 * i + 1] = ((x >> 20) & 1048575).to_i32()
+        }
+    } else if d == 18 {
+        for i in 0..64u64 {
+            r.c[4 * i] = ((src[9 * i].to_u32() | (src[9 * i + 1].to_u32() << 8) | (src[9 * i + 2].to_u32() << 16)) & 262143).to_i32()
+            r.c[4 * i + 1] = (((src[9 * i + 2].to_u32() >> 2) | (src[9 * i + 3].to_u32() << 6) | (src[9 * i + 4].to_u32() << 14)) & 262143).to_i32()
+            r.c[4 * i + 2] = (((src[9 * i + 4].to_u32() >> 4) | (src[9 * i + 5].to_u32() << 4) | (src[9 * i + 6].to_u32() << 12)) & 262143).to_i32()
+            r.c[4 * i + 3] = (((src[9 * i + 6].to_u32() >> 6) | (src[9 * i + 7].to_u32() << 2) | (src[9 * i + 8].to_u32() << 10)) & 262143).to_i32()
+        }
+    } else if d == 13 {
+        for i in 0..32u64 {
+            r.c[8 * i] = ((src[13 * i].to_u32() | (src[13 * i + 1].to_u32() << 8)) & 8191).to_i32()
+            r.c[8 * i + 1] = (((src[13 * i + 1].to_u32() >> 5) | (src[13 * i + 2].to_u32() << 3) | (src[13 * i + 3].to_u32() << 11)) & 8191).to_i32()
+            r.c[8 * i + 2] = (((src[13 * i + 3].to_u32() >> 2) | (src[13 * i + 4].to_u32() << 6)) & 8191).to_i32()
+            r.c[8 * i + 3] = (((src[13 * i + 4].to_u32() >> 7) | (src[13 * i + 5].to_u32() << 1) | (src[13 * i + 6].to_u32() << 9)) & 8191).to_i32()
+            r.c[8 * i + 4] = (((src[13 * i + 6].to_u32() >> 4) | (src[13 * i + 7].to_u32() << 4) | (src[13 * i + 8].to_u32() << 12)) & 8191).to_i32()
+            r.c[8 * i + 5] = (((src[13 * i + 8].to_u32() >> 1) | (src[13 * i + 9].to_u32() << 7)) & 8191).to_i32()
+            r.c[8 * i + 6] = (((src[13 * i + 9].to_u32() >> 6) | (src[13 * i + 10].to_u32() << 2) | (src[13 * i + 11].to_u32() << 10)) & 8191).to_i32()
+            r.c[8 * i + 7] = (((src[13 * i + 11].to_u32() >> 3) | (src[13 * i + 12].to_u32() << 5)) & 8191).to_i32()
+        }
+    } else if d == 10 {
+        for i in 0..64u64 {
+            let x: u64 = src[5 * i].to_u64() | (src[5 * i + 1].to_u64() << 8) | (src[5 * i + 2].to_u64() << 16) | (src[5 * i + 3].to_u64() << 24) | (src[5 * i + 4].to_u64() << 32)
+            r.c[4 * i] = (x & 1023).to_i32()
+            r.c[4 * i + 1] = ((x >> 10) & 1023).to_i32()
+            r.c[4 * i + 2] = ((x >> 20) & 1023).to_i32()
+            r.c[4 * i + 3] = ((x >> 30) & 1023).to_i32()
+        }
+    } else if d == 6 {
+        for i in 0..64u64 {
+            let x: u64 = src[3 * i].to_u64() | (src[3 * i + 1].to_u64() << 8) | (src[3 * i + 2].to_u64() << 16)
+            r.c[4 * i] = (x & 63).to_i32()
+            r.c[4 * i + 1] = ((x >> 6) & 63).to_i32()
+            r.c[4 * i + 2] = ((x >> 12) & 63).to_i32()
+            r.c[4 * i + 3] = ((x >> 18) & 63).to_i32()
+        }
+    } else if d == 4 {
+        for i in 0..128u64 {
+            let x: u64 = src[i].to_u64()
+            r.c[2 * i] = (x & 15).to_i32()
+            r.c[2 * i + 1] = ((x >> 4) & 15).to_i32()
+        }
+    } else if d == 3 {
+        for i in 0..32u64 {
+            let x: u64 = src[3 * i].to_u64() | (src[3 * i + 1].to_u64() << 8) | (src[3 * i + 2].to_u64() << 16)
+            r.c[8 * i] = (x & 7).to_i32()
+            r.c[8 * i + 1] = ((x >> 3) & 7).to_i32()
+            r.c[8 * i + 2] = ((x >> 6) & 7).to_i32()
+            r.c[8 * i + 3] = ((x >> 9) & 7).to_i32()
+            r.c[8 * i + 4] = ((x >> 12) & 7).to_i32()
+            r.c[8 * i + 5] = ((x >> 15) & 7).to_i32()
+            r.c[8 * i + 6] = ((x >> 18) & 7).to_i32()
+            r.c[8 * i + 7] = ((x >> 21) & 7).to_i32()
+        }
+    } else {
+        unpack_bits(mut r, src, d, base, sign)
+        return
+    }
+    for i in 0..256u64 { r.c[i] = sign * (r.c[i] - base) }
+}
+
+/// `pack` for any width, bit by bit: what the tests compare it with. The
+/// inner loop runs on the public bit count only.
+@inline(never)
+@overflow(wrap)
+fn pack_bits(mut dst: [u8], a: Poly, d: u64, base: i32, sign: i32) {
     let acc: u64 = 0
     let bits: u64 = 0
     let o: u64 = 0
@@ -200,11 +680,10 @@ fn pack(mut dst: [u8], a: Poly, d: u64, base: i32, sign: i32) {
     acc = 0
 }
 
-/// The inverse: c = sign * (v - base) for each d-bit value v. Nothing is
-/// range-checked here (as FIPS 204's BitUnpack, and as libcrux).
+/// `unpack` for any width, bit by bit.
 @inline(never)
 @overflow(wrap)
-fn unpack(mut r: Poly, src: [u8], d: u64, base: i32, sign: i32) {
+fn unpack_bits(mut r: Poly, src: [u8], d: u64, base: i32, sign: i32) {
     let acc: u64 = 0
     let bits: u64 = 0
     let p: u64 = 0

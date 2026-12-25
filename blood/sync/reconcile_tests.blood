@@ -1,0 +1,160 @@
+// Tests of rules and reconcile.blood. FOR TESTS ONLY: the keys are the real
+// ones, from fixed random bytes that are nobody's. The first two are sync.rs's
+// own; the others are the shortest of the core's tests/sync.rs and
+// sync_hardening.rs. (All of those run against Blood in ../../harness-sync.)
+namespace sync
+
+/// Sites as they are written, but for `www.`.
+layer Plain: sync.vault.sites.Psl {
+    fn domain(name: str) -> Option<str> { .Some(if name.starts_with("www.") { name[4..name.len()].clone() } else { name.clone() }) }
+}
+
+fn t_login(id: str, password: str, at: u64) -> sync.vault.entry.Entry {
+    sync.vault.entry.Entry { id: id.clone(), host: "bank.com", username: "al", password: password.clone(), created_at: at, updated_at: at }
+}
+
+/// What a test does with an open vault, so that the vault is released once.
+struct T { log: VaultLog, ok: bool }
+
+fn T.must(mut t: T, holds: bool) { if !holds { t.ok = false } }
+
+/// A save made by an unlocked session.
+fn t_save(o: sync.vault.Opened, mut t: T, e: sync.vault.entry.Entry) needs { sync.vault.shares.Vc } {
+    try { let _ = t.log.add(o.session.seal_entry(o.vault, e)?) } catch { _ => { t.ok = false } }
+}
+
+/// One made by a locked device.
+fn t_locked(o: sync.vault.Opened, mut t: T, e: sync.vault.entry.Entry) needs { sync.vault.shares.Vc } {
+    try { let _ = t.log.add(o.vault.seal_entry(e)?) } catch { _ => { t.ok = false } }
+}
+
+fn t_read(mut o: sync.vault.Opened, mut t: T, now: u64) -> Reconciled needs { sync.vault.sites.Psl, sync.vault.shares.Vc } {
+    try { reconcile(mut o.session, o.vault, mut t.log, now)? } catch { _ => { t.ok = false; Reconciled {} } }
+}
+
+fn t_resolve(mut o: sync.vault.Opened, mut t: T, record: str, how: Resolution, now: u64) -> Option<Error> needs { sync.vault.sites.Psl, sync.vault.shares.Vc } {
+    try { resolve(mut o.session, o.vault, mut t.log, record, how, now)?; .None } catch { e => .Some(e) }
+}
+
+fn t_new() -> T { T { log: VaultLog {}, ok: true } }
+
+test "a record of a later version is left alone" {
+    provide { Plain, Same(7) } {
+        let o = t_open()?
+        let t = t_new()
+        let body = "{\"id\":\"a\",\"host\":\"bank.com\",\"password\":{\"v\":2,\"text\":\"pw\"}}"
+        let later = try { o.session.seal_authored(o.vault, body, ENTRY_AAD)? } catch { _ => { t.ok = false; [] } }
+        let _ = t.log.add(later)
+        let _ = t.log.add("junk")
+        let got = t_read(mut o, mut t, 100)
+        o.release()
+        assert t.ok && got.entries.is_empty() && got.dropped == 1
+        assert t.log.len() == 1 && t.log.records.contains(record_id(later))
+    }
+}
+
+test "a wiped entry holds no secret" {
+    let json = "{\"id\":\"a\",\"host\":\"h\",\"username\":\"u\",\"password\":\"s1\",\"notes\":\"s2\",\"quick\":false,\"updated_at\":1,\"note_line\":\"s3\",\"password_history\":[{\"password\":\"s4\",\"replaced_at\":1}],\"totp\":{\"secret\":\"s5\",\"issuer\":\"\",\"account\":\"\",\"digits\":6,\"period\":30},\"item\":{\"kind\":\"card\",\"title\":\"t\",\"fields\":{\"number\":\"s6\"}},\"passkey\":{\"rp_id\":\"r\",\"credential_id\":\"01\",\"user_handle\":\"02\",\"user_name\":\"n\",\"private_key\":\"0708\"},\"file\":{\"label\":\"l\",\"name\":\"n\",\"mime\":\"m\",\"size\":1,\"blob\":\"b\",\"key\":\"s7\"}}"
+    let e = sync.vault.entry.Entry.parse(json)
+    let .Some(x) = move e else { assert false; return }
+    x.wipe()
+    let left = std.bytes.Bytes.new()
+    x.write_json(mut left)
+    let text = left.to_str() ?? "s1"
+    for n in 1..8 { assert !text.contains("\"s$n\"") }
+    assert !text.contains("0708")
+}
+
+test "a locked save: a new login, then a change that waits for the user" {
+    provide { Plain, Same(7) } {
+        let o = t_open()?
+        let t = t_new()
+        t_locked(o, mut t, t_login("x", "one", 10))
+        let first = t_read(mut o, mut t, 20)
+        t_locked(o, mut t, t_login("y", "two", 30))
+        let held = t_read(mut o, mut t, 40)
+        t.must(first.entries.len() == 1 && first.accepted == 1 && held.entries.len() == 1 && held.pending.len() == 1)
+        if t.ok {
+            let id = first.entries[0].id.clone()
+            t.must(id == accepted_login_id(Login { host: "bank.com", user: "al" }) && first.entries[0].updated_at == 10)
+            t.must(held.pending[0].matches == [id.clone()] && held.pending[0].password == "two")
+            t.must(t_resolve(mut o, mut t, "none", .Reject, 50) == Option.Some(Error.NoSuchRecord))
+            t.must(t_resolve(mut o, mut t, held.pending[0].record, .Update { entry_id: id }, 50).is_none())
+            let last = t_read(mut o, mut t, 60)
+            t.must(last.pending.is_empty() && last.entries.len() == 1)
+            if t.ok {
+                let e = last.entries[0]
+                t.must(e.password == "two" && e.updated_at == 50 && e.password_history.len() == 1)
+                if t.ok { t.must(e.password_history[0].password == "one" && e.password_history[0].replaced_at == 50) }
+            }
+        }
+        o.release()
+        assert t.ok
+    }
+}
+
+test "a deletion wins and keeps nothing of what was deleted" {
+    provide { Plain, Same(7) } {
+        let o = t_open()?
+        let t = t_new()
+        t_save(o, mut t, t_login("a", "one", 10))
+        let gone = t_login("a", "one", 20)
+        gone.deleted = true
+        gone.label = "work"
+        t_save(o, mut t, gone)
+        let got = t_read(mut o, mut t, 30)
+        let again = t_read(mut o, mut t, 40)
+        o.release()
+        assert t.ok && got.entries.is_empty() && again.entries.is_empty()
+        // Written again without it, a second later, once.
+        assert got.deleted.get_cloned("a") == Option.Some(21u64) && again.deleted.get_cloned("a") == Option.Some(21u64)
+        assert t.log.len() == 1 && t.log.version() == 3
+    }
+}
+
+test "the same login added apart becomes one, with both notes" {
+    provide { Plain, Same(7) } {
+        let o = t_open()?
+        let t = t_new()
+        let (a, b) = (t_login("a", "pw", 10), t_login("b", "pw", 12))
+        a.notes = "one"
+        b.notes = "two"
+        t_save(o, mut t, a)
+        t_save(o, mut t, b)
+        let got = t_read(mut o, mut t, 20)
+        o.release()
+        assert t.ok && got.entries.len() == 1 && got.entries[0].id == "a"
+        assert got.entries[0].notes == "one\n\ntwo" && got.entries[0].updated_at == 14
+        assert got.deleted.get_cloned("b") == Option.Some(13u64)
+    }
+}
+
+test "an early copy folds into its login as a change that waits" {
+    provide { Plain, Same(7) } {
+        let o = t_open()?
+        let t = t_new()
+        t_locked(o, mut t, t_login("x", "new", 20))
+        let first = t_read(mut o, mut t, 21)
+        t_save(o, mut t, t_login("login", "old", 10))
+        let _ = t_read(mut o, mut t, 30)
+        let got = t_read(mut o, mut t, 31)
+        o.release()
+        assert t.ok && first.entries.len() == 1
+        assert got.entries.len() == 1 && got.entries[0].id == "login" && got.entries[0].password == "old"
+        assert got.pending.len() == 1 && got.pending[0].password == "new" && got.pending[0].changes == Changes { password: true }
+    }
+}
+
+test "nothing is newer than the end of time" {
+    provide { Plain, Same(7) } {
+        let o = t_open()?
+        let t = t_new()
+        t_save(o, mut t, t_login("a", "one", END))
+        t_locked(o, mut t, t_login("x", "two", 5))
+        let got = t_read(mut o, mut t, 6)
+        t.must(got.pending.len() == 1)
+        if t.ok { t.must(t_resolve(mut o, mut t, got.pending[0].record, .Update { entry_id: "a" }, 7) == Option.Some(MALFORMED)) }
+        o.release()
+        assert t.ok && later(5, END) == END && later(9, 3) == 9 && later(2, 3) == 4
+    }
+}

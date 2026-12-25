@@ -99,7 +99,26 @@ fn vault_and_sync() {
     pin("log", &log);
     let counts = blood::call(Call { op: 7, log: &log, ..Default::default() }).body;
     pin("fingerprint", &counts[24..]);
+    let saved = login("p", "y.org", "kim", "pw2", 12);
+    pin("accepted entry id", &ok(blood::call(Call { op: 24, a: &proposal, ..Default::default() })));
+    pin("accepted login id", &ok(blood::call(Call { op: 25, a: &json(&saved), b: &proposal, ..Default::default() })));
     pin("sketch", &first(&ok(blood::call(Call { op: 8, log: &log, a: &[6; 16], ..Default::default() }))).0);
+    let secret = v.secret();
+    let done = ok(up::with(rng, || blood::call(Call { op: 30, n: 20, s: &secret, v: &v.json(), log: &log, ..Default::default() })));
+    let (log, rest) = first(&done);
+    pin("log, reconciled", &log);
+    let counts = blood::call(Call { op: 7, log: &log, ..Default::default() }).body;
+    pin("fingerprint, reconciled", &counts[24..]);
+    // Two entries live (rest[0] says that the log is mended).
+    assert_eq!(rest[1..9], 2u64.to_be_bytes());
+    let mut entries = Vec::new();
+    let mut at = &rest[9..];
+    for _ in 0..2 {
+        let (e, after) = first(at);
+        entries.push(serde_json::from_slice::<Entry>(&e).unwrap());
+        at = after;
+    }
+    pin("code pieces", &serde_json::to_vec(&v.session.code_pieces(&entries, 2).unwrap()).unwrap());
 }
 
 /// The released device's deltas are taken in as Rust takes them, whole and

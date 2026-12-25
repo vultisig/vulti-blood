@@ -8,6 +8,7 @@ Runs the tests at 5% of their counts (VY_PERCENT), four copies at a time
 (VY_JOBS). The tests are linked with each copy's library, so nothing of one
 copy is in another. Prints a table; a copy nobody catches is said so, and the
 exit status is then 1."""
+import glob
 import os
 import re
 import shutil
@@ -19,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 # name: file, what is there, what is put there, the test
 FAULTS = {
+    # log.blood, packed.blood, sketch.blood
     'search-stops-short': ('log.blood', '!= .Greater { base = base + half }', '== .Less { base = base + half }', 'applying'),
     'batch-count-little-endian': ('log.blood', '    m.push_u32_be(ids.len().to_u32())\n', '    m.push_u32_le(ids.len().to_u32())\n', 'applying'),
     'ecdsa-not-checked': ('log.blood', '.verify(key, message.view_of(), sig)? } catch { _ => false }) {', '.verify(key, message.view_of(), sig)? || true } catch { _ => false }) {', 'applying'),
@@ -55,14 +57,105 @@ FAULTS = {
     'sketch-out-of-range': ('sketch.blood', '        if h >= range { return .None }\n', '', 'summaries_and_sketches'),
     'sketch-equal-dropped': ('sketch.blood', '    hashes.sort()\n', '    hashes.sort()\n    hashes.dedup()\n', 'summaries_and_sketches'),
     'fingerprint-without-tags': ('sketch.blood', '        h.update(gone)\n', '        h.update(held)\n', 'summaries_and_sketches'),
+    # rules.blood
+    'edit-notes-and-line': ('rules.blood', 'names(e, "note_line") && !notes', 'names(e, "note_line")', 'rules'),
+    'edit-piece-a-code': ('rules.blood', 'names(e, "totp") && has_whole_code(e)', 'names(e, "totp") && e.totp.is_some()', 'rules'),
+    'edit-old-form-clears-notes': ('rules.blood', 'notes: !(label || factor)', 'notes: true', 'rules'),
+    'note-edit-of-any-item': ('rules.blood', '    if i.kind != NOTE { return .None }\n', '', 'rules'),
+    'edit-by-its-new-name': ('rules.blood', 'match e.edit_of { .Some(u) => u.clone(), .None => e.username.clone() }', 'e.username.clone()', 'rules'),
+    'released-site-as-written': ('rules.blood', '    if sync.vault.sites.site_of_login(edit.host)? == site { .Some(site) } else { .None }', '    .None', 'rules'),
+    'login-id-without-zero': ('rules.blood', '    h.update(zero)\n', '', 'rules'),
+    'a-file-by-its-login': ('rules.blood', 'if e.item.is_some() || e.file.is_some() || note_edit', 'if e.item.is_some() || note_edit', 'rules'),
+    'page-host-not-normalised': ('login_page.blood', '    if sync.vault.sites.ends_in_number(host) {', '    if false {', 'rules'),
+    'later-by-none': ('rules.blood', 'std.num.max(now, std.u64.saturating_add(than, 1))', 'std.num.max(now, than)', 'reconcile_and_resolve'),
+    'marker-keeps-file': ('rules.blood', 'label: "", name: "", mime: "", size: 0, blob: f.blob.clone()', 'label: "", name: f.name.clone(), mime: "", size: 0, blob: f.blob.clone()', 'reconcile_and_resolve'),
+    'passkey-has-a-login': ('rules.blood', 'fn login_key(e: sync.vault.entry.Entry) -> Option<Login> needs { sync.vault.sites.Psl } {\n    if e.passkey.is_some() { return .None }\n', 'fn login_key(e: sync.vault.entry.Entry) -> Option<Login> needs { sync.vault.sites.Psl } {\n', 'reconcile_and_resolve'),
+    'locked-delete-taken': ('rules.blood', '    if e.deleted { return false }\n', '', 'reconcile_and_resolve'),
+    'locked-item-edit-taken': ('rules.blood', '(e.edit_of.is_none() || item.kind == NOTE) && ', '', 'reconcile_and_resolve'),
+    'locked-passkey-edit-taken': ('rules.blood', 'return e.password.is_empty() && e.edit_of.is_none() }', 'return e.password.is_empty() }', 'reconcile_and_resolve'),
+    'accepted-keeps-page': ('rules.blood', 'e.login_url = sync.login_page.of_proposal(proposal.login_url, proposal.host)', 'e.login_url = proposal.login_url.clone()', 'reconcile_and_resolve'),
+    'accepted-keeps-sites': ('rules.blood', '    e.alt_hosts.clear()\n', '', 'reconcile_and_resolve'),
+    'accepted-label-as-sent': ('rules.blood', '    e.label = sync.vault.clean_label(proposal.label) ?? ""\n', '', 'reconcile_and_resolve'),
+    'accepted-keeps-piece': ('rules.blood', '    if !has_whole_code(e) { e.wipe_totp() }\n', '', 'reconcile_and_resolve'),
+    'together-newest-only': ('rules.blood', '        one.password_history.push(sync.vault.entry.PastPassword { password: sync.vault.text.own(e.password)', '        if false { continue } else { continue }\n        one.password_history.push(sync.vault.entry.PastPassword { password: sync.vault.text.own(e.password)', 'reconcile_and_resolve'),
+    'together-history-not-capped-by-now': ('rules.blood', 'replaced_at: std.num.min(e.updated_at, now) })', 'replaced_at: e.updated_at })', 'reconcile_and_resolve'),
+    'together-old-name': ('rules.blood', '    if last_that(saves, { _, _, c => c.username }) is .Some(k) {', '    if false { let k: u64 = 0;', 'reconcile_and_resolve'),
+    'together-line-twice': ('rules.blood', '.note_line && !has_line(one.notes, line) {', '.note_line {', 'reconcile_and_resolve'),
+    'together-edit-carries-code': ('rules.blood', 'has_whole_code(e) && (add || c.totp)', 'has_whole_code(e)', 'reconcile_and_resolve'),
+    'together-factor-of-any': ('rules.blood', 'e.second_factor.is_some() && (add || c.second_factor)', 'e.second_factor.is_some()', 'reconcile_and_resolve'),
+    'together-page-of-newest': ('rules.blood', '    while one.login_url.is_none() && i > 0 {', '    while false && i > 0 {', 'reconcile_and_resolve'),
+    'stays-by-date-only': ('rules.blood', '    if x != y { return if y { .Less } else { .Greater } }\n', '', 'reconcile_and_resolve'),
+    'fill-in-from-oldest': ('rules.blood', 'match logins[b].updated_at.cmp(logins[a].updated_at) { .Equal => std.text.cmp(logins[b].id, logins[a].id), o => o }', 'match logins[a].updated_at.cmp(logins[b].updated_at) { .Equal => std.text.cmp(logins[a].id, logins[b].id), o => o }', 'reconcile_and_resolve'),
+    'past-eleven': ('rules.blood', 'if login.password_history.len() + new.len() >= sync.vault.PASSWORD_HISTORY { break }', 'if login.password_history.len() + new.len() > sync.vault.PASSWORD_HISTORY { break }', 'reconcile_and_resolve'),
+    'past-not-sorted': ('rules.blood', '    from.sort_by { (a: (u64, u64), b: (u64, u64)) -> std.Ordering => b.0.cmp(a.0) }\n', '', 'reconcile_and_resolve'),
+    'past-of-copy-itself': ('rules.blood', 'p == login.password || p == copy.password ||', 'p == login.password ||', 'reconcile_and_resolve'),
+    'two-codes-joined': ('rules.blood', 'if u.secret != t.secret { return false }', 'if false { return false }', 'reconcile_and_resolve'),
+    # reconcile.blood
+    'scan-tie-by-lower-id': ('reconcile.blood', '.Equal => std.text.cmp(found[i].record, v.record), x => x }', '.Equal => std.text.cmp(v.record, found[i].record), x => x }', 'reconcile_and_resolve'),
+    'scan-drops-later-version': ('reconcile.blood', '.Err(_) => if !wrote(u, sealed) {', '.Err(_) => if true {', 'reconcile_and_resolve'),
+    'merge-older-than-deletion': ('reconcile.blood', 'if e.updated_at > at { after.push(e.clone()) }', 'after.push(e.clone())', 'reconcile_and_resolve'),
+    'copies-merge-too': ('reconcile.blood', ' || (copies && !sync.vault.merge.is_app_record(id)) { continue }', ' { continue }', 'reconcile_and_resolve'),
+    'copies-app-records-not': ('reconcile.blood', '(copies && !sync.vault.merge.is_app_record(id))', 'copies', 'reconcile_and_resolve'),
+    'custom-merged-again': ('reconcile.blood', 'if (match custom { .Some(c) => c == id, .None => false }) || ', 'if ', 'reconcile_and_resolve'),
+    'custom-dated-now': ('reconcile.blood', '                e.updated_at = later(now, w.winners[i].entry.updated_at)\n', '                e.updated_at = now\n', 'reconcile_and_resolve'),
+    'marker-left-full': ('reconcile.blood', '        if bare == w.winners[i].entry { continue }\n', '        if true { continue }\n', 'reconcile_and_resolve'),
+    'marker-same-date': ('reconcile.blood', '        bare.updated_at = bare.updated_at + 1\n', '', 'reconcile_and_resolve'),
+    'fold-taken-for-deletion': ('reconcile.blood', '        if w.winners[i].entry.updated_at == later(0, at) { continue }\n', '', 'reconcile_and_resolve'),
+    'shared-host-deletion-counts': ('reconcile.blood', '        if one_site.contains(Login { host: s, user: key.user.clone() }) { return false }\n', '', 'reconcile_and_resolve'),
+    'edit-newer-than-deletion-goes': ('reconcile.blood', 'if e.updated_at <= d.updated_at && e.id', 'if e.updated_at <= d.updated_at + 1 && e.id', 'reconcile_and_resolve'),
+    'own-fold-edit-goes': ('reconcile.blood', ' && e.id != fold_edit_id(d.id, e.updated_at) {', ' {', 'reconcile_and_resolve'),
+    'note-edit-of-deleted-kept': ('reconcile.blood', '.Some(at) => e.updated_at <= at, .None => false }\n    }\n    let .Some(n)', '.Some(at) => false, .None => false }\n    }\n    let .Some(n)', 'reconcile_and_resolve'),
+    'released-edits-not-moved': ('reconcile.blood', '    edits_of_released_sites(mut w)\n', '', 'reconcile_and_resolve'),
+    'released-edits-to-oldest': ('reconcile.blood', 'std.text.cmp(e.id, w.live[j].id) == .Greater, o => o == .Greater }', 'std.text.cmp(e.id, w.live[j].id) == .Greater, o => o == .Less }', 'reconcile_and_resolve'),
+    'agent-change-a-login': ('reconcile.blood', 'if is_retire(v.entry) || v.entry.agent_change || went', 'if is_retire(v.entry) || went', 'reconcile_and_resolve'),
+    'saves-dated-ahead-win': ('reconcile.blood', 'match std.num.min(a.entry.updated_at, now).cmp(std.num.min(b.entry.updated_at, now))', 'match a.entry.updated_at.cmp(b.entry.updated_at)', 'reconcile_and_resolve'),
+    'taken-id-taken-again': ('reconcile.blood', 'if w.by_id.contains(id) || deleted', 'if deleted', 'reconcile_and_resolve'),
+    'deleted-login-not-later': ('reconcile.blood', 'if d >= at { at = later(now, d) }', 'if d > at { at = later(now, d) }', 'reconcile_and_resolve'),
+    'born-later-than-changed': ('reconcile.blood', 'std.num.min(chosen.entry.created_at, at) }', 'chosen.entry.created_at }', 'reconcile_and_resolve'),
+    'same-save-asked-twice': ('reconcile.blood', 'if several && !seen.insert(hash_of(p.entry)) {', 'if false {', 'reconcile_and_resolve'),
+    'same-save-lowest-stays': ('reconcile.blood', '    saves.sort_by { a, b => std.text.cmp(b.record, a.record) }', '    saves.sort_by { a, b => std.text.cmp(a.record, b.record) }', 'reconcile_and_resolve'),
+    'label-waits': ('reconcile.blood', 'if w.live[i].label != label { w.relabel.push(', 'if false { w.relabel.push(', 'reconcile_and_resolve'),
+    'held-line-when-notes': ('reconcile.blood', '        if !c.note_line { std.text.zeroize(mut p.entry.note_line) }\n', '', 'reconcile_and_resolve'),
+    'held-factor-unnamed': ('reconcile.blood', 'second_factor: if c.second_factor { std.mem.replace(mut p.entry.second_factor, .None) } else { .None }', 'second_factor: std.mem.replace(mut p.entry.second_factor, .None)', 'reconcile_and_resolve'),
+    'fold-into-later-login': ('reconcile.blood', 'if w.live[t].created_at > w.live[c].created_at || ', 'if ', 'reconcile_and_resolve'),
+    'fold-across-released-sites': ('reconcile.blood', 'if i == c || sync.vault.sites.released_site(w.live[i].host) != site { continue }', 'if i == c { continue }', 'reconcile_and_resolve'),
+    'fold-own-copy-first': ('reconcile.blood', 'if early.is_none() && released_copy(w.live[i])', 'if early.is_none() && w.live[i].id == s.0', 'reconcile_and_resolve'),
+    'fold-dated-now': ('reconcile.blood', '        tombstone.updated_at = w.live[c].updated_at + 1\n', '        tombstone.updated_at = w.live[c].updated_at + 2\n', 'reconcile_and_resolve'),
+    'fold-loses-history': ('reconcile.blood', '        let past = with_past_of(w.live[t], w.live[c])\n', '        let past: Option<sync.vault.entry.Entry> = .None\n', 'reconcile_and_resolve'),
+    'fold-empties-notes': ('reconcile.blood', 'if copy.notes != to.notes && !copy.notes.is_empty()', 'if copy.notes != to.notes', 'reconcile_and_resolve'),
+    'join-other-passwords': ('reconcile.blood', 'if to < at.len() && w.live[at[to]].password == w.live[at[from]].password { continue }', 'if to < at.len() { continue }', 'reconcile_and_resolve'),
+    'join-retired': ('reconcile.blood', ' || e.retired_at != 0 || e.password.is_empty() { continue }', ' || e.password.is_empty() { continue }', 'reconcile_and_resolve'),
+    'join-deletes-by-newest': ('reconcile.blood', '        let at = later(0, e.updated_at)\n', '        let at = later(0, newest)\n', 'reconcile_and_resolve'),
+    'join-not-filled-in': ('reconcile.blood', '    fill_in(mut one, logins)\n', '', 'reconcile_and_resolve'),
+    'pending-names-the-gone': ('reconcile.blood', 'p.matches.retain { id => there.contains(id) }', 'p.matches.retain { id => true }', 'reconcile_and_resolve'),
+    'entries-keep-stamps': ('reconcile.blood', '        e.stamps.clear()\n', '', 'reconcile_and_resolve'),
+    'brought-back-still-deleted': ('reconcile.blood', '        let _ = w.out.deleted.remove(e.id)\n', '', 'reconcile_and_resolve'),
+    'blob-of-live-gone': ('reconcile.blood', 'if !blobs.contains(f.blob) { let _ = old', 'if true { let _ = old', 'reconcile_and_resolve'),
+    'resolve-retire-as-new': ('reconcile.blood', '.AddAsNew => if is_retire(w.proposals[i].entry) { .None } else {', '.AddAsNew => if false { .None } else {', 'reconcile_and_resolve'),
+    'resolve-end-of-time': ('reconcile.blood', '    if current.updated_at == END { fail MALFORMED }\n', '', 'reconcile_and_resolve'),
+    'resolve-updates-deleted': ('reconcile.blood', '    if current.deleted { fail .NoSuchRecord }\n', '', 'reconcile_and_resolve'),
+    'resolve-retires-again': ('reconcile.blood', '        if current.retired_at != 0 {', '        if false {', 'reconcile_and_resolve'),
+    'resolve-label-as-sent': ('reconcile.blood', 'if sync.vault.clean_label(p.label) is .Some(l) { e.label = l.clone() }', 'e.label = p.label.clone()', 'reconcile_and_resolve'),
+    'resolve-no-title': ('reconcile.blood', '                item.title = t.to_owned()\n', '', 'reconcile_and_resolve'),
+    'resolve-no-history': ('reconcile.blood', '    sync.vault.carry_password_history(mut e, current, now)\n', '', 'reconcile_and_resolve'),
+    'resolve-keeps-the-save': ('reconcile.blood', '    log.retire_all(vault, u, [record.clone()])?\n', '', 'reconcile_and_resolve'),
+    # retire_all in log.blood
+    'retire-order': ('log.blood', '    sorted.sort_by { a, b => std.text.cmp(a, b) }\n', '', 'reconcile_and_resolve'),
+    'retire-merges-early': ('log.blood', 'let merge = log.batches.len() > MERGE_BATCHES +', 'let merge = log.batches.len() >= MERGE_BATCHES +', 'many_batches'),
+    'retire-1025-a-batch': ('log.blood', 'std.num.min(at + BATCH_IDS, sorted.len())', 'std.num.min(at + BATCH_IDS + 1, sorted.len())', 'many_batches'),
+    'retire-keeps-small-batches': ('log.blood', '    if merge { log.drop_unnamed_batches() }\n', '', 'many_batches'),
+    'retire-full-batches-not-counted': ('log.blood', 'MERGE_BATCHES + log.retired.len() / BATCH_IDS', 'MERGE_BATCHES', 'many_batches'),
 }
+
+
+files = {t: os.path.basename(p)[:-3] for p in glob.glob(os.path.join(HERE, 'tests/*.rs')) for t in re.findall(r'#\[test\]\nfn (\w+)', open(p).read())}
 
 
 def one(scratch, env, name):
     file, old, new, test = FAULTS[name]
     pkg, lib = os.path.join(scratch, name, 'pkg'), os.path.join(scratch, name, 'lib')
     shutil.rmtree(os.path.join(scratch, name), ignore_errors=True)
-    shutil.copytree(os.path.join(REPO, 'blood/sync'), pkg, ignore=shutil.ignore_patterns('.blood'))
+    shutil.copytree(os.path.join(scratch, 'sync'), pkg, ignore=shutil.ignore_patterns('.blood'))
     path = os.path.join(pkg, file)
     text = open(path).read()
     if text.count(old) != 1:
@@ -72,10 +165,10 @@ def one(scratch, env, name):
     if built.returncode:
         return name, test, 'NOT BUILT: ' + (built.stdout + built.stderr)[-400:], False
     target = os.path.join(scratch, f'target-{env["SLOT"]}')
-    run = subprocess.run(['cargo', 'test', '--offline', '--profile', 'diff', '--tests', test, '--', '--nocapture'],
-                         cwd=HERE, env=dict(env, VY_BLOOD_LIB_DIR=lib, CARGO_TARGET_DIR=target), capture_output=True, text=True)
+    run = subprocess.run(['cargo', 'test', '--offline', '--profile', 'diff', '--test', files[test], test, '--', '--nocapture'],
+                         cwd=os.path.join(scratch, 'harness'), env=dict(env, VY_BLOOD_LIB_DIR=lib, CARGO_TARGET_DIR=target), capture_output=True, text=True)
     shutil.rmtree(os.path.join(scratch, name))
-    found = re.search(rf'^{test}: .*compared=(\d+) mismatches=(\d+)', run.stdout, re.M)
+    found = re.search(rf'^{test}: cases=\d+ compared=(\d+) mismatches=(\d+)', run.stdout, re.M)
     if not found:
         return name, test, 'NO RESULT: ' + run.stderr[-300:], False
     caught = int(found[2]) > 0
@@ -87,8 +180,13 @@ def main():
     assert not scratch.startswith(REPO + os.sep), 'a scratch folder outside the repo'
     names = sys.argv[2:] or list(FAULTS)
     jobs = int(os.environ.get('VY_JOBS', '4'))
-    env = dict(os.environ, VY_PERCENT=os.environ.get('VY_PERCENT', '5'), VY_THREADS='1', CARGO_BUILD_JOBS='2')
+    env = dict(os.environ, VY_PERCENT=os.environ.get('VY_PERCENT', '5'), VY_THREADS='1', VY_STOP='3', VY_TRIES='30', CARGO_BUILD_JOBS='2')
 
+    # The harness as it is now, so that work on it does not disturb this.
+    shutil.rmtree(os.path.join(scratch, 'harness'), ignore_errors=True)
+    shutil.copytree(HERE, os.path.join(scratch, 'harness'), ignore=shutil.ignore_patterns('core-tests', 'results', 'target'))
+    shutil.rmtree(os.path.join(scratch, 'sync'), ignore_errors=True)
+    shutil.copytree(os.path.join(REPO, 'blood/sync'), os.path.join(scratch, 'sync'), ignore=shutil.ignore_patterns('.blood'))
     # Each lane starts from what run-tests.py built, not from nothing.
     for k in range(jobs):
         to = os.path.join(scratch, f'target-{k}')

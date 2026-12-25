@@ -6,6 +6,9 @@
 #
 # VY_PKG=<dir> builds another copy of the package (the deliberately broken
 # ones of the report) into VY_OUT=<dir>.
+#
+# With the word `bench`: the package and bench/seam_bench.blood, into
+# target/m-sync/blood-bench, for the benchmark only.
 set -eu
 cd "$(dirname "$0")/.."
 PATH="$HOME/.blood/bin:$PATH"
@@ -15,6 +18,11 @@ want=$(sed 's/(#[0-9a-f]*, /(/' BLOOD_VERSION)
 have=$(blood --version | sed 's/(#[0-9a-f]*, /(/')
 [ "$want" = "$have" ] || { echo "installed '$have', pinned '$want'" >&2; exit 1; }
 if [ -z "${VY_PKG:-}" ]; then harness-sync/sync-copies.sh --check; fi
+if [ "${1:-}" = bench ]; then
+    VY_PKG=$(pwd)/target/m-sync/bench-pkg VY_OUT=$(pwd)/target/m-sync/blood-bench
+    rm -rf "$VY_PKG"; mkdir -p "$VY_PKG"
+    cp blood/sync/*.blood harness-sync/bench/seam_bench.blood "$VY_PKG/"
+fi
 out=${VY_OUT:-$(pwd)/target/m-sync/blood}
 mkdir -p "$out"
 cd "${VY_PKG:-blood/sync}"

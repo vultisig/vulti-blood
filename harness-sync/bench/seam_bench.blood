@@ -1,0 +1,223 @@
+// EXPERIMENT, not shipped: the operations of this package run again and again
+// inside Blood, FOR THE BENCHMARK ONLY (../src/bin/bench.rs). It is not in the
+// package that is tested, read and searched for residue (build-blood.sh bench).
+// What an operation works on is read before the clock starts, and what it
+// changes is copied while the clock stands, as on the Rust side.
+namespace sync.seam_bench
+
+const BAD_ARG: i64 = -101
+
+extern service Clock {
+    /// The harness's clock: 1 starts it from nothing, 0 stops it, 2 lets it go
+    /// on.
+    fn tick(how: i32) -> i32 = "vy_host_tick";
+}
+
+fn summary(b: [u8]) -> sync.Summary fails { sync.seam.Bad } {
+    let s = sync.Summary.parse(b)
+    let .Some(x) = move s else { fail .Arg }
+    x
+}
+
+fn an_entry(b: [u8]) -> sync.vault.entry.Entry fails { sync.seam.Bad } {
+    let .Some(e) = sync.vault.entry.Entry.parse(b) else { fail .Arg }
+    e
+}
+
+fn copy_of(log: sync.VaultLog) -> sync.VaultLog {
+    sync.VaultLog { records: log.records.clone(), retired: log.retired.clone(), batches: log.batches.clone(), mended: log.mended }
+}
+
+/// Logs and what is sent of them.
+fn logs(op: i64, reps: u64, v: [u8], log: [u8], a: [u8]) needs { Clock } fails { sync.seam.Bad } {
+    if op == 1 {
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = sync.seam.a_log(log, true)?.len().black_box() }
+        let _ = Clock.tick(0)
+        return
+    }
+    if op == 14 {
+        let s = summary(a)?
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = s.pack().is_some().black_box() }
+        let _ = Clock.tick(0)
+        return
+    }
+    if op == 15 || op == 9 || op == 17 {
+        let _ = Clock.tick(1)
+        for _ in 0..reps {
+            if op == 15 { try { let _ = sync.Summary.unpack(a)?.records.len().black_box() } catch { e => { fail .Of { e } } } }
+            if op == 17 { try { let _ = sync.Delta.unpack(a)?.records.len().black_box() } catch { e => { fail .Of { e } } } }
+            if op == 9 { try { let _ = sync.Sketch.unpack(a)?.fingerprint()[0].black_box() } catch { e => { fail .Of { e } } } }
+        }
+        let _ = Clock.tick(0)
+        return
+    }
+    if op == 16 || op == 18 || op == 19 {
+        let d = sync.seam.a_delta(a)?
+        let _ = Clock.tick(1)
+        for _ in 0..reps {
+            if op == 16 { let _ = d.pack().is_some().black_box() }
+            if op == 19 { let _ = sync.seam.a_delta(a)?.records.len().black_box() }
+            if op == 18 {
+                let _ = Clock.tick(0)
+                let x = sync.Delta { records: d.records.clone(), retired: d.retired.clone(), batches: d.batches.clone() }
+                let _ = Clock.tick(2)
+                let _ = sync.Delta.split(move x, 900000).len().black_box()
+            }
+        }
+        let _ = Clock.tick(0)
+        return
+    }
+    let l = sync.seam.a_log(log, true)?
+    if op == 2 {
+        let _ = Clock.tick(1)
+        for _ in 0..reps {
+            let out = std.bytes.Bytes.new()
+            l.write_json(mut out)
+            let _ = out.len().black_box()
+        }
+    } else if op == 3 {
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = l.add(a).black_box() }
+    } else if op == 4 {
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = l.summary().records.len().black_box() }
+    } else if op == 5 {
+        let s = summary(a)?
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = l.delta_for(s).records.len().black_box() }
+    } else if op == 6 {
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = l.fingerprint()[0].black_box() }
+    } else if op == 7 || op == 8 {
+        let salt: [u8; 16] = [5; 16]
+        let s = l.sketch(salt)
+        let _ = Clock.tick(1)
+        for _ in 0..reps { if op == 7 { let _ = l.sketch(salt).fingerprint()[0].black_box() } else { let _ = s.pack().len().black_box() } }
+    } else if op == 10 {
+        let s = try { sync.Sketch.unpack(a)? } catch { e => { fail .Of { e } } }
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = l.delta_for_sketch(s).records.len().black_box() }
+    } else if op == 11 || op == 12 {
+        let vault = sync.seam.a_vault(v)?
+        let d = if op == 11 { sync.seam.a_delta(a)? } else { sync.Delta {} }
+        let other = if op == 12 { sync.seam.a_log(a, true)? } else { sync.VaultLog {} }
+        let _ = Clock.tick(1)
+        for _ in 0..reps {
+            let _ = Clock.tick(0)
+            let x = copy_of(l)
+            let _ = Clock.tick(2)
+            let done = try { if op == 11 { x.apply(vault, d)? } else { x.merge_from(vault, other)? } } catch { e => { fail .Of { e } } }
+            let _ = done.records_added.black_box()
+            let _ = Clock.tick(0)
+        }
+    } else {
+        fail .Arg
+    }
+    let _ = Clock.tick(0)
+}
+
+// Each of the short ones in a small loop of its own, as on the Rust side.
+@inline(never)
+fn loop_edit_changes(e: sync.vault.entry.Entry, reps: u64) { for _ in 0..reps { let _ = sync.edit_changes(e).password.black_box() } }
+
+@inline(never)
+fn loop_save_id(e: sync.vault.entry.Entry, reps: u64) needs { sync.vault.sites.Psl } { for _ in 0..reps { let _ = sync.accepted_save_id(e, "sealed").len().black_box() } }
+
+@inline(never)
+fn loop_key(e: sync.vault.entry.Entry, reps: u64) needs { sync.vault.sites.Psl } { for _ in 0..reps { let _ = sync.proposal_key(e).is_some().black_box() } }
+
+@inline(never)
+fn loop_released(e: sync.vault.entry.Entry, reps: u64) needs { sync.vault.sites.Psl } { for _ in 0..reps { let _ = sync.names_released_site(e).is_some().black_box() } }
+
+@inline(never)
+fn loop_entry_id(e: sync.vault.entry.Entry, reps: u64) { for _ in 0..reps { let _ = sync.accepted_entry_id("sealed").len().black_box() } }
+
+fn rules(op: i64, reps: u64, a: [u8]) needs { Clock, sync.vault.sites.Psl } fails { sync.seam.Bad } {
+    let e = an_entry(a)?
+    let _ = Clock.tick(1)
+    if op == 20 {
+        loop_edit_changes(e, reps)
+    } else if op == 21 {
+        loop_save_id(e, reps)
+    } else if op == 22 {
+        loop_key(e, reps)
+    } else if op == 23 {
+        loop_released(e, reps)
+    } else if op == 25 {
+        loop_entry_id(e, reps)
+    } else {
+        fail .Arg
+    }
+    let _ = Clock.tick(0)
+}
+
+fn session_of(s: [u8]) -> sync.vault.UnlockedVault fails { sync.vault.Error } {
+    let m: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut m, s[0..32])
+    sync.vault.UnlockedVault.of_secret(m, s[32..64])?
+}
+
+/// 30: a new session reads the log. 31: one that has read it reads it again.
+/// 32: as 31, with the sealed locked save `a` added. 33, 34, 35: resolve that
+/// save (it is held): Reject, AddAsNew, Update of entry `b`.
+fn session(op: i64, reps: u64, s: [u8], v: sync.vault.VaultPublic, log: sync.VaultLog, a: [u8], b: str)
+    needs { Clock, sync.vault.sites.Psl, sync.vault.shares.Vc } fails { sync.Error }
+{
+    let start = copy_of(log)
+    if op > 31 { let _ = start.add(a) }
+    let record = std.enc.hex_str(std.crypto.sha256(a))
+    let made = try { session_of(s)? } catch { e => { fail .Vault { e } } }
+    let bad: Option<sync.Error> = try {
+        let warm = copy_of(start)
+        let first = sync.reconcile(mut made, v, mut warm, 100)?
+        first.wipe()
+        let _ = Clock.tick(1)
+        for _ in 0..reps {
+            let _ = Clock.tick(0)
+            let x = copy_of(start)
+            if op == 30 {
+                let mine = try { session_of(s)? } catch { e => { fail .Vault { e } } }
+                let _ = Clock.tick(2)
+                let r = try sync.reconcile(mut mine, v, mut x, 100)
+                let _ = Clock.tick(0)
+                mine.release()
+                match move r { .Ok(y) => { let z = move y; z.wipe() }, .Err(e) => { fail e } }
+                continue
+            }
+            let _ = Clock.tick(2)
+            if op < 33 {
+                let r = sync.reconcile(mut made, v, mut x, 100)?
+                r.wipe()
+            } else {
+                sync.resolve(mut made, v, mut x, record, if op == 33 { .Reject } else if op == 34 { .AddAsNew } else { .Update { entry_id: b.clone() } }, 101)?
+            }
+            let _ = Clock.tick(0)
+        }
+        .None
+    } catch { e => .Some(e) }
+    made.release()
+    if bad is .Some(e) { fail e }
+}
+
+@export("vy_bench")
+pub fn vy_bench(op: i64, reps: u64, s: [u8], v: [u8], log: [u8], a: [u8], b: [u8]) -> i64 {
+    provide { Clock, sync.seam.Host, sync.seam.List, sync.seam.Random } {
+        try {
+            if op < 20 {
+                logs(op, reps, v, log, a)?
+            } else if op < 30 {
+                rules(op, reps, a)?
+            } else {
+                let (vault, l) = (sync.seam.a_vault(v)?, sync.seam.a_log(log, true)?)
+                let id = std.text.from_utf8_lossy(b)
+                try { session(op, reps, s, vault, l, a, id)? } catch { e => { fail sync.seam.Bad.Of { e } } }
+            }
+            1
+        } catch {
+            sync.seam.Bad.Arg => BAD_ARG,
+            sync.seam.Bad.Of { e } => e.code(),
+        }
+    }
+}
