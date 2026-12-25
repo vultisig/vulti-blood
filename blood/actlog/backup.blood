@@ -1,0 +1,498 @@
+// EXPERIMENT, not shipped (reports/crypto/actlog.md).
+//
+// vulti-core's backup.rs (branch align-core, hardened): a backup file is a
+// preamble, a public part, a sealed header (the vault's public material and
+// its log) and the blobs of the vault's files as they are stored.
+//
+// Everything of the module that computes is here, in the order and with the
+// limits and errors of the Rust. What it asks of vault.rs and sync.rs, which
+// have no Blood port, is left to the caller:
+//
+//   backup_header    `header_parts`, then `frame`   (owns before; seal_authored between)
+//   open_backup      `parts` and `aad`, then `read_header`   (owns and
+//                    open_authored between; any failure of the latter is OtherVault)
+//   restore_backup   nothing here: owns, then VaultLog::merge_from
+//
+// Nothing here is secret: a log is ciphertext, hashes and signatures, and a
+// vault's public part is public. So nothing is wiped, as in the Rust.
+namespace actlog.backup
+
+/// The first bytes of every backup.
+const MAGIC: str = "VULTIBAK"
+/// The format written by this version.
+const VERSION: u32 = 2
+/// Magic, version and header length.
+pub const PREAMBLE_LEN: u64 = 16
+/// Largest header a reader accepts. The header holds the vault log.
+pub const MAX_HEADER: u64 = 268435456
+const AAD: str = "vulti/backup/v1"
+/// Largest public part a reader accepts: a point and a wrapped secret, as JSON.
+pub const MAX_PUBLIC: u64 = 4096
+/// blob.rs: the largest file (16 MiB) plus the nonce and the tag.
+pub const MAX_BLOB: u64 = 16777256
+
+// ------------------------------------------------------------- the pieces
+
+/// A P-384 public key, uncompressed SEC1.
+@derive(Copy) pub struct Point { b: [u8; 97] }
+
+pub fn Point.is(p: Point, q: Point) -> bool { std.bytes.eq(p.b, q.b) }
+
+/// A SEC1 public key in any of its forms.
+pub fn Point.of_sec1(sec1: [u8]) -> Option<Point> {
+    let out: [u8; 97] = [0; 97]
+    try {
+        let _ = actlog.p384.encode(actlog.p384.decode_key(sec1)?, false, mut out)?
+        .Some(Point { b: out })
+    } catch { _ => .None }
+}
+
+/// A backup's public part: the vault's P-384 threshold key and its wrapped
+/// vault secret m.
+pub struct BackupPublic { p3: Point, wrapped_m: Vec<u8> }
+
+/// One blob in the file, in the order they follow the header.
+pub struct BackupBlob { id: str, size: u64 }
+
+/// vault.rs's public vault material. Byte members are hex, as given.
+pub struct VaultPublic {
+    entry3: str
+    wrapped_m: str
+    retire_ec: Point
+    retire_pq: str
+}
+
+/// sync.rs's signed list of retired records.
+pub struct Batch { ids: Vec<str>, ec: str, pq: str }
+
+/// sync.rs's vault log, as it is stored.
+pub struct VaultLog {
+    records: std.BTreeMap<str, str>
+    retired: std.BTreeMap<str, str>
+    batches: std.BTreeMap<str, Batch>
+}
+
+/// An opened backup header.
+pub struct Backup {
+    /// When the backup was made (Unix seconds, the writing device's clock).
+    created_at: u64
+    /// The vault log at that time.
+    log: VaultLog
+    /// False when files were left out when it was made.
+    with_files: bool
+    /// The blobs that follow the header, in order.
+    blobs: Vec<BackupBlob>
+}
+
+/// Bytes of blob data that follow the header. (Their sum cannot overflow in
+/// an opened backup: `check_blobs`. Of anything else it traps, as Rust's
+/// debug build does.)
+pub fn Backup.blob_bytes(b: Backup) -> u64 {
+    let n: u64 = 0
+    for x in b.blobs { n = n + x.size }
+    n
+}
+
+/// The same entry and retire keys.
+pub fn VaultPublic.same_keys(a: VaultPublic, b: VaultPublic) -> bool {
+    a.entry3 == b.entry3 && a.retire_ec.is(b.retire_ec) && a.retire_pq == b.retire_pq
+}
+
+// ----------------------------------------------------------- a key in JSON
+//
+// The `p384` crate's serde form of a public key: the DER of its
+// SubjectPublicKeyInfo as hex, written in capitals, read in either case. The
+// algorithm names the curve, so but for the point the DER is one of two
+// byte strings (DER has one encoding of each value, and the crate refuses
+// what follows it).
+
+const SPKI: str = "3076301006072A8648CE3D020106052B81040022036200"
+const SPKI_COMPRESSED: str = "3046301006072A8648CE3D020106052B81040022033200"
+const SPKI_LEN: u64 = 23
+
+fn is_hex_of(b: [u8], hex: str) -> bool {
+    let h: [u8] = hex
+    if b.len() * 2 != h.len() { return false }
+    for i in 0..b.len() {
+        let hi = std.enc.hex_nibble(h[i * 2]) ?? 0
+        let lo = std.enc.hex_nibble(h[i * 2 + 1]) ?? 0
+        if b[i] != ((hi << 4) | lo) { return false }
+    }
+    true
+}
+
+fn hex_bytes(v: actlog.sjson.Val) -> Option<Vec<u8>> {
+    let s = v.own()?
+    try { Option.Some(std.enc.hex_decode_vec(s)?) } catch { std.Malformed { .. } => .None }
+}
+
+fn Point.from_json(v: actlog.sjson.Val) -> Option<Point> {
+    let der = hex_bytes(v)?
+    if der.len() < SPKI_LEN { return .None }
+    let head = der.view_of()[0..SPKI_LEN]
+    let sec1 = der.view_of()[SPKI_LEN..der.len()]
+    let whole = sec1.len() == 97 && is_hex_of(head, SPKI)
+    let short = sec1.len() == 49 && is_hex_of(head, SPKI_COMPRESSED)
+    if !whole && !short { return .None }
+    Point.of_sec1(sec1)
+}
+
+fn put_hex(mut out: std.bytes.Bytes, b: [u8], capitals: bool) {
+    for x in b {
+        for n in [x >> 4, x & 15] {
+            out.push_byte(if n < 10 { '0' + n } else if capitals { 'A' + n - 10 } else { 'a' + n - 10 })
+        }
+    }
+}
+
+fn Point.write_json(p: Point, mut out: std.bytes.Bytes) {
+    out.push_byte('"')
+    out.push_str(SPKI)
+    put_hex(mut out, p.b, true)
+    out.push_byte('"')
+}
+
+// ---------------------------------------------------------------- reading
+
+pub fn BackupPublic.from_json(v: actlog.sjson.Val) -> Option<BackupPublic> {
+    let m = v.fields(["p3", "wrapped_m"])?
+    .Some(BackupPublic { p3: Point.from_json(m[0]?)?, wrapped_m: hex_bytes(m[1]?)? })
+}
+
+pub fn VaultPublic.from_json(v: actlog.sjson.Val) -> Option<VaultPublic> {
+    let m = v.fields(["entry3", "wrapped_m", "retire_ec", "retire_pq"])?
+    .Some(VaultPublic {
+        entry3: m[0]?.own()?, wrapped_m: m[1]?.own()?, retire_ec: Point.from_json(m[2]?)?, retire_pq: m[3]?.own()?,
+    })
+}
+
+fn texts_by_text(v: actlog.sjson.Val) -> Option<std.BTreeMap<str, str>> {
+    if !v.is_map() { return .None }
+    let out: std.BTreeMap<str, str> = std.BTreeMap.new()
+    let it = v.members()
+    while it.next(v) is .Some(m) { out.insert(m.name.own()?, m.value.own()?) }
+    .Some(out)
+}
+
+fn Batch.from_json(v: actlog.sjson.Val) -> Option<Batch> {
+    let m = v.fields(["ids", "ec", "pq"])?
+    let list = m[0]?
+    if !list.is_array() { return .None }
+    let ids: Vec<str> = Vec.with_capacity(list.len())
+    let it = list.elems()
+    while it.next(list) is .Some(x) { ids.push(x.own()?) }
+    .Some(Batch { ids, ec: m[1]?.own()?, pq: m[2]?.own()? })
+}
+
+/// Of two members with one name the last counts, but both are read.
+/// `batches` may be left out; `mended`, which sync.rs does not store, is a
+/// member it does not know.
+pub fn VaultLog.from_json(v: actlog.sjson.Val) -> Option<VaultLog> {
+    let m = v.fields(["records", "retired", "batches"])?
+    let batches: std.BTreeMap<str, Batch> = std.BTreeMap.new()
+    if m[2] is .Some(b) {
+        if !b.is_map() { return .None }
+        let it = b.members()
+        while it.next(b) is .Some(x) { batches.insert(x.name.own()?, Batch.from_json(x.value)?) }
+    }
+    .Some(VaultLog { records: texts_by_text(m[0]?)?, retired: texts_by_text(m[1]?)?, batches })
+}
+
+pub fn blobs_from_json(v: actlog.sjson.Val) -> Option<Vec<BackupBlob>> {
+    if !v.is_array() { return .None }
+    let out: Vec<BackupBlob> = Vec.with_capacity(v.len())
+    let it = v.elems()
+    while it.next(v) is .Some(x) {
+        let m = x.fields(["id", "size"])?
+        out.push(BackupBlob { id: m[0]?.own()?, size: m[1]?.as_u64()? })
+    }
+    .Some(out)
+}
+
+/// `json`, with each byte that is not UTF-8 replaced by two halves of
+/// surrogate pairs, the wrong way round; none if that cannot be.
+///
+/// serde_json, given bytes, does not look at the UTF-8 of a text it only
+/// passes over (the value of a member it does not know); `sjson` refuses it.
+/// But a text with half of a pair is just what `sjson` takes when it is
+/// passed over and refuses when it is used. The wrong way round, so that
+/// neither half makes a pair with an escape beside it.
+fn marked(json: [u8]) -> Option<Vec<u8>> {
+    let out: Vec<u8> = Vec.with_capacity(json.len() + 64)
+    let mark: [u8] = "\\udc00\\ud800"
+    let escape = false
+    let i: u64 = 0
+    while i < json.len() {
+        let b = json[i]
+        if b < 0x80 {
+            escape = b == '\\' && !escape
+            out.push(b)
+            i = i + 1
+            continue
+        }
+        // After a backslash nothing of these is an escape.
+        if escape { return .None }
+        let n: u64 = if b >= 0xF0 { 4 } else if b >= 0xE0 { 3 } else { 2 }
+        if i + n <= json.len() && actlog.text.of_bytes(json[i..i + n]).is_some() {
+            for x in json[i..i + n] { out.push(x) }
+            i = i + n
+        } else {
+            for x in mark { out.push(x) }
+            i = i + 1
+        }
+    }
+    .Some(out)
+}
+
+// ---------------------------------------------------------------- writing
+
+pub fn BackupPublic.write_json(p: BackupPublic, mut out: std.bytes.Bytes) {
+    out.push_str("{\"p3\":")
+    p.p3.write_json(mut out)
+    out.push_str(",\"wrapped_m\":\"")
+    put_hex(mut out, p.wrapped_m, false)
+    out.push_str("\"}")
+}
+
+fn VaultPublic.write_json(v: VaultPublic, mut out: std.bytes.Bytes) {
+    out.push_str("{\"entry3\":")
+    std.json.push_str(mut out, v.entry3)
+    out.push_str(",\"wrapped_m\":")
+    std.json.push_str(mut out, v.wrapped_m)
+    out.push_str(",\"retire_ec\":")
+    v.retire_ec.write_json(mut out)
+    out.push_str(",\"retire_pq\":")
+    std.json.push_str(mut out, v.retire_pq)
+    out.push_byte('}')
+}
+
+fn put_texts_by_text(mut out: std.bytes.Bytes, all: std.BTreeMap<str, str>) {
+    out.push_byte('{')
+    let first = true
+    all.for_each { k, v =>
+        if !first { out.push_byte(',') }
+        first = false
+        std.json.push_str(mut out, k)
+        out.push_byte(':')
+        std.json.push_str(mut out, v)
+    }
+    out.push_byte('}')
+}
+
+pub fn VaultLog.write_json(l: VaultLog, mut out: std.bytes.Bytes) {
+    out.push_str("{\"records\":")
+    put_texts_by_text(mut out, l.records)
+    out.push_str(",\"retired\":")
+    put_texts_by_text(mut out, l.retired)
+    if !l.batches.is_empty() {
+        out.push_str(",\"batches\":{")
+        let first = true
+        l.batches.for_each { k, b =>
+            if !first { out.push_byte(',') }
+            first = false
+            std.json.push_str(mut out, k)
+            out.push_str(":{\"ids\":[")
+            for i in 0..b.ids.len() {
+                if i > 0 { out.push_byte(',') }
+                std.json.push_str(mut out, b.ids[i])
+            }
+            out.push_str("],\"ec\":")
+            std.json.push_str(mut out, b.ec)
+            out.push_str(",\"pq\":")
+            std.json.push_str(mut out, b.pq)
+            out.push_byte('}')
+        }
+        out.push_byte('}')
+    }
+    out.push_byte('}')
+}
+
+pub fn put_blobs(mut out: std.bytes.Bytes, blobs: [BackupBlob]) {
+    out.push_byte('[')
+    for i in 0..blobs.len() {
+        out.push_str(if i == 0 { "{\"id\":" } else { ",{\"id\":" })
+        std.json.push_str(mut out, blobs[i].id)
+        out.push_str(",\"size\":")
+        out.push_u64(blobs[i].size)
+        out.push_byte('}')
+    }
+    out.push_byte(']')
+}
+
+// ------------------------------------------------------------- the module
+
+/// The header's AAD: its purpose, the format version and the public part,
+/// so a header cannot be moved under another preamble or public part.
+pub fn aad(public: [u8]) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(public.len() + 32)
+    out.push_str(AAD)
+    out.push_str(MAGIC)
+    out.push_u32_be(VERSION)
+    out.push_bytes(public)
+    out
+}
+
+/// The two lengths a file states: of the public part and of the head.
+/// Refuses what `parts` would not take back.
+pub fn lengths(public: u64, sealed: u64) -> (u32, u32) fails { actlog.Error } {
+    if public > MAX_PUBLIC || sealed < 64 || sealed > MAX_HEADER { fail .Malformed }
+    (public.to_u32(), (4 + public + sealed).to_u32())
+}
+
+/// The length of the head (the public part and the sealed header), read
+/// from the first `PREAMBLE_LEN` bytes of a file. Refuses anything that is
+/// not a Vulti backup of a version this code reads.
+pub fn header_len(preamble: [u8]) -> u64 fails { actlog.Error } {
+    let magic: [u8] = MAGIC
+    if preamble.len() < PREAMBLE_LEN || !std.bytes.eq(preamble[0..8], magic) { fail .NotBackup }
+    if std.bytes.load_u32_be(preamble, 8) != VERSION { fail .BackupVersion }
+    let len = std.bytes.load_u32_be(preamble, 12).to_u64()
+    if len < 64 || len > MAX_HEADER + 4 + MAX_PUBLIC { fail .NotBackup }
+    len
+}
+
+/// The parts of a head: where the public part ends. It starts at
+/// `PREAMBLE_LEN + 4`; the sealed header is all that is after it.
+pub fn parts(head: [u8]) -> u64 fails { actlog.Error } {
+    let len = header_len(head)?
+    if head.len() != PREAMBLE_LEN + len { fail .NotBackup }
+    // At least 64 bytes are there (`header_len`).
+    let n = std.bytes.load_u32_be(head, PREAMBLE_LEN).to_u64()
+    if n > MAX_PUBLIC || len < 4 + n + 64 { fail .NotBackup }
+    PREAMBLE_LEN + 4 + n
+}
+
+/// A backup's public part, for restore on a new device: from the head
+/// (`PREAMBLE_LEN + header_len(..)` bytes).
+pub fn backup_public(head: [u8]) -> BackupPublic fails { actlog.Error } {
+    let end = parts(head)?
+    let public = head[PREAMBLE_LEN + 4..end]
+    if public_of(public) is .Some(p) { return p }
+    if actlog.text.of_bytes(public).is_some() { fail .NotBackup }
+    let .Some(again) = marked(public) else { fail .NotBackup }
+    let .Some(p) = public_of(again) else { fail .NotBackup }
+    p
+}
+
+fn public_of(json: [u8]) -> Option<BackupPublic> {
+    let doc = actlog.sjson.Doc.parse(json, actlog.sjson.Limits {})?
+    BackupPublic.from_json(doc.root())
+}
+
+/// blob.rs: a well-formed blob id.
+fn is_blob_id(id: str) -> bool {
+    let b: [u8] = id
+    if b.len() != 64 { return false }
+    for c in b { if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) { return false } }
+    true
+}
+
+pub fn check_blobs(blobs: [BackupBlob]) fails { actlog.Error } {
+    let seen: std.BTreeMap<str, bool> = std.BTreeMap.new()
+    for b in blobs {
+        if !is_blob_id(b.id) || b.size == 0 || b.size > MAX_BLOB || seen.contains(b.id) { fail .Malformed }
+        seen.insert(b.id.clone(), true)
+    }
+}
+
+/// What `backup_header` seals and what it writes beside it.
+pub struct HeaderParts {
+    /// The header: `seal_authored`'s body.
+    body: std.bytes.Bytes
+    /// The public part.
+    public: std.bytes.Bytes
+    /// What the body is sealed under.
+    aad: std.bytes.Bytes
+}
+
+/// The first part of `UnlockedVault::backup_header`. LEFT TO THE CALLER:
+/// before it `owns(vault)`, else `OtherVault`; after it
+/// `seal_authored(vault, body, aad, rng)`, then `frame`. `group`: the
+/// vault's P-384 threshold key.
+pub fn header_parts(
+    vault: VaultPublic, group: Point, log: VaultLog, blobs: [BackupBlob], with_files: bool, now: u64,
+) -> HeaderParts fails { actlog.Error } {
+    check_blobs(blobs)?
+    let body = std.bytes.Bytes.with_capacity(16384)
+    body.push_str("{\"created_at\":")
+    body.push_u64(now)
+    body.push_str(",\"vault\":")
+    vault.write_json(mut body)
+    body.push_str(",\"log\":")
+    log.write_json(mut body)
+    body.push_str(if with_files { ",\"with_files\":true,\"blobs\":" } else { ",\"with_files\":false,\"blobs\":" })
+    put_blobs(mut body, blobs)
+    body.push_byte('}')
+    let wrapped_m = try { std.enc.hex_decode_vec(vault.wrapped_m)? } catch { std.Malformed { .. } => { fail .Malformed } }
+    let public = std.bytes.Bytes.with_capacity(512)
+    BackupPublic { p3: group, wrapped_m }.write_json(mut public)
+    let under = aad(public.view_of())
+    HeaderParts { body, public, aad: under }
+}
+
+/// The end of `backup_header`: the start of the file.
+pub fn frame(public: [u8], sealed: [u8]) -> std.bytes.Bytes fails { actlog.Error } {
+    let (public_len, head_len) = lengths(public.len(), sealed.len())?
+    let out = std.bytes.Bytes.with_capacity(PREAMBLE_LEN + head_len.to_u64())
+    out.push_str(MAGIC)
+    out.push_u32_be(VERSION)
+    out.push_u32_be(head_len)
+    out.push_u32_be(public_len)
+    out.push_bytes(public)
+    out.push_bytes(sealed)
+    out
+}
+
+/// The end of `UnlockedVault::open_backup`: the header that opened to
+/// `body`. LEFT TO THE CALLER, before it and after `parts(head)`:
+/// `owns(vault)`, else `OtherVault`; `open_authored(sealed, aad(public))`,
+/// `OtherVault` if it fails for any reason.
+pub fn read_header(body: [u8], vault: VaultPublic) -> Backup fails { actlog.Error } {
+    let .Some(h) = header_of(body) else { fail .Malformed }
+    let Header { vault: theirs, backup } = move h
+    if !theirs.same_keys(vault) { fail .OtherVault }
+    check_blobs(backup.blobs)?
+    backup
+}
+
+struct Header { vault: VaultPublic, backup: Backup }
+
+fn header_of(body: [u8]) -> Option<Header> {
+    let doc = actlog.sjson.Doc.parse(body, actlog.sjson.Limits {})?
+    let m = doc.root().fields(["created_at", "vault", "log", "with_files", "blobs"])?
+    .Some(Header {
+        vault: VaultPublic.from_json(m[1]?)?,
+        backup: Backup {
+            created_at: m[0]?.as_u64()?, log: VaultLog.from_json(m[2]?)?, with_files: m[3]?.as_bool()?,
+            blobs: blobs_from_json(m[4]?)?,
+        },
+    })
+}
+
+/// A whole backup file held in memory: where the head ends and the blobs
+/// start.
+pub fn split(file: [u8]) -> u64 fails { actlog.Error } {
+    let len = header_len(file)?
+    if file.len() < PREAMBLE_LEN + len { fail .NotBackup }
+    PREAMBLE_LEN + len
+}
+
+/// The blobs after the header, each checked against its id: where each
+/// lies in `rest`, in the order of `blobs`. Fails if the file is cut short,
+/// has bytes left over, or a blob does not match.
+pub fn read_blobs(blobs: [BackupBlob], rest: [u8]) -> Vec<(u64, u64)> fails { actlog.Error } {
+    let out: Vec<(u64, u64)> = []
+    let at: u64 = 0
+    for b in blobs {
+        if b.size > 18446744073709551615 - at { fail .Malformed }
+        let end = at + b.size
+        if end > rest.len() { fail .NotBackup }
+        let hash = std.bytes.Bytes.with_capacity(64)
+        put_hex(mut hash, std.crypto.sha256(rest[at..end]), false)
+        if !std.bytes.eq(hash.view_of(), b.id) { fail .Decrypt }
+        out.push((at, end))
+        at = end
+    }
+    if at != rest.len() { fail .NotBackup }
+    out
+}

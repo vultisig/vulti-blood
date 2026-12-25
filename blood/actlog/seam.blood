@@ -1,0 +1,385 @@
+// EXPERIMENT, not shipped: this package as one C function, for the
+// differential harness (../../harness-actlog) and nothing else.
+//
+// `va_call` gives the count of bytes it wrote into `out`, never 0, or a code
+// below zero. A trap gives 0: the harness reads blood_last_trap_code() after
+// every call. The first byte of `out` is 1 (an answer follows) or 0 (Rust's
+// `None`, or a `false` before what follows).
+//
+// Events cross as the JSON rows of activity.rs, read here WITHOUT the
+// clipping a record's rows get, so that an `Event` of any length can be
+// given. Entries cross as serde's JSON of vault.rs's `Entry`, each after its
+// length (4 bytes, big-endian), or one alone. Texts and byte strings as
+// entries do.
+namespace actlog.seam
+
+const BAD_ARG: i64 = -101
+const TOO_SMALL: i64 = -102
+const MALFORMED: i64 = -111
+const DECRYPT: i64 = -112
+const NOT_BACKUP: i64 = -113
+const BACKUP_VERSION: i64 = -114
+const OTHER_VAULT: i64 = -115
+
+fn code(e: actlog.Error) -> i64 {
+    match e {
+        .Malformed => MALFORMED,
+        .Decrypt => DECRYPT,
+        .NotBackup => NOT_BACKUP,
+        .BackupVersion => BACKUP_VERSION,
+        .OtherVault => OTHER_VAULT,
+    }
+}
+
+/// What the harness gives: the Public Suffix List (the `psl` crate).
+extern service Host {
+    /// `psl::domain_str`: the domain into `out` and its length, or -1.
+    fn psl_domain(name: [u8], mut out: [u8]) -> i64 = "va_host_psl_domain";
+}
+
+layer List: actlog.sites.Psl needs { Host } {
+    fn domain(name: str) -> Option<str> {
+        let out: [u8; 256] = [0; 256]
+        let n = Host.psl_domain(name, mut out)
+        if n < 0 || n > 256 { return .None }
+        actlog.text.of_bytes(out[0..n.to_u64()])
+    }
+}
+
+/// An argument the seam cannot read: the harness's own mistake.
+struct BadArg {}
+
+/// Where each length-prefixed piece of `b` lies.
+fn pieces(b: [u8]) -> Vec<(u64, u64)> fails { BadArg } {
+    let out: Vec<(u64, u64)> = []
+    let at: u64 = 0
+    while at < b.len() {
+        if b.len() - at < 4 { fail BadArg {} }
+        let n = std.bytes.load_u32_be(b, at).to_u64()
+        at = at + 4
+        if b.len() - at < n { fail BadArg {} }
+        out.push((at, at + n))
+        at = at + n
+    }
+    out
+}
+
+fn entries(b: [u8]) -> Vec<actlog.entry.Entry> fails { BadArg } {
+    let out: Vec<actlog.entry.Entry> = []
+    for p in pieces(b)? {
+        let (from, to) = p
+        let .Some(e) = actlog.entry.Entry.parse(b[from..to]) else {
+            wipe_entries(mut out)
+            fail BadArg {}
+        }
+        out.push(move e)
+    }
+    out
+}
+
+fn wipe_entries(mut list: Vec<actlog.entry.Entry>) {
+    for e in mut list { e.wipe() }
+    list.clear()
+}
+
+fn text(b: [u8]) -> str fails { BadArg } {
+    let .Some(t) = actlog.text.of_bytes(b) else { fail BadArg {} }
+    t
+}
+
+fn events(b: [u8]) -> Vec<actlog.activity.Event> fails { BadArg } {
+    let .Some(list) = actlog.activity.rows_as_given(b) else { fail BadArg {} }
+    list
+}
+
+/// One event: the rows of a list of one.
+fn one(b: [u8]) -> actlog.activity.Event fails { BadArg } {
+    let list = events(b)?
+    if list.len() != 1 { fail BadArg {} }
+    list[0].dup()
+}
+
+/// Logins: site, username, password of each, as pieces.
+fn logins(b: [u8]) -> Vec<actlog.activity.Login> fails { BadArg } {
+    let at = pieces(b)?
+    if at.len() % 3 != 0 { fail BadArg {} }
+    let out: Vec<actlog.activity.Login> = []
+    for i in 0..at.len() / 3 {
+        let (s0, s1) = at[i * 3]
+        let (u0, u1) = at[i * 3 + 1]
+        let (p0, p1) = at[i * 3 + 2]
+        out.push(actlog.activity.Login {
+            site: text(b[s0..s1])?, username: text(b[u0..u1])?, password: text(b[p0..p1])?,
+        })
+    }
+    out
+}
+
+fn wipe_logins(mut list: Vec<actlog.activity.Login>) {
+    for l in mut list { l.wipe() }
+    list.clear()
+}
+
+fn device(n: u64) -> u8 fails { BadArg } {
+    if n > 255 { fail BadArg {} }
+    n.to_u8()
+}
+
+fn the_box(b: [u8]) -> actlog.activity.ActivityBox fails { BadArg } {
+    try { actlog.activity.ActivityBox.from_bytes(b)? } catch { _ => { fail BadArg {} } }
+}
+
+fn put_entries(mut res: std.bytes.Bytes, list: [actlog.entry.Entry]) {
+    res.push_byte('[')
+    for i in 0..list.len() {
+        if i > 0 { res.push_byte(',') }
+        list[i].write_json(mut res)
+    }
+    res.push_byte(']')
+}
+
+/// One call of activity.rs. `res` gets the answer.
+///
+///  1 Event::new(a kind, b site, c name, d the 8 random bytes, n1 at, n2 count)   rows
+///  2 Event::line(a rows)                             texts, as pieces
+///  3 newest(a rows)                                  rows
+///  4 record_entry(n1 device, a rows, n2 updated_at)  entry
+///  5 read_record(a entry)                            device (1), updated_at (8, LE), rows
+///  6 record_device(a id)                             device (1)
+///  7 events_of(a entries)                            rows
+///  8 add_plan(a entries, n1 device, b rows, n2 now)  entry
+///  9 keep_decoy_plan(a key, b entries, c decoy's entries, n1 device, d wanted, n2 now)
+///                                                    {"decoy":[..],"back":rows,"real":entry or null}
+/// 10 logins_of(a entries)                            site, username, password of each, as pieces
+/// 11 ActivityBox::from_bytes(a), to_bytes            the box
+/// 12 ActivityBox.assemble(a random, b cells, c key)  the box
+/// 13 ActivityBox.record_plan(a box, b row, c logins) the two halves' plaintexts
+/// 14 ActivityBox.push_cell(a box, b cell)            the box
+/// 15 ActivityBox.set_decoy_with(a box, b seed, c key, d logins)   tag: changed; the box
+/// 16 opened(a plaintext, n1 device)                  rows
+/// 17 is_record(a id)                                 tag
+fn activity(op: i64, n1: u64, n2: u64, a: [u8], b: [u8], c: [u8], d: [u8], mut res: std.bytes.Bytes) -> i64
+    needs { actlog.sites.Psl } fails { BadArg }
+{
+    res.push_byte(1)
+    if op == 1 {
+        if d.len() != 8 || n2 > 4294967295 { fail BadArg {} }
+        let e = actlog.activity.Event.new(text(a)?, text(b)?, text(c)?, n2.to_u32(), n1, d)
+        let list = [move e]
+        actlog.activity.put_rows(mut res, list)
+    } else if op == 2 {
+        for e in events(a)? {
+            let l = e.line()
+            res.push_u32_be(l.len().to_u32())
+            res.push_str(l)
+        }
+    } else if op == 3 {
+        actlog.activity.put_rows(mut res, actlog.activity.newest(events(a)?))
+    } else if op == 4 {
+        let e = actlog.activity.record_entry(device(n1)?, events(a)?, n2)
+        e.write_json(mut res)
+    } else if op == 5 {
+        let .Some(e) = actlog.entry.Entry.parse(a) else { fail BadArg {} }
+        defer e.wipe()
+        let .Some(r) = actlog.activity.read_record(e) else { return 0 }
+        res.push_byte(r.device)
+        res.push_u64_le(r.updated_at)
+        actlog.activity.put_rows(mut res, r.events)
+    } else if op == 6 {
+        let .Some(n) = actlog.activity.record_device(text(a)?) else { return 0 }
+        res.push_byte(n)
+    } else if op == 7 {
+        let list = entries(a)?
+        defer wipe_entries(mut list)
+        actlog.activity.put_rows(mut res, actlog.activity.events_of(list))
+    } else if op == 8 {
+        let more = events(b)?
+        let list = entries(a)?
+        defer wipe_entries(mut list)
+        let .Some(e) = actlog.activity.add_plan(list, device(n1)?, more, n2) else { return 0 }
+        e.write_json(mut res)
+    } else if op == 9 {
+        if a.len() != 32 { fail BadArg {} }
+        let real = entries(b)?
+        defer wipe_entries(mut real)
+        let decoy = entries(c)?
+        defer wipe_entries(mut decoy)
+        let wanted = entries(d)?
+        defer wipe_entries(mut wanted)
+        let p = actlog.activity.keep_decoy_plan(a, real, decoy, device(n1)?, wanted, n2)
+        res.push_str("{\"decoy\":")
+        put_entries(mut res, p.decoy)
+        res.push_str(",\"back\":")
+        actlog.activity.put_rows(mut res, p.back)
+        res.push_str(",\"real\":")
+        if p.real is .Some(e) { e.write_json(mut res) } else { res.push_str("null") }
+        res.push_byte('}')
+    } else if op == 10 {
+        let list = entries(a)?
+        defer wipe_entries(mut list)
+        let found = actlog.activity.logins_of(list)
+        defer wipe_logins(mut found)
+        for l in found {
+            res.push_u32_be(l.site.len().to_u32())
+            res.push_str(l.site)
+            res.push_u32_be(l.username.len().to_u32())
+            res.push_str(l.username)
+            res.push_u32_be(l.password.len().to_u32())
+            res.push_str(l.password)
+        }
+    } else if op == 11 {
+        let x = try { actlog.activity.ActivityBox.from_bytes(a)? } catch { e => { return code(e) } }
+        res.push_bytes(x.to_bytes())
+    } else if op == 12 {
+        if a.len() != 2064 || b.len() != 360960 || c.len() != actlog.activity.KEY { fail BadArg {} }
+        res.push_bytes(actlog.activity.ActivityBox.assemble(a, b, c).to_bytes())
+    } else if op == 13 {
+        let x = the_box(a)?
+        let list = logins(c)?
+        defer wipe_logins(mut list)
+        let s = x.record_plan(one(b)?, list)
+        res.push_bytes(s.real)
+        res.push_bytes(s.decoy)
+    } else if op == 14 {
+        if b.len() != 2 * actlog.activity.HALF { fail BadArg {} }
+        let x = the_box(a)?
+        x.push_cell(b)
+        res.push_bytes(x.to_bytes())
+    } else if op == 15 {
+        if b.len() != 32 || c.len() != actlog.activity.KEY { fail BadArg {} }
+        let x = the_box(a)?
+        let list = logins(d)?
+        defer wipe_logins(mut list)
+        let changed = x.set_decoy_with(b, c, list)
+        res.push_bytes(x.to_bytes())
+        if !changed { return 0 }
+    } else if op == 16 {
+        let .Some(e) = actlog.activity.opened(a, device(n1)?) else { return 0 }
+        let list = [move e]
+        actlog.activity.put_rows(mut res, list)
+    } else if op == 17 {
+        if !actlog.activity.is_record(text(a)?) { return 0 }
+    } else {
+        fail BadArg {}
+    }
+    1
+}
+
+// ------------------------------------------------------------- backup.rs
+
+fn point(sec1: [u8]) -> actlog.backup.Point fails { BadArg } {
+    let .Some(p) = actlog.backup.Point.of_sec1(sec1) else { fail BadArg {} }
+    p
+}
+
+fn vault(json: [u8]) -> actlog.backup.VaultPublic fails { BadArg } {
+    let .Some(doc) = actlog.sjson.Doc.parse(json, actlog.sjson.Limits {}) else { fail BadArg {} }
+    let .Some(v) = actlog.backup.VaultPublic.from_json(doc.root()) else { fail BadArg {} }
+    v
+}
+
+fn blobs(json: [u8]) -> Vec<actlog.backup.BackupBlob> fails { BadArg } {
+    let .Some(doc) = actlog.sjson.Doc.parse(json, actlog.sjson.Limits {}) else { fail BadArg {} }
+    let .Some(v) = actlog.backup.blobs_from_json(doc.root()) else { fail BadArg {} }
+    v
+}
+
+fn put_piece(mut res: std.bytes.Bytes, b: [u8]) {
+    res.push_u32_be(b.len().to_u32())
+    res.push_bytes(b)
+}
+
+/// One call of backup.rs.
+///
+/// 20 header_len(a preamble)                          8 bytes, LE
+/// 21 lengths(n1 public, n2 sealed)                   4 and 4 bytes, LE
+/// 22 parts(a head)                                   pieces: public, sealed, aad
+/// 23 backup_public(a head)                           its JSON
+/// 24 header_parts(a vault, b group, c log, d blobs, n1 now, n2 with_files)   pieces: body, public, aad
+/// 25 frame(a public, b sealed)                       the head
+/// 26 read_header(a body, b vault)                    pieces: created_at (8, LE), log, with_files (1), blobs, blob_bytes (8, LE)
+/// 27 split(a file)                                   8 bytes, LE: where the head ends
+/// 28 read_blobs(a blobs, b rest)                     8 and 8 bytes, LE, of each: from, to
+fn backup(op: i64, n1: u64, n2: u64, a: [u8], b: [u8], c: [u8], d: [u8], mut res: std.bytes.Bytes) fails { BadArg, actlog.Error } {
+    res.push_byte(1)
+    if op == 20 {
+        res.push_u64_le(actlog.backup.header_len(a)?)
+    } else if op == 21 {
+        let (public, head) = actlog.backup.lengths(n1, n2)?
+        res.push_u32_le(public)
+        res.push_u32_le(head)
+    } else if op == 22 {
+        let end = actlog.backup.parts(a)?
+        let public = a[actlog.backup.PREAMBLE_LEN + 4..end]
+        put_piece(mut res, public)
+        put_piece(mut res, a[end..a.len()])
+        put_piece(mut res, actlog.backup.aad(public).view_of())
+    } else if op == 23 {
+        actlog.backup.backup_public(a)?.write_json(mut res)
+    } else if op == 24 {
+        let .Some(doc) = actlog.sjson.Doc.parse(c, actlog.sjson.Limits {}) else { fail BadArg {} }
+        let .Some(log) = actlog.backup.VaultLog.from_json(doc.root()) else { fail BadArg {} }
+        let p = actlog.backup.header_parts(vault(a)?, point(b)?, log, blobs(d)?, n2 != 0, n1)?
+        put_piece(mut res, p.body.view_of())
+        put_piece(mut res, p.public.view_of())
+        put_piece(mut res, p.aad.view_of())
+    } else if op == 25 {
+        res.push_bytes(actlog.backup.frame(a, b)?.view_of())
+    } else if op == 26 {
+        let h = actlog.backup.read_header(a, vault(b)?)?
+        res.push_u32_be(8)
+        res.push_u64_le(h.created_at)
+        let log = std.bytes.Bytes.with_capacity(a.len())
+        h.log.write_json(mut log)
+        put_piece(mut res, log.view_of())
+        res.push_u32_be(1)
+        res.push_byte(if h.with_files { 1 } else { 0 })
+        let list = std.bytes.Bytes.with_capacity(64 + h.blobs.len() * 100)
+        actlog.backup.put_blobs(mut list, h.blobs)
+        put_piece(mut res, list.view_of())
+        res.push_u32_be(8)
+        res.push_u64_le(h.blob_bytes())
+    } else if op == 27 {
+        res.push_u64_le(actlog.backup.split(a)?)
+    } else if op == 28 {
+        for x in actlog.backup.read_blobs(blobs(a)?, b)? {
+            let (from, to) = x
+            res.push_u64_le(from)
+            res.push_u64_le(to)
+        }
+    } else {
+        fail BadArg {}
+    }
+}
+
+/// One call of the module. `res`'s first byte becomes what `activity` gives
+/// (0 or 1); a code below zero is the answer itself.
+fn run(op: i64, n1: u64, n2: u64, a: [u8], b: [u8], c: [u8], d: [u8], mut out: [u8]) -> i64 needs { actlog.sites.Psl } {
+    let res = std.bytes.Bytes.with_capacity(4096)
+    defer res.zeroize()
+    if op >= 20 {
+        try { backup(op, n1, n2, a, b, c, d, mut res)? } catch {
+            BadArg { .. } => { return BAD_ARG },
+            actlog.Error.Malformed => { return code(.Malformed) },
+            actlog.Error.Decrypt => { return code(.Decrypt) },
+            actlog.Error.NotBackup => { return code(.NotBackup) },
+            actlog.Error.BackupVersion => { return code(.BackupVersion) },
+            actlog.Error.OtherVault => { return code(.OtherVault) },
+        }
+        if out.len() < res.len() { return TOO_SMALL }
+        let _ = std.slice.copy_bytes(mut out[0..res.len()], res.view_of())
+        return res.len().to_i64()
+    }
+    let tag = try { activity(op, n1, n2, a, b, c, d, mut res)? } catch { BadArg { .. } => { return BAD_ARG } }
+    if tag < 0 { return tag }
+    let n = res.len()
+    if out.len() < n { return TOO_SMALL }
+    let _ = std.slice.copy_bytes(mut out[0..n], res.view_of())
+    out[0] = tag.to_u8()
+    n.to_i64()
+}
+
+@export("va_call")
+pub fn va_call(op: i64, n1: u64, n2: u64, a: [u8], b: [u8], c: [u8], d: [u8], mut out: [u8]) -> i64 {
+    provide { Host, List } { run(op, n1, n2, a, b, c, d, mut out) }
+}

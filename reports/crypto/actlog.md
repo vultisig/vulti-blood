@@ -1,34 +1,13 @@
 # actlog: activity.rs and backup.rs in Blood
 
-## HANDOFF (work in progress)
+## State
 
-**State in one line:** the activity module is written in Blood and passes
-`blood check`, but nothing has been run: no Blood test, no seam, no Rust
-harness, no differential number. backup.rs is designed (below) and not
-written. Nothing here is tested. Nothing is committed (vulti-blood agents do
-not commit).
-
-### What exists
-
-| Path | State |
-|---|---|
-| `blood/actlog/activity.blood` (928 lines) | Written, `blood check` says `ok: check`. Never executed. |
-| `blood/actlog/error.blood`, `package.blood`, `.gitignore` | Written. `package.blood` names `va_*` exports that do not exist yet. |
-| `blood/actlog/{sjson,entry,text,casing,sites}.blood` | Copies, made by `harness-actlog/sync-copies.sh` (rerun it; `--check` compares). |
-| `harness-actlog/sync-copies.sh` | Works. The rest of `harness-actlog/` is empty folders (`src/`, `tests/`). |
-| `blood/actlog/backup.blood`, `seam.blood`, `*_tests.blood` | NOT STARTED. |
-| Rust harness crate, differential tests, broken copies, speed, constant-time review | NOT STARTED. |
-
-Copies and their sources (vulti-blood HEAD was `a8c75eb`; Rust reference is
-the `align-core` branch of the Vulti repository at `3f6bfc1`, file
-`crates/vulti-core/src/{activity,backup}.rs`):
-
-| Copy | Source | Source's last commit |
-|---|---|---|
-| `sjson.blood` | `blood/sjson/sjson.blood` | `70ec577` |
-| `entry.blood` | `blood/merge/entry.blood` | `70ec577` |
-| `text.blood`, `casing.blood` | `blood/item/{text,casing}.blood` | `70ec577` |
-| `sites.blood` | `blood/quick/sites.blood` | UNTRACKED at the time (another agent's in-progress folder); if it changes, rerun the sync |
+IN PROGRESS (2026-12-25, Linux x86-64). `activity` and `backup` are both
+written in Blood, with 22 Blood tests passing and a harness against the real
+Rust. Small-scale differential runs (2 % of the counts) gave 0 mismatches;
+the full runs, the deliberately broken copies, the constant-time review and
+the speed numbers are being done and are not in this file yet. The sections
+below are the notes of the design stage.
 
 ### What the modules need (read off the Rust)
 

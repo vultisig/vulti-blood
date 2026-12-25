@@ -29,4 +29,9 @@ done
 # sites.rs: site_of_login, site_name (the Public Suffix List stays a service).
 { head blood/quick/sites.blood; sed -e 's/^namespace quick\.sites$/namespace actlog.sites/' -e 's/quick\.sites\./actlog.sites./g' blood/quick/sites.blood; } > blood/actlog/sites.blood.new
 put blood/actlog/sites.blood
+# P-384 points: backup.rs reads and writes public keys (SubjectPublicKeyInfo).
+for f in mont params point; do
+    { head blood/p384/$f.blood; sed -e 's/^namespace p384$/namespace actlog.p384/' blood/p384/$f.blood; } > blood/actlog/p384_$f.blood.new
+    put blood/actlog/p384_$f.blood
+done
 exit $bad

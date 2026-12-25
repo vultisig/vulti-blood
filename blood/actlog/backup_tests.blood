@@ -1,0 +1,154 @@
+// EXPERIMENT, not shipped (reports/crypto/actlog.md). backup.blood's own
+// tests: backup.rs's one unit test and what the module's limits, orders and
+// errors say. The proof that it does what the Rust does is
+// ../../harness-actlog.
+namespace actlog.backup
+
+/// G of P-384, compressed: a public key to write.
+const G: str = "03aa87ca22be8b05378eb1c71ef320ad746e1d3b628ba79b9859f741e082542a385502f25dbf55296c3a545e3872760ab7"
+
+fn unhex(s: str) -> Vec<u8> {
+    let out: Vec<u8> = []
+    let b: [u8] = s
+    for i in 0..b.len() / 2 {
+        out.push(((std.enc.hex_nibble(b[i * 2]) ?? 0) << 4) | (std.enc.hex_nibble(b[i * 2 + 1]) ?? 0))
+    }
+    out
+}
+
+fn taken(public: u64, sealed: u64) -> Option<u64> {
+    let n = try {
+        let (_, head) = lengths(public, sealed)?
+        Option.Some(head)
+    } catch { _ => .None }
+    let p = preamble(n?)
+    // What can be written can be read.
+    Option.Some(try { header_len(p.view_of())? } catch { _ => 0 })
+}
+
+fn preamble(len: u32) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(16)
+    out.push_str("VULTIBAK")
+    out.push_u32_be(2)
+    out.push_u32_be(len)
+    out
+}
+
+fn error_of_len(p: [u8]) -> Option<actlog.Error> {
+    try { let _ = header_len(p)?; Option.None } catch { e => Option.Some(e) }
+}
+
+fn error_of_public(head: [u8]) -> Option<actlog.Error> {
+    try { let _ = backup_public(head)?; Option.None } catch { e => Option.Some(e) }
+}
+
+fn error_of_blobs(blobs: [BackupBlob]) -> Option<actlog.Error> {
+    try { check_blobs(blobs)?; Option.None } catch { e => Option.Some(e) }
+}
+
+fn error_of_read(blobs: [BackupBlob], rest: [u8]) -> Option<actlog.Error> {
+    try { let _ = read_blobs(blobs, rest)?; Option.None } catch { e => Option.Some(e) }
+}
+
+fn id(c: str) -> str {
+    let out = std.text.with_capacity(65)
+    for _ in 0..64 { out.push(c) }
+    out
+}
+
+/// `public` with a sealed part of 64 zeros.
+fn head_of(public: [u8]) -> std.bytes.Bytes {
+    let sealed: [u8; 64] = [0; 64]
+    try { frame(public, sealed)? } catch { _ => std.bytes.Bytes.new() }
+}
+
+fn public_json() -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.with_capacity(512)
+    let p = Point.of_sec1(unhex(G))
+    if p is .Some(p3) { BackupPublic { p3, wrapped_m: unhex("00ff") }.write_json(mut out) }
+    out
+}
+
+test "a head is written only if it can be read" {
+    assert taken(0, 64) == .Some(68)
+    assert taken(MAX_PUBLIC, MAX_HEADER) == .Some(4 + MAX_PUBLIC + MAX_HEADER)
+    assert taken(MAX_PUBLIC + 1, 64).is_none()
+    assert taken(0, 63).is_none()
+    assert taken(0, MAX_HEADER + 1).is_none()
+    assert taken(0, 18446744073709551615).is_none()
+}
+
+test "a preamble is refused for what is wrong first" {
+    let p = preamble(68)
+    assert error_of_len(p.view_of()).is_none()
+    assert error_of_len(p.view_of()[0..15]) == .Some(actlog.Error.NotBackup)
+    assert error_of_len(preamble(63).view_of()) == .Some(actlog.Error.NotBackup)
+    assert error_of_len(preamble(268439557).view_of()) == .Some(actlog.Error.NotBackup)
+    let b = p.view_of().to_vec()
+    b[11] = 1
+    // The version before the length.
+    b[15] = 0
+    assert error_of_len(b) == .Some(actlog.Error.BackupVersion)
+    b[0] = 'v'
+    assert error_of_len(b) == .Some(actlog.Error.NotBackup)
+}
+
+test "a public part is read as it is written" {
+    let json = public_json()
+    let head = head_of(json.view_of())
+    let back = std.bytes.Bytes.with_capacity(512)
+    try { backup_public(head.view_of())?.write_json(mut back) } catch { _ => {} }
+    assert json.len() > 200 && std.bytes.eq(json.view_of(), back.view_of())
+    assert error_of_public(head.view_of()[0..head.len() - 1]) == .Some(actlog.Error.NotBackup)
+    assert error_of_public(head_of("{}").view_of()) == .Some(actlog.Error.NotBackup)
+}
+
+/// The public part with a member serde does not know, holding `inside`.
+fn with_more(inside: [u8]) -> Vec<u8> {
+    let out = public_json().view_of()[0..public_json().len() - 1].to_vec()
+    let lead: [u8] = ",\"x\":\""
+    for b in lead { out.push(b) }
+    for b in inside { out.push(b) }
+    out.push('"')
+    out.push('}')
+    head_of(out).view_of().to_vec()
+}
+
+test "bytes that are no text are passed over only where serde_json does" {
+    assert error_of_public(with_more("plain")).is_none()
+    assert error_of_public(with_more([0xffu8])).is_none()
+    assert error_of_public(with_more([0xc3u8, 0xc3, 0xa9, 0xe2, 0x82])).is_none()
+    // An escape cannot be one of them, nor may a control character be there.
+    assert error_of_public(with_more(['\\', 0xffu8])) == .Some(actlog.Error.NotBackup)
+    assert error_of_public(with_more([0xffu8, 0x01])) == .Some(actlog.Error.NotBackup)
+    // Not where the text is used, or a name.
+    let used = with_more([0xffu8])
+    // The preamble, the public part's length, then {"p3": and its quote.
+    used[27] = 0xff
+    assert error_of_public(used) == .Some(actlog.Error.NotBackup)
+}
+
+test "blobs are named once, by a hash, and are of a size a blob can be" {
+    let ok = [BackupBlob { id: id("a"), size: 1 }, BackupBlob { id: id("0"), size: MAX_BLOB }]
+    assert error_of_blobs(ok).is_none()
+    let twice = [BackupBlob { id: id("a"), size: 1 }, BackupBlob { id: id("a"), size: 2 }]
+    assert error_of_blobs(twice) == .Some(actlog.Error.Malformed)
+    assert error_of_blobs([BackupBlob { id: id("A"), size: 1 }]) == .Some(actlog.Error.Malformed)
+    assert error_of_blobs([BackupBlob { id: id("a"), size: 0 }]) == .Some(actlog.Error.Malformed)
+    assert error_of_blobs([BackupBlob { id: id("a"), size: MAX_BLOB + 1 }]) == .Some(actlog.Error.Malformed)
+    assert error_of_blobs([BackupBlob { id: "aa", size: 1 }]) == .Some(actlog.Error.Malformed)
+}
+
+test "blobs are read whole, in order, each by its id" {
+    // SHA-256 of "abc".
+    let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    let one = [BackupBlob { id: abc.clone(), size: 3 }]
+    assert error_of_read(one, "abc").is_none()
+    assert error_of_read(one, "abd") == .Some(actlog.Error.Decrypt)
+    assert error_of_read(one, "ab") == .Some(actlog.Error.NotBackup)
+    assert error_of_read(one, "abcd") == .Some(actlog.Error.NotBackup)
+    let far = [BackupBlob { id: abc.clone(), size: 3 }, BackupBlob { id: abc.clone(), size: 18446744073709551615 }]
+    assert error_of_read(far, "abc") == .Some(actlog.Error.Malformed)
+    let none: [BackupBlob] = []
+    assert error_of_read(none, "").is_none()
+}

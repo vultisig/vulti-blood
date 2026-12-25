@@ -1,5 +1,4 @@
 // EXPERIMENT, not shipped (reports/crypto/actlog.md).
-// WORK IN PROGRESS: passes `blood check`; NEVER RUN, no tests yet (see the report).
 //
 // vulti-core's activity.rs (branch align-core, hardened): what happened with
 // a vault, kept in a box of a fixed size while the device is locked and in
@@ -260,8 +259,8 @@ fn small(v: actlog.sjson.Val, max: u64) -> Option<u64> {
     .Some(n)
 }
 
-/// What serde reads as a `Row` (a tuple: an array of exactly its eight
-/// values), then `Event::from_row`.
+/// What serde reads as a `Row`: a tuple, an array of exactly its eight
+/// values. `Event::from_row` is `clipped` of it.
 fn row_of(v: actlog.sjson.Val) -> Option<Event> {
     if !v.is_array() || v.len() != 8 { return .None }
     let it = v.elems()
@@ -273,21 +272,29 @@ fn row_of(v: actlog.sjson.Val) -> Option<Event> {
     let name = it.next(v)?.own()?
     let count = small(it.next(v)?, 4294967295)?.to_u32()
     let decoy = small(it.next(v)?, 255)?
-    .Some(clipped(Event { id, at, device, kind, site, name, count, in_decoy: decoy != 0 }))
+    .Some(Event { id, at, device, kind, site, name, count, in_decoy: decoy != 0 })
 }
 
 fn read_row(json: [u8]) -> Option<Event> {
     let doc = actlog.sjson.Doc.parse(json, actlog.sjson.Limits {})?
-    row_of(doc.root())
+    .Some(clipped(row_of(doc.root())?))
 }
 
-fn read_rows(json: [u8]) -> Option<Vec<Event>> {
+fn read_rows(json: [u8]) -> Option<Vec<Event>> { rows(json, true) }
+
+/// For the harness's seam: events as rows, whatever their lengths.
+pub fn rows_as_given(json: [u8]) -> Option<Vec<Event>> { rows(json, false) }
+
+fn rows(json: [u8], clip_them: bool) -> Option<Vec<Event>> {
     let doc = actlog.sjson.Doc.parse(json, actlog.sjson.Limits {})?
     let root = doc.root()
     if !root.is_array() { return .None }
     let out: Vec<Event> = Vec.with_capacity(root.len())
     let it = root.elems()
-    while it.next(root) is .Some(v) { out.push(row_of(v)?) }
+    while it.next(root) is .Some(v) {
+        let e = row_of(v)?
+        out.push(if clip_them { clipped(e) } else { move e })
+    }
     .Some(out)
 }
 

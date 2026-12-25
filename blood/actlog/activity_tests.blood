@@ -1,0 +1,274 @@
+// EXPERIMENT, not shipped (reports/crypto/actlog.md). activity.blood's own
+// tests: those of vulti-core's tests/activity.rs and activity_hardening.rs
+// that need no vault, and what the module's limits and orders say. The
+// proof that it does what the Rust does is ../../harness-actlog.
+namespace actlog.activity
+
+/// Enough of a suffix list for these: the last two labels.
+layer TwoLabels: actlog.sites.Psl {
+    fn domain(name: str) -> Option<str> {
+        let b: [u8] = name
+        let dots: u64 = 0
+        let at = b.len()
+        while at > 0 {
+            if b[at - 1] == '.' {
+                dots = dots + 1
+                if dots == 2 { break }
+            }
+            at = at - 1
+        }
+        if dots == 0 { return .None }
+        .Some(name[at..name.len()].clone())
+    }
+}
+
+const NOW: u64 = 1800000000
+
+fn id_of(n: u64) -> [u8; 8] {
+    let b: [u8; 8] = [0; 8]
+    std.bytes.store_u64_be_slice(mut b, 0, n)
+    b
+}
+
+fn ev(n: u64, kind: str, site: str, name: str, at: u64) -> Event { Event.new(kind, site, name, 0, at, id_of(n)) }
+
+fn many(c: str, n: u64) -> str {
+    let out = std.text.with_capacity(c.len() * n + 1)
+    for _ in 0..n { out.push(c) }
+    out
+}
+
+fn login(site: str, username: str, password: str) -> Login {
+    Login { site: site.clone(), username: username.clone(), password: password.clone() }
+}
+
+fn shown(e: Event) -> str { e.line() }
+
+fn blank_box() -> ActivityBox {
+    let bytes = std.Vec.zeroed_u8(BOX_SIZE)
+    bytes[0] = 'V'
+    bytes[1] = 'A'
+    bytes[2] = 'B'
+    bytes[3] = '3'
+    ActivityBox { bytes }
+}
+
+test "a text is cut before the first character that does not fit, without control characters" {
+    assert clip("abc", 3) == "abc"
+    assert clip("abcd", 3) == "abc"
+    // The e-acute is two bytes; the x after it would fit and is not taken.
+    assert clip("abéx", 3) == "ab"
+    assert clip("a\nb\u{7f}c\u{85}d", 10) == "abcd"
+    assert clip("abc", 0) == ""
+}
+
+test "a new event has its id in hex and its texts cut" {
+    let e = ev(0x0123456789abcdef, many("k", 40), many("s", 100), many("n", 100), 7)
+    assert e.id == "0123456789abcdef"
+    assert e.kind.len() == 32 && e.site.len() == 96 && e.name.len() == 96
+    assert e.at == 7 && e.device == 0 && !e.in_decoy
+}
+
+test "rows read as text" {
+    let s = "bank.com"
+    assert shown(ev(1, UNLOCK, "", "Mac", 0)) == "Unlocked with Mac"
+    assert shown(ev(1, UNLOCK, "", "", 0)) == "Unlocked"
+    assert shown(ev(1, GET, s, "", 0)) == "Get for bank.com"
+    assert shown(ev(1, GET_NONE, s, "", 0)) == "Get found nothing"
+    assert shown(ev(1, GET_REFUSED, s, "", 0)) == "Get refused (too many tries)"
+    assert shown(ev(1, FILL, s, "", 0)) == "AutoFill for bank.com"
+    assert shown(ev(1, ADD, s, "", 0)) == "Locked Add for bank.com"
+    assert shown(ev(1, EDIT, s, "", 0)) == "Locked Edit for bank.com"
+    assert shown(ev(1, DEVICE_ADDED, "", "Phone", 0)) == "Device added: Phone"
+    assert shown(ev(1, DEVICE_REFRESHED, "", "", 0)) == "Device key refreshed"
+    assert shown(ev(1, SHARED, "", "Ann", 0)) == "Shared with Ann"
+    assert shown(ev(1, UNSHARED, "", "Ann", 0)) == "Stopped sharing with Ann"
+    assert shown(Event.new(SAVES_TAKEN, "", "Ann", 3, 0, id_of(1))) == "Ann's saves taken in (3)"
+    assert shown(Event.new(SAVES_TAKEN, "", "", 3, 0, id_of(1))) == "Member's saves taken in (3)"
+    assert shown(Event.new(DECOY, "", "", 1, 0, id_of(1))) == "Decoy now shows 1 login"
+    assert shown(Event.new(DECOY, "", "", 0, 0, id_of(1))) == "Decoy now shows 0 logins"
+    assert shown(ev(1, RENAMED, "", "", 0)) == "Vault renamed"
+    assert shown(ev(1, CODE_GIVEN, s, "Ann", 0)) == "2FA code for bank.com sent to Ann"
+    assert shown(ev(1, CODE_GIVEN, s, "", 0)) == "2FA code for bank.com sent to a member"
+    assert shown(ev(1, PASSKEY, s, "", 0)) == "Passkey sign-in for bank.com"
+    assert shown(ev(1, CODE_SHOWN, s, "", 0)) == "2FA code shown for bank.com"
+    assert shown(ev(1, CVV_SHOWN, "Visa", "", 0)) == "CVV shown for Visa"
+    assert shown(ev(1, "a_later_kind", s, "", 0)) == "a later kind"
+    let d = ev(1, GET, s, "", 0)
+    d.in_decoy = true
+    assert shown(d) == "In the decoy vault: Get for bank.com"
+}
+
+test "newest first, then by id, each event once" {
+    let list = [ev(3, UNLOCK, "", "a", 5), ev(1, UNLOCK, "", "b", 5), ev(2, UNLOCK, "", "c", 9)]
+    let got = newest(list)
+    assert got.len() == 3
+    assert got[0].name == "c" && got[1].name == "b" && got[2].name == "a"
+    // The same by id, and the same by everything else.
+    let twice = [ev(1, UNLOCK, "", "a", 5), ev(1, GET, "x", "b", 6), ev(2, UNLOCK, "", "a", 5)]
+    let once = newest(twice)
+    assert once.len() == 1 && once[0].kind == "unlock"
+}
+
+test "an id is taken by the event that has it first, even one that is then dropped" {
+    // The second is the first by everything but its id, so it goes; its id
+    // was seen, so the third goes too.
+    let list = [ev(1, UNLOCK, "", "a", 5), ev(2, UNLOCK, "", "a", 5), ev(2, GET, "x", "", 6)]
+    assert newest(list).len() == 1
+}
+
+test "what is dated more than a day past its record comes last, and at most 100 are kept" {
+    let edge = NOW + 86400
+    let list = [ev(1, UNLOCK, "", "ahead", edge + 1), ev(2, UNLOCK, "", "edge", edge), ev(3, UNLOCK, "", "now", NOW)]
+    let got = newest_by(list, NOW)
+    assert got[0].name == "edge" && got[1].name == "now" && got[2].name == "ahead"
+    let all: Vec<Event> = []
+    for i in 0u64..150 { all.push(ev(i, UNLOCK, "", "m", i)) }
+    let kept = newest(all)
+    assert kept.len() == 100 && kept[0].at == 149 && kept[99].at == 50
+}
+
+test "every record measures the same" {
+    for n in [0u64, 1, 5, 30, 60, 200] {
+        let list: Vec<Event> = []
+        for i in 0..n { list.push(ev(i, GET, "a\"b.example", "né\\", NOW + i)) }
+        let e = record_entry(2, list, NOW)
+        assert measured(e) == RECORD_SIZE
+        assert e.id == "vulti-activity-2" && e.created_at == NOW && e.updated_at == NOW
+        let r = read_record(e)
+        assert r.is_some()
+        if r is .Some(rec) { assert rec.device == 2 && rec.events.len() <= n && (n == 0 || rec.events.len() > 0) }
+    }
+}
+
+test "the id of a record is read as Rust reads a u8" {
+    assert record_device("vulti-activity-1") == .Some(1u8)
+    assert record_device("vulti-activity-+7") == .Some(7u8)
+    assert record_device("vulti-activity-007") == .Some(7u8)
+    assert record_device("vulti-activity-255") == .Some(255u8)
+    assert record_device("vulti-activity-256").is_none()
+    assert record_device("vulti-activity-").is_none()
+    assert record_device("vulti-activity-+").is_none()
+    assert record_device("vulti-activity--1").is_none()
+    assert record_device("vulti-activity-1 ").is_none()
+    assert record_device("vulti-uses-1").is_none()
+    assert is_record("vulti-activity-3") && !is_record("x")
+}
+
+fn read(s: str) -> bool { read_rows(s).is_some() }
+
+test "a row is exactly its eight values" {
+    assert read("[]")
+    assert read("[[\"a\",1,1,\"get\",\"s\",\"n\",0,0]]")
+    assert !read("[[\"a\",1,1,\"get\",\"s\",\"n\",0]]")
+    assert !read("[[\"a\",1,1,\"get\",\"s\",\"n\",0,0,0]]")
+    assert !read("[[\"a\",1,256,\"get\",\"s\",\"n\",0,0]]")
+    assert !read("[[\"a\",1.0,1,\"get\",\"s\",\"n\",0,0]]")
+    assert !read("[[\"a\",-0,1,\"get\",\"s\",\"n\",0,0]]")
+    assert !read("[[\"a\",1,1,\"get\",\"s\",\"n\",4294967296,0]]")
+    assert !read("{}")
+}
+
+test "a box is its size and its magic" {
+    let x = blank_box()
+    let ok = try { let _ = ActivityBox.from_bytes(x.to_bytes())?; true } catch { _ => false }
+    assert ok
+    let short = try { let _ = ActivityBox.from_bytes(x.to_bytes()[0..BOX_SIZE - 1])?; true } catch { _ => false }
+    assert !short
+    x.bytes[3] = '2'
+    let old = try { let _ = ActivityBox.from_bytes(x.to_bytes())?; true } catch { _ => false }
+    assert !old
+}
+
+test "an event fits its cell whatever is in it, and is read back" {
+    let long = many("\"", 400)
+    let e = Event { id: long.clone(), at: 18446744073709551615, device: 255, kind: long.clone(), site: long.clone(), name: long.clone(), count: 4294967295, in_decoy: true }
+    let p = pad(box_plain(e).view_of())
+    assert p.len() == PLAIN
+    let got = opened(p, 3)
+    assert got.is_some()
+    if got is .Some(g) { assert g.device == 3 && !g.in_decoy && g.kind.len() == 32 }
+    let none: [u8; 0] = []
+    assert opened(pad(none), 3).is_none()
+    let huge = std.Vec.zeroed_u8(PLAIN)
+    for i in 0..4 { huge[i] = 255 }
+    assert opened(huge, 3).is_none()
+}
+
+test "a new cell goes last and pushes the oldest out" {
+    let x = blank_box()
+    for i in 0..130u64 {
+        let cell = std.Vec.zeroed_u8(2 * HALF)
+        for j in 0..cell.len() { cell[j] = (i + 1).to_u8() }
+        x.push_cell(cell)
+    }
+    assert x.bytes.len() == BOX_SIZE
+    assert x.half(0, 0)[0] == 3 && x.half(0, 1)[HALF - 1] == 3
+    assert x.half(127, 0)[0] == 130 && x.half(127, 1)[HALF - 1] == 130
+    assert x.bytes[AT_CELLS - 1] == 0
+}
+
+fn yes(x: ActivityBox, k: str, l: [Login]) -> bool needs { actlog.sites.Psl } {
+    let s = x.record_plan(ev(1, k, "shop.example", "", 5), l)
+    s.real.len() == PLAIN && s.decoy.len() == PLAIN && std.bytes.eq(s.real, s.decoy)
+}
+
+test "the decoy sees gets for its own logins only" {
+    provide { TwoLabels } {
+        let x = blank_box()
+        let seed = std.Vec.zeroed_u8(32)
+        let key = std.Vec.zeroed_u8(KEY)
+        let mine = [login("shop.example", "ann", "pw"), login("empty.example", "ann", "")]
+        assert x.set_decoy_with(seed, key, mine)
+        assert !x.set_decoy_with(seed, key, mine)
+        let same = [login("www.shop.example", "ann", "pw")]
+        let other = [login("shop.example", "ann", "PW")]
+        let none: [Login] = []
+        assert yes(x, GET, same) && yes(x, FILL, same)
+        assert !yes(x, GET, other) && !yes(x, GET, none) && !yes(x, ADD, same)
+        assert yes(x, GET_NONE, none) && yes(x, GET_REFUSED, none)
+    }
+}
+
+test "marks are sorted, and the first 64 logins with a password are taken" {
+    provide { TwoLabels } {
+        let seed = std.Vec.zeroed_u8(32)
+        let key = std.Vec.zeroed_u8(KEY)
+        let list: Vec<Login> = []
+        for i in 0u64..70 { list.push(login("s$i.example", "u", "p")) }
+        let x = blank_box()
+        assert x.set_decoy_with(seed, key, list)
+        for i in 1..MARKS {
+            let a = AT_MARKS + (i - 1) * 32
+            assert less(x.bytes.view_of()[a..a + 32], x.bytes.view_of()[a + 32..a + 64])
+        }
+        assert x.has_mark(mark(x.salt(), list[63]))
+        assert !x.has_mark(mark(x.salt(), list[64]))
+    }
+}
+
+test "adding writes only what is new, dated past the old record" {
+    let old = record_entry(1, [ev(1, UNLOCK, "", "Mac", 5)], NOW)
+    let entries = [move old]
+    assert add_plan(entries, 1, [ev(1, GET, "x", "", 9)], NOW).is_none()
+    let got = add_plan(entries, 1, [ev(2, GET, "x", "", 9)], NOW)
+    assert got.is_some()
+    if got is .Some(e) {
+        assert e.updated_at == NOW + 1
+        let r = events_in(e)
+        assert r.len() == 2 && r[0].device == 1 && r[0].kind == "get"
+    }
+    let last = [record_entry(1, [ev(1, UNLOCK, "", "Mac", 5)], 18446744073709551615)]
+    let end = add_plan(last, 1, [ev(2, GET, "x", "", 9)], NOW)
+    assert end.is_some()
+    if end is .Some(e) { assert e.updated_at == 18446744073709551615 }
+}
+
+test "a copy is known by its tag" {
+    let key = std.Vec.zeroed_u8(32)
+    let id = copy_id(key, "0123456789abcdef")
+    assert id.len() == 16 && is_copy(key, id)
+    assert !is_copy(key, "0123456789abcdef") && !is_copy(key, "zz") && !is_copy(key, "")
+    key[0] = 1
+    assert !is_copy(key, id)
+}
