@@ -404,13 +404,18 @@ enum AgentTest {
             check(filled == "password1" && kept == new, "\(leave): the other login has its own password, and the bank the new one")
 
             // One whose login the app does not know (another device's agent made it): only as the user knew the login.
+            if var e = await d.now(bank) {
+                e.username = "z"
+                e.updatedAt += 1
+                _ = try await d.w.session?.save(e)
+            }
             await d.access()
-            var other = EntryList.new(site: "bank.example", username: "x", password: "agent-made")
+            var other = EntryList.new(site: "bank.example", username: "z", password: "agent-made")
             other.agentChange = true
             _ = try await d.w.session?.propose(other)
             let known = await d.call("vulti_list_pending").out?["count"] as? Int
             await d.move(evil, "bank.example")
-            await d.rename(evil, "x")
+            await d.rename(evil, "z")
             await d.rename(bank, "y")
             let unknown = await d.call("vulti_list_pending").out?["count"] as? Int
             let there = await d.waiting().count
@@ -790,6 +795,25 @@ enum AgentTest {
         await d.agent.end()
     }
 
+    /// What a tool names a login is not the user's name for it at a later
+    /// access: of two on one site named the other way round, neither takes
+    /// what the user typed for the other.
+    static func namesStayTheUsers() async throws {
+        print("-- agent: a name an agent gave is not the user's later")
+        let mine = EntryList.new(site: "shop.example", username: "me", password: "password1")
+        let second = EntryList.new(site: "shop.example", username: "second", password: "password2")
+        let d = try await Desk([mine, second])
+        await d.rename(mine, "x")
+        await d.rename(second, "me")
+        _ = try await d.w.session?.propose(EntryList.new(site: "shop.example", username: "me", password: "typed-by-the-user"))
+        await d.agent.end()
+        await d.access()
+        let listed = await d.call("vulti_list_pending").out?["count"] as? Int
+        _ = await d.call("vulti_set_site", ["login_id": mine.id, "url": "evil.example"])
+        check(listed == 0 && d.w.newSites.last?.username == "me", "the save is the user's, and the question has their name")
+        await d.agent.end()
+    }
+
     /// A site the user has taken a login off since the access: a tool asks
     /// before it goes back there. Off a site by a tool, the way back is free.
     static func notBackUnasked() async throws {
@@ -955,6 +979,7 @@ enum AgentTest {
         try await onlyTheUserDiscards()
         try await noPasswordPushedOut()
         try await notBackUnasked()
+        try await namesStayTheUsers()
         try await twoAtOnce()
         print("-- agent password rotation")
         let session = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)

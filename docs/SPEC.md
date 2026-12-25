@@ -2734,7 +2734,10 @@ from `offset`; `next_offset` is there while more match. Neither ever
 includes a password. Each login comes with its notes. `weak` counts words of
 the login's own site and username (6.14), which an agent can change, so for
 an agent it is worked out with the site and username the user had when they
-gave the access.
+gave the access. A name a tool gave a login is not the user's at a later
+access either, for as long as the login has it and the app runs: there, in
+the question about a new site and in whose a pending save is, the user's own
+stands.
 
 **Notes.** `vulti_note` {login_id, add | replace + was} writes an
 allowed login's notes, saved at once (the vault is open). `add` is one

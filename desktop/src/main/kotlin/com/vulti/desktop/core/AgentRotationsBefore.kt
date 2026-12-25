@@ -205,6 +205,8 @@ class AgentRotationsBefore(
     private val made = mutableSetOf<String>()
     /** Logins an agent moved to another site, as the user had them: a later access does not take the new site for one of theirs. */
     private val moved = mutableMapOf<String, AgentAllowed>()
+    /** Usernames an agent gave, by login, for as long as it has them: the user's own, and the agent's. A later access goes by the user's. */
+    private val named = mutableMapOf<String, Pair<String, String>>()
     /**
      * Pending saves that hold a rotation's new password, and the login each was made for. They outlive the rotation (a
      * lock, the end of the access), so that no other login can be made to look like theirs.
@@ -268,7 +270,23 @@ class AgentRotationsBefore(
     }
 
     /** The logins as the user had them, before an agent changed any. */
-    private fun known(): Map<String, AgentAllowed> = synchronized(lock) { moved + grant?.logins.orEmpty() }
+    private fun known(entries: List<Entry>): Map<String, AgentAllowed> = synchronized(lock) {
+        entries.mapNotNull { e -> usersName(e)?.let { e.id to AgentAllowed(e.host, it, emptySet()) } }.toMap() + moved + grant?.logins.orEmpty()
+    }
+
+    /** The user's name for [e], if the one it has is an agent's. */
+    private fun usersName(e: Entry): String? = named[e.id]?.takeIf { it.second == e.username }?.first
+
+    /** An agent changed login [id]'s name from [was] to [given]. */
+    private fun name(id: String, was: String, given: String) = synchronized(lock) {
+        setName(id, named[id]?.takeIf { it.second == was }?.first ?: was, given)
+    }
+
+    /** Login [id] is [given] by an agent, and was the user's [users]. */
+    private fun setName(id: String, users: String, given: String) = synchronized(lock) {
+        named.remove(id)
+        if (users != given) named[id] = users to given
+    }
 
     /** The agent changes where the login is: how the user had it is kept. */
     private fun remember(login: String) = synchronized(lock) {
@@ -277,8 +295,10 @@ class AgentRotationsBefore(
 
     /** [e] as the user allows it now, [after] it as it is once they have answered: an agent can move it while they read. */
     private fun allow(e: Entry, after: Entry?): AgentAllowed {
+        val users = usersName(e)
+        if (users == null) named.remove(e.id)
         val before = moved[e.id]?.takeIf { m -> !m.had(e) || (after != null && !m.had(after)) }
-        if (before == null) { moved.remove(e.id); return AgentAllowed(e.host, e.username, sitesOf(e), replaced = before(e)) }
+        if (before == null) { moved.remove(e.id); return AgentAllowed(e.host, users ?: e.username, sitesOf(e), replaced = before(e)) }
         // Its alternate sites are the user's: no tool adds one.
         return AgentAllowed(before.site, before.username, before.sites + alternateSites(e), at = sitesOf(e), replaced = before(e))
     }
@@ -289,7 +309,7 @@ class AgentRotationsBefore(
     fun requestAccess(reason: String): Pair<List<AgentLogin>, Long> {
         val s = session() ?: throw AgentFailure(LOCKED)
         val entries = s.contents.entries
-        val all = logins(entries, clock(), known())
+        val all = logins(entries, clock(), known(entries))
         if (all.isEmpty()) throw AgentFailure("This vault has no logins with a password.")
         val suggested = all.filter { it.weak || it.reused || it.old }.map { it.id }.toSet()
         val choice = asked { approve(AgentAsk(reason.take(500), all, suggested)) }
@@ -435,7 +455,10 @@ class AgentRotationsBefore(
         val (s, e) = editable(loginId)
         val u = username.trim()
         if (u.length > 500 || '\n' in u) throw AgentFailure("A username is one line, 500 characters at most.")
-        if (u != e.username) s.edit(e, e.host, u, e.password, e.notes, e.quick, e.totp, asRead = true)
+        if (u != e.username) {
+            s.edit(e, e.host, u, e.password, e.notes, e.quick, e.totp, asRead = true)
+            name(loginId, e.username, u)
+        }
         return mapOf("login_id" to loginId, "old" to e.username, "new" to u)
     }
 
@@ -535,7 +558,8 @@ class AgentRotationsBefore(
 
     fun logins(): List<AgentLogin> {
         val (s, g) = granted()
-        return logins(s.contents.entries, clock(), known()).filter { it.id in g.ids }
+        val entries = s.contents.entries
+        return logins(entries, clock(), known(entries)).filter { it.id in g.ids }
     }
 
     /** The 2FA a site uses when it is not a code Vulti holds (SPEC.md 6.28); an empty method clears it. */
@@ -634,7 +658,10 @@ class AgentRotationsBefore(
         // A password saved as the username: it leaves it, empty until the user puts the real one in.
         else if (!retire) login = login.copy(username = if (moved == field) "" else field.replace(moved, "").trim())
         if (retire && e.retiredAt == 0uL) login = login.copy(retiredAt = t)
+        // The user's own name is not remembered: a secret was in it.
+        val users = usersName(e).orEmpty()
         if (login != e) try { s.save(login.copy(updatedAt = t), e) } catch (x: Exception) { throw halfDone(made.id) }
+        if (login.username != e.username) setName(loginId, users, login.username)
         return mapOf("entry_id" to made.id, "title" to noteTitle, "type" to type, "moved_characters" to moved.length,
             "notes_left" to login.notes.isNotEmpty(), "retired" to (retire || login.retiredAt != 0uL),
             "username_cleared" to (from == "username" && !retire && login.username.isEmpty()))

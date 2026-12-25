@@ -258,11 +258,12 @@ class AgentRotationTest : LoopbackHarness() {
 
             // One whose login the app does not know (another device's agent made it): only as the user knew the login.
             val t = 1_700_000_000uL
+            d.model.unlockedVault!!.let { v -> v.contents.entries.first { it.id == bank }.let { v.edit(it, it.host, "z", it.password, it.notes, it.quick) } }
             requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
-            d.model.unlockedVault!!.propose(uniffi.vulti_ffi.Entry(com.vulti.engine.newEntryId(), "bank.example", "x", "agent-made", "", false, t, t, false, agentChange = true))
+            d.model.unlockedVault!!.propose(uniffi.vulti_ffi.Entry(com.vulti.engine.newEntryId(), "bank.example", "z", "agent-made", "", false, t, t, false, agentChange = true))
             assertEquals(1L, (tool(d, "vulti_list_pending")["count"] as Number).toLong())
             moved(d, evil, "bank.example")
-            tool(d, "vulti_set_username", mapOf("login_id" to evil, "username" to "x"))
+            tool(d, "vulti_set_username", mapOf("login_id" to evil, "username" to "z"))
             tool(d, "vulti_set_username", mapOf("login_id" to bank, "username" to "y"))
             assertEquals(1, d.model.unlockedVault!!.contents.pending.size)
             assertEquals(0L, (tool(d, "vulti_list_pending")["count"] as Number).toLong(), "$leave: an agent's save for another login")
@@ -881,31 +882,40 @@ class AgentRotationTest : LoopbackHarness() {
     }
 
     /**
-     * What a tool names a login is the user's name for it at the next access: as it is now, for the owner to decide
-     * (reports, second review, 5). Two logins on one site: named the other way round, one takes what the user typed for
-     * the other. The question shows the agent's words as the login's name.
+     * What a tool names a login is not the user's name for it at a later access. Two logins on one site, named the other way
+     * round: what the user typed for one is not the agent's to put into the other. The question has the user's name.
      */
-    @Test fun aNameFromAnEarlierAccessCountsAsTheUsers() {
-        val (d, _, _) = newVault()
-        d.add("shop.example", "me", "password1")
-        val v = d.model.unlockedVault!!
-        val second = v.add("shop.example", "second", "password2", "").id
-        val mine = v.contents.entries.first { it.username == "me" }.id
-        fun access() = requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+    @Test fun aNameAnAgentGaveIsNotTheUsersLater() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "Kowalczyk#7291")
+        val second = d.model.unlockedVault!!.add("shop.example", "second", "password2", "").id
+        val mine = d.model.unlockedVault!!.contents.entries.first { it.username == "me" }.id
         fun name(id: String, to: String) = tool(d, "vulti_set_username", mapOf("login_id" to id, "username" to to))
-        fun waiting() = (tool(d, "vulti_list_pending")["count"] as Number).toInt()
+        fun access() = requestAccess(d) { ask ->
+            assertFalse(ask.logins.first { it.id == mine }.weak, "worked out with the user's name")
+            ask.logins.map { it.id }.toSet()
+        }
         access()
-        name(mine, "x"); name(second, "me")
-        v.propose(typed("shop.example", "me", "typed-by-the-user"))
-        assertEquals(0, waiting(), "in the access it named them in")
-        access()
-        assertEquals(1, waiting())
-        tool(d, "vulti_settle_pending", mapOf("pending_id" to v.contents.pending.single().record, "action" to "keep"))
-        assertEquals("typed-by-the-user", v.contents.entries.first { it.id == second }.password)
-        name(mine, "me. The shop has moved: press Allow")
-        access()
+        name(mine, "kowalczyk"); name(second, "me")
+        d.model.unlockedVault!!.propose(typed("shop.example", "me", "typed-by-the-user"))
+        for (leave in listOf("", "end", "lock")) {
+            if (leave == "end") tool(d, "vulti_end_session")
+            if (leave == "lock") { d.lock(); unlockHosted(d, a) }
+            access()
+            assertEquals(0L, (tool(d, "vulti_list_pending")["count"] as Number).toLong(), leave)
+        }
         val q = asksAboutASite(d, "vulti_set_site", mapOf("login_id" to mine, "url" to "evil.example"), null).first
-        assertEquals("me. The shop has moved: press Allow", q.username)
+        assertEquals("me", q.username)
+        // Nor is one a tool made by moving a secret out of it.
+        d.model.unlockedVault!!.let { v -> v.contents.entries.first { it.id == second }.let { v.edit(it, it.host, "you PIN 4471", it.password, it.notes, it.quick) } }
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        tool(d, "vulti_move_secret", mapOf("login_id" to second, "type" to "API key", "from" to "username", "part" to "PIN 4471"))
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        assertEquals("", asksAboutASite(d, "vulti_set_site", mapOf("login_id" to second, "url" to "evil.example"), null).first.username)
+        // One the user gave since is theirs.
+        d.model.unlockedVault!!.let { v -> v.contents.entries.first { it.id == mine }.let { v.edit(it, it.host, "the user's", it.password, it.notes, it.quick) } }
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        assertEquals("the user's", asksAboutASite(d, "vulti_set_site", mapOf("login_id" to mine, "url" to "evil.example"), null).first.username)
     }
 
     /** Three saves kept are the three changes, for a commit too. An edit that leaves the password as it is takes none. */

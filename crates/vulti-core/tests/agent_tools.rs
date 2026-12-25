@@ -2153,8 +2153,7 @@ fn several_accesses_push_nothing_of_the_users_out() {
     assert_eq!(had.len(), 11, "the login's and ten of the agent's");
     assert!(had.iter().all(|p| w.has("shop", p)));
     assert!(last.contains("only they can change it now"), "{last}");
-    // The user sets one, in the same second even: from there it starts anew.
-    w.now -= 1_000;
+    // The user sets one: from there it starts anew.
     w.typed("shop", "the user's");
     w.access(&["shop"]);
     for _ in 0..3 {
@@ -2366,36 +2365,62 @@ fn an_aborted_rotation_is_not_armed_by_a_late_yes() {
     assert!(w.page("new.example").is_none());
 }
 
-/// What a tool names a login is the user's name for it at the next access: as
-/// it is now, for the owner to decide (reports, second review, 5). Two logins
-/// on one site: named the other way round, one takes what the user typed for
-/// the other. The question shows the agent's words as the login's name.
+/// What a tool names a login is not the user's name for it at a later access.
+/// Two logins on one site, named the other way round: what the user typed for
+/// one is not the agent's to put into the other. The question about a new
+/// site has the user's name, and `weak` is worked out with it.
 #[test]
-fn a_name_from_an_earlier_access_counts_as_the_users() {
-    let mine = login("mine", "shop.example", "me", "password1");
-    let second = login("second", "shop.example", "second", "password2");
-    let mut w = World::allowed(vec![mine, second], &["mine", "second"]);
-    let name = |w: &mut World, id: &str, to: &str| {
-        w.tool(
-            "vulti_set_username",
-            json!({"login_id": id, "username": to}),
+fn a_name_an_agent_gave_is_not_the_users_later() {
+    for leave in ["", "end", "lock", "restart"] {
+        let mine = login("mine", "shop.example", "me", "Kowalczyk#7291");
+        let second = login("second", "shop.example", "second", "password2");
+        let mut w = World::allowed(vec![mine, second], &["mine", "second"]);
+        let name = |w: &mut World, id: &str, to: &str| {
+            let args = json!({"login_id": id, "username": to});
+            w.tool("vulti_set_username", args);
+        };
+        name(&mut w, "mine", "first try");
+        name(&mut w, "mine", "kowalczyk");
+        name(&mut w, "second", "me");
+        let typed = w.propose(login("", "shop.example", "me", "typed-by-the-user"));
+        match leave {
+            "end" => drop(w.tool("vulti_end_session", json!({}))),
+            "lock" => w.session = Some(2),
+            "restart" => {
+                let k = w.tools.kept().unwrap();
+                w.tools = AgentTools::new("1");
+                assert!(w.tools.restore(k, w.now));
+            }
+            _ => {}
+        }
+        w.access(&["mine", "second"]);
+        assert_eq!(
+            w.tool("vulti_list_pending", json!({}))["count"],
+            0,
+            "{leave}"
         );
-    };
-    name(&mut w, "mine", "x");
-    name(&mut w, "second", "me");
-    let typed = w.propose(login("", "shop.example", "me", "typed-by-the-user"));
-    let count = |w: &mut World| w.tool("vulti_list_pending", json!({}))["count"].clone();
-    assert_eq!(count(&mut w), 0, "in the access it named them in");
-    w.access(&["mine", "second"]);
-    assert_eq!(count(&mut w), 1);
-    let args = json!({"pending_id": typed, "action": "keep"});
-    w.tool("vulti_settle_pending", args);
-    assert_eq!(w.entry("second").password, "typed-by-the-user");
-    let bait = "me. The shop has moved: press Allow";
-    name(&mut w, "mine", bait);
-    w.access(&["mine"]);
-    w.move_to("mine", "evil.example");
-    assert_eq!(w.new_sites[0].username, bait);
+        let args = json!({"pending_id": typed, "action": "keep"});
+        w.refused("vulti_settle_pending", args);
+        let asked = w.asks.last().unwrap().logins.iter();
+        assert!(asked.filter(|l| l.id == "mine").all(|l| !l.weak), "{leave}");
+        w.move_to("mine", "evil.example");
+        assert_eq!(w.new_sites[0].username, "me", "{leave}");
+    }
+    // One the user gave since is theirs; and so is their own, given back.
+    for back in [false, true] {
+        let mut w = World::allowed(vec![shop()], &["shop"]);
+        let args = |to: &str| json!({"login_id": "shop", "username": to});
+        w.tool("vulti_set_username", args("x"));
+        if back {
+            w.tool("vulti_set_username", args("me"));
+        } else {
+            w.entries[0].username = "the user's".into();
+        }
+        w.access(&["shop"]);
+        w.move_to("shop", "new.example");
+        let name = if back { "me" } else { "the user's" };
+        assert_eq!(w.new_sites[0].username, name);
+    }
 }
 
 /// Two changes at once do not both take the last of the three.
@@ -2541,4 +2566,81 @@ fn a_yes_ends_when_the_user_moves_the_login_too() {
     w.tool("vulti_check_signin", check.clone());
     w.moved("shop", "new.example");
     w.refused("vulti_check_signin", check);
+}
+
+/// Nor is a name a tool made by moving a secret out of it; and what was there
+/// is not said again.
+#[test]
+fn a_name_cut_by_a_tool_is_not_the_users_later() {
+    let mine = login("mine", "shop.example", "me", "password1");
+    let second = login("second", "shop.example", "me PIN 4471", "password2");
+    let mut w = World::allowed(vec![mine, second], &["mine", "second"]);
+    let args = json!({"login_id": "mine", "username": "x"});
+    w.tool("vulti_set_username", args);
+    let args =
+        json!({"login_id": "second", "type": "API key", "from": "username", "part": "PIN 4471"});
+    w.tool("vulti_move_secret", args);
+    assert_eq!(w.entry("second").username, "me");
+    w.propose(login("", "shop.example", "me", "typed-by-the-user"));
+    w.access(&["mine", "second"]);
+    assert_eq!(w.tool("vulti_list_pending", json!({}))["count"], 0);
+    w.move_to("second", "evil.example");
+    assert_eq!(w.new_sites[0].username, "");
+    // One it had given before: the user's own is known.
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let args = json!({"login_id": "shop", "username": "x PIN 4471"});
+    w.tool("vulti_set_username", args);
+    let args =
+        json!({"login_id": "shop", "type": "API key", "from": "username", "part": "PIN 4471"});
+    w.tool("vulti_move_secret", args);
+    w.access(&["shop"]);
+    w.move_to("shop", "evil.example");
+    assert_eq!(w.new_sites[0].username, "me");
+}
+
+/// A login that was moved, and an alternate site taken off its list before any
+/// tool looked at it.
+#[test]
+fn a_site_left_right_after_the_access_is_asked_about() {
+    for moved in [false, true] {
+        let mut e = shop();
+        e.alt_hosts = vec!["shop-id.example".into()];
+        let mut w = World::allowed(vec![e], &["shop"]);
+        if moved {
+            w.edited("shop", "new.example");
+        }
+        w.access(&["shop"]);
+        w.entries[0].alt_hosts.clear();
+        assert_eq!(w.move_to("shop", "shop-id.example")["isError"], true);
+        assert_eq!(w.new_sites.len(), 1, "{moved}");
+    }
+}
+
+/// The user's own change is one, also in the second of the agent's last.
+#[test]
+fn a_change_of_the_users_in_the_same_second_counts() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let r = w.change("shop", "shop.example");
+    w.of("vulti_commit_rotation", &r);
+    w.now -= 1_000;
+    w.typed("shop", "the user's");
+    let mut made = 0;
+    for _ in 0..5 {
+        w.access(&["shop"]);
+        for _ in 0..3 {
+            w.now += 1_000;
+            let args = json!({"login_id": "shop"});
+            let r = w.result("vulti_start_rotation", args);
+            if r["isError"] == false {
+                let r = r["structuredContent"]["rotation_id"].as_str().unwrap();
+                w.arm(r, "change");
+                w.page("shop.example").unwrap();
+                w.filled(r, true, 2);
+                w.of("vulti_commit_rotation", r);
+                made += 1;
+            }
+        }
+    }
+    assert_eq!(made, 10);
+    assert!(w.has("shop", "the user's"));
 }

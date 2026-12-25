@@ -158,6 +158,9 @@ actor AgentRotationsBefore {
     /// Logins an agent moved to another site, as the user had them: a later
     /// access does not take the new site for one of theirs.
     private var moved: [String: AgentAllowed] = [:]
+    /// Usernames an agent gave, by login, for as long as it has them: the
+    /// user's own, and the agent's. A later access goes by the user's.
+    private var named: [String: (users: String, given: String)] = [:]
     /// Pending saves that hold a rotation's new password, and the login each
     /// was made for. They outlive the rotation (a lock, the end of the
     /// access), so that no other login can be made to look like theirs.
@@ -215,7 +218,7 @@ actor AgentRotationsBefore {
     func requestAccess(reason: String) async throws -> (logins: [AgentLogin], until: Date) {
         guard let s = await session() else { throw AgentFailure(Self.lockedText) }
         let entries = await s.contents.entries
-        let all = Self.logins(entries, now: clock(), known: known())
+        let all = Self.logins(entries, now: clock(), known: known(entries))
         guard !all.isEmpty else { throw AgentFailure("This vault has no logins with a password.") }
         let suggested = Set(all.filter { $0.weak || $0.reused || $0.old }.map(\.id))
         let ask = AgentAsk(reason: String(reason.prefix(500)), logins: all, suggested: suggested)
@@ -309,8 +312,28 @@ actor AgentRotationsBefore {
     }
 
     /// The logins as the user had them, before an agent changed any.
-    private func known() -> [String: AgentAllowed] {
-        moved.merging(grant?.logins ?? [:]) { _, now in now }
+    private func known(_ entries: [Entry]) -> [String: AgentAllowed] {
+        var out: [String: AgentAllowed] = [:]
+        for e in entries { if let users = usersName(e) { out[e.id] = AgentAllowed(site: e.host, username: users, sites: []) } }
+        return out.merging(moved) { _, now in now }.merging(grant?.logins ?? [:]) { _, now in now }
+    }
+
+    /// The user's name for `e`, if the one it has is an agent's.
+    private func usersName(_ e: Entry) -> String? {
+        guard let n = named[e.id], n.given == e.username else { return nil }
+        return n.users
+    }
+
+    /// An agent changed login `id`'s name from `was` to `given`.
+    private func name(_ id: String, was: String, given: String) {
+        let users: String
+        if let n = named[id], n.given == was { users = n.users } else { users = was }
+        setName(id, users: users, given: given)
+    }
+
+    /// Login `id` is `given` by an agent, and was the user's `users`.
+    private func setName(_ id: String, users: String, given: String) {
+        named[id] = users == given ? nil : (users, given)
     }
 
     /// The agent changes where the login is: how the user had it is kept.
@@ -328,6 +351,9 @@ actor AgentRotationsBefore {
     /// `entries` (of the vault it is for), or all of them when that is nil.
     private func recallMoves(_ entries: [Entry]?) {
         guard let g = grant, g.session == nil else { return }
+        for (id, a) in g.logins where named[id] == nil {
+            if let e = entries?.first(where: { $0.id == id && !$0.deleted }), e.username != a.username { named[id] = (a.username, e.username) }
+        }
         for (id, a) in g.logins where moved[id] == nil {
             if let entries {
                 guard let e = entries.first(where: { $0.id == id && !$0.deleted }), !Self.had(a, e),
@@ -340,13 +366,15 @@ actor AgentRotationsBefore {
     /// `e` as the user allows it now, `after` it as it is once they have
     /// answered: an agent can move it while they read.
     private func allow(_ e: Entry, after: Entry?) -> AgentAllowed {
+        let users = usersName(e)
+        if users == nil { named[e.id] = nil }
         if let before = moved[e.id], !Self.had(before, e) || after.map({ Self.had(before, $0) }) == false {
             // Its alternate sites are the user's: no tool adds one.
             return AgentAllowed(site: before.site, username: before.username, sites: before.sites.union(Self.alternateSites(e)),
                                 at: Self.sites(of: e), replaced: beforeAgents(e))
         }
         moved[e.id] = nil
-        return AgentAllowed(site: e.host, username: e.username, sites: Self.sites(of: e), at: Self.sites(of: e), replaced: beforeAgents(e))
+        return AgentAllowed(site: e.host, username: users ?? e.username, sites: Self.sites(of: e), at: Self.sites(of: e), replaced: beforeAgents(e))
     }
 
     private static func replaced(_ e: Entry) -> UInt64? { e.passwordHistory.first?.replacedAt }
@@ -571,7 +599,8 @@ actor AgentRotationsBefore {
 
     func logins() async throws -> [AgentLogin] {
         let (s, g) = try await granted()
-        return Self.logins(await s.contents.entries, now: clock(), known: known()).filter { g.ids.contains($0.id) }
+        let entries = await s.contents.entries
+        return Self.logins(entries, now: clock(), known: known(entries)).filter { g.ids.contains($0.id) }
     }
 
     /// Logins with a site and a password: not files, items, notes, codes alone
@@ -778,7 +807,10 @@ actor AgentRotationsBefore {
         if retire, e.retiredAt == 0 { e.retiredAt = t; changed = true }
         if changed {
             e.updatedAt = t
+            // The user's own name is not remembered: a secret was in it.
+            let users = usersName(read) ?? ""
             do { try await save(e, over: read, in: s) } catch { throw Self.halfDone(note.id) }
+            if e.username != read.username { setName(loginId, users: users, given: e.username) }
         }
         return ["entry_id": note.id, "title": noteTitle, "type": type, "moved_characters": moved.count,
                 "notes_left": !e.notes.isEmpty, "retired": e.retiredAt != 0,
@@ -883,6 +915,7 @@ actor AgentRotationsBefore {
         if u != e0.username {
             e.updatedAt = max(UInt64(clock().timeIntervalSince1970), e.updatedAt + 1)
             try await save(e, over: e0, in: s)
+            name(loginId, was: e0.username, given: u)
         }
         return ["login_id": loginId, "old": e0.username, "new": u]
     }

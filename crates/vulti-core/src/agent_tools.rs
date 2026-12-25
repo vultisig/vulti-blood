@@ -719,6 +719,9 @@ struct Held {
     /// Logins an agent moved to another site, as the user had them: a later
     /// access does not take the new site for one of theirs.
     moved: BTreeMap<String, Allowed>,
+    /// Usernames an agent gave, by login, for as long as it has them: the
+    /// user's own, and the agent's. A later access goes by the user's.
+    named: BTreeMap<String, (String, String)>,
     /// Pending saves that hold a rotation's new password, and the login each
     /// was made for. They outlive the rotation (a lock, the end of the
     /// access), so that no other login can be made to look like theirs.
@@ -752,12 +755,40 @@ impl Held {
         self.grant.as_mut()?.logins.get_mut(login)
     }
 
-    /// The logins as the user had them, before an agent changed any.
-    fn names(&self) -> Names {
+    /// The logins of `v` as the user had them, before an agent changed any.
+    fn names(&self, v: &Vault) -> Names {
+        let named = self.named.iter().filter_map(|(id, (users, _))| {
+            let e = v.entry(id).filter(|e| self.users_name(e).is_some())?;
+            Some((id.clone(), (e.host.clone(), users.clone())))
+        });
         let allowed = self.grant.iter().flat_map(|g| &g.logins);
         let all = self.moved.iter().chain(allowed);
-        all.map(|(id, a)| (id.clone(), (a.site.clone(), a.username.clone())))
-            .collect()
+        let all = all.map(|(id, a)| (id.clone(), (a.site.clone(), a.username.clone())));
+        named.chain(all).collect()
+    }
+
+    /// The user's name for `e`, if the one it has is an agent's.
+    fn users_name(&self, e: &Entry) -> Option<&String> {
+        let (users, given) = self.named.get(&e.id)?;
+        (*given == e.username).then_some(users)
+    }
+
+    /// An agent changed login `id`'s name from `was` to `given`.
+    fn name(&mut self, id: &str, was: &str, given: &str) {
+        let users = match self.named.remove(id) {
+            Some((users, last)) if last == was => users,
+            _ => was.to_owned(),
+        };
+        self.set_name(id, users, given);
+    }
+
+    /// Login `id` is `given` by an agent, and was the user's `users`.
+    fn set_name(&mut self, id: &str, users: String, given: &str) {
+        self.named.remove(id);
+        if users != given {
+            let names = (users, given.to_owned());
+            self.named.insert(id.to_owned(), names);
+        }
     }
 
     /// The agent changes where the login is: how the user had it is kept.
@@ -776,6 +807,11 @@ impl Held {
         };
         let v = v.filter(|v| v.id == g.vault);
         for (id, a) in &g.logins {
+            let now = v.and_then(|v| v.entry(id));
+            if let Some(e) = now.filter(|e| e.username != a.username) {
+                let names = (a.username.clone(), e.username.clone());
+                self.named.entry(id.clone()).or_insert(names);
+            }
             let confirmed = |e: &Entry| site_of_login(&e.host).is_some_and(|s| a.may_fill_on(&s));
             let there = |v: &Vault| v.entry(id).is_none_or(|e| a.had(e) || confirmed(e));
             if !v.is_some_and(there) {
@@ -815,8 +851,12 @@ impl Held {
     fn allow(&mut self, e: &Entry, after: Option<&Entry>) -> Allowed {
         let now = Allowed {
             replaced: self.replaced(e),
+            username: self.users_name(e).unwrap_or(&e.username).clone(),
             ..Allowed::of(e)
         };
+        if now.username == e.username {
+            self.named.remove(&e.id);
+        }
         let elsewhere = |m: &&Allowed| !m.had(e) || after.is_some_and(|e| !m.had(e));
         let Some(before) = self.moved.get(&e.id).filter(elsewhere) else {
             self.moved.remove(&e.id);
@@ -1367,7 +1407,7 @@ impl Run {
             if held.changing == 0 && held.changes == self.read_at.load(Relaxed) {
                 held.look(&v);
             }
-            held.names()
+            held.names(&v)
         };
         let all = v.logins(self.seconds(), &known);
         if all.is_empty() {
@@ -1618,7 +1658,7 @@ impl Run {
 
     async fn list_logins(&self, args: &Json) -> Done<Json> {
         let v = self.granted().await?;
-        let known = self.held().names();
+        let known = self.held().names(&v);
         let mut logins = v.logins(self.seconds(), &known);
         logins.retain(|l| self.allows(&l.id));
         listing(logins, args)
@@ -1688,6 +1728,7 @@ impl Run {
         let old = std::mem::replace(&mut e.username, username.to_owned());
         if old != e.username {
             self.save(&mut e).await?;
+            self.held().name(id, &old, username);
         }
         Ok(object! {
             "login_id": Json::text(id),
@@ -1897,6 +1938,7 @@ impl Run {
         let made = self.new_secret(kind, &title, moved.clone(), "").await?;
         self.held().made.insert(made.clone());
         let mut changed = false;
+        let mut renamed = None;
         if notes {
             let left = without(&field, &moved);
             changed = left != e.notes;
@@ -1907,6 +1949,9 @@ impl Run {
             // user puts the real one in.
             let left = trim(&field.replace(&**moved, "")).to_owned();
             changed = left != e.username;
+            // The user's own is not remembered: a secret was in it.
+            let users = self.held().users_name(&e).cloned();
+            renamed = changed.then(|| users.unwrap_or_default());
             e.username.zeroize();
             e.username = left;
         }
@@ -1918,6 +1963,9 @@ impl Run {
             Ok(())
         };
         left.map_err(|_| half_done(&made))?;
+        if let Some(users) = renamed {
+            self.held().set_name(&e.id, users, &e.username);
+        }
         Ok(object! {
             "entry_id": Json::text(made),
             "title": Json::text(title),
