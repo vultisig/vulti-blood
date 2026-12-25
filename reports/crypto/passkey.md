@@ -1,14 +1,16 @@
 # passkey.rs in Blood (experiment, not shipped)
 
-## State (2026-12-25, cloud session, Linux x86-64)
+## State (2026-12-25, final before the freeze of decision 15; cloud session, Linux x86-64)
 
 Reference: vulti-core's `passkey.rs` itself, `vultisig/vulti` at 3f6bfc16,
 through its public functions. Blood 0.0.22. Nothing here ships and no
 cryptographer has reviewed it.
 
-**At or under Rust's time in all six operations** (0.02 to 0.91) with Blood's
-built-in LLVM, after the resync with `blood/p256` 205e282 and `blood/sjson`
-64951c1. Built with clang one is over: `folds`, 1.02.
+**Under Rust's time in all six operations** (0.02 to 0.96) with Blood's
+built-in LLVM, on the last sources before the freeze: `blood/p256` 6648ead,
+`blood/sjson` 5ef0227, `blood/merge/entry.blood` a1c96fa. Built with clang one is
+over: `folds`, 1.08. **Nothing secret is left on the stack or the heap after any
+of the five operations that touch the key.** In registers there still is.
 
 **Done**
 - The open mismatch (case 85670) was a fault of the PORT. Fixed.
@@ -20,14 +22,12 @@ built-in LLVM, after the resync with `blood/p256` 205e282 and `blood/sjson`
   check that reads a process's memory after a call; speed and size.
 
 - `register` works the public key out once (Rust three times, with the same
-  answer). It had been taken back because of what it left on the stack; with
-  the new p256 it leaves nothing there.
+  answer).
 
 **Open**
-- After `assert` the key, the nonce and two products that give the key are on
-  the stack, whole ("Wipes"). They are left by the copied p256 code (which
-  statement leaves each was not traced), out of this package's reach. What the fork's
-  `@scrub` does about it: `passkey-scrub.md`.
+- At the very return of `assert` the whole nonce is in registers, and after the
+  JSON call the key's digits are ("Wipes"). Only the compiler can clear those;
+  the fork's `@scrub` does: `passkey-scrub.md`.
 - What was not checked is listed at the end of each section.
 
 **For the owner**: four points, at the end of this report.
@@ -132,14 +132,13 @@ harness. Three looks, each repeatable (commands at the end):
 3. Instructions counted for several keys: done before the resync only, not
    repeated.
 
-Everything valgrind reported, the same in both back ends but for one more jump
-in `assert` with clang, which asks twice whether r or s is zero:
+Everything valgrind reported, the same in both back ends:
 
 | Where | What depends on the key | Judgement |
 |---|---|---|
 | `create` (inlined `usable`), 2 jumps | candidate below n; candidate zero | the rejection loop, as in Rust: only a refused, unused candidate goes the other way |
 | `public_point`, 3 jumps | key below n; key zero; the product the point at infinity | whether the stored key is a key at all; Rust refuses the same. The third never happens for a key |
-| `assert`, 4 jumps | key below n; key zero; nonce candidate usable; r or s zero | RFC 6979's retry, as reports/crypto/p256.md says of the source |
+| `assert` (`p256.sign_frame`), 5 jumps | key below n; key zero; nonce candidate usable; r or s zero, asked twice | RFC 6979's retry, as reports/crypto/p256.md says of the source |
 | `entry.put_hex` (`create`, JSON), 2 loads | table read at each nibble of the key | **a table lookup on secret data**; Rust's `hex` does the same, see "for the owner" |
 
 The comparison with n is the branch-free `lt` as a call and the jump is on
@@ -167,41 +166,33 @@ form) or, for `assert`, of the nonce and its inverse. Five keys, the same
 result for each. Controls: a child that calls nothing leaves nothing, one
 that does not wipe its input is found every time.
 
-Per form: places / longest run / different bytes found, of 32. All on the
-stack, limbs unless said. "Before" is the code before the resync (d9b91d9).
-Both back ends leave the same now.
+Per form: places / longest run / different bytes found, of 32, all on the stack;
+the same with both back ends. The three states: before the faster p256
+(d9b91d9); with it (9b07136); now, with p256's signing in a frame of its own
+that is written over (decision 14).
 
-| Call | Blood before | Blood now | Rust |
-|---|---|---|---|
-| `create` | key 1 / 16 / 16 | nothing | key 5 / 8 / 24 at most in one form |
-| JSON read and written | nothing | nothing | nothing |
-| COSE key | key 4 / 8 / 16 | nothing | nothing |
-| `register` | key 1 / 8 / 8 | nothing | nothing |
-| `assert`: key | 4 / 32 / **32** | Montgomery form 1 / 32 / **32** | nothing |
-| `assert`: nonce | 1 / 8 / 8 | Montgomery form 1 / 32 / **32** | bytes 2 / 32 / **32**, limbs 2 / 19 / 19 |
-| `assert`: r·d and z + r·d, Montgomery form | 1 / 32 / **32** each | the same | nothing |
+| Call | Blood, first | then | **now** | Rust |
+|---|---|---|---|---|
+| `create` | key, limbs 1 / 16 / 16 | nothing | **nothing** | key 5 / 8 / 24 at most in one form |
+| JSON read and written | nothing | nothing | **nothing** | nothing |
+| COSE key | key, limbs 4 / 8 / 16 | nothing | **nothing** | nothing |
+| `register` | key, limbs 1 / 8 / 8 | nothing | **nothing** | nothing |
+| `assert`: key | limbs 4 / 32 / 32 | Montgomery form 1 / 32 / 32 | **nothing** | nothing |
+| `assert`: nonce | limbs 1 / 8 / 8 | Montgomery form 1 / 32 / 32 | **nothing** | bytes 2 / 32 / **32**, limbs 2 / 19 / 19 |
+| `assert`: r·d and z + r·d, Montgomery form | 1 / 32 / 32 each | the same | **nothing** | nothing |
 
 - r and z are public, so either product gives the key as well as the key does.
-  They were there before too: the search did not look for them.
-- **What the two steps did.** The new p256 alone clears `public_key_cose` and
-  `register`; `create` kept its 16 bytes until `secret_into` took the place of
-  `secret_of` here. In `assert` the plain key is gone and the Montgomery forms
-  of key and nonce are there instead. Worse for the nonce, no better for the
-  key.
-- p256.md has 0 / 0 / 0 for its own `sign`, and its search (`harness-ct`) does
-  look for the Montgomery forms of key and nonce, not for the two products.
-  Here the same source leaves them, 5 of 5 keys: the compiler puts all of
-  signing into `vpk_assert`'s own frame. A result for a package does not carry
-  over to a copy of it in another.
-- **An offer that clears the stack**, not taken: `p256-offers/sign-frame.patch`
-  (its author asks the owner first; decision 11). In a scratch copy of this
-  package, both back ends: after `assert` none of the four is left on the
-  stack, 5 of 5 keys; the nonce in the registers stays; `assert` 0.31, as
-  without. Only residue and speed were run on it, not the differential.
+- What cleared it: `secret_into`, which writes the key into a variable that is
+  wiped, for `create`; the new p256 for the COSE key and `register`;
+  `sign_frame` for `assert`.
+- p256's own `sign` once measured clean while this copy of it did not: the
+  compiler had put it into `vpk_assert`'s frame. A result for a package does not
+  carry over to a copy of it.
 - **At the very return** (`notes/at_return.py`: gdb stops at the instruction the
   export returns to, and looks in the registers too) there is more than the
   table says, which looks a little later: after `assert` the whole nonce in
-  registers; after the JSON call the key's 64 hex digits in one of zmm16 to
+  registers; after the JSON call, and after a refused `register` or
+  COSE key, the key's 64 hex digits in one of zmm16 to
   zmm31, where glibc's `memcpy` leaves them on a processor with AVX-512, and 16
   of its bytes in the lower ones. Rust was not looked at this way.
 - **Fixed here:** `passkey.Given`, the layer that hands out the caller's
@@ -210,8 +201,9 @@ Both back ends leave the same now.
   `create`). It now wipes each byte as it hands it out. The bytes given and
   their order are the same.
 
-Refused keys and what a trap leaves: `passkey-scrub.md`. Not checked: `pick`,
-entries, swapped-out pages.
+Refused keys leave nothing on the stack (four kinds of spoiled passkey, eight
+calls, one key). What a trap leaves: `passkey-scrub.md`; not run on the last code.
+Not checked: `pick`, entries, swapped-out pages.
 
 ## Speed against Rust
 
@@ -220,35 +212,31 @@ runs of `bench`, each the median of 7. Rust is built with Vulti's release
 profile (opt-level 3, LTO). Both sides read the passkey's JSON and frame the
 answer. The clock wanders by a third between runs: ratios count.
 
-| Operation | Rust µs | Blood µs | Ratio before | Ratio now, built-in LLVM (lowest to highest) | With clang |
+| Operation | Rust µs | Blood µs | Ratio at first | Ratio now, built-in LLVM (lowest to highest) | With clang |
 |---|---|---|---|---|---|
-| `create` | 41.7 | 0.7 | 0.02 | 0.02 | 0.02 |
-| JSON read and written | 0.9 | 0.8 | 0.87 | 0.87 (0.86 to 0.90) | 0.91 |
-| `public_key_cose` | 33.2 | 18.7 | 3.59 | **0.56** | 0.57 |
-| `register` | 99.8 | 19.2 | 3.60 | **0.19** (0.19 to 0.20) | 0.20 |
-| `assert` | 71.6 | 21.8 | 1.85 | **0.30** (0.30 to 0.31) | 0.31 |
-| `folds`, 100 logins | 69.4 | 62.4 | 0.93 | 0.91 (0.89 to 0.99) | **1.02** (1.01 to 1.10) |
+| `create` | 44.9 | 0.9 | 0.02 | 0.02 | 0.02 |
+| JSON read and written | 1.7 | 1.4 | 0.87 | 0.84 (0.80 to 0.90) | 0.87 |
+| `public_key_cose` | 62.4 | 34.8 | 3.59 | **0.56** (0.55 to 0.59) | 0.57 |
+| `register` | 185 | 33.9 | 3.60 | **0.19** (0.18 to 0.19) | 0.19 |
+| `assert` | 124 | 36.3 | 1.85 | **0.29** (0.29 to 0.30) | 0.30 |
+| `folds`, 100 logins | 99.9 | 95.9 | 0.93 | 0.96 (0.88 to 0.99) | **1.08** (0.97 to 1.24) |
 
-`register` is three times faster than it need be to match: Rust works the
-public key out three times, the port once. Without that it is 0.56.
+The machine's clock was slower than in earlier tables and `folds` noisier, for the
+code before this resync too (0.93 beside it, 0.91 that morning). `register` is
+three times faster than it need be to match: Rust works the public key out three
+times, the port once. Without that it is 0.56.
 
 Not measured on their own: `public_key_spki` (the same work as the COSE key),
 `pick`, `identities`, `client_data_json`, `base64url`, `check_rp_id`.
 
 **Back end.** "Built-in" is Blood's own LLVM, the default; "clang" is
 `BLOOD_RELEASE_CC=clang` (18.1.3). Both as `--emit staticlib`; sha256 of the
-libraries `16a50af3` and `a536a309`, after the resync of `entry` `1fc81703` and `97b96a43`.
+libraries `6de285e2` and `2d525b30`.
 
-**Rerun after the last change:** both seeds with both back ends, each time the
-same 2,862,409 comparisons and refusals, 0 mismatches; known answers 2 of 2;
-Blood tests 22 of 22; 14 of 14 broken copies (built-in only; the one that looks
-at the key before the credential id was written anew for the new `register`);
-valgrind and residue with both.
-
-After that `entry.blood` was resynced (a1c96fa: names of stamps read faster,
-nothing about keys) and all of it run again, with the same counts and the same
-residue; ratios 0.02, 0.88, 0.56, 0.20, 0.31, 0.89 in the order of the table,
-with clang 0.02, 0.90, 0.56, 0.19, 0.30, 1.04.
+**Rerun on the last code:** both seeds with both back ends, each time the same
+2,862,409 comparisons and refusals, 0 mismatches; known answers 2 of 2; Blood
+tests 22 of 22; 14 of 14 broken copies (built-in only); valgrind and residue with
+both.
 
 `create` is not faster arithmetic: Rust's `SigningKey` also computes the
 public key, which `create` never uses, and Blood's port does not. `folds` in
@@ -274,8 +262,8 @@ was trimmed to only these functions.
   as a parameter (`passkey.sites.Domain`), as `blood/merge/quick.blood` does;
   the harness supplies it from the `psl` crate. `check_rp_id` needs no list.
 - **Copies** (made by `harness-passkey/sync-copies.sh`, `--check` verifies):
-  `blood/p256/{mont,params,point,ecdsa}.blood` at 205e282 as `p256_*.blood`
-  (namespace `passkey.p256`); `blood/sjson/sjson.blood` at 64951c1;
+  `blood/p256/{mont,params,point,ecdsa}.blood` at 6648ead as `p256_*.blood`
+  (namespace `passkey.p256`); `blood/sjson/sjson.blood` at 5ef0227;
   `blood/merge/entry.blood` at a1c96fa; the IP-address part of
   `blood/merge/quick.blood` at 70ec577 as `ip.blood`. The existing Blood code
   for passkey (the type and its JSON in `entry.blood`) is used as is. No
@@ -334,10 +322,11 @@ Nothing was changed in the Rust. The port matches it in all of these.
    memory, who may well find the key itself in an unlocked vault, so severity
    looks low. It comes from the `p256`/`ecdsa`/`rfc6979` crates, not from
    `passkey.rs`; which one was not traced, nor whether the shipped builds do
-   the same. Blood's port is worse: it leaves the key itself.
+   the same. Blood's port leaves it in registers
+   at the return, not on the stack.
 
 ## Fitness
 
 Inside the experiment it answers as the Rust does in every case tried, on two
-seeds. It is not fit for anything else: it leaves the private key on the
-stack after signing, and its constant-time review rests on one CPU family.
+seeds. It is not fit for anything else: it leaves secrets in registers, and
+after a trap in memory, and its constant-time review rests on one CPU family.

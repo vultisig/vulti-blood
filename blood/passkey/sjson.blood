@@ -85,10 +85,14 @@ pub fn Room.wipe(move r: Room) {
 /// past a limit. As serde_json's `from_slice`.
 pub fn Doc.parse(src: [u8], limits: Limits) -> Option<Doc> {
     // Nearly every document is UTF-8, and to look once at all of it is quicker
-    // than at each text.
-    of_bytes(src, limits, std.bytes.is_valid_utf8(src))
+    // than at each text; but not in one so long that it has left the
+    // processor's nearer memory by the time it is read.
+    of_bytes(src, limits, src.len() <= AT_ONCE && std.bytes.is_valid_utf8(src))
 }
 
+const AT_ONCE: u64 = 262144
+
+/// `utf8`: all of `src` is known to be.
 fn of_bytes(src: [u8], limits: Limits, utf8: bool) -> Option<Doc> {
     let nodes: Vec<Node> = Vec.with_capacity(src.len() / 8 + 16)
     if read(src, limits, utf8, mut nodes) { .Some(Doc { src, nodes }) } else { .None }
@@ -213,12 +217,10 @@ fn name(src: [u8], at: u64, object: u64, utf8: bool, mut nodes: Vec<Node>) -> u6
 /// node, and where it ends.
 @inline @overflow(wrap)
 fn text_node(src: [u8], at: u64, utf8: bool, mut nodes: Vec<Node>) -> Option<u64> {
-    if utf8 {
-        let (end, escaped) = sound(src, at)
-        if end != NONE {
-            nodes.push(Node { at, end, next: nodes.len() + 1, count: 0, kind: .Text, escaped, broken: false })
-            return .Some(end)
-        }
+    let (end, escaped) = if utf8 { sound(src, at) } else { sound_bytes(src, at) }
+    if end != NONE {
+        nodes.push(Node { at, end, next: nodes.len() + 1, count: 0, kind: .Text, escaped, broken: false })
+        return .Some(end)
     }
     let broken = false
     let whole = std.json.scan_string_span(src, at, .Reject)
@@ -235,33 +237,123 @@ fn text_node(src: [u8], at: u64, utf8: bool, mut nodes: Vec<Node>) -> Option<u64
     .Some(span.end)
 }
 
-/// In a document that is UTF-8, where a text at `at` ends that has nothing
-/// wrong in it, and whether it has an escape; else `NONE`, for the caller to
+/// Where a text at `at` ends that has nothing wrong in it, its UTF-8 aside, and whether it has an escape; else `NONE`, for the caller to
 /// see what it is.
-@inline @overflow(wrap)
+@inline(always) @overflow(wrap)
 fn sound(src: [u8], at: u64) -> (u64, bool) {
     if src[at] != '"' { return (NONE, false) }
     let i = at + 1
     let escaped = false
     loop {
         i = plain_end(src, i)
-        if i + 1 >= src.len() { return (if i < src.len() && src[i] == '"' { i + 1 } else { NONE }, escaped) }
+        if i >= src.len() { return (NONE, false) }
         if src[i] == '"' { return (i + 1, escaped) }
-        if src[i] != '\\' { return (NONE, false) }
+        if src[i] != '\\' || i + 1 >= src.len() { return (NONE, false) }
         escaped = true
-        let e = src[i + 1]
-        if e == 'u' {
-            // Not a half of a pair: those are for the caller.
-            if src.len() - i < 6 { return (NONE, false) }
-            for k in i + 2..i + 6 { if std.enc.hex_nibble(src[k]).is_none() { return (NONE, false) } }
-            if (hex4(src, i + 2) & 0xF800) == 0xD800 { return (NONE, false) }
-            i = i + 6
-        } else if e == '"' || e == '\\' || e == '/' || e == 'b' || e == 'f' || e == 'n' || e == 'r' || e == 't' {
-            i = i + 2
-        } else {
-            return (NONE, false)
-        }
+        i = if short_escape(src[i + 1]) != 0 { i + 2 } else { sound_unicode(src, i) }
+        if i == NONE { return (NONE, false) }
+        if i - at > 64 { return (sound_long(src, i), true) }
     }
+}
+
+/// `sound` in a longer text with escapes, from after one of them on: where it
+/// ends, or `NONE`.
+@inline(never) @overflow(wrap)
+fn sound_long(src: [u8], from: u64) -> u64 {
+    let i = from
+    // All escapes of 64 bytes from one look at them: where the next one is
+    // cannot be foretold, and to search from each to the next is one wrong
+    // guess for each.
+    while i + 72 <= src.len() {
+        // Without the byte after a backslash, be it a quote or a backslash.
+        let m = (stops(src, i) | (stops(src, i + 32) << 32)) & ~(escapes(src, i) << 1)
+        let next = i + 64
+        while m != 0 {
+            let p = i + m.trailing_zeros()
+            if src[p] != '\\' { return if src[p] == '"' { p + 1 } else { NONE } }
+            if short_escape(src[p + 1]) == 0 {
+                next = sound_unicode(src, p)
+                if next == NONE { return NONE }
+                break
+            }
+            m = m & (m - 1)
+            if p + 2 > next { next = p + 2 }
+        }
+        i = next
+    }
+    loop {
+        i = plain_end(src, i)
+        if i >= src.len() { return NONE }
+        if src[i] == '"' { return i + 1 }
+        if src[i] != '\\' || i + 1 >= src.len() { return NONE }
+        i = if short_escape(src[i + 1]) != 0 { i + 2 } else { sound_unicode(src, i) }
+        if i == NONE { return NONE }
+    }
+}
+
+/// Where the escape at `i` ends when it is a `\u` with four digits and no half
+/// of a pair (those are for the caller of `sound`), else `NONE`.
+@inline @overflow(wrap)
+fn sound_unicode(src: [u8], i: u64) -> u64 {
+    if src.len() - i < 6 || src[i + 1] != 'u' { return NONE }
+    for k in i + 2..i + 6 { if std.enc.hex_nibble(src[k]).is_none() { return NONE } }
+    if (hex4(src, i + 2) & 0xF800) == 0xD800 { return NONE }
+    i + 6
+}
+
+/// `sound` and UTF-8, in a document not known to be that.
+@inline(never) @overflow(wrap)
+fn sound_bytes(src: [u8], at: u64) -> (u64, bool) {
+    if src[at] != '"' { return (NONE, false) }
+    // Most texts are ASCII without an escape: seen in one go.
+    let i = ascii_end(src, at + 1)
+    if i < src.len() && src[i] == '"' { return (i + 1, false) }
+    let (end, escaped) = sound(src, at)
+    if end == NONE || !std.bytes.is_valid_utf8(src[at..end]) { return (NONE, false) }
+    (end, escaped)
+}
+
+/// `plain_end` that stops at a byte past ASCII too, or 63 bytes before the end
+/// of `src` at the latest.
+@inline @overflow(wrap)
+fn ascii_end(src: [u8], from: u64) -> u64 {
+    let i = from
+    while i + 64 <= src.len() {
+        let a = not_plain(src, i)
+        let b = not_plain(src, i + 32)
+        if (a | b).bitmask() != 0 {
+            return i + (a.bitmask().to_u64() | (b.bitmask().to_u64() << 32)).trailing_zeros()
+        }
+        i = i + 64
+    }
+    i
+}
+
+/// With the second bit turned over and taken as signed, the quote, the control
+/// characters and all past ASCII are the bytes below 33.
+@inline
+fn not_plain(src: [u8], i: u64) -> simd<bool, 32> {
+    let v = std.simd.i8x32.load(src, i)
+    ((v ^ std.simd.i8x32.splat(2)) < std.simd.i8x32.splat(33)) | (v == std.simd.i8x32.splat(92))
+}
+
+/// `plain_end` of a long text, 32 bytes at a time.
+@inline(never) @overflow(wrap)
+fn plain_end_long(src: [u8], from: u64) -> u64 {
+    let i = from
+    while i + 32 <= src.len() {
+        let m = stops(src, i)
+        if m != 0 { return i + m.trailing_zeros() }
+        i = i + 32
+    }
+    plain_end(src, i)
+}
+
+/// A bit for each quote, backslash and control character in the 32 bytes at `i`.
+@inline
+fn stops(src: [u8], i: u64) -> u64 {
+    let v = std.simd.u8x32.load(src, i)
+    ((v < std.simd.u8x32.splat(32)) | (v == std.simd.u8x32.splat(34)) | (v == std.simd.u8x32.splat(92))).bitmask().to_u64()
 }
 
 /// The first quote, backslash or control character from `from` on, or the
@@ -270,6 +362,7 @@ fn sound(src: [u8], at: u64) -> (u64, bool) {
 fn plain_end(src: [u8], from: u64) -> u64 {
     let i = from
     while i + 16 <= src.len() {
+        if i - from == 64 && i + 32 <= src.len() { return plain_end_long(src, i) }
         let v = std.simd.u8x16.load(src, i)
         let m = ((v < std.simd.u8x16.splat(32)) | (v == std.simd.u8x16.splat(34)) | (v == std.simd.u8x16.splat(92))).bitmask()
         if m != 0 { return i + m.trailing_zeros().to_u64() }
@@ -603,24 +696,117 @@ pub fn Val.is_hex(v: Val) -> bool {
     count % 2 == 0
 }
 
-/// `raw` onto `out` with its escapes written out; `out` has the room. Never
-/// longer than `raw`: the shortest escape is two bytes for one.
+/// `raw`, a text that has been checked, into `out`, which is empty and has the
+/// room, with its escapes written out. Never longer than `raw`: the shortest
+/// escape is two bytes for one.
 fn unescape(raw: [u8], mut out: std.bytes.Bytes) {
+    out.resize(raw.len(), 0)
+    let n = written_out(raw, mut out.slice_mut(0, raw.len()))
+    // Pieces are written 32 bytes at a time: what went past the end goes.
+    out.truncate_zeroize(n)
+}
+
+/// How many bytes of `out`, which is as long as `raw`.
+@overflow(wrap)
+fn written_out(raw: [u8], mut out: [u8]) -> u64 {
     let i: u64 = 0
+    let o: u64 = 0
+    // `o` is never past `i`, so there is room for as much as was read.
+    while i + 128 <= raw.len() {
+        copy_64(raw, i, mut out, o)
+        let m = escapes(raw, i)
+        if m == 0 {
+            i = i + 64
+            o = o + 64
+            continue
+        }
+        // All escapes of the 64 bytes from that one look, as in `sound_long`.
+        let end = i + 64
+        let from = i
+        while m != 0 {
+            let p = i + m.trailing_zeros()
+            std.simd.u8x32.store(std.simd.u8x32.load(raw, from), mut out, o)
+            if p - from > 32 { std.simd.u8x32.store(std.simd.u8x32.load(raw, from + 32), mut out, o + 32) }
+            o = o + (p - from)
+            let c = short_escape(raw[p + 1])
+            if c == 0 {
+                let (after, to) = one_escape(raw, p, mut out, o)
+                from = after
+                o = to
+                end = after
+                break
+            }
+            out[o] = c
+            o = o + 1
+            from = p + 2
+            m = m & (m - 1)
+        }
+        if from < end {
+            copy_64(raw, from, mut out, o)
+            o = o + (end - from)
+            from = end
+        }
+        i = from
+    }
+    // The last bytes, and most texts there are.
+    while i + 16 <= raw.len() {
+        let v = std.simd.u8x16.load(raw, i)
+        std.simd.u8x16.store(v, mut out, o)
+        let m = (v == std.simd.u8x16.splat(92)).bitmask()
+        if m == 0 {
+            i = i + 16
+            o = o + 16
+            continue
+        }
+        let n = m.trailing_zeros().to_u64()
+        let (from, to) = one_escape(raw, i + n, mut out, o + n)
+        i = from
+        o = to
+    }
     while i < raw.len() {
-        // It stops at an escape, and at any byte that is not ASCII: those are
-        // gone past here.
-        let stop = std.json.stop_at(raw, i)
-        while stop < raw.len() && raw[stop] >= 128 { stop = stop + 1 }
-        out.push_bytes(raw[i..stop])
-        i = stop
-        while i < raw.len() && raw[i] == '\\' {
-            let (c, len) = escape(raw, i)
-            let (b, size) = utf8(c)
-            for k in 0..size { out.push_byte(b[k]) }
-            i = i + len
+        if raw[i] == '\\' {
+            let (from, to) = one_escape(raw, i, mut out, o)
+            i = from
+            o = to
+        } else {
+            out[o] = raw[i]
+            i = i + 1
+            o = o + 1
         }
     }
+    o
+}
+
+/// A bit for each backslash in the 64 bytes at `i` that begins an escape, when
+/// no escape reaches into them: the 1st, 3rd and so on of each run of them.
+/// Taking a run from the bits at odd places carries through the run, which
+/// tells where in it the odd places are, whichever it began at.
+@inline @overflow(wrap)
+fn escapes(raw: [u8], i: u64) -> u64 {
+    let b = backslashes(raw, i) | (backslashes(raw, i + 32) << 32)
+    ((((b << 1) | 0xAAAAAAAAAAAAAAAA) - b) ^ 0xAAAAAAAAAAAAAAAA) & b
+}
+
+@inline
+fn backslashes(raw: [u8], i: u64) -> u64 {
+    (std.simd.u8x32.load(raw, i) == std.simd.u8x32.splat(92)).bitmask().to_u64()
+}
+
+@inline @overflow(wrap)
+fn copy_64(raw: [u8], i: u64, mut out: [u8], o: u64) {
+    let a = std.simd.u8x32.load(raw, i)
+    let b = std.simd.u8x32.load(raw, i + 32)
+    std.simd.u8x32.store(a, mut out, o)
+    std.simd.u8x32.store(b, mut out, o + 32)
+}
+
+/// The escape at `i`, of any kind, written at `o`: where to go on in both.
+@overflow(wrap)
+fn one_escape(raw: [u8], i: u64, mut out: [u8], o: u64) -> (u64, u64) {
+    let (c, len) = escape(raw, i)
+    let (b, size) = utf8(c)
+    for k in 0..size { out[o + k] = b[k] }
+    (i + len, o + size)
 }
 
 /// The character the escape at `i` stands for and the bytes it takes, in a
@@ -632,16 +818,31 @@ fn escape(raw: [u8], i: u64) -> (u32, u64) {
         if unit < 0xD800 || unit > 0xDBFF { return (unit, 6) }
         return (0x10000 + ((unit - 0xD800) << 10) + (hex4(raw, i + 8) - 0xDC00), 12)
     }
-    let b: u32 = match c {
-        'b' => 8,
-        'f' => 12,
-        'n' => 10,
-        'r' => 13,
-        't' => 9,
-        _ => c.to_u32(),
-    }
-    (b, 2)
+    (short_escape(c).to_u32(), 2)
 }
+
+/// The byte that a backslash and `c` stand for; 0 when that is no escape of one.
+@inline
+fn short_escape(c: u8) -> u8 { SHORT[c.to_u64()] }
+
+const SHORT: [u8; 256] = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 34, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 47,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 92, 0, 0, 0,
+    0, 0, 8, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 10, 0,
+    0, 0, 13, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
 
 fn hex4(raw: [u8], at: u64) -> u32 {
     let x: u32 = 0

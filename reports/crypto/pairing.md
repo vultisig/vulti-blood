@@ -1,12 +1,13 @@
-# pairing.rs in Blood (experiment, 2026-12-25)
+# pairing.rs in Blood (experiment, 2026-12-25, final before the freeze of decision 15)
 
 ## State
 
-**Under Rust's time in 19 of 20 operations** (0.01 to 0.82) with Blood's
-built-in LLVM, and with clang (0.01 to 0.98); the last, `unlink_qr`, is too
-short to measure this way. That is after the resync with
-`blood/shares` 3743bdb and the p256, p384, ML-KEM and ML-DSA under it. The
-handshake's four steps take 0.16, 0.43, 0.57 and 0.67.
+**Under Rust's time in 19 of 20 operations** (0.01 to 0.74) with Blood's
+built-in LLVM; `unlink_qr` is too short to measure this way. With clang the same
+but for `Purpose` (a tenth of a microsecond, 0.91 to 1.39). On the last sources
+before the freeze: `blood/shares` 08f6e04, p256 6648ead, p384 bcce485, sjson
+5ef0227, ML-DSA 145d845, ML-KEM 363b9e4. The handshake's four steps take 0.16,
+0.42, 0.57 and 0.67.
 All of vulti-core's `pairing.rs` (vultisig/vulti 3f6bfc16) is in
 Blood 0.0.22: identities, offers and their QR texts, the three-step handshake
 (P-384 and ML-KEM-768 under the QR's secret, ECDSA and ML-DSA-65 signatures),
@@ -225,8 +226,9 @@ app's stays in its hardware.
   Montgomery form (1 / 32 / 32). With the table (`times_base`) it is gone.
   Nothing was done for that: it moves with the code, so measure after each
   change.
-- The ephemeral scalar is `p384.Scalar`, passed by value. The faster p384 did
-  not change what is left of it. Who has it and the recorded traffic still
+- The ephemeral scalar is `p384.Scalar`, passed by value. Neither the faster p384
+  nor its last change (the key not returned, signing in its own frame) altered what
+  is left of it; which statement leaves the two copies was not traced. Who has it and the recorded traffic still
   lacks the KEM's secret and the QR's.
 - Not searched: registers (`passkey-scrub.md` found secrets there in
   passkey); what a refused handshake or a trap leaves; the nonce and other
@@ -234,7 +236,7 @@ app's stays in its hardware.
 
 ## Speed against Rust
 
-Cloud machine, 4 cores, load about 1 to 2.5 (the bench is 1 of it); the median of
+Cloud machine, 4 cores, load about 1 to 2 (the bench is 1 of it); the median of
 five runs of `bench`, each the median of 31. Rust is built with Vulti's release
 profile (opt-level 3, LTO). The machine's clock wanders by a third between
 runs, so ratios count, not times. Blood's state is read from bytes at each
@@ -243,26 +245,26 @@ code before the resync with the faster primitives, three runs on the same day.
 
 | Operation | Rust µs | Blood µs | Before | Now, built-in LLVM (lowest to highest) | clang |
 |---|---|---|---|---|---|
-| `SoftwareIdentity::generate` | 39.3 | 0.2 | 0.01 | 0.01 | 0.01 |
-| `Pin::from_identity` | 131 | 84.5 | 2.10 | 0.64 (0.63 to 0.65) | 0.65 |
-| `Initiator::new` | 569 | 93.7 | 1.02 | 0.16 (0.15 to 0.17) | 0.16 |
-| `Responder::respond` | 1625 | 701 | 1.02 | 0.43 (0.42 to 0.44) | 0.42 |
-| `Initiator::finish` | 1229 | 726 | 1.12 | 0.57 (0.56 to 0.59) | 0.56 |
-| `Responder::complete` | 300 | 226 | 1.53 | 0.67 (0.67 to 0.68) | 0.66 |
-| `Session::seal`, `open`, 1 kB | 2.2, 3.0 | 6.0, 7.2 with the harness | 0.27, 0.17 | 0.31, 0.18 | 0.29, 0.26 |
-| `Session::seal`, `open`, 1 MiB | 913, 993 | 660, 670 | 0.69, 0.70 | 0.69, 0.66 | 0.67, 0.66 |
-| `Offer::from_bytes`, `to_bytes` | 38.3 | 24.0 | 1.30 | 0.62 (0.50 to 0.63) | 0.62 |
-| `Offer::from_qr` | 38.5 | 24.2 | 1.32 | 0.63 (0.51 to 0.63) | 0.62 |
-| `Offer::from_bytes`, `to_qr`; `Debug` | 38.5; 39.4 | 23.9; 24.3 | 1.34; 1.32 | 0.62; 0.61 | 0.62; 0.61 |
-| `qr_link` | 0.10 | 0.14 with the harness | 0.54 | 0.52 | 0.51 |
+| `SoftwareIdentity::generate` | 61.9 | 0.3 | 0.01 | 0.01 | 0.01 |
+| `Pin::from_identity` | 177 | 114 | 2.10 | 0.64 (0.64 to 0.69) | 0.66 |
+| `Initiator::new` | 606 | 98.3 | 1.02 | 0.16 (0.15 to 0.17) | 0.15 |
+| `Responder::respond` | 1981 | 836 | 1.02 | 0.42 (0.42 to 0.43) | 0.41 |
+| `Initiator::finish` | 1642 | 966 | 1.12 | 0.57 (0.55 to 0.58) | 0.55 |
+| `Responder::complete` | 350 | 253 | 1.53 | 0.67 (0.64 to 0.69) | 0.65 |
+| `Session::seal`, `open`, 1 kB | 2.7, 4.1 | 7.3, 7.9 with the harness | 0.27, 0.17 | 0.28, 0.16 | 0.32, 0.25 |
+| `Session::seal`, `open`, 1 MiB | 1072, 1053 | 804, 723 | 0.69, 0.70 | 0.74, 0.68 | 0.73, 0.73 |
+| `Offer::from_bytes`, `to_bytes` | 39.4 | 24.4 | 1.30 | 0.62 (0.47 to 0.62) | 0.51 |
+| `Offer::from_qr` | 54.4 | 25.4 | 1.32 | 0.49 (0.47 to 0.62) | 0.53 |
+| `Offer::from_bytes`, `to_qr`; `Debug` | 48.8; 42.8 | 26.3; 25.8 | 1.34; 1.32 | 0.55; 0.59 | 0.48; 0.48 |
+| `qr_link` | 0.14 | 0.21 with the harness | 0.54 | 0.55 | 0.55 |
 | `unlink_qr` | 0.05 | 0.13 with the harness | too short to measure this way | the same | the same |
-| `Roster::peers_of` | 46.7 | 26.4 | 0.07 | 0.06 | 0.06 |
-| `Roster::id_of` (the key decoded) | 47.7 | 32.2 | 1.07 | 0.65 (0.63 to 0.72) | 0.65 |
-| `Roster::fingerprint` (the vault key decoded) | 72.8 | 48.8 | 1.30 | 0.65 (0.64 to 0.66) | 0.66 |
-| `Purpose` from JSON and to it | 0.06 | 0.11 | 1.31 | 0.82 (0.36 to 0.86) | 0.98 (0.80 to 1.09) |
+| `Roster::peers_of` | 50.9 | 27.2 | 0.07 | 0.05 | 0.08 |
+| `Roster::id_of` (the key decoded) | 48.8 | 32.9 | 1.07 | 0.63 (0.58 to 0.65) | 0.55 |
+| `Roster::fingerprint` (the vault key decoded) | 73.8 | 49.9 | 1.30 | 0.68 (0.55 to 0.68) | 0.51 |
+| `Purpose` from JSON and to it | 0.06 | 0.12 | 1.31 | 0.74 (0.52 to 1.24) | 1.21 (0.91 to 1.39) |
 
 The rosters' times, and those marked, include the harness's own work on both
-sides (about 26 and 38 µs for the rosters); the ratios do not. `Purpose` takes a
+sides (about 26 and 39 µs for the rosters); the ratios do not. `Purpose` takes a
 tenth of a microsecond with the call; its ratio is not to be relied on.
 
 **Done here.** The device's public key and the ephemeral one by the tables of
@@ -274,7 +276,7 @@ compared by their limbs, not encoded. The rest came with the primitives.
 **Back ends.** Everything was run with both, Blood's built-in LLVM and
 `BLOOD_RELEASE_CC=clang` (18.1.3), but the broken copies, which were run with
 the built-in one. Both as `--emit staticlib`; sha256 of the libraries
-`ea7e5c9a` and `4cfbeb53`.
+`faefb0f9` and `37425005`.
 
 **Rerun after the last change:** both seeds, both back ends, each time the same
 6,011,175 comparisons and 1,252,840 refusals, 0 mismatches; the six pins; 33 of

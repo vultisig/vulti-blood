@@ -5,6 +5,11 @@ vultisig/blood at aece3d4, built here and not changed, on `blood/passkey` as at
 952436e (p256 205e282, sjson 64951c1). Linux x86-64, one machine, with
 AVX-512. Nothing here ships and no cryptographer has reviewed it.
 
+*All four checks are on passkey as at 9b07136 or before. Its last code (p256
+6648ead, signing in a frame that is written over) leaves nothing on the stack
+without any mark; what it still leaves, in registers and after a trap, is what
+`@scrub` is for: see `passkey.md`. The marks were not tried on that code.*
+
 **Read this first. Four checks, the newest at the top. Where it stands (fourth
 check, `vulti/all` at b15c6db): nothing is left by marked passkey, nor in the
 mask registers by the probe. With 33 marks it costs no time that can be measured,
