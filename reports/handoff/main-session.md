@@ -449,3 +449,30 @@ small timing loops. 14 older modules have rows over 1.00 (worst 13x): split betw
 arm64: builds only, nothing run (`reports/crypto/linux-arm64.md`); owner asked about emulation downloads.
 Fork: scrub clears cosign's five operations (ede577f); branches' own tests pass here.
 Owner's open answers: merge-stamp a/b/c, importer 1-5, arm64 downloads, Claude-Session links.
+
+## Cloud state, 2026-12-25 13:00 UTC (coordinating session)
+
+**Public `vultisig/vulti`, new:** `harden-merge-stamp` 2df18a7b, pushed by the coordinator at the owner's
+typed word ("push the merge-stamp fix as it is", option a). Suites by the fix session: workspace 745
+passed / 2 known wipe failures (run at d32a826, one test-only commit earlier), engine 1494/107/112,
+desktop 424/424, Android 39/39, all on and off; no Swift run. Release-notes line in `cloud/mcp-hang.md`.
+Other public tips unchanged; `align-core` 3f6bfc16 unmoved. `align-rules` quiet reruns: 431 of 431, three
+times (`cloud/rules.md`); `align-rules-delete` stays.
+
+**Private `vulti-blood`:** `vulti-wip/align-agent` FINAL at 044750d6 (`cloud/agent-fixes.md` 56e5b65:
+desktop 446/446 on and off at the tip; at b055451 workspace dev 804 passed / 2 known, release 813/0,
+Android 39/39, engine 1494/107/112; mutations 54 of 55 core, 33 of 36 Kotlin; Swift not compiled).
+Second independent review running (session "second independent review", report to be
+`cloud/agent-review-2.md`). `vulti-wip/align-agent-delete-r2` c937ee34 (interim, suites to run).
+`vulti-wip/harden-handshake-wipe` 800ff817 done on Linux (`reports/hardening/handshake-wipe/landing.md`).
+Step 4 (private merge branch from align-core) starts when review 2 has no blocking finding.
+
+**Blood:** `blood/shares` p384 resync landed 5beed0c; its owner now takes sjson, frost, p256 and times_g
+in one pass (eight sessions' final reruns wait on that). sync resynced (d58db80), full reruns to follow.
+Fork: causes and fixes for deleted wipes (`vulti/keep-wipes`) and masks turned into branches
+(`vulti/no-mask-branches`), 7c722d2. Independent scrub check (interim): holds on stack, heap and lower
+registers; does NOT clear ymm16-31 (AVX-512 memcpy leaves the key); traps leave everything.
+p256 "0/0/0 after sign" is in doubt: passkey finds key, nonce, r*d, z+r*d whole in Montgomery form.
+
+Owner's open answers: importer decisions 1-5, arm64 emulation downloads, Claude-Session links,
+whether agents stay barred from discarding what the browser saved (barred now).
