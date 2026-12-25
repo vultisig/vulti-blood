@@ -1,0 +1,314 @@
+// EXPERIMENT, not shipped: this package as C functions, for the differential
+// harness (../../harness-seal) and nothing else.
+//
+// Every function gives the count of bytes it wrote into `out`, or a code
+// below zero. A trap gives 0 (and blood_last_trap_code() says which), which
+// an opened empty plaintext also gives: the harness reads the trap code
+// after every call. Buffers are the caller's; `out` shares no byte with an
+// input.
+//
+// Random bytes are an ARGUMENT (`random`): the layer `Given` hands them out
+// in order, as Rust's generator is asked for them, and `used` (8 bytes,
+// little-endian) says how many were taken. When they run out the call fails
+// with NO_RANDOM. There is no other source in this package.
+//
+// The device's key is the HOST's: `vs_open_device` asks the C function
+// `vs_host_ecdh(ctx, peer, x)` the host links in, as vc_device_new's
+// callback is asked in crypto-seam.
+namespace seal.seam
+
+const BAD_ARG: i64 = -101
+const TOO_SMALL: i64 = -102
+const MALFORMED: i64 = -111
+const DECRYPT: i64 = -112
+const BAD_POINT: i64 = -121
+const BAD_SCALAR: i64 = -122
+const BAD_DEVICE_ID: i64 = -131
+const BAD_THRESHOLD: i64 = -132
+const NO_RANDOM: i64 = -140
+const DEVICE_KEY: i64 = -141
+
+fn code(e: seal.Error) -> i64 {
+    match e {
+        .BadDeviceId => BAD_DEVICE_ID,
+        .BadThreshold => BAD_THRESHOLD,
+        .BadPoint => BAD_POINT,
+        .Malformed => MALFORMED,
+        .Decrypt => DECRYPT,
+        .DeviceKey => DEVICE_KEY,
+        .BadScalar => BAD_SCALAR,
+        .Room => TOO_SMALL,
+        .NoRandom => NO_RANDOM,
+    }
+}
+
+@derive(Copy) priv struct At { priv at: u64 }
+
+fn start() -> std.sync.Shared<std.sync.Mutex<At>> {
+    std.sync.Shared.new_mutex<At>(At { at: 0 })
+}
+
+/// Where the next `n` bytes start; the stream moves on by `n`.
+fn advance(state: std.sync.Shared<std.sync.Mutex<At>>, n: u64) -> u64 {
+    std.sync.Shared.with_mutex<At, u64>(state, |mut st: At| -> u64 {
+        let from = st.at
+        st.at = from + n
+        from
+    })
+}
+
+/// The caller's random bytes, handed out in order; none twice.
+layer Given(bytes: [u8], state: std.sync.Shared<std.sync.Mutex<At>>): seal.Vc {
+    fn entropy(mut buf: [u8]) -> i32 {
+        let from = advance(state, buf.len())
+        if from + buf.len() > bytes.len() { return -1 }
+        let _ = std.slice.copy_bytes(mut buf, bytes[from..(from + buf.len())])
+        0
+    }
+}
+
+fn report(move state: std.sync.Shared<std.sync.Mutex<At>>, mut used: [u8]) {
+    std.bytes.store_u64_le_slice(mut used, 0, advance(state, 0))
+    std.sync.Shared.release_mutex<At>(move state)
+}
+
+/// The host's device key.
+extern service Host {
+    fn ecdh(ctx: u64, peer: [u8], mut x: [u8]) -> i32 = "vs_host_ecdh";
+}
+
+layer HostKey(ctx: u64): seal.Device needs { Host } {
+    fn ecdh(peer: [u8], mut x: [u8]) -> i32 { Host.ecdh(ctx, peer, mut x) }
+}
+
+fn put_shares(shares: [seal.Share], n: u64, mut out: [u8]) -> i64 {
+    for i in 0..n {
+        out[33 * i] = shares[i].id
+        shares[i].value.to_bytes(mut out[(33 * i + 1)..(33 * i + 33)])
+    }
+    (33 * n).to_i64()
+}
+
+/// group.rs `dec` then `enc`: a public key in any SEC1 form, compressed.
+@export("vs_public")
+pub fn vs_public(bytes: [u8], mut out: [u8]) -> i64 {
+    if out.len() < 33 { return TOO_SMALL }
+    let p = try { seal.PublicKey.from_bytes(bytes)? } catch { e => { return code(e) } }
+    p.put(mut out[0..33])
+    33
+}
+
+/// `Scalar::random`: the scalar, 32 bytes.
+@export("vs_random_scalar")
+pub fn vs_random_scalar(random: [u8], mut out: [u8], mut used: [u8]) -> i64 {
+    if out.len() < 32 || used.len() != 8 { return BAD_ARG }
+    let state = start()
+    let r = provide { Given(random, state) } {
+        try {
+            let s = seal.random_scalar()?
+            s.to_bytes(mut out[0..32])
+            s.wipe()
+            32
+        } catch { e => code(e) }
+    }
+    report(move state, mut used)
+    r
+}
+
+/// seal.rs `seal`.
+@export("vs_seal")
+pub fn vs_seal(recipient: [u8], aad: [u8], plain: [u8], random: [u8], mut out: [u8], mut used: [u8]) -> i64 {
+    if used.len() != 8 { return BAD_ARG }
+    let to = try { seal.PublicKey.from_bytes(recipient)? } catch { e => { return code(e) } }
+    let state = start()
+    let r = provide { Given(random, state) } {
+        try { seal.seal(to, plain, aad, mut out)?.to_i64() } catch { e => code(e) }
+    }
+    report(move state, mut used)
+    r
+}
+
+/// seal.rs `ephemeral_of`, compressed.
+@export("vs_ephemeral")
+pub fn vs_ephemeral(sealed: [u8], mut out: [u8]) -> i64 {
+    if out.len() < 33 { return TOO_SMALL }
+    let p = try { seal.ephemeral_of(sealed)? } catch { e => { return code(e) } }
+    p.put(mut out[0..33])
+    33
+}
+
+/// seal.rs `open_with_shared`.
+@export("vs_open_shared")
+pub fn vs_open_shared(shared: [u8], recipient: [u8], aad: [u8], sealed: [u8], mut out: [u8]) -> i64 {
+    try {
+        let s = seal.PublicKey.from_bytes(shared)?
+        let to = seal.PublicKey.from_bytes(recipient)?
+        seal.open_with_shared(s, to, sealed, aad, mut out)?.to_i64()
+    } catch { e => code(e) }
+}
+
+/// seal.rs `open_with_x`: what vc_seal_open does with a device's answer.
+@export("vs_open_x")
+pub fn vs_open_x(x: [u8], recipient: [u8], aad: [u8], sealed: [u8], mut out: [u8]) -> i64 {
+    if x.len() != 32 { return BAD_ARG }
+    let xx: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut xx)
+    let _ = std.slice.copy_bytes(mut xx, x)
+    try {
+        let to = seal.PublicKey.from_bytes(recipient)?
+        seal.open_with_x(xx, to, sealed, aad, mut out)?.to_i64()
+    } catch { e => code(e) }
+}
+
+/// seal.rs `open_with_secret`.
+@export("vs_open_secret")
+pub fn vs_open_secret(secret: [u8], aad: [u8], sealed: [u8], mut out: [u8]) -> i64 {
+    try {
+        let s = seal.Scalar.from_bytes(secret)?
+        let n = seal.open_with_secret(s, sealed, aad, mut out)?
+        s.wipe()
+        n.to_i64()
+    } catch { e => code(e) }
+}
+
+/// share.rs `open_with_key`: the host's key `ctx` is asked once.
+@export("vs_open_device")
+pub fn vs_open_device(ctx: u64, own_public: [u8], aad: [u8], sealed: [u8], mut out: [u8]) -> i64 needs { Host } {
+    let own = try { seal.PublicKey.from_bytes(own_public)? } catch { e => { return code(e) } }
+    provide { HostKey(ctx) } {
+        try { seal.open_with_device(own, sealed, aad, mut out)?.to_i64() } catch { e => code(e) }
+    }
+}
+
+/// `PublicKey::from_secret_scalar`, compressed.
+@export("vs_public_of_secret")
+pub fn vs_public_of_secret(secret: [u8], mut out: [u8]) -> i64 {
+    if out.len() < 33 { return TOO_SMALL }
+    try {
+        let s = seal.Scalar.from_bytes(secret)?
+        let p = seal.PublicKey.of_secret(s)?
+        s.wipe()
+        p.put(mut out[0..33])
+        33
+    } catch { e => code(e) }
+}
+
+/// pq_share.rs `deal`: `out` is a record of 33 bytes (id ‖ share) per
+/// member, ascending by id.
+@export("vs_deal")
+pub fn vs_deal(k: [u8], threshold: i64, members: [u8], random: [u8], mut out: [u8], mut used: [u8]) -> i64 {
+    if used.len() != 8 || threshold < 0 || threshold > 255 { return BAD_ARG }
+    let ks = try { seal.Scalar.from_bytes(k)? } catch { e => { return code(e) } }
+    if out.len() < 33 * members.len() { return TOO_SMALL }
+    let shares: [seal.Share; 255] = [seal.Share { id: 0, value: seal.Scalar.zero() }; 255]
+    let room = if members.len() < 255 { members.len() } else { 255 }
+    let state = start()
+    let r = provide { Given(random, state) } {
+        try {
+            let n = seal.deal(ks, threshold.to_u8(), members, mut shares[0..room])?
+            put_shares(shares, n, mut out)
+        } catch { e => code(e) }
+    }
+    for i in 0..255 { shares[i].value.wipe() }
+    ks.wipe()
+    report(move state, mut used)
+    r
+}
+
+/// pq_share.rs `reshare_part`: as `vs_deal`.
+@export("vs_reshare_part")
+pub fn vs_reshare_part(me: i64, k_me: [u8], participants: [u8], threshold: i64, members: [u8], random: [u8], mut out: [u8], mut used: [u8]) -> i64 {
+    if used.len() != 8 || threshold < 0 || threshold > 255 || me < 0 || me > 255 { return BAD_ARG }
+    let ks = try { seal.Scalar.from_bytes(k_me)? } catch { e => { return code(e) } }
+    if out.len() < 33 * members.len() { return TOO_SMALL }
+    let shares: [seal.Share; 255] = [seal.Share { id: 0, value: seal.Scalar.zero() }; 255]
+    let room = if members.len() < 255 { members.len() } else { 255 }
+    let state = start()
+    let r = provide { Given(random, state) } {
+        try {
+            let n = seal.reshare_part(me.to_u8(), ks, participants, threshold.to_u8(), members, mut shares[0..room])?
+            put_shares(shares, n, mut out)
+        } catch { e => code(e) }
+    }
+    for i in 0..255 { shares[i].value.wipe() }
+    ks.wipe()
+    report(move state, mut used)
+    r
+}
+
+fn tag(e: seal.Error) -> u8 { (0 - code(e)).to_u8() }
+
+/// pq_share.rs `Poly`: `new` (mode 0: `k` is the constant) or `reshare`
+/// (mode 1: `k` is `me`'s share among `participants`), then `constant` and
+/// `share_for` each id of `queries`. `out` is the constant (32 bytes), then
+/// for each query a byte (0, or the error's code negated) and 32 bytes (the
+/// share, or zeros).
+@export("vs_poly")
+pub fn vs_poly(mode: i64, me: i64, k: [u8], participants: [u8], threshold: i64, random: [u8], queries: [u8], mut out: [u8], mut used: [u8]) -> i64 {
+    if used.len() != 8 || threshold < 0 || threshold > 255 || me < 0 || me > 255 || (mode != 0 && mode != 1) { return BAD_ARG }
+    let ks = try { seal.Scalar.from_bytes(k)? } catch { e => { return code(e) } }
+    let n = 32 + 33 * queries.len()
+    if out.len() < n { return TOO_SMALL }
+    let state = start()
+    let r = provide { Given(random, state) } {
+        try {
+            let p = if mode == 0 { seal.Poly.new(ks, threshold.to_u8())? } else { seal.Poly.reshare(me.to_u8(), ks, participants, threshold.to_u8())? }
+            let c = p.constant()
+            c.to_bytes(mut out[0..32])
+            c.wipe()
+            for i in 0..queries.len() {
+                let at = 32 + 33 * i
+                std.mem.volatile_zero(mut out[at..(at + 33)])
+                try {
+                    let s = p.share_for(queries[i])?
+                    s.to_bytes(mut out[(at + 1)..(at + 33)])
+                    s.wipe()
+                } catch { e => { out[at] = tag(e) } }
+            }
+            p.release()
+            n.to_i64()
+        } catch { e => code(e) }
+    }
+    ks.wipe()
+    report(move state, mut used)
+    r
+}
+
+/// pq_share.rs `sum` of scalars of 32 bytes each.
+@export("vs_sum")
+pub fn vs_sum(parts: [u8], mut out: [u8]) -> i64 {
+    if parts.len() % 32 != 0 || parts.len() > 32 * 255 { return BAD_ARG }
+    if out.len() < 32 { return TOO_SMALL }
+    let n = parts.len() / 32
+    let ps: [seal.Scalar; 255] = [seal.Scalar.zero(); 255]
+    let r = try {
+        for i in 0..n { ps[i] = seal.Scalar.from_bytes(parts[(32 * i)..(32 * i + 32)])? }
+        let s = seal.sum(ps[0..n])
+        s.to_bytes(mut out[0..32])
+        s.wipe()
+        32
+    } catch { e => code(e) }
+    for i in 0..255 { ps[i].wipe() }
+    r
+}
+
+/// pq_share.rs `interpolate` of records of 33 bytes (id ‖ share), at most
+/// 300 of them.
+@export("vs_interpolate")
+pub fn vs_interpolate(shares: [u8], mut out: [u8]) -> i64 {
+    if shares.len() % 33 != 0 || shares.len() > 33 * 300 { return BAD_ARG }
+    if out.len() < 32 { return TOO_SMALL }
+    let n = shares.len() / 33
+    let ss: [seal.Share; 300] = [seal.Share { id: 0, value: seal.Scalar.zero() }; 300]
+    let r = try {
+        for i in 0..n {
+            ss[i] = seal.Share { id: shares[33 * i], value: seal.Scalar.from_bytes(shares[(33 * i + 1)..(33 * i + 33)])? }
+        }
+        let k = seal.interpolate(ss[0..n])?
+        k.to_bytes(mut out[0..32])
+        k.wipe()
+        32
+    } catch { e => code(e) }
+    for i in 0..300 { ss[i].value.wipe() }
+    r
+}

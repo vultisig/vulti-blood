@@ -1,0 +1,203 @@
+// EXPERIMENT, not shipped (reports/crypto/seal.md).
+//
+// vulti-core's pq_share.rs: the vault's Shamir key `k` (docs/PQ-HYBRID.md
+// 5.3), and the three helpers of group.rs it stands on (`id_scalar`,
+// `check_ids`, `lagrange_at_zero`, for P-256).
+//
+// The setup host chooses `k` and deals a share `k_j` to each member. This
+// uses only the P-256 scalar field for arithmetic (the copy of blood/p256's
+// Montgomery arithmetic, mod n). There are no public commitments to `k`.
+//
+// Where Rust returns a `BTreeMap<DeviceId, Scalar>`, the caller here gives
+// room for one `Share` per member and gets them in the map's order:
+// ascending by id.
+//
+// Constant time: device ids, thresholds and counts are public, and every
+// branch and index below is on one of them. Coefficients, shares and `k`
+// only go through `madd` and `mmul`. A Lagrange coefficient is made of ids
+// alone; its inversion (`minv`) is by the fixed exponent n - 2.
+// In the namespace of seal.blood: `Scalar`'s limbs are private to it.
+namespace seal
+
+/// The most members there can be: ids are 1 to 255.
+pub const MAX: u64 = 255
+
+/// A member's share of `k`: an entry of Rust's map.
+@derive(Copy) pub struct Share { id: u8, value: Scalar }
+
+@inline(always) fn qmul(a: [u64; 4], b: [u64; 4]) -> [u64; 4] { seal.p256.mmul(a, b, seal.p256.FQ) }
+@inline(always) fn qadd(a: [u64; 4], b: [u64; 4]) -> [u64; 4] { seal.p256.madd(a, b, seal.p256.FQ) }
+
+/// A device id as a scalar (Montgomery form). Not for zero.
+fn id_mont(id: u8) -> [u64; 4] {
+    let x: [u64; 4] = [0; 4]
+    x[0] = id.to_u64()
+    seal.p256.to_mont(x, seal.p256.FQ)
+}
+
+/// group.rs `id_scalar`.
+fn id_scalar(id: u8) -> [u64; 4] fails { Error } {
+    if id == 0 { fail .BadDeviceId }
+    id_mont(id)
+}
+
+fn contains(ids: [u8], id: u8) -> bool {
+    for i in 0..ids.len() {
+        if ids[i] == id { return true }
+    }
+    false
+}
+
+/// group.rs `check_ids`: none zero, none twice.
+fn check_ids(ids: [u8]) fails { Error } {
+    for i in 0..ids.len() {
+        if ids[i] == 0 || contains(ids[(i + 1)..ids.len()], ids[i]) { fail .BadDeviceId }
+    }
+}
+
+/// group.rs `lagrange_at_zero`: the Lagrange coefficient for `id` at x = 0
+/// over the set `ids`. All of it is public.
+fn lagrange_at_zero(id: u8, ids: [u8]) -> [u64; 4] fails { Error } {
+    check_ids(ids)?
+    if !contains(ids, id) { fail .BadDeviceId }
+    let xi = id_scalar(id)?
+    let num = seal.p256.FQ.one
+    let den = seal.p256.FQ.one
+    for i in 0..ids.len() {
+        if ids[i] != id {
+            let xj = id_scalar(ids[i])?
+            num = qmul(num, xj)
+            den = qmul(den, seal.p256.msub(xj, xi, seal.p256.FQ))
+        }
+    }
+    // Cannot be: the ids are distinct and far below n.
+    if seal.p256.is_zero(den) == 1 { fail .BadDeviceId }
+    qmul(num, seal.p256.minv(den, seal.p256.FQ))
+}
+
+// A polynomial's coefficients lie in one buffer of 32 bytes each (four
+// limbs, little-endian, Montgomery form), made once at its full size: a
+// buffer that grows frees its old copy unwiped.
+
+fn coeff(c: [u8], i: u64) -> [u64; 4] {
+    let r: [u64; 4] = [0; 4]
+    for j in 0..4 { r[j] = std.bytes.load_u64_le(c, 32 * i + 8 * j) }
+    r
+}
+
+fn set_coeff(mut c: [u8], i: u64, v: [u64; 4]) {
+    for j in 0..4 { std.bytes.store_u64_le_slice(mut c, 32 * i + 8 * j, v[j]) }
+}
+
+/// The polynomial at `x` (Horner, from the highest coefficient down).
+fn eval(c: [u8], x: [u64; 4]) -> [u64; 4] {
+    let n = c.len() / 32
+    let acc: [u64; 4] = [0; 4]
+    for i in 0..n {
+        let ci = coeff(c, n - 1 - i)
+        acc = qadd(qmul(acc, x), ci)
+        std.mem.volatile_zero_slice(mut ci)
+    }
+    acc
+}
+
+/// A dealer's polynomial for `k`, kept until each member's share is sent
+/// (`share_for`): a setup's dealer, or a reshare's participant. Linear:
+/// whoever has it gives it to `release`, which wipes it (Rust's `Drop`).
+pub linear struct Poly { priv c: Vec<u8> }
+
+/// Degree `threshold - 1`, `constant` at zero. `threshold - 1` random
+/// scalars are drawn, in order.
+pub fn Poly.new(constant: Scalar, threshold: u8) -> Poly needs { Vc } fails { Error } {
+    if threshold < 2 { fail .BadThreshold }
+    let c = std.Vec.zeroed_u8(32 * threshold.to_u64())
+    set_coeff(mut c, 0, constant.m)
+    for i in 1..threshold.to_u64() {
+        let s = try { random_scalar()? } catch {
+            e => {
+                std.mem.volatile_zero(mut c)
+                fail e
+            },
+        }
+        set_coeff(mut c, i, s.m)
+        s.wipe()
+    }
+    Poly { c: move c }
+}
+
+/// A reshare participant's: `λ_me · k_me` at zero.
+pub fn Poly.reshare(me: u8, k_me: Scalar, participants: [u8], threshold: u8) -> Poly needs { Vc } fails { Error } {
+    let weighted = Scalar { m: qmul(lagrange_at_zero(me, participants)?, k_me.m) }
+    defer weighted.wipe()
+    Poly.new(weighted, threshold)?
+}
+
+/// The share for `member`.
+pub fn Poly.share_for(p: Poly, member: u8) -> Scalar fails { Error } {
+    Scalar { m: eval(p.c, id_scalar(member)?) }
+}
+
+/// The constant: the dealt `k` (a setup's dealer keeps it to wrap `m`).
+pub fn Poly.constant(p: Poly) -> Scalar { Scalar { m: coeff(p.c, 0) } }
+
+/// Wipes the coefficients, then frees them.
+pub fn Poly.release(move p: Poly) {
+    let Poly { c } = move p
+    std.mem.volatile_zero(mut c)
+}
+
+/// Deal `k` to `members`: a random polynomial of degree `threshold - 1`
+/// with `k` as its constant term, evaluated at each member's id. The shares
+/// into `out`, ascending by id; how many (`members.len`).
+pub fn deal(k: Scalar, threshold: u8, members: [u8], mut out: [Share]) -> u64 needs { Vc } fails { Error } {
+    check_ids(members)?
+    if threshold < 2 || threshold.to_u64() > members.len() { fail .BadThreshold }
+    // Before a random byte is asked for.
+    if out.len() < members.len() { fail .Room }
+    let p = Poly.new(k, threshold)?
+    let n: u64 = 0
+    for id in 1..256 {
+        if contains(members, id.to_u8()) {
+            out[n] = Share { id: id.to_u8(), value: Scalar { m: eval(p.c, id_mont(id.to_u8())) } }
+            n = n + 1
+        }
+    }
+    p.release()
+    n
+}
+
+/// A reshare: one participant's part, `λ_me · k_me` dealt to the new
+/// `members`. Each new share is the sum of every participant's part for it
+/// (`sum`), and the constants add up to the same `k`.
+pub fn reshare_part(me: u8, k_me: Scalar, participants: [u8], threshold: u8, members: [u8], mut out: [Share]) -> u64 needs { Vc } fails { Error } {
+    let weighted = Scalar { m: qmul(lagrange_at_zero(me, participants)?, k_me.m) }
+    defer weighted.wipe()
+    deal(weighted, threshold, members, mut out)?
+}
+
+/// The new share from every participant's part for this member.
+pub fn sum(parts: [Scalar]) -> Scalar {
+    let acc: [u64; 4] = [0; 4]
+    for i in 0..parts.len() { acc = qadd(acc, parts[i].m) }
+    Scalar { m: acc }
+}
+
+/// `k` from `threshold` shares (the ids must be distinct).
+pub fn interpolate(shares: [Share]) -> Scalar fails { Error } {
+    // More shares than ids: two have the same id, which is what Rust says
+    // of them at the first share.
+    if shares.len() > MAX { fail .BadDeviceId }
+    let ids: [u8; 255] = [0; 255]
+    for i in 0..shares.len() { ids[i] = shares[i].id }
+    let k: [u64; 4] = [0; 4]
+    for i in 0..shares.len() {
+        let l = try { lagrange_at_zero(shares[i].id, ids[0..shares.len()])? } catch {
+            e => {
+                std.mem.volatile_zero_slice(mut k)
+                fail e
+            },
+        }
+        k = qadd(k, qmul(l, shares[i].value.m))
+    }
+    Scalar { m: k }
+}

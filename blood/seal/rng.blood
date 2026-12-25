@@ -1,0 +1,112 @@
+// EXPERIMENT, not shipped (reports/crypto/seal.md).
+//
+// What seal.rs and pq_share.rs take from outside: random bytes (Rust's
+// `rng: &mut impl CryptoRng`) and, for opening, the device's key-agreement
+// key (Rust's `&dyn DeviceKey`). Both are services here: the caller provides
+// the layer. This package has NO source of random bytes of its own and no
+// key of its own.
+//
+// `random_scalar` is `p256::Scalar::random` (p256 0.14.0,
+// arithmetic/scalar.rs `try_random`), which is all of rng.rs that these two
+// modules use: 32 bytes are asked for at a time, read as a big-endian
+// number, and taken if it is below n. One that is not is thrown away whole
+// and 32 new bytes are asked for: rejection, never reduction. Zero is taken
+// (seal then refuses it as `BadPoint`, as Rust does).
+namespace seal
+
+/// The errors of vulti-core's error.rs these modules raise, and three that
+/// only a caller of Blood can cause.
+@derive(Copy, Eq, Show) pub enum Error {
+    /// device id must be non-zero and unique
+    BadDeviceId,
+    /// invalid threshold or member set
+    BadThreshold,
+    /// invalid curve point
+    BadPoint,
+    /// sealed data is malformed
+    Malformed,
+    /// decryption failed
+    Decrypt,
+    /// device key operation failed
+    DeviceKey,
+    /// Not Rust's: bytes that are no scalar (32 bytes below n). In Rust a
+    /// `Scalar` cannot be made of them (`Scalar::from_repr`).
+    BadScalar,
+    /// Not Rust's: the caller's room is too small. Nothing was written.
+    Room,
+    /// Not Rust's: the source of random bytes failed. (Rust's panics.)
+    NoRandom,
+}
+
+/// Random bytes: `rng: &mut impl CryptoRng`. The same shape as blood/keys'
+/// `Vc`, whose layer `System` is the operating system's generator.
+pub service Vc {
+    /// Fills all of `buf` and gives 0, or gives anything else and promises
+    /// nothing about `buf`.
+    fn entropy(mut buf: [u8]) -> i32;
+}
+
+/// The device's key-agreement key, which in the app lives in hardware:
+/// quick.rs's `trait DeviceKey`, in the shape the seam gives it to a host
+/// (crypto-seam `VcEcdh`).
+pub service Device {
+    /// `peer` is a public key, uncompressed (65 bytes). Writes the 32-byte
+    /// x-coordinate of key × peer into `x` and gives 0, or gives anything
+    /// else. One approval by the user.
+    fn ecdh(peer: [u8], mut x: [u8]) -> i32;
+}
+
+/// A scalar of P-256: a number below n. Rust's `p256::Scalar`, which is
+/// `Copy` there too; `wipe` is its `zeroize`. Held in Montgomery form. No
+/// `Show`, no `Eq`.
+@derive(Copy) pub struct Scalar { priv m: [u64; 4] }
+
+/// `Scalar::from_repr`: 32 big-endian bytes below n.
+pub fn Scalar.from_bytes(b: [u8]) -> Scalar fails { Error } {
+    if b.len() != 32 { fail .BadScalar }
+    let x = seal.p256.limbs_of(b)
+    defer std.mem.volatile_zero_slice(mut x)
+    // Whether bytes are a scalar is not a secret: they are refused.
+    if seal.p256.lt(x, seal.p256.FQ.m) == 0 { fail .BadScalar }
+    Scalar { m: seal.p256.to_mont(x, seal.p256.FQ) }
+}
+
+/// `Scalar::to_repr`: 32 big-endian bytes into `out`, which the caller wipes.
+pub fn Scalar.to_bytes(s: Scalar, mut out: [u8]) requires out.len == 32 {
+    let x = seal.p256.from_mont(s.m, seal.p256.FQ)
+    seal.p256.bytes_of(x, mut out)
+    std.mem.volatile_zero_slice(mut x)
+}
+
+pub fn Scalar.zero() -> Scalar {
+    let z: [u64; 4] = [0; 4]
+    Scalar { m: z }
+}
+
+pub fn Scalar.wipe(mut s: Scalar) { std.mem.volatile_zero_slice(mut s.m) }
+
+/// 1 if they are the same number. Constant time.
+pub fn Scalar.same(a: Scalar, b: Scalar) -> u64 { seal.p256.eq(a.m, b.m) }
+
+/// The number itself, as plain limbs: what a point is multiplied by. The
+/// caller wipes it.
+fn Scalar.limbs(s: Scalar) -> [u64; 4] { seal.p256.from_mont(s.m, seal.p256.FQ) }
+
+/// `Scalar::random(rng)`.
+pub fn random_scalar() -> Scalar needs { Vc } fails { Error } {
+    let bytes: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut bytes)
+    loop {
+        if Vc.entropy(mut bytes) != 0 { fail .NoRandom }
+        let x = seal.p256.limbs_of(bytes)
+        // One bit leaves: whether these 32 bytes were below n. Bytes that
+        // were not are thrown away, so it says nothing of the scalar that is
+        // kept (Rust's comment on try_random says the same).
+        if seal.p256.lt(x, seal.p256.FQ.m) == 1 {
+            let m = seal.p256.to_mont(x, seal.p256.FQ)
+            std.mem.volatile_zero_slice(mut x)
+            return Scalar { m: m }
+        }
+        std.mem.volatile_zero_slice(mut x)
+    }
+}

@@ -1,0 +1,434 @@
+// Tests of seal.blood, pq_share.blood and rng.blood. FOR TESTS ONLY: the
+// layers here (a generator that repeats, a device key in software) are in
+// the test batch, which a build of this package skips.
+//
+// Nothing here prints a key, a share or a plaintext.
+namespace seal
+
+@derive(Copy) priv struct TestState { priv at: u64, priv sm: u64 }
+
+fn test_start(seed: u64) -> std.sync.Shared<std.sync.Mutex<TestState>> {
+    std.sync.Shared.new_mutex<TestState>(TestState { at: 0, sm: seed })
+}
+
+/// SplitMix64, as `Fixed` of vulti-core/tests/hash_pins.rs.
+@overflow(wrap)
+fn splitmix(mut st: TestState) -> u64 {
+    st.sm = st.sm + 0x9e3779b97f4a7c15
+    let z = st.sm
+    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9
+    z = (z ^ (z >> 27)) * 0x94d049bb133111eb
+    z ^ (z >> 31)
+}
+
+/// A generator for tests: the bytes of `first`, in order, and after them
+/// what `Fixed(seed)` of hash_pins.rs gives (calls of a multiple of 8 bytes).
+pub layer Script(move first: Vec<u8>, seed: u64): Vc {
+    let state: std.sync.Shared<std.sync.Mutex<TestState>> = test_start(seed)
+    fn entropy(mut buf: [u8]) -> i32 {
+        let n = buf.len()
+        let from = std.sync.Shared.with_mutex<TestState, u64>(state, |mut st: TestState| -> u64 {
+            let from = st.at
+            st.at = from + n
+            from
+        })
+        if from + n <= first.len() {
+            let _ = std.slice.copy_bytes(mut buf, first.view_of()[from..(from + n)])
+            return 0
+        }
+        let i: u64 = 0
+        while i < n {
+            let w = std.sync.Shared.with_mutex<TestState, u64>(state, |mut st: TestState| -> u64 { splitmix(mut st) })
+            std.bytes.store_u64_le_slice(mut buf, i, w)
+            i = i + 8
+        }
+        0
+    }
+}
+
+/// A generator that has nothing.
+pub layer Dry: Vc {
+    fn entropy(mut buf: [u8]) -> i32 { -1 }
+}
+
+/// A device key in software. FOR TESTS: in the app the key is hardware's.
+pub layer SoftwareKey(secret: Scalar): Device {
+    fn ecdh(peer: [u8], mut x: [u8]) -> i32 {
+        try {
+            let p = PublicKey.from_bytes(peer)?
+            let k = secret.limbs()
+            let s = times(seal.p256.point_of(p.a), k)?
+            std.mem.volatile_zero_slice(mut k)
+            let b: [u8; 33] = [0; 33]
+            s.put(mut b)
+            let _ = std.slice.copy_bytes(mut x, b[1..33])
+            std.mem.volatile_zero(mut b)
+            0
+        } catch { _ => 1 }
+    }
+}
+
+/// A device that refuses (the user said no).
+pub layer Refusing: Device {
+    fn ecdh(peer: [u8], mut x: [u8]) -> i32 { 7 }
+}
+
+fn digit(c: u8) -> u8 {
+    if c >= 97 { c - 87 } else { c - 48 }
+}
+
+fn unhex(text: [u8]) -> Vec<u8> {
+    let out = std.Vec.zeroed_u8(text.len() / 2)
+    for i in 0..(text.len() / 2) { out[i] = digit(text[2 * i]) * 16 + digit(text[2 * i + 1]) }
+    move out
+}
+
+fn small(n: u64) -> Scalar {
+    let b: [u8; 32] = [0; 32]
+    std.bytes.store_u64_be_slice(mut b, 24, n)
+    try { Scalar.from_bytes(b)? } catch { _ => Scalar.zero() }
+}
+
+fn none() -> Vec<u8> { std.Vec.zeroed_u8(0) }
+
+fn err_of_open_secret(secret: Scalar, sealed: [u8], aad: [u8]) -> Option<Error> {
+    let out = std.Vec.zeroed_u8(sealed.len())
+    let r: Option<Error> = try {
+        let _ = open_with_secret(secret, sealed, aad, mut out)?
+        .None
+    } catch { e => .Some(e) }
+    r
+}
+
+const N_BYTES: [u8] = b"ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551"
+const N_LESS_1: [u8] = b"ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632550"
+
+// ------------------------------------------------------------------ rng.rs
+
+test "a random scalar is the first 32 bytes below n, and those above are thrown away whole" {
+    // ff..ff, then n itself, then n - 1.
+    let first = std.Vec.zeroed_u8(96)
+    for i in 0..32 { first[i] = 0xff }
+    let n = unhex(N_BYTES)
+    let n1 = unhex(N_LESS_1)
+    let _ = std.slice.copy_bytes(mut first.slice_mut(32, 64), n)
+    let _ = std.slice.copy_bytes(mut first.slice_mut(64, 96), n1)
+    provide { Script(move first, 0) } {
+        let s = random_scalar()?
+        let got: [u8; 32] = [0; 32]
+        s.to_bytes(mut got)
+        assert std.crypto.ct_eq(got, n1)
+    }
+}
+
+test "zero is a random scalar, and seal refuses it as a bad point" {
+    provide { Script(std.Vec.zeroed_u8(32), 0) } {
+        let s = random_scalar()?
+        assert s.same(Scalar.zero()) == 1
+    }
+    let to = PublicKey.of_secret(small(0x5eed))?
+    let out: [u8; 64] = [0; 64]
+    provide { Script(std.Vec.zeroed_u8(32), 0) } {
+        let e: Option<Error> = try { let _ = seal(to, b"plain", b"aad", mut out)?; .None } catch { e => .Some(e) }
+        assert e == Option.Some(Error.BadPoint)
+    }
+}
+
+test "no random bytes: it fails, and nothing is sealed" {
+    let to = PublicKey.of_secret(small(0x5eed))?
+    let out: [u8; 64] = [0; 64]
+    provide { Dry } {
+        let e: Option<Error> = try { let _ = seal(to, b"plain", b"aad", mut out)?; .None } catch { e => .Some(e) }
+        assert e == Option.Some(Error.NoRandom)
+        let e2: Option<Error> = try { let p = Poly.new(small(5), 3)?; p.release(); .None } catch { e => .Some(e) }
+        assert e2 == Option.Some(Error.NoRandom)
+    }
+    for i in 0..64 { assert out[i] == 0 }
+}
+
+test "scalars: bytes not below n are no scalar" {
+    let e: Option<Error> = try { let _ = Scalar.from_bytes(unhex(N_BYTES))?; .None } catch { e => .Some(e) }
+    assert e == Option.Some(Error.BadScalar)
+    let short: [u8; 31] = [0; 31]
+    let e2: Option<Error> = try { let _ = Scalar.from_bytes(short)?; .None } catch { e => .Some(e) }
+    assert e2 == Option.Some(Error.BadScalar)
+    let s = Scalar.from_bytes(unhex(N_LESS_1))?
+    let back: [u8; 32] = [0; 32]
+    s.to_bytes(mut back)
+    assert std.crypto.ct_eq(back, unhex(N_LESS_1))
+}
+
+// ----------------------------------------------------------------- seal.rs
+
+/// vulti-core/tests/hash_pins.rs `seals_and_slots`: the seal of "plain"
+/// under "aad" to the key of 0x5eed with `Fixed(1)`.
+const PIN: [u8] = b"03169c5045fd437a4818edde180862e8d91121976188ccb20dbd60f7bdbe0b21a3be898f78de748916a7c94d436ce4cc3bd41d672b54"
+
+test "the pinned seal of hash_pins.rs comes out byte for byte, and opens" {
+    let secret = small(0x5eed)
+    let to = PublicKey.of_secret(secret)?
+    let out: [u8; 54] = [0; 54]
+    provide { Script(none(), 1) } {
+        assert seal(to, b"plain", b"aad", mut out)? == 54
+    }
+    assert std.crypto.ct_eq(out, unhex(PIN))
+    let plain: [u8; 5] = [0; 5]
+    assert open_with_secret(secret, out, b"aad", mut plain)? == 5
+    assert std.crypto.ct_eq(plain, b"plain")
+}
+
+/// vulti-core/tests/known_answers.json `sealed1`: what an earlier build
+/// sealed to the key of 0x5eed.
+const SEALED1: [u8] = b"03d153b9e170791cc50d5058a46f3ee088c2576283e8bf921116cc58d3661450806afd837a1a36a4198b7e2456a27d4f3888f8afec55a09743ed4497065c8f8592a843ef4f98c4"
+
+test "known_answers.json sealed1 opens: by the secret, by the device, by the shared point" {
+    let secret = small(0x5eed)
+    let own = PublicKey.of_secret(secret)?
+    let sealed = unhex(SEALED1)
+    let want = b"known answer plaintext"
+    let aad = b"known answer aad"
+    let plain: [u8; 22] = [0; 22]
+    assert open_with_secret(secret, sealed, aad, mut plain)? == 22
+    assert std.crypto.ct_eq(plain, want)
+    std.mem.volatile_zero(mut plain)
+    provide { SoftwareKey(secret) } {
+        assert open_with_device(own, sealed, aad, mut plain)? == 22
+    }
+    assert std.crypto.ct_eq(plain, want)
+    std.mem.volatile_zero(mut plain)
+    let eph = ephemeral_of(sealed)?
+    let shared = times(seal.p256.point_of(eph.a), secret.limbs())?
+    assert open_with_shared(shared, own, sealed, aad, mut plain)? == 22
+    assert std.crypto.ct_eq(plain, want)
+    // The ephemeral point is the first 33 bytes.
+    let e33: [u8; 33] = [0; 33]
+    eph.put(mut e33)
+    assert std.crypto.ct_eq(e33, sealed.view_of()[0..33])
+}
+
+test "seal and open: every length, both parities of the shared point" (seed: u64) {
+    let secret = small(0x1234567 + seed)
+    let own = PublicKey.of_secret(secret)?
+    let msg: [u8; 100] = [0; 100]
+    for i in 0..100 { msg[i] = (i * 7 + seed).to_u8() }
+    let out: [u8; 149] = [0; 149]
+    let plain: [u8; 100] = [0; 100]
+    provide { Script(none(), 100 + seed), SoftwareKey(secret) } {
+        for len in [0u64, 1, 15, 16, 17, 63, 64, 65, 100] {
+            let n = seal(own, msg[0..len], b"aad", mut out)?
+            assert n == len + 49
+            assert open_with_secret(secret, out[0..n], b"aad", mut plain)? == len
+            assert std.crypto.ct_eq(plain[0..len], msg[0..len])
+            std.mem.volatile_zero(mut plain)
+            assert open_with_device(own, out[0..n], b"aad", mut plain)? == len
+            assert std.crypto.ct_eq(plain[0..len], msg[0..len])
+        }
+    }
+}
+
+test "what is not the sealed blob is refused, with Rust's errors" {
+    let secret = small(0x5eed)
+    let own = PublicKey.of_secret(secret)?
+    let sealed = unhex(SEALED1)
+    let aad = b"known answer aad"
+    // Wrong aad, a changed byte of the ciphertext, of the tag.
+    assert err_of_open_secret(secret, sealed, b"known answer aae") == Option.Some(Error.Decrypt)
+    let bad = unhex(SEALED1)
+    bad[40] = bad[40] ^ 1
+    assert err_of_open_secret(secret, bad, aad) == Option.Some(Error.Decrypt)
+    bad[40] = bad[40] ^ 1
+    bad[70] = bad[70] ^ 0x80
+    assert err_of_open_secret(secret, bad, aad) == Option.Some(Error.Decrypt)
+    // Another key.
+    assert err_of_open_secret(small(0x5eee), sealed, aad) == Option.Some(Error.Decrypt)
+    // The zero secret has no public key.
+    assert err_of_open_secret(Scalar.zero(), sealed, aad) == Option.Some(Error.BadPoint)
+    // Cut short: no ephemeral point (Malformed), then no tag (Decrypt).
+    assert err_of_open_secret(secret, sealed.view_of()[0..0], aad) == Option.Some(Error.Malformed)
+    assert err_of_open_secret(secret, sealed.view_of()[0..32], aad) == Option.Some(Error.Malformed)
+    assert err_of_open_secret(secret, sealed.view_of()[0..33], aad) == Option.Some(Error.Decrypt)
+    assert err_of_open_secret(secret, sealed.view_of()[0..48], aad) == Option.Some(Error.Decrypt)
+    assert err_of_open_secret(secret, sealed.view_of()[0..70], aad) == Option.Some(Error.Decrypt)
+    // An ephemeral point that is no point: the sign byte, an x off the curve.
+    bad[70] = bad[70] ^ 0x80
+    bad[0] = 4
+    assert err_of_open_secret(secret, bad, aad) == Option.Some(Error.BadPoint)
+    bad[0] = 0
+    assert err_of_open_secret(secret, bad, aad) == Option.Some(Error.BadPoint)
+    let ff = unhex(SEALED1)
+    for i in 1..33 { ff[i] = 0xff }
+    assert err_of_open_secret(secret, ff, aad) == Option.Some(Error.BadPoint)
+    let e: Option<Error> = try { let _ = ephemeral_of(ff)?; .None } catch { e => .Some(e) }
+    assert e == Option.Some(Error.BadPoint)
+}
+
+test "open_with_x: every failure is Decrypt; the device's refusal is DeviceKey; the room is checked" {
+    let secret = small(0x5eed)
+    let own = PublicKey.of_secret(secret)?
+    let sealed = unhex(SEALED1)
+    let aad = b"known answer aad"
+    let plain: [u8; 22] = [0; 22]
+    let x: [u8; 32] = [0; 32]
+    // An x that is no point's, a short blob, a bad point in the blob.
+    let e: Option<Error> = try { let _ = open_with_x(x, own, sealed, aad, mut plain)?; .None } catch { e => .Some(e) }
+    assert e == Option.Some(Error.Decrypt)
+    let e2: Option<Error> = try { let _ = open_with_x(x, own, sealed.view_of()[0..10], aad, mut plain)?; .None } catch { e => .Some(e) }
+    assert e2 == Option.Some(Error.Decrypt)
+    provide { Refusing } {
+        let e3: Option<Error> = try { let _ = open_with_device(own, sealed, aad, mut plain)?; .None } catch { e => .Some(e) }
+        assert e3 == Option.Some(Error.DeviceKey)
+        // The blob is read before the device is asked.
+        let e4: Option<Error> = try { let _ = open_with_device(own, sealed.view_of()[0..10], aad, mut plain)?; .None } catch { e => .Some(e) }
+        assert e4 == Option.Some(Error.Malformed)
+    }
+    // Another device's key: its answer opens nothing.
+    provide { SoftwareKey(small(77)) } {
+        let e5: Option<Error> = try { let _ = open_with_device(own, sealed, aad, mut plain)?; .None } catch { e => .Some(e) }
+        assert e5 == Option.Some(Error.Decrypt)
+    }
+    for i in 0..22 { assert plain[i] == 0 }
+    // Room.
+    let tight: [u8; 21] = [0; 21]
+    provide { SoftwareKey(secret) } {
+        let e6: Option<Error> = try { let _ = open_with_device(own, sealed, aad, mut tight)?; .None } catch { e => .Some(e) }
+        assert e6 == Option.Some(Error.Room)
+    }
+    let e7: Option<Error> = try { let _ = open_with_secret(secret, sealed, aad, mut tight)?; .None } catch { e => .Some(e) }
+    assert e7 == Option.Some(Error.Room)
+    let out: [u8; 53] = [0; 53]
+    provide { Dry } {
+        let e8: Option<Error> = try { let _ = seal(own, b"plain", aad, mut out)?; .None } catch { e => .Some(e) }
+        assert e8 == Option.Some(Error.Room)
+    }
+}
+
+test "public keys: every SEC1 form of one point is the same key; the identity is none" {
+    let own = PublicKey.of_secret(small(0x5eed))?
+    let short: [u8; 33] = [0; 33]
+    let long: [u8; 65] = [0; 65]
+    own.put(mut short)
+    own.put_long(mut long)
+    let back: [u8; 33] = [0; 33]
+    PublicKey.from_bytes(long)?.put(mut back)
+    assert std.crypto.ct_eq(back, short)
+    let id: [u8; 1] = [0; 1]
+    let e: Option<Error> = try { let _ = PublicKey.from_bytes(id)?; .None } catch { e => .Some(e) }
+    assert e == Option.Some(Error.BadPoint)
+}
+
+// ------------------------------------------------------------- pq_share.rs
+
+fn share_of(shares: [Share], id: u8) -> Share {
+    for i in 0..shares.len() {
+        if shares[i].id == id { return shares[i] }
+    }
+    Share { id: 0, value: Scalar.zero() }
+}
+
+fn blank() -> [Share; 8] { [Share { id: 0, value: Scalar.zero() }; 8] }
+
+/// pq_share.rs's own test.
+test "any two shares give k and a reshare keeps it" (seed: u64) {
+    provide { Script(none(), 1000 + seed) } {
+        let k = random_scalar()?
+        let shares = blank()
+        assert deal(k, 2, [1, 2, 3], mut shares)? == 3
+        for pair in [[1u8, 2], [1u8, 3], [2u8, 3]] {
+            let two = [share_of(shares, pair[0]), share_of(shares, pair[1])]
+            assert interpolate(two)?.same(k) == 1
+        }
+        // Devices 1 and 3 reshare to 1, 2, 3 and the emergency key 4.
+        let part1 = blank()
+        let part3 = blank()
+        assert reshare_part(1, share_of(shares, 1).value, [1, 3], 2, [1, 2, 3, 4], mut part1)? == 4
+        assert reshare_part(3, share_of(shares, 3).value, [1, 3], 2, [1, 2, 3, 4], mut part3)? == 4
+        let fresh = blank()
+        for m in 1..5 {
+            let id = m.to_u8()
+            fresh[m - 1] = Share { id: id, value: sum([share_of(part1, id).value, share_of(part3, id).value]) }
+        }
+        assert interpolate([fresh[1], fresh[3]])?.same(k) == 1
+        // An old share and a new one give nothing useful.
+        assert interpolate([share_of(shares, 1), fresh[3]])?.same(k) == 0
+    }
+}
+
+test "deal: shares come in order of id whatever the order of members; a Poly gives the same" (seed: u64) {
+    let k = small(0xabcdef + seed)
+    let a = blank()
+    let b = blank()
+    provide { Script(none(), 7 + seed) } { assert deal(k, 3, [9, 200, 1, 40], mut a)? == 4 }
+    assert a[0].id == 1 && a[1].id == 9 && a[2].id == 40 && a[3].id == 200
+    provide { Script(none(), 7 + seed) } {
+        let p = Poly.new(k, 3)?
+        // A Poly is linear: no `?` may leave while it is held.
+        let ok = p.constant().same(k)
+        for i in 0..4 {
+            let same: u64 = try { p.share_for(a[i].id)?.same(a[i].value) } catch { _ => 0 }
+            ok = ok & same
+        }
+        let e: Option<Error> = try { let _ = p.share_for(0)?; .None } catch { e => .Some(e) }
+        p.release()
+        assert ok == 1
+        assert e == Option.Some(Error.BadDeviceId)
+    }
+    // Any three give k, two do not.
+    assert interpolate([a[0], a[2], a[3]])?.same(k) == 1
+    assert interpolate([a[3], a[1], a[0]])?.same(k) == 1
+    assert interpolate([a[0], a[1]])?.same(k) == 0
+    assert interpolate(b[0..0])?.same(Scalar.zero()) == 1
+}
+
+fn deal_err(threshold: u8, members: [u8]) -> Option<Error> {
+    let out: [Share; 8] = blank()
+    provide { Script(none(), 3) } {
+        let r: Option<Error> = try { let _ = deal(small(5), threshold, members, mut out)?; .None } catch { e => .Some(e) }
+        r
+    }
+}
+
+test "deal, reshare and interpolate refuse what Rust refuses, in its order" {
+    assert deal_err(2, [1, 0, 3]) == Option.Some(Error.BadDeviceId)
+    assert deal_err(2, [1, 3, 3]) == Option.Some(Error.BadDeviceId)
+    // The ids are looked at before the threshold.
+    assert deal_err(1, [1, 1]) == Option.Some(Error.BadDeviceId)
+    assert deal_err(1, [1, 2, 3]) == Option.Some(Error.BadThreshold)
+    assert deal_err(0, [1, 2, 3]) == Option.Some(Error.BadThreshold)
+    assert deal_err(4, [1, 2, 3]) == Option.Some(Error.BadThreshold)
+    assert deal_err(2, [1, 2, 3]) == Option.None
+    assert deal_err(3, [1, 2, 3]) == Option.None
+    let out = blank()
+    provide { Script(none(), 3) } {
+        // `me` is not a participant; a participant twice; then the threshold.
+        let e: Option<Error> = try { let _ = reshare_part(2, small(5), [1, 3], 2, [1, 2, 3], mut out)?; .None } catch { e => .Some(e) }
+        assert e == Option.Some(Error.BadDeviceId)
+        let e2: Option<Error> = try { let _ = reshare_part(1, small(5), [1, 1], 2, [1, 2, 3], mut out)?; .None } catch { e => .Some(e) }
+        assert e2 == Option.Some(Error.BadDeviceId)
+        let e3: Option<Error> = try { let _ = reshare_part(1, small(5), [1, 3], 9, [1, 2, 3], mut out)?; .None } catch { e => .Some(e) }
+        assert e3 == Option.Some(Error.BadThreshold)
+        let e4: Option<Error> = try { let p = Poly.new(small(5), 1)?; p.release(); .None } catch { e => .Some(e) }
+        assert e4 == Option.Some(Error.BadThreshold)
+        let e5: Option<Error> = try { let p = Poly.reshare(4, small(5), [1, 3], 2)?; p.release(); .None } catch { e => .Some(e) }
+        assert e5 == Option.Some(Error.BadDeviceId)
+        // No room: before a random byte.
+        let tight: [Share; 2] = [Share { id: 0, value: Scalar.zero() }; 2]
+        let e6: Option<Error> = try { let _ = deal(small(5), 2, [1, 2, 3], mut tight)?; .None } catch { e => .Some(e) }
+        assert e6 == Option.Some(Error.Room)
+    }
+    let s = Share { id: 1, value: small(9) }
+    let z = Share { id: 0, value: small(9) }
+    let e7: Option<Error> = try { let _ = interpolate([s, s])?; .None } catch { e => .Some(e) }
+    assert e7 == Option.Some(Error.BadDeviceId)
+    let e8: Option<Error> = try { let _ = interpolate([s, z])?; .None } catch { e => .Some(e) }
+    assert e8 == Option.Some(Error.BadDeviceId)
+    // One share alone is k.
+    assert interpolate([s])?.same(small(9)) == 1
+}
+
+test "sum: of none is zero, and it adds mod n" {
+    let nothing: [Scalar; 0] = []
+    assert sum(nothing).same(Scalar.zero()) == 1
+    let top = Scalar.from_bytes(unhex(N_LESS_1))?
+    assert sum([top, small(1)]).same(Scalar.zero()) == 1
+    assert sum([top, small(5), small(6)]).same(small(10)) == 1
+}

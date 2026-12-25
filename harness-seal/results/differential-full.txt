@@ -1,0 +1,38 @@
+
+running 10 tests
+pq_reshare_across: cases=5000 compared=63786 mismatches=0 seed=0x56532d5345414c00 first=0
+    blood_dealt=2476 rejected_block=8132 rust_dealt=2466
+test pq_reshare_across ... ok
+pq_poly: cases=100000 compared=142654 mismatches=0 seed=0x56532d5345414c00 first=0
+    ids_with_double=2625 ids_with_zero=3958 k_not_a_scalar=1965 k_wrong_length=1966 new_e122=1944 new_e132=3629 new_e140=1773 new_ok=42654 rejected_block=638096 reshare_e122=1937 reshare_e131=9679 reshare_e132=2931 reshare_e140=1397 reshare_ok=34056 stream_short=3646
+test pq_poly ... ok
+pq_sum: cases=50000 compared=50000 mismatches=0 seed=0x56532d5345414c00 first=0
+    part_not_a_scalar=1994 sum_e122=1994 sum_ok=48006
+test pq_sum ... ok
+random_scalars: cases=50000 compared=50000 mismatches=0 seed=0x56532d5345414c00 first=0
+    e140:blocks_1=2029 e140:blocks_2=1471 e140:blocks_3=1327 e140:blocks_4=1266 e140:blocks_5=1200 ok:blocks_1=38152 ok:blocks_2=1418 ok:blocks_3=1425 ok:blocks_4=1376 ok:blocks_5=336 rejected_block=6551
+test random_scalars ... ok
+pq_reshare_part: cases=50000 compared=50000 mismatches=0 seed=0x56532d5345414c00 first=0
+    ids_with_double=2541 ids_with_zero=4017 k_not_a_scalar=992 k_wrong_length=939 me_any=7243 rejected_block=219519 reshare_part_e122=1915 reshare_part_e131=12035 reshare_part_e132=11298 reshare_part_e140=1022 reshare_part_ok=23730 stream_short=1929
+test pq_reshare_part ... ok
+pq_interpolate: cases=50000 compared=50000 mismatches=0 seed=0x56532d5345414c00 first=0
+    ids_with_double=1093 ids_with_zero=1713 interpolate_e122=1382 interpolate_e131=3230 interpolate_ok=45388 more_than_255=511 share_not_a_scalar=1382 up_to_255=500
+test pq_interpolate ... ok
+pq_deal: cases=50000 compared=139151 mismatches=0 seed=0x56532d5345414c00 first=0
+    deal_e122=1935 deal_e131=3075 deal_e132=14037 deal_e140=1236 deal_ok=29717 ids_with_double=1294 ids_with_zero=1913 k_not_a_scalar=978 k_wrong_length=982 rejected_block=222009 stream_short=1878
+test pq_deal ... ok
+opening_with_the_device: cases=20000 compared=66668 mismatches=0 seed=0x56532d5345414c00 first=0
+    another_devices_key:e112:asked_1=2222 blob_bit:e112:asked_1=1809 blob_bit:e121:asked_0=413 blob_cut:e111:asked_0=734 blob_cut:e112:asked_1=1488 device_answers_nonsense:e112:asked_1=2222 device_refuses:e141:asked_1=2222 own_public_uncompressed:ok:asked_1=2222 own_public_wrong:e112:asked_1=2222 right_key:ok:asked_1=4446
+test opening_with_the_device ... ok
+test mutated_blobs has been running for over 60 seconds
+test seal_open_round_trips has been running for over 60 seconds
+mutated_blobs: cases=100000 compared=518495 mismatches=0 seed=0x56532d5345414c00 first=0
+    00_unchanged:eph_ok:secret_ok:x_ok:shared_ok=4546 01_sign_byte_any:eph_e121:secret_e121:x_e112:shared_e121=4492 01_sign_byte_any:eph_ok:secret_e112:x_e112:shared_e112=24 01_sign_byte_any:eph_ok:secret_ok:x_ok:shared_ok=30 02_ephemeral_x_bit:eph_e121:secret_e121:x_e112:shared_e121=2298 02_ephemeral_x_bit:eph_ok:secret_e112:x_e112:shared_e112=2248 03_ephemeral_other_point:eph_ok:secret_e112:x_e112:shared_e112=4546 04_ephemeral_negated:eph_ok:secret_e112:x_e112:shared_e112=4546 05_ephemeral_compact_tag:eph_ok:secret_e112:x_e112:shared_e112=2240 05_ephemeral_compact_tag:eph_ok:secret_ok:x_ok:shared_ok=2306 06_ciphertext_bit:eph_ok:secret_e112:x_e112:shared_e112=4546 07_tag_bit:eph_ok:secret_e112:x_e112:shared_e112=4546 08_cut_anywhere:eph_e111:secret_e111:x_e112:shared_e111=1872 08_cut_anywhere:eph_ok:secret_e112:x_e112:shared_e112=2674 09_cut_at_an_edge:eph_e111:secret_e111:x_e112:shared_e111=1703 09_cut_at_an_edge:eph_ok:secret_e112:x_e112:shared_e112=2843 10_longer:eph_ok:secret_e112:x_e112:shared_e112=4545 11_wrong_aad:eph_ok:secret_e112:x_e112:shared_e112=4545 12_wrong_recipient:eph_ok:secret_e112:x_e112:shared_e112=4545 13_wrong_shared:eph_ok:secret_ok:x_e112:shared_e112=4545 14_shared_negated:eph_ok:secret_ok:x_ok:shared_e112=4545 15_keys_uncompressed:eph_ok:secret_ok:x_ok:shared_ok=4545 16_ephemeral_x_not_below_p:eph_e121:secret_e121:x_e112:shared_e121=4545 17_tag_zero:eph_ok:secret_e112:x_e112:shared_e112=4545 18_several:eph_e111:secret_e111:x_e112:shared_e111=923 18_several:eph_e121:secret_e121:x_e112:shared_e121=747 18_several:eph_ok:secret_e112:x_e112:shared_e112=2875 19_random_bytes:eph_e111:secret_e111:x_e112:shared_e111=1203 19_random_bytes:eph_e121:secret_e121:x_e112:shared_e121=3320 19_random_bytes:eph_ok:secret_e112:x_e112:shared_e112=22 20_bad_key_or_point:eph_ok:secret_e112:x_e101:shared_e121=12 20_bad_key_or_point:eph_ok:secret_e112:x_e112:shared_e121=9 20_bad_key_or_point:eph_ok:secret_e112:x_e121:shared_e121=10 20_bad_key_or_point:eph_ok:secret_e121:x_e101:shared_e121=552 20_bad_key_or_point:eph_ok:secret_e121:x_e112:shared_e112=3 20_bad_key_or_point:eph_ok:secret_e121:x_e112:shared_e121=232 20_bad_key_or_point:eph_ok:secret_e121:x_e121:shared_e121=360 20_bad_key_or_point:eph_ok:secret_e122:x_e101:shared_e112=7 20_bad_key_or_point:eph_ok:secret_e122:x_e101:shared_e121=1631 20_bad_key_or_point:eph_ok:secret_e122:x_e112:shared_e112=5 20_bad_key_or_point:eph_ok:secret_e122:x_e112:shared_e121=726 20_bad_key_or_point:eph_ok:secret_e122:x_e121:shared_e121=998 21a_another_seal_right_point:eph_ok:secret_ok:x_ok:shared_ok=2262 21b_another_seals_tag:eph_ok:secret_e112:x_e112:shared_e112=2283
+test mutated_blobs ... ok
+seal_open_round_trips: cases=100000 compared=1070822 mismatches=0 seed=0x56532d5345414c00 first=0
+    opened_with_secret=64516 opened_with_shared=64488 opened_with_x=64512 recipient_uncompressed=24920 rejected_block=39379 scalar_zero=1590 seal_e121=1590 seal_e140=1652 seal_ok=96758 stream_short=1652
+test seal_open_round_trips ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 406.20s
+
+cargo test --offline --release -j 6 --test differential -- --nocapture  6  290.33s user 2.11s system 68% cpu 7:07.34 total

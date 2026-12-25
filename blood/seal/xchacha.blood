@@ -1,0 +1,162 @@
+// A COPY of blood/xchacha/xchacha.blood (harness-seal/sync-copies.sh): edit there.
+// EXPERIMENT, not shipped (reports/crypto/xchacha.md).
+//
+// XChaCha20-Poly1305 (draft-irtf-cfrg-xchacha-03) and HKDF-SHA256 in the
+// shapes Vulti's core uses them:
+//
+//   sealed = nonce (24) ‖ ciphertext ‖ tag (16)        blob.rs, vaults.rs,
+//                                                      vault.rs seal_local
+//   okm    = HKDF-SHA256(salt or none, ikm).expand(info)
+//
+// What is written here is HChaCha20 and the nonce split. The ChaCha20 stream,
+// Poly1305 and the comparison of the tag are std.crypto's
+// (chacha20_poly1305_seal_into / open_into, RFC 8439), and HKDF is
+// std.crypto's extract and expand.
+//
+// Nothing here branches on, or indexes by, a byte of a key, nonce, plaintext
+// or tag: the only branches are on lengths. The subkey and HChaCha20's state
+// are wiped before a function returns, on every path.
+namespace seal.xchacha
+
+pub const KEY_LEN: u64 = 32
+pub const NONCE_LEN: u64 = 24
+pub const TAG_LEN: u64 = 16
+/// What sealing adds: the nonce and the tag.
+pub const OVERHEAD: u64 = 40
+/// The most HKDF-SHA256 gives: 255 blocks of 32 bytes (RFC 5869).
+pub const HKDF_MAX: u64 = 8160
+
+@derive(Copy, Eq, Show) pub enum Error {
+    /// Sealed data shorter than a nonce and a tag.
+    Malformed,
+    /// The tag is not the data's under this key, nonce and aad.
+    Decrypt,
+    /// More than ChaCha20's 32-bit block counter, or than HKDF, can give.
+    TooLong,
+    /// The caller's room is too small. Nothing was written.
+    Room,
+}
+
+// ------------------------------------------------------------- HChaCha20
+
+/// The ChaCha quarter round (RFC 8439 §2.1) on four words of the state.
+@inline(always)
+@overflow(wrap)
+fn quarter(mut s: [u32; 16], a: u64, b: u64, c: u64, d: u64) {
+    s[a] = s[a] + s[b]
+    s[d] = std.u32.rotate_left(s[d] ^ s[a], 16)
+    s[c] = s[c] + s[d]
+    s[b] = std.u32.rotate_left(s[b] ^ s[c], 12)
+    s[a] = s[a] + s[b]
+    s[d] = std.u32.rotate_left(s[d] ^ s[a], 8)
+    s[c] = s[c] + s[d]
+    s[b] = std.u32.rotate_left(s[b] ^ s[c], 7)
+}
+
+/// HChaCha20 (draft-irtf-cfrg-xchacha §2.2): the 20 rounds of ChaCha over
+/// the constants, the key and a 16-byte nonce, and of the result the first
+/// and the last four words, with no final addition. `out` is a key: the
+/// caller wipes it.
+@overflow(wrap)
+pub fn hchacha20(key: [u8; 32], nonce: [u8; 16], mut out: [u8; 32]) {
+    let s: [u32; 16] = [0; 16]
+    // "expand 32-byte k"
+    s[0] = 0x61707865
+    s[1] = 0x3320646e
+    s[2] = 0x79622d32
+    s[3] = 0x6b206574
+    for i in 0..8 { s[4 + i] = std.bytes.load_u32_le(key, 4 * i) }
+    for i in 0..4 { s[12 + i] = std.bytes.load_u32_le(nonce, 4 * i) }
+    for _ in 0..10 {
+        quarter(mut s, 0, 4, 8, 12)
+        quarter(mut s, 1, 5, 9, 13)
+        quarter(mut s, 2, 6, 10, 14)
+        quarter(mut s, 3, 7, 11, 15)
+        quarter(mut s, 0, 5, 10, 15)
+        quarter(mut s, 1, 6, 11, 12)
+        quarter(mut s, 2, 7, 8, 13)
+        quarter(mut s, 3, 4, 9, 14)
+    }
+    for i in 0..4 {
+        std.bytes.store_u32_le_slice(mut out, 4 * i, s[i])
+        std.bytes.store_u32_le_slice(mut out, 16 + 4 * i, s[12 + i])
+    }
+    std.mem.volatile_zero_slice(mut s)
+}
+
+/// The key and the 12-byte nonce XChaCha20 gives ChaCha20 (§2.3): the
+/// subkey of the first 16 bytes of the nonce, and four zero bytes before its
+/// last 8.
+fn split(key: [u8; 32], nonce: [u8], mut subkey: [u8; 32], mut nonce12: [u8; 12]) requires nonce.len == 24 {
+    let head: [u8; 16] = [0; 16]
+    let _ = std.slice.copy_bytes(mut head, nonce[0..16])
+    hchacha20(key, head, mut subkey)
+    for i in 0..4 { nonce12[i] = 0 }
+    let _ = std.slice.copy_bytes(mut nonce12[4..12], nonce[16..24])
+}
+
+// ---------------------------------------------------- XChaCha20-Poly1305
+
+/// Seals `plain` under `key` and `nonce` with `aad`, into `out`: the nonce,
+/// the ciphertext, the tag. Gives how many bytes, `plain.len + 40`. The
+/// nonce is the caller's: random, and never twice under one key.
+pub fn seal(key: [u8; 32], nonce: [u8; 24], aad: [u8], plain: [u8], mut out: [u8]) -> u64 fails { Error } {
+    if plain.len() > std.crypto.CHACHA20_POLY1305_MAX_LEN { fail .TooLong }
+    let n = plain.len() + OVERHEAD
+    if out.len() < n { fail .Room }
+    let subkey: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut subkey)
+    let nonce12: [u8; 12] = [0; 12]
+    split(key, nonce, mut subkey, mut nonce12)
+    let _ = std.slice.copy_bytes(mut out[0..24], nonce)
+    try { std.crypto.chacha20_poly1305_seal_into(subkey, nonce12, aad, plain, mut out[24..n])? } catch {
+        std.crypto.AeadSealError.InputTooLong => { fail .TooLong },
+    }
+    n
+}
+
+/// Opens what `seal` made, with the same `key` and `aad`: the plaintext into
+/// `out`, which the caller wipes, and how many bytes, `sealed.len - 40`.
+/// Nothing is decrypted into `out` that the tag did not vouch for: when it
+/// fails with `Decrypt`, all of `out` is zero.
+pub fn open(key: [u8; 32], aad: [u8], sealed: [u8], mut out: [u8]) -> u64 fails { Error } {
+    if sealed.len() < OVERHEAD { fail .Malformed }
+    let n = sealed.len() - OVERHEAD
+    if n > std.crypto.CHACHA20_POLY1305_MAX_LEN { fail .TooLong }
+    if out.len() < n { fail .Room }
+    let subkey: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut subkey)
+    let nonce12: [u8; 12] = [0; 12]
+    split(key, sealed[0..24], mut subkey, mut nonce12)
+    try { std.crypto.chacha20_poly1305_open_into(subkey, nonce12, aad, sealed[24..sealed.len()], mut out[0..n])? } catch {
+        std.crypto.AeadOpenError.BadTag => {
+            std.mem.volatile_zero(mut out)
+            fail .Decrypt
+        },
+        std.crypto.AeadOpenError.InputTooLong => { fail .TooLong },
+    }
+    n
+}
+
+// ------------------------------------------------------------ HKDF-SHA256
+
+/// `Hkdf::<Sha256>::new(salt, ikm).expand(info, okm)` as Vulti's core calls
+/// it: extract, then expand to all of `okm`. An empty `salt` is no salt
+/// (`None`): RFC 5869's 32 zero bytes. `okm` is the caller's to wipe; the
+/// pseudorandom key between the two steps is wiped here.
+pub fn hkdf(salt: [u8], ikm: [u8], info: [u8], mut okm: [u8]) fails { Error } {
+    if okm.len() > HKDF_MAX { fail .TooLong }
+    let prk: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut prk)
+    std.crypto.hkdf_sha256_extract_into(salt, ikm, mut prk)
+    try { std.crypto.hkdf_sha256_expand_into(prk, info, mut okm)? } catch {
+        std.crypto.HkdfError.OutputTooLong => { fail .TooLong },
+    }
+}
+
+/// The 32 bytes of a key: `hkdf32` of vault3.rs, the keys of seal.rs,
+/// quick.rs.
+pub fn hkdf32(salt: [u8], ikm: [u8], info: [u8], mut key: [u8; 32]) {
+    // 32 bytes is a valid length: nothing can fail.
+    try { hkdf(salt, ikm, info, mut key)? } catch { _ => {} }
+}

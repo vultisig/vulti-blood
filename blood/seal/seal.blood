@@ -1,0 +1,211 @@
+// EXPERIMENT, not shipped (reports/crypto/seal.md).
+//
+// vulti-core's seal.rs: public-key sealing (ECIES over P-256 with
+// ChaCha20-Poly1305).
+//
+// Anyone holding a public key can seal; opening needs either the private
+// scalar or the Diffie-Hellman point `secret * ephemeral`, of which a
+// hardware key gives the x-coordinate.
+//
+//   sealed = ephemeral (33 bytes, compressed) ‖ ciphertext ‖ tag (16)
+//   key    = HKDF-SHA256(no salt, shared ‖ ephemeral ‖ recipient,
+//            each 33 bytes compressed).expand("vulti/seal/v1", 32)
+//   nonce  = 12 zero bytes (the key is single-use: a new ephemeral per seal)
+//
+// The cipher is ChaCha20-Poly1305 of RFC 8439 (std.crypto's), NOT XChaCha.
+// The curve is the copy of blood/p256, HKDF the copy of blood/xchacha.
+//
+// Where Rust returns a Vec, the caller here gives the room (`out`), which
+// for a plaintext it wipes. Constant time: nothing below branches on, or
+// indexes by, a bit of the ephemeral scalar, a secret scalar, the shared
+// point, the key or the plaintext, with the exceptions Rust has too, each
+// marked where it is.
+namespace seal
+
+const INFO: [u8] = b"vulti/seal/v1"
+pub const EPH_LEN: u64 = 33
+pub const TAG_LEN: u64 = 16
+/// What sealing adds: the ephemeral point and the tag.
+pub const OVERHEAD: u64 = 49
+
+/// A point that is not the identity: `p256::PublicKey`.
+@derive(Copy) pub struct PublicKey { priv a: seal.p256.Affine }
+
+/// group.rs `dec`: `PublicKey::from_sec1_bytes`. VARIABLE TIME: the bytes
+/// are public.
+pub fn PublicKey.from_bytes(bytes: [u8]) -> PublicKey fails { Error } {
+    PublicKey { a: try { seal.p256.decode_key(bytes)? } catch { _ => { fail .BadPoint } } }
+}
+
+/// group.rs `enc`: SEC1 compressed, 33 bytes. Constant time (the shared
+/// point goes through here).
+pub fn PublicKey.put(p: PublicKey, mut out: [u8]) requires out.len == 33 {
+    let x = seal.p256.from_mont(p.a.x, seal.p256.FP)
+    let y = seal.p256.from_mont(p.a.y, seal.p256.FP)
+    out[0] = (2 | (y[0] & 1)).to_u8()
+    seal.p256.bytes_of(x, mut out[1..33])
+    std.mem.volatile_zero_slice(mut x)
+    std.mem.volatile_zero_slice(mut y)
+}
+
+/// SEC1 uncompressed, 65 bytes: what a device key is asked with.
+pub fn PublicKey.put_long(p: PublicKey, mut out: [u8]) requires out.len == 65 {
+    let x = seal.p256.from_mont(p.a.x, seal.p256.FP)
+    let y = seal.p256.from_mont(p.a.y, seal.p256.FP)
+    out[0] = 4
+    seal.p256.bytes_of(x, mut out[1..33])
+    seal.p256.bytes_of(y, mut out[33..65])
+}
+
+fn PublicKey.wipe(mut p: PublicKey) {
+    std.mem.volatile_zero_slice(mut p.a.x)
+    std.mem.volatile_zero_slice(mut p.a.y)
+}
+
+fn wipe_point(mut p: seal.p256.Point) {
+    std.mem.volatile_zero_slice(mut p.x)
+    std.mem.volatile_zero_slice(mut p.y)
+    std.mem.volatile_zero_slice(mut p.z)
+}
+
+/// group.rs `pk` of `k` × `p`: the product as a public key; the identity is
+/// refused. `k` as plain limbs. The branch is on whether the product is the
+/// identity, which it is only for the scalar zero: Rust's
+/// `PublicKey::from_affine` tells the same.
+fn times(p: seal.p256.Point, k: [u64; 4]) -> PublicKey fails { Error } {
+    let q = seal.p256.mul(p, k)
+    let a = seal.p256.to_affine(q)
+    wipe_point(mut q)
+    if a.inf.black_box() == 1 { fail .BadPoint }
+    PublicKey { a: a }
+}
+
+/// `secret` × G as a public key: `PublicKey::from_secret_scalar`, and
+/// `BadPoint` for zero.
+pub fn PublicKey.of_secret(secret: Scalar) -> PublicKey fails { Error } {
+    let k = secret.limbs()
+    defer std.mem.volatile_zero_slice(mut k)
+    times(seal.p256.generator(), k)?
+}
+
+/// seal.rs `cipher`: the key of one seal into `key`, which the caller wipes.
+fn cipher(shared: PublicKey, ephemeral: PublicKey, recipient: PublicKey, mut key: [u8; 32]) {
+    let ikm: [u8; 99] = [0; 99]
+    shared.put(mut ikm[0..33])
+    ephemeral.put(mut ikm[33..66])
+    recipient.put(mut ikm[66..99])
+    let none: [u8; 0] = []
+    seal.xchacha.hkdf32(none, ikm, INFO, mut key)
+    std.mem.volatile_zero(mut ikm)
+}
+
+/// Seal `plaintext` to `recipient`, into `out`: how many bytes,
+/// `plaintext.len + 49`. `aad` is authenticated but not encrypted.
+pub fn seal(recipient: PublicKey, plaintext: [u8], aad: [u8], mut out: [u8]) -> u64 needs { Vc } fails { Error } {
+    let n = plaintext.len() + OVERHEAD
+    // Before a random byte is asked for.
+    if out.len() < n { fail .Room }
+    let r = random_scalar()?
+    let k = r.limbs()
+    r.wipe()
+    defer std.mem.volatile_zero_slice(mut k)
+    let ephemeral = times(seal.p256.generator(), k)?
+    let shared = times(seal.p256.point_of(recipient.a), k)?
+    std.mem.volatile_zero_slice(mut k)
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    cipher(shared, ephemeral, recipient, mut key)
+    shared.wipe()
+    // The key is single-use (fresh ephemeral per seal), so a fixed nonce is safe.
+    let nonce: [u8; 12] = [0; 12]
+    try { std.crypto.chacha20_poly1305_seal_into(key, nonce, aad, plaintext, mut out[EPH_LEN..n])? } catch {
+        _ => { fail .Malformed },
+    }
+    ephemeral.put(mut out[0..EPH_LEN])
+    n
+}
+
+/// The ephemeral point of a sealed blob.
+pub fn ephemeral_of(sealed: [u8]) -> PublicKey fails { Error } {
+    if sealed.len() < EPH_LEN { fail .Malformed }
+    PublicKey.from_bytes(sealed[0..EPH_LEN])?
+}
+
+/// Open with the Diffie-Hellman point `secret * ephemeral`: the plaintext
+/// into `out`, and how many bytes, `sealed.len - 49`. When it fails with
+/// `Decrypt`, all of `out` is zero.
+pub fn open_with_shared(shared: PublicKey, recipient: PublicKey, sealed: [u8], aad: [u8], mut out: [u8]) -> u64 fails { Error } {
+    let ephemeral = ephemeral_of(sealed)?
+    let body = sealed.len() - EPH_LEN
+    // Shorter than a tag: the cipher's own refusal in Rust.
+    if body < TAG_LEN { fail .Decrypt }
+    let n = body - TAG_LEN
+    if out.len() < n { fail .Room }
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    cipher(shared, ephemeral, recipient, mut key)
+    let nonce: [u8; 12] = [0; 12]
+    try { std.crypto.chacha20_poly1305_open_into(key, nonce, aad, sealed[EPH_LEN..sealed.len()], mut out[0..n])? } catch {
+        _ => {
+            std.mem.volatile_zero(mut out)
+            fail .Decrypt
+        },
+    }
+    n
+}
+
+/// Open with only the x-coordinate of the Diffie-Hellman point, which is
+/// all a hardware key-agreement key gives back. The point is one of the two
+/// with that x; the wrong one fails authentication. Every failure is
+/// `Decrypt`, as in Rust (but `Room`).
+///
+/// As in Rust, the even point is tried first and the odd one only if that
+/// fails: the time tells which of the two the shared point was. That bit is
+/// in the HKDF input only.
+pub fn open_with_x(x: [u8; 32], recipient: PublicKey, sealed: [u8], aad: [u8], mut out: [u8]) -> u64 fails { Error } {
+    if sealed.len() >= OVERHEAD && out.len() < sealed.len() - OVERHEAD { fail .Room }
+    let point: [u8; 33] = [0; 33]
+    defer std.mem.volatile_zero(mut point)
+    let _ = std.slice.copy_bytes(mut point[1..33], x)
+    for i in 0..2 {
+        point[0] = (2 + i).to_u8()
+        let n: i64 = try {
+            let shared = PublicKey.from_bytes(point)?
+            let n = open_with_shared(shared, recipient, sealed, aad, mut out)?
+            shared.wipe()
+            n.to_i64()
+        } catch { _ => -1 }
+        if n >= 0 { return n.to_u64() }
+    }
+    fail .Decrypt
+}
+
+/// Open with the private scalar. FOR TESTS AND SOFTWARE KEYS: a device's
+/// key is never here, it answers through `Device` (`open_with_device`).
+pub fn open_with_secret(secret: Scalar, sealed: [u8], aad: [u8], mut out: [u8]) -> u64 fails { Error } {
+    let ephemeral = ephemeral_of(sealed)?
+    let k = secret.limbs()
+    defer std.mem.volatile_zero_slice(mut k)
+    let recipient = times(seal.p256.generator(), k)?
+    let shared = times(seal.p256.point_of(ephemeral.a), k)?
+    let n = open_with_shared(shared, recipient, sealed, aad, mut out)?
+    shared.wipe()
+    n
+}
+
+/// share.rs `open_with_key`, which is how the app opens what was sealed to a
+/// hardware key: the ephemeral point goes to the device, its answer (x) to
+/// `open_with_x`. One hardware-key operation. The key itself never comes
+/// here.
+pub fn open_with_device(own_public: PublicKey, sealed: [u8], aad: [u8], mut out: [u8]) -> u64 needs { Device } fails { Error } {
+    let ephemeral = ephemeral_of(sealed)?
+    let peer: [u8; 65] = [0; 65]
+    ephemeral.put_long(mut peer)
+    let x: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut x)
+    if Device.ecdh(peer, mut x) != 0 {
+        std.mem.volatile_zero(mut x)
+        fail .DeviceKey
+    }
+    open_with_x(x, own_public, sealed, aad, mut out)?
+}
