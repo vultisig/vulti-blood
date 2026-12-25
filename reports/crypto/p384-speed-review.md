@@ -85,8 +85,27 @@ inversions (one or two, the arguments themselves), after `ecdh` 0 / 32 / 32 of
 the key and one whole copy of the shared secret, after `sign` 0 / 24 / 32 of
 the key. Better: nothing of a nonce after `sign`, where all 48 bytes could be
 put together. **Slightly worse:** after `mul_base` and `mul_point` 32 of the
-key's bytes are found in runs of 8, where 24 were (blood/p256's speed work has
+key's bytes are found in runs of 8, where 24 were (blood/p256's speed work had
 the same change).
+
+Why, found in blood/p256 (`p256.md`, "Why the key's residue went from 24 to 32
+bytes"): the compiler saves the key across the range check in `scalar_of`,
+where no wipe reaches it. `p384-offers/key-not-returned.patch` removes it as
+there: the key is written into a variable that the caller wipes. Of 48 bytes:
+
+| Key left on the stack | main | with the patch |
+|---|---|---|
+| `mul_base`, `mul_point` | 0 / 8 / 32 | 0 / 0 / 0 |
+| `ecdh` | 0 / 32 / 32 | 0 / 0 / 0 |
+| `sign` | 0 / 24 / 32 | 0 / 0 / 0 |
+
+"main" is x86-64-v3 with Blood's own LLVM; with the patch it is 0 / 0 / 0 in
+all four builds. The whole copy of the shared secret after `ecdh` is another
+matter and stays. Checks of the patch: Blood's tests 29 of 29, debug and
+release; 4,018,230 comparisons, 0 mismatches, with each back end; `check.sh`
+in four builds, 76 places, all accepted before; median speed ratios the same.
+Broken copies were not run. It applies to main, and on top of
+`signed-windows.patch`.
 
 ## Remark: `divsteps`
 
