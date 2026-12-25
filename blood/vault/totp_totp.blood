@@ -94,7 +94,7 @@ pub fn Totp.owner_marker() -> Totp { Totp { secret: "", alone: true } }
 /// `value` back. None for an empty value.
 pub fn Totp.fixed_value(value: str) -> Option<Totp> {
     let v = vault.totp.text.trim(value)
-    if v.is_empty() { return .None }
+    if v.len() == 0 { return .None }
     // Digits are unused for a fixed value; the default 6 keeps it inside
     // every check on digits.
     .Some(Totp { secret: encode_secret(v), fixed: true })
@@ -217,24 +217,37 @@ fn Totp.with_secret(t: Totp, move secret: str, piece: u8) -> Totp {
     }
 }
 
-const LETTERS: [u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
-
-/// Base32, unpadded. Not std's: that one leaves short ones on the stack.
+/// Base32, unpadded. Not std's: that one leaves short ones on the stack. Five
+/// bytes to eight letters at a time, without a table: no index and no branch
+/// depends on the bytes.
 fn encode_secret(bytes: [u8]) -> str {
-    let out = std.text.with_capacity((bytes.len() * 8 + 4) / 5)
-    let bits: u32 = 0
-    let held: u32 = 0
-    for b in bytes {
-        bits = (bits << 8) | b.to_u32()
-        held += 8
-        while held >= 5 {
-            held -= 5
-            out.push_byte(LETTERS[((bits >> held) & 31).to_u64()] & 127)
-        }
-        bits = bits & ((1u32 << held) - 1)
+    // The last letters are written eight at a time too, then cut off.
+    let out = std.bytes.Bytes.with_capacity((bytes.len() + 4) / 5 * 8)
+    let at: u64 = 0
+    while bytes.len() - at >= 5 {
+        out.push_u64_be(letters_of(std.bytes.load_u32_be(bytes, at).to_u64() << 8 | bytes[at + 4].to_u64()))
+        at = at + 5
     }
-    if held > 0 { out.push_byte(LETTERS[((bits << (5 - held)) & 31).to_u64()] & 127) }
-    out
+    if at < bytes.len() {
+        let last: u64 = 0
+        for b in bytes[at..] { last = last << 8 | b.to_u64() }
+        out.push_u64_be(letters_of(last << (8 * (at + 5 - bytes.len()))))
+        out.truncate((bytes.len() * 8 + 4) / 5)
+    }
+    // The same block; the letters are ASCII.
+    try { move out.into_str()? } catch { std.Malformed { .. } => "" }
+}
+
+/// The eight base32 letters of 40 bits, the first in the highest byte.
+@inline(always) @overflow(wrap)
+fn letters_of(bits: u64) -> u64 {
+    // Five bits to a byte.
+    let v = ((bits & 0xfffff00000) << 12) | (bits & 0xfffff)
+    v = ((v & 0x000ffc00000ffc00) << 6) | (v & 0x000003ff000003ff)
+    v = ((v & 0x03e003e003e003e0) << 3) | (v & 0x001f001f001f001f)
+    // 0 to 25 are `A` to `Z`, 26 to 31 `2` to `7`: 41 less.
+    let digit = ((v + ONES * 102) >> 7) & ONES
+    v + ONES * 65 - digit * 41
 }
 
 /// One nonzero coefficient per secret byte (a zero one would leave that
@@ -357,15 +370,19 @@ fn canonical_secret(entered: str, from: Source) -> str fails { Error } {
 }
 
 /// A letter of a base32 secret in upper case, tolerating whitespace, lowercase
-/// and padding, as people paste setup keys by hand: `.None` for what is passed
-/// over, 0 for what is not ASCII.
-fn letter(c: std.text.Char, from: Source) -> Option<u8> {
-    if std.text.is_whitespace(c) || c == '=' { return .None }
-    if c == '-' && from != Source.Stored { return .None }
-    if c == '1' && from == Source.Typed { return .Some('I') }
-    if c == '0' && from == Source.Typed { return .Some('O') }
-    .Some(if c < 128 { std.text.ascii_upper(c.to_u8()) } else { 0 })
+/// and padding, as people paste setup keys by hand: `PASSED_OVER` for those.
+/// `c` is ASCII.
+@inline
+fn letter(c: u8, from: Source) -> u8 {
+    if (c >= 9 && c <= 13) || c == ' ' || c == '=' { return PASSED_OVER }
+    if c == '-' && from != Source.Stored { return PASSED_OVER }
+    if c == '1' && from == Source.Typed { return 'I' }
+    if c == '0' && from == Source.Typed { return 'O' }
+    std.text.ascii_upper(c)
 }
+
+/// No letter: `bits_of` gives nothing for it either.
+const PASSED_OVER: u8 = 255
 
 /// Decode a secret as stored, by this version or an earlier one: letters or
 /// bits that make no whole byte at the end are dropped.
@@ -386,7 +403,8 @@ fn bits_of(l: u8) -> u8 {
 /// letters and nothing else. None for any other text.
 fn decode_plain(secret: str) -> Option<Vec<u8>> {
     let b: [u8] = secret
-    if b.len() < 2 { return .None }
+    // Another text mostly shows in its first letters: nothing is made for it.
+    if b.len() < 2 || bits_of(b[0]) == 255 || bits_of(b[b.len() / 2]) == 255 { return .None }
     let key: Vec<u8> = Vec.with_capacity(b.len() * 5 / 8)
     let bits: u32 = 0
     let held: u32 = 0
@@ -415,8 +433,20 @@ fn decode_letters(secret: str, from: Source) -> Vec<u8> fails { Error } {
     errdefer key.zeroize()
     let bits: u32 = 0
     let held: u32 = 0
-    for c in secret.chars() {
-        let .Some(l) = letter(c, from) else { continue }
+    let b: [u8] = secret
+    let at: u64 = 0
+    while at < b.len() {
+        // White space beyond ASCII is passed over too; nothing else there is.
+        let l: u8 = 0
+        if b[at] < 128 {
+            l = letter(b[at], from)
+            at = at + 1
+        } else {
+            let d = std.text.decode_char(secret, at)
+            if std.text.is_whitespace(d.c) { l = PASSED_OVER }
+            at = at + d.len
+        }
+        if l == PASSED_OVER { continue }
         let value = bits_of(l)
         if value == 255 { fail .BadOtpauth }
         bits = (bits << 5) | value.to_u32()
