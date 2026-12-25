@@ -31,49 +31,55 @@ fn show(ns: f64) -> String {
 fn main() {
     let runs: usize = std::env::var("VQ_RUNS").map_or(15, |v| v.parse().unwrap());
     let mut rng = Rng::new(7);
-    let mut k: [u8; 48] = rng.bytes(48).try_into().unwrap();
-    k[0] &= 0x7f;
-    let mut k2: [u8; 48] = rng.bytes(48).try_into().unwrap();
-    k2[0] &= 0x7f;
-    let x: [u8; 48] = be_add(&rust::prime(), -12345);
-    let y = k;
-    let peer = rust::mul_base(&k2, 0).unwrap();
-    let peer_c = rust::mul_base(&k2, COMPRESS).unwrap();
-    let msg = rng.bytes(100);
-    let sig = rust::sign(MSG_FIXED, &k, &msg).unwrap();
-    let der = rust::sign(MSG_DER, &k, &msg).unwrap();
-    let key = rust::mul_base(&k, 0).unwrap();
+    // SETS sets of inputs; each side goes round them, a different one each call.
+    const SETS: usize = 64;
+    struct Set { k: [u8; 48], k2: [u8; 48], x: [u8; 48], y: [u8; 48], peer: Vec<u8>, peer_c: Vec<u8>, msg: Vec<u8>, sig: Vec<u8>, der: Vec<u8>, key: Vec<u8> }
+    let sets: Vec<Set> = (0..SETS as i64).map(|i| {
+        let mut k: [u8; 48] = rng.bytes(48).try_into().unwrap();
+        k[0] &= 0x7f;
+        let mut k2: [u8; 48] = rng.bytes(48).try_into().unwrap();
+        k2[0] &= 0x7f;
+        let x: [u8; 48] = be_add(&rust::prime(), -12345 - 7 * i);
+        let msg = rng.bytes(100);
+        Set { k, k2, x, y: k, peer: rust::mul_base(&k2, 0).unwrap(), peer_c: rust::mul_base(&k2, COMPRESS).unwrap(),
+              sig: rust::sign(MSG_FIXED, &k, &msg).unwrap(), der: rust::sign(MSG_DER, &k, &msg).unwrap(), key: rust::mul_base(&k, 0).unwrap(), msg }
+    }).collect();
+    let (cb, cr) = (std::cell::Cell::new(0usize), std::cell::Cell::new(0usize));
+    let nb = || { let i = cb.get(); cb.set((i + 1) % SETS); &sets[i] };
+    let nr = || { let i = cr.get(); cr.set((i + 1) % SETS); &sets[i] };
+    let (k, peer, msg) = (sets[0].k, sets[0].peer.clone(), sets[0].msg.clone());
+    println!("{SETS} sets of inputs, a different one each call");
 
     type Op<'a> = (&'a str, u64, Box<dyn Fn() + 'a>, Box<dyn Fn() + 'a>);
     let ops: Vec<Op> = vec![
-        ("field multiply", 200_000, Box::new(|| { black_box(blood::field(MUL, black_box(&x), &y)).ok(); }),
-                                    Box::new(|| { black_box(rust::field(MUL, black_box(&x), &y)).ok(); })),
-        ("field invert", 5_000, Box::new(|| { black_box(blood::field(INV, black_box(&x), &y)).ok(); }),
-                                Box::new(|| { black_box(rust::field(INV, black_box(&x), &y)).ok(); })),
-        ("field square root", 5_000, Box::new(|| { black_box(blood::field(SQRT, black_box(&x), &y)).ok(); }),
-                                     Box::new(|| { black_box(rust::field(SQRT, black_box(&x), &y)).ok(); })),
-        ("scalar multiply (mod n)", 200_000, Box::new(|| { black_box(blood::scalar(MUL, black_box(&k), &k2)).ok(); }),
-                                             Box::new(|| { black_box(rust::scalar(MUL, black_box(&k), &k2)).ok(); })),
-        ("scalar invert (mod n)", 5_000, Box::new(|| { black_box(blood::scalar(INV, black_box(&k), &k2)).ok(); }),
-                                         Box::new(|| { black_box(rust::scalar(INV, black_box(&k), &k2)).ok(); })),
-        ("decode compressed point", 5_000, Box::new(|| { black_box(blood::point(black_box(&peer_c), KEY)).ok(); }),
-                                           Box::new(|| { black_box(rust::point(black_box(&peer_c), KEY)).ok(); })),
-        ("decode uncompressed point", 50_000, Box::new(|| { black_box(blood::point(black_box(&peer), KEY)).ok(); }),
-                                              Box::new(|| { black_box(rust::point(black_box(&peer), KEY)).ok(); })),
-        ("k × G", 500, Box::new(|| { black_box(blood::mul_base(black_box(&k), COMPRESS)).ok(); }),
-                       Box::new(|| { black_box(rust::mul_base(black_box(&k), COMPRESS)).ok(); })),
-        ("k × G (Rust by its table for G)", 500, Box::new(|| { black_box(blood::mul_base(black_box(&k), COMPRESS)).ok(); }),
-                       Box::new(|| { black_box(rust::mul_by_generator(black_box(&k), COMPRESS)).ok(); })),
-        ("k × P", 500, Box::new(|| { black_box(blood::mul(black_box(&k), &peer, COMPRESS)).ok(); }),
-                       Box::new(|| { black_box(rust::mul(black_box(&k), &peer, COMPRESS)).ok(); })),
-        ("ECDH", 500, Box::new(|| { black_box(blood::ecdh(black_box(&k), &peer)).ok(); }),
-                      Box::new(|| { black_box(rust::ecdh(black_box(&k), &peer)).ok(); })),
-        ("ECDSA sign (100 B, DER)", 500, Box::new(|| { black_box(blood::sign(MSG_DER, black_box(&k), &msg)).ok(); }),
-                                         Box::new(|| { black_box(rust::sign(MSG_DER, black_box(&k), &msg)).ok(); })),
-        ("ECDSA verify (100 B, DER)", 300, Box::new(|| { assert_eq!(blood::verify(MSG_DER, black_box(&key), &msg, &der), VALID); }),
-                                           Box::new(|| { assert_eq!(rust::verify(MSG_DER, black_box(&key), &msg, &der), VALID); })),
-        ("ECDSA verify (100 B, r ‖ s)", 300, Box::new(|| { assert_eq!(blood::verify(MSG_FIXED, black_box(&key), &msg, &sig), VALID); }),
-                                             Box::new(|| { assert_eq!(rust::verify(MSG_FIXED, black_box(&key), &msg, &sig), VALID); })),
+        ("field multiply", 200_000, Box::new(|| { let s = nb(); black_box(blood::field(MUL, black_box(&s.x), &s.y)).ok(); }),
+                                    Box::new(|| { let s = nr(); black_box(rust::field(MUL, black_box(&s.x), &s.y)).ok(); })),
+        ("field invert", 5_000, Box::new(|| { let s = nb(); black_box(blood::field(INV, black_box(&s.x), &s.y)).ok(); }),
+                                Box::new(|| { let s = nr(); black_box(rust::field(INV, black_box(&s.x), &s.y)).ok(); })),
+        ("field square root", 5_000, Box::new(|| { let s = nb(); black_box(blood::field(SQRT, black_box(&s.x), &s.y)).ok(); }),
+                                     Box::new(|| { let s = nr(); black_box(rust::field(SQRT, black_box(&s.x), &s.y)).ok(); })),
+        ("scalar multiply (mod n)", 200_000, Box::new(|| { let s = nb(); black_box(blood::scalar(MUL, black_box(&s.k), &s.k2)).ok(); }),
+                                             Box::new(|| { let s = nr(); black_box(rust::scalar(MUL, black_box(&s.k), &s.k2)).ok(); })),
+        ("scalar invert (mod n)", 5_000, Box::new(|| { let s = nb(); black_box(blood::scalar(INV, black_box(&s.k), &s.k2)).ok(); }),
+                                         Box::new(|| { let s = nr(); black_box(rust::scalar(INV, black_box(&s.k), &s.k2)).ok(); })),
+        ("decode compressed point", 5_000, Box::new(|| { let s = nb(); black_box(blood::point(black_box(&s.peer_c), KEY)).ok(); }),
+                                           Box::new(|| { let s = nr(); black_box(rust::point(black_box(&s.peer_c), KEY)).ok(); })),
+        ("decode uncompressed point", 50_000, Box::new(|| { let s = nb(); black_box(blood::point(black_box(&s.peer), KEY)).ok(); }),
+                                              Box::new(|| { let s = nr(); black_box(rust::point(black_box(&s.peer), KEY)).ok(); })),
+        ("k × G", 500, Box::new(|| { let s = nb(); black_box(blood::mul_base(black_box(&s.k), COMPRESS)).ok(); }),
+                       Box::new(|| { let s = nr(); black_box(rust::mul_base(black_box(&s.k), COMPRESS)).ok(); })),
+        ("k × G (Rust by its table for G)", 500, Box::new(|| { let s = nb(); black_box(blood::mul_base(black_box(&s.k), COMPRESS)).ok(); }),
+                       Box::new(|| { let s = nr(); black_box(rust::mul_by_generator(black_box(&s.k), COMPRESS)).ok(); })),
+        ("k × P", 500, Box::new(|| { let s = nb(); black_box(blood::mul(black_box(&s.k), &s.peer, COMPRESS)).ok(); }),
+                       Box::new(|| { let s = nr(); black_box(rust::mul(black_box(&s.k), &s.peer, COMPRESS)).ok(); })),
+        ("ECDH", 500, Box::new(|| { let s = nb(); black_box(blood::ecdh(black_box(&s.k), &s.peer)).ok(); }),
+                      Box::new(|| { let s = nr(); black_box(rust::ecdh(black_box(&s.k), &s.peer)).ok(); })),
+        ("ECDSA sign (100 B, DER)", 500, Box::new(|| { let s = nb(); black_box(blood::sign(MSG_DER, black_box(&s.k), &s.msg)).ok(); }),
+                                         Box::new(|| { let s = nr(); black_box(rust::sign(MSG_DER, black_box(&s.k), &s.msg)).ok(); })),
+        ("ECDSA verify (100 B, DER)", 300, Box::new(|| { let s = nb(); assert_eq!(blood::verify(MSG_DER, black_box(&s.key), &s.msg, &s.der), VALID); }),
+                                           Box::new(|| { let s = nr(); assert_eq!(rust::verify(MSG_DER, black_box(&s.key), &s.msg, &s.der), VALID); })),
+        ("ECDSA verify (100 B, r ‖ s)", 300, Box::new(|| { let s = nb(); assert_eq!(blood::verify(MSG_FIXED, black_box(&s.key), &s.msg, &s.sig), VALID); }),
+                                             Box::new(|| { let s = nr(); assert_eq!(rust::verify(MSG_FIXED, black_box(&s.key), &s.msg, &s.sig), VALID); })),
     ];
     println!("median of {runs} runs, per call");
     println!("| Operation | Blood | Rust | Blood time / Rust time |");

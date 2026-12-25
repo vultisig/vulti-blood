@@ -5,4 +5,4 @@ branch p384.seam.vq_mul 1 1 1 1
 branch p384.seam.vq_mul_base 1 1 1 1
 branch p384.seam.vq_random_scalar 1 1 1 1
 branch p384.seam.vq_scalar_type 4 4 4 4
-branch p384.sign_prehash 5 5 5 5
+branch p384.sign_frame 5 5 5 5
