@@ -1152,6 +1152,81 @@ RustBuffer uniffi_vulti_ffi_fn_method_vaultslot_seal(uint64_t ptr, RustBuffer pl
 RustBuffer uniffi_vulti_ffi_fn_method_vaultslot_tag(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_CLONE_AGENTCALL
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_CLONE_AGENTCALL
+uint64_t uniffi_vulti_ffi_fn_clone_agentcall(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_FREE_AGENTCALL
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_FREE_AGENTCALL
+void uniffi_vulti_ffi_fn_free_agentcall(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_METHOD_AGENTCALL_NEXT
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_METHOD_AGENTCALL_NEXT
+RustBuffer uniffi_vulti_ffi_fn_method_agentcall_next(uint64_t ptr, RustBuffer answer, uint64_t now, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_CLONE_AGENTTOOLS
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_CLONE_AGENTTOOLS
+uint64_t uniffi_vulti_ffi_fn_clone_agenttools(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_FREE_AGENTTOOLS
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_FREE_AGENTTOOLS
+void uniffi_vulti_ffi_fn_free_agenttools(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_CONSTRUCTOR_AGENTTOOLS_NEW
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_CONSTRUCTOR_AGENTTOOLS_NEW
+uint64_t uniffi_vulti_ffi_fn_constructor_agenttools_new(RustBuffer version, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_METHOD_AGENTTOOLS_ACCESS
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_METHOD_AGENTTOOLS_ACCESS
+RustBuffer uniffi_vulti_ffi_fn_method_agenttools_access(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_METHOD_AGENTTOOLS_END
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_METHOD_AGENTTOOLS_END
+uint64_t uniffi_vulti_ffi_fn_method_agenttools_end(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_METHOD_AGENTTOOLS_FILL
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_METHOD_AGENTTOOLS_FILL
+uint64_t uniffi_vulti_ffi_fn_method_agenttools_fill(uint64_t ptr, RustBuffer host, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_METHOD_AGENTTOOLS_FILLED
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_METHOD_AGENTTOOLS_FILLED
+void uniffi_vulti_ffi_fn_method_agenttools_filled(uint64_t ptr, RustBuffer rotation, RustBuffer report, uint64_t now, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_METHOD_AGENTTOOLS_FRAME
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_METHOD_AGENTTOOLS_FRAME
+uint64_t uniffi_vulti_ffi_fn_method_agenttools_frame(uint64_t ptr, RustBuffer body, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_METHOD_AGENTTOOLS_KEPT
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_METHOD_AGENTTOOLS_KEPT
+RustBuffer uniffi_vulti_ffi_fn_method_agenttools_kept(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_METHOD_AGENTTOOLS_LOCKED
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_METHOD_AGENTTOOLS_LOCKED
+void uniffi_vulti_ffi_fn_method_agenttools_locked(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_METHOD_AGENTTOOLS_RESTORE
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_METHOD_AGENTTOOLS_RESTORE
+int8_t uniffi_vulti_ffi_fn_method_agenttools_restore(uint64_t ptr, RustBuffer kept, uint64_t now, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_METHOD_AGENTTOOLS_TAKE_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_METHOD_AGENTTOOLS_TAKE_CHANGED
+int8_t uniffi_vulti_ffi_fn_method_agenttools_take_changed(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_CLONE_ENTRYINDEX
 #define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_FN_CLONE_ENTRYINDEX
 uint64_t uniffi_vulti_ffi_fn_clone_entryindex(uint64_t handle, RustCallStatus *_Nonnull out_status
@@ -4266,6 +4341,66 @@ uint16_t uniffi_vulti_ffi_checksum_method_vaultslot_tag(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_AGENTCALL_NEXT
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_AGENTCALL_NEXT
+uint16_t uniffi_vulti_ffi_checksum_method_agentcall_next(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_AGENTTOOLS_ACCESS
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_AGENTTOOLS_ACCESS
+uint16_t uniffi_vulti_ffi_checksum_method_agenttools_access(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_AGENTTOOLS_END
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_AGENTTOOLS_END
+uint16_t uniffi_vulti_ffi_checksum_method_agenttools_end(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_AGENTTOOLS_FILL
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_AGENTTOOLS_FILL
+uint16_t uniffi_vulti_ffi_checksum_method_agenttools_fill(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_AGENTTOOLS_FILLED
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_AGENTTOOLS_FILLED
+uint16_t uniffi_vulti_ffi_checksum_method_agenttools_filled(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_AGENTTOOLS_FRAME
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_AGENTTOOLS_FRAME
+uint16_t uniffi_vulti_ffi_checksum_method_agenttools_frame(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_AGENTTOOLS_KEPT
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_AGENTTOOLS_KEPT
+uint16_t uniffi_vulti_ffi_checksum_method_agenttools_kept(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_AGENTTOOLS_LOCKED
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_AGENTTOOLS_LOCKED
+uint16_t uniffi_vulti_ffi_checksum_method_agenttools_locked(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_AGENTTOOLS_RESTORE
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_AGENTTOOLS_RESTORE
+uint16_t uniffi_vulti_ffi_checksum_method_agenttools_restore(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_AGENTTOOLS_TAKE_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_AGENTTOOLS_TAKE_CHANGED
+uint16_t uniffi_vulti_ffi_checksum_method_agenttools_take_changed(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_ENTRYINDEX_COUNT
 #define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_METHOD_ENTRYINDEX_COUNT
 uint16_t uniffi_vulti_ffi_checksum_method_entryindex_count(void
@@ -4515,6 +4650,12 @@ uint16_t uniffi_vulti_ffi_checksum_constructor_vaultslot_decoy(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_CONSTRUCTOR_VAULTSLOT_DERIVE
 #define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_CONSTRUCTOR_VAULTSLOT_DERIVE
 uint16_t uniffi_vulti_ffi_checksum_constructor_vaultslot_derive(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_CONSTRUCTOR_AGENTTOOLS_NEW
+#define UNIFFI_FFIDEF_UNIFFI_VULTI_FFI_CHECKSUM_CONSTRUCTOR_AGENTTOOLS_NEW
+uint16_t uniffi_vulti_ffi_checksum_constructor_agenttools_new(void
     
 );
 #endif

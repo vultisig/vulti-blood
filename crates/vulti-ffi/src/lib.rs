@@ -26,6 +26,8 @@ use zeroize::Zeroize;
 
 uniffi::setup_scaffolding!();
 
+mod agent_tools;
+pub use agent_tools::*;
 mod ask_first;
 mod behind;
 mod cosigner;

@@ -1377,6 +1377,26 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_vulti_ffi_checksum_method_vaultslot_tag(
     ): Int
+    external fun uniffi_vulti_ffi_checksum_method_agentcall_next(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_method_agenttools_access(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_method_agenttools_end(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_method_agenttools_fill(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_method_agenttools_filled(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_method_agenttools_frame(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_method_agenttools_kept(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_method_agenttools_locked(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_method_agenttools_restore(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_method_agenttools_take_changed(
+    ): Int
     external fun uniffi_vulti_ffi_checksum_method_entryindex_count(
     ): Int
     external fun uniffi_vulti_ffi_checksum_method_entryindex_count_in(
@@ -1460,6 +1480,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_vulti_ffi_checksum_constructor_vaultslot_decoy(
     ): Int
     external fun uniffi_vulti_ffi_checksum_constructor_vaultslot_derive(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_constructor_agenttools_new(
     ): Int
     external fun uniffi_vulti_ffi_checksum_constructor_entryindex_new(
     ): Int
@@ -1828,6 +1850,36 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_vulti_ffi_fn_method_vaultslot_tag(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_vulti_ffi_fn_clone_agentcall(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_vulti_ffi_fn_free_agentcall(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_vulti_ffi_fn_method_agentcall_next(`ptr`: Long,`answer`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_vulti_ffi_fn_clone_agenttools(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_vulti_ffi_fn_free_agenttools(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_vulti_ffi_fn_constructor_agenttools_new(`version`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_vulti_ffi_fn_method_agenttools_access(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_vulti_ffi_fn_method_agenttools_end(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_vulti_ffi_fn_method_agenttools_fill(`ptr`: Long,`host`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_vulti_ffi_fn_method_agenttools_filled(`ptr`: Long,`rotation`: RustBuffer.ByValue,`report`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_vulti_ffi_fn_method_agenttools_frame(`ptr`: Long,`body`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_vulti_ffi_fn_method_agenttools_kept(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_vulti_ffi_fn_method_agenttools_locked(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_vulti_ffi_fn_method_agenttools_restore(`ptr`: Long,`kept`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
+    ): Byte
+    external fun uniffi_vulti_ffi_fn_method_agenttools_take_changed(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): Byte
     external fun uniffi_vulti_ffi_fn_clone_entryindex(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
     external fun uniffi_vulti_ffi_fn_free_entryindex(`handle`: Long,uniffi_out_err: Pointer, 
@@ -3253,6 +3305,36 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_vulti_ffi_checksum_method_vaultslot_tag() and 0xFFFF) != 42094) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_vulti_ffi_checksum_method_agentcall_next() and 0xFFFF) != 53261) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_method_agenttools_access() and 0xFFFF) != 33570) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_method_agenttools_end() and 0xFFFF) != 11494) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_method_agenttools_fill() and 0xFFFF) != 20633) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_method_agenttools_filled() and 0xFFFF) != 51816) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_method_agenttools_frame() and 0xFFFF) != 43643) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_method_agenttools_kept() and 0xFFFF) != 1449) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_method_agenttools_locked() and 0xFFFF) != 29199) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_method_agenttools_restore() and 0xFFFF) != 32401) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_method_agenttools_take_changed() and 0xFFFF) != 33500) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_vulti_ffi_checksum_method_entryindex_count() and 0xFFFF) != 49587) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -3377,6 +3459,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_vulti_ffi_checksum_constructor_vaultslot_derive() and 0xFFFF) != 56136) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_constructor_agenttools_new() and 0xFFFF) != 44263) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_vulti_ffi_checksum_constructor_entryindex_new() and 0xFFFF) != 20925) {
@@ -4075,6 +4160,727 @@ public object FfiConverterTypeActivityBox: FfiConverter<ActivityBox, Long> {
     override fun allocationSize(value: ActivityBox) = 8UL
 
     override fun write(value: ActivityBox, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * One call under way. Dropped before its end, it stops where it is.
+ */
+public interface AgentCallInterface {
+    
+    /**
+     * The first step is asked for with `Done`. `now`: Unix milliseconds.
+     */
+    fun `next`(`answer`: AgentAnswer, `now`: kotlin.ULong): AgentStep
+    
+    companion object
+}
+
+/**
+ * One call under way. Dropped before its end, it stops where it is.
+ */
+open class AgentCall: Disposable, AutoCloseable, AgentCallInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    /**
+     * Whether the current object has been destroyed and its reference is gone in the Rust side.
+     */
+    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_vulti_ffi_fn_free_agentcall(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_vulti_ffi_fn_clone_agentcall(handle, status).also {
+                // Use a reachability fence to ensure this object isn't finalized while `handle` is
+                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
+                // finalize this object and free the handle before Rust can clone it.
+                java.lang.ref.Reference.reachabilityFence(this)
+            }
+        }
+    }
+
+    
+    /**
+     * The first step is asked for with `Done`. `now`: Unix milliseconds.
+     */override fun `next`(`answer`: AgentAnswer, `now`: kotlin.ULong): AgentStep {
+            return FfiConverterTypeAgentStep.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_method_agentcall_next(
+        it,
+        
+        FfiConverterTypeAgentAnswer.lower(`answer`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeAgentCall: FfiConverter<AgentCall, Long> {
+    override fun lower(value: AgentCall): Long {
+        return value.callWithHandle { it }
+    }
+
+    override fun lift(value: Long): AgentCall {
+        return AgentCall(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): AgentCall {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: AgentCall) = 8UL
+
+    override fun write(value: AgentCall, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * The tools, and all they remember.
+ */
+public interface AgentToolsInterface {
+    
+    fun `access`(): AgentToolAccess?
+    
+    /**
+     * The user ends the access.
+     */
+    fun `end`(): AgentCall
+    
+    /**
+     * A page on `host` has a password form.
+     */
+    fun `fill`(`host`: kotlin.String): AgentCall
+    
+    /**
+     * The extension says what it filled. `now`: Unix milliseconds.
+     */
+    fun `filled`(`rotation`: kotlin.String, `report`: AgentToolReport, `now`: kotlin.ULong)
+    
+    /**
+     * One frame from the agent.
+     */
+    fun `frame`(`body`: kotlin.ByteArray): AgentCall
+    
+    fun `kept`(): AgentToolKept?
+    
+    /**
+     * The vault locked: the rotations' passwords are wiped.
+     */
+    fun `locked`()
+    
+    /**
+     * Takes on an access kept before a restart; `false` when it is over, or
+     * from a version that did not keep the logins' sites.
+     */
+    fun `restore`(`kept`: AgentToolKept, `now`: kotlin.ULong): kotlin.Boolean
+    
+    /**
+     * Whether the access or a rotation changed since this was last asked.
+     */
+    fun `takeChanged`(): kotlin.Boolean
+    
+    companion object
+}
+
+/**
+ * The tools, and all they remember.
+ */
+open class AgentTools: Disposable, AutoCloseable, AgentToolsInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+    /**
+     * `version`: the app's, for `initialize`.
+     */
+    constructor(`version`: kotlin.String) :
+        this(UniffiWithHandle, 
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_constructor_agenttools_new(
+    
+        
+        FfiConverterString.lower(`version`),_status)
+}
+    )
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    /**
+     * Whether the current object has been destroyed and its reference is gone in the Rust side.
+     */
+    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_vulti_ffi_fn_free_agenttools(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_vulti_ffi_fn_clone_agenttools(handle, status).also {
+                // Use a reachability fence to ensure this object isn't finalized while `handle` is
+                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
+                // finalize this object and free the handle before Rust can clone it.
+                java.lang.ref.Reference.reachabilityFence(this)
+            }
+        }
+    }
+
+    override fun `access`(): AgentToolAccess? {
+            return FfiConverterOptionalTypeAgentToolAccess.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_method_agenttools_access(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The user ends the access.
+     */override fun `end`(): AgentCall {
+            return FfiConverterTypeAgentCall.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_method_agenttools_end(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * A page on `host` has a password form.
+     */override fun `fill`(`host`: kotlin.String): AgentCall {
+            return FfiConverterTypeAgentCall.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_method_agenttools_fill(
+        it,
+        
+        FfiConverterString.lower(`host`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The extension says what it filled. `now`: Unix milliseconds.
+     */override fun `filled`(`rotation`: kotlin.String, `report`: AgentToolReport, `now`: kotlin.ULong)
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_method_agenttools_filled(
+        it,
+        
+        FfiConverterString.lower(`rotation`),
+        FfiConverterTypeAgentToolReport.lower(`report`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * One frame from the agent.
+     */override fun `frame`(`body`: kotlin.ByteArray): AgentCall {
+            return FfiConverterTypeAgentCall.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_method_agenttools_frame(
+        it,
+        
+        FfiConverterByteArray.lower(`body`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `kept`(): AgentToolKept? {
+            return FfiConverterOptionalTypeAgentToolKept.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_method_agenttools_kept(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The vault locked: the rotations' passwords are wiped.
+     */override fun `locked`()
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_method_agenttools_locked(
+        it,
+        _status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Takes on an access kept before a restart; `false` when it is over, or
+     * from a version that did not keep the logins' sites.
+     */override fun `restore`(`kept`: AgentToolKept, `now`: kotlin.ULong): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_method_agenttools_restore(
+        it,
+        
+        FfiConverterTypeAgentToolKept.lower(`kept`),
+        FfiConverterULong.lower(`now`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Whether the access or a rotation changed since this was last asked.
+     */override fun `takeChanged`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_method_agenttools_take_changed(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeAgentTools: FfiConverter<AgentTools, Long> {
+    override fun lower(value: AgentTools): Long {
+        return value.callWithHandle { it }
+    }
+
+    override fun lift(value: Long): AgentTools {
+        return AgentTools(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): AgentTools {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: AgentTools) = 8UL
+
+    override fun write(value: AgentTools, buf: ByteBuffer) {
         buf.putLong(lower(value))
     }
 }
@@ -12946,6 +13752,365 @@ public object FfiConverterTypeActivityEvent: FfiConverterRustBuffer<ActivityEven
 
 
 /**
+ * The access there is.
+ */
+data class AgentToolAccess (
+    /**
+     * Unix milliseconds.
+     */
+    var `until`: kotlin.ULong
+    , 
+    var `ids`: List<kotlin.String>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeAgentToolAccess: FfiConverterRustBuffer<AgentToolAccess> {
+    override fun read(buf: ByteBuffer): AgentToolAccess {
+        return AgentToolAccess(
+            FfiConverterULong.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: AgentToolAccess) = (
+            FfiConverterULong.allocationSize(value.`until`) +
+            FfiConverterSequenceString.allocationSize(value.`ids`)
+    )
+
+    override fun write(value: AgentToolAccess, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`until`, buf)
+            FfiConverterSequenceString.write(value.`ids`, buf)
+    }
+}
+
+
+
+data class AgentToolAfter (
+    var `leftForm`: kotlin.Boolean
+    , 
+    var `errorShown`: kotlin.Boolean
+    , 
+    var `asksCode`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeAgentToolAfter: FfiConverterRustBuffer<AgentToolAfter> {
+    override fun read(buf: ByteBuffer): AgentToolAfter {
+        return AgentToolAfter(
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: AgentToolAfter) = (
+            FfiConverterBoolean.allocationSize(value.`leftForm`) +
+            FfiConverterBoolean.allocationSize(value.`errorShown`) +
+            FfiConverterBoolean.allocationSize(value.`asksCode`)
+    )
+
+    override fun write(value: AgentToolAfter, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`leftForm`, buf)
+            FfiConverterBoolean.write(value.`errorShown`, buf)
+            FfiConverterBoolean.write(value.`asksCode`, buf)
+    }
+}
+
+
+
+/**
+ * The access, to keep over a restart where only the app can read. No password.
+ */
+data class AgentToolKept (
+    var `until`: kotlin.ULong
+    , 
+    var `vault`: kotlin.ByteArray
+    , 
+    var `made`: List<kotlin.String>
+    , 
+    var `logins`: List<AgentToolKeptLogin>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeAgentToolKept: FfiConverterRustBuffer<AgentToolKept> {
+    override fun read(buf: ByteBuffer): AgentToolKept {
+        return AgentToolKept(
+            FfiConverterULong.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceTypeAgentToolKeptLogin.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: AgentToolKept) = (
+            FfiConverterULong.allocationSize(value.`until`) +
+            FfiConverterByteArray.allocationSize(value.`vault`) +
+            FfiConverterSequenceString.allocationSize(value.`made`) +
+            FfiConverterSequenceTypeAgentToolKeptLogin.allocationSize(value.`logins`)
+    )
+
+    override fun write(value: AgentToolKept, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`until`, buf)
+            FfiConverterByteArray.write(value.`vault`, buf)
+            FfiConverterSequenceString.write(value.`made`, buf)
+            FfiConverterSequenceTypeAgentToolKeptLogin.write(value.`logins`, buf)
+    }
+}
+
+
+
+/**
+ * A login of it, as it was when the user allowed it.
+ */
+data class AgentToolKeptLogin (
+    var `id`: kotlin.String
+    , 
+    var `site`: kotlin.String
+    , 
+    var `username`: kotlin.String
+    , 
+    var `sites`: List<kotlin.String>
+    , 
+    var `confirmed`: List<kotlin.String>
+    , 
+    var `refused`: List<kotlin.String>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeAgentToolKeptLogin: FfiConverterRustBuffer<AgentToolKeptLogin> {
+    override fun read(buf: ByteBuffer): AgentToolKeptLogin {
+        return AgentToolKeptLogin(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: AgentToolKeptLogin) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`site`) +
+            FfiConverterString.allocationSize(value.`username`) +
+            FfiConverterSequenceString.allocationSize(value.`sites`) +
+            FfiConverterSequenceString.allocationSize(value.`confirmed`) +
+            FfiConverterSequenceString.allocationSize(value.`refused`)
+    )
+
+    override fun write(value: AgentToolKeptLogin, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`site`, buf)
+            FfiConverterString.write(value.`username`, buf)
+            FfiConverterSequenceString.write(value.`sites`, buf)
+            FfiConverterSequenceString.write(value.`confirmed`, buf)
+            FfiConverterSequenceString.write(value.`refused`, buf)
+    }
+}
+
+
+
+/**
+ * A login as the agent sees it: no password.
+ */
+data class AgentToolLogin (
+    var `id`: kotlin.String
+    , 
+    var `site`: kotlin.String
+    , 
+    var `username`: kotlin.String
+    , 
+    /**
+     * Days since the login last changed.
+     */
+    var `ageDays`: kotlin.UInt
+    , 
+    var `weak`: kotlin.Boolean
+    , 
+    var `reused`: kotlin.Boolean
+    , 
+    var `old`: kotlin.Boolean
+    , 
+    var `startUrl`: kotlin.String?
+    , 
+    var `secondFactor`: SecondFactor?
+    , 
+    var `label`: kotlin.String
+    , 
+    var `notes`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeAgentToolLogin: FfiConverterRustBuffer<AgentToolLogin> {
+    override fun read(buf: ByteBuffer): AgentToolLogin {
+        return AgentToolLogin(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalTypeSecondFactor.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: AgentToolLogin) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`site`) +
+            FfiConverterString.allocationSize(value.`username`) +
+            FfiConverterUInt.allocationSize(value.`ageDays`) +
+            FfiConverterBoolean.allocationSize(value.`weak`) +
+            FfiConverterBoolean.allocationSize(value.`reused`) +
+            FfiConverterBoolean.allocationSize(value.`old`) +
+            FfiConverterOptionalString.allocationSize(value.`startUrl`) +
+            FfiConverterOptionalTypeSecondFactor.allocationSize(value.`secondFactor`) +
+            FfiConverterString.allocationSize(value.`label`) +
+            FfiConverterString.allocationSize(value.`notes`)
+    )
+
+    override fun write(value: AgentToolLogin, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`site`, buf)
+            FfiConverterString.write(value.`username`, buf)
+            FfiConverterUInt.write(value.`ageDays`, buf)
+            FfiConverterBoolean.write(value.`weak`, buf)
+            FfiConverterBoolean.write(value.`reused`, buf)
+            FfiConverterBoolean.write(value.`old`, buf)
+            FfiConverterOptionalString.write(value.`startUrl`, buf)
+            FfiConverterOptionalTypeSecondFactor.write(value.`secondFactor`, buf)
+            FfiConverterString.write(value.`label`, buf)
+            FfiConverterString.write(value.`notes`, buf)
+    }
+}
+
+
+
+/**
+ * What the extension says it filled: which fields, nothing typed.
+ */
+data class AgentToolReport (
+    var `username`: kotlin.Boolean
+    , 
+    var `current`: kotlin.Boolean
+    , 
+    /**
+     * New-password fields filled.
+     */
+    var `new`: kotlin.UInt
+    , 
+    var `code`: kotlin.Boolean
+    , 
+    /**
+     * Why nothing was filled; a word Vulti does not know is dropped.
+     */
+    var `reason`: kotlin.String?
+    , 
+    /**
+     * What the page did once the form was sent: it left, it showed an error,
+     * it asks for a code.
+     */
+    var `after`: AgentToolAfter?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeAgentToolReport: FfiConverterRustBuffer<AgentToolReport> {
+    override fun read(buf: ByteBuffer): AgentToolReport {
+        return AgentToolReport(
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalTypeAgentToolAfter.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: AgentToolReport) = (
+            FfiConverterBoolean.allocationSize(value.`username`) +
+            FfiConverterBoolean.allocationSize(value.`current`) +
+            FfiConverterUInt.allocationSize(value.`new`) +
+            FfiConverterBoolean.allocationSize(value.`code`) +
+            FfiConverterOptionalString.allocationSize(value.`reason`) +
+            FfiConverterOptionalTypeAgentToolAfter.allocationSize(value.`after`)
+    )
+
+    override fun write(value: AgentToolReport, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`username`, buf)
+            FfiConverterBoolean.write(value.`current`, buf)
+            FfiConverterUInt.write(value.`new`, buf)
+            FfiConverterBoolean.write(value.`code`, buf)
+            FfiConverterOptionalString.write(value.`reason`, buf)
+            FfiConverterOptionalTypeAgentToolAfter.write(value.`after`, buf)
+    }
+}
+
+
+
+/**
  * A login a bot on Ask first may ask for: what it is, never its password.
  */
 data class AskFirstLogin (
@@ -18102,6 +19267,572 @@ public object FfiConverterTypeVaultContents: FfiConverterRustBuffer<VaultContent
 
 
 /**
+ * What came of a step.
+ */
+sealed class AgentAnswer {
+    
+    /**
+     * `session` is another number for each unlock; `vault` what the app tells
+     * one vault from another by.
+     */
+    data class Vault(
+        val `session`: kotlin.ULong, 
+        val `vault`: kotlin.ByteArray, 
+        val `entries`: List<uniffi.vulti_ffi.Entry>, 
+        val `pending`: List<uniffi.vulti_ffi.PendingSave>) : AgentAnswer()
+        
+    {
+        
+
+        companion object
+    }
+    
+    object Locked : AgentAnswer()
+    
+    
+    /**
+     * These logins, for this long; none picked is a no.
+     */
+    data class Choice(
+        val `ids`: List<kotlin.String>, 
+        val `minutes`: kotlin.UInt) : AgentAnswer()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Yes, no, or (none) no answer.
+     */
+    data class Confirmed(
+        val `yes`: kotlin.Boolean?) : AgentAnswer()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Password(
+        val `password`: kotlin.String) : AgentAnswer()
+        
+    {
+        
+
+        companion object
+    }
+    
+    object Done : AgentAnswer()
+    
+    
+    /**
+     * It could not be done.
+     */
+    object Failed : AgentAnswer()
+    
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeAgentAnswer : FfiConverterRustBuffer<AgentAnswer>{
+    override fun read(buf: ByteBuffer): AgentAnswer {
+        return when(buf.getInt()) {
+            1 -> AgentAnswer.Vault(
+                FfiConverterULong.read(buf),
+                FfiConverterByteArray.read(buf),
+                FfiConverterSequenceTypeEntry.read(buf),
+                FfiConverterSequenceTypePendingSave.read(buf),
+                )
+            2 -> AgentAnswer.Locked
+            3 -> AgentAnswer.Choice(
+                FfiConverterSequenceString.read(buf),
+                FfiConverterUInt.read(buf),
+                )
+            4 -> AgentAnswer.Confirmed(
+                FfiConverterOptionalBoolean.read(buf),
+                )
+            5 -> AgentAnswer.Password(
+                FfiConverterString.read(buf),
+                )
+            6 -> AgentAnswer.Done
+            7 -> AgentAnswer.Failed
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: AgentAnswer): ULong = when(value) {
+        is AgentAnswer.Vault -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterULong.allocationSize(value.`session`)
+                + FfiConverterByteArray.allocationSize(value.`vault`)
+                + FfiConverterSequenceTypeEntry.allocationSize(value.`entries`)
+                + FfiConverterSequenceTypePendingSave.allocationSize(value.`pending`)
+            )
+        }
+        is AgentAnswer.Locked -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is AgentAnswer.Choice -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterSequenceString.allocationSize(value.`ids`)
+                + FfiConverterUInt.allocationSize(value.`minutes`)
+            )
+        }
+        is AgentAnswer.Confirmed -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterOptionalBoolean.allocationSize(value.`yes`)
+            )
+        }
+        is AgentAnswer.Password -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`password`)
+            )
+        }
+        is AgentAnswer.Done -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is AgentAnswer.Failed -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: AgentAnswer, buf: ByteBuffer) {
+        when(value) {
+            is AgentAnswer.Vault -> {
+                buf.putInt(1)
+                FfiConverterULong.write(value.`session`, buf)
+                FfiConverterByteArray.write(value.`vault`, buf)
+                FfiConverterSequenceTypeEntry.write(value.`entries`, buf)
+                FfiConverterSequenceTypePendingSave.write(value.`pending`, buf)
+                Unit
+            }
+            is AgentAnswer.Locked -> {
+                buf.putInt(2)
+                Unit
+            }
+            is AgentAnswer.Choice -> {
+                buf.putInt(3)
+                FfiConverterSequenceString.write(value.`ids`, buf)
+                FfiConverterUInt.write(value.`minutes`, buf)
+                Unit
+            }
+            is AgentAnswer.Confirmed -> {
+                buf.putInt(4)
+                FfiConverterOptionalBoolean.write(value.`yes`, buf)
+                Unit
+            }
+            is AgentAnswer.Password -> {
+                buf.putInt(5)
+                FfiConverterString.write(value.`password`, buf)
+                Unit
+            }
+            is AgentAnswer.Done -> {
+                buf.putInt(6)
+                Unit
+            }
+            is AgentAnswer.Failed -> {
+                buf.putInt(7)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * What the app does next.
+ */
+sealed class AgentStep {
+    
+    /**
+     * Read the vault: `Vault`, or `Locked`.
+     */
+    object Read : AgentStep()
+    
+    
+    /**
+     * Ask the user which logins the agent may change, these to start with:
+     * `Choice`.
+     */
+    data class Ask(
+        val `reason`: kotlin.String, 
+        val `logins`: List<uniffi.vulti_ffi.AgentToolLogin>, 
+        val `suggested`: List<kotlin.String>) : AgentStep()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Ask the user, in the app's own window, whether a login may be filled
+     * on a site it did not have when they gave the access: `Confirmed`. The
+     * names are those the user knew then.
+     */
+    data class Confirm(
+        val `username`: kotlin.String, 
+        val `oldSite`: kotlin.String, 
+        val `newSite`: kotlin.String) : AgentStep()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Make a password: random characters, or words in the app's own style.
+     * The app has its own least, most and usual length: `Password`.
+     */
+    data class NewPassword(
+        val `characters`: kotlin.Boolean, 
+        val `length`: kotlin.UInt?, 
+        val `symbols`: kotlin.Boolean) : AgentStep()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Seal this as a proposal: `Vault`, as it is after.
+     */
+    data class Propose(
+        val `entry`: uniffi.vulti_ffi.Entry) : AgentStep()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Save this entry: `Done`.
+     */
+    data class Save(
+        val `entry`: uniffi.vulti_ffi.Entry) : AgentStep()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Settle a pending save, as this login's password or (none) thrown away:
+     * `Done`.
+     */
+    data class Resolve(
+        val `record`: kotlin.String, 
+        val `keepFor`: kotlin.String?) : AgentStep()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * The end of a frame: the reply, empty for none.
+     */
+    data class Reply(
+        val `frame`: kotlin.ByteArray) : AgentStep()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * The end of a page's question: nothing goes into its form.
+     */
+    object NoFill : AgentStep()
+    
+    
+    /**
+     * The end of a page's question: what goes into its form.
+     */
+    data class Fill(
+        val `rotation`: kotlin.String, 
+        /**
+         * A change-password form, or else a sign-in.
+         */
+        val `change`: kotlin.Boolean, 
+        val `username`: kotlin.String, 
+        val `current`: kotlin.String, 
+        val `new`: kotlin.String, 
+        val `code`: kotlin.String?) : AgentStep()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * The end of anything else.
+     */
+    object Done : AgentStep()
+    
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeAgentStep : FfiConverterRustBuffer<AgentStep>{
+    override fun read(buf: ByteBuffer): AgentStep {
+        return when(buf.getInt()) {
+            1 -> AgentStep.Read
+            2 -> AgentStep.Ask(
+                FfiConverterString.read(buf),
+                FfiConverterSequenceTypeAgentToolLogin.read(buf),
+                FfiConverterSequenceString.read(buf),
+                )
+            3 -> AgentStep.Confirm(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                )
+            4 -> AgentStep.NewPassword(
+                FfiConverterBoolean.read(buf),
+                FfiConverterOptionalUInt.read(buf),
+                FfiConverterBoolean.read(buf),
+                )
+            5 -> AgentStep.Propose(
+                FfiConverterTypeEntry.read(buf),
+                )
+            6 -> AgentStep.Save(
+                FfiConverterTypeEntry.read(buf),
+                )
+            7 -> AgentStep.Resolve(
+                FfiConverterString.read(buf),
+                FfiConverterOptionalString.read(buf),
+                )
+            8 -> AgentStep.Reply(
+                FfiConverterByteArray.read(buf),
+                )
+            9 -> AgentStep.NoFill
+            10 -> AgentStep.Fill(
+                FfiConverterString.read(buf),
+                FfiConverterBoolean.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterOptionalString.read(buf),
+                )
+            11 -> AgentStep.Done
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: AgentStep): ULong = when(value) {
+        is AgentStep.Read -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is AgentStep.Ask -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+                + FfiConverterSequenceTypeAgentToolLogin.allocationSize(value.`logins`)
+                + FfiConverterSequenceString.allocationSize(value.`suggested`)
+            )
+        }
+        is AgentStep.Confirm -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`username`)
+                + FfiConverterString.allocationSize(value.`oldSite`)
+                + FfiConverterString.allocationSize(value.`newSite`)
+            )
+        }
+        is AgentStep.NewPassword -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterBoolean.allocationSize(value.`characters`)
+                + FfiConverterOptionalUInt.allocationSize(value.`length`)
+                + FfiConverterBoolean.allocationSize(value.`symbols`)
+            )
+        }
+        is AgentStep.Propose -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeEntry.allocationSize(value.`entry`)
+            )
+        }
+        is AgentStep.Save -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeEntry.allocationSize(value.`entry`)
+            )
+        }
+        is AgentStep.Resolve -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`record`)
+                + FfiConverterOptionalString.allocationSize(value.`keepFor`)
+            )
+        }
+        is AgentStep.Reply -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterByteArray.allocationSize(value.`frame`)
+            )
+        }
+        is AgentStep.NoFill -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is AgentStep.Fill -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`rotation`)
+                + FfiConverterBoolean.allocationSize(value.`change`)
+                + FfiConverterString.allocationSize(value.`username`)
+                + FfiConverterString.allocationSize(value.`current`)
+                + FfiConverterString.allocationSize(value.`new`)
+                + FfiConverterOptionalString.allocationSize(value.`code`)
+            )
+        }
+        is AgentStep.Done -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: AgentStep, buf: ByteBuffer) {
+        when(value) {
+            is AgentStep.Read -> {
+                buf.putInt(1)
+                Unit
+            }
+            is AgentStep.Ask -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`reason`, buf)
+                FfiConverterSequenceTypeAgentToolLogin.write(value.`logins`, buf)
+                FfiConverterSequenceString.write(value.`suggested`, buf)
+                Unit
+            }
+            is AgentStep.Confirm -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.`username`, buf)
+                FfiConverterString.write(value.`oldSite`, buf)
+                FfiConverterString.write(value.`newSite`, buf)
+                Unit
+            }
+            is AgentStep.NewPassword -> {
+                buf.putInt(4)
+                FfiConverterBoolean.write(value.`characters`, buf)
+                FfiConverterOptionalUInt.write(value.`length`, buf)
+                FfiConverterBoolean.write(value.`symbols`, buf)
+                Unit
+            }
+            is AgentStep.Propose -> {
+                buf.putInt(5)
+                FfiConverterTypeEntry.write(value.`entry`, buf)
+                Unit
+            }
+            is AgentStep.Save -> {
+                buf.putInt(6)
+                FfiConverterTypeEntry.write(value.`entry`, buf)
+                Unit
+            }
+            is AgentStep.Resolve -> {
+                buf.putInt(7)
+                FfiConverterString.write(value.`record`, buf)
+                FfiConverterOptionalString.write(value.`keepFor`, buf)
+                Unit
+            }
+            is AgentStep.Reply -> {
+                buf.putInt(8)
+                FfiConverterByteArray.write(value.`frame`, buf)
+                Unit
+            }
+            is AgentStep.NoFill -> {
+                buf.putInt(9)
+                Unit
+            }
+            is AgentStep.Fill -> {
+                buf.putInt(10)
+                FfiConverterString.write(value.`rotation`, buf)
+                FfiConverterBoolean.write(value.`change`, buf)
+                FfiConverterString.write(value.`username`, buf)
+                FfiConverterString.write(value.`current`, buf)
+                FfiConverterString.write(value.`new`, buf)
+                FfiConverterOptionalString.write(value.`code`, buf)
+                Unit
+            }
+            is AgentStep.Done -> {
+                buf.putInt(11)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
  * Where `plan_code_import` puts one code.
  */
 sealed class CodePlacement {
@@ -19498,6 +21229,38 @@ public object FfiConverterOptionalUInt: FfiConverterRustBuffer<kotlin.UInt?> {
 /**
  * @suppress
  */
+public object FfiConverterOptionalBoolean: FfiConverterRustBuffer<kotlin.Boolean?> {
+    override fun read(buf: ByteBuffer): kotlin.Boolean? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterBoolean.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Boolean?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterBoolean.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.Boolean?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterBoolean.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?> {
     override fun read(buf: ByteBuffer): kotlin.String? {
         if (buf.get().toInt() == 0) {
@@ -19616,6 +21379,102 @@ public object FfiConverterOptionalTypeIndexPick: FfiConverterRustBuffer<IndexPic
         } else {
             buf.put(1)
             FfiConverterTypeIndexPick.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeAgentToolAccess: FfiConverterRustBuffer<AgentToolAccess?> {
+    override fun read(buf: ByteBuffer): AgentToolAccess? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeAgentToolAccess.read(buf)
+    }
+
+    override fun allocationSize(value: AgentToolAccess?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeAgentToolAccess.allocationSize(value)
+        }
+    }
+
+    override fun write(value: AgentToolAccess?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeAgentToolAccess.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeAgentToolAfter: FfiConverterRustBuffer<AgentToolAfter?> {
+    override fun read(buf: ByteBuffer): AgentToolAfter? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeAgentToolAfter.read(buf)
+    }
+
+    override fun allocationSize(value: AgentToolAfter?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeAgentToolAfter.allocationSize(value)
+        }
+    }
+
+    override fun write(value: AgentToolAfter?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeAgentToolAfter.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeAgentToolKept: FfiConverterRustBuffer<AgentToolKept?> {
+    override fun read(buf: ByteBuffer): AgentToolKept? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeAgentToolKept.read(buf)
+    }
+
+    override fun allocationSize(value: AgentToolKept?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeAgentToolKept.allocationSize(value)
+        }
+    }
+
+    override fun write(value: AgentToolKept?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeAgentToolKept.write(value, buf)
         }
     }
 }
@@ -20236,6 +22095,62 @@ public object FfiConverterSequenceTypeActivityEvent: FfiConverterRustBuffer<List
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeActivityEvent.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeAgentToolKeptLogin: FfiConverterRustBuffer<List<AgentToolKeptLogin>> {
+    override fun read(buf: ByteBuffer): List<AgentToolKeptLogin> {
+        val len = buf.getInt()
+        return List<AgentToolKeptLogin>(len) {
+            FfiConverterTypeAgentToolKeptLogin.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<AgentToolKeptLogin>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeAgentToolKeptLogin.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<AgentToolKeptLogin>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeAgentToolKeptLogin.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeAgentToolLogin: FfiConverterRustBuffer<List<AgentToolLogin>> {
+    override fun read(buf: ByteBuffer): List<AgentToolLogin> {
+        val len = buf.getInt()
+        return List<AgentToolLogin>(len) {
+            FfiConverterTypeAgentToolLogin.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<AgentToolLogin>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeAgentToolLogin.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<AgentToolLogin>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeAgentToolLogin.write(it, buf)
         }
     }
 }

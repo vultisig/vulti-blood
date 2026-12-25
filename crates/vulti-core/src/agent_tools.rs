@@ -112,7 +112,7 @@ pub enum Answer {
 pub struct Vault {
     /// Which unlock this is: another number each time it is unlocked.
     session: u64,
-    /// Which vault this is (its public key).
+    /// Which vault this is: what the app tells one from another by.
     id: Vec<u8>,
     /// The agent's kind of logins first, `logins` of them.
     entries: Vec<Entry>,
@@ -239,7 +239,7 @@ pub struct Access {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Kept {
     pub until: u64,
-    /// The vault's public key.
+    /// Which vault it is for.
     pub vault: Vec<u8>,
     /// Entries the agent made.
     pub made: Vec<String>,
