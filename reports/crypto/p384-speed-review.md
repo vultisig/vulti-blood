@@ -77,6 +77,38 @@ which is not complete for the identity, never gives a result that is used
 there. valgrind finds no address made from the scalar. Digits, signs, the
 entry read and its coordinates are wiped.
 
+## With inputs that change every call
+
+As for the other ports (`mldsa.md` says why): 64 sets of keys and nonces in
+turn, the same on both sides, median of 5 passes of 101 runs, Blood's built-in
+LLVM, on main's version. No operation of ECDSA, ECDH or k P is over Rust's time, and none of
+their ranges leaves that of one input repeated. Over 1.00: `type neg`, about
+0.1 µs, by the call through C.
+
+| Operation | Rust | Blood | Blood / Rust (range) | with one input repeated |
+|---|---|---|---|---|
+| scalar mul | 229 ns | 167 ns | **0.71** (0.71–0.73) | 0.71 |
+| scalar invert | 5.6 µs | 2.8 µs | **0.50** (0.40–0.51) | 0.45 |
+| type add | 177 ns | 171 ns | **0.95** (0.94–0.99) | 0.86 |
+| type sub | 190 ns | 177 ns | **0.94** (0.89–0.97) | 0.92 |
+| type neg | 113 ns | 122 ns | **1.10** (1.08–1.15) | 1.08 |
+| type mul | 251 ns | 229 ns | **0.91** (0.84–0.95) | 0.84 |
+| type invert | 6.7 µs | 3.4 µs | **0.51** (0.45–0.52) | 0.51 |
+| type times g | 516.9 µs | 333.0 µs | **0.64** (0.61–0.64) | 0.62 |
+| mul base | 519.1 µs | 63.8 µs | **0.12** (0.12–0.12) | 0.12 |
+| mul point | 518.4 µs | 272.5 µs | **0.53** (0.49–0.53) | 0.51 |
+| ecdh | 521.1 µs | 274.0 µs | **0.52** (0.50–0.53) | 0.50 |
+| sign | 277.2 µs | 72.7 µs | **0.26** (0.23–0.26) | 0.25 |
+| sign der | 277.5 µs | 72.9 µs | **0.26** (0.24–0.26) | 0.26 |
+| verify | 566.3 µs | 335.8 µs | **0.59** (0.55–0.59) | 0.55 |
+| verify der | 577.1 µs | 364.8 µs | **0.62** (0.56–0.62) | 0.59 |
+| point compressed | 27.2 µs | 16.5 µs | **0.61** (0.45–0.61) | 0.49 |
+| point uncompressed | 646 ns | 333 ns | **0.51** (0.50–0.53) | 0.53 |
+| point add | 37.4 µs | 21.6 µs | **0.58** (0.45–0.58) | 0.58 |
+| field mul | 243 ns | 184 ns | **0.75** (0.73–0.76) | 0.74 |
+| field invert | 6.7 µs | 3.4 µs | **0.50** (0.48–0.51) | 0.50 |
+| random scalar | 138 ns | 36 ns | **0.27** (0.25–0.35) | 0.27 |
+
 ## What stays on the stack
 
 Counted as whole copies / longest run / bytes found in all, of 48. Before the
@@ -121,7 +153,8 @@ stack or in the registers, in all four builds; stack 8.3 KiB for 8.0. The
 shared secret after `ecdh` stays. Speed the same (0.26 of
 Rust). Blood's tests 29 of 29, debug and release; 4,018,230 comparisons, 0
 mismatches; `check.sh`: the five places of `sign_prehash` move to `sign_frame`,
-no other change. Broken copies were not run. Both patches reshape the port for
+no other change. Four of four broken copies caught. Compared with `@scrub` in
+`sign-patch-or-scrub.md`. Both patches reshape the port for
 wipes that decision 11 leaves to the compiler's `@scrub`: they need the owner's
 word, not only that of the folder's owner.
 

@@ -384,6 +384,11 @@ pub mod rust {
         Sha256::digest(data).into()
     }
 
+    /// The same, handed over in two parts, as `blood::sha256` does with `cut`.
+    pub fn sha256_parts(data: &[u8], cut: usize) -> [u8; 32] {
+        Sha256::new().chain_update(&data[..cut]).chain_update(&data[cut..]).finalize().into()
+    }
+
     /// The key XChaCha20 gives ChaCha20: HChaCha20 of the key and the first
     /// 16 bytes of the nonce.
     pub fn subkey(key: &[u8; 32], nonce: &[u8]) -> [u8; 32] {

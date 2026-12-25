@@ -28,6 +28,15 @@ regs = [struct.pack("<Q", reg(r)) for r in "rax rbx rcx rdx rsi rdi rbp r8 r9 r1
 for i in range(16):
     v = gdb.parse_and_eval("$ymm%d" % i)["v4_int64"]
     regs.append(struct.pack("<4Q", *[int(v[j]) & (1 << 64) - 1 for j in range(4)]))
+# glibc's memcpy uses these where the processor has AVX-512, whatever the build.
+try:
+    wide = []
+    for i in range(32):
+        v = gdb.parse_and_eval("$zmm%d" % i)["v8_int64"]
+        wide.append(struct.pack("<8Q", *[int(v[j]) & (1 << 64) - 1 for j in range(8)]))
+    regs[-16:] = wide
+    print("FOUND | (zmm0 to zmm31 looked at) | |")
+except gdb.error: pass
 def find(hays, needle):
     places, longest, seen = 0, 0, set()
     for hay in hays:

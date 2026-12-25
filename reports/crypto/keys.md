@@ -53,11 +53,18 @@ with 64 sets of keys, seeds and nonces used in turn, the same on both sides
 (`harness-ct`: `vct speed`; the last column is `vct speed-one-input`). Median
 of 10 passes of 101 runs, with nothing else of this session running, Blood's
 built-in LLVM; the machine changes speed, so the ranges are wide. No row moves
-beyond the spread between passes: nothing to correct. Two rows are over 1.00
-and not in the table above: SHA-256 of 300 bytes (1.23) and of 5,000 (1.01).
-They are not like for like: the harness hands Blood the data in two pieces and
-Rust in one, and Blood's call goes through C. What each of these costs was not
-measured.
+beyond the spread between passes: nothing to correct. Rows not in the table above: SHA-256.
+Its first two figures here (1.23, 1.01) were not like for like: Blood got the
+data in two parts and Rust in one. The same on both sides, 5 passes:
+
+| SHA-256, Blood / Rust | in two parts | in one part |
+|---|---|---|
+| 300 bytes | 1.16 (1.15–1.19) | **1.01** (0.99–1.01) |
+| 5,000 bytes | 1.01 (1.01–1.01) | **0.99** (0.99–1.00) |
+
+In one part, as `keys.sha256` is called, it is level with Rust. The 0.04 µs more
+in two parts at 300 bytes are the call through C and the buffering; which of
+the two was not measured.
 
 | Operation | Rust | Blood | Blood / Rust (range) | with one input repeated |
 |---|---|---|---|---|

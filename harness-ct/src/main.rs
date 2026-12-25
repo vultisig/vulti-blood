@@ -120,7 +120,7 @@ mod port {
             Op { name: "pbkdf2", bufs: vec![pass.clone()], secret: vec![(0, 0..40)], needles: vec![("passphrase", pass.clone()), ("result", rust::pbkdf2(&pass, b"salt salt salt s", 50).to_vec())],
                 call: |s, b| side!(s, blood::pbkdf2(&b[0], b"salt salt salt s", 50, &mut [0; 32]), done(rust::pbkdf2(&b[0], b"salt salt salt s", 50))) },
             Op { name: "sha256", bufs: vec![plain.clone()], secret: vec![(0, 0..300)], needles: vec![given(&plain)],
-                call: |s, b| side!(s, blood::sha256(&b[0], 100, &mut [0; 32]), done(rust::sha256(&b[0]))) },
+                call: |s, b| side!(s, blood::sha256(&b[0], 100, &mut [0; 32]), done(rust::sha256_parts(&b[0], 100))) },
             // The same calls at the lengths where std takes other code.
             Op { name: "seal_short", bufs: vec![key_hex.clone(), plain[..20].to_vec()], secret: vec![(0, 0..64), (1, 0..20)], needles: vec![kn.clone()],
                 call: |s, b| side!(s, blood::seal(&b[0], b"aad", &b[1], &mut [0; 60]),
@@ -133,7 +133,12 @@ mod port {
             Op { name: "open_long", bufs: vec![key_hex.clone(), sealed_long], secret: vec![(0, 0..64)], needles: vec![kn],
                 call: |s, b| side!(s, blood::open(&b[0], b"aad", &b[1], &mut vec![0; 5000]), rust::open(&rust::key_of(&b[0]), b"aad", &b[1], &mut vec![0; 5000])) },
             Op { name: "sha256_long", bufs: vec![long.clone()], secret: vec![(0, 0..5000)], needles: vec![],
-                call: |s, b| side!(s, blood::sha256(&b[0], 100, &mut [0; 32]), done(rust::sha256(&b[0]))) },
+                call: |s, b| side!(s, blood::sha256(&b[0], 100, &mut [0; 32]), done(rust::sha256_parts(&b[0], 100))) },
+            // In one part on both sides; the two rows above in two. For the speed.
+            Op { name: "sha256_one_part", bufs: vec![plain.clone()], secret: vec![], needles: vec![],
+                call: |s, b| side!(s, blood::sha256(&b[0], u64::MAX, &mut [0; 32]), done(rust::sha256(&b[0]))) },
+            Op { name: "sha256_long_one_part", bufs: vec![long.clone()], secret: vec![], needles: vec![],
+                call: |s, b| side!(s, blood::sha256(&b[0], u64::MAX, &mut [0; 32]), done(rust::sha256(&b[0]))) },
             Op { name: "pbkdf2_long", bufs: vec![long[..90].to_vec()], secret: vec![(0, 0..90)], needles: vec![],
                 call: |s, b| side!(s, blood::pbkdf2(&b[0], b"salt salt salt s", 50, &mut [0; 32]), done(rust::pbkdf2(&b[0], b"salt salt salt s", 50))) },
             Op { name: "hkdf_key_hex", bufs: vec![shared.clone()], secret: vec![(0, 0..32)], needles: vec![("shared secret", shared), ("derived key", derived.to_vec())],
@@ -444,8 +449,13 @@ extern "C" fn vct_watched(op: &Op, side: u64) -> i64 {
     black_box((op.call)(if side == 0 { "blood" } else { "rust" }, &op.bufs))
 }
 
+/// Which set of inputs `taint`, `plain` and `needles` use: VCT_SET, else 0.
+fn set() -> u64 {
+    std::env::var("VCT_SET").map_or(0, |v| v.parse().expect("VCT_SET is a number"))
+}
+
 fn once(side: &str, name: &str, mark: bool) {
-    let op = black_box(port::ops(0).into_iter().find(|o| o.name == name).unwrap_or_else(|| panic!("no operation {name}")));
+    let op = black_box(port::ops(set()).into_iter().find(|o| o.name == name).unwrap_or_else(|| panic!("no operation {name}")));
     if mark {
         for (b, r) in &op.secret {
             // VG_USERREQ__MAKE_MEM_UNDEFINED
@@ -615,7 +625,7 @@ fn main() {
         // name then value. Test inputs, never a real secret.
         ["needles", name] => {
             use std::io::Write;
-            let op = port::ops(0).into_iter().find(|o| o.name == name).expect("no such operation");
+            let op = port::ops(set()).into_iter().find(|o| o.name == name).expect("no such operation");
             for (n, v) in &op.needles {
                 for part in [n.as_bytes(), &v[..]] {
                     std::io::stdout().write_all(&[&(part.len() as u32).to_le_bytes()[..], part].concat()).unwrap();
