@@ -22,7 +22,7 @@ namespace vault.seam
 const BAD_ARG: i64 = -101
 const TOO_SMALL: i64 = -102
 
-extern service Host {
+pub extern service Host {
     /// One call of `Up`, by its place in upstream.blood (1 to 3).
     fn up(op: i64, a: [u8], b: [u8], c: [u8], d: [u8], mut out: [u8]) -> i64 = "vv_host_up";
     fn random(mut out: [u8]) -> i32 = "vv_host_random";
@@ -30,7 +30,7 @@ extern service Host {
     fn psl_domain(name: [u8], mut out: [u8]) -> i64 = "vv_host_psl_domain";
 }
 
-layer List: vault.sites.Psl needs { Host } {
+pub layer List: vault.sites.Psl needs { Host } {
     fn domain(name: str) -> Option<str> {
         let out: [u8; 256] = [0; 256]
         let n = Host.psl_domain(name, mut out)
@@ -39,11 +39,11 @@ layer List: vault.sites.Psl needs { Host } {
     }
 }
 
-layer Random: vault.shares.Vc needs { Host } {
+pub layer Random: vault.shares.Vc needs { Host } {
     fn entropy(mut buf: [u8]) -> i32 { Host.random(mut buf) }
 }
 
-layer Modules: vault.Up needs { Host } {
+pub layer Modules: vault.Up needs { Host } {
     fn unlock_partial(share: [u8], ephemeral: [u8], mut out: [u8]) -> i64 { Host.up(1, share, ephemeral, "", "", mut out) }
     fn unlock_combine(shares: [u8], ephemeral: [u8], partials: [u8], mut out: [u8]) -> i64 { Host.up(2, shares, ephemeral, partials, "", mut out) }
     fn interpolate(shares: [u8], mut out: [u8]) -> i64 { Host.up(3, shares, "", "", "", mut out) }
@@ -64,12 +64,12 @@ fn pieces(b: [u8]) -> Vec<(u64, u64)> fails { vault.Error } {
     out
 }
 
-fn text(b: [u8]) -> str fails { vault.Error } {
+pub fn text(b: [u8]) -> str fails { vault.Error } {
     let .Some(t) = vault.text.of_bytes(b) else { fail .Upstream }
     t
 }
 
-fn texts(b: [u8]) -> Vec<str> fails { vault.Error } {
+pub fn texts(b: [u8]) -> Vec<str> fails { vault.Error } {
     let out: Vec<str> = []
     for p in pieces(b)? {
         let (from, to) = p
@@ -78,12 +78,12 @@ fn texts(b: [u8]) -> Vec<str> fails { vault.Error } {
     out
 }
 
-fn entry(b: [u8]) -> vault.entry.Entry fails { vault.Error } {
+pub fn entry(b: [u8]) -> vault.entry.Entry fails { vault.Error } {
     let .Some(e) = vault.entry.Entry.parse(b) else { fail .Upstream }
     e
 }
 
-fn entries(b: [u8]) -> Vec<vault.entry.Entry> fails { vault.Error } {
+pub fn entries(b: [u8]) -> Vec<vault.entry.Entry> fails { vault.Error } {
     let at = pieces(b)?
     let out: Vec<vault.entry.Entry> = Vec.with_capacity(at.len())
     for p in at {
@@ -93,12 +93,12 @@ fn entries(b: [u8]) -> Vec<vault.entry.Entry> fails { vault.Error } {
     out
 }
 
-fn public(b: [u8]) -> vault.VaultPublic fails { vault.Error } {
+pub fn public(b: [u8]) -> vault.VaultPublic fails { vault.Error } {
     let .Some(v) = vault.VaultPublic.parse(b) else { fail .Upstream }
     v
 }
 
-fn point(b: [u8]) -> vault.shares.c384.Public fails { vault.Error } {
+pub fn point(b: [u8]) -> vault.shares.c384.Public fails { vault.Error } {
     try { vault.shares.c384.decode(b)? } catch { _ => { fail .Upstream } }
 }
 

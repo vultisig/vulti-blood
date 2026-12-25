@@ -1,0 +1,171 @@
+// EXPERIMENT, not shipped: the operations of this package run again and again
+// inside Blood, FOR THE BENCHMARK ONLY (../../harness-vault/src/bin/bench.rs).
+// What they work on is read before the clock starts and their answers are
+// dropped, as the Rust side has it, so the time is the operation's own.
+namespace vault.seam_bench
+
+const BAD_ARG: i64 = -101
+
+extern service Clock {
+    /// The harness's clock: true starts it, false stops it.
+    fn tick(start: i32) -> i32 = "vv_host_tick";
+}
+
+fn go(op: i64, n: u64, reps: u64, s: [u8], a: [u8], b: [u8], c: [u8], d: [u8])
+    needs { Clock, vault.sites.Psl, vault.Up, vault.shares.Vc } fails { vault.Error }
+{
+    if op < 10 {
+        plain(op, n, reps, a, b)?
+    } else if op < 30 {
+        whole(op, reps, a, b, c, d)?
+    } else {
+        let m: [u8; 32] = [0; 32]
+        let _ = std.slice.copy_bytes(mut m, s[0..32])
+        let u = vault.UnlockedVault.of_secret(m, s[32..s.len()])?
+        let bad: Option<vault.Error> = try {
+            session(mut u, op, n, reps, a, b)?
+            .None
+        } catch { e => .Some(e) }
+        u.release()
+        if bad is .Some(e) { fail e }
+    }
+}
+
+fn plain(op: i64, n: u64, reps: u64, a: [u8], b: [u8]) needs { Clock, vault.sites.Psl } fails { vault.Error } {
+    if op == 1 {
+        let (h, all) = (vault.seam.text(a)?, vault.seam.texts(b)?)
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = vault.sites.clean_alt_hosts(h, all).len().black_box() }
+    } else if op == 2 {
+        let (t, l) = (vault.seam.text(a)?, vault.seam.text(b)?)
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = vault.with_note_line(t, l).len().black_box() }
+    } else if op == 3 {
+        let t = vault.seam.text(a)?
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = vault.clean_label(t).is_some().black_box() }
+    } else if op == 4 {
+        let all = vault.seam.texts(a)?
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = vault.label_menu(all).len().black_box() }
+    } else if op == 5 {
+        let (e, before) = (vault.seam.entry(a)?, vault.seam.entry(b)?)
+        let _ = Clock.tick(1)
+        for _ in 0..reps {
+            let x = e.clone()
+            vault.carry_password_history(mut x, before, n)
+            let _ = x.password_history.len().black_box()
+        }
+    } else if op == 6 {
+        let e = vault.seam.entry(a)?
+        let _ = Clock.tick(1)
+        for _ in 0..reps {
+            let x = e.clone()
+            vault.zeroize_entry(mut x)
+            let _ = x.host.len().black_box()
+        }
+    } else {
+        fail .Upstream
+    }
+    let _ = Clock.tick(0)
+}
+
+fn whole(op: i64, reps: u64, a: [u8], b: [u8], c: [u8], d: [u8]) needs { Clock, vault.Up, vault.shares.Vc } fails { vault.Error } {
+    if op == 11 {
+        let v = vault.seam.public(a)?
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = v.challenge()?[0].black_box() }
+    } else if op == 13 {
+        let (v, e) = (vault.seam.public(a)?, vault.seam.entry(b)?)
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = v.seal_entry(e)?.len().black_box() }
+    } else if op == 20 {
+        let group = vault.seam.point(a)?
+        let k = try { vault.shares.c256.scalar(b)? } catch { _ => { fail .Upstream } }
+        let _ = Clock.tick(1)
+        for _ in 0..reps { vault.VaultPublic.create(group, k)?.release() }
+    } else if op == 21 {
+        let v = vault.seam.public(a)?
+        let shares = try { vault.shares.s384.PublicShares.from_json(b)? } catch { _ => { fail .Upstream } }
+        let _ = Clock.tick(1)
+        for _ in 0..reps { v.unlock(shares, c, d)?.release() }
+    } else if op == 22 {
+        let one = try { vault.shares.s384.KeyShare.from_json(a)? } catch { _ => { fail .Upstream } }
+        let other: Option<vault.shares.s384.KeyShare> = try { .Some(vault.shares.s384.KeyShare.from_json(b)?) } catch { _ => .None }
+        let .Some(two) = move other else {
+            one.release()
+            fail .Upstream
+        }
+        let bad: Option<vault.Error> = try {
+            let _ = Clock.tick(1)
+            for _ in 0..reps { vault.VaultPublic.restore(one, two, c)?.release() }
+            .None
+        } catch { e => .Some(e) }
+        one.release()
+        two.release()
+        if bad is .Some(e) { fail e }
+    } else {
+        fail .Upstream
+    }
+    let _ = Clock.tick(0)
+}
+
+fn session(mut u: vault.UnlockedVault, op: i64, n: u64, reps: u64, a: [u8], b: [u8])
+    needs { Clock, vault.shares.Vc } fails { vault.Error }
+{
+    if op == 30 {
+        let _ = Clock.tick(1)
+        for _ in 0..reps {
+            let (e, _) = u.open_record(a)?
+            vault.zeroize_entry(mut e)
+        }
+    } else if op == 32 {
+        let (v, e) = (vault.seam.public(a)?, vault.seam.entry(b)?)
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = u.seal_entry(v, e)?.len().black_box() }
+    } else if op == 34 {
+        let all = vault.seam.entries(a)?
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = u.code_pieces(all, n.to_u8())?.len().black_box() }
+    } else if op == 35 {
+        let all = vault.seam.entries(a)?
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = u.cosigner_pieces(all, n.to_u8())?.len().black_box() }
+    } else if op == 36 {
+        let group = vault.seam.point(a)?
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = u.create_decoy(group)?.entry3.len().black_box() }
+    } else if op == 37 {
+        let v = vault.seam.public(a)?
+        let _ = Clock.tick(1)
+        for _ in 0..reps { u.open_decoy(v)?.release() }
+    } else if op == 38 {
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = u.seal_local(a, b)?.len().black_box() }
+    } else if op == 39 {
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = u.open_local(a, b)?.len().black_box() }
+    } else if op == 40 {
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = u.cosign_proof(a)[0].black_box() }
+    } else if op == 41 {
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = u.cosign_proof_ok(a, b).black_box() }
+    } else if op == 42 {
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = u.sign_retirement(a)?.ec[0].black_box() }
+    } else {
+        fail .Upstream
+    }
+    let _ = Clock.tick(0)
+}
+
+@export("vv_bench")
+pub fn vv_bench(op: i64, n: u64, reps: u64, s: [u8], a: [u8], b: [u8], c: [u8], d: [u8]) -> i64 {
+    provide { Clock, vault.seam.Host, vault.seam.List, vault.seam.Random, vault.seam.Modules } {
+        try {
+            go(op, n, reps, s, a, b, c, d)?
+            1
+        } catch { e => e.code() }
+    }
+}

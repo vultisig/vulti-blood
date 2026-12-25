@@ -206,3 +206,27 @@ pub unsafe extern "C" fn vv_host_psl_domain(name: *const u8, nl: usize, out: *mu
         _ => -1,
     }
 }
+
+// ---------------------------------------------------- the benchmark's clock
+
+thread_local! {
+    static CLOCK: std::cell::Cell<(Option<std::time::Instant>, f64)> = const { std::cell::Cell::new((None, 0.0)) };
+}
+
+/// How long Blood's last timed stretch took, in seconds.
+pub fn ticked() -> f64 {
+    CLOCK.with(|c| c.get().1)
+}
+
+#[no_mangle]
+pub extern "C" fn vv_host_tick(start: i32) -> i32 {
+    CLOCK.with(|c| {
+        let now = std::time::Instant::now();
+        c.set(match c.get().0 {
+            _ if start == 1 => (Some(now), 0.0),
+            Some(from) => (None, (now - from).as_secs_f64()),
+            None => (None, f64::NAN),
+        });
+    });
+    0
+}

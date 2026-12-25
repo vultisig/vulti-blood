@@ -182,6 +182,18 @@ fn left_by(f: &mut dyn FnMut(), copy: &mut [u8]) {
     unsafe { std::ptr::copy_nonoverlapping((top - AREA + PAD) as *const u8, copy.as_mut_ptr(), copy.len()) };
 }
 
+/// How far below the call each copy lies, in KiB, nearest first.
+fn depths(hay: &[u8], needle: &[u8]) -> Vec<usize> {
+    let mut at: Vec<usize> = hay.windows(needle.len()).enumerate().filter(|(_, w)| *w == needle).map(|(i, _)| (hay.len() - i) / 1024).collect();
+    at.reverse();
+    at
+}
+
+/// How far down the stack was written, in KiB.
+fn reached(hay: &[u8]) -> usize {
+    (hay.len() - hay.iter().position(|b| *b != PATTERN).unwrap_or(hay.len())) / 1024
+}
+
 fn find(hay: &[u8], needle: &[u8]) -> usize {
     hay.windows(needle.len()).filter(|w| *w == needle).count()
 }
@@ -209,7 +221,8 @@ fn residue() {
         }
         v
     };
-    println!("\n| operation | Blood: copies left | Rust: copies left |\n|---|---|---|");
+    println!("\nCopies left, each with how many KiB below the call it lies.\n");
+    println!("| operation | Blood reaches, KiB | Blood: copies left | Rust reaches | Rust: copies left |\n|---|---|---|---|---|");
     for op in OPS {
         let s = c.v.secret();
         // The m a new vault draws, a decoy's, or this vault's.
@@ -225,9 +238,9 @@ fn residue() {
         secrets.push(("password", PASSWORD.into()));
         // Once before: the harness's own derivation of keys is then done.
         blood_does(op, &c, &s).unwrap();
-        let show = |copy: &[u8]| {
-            let all: Vec<String> = secrets.iter().map(|(n, b)| (n, find(copy, b))).filter(|x| x.1 > 0).map(|(n, x)| format!("{n} {x}")).collect();
-            if all.is_empty() { "none".into() } else { all.join(", ") }
+        let show = |copy: &[u8]| -> String {
+            let all: Vec<String> = secrets.iter().map(|(n, b)| (n, depths(copy, b))).filter(|x| !x.1.is_empty()).map(|(n, x)| format!("{n} {x:?}")).collect();
+            format!("{} | {}", reached(copy), if all.is_empty() { "none".into() } else { all.join(", ") })
         };
         left_by(&mut || drop(black_box(blood_does(op, &c, &s))), &mut copy);
         let b = show(&copy);

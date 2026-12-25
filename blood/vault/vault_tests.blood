@@ -35,7 +35,10 @@ test "labels: a built-in in any case, spaces, controls, the longest" {
     assert clean_label("") == Option.Some("")
     assert clean_label("aaaaaaaaaaaaaaaaaaaaaaaa") == Option.Some("aaaaaaaaaaaaaaaaaaaaaaaa")
     assert clean_label("aaaaaaaaaaaaaaaaaaaaaaaaa").is_none()
-    for i in 0..LABELS.len() { assert vault.text.lower(LABEL_NAMES[i]) == LABELS[i] }
+    for i in 0..LABELS.len() {
+        assert vault.text.lower(LABEL_NAMES[i]) == LABELS[i]
+        assert is_builtin(LABELS[i]) && !is_builtin(LABEL_NAMES[i])
+    }
 }
 
 test "a_label_menu: built-ins, then each custom label once, then other" {

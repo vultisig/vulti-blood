@@ -76,6 +76,10 @@ pub mod blood {
             op: i64, n: u64, s: *const u8, sl: usize, kept: *const u8, kl: usize, live: *const u8, ll: usize, a: *const u8,
             al: usize, b: *const u8, bl: usize, c: *const u8, cl: usize, d: *const u8, dl: usize, o: *mut u8, ol: usize,
         ) -> i64;
+        fn vv_bench(
+            op: i64, n: u64, reps: u64, s: *const u8, sl: usize, a: *const u8, al: usize, b: *const u8, bl: usize, c: *const u8, cl: usize,
+            d: *const u8, dl: usize,
+        ) -> i64;
         fn blood_last_trap_code() -> i32;
     }
 
@@ -86,6 +90,19 @@ pub mod blood {
     /// What needs no session (seam.blood, `open_call`).
     pub fn call(op: i64, n: u64, args: &[&[u8]]) -> Answer {
         with(op, n, &[], &[], &[], args)
+    }
+
+    /// One operation `reps` times inside Blood (seam_bench.blood): seconds.
+    pub fn timed(op: i64, n: u64, reps: u64, s: &[u8], args: &[&[u8]]) -> f64 {
+        let arg = |i: usize| args.get(i).copied().unwrap_or(&[]);
+        let (a, b, c, d) = (arg(0), arg(1), arg(2), arg(3));
+        let r = unsafe {
+            vv_bench(
+                op, n, reps, s.as_ptr(), s.len(), a.as_ptr(), a.len(), b.as_ptr(), b.len(), c.as_ptr(), c.len(), d.as_ptr(), d.len(),
+            )
+        };
+        assert_eq!((r, unsafe { blood_last_trap_code() }), (1, 0), "operation {op}");
+        crate::up::ticked()
     }
 
     /// What a session does (`session_call`): `kept` are records read into

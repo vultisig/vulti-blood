@@ -95,24 +95,46 @@ pub fn clean_label(text: str) -> Option<str> {
     .Some(t)
 }
 
+/// Whether `l` is one of `LABELS` (a test holds the two together).
 fn is_builtin(l: str) -> bool {
-    for x in LABELS { if x == l { return true } }
-    false
+    match l {
+        "finance" | "work" | "home" | "health" | "shopping" | "social" | "entertainment" | "travel" | "government" | "education" | "other" => true,
+        _ => false,
+    }
+}
+
+/// A custom label in use: its lower case, that one's `head_of`, its place.
+struct Custom { head: u64, key: str, at: u64 }
+
+/// The first 8 bytes as a number, zeros after a shorter text: two that
+/// differ here are in the order of their texts.
+fn head_of(s: str) -> u64 {
+    let b: [u8] = s
+    if b.len() >= 8 { return std.bytes.load_u64_be(b, 0) }
+    let n: u64 = 0
+    for i in 0..8u64 { n = (n << 8) | (if i < b.len() { b[i].to_u64() } else { 0 }) }
+    n
 }
 
 /// The labels a menu or the Label sort shows, in order: the built-ins but
 /// "other", then the custom labels in `in_use` (A to Z, each once whatever
 /// its case, the first of each kept), then "other".
 pub fn label_menu(in_use: [str]) -> Vec<str> {
-    let custom: std.BTreeMap<str, str> = std.BTreeMap.new()
-    for l in in_use {
-        if l.is_empty() || is_builtin(l) { continue }
-        let key = vault.text.lower(l)
-        if custom.get_view(key).is_none() { custom.insert(key, l.clone()) }
+    // By their lower case, which is the order too. The sort keeps equal ones
+    // as they came, so the first of each comes first.
+    let custom: Vec<Custom> = Vec.with_capacity(in_use.len())
+    for i in 0..in_use.len() {
+        if in_use[i].is_empty() || is_builtin(in_use[i]) { continue }
+        let key = vault.text.lower(in_use[i])
+        custom.push(Custom { head: head_of(key), key: move key, at: i })
     }
-    let out: Vec<str> = []
+    custom.sort_by { a, b => if a.head != b.head { a.head.cmp(b.head) } else { std.text.cmp(a.key, b.key) } }
+    let out: Vec<str> = Vec.with_capacity(LABELS.len() + custom.len())
     for i in 0..LABELS.len() - 1 { out.push(LABELS[i].clone()) }
-    custom.for_each { _, l => out.push(l.clone()) }
+    for i in 0..custom.len() {
+        if i > 0 && custom[i].head == custom[i - 1].head && custom[i].key == custom[i - 1].key { continue }
+        out.push(in_use[custom[i].at].clone())
+    }
     out.push("other")
     out
 }

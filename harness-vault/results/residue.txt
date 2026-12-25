@@ -1,17 +1,19 @@
 control, left: 1 copies
 control, wiped: 0 copies
 
-| operation | Blood: copies left | Rust: copies left |
-|---|---|---|
-| create | m 3, entry ec 3, kem seed 3, author 3, codes 3, retire ec 3, retire pq 3, k 7 | none |
-| unlock | m 4, entry ec 4, kem seed 4, author 4, codes 4, retire ec 4, retire pq 4, k 8 | none |
-| restore | m 4, entry ec 4, kem seed 3, author 4, codes 4, retire ec 4, retire pq 4, k 7 | none |
-| create_decoy | m 4, entry ec 4, kem seed 4, author 4, codes 4, retire ec 4, retire pq 4, decoy's m 4, decoy's entry ec 5, decoy's kem seed 6, decoy's author 4, decoy's codes 4, decoy's retire ec 4, decoy's retire pq 5, k 8 | decoy's m 2, decoy's entry ec 2, decoy's kem seed 2, decoy's author 2, decoy's codes 2, decoy's retire pq 2 |
-| open_decoy | m 4, entry ec 4, kem seed 4, author 4, codes 4, retire ec 4, retire pq 4, decoy's m 3, decoy's entry ec 3, decoy's kem seed 3, decoy's author 3, decoy's codes 3, decoy's retire ec 3, decoy's retire pq 3, k 11 | decoy's m 4, decoy's entry ec 4, decoy's kem seed 4, decoy's author 4, decoy's codes 4, decoy's retire pq 4 |
-| save | m 3, entry ec 3, kem seed 3, author 3, codes 3, retire ec 3, retire pq 3, k 3 | none |
-| open_record | m 4, entry ec 4, kem seed 4, author 4, codes 4, retire ec 4, retire pq 4, k 4 | none |
-| code_pieces | m 4, entry ec 4, kem seed 4, author 4, codes 4, retire ec 4, retire pq 4, k 4 | none |
-| seal_local | m 4, entry ec 4, kem seed 4, author 4, codes 4, retire ec 4, retire pq 4, k 4 | none |
-| open_local | m 4, entry ec 4, kem seed 4, author 4, codes 4, retire ec 4, retire pq 4, k 4 | none |
-| cosign_proof | m 4, entry ec 4, kem seed 4, author 4, codes 4, retire ec 4, retire pq 4, k 4 | none |
-| sign_retirement | m 4, entry ec 4, kem seed 4, author 4, codes 4, retire ec 4, retire pq 4, k 4 | none |
+Copies left, each with how many KiB below the call it lies.
+
+| operation | Blood reaches, KiB | Blood: copies left | Rust reaches | Rust: copies left |
+|---|---|---|---|---|
+| create | 160 | none | 119 | none |
+| unlock | 160 | none | 121 | none |
+| restore | 160 | none | 122 | none |
+| create_decoy | 159 | none | 120 | decoy's m [18, 23], decoy's entry ec [18, 23], decoy's kem seed [18, 23], decoy's author [18, 22], decoy's codes [18, 22], decoy's retire pq [18, 22] |
+| open_decoy | 160 | none | 119 | decoy's m [9, 9, 11, 18], decoy's entry ec [10, 11, 12, 18], decoy's kem seed [10, 11, 12, 18], decoy's author [10, 11, 12, 18], decoy's codes [10, 11, 12, 18], decoy's retire pq [10, 11, 12, 18] |
+| save | 143 | none | 114 | none |
+| open_record | 137 | none | 112 | none |
+| code_pieces | 44 | none | 13 | none |
+| seal_local | 40 | none | 16 | none |
+| open_local | 40 | none | 14 | none |
+| cosign_proof | 40 | none | 13 | none |
+| sign_retirement | 267 | none | 162 | none |
