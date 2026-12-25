@@ -15,8 +15,9 @@ pub fn vb_sjson_value_once(json: [u8], mut out: [u8]) -> i32 { value(json, false
 fn value(json: [u8], checked: bool, mut out: [u8]) -> i32 {
     let .Some(doc) = sjson.Doc.parse(json, sjson.Limits { depth: 127 }) else { return NONE }
     if !doc.is_value() { return NONE }
-    // At most 18 bytes for a value of one, and 5 more than a text has.
-    let b = std.bytes.Bytes.with_capacity(20 * json.len() + 64)
+    // At most 18 bytes for a value of one and what is between it and the next,
+    // and 5 for a text of two.
+    let b = std.bytes.Bytes.with_capacity(9 * json.len() + 64)
     // All that was written, and not the block, which is mostly never touched.
     defer b.truncate_zeroize(0)
     let room = sjson.Room.new(json.len())
@@ -30,6 +31,12 @@ fn put_value(v: sjson.Val, checked: bool, mut room: sjson.Room, mut b: std.bytes
         b.push_byte(0)
     } else if v.as_bool() is .Some(x) {
         b.push_byte(if x { 1 } else { 2 })
+    } else if !checked && v.as_u64() is .Some(n) {
+        // As a module does it: asked once.
+        b.push_byte(3)
+        b.push_byte(1)
+        b.push_u64_le(n)
+        b.push_u64_le(n.to_f64().to_bits())
     } else if v.as_f64() is .Some(f) {
         b.push_byte(3)
         let whole = v.as_u64()
@@ -112,7 +119,8 @@ pub fn vb_sjson_shape_text_once(json: [u8], mut out: [u8]) -> i32 {
 }
 
 fn shape_of(doc: sjson.Doc, json: [u8], checked: bool, mut out: [u8]) -> i32 {
-    let b = std.bytes.Bytes.with_capacity(20 * json.len() + 64)
+    // A list's or a text's length takes two bytes more than what is about it.
+    let b = std.bytes.Bytes.with_capacity(3 * json.len() + 64)
     // All that was written, and not the block, which is mostly never touched.
     defer b.truncate_zeroize(0)
     let room = sjson.Room.new(json.len())

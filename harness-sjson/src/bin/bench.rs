@@ -98,12 +98,17 @@ fn main() {
         });
     }
     let r = &mut Rng::new(9);
-    let shape = format!(
-        r#"{{"a":"{}","b":1234567,"c":["{}","{}","{}"],"d":{{"one":"{}","two":"{}","three":"{}"}},"x":[1,2,{{"y":null}}],"e":{{"a":"{}","n":7}},"f":true}}"#,
-        word(r, 30), word(r, 8), word(r, 12), word(r, 9), word(r, 20), word(r, 25), word(r, 14), word(r, 22)
-    ).into_bytes();
-    row("bytes, a struct and all of it out", blood.shape_once, &shape, &|j| black_box(frame(serde_json::from_slice::<Shape>(j).unwrap())).len());
-    row("text, a struct and all of it out", blood.shape_text_once, &shape, &|j| {
-        black_box(frame(serde_json::from_str::<Shape>(std::str::from_utf8(j).unwrap()).unwrap())).len()
-    });
+    let members = |r: &mut Rng, map: &str| format!(
+        r#"{{"a":"{}","b":1234567,"c":["{}","{}","{}"],{map}"x":[1,2,{{"y":null}}],"e":{{"a":"{}","n":7}},"f":true}}"#,
+        word(r, 30), word(r, 8), word(r, 12), word(r, 9), word(r, 22)
+    );
+    let map = format!(r#""d":{{"one":"{}","two":"{}","three":"{}"}},"#, word(r, 20), word(r, 25), word(r, 14));
+    for (what, shape) in [("a struct", members(r, "")), ("a struct with a map in it", members(r, &map))] {
+        row(&format!("bytes, {what}, all of it out"), blood.shape_once, shape.as_bytes(), &|j| {
+            black_box(frame(serde_json::from_slice::<Shape>(j).unwrap())).len()
+        });
+        row(&format!("text, {what}, all of it out"), blood.shape_text_once, shape.as_bytes(), &|j| {
+            black_box(frame(serde_json::from_str::<Shape>(std::str::from_utf8(j).unwrap()).unwrap())).len()
+        });
+    }
 }

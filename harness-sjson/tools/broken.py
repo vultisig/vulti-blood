@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""broken.py DIR: copies of blood/sjson in DIR, each with one thing wrong in what
+"""broken.py DIR [NAME ...]: copies of blood/sjson in DIR, each with one thing wrong in what
 makes it quick, built and run through tests/fuzz.rs and tests/escaped.rs at
 VB_DIFF_CASES (100,000). Each must fail, the control must pass. (Not among them: `Val.text` without the wipe
 between two texts. `Room.wipe` wipes the whole block at the end, so nothing sees it
@@ -29,8 +29,12 @@ M = [
     ("any escape", "|| e == 'r' || e == 't' {\n            i = i + 2", "|| e == 'r' || e == 't' || e == 'v' {\n            i = i + 2"),
     ("\\u of three digits", "for k in i + 2..i + 6", "for k in i + 2..i + 5"),
     ("an escape is not marked", "        escaped = true\n        let e = src[i + 1]", "        let e = src[i + 1]"),
-    ("members out of order are missed", "else { next + i - names.len() }", "else { next + i - 1 }"),
+    ("members out of order are missed", "if at >= names.len() { at = 0 }", "if at >= names.len() { break }"),
+    ("a member given twice is let by", "if out[at].is_some() { return .None }", ""),
+    ("the count of what is left for a while is lost", "if open != NONE { nodes[open].count = count }", ""),
+    ("a list is taken for an object after one in it", "object = nodes[open].kind == .Object", ""),
 ]
+M = [m for m in M if len(sys.argv) < 3 or m[0] in sys.argv[2:]]
 env = dict(os.environ, PATH=os.path.expanduser("~/.blood/bin") + ":" + os.environ["PATH"], BLOOD_TOOLCHAIN_AUTO="0", BLOOD_OFFLINE="1")
 one_at_a_time = threading.Lock()
 ext = "dylib" if sys.platform == "darwin" else "so"
