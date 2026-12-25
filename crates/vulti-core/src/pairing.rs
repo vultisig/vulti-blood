@@ -577,7 +577,9 @@ pub struct Responder {
     /// Seed of the one-time ML-KEM key pair.
     kem_seed: [u8; 64],
     /// The initiator's pin, checked against the ML-DSA key in its finish.
-    pin: Option<Pin>,
+    /// Boxed: inline, `None` is 2 kB that no one writes, and a move of the
+    /// responder fills them with whatever the stack held, secrets included.
+    pin: Option<Box<Pin>>,
 }
 
 impl Drop for Responder {
@@ -597,7 +599,7 @@ impl Responder {
         allowed: Option<&[Pin]>,
         rng: &mut impl CryptoRng,
     ) -> Result<(Vec<u8>, Self)> {
-        let pin = find_pin(&offer.identity, allowed)?.cloned();
+        let pin = find_pin(&offer.identity, allowed)?.cloned().map(Box::new);
         let me = identity.public_key()?;
         let my_pq = identity.pq()?;
         let my_pq_public = my_pq.public();
@@ -641,7 +643,7 @@ impl Responder {
         }
         let ct: [u8; CT_LEN] = finish[..CT_LEN].try_into().expect("length checked");
         let (shown, tag, pq_sig, sig) = split_signed(&finish[CT_LEN..])?;
-        check_pq(self.pin.as_ref(), &shown)?;
+        check_pq(self.pin.as_deref(), &shown)?;
         // libcrux does not wipe the expanded key pair on drop; the seed in
         // `self` is wiped.
         let pair = mlkem768::generate_key_pair(self.kem_seed);

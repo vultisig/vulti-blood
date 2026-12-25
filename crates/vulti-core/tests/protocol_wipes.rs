@@ -7,7 +7,7 @@ use std::cell::{Cell, UnsafeCell};
 mod common;
 
 use vulti_core::cosign::{enroll_part, seal_part};
-use vulti_core::pairing::{Initiator, Offer, Purpose, Responder, SoftwareIdentity};
+use vulti_core::pairing::{Initiator, Offer, Pin, Purpose, Responder, SoftwareIdentity};
 use vulti_core::pq_share::{self, Poly};
 use vulti_core::quick::SoftwareDeviceKey;
 use vulti_core::rng::OsRng;
@@ -134,6 +134,14 @@ fn a_handshake_held_on_the_heap_is_wiped_when_dropped() {
     let offer = Box::new(Offer::from_qr(&qr_of(&me)).unwrap());
     let secret = offer.secret;
     assert_eq!(freed_with(&secret, || drop(offer)), 0, "offer");
+}
+
+#[test]
+fn a_waiting_responder_has_no_unwritten_room_for_a_pin() {
+    // The test above fails only where the stack held a secret just there,
+    // which differs by compiler and profile. This one fails in all of them.
+    use std::mem::size_of;
+    assert!(size_of::<Responder>() < size_of::<Pin>());
 }
 
 fn qr_of(me: &SoftwareIdentity) -> String {
