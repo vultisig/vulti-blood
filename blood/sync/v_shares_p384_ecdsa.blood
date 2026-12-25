@@ -1,0 +1,242 @@
+// A COPY of blood/p384/ecdsa.blood (harness-sync/sync-copies.sh): edit the source.
+// EXPERIMENT, not shipped (reports/crypto/p384.md). Copied from
+// blood/p256/ecdsa.blood of commit 3cac255 (limbs 4 to 6, bytes 32 to 48,
+// SHA-256 to SHA-384) so that the two can be made one: see the report.
+//
+// ECDSA over P-384 with SHA-384 (FIPS 186-5 §6.4), as the `p384` crate's
+// `ecdsa::SigningKey` / `VerifyingKey` do it: nonces by RFC 6979 §3.2 with
+// HMAC-SHA384 (std.crypto's) and no extra data, no low-S normalisation in
+// either direction, signatures as r ‖ s (96 bytes) or strict ASN.1 DER.
+//
+// Constant time: signing has no branch on the key, the nonce or the digest,
+// except that a nonce candidate that is zero or not below n, or a signature
+// with r or s zero, is thrown away and the next one tried (RFC 6979 §3.2 h;
+// about once in 2^194 keys and messages, and what is thrown away is never
+// used). Verification and the DER code are VARIABLE TIME and marked so:
+// signatures, messages and public keys are public.
+namespace sync.vault.shares.p384
+
+/// A digest as a number mod n, as `ecdsa::hazmat::bytes2scalar` and
+/// RFC 6979's bits2int then reduce: its first BYTES bytes (all of it, as the
+/// low bytes, if shorter), minus n if not below n. Plain limbs.
+fn scalar_of_digest(h: [u8]) -> [u64; 6] requires h.len >= 1 {
+    let b: [u8; 48] = [0; 48]
+    let n = std.num.min(h.len(), BYTES)
+    let _ = std.slice.copy_bytes(mut b[(BYTES - n)..BYTES], h[0..n])
+    let z = reduce_small(limbs_of(b), FQ)
+    std.mem.volatile_zero(mut b)
+    z
+}
+
+/// K = HMAC(K, V ‖ sep ‖ x ‖ h), V = HMAC(K, V): one step of HMAC_DRBG's
+/// update (SP 800-90A §10.1.2.2). `x` and `h` empty when reseeding with
+/// nothing.
+fn drbg_step(mut k: [u8; 48], mut v: [u8; 48], sep: u8, x: [u8], h: [u8]) {
+    let s: [u8; 1] = [sep]
+    let m = std.crypto.HmacSha384.new(k)
+    m.update(v)
+    m.update(s)
+    m.update(x)
+    m.update(h)
+    m.finish_into_wipe(mut k)
+    let m2 = std.crypto.HmacSha384.new(k)
+    m2.update(v)
+    m2.finish_into_wipe(mut v)
+}
+
+/// The signature equations for one nonce k in 1..n-1 (plain limbs), key and
+/// digest in Montgomery form mod n: r = x(k G) mod n, s = (z + r d) / k.
+/// Writes r ‖ s and gives 1, or gives 0 if r or s is zero and writes
+/// nothing.
+fn sign_with(xm: [u64; 6], zm: [u64; 6], k: [u64; 6], mut out: [u8]) -> u64 requires out.len >= 2 * BYTES {
+    let big_r = mul_base(k)
+    let a = to_affine(big_r)
+    // r is public from here: it is half of the signature.
+    let r = reduce_small(from_mont(a.x, FP), FQ)
+    let rm = to_mont(r, FQ)
+    let km = to_mont(k, FQ)
+    let kinv = minv(km, FQ)
+    let s = from_mont(mmul(kinv, madd(zm, mmul(rm, xm, FQ), FQ), FQ), FQ)
+    std.mem.volatile_zero_slice(mut km)
+    std.mem.volatile_zero_slice(mut kinv)
+    let ok = (is_zero(r) | is_zero(s)) ^ 1
+    if ok == 1 {
+        bytes_of(r, mut out[0..BYTES])
+        bytes_of(s, mut out[BYTES..(2 * BYTES)])
+    }
+    ok
+}
+
+/// FOR KNOWN-ANSWER TESTS ONLY (the FIPS 186-4 SigGen vectors give their
+/// nonce): signs a digest with the caller's nonce. A nonce used twice, or
+/// known, or biased, gives the key away: `sign_prehash` makes its own.
+pub fn sign_prehash_with_nonce(d: [u8], prehash: [u8], nonce: [u8], mut out: [u8]) fails { Error } {
+    if out.len() < 2 * BYTES { fail .Room }
+    if prehash.len() == 0 { fail .BadInput }
+    let x = secret_of(d)?
+    let k = secret_of(nonce)?
+    let xm = to_mont(x, FQ)
+    let zm = to_mont(scalar_of_digest(prehash), FQ)
+    let ok = sign_with(xm, zm, k, mut out)
+    std.mem.volatile_zero_slice(mut x)
+    std.mem.volatile_zero_slice(mut k)
+    std.mem.volatile_zero_slice(mut xm)
+    std.mem.volatile_zero_slice(mut zm)
+    if ok == 0 { fail .BadScalar }
+}
+
+/// Signs a digest: r ‖ s, 2 BYTES bytes, into `out`. `d` is the secret key,
+/// BYTES big-endian bytes in 1..n-1.
+pub fn sign_prehash(d: [u8], prehash: [u8], mut out: [u8]) fails { Error } {
+    if out.len() < 2 * BYTES { fail .Room }
+    if prehash.len() == 0 { fail .BadInput }
+    let x = secret_of(d)?
+    defer std.mem.volatile_zero_slice(mut x)
+    let z = scalar_of_digest(prehash)
+    defer std.mem.volatile_zero_slice(mut z)
+    let h1: [u8; 48] = [0; 48]
+    defer std.mem.volatile_zero(mut h1)
+    bytes_of(z, mut h1)
+
+    // RFC 6979 §3.2 b to g.
+    let kk: [u8; 48] = [0; 48]
+    defer std.mem.volatile_zero(mut kk)
+    let v: [u8; 48] = [1; 48]
+    defer std.mem.volatile_zero(mut v)
+    let none: [u8; 0] = []
+    drbg_step(mut kk, mut v, 0, d, h1)
+    drbg_step(mut kk, mut v, 1, d, h1)
+
+    let xm = to_mont(x, FQ)
+    defer std.mem.volatile_zero_slice(mut xm)
+    let zm = to_mont(z, FQ)
+    defer std.mem.volatile_zero_slice(mut zm)
+    let done = false
+    while !done {
+        // §3.2 h: T = V = HMAC(K, V), one block being as long as n.
+        let m = std.crypto.HmacSha384.new(kk)
+        m.update(v)
+        m.finish_into_wipe(mut v)
+        let k = limbs_of(v)
+        // Thrown away if not in 1..n-1: see the head of this file.
+        let usable = lt(k, FQ.m) & (is_zero(k) ^ 1)
+        if usable == 1 { done = sign_with(xm, zm, k, mut out) == 1 }
+        std.mem.volatile_zero_slice(mut k)
+        if !done { drbg_step(mut kk, mut v, 0, none, none) }
+    }
+}
+
+/// Signs a message: its SHA-384, by `sign_prehash`.
+pub fn sign(d: [u8], msg: [u8], mut out: [u8]) fails { Error } {
+    let h = std.crypto.sha384(msg)
+    sign_prehash(d, h, mut out)?
+}
+
+/// The two numbers of a signature r ‖ s, each in 1..n-1
+/// (`ecdsa::Signature::from_slice`). Plain limbs.
+///
+/// VARIABLE TIME, as all below: signatures are public.
+fn sig_scalars(sig: [u8]) -> ([u64; 6], [u64; 6]) fails { Error } {
+    if sig.len() != 2 * BYTES { fail .BadSignature }
+    let r = limbs_of(sig[0..BYTES])
+    let s = limbs_of(sig[BYTES..(2 * BYTES)])
+    if lt(r, FQ.m) == 0 || lt(s, FQ.m) == 0 { fail .BadSignature }
+    if is_zero(r) == 1 || is_zero(s) == 1 { fail .BadSignature }
+    (r, s)
+}
+
+/// Whether `sig` (r ‖ s) is `key`'s signature of the digest. A signature
+/// with s above n / 2 is as good as its twin, as in the crate for P-384.
+/// Fails for a key that is not a point or a signature out of range.
+pub fn verify_prehash(key: [u8], prehash: [u8], sig: [u8]) -> bool fails { Error } {
+    let q = decode_key(key)?
+    let (r, s) = sig_scalars(sig)?
+    if prehash.len() == 0 { fail .BadInput }
+    let z = scalar_of_digest(prehash)
+    let w = minv(to_mont(s, FQ), FQ)
+    let u1 = from_mont(mmul(to_mont(z, FQ), w, FQ), FQ)
+    let u2 = from_mont(mmul(to_mont(r, FQ), w, FQ), FQ)
+    let a = to_affine(add(mul_base(u1), mul(point_of(q), u2)))
+    // The identity has no x: the crate compares with 0, which r is not.
+    if a.inf == 1 { return false }
+    eq(reduce_small(from_mont(a.x, FP), FQ), r) == 1
+}
+
+pub fn verify(key: [u8], msg: [u8], sig: [u8]) -> bool fails { Error } {
+    let h = std.crypto.sha384(msg)
+    verify_prehash(key, h, sig)?
+}
+
+// ------------------------------------------------------------------- DER
+
+/// The most a DER signature takes: 2 + 2 (2 + BYTES + 1).
+pub const DER_MAX: u64 = 104
+
+/// One INTEGER: the number of BYTES big-endian bytes, with no leading zero
+/// byte but the one that keeps it positive. Gives the new end.
+fn der_put_int(x: [u8], mut out: [u8], at: u64) -> u64 requires x.len == BYTES && out.len >= at + 3 + BYTES {
+    let skip: u64 = 0
+    while skip < BYTES - 1 && x[skip] == 0 { skip = skip + 1 }
+    let pad: u64 = if x[skip] >= 128 { 1 } else { 0 }
+    let n = BYTES - skip
+    out[at] = 2
+    out[at + 1] = (pad + n).to_u8()
+    if pad == 1 { out[at + 2] = 0 }
+    let _ = std.slice.copy_bytes(mut out[(at + 2 + pad)..(at + 2 + pad + n)], x[skip..BYTES])
+    at + 2 + pad + n
+}
+
+/// r ‖ s as SEQUENCE { INTEGER r, INTEGER s } (`Signature::to_der`). Gives
+/// how many bytes, at most DER_MAX.
+pub fn der_of_sig(sig: [u8], mut out: [u8]) -> u64 fails { Error } {
+    let _ = sig_scalars(sig)?
+    let tmp: [u8; 104] = [0; 104]
+    let end = der_put_int(sig[0..BYTES], mut tmp, 2)
+    let end2 = der_put_int(sig[BYTES..(2 * BYTES)], mut tmp, end)
+    tmp[0] = 0x30
+    tmp[1] = (end2 - 2).to_u8()
+    if out.len() < end2 { fail .Room }
+    let _ = std.slice.copy_bytes(mut out[0..end2], tmp[0..end2])
+    end2
+}
+
+/// One strict INTEGER at `at`, not negative, of at most BYTES bytes of
+/// value, right-aligned into `x`. Gives the new position.
+fn der_get_int(der: [u8], at: u64, mut x: [u8]) -> u64 fails { Error } requires x.len == BYTES {
+    if der.len() < at + 2 { fail .BadSignature }
+    if der[at] != 2 { fail .BadSignature }
+    let n = der[at + 1].to_u64()
+    // A length of one byte: below 128. (More could not fit a number of
+    // BYTES bytes anyway.)
+    if n == 0 || n > BYTES + 1 { fail .BadSignature }
+    let from = at + 2
+    if der.len() < from + n { fail .BadSignature }
+    // Negative.
+    if der[from] >= 128 { fail .BadSignature }
+    let skip: u64 = 0
+    if der[from] == 0 && n > 1 {
+        // A zero that keeps nothing positive is not DER.
+        if der[from + 1] < 128 { fail .BadSignature }
+        skip = 1
+    }
+    let len = n - skip
+    if len > BYTES { fail .BadSignature }
+    for i in 0..BYTES { x[i] = 0 }
+    let _ = std.slice.copy_bytes(mut x[(BYTES - len)..BYTES], der[(from + skip)..(from + n)])
+    from + n
+}
+
+/// A DER signature as r ‖ s into `out` (`Signature::from_der`): exactly
+/// SEQUENCE { INTEGER, INTEGER } and nothing after, each number in 1..n-1.
+pub fn sig_of_der(der: [u8], mut out: [u8]) fails { Error } {
+    if out.len() < 2 * BYTES { fail .Room }
+    if der.len() < 2 || der[0] != 0x30 { fail .BadSignature }
+    let total = der[1].to_u64()
+    if total >= 128 || der.len() != total + 2 { fail .BadSignature }
+    let sig: [u8; 96] = [0; 96]
+    let at = der_get_int(der, 2, mut sig[0..BYTES])?
+    let end = der_get_int(der, at, mut sig[BYTES..(2 * BYTES)])?
+    if end != der.len() { fail .BadSignature }
+    let _ = sig_scalars(sig)?
+    let _ = std.slice.copy_bytes(mut out[0..(2 * BYTES)], sig)
+}

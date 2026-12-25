@@ -1,0 +1,601 @@
+// EXPERIMENT, not shipped (reports/crypto/sync.md).
+//
+// vulti-core's sync.rs, `VaultLog`: a vault as a set of sealed records, each
+// named by the hash of its bytes, and of retirements, each proven by a signed
+// batch. What two devices exchange (`Summary`, `Delta`), and what a device
+// takes from another (`apply`). Nothing here reads a record.
+//
+// Constant time: nothing in a log is secret (ciphertext, hashes, signatures),
+// and all of it is handled in VARIABLE TIME. The one secret is the retire key
+// of `retire_all`, which only the session touches.
+namespace sync
+
+const BATCH_DST: [u8] = b"vulti/retire-batch/v3"
+/// With more batches than this (and the full ones it needs), the next
+/// reconcile signs every retired record again in as few as hold them, and the
+/// others go (`VaultLog.retire_all`).
+pub const MERGE_BATCHES: u64 = 32
+/// The most records one batch lists.
+pub const BATCH_IDS: u64 = 1024
+/// A retirement's value: this prefix and its batch's id.
+const IN_BATCH: str = "b:"
+
+/// Retirements: a reconcile signs one batch of record ids with both halves of
+/// the retire key. A record is retired when a valid batch lists it.
+@derive(Eq) pub struct Batch {
+    /// The record ids, sorted.
+    ids: Vec<str>,
+    /// ECDSA P-384 (DER, hex).
+    ec: str,
+    /// ML-DSA-65 (hex).
+    pq: str,
+}
+
+/// One device's copy of the vault: ciphertext, hashes and signatures only.
+/// (`mended` is not part of what it holds: whoever compares two logs leaves
+/// it out, as Rust's `==` does.)
+pub struct VaultLog {
+    /// record id (hex SHA-256 of the ciphertext) to ciphertext (hex).
+    records: std.BTreeMap<str, str> = std.BTreeMap.new(),
+    /// record id to `b:` and the id of the batch that retired it.
+    retired: std.BTreeMap<str, str> = std.BTreeMap.new(),
+    /// batch id to batch.
+    batches: std.BTreeMap<str, Batch> = std.BTreeMap.new(),
+    /// Whether `mend` has looked at it since it was read.
+    mended: bool = false,
+}
+
+/// What a device has, without the contents.
+pub struct Summary {
+    records: std.BTreeSet<str> = std.BTreeSet.new(),
+    retired: std.BTreeSet<str> = std.BTreeSet.new(),
+}
+
+/// What the other device is missing.
+pub struct Delta {
+    records: Vec<str> = [],
+    retired: std.BTreeMap<str, str> = std.BTreeMap.new(),
+    /// The batches the retirements name.
+    batches: std.BTreeMap<str, Batch> = std.BTreeMap.new(),
+}
+
+@derive(Copy, Eq) pub struct Applied { records_added: u64 = 0, records_retired: u64 = 0 }
+
+fn record_id(sealed: [u8]) -> str { std.enc.hex_str(std.crypto.sha256(sealed)) }
+
+/// `hex::decode`: digits of either case. None: not hex.
+fn unhex(s: str) -> Option<Vec<u8>> {
+    try { Option.Some(std.enc.hex_decode_vec(s)?) } catch { std.Malformed { .. } => .None }
+}
+
+/// `value.strip_prefix(IN_BATCH)`.
+fn batch_of(value: str) -> Option<view str> from { value } {
+    if value.starts_with(IN_BATCH) { .Some(value[IN_BATCH.len()..value.len()]) } else { .None }
+}
+
+fn in_batch(b: str) -> str {
+    let out = std.text.with_capacity(IN_BATCH.len() + b.len())
+    out.push(IN_BATCH)
+    out.push(b)
+    out
+}
+
+/// Rust's `binary_search(id).is_ok()`, step for step: a batch's list comes
+/// from another device, and in one that is not sorted the steps decide what
+/// is found.
+fn lists(ids: [str], id: str) -> bool {
+    let size = ids.len()
+    if size == 0 { return false }
+    let base: u64 = 0
+    while size > 1 {
+        let half = size / 2
+        if std.text.cmp(ids[base + half], id) != .Greater { base = base + half }
+        size = size - half
+    }
+    ids[base] == id
+}
+
+// ------------------------------------------------------------------ batches
+
+/// What a batch of these ids signs.
+fn batch_message(ids: [str]) -> std.bytes.Bytes {
+    let m = std.bytes.Bytes.with_capacity(BATCH_DST.len() + 4 + 68 * ids.len())
+    m.push_bytes(BATCH_DST)
+    m.push_u32_be(ids.len().to_u32())
+    for id in ids {
+        m.push_u32_be(id.len().to_u32())
+        m.push_str(id)
+    }
+    m
+}
+
+/// A batch's id: the hash of what it signs.
+fn batch_id(message: std.bytes.Bytes) -> str { record_id(message.view_of()) }
+
+/// Whether both halves of the retire key of `v` signed `message`, the batch's.
+fn Batch.verify(b: Batch, message: std.bytes.Bytes, v: sync.vault.VaultPublic) fails { Error } {
+    let .Some(der) = unhex(b.ec) else { fail MALFORMED }
+    let sig: [u8; 96] = [0; 96]
+    try { sync.vault.shares.p384.sig_of_der(der, mut sig)? } catch { _ => { fail MALFORMED } }
+    let key: [u8; 49] = [0; 49]
+    sync.vault.shares.c384.encode(v.retire_ec, mut key)
+    if !(try { sync.vault.shares.p384.verify(key, message.view_of(), sig)? } catch { _ => false }) { fail .BadRetirement }
+    let .Some(pq) = unhex(b.pq) else { fail MALFORMED }
+    let k = try { v.retire_pq()? } catch { e => { fail .Vault { e } } }
+    try { k.verify_in(sync.vault.vault3.RETIRE_CONTEXT, message.view_of(), pq)? } catch { _ => { fail .BadRetirement } }
+}
+
+// --------------------------------------------------------------------- JSON
+
+const LOG: [str; 3] = ["records", "retired", "batches"]
+const SUMMARY: [str; 2] = ["records", "retired"]
+const BATCH: [str; 3] = ["ids", "ec", "pq"]
+
+fn text_map(v: sync.vault.shares.sjson.Val) -> Option<std.BTreeMap<str, str>> {
+    if !v.is_map() { return .None }
+    let out: std.BTreeMap<str, str> = std.BTreeMap.new()
+    let it = v.members()
+    while it.next(v) is .Some(m) { out.insert(m.name.own()?, m.value.own()?) }
+    .Some(out)
+}
+
+fn text_list(v: sync.vault.shares.sjson.Val) -> Option<Vec<str>> {
+    if !v.is_array() { return .None }
+    let out: Vec<str> = Vec.with_capacity(v.len())
+    let it = v.elems()
+    while it.next(v) is .Some(x) { out.push(x.own()?) }
+    .Some(out)
+}
+
+fn text_set(v: sync.vault.shares.sjson.Val) -> Option<std.BTreeSet<str>> {
+    if !v.is_array() { return .None }
+    let out: std.BTreeSet<str> = std.BTreeSet.new()
+    let it = v.elems()
+    while it.next(v) is .Some(x) { let _ = out.insert(x.own()?) }
+    .Some(out)
+}
+
+fn batch_map(v: Option<sync.vault.shares.sjson.Val>) -> Option<std.BTreeMap<str, Batch>> {
+    let out: std.BTreeMap<str, Batch> = std.BTreeMap.new()
+    let .Some(n) = v else { return .Some(out) }
+    if !n.is_map() { return .None }
+    let it = n.members()
+    while it.next(n) is .Some(m) {
+        let f = m.value.fields(BATCH)?
+        out.insert(m.name.own()?, Batch { ids: text_list(f[0]?)?, ec: f[1]?.own()?, pq: f[2]?.own()? })
+    }
+    .Some(out)
+}
+
+/// `serde_json::from_slice::<VaultLog>`, or none. It is not mended yet.
+pub fn VaultLog.parse(json: [u8]) -> Option<VaultLog> {
+    let doc = sync.vault.shares.sjson.Doc.parse(json, sync.vault.shares.sjson.Limits {})?
+    let m = doc.root().fields(LOG)?
+    .Some(VaultLog { records: text_map(m[0]?)?, retired: text_map(m[1]?)?, batches: batch_map(m[2])?, mended: false })
+}
+
+pub fn Summary.parse(json: [u8]) -> Option<Summary> {
+    let doc = sync.vault.shares.sjson.Doc.parse(json, sync.vault.shares.sjson.Limits {})?
+    let m = doc.root().fields(SUMMARY)?
+    .Some(Summary { records: text_set(m[0]?)?, retired: text_set(m[1]?)? })
+}
+
+pub fn Delta.parse(json: [u8]) -> Option<Delta> {
+    let doc = sync.vault.shares.sjson.Doc.parse(json, sync.vault.shares.sjson.Limits {})?
+    let m = doc.root().fields(LOG)?
+    .Some(Delta { records: text_list(m[0]?)?, retired: text_map(m[1]?)?, batches: batch_map(m[2])? })
+}
+
+fn put_text_map(mut out: std.bytes.Bytes, m: std.BTreeMap<str, str>) {
+    let next: u8 = '{'
+    m.for_each { k, v =>
+        out.push_byte(next)
+        next = ','
+        std.json.push_str(mut out, k)
+        out.push_byte(':')
+        std.json.push_str(mut out, v)
+    }
+    if next == '{' { out.push_byte('{') }
+    out.push_byte('}')
+}
+
+fn put_list(mut out: std.bytes.Bytes, list: [str]) {
+    out.push_byte('[')
+    for i in 0..list.len() {
+        if i > 0 { out.push_byte(',') }
+        std.json.push_str(mut out, list[i])
+    }
+    out.push_byte(']')
+}
+
+fn put_set(mut out: std.bytes.Bytes, s: std.BTreeSet<str>) {
+    let next: u8 = '['
+    s.for_each { x =>
+        out.push_byte(next)
+        next = ','
+        std.json.push_str(mut out, x)
+    }
+    if next == '[' { out.push_byte('[') }
+    out.push_byte(']')
+}
+
+fn Batch.write_json(b: Batch, mut out: std.bytes.Bytes) {
+    out.push_str("{\"ids\":")
+    put_list(mut out, b.ids)
+    out.push_str(",\"ec\":")
+    std.json.push_str(mut out, b.ec)
+    out.push_str(",\"pq\":")
+    std.json.push_str(mut out, b.pq)
+    out.push_byte('}')
+}
+
+/// The `batches` member and the end of the object: left out when empty.
+fn put_batches(mut out: std.bytes.Bytes, m: std.BTreeMap<str, Batch>) {
+    if !m.is_empty() {
+        out.push_str(",\"batches\":")
+        let next: u8 = '{'
+        m.for_each { k, b =>
+            out.push_byte(next)
+            next = ','
+            std.json.push_str(mut out, k)
+            out.push_byte(':')
+            b.write_json(mut out)
+        }
+        out.push_byte('}')
+    }
+    out.push_byte('}')
+}
+
+/// `serde_json::to_string`.
+pub fn VaultLog.write_json(log: VaultLog, mut out: std.bytes.Bytes) {
+    out.push_str("{\"records\":")
+    put_text_map(mut out, log.records)
+    out.push_str(",\"retired\":")
+    put_text_map(mut out, log.retired)
+    put_batches(mut out, log.batches)
+}
+
+pub fn Summary.write_json(s: Summary, mut out: std.bytes.Bytes) {
+    out.push_str("{\"records\":")
+    put_set(mut out, s.records)
+    out.push_str(",\"retired\":")
+    put_set(mut out, s.retired)
+    out.push_byte('}')
+}
+
+pub fn Delta.write_json(d: Delta, mut out: std.bytes.Bytes) {
+    out.push_str("{\"records\":")
+    put_list(mut out, d.records)
+    out.push_str(",\"retired\":")
+    put_text_map(mut out, d.retired)
+    put_batches(mut out, d.batches)
+}
+
+// -------------------------------------------------------------------- split
+
+/// How many bytes `b` takes as JSON.
+fn Batch.json_len(b: Batch) -> u64 {
+    let out = std.bytes.Bytes.with_capacity(64 + 68 * b.ids.len() + b.ec.len() + b.pq.len())
+    b.write_json(mut out)
+    out.len()
+}
+
+@derive(Copy) struct Retirement { id: view str, sig: view str }
+
+/// What a part being filled holds: its size, and its biggest batch that does
+/// not fit a part on its own. That one does not count against the room its
+/// retirements have.
+@derive(Copy) struct Filled { size: u64, big: u64 }
+
+/// `{"records":[],"retired":{}}` and a little room.
+const FRAME: u64 = 64
+
+/// The same delta as several, each at most about `max` bytes as JSON, for a
+/// link whose frames are limited: every part is a delta of its own, applied on
+/// its own. Retirements come first. A record bigger than `max` gets a part to
+/// itself. Always at least one part, empty when there is nothing to send.
+pub fn Delta.split(move d: Delta, max: u64) -> Vec<Delta> {
+    let parts: Vec<Delta> = []
+    let part = Delta {}
+    let retired: Vec<(str, str)> = []
+    while d.retired.pop_first() is .Some(r) { retired.push(move r) }
+    // Those of one batch together, so that few parts carry it.
+    retired.sort_by { a, b =>
+        let o = std.text.cmp(a.1, b.1)
+        if o == .Equal { std.text.cmp(a.0, b.0) } else { o }
+    }
+    let at = Filled { size: FRAME, big: 0 }
+    // The batch the last retirement named, and what it takes in a part.
+    let last = ""
+    let takes: u64 = 0
+    for r in move retired {
+        let (id, sig) = move r
+        let n = id.len() + sig.len() + 6
+        // Each part carries the batches its retirements name, so any part
+        // applies on its own.
+        let named = false
+        if batch_of(sig) is .Some(b) {
+            if d.batches.get_view(b.to_owned()) is .Some(batch) {
+                named = true
+                if last != b || takes == 0 {
+                    last = b.to_owned()
+                    takes = batch.json_len() + b.len() + 6
+                }
+            }
+        }
+        let big = if FRAME + takes > max { takes } else { 0 }
+        let need = if named && !part.batches.contains(last) { takes } else { 0 }
+        let over = if need > 0 { big } else { 0 }
+        if at.size + n + need - std.num.max(at.big, over) > max && at.size > FRAME {
+            parts.push(std.mem.replace(mut part, Delta {}))
+            at = Filled { size: FRAME, big: 0 }
+        }
+        if named && !part.batches.contains(last) {
+            if d.batches.get_view(last) is .Some(batch) { part.batches.insert(last.clone(), batch.to_owned()) }
+            at.size = at.size + takes
+            at.big = std.num.max(at.big, big)
+        }
+        at.size = at.size + n
+        part.retired.insert(id, sig)
+    }
+    for record in move d.records {
+        let n = record.len() + 3
+        if at.size + n - at.big > max && at.size > FRAME {
+            parts.push(std.mem.replace(mut part, Delta {}))
+            at = Filled { size: FRAME, big: 0 }
+        }
+        at.size = at.size + n
+        part.records.push(record)
+    }
+    parts.push(move part)
+    parts
+}
+
+// ---------------------------------------------------------------------- log
+
+/// Number of live records (entry versions and deletion markers).
+pub fn VaultLog.len(log: VaultLog) -> u64 { log.records.len() }
+
+pub fn VaultLog.is_empty(log: VaultLog) -> bool { log.records.is_empty() }
+
+/// How much of the vault this copy has seen: every record it holds plus every
+/// record it knows was retired.
+pub fn VaultLog.version(log: VaultLog) -> u64 { log.records.len() + log.retired.len() }
+
+/// How many signed batches the retirements are held under.
+pub fn VaultLog.batch_count(log: VaultLog) -> u64 { log.batches.len() }
+
+/// Add a sealed record. `false` if the record was already retired.
+pub fn VaultLog.add(mut log: VaultLog, sealed: [u8]) -> bool {
+    let id = record_id(sealed)
+    if log.retired.contains(id) { return false }
+    log.records.insert(id, std.enc.hex_str(sealed))
+    true
+}
+
+pub fn VaultLog.summary(log: VaultLog) -> Summary {
+    let s = Summary {}
+    log.records.for_each { id, _ => let _ = s.records.insert(id.clone()) }
+    log.retired.for_each { id, _ => let _ = s.retired.insert(id.clone()) }
+    s
+}
+
+/// Everything we have that the device with `theirs` lacks.
+pub fn VaultLog.delta_for(log: VaultLog, theirs: Summary) -> Delta {
+    log.delta_where({ id => theirs.records.contains(id) || theirs.retired.contains(id) }, { id => theirs.retired.contains(id) })
+}
+
+/// The records the other device does not have (`has_record`: holds or retired
+/// it) and the retirements it does not have, with their batches.
+fn VaultLog.delta_where(log: VaultLog, has_record: |str| -> bool, has_retired: |str| -> bool) -> Delta {
+    let d = Delta {}
+    log.retired.for_each { id, value =>
+        if !has_retired(id) { d.retired.insert(id.clone(), value.clone()) }
+    }
+    // Each batch once: one can be named by every retirement there is.
+    let named = batches_named(d.retired)
+    log.batches.for_each { b, batch => if named.contains(b) { d.batches.insert(b.clone(), batch.clone()) } }
+    log.records.for_each { id, blob => if !has_record(id) { d.records.push(blob.clone()) } }
+    d
+}
+
+fn batches_named(retired: std.BTreeMap<str, str>) -> std.BTreeSet<str> {
+    let named: std.BTreeSet<str> = std.BTreeSet.new()
+    let last = ""
+    retired.for_each { _, value =>
+        if batch_of(value) is .Some(b) {
+            if last != b || last.is_empty() {
+                last = b.to_owned()
+                let _ = named.insert(last.clone())
+            }
+        }
+    }
+    named
+}
+
+/// Merge what another device sent. Retirements are only honoured if they
+/// carry a valid signature from an unlocked session of this vault; one bad
+/// signature or record rejects the whole delta and changes nothing.
+pub fn VaultLog.apply(mut log: VaultLog, vault: sync.vault.VaultPublic, delta: Delta) -> Applied fails { Error } {
+    let bad: Option<Error> = .None
+    delta.batches.for_each { b, batch =>
+        if bad.is_none() {
+            bad = try {
+                let m = batch_message(batch.ids)
+                if batch_id(m) != b { fail .BadRetirement }
+                if !log.batches.contains(b) { batch.verify(m, vault)? }
+                .None
+            } catch { e => .Some(e) }
+        }
+    }
+    if bad is .Some(e) { fail e }
+    // Every batch of the delta is checked now, and one held here was when it
+    // came: Rust's third refusal cannot be reached.
+    delta.retired.for_each { id, value =>
+        if bad.is_none() {
+            let good = match batch_of(value) {
+                .Some(b) => match delta.batches.get_view(b.to_owned()) {
+                    .Some(batch) => lists(batch.ids, id),
+                    .None => match log.batches.get_view(b.to_owned()) { .Some(batch) => lists(batch.ids, id), .None => false },
+                },
+                .None => false,
+            }
+            if !good { bad = .Some(.BadRetirement) }
+        }
+    }
+    if bad is .Some(e) { fail e }
+    let blobs: Vec<Vec<u8>> = Vec.with_capacity(delta.records.len())
+    for r in delta.records {
+        let b = unhex(r)
+        let .Some(blob) = move b else { fail MALFORMED }
+        blobs.push(move blob)
+    }
+    // Nothing fails from here on.
+    delta.batches.for_each { b, batch => if !log.batches.contains(b) { log.batches.insert(b.clone(), batch.clone()) } }
+    // A batch that also lists records retired here under a smaller one: they
+    // go under it, so the smaller ones can go. The bigger batch wins, then the
+    // greater id; but one over the most a batch should list only over none or
+    // another.
+    delta.batches.for_each { b, batch =>
+        for id in batch.ids {
+            let now = match log.retired.get_view(id) {
+                .Some(v) => match batch_of(v) { .Some(n) => n.to_owned(), .None => continue },
+                .None => continue,
+            }
+            if now == b { continue }
+            let smaller = match log.batches.get_view(now) {
+                .Some(held) => {
+                    let (mine, theirs) = (held.ids.len(), batch.ids.len())
+                    if theirs > BATCH_IDS && mine <= BATCH_IDS {
+                        false
+                    } else {
+                        mine < theirs || (mine == theirs && std.text.cmp(now, b) == .Less)
+                    }
+                },
+                .None => true,
+            }
+            if smaller { log.retired.insert(id.clone(), in_batch(b)) }
+        }
+    }
+    let applied = Applied {}
+    delta.retired.for_each { id, value =>
+        // One known here stays under the batch it has: what should move to a
+        // bigger one did, above.
+        let held = match log.retired.get_view(id) {
+            .Some(v) => match batch_of(v) { .Some(b) => log.batches.contains(b.to_owned()), .None => false },
+            .None => false,
+        }
+        if !held { log.retired.insert(id.clone(), value.clone()) }
+        if log.records.remove(id).is_some() { applied.records_retired = applied.records_retired + 1 }
+    }
+    for blob in blobs {
+        let id = record_id(blob)
+        if log.records.contains(id) || log.retired.contains(id) { continue }
+        log.records.insert(id, std.enc.hex_str(blob))
+        applied.records_added = applied.records_added + 1
+    }
+    if !delta.batches.is_empty() { log.drop_unnamed_batches() }
+    applied
+}
+
+/// Put right what cannot be so in a log no one damaged, once for each time a
+/// log is read. A record that does not match its name goes from that name and
+/// is filed under its own; a retirement whose signed batch is not here, does
+/// not list it or does not verify goes.
+fn VaultLog.mend(mut log: VaultLog, vault: sync.vault.VaultPublic) {
+    if log.mended { return }
+    log.mended = true
+    let misnamed: Vec<str> = []
+    log.records.for_each { id, blob =>
+        let good = match unhex(blob) { .Some(b) => record_id(b) == id, .None => false }
+        if !good { misnamed.push(id.clone()) }
+    }
+    for id in misnamed {
+        if log.records.remove(id) is .Some(blob) {
+            if unhex(blob) is .Some(b) { let _ = log.add(b) }
+        }
+    }
+    let proven = log.proven_retired(vault)
+    if proven.len() < log.retired.len() {
+        let kept: std.BTreeMap<str, str> = std.BTreeMap.new()
+        for id in proven { if log.retired.remove(id) is .Some(v) { kept.insert(id.clone(), v.clone()) } }
+        log.retired = kept
+    }
+    for id in proven { let _ = log.records.remove(id) }
+    log.drop_unnamed_batches()
+}
+
+/// The batches no retirement names go.
+fn VaultLog.drop_unnamed_batches(mut log: VaultLog) {
+    if log.batches.is_empty() { return }
+    let named = batches_named(log.retired)
+    let unnamed: Vec<str> = []
+    log.batches.for_each { b, _ => if !named.contains(b) { unnamed.push(b.clone()) } }
+    for b in unnamed { let _ = log.batches.remove(b) }
+}
+
+/// The retired records whose batch is held, lists them and is signed by the
+/// vault's retire key: what a merged batch may sign again. In order.
+fn VaultLog.proven_retired(log: VaultLog, vault: sync.vault.VaultPublic) -> Vec<str> {
+    let good: std.BTreeMap<str, bool> = std.BTreeMap.new()
+    let out: Vec<str> = []
+    log.retired.for_each { id, value =>
+        if batch_of(value) is .Some(name) {
+            let b = name.to_owned()
+            if log.batches.get_view(b) is .Some(batch) {
+                if lists(batch.ids, id) {
+                    let ok = match good.get_cloned(b) {
+                        .Some(known) => known,
+                        .None => {
+                            let m = batch_message(batch.ids)
+                            let holds = batch_id(m) == b && (try { batch.verify(m, vault)?; true } catch { _ => false })
+                            good.insert(b, holds)
+                            holds
+                        },
+                    }
+                    if ok { out.push(id.clone()) }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Two-way merge of two local logs. Convenience for tests and for devices that
+/// can see each other's files directly.
+pub fn VaultLog.merge_from(mut log: VaultLog, vault: sync.vault.VaultPublic, other: VaultLog) -> Applied fails { Error } {
+    log.apply(vault, other.delta_for(log.summary()))?
+}
+
+/// Retire `ids` with the retire key of `unlocked`: one batch for each
+/// `BATCH_IDS` of them, in the order of the ids. With more than
+/// `MERGE_BATCHES` batches held beyond the full ones, they are for every
+/// retired record, `ids` or none with them, and the batches they replace go.
+fn VaultLog.retire_all(mut log: VaultLog, vault: sync.vault.VaultPublic, unlocked: sync.vault.UnlockedVault, ids: [str])
+    needs { sync.vault.shares.Vc } fails { Error }
+{
+    let merge = log.batches.len() > MERGE_BATCHES + log.retired.len() / BATCH_IDS
+    if ids.len() == 0 && !merge { return }
+    let sorted: Vec<str> = ids.to_vec()
+    if merge { for id in log.proven_retired(vault) { sorted.push(id.clone()) } }
+    sorted.sort_by { a, b => std.text.cmp(a, b) }
+    sorted.dedup()
+    let at: u64 = 0
+    while at < sorted.len() {
+        let to = std.num.min(at + BATCH_IDS, sorted.len())
+        let list = sorted[at..to]
+        let m = batch_message(list)
+        let sig = try { unlocked.sign_retirement(m.view_of())? } catch { e => { fail .Vault { e } } }
+        let der: [u8; 104] = [0; 104]
+        // It fails for numbers out of range: a signature just made has none.
+        let n = try { sync.vault.shares.p384.der_of_sig(sig.ec, mut der)? } catch { _ => { fail .Vault { e: .Upstream } } }
+        let b = batch_id(m)
+        for id in list {
+            let _ = log.records.remove(id)
+            log.retired.insert(id.clone(), in_batch(b))
+        }
+        log.batches.insert(b, Batch { ids: list.to_vec(), ec: std.enc.hex_str(der[0..n]), pq: std.enc.hex_str(sig.pq) })
+        at = to
+    }
+    if merge { log.drop_unnamed_batches() }
+}

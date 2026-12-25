@@ -1,0 +1,156 @@
+// EXPERIMENT, not shipped (reports/crypto/sync.md).
+//
+// vulti-core's sync.rs: a summary and a delta as bytes for the wire. As JSON
+// every id, record and signature is hex, twice its size. Packing loses
+// nothing: what cannot be packed without loss (an id that is not 32 bytes of
+// lowercase hex, a retirement that names no batch) is not packed at all.
+//
+// Public data, VARIABLE TIME.
+namespace sync
+
+/// First byte of a packed summary. JSON starts with `{`.
+pub const PACKED_SUMMARY: u8 = 0xb1
+/// First byte of a packed delta.
+pub const PACKED_DELTA: u8 = 0xb2
+
+/// The bytes of lowercase hex, at the end of `out`. False: it is not that
+/// (and what is in `out` is of no use any more).
+fn put_unhex(mut out: Vec<u8>, hex: [u8]) -> bool {
+    if hex.len() % 2 != 0 { return false }
+    let bad: u8 = 0
+    let _ = out.write_spare_u8(hex.len() / 2) { mut w =>
+        for i in 0..hex.len() / 2 {
+            let (a, b) = (LOWER[hex[2 * i].to_u64()], LOWER[hex[2 * i + 1].to_u64()])
+            bad = bad | a | b
+            w.push((a << 4) | (b & 15))
+        }
+    }
+    bad < 16
+}
+
+/// What each byte is as a digit of lowercase hex; 255: none.
+const LOWER: [u8; 256] = lower_digits()
+
+fn lower_digits() -> [u8; 256] {
+    let t: [u8; 256] = [255; 256]
+    for i in 0..10u64 { t[48 + i] = i.to_u8() }
+    for i in 0..6u64 { t[97 + i] = (10 + i).to_u8() }
+    t
+}
+
+fn put_id(mut out: Vec<u8>, id: [u8]) -> bool { id.len() == 64 && put_unhex(mut out, id) }
+
+fn put_bytes(mut out: Vec<u8>, hex: [u8]) -> bool {
+    if hex.len() / 2 > 4294967295 { return false }
+    out.push_u32_be((hex.len() / 2).to_u32())
+    put_unhex(mut out, hex)
+}
+
+/// Reads packed bytes; every read is checked against what is left.
+struct Packed { b: [u8], at: u64 }
+
+fn Packed.take(mut p: Packed, n: u64) -> Option<[u8]> from { p } {
+    if n > p.b.len() - p.at { return .None }
+    p.at = p.at + n
+    .Some(p.b[p.at - n..p.at])
+}
+
+fn Packed.count(mut p: Packed) -> Option<u64> {
+    if p.b.len() - p.at < 4 { return .None }
+    p.at = p.at + 4
+    .Some(std.bytes.load_u32_be(p.b, p.at - 4).to_u64())
+}
+
+fn Packed.id(mut p: Packed) -> Option<str> { .Some(std.enc.hex_str(p.take(32)?)) }
+
+fn Packed.bytes(mut p: Packed) -> Option<str> {
+    let n = p.count()?
+    .Some(std.enc.hex_str(p.take(n)?))
+}
+
+fn Packed.is_at_end(p: Packed) -> bool { p.at == p.b.len() }
+
+/// `PACKED_SUMMARY`, the count of records (4 bytes, big-endian) and their ids
+/// (32 bytes each, in order), then the same for the retired. None: an id is
+/// not 32 bytes of lowercase hex.
+pub fn Summary.pack(s: Summary) -> Option<Vec<u8>> {
+    let out: Vec<u8> = Vec.with_capacity(9 + 32 * (s.records.len() + s.retired.len()))
+    out.push_byte(PACKED_SUMMARY)
+    let good = true
+    if s.records.len() > 4294967295 || s.retired.len() > 4294967295 { return .None }
+    out.push_u32_be(s.records.len().to_u32())
+    s.records.for_each { id => good = good && put_id(mut out, id) }
+    out.push_u32_be(s.retired.len().to_u32())
+    s.retired.for_each { id => good = good && put_id(mut out, id) }
+    if good { .Some(out) } else { .None }
+}
+
+/// None: malformed.
+fn unpacked_summary(packed: [u8]) -> Option<Summary> {
+    let p = Packed { b: packed, at: 0 }
+    if p.take(1)?[0] != PACKED_SUMMARY { return .None }
+    let s = Summary {}
+    for _ in 0..p.count()? { let _ = s.records.insert(p.id()?) }
+    for _ in 0..p.count()? { let _ = s.retired.insert(p.id()?) }
+    if p.is_at_end() { .Some(s) } else { .None }
+}
+
+pub fn Summary.unpack(packed: [u8]) -> Summary fails { Error } {
+    let s = unpacked_summary(packed)
+    let .Some(x) = move s else { fail MALFORMED }
+    x
+}
+
+/// `PACKED_DELTA`, then three lists, each a count (4 bytes, big-endian) and
+/// its items: the records (a length, 4 bytes, and the record); the retirements
+/// (the record's id and its batch's id, 32 bytes each); the batches (its id,
+/// the count of its ids and the ids, then its two signatures, each a length
+/// and the bytes). None: something in it is not what that can hold.
+pub fn Delta.pack(d: Delta) -> Option<Vec<u8>> {
+    let room: u64 = 13 + 64 * d.retired.len()
+    for r in d.records { room = room + 4 + r.len() / 2 }
+    d.batches.for_each { _, b => room = room + 44 + 32 * b.ids.len() + (b.ec.len() + b.pq.len()) / 2 }
+    let out: Vec<u8> = Vec.with_capacity(room)
+    out.push_byte(PACKED_DELTA)
+    out.push_u32_be(d.records.len().to_u32())
+    for r in d.records { if !put_bytes(mut out, r) { return .None } }
+    let good = true
+    out.push_u32_be(d.retired.len().to_u32())
+    d.retired.for_each { id, value =>
+        good = good && put_id(mut out, id) && match batch_of(value) { .Some(b) => put_id(mut out, b), .None => false }
+    }
+    if !good { return .None }
+    out.push_u32_be(d.batches.len().to_u32())
+    d.batches.for_each { b, batch =>
+        good = good && put_id(mut out, b)
+        out.push_u32_be(batch.ids.len().to_u32())
+        for id in batch.ids { good = good && put_id(mut out, id) }
+        good = good && put_bytes(mut out, batch.ec) && put_bytes(mut out, batch.pq)
+    }
+    if good { .Some(out) } else { .None }
+}
+
+fn unpacked_delta(packed: [u8]) -> Option<Delta> {
+    let p = Packed { b: packed, at: 0 }
+    if p.take(1)?[0] != PACKED_DELTA { return .None }
+    let d = Delta {}
+    for _ in 0..p.count()? { d.records.push(p.bytes()?) }
+    for _ in 0..p.count()? {
+        let id = p.id()?
+        d.retired.insert(id, in_batch(p.id()?))
+    }
+    for _ in 0..p.count()? {
+        let b = p.id()?
+        let ids: Vec<str> = []
+        for _ in 0..p.count()? { ids.push(p.id()?) }
+        let ec = p.bytes()?
+        d.batches.insert(b, Batch { ids, ec, pq: p.bytes()? })
+    }
+    if p.is_at_end() { .Some(d) } else { .None }
+}
+
+pub fn Delta.unpack(packed: [u8]) -> Delta fails { Error } {
+    let d = unpacked_delta(packed)
+    let .Some(x) = move d else { fail MALFORMED }
+    x
+}

@@ -1,0 +1,186 @@
+// EXPERIMENT, not shipped (reports/crypto/sync.md).
+//
+// vulti-core's sync.rs: what a device holds, small. A Golomb-coded set of
+// short salted hashes of the ids, about 14 bits a record. The other side sends
+// every record whose hash is not in it.
+//
+// Public data, VARIABLE TIME.
+namespace sync
+
+/// First byte of a sketch.
+pub const SKETCH: u8 = 0xb3
+/// Bits of each hash below the Golomb quotient.
+const SKETCH_BITS: u64 = 12
+const SKETCH_DST: [u8] = b"vulti/sketch/v1"
+const FINGERPRINT_DST: [u8] = b"vulti/log-fingerprint/v1"
+
+/// What a device holds, as `VaultLog.sketch` makes it.
+@derive(Eq) pub struct Sketch {
+    priv salt: [u8; 16],
+    priv fingerprint: [u8; 32],
+    /// The items' hashes, one for each, each below `n << SKETCH_BITS`, sorted
+    /// (two items may share one).
+    priv hashes: Vec<u64>,
+    /// Items hashed (records and retirements).
+    priv n: u32,
+}
+
+/// The tags of a sketch's items: a record, and a retirement.
+const HELD: u8 = 'r'
+const GONE: u8 = 't'
+
+fn sketch_hash(salt: [u8; 16], tag: u8, id: str, n: u32) -> u64 {
+    let h = std.crypto.Sha256.new()
+    h.update(SKETCH_DST)
+    h.update(salt)
+    let t: [u8; 1] = [tag]
+    h.update(t)
+    h.update(id)
+    std.u64.mul_hi(std.bytes.load_u64_be(h.finish(), 0), n.to_u64() << SKETCH_BITS)
+}
+
+/// The fingerprint of the log it was made from (`VaultLog.fingerprint`).
+pub fn Sketch.fingerprint(s: Sketch) -> [u8; 32] { s.fingerprint }
+
+/// Whether the log it was made from may hold this item (it surely does not
+/// when false).
+fn Sketch.may_hold(s: Sketch, tag: u8, id: str) -> bool {
+    if s.n == 0 { return false }
+    let h = sketch_hash(s.salt, tag, id, s.n)
+    let (from, to) = (0u64, s.hashes.len())
+    while from < to {
+        let mid = from + (to - from) / 2
+        if s.hashes[mid] < h { from = mid + 1 } else { to = mid }
+    }
+    from < s.hashes.len() && s.hashes[from] == h
+}
+
+/// Bits, the first the most significant of its byte.
+struct Bits { out: Vec<u8>, acc: u64, used: u64 }
+
+/// The low `n` bits of `x`, at most 32.
+@overflow(wrap)
+fn Bits.put(mut b: Bits, x: u64, n: u64) {
+    b.acc = (b.acc << n) | x
+    b.used = b.used + n
+    while b.used >= 8 {
+        b.used = b.used - 8
+        b.out.push_byte((b.acc >> b.used).to_u8())
+    }
+}
+
+/// `SKETCH`, the salt (16 bytes), the fingerprint (32), the count of items
+/// (4, big-endian), then a hash for each item, Golomb-Rice coded in order:
+/// each gap from the one before (the first from 0) as its quotient by 2^12 in
+/// unary (that many 1 bits, then a 0) and its last 12 bits, most significant
+/// bit first, and 0 bits to the end of the last byte.
+pub fn Sketch.pack(s: Sketch) -> Vec<u8> {
+    let out: Vec<u8> = Vec.with_capacity(53 + s.hashes.len() * 2)
+    out.push_byte(SKETCH)
+    out.push_bytes(s.salt)
+    out.push_bytes(s.fingerprint)
+    out.push_u32_be(s.hashes.len().to_u32())
+    let b = Bits { out, acc: 0, used: 0 }
+    let last: u64 = 0
+    for h in s.hashes {
+        let gap = h - last
+        last = h
+        let q = gap >> SKETCH_BITS
+        while q >= 16 {
+            b.put(65535, 16)
+            q = q - 16
+        }
+        b.put((1u64 << q) - 1, q)
+        // The 0 bit, then the last 12.
+        b.put(gap & 4095, SKETCH_BITS + 1)
+    }
+    if b.used > 0 { b.put(0, 8 - b.used) }
+    let Bits { out, acc: _, used: _ } = move b
+    out
+}
+
+fn unpacked_sketch(packed: [u8]) -> Option<Sketch> {
+    let p = Packed { b: packed, at: 0 }
+    if p.take(1)?[0] != SKETCH { return .None }
+    let salt: [u8; 16] = [0; 16]
+    let _ = std.slice.copy_bytes(mut salt, p.take(16)?)
+    let fingerprint: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut fingerprint, p.take(32)?)
+    let n = p.count()?
+    let data = packed[p.at..packed.len()]
+    // Every hash takes at least 13 bits: a count beyond that is malformed.
+    if n * (SKETCH_BITS + 1) > data.len() * 8 { return .None }
+    let range = n << SKETCH_BITS
+    let hashes: Vec<u64> = Vec.with_capacity(n)
+    let last: u64 = 0
+    let at: u64 = 0
+    let bits = data.len() * 8
+    for _ in 0..n {
+        let q: u64 = 0
+        loop {
+            if at >= bits { return .None }
+            let one = (data[at / 8] >> (7 - at % 8).to_u8()) & 1
+            at = at + 1
+            if one == 0 { break }
+            q = q + 1
+            if q > n { return .None }
+        }
+        if bits - at < SKETCH_BITS { return .None }
+        // The three bytes that the 12 bits lie in, at most.
+        let from = at / 8
+        let w: u64 = 0
+        for i in 0..3 { w = (w << 8) | (if from + i < data.len() { data[from + i].to_u64() } else { 0 }) }
+        let r = (w >> (12 - at % 8)) & 4095
+        at = at + SKETCH_BITS
+        let h = last + ((q << SKETCH_BITS) | r)
+        // Sorted, in range.
+        if h >= range { return .None }
+        hashes.push(h)
+        last = h
+    }
+    // Only the padding of the last byte may follow, as 0 bits.
+    if data.len() != (at + 7) / 8 { return .None }
+    if at % 8 != 0 && data[at / 8].to_u64() & (255u64 >> (at % 8)) != 0 { return .None }
+    .Some(Sketch { salt, fingerprint, hashes, n: n.to_u32() })
+}
+
+pub fn Sketch.unpack(packed: [u8]) -> Sketch fails { Error } {
+    let s = unpacked_sketch(packed)
+    let .Some(x) = move s else { fail MALFORMED }
+    x
+}
+
+/// The whole log in 32 bytes: two copies that hold the same records and
+/// retirements give the same one, any difference another.
+pub fn VaultLog.fingerprint(log: VaultLog) -> [u8; 32] {
+    let h = std.crypto.Sha256.new()
+    h.update(FINGERPRINT_DST)
+    let (held, gone): ([u8; 1], [u8; 1]) = ([HELD], [GONE])
+    log.records.for_each { id, _ =>
+        h.update(held)
+        h.update(id)
+    }
+    log.retired.for_each { id, _ =>
+        h.update(gone)
+        h.update(id)
+    }
+    h.finish()
+}
+
+/// What this copy holds, in about 14 bits a record, under `salt` (random, a
+/// new one for each sketch).
+pub fn VaultLog.sketch(log: VaultLog, salt: [u8; 16]) -> Sketch {
+    let n = (log.records.len() + log.retired.len()).to_u32()
+    let hashes: Vec<u64> = Vec.with_capacity(n.to_u64())
+    log.records.for_each { id, _ => hashes.push(sketch_hash(salt, HELD, id, n)) }
+    log.retired.for_each { id, _ => hashes.push(sketch_hash(salt, GONE, id, n)) }
+    // Two items may hash the same: both stay, so the count is the range's.
+    hashes.sort()
+    Sketch { salt, fingerprint: log.fingerprint(), hashes, n }
+}
+
+/// What the device whose sketch this is surely lacks: as `delta_for`, each
+/// record and retirement it does not seem to hold.
+pub fn VaultLog.delta_for_sketch(log: VaultLog, theirs: Sketch) -> Delta {
+    log.delta_where({ id => theirs.may_hold(HELD, id) || theirs.may_hold(GONE, id) }, { id => theirs.may_hold(GONE, id) })
+}

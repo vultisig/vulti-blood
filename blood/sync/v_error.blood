@@ -1,0 +1,67 @@
+// A COPY of blood/vault/error.blood (harness-sync/sync-copies.sh): edit the source.
+// EXPERIMENT, not shipped (reports/crypto/vault.md).
+//
+// The errors of vulti-core's error.rs that vault.rs gives, its own and those
+// of the modules it calls, and three that only Blood has.
+namespace sync.vault
+
+@derive(Copy, Eq, Show) pub enum Error {
+    /// device id must be non-zero and unique
+    BadDeviceId,
+    /// invalid curve point
+    BadPoint,
+    /// partial unlock from device {0} failed verification
+    BadPartial { device: u8 },
+    /// partial unlock is from a different share epoch
+    EpochMismatch,
+    /// not enough devices: need {need}, have {have}
+    NotEnoughDevices { need: u64, have: u64 },
+    /// sealed data is malformed
+    Malformed,
+    /// decryption failed
+    Decrypt,
+    /// invalid one-time-code secret or otpauth URI
+    BadOtpauth,
+    /// this backup is from another vault, or it was changed
+    OtherVault,
+    /// device key operation failed
+    DeviceKey,
+    /// Not Rust's: the source of random bytes failed. (Rust's panics.)
+    NoRandom,
+    /// Not Rust's: the caller's room is too small.
+    Room,
+    /// Not Rust's: a module behind `Up` gave an answer it cannot give.
+    Upstream,
+}
+
+/// An error as a number below zero: how `Up` and the harness's seam give one.
+pub fn Error.code(e: Error) -> i64 {
+    match e {
+        .Malformed => -111,
+        .Decrypt => -112,
+        .OtherVault => -115,
+        .BadOtpauth => -116,
+        .EpochMismatch => -117,
+        .BadPoint => -121,
+        .BadDeviceId => -131,
+        .NoRandom => -140,
+        .DeviceKey => -141,
+        .Room => -102,
+        .Upstream => -103,
+        .BadPartial { device } => -1000 - device.to_i64(),
+        .NotEnoughDevices { need, have } => -10000 - (need * 256 + have).to_i64(),
+    }
+}
+
+pub fn Error.of_code(c: i64) -> Error {
+    if c <= -10000 {
+        let n = (-10000 - c).to_u64()
+        return .NotEnoughDevices { need: n / 256, have: n % 256 }
+    }
+    if c <= -1000 && c >= -1255 { return .BadPartial { device: (-1000 - c).to_u8() } }
+    for e in [Error.Malformed, Error.Decrypt, Error.OtherVault, Error.BadOtpauth, Error.EpochMismatch,
+              Error.BadPoint, Error.BadDeviceId, Error.NoRandom, Error.DeviceKey, Error.Room] {
+        if e.code() == c { return e }
+    }
+    .Upstream
+}

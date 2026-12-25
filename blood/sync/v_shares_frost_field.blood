@@ -1,0 +1,278 @@
+// A COPY of blood/shares/frost_field.blood (harness-sync/sync-copies.sh): edit the source.
+// A COPY of blood/frost/field.blood (harness-shares/sync-copies.sh): edit there.
+// EXPERIMENT, not shipped (reports/crypto/frost.md).
+//
+// The field of integers mod p = 2^255 - 19, as five limbs of 51 bits.
+//
+// A limb may run over 51 bits between operations. The bounds are those of
+// curve25519-dalek's 64-bit backend: `mul`, `square` and `reduce` give limbs
+// below 2^52; `add` reduces nothing; `mul` and `square` take limbs below
+// 2^54. Every sum that is multiplied in this package is a sum of at most
+// two results of `mul`/`reduce`, so below 2^53.
+//
+// CONSTANT TIME: no function here branches on, indexes by or divides by a
+// limb. The only loops run a count fixed in the source. Choices are masks.
+namespace sync.vault.shares.frost.field
+
+const M51: u64 = 0x7ffffffffffff
+
+@derive(Copy) pub struct Fe { a0: u64, a1: u64, a2: u64, a3: u64, a4: u64 }
+
+pub fn zero() -> Fe { Fe { a0: 0, a1: 0, a2: 0, a3: 0, a4: 0 } }
+pub fn one() -> Fe { Fe { a0: 1, a1: 0, a2: 0, a3: 0, a4: 0 } }
+
+/// d = -121665/121666, of the curve -x^2 + y^2 = 1 + d x^2 y^2.
+pub fn d() -> Fe { Fe { a0: 0x34dca135978a3, a1: 0x1a8283b156ebd, a2: 0x5e7a26001c029, a3: 0x739c663a03cbb, a4: 0x52036cee2b6ff } }
+pub fn d2() -> Fe { Fe { a0: 0x69b9426b2f159, a1: 0x35050762add7a, a2: 0x3cf44c0038052, a3: 0x6738cc7407977, a4: 0x2406d9dc56dff } }
+/// A square root of -1: 2^((p-1)/4).
+pub fn sqrt_m1() -> Fe { Fe { a0: 0x61b274a0ea0b0, a1: 0xd5a5fc8f189d, a2: 0x7ef5e9cbd0c60, a3: 0x78595a6804c9e, a4: 0x2b8324804fc1d } }
+
+/// Carries each limb's overflow into the next: limbs below 2^52 after.
+@inline @overflow(wrap)
+pub fn reduce(x: Fe) -> Fe {
+    let c0 = x.a0 >> 51
+    let c1 = x.a1 >> 51
+    let c2 = x.a2 >> 51
+    let c3 = x.a3 >> 51
+    let c4 = x.a4 >> 51
+    Fe {
+        a0: (x.a0 & M51) + c4 * 19,
+        a1: (x.a1 & M51) + c0,
+        a2: (x.a2 & M51) + c1,
+        a3: (x.a3 & M51) + c2,
+        a4: (x.a4 & M51) + c3,
+    }
+}
+
+@inline @overflow(wrap)
+pub fn add(x: Fe, y: Fe) -> Fe {
+    Fe { a0: x.a0 + y.a0, a1: x.a1 + y.a1, a2: x.a2 + y.a2, a3: x.a3 + y.a3, a4: x.a4 + y.a4 }
+}
+
+/// x - y, as x + 16p - y: `y`'s limbs below 2^54.
+@inline @overflow(wrap)
+pub fn sub(x: Fe, y: Fe) -> Fe {
+    reduce(Fe {
+        a0: (x.a0 + 36028797018963664) - y.a0,
+        a1: (x.a1 + 36028797018963952) - y.a1,
+        a2: (x.a2 + 36028797018963952) - y.a2,
+        a3: (x.a3 + 36028797018963952) - y.a3,
+        a4: (x.a4 + 36028797018963952) - y.a4,
+    })
+}
+
+@inline
+pub fn neg(x: Fe) -> Fe { sub(zero(), x) }
+
+/// acc + a*b, in 128 bits.
+@inline(always) @overflow(wrap)
+fn mac(acc: std.u64.Wide, a: u64, b: u64) -> std.u64.Wide {
+    let lo = a * b
+    let hi = std.u64.mul_hi(a, b)
+    let s = acc.lo + lo
+    // The carry out of the low word, with no branch.
+    let c = ((acc.lo & lo) | ((acc.lo | lo) & (s ^ 0xffffffffffffffff))) >> 63
+    std.u64.Wide { lo: s, hi: acc.hi + hi + c }
+}
+
+@inline(always) @overflow(wrap)
+fn prod(a: u64, b: u64) -> std.u64.Wide {
+    std.u64.Wide { lo: a * b, hi: std.u64.mul_hi(a, b) }
+}
+
+/// acc + c, for a 64-bit c.
+@inline(always) @overflow(wrap)
+fn addw(acc: std.u64.Wide, c: u64) -> std.u64.Wide {
+    let s = acc.lo + c
+    let k = ((acc.lo & c) | ((acc.lo | c) & (s ^ 0xffffffffffffffff))) >> 63
+    std.u64.Wide { lo: s, hi: acc.hi + k }
+}
+
+/// The bits of `w` from 51 up, which fit 64 bits for the sums of `mul`.
+@inline(always) @overflow(wrap)
+fn hi51(w: std.u64.Wide) -> u64 { (w.lo >> 51) | (w.hi << 13) }
+
+@overflow(wrap)
+pub fn mul(x: Fe, y: Fe) -> Fe {
+    let b1 = y.a1 * 19
+    let b2 = y.a2 * 19
+    let b3 = y.a3 * 19
+    let b4 = y.a4 * 19
+    let c0 = mac(mac(mac(mac(prod(x.a0, y.a0), x.a4, b1), x.a3, b2), x.a2, b3), x.a1, b4)
+    let c1 = mac(mac(mac(mac(prod(x.a1, y.a0), x.a0, y.a1), x.a4, b2), x.a3, b3), x.a2, b4)
+    let c2 = mac(mac(mac(mac(prod(x.a2, y.a0), x.a1, y.a1), x.a0, y.a2), x.a4, b3), x.a3, b4)
+    let c3 = mac(mac(mac(mac(prod(x.a3, y.a0), x.a2, y.a1), x.a1, y.a2), x.a0, y.a3), x.a4, b4)
+    let c4 = mac(mac(mac(mac(prod(x.a4, y.a0), x.a3, y.a1), x.a2, y.a2), x.a1, y.a3), x.a0, y.a4)
+    carry(c0, c1, c2, c3, c4)
+}
+
+@inline(always) @overflow(wrap)
+fn carry(c0: std.u64.Wide, c1: std.u64.Wide, c2: std.u64.Wide, c3: std.u64.Wide, c4: std.u64.Wide) -> Fe {
+    let d1 = addw(c1, hi51(c0))
+    let d2 = addw(c2, hi51(d1))
+    let d3 = addw(c3, hi51(d2))
+    let d4 = addw(c4, hi51(d3))
+    let o0 = (c0.lo & M51) + hi51(d4) * 19
+    Fe {
+        a0: o0 & M51,
+        a1: (d1.lo & M51) + (o0 >> 51),
+        a2: d2.lo & M51,
+        a3: d3.lo & M51,
+        a4: d4.lo & M51,
+    }
+}
+
+@overflow(wrap)
+pub fn square(x: Fe) -> Fe {
+    let a3_19 = x.a3 * 19
+    let a4_19 = x.a4 * 19
+    let t0 = x.a0 * 2
+    let t1 = x.a1 * 2
+    let t2 = x.a2 * 2
+    let c0 = mac(mac(prod(x.a0, x.a0), t1, a4_19), t2, a3_19)
+    let c1 = mac(mac(prod(x.a3, a3_19), t0, x.a1), t2, a4_19)
+    let c2 = mac(mac(prod(x.a1, x.a1), t0, x.a2), x.a4 * 2, a3_19)
+    let c3 = mac(mac(prod(x.a4, a4_19), t0, x.a3), t1, x.a2)
+    let c4 = mac(mac(prod(x.a2, x.a2), t0, x.a4), t1, x.a3)
+    carry(c0, c1, c2, c3, c4)
+}
+
+/// x^(2^k), k >= 1 and fixed by the caller's source.
+pub fn pow2k(x: Fe, k: u64) -> Fe {
+    let r = square(x)
+    for _ in 1..k { r = square(r) }
+    r
+}
+
+/// (x^(2^250 - 1), x^11)
+fn pow22501(a: Fe) -> (Fe, Fe) {
+    let t0 = square(a)
+    let t1 = pow2k(t0, 2)
+    let t2 = mul(a, t1)
+    let t3 = mul(t0, t2)
+    let t4 = square(t3)
+    let t5 = mul(t2, t4)
+    let t6 = pow2k(t5, 5)
+    let t7 = mul(t6, t5)
+    let t8 = pow2k(t7, 10)
+    let t9 = mul(t8, t7)
+    let t10 = pow2k(t9, 20)
+    let t11 = mul(t10, t9)
+    let t12 = pow2k(t11, 10)
+    let t13 = mul(t12, t7)
+    let t14 = pow2k(t13, 50)
+    let t15 = mul(t14, t13)
+    let t16 = pow2k(t15, 100)
+    let t17 = mul(t16, t15)
+    let t18 = pow2k(t17, 50)
+    let t19 = mul(t18, t13)
+    (t19, t3)
+}
+
+/// x^(p-2): 1/x, and 0 for 0.
+pub fn invert(x: Fe) -> Fe {
+    let (t19, t3) = pow22501(x)
+    mul(pow2k(t19, 5), t3)
+}
+
+/// x^((p-5)/8)
+fn pow_p58(x: Fe) -> Fe {
+    let (t19, _) = pow22501(x)
+    mul(x, pow2k(t19, 2))
+}
+
+/// The 32 bytes of x mod p, little-endian: the one canonical encoding.
+@overflow(wrap)
+pub fn encode(x: Fe, mut out: [u8; 32]) {
+    let r = reduce(x)
+    // q = 1 when r >= p: the carry of r + 19 out of bit 255.
+    let q = (r.a0 + 19) >> 51
+    q = (r.a1 + q) >> 51
+    q = (r.a2 + q) >> 51
+    q = (r.a3 + q) >> 51
+    q = (r.a4 + q) >> 51
+    let l0 = r.a0 + 19 * q
+    let l1 = r.a1 + (l0 >> 51)
+    l0 = l0 & M51
+    let l2 = r.a2 + (l1 >> 51)
+    l1 = l1 & M51
+    let l3 = r.a3 + (l2 >> 51)
+    l2 = l2 & M51
+    let l4 = r.a4 + (l3 >> 51)
+    l3 = l3 & M51
+    l4 = l4 & M51
+    std.bytes.store_u64_le_slice(mut out, 0, l0 | (l1 << 51))
+    std.bytes.store_u64_le_slice(mut out, 8, (l1 >> 13) | (l2 << 38))
+    std.bytes.store_u64_le_slice(mut out, 16, (l2 >> 26) | (l3 << 25))
+    std.bytes.store_u64_le_slice(mut out, 24, (l3 >> 39) | (l4 << 12))
+}
+
+/// The field element of 32 bytes, as curve25519-dalek reads them: bit 255
+/// is ignored, and a value of p or more is taken mod p (not refused).
+@overflow(wrap)
+pub fn decode(b: [u8; 32]) -> Fe {
+    let w0 = std.bytes.load_u64_le(b, 0)
+    let w1 = std.bytes.load_u64_le(b, 8)
+    let w2 = std.bytes.load_u64_le(b, 16)
+    let w3 = std.bytes.load_u64_le(b, 24)
+    Fe {
+        a0: w0 & M51,
+        a1: ((w0 >> 51) | (w1 << 13)) & M51,
+        a2: ((w1 >> 38) | (w2 << 26)) & M51,
+        a3: ((w2 >> 25) | (w3 << 39)) & M51,
+        a4: (w3 >> 12) & M51,
+    }
+}
+
+/// All ones when x == y mod p, else zero.
+@overflow(wrap)
+pub fn eq_mask(x: Fe, y: Fe) -> u64 {
+    let a: [u8; 32] = [0; 32]
+    let b: [u8; 32] = [0; 32]
+    encode(x, mut a)
+    encode(y, mut b)
+    let acc: u64 = 0
+    for i in 0..4 { acc = acc | (std.bytes.load_u64_le(a, 8 * i) ^ std.bytes.load_u64_le(b, 8 * i)) }
+    0 - std.crypto.ct_is_zero_u64(acc)
+}
+
+pub fn is_zero_mask(x: Fe) -> u64 { eq_mask(x, zero()) }
+
+/// All ones when the canonical x is odd ("negative"), else zero.
+@overflow(wrap)
+pub fn neg_mask(x: Fe) -> u64 {
+    let a: [u8; 32] = [0; 32]
+    encode(x, mut a)
+    0 - (a[0].to_u64() & 1)
+}
+
+/// x where `mask` is all ones, y where it is zero.
+@inline @overflow(wrap)
+pub fn select(mask: u64, x: Fe, y: Fe) -> Fe {
+    let n = mask ^ 0xffffffffffffffff
+    Fe {
+        a0: (x.a0 & mask) | (y.a0 & n),
+        a1: (x.a1 & mask) | (y.a1 & n),
+        a2: (x.a2 & mask) | (y.a2 & n),
+        a3: (x.a3 & mask) | (y.a3 & n),
+        a4: (x.a4 & mask) | (y.a4 & n),
+    }
+}
+
+/// curve25519-dalek's `sqrt_ratio_i`: (all ones, +sqrt(u/v)) when u/v is a
+/// square; (all ones, 0) when u is 0; (0, 0) when v is 0 and u is not;
+/// (0, +sqrt(i*u/v)) when u/v is not a square. "+" is the even root.
+pub fn sqrt_ratio_i(u: Fe, v: Fe) -> (u64, Fe) {
+    let v3 = mul(square(v), v)
+    let v7 = mul(square(v3), v)
+    let r = mul(mul(u, v3), pow_p58(mul(u, v7)))
+    let check = mul(v, square(r))
+    let i = sqrt_m1()
+    let correct = eq_mask(check, u)
+    let nu = neg(u)
+    let flipped = eq_mask(check, nu)
+    let flipped_i = eq_mask(check, mul(nu, i))
+    r = select(flipped | flipped_i, mul(i, r), r)
+    r = select(neg_mask(r), neg(r), r)
+    (correct | flipped, r)
+}

@@ -1,64 +1,57 @@
 #!/bin/sh
 # blood/sync stands on other Blood packages as COPIES in namespaces of its own
 # (Blood takes no path out of a package). The sources are read-only here: edit
-# them there, then run this. Where a copy is CHANGED (merge, login_page: the
-# align-core core moved since their pins), the change is a sed line below and
-# is listed in reports/crypto/sync.md.
+# them there, then run this.
 #
 #   harness-sync/sync-copies.sh           write the copies
 #   harness-sync/sync-copies.sh --check   say which differ, and fail
+#
+# blood/vault's own files, and all that blood/vault copies, go under
+# `sync.vault`. The second are made from the packages they come from (shares
+# with its P-384 and its JSON reader, seal3, vault3, pqid, merge, sites...) by
+# the rules of harness-vault/sync-copies.sh, which is run here into a folder
+# of its own: so there is one list of rules, and a source changed since
+# blood/vault was synced shows here too. login_page is CHANGED by
+# login_page_patch.py (its Blood source is of an older Rust).
 set -eu
 cd "$(dirname "$0")/.."
 check=${1:-}
 bad=0
+d=blood/sync
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
 put() {
     # $1 source, $2 copy; the copy's text on stdin
-    { printf '// A COPY of %s (harness-sync/sync-copies.sh): edit the source.\n' "$1"; cat; } > "$2.new"
+    { printf '// A COPY of %s (harness-sync/sync-copies.sh): edit the source.\n' "$1"; cat; } > "$tmp/new"
+    touch "$tmp/made/$(basename "$2")"
     if [ "$check" = --check ]; then
-        cmp -s "$2.new" "$2" || { echo "sync-copies: $2 is not a copy of $1" >&2; bad=1; }
-        rm "$2.new"
+        cmp -s "$tmp/new" "$2" || { echo "sync-copies: $2 is not a copy of $1" >&2; bad=1; }
     else
-        mv "$2.new" "$2"
+        cp "$tmp/new" "$2"
     fi
 }
-d=blood/sync
-sed -e 's/^namespace sjson$/namespace sync.sjson/' blood/sjson/sjson.blood | put blood/sjson/sjson.blood $d/sjson.blood
-sed -e 's/^namespace merge\.entry$/namespace sync.entry/' -e 's/merge\.sjson\./sync.sjson./g; s/merge\.entry\./sync.entry./g' \
-    blood/merge/entry.blood | put blood/merge/entry.blood $d/entry.blood
-sed -e 's/^namespace merge\.activity$/namespace sync.activity/' blood/merge/activity.blood | put blood/merge/activity.blood $d/activity.blood
-# merge.blood, CHANGED: `combine` asks sync.sites (align-core's sites.rs, the
-# Psl service) for the alternate sites, where the pin's asked quick.rs through
-# a list of domains passed in; `is_app_record` is pub(crate) in align-core.
-sed -e 's/^namespace merge$/namespace sync.merge/' \
-    -e 's/merge\.entry\./sync.entry./g; s/merge\.activity\./sync.activity./g' \
-    -e 's/^pub fn combine(logins: \[sync\.entry\.Entry\], domains: \[merge\.quick\.Domain\]) -> Option<sync\.entry\.Entry>$/pub fn combine(logins: [sync.entry.Entry]) -> Option<sync.entry.Entry> needs { sync.sites.Psl }/' \
-    -e '/^    fails { merge\.quick\.UnknownDomain }$/d' \
-    -e 's/merge\.quick\.clean_alt_hosts(newest_change(sorted, "host")\.host, alt, domains)?/sync.sites.clean_alt_hosts(newest_change(sorted, "host").host, alt)/' \
-    -e 's/^fn is_app_record(/pub fn is_app_record(/' \
-    blood/merge/merge.blood | put blood/merge/merge.blood $d/merge.blood
-# sites.rs as blood/quick has it (align-core's), CHANGED only in what is
-# public: login_page's url_host needs `ipv4` and `show_ipv4`.
-sed -e 's/^namespace quick\.sites$/namespace sync.sites/' \
-    -e 's/^fn ipv4(/pub fn ipv4(/; s/^fn show_ipv4(/pub fn show_ipv4(/' \
-    blood/quick/sites.blood | put blood/quick/sites.blood $d/sites.blood
-for f in text casing; do
-    sed -e 's/^namespace item\.text$/namespace sync.text/' blood/item/$f.blood | put blood/item/$f.blood $d/$f.blood
+under_sync() { sed -e 's/^namespace vault/namespace sync.vault/' -e '/^namespace/!{/^ *\/\//!s/\bvault\./sync.vault./g;}' "$1"; }
+mkdir "$tmp/vault" "$tmp/made"
+sed -e "s#^d=blood/vault\$#d=$tmp/vault#" -e 's#^cd "$(dirname "$0")/.."$##' harness-vault/sync-copies.sh > "$tmp/rules.sh"
+grep -q "^d=$tmp/vault" "$tmp/rules.sh" || { echo "sync-copies: harness-vault/sync-copies.sh is not as expected" >&2; exit 1; }
+sh "$tmp/rules.sh"
+for f in "$tmp"/vault/*.blood; do
+    from=$(sed -n '1s/.*A COPY of \([^ ]*\) .*/\1/p' "$f")
+    under_sync "$f" | sed 1d | put "$from" "$d/v_$(basename "$f")"
 done
-# login_page, CHANGED to align-core's: `url_host` asks sites.rs's
-# normalize_host, ends_in_number and ipv4 (its own were removed there), and
-# `of_proposal` takes the entry's two fields and asks sites.rs itself.
-for f in quick_host health_url text; do
+for f in labels credential public session upstream error; do
+    under_sync "blood/vault/$f.blood" | put "blood/vault/$f.blood" "$d/v_$f.blood"
+done
+for f in quick_host text; do
     sed -e "s/^namespace login_page\.$f\$/namespace sync.login_page.$f/" -e 's/login_page\.text\./sync.login_page.text./g' \
-        blood/login_page/$f.blood | put blood/login_page/$f.blood $d/lp_$f.blood
+        "blood/login_page/$f.blood" | put "blood/login_page/$f.blood" "$d/lp_$f.blood"
 done
 sed -e 's/^namespace login_page$/namespace sync.login_page/' \
     -e 's/login_page\.text\./sync.login_page.text./g; s/login_page\.quick_host\./sync.login_page.quick_host./g; s/login_page\.health_url\./sync.login_page.health_url./g' \
-    blood/login_page/login_page.blood | python3 harness-sync/login_page_patch.py | put blood/login_page/login_page.blood $d/login_page.blood
-for f in mont params point ecdsa; do
-    sed -e 's/^namespace p384$/namespace sync.p384/' blood/p384/$f.blood | put blood/p384/$f.blood $d/p384_$f.blood
+    blood/login_page/login_page.blood | python3 -I harness-sync/login_page_patch.py | put blood/login_page/login_page.blood "$d/login_page.blood"
+# A copy nothing makes any more.
+for f in $(grep -l '^// A COPY of' "$d"/*.blood); do
+    [ -e "$tmp/made/$(basename "$f")" ] && continue
+    if [ "$check" = --check ]; then echo "sync-copies: $f is a copy no rule makes" >&2; bad=1; else rm "$f"; fi
 done
-for f in params field poly mldsa; do
-    sed -e 's/^namespace mldsa$/namespace sync.pqid.mldsa/' blood/mldsa/$f.blood | put blood/mldsa/$f.blood $d/mldsa_$f.blood
-done
-sed -e 's/^namespace pqid$/namespace sync.pqid/' -e 's/pqid\.mldsa\./sync.pqid.mldsa./g' blood/pqid/pqid.blood | put blood/pqid/pqid.blood $d/pqid.blood
 exit $bad

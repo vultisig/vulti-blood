@@ -1,0 +1,491 @@
+// A COPY of blood/vault/session.blood (harness-sync/sync-copies.sh): edit the source.
+// EXPERIMENT, not shipped (reports/crypto/vault.md).
+//
+// vulti-core's vault.rs `UnlockedVault`: an unlocked session. Records: the
+// entry as JSON in `{"body":…,"auth":…}`, sealed to the entry key; `auth` is
+// a MAC under a key only an unlocked session has, so a record without one is
+// only a proposal.
+//
+// Rust keeps the records it opened behind a mutex, so that `&self` can add to
+// them; here the session is borrowed `mut` by what does. Both forget and wipe
+// them at the latest when the session ends (`release`, Rust's `Drop`).
+//
+// Constant time: the keys go through the services, HMAC, SHA-256, XChaCha20
+// and ML-DSA, and are compared by none of the code here. Tags are compared
+// by `ct_eq`. What an entry says is read and written as text, as in Rust:
+// lengths, and the bytes of a JSON text, decide branches.
+namespace sync.vault
+
+/// An unlocked session. Holds the vault's keys in memory; `release` locks.
+pub linear struct UnlockedVault {
+    priv keys: sync.vault.vault3.Keys,
+    /// Records already opened, by the SHA-256 of their sealed bytes, with
+    /// whether they were authenticated.
+    priv opened: std.BTreeMap<str, u64>,
+    priv kept: Vec<Kept>,
+}
+
+struct Kept { entry: sync.vault.entry.Entry, authenticated: bool }
+
+/// A retirement's signature: ECDSA P-384 (r ‖ s) and ML-DSA-65 over the same
+/// message.
+pub struct RetireSig { ec: [u8; 96], pq: [u8; 3309] }
+
+/// An entry's code as totp.rs's type, without its names: what a piece is made
+/// from. The caller wipes it.
+fn code_of(t: sync.vault.entry.Totp) -> sync.vault.totp.Totp {
+    sync.vault.totp.Totp {
+        secret: sync.vault.text.own(t.secret), issuer: "", account: "", digits: t.digits, period: t.period,
+        algorithm: match t.algorithm { .Sha1 => .Sha1, .Sha256 => .Sha256, .Sha512 => .Sha512 },
+        piece: t.piece, alone: t.alone, fixed: t.fixed,
+    }
+}
+
+/// cosign.rs `is_cosigner`: ids 6 to 15.
+fn is_cosigner(id: u8) -> bool { id >= 6 && id <= 15 }
+
+/// A login's piece of a code, by the login's id.
+pub struct CodePiece { id: str, code: sync.vault.entry.Totp }
+
+fn UnlockedVault.from_keys(move keys: sync.vault.vault3.Keys) -> UnlockedVault {
+    UnlockedVault { keys: move keys, opened: std.BTreeMap.new(), kept: [] }
+}
+
+/// FOR THE HARNESS AND TESTS ONLY: the session of the vault whose secret is
+/// `m`, knowing `k` (32 bytes) or not (empty). Rust has no such function.
+pub fn UnlockedVault.of_secret(m: [u8; 32], k: [u8]) -> UnlockedVault fails { Error } {
+    UnlockedVault.from_keys(keys_of(m, k)?)
+}
+
+/// Locks: wipes the keys and every entry the session read.
+pub fn UnlockedVault.release(move u: UnlockedVault) {
+    for k in mut u.kept { zeroize_entry(mut k.entry) }
+    let UnlockedVault { keys, opened: _, kept: _ } = move u
+    keys.release()
+}
+
+/// A session of `v` from `keys`, if they are its keys.
+fn UnlockedVault.checked(move keys: sync.vault.vault3.Keys, v: VaultPublic) -> UnlockedVault fails { Error } {
+    if !(try { v.matches(public_of(keys)?) } catch { _ => false }) {
+        keys.release()
+        fail .Decrypt
+    }
+    UnlockedVault.from_keys(move keys)
+}
+
+/// Sign `message` with the retire key. 32 random bytes are drawn.
+pub fn UnlockedVault.sign_retirement(u: UnlockedVault, message: [u8]) -> RetireSig needs { sync.vault.shares.Vc } fails { Error } {
+    let sig = RetireSig { ec: [0; 96], pq: [0; 3309] }
+    // It fails for a key that is no scalar: `Keys` has none.
+    try { sync.vault.shares.p384.sign(u.keys.retire_ec(), message, mut sig.ec)? } catch { _ => { fail .Upstream } }
+    let rnd: [u8; 32] = [0; 32]
+    fill(mut rnd)?
+    sig.pq = try { u.keys.retire_pq.sign_in(sync.vault.vault3.RETIRE_CONTEXT, message, mut rnd)? } catch { _ => { fail .DeviceKey } }
+    sig
+}
+
+/// What a co-signer with id `id` holds of `entries` (docs/SPEC.md 6.35): its
+/// piece of each split code, by entry id, with the issuer and account
+/// dropped. A code kept on one device (`alone`) and a card's CVV give none.
+pub fn UnlockedVault.cosigner_pieces(u: UnlockedVault, entries: [sync.vault.entry.Entry], id: u8) -> Vec<CodePiece> fails { Error } {
+    if !is_cosigner(id) { fail .BadDeviceId }
+    let out: Vec<CodePiece> = []
+    for e in entries {
+        if e.deleted { continue }
+        let .Some(t) = e.totp else { continue }
+        if t.alone || t.fixed { continue }
+        let .Some(code) = u.piece(t, id, false) else { continue }
+        out.push(CodePiece { id: e.id.clone(), code: move code })
+    }
+    out
+}
+
+/// What device `me` (its roster id) puts in its quick store: `entries` with
+/// each one-time code replaced by that device's piece of it (SPEC.md 6.23). A
+/// code the user keeps on one device alone stays whole; one whose secret does
+/// not decode is left out. A card's CVV goes in as a piece, its PIN not at
+/// all.
+pub fn UnlockedVault.code_pieces(u: UnlockedVault, entries: [sync.vault.entry.Entry], me: u8) -> Vec<sync.vault.entry.Entry> fails { Error } {
+    if me == 0 { fail .BadOtpauth }
+    let out: Vec<sync.vault.entry.Entry> = Vec.with_capacity(entries.len())
+    for given in entries {
+        let e = given.clone()
+        if given.totp is .Some(t) {
+            if !t.alone {
+                let p = u.piece(t, me, true)
+                e.wipe_totp()
+                e.totp = move p
+            }
+        }
+        let card = match given.item { .Some(i) => i.kind == "card", .None => false }
+        if card { u.card_pieces(mut e, me) }
+        out.push(move e)
+    }
+    out
+}
+
+fn UnlockedVault.card_pieces(u: UnlockedVault, mut e: sync.vault.entry.Entry, me: u8) {
+    let item = std.mem.replace(mut e.item, .None)
+    let .Some(x) = move item else { return }
+    let i = move x
+    let cvv = ""
+    if i.fields.remove("cvv") is .Some(v) { cvv = sync.vault.text.own(v) }
+    let pin = i.fields.remove("pin")
+    if move pin is .Some(p) {
+        let gone = move p
+        std.text.zeroize(mut gone)
+    }
+    e.item = .Some(move i)
+    e.wipe_totp()
+    let made = sync.vault.totp.Totp.fixed_value(cvv)
+    if move made is .Some(t) {
+        let whole = move t
+        e.totp = u.piece_of(whole, whole.issuer, whole.account, me)
+        whole.zeroize()
+    }
+    std.text.zeroize(mut cvv)
+}
+
+/// Device `me`'s piece of `code`, if it has one, with its names or without.
+fn UnlockedVault.piece(u: UnlockedVault, code: sync.vault.entry.Totp, me: u8, named: bool) -> Option<sync.vault.entry.Totp> {
+    let whole = code_of(code)
+    defer whole.zeroize()
+    if named { u.piece_of(whole, code.issuer, code.account, me) } else { u.piece_of(whole, "", "", me) }
+}
+
+/// The piece of `whole`, with these names.
+fn UnlockedVault.piece_of(u: UnlockedVault, whole: sync.vault.totp.Totp, issuer: str, account: str, me: u8) -> Option<sync.vault.entry.Totp> {
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    let _ = std.slice.copy_bytes(mut key, u.keys.codes())
+    try {
+        let p = whole.piece_for(me, key)?
+        let secret = std.mem.take(mut p.secret)
+        .Some(sync.vault.entry.Totp {
+            secret, issuer: issuer.clone(), account: account.clone(), digits: p.digits, period: p.period,
+            algorithm: match p.algorithm { .Sha1 => .Sha1, .Sha256 => .Sha256, .Sha512 => .Sha512 },
+            piece: p.piece, alone: p.alone, fixed: p.fixed,
+        })
+    } catch { _ => .None }
+}
+
+/// Create this vault's decoy vault: an ordinary vault under the same
+/// threshold key, whose `m` comes from this one's, wrapped under the `k` this
+/// session learned when it was made or unlocked.
+pub fn UnlockedVault.create_decoy(u: UnlockedVault, group_public: sync.vault.shares.c384.Public) -> VaultPublic needs { sync.vault.shares.Vc } fails { Error } {
+    if !u.keys.knows_k() { fail .Malformed }
+    let made = VaultPublic.create_with(u.decoy_keys()?, group_public)?
+    let Opened { vault, session } = move made
+    session.release()
+    vault
+}
+
+/// An unlocked session of this vault's decoy vault, without a second device.
+/// Fails if `decoy` is not this vault's decoy.
+pub fn UnlockedVault.open_decoy(u: UnlockedVault, decoy: VaultPublic) -> UnlockedVault fails { Error } {
+    UnlockedVault.checked(u.decoy_keys()?, decoy)?
+}
+
+fn UnlockedVault.decoy_keys(u: UnlockedVault) -> sync.vault.vault3.Keys fails { Error } {
+    try { u.keys.decoy()? } catch { e => { fail of_vault3(e) } }
+}
+
+// ---------------------------------------------------------------- records
+
+/// Seal an authenticated version of an entry. Use this for every save, edit
+/// and delete made while unlocked. The fields it changes from this session's
+/// newest version of the entry are stamped with its time; the rest keep
+/// theirs.
+pub fn UnlockedVault.seal_entry(u: UnlockedVault, v: VaultPublic, entry: sync.vault.entry.Entry) -> Vec<u8> needs { sync.vault.shares.Vc } fails { Error } {
+    let e = u.stamped(entry)
+    defer zeroize_entry(mut e)
+    u.seal_exact(v, e)?
+}
+
+/// `entry` with its change times, as `seal_entry` seals it.
+pub fn UnlockedVault.stamped(u: UnlockedVault, entry: sync.vault.entry.Entry) -> sync.vault.entry.Entry {
+    let previous: Option<sync.vault.entry.Entry> = .None
+    if u.cached_version(entry.id) is .Some(i) { previous = .Some(u.kept[i].entry.clone()) }
+    let out = sync.vault.merge.stamped(entry, previous)
+    if move previous is .Some(p) {
+        let gone = move p
+        zeroize_entry(mut gone)
+    }
+    out
+}
+
+/// This session's newest authenticated version of entry `id`, among the
+/// records it has read: its place. Of several with one date Rust takes
+/// whichever its hash map gives last, which changes from run to run; here it
+/// is the one read last.
+fn UnlockedVault.cached_version(u: UnlockedVault, id: str) -> Option<u64> {
+    let best: Option<u64> = .None
+    for i in 0..u.kept.len() {
+        if !u.kept[i].authenticated || u.kept[i].entry.id != id { continue }
+        let newer = match best { .Some(b) => u.kept[i].entry.updated_at >= u.kept[b].entry.updated_at, .None => true }
+        if newer { best = .Some(i) }
+    }
+    best
+}
+
+/// `seal_entry` with its change times as given: a merge of versions keeps
+/// each field's own.
+pub fn UnlockedVault.seal_exact(u: UnlockedVault, v: VaultPublic, entry: sync.vault.entry.Entry) -> Vec<u8> needs { sync.vault.shares.Vc } fails { Error } {
+    let e = sync.vault.merge.compact(entry.clone())
+    defer zeroize_entry(mut e)
+    // A quick store's piece of a code is never the code: writing one would
+    // lose the secret (SPEC.md 6.23).
+    if e.totp is .Some(t) { if t.piece != 0 { fail .BadOtpauth } }
+    if e.deleted {
+        // A deletion marker stays in the log for ever: it carries no earlier
+        // passwords and no login page.
+        e.wipe_history()
+        wipe_text(mut e.login_url)
+    }
+    seal_record(v, e, u.keys.author())?
+}
+
+/// The JSON of `entry` in a record sealed to `v`'s entry key. `author` empty:
+/// no tag.
+fn seal_record(v: VaultPublic, entry: sync.vault.entry.Entry, author: [u8]) -> Vec<u8> needs { sync.vault.shares.Vc } fails { Error } {
+    let body = std.bytes.Bytes.with_capacity(entry_room(entry))
+    defer body.zeroize()
+    entry.write_json(mut body)
+    seal_body(v, body.view_of(), author, ENTRY_AAD)?
+}
+
+/// Room for the longest JSON `e` can have (six bytes for one of a text), so
+/// that the buffer never moves and leaves a copy.
+fn entry_room(e: sync.vault.entry.Entry) -> u64 {
+    let n = 1024 + 6 * (e.id.len() + e.host.len() + e.username.len() + e.password.len() + e.notes.len() + e.note_line.len() + e.label.len())
+    for p in e.password_history { n = n + 48 + 6 * p.password.len() }
+    for h in e.alt_hosts { n = n + 3 + 6 * h.len() }
+    for c in e.changes { n = n + 3 + 6 * c.len() }
+    if e.totp is .Some(t) { n = n + 192 + 6 * (t.secret.len() + t.issuer.len() + t.account.len()) }
+    if e.passkey is .Some(p) {
+        n = n + 256 + 6 * (p.rp_id.len() + p.user_name.len() + p.user_display_name.len())
+            + 2 * (p.credential_id.len() + p.user_handle.len() + p.private_key.len())
+    }
+    if e.item is .Some(i) {
+        n = n + 96 + 6 * (i.kind.len() + i.title.len() + i.folder.len())
+        i.fields.for_each { k, x => n = n + 6 + 6 * (k.len() + x.len()) }
+    }
+    if e.file is .Some(f) {
+        n = n + 192 + 6 * (f.label.len() + f.name.len() + f.mime.len() + f.blob.len() + f.key.len() + f.folder.len())
+    }
+    if e.edit_of is .Some(t) { n = n + 6 * t.len() }
+    if e.login_url is .Some(t) { n = n + 6 * t.len() }
+    if e.second_factor is .Some(s) { n = n + 6 * (s.method.len() + s.detail.len()) }
+    e.stamps.for_each { k, _ => n = n + 26 + 6 * k.len() }
+    n
+}
+
+/// Seal a record holding `body` (UTF-8) to `v`'s entry key under `aad`,
+/// tagged when an author key is given.
+fn seal_body(v: VaultPublic, body: [u8], author: [u8], aad: [u8]) -> Vec<u8> needs { sync.vault.shares.Vc } fails { Error } {
+    let json = std.bytes.Bytes.with_capacity(96 + 6 * body.len())
+    defer json.zeroize()
+    json.push_str("{\"body\":")
+    let text = sync.vault.text.of_bytes(body)
+    let .Some(t) = move text else { fail .Malformed }
+    let b = move t
+    std.json.push_str(mut json, b)
+    std.text.zeroize(mut b)
+    json.push_str(",\"auth\":")
+    if author.len() == 0 {
+        json.push_str("null")
+    } else {
+        json.push_byte('"')
+        for x in std.crypto.hmac_sha256(author, body) {
+            json.push_byte(std.enc.hex_digit_lower((x >> 4).to_u64()))
+            json.push_byte(std.enc.hex_digit_lower((x & 15).to_u64()))
+        }
+        json.push_byte('"')
+    }
+    json.push_byte('}')
+    v.seal_to(json.view_of(), aad)?
+}
+
+const RECORD: [str; 2] = ["body", "auth"]
+
+/// A record's body, and its tag as text when it has one.
+struct Record { body: str, auth: Option<str> }
+
+fn UnlockedVault.open_body(u: UnlockedVault, sealed: [u8], aad: [u8]) -> Record fails { Error } {
+    let json = u.open_sealed(sealed, aad)?
+    defer std.mem.volatile_zero(mut json)
+    // vault.rs's `from_json` is `from_slice` with a care for serde_json's own
+    // buffer, which there is none of here.
+    let .Some(doc) = sync.vault.shares.sjson.Doc.parse(json, sync.vault.shares.sjson.Limits {}) else { fail .Malformed }
+    let .Some(m) = doc.root().fields(RECORD) else { fail .Malformed }
+    let .Some(b) = m[0] else { fail .Malformed }
+    let auth: Option<str> = .None
+    if given(m[1]) is .Some(a) {
+        auth = a.own()
+        if auth.is_none() { fail .Malformed }
+    }
+    let .Some(body) = b.own() else { fail .Malformed }
+    Record { body, auth }
+}
+
+/// Whether `tag` (hex) is this session's over `body`.
+fn UnlockedVault.verify(u: UnlockedVault, body: str, tag: str) fails { Error } {
+    let given = unhex(tag)?
+    let bytes: [u8] = body
+    let want = std.crypto.hmac_sha256(u.keys.author(), bytes)
+    let same = std.crypto.ct_eq(given, want)
+    std.mem.volatile_zero(mut want)
+    if !same { fail .Decrypt }
+}
+
+/// Decrypt a record. The flag is `true` if an unlocked session wrote it. A
+/// record carrying a tag that does not verify is rejected outright. The
+/// caller wipes the entry.
+pub fn UnlockedVault.open_record(u: UnlockedVault, sealed: [u8]) -> (sync.vault.entry.Entry, bool) fails { Error } {
+    let record = u.open_body(sealed, ENTRY_AAD)?
+    defer std.text.zeroize(mut record.body)
+    let authenticated = record.auth.is_some()
+    if record.auth is .Some(tag) { u.verify(record.body, tag)? }
+    let bytes: [u8] = record.body
+    let .Some(entry) = sync.vault.entry.Entry.parse(bytes) else { fail .Malformed }
+    (entry, authenticated)
+}
+
+pub fn UnlockedVault.open_entry(u: UnlockedVault, sealed: [u8]) -> sync.vault.entry.Entry fails { Error } {
+    let (e, _) = u.open_record(sealed)?
+    e
+}
+
+/// Open something sealed to this vault's entry key under `aad`. The caller
+/// wipes it.
+pub fn UnlockedVault.open_sealed(u: UnlockedVault, sealed: [u8], aad: [u8]) -> Vec<u8> fails { Error } {
+    let n = if sealed.len() > sync.vault.seal3.OVERHEAD { sealed.len() - sync.vault.seal3.OVERHEAD } else { 0 }
+    let out = std.Vec.zeroed_u8(n)
+    try { let _ = sync.vault.seal3.open(u.keys.entry, sealed, aad, mut out)? } catch { e => { fail of_seal3(e) } }
+    out
+}
+
+/// `open_record`, from the session's cache when this record was opened
+/// before. After a full read of the log the cache is trimmed to the records
+/// just read (`trim_opened`).
+pub fn UnlockedVault.open_record_cached(mut u: UnlockedVault, sealed: [u8]) -> (sync.vault.entry.Entry, bool) fails { Error } {
+    let id = std.enc.hex_str(std.crypto.sha256(sealed))
+    if u.opened.get_cloned(id) is .Some(i) { return (u.kept[i].entry.clone(), u.kept[i].authenticated) }
+    let (entry, authenticated) = u.open_record(sealed)?
+    u.opened.insert(id, u.kept.len())
+    u.kept.push(Kept { entry: entry.clone(), authenticated })
+    (entry, authenticated)
+}
+
+/// Forget opened records that are no longer in the log (retired ones):
+/// `live` holds the ids that are, 64 hex digits each.
+pub fn UnlockedVault.trim_opened(mut u: UnlockedVault, live: std.BTreeMap<str, bool>) {
+    let stay: std.BTreeMap<str, u64> = std.BTreeMap.new()
+    let old = std.mem.replace(mut u.kept, Vec.with_capacity(u.kept.len()))
+    let keep: Vec<bool> = []
+    for _ in 0..old.len() { keep.push(false) }
+    let place: Vec<u64> = []
+    for _ in 0..old.len() { place.push(0) }
+    u.opened.for_each { id, i => if live.get_cloned(id).is_some() { keep[i] = true } }
+    for i in 0..old.len() {
+        if keep[i] {
+            place[i] = u.kept.len()
+            u.kept.push(Kept { entry: old[i].entry.clone(), authenticated: old[i].authenticated })
+        }
+    }
+    for k in mut old { zeroize_entry(mut k.entry) }
+    u.opened.for_each { id, i => if keep[i] { stay.insert(id.clone(), place[i]) } }
+    u.opened = stay
+}
+
+/// FOR THE HARNESS AND TESTS ONLY: how many records the cache holds.
+pub fn UnlockedVault.remembered(u: UnlockedVault) -> u64 { u.kept.len() }
+
+/// True if `v` is the vault this session unlocked.
+pub fn UnlockedVault.owns(u: UnlockedVault, v: VaultPublic) -> bool { v.has_entry_key(u.keys.entry.public()) }
+
+/// Seal `body` (UTF-8) like an authenticated record but under `aad`, so it can
+/// never be taken for a record. Used for backups.
+pub fn UnlockedVault.seal_authored(u: UnlockedVault, v: VaultPublic, body: [u8], aad: [u8]) -> Vec<u8> needs { sync.vault.shares.Vc } fails { Error } {
+    seal_body(v, body, u.keys.author(), aad)?
+}
+
+/// Open what `seal_authored` wrote. Fails unless it was sealed to this vault
+/// and its tag verifies.
+pub fn UnlockedVault.open_authored(u: UnlockedVault, sealed: [u8], aad: [u8]) -> str fails { Error } {
+    let record = u.open_body(sealed, aad)?
+    let bad: Option<Error> = try {
+        let .Some(tag) = record.auth else { fail .Decrypt }
+        u.verify(record.body, tag)?
+        .None
+    } catch { e => .Some(e) }
+    if bad is .Some(e) {
+        std.text.zeroize(mut record.body)
+        fail e
+    }
+    std.mem.take(mut record.body)
+}
+
+// ------------------------------------------------------- keys for this disk
+
+const LOCAL: [u8] = b"vulti/local/v1/"
+const COSIGN: [u8] = b"vulti/cosign-request/v1"
+/// The nonce and the tag.
+const LOCAL_OVERHEAD: u64 = 40
+
+/// A 32-byte key for `label` that only an unlocked session of this vault can
+/// compute: SHA-256 of the label, then the author key. The caller wipes it.
+pub fn UnlockedVault.derived_key(u: UnlockedVault, label: [u8]) -> [u8; 32] {
+    let h = std.crypto.Sha256.new()
+    h.update(label)
+    h.update(u.keys.author())
+    let out: [u8; 32] = [0; 32]
+    h.finish_into_wipe(mut out)
+    out
+}
+
+fn UnlockedVault.local_key(u: UnlockedVault, label: [u8]) -> [u8; 32] {
+    let whole = std.bytes.Bytes.with_capacity(LOCAL.len() + label.len())
+    whole.push_bytes(LOCAL)
+    whole.push_bytes(label)
+    u.derived_key(whole.view_of())
+}
+
+/// Seal `plaintext` for this device's own disk under `label`: only an unlocked
+/// session of this vault opens it. A random 24-byte nonce, then the
+/// XChaCha20-Poly1305 ciphertext.
+pub fn UnlockedVault.seal_local(u: UnlockedVault, label: [u8], plaintext: [u8]) -> Vec<u8> needs { sync.vault.shares.Vc } fails { Error } {
+    let key = u.local_key(label)
+    defer std.mem.volatile_zero(mut key)
+    let nonce: [u8; 24] = [0; 24]
+    fill(mut nonce)?
+    let out = std.Vec.zeroed_u8(plaintext.len() + LOCAL_OVERHEAD)
+    try { let _ = sync.vault.xchacha.seal(key, nonce, label, plaintext, mut out)? } catch { _ => { fail .Room } }
+    out
+}
+
+/// Open what `seal_local` sealed under the same `label`.
+pub fn UnlockedVault.open_local(u: UnlockedVault, label: [u8], sealed: [u8]) -> Vec<u8> fails { Error } {
+    if sealed.len() < 24 { fail .Malformed }
+    // Shorter than a tag: the cipher's own refusal in Rust.
+    if sealed.len() < LOCAL_OVERHEAD { fail .Decrypt }
+    let key = u.local_key(label)
+    defer std.mem.volatile_zero(mut key)
+    let out = std.Vec.zeroed_u8(sealed.len() - LOCAL_OVERHEAD)
+    try { let _ = sync.vault.xchacha.open(key, label, sealed, mut out)? } catch { _ => { fail .Decrypt } }
+    out
+}
+
+/// Shows another device of the owner that this one has the vault open: a tag
+/// over `request` that a locked device cannot make (docs/SPEC.md 6.35).
+pub fn UnlockedVault.cosign_proof(u: UnlockedVault, request: [u8]) -> [u8; 32] {
+    let key = u.derived_key(COSIGN)
+    let proof = std.crypto.hmac_sha256(key, request)
+    std.mem.volatile_zero(mut key)
+    proof
+}
+
+/// Whether `proof` is `cosign_proof` of `request`.
+pub fn UnlockedVault.cosign_proof_ok(u: UnlockedVault, request: [u8], proof: [u8]) -> bool {
+    std.crypto.ct_eq(u.cosign_proof(request), proof)
+}

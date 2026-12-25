@@ -1,0 +1,164 @@
+// A COPY of blood/shares/group_ed.blood (harness-sync/sync-copies.sh): edit the source.
+// EXPERIMENT, not shipped (reports/crypto/group.md).
+//
+// group.rs's `VaultCurve` for Ed25519, the curve of the signing root, with
+// the names of group_p384.blood. On the copy of blood/frost's field, scalars
+// and points.
+//
+// Constant time: as group_p384.blood. `decode`, and what reads JSON, is
+// VARIABLE TIME for points.
+namespace sync.vault.shares.ced
+
+pub const SCALAR: u64 = 32
+pub const POINT: u64 = 32
+
+/// `curve25519_dalek::Scalar`: a number below l. `Copy`, as there; `wipe` is
+/// its `zeroize`. No `Show`, no `Eq`.
+@derive(Copy) pub struct Scalar { priv s: sync.vault.shares.frost.scalar.Sc }
+
+pub fn Scalar.zero() -> Scalar { Scalar { s: sync.vault.shares.frost.scalar.zero() } }
+pub fn Scalar.one() -> Scalar { Scalar { s: sync.vault.shares.frost.scalar.one() } }
+pub fn Scalar.from_u64(v: u64) -> Scalar { Scalar { s: sync.vault.shares.frost.scalar.from_u64(v) } }
+pub fn Scalar.add(a: Scalar, b: Scalar) -> Scalar { Scalar { s: sync.vault.shares.frost.scalar.add(a.s, b.s) } }
+pub fn Scalar.sub(a: Scalar, b: Scalar) -> Scalar { Scalar { s: sync.vault.shares.frost.scalar.sub(a.s, b.s) } }
+pub fn Scalar.mul(a: Scalar, b: Scalar) -> Scalar { Scalar { s: sync.vault.shares.frost.scalar.mul(a.s, b.s) } }
+/// 1 / a, and 0 for 0.
+pub fn Scalar.invert(a: Scalar) -> Scalar { Scalar { s: sync.vault.shares.frost.scalar.invert(a.s) } }
+/// 1 if it is zero.
+pub fn Scalar.is_zero(a: Scalar) -> u64 { sync.vault.shares.frost.scalar.is_zero_mask(a.s) & 1 }
+pub fn Scalar.wipe(mut a: Scalar) { sync.vault.shares.frost.scalar.wipe(mut a.s) }
+
+/// 32 bytes little-endian into `out`, which the caller wipes.
+pub fn Scalar.to_bytes(a: Scalar, mut out: [u8]) requires out.len == SCALAR {
+    let x: [u8; 32] = [0; 32]
+    sync.vault.shares.frost.scalar.encode(a.s, mut x)
+    let _ = std.slice.copy_bytes(mut out, x)
+    std.mem.volatile_zero(mut x)
+}
+
+/// `EdPublic`: a point of the prime-order subgroup that is not the identity.
+@derive(Copy) pub struct Public { priv p: sync.vault.shares.frost.edwards.Point }
+
+pub fn identity() -> sync.vault.shares.frost.edwards.Point { sync.vault.shares.frost.edwards.identity() }
+pub fn generator() -> sync.vault.shares.frost.edwards.Point { sync.vault.shares.frost.edwards.base() }
+pub fn add(p: sync.vault.shares.frost.edwards.Point, q: sync.vault.shares.frost.edwards.Point) -> sync.vault.shares.frost.edwards.Point { sync.vault.shares.frost.edwards.add(p, q) }
+pub fn times(p: sync.vault.shares.frost.edwards.Point, k: Scalar) -> sync.vault.shares.frost.edwards.Point { sync.vault.shares.frost.edwards.mul(p, k.s) }
+/// Whether they are the same point. One bit, and the caller branches on it.
+pub fn same(p: sync.vault.shares.frost.edwards.Point, q: sync.vault.shares.frost.edwards.Point) -> bool {
+    sync.vault.shares.frost.edwards.eq_mask(p, q).black_box() != 0
+}
+
+/// `VaultCurve::public`: refuses the identity and any point with a
+/// small-order part.
+pub fn public(p: sync.vault.shares.frost.edwards.Point) -> Public fails { sync.vault.shares.Error } {
+    if same(p, identity()) || !sync.vault.shares.frost.edwards.is_torsion_free(p) { fail .BadPoint }
+    Public { p }
+}
+
+pub fn point(p: Public) -> sync.vault.shares.frost.edwards.Point { p.p }
+
+/// `EdPublic::to_bytes`: the 32 bytes of RFC 8032.
+pub fn encode(p: Public, mut out: [u8]) requires out.len == POINT {
+    let x: [u8; 32] = [0; 32]
+    sync.vault.shares.frost.edwards.compress(p.p, mut x)
+    let _ = std.slice.copy_bytes(mut out, x)
+}
+
+/// `EdPublic::from_bytes`: refuses a non-canonical encoding, the identity and
+/// any point with a small-order part.
+pub fn decode(b: [u8]) -> Public fails { sync.vault.shares.Error } {
+    if b.len() != 32 { fail .BadPoint }
+    let x: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut x, b)
+    let .Some(p) = sync.vault.shares.frost.edwards.decompress(x) else { fail .BadPoint }
+    let again: [u8; 32] = [0; 32]
+    sync.vault.shares.frost.edwards.compress(p, mut again)
+    if !std.bytes.eq(again, x) { fail .BadPoint }
+    public(p)?
+}
+
+/// `Scalar::from_repr`: 32 bytes little-endian, below l.
+pub fn scalar(b: [u8]) -> Scalar fails { sync.vault.shares.Error } {
+    if b.len() != 32 { fail .BadScalar }
+    let x: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut x)
+    let _ = std.slice.copy_bytes(mut x, b)
+    let (ok, s) = sync.vault.shares.frost.scalar.from_canonical(x)
+    if ok.black_box() == 0 { fail .BadScalar }
+    Scalar { s }
+}
+
+/// `Scalar::random` (curve25519-dalek 5.1.0, the `ff::Field` one): 64 bytes,
+/// taken mod l.
+pub fn random_scalar() -> Scalar needs { sync.vault.shares.Vc } fails { sync.vault.shares.Error } {
+    let bytes: [u8; 64] = [0; 64]
+    defer std.mem.volatile_zero(mut bytes)
+    if sync.vault.shares.Vc.entropy(mut bytes) != 0 { fail .NoRandom }
+    Scalar { s: sync.vault.shares.frost.scalar.from_wide(bytes) }
+}
+
+fn part(mut h: std.crypto.Sha512, p: [u8]) {
+    let n: [u8; 4] = [0; 4]
+    std.bytes.store_u32_be_slice(mut n, 0, p.len().to_u32())
+    h.update(n)
+    h.update(p)
+}
+
+/// `VaultCurve::hash_to_scalar`: SHA-512, reduced mod l.
+pub fn hash_to_scalar(dst: [u8], parts: [[u8]]) -> Scalar {
+    let h = std.crypto.Sha512.new()
+    part(mut h, dst)
+    for i in 0..parts.len() { part(mut h, parts[i]) }
+    let d = h.finish()
+    Scalar { s: sync.vault.shares.frost.scalar.from_wide(d) }
+}
+
+// ------------------------------------------------------- the forms in JSON
+
+/// The most a scalar and a point take in JSON.
+pub const SCALAR_JSON: u64 = 129
+pub const POINT_JSON: u64 = 66
+
+/// An array of 32 numbers, as curve25519-dalek writes one. NOT CONSTANT
+/// TIME, as Rust's is not: a number has one to three digits, so the length
+/// of the text already tells something of the bytes.
+pub fn put_scalar_json(s: Scalar, mut b: std.bytes.Bytes) {
+    let x: [u8; 32] = [0; 32]
+    s.to_bytes(mut x)
+    b.push_byte('[')
+    for i in 0..32 {
+        if i != 0 { b.push_byte(',') }
+        sync.vault.shares.json.put_u8(x[i], mut b)
+    }
+    b.push_byte(']')
+    std.mem.volatile_zero(mut x)
+}
+
+/// As the crate reads one: exactly 32 numbers, together below l.
+pub fn scalar_of_json(v: sync.vault.shares.sjson.Val, depth: u64) -> Scalar fails { sync.vault.shares.Error } {
+    if depth > sync.vault.shares.json.DEPTH || !v.is_array() || v.len() != 32 { fail .BadJson }
+    let x: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut x)
+    let it = v.elems()
+    let i: u64 = 0
+    while it.next(v) is .Some(e) {
+        x[i] = sync.vault.shares.json.u8_of(e)?
+        i = i + 1
+    }
+    try { scalar(x)? } catch { _ => { fail .BadJson } }
+}
+
+/// Lower-case hex of the 32 bytes.
+pub fn put_public_json(p: Public, mut b: std.bytes.Bytes) {
+    let x: [u8; 32] = [0; 32]
+    encode(p, mut x)
+    b.push_byte('"')
+    sync.vault.shares.json.put_hex(x, 'a', mut b)
+    b.push_byte('"')
+}
+
+pub fn public_of_json(v: sync.vault.shares.sjson.Val) -> Public fails { sync.vault.shares.Error } {
+    let x: [u8; 32] = [0; 32]
+    if sync.vault.shares.json.hex_of(v, mut x)? != 32 { fail .BadJson }
+    try { decode(x)? } catch { _ => { fail .BadJson } }
+}

@@ -1,0 +1,119 @@
+// A COPY of blood/mlkem/mlkem.blood (harness-sync/sync-copies.sh): edit the source.
+// ML-KEM (FIPS 203 sections 6 and 7): the internal, deterministic algorithms
+// and the input checks. EXPERIMENT: not reviewed, not for production.
+//
+// Randomness is the caller's: `keygen_internal` takes d and z, `encaps`
+// takes m, as the Rust core does with libcrux's deterministic entry points.
+namespace sync.vault.seal3.mlkem
+
+/// FIPS 203 7.2, the encapsulation key check: the length, and every 12-bit
+/// coefficient below q (the same test as ByteEncode12(ByteDecode12(ek)) == ek).
+/// The key is public, so this may branch.
+pub fn check_ek(ek: [u8]) -> bool {
+    if ek.len() != EK_LEN { return false }
+    let ok: bool = true
+    let i: u64 = 0
+    while i < K * POLY_LEN {
+        let b0: u64 = ek[i].to_u64()
+        let b1: u64 = ek[i + 1].to_u64()
+        let b2: u64 = ek[i + 2].to_u64()
+        let c0: u64 = b0 | ((b1 & 15) << 8)
+        let c1: u64 = (b1 >> 4) | (b2 << 4)
+        if c0 >= 3329 || c1 >= 3329 { ok = false }
+        i = i + 3
+    }
+    ok
+}
+
+/// FIPS 203 7.3, the decapsulation key check: the length, and
+/// H(ek) == the hash stored in the key. Says nothing else about the key.
+pub fn check_dk(dk: [u8]) -> bool {
+    if dk.len() != DK_LEN { return false }
+    let h: [u8; 32] = [0; 32]
+    std.crypto.sha3_256_into(dk[DK_PKE_LEN..(DK_PKE_LEN + EK_LEN)], mut h)
+    differ(h, dk[(DK_PKE_LEN + EK_LEN)..(DK_PKE_LEN + EK_LEN + 32)]) == 0
+}
+
+/// 1 when the equal-length a and b differ, 0 when they are the same, with no
+/// branch on their contents and no early exit.
+@inline(never)
+fn differ(a: [u8], b: [u8]) -> u8 {
+    let acc: u64 = 0
+    for i in 0..a.len() {
+        acc = (acc | (a[i] ^ b[i]).to_u64()).black_box()
+    }
+    (1 ^ std.crypto.ct_is_zero_u64(acc)).to_u8()
+}
+
+/// Algorithm 16, ML-KEM.KeyGen_internal(d, z).
+pub fn keygen_internal(d: [u8], z: [u8], mut ek: [u8], mut dk: [u8]) fails { Error } {
+    if d.len() != 32 || z.len() != 32 || ek.len() != EK_LEN || dk.len() != DK_LEN { fail .Length }
+    kpke_keygen(d, mut ek, mut dk[0..DK_PKE_LEN])
+    let _ = std.slice.copy_bytes(mut dk[DK_PKE_LEN..(DK_PKE_LEN + EK_LEN)], ek)
+    std.crypto.sha3_256_into(ek, mut dk[(DK_PKE_LEN + EK_LEN)..(DK_PKE_LEN + EK_LEN + 32)])
+    let _ = std.slice.copy_bytes(mut dk[(DK_PKE_LEN + EK_LEN + 32)..DK_LEN], z)
+}
+
+/// Algorithm 17, ML-KEM.Encaps_internal(ek, m), after the 7.2 checks.
+pub fn encaps(ek: [u8], m: [u8], mut ct: [u8], mut ss: [u8]) fails { Error } {
+    if m.len() != 32 || ct.len() != CT_LEN || ss.len() != SS_LEN || ek.len() != EK_LEN { fail .Length }
+    if !check_ek(ek) { fail .EncapsKey }
+    // (K, r) = G(m || H(ek))
+    let g: [u8; 64] = [0; 64]
+    defer std.mem.volatile_zero(mut g)
+    let hek: [u8; 32] = [0; 32]
+    std.crypto.sha3_256_into(ek, mut hek)
+    let h = std.crypto.Sha3_512.new()
+    h.update(m)
+    h.update(hek)
+    h.finish_into_wipe(mut g)
+    kpke_encrypt(ek, m, g[32..64], mut ct)
+    let _ = std.slice.copy_bytes(mut ss, g[0..32])
+}
+
+/// Algorithm 18, ML-KEM.Decaps_internal(dk, c): lengths only are checked.
+/// A ciphertext that does not re-encrypt to itself gives the implicit
+/// rejection secret J(z || c); which of the two was returned is not visible
+/// in the control flow (constant-time compare, constant-time copy).
+pub fn decaps_internal(dk: [u8], ct: [u8], mut ss: [u8]) fails { Error } {
+    if dk.len() != DK_LEN || ct.len() != CT_LEN || ss.len() != SS_LEN { fail .Length }
+    let ek_at: u64 = DK_PKE_LEN
+    let h_at: u64 = DK_PKE_LEN + EK_LEN
+    let z_at: u64 = h_at + 32
+
+    let m: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut m)
+    kpke_decrypt(dk[0..DK_PKE_LEN], ct, mut m)
+
+    // (K', r') = G(m' || h)
+    let g: [u8; 64] = [0; 64]
+    defer std.mem.volatile_zero(mut g)
+    let h = std.crypto.Sha3_512.new()
+    h.update(m)
+    h.update(dk[h_at..z_at])
+    h.finish_into_wipe(mut g)
+
+    // Kbar = J(z || c)
+    let kbar: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut kbar)
+    let j = std.crypto.Shake256.new()
+    j.update(dk[z_at..DK_LEN])
+    j.update(ct)
+    j.finish_into_wipe(mut kbar)
+
+    // c' = K-PKE.Encrypt(ek, m', r'). 1568 bytes holds any parameter set.
+    let c2: [u8; 1568] = [0; 1568]
+    defer std.mem.volatile_zero(mut c2)
+    kpke_encrypt(dk[ek_at..h_at], m, g[32..64], mut c2[0..CT_LEN])
+
+    let bad: u8 = differ(ct, c2[0..CT_LEN])
+    std.crypto.ct_copy_if(bad, mut g[0..32], kbar)
+    let _ = std.slice.copy_bytes(mut ss, g[0..32])
+}
+
+/// ML-KEM.Decaps with the 7.3 checks: lengths and the key's hash.
+pub fn decaps(dk: [u8], ct: [u8], mut ss: [u8]) fails { Error } {
+    if dk.len() != DK_LEN || ct.len() != CT_LEN || ss.len() != SS_LEN { fail .Length }
+    if !check_dk(dk) { fail .DecapsKey }
+    decaps_internal(dk, ct, mut ss)?
+}

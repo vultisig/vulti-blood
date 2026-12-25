@@ -1,0 +1,996 @@
+// EXPERIMENT, not shipped (reports/crypto/sync.md).
+//
+// vulti-core's sync.rs, `UnlockedVault`'s half: an unlocked session reads
+// every record of a log, keeps the newest authenticated version of each entry
+// and retires what it replaces; takes in what locked devices saved, or holds
+// it for the user (`reconcile`, `resolve`).
+//
+// A failure leaves the log as far changed as it was, as in Rust.
+//
+// Secret: the entries. They are handled as text, as in Rust. The session's
+// keys are only touched by the session. What Rust wipes when it drops a
+// version or a save that goes no further is wiped here where it is done with,
+// after a failure too.
+namespace sync
+
+/// What a record is sealed under (vault.rs).
+const ENTRY_AAD: [u8] = b"vulti/entry/v1"
+/// The last date there is.
+const END: u64 = 18446744073709551615
+
+/// A login saved by a single locked device that would change an existing
+/// entry. Nothing happens to the vault until it is resolved.
+@derive(Eq) pub struct PendingSave {
+    /// Identifies this proposal for `resolve`.
+    record: str,
+    host: str,
+    username: str,
+    password: str,
+    /// The proposed notes. Only an edit (`edit_of`) changes notes.
+    notes: str,
+    /// Set when this is a locked Edit: the login's username before it.
+    edit_of: Option<str>,
+    /// The second factor an edit names; none: the login keeps its own.
+    second_factor: Option<sync.vault.entry.SecondFactor>,
+    /// A locked Edit that left the password as it was.
+    keeps_password: bool,
+    /// What an Update changes (`edit_changes`).
+    changes: Changes,
+    /// The line it adds under the notes (`changes.note_line`).
+    note_line: str,
+    /// When the saving device says it was saved (not trusted for ordering).
+    saved_at: u64,
+    /// Ids of the existing entries for the same site and username.
+    matches: Vec<str>,
+    /// A member's Retire of the login.
+    retire: bool,
+    /// A member's Edit of a shared secure note: the note as proposed.
+    item: Option<sync.vault.entry.Item>,
+    /// An agent's rotation's new password.
+    agent_change: bool,
+}
+
+/// What to do with a `PendingSave`.
+pub enum Resolution {
+    /// Set the password of this existing entry to the saved one; for an edit,
+    /// its username and notes too.
+    Update { entry_id: str },
+    /// Keep it as a separate new entry.
+    AddAsNew,
+    /// Discard it.
+    Reject,
+}
+
+/// Result of a reconcile. The entries and the saves are the caller's to wipe
+/// (`Reconciled.wipe`).
+pub struct Reconciled {
+    /// Every live entry, newest version, sorted by host then username.
+    entries: Vec<sync.vault.entry.Entry> = [],
+    /// When each deleted entry was deleted, by entry id.
+    deleted: std.BTreeMap<str, u64> = std.BTreeMap.new(),
+    /// Locked saves waiting for the user to accept or reject.
+    pending: Vec<PendingSave> = [],
+    /// Locked saves for a new site and username that became entries now.
+    accepted: u64 = 0,
+    /// Records dropped: undecryptable, forged, or locked saves that are not a
+    /// valid login.
+    dropped: u64 = 0,
+    /// Blob ids of the files of live entries: what this device should hold.
+    blobs: Vec<str> = [],
+    /// Blob ids of deleted files that no live entry uses.
+    gone_blobs: Vec<str> = [],
+}
+
+pub fn Reconciled.wipe(mut r: Reconciled) {
+    wipe_all(mut r.entries)
+    for p in mut r.pending {
+        std.text.zeroize(mut p.password)
+        std.text.zeroize(mut p.notes)
+        std.text.zeroize(mut p.note_line)
+        let old = std.mem.replace(mut p.item, .None)
+        if move old is .Some(i) {
+            let holder = sync.vault.entry.Entry { item: .Some(move i) }
+            holder.wipe_item()
+        }
+    }
+    r.pending.clear()
+}
+
+fn wipe_all(mut list: Vec<sync.vault.entry.Entry>) {
+    for e in mut list { e.wipe() }
+    list.clear()
+}
+
+fn wipe_versions(mut list: Vec<Version>) {
+    for v in mut list { v.entry.wipe() }
+    list.clear()
+}
+
+/// The caller's merge of one entry's versions (`reconcile_merging`): the
+/// newest and the others in, the merged entry out, or none when the newest
+/// already is the merge.
+pub service Merging {
+    /// The entry it is for, if any.
+    fn id() -> Option<str>;
+    fn merge(newest: sync.vault.entry.Entry, others: [sync.vault.entry.Entry]) -> Option<sync.vault.entry.Entry>;
+}
+
+/// No entry is merged by the caller.
+layer NoMerge: Merging {
+    fn id() -> Option<str> { .None }
+    fn merge(newest: sync.vault.entry.Entry, others: [sync.vault.entry.Entry]) -> Option<sync.vault.entry.Entry> { .None }
+}
+
+/// Which places each login has: Rust's map from a login to a list.
+struct Places { at: std.BTreeMap<Login, u64> = std.BTreeMap.new(), lists: Vec<Vec<u64>> = [] }
+
+fn Places.push(mut p: Places, move k: Login, i: u64) {
+    if p.at.get_cloned(k) is .Some(n) {
+        p.lists[n].push(i)
+        return
+    }
+    p.at.insert(move k, p.lists.len())
+    p.lists.push([i])
+}
+
+/// The locked saves for one login.
+struct Group { key: Login, saves: Vec<Version> }
+
+/// The host of a note Edit's key; it is in no host.
+const NOTE_KEY: str = "\u{1}note"
+
+/// What a read of the log found, and the work on it. All that is secret in a
+/// reconcile lies here or in a local with a `defer` of its own.
+struct Work {
+    /// Newest authenticated version of each entry, in the order of the ids.
+    winners: Vec<Version> = [],
+    /// At each winner's place, its versions that did not win.
+    rivals: Vec<Vec<sync.vault.entry.Entry>> = [],
+    /// Valid proposals from locked devices.
+    proposals: Vec<Version> = [],
+    /// Records to retire.
+    drop: Vec<str> = [],
+    invalid: u64 = 0,
+    /// The places of the winners that are deletion markers.
+    dead: Vec<u64> = [],
+    /// The live entries, taken out of `winners`, and those saves became.
+    live: Vec<sync.vault.entry.Entry> = [],
+    by_login: Places = Places {},
+    by_id: std.BTreeMap<str, u64> = std.BTreeMap.new(),
+    groups: Vec<Group> = [],
+    /// Labels to set: the entry and the label.
+    relabel: Vec<(str, str)> = [],
+    out: Reconciled = Reconciled {},
+}
+
+fn Work.wipe(mut w: Work) {
+    wipe_versions(mut w.winners)
+    for list in mut w.rivals { wipe_all(mut list) }
+    wipe_versions(mut w.proposals)
+    wipe_all(mut w.live)
+    for g in mut w.groups { wipe_versions(mut g.saves) }
+    w.out.wipe()
+}
+
+fn blank() -> Version { Version { record: "", entry: sync.vault.entry.Entry {} } }
+
+/// Read every record: the winners, the proposals, what to retire, and each
+/// entry's losing versions.
+fn scan(mut u: sync.vault.UnlockedVault, log: VaultLog, mut w: Work) {
+    let live: std.BTreeMap<str, bool> = std.BTreeMap.new()
+    let at: std.BTreeMap<str, u64> = std.BTreeMap.new()
+    let (found, rivals): (Vec<Version>, Vec<Vec<sync.vault.entry.Entry>>) = ([], [])
+    log.records.for_each { record, blob =>
+        // Every name is the hash of what it names (`mend`).
+        live.insert(record.clone(), true)
+        let sealed = unhex(blob) ?? []
+        let opened = try u.open_record_cached(sealed)
+        match move opened {
+            .Ok(x) => {
+                let (entry, authenticated) = move x
+                let v = Version { record: record.clone(), entry: move entry }
+                if !authenticated {
+                    // A locked device may only propose; anything else it
+                    // writes is dropped.
+                    if proposable(v.entry) {
+                        w.proposals.push(move v)
+                    } else {
+                        w.invalid = w.invalid + 1
+                        w.drop.push(record.clone())
+                        v.entry.wipe()
+                    }
+                } else if at.get_cloned(v.entry.id) is .Some(i) {
+                    // Newest wins; the record id breaks ties, so every device
+                    // agrees.
+                    let o = match found[i].entry.updated_at.cmp(v.entry.updated_at) { .Equal => std.text.cmp(found[i].record, v.record), x => x }
+                    if o == .Less { std.mem.swap(mut found[i], mut v) }
+                    let Version { record: lost, entry: loser } = move v
+                    w.drop.push(lost)
+                    rivals[i].push(move loser)
+                } else {
+                    at.insert(v.entry.id.clone(), found.len())
+                    found.push(move v)
+                    rivals.push([])
+                }
+            },
+            // An unlocked session wrote it, and this version cannot read it: a
+            // later one can. Not shown, and not this one's to drop.
+            .Err(_) => if !wrote(u, sealed) {
+                w.invalid = w.invalid + 1
+                w.drop.push(record.clone())
+            },
+        }
+    }
+    // In the order of the ids.
+    at.for_each { _, i =>
+        w.winners.push(std.mem.replace(mut found[i], blank()))
+        w.rivals.push(std.mem.replace(mut rivals[i], []))
+    }
+    u.trim_opened(live)
+}
+
+/// Whether an unlocked session of this vault wrote the record `sealed`,
+/// whatever is in it.
+fn wrote(u: sync.vault.UnlockedVault, sealed: [u8]) -> bool {
+    try {
+        let body = u.open_authored(sealed, ENTRY_AAD)?
+        std.text.zeroize(mut body)
+        true
+    } catch { _ => false }
+}
+
+/// Seal and add `entry`: what was written, with its change times, which the
+/// caller wipes.
+fn write(u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic, mut log: VaultLog, entry: sync.vault.entry.Entry) -> sync.vault.entry.Entry
+    needs { sync.vault.shares.Vc } fails { Error }
+{
+    let stamped = u.stamped(entry)
+    errdefer stamped.wipe()
+    let _ = write_exact(u, vault, mut log, stamped)?
+    stamped
+}
+
+/// Seal and add `entry` as it is: its record's name.
+fn write_exact(u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic, mut log: VaultLog, entry: sync.vault.entry.Entry) -> str
+    needs { sync.vault.shares.Vc } fails { Error }
+{
+    let sealed = try { u.seal_exact(vault, entry)? } catch { e => { fail .Vault { e } } }
+    let _ = log.add(sealed)
+    record_id(sealed)
+}
+
+/// Read the whole vault and tidy the log. Run after every full unlock, after
+/// syncing, and after every save, delete or `resolve`. `now` is the current
+/// Unix time in seconds on this device. See sync.rs for its rules.
+pub fn reconcile(mut u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic, mut log: VaultLog, now: u64) -> Reconciled
+    needs { sync.vault.sites.Psl, sync.vault.shares.Vc } fails { Error }
+{
+    provide { NoMerge } { reconcile_with(mut u, vault, mut log, now, false)? }
+}
+
+/// `reconcile`, with one entry whose versions are merged by the caller
+/// (`Merging`) instead of the newest winning.
+pub fn reconcile_merging(mut u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic, mut log: VaultLog, now: u64) -> Reconciled
+    needs { Merging, sync.vault.sites.Psl, sync.vault.shares.Vc } fails { Error }
+{
+    reconcile_with(mut u, vault, mut log, now, false)?
+}
+
+/// `reconcile` for a vault whose entries are copies of another's (the decoy
+/// vault): the newest copy of an entry wins whole. The app's own records merge
+/// as ever.
+pub fn reconcile_copies(mut u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic, mut log: VaultLog, now: u64) -> Reconciled
+    needs { sync.vault.sites.Psl, sync.vault.shares.Vc } fails { Error }
+{
+    provide { NoMerge } { reconcile_with(mut u, vault, mut log, now, true)? }
+}
+
+fn reconcile_with(mut u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic, mut log: VaultLog, now: u64, copies: bool) -> Reconciled
+    needs { Merging, sync.vault.sites.Psl, sync.vault.shares.Vc } fails { Error }
+{
+    let w = Work {}
+    defer w.wipe()
+    log.mend(vault)
+    scan(mut u, log, mut w)
+    merge_rivals(u, vault, mut log, now, copies, mut w)?
+    bare_markers(u, vault, mut log, mut w)?
+    w.out.dropped = w.invalid
+    for i in 0..w.winners.len() {
+        if w.winners[i].entry.deleted {
+            w.out.deleted.insert(w.winners[i].entry.id.clone(), w.winners[i].entry.updated_at)
+            w.dead.push(i)
+        } else {
+            let e = std.mem.replace(mut w.winners[i].entry, sync.vault.entry.Entry {})
+            w.put_live(move e)
+        }
+    }
+    take_in(u, vault, mut log, now, mut w)?
+    for r in w.relabel {
+        // (One dated at the end of time takes no newer version.)
+        let .Some(i) = w.by_id.get_cloned(r.0) else { continue }
+        if w.live[i].updated_at == END { continue }
+        let e = w.live[i].clone()
+        defer e.wipe()
+        e.label = r.1.clone()
+        e.updated_at = later(now, e.updated_at)
+        let new = write(u, vault, mut log, e)?
+        w.live[i].wipe()
+        w.live[i] = move new
+    }
+    fold_early_logins(u, vault, mut log, mut w)?
+    join_same_logins(u, vault, mut log, mut w)?
+    // A waiting save names only entries that are still there.
+    let there: std.BTreeSet<str> = std.BTreeSet.new()
+    for e in w.live { let _ = there.insert(e.id.clone()) }
+    for p in mut w.out.pending { p.matches.retain { id => there.contains(id) } }
+    log.retire_all(vault, u, w.drop)?
+    finish(mut w)
+    std.mem.replace(mut w.out, Reconciled {})
+}
+
+fn Work.put_live(mut w: Work, move e: sync.vault.entry.Entry) needs { sync.vault.sites.Psl } {
+    if login_key(e) is .Some(k) { w.by_login.push(k, w.live.len()) }
+    w.by_id.insert(e.id.clone(), w.live.len())
+    w.live.push(move e)
+}
+
+/// Versions of one entry written apart merge field by field (merge.rs): an
+/// edit on one device and another's edit of another field both stay.
+fn merge_rivals(u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic, mut log: VaultLog, now: u64, copies: bool, mut w: Work)
+    needs { Merging, sync.vault.shares.Vc } fails { Error }
+{
+    let custom = Merging.id()
+    if custom is .Some(id) {
+        for i in 0..w.winners.len() {
+            if w.winners[i].entry.id != id || w.rivals[i].is_empty() { continue }
+            let merged = Merging.merge(w.winners[i].entry, w.rivals[i])
+            if move merged is .Some(m) {
+                let e = move m
+                errdefer e.wipe()
+                e.id = id.clone()
+                e.updated_at = later(now, w.winners[i].entry.updated_at)
+                let sealed = try { u.seal_entry(vault, e)? } catch { x => { fail .Vault { e: x } } }
+                let _ = log.add(sealed)
+                w.replace_winner(i, record_id(sealed), move e)
+            }
+        }
+    }
+    for i in 0..w.winners.len() {
+        if w.rivals[i].is_empty() { continue }
+        let id = w.winners[i].entry.id.clone()
+        if (match custom { .Some(c) => c == id, .None => false }) || (copies && !sync.vault.merge.is_app_record(id)) { continue }
+        // What is older than a deletion went with it, whatever is newer than
+        // both.
+        let deleted: Option<u64> = .None
+        for e in w.rivals[i] { if e.deleted { deleted = .Some(std.num.max(deleted ?? 0, e.updated_at)) } }
+        let merged = if deleted is .Some(at) {
+            let after: Vec<sync.vault.entry.Entry> = []
+            defer wipe_all(mut after)
+            for e in w.rivals[i] { if e.updated_at > at { after.push(e.clone()) } }
+            sync.vault.merge.merge_versions(w.winners[i].entry, after)
+        } else {
+            sync.vault.merge.merge_versions(w.winners[i].entry, w.rivals[i])
+        }
+        if move merged is .Some(m) {
+            // Dated by the versions, not by when it is read: every device that
+            // merges them writes the same entry.
+            let e = move m
+            errdefer e.wipe()
+            e.updated_at = sync.vault.merge.after(w.winners[i].entry.updated_at)
+            let record = write_exact(u, vault, mut log, e)?
+            w.replace_winner(i, record, move e)
+        }
+    }
+}
+
+/// The winner at `i` is `e` now, in `record`; the record it was in goes.
+fn Work.replace_winner(mut w: Work, i: u64, move record: str, move e: sync.vault.entry.Entry) {
+    w.drop.push(std.mem.replace(mut w.winners[i].record, move record))
+    w.winners[i].entry.wipe()
+    w.winners[i].entry = move e
+}
+
+/// A marker that holds more than a marker needs is written again without it.
+/// (One dated at the end of time cannot be.)
+fn bare_markers(u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic, mut log: VaultLog, mut w: Work)
+    needs { sync.vault.shares.Vc } fails { Error }
+{
+    for i in 0..w.winners.len() {
+        if !w.winners[i].entry.deleted || w.winners[i].entry.updated_at == END { continue }
+        let bare = marker(w.winners[i].entry)
+        if bare == w.winners[i].entry { continue }
+        bare.updated_at = bare.updated_at + 1
+        let record = write_exact(u, vault, mut log, bare)?
+        w.replace_winner(i, record, move bare)
+    }
+}
+
+// ------------------------------------------------------------- locked saves
+
+/// Every locked save: taken in as a new login, held for the user, or dropped.
+fn take_in(u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic, mut log: VaultLog, now: u64, mut w: Work)
+    needs { sync.vault.sites.Psl, sync.vault.shares.Vc } fails { Error }
+{
+    if w.proposals.is_empty() { return }
+    group_saves(mut w)
+    let gone = deletions(w)
+    let one_site: std.BTreeSet<Login> = std.BTreeSet.new()
+    if !gone.lists.is_empty() {
+        for e in w.live { if released_key(e) is .Some(k) { let _ = one_site.insert(move k) } }
+    }
+    edits_of_released_sites(mut w)
+    for i in 0..w.groups.len() {
+        let saves = std.mem.replace(mut w.groups[i].saves, [])
+        defer wipe_versions(mut saves)
+        if saves.is_empty() { continue }
+        let key = w.groups[i].key.clone()
+        take_group(u, vault, mut log, now, mut w, gone, one_site, key, mut saves)?
+    }
+}
+
+/// Group proposals by the login they are for, in the order of the logins.
+/// Those that are not for a website can't match anything and each stand alone.
+fn group_saves(mut w: Work) needs { sync.vault.sites.Psl } {
+    let at: std.BTreeMap<Login, u64> = std.BTreeMap.new()
+    let found: Vec<Vec<Version>> = []
+    let all = std.mem.replace(mut w.proposals, [])
+    let n: u64 = 0
+    for v in move all {
+        let key = match note_edit(v.entry) {
+            .Some(id) => Login { host: NOTE_KEY, user: id.clone() },
+            .None => match proposal_login(v.entry) { .Some(k) => k.clone(), .None => Login { host: "\u{0}$n", user: "" } },
+        }
+        n = n + 1
+        if at.get_cloned(key) is .Some(i) {
+            found[i].push(v)
+        } else {
+            at.insert(move key, found.len())
+            found.push([v])
+        }
+    }
+    at.for_each { k, i => w.groups.push(Group { key: k.clone(), saves: std.mem.replace(mut found[i], []) }) }
+}
+
+/// When the logins whose deletion is read here for the first time were
+/// deleted: the marker does not say which login it was, the version it beat
+/// does. The places are those of `dead`'s winners.
+fn deletions(w: Work) -> Places needs { sync.vault.sites.Psl } {
+    let out = Places {}
+    for i in w.dead {
+        // A guess: a deletion one second after the version it beat is a fold's
+        // or a join's, and the login went on as another entry. (sync.rs says
+        // where it is wrong: a known limitation, kept.)
+        let last: Option<u64> = .None
+        for b in w.rivals[i] { if !b.deleted { last = .Some(std.num.max(last ?? 0, b.updated_at)) } }
+        let .Some(at) = last else { continue }
+        if w.winners[i].entry.updated_at == later(0, at) { continue }
+        for b in w.rivals[i] {
+            if b.deleted { continue }
+            if login_key(b) is .Some(k) { out.push(k, i) }
+        }
+    }
+    out
+}
+
+fn names_a_site(saves: [Version]) -> bool needs { sync.vault.sites.Psl } {
+    for v in saves { if names_released_site(v.entry).is_some() { return true } }
+    false
+}
+
+/// The locked Edits that name a site as a released version reads it, taken out
+/// of their groups and put, each alone and before all groups, under the login
+/// that version means: with none on the site itself, the newest it would match.
+fn edits_of_released_sites(mut w: Work) needs { sync.vault.sites.Psl } {
+    let out: Vec<Group> = []
+    // By site as a released version reads it, and username: the place in
+    // `live` of the newest login. Made when it is first asked for.
+    let logins: std.BTreeMap<Login, u64> = std.BTreeMap.new()
+    let made = false
+    let groups = std.mem.replace(mut w.groups, [])
+    for g in mut groups {
+        if w.by_login.at.contains(g.key) { continue }
+        if !names_a_site(g.saves) { continue }
+        if !made {
+            made = true
+            for i in 0..w.live.len() {
+                let e = w.live[i]
+                if login_key(e).is_none() { continue }
+                let .Some(k) = released_key(e) else { continue }
+                let newer = match logins.get_cloned(k) {
+                    .Some(j) => match e.updated_at.cmp(w.live[j].updated_at) { .Equal => std.text.cmp(e.id, w.live[j].id) == .Greater, o => o == .Greater },
+                    .None => true,
+                }
+                if newer { logins.insert(k.clone(), i) }
+            }
+        }
+        let all = std.mem.replace(mut g.saves, [])
+        let edits: Vec<Version> = []
+        for v in move all { if names_released_site(v.entry).is_some() { edits.push(v) } else { g.saves.push(v) } }
+        for v in move edits {
+            let site = names_released_site(v.entry) ?? ""
+            let to: Option<Login> = match logins.get_cloned(Login { host: site, user: g.key.user.clone() }) { .Some(i) => login_key(w.live[i]), .None => .None }
+            match to { .Some(k) => { out.push(Group { key: k.clone(), saves: [v] }) }, .None => { g.saves.push(v) } }
+        }
+    }
+    for g in move groups { out.push(g) }
+    w.groups = out
+}
+
+/// The locked saves for one login, `key`.
+fn take_group(
+    u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic, mut log: VaultLog, now: u64, mut w: Work,
+    gone: Places, one_site: std.BTreeSet<Login>, key: Login, mut saves: Vec<Version>,
+) needs { sync.vault.sites.Psl, sync.vault.shares.Vc } fails { Error } {
+    let matches: Vec<u64> = []
+    if key.host == NOTE_KEY {
+        if w.by_id.get_cloned(key.user) is .Some(i) {
+            if w.live[i].item is .Some(item) { if item.kind == NOTE { matches.push(i) } }
+        }
+    } else if w.by_login.at.get_cloned(key) is .Some(n) {
+        matches = w.by_login.lists[n].clone()
+    }
+    if !matches.is_empty() {
+        hold(mut w, matches, mut saves)
+        return
+    }
+    // A Retire of a login that is not there has nothing to do, nor an agent's
+    // new password for it: never a login of its own. Nor has an Edit no newer
+    // than the deletion of its login.
+    let rest: Vec<Version> = []
+    let all = std.mem.replace(mut saves, [])
+    for v in move all {
+        if is_retire(v.entry) || v.entry.agent_change || went(w, gone, one_site, key, v.entry) {
+            let it = v
+            w.drop.push(it.record.clone())
+            it.entry.wipe()
+        } else {
+            rest.push(v)
+        }
+    }
+    saves = rest
+    if saves.is_empty() { return }
+    // New login: the newest proposal, with what the others have that it lacks.
+    // A save is as new as it says, but never newer than now.
+    saves.sort_by { a, b =>
+        match std.num.min(a.entry.updated_at, now).cmp(std.num.min(b.entry.updated_at, now)) { .Equal => std.text.cmp(a.record, b.record), o => o }
+    }
+    let new = new_login(w, now, saves)
+    defer new.wipe()
+    let entry = write(u, vault, mut log, new)?
+    w.out.accepted = w.out.accepted + 1
+    for v in saves { w.drop.push(v.record.clone()) }
+    w.put_live(move entry)
+}
+
+/// Whether the login (or note) that Edit `e` is for was deleted, and no earlier
+/// than the Edit was made.
+fn went(w: Work, gone: Places, one_site: std.BTreeSet<Login>, key: Login, e: sync.vault.entry.Entry) -> bool needs { sync.vault.sites.Psl } {
+    if e.edit_of.is_none() { return false }
+    if key.host == NOTE_KEY {
+        return match w.out.deleted.get_cloned(key.user) { .Some(at) => e.updated_at <= at, .None => false }
+    }
+    let .Some(n) = gone.at.get_cloned(key) else { return false }
+    // Unless a released version, which reads the logins of a shared host as
+    // one site's, may have deleted it for another of them.
+    if sync.vault.sites.released_site(key.host) is .Some(s) {
+        if one_site.contains(Login { host: s, user: key.user.clone() }) { return false }
+    }
+    for i in gone.lists[n] {
+        let d = w.winners[i].entry
+        // One that a fold made of an early copy is not for the copy, whose
+        // deletion is the fold's own.
+        if e.updated_at <= d.updated_at && e.id != fold_edit_id(d.id, e.updated_at) { return true }
+    }
+    false
+}
+
+/// The entry that `saves`, sorted, become.
+fn new_login(w: Work, now: u64, saves: [Version]) -> sync.vault.entry.Entry needs { sync.vault.sites.Psl } requires saves.len > 0 {
+    let chosen = saves[saves.len() - 1]
+    let .Some(k) = new_login_key(chosen.entry) else { return accepted(chosen.record, chosen.entry, now) }
+    // One entry for its site and username, whichever device takes it in. Dated
+    // by the save (never later than now), so the versions two devices write
+    // agree and the newer save wins.
+    let id = accepted_login_id(k)
+    let deleted = w.out.deleted.get_cloned(id)
+    if w.by_id.contains(id) || deleted == Option.Some(END) {
+        // An entry for another login with that id is left alone: the save's
+        // own id then. (Nor can it be newer than a deletion at the end of
+        // time.)
+        let one = accepted_together(accepted_id(chosen.record), saves, now)
+        one.created_at = now
+        one.updated_at = now
+        return one
+    }
+    let at = std.num.min(chosen.entry.updated_at, now)
+    if deleted is .Some(d) { if d >= at { at = later(now, d) } }
+    let one = accepted_together(id, saves, now)
+    one.created_at = if chosen.entry.created_at == 0 { at } else { std.num.min(chosen.entry.created_at, at) }
+    one.updated_at = at
+    one
+}
+
+fn title_of(e: sync.vault.entry.Entry) -> Option<view str> from { e } {
+    match e.item { .Some(i) => .Some(i.title), .None => .None }
+}
+
+/// Whether keeping save `p`, which sets `c`, would change login `e` (the label
+/// aside).
+fn would_change(c: Changes, e: sync.vault.entry.Entry, p: sync.vault.entry.Entry) -> bool {
+    if c.title && title_of(e) != title_of(p) { return true }
+    if c.password && e.password != p.password { return true }
+    if c.username && e.username != p.username { return true }
+    if c.notes && e.notes != p.notes { return true }
+    if c.note_line {
+        let with = sync.vault.with_note_line(e.notes, p.note_line)
+        let same = with == e.notes
+        std.text.zeroize(mut with)
+        if !same { return true }
+    }
+    (c.second_factor && e.second_factor != p.second_factor) || (c.totp && e.totp != p.totp)
+}
+
+/// The hash of what a save says, times too.
+fn hash_of(e: sync.vault.entry.Entry) -> str {
+    let json = std.bytes.Bytes.with_capacity(sync.vault.entry_room(e))
+    defer json.zeroize()
+    e.write_json(mut json)
+    record_id(json.view_of())
+}
+
+/// Saves for logins that are there: held for the user, unless there is nothing
+/// to change.
+fn hold(mut w: Work, matches: [u64], mut saves: Vec<Version>) {
+    let ids: Vec<str> = []
+    for i in matches { ids.push(w.live[i].id.clone()) }
+    // The same save sealed more than once is one save: of those that say the
+    // same, times too, the greatest record id stays, so that every device
+    // drops the same ones.
+    saves.sort_by { a, b => std.text.cmp(b.record, a.record) }
+    let seen: std.BTreeSet<str> = std.BTreeSet.new()
+    let several = saves.len() > 1
+    for p in mut saves {
+        if several && !seen.insert(hash_of(p.entry)) {
+            w.drop.push(p.record.clone())
+            continue
+        }
+        // Nothing to change: already the stored password (and, for an edit,
+        // what else it names). A Retire: the login is retired already.
+        let retire = is_retire(p.entry)
+        let c = edit_changes(p.entry)
+        let unchanged: Option<u64> = .None
+        for i in matches {
+            if unchanged.is_none() && (if retire { w.live[i].retired_at != 0 } else { !would_change(c, w.live[i], p.entry) }) { unchanged = .Some(i) }
+        }
+        if unchanged is .Some(i) {
+            // A label from a locked Edit that changes nothing else is applied
+            // at once: it is not a secret and changes nothing the login does.
+            if !retire && c.label {
+                let label = sync.vault.clean_label(p.entry.label) ?? ""
+                if w.live[i].label != label { w.relabel.push((w.live[i].id.clone(), label)) }
+            }
+            w.drop.push(p.record.clone())
+            continue
+        }
+        let keeps_password = p.entry.edit_of.is_some() && !c.password
+        let is_note = note_edit(p.entry).is_some()
+        if !c.note_line { std.text.zeroize(mut p.entry.note_line) }
+        w.out.pending.push(PendingSave {
+            record: std.mem.take(mut p.record),
+            host: std.mem.take(mut p.entry.host),
+            username: std.mem.take(mut p.entry.username),
+            password: std.mem.take(mut p.entry.password),
+            notes: std.mem.take(mut p.entry.notes),
+            edit_of: std.mem.replace(mut p.entry.edit_of, .None),
+            second_factor: if c.second_factor { std.mem.replace(mut p.entry.second_factor, .None) } else { .None },
+            keeps_password,
+            changes: c,
+            note_line: std.mem.take(mut p.entry.note_line),
+            saved_at: p.entry.updated_at,
+            matches: ids.clone(),
+            retire,
+            item: if is_note { std.mem.replace(mut p.entry.item, .None) } else { .None },
+            agent_change: p.entry.agent_change,
+        })
+    }
+}
+
+// ------------------------------------------------- several entries, one login
+
+/// A login taken in from a locked save before the login that save was for had
+/// reached this device: two entries for one site and username, one of them
+/// that early copy. The copy goes, and what it holds that the login does not
+/// becomes a locked edit of the login, which waits for the user.
+fn fold_early_logins(u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic, mut log: VaultLog, mut w: Work)
+    needs { sync.vault.sites.Psl, sync.vault.shares.Vc } fails { Error }
+{
+    let by_key = Places {}
+    for i in 0..w.live.len() {
+        if w.live[i].item.is_some() || w.live[i].file.is_some() { continue }
+        if login_key(w.live[i]) is .Some(k) { by_key.push(k, i) }
+    }
+    // In the order of the logins.
+    let several: Vec<(str, u64)> = []
+    by_key.at.for_each { k, n => if by_key.lists[n].len() > 1 { several.push((accepted_login_id(k), n)) } }
+    let stay: Vec<bool> = Vec.filled(w.live.len(), true)
+    for s in several {
+        let ids = by_key.lists[s.1]
+        // The copy a released version sees, if there is one; else this
+        // version's own.
+        let early: Option<u64> = .None
+        for i in ids { if early.is_none() && released_copy(w.live[i]) { early = .Some(i) } }
+        for i in ids { if early.is_none() && w.live[i].id == s.0 { early = .Some(i) } }
+        let .Some(c) = early else { continue }
+        // The login it was for: the newest of the others (then the lowest id).
+        // Only one a released version takes for the same login.
+        let site = sync.vault.sites.released_site(w.live[c].host)
+        let login: Option<u64> = .None
+        for i in ids {
+            if i == c || sync.vault.sites.released_site(w.live[i].host) != site { continue }
+            let better = match login {
+                .Some(j) => match w.live[i].updated_at.cmp(w.live[j].updated_at) {
+                    .Equal => std.text.cmp(w.live[i].id, w.live[j].id) != .Greater,
+                    o => o == .Greater,
+                },
+                .None => true,
+            }
+            if better { login = .Some(i) }
+        }
+        let .Some(t) = login else { continue }
+        if w.live[t].created_at > w.live[c].created_at || stays(w.live[t], w.live[c]) == .Greater { continue }
+        // Nothing can be later than it, not its deletion either.
+        if w.live[c].updated_at == END { continue }
+        let changes = held_only_by(w.live[c], w.live[t])
+        if !changes.is_empty() {
+            let edit = w.live[c].clone()
+            defer edit.wipe()
+            edit.id = fold_edit_id(w.live[c].id, w.live[c].updated_at)
+            edit.edit_of = .Some(w.live[t].username.clone())
+            edit.keeps_password = !changes.contains("password")
+            edit.changes = changes
+            edit.wipe_history()
+            let _ = log.add(try { vault.seal_entry(edit)? } catch { e => { fail .Vault { e } } })
+        }
+        // Dated by the copy, not by when it is read: a change to the copy made
+        // on another device meanwhile is newer than its deletion.
+        let tombstone = marker(w.live[c])
+        tombstone.updated_at = w.live[c].updated_at + 1
+        // Its earlier passwords go to the login, where there is room.
+        let past = with_past_of(w.live[t], w.live[c])
+        if move past is .Some(p) {
+            let entry = move p
+            errdefer entry.wipe()
+            let _ = write_exact(u, vault, mut log, entry)?
+            w.live[t].wipe()
+            w.live[t] = move entry
+        }
+        let _ = write(u, vault, mut log, tombstone)?
+        w.out.deleted.insert(tombstone.id, tombstone.updated_at)
+        stay[c] = false
+    }
+    if stay.contains(false) { w.keep_live { i => stay[i] } }
+}
+
+/// What of `copy` its login `to` does not hold, by the names of the fields.
+/// Only what it holds: what is empty was never set, as far as it says.
+fn held_only_by(copy: sync.vault.entry.Entry, to: sync.vault.entry.Entry) -> Vec<str> {
+    let out: Vec<str> = []
+    if copy.password != to.password && !copy.password.is_empty() { out.push("password") }
+    if copy.notes != to.notes && !copy.notes.is_empty() { out.push("notes") }
+    if copy.totp != to.totp && has_whole_code(copy) { out.push("totp") }
+    if copy.second_factor != to.second_factor && copy.second_factor.is_some() { out.push("second_factor") }
+    if copy.label != to.label && !copy.label.is_empty() { out.push("label") }
+    out
+}
+
+/// The live entries at the places that `stay`, in their order; the others are
+/// wiped. `by_login` and `by_id` say nothing true afterwards.
+fn Work.keep_live(mut w: Work, stay: |u64| -> bool) {
+    let old = std.mem.replace(mut w.live, Vec.with_capacity(w.live.len()))
+    let i: u64 = 0
+    for e in move old {
+        let it = e
+        if stay(i) { w.live.push(move it) } else { it.wipe() }
+        i = i + 1
+    }
+}
+
+/// The same login added apart on two devices: one entry, with the newest change
+/// of each field and both notes. Only with the same password, and with no more
+/// than one 2FA code between them.
+fn join_same_logins(u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic, mut log: VaultLog, mut w: Work)
+    needs { sync.vault.sites.Psl, sync.vault.shares.Vc } fails { Error }
+{
+    let by_key = Places {}
+    for i in 0..w.live.len() {
+        let e = w.live[i]
+        if e.item.is_some() || e.file.is_some() || e.retired_at != 0 || e.password.is_empty() { continue }
+        if login_key(e) is .Some(k) { by_key.push(k, i) }
+    }
+    // In the order of the logins, then of the passwords.
+    let same: Vec<Vec<u64>> = []
+    by_key.at.for_each { _, n =>
+        if by_key.lists[n].len() > 1 {
+            let at = by_key.lists[n].clone()
+            at.sort_by { (a: u64, b: u64) -> std.Ordering =>
+                match std.text.cmp(w.live[a].password, w.live[b].password) { .Equal => a.cmp(b), o => o }
+            }
+            let from: u64 = 0
+            for to in 1..=at.len() {
+                if to < at.len() && w.live[at[to]].password == w.live[at[from]].password { continue }
+                if to - from > 1 { same.push(at[from..to].to_vec()) }
+                from = to
+            }
+        }
+    }
+    let gone: std.BTreeSet<str> = std.BTreeSet.new()
+    let kept: Vec<sync.vault.entry.Entry> = []
+    errdefer wipe_all(mut kept)
+    for at in same {
+        if !one_code(w.live, at) { continue }
+        kept.push(join(u, vault, mut log, mut w, at, mut gone)?)
+    }
+    if kept.is_empty() { return }
+    let stay: Vec<bool> = []
+    for e in w.live { stay.push(!gone.contains(e.id)) }
+    w.keep_live { i => stay[i] }
+    for e in move kept { w.live.push(e) }
+}
+
+/// The live entries at `at`, one login, as one: what was written.
+fn join(u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic, mut log: VaultLog, mut w: Work, at: [u64], mut gone: std.BTreeSet<str>) -> sync.vault.entry.Entry
+    needs { sync.vault.sites.Psl, sync.vault.shares.Vc } fails { Error }
+{
+    let logins: Vec<sync.vault.entry.Entry> = Vec.with_capacity(at.len())
+    defer wipe_all(mut logins)
+    let newest: u64 = 0
+    for i in at {
+        logins.push(w.live[i].clone())
+        newest = std.num.max(newest, w.live[i].updated_at)
+    }
+    // Always the one a released version would keep.
+    let keep: u64 = 0
+    for i in 1..logins.len() { if stays(logins[i], logins[keep]) == .Less { keep = i } }
+    // There is more than one, so there is a merge of them.
+    let one = sync.vault.merge.combine(logins) ?? sync.vault.entry.Entry {}
+    errdefer one.wipe()
+    fill_in(mut one, logins)
+    one.id = logins[keep].id.clone()
+    one.created_at = logins[keep].created_at
+    one.updated_at = sync.vault.merge.after(newest)
+    let _ = write_exact(u, vault, mut log, one)?
+    // Each deletion is dated by what it deletes, not by the newest of them
+    // all: a change made to that login on another device meanwhile stays.
+    for e in logins {
+        if e.id == one.id { continue }
+        let at = later(0, e.updated_at)
+        let _ = write(u, vault, mut log, sync.vault.entry.Entry { id: e.id.clone(), created_at: e.created_at, updated_at: at, deleted: true })?
+        w.out.deleted.insert(e.id.clone(), at)
+        let _ = gone.insert(e.id.clone())
+    }
+    let _ = gone.insert(one.id.clone())
+    one
+}
+
+// ------------------------------------------------------------------ the end
+
+fn by_name(a: sync.vault.entry.Entry, b: sync.vault.entry.Entry) -> std.Ordering {
+    match std.text.cmp(a.host, b.host) {
+        .Equal => match std.text.cmp(a.username, b.username) { .Equal => std.text.cmp(a.id, b.id), o => o },
+        o => o,
+    }
+}
+
+/// What the caller gets, in its orders.
+fn finish(mut w: Work) {
+    let order: Vec<u64> = Vec.from_fn(w.live.len()) { i => i }
+    order.sort_by { (a: u64, b: u64) -> std.Ordering => match by_name(w.live[a], w.live[b]) { .Equal => a.cmp(b), o => o } }
+    let blobs: std.BTreeSet<str> = std.BTreeSet.new()
+    w.out.entries = Vec.with_capacity(order.len())
+    for i in order {
+        let e = std.mem.replace(mut w.live[i], sync.vault.entry.Entry {})
+        if e.file is .Some(f) { let _ = blobs.insert(f.blob.clone()) }
+        // The change times are the merge's own.
+        e.stamps.clear()
+        // One that a locked save brought back in this call is live again.
+        let _ = w.out.deleted.remove(e.id)
+        w.out.entries.push(move e)
+    }
+    w.out.pending.sort_by { a, b =>
+        let name = match std.text.cmp(a.host, b.host) { .Equal => std.text.cmp(a.username, b.username), o => o }
+        if name != .Equal {
+            name
+        } else {
+            match a.saved_at.cmp(b.saved_at) { .Equal => std.text.cmp(a.record, b.record), o => o }
+        }
+    }
+    let old: std.BTreeSet<str> = std.BTreeSet.new()
+    for i in w.dead {
+        if w.winners[i].entry.file is .Some(f) { if !blobs.contains(f.blob) { let _ = old.insert(f.blob.clone()) } }
+    }
+    w.out.gone_blobs = old.to_vec_cloned()
+    w.out.blobs = blobs.to_vec_cloned()
+}
+
+// ------------------------------------------------------------------ resolve
+
+/// Accept or reject a `PendingSave`. Call `reconcile` again afterwards to get
+/// the updated entries. An Update of an entry dated at the end of the clock's
+/// range fails and leaves the save held.
+pub fn resolve(mut u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic, mut log: VaultLog, record: str, resolution: Resolution, now: u64)
+    needs { sync.vault.sites.Psl, sync.vault.shares.Vc } fails { Error }
+{
+    let w = Work {}
+    defer w.wipe()
+    log.mend(vault)
+    scan(mut u, log, mut w)
+    let at: Option<u64> = .None
+    for i in 0..w.proposals.len() { if w.proposals[i].record == record { at = .Some(i) } }
+    let .Some(i) = at else { fail .NoSuchRecord }
+    let made: Option<sync.vault.entry.Entry> = match resolution {
+        .Reject => .None,
+        // A Retire is not a login of its own: kept as new, it adds nothing.
+        .AddAsNew => if is_retire(w.proposals[i].entry) { .None } else { .Some(accepted(record, w.proposals[i].entry, now)) },
+        .Update { entry_id } => updated(w, w.proposals[i].entry, entry_id, now)?,
+    }
+    if move made is .Some(m) {
+        let e = move m
+        defer e.wipe()
+        let written = write(u, vault, mut log, e)?
+        written.wipe()
+    }
+    log.retire_all(vault, u, [record.clone()])?
+}
+
+/// Entry `id` with what save `p` changes; none: there is nothing to write.
+fn updated(w: Work, p: sync.vault.entry.Entry, id: str, now: u64) -> Option<sync.vault.entry.Entry> fails { Error } {
+    let at: Option<u64> = .None
+    for i in 0..w.winners.len() { if w.winners[i].entry.id == id { at = .Some(i) } }
+    let .Some(i) = at else { fail .NoSuchRecord }
+    let current = w.winners[i].entry
+    if current.updated_at == END { fail MALFORMED }
+    if current.deleted { fail .NoSuchRecord }
+    let e = current.clone()
+    e.updated_at = later(now, current.updated_at)
+    if is_retire(p) {
+        // Retired, as the user's Retire does: nothing else changes.
+        if current.retired_at != 0 {
+            e.wipe()
+            return .None
+        }
+        e.retired_at = now
+        return .Some(e)
+    }
+    // It sets only what it changes: for a locked Add the password, for an Edit
+    // the fields it names. The entry keeps the rest.
+    let c = edit_changes(p)
+    if c.password { set_text(mut e.password, p.password) }
+    if c.username { e.username = p.username.clone() }
+    if c.notes {
+        set_text(mut e.notes, p.notes)
+    } else if c.note_line {
+        std.text.zeroize(mut e.notes)
+        e.notes = sync.vault.with_note_line(current.notes, p.note_line)
+    }
+    // A code it sets goes in whole, as a new login's does.
+    if c.totp {
+        e.wipe_totp()
+        e.totp = p.totp.clone()
+    }
+    if c.second_factor { e.second_factor = p.second_factor.clone() }
+    if c.label { if sync.vault.clean_label(p.label) is .Some(l) { e.label = l.clone() } }
+    // A note Edit's title; the note keeps its folder.
+    if c.title {
+        if title_of(p) is .Some(t) {
+            let old = std.mem.replace(mut e.item, .None)
+            if move old is .Some(x) {
+                let item = move x
+                item.title = t.to_owned()
+                e.item = .Some(move item)
+            }
+        }
+    }
+    // The replaced password goes into the history.
+    sync.vault.carry_password_history(mut e, current, now)
+    .Some(e)
+}

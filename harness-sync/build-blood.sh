@@ -1,0 +1,22 @@
+#!/bin/sh
+# Builds blood/sync (release) as the static library this crate links.
+# Blood must be installed already (../BLOOD_VERSION).
+#
+#   target/m-sync/blood/libvy_sync.a
+#
+# VY_PKG=<dir> builds another copy of the package (the deliberately broken
+# ones of the report) into VY_OUT=<dir>.
+set -eu
+cd "$(dirname "$0")/.."
+PATH="$HOME/.blood/bin:$PATH"
+export PATH BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+# The build hash differs per platform; version and store vintage must match.
+want=$(sed 's/(#[0-9a-f]*, /(/' BLOOD_VERSION)
+have=$(blood --version | sed 's/(#[0-9a-f]*, /(/')
+[ "$want" = "$have" ] || { echo "installed '$have', pinned '$want'" >&2; exit 1; }
+if [ -z "${VY_PKG:-}" ]; then harness-sync/sync-copies.sh --check; fi
+out=${VY_OUT:-$(pwd)/target/m-sync/blood}
+mkdir -p "$out"
+cd "${VY_PKG:-blood/sync}"
+blood build sync --release --emit staticlib --emit-header "$out/vy.h" -o "$out/libvy_sync.a"
+ls -l "$out"

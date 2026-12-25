@@ -283,8 +283,8 @@ fn percent_end(part: [u8], at: u64) -> u64 {
 /// `host` as an address holds it: an IPv6 address in brackets, an IPv4 one
 /// without, in its usual form. `.None` for what is not a host name or an IP
 /// address.
-fn url_host(host: str) -> Option<str> needs { sync.sites.Psl } {
-    try { let _ = sync.sites.normalize_host(host)? } catch { sync.sites.BadHost { .. } => { return .None } }
+fn url_host(host: str) -> Option<str> needs { sync.vault.sites.Psl } {
+    try { let _ = sync.vault.sites.normalize_host(host)? } catch { sync.vault.sites.BadHost { .. } => { return .None } }
     let bare: view str = host
     if host.len() >= 2 && host.starts_with("[") && host.ends_with("]") { bare = host[1..host.len() - 1] }
     if sync.login_page.quick_host.is_ipv6(bare) { return .Some("[$bare]") }
@@ -292,7 +292,7 @@ fn url_host(host: str) -> Option<str> needs { sync.sites.Psl } {
     if sync.login_page.quick_host.is_ipv4(bare) { return .Some(bare.to_owned()) }
     // A name never ends in a number: browsers read such a host as an
     // IPv4 address, or refuse it.
-    if sync.sites.ends_in_number(host) { return .Some(sync.sites.show_ipv4(sync.sites.ipv4(host)?)) }
+    if sync.vault.sites.ends_in_number(host) { return .Some(sync.vault.sites.show_ipv4(sync.vault.sites.ipv4(host)?)) }
     .Some(host.clone())
 }
 
@@ -307,7 +307,7 @@ fn authority_end(s: str) -> u64 {
     s.find_byte_from(0, { b => b == '/' || b == '?' || b == '#' }) ?? s.len()
 }
 
-fn parse(address: str, source: Source) -> Option<Parts> needs { sync.sites.Psl } {
+fn parse(address: str, source: Source) -> Option<Parts> needs { sync.vault.sites.Psl } {
     let s = sync.login_page.text.trim(address)
     let max_len = match source {
         .Given => MAX_LEN,
@@ -428,7 +428,7 @@ fn Parts.text(p: Parts) -> str {
 /// Only `https` and `http` are taken; a typed address without a scheme is
 /// read as `https`. `.None` for anything else, and for `https://<site>/`
 /// alone, which says nothing the site does not.
-pub fn normalize_login_url(address: str, site: str) -> Option<str> needs { sync.sites.Psl } {
+pub fn normalize_login_url(address: str, site: str) -> Option<str> needs { sync.vault.sites.Psl } {
     let p = parse(address, .Given)?
     let own = sync.login_page.text.to_lower(sync.login_page.text.trim_end_dots(sync.login_page.text.trim(site)))
     if p.https && p.port.is_none() && p.path == "/" && p.query.is_empty() && url_host(own) == .Some(p.host.clone()) {
@@ -438,41 +438,16 @@ pub fn normalize_login_url(address: str, site: str) -> Option<str> needs { sync.
     if text.len() > MAX_LEN { .None } else { .Some(text) }
 }
 
-/// What "Open site" and "Change password on site" open: the login page if
-/// the login has one, otherwise `https://<host>/`. `.None` without either.
-/// A page a released version stored opens as it did, with anything newer
-/// versions would not store; it is cleaned when the login is next edited.
-pub fn open_url(host: str, login_url: Option<str>) -> Option<str> needs { sync.sites.Psl } {
-    if login_url is .Some(u) {
-        if parse(u, .Stored) is .Some(p) { return .Some(p.text()) }
-    }
-    site_url(host)
-}
-
-/// `https://<host>/`, only when that is an address. `host` is a site as an
-/// entry has it, so it may have a port, and an IPv6 address may lack its
-/// brackets.
-fn site_url(host: str) -> Option<str> needs { sync.sites.Psl } {
-    let h = sync.login_page.text.trim(host)
-    let url = if sync.login_page.quick_host.is_ipv6(h) {
-        "https://[$h]/"
-    } else {
-        sync.login_page.health_url.change_password_url(h)?
-    }
-    let p = parse(url, .Stored)?
-    .Some(p.text())
-}
-
 /// The login page a locked save may bring into the vault with a new login:
 /// its own, normalised again, and only when it is on the login's own site
 /// (the same registrable domain). A single locked device can so never point
 /// a login at another site.
 ///
-pub fn of_proposal(login_url: Option<str>, host: str) -> Option<str> needs { sync.sites.Psl } {
+pub fn of_proposal(login_url: Option<str>, host: str) -> Option<str> needs { sync.vault.sites.Psl } {
     let .Some(u) = login_url else { return .None }
     let p = parse(u, .Given)?
-    let site = sync.sites.site_of_login(host)?
-    let page = try { sync.sites.normalize_host(p.host)? } catch { sync.sites.BadHost { .. } => { return .None } }
+    let site = sync.vault.sites.site_of_login(host)?
+    let page = try { sync.vault.sites.normalize_host(p.host)? } catch { sync.vault.sites.BadHost { .. } => { return .None } }
     if page != site { return .None }
     normalize_login_url(p.text(), host)
 }

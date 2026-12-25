@@ -1,0 +1,403 @@
+// EXPERIMENT, not shipped (reports/crypto/sync.md).
+//
+// vulti-core's sync.rs, the rules on entries alone: what a locked save may
+// say and what it changes, which login it is for, the entry it becomes, which
+// of several entries for one login stays. No session, no random bytes.
+//
+// Secret: what is in the entries. It is handled as text, as in Rust: passwords
+// and notes are compared as they are, and lengths decide branches. What is
+// copied out of one here and dropped again is wiped; an entry given back is the
+// caller's to wipe.
+namespace sync
+
+/// item.rs's kind of a secure note.
+const NOTE: str = "note"
+
+/// One record: its name and the entry in it. Rust wipes the entry when it
+/// drops one; here whoever is done with it calls `wipe`.
+struct Version { record: str, entry: sync.vault.entry.Entry }
+
+/// Site and username, the identity of a login as a user sees it; ordered as
+/// Rust orders the pair.
+@derive(Eq, Ord) struct Login { host: str, user: str }
+
+/// The date of a version written `now` over one dated `than`: always later, or
+/// the last there is.
+fn later(now: u64, than: u64) -> u64 { std.num.max(now, std.u64.saturating_add(than, 1)) }
+
+/// The deletion marker of `e`: its id, its dates and, of a file, which blob
+/// every device is to drop.
+fn marker(e: sync.vault.entry.Entry) -> sync.vault.entry.Entry {
+    let out = sync.vault.entry.Entry { id: e.id.clone(), created_at: e.created_at, updated_at: e.updated_at, deleted: true }
+    if e.file is .Some(f) {
+        out.file = .Some(sync.vault.entry.FileRef { label: "", name: "", mime: "", size: 0, blob: f.blob.clone(), key: "", folder: "" })
+    }
+    out
+}
+
+/// None for entries that are not for a website (pure notes), and for a
+/// passkey's own entry: a locked save of a password is never a change to it.
+fn login_key(e: sync.vault.entry.Entry) -> Option<Login> needs { sync.vault.sites.Psl } {
+    if e.passkey.is_some() { return .None }
+    .Some(Login { host: sync.vault.sites.site_of_login(e.host)?, user: e.username.clone() })
+}
+
+/// What a locked device may write.
+fn proposable(e: sync.vault.entry.Entry) -> bool {
+    if e.deleted { return false }
+    // A new typed item stands alone, with nothing of a login. The one edit is
+    // a member's Edit of a shared secure note, which names the note's id.
+    if e.item is .Some(item) {
+        return (e.edit_of.is_none() || item.kind == NOTE) && e.passkey.is_none() && e.file.is_none()
+            && e.host.is_empty() && e.username.is_empty() && e.password.is_empty()
+    }
+    if e.passkey.is_some() { return e.password.is_empty() && e.edit_of.is_none() }
+    !e.password.is_empty() || e.file.is_some()
+}
+
+/// The fields a held save sets on Update; the login keeps the rest.
+@derive(Copy, Eq) pub struct Changes {
+    password: bool = false,
+    username: bool = false,
+    notes: bool = false,
+    /// A line added under the notes (`note_line`), not all of them.
+    note_line: bool = false,
+    /// A one-time code it carries (whole, not a quick store's piece).
+    totp: bool = false,
+    second_factor: bool = false,
+    label: bool = false,
+    /// A secure note's title (a member's note Edit).
+    title: bool = false,
+}
+
+/// The names of the fields set, as in `Entry.changes`.
+pub fn Changes.names(c: Changes) -> Vec<str> {
+    let out: Vec<str> = []
+    if c.password { out.push("password") }
+    if c.username { out.push("username") }
+    if c.notes { out.push("notes") }
+    if c.note_line { out.push("note_line") }
+    if c.totp { out.push("totp") }
+    if c.second_factor { out.push("second_factor") }
+    if c.label { out.push("label") }
+    if c.title { out.push("title") }
+    out
+}
+
+/// Whether `e` holds a code itself, not a quick store's piece of one.
+fn has_whole_code(e: sync.vault.entry.Entry) -> bool {
+    match e.totp { .Some(t) => t.piece == 0, .None => false }
+}
+
+/// What locked save `e` changes: a locked Add only the password; an Edit the
+/// fields it names. An Edit from before `changes` names none and sets the
+/// whole login as sent.
+pub fn edit_changes(e: sync.vault.entry.Entry) -> Changes {
+    if e.edit_of.is_none() { return Changes { password: true } }
+    if !e.changes.is_empty() {
+        let notes = names(e, "notes")
+        return Changes {
+            password: names(e, "password"),
+            username: names(e, "username"),
+            notes,
+            note_line: names(e, "note_line") && !notes,
+            totp: names(e, "totp") && has_whole_code(e),
+            second_factor: names(e, "second_factor"),
+            label: names(e, "label"),
+            title: names(e, "title") && e.item.is_some(),
+        }
+    }
+    // A note Edit always names what it changes.
+    if e.item.is_some() { return Changes {} }
+    let label = !(sync.vault.clean_label(e.label) ?? "").is_empty()
+    let factor = e.second_factor.is_some()
+    Changes { password: !e.keeps_password, username: true, notes: !(label || factor), second_factor: factor, label }
+}
+
+fn names(e: sync.vault.entry.Entry, field: str) -> bool {
+    for c in e.changes { if c == field { return true } }
+    false
+}
+
+/// The note a member's note Edit is for: its entry id (`edit_of`).
+pub fn note_edit(e: sync.vault.entry.Entry) -> Option<str> {
+    let .Some(i) = e.item else { return .None }
+    if i.kind != NOTE { return .None }
+    e.edit_of.clone()
+}
+
+/// A member's Retire of a shared login: a locked edit that carries
+/// `retired_at`. Only ever a pending save for the owner.
+fn is_retire(e: sync.vault.entry.Entry) -> bool { e.edit_of.is_some() && e.retired_at != 0 }
+
+/// The login a proposal is for, site and username: an edit names the username
+/// it had. A new passkey is for no existing login.
+fn proposal_login(e: sync.vault.entry.Entry) -> Option<Login> needs { sync.vault.sites.Psl } {
+    if e.passkey.is_some() { return .None }
+    let host = sync.vault.sites.site_of_login(e.host)?
+    .Some(Login { host, user: match e.edit_of { .Some(u) => u.clone(), .None => e.username.clone() } })
+}
+
+/// `proposal_login` as Rust's pair.
+pub fn proposal_key(e: sync.vault.entry.Entry) -> Option<(str, str)> needs { sync.vault.sites.Psl } {
+    let k = proposal_login(e)
+    let .Some(x) = move k else { return .None }
+    let Login { host, user } = move x
+    .Some((host, user))
+}
+
+/// The site a locked Edit names, if it is one as a released version reads it,
+/// whole (`okta.com`, not `acme.okta.com`).
+pub fn names_released_site(edit: sync.vault.entry.Entry) -> Option<str> needs { sync.vault.sites.Psl } {
+    if edit.edit_of.is_none() || edit.item.is_some() { return .None }
+    let site = sync.vault.sites.released_site(edit.host)?
+    if site == edit.host { return .Some(site) }
+    if sync.vault.sites.site_of_login(edit.host)? == site { .Some(site) } else { .None }
+}
+
+/// The first half of a hash, in hex: how an accepted save's entry is named.
+fn half(mut h: std.crypto.Sha256) -> str { std.enc.hex_str(h.finish()[0..16]) }
+
+/// The entry id given to a locked save when it is accepted. Derived from the
+/// proposal's record id, so two devices accepting the same proposal create the
+/// same entry.
+fn accepted_id(record: str) -> str {
+    let h = std.crypto.Sha256.new()
+    h.update("vulti/accepted/v1")
+    h.update(record)
+    half(mut h)
+}
+
+/// The entry id of a new login accepted from a locked save: derived from the
+/// login it is for, not from the save.
+fn accepted_login_id(k: Login) -> str {
+    let h = std.crypto.Sha256.new()
+    h.update("vulti/accepted-login/v1")
+    h.update(k.host)
+    let zero: [u8; 1] = [0]
+    h.update(zero)
+    h.update(k.user)
+    half(mut h)
+}
+
+/// The login a locked save is for, when it becomes a new login by its site and
+/// username: not a passkey, an item, a file or a note Edit, which stand alone.
+fn new_login_key(e: sync.vault.entry.Entry) -> Option<Login> needs { sync.vault.sites.Psl } {
+    if e.item.is_some() || e.file.is_some() || note_edit(e).is_some() { return .None }
+    proposal_login(e)
+}
+
+/// The entry a locked save becomes when it is accepted as a new login.
+fn accepted(record: str, proposal: sync.vault.entry.Entry, now: u64) -> sync.vault.entry.Entry needs { sync.vault.sites.Psl } {
+    accepted_as(accepted_id(record), now, now, proposal)
+}
+
+/// `accepted` with its id and times given. A locked device cannot write
+/// history, and its login page is kept only when it is on the login's own site.
+fn accepted_as(id: str, created_at: u64, updated_at: u64, proposal: sync.vault.entry.Entry) -> sync.vault.entry.Entry
+    needs { sync.vault.sites.Psl }
+{
+    let e = proposal.clone()
+    e.id = id.clone()
+    e.created_at = created_at
+    e.updated_at = updated_at
+    e.edit_of = .None
+    e.keeps_password = false
+    e.changes.clear()
+    std.text.zeroize(mut e.note_line)
+    e.wipe_history()
+    e.login_url = sync.login_page.of_proposal(proposal.login_url, proposal.host)
+    // Alternate sites are set unlocked only: a locked save names none.
+    e.alt_hosts.clear()
+    e.agent_change = false
+    // Cleaned, as one an Edit sets is.
+    e.label = sync.vault.clean_label(proposal.label) ?? ""
+    // A locked device's piece of a code is not the code: a new login gets none.
+    if !has_whole_code(e) { e.wipe_totp() }
+    e
+}
+
+/// The last of `saves` that `sets` holds for, given the save, whether it is an
+/// Add and what it changes.
+fn last_that(saves: [Version], sets: |sync.vault.entry.Entry, bool, Changes| -> bool) -> Option<u64> {
+    let i = saves.len()
+    while i > 0 {
+        i = i - 1
+        if sets(saves[i].entry, saves[i].entry.edit_of.is_none(), edit_changes(saves[i].entry)) { return .Some(i) }
+    }
+    .None
+}
+
+/// `to` made a copy of `from`, and what it was wiped.
+fn set_text(mut to: str, from: str) {
+    std.text.zeroize(mut to)
+    to = sync.vault.text.own(from)
+}
+
+/// A new login from the locked saves for it, the oldest first: the newest one,
+/// with what an older one set that no later one did, and the other passwords
+/// in its history. There is at least one.
+fn accepted_together(id: str, saves: [Version], now: u64) -> sync.vault.entry.Entry needs { sync.vault.sites.Psl } requires saves.len > 0 {
+    let newest = saves[saves.len() - 1]
+    let at = std.num.min(newest.entry.updated_at, now)
+    let one = accepted_as(id, at, at, newest.entry)
+    // Room for them all: a list that grows leaves short passwords behind.
+    one.password_history = Vec.with_capacity(sync.vault.PASSWORD_HISTORY)
+    let first = true
+    let i = saves.len()
+    while i > 0 {
+        i = i - 1
+        let e = saves[i].entry
+        if e.password.is_empty() || !edit_changes(e).password { continue }
+        if first {
+            first = false
+            set_text(mut one.password, e.password)
+            continue
+        }
+        if e.password == one.password || one.password_history.len() == sync.vault.PASSWORD_HISTORY { continue }
+        if knows(one.password_history, e.password) { continue }
+        one.password_history.push(sync.vault.entry.PastPassword { password: sync.vault.text.own(e.password), replaced_at: std.num.min(e.updated_at, now) })
+    }
+    if last_that(saves, { _, _, c => c.username }) is .Some(k) { one.username = saves[k].entry.username.clone() }
+    let notes = last_that(saves, { e, add, c => c.notes || (add && !e.notes.is_empty()) })
+    if notes is .Some(k) { set_text(mut one.notes, saves[k].entry.notes) }
+    for k in (match notes { .Some(k) => k + 1, .None => 0 })..saves.len() {
+        let line = sync.vault.text.trim(saves[k].entry.note_line)
+        if edit_changes(saves[k].entry).note_line && !has_line(one.notes, line) {
+            let with = sync.vault.with_note_line(one.notes, line)
+            std.text.zeroize(mut one.notes)
+            one.notes = with
+        }
+    }
+    if last_that(saves, { e, add, c => has_whole_code(e) && (add || c.totp) }) is .Some(k) {
+        one.wipe_totp()
+        one.totp = saves[k].entry.totp.clone()
+    }
+    if last_that(saves, { e, add, c => e.second_factor.is_some() && (add || c.second_factor) }) is .Some(k) {
+        one.second_factor = saves[k].entry.second_factor.clone()
+    }
+    if last_that(saves, { e, add, c => !e.label.is_empty() && (add || c.label) }) is .Some(k) {
+        one.label = sync.vault.clean_label(saves[k].entry.label) ?? ""
+    }
+    let i = saves.len()
+    while one.login_url.is_none() && i > 0 {
+        i = i - 1
+        one.login_url = sync.login_page.of_proposal(saves[i].entry.login_url, saves[i].entry.host)
+    }
+    one
+}
+
+fn knows(past: [sync.vault.entry.PastPassword], password: str) -> bool {
+    for p in past { if p.password == password { return true } }
+    false
+}
+
+/// Whether one of the lines of `notes`, trimmed, is `line`.
+fn has_line(notes: str, line: str) -> bool {
+    let from: u64 = 0
+    while from < notes.len() {
+        let to = notes.find_byte_from(from, { b => b == '\n' }) ?? notes.len()
+        if sync.vault.text.trim(notes[from..to]) == line { return true }
+        from = to + 1
+    }
+    false
+}
+
+/// The id of the locked Edit that the early copy `copy` leaves when its version
+/// dated `at` is folded into its login.
+fn fold_edit_id(copy: str, at: u64) -> str { accepted_id("fold:$copy:$at") }
+
+/// The site and username `e` is a login for, as released versions read them.
+fn released_key(e: sync.vault.entry.Entry) -> Option<Login> needs { sync.vault.sites.Psl } {
+    if e.passkey.is_some() { return .None }
+    .Some(Login { host: sync.vault.sites.released_site(e.host)?, user: e.username.clone() })
+}
+
+/// Whether released versions take `e` for the early copy of a login: they
+/// delete it as soon as any other login for its site and username is there.
+fn released_copy(e: sync.vault.entry.Entry) -> bool needs { sync.vault.sites.Psl } {
+    match released_key(e) { .Some(k) => accepted_login_id(k) == e.id, .None => false }
+}
+
+/// The order that says which of several entries for one login stays when they
+/// become one: the least. It is the released versions' and cannot change:
+/// their early copy never stays, and of the others the one added first does.
+fn stays(a: sync.vault.entry.Entry, b: sync.vault.entry.Entry) -> std.Ordering needs { sync.vault.sites.Psl } {
+    let (x, y) = (released_copy(a), released_copy(b))
+    if x != y { return if y { .Less } else { .Greater } }
+    match a.created_at.cmp(b.created_at) { .Equal => std.text.cmp(a.id, b.id), o => o }
+}
+
+/// What `one`, made of `logins`, lacks and one of them has: the newest that
+/// has it.
+fn fill_in(mut one: sync.vault.entry.Entry, logins: [sync.vault.entry.Entry]) {
+    let order: Vec<u64> = Vec.from_fn(logins.len()) { i => i }
+    order.sort_by { (a: u64, b: u64) -> std.Ordering =>
+        match logins[b].updated_at.cmp(logins[a].updated_at) { .Equal => std.text.cmp(logins[b].id, logins[a].id), o => o }
+    }
+    for i in order {
+        let e = logins[i]
+        if one.totp.is_none() { one.totp = e.totp.clone() }
+        if one.second_factor.is_none() { one.second_factor = e.second_factor.clone() }
+        if one.login_url.is_none() { one.login_url = e.login_url.clone() }
+        if one.label.is_empty() { one.label = e.label.clone() }
+    }
+}
+
+/// `login` with the earlier passwords of `copy` it does not know, as far as
+/// there is room: its own never make place for them. None if there are none,
+/// or no later version can be.
+fn with_past_of(login: sync.vault.entry.Entry, copy: sync.vault.entry.Entry) -> Option<sync.vault.entry.Entry> {
+    if login.updated_at == 18446744073709551615 { return .None }
+    // Where each is: in the login's history, then in the copy's.
+    let new: Vec<u64> = []
+    for i in 0..copy.password_history.len() {
+        let p = copy.password_history[i].password
+        if login.password_history.len() + new.len() >= sync.vault.PASSWORD_HISTORY { break }
+        if p == login.password || p == copy.password || knows(login.password_history, p) { continue }
+        let twice = false
+        for k in new { if copy.password_history[k].password == p { twice = true } }
+        if !twice { new.push(i) }
+    }
+    if new.is_empty() { return .None }
+    let all: Vec<sync.vault.entry.PastPassword> = Vec.with_capacity(login.password_history.len() + new.len())
+    // Newest first; of one date the login's own, then as they came.
+    let from: Vec<(u64, u64)> = []
+    for i in 0..login.password_history.len() { from.push((login.password_history[i].replaced_at, i)) }
+    for k in new { from.push((copy.password_history[k].replaced_at, login.password_history.len() + k)) }
+    from.sort_by { (a: (u64, u64), b: (u64, u64)) -> std.Ordering => b.0.cmp(a.0) }
+    for f in from {
+        let n = login.password_history.len()
+        let p = if f.1 < n { login.password_history[f.1].password } else { copy.password_history[f.1 - n].password }
+        all.push(sync.vault.entry.PastPassword { password: sync.vault.text.own(p), replaced_at: f.0 })
+    }
+    let one = login.clone()
+    one.wipe_history()
+    one.password_history = all
+    one.updated_at = one.updated_at + 1
+    .Some(one)
+}
+
+/// Whether the entries at `places` have no more than one 2FA code between them.
+fn one_code(live: [sync.vault.entry.Entry], places: [u64]) -> bool {
+    let first: Option<u64> = .None
+    for i in places {
+        let .Some(t) = live[i].totp else { continue }
+        match first {
+            .Some(k) => { if live[k].totp is .Some(u) { if u.secret != t.secret { return false } } },
+            .None => { first = .Some(i) },
+        }
+    }
+    true
+}
+
+/// The id the entry will have if this locked save (a sealed proposal) is
+/// accepted as a new entry.
+pub fn accepted_entry_id(sealed: [u8]) -> str { accepted_id(record_id(sealed)) }
+
+/// The id a locked save `entry` (sealed as `sealed`) will have when it is
+/// accepted as a new entry by `reconcile`: a new login's is its login's,
+/// anything else's its record's.
+pub fn accepted_save_id(entry: sync.vault.entry.Entry, sealed: [u8]) -> str needs { sync.vault.sites.Psl } {
+    match new_login_key(entry) { .Some(k) => accepted_login_id(k), .None => accepted_entry_id(sealed) }
+}

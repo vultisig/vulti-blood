@@ -1,0 +1,369 @@
+// EXPERIMENT, not shipped: this package as one C function, for the
+// differential harness (../../harness-sync) and nothing else.
+//
+// `vy_call` gives the count of bytes it wrote into `out`, never 0; a trap
+// gives 0, and the harness reads blood_last_trap_code() after every call. What
+// it writes: 8 bytes (big-endian), 1 or 0 (an answer, Rust's `Some` or `true`;
+// `None` or `false`) or an `Error.code` below zero; then, for what changes a
+// log, a piece with the log as it is now, ALSO AFTER AN ERROR, and a byte
+// that says whether it is mended; then the answer. A piece is its length (4
+// bytes, big-endian) and its bytes.
+//
+// A log crosses as serde's JSON and the flag `mended` (JSON has it not). A
+// SESSION crosses as its secret `m` (32 bytes) and `k` (32), and is made again
+// at every call: nothing sync.rs does hangs on what a session read before.
+// Random bytes and the Public Suffix List are the HOST's (`vy_host_*`).
+namespace sync.seam
+
+/// The harness's own mistake: an argument that cannot be read.
+const BAD_ARG: i64 = -101
+const TOO_SMALL: i64 = -102
+
+pub extern service Host {
+    fn random(mut out: [u8]) -> i32 = "vy_host_random";
+    /// `psl::domain_str`: the domain into `out` and its length, or -1.
+    fn psl_domain(name: [u8], mut out: [u8]) -> i64 = "vy_host_psl_domain";
+    /// The caller's merge: the newest version and the others (pieces), as
+    /// JSON, in; the merged one's JSON into `out` and its length, or -1.
+    fn merge(newest: [u8], others: [u8], mut out: [u8]) -> i64 = "vy_host_merge";
+}
+
+pub layer HostMerge(entry: str): sync.Merging needs { Host } {
+    fn id() -> Option<str> { .Some(entry.clone()) }
+    fn merge(newest: sync.vault.entry.Entry, others: [sync.vault.entry.Entry]) -> Option<sync.vault.entry.Entry> {
+        let (one, rest) = (std.bytes.Bytes.new(), std.bytes.Bytes.new())
+        newest.write_json(mut one)
+        for e in others { put_entry(mut rest, e) }
+        let out: Vec<u8> = std.Vec.zeroed_u8(65536)
+        let n = Host.merge(one.view_of(), rest.view_of(), mut out)
+        if n < 0 { return .None }
+        sync.vault.entry.Entry.parse(out[0..n.to_u64()])
+    }
+}
+
+pub layer List: sync.vault.sites.Psl needs { Host } {
+    fn domain(name: str) -> Option<str> {
+        let out: [u8; 256] = [0; 256]
+        let n = Host.psl_domain(name, mut out)
+        if n < 0 || n > 256 { return .None }
+        sync.vault.text.of_bytes(out[0..n.to_u64()])
+    }
+}
+
+pub layer Random: sync.vault.shares.Vc needs { Host } {
+    fn entropy(mut buf: [u8]) -> i32 { Host.random(mut buf) }
+}
+
+/// An argument that cannot be read.
+@derive(Copy) pub enum Bad { Arg, Of { e: sync.Error } }
+
+pub fn put_piece(mut res: std.bytes.Bytes, b: [u8]) {
+    res.push_u32_be(b.len().to_u32())
+    res.push_bytes(b)
+}
+
+pub fn a_log(b: [u8], mended: bool) -> sync.VaultLog fails { Bad } {
+    let log = sync.VaultLog.parse(b)
+    let .Some(x) = move log else { fail .Arg }
+    x.mended = mended
+    x
+}
+
+pub fn a_vault(b: [u8]) -> sync.vault.VaultPublic fails { Bad } {
+    let .Some(v) = sync.vault.VaultPublic.parse(b) else { fail .Arg }
+    v
+}
+
+pub fn a_delta(b: [u8]) -> sync.Delta fails { Bad } {
+    let d = sync.Delta.parse(b)
+    let .Some(x) = move d else { fail .Arg }
+    x
+}
+
+fn put_log(mut res: std.bytes.Bytes, log: sync.VaultLog) {
+    let at = res.len()
+    res.push_u32_be(0)
+    log.write_json(mut res)
+    res.put_u32_be(at, (res.len() - at - 4).to_u32())
+    res.push_byte(if log.mended { 1 } else { 0 })
+}
+
+fn an_entry(b: [u8]) -> sync.vault.entry.Entry fails { Bad } {
+    let .Some(e) = sync.vault.entry.Entry.parse(b) else { fail .Arg }
+    e
+}
+
+fn a_text(b: [u8]) -> str fails { Bad } {
+    let .Some(t) = sync.vault.text.of_bytes(b) else { fail .Arg }
+    t
+}
+
+/// The rules on entries alone.
+///
+/// 20 edit_changes(a entry)            its names, as pieces
+/// 21 note_edit(a entry)               0: none
+/// 22 proposal_key(a entry)            two pieces
+/// 23 names_released_site(a entry)
+/// 24 accepted_entry_id(a sealed)
+/// 25 accepted_save_id(a entry, b sealed)
+/// 26 login_page.normalize_login_url(a address, b site)
+/// 27 sites.released_site(a)
+/// 28 sites.site_of_login(a)
+fn rule_call(op: i64, a: [u8], b: [u8], mut res: std.bytes.Bytes) -> bool needs { sync.vault.sites.Psl } fails { Bad } {
+    if op == 20 {
+        for n in sync.edit_changes(an_entry(a)?).names() { put_piece(mut res, n) }
+        return true
+    }
+    if op == 22 {
+        let .Some(k) = sync.proposal_key(an_entry(a)?) else { return false }
+        put_piece(mut res, k.0)
+        put_piece(mut res, k.1)
+        return true
+    }
+    let t: Option<str> = if op == 21 {
+        sync.note_edit(an_entry(a)?)
+    } else if op == 23 {
+        sync.names_released_site(an_entry(a)?)
+    } else if op == 24 {
+        .Some(sync.accepted_entry_id(a))
+    } else if op == 25 {
+        .Some(sync.accepted_save_id(an_entry(a)?, b))
+    } else if op == 26 {
+        sync.login_page.normalize_login_url(a_text(a)?, a_text(b)?)
+    } else if op == 27 {
+        sync.vault.sites.released_site(a_text(a)?)
+    } else if op == 28 {
+        sync.vault.sites.site_of_login(a_text(a)?)
+    } else {
+        fail .Arg
+    }
+    let .Some(x) = t else { return false }
+    res.push_str(x)
+    true
+}
+
+fn put_entry(mut res: std.bytes.Bytes, e: sync.vault.entry.Entry) {
+    let at = res.len()
+    res.push_u32_be(0)
+    e.write_json(mut res)
+    res.put_u32_be(at, (res.len() - at - 4).to_u32())
+}
+
+fn put_flag(mut res: std.bytes.Bytes, b: bool) { res.push_byte(if b { 1 } else { 0 }) }
+
+/// Everything a `Reconciled` holds: each list after its length (8 bytes).
+fn put_reconciled(mut res: std.bytes.Bytes, r: sync.Reconciled) {
+    res.push_u64_be(r.entries.len())
+    for e in r.entries { put_entry(mut res, e) }
+    res.push_u64_be(r.deleted.len())
+    r.deleted.for_each { id, at =>
+        put_piece(mut res, id)
+        res.push_u64_be(at)
+    }
+    res.push_u64_be(r.pending.len())
+    for p in r.pending {
+        for t in [p.record.clone(), p.host.clone(), p.username.clone(), p.password.clone(), p.notes.clone(), p.note_line.clone()] { put_piece(mut res, t) }
+        // The three optional ones and what it changes, as an entry says them.
+        put_entry(mut res, sync.vault.entry.Entry {
+            edit_of: p.edit_of.clone(), second_factor: p.second_factor.clone(), item: p.item.clone(), changes: p.changes.names(),
+        })
+        put_flag(mut res, p.keeps_password)
+        put_flag(mut res, p.retire)
+        put_flag(mut res, p.agent_change)
+        res.push_u64_be(p.saved_at)
+        res.push_u64_be(p.matches.len())
+        for m in p.matches { put_piece(mut res, m) }
+    }
+    res.push_u64_be(r.accepted)
+    res.push_u64_be(r.dropped)
+    res.push_u64_be(r.blobs.len())
+    for b in r.blobs { put_piece(mut res, b) }
+    res.push_u64_be(r.gone_blobs.len())
+    for b in r.gone_blobs { put_piece(mut res, b) }
+}
+
+/// What needs a session. `n` is `now`; all give the log first.
+///
+/// 30 reconcile(log)                   a Reconciled
+/// 31 reconcile_copies(log)            the same
+/// 32 reconcile_merging(log, a entry id)    the same; the host merges
+/// 33 resolve(log, a record, Reject)
+/// 34 resolve(log, a record, AddAsNew)
+/// 35 resolve(log, a record, Update b)
+fn session_call(mut u: sync.vault.UnlockedVault, op: i64, now: u64, v: sync.vault.VaultPublic, mut log: sync.VaultLog, a: str, b: str, mut res: std.bytes.Bytes)
+    needs { Host, sync.vault.sites.Psl, sync.vault.shares.Vc } fails { sync.Error }
+{
+    if op >= 33 {
+        let how: sync.Resolution = if op == 33 { .Reject } else if op == 34 { .AddAsNew } else { .Update { entry_id: b.clone() } }
+        sync.resolve(mut u, v, mut log, a, how, now)?
+        return
+    }
+    let r = if op == 30 {
+        sync.reconcile(mut u, v, mut log, now)?
+    } else if op == 31 {
+        sync.reconcile_copies(mut u, v, mut log, now)?
+    } else {
+        provide { HostMerge(a.clone()) } { sync.reconcile_merging(mut u, v, mut log, now)? }
+    }
+    put_reconciled(mut res, r)
+    r.wipe()
+}
+
+fn with_session(op: i64, now: u64, mended: bool, s: [u8], v: [u8], log: [u8], a: [u8], b: [u8], mut res: std.bytes.Bytes)
+    needs { Host, sync.vault.sites.Psl, sync.vault.shares.Vc } fails { Bad }
+{
+    let (l, vault, x, y) = (a_log(log, mended)?, a_vault(v)?, a_text(a)?, a_text(b)?)
+    if s.len() != 64 { fail .Arg }
+    let m: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut m, s[0..32])
+    let made: Option<sync.vault.UnlockedVault> = try { .Some(sync.vault.UnlockedVault.of_secret(m, s[32..64])?) } catch { _ => .None }
+    std.mem.volatile_zero(mut m)
+    let .Some(u) = move made else { fail .Arg }
+    let answer = std.bytes.Bytes.new()
+    defer answer.zeroize()
+    let bad: Option<sync.Error> = try { session_call(mut u, op, now, vault, mut l, x, y, mut answer)?; .None } catch { e => .Some(e) }
+    u.release()
+    put_log(mut res, l)
+    if bad is .Some(e) { fail .Of { e } }
+    res.push_bytes(answer.view_of())
+}
+
+/// What needs no session.
+///
+///  1 a VaultLog's JSON read and written; 0: refused
+///  2 a Summary's
+///  3 a Delta's
+///  4 add(log, a)                      log; 1 or 0
+///  5 summary(log)                     JSON
+///  6 delta_for(log, a summary)        JSON
+///  7 len, version, batch_count (8 bytes each), fingerprint; 1: is_empty
+///  8 sketch(log, a salt)              packed, then `fingerprint` of it
+///  9 delta_for_sketch(log, a packed)  JSON
+/// 10 apply(log, v, a delta)           log; the two counts
+/// 11 merge_from(log, v, a log)        log; the two counts
+/// 12 mend(log, v)                     log
+/// 13 Summary.pack(a JSON)             0: none
+/// 14 Summary.unpack(a)                JSON
+/// 15 Delta.pack(a JSON)
+/// 16 Delta.unpack(a)
+/// 17 Delta.split(a JSON, n)           pieces of JSON
+/// 18 Sketch.unpack(a).pack()
+fn open_call(op: i64, n: u64, mended: bool, v: [u8], log: [u8], a: [u8], mut res: std.bytes.Bytes) -> bool fails { Bad } {
+    if op == 1 {
+        let l = sync.VaultLog.parse(log)
+        let .Some(x) = move l else { return false }
+        x.write_json(mut res)
+    } else if op == 2 {
+        let s = sync.Summary.parse(a)
+        let .Some(x) = move s else { return false }
+        x.write_json(mut res)
+    } else if op == 3 {
+        let d = sync.Delta.parse(a)
+        let .Some(x) = move d else { return false }
+        x.write_json(mut res)
+    } else if op == 4 {
+        let l = a_log(log, mended)?
+        let new = l.add(a)
+        put_log(mut res, l)
+        return new
+    } else if op == 5 {
+        a_log(log, mended)?.summary().write_json(mut res)
+    } else if op == 6 {
+        let s = sync.Summary.parse(a)
+        let .Some(x) = move s else { fail .Arg }
+        a_log(log, mended)?.delta_for(x).write_json(mut res)
+    } else if op == 7 {
+        let l = a_log(log, mended)?
+        res.push_u64_be(l.len())
+        res.push_u64_be(l.version())
+        res.push_u64_be(l.batch_count())
+        res.push_bytes(l.fingerprint())
+        return l.is_empty()
+    } else if op == 8 {
+        if a.len() != 16 { fail .Arg }
+        let salt: [u8; 16] = [0; 16]
+        let _ = std.slice.copy_bytes(mut salt, a)
+        let s = a_log(log, mended)?.sketch(salt)
+        put_piece(mut res, s.pack())
+        res.push_bytes(s.fingerprint())
+    } else if op == 9 {
+        let s = try { sync.Sketch.unpack(a)? } catch { _ => { fail .Arg } }
+        a_log(log, mended)?.delta_for_sketch(s).write_json(mut res)
+    } else if op == 10 || op == 11 {
+        let l = a_log(log, mended)?
+        let vault = a_vault(v)?
+        let done = if op == 10 {
+            let d = a_delta(a)?
+            try l.apply(vault, d)
+        } else {
+            let other = a_log(a, false)?
+            try l.merge_from(vault, other)
+        }
+        put_log(mut res, l)
+        match done {
+            .Ok(x) => {
+                res.push_u64_be(x.records_added)
+                res.push_u64_be(x.records_retired)
+            },
+            .Err(e) => { fail .Of { e } },
+        }
+    } else if op == 12 {
+        let l = a_log(log, mended)?
+        l.mend(a_vault(v)?)
+        put_log(mut res, l)
+    } else if op == 13 {
+        let s = sync.Summary.parse(a)
+        let .Some(x) = move s else { fail .Arg }
+        let .Some(p) = x.pack() else { return false }
+        res.push_bytes(p)
+    } else if op == 14 {
+        let s = try { sync.Summary.unpack(a)? } catch { e => { fail .Of { e } } }
+        s.write_json(mut res)
+    } else if op == 15 {
+        let .Some(p) = a_delta(a)?.pack() else { return false }
+        res.push_bytes(p)
+    } else if op == 16 {
+        let d = try { sync.Delta.unpack(a)? } catch { e => { fail .Of { e } } }
+        d.write_json(mut res)
+    } else if op == 17 {
+        for p in sync.Delta.split(a_delta(a)?, n) {
+            let json = std.bytes.Bytes.new()
+            p.write_json(mut json)
+            put_piece(mut res, json.view_of())
+        }
+    } else if op == 18 {
+        let s = try { sync.Sketch.unpack(a)? } catch { e => { fail .Of { e } } }
+        res.push_bytes(s.pack())
+    } else {
+        fail .Arg
+    }
+    true
+}
+
+fn run(op: i64, n: u64, mended: bool, s: [u8], v: [u8], log: [u8], a: [u8], b: [u8], c: [u8], mut res: std.bytes.Bytes) -> i64
+    needs { Host, sync.vault.sites.Psl, sync.vault.shares.Vc } fails { Bad }
+{
+    if op >= 30 {
+        with_session(op, n, mended, s, v, log, a, b, mut res)?
+        return 1
+    }
+    if op >= 20 && op < 30 { return if rule_call(op, a, b, mut res)? { 1 } else { 0 } }
+    if open_call(op, n, mended, v, log, a, mut res)? { 1 } else { 0 }
+}
+
+@export("vy_call")
+pub fn vy_call(op: i64, n: u64, mended: i32, s: [u8], v: [u8], log: [u8], a: [u8], b: [u8], c: [u8], mut out: [u8]) -> i64 {
+    let res = std.bytes.Bytes.with_capacity(16384)
+    defer res.zeroize()
+    res.push_u64_be(0)
+    let r = provide { Host, List, Random } {
+        try { run(op, n, mended != 0, s, v, log, a, b, c, mut res)? } catch {
+            Bad.Arg => BAD_ARG,
+            Bad.Of { e } => e.code(),
+        }
+    }
+    if out.len() < res.len() { return TOO_SMALL }
+    res.put_u64_be(0, r.to_u64())
+    let _ = std.slice.copy_bytes(mut out[0..res.len()], res.view_of())
+    res.len().to_i64()
+}

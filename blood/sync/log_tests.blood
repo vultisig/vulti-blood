@@ -1,0 +1,124 @@
+// Tests of log, packed and sketch.blood. FOR TESTS ONLY: the keys are the real
+// ones, from a fixed secret that is nobody's.
+namespace sync
+
+layer Same(b: u8): sync.vault.shares.Vc {
+    fn entropy(mut buf: [u8]) -> i32 {
+        for i in 0..buf.len() { buf[i] = b }
+        0
+    }
+}
+
+/// A vault whose random bytes are all as the layer has them, and its session.
+fn t_open() -> sync.vault.Opened needs { sync.vault.shares.Vc } fails { sync.vault.Error } {
+    let group = try { sync.vault.shares.c384.public(sync.vault.shares.c384.generator())? } catch { _ => { fail .BadPoint } }
+    let one: [u8; 32] = [1; 32]
+    let k = try { sync.vault.shares.c256.scalar(one)? } catch { _ => { fail .BadPoint } }
+    let made = sync.vault.VaultPublic.create(group, k)?
+    move made
+}
+
+fn t_log(blobs: [str]) -> VaultLog {
+    let log = VaultLog {}
+    for b in blobs { let _ = log.add(b) }
+    log
+}
+
+fn t_json(log: VaultLog) -> str {
+    let b = std.bytes.Bytes.new()
+    log.write_json(mut b)
+    b.to_str() ?? ""
+}
+
+test "a log: added once, read back as written, nothing else read" {
+    let log = t_log(["one", "two", "one"])
+    assert log.len() == 2 && log.version() == 2 && log.batch_count() == 0 && !log.is_empty()
+    let j = t_json(log)
+    let .Some(again) = VaultLog.parse(j) else { assert false; return }
+    assert t_json(again) == j
+    assert again.fingerprint() == log.fingerprint()
+    assert VaultLog.parse("{\"records\":{}}").is_none()
+    assert VaultLog.parse("{\"records\":{},\"retired\":{},\"batches\":null}").is_none()
+    assert VaultLog.parse("{\"records\":{},\"retired\":{},\"later\":1}").is_some()
+}
+
+test "what one log has and another lacks, by summary and by sketch" {
+    let (a, b) = (t_log(["one", "two", "three"]), t_log(["two"]))
+    let d = a.delta_for(b.summary())
+    assert d.records.len() == 2 && d.retired.is_empty()
+    assert b.delta_for(a.summary()).records.is_empty()
+    let salt: [u8; 16] = [6; 16]
+    let packed = b.sketch(salt).pack()
+    let s = Sketch.unpack(packed)?
+    assert s.fingerprint() == b.fingerprint()
+    assert a.delta_for_sketch(s).records == d.records
+    packed.push_byte(0)
+    assert (try { let _ = Sketch.unpack(packed)?; false } catch { _ => true })
+}
+
+test "packed bytes give the same back, and capitals are not packed" {
+    let s = t_log(["one", "two"]).summary()
+    let p = s.pack()
+    let .Some(b) = move p else { assert false; return }
+    assert b.len() == 9 + 64 && b[0] == PACKED_SUMMARY
+    let again = Summary.unpack(b)?
+    assert again.records.to_vec_cloned() == s.records.to_vec_cloned()
+    let d = Delta {}
+    d.records.push("0AFF")
+    assert d.pack().is_none()
+    d.records[0] = "0aff"
+    assert d.pack().is_some()
+    d.retired.insert(record_id("x"), "not in a batch")
+    assert d.pack().is_none()
+}
+
+test "retired: signed, taken in elsewhere, refused when changed, mended away" {
+    let p = provide { Same(9) } { t_open()? }
+    let foreign = p.vault.clone()
+    p.release()
+    t_retired(foreign)?
+}
+
+fn t_retired(foreign: sync.vault.VaultPublic) fails { sync.vault.Error } {
+    provide { Same(7) } {
+        let o = t_open()?
+        let log = t_log(["one", "two", "three"])
+        let gone: Vec<str> = [record_id("two"), record_id("one"), record_id("two")]
+        try { log.retire_all(o.vault, o.session, gone)? } catch { _ => { assert false } }
+        assert log.len() == 1 && log.version() == 3 && log.batch_count() == 1
+
+        let other = t_log(["one"])
+        let done = try { other.merge_from(o.vault, log)? } catch { _ => Applied { records_added: 9 } }
+        assert done == Applied { records_added: 1, records_retired: 1 }
+        assert t_json(other) == t_json(log)
+        // Not added again.
+        assert !other.add("one")
+
+        // Another vault's signature proves nothing.
+        let third = t_log(["one"])
+        let refused = try { let _ = third.merge_from(foreign, log)?; false } catch { e => e == Error.BadRetirement }
+        assert refused && third.len() == 1 && third.version() == 1
+        let copy = VaultLog.parse(t_json(log))
+        let .Some(read) = move copy else { assert false; return }
+        read.mend(foreign)
+        assert read.version() == 1 && read.batch_count() == 0
+        o.release()
+    }
+}
+
+test "split: each part applies alone, the retirements first" {
+    provide { Same(7) } {
+        let o = t_open()?
+        let log = t_log(["one", "two", "three", "four"])
+        try { log.retire_all(o.vault, o.session, [record_id("two")])? } catch { _ => { assert false } }
+        let d = log.delta_for(Summary {})
+        let parts = Delta.split(move d, 70)
+        assert parts.len() == 4
+        assert parts[0].batches.len() == 1 && parts[0].records.is_empty()
+        let other = VaultLog {}
+        for p in parts { try { let _ = other.apply(o.vault, p)? } catch { _ => { assert false } } }
+        assert t_json(other) == t_json(log)
+        assert Delta.split(Delta {}, 0).len() == 1
+        o.release()
+    }
+}

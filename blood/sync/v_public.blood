@@ -1,0 +1,301 @@
+// A COPY of blood/vault/public.blood (harness-sync/sync-copies.sh): edit the source.
+// EXPERIMENT, not shipped (reports/crypto/vault.md).
+//
+// vulti-core's vault.rs `VaultPublic`: the vault's public material, sealing an
+// entry without unlocking (a proposal), and what makes an unlocked session:
+// create, unlock, restore. The keys under `m` are vault3's, the hybrid seal is
+// seal3's, the threshold unlock is another module (`Up`).
+//
+// Nothing in a `VaultPublic` is secret. `k`, `m` and what is sealed are.
+namespace sync.vault
+
+const ENTRY_AAD: [u8] = b"vulti/entry/v1"
+
+/// Public vault material (docs/PQ-HYBRID.md 5.2). Safe to store unencrypted
+/// and sync between devices. Byte fields are hex, kept as they were given.
+pub struct VaultPublic {
+    /// The entry key: P-384 (49) || ML-KEM-768 (1184).
+    entry3: str,
+    /// `m` wrapped under the threshold key and the Shamir key `k`.
+    wrapped_m: str,
+    /// The retire key's P-384 ECDSA half.
+    retire_ec: sync.vault.shares.c384.Public,
+    /// The retire key's ML-DSA-65 half (1952).
+    retire_pq: str,
+}
+
+const VAULT: [str; 4] = ["entry3", "wrapped_m", "retire_ec", "retire_pq"]
+
+/// `serde_json::from_slice::<VaultPublic>`, or none.
+pub fn VaultPublic.parse(json: [u8]) -> Option<VaultPublic> {
+    let doc = sync.vault.shares.sjson.Doc.parse(json, sync.vault.shares.sjson.Limits {})?
+    let m = doc.root().fields(VAULT)?
+    let ec = m[2]?
+    let retire_ec = try { sync.vault.shares.c384.public_of_json(ec)? } catch { _ => { return .None } }
+    .Some(VaultPublic { entry3: m[0]?.own()?, wrapped_m: m[1]?.own()?, retire_ec, retire_pq: m[3]?.own()? })
+}
+
+/// `serde_json::to_string`.
+pub fn VaultPublic.write_json(v: VaultPublic, mut out: std.bytes.Bytes) {
+    put_member(mut out, "{\"entry3\":", v.entry3)
+    put_member(mut out, ",\"wrapped_m\":", v.wrapped_m)
+    out.push_str(",\"retire_ec\":")
+    sync.vault.shares.c384.put_public_json(v.retire_ec, mut out)
+    put_member(mut out, ",\"retire_pq\":", v.retire_pq)
+    out.push_byte('}')
+}
+
+/// `hex::decode`, or `Malformed`.
+fn unhex(s: str) -> Vec<u8> fails { Error } {
+    try { std.enc.hex_decode_vec(s)? } catch { std.Malformed { .. } => { fail .Malformed } }
+}
+
+fn VaultPublic.new(parts: sync.vault.vault3.PublicParts, wrapped_m: [u8]) -> VaultPublic {
+    let entry: [u8; 1233] = [0; 1233]
+    parts.entry.to_bytes(mut entry)
+    VaultPublic {
+        entry3: std.enc.hex_str(entry), wrapped_m: std.enc.hex_str(wrapped_m), retire_ec: parts.retire_ec,
+        retire_pq: std.enc.hex_str(parts.retire_pq.bytes),
+    }
+}
+
+/// The entry key as it is written (a point may be given in another of SEC1's
+/// forms of the same length).
+fn VaultPublic.entry(v: VaultPublic) -> sync.vault.seal3.HybridPublic fails { Error } {
+    let given = unhex(v.entry3)?
+    try { sync.vault.seal3.HybridPublic.from_bytes(given)? } catch { e => { fail of_seal3(e) } }
+}
+
+fn VaultPublic.wrapped(v: VaultPublic) -> Vec<u8> fails { Error } { unhex(v.wrapped_m)? }
+
+fn VaultPublic.retire_pq(v: VaultPublic) -> sync.vault.pqid.PqPublic fails { Error } {
+    let b = unhex(v.retire_pq)?
+    try { sync.vault.pqid.PqPublic.from_bytes(b)? } catch { _ => { fail .Malformed } }
+}
+
+fn same_point(a: sync.vault.shares.c384.Public, b: sync.vault.shares.c384.Public) -> bool {
+    let x: [u8; 49] = [0; 49]
+    let y: [u8; 49] = [0; 49]
+    sync.vault.shares.c384.encode(a, mut x)
+    sync.vault.shares.c384.encode(b, mut y)
+    std.bytes.eq(x, y)
+}
+
+fn VaultPublic.has_entry_key(v: VaultPublic, key: sync.vault.seal3.HybridPublic) -> bool {
+    try { v.entry()?.same(key) } catch { _ => false }
+}
+
+fn VaultPublic.matches(v: VaultPublic, parts: sync.vault.vault3.PublicParts) -> bool {
+    if !v.has_entry_key(parts.entry) || !same_point(v.retire_ec, parts.retire_ec) { return false }
+    try {
+        let p = v.retire_pq()?
+        std.bytes.eq(p.bytes, parts.retire_pq.bytes)
+    } catch { _ => false }
+}
+
+/// A new vault under the P-384 threshold key `group_public` and the Shamir
+/// key `k`, with an unlocked session: the dealer holds `m` at this
+/// moment. Releasing the session clears its copy of `m`.
+pub fn VaultPublic.create(group_public: sync.vault.shares.c384.Public, k: sync.vault.shares.p256.Scalar) -> Opened
+    needs { sync.vault.shares.Vc } fails { Error }
+{
+    defer overwrite_the_stack()
+    VaultPublic.create_new(group_public, k)?
+}
+
+@inline(never)
+fn VaultPublic.create_new(group_public: sync.vault.shares.c384.Public, k: sync.vault.shares.p256.Scalar) -> Opened
+    needs { sync.vault.shares.Vc } fails { Error }
+{
+    let keys = try { sync.vault.vault3.Keys.random()? } catch { e => { fail of_vault3(e) } }
+    VaultPublic.create_with(sync.vault.vault3.Keys.with_k(move keys, k), group_public)?
+}
+
+/// A vault's public material and a session of it: Rust's pair.
+pub linear struct Opened { vault: VaultPublic, session: UnlockedVault }
+
+pub fn Opened.release(move o: Opened) {
+    let Opened { vault: _, session } = move o
+    session.release()
+}
+
+/// `keys` must know its `k`.
+fn VaultPublic.create_with(move keys: sync.vault.vault3.Keys, group_public: sync.vault.shares.c384.Public) -> Opened needs { sync.vault.shares.Vc } fails { Error } {
+    match try VaultPublic.wrapped_new(keys, group_public) {
+        .Ok(v) => Opened { vault: move v, session: UnlockedVault.from_keys(move keys) },
+        .Err(e) => {
+            keys.release()
+            fail e
+        },
+    }
+}
+
+fn VaultPublic.wrapped_new(keys: sync.vault.vault3.Keys, group_public: sync.vault.shares.c384.Public) -> VaultPublic needs { sync.vault.shares.Vc } fails { Error } {
+    let k = shamir(keys.shamir())?
+    defer k.wipe()
+    let wrapped: [u8; 98] = [0; 98]
+    try { sync.vault.vault3.wrap(keys.m(), group_public, k, mut wrapped)? } catch { e => { fail of_vault3(e) } }
+    VaultPublic.new(public_of(keys)?, wrapped)
+}
+
+fn public_of(keys: sync.vault.vault3.Keys) -> sync.vault.vault3.PublicParts fails { Error } {
+    try { keys.public()? } catch { e => { fail of_vault3(e) } }
+}
+
+/// `k` as a scalar. The caller wipes it.
+fn shamir(k: [u8]) -> sync.vault.shares.p256.Scalar fails { Error } {
+    try { sync.vault.shares.c256.scalar(k)? } catch { _ => { fail .Upstream } }
+}
+
+/// The point each device multiplies by its share to unlock, 49 bytes.
+pub fn VaultPublic.challenge(v: VaultPublic) -> [u8; 49] fails { Error } {
+    challenge_of(v.wrapped()?)?
+}
+
+fn challenge_of(wrapped: [u8]) -> [u8; 49] fails { Error } {
+    let r = try { sync.vault.vault3.challenge(wrapped)? } catch { e => { fail of_vault3(e) } }
+    let out: [u8; 49] = [0; 49]
+    sync.vault.shares.c384.encode(r, mut out)
+    out
+}
+
+/// Seal `plaintext` to the entry key under `aad` with the hybrid seal.
+fn VaultPublic.seal_to(v: VaultPublic, plaintext: [u8], aad: [u8]) -> Vec<u8> needs { sync.vault.shares.Vc } fails { Error } {
+    let to = v.entry()?
+    let out = std.Vec.zeroed_u8(plaintext.len() + sync.vault.seal3.OVERHEAD)
+    try { let _ = sync.vault.seal3.seal(to, plaintext, aad, mut out)? } catch { e => { fail of_seal3(e) } }
+    out
+}
+
+/// The same entry and retire keys.
+pub fn VaultPublic.same_keys(v: VaultPublic, other: VaultPublic) -> bool {
+    v.entry3 == other.entry3 && same_point(v.retire_ec, other.retire_ec) && v.retire_pq == other.retire_pq
+}
+
+/// Seal an entry WITHOUT unlocking, as a single locked device does when it
+/// saves a login. The result is a proposal: it can never change or delete
+/// anything by itself.
+pub fn VaultPublic.seal_entry(v: VaultPublic, entry: sync.vault.entry.Entry) -> Vec<u8> needs { sync.vault.shares.Vc } fails { Error } {
+    let none: [u8; 0] = []
+    seal_record(v, entry, none)?
+}
+
+/// Complete a full unlock: `threshold` verified partials (their JSON: a list
+/// of unlock.rs's `PartialUnlock`) give x·R, the members' `k_j` (`ks`: id,
+/// then 32 bytes, of each) give `k`, and both open `m`.
+pub fn VaultPublic.unlock(v: VaultPublic, shares: sync.vault.shares.s384.PublicShares, partials: [u8], ks: [u8]) -> UnlockedVault
+    needs { Up } fails { Error }
+{
+    defer overwrite_the_stack()
+    v.unlock_with(shares, partials, ks)?
+}
+
+@inline(never)
+fn VaultPublic.unlock_with(v: VaultPublic, shares: sync.vault.shares.s384.PublicShares, partials: [u8], ks: [u8]) -> UnlockedVault
+    needs { Up } fails { Error }
+{
+    let wrapped = v.wrapped()?
+    let r = challenge_of(wrapped)?
+    let x_r = combined(shares, r, partials)?
+    defer std.mem.volatile_zero(mut x_r)
+    let k = interpolated(ks)?
+    defer std.mem.volatile_zero(mut k)
+    let m: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut m)
+    unwrapped(wrapped, x_r, k, shares, mut m)?
+    UnlockedVault.checked(keys_of(m, k)?, v)?
+}
+
+/// `Keys::from_m`, and `with_k` when `k` is given (32 bytes; none: empty).
+fn keys_of(m: [u8; 32], k: [u8]) -> sync.vault.vault3.Keys fails { Error } {
+    if k.len() == 0 { return try { sync.vault.vault3.Keys.from_m(m)? } catch { e => { fail of_vault3(e) } } }
+    let s = shamir(k)?
+    defer s.wipe()
+    let keys = try { sync.vault.vault3.Keys.from_m(m)? } catch { e => { fail of_vault3(e) } }
+    sync.vault.vault3.Keys.with_k(move keys, s)
+}
+
+fn combined(shares: sync.vault.shares.s384.PublicShares, r: [u8; 49], partials: [u8]) -> [u8; 49] needs { Up } fails { Error } {
+    let json = shares.to_json()
+    let x_r: [u8; 49] = [0; 49]
+    exactly(Up.unlock_combine(json.view_of(), r, partials, mut x_r), POINT_LEN)?
+    x_r
+}
+
+/// The caller wipes it.
+fn interpolated(ks: [u8]) -> [u8; 32] needs { Up } fails { Error } {
+    let k: [u8; 32] = [0; 32]
+    exactly(Up.interpolate(ks, mut k), 32)?
+    k
+}
+
+/// `m`, which the caller wipes.
+fn unwrapped(wrapped: [u8], x_r: [u8; 49], k: [u8; 32], shares: sync.vault.shares.s384.PublicShares, mut m: [u8; 32]) fails { Error } {
+    let p = try { sync.vault.shares.c384.decode(x_r)? } catch { _ => { fail .Upstream } }
+    let s = shamir(k)?
+    defer s.wipe()
+    try { sync.vault.vault3.unwrap(wrapped, p, s, shares.group_public, mut m)? } catch { e => { fail of_vault3(e) } }
+}
+
+/// Restore on a new device (docs/SPEC.md 6.27): open the wrapped `m` of a
+/// backup's public part with two shares of the vault held here, each with its
+/// `k_j`, and rebuild the vault's public material from it. The AEAD on the
+/// wrap is the check: `OtherVault` if it does not open.
+pub fn VaultPublic.restore(a: sync.vault.shares.s384.KeyShare, b: sync.vault.shares.s384.KeyShare, wrapped_m: [u8]) -> Opened
+    needs { Up } fails { Error }
+{
+    defer overwrite_the_stack()
+    VaultPublic.restore_with(a, b, wrapped_m)?
+}
+
+/// The most a partial takes as JSON.
+const PARTIAL_JSON: u64 = 2048
+
+fn partial(share: sync.vault.shares.s384.KeyShare, r: [u8; 49], mut list: std.bytes.Bytes) needs { Up } fails { Error } {
+    let json = share.to_json()
+    defer json.zeroize()
+    let out: [u8; 2048] = [0; 2048]
+    let n = done(Up.unlock_partial(json.view_of(), r, mut out))?
+    if n > PARTIAL_JSON { fail .Upstream }
+    list.push_bytes(out[0..n])
+}
+
+/// `id ‖ k_j` of a share that has one, else `OtherVault`.
+fn put_k(share: sync.vault.shares.s384.KeyShare, mut ks: [u8]) fails { Error } {
+    let .Some(k) = share.pq_scalar() else { fail .OtherVault }
+    ks[0] = share.id
+    k.to_bytes(mut ks[1..33])
+    k.wipe()
+}
+
+@inline(never)
+fn VaultPublic.restore_with(a: sync.vault.shares.s384.KeyShare, b: sync.vault.shares.s384.KeyShare, wrapped_m: [u8]) -> Opened
+    needs { Up } fails { Error }
+{
+    let r = try { challenge_of(wrapped_m)? } catch { _ => { fail .OtherVault } }
+    let partials = std.bytes.Bytes.with_capacity(2 * PARTIAL_JSON + 3)
+    partials.push_byte('[')
+    partial(a, r, mut partials)?
+    partials.push_byte(',')
+    partial(b, r, mut partials)?
+    partials.push_byte(']')
+    let x_r = combined(a.public, r, partials.view_of())?
+    defer std.mem.volatile_zero(mut x_r)
+    let ks: [u8; 66] = [0; 66]
+    defer std.mem.volatile_zero(mut ks)
+    put_k(a, mut ks[0..33])?
+    put_k(b, mut ks[33..66])?
+    let k = interpolated(ks)?
+    defer std.mem.volatile_zero(mut k)
+    let m: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut m)
+    try { unwrapped(wrapped_m, x_r, k, a.public, mut m)? } catch { _ => { fail .OtherVault } }
+    let keys = keys_of(m, k)?
+    match try public_of(keys) {
+        .Ok(parts) => Opened { vault: VaultPublic.new(parts, wrapped_m), session: UnlockedVault.from_keys(move keys) },
+        .Err(e) => {
+            keys.release()
+            fail e
+        },
+    }
+}

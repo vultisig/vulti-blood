@@ -1,0 +1,26 @@
+// EXPERIMENT, not shipped (reports/crypto/sync.md).
+//
+// The errors of vulti-core's error.rs that sync.rs gives: its own two, and
+// those of the session it works with (vault.rs, seal3.rs).
+namespace sync
+
+@derive(Copy, Eq, Show) pub enum Error {
+    /// a record removal was not signed by an unlocked session of this vault
+    BadRetirement,
+    /// no such record or entry
+    NoSuchRecord,
+    /// What vault.rs gives, `Malformed` among them.
+    Vault { e: sync.vault.Error },
+}
+
+const MALFORMED: Error = .Vault { e: .Malformed }
+
+/// An error as a number below zero, for the harness's seam: vault.rs's have
+/// the numbers they have there.
+pub fn Error.code(e: Error) -> i64 {
+    match e {
+        .BadRetirement => -113,
+        .NoSuchRecord => -114,
+        .Vault { e } => e.code(),
+    }
+}

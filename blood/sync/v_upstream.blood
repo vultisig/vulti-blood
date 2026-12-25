@@ -1,0 +1,82 @@
+// A COPY of blood/vault/upstream.blood (harness-sync/sync-copies.sh): edit the source.
+// EXPERIMENT, not shipped (reports/crypto/vault.md).
+//
+// What vault.rs calls and has no finished Blood port: unlock.rs, and
+// pq_share.rs's `interpolate` (blood/seal has that one, on a P-256 of its
+// own). They are one service, in bytes, so that a port can take their place
+// without a change to vault.rs's part; the harness answers with the real
+// modules. seal3 and vault3 are Blood's own (copies of blood/seal3 and
+// blood/vault3) and are called as they are.
+//
+// Each function of the service gives 0, or a length, or an `Error.code` below
+// zero. Points are SEC1 compressed, 49 bytes; scalars big-endian. What draws
+// random bytes draws them from the caller's `rng`, which the provider holds:
+// the same stream `vault.shares.Vc` reads.
+namespace sync.vault
+
+pub service Up {
+    /// `unlock::partial_unlock` of a key share (its JSON): the partial's JSON.
+    fn unlock_partial(share: [u8], ephemeral: [u8], mut out: [u8]) -> i64;
+    /// `unlock::combine` of the public shares (JSON) and the partials (a JSON
+    /// list): the point x·R.
+    fn unlock_combine(shares: [u8], ephemeral: [u8], partials: [u8], mut out: [u8]) -> i64;
+    /// `pq_share::interpolate` of (id, 32 bytes) after one another: k.
+    fn interpolate(shares: [u8], mut out: [u8]) -> i64;
+}
+
+const POINT_LEN: u64 = 49
+
+fn done(answer: i64) -> u64 fails { Error } {
+    if answer < 0 { fail Error.of_code(answer) }
+    answer.to_u64()
+}
+
+/// As `done`, of an answer that can only be `want` bytes.
+fn exactly(answer: i64, want: u64) fails { Error } {
+    if done(answer)? != want { fail .Upstream }
+}
+
+/// seal3's error as this module gives it.
+fn of_seal3(e: sync.vault.seal3.Error) -> Error {
+    match e {
+        .BadPoint => .BadPoint,
+        .Malformed => .Malformed,
+        .Decrypt => .Decrypt,
+        .Room => .Room,
+        .NoRandom => .NoRandom,
+    }
+}
+
+/// vault3's.
+fn of_vault3(e: sync.vault.vault3.Error) -> Error {
+    match e {
+        .BadPoint => .BadPoint,
+        .Malformed => .Malformed,
+        .Decrypt => .Decrypt,
+        .NoRandom => .NoRandom,
+    }
+}
+
+/// `rng.fill_bytes`.
+fn fill(mut out: [u8]) needs { sync.vault.shares.Vc } fails { Error } {
+    try { sync.vault.shares.fill_bytes(mut out)? } catch { _ => { fail .NoRandom } }
+}
+
+/// How much stack `off_the_stack` overwrites (seal3.rs `STACK`).
+const STACK: u64 = 98304
+
+/// The second half of seal3.rs's `off_the_stack`: overwrites the stack below
+/// its caller, where the call before left its copies of scalars and keys. What
+/// it gives is read back at a place the compiler cannot know, and the caller
+/// keeps it: with the wipe alone the optimiser saw a function without an
+/// effect and left out the CALL in `create` (read in the x86-64 code; found
+/// first in blood/emergency).
+@inline(never)
+fn overwrite() -> u64 {
+    let below: [u8; 98304] = [0; 98304]
+    std.mem.volatile_zero(mut below)
+    let at: u64 = 49152
+    below[at.black_box() % STACK].to_u64().black_box()
+}
+
+fn overwrite_the_stack() { let _ = overwrite().black_box() }
