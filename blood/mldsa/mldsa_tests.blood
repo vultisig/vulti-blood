@@ -226,6 +226,26 @@ test "packings round-trip at every width" {
     assert buf[0] == 0x01 && buf[1] == 0x08 && buf[2] == 0x30 && buf[3] == 0x00 && buf[4] == 0x01
 }
 
+test "the packing of each width is the packing bit by bit" {
+    let p = Poly.zero()
+    let q = Poly.zero()
+    let a: [u8; 640] = [0; 640]
+    let b: [u8; 640] = [0; 640]
+    for d in [3u64, 4, 6, 10, 13, 18, 20] {
+        for t in 0..8u8 {
+            fill(mut p, t + 8 * d.to_u8())
+            let base: i32 = if t < 4 { 0 } else { 1 << (d.to_i32() - 1) }
+            let sign: i32 = if t < 4 { 1 } else { -1 }
+            pack(mut a[0..(32 * d)], p, d, base, sign)
+            pack_bits(mut b[0..(32 * d)], p, d, base, sign)
+            assert a == b
+            unpack(mut p, a[0..(32 * d)], d, base, sign)
+            unpack_bits(mut q, a[0..(32 * d)], d, base, sign)
+            assert p.c == q.c
+        }
+    }
+}
+
 test "samplers stay in range" {
     let seed: [u8; 64] = [9; 64]
     let p = Poly.zero()
