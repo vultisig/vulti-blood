@@ -195,7 +195,7 @@ class AgentRotations(
 
     /** The vault locked: the rotations' passwords go from memory. The access waits for the next unlock. */
     fun locked() {
-        if (before == null) tools.locked()
+        if (before == null) tools.locked() else before.locked()
     }
 
     /** Takes the core's steps until the call's end, which it returns. */

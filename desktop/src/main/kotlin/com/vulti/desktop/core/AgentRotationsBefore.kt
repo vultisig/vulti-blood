@@ -250,6 +250,12 @@ class AgentRotationsBefore(
         changed(null)
     }
 
+    /**
+     * The vault locked: the rotations let go of their passwords. What has to be thrown away is, at the next unlock, which
+     * ends them all.
+     */
+    fun locked() = synchronized(lock) { rotations.replaceAll { _, r -> r.copy(current = "", new = "") } }
+
     /** The session, while the grant holds. */
     private fun granted(): Pair<VaultSession, Grant> {
         var g = grant ?: throw AgentFailure("No access yet: call vulti_request_access first.")

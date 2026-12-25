@@ -54,8 +54,9 @@ actor AgentRotationsBefore {
         let entryId: String
         let host: String
         let username: String
-        let current: String
-        let new: String
+        /// Empty once the vault has locked.
+        var current: String
+        var new: String
         /// The pending save's record (`PendingSave.record`).
         let record: String
         var state: State = .started
@@ -239,6 +240,18 @@ actor AgentRotationsBefore {
         store(nil)
         changed(nil)
         if let s { for record in away { await throwAway(record, in: s) } }
+    }
+
+    /// The vault locked: the rotations let go of their passwords. What has to
+    /// be thrown away is, at the next unlock, which ends them all; one that
+    /// came before this could run has nothing here left to let go of.
+    func locked() async {
+        let unlock = grant?.session
+        guard await session() == nil, grant?.session == unlock else { return }
+        for id in rotations.keys {
+            rotations[id]?.current = ""
+            rotations[id]?.new = ""
+        }
     }
 
     private static func alternateSites(_ e: Entry) -> Set<String> {
@@ -936,6 +949,9 @@ actor AgentRotationsBefore {
         try await save(e, over: read, in: s)
         return ["entry_id": entryId, "retired": true]
     }
+
+    /// For the tests.
+    var all: [Rotation] { Array(rotations.values) }
 
     private func rotation(_ id: String) throws -> Rotation {
         guard let r = rotations[id] else { throw AgentFailure("No such rotation.") }

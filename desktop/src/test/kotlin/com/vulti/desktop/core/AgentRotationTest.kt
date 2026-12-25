@@ -493,6 +493,34 @@ class AgentRotationTest : LoopbackHarness() {
         assertTrue("seed: alpha beta" in w.contents.entries.first { it.id == now.id }.notes)
     }
 
+    /** Every password in [o] and in what it holds, wherever the switch has them; the core's are its own (tests/agent_tools_wipe.rs). */
+    private fun heldTexts(o: Any?, seen: MutableSet<Any> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())): Set<String> = when (o) {
+        null -> emptySet()
+        is String -> setOf(o)
+        is Map<*, *> -> (o.keys + o.values).flatMapTo(mutableSetOf()) { heldTexts(it, seen) }
+        is Collection<*> -> o.flatMapTo(mutableSetOf()) { heldTexts(it, seen) }
+        else -> if (o.javaClass.name.startsWith("com.vulti.desktop.core.AgentRotations") && seen.add(o))
+            o.javaClass.declaredFields.filterNot { java.lang.reflect.Modifier.isStatic(it.modifiers) }
+                .flatMapTo(mutableSetOf()) { it.isAccessible = true; heldTexts(it.get(o), seen) } else emptySet()
+    }
+
+    /** A lock leaves no password with the agent's rotations. */
+    @Test fun aLockLetsGoOfTheRotationsPasswords() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        tool(d, "vulti_start_rotation", id)
+        val new = d.model.unlockedVault!!.contents.pending.single().password
+        val off = !com.vulti.engine.RustCore.agent
+        assertEquals(off, heldTexts(d.model.agent).containsAll(setOf("password1", new)), "held while it is open")
+        d.lock()
+        assertTrue(heldTexts(d.model.agent).none { it == "password1" || it == new }, "and not after a lock")
+        unlockHosted(d, a)
+        tool(d, "vulti_list_logins")
+        assertTrue(d.await("dropped") { it.pending.isEmpty() }.pending.isEmpty())
+    }
+
     /** What an agent made it may retire, until another access begins. */
     @Test fun anEarlierAccessesEntriesAreTheUsers() {
         val (d, _, _) = newVault()

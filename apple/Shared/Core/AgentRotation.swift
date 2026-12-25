@@ -323,7 +323,7 @@ actor AgentRotations {
     /// The vault locked: the rotations' passwords go from memory. The access
     /// waits for the next unlock.
     nonisolated func locked() {
-        if RustCore.agent { tools.locked() }
+        if let before { Task { await before.locked() } } else { tools.locked() }
     }
 
     /// Takes the core's steps until the call's end, which it returns.

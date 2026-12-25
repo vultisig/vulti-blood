@@ -574,6 +574,29 @@ enum AgentTest {
         await d.agent.end()
     }
 
+    /// A lock leaves no password with the old rotations (the core's are
+    /// wiped by the core, tests/agent_tools_wipe.rs).
+    static func lockLetsGo() async throws {
+        print("-- agent: a lock lets go of the rotations' passwords")
+        let shop = EntryList.new(site: "shop.example", username: "me", password: "password1")
+        let d = try await Desk([shop])
+        let w = d.w
+        let old = AgentRotationsBefore(session: { w.session }, approve: { _ in w.answer }, confirm: { _ in nil }, clock: { w.now })
+        _ = try await old.requestAccess(reason: "x")
+        let r = try await old.start(loginId: shop.id, style: AgentPasswordStyle())
+        func held() async -> [String] {
+            await old.all.flatMap { [$0.current, $0.new] }
+        }
+        let open = await held()
+        w.session = nil
+        await old.locked()
+        let locked = await held()
+        check(open == ["password1", r.new] && locked == ["", ""], "a lock lets go of them")
+        try d.relock()
+        _ = try await old.logins()
+        check(await d.waiting().isEmpty, "and the next unlock drops the unfilled one")
+    }
+
     /// Each edit saves the whole login as it read it: one agent's does not
     /// undo another's. Every agent has a connection of its own.
     static func twoAtOnce() async throws {
@@ -637,6 +660,7 @@ enum AgentTest {
         try await droppedNotHanded()
         try await weakTellsNothing()
         try await theUsersEditStays()
+        try await lockLetsGo()
         try await twoAtOnce()
         print("-- agent password rotation")
         let session = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)
