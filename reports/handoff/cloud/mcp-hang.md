@@ -10,7 +10,10 @@
 | relay fmt; relay clippy `-D warnings` | clean; clean |
 | `cargo fmt --all --check`; workspace clippy | clean; clean |
 | `cargo test --locked --workspace --no-fail-fast` | 751 passed, **2 failed**, 15 ignored |
-| desktop, on and off, with `BrowserBridgeTest` and `AgentRotationTest` | PENDING (running) |
+| desktop, switch on | 424 tests, **1 failed**: `SigningRootTest.thisComputerAsksBeforeAnyDeviceSaves`, "phone 1 set up" |
+| desktop, switch off | 424 tests, 0 failed |
+| of those, on and off | `BrowserBridgeTest` 20 of 20, `AgentRotationTest` 7 of 7 |
+| `SigningRootTest` alone, 5 times on and 5 off | passed every time; it failed while stray builds of mine loaded the machine |
 
 The two Rust failures, every run, also with `--test-threads=1`:
 
@@ -27,6 +30,27 @@ assertion `left == right` failed
 
 They are not this branch's: `align-core` gives the same two. They are the ones in `reports/hardening/handshake-wipe/`.
 I found the same on my own: block of 2,392 bytes, offset 1,440, and both tests pass at opt-level 0. Nothing changed here.
+
+### `mcp update 25 23` on the Mac: all six differences are intended (`dda31b4`), none is a defect
+Settled on Linux. `reports/hardening/mcp-hang-tools/update-lines` makes the same lines from the harness's own generator and seed (2,003 lines,
+41 too long: the Mac's totals), reads them with the old Swift id finder (`22917303`) written out in Rust, and gives them to the real `vulti-relay`.
+Every differing line is the generator's "ends as nothing does" case: over 1 MiB, its id first, and it stops inside a string, with no closing `"}`.
+
+| Session | Old id | Now | Bytes, predicted | Bytes, on the Mac |
+|---|---|---|---|---|
+| 2 | `16.5` | `null` | 0 | 0 |
+| 10 | `5e-7` | `null` | 0 | 0 |
+| 11 | `[918,<tab>true]` | `null` | -7 | -7 |
+| 12 | an object, 36 bytes | `null` | -32 | -32 |
+| 14 | `{}` | `null` | **+2** | **+2** |
+| 24 | an object, 23 bytes, and a text, 20 bytes | `null`, `null` | -35 | -35 |
+
+- Session 14 is longer because `null` is two bytes longer than `{}`.
+- The 64 KiB limit plays no part: the longest id here is 36 bytes. Only `dda31b4` changed the Swift between `22917303` and `8261e5a`.
+- **`null` is right.** The line is not JSON; JSON-RPC 2.0 asks for `null` where the id cannot be told, and `docs/SPEC.md` 6.22 says "null ... when the
+  line is not JSON to its end". A line that fits and is broken was already treated so. The kind of id does not matter: a whole line with
+  the same id still gets it back as sent, in both versions. (JSON-RPC allows numbers, and only advises against fractions; arrays and objects are no ids.)
+- The old Swift itself was read and written out, not run. The Mac commands that confirm it are below.
 
 ## 2a. `harden-sync-tie` (`0ea129d`)
 
@@ -106,9 +130,10 @@ customer's host its own site, so a passkey that browsers allow, and that 26.6 al
 | Run | `harden-sync-tie` | `harden-passkey-rpid` |
 |---|---|---|
 | fmt; clippy | clean; clean | clean; clean |
-| workspace | 744 passed, 2 failed (the same two), 15 ignored | 755 passed, 2 failed (the same two), 15 ignored |
+| workspace | 744 passed, 2 failed (the same two), 15 ignored | 745 passed, 2 failed (the same two), 15 ignored |
 | convergence, `--ignored` | passed | passed |
-| desktop, Android, engine, on and off | PENDING | PENDING |
+| engine, on (`all`, `retireddecoy`, `item`) | 1494, 107, 112: all passed | 1 of 1496 failed (a deadline check, being repeated alone), 107 passed, `item` passed |
+| engine off; desktop and Android, on and off | PENDING | PENDING |
 
 Neither branch is pushed until these are in.
 
@@ -120,7 +145,12 @@ Neither branch is pushed until these are in.
   `Claude Fable 5.2` line of the brief: that is the model that did the work.
 
 ## Needs a Mac
-- `8261e5a`: `reports/hardening/mcp-hang-tools/build.sh VULTI_CHECKOUT OUT`, `python3 reports/hardening/mcp-hang-tools/pair.py 11 OUT`,
-  then with `VB_HELPERS_BIN` and `VB_HELPERS_TMP` set as in `reports/hardening/mcp-hang.md`: `mcp update 25 23` and `relay_wipe`
-  (the memory scan of the final Swift helper).
+- `8261e5a`: done there (`mac-verify.md` 5) but for the reading above. To confirm it, with `S/OUT2` as in that section, the Swift of the commit
+  just before `dda31b4` as the reference, then the Swift of `dda31b4` itself:
+  ```
+  git -C VULTI worktree add --detach S/w dda31b4~1        # then again with dda31b4
+  (cd S/w && swiftc -O -D DEBUG -swift-version 5 -o S/OUT2/swift-mcp apple/MCP/main.swift apple/Helpers/Relay.swift apple/Shared/Core/RawJSON.swift)
+  VB_HELPERS_BIN=S/OUT2 VB_HELPERS_TMP=/tmp/vbh S/OUT2/mcp update 25 23
+  ```
+  Expected: `6 mismatches` in sessions 2, 10, 11, 12, 14, 24 with `dda31b4~1`; `0 mismatches` with `dda31b4`.
 - `harden-sync-tie`, `harden-passkey-rpid`: the unmodified Apple harness and the six typechecks, switch on and off. No Swift file changed.
