@@ -40,6 +40,25 @@ fn count(hay: &[u8], needle: &[u8]) -> usize {
     hay.windows(needle.len()).filter(|w| *w == needle).count()
 }
 
+/// The longest stretch of `s` found, and how many of its bytes were found at
+/// all, in stretches of 8 or more.
+fn pieces_of(hay: &[u8], s: &[u8; 32]) -> (usize, usize) {
+    let (mut longest, mut seen) = (0, [false; 32]);
+    let mut at: std::collections::HashMap<[u8; 8], Vec<usize>> = Default::default();
+    for i in 0..25 {
+        at.entry(s[i..i + 8].try_into().unwrap()).or_default().push(i);
+    }
+    for h in 0..hay.len() - 7 {
+        let Some(starts) = at.get(&hay[h..h + 8]) else { continue };
+        for &i in starts {
+            let n = hay[h..].iter().zip(&s[i..]).take_while(|(a, b)| a == b).count();
+            longest = longest.max(n);
+            seen[i..i + n].fill(true);
+        }
+    }
+    (longest, seen.iter().filter(|x| **x).count())
+}
+
 fn h3(random: &[u8], secret: &[u8; 32]) -> [u8; 32] {
     let h = Sha512::new().chain_update(b"FROST-ED25519-SHA512-v1nonce").chain_update(random).chain_update(secret).finalize();
     Scalar::from_bytes_mod_order_wide(&h.into()).to_bytes()
@@ -63,13 +82,27 @@ fn main() {
         let moved = (Scalar::from_canonical_bytes(s.secret).unwrap() + t).to_bytes();
         [("root share", s.secret), ("key share", moved), ("hiding nonce", h3(&r[..32], &moved)), ("binding nonce", h3(&r[32..], &moved))]
     };
+    if let Some(op) = std::env::args().nth(1) {
+        return taint(&op, a, b, &key_id, &data, &blob, &parts, &ca, ra, rb);
+    }
+    println!("Of each secret's 32 bytes: whole copies, the longest stretch found, how many of its bytes were found.\n");
+    println!("| | root share | key share | hiding nonce | binding nonce |\n|---|---|---|---|---|");
     let mut seen = vec![0u8; DEPTH];
     let mut row = |name: &str, secrets: [(&str, [u8; 32]); 4], f: &mut dyn FnMut()| {
         scrub();
         f();
         grab(&mut seen);
-        let found: Vec<String> = secrets.iter().map(|(what, s)| format!("{what} {}", count(&seen, s))).collect();
-        println!("{name}: {}", found.join(", "));
+        let found: Vec<String> = secrets.iter().map(|(_, s)| {
+            let one = |s: &[u8; 32]| {
+                let (longest, bytes) = pieces_of(&seen, s);
+                format!("{}, {longest}, {bytes}", count(&seen, s))
+            };
+            // The words blood/frost computes with: s times 2^256.
+            let r = (0..256).fold(Scalar::ONE, |x, _| x + x);
+            let (plain, mont) = (one(s), one(&(Scalar::from_bytes_mod_order(*s) * r).to_bytes()));
+            if mont == "0, 0, 0" { plain } else { format!("{plain}; Montgomery {mont}") }
+        }).collect();
+        println!("| {name} | {} |", found.join(" | "));
     };
     // The search can find: a value put there on purpose.
     row("control (a copy left on purpose)", secrets(&a, &ra), &mut || leave(&a.secret));
@@ -95,6 +128,41 @@ fn main() {
     row("rust cosign", secrets(&b, &rb), &mut || {
         stream::with(&rb, || drop(black_box(frost::cosign(&sb, &key_id, &message, 1, &ca)))).0
     });
+}
+
+/// `stackscan commit | sign_share | cosign`, under valgrind (tools/taint.py):
+/// the root share and the random bytes are marked undefined, and memcheck
+/// reports each branch on, and each address made from, what comes of them.
+#[allow(clippy::too_many_arguments)]
+fn taint(op: &str, mut a: Share, mut b: Share, k: &[u8], data: &[u8], blob: &[u8], parts: &[Part], ca: &[u8], ra: [u8; 64], rb: [u8; 64]) {
+    let (mut ra, mut rb) = (ra, rb);
+    for s in [&mut a.secret[..], &mut b.secret[..], &mut ra[..], &mut rb[..]] {
+        request(0x4d43_0001, s.as_ptr(), s.len()); // MAKE_MEM_UNDEFINED
+        black_box(s);
+    }
+    let r = match op {
+        "commit" => blood::commit(&a, k, &ra),
+        "sign_share" => blood::sign_share(&a, k, k, &ra, data, blob, parts),
+        "cosign" => blood::cosign(&b, k, data, blob, 1, ca, &rb),
+        _ => panic!("commit, sign_share or cosign"),
+    };
+    let ok = r.is_ok();
+    request(0x4d43_0002, &ok as *const bool as *const u8, 1); // MAKE_MEM_DEFINED
+    println!("{op}: {}", if black_box(ok) { "ran" } else { "REFUSED" });
+}
+
+/// A request to valgrind (a no-op without it).
+#[inline(never)]
+fn request(what: u64, p: *const u8, n: usize) {
+    let args: [u64; 6] = [what, p as u64, n as u64, 0, 0, 0];
+    let mut _r: u64 = 0;
+    // SAFETY: valgrind's request sequence; it changes no register but rdx.
+    unsafe {
+        std::arch::asm!(
+            "rol rdi, 3", "rol rdi, 13", "rol rdi, 61", "rol rdi, 51", "xchg rbx, rbx",
+            in("rax") args.as_ptr(), inout("rdx") _r, inout("rdi") 0u64 => _,
+        );
+    }
 }
 
 #[inline(never)]

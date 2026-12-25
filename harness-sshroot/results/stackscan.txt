@@ -1,8 +1,29 @@
-control (a copy left on purpose): root share 1, key share 0, hiding nonce 0, binding nonce 0
-control (nothing run): root share 0, key share 0, hiding nonce 0, binding nonce 0
-blood commit: root share 2, key share 1, hiding nonce 1, binding nonce 1
-blood sign_share: root share 2, key share 2, hiding nonce 1, binding nonce 1
-blood cosign: root share 2, key share 1, hiding nonce 0, binding nonce 0
-rust commit: root share 0, key share 0, hiding nonce 1, binding nonce 1
-rust commit and sign_share: root share 0, key share 2, hiding nonce 1, binding nonce 2
-rust cosign: root share 0, key share 2, hiding nonce 1, binding nonce 2
+Blood's own back end
+
+Of each secret's 32 bytes: whole copies, the longest stretch found, how many of its bytes were found.
+
+| | root share | key share | hiding nonce | binding nonce |
+|---|---|---|---|---|
+| control (a copy left on purpose) | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| control (nothing run) | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| blood commit | 2, 32, 32 | 1, 32, 32 | 1, 32, 32 | 1, 32, 32 |
+| blood sign_share | 2, 32, 32 | 2, 32, 32 | 1, 32, 32 | 1, 32, 32 |
+| blood cosign | 2, 32, 32 | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 |
+| rust commit | 0, 0, 0 | 0, 0, 0 | 1, 32, 32 | 1, 32, 32 |
+| rust commit and sign_share | 0, 0, 0 | 2, 32, 32 | 1, 32, 32 | 2, 32, 32 |
+| rust cosign | 0, 0, 0 | 2, 32, 32 | 1, 32, 32 | 2, 32, 32 |
+
+BLOOD_RELEASE_CC=clang
+
+Of each secret's 32 bytes: whole copies, the longest stretch found, how many of its bytes were found.
+
+| | root share | key share | hiding nonce | binding nonce |
+|---|---|---|---|---|
+| control (a copy left on purpose) | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| control (nothing run) | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| blood commit | 2, 32, 32 | 1, 32, 32 | 1, 32, 32 | 1, 32, 32 |
+| blood sign_share | 2, 32, 32 | 2, 32, 32 | 1, 32, 32 | 1, 32, 32 |
+| blood cosign | 2, 32, 32 | 1, 32, 32 | 0, 0, 0 | 0, 0, 0 |
+| rust commit | 0, 0, 0 | 0, 0, 0 | 1, 32, 32 | 1, 32, 32 |
+| rust commit and sign_share | 0, 0, 0 | 2, 32, 32 | 1, 32, 32 | 2, 32, 32 |
+| rust cosign | 0, 0, 0 | 2, 32, 32 | 1, 32, 32 | 2, 32, 32 |

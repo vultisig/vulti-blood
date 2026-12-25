@@ -11,47 +11,72 @@ extern service Clock {
 
 fn text(b: [u8]) -> str { std.text.from_utf8_lossy(b) }
 
-/// What needs no root: a, b, c by the operation.
+// Each a small loop of its own, as the Rust side has it.
+@inline(never)
+fn t_parse(reps: u64, data: [u8], key: [u8]) fails { sshroot.Error } { for _ in 0..reps { let _ = sshroot.ssh.Signable.parse(data, key)?.bytes().len().black_box() } }
+
+@inline(never)
+fn t_line(reps: u64, blob: [u8], said: str) fails { sshroot.Error } { for _ in 0..reps { let _ = sshroot.ssh.authorized_key(blob, said)?.len().black_box() } }
+
+@inline(never)
+fn t_of_line(reps: u64, line: str) fails { sshroot.Error } { for _ in 0..reps { let _ = sshroot.ssh.authorized_key_blob(line)?.len().black_box() } }
+
+@inline(never)
+fn t_print(reps: u64, blob: [u8]) { for _ in 0..reps { let _ = sshroot.ssh.fingerprint(blob).len().black_box() } }
+
+@inline(never)
+fn t_ec_blob(reps: u64, p: [u8]) fails { sshroot.Error } { for _ in 0..reps { let _ = sshroot.ssh.ecdsa_p256_blob(p)?.len().black_box() } }
+
+@inline(never)
+fn t_ec_sig(reps: u64, der: [u8]) fails { sshroot.Error } { for _ in 0..reps { let _ = sshroot.ssh.ecdsa_p256_signature(der)?.len().black_box() } }
+
+@inline(never)
+fn t_request(reps: u64, body: [u8]) { for _ in 0..reps { let _ = (sshroot.ssh.agent_request(body) is .Sign { .. }).black_box() } }
+
+@inline(never)
+fn t_identities(reps: u64, all: [sshroot.ssh.Identity]) { for _ in 0..reps { let _ = sshroot.ssh.agent_identities(all).len().black_box() } }
+
+@inline(never)
+fn t_answer(reps: u64, sig: [u8]) { for _ in 0..reps { let _ = sshroot.ssh.agent_signature(sig).len().black_box() } }
+
+@inline(never)
+fn t_ed_blob(reps: u64, key: [u8; 32]) { for _ in 0..reps { let _ = sshroot.ssh.ed25519_blob(key).len().black_box() } }
+
+/// What needs no root: a and b by the operation.
 fn plain(op: u32, reps: u64, a: [u8], b: [u8]) needs { Clock } fails { sshroot.Error } {
-    if op == 1 {
-        let _ = Clock.tick(1)
-        for _ in 0..reps { let _ = sshroot.ssh.Signable.parse(a, b)?.bytes().len().black_box() }
-    } else if op == 2 {
-        let said = text(b)
-        let _ = Clock.tick(1)
-        for _ in 0..reps { let _ = sshroot.ssh.authorized_key(a, said)?.len().black_box() }
-    } else if op == 3 {
-        let line = text(a)
-        let _ = Clock.tick(1)
-        for _ in 0..reps { let _ = sshroot.ssh.authorized_key_blob(line)?.len().black_box() }
-    } else if op == 4 {
-        let _ = Clock.tick(1)
-        for _ in 0..reps { let _ = sshroot.ssh.fingerprint(a).len().black_box() }
-    } else if op == 5 {
-        let _ = Clock.tick(1)
-        for _ in 0..reps { let _ = sshroot.ssh.ecdsa_p256_blob(a)?.len().black_box() }
-    } else if op == 6 {
-        let _ = Clock.tick(1)
-        for _ in 0..reps { let _ = sshroot.ssh.ecdsa_p256_signature(a)?.len().black_box() }
-    } else if op == 7 {
-        let _ = Clock.tick(1)
-        for _ in 0..reps { let _ = (sshroot.ssh.agent_request(a) is .Sign { .. }).black_box() }
-    } else if op == 8 {
-        let all: Vec<sshroot.ssh.Identity> = []
+    let said = text(b)
+    let line = if op == 3 { text(a) } else { "" }
+    let key: [u8; 32] = [0; 32]
+    if op == 10 { let _ = std.slice.copy_bytes(mut key, a) }
+    let all: Vec<sshroot.ssh.Identity> = []
+    if op == 8 {
         for _ in 0..10 {
             let blob = std.bytes.Bytes.with_capacity(a.len())
             blob.push_bytes(a)
             all.push(sshroot.ssh.Identity { blob: move blob, comment: text(b) })
         }
-        let _ = Clock.tick(1)
-        for _ in 0..reps { let _ = sshroot.ssh.agent_identities(all).len().black_box() }
+    }
+    let _ = Clock.tick(1)
+    if op == 1 {
+        t_parse(reps, a, b)?
+    } else if op == 2 {
+        t_line(reps, a, said)?
+    } else if op == 3 {
+        t_of_line(reps, line)?
+    } else if op == 4 {
+        t_print(reps, a)
+    } else if op == 5 {
+        t_ec_blob(reps, a)?
+    } else if op == 6 {
+        t_ec_sig(reps, a)?
+    } else if op == 7 {
+        t_request(reps, a)
+    } else if op == 8 {
+        t_identities(reps, all)
     } else if op == 9 {
-        let _ = Clock.tick(1)
-        for _ in 0..reps { let _ = sshroot.ssh.agent_signature(a).len().black_box() }
+        t_answer(reps, a)
     } else if op == 10 {
-        let key = sshroot.seam.a32(a)
-        let _ = Clock.tick(1)
-        for _ in 0..reps { let _ = sshroot.ssh.ed25519_blob(key).len().black_box() }
+        t_ed_blob(reps, key)
     } else {
         fail .Malformed
     }

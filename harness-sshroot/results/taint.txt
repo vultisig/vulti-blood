@@ -1,0 +1,30 @@
+blood
+commit: ran; 1 kinds of place in Blood, 0 places in the harness
+    1 x branch in blood sshroot_sshroot.seam.share_of < blood sshroot_sshroot.seam.vr_commit < vr_commit
+sign_share: ran; 2 kinds of place in Blood, 0 places in the harness
+    1 x branch in blood sshroot_sshroot.seam.share_of < blood sshroot_sshroot.seam.vr_sign_share < vr_sign_share
+    2 x branch in blood sshroot_sshroot.frost.sign < blood sshroot_sshroot.seam.vr_sign_share < vr_sign_share
+cosign: ran; 8 kinds of place in Blood, 0 places in the harness
+    1 x branch in blood sshroot_sshroot.seam.share_of < blood sshroot_sshroot.seam.vr_cosign < vr_cosign
+    7 x branch in blood sshroot_sshroot.frost.edwards.sum_vartime < blood sshroot_sshroot.frost.session < blood sshroot_sshroot.frost.sign
+    2 x address in blood sshroot_sshroot.frost.field.mul < blood sshroot_sshroot.frost.session < blood sshroot_sshroot.frost.sign
+    1 x address in blood sshroot_sshroot.frost.edwards.sum_vartime < blood sshroot_sshroot.frost.session < blood sshroot_sshroot.frost.sign
+    2 x branch in blood sshroot_sshroot.frost.edwards.decompress < blood sshroot_sshroot.frost.element < blood sshroot_sshroot.frost.session
+    4 x branch in blood sshroot_sshroot.frost.element < blood sshroot_sshroot.frost.session < blood sshroot_sshroot.frost.sign
+    1 x branch in blood sshroot_sshroot.frost.session < blood sshroot_sshroot.frost.sign < blood sshroot_sshroot.seam.vr_cosign
+    2 x branch in blood sshroot_sshroot.frost.sign < blood sshroot_sshroot.seam.vr_cosign < vr_cosign
+clang
+commit: ran; 1 kinds of place in Blood, 0 places in the harness
+    1 x branch in blood sshroot_sshroot.seam.share_of < blood sshroot_sshroot.seam.vr_commit < vr_commit
+sign_share: ran; 2 kinds of place in Blood, 0 places in the harness
+    1 x branch in blood sshroot_sshroot.seam.share_of < blood sshroot_sshroot.seam.vr_sign_share < vr_sign_share
+    2 x branch in blood sshroot_sshroot.frost.sign < blood sshroot_sshroot.seam.vr_sign_share < vr_sign_share
+cosign: ran; 8 kinds of place in Blood, 0 places in the harness
+    1 x branch in blood sshroot_sshroot.seam.share_of < blood sshroot_sshroot.seam.vr_cosign < vr_cosign
+    7 x branch in blood sshroot_sshroot.frost.edwards.sum_vartime < blood sshroot_sshroot.frost.session < blood sshroot_sshroot.frost.sign
+    2 x address in blood sshroot_sshroot.frost.field.mul < blood sshroot_sshroot.frost.session < blood sshroot_sshroot.frost.sign
+    1 x address in blood sshroot_sshroot.frost.edwards.sum_vartime < blood sshroot_sshroot.frost.session < blood sshroot_sshroot.frost.sign
+    2 x branch in blood sshroot_sshroot.frost.edwards.decompress < blood sshroot_sshroot.frost.element < blood sshroot_sshroot.frost.session
+    4 x branch in blood sshroot_sshroot.frost.element < blood sshroot_sshroot.frost.session < blood sshroot_sshroot.frost.sign
+    1 x branch in blood sshroot_sshroot.frost.session < blood sshroot_sshroot.frost.sign < blood sshroot_sshroot.seam.vr_cosign
+    2 x branch in blood sshroot_sshroot.frost.sign < blood sshroot_sshroot.seam.vr_cosign < vr_cosign
