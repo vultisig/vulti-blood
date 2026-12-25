@@ -17,17 +17,19 @@ reference is the real `vulti-core` at `vultisig/vulti` `3f6bfc16`.
 | agent | 200,000 | 800,001 | 0 |
 | public_keys_and_contexts | 40,000 | 80,000 | 0 |
 | signings (whole two-device signatures, also Blood with Rust) | 25,000 | 225,000 | 0 |
-| refusals (27 kinds of damage, five operations each) | 40,000 | FULL RUN NOT FINISHED | (800 cases, 4,000 comparisons: 0) |
+| refusals (27 kinds of damage, five operations each) | 40,000 | 200,000 | 0 |
 | roots_of_the_core_and_reshares | 1,000 | 8,000 | 0 |
 | kept_round_trips (harness-seal) | 50,000 | 329,047 | 0 |
 | kept_refusals (harness-seal) | 50,000 | 100,000 | 0 |
 
 - Blood tests: 17 pass in `blood/sshroot` (dev and `--release`); 16 in
-  `blood/seal` (dev), 2 of them new for `seal_kept` / `open_kept`.
+  `blood/seal` (same), 2 of them new for `seal_kept` / `open_kept`.
 - `tests/vectors.rs`: the core's pins `ssh::fingerprint` and `ssh key`
   (hash_pins.rs) are reproduced by Blood.
 - `seal_kept` / `open_kept` are ported in `blood/seal/kept*.blood`; no
   existing file there was touched.
+- `refusals`: 37,376 of the 40,000 scenes had at least one refusal, the same
+  on both sides.
 - 13 broken copies: 12 caught, 1 not, explained below.
 - x86-64 machine code read for branches on secrets; leftover secrets on the
   stack measured; speed measured.
