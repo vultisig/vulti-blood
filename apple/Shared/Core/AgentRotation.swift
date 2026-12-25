@@ -188,6 +188,32 @@ struct AgentAfterSubmit: Sendable, Equatable {
     var asksCode = false
 }
 
+/// One call of the agents' at a time: each has a connection of its own, an
+/// actor lets the next call in wherever one waits, and an edit saves the
+/// whole login as it read it.
+private actor Turns {
+    private var taken = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func take() async {
+        if !taken { taken = true; return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    func give() {
+        if waiting.isEmpty { taken = false } else { waiting.removeFirst().resume() }
+    }
+
+    /// A question on the screen holds up nobody: what was read before it is
+    /// read again after it.
+    nonisolated func aside<T: Sendable>(_ ask: @Sendable () async -> T) async -> T {
+        await give()
+        let answer = await ask()
+        await take()
+        return answer
+    }
+}
+
 actor AgentRotations {
     struct Grant: Sendable, Equatable {
         let ids: Set<String>
@@ -218,6 +244,7 @@ actor AgentRotations {
     private let changed: @Sendable (Grant?) -> Void
     private let keep: SecretStore?
     private let tools: AgentTools
+    private let turns: Turns
     private let before: AgentRotationsBefore?
 
     init(session: @escaping @Sendable () async -> VaultSession?,
@@ -227,6 +254,10 @@ actor AgentRotations {
          keep: SecretStore? = nil,
          changed: @escaping @Sendable (Grant?) -> Void = { _ in }) {
         self.session = session
+        let turns = Turns()
+        let approve: @Sendable (AgentAsk) async -> AgentChoice? = { ask in await turns.aside { await approve(ask) } }
+        let confirm: @Sendable (AgentNewSite) async -> Bool? = { site in await turns.aside { await confirm(site) } }
+        self.turns = turns
         self.approve = approve
         self.confirm = confirm
         self.clock = clock
@@ -255,6 +286,13 @@ actor AgentRotations {
 
     /// The reply to one frame from the agent; empty for a notification (no reply).
     func handleFrame(_ body: Data) async -> Data {
+        await turns.take()
+        let reply = await answer(body)
+        await turns.give()
+        return reply
+    }
+
+    private func answer(_ body: Data) async -> Data {
         if let before { return await AgentMCPBefore.handleFrame(body, before) }
         guard case .reply(let frame) = await run(tools.frame(body: body)) else { return Data() }
         return frame

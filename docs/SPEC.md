@@ -2696,6 +2696,12 @@ login still on it, is one of them. The Mac keeps the sites with
 the grant (above); a kept grant without them (an older version's) is not
 taken on, and the agent asks again.
 
+**One call at a time.** Each agent has a connection of its own, and all of
+them share the one access. A tool that edits saves the whole login as it
+read it, so the app takes one call at a time, except while a question waits
+for the user: what was read before it is read again after it. The core also
+refuses an edit when a login has changed since the call read the vault.
+
 **Listing.** A vault can hold hundreds of logins, too many for an agent's
 context at once. `vulti_request_access` answers with counts of the allowed
 logins (allowed, weak, reused, old, fine) and the 50 worst, worst first:

@@ -24,6 +24,7 @@ import uniffi.vulti_ffi.AgentTools
 import uniffi.vulti_ffi.SaveResolution
 import uniffi.vulti_ffi.SecondFactor
 import java.security.SecureRandom
+import kotlin.concurrent.withLock
 
 /** A login as the agent sees it: no password. */
 data class AgentLogin(
@@ -148,15 +149,27 @@ class AgentRotations(
 ) {
     data class Grant(val ids: Set<String>, val until: Long)
 
+    /**
+     * One call of the agents' at a time: each connection has a thread, and an
+     * edit saves the whole login as it read it. A question on the screen
+     * holds up nobody: what was read before it is read again after it.
+     */
+    private val turn = java.util.concurrent.locks.ReentrantLock(true)
+
+    private fun <T> aside(ask: () -> T): T {
+        turn.unlock()
+        try { return ask() } finally { turn.lock() }
+    }
+
     private val before = if (RustCore.agent) null
-        else AgentRotationsBefore(session, approve, confirm, clock) { g -> changed(g?.let { Grant(it.ids, it.until) }) }
+        else AgentRotationsBefore(session, { aside { approve(it) } }, { aside { confirm(it) } }, clock) { g -> changed(g?.let { Grant(it.ids, it.until) }) }
     private val tools by lazy { AgentTools(com.vulti.desktop.agent.agentVersion) }
     private val telling = Any()
 
     /** The reply to one frame from the agent; empty for a notification (no reply). */
-    fun handleFrame(body: ByteArray): ByteArray {
+    fun handleFrame(body: ByteArray): ByteArray = turn.withLock {
         before?.let { return AgentMcpBefore.handleFrame(body, it) }
-        return (run(tools.frame(body)) as AgentStep.Reply).frame
+        (run(tools.frame(body)) as AgentStep.Reply).frame
     }
 
     /** From the extension: a page on [host] has a password form. What to fill in it, if anything. */
@@ -195,9 +208,9 @@ class AgentRotations(
             tell()
             answer = when (step) {
                 is AgentStep.Read -> { s = session(); s?.let(::read) ?: AgentAnswer.Locked }
-                is AgentStep.Ask -> approve(AgentAsk(step.reason, step.logins.map(::login), step.suggested.toSet()))
+                is AgentStep.Ask -> aside { approve(AgentAsk(step.reason, step.logins.map(::login), step.suggested.toSet())) }
                     .let { AgentAnswer.Choice(it?.ids.orEmpty().toList(), (it?.minutes ?: 0).coerceAtLeast(0).toUInt()) }
-                is AgentStep.Confirm -> AgentAnswer.Confirmed(confirm(AgentNewSite(step.username, step.oldSite, step.newSite)))
+                is AgentStep.Confirm -> AgentAnswer.Confirmed(aside { confirm(AgentNewSite(step.username, step.oldSite, step.newSite)) })
                 is AgentStep.NewPassword -> AgentAnswer.Password(AgentPasswordStyle(
                     if (step.characters) AgentPasswordStyle.Kind.CHARACTERS else AgentPasswordStyle.Kind.WORDS, step.length?.toInt(), step.symbols).generate())
                 is AgentStep.Propose -> changing(s) { it.propose(step.entry); read(it) }

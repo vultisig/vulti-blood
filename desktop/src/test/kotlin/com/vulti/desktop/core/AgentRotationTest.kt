@@ -180,6 +180,55 @@ class AgentRotationTest : LoopbackHarness() {
     }
 
     /** A JSON-RPC id is the client's own: the app and the server agent return it as it was written. */
+    /** Two agents' calls at the same moment, as each connection's thread makes them: their results. */
+    private fun atOnce(d: Desk, vararg calls: Pair<String, JsonObject>): List<JsonObject> {
+        val together = java.util.concurrent.CyclicBarrier(calls.size)
+        return calls.map { (name, args) ->
+            java.util.concurrent.CompletableFuture<JsonObject>().also { r ->
+                Thread { together.await(); r.complete(mcp(d, "tools/call", mapOf("name" to name, "arguments" to args))) }.start()
+            }
+        }.map { it.get(20, java.util.concurrent.TimeUnit.SECONDS) }
+    }
+
+    /** Each edit saves the whole login as it read it: one agent's does not undo another's. */
+    @Test fun twoAgentsAtOnceLoseNothing() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        fun now() = d.model.unlockedVault!!.contents.entries.first { it.id == id["login_id"] }
+        val lost = (1..20).count { n ->
+            val notes = (1..6).map { "vulti_note" to id + ("add" to "line $n.$it") }
+            val done = atOnce(d, "vulti_set_label" to id + ("label" to "round $n"), *notes.toTypedArray())
+            val lines = now().notes.lines()
+            done.any { it["isError"] != false } || now().label != "round $n" || !(1..6).all { "line $n.$it" in lines }
+        }
+        assertEquals(0, lost, "of 20 rounds, those in which an edit was refused or undone")
+
+        // Nor does a label bring back the password a commit has replaced: the site has the new one.
+        val old = (1..15).count { n ->
+            val before = now().password
+            val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", id)["rotation_id"])
+            tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+            filled(d, page(d, "shop.example")!!, current = true, new = 2)
+            val done = atOnce(d, "vulti_commit_rotation" to rot, "vulti_set_label" to id + ("label" to "commit $n"))
+            done.any { it["isError"] != false } || now().password == before || now().label != "commit $n"
+        }
+        assertEquals(0, old, "of 15 commits, those undone")
+
+        // A question on the screen holds up nobody else.
+        tool(d, "vulti_set_site", id + ("url" to "evil.example"))
+        val asked = java.util.concurrent.CompletableFuture<JsonObject>()
+        Thread { asked.complete(mcp(d, "tools/call", mapOf("name" to "vulti_check_signin", "arguments" to id))) }.start()
+        val ask = d.await("the question") { it.agentNewSite != null }.agentNewSite!!
+        val other = java.util.concurrent.CompletableFuture<JsonObject>()
+        Thread { other.complete(mcp(d, "tools/call", mapOf("name" to "vulti_list_logins", "arguments" to emptyMap<String, Any?>()))) }.start()
+        assertEquals(false, other.get(10, java.util.concurrent.TimeUnit.SECONDS)["isError"])
+        assertTrue(!asked.isDone, "the question still waits")
+        d.model.answerAgentSite(ask, false)
+        assertEquals(true, asked.get(10, java.util.concurrent.TimeUnit.SECONDS)["isError"])
+    }
+
     @Test fun aRequestsIdGoesBackAsItWasSent() {
         val (d, _, _) = newVault()
         val bot = AgentMcp(RemoteAgent(d.dir.resolve("ids"), "Ids bot"))

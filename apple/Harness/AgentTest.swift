@@ -305,8 +305,65 @@ enum AgentTest {
         await agent.end()
     }
 
+    /// Each edit saves the whole login as it read it: one agent's does not
+    /// undo another's. Every agent has a connection of its own.
+    static func twoAtOnce() async throws {
+        print("-- two agents at once")
+        let session = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)
+        let shop = EntryList.new(site: "shop.example", username: "me", password: "Summer2024!")
+        try await session.saveAll([shop])
+        let w = World()
+        w.session = session
+        let agent = agent(w)
+        w.answer = AgentChoice(ids: [shop.id], minutes: 30)
+        _ = await tool(agent, "vulti_request_access", ["reason": "x"])
+        let id = shop.id
+        func now() async -> Entry { await session.contents.entries.first { $0.id == id }! }
+        var lost = 0
+        for n in 1...20 {
+            let done = await withTaskGroup(of: Bool.self) { g in
+                for i in 1...8 { g.addTask { await tool(agent, "vulti_note", ["login_id": id, "add": "line \(n).\(i)"]).out != nil } }
+                g.addTask { await tool(agent, "vulti_set_label", ["login_id": id, "label": "round \(n)"]).out != nil }
+                return await g.reduce(true) { $0 && $1 }
+            }
+            let e = await now()
+            let lines = Set(e.notes.split(separator: "\n").map(String.init))
+            if !done || e.label != "round \(n)" || !(1...8).allSatisfy({ lines.contains("line \(n).\($0)") }) { lost += 1 }
+        }
+        check(lost == 0, "eight notes and a label at once: all are kept (\(lost) of 20 rounds not)")
+        var undone = 0
+        for n in 1...15 {
+            let before = await now().password
+            let rot = await tool(agent, "vulti_start_rotation", ["login_id": id]).out?["rotation_id"] as? String ?? ""
+            _ = await tool(agent, "vulti_arm_fill", ["rotation_id": rot, "form": "change"])
+            _ = await agent.fill(host: "shop.example")
+            await agent.filled(rot, AgentFillReport(current: true, new: 2))
+            let done = await withTaskGroup(of: Bool.self) { g in
+                g.addTask { await tool(agent, "vulti_commit_rotation", ["rotation_id": rot]).out != nil }
+                for i in 1...8 { g.addTask { await tool(agent, "vulti_note", ["login_id": id, "add": "commit \(n).\(i)"]).out != nil } }
+                return await g.reduce(true) { $0 && $1 }
+            }
+            let after = await now().password
+            if !done || after == before { undone += 1 }
+        }
+        // A question on the screen: it waits until another tool has been answered.
+        let (answered, other) = AsyncStream.makeStream(of: Void.self)
+        let asking = AgentRotations(session: { w.session }, approve: { _ in
+            for await _ in answered { break }
+            return nil
+        }, confirm: { _ in nil }, clock: { w.now })
+        async let ask = tool(asking, "vulti_request_access", ["reason": "x"])
+        try await Task.sleep(nanoseconds: 50_000_000)
+        let listed = await tool(asking, "vulti_list_logins", [:])
+        other.yield()
+        let refused = await ask.refused
+        check(listed.refused.hasPrefix("No access yet") && refused == "The user did not allow it.", "a question on the screen holds up nobody else")
+        check(undone == 0, "notes at a commit: the password the site took stays (\(undone) of 15 not)")
+    }
+
     static func run() async throws {
         try await newSites()
+        try await twoAtOnce()
         print("-- agent password rotation")
         let session = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)
         let day: UInt64 = 86_400
