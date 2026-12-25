@@ -43,10 +43,10 @@ ready, and no cryptographer has read it.
 | `harness-actlog/results` | `differential-full.txt`: the output of the final runs |
 
 Copies (`harness-actlog/sync-copies.sh`; `--check` compares, and the build
-runs it): `sjson` from `blood/sjson` (`64951c1`), `entry` from `blood/merge`
+runs it): `sjson` from `blood/sjson` (`5ef0227`), `entry` from `blood/merge`
 (`a1c96fa`), `text` and `casing` from `blood/item` (`4549046`, `fb6745d`), `sites`
 from `blood/quick` (`3a6ade5`), `p384_{mont,params,point}` from `blood/p384`
-(`06de23b`). No new primitive: SHA-256 and HMAC are `std.crypto`'s.
+(`bcce485`), the frozen ones (decision 15). No new primitive: SHA-256 and HMAC are `std.crypto`'s.
 
 | Rust | Blood part | Left to the caller (not in Blood) |
 |---|---|---|
@@ -239,30 +239,30 @@ before the optimisations are in this file's history.
 
 | Operation | Rust µs | Blood µs | Blood / Rust, built-in | clang |
 |---|--:|--:|--:|--:|
-| `Event::new` | 0.393 | 0.072 | 0.20 (0.20 to 0.22) | 0.21 (0.19 to 0.24) |
-| `Event::line`, 18 events | 0.601 | 0.255 | 0.43 (0.40 to 0.44) | 0.42 (0.41 to 0.43) |
-| `newest`, 35 events | 6.488 | 2.337 | 0.40 (0.39 to 0.42) | 0.40 (0.40 to 0.41) |
-| `newest`, 300 events | 115.082 | 40.596 | 0.35 (0.34 to 0.36) | 0.36 (0.36 to 0.37) |
-| `newest`, 2,000 events | 891.147 | 592.323 | 0.67 (0.66 to 0.69) | 0.68 (0.67 to 0.72) |
-| `record_entry`, 35 events | 84.813 | 57.346 | 0.68 (0.66 to 0.71) | 0.69 (0.66 to 0.73) |
-| `record_entry`, 300 events | 1565.849 | 1198.519 | 0.74 (0.73 to 0.77) | 0.75 (0.75 to 0.80) |
-| `read_record` | 12.492 | 7.816 | 0.65 (0.58 to 0.67) | 0.65 (0.64 to 0.66) |
-| `record_device` | 0.002 | 0.002 | 0.77 (0.73 to 0.79) | 0.75 (0.62 to 0.77) |
-| `events_of`, 3 records | 59.576 | 33.010 | 0.55 (0.54 to 0.56) | 0.54 (0.52 to 0.54) |
-| `logins_of`, 203 entries | 8.606 | 5.614 | 0.65 (0.65 to 0.70) | 0.67 (0.66 to 0.71) |
-| `add_to`, 3 records, 2 events | 1303.046 | 1032.934 | 0.77 (0.76 to 0.79) | 0.76 (0.73 to 0.80) |
-| `keep_decoy_with`, 3 and 2 records | 4423.795 | 3503.795 | 0.76 (0.76 to 0.80) | 0.77 (0.73 to 0.82) |
-| `ActivityBox::from_bytes`, `to_bytes` | 24.506 | 16.890 | 0.70 (0.68 to 0.71) | 0.65 (0.58 to 0.66) |
-| `ActivityBox::new` without its seals | 30.695 | 24.191 | 0.78 (0.78 to 0.79) | 0.76 (0.60 to 0.78) |
-| `ActivityBox::record`, 3 logins | 1.614 | 1.156 | 0.71 (0.70 to 0.72) | 0.69 (0.67 to 0.72) |
-| `ActivityBox::set_decoy`, 10 logins | 17.794 | 11.841 | 0.67 (0.66 to 0.69) | 0.80 (0.77 to 0.81) |
-| `ActivityBox::open` without its seals | 50.567 | 29.115 | 0.59 (0.58 to 0.59) | 0.59 (0.58 to 0.60) |
-| `header_len` | 0.001 | 0.001 | 0.90 (0.90 to 0.90) | 0.90 (0.89 to 0.90) |
-| `split` | 0.001 | 0.001 | 0.91 (0.91 to 0.94) | 0.91 (0.86 to 0.94) |
-| `backup_public` | 1.705 | 0.535 | 0.34 (0.34 to 0.35) | 0.34 (0.33 to 0.35) |
-| `backup_header` without its seal, 200 records | 354.149 | 122.729 | 0.35 (0.32 to 0.43) | 0.33 (0.30 to 0.34) |
-| `open_backup` without its seal, 200 records | 154.302 | 121.157 | 0.77 (0.69 to 0.83) | 0.79 (0.78 to 0.80) |
-| `read_blobs`, one of 4 MiB | 3769.208 | 3874.556 | 1.00 (0.99 to 1.02) | 1.02 (0.95 to 1.03) |
+| `Event::new` | 0.346 | 0.068 | 0.20 (0.19 to 0.20) | 0.20 (0.18 to 0.20) |
+| `Event::line`, 18 events | 0.592 | 0.250 | 0.43 (0.43 to 0.43) | 0.44 (0.42 to 0.44) |
+| `newest`, 35 events | 5.536 | 2.152 | 0.39 (0.38 to 0.43) | 0.39 (0.39 to 0.39) |
+| `newest`, 300 events | 76.588 | 26.907 | 0.35 (0.35 to 0.36) | 0.37 (0.37 to 0.37) |
+| `newest`, 2,000 events | 628.299 | 456.171 | 0.72 (0.72 to 0.72) | 0.72 (0.72 to 0.73) |
+| `record_entry`, 35 events | 66.400 | 47.672 | 0.72 (0.71 to 0.72) | 0.70 (0.69 to 0.71) |
+| `record_entry`, 300 events | 1394.283 | 1130.223 | 0.81 (0.76 to 0.82) | 0.79 (0.79 to 0.80) |
+| `read_record` | 10.798 | 8.387 | 0.78 (0.76 to 0.78) | 0.77 (0.77 to 0.77) |
+| `record_device` | 0.002 | 0.002 | 0.76 (0.76 to 0.77) | 0.77 (0.75 to 0.77) |
+| `events_of`, 3 records | 58.283 | 35.437 | 0.61 (0.61 to 0.61) | 0.60 (0.60 to 0.61) |
+| `logins_of`, 203 entries | 7.838 | 4.736 | 0.60 (0.60 to 0.61) | 0.61 (0.59 to 0.62) |
+| `add_to`, 3 records, 2 events | 1159.241 | 947.308 | 0.82 (0.81 to 0.82) | 0.80 (0.80 to 0.80) |
+| `keep_decoy_with`, 3 and 2 records | 3831.249 | 3120.159 | 0.81 (0.81 to 0.81) | 0.79 (0.76 to 0.80) |
+| `ActivityBox::from_bytes`, `to_bytes` | 24.711 | 17.090 | 0.69 (0.69 to 0.69) | 0.69 (0.63 to 0.70) |
+| `ActivityBox::new` without its seals | 29.561 | 23.208 | 0.79 (0.78 to 0.79) | 0.79 (0.61 to 0.79) |
+| `ActivityBox::record`, 3 logins | 1.519 | 1.107 | 0.72 (0.72 to 0.74) | 0.71 (0.70 to 0.74) |
+| `ActivityBox::set_decoy`, 10 logins | 17.884 | 11.892 | 0.67 (0.66 to 0.72) | 0.78 (0.78 to 0.84) |
+| `ActivityBox::open` without its seals | 50.438 | 31.573 | 0.62 (0.62 to 0.63) | 0.64 (0.61 to 0.65) |
+| `header_len` | 0.001 | 0.001 | 0.90 (0.90 to 0.90) | 0.90 (0.86 to 0.90) |
+| `split` | 0.001 | 0.001 | 0.94 (0.94 to 0.94) | 0.91 (0.83 to 0.94) |
+| `backup_public` | 1.413 | 0.474 | 0.33 (0.33 to 0.34) | 0.34 (0.34 to 0.34) |
+| `backup_header` without its seal, 200 records | 354.852 | 128.625 | 0.36 (0.36 to 0.38) | 0.35 (0.34 to 0.36) |
+| `open_backup` without its seal, 200 records | 151.479 | 98.356 | 0.65 (0.65 to 0.65) | 0.66 (0.62 to 0.66) |
+| `read_blobs`, one of 4 MiB | 3674.318 | 3718.898 | 1.01 (1.00 to 1.01) | 1.01 (0.99 to 1.03) |
 
 **What was done.** The first bench hid most of this behind the JSON the harness
 crosses in.
@@ -275,7 +275,7 @@ crosses in.
 - `set_decoy` keeps the HMAC state of the seed and the salt instead of making it
   for every filler mark; a mark's place is found by halving.
 
-**Nothing is over 1.00** but `read_blobs`, which is at it (0.99 to 1.02; clang 0.95 to 1.03):
+**Nothing is over 1.00** but `read_blobs`, which is at it (1.00 to 1.01; clang 0.99 to 1.03):
 99.6 % of its instructions are `std.crypto`'s SHA-256.
 
 **`header_len` and `split` were never slow; the bench was.** It gave 1.31 and
@@ -286,9 +286,9 @@ a loop of its own (`len_many`, `split_many` in `bench.blood`), and with the very
 same loop on Rust's side, they come out as in the table.
 
 **Libraries** (all `--emit staticlib`, linked into the harness; the first 16 digits of
-each one's SHA-256): built-in LLVM `447c4d8afd118b3a`, clang 18.1.3 (`BLOOD_RELEASE_CC=clang`)
-`bf4002e15c852e30`; with the bench's loops, for the timing alone, `60adb7ee33fb599a` and
-`d659bcde8c4c8ce7`. The loops are not in the checked libraries any more
+each one's SHA-256): built-in LLVM `a65964140bc9d12c`, clang 18.1.3 (`BLOOD_RELEASE_CC=clang`)
+`4048dbaebc1b892c`; with the bench's loops, for the timing alone, `12fb3e2f81071d0f` and
+`046e6fbdefd97aa8`. The loops are not in the checked libraries any more
 (`harness-actlog/bench/bench.blood`).
 
 **The final run**, on the copies above: both seeds, 4,952,190 comparisons, 0
@@ -296,7 +296,7 @@ mismatches; clang, one seed, 2,476,151, 0 mismatches; both pins; 35 of 35 broken
 caught; the taint check names the same branches in the same functions with both back
 ends, and no address; the residue check, above.
 
-The release static library is 2,218,970 bytes with its runtime and the copies;
+The release static library is 2,243,260 bytes with its runtime and the copies;
 what a program links of it was not measured.
 
 ## Blood notes

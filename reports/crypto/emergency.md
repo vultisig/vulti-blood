@@ -203,7 +203,7 @@ With clang the same but for these rows:
 | hidden_seal | root, 52-bit words | 40 | 0 | 0-8 | 0-8 | 0 | 8 | 8 |
 | hidden_open | k, limbs | 32 | 7 | 32 | 32 | 3 | 32 | 32 |
 | hidden_open | root, bytes | 32 | 5 | 32 | 32 | 2 | 32 | 32 |
-| hidden_share_for | root, bytes | 32 | 3 | 32 | 32 | 2 | 32 | 32 |
+| hidden_share_for | root, bytes | 32 | 4 | 32 | 32 | 2 | 32 | 32 |
 | open | k, limbs | 32 | 7 | 32 | 32 | 4 | 32 | 32 |
 | open | root, bytes | 32 | 5 | 32 | 32 | 3 | 32 | 32 |
 
@@ -223,32 +223,32 @@ the system's.
 
 | Operation | Rust µs | Blood µs | Blood / Rust, built-in | clang |
 |---|--:|--:|--:|--:|
-| `seal_emergency_key` | 114782.275 | 113171.027 | 0.98 (0.96 to 0.99) | 0.99 (0.98 to 1.03) |
-| `decoy_emergency_key` | 122940.186 | 120352.031 | 0.98 (0.96 to 0.98) | 1.03 (1.03 to 1.11) |
-| `seal_emergency_code` | 121318.433 | 118300.024 | 0.96 (0.95 to 0.98) | 1.03 (1.02 to 1.03) |
-| `decoy_emergency_code` | 115255.136 | 114192.327 | 0.99 (0.99 to 1.00) | 1.03 (1.03 to 1.04) |
-| `open_emergency_key`, 2^20 rounds | 114251.087 | 115778.652 | 0.99 (0.96 to 0.99) | 1.03 (1.03 to 1.04) |
-| `open_emergency_key`, 2^10 rounds | 117.520 | 114.013 | 0.97 (0.94 to 0.98) | 1.01 (1.00 to 1.01) |
-| `is_emergency_key` | 0.604 | 0.244 | 0.41 (0.41 to 0.41) | 0.40 (0.38 to 0.40) |
-| `OpenedKey::share_for` | 494.930 | 306.339 | 0.62 (0.61 to 0.62) | 0.62 (0.60 to 0.63) |
-| `restore_pair` | 3456.623 | 1914.806 | 0.55 (0.52 to 0.56) | 0.54 (0.51 to 0.56) |
-| `HiddenKey::random`, `to_bytes` | 0.226 | 0.221 | 0.98 (0.97 to 0.99) | 0.96 (0.94 to 0.97) |
-| `HiddenKey` equality | 0.001 | 0.001 | 0.72 (0.71 to 0.72) | 0.76 (0.72 to 0.79) |
-| `HiddenKey::seal` | 2.481 | 0.907 | 0.36 (0.36 to 0.37) | 0.37 (0.37 to 0.39) |
-| `HiddenKey::decoy_sealed` | 0.546 | 0.533 | 0.97 (0.94 to 0.98) | 0.97 (0.96 to 0.99) |
-| `HiddenKey::open` | 3.369 | 0.692 | 0.21 (0.20 to 0.21) | 0.21 (0.21 to 0.23) |
-| `HiddenKey::spare_from` | 3.685 | 0.793 | 0.21 (0.21 to 0.21) | 0.23 (0.21 to 0.23) |
-| `export_members` | 0.018 | 0.014 | 0.81 (0.78 to 0.83) | 0.74 (0.74 to 0.84) |
+| `seal_emergency_key` | 116302.325 | 116492.078 | 0.99 (0.96 to 1.00) | 1.02 (1.01 to 1.03) |
+| `decoy_emergency_key` | 115420.358 | 115777.183 | 1.00 (0.98 to 1.02) | 1.01 (1.00 to 1.03) |
+| `seal_emergency_code` | 114312.663 | 113579.822 | 0.99 (0.99 to 1.00) | 1.02 (1.01 to 1.03) |
+| `decoy_emergency_code` | 123360.754 | 119939.246 | 0.98 (0.97 to 0.99) | 1.03 (1.01 to 1.03) |
+| `open_emergency_key`, 2^20 rounds | 119289.460 | 113215.127 | 0.95 (0.93 to 1.11) | 1.00 (0.98 to 1.00) |
+| `open_emergency_key`, 2^10 rounds | 117.743 | 110.424 | 0.94 (0.90 to 1.06) | 0.98 (0.97 to 0.98) |
+| `is_emergency_key` | 0.924 | 0.375 | 0.40 (0.39 to 0.43) | 0.40 (0.39 to 0.45) |
+| `OpenedKey::share_for` | 787.692 | 448.349 | 0.57 (0.56 to 0.62) | 0.62 (0.57 to 0.62) |
+| `restore_pair` | 3612.909 | 1943.381 | 0.54 (0.49 to 0.55) | 0.55 (0.51 to 0.56) |
+| `HiddenKey::random`, `to_bytes` | 0.222 | 0.214 | 0.98 (0.96 to 1.00) | 0.94 (0.93 to 0.96) |
+| `HiddenKey` equality | 0.001 | 0.001 | 0.72 (0.68 to 0.72) | 0.75 (0.72 to 0.77) |
+| `HiddenKey::seal` | 2.640 | 0.952 | 0.36 (0.36 to 0.41) | 0.37 (0.37 to 0.40) |
+| `HiddenKey::decoy_sealed` | 0.558 | 0.541 | 0.97 (0.95 to 0.97) | 0.97 (0.94 to 0.98) |
+| `HiddenKey::open` | 4.120 | 0.900 | 0.22 (0.22 to 0.22) | 0.21 (0.21 to 0.23) |
+| `HiddenKey::spare_from` | 3.522 | 0.752 | 0.21 (0.21 to 0.22) | 0.22 (0.22 to 0.22) |
+| `export_members` | 0.018 | 0.016 | 0.85 (0.82 to 0.87) | 0.74 (0.74 to 0.76) |
 
 **No operation is over 1.00** with the built-in LLVM; with clang the rows that are 2^20
-rounds of PBKDF2 are at 0.99 to 1.03 (one run 1.11), and 2^10 at 1.01. Those are all std's PBKDF2 against
+rounds of PBKDF2 are at 1.00 to 1.03. Those are all std's PBKDF2 against
 the core's loop and lie close to it. `share_for` and `restore_pair` were at 0.89 and 0.82:
 the faster P-384 of `blood/shares`.
 
 **Libraries** (all `--emit staticlib`, linked into the harness; the first 16 digits of
-each one's SHA-256): built-in LLVM `9b57051129c2d1b3`, clang 18.1.3 (`BLOOD_RELEASE_CC=clang`)
-`05cb10221ba8bdf9`; with the bench's loops, for the timing alone, `8c32f681c9fb0ad9` and
-`b1d67ce9ef7e14c0`. The loops are not in the checked libraries any more
+each one's SHA-256): built-in LLVM `7f61a66595907e45`, clang 18.1.3 (`BLOOD_RELEASE_CC=clang`)
+`4abe31841cab8559`; with the bench's loops, for the timing alone, `b703e17a35376c67` and
+`a4687b54a23b0ddf`. The loops are not in the checked libraries any more
 (`harness-emergency/bench/bench.blood`).
 
 **The 2.08 reported before was not `HiddenKey::seal`.** That bench read a key
@@ -261,7 +261,7 @@ optimised there. The operation itself takes 0.37 of Rust's time.
 of going through a table of 256; two hidden keys are compared as two 64-bit
 words each, still without a branch (read in the machine code: one `vptest`).
 
-**The final run**, on `blood/shares` at `3743bdb`, with its `KeyShare.from_parts` in place
+**The final run**, on the frozen `blood/shares` (`08f6e04`), with its `KeyShare.from_parts` in place
 of this package's own: both seeds, 15,974,157 comparisons, 0 mismatches; clang, one seed,
 7,987,129, 0 mismatches; the five pins; 25 of 25 broken copies caught;
 taint names the same functions with both back ends. It now names addresses in
@@ -269,7 +269,7 @@ taint names the same functions with both back ends. It now names addresses in
 conditional move picks which of two places on the stack is copied first, by which order
 of the two keys fitted, as listed under "Constant time".
 
-The static library is 2,498,524 bytes with its runtime and all copies.
+The static library is 2,520,436 bytes with its runtime and all copies.
 
 ## Commands
 
