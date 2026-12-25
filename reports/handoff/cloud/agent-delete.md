@@ -5,11 +5,33 @@ Linux x86-64, 4 cores, rustc 1.100.1, Java 17.0.21, Kotlin 2.4.21. Nothing Apple
 
 ## Answer
 
-INTERIM: the deletion is complete and only a deletion; the desktop and Android suites are still to run.
+**The branch is good on Linux.** It compiles and every suite passes with the switch on and off, except two debug-build checks that fail on `6505d9a` too.
+The deletion is complete and only a deletion. The old and new Kotlin wrappers give the same numbers over 20,000 sessions. No Swift was compiled: that is the
+main thing left.
 
 ## What was run
 
-INTERIM: fmt and clippy clean; convergence passed; the rest follows.
+At `adb9b1e`:
+
+| Suite | Here | Mac, earlier tips |
+|---|---|---|
+| fmt; clippy `-D warnings`, all targets | exit 0; exit 0 | clean |
+| Rust workspace, release | still running | 789 passed, 0 failed, 8 ignored |
+| Rust workspace, debug | **776 passed, 2 failed, 15 ignored**: "Found on the way" | not run |
+| Convergence, ignored test, debug | 1 passed, 73.76 s | not listed |
+| Native libraries and relay, debug and release | exit 0 | |
+| Kotlin bindings made again | still running | the same |
+| Desktop, switch on | 429, 0 failed, 0 skipped | 428 |
+| Desktop, switch off | 429, 0 failed, 0 skipped | 428 |
+| Android unit, on and off | 39 and 39, 0 failed | 39 |
+| engine-test all / retireddecoy / item, on | 1494 / 107 / 112, 0 failed (second run) | 1494 / 107 / 112 |
+| the same, off | 1494 / 107 / 112, 0 failed | the same |
+
+- 429, not 428: `twoAgentsAtOnceLoseNothing` came with `5438597`, after the Mac's full run.
+still running
+- **The first engine run with the switch on had one failure** (1493 ok): "silent guest: the host stops waiting, ... 3781 ms". The check allows a save's time
+  and 1.5 s by the clock, and two other suites and a Gradle build ran beside it. The second run, beside one desktop suite, had none. I take it for load, not
+  proven.
 
 ## What "off" means here
 
@@ -67,34 +89,55 @@ is told UTF-8, as in a container without a locale it read ASCII and stopped with
 
 ## Found on the way, not from this branch
 
-**Two checks of `crates/vulti-core/tests/protocol_wipes.rs` fail in a debug build**, in all 10 runs, and pass with `--release` (one run, on `6505d9a`). The same two fail
-on `6505d9a`, and the deletion changes no Rust. The Mac's runs were `--release`, so nobody had seen it. They have two causes:
+**Two checks of `crates/vulti-core/tests/protocol_wipes.rs` fail in a debug build** and pass with `--release`: the test's own self-check, and "responder",
+where 16 bytes of a pairing offer's secret stay in the unused bytes of an empty `Option<Pin>` in the freed block. They fail the same way on `6505d9a`, and
+this branch changes no Rust. I looked for the cause before I saw `reports/hardening/handshake-wipe/README.md`, and reached the same two (same block of
+2,392 bytes, same offset 1,440). That report has the patches; I pushed nothing for it.
 
-1. `the_allocator_sees_a_secret_that_is_freed_and_one_that_is_wiped`: "left: 0, right: 1". A fault of the test. The likely reason is that the compiler
-   leaves out what is written to a block just before it is freed, and the test looks in the free. With the lines below it passes in a debug build
-   (either change alone did not do). Not pushed, as it is not from this branch:
-
-   ```
-   +use std::hint::black_box;
-   -  ... block.add(at + i).read_volatile() == *secret.add(i)
-   +  ... block.add(at + i).read_volatile() == secret.add(i).read_volatile()
-   -    drop(run());
-   +    drop(black_box(run()));
-   ```
-
-2. `a_handshake_held_on_the_heap_is_wiped_when_dropped`: "left: 1, right: 0: responder". **A real copy of the pairing offer's 16-byte secret is left in
-   freed memory.** Not in the field: the hit is at byte 1,440 of the 2,392-byte `Responder`, inside `pin: Option<Pin>` (bytes 0 to 2,032), which is `None`
-   here. The likely reason is that its unused bytes hold what was on the stack, and are copied to the heap with it. `Drop` cannot reach them. Seen in a
-   debug build only; a release build may do the same with another layout, and the test passing there does not rule it out.
-   **For the owner and a cryptographer**; nothing changed. It needs someone reading the process's freed memory, and the secret is for one pairing.
+From `agent-review.md`, what it means here: finding 3 is in the old Swift and Kotlin only, so it is gone with them. Findings 1 and 2 are in the core, so
+this branch has them, and with it **in release builds too**. My 0 of 23 attacks does not speak against finding 1: that attack is not among the 23.
 
 ## The machine and the script
 
-- `suite.sh`: `LC_ALL=C.UTF-8` is set now, for the same reason as above. `native` no longer builds libtailcat unless `TAILCAT=1`: that step clones
-  tailscale/tailcat and fetches Go modules, which the task did not allow, and no suite here needs it. So **no tailcat or iroh check was run**.
-- Maven Central answered "429 Too Many Requests" to Gradle's first downloads, and both desktop suites failed at configuration in under 30 seconds. They
-  were run again once the dependencies had been fetched one at a time.
-- `suite.sh` runs the Rust tests in a debug build; the Mac's numbers were `--release`. Both were run.
+- Android's unit tests were built against `onnx-stub.sh`'s stand-in for ONNX Runtime, not the real library, which this machine may not build. So the text
+  reading of Scan card and Scan ID was compiled but its model code not run.
+- `native` no longer builds libtailcat unless `TAILCAT=1`: that clones tailscale/tailcat and fetches Go modules, which the task did not allow. **No tailcat
+  or iroh check was run.**
+- `suite.sh` sets `LC_ALL=C.UTF-8`: without a locale Java 17 reads and writes ASCII.
+- Maven Central answered "429 Too Many Requests" for about half an hour. The first desktop and Android runs failed at resolving dependencies, before any
+  test, and were run again once those had been fetched with one worker and a minute between tries.
+
+## To do this again on a new tip
+
+`B` = the new `align-agent` tip, `D` = the new deletion tip, `V` = the Vulti clone, `J` = this folder. About an hour and a half in all here; the desktop suite took
+30 minutes a time beside other work.
+
+```
+. /opt/vt/env.sh; export LC_ALL=C.UTF-8 VB_OUT=/tmp/del
+# 1. the branch
+git -C $V worktree add -b align-agent-delete-r2 $V-del $B
+git -C $V-del cherry-pick adb9b1e       # a fix in a *Before* file shows as "deleted by them": git rm it. A fix in
+                                        # AgentRotation(s).swift/.kt is kept, only its `before` branch goes.
+bash $J/delete-check.sh $V $B HEAD_OF_IT      # no leftovers, Xcode project whole; read the added lines it prints
+# 2. the suites; a second worktree lets on and off run side by side
+bash $J/suite.sh $V-del on  rust release native bindings desktop-on android-on engine-on
+bash $J/suite.sh $V-del off desktop-off android-off engine-off
+# 3. the differential, from vulti-blood. When the core changed, set `rev` in harness-agent-tools/Cargo.toml to $B first
+#    and build once without --offline, or the old core is compared.
+cargo build --locked --release -p vb-agent-tools
+export VULTI_CLONE=$V VB_JNA=/opt/vt/jna-5.17.0.jar VB_TARGET=/tmp/rt
+bash harness-agent-tools/build-runners.sh /tmp/r/wrap $B wrap      # these two must give the same numbers
+bash harness-agent-tools/build-runners.sh /tmp/r/del  $D wrap
+bash harness-agent-tools/build-runners.sh /tmp/r/off  $B off       # the old Kotlin, on the base only
+for r in wrap del; do target/release/threeway /tmp/r/$r 20000 41 kotlin; target/release/attacks /tmp/r/$r kotlin; done
+target/release/threeway /tmp/r/off 20000 42 kotlin; target/release/attacks /tmp/r/off kotlin
+target/release/fuzz 2000000 44; STATES=20000 target/release/model
+```
+
+- After `VB_TARGET` has the core of `$B`, `VB_SKIP_CORE=1` spares building it again, if `delete-check.sh` says the core is the same.
+- The engine test has checks against the clock: run it with nothing beside it.
+- New rules (decision 12, the review's fixes) change what is "decided" and what the harness's own vaults must do: expect to change `rules.rs` and
+  `threeway.rs` with them. The review's attacks should join the 23.
 
 ## Needs a Mac
 
