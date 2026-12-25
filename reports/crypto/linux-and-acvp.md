@@ -23,8 +23,8 @@ any of it. No port and no Rust was changed.
   calls. They pass here only with `linux-keys-harness.patch` (beside this
   file), which is not applied: see "For the owner".
 - `--asan` and `--ubsan` did not run: Clang's runtime for them is not installed.
-- The x86-64 and Linux arm64 machine code was not read for constant time.
-  Every constant-time finding in the other reports is about macOS arm64.
+- The Linux arm64 machine code was not read for constant time. x86-64 since has
+  been: `linux-ct-primitives.md`.
 
 **For the owner:** four points, at the end.
 
@@ -41,6 +41,13 @@ AVX2 code at run time, for ML-KEM and ML-DSA. The Mac compared with NEON
 comparison with libcrux's AVX2 code.
 
 ## 1. The ports on Linux x86-64
+
+**Which sources.** `p256` and `p384` were built here before commit 8f5bc83 of
+the same day, which added a scalar type and point equality to both. The counts
+below are for the ports without it. Rerun later the same day with it (default
+seed): `p256` 3,978,311 comparisons and `p384` 4,018,230, 0 mismatches; the
+parts the two runs share have the same counts. Blood tests then: 30 of 30 and
+28 of 28 (`--release`).
 
 Blood tests, `blood test` and `blood test --release`: all pass.
 
@@ -263,9 +270,8 @@ of random, fastest batches up to 8% apart in noisy rounds. That is weak evidence
    among them; the library's only one is `getentropy`. The Mac's test forbids
    both imports, so the claim there does not carry over word for word. It also
    means environment variables can set options of the runtime inside a host.
-4. **The x86-64 code needs its own constant-time reading** before anyone
-   relies on it. The P-256 report shows the optimiser can add a branch on a
-   key, and it may do so on one target and not another.
+4. **Constant time on x86-64** has since been looked at, with one new finding:
+   `linux-ct-primitives.md`.
 
 ## How to rerun
 
