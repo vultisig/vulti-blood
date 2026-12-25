@@ -220,6 +220,7 @@ fn Totp.with_secret(t: Totp, move secret: str, piece: u8) -> Totp {
 /// Base32, unpadded. Not std's: that one leaves short ones on the stack. Five
 /// bytes to eight letters at a time, without a table: no index and no branch
 /// depends on the bytes.
+@overflow(wrap)
 fn encode_secret(bytes: [u8]) -> str {
     // The last letters are written eight at a time too, then cut off.
     let out = std.bytes.Bytes.with_capacity((bytes.len() + 4) / 5 * 8)
@@ -474,13 +475,23 @@ fn decode_letters(secret: str, from: Source) -> Vec<u8> fails { Error } {
 /// say so. A parameter that is missing or empty is the usual one; a link that
 /// gives its secret, or what the code depends on, twice is rejected.
 pub fn parse_otpauth(uri: str) -> Totp fails { Error } {
-    // A link's scheme and host may be in either case (RFC 3986, 3.1 and 3.2.2),
-    // and QR codes hold capitals in less space.
-    let start = "otpauth://totp/"
-    if uri.len() < start.len() { fail .BadOtpauth }
-    for i in 0..start.len() {
-        if std.text.ascii_lower(uri.byte(i)) != start.byte(i) { fail .BadOtpauth }
-    }
+    if !is_link(uri) { fail .BadOtpauth }
+    read_link(uri)?
+}
+
+/// Whether it starts as a link does. A link's scheme and host may be in either
+/// case (RFC 3986, 3.1 and 3.2.2), and QR codes hold capitals in less space.
+@inline(always)
+fn is_link(uri: [u8]) -> bool {
+    if uri.len() < 15 { return false }
+    // The letters made small and the marks as they are: `otpauth:`, `://totp/`.
+    std.bytes.load_u64_be(uri, 0) | 0x2020202020202000 == 0x6f7470617574683a
+        && std.bytes.load_u64_be(uri, 7) | 0x0000002020202000 == 0x3a2f2f746f74702f
+}
+
+/// The rest of `parse_otpauth`, for what does start so.
+@inline(never)
+fn read_link(uri: str) -> Totp fails { Error } {
     let rest: view str = uri[15..]
     let q = std.bytes.find_byte(rest, 0, rest.len(), '?')
     let label = percent_decode(rest[..q])

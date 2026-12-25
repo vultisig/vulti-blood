@@ -74,19 +74,39 @@ pub fn random_scalar() -> vault.shares.p256.Scalar needs { vault.shares.Vc } fai
     }
 }
 
-fn part(mut h: std.crypto.Sha256, p: [u8]) {
-    let n: [u8; 4] = [0; 4]
-    std.bytes.store_u32_be_slice(mut n, 0, p.len().to_u32())
-    h.update(n)
-    h.update(p)
+/// Room for the parts that are hashed together.
+const HELD: u64 = 256
+
+/// A part behind its length: into `held` after the `n` bytes there, which go
+/// to the hash first if there is no room. How many are there then. Each
+/// `update` costs a call, whatever it brings.
+fn part(mut h: std.crypto.Sha256, mut held: [u8; 256], n: u64, p: [u8]) -> u64 {
+    let at = n
+    if at + 4 + p.len() > HELD {
+        h.update(held[0..at])
+        at = 0
+    }
+    std.bytes.store_u32_be_slice(mut held, at, p.len().to_u32())
+    at = at + 4
+    if at + p.len() > HELD {
+        h.update(held[0..at])
+        h.update(p)
+        return 0
+    }
+    let _ = std.slice.copy_bytes(mut held[at..(at + p.len())], p)
+    at + p.len()
 }
 
 /// `VaultCurve::hash_to_scalar`: SHA-256 over the tag and every part, each
 /// behind its length (4 bytes, big-endian), reduced mod n.
 pub fn hash_to_scalar(dst: [u8], parts: [[u8]]) -> vault.shares.p256.Scalar {
     let h = std.crypto.Sha256.new()
-    part(mut h, dst)
-    for i in 0..parts.len() { part(mut h, parts[i]) }
+    // A part may be a secret (the seed of cosign's masks).
+    let held: [u8; 256] = [0; 256]
+    defer std.mem.volatile_zero(mut held)
+    let n = part(mut h, mut held, 0, dst)
+    for i in 0..parts.len() { n = part(mut h, mut held, n, parts[i]) }
+    h.update(held[0..n])
     let d = h.finish()
     vault.shares.p256.Scalar.reduce(d)
 }

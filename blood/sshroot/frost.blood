@@ -306,11 +306,35 @@ pub fn commit(secret: [u8; 32], random: [u8; 64], mut commitment: [u8; 64]) -> N
 
 // -------------------------------------------------------------- round two
 
+/// Writes over the stack that the call before it used, and gives 0. As deep as
+/// signing goes (`vct stack`); to be measured again after a change. The 0 must be
+/// used: the compiler drops the call of a function that only wipes its own array.
+@inline(never)
+fn clear_below() -> u64 {
+    let a: [u64; 1280] = [0; 1280]
+    std.mem.volatile_zero_slice(mut a)
+    a[1279].black_box()
+}
+
 /// Round two (RFC 9591 5.2): this member's share of the signature of
 /// `message` by `signers`, itself among them. The nonces are consumed and
 /// wiped, whatever the answer.
+///
+/// All of it runs in `sign_frame`, and the stack that used is then written over:
+/// lambda s and lambda c s, which give the share, stay there where no wipe
+/// reaches them (decision 14).
 @inline(never)
 pub fn sign(move nonces: Nonces, key: KeyPackage, signers: [Signer], message: [u8]) -> [u8; 32] fails { Error } {
+    let z: Option<[u8; 32]> = .None
+    let bad: Option<Error> = try { z = .Some(sign_frame(move nonces, key, signers, message)?); .None } catch { e => .Some(e) }
+    if clear_below() != 0 { fail .BadScalar }
+    if bad is .Some(e) { fail e }
+    let .Some(share) = z else { fail .BadScalar }
+    share
+}
+
+@inline(never)
+fn sign_frame(move nonces: Nonces, key: KeyPackage, signers: [Signer], message: [u8]) -> [u8; 32] fails { Error } {
     let hb: [u8; 32] = nonces.hiding
     let bb: [u8; 32] = nonces.binding
     let own: [u8; 64] = nonces.commitment
