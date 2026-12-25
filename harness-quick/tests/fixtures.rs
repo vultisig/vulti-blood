@@ -3,6 +3,7 @@
 //! reads the store, re-encodes it to the same bytes, finds the slot and opens
 //! it, and gives the device's public key.
 
+use p256::elliptic_curve::sec1::ToSec1Point;
 use vq_quick::*;
 
 /// tests/known_answers.rs, `DEVICE_KEY`.

@@ -1,5 +1,14 @@
 # quick.rs in Blood (`blood/quick`)
 
+## State (2026-12-25, Linux x86-64)
+
+- Done: the 9 compile errors of the harness are fixed (test-data generators
+  and one missing trait import; no comparison changed). The fixture test
+  passes, 1 of 1: Blood reads the core's known-answer store, writes it back to
+  the same bytes, opens its slot and gives the device's public key.
+- Open: the differential tests, broken copies, constant-time and wipe review,
+  speed. The section below is the older hand-off.
+
 ## HANDOFF (work in progress)
 
 **State in one line:** the whole module is written in Blood and the release
