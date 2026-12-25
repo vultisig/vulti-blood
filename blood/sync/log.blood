@@ -45,9 +45,38 @@ pub struct VaultLog {
     mended: bool = false,
 }
 
-/// What a device has, without the contents. Each list is in order and has none
-/// twice (Rust's sets): `settle_texts` makes one so.
-pub struct Summary { records: Vec<str> = [], retired: Vec<str> = [] }
+/// A set of texts, in order, none twice (Rust's `BTreeSet<String>`): all in one
+/// block one after the other, and where each ends. `settle` makes it a set.
+@derive(Eq) pub struct Ids { priv text: Vec<u8> = [], priv ends: Vec<u64> = [] }
+
+/// Room for `n` of 64 bytes, as an id has.
+fn Ids.with_room(n: u64) -> Ids { Ids { text: Vec.with_capacity(64 * n), ends: Vec.with_capacity(n) } }
+
+pub fn Ids.len(l: Ids) -> u64 { l.ends.len() }
+
+pub fn Ids.at(l: Ids, i: u64) -> [u8] from { l } {
+    l.text.view_of()[(if i == 0 { 0 } else { l.ends[i - 1] })..l.ends[i]]
+}
+
+fn Ids.push(mut l: Ids, id: [u8]) {
+    l.text.push_bytes(id)
+    l.ends.push(l.text.len())
+}
+
+/// Mostly it is a set already.
+fn Ids.settle(mut l: Ids) {
+    let good = true
+    for i in 1..std.num.max(l.len(), 1) { if good && std.bytes.cmp(l.at(i - 1), l.at(i)) != .Less { good = false } }
+    if good { return }
+    let order: Vec<u64> = Vec.from_fn(l.len()) { i => i }
+    order.sort_by { (a: u64, b: u64) -> std.Ordering => std.bytes.cmp(l.at(a), l.at(b)) }
+    let out = Ids.with_room(l.len())
+    for i in order { if out.len() == 0 || !std.bytes.eq(out.at(out.len() - 1), l.at(i)) { out.push(l.at(i)) } }
+    l = out
+}
+
+/// What a device has, without the contents.
+pub struct Summary { records: Ids = Ids {}, retired: Ids = Ids {} }
 
 /// A retired record's id and its value in the log.
 pub struct Retired { id: str, value: str }
@@ -59,17 +88,6 @@ pub struct Delta {
     retired: Vec<Retired> = [],
     /// The batches the retirements name.
     batches: std.BTreeMap<str, Batch> = std.BTreeMap.new(),
-}
-
-/// A list as a set: in order, none twice. Mostly it is that already.
-fn settle_texts(mut list: Vec<str>) {
-    for i in 1..std.num.max(list.len(), 1) {
-        if std.text.cmp(list[i - 1], list[i]) != .Less {
-            list.sort_by { a, b => std.text.cmp(a, b) }
-            list.dedup()
-            return
-        }
-    }
 }
 
 /// Retirements as a map: in the order of the ids, of several with one id the
@@ -90,9 +108,9 @@ fn settle(mut list: Vec<Retired>) {
 /// Whether ids, asked for in order, are in a list that is in order.
 struct Walk { at: u64 = 0 }
 
-fn Walk.meets(mut w: Walk, list: [str], id: str) -> bool {
+fn Walk.meets(mut w: Walk, list: Ids, id: str) -> bool {
     while w.at < list.len() {
-        match std.text.cmp(list[w.at], id) {
+        match std.bytes.cmp(list.at(w.at), id) {
             .Less => { w.at = w.at + 1 },
             .Equal => { return true },
             .Greater => { return false },
@@ -189,9 +207,23 @@ fn text_list(v: sync.vault.shares.sjson.Val) -> Option<Vec<str>> {
     .Some(out)
 }
 
-fn text_set(v: sync.vault.shares.sjson.Val) -> Option<Vec<str>> {
-    let out = text_list(v)?
-    settle_texts(mut out)
+fn text_set(v: sync.vault.shares.sjson.Val) -> Option<Ids> {
+    if !v.is_array() { return .None }
+    let out = Ids.with_room(v.len())
+    let room = sync.vault.shares.sjson.Room.new(80)
+    let good = true
+    let it = v.elems()
+    while good && it.next(v) is .Some(x) {
+        good = false
+        if x.text(mut room) is .Some(t) {
+            // `Val.text` lends the bytes as they are; serde refuses these.
+            good = try { std.bytes.validate_utf8(t)?; true } catch { std.Malformed { .. } => false }
+            if good { out.push(t) }
+        }
+    }
+    room.wipe()
+    if !good { return .None }
+    out.settle()
     .Some(out)
 }
 
@@ -267,6 +299,16 @@ fn Batch.write_json(b: Batch, mut out: std.bytes.Bytes) {
     out.push_byte('}')
 }
 
+/// The texts of a set are text: they were when they were put there.
+fn put_ids(mut out: std.bytes.Bytes, l: Ids) {
+    out.push_byte('[')
+    for i in 0..l.len() {
+        if i > 0 { out.push_byte(',') }
+        std.json.push_str(mut out, std.text.from_utf8_lossy(l.at(i)))
+    }
+    out.push_byte(']')
+}
+
 /// The `batches` member and the end of the object: left out when empty.
 fn put_batches(mut out: std.bytes.Bytes, m: std.BTreeMap<str, Batch>) {
     if !m.is_empty() {
@@ -295,9 +337,9 @@ pub fn VaultLog.write_json(log: VaultLog, mut out: std.bytes.Bytes) {
 
 pub fn Summary.write_json(s: Summary, mut out: std.bytes.Bytes) {
     out.push_str("{\"records\":")
-    put_list(mut out, s.records)
+    put_ids(mut out, s.records)
     out.push_str(",\"retired\":")
-    put_list(mut out, s.retired)
+    put_ids(mut out, s.retired)
     out.push_byte('}')
 }
 
@@ -429,7 +471,10 @@ pub fn VaultLog.add(mut log: VaultLog, sealed: [u8]) -> bool {
 }
 
 pub fn VaultLog.summary(log: VaultLog) -> Summary {
-    Summary { records: log.records.keys_cloned(), retired: log.retired.keys_cloned() }
+    let s = Summary { records: Ids.with_room(log.records.len()), retired: Ids.with_room(log.retired.len()) }
+    log.records.for_each { id, _ => s.records.push(id) }
+    log.retired.for_each { id, _ => s.retired.push(id) }
+    s
 }
 
 /// Everything we have that the device with `theirs` lacks.

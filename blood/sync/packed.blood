@@ -79,9 +79,9 @@ pub fn Summary.pack(s: Summary) -> Option<Vec<u8>> {
     let good = true
     if s.records.len() > 4294967295 || s.retired.len() > 4294967295 { return .None }
     out.push_u32_be(s.records.len().to_u32())
-    for id in s.records { good = good && put_id(mut out, id) }
+    for i in 0..s.records.len() { good = good && put_id(mut out, s.records.at(i)) }
     out.push_u32_be(s.retired.len().to_u32())
-    for id in s.retired { good = good && put_id(mut out, id) }
+    for i in 0..s.retired.len() { good = good && put_id(mut out, s.retired.at(i)) }
     if good { .Some(out) } else { .None }
 }
 
@@ -92,8 +92,8 @@ fn unpacked_summary(packed: [u8]) -> Option<Summary> {
     let s = Summary {}
     for _ in 0..p.count()? { s.records.push(p.id()?) }
     for _ in 0..p.count()? { s.retired.push(p.id()?) }
-    settle_texts(mut s.records)
-    settle_texts(mut s.retired)
+    s.records.settle()
+    s.retired.settle()
     if p.is_at_end() { .Some(s) } else { .None }
 }
 
