@@ -1,0 +1,312 @@
+// EXPERIMENT, not shipped: this package as C functions, for the
+// differential harness (../../harness-frost) and nothing else.
+//
+// Every function gives a number above zero, or a code below zero. A trap
+// gives 0 (and blood_last_trap_code() says which): the harness reads the
+// trap code after every call. A yes/no answer is YES or NO. Buffers are
+// the caller's; `out` shares no byte with an input.
+//
+// Lists cross as bytes: signers as records of 66 (identifier, 2 bytes
+// little-endian, then the 64 of the commitment), entries as records of 34
+// (identifier, then 32 bytes).
+namespace frost.seam
+
+const YES: i64 = 1
+const NO: i64 = 2
+const BAD_ARG: i64 = -101
+
+fn code(e: frost.Error) -> i64 {
+    match e {
+        .BadIdentifier => -201,
+        .BadScalar => -202,
+        .BadPoint => -203,
+        .TooFewCommitments => -204,
+        .MissingCommitment => -205,
+        .IncorrectCommitment => -206,
+        .Duplicate => -207,
+        .UnknownIdentifier => -208,
+        .TooFewShares => -209,
+        .IdentityCommitment => -210,
+        .InvalidSignature => -211,
+        .InvalidShare { id } => -100000 - id.to_i64(),
+    }
+}
+
+fn yes(b: bool) -> i64 { if b { YES } else { NO } }
+
+fn a32(b: [u8]) -> [u8; 32] requires b.len == 32 {
+    let a: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut a, b)
+    a
+}
+
+fn a64(b: [u8]) -> [u8; 64] requires b.len == 64 {
+    let a: [u8; 64] = [0; 64]
+    let _ = std.slice.copy_bytes(mut a, b)
+    a
+}
+
+fn a16(b: [u8]) -> [u8; 16] requires b.len == 16 {
+    let a: [u8; 16] = [0; 16]
+    let _ = std.slice.copy_bytes(mut a, b)
+    a
+}
+
+fn put_fe(x: frost.field.Fe, mut out: [u8]) {
+    let o: [u8; 32] = [0; 32]
+    frost.field.encode(x, mut o)
+    let _ = std.slice.copy_bytes(mut out, o)
+}
+
+fn put_sc(x: frost.scalar.Sc, mut out: [u8]) {
+    let o: [u8; 32] = [0; 32]
+    frost.scalar.encode(x, mut o)
+    let _ = std.slice.copy_bytes(mut out, o)
+}
+
+fn put_pt(p: frost.edwards.Point, mut out: [u8]) {
+    let o: [u8; 32] = [0; 32]
+    frost.edwards.compress(p, mut o)
+    let _ = std.slice.copy_bytes(mut out, o)
+}
+
+/// Field operations on 32-byte values read as curve25519-dalek reads them.
+/// 0 add, 1 sub, 2 mul, 3 square, 4 invert, 5 neg, 6 encode(decode(a)),
+/// 7 sqrt_ratio_i(a, b): YES/NO for "was square", 8 a == b, 9 a is
+/// negative, 10 a*a*...: square `b[0]` times, 11 a + b + a - b, unreduced
+/// sums into mul: (a+b)*(a+a).
+@export("vf_fe")
+pub fn vf_fe(op: u32, a: [u8], b: [u8], mut out: [u8]) -> i64 {
+    if a.len() != 32 || b.len() != 32 || out.len() != 32 { return BAD_ARG }
+    let x = frost.field.decode(a32(a))
+    let y = frost.field.decode(a32(b))
+    if op == 0 { put_fe(frost.field.add(x, y), mut out) }
+    else if op == 1 { put_fe(frost.field.sub(x, y), mut out) }
+    else if op == 2 { put_fe(frost.field.mul(x, y), mut out) }
+    else if op == 3 { put_fe(frost.field.square(x), mut out) }
+    else if op == 4 { put_fe(frost.field.invert(x), mut out) }
+    else if op == 5 { put_fe(frost.field.neg(x), mut out) }
+    else if op == 6 { put_fe(x, mut out) }
+    else if op == 7 {
+        let (ok, r) = frost.field.sqrt_ratio_i(x, y)
+        put_fe(r, mut out)
+        return yes(ok != 0)
+    }
+    else if op == 8 { return yes(frost.field.eq_mask(x, y) != 0) }
+    else if op == 9 { return yes(frost.field.neg_mask(x) != 0) }
+    else if op == 10 { put_fe(frost.field.pow2k(x, (b[0] & 63).to_u64() + 1), mut out) }
+    else if op == 11 { put_fe(frost.field.mul(frost.field.add(x, y), frost.field.add(x, x)), mut out) }
+    else { return BAD_ARG }
+    YES
+}
+
+/// Scalar operations. 0 add, 1 sub, 2 mul, 3 invert, 4 neg (a, b reduced
+/// from 32 bytes first); 5 a taken mod l from 32 bytes; 6 from 64 bytes;
+/// 7 whether a's 32 bytes are below l (and then the same bytes out).
+@export("vf_sc")
+pub fn vf_sc(op: u32, a: [u8], b: [u8], mut out: [u8]) -> i64 {
+    if out.len() != 32 || b.len() != 32 { return BAD_ARG }
+    if op == 6 {
+        if a.len() != 64 { return BAD_ARG }
+        put_sc(frost.scalar.from_wide(a64(a)), mut out)
+        return YES
+    }
+    if a.len() != 32 { return BAD_ARG }
+    if op == 7 {
+        let (ok, s) = frost.scalar.from_canonical(a32(a))
+        if ok == 0 { return NO }
+        put_sc(s, mut out)
+        return YES
+    }
+    let x = frost.scalar.from_bytes_mod_order(a32(a))
+    let y = frost.scalar.from_bytes_mod_order(a32(b))
+    if op == 0 { put_sc(frost.scalar.add(x, y), mut out) }
+    else if op == 1 { put_sc(frost.scalar.sub(x, y), mut out) }
+    else if op == 2 { put_sc(frost.scalar.mul(x, y), mut out) }
+    else if op == 3 { put_sc(frost.scalar.invert(x), mut out) }
+    else if op == 4 { put_sc(frost.scalar.neg(x), mut out) }
+    else if op == 5 { put_sc(x, mut out) }
+    else { return BAD_ARG }
+    YES
+}
+
+/// Point operations; NO where a point does not decompress.
+/// 0 decompress then compress `a`; the answer is 16 plus 1 if it is the
+/// identity, 2 if of small order, 4 if torsion-free, 8 if frost's
+/// `element` takes it. 1 a + b, 2 double a, 3 -a, 4 s*a (constant time),
+/// 5 s*B (constant time), 6 s*a + t*B (variable time; t is `b`),
+/// 7 s*a (variable time), 8 a - b, 9 a == b.
+@export("vf_pt")
+pub fn vf_pt(op: u32, a: [u8], b: [u8], s: [u8], mut out: [u8]) -> i64 {
+    if a.len() != 32 || b.len() != 32 || s.len() != 32 || out.len() != 32 { return BAD_ARG }
+    let k = frost.scalar.from_bytes_mod_order(a32(s))
+    if op == 5 {
+        put_pt(frost.edwards.mul_base(k), mut out)
+        return YES
+    }
+    let .Some(p) = frost.edwards.decompress(a32(a)) else { return NO }
+    if op == 0 {
+        put_pt(p, mut out)
+        let r: i64 = 16
+        if frost.edwards.is_identity_mask(p) != 0 { r = r + 1 }
+        if frost.edwards.is_small_order(p) { r = r + 2 }
+        if frost.edwards.is_torsion_free(p) { r = r + 4 }
+        let el = try { let _ = frost.element(a32(a))?; true } catch { _ => false }
+        if el { r = r + 8 }
+        return r
+    }
+    if op == 2 { put_pt(frost.edwards.double(p), mut out); return YES }
+    if op == 3 { put_pt(frost.edwards.neg(p), mut out); return YES }
+    if op == 4 { put_pt(frost.edwards.mul(p, k), mut out); return YES }
+    if op == 7 { put_pt(frost.edwards.mul_vartime(p, k), mut out); return YES }
+    if op == 6 {
+        let t = frost.scalar.from_bytes_mod_order(a32(b))
+        put_pt(frost.edwards.double_mul_base_vartime(k, p, t), mut out)
+        return YES
+    }
+    let .Some(q) = frost.edwards.decompress(a32(b)) else { return NO }
+    if op == 1 { put_pt(frost.edwards.add(p, q), mut out); return YES }
+    if op == 8 { put_pt(frost.edwards.sub(p, q), mut out); return YES }
+    if op == 9 { return yes(frost.edwards.eq_mask(p, q) != 0) }
+    BAD_ARG
+}
+
+@export("vf_ed_verify")
+pub fn vf_ed_verify(key: [u8], message: [u8], signature: [u8]) -> i64 {
+    if key.len() != 32 { return BAD_ARG }
+    yes(frost.ed25519.verify(a32(key), message, signature))
+}
+
+@export("vf_identifier")
+pub fn vf_identifier(id: u32, mut out: [u8]) -> i64 {
+    if out.len() != 32 || id > 65535 { return BAD_ARG }
+    try {
+        let b = frost.identifier(id.to_u16())?
+        let _ = std.slice.copy_bytes(mut out, b)
+        YES
+    } catch { e => code(e) }
+}
+
+fn signers_of(b: [u8]) -> Vec<frost.Signer> {
+    let v: Vec<frost.Signer> = []
+    let n = b.len() / 66
+    for i in 0..n {
+        let at = i * 66
+        let id = b[at].to_u16() | (b[at + 1].to_u16() << 8)
+        v.push(frost.Signer { id, commitment: a64(b[at + 2..at + 66]) })
+    }
+    v
+}
+
+fn entries_of(b: [u8]) -> Vec<frost.Entry> {
+    let v: Vec<frost.Entry> = []
+    let n = b.len() / 34
+    for i in 0..n {
+        let at = i * 34
+        let id = b[at].to_u16() | (b[at + 1].to_u16() << 8)
+        v.push(frost.Entry { id, bytes: a32(b[at + 2..at + 34]) })
+    }
+    v
+}
+
+/// Round one with the caller's 64 random bytes: the nonces (hiding ‖
+/// binding, 64 secret bytes: only a test harness may hold them) and the
+/// commitment (64 bytes).
+@export("vf_commit")
+pub fn vf_commit(secret: [u8], random: [u8], mut nonces: [u8], mut commitment: [u8]) -> i64 {
+    if secret.len() != 32 || random.len() != 64 || nonces.len() != 64 || commitment.len() != 64 { return BAD_ARG }
+    let c: [u8; 64] = [0; 64]
+    let n = frost.commit(a32(secret), a64(random), mut c)
+    let nb: [u8; 64] = [0; 64]
+    n.export_for_harness(mut nb)
+    let _ = std.slice.copy_bytes(mut nonces, nb)
+    let _ = std.slice.copy_bytes(mut commitment, c)
+    std.mem.volatile_zero(mut nb)
+    YES
+}
+
+/// The binding factor of each signer, 32 bytes each, in the order of
+/// their identifiers.
+@export("vf_binding_factors")
+pub fn vf_binding_factors(signers: [u8], key: [u8], message: [u8], mut out: [u8]) -> i64 {
+    if signers.len() % 66 != 0 || key.len() != 32 || out.len() != (signers.len() / 66) * 32 { return BAD_ARG }
+    try {
+        let s = frost.ordered(signers_of(signers))?
+        let rho = frost.binding_factors(s, a32(key), message)?
+        for i in 0..rho.len() { put_sc(rho[i], mut out[32 * i..32 * i + 32]) }
+        YES
+    } catch { e => code(e) }
+}
+
+/// Round two: the signature share (32 bytes) of member `id` with the
+/// nonces and commitment `vf_commit` gave.
+@export("vf_sign")
+pub fn vf_sign(nonces: [u8], commitment: [u8], id: u32, secret: [u8], verifying_share: [u8], verifying_key: [u8], min_signers: u32, signers: [u8], message: [u8], mut out: [u8]) -> i64 {
+    if nonces.len() != 64 || commitment.len() != 64 || secret.len() != 32 || verifying_share.len() != 32 || verifying_key.len() != 32 { return BAD_ARG }
+    if signers.len() % 66 != 0 || out.len() != 32 || id > 65535 || min_signers > 65535 { return BAD_ARG }
+    let key = frost.KeyPackage {
+        id: id.to_u16(),
+        secret: a32(secret),
+        verifying_share: a32(verifying_share),
+        verifying_key: a32(verifying_key),
+        min_signers: min_signers.to_u16(),
+    }
+    let n = frost.Nonces.restore_for_harness(a64(nonces), a64(commitment))
+    let r = try {
+        let z = frost.sign(move n, key, signers_of(signers), message)?
+        let _ = std.slice.copy_bytes(mut out, z)
+        YES
+    } catch { e => code(e) }
+    key.wipe()
+    r
+}
+
+@export("vf_verify_share")
+pub fn vf_verify_share(id: u32, verifying_share: [u8], share: [u8], signers: [u8], key: [u8], message: [u8]) -> i64 {
+    if verifying_share.len() != 32 || share.len() != 32 || key.len() != 32 || signers.len() % 66 != 0 || id > 65535 { return BAD_ARG }
+    try {
+        yes(frost.verify_share(id.to_u16(), a32(verifying_share), a32(share), signers_of(signers), a32(key), message)?)
+    } catch { e => code(e) }
+}
+
+/// The signature (64 bytes), or the code of what is wrong: a wrong share
+/// of signer `id` is -100000 - id.
+@export("vf_aggregate")
+pub fn vf_aggregate(signers: [u8], message: [u8], shares: [u8], key: [u8], verifying_shares: [u8], min_signers: u32, mut out: [u8]) -> i64 {
+    if signers.len() % 66 != 0 || shares.len() % 34 != 0 || verifying_shares.len() % 34 != 0 || key.len() != 32 || out.len() != 64 || min_signers > 65535 { return BAD_ARG }
+    try {
+        let sig = frost.aggregate(signers_of(signers), message, entries_of(shares), a32(key), entries_of(verifying_shares), min_signers.to_u16())?
+        let _ = std.slice.copy_bytes(mut out, sig)
+        YES
+    } catch { e => code(e) }
+}
+
+/// frost-ed25519's verification of a signature.
+@export("vf_verify")
+pub fn vf_verify(key: [u8], message: [u8], signature: [u8]) -> i64 {
+    if key.len() != 32 || signature.len() != 64 { return BAD_ARG }
+    try { yes(frost.verify(a32(key), message, a64(signature))?) } catch { e => code(e) }
+}
+
+/// The core's tweak t of a root key and a key id (16 bytes).
+@export("vf_tweak")
+pub fn vf_tweak(root: [u8], key_id: [u8], mut out: [u8]) -> i64 {
+    if root.len() != 32 || key_id.len() != 16 || out.len() != 32 { return BAD_ARG }
+    put_sc(frost.tweak(a32(root), a16(key_id)), mut out)
+    YES
+}
+
+/// The core's `key_package`: secret share ‖ verifying share ‖ verifying
+/// key of the moved key, 96 bytes.
+@export("vf_key_package")
+pub fn vf_key_package(id: u32, root_share: [u8], root: [u8], root_verifying_share: [u8], key_id: [u8], mut out: [u8]) -> i64 {
+    if root_share.len() != 32 || root.len() != 32 || root_verifying_share.len() != 32 || key_id.len() != 16 || out.len() != 96 || id > 65535 { return BAD_ARG }
+    try {
+        let k = frost.key_package(id.to_u16(), a32(root_share), a32(root), a32(root_verifying_share), a16(key_id), 2)?
+        let _ = std.slice.copy_bytes(mut out[0..32], k.secret)
+        let _ = std.slice.copy_bytes(mut out[32..64], k.verifying_share)
+        let _ = std.slice.copy_bytes(mut out[64..96], k.verifying_key)
+        k.wipe()
+        YES
+    } catch { e => code(e) }
+}

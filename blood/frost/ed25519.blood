@@ -1,0 +1,27 @@
+// EXPERIMENT, not shipped (reports/crypto/frost.md).
+//
+// Ed25519 verification (RFC 8032) on this package's arithmetic, with what
+// ed25519-dalek's default `verify` accepts and refuses: the key must
+// decompress (any point, of any order), s must be below l, and the 32
+// bytes of R must be the canonical encoding of s*B - k*A.
+//
+// VARIABLE TIME: a key, a message and a signature are public.
+namespace frost.ed25519
+
+pub fn verify(key: [u8; 32], message: [u8], signature: [u8]) -> bool {
+    if signature.len() != 64 { return false }
+    let .Some(a) = frost.edwards.decompress(key) else { return false }
+    let sb: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut sb, signature[32..64])
+    let (ok, s) = frost.scalar.from_canonical(sb)
+    if ok == 0 { return false }
+    let h = std.crypto.Sha512.new()
+    h.update(signature[0..32])
+    h.update(key)
+    h.update(message)
+    let k = frost.scalar.from_wide(h.finish())
+    let r = frost.edwards.double_mul_base_vartime(k, frost.edwards.neg(a), s)
+    let rb: [u8; 32] = [0; 32]
+    frost.edwards.compress(r, mut rb)
+    std.crypto.ct_eq(rb, signature[0..32])
+}

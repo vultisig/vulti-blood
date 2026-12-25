@@ -1,0 +1,440 @@
+namespace frost.tests
+
+fn unhex(s: str) -> Vec<u8> { std.enc.hex_decode_vec(s) ?? [] }
+
+fn arr32(b: [u8]) -> [u8; 32] {
+    let a: [u8; 32] = [0; 32]
+    assert std.slice.copy_bytes(mut a, b) == 32
+    a
+}
+
+fn fe_hex(x: frost.field.Fe) -> str {
+    let o: [u8; 32] = [0; 32]
+    frost.field.encode(x, mut o)
+    std.enc.hex_str(o)
+}
+
+test "field: small values" {
+    let two = frost.field.add(frost.field.one(), frost.field.one())
+    assert fe_hex(two) == "0200000000000000000000000000000000000000000000000000000000000000"
+    assert fe_hex(frost.field.neg(frost.field.one())) == "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"
+    let i = frost.field.sqrt_m1()
+    assert fe_hex(frost.field.square(i)) == fe_hex(frost.field.neg(frost.field.one()))
+    assert fe_hex(frost.field.mul(two, frost.field.invert(two))) == fe_hex(frost.field.one())
+}
+
+fn sc_hex(x: frost.scalar.Sc) -> str {
+    let o: [u8; 32] = [0; 32]
+    frost.scalar.encode(x, mut o)
+    std.enc.hex_str(o)
+}
+
+test "scalar: small values" {
+    let two = frost.scalar.from_u64(2)
+    let three = frost.scalar.from_u64(3)
+    assert sc_hex(frost.scalar.mul(two, three)) == "0600000000000000000000000000000000000000000000000000000000000000"
+    assert sc_hex(frost.scalar.sub(two, three)) == "ecd3f55c1a631258d69cf7a2def9de1400000000000000000000000000000010"
+    assert sc_hex(frost.scalar.mul(three, frost.scalar.invert(three))) == sc_hex(frost.scalar.one())
+    let ff: [u8; 32] = [255; 32]
+    // 2^256 - 1 mod l
+    assert sc_hex(frost.scalar.from_bytes_mod_order(ff)) == "1c95988d7431ecd670cf7d73f45befc6feffffffffffffffffffffffffffff0f"
+    let (ok, _) = frost.scalar.from_canonical(ff)
+    assert ok == 0
+}
+
+fn pt_hex(p: frost.edwards.Point) -> str {
+    let o: [u8; 32] = [0; 32]
+    frost.edwards.compress(p, mut o)
+    std.enc.hex_str(o)
+}
+
+test "edwards: base point, order, round trip" {
+    let b = frost.edwards.base()
+    assert pt_hex(b) == "5866666666666666666666666666666666666666666666666666666666666666"
+    assert pt_hex(frost.edwards.double(b)) == pt_hex(frost.edwards.add(b, b))
+    assert pt_hex(frost.edwards.double(b)) == "c9a3f86aae465f0e56513864510f3997561fa2c9e85ea21dc2292309f3cd6022"
+    assert frost.edwards.is_torsion_free(b)
+    assert !frost.edwards.is_small_order(b)
+    assert frost.edwards.is_small_order(frost.edwards.identity())
+    let five = frost.scalar.from_u64(5)
+    let p5 = frost.edwards.mul_base(five)
+    assert pt_hex(p5) == pt_hex(frost.edwards.mul_vartime(b, five))
+    assert pt_hex(p5) == "edc876d6831fd2105d0b4389ca2e283166469289146e2ce06faefe98b22548df"
+    let .Some(q) = frost.edwards.decompress(arr32(unhex(pt_hex(p5)))) else { assert false; return }
+    assert frost.edwards.eq_mask(q, p5) != 0
+    let m1 = frost.scalar.neg(frost.scalar.one())
+    assert frost.edwards.is_identity_mask(frost.edwards.add(frost.edwards.mul_base(m1), b)) != 0
+}
+
+fn arr64(b: [u8]) -> [u8; 64] {
+    let a: [u8; 64] = [0; 64]
+    assert std.slice.copy_bytes(mut a, b) == 64
+    a
+}
+
+fn arr16(b: [u8]) -> [u8; 16] {
+    let a: [u8; 16] = [0; 16]
+    assert std.slice.copy_bytes(mut a, b) == 16
+    a
+}
+
+fn h32(s: str) -> [u8; 32] { arr32(unhex(s)) }
+
+fn cat(a: [u8], b: [u8]) -> Vec<u8> {
+    let v: Vec<u8> = []
+    for x in a { v.push(x) }
+    for x in b { v.push(x) }
+    v
+}
+
+// RFC 8032 7.1, tests 1 to 3, typed here; each is checked three ways: the
+// key and the signature against std.crypto's Ed25519 from the seed, the
+// verification by this package, and again in harness-frost against
+// ed25519-dalek.
+fn rfc8032(seed: str, key: str, msg: str, sig: str) {
+    let m = unhex(msg)
+    assert std.enc.hex_str(std.crypto.ed25519_public(h32(seed))) == key
+    assert std.enc.hex_str(std.crypto.ed25519_sign_bytes(h32(seed), m)) == sig
+    let s = unhex(sig)
+    assert frost.ed25519.verify(h32(key), m, s)
+    // Every single-bit change of the signature's first and last bytes, of
+    // the key and of the message is refused.
+    for bit in 0..8 {
+        let t = unhex(sig)
+        t[0] = t[0] ^ (1u64 << bit).to_u8()
+        assert !frost.ed25519.verify(h32(key), m, t)
+        let u = unhex(sig)
+        u[63] = u[63] ^ (1u64 << bit).to_u8()
+        assert !frost.ed25519.verify(h32(key), m, u)
+        let k = unhex(key)
+        k[5] = k[5] ^ (1u64 << bit).to_u8()
+        assert !frost.ed25519.verify(arr32(k), m, s)
+    }
+    assert !frost.ed25519.verify(h32(key), cat(m, [0u8]), s)
+    assert !frost.ed25519.verify(h32(key), m, s[0..63])
+}
+
+test "ed25519: RFC 8032 tests 1 to 3" {
+    rfc8032("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+        "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a", "",
+        "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b")
+    rfc8032("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb",
+        "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c", "72",
+        "92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00")
+    rfc8032("c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7",
+        "fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025", "af82",
+        "6291d657deec24024827e69c3abe01a30ce548a284743a445e3680d7db5ac3ac18ff9b538d16f290ae67f760984dc6594a7c15e9716ed28dc027beceea1ec40a")
+}
+
+test "ed25519: s of l or more is refused" {
+    let key = h32("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")
+    let sig = unhex("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b")
+    // s + l: the same s mod l, and a second encoding of the signature.
+    let s = frost.scalar.from_bytes_mod_order(arr32(sig[32..64]))
+    let l = unhex("edd3f55c1a631258d69cf7a2def9de1400000000000000000000000000000010")
+    let carry: u64 = 0
+    for i in 0..32 {
+        let t = sig[32 + i].to_u64() + l[i].to_u64() + carry
+        sig[32 + i] = (t & 255).to_u8()
+        carry = t >> 8
+    }
+    assert carry == 0
+    assert sc_hex(frost.scalar.from_bytes_mod_order(arr32(sig[32..64]))) == sc_hex(s)
+    assert !frost.ed25519.verify(key, [], sig)
+}
+
+fn err_of_element(s: str) -> bool {
+    try { let _ = frost.element(h32(s))?; false } catch { _ => true }
+}
+
+test "edwards: what decompress and frost's element refuse" {
+    // y = 2 has no x on the curve.
+    assert frost.edwards.decompress(h32("0200000000000000000000000000000000000000000000000000000000000000")) is .None
+    // The identity, the point of order 2, and one of order 8: all
+    // decompress, none is a group element for FROST.
+    assert !(frost.edwards.decompress(h32("0100000000000000000000000000000000000000000000000000000000000000")) is .None)
+    assert err_of_element("0100000000000000000000000000000000000000000000000000000000000000")
+    assert err_of_element("ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f")
+    assert err_of_element("c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a")
+    // Non-canonical: y = p + 1 is the identity again, to dalek's decompress.
+    assert !(frost.edwards.decompress(h32("eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f")) is .None)
+    assert err_of_element("eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f")
+    // x = 0 with the sign bit set: taken as the identity by decompress.
+    assert !(frost.edwards.decompress(h32("0100000000000000000000000000000000000000000000000000000000000080")) is .None)
+    assert err_of_element("0100000000000000000000000000000000000000000000000000000000000080")
+    // The base point is one; the base point plus the point of order 2 is
+    // on the curve and not of prime order.
+    assert !err_of_element("5866666666666666666666666666666666666666666666666666666666666666")
+    let .Some(two) = frost.edwards.decompress(h32("ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f")) else { assert false; return }
+    let mixed = frost.edwards.add(frost.edwards.base(), two)
+    assert !frost.edwards.is_torsion_free(mixed)
+    assert !frost.edwards.is_small_order(mixed)
+    assert err_of_element(pt_hex(mixed))
+}
+
+fn signer(id: u16, c: [u8; 64]) -> frost.Signer { frost.Signer { id, commitment: c } }
+
+fn public_of(secret: [u8; 32]) -> [u8; 32] {
+    let (ok, s) = frost.scalar.from_canonical(secret)
+    assert ok != 0
+    let o: [u8; 32] = [0; 32]
+    frost.edwards.compress(frost.edwards.mul_base(s), mut o)
+    o
+}
+
+fn package(id: u16, share: str, key: str) -> frost.KeyPackage {
+    frost.KeyPackage { id, secret: h32(share), verifying_share: public_of(h32(share)), verifying_key: h32(key), min_signers: 2 }
+}
+
+fn nonce_hex(move n: frost.Nonces) -> str {
+    let b: [u8; 64] = [0; 64]
+    n.export_for_harness(mut b)
+    std.enc.hex_str(b)
+}
+
+fn agg_error(signers: [frost.Signer], msg: [u8], shares: [frost.Entry], key: [u8; 32], vs: [frost.Entry]) -> Option<frost.Error> {
+    try { let _ = frost.aggregate(signers, msg, shares, key, vs, 2)?; .None } catch { e => .Some(e) }
+}
+
+// RFC 9591 appendix E.1, from frost-ed25519 3.0.0's tests/helpers/vectors.json.
+test "frost: the RFC 9591 Ed25519 vector, every value" {
+    let key = "15d21ccd7ee42959562fc8aa63224c8851fb3ec85a3faf66040d380fb9738673"
+    let msg = unhex("74657374")
+    let share1 = "929dcc590407aae7d388761cddb0c0db6f5627aea8e217f4a033f2ec83d93509"
+    let share3 = "d3cb090a075eb154e82fdb4b3cb507f110040905468bb9c46da8bdea643a9a02"
+    assert std.enc.hex_str(public_of(h32("7b1c33d3f5291d85de664833beb1ad469f7fb6025a0ec78b3a790c6e13a98304"))) == key
+    let k1 = package(1, share1, key)
+    let k3 = package(3, share3, key)
+
+    let c1: [u8; 64] = [0; 64]
+    let c3: [u8; 64] = [0; 64]
+    let rnd1 = arr64(unhex("06894e04ee4aceec8619d5f6a0a180e2f47194d2ac306cba586b555e7c48d76540d6f879ff22e22409f7d808fed81f37118e7d3e4af71c0f44c60207553bcbce"))
+    let rnd3 = arr64(unhex("fa5d950626782aade9e33fa781376d4888c2d1de7c37518bc248eb818ed0cdde7459a4d14ded0e365b085271be8dc6600d5b88f3978a2174297ffa32001a5afc"))
+    assert nonce_hex(frost.commit(k1.secret, rnd1, mut c1)) == "ef6599dea4010581a72b3018c37c29a4341d7cab0773e8687ca74dcf140097012baadfa0c69aa60d517ad4751de372a73f9d89cfc39026601f18458cdec12605"
+    assert nonce_hex(frost.commit(k3.secret, rnd3, mut c3)) == "80f8d9a4b8f9366e1a0b618107c907cd3ee29fa9bb40b4691cc1bde6962400052610b664a5a187b4855e87d2ff485bebdf043dc2f161fcd4854cd01dc0276404"
+    assert std.enc.hex_str(c1) == "9b116f12589591a7e23fe8048059ab10ab48e67739e7a2fb3890f61a7999478cc39b66b7dfccb122da24f13587f9a08c4347cae70046ca15169adf90ba65854d"
+    assert std.enc.hex_str(c3) == "e679a2a971748ccfaabead4dbe8ac1def61275c186c79d471e1e45091ad1e687b2a942478453fabb6bd3181c56ba657413447b4136e1daea2484d396d1a516b3"
+
+    // The signers out of order: the order of identifiers is what counts.
+    let signers = [signer(3, c3), signer(1, c1)]
+    let rho = frost.binding_factors([signer(1, c1), signer(3, c3)], h32(key), msg)?
+    assert sc_hex(rho[0]) == "ff960a65374e216a0918729b153466016664fa980d409bc3f308daa7acb30d0d"
+    assert sc_hex(rho[1]) == "279d48ec56f16d234c09ea62f3d02ab776ee38e03f66b20f939f1316e13df10f"
+
+    // (Nonces are linear: were `n3` made before `n1` signs, the compiler
+    // would ask for it to be consumed on the path where that signing fails.)
+    let n1 = frost.commit(k1.secret, rnd1, mut c1)
+    let z1 = frost.sign(move n1, k1, signers, msg)?
+    let n3 = frost.commit(k3.secret, rnd3, mut c3)
+    let z3 = frost.sign(move n3, k3, signers, msg)?
+    assert std.enc.hex_str(z1) == "60997f0142e43e8005027fe5ab7447dac00d22c2d7ddd9571a02613ba7d81c08"
+    assert std.enc.hex_str(z3) == "79390e78bc59699c7af831f8f5fb478ec871a85f561a8641b5670ac4443f720f"
+    assert frost.verify_share(1, k1.verifying_share, z1, signers, h32(key), msg)?
+    assert frost.verify_share(3, k3.verifying_share, z3, signers, h32(key), msg)?
+    assert !frost.verify_share(3, k3.verifying_share, z1, signers, h32(key), msg)?
+
+    let shares = [frost.Entry { id: 1, bytes: z1 }, frost.Entry { id: 3, bytes: z3 }]
+    let vs = [frost.Entry { id: 3, bytes: k3.verifying_share }, frost.Entry { id: 1, bytes: k1.verifying_share }]
+    let sig = frost.aggregate(signers, msg, shares, h32(key), vs, 2)?
+    assert std.enc.hex_str(sig) == "154fb694ee7fcb37bf2381d94488c2a84b03b3352ad085feca81ad26d45852b7ecfe971ce4da95c4a95db93ac376b053897fca212ef85f99cf696bffeb178f07"
+    assert frost.verify(h32(key), msg, sig)?
+    assert frost.ed25519.verify(h32(key), msg, sig)
+    assert std.crypto.ed25519_verify_bytes(h32(key), msg, sig) == std.crypto.SignatureCheck.Valid
+
+    // A wrong share names its signer; so does the other's.
+    let bad = z3
+    bad[0] = bad[0] ^ 1
+    assert agg_error(signers, msg, [frost.Entry { id: 1, bytes: z1 }, frost.Entry { id: 3, bytes: bad }], h32(key), vs) == .Some(frost.Error.InvalidShare { id: 3 })
+    let bad1 = z1
+    bad1[7] = bad1[7] ^ 64
+    assert agg_error(signers, msg, [frost.Entry { id: 1, bytes: bad1 }, frost.Entry { id: 3, bytes: z3 }], h32(key), vs) == .Some(frost.Error.InvalidShare { id: 1 })
+    // Another message: both shares are wrong, the first signer is named.
+    assert agg_error(signers, unhex("74657375"), shares, h32(key), vs) == .Some(frost.Error.InvalidShare { id: 1 })
+    // A share that is no scalar, a missing share, a missing verifying share.
+    let ff: [u8; 32] = [255; 32]
+    assert agg_error(signers, msg, [frost.Entry { id: 1, bytes: z1 }, frost.Entry { id: 3, bytes: ff }], h32(key), vs) == .Some(frost.Error.BadScalar)
+    assert agg_error(signers, msg, [frost.Entry { id: 1, bytes: z1 }, frost.Entry { id: 2, bytes: z3 }], h32(key), vs) == .Some(frost.Error.UnknownIdentifier)
+    assert agg_error(signers, msg, shares, h32(key), [frost.Entry { id: 1, bytes: k1.verifying_share }]) == .Some(frost.Error.UnknownIdentifier)
+    assert agg_error([signer(1, c1)], msg, [frost.Entry { id: 1, bytes: z1 }], h32(key), vs) == .Some(frost.Error.TooFewShares)
+    k1.wipe()
+    k3.wipe()
+}
+
+fn sign_error(move n: frost.Nonces, k: frost.KeyPackage, signers: [frost.Signer], msg: [u8]) -> Option<frost.Error> {
+    try { let _ = frost.sign(move n, k, signers, msg)?; .None } catch { e => .Some(e) }
+}
+
+test "frost: what sign refuses" {
+    let key = "15d21ccd7ee42959562fc8aa63224c8851fb3ec85a3faf66040d380fb9738673"
+    let k1 = package(1, "929dcc590407aae7d388761cddb0c0db6f5627aea8e217f4a033f2ec83d93509", key)
+    let k3 = package(3, "d3cb090a075eb154e82fdb4b3cb507f110040905468bb9c46da8bdea643a9a02", key)
+    let r1: [u8; 64] = [7; 64]
+    let r3: [u8; 64] = [9; 64]
+    let c1: [u8; 64] = [0; 64]
+    let c3: [u8; 64] = [0; 64]
+    let other: [u8; 64] = [0; 64]
+    frost.commit(k3.secret, r3, mut c3).discard()
+    frost.commit(k1.secret, r3, mut other).discard()
+    let msg = unhex("00")
+    // Alone: fewer commitments than the threshold.
+    assert sign_error(frost.commit(k1.secret, r1, mut c1), k1, [signer(1, c1)], msg) == .Some(frost.Error.TooFewCommitments)
+    // Not among the signers.
+    assert sign_error(frost.commit(k1.secret, r1, mut c1), k1, [signer(2, c1), signer(3, c3)], msg) == .Some(frost.Error.MissingCommitment)
+    // Its commitment there is not the one of these nonces.
+    assert sign_error(frost.commit(k1.secret, r1, mut c1), k1, [signer(1, other), signer(3, c3)], msg) == .Some(frost.Error.IncorrectCommitment)
+    // The same signer twice; an identifier of zero.
+    assert sign_error(frost.commit(k1.secret, r1, mut c1), k1, [signer(1, c1), signer(1, c1)], msg) == .Some(frost.Error.Duplicate)
+    assert sign_error(frost.commit(k1.secret, r1, mut c1), k1, [signer(1, c1), signer(0, c3)], msg) == .Some(frost.Error.BadIdentifier)
+    // The other's commitment is the identity, or of small order, or not a point.
+    let c: [u8; 64] = c3
+    for i in 0..32 { c[i] = 0 }
+    c[0] = 1
+    assert sign_error(frost.commit(k1.secret, r1, mut c1), k1, [signer(1, c1), signer(3, c)], msg) == .Some(frost.Error.BadPoint)
+    c = c3
+    c[32] = 2
+    for i in 33..64 { c[i] = 0 }
+    assert sign_error(frost.commit(k1.secret, r1, mut c1), k1, [signer(1, c1), signer(3, c)], msg) == .Some(frost.Error.BadPoint)
+    // And with nothing wrong, it signs.
+    assert sign_error(frost.commit(k1.secret, r1, mut c1), k1, [signer(1, c1), signer(3, c3)], msg) is .None
+    k1.wipe()
+    k3.wipe()
+}
+
+// NONCE REUSE DOES NOT COMPILE. `Nonces` is linear and `sign` takes it by
+// move, so this, with the second `sign` in place, is refused by the
+// compiler (the diagnostic is quoted in reports/crypto/frost.md, from a
+// copy of this package with the line added):
+//
+//     let n1 = frost.commit(k1.secret, rnd1, mut c1)
+//     let z1 = frost.sign(move n1, k1, signers, msg)
+//     let again = frost.sign(move n1, k1, signers, other_msg)   // refused
+//
+// and so is a `commit` whose nonces are neither signed with nor discarded.
+
+test "frost: the core's moved key signs as a plain Ed25519 key" {
+    // The RFC vector's key as the root; a key id; the two members' shares
+    // of the moved key sign, and the signature verifies under root + t*B
+    // with this package, with std.crypto's Ed25519, and not under the root.
+    let root = h32("15d21ccd7ee42959562fc8aa63224c8851fb3ec85a3faf66040d380fb9738673")
+    let s1 = h32("929dcc590407aae7d388761cddb0c0db6f5627aea8e217f4a033f2ec83d93509")
+    let s3 = h32("d3cb090a075eb154e82fdb4b3cb507f110040905468bb9c46da8bdea643a9a02")
+    let key_id = arr16(unhex("000102030405060708090a0b0c0d0e0f"))
+    let k1 = frost.key_package(1, s1, root, public_of(s1), key_id, 2)?
+    let k3 = frost.key_package(3, s3, root, public_of(s3), key_id, 2)?
+    let a = frost.public_key(root, key_id)?
+    assert std.enc.hex_str(a) == std.enc.hex_str(k1.verifying_key)
+    assert std.enc.hex_str(a) != std.enc.hex_str(root)
+    assert std.enc.hex_str(public_of(k1.secret)) == std.enc.hex_str(k1.verifying_share)
+    let c1: [u8; 64] = [0; 64]
+    let c3: [u8; 64] = [0; 64]
+    let r1: [u8; 64] = [1; 64]
+    let r3: [u8; 64] = [3; 64]
+    frost.commit(k3.secret, r3, mut c3).discard()
+    let n1 = frost.commit(k1.secret, r1, mut c1)
+    let signers = [signer(1, c1), signer(3, c3)]
+    let msg = unhex("766f746520666f72206d65")
+    let z1 = frost.sign(move n1, k1, signers, msg)?
+    let n3 = frost.commit(k3.secret, r3, mut c3)
+    let z3 = frost.sign(move n3, k3, signers, msg)?
+    let vs = [frost.Entry { id: 1, bytes: k1.verifying_share }, frost.Entry { id: 3, bytes: k3.verifying_share }]
+    let sig = frost.aggregate(signers, msg, [frost.Entry { id: 1, bytes: z1 }, frost.Entry { id: 3, bytes: z3 }], a, vs, 2)?
+    assert frost.ed25519.verify(a, msg, sig)
+    assert std.crypto.ed25519_verify_bytes(a, msg, sig) == std.crypto.SignatureCheck.Valid
+    assert !frost.ed25519.verify(root, msg, sig)
+    k1.wipe()
+    k3.wipe()
+}
+
+test "field: encodings that are not canonical are taken mod p; bit 255 is ignored" {
+    let p = h32("edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f")
+    assert fe_hex(frost.field.decode(p)) == fe_hex(frost.field.zero())
+    let p1 = h32("eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f")
+    assert fe_hex(frost.field.decode(p1)) == fe_hex(frost.field.one())
+    let ff: [u8; 32] = [255; 32]
+    // 2^255 - 1 = p + 18
+    assert fe_hex(frost.field.decode(ff)) == "1200000000000000000000000000000000000000000000000000000000000000"
+    let high = h32("0100000000000000000000000000000000000000000000000000000000000080")
+    assert fe_hex(frost.field.decode(high)) == fe_hex(frost.field.one())
+    assert frost.field.eq_mask(frost.field.decode(p1), frost.field.one()) == 0xffffffffffffffff
+    assert frost.field.eq_mask(frost.field.decode(p1), frost.field.zero()) == 0
+    assert frost.field.is_zero_mask(frost.field.sub(frost.field.decode(ff), frost.field.decode(ff))) != 0
+    assert fe_hex(frost.field.invert(frost.field.zero())) == fe_hex(frost.field.zero())
+}
+
+test "field: sqrt_ratio_i, the four cases" {
+    let one = frost.field.one()
+    let four = frost.field.add(frost.field.add(one, one), frost.field.add(one, one))
+    // 4/1 is a square: the even root, 2.
+    let (ok, r) = frost.field.sqrt_ratio_i(four, one)
+    assert ok != 0
+    assert fe_hex(r) == "0200000000000000000000000000000000000000000000000000000000000000"
+    // 0/v: (yes, 0). u/0: (no, 0).
+    let (ok0, r0) = frost.field.sqrt_ratio_i(frost.field.zero(), four)
+    assert ok0 != 0 && frost.field.is_zero_mask(r0) != 0
+    let (ok1, r1) = frost.field.sqrt_ratio_i(four, frost.field.zero())
+    assert ok1 == 0 && frost.field.is_zero_mask(r1) != 0
+    // 2 is not a square mod p: (no, sqrt(2i)), an even root.
+    let two = frost.field.add(one, one)
+    let (ok2, r2) = frost.field.sqrt_ratio_i(two, one)
+    assert ok2 == 0
+    assert fe_hex(frost.field.square(r2)) == fe_hex(frost.field.mul(two, frost.field.sqrt_m1()))
+    assert frost.field.neg_mask(r2) == 0
+}
+
+test "scalar: the edges of l" {
+    let l = h32("edd3f55c1a631258d69cf7a2def9de1400000000000000000000000000000010")
+    let lm1 = h32("ecd3f55c1a631258d69cf7a2def9de1400000000000000000000000000000010")
+    let (ok, _) = frost.scalar.from_canonical(l)
+    assert ok == 0
+    let (ok1, m1) = frost.scalar.from_canonical(lm1)
+    assert ok1 != 0
+    assert sc_hex(frost.scalar.from_bytes_mod_order(l)) == sc_hex(frost.scalar.zero())
+    assert sc_hex(frost.scalar.add(m1, frost.scalar.one())) == sc_hex(frost.scalar.zero())
+    assert sc_hex(frost.scalar.mul(m1, m1)) == sc_hex(frost.scalar.one())
+    assert sc_hex(frost.scalar.neg(frost.scalar.zero())) == sc_hex(frost.scalar.zero())
+    assert sc_hex(frost.scalar.invert(frost.scalar.zero())) == sc_hex(frost.scalar.zero())
+    assert sc_hex(frost.scalar.invert(m1)) == sc_hex(m1)
+    // 2^512 - 1 mod l (computed apart; checked against curve25519-dalek by
+    // harness-frost's scalar test, which feeds it the same 64 bytes).
+    let ff: [u8; 64] = [255; 64]
+    assert sc_hex(frost.scalar.from_wide(ff)) == "000f9c44e31106a447938568a71b0ed065bef517d273ecce3d9a307c1b419903"
+    let w = frost.scalar.from_u64(77)
+    frost.scalar.wipe(mut w)
+    assert sc_hex(w) == sc_hex(frost.scalar.zero())
+}
+
+test "edwards: the constant-time and the variable-time multiplications agree" {
+    let b = frost.edwards.base()
+    let .Some(p) = frost.edwards.decompress(h32("c9a3f86aae465f0e56513864510f3997561fa2c9e85ea21dc2292309f3cd6022")) else { assert false; return }
+    let lm1 = frost.scalar.neg(frost.scalar.one())
+    let s = frost.scalar.from_bytes_mod_order(h32("929dcc590407aae7d388761cddb0c0db6f5627aea8e217f4a033f2ec83d93509"))
+    for k in [frost.scalar.zero(), frost.scalar.one(), frost.scalar.from_u64(15), frost.scalar.from_u64(16), lm1, s] {
+        assert pt_hex(frost.edwards.mul(p, k)) == pt_hex(frost.edwards.mul_vartime(p, k))
+        assert pt_hex(frost.edwards.mul_base(k)) == pt_hex(frost.edwards.mul_vartime(b, k))
+        assert pt_hex(frost.edwards.double_mul_base_vartime(k, p, s)) == pt_hex(frost.edwards.add(frost.edwards.mul(p, k), frost.edwards.mul_base(s)))
+    }
+    assert frost.edwards.is_identity_mask(frost.edwards.mul(p, frost.scalar.zero())) != 0
+    assert frost.edwards.eq_mask(frost.edwards.sub(p, p), frost.edwards.identity()) != 0
+    assert pt_hex(frost.edwards.neg(frost.edwards.neg(p))) == pt_hex(p)
+}
+
+test "frost: identifiers, and nonces that sign nothing" {
+    assert std.enc.hex_str(frost.identifier(1)?) == "0100000000000000000000000000000000000000000000000000000000000000"
+    assert std.enc.hex_str(frost.identifier(65535)?) == "ffff000000000000000000000000000000000000000000000000000000000000"
+    let bad = try { let _ = frost.identifier(0)?; false } catch { _ => true }
+    assert bad
+    let c: [u8; 64] = [0; 64]
+    let secret: [u8; 32] = [3; 32]
+    let r: [u8; 64] = [4; 64]
+    let n = frost.commit(secret, r, mut c)
+    n.discard()
+    // The same randomness and share give the same commitment; other
+    // randomness, another.
+    let c2: [u8; 64] = [0; 64]
+    frost.commit(secret, r, mut c2).discard()
+    assert std.enc.hex_str(c) == std.enc.hex_str(c2)
+    r[63] = 5
+    frost.commit(secret, r, mut c2).discard()
+    assert std.enc.hex_str(c[0..32]) == std.enc.hex_str(c2[0..32])
+    assert std.enc.hex_str(c[32..64]) != std.enc.hex_str(c2[32..64])
+}

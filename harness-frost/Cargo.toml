@@ -1,0 +1,28 @@
+# EXPERIMENT (reports/crypto/frost.md): blood/frost against the Rust crates
+# Vulti's core calls. A crate of its own, outside the repo's workspace.
+[package]
+name = "vf-frost"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+# The versions of Vulti's Cargo.lock (worktrees/align-core).
+curve25519-dalek = "=5.1.0"
+frost-ed25519 = { version = "=3.0.0", default-features = false }
+# `internals`: the binding factors, which frost-ed25519 keeps to itself.
+frost-core = { version = "=3.0.0", default-features = false, features = ["internals"] }
+ed25519-dalek = "=3.0.0"
+sha2 = "=0.11.3"
+# The field has no public API in curve25519-dalek: the reference for it.
+num-bigint = "=0.4.8"
+
+[profile.release]
+opt-level = 3
+debug = false
+lto = true          # as Vulti's release profile
+
+[profile.test]
+opt-level = 3
