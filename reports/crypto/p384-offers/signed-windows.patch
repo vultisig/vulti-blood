@@ -1,0 +1,174 @@
+--- a/blood/p384/point.blood
++++ b/blood/p384/point.blood
+@@ -134,32 +134,89 @@
+     std.mem.volatile_zero_slice(mut p.z)
+ }
+ 
+-/// k P, for any P and any k below 2^(64 N), k as plain limbs (not
+-/// Montgomery). A fixed window of 4 bits from the top: four doublings and
+-/// one addition per window, always. The table entry is chosen by reading
+-/// all sixteen.
++/// Digits of -8 to 8 in base 16 for a number below 2^(64 N), and the last carry.
++const DIGITS: u64 = 16 * N + 1
++
++/// 16 P. The four doublings are done in Jacobian coordinates (x = X / Z^2,
++/// y = Y / Z^3; dbl-2001-b of the Explicit-Formulas Database, for a = -3),
++/// which take 8 multiplications each and not 13.
++///
++/// Right for every P with no case apart. The identity (0 : Y : 0) would
++/// become (0, 0, 0) on the way in, so its y is made one, by a mask; from
++/// there Z stays 0, X stays 0 and Y never is 0. No point has y = 0: the
++/// order of the group is odd.
++fn times_16(p: Point) -> Point {
++    let zz = fsqr(p.z)
++    let x = fmul(p.x, p.z)
++    let y = csel(mask_of(is_zero(p.z)), FP.one, fmul(p.y, zz))
++    let z = p.z
++    for _ in 0..4 {
++        let delta = fsqr(z)
++        let gamma = fsqr(y)
++        let beta4 = fdbl(fdbl(fmul(x, gamma)))
++        let alpha = ftriple(fmul(fsub(x, delta), fadd(x, delta)))
++        z = fsub(fsub(fsqr(fadd(y, z)), gamma), delta)
++        x = fsub(fsqr(alpha), fdbl(beta4))
++        y = fsub(fmul(alpha, fsub(beta4, x)), fdbl(fsqr(fdbl(gamma))))
++    }
++    Point { x: fmul(x, z), y: y, z: fmul(fsqr(z), z) }
++}
++
++/// Digit i as its size, 0 to 8, and a mask that is all ones if it is
++/// negative. `i` is public.
++@inline(always)
++@overflow(wrap)
++fn digit(k: [u64; 6], i: u64) -> (u64, u64) requires i < DIGITS {
++    // The five bits from 4i - 1 to 4i + 3; bit -1 is 0.
++    let w: u64 = if i == 0 {
++        (k[0] << 1) & 31
++    } else {
++        let at = 4 * i - 1
++        let lo = k[at >> 6] >> (at & 63)
++        let hi: u64 = if (at & 63) == 63 && (at >> 6) + 1 < N { k[(at >> 6) + 1] << 1 } else { 0 }
++        (lo | hi) & 31
++    }
++    let neg = (0 - (w >> 4)).black_box()
++    // w if it is below 16, else 31 - w; then half of it, rounded up.
++    ((((w ^ neg) & 15) + 1) >> 1, neg)
++}
++
++/// k P, for any P and any k below 2^384, k as plain limbs (not
++/// Montgomery). Signed digits in base 16 from the top: four doublings and
++/// one addition each, always. The table entry is chosen by reading all
++/// eight.
+ pub fn mul(p: Point, k: [u64; 6]) -> Point {
+-    let table: [Point; 16] = [identity(); 16]
+-    table[1] = p
+-    for i in 2..16 { table[i] = add(table[i - 1], p) }
++    // table[j] = (j + 1) P
++    let table: [Point; 8] = [p; 8]
++    table[1] = double(p)
++    table[2] = add(table[1], p)
++    table[3] = double(table[1])
++    table[4] = add(table[3], p)
++    table[5] = double(table[2])
++    table[6] = add(table[5], p)
++    table[7] = double(table[3])
+     let acc = identity()
+-    for w in 0..N {
+-        let word = k[N - 1 - w]
+-        for s in 0..16 {
+-            acc = double(double(double(double(acc))))
+-            let digit = (word >> (60 - 4 * s)) & 15
+-            let pick = identity()
+-            for j in 0..16 {
+-                let m = mask_of(std.crypto.ct_is_zero_u64(j ^ digit))
+-                pick = psel(m, table[j], pick)
++    for n in 0..DIGITS {
++        if n != 0 { acc = times_16(acc) }
++        let (size, neg) = digit(k, DIGITS - 1 - n)
++        let pick = Point { x: [0; 6], y: [0; 6], z: [0; 6] }
++        let none = mask_of(std.crypto.ct_is_zero_u64(size))
++        for i in 0..N { pick.y[i] = FP.one[i] & none }
++        for j in 0..8 {
++            let m = mask_of(std.crypto.ct_is_zero_u64((j + 1) ^ size))
++            for i in 0..N {
++                pick.x[i] = pick.x[i] | (table[j].x[i] & m)
++                pick.y[i] = pick.y[i] | (table[j].y[i] & m)
++                pick.z[i] = pick.z[i] | (table[j].z[i] & m)
+             }
+-            acc = add(acc, pick)
+-            wipe_point(mut pick)
+         }
++        pick.y = csel(neg, mneg(pick.y, FP), pick.y)
++        acc = add(acc, pick)
++        wipe_point(mut pick)
+     }
+     // The multiples of a secret point (ECDH's own key is the scalar, but a
+     // table of a blinded point would tell as much).
+-    for i in 0..16 { wipe_point(mut table[i]) }
++    for i in 0..8 { wipe_point(mut table[i]) }
+     acc
+ }
+ 
+--- a/blood/p384/p384_tests.blood
++++ b/blood/p384/p384_tests.blood
+@@ -567,3 +567,60 @@
+     let none: [u64; 6] = [0; 6]
+     assert p384.mul_base(none).is_identity() == 1
+ }
++
++// ---- the fast ways against the slow ones
++
++/// k P bit by bit with the complete addition alone.
++fn slow_mul(p: p384.Point, k: [u64; 6]) -> p384.Point {
++    let acc = p384.identity()
++    for i in 0..384 {
++        acc = p384.add(acc, acc)
++        let at = 383 - i
++        if (k[at >> 6] >> (at & 63)) & 1 == 1 { acc = p384.add(acc, p) }
++    }
++    acc
++}
++
++/// A fixed stream of limbs (splitmix64).
++@overflow(wrap)
++fn limb_at(i: u64) -> u64 {
++    let z = (i + 1) * 0x9e3779b97f4a7c15
++    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9
++    z = (z ^ (z >> 27)) * 0x94d049bb133111eb
++    z ^ (z >> 31)
++}
++
++/// Limbs at the edges of the digits and the carries, then random ones. Any
++/// number below 2^384, n and more included.
++fn limbs_at(i: u64) -> [u64; 6] {
++    let same: [u64; 8] = [0, 0xffffffffffffffff, 0x8888888888888888, 0x7777777777777777, 0x8000000000000000, 1, 0x0f0f0f0f0f0f0f0f, 0x7fffffffffffffff]
++    let r: [u64; 6] = [0; 6]
++    if i < 8 {
++        for j in 0..6 { r[j] = same[i] }
++    } else if i < 32 {
++        // Small numbers: every digit, and the first carry.
++        r[0] = i - 7
++    } else if i < 416 {
++        // One bit.
++        r[(i - 32) >> 6] = 1 << ((i - 32) & 63)
++    } else {
++        for j in 0..6 { r[j] = if limb_at(9 * i + j) & 7 == 0 { same[limb_at(i + 77 * j) & 7] } else { limb_at(6 * i + j) } }
++    }
++    r
++}
++
++test "k P and k G: as bit by bit, for any k and for the identity" {
++    let g = p384.generator()
++    let id = p384.identity()
++    let p = p384.add(p384.add(g, g), g)
++    for i in 0..476 {
++        let k = limbs_at(i)
++        let want = slow_mul(g, k)
++        assert p384.point_eq(p384.mul(g, k), want) == 1
++        assert p384.point_eq(p384.mul_base(k), want) == 1
++        if i < 40 || i >= 416 {
++            assert p384.point_eq(p384.mul(p, k), slow_mul(p, k)) == 1
++            assert p384.mul(id, k).is_identity() == 1
++        }
++    }
++}

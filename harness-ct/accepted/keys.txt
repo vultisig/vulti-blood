@@ -1,0 +1,3 @@
+branch keys.Key.from_hex 1 1 1 1
+branch keys.seam.vk_hmac_verify 1 1 1 1
+branch std.crypto.chacha20_poly1305_open_into 1 1 1 1
