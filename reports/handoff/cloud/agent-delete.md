@@ -166,7 +166,8 @@ above. `-delete` and `-delete-r1` were not touched. **No Swift was compiled.**
 
 ## Answer
 
-still running
+**r2 is good on Linux, but not the last one.** Every suite passes with the counts of `044750d`, except the two known debug checks of `protocol_wipes`. The second review found a HIGH in
+`044750d` itself, in code this branch has too, so `align-agent` moves again and this has to be made once more.
 
 ## Conflicts
 
@@ -215,11 +216,49 @@ Left on purpose: `asRead` on four calls of the engine's `VaultSession.kt`. Only 
 
 ## Suites
 
-still running
+One at a time, nothing beside them.
+
+| Suite | r2, `c937ee3` | `044750d` (`agent-fixes.md`) | r1, `adb9b1e` |
+|---|---|---|---|
+| fmt; clippy | exit 0; exit 0 | the same | the same |
+| Rust workspace, dev | 804 passed, 2 failed, 15 ignored | 804, 2, 15 | 776, 2, 15 |
+| Rust workspace, release | 813 passed, 0 failed, 8 ignored | 813, 0, 8 | 785, 0, 8 |
+| Convergence | 1 passed, 59.75 s | 1 passed | 1 passed |
+| Native | exit 0 | exit 0 | exit 0 |
+| Kotlin bindings, compared | exit 0, same hash | not made again | same hash |
+| Desktop, on / off | 446 / 446, 0 failed, 0 skipped | 446 / 446 | 429 / 429 |
+| Android, on / off | 39 / 39, 0 failed | 39 / 39 | 39 / 39 |
+| Engine, on and off | 1494 / 107 / 112 each, 0 failed | the same | the same |
+
+- The two that fail are `the_allocator_sees_a_secret_that_is_freed_and_one_that_is_wiped` and `a_handshake_held_on_the_heap_is_wiped_when_dropped`, as before.
+- "On" and "off" mean what they did for r1: for the agent tools they are the same code. Android used the ONNX stand-in; no tailcat or iroh check was run.
+- The engine test passed at the first try on the quiet machine, so r1's one failure was most likely load.
 
 ## Kotlin differential
 
-still running
+Core at `c21eef6`, as pinned: the same as `044750d` but for tests. 20,000 sessions each, Kotlin side only.
+
+| Runner | Seed | Ops | Not decided | Fills | Rule broken | 23 attacks |
+|---|---|---|---|---|---|---|
+| the wrapper at `044750d` | 61 | 788,678 | 0 | 13,026 | 0 | 0 worked |
+| the wrapper at `c937ee3` | 61 | 788,678 | 0 | 13,026 | 0 | 0 worked |
+| the same | 71 | 789,516 | 0 | 13,047 | 0 | 0 worked |
+| the old Kotlin at `044750d` | 62 | 787,021 | 0 | 12,941 | 0 | 0 worked |
+
+- Seed 61 gives the same before and after the deletion; 61 and 62 give the numbers of `agent-fixes.md`.
+- Fuzz, seed 72: "2000040 messages: 130361 done, 990622 refused, 414591 no JSON, 167715 with no reply; no panic, no password in a reply". Model: 20,000 states, holds.
+- The second review's attack is not among the 23, so these numbers say nothing about it.
+
+## For r3
+
+As in "To do this again on a new tip", with `c937ee3` in place of `adb9b1e`: its tests are mended already.
+
+1. `git cherry-pick c937ee3` on the new tip; `git rm` the four `Before` files; in the wrappers take the side without `before`.
+2. For each new fix to the old code, name the core's test, as in the table above.
+3. `delete-check.sh` before anything else: tests that name the deleted classes merge without a conflict.
+4. If the core changed, move `rev` in `harness-agent-tools/Cargo.toml`.
+
+One at a time all of it took 2 hours 40 minutes: engine 18 minutes a time, desktop 23 to 25, release about 40.
 
 ## Needs a Mac
 
