@@ -2,7 +2,7 @@
 
 ## State
 
-**Correct, and under Rust's time in every operation** (0.13 to 0.91;
+**Correct, and under Rust's time in every operation** (0.13 to 0.90;
 `decisions.md` 13).
 
 All of vulti-core's `cosign.rs` (commit 3f6bfc16) is in Blood:
@@ -13,7 +13,8 @@ comparisons over two seeds (1,125,496 and 1,123,667), 578,610 of them
 refusals, **0 mismatches**. The two pins the core has of it ("co-signer's
 parts" and "holds a share", `hash_pins.rs`) come out of Blood byte for byte.
 Fourteen broken copies, all caught. All of it was run again on the code as it
-is now, with the new copy of `blood/shares` (3743bdb). Linux x86-64 only.
+is now, with the new copies of `blood/shares` (3743bdb) and `blood/seal`
+(8c2c6ee). Linux x86-64 only.
 
 Nothing here ships and nothing is production ready: no cryptographer has
 reviewed it.
@@ -150,7 +151,7 @@ heap or registers.
 | `enroll_finish` | x and k of the two parts | none | none |
 | `seal_part` | x of the part (48) | 2, 48, 48 | none |
 | `seal_part` | k of the part (32) | 2, 32, 32 | none |
-| `seal_part` | the ephemeral scalar (32) | 1, 32, 32 | 0, 16, 16 |
+| `seal_part` | the ephemeral scalar (32) | none | 0, 16, 16 |
 | `seal_part` | the x agreed with the device key (32) | 2, 32, 32 | none |
 | `open_part` | x of the part (48) | 1, 48, 48 | 0, 40, 48 |
 | `open_part` | k of the part (32) | 3, 32, 32 | 0, 24, 32 |
@@ -164,8 +165,8 @@ opens the sealed part. `enroll_part` was run for the lower id and the higher
 (whose masks are subtracted): the same counts. Products before their reduction mod n were
 not looked for.
 
-**Since the first version:** six counts fell with the new `blood/shares` and
-one rose: the agreed x after `seal_part`, 1 to 2 (1 with clang). That code is
+**Since the first version:** five counts fell with the new `blood/shares` and
+`blood/seal`, and one rose: the agreed x after `seal_part`, 1 to 2 (1 with clang). That code is
 `blood/seal`'s and P-256's, copied. `enroll_part` subtracts the higher id's
 masks where Rust negates them and adds: the same number, and the negated mask
 does not stay on the stack, as it did with the new shares until then.
@@ -207,7 +208,7 @@ for one half wiped and nothing for one wiped.
 
 ## Speed against Rust
 
-Intel Xeon 2.10 GHz (4 cores, a cloud machine, load 0.7 when it started),
+Intel Xeon 2.10 GHz (4 cores, a cloud machine, load 1.5 when it started),
 release, Rust with LTO, through the same byte-level wrappers: reading and
 writing JSON is in it. 20 sets of keys, seeds and random bytes, another one
 each call; median of 31 rounds, the sides in turn. "Before" is the ratio of
@@ -215,15 +216,15 @@ the first version, timed with one fixed input.
 
 | Operation | Rust µs | Blood µs | Before | Blood / Rust | with clang |
 |---|---|---|---|---|---|
-| enroll_part | 23.2 | 10.6 | 3.19 | **0.46** | 0.53 |
-| enroll_finish | 1911.8 | 697.5 | 0.79 | **0.36** | 0.40 |
-| with_cosigner | 1059.7 | 565.7 | 0.79 | **0.53** | 0.54 |
-| without_cosigner | 10.5 | 4.3 | not timed | **0.41** | 0.41 |
-| next_id | 5.7 | 2.8 | not timed | **0.50** | 0.48 |
-| seal_part | 298.1 | 160.7 | 0.96 | **0.54** | 0.51 |
-| open_part (with the key) | 191.3 | 173.1 | 0.98 | **0.91** | 0.90 |
-| prove_holds | 549.4 | 69.4 | 0.77 | **0.13** | 0.12 |
-| verify_holds | 1007.6 | 332.5 | 0.71 | **0.33** | 0.30 |
+| enroll_part | 17.7 | 9.4 | 3.19 | **0.53** | 0.53 |
+| enroll_finish | 1511.7 | 605.4 | 0.79 | **0.40** | 0.40 |
+| with_cosigner | 1052.1 | 561.7 | 0.79 | **0.53** | 0.48 |
+| without_cosigner | 10.3 | 4.3 | not timed | **0.42** | 0.41 |
+| next_id | 5.7 | 2.9 | not timed | **0.51** | 0.49 |
+| seal_part | 289.0 | 156.6 | 0.96 | **0.54** | 0.48 |
+| open_part (with the key) | 186.1 | 167.8 | 0.98 | **0.90** | 0.89 |
+| prove_holds | 516.3 | 64.8 | 0.77 | **0.13** | 0.12 |
+| verify_holds | 963.9 | 317.8 | 0.71 | **0.33** | 0.33 |
 
 `enroll_part` was slow for its two inversions, which were plain powers;
 blood/p256 and blood/p384 have a faster one now. `is_cosigner`, one

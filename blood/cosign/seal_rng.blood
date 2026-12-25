@@ -58,8 +58,10 @@ pub service Device {
 }
 
 /// A scalar of P-256: a number below n. Rust's `p256::Scalar`, which is
-/// `Copy` there too; `wipe` is its `zeroize`. Held in Montgomery form. No
-/// `Show`, no `Eq`.
+/// `Copy` there too; `wipe` is its `zeroize`. Held plain, as the number
+/// itself (not in Montgomery form): drawing, reading and writing one then
+/// takes no multiplication; pq_share.blood multiplies it by Montgomery
+/// numbers, which gives plain numbers back. No `Show`, no `Eq`.
 @derive(Copy) pub struct Scalar { priv m: [u64; 4] }
 
 /// `Scalar::from_repr`: 32 big-endian bytes below n.
@@ -69,14 +71,12 @@ pub fn Scalar.from_bytes(b: [u8]) -> Scalar fails { Error } {
     defer std.mem.volatile_zero_slice(mut x)
     // Whether bytes are a scalar is not a secret: they are refused.
     if cosign.shares.p256.lt(x, cosign.shares.p256.FQ.m) == 0 { fail .BadScalar }
-    Scalar { m: cosign.shares.p256.to_mont(x, cosign.shares.p256.FQ) }
+    Scalar { m: x }
 }
 
 /// `Scalar::to_repr`: 32 big-endian bytes into `out`, which the caller wipes.
 pub fn Scalar.to_bytes(s: Scalar, mut out: [u8]) requires out.len == 32 {
-    let x = cosign.shares.p256.from_mont(s.m, cosign.shares.p256.FQ)
-    cosign.shares.p256.bytes_of(x, mut out)
-    std.mem.volatile_zero_slice(mut x)
+    cosign.shares.p256.bytes_of(s.m, mut out)
 }
 
 pub fn Scalar.zero() -> Scalar {
@@ -91,7 +91,7 @@ pub fn Scalar.same(a: Scalar, b: Scalar) -> u64 { cosign.shares.p256.eq(a.m, b.m
 
 /// The number itself, as plain limbs: what a point is multiplied by. The
 /// caller wipes it.
-fn Scalar.limbs(s: Scalar) -> [u64; 4] { cosign.shares.p256.from_mont(s.m, cosign.shares.p256.FQ) }
+fn Scalar.limbs(s: Scalar) -> [u64; 4] { s.m }
 
 /// `Scalar::random(rng)`.
 pub fn random_scalar() -> Scalar needs { Vc } fails { Error } {
@@ -103,11 +103,7 @@ pub fn random_scalar() -> Scalar needs { Vc } fails { Error } {
         // One bit leaves: whether these 32 bytes were below n. Bytes that
         // were not are thrown away, so it says nothing of the scalar that is
         // kept (Rust's comment on try_random says the same).
-        if cosign.shares.p256.lt(x, cosign.shares.p256.FQ.m) == 1 {
-            let m = cosign.shares.p256.to_mont(x, cosign.shares.p256.FQ)
-            std.mem.volatile_zero_slice(mut x)
-            return Scalar { m: m }
-        }
+        if cosign.shares.p256.lt(x, cosign.shares.p256.FQ.m) == 1 { return Scalar { m: x } }
         std.mem.volatile_zero_slice(mut x)
     }
 }
