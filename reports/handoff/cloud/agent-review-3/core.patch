@@ -1,0 +1,238 @@
+diff --git a/crates/vulti-core/tests/agent_review_3.rs b/crates/vulti-core/tests/agent_review_3.rs
+new file mode 100644
+index 0000000..bd0a6b3
+--- /dev/null
++++ b/crates/vulti-core/tests/agent_review_3.rs
+@@ -0,0 +1,79 @@
++//! Third review: what the engine does with a login a tool has renamed
++//! (`vulti_set_username`, no question asked). A failing test is an open hole.
++
++mod common;
++
++use common::{locked_save, login, save, setup};
++use vulti_core::rng::OsRng;
++use vulti_core::sync::VaultLog;
++use vulti_core::vault::Entry;
++
++/// An agent's new password the site took waits in Review; its login renamed,
++/// the engine drops it.
++#[test]
++fn r3_a_rename_drops_the_password_that_waits() {
++    let (vault, u) = setup();
++    let mut log = VaultLog::default();
++    let mine = login("a", "bank.com", "alice", "one", 10);
++    save(&vault, &u, &mut log, &mine);
++    let rotation = Entry {
++        agent_change: true,
++        ..login("r", "bank.com", "alice", "the-site-has-it", 20)
++    };
++    locked_save(&vault, &mut log, &rotation);
++    let got = u.reconcile(&vault, &mut log, 21, &mut OsRng).unwrap();
++    assert_eq!(got.pending.len(), 1);
++    let renamed = Entry {
++        username: "alice2".into(),
++        updated_at: 30,
++        ..mine
++    };
++    save(&vault, &u, &mut log, &renamed);
++    let got = u.reconcile(&vault, &mut log, 31, &mut OsRng).unwrap();
++    let there = got.pending.iter().any(|p| p.password == "the-site-has-it")
++        || got.entries.iter().any(|e| e.password == "the-site-has-it");
++    assert!(there, "the password the site has is gone");
++}
++
++/// Two logins on a site, the second saved while locked. The first renamed
++/// like the second: the second is deleted.
++#[test]
++fn r3_a_rename_deletes_another_login() {
++    let (vault, u) = setup();
++    let mut log = VaultLog::default();
++    let mine = login("a", "bank.com", "alice", "one", 10);
++    save(&vault, &u, &mut log, &mine);
++    locked_save(&vault, &mut log, &login("s", "bank.com", "bob", "bobs", 20));
++    let got = u.reconcile(&vault, &mut log, 21, &mut OsRng).unwrap();
++    let bob = got.entries.iter().find(|e| e.username == "bob").unwrap();
++    let bob = bob.id.clone();
++    let renamed = Entry {
++        username: "bob".into(),
++        updated_at: 30,
++        ..mine
++    };
++    save(&vault, &u, &mut log, &renamed);
++    let mut got = u.reconcile(&vault, &mut log, 31, &mut OsRng).unwrap();
++    for at in 32..35 {
++        let held = |p: &str| {
++            (
++                got.entries.iter().any(|e| e.password == p),
++                got.entries
++                    .iter()
++                    .any(|e| e.password_history.iter().any(|q| q.password == p)),
++                got.pending.iter().any(|q| q.password == p),
++            )
++        };
++        println!(
++            "R3 second login's password (login, history, waiting): {:?}",
++            held("bobs")
++        );
++        got = u.reconcile(&vault, &mut log, at, &mut OsRng).unwrap();
++    }
++    assert!(
++        got.entries.iter().any(|e| e.id == bob),
++        "deleted; {} logins, waiting: {}",
++        got.entries.len(),
++        got.pending.len()
++    );
++}
+diff --git a/crates/vulti-core/tests/agent_tools.rs b/crates/vulti-core/tests/agent_tools.rs
+index b47022c..674f368 100644
+--- a/crates/vulti-core/tests/agent_tools.rs
++++ b/crates/vulti-core/tests/agent_tools.rs
+@@ -2428,3 +2428,148 @@ fn a_change_from_an_old_read_pushes_nothing_out() {
+         assert!(w.has("shop", &was));
+     }
+ }
++
++// ======================= THIRD REVIEW: a failing r3 test is an open hole =======================
++
++/// The app started again (`kept`, `restore`): the Mac keeps an access of up to a week.
++fn relaunch(w: &mut World) {
++    let kept = w.tools.kept().expect("an access");
++    w.tools = AgentTools::new("1.2");
++    assert!(w.tools.restore(kept, w.now));
++    w.session = w.session.map(|s| s + 1);
++}
++
++/// "At most 3 agent password changes per login per access" (decision 14): one
++/// yes, and the app started again four times.
++#[test]
++fn r3_a_relaunch_counts_from_nothing() {
++    let mut w = World::allowed(vec![shop()], &["shop"]);
++    let mut changes = 0;
++    for _ in 0..4 {
++        for _ in 0..3 {
++            let args = json!({"login_id": "shop"});
++            if w.result("vulti_start_rotation", args.clone())["isError"] == true {
++                continue;
++            }
++            // (The one above is dropped for this one: no form got it.)
++            let r = w.change("shop", "shop.example");
++            w.of("vulti_commit_rotation", &r);
++            w.now += 1_000;
++            changes += 1;
++        }
++        relaunch(&mut w);
++    }
++    println!(
++        "R3 changes in one access: {changes}, asked {}",
++        w.asks.len()
++    );
++    assert_eq!(w.asks.len(), 1);
++    assert!(
++        w.has("shop", "Summer2024!"),
++        "gone after {changes} changes in one access"
++    );
++    assert!(changes <= 3, "{changes} changes in one access");
++}
++
++/// The same over a lock and unlock, with no restart: held.
++#[test]
++fn r3_a_lock_does_not_start_the_count_again() {
++    let mut w = World::allowed(vec![shop()], &["shop"]);
++    let mut changes = 0;
++    for _ in 0..12 {
++        if w.result("vulti_start_rotation", json!({"login_id": "shop"}))["isError"] == false {
++            let r = w.change("shop", "shop.example");
++            w.of("vulti_commit_rotation", &r);
++            changes += 1;
++        }
++        w.tools.locked();
++        w.session = w.session.map(|s| s + 1);
++        w.now += 1_000;
++    }
++    assert_eq!(changes, 3);
++    assert!(w.has("shop", "Summer2024!"));
++}
++
++/// Abort, then keep; mixed with commits, a fresh `password_index`, and the
++/// user's own changes in between: held, whatever the order.
++#[test]
++fn r3_every_mix_of_changes_keeps_what_there_was_since_the_access() {
++    for seed in 0..3_000u64 {
++        let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
++        let mut dice = |n: u64| {
++            x ^= x << 13;
++            x ^= x >> 7;
++            x ^= x << 17;
++            x % n
++        };
++        let mut e = shop();
++        for i in 0..dice(11) {
++            e.password_history.push(PastPassword {
++                password: format!("before-{i}"),
++                // Two in one second too.
++                replaced_at: 1_600_000_000 - i / 2,
++            });
++        }
++        let mut w = World::allowed(vec![e], &["shop"]);
++        let (mut had, mut by_agent) = (vec!["Summer2024!".to_owned()], 0);
++        for i in 0..24 {
++            let was = w.entry("shop").password.clone();
++            match dice(5) {
++                0 => w.typed("shop", &format!("typed-{i}")),
++                1 => {
++                    let e = login("p", "shop.example", "me", &format!("page-{i}"));
++                    let r = w.propose(e);
++                    w.result(
++                        "vulti_settle_pending",
++                        json!({"pending_id": r, "action": "keep"}),
++                    );
++                }
++                2 => {
++                    w.tools.locked();
++                    w.session = w.session.map(|s| s + 1);
++                }
++                how => {
++                    let r = w.result("vulti_start_rotation", json!({"login_id": "shop"}));
++                    if let Some(r) = r["structuredContent"]["rotation_id"].as_str() {
++                        w.arm(r, "change");
++                        w.page("shop.example").expect("a fill");
++                        w.filled(r, true, 2);
++                        if how == 3 {
++                            w.result("vulti_commit_rotation", json!({"rotation_id": r}));
++                        } else {
++                            w.of("vulti_abort_rotation", r);
++                            let of = w.waiting.last().unwrap().record.clone();
++                            w.result(
++                                "vulti_settle_pending",
++                                json!({"pending_id": of, "action": "keep", "site_took_it": true}),
++                            );
++                        }
++                    }
++                }
++            }
++            let now = w.entry("shop").password.clone();
++            if now != was {
++                by_agent += u32::from(!now.starts_with("typed"));
++                if now.starts_with("typed") {
++                    // What the user's own change pushes out is the user's.
++                    had.retain(|p| w.has("shop", p));
++                }
++                had.push(now);
++            }
++            for p in &had {
++                assert!(w.has("shop", p), "seed {seed}, step {i}");
++            }
++        }
++        assert!(by_agent <= 3, "seed {seed}: {by_agent}");
++    }
++}
++
++/// The access sheet comes up as often as the agent asks (second review, 4).
++#[test]
++fn r3_the_access_sheet_without_end() {
++    let mut w = World::new(vec![shop()]);
++    for _ in 0..100 {
++        w.refused("vulti_request_access", json!({"reason": "Again"}));
++    }
++    assert!(w.asks.len() <= 3, "{} sheets, each declined", w.asks.len());
++}

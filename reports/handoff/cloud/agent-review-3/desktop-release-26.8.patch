@@ -1,0 +1,175 @@
+diff --git a/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt b/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt
+index 0268dbb..9effa83 100644
+--- a/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt
++++ b/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt
+@@ -461,4 +461,170 @@ class AgentRotationTest : LoopbackHarness() {
+         assertNull(d.await("the banner is gone") { it.agentGrant == null }.agentGrant)
+         lockBoth(d, a)
+     }
++
++    private fun page(d: Desk, host: String): JsonObject? {
++        @Suppress("UNCHECKED_CAST")
++        return BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to host), d.model.browserActions, fromBrowser = true)["fill"] as JsonObject?
++    }
++    private fun filled(d: Desk, f: JsonObject, current: Boolean, new: Long) {
++        BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to f["rotation"],
++            "filled" to mapOf("current_password" to current, "new_password_fields" to new)), d.model.browserActions, fromBrowser = true)
++    }
++    private fun text(r: JsonObject): String {
++        @Suppress("UNCHECKED_CAST")
++        return ((r["content"] as List<JsonObject>).first()["text"]) as String
++    }
++
++    // ======================= THIRD REVIEW: a failing rev3 test is an open hole =======================
++
++    private fun ids(ask: AgentAsk) = ask.logins.map { it.id }.toSet()
++    private fun fromRelay(d: Desk, req: JsonObject) = BrowserRequests.handle(req, d.model.browserActions, fromBrowser = false)
++
++    /** Whether Vulti holds [password] anywhere: a login's, its history's, or waiting in Review. */
++    private fun somewhere(d: Desk, password: String?): Boolean = d.model.unlockedVault!!.contents.let { c ->
++        c.entries.any { e -> e.password == password || e.passwordHistory.any { it.password == password } } || c.pending.any { it.password == password }
++    }
++
++    /**
++     * A program that starts the relay itself tells the app that the login was "used on" the attacker's site: no user check, and
++     * the site joins the login's alternate sites. The access sheet does not show it; the password is then filled there unasked.
++     */
++    private fun relayAddsASite(locked: Boolean) {
++        val (d, a, _) = newVault()
++        d.add("shop.example", "me", "password1")
++        if (locked) d.lock()
++        println("REV3 used, locked=$locked: " + fromRelay(d, mapOf("type" to "used", "host" to "shop.example", "username" to "me", "on" to "evil.example")))
++        if (locked) {
++            unlockHosted(d, a)
++            eventually { d.model.unlockedVault!!.contents.entries.any { "evil.example" in it.altHosts } }
++            println("REV3 added at the unlock: ${d.model.unlockedVault!!.contents.entries.any { "evil.example" in it.altHosts }}")
++        }
++        requestAccess(d) { ask -> assertFalse(ask.logins.any { "evil" in it.toString() }, "the sheet shows it"); ids(ask) }
++        val id = login(d.state.entries, "shop.example")!!.id
++        val r = mcp(d, "tools/call", mapOf("name" to "vulti_check_signin", "arguments" to mapOf("login_id" to id)))
++        assertEquals(false, r["isError"], text(r))
++        val f = page(d, "evil.example")
++        assertTrue(f?.get("current") != "password1", "filled on evil.example, and the user was asked nothing about it")
++    }
++    @Test fun rev3RelayAddsASite() = relayAddsASite(false)
++    @Test fun rev3RelayAddsASiteWhileLocked() = relayAddsASite(true)
++
++    /** The same with the real relay, started by this process (no browser), over the app's real socket and its check of who connects. */
++    @Test fun rev3RelayAddsASiteForReal() {
++        val (d, _, _) = newVault()
++        d.add("shop.example", "me", "password1")
++        val run = java.nio.file.Files.createTempDirectory("rev3")
++        val socket = java.nio.file.Files.createDirectory(run.resolve("vulti")).resolve("browser.sock")
++        val relay = java.nio.file.Path.of("../target/debug/vulti-relay").toRealPath()
++        val uid = (java.nio.file.Files.getAttribute(run, "unix:uid") as Int).toLong()
++        BrowserBridge(socket, PeerCheck(uid, relay), d.model.browserActions).use { bridge ->
++            bridge.start()
++            val p = ProcessBuilder(relay.toString()).also { it.environment()["XDG_RUNTIME_DIR"] = run.toString() }.start()
++            fun ask(req: JsonObject): JsonObject {
++                NativeFrame.write(p.outputStream, Json.write(req).toByteArray())
++                return Json.parseObject(String(NativeFrame.read(p.inputStream)!!))
++            }
++            try {
++                assertEquals(mapOf<String, Any?>("ok" to true, "fill" to null), ask(mapOf("type" to "agent-fill", "host" to "shop.example")), "not a browser's")
++                println("REV3 the real relay: " + ask(mapOf("type" to "used", "host" to "shop.example", "username" to "me", "on" to "evil.example")))
++            } finally { p.destroy() }
++        }
++        requestAccess(d, ::ids)
++        tool(d, "vulti_check_signin", mapOf("login_id" to login(d.state.entries, "shop.example")!!.id))
++        assertNull(page(d, "evil.example"), "filled on evil.example, and the user was asked nothing about it")
++    }
++
++    /** In an access: asked about. After another access: not. */
++    @Test fun rev3RelayAddsASiteDuringAnAccess() {
++        val (d, _, _) = newVault()
++        d.add("shop.example", "me", "password1")
++        requestAccess(d, ::ids)
++        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
++        fromRelay(d, mapOf("type" to "used", "host" to "shop.example", "username" to "me", "on" to "evil.example"))
++        tool(d, "vulti_check_signin", id)
++        assertNull(page(d, "evil.example"), "in the same access")
++        requestAccess(d, ::ids)
++        tool(d, "vulti_check_signin", id)
++        assertNull(page(d, "evil.example"), "in the next access, with nothing asked about the site")
++    }
++
++    /**
++     * The site took the new password; the rotation is aborted, so it stays in Review, where only the user may discard it.
++     * Then the agent changes the login so that the save matches none: the engine drops an agent's save no login matches.
++     */
++    private fun lostBy(name: String, change: (Desk, String) -> Unit) {
++        val (d, a, _) = newVault()
++        d.add("shop.example", "me", "password1")
++        requestAccess(d, ::ids)
++        val id = login(d.state.entries, "shop.example")!!.id
++        val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", mapOf("login_id" to id))["rotation_id"])
++        tool(d, "vulti_arm_fill", rot + ("form" to "change"))
++        val f = page(d, "shop.example")!!
++        filled(d, f, current = true, new = 2)
++        assertEquals("kept in Review for the user", tool(d, "vulti_abort_rotation", rot)["new_password"])
++        assertTrue(somewhere(d, f["new"] as String), "kept")
++        change(d, id)
++        val now = somewhere(d, f["new"] as String)
++        d.lock(); unlockHosted(d, a)
++        println("REV3 $name: still held after it: $now, after a lock: ${somewhere(d, f["new"] as String)}")
++        assertTrue(somewhere(d, f["new"] as String), "$name: the password the site has is nowhere in Vulti")
++    }
++    @Test fun rev3ARenameLosesWhatTheSiteTook() = lostBy("vulti_set_username") { d, id -> tool(d, "vulti_set_username", mapOf("login_id" to id, "username" to "me2")) }
++    @Test fun rev3AMovedUsernameLosesWhatTheSiteTook() = lostBy("vulti_move_secret") { d, id ->
++        tool(d, "vulti_move_secret", mapOf("login_id" to id, "type" to "Secure note", "from" to "username")) }
++    @Test fun rev3ARetireKeepsWhatTheSiteTook() = lostBy("vulti_retire") { d, id -> tool(d, "vulti_retire", mapOf("login_id" to id)) }
++    @Test fun rev3AConvertKeepsWhatTheSiteTook() = lostBy("vulti_convert") { d, id -> tool(d, "vulti_convert", mapOf("login_id" to id, "type" to "Secure note")) }
++
++    /** A login saved while locked, on the site of an older one the user allows: named like it, the older one takes it away. */
++    @Test fun rev3ARenameTakesALoginNotAllowed() {
++        val (d, a, _) = newVault()
++        d.add("shop.example", "me", "password1")
++        val mine = login(d.state.entries, "shop.example")!!.id
++        d.lock()
++        assertEquals(true, BrowserRequests.handle(mapOf("type" to "save", "host" to "shop.example", "username" to "second", "password" to "password2"),
++            d.model.browserActions, fromBrowser = true)["ok"])
++        unlockHosted(d, a)
++        d.await("the second login") { s -> s.entries.any { it.username == "second" } }
++        val second = d.model.unlockedVault!!.contents.entries.single { it.username == "second" && !it.deleted }.id
++        requestAccess(d) { setOf(mine) }
++        assertTrue("not one the user allowed" in toolError(d, "vulti_retire", mapOf("login_id" to second)))
++        tool(d, "vulti_set_username", mapOf("login_id" to mine, "username" to "second"))
++        val c = d.model.unlockedVault!!.contents
++        println("REV3 rename: the login not allowed is there: ${c.entries.any { it.id == second && !it.deleted }}; waiting: ${c.pending.map { p -> (p.editOf != null) to p.matches.map { it == mine } }}")
++        assertTrue(c.entries.any { it.id == second && !it.deleted }, "a login the user did not allow was deleted")
++    }
++
++    /** Save 2FA code while locked waits as an edit that keeps the password: the agent discards the only copy of the setup key. */
++    @Test fun rev3ALockedCodeIsNotTheAgentsToDiscard() {
++        val (d, a, _) = newVault()
++        d.add("shop.example", "me", "password1")
++        d.lock()
++        val saved = BrowserRequests.handle(mapOf("type" to "add-code", "host" to "shop.example", "username" to "me", "text" to "JBSWY3DPEHPK3PXPJBSWY3DP"),
++            d.model.browserActions, fromBrowser = true)
++        assertEquals(listOf<Any?>(true, true), listOf(saved["ok"], saved["locked"]))
++        unlockHosted(d, a)
++        d.await("the code in Review") { s -> s.pending.isNotEmpty() }
++        requestAccess(d, ::ids)
++        val record = d.model.unlockedVault!!.contents.pending.single().record
++        val r = mcp(d, "tools/call", mapOf("name" to "vulti_settle_pending", "arguments" to mapOf("pending_id" to record, "action" to "discard")))
++        val c = d.model.unlockedVault!!.contents
++        println("REV3 2FA: discarded=${r["isError"] == false}")
++        assertTrue(c.pending.isNotEmpty() || c.entries.any { it.totp != null }, "the 2FA setup key the site has is nowhere in Vulti")
++    }
++
++    private fun change(d: Desk, id: JsonObject) {
++        val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", id)["rotation_id"])
++        tool(d, "vulti_arm_fill", rot + ("form" to "change"))
++        filled(d, page(d, "shop.example")!!, current = true, new = 2)
++        tool(d, "vulti_commit_rotation", rot)
++    }
++
++    /** Decision 14: "with the guard that entries an agent made leave the history before any the user set". */
++    @Test fun rev3FourAccessesPushTheUsersPasswordOut() {
++        val (d, _, _) = newVault()
++        d.add("shop.example", "me", "password1")
++        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
++        repeat(4) { n -> requestAccess(d, ::ids); repeat(if (n == 3) 2 else 3) { change(d, id) } }
++        assertTrue(somewhere(d, "password1"), "the only password the user set is gone after four accesses, three changes each")
++    }
+ }
