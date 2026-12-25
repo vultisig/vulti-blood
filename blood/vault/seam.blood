@@ -15,15 +15,17 @@
 // records of `kept` into it, and releases it at the end. The harness has them
 // because it gave the random bytes they came from.
 //
-// The modules without a port, the random bytes and the Public Suffix List are
-// the HOST's (`vv_host_*`).
+// The modules without a port when this was written (vault3, unlock, pq_share's
+// interpolate), the random bytes and the Public Suffix List are the HOST's
+// (`vv_host_*`).
 namespace vault.seam
 
 const BAD_ARG: i64 = -101
 const TOO_SMALL: i64 = -102
 
 extern service Host {
-    /// One call of `Up`, by its place in upstream.blood (1 to 11).
+    /// One call of `Up`, by its place in upstream.blood (4 to 11), or 3:
+    /// a seal is about to be opened, for the harness to count.
     fn up(op: i64, a: [u8], b: [u8], c: [u8], d: [u8], mut out: [u8]) -> i64 = "vv_host_up";
     fn random(mut out: [u8]) -> i32 = "vv_host_random";
     /// `psl::domain_str`: the domain into `out` and its length, or -1.
@@ -43,10 +45,39 @@ layer Random: vault.shares.Vc needs { Host } {
     fn entropy(mut buf: [u8]) -> i32 { Host.random(mut buf) }
 }
 
-layer Modules: vault.Up needs { Host } {
-    fn seal3_public(entry: [u8], mut out: [u8]) -> i64 { Host.up(1, entry, "", "", "", mut out) }
-    fn seal3_seal(entry: [u8], plaintext: [u8], aad: [u8], mut out: [u8]) -> i64 { Host.up(2, entry, plaintext, aad, "", mut out) }
-    fn seal3_open(ec: [u8], kem_seed: [u8], sealed: [u8], aad: [u8], mut out: [u8]) -> i64 { Host.up(3, ec, kem_seed, sealed, aad, mut out) }
+/// `seal3.rs`'s error as `Error.code` gives it.
+fn seal3_code(e: vault.seal3.Error) -> i64 {
+    match e {
+        .BadPoint => vault.Error.BadPoint.code(),
+        .Malformed => vault.Error.Malformed.code(),
+        .Decrypt => vault.Error.Decrypt.code(),
+        .Room => vault.Error.Room.code(),
+        .NoRandom => vault.Error.NoRandom.code(),
+    }
+}
+
+/// seal3 is the Blood port (a copy of blood/seal3); the rest is the host's.
+layer Modules: vault.Up needs { Host, vault.shares.Vc } {
+    fn seal3_public(entry: [u8], mut out: [u8]) -> i64 {
+        let p = try { vault.seal3.HybridPublic.from_bytes(entry)? } catch { e => { return seal3_code(e) } }
+        if out.len() != vault.seal3.PUBLIC_LEN { return TOO_SMALL }
+        p.to_bytes(mut out)
+        out.len().to_i64()
+    }
+    fn seal3_seal(entry: [u8], plaintext: [u8], aad: [u8], mut out: [u8]) -> i64 {
+        try { vault.seal3.seal(vault.seal3.HybridPublic.from_bytes(entry)?, plaintext, aad, mut out)?.to_i64() } catch { e => seal3_code(e) }
+    }
+    fn seal3_open(ec: [u8], kem_seed: [u8], sealed: [u8], aad: [u8], mut out: [u8]) -> i64 {
+        // The harness counts the opens (what the cache is for).
+        let none: [u8; 1] = [0]
+        let _ = Host.up(3, "", "", "", "", mut none)
+        if ec.len() != 48 || kem_seed.len() != 64 { return vault.Error.Upstream.code() }
+        let made: Option<vault.seal3.HybridSecret> = try { .Some(vault.seal3.HybridSecret.from_parts(ec, kem_seed)?) } catch { _ => .None }
+        let .Some(secret) = move made else { return vault.Error.Malformed.code() }
+        let n = try { vault.seal3.open(secret, sealed, aad, mut out)?.to_i64() } catch { e => seal3_code(e) }
+        secret.release()
+        n
+    }
     fn vault3_keys(m: [u8], mut out: [u8]) -> i64 { Host.up(4, m, "", "", "", mut out) }
     fn vault3_decoy(m: [u8], mut out: [u8]) -> i64 { Host.up(5, m, "", "", "", mut out) }
     fn vault3_wrap(m: [u8], group: [u8], k: [u8], mut out: [u8]) -> i64 { Host.up(6, m, group, k, "", mut out) }

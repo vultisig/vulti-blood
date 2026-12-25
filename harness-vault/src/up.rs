@@ -2,7 +2,7 @@
 //! have no Blood port (upstream.blood's `Up`), random bytes, the Public
 //! Suffix List.
 //!
-//! seal3, unlock and pq_share are the real modules. vault3's functions are
+//! unlock and pq_share are the real modules (seal3 is Blood's own). vault3's functions are
 //! `pub(crate)`: they are TRANSCRIBED here from vault3.rs with the crates it
 //! uses, and every test that compares a vault, a wrap or a session with the
 //! real `VaultPublic` checks them.
@@ -18,7 +18,7 @@ use p384::{NonZeroScalar, PublicKey};
 use sha2::{Digest, Sha256, Sha384};
 use std::cell::RefCell;
 use vulti_core::pq_identity::PqIdentity;
-use vulti_core::seal3::{self, HybridPublic, HybridSecret};
+use vulti_core::seal3::{HybridPublic, HybridSecret};
 use vulti_core::Error;
 
 type Result<T> = std::result::Result<T, Error>;
@@ -146,7 +146,7 @@ pub fn with<T>(rng: &mut Rng, f: impl FnOnce() -> T) -> T {
     out
 }
 
-/// How often `seal3::open` was asked for on this thread.
+/// How often Blood opened a seal on this thread.
 pub fn opens() -> u64 {
     OPENS.with(|o| o.get())
 }
@@ -163,11 +163,10 @@ fn point(b: &[u8]) -> PublicKey {
 
 fn up(op: i64, a: &[u8], b: &[u8], c: &[u8], d: &[u8]) -> Result<Vec<u8>> {
     match op {
-        1 => Ok(HybridPublic::from_bytes(a)?.to_bytes()),
-        2 => rng(|r| seal3::seal(&HybridPublic::from_bytes(a)?, b, c, r)),
+        // seal3 is Blood's own; it says when it opens one.
         3 => {
             OPENS.with(|o| o.set(o.get() + 1));
-            seal3::open(&HybridSecret::from_parts(a.try_into().unwrap(), b.try_into().unwrap())?, c, d)
+            Ok(Vec::new())
         }
         4 => Ok(MADE.with(|made| {
             let mut made = made.borrow_mut();

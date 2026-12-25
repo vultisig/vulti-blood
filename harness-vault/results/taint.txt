@@ -5,47 +5,56 @@ create: ran; 3 kinds of place in Blood, 0 places in the harness
 unlock: ran; 0 kinds of place in Blood, 0 places in the harness
 restore: ran; 0 kinds of place in Blood, 0 places in the harness
 create_decoy: ran; 5 kinds of place in Blood, 201 places in the harness
-    4 x branch in blood vault_vault.shares.p384.decode < blood vault_vault.Keys.of < blood vault_vault.seam.vv_call
-    1 x address in blood vault_vault.shares.p384.decode < blood vault_vault.Keys.of < blood vault_vault.seam.vv_call
+    4 x branch in blood vault_vault.shares.p384.decode < blood vault_vault.shares.c384.decode < blood vault_vault.Keys.of
+    1 x address in blood vault_vault.shares.p384.decode < blood vault_vault.shares.c384.decode < blood vault_vault.Keys.of
     2 x address in blood std.enc_hex_write < blood std.enc.hex_str_in < blood vault_vault.VaultPublic.create_with
     8 x branch in blood std.find_escape_wide < blood std.json.push_str_bytes < blood vault_vault.VaultPublic.write_json
     2 x address in blood std.find_escape_wide < blood std.json.push_str_bytes < blood vault_vault.VaultPublic.write_json
-open_decoy: ran; 10 kinds of place in Blood, 201 places in the harness
-    4 x branch in blood vault_vault.shares.p384.decode < blood vault_vault.Keys.of < blood vault_vault.seam.vv_call
-    1 x address in blood vault_vault.shares.p384.decode < blood vault_vault.Keys.of < blood vault_vault.seam.vv_call
-    10 x branch in blood std.common_prefix_len_long < blood vault_vault.VaultPublic.has_entry_key < blood vault_vault.VaultPublic.matches
-    8 x address in blood std.common_prefix_len_long < blood vault_vault.VaultPublic.has_entry_key < blood vault_vault.VaultPublic.matches
-    1 x branch in blood vault_vault.VaultPublic.matches < blood vault_vault.seam.session_call < blood vault_vault.seam.vv_call
-    9 x branch in blood std.common_prefix_len_long < blood vault_vault.VaultPublic.matches < blood vault_vault.seam.session_call
-    6 x address in blood std.common_prefix_len_long < blood vault_vault.VaultPublic.matches < blood vault_vault.seam.session_call
+open_decoy: ran; 8 kinds of place in Blood, 201 places in the harness
+    4 x branch in blood vault_vault.shares.p384.decode < blood vault_vault.shares.c384.decode < blood vault_vault.Keys.of
+    1 x address in blood vault_vault.shares.p384.decode < blood vault_vault.shares.c384.decode < blood vault_vault.Keys.of
+    19 x branch in blood std.common_prefix_len_long < blood vault_vault.VaultPublic.matches < blood vault_vault.UnlockedVault.open_decoy
+    14 x address in blood std.common_prefix_len_long < blood vault_vault.VaultPublic.matches < blood vault_vault.UnlockedVault.open_decoy
+    1 x branch in blood vault_vault.VaultPublic.matches < blood vault_vault.UnlockedVault.open_decoy < blood vault_vault.seam.session_call
     2 x address in blood std.enc_hex_write < blood std.enc.hex_str_in < blood vault_vault.VaultPublic.create_with
     8 x branch in blood std.find_escape_wide < blood std.json.push_str_bytes < blood vault_vault.VaultPublic.write_json
     2 x address in blood std.find_escape_wide < blood std.json.push_str_bytes < blood vault_vault.VaultPublic.write_json
-save: ran; 3 kinds of place in Blood, 200 places in the harness
-    4 x branch in blood vault_vault.shares.p384.decode < blood vault_vault.Keys.of < blood vault_vault.seam.vv_call
-    1 x address in blood vault_vault.shares.p384.decode < blood vault_vault.Keys.of < blood vault_vault.seam.vv_call
+save: ran; 4 kinds of place in Blood, 200 places in the harness
+    4 x branch in blood vault_vault.shares.p384.decode < blood vault_vault.shares.c384.decode < blood vault_vault.Keys.of
+    1 x address in blood vault_vault.shares.p384.decode < blood vault_vault.shares.c384.decode < blood vault_vault.Keys.of
+    8 x branch in blood vault_vault.UnlockedVault.stamped < blood vault_vault.UnlockedVault.seal_entry < blood vault_vault.seam.session_call
     2 x address in blood vault_vault.seal_body < blood vault_vault.seal_record < blood vault_vault.UnlockedVault.seal_exact
-open_record: ran; 113 kinds of place in Blood, 254 places in the harness
-    4 x branch in blood vault_vault.shares.p384.decode < blood vault_vault.Keys.of < blood vault_vault.seam.vv_call
-    1 x address in blood vault_vault.shares.p384.decode < blood vault_vault.Keys.of < blood vault_vault.seam.vv_call
+open_record: ran; 126 kinds of place in Blood, 213 places in the harness
+    4 x branch in blood vault_vault.shares.p384.decode < blood vault_vault.shares.c384.decode < blood vault_vault.Keys.of
+    1 x address in blood vault_vault.shares.p384.decode < blood vault_vault.shares.c384.decode < blood vault_vault.Keys.of
+    2 x branch in blood vault_vault.seal3.scalar < blood vault_vault.UnlockedVault.open_body < blood vault_vault.UnlockedVault.open_record
+    2 x branch in blood vault_vault.seal3.scalar < blood vault_vault.seal3.open_one < blood vault_vault.UnlockedVault.open_body
+    2 x branch in blood vault_vault.seal3.open_one < blood vault_vault.UnlockedVault.open_body < blood vault_vault.UnlockedVault.open_record
+    1 x branch in blood vault_vault.shares.p384.encode < blood vault_vault.shares.c384.encode < blood vault_vault.seal3.open_one
+    27 x branch in blood vault_vault.seal3.mlkem.sample_ntt < blood vault_vault.seal3.mlkem.gen_matrix < blood vault_vault.seal3.mlkem.keygen_internal
+    18 x branch in blood vault_vault.seal3.mlkem.sample_ntt < blood vault_vault.seal3.mlkem.gen_matrix < blood vault_vault.seal3.mlkem.kpke_encrypt
+    1 x branch in blood std.crypto.chacha20_poly1305_open_into < blood vault_vault.seal3.open_one < blood vault_vault.UnlockedVault.open_body
     18 x branch in blood vault_vault.shares.sjson.read < blood vault_vault.UnlockedVault.open_body < blood vault_vault.UnlockedVault.open_record
     13 x branch in blood vault_vault.shares.sjson.name < blood vault_vault.shares.sjson.read < blood vault_vault.UnlockedVault.open_body
-    6 x branch in blood vault_vault.shares.sjson.text_node < blood vault_vault.shares.sjson.name < blood vault_vault.shares.sjson.read
-    3 x address in blood vault_vault.shares.sjson.text_node < blood vault_vault.shares.sjson.name < blood vault_vault.shares.sjson.read
+    9 x branch in blood std.json.scan_string_span < blood vault_vault.shares.sjson.read < blood vault_vault.UnlockedVault.open_body
+    4 x branch in blood std.json.scan_string_span < blood vault_vault.shares.sjson.name < blood vault_vault.shares.sjson.read
+    2 x address in blood std.json.scan_string_span < blood vault_vault.shares.sjson.name < blood vault_vault.shares.sjson.read
     7 x address in blood vault_vault.shares.sjson.name < blood vault_vault.shares.sjson.read < blood vault_vault.UnlockedVault.open_body
     4 x address in blood vault_vault.shares.sjson.read < blood vault_vault.UnlockedVault.open_body < blood vault_vault.UnlockedVault.open_record
-    8 x branch in blood vault_vault.shares.sjson.text_node < blood vault_vault.shares.sjson.read < blood vault_vault.UnlockedVault.open_body
-    3 x address in blood vault_vault.shares.sjson.text_node < blood vault_vault.shares.sjson.read < blood vault_vault.UnlockedVault.open_body
-    13 x branch in blood std.valid_string_end_from < blood vault_vault.shares.sjson.text_node < blood vault_vault.shares.sjson.read
-    5 x address in blood std.valid_string_end_from < blood vault_vault.shares.sjson.text_node < blood vault_vault.shares.sjson.read
-    3 x branch in blood std.stop_at_slow < blood vault_vault.shares.sjson.text_node < blood vault_vault.shares.sjson.read
-    1 x address in blood std.stop_at_slow < blood vault_vault.shares.sjson.text_node < blood vault_vault.shares.sjson.read
+    2 x branch in blood std.json.scan_string_span < blood vault_vault.UnlockedVault.open_body < blood vault_vault.UnlockedVault.open_record
+    1 x address in blood std.json.scan_string_span < blood vault_vault.UnlockedVault.open_body < blood vault_vault.UnlockedVault.open_record
+    3 x address in blood std.json.scan_string_span < blood vault_vault.shares.sjson.read < blood vault_vault.UnlockedVault.open_body
+    13 x branch in blood std.valid_string_end_from < blood std.json.scan_string_span < blood vault_vault.shares.sjson.read
+    5 x address in blood std.valid_string_end_from < blood std.json.scan_string_span < blood vault_vault.shares.sjson.read
+    3 x branch in blood std.stop_at_slow < blood std.json.scan_string_span < blood vault_vault.shares.sjson.read
+    1 x address in blood std.stop_at_slow < blood std.json.scan_string_span < blood vault_vault.shares.sjson.read
     13 x branch in blood std.stop_at_slow < blood vault_vault.shares.sjson.read < blood vault_vault.UnlockedVault.open_body
     3 x address in blood std.stop_at_slow < blood vault_vault.shares.sjson.read < blood vault_vault.UnlockedVault.open_body
     1 x branch in blood vault_vault.UnlockedVault.open_body < blood vault_vault.UnlockedVault.open_record < blood vault_vault.seam.session_call
     3 x branch in blood vault_vault.shares.sjson.Val.fields < blood vault_vault.UnlockedVault.open_body < blood vault_vault.UnlockedVault.open_record
-    8 x branch in blood vault_vault.shares.sjson.Val.is < blood vault_vault.shares.sjson.Val.fields < blood vault_vault.UnlockedVault.open_body
-    1 x address in blood vault_vault.shares.sjson.Val.is < blood vault_vault.shares.sjson.Val.fields < blood vault_vault.UnlockedVault.open_body
+    6 x branch in blood vault_vault.shares.sjson.Val.is < blood vault_vault.shares.sjson.Val.fields < blood vault_vault.UnlockedVault.open_body
+    4 x branch in blood std.bytes.eq < blood vault_vault.UnlockedVault.open_body < blood vault_vault.UnlockedVault.open_record
+    2 x address in blood std.bytes.eq < blood vault_vault.UnlockedVault.open_body < blood vault_vault.UnlockedVault.open_record
     15 x branch in blood vault_vault.shares.sjson.Val.own < blood vault_vault.UnlockedVault.open_body < blood vault_vault.UnlockedVault.open_record
     1 x branch in blood std.bytes.Bytes.with_capacity < blood vault_vault.shares.sjson.Val.own < blood vault_vault.UnlockedVault.open_body
     5 x branch in blood std.rt.buf_regrow_u8_val < blood std.bytes.Bytes.with_capacity < blood vault_vault.shares.sjson.Val.own
@@ -63,9 +72,9 @@ open_record: ran; 113 kinds of place in Blood, 254 places in the harness
     3 x branch in blood std.validate_utf8_slow < blood vault_vault.shares.sjson.Val.own < blood vault_vault.UnlockedVault.open_body
     7 x branch in blood std.skip_ascii_ge64 < blood vault_vault.shares.sjson.Val.own < blood vault_vault.UnlockedVault.open_body
     2 x address in blood std.skip_ascii_ge64 < blood vault_vault.shares.sjson.Val.own < blood vault_vault.UnlockedVault.open_body
-    6 x branch in blood std.enc.hex_decode_vec < blood vault_vault.unhex < blood vault_vault.UnlockedVault.verify
-    5 x branch in blood std.rt.buf_regrow_u8_val < blood std.enc.hex_decode_vec < blood vault_vault.unhex
-    9 x branch in blood std.hex_decode_bulk < blood vault_vault.unhex < blood vault_vault.UnlockedVault.verify
+    6 x branch in blood std.enc.hex_decode_vec < blood vault_vault.UnlockedVault.verify < blood vault_vault.UnlockedVault.open_record
+    5 x branch in blood std.rt.buf_regrow_u8_val < blood std.enc.hex_decode_vec < blood vault_vault.UnlockedVault.verify
+    9 x branch in blood std.hex_decode_bulk < blood vault_vault.UnlockedVault.verify < blood vault_vault.UnlockedVault.open_record
     6 x branch in blood std.crypto.hmac_sha256_into < blood vault_vault.UnlockedVault.verify < blood vault_vault.UnlockedVault.open_record
     3 x address in blood std.crypto.hmac_sha256_into < blood vault_vault.UnlockedVault.verify < blood vault_vault.UnlockedVault.open_record
     2 x branch in blood std.crypto.ct_eq < blood vault_vault.UnlockedVault.verify < blood vault_vault.UnlockedVault.open_record
@@ -75,19 +84,20 @@ open_record: ran; 113 kinds of place in Blood, 254 places in the harness
     1 x address in blood std.rt.buf_regrow_u8_val_aligned < blood vault_vault.entry.Entry.parse < blood vault_vault.UnlockedVault.open_record
     24 x branch in blood vault_vault.shares.sjson.read < blood vault_vault.entry.Entry.parse < blood vault_vault.UnlockedVault.open_record
     1 x branch in blood vault_vault.shares.sjson.name < blood vault_vault.shares.sjson.read < blood vault_vault.entry.Entry.parse
+    1 x branch in blood std.json.scan_string_span < blood vault_vault.shares.sjson.read < blood vault_vault.entry.Entry.parse
     6 x address in blood vault_vault.shares.sjson.read < blood vault_vault.entry.Entry.parse < blood vault_vault.UnlockedVault.open_record
-    12 x branch in blood vault_vault.shares.sjson.scalar < blood vault_vault.shares.sjson.read < blood vault_vault.entry.Entry.parse
-    4 x address in blood vault_vault.shares.sjson.scalar < blood vault_vault.shares.sjson.read < blood vault_vault.entry.Entry.parse
-    3 x branch in blood vault_vault.shares.sjson.word < blood vault_vault.shares.sjson.scalar < blood vault_vault.shares.sjson.read
-    1 x address in blood vault_vault.shares.sjson.word < blood vault_vault.shares.sjson.scalar < blood vault_vault.shares.sjson.read
-    3 x branch in blood vault_vault.shares.sjson.digits < blood vault_vault.shares.sjson.read < blood vault_vault.entry.Entry.parse
-    1 x address in blood vault_vault.shares.sjson.digits < blood vault_vault.shares.sjson.read < blood vault_vault.entry.Entry.parse
+    2 x branch in blood std.json.scan_string_span < blood vault_vault.entry.Entry.parse < blood vault_vault.UnlockedVault.open_record
+    1 x address in blood std.json.scan_string_span < blood vault_vault.entry.Entry.parse < blood vault_vault.UnlockedVault.open_record
+    16 x branch in blood vault_vault.shares.sjson.scalar < blood vault_vault.shares.sjson.read < blood vault_vault.entry.Entry.parse
+    6 x address in blood vault_vault.shares.sjson.scalar < blood vault_vault.shares.sjson.read < blood vault_vault.entry.Entry.parse
     1 x address in blood vault_vault.shares.sjson.name < blood vault_vault.shares.sjson.read < blood vault_vault.entry.Entry.parse
+    1 x address in blood std.json.scan_string_span < blood vault_vault.shares.sjson.read < blood vault_vault.entry.Entry.parse
     1 x branch in blood std.stop_at_slow < blood vault_vault.shares.sjson.read < blood vault_vault.entry.Entry.parse
     1 x branch in blood vault_vault.entry.Entry.parse < blood vault_vault.UnlockedVault.open_record < blood vault_vault.seam.session_call
     3 x branch in blood vault_vault.shares.sjson.Val.fields < blood vault_vault.entry.Entry.read_from < blood vault_vault.entry.Entry.parse
-    2 x branch in blood std.eq_other < blood vault_vault.shares.sjson.Val.fields < blood vault_vault.entry.Entry.read_from
-    1 x address in blood vault_vault.shares.sjson.Val.is < blood vault_vault.shares.sjson.Val.fields < blood vault_vault.entry.Entry.read_from
+    4 x branch in blood std.bytes.eq < blood vault_vault.entry.Entry.read_from < blood vault_vault.entry.Entry.parse
+    7 x branch in blood std.eq_other < blood vault_vault.shares.sjson.Val.fields < blood vault_vault.entry.Entry.read_from
+    4 x address in blood std.bytes.eq < blood vault_vault.entry.Entry.read_from < blood vault_vault.entry.Entry.parse
     41 x branch in blood vault_vault.shares.sjson.Val.own < blood vault_vault.entry.Entry.read_from < blood vault_vault.entry.Entry.parse
     2 x branch in memmove < blood vault_vault.shares.sjson.Val.own < blood vault_vault.entry.Entry.read_from
     2 x address in memmove < blood vault_vault.shares.sjson.Val.own < blood vault_vault.entry.Entry.read_from
@@ -97,14 +107,15 @@ open_record: ran; 113 kinds of place in Blood, 254 places in the harness
     2 x address in blood vault_vault.shares.sjson.Val.as_u64 < blood vault_vault.entry.Entry.read_from < blood vault_vault.entry.Entry.parse
     1 x branch in blood vault_vault.entry.given < blood vault_vault.entry.Entry.parse < blood vault_vault.UnlockedVault.open_record
     3 x branch in blood vault_vault.shares.sjson.Val.fields < blood vault_vault.entry.Totp.from_json < blood vault_vault.entry.Entry.read_from
+    8 x branch in blood std.bytes.eq < blood vault_vault.entry.Totp.from_json < blood vault_vault.entry.Entry.read_from
+    6 x address in blood std.bytes.eq < blood vault_vault.entry.Totp.from_json < blood vault_vault.entry.Entry.read_from
     27 x branch in blood vault_vault.shares.sjson.Val.own < blood vault_vault.entry.Totp.from_json < blood vault_vault.entry.Entry.read_from
     15 x branch in blood std.bytes.validate_utf8 < blood vault_vault.entry.Totp.from_json < blood vault_vault.entry.Entry.read_from
     5 x address in blood std.bytes.validate_utf8 < blood vault_vault.entry.Totp.from_json < blood vault_vault.entry.Entry.read_from
     16 x branch in blood vault_vault.shares.sjson.Val.as_u64 < blood vault_vault.entry.Totp.from_json < blood vault_vault.entry.Entry.read_from
     2 x address in blood vault_vault.shares.sjson.Val.as_u64 < blood vault_vault.entry.Totp.from_json < blood vault_vault.entry.Entry.read_from
     1 x branch in blood vault_vault.entry.Totp.from_json < blood vault_vault.entry.Entry.read_from < blood vault_vault.entry.Entry.parse
-    8 x branch in blood vault_vault.shares.sjson.Val.is < blood vault_vault.entry.Algorithm.from_json < blood vault_vault.entry.Totp.from_json
-    1 x address in blood vault_vault.shares.sjson.Val.is < blood vault_vault.entry.Algorithm.from_json < blood vault_vault.entry.Totp.from_json
+    6 x branch in blood vault_vault.shares.sjson.Val.is < blood vault_vault.entry.Algorithm.from_json < blood vault_vault.entry.Totp.from_json
     1 x branch in blood vault_vault.entry.Algorithm.from_json < blood vault_vault.entry.Totp.from_json < blood vault_vault.entry.Entry.read_from
     5 x branch in memmove < blood vault_vault.shares.sjson.Val.own < blood vault_vault.entry.Totp.from_json
     2 x address in memmove < blood vault_vault.shares.sjson.Val.own < blood vault_vault.entry.Totp.from_json
@@ -120,13 +131,14 @@ open_record: ran; 113 kinds of place in Blood, 254 places in the harness
     10 x branch in memmove < blood vault_vault.entry.put_flag < blood vault_vault.entry.Entry.write_json
     3 x address in memmove < blood vault_vault.entry.put_flag < blood vault_vault.entry.Entry.write_json
     4 x branch in blood vault_vault.entry.put_number < blood vault_vault.entry.Entry.write_json < blood vault_vault.seam.session_call
-    6 x branch in memmove < blood vault_vault.entry.put_number < blood vault_vault.entry.Entry.write_json
-    2 x address in memmove < blood vault_vault.entry.put_number < blood vault_vault.entry.Entry.write_json
+    5 x branch in memmove < blood vault_vault.entry.put_number < blood vault_vault.entry.Entry.write_json
+    4 x address in memmove < blood vault_vault.entry.put_number < blood vault_vault.entry.Entry.write_json
     4 x branch in blood std.bytes.Bytes.push_u64 < blood vault_vault.entry.Entry.write_json < blood vault_vault.seam.session_call
     2 x address in blood std.bytes.Bytes.push_u64 < blood vault_vault.entry.Entry.write_json < blood vault_vault.seam.session_call
-    5 x branch in blood vault_vault.entry.Entry.write_json < blood vault_vault.seam.session_call < blood vault_vault.seam.vv_call
-    2 x address in blood vault_vault.entry.Entry.write_json < blood vault_vault.seam.session_call < blood vault_vault.seam.vv_call
+    5 x branch in blood vault_vault.entry.Entry.write_json < blood vault_vault.seam.session_call < blood vault_vault.seam.run
+    2 x address in blood vault_vault.entry.Entry.write_json < blood vault_vault.seam.session_call < blood vault_vault.seam.run
     6 x branch in blood vault_vault.entry.put_text < blood vault_vault.entry.Totp.write_json < blood vault_vault.entry.Entry.write_json
+    2 x address in memmove < blood vault_vault.entry.put_text < blood vault_vault.entry.Totp.write_json
     47 x branch in blood std.json.push_str_bytes < blood vault_vault.entry.Totp.write_json < blood vault_vault.entry.Entry.write_json
     16 x address in blood std.json.push_str_bytes < blood vault_vault.entry.Totp.write_json < blood vault_vault.entry.Entry.write_json
     4 x branch in blood vault_vault.entry.put_number < blood vault_vault.entry.Totp.write_json < blood vault_vault.entry.Entry.write_json
@@ -134,30 +146,30 @@ open_record: ran; 113 kinds of place in Blood, 254 places in the harness
     3 x address in blood std.bytes.Bytes.push_u64 < blood vault_vault.entry.Totp.write_json < blood vault_vault.entry.Entry.write_json
     3 x branch in blood vault_vault.entry.Totp.write_json < blood vault_vault.entry.Entry.write_json < blood vault_vault.seam.session_call
     4 x branch in memmove < blood vault_vault.entry.Totp.write_json < blood vault_vault.entry.Entry.write_json
-    1 x address in memmove < blood vault_vault.entry.Totp.write_json < blood vault_vault.entry.Entry.write_json
+    2 x address in memmove < blood vault_vault.entry.Totp.write_json < blood vault_vault.entry.Entry.write_json
     1 x address in blood vault_vault.entry.Totp.write_json < blood vault_vault.entry.Entry.write_json < blood vault_vault.seam.session_call
     2 x branch in blood vault_vault.seam.vv_call < vv_call < <std::thread::local::LocalKey<core::cell::RefCell<alloc::vec::Vec<u8>>>>::with::<vv_vault::blood::with::{closure#1}, core::result::Result<(bool, alloc::vec::Vec<u8>), i64>>
     6 x branch in blood std.slice.copy_bytes < vv_call < <std::thread::local::LocalKey<core::cell::RefCell<alloc::vec::Vec<u8>>>>::with::<vv_vault::blood::with::{closure#1}, core::result::Result<(bool, alloc::vec::Vec<u8>), i64>>
     2 x address in blood std.slice.copy_bytes < vv_call < <std::thread::local::LocalKey<core::cell::RefCell<alloc::vec::Vec<u8>>>>::with::<vv_vault::blood::with::{closure#1}, core::result::Result<(bool, alloc::vec::Vec<u8>), i64>>
 code_pieces: ran; 4 kinds of place in Blood, 200 places in the harness
-    4 x branch in blood vault_vault.shares.p384.decode < blood vault_vault.Keys.of < blood vault_vault.seam.vv_call
-    1 x address in blood vault_vault.shares.p384.decode < blood vault_vault.Keys.of < blood vault_vault.seam.vv_call
-    1 x branch in blood vault_vault.totp.coefficients < blood vault_vault.totp.Totp.piece_for < blood vault_vault.UnlockedVault.piece
-    1 x address in blood vault_vault.totp.encode_secret < blood vault_vault.totp.Totp.piece_for < blood vault_vault.UnlockedVault.piece
+    4 x branch in blood vault_vault.shares.p384.decode < blood vault_vault.shares.c384.decode < blood vault_vault.Keys.of
+    1 x address in blood vault_vault.shares.p384.decode < blood vault_vault.shares.c384.decode < blood vault_vault.Keys.of
+    2 x branch in blood vault_vault.UnlockedVault.piece < blood vault_vault.UnlockedVault.code_pieces < blood vault_vault.seam.session_call
+    1 x address in blood vault_vault.totp.encode_secret < blood vault_vault.UnlockedVault.piece < blood vault_vault.UnlockedVault.code_pieces
 seal_local: ran; 2 kinds of place in Blood, 200 places in the harness
-    4 x branch in blood vault_vault.shares.p384.decode < blood vault_vault.Keys.of < blood vault_vault.seam.vv_call
-    1 x address in blood vault_vault.shares.p384.decode < blood vault_vault.Keys.of < blood vault_vault.seam.vv_call
+    4 x branch in blood vault_vault.shares.p384.decode < blood vault_vault.shares.c384.decode < blood vault_vault.Keys.of
+    1 x address in blood vault_vault.shares.p384.decode < blood vault_vault.shares.c384.decode < blood vault_vault.Keys.of
 open_local: ran; 3 kinds of place in Blood, 200 places in the harness
-    4 x branch in blood vault_vault.shares.p384.decode < blood vault_vault.Keys.of < blood vault_vault.seam.vv_call
-    1 x address in blood vault_vault.shares.p384.decode < blood vault_vault.Keys.of < blood vault_vault.seam.vv_call
+    4 x branch in blood vault_vault.shares.p384.decode < blood vault_vault.shares.c384.decode < blood vault_vault.Keys.of
+    1 x address in blood vault_vault.shares.p384.decode < blood vault_vault.shares.c384.decode < blood vault_vault.Keys.of
     1 x branch in blood std.crypto.chacha20_poly1305_open_into < blood vault_vault.UnlockedVault.open_local < blood vault_vault.seam.session_call
 cosign_proof: ran; 2 kinds of place in Blood, 200 places in the harness
-    4 x branch in blood vault_vault.shares.p384.decode < blood vault_vault.Keys.of < blood vault_vault.seam.vv_call
-    1 x address in blood vault_vault.shares.p384.decode < blood vault_vault.Keys.of < blood vault_vault.seam.vv_call
+    4 x branch in blood vault_vault.shares.p384.decode < blood vault_vault.shares.c384.decode < blood vault_vault.Keys.of
+    1 x address in blood vault_vault.shares.p384.decode < blood vault_vault.shares.c384.decode < blood vault_vault.Keys.of
 sign_retirement: ran; 6 kinds of place in Blood, 200 places in the harness
-    4 x branch in blood vault_vault.shares.p384.decode < blood vault_vault.Keys.of < blood vault_vault.seam.vv_call
-    1 x address in blood vault_vault.shares.p384.decode < blood vault_vault.Keys.of < blood vault_vault.seam.vv_call
-    31 x branch in blood vault_vault.UnlockedVault.sign_retirement < blood vault_vault.seam.session_call < blood vault_vault.seam.vv_call
+    4 x branch in blood vault_vault.shares.p384.decode < blood vault_vault.shares.c384.decode < blood vault_vault.Keys.of
+    1 x address in blood vault_vault.shares.p384.decode < blood vault_vault.shares.c384.decode < blood vault_vault.Keys.of
+    31 x branch in blood vault_vault.UnlockedVault.sign_retirement < blood vault_vault.seam.session_call < blood vault_vault.seam.run
     2 x branch in blood vault_vault.pqid.mldsa.expand_a < blood vault_vault.UnlockedVault.sign_retirement < blood vault_vault.seam.session_call
     33 x branch in blood vault_vault.pqid.mldsa.sample_eta < blood vault_vault.UnlockedVault.sign_retirement < blood vault_vault.seam.session_call
-    1 x address in blood vault_vault.UnlockedVault.sign_retirement < blood vault_vault.seam.session_call < blood vault_vault.seam.vv_call
+    1 x address in blood vault_vault.UnlockedVault.sign_retirement < blood vault_vault.seam.session_call < blood vault_vault.seam.run

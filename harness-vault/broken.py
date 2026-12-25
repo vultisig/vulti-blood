@@ -48,6 +48,8 @@ FAULTS = {
     'local-short-malformed': ('session.blood', 'if sealed.len() < LOCAL_OVERHEAD { fail .Decrypt }', 'if sealed.len() < LOCAL_OVERHEAD { fail .Malformed }', 'session', 'this_disk_and_proofs'),
     'proof-prefix': ('session.blood', 'std.crypto.ct_eq(u.cosign_proof(request), proof)', 'proof.len() <= 32 && std.crypto.ct_eq(u.cosign_proof(request)[0..proof.len()], proof)', 'session', 'this_disk_and_proofs'),
     'retire-context': ('session.blood', 'b"vulti/retire/v3"', 'b"vulti/retire/v2"', 'session', 'retirements'),
+    'seal3-point-malformed': ('seam.blood', '.BadPoint => vault.Error.BadPoint.code(),', '.BadPoint => vault.Error.Malformed.code(),', 'session', 'records'),
+    'seal3-label': ('seal3.blood', 'b"vulti/seal/v3"', 'b"vulti/seal/v2"', 'session', 'records'),
     'authored-without-tag': ('session.blood', '        let .Some(tag) = record.auth else { fail .Decrypt }\n        u.verify(record.body, tag)?\n', '        if record.auth is .Some(tag) { u.verify(record.body, tag)? }\n', 'session', 'authored'),
 }
 

@@ -55,4 +55,10 @@ for f in params field poly mldsa; do
     sed -e 's/^namespace mldsa$/namespace vault.pqid.mldsa/' blood/mldsa/$f.blood | put blood/mldsa/$f.blood $d/mldsa_$f.blood
 done
 sed -e 's/^namespace pqid$/namespace vault.pqid/' -e 's/pqid\.mldsa\./vault.pqid.mldsa./g' blood/pqid/pqid.blood | put blood/pqid/pqid.blood $d/pqid.blood
+# seal3, on the P-384, the errors, the random bytes and the HKDF above.
+sed -e 's/^namespace seal3$/namespace vault.seal3/' -e '/^ *\/\//!s/\bseal3\.shares\./vault.shares./g; /^ *\/\//!s/\bseal3\.xchacha\./vault.xchacha./g; /^ *\/\//!s/\bseal3\.mlkem\./vault.seal3.mlkem./g' \
+    blood/seal3/seal3.blood | put blood/seal3/seal3.blood $d/seal3.blood
+for f in params field poly kpke mlkem; do
+    sed -e 's/^namespace mlkem$/namespace vault.seal3.mlkem/' blood/mlkem/$f.blood | put blood/mlkem/$f.blood $d/mlkem_$f.blood
+done
 exit $bad
