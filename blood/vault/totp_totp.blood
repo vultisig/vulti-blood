@@ -133,8 +133,8 @@ pub fn Totp.code_at(t: Totp, unix_seconds: u64) -> Code fails { Error } {
     }
 
     let counter = unix_seconds / period
-    let msg = std.bytes.Bytes.with_capacity(8)
-    msg.push_u64_be(counter)
+    let msg: [u8; 8] = [0; 8]
+    std.bytes.store_u64_be_slice(mut msg, 0, counter)
     let mac: [u8; 64] = [0; 64]
     defer std.mem.volatile_zero(mut mac)
     let code = match t.algorithm {
@@ -165,11 +165,11 @@ pub fn Totp.piece_for(t: Totp, x: u8, key: [u8; 32]) -> Totp fails { Error } {
     if x == 0 || t.piece != 0 { fail .BadOtpauth }
     let secret = decode_secret(t.secret)?
     defer secret.zeroize()
-    let coeffs = coefficients(key, secret)
-    defer coeffs.zeroize()
-    let piece: Vec<u8> = Vec.with_capacity(secret.len())
+    // The coefficients, then the piece in their place.
+    let piece = coefficients(key, secret)
     defer piece.zeroize()
-    for i in 0..secret.len() { piece.push(secret[i] ^ gf_mul(coeffs[i], x)) }
+    gf_mul_all(mut piece, x)
+    for i in 0..secret.len() { piece[i] = piece[i] ^ secret[i] }
     t.with_secret(encode_secret(piece), x)
 }
 
@@ -193,11 +193,12 @@ pub fn Totp.join(a: Totp, b: Totp) -> Totp fails { Error } {
     defer y2.zeroize()
     if y1.len() != y2.len() { fail .BadOtpauth }
     // f(0) = (y1*x2 + y2*x1) / (x1 + x2), with + = xor.
-    let inv = gf_inv(x1 ^ x2)
-    let secret: Vec<u8> = Vec.with_capacity(y1.len())
-    defer secret.zeroize()
-    for i in 0..y1.len() { secret.push(gf_mul(gf_mul(y1[i], x2) ^ gf_mul(y2[i], x1), inv)) }
-    a.with_secret(encode_secret(secret), 0)
+    // In y1's place.
+    gf_mul_all(mut y1, x2)
+    gf_mul_all(mut y2, x1)
+    for i in 0..y1.len() { y1[i] = y1[i] ^ y2[i] }
+    gf_mul_all(mut y1, gf_inv(x1 ^ x2))
+    a.with_secret(encode_secret(y1), 0)
 }
 
 /// This code with another secret. Field by field: `..t.clone()` would make a
@@ -244,8 +245,8 @@ fn coefficients(key: [u8; 32], secret: [u8]) -> Vec<u8> {
     while out.len() < secret.len() {
         let m = std.crypto.HmacSha256.new(key)
         m.update("vulti/code-piece/v1")
-        let n = std.bytes.Bytes.with_capacity(4)
-        n.push_u32_be(block)
+        let n: [u8; 4] = [0; 4]
+        std.bytes.store_u32_be_slice(mut n, 0, block)
         m.update(n)
         m.update(secret)
         let mac = m.finish()
@@ -270,6 +271,37 @@ fn gf_mul(a: u8, b: u8) -> u8 {
         y = y >> 1
     }
     p
+}
+
+const LOW7: u64 = 0x7f7f7f7f7f7f7f7f
+const ONES: u64 = 0x0101010101010101
+
+/// `gf_mul(b[i], x)` in the place of each `b[i]`, eight at a time. Constant
+/// time in the bytes; `x` is public (a device's number, or made from two) and
+/// the compiler does branch on it.
+@overflow(wrap)
+fn gf_mul_all(mut b: [u8], x: u8) {
+    let at: u64 = 0
+    while at < b.len() {
+        let n = if b.len() - at >= 8 { 8 } else { b.len() - at }
+        let a: u64 = 0
+        if n == 8 {
+            a = std.bytes.load_u64_le(b, at)
+        } else {
+            for i in 0..n { a = a | (b[at + i].to_u64() << (8 * i)) }
+        }
+        let p: u64 = 0
+        for bit in 0..8u64 {
+            p = p ^ (a & 0u64.wrapping_sub((x.to_u64() >> bit) & 1))
+            a = ((a & LOW7) << 1) ^ (((a >> 7) & ONES) * 0x1b)
+        }
+        if n == 8 {
+            std.bytes.store_u64_le_slice(mut b, at, p)
+        } else {
+            for i in 0..n { b[at + i] = ((p >> (8 * i)) & 255).to_u8() }
+        }
+        at = at + n
+    }
 }
 
 /// a^254 = a^-1 for a != 0.
@@ -339,7 +371,45 @@ fn letter(c: std.text.Char, from: Source) -> Option<u8> {
 /// bits that make no whole byte at the end are dropped.
 fn decode_secret(secret: str) -> Vec<u8> fails { Error } { decode_letters(secret, .Stored)? }
 
+/// The five bits of a base32 letter; 255 for any other byte.
+fn bits_of(l: u8) -> u8 {
+    if l >= 'A' && l <= 'Z' {
+        l - 'A'
+    } else if l >= '2' && l <= '7' {
+        l - '2' + 26
+    } else {
+        255
+    }
+}
+
+/// What comes at once when `secret` is as new codes are stored: upper-case
+/// letters and nothing else. None for any other text.
+fn decode_plain(secret: str) -> Option<Vec<u8>> {
+    let b: [u8] = secret
+    if b.len() < 2 { return .None }
+    let key: Vec<u8> = Vec.with_capacity(b.len() * 5 / 8)
+    let bits: u32 = 0
+    let held: u32 = 0
+    for c in b {
+        let value = bits_of(c)
+        if value == 255 {
+            key.zeroize()
+            return .None
+        }
+        bits = (bits << 5) | value.to_u32()
+        held += 5
+        if held >= 8 {
+            held -= 8
+            key.push((bits >> held).to_u8())
+            bits = bits & ((1u32 << held) - 1)
+        }
+    }
+    .Some(key)
+}
+
 fn decode_letters(secret: str, from: Source) -> Vec<u8> fails { Error } {
+    let plain = decode_plain(secret)
+    if move plain is .Some(key) { return key }
     // Room for all of it, so that it never moves and leaves a copy behind.
     let key: Vec<u8> = Vec.with_capacity(secret.len() * 5 / 8)
     errdefer key.zeroize()
@@ -347,14 +417,8 @@ fn decode_letters(secret: str, from: Source) -> Vec<u8> fails { Error } {
     let held: u32 = 0
     for c in secret.chars() {
         let .Some(l) = letter(c, from) else { continue }
-        let value: u8 = 0
-        if l >= 'A' && l <= 'Z' {
-            value = l - 'A'
-        } else if l >= '2' && l <= '7' {
-            value = l - '2' + 26
-        } else {
-            fail .BadOtpauth
-        }
+        let value = bits_of(l)
+        if value == 255 { fail .BadOtpauth }
         bits = (bits << 5) | value.to_u32()
         held += 5
         if held >= 8 {

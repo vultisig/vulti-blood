@@ -1,0 +1,10 @@
+| Fault | Mismatches: stored vectors, random cases |
+|---|---|
+| gf-polynomial | 751, 583 |
+| gf-seven-bits | 464, 396 |
+| gf-tail-left | 685, 527 |
+| piece-without-secret | 507, 293 |
+| join-other-way | 334, 290 |
+| block-not-counted | 76, 68 |
+| letter-off-by-one | 3295, 1885 |
+| plain-takes-any-byte | 1130, 622 |

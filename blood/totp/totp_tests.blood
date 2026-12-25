@@ -285,3 +285,24 @@ test "base32: a stored secret may have an odd length, not an odd letter" {
     assert dec("MZ") == "66"
     for bad in ["MZXW1", "0", "8", "M-Y", "É", "[", ""] { assert dec(bad) == "refused" }
 }
+
+test "gf_mul_all is gf_mul, whatever the length" {
+    for x in 0..256u32 {
+        let all: Vec<u8> = []
+        for a in 0..256u32 { all.push(a.to_u8()) }
+        gf_mul_all(mut all, x.to_u8())
+        for a in 0..256u64 { assert all[a] == gf_mul(a.to_u8(), x.to_u8()) }
+    }
+    for n in 0..25u64 {
+        let some: Vec<u8> = []
+        for i in 0..n { some.push((200 + i).to_u8()) }
+        gf_mul_all(mut some, 0x83)
+        for i in 0..n { assert some[i] == gf_mul((200 + i).to_u8(), 0x83) }
+    }
+}
+
+test "decode_plain reads what new codes hold, and only that" {
+    let .Some(k) = decode_plain("MZXW6YTBOI") else { assert false; return }
+    assert std.bytes.eq(k, "foobar")
+    for no in ["", "M", "mzxw6", "MZXW6 ", "MZXW6=", "MZXW1", "MZ-W6", "MZXé6"] { assert decode_plain(no).is_none() }
+}

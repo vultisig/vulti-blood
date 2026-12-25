@@ -1,0 +1,20 @@
+Differential, seed 53759: 5000000 cases (2117369 with no result)
+  code_at: 1749638 cases, 0 mismatches
+  fixed_value: 250676 cases, 0 mismatches
+  from_secret: 249530 cases, 0 mismatches
+  is_owner_marker: 249554 cases, 0 mismatches
+  join: 501153 cases, 0 mismatches
+  parse_otpauth: 1499745 cases, 0 mismatches
+  piece_for: 499704 cases, 0 mismatches
+test blood_matches_on_random_cases ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 32.95s
+Differential, seed 20251225: 5000000 cases (2116100 with no result)
+  code_at: 1751635 cases, 0 mismatches
+  fixed_value: 249817 cases, 0 mismatches
+  from_secret: 250126 cases, 0 mismatches
+  is_owner_marker: 250139 cases, 0 mismatches
+  join: 500384 cases, 0 mismatches
+  parse_otpauth: 1497470 cases, 0 mismatches
+  piece_for: 500429 cases, 0 mismatches
+test blood_matches_on_random_cases ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 35.93s
