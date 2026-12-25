@@ -1,0 +1,7 @@
+Package {
+    name: "maskprobe"
+    version: "0.1.0"
+    // EXPERIMENT (reports/crypto/passkey-scrub.md): what a marked function
+    // that compares a secret leaves in the mask registers. Not shipped.
+    ffi: Ffi { symbols: ["mp_same", "mp_ct", "mp_text", "mp_copy"] }
+}

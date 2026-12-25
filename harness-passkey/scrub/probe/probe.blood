@@ -1,0 +1,35 @@
+/// Marked functions that look at a secret `a` beside a guess `b` of the caller
+/// (EXPERIMENT; probe.c calls them and reads the mask registers).
+namespace maskprobe
+
+/// The ordinary comparison of bytes: a loop in line.
+@scrub
+@export("mp_same")
+pub fn mp_same(a: [u8], b: [u8]) -> i64 { if a == b { 1 } else { 0 } }
+
+/// The one for secrets.
+@scrub
+@export("mp_ct")
+pub fn mp_ct(a: [u8], b: [u8]) -> i64 { if std.crypto.ct_eq(a, b) { 1 } else { 0 } }
+
+/// The ordinary comparison of texts (a password, a key in hex): from 25 bytes
+/// on it is libc's memcmp.
+@scrub
+@export("mp_text")
+pub fn mp_text(a: [u8], b: [u8]) -> i64 {
+    let .Some(x) = text(a) else { return -1 }
+    let .Some(y) = text(b) else { return -1 }
+    if x == y { 1 } else { 0 }
+}
+
+fn text(b: [u8]) -> Option<str> { try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None } }
+
+/// No comparison: a copy of the secret, wiped.
+@scrub
+@export("mp_copy")
+pub fn mp_copy(a: [u8], b: [u8]) -> i64 {
+    let v: Vec<u8> = a.to_vec()
+    let n = v.len() + b.len()
+    std.Vec.zeroize(mut v)
+    n.to_i64()
+}

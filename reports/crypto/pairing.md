@@ -273,7 +273,8 @@ compared by their limbs, not encoded. The rest came with the primitives.
 
 **Back ends.** Everything was run with both, Blood's built-in LLVM and
 `BLOOD_RELEASE_CC=clang` (18.1.3), but the broken copies, which were run with
-the built-in one.
+the built-in one. Both as `--emit staticlib`; sha256 of the libraries
+`ea7e5c9a` and `4cfbeb53`.
 
 **Rerun after the last change:** both seeds, both back ends, each time the same
 6,011,175 comparisons and 1,252,840 refusals, 0 mismatches; the six pins; 33 of

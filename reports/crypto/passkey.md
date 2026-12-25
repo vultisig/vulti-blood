@@ -236,7 +236,8 @@ Not measured on their own: `public_key_spki` (the same work as the COSE key),
 `pick`, `identities`, `client_data_json`, `base64url`, `check_rp_id`.
 
 **Back end.** "Built-in" is Blood's own LLVM, the default; "clang" is
-`BLOOD_RELEASE_CC=clang` (18.1.3).
+`BLOOD_RELEASE_CC=clang` (18.1.3). Both as `--emit staticlib`; sha256 of the
+libraries `16a50af3` and `a536a309`, after the resync of `entry` `1fc81703` and `97b96a43`.
 
 **Rerun after the last change:** both seeds with both back ends, each time the
 same 2,862,409 comparisons and refusals, 0 mismatches; known answers 2 of 2;

@@ -5,9 +5,144 @@ vultisig/blood at aece3d4, built here and not changed, on `blood/passkey` as at
 952436e (p256 205e282, sjson 64951c1). Linux x86-64, one machine, with
 AVX-512. Nothing here ships and no cryptographer has reviewed it.
 
-**Read this first: repeated the same day on `vulti/all`, where the hole below
-is closed. The answer there is yes, with one change to the port: section "Second
-check". The rest is the first check, on `vulti/scrub` at aece3d4, as it was.**
+**Read this first. Three checks, the newest at the top. Where it stands
+(third check, 2026-12-25 15:30 UTC, `vulti/all` at fceb58a): marked passkey is
+under Rust's time in every operation and leaves nothing, with no change to the
+port but the marks (built-in LLVM; with clang too with 33 marks, not with 62). But this commit stopped clearing the mask registers, and in
+code that compares secret TEXT they hold a leak. Clear them again.**
+
+## Third check: `vulti/all` at fceb58a
+
+What changed there: std's tiny helpers are inlined again; a cheaper wrapper,
+which leaves k0 to k7 and the x87 registers alone; a warning that names unmarked
+callees. Built here (3 min 47 s, and 1 min 44 s for std), on `blood/passkey` as
+at 9b07136.
+
+### The mask registers do hold something about a secret
+
+The fork's reason for leaving them: "a bit for each byte compared, never the
+bytes". True, and it is the trouble. `scrub/probe` has four marked functions that
+get a secret and a guess; `probe.c` calls them with 200 secrets and one guess
+and reads k0 to k7 and the x87 registers at the return. 16 to 256 bytes:
+
+| Marked function | f5fd94b (cleared) | **fceb58a** | no mark, stock |
+|---|---|---|---|
+| **text `==` text** | nothing | **k1 says of up to 32 bytes, for each, whether the guess has it right: 200 of 200 secrets, at every length** | the same |
+| bytes `==` bytes (a loop in line) | nothing | nothing | nothing |
+| `std.crypto.ct_eq` | nothing | nothing | nothing |
+| a copy, wiped | nothing | nothing | nothing |
+
+- It comes from glibc's `__memcmp_evex_movbe`, to which `str` comparison goes: the
+  instruction `vpcmpnequb` writes the 32 bits into k1, and nothing overwrites
+  them. The guess's first and last 8 bytes were right in the test (from 32 bytes
+  on); it goes the same at 16 without.
+- What it is worth: whoever can choose the guess and read the registers later
+  (a signal frame, a context switch's save area, a crash dump, the next code to
+  run) learns every right byte at once, not only how many are right from the
+  front, which is what the time of such a comparison gives. Guesses of one
+  repeated character, one for each of the 95 printable ones, would spell out the
+  first 32 characters. Not tried end to end.
+- Such a comparison is a fault in the caller already: secrets are for `ct_eq`.
+  But `@scrub` is there to clear up after what a function did, and a password or
+  a key in hex is a `str`.
+- **x87 and MMX: nothing found**, here or in passkey; the library has no
+  instruction that writes them. Leaving them alone looks right.
+- **Advice:** clear k0 to k7 again whenever the body calls out, as is done for
+  zmm16 to zmm31: only libc writes them in a build for x86-64-v3. A build for
+  x86-64-v4 may use them itself, for spills too (`kmovq` holds 8 bytes of
+  anything); none was made.
+
+**Passkey is not touched by it.** `notes/regs_vary.py` makes the same call with six
+keys, all else the same, and names every register that is not the same each time
+at the return: general, zmm0 to zmm31, k0 to k7, st0 to st7. It looks for no known
+form, so a half word or a mask shows too. Five operations and three refused calls:
+
+| | Registers that vary with the key |
+|---|---|
+| no marks, built-in LLVM | 7 to 14 parts of registers in seven of the eight calls, none in `create` |
+| middle, few; both back ends | **none**, but rax after `assert`: the length of the answer, which the signature's DER sets |
+
+k0 and k1 are written during a call, to the same value whatever the key.
+
+### Left behind, and speed
+
+The 18 looks of the second check: middle 18 of 18, few 18, both back ends; few at
+`--opt s` 18. Medians of five runs of 7, load about 1.5; ratio to Rust.
+
+| Operation | stock | none | middle (62) | **few (33)** | clang: none | clang: middle | clang: few |
+|---|---|---|---|---|---|---|---|
+| `create` | 0.02 | 0.02 | 0.02 | **0.02** | 0.02 | 0.02 | 0.02 |
+| JSON read and written | 0.88 | 0.84 | 0.97 (0.97 to 0.98) | **0.87** (0.78 to 1.02) | 0.90 | 0.99 (0.98 to 1.26) | 0.90 |
+| COSE key | 0.56 | 0.55 | 0.56 | **0.58** | 0.56 | 0.55 | 0.57 |
+| `register` | 0.19 | 0.19 | 0.19 | **0.20** | 0.19 | 0.20 | 0.20 |
+| `assert` | 0.30 | 0.31 | 0.31 | **0.31** | 0.31 | 0.31 | 0.31 |
+| `folds`, 100 logins | 0.91 | 0.86 | 0.99 (0.95 to 1.01) | **0.87** (0.86 to 1.00) | 0.99 | **1.09** (1.04 to 1.15) | 0.99 (0.90 to 1.08) |
+
+- The fork's estimates for JSON and `folds` with marks, 0.96 and 0.91: measured
+  0.97 and 0.99 with 62 marks, 0.87 and 0.87 with 33. The helpers of the package's
+  own ("hex", second check) are no longer needed.
+- With both the fault of the build and the fixed cost gone, the marks cost
+  `assert` and `register` nothing that can be measured.
+- What clearing the masks when the body calls out would add was not measured
+  here. The second check, with a dearer wrapper that cleared them, had few at 0.92
+  for JSON and 0.90 for `folds` (with "hex").
+- few: both seeds, both back ends, 0 mismatches in 2,862,409 comparisons each;
+  valgrind: the same questions, none in a wrapper. The broken copies were not run
+  again on this commit.
+- The new loop wipes 64 bytes a turn from the top, so it can write up to 56 bytes
+  below the lowest address the body used. Dead stack, but if that lies in the
+  guard page the program would crash where the body did not. Read, not met.
+
+### The warning
+
+Tried by taking the mark off `sign_with` and forbidding its inlining: named,
+"passkey.p256.sign_with, called by passkey.p256.sign_prehash", and it is right: the
+nonce, r·d and z + r·d are then on the stack, whole. But it is one line of 29; the
+complete copy gets 28 (31 with 62 marks), of which all but a few never see a
+secret. A list that is never empty will not be read. A way to say "this one is
+all right" (a mark for "gets no secret") would let a clean build be silent.
+
+### seal's `deal` and `sum`
+
+`blood/seal` at 8c2c6ee (stock library `84b2676a`, as its report has it), marked by
+`scrub/mark_seal.py`: "middle" is scrub.md's list carried over to today's sources,
+"few" leaves out the small functions on scalars and polynomials. Medians of three
+runs, built-in LLVM; ratio to Rust.
+
+| | stock | none | middle | few |
+|---|---|---|---|---|
+| inside the library: `deal`, 2 of 3 | 0.75 | 0.74 | **0.85** | **0.76** |
+| `deal`, 3 of 5 | 0.75 | 0.75 | **0.81** | **0.76** |
+| `sum`, 2 parts | 0.30 | 0.31 | **0.52** | **0.52** |
+| `Scalar::random` | 0.78 | 0.78 | **1.48** | 0.78 |
+| through the C export: `deal`, 2 of 3; 3 of 5 | 1.71; 1.20 | 1.72; 1.20 | 2.17; 1.45 | 2.14; 1.39 |
+| `sum`, 2 parts | 10.2 | 9.5 | 14.5 | 14.6 |
+| `seal`, `open_with_secret`, 32 bytes | 0.49, 0.50 | 0.47, 0.51 | 0.51, 0.51 | 0.50, 0.51 |
+
+- So the fork's +26% and +74% are real (here +26% and +53% through the export),
+  but they are of calls of 0.4 and 0.03 µs in Rust, whose C call alone costs
+  more than that. A caller inside Blood stays under Rust's time, except
+  `random_scalar`, which should not carry a mark of its own.
+- Residue (`secrets residue`): middle leaves nothing but k_me after `reshare_part`,
+  whose export is not in scrub.md's list; few also 8 bytes of a coefficient after
+  `deal`. So for `deal` the small functions do need their marks.
+- Only speed and residue were run on these copies, not the differential.
+
+### Which library was which
+
+Every library of the three checks, and of `passkey.md` and `pairing.md`, was built
+with `--emit staticlib`, never as a cdylib, so "both back ends" are two back ends.
+sha256 of the .a, first 8 digits, built-in / clang, and all pairs differ; the same
+source built again gives the same hash (tried with stock passkey).
+
+| | built-in | clang |
+|---|---|---|
+| passkey, stock, 9b07136 | 1fc81703 | 97b96a43 |
+| passkey, stock, 952436e | 16a50af3 | a536a309 |
+| pairing, stock, 9b07136 | ea7e5c9a | 4cfbeb53 |
+| first check, middle, before the resync / after | 02fdf48c / 85b7ee72 | e796ba98 / e13e9a12 |
+| second check: none; middle; few; few, hex | 05c8290b; ed53ab73; 21fb8bef; 2ec95155 | 4d10b70d; 63b4fcdc; d91e0fc4; cc72c1f6 |
+| third check: none; middle; few | bab0b3e7; 93c7032f; 8707b0b6 | 2dce5fd7; c9529e75; 713a5e0d |
 
 ## Second check: `vulti/all` at f5fd94b
 
