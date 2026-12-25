@@ -43,7 +43,7 @@ four libraries: passes.
 
 **The extra branches of clang**, read one by one: in `sign_prehash` nine
 tests of the runtime's flag word after a wipe (`test [rcx], rdx`), which the
-built-in back end has once and clang unrolls, and one more test of a call's
+built-in back end has twice and clang unrolls, and one more test of a call's
 error answer; in `mul` and `mul_base` the place of a digit computed with
 branches (`cmp ecx, 0x3f`, `cmp r12, 0x10`) where the built-in back end
 uses a mask; in the hashing functions, the length of a copy. None reads a
