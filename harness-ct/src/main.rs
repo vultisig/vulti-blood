@@ -345,6 +345,10 @@ mod port {
         let key = || vec![(0, 0..N)];
         #[allow(unused_mut)]
         let mut v = vec![
+            // What the way through C costs: refused for its length, and on
+            // Rust's side nothing at all.
+            Op { name: "c_call_alone", bufs: vec![d[1..].to_vec()], secret: vec![], needles: vec![],
+                call: |s, b| run(side!(s, blood::scalar_type(ADD, &b[0], &b[0]), Err(1))) },
             Op { name: "scalar_mul", bufs: vec![d.clone(), k.clone()], secret: vec![(0, 0..N), (1, 0..N)], needles: forms(KEY, &d),
                 call: |s, b| run(side!(s, blood::scalar(MUL, &b[0], &b[1]), rust::scalar(MUL, &b[0], &b[1]))) },
             Op { name: "scalar_invert", bufs: vec![d.clone()], secret: key(), needles: forms(KEY, &d),

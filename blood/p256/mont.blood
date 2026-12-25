@@ -151,40 +151,6 @@ pub fn mneg(a: [u64; 4], md: Modulus) -> [u64; 4] {
     msub(z, a, md)
 }
 
-/// a * b / R mod m (Montgomery, coarsely integrated operand scanning), for
-/// b < m and any a: the product of two numbers in Montgomery form, in
-/// Montgomery form.
-@overflow(wrap)
-pub fn mmul(a: [u64; 4], b: [u64; 4], md: Modulus) -> [u64; 4] {
-    let t: [u64; 4] = [0; 4]
-    // The limb above t.
-    let top: u64 = 0
-    for i in 0..N {
-        let ai = a[i]
-        let c: u64 = 0
-        for j in 0..N {
-            let (lo, hi) = mac(t[j], ai, b[j], c)
-            t[j] = lo
-            c = hi
-        }
-        let (s, k1) = std.u64.carrying_add(top, c, false)
-        let q = t[0] * md.n0
-        let (_, c0) = mac(t[0], q, md.m[0], 0)
-        c = c0
-        for j in 1..N {
-            let (lo, hi) = mac(t[j], q, md.m[j], c)
-            t[j - 1] = lo
-            c = hi
-        }
-        let (s2, k2) = std.u64.carrying_add(s, c, false)
-        t[N - 1] = s2
-        let (k, _) = std.u64.carrying_add(0, 0, k1)
-        let (kk, _) = std.u64.carrying_add(k, 0, k2)
-        top = kk
-    }
-    reduce_once(t, top, md)
-}
-
 pub fn msqr(a: [u64; 4], md: Modulus) -> [u64; 4] { mmul(a, a, md) }
 
 /// The eight limbs of a product, divided by 2^256 mod p: `mmul`'s reduction
@@ -292,34 +258,43 @@ pub fn fp_sqr(a: [u64; 4]) -> [u64; 4] {
     fp_reduce(l0, l1, l2, l3, h0, h1, h2, h3)
 }
 
-/// (t + q n) / 2^64 for the four limbs t, q being what clears the lowest.
+/// (t + q m) / 2^64 for the four limbs t, q being what clears the lowest.
 @inline(always)
 @overflow(wrap)
-fn fq_fold(t0: u64, t1: u64, t2: u64, t3: u64) -> (u64, u64, u64, u64) {
-    let q = t0 * FQ.n0
-    let (_, c0) = mac(t0, q, FQ.m[0], 0)
-    let (r0, c1) = mac(t1, q, FQ.m[1], c0)
-    let (r1, c2) = mac(t2, q, FQ.m[2], c1)
-    let (r2, r3) = mac(t3, q, FQ.m[3], c2)
+fn fold(t0: u64, t1: u64, t2: u64, t3: u64, md: Modulus) -> (u64, u64, u64, u64) {
+    let q = t0 * md.n0
+    let (_, c0) = mac(t0, q, md.m[0], 0)
+    let (r0, c1) = mac(t1, q, md.m[1], c0)
+    let (r1, c2) = mac(t2, q, md.m[2], c1)
+    let (r2, r3) = mac(t3, q, md.m[3], c2)
     (r0, r1, r2, r3)
 }
 
-/// `mmul` for n: a b / 2^256 mod n, for b < n and any a.
-@inline(never)
+/// a * b / R mod m (Montgomery), for b < m and any a: the product of two
+/// numbers in Montgomery form, in Montgomery form.
+@inline(always)
 @overflow(wrap)
-pub fn fq_mul(a: [u64; 4], b: [u64; 4]) -> [u64; 4] {
+fn mont_mul(a: [u64; 4], b: [u64; 4], md: Modulus) -> [u64; 4] {
     let (l0, l1, l2, l3, h0, h1, h2, h3) = wide_mul(a, b)
-    let (a0, a1, a2, a3) = fq_fold(l0, l1, l2, l3)
-    let (b0, b1, b2, b3) = fq_fold(a0, a1, a2, a3)
-    let (c0, c1, c2, c3) = fq_fold(b0, b1, b2, b3)
-    let (d0, d1, d2, d3) = fq_fold(c0, c1, c2, c3)
+    let (a0, a1, a2, a3) = fold(l0, l1, l2, l3, md)
+    let (b0, b1, b2, b3) = fold(a0, a1, a2, a3, md)
+    let (c0, c1, c2, c3) = fold(b0, b1, b2, b3, md)
+    let (d0, d1, d2, d3) = fold(c0, c1, c2, c3, md)
     let (r0, k0) = std.u64.carrying_add(h0, d0, false)
     let (r1, k1) = std.u64.carrying_add(h1, d1, k0)
     let (r2, k2) = std.u64.carrying_add(h2, d2, k1)
     let (r3, k3) = std.u64.carrying_add(h3, d3, k2)
     let (top, _) = std.u64.carrying_add(0, 0, k3)
-    reduce_once([r0, r1, r2, r3], top, FQ)
+    reduce_once([r0, r1, r2, r3], top, md)
 }
+
+/// `mont_mul` for either modulus.
+@inline(never)
+pub fn mmul(a: [u64; 4], b: [u64; 4], md: Modulus) -> [u64; 4] { mont_mul(a, b, md) }
+
+/// `mmul` for n: a b / 2^256 mod n, for b < n and any a.
+@inline(never)
+pub fn fq_mul(a: [u64; 4], b: [u64; 4]) -> [u64; 4] { mont_mul(a, b, FQ) }
 
 /// Into Montgomery form: a R mod m, for any a below R.
 pub fn to_mont(a: [u64; 4], md: Modulus) -> [u64; 4] { mmul(a, md.r2, md) }
