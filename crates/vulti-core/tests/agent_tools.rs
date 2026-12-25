@@ -993,3 +993,93 @@ fn a_login_that_was_not_offered_is_not_picked() {
     let gone = w.refused("vulti_arm_fill", json!({"rotation_id": r, "form": "login"}));
     assert_eq!(gone, "No such rotation.");
 }
+
+// ------------------------------------------------------------- the listing
+
+/// Counts of every allowed login, then a page of those asked for, worst first.
+#[test]
+fn a_big_vault_is_listed_worst_first_a_page_at_a_time() {
+    const DAY: u64 = 86_400;
+    let now = 1_700_000_000;
+    let one = |i: u64| {
+        let host = match i % 2 {
+            0 => format!("s{i}.example"),
+            _ => format!("github{i}.com"),
+        };
+        // Every third weak (and unlike the rest), every fifth old.
+        let password = match i % 3 {
+            0 => format!("abc{i}"),
+            _ => format!("xK9#mQ2$vL{i:03}pR7&wZ4!"),
+        };
+        let age = if i % 5 == 0 { 800 + i } else { i % 5 };
+        let mut e = login(&format!("id{i:03}"), &host, "me", &password);
+        (e.created_at, e.updated_at) = (now - age * DAY, now - age * DAY);
+        e.label = if i % 4 == 0 {
+            "finance".into()
+        } else {
+            String::new()
+        };
+        e
+    };
+    let mut w = World::new((0..230).map(one).collect());
+    w.allow = Some(vec!["id000"]);
+    w.tool("vulti_request_access", json!({"reason": "x"}));
+    let all: Vec<&'static str> = (0..230)
+        .map(|i| &*Box::leak(format!("id{i:03}").into_boxed_str()))
+        .collect();
+    let first = w.access(&all);
+    let count = |f: &dyn Fn(u64) -> bool| (0..230).filter(|&i| f(i)).count();
+    let (weak, old) = (count(&|i| i % 3 == 0), count(&|i| i % 5 == 0));
+    let counts = &first["counts"];
+    assert_eq!(counts["allowed"], 230);
+    assert_eq!(
+        (&counts["weak"], &counts["old"]),
+        (&json!(weak), &json!(old))
+    );
+    assert_eq!(counts["fine"], count(&|i| i % 3 != 0 && i % 5 != 0));
+
+    let ids = |r: &Value| -> Vec<String> {
+        let rows = r["logins"].as_array().unwrap().iter();
+        rows.map(|l| l["login_id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let list = |w: &mut World, args: Value| w.tool("vulti_list_logins", args);
+    let page = list(&mut w, json!({}));
+    assert_eq!((ids(&page).len(), &page["next_offset"]), (50, &json!(50)));
+    // Weak and old, the oldest password first.
+    assert_eq!(&ids(&page)[..2], ["id225", "id210"]);
+    let problems = |l: &Value| {
+        let on = ["weak", "reused", "old"].iter().filter(|k| l[**k] == true);
+        on.count()
+    };
+    let shown: Vec<usize> = page["logins"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(problems)
+        .collect();
+    assert!(shown.windows(2).all(|w| w[0] >= w[1]));
+
+    let mut seen = Vec::new();
+    let mut offset = json!(0);
+    while !offset.is_null() {
+        let r = list(&mut w, json!({"offset": offset, "limit": 60}));
+        seen.extend(ids(&r));
+        offset = r["next_offset"].clone();
+    }
+    seen.sort();
+    assert_eq!(seen, all, "every login once");
+    let most = list(&mut w, json!({"limit": 5000}));
+    assert_eq!(ids(&most).len(), 200);
+
+    let git = list(&mut w, json!({"site": " GitHub ", "problem": "weak"}));
+    assert_eq!(git["matching"], count(&|i| i % 2 == 1 && i % 3 == 0));
+    let finance = list(&mut w, json!({"label": "Finance"}));
+    assert_eq!(finance["matching"], count(&|i| i % 4 == 0));
+    let none = list(&mut w, json!({"label": "none"}));
+    assert_eq!(none["matching"], count(&|i| i % 4 != 0));
+    assert_eq!(
+        w.refused("vulti_list_logins", json!({"problem": "bad"})),
+        "problem is any, weak, reused or old"
+    );
+}
