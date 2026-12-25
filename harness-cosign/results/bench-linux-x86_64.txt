@@ -1,8 +1,25 @@
+Blood's built-in LLVM back end (what the harness builds)
+
 step                         Blood us    Rust us   ratio
-enroll_part                      59.1       18.5    3.19
-enroll_finish                  1249.9     1576.4    0.79
-with_cosigner                   908.2     1144.7    0.79
-seal_part                       409.5      427.0    0.96
-open_part (with the key)        288.6      294.9    0.98
-prove_holds                     619.5      807.2    0.77
-verify_holds                   1088.9     1528.2    0.71
+enroll_part                      10.6       23.2    0.46
+enroll_finish                   697.5     1911.8    0.36
+with_cosigner                   565.7     1059.7    0.53
+without_cosigner                  4.3       10.5    0.41
+next_id                           2.8        5.7    0.50
+seal_part                       160.7      298.1    0.54
+open_part (with the key)        173.1      191.3    0.91
+prove_holds                      69.4      549.4    0.13
+verify_holds                    332.5     1007.6    0.33
+
+BLOOD_RELEASE_CC=clang
+
+step                         Blood us    Rust us   ratio
+enroll_part                       9.6       18.3    0.53
+enroll_finish                   631.3     1586.0    0.40
+with_cosigner                   453.4      843.6    0.54
+without_cosigner                  3.4        8.2    0.41
+next_id                           2.2        4.5    0.48
+seal_part                       129.3      252.3    0.51
+open_part (with the key)        187.5      208.2    0.90
+prove_holds                      75.7      611.1    0.12
+verify_holds                    354.5     1175.2    0.30

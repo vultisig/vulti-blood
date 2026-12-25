@@ -1,49 +1,17 @@
 blood enroll_part: ran; 0 places, 0 times
 blood seal_part: ran; 3 places, 3 times
-    branch at +0x215 in cosign_cosign.seam.vco_seal_part < vco_seal_part < vco_cosign::blood::seal_part < secrets::call
-    branch at +0xc0a in cosign_cosign.seal.times < cosign_cosign.seam.vco_seal_part < vco_seal_part < vco_cosign::blood::seal_part
-    branch at +0xc0a in cosign_cosign.seal.times < cosign_cosign.seam.vco_seal_part < vco_seal_part < vco_cosign::blood::seal_part
+    branch at +0x225 in cosign_cosign.seam.vco_seal_part < vco_seal_part < vco_cosign::blood::seal_part < secrets::call
+    branch at +0x136f in cosign_cosign.seal.times < cosign_cosign.seam.vco_seal_part < vco_seal_part < vco_cosign::blood::seal_part
+    branch at +0x136f in cosign_cosign.seal.times < cosign_cosign.seam.vco_seal_part < vco_seal_part < vco_cosign::blood::seal_part
 blood prove_holds: ran; 4 places, 4 times
-    branch at +0x25d in cosign_cosign.seam.vco_prove_holds < vco_prove_holds < secrets::call < secrets::main
-    branch at +0x6d9 in cosign_cosign.seam.vco_prove_holds < vco_prove_holds < secrets::call < secrets::main
-    branch at +0x2f in cosign_cosign.shares.p384.encode < cosign_cosign.holds_challenge < cosign_cosign.seam.vco_prove_holds < vco_prove_holds
-    branch at +0x2f in cosign_cosign.shares.p384.encode < cosign_cosign.shares.c384.put_public_json < cosign_cosign.HoldsShare.to_json < cosign_cosign.seam.vco_prove_holds
-rust enroll_part: ran; 3 places, 162 times
-    branch at +0x517 in <p384::arithmetic::scalar::Scalar as serde_core::ser::Serialize>::serialize::<&mut serde_json::ser::Serializer<&mut alloc::vec::Vec<u8>>> < <vulti_core::cosign::EnrollPart as serde_core::ser::Serialize>::serialize::<&mut serde_json::ser::Serializer<&mut alloc::vec::Vec<u8>>> < vco_cosign::rust::enroll_part < secrets::call
-    address at +0x44 in serde_json::ser::format_escaped_str_contents::<&mut alloc::vec::Vec<u8>, serde_json::ser::CompactFormatter> < <<&mut serde_json::ser::Serializer<_, _> as serde_core::ser::Serializer>::collect_str::Adapter<&mut alloc::vec::Vec<u8>, serde_json::ser::CompactFormatter> as core::fmt::Write>::write_str < <base16ct::display::HexDisplay as core::fmt::UpperHex>::fmt < core::fmt::write
-    branch at +0xd1 in <p256::arithmetic::scalar::Scalar as serde_core::ser::Serialize>::serialize::<&mut serde_json::ser::Serializer<&mut alloc::vec::Vec<u8>>> < <vulti_core::cosign::EnrollPart as serde_core::ser::Serialize>::serialize::<&mut serde_json::ser::Serializer<&mut alloc::vec::Vec<u8>>> < vco_cosign::rust::enroll_part < secrets::call
-rust seal_part: ran; 6 places, 6 times
-    branch at +0x3d8 in vco_cosign::rust::seal_part < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
-    branch at +0x171 in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_affine < vco_cosign::rust::seal_part < secrets::call < secrets::main
-    branch at +0x171 in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_affine < vco_cosign::rust::seal_part < secrets::call < secrets::main
-    branch at +0xe9 in vulti_core::group::enc < vulti_core::seal::cipher < vco_cosign::rust::seal_part < secrets::call
-    branch at +0xe9 in vulti_core::group::enc < vulti_core::seal::cipher < vco_cosign::rust::seal_part < secrets::call
-    branch at +0xe9 in vulti_core::group::enc < vco_cosign::rust::seal_part < secrets::call < secrets::main
-rust prove_holds: ran; 8 places, 297 times
-    branch at +0x160 in <primefield::monty::MontyFieldElement<p384::arithmetic::scalar::ScalarParams, 6> as ff::Field>::try_random::<vco_cosign::rust::Given> < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
-    branch at +0x2bf in <p384::NistP384 as vulti_core::group::VaultCurve>::public < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
-    branch at +0x112 in <p384::NistP384 as vulti_core::group::VaultCurve>::encode < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
-    address at +0x11b in <p384::NistP384 as vulti_core::group::VaultCurve>::encode < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
-    branch at +0x154 in <elliptic_curve::public_key::PublicKey<p384::NistP384> as serde_core::ser::Serialize>::serialize::<&mut serde_json::ser::Serializer<&mut alloc::vec::Vec<u8>>> < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
-    address at +0x161 in <elliptic_curve::public_key::PublicKey<p384::NistP384> as serde_core::ser::Serialize>::serialize::<&mut serde_json::ser::Serializer<&mut alloc::vec::Vec<u8>>> < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
-    address at +0x44 in serde_json::ser::format_escaped_str_contents::<&mut alloc::vec::Vec<u8>, serde_json::ser::CompactFormatter> < <<&mut serde_json::ser::Serializer<_, _> as serde_core::ser::Serializer>::collect_str::Adapter<&mut alloc::vec::Vec<u8>, serde_json::ser::CompactFormatter> as core::fmt::Write>::write_str < <base16ct::display::HexDisplay as core::fmt::UpperHex>::fmt < core::fmt::write
-    branch at +0x517 in <p384::arithmetic::scalar::Scalar as serde_core::ser::Serialize>::serialize::<&mut serde_json::ser::Serializer<&mut alloc::vec::Vec<u8>>> < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
+    branch at +0x251 in cosign_cosign.seam.vco_prove_holds < vco_prove_holds < secrets::call < secrets::main
+    branch at +0x6e3 in cosign_cosign.seam.vco_prove_holds < vco_prove_holds < secrets::call < secrets::main
+    branch at +0x2a in cosign_cosign.shares.p384.encode < cosign_cosign.holds_challenge < cosign_cosign.seam.vco_prove_holds < vco_prove_holds
+    branch at +0x2a in cosign_cosign.shares.p384.encode < cosign_cosign.shares.c384.put_public_json < cosign_cosign.HoldsShare.to_json < cosign_cosign.seam.vco_prove_holds
 
 Distinct places:
-  blood: branch at +0x215 in cosign_cosign.seam.vco_seal_part  [seal_part]
-  blood: branch at +0x25d in cosign_cosign.seam.vco_prove_holds  [prove_holds]
-  blood: branch at +0x2f in cosign_cosign.shares.p384.encode  [prove_holds]
-  blood: branch at +0x6d9 in cosign_cosign.seam.vco_prove_holds  [prove_holds]
-  blood: branch at +0xc0a in cosign_cosign.seal.times  [seal_part]
-  rust: address at +0x11b in <p384::NistP384 as vulti_core::group::VaultCurve>::encode  [prove_holds]
-  rust: address at +0x161 in <elliptic_curve::public_key::PublicKey<p384::NistP384> as serde_core::ser::Serialize>::serialize::<&mut serde_json::ser::Serializer<&mut alloc::vec::Vec<u8>>>  [prove_holds]
-  rust: address at +0x44 in serde_json::ser::format_escaped_str_contents::<&mut alloc::vec::Vec<u8>, serde_json::ser::CompactFormatter>  [enroll_part, prove_holds]
-  rust: branch at +0x112 in <p384::NistP384 as vulti_core::group::VaultCurve>::encode  [prove_holds]
-  rust: branch at +0x154 in <elliptic_curve::public_key::PublicKey<p384::NistP384> as serde_core::ser::Serialize>::serialize::<&mut serde_json::ser::Serializer<&mut alloc::vec::Vec<u8>>>  [prove_holds]
-  rust: branch at +0x160 in <primefield::monty::MontyFieldElement<p384::arithmetic::scalar::ScalarParams, 6> as ff::Field>::try_random::<vco_cosign::rust::Given>  [prove_holds]
-  rust: branch at +0x171 in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_affine  [seal_part]
-  rust: branch at +0x2bf in <p384::NistP384 as vulti_core::group::VaultCurve>::public  [prove_holds]
-  rust: branch at +0x3d8 in vco_cosign::rust::seal_part  [seal_part]
-  rust: branch at +0x517 in <p384::arithmetic::scalar::Scalar as serde_core::ser::Serialize>::serialize::<&mut serde_json::ser::Serializer<&mut alloc::vec::Vec<u8>>>  [enroll_part, prove_holds]
-  rust: branch at +0xd1 in <p256::arithmetic::scalar::Scalar as serde_core::ser::Serialize>::serialize::<&mut serde_json::ser::Serializer<&mut alloc::vec::Vec<u8>>>  [enroll_part]
-  rust: branch at +0xe9 in vulti_core::group::enc  [seal_part]
+  blood: branch at +0x136f in cosign_cosign.seal.times  [seal_part]
+  blood: branch at +0x225 in cosign_cosign.seam.vco_seal_part  [seal_part]
+  blood: branch at +0x251 in cosign_cosign.seam.vco_prove_holds  [prove_holds]
+  blood: branch at +0x2a in cosign_cosign.shares.p384.encode  [prove_holds]
+  blood: branch at +0x6e3 in cosign_cosign.seam.vco_prove_holds  [prove_holds]

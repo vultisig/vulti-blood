@@ -91,13 +91,16 @@ pub fn enroll_part(share: cosign.shares.s384.KeyShare, participants: [u8], new_i
     defer mk.wipe()
     let lowest: u8 = 255
     for i in 0..participants.len() { if participants[i] < lowest { lowest = participants[i] } }
-    if share.id != lowest {
-        mx = mx.neg()
-        mk = mk.neg()
-    }
     let lx = cosign.shares.c384.lagrange_at(share.id, participants, new_id)?
     let lk = cosign.shares.c256.lagrange_at(share.id, participants, new_id)?
-    EnrollPart { from: share.id, epoch: share.public.epoch, x: lx.mul(secret).add(mx), k: lk.mul(k_me).add(mk) }
+    // Subtracted, not negated and added as in Rust: the same number, and no
+    // negated mask left on the way.
+    let low = share.id == lowest
+    EnrollPart {
+        from: share.id, epoch: share.public.epoch,
+        x: if low { lx.mul(secret).add(mx) } else { lx.mul(secret).sub(mx) },
+        k: if low { lk.mul(k_me).add(mk) } else { lk.mul(k_me).sub(mk) },
+    }
 }
 
 /// The co-signer's side: its share from the two parts. `public` must come
@@ -118,7 +121,7 @@ pub fn enroll_finish(new_id: u8, public: cosign.shares.s384.PublicShares, parts:
         k = k.add(parts[i].k)
     }
     let expected = public.verification_share_at(new_id)?
-    if !cosign.shares.c384.same(cosign.shares.c384.times(cosign.shares.c384.generator(), x), cosign.shares.c384.point(expected)) {
+    if !cosign.shares.c384.same(cosign.shares.c384.times_base(x), cosign.shares.c384.point(expected)) {
         fail .BadShare { device: new_id }
     }
     let q = public.clone()
@@ -216,7 +219,7 @@ pub fn prove_holds(share: cosign.shares.s384.KeyShare, context: [u8]) -> HoldsSh
     defer secret.wipe()
     let w = cosign.shares.c384.random_scalar()?
     defer w.wipe()
-    let r = cosign.shares.c384.public(cosign.shares.c384.times(cosign.shares.c384.generator(), w))?
+    let r = cosign.shares.c384.public(cosign.shares.c384.times_base(w))?
     let c = holds_challenge(share.id, vs, r, context)
     HoldsShare { id: share.id, epoch: share.public.epoch, r, s: w.add(c.mul(secret)) }
 }
@@ -227,8 +230,8 @@ pub fn verify_holds(public: cosign.shares.s384.PublicShares, proof: HoldsShare, 
     if proof.epoch != public.epoch { fail cosign.shares.Error.EpochMismatch }
     let .Some(vs) = public.verification_shares.get(proof.id) else { fail Refused.BadPartial { device: proof.id } }
     let c = holds_challenge(proof.id, vs, proof.r, context)
-    let left = cosign.shares.c384.times(cosign.shares.c384.generator(), proof.s)
-    let right = cosign.shares.c384.add(cosign.shares.c384.point(proof.r), cosign.shares.c384.times(cosign.shares.c384.point(vs), c))
+    let left = cosign.shares.c384.times_base(proof.s)
+    let right = cosign.shares.c384.add(cosign.shares.c384.point(proof.r), cosign.shares.c384.times_public(cosign.shares.c384.point(vs), c))
     if !cosign.shares.c384.same(left, right) { fail Refused.BadPartial { device: proof.id } }
 }
 

@@ -1,6 +1,6 @@
-0 the mask added by both | places 1 | blood ['passed=2 failed=3'] | tampered 205/6271, enrollment 747/6811 | parts seen 3, tests failed 3
+0 the mask added by both | places 2 | blood ['passed=2 failed=3'] | tampered 205/6271, enrollment 747/6811 | parts seen 3, tests failed 3
 1 the higher id adds | places 1 | blood ['passed=5 failed=0'] | tampered 403/6271, enrollment 1494/6978 | parts seen 3, tests failed 3
-2 k not masked | places 1 | blood ['passed=5 failed=0'] | tampered 403/6271 | parts seen 2, tests failed 3
+2 k not masked | places 1 | blood ['passed=4 failed=1'] | tampered 198/6271 | parts seen 2, tests failed 3
 3 both masks under one label | places 1 | blood ['passed=5 failed=0'] | tampered 403/6271 | parts seen 2, tests failed 3
 4 the share not checked against the members | places 1 | blood ['passed=4 failed=1'] | tampered 339/6271 | parts seen 3, tests failed 1
 5 epoch of a part not checked | places 1 | blood ['passed=4 failed=1'] | tampered 115/6271 | parts seen 3, tests failed 1

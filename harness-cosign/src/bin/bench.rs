@@ -1,14 +1,38 @@
 //! Median time of each step, Blood against Rust, called through the same
-//! byte-level wrappers (so both read and write JSON too).
+//! byte-level wrappers (so both read and write JSON too). SETS different keys
+//! and random streams, a new one each call, the same for both.
 use std::time::Instant;
 use vco_cosign::*;
 
-fn row(name: &str, b: &dyn Fn() -> bool, q: &dyn Fn() -> bool) {
-    let time = |f: &dyn Fn() -> bool| { let t = Instant::now(); for _ in 0..20 { assert!(f()) } t.elapsed().as_secs_f64() * 5e4 };
+const SETS: usize = 20;
+
+fn row(name: &str, sets: &[Set], b: &dyn Fn(&Set) -> bool, q: &dyn Fn(&Set) -> bool) {
+    let time = |f: &dyn Fn(&Set) -> bool| { let t = Instant::now(); for x in sets { assert!(f(std::hint::black_box(x))) } t.elapsed().as_secs_f64() * 1e6 / SETS as f64 };
     let (mut x, mut y): (Vec<f64>, Vec<f64>) = (0..31).map(|_| (time(b), time(q))).unzip();
     x.sort_by(f64::total_cmp);
     y.sort_by(f64::total_cmp);
     println!("{name:<26} {:>10.1} {:>10.1} {:>7.2}", x[15], y[15], x[15] / y[15]);
+}
+
+struct Set { s: Vec<u8>, q: Vec<u8>, with: Vec<u8>, seed: [u8; 32], x: Vec<u8>, part: Vec<u8>, all: Vec<u8>, key: Vec<u8>, ctx: u64, blob: Vec<u8>, proof: Vec<u8> }
+
+fn set(r: &mut Rng) -> Set {
+    let below = |r: &mut Rng| { let mut v = r.bytes(32); v[0] &= 0x7f; v };
+    let s: Vec<Vec<u8>> = shares(r, 384).iter().map(|s| {
+        let mut v: serde_json::Value = serde_json::from_slice(s).unwrap();
+        v["pq"] = serde_json::from_slice(&rust::group(256, 10, &below(r), &[]).unwrap()).unwrap();
+        serde_json::to_vec(&v).unwrap()
+    }).collect();
+    let (q, seed, mut x) = (public(&s[0]), r.bytes(32).try_into().unwrap(), r.bytes(512));
+    x[0] &= 0x7f;
+    let parts: Vec<Vec<u8>> = s[..2].iter().map(|s| rust::enroll_part(s, &[1, 2], 6, &seed).unwrap()).collect();
+    let device = below(r);
+    let key = rust::group(256, 6, &device, &[]).unwrap();
+    Set {
+        all: [&b"["[..], &parts.join(&b','), b"]"].concat(), ctx: host::add(host::Key::Software(device.try_into().unwrap())),
+        blob: rust::seal_part(&parts[0], &key, &x).0.unwrap(), proof: rust::prove_holds(&s[0], b"c", &x).0.unwrap(),
+        with: rust::with_cosigner(&q, 6).unwrap(), s: s[0].clone(), part: parts[0].clone(), q, seed, x, key,
+    }
 }
 
 fn shares(r: &mut Rng, c: i64) -> Vec<Vec<u8>> {
@@ -25,23 +49,19 @@ fn public(s: &[u8]) -> Vec<u8> { let v: serde_json::Value = serde_json::from_sli
 fn main() {
     println!("{:<26} {:>10} {:>10} {:>7}", "step", "Blood us", "Rust us", "ratio");
     let mut r = Rng::new(9);
-    let s: Vec<Vec<u8>> = shares(&mut r, 384).iter().map(|s| {
-        let mut v: serde_json::Value = serde_json::from_slice(s).unwrap();
-        v["pq"] = serde_json::from_slice(&rust::group(256, 10, &[3; 32], &[]).unwrap()).unwrap();
-        serde_json::to_vec(&v).unwrap()
-    }).collect();
-    let (q, seed, x) = (public(&s[0]), [5u8; 32], r.bytes(512));
-    let parts: Vec<Vec<u8>> = s[..2].iter().map(|s| rust::enroll_part(s, &[1, 2], 6, &seed).unwrap()).collect();
-    let all = [&b"["[..], &parts.join(&b','), b"]"].concat();
-    let key = rust::group(256, 6, &[7; 32], &[]).unwrap();
-    let ctx = host::add(host::Key::Software([7; 32]));
-    let blob = rust::seal_part(&parts[0], &key, &x).0.unwrap();
-    let proof = rust::prove_holds(&s[0], b"c", &x).0.unwrap();
-    row("enroll_part", &|| blood::enroll_part(&s[0], &[1, 2], 6, &seed).is_ok(), &|| rust::enroll_part(&s[0], &[1, 2], 6, &seed).is_ok());
-    row("enroll_finish", &|| blood::enroll_finish(6, &q, &all).is_ok(), &|| rust::enroll_finish(6, &q, &all).is_ok());
-    row("with_cosigner", &|| blood::with_cosigner(&q, 6).is_ok(), &|| rust::with_cosigner(&q, 6).is_ok());
-    row("seal_part", &|| blood::seal_part(&parts[0], &key, &x).0.is_ok(), &|| rust::seal_part(&parts[0], &key, &x).0.is_ok());
-    row("open_part (with the key)", &|| blood::open_part(ctx, &key, &blob).is_ok(), &|| rust::open_part(ctx, &key, &blob).is_ok());
-    row("prove_holds", &|| blood::prove_holds(&s[0], b"c", &x).0.is_ok(), &|| rust::prove_holds(&s[0], b"c", &x).0.is_ok());
-    row("verify_holds", &|| blood::verify_holds(&q, &proof, b"c") == 1, &|| rust::verify_holds(&q, &proof, b"c") == 1);
+    let sets: Vec<Set> = (0..SETS).map(|_| set(&mut r)).collect();
+    macro_rules! step {
+        ($name:literal, |$x:ident, $side:ident| $e:expr) => {
+            row($name, &sets, &|$x: &Set| { use blood as $side; $e }, &|$x: &Set| { use rust as $side; $e })
+        };
+    }
+    step!("enroll_part", |x, side| side::enroll_part(&x.s, &[1, 2], 6, &x.seed).is_ok());
+    step!("enroll_finish", |x, side| side::enroll_finish(6, &x.q, &x.all).is_ok());
+    step!("with_cosigner", |x, side| side::with_cosigner(&x.q, 6).is_ok());
+    step!("without_cosigner", |x, side| side::without_cosigner(&x.with, 6).is_ok());
+    step!("next_id", |x, side| side::next_id(&x.with) == 7);
+    step!("seal_part", |x, side| side::seal_part(&x.part, &x.key, &x.x).0.is_ok());
+    step!("open_part (with the key)", |x, side| side::open_part(x.ctx, &x.key, &x.blob).is_ok());
+    step!("prove_holds", |x, side| side::prove_holds(&x.s, b"c", &x.x).0.is_ok());
+    step!("verify_holds", |x, side| side::verify_holds(&x.q, &x.proof, b"c") == 1);
 }

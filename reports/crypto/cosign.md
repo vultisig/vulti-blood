@@ -2,8 +2,8 @@
 
 ## State
 
-**Correct, but SLOW in one step:** `enroll_part` takes 3.2 times Rust's time
-(59 µs; `decisions.md` 13). The rest is at 0.71 to 0.98.
+**Correct, and under Rust's time in every operation** (0.13 to 0.91;
+`decisions.md` 13).
 
 All of vulti-core's `cosign.rs` (commit 3f6bfc16) is in Blood:
 enrollment, the public shares with and without a co-signer, parts sealed to
@@ -12,7 +12,8 @@ error naming the same device, as the real module in 2,249,163
 comparisons over two seeds (1,125,496 and 1,123,667), 578,610 of them
 refusals, **0 mismatches**. The two pins the core has of it ("co-signer's
 parts" and "holds a share", `hash_pins.rs`) come out of Blood byte for byte.
-Fourteen broken copies, all caught. Linux x86-64 only.
+Fourteen broken copies, all caught. All of it was run again on the code as it
+is now, with the new copy of `blood/shares` (3743bdb). Linux x86-64 only.
 
 Nothing here ships and nothing is production ready: no cryptographer has
 reviewed it.
@@ -85,7 +86,7 @@ opened. All 10 errors these functions can give came up.
 |---|---|---|
 | the mask added by both | 3 | tampered 205/6271, enrollment 747/6811 |
 | the higher id adds | 0 | tampered 403/6271, enrollment 1494/6978 |
-| k not masked | 0 | tampered 403/6271 |
+| k not masked (for the lower id) | 1 | tampered 198/6271 |
 | both masks under one label | 0 | tampered 403/6271 |
 | the share not checked against the members | 1 | tampered 339/6271 |
 | epoch of a part not checked | 1 | tampered 115/6271 |
@@ -115,7 +116,10 @@ identity. Which mask is subtracted depends on the ids. No division; the loads
 by a register index are of the participants' ids. `enroll_finish`,
 `seal_part` and `open_part` were counted (no division), not read line by line.
 
-**Watched** (valgrind; the masks' seed and the random bytes marked secret):
+Read again on the code as it is now, for Blood's own back end; with clang the
+functions were counted (no division).
+
+**Watched** (valgrind, on both back ends; the masks' seed and the random bytes marked secret):
 `enroll_part` 0 places, `seal_part` 3, `prove_holds` 4, all of them a draw
 below n or a point the identity. No address depends on a marked value. The
 shares could not be marked: they come in as JSON.
@@ -135,11 +139,11 @@ heap or registers.
 | Call | Secret (bytes) | Blood: copies, longest, different | Rust: copies, longest, different |
 |---|---|---|---|
 | `enroll_part` | the key share (48) | 2, 48, 48 | 1, 48, 48 |
-| `enroll_part` | its share of k (32) | 3-4, 32, 32 | 1, 32, 32 |
+| `enroll_part` | its share of k (32) | 2, 32, 32 | 1, 32, 32 |
 | `enroll_part` | Lagrange coefficient x key share (48) | 1, 48, 48 | 0, 33, 33 |
 | `enroll_part` | Lagrange coefficient x share of k (32) | 1, 32, 32 | 0, 8, 8 |
 | `enroll_part` | the answer: x of the part (48) | 2, 48, 48 | 2, 48, 48 |
-| `enroll_part` | the answer: k of the part (32) | 3, 32, 32 | 1, 32, 32 |
+| `enroll_part` | the answer: k of the part (32) | 1, 32, 32 | 1, 32, 32 |
 | `enroll_part` | the masks, minus the masks, their seed | none | none |
 | `enroll_finish` | the new share (48) | 3, 48, 48 | 2, 48, 48 |
 | `enroll_finish` | its share of k (32) | 3, 32, 32 | 0, 8, 32 |
@@ -147,19 +151,24 @@ heap or registers.
 | `seal_part` | x of the part (48) | 2, 48, 48 | none |
 | `seal_part` | k of the part (32) | 2, 32, 32 | none |
 | `seal_part` | the ephemeral scalar (32) | 1, 32, 32 | 0, 16, 16 |
-| `seal_part` | the x agreed with the device key (32) | 1, 32, 32 | none |
-| `open_part` | x of the part (48) | 2, 48, 48 | 0, 40, 48 |
+| `seal_part` | the x agreed with the device key (32) | 2, 32, 32 | none |
+| `open_part` | x of the part (48) | 1, 48, 48 | 0, 40, 48 |
 | `open_part` | k of the part (32) | 3, 32, 32 | 0, 24, 32 |
-| `open_part` | the x agreed with the device key (32) | 1, 32, 32 | 0, 17, 17 |
+| `open_part` | the x agreed with the device key (32) | none | 0, 17, 17 |
 
 **Products and sums of a secret with a public value** were added after the
 fork session found one here on stock Blood (`reports/fork/scrub.md`). Each
 gives the secret by itself. Lagrange coefficients are worked out from public
 ids, so the first two products above give the member's shares; the agreed x
 opens the sealed part. `enroll_part` was run for the lower id and the higher
-(whose masks are subtracted): same counts but one, 3 copies of the share of k
-in Blood where the table says 3-4. Products before their reduction mod n were
+(whose masks are subtracted): the same counts. Products before their reduction mod n were
 not looked for.
+
+**Since the first version:** six counts fell with the new `blood/shares` and
+one rose: the agreed x after `seal_part`, 1 to 2 (1 with clang). That code is
+`blood/seal`'s and P-256's, copied. `enroll_part` subtracts the higher id's
+masks where Rust negates them and adds: the same number, and the negated mask
+does not stay on the stack, as it did with the new shares until then.
 
 **Blood leaves more whole copies than Rust here.** The cause is taken to be the
 known one: a value returned or moved by value stays in the slot it came
@@ -196,24 +205,29 @@ case for the compiler's scrub, which has to bring all five to 0, 0, 0. The
 search can see it: its controls find 1, 48, 48 for a secret left, 0, 24, 24
 for one half wiped and nothing for one wiped.
 
-## Speed
+## Speed against Rust
 
-Intel Xeon 2.10 GHz (cloud machine, load 1.4 when it started), release, Rust
-with LTO, median of 31 runs of 20 calls, through the same byte-level wrappers:
-reading and writing JSON is in it.
+Intel Xeon 2.10 GHz (4 cores, a cloud machine, load 0.7 when it started),
+release, Rust with LTO, through the same byte-level wrappers: reading and
+writing JSON is in it. 20 sets of keys, seeds and random bytes, another one
+each call; median of 31 rounds, the sides in turn. "Before" is the ratio of
+the first version, timed with one fixed input.
 
-| Step | Blood µs | Rust µs | Blood / Rust |
-|---|---|---|---|
-| enroll_part | 59.1 | 18.5 | 3.19 |
-| enroll_finish | 1249.9 | 1576.4 | 0.79 |
-| with_cosigner | 908.2 | 1144.7 | 0.79 |
-| seal_part | 409.5 | 427.0 | 0.96 |
-| open_part (with the key) | 288.6 | 294.9 | 0.98 |
-| prove_holds | 619.5 | 807.2 | 0.77 |
-| verify_holds | 1088.9 | 1528.2 | 0.71 |
+| Operation | Rust µs | Blood µs | Before | Blood / Rust | with clang |
+|---|---|---|---|---|---|
+| enroll_part | 23.2 | 10.6 | 3.19 | **0.46** | 0.53 |
+| enroll_finish | 1911.8 | 697.5 | 0.79 | **0.36** | 0.40 |
+| with_cosigner | 1059.7 | 565.7 | 0.79 | **0.53** | 0.54 |
+| without_cosigner | 10.5 | 4.3 | not timed | **0.41** | 0.41 |
+| next_id | 5.7 | 2.8 | not timed | **0.50** | 0.48 |
+| seal_part | 298.1 | 160.7 | 0.96 | **0.54** | 0.51 |
+| open_part (with the key) | 191.3 | 173.1 | 0.98 | **0.91** | 0.90 |
+| prove_holds | 549.4 | 69.4 | 0.77 | **0.13** | 0.12 |
+| verify_holds | 1007.6 | 332.5 | 0.71 | **0.33** | 0.30 |
 
-`enroll_part` has no point in it: it is hashing, JSON and two inversions, and
-these are plain powers here (`p384.md`).
+`enroll_part` was slow for its two inversions, which were plain powers;
+blood/p256 and blood/p384 have a faster one now. `is_cosigner`, one
+comparison of the id with two numbers, was not timed.
 
 ## How to rerun
 

@@ -7,11 +7,11 @@ import os,re,shutil,subprocess,sys,glob
 S=os.path.abspath(sys.argv[1]); R=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 C='(shares\\.c(?:384|256|ed))'
 M=[ # name, file glob, regex, replacement
-('the mask added by both','cosign',r'mx = mx\.neg\(\)\n        mk = mk\.neg\(\)','mx = mx'),
-('the higher id adds','cosign',r'if share\.id != lowest','if share.id == lowest'),
+('the mask added by both','cosign',r'mul\((secret|k_me)\)\.sub\(',r'mul(\1).add('),
+('the higher id adds','cosign',r'let low = share\.id == lowest','let low = share.id != lowest'),
 ('k not masked','cosign',r'\.mul\(k_me\)\.add\(mk\)','.mul(k_me)'),
 ('both masks under one label','cosign',r'hash_to_scalar\(MASK_K','hash_to_scalar(MASK_X'),
-('the share not checked against the members','cosign',r'    if !cosign\.shares\.c384\.same\(cosign\.shares\.c384\.times\(cosign\.shares\.c384\.generator\(\), x\)','    if false && !cosign.shares.c384.same(cosign.shares.c384.times(cosign.shares.c384.generator(), x)'),
+('the share not checked against the members','cosign',r'    if !cosign\.shares\.c384\.same\(cosign\.shares\.c384\.times_base\(x\)','    if false && !cosign.shares.c384.same(cosign.shares.c384.times(cosign.shares.c384.generator(), x)'),
 ('epoch of a part not checked','cosign',r'    for i in 0\.\.parts\.len\(\) \{ if parts\[i\]\.epoch != public\.epoch \{ fail \.EpochMismatch \} \}\n',''),
 ('a taken co-signer id allowed','cosign',r' \|\| public\.cosigners\.get\(new_id\)\.is_some\(\)',''),
 ('id 16 a co-signer','cosign',r'pub const LAST: u8 = 15','pub const LAST: u8 = 16'),

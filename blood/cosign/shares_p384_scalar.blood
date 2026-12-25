@@ -95,6 +95,15 @@ pub fn point_eq(p: Point, q: Point) -> u64 {
     (x & y).black_box()
 }
 
+/// k G for a scalar: `times(generator(), k)`, by the table of multiples of
+/// G.
+pub fn times_base(k: Scalar) -> Point {
+    let l = k.limbs()
+    let r = mul_base(l)
+    std.mem.volatile_zero_slice(mut l)
+    r
+}
+
 /// k P for a scalar.
 pub fn times(p: Point, k: Scalar) -> Point {
     let l = k.limbs()
