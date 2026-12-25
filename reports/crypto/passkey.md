@@ -1,6 +1,53 @@
 # passkey.rs in Blood (experiment, not shipped)
 
-## HANDOFF (work in progress)
+## State (cloud session, Linux x86-64, 2026-12-25; in progress)
+
+- **Case 85670 is diagnosed and fixed: the PORT was wrong.** All seven
+  differential tests now run at full counts with 0 mismatches in 1,391,315
+  comparisons (section "Case 85670" and the table there).
+- Open: broken copies, the constant-time and wipe review on x86-64, speed.
+
+### Case 85670
+
+The damage dropped one letter of a member's name (`user_display_name` became
+`userdisplay_name`) and put a byte EF that is no UTF-8 into its value. The
+name is now one no version knows, so serde passes over the value.
+`serde_json::from_slice` (1.0.157) checks a text it passes over for control
+characters, escapes and its end only (`SliceRead::ignore_str`), not for
+UTF-8, so Rust reads the passkey, without the display name. The copied reader
+`sjson.blood` checked every text for UTF-8 (`std.json.scan_string_span`) and
+refused the document. The core reads stored entries from bytes too
+(`vault.rs` `from_json` and `serde_json::from_slice::<Entry>`, `quick.rs`),
+so this is how stored data is read, not only how the harness reads.
+
+Fix, in the port only: a text that is no usable UTF-8 is kept with the mark
+half of a surrogate pair already had ("may be passed over, not used"), and
+what is accepted there is what `ignore_str` accepts. It is a patch of this
+package's copy (`harness-passkey/sjson-passed-over.patch`, applied and
+checked by `sync-copies.sh`); `blood/sjson` belongs to another piece and was
+not touched. **For the coordinator:** `blood/sjson/sjson.blood` and its
+copies (merge, health, item, csv, totp, code_import, quick, share, actlog,
+sync, device, helpers/agent) carry the same reader; not run here.
+
+Random damage met this once in 100,000 cases, so there is a new test,
+`passed_over`: ill-formed texts and names in unknown and known members,
+nested, in a passkey and in an entry. Against the library before the fix it
+gave 74,531 mismatches in 400,000 comparisons; after it, 0.
+
+| Run (full counts, Linux x86-64) | Cases | Comparisons | Mismatches |
+|---|---|---|---|
+| `creations` | 50,000 | 381,408 | 0 |
+| `assertions` | 50,000 | 250,000 | 0 |
+| `malformed` | 100,000 | 216,907 | 0 |
+| `passed_over` (new) | 200,000 | 400,000 | 0 |
+| `lists` | 20,000 | 60,000 | 0 |
+| `texts` | 60,000 | 60,000 | 0 |
+| `cbor` | 20,000 | 23,000 | 0 |
+| `known` | 2 tests | | pass |
+
+Blood tests: 22 passed, 0 failed (one new, for this case).
+
+## HANDOFF of the session before (macOS arm64; its numbers, now superseded)
 
 Stopped on 2026-12-25 for a handoff, before the work was complete. Nothing is
 committed: the files are in place in `blood/passkey/`, `harness-passkey/` and

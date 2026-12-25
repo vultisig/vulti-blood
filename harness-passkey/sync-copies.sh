@@ -5,7 +5,8 @@
 # this; `--check` says which copy differs, and fails.
 #
 #   blood/p256/{mont,params,point,ecdsa}.blood  -> p256_*.blood   passkey.p256
-#   blood/sjson/sjson.blood                     -> sjson.blood    passkey.sjson
+#   blood/sjson/sjson.blood, with sjson-passed-over.patch
+#                                               -> sjson.blood    passkey.sjson
 #   blood/merge/entry.blood                     -> entry.blood    passkey.entry
 #   blood/merge/quick.blood, from "IP addresses" on (Rust's IpAddr reader and
 #   writer)                                     -> ip.blood       passkey.sites
@@ -29,6 +30,10 @@ for f in mont params point ecdsa; do
 done
 { echo "// A COPY of blood/sjson/sjson.blood (harness-passkey/sync-copies.sh): do not edit."
   sed -e 's/^namespace sjson$/namespace passkey.sjson/' blood/sjson/sjson.blood; } > $d/sjson.blood.new
+# One change of this package's own (the source has the same fault, and other
+# packages' copies: reports/crypto/passkey.md): a text serde only passes over
+# is not checked for UTF-8.
+patch -s $d/sjson.blood.new harness-passkey/sjson-passed-over.patch
 put $d/sjson.blood
 { echo "// A COPY of blood/merge/entry.blood (harness-passkey/sync-copies.sh): do not edit."
   sed -e 's/^namespace merge\.entry$/namespace passkey.entry/' \
