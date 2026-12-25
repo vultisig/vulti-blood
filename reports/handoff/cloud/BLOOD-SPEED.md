@@ -83,3 +83,17 @@ were over 1.00. Every "Speed against Rust" table must say how the Rust was
 built, and the ratio that counts is against the release profile of
 `vultisig/vulti`'s Cargo.toml (lto, codegen-units, opt-level as there).
 Tables measured otherwise are to be rerun, or labelled.
+
+## "Both back ends" must be proved, not labelled (2026-12-25 14:10 UTC)
+
+Found by the older-modules session, traced from an empty cache on Blood 0.0.22, linux-x64:
+`BLOOD_RELEASE_CC=clang` has **no effect** on `blood build --release --emit cdylib`. A cdylib is always
+compiled by clang-18 with `-flto=thin`; the two files are byte-identical. Only `--emit staticlib` uses
+the built-in LLVM by default and clang with the variable.
+
+- A report that says "both back ends" from two cdylibs measured the clang build twice; the built-in
+  back end was not tested. Counts and speeds stand; the labels do not.
+- Check: `sha256sum` the two libraries. Equal means one back end.
+- Every report states, per result, the emit kind and the hash of each library it ran.
+- The built-in back end is tested from the static archive.
+- This also bears on residue and constant-time results, which depend on the back end.
