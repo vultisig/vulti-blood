@@ -234,7 +234,7 @@ fn spoil(rng: &mut Rng, s: &mut Scene, kind: u64, root: &Root) {
                     c[half..half + 32].copy_from_slice(&odd_point(rng));
                 }
                 6 => c[..32].copy_from_slice(&point(&scalar(rng))),
-                _ => c = if rng.one_in(2) { c[..rng.upto(63) as usize].to_vec() } else { [c, rng.bytes(1)].concat() },
+                _ => c = if rng.one_in(2) { c[..c.len().min(rng.upto(63) as usize)].to_vec() } else { [c, rng.bytes(1)].concat() },
             }
             s.asker_c = c.clone();
             s.commitments[at].1 = c;
