@@ -2,7 +2,7 @@
 
 ## State
 
-**At or under Rust's time in every public operation** (0.07 to 0.88; `decisions.md`
+**At or under Rust's time in every public operation** (0.07 to 0.81; `decisions.md`
 13). **Correct: group, rng and sharing are ported and can be built on.** All of
 vulti-core's `sharing.rs` (commit 3f6bfc16) is in Blood on P-384, P-256 and
 Ed25519, its JSON forms included. It gave the same bytes, or the same error
@@ -11,8 +11,8 @@ naming the same device, as the real module in 3,401,336 comparisons
 refusals, **0 mismatches**. With group and rng: 9,712,164 comparisons, 0
 mismatches. The core's stored P-384 key generation (`known_answers.json`) is
 read, reproduced and written back byte for byte, and the three pins of
-dealings in its `hash_pins.rs` come out of Blood. Fourteen broken copies are
-all caught. Linux x86-64 only.
+dealings in its `hash_pins.rs` come out of Blood. Fifteen broken copies are
+all caught. **Final before the freeze** (`decisions.md` 15). Linux x86-64 only.
 
 Nothing here ships and nothing is production ready: no cryptographer has
 reviewed it.
@@ -137,6 +137,22 @@ The code this describes is the code of this commit; every run below was on it.
   `key_share` and `random_scalar` are forced inline because without that
   P-384 `dkg_finalize` and `random_scalar` each left one more too.
 
+## The last resync before the freeze (2026-12-25)
+
+The numbers of this report are of this code unless a section says otherwise.
+
+- **Copies:** `p384` bcce485 (a key is written into a variable, not
+  returned), `sjson` 5ef0227. `p256` and `frost` are 6648ead: the files copied
+  here did not change.
+- **Hashing** gives short parts to the hash together, by way of 256 bytes that
+  are wiped. **`check_ids`** keeps a bit for each id instead of comparing
+  pairs.
+- **Gate:** Blood 10 of 10, dev and release; both seeds in full, 4,856,051 and
+  4,856,113 comparisons, **0 mismatches**; known answers and pins; broken
+  copies 15 of 15, one of them new (parts lost when the 256 bytes are full);
+  taint 20 places, 0 addresses, on both back ends; the branch budget as
+  before; residue: no count of whole copies changed.
+
 ## Building on it
 
 - Package `blood/shares`. Curves: `shares.s384` (the vault key),
@@ -248,9 +264,10 @@ again with the code as it is now: 0 mismatches.
 | short hex scalar refused | 0 | json-values-256 142/8000, json-values-384 166/8000, json-25519 1/4236, json-256 2/4260, json-384 3/4274 |
 | random scalar reduced, not rejected | 0 | random-scalar-256 753/2000, random-scalar-384 723/2000, dkg-256 4/1606, dkg-384 6/1614, tampered-256 74/2205, tampered-384 66/2192 |
 | ids times a point loses a bit | 0 | reshare-25519 528/3266, reshare-256 540/3247, reshare-384 488/3350, tampered-25519 85/2229, tampered-256 147/2205, tampered-384 113/2192; the three key generations stop at the first refusal |
+| parts hashed together lost when there is no room | 0 | hash-to-scalar-25519 707/2000, hash-to-scalar-256 717/2000, hash-to-scalar-384 677/2000 |
 | parts: the share of k left out | 1 | json-25519 61/4236, json-256 74/4260, json-384 73/4274 |
 
-Seven of the fourteen pass all of Blood's own tests: only the comparison with
+Eight of the fifteen pass all of Blood's own tests: only the comparison with
 Rust sees them. `harness-shares/tools/broken.py` makes them.
 
 ## Constant time
@@ -317,7 +334,7 @@ machine code). The harness's own wrappers run on the same stack.
 
 ## Speed against Rust
 
-Intel Xeon 2.10 GHz (4 cores, a cloud machine, load 0.8 when it started),
+Intel Xeon 2.10 GHz (4 cores, a cloud machine, load 0.9 when it started),
 release, Rust with LTO as Vulti's release profile. Two of three devices. Both
 sides through the same byte-level wrappers, so reading and writing JSON is in
 it. 20 sets of keys and random bytes, another one each call; median of 31
@@ -326,30 +343,30 @@ first version, timed with one fixed input.
 
 | Operation | Rust µs | Blood µs | Before | Blood / Rust | with clang |
 |---|---|---|---|---|---|
-| P-384 dkg_deal | 1575.2 | 199.2 | 0.80 | **0.13** | 0.13 |
-| P-384 dkg_finalize | 17251.2 | 1267.7 | 0.78 | **0.07** | 0.07 |
-| P-384 reshare_deal | 1069.8 | 140.2 | 0.80 | **0.13** | 0.13 |
-| P-384 reshare_finalize | 10421.3 | 731.9 | not timed | **0.07** | 0.07 |
-| P-384 verification_share_at | 1078.2 | 582.0 | not timed | **0.54** | 0.55 |
-| P-384 Dealings read, written | 22.4 | 9.1 | not timed | **0.41** | 0.40 |
-| P-384 PublicShares read, written | 9.0 | 3.8 | not timed | **0.42** | 0.40 |
-| P-384 KeyShare read, written | 10.1 | 4.1 | 0.50 | **0.41** | 0.41 |
-| P-256 dkg_deal | 430.9 | 67.4 | 1.01 | **0.16** | 0.16 |
-| P-256 dkg_finalize | 4566.4 | 358.6 | 0.96 | **0.08** | 0.08 |
-| P-256 reshare_deal | 286.4 | 48.2 | 1.03 | **0.17** | 0.17 |
-| P-256 reshare_finalize | 2810.2 | 207.6 | not timed | **0.07** | 0.07 |
-| P-256 verification_share_at | 275.8 | 142.3 | not timed | **0.52** | 0.47 |
-| P-256 Dealings read, written | 16.0 | 6.7 | not timed | **0.42** | 0.43 |
-| P-256 PublicShares read, written | 6.6 | 2.7 | not timed | **0.40** | 0.42 |
-| P-256 KeyShare read, written | 7.2 | 3.0 | 0.48 | **0.42** | 0.42 |
-| Ed25519 dkg_deal | 213.8 | 128.0 | 2.69 | **0.60** | 0.69 |
-| Ed25519 dkg_finalize | 1545.1 | 579.1 | 2.66 | **0.37** | 0.39 |
-| Ed25519 reshare_deal | 301.6 | 213.6 | 2.50 | **0.71** | 0.72 |
-| Ed25519 reshare_finalize | 1096.5 | 421.4 | not timed | **0.38** | 0.41 |
-| Ed25519 verification_share_at | 447.2 | 301.4 | not timed | **0.67** | 0.70 |
-| Ed25519 Dealings read, written | 571.7 | 466.0 | not timed | **0.82** | 0.88 |
-| Ed25519 PublicShares read, written | 246.7 | 216.0 | not timed | **0.88** | 0.95 |
-| Ed25519 KeyShare read, written | 189.3 | 152.0 | 2.43 | **0.80** | 0.94 |
+| P-384 dkg_deal | 2326.4 | 275.1 | 0.80 | **0.12** | 0.12 |
+| P-384 dkg_finalize | 17707.2 | 1273.6 | 0.78 | **0.07** | 0.07 |
+| P-384 reshare_deal | 1088.4 | 139.7 | 0.80 | **0.13** | 0.13 |
+| P-384 reshare_finalize | 10743.8 | 732.6 | not timed | **0.07** | 0.08 |
+| P-384 verification_share_at | 1058.5 | 562.8 | not timed | **0.53** | 0.54 |
+| P-384 Dealings read, written | 17.3 | 7.2 | not timed | **0.42** | 0.40 |
+| P-384 PublicShares read, written | 7.1 | 3.0 | not timed | **0.42** | 0.40 |
+| P-384 KeyShare read, written | 8.0 | 3.2 | 0.50 | **0.40** | 0.40 |
+| P-256 dkg_deal | 352.1 | 54.5 | 1.01 | **0.15** | 0.16 |
+| P-256 dkg_finalize | 4592.4 | 359.6 | 0.96 | **0.08** | 0.08 |
+| P-256 reshare_deal | 294.1 | 49.4 | 1.03 | **0.17** | 0.18 |
+| P-256 reshare_finalize | 2813.5 | 207.1 | not timed | **0.07** | 0.07 |
+| P-256 verification_share_at | 236.0 | 120.2 | not timed | **0.51** | 0.51 |
+| P-256 Dealings read, written | 12.9 | 5.5 | not timed | **0.42** | 0.41 |
+| P-256 PublicShares read, written | 5.9 | 2.4 | not timed | **0.40** | 0.39 |
+| P-256 KeyShare read, written | 8.4 | 3.5 | 0.48 | **0.41** | 0.40 |
+| Ed25519 dkg_deal | 156.5 | 100.3 | 2.69 | **0.64** | 0.57 |
+| Ed25519 dkg_finalize | 1174.6 | 459.6 | 2.66 | **0.39** | 0.37 |
+| Ed25519 reshare_deal | 235.1 | 171.7 | 2.50 | **0.73** | 0.70 |
+| Ed25519 reshare_finalize | 1074.6 | 401.9 | not timed | **0.37** | 0.39 |
+| Ed25519 verification_share_at | 338.6 | 205.2 | not timed | **0.61** | 0.60 |
+| Ed25519 Dealings read, written | 412.2 | 331.7 | not timed | **0.80** | 0.80 |
+| Ed25519 PublicShares read, written | 182.9 | 148.3 | not timed | **0.81** | 0.81 |
+| Ed25519 KeyShare read, written | 183.2 | 147.4 | 2.43 | **0.80** | 0.81 |
 
 **Every public operation of sharing.rs is under Rust's time, on both of
 Blood's back ends.** The gain on the points is the tables of the base points
@@ -363,30 +380,29 @@ built-in back end:
 
 | Function | P-384 | P-256 | Ed25519 |
 |---|---|---|---|
-| random_scalar | 142.7 / 136.9 = 1.04 | 36.2 / 14.2 = 2.55 | 81.8 / 95.4 = 0.86 |
-| scalar from bytes | 144.5 / 141.6 = 1.02 | 29.6 / 10.1 = 2.94 | 25.5 / 75.0 = 0.34 |
-| hash_to_scalar | 840.5 / 885.1 = 0.95 | 192.7 / 180.9 = 1.07 | 545.7 / 558.8 = 0.98 |
-| lagrange_at_zero | 4916.6 / 11829.6 = 0.42 | 2071.6 / 3533.2 = 0.59 | 7145.9 / 12915.3 = 0.55 |
-| point decode, encode | 20020.6 / 43733.2 = 0.46 | 7298.0 / 12731.1 = 0.57 | 36244.0 / 45772.3 = 0.79 |
-| k G, encode | 95553.9 / 771581.2 = 0.12 | 31530.6 / 195811.8 = 0.16 | 38774.9 / 66281.2 = 0.59 |
-| check_ids | 6.3 / 2.7 = 2.30 | 5.1 / 2.4 = 2.10 | 2.9 / 3.5 = 0.82 |
+| random_scalar | 92.9 / 76.1 = 1.22 | 35.0 / 11.0 = 3.18 | 61.9 / 98.4 = 0.63 |
+| scalar from bytes | 94.5 / 77.2 = 1.22 | 33.3 / 11.7 = 2.85 | 24.3 / 77.5 = 0.31 |
+| hash_to_scalar | 452.5 / 443.6 = 1.02 | 195.6 / 205.9 = 0.95 | 564.2 / 581.9 = 0.97 |
+| lagrange_at_zero | 2861.1 / 5643.0 = 0.51 | 2473.2 / 4107.7 = 0.60 | 7150.4 / 12731.5 = 0.56 |
+| point decode, encode | 13746.6 / 22434.2 = 0.61 | 6159.3 / 9642.7 = 0.64 | 36188.4 / 46103.5 = 0.78 |
+| k G, encode | 51882.7 / 411743.5 = 0.13 | 22116.2 / 143549.7 = 0.15 | 29702.7 / 49949.7 = 0.59 |
+| check_ids | 3.1 / 2.6 = 1.19 | 3.5 / 2.6 = 1.35 | 3.4 / 2.1 = 1.63 |
 
 They are private to the core's crate and none shows in an operation above.
 - **P-256: reading a scalar, and so drawing one, takes about 3 times Rust's
   time** (some 25 ns more): `Scalar.from_bytes` of blood/p256 gets the number
   returned by `scalar_of` out of `scalar_into`, a call that is kept out of
   line on purpose, to leave no copy of a key. For blood/p256's owner.
-- `check_ids` compares each pair of ids; hashing gives each length and each
-  part to the hash by itself. Both can be mended here, for 3 and 15 ns. Not
-  done now: eight packages hold copies of this one.
+- P-384's rows do the same at a fifth over; `Scalar.from_bytes` of both
+  could write in place (`after-freeze.md`). `check_ids` is 3 ns, a call.
 
 Size was not measured.
 
 ## Which library
 
 Every result of the present code is of `libvsh_shares.a`, `--emit staticlib`. SHA-256,
-first 16 digits: Blood's built-in LLVM `9edbff5af735f193`, `BLOOD_RELEASE_CC=clang`
-`bd5bae4dcba22339`. Two different files, and each came out the same when built again.
+first 16 digits: Blood's built-in LLVM `c88db44657f56d1a`, `BLOOD_RELEASE_CC=clang`
+`b7987be204b9f288`. Two different files, and each came out the same when built again.
 The differential and the broken copies ran on the built-in one only; speed,
 residue and the watching on both.
 

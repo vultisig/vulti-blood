@@ -9,7 +9,7 @@ control, wiped: whole copies, longest run, different bytes: [0, 0, 0]
 | operation | secret | its bytes | Blood: whole copies | longest run | different bytes | Rust: whole copies | longest run | different bytes |
 |---|---|---|---|---|---|---|---|---|
 | random_scalar-384 | drawn scalar, bytes | 48 | 0 | 0 | 0 | 0 | 8 | 8 |
-| random_scalar-384 | drawn scalar, limbs | 48 | 0 | 40 | 48 | 1 | 48 | 48 |
+| random_scalar-384 | drawn scalar, limbs | 48 | 0 | 40 | 40 | 1 | 48 | 48 |
 | random_scalar-384 | drawn scalar, Montgomery | 48 | 2 | 48 | 48 | 2 | 48 | 48 |
 | random_scalar-256 | drawn scalar, limbs | 32 | 2 | 32 | 32 | 0 | 8 | 32 |
 | random_scalar-25519 | drawn scalar, bytes | 32 | 2 | 32 | 32 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ control, wiped: whole copies, longest run, different bytes: [0, 0, 0]
 | operation | secret | its bytes | Blood: whole copies | longest run | different bytes | Rust: whole copies | longest run | different bytes |
 |---|---|---|---|---|---|---|---|---|
 | random_scalar-384 | drawn scalar, bytes | 48 | 0 | 0 | 0 | 0 | 8 | 8 |
-| random_scalar-384 | drawn scalar, limbs | 48 | 0 | 40 | 48 | 1 | 48 | 48 |
+| random_scalar-384 | drawn scalar, limbs | 48 | 0 | 40 | 40 | 1 | 48 | 48 |
 | random_scalar-384 | drawn scalar, Montgomery | 48 | 2 | 48 | 48 | 2 | 48 | 48 |
 | random_scalar-256 | drawn scalar, limbs | 32 | 2 | 32 | 32 | 0 | 8 | 32 |
 | random_scalar-25519 | drawn scalar, bytes | 32 | 2 | 32 | 32 | 0 | 0 | 0 |

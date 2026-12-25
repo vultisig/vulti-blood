@@ -11,4 +11,5 @@
 10 short hex scalar refused | places 2 | blood ['passed=10 failed=0'] | json-values-256 142/8000, json-values-384 166/8000, json-25519 1/4236, json-256 2/4260, json-384 3/4274 | parts seen 30, tests failed 5
 11 random scalar reduced, not rejected | places 2 | blood ['passed=10 failed=0'] | random-scalar-256 753/2000, random-scalar-384 723/2000, dkg-256 4/1606, dkg-384 6/1614, tampered-256 74/2205, tampered-384 66/2192 | parts seen 30, tests failed 6
 12 id times a point loses a bit | places 3 | blood ['passed=10 failed=0'] | reshare-25519 528/3266, reshare-256 540/3247, reshare-384 488/3350, tampered-25519 85/2229, tampered-256 147/2205, tampered-384 113/2192 | parts seen 27, tests failed 9
-13 parts: the share of k left out | places 3 | blood ['passed=9 failed=1'] | json-25519 61/4236, json-256 74/4260, json-384 73/4274 | parts seen 30, tests failed 3
+13 parts hashed together lost when there is no room | places 3 | blood ['passed=10 failed=0'] | hash-to-scalar-25519 707/2000, hash-to-scalar-256 717/2000, hash-to-scalar-384 677/2000 | parts seen 30, tests failed 3
+14 parts: the share of k left out | places 3 | blood ['passed=9 failed=1'] | json-25519 61/4236, json-256 74/4260, json-384 73/4274 | parts seen 30, tests failed 3

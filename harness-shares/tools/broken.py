@@ -20,6 +20,7 @@ M=[ # name, file glob, regex, replacement
 ('short hex scalar refused','group_p*',r'let _ = shares\.json\.hex_of\(v, mut x\)\?','if shares.json.hex_of(v, mut x)? != x.len() { fail .BadJson }'),
 ('random scalar reduced, not rejected','group_p*',r'try \{ return shares\.p(384|256)\.Scalar\.from_bytes\(bytes\)\? \} catch \{ _ => \{\} \}',r'return shares.p\1.Scalar.reduce(bytes)'),
 ('id times a point loses a bit','sharing_*',r'if x & top != 0 \{ acc','if x & top != 0 && top != 2 { acc'),
+('parts hashed together lost when there is no room','group_*',r'    if at \+ 4 \+ p\.len\(\) > HELD \{\n        h\.update\(held\[0\.\.at\]\)','    if at + 4 + p.len() > HELD {'),
 ('parts: the share of k left out','sharing_*',r'if pq is \.Some\(x\) \{ k = \(move k\)\.with_pq\(x\) \}','if pq is .Some(x) && x.is_zero() == 1 { k = (move k).with_pq(x) }'),
 ]
 k,n=map(int,sys.argv[2].split('/'))

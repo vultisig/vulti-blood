@@ -47,7 +47,12 @@ pub fn contains(ids: [u8], id: u8) -> bool {
 
 /// group.rs `check_ids`: none zero, none twice.
 pub fn check_ids(ids: [u8]) fails { Error } {
-    for i in 0..ids.len() {
-        if ids[i] == 0 || contains(ids[(i + 1)..ids.len()], ids[i]) { fail .BadDeviceId }
+    // A bit for each id seen; zero counts as seen.
+    let seen: [u64; 4] = [1, 0, 0, 0]
+    for id in ids {
+        let at = (id >> 6).to_u64()
+        let bit = 1u64 << (id & 63).to_u64()
+        if seen[at] & bit != 0 { fail .BadDeviceId }
+        seen[at] = seen[at] | bit
     }
 }

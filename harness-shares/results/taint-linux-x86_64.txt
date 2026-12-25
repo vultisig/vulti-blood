@@ -1,10 +1,10 @@
 blood random_scalar-384: ran; 1 places, 1 times
-    branch at +0x214 in shares_shares.seam.vsh_random_scalar < vsh_random_scalar < secrets::call < secrets::main
+    branch at +0x2d1 in shares_shares.seam.vsh_random_scalar < vsh_random_scalar < secrets::call < secrets::main
 blood dkg_deal-384: ran; 10 places, 11 times
-    branch at +0x67 in shares_shares.p384.Scalar.from_bytes < shares_shares.seam.vsh_dkg_deal < vsh_dkg_deal < secrets::call
-    branch at +0x219 in shares_shares.s384.deal < shares_shares.seam.vsh_dkg_deal < vsh_dkg_deal < secrets::call
-    branch at +0x754 in shares_shares.s384.deal < shares_shares.seam.vsh_dkg_deal < vsh_dkg_deal < secrets::call
-    branch at +0x67 in shares_shares.p384.Scalar.from_bytes < shares_shares.seam.vsh_dkg_deal < vsh_dkg_deal < secrets::call
+    branch at +0x34 in shares_shares.p384.Scalar.from_bytes < shares_shares.seam.vsh_dkg_deal < vsh_dkg_deal < secrets::call
+    branch at +0x1ac in shares_shares.s384.deal < shares_shares.seam.vsh_dkg_deal < vsh_dkg_deal < secrets::call
+    branch at +0x56a in shares_shares.s384.deal < shares_shares.seam.vsh_dkg_deal < vsh_dkg_deal < secrets::call
+    branch at +0x34 in shares_shares.p384.Scalar.from_bytes < shares_shares.seam.vsh_dkg_deal < vsh_dkg_deal < secrets::call
     branch at +0x8e in shares_shares.c384.public < shares_shares.seam.vsh_dkg_deal < vsh_dkg_deal < secrets::call
     branch at +0x2a in shares_shares.p384.encode < shares_shares.s384.pok_challenge < shares_shares.seam.vsh_dkg_deal < vsh_dkg_deal
     branch at +0x2a in shares_shares.p384.encode < shares_shares.s384.pok_challenge < shares_shares.seam.vsh_dkg_deal < vsh_dkg_deal
@@ -12,15 +12,15 @@ blood dkg_deal-384: ran; 10 places, 11 times
     branch at +0x2a in shares_shares.p384.encode < shares_shares.c384.put_public_json < shares_shares.s384.put_dealing < shares_shares.seam384.put_dealt
     branch at +0x2a in shares_shares.p384.encode < shares_shares.c384.put_public_json < shares_shares.s384.put_dealing < shares_shares.seam384.put_dealt
 blood dkg_finalize-384: ran; 2 places, 6 times
-    branch at +0x67 in shares_shares.p384.Scalar.from_bytes < shares_shares.seam384.shares_of < shares_shares.seam.vsh_dkg_finalize < vsh_dkg_finalize
-    branch at +0x646 in shares_shares.s384.collect < shares_shares.s384.dkg_finalize_from < shares_shares.seam.vsh_dkg_finalize < vsh_dkg_finalize
+    branch at +0x34 in shares_shares.p384.Scalar.from_bytes < shares_shares.seam384.shares_of < shares_shares.seam.vsh_dkg_finalize < vsh_dkg_finalize
+    branch at +0x6bd in shares_shares.s384.collect < shares_shares.s384.dkg_finalize_from < shares_shares.seam.vsh_dkg_finalize < vsh_dkg_finalize
 blood reshare_deal-384: ran; 3 places, 3 times
-    branch at +0x219 in shares_shares.s384.deal < shares_shares.seam.vsh_reshare_deal < vsh_reshare_deal < secrets::call
-    branch at +0x754 in shares_shares.s384.deal < shares_shares.seam.vsh_reshare_deal < vsh_reshare_deal < secrets::call
+    branch at +0x1ac in shares_shares.s384.deal < shares_shares.seam.vsh_reshare_deal < vsh_reshare_deal < secrets::call
+    branch at +0x56a in shares_shares.s384.deal < shares_shares.seam.vsh_reshare_deal < vsh_reshare_deal < secrets::call
     branch at +0x2a in shares_shares.p384.encode < shares_shares.c384.put_public_json < shares_shares.s384.put_dealing < shares_shares.seam384.put_dealt
 blood reshare_finalize-384: ran; 2 places, 4 times
-    branch at +0x67 in shares_shares.p384.Scalar.from_bytes < shares_shares.seam384.shares_of < shares_shares.seam.vsh_reshare_finalize < vsh_reshare_finalize
-    branch at +0x646 in shares_shares.s384.collect < shares_shares.seam.vsh_reshare_finalize < vsh_reshare_finalize < secrets::call
+    branch at +0x34 in shares_shares.p384.Scalar.from_bytes < shares_shares.seam384.shares_of < shares_shares.seam.vsh_reshare_finalize < vsh_reshare_finalize
+    branch at +0x6bd in shares_shares.s384.collect < shares_shares.seam.vsh_reshare_finalize < vsh_reshare_finalize < secrets::call
 blood random_scalar-256: ran; 1 places, 1 times
     branch at +0x2c in shares_shares.p256.Scalar.from_bytes < shares_shares.seam.vsh_random_scalar < vsh_random_scalar < secrets::call
 blood dkg_deal-256: ran; 10 places, 11 times
@@ -36,14 +36,14 @@ blood dkg_deal-256: ran; 10 places, 11 times
     branch at +0x2c in shares_shares.p256.encode < shares_shares.c256.put_public_json < shares_shares.s256.put_dealing < shares_shares.seam256.put_dealt
 blood dkg_finalize-256: ran; 2 places, 6 times
     branch at +0x2c in shares_shares.p256.Scalar.from_bytes < shares_shares.seam256.shares_of < shares_shares.seam.vsh_dkg_finalize < vsh_dkg_finalize
-    branch at +0x557 in shares_shares.s256.collect < shares_shares.s256.dkg_finalize_from < shares_shares.seam.vsh_dkg_finalize < vsh_dkg_finalize
+    branch at +0x5b7 in shares_shares.s256.collect < shares_shares.s256.dkg_finalize_from < shares_shares.seam.vsh_dkg_finalize < vsh_dkg_finalize
 blood reshare_deal-256: ran; 3 places, 3 times
     branch at +0x179 in shares_shares.s256.deal < shares_shares.seam.vsh_reshare_deal < vsh_reshare_deal < secrets::call
     branch at +0x81 in shares_shares.c256.public < shares_shares.s256.deal < shares_shares.seam.vsh_reshare_deal < vsh_reshare_deal
     branch at +0x2c in shares_shares.p256.encode < shares_shares.c256.put_public_json < shares_shares.s256.put_dealing < shares_shares.seam256.put_dealt
 blood reshare_finalize-256: ran; 2 places, 4 times
     branch at +0x2c in shares_shares.p256.Scalar.from_bytes < shares_shares.seam256.shares_of < shares_shares.seam256.reshare_finalize < shares_shares.seam.vsh_reshare_finalize
-    branch at +0x557 in shares_shares.s256.collect < shares_shares.seam256.reshare_finalize < shares_shares.seam.vsh_reshare_finalize < vsh_reshare_finalize
+    branch at +0x5b7 in shares_shares.s256.collect < shares_shares.seam256.reshare_finalize < shares_shares.seam.vsh_reshare_finalize < vsh_reshare_finalize
 blood random_scalar-25519: ran; 0 places, 0 times
 blood dkg_deal-25519: ran; 7 places, 53 times
     branch at +0xf3 in shares_shares.ced.public < shares_shares.sed.deal < shares_shares.seam.vsh_dkg_deal < vsh_dkg_deal
@@ -55,7 +55,7 @@ blood dkg_deal-25519: ran; 7 places, 53 times
     branch at +0x61 in shares_shares.json.put_u8 < shares_shares.ced.put_scalar_json < shares_shares.sed.put_dealing < shares_shares.seamed.put_dealt
 blood dkg_finalize-25519: ran; 5 places, 51 times
     branch at +0xdb in shares_shares.ced.scalar < shares_shares.seamed.shares_of < shares_shares.seam.vsh_dkg_finalize < vsh_dkg_finalize
-    branch at +0x728 in shares_shares.sed.collect < shares_shares.sed.dkg_finalize_from < shares_shares.seam.vsh_dkg_finalize < vsh_dkg_finalize
+    branch at +0x753 in shares_shares.sed.collect < shares_shares.sed.dkg_finalize_from < shares_shares.seam.vsh_dkg_finalize < vsh_dkg_finalize
     branch at +0x19 in shares_shares.json.put_u8 < shares_shares.ced.put_scalar_json < shares_shares.sed.KeyShare.put_json < shares_shares.seamed.put_share
     branch at +0x19 in shares_shares.json.put_u8 < shares_shares.ced.put_scalar_json < shares_shares.sed.KeyShare.put_json < shares_shares.seamed.put_share
     branch at +0x61 in shares_shares.json.put_u8 < shares_shares.ced.put_scalar_json < shares_shares.sed.KeyShare.put_json < shares_shares.seamed.put_share
@@ -64,7 +64,7 @@ blood reshare_deal-25519: ran; 2 places, 2 times
     branch at +0x205 in shares_shares.ced.public < shares_shares.sed.deal < shares_shares.seam.vsh_reshare_deal < vsh_reshare_deal
 blood reshare_finalize-25519: ran; 5 places, 50 times
     branch at +0xdb in shares_shares.ced.scalar < shares_shares.seamed.shares_of < shares_shares.seamed.reshare_finalize < shares_shares.seam.vsh_reshare_finalize
-    branch at +0x728 in shares_shares.sed.collect < shares_shares.seamed.reshare_finalize < shares_shares.seam.vsh_reshare_finalize < vsh_reshare_finalize
+    branch at +0x753 in shares_shares.sed.collect < shares_shares.seamed.reshare_finalize < shares_shares.seam.vsh_reshare_finalize < vsh_reshare_finalize
     branch at +0x19 in shares_shares.json.put_u8 < shares_shares.ced.put_scalar_json < shares_shares.sed.KeyShare.put_json < shares_shares.seamed.reshare_finalize
     branch at +0x19 in shares_shares.json.put_u8 < shares_shares.ced.put_scalar_json < shares_shares.sed.KeyShare.put_json < shares_shares.seamed.reshare_finalize
     branch at +0x61 in shares_shares.json.put_u8 < shares_shares.ced.put_scalar_json < shares_shares.sed.KeyShare.put_json < shares_shares.seamed.reshare_finalize
@@ -73,18 +73,18 @@ Distinct places:
   blood: branch at +0x119 in shares_shares.seam.vsh_dkg_deal  [dkg_deal-256]
   blood: branch at +0x179 in shares_shares.s256.deal  [dkg_deal-256, reshare_deal-256]
   blood: branch at +0x19 in shares_shares.json.put_u8  [dkg_deal-25519, dkg_finalize-25519, reshare_finalize-25519]
+  blood: branch at +0x1ac in shares_shares.s384.deal  [dkg_deal-384, reshare_deal-384]
   blood: branch at +0x205 in shares_shares.ced.public  [dkg_deal-25519, reshare_deal-25519]
-  blood: branch at +0x214 in shares_shares.seam.vsh_random_scalar  [random_scalar-384]
-  blood: branch at +0x219 in shares_shares.s384.deal  [dkg_deal-384, reshare_deal-384]
   blood: branch at +0x2a in shares_shares.p384.encode  [dkg_deal-384, reshare_deal-384]
   blood: branch at +0x2c in shares_shares.p256.Scalar.from_bytes  [dkg_finalize-256, random_scalar-256, reshare_finalize-256]
   blood: branch at +0x2c in shares_shares.p256.encode  [dkg_deal-256, reshare_deal-256]
-  blood: branch at +0x557 in shares_shares.s256.collect  [dkg_finalize-256, reshare_finalize-256]
+  blood: branch at +0x2d1 in shares_shares.seam.vsh_random_scalar  [random_scalar-384]
+  blood: branch at +0x34 in shares_shares.p384.Scalar.from_bytes  [dkg_deal-384, dkg_finalize-384, reshare_finalize-384]
+  blood: branch at +0x56a in shares_shares.s384.deal  [dkg_deal-384, reshare_deal-384]
+  blood: branch at +0x5b7 in shares_shares.s256.collect  [dkg_finalize-256, reshare_finalize-256]
   blood: branch at +0x61 in shares_shares.json.put_u8  [dkg_deal-25519, dkg_finalize-25519, reshare_finalize-25519]
-  blood: branch at +0x646 in shares_shares.s384.collect  [dkg_finalize-384, reshare_finalize-384]
-  blood: branch at +0x67 in shares_shares.p384.Scalar.from_bytes  [dkg_deal-384, dkg_finalize-384, reshare_finalize-384]
-  blood: branch at +0x728 in shares_shares.sed.collect  [dkg_finalize-25519, reshare_finalize-25519]
-  blood: branch at +0x754 in shares_shares.s384.deal  [dkg_deal-384, reshare_deal-384]
+  blood: branch at +0x6bd in shares_shares.s384.collect  [dkg_finalize-384, reshare_finalize-384]
+  blood: branch at +0x753 in shares_shares.sed.collect  [dkg_finalize-25519, reshare_finalize-25519]
   blood: branch at +0x81 in shares_shares.c256.public  [dkg_deal-256, reshare_deal-256]
   blood: branch at +0x8e in shares_shares.c384.public  [dkg_deal-384]
   blood: branch at +0xdb in shares_shares.ced.scalar  [dkg_finalize-25519, reshare_finalize-25519]
