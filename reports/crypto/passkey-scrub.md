@@ -1,0 +1,233 @@
+# The fork's `@scrub`, checked on passkey (experiment, 2026-12-25)
+
+An independent check of `reports/fork/scrub.md`: branch `vulti/scrub` of
+vultisig/blood at aece3d4, built here and not changed, on `blood/passkey` as at
+952436e (p256 205e282, sjson 64951c1). Linux x86-64, one machine, with
+AVX-512. Nothing here ships and no cryptographer has reviewed it.
+
+## Verdict
+
+- **Rust's speed and nothing left: nearly, not quite.** With the marks,
+  nothing of the key, the nonce or their products is found on the stack, on the
+  heap or in the registers `@scrub` clears, after any of the five operations
+  that touch the key, on both back ends. Those that compute on the curve take
+  0.21 to 0.60 of Rust's time.
+- **Two things stand in the way.**
+  1. **A hole in `@scrub`: it does not clear zmm16 to zmm31.** Where the
+     processor has AVX-512, glibc's `memcpy` uses them, and the whole private
+     key (its 64 hex digits) is still there after the JSON call and after
+     three kinds of refused call, with every mark in place.
+  2. Two operations that do no arithmetic go over Rust's time with the marks:
+     JSON 1.27, `folds` 1.20 to 1.25 (0.87 and 0.91 on stock Blood).
+- **A trap undoes all of it**, as scrub.md says: key and nonce whole on the
+  stack, the key on the heap.
+- **It depends on the marks being complete**, and nothing says when one is
+  missing.
+- The claim of scrub.md, "passkey assert 3 to 0, about +6%", holds. On the
+  code of that time (d9b91d9) 0 with the marks, `assert` 1.84 to 1.96 of Rust.
+
+`register`'s change (the key worked out once), which had been taken back,
+leaves nothing, with `@scrub` and without: the new p256 was enough, and it is
+in the stock package now (`passkey.md`).
+
+## The compiler
+
+`blood load --stage-only .`, then `blood build --dev blood.drive.main`, with
+the stock 0.0.22 as seed: 3 min 40 s. Nothing was downloaded but the branch
+itself. It calls itself `blood 0.0.22 (#401ad4a6, store vintage #ce5d0f30)`.
+
+## The marked copies
+
+`harness-passkey/scrub/mark.py <new folder> <level>` makes them from
+`blood/passkey`, which is not touched; stock Blood does not compile them, so
+they are not kept in the repo.
+
+| Level | Marked functions | |
+|---|---|---|
+| none | 0 | the same source through the fork's compiler |
+| holders | 56 | every function that holds the key or the nonce, up to the exports, and the JSON reader's `own`, `is_hex`, `unescape` |
+| **middle** | 62 | those, and `minv`, `divsteps`, `mmul`, `fq_mul`, `add_affine`, `times_16`: what scrub.md advises. `mmul` and `fq_mul` run only a few times a call here |
+| all | 66 | those, and the field's `fp_mul`, `fp_sqr`, `madd`, `msub` |
+
+## What is left behind
+
+Two searches, for the key (bytes, hex, limbs, Montgomery form), the nonce
+(bytes, limbs, Montgomery form, its inverse) and the products r·d and z + r·d
+(Montgomery form; r and z are public, so either gives the key). Eight bytes in
+a row count.
+
+- `secrets residue`: after the call and a little of the harness's own code; all
+  writable memory; 5 keys.
+- `notes/at_return.py`: gdb stops at the very instruction the export returns to;
+  stack, heap and registers, zmm16 to 31 among them; 1 key here (2 on
+  the earlier code, with the same result).
+
+Places / longest run / different bytes found. Both searches and both back ends
+agree unless said.
+
+| Call | What | No marks | holders | middle | all |
+|---|---|---|---|---|---|
+| `create` | anything | 0 | 0 | 0 | 0 |
+| JSON | stack, heap | 0 | 0 | 0 | 0 |
+| | registers 0 to 15 | key 1 / 16 / 16; hex 1 / 15 / 15 of 64 | 0 | 0 | 0 |
+| | **zmm16 to 31** | hex 1 / 64 / **64 of 64** | **the same** | **the same** | **the same** |
+| COSE key | stack, heap | 0 | 0 | 0 | 0 |
+| | registers 0 to 15 | key 1 / 16 / 16 | 0 | 0 | 0 |
+| `register` | anything | 0 | 0 | 0 | 0 |
+| `assert` | key, Montgomery, stack | 1 / 32 / **32** | 0 | 0 | 0 |
+| | nonce, Montgomery, stack | 1 / 32 / **32** | 0 | 0 | 0 |
+| | nonce, limbs, registers 0 to 15 | 4 / 8 / **32** | 0 | 0 | 0 |
+| | r·d; z + r·d; stack | 1 / 32 / **32** each | 0 | 0 | 0 |
+
+"all" was built with the built-in LLVM only. "holders" is enough on this code;
+on the code before the resync it was not (24 bytes of the nonce in `assert`, 8
+of the key in `register` and the COSE key), and "middle" was. What is enough
+changes with the code, so "middle" is what I would use.
+
+## The hole: zmm16 to zmm31
+
+The wrapper zeroes the 8 x87 registers, eight general ones (all a caller may
+not rely on but the one with the answer) and ymm0 to ymm15. The library has no
+instruction that touches zmm16 and up, so by its own code that is right. But it
+calls libc, and glibc picks a `memcpy` for the processor: here
+`__memmove_avx512_unaligned_erms`. After the JSON call zmm17 to zmm19 are not
+zero. The key's hex is 64 bytes, one such register.
+
+Control: the same binary with
+`GLIBC_TUNABLES=glibc.cpu.hwcaps=-AVX512VL,-AVX512F,-AVX512BW` leaves nothing
+in the JSON call nor in the refused ones.
+
+It shows after the JSON call and refused calls. In the others a later public
+copy happens to go over it: luck, not cover.
+
+What would close it (not done; the compiler is not mine to change): at the end
+of the wrapper, where the processor has AVX-512, zero zmm16 to zmm31, chosen
+at run time as libc chooses. The processor's other registers of that kind
+(k0 to k7) were not looked at.
+
+## Trying to break it
+
+**A secret through an unmarked helper.** `mark.py --drop` leaves the mark off;
+`--never` also forbids inlining, as a large helper or one in another module
+would have it.
+
+| Unmarked, not inlined (middle otherwise) | `assert` leaves on the stack |
+|---|---|
+| `sign_with` | the nonce, r·d and z + r·d, whole (Montgomery form) |
+| `sign_prehash` and `sign` | the key (Montgomery form) and the nonce (limbs), whole |
+| `secret_into`, `scalar_into` | nothing: a later frame goes over theirs |
+| `passkey.scalar_into` | nothing, the same |
+
+Merely dropping the mark (`sign_with`, `scalar_into`, `mul`, `hex`,
+`drbg_step`, the export; tried on the earlier code only) left nothing more: the
+helper was inlined into a marked caller, or covered by a later frame. So one
+forgotten mark is often hidden, and comes out when the inliner decides
+otherwise. The compiler gives no warning when a marked function hands its
+values to an unmarked one; that warning would be worth more than any list.
+
+**Refused calls** (an id too long, a key over the order, a key of 33 bytes, a
+comma after the last field of the JSON):
+
+| Call | No marks | middle |
+|---|---|---|
+| `register`, id too long | 16 bytes of the key in registers 0 to 15; zmm16 to 31: hex, whole | zmm16 to 31: hex, whole |
+| COSE key, key over the order | 8 of 24 bytes in registers 0 to 15; zmm16 to 31: hex, whole | zmm16 to 31: hex, whole |
+| COSE key, 33 bytes | 15 bytes in registers 0 to 15; zmm16 to 31: hex, whole | zmm16 to 31: hex, whole |
+| `assert` with either key; damaged JSON | nothing | nothing |
+
+So an early return is wiped like any other; only the hole is left. (`assert`
+does not look at the id's length, as in Rust, and answers.) For the key over
+the order only its last 24 bytes were looked for.
+
+**A trap** (`mark.py ... trap`: an index out of bounds right after the nonce is
+used). The host gets the refusal, and the memory holds, marks or not: the key
+on the heap (the passkey's own buffer, never freed nor wiped) and on the stack
+as bytes, limbs and Montgomery form; the nonce in all three forms; both
+products. All whole. Without marks the nonce is in registers too. `defer` does
+not run either, so this is no worse than stock Blood; but a host that goes on
+after a trap keeps the key in memory. No input is known that makes this port
+trap; the trap was put in by hand.
+
+**Optimisation levels** (middle, built-in LLVM):
+
+| `--opt` | Left, other than the hole |
+|---|---|
+| 1, 2, 3 (3 is what `--release` gives: the same binary) | nothing |
+| s | nothing (the hole did not show either). On the earlier code 8 bytes of the key after the COSE key and 8 of the nonce after `assert` |
+| **z** | the key's bytes, whole, on the stack after JSON; up to whole after refused calls. On the earlier code also the nonce's inverse, whole, after `assert` |
+| **0** | the key's bytes and hex, whole, after JSON and refused calls; 18 bytes after the COSE key and `register` |
+
+At 0 and z less is inlined, so unmarked functions (the standard library's hex
+reader and copies among them, which cannot be marked: the seed compiler does
+not know the word) have frames of their own (not traced one by one). **Build marked code at 1, 2 or 3, and measure
+again for any other.**
+
+## Does it still answer the same
+
+- Differential, all tests at full counts, "middle", both seeds, both back ends:
+  0 mismatches in 2,862,409 comparisons each, the same counts as stock.
+- Known answers 2 of 2, among them the core's own fixture.
+- Broken copies made from the "middle" copy, built with the fork (built-in
+  LLVM): 14 of 14 caught, with the same numbers as stock.
+- Blood's own tests in the marked copy: 22 of 22.
+
+## Constant time
+
+- **The wrappers were read** (objdump, both back ends): 51 of them, all alike.
+  One call, the body; a loop that zeroes from the lowest address the body used
+  up to the stack pointer; the registers. Their two conditional jumps compare
+  those two addresses. The length depends on how deep the body's own frame is,
+  which is fixed when it is compiled.
+- **valgrind, the key undefined**, both back ends the same: the questions of the
+  stock build (key below n, key zero, nonce usable, r or s zero, the product
+  at infinity; the hex table in the writer), now in the bodies, plus the
+  refusal asked again by the caller, since the helpers are no longer inlined:
+  `assert` 5 jumps (stock 4; 5 with clang), COSE key and `register` 3 (3),
+  `create` 2 jumps and an address (2 and 2), JSON one address (2). None is in a
+  wrapper.
+- memcheck reports the loop's writes as invalid: they are below the stack
+  pointer, past the 128 bytes the ABI keeps. It is dead stack, and a signal
+  handler that runs in between is done before the loop goes on, so it does no
+  harm; tools need to know (`notes/after_parse.py` steps over them).
+
+## Speed against Rust
+
+Built with Vulti's release profile (opt-level 3, LTO). Load about 1, the
+bench itself; medians of five runs of 7. Ratio Blood / Rust; the clock wanders,
+so times are not given.
+
+| Operation | stock 0.0.22 | fork, no marks | holders | **middle** | all | clang: no marks | clang: **middle** |
+|---|---|---|---|---|---|---|---|
+| `create` | 0.02 | 0.02 | 0.03 | 0.02 | 0.03 | 0.02 | 0.02 |
+| JSON read and written | 0.87 | 1.03 | 1.27 | **1.26** | 1.27 | 1.08 | **1.29** |
+| COSE key | 0.56 | 0.57 | 0.56 | 0.59 | 0.90 | 0.56 | 0.60 |
+| `register` | 0.19 | 0.19 | 0.19 | 0.21 | 0.34 | 0.19 | 0.21 |
+| `assert` | 0.30 | 0.31 | 0.31 | 0.33 | 0.51 | 0.30 | 0.33 |
+| `folds`, 100 logins | 0.91 | 0.90 | 1.20 | **1.25** | 1.11 | 1.02 | **1.26** |
+
+- The marks (middle) cost `assert` 6 to 10%, the COSE key 4 to 7%, JSON about
+  20%, `folds` 25 to 40%. `folds` spreads widely between runs (1.12 to 1.29).
+- JSON pays before any mark: 0.87 to 1.03 with the fork's compiler alone. The
+  branch is cut from a later `dev` than 0.0.22; which change does it was not
+  looked for.
+- `folds` reads entries, not keys: it pays because the JSON reader's `own` is
+  one function for every text. A second `own` for secret texts would take most
+  of that away; not tried.
+
+## Not checked
+
+arm64; processors without AVX-512 but by the switch above; clang 23; `--lto`;
+`pick` and `identities`, which read a stored key too; swapped-out pages; signal
+frames; Rust at the very return; refused calls under "all"; the tests of the
+fork itself.
+
+## Rerun
+
+    F=<work folder>; dev=<blood-dev built from vulti/scrub>
+    export BLOOD_CACHE_DIR=$F/cache BLOOD_STD_STORE=<as reports/fork/read-optimized-code.md says>
+    harness-passkey/scrub/build.sh $dev $F middle middle      # or none, holders, all; BLOOD_RELEASE_CC=clang; SCRUB_OPT=z
+    $F/middle.secrets residue
+    $F/middle.secrets needles json 1 $F/n $F/g                # or: json 1 id|high|long|tail
+    NEEDLES=$F/n GIVEN=$F/g OP=json gdb -batch -x harness-passkey/notes/at_return.py $F/middle.secrets
+    $F/middle.bench
+    BLOOD_DEV=$dev BROKEN_FROM=$F/middle harness-passkey/broken-copies.sh <empty folder>

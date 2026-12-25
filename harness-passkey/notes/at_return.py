@@ -78,7 +78,7 @@ found = [h for h in look() if h[1] not in before and not answer <= h[1] < answer
 regs = []
 for r in 'rax rbx rcx rdx rsi rdi rbp r8 r9 r10 r11 r12 r13 r14 r15'.split(): regs.append(struct.pack('<Q', reg(r)))
 low = regs  # what the baseline build can use; the rest only through libc's own choice
-high = []   # zmm0-15 above bit 255 and zmm16-31: libc's memcpy uses ymm16 up where there is AVX-512
+high = []   # zmm0-15 above bit 255 and zmm16-31: libc's memcpy uses those from 16 up where there is AVX-512
 wide = 'zmm' if 'avx512f' in open('/proc/cpuinfo').read() else 'ymm'
 for i in range(32 if wide == 'zmm' else 16):
     for k in range(8 if wide == 'zmm' else 4):

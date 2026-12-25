@@ -196,8 +196,8 @@ Both back ends leave the same now.
 - **At the very return** (`notes/at_return.py`: gdb stops at the instruction the
   export returns to, and looks in the registers too) there is more than the
   table says, which looks a little later: after `assert` the whole nonce in
-  registers; after the JSON call the key's 64 hex digits in one of ymm16 to
-  ymm31, where glibc's `memcpy` leaves them on a processor with AVX-512, and 16
+  registers; after the JSON call the key's 64 hex digits in one of zmm16 to
+  zmm31, where glibc's `memcpy` leaves them on a processor with AVX-512, and 16
   of its bytes in the lower ones. Rust was not looked at this way.
 - **Fixed here:** `passkey.Given`, the layer that hands out the caller's
   random bytes, kept its own copy of them, the new private key among them,
