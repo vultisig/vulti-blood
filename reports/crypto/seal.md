@@ -82,6 +82,22 @@ harness (the bytes read and written, the scalars checked again), 80 ns for
 `Scalar::random`, about 280 ns for `deal` 2 of 3 and `sum`, 180 ns for
 `deal` 3 of 5, on calls Rust makes inside one crate.
 
+**Where the 280 ns of `sum` go** (callgrind, 10,000 calls of the export
+with 2 parts, the built-in back end's static library; instructions per
+call): about 2,100 in all. 1,600 of them are the seam's own: `vs_sum`
+holds a fixed array of 255 scalars (8,160 bytes), zeroes it, copies it and
+wipes all 255 entries on every call (`vs_sum` itself and `memcpy`), for
+the room of the largest input the harness may send. The work proper,
+`Scalar.from_bytes` with `lt` and the sum, is about 150. The export's
+entry and exit (`__blood_export_enter`, `__blood_export_leave`, the trap
+guard's `setjmp`) are about 100: that much, perhaps 15 to 20 ns, a C caller
+of the static library would pay too. The rest (about 130) is `malloc` and
+`free` of the Rust wrapper's output buffer. So the row measures the
+harness's seam, not seal: a Blood caller pays none of it (0.31 of Rust's
+time inside the libraries), a C caller the entry and exit only. Not
+brought down: the seam is the harness's, and the other export rows
+(`deal`, `Scalar::random`) are built the same way.
+
 ## Resync to the faster P-256 (2026-12-25, blood/p256 205e282)
 
 **What changed.** The copies `p256_mont`, `p256_params`, `p256_point`
