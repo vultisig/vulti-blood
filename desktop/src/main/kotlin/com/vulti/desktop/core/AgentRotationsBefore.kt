@@ -828,10 +828,12 @@ class AgentRotationsBefore(
         val asks = ready()
         val entry = s.contents.entries.firstOrNull { it.id == asks.entryId && !it.deleted }
         confirm(asks.entryId, asks.host, entry?.let(::newSitesAsked).orEmpty())
-        val r = ready()
-        val armed = r.copy(form = form, state = State.ARMED, armedUntil = clock() + ARM_MS, report = null, askedFrom = emptyList(), needs = emptyList())
-        synchronized(lock) { rotations[id] = armed }
-        return armed
+        val until = clock() + ARM_MS
+        // Looked at and written in one step: a page's question runs beside this, and that it got the passwords is kept.
+        return synchronized(lock) {
+            ready().copy(form = form, state = State.ARMED, armedUntil = until, report = null, askedFrom = emptyList(), needs = emptyList())
+                .also { rotations[id] = it }
+        }
     }
 
     /**
@@ -893,13 +895,12 @@ class AgentRotationsBefore(
 
     fun status(id: String): Rotation {
         granted()
-        val r = rotation(id)
-        if (r.state == State.ARMED && (r.armedUntil ?: 0) <= clock()) {
-            val back = r.copy(state = State.STARTED, armedUntil = null)
-            synchronized(lock) { rotations[id] = back }
-            return back
+        val now = clock()
+        return synchronized(lock) {
+            val r = rotation(id)
+            if (r.state != State.ARMED || (r.armedUntil ?: 0) > now) r
+            else r.copy(state = State.STARTED, armedUntil = null).also { rotations[id] = it }
         }
-        return r
     }
 
     fun commit(id: String): Rotation {

@@ -767,6 +767,44 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals("typed-there", shop().password)
     }
 
+    /** A page gets the passwords while the same rotation is armed again, or its status asked for: Vulti still knows that one did. */
+    @Test fun aFillWhileArmedAgainIsNotForgotten() {
+        for (tool in listOf("vulti_arm_fill", "vulti_rotation_status")) {
+            val (d, _, _) = newVault()
+            d.add("shop.example", "me", "password1")
+            val v = d.model.unlockedVault!!
+            var page: (() -> Unit)? = null
+            var later = 0L
+            // The old code asks for the time between its look at the rotation and what it writes.
+            val agent = AgentRotations({ v }, { ask -> AgentChoice(ask.logins.map { it.id }.toSet(), 30) }, { null }, clock = {
+                val at = Throwable().stackTrace.map { it.methodName }
+                val run = page.takeIf { ("arm" in at || "status" in at) && "granted" !in at && "confirm" !in at }
+                if (run != null) { page = null; run() }
+                System.currentTimeMillis() + later
+            })
+            fun call(name: String, args: JsonObject): JsonObject {
+                val req = mapOf("jsonrpc" to "2.0", "id" to 1, "method" to "tools/call", "params" to mapOf("name" to name, "arguments" to args))
+                @Suppress("UNCHECKED_CAST")
+                val r = Json.parseObject(String(agent.handleFrame(Json.write(req).toByteArray())))["result"] as JsonObject
+                assertEquals(false, r["isError"], text(r))
+                @Suppress("UNCHECKED_CAST")
+                return r["structuredContent"] as JsonObject
+            }
+            call("vulti_request_access", mapOf("reason" to "x"))
+            val rot = mapOf("rotation_id" to call("vulti_start_rotation", mapOf("login_id" to login(d.state.entries, "shop.example")!!.id))["rotation_id"])
+            val change = rot + ("form" to "change")
+            call("vulti_arm_fill", change)
+            var got: AgentFill? = null
+            // The page came just within the two minutes, the status just after them.
+            page = { got = agent.fill("shop.example"); if (tool == "vulti_rotation_status") later = AgentRotationsBefore.ARM_MS }
+            call(tool, change)
+            page = null
+            val f = got ?: agent.fill("shop.example")!!
+            assertEquals("kept in Review for the user", call("vulti_abort_rotation", rot)["new_password"], tool)
+            assertTrue(v.contents.pending.any { it.password == f.new }, tool)
+        }
+    }
+
     /** By what a fill's report says a new password is kept or dropped: an agent that starts the relay itself neither claims a fill nor denies one. */
     @Test fun onlyABrowserSaysWhatWasFilled() {
         val (d, _, _) = newVault()
