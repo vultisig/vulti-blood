@@ -421,5 +421,28 @@ fun quickRaceTest(net: LocalNet) {
     check(hook == null && !a.vaults.hasMain(), "quick race: the vault stopped being main during the rebuild")
     check(q.rebuilds == 0 && a.store.quickWrites == writes && a.store.quick == null,
         "quick race: the rebuild that was running writes no quick store (${a.store.quickWrites - writes} writes)")
+    // The main vault goes, or another takes its place, at the moment a store of it is written: none of it is left.
+    val main = a.vault!!.vaultBytes
+    fun leaves(change: () -> Unit, write: () -> Unit): String {
+        a.vaults.setMain(main); q.locked()
+        var other: Thread? = null
+        a.store.beforeQuickWrite = {
+            a.store.beforeQuickWrite = null
+            other = kotlin.concurrent.thread { change() }.also { it.join(1_000) }
+        }
+        a.key.authenticate(); q.approved()
+        write()
+        other?.join()
+        return if (other == null) "nothing was written" else "${a.store.quick?.size ?: 0} bytes, ${a.store.passkeys?.size ?: 0} of passkeys"
+    }
+    val rebuild = { q.noteEntries(main, a.entries(), a.vault); q.rebuildIfApproved(); Unit }
+    val none = "0 bytes, 0 of passkeys"
+    leaves({ a.vaults.clearMain() }, rebuild).let { check(it == none, "quick race: the main vault goes as a rebuild writes: no quick store is left ($it)") }
+    leaves({ a.vaults.setMain(byteArrayOf(1)) }, rebuild).let { check(it == none, "quick race: another main vault comes as a rebuild writes: it has none of the first one's ($it)") }
+    leaves({ a.vaults.clearMain() }, { q.saveLocked("late.example", "u", "p"); Unit })
+        .let { check(it == none, "quick race: the main vault goes as a locked save writes: no quick store is left ($it)") }
+    leaves({ a.vaults.clearMain() }, { q.createPasskey("late.example", "u", byteArrayOf(1), emptyList()); Unit })
+        .let { check(it == none, "quick race: the main vault goes as a passkey is saved: no quick store and no passkey is left ($it)") }
+    a.vaults.clearMain()
     a.lock(); b.lock()
 }

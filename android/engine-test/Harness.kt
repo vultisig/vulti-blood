@@ -106,7 +106,9 @@ class MemoryStore : DeviceStore {
     override fun loadMain() = main
     override fun saveMain(vault: ByteArray?) { main = vault }
     override fun loadQuick() = quick
-    @Synchronized override fun saveQuick(bytes: ByteArray?) { quick = bytes; quickWrites++ }
+    /** Tests: called before a quick store is written, outside this store's lock. */
+    @Volatile var beforeQuickWrite: (() -> Unit)? = null
+    override fun saveQuick(bytes: ByteArray?) { if (bytes != null) beforeQuickWrite?.invoke(); synchronized(this) { quick = bytes; quickWrites++ } }
     /** The decoy's quick store (Get held). */
     var decoyQuick: ByteArray? = null
     override fun loadDecoyQuick() = decoyQuick
