@@ -1,8 +1,9 @@
 # The small rules, moved into the core (wave 2b)
 
-Branch `align-rules` (worktree `/Users/dev/Dev/Vulti/worktrees/align-rules`), from `3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8`
-(align-core). Deletion of the old code: `align-rules-delete`. The rules are behind the switch the earlier steps made
-(`VULTI_RUST`, `-Pvulti.rust=on`): on in Apple Debug, Android debug and the desktop's tests, off in releases. Nothing is pushed.
+Branch `align-rules`, `48ca43b550f26c4ff4099b65b7733f555ad359ce`, from `3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8` (align-core). Deletion of the old
+code: `align-rules-delete`, `1f36563d11bc2fc414a758aefb3d77382a2f74cf`. Both are in `vultisig/vulti`. The rules are behind the switch the earlier steps made
+(`VULTI_RUST`, `-Pvulti.rust=on`): on in Apple Debug, Android debug and the desktop's tests, off in releases. On the deletion branch these six rules
+are the core's whatever the switch says. Linux results at both tips: `reports/handoff/cloud/rules.md`.
 
 ## Every rule of wave 2b
 
@@ -193,31 +194,17 @@ The full suites, at `1dfbda6` (rules 1 to 3):
 - `--cosigner` failed one check there, "a session that ends while both are in front opens again", then passed 3 of 3 reruns
   (90 checks). Logs of the step before show the same check failing on the base: a test that depends on timing.
 
-## State at hand-off (2026-12-25)
+## State (2026-12-25, after the Linux run)
 
-**Done and verified**: branch `align-rules`, tip `20e0f6b88cee8ca03b38d2d47798991718a2cb0e`.
+`align-rules`, on `20e0f6b`:
 
-- `c8291d10c9f92234a712a6942aa3b5e85216ea0e` ssh
-- `b7c95cc3d140c35cd2805c9697152441ff9122f4` limits
-- `7607c88153654707d00ab9efc6ad93328db89c5e` joins
-- `1dfbda6dc37c61b96f25f405f9c7fb648d793c53` items; the full suites ran here
-- `20e0f6b88cee8ca03b38d2d47798991718a2cb0e` card scan: cargo, clippy, fmt and typechecks. **The full suites have not run at this
-  commit**, nor its own app tests at it (they passed with all six rules in place, below)
+- `9bfbc8c` pins and `1481ce7` codes: what were `7ee144e` and `016e49d` on `align-rules-wip`, same content, messages without "WIP"
+- `48ca43b` clippy: one line of the pins' test
 
-**Done but unverified**: branch `align-rules-wip`, on top of that tip.
+`align-rules-delete`, on `48ca43b`, a commit a rule: `1f36563` is the last. 26 files, 70 lines added, 805 removed.
 
-- `7ee144ef64fb2221284ad5e4201e6a4373d800d9` WIP roster
-- `016e49ddc69ec07095ee6d56dc54aef7eabd06b0` WIP codes
-
-The code is finished. All six rules together were compared (the counts above are of that tree; since then only tests and a
-doc comment changed) and passed the six typechecks, desktop `SmallRulesTest` and `CoreUnitTest`, core library tests, and
-`--join-steps`, `--card-scan`, `--import`, `--items`, `--refresh`, `--fill`, `--codes` and `--helpers` of the Apple harness (scratch copy, on).
-Android's unit tests passed too, but Gradle may have reused an earlier result. **Not run** on these two commits: workspace
-tests, clippy, the full desktop suite, engine-test, the unmodified Apple harness.
-
-**Not started**: the branch `align-rules-delete`. `harness-rules/tools/del.py ROOT RULE` makes each rule's deletion (order:
-limits, joins, items, cards, roster, codes). It ran cleanly on a scratch copy and left no reference to the old code, but **its
-result was never compiled**. Lines removed and added are therefore not counted yet.
+Every Linux suite was run on both, on and off (counts, and the tests that ran out of time on a small machine: `reports/handoff/cloud/rules.md`).
+**Not run**: anything Apple on `9bfbc8c` or later. The Swift of the deletion branch was never compiled.
 
 ### Rebuild and rerun
 
@@ -247,7 +234,5 @@ typechecks and the Apple harness need a Mac.
 
 ### Next
 
-1. On `align-rules-wip`: workspace tests, clippy, then the full suites, on and off. If clean, reword the two commits without
-   "WIP" and move `align-rules` to them.
-2. Make `align-rules-delete` with `del.py`, a commit a rule; compile and run the suites; count the lines.
-3. Put "For the owner" 1 to 5 to the owner; 1 (a lost code) first.
+1. On a Mac: `reports/handoff/cloud/rules.md`, "Needs a Mac". The deletion branch's six typechecks first.
+2. The owner's five decisions above; 1 (a lost code) first.

@@ -8,7 +8,7 @@ Rules, comparisons and what users notice: `reports/alignment/rules.md`.
 | Branch (`vultisig/vulti`) | Tip | State |
 |---|---|---|
 | `align-rules` | `48ca43b550f26c4ff4099b65b7733f555ad359ce` | pushed, fast-forward from `20e0f6b` |
-| `align-rules-delete` | INTERIM | suites running, not pushed yet |
+| `align-rules-delete` | `1f36563d11bc2fc414a758aefb3d77382a2f74cf` | pushed, new branch, six commits on `48ca43b`; **its Swift was never compiled** |
 | `align-rules-wip` | `016e49d` | left as it was; its content is in `align-rules` |
 
 ## 1. The suites on `align-rules-wip`
@@ -57,11 +57,17 @@ added, 805 removed (Kotlin 29 and 414, Swift 41 and 391). After each commit the 
 - **"Off" still means something here.** The branch comes from `align-core`, so the old sites, importer and list are still there behind the switch; only the six small
   rules have one path. Both were run.
 - **For the owner:** merging it turns the core's small rules on in release builds, whatever the switch says.
-- Desktop tests go from 431 to DESKTOPN: `SmallRulesTest` compared old and new, and there is no old. Refreshing a pin is still tested by Android's `RepinTest` and `IdentityCheckTest`.
+- Desktop tests go from 431 to 427: `SmallRulesTest` compared old and new, and there is no old. Refreshing a pin is still tested by Android's `RepinTest` and `IdentityCheckTest`.
 - By reading: no reference to the old code or its flags is left, braces balance in every Swift file changed, and the watch target has the
   bindings it now needs (`project.yml`, `VultiWatch`).
 
-DELETERESULTS
+| Suite at `1f36563` | On | Off |
+|---|---|---|
+| desktop | 427, 0 failed, with nothing else running; 426 of 427 with the engine test beside it (`aKeyPictureOpensTheVault`, the 60 s above) | 427, 0 failed |
+| Android unit tests | 40, 0 failed | 40, 0 failed |
+| engine-test: all, retireddecoy, item | 1494, 107, 112 ok | 1494, 107, 112 ok |
+
+fmt, clippy, the workspace tests, convergence and the bindings check were not run again on it: `crates/`, `bindings/` and the Cargo files are those of `48ca43b`.
 
 ## 4. For the owner
 
@@ -83,7 +89,7 @@ logins that have a code already, though picking one makes a new login.
 ## Needs a Mac
 
 `VB_IOS` = a `bindings/ios` with CTailcat and CVultiNet; the worktree clean; the screen unlocked. For `align-rules` (`48ca43b`) and `align-rules-delete`
-(`DELTIP`), each in its own worktree `W`:
+(`1f36563`), each in its own worktree `W`:
 
 ```
 cd vulti-blood/harness-agent-tools/suites
