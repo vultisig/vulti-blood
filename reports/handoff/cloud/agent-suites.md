@@ -41,7 +41,7 @@ The independent review (`agent-review.md`) found this commit **not fit to merge*
 - A second probe, to print the phone's reason, had 0 failures in 151 (base) and 150 (branch), so **the reason is not known**. It skipped the drawing and reading of the code's picture.
 - All of this ran with other suites beside it (load 5 to 20), which may make it likelier. Whether the fault is in the test's loopback or in the app's setup is **open**: if it is the app's, a user's setup would now and then fail and have to be begun again. Worth a session of its own.
 
-**F3. "silent guest: the host stops waiting ...", engine test: this machine is too slow for its limit.** `PrevShareTests.kt:406` wants the host done in under 3,500 ms (a 2,000 ms wait and 1,500 ms for the work). With nothing else running, `run.sh prev`, switch on: base 3,824 and 3,805 ms, this branch 3,773 and 3,814 ms, so it fails on both. The outcome itself was right each time it was seen; only the time was over. Under load it fails too, 3 of 3.
+**F3. "silent guest: the host stops waiting ...", engine test: this machine is too slow for its limit.** `PrevShareTests.kt:406` wants the host done in under 3,500 ms (a 2,000 ms wait and 1,500 ms for the work). With nothing else running, `run.sh prev`, switch on: base 3,824 and 3,805 ms, this branch 3,773 and 3,814 ms, so it fails on both. In these four runs the outcome was right and only the time was over. Under load the host at times had not answered by the 4,000 ms the test waits at most.
 
 ## How it was run, and what that means
 
@@ -72,5 +72,5 @@ Also not run here: the apps, the browser extension, a device or an emulator, the
 6. Desktop: on 429 passed; off 428 passed and 1 failed (F2), and that class alone passed 3 of 3. Android: 39 passed, on and off.
 7. Engine: on and off, 1 of 1494 failed (F3, this machine's speed, the same on the base); 107 and 112 passed.
 8. `agent_tools.rs` had no flake in 10 runs. `AgentRotationTest` had none in 10 with the switch off and 1 in 10 with it on (F2).
-9. F2 is the thing to follow up: a vault setup fails at once in about 1 of 220 tries (2 of 493), base and branch, reason unknown. It may be the app's.
+9. F2 is the thing to follow up: a vault setup fails at once now and then (2 of 493 probe setups, one on the base and one on the branch), reason unknown. It may be the app's.
 10. Not run: everything Apple, `stack_wipe.rs`, the apps themselves. And the review's verdict stands: `6505d9a` is not fit to merge.
