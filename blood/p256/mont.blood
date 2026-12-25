@@ -10,8 +10,8 @@
 // everything for the same reason as in blood/mlkem: checked arithmetic puts
 // a trap branch after each operation, on a value computed from secrets.
 //
-// The functions named `fp_` are for p alone and depend on its shape; the
-// others take the modulus.
+// The functions named `fp_` are for p alone and depend on its shape, those
+// named `fq_` are for n alone; the others take the modulus.
 namespace p256
 
 /// [u64; 4] of a number: little-endian, 64 bits each.
@@ -219,10 +219,10 @@ fn fp_fold(t0: u64, t1: u64, t2: u64, t3: u64) -> (u64, u64, u64, u64) {
     (r0, r1, r2, r3)
 }
 
-/// `mmul` for p.
-@inline(never)
+/// The eight limbs of a b.
+@inline(always)
 @overflow(wrap)
-pub fn fp_mul(a: [u64; 4], b: [u64; 4]) -> [u64; 4] {
+fn wide_mul(a: [u64; 4], b: [u64; 4]) -> (u64, u64, u64, u64, u64, u64, u64, u64) {
     let a0 = a[0]
     let a1 = a[1]
     let a2 = a[2]
@@ -247,13 +247,13 @@ pub fn fp_mul(a: [u64; 4], b: [u64; 4]) -> [u64; 4] {
     let (r4, f1) = mac(u4, a3, b1, f0)
     let (r5, f2) = mac(u5, a3, b2, f1)
     let (r6, r7) = mac(u6, a3, b3, f2)
-    fp_reduce(r0, r1, r2, r3, r4, r5, r6, r7)
+    (r0, r1, r2, r3, r4, r5, r6, r7)
 }
 
-/// `fp_mul(a, a)`: the products of two different limbs once, doubled.
-@inline(never)
+/// The eight limbs of a^2: the products of two different limbs once, doubled.
+@inline(always)
 @overflow(wrap)
-pub fn fp_sqr(a: [u64; 4]) -> [u64; 4] {
+fn wide_sqr(a: [u64; 4]) -> (u64, u64, u64, u64, u64, u64, u64, u64) {
     let a0 = a[0]
     let a1 = a[1]
     let a2 = a[2]
@@ -275,7 +275,50 @@ pub fn fp_sqr(a: [u64; 4]) -> [u64; 4] {
     let (r5, k5) = std.u64.carrying_add((u5 << 1) | (t4 >> 63), q2.hi, k4)
     let (r6, k6) = std.u64.carrying_add((u6 << 1) | (u5 >> 63), q3.lo, k5)
     let (r7, _) = std.u64.carrying_add(u6 >> 63, q3.hi, k6)
-    fp_reduce(q0.lo, r1, r2, r3, r4, r5, r6, r7)
+    (q0.lo, r1, r2, r3, r4, r5, r6, r7)
+}
+
+/// `mmul` for p.
+@inline(never)
+pub fn fp_mul(a: [u64; 4], b: [u64; 4]) -> [u64; 4] {
+    let (l0, l1, l2, l3, h0, h1, h2, h3) = wide_mul(a, b)
+    fp_reduce(l0, l1, l2, l3, h0, h1, h2, h3)
+}
+
+/// `fp_mul(a, a)`.
+@inline(never)
+pub fn fp_sqr(a: [u64; 4]) -> [u64; 4] {
+    let (l0, l1, l2, l3, h0, h1, h2, h3) = wide_sqr(a)
+    fp_reduce(l0, l1, l2, l3, h0, h1, h2, h3)
+}
+
+/// (t + q n) / 2^64 for the four limbs t, q being what clears the lowest.
+@inline(always)
+@overflow(wrap)
+fn fq_fold(t0: u64, t1: u64, t2: u64, t3: u64) -> (u64, u64, u64, u64) {
+    let q = t0 * FQ.n0
+    let (_, c0) = mac(t0, q, FQ.m[0], 0)
+    let (r0, c1) = mac(t1, q, FQ.m[1], c0)
+    let (r1, c2) = mac(t2, q, FQ.m[2], c1)
+    let (r2, r3) = mac(t3, q, FQ.m[3], c2)
+    (r0, r1, r2, r3)
+}
+
+/// `mmul` for n: a b / 2^256 mod n, for b < n and any a.
+@inline(never)
+@overflow(wrap)
+pub fn fq_mul(a: [u64; 4], b: [u64; 4]) -> [u64; 4] {
+    let (l0, l1, l2, l3, h0, h1, h2, h3) = wide_mul(a, b)
+    let (a0, a1, a2, a3) = fq_fold(l0, l1, l2, l3)
+    let (b0, b1, b2, b3) = fq_fold(a0, a1, a2, a3)
+    let (c0, c1, c2, c3) = fq_fold(b0, b1, b2, b3)
+    let (d0, d1, d2, d3) = fq_fold(c0, c1, c2, c3)
+    let (r0, k0) = std.u64.carrying_add(h0, d0, false)
+    let (r1, k1) = std.u64.carrying_add(h1, d1, k0)
+    let (r2, k2) = std.u64.carrying_add(h2, d2, k1)
+    let (r3, k3) = std.u64.carrying_add(h3, d3, k2)
+    let (top, _) = std.u64.carrying_add(0, 0, k3)
+    reduce_once([r0, r1, r2, r3], top, FQ)
 }
 
 /// Into Montgomery form: a R mod m, for any a below R.

@@ -652,7 +652,7 @@ test "k P and k G: as bit by bit, for any k and for the identity" {
     }
 }
 
-test "field: the arithmetic for p alone is the general one" {
+test "the arithmetic for p alone and for n alone is the general one" {
     for i in 0..3000 {
         let a = p256.reduce_small(limbs_at(i), p256.FP)
         let b = p256.reduce_small(limbs_at(3000 - i), p256.FP)
@@ -660,6 +660,8 @@ test "field: the arithmetic for p alone is the general one" {
         assert p256.fp_sqr(a) == p256.mmul(a, a, p256.FP)
         assert p256.fp_to(a) == p256.to_mont(a, p256.FP)
         assert p256.fp_from(a) == p256.from_mont(a, p256.FP)
+        let c = p256.reduce_small(limbs_at(i), p256.FQ)
+        assert p256.fq_mul(limbs_at(3000 - i), c) == p256.mmul(limbs_at(3000 - i), c, p256.FQ)
     }
 }
 
