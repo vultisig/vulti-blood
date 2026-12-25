@@ -38,3 +38,8 @@ strength of this message.
     rules"):** (i) only the user may discard a pending save that a page may
     have received; (ii) `vulti_set_site` asks for confirmation in the app at
     the move. Both may be coded, in all three paths.
+
+13. **Speed (owner, 2026-12-25):** "Don't accept slow modules. Ask for
+    optimisations to target rust speed or better." A Blood port with a public
+    operation slower than the Rust is not done. How, and what may not change
+    for it: `reports/handoff/cloud/BLOOD-SPEED.md`.

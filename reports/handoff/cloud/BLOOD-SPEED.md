@@ -1,0 +1,49 @@
+# Blood ports: speed is part of "done"
+
+From the owner, 2026-12-25 (typed to the coordinating session): "Don't accept
+slow modules. Ask for optimisations to target rust speed or better."
+Recorded as decision 13 in `reports/decisions.md`.
+
+**The bar.** Every public operation of every port takes no longer than the
+real Rust (ratio Blood/Rust <= 1.00), measured on the same machine, release
+builds, the machine otherwise quiet, median of repeated runs, with the
+benchmark the module's harness already has. A module with an operation over
+1.00 is not done: its report says "SLOW" in the State line until it is fixed
+or the reason is proven.
+
+**What may change.** Only how the port computes, never what:
+- No primitive, format, derivation, nonce, parameter, key handling or random
+  generation changes; same bytes out, same random bytes consumed in the same
+  order, same refusals. Rerun the full differential (both seeds), the pins and
+  every broken copy after each optimisation: 0 mismatches, all still caught.
+- Constant time is not for sale. After each optimisation reread the optimized
+  machine code and rerun the taint check. A table of precomputed points or
+  constants is allowed only with a lookup that does not depend on a secret
+  (scan-all-and-select, or public indices only). No secret-dependent branch,
+  index, division or early exit, even where the Rust has none to compare.
+- Wipes stay as they are (decision 11); an optimisation may not add copies of
+  secrets. Measure residue again and report the change.
+- No new dependencies. No hand-written assembly or CPU-specific intrinsics
+  without the owner; say what they would gain. Do not make the default build
+  require newer CPUs than it does now.
+- Shared code (`blood/p256`, `p384`, `frost`, `mlkem`, `mldsa`, `keys`,
+  `xchacha`, `shares`, `sjson`) is optimised in its own folder by its owner
+  session and resynced into copies with `sync-copies.sh`; do not optimise a
+  copy. Ask the coordinator who owns it.
+- If the compiler is the cause (missed inlining, bounds checks, copies of big
+  values, no vectorisation), prove it with a minimal file and the emitted
+  code, write it into `reports/fork/` as a case for the fork session, and
+  still look for a source-level form that is fast today.
+
+**How.** Profile first (perf or callgrind): name the functions that hold the
+time and compare with what the Rust crate does there (windowed/comb scalar
+multiplication, precomputed base-point tables, lazy reduction, batched
+inversion, avoiding copies and allocations, hashing in place). One
+optimisation per commit, with before and after numbers in the message.
+
+**Report.** In `reports/crypto/<name>.md`, a section "Speed against Rust":
+a table of every public operation with Rust time, Blood time before, Blood
+time after, ratio; what was done; what is still over 1.00 and exactly why;
+and that the differential, broken copies, constant-time read and residue were
+rerun after the last change, with counts. Numbers on a loaded 4-core cloud
+machine are noisy: state the load and repeat a ratio near 1.00.
