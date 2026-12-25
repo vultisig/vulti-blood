@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Fails if a function of a port has more conditional branches (or any
+division) than it is allowed: a guard against the optimiser turning a choice
+written with masks into a branch on a secret, as it did in the safegcd
+inversion (reports/fork/select-to-branch.md). Every allowed branch is a loop
+counter or a public test, read by hand once; a new one must be read again.
+
+    python3 -I harness-ct/tools/branch_budget.py <port> <library.a>...
+
+A listed function that is not in the library (inlined) also fails: its code
+is in a caller and must be read there. Exit 1 if anything fails."""
+import re, subprocess, sys
+
+# function: conditional branches allowed, and what they are.
+BUDGET = {
+    "p384": {
+        "lt": (0, ""),
+        "fmul": (0, ""), "fsqr": (0, ""), "qmul": (0, ""),
+        "from_mont_p": (0, ""), "from_mont_n": (0, ""),
+        "madd": (0, ""), "mneg": (0, ""),
+        "divsteps": (1, "the 62 steps"),
+        "invert_p": (1, "the 15 rounds"), "invert_n": (1, "the 15 rounds"),
+        "add": (0, ""), "double": (0, ""),
+        "add_base": (1, "the 8 points of a row, where not unrolled"),
+        "mul_base": (5, "recoding loop and the 4 passes over 24 rows"),
+        "mul": (3, "table, windows, limbs"),
+        "point_eq": (0, ""), "times": (0, ""), "times_base": (0, ""),
+        "Scalar.sub": (0, ""), "Scalar.eq": (0, ""),
+    },
+}
+
+port, libs = sys.argv[1], sys.argv[2:]
+bad = 0
+for lib in libs:
+    dis = subprocess.run(["objdump", "-d", "--no-show-raw-insn", lib], capture_output=True, text=True, check=True).stdout
+    count, div, name = {}, {}, None
+    for line in dis.splitlines():
+        m = re.match(r"^[0-9a-f]+ <blood\$" + port + r"_" + port + r"\.([\w.]+)\$[0-9a-f]+>:", line)
+        if m:
+            name = m[1]
+            count[name] = div[name] = 0
+            continue
+        if re.match(r"^[0-9a-f]+ <", line):
+            name = None
+        elif name and re.match(r"^\s+[0-9a-f]+:", line):
+            ins = line.split("\t")[1].split() if "\t" in line else []
+            if ins and ins[0].startswith("j") and ins[0] != "jmp" and not ins[0].startswith("jmp"):
+                count[name] += 1
+            if ins and re.match(r"^i?div", ins[0]):
+                div[name] += 1
+    print(lib)
+    for f, (allowed, what) in BUDGET[port].items():
+        if f not in count:
+            print(f"  FAIL {f}: not a function of its own here (inlined): read its callers")
+            bad += 1
+        elif count[f] > allowed or div[f]:
+            print(f"  FAIL {f}: {count[f]} conditional branches, {div[f]} divisions; allowed {allowed} ({what})")
+            bad += 1
+        else:
+            print(f"  ok   {f}: {count[f]} of {allowed}")
+sys.exit(bool(bad))
