@@ -1,0 +1,87 @@
+cosign-every_id: comparisons 0, refused by both 0, mismatches 0; slices passed 1/1
+cosign-hash_pins: comparisons 0, refused by both 0, mismatches 0; slices passed 1/1
+cosign-json: comparisons 400000, refused by both 128764, mismatches 0; slices passed 4/4
+    as an array                                33314
+    refused: JSON refused                      128764
+  a HoldsShare                                 100320
+  an EnrollPart                                99680
+  changed                                      200000
+cosign-tampered: comparisons 309680, refused by both 152640, mismatches 0; slices passed 12/12
+    R negated                                  3388
+    a bit off                                  2256
+    a co-signer more                           6532
+    a part from another                        6730
+    a part of another epoch                    6691
+    a participant another                      6654
+    a proof of another epoch                   3309
+    a proof of another id                      3405
+    a share of zero                            6711
+    a verification share another, or one more  6620
+    a verification share gone                  6457
+    a verification share negated               6415
+    another R                                  3393
+    another context                            3418
+    another k (not seen)                       6687
+    another s                                  3358
+    another share                              11632
+    another tag on its point                   2207
+    another text sealed                        4351
+    another x                                  6657
+    cut short                                  2284
+    every co-signer id taken                   6531
+    in the other order                         6735
+    masked by another seed                     6777
+    no k beside the share                      6496
+    one part                                   6855
+    one participant                            6678
+    only a co-signer of that id                3386
+    refused: BadDeviceId                       50828
+    refused: BadPartial(d)                     21323
+    refused: BadPoint                          6273
+    refused: BadShare(d)                       20655
+    refused: BadThreshold                      24569
+    refused: Decrypt                           9081
+    refused: DeviceKey                         2255
+    refused: EpochMismatch                     9191
+    refused: Malformed                         3344
+    refused: NoRandom                          4653
+    refused: NotEnoughDevices                  468
+    sealed under another label                 2210
+    the device refuses                         2255
+    the device's answer is wrong               2233
+    the epoch                                  6465
+    the group's key (not looked at)            6467
+    the key a bit off                          2466
+    the new id                                 13264
+    the same part twice                        6808
+    the share of another id                    11695
+    the threshold                              6533
+    three participants                         6565
+    three parts                                6661
+    too few random bytes                       7566
+  enroll_finish                                59327
+  enroll_part                                  59988
+  is_cosigner                                  20009
+  next_id                                      20009
+  open_part                                    20017
+  prove_holds                                  39594
+  seal_part                                    20017
+  verify_holds                                 30701
+  with_cosigner                                20009
+  without_cosigner                             20009
+cosign-whole_enrollment: comparisons 415816, refused by both 7600, mismatches 0; slices passed 12/12
+    refused: BadDeviceId                       7497
+    refused: BadPoint                          103
+  enroll_finish                                36607
+  enroll_part                                  80000
+  next_id                                      40000
+  no two parts (the new id is a member's)      3393
+  open_part                                    36390
+  prove_holds                                  36607
+  seal_part                                    36434
+  verify_holds                                 36548
+  with a member it makes x and k               3771
+  with_cosigner                                76623
+  without_cosigner                             36607
+TOTAL: comparisons 1125496, refused by both 289004, mismatches 0
+no slice failed

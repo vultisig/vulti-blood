@@ -1,0 +1,8 @@
+step                         Blood us    Rust us   ratio
+enroll_part                      59.1       18.5    3.19
+enroll_finish                  1249.9     1576.4    0.79
+with_cosigner                   908.2     1144.7    0.79
+seal_part                       409.5      427.0    0.96
+open_part (with the key)        288.6      294.9    0.98
+prove_holds                     619.5      807.2    0.77
+verify_holds                   1088.9     1528.2    0.71

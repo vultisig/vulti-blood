@@ -1,0 +1,152 @@
+unlock-forgeries_are_careful: comparisons 0, refused by both 0, mismatches 0; slices passed 1/1
+unlock-hash_pins: comparisons 0, refused by both 0, mismatches 0; slices passed 1/1
+unlock-json_ed: comparisons 200000, refused by both 70641, mismatches 0; slices passed 2/2
+    as an array                                16517
+    refused: JSON refused                      70641
+  a PartialUnlock                              100000
+  changed                                      100000
+unlock-json_p256: comparisons 200000, refused by both 71008, mismatches 0; slices passed 2/2
+    as an array                                16554
+    refused: JSON refused                      71008
+  a PartialUnlock                              100000
+  changed                                      100000
+unlock-json_p384: comparisons 200000, refused by both 70348, mismatches 0; slices passed 2/2
+    as an array                                16740
+    refused: JSON refused                      70348
+  a PartialUnlock                              100000
+  changed                                      100000
+unlock-known_answers: comparisons 0, refused by both 0, mismatches 0; slices passed 1/1
+unlock-tampered_ed: comparisons 100000, refused by both 75138, mismatches 0; slices passed 8/8
+    A1 and A2 swapped                          4786
+    A1 or A2 negated                           4719
+    a co-signer of the same id                 4762
+    a partial twice                            4706
+    a share of another id                      2876
+    a share of zero                            2828
+    a verification share gone                  4690
+    a verification share negated               4790
+    another A1 or A2                           4687
+    another ephemeral                          4815
+    another point                              4773
+    another s                                  4780
+    another secret                             2904
+    another's proof                            4882
+    fewer partials                             4678
+    forged: only the first equation holds      4753
+    forged: only the second equation holds     4817
+    from another id                            4820
+    in another order                           4779
+    no partials                                215
+    no verification share of its own           2834
+    of another epoch                           4869
+    refused: BadDeviceId                       6717
+    refused: BadPartial(d)                     46677
+    refused: BadPoint                          6400
+    refused: EpochMismatch                     8754
+    refused: JSON refused                      2216
+    refused: NoRandom                          959
+    refused: NotEnoughDevices                  3415
+    the epoch                                  4751
+    the group's key (not looked at)            4782
+    the last epoch                             2803
+    the point negated                          4795
+    the threshold                              4600
+    too few random bytes                       2898
+  combine                                      80019
+  partial_unlock                               19981
+unlock-tampered_p256: comparisons 100000, refused by both 73499, mismatches 0; slices passed 8/8
+    A1 and A2 swapped                          4702
+    A1 or A2 negated                           4718
+    a co-signer of the same id                 4842
+    a partial twice                            4803
+    a share of another id                      2920
+    a share of zero                            2994
+    a verification share gone                  4771
+    a verification share negated               4624
+    another A1 or A2                           4714
+    another ephemeral                          4800
+    another point                              4747
+    another s                                  4738
+    another secret                             2862
+    another's proof                            4733
+    fewer partials                             4643
+    forged: only the first equation holds      4701
+    forged: only the second equation holds     4709
+    from another id                            4736
+    in another order                           4811
+    no partials                                212
+    no verification share of its own           2830
+    of another epoch                           4652
+    refused: BadDeviceId                       6716
+    refused: BadPartial(d)                     46135
+    refused: BadPoint                          5203
+    refused: EpochMismatch                     8533
+    refused: JSON refused                      2350
+    refused: NoRandom                          1172
+    refused: NotEnoughDevices                  3390
+    the epoch                                  4746
+    the group's key (not looked at)            4729
+    the last epoch                             2845
+    the point negated                          4642
+    the threshold                              4852
+    too few random bytes                       2891
+  combine                                      79811
+  partial_unlock                               20189
+unlock-tampered_p384: comparisons 100000, refused by both 73656, mismatches 0; slices passed 8/8
+    A1 and A2 swapped                          4595
+    A1 or A2 negated                           4669
+    a co-signer of the same id                 4824
+    a partial twice                            4752
+    a share of another id                      2877
+    a share of zero                            2874
+    a verification share gone                  4785
+    a verification share negated               4751
+    another A1 or A2                           4801
+    another ephemeral                          4889
+    another point                              4710
+    another s                                  4625
+    another secret                             2806
+    another's proof                            4831
+    fewer partials                             4620
+    forged: only the first equation holds      4737
+    forged: only the second equation holds     4686
+    from another id                            4880
+    in another order                           4796
+    no partials                                197
+    no verification share of its own           2885
+    of another epoch                           4774
+    refused: BadDeviceId                       6640
+    refused: BadPartial(d)                     46279
+    refused: BadPoint                          5082
+    refused: EpochMismatch                     8704
+    refused: JSON refused                      2370
+    refused: NoRandom                          1166
+    refused: NotEnoughDevices                  3415
+    the epoch                                  4762
+    the group's key (not looked at)            4739
+    the last epoch                             2819
+    the point negated                          4814
+    the threshold                              4789
+    too few random bytes                       2822
+  combine                                      80040
+  partial_unlock                               19960
+unlock-whole_ed: comparisons 79575, refused by both 431, mismatches 0; slices passed 8/8
+    refused: BadPoint                          431
+  a co-signer took part                        7028
+  combine                                      25000
+  partial_unlock                               54575
+  the point is x R                             2557
+unlock-whole_p256: comparisons 79175, refused by both 238, mismatches 0; slices passed 8/8
+    refused: BadPoint                          238
+  a co-signer took part                        5791
+  combine                                      25000
+  partial_unlock                               54175
+  the point is x R                             2403
+unlock-whole_p384: comparisons 79450, refused by both 210, mismatches 0; slices passed 8/8
+    refused: BadPoint                          210
+  a co-signer took part                        6688
+  combine                                      25000
+  partial_unlock                               54450
+  the point is x R                             2467
+TOTAL: comparisons 1138200, refused by both 435169, mismatches 0
+no slice failed

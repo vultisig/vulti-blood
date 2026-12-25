@@ -1,0 +1,7 @@
+step                         Blood us    Rust us   ratio
+384 partial_unlock             1263.9     1627.9    0.78
+384 combine                    3921.0     5359.7    0.73
+256 partial_unlock              475.4      451.4    1.05
+256 combine                    1375.5     1421.7    0.97
+25519 partial_unlock            918.6      427.2    2.15
+25519 combine                  1856.8      864.9    2.15
