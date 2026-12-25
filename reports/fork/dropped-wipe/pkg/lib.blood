@@ -1,0 +1,22 @@
+// Each export calls a helper that zeroes 4 KiB of its own stack. Which calls survive `--release`?
+namespace wipecall
+
+@inline(never)
+fn wipe_plain() { let b: [u8; 4096] = [0; 4096]; std.mem.volatile_zero(mut b) }
+
+@inline(never)
+fn wipe_slice() { let b: [u8; 4096] = [0; 4096]; std.mem.volatile_zero_slice(mut b) }
+
+@inline(never)
+fn wipe_kept() -> u64 {
+    let b: [u8; 4096] = [0; 4096]
+    std.mem.volatile_zero(mut b)
+    let at: u64 = 2048
+    b[at.black_box() % 4096].to_u64().black_box()
+}
+
+@export("wc_plain") pub fn wc_plain(x: u64) -> u64 { wipe_plain(); x ^ 1 }
+@export("wc_slice") pub fn wc_slice(x: u64) -> u64 { wipe_slice(); x ^ 2 }
+@export("wc_kept") pub fn wc_kept(x: u64) -> u64 { let _ = wipe_kept().black_box(); x ^ 3 }
+/// The same wipe written in the export itself.
+@export("wc_inline") pub fn wc_inline(x: u64) -> u64 { let b: [u8; 4096] = [0; 4096]; std.mem.volatile_zero(mut b); x ^ 4 }

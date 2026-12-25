@@ -1,0 +1,1 @@
+Package { name: "wipecall", version: "0.1.0", ffi: Ffi { symbols: ["wc_plain", "wc_slice", "wc_kept", "wc_inline"] } }

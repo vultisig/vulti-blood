@@ -13,6 +13,14 @@ session unless it says otherwise. Nothing here ships, and no cryptographer has r
 | `vulti/scrub` | in progress | | | |
 | `vulti/staticlib` | yes | new tests 11 / 11, neighbours 23 / 23 | ML-KEM: Linux x64 and arm64 and Windows x64 and arm64 archives identical to LLVM's archivers; Linux x64 against Rust: 1,856,000 comparisons, 0 mismatches | Android package build (no NDK here), running on Windows, Intel Mac (its objects do not assemble), lint |
 
+## Findings for the ports
+
+- **A wipe that is deleted in `--release`** (`dropped-wipe.md`): reproduced. LLVM removes the call
+  to a helper that only wipes its own stack. Not a Blood pass. A one-line compiler fix is checked
+  in IR only. The issue draft is there, not posted.
+- **Secrets returned by value** (`seal`, `passkey`, `sharing`, `actlog`): the before and after
+  counts with `@scrub` are being measured. Nothing to report yet.
+
 ## Notes on the machine
 
 - Two compiler builds at once run out of memory here (a build passes 5 GB resident). They are
