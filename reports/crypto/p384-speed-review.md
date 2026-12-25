@@ -1,7 +1,7 @@
 # Review of blood/p384's speed work, by a session that did not write it
 
-EXPERIMENT, 2026-12-25. Reviewed: blood/p384 at 030956a (main), Linux x86-64,
-Blood 0.0.22 `--release`. The reviewer had written a version of its own of the
+EXPERIMENT, 2026-12-25. Reviewed: blood/p384 at 030956a and its one later change,
+e9f45fc (both on main), Linux x86-64, Blood 0.0.22 `--release`. The reviewer had written a version of its own of the
 same functions, not used here; no code was changed. One reader, who is not a
 cryptographer: this is no audit.
 
@@ -34,6 +34,13 @@ full for every digit. One remark on fragility and one piece offered, below.
 No division instruction in any function of the port, in any build. The
 places on a secret are the same in the four builds, 19 each with those of the
 seam (`harness-ct/accepted/p384.txt`).
+
+**e9f45fc** writes `wide_mul` out as one body. Read limb by limb: the six rows
+are those of `row`, each added one limb higher than the one before, every
+carry into the next limb, the last of each row into the limb above it. The
+taint run and `branch_budget.py` were run again on it, four builds: the same
+places, every function within its budget. The counts in the table and what
+stays on the stack are of 030956a.
 
 ## The inversion
 
@@ -85,8 +92,7 @@ the same change).
 
 Its two masks (`zeta` below zero, g odd) are made of secrets and not hidden
 from the optimiser, as the last sign is. No build makes a branch of them
-today. blood/p256 hides both. The
-owner of the folder may want the same; `harness-ct/check.sh p384 <dir>` and
+today; blood/p256 hides both. The owner of the folder may want the same; `harness-ct/check.sh p384 <dir>` and
 `branch_budget.py` fail if a branch appears.
 
 ## Offered: signed windows for k P
