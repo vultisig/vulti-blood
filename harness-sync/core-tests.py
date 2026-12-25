@@ -19,7 +19,9 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FILES = ['activity', 'activity_hardening', 'backup', 'codes', 'convergence', 'deletions', 'hash_pins', 'history', 'import_counts', 'items',
+# Not hash_pins: it pins what a reconcile writes from the test's own random
+# bytes, and core-tests/ gives both sides others. tests/pins.rs has those pins.
+FILES = ['activity', 'activity_hardening', 'backup', 'codes', 'convergence', 'deletions', 'history', 'import_counts', 'items',
          'merge', 'passkeys', 'released_sites', 'share', 'sketch', 'sync', 'sync_fuzz', 'sync_hardening', 'sync_released', 'vault_v3']
 crate = os.path.join(HERE, 'core-tests')
 env = dict(os.environ, CARGO_TARGET_DIR=os.environ.get('CARGO_TARGET_DIR', os.path.join(HERE, '../target/m-sync')) + '-core')
