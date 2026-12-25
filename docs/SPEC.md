@@ -2597,13 +2597,15 @@ picks. The local rotation tools list the chosen logins and their notes
 without password fields. Vulti sends passwords to the extension to fill
 on the site. An agent able to inspect the page may read those values.
 [Server bots](REMOTE-AGENT.md) receive the passwords and notes of the
-shared logins the owner allows (Ask first, 6.33). The local flow is implemented in
-`apple/Shared/Core/AgentRotation.swift` (the rotations),
-`apple/Shared/Core/AgentMCP.swift` (the MCP server),
-`apple/Mac/AgentService.swift`, `apple/MCP/main.swift` (the helper),
-`extension/background.js`; on Windows and Linux
-`desktop/.../core/AgentRotations.kt`, `AgentMcpLocal.kt` and
-`crates/vulti-relay` (`mcp`).
+shared logins the owner allows (Ask first, 6.33). The local flow (the MCP
+messages, the access, the rotations and their passwords) is the core's
+(`crates/vulti-core/src/agent_tools.rs`), which asks the app a step at a time to
+read or change the vault, ask the user or make a password:
+`apple/Shared/Core/AgentRotation.swift`, `apple/Mac/AgentService.swift` and,
+on Windows and Linux, `desktop/.../core/AgentRotations.kt`. A build without
+`VULTI_RUST` (`-Pvulti.rust=on`) runs the same in Swift and Kotlin (the files
+named `Before`). The helpers are `apple/MCP/main.swift` and
+`crates/vulti-relay` (`mcp`), the browser's side `extension/background.js`.
 
 **Transport.** The agent's MCP client starts `vulti-mcp`, a helper in
 `Vulti.app/Contents/MacOS`, over stdio. Like `vulti-native-host` (8.4) it

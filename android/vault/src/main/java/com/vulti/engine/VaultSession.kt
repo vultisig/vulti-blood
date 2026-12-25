@@ -46,6 +46,13 @@ class VaultSession(
      */
     private val activity: Vaults? = null,
 ) {
+    /** Another number for each unlock. */
+    val unlock: Long = unlocks.incrementAndGet()
+
+    private companion object {
+        val unlocks = java.util.concurrent.atomic.AtomicLong()
+    }
+
     interface Listener {
         /** New list contents (after every reconcile). Called on the thread that made the change. */
         fun onContents(contents: VaultContents) {}
@@ -451,6 +458,11 @@ class VaultSession(
             updatedAt = maxOf(t, old.updatedAt + 1u), deleted = false), t)
         mutate { log.add(unlocked.sealEntry(vault, e)) }
         return e
+    }
+
+    /** [e] as it is, in place of what the login or item was: made by the core, times and history too. */
+    fun save(e: Entry) {
+        mutate { log.add(unlocked.sealEntry(vault, e)) }
     }
 
     /** Retire [old] now, or restore it ([retired] false) (SPEC.md 6.28). Nothing else changes. */

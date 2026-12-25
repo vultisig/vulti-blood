@@ -3296,6 +3296,7 @@ class DesktopModel(
         // and the next unlock of this vault carries it on (SPEC.md 6.22).
         agentAnswer?.complete(null); agentAnswer = null; agentAsk = null
         agentSiteAnswer?.complete(null); agentSiteAnswer = null; agentNewSite = null
+        agent.locked()
         // A locked computer shows no ask for logins in this version.
         loginAsk = null; loginSetAside.clear()
         // Automatic sessions end with `bye`; hosting stops; this computer browses as a locked device.

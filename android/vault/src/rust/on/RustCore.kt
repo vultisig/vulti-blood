@@ -11,4 +11,6 @@ object RustCore {
     const val imports = true
     /** The vault list (`list_model.rs`). */
     const val list = true
+    /** The local agent's tools (`agent_tools.rs`). */
+    const val agent = true
 }

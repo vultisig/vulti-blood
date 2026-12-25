@@ -21,7 +21,7 @@ class AgentRotationTest : LoopbackHarness() {
     /** One MCP request, as a frame from the relay; the reply's result. */
     private fun mcp(d: Desk, method: String, params: JsonObject = emptyMap()): JsonObject {
         val req = mapOf("jsonrpc" to "2.0", "id" to nextId++, "method" to method, "params" to params)
-        val reply = Json.parseObject(String(AgentMcpLocal.handleFrame(Json.write(req).toByteArray(), d.model.agent)))
+        val reply = Json.parseObject(String(d.model.agent.handleFrame(Json.write(req).toByteArray())))
         @Suppress("UNCHECKED_CAST")
         return reply["result"] as JsonObject
     }
@@ -185,11 +185,11 @@ class AgentRotationTest : LoopbackHarness() {
         val bot = AgentMcp(RemoteAgent(d.dir.resolve("ids"), "Ids bot"))
         for (id in listOf("7", "-1e999", "123456789012345678901234567890", "0.1000", "1E+2", "\"a\\u0041\"", "[1, 2]")) {
             val ping = """{"jsonrpc":"2.0","params":{"id":3},"id": $id ,"method":"ping"}"""
-            for (reply in listOf(String(AgentMcpLocal.handleFrame(ping.toByteArray(), d.model.agent)), bot.handleLine(ping)!!))
+            for (reply in listOf(String(d.model.agent.handleFrame(ping.toByteArray())), bot.handleLine(ping)!!))
                 assertEquals("""{"jsonrpc":"2.0","id":$id,"result":{}}""", reply)
         }
         for (none in listOf("""{"id":null,"method":"ping"}""", """{"method":"ping"}"""))
-            assertEquals(listOf("", null), listOf(String(AgentMcpLocal.handleFrame(none.toByteArray(), d.model.agent)), bot.handleLine(none)))
+            assertEquals(listOf("", null), listOf(String(d.model.agent.handleFrame(none.toByteArray())), bot.handleLine(none)))
         assertTrue("-32700" in bot.handleLine("""{"id":01}""")!!)
     }
 
@@ -300,7 +300,7 @@ class AgentRotationTest : LoopbackHarness() {
         // A lock pauses it: the agent is told Vulti is locked, and the next
         // unlock of the same vault carries it on.
         d.lock()
-        assertEquals(AgentRotations.LOCKED, toolError(d, "vulti_list_logins"))
+        assertEquals("Vulti is locked. The user needs to unlock it (with a second device) first.", toolError(d, "vulti_list_logins"))
         assertNotNull(d.state.agentGrant, "the grant waits for the next unlock")
         unlockHosted(d, a)
         assertTrue(tool(d, "vulti_list_logins").toString().contains("shop.example"), "carried on after the unlock")
@@ -562,7 +562,7 @@ class AgentRotationTest : LoopbackHarness() {
         // Left 15 minutes with no change form filled: dropped.
         tool(d, "vulti_start_rotation", mapOf("login_id" to id))
         d.await("pending") { it.pending.isNotEmpty() }
-        d.now.addAndGet(AgentRotations.ABANDON_MS + 1)
+        d.now.addAndGet(15 * 60_000L + 1)
         tool(d, "vulti_list_logins")
         assertTrue(d.await("dropped") { it.pending.isEmpty() }.pending.isEmpty())
         // End: one with no change form filled is dropped.
