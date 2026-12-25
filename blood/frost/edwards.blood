@@ -23,10 +23,10 @@ pub fn identity() -> Point {
 /// The base point B: y = 4/5, x even.
 pub fn base() -> Point {
     Point {
-        x: frost.field.Fe { a0: 0x62d608f25d51a, a1: 0x412a4b4f6592a, a2: 0x75b7171a4b31d, a3: 0x1ff60527118fe, a4: 0x216936d3cd6e5 },
-        y: frost.field.Fe { a0: 0x6666666666658, a1: 0x4cccccccccccc, a2: 0x1999999999999, a3: 0x3333333333333, a4: 0x6666666666666 },
+        x: frost.field.Fe { w0: 0xc9562d608f25d51a, w1: 0x692cc7609525a7b2, w2: 0xc0a4e231fdd6dc5c, w3: 0x216936d3cd6e53fe },
+        y: frost.field.Fe { w0: 0x6666666666666658, w1: 0x6666666666666666, w2: 0x6666666666666666, w3: 0x6666666666666666 },
         z: frost.field.one(),
-        t: frost.field.Fe { a0: 0x68ab3a5b7dda3, a1: 0xeea2a5eadbb, a2: 0x2af8df483c27e, a3: 0x332b375274732, a4: 0x67875f0fd78b7 },
+        t: frost.field.Fe { w0: 0x6dde8ab3a5b7dda3, w1: 0x20f09f80775152f5, w2: 0x66ea4e8e64abe37d, w3: 0x67875f0fd78b7665 },
     }
 }
 
@@ -61,7 +61,7 @@ fn whole(r: Halves) -> Point {
 
 @inline(always)
 fn cached(p: Point) -> Cached {
-    Cached { yp: frost.field.reduce(frost.field.add(p.y, p.x)), ym: frost.field.sub(p.y, p.x), z2: frost.field.reduce(frost.field.add(p.z, p.z)), t2d: frost.field.mul(p.t, frost.field.d2()) }
+    Cached { yp: frost.field.add(p.y, p.x), ym: frost.field.sub(p.y, p.x), z2: frost.field.add(p.z, p.z), t2d: frost.field.mul(p.t, frost.field.d2()) }
 }
 
 /// The halves of twice (x : y : z). All four with the other sign than in
