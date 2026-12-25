@@ -46,8 +46,6 @@ namespace p384
     inf: u64,
 }
 
-@inline(always) fn fmul(a: [u64; 6], b: [u64; 6]) -> [u64; 6] { mmul(a, b, FP) }
-@inline(always) fn fsqr(a: [u64; 6]) -> [u64; 6] { mmul(a, a, FP) }
 @inline(always) fn fadd(a: [u64; 6], b: [u64; 6]) -> [u64; 6] { madd(a, b, FP) }
 @inline(always) fn fsub(a: [u64; 6], b: [u64; 6]) -> [u64; 6] { msub(a, b, FP) }
 @inline(always) fn fdbl(a: [u64; 6]) -> [u64; 6] { madd(a, a, FP) }

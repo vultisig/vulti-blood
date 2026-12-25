@@ -25,6 +25,9 @@ pub const FQ: Modulus = Modulus {
     m2: [0xecec196accc52971, 0x581a0db248b0a77a, 0xc7634d81f4372ddf, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff],
 }
 
+/// 2^384 - n, which has three limbs.
+pub const FQ_C: [u64; 3] = [0x1313e695333ad68d, 0xa7e5f24db74f5885, 0x389cb27e0bc8d220]
+
 /// (p + 1) / 4: the exponent of a square root, p being 3 mod 4.
 pub const P_SQRT_E: [u64; 6] = [0x0000000040000000, 0xbfffffffc0000000, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0x3fffffffffffffff]
 
