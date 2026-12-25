@@ -1,0 +1,12 @@
+0 share not checked | places 3 | blood ['passed=8 failed=1'] | tampered-25519 136/2229, tampered-256 148/2205, tampered-384 149/2192 | parts seen 30, tests failed 3
+1 proof not checked | places 3 | blood ['passed=8 failed=1'] | tampered-25519 198/2229, tampered-256 231/2205, tampered-384 203/2192 | parts seen 30, tests failed 3
+2 id checked before the first draw | places 3 | blood ['passed=9 failed=0'] | tampered-25519 66/2229, tampered-256 66/2205, tampered-384 54/2192 | parts seen 30, tests failed 3
+3 Lagrange sign | places 3 | blood ['passed=6 failed=3'] | lagrange-25519 587/6036, lagrange-256 559/6036, lagrange-384 570/6036, reshare-25519 2914/3187, reshare-256 2909/3155, reshare-384 2801/3254, tampered-25519 450/2229, tampered-256 481/2205, tampered-384 476/2192 | parts seen 30, tests failed 9
+4 epoch wraps | places 3 | blood ['passed=8 failed=1'] | tampered-25519 21/2229, tampered-256 18/2205, tampered-384 15/2192 | parts seen 30, tests failed 3
+5 hash length little-endian | places 3 | blood ['passed=9 failed=0'] | hash-to-scalar-25519 1945/2000, hash-to-scalar-256 1960/2000, hash-to-scalar-384 1964/2000, dkg-25519 1664/1666, dkg-256 1605/1606, dkg-384 1615/1616, tampered-25519 613/2229, tampered-256 619/2205, tampered-384 651/2192 | parts seen 30, tests failed 10
+6 a second dealing not noticed | places 3 | blood ['passed=9 failed=0'] | tampered-25519 25/2229, tampered-256 31/2205, tampered-384 38/2192 | parts seen 30, tests failed 3
+7 constant of a reshare not checked | places 3 | blood ['passed=8 failed=1'] | tampered-25519 61/2229, tampered-256 89/2205, tampered-384 84/2192 | parts seen 30, tests failed 3
+8 Ed25519 torsion not checked | places 1 | blood ['passed=8 failed=1'] | json-values-25519 266/8000, points-25519 596/2998, json-25519 39/4118, json-256 2/4130, json-384 1/4137 | parts seen 30, tests failed 5
+9 u32 big-endian | places 1 | blood ['passed=9 failed=0'] | rng 908/4000 | parts seen 30, tests failed 1
+10 short hex scalar refused | places 2 | blood ['passed=9 failed=0'] | json-values-256 142/8000, json-values-384 166/8000, json-25519 1/4118, json-256 2/4130, json-384 3/4137 | parts seen 30, tests failed 5
+11 random scalar reduced, not rejected | places 2 | blood ['passed=9 failed=0'] | random-scalar-256 753/2000, random-scalar-384 723/2000, dkg-256 4/1606, dkg-384 6/1614, tampered-256 74/2205, tampered-384 66/2192 | parts seen 30, tests failed 6

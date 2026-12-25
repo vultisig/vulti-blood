@@ -1,0 +1,13 @@
+step                         Blood us    Rust us   ratio
+384 dkg_deal                   1323.7     1660.5    0.80
+384 dkg_finalize              15891.8    20316.4    0.78
+384 reshare_deal               1279.1     1599.4    0.80
+384 KeyShare read, written        7.3       14.5    0.50
+256 dkg_deal                    626.4      623.1    1.01
+256 dkg_finalize               6345.3     6601.0    0.96
+256 reshare_deal                442.2      429.8    1.03
+256 KeyShare read, written        5.1       10.6    0.48
+25519 dkg_deal                  731.6      271.6    2.69
+25519 dkg_finalize             5328.7     2006.0    2.66
+25519 reshare_deal              997.7      398.6    2.50
+25519 KeyShare read, written      559.2      229.9    2.43

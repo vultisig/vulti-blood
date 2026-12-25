@@ -1,0 +1,362 @@
+group-check_ids: comparisons 200000, refused by both 32451, mismatches 0; slices passed 1/1
+    refused: BadDeviceId                       32451
+  check_ids                                    200000
+group-hashes_ed: comparisons 100000, refused by both 0, mismatches 0; slices passed 1/1
+  hash_to_scalar                               100000
+group-hashes_p256: comparisons 100000, refused by both 0, mismatches 0; slices passed 1/1
+  hash_to_scalar                               100000
+group-hashes_p384: comparisons 100000, refused by both 0, mismatches 0; slices passed 1/1
+  hash_to_scalar                               100000
+group-json_ed: comparisons 400000, refused by both 134595, mismatches 0; slices passed 1/1
+    a bit off                                  2787
+    a scalar of another length                 15248
+    all ones                                   2822
+    as it is                                   8257
+    cut short                                  2698
+    longer                                     2785
+    random bytes                               2723
+    refused: BadScalar                         8410
+    refused: JSON refused                      126185
+    small order, or with such a part           8282
+    y not below p, or sign of zero             2780
+  a point read                                 100000
+  a point written                              100000
+  a scalar read                                100000
+  a scalar written                             100000
+group-json_p256: comparisons 400000, refused by both 118701, mismatches 0; slices passed 1/1
+    a bit off                                  2064
+    a scalar of another length                 15326
+    all ones                                   2103
+    another point in the DER                   24748
+    another tag                                2099
+    as it is                                   6209
+    cut short                                  2030
+    longer                                     2094
+    random bytes                               2001
+    refused: BadScalar                         8301
+    refused: JSON refused                      110400
+    the identity                               1986
+    uncompressed                               2079
+    uncompressed, a bit off                    2083
+  a point read                                 100000
+  a point written                              100000
+  a scalar read                                100000
+  a scalar written                             100000
+group-json_p384: comparisons 400000, refused by both 118346, mismatches 0; slices passed 1/1
+    a bit off                                  2080
+    a scalar of another length                 15372
+    all ones                                   2081
+    another point in the DER                   25110
+    another tag                                2151
+    as it is                                   6301
+    cut short                                  2024
+    longer                                     2107
+    random bytes                               2061
+    refused: BadScalar                         8399
+    refused: JSON refused                      109947
+    the identity                               2006
+    uncompressed                               2151
+    uncompressed, a bit off                    2148
+  a point read                                 100000
+  a point written                              100000
+  a scalar read                                100000
+  a scalar written                             100000
+group-lagrange_ed: comparisons 168596, refused by both 29855, mismatches 0; slices passed 1/1
+    refused: BadDeviceId                       29855
+  at an id                                     50185
+  at an id, every pair                         3570
+  at zero                                      49815
+  at zero, every pair                          64770
+  id_scalar                                    256
+group-lagrange_p256: comparisons 168596, refused by both 29704, mismatches 0; slices passed 1/1
+    refused: BadDeviceId                       29704
+  at an id                                     50235
+  at an id, every pair                         3570
+  at zero                                      49765
+  at zero, every pair                          64770
+  id_scalar                                    256
+group-lagrange_p384: comparisons 168596, refused by both 29865, mismatches 0; slices passed 1/1
+    refused: BadDeviceId                       29865
+  at an id                                     49766
+  at an id, every pair                         3570
+  at zero                                      50234
+  at zero, every pair                          64770
+  id_scalar                                    256
+group-points_ed: comparisons 150044, refused by both 77217, mismatches 0; slices passed 1/1
+    a bit off                                  8292
+    all ones                                   8301
+    as it is                                   24936
+    cut short                                  8472
+    longer                                     8318
+    random bytes                               8378
+    refused: BadPoint                          72917
+    refused: BadScalar                         4300
+    small order, or with such a part           24931
+    y not below p, or sign of zero             8372
+  a point decoded and encoded                  100000
+  a scalar                                     25022
+  public(k G)                                  25022
+group-points_p256: comparisons 149822, refused by both 61904, mismatches 0; slices passed 1/1
+    a bit off                                  8385
+    all ones                                   8387
+    another tag                                8280
+    as it is                                   25069
+    cut short                                  8353
+    longer                                     8372
+    random bytes                               8265
+    refused: BadPoint                          57726
+    refused: BadScalar                         4178
+    the identity                               8385
+    uncompressed                               8171
+    uncompressed, a bit off                    8333
+  a point decoded and encoded                  100000
+  a scalar                                     24911
+  public(k G)                                  24911
+group-points_p384: comparisons 149632, refused by both 61755, mismatches 0; slices passed 1/1
+    a bit off                                  8217
+    all ones                                   8192
+    another tag                                8266
+    as it is                                   24936
+    cut short                                  8423
+    longer                                     8340
+    random bytes                               8589
+    refused: BadPoint                          57607
+    refused: BadScalar                         4148
+    the identity                               8434
+    uncompressed                               8365
+    uncompressed, a bit off                    8238
+  a point decoded and encoded                  100000
+  a scalar                                     24816
+  public(k G)                                  24816
+rng-numbers_and_fills: comparisons 200000, refused by both 12467, mismatches 0; slices passed 1/1
+    refused: NoRandom                          12467
+  fill_bytes                                   99899
+  next_u32                                     50272
+  next_u64                                     49829
+rng-scalars_ed: comparisons 100000, refused by both 3207, mismatches 0; slices passed 1/1
+    refused: NoRandom                          3207
+  Scalar::random                               100000
+rng-scalars_p256: comparisons 100000, refused by both 11303, mismatches 0; slices passed 1/1
+    refused: NoRandom                          11303
+  Scalar::random                               100000
+rng-scalars_p384: comparisons 100000, refused by both 11459, mismatches 0; slices passed 1/1
+    refused: NoRandom                          11459
+  Scalar::random                               100000
+rng-the_systems_generator_fills_all_of_it: comparisons 0, refused by both 0, mismatches 0; slices passed 1/1
+sharing-dkg_ed: comparisons 81545, refused by both 78, mismatches 0; slices passed 8/8
+    refused: BadPoint                          78
+  dkg_deal                                     55988
+  dkg_finalize                                 23514
+  dkg_finalize_from                            2043
+  every device: the same public shares         2623
+  every pair: the group's key                  13508
+sharing-dkg_p256: comparisons 81387, refused by both 41, mismatches 0; slices passed 8/8
+    refused: BadPoint                          41
+  dkg_deal                                     55817
+  dkg_finalize                                 23480
+  dkg_finalize_from                            2090
+  every device: the same public shares         2629
+  every pair: the group's key                  13620
+sharing-dkg_p384: comparisons 81396, refused by both 30, mismatches 0; slices passed 8/8
+    refused: BadPoint                          30
+  dkg_deal                                     55793
+  dkg_finalize                                 23512
+  dkg_finalize_from                            2091
+  every device: the same public shares         2616
+  every pair: the group's key                  13704
+sharing-json_depth: comparisons 417, refused by both 30, mismatches 0; slices passed 1/1
+    refused: JSON refused                      30
+  nested                                       402
+  passed over                                  15
+sharing-json_ed: comparisons 206283, refused by both 72880, mismatches 0; slices passed 2/2
+    as an array                                12421
+    refused: BadScalar                         373
+    refused: JSON refused                      72507
+  PublicShares                                 24921
+  a Dealing                                    25070
+  a KeyShare                                   24898
+  changed                                      100000
+  dealings                                     25111
+  with_pq, with_sign                           6283
+sharing-json_p256: comparisons 206281, refused by both 73152, mismatches 0; slices passed 2/2
+    as an array                                12621
+    refused: BadScalar                         341
+    refused: JSON refused                      72811
+  PublicShares                                 24823
+  a Dealing                                    25087
+  a KeyShare                                   25109
+  changed                                      100000
+  dealings                                     24981
+  with_pq, with_sign                           6281
+sharing-json_p384: comparisons 206113, refused by both 73000, mismatches 0; slices passed 2/2
+    as an array                                12524
+    refused: BadScalar                         352
+    refused: JSON refused                      72648
+  PublicShares                                 25328
+  a Dealing                                    24960
+  a KeyShare                                   24856
+  changed                                      100000
+  dealings                                     24856
+  with_pq, with_sign                           6113
+sharing-known_answers: comparisons 0, refused by both 0, mismatches 0; slices passed 1/1
+sharing-reshare_ed: comparisons 162696, refused by both 28, mismatches 0; slices passed 8/8
+    refused: BadDeviceId                       28
+  every member needed                          23568
+  one member absent                            26432
+  reshare_deal                                 106414
+  reshare_finalize                             50000
+  the group's key stayed                       50000
+  verification_share_at                        6282
+sharing-reshare_p256: comparisons 162858, refused by both 26, mismatches 0; slices passed 8/8
+    refused: BadDeviceId                       26
+  every member needed                          23456
+  one member absent                            26544
+  reshare_deal                                 106650
+  reshare_finalize                             50000
+  the group's key stayed                       50000
+  verification_share_at                        6208
+sharing-reshare_p384: comparisons 163123, refused by both 23, mismatches 0; slices passed 8/8
+    refused: BadDeviceId                       23
+  every member needed                          23440
+  one member absent                            26560
+  reshare_deal                                 106862
+  reshare_finalize                             50000
+  the group's key stayed                       50000
+  verification_share_at                        6261
+sharing-tampered_ed: comparisons 110186, refused by both 78172, mismatches 0; slices passed 4/4
+    R of the proof another                     1388
+    a commitment another point                 2146
+    a commitment more                          2232
+    a commitment short                         2076
+    a dealing gone                             2108
+    a dealing twice                            2159
+    a share another number                     4437
+    a share gone                               2045
+    a share zero                               2164
+    an old verification share gone             2695
+    an old verification share negated          2607
+    commitments swapped                        2221
+    dealings in another order                  3569
+    every commitment negated                   2117
+    from another dealer                        2121
+    me                                         7732
+    no commitments                             2109
+    refused: BadDealing(d)                     26234
+    refused: BadDeviceId                       12937
+    refused: BadPoint                          2832
+    refused: BadShare(d)                       6999
+    refused: BadThreshold                      12739
+    refused: EpochMismatch                     910
+    refused: GroupKeyChanged                   1859
+    refused: Missing(d)                        4983
+    refused: NoRandom                          890
+    refused: NotEnoughDevices                  7789
+    s of the proof another                     1339
+    the context                                4911
+    the dealers                                5035
+    the group's key negated                    2655
+    the members                                7667
+    the old epoch                              2735
+    the old threshold                          2573
+    the participants                           2638
+    the proof there or not                     2165
+    the threshold                              7581
+    two shares swapped                         2034
+  dkg_deal                                     9950
+  dkg_finalize(_from)                          40064
+  reshare_deal                                 10031
+  reshare_finalize                             29769
+  verification_share                           10186
+  verification_share_at                        10186
+sharing-tampered_p256: comparisons 109849, refused by both 77285, mismatches 0; slices passed 4/4
+    R of the proof another                     1415
+    a commitment another point                 2069
+    a commitment more                          2052
+    a commitment short                         2114
+    a dealing gone                             2092
+    a dealing twice                            2145
+    a share another number                     4258
+    a share gone                               2121
+    a share zero                               2086
+    an old verification share gone             2706
+    an old verification share negated          2648
+    commitments swapped                        2046
+    dealings in another order                  3725
+    every commitment negated                   2134
+    from another dealer                        2153
+    me                                         7799
+    no commitments                             2138
+    refused: BadDealing(d)                     26155
+    refused: BadDeviceId                       12750
+    refused: BadPoint                          1960
+    refused: BadShare(d)                       6981
+    refused: BadThreshold                      12872
+    refused: EpochMismatch                     853
+    refused: GroupKeyChanged                   1727
+    refused: Missing(d)                        5105
+    refused: NoRandom                          962
+    refused: NotEnoughDevices                  7920
+    s of the proof another                     1389
+    the context                                5021
+    the dealers                                4960
+    the group's key negated                    2526
+    the members                                7673
+    the old epoch                              2678
+    the old threshold                          2776
+    the participants                           2727
+    the proof there or not                     2064
+    the threshold                              7709
+    two shares swapped                         2264
+  dkg_deal                                     10257
+  dkg_finalize(_from)                          40112
+  reshare_deal                                 9932
+  reshare_finalize                             29850
+  verification_share                           9849
+  verification_share_at                        9849
+sharing-tampered_p384: comparisons 109954, refused by both 77454, mismatches 0; slices passed 4/4
+    R of the proof another                     1329
+    a commitment another point                 2063
+    a commitment more                          2175
+    a commitment short                         2119
+    a dealing gone                             2025
+    a dealing twice                            2170
+    a share another number                     4309
+    a share gone                               2119
+    a share zero                               2105
+    an old verification share gone             2751
+    an old verification share negated          2741
+    commitments swapped                        2079
+    dealings in another order                  3615
+    every commitment negated                   2140
+    from another dealer                        2143
+    me                                         7801
+    no commitments                             2128
+    refused: BadDealing(d)                     26274
+    refused: BadDeviceId                       12681
+    refused: BadPoint                          1870
+    refused: BadShare(d)                       7074
+    refused: BadThreshold                      12892
+    refused: EpochMismatch                     843
+    refused: GroupKeyChanged                   1922
+    refused: Missing(d)                        5040
+    refused: NoRandom                          976
+    refused: NotEnoughDevices                  7882
+    s of the proof another                     1382
+    the context                                5026
+    the dealers                                5030
+    the group's key negated                    2736
+    the members                                7600
+    the old epoch                              2696
+    the old threshold                          2615
+    the participants                           2736
+    the proof there or not                     2202
+    the threshold                              7692
+    two shares swapped                         2225
+  dkg_deal                                     9993
+  dkg_finalize(_from)                          39943
+  reshare_deal                                 9967
+  reshare_finalize                             30143
+  verification_share                           9954
+  verification_share_at                        9954
+TOTAL: comparisons 4837374, refused by both 1185028, mismatches 0
+no slice failed

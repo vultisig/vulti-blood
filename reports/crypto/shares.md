@@ -1,5 +1,8 @@
 # shares: group.rs, rng.rs and sharing.rs in Blood
 
+**BUILT since (2026-12-25): see `sharing.md`, `group.md` and `rng.md`. What
+follows is the design as it was written before, kept as it is.**
+
 ## HANDOFF (work in progress)
 
 **State: nothing is written. Only reading and design were done before the
