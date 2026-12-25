@@ -105,12 +105,14 @@ fn main() {
         for (op, body) in s.start() {
             let op = body.map_or(op, |b| json!({"op": "frame", "body": b.bytes().map(|b| format!("{b:02x}")).collect::<String>()}));
             let out = w.op(&op);
+            rules.named(out["a"].as_str().unwrap_or(""));
             rules.see(&op, "vulti_request_access", out["a"].as_str().unwrap_or(""), &out).unwrap();
         }
         for _ in 0..60 {
             let ids = ids(&mut w, &Value::Null);
             let m = message(&mut r, &ids, &rotations);
             let reply = w.frame(&m);
+            rules.named(&String::from_utf8_lossy(&reply));
             done += 1;
             if reply.is_empty() {
                 silent += 1;

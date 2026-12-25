@@ -40,6 +40,15 @@ fn add(sites: &mut BTreeSet<String>, e: &Value) {
 }
 
 impl Rules {
+    /// The rotation and login a reply names, read from its text: for one that
+    /// is not given to [`see`](Self::see), or has an id no reader has room for.
+    pub fn named(&mut self, reply: &str) {
+        let id = |name: &str| Some(reply.split("\"structuredContent\":").nth(1)?.split(&format!("\"{name}\":\"")).nth(1)?.split('"').next()?.to_owned());
+        if let (Some(rotation), Some(login)) = (id("rotation_id"), id("login_id")) {
+            self.of.insert(rotation, login);
+        }
+    }
+
     /// What is broken by this op's answer, if anything.
     pub fn see(&mut self, op: &Value, tool: &str, raw: &str, out: &Value) -> Result<(), String> {
         match text(op, "op") {
