@@ -1,0 +1,249 @@
+// The package's own tests: the core's tests/cosign.rs, as far as it needs no
+// vault (there the co-signer unlocks one; here the shares are put together
+// in the open), and the edges. The harness runs it all against Rust.
+namespace cosign.tests
+
+@derive(Copy) priv struct At { priv at: u64 }
+
+/// A counted stream, no two draws alike: numbers for a test, nothing else.
+layer Fixed(seed: u8, state: std.sync.Shared<std.sync.Mutex<At>>): cosign.shares.Vc {
+    fn entropy(mut buf: [u8]) -> i32 {
+        let n = std.sync.Shared.with_mutex<At, u64>(state, |mut st: At| -> u64 {
+            st.at = st.at + 1
+            st.at
+        })
+        let block: [u8; 16] = [seed; 16]
+        std.bytes.store_u64_le_slice(mut block, 0, n)
+        let h = std.crypto.sha512(block)
+        for i in 0..buf.len() { buf[i] = h[i % 64] }
+        0
+    }
+}
+
+fn start() -> std.sync.Shared<std.sync.Mutex<At>> { std.sync.Shared.new_mutex<At>(At { at: 0 }) }
+
+const CTX: [u8] = b"test-session"
+const THREE: [u8; 3] = [1, 2, 3]
+
+/// A 2-of-3 key as its three devices make it: their key cosign.shares.
+fn dkg() -> Vec<cosign.shares.s384.KeyShare> needs { cosign.shares.Vc } fails { cosign.shares.Error } {
+    let all: Vec<cosign.shares.s384.Dealing> = []
+    let dealt = Vec.new_linear<cosign.shares.s384.Dealt>()
+    defer Vec.drain_with(move dealt) { move d => d.release() }
+    for m in THREE {
+        let d = cosign.shares.s384.dkg_deal(m, 2, CTX)?
+        all.push(d.dealing.clone())
+        dealt.push_linear(move d)
+    }
+    let out = Vec.new_linear<cosign.shares.s384.KeyShare>()
+    errdefer drop_all(move out)
+    for me in THREE {
+        let mine = cosign.shares.s384.Shares.new()
+        defer mine.release()
+        for i in 0..3 { mine.insert(THREE[i], dealt[i].secret.share_for(me)?) }
+        // k = 7 + 3 x at zero 7: any polynomial does.
+        let kj = cosign.shares.p256.Scalar.from_u64(7 + 3 * me.to_u64())
+        out.push_linear(cosign.shares.s384.dkg_finalize(me, 2, THREE, CTX, all, mine)?.with_pq(kj))
+    }
+    out
+}
+
+fn drop_all(move v: Vec<cosign.shares.s384.KeyShare>) { Vec.drain_with(move v) { move k => k.release() } }
+
+/// Co-signer `id` enrolled by `a` and `b`, which agreed `sa` (and `sb`).
+fn enroll(a: cosign.shares.s384.KeyShare, b: cosign.shares.s384.KeyShare, id: u8, sa: u8, sb: u8) -> cosign.shares.s384.KeyShare fails { cosign.shares.Error } {
+    let pair: [u8; 2] = [a.id, b.id]
+    let parts = Vec.new_linear<cosign.EnrollPart>()
+    defer drop_parts(move parts)
+    let s: [u8; 32] = [sa; 32]
+    let t: [u8; 32] = [sb; 32]
+    parts.push_linear(cosign.enroll_part(a, pair, id, s)?)
+    parts.push_linear(cosign.enroll_part(b, pair, id, t)?)
+    cosign.enroll_finish(id, a.public, parts)?
+}
+
+fn drop_parts(move v: Vec<cosign.EnrollPart>) { Vec.drain_with(move v) { move p => p.release() } }
+
+/// What an enrollment is refused with.
+fn refusal(a: cosign.shares.s384.KeyShare, b: cosign.shares.s384.KeyShare, id: u8, sa: u8, sb: u8) -> str {
+    try { enroll(a, b, id, sa, sb)?.release(); "ok" } catch {
+        cosign.shares.Error.BadDeviceId => "id",
+        cosign.shares.Error.BadShare { device } => "share ${device}",
+        cosign.shares.Error.EpochMismatch => "epoch",
+        _ => "other",
+    }
+}
+
+/// And a part.
+fn part_refusal(a: cosign.shares.s384.KeyShare, pair: [u8], id: u8) -> str {
+    let s: [u8; 32] = [1; 32]
+    try { cosign.enroll_part(a, pair, id, s)?.release(); "ok" } catch {
+        cosign.shares.Error.BadDeviceId => "id",
+        cosign.shares.Error.BadThreshold => "threshold",
+        cosign.shares.Error.BadShare { device } => "share ${device}",
+        _ => "other",
+    }
+}
+
+/// Whether two shares make the key of `group`, and k.
+fn open(a: cosign.shares.s384.KeyShare, b: cosign.shares.s384.KeyShare, group: cosign.shares.c384.Public) -> bool fails { cosign.shares.Error } {
+    let ids: [u8; 2] = [a.id, b.id]
+    let x = cosign.shares.c384.lagrange_at_zero(a.id, ids)?.mul(a.secret_scalar())
+        .add(cosign.shares.c384.lagrange_at_zero(b.id, ids)?.mul(b.secret_scalar()))
+    let .Some(ka) = a.pq_scalar() else { return false }
+    let .Some(kb) = b.pq_scalar() else { return false }
+    let k = cosign.shares.c256.lagrange_at_zero(a.id, ids)?.mul(ka).add(cosign.shares.c256.lagrange_at_zero(b.id, ids)?.mul(kb))
+    cosign.shares.c384.same(cosign.shares.c384.times(cosign.shares.c384.generator(), x), cosign.shares.c384.point(group))
+        && k.eq(cosign.shares.p256.Scalar.from_u64(7)) == 1
+}
+
+test "cosign.rs: a co-signer helps any device, and nothing else changes" {
+    let st = start()
+    defer std.sync.Shared.release_mutex<At>(move st)
+    provide { Fixed(1, st) } {
+        let s = dkg()?
+        defer drop_all(move s)
+        assert cosign.next_id(s[0].public)? == 6
+        let watch = enroll(s[0], s[1], 6, 7, 7)?
+        defer watch.release()
+        assert watch.id == 6
+        assert watch.public.epoch == s[0].public.epoch
+        for i in 0..3 { assert open(s[i], watch, s[0].public.group_public)? }
+        // Device 3 took no part: it works out the same public shares.
+        let q = cosign.with_cosigner(s[2].public, 6)?
+        assert std.bytes.eq(q.to_json().view_of(), watch.public.to_json().view_of())
+        assert q.verification_shares.len() == 3
+        assert cosign.next_id(q)? == 7
+        let gone = cosign.without_cosigner(q, 6)
+        assert std.bytes.eq(gone.to_json().view_of(), s[2].public.to_json().view_of())
+        // A second one beside it: two co-signers are two shares.
+        let phone = enroll(s[0], s[1], 7, 2, 2)?
+        defer phone.release()
+        assert open(watch, phone, s[0].public.group_public)?
+    }
+}
+
+test "cosign.rs: the parts must agree and come from members" {
+    let st = start()
+    defer std.sync.Shared.release_mutex<At>(move st)
+    provide { Fixed(2, st) } {
+        let s = dkg()?
+        defer drop_all(move s)
+        // Different seeds: the masks do not cancel.
+        assert refusal(s[0], s[1], 6, 1, 2) == "share 6"
+        let pair: [u8; 2] = [1, 2]
+        let one: [u8; 1] = [1]
+        let others: [u8; 2] = [2, 3]
+        let same: [u8; 2] = [1, 1]
+        assert part_refusal(s[0], pair, 6) == "ok"
+        assert part_refusal(s[0], pair, 15) == "ok"
+        assert part_refusal(s[0], pair, 4) == "id"
+        assert part_refusal(s[0], pair, 3) == "id"
+        assert part_refusal(s[0], pair, 16) == "id"
+        assert part_refusal(s[0], one, 6) == "threshold"
+        assert part_refusal(s[0], others, 6) == "id"
+        assert part_refusal(s[0], same, 6) == "id"
+        // An id already taken.
+        let watch = enroll(s[0], s[1], 6, 3, 3)?
+        defer watch.release()
+        assert refusal(watch, s[1], 6, 3, 3) == "id"
+        // The two of different epochs.
+        s[1].public.epoch = 1
+        assert refusal(s[0], s[1], 7, 3, 3) == "epoch"
+    }
+}
+
+test "every co-signer id taken: none is next" {
+    let st = start()
+    defer std.sync.Shared.release_mutex<At>(move st)
+    provide { Fixed(3, st) } {
+        let s = dkg()?
+        defer drop_all(move s)
+        let q = s[0].public.clone()
+        for n in 6..16 {
+            let id = n.to_u8()
+            assert cosign.next_id(q)? == id
+            q = cosign.with_cosigner(q, id)?
+        }
+        assert (try { let _ = cosign.next_id(q)?; false } catch { cosign.shares.Error.BadDeviceId => true, _ => false })
+    }
+}
+
+/// A device's key in software: 5.
+layer Five(): cosign.seal.Device {
+    fn ecdh(peer: [u8], mut x: [u8]) -> i32 {
+        let five: [u8; 32] = [0; 32]
+        five[31] = 5
+        try { cosign.shares.p256.ecdh(five, peer, mut x)?; 0 } catch { _ => 1 }
+    }
+}
+layer Refuses(): cosign.seal.Device { fn ecdh(peer: [u8], mut x: [u8]) -> i32 { 1 } }
+
+test "cosign.rs: a sealed part comes back, and only from its device" {
+    let st = start()
+    defer std.sync.Shared.release_mutex<At>(move st)
+    provide { Fixed(4, st) } {
+        let s = dkg()?
+        defer drop_all(move s)
+        let five: [u8; 32] = [0; 32]
+        five[31] = 5
+        let own: [u8; 33] = [0; 33]
+        let _ = cosign.shares.p256.encode(cosign.shares.p256.to_affine(cosign.shares.p256.mul_base(cosign.shares.p256.secret_of(five)?)), true, mut own)?
+        let key = cosign.seal.PublicKey.from_bytes(own)?
+        let pair: [u8; 2] = [1, 2]
+        let seed: [u8; 32] = [4; 32]
+        let part = cosign.enroll_part(s[0], pair, 6, seed)?
+        defer part.release()
+        let blob: [u8; 561] = [0; 561]
+        let n = cosign.seal_part(part, key, mut blob)?
+        let want = part.to_json()
+        defer want.zeroize()
+        assert n == want.len() + 49
+        provide { Five() } {
+            let back = cosign.open_part(key, blob[0..n])?
+            defer back.release()
+            let t = back.to_json()
+            defer t.zeroize()
+            assert std.bytes.eq(t.view_of(), want.view_of())
+            blob[n - 1] = blob[n - 1] ^ 1
+            assert (try { cosign.open_part(key, blob[0..n])?.release(); false } catch { cosign.Refused.Decrypt => true, _ => false })
+            assert (try { cosign.open_part(key, blob[0..32])?.release(); false } catch { cosign.Refused.Malformed => true, _ => false })
+        }
+        provide { Refuses() } {
+            assert (try { cosign.open_part(key, blob[0..n])?.release(); false } catch { cosign.Refused.DeviceKey => true, _ => false })
+        }
+    }
+}
+
+/// What `verify_holds` says.
+fn said(q: cosign.shares.s384.PublicShares, p: cosign.HoldsShare, context: [u8]) -> str {
+    try { cosign.verify_holds(q, p, context)?; "ok" } catch {
+        cosign.Refused.BadPartial { device } => "partial ${device}",
+        cosign.shares.Error.EpochMismatch => "epoch",
+        _ => "other",
+    }
+}
+
+test "cosign.rs: a member proves it holds its share, and a co-signer cannot" {
+    let st = start()
+    defer std.sync.Shared.release_mutex<At>(move st)
+    provide { Fixed(5, st) } {
+        let s = dkg()?
+        defer drop_all(move s)
+        let watch = enroll(s[0], s[1], 6, 1, 1)?
+        defer watch.release()
+        let proof = cosign.prove_holds(s[2], b"nonce and new pin")?
+        assert said(watch.public, proof, b"nonce and new pin") == "ok"
+        assert said(watch.public, proof, b"another nonce") == "partial 3"
+        // A share of another vault proves nothing here.
+        let other = dkg()?
+        defer drop_all(move other)
+        assert said(watch.public, cosign.prove_holds(other[2], b"nonce and new pin")?, b"nonce and new pin") == "partial 3"
+        assert (try { let _ = cosign.prove_holds(watch, b"x")?; false } catch { cosign.shares.Error.BadDeviceId => true, _ => false })
+        proof.epoch = 1
+        assert said(watch.public, proof, b"nonce and new pin") == "epoch"
+        proof.epoch = 0
+        proof.id = 6
+        assert said(watch.public, proof, b"nonce and new pin") == "partial 6"
+    }
+}

@@ -1,0 +1,10 @@
+Package {
+    name: "cosign"
+    version: "0.1.0"
+    // EXPERIMENT (reports/crypto/cosign.md): vulti-core's cosign.rs in Blood
+    // on copies of blood/shares and blood/seal, exported for the differential
+    // harness (../../harness-cosign). Not shipped. `getentropy` is the one C
+    // function of the system it calls; `vco_host_ecdh` is the harness's
+    // device key.
+    ffi: Ffi { symbols: ["getentropy", "vco_*"] }
+}
