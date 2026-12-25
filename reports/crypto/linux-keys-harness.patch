@@ -1,0 +1,181 @@
+--- a/harness-keys/src/scan.rs
++++ b/harness-keys/src/scan.rs
+@@ -11,15 +11,19 @@
+ 
+ use std::ffi::{c_char, c_int, c_void};
+ 
++#[cfg(target_os = "macos")]
+ extern "C" {
+     static mach_task_self_: u32;
+     fn mach_vm_region(
+         task: u32, addr: *mut u64, size: *mut u64, flavor: c_int, info: *mut c_int, count: *mut u32, object: *mut u32,
+     ) -> c_int;
++}
++extern "C" {
+     fn mincore(addr: *const c_void, len: usize, vec: *mut c_char) -> c_int;
+     fn getpagesize() -> c_int;
+ }
+ 
++#[cfg(target_os = "macos")]
+ const VM_REGION_BASIC_INFO_64: c_int = 9;
+ 
+ #[derive(Debug, Clone, Copy)]
+@@ -62,14 +66,11 @@
+     }
+ }
+ 
+-/// Every place in writable memory where the unmasked needle lies.
+-pub fn find(masked: &[u8]) -> Scanned {
+-    let marker = 0u8;
+-    let here = &marker as *const u8 as usize;
+-    let page = unsafe { getpagesize() } as usize;
++/// Every region mapped readable and writable, as (address, size).
++#[cfg(target_os = "macos")]
++fn regions() -> Vec<(usize, usize)> {
+     let task = unsafe { mach_task_self_ };
+-    let mut out = Scanned { hits: Vec::new(), bytes: 0, regions: 0 };
+-    let mut core: Vec<c_char> = Vec::new();
++    let mut out = Vec::new();
+     let mut addr: u64 = 0;
+     loop {
+         let mut size: u64 = 0;
+@@ -79,31 +80,59 @@
+         if unsafe { mach_vm_region(task, &mut addr, &mut size, VM_REGION_BASIC_INFO_64, info.as_mut_ptr(), &mut count, &mut object) } != 0 {
+             break;
+         }
+-        let prot = info[0];
+-        if prot & 3 == 3 && size > 0 {
+-            let pages = (size as usize).div_ceil(page);
+-            core.clear();
+-            core.resize(pages, 0);
+-            if unsafe { mincore(addr as *const c_void, size as usize, core.as_mut_ptr()) } == 0 {
+-                out.regions += 1;
+-                // Runs of pages that are in core.
+-                let mut p = 0;
+-                while p < pages {
+-                    if core[p] & 1 == 0 {
+-                        p += 1;
+-                        continue;
+-                    }
+-                    let start = p;
+-                    while p < pages && core[p] & 1 != 0 {
+-                        p += 1;
+-                    }
+-                    let (base, len) = (addr as usize + start * page, (p - start) * page);
+-                    out.bytes += len;
+-                    search(base, len, masked, here, &mut out.hits);
++        if info[0] & 3 == 3 && size > 0 {
++            out.push((addr as usize, size as usize));
++        }
++        addr += size;
++    }
++    out
++}
++
++/// The same from /proc/self/maps. The kernel's own [vvar]-like regions are
++/// not rw, so none of them is listed.
++#[cfg(target_os = "linux")]
++fn regions() -> Vec<(usize, usize)> {
++    let maps = std::fs::read_to_string("/proc/self/maps").expect("/proc/self/maps");
++    maps.lines()
++        .filter_map(|l| {
++            let mut w = l.split_whitespace();
++            let (range, perms) = (w.next()?, w.next()?);
++            let (from, to) = range.split_once('-')?;
++            let (from, to) = (usize::from_str_radix(from, 16).ok()?, usize::from_str_radix(to, 16).ok()?);
++            perms.starts_with("rw").then_some((from, to - from))
++        })
++        .collect()
++}
++
++/// Every place in writable memory where the unmasked needle lies.
++pub fn find(masked: &[u8]) -> Scanned {
++    let marker = 0u8;
++    let here = &marker as *const u8 as usize;
++    let page = unsafe { getpagesize() } as usize;
++    let mut out = Scanned { hits: Vec::new(), bytes: 0, regions: 0 };
++    let mut core: Vec<c_char> = Vec::new();
++    for (addr, size) in regions() {
++        let pages = size.div_ceil(page);
++        core.clear();
++        core.resize(pages, 0);
++        if unsafe { mincore(addr as *const c_void, size, core.as_mut_ptr()) } == 0 {
++            out.regions += 1;
++            // Runs of pages that are in core.
++            let mut p = 0;
++            while p < pages {
++                if core[p] & 1 == 0 {
++                    p += 1;
++                    continue;
++                }
++                let start = p;
++                while p < pages && core[p] & 1 != 0 {
++                    p += 1;
+                 }
++                let (base, len) = (addr + start * page, (p - start) * page);
++                out.bytes += len;
++                search(base, len, masked, here, &mut out.hits);
+             }
+         }
+-        addr += size;
+     }
+     out
+ }
+--- a/harness-keys/tests/random.rs
++++ b/harness-keys/tests/random.rs
+@@ -155,6 +155,7 @@
+ extern "C" {
+     fn getentropy(buf: *mut c_void, len: usize) -> c_int;
+     fn dladdr(addr: *const c_void, info: *mut DlInfo) -> c_int;
++    #[cfg_attr(target_os = "linux", link_name = "__errno_location")]
+     fn __error() -> *mut c_int;
+ }
+ 
+--- a/harness-keys/tests/release.rs
++++ b/harness-keys/tests/release.rs
+@@ -15,6 +15,9 @@
+     String::from_utf8_lossy(&out.stdout).into_owned()
+ }
+ 
++/// Mach-O symbols carry a leading underscore, ELF ones do not.
++const U: &str = if cfg!(target_os = "macos") { "_" } else { "" };
++
+ fn contains(hay: &[u8], needle: &[u8]) -> bool {
+     hay.windows(needle.len()).any(|w| w == needle)
+ }
+@@ -27,8 +30,8 @@
+         let mut v: Vec<String> = nm(p, &["-g"])
+             .lines()
+             .filter_map(|l| l.split_whitespace().collect::<Vec<_>>().try_into().ok())
+-            .filter(|[_, kind, name]: &[&str; 3]| *kind == "T" && name.starts_with("_vk"))
+-            .map(|[_, _, name]| name[1..].to_string())
++            .filter(|[_, kind, name]: &[&str; 3]| *kind == "T" && name.starts_with(&format!("{U}vk")))
++            .map(|[_, _, name]| name[U.len()..].to_string())
+             .collect();
+         v.sort();
+         v
+@@ -52,10 +55,20 @@
+     assert!(contains(&std::fs::read(&test).unwrap(), b"vkt_"), "the search finds it where it is");
+     // Random bytes: getentropy, and no other generator of the C library.
+     let undefined = nm(&release, &["-u"]);
+-    let names: Vec<&str> = undefined.lines().map(str::trim).collect();
+-    assert!(names.contains(&"_getentropy"));
+-    for other in ["_arc4random", "_arc4random_buf", "_rand", "_random", "_srand", "_srandom", "_drand48", "_SecRandomCopyBytes", "_CCRandomGenerateBytes", "_open", "_read"] {
+-        assert!(!names.contains(&other), "the release library imports {other}");
++    let names: Vec<&str> = undefined.lines().map(|l| l.trim().trim_start_matches("U ")).collect();
++    assert!(names.contains(&&*format!("{U}getentropy")));
++    for other in ["arc4random", "arc4random_buf", "rand", "random", "srand", "srandom", "drand48", "SecRandomCopyBytes", "CCRandomGenerateBytes", "getrandom"] {
++        assert!(!names.contains(&&*format!("{U}{other}")), "the release library imports {other}");
++    }
++    // On Linux Blood's runtime itself imports open and read (it reads
++    // /proc/self/maps, exe and environ), so there the check is that no
++    // device is named; on the Mac, that neither is imported at all.
++    if cfg!(target_os = "macos") {
++        for other in ["_open", "_read"] {
++            assert!(!names.contains(&other), "the release library imports {other}");
++        }
++    } else {
++        assert!(!contains(&std::fs::read(&release).unwrap(), b"/dev/"), "the release library names a device");
+     }
+     println!("release library: {} exports, none of test mode; imports getentropy and no other random source", r.len());
+ }
