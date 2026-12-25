@@ -28,7 +28,7 @@ A page that steers the agent is enough. 0 questions were asked, and it was still
 
 **What the user sees:** no question and nothing in Review. The login shows a new password and a history of ten, all made by the agent and none of them right. The site then refuses the sign-in. The way back is the site's own password reset, or a backup made before.
 
-**Reproduce:** `rev2HistoryWithForms`, `rev2HistoryWithNoBrowser` (`desktop.patch`, on and off; `desktop-released.patch` for `3f6bfc1` and `release-26.8`); `r2_*` (`core-attacks.patch`).
+**Reproduce:** `rev2HistoryWithForms`, `rev2HistoryWithNoBrowser` (`desktop.patch`, on and off; `desktop-3f6bfc1.patch`, `desktop-release-26.8.patch`); `r2_*` (`core-attacks.patch`).
 
 **Directions**, all possible in the core, the old Kotlin and the old Swift with no stored or synced format changed:
 1. **A cap, the one that closes it within an access.** Count per login in the access every new password kept by `vulti_commit_rotation` **and** by `vulti_settle_pending` keep (abort, then keep with `site_took_it: true`, is the same way in). Refuse after a few, in words that tell the agent to ask the user. I suggest three. Since the old password was the login's at the start, it is then still in the history.
@@ -171,7 +171,7 @@ Findings 1, 2, 3 and 4. All need an agent the user gave access to, or for 4 an a
 | FFI: the wipe test; tests with "agent" in the name | 1 passed; 3 passed |
 | desktop `AgentRotationTest`, branch as it is, off | 28 passed |
 | the same, on | 27 passed, 1 failed; passed in every other run (below) |
-| desktop at `3f6bfc1` and at `release-26.8`, `desktop-released.patch` | 2 tests each, **both failed on both: finding 1** |
+| desktop at `3f6bfc1` and at `release-26.8`, a patch for each | 2 tests each, **both failed on both: finding 1** |
 | desktop with `desktop.patch`, off | 44 tests, **9 failed: findings 1 to 6** |
 | the same, on | 44 tests, **7 failed: findings 1 to 5**; the two for 6 pass |
 
@@ -198,4 +198,4 @@ Nothing here is for a cryptographer. No primitive, format or key handling is tou
 ## Patches
 
 In `agent-review-2/`, against `044750d`, tests only. In `*attacks*` and `rev2*` a failing test is an open hole; `gap2*` pass now.
-`git apply core-attacks.patch` or `core-gaps.patch` (one at a time: both add to the end of the same file), and `desktop.patch`. `desktop-released.patch` is finding 1 alone, for `3f6bfc1` and `release-26.8`.
+`git apply core-attacks.patch` or `core-gaps.patch` (one at a time: both add to the end of the same file), and `desktop.patch`. `desktop-3f6bfc1.patch` and `desktop-release-26.8.patch` are finding 1 alone, each for the commit it names.

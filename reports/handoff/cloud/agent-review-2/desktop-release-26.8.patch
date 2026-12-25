@@ -1,0 +1,34 @@
+diff --git a/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt b/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt
+index 0268dbb..259a4d7 100644
+--- a/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt
++++ b/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt
+@@ -461,4 +461,29 @@ class AgentRotationTest : LoopbackHarness() {
+         assertNull(d.await("the banner is gone") { it.agentGrant == null }.agentGrant)
+         lockBoth(d, a)
+     }
++
++    /** Eleven rotations no site ever saw push the password the site has out of the history. [forged]: with no browser at all. */
++    private fun flush(forged: Boolean) {
++        val (d, a, _) = newVault()
++        d.add("shop.example", "me", "password1")
++        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
++        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
++        repeat(11) {
++            val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", id)["rotation_id"])
++            if (!forged) {
++                tool(d, "vulti_arm_fill", rot + ("form" to "change"))
++                assertNotNull(BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to "shop.example"), d.model.browserActions, fromBrowser = true)["fill"])
++            }
++            BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to rot["rotation_id"],
++                "filled" to mapOf("current_password" to true, "new_password_fields" to 2L)), d.model.browserActions, fromBrowser = !forged)
++            tool(d, "vulti_commit_rotation", rot)
++        }
++        d.lock(); unlockHosted(d, a)
++        val c = d.model.unlockedVault!!.contents
++        val there = c.entries.any { e -> e.password == "password1" || e.passwordHistory.any { it.password == "password1" } } || c.pending.any { it.password == "password1" }
++        println("REV2 forged=$forged, password1 still in the vault: $there")
++        assertTrue(there, "the password the site has is nowhere in Vulti")
++    }
++    @Test fun rev2HistoryWithForms() = flush(false)
++    @Test fun rev2HistoryWithNoBrowser() = flush(true)
+ }
