@@ -282,8 +282,9 @@ same loop on Rust's side, they come out as in the table.
 uses; all tests, the residue check and the machine code read are of it. The
 last column is the same source built with `BLOOD_RELEASE_CC=clang` (18). The
 taint check was run on both and names the same branches in the same functions,
-and no address. With clang the differential, the broken copies and the residue
-check were not run.
+and no address. Also with clang, one seed: 2,476,151 comparisons, 0
+mismatches, both pins; 35 of 35 broken copies caught; the residue check finds
+nothing after `set_decoy_with` and `keep_decoy_plan` (`p384` at `030956a`).
 
 **Rerun after the last change**, and after taking the faster `blood/p384`: both seeds, 4,952,190 comparisons, 0
 mismatches; 35 of 35 broken copies; the pins; the taint check; the residue check,

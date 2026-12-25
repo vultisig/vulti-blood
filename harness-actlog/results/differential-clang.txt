@@ -1,0 +1,50 @@
+    Finished `diff` profile [optimized] target(s) in 0.67s
+test damaged_records ... damaged records: cases=100000 compared=300000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=0.2
+    a record's id=53276 no record's id=46724 read=12884 refused=87116
+ok
+test decoys ... decoys: cases=10000 compared=60000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=39.8
+    decoy changed=5980 decoy records=10755 decoy unchanged=4020 kept before=3314 real changed=6086 real unchanged=3914
+ok
+test logs ... logs: cases=100000 compared=600000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=19.4
+    events=3791634 newest=100=3133 size<=100=88861 size=0=5362 size>100=5777
+ok
+test vaults ... vaults: cases=100000 compared=400000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=34.1
+    add_to wrote=60744 add_to wrote none=39256 entries=1026211
+ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 93.63s
+    Finished `diff` profile [optimized] target(s) in 0.26s
+test box_bytes ... box bytes: cases=20000 compared=20000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=0.3
+    refused=13311 taken=6689
+ok
+test many_records ... many records: cases=40 compared=40 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=4.2
+    records=6781
+ok
+test new_boxes ... new boxes: cases=200 compared=200 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=28.0
+
+ok
+test opened_boxes ... opened boxes: cases=400 compared=19137 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=71.5
+    events=18737 neither half opens=11171 no event in it=21292
+ok
+test set_decoy_and_record ... set_decoy and record: cases=40000 compared=120000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=66.7
+    changed=40000 decoy key is none=7891 event fits=31654 event shortened=8346 get hidden from the decoy=2603 get shown to the decoy=1125 unchanged=40000
+ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 170.62s
+    Finished `diff` profile [optimized] target(s) in 0.29s
+test damaged_headers ... damaged headers: cases=100000 compared=100000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=88.7
+    -111=69401 -115=17972 opens=12627
+ok
+test damaged_publics ... damaged publics: cases=200000 compared=200000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=0.5
+    key refused=61762 key taken=4714 refused=111414 taken=12034 taken, not UTF-8=10076
+ok
+test files ... files: cases=100000 compared=300000 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=0.1
+    blobs read=39916 blobs: -111=1246 blobs: -112=30918 blobs: -113=27920
+ok
+test lengths ... ok
+test round_trips ... round trips: cases=50000 compared=356774 mismatches=0 seed=0x56412d4143544c00 first=0 seconds=63.6
+    changed: -113=11734 changed: -114=4136 changed: -115=17394 changed: opens=822 header bytes=364994940 not written: -111=11786 not written: -115=4128 written=34086
+ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 152.86s
+    Finished `diff` profile [optimized] target(s) in 0.21s
+test activity_box ... both pins of hash_pins.rs `activity_box` are Blood's
+ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s

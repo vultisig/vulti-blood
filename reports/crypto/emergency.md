@@ -229,8 +229,8 @@ built-in LLVM, what a release build uses. The last column is the same source
 built with `BLOOD_RELEASE_CC=clang` (18), three runs. Taint on both names the
 same 18 places. Residue with clang: one or two copies more in a few rows
 (`hidden_share_for`, the root: 2 instead of 0; `hidden_open` and `open`: one
-more of x, k and the root). With clang the differential and the broken copies
-were not run.
+more of x, k and the root). Also with clang, one seed: 7,987,129
+comparisons, 0 mismatches, the five pins; 25 of 25 broken copies caught.
 
 **The 2.08 reported before was not `HiddenKey::seal`.** That bench read a key
 share's JSON at every call. Reading one with a signing root takes about 280 µs,
