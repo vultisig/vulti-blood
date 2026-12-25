@@ -10,10 +10,10 @@ Whole copies / longest run / bytes in all, of each secret; what is not listed is
 | empty_log | rust | 38 | none |
 | reconcile | looked for | | 49 forms of 23 secrets |
 | reconcile | blood | 209 | none |
-| reconcile | rust | 156 | nonce, batch 0 (48 bytes) 0 / 35 / 35, 38 KiB down; nonce, batch 0, Montgomery (48 bytes) 0 / 24 / 24, 37 KiB down |
+| reconcile | rust | 156 | nonce, batch 0 (48 bytes) 0 / 35 / 35, 38 KiB down, its bytes 13..48; nonce, batch 0, Montgomery (48 bytes) 0 / 24 / 24, 37 KiB down, its bytes 24..48 |
 | resolve_update | looked for | | 46 forms of 22 secrets |
 | resolve_update | blood | 200 | none |
-| resolve_update | rust | 146 | nonce, batch 0 (48 bytes) 0 / 35 / 35, 27 KiB down; nonce, batch 0, Montgomery (48 bytes) 0 / 24 / 24, 27 KiB down |
+| resolve_update | rust | 146 | nonce, batch 0 (48 bytes) 0 / 35 / 35, 27 KiB down, its bytes 13..48; nonce, batch 0, Montgomery (48 bytes) 0 / 24 / 24, 27 KiB down, its bytes 24..48 |
 | resolve_new | looked for | | 46 forms of 22 secrets |
 | resolve_new | blood | 200 | none |
-| resolve_new | rust | 146 | nonce, batch 0 (48 bytes) 0 / 35 / 35, 27 KiB down; nonce, batch 0, Montgomery (48 bytes) 0 / 24 / 24, 27 KiB down |
+| resolve_new | rust | 146 | nonce, batch 0 (48 bytes) 0 / 35 / 35, 27 KiB down, its bytes 13..48; nonce, batch 0, Montgomery (48 bytes) 0 / 24 / 24, 27 KiB down, its bytes 24..48 |

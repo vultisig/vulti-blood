@@ -63,7 +63,7 @@
 | together-old-name | reconcile_and_resolve | 3 / 5852 |
 | together-line-twice | reconcile_and_resolve | 3 / 12484 |
 | together-edit-carries-code | reconcile_and_resolve | 3 / 5498 |
-| together-factor-of-any | reconcile_and_resolve | 3 / 12730 |
+| together-factor-of-any | reconcile_and_resolve | 3 / 12732 |
 | together-page-of-newest | reconcile_and_resolve | 3 / 5452 |
 | stays-by-date-only | reconcile_and_resolve | 3 / 104 |
 | fill-in-from-oldest | reconcile_and_resolve | 3 / 354 |
@@ -110,7 +110,7 @@
 | pending-names-the-gone | reconcile_and_resolve | 3 / 264 |
 | entries-keep-stamps | reconcile_and_resolve | 5 / 16 |
 | brought-back-still-deleted | reconcile_and_resolve | 3 / 238 |
-| blob-of-live-gone | reconcile_and_resolve | 3 / 14782 |
+| blob-of-live-gone | reconcile_and_resolve | 3 / 14780 |
 | resolve-retire-as-new | reconcile_and_resolve | 4 / 546 |
 | resolve-end-of-time | reconcile_and_resolve | 4 / 1690 |
 | resolve-updates-deleted | reconcile_and_resolve | 4 / 1468 |

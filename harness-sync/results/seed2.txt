@@ -1,15 +1,15 @@
-Blood: libvy_sync.a, staticlib, sha256 8006122a8825b5add56bb0300ce9c53173c9402113012cd2cb358f642b37eca9
-applying: cases=40000 compared=80000 mismatches=0 seed=0x2025122500000002 first=0 seconds=68.0
+Blood: libvy_sync.a, staticlib, sha256 deaa01aee2ca4ae9d831f19d205912dceabd304e8cc611fe30d37405c68918f5
+applying: cases=40000 compared=80000 mismatches=0 seed=0x2025122500000002 first=0 seconds=63.7
     apply_1=23093 apply_e111=2300 apply_e113=14607 changed=20286 merge_from_1=25991 merge_from_e111=2012 merge_from_e113=11997 unchanged=19714
-json_read_and_written: cases=60000 compared=180000 mismatches=0 seed=0x2025122500000002 first=0 seconds=6.3
+json_read_and_written: cases=60000 compared=180000 mismatches=0 seed=0x2025122500000002 first=0 seconds=6.1
     delta_0=17861 delta_1=42139 log_0=18355 log_1=41645 summary_0=17690 summary_1=42310
-mending: cases=12000 compared=36000 mismatches=0 seed=0x2025122500000002 first=0 seconds=13.8
+mending: cases=12000 compared=36000 mismatches=0 seed=0x2025122500000002 first=0 seconds=12.6
     changed=7859 mend_1=12000 mended_1=12000 unchanged=4141
-packed: cases=60000 compared=240000 mismatches=0 seed=0x2025122500000002 first=0 seconds=17.0
+packed: cases=60000 compared=240000 mismatches=0 seed=0x2025122500000002 first=0 seconds=14.5
     delta_pack_0=12864 delta_pack_1=47136 delta_unpack_1=28059 delta_unpack_e111=31941 summary_pack_0=10756 summary_pack_1=49244 summary_unpack_1=30059 summary_unpack_e111=29941
 split: cases=12000 compared=12000 mismatches=0 seed=0x2025122500000002 first=0 seconds=1.5
     one_part=5627 several_parts=6373 split_1=12000
-summaries_and_sketches: cases=60000 compared=360000 mismatches=0 seed=0x2025122500000002 first=0 seconds=14.8
+summaries_and_sketches: cases=60000 compared=360000 mismatches=0 seed=0x2025122500000002 first=0 seconds=15.0
     counts_0=35778 counts_1=24222 delta_for_1=60000 delta_for_sketch_1=60000 sketch_1=60000 sketch_unpack_1=24930 sketch_unpack_e111=35070 summary_1=60000
 twice_and_out_of_order: cases=40000 compared=310828 mismatches=0 seed=0x2025122500000002 first=0 seconds=0.4
     delta_0=29747 delta_1=45907 delta_unpack_1=40000 log_0=29782 log_1=5872 split_1=40000 summary_0=32895 summary_1=46625 summary_unpack_1=40000
@@ -24,10 +24,10 @@ pin sketch: b30606060606060606060606060606060622b99660cfc356cd17e00f2d608d903fa0
 pin log, reconciled: 13408 bytes, 889fe3f2ae343d1667a20566fde02de9
 pin fingerprint, reconciled: a9e6e338b3670d1088bcbe81d1ceecaee6fd11ba574ff5edcda59b5d56bcdc2c
 pin code pieces: 411 bytes, 25dc5fb716ed62ec2fe98e2558995a53
-many_batches: cases=1200 compared=2400 mismatches=0 seed=0x2025122500000002 first=0 seconds=23.0
+many_batches: cases=1200 compared=2400 mismatches=0 seed=0x2025122500000002 first=0 seconds=19.7
     merged=647 not_merged=553 reconcile_ok=1200
-reconcile_and_resolve: cases=24000 compared=131108 mismatches=0 seed=0x2025122500000002 first=0 seconds=205.7
-    accepted=25790 add_as_new_e114=126 add_as_new_ok=3339 after_an_error_e116=76 deleted=56863 dropped=23042 fails_again=76 ids_apart=47828 live=153388 pending=18055 reconcile_copies_e116=6 reconcile_copies_ok=8087 reconcile_e116=46 reconcile_merging_e116=24 reconcile_merging_ok=7952 reconcile_ok=31789 reject_e114=131 reject_ok=3437 ties_that_mattered=103 update_e111=194 update_e114=327 update_e116=23 update_of_any_e111=6 update_of_any_e114=884 update_of_any_e116=1 update_of_any_ok=294 update_ok=8812
-rules: cases=200000 compared=1800000 mismatches=0 seed=0x2025122500000002 first=0 seconds=1.6
+reconcile_and_resolve: cases=24000 compared=131104 mismatches=0 seed=0x2025122500000002 first=0 seconds=192.2
+    accepted=25795 add_as_new_e114=126 add_as_new_ok=3339 after_an_error_e116=76 deleted=56861 dropped=23042 fails_again=76 ids_apart=47828 live=153401 pending=18054 reconcile_copies_e116=6 reconcile_copies_ok=8085 reconcile_e116=46 reconcile_merging_e116=24 reconcile_merging_ok=7952 reconcile_ok=31791 reject_e114=131 reject_ok=3434 ties_that_mattered=103 update_e111=193 update_e114=330 update_e116=23 update_of_any_e111=6 update_of_any_e114=884 update_of_any_e116=1 update_of_any_ok=294 update_ok=8811
+rules: cases=200000 compared=1800000 mismatches=0 seed=0x2025122500000002 first=0 seconds=1.3
     accepted_entry_id_1=200000 accepted_save_id_1=200000 edit_changes_1=200000 names_released_site_0=157987 names_released_site_1=42013 normalize_login_url_0=127503 normalize_login_url_1=72497 note_edit_0=176478 note_edit_1=23522 proposal_key_0=67411 proposal_key_1=132589 released_site_0=41061 released_site_1=158939 site_of_login_0=41061 site_of_login_1=158939
 12 tests: all passed
