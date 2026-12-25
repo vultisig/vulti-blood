@@ -34,7 +34,7 @@ use crate::rng::OsRng;
 use crate::sites::{self, is_space, normalize_host, site_of_login, trim};
 use crate::totp::Totp;
 use crate::vault::{
-    clean_alt_hosts, clean_label, with_note_line, Entry, SecondFactor, LABELS,
+    clean_alt_hosts, clean_label, with_note_line, Entry, SecondFactor, LABELS, PASSWORD_HISTORY,
     SECOND_FACTOR_METHODS,
 };
 use crate::{health, login_page};
@@ -56,6 +56,9 @@ pub const ARM_MS: u64 = 120_000;
 /// After this many questions about one login's sites with no yes, it is not
 /// asked about again in that access.
 pub const MOST_ASKED: u32 = 3;
+/// An agent changes one login's password this many times in one access: each
+/// change moves the earlier ones on in its history, which is not endless.
+pub const MOST_CHANGES: u32 = 3;
 /// An open rotation whose new password no form got is dropped after this long.
 pub const ABANDON_MS: u64 = 15 * 60_000;
 /// The longest access the user can give: a week.
@@ -69,6 +72,7 @@ const SECURE_NOTE: &str = "Secure note";
 const LOCKED: &str = "Vulti is locked. The user needs to unlock it (with a second device) first.";
 const MEANWHILE: &str =
     "The vault was changed meanwhile, so this change was not made. Call this again.";
+const HISTORY_FULL: &str = "This login has had so many passwords since the user gave you access that one more would push one of them out of its history, and it may be the one the site has. A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again.";
 const NO_ACCESS: &str = "No access yet: call vulti_request_access first.";
 const NOT_ALLOWED: &str = "That login is not one the user allowed.";
 const NO_LOGIN: &str = "No such login.";
@@ -595,6 +599,10 @@ struct Allowed {
     refused: BTreeSet<String>,
     /// Questions about its sites that the user closed or said no to.
     asked: u32,
+    /// Changes of its password by an agent.
+    changed: u32,
+    /// The newest entry of its history then, by when it was replaced.
+    replaced: Option<u64>,
 }
 
 impl Allowed {
@@ -603,12 +611,23 @@ impl Allowed {
             site: e.host.clone(),
             username: e.username.clone(),
             sites: sites_of(e).collect(),
+            replaced: last_replaced(e),
             ..Self::default()
         }
     }
 
     fn may_fill_on(&self, site: &str) -> bool {
         self.sites.contains(site) || self.confirmed.contains(site)
+    }
+
+    /// How many passwords `e` has had, and has no more, since the access: the
+    /// one it had then is the last of them.
+    fn since(&self, e: &Entry) -> usize {
+        let mut past = e.password_history.iter();
+        let then = self
+            .replaced
+            .and_then(|t| past.rposition(|p| p.replaced_at == t));
+        then.unwrap_or(e.password_history.len())
     }
 
     /// Whether `e` is where the user had it.
@@ -621,6 +640,10 @@ impl Allowed {
 fn sites_of(e: &Entry) -> impl Iterator<Item = String> + '_ {
     let alternate = e.alt_hosts.iter().filter_map(|a| normalize_host(a).ok());
     site_of_login(&e.host).into_iter().chain(alternate)
+}
+
+fn last_replaced(e: &Entry) -> Option<u64> {
+    e.password_history.first().map(|p| p.replaced_at)
 }
 
 /// What the user allowed: these logins, until then, in this vault.
@@ -722,6 +745,7 @@ impl Held {
             site: before.site.clone(),
             username: before.username.clone(),
             sites: before.sites.iter().cloned().chain(alternate).collect(),
+            replaced: now.replaced,
             ..Allowed::default()
         }
     }
@@ -916,7 +940,7 @@ impl AgentTools {
                 sites: l.sites.into_iter().collect(),
                 confirmed: l.confirmed.into_iter().collect(),
                 refused: l.refused.into_iter().collect(),
-                asked: 0,
+                ..Allowed::default()
             };
             (l.id, allowed)
         });
@@ -1076,7 +1100,13 @@ impl Run {
 
     /// A step that changes a login. Not while another is at one; nor, for one
     /// made `from_read`, once a login has changed since this call read it.
-    async fn change(&self, step: Step, from_read: bool) -> Done<()> {
+    /// `password_of`: the login whose password it changes, which counts.
+    async fn change(&self, step: Step, from_read: bool, password_of: Option<&str>) -> Done<()> {
+        let count = |held: &mut Held, by: fn(u32) -> u32| {
+            if let Some(a) = password_of.and_then(|id| held.allowed_mut(id)) {
+                a.changed = by(a.changed);
+            }
+        };
         let changing = {
             let mut held = self.held();
             let read_at = self.read_at.load(Relaxed);
@@ -1085,20 +1115,41 @@ impl Run {
             }
             held.changing += 1;
             held.changes += 1;
+            count(&mut held, |n| n + 1);
             // Its own change is no reason to refuse its next.
             self.read_at.store(read_at + 2, Relaxed);
             Changing(self.tools.clone())
         };
         let done = self.done(step).await;
+        if done.is_err() {
+            count(&mut self.held(), |n| n.saturating_sub(1));
+        }
         drop(changing);
         done
+    }
+
+    /// Whether an agent may change `e`'s password once more in this access.
+    /// Its history is all there is of the password the site has, if it took
+    /// none of the new ones; and it may have taken any of them.
+    fn may_change(&self, e: &Entry) -> Done<()> {
+        let held = self.held();
+        let Some(a) = held.allowed(&e.id) else {
+            return refuse(NOT_ALLOWED);
+        };
+        if a.changed >= MOST_CHANGES {
+            return refuse(changed_enough());
+        }
+        if a.since(e) >= PASSWORD_HISTORY {
+            return refuse(HISTORY_FULL);
+        }
+        Ok(())
     }
 
     /// Saves `e` as changed now.
     async fn save(&self, e: &mut Entry) -> Done<()> {
         e.updated_at = self.seconds().max(e.updated_at + 1);
         let step = Step::Save(Zeroizing::new(e.clone()));
-        self.change(step, true).await
+        self.change(step, true, None).await
     }
 
     async fn throw_away(&self, v: &mut Vault, records: Vec<String>) {
@@ -1147,6 +1198,10 @@ impl Run {
                 // a form got stays a pending save for the user.
                 held.recall_moves(Some(&v));
                 if let Some(g) = &mut held.grant {
+                    // Kept from before the app was started, without this.
+                    for (id, a) in g.logins.iter_mut().filter(|_| g.session.is_none()) {
+                        a.replaced = v.entry(id).and_then(last_replaced);
+                    }
                     g.session = Some(v.session);
                 }
                 let away = held.drop_unfilled(u64::MAX);
@@ -1838,6 +1893,7 @@ impl Run {
             return refuse(NO_LOGIN);
         }
         let current = nth_password(&e, index)?;
+        self.may_change(&e)?;
         let earlier: Vec<String> = {
             let mut held = self.held();
             held.end_checks(id);
@@ -2120,8 +2176,18 @@ impl Run {
                 return refuse("The site's change form was never filled with this new password, so the site still has the old one. Arm a \"change\" fill and fill the change form first, or abort.");
             }
         }
+        if let Some(e) = self.unsettled(&v, id) {
+            self.may_change(e)?;
+        }
         self.settle(&mut v, id, true).await?;
         Ok(self.held().rotation(id)?.json())
+    }
+
+    /// The login of rotation `id`, while its new password waits.
+    fn unsettled<'a>(&self, v: &'a Vault, id: &str) -> Option<&'a Entry> {
+        let mut held = self.held();
+        let r = held.rotation(id).ok()?;
+        v.pending(&r.record).and_then(|_| v.entry(&r.login))
     }
 
     async fn abort(&self, id: &str) -> Done<Json> {
@@ -2163,9 +2229,10 @@ impl Run {
             v.pending.retain(|p| p.record != record);
             let step = Step::Resolve {
                 record: record.clone(),
-                keep_for: commit.then_some(login),
+                keep_for: commit.then(|| login.clone()),
             };
-            if let Err(why) = self.change(step, false).await {
+            let password_of = commit.then_some(&*login);
+            if let Err(why) = self.change(step, commit, password_of).await {
                 if !commit {
                     end(State::Started);
                 }
@@ -2296,6 +2363,11 @@ impl Run {
         if keep && p.agent_change && !site_took_it {
             return refuse("An agent's new password: keep it only once the site showed it took it (site_took_it: true); otherwise discard it.");
         }
+        let e = v.entry(&login).filter(|_| keep && !p.retire);
+        let changes = e.filter(|e| !p.keeps_password && e.password != *p.password);
+        if let Some(e) = changes {
+            self.may_change(e)?;
+        }
         if keep && p.edit {
             // It may name another site.
             self.held().remember(&login);
@@ -2304,7 +2376,9 @@ impl Run {
             record: record.to_owned(),
             keep_for: keep.then(|| login.clone()),
         };
-        self.change(step, false).await?;
+        let password_of = changes.map(|e| &*e.id);
+        self.change(step, password_of.is_some(), password_of)
+            .await?;
         self.held().made_for.remove(record);
         Ok(object! {
             "pending_id": Json::text(record),
@@ -2343,6 +2417,10 @@ fn not_allowed_on(a: &Allowed, site: &str) -> String {
 
 fn asked_enough(a: &Allowed, site: &str) -> String {
     format!("The user was asked {MOST_ASKED} times whether this login may be filled on a new site, and has not allowed it: it was on {} when they gave you access. They are not asked about it again in this access, for {site} or another. Tell them, and leave it.", a.site)
+}
+
+fn changed_enough() -> String {
+    format!("This login's password was changed {MOST_CHANGES} times in this access already, the most there can be: each change moves the earlier ones on in its history, which is not endless. A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again.")
 }
 
 fn still_open(r: &Rotation) -> Done<()> {

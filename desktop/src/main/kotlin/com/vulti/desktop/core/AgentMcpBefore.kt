@@ -63,7 +63,7 @@ object AgentMcpBefore {
                 "offset" to mapOf("type" to "integer", "description" to "Skip this many (from next_offset)."),
                 "limit" to mapOf("type" to "integer", "description" to "At most this many, 1 to $MAX_PAGE (default $PAGE)."))),
         tool("vulti_start_rotation",
-            "Vulti makes a new password for this login and holds it as a pending save (it reaches the user's other devices). Starting again for the same login drops the earlier new password, unless a form was already filled.",
+            "Vulti makes a new password for this login and holds it as a pending save (it reaches the user's other devices). Starting again for the same login drops the earlier new password, unless a form was already filled. One login changes at most 3 times in one access.",
             mapOf("login_id" to str,
                 "kind" to mapOf("type" to "string", "enum" to listOf("words", "characters"),
                     "description" to "words (default): Vulti's passphrase style. characters: random characters, for sites with a length limit."),

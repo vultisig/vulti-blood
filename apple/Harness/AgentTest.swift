@@ -790,6 +790,48 @@ enum AgentTest {
         await d.agent.end()
     }
 
+    /// No commit proves that the site took anything: what the login had when
+    /// the user gave the access, and since, stays in its history.
+    static func noPasswordPushedOut() async throws {
+        print("-- agent: no password is pushed out of the history")
+        let shop = EntryList.new(site: "shop.example", username: "me", password: "password1")
+        let d = try await Desk([shop])
+        func lost(_ had: [String]) async -> Int {
+            guard let e = await d.now(shop) else { return had.count }
+            return had.filter { p in e.password != p && !e.passwordHistory.contains { $0.password == p } }.count
+        }
+        var had = ["password1"]
+        var said = ""
+        for _ in 0..<12 {
+            let r = await d.call("vulti_start_rotation", ["login_id": shop.id])
+            guard let id = r.out?["rotation_id"] as? String else { said = r.refused; continue }
+            await d.arm(["rotation_id": id], "change")
+            had.append(await d.agent.fill(host: "shop.example")?.new ?? "")
+            await d.agent.filled(id, AgentFillReport(current: true, new: 2))
+            _ = await d.call("vulti_commit_rotation", ["rotation_id": id])
+        }
+        let gone = await lost(had)
+        check(gone == 0 && had.count == 4 && said.contains("changed 3 times"), "three changes, then refused, and nothing lost")
+        // Nor by keeping what waits in Review.
+        _ = try await d.w.session?.propose(EntryList.new(site: "shop.example", username: "me", password: "typed-there"))
+        let keep: JSON = ["pending_id": await d.waiting().first?.record ?? "", "action": "keep"]
+        check(await d.call("vulti_settle_pending", keep).refused.contains("changed 3 times"), "nor by keeping what waits")
+        // The user's own changes count for the history, whoever made them.
+        await d.access()
+        let then = await d.now(shop)?.password ?? ""
+        for i in 0..<10 {
+            guard let e = await d.now(shop) else { break }
+            var next = e
+            next.password = "typed-\(i)"
+            next.updatedAt = e.updatedAt + 1
+            _ = try await d.w.session?.save(withPasswordHistory(previous: e, edited: next, now: UInt64(d.w.now.timeIntervalSince1970) + UInt64(i)))
+        }
+        let full = await d.call("vulti_start_rotation", ["login_id": shop.id]).refused
+        let still = await lost([then])
+        check(full.contains("so many passwords") && still == 0, "the one it had at the access stays")
+        await d.agent.end()
+    }
+
     /// Each edit saves the whole login as it read it: one agent's does not
     /// undo another's. Every agent has a connection of its own.
     static func twoAtOnce() async throws {
@@ -819,6 +861,8 @@ enum AgentTest {
         var undone = 0
         for n in 1...15 {
             let before = await now().password
+            // Three changes an access.
+            _ = await tool(agent, "vulti_request_access", ["reason": "x"])
             let rot = await tool(agent, "vulti_start_rotation", ["login_id": id]).out?["rotation_id"] as? String ?? ""
             _ = await tool(agent, "vulti_arm_fill", ["rotation_id": rot, "form": "change"])
             _ = await agent.fill(host: "shop.example")
@@ -859,6 +903,7 @@ enum AgentTest {
         try await begunStays()
         try await notAskedWithoutEnd()
         try await onlyTheUserDiscards()
+        try await noPasswordPushedOut()
         try await twoAtOnce()
         print("-- agent password rotation")
         let session = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)
@@ -1075,6 +1120,9 @@ enum AgentTest {
         c = await session.contents
         check(c.entries.first { $0.id == weak.id }?.password == filledAbort.new && !c.pending.contains { $0.record == reset.record },
               "settle: kept with site_took_it, the other discarded")
+        // Its third change in this access: more in another.
+        check(await failure { _ = try await agent.start(loginId: weak.id, style: style) }?.contains("changed 3 times") == true, "three changes, then refused")
+        _ = try await agent.requestAccess(reason: "again")
         let open = try await agent.start(loginId: weak.id, style: style)
         let openSettle = await failure { _ = try await agent.settlePending(open.record, keep: false, siteTookIt: false) }
         check(openSettle?.contains("commit or abort the rotation") == true, "settle: an open rotation's is its own to settle")

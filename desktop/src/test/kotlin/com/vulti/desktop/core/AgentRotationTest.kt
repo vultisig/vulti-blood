@@ -726,6 +726,47 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals(2, waiting().size)
     }
 
+    /** No commit proves that the site took anything: what the login had when the user gave the access, and since, stays in its history. */
+    @Test fun anAgentPushesNoPasswordOutOfTheHistory() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        fun access() = requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        access()
+        fun shop() = d.model.unlockedVault!!.contents.entries.first { it.host == "shop.example" }
+        fun lost(had: Iterable<String>) = shop().let { e -> had.filter { p -> p != e.password && e.passwordHistory.none { it.password == p } }.size }
+        val id = mapOf("login_id" to shop().id)
+        val had = mutableSetOf("password1")
+        var said = ""
+        repeat(12) {
+            val r = mcp(d, "tools/call", mapOf("name" to "vulti_start_rotation", "arguments" to id))
+            if (r["isError"] == true) { said = text(r); return@repeat }
+            val rot = mapOf("rotation_id" to (r["structuredContent"] as Map<*, *>)["rotation_id"])
+            tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+            val f = page(d, "shop.example")!!
+            filled(d, f, current = true, new = 2)
+            tool(d, "vulti_commit_rotation", rot)
+            had += f["new"] as String
+        }
+        d.lock(); unlockHosted(d, a)
+        assertEquals(0, lost(had), "of ${had.size}")
+        assertEquals(4, had.size)
+        assertTrue("changed 3 times" in said, said)
+        // Nor by keeping what waits in Review.
+        d.model.unlockedVault!!.propose(typed("shop.example", "me", "typed-there"))
+        val keep = mapOf("pending_id" to d.model.unlockedVault!!.contents.pending.single().record, "action" to "keep")
+        assertTrue("changed 3 times" in toolError(d, "vulti_settle_pending", keep))
+        // The user's own changes count for the history, whoever made them.
+        access()
+        val then = shop().password
+        repeat(10) { i -> shop().let { d.model.unlockedVault!!.edit(it, it.host, it.username, "typed-$i", it.notes, it.quick) } }
+        assertTrue("so many passwords" in toolError(d, "vulti_start_rotation", id))
+        assertTrue("so many passwords" in toolError(d, "vulti_settle_pending", keep))
+        assertEquals(0, lost(listOf(then)))
+        access()
+        tool(d, "vulti_settle_pending", keep)
+        assertEquals("typed-there", shop().password)
+    }
+
     /** By what a fill's report says a new password is kept or dropped: an agent that starts the relay itself neither claims a fill nor denies one. */
     @Test fun onlyABrowserSaysWhatWasFilled() {
         val (d, _, _) = newVault()
@@ -783,6 +824,8 @@ class AgentRotationTest : LoopbackHarness() {
         // Nor does a label bring back the password a commit has replaced: the site has the new one.
         val old = (1..15).count { n ->
             val before = now().password
+            // Three changes an access.
+            requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
             val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", id)["rotation_id"])
             tool(d, "vulti_arm_fill", rot + ("form" to "change"))
             filled(d, page(d, "shop.example")!!, current = true, new = 2)

@@ -309,6 +309,22 @@ impl World {
         r
     }
 
+    /// The user gives a login another password.
+    fn typed(&mut self, id: &str, password: &str) {
+        self.now += 1_000;
+        let e = self.entries.iter_mut().find(|e| e.id == id).unwrap();
+        let old = e.clone();
+        e.password = password.into();
+        e.updated_at += 1;
+        e.carry_password_history(&old, self.now / 1000);
+    }
+
+    /// Whether the login has `password`, or had it.
+    fn has(&self, id: &str, password: &str) -> bool {
+        let e = self.entry(id);
+        e.password == password || e.password_history.iter().any(|p| p.password == password)
+    }
+
     fn entry(&self, id: &str) -> &Entry {
         self.entries.iter().find(|e| e.id == id).unwrap()
     }
@@ -1999,4 +2015,120 @@ fn a_report_is_of_a_fill() {
     w.filled(&r, false, 0);
     w.of("vulti_abort_rotation", &r);
     assert_eq!(w.waiting.len(), 1);
+}
+
+/// No commit proves that the site took anything, and it may have taken any of
+/// them: what the login had when the user gave the access, and all it had
+/// since, is in its history still, however long the agent goes on.
+#[test]
+fn an_agent_pushes_no_password_out_of_the_history() {
+    let mut e = shop();
+    e.password_history = (0..10)
+        .map(|i| PastPassword {
+            password: format!("before-{i}"),
+            replaced_at: 1_600_000_000 - i,
+        })
+        .collect();
+    let mut w = World::allowed(vec![e, bank()], &["shop", "bank"]);
+    for id in ["shop", "bank"] {
+        let mut had = vec![w.entry(id).password.clone()];
+        let mut refused = 0;
+        for _ in 0..15 {
+            w.now += 1_000;
+            let r = w.result("vulti_start_rotation", json!({"login_id": id}));
+            if r["isError"] == true {
+                refused += 1;
+                continue;
+            }
+            let r = r["structuredContent"]["rotation_id"].as_str().unwrap();
+            w.arm(r, "change");
+            let new = w.page(&format!("{id}.example")).unwrap().new;
+            w.filled(r, true, 2);
+            w.of("vulti_commit_rotation", r);
+            had.push(new.to_string());
+        }
+        assert!(refused > 0 && had.len() > 2);
+        for p in &had {
+            assert!(w.has(id, p), "{id}: lost {p}, {} rounds", had.len() - 1);
+        }
+    }
+}
+
+/// Three changes of a login in an access, whichever way the agent makes them.
+#[test]
+fn an_agent_changes_a_password_three_times_in_an_access() {
+    let mut w = World::allowed(vec![shop(), bank()], &["shop", "bank"]);
+    let keep = |record: &str| json!({"pending_id": record, "action": "keep", "site_took_it": true});
+    // Kept later: an aborted rotation's, and what the browser saved.
+    let aborted = w.change("shop", "shop.example");
+    w.of("vulti_abort_rotation", &aborted);
+    let typed = w.propose(login("", "shop.example", "me", "typed-there"));
+    let r = w.change("shop", "shop.example");
+    w.of("vulti_commit_rotation", &r);
+    w.tool("vulti_settle_pending", keep("record-1"));
+    // One the app could not make is none.
+    let open = w.change("shop", "shop.example");
+    let m = json!({"id": 1, "method": "tools/call", "params": {"name": "vulti_commit_rotation", "arguments": {"rotation_id": open}}});
+    let mut call = w.tools.frame(m.to_string().as_bytes());
+    assert!(matches!(w.up_to_change(&mut call), Step::Resolve { .. }));
+    assert!(matches!(call.next(Answer::Failed, w.now), Step::Reply(_)));
+    w.tool("vulti_settle_pending", keep(&typed));
+    // That was the third.
+    let was = w.entry("shop").password.clone();
+    let last = w.propose(login("", "shop.example", "me", "typed-again"));
+    for (tool, args) in [
+        ("vulti_commit_rotation", json!({"rotation_id": open})),
+        ("vulti_settle_pending", keep(&last)),
+    ] {
+        let said = w.refused(tool, args);
+        assert!(said.contains("changed 3 times"), "{tool}: {said}");
+    }
+    assert_eq!((w.waiting.len(), &w.entry("shop").password), (2, &was));
+    w.of("vulti_abort_rotation", &open);
+    let said = w.refused("vulti_start_rotation", json!({"login_id": "shop"}));
+    assert!(said.contains("changed 3 times"), "{said}");
+    // Not after a lock either. Another login has its own three, and a new access gives three more.
+    w.session = Some(2);
+    w.refused("vulti_start_rotation", json!({"login_id": "shop"}));
+    w.start("bank");
+    w.access(&["shop"]);
+    w.tool("vulti_settle_pending", keep(&last));
+    assert_eq!(w.entry("shop").password, "typed-again");
+}
+
+/// The user changed it too: the password it had at the access is not the
+/// agent's to push out, though it made few of the changes.
+#[test]
+fn the_users_own_changes_do_not_help_push_one_out() {
+    for kept in [false, true] {
+        let mut w = World::allowed(vec![shop()], &["shop"]);
+        w.typed("shop", "before");
+        w.access(&["shop"]);
+        if kept {
+            // Taken on after a restart: from the next unlock.
+            let k = w.tools.kept().unwrap();
+            w.tools = AgentTools::new("1");
+            assert!(w.tools.restore(k, w.now));
+            w.tool("vulti_list_logins", json!({}));
+        }
+        for i in 0..9 {
+            w.typed("shop", &format!("typed-{i}"));
+        }
+        // The last place in its history.
+        let r = w.change("shop", "shop.example");
+        w.of("vulti_commit_rotation", &r);
+        assert_eq!(w.entry("shop").password_history[9].password, "before");
+        let waits = w.propose(login("", "shop.example", "me", "typed-there"));
+        let keep = json!({"pending_id": waits, "action": "keep"});
+        for (tool, args) in [
+            ("vulti_start_rotation", json!({"login_id": "shop"})),
+            ("vulti_settle_pending", keep),
+        ] {
+            let said = w.refused(tool, args);
+            assert!(said.contains("so many passwords"), "{tool}: {said}");
+        }
+        assert!(w.has("shop", "before"));
+        w.access(&["shop"]);
+        w.start("shop");
+    }
 }

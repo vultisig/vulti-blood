@@ -56,7 +56,7 @@ enum AgentMCPBefore {
               "offset": ["type": "integer", "description": "Skip this many (from next_offset)."],
               "limit": ["type": "integer", "description": "At most this many, 1 to \(maxPage) (default \(page))."]]),
         tool("vulti_start_rotation",
-             "Vulti makes a new password for this login and holds it as a pending save (it reaches the user's other devices). Starting again for the same login drops the earlier new password, unless a form was already filled.",
+             "Vulti makes a new password for this login and holds it as a pending save (it reaches the user's other devices). Starting again for the same login drops the earlier new password, unless a form was already filled. One login changes at most 3 times in one access.",
              ["login_id": ["type": "string"],
               "kind": ["type": "string", "enum": ["words", "characters"],
                        "description": "words (default): Vulti's passphrase style. characters: random characters, for sites with a length limit."],

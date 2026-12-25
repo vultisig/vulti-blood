@@ -2926,6 +2926,18 @@ the old password. A rotation is ended before its save is thrown away, by an
 abort too, so that no page is filled with a password that is being dropped. One that filled a change form stays a pending save for
 the user to settle, since the site may have the new password.
 
+**How often.** Vulti cannot see what the site took, and a page can steer an
+agent, so a commit proves nothing: the login's history (6.15, the last 10) is
+all there is of the password the site has. So an agent changes one login's
+password at most 3 times in one access (a commit, or a save it keeps with
+another password than the login's; what the user does in Review does not
+count). And it makes no change that would push out of the history a password
+the login has had since the user gave the access, the one it had then
+included, whoever made the others. After either, `vulti_start_rotation`, a
+commit and a keep are refused until the user gives access again; a new
+password that waits stays in Review, for the user. A relaunch that carries the
+grant on (Mac) counts from the next unlock.
+
 **The extension's side.** The content script tells the background worker
 when the number of password fields in the top frame changes; the worker
 sends `agent-fill` for the tab's host (from the browser, never from the
@@ -2954,7 +2966,8 @@ Not run with a real browser. **[unverified]** What it does not guarantee: the
 page holds the filled passwords, so an agent that can run script in the
 page or read field values can read them (the tool instructions tell it not
 to; nothing enforces that). An agent can commit a password the site did
-not take; the old one is then in the login's history. A page's text can try
+not take; the old one is then in the login's history, and no agent's change in
+that access pushes it out. A page's text can try
 to steer the agent (prompt injection), but it cannot widen the grant,
 move a login or send a fill to another site without the user's yes, and the
 question shows both sites. The user's own Get and AutoFill follow a login

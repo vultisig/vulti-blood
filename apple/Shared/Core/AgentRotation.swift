@@ -69,6 +69,11 @@ struct AgentAllowed: Sendable, Equatable, Codable {
     /// Questions about its sites that the user closed or said no to. Not kept
     /// over a relaunch: what is kept is as it was.
     var asked = 0
+    /// Changes of its password by an agent. Not kept over a relaunch.
+    var changed = 0
+    /// The newest entry of its history then, by when it was replaced. Not
+    /// kept over a relaunch: looked at again at the next unlock.
+    var replaced: UInt64?
 
     private enum CodingKeys: String, CodingKey { case site, username, sites, confirmed, refused }
 
