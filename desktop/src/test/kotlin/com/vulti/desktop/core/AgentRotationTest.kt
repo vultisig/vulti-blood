@@ -531,7 +531,7 @@ class AgentRotationTest : LoopbackHarness() {
         assertTrue("seed: alpha beta" in w.contents.entries.first { it.id == now.id }.notes)
     }
 
-    /** Every password in [o] and in what it holds, wherever the switch has them; the core's are its own (tests/agent_tools_wipe.rs). */
+    /** Every text in [o] and in what it holds, on this side; the core's are its own (vulti-ffi's tests/agent_tools_wipe.rs). */
     private fun heldTexts(o: Any?, seen: MutableSet<Any> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())): Set<String> = when (o) {
         null -> emptySet()
         is String -> setOf(o)
@@ -550,8 +550,8 @@ class AgentRotationTest : LoopbackHarness() {
         val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
         tool(d, "vulti_start_rotation", id)
         val new = d.model.unlockedVault!!.contents.pending.single().password
-        val off = !com.vulti.engine.RustCore.agent
-        assertEquals(off, heldTexts(d.model.agent).containsAll(setOf("password1", new)), "held while it is open")
+        // Open or not, only the core holds them.
+        assertTrue(heldTexts(d.model.agent).none { it == "password1" || it == new }, "not here while it is open")
         d.lock()
         assertTrue(heldTexts(d.model.agent).none { it == "password1" || it == new }, "and not after a lock")
         unlockHosted(d, a)
@@ -590,17 +590,16 @@ class AgentRotationTest : LoopbackHarness() {
         requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
         val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
         fun check() = mapOf("rotation_id" to tool(d, "vulti_check_signin", id)["rotation_id"])
-        val off = !com.vulti.engine.RustCore.agent
         fun holds() = "password1" in heldTexts(d.model.agent)
         val (first, second, third) = listOf(check(), check(), check())
         assertEquals("No such rotation.", toolError(d, "vulti_rotation_status", first))
         assertEquals("aborted", tool(d, "vulti_rotation_status", second)["state"])
-        assertEquals(off, holds(), "armed")
+        assertFalse(holds(), "armed: only the core holds it")
         filled(d, page(d, "shop.example")!!, current = true, new = 0L)
         assertEquals("done", tool(d, "vulti_rotation_status", third)["state"])
         assertFalse(holds(), "a password went in")
         check()
-        assertEquals(off, holds(), "armed again")
+        assertFalse(holds(), "armed again")
         d.now.addAndGet(120_001)
         tool(d, "vulti_list_logins")
         assertFalse(holds(), "its time ran out")
@@ -775,10 +774,10 @@ class AgentRotationTest : LoopbackHarness() {
             val v = d.model.unlockedVault!!
             var page: (() -> Unit)? = null
             var later = 0L
-            // The old code asks for the time between its look at the rotation and what it writes.
+            var asked = 0
+            // The time is asked for at each step of a call: at the second the core has asked for the vault, and answers next.
             val agent = AgentRotations({ v }, { ask -> AgentChoice(ask.logins.map { it.id }.toSet(), 30) }, { null }, clock = {
-                val at = Throwable().stackTrace.map { it.methodName }
-                val run = page.takeIf { ("arm" in at || "status" in at) && "granted" !in at && "confirm" !in at }
+                val run = page.takeIf { it != null && ++asked == 2 }
                 if (run != null) { page = null; run() }
                 System.currentTimeMillis() + later
             })
@@ -796,10 +795,9 @@ class AgentRotationTest : LoopbackHarness() {
             call("vulti_arm_fill", change)
             var got: AgentFill? = null
             // The page came just within the two minutes, the status just after them.
-            page = { got = agent.fill("shop.example"); if (tool == "vulti_rotation_status") later = AgentRotationsBefore.ARM_MS }
+            page = { got = agent.fill("shop.example"); if (tool == "vulti_rotation_status") later = 120_000 }
             call(tool, change)
-            page = null
-            val f = got ?: agent.fill("shop.example")!!
+            val f = got!!
             assertEquals("kept in Review for the user", call("vulti_abort_rotation", rot)["new_password"], tool)
             assertTrue(v.contents.pending.any { it.password == f.new }, tool)
         }
