@@ -3,7 +3,8 @@
 # AGENT_COMMIT names, over the real core (libvulti_ffi.dylib, built from the
 # same commit; its folder is $2). Only Mdns.kt is
 # replaced. No tailcat or iroh library is put beside it, so it finds neither.
-# Reads the clone, writes only under $1. Needs JNA in Gradle's cache.
+# Reads the clone, writes only under $1. Needs JNA in Gradle's cache, or VB_JNA,
+# its jar. Off macOS the core is libvulti_ffi.so.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$1"
@@ -29,9 +30,11 @@ awk '/^ \* The person at the keyboard/ { exit } { print }' "$src/$desktop/platfo
     awk -v start="$d" '!on && index($0, start) == 1 { on = 1; found = 1 } on { print; if ($0 ~ /^}/ || $0 ~ /}$/ && $0 ~ /^enum/) exit } END { if (!found) exit 1 }' "$src/$desktop/platform/Platform.kt"
   done
 } > "$src/gen/Platform.kt"
-jna="$(find "$HOME/.gradle/caches/modules-2/files-2.1/net.java.dev.jna/jna/5.17.0" -name jna-5.17.0.jar | head -1)"
+jna="${VB_JNA:-$(find "$HOME/.gradle/caches/modules-2/files-2.1/net.java.dev.jna/jna/5.17.0" -name jna-5.17.0.jar | head -1)}"
+lib=so
+[ "$(uname -s)" != Darwin ] || lib=dylib
 cp "$jna" "$out/jna.jar"
-cp "$core/libvulti_ffi.dylib" "$out/"
+cp "$core/libvulti_ffi.$lib" "$out/"
 printf 9.8.7 > "$out/res/vulti-version.txt"
 export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17}"
 kotlinc -nowarn -jvm-target 17 -include-runtime -cp "$jna" -d "$out/agent.jar" \
