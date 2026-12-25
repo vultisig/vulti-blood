@@ -50,3 +50,44 @@ fn one(what: i64, h: str) -> u64 needs { quick.sites.Psl } {
     }
     match r { .Some(s) => s.len(), .None => 0 }
 }
+
+/// `times` over, what is over before a call through C is: 1 an item read,
+/// `shared_item` of it and that written, 2 a software key from 32 random
+/// bytes, 3 one from its bytes and its bytes again. Gives the lengths of all
+/// the answers.
+@export("vqb_small")
+pub fn vqb_small(what: i64, input: [u8], times: u64) -> u64 {
+    let sum: u64 = 0
+    for _ in 0..times {
+        let r = try { small(what, input)? } catch { _ => 0 }
+        if r == 0 { return 0 }
+        sum = sum + r
+    }
+    sum
+}
+
+@inline
+fn small(what: i64, input: [u8]) -> u64 fails { quick.Error } {
+    if what == 1 {
+        let .Some(doc) = quick.sjson.Doc.parse(input, quick.sjson.Limits {}) else { fail .Malformed }
+        let .Some(it) = quick.entry.Item.from_json(doc.root()) else { fail .Malformed }
+        let res = std.bytes.Bytes.with_capacity(2 * input.len())
+        if quick.shared_item(it) is .Some(x) { x.write_json(mut res) }
+        let n = res.len()
+        res.zeroize()
+        return n
+    }
+    if what == 2 {
+        let rng = quick.Rng.of(input)
+        let k = quick.SoftwareDeviceKey.generate(mut rng)?
+        k.wipe()
+        return 32
+    }
+    let b: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut b, input)
+    let k = quick.SoftwareDeviceKey.from_bytes(b)?
+    k.to_bytes(mut b)
+    std.mem.volatile_zero(mut b)
+    k.wipe()
+    32
+}

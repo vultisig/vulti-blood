@@ -43,18 +43,40 @@ fn clear() {
     std::hint::black_box(&mut [0u8; 1 << 20]);
 }
 
-/// How often a half of each needle is in writable memory: (this thread's
-/// stack, elsewhere). One pass over it all.
+/// What was found of one needle: halves of it on this thread's stack and
+/// elsewhere, and of every run of 8 bytes or more of it, wherever it lies,
+/// the whole copies, the longest run, and which of its bytes there are in all.
+#[derive(Clone, Default)]
+struct Found {
+    stack: usize,
+    elsewhere: usize,
+    whole: usize,
+    longest: usize,
+    seen: Vec<bool>,
+}
+
+impl Found {
+    fn nothing(&self) -> bool {
+        self.stack + self.elsewhere + self.longest == 0
+    }
+    fn bytes(&self) -> usize {
+        self.seen.iter().filter(|x| **x).count()
+    }
+}
+
+/// What of each needle is in writable memory. One pass over it all.
 #[inline(never)]
-fn count(needles: &[Needle]) -> Vec<(usize, usize)> {
+fn count(needles: &[Needle]) -> Vec<Found> {
     let here = std::ptr::addr_of!(needles) as usize;
     let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
-    let mut found = vec![(0, 0); needles.len()];
-    // Which needles' halves begin with a byte.
+    let mut found: Vec<Found> = needles.iter().map(|n| Found { seen: vec![false; n.masked.len()], ..Default::default() }).collect();
+    // The needles, and where in each, that go on from a byte for 8 or more.
     let mut starts = vec![vec![]; 256];
     for (i, n) in needles.iter().enumerate() {
-        for part in n.masked.chunks(n.masked.len() / 2) { starts[usize::from(part[0] ^ MASK)].push((i, part)); }
+        for k in 0..=n.masked.len() - 8 { starts[usize::from(n.masked[k] ^ MASK)].push((i, k)); }
     }
+    // Where the run of each needle that was last counted ends, so that none is counted twice.
+    let mut ends = vec![0usize; needles.len()];
     for l in maps.lines() {
         let mut w = l.split_whitespace();
         let (range, perm) = (w.next().unwrap(), w.next().unwrap());
@@ -63,10 +85,19 @@ fn count(needles: &[Needle]) -> Vec<(usize, usize)> {
         let (a, b) = (usize::from_str_radix(a, 16).unwrap(), usize::from_str_radix(b, 16).unwrap());
         for p in a..b {
             let at = |i: usize| unsafe { std::ptr::read_volatile((p + i) as *const u8) };
-            for (i, part) in &starts[usize::from(at(0))] {
-                if p + part.len() <= b && part.iter().enumerate().all(|(k, m)| at(k) ^ MASK == *m) {
-                    if (a..b).contains(&here) { found[*i].0 += 1 } else { found[*i].1 += 1 }
+            for &(i, k) in &starts[usize::from(at(0))] {
+                let all = &needles[i].masked;
+                let n = (k..all.len()).take_while(|j| p + j - k < b && at(j - k) ^ MASK == all[*j]).count();
+                let half = all.len() / 2;
+                let f = &mut found[i];
+                if k % half == 0 && n >= half && k + half <= all.len() {
+                    if (a..b).contains(&here) { f.stack += 1 } else { f.elsewhere += 1 }
                 }
+                if n < 8 || p < ends[i] { continue; }
+                ends[i] = p + n;
+                f.whole += (n == all.len()) as usize;
+                f.longest = f.longest.max(n);
+                f.seen[k..k + n].fill(true);
             }
         }
     }
@@ -87,17 +118,19 @@ fn deep(f: &dyn Fn()) {
 fn after(what: &str, needles: &[Needle], call: impl Fn()) {
     if std::env::var("VQ_WIPES_WHAT").as_deref() != Ok(what) { return; }
     clear();
-    assert!(count(needles).iter().all(|n| *n == (0, 0)), "{what}: something is found before the call");
+    assert!(count(needles).iter().all(Found::nothing), "{what}: something is found before the call");
     deep(&call);
     let found = count(needles);
-    let line: String = needles.iter().zip(&found).map(|(n, (s, h))| format!(" {}={s}/{h}", n.name)).collect();
-    println!("{what} (halves, stack/elsewhere):{line}");
+    let line: String = needles.iter().zip(&found).map(|(n, f)| format!(" {}={}/{}", n.name, f.stack, f.elsewhere)).collect();
+    let pieces: String = needles.iter().zip(&found).filter(|(_, f)| f.longest > 0)
+        .map(|(n, f)| format!(" {}={}/{}/{} of {}", n.name, f.whole, f.longest, f.bytes(), f.seen.len())).collect();
+    println!("{what} (halves, stack/elsewhere):{line}; (whole copies/longest run/bytes in all):{pieces}");
     if what.starts_with("blood") {
-        assert!(found.iter().all(|(_, h)| *h == 0), "{what}: a secret is left on the heap");
+        assert!(found.iter().all(|f| f.elsewhere == 0), "{what}: a secret is left on the heap");
         // What the P-256 copies and the software key leave (reports/crypto/quick.md)
         // is counted only; everything else is this package's own to wipe.
-        for (n, (s, _)) in needles.iter().zip(&found) {
-            assert!(*s == 0 || n.name.starts_with("device_key") || n.name.starts_with("z"), "{what}: {} is left on the stack", n.name);
+        for (n, f) in needles.iter().zip(&found) {
+            assert!(f.stack == 0 || n.name.starts_with("device_key") || n.name.starts_with("z"), "{what}: {} is left on the stack", n.name);
         }
     }
 }
@@ -249,8 +282,8 @@ fn measure_here(line: &'static str) {
 
     // The search sees a planted copy.
     lend(&key, k_of());
-    let seen = count(&needles[..1])[0];
-    assert!(seen.0 >= 2, "a planted copy is not seen: {seen:?}");
+    let seen = &count(&needles[..1])[0];
+    assert!(seen.stack >= 2 && seen.whole >= 1 && seen.bytes() == 32, "a planted copy is not seen");
     zero(k_of());
 
     // One call of the module with this key, its buffers zeroed after. The
