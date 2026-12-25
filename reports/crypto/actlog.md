@@ -58,7 +58,6 @@ runs it): `sjson` from `blood/sjson`, `entry` from `blood/merge` (all
 | `ActivityBox::open` | `opened` | `open_sealed` of each half, the loop over cells |
 | `add`, `add_to` | `add_plan` | `reconcile`, `seal_entry`, `log.add` |
 | `keep_decoy`, `keep_decoy_with` | `keep_decoy_plan` | `open_decoy`, reconciles, `seal_entry`, `log.add` |
-
 | `lengths`, `header_len`, `parts`, `split`, `check_blobs`, `backup_public`, `read_blobs`, `blob_bytes`, `BackupPublic::of` | whole | nothing |
 | `backup_header` | `header_parts`, `frame` | `owns` before; `seal_authored` between |
 | `open_backup` | `parts`, `aad`, `read_header` | `owns` and `open_authored` between |
