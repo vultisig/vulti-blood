@@ -131,6 +131,15 @@ key into a branch (`p256.md`); default overflow checks put trap branches on a
 secret sum in ML-DSA signing (`mldsa.md`); moved linear values leave copies on
 the stack (`frost.md`).
 
+## Blood-drawn UI: investigated, nothing built
+
+`reports/fork/ui-gaps.md` lists what Blood's UI toolkit lacks on Mac, iPhone,
+Apple Watch, Android and Wear OS against what the apps use today, from reading
+source only. Short version: worth trying for the main app on Mac, iPhone and
+Android inside a native shell; not on either watch; extensions stay native.
+The first fork item is a secure password field. No UI work has been started
+on the fork.
+
 ## Upstream issues: drafted, NOT posted
 
 `reports/fork/upstream-issues.md` has eight drafts for `anomalyco/blood`. The

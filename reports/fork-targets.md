@@ -101,6 +101,10 @@ supports elsewhere). Low priority; the emulator slice can stay Rust.
 
 ### 7. UI surfaces: Android, watchOS, Wear OS
 
+> Corrected 2026-12-25: Blood already has an Android surface, in the 0.0.22
+> release too; its guide omits it. Apple Watch cannot have a Blood-drawn
+> surface at all. See `reports/fork/ui-gaps.md`, which replaces this item.
+
 Outside the compiler, in `pkg/ui`. A full-Blood app needs a surface on each,
 with accessibility, system autofill and passkey hooks. These are large pieces
 of work and are better done upstream or as packages than in a compiler fork.
