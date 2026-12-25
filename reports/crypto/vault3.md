@@ -1,0 +1,192 @@
+# vault3.rs in Blood
+
+EXPERIMENT. Nothing here ships, and no cryptographer has reviewed it.
+
+## State (2026-12-25, Linux x86-64 cloud machine)
+
+**Done.** `blood/vault3` gives the same answer as vulti-core's `vault3.rs` at `3f6bfc16` in every case tried, on two seeds, and reproduces the core's "vault" and "decoy vault" pins.
+
+| | result |
+|---|---|
+| Differential | seed `0x564b335641554c54`: 196,000 cases, 764,657 comparisons, **0 mismatches**; seed `0x2`: 196,000 cases, 764,495 comparisons, **0 mismatches** |
+| Pins of the core | `hash_pins.rs` "vault" and "decoy vault" (6,864 bytes each) reproduced, against the core's own `VaultPublic::create`, `unlock` and `create_decoy`; the same for 200 other vaults |
+| Blood's own tests | 5 of 5, dev and `--release`; their 10 pins are what the core's file gives |
+| Broken copies | 21 built, **21 caught**; the unbroken control passes |
+| Branches on secrets, x86-64 | only accept-or-refuse decisions and the samplers FIPS 203 and 204 prescribe; no address made from a secret; no division |
+| Secrets left on the stack | some, in both languages: the retire key's scalar and `k` after making the keys; `r`, `k` and x·R after `wrap`; x·R after `unwrap` |
+| Speed (shared cloud machine) | times Rust's: Keys::from_m and public 2.62 to 2.69, the same and decoy 1.87 to 1.94, wrap 1.26 to 1.28, challenge 1.32 to 1.35, unwrap 1.28 to 1.30 |
+
+Open:
+
+- arm64 has not been built, read or run.
+- The added binary size was not measured.
+- That the valgrind check can fail was shown for `seal3` (the same tool on the same curve and ML-KEM code), not again here.
+
+For the owner:
+
+1. **Rust's 96 KiB of overwritten stack is not enough for Blood.** `vault.rs` calls this module under `off_the_stack`, which overwrites 96 KiB. In Blood, making the keys and their public parts reaches 208 KiB down (Rust: 117 KiB), and a whole copy of the retire key's P-384 scalar was found more than 96 KiB down. A Blood `vault` needs a larger number, measured at its own depth. The coordinator was told, for the session that writes it.
+2. A wrapped `m` has more than one encoding: with its form byte changed to 05 it still opens when the point is the same (about half of the cases), on both sides. As with `seal.rs` and unlike `seal3.rs`, R goes into the key as it is written again, not as it was stored. Unchanged.
+
+## What was written
+
+| file | lines | what |
+|---|---|---|
+| `blood/vault3/vault3.blood` | 264 | `Keys` (`from_m`, `random`, `decoy`, `with_k`, `public`, `release` for `Drop`, and a reader for each field), `PublicParts` (`same` for `==`), `wrap`, `challenge`, `unwrap`, `RETIRE_CONTEXT` |
+| `blood/vault3/seam.blood` | 180 | five C functions `vk3_*` for the harness |
+| `blood/vault3/vault3_tests.blood` | 171 | 5 tests |
+| the other files there | | copies, by `harness-vault3/sync-copies.sh`: all of `blood/shares`, `blood/seal3` standing on that same copy, `blood/mlkem`, `blood/xchacha` (only HKDF is used), `blood/pqid`, `blood/mldsa` |
+| `harness-vault3/` | | the two sides, 3 differential tests, 2 tests through the core, the pins of the Blood tests, `bench`, `secrets`, `tools/` |
+
+No primitive was written.
+
+Different from Rust:
+
+- `Keys` is linear and holds its secrets in heap buffers that are never moved. `retire_ec`, a `SigningKey` in Rust, is held as its scalar's 48 bytes (`Keys.retire_ec()`): signing with it is `vault.rs`'s, and `blood/vault` has its own copy of P-384 ECDSA.
+- `NoRandom` is Blood's own error. A refused `unwrap` leaves the room zero.
+- Rust's derived `Debug` of `PublicParts` was not ported; nothing uses it.
+- Three refusals of the Rust cannot be reached and so were not compared: a hash of `m` that is the scalar zero, and a product that is the identity in `wrap`, on either curve point.
+
+## The reference
+
+`vault3.rs` is `pub(crate)` inside, so the harness cannot call it in the core. Two ways round, both used:
+
+- The FILE of the pinned checkout is compiled into the harness unchanged, with `group.rs` (as `harness-shares` does); `error`, `pq_identity` and `seal3` are the core's own.
+- `tests/vectors.rs` goes through the core itself: it tapes the random bytes `VaultPublic::create` and `create_decoy` take, gives them to Blood, and compares the stored JSON. The core also unlocks a vault that Blood wrapped.
+
+Blood cannot be skipped: the library is linked statically, and `build.rs` fails without it.
+
+## Tests
+
+| test | cases, each seed | comparisons, first / second seed | refused by both | mismatches |
+|---|---|---|---|---|
+| `keys` | 40,000 | 150,098 / 149,788 | 5,378 / 5,519 | 0 / 0 |
+| `wrap_and_unwrap` | 60,000 | 422,559 / 422,707 | 1,988 / 1,967 | 0 / 0 |
+| `changed_wraps` | 96,000 | 192,000 / 192,000 | 115,411 / 115,476 | 0 / 0 |
+
+- `keys` compares every field and the public parts. The entry key's own parts are private in Rust; they are compared by the public key they make.
+- `wrap_and_unwrap`: each side unwraps the other's, with x·R worked out from the challenge and x, as devices do, not from r.
+- `changed_wraps`: 24 kinds of change to the blob, the points, `k` or the group's key, through `challenge` and `unwrap`.
+
+**Broken copies** (`harness-vault3/tools/broken.py`; 5% of the cases; raw: `results/broken-linux-x86_64.txt`):
+
+| copy | what is broken | mismatches of 38,166 | tests through the core failed, of 2 | Blood's tests failed, of 5 |
+|---|---|---|---|---|
+| `intact` | nothing (control) | 0 | 0 | 0 |
+| `entry_kem` | the label of the entry key's ML-KEM seed is another | 1,720 | 2 | 1 |
+| `retire_pq` | the label of the retire key's ML-DSA seed is another | 3,440 | 2 | 1 |
+| `codes` | the label of codes is another | 3,440 | 0 | 1 |
+| `decoy_k` | the decoy does not get k | 620 | 0 | 1 |
+| `no_aad` | the label is not authenticated, in wrap and unwrap | 9,179 | 2 | 1 |
+| `no_k` | k is left out of the wrapping key | 8,958 | 2 | 1 |
+| `no_r` | R is not bound | 9,179 | 2 | 1 |
+| `compact` | challenge refuses R in the compact form, which Rust reads | 402 | 0 | 0 |
+| `version` | any version is taken | 1,028 | 0 | 1 |
+| `zero_scalar` | a drawn zero is not drawn again | 358 | 0 | 0 |
+| `entry_ec` | the label of the entry key's scalar is another | 1,720 | 2 | 1 |
+| `retire_ec` | the label of the retire key's scalar is another | 3,440 | 2 | 1 |
+| `author` | the label of author is another | 3,440 | 0 | 1 |
+| `decoy` | the label of the decoy's m is another | 1,144 | 2 | 1 |
+| `wrap_label` | the label of the wrapping is another | 9,179 | 2 | 1 |
+| `k_first` | k before x·R in the HKDF input | 9,179 | 2 | 1 |
+| `no_group` | the group's key is not bound | 9,179 | 2 | 1 |
+| `r_negated` | wrap sends the other point with R's x | 8,682 | 2 | 1 |
+| `longer` | bytes after the wrapped m are not refused | 400 | 0 | 0 |
+| `point_first` | the point is looked at before the version | 576 | 0 | 1 |
+| `same` | any two sets of public parts are the same | 70 | 0 | 1 |
+
+## Constant time on x86-64
+
+**Read** (`objdump`, `harness-shares/tools/ct_x86.py`, raw `results/ct-linux-x86_64.txt`): every conditional branch of `p384_scalar`, `hkdf`, `Keys.from_m`, `Keys.public`, `Keys.release`, `wrap_key`, `wrap` and `unwrap` (the last two inlined in the seam). They test lengths, counters, whether a step failed, runtime flags, and the answers below. No division anywhere in the library.
+
+**Watched** (valgrind, `tools/taint.py`, raw `results/taint-linux-x86_64.txt`): `m`, `k`, the random bytes and x·R marked secret, 5 operations. Blood makes no address from one, and branches on one in 32 places:
+
+| places | on what |
+|---|---|
+| 19 | whether a scalar or an x is in range, whether a scalar is zero, whether a point is on the curve or the identity, whether the tag was right |
+| 10 | the sampling of ML-KEM's and ML-DSA's public matrix: its seed is made from `m` and then published |
+| 3 | `sample_eta` of ML-DSA's key generation, which keeps or rejects a half-byte: FIPS 204's own sampler, see `mldsa.md` |
+
+**Not checked:** arm64; `std.crypto` other than by watching; the processor's SHA instructions, which valgrind does not offer; inputs other than one per operation; timing itself; the seam's `vk3_keys`; what memcheck says of the Rust side, which is in the raw file.
+
+## What is left on the stack
+
+Neither side wipes everything, and in this module Rust does not try: its callers in `vault.rs` do, with `off_the_stack`. In Blood the cause is the known one (`reports/decisions.md`, 11). `secrets residue` looks through 512 KiB of stack after one call. Whole copies / 8-byte words found:
+
+| operation | secret | Blood: whole copies / words | Rust: whole copies / words |
+|---|---|---|---|
+| from_m | k, bytes | 0 / 0 | 0 / 2 |
+| from_m | k, limbs | 0 / 4 | 0 / 0 |
+| from_m | retire key, P-384, limbs | 1 / 10 | 0 / 2 |
+| from_m | retire key, P-384, Montgomery | 0 / 0 | 1 / 6 |
+| from_m | ML-DSA private key, 32 bytes of K | 0 / 0 | 2 / 8 |
+| from_m | ML-DSA private key, 32 bytes of s1 | 0 / 0 | 2 / 8 |
+| from_m | ML-DSA private key, 32 bytes of s2 | 0 / 0 | 2 / 8 |
+| from_m | ML-DSA private key, 32 bytes of t0 | 0 / 0 | 2 / 8 |
+| from_m | 19 secrets looked for; found, Blood and Rust | 2 | 7 |
+| decoy | k, bytes | 0 / 0 | 0 / 2 |
+| decoy | k, limbs | 0 / 3 | 0 / 1 |
+| decoy | retire key, P-384, limbs | 1 / 10 | 0 / 2 |
+| decoy | retire key, P-384, Montgomery | 0 / 0 | 1 / 6 |
+| decoy | retire key, ML-DSA seed | 0 / 0 | 1 / 4 |
+| decoy | author | 0 / 0 | 1 / 4 |
+| decoy | codes | 0 / 0 | 1 / 4 |
+| decoy | ML-KEM seed z | 0 / 0 | 1 / 4 |
+| decoy | ML-KEM seed d | 0 / 0 | 1 / 4 |
+| decoy | entry key's scalar, bytes | 0 / 0 | 1 / 6 |
+| decoy | ML-DSA private key, 32 bytes of K | 0 / 0 | 2 / 8 |
+| decoy | ML-DSA private key, 32 bytes of s1 | 0 / 0 | 2 / 8 |
+| decoy | ML-DSA private key, 32 bytes of s2 | 0 / 0 | 2 / 8 |
+| decoy | ML-DSA private key, 32 bytes of t0 | 0 / 0 | 2 / 8 |
+| decoy | the decoy's m | 0 / 0 | 1 / 4 |
+| decoy | 20 secrets looked for; found, Blood and Rust | 2 | 15 |
+| wrap | k, limbs | 0 / 3 | 1 / 4 |
+| wrap | r, limbs | 1 / 10 | 0 / 0 |
+| wrap | r, Montgomery | 0 / 4 | 1 / 7 |
+| wrap | x·R's x, Montgomery | 1 / 10 | 1 / 11 |
+| wrap | x·R's y, Montgomery | 2 / 12 | 2 / 18 |
+| wrap | the wrapping key | 0 / 0 | 0 / 4 |
+| wrap | 14 secrets looked for; found, Blood and Rust | 5 | 5 |
+| unwrap | m | 0 / 0 | 0 / 1 |
+| unwrap | k, limbs | 0 / 0 | 1 / 7 |
+| unwrap | x·R's x, Montgomery | 1 / 6 | 1 / 12 |
+| unwrap | x·R's y, Montgomery | 1 / 6 | 2 / 12 |
+| unwrap | the wrapping key | 0 / 0 | 0 / 8 |
+| unwrap | 11 secrets looked for; found, Blood and Rust | 2 | 5 |
+
+`random` gives the same as `from_m`. Stack touched: blood from_m: 208 KiB, rust from_m: 117 KiB, blood random: 208 KiB, rust random: 117 KiB, blood decoy: 208 KiB, rust decoy: 117 KiB, blood wrap: 18 KiB, rust wrap: 18 KiB, blood unwrap: 12 KiB, rust unwrap: 14 KiB. Found more than 96 KiB down: blood from_m: retire key, P-384, limbs, 1 / 10; blood random: retire key, P-384, limbs, 1 / 10; blood decoy: retire key, P-384, limbs, 1 / 10.
+
+`from_m`, `random` and `decoy` include `public`. Blood leaves less than Rust here: ML-DSA's private key is not found, nor `m`. The harness's own wrappers run on the same stack, and Rust's take some secrets by value. Not searched: heap, registers.
+
+## Speed
+
+Shared cloud machine (Xeon, 4 virtual cores), release, Rust with LTO, both sides through the same byte-level wrappers, 41 batches of each in turns. Times are the fastest batch of the first run; the range is over three runs, fastest and median. Raw: `results/bench-linux-x86_64.txt`.
+
+| operation | Blood µs | Rust µs | Blood time / Rust time | range |
+|---|---|---|---|---|
+| Keys::from_m and public | 929.35 | 350.77 | 2.65 | 2.62–2.69 |
+| the same and decoy | 929.52 | 483.69 | 1.92 | 1.87–1.94 |
+| wrap | 848.30 | 671.89 | 1.26 | 1.26–1.28 |
+| challenge | 37.92 | 28.52 | 1.33 | 1.32–1.35 |
+| unwrap | 114.98 | 88.68 | 1.30 | 1.28–1.30 |
+
+## Building on it
+
+- Copy `vault3.blood` and the files `sync-copies.sh` makes, under your own namespace, as that script does for `seal3`. Its `shares`, `seal3` and `pqid` are the only copies you need: a second one would be other types.
+- Give `Keys` to `release`. `Keys.random` and `wrap` need `shares.Vc`.
+- Do what `vault.rs` does around it: overwrite the stack, and see item 1 for how much.
+
+## Rerun
+
+```sh
+harness-vault3/build-blood.sh
+(cd blood/vault3 && blood test && blood test --release)
+cd harness-vault3 && export CARGO_TARGET_DIR=$PWD/../target/m-vault3
+python3 -I tools/run.py            # all cases, first seed
+python3 -I tools/run.py 0x2        # second seed
+cargo test --offline --release --test pins
+cargo build --offline --release --bins
+$CARGO_TARGET_DIR/release/secrets residue
+python3 tools/taint.py $CARGO_TARGET_DIR/release/secrets both      # needs valgrind
+python3 -I tools/broken.py <scratch folder>
+$CARGO_TARGET_DIR/release/bench
+```

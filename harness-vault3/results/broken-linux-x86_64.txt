@@ -1,0 +1,88 @@
+intact: nothing (control)
+    passes; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 6171 mismatches 0; tests failed 0 of 3
+    differential (mismatches/comparisons): none fail
+    fixtures failed: 0 of 2; Blood's own tests: passed=5 failed=0
+entry_kem: the label of the entry key's ML-KEM seed is another
+    CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 6171 mismatches 1720; tests failed 1 of 3
+    differential (mismatches/comparisons): keys 1720/7482
+    fixtures failed: 2 of 2; Blood's own tests: passed=4 failed=1
+retire_pq: the label of the retire key's ML-DSA seed is another
+    CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 6171 mismatches 3440; tests failed 1 of 3
+    differential (mismatches/comparisons): keys 3440/7482
+    fixtures failed: 2 of 2; Blood's own tests: passed=4 failed=1
+codes: the label of codes is another
+    CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 6171 mismatches 3440; tests failed 1 of 3
+    differential (mismatches/comparisons): keys 3440/7482
+    fixtures failed: 0 of 2; Blood's own tests: passed=4 failed=1
+decoy_k: the decoy does not get k
+    CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 6171 mismatches 620; tests failed 1 of 3
+    differential (mismatches/comparisons): keys 620/7482
+    fixtures failed: 0 of 2; Blood's own tests: passed=4 failed=1
+no_aad: the label is not authenticated, in wrap and unwrap
+    CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 6171 mismatches 9179; tests failed 2 of 3
+    differential (mismatches/comparisons): wrap_and_unwrap 8682/21084, changed_wraps 497/9600
+    fixtures failed: 2 of 2; Blood's own tests: passed=4 failed=1
+no_k: k is left out of the wrapping key
+    CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 6164 mismatches 8958; tests failed 2 of 3
+    differential (mismatches/comparisons): wrap_and_unwrap 8463/21084, changed_wraps 495/9600
+    fixtures failed: 2 of 2; Blood's own tests: passed=4 failed=1
+no_r: R is not bound
+    CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 6171 mismatches 9179; tests failed 2 of 3
+    differential (mismatches/comparisons): wrap_and_unwrap 8682/21084, changed_wraps 497/9600
+    fixtures failed: 2 of 2; Blood's own tests: passed=4 failed=1
+compact: challenge refuses R in the compact form, which Rust reads
+    CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 6067 mismatches 402; tests failed 1 of 3
+    differential (mismatches/comparisons): changed_wraps 402/9600
+    fixtures failed: 0 of 2; Blood's own tests: passed=5 failed=0
+version: any version is taken
+    CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 5143 mismatches 1028; tests failed 1 of 3
+    differential (mismatches/comparisons): changed_wraps 1028/9600
+    fixtures failed: 0 of 2; Blood's own tests: passed=4 failed=1
+zero_scalar: a drawn zero is not drawn again
+    CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 37226 refused by both 6171 mismatches 358; tests failed 1 of 3
+    differential (mismatches/comparisons): wrap_and_unwrap 358/20144
+    fixtures failed: 0 of 2; Blood's own tests: passed=5 failed=0
+entry_ec: the label of the entry key's scalar is another
+    CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 6171 mismatches 1720; tests failed 1 of 3
+    differential (mismatches/comparisons): keys 1720/7482
+    fixtures failed: 2 of 2; Blood's own tests: passed=4 failed=1
+retire_ec: the label of the retire key's scalar is another
+    CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 6171 mismatches 3440; tests failed 1 of 3
+    differential (mismatches/comparisons): keys 3440/7482
+    fixtures failed: 2 of 2; Blood's own tests: passed=4 failed=1
+author: the label of author is another
+    CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 6171 mismatches 3440; tests failed 1 of 3
+    differential (mismatches/comparisons): keys 3440/7482
+    fixtures failed: 0 of 2; Blood's own tests: passed=4 failed=1
+decoy: the label of the decoy's m is another
+    CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 6171 mismatches 1144; tests failed 1 of 3
+    differential (mismatches/comparisons): keys 1144/7482
+    fixtures failed: 2 of 2; Blood's own tests: passed=4 failed=1
+wrap_label: the label of the wrapping is another
+    CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 6171 mismatches 9179; tests failed 2 of 3
+    differential (mismatches/comparisons): wrap_and_unwrap 8682/21084, changed_wraps 497/9600
+    fixtures failed: 2 of 2; Blood's own tests: passed=4 failed=1
+k_first: k before x·R in the HKDF input
+    CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 6171 mismatches 9179; tests failed 2 of 3
+    differential (mismatches/comparisons): wrap_and_unwrap 8682/21084, changed_wraps 497/9600
+    fixtures failed: 2 of 2; Blood's own tests: passed=4 failed=1
+no_group: the group's key is not bound
+    CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 6171 mismatches 9179; tests failed 2 of 3
+    differential (mismatches/comparisons): wrap_and_unwrap 8682/21084, changed_wraps 497/9600
+    fixtures failed: 2 of 2; Blood's own tests: passed=4 failed=1
+r_negated: wrap sends the other point with R's x
+    CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 6171 mismatches 8682; tests failed 1 of 3
+    differential (mismatches/comparisons): wrap_and_unwrap 8682/21084
+    fixtures failed: 2 of 2; Blood's own tests: passed=4 failed=1
+longer: bytes after the wrapped m are not refused
+    CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 5771 mismatches 400; tests failed 1 of 3
+    differential (mismatches/comparisons): changed_wraps 400/9600
+    fixtures failed: 0 of 2; Blood's own tests: passed=5 failed=0
+point_first: the point is looked at before the version
+    CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 5595 mismatches 576; tests failed 1 of 3
+    differential (mismatches/comparisons): changed_wraps 576/9600
+    fixtures failed: 0 of 2; Blood's own tests: passed=4 failed=1
+same: any two sets of public parts are the same
+    CAUGHT; TOTAL (seed 0x564b335641554c54): cases 9800 comparisons 38166 refused by both 6171 mismatches 70; tests failed 1 of 3
+    differential (mismatches/comparisons): keys 70/7482
+    fixtures failed: 0 of 2; Blood's own tests: passed=4 failed=1

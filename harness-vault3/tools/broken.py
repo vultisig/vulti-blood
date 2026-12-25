@@ -35,7 +35,7 @@ BROKEN = [
     ("point_first", "the point is looked at before the version", [(V, "    if wrapped.len() != WRAPPED_LEN || wrapped[0] != WRAP_VERSION {",
       "    if wrapped.len() != WRAPPED_LEN { fail .Malformed }\n    let _ = try { vault3.shares.c384.decode(wrapped[1..(1 + EC_LEN)])? } catch { _ => { fail .BadPoint } }\n    if wrapped[0] != WRAP_VERSION {")]),
     ("zero_scalar", "a drawn zero is not drawn again", [(V, "if s.is_zero().black_box() == 0 { return s }", "return s")]),
-    ("same", "public parts are the same though the retire keys differ", [(V, "a.entry.same(b.entry) && a.retire_pq == b.retire_pq", "true || a.retire_pq == b.retire_pq")]),
+    ("same", "any two sets of public parts are the same", [(V, "a.entry.same(b.entry) && a.retire_pq == b.retire_pq", "true || a.retire_pq == b.retire_pq")]),
 ]
 work = os.path.abspath(sys.argv[1])
 rest = sys.argv[2:]
