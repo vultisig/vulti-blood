@@ -114,7 +114,7 @@ fn answers_for(rows: Vec<password_import.ImportRow>, b: [u8]) -> Option<Vec<pass
     for row in rows {
         let root = maybe(mut r)?
         let n = r.u32_le()?.to_u64()
-        if n != password_import.ask(row).codes.len() { return .None }
+        if n != password_import.codes_of(row).len() { return .None }
         let secrets: Vec<Option<str>> = []
         for _ in 0..n { secrets.push(maybe(mut r)?) }
         out.push(password_import.Answer { root, secrets })

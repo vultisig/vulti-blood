@@ -26,6 +26,10 @@ fn main() {
     let ms = |n: u64| format!("{:.2} ms", n as f64 / 1e6);
     println!("| | median | fastest |\n|---|---:|---:|");
     for (name, r) in [("Kotlin (Java 17)", Reference::Kotlin), ("Swift", Reference::Swift)] {
+        if !r.built() {
+            println!("| {name}: its runner is not built | | |");
+            continue;
+        }
         let [m, f, im, ig] = r.bench(&c, WARM, RUNS);
         println!("| {name} | {} | {} |", ms(m), ms(f));
         println!("| of it, 5,000 random ids | {} | {} |", ms(im), ms(ig));

@@ -268,6 +268,11 @@ pub fn runners() -> &'static Path {
 }
 
 impl Reference {
+    /// Whether its runner is there: the Swift one is built on a Mac only.
+    pub fn built(self) -> bool {
+        runners().join(match self { Reference::Swift => "swift", Reference::Kotlin => "kotlin.jar" }).exists()
+    }
+
     fn command(self) -> Command {
         let dir = runners();
         let mut c = match self {
