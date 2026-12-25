@@ -37,6 +37,18 @@ The failures, and why none is taken for a defect of these commits:
   Both say `IllegalStateException: the key: timed out on ChoosePicture (error null, form null)`: the test gives the core 60 s to hide a key in a picture,
   and here that takes the better part of it. With nothing else running the whole suite passes, on this branch and on the deletion branch. The commits do
   not touch the picture code, and nothing in it reads the switch. (The message of `1481ce7` gives the two earlier runs only; the clean one came after the push.)
+- **Desktop, on, on a quiet machine: no failure in three whole runs of `48ca43b` or in one of `align-core` `3f6bfc1`.** One run at a time, nothing of mine beside it;
+  the last three each started at a load under 1.5. Whole-test times of the two picture tests, in seconds:
+
+  | run | result | `aKeyPictureOpensTheVault` | `theGuestShowsTheKeyAndChecksIt` |
+  |---|---|---|---|
+  | `48ca43b`, 1 | 431, 0 failed | 54.6 | 28.0 |
+  | `48ca43b`, 2 | 431, 0 failed | 41.3 | 40.3 |
+  | `48ca43b`, 3 | 431, 0 failed | 65.7 | 23.2 |
+  | `3f6bfc1` | 424, 0 failed | 42.7 | 21.7 |
+
+  The 60 s limit covers one step, not the whole test, so 65.7 can pass. The times vary a lot and come close to the limit even here, so these two tests
+  can still fail on a slow or busy machine. One base run is too few to say whether the branch is slower; its commits do not touch the picture code.
 - **Engine, on, "silent guest"**: failed in two runs with the machine overloaded (3,700 and 4,005 ms), passed with it quiet, and 159 of 159 of its part
   (`prev`) passed on, off and at `align-core`. A check of time; the agent suites' session saw it too.
 
