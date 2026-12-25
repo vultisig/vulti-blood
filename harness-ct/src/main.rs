@@ -243,13 +243,45 @@ mod port {
         let (r1, r2, id) = (s.bytes(64), s.bytes(64), s.bytes(16));
         let share = m[0].secret.to_vec();
         let (n1, c1) = rust::commit(&m[0].secret, a(&r1)).unwrap();
-        let (_, c2) = rust::commit(&m[1].secret, a(&r2)).unwrap();
+        let (n2, c2) = rust::commit(&m[1].secret, a(&r2)).unwrap();
         let point = rust::pt(5, &[0; 32], &[0; 32], a(&s.bytes(32))).1.to_vec();
         let moved = rust::key_package(1, &m[0].secret, &key, &m[0].verifying_share, a(&id)).unwrap().0.to_vec();
         let mut wide = s.bytes(64);
         wide[63] &= 15;
         let nonces = vec![("hiding nonce", n1[..32].to_vec()), ("binding nonce", n1[32..].to_vec()), ("signing share", share.clone())];
-        vec![
+        // Public data only: for the speed.
+        let msg = b"message".to_vec();
+        let signers: [Signer; 2] = [(1, c1), (2, c2)];
+        let me = |i: usize| Member { id: m[i].id, secret: m[i].secret, verifying_share: m[i].verifying_share };
+        let z1 = rust::sign(&n1, &c1, &me(0), &key, 2, &signers, &msg).unwrap();
+        let z2 = rust::sign(&n2, &c2, &me(1), &key, 2, &signers, &msg).unwrap();
+        let vs = [m[0].verifying_share, m[1].verifying_share].concat();
+        let sig = rust::aggregate(&signers, &msg, &[(1, z1), (2, z2)], &key, &[(1, m[0].verifying_share), (2, m[1].verifying_share)], 2).unwrap();
+        let both = [c1, c2].concat();
+        let public = vec![
+            Op { name: "check_point", bufs: vec![point.clone()], secret: vec![], needles: vec![],
+                call: |s, b| side!(s, blood::pt(0, &b[0], &[0; 32], &[0; 32], &mut [0; 32]), done(rust::pt(0, a(&b[0]), &[0; 32], &[0; 32]))) },
+            Op { name: "point_add", bufs: vec![point.clone(), key.to_vec()], secret: vec![], needles: vec![],
+                call: |s, b| side!(s, blood::pt(1, &b[0], &b[1], &[0; 32], &mut [0; 32]), done(rust::pt(1, a(&b[0]), a(&b[1]), &[0; 32]))) },
+            Op { name: "a_P_plus_b_B", bufs: vec![point.clone(), z1.to_vec(), z2.to_vec()], secret: vec![], needles: vec![],
+                call: |s, b| side!(s, blood::pt(6, &b[0], &b[1], &b[2], &mut [0; 32]), done(rust::pt(6, a(&b[0]), a(&b[1]), a(&b[2])))) },
+            Op { name: "ed25519_verify", bufs: vec![key.to_vec(), msg.clone(), sig.to_vec()], secret: vec![], needles: vec![],
+                call: |s, b| side!(s, blood::ed_verify(&b[0], &b[1], &b[2]), rust::ed_verify(a(&b[0]), &b[1], &b[2]) as i64) },
+            Op { name: "frost_verify", bufs: vec![key.to_vec(), msg.clone(), sig.to_vec()], secret: vec![], needles: vec![],
+                call: |s, b| side!(s, blood::verify(a(&b[0]), &b[1], a(&b[2])).unwrap() as i64, rust::verify(a(&b[0]), &b[1], a(&b[2])).unwrap() as i64) },
+            Op { name: "verify_share", bufs: vec![key.to_vec(), msg.clone(), both.clone(), z1.to_vec(), vs.clone()], secret: vec![], needles: vec![],
+                call: |s, b| {
+                    let list: [Signer; 2] = [(1, *a(&b[2][..64])), (2, *a(&b[2][64..]))];
+                    side!(s, blood::verify_share(1, a(&b[4][..32]), a(&b[3]), &list, a(&b[0]), &b[1]).unwrap() as i64, rust::verify_share(1, a(&b[4][..32]), a(&b[3]), &list, a(&b[0]), &b[1]).unwrap() as i64)
+                } },
+            Op { name: "aggregate", bufs: vec![key.to_vec(), msg, both, [z1, z2].concat(), vs], secret: vec![], needles: vec![],
+                call: |s, b| {
+                    let list: [Signer; 2] = [(1, *a(&b[2][..64])), (2, *a(&b[2][64..]))];
+                    let two = |b: &[u8]| [(1, *a(&b[..32])), (2, *a(&b[32..]))];
+                    side!(s, done(blood::aggregate(&list, &b[1], &two(&b[3]), a(&b[0]), &two(&b[4]), 2).unwrap()), done(rust::aggregate(&list, &b[1], &two(&b[3]), a(&b[0]), &two(&b[4]), 2).unwrap()))
+                } },
+        ];
+        let mut v = vec![
             Op { name: "scalar_mul", bufs: vec![share.clone(), n1[..32].to_vec()], secret: vec![(0, 0..32), (1, 0..32)], needles: vec![("scalar", share.clone())],
                 call: |s, b| side!(s, blood::sc(2, &b[0], &b[1], &mut [0; 32]), done(rust::sc(2, &b[0], &b[1]))) },
             Op { name: "scalar_invert", bufs: vec![share.clone()], secret: vec![(0, 0..32)], needles: vec![("scalar", share.clone())],
@@ -271,7 +303,9 @@ mod port {
             Op { name: "sign", bufs: vec![n1.to_vec(), share.clone(), [c1, c2].concat(), m[0].verifying_share.to_vec(), key.to_vec()], secret: vec![(0, 0..64), (1, 0..32)], needles: nonces, call: sign },
             Op { name: "key_package", bufs: vec![share.clone(), key.to_vec(), m[0].verifying_share.to_vec(), id], secret: vec![(0, 0..32)], needles: vec![("root share", share), ("moved share", moved)],
                 call: |s, b| side!(s, done(blood::key_package(1, a(&b[0]), a(&b[1]), a(&b[2]), a(&b[3])).unwrap()), done(rust::key_package(1, a(&b[0]), a(&b[1]), a(&b[2]), a(&b[3])).unwrap())) },
-        ]
+        ];
+        v.extend(public);
+        v
     }
 }
 
