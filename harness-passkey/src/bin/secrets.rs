@@ -149,12 +149,13 @@ fn forms(key: &[u8; 32], op: &str, answer: &[u8]) -> Vec<(&'static str, Vec<u8>)
 }
 
 /// How many separate places of the child's memory hold 8 bytes or more of
-/// each form, by the kind of memory.
+/// each form, by the kind of memory; the longest; and how much of the form can
+/// be put together from all of them, which is what tells how bad it is.
 fn scan(pid: u32, forms: &[(&'static str, Vec<u8>)]) -> Vec<String> {
     use std::os::unix::fs::FileExt;
     let maps = std::fs::read_to_string(format!("/proc/{pid}/maps")).unwrap();
     let mem = std::fs::File::open(format!("/proc/{pid}/mem")).unwrap();
-    let mut found: Vec<(String, usize, usize)> = vec![];
+    let mut found: Vec<(String, usize, usize, Vec<bool>)> = vec![];
     for line in maps.lines() {
         let f: Vec<&str> = line.split_whitespace().collect();
         if !f[1].starts_with("rw") || f.get(5).is_some_and(|p| p.starts_with("[v")) {
@@ -183,15 +184,21 @@ fn scan(pid: u32, forms: &[(&'static str, Vec<u8>)]) -> Vec<String> {
                 };
                 let n = m[i..].iter().zip(&form[at..]).take_while(|(x, y)| x == y).count();
                 let label = format!("{name} on the {kind}");
-                match found.iter_mut().find(|(l, _, _)| *l == label) {
-                    Some((_, c, most)) => (*c, *most) = (*c + 1, (*most).max(n)),
-                    None => found.push((label, 1, n)),
-                }
+                let at_ = match found.iter().position(|f| f.0 == label) {
+                    Some(i) => i,
+                    None => {
+                        found.push((label, 0, 0, vec![false; form.len()]));
+                        found.len() - 1
+                    }
+                };
+                let f = &mut found[at_];
+                (f.1, f.2) = (f.1 + 1, f.2.max(n));
+                f.3[at..at + n].fill(true);
                 i += n;
             }
         }
     }
-    found.into_iter().map(|(l, c, n)| format!("{l}: {c} (longest {n} bytes)")).collect()
+    found.into_iter().map(|(l, c, n, seen)| format!("{l}: {c} (longest {n} bytes; {} of its {} bytes in all)", seen.iter().filter(|x| **x).count(), seen.len())).collect()
 }
 
 fn residue() {

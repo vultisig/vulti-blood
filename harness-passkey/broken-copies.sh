@@ -40,11 +40,8 @@ broken fold-oldest $p 'if a.created_at != b.created_at { return a.created_at < b
 broken fold-id $p 'cmp_bytes(a.id, b.id) < 0' 'false'
 broken order-user-name $p 'if c2 != 0 { return c2 }' ''
 broken order-not-stable $p 'cmp_identity(found[order[at - 1]], found[i]) > 0' 'cmp_identity(found[order[at - 1]], found[i]) >= 0'
-broken id-after-key $p '    check_id(p)?
-    let pt: [u8; 65] = [0; 65]
-    public_point(p, mut pt)?' '    let pt: [u8; 65] = [0; 65]
-    public_point(p, mut pt)?
-    check_id(p)?'
+broken id-after-key $p '        let id_len = p.credential_id.len()' '        let _ = public_key_cose(p)?
+        let id_len = p.credential_id.len()'
 broken spki-last-byte $p '    out.push_bytes(SPKI_PREFIX)
     out.push_bytes(pt)' '    out.push_bytes(SPKI_PREFIX)
     out.push_bytes(pt[0..64])

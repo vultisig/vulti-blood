@@ -7,8 +7,9 @@ through its public functions. Blood 0.0.22. Nothing here ships and no
 cryptographer has reviewed it.
 
 **SLOW (decision 13):** three of six operations take longer than the Rust: the
-public key 3.5 times, `assert` 1.8, `register` 1.2. All that is left of it is
-in `blood/p256` ("Speed against Rust").
+public key and `register` 3.6 times, `assert` 1.8. A change that brought
+`register` to 1.2 was taken back because it left more of the key on the stack.
+The rest is in `blood/p256` ("Speed against Rust").
 
 **Done**
 - The open mismatch (case 85670) was a fault of the PORT. Fixed.
@@ -139,7 +140,7 @@ Everything valgrind reported:
 | Where | What depends on the key | Judgement |
 |---|---|---|
 | `create` (inlined `usable`), 2 jumps | candidate below n; candidate zero | the rejection loop, as in Rust: only a refused, unused candidate goes the other way |
-| `public_point`, 3 jumps | key below n; key zero; the public point the identity | whether the stored key is a key at all, which Rust refuses too; the last is never so, and was there before, in `p256.encode`, which is now part of this function |
+| `public_point`, 2 jumps | key below n; key zero | whether the stored key is a key at all; Rust refuses the same |
 | `assert`, 4 jumps | key below n; key zero; nonce candidate usable; r or s zero | RFC 6979's retry, as reports/crypto/p256.md says of the source |
 | `entry.put_hex`, 2 loads | table read at each nibble of the key | **a table lookup on secret data**; Rust's `hex` does the same, see "for the owner" |
 
@@ -172,7 +173,7 @@ that does not wipe its input is found every time.
 |---|---|---|
 | `create` | key limbs on the stack, 1 place, 16 bytes | key on the stack, 5 places, 8 bytes each |
 | JSON read and written | nothing | nothing |
-| COSE key | key limbs on the stack, 2 or 3 places, 24 bytes at most (4 of 8 bytes before the change for speed) | nothing |
+| COSE key | key limbs on the stack, 4 places, 8 bytes each: 16 different bytes of the 32 | nothing |
 | `register` | key limbs on the stack, 1 place, 8 bytes | nothing |
 | `assert` | **the whole key** (limbs) on the stack, 4 places; 8 bytes of the nonce | **the whole nonce** on the stack: 2 places as bytes, 2 as limbs |
 
@@ -202,23 +203,52 @@ the answer. The clock wanders by a third between runs: ratios count.
 | `create` | 42.6 | 0.8 | 0.02 | 0.02 |
 | JSON read and written | 1.3 | 1.2 | 0.90 | 0.87 (0.84 to 0.89) |
 | `public_key_cose` | 36.4 | 130.6 | 3.53 | **3.54** (3.24 to 3.59) |
-| `register` | 107.0 | 129.6 | 3.54 | **1.20** (1.16 to 1.21) |
+| `register` | 107 | 385 | 3.54 | **3.60** (1.20 with the change taken back) |
 | `assert` | 87.5 | 149.4 | 1.82 | **1.76** (1.71 to 1.83) |
 | `folds`, 100 logins | 62.8 | 58.9 | 1.23 | 0.96 (0.94 to 1.00) |
 
 Not measured on their own: `public_key_spki` (the same work as the COSE key),
 `pick`, `identities`, `client_data_json`, `base64url`, `check_rp_id`.
 
-**Done here.** `register` works the public key out once; Rust does it for each
-of its three places. (The credential id is still looked at before the key.)
-`folds` looks for a name in the Public Suffix List's answers from where it
-found the last one, not from the start each time.
+**Done here.** `folds` looks for a name in the Public Suffix List's answers
+from where it found the last one, not from the start each time.
+
+**Taken back: `register` working the public key out once** (ab9d9f6), not for
+each of its three places as Rust does. It took `register` to 1.20, and changed
+what `public_key_cose` leaves on the stack, though its result and its steps
+are the same: the compiler laid the frames out in another way. By `secrets
+residue`, 5 keys:
+
+| Passkey's key left by `public_key_cose` | Places | Longest in a row | Of the key's 32 bytes, in all |
+|---|---|---|---|
+| before | 4 | 8 | 16 |
+| with `folds` changed only (now) | 4 | 8 | 16 |
+| with `register` changed too | 2 or 3 | 16 or 24 | 24 |
+
+Ten other ways to write it (inlined or not, the point from the COSE key, a
+point function of its own) left 16 to 32 of the 32 bytes, some of them more
+after `create` too, which none of them touches; none was as good as before in
+every operation. "Longest in a row" alone misleads: one of them had 8 in a row
+and all 32 bytes. What is left behind is `p256.secret_of`'s value on the stack
+and moves with every change near it, so the change should be made again when
+the compiler can wipe a frame (decision 11), or when `blood/p256` changes.
 
 **What is left is `blood/p256`:** 98% of the instructions of
 `public_key_cose` and `register`, 95% of `assert` (callgrind). `p256.mul`
 (with `double`, `add`, `mmul`) is 91%, 91% and 82%, the inversions by
 `mpow` 7%, 7% and 13%. It multiplies the base point like any other; the Rust
 uses a table made once (`BasepointTable`).
+
+**Back end** (note of 09:52 in BLOOD-SPEED.md). Everything in this report,
+earlier numbers too, was built with Blood's built-in LLVM
+(`BLOOD_RELEASE_CC` not set). The package was also built with
+`BLOOD_RELEASE_CC=clang` (18.1.3), which gives other code:
+the first seed's differential is the same, 0 mismatches; ratios: public key
+3.57, `register` 3.57, `assert` 1.84, JSON 0.92, `folds` 1.08 (0.95 with the
+built-in one); residue: the same bytes in all, except that `assert` has them
+24 in a row at most, not 32, and `public_key_cose` 16, not 8; valgrind: the
+same, and one jump more in `assert`, which asks once more whether r or s is
+zero. The broken copies were run with the built-in one only.
 
 **Rerun after the last change:** both seeds, the same 2,862,409 comparisons and
 refusals in every test, 0 mismatches; known answers 2 of 2; Blood tests 22 of

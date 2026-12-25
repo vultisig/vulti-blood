@@ -266,6 +266,17 @@ ML-KEM and SHA-256 take the few percent left. By function:
 - ML-DSA's `inv_ntt` and Keccak one state at a time (`expand_a`), where libcrux
   does four at once with AVX2.
 
+**Back end** (note of 09:52 in BLOOD-SPEED.md). Everything in this report,
+earlier numbers too, was built with Blood's built-in LLVM
+(`BLOOD_RELEASE_CC` not set). The package was also built with
+`BLOOD_RELEASE_CC=clang` (18.1.3), which gives other code:
+the first seed's differential is the same (3,005,971 comparisons, 0
+mismatches), the pins too; ratios within 0.03 for the handshake and the
+offers, 0.72 and 0.74 for 1 MiB sealed and opened, `Purpose` 1.66 (0.85; both
+under 0.1 µs); residue the same; the taint check finds the same questions in
+the same functions, and no address. The second seed and the broken copies were
+run with the built-in one only.
+
 **Rerun after the last change:** both seeds, the same 6,011,175 comparisons
 and refusals in every test, 0 mismatches; the six pins; 33 of 33 broken
 copies; the taint check (the same answers, no address); residue (the
