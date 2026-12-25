@@ -1,0 +1,156 @@
+// EXPERIMENT, not shipped: the C functions of the pq_identity port, for the
+// Rust differential harness (../../harness-pqid) and nothing else.
+//
+// Each returns 1 on success, 2..5 for the module's four errors, and -1 when
+// a buffer of the seam itself (an output, the randomness) has the wrong
+// length, which has no counterpart in the Rust. 0 is never returned on
+// purpose: it is what a Blood export returns when it traps.
+namespace pqid.seam
+
+const OK: i32 = 1
+const LENGTH: i32 = -1
+
+fn code(e: pqid.Error) -> i32 {
+    match e {
+        .Malformed => 2,
+        .HandshakeFailed => 3,
+        .BadRetirement => 4,
+        .DeviceKey => 5,
+    }
+}
+
+fn status(r: Result<(), pqid.Error>) -> i32 {
+    match r {
+        .Ok(_) => OK,
+        .Err(e) => code(e),
+    }
+}
+
+/// `generate(random)` then `seed()`: `random` is zero afterwards.
+@export("vq_generate")
+pub fn vq_generate(mut random: [u8], mut seed: [u8]) -> i32 {
+    if random.len() != 32 || seed.len() != 32 { return LENGTH }
+    let r: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut r, random)
+    std.mem.volatile_zero(mut random)
+    let k = pqid.PqIdentity.generate(mut r)
+    // What `generate` left of the randomness: all zero, or the harness fails.
+    let _ = std.slice.copy_bytes(mut random, r)
+    let _ = std.slice.copy_bytes(mut seed, k.seed())
+    k.release()
+    OK
+}
+
+fn public_of(seed: [u8], mut pk: [u8]) fails { pqid.Error } {
+    let k = pqid.PqIdentity.from_slice(seed)?
+    let p = k.public()
+    k.release()
+    let _ = std.slice.copy_bytes(mut pk, p.bytes)
+}
+
+/// `from_slice(seed)?.public()`.
+@export("vq_public")
+pub fn vq_public(seed: [u8], mut pk: [u8]) -> i32 {
+    if pk.len() != pqid.PUBLIC_LEN { return LENGTH }
+    status(try public_of(seed, mut pk))
+}
+
+fn sign_with(seed: [u8], named: bool, ctx: [u8], msg: [u8], mut rnd: [u8], mut sig: [u8]) fails { pqid.Error } {
+    let k = pqid.PqIdentity.from_slice(seed)?
+    let r: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut r, rnd)
+    std.mem.volatile_zero(mut rnd)
+    let done = if named { try k.sign_in(ctx, msg, mut r) } else { try k.sign(msg, mut r) }
+    // What signing left of the randomness, for the harness to see as zero.
+    let _ = std.slice.copy_bytes(mut rnd, r)
+    k.release()
+    match done {
+        .Ok(s) => { let _ = std.slice.copy_bytes(mut sig, s) },
+        .Err(e) => { fail e },
+    }
+}
+
+/// `from_slice(seed)?.sign(msg, rnd)`: `rnd` holds afterwards what `sign`
+/// left in it.
+@export("vq_sign")
+pub fn vq_sign(seed: [u8], msg: [u8], mut rnd: [u8], mut sig: [u8]) -> i32 {
+    if rnd.len() != pqid.RND_LEN || sig.len() != pqid.SIG_LEN { return LENGTH }
+    let none: [u8; 0] = []
+    status(try sign_with(seed, false, none, msg, mut rnd, mut sig))
+}
+
+/// `from_slice(seed)?.sign_in(ctx, msg, rnd)`.
+@export("vq_sign_in")
+pub fn vq_sign_in(seed: [u8], ctx: [u8], msg: [u8], mut rnd: [u8], mut sig: [u8]) -> i32 {
+    if rnd.len() != pqid.RND_LEN || sig.len() != pqid.SIG_LEN { return LENGTH }
+    status(try sign_with(seed, true, ctx, msg, mut rnd, mut sig))
+}
+
+fn verify_with(pk: [u8], named: bool, ctx: [u8], msg: [u8], sig: [u8]) fails { pqid.Error } {
+    let p = pqid.PqPublic.from_bytes(pk)?
+    if named { p.verify_in(ctx, msg, sig)? } else { p.verify(msg, sig)? }
+}
+
+/// `from_bytes(pk)?.verify(msg, sig)`.
+@export("vq_verify")
+pub fn vq_verify(pk: [u8], msg: [u8], sig: [u8]) -> i32 {
+    let none: [u8; 0] = []
+    status(try verify_with(pk, false, none, msg, sig))
+}
+
+/// `from_bytes(pk)?.verify_in(ctx, msg, sig)`.
+@export("vq_verify_in")
+pub fn vq_verify_in(pk: [u8], ctx: [u8], msg: [u8], sig: [u8]) -> i32 {
+    status(try verify_with(pk, true, ctx, msg, sig))
+}
+
+fn show_of(pk: [u8], mut out: [u8]) fails { pqid.Error } {
+    let p = pqid.PqPublic.from_bytes(pk)?
+    let _ = std.slice.copy_bytes(mut out, p.show())
+}
+
+/// The `Debug` text of `from_bytes(pk)?`, 26 bytes.
+@export("vq_show")
+pub fn vq_show(pk: [u8], mut out: [u8]) -> i32 {
+    if out.len() != 26 { return LENGTH }
+    status(try show_of(pk, mut out))
+}
+
+fn same_of(a: [u8], b: [u8]) -> bool fails { pqid.Error } {
+    let x = pqid.PqPublic.from_bytes(a)?
+    let y = pqid.PqPublic.from_bytes(b)?
+    x == y
+}
+
+/// `from_bytes(a)? == from_bytes(b)?`: 1 equal, 6 different.
+@export("vq_same")
+pub fn vq_same(a: [u8], b: [u8]) -> i32 {
+    match try same_of(a, b) {
+        .Ok(eq) => if eq { OK } else { 6 },
+        .Err(e) => code(e),
+    }
+}
+
+/// The text of `.DeviceKey` into `out`: its length, or -1.
+@export("vq_error_text")
+pub fn vq_error_text(mut out: [u8]) -> i32 {
+    let t: [u8] = pqid.SIGNING_FAILED
+    if out.len() < t.len() { return LENGTH }
+    let _ = std.slice.copy_bytes(mut out[0..t.len()], t)
+    t.len().to_i32()
+}
+
+fn copy_of(seed: [u8], mut out: [u8]) fails { pqid.Error } {
+    let k = pqid.PqIdentity.from_slice(seed)?
+    let c = k.duplicate()
+    k.release()
+    let _ = std.slice.copy_bytes(mut out, c.seed())
+    c.release()
+}
+
+/// The seed of a `duplicate()` whose original was released first.
+@export("vq_copy")
+pub fn vq_copy(seed: [u8], mut out: [u8]) -> i32 {
+    if out.len() != 32 { return LENGTH }
+    status(try copy_of(seed, mut out))
+}

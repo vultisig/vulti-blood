@@ -1,0 +1,287 @@
+// Tests of the pq_identity port. No secret is printed: failures show
+// lengths, digests and counts only.
+//
+// pq_identity.rs has no unit tests of its own. The Rust test that exercises
+// it directly is `an_ml_dsa_signature_is_bound_to_vulti` in
+// crates/vulti-core/tests/pairing_v3.rs: it is the first test here. The rest
+// are the module's contract, case by case.
+namespace pqid
+
+fn bytes32(tag: u8) -> [u8; 32] {
+    let out: [u8; 32] = [0; 32]
+    let one: [u8; 2] = [0x71, tag]
+    std.crypto.shake128_into(one, mut out)
+    out
+}
+
+fn key(tag: u8) -> PqIdentity { PqIdentity.from_seed(bytes32(tag)) }
+
+fn retire_context() -> [u8] { "vulti/retire/v3" }
+
+/// 0 accepted, else the error: 1 Malformed, 2 HandshakeFailed,
+/// 3 BadRetirement, 4 DeviceKey.
+fn kind(e: Error) -> u64 {
+    match e {
+        .Malformed => 1u64,
+        .HandshakeFailed => 2u64,
+        .BadRetirement => 3u64,
+        .DeviceKey => 4u64,
+    }
+}
+
+fn checked(p: PqPublic, message: [u8], sig: [u8]) -> u64 {
+    match try p.verify(message, sig) {
+        .Ok(_) => 0u64,
+        .Err(e) => kind(e),
+    }
+}
+
+fn checked_in(p: PqPublic, ctx: [u8], message: [u8], sig: [u8]) -> u64 {
+    match try p.verify_in(ctx, message, sig) {
+        .Ok(_) => 0u64,
+        .Err(e) => kind(e),
+    }
+}
+
+fn all_zero(b: [u8]) -> bool {
+    let acc: u8 = 0
+    for i in 0..b.len() { acc = acc | b[i] }
+    acc == 0
+}
+
+// The Rust test, with the randomness of `OsRng` replaced by fixed bytes.
+test "an ML-DSA signature is bound to Vulti" {
+    // The FIPS 204 context: a signature over the same bytes under another
+    // context, or another key, does not verify.
+    let a = PqIdentity.generate(mut bytes32(1))
+    defer a.release()
+    let message: [u8] = "message"
+    let other: [u8] = "other"
+    let sig = a.sign(message, mut bytes32(2))?
+    assert checked(a.public(), message, sig) == 0
+    assert checked(a.public(), other, sig) != 0
+    let b = PqIdentity.generate(mut bytes32(3))
+    defer b.release()
+    assert checked(b.public(), message, sig) != 0
+    let again = PqIdentity.from_slice(a.seed())?
+    defer again.release()
+    assert again.public() == a.public()
+    // Under another context: not valid here, valid there.
+    assert checked_in(a.public(), retire_context(), message, sig) != 0
+}
+
+test "the sizes are those of the ML-DSA underneath" {
+    assert SEED_LEN == pqid.mldsa.SEED_LEN && RND_LEN == pqid.mldsa.RND_LEN
+    assert PUBLIC_LEN == pqid.mldsa.PK_LEN && PUBLIC_LEN == 1952
+    assert SIG_LEN == pqid.mldsa.SIG_LEN && SIG_LEN == 3309
+    assert SECRET_LEN == pqid.mldsa.SK_LEN
+    assert pqid.mldsa.K == 6 && pqid.mldsa.L == 5
+}
+
+test "a seed of another length is malformed, and so is a public key" {
+    let buf: [u8; 64] = [7; 64]
+    let lens: [u64; 6] = [0, 1, 31, 33, 48, 64]
+    for i in 0..6u64 {
+        match try PqIdentity.from_slice(buf[0..lens[i]]) {
+            .Ok(k) => { k.release(); assert false },
+            .Err(e) => { assert e == Error.Malformed },
+        }
+    }
+    let k = PqIdentity.from_slice(buf[0..32])?
+    assert std.crypto.ct_eq(k.seed(), buf[0..32])
+    k.release()
+    let pk: [u8; 1960] = [1; 1960]
+    let plens: [u64; 5] = [0, 32, 1951, 1953, 1960]
+    for i in 0..5u64 {
+        match try PqPublic.from_bytes(pk[0..plens[i]]) {
+            .Ok(_) => { assert false },
+            .Err(e) => { assert e == Error.Malformed },
+        }
+    }
+    let p = PqPublic.from_bytes(pk[0..1952])?
+    assert std.crypto.ct_eq(p.bytes, pk[0..1952])
+}
+
+test "the identity context and a named context are told apart, with each its own error" {
+    let a = key(10)
+    defer a.release()
+    let p = a.public()
+    let msg = bytes32(11)
+    let id: [u8] = "vulti/id/v3"
+    let s1 = a.sign(msg, mut bytes32(12))?
+    // `sign` is `sign_in` under vulti/id/v3: the same bytes for the same randomness.
+    let s2 = a.sign_in(id, msg, mut bytes32(12))?
+    assert std.crypto.ct_eq(s1, s2)
+    assert checked(p, msg, s1) == 0
+    assert checked_in(p, id, msg, s1) == 0
+    assert checked_in(p, retire_context(), msg, s1) == 3
+    let r = a.sign_in(retire_context(), msg, mut bytes32(12))?
+    assert !std.crypto.ct_eq(r, s1)
+    assert checked_in(p, retire_context(), msg, r) == 0
+    assert checked(p, msg, r) == 2
+    assert checked_in(p, id, msg, r) == 3
+    // Other randomness, another signature, as valid; another message, refused.
+    let s3 = a.sign(msg, mut bytes32(13))?
+    assert !std.crypto.ct_eq(s1, s3)
+    assert checked(p, msg, s3) == 0
+    assert checked(p, msg[0..31], s3) == 2
+    assert checked_in(p, retire_context(), msg[0..31], r) == 3
+    // One bit of the signature, anywhere along it.
+    let at: [u64; 6] = [0, 47, 48, 2000, 3247, 3308]
+    for i in 0..6u64 {
+        s3[at[i]] = s3[at[i]] ^ 0x10
+        assert checked(p, msg, s3) == 2
+        assert checked_in(p, id, msg, s3) == 3
+        s3[at[i]] = s3[at[i]] ^ 0x10
+    }
+    assert checked(p, msg, s3) == 0
+    // One bit of the key.
+    let q = PqPublic.from_bytes(p.bytes)?
+    assert q == p
+    q.bytes[1000] = q.bytes[1000] ^ 1
+    assert q != p
+    assert checked(q, msg, s3) == 2
+}
+
+test "a signature of another length is refused, not read" {
+    let a = key(20)
+    defer a.release()
+    let p = a.public()
+    let msg = bytes32(21)
+    let sig = a.sign(msg, mut bytes32(22))?
+    let buf: [u8; 3400] = [0; 3400]
+    let _ = std.slice.copy_bytes(mut buf[0..3309], sig)
+    let lens: [u64; 6] = [0, 1, 3308, 3310, 3311, 3400]
+    for i in 0..6u64 {
+        assert checked(p, msg, buf[0..lens[i]]) == 2
+        assert checked_in(p, retire_context(), msg, buf[0..lens[i]]) == 3
+    }
+    assert checked(p, msg, buf[0..3309]) == 0
+}
+
+test "a context of 255 bytes signs and verifies, one of 256 is refused by both" {
+    let a = key(30)
+    defer a.release()
+    let p = a.public()
+    let msg = bytes32(31)
+    let ctx: [u8; 300] = [0; 300]
+    for i in 0..300u64 { ctx[i] = (i * 5 + 1).to_u8() }
+    let none: [u8; 0] = []
+    let s0 = a.sign_in(none, msg, mut bytes32(32))?
+    assert checked_in(p, none, msg, s0) == 0
+    assert checked_in(p, ctx[0..1], msg, s0) == 3
+    let s = a.sign_in(ctx[0..255], msg, mut bytes32(32))?
+    assert checked_in(p, ctx[0..255], msg, s) == 0
+    assert checked_in(p, ctx[0..254], msg, s) == 3
+    assert checked_in(p, ctx[0..256], msg, s) == 3
+    let lens: [u64; 2] = [256, 300]
+    for i in 0..2u64 {
+        let rnd = bytes32(33)
+        match try a.sign_in(ctx[0..lens[i]], msg, mut rnd) {
+            .Ok(_) => { assert false },
+            .Err(e) => { assert e == Error.DeviceKey },
+        }
+        // The randomness is wiped on this way out too.
+        assert all_zero(rnd)
+    }
+    let t: [u8] = SIGNING_FAILED
+    assert t.len() == 21
+}
+
+/// Two signatures of "m" by `a`, the first with `rnd`, the second with what
+/// the first left of it.
+fn two(a: PqIdentity, mut rnd: [u8; 32], mut s: [u8; 3309], mut s0: [u8; 3309]) -> bool fails { Error } {
+    let msg: [u8] = "m"
+    let one = a.sign(msg, mut rnd)?
+    let left = all_zero(rnd)
+    let _ = std.slice.copy_bytes(mut s, one)
+    let other = a.sign(msg, mut rnd)?
+    let _ = std.slice.copy_bytes(mut s0, other)
+    left
+}
+
+test "the randomness handed in is zero afterwards, and a copy of the key outlives the key" {
+    let random = bytes32(40)
+    let want = bytes32(40)
+    let a = PqIdentity.generate(mut random)
+    assert all_zero(random)
+    assert std.crypto.ct_eq(a.seed(), want)
+    let rnd = bytes32(41)
+    let msg: [u8] = "m"
+    let s: [u8; 3309] = [0; 3309]
+    let s0: [u8; 3309] = [0; 3309]
+    let done = try two(a, mut rnd, mut s, mut s0)
+    let p = a.public()
+    let c = a.duplicate()
+    a.release()
+    defer c.release()
+    // The randomness was wiped; all-zero randomness is the deterministic
+    // variant: it signs, differently.
+    assert done? && all_zero(rnd)
+    assert !std.crypto.ct_eq(s, s0)
+    assert std.crypto.ct_eq(c.seed(), want)
+    // Signing does not change the key: the same public key before and after.
+    assert c.public() == p
+    assert checked(c.public(), msg, s) == 0 && checked(p, msg, s0) == 0
+}
+
+test "the debug text is the first eight bytes in hex" {
+    let pk: [u8; 1952] = [0; 1952]
+    let first: [u8; 9] = [0x00, 0x9f, 0xa0, 0x1b, 0xff, 0x10, 0x07, 0xc3, 0xee]
+    let _ = std.slice.copy_bytes(mut pk[0..9], first)
+    let p = PqPublic.from_bytes(pk)?
+    let want: [u8] = "PqPublic(009fa01bff1007c3)"
+    assert std.crypto.ct_eq(p.show(), want)
+}
+
+// ---- known answers ----------------------------------------------------------
+//
+// SHA3-256 of the public key and of the signature. The digests are libcrux's
+// (blood/mldsa's table, rows 0 to 2); harness-pqid/tests/vectors.rs asserts
+// the same table against the Rust pq_identity itself.
+
+fn is_hex(d: [u8], want: str) -> bool {
+    let w: [u8] = want
+    if w.len() != 2 * d.len() { return false }
+    let digits: [u8] = "0123456789abcdef"
+    let ok: bool = true
+    for i in 0..d.len() {
+        if w[2 * i] != digits[(d[i] >> 4).to_u64()] || w[2 * i + 1] != digits[(d[i] & 15).to_u64()] { ok = false }
+    }
+    ok
+}
+
+fn known(tag: u8, retire: bool, ml: u64, rb: u8, row: u64, pk_d: str, sig_d: str) fails { Error } {
+    let seed: [u8; 32] = [0; 32]
+    for i in 0..32u64 {
+        seed[i] = if tag == 0 { i.to_u8() } else { (tag.to_u64() + 7 * i).to_u8() }
+    }
+    let msg: [u8; 128] = [0; 128]
+    for i in 0..ml { msg[i] = (i * 3 + row).to_u8() }
+    let rnd: [u8; 32] = [rb; 32]
+    let k = PqIdentity.from_seed(seed)
+    defer k.release()
+    let p = k.public()
+    assert is_hex(std.crypto.sha3_256(p.bytes), pk_d)
+    if retire {
+        let sig = k.sign_in(retire_context(), msg[0..ml], mut rnd)?
+        assert is_hex(std.crypto.sha3_256(sig), sig_d)
+        p.verify_in(retire_context(), msg[0..ml], sig)?
+    } else {
+        let sig = k.sign(msg[0..ml], mut rnd)?
+        assert is_hex(std.crypto.sha3_256(sig), sig_d)
+        p.verify(msg[0..ml], sig)?
+    }
+}
+
+test "known answers: the LAMPS example key, and both contexts" {
+    known(0, false, 0, 0, 0,
+        "1800725067e388d837d911fe4f66101cc1961b1bb755030dc574272cfb00013f",
+        "f8cb2324d58966cbcfb20cba7cc26a9020dd0973caa8aab8f49c24157c6529f6")?
+    known(0, false, 97, 0x55, 1,
+        "1800725067e388d837d911fe4f66101cc1961b1bb755030dc574272cfb00013f",
+        "e269d6105df15cef0b97c153a83912e2b34a8a257de4851bbc7a63503656fee4")?
+    known(1, true, 64, 0xa7, 2,
+        "16d248ccc3ca9f97663c2e51e91c5f9419014b1345c07a074a0e27c3eba50636",
+        "b4a77a41db08e57a272baaca0a20b4621c0a97ca5ff02299f5c8ff213690b2d9")?
+}
