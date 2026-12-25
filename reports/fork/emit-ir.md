@@ -1,10 +1,10 @@
 # emit-ir: fork report
 
-## State (2026-12-25, Linux x86-64 run; paused by the coordinator, a few checks not run)
+## State (2026-12-25, Linux x86-64 run)
 
 Branch `vulti/emit-ir`, pushed, head `617b7cd`, on top of `dev` 589866c1. The compiler builds with
 the installed 0.0.22, the new tests pass, and the listing was compared with real archives of mlkem
-(complete) and mldsa (only before the fix below). Nothing is uncommitted.
+and mldsa under both backends. Nothing is uncommitted.
 
 **On Linux the listing does NOT describe a library built with the defaults.** The listing is always
 made by clang. A default Linux release build compiles in process with libLLVM and holds different
@@ -42,11 +42,13 @@ was seen in the two packages. An `--opt` export now takes the build's own steps
 | `check` of the 5 implementation files | ok | 46cc92a |
 | `check` of the 4 test files, emit_ir.blood, artifacts.blood | ok | 617b7cd |
 | compiler/emit/emit_ir_tests.blood | 62 passed, 0 failed | 617b7cd |
-| compiler/emit/cc_tests.blood | 148 passed, 0 failed | 46cc92a |
+| compiler/emit/cc_tests.blood | 148 passed, 0 failed (13 of them cached) | 617b7cd |
+| same file, `-k emit_cc_argv` | 1 passed, 0 failed | 617b7cd |
 | compiler/drive/cli_parse_tests.blood | 80 passed, 0 failed | 46cc92a |
 | compiler/drive/build/targets_tests.blood `-k emit-ir` | 5 passed, 0 failed; the first try was OOM-killed | with the 617b7cd edits |
 | same file, `-k 'emit-ir --opt lists'` alone | 1 passed, 0 failed | with the 617b7cd edits |
 | compiler/drive/skill_drift_tests.blood | 22 passed, **1 failed** | cc8a769 |
+| `check-examples` (the repo tool, with `BLOOD=$O/blood-dev2`) | 16 examples pass, 52 tests passed | compiler from 46cc92a |
 
 `targets_tests.blood` as a whole has no result: it was OOM-killed after 844 s and not repeated.
 
@@ -63,10 +65,11 @@ is left behind. A guess, not checked: this sandbox puts a refusing `rm` first in
 drift run also failed the SKILL.md budget (`18013 > 18000`), which was this branch's fault; `cc8a769`
 fixes it.
 
-`blood lint` on the 9 touched files exits 1. Outside the test files, none of its findings with a line
-number is on a line this branch added. It gave 11 `needless_clone` advisories on added test lines;
-`617b7cd` removes those copies. Two more findings carry no line number and name items this branch did
-not add (`reject_repeated_build_flag`, `UnitSourceFilter`). The other findings are on older lines.
+`blood lint` on the 9 touched files at `617b7cd` exits 1, and no finding with a line number is on a
+line this branch added: 850 advisories (806 in cc_tests.blood) and 8 warnings are on older lines. Two
+more findings carry no line number and name items this branch did not add
+(`reject_repeated_build_flag`, `UnitSourceFilter`). An earlier run gave 11 `needless_clone` advisories
+on added test lines; `617b7cd` removed those copies.
 
 ### Demo: listing against archive, target `linux-x64`, `--release --opt 3`, clang 18.1.3
 Both packages: 26 archive members; 34 listed units, 26 distinct object names.
@@ -76,35 +79,29 @@ Both packages: 26 archive members; 34 listed units, 26 distinct object names.
 | mlkem, `vb_mlkem_decaps` | before the fix | default (libLLVM) | 0 of 26 | 186 / 178 |
 | mlkem, `vb_mlkem_decaps` | before the fix | `BLOOD_RELEASE_CC=clang` | 14 of 26 | 178 / 178, same text |
 | mlkem, `vb_mlkem_decaps` | **with the fix** | `BLOOD_RELEASE_CC=clang` | **26 of 26** | **178 / 178, same text** |
+| mlkem, `vb_mlkem_decaps` | **with the fix** | default (libLLVM) | 0 of 26, and the export prints the `note:` | 186 / 178 |
 | mldsa, `vd_sign` | before the fix | default (libLLVM) | 0 of 26 | 247 / 220 |
 | mldsa, `vd_sign` | before the fix | `BLOOD_RELEASE_CC=clang` | 14 of 26 | 220 / 220, same mnemonics, 4 diff lines in operands |
+| mldsa, `vd_sign` | **with the fix** | `BLOOD_RELEASE_CC=clang` | **26 of 26** | **220 / 220, same text** |
+| mldsa, `vd_sign` | **with the fix** | default (libLLVM) | 0 of 26, and the export prints the `note:` | 247 / 220 |
 
-With the fix, each of the 34 listed mlkem `.s` files was assembled and compared with its archive
-member: disassembly and relocations were identical for 34 of 34.
+With the fix and clang, each of the 34 listed `.s` files of each package was assembled and compared
+with its archive member: disassembly and relocations were identical for 34 of 34, in both packages.
 
 ### Not run
-- mldsa with the fix, both backends, and mlkem default with the fix (so the `note:` line has been
-  seen only through the end-to-end test, not in a demo).
-- cc_tests.blood after `617b7cd` (two copies removed in one test; the file passes `check`).
-- `blood lint` again after `617b7cd`.
-- `check-examples`: called once without its arguments, it printed usage and exited 2.
 - targets_tests.blood beyond its 5 `emit-ir` tests.
 - Any Apple target with the final code, watchos-arm64 included. The Mac numbers in earlier versions
   of this report came from IR exported before this feature existed.
+- A `cdylib,ir` or `exe,ir` listing on a real package (only the argument parsing is tested).
 
 ### Limits
 - The listing never uses libLLVM. No `-Os`/`-Oz`, no C sources of a package.
 - A program or `cdylib` that links with LTO is optimized again at link; its listing is before that.
 - `--json` output has neither the listed count nor the note; MANIFEST.txt has both.
 
-### To finish, in order
-Env as in the build section, `$O=/home/user/wt/emit-ir-out`; prefix blood commands with
-`/home/user/wt/heavy.sh`. `$O/blood-dev2` and its `$O/std-store2` are built from the final
-implementation (`617b7cd` and `cc8a769` changed only tests and SKILL.md).
-1. `demo.sh $O/blood-dev2 mldsa linux-x64 vd_sign clang2` with `BLOOD_RELEASE_CC=clang`, then mlkem
-   and mldsa without it, all with `BLOOD_STD_STORE=$O/std-store2` and `BLOOD_DB` unset.
-2. `$O/blood-dev test -k emit_cc_argv compiler/emit/cc_tests.blood`, then lint on the touched files.
-3. On a Mac: the demo for `macos-arm64` and `watchos-arm64`, with `otool` in place of `objdump`.
+### To finish
+On a Mac: the demo for `macos-arm64` and `watchos-arm64`, with `otool` in place of `objdump`. On a
+machine with more memory: all of targets_tests.blood.
 
 ### Demo script (Linux; `pk/<PKG>` are copies of the packages beside it)
 
