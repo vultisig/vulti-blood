@@ -30,7 +30,7 @@ BROKEN = {
     "blob-twice": (B, " || seen.contains(b.id) {", " {", "backup", "round_trips"),
     "blobs-before-keys": (B, "    if !theirs.same_keys(vault) { fail .OtherVault }\n    check_blobs(backup.blobs)?\n",
                           "    check_blobs(backup.blobs)?\n    if !theirs.same_keys(vault) { fail .OtherVault }\n", "backup", "damaged_headers"),
-    "utf8-always-checked": (B, "let .Some(again) = marked(public) else { fail .NotBackup }", "let again = public", "backup", "damaged_publics"),
+    "utf8-always-checked": (B, "Doc.parse(json,", "Doc.parse_text(json,", "backup", "damaged_publics"),
     "compressed-key-refused": (B, "if !whole && !short {", "if !whole {", "backup", "damaged_publics"),
     "left-over-taken": (B, "    if at != rest.len() { fail .NotBackup }\n", "", "backup", "files"),
     "head-one-short": (B, "if len < 64 || len >", "if len < 63 || len >", "backup", "files"),

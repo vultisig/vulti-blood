@@ -157,3 +157,25 @@ test "blobs are read whole, in order, each by its id" {
     let none: [BackupBlob] = []
     assert error_of_read(none, "").is_none()
 }
+
+/// A header with a member serde does not know, holding the byte `inside`.
+fn error_of_header(inside: u8) -> Option<actlog.Error> {
+    let v = std.bytes.Bytes.with_capacity(1024)
+    v.push_str("{\"entry3\":\"a\",\"wrapped_m\":\"b\",\"retire_ec\":")
+    v.push_bytes(public_json().view_of()[6..248])
+    v.push_str(",\"retire_pq\":\"c\"}")
+    let h = std.bytes.Bytes.with_capacity(2048)
+    h.push_str("{\"created_at\":1,\"vault\":")
+    h.push_bytes(v.view_of())
+    h.push_str(",\"log\":{\"records\":{},\"retired\":{}},\"with_files\":true,\"blobs\":[],\"x\":\"")
+    h.push_byte(inside)
+    h.push_str("\"}")
+    let .Some(doc) = actlog.sjson.Doc.parse(v.view_of(), actlog.sjson.Limits {}) else { return .Some(actlog.Error.Decrypt) }
+    let .Some(vault) = VaultPublic.from_json(doc.root()) else { return .Some(actlog.Error.Decrypt) }
+    try { let _ = read_header(h.view_of(), vault)?; Option.None } catch { e => Option.Some(e) }
+}
+
+test "a header is a text: bytes that are none are refused though passed over" {
+    assert error_of_header('a').is_none()
+    assert error_of_header(0xff) == .Some(actlog.Error.Malformed)
+}

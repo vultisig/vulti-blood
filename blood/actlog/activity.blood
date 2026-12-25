@@ -275,6 +275,7 @@ fn row_of(v: actlog.sjson.Val) -> Option<Event> {
     .Some(Event { id, at, device, kind, site, name, count, in_decoy: decoy != 0 })
 }
 
+/// Rust has bytes here (`from_slice`).
 fn read_row(json: [u8]) -> Option<Event> {
     let doc = actlog.sjson.Doc.parse(json, actlog.sjson.Limits {})?
     .Some(clipped(row_of(doc.root())?))
@@ -285,8 +286,9 @@ fn read_rows(json: [u8]) -> Option<Vec<Event>> { rows(json, true) }
 /// For the harness's seam: events as rows, whatever their lengths.
 pub fn rows_as_given(json: [u8]) -> Option<Vec<Event>> { rows(json, false) }
 
+/// Rust has a text here (`from_str`).
 fn rows(json: [u8], clip_them: bool) -> Option<Vec<Event>> {
-    let doc = actlog.sjson.Doc.parse(json, actlog.sjson.Limits {})?
+    let doc = actlog.sjson.Doc.parse_text(json, actlog.sjson.Limits {})?
     let root = doc.root()
     if !root.is_array() { return .None }
     let out: Vec<Event> = Vec.with_capacity(root.len())

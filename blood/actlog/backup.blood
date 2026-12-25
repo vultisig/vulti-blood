@@ -209,42 +209,6 @@ pub fn blobs_from_json(v: actlog.sjson.Val) -> Option<Vec<BackupBlob>> {
     .Some(out)
 }
 
-/// `json`, with each byte that is not UTF-8 replaced by three halves
-/// of surrogate pairs; none if that cannot be.
-///
-/// serde_json, given bytes, does not look at the UTF-8 of a text it only
-/// passes over (the value of a member it does not know); `sjson` refuses it.
-/// But a text with half of a pair is just what `sjson` takes when it is
-/// passed over and refuses when it is used. Three, a low one and two high
-/// ones: escapes beside it can make pairs with the first and with the last,
-/// but never with the middle one.
-fn marked(json: [u8]) -> Option<Vec<u8>> {
-    let out: Vec<u8> = Vec.with_capacity(json.len() + 64)
-    let mark: [u8] = "\\udc00\\ud800\\ud800"
-    let escape = false
-    let i: u64 = 0
-    while i < json.len() {
-        let b = json[i]
-        if b < 0x80 {
-            escape = b == '\\' && !escape
-            out.push(b)
-            i = i + 1
-            continue
-        }
-        // After a backslash nothing of these is an escape.
-        if escape { return .None }
-        let n: u64 = if b >= 0xF0 { 4 } else if b >= 0xE0 { 3 } else { 2 }
-        if i + n <= json.len() && actlog.text.of_bytes(json[i..i + n]).is_some() {
-            for x in json[i..i + n] { out.push(x) }
-            i = i + n
-        } else {
-            for x in mark { out.push(x) }
-            i = i + 1
-        }
-    }
-    .Some(out)
-}
-
 // ---------------------------------------------------------------- writing
 
 pub fn BackupPublic.write_json(p: BackupPublic, mut out: std.bytes.Bytes) {
@@ -368,13 +332,12 @@ pub fn parts(head: [u8]) -> u64 fails { actlog.Error } {
 pub fn backup_public(head: [u8]) -> BackupPublic fails { actlog.Error } {
     let end = parts(head)?
     let public = head[PREAMBLE_LEN + 4..end]
-    if public_of(public) is .Some(p) { return p }
-    if actlog.text.of_bytes(public).is_some() { fail .NotBackup }
-    let .Some(again) = marked(public) else { fail .NotBackup }
-    let .Some(p) = public_of(again) else { fail .NotBackup }
+    let .Some(p) = public_of(public) else { fail .NotBackup }
     p
 }
 
+/// Rust has bytes here (`from_slice`): a text in a member it does not know may
+/// be no UTF-8.
 fn public_of(json: [u8]) -> Option<BackupPublic> {
     let doc = actlog.sjson.Doc.parse(json, actlog.sjson.Limits {})?
     BackupPublic.from_json(doc.root())
@@ -458,8 +421,9 @@ pub fn read_header(body: [u8], vault: VaultPublic) -> Backup fails { actlog.Erro
 
 struct Header { vault: VaultPublic, backup: Backup }
 
+/// Rust has a text here (`from_str`).
 fn header_of(body: [u8]) -> Option<Header> {
-    let doc = actlog.sjson.Doc.parse(body, actlog.sjson.Limits {})?
+    let doc = actlog.sjson.Doc.parse_text(body, actlog.sjson.Limits {})?
     let m = doc.root().fields(["created_at", "vault", "log", "with_files", "blobs"])?
     .Some(Header {
         vault: VaultPublic.from_json(m[1]?)?,

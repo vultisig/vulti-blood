@@ -8,9 +8,11 @@
 //
 // It takes what serde_json takes. What serde only passes over (the value of a
 // member it does not know) is checked and no more, so a half of a surrogate
-// pair, a number past f64's range or any depth there is no error; where a
-// text or a name is used, half of a pair is. `Doc.parse` tells the two apart
-// by keeping a mark on each such text. For a `serde_json::Value`, where
+// pair, bytes that are no UTF-8, a number past f64's range or any depth there
+// is no error; where a text or a name is used, the first two are. `Doc.parse`
+// tells them apart by keeping a mark on each such text. That is `from_slice`,
+// which has bytes. `from_str` has a text, so a byte that is no UTF-8 anywhere
+// is refused: [[Doc.parse_text]]. For a `serde_json::Value`, where
 // everything is used, ask [[Doc.is_value]].
 //
 // THE SOURCE is blood/sjson/sjson.blood. The other packages have copies in a
@@ -34,7 +36,8 @@ const NONE: u64 = 18446744073709551615
     kind: Kind
     /// A text: it has an escape.
     escaped: bool
-    /// A text: it has half of a surrogate pair. An object: a name in it has.
+    /// A text: it has half of a surrogate pair, or is not UTF-8: it can be
+    /// passed over but not used. An object: a name in it is one.
     broken: bool
 }
 
@@ -78,17 +81,24 @@ pub fn Room.wipe(move r: Room) {
 // ---------------------------------------------------------------- parsing
 
 /// The document in `src`, which it borrows, or `.None` when it is not JSON or
-/// past a limit.
+/// past a limit. As serde_json's `from_slice`.
 pub fn Doc.parse(src: [u8], limits: Limits) -> Option<Doc> {
     let nodes: Vec<Node> = Vec.with_capacity(src.len() / 16 + 8)
     if read(src, limits, mut nodes) { .Some(Doc { src, nodes }) } else { .None }
 }
 
+/// The document in a text, as serde_json's `from_str`: `src` must be UTF-8 from
+/// end to end, what is passed over too.
+pub fn Doc.parse_text(src: [u8], limits: Limits) -> Option<Doc> {
+    try { std.bytes.validate_utf8(src)? } catch { std.Malformed { .. } => return .None }
+    Doc.parse(src, limits)
+}
+
 pub fn Doc.root(d: Doc) -> Val from { d } { Val { doc: d, i: 0 } }
 
 /// Whether serde_json reads the document as a `Value`, where nothing is passed
-/// over: no half of a surrogate pair, no number past f64's range. (Its limit
-/// on depth is 127: `Limits`.)
+/// over: no half of a surrogate pair, no byte that is no UTF-8, no number past
+/// f64's range. (Its limit on depth is 127: `Limits`.)
 pub fn Doc.is_value(d: Doc) -> bool {
     for n in d.nodes {
         if n.broken { return false }
@@ -183,15 +193,44 @@ fn text_node(src: [u8], at: u64, mut nodes: Vec<Node>) -> Option<u64> {
     let broken = false
     let whole = std.json.scan_string_span(src, at, .Reject)
     if whole.is_none() {
-        // Half of a surrogate pair in it, or no text at all.
+        // Half of a surrogate pair in it, bytes that are not UTF-8, or no
+        // text at all.
         broken = true
-        whole = std.json.scan_string_span(src, at, .Replace)
+        whole = passed_over(src, at)
     }
     let span = whole?
     nodes.push(Node {
         at, end: span.end, next: nodes.len() + 1, count: 0, kind: .Text, escaped: span.has_escape, broken,
     })
     .Some(span.end)
+}
+
+/// The text at `at` as far as serde_json checks one it only passes over
+/// (`ignore_str` of its reader of bytes): no control character, every escape
+/// one there is, a quote at its end. Not its UTF-8, nor surrogate pairs.
+fn passed_over(src: [u8], at: u64) -> Option<std.json.StringSpan> {
+    if at >= src.len() || src[at] != '"' { return .None }
+    let i = at + 1
+    let has_escape = false
+    while i < src.len() {
+        let c = src[i]
+        if c == '"' { return .Some(std.json.StringSpan { end: i + 1, has_escape }) }
+        if c < 0x20 { return .None }
+        i = i + 1
+        if c != '\\' { continue }
+        has_escape = true
+        if i >= src.len() { return .None }
+        let e = src[i]
+        i = i + 1
+        if e == 'u' {
+            if src.len() - i < 4 { return .None }
+            for k in i..i + 4 { if std.enc.hex_nibble(src[k]).is_none() { return .None } }
+            i = i + 4
+        } else if !(e == '"' || e == '\\' || e == '/' || e == 'b' || e == 'f' || e == 'n' || e == 'r' || e == 't') {
+            return .None
+        }
+    }
+    .None
 }
 
 /// The number or word at `at`: where it ends (`at` when there is none) and
