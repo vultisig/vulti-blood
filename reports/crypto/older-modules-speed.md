@@ -34,6 +34,19 @@ measured or tested. Both are done now. The clang figures were right but for thei
 The built-in back end is slower in some calls of a few nanoseconds; each section says
 where it is over 1.00.
 
+The first 16 digits of the SHA-256 of each library that was checked (the timed ones have
+the bench's loops beside them):
+
+| Module | clang (cdylib) | built-in (from the archive) |
+|---|---|---|
+| health | `ac048f5661b6388c` | `a8eacd1dd0b3d9a3` |
+| genpass | `389e16379bc25fcf` | `b818ac7dd7088959` |
+| item | `e72528d4875aad68` | `e061b07735dd0240` |
+| merge | `35e281d903ff1469` | `e5d0a1737e21b7b0` |
+| totp | `3a0fd6ef9bb85ce5` | `2b0961647fdf80d9` |
+| behind | `4c596ccc83ecf8f7` | `9dc6e7b520242768` |
+| code_import | `9c9f9163e25e341a` | `2a2db8cfbe4484c6` |
+
 Broken copies: `scripts/broken.py` with `harness-<module>/broken.txt`, on the clang
 build only.
 
@@ -349,36 +362,39 @@ compared at all (it is in the seam now, `vb_merge_normal`), no login had over
 
 ## totp
 
-**Nothing is over 1.00** but by the noise of a 20 ns row (`fixed_value` 0.98, single
-runs to 1.02) with clang. On the built-in back end `fixed_value` is at 1.20 and
-`parse_otpauth` of what is no link at 1.18: 24 and 4 ns. `join`'s 1.10 (`totp.md`) was not `join`, which was at 0.84 to 1.03 and
-is at 0.72 to 0.87: it was reading the two codes' JSON, 2.1 to 0.7.
+**Nothing is over 1.00 with clang** but by the noise of a 20 ns row (`fixed_value`).
+**On the built-in back end `fixed_value` is at 1.09** (single runs to 1.20) (3 ns more): it makes and wipes one
+small block, and a part of the difference is the shared library this is measured in
+(`__tls_get_addr` at each block, which a program that links the archive does not call).
+`parse_otpauth` of what is no link was at 1.18 there. `join`'s 1.10 (`totp.md`) was not
+`join`, which was at 0.84 to 1.03 and is at 0.72 to 0.87: it was reading the two codes'
+JSON, 2.1 to 0.7.
 
 | Operation | Rust µs | clang: before µs | now µs | before | now (three runs) | built-in: before | now (three runs) |
 |---|--:|--:|--:|--:|--:|--:|--:|
-| code_at, SHA-1, 20 bytes | 0.358 | 0.274 | 0.220 | 0.65 | 0.62 (0.62 to 0.63) | 0.61 | 0.64 (0.63 to 0.66) |
-| piece_for, SHA-1, 20 bytes | 0.461 | 0.519 | 0.354 | 0.92 | 0.77 (0.76 to 0.78) | 0.84 | 0.80 (0.78 to 0.82) |
-| join, SHA-1, 20 bytes | 0.495 | 0.543 | 0.431 | 1.03 | 0.87 (0.77 to 0.88) | 0.83 | 0.75 (0.73 to 0.75) |
-| read, SHA-1, 20 bytes | 0.152 | 0.451 | 0.117 | 1.93 | 0.77 (0.69 to 0.79) | 1.93 | 0.70 (0.68 to 0.70) |
-| written, SHA-1, 20 bytes | 0.185 | 0.085 | 0.073 | 0.40 | 0.39 (0.37 to 0.39) | 0.44 | 0.45 (0.44 to 0.45) |
-| is_owner_marker | 0.000 | 0.000 | 0.000 | 0.63 | 0.67 (0.66 to 0.74) | 0.74 | 0.72 (0.69 to 0.74) |
-| code_at, SHA-256, 10 bytes | 0.377 | 0.258 | 0.248 | 0.65 | 0.66 (0.65 to 0.67) | 0.69 | 0.70 (0.69 to 0.70) |
-| piece_for, SHA-256, 10 bytes | 0.360 | 0.443 | 0.306 | 0.93 | 0.85 (0.82 to 0.85) | 0.89 | 0.85 (0.85 to 0.86) |
-| join, SHA-256, 10 bytes | 0.284 | 0.385 | 0.230 | 0.94 | 0.81 (0.80 to 0.82) | 0.84 | 0.79 (0.79 to 0.80) |
-| read, SHA-256, 10 bytes | 0.141 | 0.352 | 0.099 | 2.10 | 0.71 (0.68 to 0.73) | 1.91 | 0.63 (0.63 to 0.66) |
-| written, SHA-256, 10 bytes | 0.108 | 0.053 | 0.053 | 0.50 | 0.49 (0.49 to 0.51) | 0.60 | 0.59 (0.59 to 0.62) |
-| code_at, SHA-512, 40 bytes | 1.099 | 0.858 | 0.835 | 0.74 | 0.76 (0.76 to 0.78) | 0.79 | 0.78 (0.74 to 0.79) |
-| piece_for, SHA-512, 40 bytes | 0.886 | 0.797 | 0.684 | 0.88 | 0.77 (0.75 to 0.80) | 0.87 | 0.79 (0.78 to 0.80) |
-| join, SHA-512, 40 bytes | 0.724 | 0.492 | 0.520 | 0.78 | 0.72 (0.64 to 0.76) | 0.76 | 0.65 (0.65 to 0.84) |
-| read, SHA-512, 40 bytes | 0.146 | 0.299 | 0.107 | 2.06 | 0.73 (0.70 to 0.78) | 1.89 | 0.68 (0.63 to 0.68) |
-| written, SHA-512, 40 bytes | 0.164 | 0.056 | 0.056 | 0.34 | 0.34 (0.33 to 0.39) | 0.42 | 0.43 (0.43 to 0.43) |
-| parse_otpauth, a link | 0.776 | 0.624 | 0.581 | 0.86 | 0.75 (0.74 to 0.81) | 0.86 | 0.76 (0.75 to 0.79) |
-| parse_otpauth, the least there is | 0.513 | 0.311 | 0.292 | 0.67 | 0.57 (0.53 to 0.60) | 0.67 | 0.54 (0.54 to 0.69) |
-| parse_otpauth, 32 KB | 80.426 | 36.946 | 33.401 | 0.55 | 0.42 (0.40 to 0.43) | 0.57 | 0.43 (0.42 to 0.43) |
-| parse_otpauth, no link | 0.003 | 0.004 | 0.003 | 1.05 | 0.98 (0.98 to 1.10) | 1.13 | 1.18 (1.16 to 1.20) |
-| from_secret, as stored | 0.194 | 0.146 | 0.086 | 0.67 | 0.44 (0.41 to 0.47) | 0.62 | 0.46 (0.45 to 0.47) |
-| from_secret, typed | 0.222 | 0.378 | 0.127 | 1.26 | 0.57 (0.57 to 0.60) | 0.98 | 0.60 (0.58 to 0.61) |
-| fixed_value, a CVV | 0.020 | 0.028 | 0.019 | 1.38 | 0.98 (0.97 to 1.02) | 1.51 | 1.20 (1.18 to 1.21) |
+| code_at, SHA-1, 20 bytes | 0.352 | 0.274 | 0.215 | 0.65 | 0.61 (0.60 to 0.66) | 0.61 | 0.68 (0.65 to 0.70) |
+| piece_for, SHA-1, 20 bytes | 0.435 | 0.519 | 0.337 | 0.92 | 0.78 (0.76 to 0.79) | 0.84 | 0.82 (0.80 to 0.83) |
+| join, SHA-1, 20 bytes | 0.398 | 0.543 | 0.299 | 1.03 | 0.75 (0.75 to 0.85) | 0.83 | 0.89 (0.84 to 0.94) |
+| read, SHA-1, 20 bytes | 0.140 | 0.451 | 0.106 | 1.93 | 0.76 (0.70 to 0.78) | 1.93 | 0.63 (0.61 to 0.67) |
+| written, SHA-1, 20 bytes | 0.213 | 0.085 | 0.091 | 0.40 | 0.43 (0.38 to 0.43) | 0.44 | 0.47 (0.43 to 0.49) |
+| is_owner_marker | 0.001 | 0.000 | 0.000 | 0.63 | 0.43 (0.43 to 0.73) | 0.74 | 0.56 (0.44 to 0.71) |
+| code_at, SHA-256, 10 bytes | 0.393 | 0.258 | 0.258 | 0.65 | 0.66 (0.64 to 0.67) | 0.69 | 0.67 (0.65 to 0.68) |
+| piece_for, SHA-256, 10 bytes | 0.492 | 0.443 | 0.414 | 0.93 | 0.84 (0.83 to 0.86) | 0.89 | 0.86 (0.85 to 0.87) |
+| join, SHA-256, 10 bytes | 0.443 | 0.385 | 0.377 | 0.94 | 0.85 (0.81 to 0.89) | 0.84 | 0.86 (0.79 to 0.86) |
+| read, SHA-256, 10 bytes | 0.213 | 0.352 | 0.152 | 2.10 | 0.72 (0.67 to 0.74) | 1.91 | 0.59 (0.59 to 0.62) |
+| written, SHA-256, 10 bytes | 0.157 | 0.053 | 0.088 | 0.50 | 0.56 (0.50 to 0.57) | 0.60 | 0.63 (0.59 to 0.63) |
+| code_at, SHA-512, 40 bytes | 1.831 | 0.858 | 1.267 | 0.74 | 0.69 (0.63 to 0.78) | 0.79 | 0.67 (0.65 to 0.70) |
+| piece_for, SHA-512, 40 bytes | 0.885 | 0.797 | 0.672 | 0.88 | 0.76 (0.75 to 0.77) | 0.87 | 0.79 (0.77 to 0.81) |
+| join, SHA-512, 40 bytes | 0.961 | 0.492 | 0.696 | 0.78 | 0.72 (0.63 to 0.79) | 0.76 | 0.75 (0.73 to 0.83) |
+| read, SHA-512, 40 bytes | 0.264 | 0.299 | 0.179 | 2.06 | 0.68 (0.66 to 0.73) | 1.89 | 0.62 (0.62 to 0.68) |
+| written, SHA-512, 40 bytes | 0.251 | 0.056 | 0.096 | 0.34 | 0.38 (0.34 to 0.40) | 0.42 | 0.45 (0.43 to 0.46) |
+| parse_otpauth, a link | 1.189 | 0.624 | 0.838 | 0.86 | 0.71 (0.71 to 0.76) | 0.86 | 0.76 (0.76 to 0.79) |
+| parse_otpauth, the least there is | 0.727 | 0.311 | 0.414 | 0.67 | 0.57 (0.51 to 0.60) | 0.67 | 0.63 (0.60 to 0.65) |
+| parse_otpauth, 32 KB | 119.5 | 36.946 | 49.029 | 0.55 | 0.41 (0.40 to 0.42) | 0.57 | 0.45 (0.43 to 0.50) |
+| parse_otpauth, no link | 0.005 | 0.004 | 0.001 | 1.05 | 0.17 (0.16 to 0.21) | 1.13 | 0.13 (0.13 to 0.14) |
+| from_secret, as stored | 0.198 | 0.146 | 0.086 | 0.67 | 0.44 (0.42 to 0.50) | 0.62 | 0.52 (0.49 to 0.54) |
+| from_secret, typed | 0.206 | 0.378 | 0.122 | 1.26 | 0.59 (0.58 to 0.65) | 0.98 | 0.71 (0.67 to 0.72) |
+| fixed_value, a CVV | 0.035 | 0.028 | 0.035 | 1.38 | 0.99 (0.97 to 0.99) | 1.51 | 1.09 (1.09 to 1.20) |
 
 What is made is wiped on both sides. "Before" is `f8d2c1e`, the vault session's work.
 
@@ -391,13 +407,17 @@ What is made is wiped on both sides. "Before" is `f8d2c1e`, the vault session's 
 - A typed secret is decoded by bytes; the first try as plain letters makes nothing
   when the first or the middle letter says no.
 
+- The start of a link is compared as two words of eight bytes, not letter by letter, and
+  before the function that reads one is entered.
+
 A first version of the short way took a `piece` of 256 for 0. A Blood test found
 it, the harness could not have; `blood_reads_written_and_damaged_codes` can.
 
-**Rerun after the last change:** 24,004,136 comparisons over two seeds, 0
-mismatches; on the built-in back end one seed, 12,002,068, 0 mismatches; the vectors (2,068, in
-each run); the two memory checks; 20 of 20 broken copies caught (the 8 of
-`harness-totp/broken.py` are among them); 39 Blood tests.
+**Rerun after the last change:** 24,012,532 comparisons over two seeds, 0
+mismatches; on the built-in back end one seed, 12,006,266, 0 mismatches; the vectors (2,068, in
+each run); the two memory checks; 23 of 23 broken copies caught (the 8 of
+`harness-totp/broken.py` are among them); 39 Blood tests. One test is new: every character of a
+link's start changed to every other of ASCII, in both cases, and links cut short.
 
 **Copies elsewhere** to resync: `totp.blood`, `totp_json.blood`, `text.blood` in `vault`.
 

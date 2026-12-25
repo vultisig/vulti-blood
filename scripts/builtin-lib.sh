@@ -12,7 +12,10 @@ export PATH
 unset BLOOD_RELEASE_CC BLOOD_CC
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-(cd "$1" && blood build "$2" --release --emit staticlib -o "$tmp/lib.a")
+# An archive takes no `-l` of its package: this links with -lm itself.
+mkdir "$tmp/$2" && cp -R "$1/." "$tmp/$2/" && rm -rf "$tmp/$2/.blood"
+sed -i.old 's/, libs: \["m"\]//' "$tmp/$2/package.blood"
+(cd "$tmp/$2" && blood build "$2" --release --emit staticlib -o "$tmp/lib.a")
 echo '{ global: vb_*; vbb_*; blood_*; local: *; };' > "$tmp/exports"
 cc -shared -fuse-ld=lld -Wl,--whole-archive "$tmp/lib.a" -Wl,--no-whole-archive -Wl,--gc-sections \
     -Wl,--version-script="$tmp/exports" ${VB_SYMBOLS:+-g} -lm -lpthread -ldl -o "$out"

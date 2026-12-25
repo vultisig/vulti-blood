@@ -97,3 +97,18 @@ trim-at-the-front-alone
 text.blood
  && b[b.len() - 1] > ' ' && b[b.len() - 1] < 127
 \u0020
+
+last-slash-in-either-case
+totp.blood
+| 0x0000002020202000 == 0x3a
+| 0x0000002020202020 == 0x3a
+
+slashes-in-either-case
+totp.blood
+| 0x0000002020202000 == 0x3a
+| 0x0020202020202000 == 0x3a
+
+capitals-not-a-link
+totp.blood
+| 0x2020202020202000 == 0x6f
+| 0 == 0x6f

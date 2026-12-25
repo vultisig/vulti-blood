@@ -128,3 +128,33 @@ fn blood_reads_written_and_damaged_codes() {
     println!("{}", t.report());
     t.assert_clean();
 }
+
+/// The start of a link, which Blood looks at eight bytes at a time: every
+/// character of it changed to every other of ASCII, both cases of each, and
+/// links cut short there.
+#[test]
+fn blood_knows_a_link_by_every_character_of_its_start() {
+    let Some(blood) = CSeam::blood() else { return };
+    let mut t = Tally::new();
+    let mut read = 0;
+    for link in ["otpauth://totp/a:b?secret=GEZDGNBV", "OTPAUTH://TOTP/a:b?secret=GEZDGNBV"] {
+        let mut all: Vec<String> = (0..=link.len()).map(|n| link[..n].to_string()).collect();
+        for at in 0..16 {
+            all.extend((0..128u8).map(|b| {
+                let mut x = link.as_bytes().to_vec();
+                x[at] = b;
+                String::from_utf8(x).unwrap()
+            }));
+            all.push(format!("{}\u{e4}{}", &link[..at], &link[at + 1..]));
+        }
+        for (i, uri) in all.into_iter().enumerate() {
+            let c = Case::ParseOtpauth(uri.into());
+            let want = c.run(&RustRef);
+            read += want.is_some() as usize;
+            t.case(c.op(), i, want.as_deref(), c.run(&blood).as_deref(), blood.take_trap().as_ref());
+        }
+    }
+    println!("{read} read\n{}", t.report());
+    assert!(read > 0);
+    t.assert_clean();
+}

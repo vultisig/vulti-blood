@@ -8,7 +8,8 @@ programs against each. One that passes them all is not caught.
 The test programs are built ones (cargo test --release --no-run says where).
 The unchanged copy must pass first. broken.txt: blocks of four lines, a name,
 the file, the text to replace (once in the file), the new text; blank between.
-The environment is passed on: VB_DIFF_CASES and the like, BLOOD_RELEASE_CC."""
+The environment is passed on: VB_DIFF_CASES and the like. The copies are cdylibs,
+which clang compiles."""
 import os, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
