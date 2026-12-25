@@ -227,15 +227,17 @@ class AgentRotationsBefore(
 
     /** Ends the grant. Open rotations stay pending saves. */
     fun end() {
-        session()?.let { dropUnfilled(it) }
-        val had = synchronized(lock) {
-            val had = grant != null || rotations.isNotEmpty()
+        val s = session()
+        val away = synchronized(lock) {
+            if (grant == null && rotations.isEmpty()) return
+            val away = endUnfilled()
             grant = null
             rotations.clear()
             made.clear()
-            had
+            away
         }
-        if (had) changed(null)
+        s?.let { away.forEach { r -> throwAway(it, r) } }
+        changed(null)
     }
 
     /** The session, while the grant holds. */
@@ -248,16 +250,16 @@ class AgentRotationsBefore(
             if (s.slot.name != g.vault) { end(); throw AgentFailure("Access ended: another vault is open. Ask again.") }
             // Unlocked again: rotations begun before the lock end; those that
             // filled a change form stay pending saves for the user.
-            dropUnfilled(s)
-            synchronized(lock) {
+            val away = synchronized(lock) {
                 val now = grant ?: throw AgentFailure("No access yet: call vulti_request_access first.")
                 g = now.copy(session = s)
                 grant = g
-                rotations.clear()
+                endUnfilled().also { rotations.clear() }
             }
+            away.forEach { throwAway(s, it) }
         }
         // A rotation left with no change form filled (its agent stopped): its new password goes.
-        dropUnfilled(s, clock() - ABANDON_MS)
+        synchronized(lock) { endUnfilled(clock() - ABANDON_MS) }.forEach { throwAway(s, it) }
         return s to g
     }
 
@@ -269,15 +271,15 @@ class AgentRotationsBefore(
 
     private fun settled(record: String) = synchronized(lock) { madeFor.remove(record) }
 
-    /** Discards the new password of each open rotation (begun before [startedBefore]) that never went into a change form. */
-    private fun dropUnfilled(s: VaultSession, startedBefore: Long = Long.MAX_VALUE) {
-        val gone = synchronized(lock) { rotations.values.filter { it.open && !it.siteMayHaveIt && it.startedAt < startedBefore } }
-        for (r in gone) {
-            throwAway(s, r.record)
-            synchronized(lock) { rotations[r.id] = r.copy(state = State.ABORTED, armedUntil = null) }
-        }
+    /**
+     * Ends the open rotations (begun before [startedBefore]) whose new password no form got, and gives their pending
+     * saves, to be thrown away. Call with [lock] held, and throw away after it: a page that asks meanwhile gets nothing.
+     */
+    private fun endUnfilled(startedBefore: Long = Long.MAX_VALUE): List<String> {
+        val gone = rotations.values.filter { it.open && !it.siteMayHaveIt && it.startedAt < startedBefore }
+        gone.forEach { rotations[it.id] = it.copy(state = State.ABORTED, armedUntil = null) }
+        return gone.map { it.record }
     }
-
 
     /**
      * An allowed login's site, for a site that moved (SPEC.md 6.22): the

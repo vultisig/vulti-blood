@@ -458,6 +458,46 @@ enum AgentTest {
         await d.agent.end()
     }
 
+    /// Runs `act` while a page on `host` asks again and again, and gives the
+    /// first new password it got.
+    static func newPasswordMeanwhile(_ d: Desk, _ host: String, _ act: @escaping @Sendable () async -> Void) async -> String? {
+        let agent = d.agent
+        let page = Task { () -> String? in
+            while !Task.isCancelled {
+                if let f = await agent.fill(host: host) { return f.new }
+                await Task.yield()
+            }
+            return nil
+        }
+        await act()
+        page.cancel()
+        return await page.value
+    }
+
+    /// Whether the vault holds `new`, waiting or as a login's (nil: nothing was handed out).
+    static func holds(_ d: Desk, _ new: String?) async -> Bool {
+        guard let new, let c = await d.w.session?.contents else { return new == nil }
+        return c.pending.contains { $0.password == new } || c.entries.contains { $0.password == new }
+    }
+
+    /// A page asks while the access ends: what it gets, Vulti still has. The
+    /// two race, so many rounds.
+    static func droppedNotHanded() async throws {
+        print("-- agent: a page gets no new password that is being dropped")
+        let logins = (0..<8).map { EntryList.new(site: "s\($0).example", username: "me", password: "password\($0)") }
+        let d = try await Desk(logins)
+        var lost = 0
+        for round in 0..<20 {
+            await d.access()
+            for e in logins { await d.arm(await d.start(e), "change") }
+            let agent = d.agent
+            let got = await newPasswordMeanwhile(d, "s\(round % 8).example") { await agent.end() }
+            if await !holds(d, got) { lost += 1 }
+            for p in await d.waiting() { _ = try await d.w.session?.resolve(p, .reject) }
+        }
+        check(lost == 0, "at the end of the access: \(lost) of 20 rounds handed out a new password and dropped it")
+    }
+
     /// Each edit saves the whole login as it read it: one agent's does not
     /// undo another's. Every agent has a connection of its own.
     static func twoAtOnce() async throws {
@@ -518,6 +558,7 @@ enum AgentTest {
         try await newSites()
         try await madeForOneLogin()
         try await movesRemembered()
+        try await droppedNotHanded()
         try await twoAtOnce()
         print("-- agent password rotation")
         let session = try VaultSession.open(stored: try phone.load("main")!, unlocked: try BackupTest.unlockedAlone(phone), store: nil)

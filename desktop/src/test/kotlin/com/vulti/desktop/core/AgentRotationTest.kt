@@ -249,6 +249,47 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals(1, d.model.unlockedVault!!.contents.pending.size)
     }
 
+    /** What a page on [host] gets if it asks at the moment the vault next changes: from inside the change. */
+    private fun pageMeanwhile(d: Desk, host: String, act: () -> Unit): JsonObject? {
+        val v = d.model.unlockedVault!!
+        var got: JsonObject? = null
+        val asks = object : com.vulti.engine.VaultSession.Listener {
+            override fun onContents(contents: uniffi.vulti_ffi.VaultContents) { if (got == null) got = page(d, host) }
+        }
+        v.listeners.add(asks)
+        try { act() } finally { v.listeners.remove(asks) }
+        return got
+    }
+
+    /** Whether the vault holds [f]'s new password, waiting or as a login's. */
+    private fun holds(d: Desk, f: JsonObject?): Boolean {
+        val c = d.model.unlockedVault!!.contents
+        return f == null || c.pending.any { it.password == f["new"] } || c.entries.any { it.password == f["new"] }
+    }
+
+    /** A page asks while the new password is being thrown away, as the access or the rotation's 15 minutes end: it gets nothing Vulti has not. */
+    @Test fun aPageGetsNoNewPasswordThatIsBeingDropped() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        for (ends in listOf("End", "vulti_end_session", "15 minutes")) {
+            requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+            val id = login(d.state.entries, "shop.example")!!.id
+            val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", mapOf("login_id" to id))["rotation_id"])
+            if (ends == "15 minutes") d.now.addAndGet(14 * 60_000 + 30_000)
+            tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+            if (ends == "15 minutes") d.now.addAndGet(60_000)
+            val got = pageMeanwhile(d, "shop.example") {
+                when (ends) {
+                    "End" -> d.model.agent.end()
+                    "vulti_end_session" -> tool(d, "vulti_end_session")
+                    else -> tool(d, "vulti_list_logins")
+                }
+            }
+            assertTrue(holds(d, got), "$ends: the page has a new password that Vulti has dropped")
+            assertTrue(d.model.unlockedVault!!.contents.pending.isEmpty(), "$ends: dropped")
+        }
+    }
+
     /** A JSON-RPC id is the client's own: the app and the server agent return it as it was written. */
     /** Two agents' calls at the same moment, as each connection's thread makes them: their results. */
     private fun atOnce(d: Desk, vararg calls: Pair<String, JsonObject>): List<JsonObject> {

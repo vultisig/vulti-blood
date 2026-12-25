@@ -228,14 +228,17 @@ actor AgentRotationsBefore {
     func end() async {
         guard grant != nil || !rotations.isEmpty else { return }
         let s = await session()
-        await dropUnfilled(in: s)
         let entries = await s?.contents.entries
+        // Nothing waits from here until all is ended: a page that asks while
+        // the saves are thrown away gets nothing.
         recallMoves(s?.stored.vaultPublicKey == grant?.vault ? entries : nil)
+        let away = endUnfilled()
         grant = nil
         rotations = [:]
         made = []
         store(nil)
         changed(nil)
+        if let s { for record in away { await throwAway(record, in: s) } }
     }
 
     private static func alternateSites(_ e: Entry) -> Set<String> {
@@ -364,27 +367,30 @@ actor AgentRotationsBefore {
             }
             g.session = ObjectIdentifier(s)
             grant = g
-            await dropUnfilled(in: s)
+            let away = endUnfilled()
             rotations = [:]
+            for record in away { await throwAway(record, in: s) }
         }
         // A rotation left with no change form filled (its agent stopped):
         // its new password goes, so no one keeps it by mistake.
-        await dropUnfilled(in: s, startedBefore: clock().addingTimeInterval(-Self.abandonSeconds))
+        for record in endUnfilled(startedBefore: clock().addingTimeInterval(-Self.abandonSeconds)) { await throwAway(record, in: s) }
         return (s, g)
     }
 
     /// An open rotation with no change form filled for this long is dropped.
     static let abandonSeconds: TimeInterval = 15 * 60
 
-    /// Discards the new password of each open rotation (begun before
-    /// `startedBefore`) that never went into a change form.
-    private func dropUnfilled(in s: VaultSession?, startedBefore: Date = .distantFuture) async {
-        guard let s else { return }
+    /// Ends the open rotations (begun before `startedBefore`) whose new
+    /// password no form got, and gives their pending saves, to be thrown away
+    /// after: a page that asks meanwhile gets nothing.
+    private func endUnfilled(startedBefore: Date = .distantFuture) -> [String] {
+        var gone: [String] = []
         for (id, r) in rotations where r.open && !r.siteMayHaveIt && r.startedAt < startedBefore {
-            await throwAway(r.record, in: s)
             rotations[id]?.state = .aborted
             rotations[id]?.armedUntil = nil
+            gone.append(r.record)
         }
+        return gone
     }
 
     private func throwAway(_ record: String, in s: VaultSession) async {
