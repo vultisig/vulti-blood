@@ -7,7 +7,7 @@ or an address depended on one: the function, its offset, and its callers.
 import bisect, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
-OPS = ["enroll_part", "enroll_finish", "seal_part", "prove_holds"]
+OPS = ["enroll_part", "seal_part", "prove_holds"]
 exe = sys.argv[1]
 side = sys.argv[2] if len(sys.argv) > 2 else "both"
 ops = sys.argv[3:] or OPS

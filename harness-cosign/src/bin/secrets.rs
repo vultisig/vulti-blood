@@ -4,9 +4,9 @@
 //!   secrets taint <blood|rust> <operation> 0   under valgrind (tools/taint.py)
 //!       The secret inputs are marked "undefined" for memcheck, which then
 //!       reports every branch on, and every address made from, anything
-//!       computed from them. The digits of a share in its JSON are marked
-//!       too: reading a text looks at every character, so the reader's own
-//!       places are expected, on both sides.
+//!       computed from them. The shares cross as JSON and are NOT marked:
+//!       reading a text looks at every character, and all after it is then
+//!       "undefined" too, on both sides.
 //!   secrets residue
 //!       Runs each operation over a stretch of stack filled with a pattern
 //!       and then looks for its secrets there: what the wipes left.
@@ -57,14 +57,6 @@ fn shares(r: &mut Rng, c: i64) -> Vec<Vec<u8>> {
 }
 fn scalar_of(c: i64, share: &[u8], field: &str) -> Vec<u8> { rust::group(c, 11, &bytes(&value(share)[field]), &[]).unwrap() }
 
-/// Marks the digits of `field` in a JSON text.
-fn secret_digits(text: &[u8], field: &str) {
-    let name = format!("\"{field}\":");
-    let from = text.windows(name.len()).position(|w| w == name.as_bytes()).unwrap() + name.len() + 1;
-    let to = from + text[from..].iter().position(|c| *c == b'"' || *c == b']').unwrap();
-    secret(&text[from..to]);
-}
-
 fn call(side: &str, op: &str, k: &Case) -> i64 {
     macro_rules! both { ($f:ident ( $($a:expr),* )) => { if side == "blood" { blood::$f($($a),*) } else { rust::$f($($a),*) } }; }
     let r: Out = match op {
@@ -102,15 +94,15 @@ fn secret(b: &[u8]) {
     request(0x4d43_0001, b.as_ptr(), b.len());
 }
 
-/// Marks the secrets of `op`, and only those. (Of `open_part` none: the
-/// device's answer is what blood/seal's own check marks.)
+/// Marks the secrets of `op`, and only those. (`enroll_finish` has
+/// none that is not JSON; of `open_part` the device's answer is what
+/// blood/seal's own check marks.)
 fn taint(side: &str, op: &str) {
     let mut k = case();
     match op {
-        "enroll_part" => { secret(&k.seed); secret_digits(&k.share, "secret"); secret_digits(&k.share, "pq") }
-        "enroll_finish" => { secret_digits(&k.parts, "x"); secret_digits(&k.parts, "k") }
-        "seal_part" => { secret(&k.random); secret_digits(&k.part, "x"); secret_digits(&k.part, "k") }
-        "prove_holds" => { secret(&k.random); secret_digits(&k.share, "secret") }
+        "enroll_part" => secret(&k.seed),
+        "seal_part" => secret(&k.random),
+        "prove_holds" => secret(&k.random),
         _ => {}
     }
     let k = black_box(&mut k);

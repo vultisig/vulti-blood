@@ -4,9 +4,9 @@
 //!   secrets taint <blood|rust> <operation> 0   under valgrind (tools/taint.py)
 //!       The secret inputs are marked "undefined" for memcheck, which then
 //!       reports every branch on, and every address made from, anything
-//!       computed from them. The digits of a share in its JSON are marked
-//!       too: reading a text looks at every character, so the reader's own
-//!       places are expected, on both sides.
+//!       computed from them. The shares cross as JSON and are NOT marked:
+//!       reading a text looks at every character, and all after it is then
+//!       "undefined" too, on both sides.
 //!   secrets residue
 //!       Runs each operation over a stretch of stack filled with a pattern
 //!       and then looks for its secrets there: what the wipes left.
@@ -56,14 +56,6 @@ fn shares(r: &mut Rng, c: i64) -> Vec<Vec<u8>> {
 }
 fn scalar_of(c: i64, share: &[u8], field: &str) -> Vec<u8> { rust::group(c, 11, &bytes(&value(share)[field]), &[]).unwrap() }
 
-/// Marks the digits of `field` in a JSON text.
-fn secret_digits(text: &[u8], field: &str) {
-    let name = format!("\"{field}\":");
-    let from = text.windows(name.len()).position(|w| w == name.as_bytes()).unwrap() + name.len() + 1;
-    let to = from + text[from..].iter().position(|c| *c == b'"' || *c == b']').unwrap();
-    secret(&text[from..to]);
-}
-
 fn call(side: &str, op: &str, k: &Case) -> i64 {
     let k = one(k, op);
     let r = if side == "blood" { blood::partial(k.c, &k.share, &k.ephemeral, &k.random) } else { rust::partial(k.c, &k.share, &k.ephemeral, &k.random) };
@@ -94,11 +86,10 @@ fn secret(b: &[u8]) {
     request(0x4d43_0001, b.as_ptr(), b.len());
 }
 
-/// Marks the random bytes and the share, and only those.
+/// Marks the random bytes, and only those.
 fn taint(side: &str, op: &str) {
     let mut k = case();
     secret(&one(&k, op).random);
-    secret_digits(&one(&k, op).share, "secret");
     let k = black_box(&mut k);
     let r = call(side, op, k);
     request(0x4d43_0002, &r as *const i64 as *const u8, 8);

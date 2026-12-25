@@ -1,0 +1,9 @@
+control, left: 1 whole copies
+control, wiped: 0 whole copies
+
+| operation | secret | Blood: whole copies / words | Rust: whole copies / words |
+|---|---|---|---|
+| partial_unlock-384 | the key share, Montgomery | 2 / 17 | 1 / 13 |
+| partial_unlock-256 | the key share, limbs | 0 / 0 | 0 / 7 |
+| partial_unlock-256 | the key share, Montgomery | 3 / 12 | 0 / 0 |
+| partial_unlock-25519 | the key share, bytes | 2 / 8 | 0 / 0 |
