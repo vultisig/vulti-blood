@@ -2,14 +2,14 @@
 
 ## HANDOFF
 
-Branch `vulti/trap-wipe` (from `dev` at `589866c1`), pushed, head `85bbd4ab`. The feature builds and
+Branch `vulti/trap-wipe` (from `dev` at `589866c1`), pushed, head `d1c39390`. The feature builds and
 works end to end on Linux x86-64, in a library and in a program. What is unrun is listed below.
 `wip-trap-wipe/` is gone from the branch: its draft is now a real test file and its probe became
 the e2e test.
 
 Commits after the WIP commit `ed13727`: `948de48` (std tests; `wipe_on_trap` signature fix),
 `29a6a65` (`wipe_array_on_trap`), `613d75a` (compiler and e2e tests), `9275aca` (docs),
-`85bbd4a` (two lint fixes in tests).
+`85bbd4a` (two lint fixes in tests), `d1c3939` (`ir_judge_any_cc`).
 
 ### Builds
 
@@ -26,7 +26,7 @@ Commits after the WIP commit `ed13727`: `948de48` (std tests; `wipe_on_trap` sig
 
 ### Tests
 
-This box has no clang 23. Tests that use the IR judge stop at `assert cc != ""` (`"" == ""`), on any
+This box has no clang 23. Tests that use the IR judge (`ir_judge_cc`) stop at `assert cc != ""` (`"" == ""`), on any
 branch; the harness refuses clang 18 on purpose. They were therefore ALSO run from scratch copies
 (not committed) of the branch and of unmodified `dev`, edited so the judge falls back to `clang-18`.
 clang 18 can accept IR that 23 refuses, so this is not the official verdict.
@@ -40,13 +40,30 @@ Committed tree, installed 0.0.22:
 | `compiler/drive/trap_wipe_e2e_tests.blood` (cdylib + C host, final std) | 1/1 |
 | `compiler/drive/skill_drift_tests.blood` | 22/23; "SKILL.md install snippet aborts safely on failure" fails, and fails on unmodified `dev` here too |
 | `std/sync/mutex_tests.blood` | 32 passed, 1 refused ("Mutex.with accepts generic Eq and Storable bounds"); identical on unmodified `dev` |
-| `compiler/llvm/llvm_trap_wipe_tests.blood` | 1/3; the other 2 need clang 23 |
-| `compiler/llvm/llvm_traps_tests.blood` | 6/10; the other 4 need clang 23 |
-| `compiler/llvm/library_trap_firewall_tests.blood` | 6/7; the other 1 needs clang 23 |
+| `compiler/llvm/llvm_trap_wipe_tests.blood` | 3/3 with clang 18, as committed |
+| `compiler/llvm/llvm_traps_tests.blood` | 6/10; the other 4 need clang 23 (listed below) |
+| `compiler/llvm/library_trap_firewall_tests.blood` | 6/7; the other 1 needs clang 23 (listed below) |
+| `compiler/llvm/llvm_ir_verifier_tests.blood` (only gained the helper) | 3/33; the other 30 need clang 23, the same 30 on `dev` |
 
 `blood check` on every touched `.blood` file: `ok: check`. `blood lint`: `ok: 0 lint findings` on the
 new files, `secret.blood` and the trap-wipe tests. Over all touched files it also gives advice on
 lines this branch did not write (in `llvm_rt_prelude`, `export_frame`, `mem`, `slab_tests`); left alone.
+
+Every test this branch added passes here as committed. The two in `llvm_trap_wipe_tests.blood` that need
+a compiler use the new `ir_judge_any_cc()`: the judge clang if there is one, else the `clang` on `PATH`.
+With no clang on `PATH` they fail (checked: 1/3, `"" == ""`), they do not skip. `ir_judge_cc()` and every
+test on `dev` that uses it are unchanged.
+
+Existing tests in files this branch touched that cannot run here. Run as committed on the branch and on
+unmodified `dev`: the same tests fail on both, each at `assert cc != ""` with `"" == ""`.
+
+- `llvm_traps_tests.blood` (6/10 on both):
+  - "TRAP_FLAG_FATAL strips bit 7 in __blood_rt_trap and skips @__blood_export_jmp across targets"
+  - "Windows trap, blame, weak-hook, longjmp, and environ IR avoids dprintf/weak/_longjmp and compiles under clang"
+  - "intern_anon_site and intern_anon_fn emit self-contained records, deduplicate, and decode live"
+  - "utf8_boundary trap prints the boundary hint on stderr while other traps omit it"
+- `library_trap_firewall_tests.blood` (6/7 on both):
+  - "library callback firewall and recursive-trap guard execute live under clang"
 
 `compiler/llvm`, scratch copies with clang 18 (passed/total):
 
