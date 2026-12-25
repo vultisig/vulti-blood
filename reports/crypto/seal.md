@@ -4,7 +4,7 @@ EXPERIMENT. Nothing here ships.
 
 ## State (2026-12-25, Linux x86-64 cloud machine)
 
-**SLOW** (`reports/decisions.md`, 13): sealing and opening are faster than the Rust, but `deal`, `reshare_part`, `interpolate`, `sum` and `Scalar::random` are slower (1.8 to 12 times). Not done until every operation is at or below the Rust's time.
+**SLOW** (`reports/decisions.md`, 13): over 1.00 are `interpolate`, `reshare_part`, `Scalar::random`, and by 1 to 10% `open_with_x` and `ephemeral_of`. The rest is at Rust's time or better. What is left is mostly in `blood/p256`: see "Speed against Rust".
 
 The port matches the Rust modules on every case tried, the harness is shown to fail on broken ports, and the x86-64 code has been read. The one bad finding is about wipes: **several of them do not wipe the copy that holds the secret.** Not production ready; no cryptographer has reviewed it.
 
@@ -12,14 +12,14 @@ Done, all rerun in this session on Linux x86-64:
 
 | | result |
 |---|---|
-| Differential against vulti-core `3f6bfc1` | 575,000 cases, 2,201,576 comparisons, **0 mismatches**; every kind of case occurs as often as in the arm64 run |
+| Differential against vulti-core `3f6bfc1` | two seeds, 575,000 cases each, 2,201,576 and 2,200,575 comparisons, **0 mismatches** |
 | The core's fixtures | 4 of 4 tests |
 | Blood's own tests | 14 of 14, dev and `--release` (16 of 16 with the two tests the sshroot session added for `seal_kept`/`open_kept`) |
-| Broken copies | 14 built, **14 caught**; the unbroken control passes |
+| Broken copies | 15 built, **15 caught**; the unbroken control passes |
 | Branches on secrets, x86-64 | **none but accept-or-refuse decisions** (6 places) and 2 on the form byte of a point; no address made from a secret; no division |
 | Leaky copies, to test that check | 3 built, 3 caught |
 | Wipes, x86-64 | the cipher key, HKDF input, plain-limb scalar and table are wiped; **the returned copies of scalars and of the shared point are not** |
-| Speed (shared cloud machine) | seal and open 0.73 to 0.88 of Rust's time; sharing arithmetic 1.8 to 2.7 times Rust's, but 6 to 12 times for the two smallest calls |
+| Speed (shared cloud machine) | see SLOW above and "Speed against Rust" |
 
 Open:
 
@@ -37,23 +37,24 @@ For the owner:
 
 `harness-seal/tools/broken.py` copies the package out of the repo, makes one change, builds it, and runs 2% of the differential cases (11,500), the fixtures and Blood's own tests. Raw: `harness-seal/results/broken-linux-x86_64.txt`. A case can count a mismatch without a comparison (the number of random bytes taken), so mismatches may exceed comparisons.
 
-| copy | what is broken | mismatches | differential tests failed | fixtures failed | Blood's tests failed |
+| copy | what is broken | mismatches | differential tests failed, of 10 | fixtures failed, of 4 | Blood's tests failed, of 16 |
 |---|---|---|---|---|---|
-| `intact` | nothing (control) | 0 of 43,915 | 0 of 10 | 0 of 4 | 0 of 14 |
+| `intact` | nothing (control) | 0 | 0 | 0 | 0 |
 | `info` | the HKDF info is "vulti/seal/v2" | 7,339 | 3 | 3 | 2 |
 | `reduce` | a random scalar not below n is reduced, not rejected | 2,357 | 6 | 0 | 1 |
-| `deal_order` | `deal` writes the shares in the members' order, not by id | 921 | 2 | 1 | 1 |
-| `x_sign` | `open_with_x` tries the even point only | 1,067 | 3 | 2 | 2 |
-| `short_body` | a body shorter than a tag is `Malformed`, not `Decrypt` | 108 | 1 | 0 | 1 |
+| `deal_order` | deal writes the shares in the members' order, not by id | 921 | 2 | 1 | 1 |
+| `x_sign` | open_with_x tries the even point only | 1,067 | 3 | 2 | 3 |
+| `short_body` | a body shorter than a tag is Malformed, not Decrypt | 108 | 1 | 0 | 1 |
 | `kdf_order` | recipient and ephemeral change places in the HKDF input | 7,339 | 3 | 3 | 2 |
-| `nonce` | the nonce ends in 1, in seal and in open | 7,339 | 3 | 3 | 2 |
-| `no_aad` | open does not look at the aad | 4,830 | 3 | 2 | 3 |
-| `compact` | `ephemeral_of` refuses the compact form (05), which Rust reads | 311 | 1 | 1 | **0** |
-| `ask_early` | the device is asked before the blob is looked at | 778 | 1 | 1 | **0** |
+| `nonce` | the nonce ends in 1 in seal and in open | 7,339 | 3 | 3 | 2 |
+| `no_aad` | open does not look at the aad (seal does) | 4,830 | 3 | 2 | 5 |
+| `compact` | ephemeral_of refuses the compact form (05), which Rust reads | 311 | 1 | 1 | 0 |
+| `ask_early` | the device is asked before the blob is looked at | 778 | 1 | 1 | 0 |
 | `lagrange` | the Lagrange denominator has the wrong sign | 1,775 | 5 | 0 | 1 |
+| `one_inversion` | interpolate's one inversion is not taken apart rightly | 1,709 | 3 | 0 | 2 |
 | `dup_ids` | an id given twice is not refused | 183 | 4 | 0 | 1 |
-| `threshold` | `deal` takes a threshold above the number of members | 894 | 2 | 1 | 1 |
-| `carry` | the carried bit is forgotten at the end of `mmul` | 18,394 | 10 | 4 | 8 |
+| `threshold` | deal takes a threshold above the number of members | 894 | 2 | 1 | 1 |
+| `carry` | the carried bit is forgotten at the end of mmul | 18,394 | 10 | 4 | 10 |
 
 Two copies pass all of Blood's own tests; only the comparison with Rust catches them.
 
@@ -73,8 +74,8 @@ Two methods, on the release library.
 | `Scalar.from_bytes` | 84 | 4 | length; **below n or refused**; runtime flags |
 | `PublicKey.put`, `cipher` | 59 / 98 | 1 / 1 | length; runtime flag |
 | `PublicKey.from_bytes` | 242 | 12 | length, form byte, **x below p, on the curve** |
-| `eval`, `Poly.new`, `deal` | 125 / 89 / 170 | 6 / 7 / 18 | counters, bounds, ids, threshold, whether a draw failed |
-| `lagrange_at_zero` | 184 | 13 | ids and counts (public), and whether the denominator made of ids is zero |
+| `eval`, `Poly.new`, `deal` | 125 / 89 / 259 | 6 / 7 / 36 | counters, bounds, ids, threshold, whether a draw failed |
+| `lagrange_at_zero`, `lagrange_parts` | 79 / 119 | 9 / 3 | ids and counts (public), and whether the denominator made of ids is zero |
 | `seal` | 244 | 8 | room; whether each step failed; runtime flags |
 | `open_with_shared`, `open_with_x`, `open_with_device` | 138 / 167 / 181 | 8 / 9 / 7 | lengths; whether each step failed; runtime flags |
 | the bodies of the `vs_*` exports (not `vs_public` and `vs_ephemeral`, which have no secret) | | | lengths, counters, whether a step failed, the state cell of the harness's generator |
@@ -155,8 +156,8 @@ From the machine code:
 | open_device | cipher key | 0 / 0 | 1 / 8 |
 | public_of_secret | private scalar, limbs | 0 / 0 | 1 / 4 |
 | public_of_secret | private scalar, Montgomery | 1 / 4 | 0 / 0 |
-| random_scalar | drawn scalar, bytes | 0 / 0 | 0 / 3 |
-| random_scalar | drawn scalar, limbs | 1 / 4 | 0 / 0 |
+| random_scalar | drawn scalar, bytes | 0 / 0 | 0 / 1 |
+| random_scalar | drawn scalar, limbs | 1 / 4 | 0 / 1 |
 | random_scalar | drawn scalar, Montgomery | 1 / 4 | 0 / 0 |
 | deal | k, limbs | 0 / 0 | 1 / 8 |
 | deal | k, Montgomery | 1 / 4 | 0 / 0 |
@@ -167,7 +168,7 @@ From the machine code:
 | sum | the sum, limbs | 1 / 4 | 1 / 4 |
 | interpolate | k, bytes | 0 / 0 | 0 / 4 |
 | interpolate | k, limbs | 1 / 4 | 1 / 5 |
-| interpolate | k, Montgomery | 0 / 4 | 0 / 0 |
+| interpolate | k, Montgomery | 0 / 3 | 0 / 0 |
 
 - Blood's cipher key is never found; Rust's is, in every seal and open.
 - `seal_rejected` (a first draw thrown away) gives the same as `seal`; it is in the raw file.
@@ -177,34 +178,45 @@ From the machine code:
 
 Nothing was changed in the port for this: a source that happens to compile well is no guarantee on the next build.
 
-## Speed
+## Speed against Rust
 
-Measured on a shared cloud machine (Xeon at 2.60 GHz, 4 virtual cores), release builds, both sides through the same byte-level wrappers, 41 batches of each in turns. Times are the fastest batch of the first run; the last column is the range of the ratio (fastest and median) over three runs. Raw: `harness-seal/results/bench-linux-x86_64.txt`.
+Shared cloud machine (Xeon, 4 virtual cores), load 3.97 at the start, release, Rust with LTO, 41 batches of each side in turns, three runs. Times are the median of the first run; ratios are the range over the runs, fastest and median. Raw: `harness-seal/results/bench-linux-x86_64.txt`.
 
-| operation | Blood µs | Rust µs | Blood time / Rust time | range |
+| operation | Rust | Blood | Blood / Rust now | before |
 |---|---|---|---|---|
-| seal, 32 bytes | 351.79 | 476.31 | 0.74 | 0.74–0.78 |
-| open_with_secret, 32 bytes | 370.54 | 476.19 | 0.78 | 0.74–0.79 |
-| open_with_x, 32 bytes | 56.64 | 70.09 | 0.81 | 0.80–0.84 |
-| seal, 1024 bytes | 348.00 | 462.50 | 0.75 | 0.75–0.77 |
-| open_with_secret, 1024 bytes | 361.55 | 485.80 | 0.74 | 0.74–0.76 |
-| open_with_x, 1024 bytes | 58.08 | 71.94 | 0.81 | 0.81–0.87 |
-| seal, 65536 bytes | 383.27 | 526.02 | 0.73 | 0.73–0.74 |
-| open_with_secret, 65536 bytes | 395.26 | 532.25 | 0.74 | 0.73–0.75 |
-| open_with_x, 65536 bytes | 128.26 | 149.33 | 0.86 | 0.85–0.88 |
-| ephemeral_of | 11.00 | 13.06 | 0.84 | 0.84–0.85 |
-| Scalar::random | 0.17 | 0.01 | 12.15 | 11.95–12.26 |
-| deal, 2 of 3 | 1.37 | 0.55 | 2.50 | 2.50–2.69 |
-| deal, 3 of 5 | 2.26 | 1.27 | 1.79 | 1.78–1.80 |
-| reshare_part, 2 of 3 to 2 of 4 | 16.90 | 6.56 | 2.57 | 2.56–2.58 |
-| interpolate, 2 shares | 31.17 | 11.80 | 2.64 | 2.61–2.67 |
-| sum, 2 parts | 0.31 | 0.05 | 6.37 | 6.37–9.50 |
+| seal, 32 bytes | 305.11 µs | 292.06 µs | 0.95 to 0.96 | |
+| open_with_secret, 32 bytes | 313.84 µs | 301.53 µs | 0.96 to 0.96 | |
+| open_with_x, 32 bytes | 52.50 µs | 53.11 µs | 1.01 to 1.02 | |
+| seal, 1024 bytes | 305.54 µs | 292.41 µs | 0.95 to 0.96 | |
+| open_with_secret, 1024 bytes | 314.13 µs | 302.13 µs | 0.96 (one median of three at 1.08) | |
+| open_with_x, 1024 bytes | 45.35 µs | 45.47 µs | 1.00 to 1.02 | |
+| seal, 65536 bytes | 324.33 µs | 287.35 µs | 0.87 to 0.89 | |
+| open_with_secret, 65536 bytes | 331.79 µs | 296.95 µs | 0.89 to 0.90 | |
+| open_with_x, 65536 bytes | 131.16 µs | 116.51 µs | 0.89 to 0.89 | |
+| ephemeral_of | 9.68 µs | 10.39 µs | 1.07 to 1.10 | |
+| Scalar::random | 11.4 ns | 32.3 ns | 2.73 to 2.83 | 2.69 |
+| deal, 2 of 3 | 392.9 ns | 328.2 ns | 0.82 to 0.84 | 1.51 to 1.59 |
+| deal, 3 of 5 | 874.6 ns | 717.9 ns | 0.81 to 0.82 | 1.31 to 1.43 |
+| reshare_part, 2 of 3 to 2 of 4 | 4548.5 ns | 14623.3 ns | 3.20 to 3.27 | 3.32 to 3.37 |
+| interpolate, 2 shares | 8022.9 ns | 14616.2 ns | 1.80 to 1.84 | 3.54 to 3.57 |
+| sum, 2 parts | 38.0 ns | 8.4 ns | 0.21 to 0.22 | 0.30 to 0.32 |
 
-- The curve work decides seal and open. Rust multiplies the generator like any other point here.
-- `Scalar::random` and `sum` are probably dominated by the harness's exports, not the arithmetic (not measured apart): `vs_random_scalar` makes a shared cell for its generator, and `vs_sum` clears room for 255 scalars twice.
-- In `reshare_part` and `interpolate` the inversion is plain square-and-multiply (see `reports/crypto/p256.md`).
+The rows from `Scalar::random` down are timed inside each library, 200 at a time (`vs_repeat` in the seam). The earlier numbers for them (up to 12 times) were mostly the harness's exports, which make a shared cell or clear room for 255 scalars at every call.
 
-**Where the time goes** (callgrind, one call, instructions): `interpolate` is 92% `p256.mmul`, nearly all of it in the inversion. A call of `sum`, 2,931 instructions, is a third `mmul`, and more than half the export clearing and copying room for 255 scalars. The rest of a first call is mostly `std.rt.pool_env_*`, the runtime reading its environment once per process, which the timings above do not see. `interpolate` and `reshare_part` need a faster inversion in `blood/p256`. `deal`, `sum` and `Scalar::random` must first be measured without the harness's exports, which allocate or clear on every call.
+**A correction.** The first report gave sealing and opening as 0.73 to 0.88 of Rust's time. That does not hold: the same source and bench, built and run again later the same day, gave 0.92 to 0.94 for small messages and 1.02 to 1.03 for `open_with_x`, because the Rust side ran much faster than in the first runs. Why was not found; the machine is shared.
+
+What was done, in `pq_share.blood` alone; same bytes, same random bytes, same refusals:
+
+- `deal` looked at all 255 possible ids for every deal. It now picks the next id out of the members.
+- `interpolate` inverted one denominator per share, as Rust does. It now inverts their product once (Montgomery's trick). The denominators are made of ids, which are public. It is inlined, because otherwise it left one more whole copy of `k` on the stack.
+
+What is still over 1.00, and why:
+
+- `interpolate` and `reshare_part`: one inversion mod n is left in each, which is nearly all of their time. It is `minv` of `blood/p256` (square and multiply, about 14 µs; a whole reshare in Rust takes 4.5). This is for the session that owns `blood/p256`.
+- `open_with_x` and `ephemeral_of`: a square root and `mmul`, both `blood/p256`'s.
+- `Scalar::random`: 20 ns more. Blood holds a scalar in Montgomery form, which costs one `mmul` per draw; the rest is the range check, which must stay a call of its own (`lt`), and the wipes.
+
+After the last change everything was run again: both seeds, the fixtures, all broken copies, the taint check, the stack check, and the machine code of `deal`, `interpolate` and `lagrange_parts` was read. Their branches are on ids, counts and bounds.
 
 ## Rerun on Linux
 

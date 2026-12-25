@@ -1,5 +1,5 @@
-# harness-seal/tools/split.py on Linux x86-64 (cloud machine, 4 cores), 2026-12-25, seed 0x56532d5345414c00.
-# The same cases as one full run, split by VS_FIRST; counts summed over the parts.
+# tools/split.py on Linux x86-64 (cloud machine, 4 cores), 2026-12-25, after deal and interpolate were made faster.
+# Seed 0x56532d5345414c00:
 seal_open_round_trips: cases=100000 compared=1070822 mismatches=0 ok
     opened_with_secret=64516 opened_with_shared=64488 opened_with_x=64512 recipient_uncompressed=24920 rejected_block=39379 scalar_zero=1590 seal_e121=1590 seal_e140=1652 seal_ok=96758 stream_short=1652
 mutated_blobs: cases=100000 compared=518495 mismatches=0 ok
@@ -21,9 +21,31 @@ pq_interpolate: cases=50000 compared=50000 mismatches=0 ok
 pq_reshare_across: cases=5000 compared=63786 mismatches=0 ok
     blood_dealt=2476 rejected_block=8132 rust_dealt=2466
 TOTAL: cases=575000 compared=2201576 mismatches=0, tests failed 0 of 10
-vectors: test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+vectors: test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
 vectors failed: none
-
-real	2m45.223s
-user	10m42.503s
-sys	0m0.164s
+# Seed 0x2:
+seal_open_round_trips: cases=100000 compared=1070732 mismatches=0 ok
+    opened_with_secret=64534 opened_with_shared=64438 opened_with_x=64524 recipient_uncompressed=25093 rejected_block=39253 scalar_zero=1635 seal_e121=1635 seal_e140=1617 seal_ok=96748 stream_short=1617
+mutated_blobs: cases=100000 compared=518015 mismatches=0 ok
+    00_unchanged:eph_ok:secret_ok:x_ok:shared_ok=4546 01_sign_byte_any:eph_e121:secret_e121:x_e112:shared_e121=4502 01_sign_byte_any:eph_ok:secret_e112:x_e112:shared_e112=16 01_sign_byte_any:eph_ok:secret_ok:x_ok:shared_ok=28 02_ephemeral_x_bit:eph_e121:secret_e121:x_e112:shared_e121=2304 02_ephemeral_x_bit:eph_ok:secret_e112:x_e112:shared_e112=2242 03_ephemeral_other_point:eph_ok:secret_e112:x_e112:shared_e112=4546 04_ephemeral_negated:eph_ok:secret_e112:x_e112:shared_e112=4546 05_ephemeral_compact_tag:eph_ok:secret_e112:x_e112:shared_e112=2292 05_ephemeral_compact_tag:eph_ok:secret_ok:x_ok:shared_ok=2254 06_ciphertext_bit:eph_ok:secret_e112:x_e112:shared_e112=4546 07_tag_bit:eph_ok:secret_e112:x_e112:shared_e112=4546 08_cut_anywhere:eph_e111:secret_e111:x_e112:shared_e111=1820 08_cut_anywhere:eph_ok:secret_e112:x_e112:shared_e112=2726 09_cut_at_an_edge:eph_e111:secret_e111:x_e112:shared_e111=1693 09_cut_at_an_edge:eph_ok:secret_e112:x_e112:shared_e112=2853 10_longer:eph_ok:secret_e112:x_e112:shared_e112=4545 11_wrong_aad:eph_ok:secret_e112:x_e112:shared_e112=4545 12_wrong_recipient:eph_ok:secret_e112:x_e112:shared_e112=4545 13_wrong_shared:eph_ok:secret_ok:x_e112:shared_e112=4545 14_shared_negated:eph_ok:secret_ok:x_ok:shared_e112=4545 15_keys_uncompressed:eph_ok:secret_ok:x_ok:shared_ok=4545 16_ephemeral_x_not_below_p:eph_e121:secret_e121:x_e112:shared_e121=4545 17_tag_zero:eph_ok:secret_e112:x_e112:shared_e112=4545 18_several:eph_e111:secret_e111:x_e112:shared_e111=898 18_several:eph_e121:secret_e121:x_e112:shared_e121=741 18_several:eph_ok:secret_e112:x_e112:shared_e112=2906 19_random_bytes:eph_e111:secret_e111:x_e112:shared_e111=1199 19_random_bytes:eph_e121:secret_e121:x_e112:shared_e121=3318 19_random_bytes:eph_ok:secret_e112:x_e112:shared_e112=28 20_bad_key_or_point:eph_ok:secret_e112:x_e101:shared_e121=10 20_bad_key_or_point:eph_ok:secret_e112:x_e112:shared_e121=9 20_bad_key_or_point:eph_ok:secret_e112:x_e121:shared_e121=11 20_bad_key_or_point:eph_ok:secret_e121:x_e101:shared_e112=1 20_bad_key_or_point:eph_ok:secret_e121:x_e101:shared_e121=568 20_bad_key_or_point:eph_ok:secret_e121:x_e112:shared_e112=1 20_bad_key_or_point:eph_ok:secret_e121:x_e112:shared_e121=236 20_bad_key_or_point:eph_ok:secret_e121:x_e121:shared_e121=367 20_bad_key_or_point:eph_ok:secret_e122:x_e101:shared_e112=6 20_bad_key_or_point:eph_ok:secret_e122:x_e101:shared_e121=1651 20_bad_key_or_point:eph_ok:secret_e122:x_e112:shared_e112=2 20_bad_key_or_point:eph_ok:secret_e122:x_e112:shared_e121=680 20_bad_key_or_point:eph_ok:secret_e122:x_e121:shared_e121=1003 21a_another_seal_right_point:eph_ok:secret_ok:x_ok:shared_ok=2236 21b_another_seals_tag:eph_ok:secret_e112:x_e112:shared_e112=2309
+opening_with_the_device: cases=20000 compared=66668 mismatches=0 ok
+    another_devices_key:e112:asked_1=2222 blob_bit:e112:asked_1=1818 blob_bit:e121:asked_0=404 blob_cut:e111:asked_0=742 blob_cut:e112:asked_1=1480 device_answers_nonsense:e112:asked_1=2222 device_refuses:e141:asked_1=2222 own_public_uncompressed:ok:asked_1=2222 own_public_wrong:e112:asked_1=2222 right_key:ok:asked_1=4446
+random_scalars: cases=50000 compared=50000 mismatches=0 ok
+    e140:blocks_1=2049 e140:blocks_2=1425 e140:blocks_3=1300 e140:blocks_4=1222 e140:blocks_5=1285 ok:blocks_1=38056 ok:blocks_2=1424 ok:blocks_3=1460 ok:blocks_4=1429 ok:blocks_5=350 rejected_block=6739
+pq_deal: cases=50000 compared=138884 mismatches=0 ok
+    deal_e122=2028 deal_e131=3101 deal_e132=13996 deal_e140=1247 deal_ok=29628 ids_with_double=1271 ids_with_zero=1967 k_not_a_scalar=1065 k_wrong_length=986 rejected_block=217867 stream_short=1921
+pq_reshare_part: cases=50000 compared=50000 mismatches=0 ok
+    ids_with_double=2563 ids_with_zero=3928 k_not_a_scalar=1031 k_wrong_length=1005 me_any=7285 rejected_block=219726 reshare_part_e122=2017 reshare_part_e131=12094 reshare_part_e132=11325 reshare_part_e140=973 reshare_part_ok=23591 stream_short=1925
+pq_poly: cases=100000 compared=142533 mismatches=0 ok
+    ids_with_double=2562 ids_with_zero=3779 k_not_a_scalar=1957 k_wrong_length=1964 new_e122=1979 new_e132=3772 new_e140=1716 new_ok=42533 rejected_block=641278 reshare_e122=1884 reshare_e131=9592 reshare_e132=2937 reshare_e140=1405 reshare_ok=34182 stream_short=3600
+pq_sum: cases=50000 compared=50000 mismatches=0 ok
+    part_not_a_scalar=1884 sum_e122=1884 sum_ok=48116
+pq_interpolate: cases=50000 compared=50000 mismatches=0 ok
+    ids_with_double=1125 ids_with_zero=1780 interpolate_e122=1443 interpolate_e131=3262 interpolate_ok=45295 more_than_255=471 share_not_a_scalar=1443 up_to_255=525
+pq_reshare_across: cases=5000 compared=63743 mismatches=0 ok
+    blood_dealt=2468 rejected_block=8081 rust_dealt=2478
+TOTAL: cases=575000 compared=2200575 mismatches=0, tests failed 0 of 10
+vectors: test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+vectors failed: none
+# tests/kept.rs:
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.64s

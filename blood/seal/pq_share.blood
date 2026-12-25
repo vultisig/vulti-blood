@@ -55,21 +55,28 @@ fn check_ids(ids: [u8]) fails { Error } {
     }
 }
 
+/// A Lagrange coefficient at x = 0 as a fraction: the product of the other
+/// ids, and of their differences from `id`. For ids that passed `check_ids`.
+fn lagrange_parts(id: u8, ids: [u8]) -> ([u64; 4], [u64; 4]) {
+    let xi = id_mont(id)
+    let num = seal.p256.FQ.one
+    let den = seal.p256.FQ.one
+    for i in 0..ids.len() {
+        if ids[i] != id {
+            let xj = id_mont(ids[i])
+            num = qmul(num, xj)
+            den = qmul(den, seal.p256.msub(xj, xi, seal.p256.FQ))
+        }
+    }
+    (num, den)
+}
+
 /// group.rs `lagrange_at_zero`: the Lagrange coefficient for `id` at x = 0
 /// over the set `ids`. All of it is public.
 fn lagrange_at_zero(id: u8, ids: [u8]) -> [u64; 4] fails { Error } {
     check_ids(ids)?
     if !contains(ids, id) { fail .BadDeviceId }
-    let xi = id_scalar(id)?
-    let num = seal.p256.FQ.one
-    let den = seal.p256.FQ.one
-    for i in 0..ids.len() {
-        if ids[i] != id {
-            let xj = id_scalar(ids[i])?
-            num = qmul(num, xj)
-            den = qmul(den, seal.p256.msub(xj, xi, seal.p256.FQ))
-        }
-    }
+    let (num, den) = lagrange_parts(id, ids)
     // Cannot be: the ids are distinct and far below n.
     if seal.p256.is_zero(den) == 1 { fail .BadDeviceId }
     qmul(num, seal.p256.minv(den, seal.p256.FQ))
@@ -155,15 +162,18 @@ pub fn deal(k: Scalar, threshold: u8, members: [u8], mut out: [Share]) -> u64 ne
     // Before a random byte is asked for.
     if out.len() < members.len() { fail .Room }
     let p = Poly.new(k, threshold)?
-    let n: u64 = 0
-    for id in 1..256 {
-        if contains(members, id.to_u8()) {
-            out[n] = Share { id: id.to_u8(), value: Scalar { m: eval(p.c, id_mont(id.to_u8())) } }
-            n = n + 1
+    // Ascending by id: each time the least of those above the last one.
+    let last: u8 = 0
+    for n in 0..members.len() {
+        let id: u8 = 255
+        for i in 0..members.len() {
+            if members[i] > last && members[i] < id { id = members[i] }
         }
+        out[n] = Share { id: id, value: Scalar { m: eval(p.c, id_mont(id)) } }
+        last = id
     }
     p.release()
-    n
+    members.len()
 }
 
 /// A reshare: one participant's part, `λ_me · k_me` dealt to the new
@@ -183,21 +193,45 @@ pub fn sum(parts: [Scalar]) -> Scalar {
 }
 
 /// `k` from `threshold` shares (the ids must be distinct).
+///
+/// Rust inverts one denominator per share. Here all are inverted by one
+/// inversion (Montgomery's trick): the denominators are made of ids, which
+/// are public. The coefficients, and so `k`, are the same numbers.
+///
+/// Inlined, so that `k` is not returned through a slot of the stack that no
+/// wipe reaches (reports/crypto/seal.md, "Wipes").
+@inline(always)
 pub fn interpolate(shares: [Share]) -> Scalar fails { Error } {
     // More shares than ids: two have the same id, which is what Rust says
     // of them at the first share.
-    if shares.len() > MAX { fail .BadDeviceId }
+    let n = shares.len()
+    if n > MAX { fail .BadDeviceId }
+    if n == 0 { return Scalar.zero() }
     let ids: [u8; 255] = [0; 255]
-    for i in 0..shares.len() { ids[i] = shares[i].id }
+    for i in 0..n { ids[i] = shares[i].id }
+    check_ids(ids[0..n])?
+    let nums: [[u64; 4]; 255] = [[0; 4]; 255]
+    let dens: [[u64; 4]; 255] = [[0; 4]; 255]
+    // upto[i]: the product of the denominators 0 to i.
+    let upto: [[u64; 4]; 255] = [[0; 4]; 255]
+    let all = seal.p256.FQ.one
+    for i in 0..n {
+        let (num, den) = lagrange_parts(ids[i], ids[0..n])
+        all = qmul(all, den)
+        nums[i] = num
+        dens[i] = den
+        upto[i] = all
+    }
+    // Cannot be: the ids are distinct and far below n.
+    if seal.p256.is_zero(all) == 1 { fail .BadDeviceId }
+    // The inverse of the product of the denominators 0 to i.
+    let inv = seal.p256.minv(all, seal.p256.FQ)
     let k: [u64; 4] = [0; 4]
-    for i in 0..shares.len() {
-        let l = try { lagrange_at_zero(shares[i].id, ids[0..shares.len()])? } catch {
-            e => {
-                std.mem.volatile_zero_slice(mut k)
-                fail e
-            },
-        }
-        k = qadd(k, qmul(l, shares[i].value.m))
+    for j in 0..n {
+        let i = n - 1 - j
+        let one = if i == 0 { inv } else { qmul(inv, upto[i - 1]) }
+        inv = qmul(inv, dens[i])
+        k = qadd(k, qmul(qmul(nums[i], one), shares[i].value.m))
     }
     Scalar { m: k }
 }

@@ -30,8 +30,8 @@ control, wiped: 0 whole copies (8423 bytes of stack changed)
 | open_device | cipher key | 0 / 0 | 1 / 8 |
 | public_of_secret | private scalar, limbs | 0 / 0 | 1 / 4 |
 | public_of_secret | private scalar, Montgomery | 1 / 4 | 0 / 0 |
-| random_scalar | drawn scalar, bytes | 0 / 0 | 0 / 3 |
-| random_scalar | drawn scalar, limbs | 1 / 4 | 0 / 0 |
+| random_scalar | drawn scalar, bytes | 0 / 0 | 0 / 1 |
+| random_scalar | drawn scalar, limbs | 1 / 4 | 0 / 1 |
 | random_scalar | drawn scalar, Montgomery | 1 / 4 | 0 / 0 |
 | deal | k, limbs | 0 / 0 | 1 / 8 |
 | deal | k, Montgomery | 1 / 4 | 0 / 0 |
@@ -42,4 +42,4 @@ control, wiped: 0 whole copies (8423 bytes of stack changed)
 | sum | the sum, limbs | 1 / 4 | 1 / 4 |
 | interpolate | k, bytes | 0 / 0 | 0 / 4 |
 | interpolate | k, limbs | 1 / 4 | 1 / 5 |
-| interpolate | k, Montgomery | 0 / 4 | 0 / 0 |
+| interpolate | k, Montgomery | 0 / 3 | 0 / 0 |

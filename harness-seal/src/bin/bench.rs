@@ -65,4 +65,30 @@ fn main() {
     let shares = rust::deal(&sk, 2, &[1, 2, 3], &random).0.unwrap();
     row("interpolate, 2 shares", 5000, || drop(blood::interpolate(&shares[..66])), || drop(rust::interpolate(&shares[..66])));
     row("sum, 2 parts", 50000, || drop(blood::sum(&shares[1..65])), || drop(rust::sum(&shares[1..65])));
+    // The small operations again, 200 at a time inside each library: without
+    // the exports, the generators and the reading and writing of bytes.
+    let s = [&sk[..], &random[..32]].concat();
+    println!("\nInside the libraries:");
+    for (name, op, t, ids) in [
+        ("Scalar::random", 0, 2, &[1u8, 2][..]),
+        ("deal, 2 of 3", 1, 2, &[1, 2, 3]),
+        ("deal, 3 of 5", 1, 3, &[1, 2, 3, 4, 5]),
+        ("reshare_part, 2 of 3 to 2 of 4", 2, 2, &[1, 2, 3, 4]),
+        ("interpolate, 2 shares", 3, 2, &[1, 2]),
+        ("sum, 2 parts", 4, 2, &[1, 2]),
+    ] {
+        const N: u32 = 200;
+        let (b, r) = (blood::repeat(op, N, t, &s, ids), rust::repeat(op, N, t, &s, ids));
+        assert!(b.is_ok() && b == r, "{name}: the two sides differ");
+        let per = |f: &mut dyn FnMut()| batch(5, &mut || f()) / N as f64 * 1000.0;
+        let (mut tb, mut tr) = (vec![], vec![]);
+        for _ in 0..BATCHES {
+            tb.push(per(&mut || drop(blood::repeat(op, N, t, &s, ids))));
+            tr.push(per(&mut || drop(rust::repeat(op, N, t, &s, ids))));
+        }
+        tb.sort_by(f64::total_cmp);
+        tr.sort_by(f64::total_cmp);
+        let m = BATCHES / 2;
+        println!("| {name} (ns) | {:.1} | {:.1} | {:.2} | {:.1} | {:.1} | {:.2} |", tb[0], tr[0], tb[0] / tr[0], tb[m], tr[m], tb[m] / tr[m]);
+    }
 }

@@ -21,7 +21,7 @@ BROKEN = [
     ("reduce", "a random scalar not below n is reduced, not rejected",
      [(R, "if seal.p256.lt(x, seal.p256.FQ.m) == 1 {", "if true {")]),
     ("deal_order", "deal writes the shares in the members' order, not by id",
-     [(P, "for id in 1..256 {\n        if contains(members, id.to_u8()) {", "for at in 0..members.len() {\n        let id = members[at].to_u64()\n        if true {")]),
+     [(P, "        let id: u8 = 255\n        for i in 0..members.len() {\n            if members[i] > last && members[i] < id { id = members[i] }\n        }\n", "        let id = members[n]\n")]),
     ("x_sign", "open_with_x tries the even point only", [(S, "point[0] = (2 + i).to_u8()", "point[0] = 2")]),
     ("short_body", "a body shorter than a tag is Malformed, not Decrypt",
      [(S, "if body < TAG_LEN { fail .Decrypt }", "if body < TAG_LEN { fail .Malformed }")]),
@@ -39,6 +39,7 @@ BROKEN = [
        "let peer: [u8; 65] = [0; 65]\n    own_public.put_long(mut peer)\n    let probe: [u8; 32] = [0; 32]\n    let _ = Device.ecdh(peer, mut probe)\n    let ephemeral = ephemeral_of(sealed)?\n    ephemeral.put_long(mut peer)")]),
     ("lagrange", "the Lagrange denominator has the wrong sign",
      [(P, "seal.p256.msub(xj, xi, seal.p256.FQ)", "seal.p256.msub(xi, xj, seal.p256.FQ)")]),
+    ("one_inversion", "interpolate's one inversion is not taken apart rightly", [(P, "        inv = qmul(inv, dens[i])\n", "")]),
     ("dup_ids", "an id given twice is not refused",
      [(P, "if ids[i] == 0 || contains(ids[(i + 1)..ids.len()], ids[i]) { fail", "if ids[i] == 0 { fail")]),
     ("threshold", "deal takes a threshold above the number of members",
@@ -50,7 +51,7 @@ work = os.path.abspath(sys.argv[1])
 percent = sys.argv[2] if len(sys.argv) > 2 else "2"
 only = sys.argv[3:]
 todo = [b for b in BROKEN if not only or b[0] in only]
-env = dict(os.environ, PATH=os.path.expanduser("~/.blood/bin:") + os.environ["PATH"], BLOOD_TOOLCHAIN_AUTO="0", BLOOD_OFFLINE="1")
+env = dict(os.environ, PATH=os.path.expanduser("~/.blood/bin:") + os.environ["PATH"], BLOOD_TOOLCHAIN_AUTO="0", BLOOD_OFFLINE="1", CARGO_PROFILE_RELEASE_LTO="off")
 
 def run(cmd, cwd, **more):
     return subprocess.run(cmd, cwd=cwd, env=dict(env, **more), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -77,7 +78,7 @@ with ThreadPoolExecutor(4) as pool:
     built = {n: (e, t) for n, e, t in pool.map(build, todo)}
 
 wrong = 0
-target = os.path.join(ROOT, "target/m-seal")
+target = os.path.join(ROOT, "target/m-seal-broken")
 for name, what, _ in todo:
     err, own = built[name]
     if err:

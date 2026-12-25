@@ -141,6 +141,7 @@ pub mod blood {
         ) -> i64;
         fn vs_sum(p: *const u8, pl: usize, o: *mut u8, ol: usize) -> i64;
         fn vs_interpolate(s: *const u8, sl: usize, o: *mut u8, ol: usize) -> i64;
+        fn vs_repeat(op: i64, times: i64, t: i64, s: *const u8, sl: usize, ids: *const u8, il: usize, o: *mut u8, ol: usize) -> i64;
         fn blood_last_trap_code() -> i32;
     }
 
@@ -169,6 +170,11 @@ pub mod blood {
         let u = used.as_mut_ptr();
         let o = out(cap, |o, ol| f(o, ol, u));
         (o, u64::from_le_bytes(used))
+    }
+
+    /// For the benchmark: `op` `times` times inside the library.
+    pub fn repeat(op: i64, times: u32, t: u8, s: &[u8], ids: &[u8]) -> Out {
+        out(32, |o, ol| unsafe { vs_repeat(op, times as i64, t as i64, s.as_ptr(), s.len(), ids.as_ptr(), ids.len(), o, ol) })
     }
 
     pub fn public(b: &[u8]) -> Out {
@@ -335,6 +341,43 @@ pub mod rust {
 
     fn bytes(s: &Scalar) -> [u8; 32] {
         s.to_repr().into()
+    }
+
+    /// Hands out the same bytes at every call.
+    struct Same<'a>(&'a [u8]);
+
+    impl TryRng for Same<'_> {
+        type Error = Infallible;
+        fn try_next_u32(&mut self) -> Result<u32, Infallible> {
+            Ok(u32::from_le_bytes(self.0[..4].try_into().unwrap()))
+        }
+        fn try_next_u64(&mut self) -> Result<u64, Infallible> {
+            Ok(u64::from_le_bytes(self.0[..8].try_into().unwrap()))
+        }
+        fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Infallible> {
+            dst.copy_from_slice(&self.0[..dst.len()]);
+            Ok(())
+        }
+    }
+
+    impl TryCryptoRng for Same<'_> {}
+
+    /// For the benchmark: what blood/seal's `vs_repeat` does.
+    pub fn repeat(op: i64, times: u32, t: u8, s: &[u8], ids: &[u8]) -> Out {
+        let (a, b) = (scalar(&s[..32])?, scalar(&s[32..])?);
+        let mut two = [a, b];
+        let mut rng = Same(s);
+        for _ in 0..times {
+            let r = match op {
+                0 => Scalar::random(&mut rng),
+                1 => pq_share::deal(&two[0], t, ids, &mut rng).map_err(code)?[&ids[1]],
+                2 => pq_share::reshare_part(ids[0], &two[0], &ids[..2], t, ids, &mut rng).map_err(code)?[&ids[1]],
+                3 => pq_share::interpolate(&[(ids[0], two[0]), (ids[1], b)]).map_err(code)?,
+                _ => pq_share::sum(&two),
+            };
+            two[0] = std::hint::black_box(r);
+        }
+        Ok(bytes(&two[0]).to_vec())
     }
 
     /// The answer when the generator did not run dry.

@@ -47,35 +47,35 @@ blood open_secret 5000: ran; 4 places, 4 times
     branch at +0xb25 in seal_seal.times < seal_seal.seam.vs_open_secret < vs_open_secret < vs_seal::blood::open_secret
     branch at +0xb25 in seal_seal.times < seal_seal.seam.vs_open_secret < vs_open_secret < vs_seal::blood::open_secret
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.seam.vs_open_secret < vs_open_secret
-blood open_x 0: REFUSED; 6 places, 6 times
+blood open_x 0: ran; 6 places, 6 times
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_x
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_x
-blood open_x 32: REFUSED; 6 places, 6 times
+blood open_x 32: ran; 6 places, 6 times
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_x
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_x
-blood open_x 200: REFUSED; 6 places, 6 times
+blood open_x 200: ran; 6 places, 6 times
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_x
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_x
-blood open_x 1024: REFUSED; 6 places, 6 times
+blood open_x 1024: ran; 6 places, 6 times
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_x
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_x
-blood open_x 5000: REFUSED; 6 places, 6 times
+blood open_x 5000: ran; 6 places, 6 times
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.seam.vs_open_x < vs_open_x
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.seam.vs_open_x
@@ -112,35 +112,35 @@ blood open_shared 5000: ran; 5 places, 5 times
     branch at +0x29a in seal_seal.PublicKey.from_bytes < vs_open_shared < vs_seal::blood::open_shared < secrets::call
     branch at +0x320 in seal_seal.PublicKey.from_bytes < vs_open_shared < vs_seal::blood::open_shared < secrets::call
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < vs_open_shared < vs_seal::blood::open_shared
-blood open_device 0: REFUSED; 6 places, 6 times
+blood open_device 0: ran; 6 places, 6 times
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.open_with_device
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.open_with_device
-blood open_device 32: REFUSED; 6 places, 6 times
+blood open_device 32: ran; 6 places, 6 times
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.open_with_device
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.open_with_device
-blood open_device 200: REFUSED; 6 places, 6 times
+blood open_device 200: ran; 6 places, 6 times
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.open_with_device
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.open_with_device
-blood open_device 1024: REFUSED; 6 places, 6 times
+blood open_device 1024: ran; 6 places, 6 times
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.open_with_device
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.open_with_device
-blood open_device 5000: REFUSED; 6 places, 6 times
+blood open_device 5000: ran; 6 places, 6 times
     branch at +0x1f5 in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
     branch at +0x29a in seal_seal.PublicKey.from_bytes < seal_seal.open_with_x < seal_seal.open_with_device < vs_open_device
     branch at +0x124 in std.crypto.chacha20_poly1305_open_into < seal_seal.open_with_shared < seal_seal.open_with_x < seal_seal.open_with_device
@@ -205,7 +205,7 @@ rust seal_rejected 200: ran; 6 places, 7 times
     branch at +0xe9 in vulti_core::group::enc < vulti_core::seal::cipher < vs_seal::rust::seal < secrets::call
     branch at +0xe9 in vulti_core::group::enc < vs_seal::rust::seal < secrets::call < secrets::main
 rust open_secret 0: ran; 7 places, 7 times
-    branch at +0xee4 in secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(), < main
+    branch at +0xde0 in secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(), < main
     branch at +0x2fe in vulti_core::group::pk < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0x2fe in vulti_core::group::pk < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0xe9 in vulti_core::group::enc < vulti_core::seal::cipher < vulti_core::seal::open_with_shared < secrets::call
@@ -213,7 +213,7 @@ rust open_secret 0: ran; 7 places, 7 times
     branch at +0x705 in vulti_core::seal::open_with_shared < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0x802 in vulti_core::seal::open_with_shared < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
 rust open_secret 32: ran; 7 places, 7 times
-    branch at +0xee4 in secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(), < main
+    branch at +0xde0 in secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(), < main
     branch at +0x2fe in vulti_core::group::pk < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0x2fe in vulti_core::group::pk < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0xe9 in vulti_core::group::enc < vulti_core::seal::cipher < vulti_core::seal::open_with_shared < secrets::call
@@ -221,7 +221,7 @@ rust open_secret 32: ran; 7 places, 7 times
     branch at +0x705 in vulti_core::seal::open_with_shared < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0x802 in vulti_core::seal::open_with_shared < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
 rust open_secret 200: ran; 7 places, 7 times
-    branch at +0xee4 in secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(), < main
+    branch at +0xde0 in secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(), < main
     branch at +0x2fe in vulti_core::group::pk < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0x2fe in vulti_core::group::pk < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0xe9 in vulti_core::group::enc < vulti_core::seal::cipher < vulti_core::seal::open_with_shared < secrets::call
@@ -229,7 +229,7 @@ rust open_secret 200: ran; 7 places, 7 times
     branch at +0x705 in vulti_core::seal::open_with_shared < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0x802 in vulti_core::seal::open_with_shared < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
 rust open_secret 1024: ran; 7 places, 7 times
-    branch at +0xee4 in secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(), < main
+    branch at +0xde0 in secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(), < main
     branch at +0x2fe in vulti_core::group::pk < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0x2fe in vulti_core::group::pk < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0xe9 in vulti_core::group::enc < vulti_core::seal::cipher < vulti_core::seal::open_with_shared < secrets::call
@@ -237,7 +237,7 @@ rust open_secret 1024: ran; 7 places, 7 times
     branch at +0x705 in vulti_core::seal::open_with_shared < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0x802 in vulti_core::seal::open_with_shared < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
 rust open_secret 5000: ran; 7 places, 7 times
-    branch at +0xee4 in secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(), < main
+    branch at +0xde0 in secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(), < main
     branch at +0x2fe in vulti_core::group::pk < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0x2fe in vulti_core::group::pk < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0xe9 in vulti_core::group::enc < vulti_core::seal::cipher < vulti_core::seal::open_with_shared < secrets::call
@@ -289,51 +289,56 @@ rust open_x 5000: ran; 8 places, 8 times
     branch at +0xe9 in vulti_core::group::enc < vulti_core::seal::cipher < vulti_core::seal::open_with_shared < vulti_core::seal::open_with_x
     branch at +0x705 in vulti_core::seal::open_with_shared < vulti_core::seal::open_with_x < secrets::call < secrets::main
     branch at +0x802 in vulti_core::seal::open_with_shared < vulti_core::seal::open_with_x < secrets::call < secrets::main
-rust open_shared 0: ran; 9 places, 9 times
+rust open_shared 0: ran; 10 places, 10 times
     branch at +0x2e in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     address at +0x3b in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
-    branch at +0x20 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
-    branch at +0x32 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
+    branch at +0x1d in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
+    branch at +0x23 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
+    branch at +0x33 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
     branch at +0x113 in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0x136 in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0xe9 in vulti_core::group::enc < vulti_core::seal::cipher < vulti_core::seal::open_with_shared < secrets::call
     branch at +0x705 in vulti_core::seal::open_with_shared < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0x802 in vulti_core::seal::open_with_shared < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
-rust open_shared 32: ran; 9 places, 9 times
+rust open_shared 32: ran; 10 places, 10 times
     branch at +0x2e in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     address at +0x3b in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
-    branch at +0x20 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
-    branch at +0x32 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
+    branch at +0x1d in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
+    branch at +0x23 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
+    branch at +0x33 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
     branch at +0x113 in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0x136 in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0xe9 in vulti_core::group::enc < vulti_core::seal::cipher < vulti_core::seal::open_with_shared < secrets::call
     branch at +0x705 in vulti_core::seal::open_with_shared < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0x802 in vulti_core::seal::open_with_shared < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
-rust open_shared 200: ran; 9 places, 9 times
+rust open_shared 200: ran; 10 places, 10 times
     branch at +0x2e in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     address at +0x3b in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
-    branch at +0x20 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
-    branch at +0x32 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
+    branch at +0x1d in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
+    branch at +0x23 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
+    branch at +0x33 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
     branch at +0x113 in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0x136 in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0xe9 in vulti_core::group::enc < vulti_core::seal::cipher < vulti_core::seal::open_with_shared < secrets::call
     branch at +0x705 in vulti_core::seal::open_with_shared < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0x802 in vulti_core::seal::open_with_shared < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
-rust open_shared 1024: ran; 9 places, 9 times
+rust open_shared 1024: ran; 10 places, 10 times
     branch at +0x2e in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     address at +0x3b in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
-    branch at +0x20 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
-    branch at +0x32 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
+    branch at +0x1d in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
+    branch at +0x23 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
+    branch at +0x33 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
     branch at +0x113 in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0x136 in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0xe9 in vulti_core::group::enc < vulti_core::seal::cipher < vulti_core::seal::open_with_shared < secrets::call
     branch at +0x705 in vulti_core::seal::open_with_shared < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0x802 in vulti_core::seal::open_with_shared < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
-rust open_shared 5000: ran; 9 places, 9 times
+rust open_shared 5000: ran; 10 places, 10 times
     branch at +0x2e in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     address at +0x3b in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
-    branch at +0x20 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
-    branch at +0x32 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
+    branch at +0x1d in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
+    branch at +0x23 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
+    branch at +0x33 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point < <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main
     branch at +0x113 in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0x136 in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     branch at +0xe9 in vulti_core::group::enc < vulti_core::seal::cipher < vulti_core::seal::open_with_shared < secrets::call
@@ -390,13 +395,13 @@ rust public_of_secret 200: ran; 4 places, 4 times
     branch at +0x93a in vs_seal::rust::public_of_secret < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
     address at +0x947 in vs_seal::rust::public_of_secret < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
 rust random_scalar 200: ran; 1 places, 1 times
-    branch at +0x1fa in secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(), < main
+    branch at +0x104 in <p256::arithmetic::scalar::Scalar as ff::Field>::try_random::<vs_seal::rust::Given> < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
 rust deal 200: ran; 2 places, 2 times
     branch at +0x10c in vs_seal::rust::deal < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
-    branch at +0x1c8 in vulti_core::pq_share::deal::<vs_seal::rust::Given> < vs_seal::rust::deal < secrets::call < secrets::main
+    branch at +0x104 in <p256::arithmetic::scalar::Scalar as ff::Field>::try_random::<vs_seal::rust::Given> < vulti_core::pq_share::deal::<vs_seal::rust::Given> < vs_seal::rust::deal < secrets::call
 rust reshare_part 200: ran; 2 places, 2 times
-    branch at +0x60b in secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(), < main
-    branch at +0x1c8 in vulti_core::pq_share::deal::<vs_seal::rust::Given> < secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(),
+    branch at +0x55b in secrets::call < secrets::main < std::sys::backtrace::__rust_begin_short_backtrace::<fn(), < main
+    branch at +0x104 in <p256::arithmetic::scalar::Scalar as ff::Field>::try_random::<vs_seal::rust::Given> < vulti_core::pq_share::deal::<vs_seal::rust::Given> < secrets::call < secrets::main
 rust sum 200: ran; 2 places, 2 times
     branch at +0x105 in vs_seal::rust::scalar < vs_seal::rust::sum < secrets::call < secrets::main
     branch at +0x105 in vs_seal::rust::scalar < vs_seal::rust::sum < secrets::call < secrets::main
@@ -415,6 +420,7 @@ Distinct places:
   blood: branch at +0xb25 in seal_seal.times  [open_secret, public_of_secret, seal, seal_rejected]
   rust: address at +0x3b in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes  [open_shared]
   rust: address at +0x947 in vs_seal::rust::public_of_secret  [public_of_secret]
+  rust: branch at +0x104 in <p256::arithmetic::scalar::Scalar as ff::Field>::try_random::<vs_seal::rust::Given>  [deal, random_scalar, reshare_part]
   rust: branch at +0x105 in vs_seal::rust::scalar  [interpolate, sum]
   rust: branch at +0x10c in vs_seal::rust::deal  [deal]
   rust: branch at +0x113 in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes  [open_shared]
@@ -422,16 +428,15 @@ Distinct places:
   rust: branch at +0x136 in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes  [open_shared]
   rust: branch at +0x184 in vs_seal::rust::public_of_secret  [public_of_secret]
   rust: branch at +0x1bc in vs_seal::rust::seal  [seal, seal_rejected]
-  rust: branch at +0x1c8 in vulti_core::pq_share::deal::<vs_seal::rust::Given>  [deal, reshare_part]
-  rust: branch at +0x1fa in secrets::call  [random_scalar]
-  rust: branch at +0x20 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point  [open_shared]
+  rust: branch at +0x1d in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point  [open_shared]
+  rust: branch at +0x23 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point  [open_shared]
   rust: branch at +0x2e in <elliptic_curve::public_key::PublicKey<p256::NistP256>>::from_sec1_bytes  [open_shared]
   rust: branch at +0x2fe in vulti_core::group::pk  [open_secret, seal, seal_rejected]
-  rust: branch at +0x32 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point  [open_shared]
-  rust: branch at +0x60b in secrets::call  [reshare_part]
+  rust: branch at +0x33 in <primeorder::affine::AffinePoint<p256::NistP256> as elliptic_curve::sec1::FromSec1Point<p256::NistP256>>::from_sec1_point  [open_shared]
+  rust: branch at +0x55b in secrets::call  [reshare_part]
   rust: branch at +0x705 in vulti_core::seal::open_with_shared  [open_device, open_secret, open_shared, open_x]
   rust: branch at +0x802 in vulti_core::seal::open_with_shared  [open_device, open_secret, open_shared, open_x]
   rust: branch at +0x93a in vs_seal::rust::public_of_secret  [public_of_secret]
   rust: branch at +0xb9e in vulti_core::group::dec  [open_device, open_x]
+  rust: branch at +0xde0 in secrets::call  [open_secret]
   rust: branch at +0xe9 in vulti_core::group::enc  [open_device, open_secret, open_shared, open_x, seal, seal_rejected]
-  rust: branch at +0xee4 in secrets::call  [open_secret]

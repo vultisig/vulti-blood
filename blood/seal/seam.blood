@@ -312,3 +312,46 @@ pub fn vs_interpolate(shares: [u8], mut out: [u8]) -> i64 {
     for i in 0..300 { ss[i].value.wipe() }
     r
 }
+
+/// FOR THE BENCHMARK: hands out the same bytes at every call.
+layer Same(bytes: [u8]): seal.Vc {
+    fn entropy(mut buf: [u8]) -> i32 {
+        let _ = std.slice.copy_bytes(mut buf, bytes[0..buf.len()])
+        0
+    }
+}
+
+/// FOR THE BENCHMARK: one operation `times` times, so that neither the
+/// export nor the generator of the harness (which makes a shared cell) is in
+/// its time. `op` 0: random_scalar; 1: deal to `ids`; 2: reshare_part by
+/// ids[0], for participants ids[0..2], to `ids`; 3: interpolate two shares
+/// of `ids`; 4: sum of two. `s` is two scalars of 32 bytes; `out` 32 bytes
+/// that depend on every result.
+@export("vs_repeat")
+pub fn vs_repeat(op: i64, times: i64, threshold: i64, s: [u8], ids: [u8], mut out: [u8]) -> i64 {
+    if s.len() != 64 || out.len() != 32 || ids.len() < 2 || ids.len() > 5 || threshold < 2 || threshold > 5 { return BAD_ARG }
+    let t = threshold.to_u8()
+    try {
+        let a = seal.Scalar.from_bytes(s[0..32])?
+        let b = seal.Scalar.from_bytes(s[32..64])?
+        let two: [seal.Scalar; 2] = [a, b]
+        let shares: [seal.Share; 5] = [seal.Share { id: 0, value: seal.Scalar.zero() }; 5]
+        let given: [seal.Share; 2] = [seal.Share { id: ids[0], value: a }, seal.Share { id: ids[1], value: b }]
+        provide { Same(s) } {
+            for _ in 0..times {
+                let r = if op == 0 { seal.random_scalar()? } else if op == 1 {
+                    let _ = seal.deal(two[0], t, ids, mut shares[0..ids.len()])?
+                    shares[1].value
+                } else if op == 2 {
+                    let _ = seal.reshare_part(ids[0], two[0], ids[0..2], t, ids, mut shares[0..ids.len()])?
+                    shares[1].value
+                } else if op == 3 { seal.interpolate(given)? } else { seal.sum(two) }
+                // The next one starts from this one's answer.
+                two[0] = r
+                given[0] = seal.Share { id: ids[0], value: r }
+            }
+        }
+        two[0].to_bytes(mut out)
+        32
+    } catch { e => code(e) }
+}
