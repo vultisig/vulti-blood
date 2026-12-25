@@ -77,8 +77,9 @@ reviewed it.
 | `harness-shares/` | about 2,000 | reference, tests, checks, speed |
 
 Copies: `blood/p256`, `p384` (with the scalar type and point equality added
-for this), `frost` (field, scalar, edwards), and `sjson` with
-`harness-passkey/sjson-passed-over.patch`.
+for this), `frost` (field, scalar, edwards), and `sjson`. A stored or sent
+form is read with `Doc.parse` (serde's `from_slice`), as the core's callers
+read them.
 
 Kept exactly, each a case of its own: the constant is drawn before the
 dealer's id and the threshold are looked at; the order of every check; the
@@ -121,8 +122,9 @@ quarter of these):
 `blood/sjson` refuses a member serde does not know when its text is not
 UTF-8; Rust passes over it. Another session found this in the passkey port.
 The tests here did not try it. Now they do: 56 of 10,304 cases on Ed25519
-differed with the unpatched reader, none with the patch. The source,
-`blood/sjson`, still has the fault.
+differed with the old reader, none with the mended one. The source,
+`blood/sjson`, has since been mended too (`sjson-utf8.md`), and this package's
+copy is again the source as it is.
 
 **Broken copies**, each on 2% of the cases (mismatches of comparisons):
 

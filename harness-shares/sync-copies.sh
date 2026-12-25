@@ -16,9 +16,6 @@ copy() {
     src=$1; dst=blood/shares/$2; shift 2
     { echo "// A COPY of $src (harness-shares/sync-copies.sh): edit there."
       sed "$@" "$src"; } > "$dst.new"
-    # The JSON reader's source refuses a text serde only passes over when it
-    # is no UTF-8; the patch is the passkey port's (reports/crypto/passkey.md).
-    if [ "$dst" = blood/shares/sjson.blood ]; then patch -s "$dst.new" harness-passkey/sjson-passed-over.patch; fi
     if [ "$check" = --check ]; then
         cmp -s "$dst.new" "$dst" || { echo "sync-copies: $dst is not a copy of $src" >&2; bad=1; }
         rm "$dst.new"
