@@ -112,35 +112,60 @@ line a user edited by hand is refused by the SSH agent until corrected; the item
 
 ## For the owner
 
-Nothing here was changed. Each is as both apps have it, or as each has it.
+Five decisions. Nothing here is coded. All five behaviours are in the released apps (read in `v26.6`), so a fix goes in the
+core **and** in the old Swift and Kotlin, which release builds still run. 1 and 2 were also run against the core.
 
-1. **An imported code can be lost, silently** (both apps). Where a code must be placed by hand, two codes can be given the
-   same login, or a login that another code goes onto by itself. Both are then saved onto it, and the second replaces the
-   first; the sheet counts both as imported. The core's own rule says "two codes are never put on one login", but the choice
-   made by hand is not held to it. Fix: in `code_import::actions`, a login that has been given a code is no longer free, so the
-   second goes onto a new login. About three lines. Recommended.
-2. **The picker shows a login that is not used** (both apps). For a code to be placed by hand the first login that fits is
-   shown as if chosen; if the user does not touch it, the code goes onto a new login. Fix: show "New login" until one is
-   picked. Recommended.
-3. **A row with only a username is dropped as "empty"** (importer). `Planner::add` counts a row as unusable when it has no
-   site, password, notes or code; the username is not looked at. Fix: ask for an empty username too. Such a row would become a
-   login with that username and no site or password. The sheet would show one more under **New**, listed by its username, and
-   one fewer under **Empty rows skipped**. The same file imported again counts it under **Already in Vulti**: `key` already
-   takes the username. Side effect: a file whose rows have only usernames no longer says there is nothing in it. Recommended.
-4. **A repeated login's other notes or 2FA code are dropped** (importer). Two rows with the same site, username and password
-   are one login; the later row's notes and code are not looked at, and it counts under **Repeated in the file** (or **Already
-   in Vulti**, against a login already there).
-   - In the file: add the later row's notes under the first's unless they are there already; take its code if the first has
-     none, else keep the setup text in the notes, as a second code in one row is kept today. The sheet would show the same
-     counts, and one new line, for example "Notes or codes added from repeated rows: 2". That text needs translating.
-   - Already in the vault: an import only adds logins today, so this would change a stored one. Rather leave it, and say so:
-     "Already in Vulti, with other notes or codes: 1". Recommended: the first now, the second as a line only.
-5. **A new login's site from a code's issuer**: guess `github.com` from "GitHub" (Mac, iPhone) or leave it empty (Android,
-   desktop)? A wrong guess is a login offered on a site that is not the user's. A missing one is a login that is never
-   offered. It is one argument now (`guess`). The core's `plan` gives a third answer (the site only when the issuer is one),
-   which is Android's. Recommended: leave it empty everywhere, as a wrong site is worse for a password manager.
-6. **A name in a joining message** is cleaned on Mac and iPhone; in Kotlin's `Engine.kt` (about lines 1497 to 1529, 2759, 2791
-   and 2887) a few places only check that it is not blank, so a peer's name of any length is kept. By reading; not changed.
+### 1. A second imported code silently replaces the first: do this one first
+
+**Today.** When the user places codes by hand, two codes can go to one login. Both are saved onto it, the second over the
+first, and the sheet says both were imported. It also happens with one hand-placed code, if another code goes to the same login
+by itself. Whoever then deletes their old authenticator app can be locked out of that account.
+**Run** (two GitHub logins, `jo` and `al`): both codes by hand onto `jo` gives `[Attach("jo"), Attach("jo")]`; one by hand onto
+`jo`, and `jo`'s own code after it, gives the same.
+**Choices.** (a) One code a login: any further code goes onto a new login. (b) Refuse Import until the user has moved one.
+**Recommendation: (a).** Nothing is lost and nothing is asked. A login that a code goes to by itself is set aside first, so the
+code that surely belongs there gets it, whatever the order; hand-placed codes then take what is free. A few lines in
+`code_import::actions`, the same in `CodeImport.kt` and `PasswordImport.swift`.
+
+### 2. The sheet shows a login that will not be used
+
+**Today.** For a code to be placed by hand, the picker shows the first login that fits as if it were chosen. If the user does not
+touch it, the code goes onto a **new** login: the screen says one thing, Import does another.
+**Choices.** (a) Show "New login" until the user picks. (b) Keep what is shown, and use it.
+**Recommendation: (a).** The app could not tell which login is right; that is why it asks. (b) would put codes on a guess, and
+with 1 unfixed would lose some. A line in `ImportViews.swift` and in `CodeImportScreen.kt`. The picker also offers logins that have
+a code already; picking one gives a new login too. Leave those out of the list at the same time.
+
+### 3. A row with only a username is dropped as "empty"
+
+**Today.** The importer counts a row with no site, password, notes or code under "Empty rows skipped", even if it has a username.
+**Choices.** (a) Import it as a login with that username only. (b) Leave it, and call the line something other than "empty".
+**Recommendation: (a).** An import should not lose what the user had, and an extra login is easy to delete. Importing the file again
+finds it under "Already in Vulti", as the username is part of what is compared. Side effect: a file with nothing but usernames no
+longer says there is nothing in it.
+
+### 4. A repeated login's other notes and code are dropped
+
+**Today.** Two rows with the same site, username and password become one login. The later row's notes and 2FA code are not looked
+at; the sheet says only "Repeated in the file", or "Already in Vulti".
+**Choices.** (a) Within the file, merge: add the later notes unless they are there already; take its code if the first has none, else
+keep its setup text in the notes, as a second code in one row is kept today. (b) Only say how many had something different.
+**Recommendation: (a) within the file, (b) for a login already in the vault.** An import only adds logins today, and should not
+start changing stored ones. Two new lines on the sheet, to translate: "Notes or codes added from repeated rows: 2" and "Already in
+Vulti, with other notes or codes: 1".
+
+### 5. Guessing a new login's site from a code's issuer
+
+**Today.** For a code issued by "GitHub", Mac and iPhone make a login for `github.com`; Android and the desktop leave the site
+empty. An issuer that is itself an address is used everywhere.
+**Choices.** (a) Empty everywhere. (b) Guess everywhere. (c) Leave them different.
+**Recommendation: (a).** The guess is the name with ".com" after it, so it can name somebody else's site ("Acme Bank" gives
+`acmebank.com`), and the login would then be offered there. The cost: on Mac and iPhone such a login is not offered on its site
+until the user fills the site in. It is one argument (`guess`) in the core, and the old Swift needs the same.
+
+**Not a decision, a finding by reading:** a name in a joining message is cleaned on Mac and iPhone; in Kotlin's `Engine.kt` (about
+lines 1497 to 1529, 2759, 2791 and 2887) a few places only check that it is not blank, so a peer's name of any length is kept.
+Not changed.
 
 ## Suites
 
