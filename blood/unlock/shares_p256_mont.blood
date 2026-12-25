@@ -4,17 +4,16 @@
 //
 // Integers modulo an odd prime of N 64-bit limbs, in Montgomery form. One
 // set of functions serves both the field of the curve (mod p) and its
-// scalars (mod n): the modulus is a parameter. Nothing here knows P-256 but
-// `N` and `BYTES` (params.blood has the numbers); for P-384 they are 6 and
-// 48.
+// scalars (mod n): the modulus is a parameter (params.blood has the numbers).
 //
 // Constant time: every function is straight-line limb arithmetic with
-// carries, and chooses with masks. The loops and indices count limbs. The
-// exception is `mpow`, which branches on the bits of its EXPONENT: it is
-// private and only ever given the fixed public exponents of params.blood
-// (m - 2, (p + 1) / 4, (p - 3) / 4), never a secret. `@overflow(wrap)` is on
+// carries, and chooses with masks. The loops and indices count limbs, bits
+// or the squarings of a fixed power. `@overflow(wrap)` is on
 // everything for the same reason as in blood/mlkem: checked arithmetic puts
 // a trap branch after each operation, on a value computed from secrets.
+//
+// The functions named `fp_` are for p alone and depend on its shape, those
+// named `fq_` are for n alone; the others take the modulus.
 namespace unlock.shares.p256
 
 /// [u64; 4] of a number: little-endian, 64 bits each.
@@ -34,8 +33,10 @@ pub const BYTES: u64 = 32
     r2: [u64; 4],
     /// R mod m: one, in Montgomery form
     one: [u64; 4],
-    /// m - 2: the exponent that inverts
-    m2: [u64; 4],
+    /// m and R^2 mod m in limbs of 62 bits, and m^-1 mod 2^62, for `minv`
+    m62: [u64; 5],
+    r2_62: [u64; 5],
+    inv62: u64,
 }
 
 /// acc + x * y + c as (low, high). It cannot overflow two words.
@@ -152,41 +153,150 @@ pub fn mneg(a: [u64; 4], md: Modulus) -> [u64; 4] {
     msub(z, a, md)
 }
 
-/// a * b / R mod m (Montgomery, coarsely integrated operand scanning), for
-/// b < m and any a: the product of two numbers in Montgomery form, in
-/// Montgomery form.
+pub fn msqr(a: [u64; 4], md: Modulus) -> [u64; 4] { mmul(a, a, md) }
+
+/// The eight limbs of a product, divided by 2^256 mod p: `mmul`'s reduction
+/// for p alone. As p = 2^256 - 2^224 + 2^192 + 2^96 - 1 has -p^-1 = 1 mod
+/// 2^64, each step's multiple of p is the lowest limb itself, and adding it
+/// is two shifts and one multiplication. The low half is folded first (it
+/// stays below 2^256), then added to the high half.
+@inline(always)
 @overflow(wrap)
-pub fn mmul(a: [u64; 4], b: [u64; 4], md: Modulus) -> [u64; 4] {
-    let t: [u64; 4] = [0; 4]
-    // The limb above t.
-    let top: u64 = 0
-    for i in 0..N {
-        let ai = a[i]
-        let c: u64 = 0
-        for j in 0..N {
-            let (lo, hi) = mac(t[j], ai, b[j], c)
-            t[j] = lo
-            c = hi
-        }
-        let (s, k1) = std.u64.carrying_add(top, c, false)
-        let q = t[0] * md.n0
-        let (_, c0) = mac(t[0], q, md.m[0], 0)
-        c = c0
-        for j in 1..N {
-            let (lo, hi) = mac(t[j], q, md.m[j], c)
-            t[j - 1] = lo
-            c = hi
-        }
-        let (s2, k2) = std.u64.carrying_add(s, c, false)
-        t[N - 1] = s2
-        let (k, _) = std.u64.carrying_add(0, 0, k1)
-        let (kk, _) = std.u64.carrying_add(k, 0, k2)
-        top = kk
-    }
-    reduce_once(t, top, md)
+fn fp_reduce(l0: u64, l1: u64, l2: u64, l3: u64, h0: u64, h1: u64, h2: u64, h3: u64) -> [u64; 4] {
+    let (a0, a1, a2, a3) = fp_fold(l0, l1, l2, l3)
+    let (b0, b1, b2, b3) = fp_fold(a0, a1, a2, a3)
+    let (c0, c1, c2, c3) = fp_fold(b0, b1, b2, b3)
+    let (d0, d1, d2, d3) = fp_fold(c0, c1, c2, c3)
+    let (r0, k0) = std.u64.carrying_add(h0, d0, false)
+    let (r1, k1) = std.u64.carrying_add(h1, d1, k0)
+    let (r2, k2) = std.u64.carrying_add(h2, d2, k1)
+    let (r3, k3) = std.u64.carrying_add(h3, d3, k2)
+    let (top, _) = std.u64.carrying_add(0, 0, k3)
+    reduce_once([r0, r1, r2, r3], top, FP)
 }
 
-pub fn msqr(a: [u64; 4], md: Modulus) -> [u64; 4] { mmul(a, a, md) }
+/// (t + t0 p) / 2^64 for the four limbs t.
+@inline(always)
+@overflow(wrap)
+fn fp_fold(t0: u64, t1: u64, t2: u64, t3: u64) -> (u64, u64, u64, u64) {
+    let w = std.u64.mul_wide(t0, 0xffffffff00000001)
+    let (r0, k0) = std.u64.carrying_add(t1, t0 << 32, false)
+    let (r1, k1) = std.u64.carrying_add(t2, t0 >> 32, k0)
+    let (r2, k2) = std.u64.carrying_add(t3, w.lo, k1)
+    let (r3, _) = std.u64.carrying_add(w.hi, 0, k2)
+    (r0, r1, r2, r3)
+}
+
+/// The eight limbs of a b.
+@inline(always)
+@overflow(wrap)
+fn wide_mul(a: [u64; 4], b: [u64; 4]) -> (u64, u64, u64, u64, u64, u64, u64, u64) {
+    let a0 = a[0]
+    let a1 = a[1]
+    let a2 = a[2]
+    let a3 = a[3]
+    let b0 = b[0]
+    let b1 = b[1]
+    let b2 = b[2]
+    let b3 = b[3]
+    let (r0, c0) = mac(0, a0, b0, 0)
+    let (s1, c1) = mac(0, a0, b1, c0)
+    let (s2, c2) = mac(0, a0, b2, c1)
+    let (s3, s4) = mac(0, a0, b3, c2)
+    let (r1, d0) = mac(s1, a1, b0, 0)
+    let (t2, d1) = mac(s2, a1, b1, d0)
+    let (t3, d2) = mac(s3, a1, b2, d1)
+    let (t4, t5) = mac(s4, a1, b3, d2)
+    let (r2, e0) = mac(t2, a2, b0, 0)
+    let (u3, e1) = mac(t3, a2, b1, e0)
+    let (u4, e2) = mac(t4, a2, b2, e1)
+    let (u5, u6) = mac(t5, a2, b3, e2)
+    let (r3, f0) = mac(u3, a3, b0, 0)
+    let (r4, f1) = mac(u4, a3, b1, f0)
+    let (r5, f2) = mac(u5, a3, b2, f1)
+    let (r6, r7) = mac(u6, a3, b3, f2)
+    (r0, r1, r2, r3, r4, r5, r6, r7)
+}
+
+/// The eight limbs of a^2: the products of two different limbs once, doubled.
+@inline(always)
+@overflow(wrap)
+fn wide_sqr(a: [u64; 4]) -> (u64, u64, u64, u64, u64, u64, u64, u64) {
+    let a0 = a[0]
+    let a1 = a[1]
+    let a2 = a[2]
+    let a3 = a[3]
+    let (s1, c1) = mac(0, a0, a1, 0)
+    let (s2, c2) = mac(0, a0, a2, c1)
+    let (s3, s4) = mac(0, a0, a3, c2)
+    let (t3, d3) = mac(s3, a1, a2, 0)
+    let (t4, t5) = mac(s4, a1, a3, d3)
+    let (u5, u6) = mac(t5, a2, a3, 0)
+    let q0 = std.u64.mul_wide(a0, a0)
+    let q1 = std.u64.mul_wide(a1, a1)
+    let q2 = std.u64.mul_wide(a2, a2)
+    let q3 = std.u64.mul_wide(a3, a3)
+    let (r1, k1) = std.u64.carrying_add(s1 << 1, q0.hi, false)
+    let (r2, k2) = std.u64.carrying_add((s2 << 1) | (s1 >> 63), q1.lo, k1)
+    let (r3, k3) = std.u64.carrying_add((t3 << 1) | (s2 >> 63), q1.hi, k2)
+    let (r4, k4) = std.u64.carrying_add((t4 << 1) | (t3 >> 63), q2.lo, k3)
+    let (r5, k5) = std.u64.carrying_add((u5 << 1) | (t4 >> 63), q2.hi, k4)
+    let (r6, k6) = std.u64.carrying_add((u6 << 1) | (u5 >> 63), q3.lo, k5)
+    let (r7, _) = std.u64.carrying_add(u6 >> 63, q3.hi, k6)
+    (q0.lo, r1, r2, r3, r4, r5, r6, r7)
+}
+
+/// `mmul` for p.
+@inline(never)
+pub fn fp_mul(a: [u64; 4], b: [u64; 4]) -> [u64; 4] {
+    let (l0, l1, l2, l3, h0, h1, h2, h3) = wide_mul(a, b)
+    fp_reduce(l0, l1, l2, l3, h0, h1, h2, h3)
+}
+
+/// `fp_mul(a, a)`.
+@inline(never)
+pub fn fp_sqr(a: [u64; 4]) -> [u64; 4] {
+    let (l0, l1, l2, l3, h0, h1, h2, h3) = wide_sqr(a)
+    fp_reduce(l0, l1, l2, l3, h0, h1, h2, h3)
+}
+
+/// (t + q m) / 2^64 for the four limbs t, q being what clears the lowest.
+@inline(always)
+@overflow(wrap)
+fn fold(t0: u64, t1: u64, t2: u64, t3: u64, md: Modulus) -> (u64, u64, u64, u64) {
+    let q = t0 * md.n0
+    let (_, c0) = mac(t0, q, md.m[0], 0)
+    let (r0, c1) = mac(t1, q, md.m[1], c0)
+    let (r1, c2) = mac(t2, q, md.m[2], c1)
+    let (r2, r3) = mac(t3, q, md.m[3], c2)
+    (r0, r1, r2, r3)
+}
+
+/// a * b / R mod m (Montgomery), for b < m and any a: the product of two
+/// numbers in Montgomery form, in Montgomery form.
+@inline(always)
+@overflow(wrap)
+fn mont_mul(a: [u64; 4], b: [u64; 4], md: Modulus) -> [u64; 4] {
+    let (l0, l1, l2, l3, h0, h1, h2, h3) = wide_mul(a, b)
+    let (a0, a1, a2, a3) = fold(l0, l1, l2, l3, md)
+    let (b0, b1, b2, b3) = fold(a0, a1, a2, a3, md)
+    let (c0, c1, c2, c3) = fold(b0, b1, b2, b3, md)
+    let (d0, d1, d2, d3) = fold(c0, c1, c2, c3, md)
+    let (r0, k0) = std.u64.carrying_add(h0, d0, false)
+    let (r1, k1) = std.u64.carrying_add(h1, d1, k0)
+    let (r2, k2) = std.u64.carrying_add(h2, d2, k1)
+    let (r3, k3) = std.u64.carrying_add(h3, d3, k2)
+    let (top, _) = std.u64.carrying_add(0, 0, k3)
+    reduce_once([r0, r1, r2, r3], top, md)
+}
+
+/// `mont_mul` for either modulus.
+@inline(never)
+pub fn mmul(a: [u64; 4], b: [u64; 4], md: Modulus) -> [u64; 4] { mont_mul(a, b, md) }
+
+/// `mmul` for n: a b / 2^256 mod n, for b < n and any a.
+@inline(never)
+pub fn fq_mul(a: [u64; 4], b: [u64; 4]) -> [u64; 4] { mont_mul(a, b, FQ) }
 
 /// Into Montgomery form: a R mod m, for any a below R.
 pub fn to_mont(a: [u64; 4], md: Modulus) -> [u64; 4] { mmul(a, md.r2, md) }
@@ -198,25 +308,257 @@ pub fn from_mont(a: [u64; 4], md: Modulus) -> [u64; 4] {
     mmul(a, one, md)
 }
 
-/// a^e. VARIABLE TIME IN e: `e` is one of the public exponents of
-/// params.blood, never a secret. In `a` it is constant time.
-fn mpow(a: [u64; 4], e: [u64; 4], md: Modulus) -> [u64; 4] {
-    let r = md.one
-    for k in 0..N {
-        let w = e[N - 1 - k]
-        for s in 0..64 {
-            r = msqr(r, md)
-            if (w >> (63 - s)) & 1 == 1 { r = mmul(r, a, md) }
-        }
+// ---------------------------------------------------------------- inversion
+//
+// Bernstein and Yang's division steps ("Fast constant-time gcd computation
+// and modular inversion", 2019), as crypto-bigint does it for the `p256`
+// crate (modular/safegcd.rs) and in the arrangement of libsecp256k1
+// (modinv64): a fixed number of steps, 60 at a time on the lowest limbs
+// alone, then the whole numbers times the 2x2 matrix of those steps.
+//
+// The crate takes 591 steps of the same kind (its bound for any number of 256
+// bits); this takes 600. Steps after the end change nothing.
+//
+// Signed numbers of 5 limbs of 62 bits, all but the top one not negative,
+// kept as u64 in two's complement. No branch, index or shift count depends on
+// a value. The masks made of a sign are hidden from the optimiser: without
+// that it turned two of them, at the end of `minv`, into branches.
+
+const M62: u64 = 0x3fffffffffffffff
+
+/// x >> n with the sign, for the two's complement in x.
+@inline(always)
+fn sar(x: u64, n: i64) -> u64 { (x.to_i64() >> n).to_u64() }
+
+/// All ones if the two's complement in x is below zero.
+@inline(always)
+fn sign_of(x: u64) -> u64 { (x.to_i64() >> 63).to_u64() }
+
+/// (hi, lo) + x y, for x signed and y signed.
+@inline(always)
+@overflow(wrap)
+fn smac(lo: u64, hi: u64, x: u64, y: u64) -> (u64, u64) {
+    let w = std.u64.mul_wide(x, y)
+    let h = w.hi - (sign_of(x) & y) - (sign_of(y) & x)
+    let (l, c) = std.u64.carrying_add(lo, w.lo, false)
+    let (r, _) = std.u64.carrying_add(hi, h, c)
+    (l, r)
+}
+
+/// (hi, lo) + x y, for x signed and y a limb that is not negative.
+@inline(always)
+@overflow(wrap)
+fn umac(lo: u64, hi: u64, x: u64, y: u64) -> (u64, u64) {
+    let w = std.u64.mul_wide(x, y)
+    let h = w.hi - (sign_of(x) & y)
+    let (l, c) = std.u64.carrying_add(lo, w.lo, false)
+    let (r, _) = std.u64.carrying_add(hi, h, c)
+    (l, r)
+}
+
+/// The matrix of 60 steps, times 2^62, and the counter after them.
+@derive(Copy) struct Steps { zeta: u64, u: u64, v: u64, q: u64, r: u64 }
+
+@inline(never)
+@overflow(wrap)
+fn divsteps(zeta0: u64, f0: u64, g0: u64) -> Steps {
+    let zeta = zeta0
+    let f = f0
+    let g = g0
+    let u: u64 = 4
+    let v: u64 = 0
+    let q: u64 = 0
+    let r: u64 = 4
+    for _ in 0..60 {
+        // Hidden from the optimiser, as the answer of `lt`.
+        let neg = sign_of(zeta).black_box()
+        let odd = (0 - (g & 1)).black_box()
+        g = g + (((f ^ neg) - neg) & odd)
+        q = q + (((u ^ neg) - neg) & odd)
+        r = r + (((v ^ neg) - neg) & odd)
+        let swap = neg & odd
+        zeta = (zeta ^ swap) - 1
+        f = f + (g & swap)
+        u = (u + (q & swap)) << 1
+        v = (v + (r & swap)) << 1
+        g = g >> 1
     }
+    Steps { zeta: zeta, u: u, v: v, q: q, r: r }
+}
+
+/// (f, g) <- (u f + v g, q f + r g) / 2^62: exact.
+@inline(always)
+@overflow(wrap)
+fn update_fg(mut f: [u64; 5], mut g: [u64; 5], t: Steps) {
+    let f0 = f[0]
+    let g0 = g[0]
+    let (al, ah) = umac(0, 0, t.u, f0)
+    let (bl, bh) = umac(al, ah, t.v, g0)
+    let (cl, ch) = umac(0, 0, t.q, f0)
+    let (dl, dh) = umac(cl, ch, t.r, g0)
+    let fl = (bl >> 62) | (bh << 2)
+    let fh = sar(bh, 62)
+    let gl = (dl >> 62) | (dh << 2)
+    let gh = sar(dh, 62)
+    for i in 1..5 {
+        let fi = f[i]
+        let gi = g[i]
+        let (a1, a2) = smac(fl, fh, t.u, fi)
+        let (b1, b2) = smac(a1, a2, t.v, gi)
+        let (c1, c2) = smac(gl, gh, t.q, fi)
+        let (d1, d2) = smac(c1, c2, t.r, gi)
+        f[i - 1] = b1 & M62
+        g[i - 1] = d1 & M62
+        fl = (b1 >> 62) | (b2 << 2)
+        fh = sar(b2, 62)
+        gl = (d1 >> 62) | (d2 << 2)
+        gh = sar(d2, 62)
+    }
+    f[4] = fl
+    g[4] = gl
+}
+
+/// (d, e) <- (u d + v e, q d + r e) / 2^62 mod m, both kept in (-2m, m).
+@inline(always)
+@overflow(wrap)
+fn update_de(mut d: [u64; 5], mut e: [u64; 5], t: Steps, md: Modulus) {
+    let sd = sign_of(d[4]).black_box()
+    let se = sign_of(e[4]).black_box()
+    let kd = (t.u & sd) + (t.v & se)
+    let ke = (t.q & sd) + (t.r & se)
+    let d0 = d[0]
+    let e0 = e[0]
+    let (al, ah) = umac(0, 0, t.u, d0)
+    let (bl, bh) = umac(al, ah, t.v, e0)
+    let (cl, ch) = umac(0, 0, t.q, d0)
+    let (dl, dh) = umac(cl, ch, t.r, e0)
+    // What multiple of m clears the lowest 62 bits.
+    kd = kd - ((md.inv62 * bl + kd) & M62)
+    ke = ke - ((md.inv62 * dl + ke) & M62)
+    let (x1, x2) = umac(bl, bh, kd, md.m62[0])
+    let (y1, y2) = umac(dl, dh, ke, md.m62[0])
+    let xl = (x1 >> 62) | (x2 << 2)
+    let xh = sar(x2, 62)
+    let yl = (y1 >> 62) | (y2 << 2)
+    let yh = sar(y2, 62)
+    for i in 1..5 {
+        let di = d[i]
+        let ei = e[i]
+        let (a1, a2) = smac(xl, xh, t.u, di)
+        let (b1, b2) = smac(a1, a2, t.v, ei)
+        let (f1, f2) = umac(b1, b2, kd, md.m62[i])
+        let (g1, g2) = smac(yl, yh, t.q, di)
+        let (h1, h2) = smac(g1, g2, t.r, ei)
+        let (j1, j2) = umac(h1, h2, ke, md.m62[i])
+        d[i - 1] = f1 & M62
+        e[i - 1] = j1 & M62
+        xl = (f1 >> 62) | (f2 << 2)
+        xh = sar(f2, 62)
+        yl = (j1 >> 62) | (j2 << 2)
+        yh = sar(j2, 62)
+    }
+    d[4] = xl
+    e[4] = yl
+}
+
+/// The number below 2^256 in limbs of 62 bits.
+@inline(always)
+fn to_62(a: [u64; 4]) -> [u64; 5] {
+    let r: [u64; 5] = [0; 5]
+    r[0] = a[0] & M62
+    for i in 1..N { r[i] = ((a[i - 1] >> (64 - 2 * i)) | (a[i] << (2 * i))) & M62 }
+    r[N] = a[N - 1] >> (64 - 2 * N)
     r
 }
 
-/// 1 / a (Fermat), and 0 for 0.
-pub fn minv(a: [u64; 4], md: Modulus) -> [u64; 4] { mpow(a, md.m2, md) }
+/// 1 / a in Montgomery form for a in Montgomery form, and 0 for 0.
+@overflow(wrap)
+pub fn minv(a: [u64; 4], md: Modulus) -> [u64; 4] {
+    let f = md.m62
+    let g = to_62(a)
+    let d: [u64; 5] = [0; 5]
+    // e = R^2 and not 1, so that 1 / (x R) comes out as R / x.
+    let e = md.r2_62
+    let zeta: u64 = 0 - 1
+    for _ in 0..10 {
+        // The lowest 60 bits and more of f and g: all the steps look at.
+        let t = divsteps(zeta, f[0] | (f[1] << 62), g[0] | (g[1] << 62))
+        zeta = t.zeta
+        update_de(mut d, mut e, t, md)
+        update_fg(mut f, mut g, t)
+    }
+    // f is 1 or -1 (for a = 0: m, and d = 0). d, in (-2m, m), times that
+    // sign, brought into [0, m).
+    let s1 = sign_of(d[4]).black_box()
+    let flip = sign_of(f[4]).black_box()
+    let c: u64 = 0
+    for i in 0..5 {
+        let x = ((d[i] + (md.m62[i] & s1)) ^ flip) - flip + c
+        d[i] = if i < 4 { x & M62 } else { x }
+        c = sar(x, 62)
+    }
+    let s2 = sign_of(d[4]).black_box()
+    c = 0
+    for i in 0..5 {
+        let x = d[i] + (md.m62[i] & s2) + c
+        d[i] = if i < 4 { x & M62 } else { x }
+        c = sar(x, 62)
+    }
+    let r: [u64; 4] = [0; 4]
+    for i in 0..N { r[i] = (d[i] >> (2 * i)) | (d[i + 1] << (62 - 2 * i)) }
+    std.mem.volatile_zero_slice(mut g)
+    std.mem.volatile_zero_slice(mut d)
+    std.mem.volatile_zero_slice(mut e)
+    r
+}
 
-/// a to a public power.
-pub fn mpow_public(a: [u64; 4], e: [u64; 4], md: Modulus) -> [u64; 4] { mpow(a, e, md) }
+/// a^(2^n), n public.
+@inline(always)
+fn fp_sqrs(a: [u64; 4], n: u64) -> [u64; 4] {
+    let r = a
+    for _ in 0..n { r = fp_sqr(r) }
+    r
+}
+
+/// a^(2^30 - 1), a^(2^32 - 1) and a^(2^64 - 2^32 + 1): what the two powers
+/// below begin with. The chains are fixed: nothing depends on a.
+@inline(always)
+fn fp_ones(a: [u64; 4]) -> ([u64; 4], [u64; 4], [u64; 4]) {
+    let x2 = fp_mul(fp_sqr(a), a)
+    let x3 = fp_mul(fp_sqr(x2), a)
+    let x6 = fp_mul(fp_sqrs(x3, 3), x3)
+    let x12 = fp_mul(fp_sqrs(x6, 6), x6)
+    let x15 = fp_mul(fp_sqrs(x12, 3), x3)
+    let x30 = fp_mul(fp_sqrs(x15, 15), x15)
+    let x32 = fp_mul(fp_sqrs(x30, 2), x2)
+    (x30, x32, fp_mul(fp_sqrs(x32, 32), a))
+}
+
+/// a^((p + 1) / 4) = a^(2^254 - 2^222 + 2^190 + 2^94), the square root if
+/// there is one, p being 3 mod 4.
+@inline(never)
+pub fn fp_pow_sqrt(a: [u64; 4]) -> [u64; 4] {
+    let (_, _, t) = fp_ones(a)
+    fp_sqrs(fp_mul(fp_sqrs(t, 96), a), 94)
+}
+
+/// a^((p - 3) / 4) = a^(2^254 - 2^222 + 2^190 + 2^94 - 1), c1 of RFC 9380
+/// §F.2.1.2.
+@inline(never)
+pub fn fp_pow_c1(a: [u64; 4]) -> [u64; 4] {
+    let (x30, x32, t) = fp_ones(a)
+    let u = fp_mul(fp_sqrs(t, 128), x32)
+    let v = fp_mul(fp_sqrs(u, 32), x32)
+    fp_mul(fp_sqrs(v, 30), x30)
+}
+
+/// Into Montgomery form mod p.
+@inline(always)
+pub fn fp_to(a: [u64; 4]) -> [u64; 4] { fp_mul(a, FP.r2) }
+
+/// Out of Montgomery form mod p.
+@inline(always)
+pub fn fp_from(a: [u64; 4]) -> [u64; 4] { fp_reduce(a[0], a[1], a[2], a[3], 0, 0, 0, 0) }
 
 /// The limbs of BYTES big-endian bytes.
 pub fn limbs_of(b: [u8]) -> [u64; 4] requires b.len == BYTES {

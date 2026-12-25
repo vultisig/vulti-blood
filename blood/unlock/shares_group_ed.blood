@@ -43,6 +43,13 @@ pub fn identity() -> unlock.shares.frost.edwards.Point { unlock.shares.frost.edw
 pub fn generator() -> unlock.shares.frost.edwards.Point { unlock.shares.frost.edwards.base() }
 pub fn add(p: unlock.shares.frost.edwards.Point, q: unlock.shares.frost.edwards.Point) -> unlock.shares.frost.edwards.Point { unlock.shares.frost.edwards.add(p, q) }
 pub fn times(p: unlock.shares.frost.edwards.Point, k: Scalar) -> unlock.shares.frost.edwards.Point { unlock.shares.frost.edwards.mul(p, k.s) }
+/// k B, by the table of multiples of B.
+pub fn times_base(k: Scalar) -> unlock.shares.frost.edwards.Point { unlock.shares.frost.edwards.mul_base(k.s) }
+/// k P for a k that is PUBLIC (a challenge, a Lagrange coefficient): VARIABLE
+/// TIME.
+pub fn times_public(p: unlock.shares.frost.edwards.Point, k: Scalar) -> unlock.shares.frost.edwards.Point { unlock.shares.frost.edwards.mul_vartime(p, k.s) }
+/// 2 P.
+pub fn double(p: unlock.shares.frost.edwards.Point) -> unlock.shares.frost.edwards.Point { unlock.shares.frost.edwards.double(p) }
 /// Whether they are the same point. One bit, and the caller branches on it.
 pub fn same(p: unlock.shares.frost.edwards.Point, q: unlock.shares.frost.edwards.Point) -> bool {
     unlock.shares.frost.edwards.eq_mask(p, q).black_box() != 0

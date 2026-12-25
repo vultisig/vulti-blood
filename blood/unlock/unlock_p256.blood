@@ -60,7 +60,7 @@ fn contribution(share: unlock.shares.s256.KeyShare, ephemeral: unlock.shares.c25
     let point = unlock.shares.c256.public(unlock.shares.c256.times(r, secret))?
     let k = unlock.shares.c256.random_scalar()?
     defer k.wipe()
-    let a1 = unlock.shares.c256.public(unlock.shares.c256.times(unlock.shares.c256.generator(), k))?
+    let a1 = unlock.shares.c256.public(unlock.shares.c256.times_base(k))?
     let a2 = unlock.shares.c256.public(unlock.shares.c256.times(r, k))?
     let c = challenge(share.id, vs, ephemeral, point, a1, a2)
     let s = k.add(c.mul(secret))
@@ -77,6 +77,9 @@ pub fn combine(public: unlock.shares.s256.PublicShares, ephemeral: unlock.shares
     for i in 0..need { ids.push(partials[i].id) }
     unlock.shares.check_ids(ids)?
     let r = unlock.shares.c256.point(ephemeral)
+    // `times_public` may take a time that depends on the number, never on the
+    // point: every number here is public (s, a challenge, a Lagrange
+    // coefficient), the points of the partials make the vault's secret.
     let acc = unlock.shares.c256.identity()
     for i in 0..need {
         let p = partials[i]
@@ -85,13 +88,13 @@ pub fn combine(public: unlock.shares.s256.PublicShares, ephemeral: unlock.shares
         let c = challenge(p.id, vs, ephemeral, p.point, p.proof.a1, p.proof.a2)
         let point = unlock.shares.c256.point(p.point)
         let ok1 = unlock.shares.c256.same(
-            unlock.shares.c256.times(unlock.shares.c256.generator(), p.proof.s),
-            unlock.shares.c256.add(unlock.shares.c256.point(p.proof.a1), unlock.shares.c256.times(unlock.shares.c256.point(vs), c)))
+            unlock.shares.c256.times_base(p.proof.s),
+            unlock.shares.c256.add(unlock.shares.c256.point(p.proof.a1), unlock.shares.c256.times_public(unlock.shares.c256.point(vs), c)))
         let ok2 = unlock.shares.c256.same(
-            unlock.shares.c256.times(r, p.proof.s),
-            unlock.shares.c256.add(unlock.shares.c256.point(p.proof.a2), unlock.shares.c256.times(point, c)))
+            unlock.shares.c256.times_public(r, p.proof.s),
+            unlock.shares.c256.add(unlock.shares.c256.point(p.proof.a2), unlock.shares.c256.times_public(point, c)))
         if !(ok1 && ok2) { fail unlock.BadPartial { device: p.id } }
-        acc = unlock.shares.c256.add(acc, unlock.shares.c256.times(point, unlock.shares.c256.lagrange_at_zero(p.id, ids)?))
+        acc = unlock.shares.c256.add(acc, unlock.shares.c256.times_public(point, unlock.shares.c256.lagrange_at_zero(p.id, ids)?))
     }
     unlock.shares.c256.public(acc)?
 }

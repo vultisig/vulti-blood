@@ -2,18 +2,8 @@
 
 ## State
 
-**Correct, but SLOW on Ed25519** (2.15 times Rust's time, `decisions.md` 13;
-it waits for `blood/shares` to take the faster `blood/frost`).
-
-**One fault found after the full runs, mended.** On Ed25519 the optimiser had
-left the CALL of `overwrite_stack` out, so nothing was overwritten there; on
-P-384 and P-256 it was there. (Seen first by the emergency session in its own
-port.) The function now gives a byte that its caller keeps, and
-`tools/overwrite.py`, run by every build, looks for the calls: it fails on the
-old library and passes on the new one, built by Blood's own back end and by
-clang. The full counts below are of the library BEFORE that change; after it
-only 5% was run (56,775 comparisons, a third seed, 0 mismatches). Both seeds
-will be run again with the next copy of `blood/shares`.
+**Correct, and under Rust's time in every operation** (0.38 to 0.83;
+`decisions.md` 13).
 
 All of vulti-core's `unlock.rs` (commit 3f6bfc16) is in Blood, on
 P-384, P-256 and Ed25519: `partial_unlock`, `combine`, and the JSON of a
@@ -22,13 +12,21 @@ real module in 2,276,150 comparisons over two seeds (1,138,200 and 1,137,950),
 870,925 of them refusals, **0 mismatches**. The core's stored partials
 (`known_answers.json`) combine to its stored point, and its pin "partial
 unlock" (`hash_pins.rs`) comes out of Blood byte for byte. Twelve broken
-copies, all caught. Linux x86-64 only.
+copies, all caught. All of it was run again on the code as it is now: with
+the overwriting mended (below), the new copy of `blood/shares` (3743bdb) and
+the tables of the base points. Linux x86-64 only.
 
 Nothing here ships and nothing is production ready: no cryptographer has
 reviewed it.
 
 **Open:** arm64 not built or read. `overwrite_stack` works for the frames
 below it, no more ("What is left behind").
+
+**A fault that was found and mended.** On Ed25519 the optimiser had once left
+the CALL of `overwrite_stack` out. (Seen first by the emergency session in its
+own port.) The function gives a byte that its caller keeps now, and
+`tools/overwrite.py`, run by every build, looks for the calls: it failed on
+that library and passes on this one, on Blood's own back end and on clang.
 
 **For the owner:** nothing new in `unlock.rs`. The two notes of `sharing.md`
 about JSON reach here too: a too short hex `s` in a stored or sent proof is
@@ -116,6 +114,15 @@ are the identity, or the digits of the public `s`. No address depends on a
 marked value; in Rust some do, in writing JSON. The share itself could not be
 marked: it comes in as JSON, and a text reader looks at every character.
 
+**`times_public`** is used for the products of `combine`. On Ed25519 it takes
+a time that depends on the NUMBER, which is `s`, a challenge or a Lagrange
+coefficient, all public. The points make the vault's secret point: read in
+the source (`sum_vartime` of blood/frost), it branches and picks from its
+table by the number's digits only, never by the point. `combine` was not
+watched, nor its machine code read.
+
+Both back ends were watched: 14 places each, no address.
+
 **Not checked:** arm64; the watching with the share marked.
 
 ## What is left behind
@@ -129,7 +136,7 @@ Blood's back ends (`results/residue-linux-x86_64.txt`, with every form):
 | Curve | Secret (bytes) | Blood: copies, longest, different | Rust: copies, longest, different |
 |---|---|---|---|
 | P-384 | the key share (48) | 2, 48, 48 | 1, 48, 48 |
-| P-256 | the key share (32) | 3, 32, 32 | 0, 25, 32 |
+| P-256 | the key share (32) | 2, 32, 32 | 0, 25, 32 |
 | Ed25519 | the key share (32) | 2, 32, 32 | none |
 | all three | the proof's nonce | none | none |
 | all three | challenge x key share | none | none |
@@ -139,7 +146,8 @@ overwrite its stack, leaves that product, and the challenge is public. It is
 the only product or sum of a scalar secret with a public value here (the sum
 s and the point are the answer). For Ed25519 the 52-bit words curve25519-dalek
 multiplies in were looked for too, and the nonce's 64 random bytes. Products
-before their reduction mod n were not.
+before their reduction mod n were not, nor what `combine` leaves of the
+point it makes.
 
 No nonce is found on either side. That alone does not show the overwriting
 works: none was found on Ed25519 before the fault was mended either. The
@@ -148,20 +156,25 @@ function reads the share from JSON and releases it; `KeyShare.release` wipes
 the variable and not the slots it was moved through (`seal.md`,
 `decisions.md` 11). A caller that holds a `KeyShare` in Blood has them too.
 
-## Speed
+## Speed against Rust
 
-Intel Xeon 2.10 GHz (cloud machine, load 1.4 when it started), release, Rust
-with LTO, median of 31 runs of 20 calls, through the same byte-level wrappers:
-reading and writing JSON is in it.
+Intel Xeon 2.10 GHz (4 cores, a cloud machine, load 1.3 when it started),
+release, Rust with LTO, through the same byte-level wrappers: reading and
+writing JSON is in it. 20 sets of keys, ephemeral points and random bytes,
+another one each call; median of 31 rounds, the sides in turn. "Before" is the
+ratio of the first version, timed with one fixed input.
 
-| Step | Blood µs | Rust µs | Blood / Rust |
-|---|---|---|---|
-| 384 partial_unlock | 1263.9 | 1627.9 | 0.78 |
-| 384 combine | 3921.0 | 5359.7 | 0.73 |
-| 256 partial_unlock | 475.4 | 451.4 | 1.05 |
-| 256 combine | 1375.5 | 1421.7 | 0.97 |
-| 25519 partial_unlock | 918.6 | 427.2 | 2.15 |
-| 25519 combine | 1856.8 | 864.9 | 2.15 |
+| Operation | Rust µs | Blood µs | Before | Blood / Rust | with clang |
+|---|---|---|---|---|---|
+| P-384 partial_unlock | 1807.6 | 717.3 | 0.78 | **0.40** | 0.38 |
+| P-384 combine | 5099.8 | 2343.5 | 0.73 | **0.46** | 0.46 |
+| P-384 partial read, written | 7.0 | 2.9 | not timed | **0.42** | 0.42 |
+| P-256 partial_unlock | 524.8 | 200.8 | 1.05 | **0.38** | 0.41 |
+| P-256 combine | 1408.2 | 654.1 | 0.97 | **0.46** | 0.46 |
+| P-256 partial read, written | 5.3 | 2.3 | not timed | **0.45** | 0.43 |
+| Ed25519 partial_unlock | 423.6 | 324.4 | 2.15 | **0.77** | 0.79 |
+| Ed25519 combine | 795.4 | 606.0 | 2.15 | **0.76** | 0.74 |
+| Ed25519 partial read, written | 132.9 | 110.2 | not timed | **0.83** | 0.83 |
 
 ## How to rerun
 

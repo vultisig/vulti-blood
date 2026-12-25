@@ -1,10 +1,15 @@
 //! Median time of each step, Blood against Rust, called through the same
-//! byte-level wrappers (so both read and write JSON too).
+//! byte-level wrappers (so both read and write JSON too). SETS different keys
+//! and random streams, a new one each call, the same for both.
 use std::time::Instant;
 use vun_unlock::*;
 
-fn row(name: &str, b: &dyn Fn() -> bool, q: &dyn Fn() -> bool) {
-    let time = |f: &dyn Fn() -> bool| { let t = Instant::now(); for _ in 0..20 { assert!(f()) } t.elapsed().as_secs_f64() * 5e4 };
+const SETS: usize = 20;
+
+struct Set { k: Vec<u8>, e: Vec<u8>, x: Vec<u8>, p: Vec<u8>, q: Vec<u8> }
+
+fn row(name: &str, sets: &[Set], b: &dyn Fn(&Set) -> bool, q: &dyn Fn(&Set) -> bool) {
+    let time = |f: &dyn Fn(&Set) -> bool| { let t = Instant::now(); for x in sets { assert!(f(std::hint::black_box(x))) } t.elapsed().as_secs_f64() * 1e6 / SETS as f64 };
     let (mut x, mut y): (Vec<f64>, Vec<f64>) = (0..31).map(|_| (time(b), time(q))).unzip();
     x.sort_by(f64::total_cmp);
     y.sort_by(f64::total_cmp);
@@ -26,12 +31,19 @@ fn main() {
     println!("{:<26} {:>10} {:>10} {:>7}", "step", "Blood us", "Rust us", "ratio");
     let mut r = Rng::new(9);
     for c in [384i64, 256, 25519] {
-        let s = shares(&mut r, c);
-        let e = rust::group(c, 8, &rust::group(c, 6, &[1; 48][..if c == 384 { 48 } else { 32 }], &[]).unwrap(), &[]).unwrap();
-        let x = r.bytes(512);
-        let p: Vec<Vec<u8>> = s[..2].iter().map(|s| rust::partial(c, s, &e, &x).0.unwrap()).collect();
-        let (p, q) = ([&b"["[..], &p.join(&b','), b"]"].concat(), public(&s[0]));
-        row(&format!("{c} partial_unlock"), &|| blood::partial(c, &s[0], &e, &x).0.is_ok(), &|| rust::partial(c, &s[0], &e, &x).0.is_ok());
-        row(&format!("{c} combine"), &|| blood::combine(c, &q, &e, &p).is_ok(), &|| rust::combine(c, &q, &e, &p).is_ok());
+        let n = if c == 384 { 48 } else { 32 };
+        let sets: Vec<Set> = (0..SETS).map(|_| {
+            let s = shares(&mut r, c);
+            let mut d = r.bytes(n);
+            if c == 25519 { d[31] &= 0x0f } else { d[0] &= 0x7f }
+            let e = rust::group(c, 8, &rust::group(c, 6, &d, &[]).unwrap(), &[]).unwrap();
+            let x = r.bytes(512);
+            let p: Vec<Vec<u8>> = s[..2].iter().map(|s| rust::partial(c, s, &e, &x).0.unwrap()).collect();
+            Set { q: public(&s[0]), k: s[0].clone(), e, x, p: [&b"["[..], &p.join(&b','), b"]"].concat() }
+        }).collect();
+        row(&format!("{c} partial_unlock"), &sets, &|x| blood::partial(c, &x.k, &x.e, &x.x).0.is_ok(), &|x| rust::partial(c, &x.k, &x.e, &x.x).0.is_ok());
+        row(&format!("{c} combine"), &sets, &|x| blood::combine(c, &x.q, &x.e, &x.p).is_ok(), &|x| rust::combine(c, &x.q, &x.e, &x.p).is_ok());
+        let one: Vec<Set> = sets.into_iter().map(|x| { let v: Vec<serde_json::Value> = serde_json::from_slice(&x.p).unwrap(); Set { p: serde_json::to_vec(&v[0]).unwrap(), ..x } }).collect();
+        row(&format!("{c} partial read, written"), &one, &|x| blood::json(c, &x.p).is_ok(), &|x| rust::json(c, &x.p).is_ok());
     }
 }

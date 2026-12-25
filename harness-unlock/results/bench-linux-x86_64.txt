@@ -1,7 +1,25 @@
+Blood's built-in LLVM back end (what the harness builds)
+
 step                         Blood us    Rust us   ratio
-384 partial_unlock             1263.9     1627.9    0.78
-384 combine                    3921.0     5359.7    0.73
-256 partial_unlock              475.4      451.4    1.05
-256 combine                    1375.5     1421.7    0.97
-25519 partial_unlock            918.6      427.2    2.15
-25519 combine                  1856.8      864.9    2.15
+384 partial_unlock              717.3     1807.6    0.40
+384 combine                    2343.5     5099.8    0.46
+384 partial read, written         2.9        7.0    0.42
+256 partial_unlock              200.8      524.8    0.38
+256 combine                     654.1     1408.2    0.46
+256 partial read, written         2.3        5.3    0.45
+25519 partial_unlock            324.4      423.6    0.77
+25519 combine                   606.0      795.4    0.76
+25519 partial read, written      110.2      132.9    0.83
+
+BLOOD_RELEASE_CC=clang
+
+step                         Blood us    Rust us   ratio
+384 partial_unlock             1111.5     2893.7    0.38
+384 combine                    2414.3     5266.6    0.46
+384 partial read, written         3.0        7.1    0.42
+256 partial_unlock              181.1      439.6    0.41
+256 combine                     651.3     1429.5    0.46
+256 partial read, written         2.3        5.3    0.43
+25519 partial_unlock            343.0      431.8    0.79
+25519 combine                   663.8      893.4    0.74
+25519 partial read, written      112.7      135.9    0.83

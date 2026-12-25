@@ -24,6 +24,12 @@ pub fn identity() -> unlock.shares.p384.Point { unlock.shares.p384.identity() }
 pub fn generator() -> unlock.shares.p384.Point { unlock.shares.p384.generator() }
 pub fn add(p: unlock.shares.p384.Point, q: unlock.shares.p384.Point) -> unlock.shares.p384.Point { unlock.shares.p384.add(p, q) }
 pub fn times(p: unlock.shares.p384.Point, k: unlock.shares.p384.Scalar) -> unlock.shares.p384.Point { unlock.shares.p384.times(p, k) }
+/// k G, by the table of multiples of G.
+pub fn times_base(k: unlock.shares.p384.Scalar) -> unlock.shares.p384.Point { unlock.shares.p384.times_base(k) }
+/// k P for a k that is PUBLIC (a challenge, a Lagrange coefficient).
+pub fn times_public(p: unlock.shares.p384.Point, k: unlock.shares.p384.Scalar) -> unlock.shares.p384.Point { unlock.shares.p384.times(p, k) }
+/// 2 P.
+pub fn double(p: unlock.shares.p384.Point) -> unlock.shares.p384.Point { unlock.shares.p384.double(p) }
 /// Whether they are the same point. One bit, and the caller branches on it.
 pub fn same(p: unlock.shares.p384.Point, q: unlock.shares.p384.Point) -> bool { unlock.shares.p384.point_eq(p, q) == 1 }
 
@@ -56,6 +62,8 @@ pub fn scalar(b: [u8]) -> unlock.shares.p384.Scalar fails { unlock.shares.Error 
 /// `Scalar::random`: 48 bytes are asked for at a time, read as a big-endian
 /// number, and taken if it is below n: rejection, never reduction. Zero is
 /// taken. That a draw was thrown away says nothing of the one that is kept.
+/// Inline: a call would leave the scalar in one slot more.
+@inline(always)
 pub fn random_scalar() -> unlock.shares.p384.Scalar needs { unlock.shares.Vc } fails { unlock.shares.Error } {
     let bytes: [u8; 48] = [0; 48]
     defer std.mem.volatile_zero(mut bytes)
