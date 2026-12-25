@@ -1,6 +1,9 @@
 # harden-mcp-hang on Linux; the sync tie; the passkey rpId
 
-2026-12-25, one cloud session, Linux x86-64, 4 cores, rustc 1.100.1. In progress: a line marked PENDING has not run.
+2026-12-25, one cloud session, Linux x86-64, 4 cores, rustc 1.100.1. Finished.
+
+**In short.** `harden-mcp-hang` holds on Linux: no failure is its own. Both findings are confirmed and fixed on two new branches of `vultisig/vulti`, from
+`3f6bfc1`: `harden-sync-tie` `0ea129d` and `harden-passkey-rpid` `f6dd82b`. Not merged; no pull request. One new sync finding is **not** fixed (2a).
 
 ## 1. `harden-mcp-hang` at `8261e5a`, first time on Linux
 
@@ -13,7 +16,7 @@
 | desktop, switch on | 424 tests, **1 failed**: `SigningRootTest.thisComputerAsksBeforeAnyDeviceSaves`, "phone 1 set up" |
 | desktop, switch off | 424 tests, 0 failed |
 | of those, on and off | `BrowserBridgeTest` 20 of 20, `AgentRotationTest` 7 of 7 |
-| `SigningRootTest` alone, 5 times on and 5 off | passed every time; it failed while stray builds of mine loaded the machine |
+| `SigningRootTest` alone, 5 times on and 5 off | passed every time; cause not found (B in section 3) |
 
 The two Rust failures, every run, also with `--test-threads=1`:
 
@@ -127,18 +130,35 @@ customer's host its own site, so a passkey that browsers allow, and that 26.6 al
 
 ## 3. Suites on the two branches
 
-| Run | `harden-sync-tie` | `harden-passkey-rpid` |
+| Run | `harden-sync-tie` `0ea129d` | `harden-passkey-rpid` `f6dd82b` |
 |---|---|---|
-| fmt; clippy | clean; clean | clean; clean |
-| workspace | 744 passed, 2 failed (the same two), 15 ignored | 745 passed, 2 failed (the same two), 15 ignored |
-| convergence, `--ignored` | passed | passed |
-| engine, on (`all`, `retireddecoy`, `item`) | 1494, 107, 112: all passed | 1 of 1496 failed (a deadline check, being repeated alone), 107 passed, `item` passed |
-| engine off; desktop and Android, on and off | PENDING | PENDING |
+| fmt; workspace clippy | clean; clean | clean; clean |
+| workspace | 744 passed, 2 failed, 15 ignored | 745 passed, 2 failed, 15 ignored |
+| convergence, `--ignored` | 1 passed | 1 passed |
+| desktop on | 424 tests, 1 failed (A) | 424, 0 failed |
+| desktop off | 424 tests, 1 failed (B) | 424, 0 failed |
+| Android on; off | 39, 0 failed; 39, 0 failed | 39, 0 failed; 39, 0 failed |
+| engine on: all; retireddecoy; item | 1494; 107; 112: all passed | 1 of 1496 failed (C); 107; 112 passed |
+| engine off: all; retireddecoy; item | 1 of 1494 failed (D), again 1 of 1494 (C); 107; 112 passed | 1 of 1496 failed (C); 107; 112 passed |
 
-Neither branch is pushed until these are in.
+The two workspace failures are the `protocol_wipes` ones of section 1, at the base and on both branches alike:
+`test result: FAILED. 4 passed; 2 failed; 1 ignored; 0 measured; 0 filtered out`.
+
+**So no full desktop run and no full engine-off run of `harden-sync-tie` was free of failures, nor a full engine run of `harden-passkey-rpid`.** I pushed them all
+the same: none of A to D is in code the branches change, and each passes when repeated. Two suites always shared the 4 cores. "Base" is `3f6bfc1`.
+
+| | Failure | Repeated | What it is |
+|---|---|---|---|
+| A | `DesktopLoopbackTest.sharingWithAnotherAccount`, line 716 | alone 6 of 6 here, 6 of 6 on `8261e5a` | Known race in the test (`alignment/combined.md`): the owner's app puts its file back before the test looks. `688c02d` made only the next look wait. |
+| B | "phone 1 set up", in 0.2 s, in two different tests: here and once on `8261e5a` | the two classes: base off 6 of 6, here on 2 of 2, off 2 of 2; `SigningRootTest` alone on `8261e5a` 10 of 10 | **Not explained.** The assertion does not say what the phone answered; it should print it. Quick, so not a time limit. |
+| C | "silent guest: the host stops waiting", 3,692 to 3,749 ms | group `prev` on a quiet machine: base 3 of 3, here 3 of 3 | Must take under 3,500 ms. Takes 3,193 to 3,271 when quiet: too thin a margin for this machine. |
+| D | "quick race: the rebuild that was running writes no quick store (1 writes)" | alone: base 25 of 25, here 25 of 25; passed in the four other full runs | **Not explained.** One write too many, seen once. Could be the app's own rebuild on the link's thread, or a real race. |
+| E | "Use for Get and Add on", two checks: only at the base, in one engine run on a heavily loaded machine, stopped at 9 minutes | passed in all five full engine runs since | The test gives one approval a short time; probably load, not shown. |
+
+A, C and D's tests, and B's message, want their own small fixes; none made here.
 
 ## Things to know
-- My first `native` run used the older `suite.sh`, which built libtailcat: it cloned `tailscale/tailcat` at the pinned commit and fetched its
+- My first `native` runs used the older `suite.sh`, which built libtailcat: it cloned `tailscale/tailcat` at the pinned commit and fetched its
   Go modules. The script no longer does that by default. No other download beyond Cargo's, Gradle's and Maven's declared ones.
 - Maven Central answered `429 Too Many Requests` to the first desktop runs. That is the machine, not the code; later runs went through.
 - The commits end with `Co-Authored-By: Claude Opus 5.6` and a session link, as this session's own attribution rule says, not with the
