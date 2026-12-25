@@ -61,7 +61,7 @@
 | together-newest-only | reconcile_and_resolve | 3 / 660 |
 | together-history-not-capped-by-now | reconcile_and_resolve | 3 / 3562 |
 | together-old-name | reconcile_and_resolve | 3 / 5852 |
-| together-line-twice | reconcile_and_resolve | 3 / 12486 |
+| together-line-twice | reconcile_and_resolve | 3 / 12484 |
 | together-edit-carries-code | reconcile_and_resolve | 3 / 5498 |
 | together-factor-of-any | reconcile_and_resolve | 3 / 12732 |
 | together-page-of-newest | reconcile_and_resolve | 3 / 5452 |
