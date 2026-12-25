@@ -344,7 +344,8 @@ pub fn from_mont(a: [u64; 4], md: Modulus) -> [u64; 4] {
 //
 // Signed numbers of 5 limbs of 62 bits, all but the top one not negative,
 // kept as u64 in two's complement. No branch, index or shift count depends on
-// a value.
+// a value. The masks made of a sign are hidden from the optimiser: without
+// that it turned two of them, at the end of `minv`, into branches.
 
 const M62: u64 = 0x3fffffffffffffff
 
@@ -444,8 +445,8 @@ fn update_fg(mut f: [u64; 5], mut g: [u64; 5], t: Steps) {
 @inline(always)
 @overflow(wrap)
 fn update_de(mut d: [u64; 5], mut e: [u64; 5], t: Steps, md: Modulus) {
-    let sd = sign_of(d[4])
-    let se = sign_of(e[4])
+    let sd = sign_of(d[4]).black_box()
+    let se = sign_of(e[4]).black_box()
     let kd = (t.u & sd) + (t.v & se)
     let ke = (t.q & sd) + (t.r & se)
     let d0 = d[0]
@@ -511,15 +512,15 @@ pub fn minv(a: [u64; 4], md: Modulus) -> [u64; 4] {
     }
     // f is 1 or -1 (for a = 0: m, and d = 0). d, in (-2m, m), times that
     // sign, brought into [0, m).
-    let s1 = sign_of(d[4])
-    let flip = sign_of(f[4])
+    let s1 = sign_of(d[4]).black_box()
+    let flip = sign_of(f[4]).black_box()
     let c: u64 = 0
     for i in 0..5 {
         let x = ((d[i] + (md.m62[i] & s1)) ^ flip) - flip + c
         d[i] = if i < 4 { x & M62 } else { x }
         c = sar(x, 62)
     }
-    let s2 = sign_of(d[4])
+    let s2 = sign_of(d[4]).black_box()
     c = 0
     for i in 0..5 {
         let x = d[i] + (md.m62[i] & s2) + c
