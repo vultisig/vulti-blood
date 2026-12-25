@@ -896,7 +896,7 @@ class AgentRotationTest : LoopbackHarness() {
             ask.logins.map { it.id }.toSet()
         }
         access()
-        name(mine, "kowalczyk"); name(second, "me")
+        name(mine, "first try"); name(mine, "kowalczyk"); name(second, "me")
         d.model.unlockedVault!!.propose(typed("shop.example", "me", "typed-by-the-user"))
         for (leave in listOf("", "end", "lock")) {
             if (leave == "end") tool(d, "vulti_end_session")
