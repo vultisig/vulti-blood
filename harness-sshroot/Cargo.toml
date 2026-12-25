@@ -10,6 +10,10 @@ publish = false
 
 [workspace]
 
+[lib]
+# There are none, and rustdoc is not given .cargo/config.toml's flag.
+doctest = false
+
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(getrandom_backend, values("custom"))'] }
 

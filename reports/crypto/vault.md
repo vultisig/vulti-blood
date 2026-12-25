@@ -9,13 +9,13 @@ real `vulti-core` at `vultisig/vulti` `3f6bfc16`.
 ## State
 
 **SLOW** (`reports/decisions.md`, 13), by what it stands on. Vault.rs's own
-work is at or under the Rust's time in every row but the pieces of codes
-(1.12 to 1.26) and `clean_alt_hosts` (about 1.7), both copies of other
-folders. What seals, opens, unlocks or signs is 1.07 to 3.3 times the Rust's,
-nearly all of it in P-384 and ML-DSA ("Speed against Rust").
+work is at or under the Rust's time in every row but `clean_alt_hosts` (about
+1.7), a copy of `blood/quick`'s. What seals, opens, unlocks or signs is 1.03 to
+3.1 times the Rust's, nearly all of it in P-384 and ML-DSA ("Speed against
+Rust").
 
 **Correct, as far as tested.** All of `vault.rs` is ported, and gives what the
-Rust gives in every comparison of the final runs: **6,149,830 comparisons over
+Rust gives in every comparison of the final runs: **6,165,830 comparisons over
 two seeds, 0 mismatches**. The eight pins of `hash_pins.rs` that are vault.rs's
 come out, and so does a vault a released version wrote. All 37 broken copies
 are caught, two of them only after a gap in the tests was closed.
@@ -41,8 +41,17 @@ but where 1 says so)
 1. `cached_version` picks the newest version of an entry a session has read.
    When two authenticated versions have one `updated_at`, Rust takes the one
    its `HashMap` gives last, which changes from run to run; so the `stamps` of
-   the next save can too. Blood takes the one read last. Not compared: the
-   tests give every version a date of its own.
+   the next save can too: the same log and the same save, and `password` is
+   dated 100 in one session, 200 in the next. `reports/crypto/vault/stamp_tie.rs`
+   shows it with the core's public functions (run here: it fails, as written to;
+   not applied). **How the port matches there:** Blood takes the version read
+   last, so it is always one that Rust could take, not always the one it does
+   take. The test `versions_of_one_date` compares exactly that: Rust's save is
+   stamped against one of the versions, and Blood's against the last read, both
+   by the core's own `merge::stamped`. In 1,347 of the first seed's 4,000 cases
+   it mattered which, and in 691 of those Rust took another than Blood (another
+   number at each run). Every other test gives versions dates of
+   their own.
 2. Rust's `create_decoy` and `open_decoy` leave 2 and 4 copies of the decoy's
    `m` and keys on the stack, 9 to 23 KiB down: neither runs under
    `off_the_stack`, and `Keys` is, as I read it, returned by value before it
@@ -106,7 +115,8 @@ Blood**.
 | this_disk_and_proofs | 60,000 | 720,000 | 0 | `seal_local`, `open_local`, `derived_key`, `cosign_proof`, `cosign_proof_ok` |
 | retirements | 1,500 | 9,000 | 0 | `sign_retirement` |
 | authored | 10,000 | 120,000 | 0 | `seal_authored`, `open_authored`, `open_sealed` |
-| **all** | 792,500 | **6,149,830** | **0** | |
+| versions_of_one_date | 4,000 | 16,000 | 0 | two or three versions of an entry with one date, see "For the owner" 1 |
+| **all** | 796,500 | **6,165,830** | **0** | |
 
 What the cases hold: vaults of three devices, two of them needed; entries of every kind, dead
 ones, with past passwords, cards and codes; JSON damaged by bytes and by
@@ -240,39 +250,41 @@ move by up to about 0.1 between runs.
 
 | Operation | Blood µs, fastest | Rust µs | ratio | Blood µs, median | Rust µs | ratio |
 |---|---|---|---|---|---|---|
-| clean_alt_hosts, 4 | 0.677 | 0.390 | 1.74 | 1.058 | 0.677 | 1.56 |
-| with_note_line | 0.027 | 0.115 | 0.23 | 0.039 | 0.126 | 0.31 |
-| clean_label | 0.182 | 0.299 | 0.61 | 0.221 | 0.363 | 0.61 |
-| label_menu, 200 in use | 9.124 | 11.495 | 0.79 | 10.883 | 13.419 | 0.81 |
-| carry_password_history (and a clone) | 0.449 | 0.492 | 0.91 | 0.513 | 0.567 | 0.90 |
-| VaultPublic::create | 2024.666 | 1204.833 | 1.68 | 2236.202 | 1380.846 | 1.62 |
-| challenge | 39.123 | 32.572 | 1.20 | 46.288 | 38.963 | 1.19 |
-| unlock | 7449.962 | 6565.407 | 1.13 | 8102.026 | 7267.384 | 1.11 |
-| restore | 11128.723 | 10427.438 | 1.07 | 12096.807 | 11396.066 | 1.06 |
-| seal_entry, locked | 991.550 | 808.406 | 1.23 | 1116.964 | 928.439 | 1.20 |
-| seal_entry, a login | 984.403 | 813.097 | 1.21 | 1068.116 | 924.722 | 1.16 |
-| open_record, a login | 1047.777 | 815.879 | 1.28 | 1182.899 | 933.514 | 1.27 |
-| seal_entry, 50 KB of notes | 1195.682 | 1116.678 | 1.07 | 1405.071 | 1313.790 | 1.07 |
-| open_record, 50 KB of notes | 1236.186 | 1275.706 | 0.97 | 1445.663 | 1453.494 | 0.99 |
-| code_pieces, 100 logins | 95.443 | 85.519 | 1.12 | 107.726 | 98.568 | 1.09 |
-| code_pieces, 100 cards | 94.083 | 98.083 | 0.96 | 102.345 | 113.949 | 0.90 |
-| cosigner_pieces, 100 logins | 75.723 | 60.027 | 1.26 | 85.800 | 73.845 | 1.16 |
-| create_decoy | 1874.707 | 1189.803 | 1.58 | 2370.635 | 1366.001 | 1.74 |
-| open_decoy | 1056.410 | 483.867 | 2.18 | 1307.226 | 543.821 | 2.40 |
-| seal_local, 32 bytes | 0.327 | 1.679 | 0.19 | 0.356 | 1.883 | 0.19 |
-| open_local, 32 bytes | 0.329 | 1.789 | 0.18 | 0.349 | 1.875 | 0.19 |
-| seal_local, 1024 bytes | 0.928 | 2.608 | 0.36 | 0.971 | 2.649 | 0.37 |
-| open_local, 1024 bytes | 0.910 | 2.567 | 0.35 | 0.954 | 2.674 | 0.36 |
-| seal_local, 65536 bytes | 41.282 | 65.497 | 0.63 | 41.738 | 66.162 | 0.63 |
-| open_local, 65536 bytes | 40.610 | 64.150 | 0.63 | 41.765 | 64.755 | 0.64 |
-| cosign_proof | 0.222 | 0.312 | 0.71 | 0.225 | 0.315 | 0.71 |
-| cosign_proof_ok | 0.262 | 0.308 | 0.85 | 0.266 | 0.312 | 0.85 |
-| sign_retirement | 1487.541 | 446.851 | 3.33 | 1509.750 | 509.554 | 2.96 |
+| clean_alt_hosts, 4 | 1.103 | 0.663 | 1.66 | 1.120 | 0.672 | 1.67 |
+| with_note_line | 0.033 | 0.105 | 0.31 | 0.034 | 0.110 | 0.31 |
+| clean_label | 0.239 | 0.397 | 0.60 | 0.243 | 0.402 | 0.60 |
+| label_menu, 200 in use | 11.315 | 14.449 | 0.78 | 11.486 | 14.767 | 0.78 |
+| carry_password_history (and a clone) | 0.491 | 0.545 | 0.90 | 0.495 | 0.550 | 0.90 |
+| VaultPublic::create | 2308.171 | 1354.678 | 1.70 | 2364.282 | 1372.483 | 1.72 |
+| challenge | 45.836 | 39.691 | 1.15 | 46.664 | 40.953 | 1.14 |
+| unlock | 8584.237 | 7442.748 | 1.15 | 8645.645 | 7619.191 | 1.13 |
+| restore | 12412.337 | 11366.416 | 1.09 | 12992.351 | 12058.605 | 1.08 |
+| seal_entry, locked | 1160.416 | 967.876 | 1.20 | 1187.769 | 982.477 | 1.21 |
+| seal_entry, a login | 1174.918 | 970.018 | 1.21 | 1191.976 | 985.393 | 1.21 |
+| open_record, a login | 1206.787 | 971.109 | 1.24 | 1232.174 | 978.778 | 1.26 |
+| seal_entry, 50 KB of notes | 1424.356 | 1333.380 | 1.07 | 1447.695 | 1356.435 | 1.07 |
+| open_record, 50 KB of notes | 1470.091 | 1428.519 | 1.03 | 1488.241 | 1453.652 | 1.02 |
+| code_pieces, 100 logins | 81.742 | 93.650 | 0.87 | 82.838 | 94.359 | 0.88 |
+| code_pieces, 100 cards | 104.647 | 113.684 | 0.92 | 105.648 | 115.287 | 0.92 |
+| cosigner_pieces, 100 logins | 62.298 | 72.876 | 0.85 | 62.893 | 74.149 | 0.85 |
+| create_decoy | 2150.725 | 1213.873 | 1.77 | 2358.914 | 1380.918 | 1.71 |
+| open_decoy | 1193.220 | 512.605 | 2.33 | 1313.175 | 535.951 | 2.45 |
+| seal_local, 32 bytes | 0.394 | 1.822 | 0.22 | 0.399 | 1.828 | 0.22 |
+| open_local, 32 bytes | 0.379 | 1.807 | 0.21 | 0.383 | 1.819 | 0.21 |
+| seal_local, 1024 bytes | 1.040 | 2.757 | 0.38 | 1.052 | 2.780 | 0.38 |
+| open_local, 1024 bytes | 1.025 | 2.681 | 0.38 | 1.037 | 2.717 | 0.38 |
+| seal_local, 65536 bytes | 39.993 | 65.289 | 0.61 | 40.784 | 66.000 | 0.62 |
+| open_local, 65536 bytes | 40.349 | 63.762 | 0.63 | 40.908 | 64.660 | 0.63 |
+| cosign_proof | 0.231 | 0.322 | 0.72 | 0.233 | 0.327 | 0.71 |
+| cosign_proof_ok | 0.274 | 0.320 | 0.86 | 0.278 | 0.323 | 0.86 |
+| sign_retirement | 1469.005 | 467.415 | 3.14 | 1498.636 | 508.258 | 2.95 |
 
-The slowest against Rust: 3.33
+The slowest against Rust: 3.14
 
-**Done for speed here:** `label_menu` from 1.24 to about 0.87 (a sort on the
-first 8 bytes in place of a tree); a code's names no longer copied twice.
+**Done for speed here:** `label_menu` from 1.24 to 0.78 (a sort on the first 8
+bytes in place of a tree); a code's names no longer copied twice; in
+`blood/totp`, the pieces eight bytes at a time (`totp.md`): `code_pieces` of
+logins from 1.17 to 0.87, `cosigner_pieces` from 1.21 to 0.85.
 
 **What is still over 1.00, and where the time is** (callgrind, instructions,
 inside the one operation):
@@ -281,7 +293,6 @@ inside the one operation):
 |---|---|---|
 | saving and opening a record, `create`, `restore`, `unlock`, `challenge`, both decoys | `p384.mmul` 74 to 80% of the decoys, 59% of a save with 50 KB; with it `p384.double` 5 to 7%, `add` 2% | `blood/p384`, in `blood/shares` |
 | `sign_retirement` | ML-DSA `inv_ntt` 42%, `p384.mmul` 25%, Keccak 16% | `blood/mldsa`, `blood/p384`, `std.crypto` |
-| `code_pieces` of logins, `cosigner_pieces` | HMAC-SHA-256 54%, the loop with `gf_mul` in it 18%, `encode_secret` 6% | `blood/totp` (`Totp.piece_for`) |
 | `clean_alt_hosts` | `normalize_host` 36%; part is the harness's suffix list | `blood/quick` (`sites.blood`) |
 
 `unlock` and `restore` also cross into Rust for unlock.rs, as JSON. Their
@@ -307,5 +318,4 @@ ratios say little until that is joined.
 - The JSON reader, SHA-256, HMAC and ChaCha20-Poly1305 branch by branch, and
   every indexed load of the copied modules: see their own reports.
 - Two threads on one session: Rust has a mutex on the cache, Blood none.
-- `cached_version` on equal dates (above).
 - The added size in a linked program.

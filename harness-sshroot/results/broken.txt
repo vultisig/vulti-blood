@@ -1,0 +1,17 @@
+| Fault | Caught by (mismatches / comparisons) |
+|---|---|
+| space-1681 | agent 299 / 160001, every_character 6 / 662325, keys_and_lines 82 / 212719, signable_parses 87 / 120000 |
+| space-ascii | every_character 1 / 662325 |
+| hidden-to-180E | every_character 1 / 662325, signable_parses 26 / 120000 |
+| name-in-bytes | signable_parses 4253 / 120000 |
+| letter-too-many-refused | keys_and_lines 1063 / 212719 |
+| base64-tail | keys_and_lines 37990 / 212719 |
+| printable-with-del | agent 108 / 160001, every_character 1 / 662325, keys_and_lines 32 / 212719 |
+| mpint-no-zero | signature_blobs 4978 / 60000 |
+| key-not-checked | refusals 384 / 40000 |
+| with-itself-later | refusals 339 / 40000 |
+| tweak-length | public_keys_and_contexts 4510 / 16000, refusals 27821 / 40000, roots_of_the_core_and_reshares 462 / 1600, signings 28320 / 24984 |
+| nonces-of-another | refusals 192 / 40000 |
+| member-not-checked | public_keys_and_contexts 830 / 16000, refusals 485 / 40000 |
+| commitments-after-all | refusals 6 / 40000 |
+| share-not-moved | refusals 13794 / 40000, roots_of_the_core_and_reshares 400 / 1600, signings 15000 / 15000 |

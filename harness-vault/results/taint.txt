@@ -160,7 +160,7 @@ open_record: ran; 121 kinds of place in Blood, 13 places in the harness
     1 x address in blood std.find_escape_wide < blood std.json.push_str_bytes < blood vault_vault.entry.Entry.write_json
     8 x branch in blood vault_vault.entry.put_flag < blood vault_vault.entry.Entry.write_json < blood vault_vault.seam.run
     10 x branch in memmove < blood vault_vault.entry.put_flag < blood vault_vault.entry.Entry.write_json
-    5 x address in memmove < blood vault_vault.entry.put_flag < blood vault_vault.entry.Entry.write_json
+    3 x address in memmove < blood vault_vault.entry.put_flag < blood vault_vault.entry.Entry.write_json
     4 x branch in blood vault_vault.entry.put_number < blood vault_vault.entry.Entry.write_json < blood vault_vault.seam.run
     6 x branch in memmove < blood vault_vault.entry.put_number < blood vault_vault.entry.Entry.write_json
     2 x address in memmove < blood vault_vault.entry.put_number < blood vault_vault.entry.Entry.write_json
@@ -177,7 +177,7 @@ open_record: ran; 121 kinds of place in Blood, 13 places in the harness
     1 x address in memmove < blood vault_vault.entry.put_number < blood vault_vault.entry.Totp.write_json
     3 x branch in blood vault_vault.entry.Totp.write_json < blood vault_vault.entry.Entry.write_json < blood vault_vault.seam.run
     4 x branch in memmove < blood vault_vault.entry.Totp.write_json < blood vault_vault.entry.Entry.write_json
-    1 x address in memmove < blood vault_vault.entry.Totp.write_json < blood vault_vault.entry.Entry.write_json
+    2 x address in memmove < blood vault_vault.entry.Totp.write_json < blood vault_vault.entry.Entry.write_json
     1 x address in blood vault_vault.entry.Totp.write_json < blood vault_vault.entry.Entry.write_json < blood vault_vault.seam.run
     2 x branch in blood vault_vault.seam.vv_call < vv_call < <std::thread::local::LocalKey<core::cell::RefCell<alloc::vec::Vec<u8>>>>::with::<vv_vault::blood::with::{closure#1}, core::result::Result<(bool, alloc::vec::Vec<u8>), i64>>
     6 x branch in blood std.slice.copy_bytes < vv_call < <std::thread::local::LocalKey<core::cell::RefCell<alloc::vec::Vec<u8>>>>::with::<vv_vault::blood::with::{closure#1}, core::result::Result<(bool, alloc::vec::Vec<u8>), i64>>
