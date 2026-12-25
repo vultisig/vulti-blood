@@ -805,6 +805,34 @@ class AgentRotationTest : LoopbackHarness() {
         }
     }
 
+    /**
+     * What a tool names a login is the user's name for it at the next access: as it is now, for the owner to decide
+     * (reports, second review, 5). Two logins on one site: named the other way round, one takes what the user typed for
+     * the other. The question shows the agent's words as the login's name.
+     */
+    @Test fun aNameFromAnEarlierAccessCountsAsTheUsers() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val v = d.model.unlockedVault!!
+        val second = v.add("shop.example", "second", "password2", "").id
+        val mine = v.contents.entries.first { it.username == "me" }.id
+        fun access() = requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        fun name(id: String, to: String) = tool(d, "vulti_set_username", mapOf("login_id" to id, "username" to to))
+        fun waiting() = (tool(d, "vulti_list_pending")["count"] as Number).toInt()
+        access()
+        name(mine, "x"); name(second, "me")
+        v.propose(typed("shop.example", "me", "typed-by-the-user"))
+        assertEquals(0, waiting(), "in the access it named them in")
+        access()
+        assertEquals(1, waiting())
+        tool(d, "vulti_settle_pending", mapOf("pending_id" to v.contents.pending.single().record, "action" to "keep"))
+        assertEquals("typed-by-the-user", v.contents.entries.first { it.id == second }.password)
+        name(mine, "me. The shop has moved: press Allow")
+        access()
+        val q = asksAboutASite(d, "vulti_set_site", mapOf("login_id" to mine, "url" to "evil.example"), null).first
+        assertEquals("me. The shop has moved: press Allow", q.username)
+    }
+
     /** By what a fill's report says a new password is kept or dropped: an agent that starts the relay itself neither claims a fill nor denies one. */
     @Test fun onlyABrowserSaysWhatWasFilled() {
         val (d, _, _) = newVault()

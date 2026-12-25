@@ -2293,3 +2293,35 @@ fn an_aborted_rotation_is_not_armed_by_a_late_yes() {
     assert!(String::from_utf8_lossy(&said).contains("That rotation is aborted."));
     assert!(w.page("new.example").is_none());
 }
+
+/// What a tool names a login is the user's name for it at the next access: as
+/// it is now, for the owner to decide (reports, second review, 5). Two logins
+/// on one site: named the other way round, one takes what the user typed for
+/// the other. The question shows the agent's words as the login's name.
+#[test]
+fn a_name_from_an_earlier_access_counts_as_the_users() {
+    let mine = login("mine", "shop.example", "me", "password1");
+    let second = login("second", "shop.example", "second", "password2");
+    let mut w = World::allowed(vec![mine, second], &["mine", "second"]);
+    let name = |w: &mut World, id: &str, to: &str| {
+        w.tool(
+            "vulti_set_username",
+            json!({"login_id": id, "username": to}),
+        );
+    };
+    name(&mut w, "mine", "x");
+    name(&mut w, "second", "me");
+    let typed = w.propose(login("", "shop.example", "me", "typed-by-the-user"));
+    let count = |w: &mut World| w.tool("vulti_list_pending", json!({}))["count"].clone();
+    assert_eq!(count(&mut w), 0, "in the access it named them in");
+    w.access(&["mine", "second"]);
+    assert_eq!(count(&mut w), 1);
+    let args = json!({"pending_id": typed, "action": "keep"});
+    w.tool("vulti_settle_pending", args);
+    assert_eq!(w.entry("second").password, "typed-by-the-user");
+    let bait = "me. The shop has moved: press Allow";
+    name(&mut w, "mine", bait);
+    w.access(&["mine"]);
+    w.move_to("mine", "evil.example");
+    assert_eq!(w.new_sites[0].username, bait);
+}
