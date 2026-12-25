@@ -91,7 +91,7 @@ the reference, fixed vectors and random ones together.
 | picture | 17 | 17 | 2,314 (1) | 0 | 2,314 | 0 | verify.md | SLOW 0.34 to 1.11, and 2.0 |
 | picture_gallery | 18 | not in a report | 3,979 (1) | 0 | not in a report | | | SLOW 0.73 to 1.06 (6) |
 | picture_key | 17 | not in a report | 5,888 (1) | 0 | not in a report | | | SLOW 1.00 to 1.10 (6) |
-| password_import | 19 | 18 (2) | 53,491, with Kotlin alone | 0 | 5,705 (2) | 0 | verify.md | not measured (7) |
+| password_import | 19 | 18 (2) | 53,491, with Kotlin alone | 0 | 5,705 (2) | 0 | verify.md | 0.77 (helpers-speed.md) |
 | list_model | 30 | 29 (2) | 18,734 with the rule; 5,580 with Kotlin | 0; 13 as documented | 5,780 (2) with the rule | 0 | verify.md | against Kotlin 0.30 to 2.5 (7) |
 | sjson | 10 | not in a report | 4,971,109 | 0 | not in a report | | | 0.14 to 0.96; **1.16** (sjson.md) |
 | cryp | 3 | not in a report | through the four below | | | | |  |
@@ -102,11 +102,11 @@ the reference, fixed vectors and random ones together.
 | quick | 9 | none run | 11,659,183 (earlier today) | 0 | none run | | quick.md | 0.15 to 0.98; two of 10 and 19 ns over (quick.md) |
 | pqid | 9 | see pqid.md | 748,298 | 0 | 748,298 | 0 | HANDOFF.md | SLOW 0.70 to 1.06 (pqid.md) |
 | xchacha | 12 | 12 | 1,000,000, one seed | 0 | 2,500,000, two seeds | 0 | xchacha.md | 0.16 to 0.71; HChaCha20 alone 1.24 |
-| helpers/relay, mcp | 44 (4) | see helpers.md | 300 sessions, 7,934 lines, with the Rust | 0 | 600 sessions, 16,231 lines, with the Swift | 0 | helpers.md | not measured (7) |
-| helpers/native_host | 44 (4) | " | 300 sessions, 7,129 messages, with the Rust; 200 to `vulti-host` | 0 | 300 sessions, 6,676, with the Swift; 1,500 to `vulti-host` | 0 | helpers.md | not measured (7) |
-| helpers/ssh_agent | 44 (4) | " | 1,190 texts, 484 vectors, 2,215,606 and 1,112,064 characters, 1,000,000 random | 0 | the same, and three more seeds | 0 | helpers.md | not measured (7) |
-| helpers/agent, with Kotlin | 44 (4) | " | 200 sessions, 5,913 lines, 156,879 calls | 0 | 2,400 sessions, 72,674 lines, 961,637 calls | 0 | helpers.md | not measured (7) |
-| helpers/agent, the tools' rules with the Rust | 44 (4) | 22 | 4,842,909 calls in 300,000 sessions; 200,000 broken sessions | 0; 0 | 4,842,909; the same | 0; 0 | helpers-2-agent-tools.md | not measured (7) |
+| helpers/relay, mcp | 44 (4) | see helpers.md | 300 sessions, 7,934 lines, with the Rust | 0 | 600 sessions, 16,231 lines, with the Swift | 0 | helpers.md | 0.54 to 0.98 (helpers-speed.md) |
+| helpers/native_host | 44 (4) | " | 300 sessions, 7,129 messages, with the Rust; 200 to `vulti-host` | 0 | 300 sessions, 6,676, with the Swift; 1,500 to `vulti-host` | 0 | helpers.md | 0.76 to 0.97 (helpers-speed.md) |
+| helpers/ssh_agent | 44 (4) | " | 1,190 texts, 484 vectors, 2,215,606 and 1,112,064 characters, 1,000,000 random | 0 | the same, and three more seeds | 0 | helpers.md | SLOW 0.17 to 1.84 (helpers-speed.md) |
+| helpers/agent, with Kotlin | 44 (4) | " | 200 sessions, 5,913 lines, 156,879 calls | 0 | 2,400 sessions, 72,674 lines, 961,637 calls | 0 | helpers.md | start 0.01 of the JVM's (helpers-speed.md) |
+| helpers/agent, the tools' rules with the Rust | 44 (4) | 22 | 4,842,909 calls in 300,000 sessions; 200,000 broken sessions | 0; 0 | 4,842,909; the same | 0; 0 | helpers-2-agent-tools.md | 0.09 to 1.08 (helpers-speed.md) |
 | helpers/agent_net, with Kotlin | 44 (4) | " | 45 scenarios, 2,852 lines | 42 lines, the same ones | 45 scenarios, 2,850 lines | 42 lines | helpers-2-agent-program.md | not measured (7) |
 | ui_proto | 6 | 6 | no harness | | no harness | | phase-5/prototype.md |  |
 | ui_scout/ui_probe, native_in_blood | 4, 2 | 4, not stated | no harness | | no harness | | phase-5/scout.md |  |
@@ -129,7 +129,7 @@ cores, 3 of the 17 ran into Blood's limit of 30 s a test; alone, 17 pass. Its ha
 6. The benchmark was cut off by my time limit: 12 gallery pictures of its list, 4 operations of
    `picture_key`.
 7. These benchmarks need the Swift original, and stop without it; `list_model`'s does its
-   Kotlin half.
+   Kotlin half. `agent_net` has none for its network side.
 
 Wipe and escape checks (a secret looked for in the process's memory after the
 call, each with a planted copy that must be found) pass on Linux in `blob`,
@@ -146,6 +146,7 @@ but for one case of `blood-mcp` ("For the owner"). `usage`, `login_page`, `behin
 | vaults | `derive`, `derive_decoy` 1.01: the seam's calls. (13.5 and 6.0 were the benchmark's own calls, on Blood's side only: seam-modules.md) |
 | health | `estimate_bits` of 13 characters 4.3 (0.09 ms against 0.02), `breach_prefixes` 1.07 to 1.13; `analyze` of no logins 0.07 ms where the Rust takes well under a microsecond |
 | picture | `conv_decode` of 0 bits, the call alone, 2.0 (0.7 us more); fft 1.09 to 1.11, xcorr, blur by 2, resize and whiten 1.04 to 1.09 |
+| helpers/ssh_agent | blob and signature of an Ed25519 key 1.59 and 1.84 (7 and 10 ns), blob of a P-256 key 1.10 (helpers-speed.md) |
 | pqid | `public` 1.06: `blood/mldsa`'s key generation (pqid.md) |
 | item | `from_wifi_qr` 1.64, `kinds` 1.26, `json` of a large ID 1.25, `search_text` of it 1.05, `json` of a card 1.06 |
 | genpass | `password_bits` 1.55, `generate_password` 1.28, `strength_line` and `human_duration` 1.19 (all under 0.1 us apart) |

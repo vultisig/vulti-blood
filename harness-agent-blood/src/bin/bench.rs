@@ -89,21 +89,39 @@ fn one(side: &str, what: &str, logins: usize, calls: usize) {
     println!("{:.4}", began.elapsed().as_secs_f64() * 1e6 / calls as f64);
 }
 
+/// This program, to be run again so that its last line on stderr tells the most
+/// memory it had: its footprint on macOS, what was resident on Linux.
+fn timed() -> std::process::Command {
+    let me = std::env::current_exe().unwrap();
+    if !cfg!(target_os = "macos") {
+        return std::process::Command::new(me);
+    }
+    let mut c = std::process::Command::new("/usr/bin/time");
+    c.arg("-l").arg(me);
+    c
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     if a.len() == 4 {
-        return one(&a[0], &a[1], a[2].parse().unwrap(), a[3].parse().unwrap());
+        one(&a[0], &a[1], a[2].parse().unwrap(), a[3].parse().unwrap());
+        if let Some(l) = std::fs::read_to_string("/proc/self/status").ok().as_ref().and_then(|s| s.lines().find(|l| l.starts_with("VmHWM:"))) {
+            let kib: u64 = l.split_whitespace().nth(1).unwrap().parse().unwrap();
+            eprintln!("{} peak memory footprint", kib * 1024);
+        }
+        return;
     }
     let median = |mut v: Vec<f64>| {
         v.sort_by(f64::total_cmp);
         (v[v.len() / 2], v[0], v[v.len() - 1])
     };
     for (what, logins, calls) in [("init", 1, 1), ("init", 1, 20_000), ("tools/list", 1, 5_000), ("list", 1, 5_000), ("list", 300, 200), ("note", 300, 300)] {
-        for side in ["blood", "rust"] {
-            let (mut whole, mut each, mut peak) = (vec![], vec![], vec![]);
-            for i in 0..10 {
+        // In turn, as a machine that changes its speed then does so for both.
+        let mut all: [[Vec<f64>; 3]; 2] = Default::default();
+        for i in 0..22 {
+            for (side, [whole, each, peak]) in ["blood", "rust"].into_iter().zip(&mut all) {
                 let t = Instant::now();
-                let out = std::process::Command::new("/usr/bin/time").arg("-l").arg(std::env::current_exe().unwrap()).args([side, what, &logins.to_string(), &calls.to_string()]).output().unwrap();
+                let out = timed().args([side, what, &logins.to_string(), &calls.to_string()]).output().unwrap();
                 assert!(out.status.success());
                 if i == 0 {
                     continue;
@@ -114,8 +132,11 @@ fn main() {
                 let line = err.lines().find(|l| l.contains("peak memory footprint")).unwrap();
                 peak.push(line.split_whitespace().next().unwrap().parse::<f64>().unwrap() / 1048576.0);
             }
-            let (e, w, p) = (median(each), median(whole), median(peak));
+        }
+        let all = all.map(|side| side.map(median));
+        for (side, [w, e, p]) in ["blood", "rust"].into_iter().zip(all) {
             println!("{what:<10} {logins:>3} logins x{calls:<6} {side:<5} a call {:>9.2} us ({:.2} to {:.2})  program {:>7.2} ms  peak {:.2} MiB", e.0, e.1, e.2, w.0, p.0);
         }
+        println!("{:>30} blood / rust, a call: {:.2} of the medians, {:.2} of the fastest", "", all[0][1].0 / all[1][1].0, all[0][1].1 / all[1][1].1);
     }
 }

@@ -357,23 +357,29 @@ fn sorted(all: Vec<str>) -> Vec<str> {
     out
 }
 
+/// Where the login is in a list by id.
 fn index_of(all: Vec<Allowed>, id: [u8]) -> Option<u64> {
-    for i in 0..all.len() { if std.bytes.eq(all[i].id, id) { return .Some(i) } }
-    .None
+    let i = place(all, id)
+    if i < all.len() && std.bytes.eq(all[i].id, id) { .Some(i) } else { .None }
+}
+
+/// How many of a list by id come before `id`.
+fn place(all: Vec<Allowed>, id: [u8]) -> u64 {
+    let low: u64 = 0
+    let high = all.len()
+    while low < high {
+        let mid = (low + high) / 2
+        if order(all[mid].id, id) == .Less { low = mid + 1 } else { high = mid }
+    }
+    low
 }
 
 /// In its place by id; one there already is replaced.
 fn put_allowed(mut all: Vec<Allowed>, move a: Allowed) {
-    let i: u64 = 0
-    while i < all.len() {
-        match order(all[i].id, a.id) {
-            .Less => i = i + 1,
-            .Equal => {
-                all[i] = move a
-                return
-            },
-            .Greater => break,
-        }
+    let i = place(all, a.id)
+    if i < all.len() && std.bytes.eq(all[i].id, a.id) {
+        all[i] = move a
+        return
     }
     all.insert(i, move a) ?? ()
 }

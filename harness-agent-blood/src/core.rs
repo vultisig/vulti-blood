@@ -135,7 +135,8 @@ impl Core {
                 let mut f = Fields::of("ok");
                 assert_eq!(logins.len(), a.len() - 1, "the logins");
                 for id in &a[1..] {
-                    let h = report.logins.iter().find(|h| h.id == text(id));
+                    let id = text(id);
+                    let h = report.logins.iter().find(|h| h.id == id);
                     let on = |b: bool, c| if b { c } else { "" };
                     f.push(h.map_or(String::new(), |h| [on(h.weak.is_some(), "w"), on(h.reused > 1, "r"), on(h.old, "o")].concat()));
                 }
