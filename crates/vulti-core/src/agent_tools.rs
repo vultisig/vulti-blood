@@ -443,9 +443,9 @@ struct Rotation {
     started_at: u64,
     /// The new password went into a form: the site may have it.
     change_filled: bool,
-    /// Aborted, with the new password kept in Review: the site may have it.
     /// Fills given to the browser that it has not said anything of yet.
     unreported: u32,
+    /// Aborted, with the new password kept in Review: the site may have it.
     kept_for_review: bool,
     check: bool,
 }
