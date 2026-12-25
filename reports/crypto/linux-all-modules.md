@@ -41,7 +41,7 @@ the reference, fixed vectors and random ones together.
 | behind | 16 | 16 | 312,470 | 0 | 312,470 | 0 | verify.md |
 | picture | 17 | 17 | 2,314 (1) | 0 | 2,314 | 0 | verify.md |
 | picture_gallery | 18 | not in a report | 3,979 (1) | 0 | not in a report | | |
-| picture_key | 17 | not in a report | 4,826, and its 1,063 vectors' cases still running (1) | 0 | not in a report | | |
+| picture_key | 17 | not in a report | 5,888 (1) | 0 | not in a report | | |
 | password_import | 19 | 18 (2) | 53,491, with Kotlin alone | 0 | 5,705 (2) | 0 | verify.md |
 | list_model | 30 | 29 (2) | 18,734 with the rule; 5,580 with Kotlin | 0; 13 as documented | 5,780 (2) with the rule | 0 | verify.md |
 | sjson | 10 | not in a report | 4,971,109 | 0 | not in a report | | |
@@ -64,7 +64,7 @@ the reference, fixed vectors and random ones together.
 | sync | none written | none | no harness | | no harness | | sync.md |
 
 `picture_key`'s Blood tests need a quiet machine: with other work on all four
-cores, 3 of the 17 ran into Blood's limit of 30 s a test; alone, 17 pass.
+cores, 3 of the 17 ran into Blood's limit of 30 s a test; alone, 17 pass. Its harness takes most of an hour on four cores, nearly all of it hiding.
 
 1. After the allowances of "Where the reference itself is another", below.
 2. An older state of the module; it and its harness have grown since.
@@ -163,7 +163,8 @@ comparison is as strict as it was.
    the `picture_key` arithmetic cases. That pair alone is let by, on x86-64 only, in `math` 10 and 11.
 3. **The stored vectors are the Mac's libm's.** glibc rounds some answers another
    way, so the Rust reference does not reproduce the files on Linux either
-   (11 of `picture`'s 1,754 answers, NaNs aside, and 108 of `picture_gallery`'s 2,859, NaN bits counted, are others). Off macOS the tests of the files are `ignored`, and
+   (11 of `picture`'s 1,754 answers, NaNs aside, and 108 of `picture_gallery`'s 2,859, NaN bits counted, and 176
+   of `picture_key`'s 1,062, whose inputs partly come from libm too, are others). Off macOS the tests of the files are `ignored`, and
    `the_cases_agree_here` runs the same cases against the live reference.
 
 So `picture_gallery` draws, and `picture_key` marks, with a few
