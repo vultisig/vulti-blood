@@ -18,6 +18,11 @@ code, wire format or stored data.
 
 ## Speed against Rust (2026-12-25, Linux x86-64, BLOOD-SPEED.md)
 
+**Libraries.** Everything in this section and the checks that go with it link
+the static archive (`--emit staticlib`), never a cdylib, so the two back ends
+are two. SHA-256 of `blood/xchacha` as it is now, x86-64-v3, first 16 digits:
+Blood's own LLVM `6d8e2ea288d89de5`, clang 18 `5dda09a97057b189`.
+
 **State: done.** Nothing is over 1.00 but HChaCha20 called alone through C, by
 the call.
 

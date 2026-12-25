@@ -10,7 +10,7 @@ ships and no cryptographer has reviewed it. No port was changed.
 | Compiler | stock 0.0.22 | **stock 0.0.22** | the fork | the fork |
 | P-256, stack | r d and z + r d whole | nothing | nothing | nothing |
 | P-256, registers (x86-64-v3) | **nonce whole** | **nonce whole** | nothing | nothing |
-| P-384, stack | r d, z + r d whole; 32 of the key's 48 bytes | nothing | 24 bytes of z + r d; 16 of 1 / k for some keys | 16 bytes of 1 / k for some keys, plain x86-64 only |
+| P-384, stack | r d, z + r d whole; 32 of the key's 48 bytes; 16 of 1 / k for some keys | nothing | 24 bytes of z + r d; 16 of 1 / k for some keys | 16 bytes of 1 / k for some keys, plain x86-64 only |
 | P-384, registers | nothing | nothing | nothing | nothing |
 | passkey's `assert` | key, nonce, r d, z + r d whole; nonce in registers | nonce in registers | nothing | nothing |
 | P-256 sign, of Rust's time | 0.29 | 0.29 | 0.28 | 0.33 |
@@ -47,7 +47,27 @@ ships and no cryptographer has reviewed it. No port was changed.
   6.2, 4.0, 4.3; P-384 8.0, 8.3, 8.0, 8.9.
 - **passkey:** a scratch copy of `blood/passkey` on each P-256, its own
   `secrets residue` (5 keys) and `notes/at_return.py` (3 keys), both back ends,
-  x86-64-v3. Not run in `pairing`.
+  x86-64-v3. Not run in `pairing`. The passkey session tried the patch in a scratch
+  copy of its own and found the same.
+
+## Libraries
+
+All `--emit staticlib`, x86-64-v3; SHA-256, first 16 digits.
+
+| | Blood's LLVM | clang 18 |
+|---|---|---|
+| P-256 now, stock | `db0fddcf2627aed7` | `64902107a096cc99` |
+| P-256 patch, stock | `98bcfe6e7190cd19` | `7f745a1b4794d373` |
+| P-256 `@scrub` frame | `d44740a9d5872b53` | `7ff0c282ff027bfe` |
+| P-256 `@scrub` holders | `c54991ada5aac6dd` | `c11e40a8e5a25876` |
+| P-384 now, stock | `f4a48c3884f44e5b` | `69916d605c69ae43` |
+| P-384 patches, stock | `eb526b7b564a0fb5` | `162adf589b97dce8` |
+| P-384 `@scrub` frame | `15b47ac17539691a` | `4fabdf0d001908f9` |
+| P-384 `@scrub` holders | `81620bbca15428cf` | `f8913aecd593c140` |
+| passkey on P-256 now | `9fa6a5bafa2c241b` | `3413e68a49a53950` |
+| passkey, patch | `958a5161405e6895` | `1e63bf5889706fbb` |
+| passkey, `@scrub` frame | `f5515b59fe72a4a6` | `5463c670f0e472e6` |
+| passkey, `@scrub` holders | `736415118c409702` | `3843cdad1d250d26` |
 
 ## Same answers
 

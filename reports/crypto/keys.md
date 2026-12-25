@@ -16,6 +16,11 @@ Two limits to keep in mind: the constant-time review is of one compiler's output
 
 ## Speed against Rust (2026-12-25, Linux x86-64, BLOOD-SPEED.md)
 
+**Libraries.** Everything in this section and the checks that go with it link
+the static archive (`--emit staticlib`), never a cdylib, so the two back ends
+are two. SHA-256 of the test-mode package the harness links as it is now, x86-64-v3, first 16 digits:
+Blood's own LLVM `e53c90727ac4b036`, clang 18 `1d2dd67df80dc321`.
+
 **State: done,** nothing over 1.00; PBKDF2 is level with Rust.
 
 Machine: this session's Linux x86-64 container (4 vCPU, Intel Xeon), Blood

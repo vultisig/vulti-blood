@@ -22,6 +22,11 @@ code, wire format or stored data.
 
 ## Speed against Rust (2026-12-25, Linux x86-64, BLOOD-SPEED.md)
 
+**Libraries.** Everything in this section and the checks that go with it link
+the static archive (`--emit staticlib`), never a cdylib, so the two back ends
+are two. SHA-256 of `blood/mlkem` as it is now, x86-64-v3, first 16 digits:
+Blood's own LLVM `54b19d7d82d4e442`, clang 18 `cc12aab9049ba797`.
+
 **State: done,** nothing over 1.00.
 
 Machine: this session's Linux x86-64 container (4 vCPU, Intel Xeon), Blood

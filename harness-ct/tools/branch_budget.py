@@ -60,6 +60,21 @@ BUDGET["vault3"] = {f: v for f, v in BUDGET["seal3"].items() if f != "shared"}
 # counts, runtime flags, the retry of a drawn r, and mul's 3 loop counters.
 BUDGET["vault3"]["seam.vk3_wrap"] = (30, "read: 27 with the built-in back end, clang 3 more tests of the runtime flag word; mul's are 3 loop counters")
 
+# The copies of blood/p256. Left out, and why no code of theirs goes unread:
+# in shares, mmul (its only callers with a secret call fq_mul) and fp_pow_c1
+# (hash to curve only) are not in the library.
+BUDGET["shares"].update({"p256." + f: v for f, v in BUDGET["p256"].items() if f not in {"mmul", "fp_pow_c1"}})
+# quick has ECDH and the public key alone: no fq_mul, point_eq or Scalar. Its
+# mul_base is inlined into the harness's vq_key, whose branches were read: the
+# operation asked for, lengths, results of calls, the runtime flag word, "is it
+# the identity", and mul_base's loop counters and limb edges.
+BUDGET["quick"] = {"p256." + f: v for f, v in BUDGET["p256"].items()
+                   if f not in {"fq_mul", "mul_base", "point_eq"} and not f.startswith("Scalar.")}
+BUDGET["quick"]["seam.vq_key"] = (34, "read: 25 with the built-in back end, 34 with clang")
+# vault holds blood/shares' P-384 (Scalar.eq is not used) and none of its P-256
+# arithmetic. sshroot uses P-256 on public data only: no entry.
+BUDGET["vault"] = {"shares.p384." + f: v for f, v in BUDGET["p384"].items() if f != "Scalar.eq"}
+
 port, libs = sys.argv[1], sys.argv[2:]
 bad = 0
 for lib in libs:

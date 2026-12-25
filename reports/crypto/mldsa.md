@@ -30,6 +30,11 @@ best-effort.
 
 ## Speed against Rust (2026-12-25, Linux x86-64, BLOOD-SPEED.md)
 
+**Libraries.** Everything in this section and the checks that go with it link
+the static archive (`--emit staticlib`), never a cdylib, so the two back ends
+are two. SHA-256 of `blood/mldsa` as it is now, x86-64-v3, first 16 digits:
+Blood's own LLVM `20a51920282e234e`, clang 18 `da4b3ea05756d2b2`.
+
 **State: done,** nothing over 1.00, but signing is only just under it.
 
 **Correction.** This report gave key generation as 0.68 of libcrux and signing

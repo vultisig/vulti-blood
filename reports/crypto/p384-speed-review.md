@@ -79,6 +79,11 @@ entry read and its coordinates are wiped.
 
 ## With inputs that change every call
 
+**Libraries.** Everything in this section and the checks that go with it link
+the static archive (`--emit staticlib`), never a cdylib, so the two back ends
+are two. SHA-256 of `blood/p384` as it is now, x86-64-v3, first 16 digits:
+Blood's own LLVM `f4a48c3884f44e5b`, clang 18 `69916d605c69ae43`.
+
 As for the other ports (`mldsa.md` says why): 64 sets of keys and nonces in
 turn, the same on both sides, median of 5 passes of 101 runs, Blood's built-in
 LLVM, on main's version. No operation of ECDSA, ECDH or k P is over Rust's time, and none of
