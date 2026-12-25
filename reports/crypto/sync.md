@@ -517,9 +517,8 @@ Why that is enough (reckoning, nothing of it was tried):
    interval is a hidden-number problem in two dimensions, solved by reducing
    a 2-by-2 lattice (Lagrange's algorithm). About 2^104 2^192 / 2^384 =
    2^-88 wrong `h` are expected, so the answer is unique.
-4. Then `d = (s k - z) / r mod n`: the retire key. With it, anyone can sign
-   retirement batches the ML-DSA half does not stop alone: a batch needs both
-   signatures, so the retire key's ML-DSA seed is needed as well. That seed was
+4. Then `d = (s k - z) / r mod n`: the retire key. A batch needs both its
+   signatures, so forging one also takes the retire key's ML-DSA seed. That seed was
    looked for in the same rows and not found.
 
 So the leak gives the P-384 half of the retirement signature, not a forged
