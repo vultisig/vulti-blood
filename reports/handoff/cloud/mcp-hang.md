@@ -240,7 +240,9 @@ checked how they call it. They do not, as far as I can find.
 - No format, sealing or key step changes.
 - **Not fixed, for the owner (keys; by reading):** on Mac and iPhone any ordinary "Delete vault" leaves `ssh-root.bin` (this device's sealed share of the signing root) and
   `quick-memo.bin`. Only `QuickTier.erase` removes them, and nothing called it.
-- Suites: PENDING, running.
+- Suites: on `d8799c3`, Linux, **no new failure**: fmt and clippy clean; Rust workspace 743 passed, 2 failed (the known `protocol_wipes`), 15 ignored;
+  convergence and native exit 0; engine 1,498 (the 1,494 and the four new checks) + 107 + 112 passed, on and off; desktop 424 of 424, on and off; Android 39 of 39, on and off.
+  None of this compiles or runs the Swift.
 
 ## Things to know
 - My first `native` runs used the older `suite.sh`, which built libtailcat: it cloned `tailscale/tailcat` at the pinned commit and fetched its
