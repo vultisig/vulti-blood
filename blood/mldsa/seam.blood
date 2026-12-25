@@ -1,0 +1,85 @@
+// EXPERIMENT, not shipped: the C functions of the ML-DSA experiment, for
+// the Rust differential harness (../../harness-mldsa) and nothing else.
+//
+// The scheme functions return 1 on success and a code below zero otherwise
+// (verification: 2, 3, 4 for the three ways a signature is refused). 0 is
+// never returned on purpose by them: it is what a Blood export returns when
+// it traps, and must not read as success. `vd_field` returns values, so the
+// harness reads `blood_last_trap_code()` after every call.
+namespace mldsa.seam
+
+const LENGTH: i32 = -1
+const CONTEXT: i32 = -2
+const REJECTION: i32 = -3
+const MALFORMED_HINT: i32 = 2
+const Z_BOUND: i32 = 3
+const MISMATCH: i32 = 4
+
+fn status(r: Result<(), mldsa.Error>) -> i32 {
+    match r {
+        .Ok(_) => 1,
+        .Err(e) => match e {
+            .Length => LENGTH,
+            .Context => CONTEXT,
+            .Rejection => REJECTION,
+            .MalformedHint => MALFORMED_HINT,
+            .ZBound => Z_BOUND,
+            .Mismatch => MISMATCH,
+        },
+    }
+}
+
+/// K, L, PK_LEN, SK_LEN, SIG_LEN as five little-endian u32.
+@export("vd_sizes")
+pub fn vd_sizes(mut out: [u8]) -> i32 {
+    if out.len() != 20 { return LENGTH }
+    std.bytes.store_u32_le_slice(mut out, 0, mldsa.K.to_u32())
+    std.bytes.store_u32_le_slice(mut out, 4, mldsa.L.to_u32())
+    std.bytes.store_u32_le_slice(mut out, 8, mldsa.PK_LEN.to_u32())
+    std.bytes.store_u32_le_slice(mut out, 12, mldsa.SK_LEN.to_u32())
+    std.bytes.store_u32_le_slice(mut out, 16, mldsa.SIG_LEN.to_u32())
+    1
+}
+
+/// ML-DSA.KeyGen_internal(seed).
+@export("vd_keygen")
+pub fn vd_keygen(seed: [u8], mut pk: [u8], mut sk: [u8]) -> i32 {
+    status(try mldsa.keygen_internal(seed, mut pk, mut sk))
+}
+
+/// ML-DSA.Sign(sk, msg, ctx) with the randomness `rnd`.
+@export("vd_sign")
+pub fn vd_sign(sk: [u8], msg: [u8], ctx: [u8], rnd: [u8], mut sig: [u8]) -> i32 {
+    status(try mldsa.sign(sk, msg, ctx, rnd, mut sig))
+}
+
+/// ML-DSA.Sign_internal(sk, M', rnd).
+@export("vd_sign_internal")
+pub fn vd_sign_internal(sk: [u8], mprime: [u8], rnd: [u8], mut sig: [u8]) -> i32 {
+    status(try mldsa.sign_internal(sk, mprime, rnd, mut sig))
+}
+
+/// ML-DSA.Verify(pk, msg, sig, ctx).
+@export("vd_verify")
+pub fn vd_verify(pk: [u8], msg: [u8], ctx: [u8], sig: [u8]) -> i32 {
+    status(try mldsa.verify(pk, msg, ctx, sig))
+}
+
+/// ML-DSA.Verify_internal(pk, M', sig).
+@export("vd_verify_internal")
+pub fn vd_verify_internal(pk: [u8], mprime: [u8], sig: [u8]) -> i32 {
+    status(try mldsa.verify_internal(pk, mprime, sig))
+}
+
+/// One arithmetic function, for the harness to compare with plain `%`
+/// arithmetic. Two-valued results are packed as (first << 32) | second.
+@export("vd_field")
+pub fn vd_field(op: u32, a: i64, b: i64) -> i64 { mldsa.field_op(op, a, b) }
+
+/// The transform of 256 little-endian i32: `inverse` 0 forward, 1 inverse.
+@export("vd_ntt")
+pub fn vd_ntt(inverse: u32, src: [u8], mut dst: [u8]) -> i32 {
+    if src.len() != 1024 || dst.len() != 1024 { return LENGTH }
+    mldsa.ntt_bytes(inverse, src, mut dst)
+    1
+}

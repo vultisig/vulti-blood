@@ -1,0 +1,17 @@
+Package {
+    name: "mldsa"
+    version: "0.1.0"
+    // EXPERIMENT (reports/crypto/mldsa.md): ML-DSA (FIPS 204) in Blood, to be
+    // compared with libcrux-ml-dsa. The C functions of seam.blood, and
+    // nothing else of C.
+    ffi: Ffi { symbols: [
+        "vd_sizes",
+        "vd_keygen",
+        "vd_sign",
+        "vd_sign_internal",
+        "vd_verify",
+        "vd_verify_internal",
+        "vd_field",
+        "vd_ntt",
+    ] }
+}

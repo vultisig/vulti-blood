@@ -1,0 +1,528 @@
+// Tests of the ML-DSA experiment. No secret is printed: failures show
+// hashes, lengths and counts only.
+namespace mldsa
+
+// ---- arithmetic -----------------------------------------------------------
+
+fn md(a: i64) -> i64 { ((a % 8380417) + 8380417) % 8380417 }
+
+test "reductions agree with the remainder" {
+    // mont_reduce(a) * 2^32 == a (mod q) over a spread of its input range.
+    let lim: i64 = 8380417i64 << 31
+    let x: i64 = 0 - lim + 1
+    let n: u64 = 0
+    while x < lim {
+        let m: i64 = mont_reduce(x).to_i64()
+        assert m > -8380417 && m < 8380417
+        assert md(m * md(4294967296)) == md(x)
+        x = x + 8589934583
+        n = n + 1
+    }
+    assert n > 4000000
+    let a: i64 = -2147483648
+    while a <= 2143289343 {
+        let r: i64 = reduce32(a.to_i32()).to_i64()
+        assert r >= -6283008 && r <= 6283008
+        assert md(r) == md(a)
+        assert freeze(a.to_i32()).to_i64() == md(a)
+        a = a + 997
+    }
+    assert caddq(-1) == 8380416 && caddq(0) == 0 && caddq(8380416) == 8380416
+    assert caddq(-8380416) == 1
+}
+
+test "Power2Round is the definition for every residue" {
+    let bad: u64 = 0
+    for a in 0..8380417i32 {
+        let (hi, lo) = power2round(a)
+        // r0 = a mod+- 2^13, in (-2^12, 2^12].
+        let r0: i32 = a % 8192
+        if r0 > 4096 { r0 = r0 - 8192 }
+        if lo != r0 || hi != (a - r0) / 8192 { bad = bad + 1 }
+    }
+    assert bad == 0
+}
+
+/// FIPS 204 Algorithm 36 with the divisions written out.
+fn decompose_ref(a: i32) -> (i32, i32) {
+    let g2: i32 = 2 * GAMMA2
+    let r0: i32 = a % g2
+    if r0 > GAMMA2 { r0 = r0 - g2 }
+    if a - r0 == 8380416 { (0, r0 - 1) } else { ((a - r0) / g2, r0) }
+}
+
+test "Decompose is the definition for every residue" {
+    let bad: u64 = 0
+    for a in 0..8380417i32 {
+        let (hi, lo) = decompose(a)
+        let (h2, l2) = decompose_ref(a)
+        if hi != h2 || lo != l2 { bad = bad + 1 }
+    }
+    assert bad == 0
+}
+
+test "MakeHint and UseHint are the definitions" {
+    // For r with low bits within gamma2 - beta and any e within gamma2:
+    // the hint of (r0 + e, r1) says whether HighBits(r + e) != r1, and
+    // UseHint on r + e gives r1 back (FIPS 204 Lemma, section 7.4).
+    let seed: [u8; 2] = [0x68, 0x69]
+    let buf: [u8; 4096] = [0; 4096]
+    std.crypto.shake128_into(seed, mut buf)
+    let n: u64 = 0
+    let set: u64 = 0
+    for round in 0..40u64 {
+        for i in 0..512u64 {
+            let r: i32 = (std.bytes.load_u32_le(buf, 8 * i) % 8380417).to_i32()
+            let e: i32 = (std.bytes.load_u32_le(buf, 8 * i + 4) % (2 * GAMMA2.to_u32() + 1)).to_i32() - GAMMA2
+            // Edges on the last rounds: e = +-gamma2 and r near a boundary.
+            if round == 38 { e = GAMMA2 }
+            if round == 39 { e = 0 - GAMMA2 }
+            if round >= 36 { r = (r / (2 * GAMMA2)) * 2 * GAMMA2 + (r % 3) - 1 + (i.to_i32() % 2) * GAMMA2 }
+            if r < 0 { r = r + 8380417 }
+            if r >= 8380417 { r = r - 8380417 }
+            let (r1, r0) = decompose_ref(r)
+            if r0 > 0 - (GAMMA2 - BETA) && r0 < GAMMA2 - BETA {
+                let v: i32 = md((r + e).to_i64()).to_i32()
+                let (v1, v0) = decompose_ref(v)
+                let h: i32 = make_hint(r0 + e, r1)
+                let want: i32 = if v1 != r1 { 1 } else { 0 }
+                assert h == want
+                assert use_hint(v, h) == r1
+                assert use_hint(v, 0) == v1
+                n = n + 1
+                set = set + h.to_u64()
+            }
+        }
+        let nx: [u8; 64] = [0; 64]
+        let _ = std.slice.copy_bytes(mut nx, buf[0..64])
+        std.crypto.shake128_into(nx, mut buf)
+    }
+    assert n > 10000 && set > 1000 && set < n
+}
+
+test "the norm check is exact at the bound, at every position" {
+    let p = Poly.zero()
+    for b in [1i32, 196, 261888, 524288 - 196] {
+        assert norm_exceeds(p.c, b) == 0
+        for i in [0u64, 1, 100, 255] {
+            p.c[i] = b - 1
+            assert norm_exceeds(p.c, b) == 0
+            p.c[i] = 1 - b
+            assert norm_exceeds(p.c, b) == 0
+            p.c[i] = b
+            assert norm_exceeds(p.c, b) == -1
+            p.c[i] = 0 - b
+            assert norm_exceeds(p.c, b) == -1
+            p.c[i] = 6283008
+            assert norm_exceeds(p.c, b) == -1
+            p.c[i] = -6283008
+            assert norm_exceeds(p.c, b) == -1
+            p.c[i] = 0
+        }
+    }
+}
+
+fn fill(mut p: Poly, seed: u8) {
+    let buf: [u8; 1024] = [0; 1024]
+    let one: [u8; 1] = [seed]
+    std.crypto.shake128_into(one, mut buf)
+    for i in 0..256u64 {
+        p.c[i] = (std.bytes.load_u32_le(buf, 4 * i) % 8380417).to_i32()
+    }
+}
+
+test "the inverse transform undoes the transform" {
+    for seed in 0..8u8 {
+        let p = Poly.zero()
+        fill(mut p, seed)
+        let q = Poly.zero()
+        fill(mut q, seed)
+        ntt(mut q.c)
+        reduce(mut q.c)
+        inv_ntt(mut q.c)
+        // inv_ntt leaves a factor 2^32: remove it with one Montgomery step.
+        for i in 0..256u64 {
+            assert freeze(mont_reduce(q.c[i].to_i64())) == p.c[i]
+        }
+    }
+}
+
+test "the transform multiplies polynomials modulo x^256 + 1" {
+    let a = Poly.zero()
+    fill(mut a, 11)
+    let b = Poly.zero()
+    fill(mut b, 12)
+    // Schoolbook product, reduced by x^256 = -1.
+    let want: [i64; 256] = [0; 256]
+    for i in 0..256u64 {
+        for j in 0..256u64 {
+            let p: i64 = (a.c[i].to_i64() * b.c[j].to_i64()) % 8380417
+            if i + j < 256 {
+                want[i + j] = (want[i + j] + p) % 8380417
+            } else {
+                want[i + j - 256] = (want[i + j - 256] - p) % 8380417
+            }
+        }
+    }
+    ntt(mut a.c)
+    ntt(mut b.c)
+    let r = Poly.zero()
+    mul_acc(mut r.c, a.c, b.c)
+    reduce(mut r.c)
+    inv_ntt(mut r.c)
+    for i in 0..256u64 {
+        assert freeze(r.c[i]).to_i64() == md(want[i])
+    }
+}
+
+// ---- sampling and packing ---------------------------------------------------
+
+test "packings round-trip at every width" {
+    let p = Poly.zero()
+    let q = Poly.zero()
+    let buf: [u8; 640] = [0; 640]
+    fill(mut p, 3)
+    // t1: 10 bits, plain.
+    for i in 0..256u64 { q.c[i] = p.c[i] & 1023 }
+    pack(mut buf[0..320], q, 10, 0, 1)
+    unpack(mut p, buf[0..320], 10, 0, 1)
+    for i in 0..256u64 { assert p.c[i] == q.c[i] }
+    // w1: 4 and 6 bits, plain.
+    for d in [4u64, 6] {
+        fill(mut p, 4)
+        for i in 0..256u64 { q.c[i] = p.c[i] & ((1 << d.to_i32()) - 1) }
+        pack(mut buf[0..(32 * d)], q, d, 0, 1)
+        unpack(mut p, buf[0..(32 * d)], d, 0, 1)
+        for i in 0..256u64 { assert p.c[i] == q.c[i] }
+    }
+    // t0: 13 bits around 2^12, values in (-2^12, 2^12].
+    fill(mut p, 5)
+    for i in 0..256u64 { q.c[i] = 4096 - (p.c[i] & 8191) }
+    pack(mut buf[0..416], q, 13, 4096, -1)
+    unpack(mut p, buf[0..416], 13, 4096, -1)
+    for i in 0..256u64 { assert p.c[i] == q.c[i] }
+    // z: 18 and 20 bits around gamma1, values in (-gamma1, gamma1].
+    for bits in [17u64, 19] {
+        let g: i32 = 1 << bits.to_i32()
+        fill(mut p, 6)
+        for i in 0..256u64 { q.c[i] = g - (p.c[i] & (2 * g - 1)) }
+        pack(mut buf[0..(32 * (bits + 1))], q, bits + 1, g, -1)
+        unpack(mut p, buf[0..(32 * (bits + 1))], bits + 1, g, -1)
+        for i in 0..256u64 { assert p.c[i] == q.c[i] }
+    }
+    // s: eta 2 at 3 bits, eta 4 at 4 bits.
+    for eta in [2i32, 4] {
+        let d: u64 = (2 + eta / 2).to_u64()
+        fill(mut p, 7)
+        for i in 0..256u64 { q.c[i] = eta - (p.c[i] % (2 * eta + 1)) }
+        pack(mut buf[0..(32 * d)], q, d, eta, -1)
+        unpack(mut p, buf[0..(32 * d)], d, eta, -1)
+        for i in 0..256u64 { assert p.c[i] == q.c[i] }
+    }
+    // The first bytes of a known packing, by hand: 10-bit values 1, 2, 3, 4
+    // are 01 08 30 00 01.
+    for i in 0..256u64 { q.c[i] = (i.to_i32() + 1) & 1023 }
+    pack(mut buf[0..320], q, 10, 0, 1)
+    assert buf[0] == 0x01 && buf[1] == 0x08 && buf[2] == 0x30 && buf[3] == 0x00 && buf[4] == 0x01
+}
+
+test "samplers stay in range" {
+    let seed: [u8; 64] = [9; 64]
+    let p = Poly.zero()
+    let total: i64 = 0
+    for nonce in 0..16u64 {
+        sample_eta(mut p, seed, nonce)
+        for i in 0..256u64 {
+            let v: i64 = p.c[i].to_i64()
+            assert v >= 0 - ETA.to_i64() && v <= ETA.to_i64()
+            total = total + v
+        }
+    }
+    assert total > -800 && total < 800
+    let top: i32 = 0
+    for nonce in 0..16u64 {
+        sample_mask(mut p, seed, nonce)
+        for i in 0..256u64 {
+            assert p.c[i] > 0 - GAMMA1 && p.c[i] <= GAMMA1
+            if p.c[i] > top { top = p.c[i] }
+        }
+    }
+    assert top > GAMMA1 / 2
+    for col in 0..4u8 {
+        sample_uniform(mut p, seed[0..32], col, 1)
+        for i in 0..256u64 { assert p.c[i] >= 0 && p.c[i] < 8380417 }
+    }
+    for t in 0..50u8 {
+        let cs: [u8; 64] = [t; 64]
+        sample_in_ball(mut p, cs[0..CTILDE_LEN])
+        let n: u64 = 0
+        for i in 0..256u64 {
+            assert p.c[i] == 0 || p.c[i] == 1 || p.c[i] == -1
+            if p.c[i] != 0 { n = n + 1 }
+        }
+        assert n == TAU
+    }
+}
+
+test "hints round-trip, and every non-canonical encoding is refused" {
+    let h = PolyVec.zero()
+    let g = PolyVec.zero()
+    let buf: [u8; 128] = [0; 128]
+    let n: u64 = OMEGA + K
+    // Empty.
+    pack_hint(mut buf[0..n], h)
+    for i in 0..n { assert buf[i] == 0 }
+    assert unpack_hint(mut g, buf[0..n])
+    // A spread, OMEGA bits in all, some rows empty.
+    let left: u64 = OMEGA
+    for i in 0..K {
+        let take: u64 = if i == K - 1 { left } else if i % 2 == 0 { 7 } else { 0 }
+        for j in 0..take { h.p[i].c[j * 3 + i] = 1 }
+        left = left - take
+    }
+    h.p[0].c[0] = 1
+    h.p[0].c[255] = 1
+    h.p[0].c[18] = 0
+    pack_hint(mut buf[0..n], h)
+    assert buf[OMEGA + K - 1] == OMEGA.to_u8()
+    assert unpack_hint(mut g, buf[0..n])
+    for i in 0..K {
+        for j in 0..256u64 { assert g.p[i].c[j] == h.p[i].c[j] }
+    }
+    let keep: [u8; 128] = [0; 128]
+    let _ = std.slice.copy_bytes(mut keep, buf)
+    // Two indices of one polynomial out of order.
+    let t: u8 = buf[1]
+    buf[1] = buf[2]
+    buf[2] = t
+    assert !unpack_hint(mut g, buf[0..n])
+    let _ = std.slice.copy_bytes(mut buf, keep)
+    // A repeated index.
+    buf[2] = buf[1]
+    assert !unpack_hint(mut g, buf[0..n])
+    let _ = std.slice.copy_bytes(mut buf, keep)
+    // A count above OMEGA.
+    buf[OMEGA + K - 1] = (OMEGA + 1).to_u8()
+    assert !unpack_hint(mut g, buf[0..n])
+    let _ = std.slice.copy_bytes(mut buf, keep)
+    // Counts that go down.
+    buf[OMEGA + 1] = buf[OMEGA] - 1
+    assert !unpack_hint(mut g, buf[0..n])
+    let _ = std.slice.copy_bytes(mut buf, keep)
+    // Non-zero padding after the last index.
+    buf[OMEGA + K - 1] = (OMEGA - 1).to_u8()
+    assert !unpack_hint(mut g, buf[0..n])
+    buf[OMEGA - 1] = 0
+    assert unpack_hint(mut g, buf[0..n])
+}
+
+// ---- the scheme -----------------------------------------------------------
+
+fn seed32(tag: u8) -> [u8; 32] {
+    let out: [u8; 32] = [0; 32]
+    let one: [u8; 2] = [0x64, tag]
+    std.crypto.shake128_into(one, mut out)
+    out
+}
+
+test "sizes are those of the parameter set" {
+    assert PK_LEN == 32 + 320 * K
+    if K == 4 { assert PK_LEN == 1312 && SK_LEN == 2560 && SIG_LEN == 2420 && BETA == 78 && GAMMA2 == 95232 }
+    if K == 6 { assert PK_LEN == 1952 && SK_LEN == 4032 && SIG_LEN == 3309 && BETA == 196 && GAMMA2 == 261888 }
+    if K == 8 { assert PK_LEN == 2592 && SK_LEN == 4896 && SIG_LEN == 4627 && BETA == 120 && GAMMA2 == 261888 }
+    assert ETA_BITS == (if ETA == 2 { 3 } else { 4 })
+    assert W1_BITS == (if GAMMA2_DIV == 88 { 6 } else { 4 })
+    assert W1_LEN <= 1024 && Z_POLY_LEN <= 640
+}
+
+test "sign and verify round trip, hedged and deterministic, with and without context" {
+    let pk_buf: [u8; 2592] = [0; 2592]
+    let sk_buf: [u8; 4896] = [0; 4896]
+    let sig_buf: [u8; 4627] = [0; 4627]
+    let sig2_buf: [u8; 4627] = [0; 4627]
+    let zero: [u8; 32] = [0; 32]
+    for t in 0..6u8 {
+        keygen_internal(seed32(t), mut pk_buf[0..(PK_LEN)], mut sk_buf[0..(SK_LEN)])?
+        let msg = seed32(t + 50)
+        let ctx = seed32(t + 100)
+        let rnd = seed32(t + 150)
+        let ml: u64 = (t.to_u64() * 7) % 33
+        let cl: u64 = (t.to_u64() * 5) % 33
+        sign(sk_buf[0..SK_LEN], msg[0..ml], ctx[0..cl], rnd, mut sig_buf[0..(SIG_LEN)])?
+        verify(pk_buf[0..PK_LEN], msg[0..ml], ctx[0..cl], sig_buf[0..SIG_LEN])?
+        // The same inputs give the same signature; other randomness another.
+        sign(sk_buf[0..SK_LEN], msg[0..ml], ctx[0..cl], rnd, mut sig2_buf[0..(SIG_LEN)])?
+        assert std.crypto.ct_eq(sig_buf[0..SIG_LEN], sig2_buf[0..SIG_LEN])
+        sign(sk_buf[0..SK_LEN], msg[0..ml], ctx[0..cl], zero, mut sig2_buf[0..(SIG_LEN)])?
+        assert !std.crypto.ct_eq(sig_buf[0..SIG_LEN], sig2_buf[0..SIG_LEN])
+        verify(pk_buf[0..PK_LEN], msg[0..ml], ctx[0..cl], sig2_buf[0..SIG_LEN])?
+        // The internal interface is the external one without the prefix.
+        let mp_buf: [u8; 80] = [0; 80]
+        mp_buf[1] = cl.to_u8()
+        let _ = std.slice.copy_bytes(mut mp_buf[2..(2 + cl)], ctx[0..cl])
+        let _ = std.slice.copy_bytes(mut mp_buf[(2 + cl)..(2 + cl + ml)], msg[0..ml])
+        sign_internal(sk_buf[0..SK_LEN], mp_buf[0..(2 + cl + ml)], rnd, mut sig2_buf[0..(SIG_LEN)])?
+        assert std.crypto.ct_eq(sig_buf[0..SIG_LEN], sig2_buf[0..SIG_LEN])
+        verify_internal(pk_buf[0..PK_LEN], mp_buf[0..(2 + cl + ml)], sig_buf[0..SIG_LEN])?
+    }
+}
+
+fn refused(pk: [u8], msg: [u8], ctx: [u8], sig: [u8]) -> u64 {
+    try {
+        verify(pk, msg, ctx, sig)?
+        0u64
+    } catch {
+        e => match e {
+            .Length => 1u64,
+            .Context => 2u64,
+            .Rejection => 3u64,
+            .MalformedHint => 4u64,
+            .ZBound => 5u64,
+            .Mismatch => 6u64,
+        }
+    }
+}
+
+test "verification refuses anything that was not signed" {
+    let pk_buf: [u8; 2592] = [0; 2592]
+    let sk_buf: [u8; 4896] = [0; 4896]
+    let sig_buf: [u8; 4627] = [0; 4627]
+    keygen_internal(seed32(1), mut pk_buf[0..(PK_LEN)], mut sk_buf[0..(SK_LEN)])?
+    let msg = seed32(2)
+    let ctx = seed32(3)
+    let rnd = seed32(4)
+    sign(sk_buf[0..SK_LEN], msg, ctx[0..9], rnd, mut sig_buf[0..(SIG_LEN)])?
+    assert refused(pk_buf[0..PK_LEN], msg, ctx[0..9], sig_buf[0..SIG_LEN]) == 0
+    // Another message, another context, a shorter context, another key.
+    assert refused(pk_buf[0..PK_LEN], msg[0..31], ctx[0..9], sig_buf[0..SIG_LEN]) == 6
+    assert refused(pk_buf[0..PK_LEN], msg, ctx[0..8], sig_buf[0..SIG_LEN]) == 6
+    assert refused(pk_buf[0..PK_LEN], msg, ctx[1..10], sig_buf[0..SIG_LEN]) == 6
+    let pk2_buf: [u8; 2592] = [0; 2592]
+    let sk2_buf: [u8; 4896] = [0; 4896]
+    keygen_internal(seed32(9), mut pk2_buf[0..(PK_LEN)], mut sk2_buf[0..(SK_LEN)])?
+    assert refused(pk2_buf[0..PK_LEN], msg, ctx[0..9], sig_buf[0..SIG_LEN]) == 6
+    // One bit of the commitment hash, of z, of the public key.
+    sig_buf[0] = sig_buf[0] ^ 1
+    assert refused(pk_buf[0..PK_LEN], msg, ctx[0..9], sig_buf[0..SIG_LEN]) == 6
+    sig_buf[0] = sig_buf[0] ^ 1
+    sig_buf[CTILDE_LEN + 100] = sig_buf[CTILDE_LEN + 100] ^ 4
+    assert refused(pk_buf[0..PK_LEN], msg, ctx[0..9], sig_buf[0..SIG_LEN]) != 0
+    sig_buf[CTILDE_LEN + 100] = sig_buf[CTILDE_LEN + 100] ^ 4
+    pk_buf[40] = pk_buf[40] ^ 1
+    assert refused(pk_buf[0..PK_LEN], msg, ctx[0..9], sig_buf[0..SIG_LEN]) == 6
+    pk_buf[40] = pk_buf[40] ^ 1
+    assert refused(pk_buf[0..PK_LEN], msg, ctx[0..9], sig_buf[0..SIG_LEN]) == 0
+    // z out of range: the first coefficient packed as 0 is z = gamma1.
+    let keep: u8 = sig_buf[CTILDE_LEN + 2]
+    let k0: u8 = sig_buf[CTILDE_LEN]
+    let k1: u8 = sig_buf[CTILDE_LEN + 1]
+    sig_buf[CTILDE_LEN] = 0
+    sig_buf[CTILDE_LEN + 1] = 0
+    sig_buf[CTILDE_LEN + 2] = keep & 0xf0
+    assert refused(pk_buf[0..PK_LEN], msg, ctx[0..9], sig_buf[0..SIG_LEN]) == 5
+    sig_buf[CTILDE_LEN] = k0
+    sig_buf[CTILDE_LEN + 1] = k1
+    sig_buf[CTILDE_LEN + 2] = keep
+    // A hint count above OMEGA.
+    let last: u64 = SIG_LEN - 1
+    let kl: u8 = sig_buf[last]
+    sig_buf[last] = (OMEGA + 1).to_u8()
+    assert refused(pk_buf[0..PK_LEN], msg, ctx[0..9], sig_buf[0..SIG_LEN]) == 4
+    sig_buf[last] = kl
+    assert refused(pk_buf[0..PK_LEN], msg, ctx[0..9], sig_buf[0..SIG_LEN]) == 0
+    // Wrong lengths.
+    assert refused(pk_buf[0..(PK_LEN - 1)], msg, ctx[0..9], sig_buf[0..SIG_LEN]) == 1
+    assert refused(pk_buf[0..PK_LEN], msg, ctx[0..9], sig_buf[0..(SIG_LEN - 1)]) == 1
+}
+
+test "a context longer than 255 bytes is refused, 255 is taken" {
+    let pk_buf: [u8; 2592] = [0; 2592]
+    let sk_buf: [u8; 4896] = [0; 4896]
+    let sig_buf: [u8; 4627] = [0; 4627]
+    keygen_internal(seed32(1), mut pk_buf[0..(PK_LEN)], mut sk_buf[0..(SK_LEN)])?
+    let ctx: [u8; 256] = [0x63; 256]
+    let msg = seed32(2)
+    let rnd = seed32(3)
+    sign(sk_buf[0..SK_LEN], msg, ctx[0..255], rnd, mut sig_buf[0..(SIG_LEN)])?
+    assert refused(pk_buf[0..PK_LEN], msg, ctx[0..255], sig_buf[0..SIG_LEN]) == 0
+    assert refused(pk_buf[0..PK_LEN], msg, ctx, sig_buf[0..SIG_LEN]) == 2
+    let r: u64 = try {
+        sign(sk_buf[0..SK_LEN], msg, ctx, rnd, mut sig_buf[0..(SIG_LEN)])?
+        0u64
+    } catch { e => if e == .Context { 2u64 } else { 9u64 } }
+    assert r == 2
+}
+
+test "wrong lengths are refused by key generation and signing" {
+    let pk_buf: [u8; 2592] = [0; 2592]
+    let sk_buf: [u8; 4896] = [0; 4896]
+    let sig_buf: [u8; 4627] = [0; 4627]
+    let seed = seed32(1)
+    let n: u64 = 0
+    n = n + (try { keygen_internal(seed[0..31], mut pk_buf[0..(PK_LEN)], mut sk_buf[0..(SK_LEN)])?; 0u64 } catch { e => 1u64 })
+    n = n + (try { keygen_internal(seed, mut pk_buf[0..(PK_LEN - 1)], mut sk_buf[0..(SK_LEN)])?; 0u64 } catch { e => 1u64 })
+    n = n + (try { keygen_internal(seed, mut pk_buf[0..(PK_LEN)], mut sk_buf[0..(SK_LEN - 1)])?; 0u64 } catch { e => 1u64 })
+    keygen_internal(seed, mut pk_buf[0..(PK_LEN)], mut sk_buf[0..(SK_LEN)])?
+    n = n + (try { sign(sk_buf[0..(SK_LEN - 1)], seed, seed, seed, mut sig_buf[0..(SIG_LEN)])?; 0u64 } catch { e => 1u64 })
+    n = n + (try { sign(sk_buf[0..SK_LEN], seed, seed, seed[0..31], mut sig_buf[0..(SIG_LEN)])?; 0u64 } catch { e => 1u64 })
+    n = n + (try { sign(sk_buf[0..SK_LEN], seed, seed, seed, mut sig_buf[0..(SIG_LEN - 1)])?; 0u64 } catch { e => 1u64 })
+    assert n == 6
+}
+
+// ---- known answers ----------------------------------------------------------
+//
+// The digests are those of libcrux-ml-dsa 0.0.12 for the same inputs:
+// harness-mldsa/tests/vectors.rs holds the same table and asserts it against
+// libcrux. Row 0's public key is also the published one of the IETF LAMPS
+// example key (seed 00..1f), which the harness checks against the file.
+
+fn is_hex(d: [u8], want: str) -> bool {
+    let w: [u8] = want
+    if w.len() != 2 * d.len() { return false }
+    let digits: [u8] = "0123456789abcdef"
+    let ok: bool = true
+    for i in 0..d.len() {
+        if w[2 * i] != digits[(d[i] >> 4).to_u64()] || w[2 * i + 1] != digits[(d[i] & 15).to_u64()] { ok = false }
+    }
+    ok
+}
+
+fn known(tag: u8, ctx: str, ml: u64, rb: u8, row: u64, pk_d: str, sk_d: str, sig_d: str) fails { Error } {
+    if K != 6 { return }
+    let seed: [u8; 32] = [0; 32]
+    for i in 0..32u64 {
+        seed[i] = if tag == 0 { i.to_u8() } else { (tag.to_u64() + 7 * i).to_u8() }
+    }
+    let msg: [u8; 2000] = [0; 2000]
+    for i in 0..ml { msg[i] = (i * 3 + row).to_u8() }
+    let rnd: [u8; 32] = [rb; 32]
+    let pk: [u8; 2592] = [0; 2592]
+    let sk: [u8; 4896] = [0; 4896]
+    let sig: [u8; 4627] = [0; 4627]
+    keygen_internal(seed, mut pk[0..PK_LEN], mut sk[0..SK_LEN])?
+    assert is_hex(std.crypto.sha3_256(pk[0..PK_LEN]), pk_d)
+    assert is_hex(std.crypto.sha3_256(sk[0..SK_LEN]), sk_d)
+    let c: [u8] = ctx
+    sign(sk[0..SK_LEN], msg[0..ml], c, rnd, mut sig[0..SIG_LEN])?
+    assert is_hex(std.crypto.sha3_256(sig[0..SIG_LEN]), sig_d)
+    verify(pk[0..PK_LEN], msg[0..ml], c, sig[0..SIG_LEN])?
+}
+
+test "known answers: the LAMPS example key and the core's two contexts (ML-DSA-65)" {
+    known(0, "vulti/id/v3", 0, 0, 0,
+        "1800725067e388d837d911fe4f66101cc1961b1bb755030dc574272cfb00013f",
+        "4ecfbd119980b1090a7feda39c225539ffa3ef3ff673b239b60189bfd4541170",
+        "f8cb2324d58966cbcfb20cba7cc26a9020dd0973caa8aab8f49c24157c6529f6")?
+    known(0, "vulti/id/v3", 97, 0x55, 1,
+        "1800725067e388d837d911fe4f66101cc1961b1bb755030dc574272cfb00013f",
+        "4ecfbd119980b1090a7feda39c225539ffa3ef3ff673b239b60189bfd4541170",
+        "e269d6105df15cef0b97c153a83912e2b34a8a257de4851bbc7a63503656fee4")?
+    known(1, "vulti/retire/v3", 64, 0xa7, 2,
+        "16d248ccc3ca9f97663c2e51e91c5f9419014b1345c07a074a0e27c3eba50636",
+        "92ef0a2b03f10406a8e2c2a435ef6f25fdcd6b3d4dc3555ae42221e1d98e3f3d",
+        "b4a77a41db08e57a272baaca0a20b4621c0a97ca5ff02299f5c8ff213690b2d9")?
+    known(2, "", 2000, 0, 3,
+        "2296e53764bdeb125dfba09d26d58ada88aa06065368d26a2d08518eba1216e9",
+        "8842c79b4dc4866c8b31fc9f302acb04de0aecbde62f02ddd2dd5f0fc0d978c6",
+        "a041f35f3c661623c1f5068b3d418737dd5b48179f0c899758bfad13f55f5c43")?
+}

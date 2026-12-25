@@ -1,0 +1,29 @@
+# EXPERIMENT (reports/crypto/mldsa.md). The differential harness for
+# blood/mldsa: the Blood ML-DSA against libcrux-ml-dsa, the implementation
+# Vulti's Rust core uses. Standalone on purpose (its own workspace): it is
+# not part of the repo's workspace and adds nothing to the repo's Cargo.lock.
+[package]
+name = "vd-mldsa"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+# The pin of vulti-core's Cargo.toml (align-core). The core's features are
+# "std" and "mldsa65"; "acvp" only makes sign_internal / verify_internal
+# public, and "mldsa44"/"mldsa87" are there for the parameter-set check of
+# the report (a Blood build with other constants), not for the main run.
+libcrux-ml-dsa = { version = "=0.0.12", default-features = false, features = ["std", "mldsa44", "mldsa65", "mldsa87", "acvp"] }
+# Already a dependency of libcrux-ml-dsa (same pin): SHA3-256, to name
+# outputs by a digest instead of printing them.
+libcrux-sha3 = "=0.0.12"
+
+[profile.release]
+opt-level = 3
+debug = false
+lto = true          # as Vulti's release profile
+
+[profile.test]
+opt-level = 3
