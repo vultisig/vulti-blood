@@ -1,5 +1,6 @@
-    Finished `diff` profile [optimized] target(s) in 0.08s
-     Running tests/pins.rs (/home/user/vulti-blood/target/m-vault/diff/build/vv-vault/b89531609c3de29a/out/pins-b89531609c3de29a)
+   Compiling vv-vault v0.0.0 (/home/user/vulti-blood/harness-vault)
+    Finished `diff` profile [optimized] target(s) in 23.13s
+     Running tests/pins.rs (/home/user/vulti-blood/target/m-vault/diff/build/vv-vault/8cb57620a8c67455/out/pins-8cb57620a8c67455)
 
 running 2 tests
 test a_released_vault ... released-fold.json: the vault unlocked, 5 records read alike
@@ -14,62 +15,62 @@ pin log, reconciled: 13408 bytes, 889fe3f2ae343d1667a20566fde02de9
 pin code pieces: 411 bytes, 25dc5fb716ed62ec2fe98e2558995a53
 ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
 
-     Running tests/pure.rs (/home/user/vulti-blood/target/m-vault/diff/build/vv-vault/a6f988466b8946af/out/pure-a6f988466b8946af)
+     Running tests/pure.rs (/home/user/vulti-blood/target/m-vault/diff/build/vv-vault/7591f03c2d92d5e9/out/pure-7591f03c2d92d5e9)
 
 running 3 tests
-test entries_alone ... entries_alone: cases=200000 compared=600000 mismatches=0 seed=0x56562d564c540000 first=0 seconds=4.1
+test entries_alone ... entries_alone: cases=200000 compared=600000 mismatches=0 seed=0x56562d564c540000 first=0 seconds=1.7
     past_passwords=315808
 ok
-test json_read_and_written ... json_read_and_written: cases=200000 compared=600000 mismatches=0 seed=0x56562d564c540000 first=0 seconds=5.0
+test json_read_and_written ... json_read_and_written: cases=200000 compared=600000 mismatches=0 seed=0x56562d564c540000 first=0 seconds=2.6
     credential_read=93505 credential_refused=106495 entry_read=95168 entry_refused=104832 vault_read=110477 vault_refused=89523
 ok
-test sites_notes_and_labels ... sites_notes_and_labels: cases=200000 compared=800000 mismatches=0 seed=0x56562d564c540000 first=0 seconds=2.1
+test sites_notes_and_labels ... sites_notes_and_labels: cases=200000 compared=800000 mismatches=0 seed=0x56562d564c540000 first=0 seconds=1.0
     label_built_in=73878 label_custom=94864 label_none=4767 label_too_long=26491 line_added=112862 notes_as_they_were=87138
 ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.20s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.26s
 
-     Running tests/session.rs (/home/user/vulti-blood/target/m-vault/diff/build/vv-vault/be70e5aa97ee2295/out/session-be70e5aa97ee2295)
+     Running tests/session.rs (/home/user/vulti-blood/target/m-vault/diff/build/vv-vault/843f86a575f83bbf/out/session-843f86a575f83bbf)
 
 running 7 tests
-test authored ... authored: cases=10000 compared=60000 mismatches=0 seed=0x56562d564c540000 first=0 seconds=46.0
+test authored ... authored: cases=10000 compared=60000 mismatches=0 seed=0x56562d564c540000 first=0 seconds=16.4
     authored_opens=4013 authored_refused=5987
 ok
-test pieces_of_codes ... pieces_of_codes: cases=60000 compared=120000 mismatches=0 seed=0x56562d564c540000 first=0 seconds=2.0
+test pieces_of_codes ... pieces_of_codes: cases=60000 compared=120000 mismatches=0 seed=0x56562d564c540000 first=0 seconds=0.9
     cosigner_pieces_made=9562 pieces_made=25285 quick_ok=57396 quick_refused=2604
 ok
-test records ... records: cases=40000 compared=436112 mismatches=0 seed=0x56562d564c540000 first=0 seconds=273.2
+test records ... records: cases=40000 compared=436112 mismatches=0 seed=0x56562d564c540000 first=0 seconds=113.8
     by_hand_e111=12146 by_hand_e112=17742 by_hand_e121=2071 by_hand_opens_authenticated=2973 by_hand_opens_proposal=5068 locked_save_ok=40000 save_e116=1296 save_ok=38704
 ok
-test retirements ... retirements: cases=1500 compared=4500 mismatches=0 seed=0x56562d564c540000 first=0 seconds=6.4
+test retirements ... retirements: cases=1500 compared=4500 mismatches=0 seed=0x56562d564c540000 first=0 seconds=3.3
     
 ok
-test saves_after_reading ... saves_after_reading: cases=8000 compared=39522 mismatches=0 seed=0x56562d564c540000 first=0 seconds=134.3
+test saves_after_reading ... saves_after_reading: cases=8000 compared=39522 mismatches=0 seed=0x56562d564c540000 first=0 seconds=45.9
     not_reconciled=3985 of_an_entry_read=6951 of_another=1049 reconciled=4015 save_e116=78 save_ok=7842 several_versions_read=2291 stamped_against_none=340 stamped_against_one=7580
 ok
-test this_disk_and_proofs ... this_disk_and_proofs: cases=60000 compared=360000 mismatches=0 seed=0x56562d564c540000 first=0 seconds=0.7
+test this_disk_and_proofs ... this_disk_and_proofs: cases=60000 compared=360000 mismatches=0 seed=0x56562d564c540000 first=0 seconds=0.6
     open_local_ok=27384 open_local_refused=32616 proof_ok=21669 proof_refused=38331 seal_local_ok=60000
 ok
-test versions_of_one_date ... versions_of_one_date: cases=4000 compared=8000 mismatches=0 seed=0x56562d564c540000 first=0 seconds=35.6
-    as_blood=3309 it_matters=1347 no_matter_which=2653 not_as_blood=691
+test versions_of_one_date ... versions_of_one_date: cases=4000 compared=8000 mismatches=0 seed=0x56562d564c540000 first=0 seconds=20.7
+    as_blood=3246 it_matters=1347 no_matter_which=2653 not_as_blood=754
 ok
 
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 498.11s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 201.52s
 
-     Running tests/vaults.rs (/home/user/vulti-blood/target/m-vault/diff/build/vv-vault/af5565d0b3f8b5e5/out/vaults-af5565d0b3f8b5e5)
+     Running tests/vaults.rs (/home/user/vulti-blood/target/m-vault/diff/build/vv-vault/a89d1241003a13b0/out/vaults-a89d1241003a13b0)
 
 running 3 tests
-test create_and_decoys ... create_and_decoys: cases=4000 compared=26288 mismatches=0 seed=0x56562d564c540000 first=0 seconds=40.8
+test create_and_decoys ... create_and_decoys: cases=4000 compared=26288 mismatches=0 seed=0x56562d564c540000 first=0 seconds=15.5
     create_decoy_ok=4000 create_ok=4000 open_decoy_e112=1712 open_decoy_ok=2288
 ok
-test restore ... restore: cases=3000 compared=3502 mismatches=0 seed=0x56562d564c540000 first=0 seconds=29.6
+test restore ... restore: cases=3000 compared=3502 mismatches=0 seed=0x56562d564c540000 first=0 seconds=12.9
     restore_bad_partial=214 restore_e115=1494 restore_e117=175 restore_e131=615 restore_ok=502
 ok
-test unlock ... unlock: cases=6000 compared=25056 mismatches=0 seed=0x56562d564c540000 first=0 seconds=46.1
-    not_owned=207 owned=5793 unlock_bad_partial=1094 unlock_e111=38 unlock_e112=1459 unlock_e117=630 unlock_e121=11 unlock_e131=1312 unlock_not_enough=400 unlock_ok=1056
+test unlock ... unlock: cases=6000 compared=24907 mismatches=0 seed=0x56562d564c540000 first=0 seconds=26.8
+    not_owned=184 owned=5816 unlock_bad_partial=1474 unlock_e111=58 unlock_e112=1346 unlock_e117=539 unlock_e121=15 unlock_e131=1310 unlock_not_enough=351 unlock_ok=907
 ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 116.48s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 55.25s
 

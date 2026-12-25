@@ -10,8 +10,8 @@
 | entry-key-as-given | create_and_decoys | 14 / 1320 |
 | retire-pq-not-checked | create_and_decoys | 17 / 1320 |
 | decoy-forgets-k | create_and_decoys | 240 / 1320 |
-| k-before-partials | unlock | 8 / 1259 |
-| unlock-not-checked | unlock | 17 / 1259 |
+| k-before-partials | unlock | 1 / 1256 |
+| unlock-not-checked | unlock | 6 / 1256 |
 | restore-says-malformed | restore | 33 / 187 |
 | restore-k-first | restore | 12 / 187 |
 | no-tag-left-out | records | 2000 / 21811 |
@@ -33,7 +33,11 @@
 | proof-prefix | this_disk_and_proofs | 515 / 18000 |
 | retire-context | retirements | 150 / 225 |
 | seal3-point-malformed | records | 306 / 21811 |
-| vault3-wrap-label | unlock | 118 / 1259 |
+| vault3-wrap-label | unlock | 112 / 1256 |
+| menu-repeat-by-slot | sites_notes_and_labels | 135 / 40000 |
+| unlock-first-equation | unlock | 11 / 1256 |
+| unlock-second-equation | unlock | 13 / 1256 |
+| unlock-of-any-epoch | unlock | 24 / 1256 |
 | menu-order-by-head | sites_notes_and_labels | 82 / 40000 |
 | seal3-label | records | 10526 / 21811 |
 | authored-without-tag | authored | 47 / 3000 |
