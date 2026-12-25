@@ -103,6 +103,28 @@ fn blood_matches_the_rule_on_five_thousand_entries() {
     t.assert_clean();
 }
 
+/// A file's size as it is written, at every number about each place where the
+/// words change: random sizes seldom fall on one.
+#[test]
+fn sizes_about_every_boundary() {
+    let Some(blood) = Blood::load() else { return };
+    let mut sizes: Vec<u64> = (0..2_100).collect();
+    for edge in [10_000u64, 99_500, 100_000, 999_499, 1_000_000, 1_050_000, 1_950_000, 9_950_000, 10_000_000, 999_950_000, 1_000_000_000, u32::MAX as u64, 1 << 53, u64::MAX - 60] {
+        sizes.extend(edge - 60..=edge + 60);
+    }
+    let mut t = Tally::new();
+    let vault = Rc::new(vec![]);
+    for size in &sizes {
+        for point in [".", ","] {
+            let ask = Ask::Text { title: "a".into(), file: "a.pdf".into(), size: *size, point: point.into() };
+            check(&blood, &mut t, &Case { vault_no: 0, vault: vault.clone(), ask });
+        }
+    }
+    println!("blood / rule, {} sizes\n{}", sizes.len(), t.report());
+    assert_eq!(blood.lib.traps(), 0);
+    t.assert_clean();
+}
+
 /// The file of golden answers: the rule and Blood both give its third
 /// column, and the apps, when their runners are built, their own.
 #[test]
