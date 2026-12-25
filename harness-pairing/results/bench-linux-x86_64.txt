@@ -1,0 +1,8 @@
+| Step | Blood | Rust | Blood / Rust |
+|---|---|---|---|
+| Initiator::new | 458.0 µs | 444.2 µs | 1.03 |
+| Responder::respond | 1776.5 µs | 1612.1 µs | 1.10 |
+| Initiator::finish | 1526.3 µs | 1236.6 µs | 1.23 |
+| Responder::complete | 449.0 µs | 264.6 µs | 1.70 |
+| Session::seal, 1 MiB | 545.3 µs | 793.0 µs | 0.69 |
+| Offer::from_qr | 42.7 µs | 31.7 µs | 1.35 |

@@ -289,6 +289,11 @@ fn point(r: &mut Rng, m: &mut [u8]) {
 /// signature, DER), one part changed.
 fn signed_end(r: &mut Rng, m: &mut Vec<u8>, at: usize) {
     let (tag, sig, der) = (at + PQ, at + PQ + 32, at + PQ + 32 + PQ_SIG);
+    if m.len() <= der + 8 || p256::ecdsa::Signature::from_der(&m[der..]).is_err() {
+        // Changed before: only a byte of what is left.
+        let n = m.len();
+        return flip(r, m, at, n);
+    }
     match r.upto(8) {
         0 => flip(r, m, at, tag),
         1 => flip(r, m, tag, sig),
@@ -427,6 +432,63 @@ fn wrong() {
         }
         let rc = rust::complete(rr, &finish).map(|s| rust::shown(&s));
         run.same(i, "complete", &blood::complete(&br, &finish).map(|v| v[..SESSION - 80].to_vec()), &rc);
+    });
+}
+
+/// 40,000 messages with two or more things wrong at once: which refusal
+/// comes first is the order of the checks, and that is compared. (`wrong`
+/// alone did not notice a pin looked for after the tag.)
+#[test]
+fn order() {
+    run("order", 40_000, |run, i, r| {
+        let (mut a, mut b) = (Who::new(r), Who::new(r));
+        let split = |x: &(Out, u64)| (x.0.clone().map(|v| two(&v).0), x.1);
+        let k = forge::scalar(r);
+        let mut offer = forge::offer(1, &a, &k, r);
+        let s = stream(r);
+        match r.upto(2) {
+            0 => {
+                // respond: the offer, the pins, the device.
+                if r.chance(2) { point(r, &mut offer[18..51]) }
+                if r.chance(2) { point(r, &mut offer[51..100]) }
+                if r.chance(4) { offer[1] = r.upto(8) as u8 }
+                if r.chance(4) { offer[0] = r.upto(4) as u8 }
+                b.fail = r.upto(3) as u8;
+                let allows = odd_pins(r, &a);
+                let mut s = s;
+                if r.chance(3) { s[..48].fill(0) }
+                run.drawn(i, "respond", &split(&blood::respond(&offer, &b, &allows, &s)), &msg_of(&rust::respond(&offer, &b, &allows, &s)));
+            }
+            1 => {
+                // finish: the response's points, KEM key and signed end, the
+                // pins, the device.
+                let s1 = stream(r);
+                let ri = rust::new(1, &a, &s1).0.unwrap();
+                let bi = blood::new(1, &a, &s1).0.unwrap();
+                let ek = bad_ek(r);
+                let mut m = forge::response(&ri.offer().to_bytes(), &b, r.chance(2).then_some(&ek[..]), None, r);
+                if r.chance(5) { point(r, &mut m[..33]) }
+                if r.chance(5) { point(r, &mut m[33..82]) }
+                if r.chance(2) { signed_end(r, &mut m, RESPONSE_FIXED) }
+                if r.chance(4) { signed_end(r, &mut m, RESPONSE_FIXED) }
+                a.fail = r.upto(3) as u8;
+                let allows = if r.chance(2) { allowed(None) } else { odd_pins(r, &b) };
+                run.drawn(i, "finish", &split(&blood::finish(&bi, &a, &m, &allows, &s)), &msg_of(&rust::finish(ri, &a, &m, &allows, &s)));
+            }
+            _ => {
+                // complete: the pin's ML-DSA key, the ciphertext, the end.
+                let mut p = a.pin();
+                if r.chance(2) { flip(r, &mut p, 33, PIN) }
+                let allows = if r.chance(4) { allowed(None) } else { allowed(Some(&[p])) };
+                let rr = rust::respond(&offer, &b, &allows, &s).0.unwrap();
+                let br = two(&blood::respond(&offer, &b, &allows, &s).0.unwrap()).1;
+                let mut m = forge::finish(&offer, &k, &a, &rr.0, None, r);
+                if r.chance(3) { flip(r, &mut m, 0, CT) }
+                if r.chance(2) { signed_end(r, &mut m, CT) }
+                if r.chance(3) { signed_end(r, &mut m, CT) }
+                run.same(i, "complete", &blood::complete(&br, &m).map(|v| v[..SESSION - 80].to_vec()), &rust::complete(rr.1, &m).map(|s| rust::shown(&s)));
+            }
+        }
     });
 }
 
@@ -648,6 +710,9 @@ fn identities() {
         let (soft, used) = rust::generate(&s);
         let made = exactly(run, i, r, &s, used, &|x| blood::generate(x));
         run.check(i, "generate: as many random bytes", made.1 == used);
+        if made.1 != used {
+            return; // Keys the Rust would not have taken.
+        }
         let Ok(k) = made.0 else { return run.fail(i, "generate", "blood refused".into()) };
         let mut who = Who { ec: k[..32].try_into().unwrap(), seed: k[32..].try_into().unwrap(), fail: 0, claim: None };
         let msg = text_of(r);

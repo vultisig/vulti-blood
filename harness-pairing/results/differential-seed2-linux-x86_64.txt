@@ -1,0 +1,117 @@
+test counters ... counters: 20000 cases from 0 (seed 0x1352969), 1200000 comparisons, 112370 refusals among them, 0 mismatches
+    open: 400000
+    open: refused, Decrypt: 45863
+    open: refused, Malformed: 33234
+    seal: 400000
+    seal: refused, Malformed: 33273
+    the counters after: 400000
+ok
+test forged ... forged: 20000 cases from 0 (seed 0x1352969), 29897 comparisons, 11717 refusals among them, 0 mismatches
+    finish: another's ML-DSA key shown: 2492
+    finish: another's ML-DSA key shown: refused, HandshakeFailed: 1291
+    finish: another's ML-DSA key shown: refused, UnknownDevice: 1201
+    finish: another's P-256 key shown: 2390
+    finish: another's P-256 key shown: refused, HandshakeFailed: 2390
+    finish: honest: 5015
+    respond: 9897
+    response: a KEM key that may be none: 2528
+    response: a KEM key that may be none: refused, HandshakeFailed: 1857
+    response: another's ML-DSA key shown: 2463
+    response: another's ML-DSA key shown: refused, HandshakeFailed: 1644
+    response: another's ML-DSA key shown: refused, UnknownDevice: 819
+    response: another's P-256 key shown: 2515
+    response: another's P-256 key shown: refused, HandshakeFailed: 1693
+    response: another's P-256 key shown: refused, UnknownDevice: 822
+    response: honest: 2597
+ok
+test handshakes ... handshakes: 20000 cases from 0 (seed 0x1352969), 287286 comparisons, 49358 refusals among them, 0 mismatches
+      a draw that is no scalar thrown away: 3251
+    Initiator::finish: the message: 20000
+    Initiator::new: the offer: 20000
+    Responder::complete: purpose, id, peer, code: 20000
+    Responder::respond: the response: 20000
+    both ends show the same code and each other's pin: 20000
+    one random byte fewer: NoRandom: 7328
+    open: 73259
+    open, reflected: 6965
+    open, reflected: refused, Decrypt: 6965
+    open: refused, Decrypt: 42393
+    seal: 69734
+    the initiator's session: purpose, id, peer, code: 20000
+    the initiator's state: 5000
+    the responder's state: 5000
+ok
+test identities ... identities: 10000 cases from 0 (seed 0x1352969), 41274 comparisons, 5020 refusals among them, 0 mismatches
+    a device's pin: 10000
+    a device's pin: refused, the identity's own: 5020
+    generate: as many random bytes: 10000
+    its ECDSA signature: 10000
+    its pin: 10000
+    one random byte fewer: NoRandom: 1274
+ok
+test offers ... offers: 200000 cases from 0 (seed 0x1352969), 1200000 comparisons, 347589 refusals among them, 0 mismatches
+    Debug: 200000
+    Debug: refused, BadPoint: 20033
+    Debug: refused, Malformed: 45577
+    from_bytes, to_bytes: 200000
+    from_bytes, to_bytes: refused, BadPoint: 20033
+    from_bytes, to_bytes: refused, Malformed: 45577
+    from_qr: 200000
+    from_qr: refused, BadPoint: 7783
+    from_qr: refused, Malformed: 142976
+    qr_link: 200000
+    to_qr: 200000
+    to_qr: refused, BadPoint: 20033
+    to_qr: refused, Malformed: 45577
+    unlink_qr: 200000
+ok
+test order ... order: 40000 cases from 0 (seed 0x1352969), 40000 comparisons, 36489 refusals among them, 0 mismatches
+    complete: 13312
+    complete: refused, HandshakeFailed: 5639
+    complete: refused, Malformed: 36
+    complete: refused, UnknownDevice: 5457
+    finish: 13325
+    finish: refused, BadPoint: 2583
+    finish: refused, HandshakeFailed: 5727
+    finish: refused, Malformed: 28
+    finish: refused, UnknownDevice: 3043
+    finish: refused, the identity's own: 1083
+    respond: 13363
+    respond: refused, BadPoint: 4925
+    respond: refused, Malformed: 3565
+    respond: refused, UnknownDevice: 2461
+    respond: refused, the identity's own: 1942
+ok
+test purposes ... purposes: 20000 cases from 0 (seed 0x1352969), 20000 comparisons, 12847 refusals among them, 0 mismatches
+    purpose: 20000
+    purpose: refused, Malformed: 12847
+ok
+test rosters ... rosters: 20000 cases from 0 (seed 0x1352969), 60000 comparisons, 0 refusals among them, 0 mismatches
+    fingerprint: 20000
+    id_of: 20000
+    peers_of: 20000
+ok
+test wrong ... wrong: 60000 cases from 0 (seed 0x1352969), 126747 comparisons, 50413 refusals among them, 0 mismatches
+    complete: 22272
+    complete: refused, HandshakeFailed: 12990
+    complete: refused, Malformed: 2372
+    complete: refused, UnknownDevice: 711
+    finish: 44475
+    finish: refused, BadPoint: 1826
+    finish: refused, HandshakeFailed: 17048
+    finish: refused, Malformed: 1596
+    finish: refused, UnknownDevice: 916
+    finish: refused, the identity's own: 817
+    new: 5974
+    new: refused, BadPoint: 1462
+    new: refused, the identity's own: 1124
+    respond: 54026
+    respond: refused, BadPoint: 3740
+    respond: refused, Malformed: 3361
+    respond: refused, UnknownDevice: 1067
+    respond: refused, the identity's own: 1383
+ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 302.98s
+test a_handshake_gives_the_bytes_the_core_pins ... response, finish, code, sent there, sent back, roster: 6 pins reproduced by Blood
+ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s

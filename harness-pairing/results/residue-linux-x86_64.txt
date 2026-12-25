@@ -1,0 +1,27 @@
+initiator, none: nothing found
+initiator, kept:
+    KEM randomness, heap: 1 places, longest 32 bytes (3 of 3 runs)
+    ML-DSA seed, heap: 1 places, longest 32 bytes (3 of 3 runs)
+    QR secret, heap: 2 places, longest 16 bytes (3 of 3 runs)
+    ephemeral scalar, bytes, heap: 1 places, longest 48 bytes (3 of 3 runs)
+initiator, blood:
+    ephemeral scalar, Montgomery, stack: 3 places, longest 48 bytes (3 of 3 runs)
+initiator, rust:
+    ECDH x, stack: 1 places, longest 48 bytes (3 of 3 runs)
+    QR secret, stack: 1 places, longest 16 bytes (3 of 3 runs)
+    ephemeral scalar, Montgomery, stack: 1 places, longest 48 bytes (3 of 3 runs)
+    key i2r, stack: 3 places, longest 32 bytes (3 of 3 runs)
+    key r2i, stack: 3 places, longest 32 bytes (3 of 3 runs)
+responder, none: nothing found
+responder, kept:
+    KEM seed, heap: 1 places, longest 64 bytes (3 of 3 runs)
+    ML-DSA seed, heap: 1 places, longest 32 bytes (3 of 3 runs)
+    QR secret, heap: 1 places, longest 16 bytes (3 of 3 runs)
+    ephemeral scalar, bytes, heap: 1 places, longest 48 bytes (3 of 3 runs)
+responder, blood: nothing found
+responder, rust:
+    ECDH x, stack: 1 places, longest 48 bytes (3 of 3 runs)
+    KEM seed, stack: 4 places, longest 64 bytes (3 of 3 runs)
+    QR secret, stack: 1 places, longest 16 bytes (3 of 3 runs)
+    key i2r, stack: 2 places, longest 32 bytes (3 of 3 runs)
+    key r2i, stack: 2 places, longest 32 bytes (3 of 3 runs)

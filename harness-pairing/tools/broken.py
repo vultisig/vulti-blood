@@ -5,6 +5,7 @@ Blood's own tests, on each.
 
     python3 -I harness-pairing/tools/broken.py <scratch dir> [percent of the cases, 5] [names...]
 
+The crate is built without LTO, which is quicker; the answers are the same.
 `intact` is the unbroken package built the same way: it must pass. Exit 1 if
 it does not, or if a broken copy passes."""
 import os, re, shutil, subprocess, sys
@@ -29,9 +30,15 @@ BROKEN = [
     ("pin_late", "finish looks for the pin after the tag",
      [("    if find_pin(peer, allowed)? is .Some(n) {\n        if allowed is .Some(list) { check_pq(list[n].pq.bytes, peer_pq)? }\n    }\n    let th1", "    let th1"),
       ("    if !tag_ok { fail .HandshakeFailed }", "    if !tag_ok { fail .HandshakeFailed }\n    if find_pin(peer, allowed)? is .Some(n) {\n        if allowed is .Some(list) { check_pq(list[n].pq.bytes, peer_pq)? }\n    }")]),
+    ("pin_late_r", "complete looks at the pin's ML-DSA key after the tag and the signatures",
+     [("    if r.pin_pq.len() != 0 { check_pq(r.pin_pq, shown)? }\n", ""),
+      ("    if ok is .Err(e) {\n        keys.release()\n        fail e\n    }", "    if ok is .Err(e) {\n        keys.release()\n        fail e\n    }\n    if r.pin_pq.len() != 0 {\n        match try check_pq(r.pin_pq, shown) { .Ok(_) => {}, .Err(e) => { keys.release(); fail e } }\n    }")]),
+    ("ek_early", "finish looks at the KEM key before it asks for the device's own",
+     [("    let me = my_pq()?\n    let r = try i.answer", "    if !pairing.mlkem.check_ek(ek) { fail .HandshakeFailed }\n    let me = my_pq()?\n    let r = try i.answer")]),
+    ("respond_pin_late", "respond asks the device for its key before it looks for the pin",
+     [("    let pin_pq: Vec<u8> = []\n", "    let pin_pq: Vec<u8> = []\n    let early = my_public()?\n    let _ = same_key(early, early)\n")]),
     ("directions", "complete sends under the key it should receive with", [("send: Direction.new(keys.r2i),\n        recv: Direction.new(keys.i2r)", "send: Direction.new(keys.i2r),\n        recv: Direction.new(keys.r2i)")]),
     ("counter_wraps", "open takes the last count and starts again", [("if s.recv.counter == LAST { fail .Malformed }", ""), ("s.recv.counter = s.recv.counter + 1", "s.recv.counter = s.recv.counter.wrapping_add(1)")]),
-    ("seal_order", "seal looks at the count before the cipher runs: no difference to see", None),
     ("nonce_le", "the counter is little-endian in the nonce", [("store_u64_be_slice(mut n, 4, d.counter)", "store_u64_le_slice(mut n, 4, d.counter)")]),
     ("counter_on_failure", "a message that does not open is counted", [("            std.Vec.zeroize(mut out)\n            fail .Decrypt", "            std.Vec.zeroize(mut out)\n            s.recv.counter = s.recv.counter + 1\n            fail .Decrypt")]),
     ("no_aad", "the session id is not bound to a message", [("s.send.nonce(), s.session_id,", "s.send.nonce(), s.session_id[0..0],"), ("s.recv.nonce(), s.session_id,", "s.recv.nonce(), s.session_id[0..0],")]),
@@ -46,13 +53,13 @@ BROKEN = [
     ("http_link", "the http link is not taken off", [('    if is_under(t, "http://vulti.org/c#") { return t[19..] }\n', "")]),
     ("trim_ascii", "only ASCII white space is trimmed", [("|| c == 0x20 || c == 0x85 || c == 0xA0 ||", "|| c == 0x20 ||")]),
     ("bare_link", "the link alone is taken off too", [("if s.len() <= head.len() { return false }", "if s.len() < head.len() { return false }")]),
-    ("code_five", "the code loses its zeros in front", [("% 1000000, 6)", "% 1000000, 6).trim_start_matches(\"0\")")]),
+    ("code_five", "the code is one digit short of its zeros in front", [("% 1000000, 6)", "% 1000000, if std.bytes.load_u32_be(code, 0) % 1000000 < 100000 { 5 } else { 6 })")]),
     ("roster_order", "a roster is hashed in the order its devices were put in", [("if x.id >= id && std.mem.take", "if x.id == id && std.mem.take")]),
-    ("roster_first", "a roster keeps the first pin of an id", [("        if x.id != id { r.devices.push(x) }", "        if x.id != id { r.devices.push(x) } else { let _ = r.devices.pop(); r.devices.push(x) }")]),
+    ("roster_first", "a roster keeps the first pin of an id",
+     [("pub fn Roster.insert(mut r: Roster, id: u8, move pin: Pin) {\n", "pub fn Roster.insert(mut r: Roster, id: u8, move pin: Pin) {\n    for d in r.devices { if d.id == id { return } }\n")]),
     ("short_end", "a signed end with no DER is split", [("if b.len() - at <= PQ_LEN + TAG_LEN + PQ_SIG_LEN", "if b.len() - at < PQ_LEN + TAG_LEN + PQ_SIG_LEN")]),
     ("zero_scalar", "generate takes the first 32 bytes as they are", [("        if ok { break }\n", "        if ok || true { break }\n")]),
 ]
-BROKEN = [b for b in BROKEN if b[2] is not None]
 
 work = os.path.abspath(sys.argv[1])
 percent = sys.argv[2] if len(sys.argv) > 2 else "5"
@@ -86,7 +93,7 @@ with ThreadPoolExecutor(4) as pool:
     built = {n: (e, t) for n, e, t in pool.map(build, todo)}
 
 wrong = 0
-target = os.environ.get("CARGO_TARGET_DIR", os.path.join(ROOT, "target/m-pairing"))
+target = os.path.join(work, "target")
 for name, what, _ in todo:
     err, own = built[name]
     if err:
@@ -94,13 +101,16 @@ for name, what, _ in todo:
         wrong += 1
         continue
     r = run(["cargo", "test", "--offline", "--release", "--no-fail-fast", "--", "--test-threads=1", "--nocapture"], HERE,
-            CARGO_TARGET_DIR=target, VPR_BLOOD_LIB_DIR=os.path.join(work, name, "lib"))
+            CARGO_TARGET_DIR=target, CARGO_PROFILE_RELEASE_LTO="off", VPR_BLOOD_LIB_DIR=os.path.join(work, name, "lib"))
     open(os.path.join(work, name + ".txt"), "w").write(r.stdout)
     runs = re.findall(r"(\w+): \d+ cases from .*?, (\d+) comparisons, \d+ refusals among them, (\d+) mismatches", r.stdout)
     fails = [f"{t} {m}/{c}" for t, c, m in runs if m != "0"]
     pins = "reproduced" if "6 pins reproduced" in r.stdout else "NOT reproduced"
+    # A test that could not go on with what Blood gave it has failed too.
+    crashed = re.findall(r"^thread '(\w+)' .* panicked", r.stdout, re.M)
+    fails += [f"{t} stopped" for t in crashed if t not in " ".join(fails)]
     caught = bool(fails)
-    if len(runs) != 8 or caught == (name == "intact"):
+    if caught == (name == "intact") or (not caught and len(runs) != 9):
         wrong += 1
     print(f"{name}: {what}\n    {'CAUGHT' if caught else 'passes'}; {len(runs)} tests ran; {', '.join(fails) or 'none fail'}\n    the core's pins {pins}; Blood's own tests: {own}", flush=True)
 sys.exit(bool(wrong))

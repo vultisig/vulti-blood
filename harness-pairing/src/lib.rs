@@ -78,7 +78,10 @@ impl Who {
         [&self.shown()[..], &self.pq().public().0].concat()
     }
     pub fn bytes(&self) -> Vec<u8> {
-        let mut b = [&self.ec[..], &self.seed, &[self.fail, self.claim.is_some() as u8]].concat();
+        let mut b = Vec::with_capacity(99);
+        b.extend_from_slice(&self.ec);
+        b.extend_from_slice(&self.seed);
+        b.extend_from_slice(&[self.fail, self.claim.is_some() as u8]);
         if let Some(c) = &self.claim {
             b.extend_from_slice(c);
         }
@@ -137,6 +140,16 @@ pub mod blood {
         o.truncate(n as usize - 1);
         Ok(o)
     }
+    /// `Who.bytes`, wiped when done: the search for what is left of a secret
+    /// (bin/secrets) must not find the harness's own.
+    struct Keys(Vec<u8>);
+    impl std::ops::Deref for Keys {
+        type Target = [u8];
+        fn deref(&self) -> &[u8] { &self.0 }
+    }
+    impl Drop for Keys {
+        fn drop(&mut self) { self.0.iter_mut().for_each(|b| unsafe { std::ptr::write_volatile(b, 0) }) }
+    }
     fn drawn(cap: usize, f: impl FnOnce(*mut u8, usize, *mut u8, usize) -> i64) -> (Out, u64) {
         let mut u = [0u8; 8];
         let r = out(cap, |o, ol| f(o, ol, u.as_mut_ptr(), 8));
@@ -146,17 +159,17 @@ pub mod blood {
     const ROOM: usize = 12_000;
 
     pub fn new(purpose: u8, who: &Who, random: &[u8]) -> (Out, u64) {
-        let w = who.bytes();
+        let w = Keys(who.bytes());
         drawn(ROOM, |o, ol, u, ul| unsafe { vpr_new(purpose, w.as_ptr(), w.len(), random.as_ptr(), random.len(), o, ol, u, ul) })
     }
     pub fn respond(offer: &[u8], who: &Who, allowed: &[u8], random: &[u8]) -> (Out, u64) {
-        let w = who.bytes();
+        let w = Keys(who.bytes());
         drawn(ROOM, |o, ol, u, ul| unsafe {
             vpr_respond(offer.as_ptr(), offer.len(), w.as_ptr(), w.len(), allowed.as_ptr(), allowed.len(), random.as_ptr(), random.len(), o, ol, u, ul)
         })
     }
     pub fn finish(initiator: &[u8], who: &Who, response: &[u8], allowed: &[u8], random: &[u8]) -> (Out, u64) {
-        let w = who.bytes();
+        let w = Keys(who.bytes());
         drawn(ROOM, |o, ol, u, ul| unsafe {
             vpr_finish(
                 initiator.as_ptr(), initiator.len(), w.as_ptr(), w.len(), response.as_ptr(), response.len(), allowed.as_ptr(), allowed.len(),
@@ -183,7 +196,7 @@ pub mod blood {
         drawn(64, |o, ol, u, ul| unsafe { vpr_generate(random.as_ptr(), random.len(), o, ol, u, ul) })
     }
     pub fn identity(op: i64, who: &Who, msg: &[u8]) -> Out {
-        let w = who.bytes();
+        let w = Keys(who.bytes());
         out(ROOM, |o, ol| unsafe { vpr_identity(op, w.as_ptr(), w.len(), msg.as_ptr(), msg.len(), o, ol) })
     }
     pub fn purpose(json: &[u8]) -> Out {
@@ -433,6 +446,30 @@ pub mod forge {
         Hkdf::<Sha256>::new(Some(&offer[100..]), &[&x[..], &ss, &th2].concat()).expand(b"vulti/hs2/confirm/i", &mut tag).unwrap();
         let (s1, s2) = sign(who, b"/initiator", &th2, r);
         [ct.as_slice(), &pq[..], &tag, &s1, &s2].concat()
+    }
+
+    /// The secrets of a handshake, for the search for what is left of them:
+    /// from the initiator's scalar, the offer, the response, the finish and
+    /// the KEM's seed.
+    pub fn secrets(k: &p384::Scalar, offer: &[u8], response: &[u8], finish: &[u8], kem_seed: &[u8]) -> Vec<(&'static str, Vec<u8>)> {
+        use libcrux_ml_kem::mlkem768::{decapsulate, generate_key_pair, MlKem768Ciphertext};
+        let end = RESPONSE_FIXED + PQ;
+        let th1 = sha(&[DST, offer, &response[..end]]);
+        let x = dh(k, &response[33..82]);
+        let ct: [u8; CT] = finish[..CT].try_into().unwrap();
+        let ss = decapsulate(generate_key_pair(kem_seed.try_into().unwrap()).private_key(), &MlKem768Ciphertext::from(ct));
+        let th2 = sha(&[DST, &th1, &ct, &finish[CT..CT + PQ]]);
+        let (prk1, _) = Hkdf::<Sha256>::extract(Some(&offer[100..]), &[&x[..], &th1].concat());
+        let (prk2, h) = Hkdf::<Sha256>::extract(Some(&offer[100..]), &[&x[..], &ss, &th2].concat());
+        let key = |info: &[u8]| {
+            let mut out = vec![0u8; 32];
+            h.expand(info, &mut out).unwrap();
+            out
+        };
+        vec![
+            ("QR secret", offer[100..].to_vec()), ("ECDH x", x), ("KEM secret", ss.to_vec()), ("HKDF prk (tag)", prk1.to_vec()), ("HKDF prk (keys)", prk2.to_vec()),
+            ("key i2r", key(b"vulti/hs2/key/i2r")), ("key r2i", key(b"vulti/hs2/key/r2i")),
+        ]
     }
 
     /// An offer from `who` with the scalar `k`.
