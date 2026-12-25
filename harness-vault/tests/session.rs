@@ -142,8 +142,18 @@ fn saves_after_reading() {
             log.add(&b.unwrap());
         }
         // Until it writes nothing more: then every record in it has been read.
+        // One in two is left as it was: only there do several versions of an
+        // entry stay, for `stamped` to pick the newest of.
+        let folded = r.one_in(2);
+        t.count(if folded { "reconciled" } else { "not_reconciled" });
+        if !folded {
+            // Read once, through a copy that is thrown away: the session has
+            // then opened every record of `log`, which keeps them all.
+            let mut copy: VaultLog = serde_json::from_value(serde_json::to_value(&log).unwrap()).unwrap();
+            let _ = own.session.reconcile(&own.public, &mut copy, gen::NOW, r);
+        }
         let mut last = String::new();
-        for _ in 0..4 {
+        for _ in 0..if folded { 4 } else { 0 } {
             let _ = own.session.reconcile(&own.public, &mut log, gen::NOW, r);
             let now = serde_json::to_string(&log).unwrap();
             if now == last {
@@ -188,6 +198,9 @@ fn saves_after_reading() {
         let before = up::opens();
         t.same("read again", &blood::with(31, 0, &s, &kept, &live, &[&one]), &opened(own.session.open_record(&one)));
         t.must("from the cache", up::opens() - before == read.len() as u64);
+        if at.len() > 1 {
+            t.count("several_versions_read");
+        }
         let newest = known.iter().filter(|(e, a)| *a && e.id == next.id).max_by_key(|(e, _)| e.updated_at).map(|(e, _)| e);
         t.count(if newest.is_some() { "stamped_against_one" } else { "stamped_against_none" });
         t.same("stamped", &blood::with(48, 0, &s, &kept, &live, &[&nj]), &yes(json(&vulti_core::merge::stamped(&next, newest))));
