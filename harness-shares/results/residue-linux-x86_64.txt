@@ -1,0 +1,38 @@
+control, left: 1 whole copies
+control, wiped: 0 whole copies
+
+| operation | secret | Blood: whole copies / words | Rust: whole copies / words |
+|---|---|---|---|
+| random_scalar 384 | drawn scalar, bytes | 0 / 0 | 0 / 1 |
+| random_scalar 384 | drawn scalar, limbs | 0 / 0 | 1 / 6 |
+| random_scalar 384 | drawn scalar, Montgomery | 2 / 12 | 2 / 12 |
+| dkg_deal 384 | constant, Montgomery | 1 / 6 | 1 / 6 |
+| dkg_deal 384 | nonce, limbs | 0 / 1 | 0 / 0 |
+| dkg_deal 384 | nonce, Montgomery | 1 / 6 | 1 / 6 |
+| dkg_finalize 384 | the key share, Montgomery | 4 / 24 | 3 / 23 |
+| reshare_deal 384 | the key share, Montgomery | 2 / 12 | 1 / 8 |
+| reshare_deal 384 | coefficient, limbs | 0 / 1 | 0 / 0 |
+| reshare_finalize 384 | the new key share, Montgomery | 3 / 18 | 4 / 29 |
+| key_share_json 384 | the key share, Montgomery | 3 / 18 | 2 / 12 |
+| random_scalar 256 | drawn scalar, limbs | 0 / 0 | 0 / 4 |
+| random_scalar 256 | drawn scalar, Montgomery | 2 / 8 | 0 / 0 |
+| dkg_deal 256 | constant, limbs | 0 / 0 | 1 / 6 |
+| dkg_deal 256 | constant, Montgomery | 1 / 4 | 0 / 0 |
+| dkg_deal 256 | nonce, limbs | 0 / 1 | 2 / 8 |
+| dkg_deal 256 | nonce, Montgomery | 1 / 4 | 0 / 0 |
+| dkg_finalize 256 | the key share, limbs | 0 / 0 | 3 / 12 |
+| dkg_finalize 256 | the key share, Montgomery | 3 / 12 | 0 / 0 |
+| reshare_deal 256 | the key share, limbs | 0 / 0 | 1 / 8 |
+| reshare_deal 256 | the key share, Montgomery | 2 / 8 | 0 / 0 |
+| reshare_deal 256 | coefficient, limbs | 0 / 1 | 0 / 0 |
+| reshare_finalize 256 | the new key share, limbs | 0 / 0 | 3 / 15 |
+| reshare_finalize 256 | the new key share, Montgomery | 3 / 12 | 0 / 0 |
+| key_share_json 256 | the key share, limbs | 0 / 1 | 2 / 8 |
+| key_share_json 256 | the key share, Montgomery | 2 / 11 | 0 / 0 |
+| random_scalar 25519 | drawn scalar, bytes | 2 / 8 | 0 / 0 |
+| dkg_deal 25519 | constant, bytes | 1 / 4 | 1 / 4 |
+| dkg_deal 25519 | nonce, bytes | 1 / 4 | 1 / 4 |
+| dkg_finalize 25519 | the key share, bytes | 4 / 16 | 2 / 9 |
+| reshare_deal 25519 | the key share, bytes | 2 / 8 | 1 / 5 |
+| reshare_finalize 25519 | the new key share, bytes | 3 / 12 | 4 / 16 |
+| key_share_json 25519 | the key share, bytes | 2 / 8 | 2 / 8 |
