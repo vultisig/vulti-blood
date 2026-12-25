@@ -126,6 +126,7 @@ fn hash_to_curve() {
         let whole = vulti_core::PublicKey::from_sec1_bytes(&hex(want)).unwrap().to_sec1_point(false);
         for p in [whole.as_bytes(), &hex(want)] {
             assert_eq!(out(33, |o, n| unsafe { vc_p256_point(p.as_ptr(), p.len(), o, n) }), Ok(hex(want)));
+            assert_eq!(out(65, |o, n| unsafe { vc_p256_point(p.as_ptr(), p.len(), o, n) }), Ok(whole.as_bytes().to_vec()));
         }
     }
 }

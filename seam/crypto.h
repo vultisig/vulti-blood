@@ -133,13 +133,15 @@ int64_t vc_xchacha_open(uint64_t key, const uint8_t *aad, size_t aad_len, const 
                         size_t sealed_len, uint8_t *out, size_t out_cap);
 
 /* ---- P-256, and a device's key ----
- * A point goes in as SEC1, 33 or 65 bytes, and comes out as 33. */
+ * A point goes in as SEC1, 33 or 65 bytes. It comes out compressed, as 33, or
+ * uncompressed, as 65, into room for 65 or more: the way to give it back to
+ * this seam, which then has no square root to take. */
 
-/* A public key checked, and in its short form: 33. */
+/* A public key checked, and given back: 33 or 65. */
 int64_t vc_p256_point(const uint8_t *bytes, size_t bytes_len, uint8_t *out, size_t out_cap);
 
 /* `data` hashed to the curve (RFC 9380, P256_XMD:SHA-256_SSWU_RO_) under the
- * tag `suite`: 33. An empty suite is VC_BAD_INPUT. */
+ * tag `suite`: 33 or 65. An empty suite is VC_BAD_INPUT. */
 int64_t vc_p256_hash_to_point(const uint8_t *suite, size_t suite_len, const uint8_t *data,
                               size_t data_len, uint8_t *out, size_t out_cap);
 
@@ -164,7 +166,7 @@ int64_t vc_device_ecdh(uint64_t device, const uint8_t *peer, size_t peer_len);
 int64_t vc_seal(const uint8_t *recipient, size_t recipient_len, const uint8_t *aad,
                 size_t aad_len, const uint8_t *plain, size_t plain_len, uint8_t *out,
                 size_t out_cap);
-/* seal::ephemeral_of, what the device's key is asked about: 33. */
+/* seal::ephemeral_of, what the device's key is asked about: 33 or 65. */
 int64_t vc_seal_ephemeral(const uint8_t *sealed, size_t sealed_len, uint8_t *out, size_t out_cap);
 /* seal::open_with_x, with that answer: sealed_len - 49 (0 for an empty
  * plaintext). `out` needs room for the plaintext before it is opened. */

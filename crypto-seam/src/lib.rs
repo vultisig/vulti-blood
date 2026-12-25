@@ -52,6 +52,8 @@ const NONCE: usize = 24;
 const TAG: usize = 16;
 const KEY: usize = 32;
 const POINT: usize = 33;
+/// The same uncompressed.
+const WHOLE_POINT: usize = 65;
 /// The ephemeral point and the tag: what `vulti_core::seal` adds.
 const SEAL_OVERHEAD: usize = POINT + TAG;
 /// The most random bytes one call gives.
@@ -69,6 +71,23 @@ fn guard(f: impl FnOnce() -> Result<i64, Code>) -> i64 {
             code
         }
     }
+}
+
+/// `guard` for what makes a cipher of a key: the ciphers are handed from one
+/// place of the stack to the next and wipe only the last, so the stretch of
+/// stack they were on is written over once they are gone.
+fn guard_and_clear(f: impl FnOnce() -> Result<i64, Code>) -> i64 {
+    #[inline(never)]
+    fn below<F: FnOnce() -> Result<i64, Code>>(f: F) -> i64 {
+        guard(f)
+    }
+    #[inline(never)]
+    fn clear() {
+        std::hint::black_box(&mut [0u8; 4096]);
+    }
+    let n = below(f);
+    clear();
+    n
 }
 
 /// How an error of the core comes out.
@@ -126,7 +145,12 @@ fn point(bytes: &[u8]) -> Result<PublicKey, Code> {
     PublicKey::from_sec1_bytes(bytes).map_err(|_| VC_BAD_POINT)
 }
 
+/// Whole into room for that, for whoever hands the point back: reading a short
+/// one takes a square root.
 fn put_point(p: &PublicKey, out: &mut [u8]) -> Result<i64, Code> {
+    if out.len() >= WHOLE_POINT {
+        return put(p.to_sec1_point(false).as_bytes(), out);
+    }
     out.get_mut(..POINT).ok_or(VC_TOO_SMALL)?.copy_from_slice(p.to_sec1_point(true).as_bytes());
     Ok(POINT as i64)
 }
@@ -226,8 +250,10 @@ pub unsafe extern "C" fn vc_sha256_finish(hash: u64, out: *mut u8, out_cap: usiz
             return Err(VC_TOO_SMALL);
         }
         let n = with_hash(hash, |h| {
-            let mut state = h.take().ok_or(VC_BAD_HANDLE)?;
-            put(&state.0.finalize_reset(), out)
+            // Wiped where it stands: `take` would leave its last block there.
+            let n = put(&h.as_mut().ok_or(VC_BAD_HANDLE)?.0.finalize_reset(), out);
+            *h = None;
+            n
         })?;
         // Another thread can have released it since.
         let _ = table::release(hash);
@@ -346,7 +372,7 @@ pub unsafe extern "C" fn vc_xchacha_seal(
     out: *mut u8,
     out_cap: usize,
 ) -> i64 {
-    guard(|| {
+    guard_and_clear(|| {
         let o = output(out, out_cap, &[(aad, aad_len), (plain, plain_len)])?;
         let (aad, plain) = (input(aad, aad_len)?, input(plain, plain_len)?);
         let cipher = cipher(key)?;
@@ -379,7 +405,7 @@ pub unsafe extern "C" fn vc_xchacha_open(
     out: *mut u8,
     out_cap: usize,
 ) -> i64 {
-    guard(|| {
+    guard_and_clear(|| {
         let o = output(out, out_cap, &[(aad, aad_len), (sealed, sealed_len)])?;
         let (aad, sealed) = (input(aad, aad_len)?, input(sealed, sealed_len)?);
         let cipher = cipher(key)?;

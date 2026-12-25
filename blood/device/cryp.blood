@@ -187,16 +187,16 @@ pub fn Shared.key(s: Shared, info: [u8]) -> Key needs { Vc } fails { Error } {
     Key { handle: done(Vc.hkdf_key(s.handle, info))? }
 }
 
-/// A public key checked, in its short form.
-pub fn point(bytes: [u8]) -> [u8; 33] needs { Vc } fails { Error } {
-    let out: [u8; 33] = [0; 33]
+/// A public key checked, uncompressed.
+pub fn point(bytes: [u8]) -> [u8; 65] needs { Vc } fails { Error } {
+    let out: [u8; 65] = [0; 65]
     let _ = done(Vc.p256_point(bytes, mut out))?
     out
 }
 
-/// `data` hashed to P-256 under the tag `suite`.
-pub fn hash_to_point(suite: [u8], data: [u8]) -> [u8; 33] needs { Vc } fails { Error } {
-    let out: [u8; 33] = [0; 33]
+/// `data` hashed to P-256 under the tag `suite`, uncompressed.
+pub fn hash_to_point(suite: [u8], data: [u8]) -> [u8; 65] needs { Vc } fails { Error } {
+    let out: [u8; 65] = [0; 65]
     let _ = done(Vc.p256_hash_to_point(suite, data, mut out))?
     out
 }
@@ -252,9 +252,9 @@ pub fn seal(recipient: [u8], plain: [u8], aad: [u8], mut out: [u8]) -> u64 needs
     done(Vc.seal(recipient, aad, plain, mut out))?
 }
 
-/// `seal::ephemeral_of`.
-pub fn ephemeral_of(sealed: [u8]) -> [u8; 33] needs { Vc } fails { Error } {
-    let out: [u8; 33] = [0; 33]
+/// `seal::ephemeral_of`, uncompressed.
+pub fn ephemeral_of(sealed: [u8]) -> [u8; 65] needs { Vc } fails { Error } {
+    let out: [u8; 65] = [0; 65]
     let _ = done(Vc.seal_ephemeral(sealed, mut out))?
     out
 }
@@ -268,11 +268,4 @@ pub fn Shared.open(s: Shared, own_public: [u8], sealed: [u8], aad: [u8], mut out
 // ------------------------------------------------------------------- text
 
 /// Bytes that are no secret as hex digits, lower case.
-pub fn hex(bytes: [u8]) -> str {
-    let out = std.text.with_capacity(2 * bytes.len())
-    for b in bytes {
-        out.push_byte(std.enc.hex_digit_lower((b >> 4).to_u64()) & 127)
-        out.push_byte(std.enc.hex_digit_lower((b & 15).to_u64()) & 127)
-    }
-    out
-}
+pub fn hex(bytes: [u8]) -> str { std.enc.hex_str(bytes) }
