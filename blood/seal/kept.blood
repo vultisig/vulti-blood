@@ -1,0 +1,29 @@
+// EXPERIMENT, not shipped (reports/crypto/sshroot.md).
+//
+// vulti-core's frost.rs `seal_kept` and `open_kept`: a device's share of
+// the SSH signing root (as bytes, whatever they are), sealed to its own
+// hardware key-agreement key, to keep beside its quick store. They are
+// here and not in blood/sshroot because they are seal.rs under a label of
+// their own; the rest of frost.rs is blood/sshroot's root.blood.
+//
+// As in seal.blood: the caller gives the room (`out`); random bytes come
+// from `Vc` and the device's key answers through `Device`. Nothing here
+// looks at the share's bytes.
+namespace seal
+
+const KEPT_AAD: [u8] = b"vulti/ssh-root/v1"
+
+/// A device's share of the signing root (as bytes), sealed to its own
+/// hardware key-agreement key: with it the device signs while its vault is
+/// locked, after one user check (`open_kept`). It carries no share of the
+/// vault key. Into `out`; how many bytes, `share.len + 49`.
+pub fn seal_kept(device_key: PublicKey, share: [u8], mut out: [u8]) -> u64 needs { Vc } fails { Error } {
+    seal(device_key, share, KEPT_AAD, mut out)?
+}
+
+/// Opens what `seal_kept` sealed to this device's key: one hardware-key
+/// operation (one user approval). Nothing else sealed to the key opens
+/// here. The share into `out`, which the caller wipes; how many bytes.
+pub fn open_kept(own_public: PublicKey, sealed: [u8], mut out: [u8]) -> u64 needs { Device } fails { Error } {
+    open_with_device(own_public, sealed, KEPT_AAD, mut out)?
+}

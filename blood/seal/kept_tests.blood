@@ -1,0 +1,61 @@
+// Tests of kept.blood, with seal_tests.blood's layers and helpers. FOR
+// TESTS ONLY. Nothing here prints a key or a share.
+namespace seal
+
+fn kept_err(own: PublicKey, secret: Scalar, sealed: [u8], room: u64) -> Option<Error> {
+    let out = std.Vec.zeroed_u8(room)
+    provide { SoftwareKey(secret) } {
+        let r: Option<Error> = try { let _ = open_kept(own, sealed, mut out)?; .None } catch { e => .Some(e) }
+        // What did not open left nothing.
+        if r.is_some() { for i in 0..room { assert out[i] == 0 } }
+        r
+    }
+}
+
+test "a kept share opens on its own device, once per question, and is a seal under its label" (seed: u64) {
+    let secret = small(0x5eed + seed)
+    let own = PublicKey.of_secret(secret)?
+    let share: [u8; 300] = [0; 300]
+    for i in 0..300 { share[i] = (i * 5 + seed).to_u8() }
+    for n in [0u64, 1, 32, 300] {
+        let sealed = std.Vec.zeroed_u8(n + 49)
+        let same = std.Vec.zeroed_u8(n + 49)
+        provide { Script(none(), 9 + seed) } { assert seal_kept(own, share[0..n], mut sealed)? == n + 49 }
+        provide { Script(none(), 9 + seed) } { assert seal(own, share[0..n], b"vulti/ssh-root/v1", mut same)? == n + 49 }
+        assert std.crypto.ct_eq(sealed, same)
+        let back = std.Vec.zeroed_u8(n)
+        provide { SoftwareKey(secret) } { assert open_kept(own, sealed, mut back)? == n }
+        assert std.crypto.ct_eq(back, share[0..n])
+    }
+}
+
+test "nothing else sealed to the key opens as a kept share, nor a kept share as anything else" {
+    let secret = small(0x5eed)
+    let own = PublicKey.of_secret(secret)?
+    let share: [u8; 40] = [3; 40]
+    let sealed: [u8; 89] = [0; 89]
+    for label in ["vulti/share/v1", "vulti/device-package/v1", "vulti/ssh-root/v2", ""] {
+        provide { Script(none(), 9) } { let _ = seal(own, share, label, mut sealed)? }
+        assert kept_err(own, secret, sealed, 40) == Option.Some(Error.Decrypt)
+    }
+    provide { Script(none(), 9) } { let _ = seal_kept(own, share, mut sealed)? }
+    assert kept_err(own, secret, sealed, 40) == Option.None
+    assert err_of_open_secret(secret, sealed, b"vulti/share/v1") == Option.Some(Error.Decrypt)
+    // Another device, a changed byte, a cut, no room; and a device that refuses.
+    assert kept_err(own, small(77), sealed, 40) == Option.Some(Error.Decrypt)
+    assert kept_err(own, secret, sealed[0..88], 40) == Option.Some(Error.Decrypt)
+    assert kept_err(own, secret, sealed[0..32], 40) == Option.Some(Error.Malformed)
+    assert kept_err(own, secret, sealed, 39) == Option.Some(Error.Room)
+    sealed[50] = sealed[50] ^ 1
+    assert kept_err(own, secret, sealed, 40) == Option.Some(Error.Decrypt)
+    sealed[50] = sealed[50] ^ 1
+    let out: [u8; 40] = [0; 40]
+    provide { Refusing } {
+        let e: Option<Error> = try { let _ = open_kept(own, sealed, mut out)?; .None } catch { e => .Some(e) }
+        assert e == Option.Some(Error.DeviceKey)
+    }
+    provide { Dry } {
+        let e: Option<Error> = try { let _ = seal_kept(own, share, mut sealed)?; .None } catch { e => .Some(e) }
+        assert e == Option.Some(Error.NoRandom)
+    }
+}

@@ -1,0 +1,27 @@
+// EXPERIMENT, not shipped: kept.blood as C functions, for the differential
+// harness (../../harness-seal, tests/kept.rs) and nothing else. In the
+// namespace of seam.blood, whose layers (`Given`, `HostKey`), codes and
+// conventions these use.
+namespace seal.seam
+
+/// frost.rs `seal_kept`.
+@export("vs_seal_kept")
+pub fn vs_seal_kept(device_key: [u8], share: [u8], random: [u8], mut out: [u8], mut used: [u8]) -> i64 {
+    if used.len() != 8 { return BAD_ARG }
+    let to = try { seal.PublicKey.from_bytes(device_key)? } catch { e => { return code(e) } }
+    let state = start()
+    let r = provide { Given(random, state) } {
+        try { seal.seal_kept(to, share, mut out)?.to_i64() } catch { e => code(e) }
+    }
+    report(move state, mut used)
+    r
+}
+
+/// frost.rs `open_kept`: the host's key `ctx` is asked once.
+@export("vs_open_kept")
+pub fn vs_open_kept(ctx: u64, own_public: [u8], sealed: [u8], mut out: [u8]) -> i64 needs { Host } {
+    let own = try { seal.PublicKey.from_bytes(own_public)? } catch { e => { return code(e) } }
+    provide { HostKey(ctx) } {
+        try { seal.open_kept(own, sealed, mut out)?.to_i64() } catch { e => code(e) }
+    }
+}
