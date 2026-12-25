@@ -51,24 +51,29 @@ const KEPT_AAD: str = "vulti/ssh-root/v1"
 /// A device and 32 bytes of its own: its verification share.
 @derive(Copy) pub struct Member { pub id: u8, pub point: [u8; 32] }
 
+/// One as it is held: read and checked once, by `PublicShares.new`.
+@derive(Copy) struct Held { id: u8, point: sshroot.frost.edwards.Point }
+
 /// The core's `PublicShares<Ed25519>`: the public description of the
 /// sharing of the root. The maps are kept in the order of their ids, each
-/// id once, and every point is one the core's `EdPublic` would hold.
+/// id once, and every point is one the core's `EdPublic` would hold (it too
+/// holds the point, not its bytes).
 pub struct PublicShares {
     priv epoch: u32,
     priv threshold: u8,
     /// The root's public key R.
     priv group_public: [u8; 32],
+    priv group: sshroot.frost.edwards.Point,
     /// `share_i * B` for every member.
-    priv verification_shares: Vec<Member>,
+    priv verification_shares: Vec<Held>,
     /// `share_j * B` for each co-signer. Kept apart: the signing root signs
     /// with members only.
-    priv cosigners: Vec<Member>,
+    priv cosigners: Vec<Held>,
 }
 
 /// Puts `m` into a map kept in the order of ids; a later entry for an id
 /// replaces the earlier one.
-fn insert(mut map: Vec<Member>, m: Member) {
+fn insert(mut map: Vec<Held>, m: Held) {
     let at: u64 = 0
     while at < map.len() && map[at].id < m.id { at = at + 1 }
     if at < map.len() && map[at].id == m.id {
@@ -81,33 +86,26 @@ fn insert(mut map: Vec<Member>, m: Member) {
 
 /// A point as the core's `EdPublic::from_bytes` takes one: canonical, of
 /// the prime-order subgroup, not the identity. Variable time: public.
-fn ed_public(b: [u8; 32]) fails { sshroot.Error } {
-    let good = try { let _ = sshroot.frost.element(b)?; true } catch { _ => false }
-    if !good { fail .BadPoint }
+fn ed_public(b: [u8; 32]) -> sshroot.frost.edwards.Point fails { sshroot.Error } {
+    try { sshroot.frost.element(b)? } catch { _ => { fail .BadPoint } }
 }
 
 /// What reading a `PublicShares<Ed25519>` checks in the core: every point
 /// is an `EdPublic` (`.BadPoint`).
 pub fn PublicShares.new(epoch: u32, threshold: u8, group_public: [u8; 32], verification_shares: [Member], cosigners: [Member]) -> PublicShares fails { sshroot.Error } {
-    ed_public(group_public)?
-    let members: Vec<Member> = []
-    for m in verification_shares {
-        ed_public(m.point)?
-        insert(mut members, m)
-    }
-    let others: Vec<Member> = []
-    for m in cosigners {
-        ed_public(m.point)?
-        insert(mut others, m)
-    }
-    PublicShares { epoch, threshold, group_public, verification_shares: move members, cosigners: move others }
+    let group = ed_public(group_public)?
+    let members: Vec<Held> = []
+    for m in verification_shares { insert(mut members, Held { id: m.id, point: ed_public(m.point)? }) }
+    let others: Vec<Held> = []
+    for m in cosigners { insert(mut others, Held { id: m.id, point: ed_public(m.point)? }) }
+    PublicShares { epoch, threshold, group_public, group, verification_shares: move members, cosigners: move others }
 }
 
 pub fn PublicShares.epoch(p: PublicShares) -> u32 { p.epoch }
 pub fn PublicShares.threshold(p: PublicShares) -> u8 { p.threshold }
 pub fn PublicShares.group_public(p: PublicShares) -> [u8; 32] { p.group_public }
 
-fn find(map: [Member], id: u8) -> Option<[u8; 32]> {
+fn find(map: [Held], id: u8) -> Option<sshroot.frost.edwards.Point> {
     for m in map {
         if m.id == id { return .Some(m.point) }
     }
@@ -209,11 +207,14 @@ fn a64(b: [u8]) -> [u8; 64] requires b.len == 64 {
     a
 }
 
+/// t, and t·B: every key and share of one operation is moved by the same.
+@derive(Copy) struct Tweak { t: sshroot.frost.scalar.Sc, by: sshroot.frost.edwards.Point }
+
 /// The public amount t by which the key `key_id` is the root moved:
 /// SHA-512 of the domain, the root key and the key id, each after its
 /// length (4 bytes, big-endian), reduced mod l (the core's
 /// `Ed25519::hash_to_scalar`). Public.
-fn tweak(root: [u8; 32], key_id: [u8]) -> sshroot.frost.scalar.Sc fails { sshroot.Error } {
+fn tweak(root: [u8; 32], key_id: [u8]) -> Tweak fails { sshroot.Error } {
     if key_id.len() != KEY_ID_LEN { fail .Malformed }
     let dst: [u8] = KEY_DST
     let h = std.crypto.Sha512.new()
@@ -226,16 +227,14 @@ fn tweak(root: [u8; 32], key_id: [u8]) -> sshroot.frost.scalar.Sc fails { sshroo
     n[3] = 16
     h.update(n)
     h.update(key_id)
-    sshroot.frost.scalar.from_wide(h.finish())
+    let t = sshroot.frost.scalar.from_wide(h.finish())
+    Tweak { t, by: sshroot.frost.edwards.mul_vartime(sshroot.frost.edwards.base(), t) }
 }
 
-/// P + t·B: P and the result must each be a point of the prime-order
-/// subgroup other than the identity. Variable time: P and t are public.
-fn moved(p: [u8; 32], t: sshroot.frost.scalar.Sc) -> [u8; 32] fails { sshroot.Error } {
-    let .Some(point) = sshroot.frost.edwards.decompress(p) else { fail .BadPoint }
-    if sshroot.frost.edwards.is_identity_mask(point) != 0 || !sshroot.frost.edwards.is_torsion_free(point) { fail .BadPoint }
-    let q = sshroot.frost.edwards.add(point, sshroot.frost.edwards.mul_vartime(sshroot.frost.edwards.base(), t))
-    // The sum of two points of the subgroup is in it.
+/// P + t·B, which must not be the identity. P is a point of the prime-order
+/// subgroup (`PublicShares.new`), so the sum is in it. Variable time: public.
+fn moved(p: sshroot.frost.edwards.Point, t: Tweak) -> [u8; 32] fails { sshroot.Error } {
+    let q = sshroot.frost.edwards.add(p, t.by)
     if sshroot.frost.edwards.is_identity_mask(q) != 0 { fail .BadPoint }
     let out: [u8; 32] = [0; 32]
     sshroot.frost.edwards.compress(q, mut out)
@@ -244,8 +243,7 @@ fn moved(p: [u8; 32], t: sshroot.frost.scalar.Sc) -> [u8; 32] fails { sshroot.Er
 
 /// The public key of the key `key_id`: 32 bytes, as in `ssh-ed25519`.
 pub fn public_key(public: PublicShares, key_id: [u8]) -> [u8; 32] fails { sshroot.Error } {
-    let t = tweak(public.group_public, key_id)?
-    moved(public.group_public, t)?
+    moved(public.group, tweak(public.group_public, key_id)?)?
 }
 
 /// A device as a FROST identifier.
@@ -254,28 +252,27 @@ fn ident(id: u8) -> u16 fails { sshroot.Error } {
     id.to_u16()
 }
 
-fn verifying_share(public: PublicShares, id: u8, t: sshroot.frost.scalar.Sc) -> [u8; 32] fails { sshroot.Error } {
+fn verifying_share(public: PublicShares, id: u8, t: Tweak) -> [u8; 32] fails { sshroot.Error } {
     let .Some(vs) = find(public.verification_shares, id) else { fail .BadDeviceId }
     moved(vs, t)?
 }
 
-/// `share`, as this member's share of the key `key_id`. The holder wipes
+/// `share`, as this member's share of the key moved by `t`. The holder wipes
 /// what it gets. The addition of the public t to the secret share is
 /// constant time.
 @inline(never)
-fn key_package(share: RootShare, key_id: [u8]) -> sshroot.frost.KeyPackage fails { sshroot.Error } {
-    let t = tweak(share.public.group_public, key_id)?
+fn key_package(share: RootShare, t: Tweak) -> sshroot.frost.KeyPackage fails { sshroot.Error } {
     let id = ident(share.id)?
     let k = sshroot.frost.KeyPackage {
         id,
         secret: [0; 32],
         verifying_share: verifying_share(share.public, share.id, t)?,
-        verifying_key: moved(share.public.group_public, t)?,
+        verifying_key: moved(share.public.group, t)?,
         min_signers: share.public.threshold.to_u16(),
     }
     // `RootShare.new` took only a scalar below l, so this reads it as it is.
     let s = sshroot.frost.scalar.from_bytes_mod_order(share.secret)
-    let moved_share = sshroot.frost.scalar.add(s, t)
+    let moved_share = sshroot.frost.scalar.add(s, t.t)
     sshroot.frost.scalar.encode(moved_share, mut k.secret)
     sshroot.frost.scalar.wipe(mut s)
     sshroot.frost.scalar.wipe(mut moved_share)
@@ -302,7 +299,7 @@ pub fn Nonces.discard(move n: Nonces) {
 /// then the binding point, 64 bytes. `random` is 64 fresh random bytes (the
 /// core draws them from the system).
 pub fn commit(share: RootShare, key_id: [u8], random: [u8; 64], mut commitment: [u8; 64]) -> Nonces fails { sshroot.Error } {
-    let package = key_package(share, key_id)?
+    let package = key_package(share, tweak(share.public.group_public, key_id)?)?
     let inner = sshroot.frost.commit(package.secret, random, mut commitment)
     package.wipe()
     Nonces { inner: move inner, key_id: a16(key_id) }
@@ -320,19 +317,24 @@ fn commitment_of(bytes: [u8]) -> [u8; 64] fails { sshroot.Error } {
     a64(bytes)
 }
 
+/// Who signs, and how far the root is moved.
+struct Package { signers: Vec<sshroot.frost.Signer>, t: Tweak }
+
 /// The signers of `message`, exactly those in `commitments`, after checking
-/// that `message` is a request for this key.
-fn signing_package(public: PublicShares, key_id: [u8], message: sshroot.ssh.Signable, commitments: Parts) -> Vec<sshroot.frost.Signer> fails { sshroot.Error } {
+/// that `message` is a request for this key. `known`: this key's tweak, when
+/// the caller has it.
+fn signing_package(public: PublicShares, key_id: [u8], message: sshroot.ssh.Signable, commitments: Parts, known: Option<Tweak>) -> Package fails { sshroot.Error } {
     if commitments.len() != public.threshold.to_u64() {
         fail .NotEnoughDevices { need: public.threshold.to_u64(), have: commitments.len() }
     }
-    message.check_ed25519(public_key(public, key_id)?)?
+    let t = match known { .Some(t) => t, .None => tweak(public.group_public, key_id)? }
+    message.check_ed25519(moved(public.group, t)?)?
     let signers: Vec<sshroot.frost.Signer> = []
     for i in 0..commitments.ids.len() {
         let id = ident(commitments.ids[i])?
         signers.push(sshroot.frost.Signer { id, commitment: commitment_of(commitments.items[i].view_of())? })
     }
-    signers
+    Package { signers: move signers, t }
 }
 
 /// Round two: this member's share of the signature of `message` under the
@@ -345,11 +347,11 @@ pub fn sign_share(share: RootShare, key_id: [u8], message: sshroot.ssh.Signable,
         inner.discard()
         fail .SignFailed
     }
-    let signers = try { signing_package(share.public, key_id, message, commitments)? } catch { e => {
+    let Package { signers, t } = try { signing_package(share.public, key_id, message, commitments, .None)? } catch { e => {
         inner.discard()
         fail e
     } }
-    let package = try { key_package(share, key_id)? } catch { e => {
+    let package = try { key_package(share, t)? } catch { e => {
         inner.discard()
         fail e
     } }
@@ -371,12 +373,22 @@ pub fn sign_share(share: RootShare, key_id: [u8], message: sshroot.ssh.Signable,
 /// of what `message` is. `random`: as for `commit`.
 pub fn cosign(share: RootShare, key_id: [u8], message: sshroot.ssh.Signable, asker: u8, asker_commitment: [u8], random: [u8; 64]) -> Cosigned fails { sshroot.Error } {
     if asker == share.id { fail .BadDeviceId }
+    // `commit`, then `sign_share`, with the one tweak and share of the key.
+    let t = tweak(share.public.group_public, key_id)?
+    let package = key_package(share, t)?
     let commitment: [u8; 64] = [0; 64]
-    let nonces = commit(share, key_id, random, mut commitment)?
+    let nonces = sshroot.frost.commit(package.secret, random, mut commitment)
     let commitments = Parts.new()
     commitments.insert(asker, asker_commitment)
     commitments.insert(share.id, commitment)
-    let z = sign_share(share, key_id, message, commitments, move nonces)?
+    let signers = try { signing_package(share.public, key_id, message, commitments, .Some(t))?.signers } catch { e => {
+        nonces.discard()
+        package.wipe()
+        fail e
+    } }
+    let signed: Option<[u8; 32]> = try { .Some(sshroot.frost.sign(move nonces, package, signers, message.bytes())?) } catch { _ => .None }
+    package.wipe()
+    let .Some(z) = signed else { fail .SignFailed }
     Cosigned { commitment, share: z }
 }
 
@@ -384,7 +396,7 @@ pub fn cosign(share: RootShare, key_id: [u8], message: sshroot.ssh.Signable, ask
 /// signature of `message` under the key `key_id`, checked before it is
 /// returned. `.SignFailed` when a share is wrong. All public.
 pub fn aggregate(public: PublicShares, key_id: [u8], message: sshroot.ssh.Signable, commitments: Parts, shares: Parts) -> [u8; 64] fails { sshroot.Error } {
-    let signers = signing_package(public, key_id, message, commitments)?
+    let Package { signers, t } = signing_package(public, key_id, message, commitments, .None)?
     let entries: Vec<sshroot.frost.Entry> = []
     for i in 0..shares.ids.len() {
         // A signature share is a scalar below l, 32 bytes.
@@ -395,12 +407,11 @@ pub fn aggregate(public: PublicShares, key_id: [u8], message: sshroot.ssh.Signab
         entries.push(sshroot.frost.Entry { id: ident(shares.ids[i])?, bytes: a32(s) })
     }
     // The core's `public_package`.
-    let t = tweak(public.group_public, key_id)?
     let verifying: Vec<sshroot.frost.Entry> = []
     for m in public.verification_shares {
         verifying.push(sshroot.frost.Entry { id: ident(m.id)?, bytes: verifying_share(public, m.id, t)? })
     }
-    let key = moved(public.group_public, t)?
+    let key = moved(public.group, t)?
     let made: Option<[u8; 64]> = try {
         .Some(sshroot.frost.aggregate(signers, message.bytes(), entries, key, verifying, public.threshold.to_u16())?)
     } catch { _ => .None }

@@ -57,6 +57,23 @@ fn check_err(s: Signable, public: [u8; 32]) -> Option<sshroot.Error> {
     r
 }
 
+fn base64(data: [u8]) -> str {
+    let out = std.bytes.Bytes.new()
+    put_base64(mut out, data, true)
+    as_text(move out)
+}
+
+fn words(text: str, most: u64) -> Vec<(u64, u64)> {
+    let all: Vec<(u64, u64)> = []
+    let at: u64 = 0
+    while all.len() < most {
+        let .Some((from, to)) = word(text, at) else { break }
+        all.push((from, to))
+        at = to
+    }
+    all
+}
+
 test "a_sign_in_is_signable_only_for_the_key_it_names" {
     let key = ed25519_blob(key32(1))
     let other = ed25519_blob(key32(2))
@@ -196,6 +213,11 @@ test "mpints_are_minimal_and_positive" {
 }
 
 test "base64: every length, there and back" {
+    let letters: [u8] = B64
+    let known: u64 = 0
+    for v in B64_VALUES { if v != 255 { known = known + 1 } }
+    assert known == 64
+    for i in 0..64u64 { assert B64_VALUES[letters[i].to_u64()].to_u64() == i }
     assert base64("") == ""
     assert base64("f") == "Zg=="
     assert base64("fo") == "Zm8="

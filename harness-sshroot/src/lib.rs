@@ -131,12 +131,49 @@ pub mod blood {
         fn vr_aggregate(
             p: P, pl: U, k: P, kl: U, d: P, dl: U, key: P, keyl: U, c: P, cl: U, s: P, sl: U, o: *mut u8, ol: U,
         ) -> i64;
+        fn vr_bench(
+            op: u32, reps: u64, s: P, sl: U, k: P, kl: U, d: P, dl: U, key: P, keyl: U, r: P, rl: U, c: P, cl: U, z: P, zl: U, o: P, ol: U,
+        ) -> i64;
         fn blood_last_trap_code() -> i32;
     }
 
     /// The trap code of the last call on this thread (0: none).
     pub fn last_trap() -> i32 {
         unsafe { blood_last_trap_code() }
+    }
+
+    thread_local! {
+        static CLOCK: std::cell::Cell<(Option<std::time::Instant>, f64)> = const { std::cell::Cell::new((None, 0.0)) };
+    }
+
+    #[no_mangle]
+    extern "C" fn vr_host_tick(start: i32) -> i32 {
+        CLOCK.with(|c| {
+            let now = std::time::Instant::now();
+            c.set(match c.get().0 {
+                _ if start == 1 => (Some(now), 0.0),
+                Some(from) => (None, (now - from).as_secs_f64()),
+                None => (None, f64::NAN),
+            });
+        });
+        0
+    }
+
+    /// One operation `reps` times inside Blood (seam_bench.blood): seconds.
+    #[allow(clippy::too_many_arguments)]
+    pub fn timed(
+        op: u32, reps: u64, share: Option<&Share>, key_id: &[u8], data: &[u8], key: &[u8], random: &[u8; 64], commitments: &[Part],
+        shares: &[Part], other: &[u8],
+    ) -> f64 {
+        let (s, c, z) = (share.map(pack_share).unwrap_or_default(), pack_parts(commitments), pack_parts(shares));
+        let r = unsafe {
+            vr_bench(
+                op, reps, s.as_ptr(), s.len(), key_id.as_ptr(), key_id.len(), data.as_ptr(), data.len(), key.as_ptr(), key.len(),
+                random.as_ptr(), 64, c.as_ptr(), c.len(), z.as_ptr(), z.len(), other.as_ptr(), other.len(),
+            )
+        };
+        assert_eq!(code(r), 1, "operation {op}");
+        CLOCK.with(|c| c.get().1)
     }
 
     fn code(r: i64) -> i64 {

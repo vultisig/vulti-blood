@@ -48,27 +48,33 @@ pub fn Kind.name(k: Kind) -> str {
 }
 
 /// An SSH `string`: its length, big-endian, and its bytes.
+@inline
 fn string(mut r: std.bytes.Reader) -> Option<[u8]> {
     let n = r.u32_be()?
     r.take(n.to_u64())
 }
 
+@inline
 fn put(mut out: std.bytes.Bytes, s: [u8]) {
     out.push_u32_be(s.len().to_u32())
     out.push_bytes(s)
 }
 
+@inline
 fn owned(s: [u8]) -> std.bytes.Bytes {
     let b = std.bytes.Bytes.with_capacity(s.len())
     b.push_bytes(s)
     b
 }
 
+/// `ED25519` and the length of its key, as SSH strings begin.
+const ED25519_HEAD: [u8; 19] = b"\x00\x00\x00\x0bssh-ed25519\x00\x00\x00\x20"
+
 /// The public key blob of an `ssh-ed25519` key.
 pub fn ed25519_blob(key: [u8; 32]) -> std.bytes.Bytes {
     let out = std.bytes.Bytes.with_capacity(51)
-    put(mut out, ED25519)
-    put(mut out, key)
+    out.push_bytes(ED25519_HEAD)
+    out.push_bytes(key)
     out
 }
 
@@ -110,36 +116,55 @@ pub fn key_type(blob: [u8]) -> Kind fails { sshroot.Error } {
 
 const B64: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
-/// Standard base64, padded.
-fn base64(data: [u8]) -> str {
+/// Standard base64 onto `out`, padded or not.
+fn put_base64(mut out: std.bytes.Bytes, data: [u8], padded: bool) {
     let letters: [u8] = B64
-    let out = std.bytes.Bytes.with_capacity((data.len() + 2) / 3 * 4)
     let at: u64 = 0
-    while at < data.len() {
-        let have = if data.len() - at >= 3 { 3 } else { data.len() - at }
-        let n: u32 = data[at].to_u32() << 16
-        if have > 1 { n = n | (data[at + 1].to_u32() << 8) }
-        if have > 2 { n = n | data[at + 2].to_u32() }
-        for i in 0..4 {
-            if i <= have {
-                out.push_byte(letters[((n >> (18 - 6 * i.to_u32())) & 63).to_u64()])
-            } else {
-                out.push_byte('=')
-            }
-        }
+    while data.len() - at >= 3 {
+        let n: u32 = (data[at].to_u32() << 16) | (data[at + 1].to_u32() << 8) | data[at + 2].to_u32()
+        // Four letters in one go, the first lowest.
+        out.push_u32_le(letters[(n >> 18).to_u64()].to_u32() | (letters[((n >> 12) & 63).to_u64()].to_u32() << 8)
+            | (letters[((n >> 6) & 63).to_u64()].to_u32() << 16) | (letters[(n & 63).to_u64()].to_u32() << 24))
         at = at + 3
     }
-    std.text.from_utf8_lossy(out.view_of())
+    let have = data.len() - at
+    if have == 0 { return }
+    let n: u32 = (data[at].to_u32() << 16) | (if have > 1 { data[at + 1].to_u32() << 8 } else { 0 })
+    out.push_byte(letters[(n >> 18).to_u64()])
+    out.push_byte(letters[((n >> 12) & 63).to_u64()])
+    if have > 1 { out.push_byte(letters[((n >> 6) & 63).to_u64()]) }
+    if padded {
+        for _ in have..3 { out.push_byte('=') }
+    }
 }
 
-fn b64_value(c: u8) -> Option<u32> {
-    if c >= 'A' && c <= 'Z' { return .Some((c - 'A').to_u32()) }
-    if c >= 'a' && c <= 'z' { return .Some((c - 'a').to_u32() + 26) }
-    if c >= '0' && c <= '9' { return .Some((c - '0').to_u32() + 52) }
-    if c == '+' { return .Some(62) }
-    if c == '/' { return .Some(63) }
-    .None
+/// `b`, which is text by the way it was made.
+fn as_text(move b: std.bytes.Bytes) -> str {
+    try { move b.into_str()? } catch { std.Malformed { .. } => {
+        assert false
+        ""
+    } }
 }
+
+/// What a base64 letter stands for; 255 for any other byte.
+const B64_VALUES: [u8; 256] = [
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 62, 255, 255, 255, 63,
+    52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 255, 255, 255, 255, 255, 255,
+    255, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
+    15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 255, 255, 255, 255, 255,
+    255, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
+    41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+]
 
 /// The bytes of base64 text, as the core reads it (align-core): padding at
 /// the end is dropped whatever its length, then every character must be a
@@ -150,11 +175,23 @@ fn unbase64(text: [u8]) -> Option<std.bytes.Bytes> {
     let end = text.len()
     while end > 0 && text[end - 1] == '=' { end = end - 1 }
     let out = std.bytes.Bytes.with_capacity(end * 3 / 4)
+    let at: u64 = 0
+    // Four letters are three bytes.
+    while end - at >= 4 {
+        let (a, b) = (B64_VALUES[text[at].to_u64()], B64_VALUES[text[at + 1].to_u64()])
+        let (c, d) = (B64_VALUES[text[at + 2].to_u64()], B64_VALUES[text[at + 3].to_u64()])
+        if (a | b | c | d) == 255 { return .None }
+        let n: u32 = (a.to_u32() << 18) | (b.to_u32() << 12) | (c.to_u32() << 6) | d.to_u32()
+        let three: [u8; 3] = [(n >> 16).to_u8(), ((n >> 8) & 255).to_u8(), (n & 255).to_u8()]
+        out.push_bytes(three)
+        at = at + 4
+    }
     let acc: u32 = 0
     let bits: u32 = 0
-    for i in 0..end {
-        let v = b64_value(text[i])?
-        acc = (acc << 6) | v
+    for i in at..end {
+        let v = B64_VALUES[text[i].to_u64()]
+        if v == 255 { return .None }
+        acc = (acc << 6) | v.to_u32()
         bits = bits + 6
         if bits >= 8 {
             bits = bits - 8
@@ -177,9 +214,23 @@ fn is_space(c: u32) -> bool {
         || c == 0x205F || c == 0x3000
 }
 
+/// Whether all of `b` is ASCII and no control character.
+fn printable(b: [u8]) -> bool {
+    for c in b { if c < 32 || c >= 127 { return false } }
+    true
+}
+
 /// A comment as it may stand on an `authorized_keys` line: one line, no
 /// control characters, no space around it.
 fn clean_comment(comment: str) -> str {
+    let b: [u8] = comment
+    if printable(b) {
+        // Nothing to drop: only the spaces around it.
+        let (from, to): (u64, u64) = (0, b.len())
+        while from < to && b[from] == ' ' { from = from + 1 }
+        while to > from && b[to - 1] == ' ' { to = to - 1 }
+        return comment[from..to].clone()
+    }
     let kept: Vec<u32> = []
     for c: u32 in comment.chars() {
         if !is_control(c) { kept.push(c) }
@@ -197,38 +248,51 @@ fn clean_comment(comment: str) -> str {
 pub fn authorized_key(blob: [u8], comment: str) -> str fails { sshroot.Error } {
     let kind = key_type(blob)?
     let said = clean_comment(comment)
-    let line = "${kind.name()} ${base64(blob)}"
+    let line = std.bytes.Bytes.with_capacity(24 + (blob.len() + 2) / 3 * 4 + said.len())
+    line.push_str(kind.name())
+    line.push_byte(' ')
+    put_base64(mut line, blob, true)
     if !said.is_empty() {
-        line.push(" ")
-        line.push(said)
+        line.push_byte(' ')
+        line.push_str(said)
     }
-    line
+    as_text(move line)
 }
 
-/// Where the first `most` words of a text lie, as Rust's `split_whitespace`
-/// cuts them.
-fn words(text: str, most: u64) -> Vec<(u64, u64)> {
-    let all: Vec<(u64, u64)> = []
+/// Where the word at or after `at` lies, as Rust's `split_whitespace` cuts
+/// them, or none.
+fn word(text: str, at: u64) -> Option<(u64, u64)> {
+    let b: [u8] = text
     let from: Option<u64> = .None
-    for (at, c) in text.char_indices() {
-        let space = is_space(c)
-        if from is .Some(f) && space {
-            all.push((f, at))
-            from = .None
-            if all.len() == most { return all }
+    let i = at
+    while i < b.len() {
+        if b[i] > 32 && b[i] < 128 {
+            if from.is_none() { from = .Some(i) }
+            i = i + 1
+            continue
         }
-        if from.is_none() && !space { from = .Some(at) }
+        let space = is_space(b[i].to_u32())
+        let n: u64 = 1
+        if b[i] >= 128 {
+            let d = std.text.decode_char(text, i)
+            space = false
+            for c: u32 in text[i..i + d.len].chars() { space = is_space(c) }
+            n = d.len
+        }
+        if space {
+            if from is .Some(f) { return .Some((f, i)) }
+        } else if from.is_none() {
+            from = .Some(i)
+        }
+        i = i + n
     }
-    if from is .Some(f) { all.push((f, text.len())) }
-    all
+    if from is .Some(f) { .Some((f, b.len())) } else { .None }
 }
 
 /// The public key blob on an `authorized_keys` line of one of our key types.
 pub fn authorized_key_blob(line: str) -> std.bytes.Bytes fails { sshroot.Error } {
-    let two = words(line, 2)
-    if two.len() < 2 { fail .BadSshKey }
-    let (k0, k1) = two[0]
-    let (b0, b1) = two[1]
+    let .Some((k0, k1)) = word(line, 0) else { fail .BadSshKey }
+    let .Some((b0, b1)) = word(line, k1) else { fail .BadSshKey }
     let bytes: [u8] = line
     let .Some(blob) = unbase64(bytes[b0..b1]) else { fail .BadSshKey }
     let kind = key_type(blob.view_of())?
@@ -240,11 +304,10 @@ pub fn authorized_key_blob(line: str) -> std.bytes.Bytes fails { sshroot.Error }
 /// and the unpadded base64 of its SHA-256.
 pub fn fingerprint(blob: [u8]) -> str {
     let hash = std.crypto.sha256(blob)
-    let text = base64(hash)
-    let bytes: [u8] = text
-    let end = bytes.len()
-    while end > 0 && bytes[end - 1] == '=' { end = end - 1 }
-    "SHA256:${text[..end]}"
+    let out = std.bytes.Bytes.with_capacity(50)
+    out.push_str("SHA256:")
+    put_base64(mut out, hash, false)
+    as_text(move out)
 }
 
 /// The signature blob of an Ed25519 signature (RFC 8709 6).
@@ -323,6 +386,7 @@ fn shown(bytes: [u8], max: u64) -> Option<str> {
     let n: u64 = 0
     for c: u32 in text.chars() {
         n = n + 1
+        if c > 32 && c < 127 { continue }
         if is_control(c) || is_space(c) || hidden(c) { return .None }
     }
     if n == 0 || n > max { return .None }

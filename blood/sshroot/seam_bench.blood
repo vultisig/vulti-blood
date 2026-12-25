@@ -1,0 +1,114 @@
+// EXPERIMENT, not shipped: the operations of this package run again and again
+// inside Blood, FOR THE BENCHMARK ONLY (../../harness-sshroot/src/bin/
+// bench.rs). What they work on is read before the clock starts, as on the
+// Rust side, so the time is the operation's own.
+namespace sshroot.seam_bench
+
+extern service Clock {
+    /// The harness's clock: 1 starts it, 0 stops it.
+    fn tick(start: i32) -> i32 = "vr_host_tick";
+}
+
+fn text(b: [u8]) -> str { std.text.from_utf8_lossy(b) }
+
+/// What needs no root: a, b, c by the operation.
+fn plain(op: u32, reps: u64, a: [u8], b: [u8]) needs { Clock } fails { sshroot.Error } {
+    if op == 1 {
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = sshroot.ssh.Signable.parse(a, b)?.bytes().len().black_box() }
+    } else if op == 2 {
+        let said = text(b)
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = sshroot.ssh.authorized_key(a, said)?.len().black_box() }
+    } else if op == 3 {
+        let line = text(a)
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = sshroot.ssh.authorized_key_blob(line)?.len().black_box() }
+    } else if op == 4 {
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = sshroot.ssh.fingerprint(a).len().black_box() }
+    } else if op == 5 {
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = sshroot.ssh.ecdsa_p256_blob(a)?.len().black_box() }
+    } else if op == 6 {
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = sshroot.ssh.ecdsa_p256_signature(a)?.len().black_box() }
+    } else if op == 7 {
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = (sshroot.ssh.agent_request(a) is .Sign { .. }).black_box() }
+    } else if op == 8 {
+        let all: Vec<sshroot.ssh.Identity> = []
+        for _ in 0..10 {
+            let blob = std.bytes.Bytes.with_capacity(a.len())
+            blob.push_bytes(a)
+            all.push(sshroot.ssh.Identity { blob: move blob, comment: text(b) })
+        }
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = sshroot.ssh.agent_identities(all).len().black_box() }
+    } else if op == 9 {
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = sshroot.ssh.agent_signature(a).len().black_box() }
+    } else if op == 10 {
+        let key = sshroot.seam.a32(a)
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = sshroot.ssh.ed25519_blob(key).len().black_box() }
+    } else {
+        fail .Malformed
+    }
+    let _ = Clock.tick(0)
+}
+
+/// What a member does with its share of the root.
+fn signing(op: u32, reps: u64, share: sshroot.root.RootShare, key_id: [u8], data: [u8], key: [u8], random: [u8; 64], cs: sshroot.root.Parts, zs: sshroot.root.Parts, other: [u8])
+    needs { Clock } fails { sshroot.Error }
+{
+    let c: [u8; 64] = [0; 64]
+    if op == 20 {
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = sshroot.root.public_key(share.public(), key_id)?[0].black_box() }
+    } else if op == 21 {
+        let _ = Clock.tick(1)
+        for _ in 0..reps { sshroot.root.commit(share, key_id, random, mut c)?.discard() }
+    } else if op == 22 {
+        // Nonces sign once: each round has its own, and so has Rust's.
+        let message = sshroot.ssh.Signable.parse(data, key)?
+        let _ = Clock.tick(1)
+        for _ in 0..reps {
+            let n = sshroot.root.commit(share, key_id, random, mut c)?
+            let _ = sshroot.root.sign_share(share, key_id, message, cs, move n)?[0].black_box()
+        }
+    } else if op == 23 {
+        let message = sshroot.ssh.Signable.parse(data, key)?
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = sshroot.root.cosign(share, key_id, message, 1, other, random)?.share[0].black_box() }
+    } else if op == 24 {
+        let message = sshroot.ssh.Signable.parse(data, key)?
+        let _ = Clock.tick(1)
+        for _ in 0..reps { let _ = sshroot.root.aggregate(share.public(), key_id, message, cs, zs)?[0].black_box() }
+    } else {
+        fail .Malformed
+    }
+    let _ = Clock.tick(0)
+}
+
+@export("vr_bench")
+pub fn vr_bench(op: u32, reps: u64, share: [u8], key_id: [u8], data: [u8], key: [u8], random: [u8], commitments: [u8], shares: [u8], other: [u8]) -> i64 {
+    provide { Clock } {
+        if op < 20 {
+            return try {
+                plain(op, reps, data, key)?
+                1
+            } catch { e => sshroot.seam.code(e) }
+        }
+        let .Some(cs) = sshroot.seam.parts_of(commitments) else { return -1 }
+        let .Some(zs) = sshroot.seam.parts_of(shares) else { return -1 }
+        if random.len() != 64 { return -1 }
+        let s = try { sshroot.seam.share_of(share)? } catch { e => return sshroot.seam.code(e) }
+        let r: i64 = try {
+            signing(op, reps, s, key_id, data, key, sshroot.seam.a64(random), cs, zs, other)?
+            1
+        } catch { e => sshroot.seam.code(e) }
+        s.wipe()
+        r
+    }
+}

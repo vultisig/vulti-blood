@@ -27,7 +27,7 @@ const BAD_ARG: i64 = -101
 const ROOM: i64 = -102
 const NONE: i64 = -103
 
-fn code(e: sshroot.Error) -> i64 {
+pub fn code(e: sshroot.Error) -> i64 {
     match e {
         .BadDeviceId => -1,
         .BadPoint => -2,
@@ -46,13 +46,13 @@ fn give(b: [u8], mut out: [u8]) -> i64 {
     b.len().to_i64() + 1
 }
 
-fn a32(b: [u8]) -> [u8; 32] requires b.len == 32 {
+pub fn a32(b: [u8]) -> [u8; 32] requires b.len == 32 {
     let a: [u8; 32] = [0; 32]
     let _ = std.slice.copy_bytes(mut a, b)
     a
 }
 
-fn a64(b: [u8]) -> [u8; 64] requires b.len == 64 {
+pub fn a64(b: [u8]) -> [u8; 64] requires b.len == 64 {
     let a: [u8; 64] = [0; 64]
     let _ = std.slice.copy_bytes(mut a, b)
     a
@@ -227,7 +227,7 @@ fn public_of(rec: [u8]) -> sshroot.root.PublicShares fails { sshroot.Error } {
     sshroot.root.PublicShares.new(epoch, threshold, group, members, others)?
 }
 
-fn share_of(rec: [u8]) -> sshroot.root.RootShare fails { sshroot.Error } {
+pub fn share_of(rec: [u8]) -> sshroot.root.RootShare fails { sshroot.Error } {
     if rec.len() < 33 { fail .Malformed }
     let public = public_of(rec[33..])?
     let secret = a32(rec[1..33])
@@ -237,7 +237,7 @@ fn share_of(rec: [u8]) -> sshroot.root.RootShare fails { sshroot.Error } {
     s
 }
 
-fn parts_of(b: [u8]) -> Option<sshroot.root.Parts> {
+pub fn parts_of(b: [u8]) -> Option<sshroot.root.Parts> {
     let r = std.bytes.Reader.new(b)
     let all = sshroot.root.Parts.new()
     while !r.is_empty() {
