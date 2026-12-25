@@ -32,6 +32,97 @@ cannot be used twice.
   dalek (dalek keeps its field private); nothing was reviewed by a
   cryptographer.
 
+## Speed against Rust (2026-12-25, Linux x86-64, BLOOD-SPEED.md)
+
+**State: done,** nothing over 1.00.
+
+Machine: this session's Linux x86-64 container (4 vCPU, Intel Xeon), Blood
+0.0.22 `--release` for its default processor (x86-64-v3) with **Blood's
+built-in LLVM** (`BLOOD_RELEASE_CC` not set), Rust `--release` with `lto =
+true`, both called through the same byte-level wrappers, back to back. "Before"
+is commit 64c2b4f. Eight passes with every other job of this session stopped,
+before and after in turn, each timing both sides 101 times. The container's
+processor changed speed at times: used are the passes in which Rust's own time
+was within 8% of its median (five or more of each eight), and the table gives
+the median of their medians. curve25519-dalek runs its AVX2 code for the
+variable-base multiplications here.
+
+| Operation | Rust | Blood before | Blood after | before / Rust | after / Rust (range) |
+|---|---|---|---|---|---|
+| scalar mul | 178 ns | 208 ns | 112 ns | 1.16 | **0.63** (0.63–0.63) |
+| scalar invert | 12.2 µs | 16.9 µs | 6.55 µs | 1.38 | **0.54** (0.54–0.54) |
+| scalar add | 110 ns | 118 ns | 64 ns | 1.06 | **0.59** (0.58–0.60) |
+| scalar sub | 109 ns | 118 ns | 65 ns | 1.08 | **0.60** (0.59–0.60) |
+| scalar neg | 137 ns | 116 ns | 64 ns | 0.85 | **0.47** (0.47–0.47) |
+| scalar wide | 98 ns | 110 ns | 62 ns | 1.15 | **0.63** (0.63–0.64) |
+| mul point | 40.5 µs | 87.2 µs | 35.6 µs | 2.10 | **0.87** (0.84–0.88) |
+| mul base | 13.9 µs | 78.2 µs | 11.1 µs | 5.61 | **0.80** (0.79–0.80) |
+| commit | 72.8 µs | 157.1 µs | 22.8 µs | 2.15 | **0.32** (0.31–0.32) |
+| sign | 464.1 µs | 559.6 µs | 212.4 µs | 1.19 | **0.46** (0.45–0.46) |
+| key package | 180.0 µs | 328.0 µs | 80.6 µs | 1.78 | **0.45** (0.44–0.46) |
+| check point | 78.4 µs | 158.5 µs | 60.8 µs | 2.00 | **0.78** (0.76–0.78) |
+| point add | 12.1 µs | 26.1 µs | 10.0 µs | 2.17 | **0.83** (0.83–0.83) |
+| a P plus b B | 39.3 µs | 110.5 µs | 36.4 µs | 2.76 | **0.92** (0.83–0.94) |
+| ed25519 verify | 40.6 µs | 114.5 µs | 37.1 µs | 2.75 | **0.91** (0.87–0.92) |
+| frost verify | 217.7 µs | 247.1 µs | 87.8 µs | 1.14 | **0.40** (0.38–0.41) |
+| verify share | 457.6 µs | 1024.8 µs | 361.5 µs | 2.21 | **0.79** (0.78–0.80) |
+| aggregate | 455.3 µs | 715.6 µs | 264.5 µs | 1.56 | **0.58** (0.58–0.59) |
+
+What was done, a commit each:
+
+1. **Carries from the processor** (`std.u64.carrying_add`, `mul_wide`) in
+   place of carries worked out with logic operations. That alone halved most
+   times: any other port with a `cy`, `bw` or `mac` written in logic
+   operations has the same to gain.
+2. **Scalars**: products unrolled, using that two words of l are 0 and 2^60;
+   a square of its own; four exponent bits at a time for the inverse.
+3. **Points**: s P with 64 digits from -8 to 8 and a table of eight, read in
+   full; **s B from a fixed table** (256 multiples of B, 24 KiB of public
+   data, written by `harness-frost/gen-base.py` and worked out again by a
+   Blood test), the digit's row read in full; doublings without the
+   coordinate they do not need.
+4. **Public scalars** (verification, the order check): signed digits that are
+   mostly zero, with 64 odd multiples of B (6 KiB). Variable time, as dalek's
+   `vartime_double_scalar_mul_basepoint` is: every input is a public key, a
+   signature or a commitment.
+5. **The field in four words of 64 bits** instead of five of 51, and cheaper
+   sums for numbers known to be below 2^255 + 2^12.
+
+Nothing is over 1.00.
+
+**A finding on the way.** The optimiser made branches of ten carries in the
+doublings of a secret multiple, in the default x86-64 build, not in the plain
+one (clang does the same). Every test passed; the taint run of `harness-ct`
+reported it. The carry is now hidden from the optimiser (`back` in
+field.blood), and `harness-ct/tools/leaky.py` keeps the leaking form as a copy
+the check must report.
+
+**Reruns after the last change:** Blood tests 17 of 17, dev and release, among
+them new fixed vectors for the order check: points of small order in every
+encoding, of mixed order, and of order l. Differential 2,580,000 comparisons, 0
+mismatches, 11 of 11 harness tests (the harness has no second seed). Eight
+broken copies: seven caught by the differential; the eighth, a second carry
+forgotten, needs a sum within 38 of 2^256 and is caught by the Blood tests
+alone. Built with clang: 2,580,000 comparisons, 0 mismatches, 11 of 11 tests.
+
+**Constant time**, both x86-64 builds: valgrind reports two branches, both
+accepted before: whether a share is a number below l, in `sign` and
+`key_package`; no address. `field.mul`, `square`, `add_pick`, `add_base_digit`,
+`times_16`, `mul`, `mul_base` and the scalar functions have only loops with
+fixed counts. The two tables are read in full for a secret digit; `ODD` and the
+table of `sum_vartime` are read by index, for public scalars only. No division
+outside the runtime's allocator. With clang, both processors: the same two
+places (`harness-ct/accepted/frost.txt`); its code was not read.
+
+**Residue:** the same whole copies as before after every operation. Rust leaves
+as many or more, but for the 64 random bytes of `commit`: one copy in Blood,
+none in Rust. The nonces on the stack after `commit` and `sign` are still
+there, on both sides.
+
+Copies of this folder: `Fe` is four words now (`w0` to `w3`), `reduce` is gone
+from field.blood, and a `Point`'s coordinates must come from `mul`, `square`,
+`neg`, `of_words` or `decode` (they are "tight"). No file was added.
+
 ## What was written
 
 | File | Lines | What |
@@ -309,7 +400,7 @@ Not wiped, and not reachable from Blood:
 - A trap skips `defer`, so a trap in `sign` after the scalars exist would
   skip their wipes. No test trapped.
 
-## Speed
+## Speed on the Mac, before the speed work
 
 Release, median of 9 runs, same machine, same call shape on both sides
 (bytes in, bytes out, so each includes decoding and encoding). The machine
