@@ -297,6 +297,34 @@ pub mod rust {
         }))
     }
 
+    /// The small operations, many times inside Rust: bench/loops_p384.blood.
+    pub fn looped(c: i64, op: i64, a: &[u8], points: &[u8], acc: &mut [u8; 64]) {
+        fn mix(acc: &mut [u8; 64], x: &[u8]) { for (a, x) in acc.iter_mut().zip(x) { *a ^= x } }
+        fn on<C: VaultCurve>(op: i64, a: &[u8], points: &[u8], acc: &mut [u8; 64], decode: fn(&[u8]) -> vulti_core::Result<C::Public>) {
+            let ids = [1u8, 2, 3];
+            let one = points.len() / (a.len() / 64);
+            let n = <C::Scalar as PrimeField>::Repr::default().as_ref().len();
+            for (i, (x, p)) in a.chunks_exact(64).zip(points.chunks_exact(one)).enumerate() {
+                let mut g = Given { bytes: x, at: 0, dry: false };
+                match op {
+                    0 => mix(acc, C::Scalar::random(&mut g).to_repr().as_ref()),
+                    1 => mix(acc, scalar::<C>(&x[..n]).unwrap().to_repr().as_ref()),
+                    2 => mix(acc, C::hash_to_scalar(b"tag", &[&x[..1], p, p, x]).to_repr().as_ref()),
+                    3 => mix(acc, group::lagrange_at_zero::<C>(ids[i % 3], &ids).unwrap().to_repr().as_ref()),
+                    4 => mix(acc, &C::encode(&decode(p).unwrap())),
+                    5 => mix(acc, &C::encode(&C::public(C::Point::generator() * scalar::<C>(&x[..n]).unwrap()).unwrap())),
+                    6 => { group::check_ids(&x[..3]).unwrap(); acc[0] ^= x[0] }
+                    _ => unreachable!(),
+                }
+            }
+        }
+        match c {
+            256 => on::<p256::NistP256>(op, a, points, acc, group::dec),
+            384 => on::<p384::NistP384>(op, a, points, acc, |b| p384::PublicKey::from_sec1_bytes(b).map_err(|_| Error::BadPoint)),
+            _ => on::<group::Ed25519>(op, a, points, acc, group::EdPublic::from_bytes),
+        }
+    }
+
     /// sharing.rs on one curve. A macro, as the core's `VaultCurve` cannot be
     /// named from outside.
     macro_rules! side {

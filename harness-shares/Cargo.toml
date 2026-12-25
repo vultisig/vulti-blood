@@ -33,3 +33,10 @@ lto = true          # as Vulti's release profile
 
 [profile.test]
 opt-level = 3
+
+[features]
+loops = []           # examples/loops.rs links the library of loops.sh alone
+
+[[example]]
+name = "loops"
+required-features = ["loops"]

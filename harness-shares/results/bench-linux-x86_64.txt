@@ -1,13 +1,83 @@
-step                         Blood us    Rust us   ratio
-384 dkg_deal                   1323.7     1660.5    0.80
-384 dkg_finalize              15891.8    20316.4    0.78
-384 reshare_deal               1279.1     1599.4    0.80
-384 KeyShare read, written        7.3       14.5    0.50
-256 dkg_deal                    626.4      623.1    1.01
-256 dkg_finalize               6345.3     6601.0    0.96
-256 reshare_deal                442.2      429.8    1.03
-256 KeyShare read, written        5.1       10.6    0.48
-25519 dkg_deal                  731.6      271.6    2.69
-25519 dkg_finalize             5328.7     2006.0    2.66
-25519 reshare_deal              997.7      398.6    2.50
-25519 KeyShare read, written      559.2      229.9    2.43
+Built-in LLVM back end
+step                             Blood us    Rust us   ratio
+384 dkg_deal                        199.2     1575.2    0.13
+384 dkg_finalize                   1267.7    17251.2    0.07
+384 reshare_deal                    140.2     1069.8    0.13
+384 reshare_finalize                731.9    10421.3    0.07
+384 verification_share_at           582.0     1078.2    0.54
+384 Dealings read, written            9.1       22.4    0.41
+384 PublicShares read, written        3.8        9.0    0.42
+384 KeyShare read, written            4.1       10.1    0.41
+384 random_scalar                     0.2        0.1    2.04
+256 dkg_deal                         67.4      430.9    0.16
+256 dkg_finalize                    358.6     4566.4    0.08
+256 reshare_deal                     48.2      286.4    0.17
+256 reshare_finalize                207.6     2810.2    0.07
+256 verification_share_at           142.3      275.8    0.52
+256 Dealings read, written            6.7       16.0    0.42
+256 PublicShares read, written        2.7        6.6    0.40
+256 KeyShare read, written            3.0        7.2    0.42
+256 random_scalar                     0.1        0.0    6.19
+25519 dkg_deal                      128.0      213.8    0.60
+25519 dkg_finalize                  579.1     1545.1    0.37
+25519 reshare_deal                  213.6      301.6    0.71
+25519 reshare_finalize              421.4     1096.5    0.38
+25519 verification_share_at         301.4      447.2    0.67
+25519 Dealings read, written        466.0      571.7    0.82
+25519 PublicShares read, written      216.0      246.7    0.88
+25519 KeyShare read, written        152.0      189.3    0.80
+25519 random_scalar                   0.2        0.1    1.51
+
+BLOOD_RELEASE_CC=clang
+step                             Blood us    Rust us   ratio
+384 dkg_deal                        200.9     1591.7    0.13
+384 dkg_finalize                   1282.8    19221.4    0.07
+384 reshare_deal                    207.6     1566.1    0.13
+384 reshare_finalize                969.0    12961.7    0.07
+384 verification_share_at           587.3     1074.0    0.55
+384 Dealings read, written            8.8       22.3    0.40
+384 PublicShares read, written        3.7        9.2    0.40
+384 KeyShare read, written            4.0        9.9    0.41
+384 random_scalar                     0.2        0.1    2.05
+256 dkg_deal                         67.2      429.9    0.16
+256 dkg_finalize                    492.4     6542.8    0.08
+256 reshare_deal                     76.0      450.1    0.17
+256 reshare_finalize                292.4     4209.4    0.07
+256 verification_share_at           206.3      438.9    0.47
+256 Dealings read, written           10.5       24.6    0.43
+256 PublicShares read, written        4.3       10.3    0.42
+256 KeyShare read, written            4.7       11.2    0.42
+256 random_scalar                     0.2        0.0    6.29
+25519 dkg_deal                      192.2      277.1    0.69
+25519 dkg_finalize                  818.7     2077.2    0.39
+25519 reshare_deal                  301.1      416.8    0.72
+25519 reshare_finalize              584.6     1435.9    0.41
+25519 verification_share_at         306.7      435.5    0.70
+25519 Dealings read, written        487.1      555.0    0.88
+25519 PublicShares read, written      224.2      237.1    0.95
+25519 KeyShare read, written        233.4      247.8    0.94
+25519 random_scalar                   0.3        0.2    1.54
+
+loops.sh, built-in back end
+operation                        Blood ns    Rust ns   ratio
+384 random_scalar                   142.7      136.9    1.04
+384 scalar from bytes               144.5      141.6    1.02
+384 hash_to_scalar                  840.5      885.1    0.95
+384 lagrange_at_zero               4916.6    11829.6    0.42
+384 point decode, encode          20020.6    43733.2    0.46
+384 k G, encode                   95553.9   771581.2    0.12
+384 check_ids                         6.3        2.7    2.30
+256 random_scalar                    36.2       14.2    2.55
+256 scalar from bytes                29.6       10.1    2.94
+256 hash_to_scalar                  192.7      180.9    1.07
+256 lagrange_at_zero               2071.6     3533.2    0.59
+256 point decode, encode           7298.0    12731.1    0.57
+256 k G, encode                   31530.6   195811.8    0.16
+256 check_ids                         5.1        2.4    2.10
+25519 random_scalar                  81.8       95.4    0.86
+25519 scalar from bytes              25.5       75.0    0.34
+25519 hash_to_scalar                545.7      558.8    0.98
+25519 lagrange_at_zero             7145.9    12915.3    0.55
+25519 point decode, encode        36244.0    45772.3    0.79
+25519 k G, encode                 38774.9    66281.2    0.59
+25519 check_ids                       2.9        3.5    0.82

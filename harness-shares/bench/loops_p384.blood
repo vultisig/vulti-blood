@@ -1,0 +1,54 @@
+// The small operations of group.rs and rng.rs, many times inside Blood, so
+// that the harness's wrappers are not in the time. Only in the library that
+// harness-shares/loops.sh builds, never in the measured or tested one.
+// THE SOURCE for the three curves (loops.sh makes the other two).
+namespace shares.loops384
+
+/// 48 bytes a draw, out of what the caller gave.
+layer From(b: [u8]): shares.Vc {
+    fn entropy(mut buf: [u8]) -> i32 {
+        let n = buf.len()
+        let _ = std.slice.copy_bytes(mut buf, b[0..n])
+        0
+    }
+}
+
+fn mix(mut acc: [u8], x: [u8]) { for i in 0..x.len() { acc[i] = acc[i] ^ x[i] } }
+
+/// `op` once for each 64 bytes of `a`, whose first bytes are a scalar in
+/// range; the answers are xored into `acc` (64 bytes).
+@export("vsh_loop384")
+pub fn vsh_loop384(op: i64, a: [u8], points: [u8], mut acc: [u8]) -> i64 {
+    let ids: [u8; 3] = [1, 2, 3]
+    let y: [u8; 48] = [0; 48]
+    let e: [u8; 49] = [0; 49]
+    try {
+        for i in 0..(a.len() / 64) {
+            let x = a[(64 * i)..(64 * i + 64)]
+            let p = points[(49 * i)..(49 * i + 49)]
+            if op == 0 {
+                provide { From(x) } { shares.c384.random_scalar()?.to_bytes(mut y) }
+                mix(mut acc, y)
+            } else if op == 1 {
+                shares.c384.scalar(x[0..48])?.to_bytes(mut y)
+                mix(mut acc, y)
+            } else if op == 2 {
+                shares.c384.hash_to_scalar(b"tag", [x[0..1], p, p, x]).to_bytes(mut y)
+                mix(mut acc, y)
+            } else if op == 3 {
+                shares.c384.lagrange_at_zero(ids[i % 3], ids)?.to_bytes(mut y)
+                mix(mut acc, y)
+            } else if op == 4 {
+                shares.c384.encode(shares.c384.decode(p)?, mut e)
+                mix(mut acc, e)
+            } else if op == 5 {
+                shares.c384.encode(shares.c384.public(shares.c384.times_base(shares.c384.scalar(x[0..48])?))?, mut e)
+                mix(mut acc, e)
+            } else if op == 6 {
+                shares.check_ids(x[0..3])?
+                acc[0] = acc[0] ^ x[0]
+            }
+        }
+        1
+    } catch { e => shares.seam.code(e) }
+}

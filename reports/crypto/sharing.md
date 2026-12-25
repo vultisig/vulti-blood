@@ -2,8 +2,8 @@
 
 ## State
 
-**SLOW on Ed25519** (2.4 to 2.7 times Rust's time, `decisions.md` 13): being
-worked on. **Correct: group, rng and sharing are ported and can be built on.** All of
+**At or under Rust's time in every public operation** (0.07 to 0.88; `decisions.md`
+13). **Correct: group, rng and sharing are ported and can be built on.** All of
 vulti-core's `sharing.rs` (commit 3f6bfc16) is in Blood on P-384, P-256 and
 Ed25519, its JSON forms included. It gave the same bytes, or the same error
 naming the same device, as the real module in 2,126,257 comparisons
@@ -312,29 +312,70 @@ leaves Lagrange x key share whole, Blood does not. The heap and the registers we
 searched; the coefficients' vector is wiped before it is freed (read in the
 machine code). The harness's own wrappers run on the same stack.
 
-## Speed
+## Speed against Rust
 
-Intel Xeon 2.10 GHz (cloud machine, load 1.3 when it started), release, Rust
-with LTO, median of 31 runs of 20 calls. Two of three devices; both sides
-through the same byte-level wrappers, so reading and writing JSON is in it.
+Intel Xeon 2.10 GHz (4 cores, a cloud machine, load 0.8 when it started),
+release, Rust with LTO as Vulti's release profile. Two of three devices. Both
+sides through the same byte-level wrappers, so reading and writing JSON is in
+it. 20 sets of keys and random bytes, another one each call; median of 31
+rounds, the sides in turn (`src/bin/bench.rs`). "Before" is the ratio of the
+first version, timed with one fixed input.
 
-| Step | Blood µs | Rust µs | Blood / Rust |
+| Operation | Rust µs | Blood µs | Before | Blood / Rust | with clang |
+|---|---|---|---|---|---|
+| P-384 dkg_deal | 1575.2 | 199.2 | 0.80 | **0.13** | 0.13 |
+| P-384 dkg_finalize | 17251.2 | 1267.7 | 0.78 | **0.07** | 0.07 |
+| P-384 reshare_deal | 1069.8 | 140.2 | 0.80 | **0.13** | 0.13 |
+| P-384 reshare_finalize | 10421.3 | 731.9 | not timed | **0.07** | 0.07 |
+| P-384 verification_share_at | 1078.2 | 582.0 | not timed | **0.54** | 0.55 |
+| P-384 Dealings read, written | 22.4 | 9.1 | not timed | **0.41** | 0.40 |
+| P-384 PublicShares read, written | 9.0 | 3.8 | not timed | **0.42** | 0.40 |
+| P-384 KeyShare read, written | 10.1 | 4.1 | 0.50 | **0.41** | 0.41 |
+| P-256 dkg_deal | 430.9 | 67.4 | 1.01 | **0.16** | 0.16 |
+| P-256 dkg_finalize | 4566.4 | 358.6 | 0.96 | **0.08** | 0.08 |
+| P-256 reshare_deal | 286.4 | 48.2 | 1.03 | **0.17** | 0.17 |
+| P-256 reshare_finalize | 2810.2 | 207.6 | not timed | **0.07** | 0.07 |
+| P-256 verification_share_at | 275.8 | 142.3 | not timed | **0.52** | 0.47 |
+| P-256 Dealings read, written | 16.0 | 6.7 | not timed | **0.42** | 0.43 |
+| P-256 PublicShares read, written | 6.6 | 2.7 | not timed | **0.40** | 0.42 |
+| P-256 KeyShare read, written | 7.2 | 3.0 | 0.48 | **0.42** | 0.42 |
+| Ed25519 dkg_deal | 213.8 | 128.0 | 2.69 | **0.60** | 0.69 |
+| Ed25519 dkg_finalize | 1545.1 | 579.1 | 2.66 | **0.37** | 0.39 |
+| Ed25519 reshare_deal | 301.6 | 213.6 | 2.50 | **0.71** | 0.72 |
+| Ed25519 reshare_finalize | 1096.5 | 421.4 | not timed | **0.38** | 0.41 |
+| Ed25519 verification_share_at | 447.2 | 301.4 | not timed | **0.67** | 0.70 |
+| Ed25519 Dealings read, written | 571.7 | 466.0 | not timed | **0.82** | 0.88 |
+| Ed25519 PublicShares read, written | 246.7 | 216.0 | not timed | **0.88** | 0.95 |
+| Ed25519 KeyShare read, written | 189.3 | 152.0 | 2.43 | **0.80** | 0.94 |
+
+**Every public operation of sharing.rs is under Rust's time, on both of
+Blood's back ends.** The gain on the points is the tables of the base points
+and the short multiplication by a device id, where the core multiplies by a
+whole scalar: another algorithm, the same points.
+
+**Inside, some small functions of group.rs are over 1.00.** Timed in a loop in
+each language, 4,096 different inputs, without the wrappers (`loops.sh`; its
+exports are in a library of their own), nanoseconds Blood / Rust = ratio,
+built-in back end:
+
+| Function | P-384 | P-256 | Ed25519 |
 |---|---|---|---|
-| P-384 dkg_deal | 1323.7 | 1660.5 | 0.80 |
-| P-384 dkg_finalize | 15891.8 | 20316.4 | 0.78 |
-| P-384 reshare_deal | 1279.1 | 1599.4 | 0.80 |
-| P-384 KeyShare read, written | 7.3 | 14.5 | 0.50 |
-| P-256 dkg_deal | 626.4 | 623.1 | 1.01 |
-| P-256 dkg_finalize | 6345.3 | 6601.0 | 0.96 |
-| P-256 reshare_deal | 442.2 | 429.8 | 1.03 |
-| P-256 KeyShare read, written | 5.1 | 10.6 | 0.48 |
-| Ed25519 dkg_deal | 731.6 | 271.6 | 2.69 |
-| Ed25519 dkg_finalize | 5328.7 | 2006.0 | 2.66 |
-| Ed25519 reshare_deal | 997.7 | 398.6 | 2.50 |
-| Ed25519 KeyShare read, written | 559.2 | 229.9 | 2.43 |
+| random_scalar | 142.7 / 136.9 = 1.04 | 36.2 / 14.2 = 2.55 | 81.8 / 95.4 = 0.86 |
+| scalar from bytes | 144.5 / 141.6 = 1.02 | 29.6 / 10.1 = 2.94 | 25.5 / 75.0 = 0.34 |
+| hash_to_scalar | 840.5 / 885.1 = 0.95 | 192.7 / 180.9 = 1.07 | 545.7 / 558.8 = 0.98 |
+| lagrange_at_zero | 4916.6 / 11829.6 = 0.42 | 2071.6 / 3533.2 = 0.59 | 7145.9 / 12915.3 = 0.55 |
+| point decode, encode | 20020.6 / 43733.2 = 0.46 | 7298.0 / 12731.1 = 0.57 | 36244.0 / 45772.3 = 0.79 |
+| k G, encode | 95553.9 / 771581.2 = 0.12 | 31530.6 / 195811.8 = 0.16 | 38774.9 / 66281.2 = 0.59 |
+| check_ids | 6.3 / 2.7 = 2.30 | 5.1 / 2.4 = 2.10 | 2.9 / 3.5 = 0.82 |
 
-Ed25519 is slower because the core uses precomputed tables of the base point
-and this multiplies it like any other.
+They are private to the core's crate and none shows in an operation above.
+- **P-256: reading a scalar, and so drawing one, takes about 3 times Rust's
+  time** (some 25 ns more): `Scalar.from_bytes` of blood/p256 gets the number
+  returned by `scalar_of` out of `scalar_into`, a call that is kept out of
+  line on purpose, to leave no copy of a key. For blood/p256's owner.
+- `check_ids` compares each pair of ids; hashing gives each length and each
+  part to the hash by itself. Both can be mended here, for 3 and 15 ns. Not
+  done now: eight packages hold copies of this one.
 
 Size was not measured.
 
@@ -348,6 +389,7 @@ harness-shares/run-full.sh <folder> [seed] [percent]     # about 30 minutes on 4
 cd harness-shares && export CARGO_TARGET_DIR=$PWD/../target/m-shares
 cargo build --offline --release --bins
 $CARGO_TARGET_DIR/release/bench
+./loops.sh <folder>                                      # the small functions
 $CARGO_TARGET_DIR/release/secrets residue
 python3 -I tools/taint.py $CARGO_TARGET_DIR/release/secrets blood
 ```
