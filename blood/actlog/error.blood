@@ -1,0 +1,16 @@
+// EXPERIMENT, not shipped (reports/crypto/actlog.md).
+namespace actlog
+
+/// The errors of vulti-core's error.rs that activity.rs and backup.rs raise.
+@derive(Copy, Eq, Show) pub enum Error {
+    /// sealed data is malformed
+    Malformed,
+    /// decryption failed
+    Decrypt,
+    /// not a Vulti backup
+    NotBackup,
+    /// a backup of a version this code does not read
+    BackupVersion,
+    /// a backup (or anything else) of another vault
+    OtherVault,
+}

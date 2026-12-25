@@ -1,0 +1,8 @@
+Package {
+    name: "actlog"
+    version: "0.1.0"
+    // EXPERIMENT (reports/crypto/actlog.md): vulti-core's activity.rs and
+    // backup.rs in Blood, exported for the differential harness
+    // (../../harness-actlog). Not shipped. WORK IN PROGRESS.
+    ffi: Ffi { symbols: ["va_*"] }
+}

@@ -1,0 +1,928 @@
+// EXPERIMENT, not shipped (reports/crypto/actlog.md).
+// WORK IN PROGRESS: passes `blood check`; NEVER RUN, no tests yet (see the report).
+//
+// vulti-core's activity.rs (branch align-core, hardened): what happened with
+// a vault, kept in a box of a fixed size while the device is locked and in
+// one padded record per device in the vault log.
+//
+// Everything of the module that computes is here, in the order and with the
+// limits of the Rust. What is NOT here is what activity.rs asks of modules
+// that have no Blood port (seal3.rs, vault.rs, sync.rs), which stand on
+// P-384: a function that needs one of them is here as its own part and takes
+// what they give as an argument. Each says which calls it leaves:
+//
+//   ActivityBox::new       `assemble`         (the filler key, the seals)
+//   ActivityBox::record    `record_plan`, `push_cell`   (the two seals)
+//   ActivityBox::set_decoy `set_decoy_with`   (open_decoy, derived_key, entry)
+//   ActivityBox::open      `opened`           (open_sealed of each half)
+//   add, add_to            `add_plan`         (reconcile, seal_entry, log.add)
+//   keep_decoy(_with)      `keep_decoy_plan`  (open_decoy, reconcile, seal_entry)
+//
+// The Public Suffix List is the service `actlog.sites.Psl`.
+namespace actlog.activity
+
+/// What happened: activity.rs's `kind`.
+pub const UNLOCK: str = "unlock"
+pub const GET: str = "get"
+pub const GET_NONE: str = "get_none"
+pub const GET_REFUSED: str = "get_refused"
+pub const FILL: str = "fill"
+pub const ADD: str = "add"
+pub const EDIT: str = "edit"
+pub const DEVICE_ADDED: str = "device_added"
+pub const DEVICE_REFRESHED: str = "device_refreshed"
+pub const SHARED: str = "shared"
+pub const UNSHARED: str = "unshared"
+pub const SAVES_TAKEN: str = "saves_taken"
+pub const DECOY: str = "decoy"
+pub const RENAMED: str = "renamed"
+pub const CODE_GIVEN: str = "code_given"
+pub const PASSKEY: str = "passkey"
+pub const CODE_SHOWN: str = "code_shown"
+pub const CVV_SHOWN: str = "cvv_shown"
+
+/// Cells in the box.
+pub const BOX_CELLS: u64 = 128
+/// What a half cell seals: a length and the event's row.
+pub const PLAIN: u64 = 256
+/// seal3::OVERHEAD: 1 + EC_LEN (49) + CT_LEN (1088) + 16.
+const SEAL_OVERHEAD: u64 = 1154
+/// A half cell.
+pub const HALF: u64 = SEAL_OVERHEAD + PLAIN
+pub const MARKS: u64 = 64
+pub const SALT: u64 = 16
+/// The decoy vault's entry key: P-384 (49) and ML-KEM-768 (1184).
+pub const KEY: u64 = 1233
+/// The size of every box, whatever it holds.
+pub const BOX_SIZE: u64 = 4 + KEY + SALT + MARKS * 32 + BOX_CELLS * 2 * HALF
+/// What each half is sealed under.
+pub const AAD: str = "vulti/activity/v1"
+/// Entry ids of activity records: this prefix and the device id.
+pub const RECORD_PREFIX: str = "vulti-activity-"
+/// Every activity record's body is padded to this size.
+const RECORD_SIZE: u64 = 3072
+/// At most this many events are kept or shown.
+pub const MAX_SHOWN: u64 = 100
+/// Longest site or name kept, in bytes.
+const MAX_TEXT: u64 = 96
+/// Longest kind or id kept.
+const MAX_WORD: u64 = 32
+/// How far past its record's date an event can be and still be believed.
+const AHEAD: u64 = 86400
+
+const AT_KEY: u64 = 4
+const AT_SALT: u64 = AT_KEY + KEY
+const AT_MARKS: u64 = AT_SALT + SALT
+const AT_CELLS: u64 = AT_MARKS + MARKS * 32
+
+/// One thing that happened.
+@derive(Eq) pub struct Event {
+    /// Random, 16 hex characters.
+    id: str = ""
+    /// Unix seconds, from the clock of the device it happened on.
+    at: u64 = 0
+    /// The device it happened on (1 to 3); 0 until known.
+    device: u8 = 0
+    kind: str = ""
+    site: str = ""
+    name: str = ""
+    count: u32 = 0
+    /// Only in the real vault: this happened inside its decoy vault.
+    in_decoy: bool = false
+}
+
+pub fn Event.dup(e: Event) -> Event {
+    Event {
+        id: e.id.clone(), at: e.at, device: e.device, kind: e.kind.clone(), site: e.site.clone(),
+        name: e.name.clone(), count: e.count, in_decoy: e.in_decoy,
+    }
+}
+
+/// `char::is_control`: the general category Cc.
+fn is_control(c: u32) -> bool { c <= 0x1F || (c >= 0x7F && c <= 0x9F) }
+
+/// `s` without control characters, cut before the first character that
+/// would take it past `max` bytes.
+fn clip(s: str, max: u64) -> str {
+    let out = std.text.with_capacity(std.num.min(s.len(), max) + 1)
+    let at: u64 = 0
+    while at < s.len() {
+        let d = std.text.decode_char(s, at)
+        let c: u32 = d.c
+        let from = at
+        at = at + d.len
+        if is_control(c) { continue }
+        if out.len() + d.len > max { break }
+        out.push(s[from..at])
+    }
+    out
+}
+
+/// A new event; `id` is the 8 random bytes Rust draws for it.
+pub fn Event.new(kind: str, site: str, name: str, count: u32, at: u64, id: [u8]) -> Event requires id.len == 8 {
+    Event {
+        id: hex_lower(id), at, device: 0, kind: clip(kind, MAX_WORD), site: clip(site, MAX_TEXT),
+        name: clip(name, MAX_TEXT), count, in_decoy: false,
+    }
+}
+
+fn hex_lower(b: [u8]) -> str {
+    let out = std.text.with_capacity(b.len() * 2 + 1)
+    for x in b {
+        out.push_byte(std.enc.hex_digit_lower((x >> 4).to_u64()))
+        out.push_byte(std.enc.hex_digit_lower((x & 15).to_u64()))
+    }
+    out
+}
+
+/// As it was stored, at most as long as `Event.new` makes one: a locked
+/// device writes a box as it likes, and a record can be damaged.
+fn clipped(e: Event) -> Event {
+    Event {
+        id: clip(e.id, MAX_WORD), at: e.at, device: e.device, kind: clip(e.kind, MAX_WORD),
+        site: clip(e.site, MAX_TEXT), name: clip(e.name, MAX_TEXT), count: e.count, in_decoy: e.in_decoy,
+    }
+}
+
+fn named(name: str, with: str, without: str) -> str {
+    let out = std.text.with_capacity(with.len() + name.len() + 1)
+    if name.is_empty() {
+        out.push(without)
+    } else {
+        out.push(with)
+        out.push(name)
+    }
+    out
+}
+
+fn join3(a: str, b: str, c: str) -> str {
+    let out = std.text.with_capacity(a.len() + b.len() + c.len() + 1)
+    out.push(a)
+    out.push(b)
+    out.push(c)
+    out
+}
+
+fn number(n: u32) -> str {
+    let out = std.text.with_capacity(12)
+    std.text.push_u64(mut out, n.to_u64())
+    out
+}
+
+/// The row's text, without the time or the device: "Get for bank.com".
+pub fn Event.line(e: Event) -> str {
+    let k = e.kind
+    let what: str = if k == UNLOCK {
+        named(e.name, "Unlocked with ", "Unlocked")
+    } else if k == GET {
+        join3("Get for ", e.site, "")
+    } else if k == GET_NONE {
+        "Get found nothing"
+    } else if k == GET_REFUSED {
+        "Get refused (too many tries)"
+    } else if k == FILL {
+        join3("AutoFill for ", e.site, "")
+    } else if k == ADD {
+        join3("Locked Add for ", e.site, "")
+    } else if k == EDIT {
+        join3("Locked Edit for ", e.site, "")
+    } else if k == DEVICE_ADDED {
+        named(e.name, "Device added: ", "Device added")
+    } else if k == DEVICE_REFRESHED {
+        named(e.name, "Device key refreshed: ", "Device key refreshed")
+    } else if k == SHARED {
+        named(e.name, "Shared with ", "Shared")
+    } else if k == UNSHARED {
+        named(e.name, "Stopped sharing with ", "Stopped sharing")
+    } else if k == SAVES_TAKEN {
+        let n = number(e.count)
+        if e.name.is_empty() {
+            join3("Member's saves taken in (", n, ")")
+        } else {
+            join3(e.name, "'s saves taken in (", join3(n, ")", ""))
+        }
+    } else if k == DECOY {
+        if e.count == 1 { "Decoy now shows 1 login" } else { join3("Decoy now shows ", number(e.count), " logins") }
+    } else if k == RENAMED {
+        "Vault renamed"
+    } else if k == CODE_GIVEN {
+        if e.name.is_empty() {
+            join3("2FA code for ", e.site, " sent to a member")
+        } else {
+            join3("2FA code for ", e.site, join3(" sent to ", e.name, ""))
+        }
+    } else if k == PASSKEY {
+        join3("Passkey sign-in for ", e.site, "")
+    } else if k == CODE_SHOWN {
+        join3("2FA code shown for ", e.site, "")
+    } else if k == CVV_SHOWN {
+        join3("CVV shown for ", e.site, "")
+    } else {
+        k.replace("_", " ")
+    }
+    if e.in_decoy { join3("In the decoy vault: ", what, "") } else { what }
+}
+
+// --------------------------------------------------------------- the rows
+
+/// How an event is stored: a JSON array, as serde writes Rust's `Row`.
+fn put_row(mut out: std.bytes.Bytes, e: Event) {
+    out.push_byte('[')
+    std.json.push_str(mut out, e.id)
+    out.push_byte(',')
+    out.push_u64(e.at)
+    out.push_byte(',')
+    out.push_u64(e.device.to_u64())
+    out.push_byte(',')
+    std.json.push_str(mut out, e.kind)
+    out.push_byte(',')
+    std.json.push_str(mut out, e.site)
+    out.push_byte(',')
+    std.json.push_str(mut out, e.name)
+    out.push_byte(',')
+    out.push_u64(e.count.to_u64())
+    out.push_str(if e.in_decoy { ",1]" } else { ",0]" })
+}
+
+/// `serde_json::to_string` of the rows of `events`.
+pub fn put_rows(mut out: std.bytes.Bytes, events: [Event]) {
+    out.push_byte('[')
+    for i in 0..events.len() {
+        if i > 0 { out.push_byte(',') }
+        put_row(mut out, events[i])
+    }
+    out.push_byte(']')
+}
+
+fn small(v: actlog.sjson.Val, max: u64) -> Option<u64> {
+    let n = v.as_u64()?
+    if n > max { return .None }
+    .Some(n)
+}
+
+/// What serde reads as a `Row` (a tuple: an array of exactly its eight
+/// values), then `Event::from_row`.
+fn row_of(v: actlog.sjson.Val) -> Option<Event> {
+    if !v.is_array() || v.len() != 8 { return .None }
+    let it = v.elems()
+    let id = it.next(v)?.own()?
+    let at = it.next(v)?.as_u64()?
+    let device = small(it.next(v)?, 255)?.to_u8()
+    let kind = it.next(v)?.own()?
+    let site = it.next(v)?.own()?
+    let name = it.next(v)?.own()?
+    let count = small(it.next(v)?, 4294967295)?.to_u32()
+    let decoy = small(it.next(v)?, 255)?
+    .Some(clipped(Event { id, at, device, kind, site, name, count, in_decoy: decoy != 0 }))
+}
+
+fn read_row(json: [u8]) -> Option<Event> {
+    let doc = actlog.sjson.Doc.parse(json, actlog.sjson.Limits {})?
+    row_of(doc.root())
+}
+
+fn read_rows(json: [u8]) -> Option<Vec<Event>> {
+    let doc = actlog.sjson.Doc.parse(json, actlog.sjson.Limits {})?
+    let root = doc.root()
+    if !root.is_array() { return .None }
+    let out: Vec<Event> = Vec.with_capacity(root.len())
+    let it = root.elems()
+    while it.next(root) is .Some(v) { out.push(row_of(v)?) }
+    .Some(out)
+}
+
+// ------------------------------------------------------------ newest first
+
+/// Everything of an event but its id, as one text: two events have the same
+/// one only if all of it is the same.
+fn same_key(e: Event) -> str {
+    let out = std.text.with_capacity(e.kind.len() + e.site.len() + e.name.len() + 80)
+    std.text.push_u64(mut out, e.at)
+    out.push_byte(' ')
+    std.text.push_u64(mut out, e.device.to_u64())
+    out.push_byte(' ')
+    std.text.push_u64(mut out, e.count.to_u64())
+    out.push_byte(if e.in_decoy { '+' } else { '-' })
+    std.text.push_u64(mut out, e.kind.len())
+    out.push_byte(' ')
+    std.text.push_u64(mut out, e.site.len())
+    out.push_byte(' ')
+    out.push(e.kind)
+    out.push(e.site)
+    out.push(e.name)
+    out
+}
+
+/// Newest first, each event once, at most `MAX_SHOWN`. An event is the
+/// same by id, or by everything else.
+pub fn newest(events: [Event]) -> Vec<Event> { newest_by(events, 18446744073709551615) }
+
+/// `newest`, with the events dated more than `AHEAD` past `date` after all
+/// the others.
+pub fn newest_by(events: [Event], date: u64) -> Vec<Event> {
+    let limit = std.u64.saturating_add(date, AHEAD)
+    let ids: std.BTreeMap<str, bool> = std.BTreeMap.new()
+    let same: std.BTreeMap<str, bool> = std.BTreeMap.new()
+    let out: Vec<Event> = []
+    for e in events {
+        // As Rust's `ids.insert(..) && same.insert(..)`: an id seen before
+        // does not count for the second.
+        if ids.contains(e.id) { continue }
+        ids.insert(e.id.clone(), true)
+        let key = same_key(e)
+        if same.contains(key) { continue }
+        same.insert(move key, true)
+        out.push(e.dup())
+    }
+    out.sort_by { (a: Event, b: Event) -> std.Ordering =>
+        let ahead_a = a.at > limit
+        let ahead_b = b.at > limit
+        if ahead_a != ahead_b {
+            if ahead_b { std.Ordering.Less } else { std.Ordering.Greater }
+        } else {
+            match b.at.cmp(a.at) {
+                .Equal => std.text.cmp(a.id, b.id),
+                other => other,
+            }
+        }
+    }
+    out.truncate(MAX_SHOWN)
+    out
+}
+
+// ------------------------------------------------------------------ the box
+
+/// A cell's plaintext: the length, the row, zeros. `plain` is at most
+/// `PLAIN - 4` bytes.
+fn pad(plain: [u8]) -> Vec<u8> requires plain.len <= PLAIN - 4 {
+    let out: Vec<u8> = Vec.with_capacity(PLAIN)
+    out.push_u32_be(plain.len().to_u32())
+    for b in plain { out.push(b) }
+    while out.len() < PLAIN { out.push(0) }
+    out
+}
+
+fn unpad(p: [u8]) -> Option<[u8]> from { p } {
+    if p.len() < 4 { return .None }
+    let len = std.bytes.load_u32_be(p, 0).to_u64()
+    if len > p.len() - 4 { return .None }
+    .Some(p[4..4 + len])
+}
+
+/// The event as a box stores it: its row, with site and name shortened
+/// until it fits.
+fn box_plain(event: Event) -> std.bytes.Bytes {
+    let e = clipped(event)
+    loop {
+        let json = std.bytes.Bytes.with_capacity(PLAIN)
+        put_row(mut json, e)
+        if json.len() <= PLAIN - 4 { return json }
+        e.site = clip(e.site, e.site.len() / 2)
+        e.name = clip(e.name, e.name.len() / 2)
+    }
+}
+
+/// `site.trim().to_lowercase()`.
+fn folded(site: str) -> str {
+    let t: str = actlog.sites.trim(site).to_owned()
+    actlog.text.lower(t).clone()
+}
+
+fn site_key(site: str) -> str needs { actlog.sites.Psl } {
+    match actlog.sites.site_of_login(site) {
+        .Some(s) => s,
+        .None => folded(site),
+    }
+}
+
+/// A login as the box sees it.
+pub struct Login { site: str, username: str, password: str }
+
+pub fn Login.wipe(mut l: Login) { std.text.zeroize(mut l.password) }
+
+fn mark(salt: [u8], l: Login) -> [u8; 32] needs { actlog.sites.Psl } {
+    let h = std.crypto.Sha256.new()
+    h.update("vulti/activity/mark/v1")
+    let site = site_key(l.site)
+    let len: [u8; 4] = [0; 4]
+    std.bytes.store_u32_be_slice(mut len, 0, salt.len().to_u32())
+    h.update(len)
+    h.update(salt)
+    std.bytes.store_u32_be_slice(mut len, 0, site.len().to_u32())
+    h.update(len)
+    h.update(site)
+    std.bytes.store_u32_be_slice(mut len, 0, l.username.len().to_u32())
+    h.update(len)
+    h.update(l.username)
+    std.bytes.store_u32_be_slice(mut len, 0, l.password.len().to_u32())
+    h.update(len)
+    h.update(l.password)
+    let out = h.finish()
+    // The state has seen a password.
+    h.wipe()
+    out
+}
+
+/// The locked events of one device: its file's bytes, always `BOX_SIZE` of
+/// them. "VAB3", the decoy vault's entry key, a salt, `MARKS` marks,
+/// `BOX_CELLS` cells of two halves, the oldest first.
+pub struct ActivityBox { priv bytes: Vec<u8> }
+
+/// What a record of an event asks of the caller.
+pub struct Sealing {
+    /// What the first half seals, to the vault's entry key: `PLAIN` bytes.
+    real: Vec<u8>
+    /// What the second half seals, to the box's decoy key (or to a key
+    /// nobody holds, if those bytes are no key): the same, or filler.
+    decoy: Vec<u8>
+}
+
+pub fn ActivityBox.from_bytes(b: [u8]) -> ActivityBox fails { actlog.Error } {
+    if b.len() != BOX_SIZE { fail actlog.Error.Malformed }
+    if b[0] != 'V' || b[1] != 'A' || b[2] != 'B' || b[3] != '3' { fail actlog.Error.Malformed }
+    let bytes: Vec<u8> = Vec.with_capacity(BOX_SIZE)
+    for x in b { bytes.push(x) }
+    ActivityBox { bytes }
+}
+
+pub fn ActivityBox.to_bytes(x: ActivityBox) -> [u8] from { x } { x.bytes.view_of() }
+
+/// What `ActivityBox::new` makes of its parts. `random`: the first
+/// `SALT + MARKS * 32` bytes it draws (the salt, then the marks). LEFT TO
+/// THE CALLER, in this order after them: the filler key
+/// (`HybridSecret::random`), the two seals of each of the `BOX_CELLS` cells
+/// (`cells`: all of them, in order), and a second random key (`decoy`).
+pub fn ActivityBox.assemble(random: [u8], cells: [u8], decoy: [u8]) -> ActivityBox
+    requires random.len == SALT + MARKS * 32 && cells.len == BOX_CELLS * 2 * HALF && decoy.len == KEY
+{
+    let bytes: Vec<u8> = Vec.with_capacity(BOX_SIZE)
+    let magic: [u8] = "VAB3"
+    for b in magic { bytes.push(b) }
+    for b in decoy { bytes.push(b) }
+    for b in random { bytes.push(b) }
+    for b in cells { bytes.push(b) }
+    ActivityBox { bytes }
+}
+
+/// The decoy vault's entry key as the box has it.
+pub fn ActivityBox.decoy_key(x: ActivityBox) -> [u8] from { x } { x.bytes.view_of()[AT_KEY..AT_SALT] }
+
+pub fn ActivityBox.salt(x: ActivityBox) -> [u8] from { x } { x.bytes.view_of()[AT_SALT..AT_MARKS] }
+
+/// Half `half` (0: the real vault's, 1: its decoy's) of cell `cell`.
+pub fn ActivityBox.half(x: ActivityBox, cell: u64, half: u64) -> [u8] from { x } requires cell < BOX_CELLS && half < 2 {
+    let at = AT_CELLS + (cell * 2 + half) * HALF
+    x.bytes.view_of()[at..at + HALF]
+}
+
+/// Whether `m` is one of the box's marks. Every mark is looked at, each as
+/// a whole.
+fn ActivityBox.has_mark(x: ActivityBox, m: [u8; 32]) -> bool {
+    let found = false
+    for i in 0..MARKS {
+        let at = AT_MARKS + i * 32
+        if std.crypto.ct_eq_fixed(x.bytes.view_of()[at..at + 32], m) { found = true }
+    }
+    found
+}
+
+/// The first part of `ActivityBox::record`: what the two halves of the new
+/// cell seal. `logins`: what a Get or AutoFill found, which decides whether
+/// the decoy vault may see the event. LEFT TO THE CALLER: the decoy key
+/// read from `decoy_key()` (`HybridPublic::from_bytes`, else a random
+/// key), `vault.entry()`, and the two seals (seal3) under `AAD`, the real
+/// half first; then `push_cell`.
+pub fn ActivityBox.record_plan(x: ActivityBox, event: Event, logins: [Login]) -> Sealing needs { actlog.sites.Psl } {
+    let plain = box_plain(event)
+    let k = event.kind
+    let to_decoy = false
+    if k == GET_NONE || k == GET_REFUSED {
+        to_decoy = true
+    } else if k == GET || k == FILL {
+        // `any`: it stops at the first login the decoy holds.
+        for l in logins {
+            if x.has_mark(mark(x.salt(), l)) {
+                to_decoy = true
+                break
+            }
+        }
+    }
+    let none: [u8; 0] = []
+    Sealing { real: pad(plain.view_of()), decoy: if to_decoy { pad(plain.view_of()) } else { pad(none) } }
+}
+
+/// The end of `ActivityBox::record`: the new cell (its two halves) goes
+/// last and the oldest is pushed out.
+pub fn ActivityBox.push_cell(mut x: ActivityBox, cell: [u8]) requires cell.len == 2 * HALF {
+    let all = x.bytes.view_of_mut()
+    std.slice.copy_within(mut all, AT_CELLS, AT_CELLS + 2 * HALF, (BOX_CELLS - 1) * 2 * HALF)
+    let _ = std.slice.copy_bytes(mut all[BOX_SIZE - 2 * HALF..BOX_SIZE], cell)
+}
+
+fn less(a: [u8], b: [u8]) -> bool { std.bytes.cmp(a, b) == std.Ordering.Less }
+
+/// Puts `m` into the sorted marks of `set` (32 bytes each) unless it is
+/// there.
+fn put_mark(mut set: Vec<u8>, m: [u8; 32]) {
+    let n = set.len() / 32
+    let at: u64 = 0
+    while at < n && less(set.view_of()[at * 32..at * 32 + 32], m) { at = at + 1 }
+    if at < n && std.bytes.eq(set.view_of()[at * 32..at * 32 + 32], m) { return }
+    for _ in 0..32 { set.push(0) }
+    let all = set.view_of_mut()
+    std.slice.copy_within(mut all, at * 32 + 32, at * 32, (n - at) * 32)
+    let _ = std.slice.copy_bytes(mut all[at * 32..at * 32 + 32], m)
+}
+
+/// `ActivityBox::set_decoy` after its checks: the decoy vault's key and
+/// which logins it holds. False when the box already says exactly that.
+/// LEFT TO THE CALLER, before this: `real.open_decoy(decoy)` (the vault is
+/// this one's decoy), `seed` = `real.derived_key("vulti/activity/fill/v1")`,
+/// which the caller wipes, and `key` = `decoy.entry()?.to_bytes()`.
+pub fn ActivityBox.set_decoy_with(mut x: ActivityBox, seed: [u8], key: [u8], logins: [Login]) -> bool
+    needs { actlog.sites.Psl } requires seed.len == 32 && key.len == KEY
+{
+    let marks: Vec<u8> = Vec.with_capacity(MARKS * 32)
+    // `.filter(..).map(..).take(MARKS)`: the first `MARKS` logins that have
+    // a password, whether or not two of them are the same.
+    let taken: u64 = 0
+    for l in logins {
+        if l.password.is_empty() { continue }
+        if taken == MARKS { break }
+        taken = taken + 1
+        put_mark(mut marks, mark(x.salt(), l))
+    }
+    // Filler only the real vault can compute, so this is the same every
+    // time for the same logins and the file need not change.
+    let i: u32 = 0
+    while marks.len() < MARKS * 32 {
+        let mac = std.crypto.HmacSha256.new(seed)
+        mac.update(x.salt())
+        let n: [u8; 4] = [0; 4]
+        std.bytes.store_u32_be_slice(mut n, 0, i)
+        mac.update(n)
+        let m = mac.finish()
+        mac.wipe()
+        put_mark(mut marks, m)
+        i = i + 1
+    }
+    let same = std.bytes.eq(key, x.decoy_key()) && std.bytes.eq(marks.view_of(), x.bytes.view_of()[AT_MARKS..AT_CELLS])
+    if same { return false }
+    let all = x.bytes.view_of_mut()
+    let _ = std.slice.copy_bytes(mut all[AT_KEY..AT_SALT], key)
+    let _ = std.slice.copy_bytes(mut all[AT_MARKS..AT_CELLS], marks.view_of())
+    true
+}
+
+/// The inside of `ActivityBox::open`: the event of a half that opened to
+/// `p`, if it holds one. `device`: this device's id, which the box does not
+/// store. LEFT TO THE CALLER: for each cell, oldest first,
+/// `unlocked.open_sealed(half, AAD)` of the first half and, only if that
+/// fails, of the second; the first that opens is passed here, and the cell
+/// gives nothing if this gives nothing.
+pub fn opened(p: [u8], device: u8) -> Option<Event> {
+    let row = unpad(p)?
+    if row.is_empty() { return .None }
+    let e = read_row(row)?
+    e.device = device
+    e.in_decoy = false
+    .Some(e)
+}
+
+// ------------------------------------------------------------- the records
+
+fn record_id(device: u8) -> str {
+    let out = std.text.with_capacity(RECORD_PREFIX.len() + 4)
+    out.push(RECORD_PREFIX)
+    std.text.push_u64(mut out, device.to_u64())
+    out
+}
+
+/// The device an activity record is for, or none for any other entry: the
+/// prefix, then a number as Rust's `parse::<u8>()` takes one (a plus sign
+/// and leading zeros are allowed).
+pub fn record_device(id: str) -> Option<u8> {
+    if !id.starts_with(RECORD_PREFIX) { return .None }
+    let d: [u8] = id
+    let at = RECORD_PREFIX.len()
+    if at < d.len() && d[at] == '+' { at = at + 1 }
+    if at == d.len() { return .None }
+    let n: u64 = 0
+    for c in d[at..] {
+        if c < '0' || c > '9' { return .None }
+        n = n * 10 + (c - '0').to_u64()
+        if n > 255 { return .None }
+    }
+    .Some(n.to_u8())
+}
+
+/// Whether entry id `id` is an activity record's.
+pub fn is_record(id: str) -> bool { record_device(id).is_some() }
+
+fn bare_entry(id: str, move notes: str, at: u64) -> actlog.entry.Entry {
+    let e = actlog.entry.Entry {}
+    e.id = id.clone()
+    e.notes = move notes
+    e.created_at = at
+    e.updated_at = at
+    e
+}
+
+/// The length that decides the sealed record's size: the entry's JSON as
+/// it appears, escaped again, inside the sealed record.
+fn measured(e: actlog.entry.Entry) -> u64 {
+    let body = std.bytes.Bytes.with_capacity(e.notes.len() * 2 + 256)
+    e.write_json(mut body)
+    let n: u64 = 2
+    for b in body.view_of() {
+        n = n + if b == '"' || b == '\\' {
+            2
+        } else if b >= 0x20 {
+            1
+        } else if b == 0x08 || b == 0x09 || b == 0x0A || b == 0x0C || b == 0x0D {
+            2
+        } else {
+            6
+        }
+    }
+    n
+}
+
+/// The activity record of `device`: the newest of `events` that fit, padded
+/// so that every activity record seals to the same length.
+pub fn record_entry(device: u8, events: [Event], updated_at: u64) -> actlog.entry.Entry {
+    let list = newest_by(events, updated_at)
+    let id = record_id(device)
+    let n = list.len()
+    loop {
+        let rows = std.bytes.Bytes.with_capacity(n * 96 + RECORD_SIZE)
+        put_rows(mut rows, list.view_of()[0..n])
+        let e = bare_entry(id, actlog.text.of_bytes(rows.view_of()) ?? "", updated_at)
+        let m = measured(e)
+        if m <= RECORD_SIZE {
+            for _ in 0..RECORD_SIZE - m { e.notes.push_byte(' ') }
+            return e
+        }
+        // With no rows it fits; as the Rust, this is never below zero.
+        n = n - 1
+    }
+}
+
+/// `str::trim_end`.
+fn trim_end(s: str) -> view str {
+    let to = s.len()
+    while to > 0 {
+        let at = s.floor_char_boundary(to - 1)
+        if !actlog.sites.is_white_space(std.text.decode_char(s, at).c) { break }
+        to = at
+    }
+    s[0..to]
+}
+
+/// The events of one device's record.
+pub struct Record { device: u8, events: Vec<Event>, updated_at: u64 }
+
+/// The events of an activity record, or none if `e` is not one.
+pub fn read_record(e: actlog.entry.Entry) -> Option<Record> {
+    let device = record_device(e.id)?
+    let events = read_rows(trim_end(e.notes))?
+    .Some(Record { device, events, updated_at: e.updated_at })
+}
+
+/// Activity records among reconciled entries, by device: of two for one
+/// device, the later in `entries`.
+fn records(entries: [actlog.entry.Entry]) -> Vec<Record> {
+    let place: Vec<i64> = Vec.with_capacity(256)
+    for _ in 0..256 { place.push(-1) }
+    let out: Vec<Record> = []
+    for e in entries {
+        let .Some(r) = read_record(e) else { continue }
+        let d = r.device.to_u64()
+        if place[d] >= 0 {
+            let _ = try { std.Vec.replace(mut out, place[d].to_u64(), move r)? } catch { std.NotFound { .. } => continue }
+        } else {
+            place[d] = out.len().to_i64()
+            out.push(move r)
+        }
+    }
+    out.sort_by { (a: Record, b: Record) -> std.Ordering => a.device.cmp(b.device) }
+    out
+}
+
+fn all_events(records: [Record]) -> Vec<Event> {
+    let out: Vec<Event> = []
+    for r in records { for e in r.events { out.push(e.dup()) } }
+    out
+}
+
+fn record_of(records: [Record], device: u8) -> Option<u64> {
+    for i in 0..records.len() { if records[i].device == device { return .Some(i) } }
+    .None
+}
+
+/// Every event of a vault from its reconciled entries, newest first.
+pub fn events_of(entries: [actlog.entry.Entry]) -> Vec<Event> {
+    let rs = records(entries)
+    let date: u64 = 0
+    for r in rs { date = std.num.max(date, r.updated_at) }
+    newest_by(all_events(rs), date)
+}
+
+/// The rows a record's entry reads back as (Rust's `rows_of`).
+fn events_in(e: actlog.entry.Entry) -> Vec<Event> {
+    match read_record(e) {
+        .Some(r) => r.events,
+        .None => [],
+    }
+}
+
+fn same_events(a: [Event], b: [Event]) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() { if a[i] != b[i] { return false } }
+    true
+}
+
+/// The date of the next version of a record: `now`, or one past the old.
+fn next_date(now: u64, old: Option<u64>) -> u64 {
+    match old {
+        .Some(at) => std.num.max(now, std.u64.saturating_add(at, 1)),
+        .None => now,
+    }
+}
+
+/// `add_to` without its writing: the record that adding `events` to this
+/// device's activity record gives, or none when none of them is new or the
+/// record does not change. `entries`: the vault's entries from its last
+/// reconcile. LEFT TO THE CALLER: `unlocked.seal_entry(vault, entry, rng)`
+/// and `log.add` of it (and, for `add`, the reconcile before).
+pub fn add_plan(entries: [actlog.entry.Entry], device: u8, events: [Event], now: u64) -> Option<actlog.entry.Entry> {
+    let all = records(entries)
+    let known: std.BTreeMap<str, bool> = std.BTreeMap.new()
+    for r in all { for e in r.events { known.insert(e.id.clone(), true) } }
+    let merged = all_events(all)
+    let fresh: u64 = 0
+    for e in events {
+        if known.contains(e.id) { continue }
+        let f = e.dup()
+        if f.device == 0 { f.device = device }
+        merged.push(move f)
+        fresh = fresh + 1
+    }
+    if fresh == 0 { return .None }
+    let own = record_of(all, device)
+    let old: Option<u64> = match own {
+        .Some(i) => .Some(all[i].updated_at),
+        .None => .None,
+    }
+    let entry = record_entry(device, merged, next_date(now, old))
+    let none: Vec<Event> = []
+    let unchanged = match own {
+        .Some(i) => same_events(events_in(entry), all[i].events),
+        .None => same_events(events_in(entry), none),
+    }
+    if unchanged { return .None }
+    .Some(move entry)
+}
+
+fn copy_tag(key: [u8], label: str, data: [u8]) -> [u8; 4] {
+    let mac = std.crypto.HmacSha256.new(key)
+    mac.update(label)
+    mac.update(data)
+    let full = mac.finish()
+    mac.wipe()
+    [full[0], full[1], full[2], full[3]]
+}
+
+/// The id of the decoy's copy of a real event. To the decoy it is 8 random
+/// bytes like any id; the real vault recognises its copies by the tag.
+fn copy_id(key: [u8], id: str) -> str {
+    let a = copy_tag(key, "a", id)
+    let b = copy_tag(key, "b", a)
+    let both: [u8; 8] = [a[0], a[1], a[2], a[3], b[0], b[1], b[2], b[3]]
+    hex_lower(both)
+}
+
+/// `hex::decode(id)` gives 8 bytes whose last 4 are the tag of the first 4.
+fn is_copy(key: [u8], id: str) -> bool {
+    let d: [u8] = id
+    if d.len() != 16 { return false }
+    let b: [u8; 8] = [0; 8]
+    for i in 0..8 {
+        let .Some(hi) = std.enc.hex_nibble(d[i * 2]) else { return false }
+        let .Some(lo) = std.enc.hex_nibble(d[i * 2 + 1]) else { return false }
+        b[i] = (hi << 4) | lo
+    }
+    let tag = copy_tag(key, "b", b[0..4])
+    std.crypto.ct_eq_fixed(tag, b[4..8])
+}
+
+/// Kinds a device records in its box while locked.
+fn from_box(k: str) -> bool {
+    k == GET || k == GET_NONE || k == GET_REFUSED || k == FILL || k == ADD || k == EDIT || k == DEVICE_ADDED
+}
+
+/// Whether the decoy vault may show a real event: nothing it would not
+/// have seen itself, and no site it does not hold.
+fn shows_in_decoy(e: Event, hosts: std.BTreeMap<str, bool>, names: std.BTreeMap<str, bool>) -> bool needs { actlog.sites.Psl } {
+    let k = e.kind
+    if k == UNLOCK || k == DEVICE_ADDED || k == GET_NONE || k == GET_REFUSED || k == RENAMED { return true }
+    if k == GET || k == FILL { return hosts.contains(site_key(e.site)) || names.contains(folded(e.site)) }
+    false
+}
+
+/// What `keep_decoy_with` writes.
+pub struct DecoyPlan {
+    /// The decoy vault's activity records that changed, in the order of
+    /// their devices: each is sealed into the decoy log.
+    decoy: Vec<actlog.entry.Entry>
+    /// What happened inside the decoy vault while it was open and the real
+    /// vault does not have yet, marked `in_decoy`: for `add_plan`.
+    back: Vec<Event>
+    /// The record of this device in the real log, if `back` changes it.
+    real: Option<actlog.entry.Entry>
+}
+
+/// `keep_decoy_with` without its sealing. `key`:
+/// `real.derived_key("vulti/activity/copy/v1")`, which the caller wipes.
+/// `entries`: the real vault's entries from its last reconcile;
+/// `decoy_entries`: the decoy vault's; `wanted`: the entries the decoy
+/// shows. LEFT TO THE CALLER: `real.open_decoy(decoy)` and that session's
+/// reconcile of the decoy log (before); for each of `decoy`,
+/// `ds.seal_entry(decoy, entry, rng)` and `decoy_log.add`; a reconcile of
+/// the decoy log if there was one; then `real.seal_entry` and `log.add` of
+/// `real`, if any. (`keep_decoy` reconciles the real vault first.)
+pub fn keep_decoy_plan(
+    key: [u8], entries: [actlog.entry.Entry], decoy_entries: [actlog.entry.Entry], device: u8,
+    wanted: [actlog.entry.Entry], now: u64,
+) -> DecoyPlan needs { actlog.sites.Psl } requires key.len == 32 {
+    let r = records(entries)
+    let r_all = all_events(r)
+    let r_ids: std.BTreeMap<str, bool> = std.BTreeMap.new()
+    for e in r_all { r_ids.insert(e.id.clone(), true) }
+
+    let d = records(decoy_entries)
+    let d_all = all_events(d)
+    let d_ids: std.BTreeMap<str, bool> = std.BTreeMap.new()
+    for e in d_all { d_ids.insert(e.id.clone(), true) }
+
+    // `desired`: the decoy's own events, then copies of the real ones.
+    let desired: Vec<Event> = []
+    // Only what happened in the decoy while it was open. A locked event the
+    // decoy read from a box is the real vault's too.
+    let back: Vec<Event> = []
+    for e in d_all {
+        if is_copy(key, e.id) { continue }
+        desired.push(e.dup())
+        if !r_ids.contains(e.id) && !from_box(e.kind) {
+            let b = e.dup()
+            b.in_decoy = true
+            back.push(move b)
+        }
+    }
+
+    let hosts: std.BTreeMap<str, bool> = std.BTreeMap.new()
+    for e in wanted {
+        if e.deleted || e.file.is_some() { continue }
+        if actlog.sites.site_of_login(e.host) is .Some(h) { hosts.insert(move h, true) }
+    }
+    let names: std.BTreeMap<str, bool> = std.BTreeMap.new()
+    hosts.for_each { h, _ =>
+        if actlog.sites.site_name(h) is .Some(n) { names.insert(move n, true) }
+    }
+    for e in r_all {
+        if e.in_decoy || d_ids.contains(e.id) || !shows_in_decoy(e, hosts, names) { continue }
+        let c = e.dup()
+        c.id = copy_id(key, e.id)
+        desired.push(move c)
+    }
+
+    let out: Vec<actlog.entry.Entry> = []
+    let none: Vec<Event> = []
+    for k in 0u64..256 {
+        let dev = k.to_u8()
+        let old = record_of(d, dev)
+        if old.is_none() && record_of(r, dev).is_none() { continue }
+        let date: Option<u64> = match old {
+            .Some(i) => .Some(d[i].updated_at),
+            .None => .None,
+        }
+        let entry = record_entry(dev, desired, next_date(now, date))
+        let unchanged = match old {
+            .Some(i) => same_events(events_in(entry), d[i].events),
+            .None => same_events(events_in(entry), none),
+        }
+        if !unchanged { out.push(move entry) }
+    }
+    let real: Option<actlog.entry.Entry> = if back.is_empty() { .None } else { add_plan(entries, device, back, now) }
+    DecoyPlan { decoy: out, back, real }
+}
+
+/// The logins of `entries` as `set_decoy_with` wants them.
+pub fn logins_of(entries: [actlog.entry.Entry]) -> Vec<Login> {
+    let out: Vec<Login> = []
+    for e in entries {
+        if e.deleted || e.file.is_some() || e.password.is_empty() { continue }
+        out.push(Login { site: e.host.clone(), username: e.username.clone(), password: e.password.clone() })
+    }
+    out
+}

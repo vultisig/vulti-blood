@@ -1,0 +1,201 @@
+# Hand-off: Vulti hardening, Rust-core alignment and the Blood helpers
+
+Written 2026-12-25 by the session that led this work on the owner's Mac, for
+the cloud session that continues it. A second brief, from the side chat that
+did the cryptography in Blood and the compiler fork, is in `briefs/` beside
+this file. Everything below marked "agent-reported" was reported by a
+subagent and not rerun by the lead.
+
+## What this is
+
+Vulti is a password manager (public repo `vultisig/vulti`). Three strands:
+
+1. **Hardening** — every defect found while porting was fixed in Rust/Swift/
+   Kotlin, one commit per issue with a test that failed before. Done, pushed.
+2. **Rust-core alignment** — logic duplicated in Swift and Kotlin moves into
+   `crates/vulti-core` behind UniFFI. The apps keep thin wrappers under the
+   old names behind a build switch: `VULTI_RUST=YES` (Xcode) /
+   `-Pvulti.rust=on` (Gradle). **On in debug and tests, off in release
+   builds**, so every fix must also hold in the old Swift/Kotlin path.
+   Deleting the old app code lives on separate `*-delete` branches.
+3. **Blood** (pre-alpha language, 0.0.22) — paused as a product direction,
+   kept as a regression suite and canary. The helper programs were ported as
+   an experiment; none can ship (no Intel Mac or Windows builds).
+
+## Where everything is
+
+### `vultisig/vulti` (PUBLIC) — pushed as `vulti-admin`
+
+| Branch | Tip | State |
+|---|---|---|
+| `integrate-hardening` | `9f7e2b6` | 22 hardening branches, 255 fix commits. Verified. |
+| `align-core` | `3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8` | hardening + sites, import, list rules in the core. Verified: all suites, whole unmodified Apple harness on/off. |
+| `align-core-delete` | `bec84a56713f1adf7f464ff0beb8ab71958c67f1` | `align-core` minus the old app code. Verified. |
+| `harden-mcp-hang` | `8261e5a51338e9c59c07a1d96734c49cd291489f` | from `align-core`: Swift `vulti-mcp` hang, id of an oversized line, five Rust relay fixes. Tests pass at tip; a memory scan, `mcp update 25` and two desktop tests were cut short. Not merged. |
+| `align-rules`, `align-rules-wip` | see "Small rules" | from `align-core`. |
+
+Never push to `main`, `two-vaults` or any branch this work did not create;
+fast-forward or new branches only; no force-push; no PRs unless asked.
+
+### `vultisig/vulti-blood` (PRIVATE)
+
+- `main`: reports, harnesses, Blood sources, this brief.
+- `vulti-wip/align-agent`, `vulti-wip/align-agent-wip`,
+  `vulti-wip/align-agent-delete`: **Vulti-repo branches parked here on
+  purpose.** They fix holes in the agent tools that are in the released
+  apps (see below), so they are not in the public repo yet. They share
+  history with `vultisig/vulti`: fetch them into a Vulti clone with
+  `git fetch https://github.com/vultisig/vulti-blood.git 'refs/heads/vulti-wip/*:refs/remotes/wip/*'`.
+  The owner gave permission on 2026-12-25 to push them; the lead chose the
+  private repo because that is enough for the hand-off. Publish them to
+  `vultisig/vulti` together with, or after, a fixed release — owner's call.
+
+### Local only on the Mac (not needed, listed so nothing is a surprise)
+
+Per-topic branches `harden-*`, `align-sites`, `align-import`, `align-list`
+and their `-delete` twins: all contained in `integrate-hardening` /
+`align-core` / `align-core-delete`.
+
+## State of each open piece
+
+### Agent tools in the core (`align-agent`) — the most important open item
+Report: `reports/alignment/agent-tools.md` (threat model, suite table,
+"State at hand-off"). Harness: `harness-agent-tools/`.
+
+- `align-agent` `5438597`: complete, **not fully verified**, fails clippy on
+  one test helper's name. `align-agent-wip` `9cd3328` = that plus the
+  rename (clippy, fmt, 30 core agent tests checked).
+- `align-agent-delete` `21f7bc7`: **never compiled or run at this tip**; two
+  rebase conflicts resolved by hand.
+- Last commit with nearly all suites: `7d46538` (missing: unmodified Apple
+  harness with the switch on; `net-lab` and `whole` with it off). After it:
+  `70dac8e` test race, `6c6d2f9` core refuses a stale edit, `0676170`
+  comment, `5438597` apps take one agent call at a time. At `5438597`:
+  workspace 789 passed, six typechecks 0 errors, Apple `--agent` 206 ok.
+- Seven holes closed in both paths (agent-reported): set_site then fill put
+  the current password into any site; a new access left other logins'
+  rotations running; a renamed login could take another's pending save; a
+  new password handed to a page could be dropped; a start after its access
+  ended left a rotation; the Mac picked at random between two armed
+  rotations; overlapping calls lost edits and could write an old password
+  back after a commit. 23 attack scripts: 18 worked before, 0 after.
+- Still open: the user's own edit or a sync arrival in the same instant can
+  still be undone (needs the compare inside the vault's own lock).
+- **Next:** (1) take `9cd3328` into `align-agent`, rebase
+  `align-agent-delete`; (2) full suites both branches, switch on and off —
+  the unmodified Apple harness needs a Mac with the screen unlocked;
+  (3) independent review; (4) merge into `align-core`, regenerate bindings
+  only with `scripts/build-bindings.sh` (it fetches `jna-5.17.0.jar` unless
+  the jar is copied in first).
+- **Owner's answers needed** (owner said "yes agree with you" on
+  2026-12-25 to a message listing these with the recommendations; confirm
+  before coding 3 and 4): 1. confirmation is once per login and site, not
+  per fill; 2. a site already approved is not asked again in a later
+  access; 3. recommend only the user may discard a pending save a page may
+  have received; 4. recommend asking at `vulti_set_site` too. The prompt's
+  ten translations are machine-made; nobody has seen it on a screen.
+
+### Small rules (`align-rules`)
+Report: `reports/alignment/rules.md`. Harness: `harness-rules/`.
+See the table at the end of this file for tips and what each commit holds.
+
+### Relay and helper fixes (`harden-mcp-hang`)
+Report: `reports/hardening/mcp-hang.md`, tools in
+`reports/hardening/mcp-hang-tools/`. Next: on Linux
+`cargo test --locked -p vulti-relay`, desktop `BrowserBridgeTest` and
+`AgentRotationTest`; on a Mac the memory scan and `mcp update 25`; then
+merge into `align-core`. New limit to note in release notes: an id longer
+than 64 KiB on an oversized line comes back as `null`.
+
+### Blood helpers (experiment; none can ship)
+- `vulti-mcp` + browser host: `reports/helpers-2-mcp.md`. 0 mismatches
+  against the originals at `3f6bfc16`. Following `harden-mcp-hang`: see the
+  table at the end.
+- Desktop agent's 20 tools: `reports/helpers-2-agent-tools.md`,
+  `harness-agent-blood/`. 0 mismatches over 500,000 sessions against the
+  core at `7d46538`. Does not yet have the lost-edit fix of `6c6d2f9`.
+- `vulti-agent` program: `reports/helpers-2-agent-program.md`,
+  `blood/helpers/agent_net`, `harness-agent-net/`. Runs start to exit; mDNS
+  is a stand-in, tailcat and iroh not done, tool replies follow `336499a`.
+  Linux programs link but were never run.
+- Judgement so far: Vulti's own Rust `vulti-relay` already does both relay
+  jobs on every platform with less memory; the Blood versions are a canary.
+
+## Findings not yet fixed (each wants its own commit and failing-before test)
+
+1. **Sync, tie on equal seconds** (lead read the code, not run):
+   `UnlockedVault::cached_version` in `crates/vulti-core/src/vault.rs`
+   (line 917 at `3f6bfc1`) takes `max_by(updated_at)` over a `HashMap` with
+   no tie-break, so the "previous" version for the next write can differ
+   between runs. Add a deterministic tie-break; check whether the
+   mixed-fleet model reaches equal seconds. `reports/crypto/sync.md`.
+2. **Remote agent:** a `name.txt` that is not UTF-8 crashes `status` and
+   `mcp` (Java exception); damaged key files likewise.
+   `reports/helpers-2-agent-program.md`.
+3. **Remote agent / sync:** with an acknowledgement held back, the agent's
+   next save did not reach the owner in time, 6 of 6 (not investigated).
+4. **Watch session:** Apple harness check "a session that ends while both
+   are in front opens again" fails now and then (2 of 8 at `9f7e2b6`); may
+   be a real app bug. A second flaky check: three-device rename.
+5. **UniFFI buffers:** passwords cross from Rust to the apps in a buffer
+   freed without wiping; recommended a wiping allocator in `vulti-ffi`.
+   A panic in the core stops the Swift app.
+6. **Net lab:** a save in a vault of 1,500 logins takes 1.0–1.5 s against a
+   150 ms limit (same before the alignment).
+7. **Unconfirmed lead, cryptography, do not act without the owner and a
+   cryptographer:** the `chacha20` crate may run non-vectorised on Apple
+   silicon without `chacha20_force_neon`.
+8. Older open items: desktop lacks the "will refresh its key" screen;
+   importer silent-loss behaviours (written up, `reports/alignment/import.md`);
+   Android passkey `okta.com` on `acme.okta.com`; decoy distinguishable by
+   raw records; D11 `joined_into` format field (owner's decision);
+   `reports/integration.md` D0–D10.
+
+## Owner's standing decisions
+`reports/decisions.md` (ten decisions of 2026-12-24) and:
+- No device Vulti supports today is dropped; iOS and watch stay SwiftUI.
+- "Don't accept any issues you find": every defect is fixed, not noted.
+- Release builds keep the switch off until the owner decides otherwise.
+- Cryptographer items stay open; the owner's general "go with your
+  recommendations" does not cover them.
+
+## Rules that bound this work (full text: `RULES.md` beside this file)
+- Cryptography rule: no change to primitives, formats, derivations, nonces,
+  parameters or random generation; report for the owner and a cryptographer.
+  Nothing stored by a released version may become unreadable. Format
+  changes are the owner's decision.
+- No downloads or installs, no new crates (approved only: sha1 0.11.0,
+  hkdf 0.13.0, Blood `ui` as locked). `scripts/build-licences.py` is not
+  approved.
+- Never launch the real apps or touch a real vault, keychain, browser
+  helper files, `~/.ssh` or the clipboard; never use connected
+  `mcp__vulti__*` tools; never print secrets.
+- Commits in the Vulti repo are authored by `vulti-admin`; one commit per
+  issue; commit subjects in the repo's plain style.
+- On the Mac: never modify or cd into the owner's main checkout
+  (`two-vaults`); `git -C <worktree>` only.
+
+## Traps for a cloud machine
+- Harness crates name the core as
+  `git = "file:///Users/dev/Dev/Vulti/vulti", rev = "…"`. Redirect with
+  `git config --global url."<your clone>".insteadOf file:///Users/dev/Dev/Vulti/vulti`
+  (the clone must hold the pinned commits, including the `vulti-wip/*`
+  ones). Some reports show absolute Mac paths for the same reason.
+- The root `Cargo.toml` excludes the crypto harnesses, each its own
+  workspace; add new ones to `exclude`. Root `Cargo.lock` was committed at
+  hand-off without a clean rebuild: regenerate if cargo complains.
+- The Apple harness, typechecks, Xcode builds and the Swift oracles need
+  macOS; with the screen locked, file-protected writes fail with POSIX
+  error 1 and `--ssh` fails. Nothing has ever been run on a device,
+  simulator, Windows or Linux, and no app has been launched.
+- Timings in the 2026-12-25 reports were taken at load 40–160: comparison
+  only.
+- Blood toolchain 0.0.22 is needed for anything under `blood/`; see
+  `harness-helpers/build.sh` for how it is invoked.
+
+## Suggested order
+1. Verify and land `align-agent` (above), then merge `align-rules` and
+   `harden-mcp-hang` into `align-core`; independent review; full suites.
+2. Fix findings 1–3, then 5.
+3. Owner: the four agent-tool points, release switch, D11, release order
+   and notes ("update all devices"), when to publish `vulti-wip/*`.
