@@ -15,14 +15,18 @@ cryptographer has reviewed it.
 - Constant-time review of the x86-64 code, static and with valgrind; a wipe
   check that reads a process's memory after a call; speed and size.
 
+- The reader's fix is now in the shared source (`blood/sjson`, 09ee433,
+  reports/crypto/sjson-utf8.md). This package's patch is gone and its copy is
+  the source again. The whole suite was rerun on both seeds after that: the
+  same comparisons and refusals in every test, 0 mismatches.
+
 **Open**
 - Key material stays on the stack after `create`, `register`,
   `public_key_*` and `assert` ("Wipes"). It comes from by-value returns in
   the copied p256 code and cannot be wiped from this package.
-- The Blood JSON reader's fault is fixed in this package's copy only.
 - What was not checked is listed at the end of each section.
 
-**For the owner**: five points, at the end of this report.
+**For the owner**: four points, at the end of this report.
 
 ## Case 85670
 
@@ -39,12 +43,12 @@ so this is how stored data is read, not only how the harness reads.
 
 Fix, in the port only: a text that is no usable UTF-8 is kept with the mark
 half of a surrogate pair already had ("may be passed over, not used"), and
-what is accepted there is what `ignore_str` accepts. It is a patch of this
-package's copy (`harness-passkey/sjson-passed-over.patch`, applied and
-checked by `sync-copies.sh`); `blood/sjson` belongs to another piece and was
-not touched. **For the coordinator:** `blood/sjson/sjson.blood` and its
-copies (merge, health, item, csv, totp, code_import, quick, share, actlog,
-sync, device, helpers/agent) carry the same reader; not run here.
+what is accepted there is what `ignore_str` accepts. It was first a patch of
+this package's copy and has since landed in `blood/sjson`, which also has
+`Doc.parse_text` for Rust that reads with `from_str`. Not used here:
+`passkey.rs` reads no JSON outside its tests, and the core reads stored
+entries with `from_slice`, so `parse` is right in both places
+(`passkey.parse`, `Entry.parse`).
 
 Random damage met this once in 100,000 cases, so there is a new test,
 `passed_over`: ill-formed texts and names in unknown and known members,
@@ -53,7 +57,10 @@ gave 74,531 mismatches in 400,000 comparisons; after it, 0.
 
 ## Differential runs
 
-Final library, all counts full (`VPK_PERCENT` 100).
+All counts full (`VPK_PERCENT` 100). Run on the final code, and again with the
+same numbers after the reader was resynced from `blood/sjson` at 09ee433. The
+other sections' measurements were made before that resync; of the broken
+copies only the JSON reader's was rerun after it (the same 7,452 of 40,000).
 
 | Test | Cases | Comparisons, default seed | Comparisons, `VPK_SEED=20261225` | Mismatches |
 |---|---|---|---|---|
@@ -214,18 +221,18 @@ was trimmed to only these functions.
   the harness supplies it from the `psl` crate. `check_rp_id` needs no list.
 - **Copies** (made by `harness-passkey/sync-copies.sh`, `--check` verifies):
   `blood/p256/{mont,params,point,ecdsa}.blood` at 3cac255 as `p256_*.blood`
-  (namespace `passkey.p256`); `blood/sjson/sjson.blood` at 70ec577,
-  with this package's patch (case 85670);
+  (namespace `passkey.p256`); `blood/sjson/sjson.blood` at 09ee433;
   `blood/merge/entry.blood` at 70ec577; the IP-address part of
   `blood/merge/quick.blood` at 70ec577 as `ip.blood`. The existing Blood code
   for passkey (the type and its JSON in `entry.blood`) is used as is. No
   primitive was written.
 
 New code of this package: `passkey.blood`, `sites.blood`, `given.blood`,
-`seam.blood`, the tests, and the patch of `sjson.blood`.
+`seam.blood` and the tests.
 
 ## Rebuild and rerun
 
+    export VB_REQUIRE_BLOOD=1      # other harnesses skip without Blood unless set; this one links it, so cannot
     harness-passkey/build-blood.sh                 # library into target/m-passkey/blood
     (cd blood/passkey && blood test)               # 22 tests
     cd harness-passkey
@@ -274,13 +281,6 @@ Nothing was changed in the Rust. The port matches it in all of these.
    looks low. It comes from the `p256`/`ecdsa`/`rfc6979` crates, not from
    `passkey.rs`; which one was not traced, nor whether the shipped builds do
    the same. Blood's port is worse: it leaves the key itself.
-5. **The Blood JSON reader refuses what serde reads** (case 85670) in
-   `blood/sjson` and every other package's copy of it. Only stored or
-   received JSON with invalid UTF-8 in a member no version knows is affected,
-   but the rule is that nothing stored may be read differently. The fix is
-   `harness-passkey/sjson-passed-over.patch`; whoever owns `blood/sjson` can
-   apply it there, and then the patch step in `sync-copies.sh` goes away.
-
 ## Fitness
 
 Inside the experiment it answers as the Rust does in every case tried, on two

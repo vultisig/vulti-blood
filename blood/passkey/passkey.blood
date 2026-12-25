@@ -519,7 +519,8 @@ pub fn base64url(data: [u8]) -> str {
 
 // ------------------------------------------------------------------- JSON
 
-/// A passkey from its JSON, or `.None` where `serde_json::from_str` fails.
+/// A passkey from its JSON, or `.None` where `serde_json::from_slice` fails, as
+/// the core reads stored entries. (passkey.rs itself reads JSON in its tests only.)
 pub fn parse(json: [u8]) -> Option<passkey.entry.Passkey> {
     let doc = passkey.sjson.Doc.parse(json, passkey.sjson.Limits {})?
     passkey.entry.Passkey.from_json(doc.root())
