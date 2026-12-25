@@ -116,6 +116,16 @@ fn an_abandoned_handshake_leaves_no_copy_of_the_codes_secret() {
 }
 
 #[test]
+fn the_code_shown_is_wiped_with_its_session() {
+    let (init, _, secret) = pair();
+    // The secret as the code spells it; its first half fills N.
+    let text: String = secret[..N / 2].iter().map(|b| format!("{b:02X}")).collect();
+    assert!(init.qr().contains(&text));
+    let text: &[u8; N] = text.as_bytes().try_into().unwrap();
+    assert_eq!(freed_with(text, || drop(init)), 0);
+}
+
+#[test]
 fn a_finished_handshake_leaves_no_copy_of_the_codes_secret() {
     let (init, resp, secret) = pair();
     let mut finish = Vec::new();

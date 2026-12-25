@@ -22,7 +22,7 @@ use vulti_core::rng::OsRng;
 use vulti_core::sharing::{self, DealerSecret, Dealing, PublicShares};
 use vulti_core::unlock::PartialUnlock;
 use vulti_core::{activity, pq_share, ssh, vault, Ed25519, PublicKey};
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 uniffi::setup_scaffolding!();
 
@@ -6669,7 +6669,7 @@ pub fn read_offer(qr: String) -> Result<OfferInfo> {
 #[derive(uniffi::Object)]
 pub struct SessionInitiator {
     identity: Arc<dyn IdentityKeyProvider>,
-    qr: String,
+    qr: Zeroizing<String>,
     /// Boxed, as `take` leaves what it moves: here only a pointer.
     inner: Mutex<Option<Box<pairing::Initiator>>>,
 }
@@ -6696,14 +6696,14 @@ impl SessionInitiator {
         )?;
         Ok(Arc::new(Self {
             identity,
-            qr: inner.offer().to_qr(),
+            qr: Zeroizing::new(inner.offer().to_qr()),
             inner: Mutex::new(Some(Box::new(inner))),
         }))
     }
 
     /// Text to render as a QR code. Show it once and discard it.
     pub fn qr(&self) -> String {
-        self.qr.clone()
+        String::clone(&self.qr)
     }
 
     /// Process the other device's response. `allowed_peers` is the pinned
