@@ -58,10 +58,12 @@ int32_t vb_code_import_export(const uint8_t *data, size_t data_len,
  *   itself wrote them: trusted, so a caller must not pass an entry serde
  *   would refuse. The port reads id, host, username, deleted, file, item and
  *   totp (all but alone) and does not check the other fields.
- * `roots`: list opt str, one for each entry: quick::normalize_host(host);
- *   then list opt str, one for each code: quick::normalize_host(issuer).
- *   None where it fails. PASSED IN, not ported: normalize_host needs the
- *   Public Suffix List. The caller gives the issuer's root for every code;
+ * `roots`: list opt str, one for each entry: sites::site_of_login(host);
+ *   then list opt str, one for each code: sites::normalize_host(issuer).
+ *   None where there is none. They are two rules: a stored host loses every
+ *   dot at its end ("bank.com.." is bank.com), an issuer one, so that
+ *   "bank.com.." is no site. PASSED IN, not ported: both need the Public
+ *   Suffix List. The caller gives the issuer's root for every code;
  *   whether the issuer is a site at all is decided inside.
  * `codes`: list totp.
  *

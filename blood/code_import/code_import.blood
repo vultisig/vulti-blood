@@ -763,10 +763,7 @@ fn read_aegis(db: code_import.sjson.Val, header: code_import.sjson.Val, mut out:
     if !entries.is_array() { fail .NotCodeExport }
     let it = entries.elems()
     while it.next(entries) is .Some(e) {
-        let m = members_of(e, true, AEGIS)
-        let said = match m[3] { .Some(info) => aegis_said(m, info, true), .None => aegis_said(m, e, false) }
-        defer said.zeroize()
-        said.read(mut out)?
+        aegis_entry(e, mut out)?
     }
 }
 
@@ -811,10 +808,7 @@ fn read_two_fas(json: code_import.sjson.Val, mut out: Codes) fails { Error } {
     if !is_list { fail .NotCodeExport }
     let it = list.elems()
     while it.next(list) is .Some(s) {
-        let m = members_of(s, true, SERVICE)
-        let said = match m[2] { .Some(otp) => service_said(m, otp, true), .None => service_said(m, s, false) }
-        defer said.zeroize()
-        said.read(mut out)?
+        service_entry(s, mut out)?
     }
 }
 
@@ -962,7 +956,7 @@ fn read_link(link: view str, mut out: Codes) fails { Error } {
 
 /// The code's site key and a looser name key, both lowercase. An issuer
 /// with a dot is a site ("github.com"); otherwise it is a name ("GitHub",
-/// "Amazon Web Services"). `root` is `quick::normalize_host` of the issuer,
+/// "Amazon Web Services"). `root` is `sites::normalize_host` of the issuer,
 /// from the caller: it takes the Public Suffix List.
 fn issuer_keys(issuer: str, root: Option<str>) -> (Option<str>, str) {
     let i = code_import.text.trim(issuer)
@@ -990,7 +984,7 @@ struct Site {
     names: Vec<str> = []
 }
 
-/// `host_root` is `quick::normalize_host` of the host, from the caller.
+/// `host_root` is `sites::site_of_login` of the host, from the caller.
 fn Site.of(host: str, host_root: Option<str>) -> Site {
     let .Some(root) = host_root else { return Site { root: .None } }
     let site = Site { root: .Some(root.clone()) }
@@ -1115,8 +1109,8 @@ fn makes(t: Totp) -> Option<Totp> {
 ///
 /// Two codes are never put on one login: the second goes to the user.
 ///
-/// `host_roots` and `issuer_roots`: `quick::normalize_host` of each entry's
-/// host and each code's issuer, `.None` where it fails.
+/// `host_roots`: `sites::site_of_login` of each entry's host; `issuer_roots`:
+/// `sites::normalize_host` of each code's issuer, `.None` where it fails.
 pub fn plan(entries: [Entry], host_roots: [Option<str>], codes: [Totp], issuer_roots: [Option<str>]) -> Vec<Placement> {
     let fits = Fits.of(codes, issuer_roots)
     let logins: Vec<Login> = []
@@ -1203,4 +1197,18 @@ fn place(
     let ids: Vec<str> = Vec.with_capacity(fits.len())
     for i in fits { ids.push(entries[logins[i].entry].id.clone()) }
     .Place(ids)
+}
+
+fn aegis_entry(e: code_import.sjson.Val, mut out: Codes) fails { Error } {
+    let m = members_of(e, true, AEGIS)
+    let said = match m[3] { .Some(info) => aegis_said(m, info, true), .None => aegis_said(m, e, false) }
+    defer said.zeroize()
+    said.read(mut out)?
+}
+
+fn service_entry(s: code_import.sjson.Val, mut out: Codes) fails { Error } {
+    let m = members_of(s, true, SERVICE)
+    let said = match m[2] { .Some(otp) => service_said(m, otp, true), .None => service_said(m, s, false) }
+    defer said.zeroize()
+    said.read(mut out)?
 }

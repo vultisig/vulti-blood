@@ -73,7 +73,7 @@ fn blood_agrees_on_random_cases() {
     let mut seen: BTreeMap<(&str, &str), usize> = BTreeMap::new();
     let (mut damaged, mut panics) = (0, 0);
     for i in 0..n as usize {
-        let (c, d) = gen::case(&mut r);
+        let (c, d) = gen::any_case(&mut r);
         damaged += d as usize;
         let Ok(want) = catch_unwind(AssertUnwindSafe(|| Reference.call(&c))) else {
             panics += 1;
@@ -91,6 +91,37 @@ fn blood_agrees_on_random_cases() {
     println!("seed {seed}: {n} cases, {damaged} damaged, {panics} reference panics\n{}{seen:?}", t.report());
     assert_eq!(panics, 0);
     t.assert_clean();
+}
+
+/// The roots are the caller's to work out, and it matters how: with the rule
+/// of 6fa515bb (`released_site` is that one), or with `normalize_host` for a
+/// login's host, `plan` in Blood answers otherwise than the Rust. So the cases
+/// reach what changed.
+#[test]
+fn other_rules_for_the_roots_give_other_answers() {
+    use vulti_core::sites::{released_site, site_of_login};
+    let Some(b) = Blood::load() else { return };
+    let mut r = Rng::new(env("VB_DIFF_SEED", 1));
+    let fixed = gen::site_edges().into_iter().map(|(_, e, c)| (e, c));
+    let random: Vec<_> = (0..env("VB_DIFF_CASES", 5000) / 6).map(|_| gen::plan_sites(&mut r)).collect();
+    let mut differ = [[0usize; 4]; 2];
+    let mut n = [0; 2];
+    for (kind, (e, c)) in fixed.map(|x| (0, x)).chain(random.into_iter().map(|x| (1, x))) {
+        n[kind] += 1;
+        let rules: [(gen::Rule, gen::Rule); 4] =
+            [(site_of_login, gen::any_host), (gen::any_host, gen::any_host), (site_of_login, released_site), (released_site, released_site)];
+        for (i, (login, issuer)) in rules.into_iter().enumerate() {
+            let case = gen::plan_with(&e, &c, login, issuer);
+            differ[kind][i] += (b.call(&case) != Reference.call(&case)) as usize;
+            assert!(b.trap().is_none());
+        }
+    }
+    for (kind, name) in ["fixed", "random"].iter().enumerate() {
+        let [now, hosts, issuers, both] = differ[kind];
+        println!("{name}, {} vaults: {now} differ by the rules of now; by normalize_host for logins {hosts}; by 6fa515bb's rule for issuers {issuers}, for both {both}", n[kind]);
+        assert_eq!(now, 0);
+        assert!(hosts > 0 && issuers > 0 && both > 0);
+    }
 }
 
 #[test]

@@ -38,3 +38,7 @@ All runs below are with that change.
 Two broken copies were missed at first (`wide-letters-are-capitals`, `plain-json-writes-a-quote`); three cases were added for them.
 
 **Not checked.** Whoever calls `plan` in an app: no caller outside the harness and bindgen's tests was found. No timing. **OWNER:** nothing.
+
+## Run again by the lead
+
+Seed 79, on both back ends, every test of the harness: 0 mismatches, 0 traps.

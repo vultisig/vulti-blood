@@ -5,7 +5,7 @@
 use vb_code_import::{blood::Blood, Case, Seam};
 use vb_kit::Rng;
 use vulti_core::code_import::parse_export;
-use vulti_core_totp::totp::parse_otpauth;
+use vulti_core::totp::parse_otpauth;
 
 fn key(r: &mut Rng) -> String {
     let usual: Vec<char> = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567abcdefghijklmnopqrstuvwxyz".chars().collect();

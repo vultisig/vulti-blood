@@ -3,7 +3,7 @@
 
 use crate::{reference::put_totps, Case};
 use vb_kit::{Frame, Rng};
-use vulti_core::quick::normalize_host;
+use vulti_core::sites::{normalize_host, site_of_login};
 use vulti_core::totp::{Algorithm, Totp};
 use vulti_core::vault::Entry;
 
@@ -586,20 +586,35 @@ fn entry(r: &mut Rng, i: usize) -> Entry {
     e
 }
 
-/// A plan call as a real caller makes it, with the roots worked out.
+/// A plan call as a real caller makes it, with the roots worked out: a
+/// login's site as the vault's hosts are read (`site_of_login`), an issuer's
+/// as any host is (`normalize_host`).
 pub fn plan_case(entries: &[Entry], codes: &[Totp]) -> Case {
+    plan_with(entries, codes, site_of_login, any_host)
+}
+
+/// The rule for an issuer.
+pub fn any_host(h: &str) -> Option<String> {
+    normalize_host(h).ok()
+}
+
+/// What works a site out of a host.
+pub type Rule = fn(&str) -> Option<String>;
+
+/// [`plan_case`] with other rules for the logins' sites and the issuers'.
+pub fn plan_with(entries: &[Entry], codes: &[Totp], login: Rule, issuer: Rule) -> Case {
     let mut roots = Frame::new();
-    let mut put = |n: usize, it: &mut dyn Iterator<Item = &String>| {
-        roots.count(n as u32);
-        for h in it {
-            match normalize_host(h) {
-                Ok(root) => roots.u8(1).str(&root),
-                Err(_) => roots.u8(0),
+    let mut put = |list: Vec<Option<String>>| {
+        roots.count(list.len() as u32);
+        for root in list {
+            match root {
+                Some(root) => roots.u8(1).str(&root),
+                None => roots.u8(0),
             };
         }
     };
-    put(entries.len(), &mut entries.iter().map(|e| &e.host));
-    put(codes.len(), &mut codes.iter().map(|c| &c.issuer));
+    put(entries.iter().map(|e| login(&e.host)).collect());
+    put(codes.iter().map(|c| issuer(&c.issuer)).collect());
     let mut c = Frame::new();
     put_totps(&mut c, codes);
     Case::Plan(serde_json::to_vec(entries).unwrap(), roots.into_vec(), c.into_vec())
@@ -609,6 +624,41 @@ fn plan(r: &mut Rng) -> Case {
     let entries: Vec<Entry> = (0..r.below(9) as usize).map(|i| entry(r, i)).collect();
     let codes: Vec<Totp> = (0..r.below(6)).map(|_| totp(r, true)).collect();
     plan_case(&entries, &codes)
+}
+
+/// Hosts and issuers that sites.rs reads otherwise than at 6fa515bb: dots at
+/// the end, a last label that is a number, and names under a domain that gives
+/// each customer one.
+const SITES: [&str; 40] = [
+    "bank.com", "bank.com.", "bank.com..", "www.Bank.com...", "bank.com. .", " bank.com.. ", "login.bank.com..", "bank..com",
+    "acme.okta.com", "beta.okta.com", "a.acme.okta.com", "okta.com", "www.okta.com", "acme.okta.com..", "ACME.okta.com.",
+    "acme.eu.auth0.com", "acme.zendesk.com", "beta.zendesk.com", "bucket.s3.amazonaws.com", "acme.blob.core.windows.net",
+    "10.0.0.1", "10.0.0.01", "10.0.0.1..", "127.1", "127.0.0.1", "0x7f.0.0.1", "0X7F.1", "10.0.0.010", "nas.01", "nas.1", "256.1.1.1",
+    "163", "0x7f", "1.2.3.4.5", "a.0xfffffffff", "a.0x", "localhost..", "[::1]..", "::1", ".",
+];
+/// Issuers that are a name and no site.
+const NAMES: [&str; 12] = ["Bank", "Acme", "Beta", "Okta", "bankcom", "acmeoktacom", "www", "10", "nas", "zendesk", "", "a b.com"];
+
+/// Few logins and codes among [`SITES`], so that they often meet.
+pub fn plan_sites(r: &mut Rng) -> (Vec<Entry>, Vec<Totp>) {
+    let near = |r: &mut Rng, at: usize| {
+        let i = if r.chance(2, 3) { (at + r.below(8) as usize) % SITES.len() } else { r.below(SITES.len() as u64) as usize };
+        SITES[i].to_string()
+    };
+    let at = r.below(SITES.len() as u64) as usize;
+    let mut entries = Vec::new();
+    for i in 0..1 + r.below(5) as usize {
+        let mut e = entry(r, i);
+        e.host = near(r, at);
+        entries.push(e);
+    }
+    let mut codes = Vec::new();
+    for _ in 0..1 + r.below(4) {
+        let mut t = totp(r, true);
+        t.issuer = if r.chance(1, 3) { (*r.pick(&NAMES)).into() } else { near(r, at) };
+        codes.push(t);
+    }
+    (entries, codes)
 }
 
 /// The frames of a plan call cut or changed; the entries stay as serde
@@ -630,6 +680,16 @@ fn damaged_plan(r: &mut Rng) -> Case {
 }
 
 // ------------------------------------------------------------------ cases
+
+/// [`case`], and one in six a plan of [`plan_sites`]. Apart from it, so that
+/// the random cases of the vectors stay what they were.
+pub fn any_case(r: &mut Rng) -> (Case, bool) {
+    if r.chance(1, 6) {
+        let (entries, codes) = plan_sites(r);
+        return (plan_case(&entries, &codes), false);
+    }
+    case(r)
+}
 
 /// One random case, and whether it was damaged on purpose (three in four).
 pub fn case(r: &mut Rng) -> (Case, bool) {
@@ -1114,6 +1174,53 @@ fn plan_edges() -> Vec<(String, Case)> {
     let hosts = ["aws.amazon.com.", "aws.amazon.com", ".amazon.com"];
     let entries: Vec<Entry> = hosts.iter().map(|h| login(h, h, "jo")).collect();
     out.push(("plan: a host with a dot at its end".into(), plan_case(&entries, &[code("AWS", "x")])));
+    // A quote and a backslash stay escapes when the escapes of a file that does
+    // not parse as it stands are written out.
+    for c in ["\\u0022", "\\u005c"] {
+        let text = format!("{{\"services\":[{{\"secret\":\"GEZD\\u004\\u0031\",\"name\":\"a{c}b\",\"otp\":{{}}}}]}}");
+        out.push((format!("an escape cut short, and {c} in a name"), Case::Export(text.into_bytes())));
+    }
+    // A name of letters past ASCII, eight bytes at a time, beside the secret.
+    out.push(("a counter's code whose name of wide letters holds its secret".into(),
+        Case::Export("otpauth://hotp/ÁÉÍÓÁÉÍÓ gezdgnbvgy3tqojq:bob?secret=GEZDGNBVGY3TQOJQ".as_bytes().to_vec())));
+    out.extend(site_edges().into_iter().map(|(name, e, c)| (name, plan_case(&e, &c))));
+    out
+}
+
+/// A login's site and an issuer's, where the rules at 3f6bfc16 and at
+/// 6fa515bb differ, and where the two rules at 3f6bfc16 do.
+pub fn site_edges() -> Vec<(String, Vec<Entry>, Vec<Totp>)> {
+    let mut out = Vec::new();
+    for (host, issuer) in [
+        // Every dot is dropped from a stored host, and one from an issuer.
+        ("bank.com..", "bank.com"),
+        ("bank.com..", "Bank"),
+        ("login.bank.com...", "Login"),
+        ("bank.com", "bank.com."),
+        ("bank.com", "bank.com.."),
+        ("bank.com. .", "bank.com"),
+        ("bank.com..", "bank.com.."),
+        // Each customer's name is a site.
+        ("acme.okta.com", "acme.okta.com"),
+        ("acme.okta.com", "beta.okta.com"),
+        ("acme.okta.com", "okta.com"),
+        ("acme.okta.com", "Okta"),
+        ("acme.okta.com", "Acme"),
+        ("a.acme.okta.com", "acme.okta.com"),
+        ("www.okta.com", "okta.com"),
+        // Addresses as browsers read them.
+        ("10.0.0.01", "10.0.0.1"),
+        ("127.1", "127.0.0.1"),
+        ("127.0.0.1", "0x7f.0.0.1"),
+        ("nas.01", "nas.1"),
+        ("nas.01", "Nas"),
+        ("256.1.1.1", "256.1.1.1"),
+        ("163", "163"),
+    ] {
+        let login = |id: &str, username: &str| Entry { id: id.into(), host: host.into(), username: username.into(), ..Entry::default() };
+        let code = |account: &str| Totp::from_secret("GEZDGNBVGY3TQOJQ", issuer, account).unwrap();
+        out.push((format!("plan: a login of {host:?}, a code of {issuer:?}"), vec![login("1", "jo")], vec![code("jo"), code("")]));
+    }
     out
 }
 

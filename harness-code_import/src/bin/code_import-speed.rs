@@ -4,7 +4,7 @@ use std::{hint::black_box, time::Instant};
 use vb_code_import::{gen, reference::read_totps, Case};
 use vb_kit::speed::{blood, lib, many, row};
 use vulti_core::code_import::{parse_export, parse_migration, plan, Codes, Placement};
-use vulti_core::{quick::normalize_host, totp::Totp, vault::Entry};
+use vulti_core::{sites::{normalize_host, site_of_login}, totp::Totp, vault::Entry};
 use zeroize::Zeroize;
 
 type Codes1 = unsafe extern "C" fn(i64, u64, *const u8, usize, *mut u8, usize) -> u64;
@@ -45,7 +45,7 @@ fn main() {
                 // Blood's gets them from its caller, so what the caller does is
                 // added to Blood's time.
                 let roots = || {
-                    let hosts = entries.iter().map(|e| normalize_host(black_box(&e.host)).ok());
+                    let hosts = entries.iter().map(|e| site_of_login(black_box(&e.host)));
                     let live = entries.iter().map(|e| !e.deleted && e.file.is_none() && e.item.is_none() && !e.host.is_empty());
                     let hosts = hosts.zip(live).filter(|(_, l)| *l).filter(|(h, _)| h.is_some()).count();
                     let site = |t: &&Totp| t.issuer.contains('.') && !t.issuer.contains(' ');

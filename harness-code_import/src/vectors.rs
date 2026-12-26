@@ -28,6 +28,10 @@ pub fn cases() -> Vec<(String, Case)> {
         let (c, damaged) = gen::case(&mut r);
         out.push((format!("random {i}{}", if damaged { ", damaged" } else { "" }), c));
     }
+    for i in 0..200 {
+        let (entries, codes) = gen::plan_sites(&mut r);
+        out.push((format!("random sites {i}"), gen::plan_case(&entries, &codes)));
+    }
     out
 }
 
