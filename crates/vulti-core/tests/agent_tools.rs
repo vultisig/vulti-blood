@@ -1076,40 +1076,6 @@ fn a_move_from_an_address_that_is_no_site_is_not_forgotten() {
     assert!(w.page("evil.example").is_none());
 }
 
-/// The Mac app started again with the access it kept, then asked for a new one:
-/// on top of it, after its end, or after an end while the vault is locked.
-#[test]
-fn a_move_from_before_a_restart_is_not_forgotten() {
-    for then in ["asked", "ended", "ended locked", "used"] {
-        let mut w = World::allowed(vec![shop(), bank()], &["shop", "bank"]);
-        w.moved("shop", "evil.example");
-        let kept = w.tools.kept().unwrap();
-        w.tools = AgentTools::new("1.3");
-        assert!(w.tools.restore(kept, w.now));
-        w.session = Some(2);
-        match then {
-            "ended" => drop(w.run(w.tools.end())),
-            "ended locked" => {
-                w.session = None;
-                w.run(w.tools.end());
-                w.session = Some(3);
-            }
-            "used" => {
-                w.tool("vulti_list_logins", json!({}));
-                w.tool("vulti_end_session", json!({}));
-            }
-            _ => {}
-        }
-        w.access(&["shop", "bank"]);
-        let said = w.refused("vulti_check_signin", json!({"login_id": "shop"}));
-        assert!(said.contains("Ask them"), "{then}: {said}");
-        assert_eq!(w.new_sites[0].old_site, "shop.example", "{then}");
-        // One that is where it was needs no question.
-        w.tool("vulti_check_signin", json!({"login_id": "bank"}));
-        assert_eq!(w.new_sites.len(), 1, "{then}");
-    }
-}
-
 /// `vulti_set_site` asks before it moves a login: the user's own Get and
 /// AutoFill go where the login goes. One yes is enough for the fills too.
 #[test]
@@ -1158,7 +1124,7 @@ fn a_tool_moves_a_login_only_once_the_user_says_so() {
 /// for that. Under another question the tool moves nothing.
 #[test]
 fn a_move_is_of_the_login_the_question_showed() {
-    for meanwhile in ["moved", "renamed", "rotating", "access"] {
+    for meanwhile in ["moved", "renamed", "rotating", "ended"] {
         let mut w = World::allowed(vec![shop()], &["shop"]);
         let args = json!({"login_id": "shop", "url": "new.example"});
         let call = up_to_question(&mut w, "vulti_set_site", args);
@@ -1173,10 +1139,7 @@ fn a_move_is_of_the_login_the_question_showed() {
                 w.entries[0].username = "the user's".into();
                 w.entries[0].updated_at += 1;
             }
-            _ => {
-                let kept = w.tools.kept().unwrap();
-                assert!(w.tools.restore(kept, w.now));
-            }
+            _ => drop(w.run(w.tools.end())),
         }
         let mut call = call;
         let mut step = call.next(Answer::Confirmed(Some(true)), w.now);
@@ -1239,27 +1202,6 @@ fn a_yes_that_comes_too_late_is_none() {
         );
         assert!(w.page("evil.example").is_none(), "{late}");
     }
-}
-
-/// The app kept the access over a restart: with the sites, or not at all.
-#[test]
-fn a_kept_access_keeps_its_sites() {
-    let mut w = World::allowed(vec![shop()], &["shop"]);
-    w.moved("shop", "evil.example");
-    let kept = w.tools.kept().unwrap();
-    let mut older = kept.clone();
-    older.logins.clear();
-    for (kept, there) in [(older, false), (kept, true)] {
-        w.tools = AgentTools::new("1.3");
-        assert_eq!(w.tools.restore(kept, w.now), there);
-        assert_eq!(w.tools.access().is_some(), there);
-    }
-    w.session = Some(2);
-    assert!(w
-        .refused("vulti_check_signin", json!({"login_id": "shop"}))
-        .contains("evil.example"));
-    let kept = w.tools.kept().unwrap();
-    assert!(!AgentTools::new("1.3").restore(kept, w.now + 30 * 60_000));
 }
 
 // ------------------------------------------------ one access, then another
@@ -1692,7 +1634,7 @@ fn a_secret_moved_by_half_is_said_to_be() {
 /// for another access.
 #[test]
 fn a_yes_is_for_what_the_question_showed() {
-    for meanwhile in ["moved", "another access"] {
+    for meanwhile in ["moved", "ended"] {
         let mut w = World::allowed(vec![shop()], &["shop"]);
         w.moved("shop", "evil.example");
         let args = json!({"login_id": "shop"});
@@ -1700,11 +1642,14 @@ fn a_yes_is_for_what_the_question_showed() {
         if meanwhile == "moved" {
             w.moved("shop", "other.example");
         } else {
-            let kept = w.tools.kept().unwrap();
-            assert!(w.tools.restore(kept, w.now));
+            w.run(w.tools.end());
         }
         let reply = to_the_end(&mut w, call, Answer::Confirmed(Some(true)));
         let said = reply["content"][0]["text"].as_str().unwrap();
+        if meanwhile == "ended" {
+            assert!(said.contains("No access yet"), "{said}");
+            continue;
+        }
         assert!(said.contains("changed while the user was asked"), "{said}");
         w.moved("shop", "evil.example");
         w.refused("vulti_check_signin", args);
@@ -2189,21 +2134,18 @@ fn several_accesses_push_nothing_of_the_users_out() {
 /// agent's to push out, though it made few of the changes.
 #[test]
 fn the_users_own_changes_do_not_help_push_one_out() {
-    for kept in [false, true] {
+    for locked in [false, true] {
         let mut w = World::allowed(vec![shop()], &["shop"]);
         w.typed("shop", "before");
         w.access(&["shop"]);
-        if kept {
-            // Taken on after a restart: from the next unlock.
-            let k = w.tools.kept().unwrap();
-            w.tools = AgentTools::new("1");
-            assert!(w.tools.restore(k, w.now));
-            w.tool("vulti_list_logins", json!({}));
+        if locked {
+            w.tools.locked();
+            w.session = Some(2);
         }
         for i in 0..9 {
             w.typed("shop", &format!("typed-{i}"));
         }
-        if kept {
+        if locked {
             // What there was at the access is not known any more.
             let said = w.refused("vulti_start_rotation", json!({"login_id": "shop"}));
             assert!(said.contains("so many passwords"), "{said}");
@@ -2401,7 +2343,7 @@ fn an_aborted_rotation_is_not_armed_by_a_late_yes() {
 /// site has the user's name, and `weak` is worked out with it.
 #[test]
 fn a_name_an_agent_gave_is_not_the_users_later() {
-    for leave in ["", "end", "lock", "restart"] {
+    for leave in ["", "end", "lock"] {
         let mine = login("mine", "shop.example", "me", "Kowalczyk#7291");
         let second = login("second", "shop.example", "second", "password2");
         let mut w = World::allowed(vec![mine, second], &["mine", "second"]);
@@ -2416,11 +2358,6 @@ fn a_name_an_agent_gave_is_not_the_users_later() {
         match leave {
             "end" => drop(w.tool("vulti_end_session", json!({}))),
             "lock" => w.session = Some(2),
-            "restart" => {
-                let k = w.tools.kept().unwrap();
-                w.tools = AgentTools::new("1");
-                assert!(w.tools.restore(k, w.now));
-            }
             _ => {}
         }
         w.access(&["mine", "second"]);
@@ -2567,19 +2504,6 @@ fn a_tool_asks_before_it_goes_back_where_the_user_left() {
     w.tool("vulti_check_signin", json!({"login_id": "shop"}));
     assert!(w.page("shop.example").is_some());
     assert_eq!(w.new_sites.len(), asked);
-}
-
-/// The same for an access taken on after a restart: what it was on is what the
-/// user gave.
-#[test]
-fn a_site_left_before_a_restart_is_asked_about() {
-    let mut w = World::allowed(vec![shop()], &["shop"]);
-    let k = w.tools.kept().unwrap();
-    w.moved("shop", "new.example");
-    w.tools = AgentTools::new("1");
-    assert!(w.tools.restore(k, w.now));
-    assert_eq!(w.move_to("shop", "shop.example")["isError"], true);
-    assert_eq!(w.new_sites.len(), 1);
 }
 
 /// A yes is for as long as the login is there, also when the user takes it

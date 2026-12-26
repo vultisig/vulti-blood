@@ -5,8 +5,7 @@
 // The tools, the access and the rotations are the core's (`agent_tools.rs`):
 // it holds them, with their passwords, and says a step at a time what it needs
 // of the app. Here is only that: the vault read and changed, the user asked, a
-// password made, the access kept over a relaunch. What the agent never gets is
-// a password.
+// password made. What the agent never gets is a password.
 #if os(macOS)
 import Foundation
 import Security
@@ -60,24 +59,21 @@ struct AgentNewSite: Sendable, Equatable, Identifiable {
 /// they said of its sites since. Its password is filled on the sites it had
 /// then, and on a new one once the user has said yes to it: the agent, or a
 /// page it read, can move a login to any address (vulti_set_site).
-struct AgentAllowed: Sendable, Equatable, Codable {
+struct AgentAllowed: Sendable, Equatable {
     var site: String
     var username: String
     var sites: Set<String>
     var confirmed: Set<String> = []
     var refused: Set<String> = []
-    /// Questions about its sites that the user closed or said no to. Not kept
-    /// over a relaunch: what is kept is as it was.
+    /// Questions about its sites that the user closed or said no to.
     var asked = 0
     /// The sites it is on as the tools know it (nil: not looked at yet), and
     /// those the user has taken it off since: a tool asks before it goes back
-    /// there. Not kept over a relaunch.
+    /// there.
     var at: Set<String>?
     var left: Set<String> = []
-    /// Changes of its password by an agent. Not kept over a relaunch.
+    /// Changes of its password by an agent.
     var changed = 0
-
-    private enum CodingKeys: String, CodingKey { case site, username, sites, confirmed, refused }
 
     func mayFill(on site: String) -> Bool { !left.contains(site) && (sites.contains(site) || confirmed.contains(site)) }
 
@@ -254,20 +250,10 @@ actor AgentRotations {
         let until: Date
     }
 
-    /// Where the grant is kept so a relaunch (an update) does not end it:
-    /// the app's own keychain, which only this app reads or writes.
+    /// Where earlier versions kept the grant over a relaunch, in the app's
+    /// own keychain. The grant ends with the app now: the counts and what else
+    /// the tools remember of it do.
     static let keptAccount = "agent-grant"
-
-    private struct Kept: Codable {
-        let ids: [String]
-        let until: Double
-        let vault: Data
-        /// Entries this grant's agent made.
-        var made: [String]? = nil
-        /// The logins as the user allowed them; nil from a version that
-        /// did not keep them.
-        var logins: [String: AgentAllowed]? = nil
-    }
 
     private let session: @Sendable () async -> VaultSession?
     private let approve: @Sendable (AgentAsk) async -> AgentChoice?
@@ -276,7 +262,6 @@ actor AgentRotations {
     private let clock: @Sendable () -> Date
     /// Told when the grant starts or ends (the app's banner).
     private let changed: @Sendable (Grant?) -> Void
-    private let keep: SecretStore?
     private let tools: AgentTools
     private let turns: Turns
     private let before: AgentRotationsBefore?
@@ -296,19 +281,11 @@ actor AgentRotations {
         self.confirm = confirm
         self.clock = clock
         self.changed = changed
-        self.keep = keep
         tools = AgentTools(version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")
         before = RustCore.agent ? nil
-            : AgentRotationsBefore(session: session, approve: approve, confirm: confirm, clock: clock, keep: keep,
+            : AgentRotationsBefore(session: session, approve: approve, confirm: confirm, clock: clock,
                                    changed: { g in changed(g.map { Grant(ids: $0.ids, until: $0.until) }) })
-        // A grant from before a relaunch carries on at the next unlock of its vault.
-        guard RustCore.agent, let data = keep?.get(Self.keptAccount) else { return }
-        if let k = try? JSONDecoder().decode(Kept.self, from: data), tools.restore(kept: Self.core(k), now: Self.millis(clock())) {
-            _ = tools.takeChanged()
-            changed(Self.grant(tools))
-        } else {
-            keep?.delete(Self.keptAccount)
-        }
+        keep?.delete(Self.keptAccount)
     }
 
     var grant: Grant? {
@@ -423,14 +400,9 @@ actor AgentRotations {
                    changeUrl: l.startUrl, secondFactor: l.secondFactor, label: l.label, notes: l.notes)
     }
 
-    /// The banner, and the access kept, when it changed.
+    /// The banner, when the access changed.
     private func tell() {
         guard tools.takeChanged() else { return }
-        if let k = tools.kept(), let data = try? JSONEncoder().encode(Self.kept(k)) {
-            try? keep?.set(Self.keptAccount, data)
-        } else {
-            keep?.delete(Self.keptAccount)
-        }
         changed(Self.grant(tools))
     }
 
@@ -441,21 +413,6 @@ actor AgentRotations {
     /// Unix milliseconds.
     private static func millis(_ d: Date) -> UInt64 {
         UInt64(max(0, (d.timeIntervalSince1970 * 1000).rounded(.down)))
-    }
-
-    private static func kept(_ k: AgentToolKept) -> Kept {
-        let logins = k.logins.map {
-            ($0.id, AgentAllowed(site: $0.site, username: $0.username, sites: Set($0.sites), confirmed: Set($0.confirmed), refused: Set($0.refused)))
-        }
-        return Kept(ids: k.logins.map(\.id).sorted(), until: Double(k.until) / 1000, vault: k.vault, made: k.made,
-                    logins: Dictionary(logins, uniquingKeysWith: { a, _ in a }))
-    }
-
-    private static func core(_ k: Kept) -> AgentToolKept {
-        let logins = (k.logins ?? [:]).map { id, a in
-            AgentToolKeptLogin(id: id, site: a.site, username: a.username, sites: a.sites.sorted(), confirmed: a.confirmed.sorted(), refused: a.refused.sorted())
-        }
-        return AgentToolKept(until: millis(Date(timeIntervalSince1970: k.until)), vault: k.vault, made: k.made ?? [], logins: logins)
     }
 }
 #endif

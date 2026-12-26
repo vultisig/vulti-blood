@@ -224,41 +224,17 @@ impl AgentTools {
         self.0.take_changed()
     }
 
+    // An access ends with the app, and nothing of it is kept: the two below do
+    // nothing, and go when the bindings are next made.
     pub fn kept(&self) -> Option<AgentToolKept> {
-        let login = |l: tools::KeptLogin| AgentToolKeptLogin {
-            id: l.id,
-            site: l.site,
-            username: l.username,
-            sites: l.sites,
-            confirmed: l.confirmed,
-            refused: l.refused,
-        };
-        self.0.kept().map(|k| AgentToolKept {
-            until: k.until,
-            vault: k.vault,
-            made: k.made,
-            logins: k.logins.into_iter().map(login).collect(),
-        })
+        None
     }
 
     /// Takes on an access kept before a restart; `false` when it is over, or
     /// from a version that did not keep the logins' sites.
     pub fn restore(&self, kept: AgentToolKept, now: u64) -> bool {
-        let login = |l: AgentToolKeptLogin| tools::KeptLogin {
-            id: l.id,
-            site: l.site,
-            username: l.username,
-            sites: l.sites,
-            confirmed: l.confirmed,
-            refused: l.refused,
-        };
-        let kept = tools::Kept {
-            until: kept.until,
-            vault: kept.vault,
-            made: kept.made,
-            logins: kept.logins.into_iter().map(login).collect(),
-        };
-        self.0.restore(kept, now)
+        let _ = (kept, now);
+        false
     }
 }
 
@@ -748,8 +724,91 @@ mod tests {
         assert!(frame.contains("shop.example") && !frame.contains("password1"));
         assert!(agent.take_changed() && !agent.take_changed());
         assert_eq!(agent.access().unwrap().ids, ["id"]);
-        let kept = agent.kept().unwrap();
-        assert_eq!(kept.logins[0].sites, ["shop.example"]);
-        assert!(AgentTools::new("1".into()).restore(kept, 1_700_000_000_000));
+    }
+
+    /// Three changes of a password are for one access, on one yes: the app
+    /// started again gives no more, as the access is over then. (Before, the
+    /// Mac app kept it, and the count began anew each time.)
+    #[test]
+    fn an_access_ends_with_the_app() {
+        let now = 1_700_000_000_000;
+        let mut login = vulti_core::vault::Entry {
+            id: "id".into(),
+            host: "shop.example".into(),
+            username: "me".into(),
+            password: "the user's".into(),
+            ..Default::default()
+        };
+        let mut agent = AgentTools::new("1".into());
+        let (mut asked, mut changes, mut unlock) = (0, 0, 1);
+        let mut run = |agent: &AgentTools, unlock: u64, name: &str, args: &str| {
+            let new = format!("typed-{changes}");
+            let frame = format!(
+                r#"{{"id":1,"method":"tools/call","params":{{"name":"{name}","arguments":{args}}}}}"#
+            );
+            let call = agent.frame(Wiped(frame.into_bytes()));
+            let mut answer = AgentAnswer::Done;
+            loop {
+                answer = match call.next(Wiped(answer), now).0 {
+                    AgentStep::Read => AgentAnswer::Vault {
+                        session: unlock,
+                        vault: vec![1],
+                        entries: vec![login.clone().into()],
+                        pending: vec![PendingSave {
+                            record: "r".into(),
+                            host: login.host.clone(),
+                            username: login.username.clone(),
+                            password: new.clone(),
+                            notes: String::new(),
+                            edit_of: None,
+                            second_factor: None,
+                            keeps_password: false,
+                            saved_at: 1,
+                            matches: vec!["id".into()],
+                            retire: false,
+                            changes: Vec::new(),
+                            note_line: String::new(),
+                            item: None,
+                            agent_change: false,
+                        }],
+                    },
+                    AgentStep::Ask { .. } => {
+                        asked += 1;
+                        AgentAnswer::Choice {
+                            ids: vec!["id".into()],
+                            minutes: 10_080,
+                        }
+                    }
+                    AgentStep::Resolve { .. } => {
+                        let was = login.clone();
+                        login.password.clone_from(&new);
+                        login.updated_at += 1;
+                        login.carry_password_history(&was, 1_700_000_000 + changes);
+                        changes += 1;
+                        AgentAnswer::Done
+                    }
+                    AgentStep::Reply { frame } => break String::from_utf8(frame).unwrap(),
+                    _ => panic!("no other step"),
+                };
+            }
+        };
+        run(&agent, unlock, "vulti_request_access", r#"{"reason":"x"}"#);
+        let mut said = String::new();
+        for _ in 0..4 {
+            for _ in 0..3 {
+                let keep = r#"{"pending_id":"r","action":"keep"}"#;
+                said = run(&agent, unlock, "vulti_settle_pending", keep);
+            }
+            // As the Mac app does.
+            let kept = agent.kept();
+            agent = AgentTools::new("2".into());
+            if let Some(kept) = kept {
+                agent.restore(kept, now);
+            }
+            unlock += 1;
+        }
+        assert_eq!((asked, changes), (1, 3));
+        assert!(said.contains("No access yet"), "{said}");
+        assert!(agent.access().is_none());
     }
 }

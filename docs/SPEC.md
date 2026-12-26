@@ -2649,14 +2649,12 @@ holds, idle time does not lock the app, so an agent can work unattended for
 the time the user gave; every other lock (by hand, and on the Mac the
 computer sleeping, the screen locking or the window closing) still locks.
 
-**A relaunch (Mac).** The grant (its logins, its end and its vault) is
-kept, with the sites its logins had, in the app's own keychain item (`agent-grant`, data-protection
-keychain, this device only), which no other program can read or write,
-and taken back at launch as a paused grant: the next unlock of the same
-vault carries it on, as after a lock, so an update does not cost the user
-a fresh grant. End, `vulti_end_session`, its time and another vault
-delete it. Windows and Linux keep no grant across a relaunch: their
-secret store is a per-user file other programs could write.
+**A relaunch.** The grant ends with the app, on every platform: the agent is
+told that it has no access yet, and asks again. What the tools remember of a
+grant (how often a login's password was changed, the passwords its history had,
+what the user was asked) is in memory only, and a grant that outlived it began
+each of these anew. Earlier versions of the Mac app kept one in its keychain
+(`agent-grant`): it is deleted at launch, and nothing is taken from it.
 
 **New tools reach a running agent.** `initialize` says
 `tools.listChanged: true`. The helper (vulti-mcp, vulti-relay mcp) counts
@@ -2706,11 +2704,10 @@ or check asks; the login's other sites are filled meanwhile. After the
 answer the access, the rotation and the login's sites are looked at again.
 An access asked for again after a tool moved a login still knows the sites
 the user had, for as long as the app runs: also when the login was moved
-while the access sheet was up, from an address that is no site of its own
-(one with a port), or before a relaunch that kept the grant. A site they
-said yes to, with the login still on it, is one of them. The Mac keeps the sites with
-the grant (above); a kept grant without them (an older version's) is not
-taken on, and the agent asks again.
+while the access sheet was up, or from an address that is no site of its own
+(one with a port). A site they said yes to, with the login still on it, is one
+of them. After a relaunch the user is shown the login as it is, and what they
+allow is that.
 
 **One call at a time.** Each agent has a connection of its own, and all of
 them share the one access. A tool that edits saves the whole login as it

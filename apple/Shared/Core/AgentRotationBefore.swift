@@ -107,26 +107,10 @@ actor AgentRotationsBefore {
         /// unlocked ends it.
         let vault: Data
         /// The unlock it is working in; a lock pauses it, and the next
-        /// unlock of the same vault takes it on. nil: kept from before the
-        /// app last quit, waiting for that unlock.
-        var session: ObjectIdentifier?
+        /// unlock of the same vault takes it on.
+        var session: ObjectIdentifier
         /// Another number for each access given.
         var number = 0
-    }
-
-    /// Where the grant is kept so a relaunch (an update) does not end it:
-    /// the app's own keychain, which only this app reads or writes.
-    static let keptAccount = "agent-grant"
-
-    private struct Kept: Codable {
-        let ids: [String]
-        let until: Double
-        let vault: Data
-        /// Entries this grant's agent made (vulti_move_secret, vulti_convert).
-        var made: [String]? = nil
-        /// The logins as the user allowed them; nil from a version that
-        /// did not keep them.
-        var logins: [String: AgentAllowed]? = nil
     }
 
     static let armSeconds: TimeInterval = 120
@@ -153,7 +137,6 @@ actor AgentRotationsBefore {
     private let clock: @Sendable () -> Date
     /// Told when the grant starts or ends (the app's banner).
     private let changed: @Sendable (Grant?) -> Void
-    private let keep: SecretStore?
     private(set) var grant: Grant?
     private var rotations: [String: Rotation] = [:]
     /// Entries this grant's agent made: it may retire them (a mistake).
@@ -189,34 +172,12 @@ actor AgentRotationsBefore {
          approve: @escaping @Sendable (AgentAsk) async -> AgentChoice?,
          confirm: @escaping @Sendable (AgentNewSite) async -> Bool?,
          clock: @escaping @Sendable () -> Date = { Date() },
-         keep: SecretStore? = nil,
          changed: @escaping @Sendable (Grant?) -> Void = { _ in }) {
         self.session = session
         self.approve = approve
         self.confirm = confirm
         self.clock = clock
         self.changed = changed
-        self.keep = keep
-        // A grant from before a relaunch carries on at the next unlock of its vault.
-        if let data = keep?.get(Self.keptAccount), let k = try? JSONDecoder().decode(Kept.self, from: data) {
-            let until = Date(timeIntervalSince1970: k.until)
-            // Without the sites the logins had there is no telling a new one.
-            if clock() < until, let logins = k.logins, !logins.isEmpty {
-                let g = Grant(logins: logins, until: until, vault: k.vault, session: nil)
-                grant = g
-                made = Set(k.made ?? [])
-                changed(g)
-            } else {
-                keep?.delete(Self.keptAccount)
-            }
-        }
-    }
-
-    private func store(_ g: Grant?) {
-        guard let keep else { return }
-        guard let g else { keep.delete(Self.keptAccount); return }
-        let k = Kept(ids: g.ids.sorted(), until: g.until.timeIntervalSince1970, vault: g.vault, made: made.sorted(), logins: g.logins)
-        if let data = try? JSONEncoder().encode(k) { try? keep.set(Self.keptAccount, data) }
     }
 
     // MARK: grant
@@ -242,7 +203,6 @@ actor AgentRotationsBefore {
         let minutes = min(max(choice.minutes, 1), Self.maxMinutes)
         let picked = choice.ids.intersection(all.map(\.id))
         // As the user saw them: before the question, not after it.
-        recallMoves(s.stored.vaultPublicKey == grant?.vault ? after : nil)
         keepPast(entries.filter { picked.contains($0.id) }, after)
         var logins: [String: AgentAllowed] = [:]
         for e in entries where picked.contains(e.id) { logins[e.id] = allow(e, after: after.first { $0.id == e.id && !$0.deleted }) }
@@ -256,7 +216,6 @@ actor AgentRotationsBefore {
         given = g.number
         grant = g
         made = []
-        store(g)
         changed(g)
         for r in over where r.open && !r.siteMayHaveIt { await throwAway(r.record, in: s) }
         return (all.filter { g.ids.contains($0.id) }, g.until)
@@ -268,16 +227,13 @@ actor AgentRotationsBefore {
     func end() async {
         guard grant != nil || !rotations.isEmpty else { return }
         let s = await session()
-        let entries = await s?.contents.entries
         // Nothing waits from here until all is ended: a page that asks while
         // the saves are thrown away gets nothing.
-        recallMoves(s?.stored.vaultPublicKey == grant?.vault ? entries : nil)
         let away = endUnfilled()
         grant = nil
         rotations = [:]
         made = []
         forgetPasswords()
-        store(nil)
         changed(nil)
         if let s { for record in away { await throwAway(record, in: s) } }
     }
@@ -309,7 +265,6 @@ actor AgentRotationsBefore {
         guard var a = grant?.logins[login] else { return }
         change(&a)
         grant?.logins[login] = a
-        store(grant)
     }
 
     /// The logins as they are now, but while a tool moves one.
@@ -354,23 +309,6 @@ actor AgentRotationsBefore {
     /// Whether `e` is where the user had it.
     private static func had(_ a: AgentAllowed, _ e: Entry) -> Bool {
         e.host == a.site || Sites.ofLogin(e.host).map(a.sites.contains) == true
-    }
-
-    /// A grant taken on from before the app was started comes without what
-    /// was remembered in it: the logins that are not where it has them in
-    /// `entries` (of the vault it is for), or all of them when that is nil.
-    private func recallMoves(_ entries: [Entry]?) {
-        guard let g = grant, g.session == nil else { return }
-        for (id, a) in g.logins where named[id] == nil {
-            if let e = entries?.first(where: { $0.id == id && !$0.deleted }), e.username != a.username { named[id] = (a.username, e.username) }
-        }
-        for (id, a) in g.logins where moved[id] == nil {
-            if let entries {
-                guard let e = entries.first(where: { $0.id == id && !$0.deleted }), !Self.had(a, e),
-                      Sites.ofLogin(e.host).map(a.mayFill(on:)) != true else { continue }
-            }
-            moved[id] = a
-        }
     }
 
     /// `e` as the user allows it now, `after` it as it is once they have
@@ -588,7 +526,6 @@ actor AgentRotationsBefore {
             }
             // Unlocked again: rotations begun before the lock end; those
             // that filled a change form stay pending saves for the user.
-            recallMoves(entries)
             g.session = ObjectIdentifier(s)
             grant = g
             let away = endUnfilled()
@@ -849,7 +786,6 @@ actor AgentRotationsBefore {
         let note = try Self.secretEntry(type: type, title: noteTitle, text: moved, now: now)
         try await s.save(note)
         made.insert(note.id)
-        store(grant)
         let t = max(now, e.updatedAt + 1)
         var changed = false
         if from == "notes" {
@@ -915,7 +851,6 @@ actor AgentRotationsBefore {
             : Items.new(kind: "secret", title: entryTitle, fields: ["type": type, "secret": e.password], notes: rest, now: now)
         try await s.save(made)
         self.made.insert(made.id)
-        store(grant)
         let t = max(now, e.updatedAt + 1)
         e.retiredAt = t
         e.updatedAt = t

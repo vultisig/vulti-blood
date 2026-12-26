@@ -248,22 +248,24 @@ enum AgentTest {
         _ = await tool(agent, "vulti_check_signin", id)
         check(await agent.fill(host: "shop-id.example")?.current == "Summer2024!", "allowed, it gets the fill")
 
-        // Kept over a relaunch, with the sites; one from a version that did not keep them is asked for again.
+        // It ends with the app: one an earlier version kept is not taken on, and goes.
         let store = MemorySecrets()
+        let logins: JSON = [shop.id: ["site": "shop.example", "username": "me", "sites": ["shop.example"], "confirmed": [String](), "refused": [String]()] as JSON]
+        try store.set(AgentRotations.keptAccount, try JSONSerialization.data(withJSONObject: [
+            "ids": [shop.id], "until": w.now.addingTimeInterval(600).timeIntervalSince1970, "vault": session.stored.vaultPublicKey.base64EncodedString(),
+            "made": [String](), "logins": logins] as JSON))
         func app() -> AgentRotations {
             AgentRotations(session: { w.session }, approve: { _ in w.answer }, confirm: { site in w.newSites.append(site); return nil },
                            clock: { w.now }, keep: store)
         }
-        let before = app()
-        _ = await tool(before, "vulti_request_access", ["reason": "x"])
-        await move("evil.example")
-        let asked = w.newSites.count
+        let first = app()
+        let taken = await first.grant
+        check(taken == nil && store.get(AgentRotations.keptAccount) == nil, "an access an earlier version kept is not taken on, and deleted")
+        _ = await tool(first, "vulti_request_access", ["reason": "x"])
+        let asked = await tool(first, "vulti_check_signin", id)
         let relaunched = await tool(app(), "vulti_check_signin", id)
-        check(relaunched.refused.contains("evil.example") && w.newSites.count == asked + 1, "a relaunch keeps the sites the login had")
-        let old = (try? Wire.parse(store.get(AgentRotations.keptAccount) ?? Data())).map { $0.filter { $0.key != "logins" } } ?? [:]
-        try store.set(AgentRotations.keptAccount, try JSONSerialization.data(withJSONObject: old))
-        let untold = await app().grant
-        check(old["ids"] != nil && untold == nil, "an access kept without them is not taken on")
+        check(asked.out != nil && relaunched.refused.hasPrefix("No access yet") && store.get(AgentRotations.keptAccount) == nil,
+              "a relaunch ends the access, and nothing of it is kept")
 
         // A new access is for the logins picked now: what the last one had begun for others ends.
         let both = AgentChoice(ids: [shop.id, bank.id], minutes: 30)
@@ -333,7 +335,7 @@ enum AgentTest {
         let w: World
         let agent: AgentRotations
 
-        init(_ logins: [Entry], keep: SecretStore? = nil) async throws {
+        init(_ logins: [Entry]) async throws {
             stored = try phone.load("main")!
             let session = try await AgentTest.emptied(stored)
             try await session.saveAll(logins)
@@ -342,7 +344,7 @@ enum AgentTest {
             w.answer = AgentChoice(ids: Set(logins.map(\.id)), minutes: 30)
             self.w = w
             agent = AgentRotations(session: { w.session }, approve: { ask in w.asks.append(ask); return w.answer },
-                                   confirm: { site in w.newSites.append(site); return w.yes }, clock: { w.now }, keep: keep)
+                                   confirm: { site in w.newSites.append(site); return w.yes }, clock: { w.now })
             await access()
         }
 
@@ -432,15 +434,13 @@ enum AgentTest {
     }
 
     /// vulti_set_site asks before it moves a login: the user's own Get and
-    /// AutoFill go where it goes. One yes is enough for the fills too. And
-    /// one moved before a relaunch is not taken for the user's after it.
+    /// AutoFill go where it goes. One yes is enough for the fills too.
     static func movesAsked() async throws {
         print("-- agent: a tool moves a login only once the user says so")
         let shop = EntryList.new(site: "shop.example", username: "me", password: "password1")
         var port = EntryList.new(site: "port.example", username: "me", password: "password2")
         port.host = "port.example:8443"
-        let store = MemorySecrets()
-        let d = try await Desk([shop, port], keep: store)
+        let d = try await Desk([shop, port])
         let w = d.w
         let to: JSON = ["login_id": shop.id, "url": "https://login.new.example/in"]
         let none = await d.call("vulti_set_site", to)
@@ -475,25 +475,6 @@ enum AgentTest {
         check(await d.now(shop)?.host == "shop.example", "nothing is moved under the access sheet")
         await moving.end()
 
-        // A relaunch with the access kept, then a new one on top of it, after its end, and after an end while locked.
-        for then in ["asked", "ended", "ended locked"] {
-            await d.move(shop, "shop.example")
-            await d.access()
-            await d.move(shop, "evil.example")
-            let relaunched = AgentRotations(session: { w.session }, approve: { _ in w.answer },
-                                            confirm: { site in w.newSites.append(site); return nil }, clock: { w.now }, keep: store)
-            if then == "ended" { await relaunched.end() }
-            if then == "ended locked" {
-                let open = w.session
-                w.session = nil
-                await relaunched.end()
-                w.session = open
-            }
-            _ = await tool(relaunched, "vulti_request_access", ["reason": "x"])
-            let r = await tool(relaunched, "vulti_check_signin", ["login_id": shop.id])
-            let filled = await relaunched.fill(host: "evil.example")
-            check(r.refused.contains("Ask them") && w.newSites.last?.oldSite == "shop.example" && filled == nil, "moved before a relaunch, \(then)")
-        }
         await d.agent.end()
     }
 
@@ -1387,25 +1368,11 @@ enum AgentTest {
         check(await failure { _ = try await agent.status(paused.id) } != nil, "a rotation begun before the lock is not carried on")
         w.session = session
 
-        // A relaunch: the grant is kept in the app's keychain and carries on
-        // at the next unlock of its vault; End clears it there too.
-        let keptStore = MemorySecrets()
-        let before = Agent(AgentRotations(session: { w.session }, approve: { _ in w.answer }, confirm: { _ in nil }, clock: { w.now }, keep: keptStore), w)
-        _ = try await before.requestAccess(reason: "relaunch")
-        w.session = nil
-        let relaunched = Agent(AgentRotations(session: { w.session }, approve: { _ in nil }, confirm: { _ in nil }, clock: { w.now }, keep: keptStore), w)
-        let keptGrant = await relaunched.grant
-        check(keptGrant?.ids == [weak.id], "a relaunch keeps the grant, waiting for an unlock")
-        check(await failure { _ = try await relaunched.logins() } == lockedText, "relaunched and locked: the agent is told so")
-        w.session = session
-        check(await failure { _ = try await relaunched.logins() } == nil, "the next unlock after a relaunch carries it on")
-        await relaunched.end()
-        check(keptStore.get(AgentRotations.keptAccount) == nil, "End clears the kept grant")
-        w.now = w.now.addingTimeInterval(8 * 86_400)
-        _ = try await before.requestAccess(reason: "old")
-        w.now = w.now.addingTimeInterval(2 * 86_400)
-        let staleGrant = await AgentRotations(session: { w.session }, approve: { _ in nil }, confirm: { _ in nil }, clock: { w.now }, keep: keptStore).grant
-        check(staleGrant == nil, "a kept grant whose time ran out is not taken on")
+        // A relaunch ends it, whatever is left of it: End is not needed.
+        let relaunched = Agent(AgentRotations(session: { w.session }, approve: { _ in nil }, confirm: { _ in nil }, clock: { w.now }), w)
+        let after = await relaunched.grant
+        check(after == nil, "a relaunch ends the grant")
+        check(await failure { _ = try await relaunched.logins() }?.hasPrefix("No access yet") == true, "relaunched: the agent is told to ask")
 
         // The extension's side of the browser socket.
         struct Forward: BrowserActions {

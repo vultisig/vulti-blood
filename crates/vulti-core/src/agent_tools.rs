@@ -259,30 +259,6 @@ pub struct Access {
     pub ids: Vec<String>,
 }
 
-/// The access as the app may keep it over a restart. No password.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Kept {
-    pub until: u64,
-    /// Which vault it is for.
-    pub vault: Vec<u8>,
-    /// Entries the agent made.
-    pub made: Vec<String>,
-    pub logins: Vec<KeptLogin>,
-}
-
-/// A login of the access: its id, and as it was when the user allowed it.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct KeptLogin {
-    pub id: String,
-    pub site: String,
-    pub username: String,
-    /// The sites it had.
-    pub sites: Vec<String>,
-    /// New sites the user allowed since, and those they did not.
-    pub confirmed: Vec<String>,
-    pub refused: Vec<String>,
-}
-
 impl Vault {
     pub fn new(session: u64, id: Vec<u8>, mut entries: Vec<Entry>, pending: Vec<Pending>) -> Self {
         entries.sort_by_key(|e| !is_login(e));
@@ -694,8 +670,9 @@ struct Grant {
     until: u64,
     vault: Vec<u8>,
     /// The unlock it works in. A lock pauses it, and the next unlock of the
-    /// same vault takes it on. `None`: kept from before the app was started.
-    session: Option<u64>,
+    /// same vault takes it on. It ends with the app: what the tools remember
+    /// of it is not kept.
+    session: u64,
 }
 
 /// Passwords agents gave a login since the user last did, over several accesses.
@@ -796,28 +773,6 @@ impl Held {
     fn remember(&mut self, login: &str) {
         if let Some(a) = self.allowed(login).cloned() {
             self.moved.entry(login.to_owned()).or_insert(a);
-        }
-    }
-
-    /// An access taken on from before the app was started comes without what
-    /// was remembered in it: the logins that are not where it has them (`v`,
-    /// the vault it is for), or all of them when that cannot be seen.
-    fn recall_moves(&mut self, v: Option<&Vault>) {
-        let Some(g) = self.grant.as_ref().filter(|g| g.session.is_none()) else {
-            return;
-        };
-        let v = v.filter(|v| v.id == g.vault);
-        for (id, a) in &g.logins {
-            let now = v.and_then(|v| v.entry(id));
-            if let Some(e) = now.filter(|e| e.username != a.username) {
-                let names = (a.username.clone(), e.username.clone());
-                self.named.entry(id.clone()).or_insert(names);
-            }
-            let confirmed = |e: &Entry| site_of_login(&e.host).is_some_and(|s| a.may_fill_on(&s));
-            let there = |v: &Vault| v.entry(id).is_none_or(|e| a.had(e) || confirmed(e));
-            if !v.is_some_and(there) {
-                self.moved.entry(id.clone()).or_insert_with(|| a.clone());
-            }
         }
     }
 
@@ -1052,61 +1007,6 @@ impl AgentTools {
             until: g.until,
             ids: g.logins.keys().cloned().collect(),
         })
-    }
-
-    /// The access, for the app to keep where only it can read.
-    pub fn kept(&self) -> Option<Kept> {
-        let held = self.held();
-        let list = |s: &BTreeSet<String>| s.iter().cloned().collect();
-        let g = held.grant.as_ref()?;
-        let logins = g.logins.iter().map(|(id, a)| KeptLogin {
-            id: id.clone(),
-            site: a.site.clone(),
-            username: a.username.clone(),
-            sites: list(&a.sites),
-            confirmed: list(&a.confirmed),
-            refused: list(&a.refused),
-        });
-        Some(Kept {
-            until: g.until,
-            vault: g.vault.clone(),
-            made: list(&held.made),
-            logins: logins.collect(),
-        })
-    }
-
-    /// Takes on an access kept before a restart, from the next unlock of its
-    /// vault. `false`: there is none to take on. One kept by a version that
-    /// did not keep the logins' sites is none.
-    pub fn restore(&self, kept: Kept, now: u64) -> bool {
-        if now >= kept.until || kept.logins.is_empty() {
-            return false;
-        }
-        let mut held = self.held();
-        held.grants += 1;
-        let logins = kept.logins.into_iter().map(|l| {
-            let allowed = Allowed {
-                site: l.site,
-                username: l.username,
-                // Where it is now is seen at the next unlock.
-                at: l.sites.iter().chain(&l.confirmed).cloned().collect(),
-                sites: l.sites.into_iter().collect(),
-                confirmed: l.confirmed.into_iter().collect(),
-                refused: l.refused.into_iter().collect(),
-                ..Allowed::default()
-            };
-            (l.id, allowed)
-        });
-        held.grant = Some(Grant {
-            number: held.grants,
-            logins: logins.collect(),
-            until: kept.until,
-            vault: kept.vault,
-            session: None,
-        });
-        held.made = kept.made.into_iter().collect();
-        held.changed = true;
-        true
     }
 
     /// Whether the access or the rotations changed since this was last asked.
@@ -1370,14 +1270,13 @@ impl Run {
             let Some(g) = &held.grant else {
                 return refuse(NO_ACCESS);
             };
-            if g.session == Some(v.session) {
+            if g.session == v.session {
                 Some(held.drop_unfilled(abandoned))
             } else if g.vault == v.id {
                 // Unlocked again: the rotations from before the lock end. What
                 // a form got stays a pending save for the user.
-                held.recall_moves(Some(&v));
                 if let Some(g) = &mut held.grant {
-                    g.session = Some(v.session);
+                    g.session = v.session;
                 }
                 let away = held.drop_unfilled(u64::MAX);
                 held.rotations.clear();
@@ -1407,7 +1306,6 @@ impl Run {
         let away = {
             let mut held = self.held();
             let away = held.drop_unfilled(u64::MAX);
-            held.recall_moves(vault.as_ref());
             held.grant = None;
             held.rotations.clear();
             held.made.clear();
@@ -1472,7 +1370,6 @@ impl Run {
             let mut held = self.held();
             let held = &mut *held;
             held.grants += 1;
-            held.recall_moves(Some(&after));
             // As the user saw them: before the question, not after it.
             let logins: Vec<_> = allowed.iter().filter_map(|l| v.entry(&l.id)).collect();
             let now = held.changing == 0 && held.changes == self.read_at.load(Relaxed);
@@ -1481,7 +1378,7 @@ impl Run {
                 .into_iter()
                 .map(|e| (e.id.clone(), held.allow(e, after.entry(&e.id))))
                 .collect();
-            let before = held.grant.as_ref().and_then(|g| g.session);
+            let before = held.grant.as_ref().map(|g| g.session);
             let same_unlock = before == Some(v.session);
             // The rotations of the logins picked again go on. The others end,
             // and so do those from before a lock: their passwords are wiped.
@@ -1493,7 +1390,7 @@ impl Run {
                 logins,
                 until,
                 vault: v.id.clone(),
-                session: Some(v.session),
+                session: v.session,
             });
             held.made.clear();
             held.changed = true;
