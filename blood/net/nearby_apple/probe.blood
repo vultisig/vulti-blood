@@ -1,0 +1,47 @@
+// A program for trying it (mac/ui-shell/nearby/mac.sh): `nearby-probe NAME PORT SECONDS TYPE`. It announces NAME and looks for TYPE, and says
+// what comes, a line each. The same words as `bonjour here`, Blood's own, with every address.
+namespace nearby_apple.probe
+
+fn say(s: str) needs { std.sys.Stdio } { let _ = try std.sys.Stdio.write_out("$s\n") }
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc, nearby_apple.Calls, nearby_apple.Sd.Live, nearby_apple.System } {
+        let a = std.os.args()
+        if a.len() != 4 { std.sys.Stdio.eprintln("nearby-probe NAME PORT SECONDS TYPE"); return 2 }
+        try { run(a[0], std.num.parse_u64(a[1])?.to_u16(), std.num.parse_u64(a[2])?, a[3]); 0 } catch { std.Malformed { .. } | std.Overflow { .. } => 2 }
+    }
+}
+
+fn run(name: str, port: u16, seconds: u64, kind: str) needs { nearby.Nearby, std.sys.Clock, std.sys.Stdio } {
+    let mine = nearby.Nearby.announce(name, kind, port, [6, 97, 117, 116, 111, 61, 49])
+    let look = nearby.Nearby.look(kind)
+    if mine == 0 || look == 0 { say("no handle") }
+    let longest: u64 = 0
+    for _ in 0..seconds * 50 {
+        for h in [mine, look] {
+            loop {
+                let from_ = std.sys.Clock.now()
+                let e = nearby.Nearby.next(h)
+                longest = std.num.max(longest, std.sys.Clock.now() - from_)
+                match move e {
+                    .Some(x) => match x {
+                        .Up { name: n } => say("up $n")
+                        .Found { it } => {
+                            let all = ""
+                            for i in it.at { all.push(" $i") }
+                            say("found ${std.text.from_utf8_lossy(it.instance)} txt ${it.txt.len()} at$all")
+                        }
+                        .Lost { instance } => say("lost ${std.text.from_utf8_lossy(instance)}")
+                        .Failed { code } => say("failed $code")
+                    }
+                    .None => break
+                }
+            }
+        }
+        std.sys.Clock.sleep(std.time.nanos(20_000_000))
+    }
+    nearby.Nearby.end(mine)
+    nearby.Nearby.end(look)
+    if nearby.Nearby.next(mine) is .Some(_) || nearby.Nearby.next(look) is .Some(_) { say("still there") }
+    say("the longest call: ${longest / 1_000_000} ms")
+}

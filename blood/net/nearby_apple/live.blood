@@ -1,0 +1,139 @@
+// The calls of `dns_sd.h`, which is part of the system library on macOS and iOS. Its functions call back only from inside
+// `DNSServiceProcessResult`, so on the thread that called `next`.
+namespace nearby_apple
+
+const ADD: u32 = 2
+/// `kDNSServiceErr_Unknown`, `kDNSServiceErr_BadParam`.
+const UNKNOWN: i32 = -65537
+const BAD_PARAM: i32 = -65540
+/// `kDNSServiceProtocol_IPv4` and `kDNSServiceProtocol_IPv6`.
+const BOTH: u32 = 3
+
+@target(os: "macos")
+shareable extern service Calls {
+    priv fn register(mut op: Option<Op>, flags: u32, on: u32, @ptr name: [u8], @ptr kind: [u8], domain: Option<std.ffi.CStr>, host: Option<std.ffi.CStr>, port: u16, txt_len: u16, @ptr txt: [u8], f: std.ffi.CFn<fn(Op, u32, i32, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>, u64) -> ()>, inbox: u64) -> i32 = "DNSServiceRegister"
+    priv fn browse(mut op: Option<Op>, flags: u32, on: u32, @ptr kind: [u8], domain: Option<std.ffi.CStr>, f: std.ffi.CFn<fn(Op, u32, u32, i32, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>, u64) -> ()>, inbox: u64) -> i32 = "DNSServiceBrowse"
+    priv fn resolve(mut op: Option<Op>, flags: u32, on: u32, @ptr name: [u8], @ptr kind: [u8], domain: Option<std.ffi.CStr>, f: std.ffi.CFn<fn(Op, u32, u32, i32, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>, u16, u16, Option<std.ffi.Ptr<u8>>, u64) -> ()>, inbox: u64) -> i32 = "DNSServiceResolve"
+    priv fn addresses(mut op: Option<Op>, flags: u32, on: u32, kinds: u32, @ptr host: [u8], f: std.ffi.CFn<fn(Op, u32, u32, i32, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>, u32, u64) -> ()>, inbox: u64) -> i32 = "DNSServiceGetAddrInfo"
+    priv fn socket(op: Op) -> i32 = "DNSServiceRefSockFD"
+    priv fn process(op: Op) -> i32 = "DNSServiceProcessResult"
+    priv fn close(op: Op) = "DNSServiceRefDeallocate"
+    @c_symbol("nearby_apple_named") priv fn named_fn() -> std.ffi.CFn<fn(Op, u32, i32, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>, u64) -> ()>
+    @c_symbol("nearby_apple_browsed") priv fn browsed_fn() -> std.ffi.CFn<fn(Op, u32, u32, i32, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>, u64) -> ()>
+    @c_symbol("nearby_apple_resolved") priv fn resolved_fn() -> std.ffi.CFn<fn(Op, u32, u32, i32, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>, u16, u16, Option<std.ffi.Ptr<u8>>, u64) -> ()>
+    @c_symbol("nearby_apple_address") priv fn address_fn() -> std.ffi.CFn<fn(Op, u32, u32, i32, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>, u32, u64) -> ()>
+}
+
+fn post(inbox: u64, move x: Said) {
+    if std.hot.try_box_take<Vec<Said>>(inbox) is .Some(v) {
+        v.push(move x)
+        let _ = std.hot.try_box_put<Vec<Said>>(inbox, move v)
+    }
+}
+
+/// A C text up to its end; a name of Bonjour's is 1009 bytes at most.
+fn text(p: Option<std.ffi.Ptr<u8>>) -> Vec<u8> needs { std.Unsafe } {
+    let out: Vec<u8> = []
+    let .Some(q) = p else { return out }
+    for i in 0..1009u64 { let c = q.read_at(i); if c == 0 { break }; out.push(c) }
+    out
+}
+fn bytes(p: Option<std.ffi.Ptr<u8>>, n: u64) -> Vec<u8> needs { std.Unsafe } {
+    let out: Vec<u8> = []
+    let .Some(q) = p else { return out }
+    for i in 0..n { out.push(q.read_at(i)) }
+    out
+}
+/// A port number crosses in the network's order.
+fn turned(port: u16) -> u16 { ((port & 0xFF) << 8) | (port >> 8) }
+
+@target(os: "macos")
+@c_fn("nearby_apple_named")
+pub fn hear_named(op: Op, flags: u32, error: i32, name: Option<std.ffi.Ptr<u8>>, _kind: Option<std.ffi.Ptr<u8>>, _domain: Option<std.ffi.Ptr<u8>>, inbox: u64) {
+    provide { std.Unsafe } { post(inbox, .Named { op, error, add: flags & ADD != 0, name: text(name) }) }
+}
+
+@target(os: "macos")
+@c_fn("nearby_apple_browsed")
+pub fn hear_browsed(op: Op, flags: u32, on: u32, error: i32, name: Option<std.ffi.Ptr<u8>>, _kind: Option<std.ffi.Ptr<u8>>, _domain: Option<std.ffi.Ptr<u8>>, inbox: u64) {
+    provide { std.Unsafe } { post(inbox, .Browsed { op, error, add: flags & ADD != 0, on, name: text(name) }) }
+}
+
+@target(os: "macos")
+@c_fn("nearby_apple_resolved")
+pub fn hear_resolved(op: Op, _flags: u32, _on: u32, error: i32, _full: Option<std.ffi.Ptr<u8>>, host: Option<std.ffi.Ptr<u8>>, port: u16, txt_len: u16, txt: Option<std.ffi.Ptr<u8>>, inbox: u64) {
+    provide { std.Unsafe } { post(inbox, .Resolved { op, error, host: text(host), port: turned(port), txt: bytes(txt, txt_len.to_u64()) }) }
+}
+
+/// `struct sockaddr` as Apple has it: its length, its family (2 or 30), the port, and then the address: 4 bytes at 4, or 16 at 8 with
+/// the scope after them.
+@target(os: "macos")
+@c_fn("nearby_apple_address")
+pub fn hear_address(op: Op, flags: u32, _on: u32, error: i32, _host: Option<std.ffi.Ptr<u8>>, at: Option<std.ffi.Ptr<u8>>, _ttl: u32, inbox: u64) {
+    provide { std.Unsafe } {
+        let ip: Vec<u8> = []
+        let scope: u32 = 0
+        if at is .Some(p) {
+            let family = p.read_at(1)
+            if family == 2 { ip = bytes(.Some(p.byte_add(4)), 4) }
+            if family == 30 {
+                ip = bytes(.Some(p.byte_add(8)), 16)
+                for i in 0..4u64 { scope |= p.read_at(24 + i).to_u32() << (8 * i).to_u32() }
+            }
+        }
+        post(inbox, .Address { op, error, add: flags & ADD != 0, ip, scope })
+    }
+}
+
+/// With its end; none if there is a 0 in it.
+fn c_text(b: [u8]) -> Option<Vec<u8>> {
+    let out: Vec<u8> = Vec.with_capacity(b.len() + 1)
+    for c in b { if c == 0 { return .None }; out.push(c) }
+    out.push(0)
+    .Some(out)
+}
+fn made(code: i32, op: Option<Op>) -> Result<Op, i32> { match op { .Some(o) if code == 0 => .Ok(o), _ => .Err(if code == 0 { UNKNOWN } else { code }) } }
+
+pub layer Sd.Live: Sd needs { Calls, std.os.Libc } {
+    fn register(name: str, kind: str, port: u16, txt: [u8], inbox: u64) -> Result<Op, i32> {
+        let .Some(n) = c_text(std.bytes.of_str(name)) else { return .Err(BAD_PARAM) }
+        let .Some(k) = c_text(std.bytes.of_str(kind)) else { return .Err(BAD_PARAM) }
+        let op: Option<Op> = .None
+        // No flags: a name that is taken becomes "name (2)".
+        let code = Calls.register(mut op, 0, 0, n, k, .None, .None, turned(port), txt.len().to_u16(), txt, Calls.named_fn(), inbox)
+        made(code, op)
+    }
+    fn browse(kind: str, inbox: u64) -> Result<Op, i32> {
+        let .Some(k) = c_text(std.bytes.of_str(kind)) else { return .Err(BAD_PARAM) }
+        let op: Option<Op> = .None
+        let code = Calls.browse(mut op, 0, 0, k, .Some(c"local."), Calls.browsed_fn(), inbox)
+        made(code, op)
+    }
+    fn resolve(name: [u8], on: u32, kind: str, inbox: u64) -> Result<Op, i32> {
+        let .Some(n) = c_text(name) else { return .Err(BAD_PARAM) }
+        let .Some(k) = c_text(std.bytes.of_str(kind)) else { return .Err(BAD_PARAM) }
+        let op: Option<Op> = .None
+        let code = Calls.resolve(mut op, 0, on, n, k, .Some(c"local."), Calls.resolved_fn(), inbox)
+        made(code, op)
+    }
+    fn addresses(host: [u8], on: u32, inbox: u64) -> Result<Op, i32> {
+        let .Some(h) = c_text(host) else { return .Err(BAD_PARAM) }
+        let op: Option<Op> = .None
+        let code = Calls.addresses(mut op, 0, on, BOTH, h, Calls.address_fn(), inbox)
+        made(code, op)
+    }
+    fn read(op: Op) -> i32 {
+        let fd = Calls.socket(op)
+        if fd < 0 { return UNKNOWN }
+        // As long as there is something, but not for ever: whoever floods the network must not hold the thread.
+        for _ in 0..16 {
+            let p = std.os.poll_batch(fd, std.os.POLLIN)
+            // Interrupted, or nothing there: the next time. A socket that the system closed counts as something: the call then says why.
+            if (std.os.Libc.poll(mut p, std.ffi.CNfds.from_u64(1), 0) ?? 0) <= 0 { return 0 }
+            let code = Calls.process(op)
+            if code != 0 { return code }
+        }
+        0
+    }
+    fn close(op: Op) { Calls.close(op) }
+}

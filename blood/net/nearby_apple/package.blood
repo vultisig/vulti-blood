@@ -1,0 +1,11 @@
+/// EXPERIMENT (reports/net/bonjour.md, "The interface"): `nearby.Nearby` by the system's own Bonjour on macOS and iOS. A package of its
+/// own, for it needs nothing of the Mac's screens: the link can have it without them, and so can an iPhone's app. Not shipped.
+Package {
+    name: "nearby_apple"
+    version: "0.1.0"
+
+    // .Clock, .Env, .Stdio: probe.blood alone.
+    caps: [.Net, .Clock, .Env, .Stdio]
+    deps: [Dep { name: "nearby", source: .Path { path: "../nearby" }, caps: [.Net] }]
+    ffi: Ffi { symbols: ["DNSService*", "nearby_apple_*"] }
+}

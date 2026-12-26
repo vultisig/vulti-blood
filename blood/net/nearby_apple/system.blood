@@ -1,0 +1,231 @@
+// `nearby.Nearby` over the system's Bonjour. The rules are here and need no Mac: what is asked when, what is told of it. The calls are
+// `Sd` (live.blood). Nothing waits and nothing runs by itself: all of it happens inside `next`.
+namespace nearby_apple
+
+/// One question under way, by the system's number for it (`DNSServiceRef`).
+@derive(Copy, Eq, Show)
+@repr(transparent) pub struct Op { priv raw: u64 }
+
+/// What the system said, in its order. `op`: to which question.
+pub enum Said {
+    Named { op: Op, error: i32, add: bool, name: Vec<u8> }
+    /// An instance came or went, on one network of this device.
+    Browsed { op: Op, error: i32, add: bool, on: u32, name: Vec<u8> }
+    Resolved { op: Op, error: i32, host: Vec<u8>, port: u16, txt: Vec<u8> }
+    /// `v4` or `v6` of an address, by its length; `scope` as the system gives it.
+    Address { op: Op, error: i32, add: bool, ip: Vec<u8>, scope: u32 }
+}
+
+fn Said.op(x: Said) -> Op { match x { .Named { op, .. } => op, .Browsed { op, .. } => op, .Resolved { op, .. } => op, .Address { op, .. } => op } }
+
+/// The calls of `dns_sd.h`. Each question's answers go into the box `inbox` (a `Vec<Said>`), and only while `read` runs.
+pub shareable service Sd {
+    fn register(name: str, kind: str, port: u16, txt: [u8], inbox: u64) -> Result<Op, i32>
+    fn browse(kind: str, inbox: u64) -> Result<Op, i32>
+    fn resolve(name: [u8], on: u32, kind: str, inbox: u64) -> Result<Op, i32>
+    fn addresses(host: [u8], on: u32, inbox: u64) -> Result<Op, i32>
+    /// Takes what is there, without waiting. 0, or the system's error: the question is over then.
+    fn read(op: Op) -> i32
+    fn close(op: Op)
+}
+
+/// An instance on one network. `port` is 0 until it is resolved.
+struct Seen { name: Vec<u8>, on: u32, resolve: Option<Op>, lookup: Option<Op>, port: u16, txt: Vec<u8>, at: Vec<std.sys.SocketAddr> }
+
+/// `events`: the next one last. `heard`: what the system said and nobody has dealt with yet.
+struct Open { kind: str, main: Option<Op>, inbox: u64, heard: Vec<Said>, seen: Vec<Seen>, told: Vec<nearby.Found>, events: Vec<nearby.Event> }
+
+/// Each instance holds a socket, and a program may have 256 files open. Anyone on the network can announce, so there is an end to it.
+const MOST_SEEN: u64 = 64
+const MOST_ADDRESSES: u64 = 16
+/// So many questions wait at most to be closed, each with its socket.
+const MOST_CLOSED: u64 = 16
+
+pub layer System: nearby.Nearby needs { Sd } {
+    fn announce(name: str, kind: str, port: u16, txt: [u8]) -> u64 {
+        // The system would take an empty name for the computer's.
+        if name.is_empty() || kind.is_empty() || txt.len() > 65535 { return 0 }
+        let inbox = std.hot.box_new_shared<Vec<Said>>([])
+        begin(kind, inbox, Sd.register(name, kind, port, txt, inbox))
+    }
+    fn look(kind: str) -> u64 {
+        if kind.is_empty() { return 0 }
+        let inbox = std.hot.box_new_shared<Vec<Said>>([])
+        begin(kind, inbox, Sd.browse(kind, inbox))
+    }
+    fn next(h: u64) -> Option<nearby.Event> {
+        if h == 0 { return .None }
+        let .Some(o) = std.hot.try_box_take<Open>(h) else { return .None }
+        if o.events.is_empty() && o.main is .Some(_) { o.work() }
+        let e = last(mut o.events)
+        let _ = std.hot.try_box_put<Open>(h, move o)
+        e
+    }
+    fn end(h: u64) {
+        if h == 0 { return }
+        let .Some(o) = std.hot.try_box_into_inner<Open>(h) else { return }
+        o.stop()
+        let _ = std.hot.try_box_into_inner<Vec<Said>>(o.inbox)
+    }
+}
+
+/// A question that the system refuses at once is told by `next`, for its number.
+fn begin(kind: str, inbox: u64, r: Result<Op, i32>) -> u64 {
+    let (main, events) = match r {
+        .Ok(op) => { let none: Vec<nearby.Event> = []; (Option<Op>.Some(op), none) }
+        .Err(code) => { let one: Vec<nearby.Event> = [.Failed { code }]; (Option<Op>.None, one) }
+    }
+    std.hot.box_new_shared<Open>(Open { kind: kind.clone(), main, inbox, heard: [], seen: [], told: [], events: move events })
+}
+
+fn last(mut v: Vec<nearby.Event>) -> Option<nearby.Event> { try { .Some(v.pop()?) } catch { _ => .None } }
+
+fn Open.stop(mut o: Open) needs { Sd } {
+    for s in o.seen { s.close() }
+    o.seen = []
+    if o.main is .Some(op) { Sd.close(op) }
+    o.main = .None
+}
+fn Seen.close(s: Seen) needs { Sd } {
+    if s.resolve is .Some(op) { Sd.close(op) }
+    if s.lookup is .Some(op) { Sd.close(op) }
+}
+
+fn Open.work(mut o: Open) needs { Sd } {
+    let came: Vec<nearby.Event> = []
+    let .Some(main) = o.main else { return }
+    let code = Sd.read(main)
+    for s in mut o.seen {
+        // One instance's question that is over: it is only not found, or not heard of any more.
+        if s.resolve is .Some(op) { if Sd.read(op) != 0 { Sd.close(op); s.resolve = .None } }
+        if s.lookup is .Some(op) { if Sd.read(op) != 0 { Sd.close(op); s.lookup = .None } }
+    }
+    let new: Vec<Said> = std.hot.with_box_mut<Vec<Said>, Vec<Said>>(o.inbox) { mut v => std.mem.replace(mut v, []) }
+    for x in move new { o.heard.push(move x) }
+    let bad = code
+    // In parts, for what is closed is closed at the end of each: the system may give a closed question's number to a new one, so
+    // what it said of the old one must be gone by then.
+    while bad == 0 && !o.heard.is_empty() {
+        let closed: Vec<Op> = []
+        let part = move std.mem.replace(mut o.heard, [])
+        for x in move part { if bad == 0 && closed.len() < MOST_CLOSED { bad = o.hear(x, main, mut closed, mut came) } else { o.heard.push(move x) } }
+        o.heard.retain { x => !closed.contains(x.op()) }
+        for op in closed { Sd.close(op) }
+    }
+    if bad != 0 {
+        o.stop()
+        came.push(.Failed { code: bad })
+    } else { o.tell(mut came) }
+    while last(mut came) is .Some(e) { o.events.push(e) }
+}
+
+/// One thing the system said. Not 0: all of it is over.
+fn Open.hear(mut o: Open, x: Said, main: Op, mut closed: Vec<Op>, mut came: Vec<nearby.Event>) -> i32 needs { Sd } {
+    match x {
+        .Named { op, error, add, name } => {
+            if op != main { return 0 }
+            if error != 0 { return error }
+            if add { came.push(.Up { name: std.text.from_utf8_lossy(name) }) }
+        }
+        .Browsed { op, error, add, on, name } => {
+            if op != main { return 0 }
+            if error != 0 { return error }
+            if name.is_empty() { return 0 }
+            let at = o.place(name, on)
+            if add { if at is .None { o.find(name, on, mut closed) } } else if at is .Some(i) {
+                o.drop(i, mut closed)
+                let still = false
+                for s in o.seen { if s.name == name { still = true } }
+                if !still && o.untell(name) { came.push(.Lost { instance: name.clone() }) }
+            }
+        }
+        .Resolved { op, error, host, port, txt } => {
+            for i in 0..o.seen.len() {
+                if o.seen[i].resolve != .Some(op) { continue }
+                // Its first answer is all that is asked for.
+                closed.push(op)
+                o.seen[i].resolve = .None
+                if error != 0 || port == 0 { return 0 }
+                o.seen[i].port = port
+                o.seen[i].txt = txt.clone()
+                if Sd.addresses(host, o.seen[i].on, o.inbox) is .Ok(l) { o.seen[i].lookup = .Some(l) }
+                return 0
+            }
+        }
+        .Address { op, error, add, ip, scope } => {
+            // An error here is "none of this kind": an instance with IPv4 alone has it for IPv6.
+            if error != 0 { return 0 }
+            for s in mut o.seen {
+                if s.lookup != .Some(op) { continue }
+                let .Some(a) = address(ip, s.port, scope, s.on) else { return 0 }
+                if !add { s.at.retain { b => b != a } } else if !s.at.contains(a) && s.at.len() < MOST_ADDRESSES { s.at.push(a) }
+                return 0
+            }
+        }
+    }
+    0
+}
+
+fn Open.place(o: Open, name: [u8], on: u32) -> Option<u64> {
+    for i in 0..o.seen.len() { if o.seen[i].on == on && std.bytes.eq(o.seen[i].name, name) { return .Some(i) } }
+    .None
+}
+
+fn Open.find(mut o: Open, name: Vec<u8>, on: u32, mut closed: Vec<Op>) needs { Sd } {
+    if o.seen.len() >= MOST_SEEN {
+        // One that never gave an address makes room; without such a one the new one is not looked at.
+        let idle: Option<u64> = .None
+        for i in 0..o.seen.len() { if idle is .None && o.seen[i].at.is_empty() { idle = .Some(i) } }
+        match idle { .Some(i) => o.drop(i, mut closed), .None => return }
+    }
+    if Sd.resolve(name, on, o.kind, o.inbox) is .Ok(op) {
+        o.seen.push(Seen { name: name.clone(), on, resolve: .Some(op), lookup: .None, port: 0, txt: [], at: [] })
+    }
+}
+
+fn Open.drop(mut o: Open, i: u64, mut closed: Vec<Op>) {
+    if o.seen[i].resolve is .Some(op) { closed.push(op) }
+    if o.seen[i].lookup is .Some(op) { closed.push(op) }
+    let _ = try o.seen.remove(i)
+}
+
+fn Open.untell(mut o: Open, name: [u8]) -> bool {
+    let n = o.told.len()
+    o.told.retain { f => !std.bytes.eq(f.instance, name) }
+    o.told.len() < n
+}
+
+/// Whatever is new since the last time, each instance once with its addresses on all networks.
+fn Open.tell(mut o: Open, mut came: Vec<nearby.Event>) {
+    let now: Vec<nearby.Found> = []
+    for s in o.seen {
+        if s.at.is_empty() { continue }
+        let known = false
+        for f in mut now {
+            if f.instance != s.name { continue }
+            known = true
+            for a in s.at { if !f.at.contains(a) { f.at.push(a) } }
+        }
+        if !known { now.push(nearby.Found { instance: s.name.clone(), txt: s.txt.clone(), at: s.at.clone() }) }
+    }
+    for f in now {
+        let same = false
+        for t in o.told { if t == f { same = true } }
+        if same { continue }
+        let _ = o.untell(f.instance)
+        o.told.push(copied(f))
+        came.push(.Found { it: copied(f) })
+    }
+}
+
+fn copied(f: nearby.Found) -> nearby.Found { nearby.Found { instance: f.instance.clone(), txt: f.txt.clone(), at: f.at.clone() } }
+
+/// An IPv6 link-local address is of use only with its network; no other has a scope.
+fn address(ip: [u8], port: u16, scope: u32, on: u32) -> Option<std.sys.SocketAddr> {
+    if ip.len() == 4 { return .Some(std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_octets([ip[0], ip[1], ip[2], ip[3]]), port)) }
+    if ip.len() != 16 { return .None }
+    let b: [u8; 16] = [0; 16]
+    for i in 0..16 { b[i] = ip[i] }
+    let a = std.sys.Ipv6Addr.from_octets(b)
+    if b[0] == 0xFE && b[1] & 0xC0 == 0x80 { .Some(std.sys.SocketAddr.v6_scoped(a, port, if scope != 0 { scope } else { on })) } else { .Some(std.sys.SocketAddr.v6(a, port)) }
+}

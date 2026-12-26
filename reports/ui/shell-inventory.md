@@ -96,6 +96,7 @@ The answers used below:
 | What | Swift | Blood |
 |---|---|---|
 | Listening, connecting, Bonjour | `HostServer.swift:37-198`, `AutoSync.swift:30-45, 2522`, `HostLocator.swift:33`, `LockedInbox.swift:1107`, `Connection.swift:50-110` | `blood/net/bonjour` and std's sockets. macOS asks for the local network on behalf of any of them |
+| Bonjour of the system | `HostServer.swift:71-83`, `HostLocator.swift:33`, `AutoSync.swift:30-45, 2522` | C (`dns_sd.h`), **built, new**: `blood/net/nearby_apple`, the layer `nearby_apple.System` of `nearby.Nearby`. A package of its own: the link needs nothing else of this one |
 | Has the network changed? | `AppModel.swift:1030-1032, 1076` | not needed: the iPhone's only |
 | Addresses of this Mac | `Tailnet.swift:24` | C (`getifaddrs`) |
 | Help page, breach check | `HelpViews.swift:864-893`, `BreachCheck.swift:52-105` | objc (`NSURLSession`), **built, new** (`fetch.blood`): macOS's own trust and proxy |

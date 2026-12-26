@@ -296,6 +296,16 @@ Yes on every line but the last, "(must be no)". The two sides of "at most 512" m
 nobody's password. Yes, but no on the four "(must be no)" lines. Then once with the network off: no on every line but the last, and it ends. A yes for the untrusted
 certificate or for "without https" is serious: report it first. Run it from the bundle too (`"$A" fetch`): there macOS's own rule against http applies as well.
 
+**Bonjour, the system's through Blood** (`blood/net/nearby_apple`):
+
+```sh
+mac/ui-shell/nearby/mac.sh /tmp/vb-nearby       # about 25 s after the builds; a new folder each time
+```
+
+Wants 16 lines `ok` and "all as expected"; if one fails, send what the script prints. For half a minute four made-up names of the type `_vbprobe._tcp` are seen on the local
+network, and nothing listens on their ports. If macOS asks whether the terminal may use the local network, allow it. If you can, once more with "Don't Allow" (System
+Settings, Privacy & Security, Local Network): the file `one` should then say "failed" with a number, which is wanted; allow it again afterwards.
+
 **A PDF:** `$B page FILE.pdf` says the first page's size, its longer side 560 or 1120, and that something is written on it. One with a password: "drawn: no".
 
 **The reminder** (a person; from the bundle: a bare program has none). It asks once whether it may notify; either answer is right:

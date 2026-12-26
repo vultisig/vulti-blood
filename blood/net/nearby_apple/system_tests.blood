@@ -1,0 +1,271 @@
+namespace nearby_apple
+
+/// A system that says what the test puts in `later`, and notes what it is asked. Its numbers go up from 1; a closed one may not be
+/// used again.
+struct Script { last: u64, inbox: u64, later: Vec<Said>, over: Vec<(u64, i32)>, log: Vec<str>, open: Vec<u64>, most: u64, refuse: i32 }
+
+fn asked(box: u64, what: str, inbox: u64) -> Result<Op, i32> {
+    std.hot.with_box_mut<Script, Result<Op, i32>>(box) { mut s =>
+        s.log.push(what.clone())
+        s.inbox = inbox
+        if s.refuse != 0 { return .Err(s.refuse) }
+        s.last += 1
+        s.open.push(s.last)
+        s.most = std.num.max(s.most, s.open.len())
+        .Ok(Op { raw: s.last })
+    }
+}
+
+layer Sd.Script(box: u64): Sd {
+    fn register(name: str, kind: str, port: u16, txt: [u8], inbox: u64) -> Result<Op, i32> { asked(box, "register $name $kind $port ${txt.len()}", inbox) }
+    fn browse(kind: str, inbox: u64) -> Result<Op, i32> { asked(box, "browse $kind", inbox) }
+    fn resolve(name: [u8], on: u32, kind: str, inbox: u64) -> Result<Op, i32> { asked(box, "resolve ${std.text.from_utf8_lossy(name)} $on $kind", inbox) }
+    fn addresses(host: [u8], on: u32, inbox: u64) -> Result<Op, i32> { asked(box, "addresses ${std.text.from_utf8_lossy(host)} $on", inbox) }
+    fn read(op: Op) -> i32 {
+        let (inbox, mine, code) = std.hot.with_box_mut<Script, (u64, Vec<Said>, i32)>(box) { mut s =>
+            assert s.open.contains(op.raw)
+            let mine: Vec<Said> = []
+            let rest: Vec<Said> = []
+            for x in move std.mem.replace(mut s.later, []) { if x.op() == op { mine.push(move x) } else { rest.push(move x) } }
+            s.later = move rest
+            let code: i32 = 0
+            for (o, c) in s.over { if o == op.raw { code = c } }
+            (s.inbox, mine, code)
+        }
+        for x in move mine { post(inbox, move x) }
+        code
+    }
+    fn close(op: Op) {
+        std.hot.with_box_mut<Script, ()>(box) { mut s =>
+            // Each once.
+            assert s.open.contains(op.raw)
+            s.open.retain { o => o != op.raw }
+        }
+    }
+}
+
+fn script() -> u64 { std.hot.box_new<Script>(Script { last: 0, inbox: 0, later: [], over: [], log: [], open: [], most: 0, refuse: 0 }) }
+fn says(box: u64, move x: Said) {
+    if std.hot.try_box_take<Script>(box) is .Some(s) {
+        s.later.push(move x)
+        let _ = std.hot.try_box_put<Script>(box, move s)
+    }
+}
+fn log(box: u64) -> Vec<str> { std.hot.with_box_mut<Script, Vec<str>>(box) { mut s => std.mem.replace(mut s.log, []) } }
+fn still_open(box: u64) -> u64 { std.hot.with_box<Script, u64>(box) { s => s.open.len() } }
+
+fn browsed(add: bool, name: str, on: u32) -> Said { .Browsed { op: Op { raw: 1 }, error: 0, add, on, name: std.bytes.of_str(name) } }
+fn resolved(op: u64, port: u16) -> Said { .Resolved { op: Op { raw: op }, error: 0, host: b"mac.local.", port, txt: b"\x06auto=1" } }
+fn v4(op: u64, add: bool, last: u8) -> Said { .Address { op: Op { raw: op }, error: 0, add, ip: [192, 168, 1, last], scope: 0 } }
+fn local6(op: u64, scope: u32) -> Said { .Address { op: Op { raw: op }, error: 0, add: true, ip: [0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], scope } }
+
+/// Everything there is, a line each.
+fn all(h: u64) -> Vec<str> needs { nearby.Nearby } {
+    let out: Vec<str> = []
+    while move nearby.Nearby.next(h) is .Some(e) {
+        match e {
+            .Up { name } => out.push("up $name")
+            .Found { it } => {
+                let line = "found ${std.text.from_utf8_lossy(it.instance)} ${it.txt.len()}"
+                for a in it.at { line.push(" $a") }
+                out.push(line)
+            }
+            .Lost { instance } => out.push("lost ${std.text.from_utf8_lossy(instance)}")
+            .Failed { code } => out.push("failed $code")
+        }
+        assert out.len() < 100
+    }
+    out
+}
+fn none() -> Vec<str> { [] }
+
+test "an instance is found once it has an address, again when that changes, and lost" {
+    let s = script()
+    provide { Sd.Script(s) } { provide { System } {
+        let h = nearby.Nearby.look("_x._tcp")
+        assert h != 0 && all(h) == none()
+        says(s, browsed(true, "one", 4))
+        assert all(h) == none()
+        says(s, resolved(2, 47823))
+        assert all(h) == none()
+        assert log(s) == ["browse _x._tcp", "resolve one 4 _x._tcp", "addresses mac.local. 4"]
+        // The question for its host is over with its first answer.
+        assert still_open(s) == 2
+        says(s, v4(3, true, 7))
+        assert all(h) == ["found one 7 192.168.1.7:47823"]
+        assert all(h) == none()
+        // Said again, it is no news.
+        says(s, v4(3, true, 7))
+        says(s, browsed(true, "one", 4))
+        assert all(h) == none()
+        // The address changes: the new one beside the old, and then alone.
+        says(s, v4(3, true, 8))
+        assert all(h) == ["found one 7 192.168.1.7:47823 192.168.1.8:47823"]
+        says(s, v4(3, false, 7))
+        assert all(h) == ["found one 7 192.168.1.8:47823"]
+        says(s, browsed(false, "one", 4))
+        assert all(h) == ["lost one"]
+        assert still_open(s) == 1
+        nearby.Nearby.end(h)
+        assert still_open(s) == 0 && all(h) == none()
+    } }
+}
+
+test "one instance on two networks is one, and lost with the last" {
+    let s = script()
+    provide { Sd.Script(s) } { provide { System } {
+        let h = nearby.Nearby.look("_x._tcp")
+        says(s, browsed(true, "one", 4))
+        says(s, browsed(true, "one", 5))
+        assert all(h) == none()
+        says(s, resolved(2, 9))
+        says(s, resolved(3, 9))
+        assert all(h) == none()
+        says(s, v4(4, true, 7))
+        says(s, v4(5, true, 7))
+        // Without a scope from the system, the network it was asked on.
+        says(s, local6(4, 0))
+        says(s, local6(5, 6))
+        assert all(h) == ["found one 7 192.168.1.7:9 [fe80::1%4]:9 [fe80::1%6]:9"]
+        says(s, browsed(false, "one", 4))
+        assert all(h) == ["found one 7 192.168.1.7:9 [fe80::1%6]:9"]
+        says(s, browsed(false, "one", 5))
+        assert all(h) == ["lost one"]
+        nearby.Nearby.end(h)
+        assert still_open(s) == 0
+    } }
+}
+
+test "one that goes before it was found is not told, and one that comes back is found anew" {
+    let s = script()
+    provide { Sd.Script(s) } { provide { System } {
+        let h = nearby.Nearby.look("_x._tcp")
+        says(s, browsed(true, "one", 4))
+        assert all(h) == none()
+        says(s, browsed(false, "one", 4))
+        assert all(h) == none() && still_open(s) == 1
+        says(s, browsed(true, "one", 4))
+        assert all(h) == none()
+        says(s, resolved(3, 9))
+        assert all(h) == none()
+        says(s, v4(4, true, 7))
+        assert all(h) == ["found one 7 192.168.1.7:9"]
+        // Gone and back in one go: each appearance is told.
+        says(s, browsed(false, "one", 4))
+        says(s, browsed(true, "one", 4))
+        assert all(h) == ["lost one"]
+        says(s, resolved(5, 9))
+        assert all(h) == none()
+        says(s, v4(6, true, 7))
+        assert all(h) == ["found one 7 192.168.1.7:9"]
+        nearby.Nearby.end(h)
+    } }
+}
+
+test "the name that the system chose" {
+    let s = script()
+    provide { Sd.Script(s) } { provide { System } {
+        let h = nearby.Nearby.announce("one", "_x._tcp", 47823, b"\x06auto=1")
+        assert log(s) == ["register one _x._tcp 47823 7"]
+        says(s, .Named { op: Op { raw: 1 }, error: 0, add: true, name: b"one (2)" })
+        assert all(h) == ["up one (2)"]
+        says(s, .Named { op: Op { raw: 1 }, error: 0, add: false, name: b"one (2)" })
+        says(s, .Named { op: Op { raw: 1 }, error: 0, add: true, name: b"one (3)" })
+        assert all(h) == ["up one (3)"]
+        nearby.Nearby.end(h)
+        assert still_open(s) == 0
+        assert nearby.Nearby.announce("", "_x._tcp", 1, []) == 0 && nearby.Nearby.announce("a", "", 1, []) == 0 && nearby.Nearby.look("") == 0
+        assert nearby.Nearby.next(0) is .None
+    } }
+}
+
+test "a failure is told once, and everything is closed" {
+    // Refused at once, said by the system, and a service that has gone.
+    for how in 0..3u64 {
+        let s = script()
+        provide { Sd.Script(s) } { provide { System } {
+            if how == 0 { std.hot.with_box_mut<Script, ()>(s) { mut x => x.refuse = -65570 } }
+            let h = nearby.Nearby.look("_x._tcp")
+            if how > 0 {
+                says(s, browsed(true, "one", 4))
+                assert all(h) == none() && still_open(s) == 2
+            }
+            if how == 1 { says(s, .Browsed { op: Op { raw: 1 }, error: -65570, add: false, on: 0, name: [] }) }
+            if how == 2 { std.hot.with_box_mut<Script, ()>(s) { mut x => x.over.push((1, -65570)) } }
+            assert h != 0 && all(h) == ["failed -65570"]
+            says(s, browsed(true, "two", 4))
+            assert all(h) == none() && still_open(s) == 0
+            nearby.Nearby.end(h)
+        } }
+    }
+}
+
+test "one instance's trouble is its own" {
+    let s = script()
+    provide { Sd.Script(s) } { provide { System } {
+        let h = nearby.Nearby.look("_x._tcp")
+        for n in ["bad", "deaf", "good"] { says(s, browsed(true, n, 4)) }
+        assert all(h) == none()
+        says(s, .Resolved { op: Op { raw: 2 }, error: -65538, host: [], port: 0, txt: [] })
+        std.hot.with_box_mut<Script, ()>(s) { mut x => x.over.push((3, -65563)) }
+        says(s, resolved(4, 9))
+        assert all(h) == none()
+        // It has no IPv6, and says so.
+        says(s, .Address { op: Op { raw: 5 }, error: -65554, add: false, ip: [], scope: 0 })
+        says(s, v4(5, true, 7))
+        assert all(h) == ["found good 7 192.168.1.7:9"]
+        assert still_open(s) == 2
+        nearby.Nearby.end(h)
+        assert still_open(s) == 0
+    } }
+}
+
+test "a crowd holds only so many sockets, and one that answers is not pushed out" {
+    let s = script()
+    provide { Sd.Script(s) } { provide { System } {
+        let h = nearby.Nearby.look("_x._tcp")
+        says(s, browsed(true, "good", 4))
+        assert all(h) == none()
+        says(s, resolved(2, 9))
+        assert all(h) == none()
+        for i in 0..40u8 { says(s, v4(3, true, i)) }
+        let told = all(h)
+        // No more addresses than 16 either: name, length and those.
+        assert told.len() == 1 && told[0].split(" ").len() == 19
+        for i in 0..500 { says(s, browsed(true, "x$i", 4)) }
+        assert all(h) == none()
+        assert still_open(s) == 1 + MOST_SEEN
+        assert std.hot.with_box<Script, u64>(s) { x => x.most } <= 1 + MOST_SEEN + MOST_CLOSED
+        says(s, browsed(false, "good", 4))
+        assert all(h) == ["lost good"]
+        nearby.Nearby.end(h)
+        assert still_open(s) == 0
+    } }
+}
+
+test "a port in the network's order" { assert turned(47823) == 0xCFBA && turned(turned(47823)) == 47823 && turned(1) == 256 }
+
+test "a number that the system uses again is a new question" {
+    let s = script()
+    provide { Sd.Script(s) } { provide { System } {
+        let h = nearby.Nearby.look("_x._tcp")
+        says(s, browsed(true, "slow", 4))
+        for i in 0..16 { says(s, browsed(true, "x$i", 4)) }
+        assert all(h) == none()
+        // The slow one's question is 2, the others' 3 to 18; those for their addresses are then 19 to 34.
+        for i in 3u64..19 { says(s, resolved(i, 9)) }
+        assert all(h) == none()
+        for i in 19u64..35 { says(s, v4(i, true, 7)) }
+        assert all(h).len() == 16
+        // All at once: the others go, the slow one answers, and 19 has one address more to give. Then 19 is the slow one's.
+        for i in 0..16 { says(s, browsed(false, "x$i", 4)) }
+        says(s, resolved(2, 9))
+        says(s, v4(19, true, 99))
+        std.hot.with_box_mut<Script, ()>(s) { mut x => x.last = 18 }
+        assert all(h).len() == 16
+        says(s, v4(19, true, 8))
+        assert all(h) == ["found slow 7 192.168.1.8:9"]
+        nearby.Nearby.end(h)
+        assert still_open(s) == 0
+    } }
+}
