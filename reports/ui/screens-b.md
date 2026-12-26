@@ -25,7 +25,7 @@
 | | |
 |---|---|
 | Our tests | 36 of 36: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 14, `tests/files_tests.blood` 11 |
-| All fast tests of the app | 114 of 114, on the toolkit at `653a52e` |
+| All fast tests of the app | 114 of 114, on the toolkit at `8a542c6b` (the pin of `workspace.sh`) |
 | Broken copies, `tests/items_broken.sh` | 47 of 47 caught: 18 of the files, and the 29 before them, which ran just before the files were added |
 | `words.py` | none of ours is in no table |
 
