@@ -94,10 +94,11 @@ Objects are `std.hot` handles (decision 22): Swift has a number. `mac/blood-ffi/
 All at `3f6bfc16` and pushed: totp, psl, health, usage, login_page, password_import, list_model, code_import, item, csv, merge, picture, picture_gallery, picture_key (`older/`), and each wipe of the Rust's is there or listed.
 - **Listed, not changed,** as the files are copied into frozen packages: three wipes (`older/item.md`, `merge.md`, `picture_key.md`), the stale copies in `blood/vault` and `blood/sync` (`older/stale-copies.md`), and
   `KeyShare.release` of `blood/shares`, which leaves a copy of the signing root in freed memory (`step4/key.md`; worked round here).
-- Speed (decision 13): being measured, no tuning.
+- Speed (decision 13): `speed.md`, no tuning.
 
 ## On the Mac (`../handoff/mac/blood-core-mac.md`, arm64, the first 184 exports)
 5,938,146 cases, 0 wrong, both back ends; every broken copy caught; nothing left in memory; Blood's Swift beside the Rust's: 455 checks right. Its two edits for macOS and its stale lines of `broken/` are taken over here. The other 145 exports were not tested there yet.
 
 ## In work
-The speed table (`speed.md`); then the whole again over the ports with their last wipes.
+Speed is measured: `speed.md` (49 of 60 calls as fast as the Rust or faster; slower by over 5%: 10). Waiting: the push of the ports' last wipes, and `vulti-wip/short-texts` (the short passwords); after each the library is built and everything run again,
+and `mac/blood-ffi` copies its secret texts with the ports' new `twin()` and `own()`. Then compile errors from the Mac.
