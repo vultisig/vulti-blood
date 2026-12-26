@@ -60,3 +60,16 @@ to all devices while we test".
   (Android application id, desktop app name and data folder, the phone and
   watch bundle ids): only the Mac's is done so far.
 - "For now": merging the two back is the owner's later decision.
+
+## Signing (owner, 2026-12-26, with decision 31)
+
+Owner, asked which team may register the Vulti Blood identifiers, app
+group and profiles: "my personal account".
+
+- Vulti Blood is signed with the owner's personal team, `243DQ8379V`
+  (certificate hash `10DFB993…`), not the company team the real app uses
+  (`5BP27CHH4Y`). So its app group and keychain group carry another team
+  prefix than the real app's as well as another name.
+- Automatic signing registers `org.vulti.blood`, its extensions' ids, the
+  app group and development profiles on that account. Nothing is
+  registered on the company team.
