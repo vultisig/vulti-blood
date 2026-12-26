@@ -18,6 +18,8 @@ want=$(sed 's/(#[0-9a-f]*, /(/' BLOOD_VERSION)
 have=$(blood --version | sed 's/(#[0-9a-f]*, /(/')
 [ "$want" = "$have" ] || { echo "installed '$have', pinned '$want'" >&2; exit 1; }
 if [ -z "${VV_PKG:-}" ]; then harness-vault/sync-copies.sh --check; fi
+# No secret text copied by `.clone()` (blood/merge/entry.blood, "copying").
+[ -n "${VV_PKG:-}" ] || python3 -I scripts/check-clones.py merge vault
 if [ "${1:-}" = bench ]; then
     VV_PKG=$(pwd)/target/m-vault/bench-pkg VV_OUT=${VV_OUT:-$(pwd)/target/m-vault/blood-bench}
     mkdir -p "$VV_PKG"

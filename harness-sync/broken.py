@@ -20,6 +20,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 # name: file, what is there, what is put there, the test
 FAULTS = {
+    # v_entry.blood: a copy whose short secret texts lie in it, so that a move leaves them behind
+    'password-cloned': ('v_entry.blood', '        password: own(e.password),\n', '        password: e.password.clone(),\n', 'short_texts'),
+    'code-cloned': ('v_entry.blood', '        secret: own(t.secret),', '        secret: t.secret.clone(),', 'short_texts'),
     # log.blood, packed.blood, sketch.blood
     'search-stops-short': ('log.blood', '!= .Greater { base = base + half }', '== .Less { base = base + half }', 'applying'),
     'batch-count-little-endian': ('log.blood', '    m.push_u32_be(ids.len().to_u32())\n', '    m.push_u32_le(ids.len().to_u32())\n', 'applying'),
