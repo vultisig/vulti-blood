@@ -18,7 +18,7 @@ dependency; the merge can check nothing changed with `git hash-object`:
 | `base/libm.blood` | `ba3eda76e8cf93fa504e2e4e1d1e98d4cb985567` |
 | `base/image.blood` | `0be1042903d6a678ba010fd94b6482a95c4a77cb` |
 | `base/fft.blood` | `40912278279432afc07a69aad4ba7deccc1dd554` |
-| `base/conv.blood` | `2bef65b581ae5a17ce7af85da1c4cb0450f22529` |
+| `base/conv.blood` | `4ad57a52691a545409350d73995aa027fdb19ad3` |
 | `base/par.blood` | `40965931cb87016019b88e156b86d94bc502963b` |
 
 They are the hardened base (`blood/picture/HARDENING.md`), as is the Rust
