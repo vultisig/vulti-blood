@@ -18,4 +18,4 @@
 - 128-bit integers, named array lengths, `priv` within a package, XChaCha20 (their #1575 exists, by the older draft): wishes without a fault. Hold.
 - A trapped export returns 0: documented, and their own Swift generator lives with it.
 
-Each reproducer is in `repro/`; `run.sh` ran them all on v0.0.23, dev 20de4302 and dev 76481469, 26 December (`out-*.txt`): the same results. If dev has moved on when these are posted, run it again and put in the new commit.
+Each reproducer is in `repro/`; `run.sh` ran them all on v0.0.23, dev 20de4302, 76481469 and f80a1fe2, 26 December (`out-*.txt`): the same results. The sentences of the comment for 950: `repro/trap-claims/`. If dev has moved on when these are posted, run it again and put in the new commit.

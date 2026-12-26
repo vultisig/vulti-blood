@@ -1,0 +1,4 @@
+@constant_time, blood 0.0.23 (store vintage #ce5d0f30): [load] rejected not_built_yet: construct: malformed (lib.blood) at lib.blood:2:1  --> lib.blood:2:1 
+@constant_time, blood 0.0.23 (#304e45c1, store vintage #ce5d0f30): [load] rejected not_built_yet: construct: malformed (lib.blood) at lib.blood:2:1  --> lib.blood:2:1 
+@scrub, blood 0.0.23 (store vintage #ce5d0f30): [load] rejected not_built_yet: construct: malformed (lib.blood) at lib.blood:2:1  --> lib.blood:2:1 
+@scrub, blood 0.0.23 (#304e45c1, store vintage #ce5d0f30): [load] rejected not_built_yet: construct: malformed (lib.blood) at lib.blood:2:1  --> lib.blood:2:1 

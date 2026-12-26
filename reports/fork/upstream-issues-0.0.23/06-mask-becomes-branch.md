@@ -2,7 +2,7 @@ Title: [compiler] a branch-free mask in a loop is compiled to a branch in `--rel
 Labels: bug, compiler
 
 **Version**
-`blood 0.0.23` (tag v0.0.23, f3fc22cb) and dev at 76481469, both built from source on Linux.
+`blood 0.0.23` (tag v0.0.23, f3fc22cb) and dev at f80a1fe2, both built from source on Linux.
 
 **Platform**
 Linux x86_64 (Ubuntu 24.04), clang 18.1.3. Built-in libLLVM and `BLOOD_RELEASE_CC=clang` behave alike.

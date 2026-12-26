@@ -67,8 +67,8 @@ take it out of the way. `blood --version` does not tell them apart by number (bo
 | 78dbe08c scrub warning, `RELEASE_CC` | **the warning for unmarked functions is Linux only.** On a Mac a forgotten mark is silent |
 | 0236ff9a | tests |
 
-*Here,* p256, mldsa and keys, a `@scrub` function and a trap-wiped `Secret` were compiled for `macos-arm64` up to Apple's `libtool`, which Linux lacks. The wipes are in the assembly. The compiler itself: being tried
-the same way, and so is the script as a whole on Linux; results follow in this file.
+*Here,* p256, mldsa and keys, a `@scrub` function and a trap-wiped `Secret` were compiled for `macos-arm64` up to Apple's `libtool`, which Linux lacks. The wipes are in the assembly. The compiler itself
+compiles whole for `macos-arm64` too, and stops where Linux's linker is started in place of Apple's. The script as a whole has not been run on Linux yet; its two build commands have.
 
 ## What the tests should say
 
@@ -91,7 +91,8 @@ git worktree add ../plain f3fc22cb && cd ../plain && blood test <the files that 
 3. **A std store fits one compiler binary only.** Build the compiler again and its store must be built again; the script does both.
 4. **`BLOOD_TOOLCHAIN_AUTO=0`.** Otherwise Blood may fetch and run the stock compiler a project's pin names, in place of the fork.
 5. **Do not set `BLOOD_DB`** when building a port: it ties Blood to the compiler's checkout.
-6. The cache is not trimmed enough by itself (it filled this machine twice): `blood cache prune --max-gb 5`.
+6. The cache is not trimmed enough by itself (it filled this machine three times). `blood cache prune --max-gb 5` trims the shared part and this checkout's own; every other package built keeps some 180 MB in
+   `$BLOOD_CACHE_DIR/v1/ws/`, which can be deleted whenever no build runs.
 7. **No Intel library:** `--emit staticlib` refuses `macos-x64`. Build the app for arm64 alone.
 8. A port that 0.0.22 takes may be refused with `view_escapes`. That is a false alarm of 0.0.23; `code_import` is already written round it.
 

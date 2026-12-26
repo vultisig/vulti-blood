@@ -8,7 +8,7 @@ that is easy to miss in review.
 **Proposed behavior**
 An attribute, for example `@constant_time`, that treats parameters as secret unless named public, and refuses a secret as a condition, an index, an operand of `/` or `%`, an
 operand of checked arithmetic, or an argument to an unmarked function, with an explicit way to declassify. Mask-returning forms of `std.crypto.ct_eq` would fit it.
-Not in 0.0.23 (f3fc22cb) or dev 76481469.
+Not in 0.0.23 (f3fc22cb) or dev f80a1fe2.
 
 **Alternatives**
 Valgrind-based checks, which see only the paths that run. The two complement each other: a source check cannot see a branch the optimizer adds.

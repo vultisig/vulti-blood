@@ -25,7 +25,7 @@ mkdir -p "$out/bin"; ln -sf "$out/blood" "$out/bin/blood"
 echo "3. what only the fork accepts"
 for mark in constant_time scrub; do w=$out/check-$mark; rm -rf "${w:?}"; mkdir "$w"
     printf 'Package { name: "mark", version: "0.1.0", ffi: Ffi { symbols: ["mk_*"] } }\n' > "$w/package.blood"
-    printf 'namespace mark\n@%s\n@export("mk_x") pub fn mk_x(k: u64) -> u64 { k * 3 }\n' $mark > "$w/lib.blood"
+    printf 'namespace mark\n@%s\n@export("mk_x") pub fn mk_x(k: u64) -> u64 { k ^ 3 }\n' $mark > "$w/lib.blood"
     (cd "$w" && blood build . --release --emit staticlib -o lib.a > log 2>&1) || { echo "@$mark: FAILED"; cat "$w/log"; exit 1; }
     echo "@$mark: builds"
 done

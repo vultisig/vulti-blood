@@ -1,0 +1,27 @@
+blood 0.0.23 (#ef822534, store vintage #ce5d0f30)
+== libllvm
+yes  kept in a handle by an earlier call: a later call's trap leaves it
+yes  and so does a later call that makes and loses one of its own
+yes  it still opens with its value and can be wiped
+yes  made in the trapped call and already in a handle: zeroed
+yes  that handle still opens, on zeros, and can be ended
+yes  nested: what the inner call kept passes to the outer, whose trap zeroes it
+yes  nested: the inner call's trap zeroes the inner secret, not the outer one
+yes  a trap on another thread leaves this thread's secret as it is
+yes  made on one thread, wiped on another: both go on working
+yes  made on a thread that has ended, wiped here
+yes  not covered: the bytes of a Secret<Vec<u8>> are still there after the trap
+all hold
+== clang
+yes  kept in a handle by an earlier call: a later call's trap leaves it
+yes  and so does a later call that makes and loses one of its own
+yes  it still opens with its value and can be wiped
+yes  made in the trapped call and already in a handle: zeroed
+yes  that handle still opens, on zeros, and can be ended
+yes  nested: what the inner call kept passes to the outer, whose trap zeroes it
+yes  nested: the inner call's trap zeroes the inner secret, not the outer one
+yes  a trap on another thread leaves this thread's secret as it is
+yes  made on one thread, wiped on another: both go on working
+yes  made on a thread that has ended, wiped here
+yes  not covered: the bytes of a Secret<Vec<u8>> are still there after the trap
+all hold

@@ -1,0 +1,53 @@
+namespace claims
+
+extern service Host {
+    fn note(bytes: [u8], mut out: [u64]) = "tc_note"
+    /// Runs a C function that calls back into this library.
+    fn back(which: u64) -> u64 = "tc_back"
+}
+
+fn pick(at: u64) -> u64 { let xs: [u64; 4] = [1, 2, 3, 4]; xs[at.black_box()] }
+
+fn made(v: u8) -> std.crypto.Secret<[u8; 32]> { let raw: [u8; 32] = [v; 32]; std.crypto.Secret.from_mut(mut raw) }
+
+/// A secret kept in a handle; then traps when `at` is 4 or more.
+@export("tc_keep") pub fn tc_keep(mut slot: [u64], mut handle: [u64], at: u64) -> u64 needs { Host } {
+    let s = made(0x5a)
+    Host.note(s.expose_bytes(), mut slot)
+    match std.hot.try_box_new_shared(move s) {
+        .Ok(h) => { handle[0] = h }
+        .Err(back) => { back.wipe() }
+    }
+    pick(at)
+}
+
+/// Ends the secret behind a handle, on whatever thread calls.
+@export("tc_end") pub fn tc_end(handle: u64) -> u64 {
+    match std.hot.try_box_into_inner<std.crypto.Secret<[u8; 32]>>(handle) {
+        .Some(s) => { let sum: u64 = 0; for b in s.expose_bytes() { sum += b.to_u64() }; s.wipe(); 1 + sum }
+        .None => 0
+    }
+}
+
+/// Makes no secret; traps when `at` is 4 or more.
+@export("tc_plain") pub fn tc_plain(at: u64) -> u64 { pick(at) }
+
+/// Holds a secret, calls C (which calls exports of this library), then `pick(at)`.
+@export("tc_outer") pub fn tc_outer(mut slot: [u64], which: u64, at: u64) -> u64 needs { Host } {
+    let s = made(0x77)
+    Host.note(s.expose_bytes(), mut slot)
+    let _ = Host.back(which)
+    let r = pick(at)
+    s.wipe()
+    r
+}
+
+/// A secret that is a growing buffer: `slot` gets where its bytes are.
+@export("tc_vec") pub fn tc_vec(mut slot: [u64], at: u64) -> u64 needs { Host } {
+    let v: Vec<u8> = std.Vec.filled(32, 0x44)
+    let s = std.crypto.Secret.from_mut(mut v)
+    Host.note(s.expose_bytes(), mut slot)
+    let r = pick(at)
+    s.wipe()
+    r
+}

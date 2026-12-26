@@ -7,7 +7,7 @@ register spills remain controlled by codegen"). Source code cannot reach those c
 
 **Proposed behavior**
 A function attribute, for example `@scrub`, under which the function clears the stack it used and the caller-saved registers before it returns, apart from its result. A
-marked function that calls an unmarked one could give a warning. Not in 0.0.23 (f3fc22cb) or dev 76481469: the attribute is refused as unknown.
+marked function that calls an unmarked one could give a warning. Not in 0.0.23 (f3fc22cb) or dev f80a1fe2: the attribute is refused, as any made-up name is.
 
 **Alternatives**
 A helper that overwrites the stack below the caller. It guesses the size and does not reach registers. LLVM's `zero-call-used-regs` covers the registers alone.

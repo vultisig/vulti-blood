@@ -7,6 +7,6 @@ We keep a per-thread list: a `Secret` adds its storage when it is created and re
 
 Not covered: heap data behind a `Secret<Vec<u8>>`, registers, secrets live on other threads, crash signals.
 
-On 0.0.23 (f3fc22cb) and dev 76481469, a trap inside an export leaves a live `Secret` in place. #5040 shows the same for a plain buffer whose wipe is in a `defer`. With the list, our test finds none left. Tested on Linux x86_64 only.
+On 0.0.23 (f3fc22cb) and dev f80a1fe2, a trap inside an export leaves a live `Secret` in place. #5040 shows the same for a plain buffer whose wipe is in a `defer`. With the list, our test finds none left. Tested on Linux x86_64 only.
 
 An implementation is commit 03f1c045 on https://github.com/vultisig/blood/tree/vulti/all-0.0.23, in case it is useful as a starting point.
