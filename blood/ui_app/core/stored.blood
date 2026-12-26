@@ -255,8 +255,17 @@ pub fn Stored.save(s: Stored) needs { app.device.Disk, key_shares.Vc } fails { a
     level()
 }
 
+/// The same vault into another slot, which stays the caller's (a new name's: core/devices.blood).
+pub fn Stored.save_in(s: Stored, slot: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let held = opened(slot)?
+    if held is .Some(b) { let x = b; x.zeroize(); fail unwritten() }
+    s.write_at(s, slot)?
+}
+
 /// `keys` has the share, the roster and what goes with them; `s` the rest.
-fn Stored.write(keys: Stored, s: Stored) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+fn Stored.write(keys: Stored, s: Stored) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } { keys.write_at(s, s.slot)? }
+
+fn Stored.write_at(keys: Stored, s: Stored, slot: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let share = app.call.bytes(4096, |mut out| mac.key.vb_mac_key_share_to_bytes(keys.share, mut out))?
     defer share.zeroize()
     let vault = blob_of_vault(s.vault)?
@@ -315,8 +324,8 @@ fn Stored.write(keys: Stored, s: Stored) needs { app.device.Disk, key_shares.Vc 
     }
     for o in keys.others { field(mut b, o.0); b.push_str(o.1) }
     b.push_byte('}')
-    let sealed = app.call.bytes(b.len() + 8192, |mut out| mac.slots.vb_mac_vault_slot_seal(s.slot, b, mut out))?
-    if !app.device.Disk.write(file_of(s.slot)?, sealed) { fail unwritten() }
+    let sealed = app.call.bytes(b.len() + 8192, |mut out| mac.slots.vb_mac_vault_slot_seal(slot, b, mut out))?
+    if !app.device.Disk.write(file_of(slot)?, sealed) { fail unwritten() }
 }
 
 /// A key change that made a vault on one device one on two (`VaultStore.reshared`):

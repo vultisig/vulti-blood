@@ -33,6 +33,7 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
         if !s.error.is_empty() { app.look.say(mut v, "error", s.error, app.look.CALLOUT, ui.FACE_MEDIUM, c.error) }
         if s.open.stored.key_unchecked is .Some(_) && !s.by_key { app.look.warning(mut v, "unsaved", s.t("Your emergency key is not saved. With two devices it is the only way back if one is lost."), c) }
+        app.sharing.draw_over_list(s, mut v, c)
         if s.items.files { explorer(s, mut v, c) }
         else if s.lines.is_empty() {
             v.col("none", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
@@ -190,6 +191,7 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                         // Notes are on the Files side, which has its own editor.
                         if k.group == k.kind && k.kind != item.NOTE && k.kind != item.SECRET { menu_item(mut v, k.kind, s.t(k.name), false, c, .AddItem { kind: k.kind.clone() }) }
                     }
+                    menu_item(mut v, "import", s.t("Import Passwords…"), false, c, .Sharing { msg: .PickImport })
                 } else if s.menu == MENU_SORT {
                     for (by, name) in SORTS { menu_item(mut v, name, s.t(name), s.sort == by, c, .Sort { by }) }
                     if s.shown.retired || s.sort == list_model.RETIRED { menu_item(mut v, "retired", s.t("Retired"), s.sort == list_model.RETIRED, c, .Sort { by: list_model.RETIRED }) }

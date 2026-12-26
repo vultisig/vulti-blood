@@ -358,6 +358,7 @@ pub fn App.stop(mut s: App) {
     // A link of an open vault stays; a run that is left is told so (`work`).
     if s.flow.on() && s.flow.turn != .Linked { s.leave() }
     s.forget(.Run)
+    app.sharing.stopped(mut s)
     s.clear_fields()
 }
 
@@ -463,7 +464,7 @@ fn App.height_of(s: App, l: app.listing.Line) -> f32 {
     }
 }
 
-pub fn App.list_height(s: App) -> f32 { std.num.max(s.h - TOP - FOOT, ROW) }
+pub fn App.list_height(s: App) -> f32 { std.num.max(s.h - TOP - FOOT - app.sharing.over_list(s), ROW) }
 
 /// The list for the vault, search, sort and kind as they are now.
 pub fn App.fill(mut s: App) {
@@ -737,7 +738,8 @@ fn cancel(mut s: App) {
     if s.sheet == .SetupKey {
         s.typed[KEY].wipe()
         s.sheet = std.mem.replace(mut s.under, .None)
-    } else { s.close_form() }
+    } else if s.sheet is .Sharing { sheet } { if app.sharing.cancelled(mut s, sheet.clone()) { s.close_form() } }
+    else { s.close_form() }
 }
 
 /// Return in a field: the next one, or the screen's button.

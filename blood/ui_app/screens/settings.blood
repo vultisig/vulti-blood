@@ -7,6 +7,7 @@ fn draw_settings(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             plain_row(mut v, "name", s.t("Vault name"), s.open.stored.name, c)
             say_button(s, mut v, "delete", "Delete vault", .Danger, true, c, .AskVault)
         }
+        app.sharing.settings(s, mut v, c)
     }
 }
 

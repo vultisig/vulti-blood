@@ -365,11 +365,11 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         .EmergencyForm => draw_code_form(s, mut v, c),
         .EmergencyKey => draw_code(s, mut v, c),
         .EmergencyPicture => draw_picture(s, mut v, c),
-        .CheckKey { code } => draw_check(s, mut v, code, c),
+        .CheckKey { code } => if s.sharing.restoring is .Some(r) { draw_other_key(s, mut v, r, code, c) } else { draw_check(s, mut v, code, c) },
         // Its two backups need the file panels (`shell`): the buttons are there and cannot be pressed.
         .KeepBackup => notice(s, mut v, "externaldrive.badge.checkmark", s.t("Back up your vault"), s.t("Your keys open the vault but hold none of it. If this device is lost, only a backup brings your passwords back. Vulti can save one to a folder of yours after every change."), "Back up automatically…", false, .Backed, "Not now", .NotNow, c),
         .SecondDevice => notice(s, mut v, "laptopcomputer.and.iphone", s.t("Add a second device"), s.t("With a second device, losing one isn't the end, and you won't need a key to open the vault."), "Add device", s.key_share != 0, .AddDevice, "Not now", .NotNow, c),
-        .RestoreOffer => notice(s, mut v, "lock.fill", s.t("No vault on this device"), "", "Done", true, .Done, "", .Done, c),
+        .RestoreOffer => draw_restore(s, mut v, c),
         .Failed { why } => notice(s, mut v, "xmark.circle.fill", why, "", "Done", true, .Done, "", .Done, c),
         .ShowQR => draw_code_for(s, mut v, "Scan with the new device", c),
         .Hosting => draw_code_for(s, mut v, "Scan with your other device", c),

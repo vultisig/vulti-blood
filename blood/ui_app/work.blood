@@ -51,6 +51,7 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
         s.flow = was
     }
     s.keep_quick()
+    app.sharing.tend(mut s)
     s.tell()
 }
 
@@ -65,7 +66,7 @@ fn App.trouble(mut s: App, e: app.call.Fault) {
 }
 
 /// Whether something may come without a key pressed: the loop looks often then.
-pub fn App.waits(s: App) -> bool { s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() }
+pub fn App.waits(s: App) -> bool { s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || app.sharing.waits(s) }
 
 /// After a change of the main vault: what Get finds is written again, beside the
 /// window. One at a time: a change made meanwhile is taken by the next.
@@ -241,7 +242,7 @@ fn image(mut s: App, bytes: [u8]) needs { app.device.Disk, app.device.Keys, app.
 }
 
 /// A key was read, from a code or out of a picture.
-fn key_read(mut s: App, key: u64, picture: bool) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+fn key_read(mut s: App, key: u64, picture: bool) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     if s.screen is .CheckKey { .. } { s.typed[PHRASE].wipe(); checked(mut s, key, picture)?; return }
     app.call.end(s.key)
     s.key = key
@@ -257,7 +258,9 @@ fn App.key_is_kept(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { 
 }
 
 /// The key read back must be the one asked for: the code, then the picture (`passOneDeviceCheck`).
-fn checked(mut s: App, key: u64, picture: bool) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+fn checked(mut s: App, key: u64, picture: bool) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    // The restore takes the key: its job reads it.
+    if s.sharing.restoring.is_some() { s.restore_with(key, picture)?; return }
     defer app.call.end(key)
     if s.step == .Setup {
         if picture || !app.keys.fits(key, s.open.stored.share) { fail app.call.Fault { tag: app.call.OTHER, why: s.t("That isn't this vault's key") } }
