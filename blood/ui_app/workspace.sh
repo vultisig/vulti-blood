@@ -13,9 +13,9 @@ to=${1:?the folder to make}; shift
 root=$(git -C "$here" rev-parse --show-toplevel)
 rev=$(git -C "$root" rev-parse "${VB_REV:-HEAD}")
 mkdir -p "$to"; to=$(cd "$to" && pwd)
-rm -rf "$to/pkg" "$to/app" "$to/ports"
+rm -rf "$to/pkg" "$to/app" "$to/ports" "$to/shell"
 mkdir -p "$to/ports" "$to/app/mac"
-git -C "$BLOOD_SRC" archive v0.0.23 pkg/abi pkg/ui pkg/verify pkg/image | tar -xf - -C "$to"
+git -C "$BLOOD_SRC" archive v0.0.23 pkg/abi pkg/ui pkg/verify pkg/image pkg/objc | tar -xf - -C "$to"
 # The same ports as mac/blood-ffi/build.sh.
 modules="genpass totp usage health psl sites item idscan list_model password_import login_page
     shares seal unlock cosign emergency sshroot code_import csv picture_key vault sync actlog behind quick pairing passkey share device"
@@ -26,5 +26,17 @@ python3 "$root/mac/blood-ffi/gather.py" "$to/ports/blood" "$to/app"
 cp "$root"/mac/blood-ffi/*.blood "$to/app/mac/"
 python3 "$here/direct.py" "$to/app/mac"
 (cd "$here" && find . -name '*.blood' | tar -cf - -T -) | tar -xf - -C "$to/app"
+# The Mac's services: a package of its own, with the helpers' door in it. Its camera's callback is a root of any
+# program that has the package, and is for a Mac alone.
+mkdir -p "$to/shell"
+cp -R "$here/../ui_shell" "$to/shell/"
+grep -q 'target(os: "macos")' "$to/shell/ui_shell/camera.blood" || sed -i.was 's/^@c_fn("ui_shell_frame")/@target(os: "macos")\
+&/' "$to/shell/ui_shell/camera.blood"
+rm -f "$to/shell/ui_shell/camera.blood.was"
+# The rules of the agent's tools and of the SSH agent, without the seams of their harnesses.
+for h in agent ssh_agent; do
+    mkdir -p "$to/app/$h"
+    (cd "$here/../helpers/$h" && ls *.blood | grep -v -e seam -e _tests -e '^package' | xargs tar -cf -) | tar -xf - -C "$to/app/$h"
+done
 for p in "$@"; do patch -s -d "$to/app" -p1 < "$p"; done
-echo 'Workspace { members: ["pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "app"] }' > "$to/workspace.blood"
+echo 'Workspace { members: ["pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "shell/ui_shell", "app"] }' > "$to/workspace.blood"
