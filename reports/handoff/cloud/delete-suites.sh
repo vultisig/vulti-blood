@@ -7,6 +7,7 @@ bash $O/bin/suite.sh $W s release bindings
 cd "$J/../../.."; export VULTI_CLONE=${VULTI_CLONE:?} VB_JNA=/opt/vt/jna-5.17.0.jar VB_TARGET=$O/rt; R=$O/run T=target/release
 r() { l=$1; shift; "$@" > $O/$l.log 2>&1; echo "$l exit=$?" >> $O/diff.status; }
 r build cargo build --locked --release -p vb-agent-tools
+tail -1 $O/diff.status | grep -q "exit=0" || { echo "the harness did not build: nothing compared, see $O/build.log"; exit 1; }   # else an old binary would run
 r b-wrap bash harness-agent-tools/build-runners.sh $R/wrap $A wrap; export VB_SKIP_CORE=1
 r b-del bash harness-agent-tools/build-runners.sh $R/del $D wrap; r b-off bash harness-agent-tools/build-runners.sh $R/off $A off
 r 3way-wrap $T/threeway $R/wrap 20000 $N kotlin; r 3way-del $T/threeway $R/del 20000 $N kotlin; r 3way-del2 $T/threeway $R/del 20000 $((N+10)) kotlin; r 3way-off $T/threeway $R/off 20000 $((N+1)) kotlin
