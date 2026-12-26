@@ -5,6 +5,8 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd); from=$(cd "$1" && pwd); mkdir -p "$2"; to=$(cd "$2" && pwd)
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+# Blood keeps some 90 MB for each workspace it has seen: ours lie beside the copies and go with them.
+export BLOOD_CACHE_DIR="$to/cache"; trap 'rm -rf "$to/cache" "$to"/ws?' EXIT
 grep -v '^#' "$here/items_broken.txt" | { [ $# -gt 2 ] && grep -- "$3" || cat; } > "$to/list"
 one() {
     k=$1; ws=$to/ws$k; rm -rf "$ws"; mkdir -p "$ws"; (cd "$from" && tar -cf - --exclude ports --exclude .blood .) | tar -xf - -C "$ws"

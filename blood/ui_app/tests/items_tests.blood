@@ -488,3 +488,40 @@ test "a key of several lines, or longer than a secret block, is whole after an e
         w.s.close()
     }
 }
+
+test "every kind of item, opened in the form and saved as it is: the fields, the notes and the folder are byte for byte what they were" {
+    let b = bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = opened()?
+        let key = "-----BEGIN MADE UP-----\nline one\r\n\tline two\n-----END MADE UP-----\n"
+        let kinds = item.KINDS
+        let all: Vec<vault.entry.Entry> = []
+        for k in kinds {
+            if k.kind == item.NOTE { continue }
+            // Every field: spaces at both ends, letters of other scripts, lines where they may be.
+            let e = made("0d${k.kind}", k.kind, if k.titled { "Kept" } else { "" }, [("later_field", " kept é ")])
+            if std.mem.replace(mut e.item, .None) is .Some(had) {
+                let it = had
+                for f in k.fields { it.fields.insert(f.key.clone(), if f.date { "2031-07-08" } else if !f.choices.is_empty() { f.choices[0].clone() } else if f.multiline { key.clone() } else { " ${f.key} é 日本 " }) }
+                if !k.types.is_empty() { it.fields.insert("type", k.types[1].clone()) }
+                e.item = .Some(it)
+            }
+            e.notes = "two\nlines é"
+            all.push(e)
+        }
+        assert all.len() == 5
+        w.s.open.save_all(all, T0 + 6)?
+        w.s.fill()
+        for e in all {
+            w.s.path = []
+            w.send(.Open { id: e.id.clone() })
+            assert w.press("Edit") == "" && w.press("Save") == ""
+            w.settle()
+            assert w.s.sheet == .None && w.s.error == ""
+            let i = w.s.entry(e.id) ?? { assert false; return }
+            assert w.s.open.contents.entries[i].item == e.item && w.s.open.contents.entries[i].notes == e.notes && w.s.open.contents.entries[i].created_at == e.created_at
+        }
+        w.s.close()
+    }
+}

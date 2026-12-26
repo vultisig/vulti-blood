@@ -24,9 +24,9 @@
 
 | | |
 |---|---|
-| Our tests | 24 of 24: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 13 |
+| Our tests | 25 of 25: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 14 |
 | All fast tests of the app | 80 of 80, on the toolkit at `e963044` |
-| Broken copies, `tests/items_broken.sh` | 29, all caught: 12 of the items now; 17 of the first section, not run again since the items were written |
+| Broken copies, `tests/items_broken.sh` | 29 of 29 caught |
 | `words.py` | 0 texts in no table |
 
 Three broken copies of the items were missed at first; the tests now look for what they break.
