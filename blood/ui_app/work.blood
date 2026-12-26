@@ -87,14 +87,24 @@ fn App.keep_quick(mut s: App) needs { app.device.Disk, app.device.Keys } {
     } catch { e => s.error = s.said(e) }
 }
 
-/// Get: the user check, then one lookup.
-fn App.look_up(mut s: App) needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+/// Get: the limit on lookups, the user check, then one lookup (`QuickTier.findWithFiles`).
+fn App.look_up(mut s: App) needs { app.device.Disk, app.device.Keys, app.host.Host } fails { app.call.Fault } {
     let site = s.fields[GET].value.trim().clone()
     let q = app.quick.query(site)
     s.drop_found()
     if q.is_empty() { s.asked = site; s.got = .Some([]); return }
+    let wait = app.throttle.check()
+    if wait > 0 {
+        // Its line in the activity waits for the locked vault's box (`SharedContainer.recordActivity`).
+        let _ = app.throttle.should_log_refusal()
+        // The alert, and the home as it was (AppModel.swift:2244).
+        s.error = app.throttle.said(s.words, wait)
+        return
+    }
     if !app.device.Keys.person(s.words.with("Get {0}", [q.clone()])) { return }
-    s.got = .Some(app.quick.find(q)?)
+    let all = app.quick.find(q)?
+    app.throttle.record(!all.is_empty())
+    s.got = .Some(move all)
     s.asked = site
 }
 

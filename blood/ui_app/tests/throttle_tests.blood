@@ -1,0 +1,124 @@
+/// The limit on lookups while locked, by the Swift's own numbers (apple/Harness/FillTest.swift 243 to 276).
+namespace app.throttle_tests
+
+/// A keychain and a clock of a test's own.
+struct Bench { items: std.Map<str, str>, boot: f64 = 0.0, checks: u64 = 0 }
+
+layer Mine(b: std.sync.Shared<std.sync.Mutex<Bench>>): app.host.Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 { let j = move job; app.host.spent(move j); 0 }
+    fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
+    fn leave(_ticket: u64) { }
+    fn now(ask: app.host.Now) -> app.host.Said {
+        std.sync.Shared.with_mutex<Bench, app.host.Said>(b, |mut x: Bench| -> app.host.Said {
+            match ask {
+                .Boot => .Text { text: "${(x.boot * 1000000000.0).to_u64()}" }
+                .Item { account } => if x.items.get_cloned(account) is .Some(t) { .Text { text: t } } else { .No }
+                .SetItem { account, text } => { x.items.insert(account.clone(), text.clone()); .Yes }
+                _ => .No
+            }
+        })
+    }
+}
+
+fn to(b: std.sync.Shared<std.sync.Mutex<Bench>>, at: f64) { std.sync.Shared.with_mutex<Bench, ()>(b, |mut x: Bench| { x.boot = at }) }
+
+test "throttle: five misses, then one every ten minutes; a find gives none back; a restart refills nothing; thirty finds" {
+    let b = std.sync.Shared.new_mutex<Bench>(Bench { items: std.Map.new(), boot: 1000.0 })
+    provide { Mine(b) } {
+        for _ in 0..5 { assert app.throttle.check() == 0; app.throttle.record(false) }
+        assert app.throttle.check() == 600
+        app.throttle.record(true)
+        assert app.throttle.check() == 600
+        to(b, 1599.0)
+        let left = app.throttle.check()
+        assert left == 1 || left == 2
+        to(b, 1600.0)
+        assert app.throttle.check() == 0
+        app.throttle.record(false)
+        // The clock begins again.
+        to(b, 5.0)
+        assert app.throttle.check() == 600
+        to(b, 5.0 + 86400.0)
+        for _ in 0..30 { assert app.throttle.check() == 0; app.throttle.record(true) }
+        assert app.throttle.check() == 120
+    }
+    std.sync.Shared.release_mutex<Bench>(move b)
+}
+
+test "throttle: a refusal is recorded once in ten minutes, and after a restart" {
+    let b = std.sync.Shared.new_mutex<Bench>(Bench { items: std.Map.new(), boot: 1000.0 })
+    provide { Mine(b) } {
+        assert app.throttle.should_log_refusal() && !app.throttle.should_log_refusal()
+        to(b, 1599.0)
+        assert !app.throttle.should_log_refusal()
+        to(b, 1600.0)
+        assert app.throttle.should_log_refusal()
+        to(b, 3.0)
+        assert app.throttle.should_log_refusal() && !app.throttle.should_log_refusal()
+    }
+    std.sync.Shared.release_mutex<Bench>(move b)
+}
+
+test "throttle: what the AutoFill extension wrote is read, and what is written it reads" {
+    let s = app.throttle.read("{\"at\":1234.5678901234567,\"misses\":0.29999999999999999,\"finds\":30}") ?? app.throttle.State { misses: -1.0 }
+    assert s.misses == 0.3 && s.finds == 30.0 && s.at == 1234.5678901234567 && s.logged.is_none()
+    let l = app.throttle.read("{\"misses\":5,\"logged\":1e3,\"finds\":2.5,\"at\":0.1}") ?? app.throttle.State {}
+    assert l.logged == .Some(1000.0) && l.finds == 2.5
+    // There and back, to the last bit.
+    for t in [s, l, app.throttle.State { misses: 1.0 / 3.0, finds: 29.0 / 7.0, at: 123456789.123456789, logged: .Some(0.000001) }] {
+        let r = app.throttle.read(t.json()) ?? app.throttle.State { misses: -1.0 }
+        assert r.misses == t.misses && r.finds == t.finds && r.at == t.at && r.logged == t.logged
+    }
+    // `JSONDecoder` refuses these: as if nothing were kept.
+    for x in ["", "{}", "{\"misses\":1,\"finds\":1}", "{\"misses\":\"1\",\"finds\":1,\"at\":1}", "{\"misses\":1,\"finds\":1,\"at\":1,\"logged\":\"x\"}", "[]"] { assert app.throttle.read(x).is_none() }
+    assert (app.throttle.read("{\"misses\":1,\"finds\":1,\"at\":1,\"logged\":null}") ?? app.throttle.State { misses: 9.0 }).misses == 1.0
+}
+
+test "throttle: how long to wait, in words" {
+    let w = app.words.Words.english()
+    assert app.throttle.said(w, 30) == "Too many tries. Wait a minute." && app.throttle.said(w, 89) == "Too many tries. Wait a minute."
+    assert app.throttle.said(w, 90) == "Too many tries. Wait 2 minutes." && app.throttle.said(w, 541) == "Too many tries. Wait 10 minutes." && app.throttle.said(w, 600) == "Too many tries. Wait 10 minutes."
+}
+
+/// Counts how often the person was asked.
+layer Counted(b: std.sync.Shared<std.sync.Mutex<Bench>>, keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>): app.device.Keys {
+    fn person(_reason: str) -> bool { std.sync.Shared.with_mutex<Bench, ()>(b, |mut x: Bench| { x.checks += 1 }); true }
+    fn ecdh(peer: [u8], mut out: [u8]) -> bool { provide { app.device.Guarded(keys) } { app.device.Keys.ecdh(peer, mut out) } }
+    fn identity() -> Vec<u8> { provide { app.device.Guarded(keys) } { app.device.Keys.identity() } }
+    fn public() -> Vec<u8> { provide { app.device.Guarded(keys) } { app.device.Keys.public() } }
+    fn identity_key() -> Vec<u8> { provide { app.device.Guarded(keys) } { app.device.Keys.identity_key() } }
+    fn sign(message: [u8]) -> Vec<u8> { provide { app.device.Guarded(keys) } { app.device.Keys.sign(message) } }
+    fn seed() -> Vec<u8> { provide { app.device.Guarded(keys) } { app.device.Keys.seed() } }
+    fn enclave() -> bool { false }
+    fn ssh_make() -> Vec<u8> { [] }
+    fn ssh_sign(_blob: [u8], _message: [u8]) -> Vec<u8> { [] }
+    fn ssh_drop(_blob: [u8]) -> bool { false }
+}
+
+test "throttle: the sixth miss in a row is refused, and the person is not asked" {
+    provide { std.sys.Host, std.os.Libc, key_shares.Os, key_shares.System } {
+        let d = app.items_tests.bench()?
+        defer d.end()
+        let b = std.sync.Shared.new_mutex<Bench>(Bench { items: std.Map.new() })
+        defer std.sync.Shared.release_mutex<Bench>(move b)
+        provide { Mine(b), app.device.Memory(d.files), Counted(b, d.keys) } {
+            let s = app.App.new(app.words.Words.english())
+            s.has_main = true
+            s.screen = .Locked
+            for i in 0..5 {
+                s.fields[app.GET].set("nothing$i.example")
+                s.look_up()?
+                assert s.got.is_some()
+            }
+            s.fields[app.GET].set("nothing6.example")
+            s.look_up()?
+            assert s.error == "Too many tries. Wait 10 minutes." && s.got.is_none()
+            assert s.screen == .Locked && s.fields[app.GET].value == "nothing6.example"
+            assert std.sync.Shared.with_mutex<Bench, u64>(b, |mut x: Bench| -> u64 { x.checks }) == 5
+            // What is no site costs nothing.
+            s.fields[app.GET].set("  ")
+            s.look_up()?
+            s.close()
+        }
+    }
+}

@@ -42,6 +42,12 @@ pub enum Now {
     Version
     /// `app.extension.install` and `hosts` with the bundle's copy. Yes: an older copy was replaced.
     InstallExtension
+    /// A text in the keychain group the app shares with its AutoFill extension (`KeychainStore`, `store.quickSecrets`), by
+    /// its account; No: there is none. And to set it. Never a secret.
+    Item { account: str }
+    SetItem { account: str, text: str }
+    /// Nanoseconds since the computer started, sleep counted: `clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)`.
+    Boot
     /// The app opens at login, or no more.
     OpenAtLogin { on: bool }
 }
@@ -162,6 +168,9 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
             .Version => .No
             // A bundle's copy may lie beside the folder, for a test.
             .InstallExtension => if app.extension.install("$root/bundle/BrowserExtension", root) == .Some(true) { .Yes } else { .No }
+            .Item { account } => try { .Text { text: std.sys.Fs.read_text("$root/items/$account")? } } catch { _ => .No }
+            .SetItem { account, text } => if (try { std.sys.Fs.make_dir_all("$root/items")?; std.os.save_atomic("$root/items/$account", std.bytes.of_str(text))?; true } catch { _ => false }) { .Yes } else { .No }
+            .Boot => .Text { text: "${((std.num.parse_f64((try { std.sys.Fs.read_text("/proc/uptime")? } catch { _ => "" }).split(" ")[0]) ?? 0.0) * 1000000000.0).to_u64()}" }
             .Number { n, .. } => .Text { text: "$n" }
             .Device => .Text { text: "This device" }
             .Person => .Text { text: "A person" }

@@ -3,7 +3,7 @@
 // lookup answers has, and is the caller's to wipe.
 //
 // Not here: the store of the decoy (Get held), logins shared with this device,
-// the limit on lookups (`GetThrottle`) and their record in the activity.
+// the record of lookups in the activity. Their limit: core/throttle.blood.
 namespace app.quick
 
 const STORE: str = "quick.bin"

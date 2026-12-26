@@ -1,0 +1,120 @@
+// The limit on lookups while locked (GetThrottle.swift): Get, and what the browser and
+// AutoFill look up. Two allowances, each refilled by time:
+//   misses  5, one more every 10 minutes   (a lookup that finds nothing)
+//   finds  30, one more every 2 minutes    (a lookup that finds a login)
+// A lookup runs only while both have one left, else it is refused BEFORE the user check.
+// Nothing gives them back: not a find, not an unlock.
+//
+// The state is one keychain item, which the app shares with its AutoFill extension: that one
+// stays Swift, so the item is its JSON. The time is the clock since the start of the computer
+// that also runs in sleep: `app.host.Now.Boot`.
+//
+// For the thread that draws alone: check, before the person is asked, and record, when the
+// answer lands. That is what the lock is for in the Swift.
+//
+//     let wait = app.throttle.check()
+//     if wait > 0 { let _ = app.throttle.should_log_refusal(); .. app.throttle.said(words, wait) }
+//     .. the user check, the lookup ..
+//     app.throttle.record(!found.is_empty())
+namespace app.throttle
+
+pub const ACCOUNT: str = "get.throttle"
+const MISS_CAP: f64 = 5.0
+const MISS_EVERY: f64 = 600.0
+const FIND_CAP: f64 = 30.0
+const FIND_EVERY: f64 = 120.0
+
+/// `at`, `logged`: seconds of the boot clock when the allowances were last brought up to date, and when a
+/// refusal was last put in the activity.
+@derive(Copy) pub struct State { misses: f64 = MISS_CAP, finds: f64 = FIND_CAP, at: f64 = 0.0, logged: Option<f64> = .None }
+
+/// As `JSONDecoder` takes it: all three are there and are numbers. None: it is no state.
+pub fn read(json: str) -> Option<State> {
+    let d = key_shares.sjson.Doc.parse_text(std.bytes.of_str(json), key_shares.sjson.Limits {})?
+    let s = State { misses: number(d, "misses")?, finds: number(d, "finds")?, at: number(d, "at")? }
+    if d.root().get("logged") is .Some(v) { if !v.is_null() { s.logged = .Some(number(d, "logged")?) } }
+    .Some(s)
+}
+
+/// The nearest f64, as Foundation reads one (`Val.as_f64` can be one off in the last place).
+fn number(d: key_shares.sjson.Doc, key: str) -> Option<f64> {
+    let v = d.root().get(key)?
+    if !v.is_number() { return .None }
+    let raw = std.text.from_utf8_slice(v.raw()) ?? ""
+    try { .Some(std.num.parse_f64(raw)?) } catch { _ => .None }
+}
+
+pub fn State.json(s: State) -> str {
+    "{\"misses\":${s.misses},\"finds\":${s.finds},\"at\":${s.at}${if s.logged is .Some(x) { ",\"logged\":$x" } else { "" }}}"
+}
+
+/// The allowances as of `now`. A clock that went backwards is a restart: nothing is refilled for the
+/// time before it. Nothing kept: full.
+pub fn State.of(kept: Option<State>, now: f64) -> State {
+    let .Some(k) = kept else { return State { at: now } }
+    let s = k
+    if now >= s.at {
+        let passed = now - s.at
+        s.misses = least(MISS_CAP, s.misses + passed / MISS_EVERY)
+        s.finds = least(FIND_CAP, s.finds + passed / FIND_EVERY)
+    }
+    s.at = now
+    s
+}
+
+/// The seconds until the next lookup may run, rounded up. 0: now.
+pub fn State.wait(s: State) -> u64 {
+    let a: f64 = if s.misses >= 1.0 { 0.0 } else { (1.0 - s.misses) * MISS_EVERY }
+    let b: f64 = if s.finds >= 1.0 { 0.0 } else { (1.0 - s.finds) * FIND_EVERY }
+    let most = if a >= b { a } else { b }
+    let whole = most.to_u64()
+    if whole.to_f64() < most { whole + 1 } else { whole }
+}
+
+pub fn State.use_one(mut s: State, found: bool) {
+    if found { s.finds = if s.finds > 1.0 { s.finds - 1.0 } else { 0.0 } } else { s.misses = if s.misses > 1.0 { s.misses - 1.0 } else { 0.0 } }
+}
+
+/// Whether a refusal goes into the activity: one in ten minutes, so that pressing Get over and over does not
+/// push the older events out. Notes that it did.
+pub fn State.log(mut s: State) -> bool {
+    if s.logged is .Some(last) { if s.at >= last && s.at - last < MISS_EVERY { return false } }
+    s.logged = .Some(s.at)
+    true
+}
+
+fn least(a: f64, b: f64) -> f64 { if b < a { b } else { a } }
+
+fn current() -> State needs { app.host.Host } {
+    let now = (std.num.parse_u64(app.host.Host.now(.Boot).text()) ?? 0).to_f64() / 1000000000.0
+    State.of(read(app.host.Host.now(.Item { account: ACCOUNT }).text()), now)
+}
+
+fn store(s: State) needs { app.host.Host } { let _ = app.host.Host.now(.SetItem { account: ACCOUNT, text: s.json() }) }
+
+/// Before the user check: the seconds to wait, or 0. Kept, so that a restart cannot be used to refill.
+pub fn check() -> u64 needs { app.host.Host } {
+    let s = current()
+    store(s)
+    s.wait()
+}
+
+/// After a refusal: whether to record it ("get_refused").
+pub fn should_log_refusal() -> bool needs { app.host.Host } {
+    let s = current()
+    let yes = s.log()
+    if yes { store(s) }
+    yes
+}
+
+/// After a lookup that ran: it found something, or nothing. One that failed or was cancelled counts as neither.
+pub fn record(found: bool) needs { app.host.Host } {
+    let s = current()
+    s.use_one(found)
+    store(s)
+}
+
+/// `GetThrottled.errorDescription`
+pub fn said(w: app.words.Words, seconds: u64) -> str {
+    if seconds < 90 { w.t("Too many tries. Wait a minute.") } else { w.count((seconds + 59) / 60, "Too many tries. Wait {0} minutes.", []) }
+}

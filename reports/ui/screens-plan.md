@@ -83,7 +83,7 @@ linked and not run; no screen has been seen drawn. Its keys are software keys in
 - No time limits on a run and no pings on the link: a device that vanishes is noticed only by the person.
 - A device whose identity key changed is refused, not asked about (`Repin`). A share from before a key change is not kept (`PrevShare`).
 - The link sends summaries, not sketches, and JSON frames, not raw ones. The Swift app reads both.
-- Get has no limit on tries, no held Get, no record in the activity. A card's CVV half is not kept, so Get does not mention it.
+- Get has no held Get, no record in the activity. A card's CVV half is not kept, so Get does not mention it.
 - No auto-lock, no lock on sleep, no activity (so the decoy's activity is not kept either), no backup, no help.
 - The files of the slots are all written again at each save, in an order that says nothing; the Swift app also gives them one time.
 
@@ -183,7 +183,7 @@ have no letter headings, and "Weak." is a sentence of its own. Its lock file, wh
 | 30 | Hold Get for half a second: searches what the decoy vault shows | not yet | no long press: `on_input` gives down and up | app work, and the decoy's own store |
 | 31 | Reveal and copy from a found card | **built** | all | secure: clipboard |
 | 32 | A copied secret leaves the clipboard after 60 s, and at quit | part | the clipboard, not concealed and not cleared | secure: clipboard |
-| 33 | Get slows down after many misses or many hits | not yet | all | app work: `GetThrottle` |
+| 33 | Get slows down after many misses or many hits | **built** | all | shell: the keychain item and the boot clock (`Now.Item`, `SetItem`, `Boot`); a refusal's line in the activity |
 | 34 | Edit a login while locked | not yet | all | the inbox of locked saves |
 | 35 | Get a card, an ID, a Wi-Fi network or a secret key | **built** | all | a card's CVV half is not kept yet |
 | 36 | Show a Wi-Fi network's QR code from a found card | not yet | all: the code is drawn by the app | app work |
