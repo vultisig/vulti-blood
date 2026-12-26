@@ -630,3 +630,14 @@ a Mac.
 - `reports/mac/first-pass.md`, "Needs a Mac": the macOS archive, the C test,
   the Swift package's first compile.
 - The nonce patch on arm64 macOS; where released apps sign passkeys.
+
+### 2026-12-26 06:45 UTC: `vulti-wip/harden-iroh-split` e38a5ca (private)
+
+Found by the networking session by reading; confirmed by the coordinator by
+reading `apple/Shared/Core/Iroh.swift` at 3f6bfc16 (the same loop is in
+release-26.7 and release-26.8): `Iroh.split("tcoQ")` decodes to one byte
+that passes the first-byte check, and `for count in 3...min(400, bytes.count)`
+then traps. One commit on 3f6bfc16: a guard and a harness check. Swift only;
+NOT compiled or run. Kotlin is not affected. Private because released apps
+have it. **Needs a Mac:** run the Iroh harness with and without the guard
+(the new check must fail without it); typecheck.
