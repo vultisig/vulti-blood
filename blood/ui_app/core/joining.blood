@@ -1,0 +1,51 @@
+// Who has joined a run that pairs the vault's devices (JoinProgress.swift), as the
+// joining screens list it: one step for each device.
+namespace app.joining
+
+pub struct Join {
+    joined: Vec<(u8, str)> = []
+    /// Add device: the new device's id; its step is done once `complete`.
+    newcomer: u8 = 0
+    complete: bool = false
+    /// The devices taking part, in id order.
+    order: Vec<u8> = []
+    /// Names to show before a device joins: the vault's own, in a run that needs them all.
+    known: Vec<(u8, str)> = []
+    /// The new device: how many parts of the vault's records have come, of how many.
+    received: Option<(u64, u64)> = .None
+}
+
+@derive(Copy, Eq) pub enum At { Done, Now, Next }
+@derive(Eq) pub struct Step { title: str, detail: str, at: At }
+
+fn named(all: [(u8, str)], id: u8) -> Option<str> { for n in all { if n.0 == id { return .Some(n.1.clone()) } }; .None }
+
+/// `JoinProgress.steps`: the vault's devices in id order, a new one last. The first
+/// that has not joined is the step under way. A lost device's name is never shown.
+pub fn Join.steps(j: Join, w: app.words.Words) -> Vec<Step> {
+    let order: Vec<u8> = []
+    for id in j.order { if id != j.newcomer { order.push(id) } }
+    if j.newcomer != 0 { order.push(j.newcomer) }
+    let places: [str; 3] = ["First device", "Second device", "Third device"]
+    let current = false
+    let out: Vec<Step> = []
+    for i in 0..order.len() {
+        let id = order[i]
+        let new = id == j.newcomer
+        let name = named(j.joined, id)
+        let done = name.is_some() && (!new || j.complete)
+        let at: At = if done { .Done } else if current { .Next } else { .Now }
+        if !done { current = true }
+        let shown = if name.is_some() { name.clone() } else { named(j.known, id) }
+        let title = if shown is .Some(n) { if n == app.setup.FALLBACK { w.t("Other device") } else { n } } else if new { w.t("New device") } else { w.t(places[std.num.min(i, 2)]) }
+        let detail = match at {
+            .Done => w.t(if new { "Added" } else { "Joined" })
+            .Now => if name.is_none() { w.t("Waiting to join") }
+                else if new && j.received.is_some() { let r = j.received ?? (0, 0); w.with("Receiving the vault, part {0} of {1}", ["${r.0}", "${r.1}"]) }
+                else { w.t("Receiving its key pieces") }
+            .Next => ""
+        }
+        out.push(Step { title, detail, at })
+    }
+    out
+}

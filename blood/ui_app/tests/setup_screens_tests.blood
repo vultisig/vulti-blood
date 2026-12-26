@@ -1,0 +1,150 @@
+/// A setup by its screens: two and three apps, each with its own files and keys, over one wire.
+namespace app.setup_screens_tests
+
+const T0: u64 = 1766700000
+const NAME: str = "blood test three"
+
+struct One { w: app.walk.Walk, f: std.sync.Shared<std.sync.Mutex<app.device.Files>>, k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, name: str }
+
+fn files() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new()) }
+
+fn one(n: u8, name: str) -> One fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(n)?
+    let s = app.App.new(app.words.Words.english())
+    s.screen = .Locked
+    One { w: app.screens_tests.walk(move s), f: files(), k: std.sync.Shared.new_mutex<app.device.Soft>(move k), name: name.clone() }
+}
+
+fn One.end(move o: One) {
+    let x = move o
+    x.w.s.close()
+    let One { f, k, .. } = move x
+    std.sync.Shared.release_mutex<app.device.Files>(move f)
+    std.sync.Shared.release_mutex<app.device.Soft>(move k)
+}
+
+/// One round of work, jobs and all.
+fn One.turn(mut o: One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+    defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+    provide { app.Inline(waiting), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.filer.Drawer(o.f), app.device.Fixed(T0) } {
+        for _ in 0..4 { app.work(mut o.w.s); if o.w.s.todo.is_empty() && o.w.s.running.is_empty() && o.w.s.jobs.is_empty() { return } }
+    }
+}
+
+fn One.seen(mut o: One) -> str { app.screens_tests.seen(mut o.w) }
+fn One.kind(o: One) -> str { o.w.s.screen.kind() }
+
+/// Add vault, the setup of `devices`, the name twice.
+fn One.create(mut o: One, setup: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    assert o.w.press("Add vault") == "" && o.w.press(setup) == ""
+    assert o.w.type_into("Vault name", NAME) == "" && o.w.type_into("Vault name again", NAME) == "" && o.w.press("Create vault") == ""
+    o.turn(wire)
+}
+
+/// Scans what is on `from`'s screen.
+fn One.scan(mut o: One, from: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    assert o.w.press("Scan") == ""
+    o.w.send(.Image { bytes: app.device.code_png(from) ?? [] })
+    o.turn(wire)
+}
+
+fn say(t: str) -> bool needs { std.sys.Stdio } { if !t.is_empty() { std.sys.Stdio.eprintln(t) }; t.is_empty() }
+
+test "three devices by their screens: the codes, the steps, every size; each ends on its list, open" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (one(1, "Mac A")?, one(2, "Phone B")?, one(3, "Phone C")?)
+        a.create("This computer and two phones", wire)
+        let x = a.seen()
+        assert a.kind() == "setup2" && x.contains("AXHeading Scan with your second device") && x.contains("AXStaticText Step 2 of 3") && x.contains("Step 1 of 3, Mac A, Joined") && x.contains("Step 2 of 3, Second device, Waiting to join") && x.contains("Step 3 of 3, Third device\n") && x.contains("AXGroup Vulti code") && !x.contains("VULTI1")
+        assert say(app.layout.everywhere(mut a.w))
+        b.scan(a.w.s.sharing.setup.code(), wire)
+        assert b.kind() == "working" && b.seen().contains("AXHeading Finding other device")
+        for _ in 0..3 { a.turn(wire); b.turn(wire) }
+        assert a.kind() == "setup3" && a.seen().contains("AXHeading Scan with your third device") && a.seen().contains("Step 2 of 3, Phone B, Joined")
+        let y = b.seen()
+        assert y.contains("AXHeading Paired") && y.contains("AXStaticText Now scan with your third device") && y.contains("Step 1 of 3, Mac A, Joined") && y.contains("Step 3 of 3, Third device, Waiting to join")
+        assert say(app.layout.everywhere(mut b.w))
+        c.scan(a.w.s.sharing.setup.code(), wire)
+        for _ in 0..12 { a.turn(wire); b.turn(wire); c.turn(wire) }
+        for k in [a.kind(), b.kind(), c.kind()] { assert k == "unlocked" }
+        assert a.w.s.has_main && c.w.s.has_main && !a.w.s.main_one && a.w.s.open.stored.roster.len() == 3 && !a.w.s.sharing.setup.on() && a.w.s.key_share == 0
+        assert c.seen().contains("AXStaticText Nothing here yet") && !c.seen().contains("Your emergency key is not saved")
+        c.w.send(.Settings)
+        let z = c.seen()
+        assert z.contains("AXGroup Mac A, Not synced yet") && z.contains("AXGroup Phone B, Not synced yet") && z.contains("AXGroup Phone C, This device") && z.contains("Replaces a lost device.")
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "two devices by their screens: both come to the emergency key's" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b) = (one(1, "Mac A")?, one(2, "Phone B")?)
+        a.create("This computer, a phone", wire)
+        assert a.kind() == "showqr" && a.seen().contains("AXHeading Scan with your other device") && a.seen().contains("Step 2 of 2, Second device, Waiting to join")
+        b.scan(a.w.s.sharing.setup.code(), wire)
+        for _ in 0..8 { a.turn(wire); b.turn(wire) }
+        for k in [a.kind(), b.kind()] { assert k == "emergencyformtrue" }
+        assert a.w.s.open.there() && b.w.s.open.there() && a.w.s.setup_key != 0 && b.w.s.setup_key != 0 && a.w.s.step == .Setup
+        // Said to be on the other device: the list.
+        assert b.w.press("Saved on my other device") == ""
+        b.turn(wire)
+        assert b.kind() == "unlocked" && b.w.s.open.stored.key_unchecked.is_none() && a.w.s.open.stored.key_unchecked.is_some()
+        a.end()
+        b.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "a setup that is left: the others are told, nothing is on any disk, and it can be begun again" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (one(1, "Mac A")?, one(2, "Phone B")?, one(3, "Phone C")?)
+        a.create("This computer and two phones", wire)
+        b.scan(a.w.s.sharing.setup.code(), wire)
+        for _ in 0..3 { a.turn(wire); b.turn(wire) }
+        // The guest leaves: the host's run ends too.
+        assert b.w.press("Cancel") == "" && b.kind() == "locked"
+        for _ in 0..2 { b.turn(wire); a.turn(wire) }
+        assert a.kind() == "failed" && a.seen().contains("AXHeading The other device stopped") && !a.w.s.sharing.setup.on() && !b.w.s.waits()
+        for o in [a.w.s.has_main, b.w.s.has_main] { assert !o }
+        for f in [provide { app.device.Memory(a.f) } { app.device.Disk.names("slots").len() }, provide { app.device.Memory(b.f) } { app.device.Disk.names("slots").len() }] { assert f == 0 }
+        assert a.w.press("Done") == ""
+        // Its own code scanned again, by itself: refused.
+        a.create("This computer, a phone", wire)
+        let own = a.w.s.sharing.setup.code()
+        assert a.w.press("Cancel") == ""
+        a.turn(wire)
+        a.scan(own, wire)
+        a.turn(wire)
+        assert a.kind() != "unlocked" && !a.w.s.has_main
+        a.w.send(.Done)
+        a.turn(wire)
+        // And once more, whole.
+        a.create("This computer, a phone", wire)
+        c.scan(a.w.s.sharing.setup.code(), wire)
+        for _ in 0..8 { a.turn(wire); c.turn(wire) }
+        assert a.kind() == "emergencyformtrue" && c.kind() == "emergencyformtrue"
+        // A device that has the vault scans a setup of the same name.
+        b.create("This computer, a phone", wire)
+        c.w.send(.Done)
+        c.w.send(.Lock)
+        c.w.s.screen = .Unlocked
+        c.w.send(.Lock)
+        c.turn(wire)
+        assert c.kind() == "locked"
+        c.scan(b.w.s.sharing.setup.code(), wire)
+        assert c.kind() == "failed" && c.seen().contains("AXHeading Already set up")
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

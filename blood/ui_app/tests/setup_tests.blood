@@ -1,0 +1,182 @@
+/// A vault made on two and on three devices, each with files and keys of its own, in
+/// one program: every message goes over the wire in memory, which a test may read,
+/// cut or change.
+namespace app.setup_tests
+
+const T0: u64 = 1766700000
+const NAME: str = "blood test three"
+
+fn files() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new()) }
+
+/// One device: its keys, its files, its side of the run.
+struct Dev { name: str, k: app.device.Soft, f: std.sync.Shared<std.sync.Mutex<app.device.Files>>, s: app.setup.Setup, why: str = "" }
+
+fn dev(n: u8, name: str) -> Dev fails { app.call.Fault } { Dev { name: name.clone(), k: app.core_tests.soft_of(n)?, f: files(), s: app.setup.Setup {} } }
+fn Dev.end(move d: Dev) { let x = move d; x.s.end(); let Dev { f, .. } = move x; std.sync.Shared.release_mutex<app.device.Files>(move f) }
+
+/// Takes all that has come to this device. A run that is refused ends, and says why to the others.
+fn Dev.go(mut d: Dev, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc } {
+    provide { app.device.Memory(d.f), app.device.Software(d.k), app.link.Wire(wire, d.name.clone()) } {
+        loop {
+            let went: Result<bool, app.call.Fault> = try d.s.take(T0)
+            match went {
+                .Ok(true) => (),
+                .Ok(false) => return,
+                .Err(e) => { d.why = "${e.tag} ${e.why}"; d.s.fail_with("could not go on"); return }
+            }
+        }
+    }
+}
+
+fn Dev.host(mut d: Dev, two: bool) needs { key_shares.Vc } fails { app.call.Fault } {
+    provide { app.device.Memory(d.f), app.device.Software(d.k) } {
+        let f = app.stored.find(NAME)?
+        assert f.vault.is_none()
+        d.s = app.setup.host(NAME, f.slot, f.decoy_slot, two, d.name)?
+    }
+}
+
+/// Scans the code that is on `from`'s screen.
+fn Dev.scan(mut d: Dev, from: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc } fails { app.call.Fault } {
+    let b = app.call.checked(4096, |mut out| mac.pairing.vb_mac_split_qr(from, mut out))?
+    let i = mac.wire.In.new(b.view_of()[1..])
+    let (.Some(qr), .Some(name)) = (i.secret(), i.text()) else { assert false; return }
+    assert name == NAME
+    provide { app.device.Memory(d.f), app.device.Software(d.k), app.link.Wire(wire, d.name.clone()) } {
+        let f = app.stored.find(name)?
+        d.s = app.setup.guest(qr, name, f.slot, f.decoy_slot, d.name)?
+    }
+}
+
+/// Saves what the run made, opens it here and adds a login; then what the vault has.
+fn Dev.keep(mut d: Dev) -> app.session.Open needs { key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    assert d.s.step == .Done && d.s.unlocked != 0
+    provide { app.device.Memory(d.f), app.device.Software(d.k) } {
+        assert app.device.Disk.names("slots").is_empty()
+        let u = std.mem.replace(mut d.s.unlocked, 0)
+        let v = d.s.save()?
+        let o = app.keys.enter(move v, u, T0 + 5)?
+        o.save(app.core_tests.login("amber.example", d.name, "Test-1!amber", "", T0 + 6)?, T0 + 6)?
+        o
+    }
+}
+
+/// Both `a` and `b` give their part: opens `a`'s vault as it lies on its disk.
+fn together(a: Dev, b: Dev) -> bool needs { key_shares.Vc } fails { app.call.Fault } {
+    let one = provide { app.device.Memory(a.f), app.device.Software(a.k) } { app.stored.find(NAME)? }
+    let two = provide { app.device.Memory(b.f), app.device.Software(b.k) } { app.stored.find(NAME)? }
+    let (.Some(x), .Some(y)) = (move one.vault, move two.vault) else { assert false; return false }
+    let (v, w) = (x, y)
+    defer v.end()
+    defer w.end()
+    assert !v.decoy && !w.decoy
+    let part = app.setup.own_part(v.vault, w.share)?
+    defer part.zeroize()
+    let u = app.setup.open(v.vault, v.share, part)?
+    app.call.end(u)
+    true
+}
+
+test "three devices: each opens the vault at once, any two open it later, and each knows the others' names" {
+    provide { std.sys.Host, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (dev(1, "Mac A")?, dev(2, "Phone B")?, dev(3, "Phone C")?)
+        defer a.end()
+        defer b.end()
+        defer c.end()
+        a.host(false)?
+        assert a.s.step == (app.setup.Step.Code { n: 2 }) && a.s.joined.len() == 1
+        b.scan(a.s.code(), wire)?
+        for _ in 0..3 { a.go(wire); b.go(wire) }
+        assert a.s.step == (app.setup.Step.Code { n: 3 }) && a.s.joined.len() == 2 && b.s.step == .Roster && b.s.joined == [(1, "Mac A"), (2, "Phone B")]
+        c.scan(a.s.code(), wire)?
+        for _ in 0..12 { a.go(wire); b.go(wire); c.go(wire) }
+        assert a.why == "" && b.why == "" && c.why == ""
+        for d in [a.s.joined.clone(), b.s.joined.clone(), c.s.joined.clone()] { assert d == [(1, "Mac A"), (2, "Phone B"), (3, "Phone C")] }
+        assert a.s.emergency == 0 && b.s.emergency == 0 && b.s.picture == 0
+        let (x, y, z) = (a.keep()?, b.keep()?, c.keep()?)
+        assert x.stored.device == 1 && y.stored.device == 2 && z.stored.device == 3 && x.stored.roster == y.stored.roster && y.stored.roster == z.stored.roster && x.stored.roster.len() == 3
+        assert !x.stored.one_device() && x.stored.key_unchecked.is_none() && x.stored.names == [(2, "Phone B"), (3, "Phone C")] && z.stored.names == [(1, "Mac A"), (2, "Phone B")]
+        // One vault: its public part is the same everywhere.
+        assert app.stored.blob_of_vault(x.stored.vault)? == app.stored.blob_of_vault(z.stored.vault)?
+        x.end()
+        y.end()
+        z.end()
+        assert together(a, b)? && together(b, c)? && together(c, a)?
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+fn of(h: u64) -> Vec<u8> { try { app.call.bytes(4096, |mut out| mac.key.vb_mac_key_share_to_bytes(h, mut out))? } catch { _ => [] } }
+fn pic(h: u64) -> Vec<u8> { try { app.call.plain(256, |mut out| mac.emergency.vb_mac_hidden_picture_bytes(h, mut out))? } catch { _ => [] } }
+
+test "two devices: both have the emergency key and the picture's, and either opens the vault with it" {
+    provide { std.sys.Host, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b) = (dev(1, "Mac A")?, dev(2, "Phone B")?)
+        defer a.end()
+        defer b.end()
+        a.host(true)?
+        b.scan(a.s.code(), wire)?
+        for _ in 0..8 { a.go(wire); b.go(wire) }
+        assert a.why == "" && b.why == "" && a.s.step == .Done && b.s.step == .Done && b.s.two
+        assert a.s.emergency != 0 && b.s.emergency != 0 && of(a.s.emergency) == of(b.s.emergency) && !of(a.s.emergency).is_empty()
+        assert pic(a.s.picture) == pic(b.s.picture) && pic(a.s.picture).len() == 16
+        let key = std.mem.replace(mut a.s.emergency, 0)
+        let (x, y) = (a.keep()?, b.keep()?)
+        assert x.stored.key_unchecked.is_some() && y.stored.key_unchecked.is_some() && x.stored.roster.len() == 2 && !x.stored.one_device()
+        // The code of it, read back, is the vault's on both.
+        let code = app.call.text(1024, |mut out| mac.emergency.vb_mac_seal_emergency_key(key, "test phrase nine lamps", NAME, mut out))?
+        let read = app.keys.open_code(code, "test phrase nine lamps")?
+        assert app.keys.fits(read, x.stored.share) && app.keys.fits(read, y.stored.share)
+        app.call.end(read)
+        app.call.end(key)
+        x.end()
+        y.end()
+        assert together(a, b)? && together(b, a)?
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+/// The run of `two` devices with one frame changed: `side` and `n` of its session's frames.
+/// What each device ended with.
+fn bent(two: bool, host: bool, n: u64) -> (str, str, bool) needs { key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let wire = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+    let (a, b) = (dev(1, "Mac A")?, dev(2, "Phone B")?)
+    defer a.end()
+    defer b.end()
+    a.host(two)?
+    let sid = a.s.sides[0].1.ch.sid.clone()
+    b.scan(a.s.code(), wire)?
+    let done = false
+    for _ in 0..12 {
+        for first in [true, false] {
+            if !done {
+                std.sync.Shared.with_mutex<app.device.Files, ()>(wire, |mut f: app.device.Files| {
+                    let key = "$sid.${if host { "host" } else { "guest" }}.$n"
+                    let .Some(x) = f.get(key) else { return }
+                    let at = x.len() / 2
+                    x[at] = if x[at] == 'A' { 'B' } else { 'A' }
+                    f.set(key, x)
+                    done = true
+                })
+            }
+            if first { a.go(wire) } else { b.go(wire) }
+        }
+    }
+    (a.why.clone(), b.why.clone(), a.s.step == .Done && b.s.step == .Done && done)
+}
+
+test "a frame changed on the way, whichever it is: neither device ends with a vault" {
+    provide { std.sys.Host, key_shares.Os, key_shares.System } { try {
+        // Frame 0 is the handshake's; each later one a sealed message.
+        for host in [true, false] {
+            for n in 0u64..5 {
+                let (a, b, both) = bent(true, host, n)?
+                if both || (a.is_empty() && b.is_empty()) { std.sys.Stdio.eprintln("host $host frame $n: '$a' '$b' $both") }
+                assert !both && !(a.is_empty() && b.is_empty())
+            }
+        }
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

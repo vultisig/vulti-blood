@@ -23,8 +23,15 @@ import: a password is listed~app/core/bring.blood~s/p.listed.push((j.text() ?? "
 import: the core keeps it~app/core/bring.blood~s/^        app.call.end(p.made)$//; s/let _ = mac.imports.vb_mac_login_import_wipe(p.made, mut out)/let _ = out/~import: the sheet
 import: twice what came meanwhile~app/core/bring.blood~s/let there = app.backup.framed(o.contents.entries)/let there = app.backup.framed([])/~the CSV: written
 restore: the first key is kept after leaving~app/groups/sharing.blood~s/^    app.call.end(r.first)$//~a restore that is left
-layout: a banner too low~app/screens/backup.blood~s/lines.to_f32() \* 19.0 + 70.0/lines.to_f32() * 19.0 + 50.0/~nothing clipped
+layout: a banner too low~app/screens/backup.blood~s/lines.to_f32() \* 19.0 + 70.0/lines.to_f32() * 10.0 + 30.0/~nothing clipped
 layout: a sheet wider than the window~app/screens/backup.blood~s/std.num.min(420.0, s.w - 24.0)/420.0/~nothing clipped
+setup: a stranger's roster is taken~app/core/setup.blood~s/if r\[0\].1 != s.sides\[0\].1.pin { fail no("roster host key") }//; s/fail no("device already paired")/()/~setup_
+setup: an ended run counts as made~app/core/setup.blood~s/step: Step = .Off/step: Step = .Done/~a frame changed on the way
+setup: the key is not marked unchecked~app/core/setup.blood~s/^        s.keyed = true$//~two devices: both have
+setup: the third device is not waited for~app/core/setup.blood~s/if !s.two \&\& n == 2 { s.show(3)?; return }//~three devices: each opens
+setup: the host's part is not used~app/core/setup.blood~s/^        theirs = m.bytes("partial")?$//~three devices: each opens
+setup: who leaves says nothing~app/groups/sharing.blood~s/s.sharing.left.push(std.mem.replace(mut s.sharing.setup, app.setup.Setup {}))/s.sharing.setup.end()/~a setup that is left
+setup: a second Lock saves nothing~app/work.blood~/Asked for twice in one turn/,+1d~a setup that is left
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"
@@ -32,7 +39,8 @@ n=0
 while IFS= read -r line; do echo "$line" >> "$to/part$((n % 3))"; n=$((n + 1)); done < "$to/list"
 one() {
     k=$1; ws=$to/ws$k; rm -rf "$ws"; mkdir -p "$ws"
-    cp -R "$from/pkg" "$from/app" "$from/workspace.blood" "$ws/"
+    # All of it but the core as it was gathered, and what the compiler keeps.
+    for f in "$from"/*; do case ${f##*/} in ports) ;; *) cp -R "$f" "$ws/";; esac; done
     while IFS='~' read -r what file how test; do
         cp "$ws/$file" "$to/keep$k"
         sed "$how" "$to/keep$k" > "$ws/$file"

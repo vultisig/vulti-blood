@@ -1,0 +1,622 @@
+// Setup of a vault on two or three devices (Setup.swift; docs/APP-PROTOCOL.md
+// "Setup"): the device that made the vault's name is 1 and shows a code to each of
+// the others. Every message is one step (`take`), so nothing here waits. The
+// messages are the Swift app's.
+//
+// With two devices the members are 1, 2 and the emergency key (4), whose session the
+// host runs too. With three, 2 and 3 have a session of their own through the host,
+// which passes its messages on without reading them.
+//
+// Nothing is saved here: `Setup.vault` is taken once `done` is `Some`, and a run that
+// fails or is left leaves nothing.
+namespace app.setup
+
+@derive(Copy, Eq) pub enum Step {
+    /// No setup, or one that ended: never the same as `Done`.
+    Off
+    /// The host: a code is on screen for the guest `n`.
+    Code { n: u8 }
+    /// The guest `n` has answered: its name.
+    Confirmed { n: u8 }
+    /// Dealings, shares and `ready` come from every guest.
+    Making
+    // A guest.
+    Finish, Assigned, Roster, PeerResponse, PeerOffer, PeerFinish, Dealings, Shares, Vault, Last
+    Done
+}
+
+/// SECRET. `end` it.
+pub struct Setup {
+    host: bool = false
+    two: bool = false
+    step: Step = .Off
+    name: str = ""
+    slot: u64 = 0
+    decoy_slot: u64 = 0
+    me: u8 = 0
+    /// What this device calls itself.
+    called: str = ""
+    id: Vec<u8> = []
+    /// The core's sessions: this device's, and the emergency key's on the host of two.
+    mine: u64 = 0
+    key: u64 = 0
+    /// The host: a side for each guest, by id. A guest: the host's.
+    sides: Vec<(u8, app.pair.Side)> = []
+    /// 2 and 3: their own session, and its half until it is open.
+    peer: u64 = 0
+    peer_half: u64 = 0
+    joined: Vec<(u8, str)> = []
+    roster: Vec<(u8, Vec<u8>)> = []
+    dealings: Vec<(u8, Vec<u8>)> = []
+    /// SECRET: the pieces for this device, and for the emergency key.
+    for_me: Vec<(u8, Vec<u8>)> = []
+    for_key: Vec<(u8, Vec<u8>)> = []
+    ready: Vec<(u8, Vec<u8>)> = []
+    share: u64 = 0
+    emergency: u64 = 0
+    /// The vault has an emergency key that nobody has read back yet.
+    keyed: bool = false
+    /// The picture key of a vault on two devices.
+    picture: u64 = 0
+    vault: u64 = 0
+    unlocked: u64 = 0
+    decoy: u64 = 0
+    log: u64 = 0
+}
+
+fn wipe(mut all: Vec<(u8, Vec<u8>)>) { for p in mut all { p.1.zeroize() }; all = [] }
+
+pub fn Setup.end(mut s: Setup) {
+    for x in mut s.sides { x.1.end() }
+    for h in [s.slot, s.decoy_slot, s.mine, s.key, s.peer, s.peer_half, s.share, s.emergency, s.picture, s.vault, s.unlocked, s.decoy, s.log] { app.call.end(h) }
+    wipe(mut s.for_me)
+    wipe(mut s.for_key)
+    std.text.zeroize(mut s.name)
+    s = Setup {}
+}
+
+/// Ends it and tells the others why.
+pub fn Setup.fail_with(mut s: Setup, why: str) needs { app.link.Link } {
+    for x in mut s.sides { x.1.fail_with(why) }
+    s.end()
+}
+
+pub fn Setup.on(s: Setup) -> bool { s.step != .Off }
+
+fn no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: "Mismatch: $why" } }
+fn bad(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.MALFORMED, why: "Malformed message: $why" } }
+
+/// `SetupError.updateOther`
+pub const UPDATE: str = "Update Vulti on the other device"
+
+const K: u8 = emergency.EMERGENCY_ID
+
+/// The guests, in the order they scan.
+fn Setup.guests(s: Setup) -> Vec<u8> { if s.two { [2] } else { [2, 3] } }
+
+fn Setup.at(s: Setup, id: u8) -> Option<u64> { for i in 0..s.sides.len() { if s.sides[i].0 == id { return .Some(i) } }; .None }
+
+/// The code on screen, "" when there is none. SECRET until it was answered.
+pub fn Setup.code(s: Setup) -> str { if s.step is .Code { n } { if s.at(n) is .Some(i) { return s.sides[i].1.qr.clone() } }; "" }
+
+fn session(id: u8, context: [u8], two: bool) -> u64 needs { key_shares.Vc } fails { app.call.Fault } {
+    if two { app.call.made(|mut out| mac.sessions.vb_mac_setup_session_two_devices(id.to_u64(), context, mut out))? } else { app.call.made(|mut out| mac.sessions.vb_mac_setup_session_new(id.to_u64(), context, mut out))? }
+}
+fn dealing(h: u64) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(8192, |mut out| mac.sessions.vb_mac_setup_session_dealing(h, mut out))? }
+/// SECRET: the piece of the session `h` for the member `to`.
+fn piece(h: u64, to: u8) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(1024, |mut out| mac.sessions.vb_mac_setup_session_share_for(h, to.to_u64(), mut out))? }
+
+fn held(all: [(u8, Vec<u8>)], id: u8) -> bool { for p in all { if p.0 == id { return true } }; false }
+fn sorted(mut all: Vec<(u8, Vec<u8>)>) { std.slice.sort_by(mut all, |a, b| a.0.cmp(b.0)) }
+
+fn finalize(h: u64, dealings: [(u8, Vec<u8>)], pieces: [(u8, Vec<u8>)]) -> u64 fails { app.call.Fault } {
+    let d: Vec<Vec<u8>> = []
+    for x in dealings { d.push(x.1.clone()) }
+    let all = app.call.list(d)
+    let b = std.bytes.Bytes.with_capacity(4096)
+    defer b.zeroize()
+    b.push_u32_le(pieces.len().to_u32())
+    for p in pieces { b.push_byte(p.0); mac.wire.put_bytes(mut b, p.1) }
+    app.call.made(|mut out| mac.sessions.vb_mac_setup_session_finalize(h, all, b, mut out))?
+}
+
+// --------------------------------------------------------------- the host
+
+/// A new vault `name` on `devices` devices: the first code is on. The slots are the
+/// setup's from here on, also when it fails.
+pub fn host(name: str, slot: u64, decoy_slot: u64, two: bool, called: str) -> Setup needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let s = Setup { host: true, two, me: 1, name: name.clone(), slot, decoy_slot, called: called.clone() }
+    errdefer s.end()
+    let id: [u8; 16] = [0; 16]
+    try { key_shares.fill_bytes(mut id)? } catch { _ => { fail app.call.Fault { tag: app.call.BROKEN, why: "no random bytes" } } }
+    s.id = id.to_vec()
+    s.mine = session(1, id, two)?
+    if two { s.key = session(K, id, true)? }
+    s.joined = [(1, called.clone())]
+    s.show(2)?
+    s
+}
+
+fn Setup.show(mut s: Setup, n: u8) needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    s.sides.push((n, app.pair.offer(app.pair.PAIR, s.name)?))
+    s.step = .Code { n }
+}
+
+/// A guest has named itself: its id, and the next code, or the roster when all are here.
+fn Setup.confirmed(mut s: Setup, n: u8, i: u64, m: app.link.In) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if m.t() != "confirmed" { fail unexpected(m) }
+    let pin = s.sides[i].1.pin.clone()
+    if app.pair.same(pin, app.device.Keys.identity()) { fail no("device already paired") }
+    for x in s.sides { if x.0 != n && app.pair.same(x.1.pin, pin) { fail no("device already paired") } }
+    let called = app.link.clean(m.maybe("name") ?? "")
+    s.joined.push((n, if called.is_empty() { FALLBACK } else { called }))
+    let a = app.link.message("assigned")
+    a.num("device_id", n.to_u64())
+    a.bytes("setup_id", s.id)
+    a.names("names", s.joined)
+    if s.two { a.num("devices", 2) }
+    s.sides[i].1.ch.send(move a)?
+    if !s.two && n == 2 { s.show(3)?; return }
+
+    s.roster = [(1, app.device.Keys.identity())]
+    for x in s.sides { s.roster.push((x.0, x.1.pin.clone())) }
+    for k in 0..s.sides.len() {
+        let r = app.link.message("roster")
+        r.map("devices", s.roster)
+        r.names("names", s.joined)
+        if s.two { r.raw("members", std.bytes.of_str("[1,2,$K]")) }
+        s.sides[k].1.ch.send(move r)?
+    }
+    s.dealings = [(1, dealing(s.mine)?)]
+    if s.two { s.dealings.push((K, dealing(s.key)?)) }
+    s.step = .Making
+}
+
+/// What `DeviceNames.fallback` is on the wire; shown in the person's language.
+pub const FALLBACK: str = "Other device"
+
+fn unexpected(m: app.link.In) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: "Unexpected: ${m.t()}" } }
+
+/// A message of a guest while the vault is made. Each guest's own come in their order; the guests' in any.
+fn Setup.made_of(mut s: Setup, n: u8, i: u64, m: app.link.In, now: u64) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    match m.t() {
+        "relay" => {
+            // Between the two guests: passed on as it is.
+            if s.two { fail unexpected(m) }
+            let to: u8 = if n == 2 { 3 } else { 2 }
+            if m.num("to")? != to.to_u64() { fail bad("relay to") }
+            let .Some(inner) = m.raw("m") else { fail bad("m") }
+            let o = app.link.message("relay")
+            o.num("from", n.to_u64())
+            o.raw("m", inner)
+            let .Some(k) = s.at(to) else { fail bad("relay to") }
+            s.sides[k].1.ch.send(move o)?
+        }
+        "dealing" => {
+            if held(s.dealings, n) { fail unexpected(m) }
+            s.dealings.push((n, m.bytes("dealing")?))
+            if s.dealings.len() == 3 { s.deal()? }
+        }
+        "share" => {
+            if s.dealings.len() != 3 { fail unexpected(m) }
+            if m.num("from")? != n.to_u64() { fail no("share sender") }
+            if !m.has("to") {
+                if held(s.for_me, n) { fail no("share twice") }
+                s.for_me.push((n, m.bytes("share")?))
+            } else {
+                if !s.two || m.num("to")? != K.to_u64() || held(s.for_key, n) { fail no("share to") }
+                s.for_key.push((n, m.bytes("share")?))
+            }
+        }
+        "ready" => {
+            // Its shares came before it.
+            if held(s.ready, n) || !held(s.for_me, n) || (s.two && !held(s.for_key, n)) { fail unexpected(m) }
+            s.ready.push((n, m.bytes("vault_key")?))
+        }
+        _ => fail unexpected(m),
+    }
+    if s.ready.len() == s.sides.len() && s.for_me.len() == 3 { s.create(now)? }
+}
+
+/// Every dealing is here: they go to all, and each guest gets its private pieces.
+fn Setup.deal(mut s: Setup) needs { app.link.Link } fails { app.call.Fault } {
+    sorted(mut s.dealings)
+    for k in 0..s.sides.len() {
+        let d = app.link.message("dealings")
+        d.map("dealings", s.dealings)
+        s.sides[k].1.ch.send(move d)?
+    }
+    for k in 0..s.sides.len() {
+        let to = s.sides[k].0
+        send_piece(mut s.sides[k].1.ch, s.mine, 1, to, .None)?
+        if s.two { send_piece(mut s.sides[k].1.ch, s.key, K, to, .None)? }
+    }
+    s.for_me.push((1, piece(s.mine, 1)?))
+    if s.two {
+        s.for_me.push((K, piece(s.key, 1)?))
+        s.for_key.push((1, piece(s.mine, K)?))
+        s.for_key.push((K, piece(s.key, K)?))
+    }
+}
+
+/// `share`: the piece of `h`, the member `from`'s, for `to`; `named`: it says whom it is for.
+fn send_piece(mut ch: app.link.Channel, h: u64, from: u8, to: u8, named: Option<u8>) needs { app.link.Link } fails { app.call.Fault } {
+    let p = piece(h, to)?
+    defer p.zeroize()
+    let o = app.link.message("share")
+    o.num("from", from.to_u64())
+    if named is .Some(t) { o.num("to", t.to_u64()) }
+    o.bytes("share", p)
+    ch.send(move o)?
+}
+
+/// All three are at the same vault key: the vault is made, and every guest gets it.
+fn Setup.create(mut s: Setup, now: u64) needs { app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    sorted(mut s.for_me)
+    sorted(mut s.for_key)
+    s.share = finalize(s.mine, s.dealings, s.for_me)?
+    let key = app.keys.public_key(s.share)?
+    if s.two {
+        s.emergency = finalize(s.key, s.dealings, s.for_key)?
+        if app.keys.public_key(s.emergency)? != key { fail no("vault key") }
+        s.keyed = true
+    }
+    for r in s.ready { if r.1 != key { fail no("vault key") } }
+    if s.two {
+        // Should the person choose a picture: each device keeps the key's share sealed under it.
+        s.picture = app.call.made(|mut out| mac.emergency.vb_mac_hidden_picture_new(mut out))?
+        s.keep_sealed()?
+    }
+    let (v, u) = app.call.made_two(|mut out| mac.opening.vb_mac_create_vault_unlocked(s.share, mut out))?
+    s.vault = v
+    s.unlocked = u
+    s.decoy = app.call.made(|mut out| mac.activity.vb_mac_unlocked_vault_create_decoy(u, s.share, mut out))?
+    s.log = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
+    let e = app.session.decoy_record(app.stored.blob_of_vault(s.decoy)?, now)?
+    app.session.add(s.log, app.session.sealed(u, v, e)?)?
+    for k in 0..s.sides.len() {
+        let o = app.link.message("vault")
+        o.bytes("vault", app.stored.blob_of_vault(v)?)
+        o.bytes("decoy", app.stored.blob_of_vault(s.decoy)?)
+        s.sides[k].1.ch.send(move o)?
+    }
+    let names: Vec<str> = if s.two { ["key", "picture_key"] } else { ["partial"] }
+    let extra: Vec<Vec<u8>> = []
+    defer app.keys.wipe_all(mut extra)
+    if s.two {
+        extra.push(app.call.bytes(4096, |mut out| mac.key.vb_mac_key_share_to_bytes(s.emergency, mut out))?)
+        extra.push(app.call.plain(256, |mut out| mac.emergency.vb_mac_hidden_picture_bytes(s.picture, mut out))?)
+    } else { extra.push(own_part(v, s.share)?) }
+    for k in 0..s.sides.len() {
+        let d = app.link.message("done")
+        for x in 0..extra.len() { d.bytes(names[x], extra[x]) }
+        s.sides[k].1.ch.send(move d)?
+    }
+    s.step = .Done
+}
+
+/// This device's share keeps the emergency key's, sealed under the picture key.
+fn Setup.keep_sealed(mut s: Setup) needs { key_shares.Vc } fails { app.call.Fault } {
+    let sealed = app.call.bytes(1024, |mut out| mac.emergency.vb_mac_hidden_picture_seal(s.picture, s.emergency, mut out))?
+    let with = app.call.made(|mut out| mac.key.vb_mac_key_share_with_sealed_key(s.share, sealed, mut out))?
+    app.call.end(s.share)
+    s.share = with
+}
+
+fn own_part(vault: u64, share: u64) -> Vec<u8> needs { key_shares.Vc } fails { app.call.Fault } {
+    let c = app.call.bytes(256, |mut out| mac.opening.vb_mac_vault_unlock_challenge(vault, mut out))?
+    app.keys.partial(share, c)?
+}
+
+// --------------------------------------------------------------- a guest
+
+/// Answers a scanned setup code (`qr` bare). The slots are the setup's, also when it fails.
+pub fn guest(qr: str, name: str, slot: u64, decoy_slot: u64, called: str) -> Setup needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let s = Setup { name: name.clone(), slot, decoy_slot, called: called.clone(), step: .Finish }
+    errdefer s.end()
+    s.sides.push((1, app.pair.dial(qr, app.pair.allowed(.None))?))
+    s
+}
+
+fn Setup.finished(mut s: Setup, m: app.link.In) needs { app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    s.sides[0].1.finish(m)?
+    let c = app.link.message("confirmed")
+    if !s.called.is_empty() { c.text("name", s.called) }
+    s.sides[0].1.ch.send(move c)?
+    s.step = .Assigned
+}
+
+fn Setup.assigned(mut s: Setup, m: app.link.In) fails { app.call.Fault } {
+    if m.t() != "assigned" { fail unexpected(m) }
+    let id = m.num("device_id")?
+    if id != 2 && id != 3 { fail bad("device id") }
+    s.me = id.to_u8()
+    s.id = m.bytes("setup_id")?
+    if m.has("devices") {
+        let n = m.num("devices")?
+        if n != 2 && n != 3 { fail bad("devices") }
+        s.two = n == 2
+    }
+    if s.two && s.me != 2 { fail bad("device id") }
+    s.joined = [(1, FALLBACK)]
+    s.heard(m)
+    s.joined.push((s.me, if s.called.is_empty() { FALLBACK } else { s.called.clone() }))
+    s.step = .Roster
+}
+
+/// The names the host sends of those who have joined; this device's own stays.
+fn Setup.heard(mut s: Setup, m: app.link.In) {
+    for n in m.names("names") {
+        if n.0 == s.me { continue }
+        let id = n.0
+        s.joined.retain { j => j.0 != id }
+        s.joined.push((n.0, n.1.clone()))
+    }
+    std.slice.sort_by(mut s.joined, |a, b| a.0.cmp(b.0))
+}
+
+fn Setup.other(s: Setup) -> u8 { if s.two { K } else if s.me == 2 { 3 } else { 2 } }
+
+fn pin_in(all: [(u8, Vec<u8>)], id: u8) -> Vec<u8> { for r in all { if r.0 == id { return r.1.clone() } }; [] }
+
+fn Setup.rostered(mut s: Setup, m: app.link.In) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if m.t() != "roster" { fail unexpected(m) }
+    let r = m.map("devices")?
+    let n: u64 = if s.two { 2 } else { 3 }
+    if r.len() != n { fail bad("roster ids") }
+    for i in 0..r.len() { if r[i].0.to_u64() != i + 1 { fail bad("roster ids") } }
+    if s.two && m.numbers("members") != .Some([1, 2, K.to_u64()]) { fail bad("roster members") }
+    if r[0].1 != s.sides[0].1.pin { fail no("roster host key") }
+    if pin_in(r, s.me) != app.device.Keys.identity() { fail no("roster own key") }
+    for i in 0..r.len() { for j in 0..i { if !app.pair.same(r[i].1, r[i].1) || app.pair.same(r[i].1, r[j].1) { fail no("duplicate keys in roster") } } }
+    s.roster = r
+    s.heard(m)
+    let other = s.other()
+    if !s.two {
+        let there = false
+        for j in s.joined { if j.0 == other { there = true } }
+        if !there { s.joined.push((other, FALLBACK)); std.slice.sort_by(mut s.joined, |a, b| a.0.cmp(b.0)) }
+    }
+    s.mine = session(s.me, s.id, s.two)?
+    if s.two { s.send_dealing()?; return }
+    if s.me == 3 { s.step = .PeerOffer; return }
+    // The lower id makes the offer.
+    let (half, qr) = app.pair.initiator(app.pair.PAIR)?
+    defer std.text.zeroize(mut qr)
+    s.peer_half = half
+    let o = app.link.message("peer_offer")
+    o.text("qr", qr)
+    s.relay(move o)?
+    s.step = .PeerResponse
+}
+
+/// To the other guest, by the host.
+fn Setup.relay(mut s: Setup, move o: app.link.Out) needs { app.link.Link } fails { app.call.Fault } {
+    let m = move o
+    m.b.push_byte('}')
+    defer m.b.zeroize()
+    let r = app.link.message("relay")
+    r.num("to", s.other().to_u64())
+    r.raw("m", m.b)
+    s.sides[0].1.ch.send(move r)?
+}
+
+/// The message inside one that came from the other guest. The caller wipes it.
+fn Setup.relayed(s: Setup, m: app.link.In) -> app.link.In fails { app.call.Fault } {
+    if m.t() != "relay" || m.num("from")? != s.other().to_u64() { fail unexpected(m) }
+    let .Some(b) = m.raw("m") else { fail bad("m") }
+    app.link.read(b)?
+}
+
+fn Setup.peered(mut s: Setup, m: app.link.In) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let i = s.relayed(m)?
+    defer i.wipe()
+    let who = app.pair.allowed(.Some([pin_in(s.roster, s.other())]))
+    match s.step {
+        .PeerResponse => {
+            if i.t() != "peer_response" { fail unexpected(i) }
+            let (session, finish) = app.pair.answered(s.peer_half, i.bytes("response")?, who)?
+            s.peer = session
+            let o = app.link.message("peer_finish")
+            o.bytes("finish", finish)
+            s.relay(move o)?
+            s.send_dealing()?
+        }
+        .PeerOffer => {
+            if i.t() != "peer_offer" { fail unexpected(i) }
+            let qr = i.maybe("qr") ?? { fail bad("qr") }
+            defer std.text.zeroize(mut qr)
+            if app.pair.offer_of(qr)?.purpose != app.pair.PAIR { fail no("peer offer purpose") }
+            let (half, response) = app.pair.responder(qr, who)?
+            s.peer_half = half
+            let o = app.link.message("peer_response")
+            o.bytes("response", response)
+            s.relay(move o)?
+            s.step = .PeerFinish
+        }
+        _ => {
+            if i.t() != "peer_finish" { fail unexpected(i) }
+            s.peer = app.pair.complete(s.peer_half, i.bytes("finish")?)?
+            s.send_dealing()?
+        }
+    }
+}
+
+fn Setup.send_dealing(mut s: Setup) needs { app.link.Link } fails { app.call.Fault } {
+    let o = app.link.message("dealing")
+    o.bytes("dealing", dealing(s.mine)?)
+    s.sides[0].1.ch.send(move o)?
+    s.step = .Dealings
+}
+
+fn Setup.dealt(mut s: Setup, m: app.link.In) needs { app.link.Link } fails { app.call.Fault } {
+    if m.t() != "dealings" { fail unexpected(m) }
+    s.dealings = m.map("dealings")?
+    let members: Vec<u8> = if s.two { [1, 2, K] } else { [1, 2, 3] }
+    if s.dealings.len() != 3 { fail no("dealings") }
+    for i in 0..3 { if s.dealings[i].0 != members[i] { fail no("dealings") } }
+    if pin_in(s.dealings, s.me) != dealing(s.mine)? { fail no("dealings") }
+    let other = s.other()
+    send_piece(mut s.sides[0].1.ch, s.mine, s.me, 1, .None)?
+    if s.two { send_piece(mut s.sides[0].1.ch, s.mine, s.me, K, .Some(K))? }
+    else {
+        let p = piece(s.mine, other)?
+        defer p.zeroize()
+        let i = app.link.message("share")
+        i.num("from", s.me.to_u64())
+        i.bytes("share", p)
+        i.b.push_byte('}')
+        defer i.b.zeroize()
+        let sealed = app.call.bytes(64 + i.b.len(), |mut out| mac.pairing.vb_mac_secure_session_seal(s.peer, i.b, mut out))?
+        let o = app.link.message("peer")
+        o.bytes("c", sealed)
+        s.relay(move o)?
+    }
+    s.for_me.push((s.me, piece(s.mine, s.me)?))
+    s.step = .Shares
+}
+
+/// The pieces of the two others, in either order.
+fn Setup.pieced(mut s: Setup, m: app.link.In) needs { app.link.Link } fails { app.call.Fault } {
+    let from: u8 = 0
+    if m.t() == "share" {
+        let f = m.num("from")?
+        if m.has("to") || !(f == 1 || (s.two && f == K.to_u64())) || held(s.for_me, f.to_u8()) { fail no("host share sender") }
+        from = f.to_u8()
+        s.for_me.push((from, m.bytes("share")?))
+    } else {
+        if s.two { fail unexpected(m) }
+        let i = s.relayed(m)?
+        defer i.wipe()
+        if i.t() != "peer" { fail unexpected(i) }
+        let c = i.bytes("c")?
+        let plain = app.call.bytes(64 + c.len(), |mut out| mac.pairing.vb_mac_secure_session_open(s.peer, c, mut out))?
+        defer plain.zeroize()
+        let p = app.link.read(plain)?
+        defer p.wipe()
+        if p.t() != "share" || p.num("from")? != s.other().to_u64() || held(s.for_me, s.other()) { fail no("peer share") }
+        s.for_me.push((s.other(), p.bytes("share")?))
+    }
+    if s.for_me.len() < 3 { return }
+    sorted(mut s.for_me)
+    s.share = finalize(s.mine, s.dealings, s.for_me)?
+    wipe(mut s.for_me)
+    let r = app.link.message("ready")
+    r.bytes("vault_key", app.keys.public_key(s.share)?)
+    s.sides[0].1.ch.send(move r)?
+    s.step = .Vault
+}
+
+fn Setup.given(mut s: Setup, m: app.link.In) fails { app.call.Fault } {
+    if m.t() != "vault" { fail unexpected(m) }
+    let v = m.bytes("vault")?
+    s.vault = app.call.made(|mut out| mac.opening.vb_mac_vault_from_bytes(v, mut out))?
+    if m.has("decoy") {
+        let d = m.bytes("decoy")?
+        s.decoy = app.call.made(|mut out| mac.opening.vb_mac_vault_from_bytes(d, mut out))?
+    }
+    s.log = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
+    s.step = .Last
+}
+
+/// The host's `done`: the vault opens here by its part (three devices), or by the emergency key's (two).
+fn Setup.lasted(mut s: Setup, m: app.link.In) needs { key_shares.Vc } fails { app.call.Fault } {
+    if m.t() != "done" { fail unexpected(m) }
+    if m.has("key") {
+        if !s.two { fail bad("key") }
+        let b = m.bytes("key")?
+        defer b.zeroize()
+        s.emergency = app.call.made(|mut out| mac.key.vb_mac_key_share_from_bytes(b, mut out))?
+        if app.call.flag(|mut out| mac.key.vb_mac_key_share_device_id(s.emergency, mut out))? != K || app.keys.public_key(s.emergency)? != app.keys.public_key(s.share)? { fail no("emergency key") }
+        s.keyed = true
+        if m.has("picture_key") {
+            let p = m.bytes("picture_key")?
+            defer p.zeroize()
+            s.picture = app.call.made(|mut out| mac.emergency.vb_mac_hidden_picture_from_bytes(p, mut out))?
+            s.keep_sealed()?
+        }
+    }
+    let theirs: Vec<u8> = []
+    defer theirs.zeroize()
+    if m.has("partial") {
+        if s.two { fail bad("partial") }
+        theirs = m.bytes("partial")?
+    } else if s.emergency != 0 { theirs = own_part(s.vault, s.emergency)? }
+    // None from an older host, or one that does not open the vault: this device is left locked, with the vault saved.
+    if !theirs.is_empty() { s.unlocked = try { open(s.vault, s.share, theirs)? } catch { app.call.Fault { .. } => 0 } }
+    s.step = .Done
+}
+
+fn open(vault: u64, share: u64, theirs: [u8]) -> u64 needs { key_shares.Vc } fails { app.call.Fault } {
+    let parts: Vec<Vec<u8>> = [own_part(vault, share)?, theirs.to_vec()]
+    defer app.keys.wipe_all(mut parts)
+    let all = app.call.list(parts)
+    defer all.zeroize()
+    let public = app.call.bytes(8192, |mut out| mac.key.vb_mac_key_share_public_shares(share, mut out))?
+    app.call.made(|mut out| mac.opening.vb_mac_vault_unlock(vault, public, all, mut out))?
+}
+
+// ------------------------------------------------------------------- both
+
+/// Takes what has come, one message. False: none has.
+pub fn Setup.take(mut s: Setup, now: u64) -> bool needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if s.step == .Done || s.step == .Off { return false }
+    for i in 0..s.sides.len() {
+        let came = s.sides[i].1.ch.next()?
+        let .Some(got) = move came else { continue }
+        let m = move got
+        defer m.wipe()
+        let n = s.sides[i].0
+        if s.host {
+            match s.step {
+                .Code { n: waited } => {
+                    // A guest that is here already says nothing before the roster.
+                    if n != waited { fail unexpected(m) }
+                    s.sides[i].1.hello(m, app.pair.allowed(.None))?
+                    s.step = .Confirmed { n }
+                }
+                .Confirmed { n: waited } => { if n != waited { fail unexpected(m) }; s.confirmed(n, i, m)? }
+                _ => s.made_of(n, i, m, now)?,
+            }
+        } else {
+            match s.step {
+                .Finish => s.finished(m)?,
+                .Assigned => s.assigned(m)?,
+                .Roster => s.rostered(m)?,
+                .PeerResponse | .PeerOffer | .PeerFinish => s.peered(m)?,
+                .Dealings => s.dealt(m)?,
+                .Shares => s.pieced(m)?,
+                .Vault => s.given(m)?,
+                _ => s.lasted(m)?,
+            }
+        }
+        return true
+    }
+    false
+}
+
+/// Done: the vault is saved here with its decoy, and this device's own from here on.
+/// `unlocked` and `emergency` stay to be taken; 0: left locked, or no key.
+pub fn Setup.save(mut s: Setup) -> app.stored.Stored needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let v = app.stored.Stored.empty()
+    v.name = s.name.clone()
+    v.slot = std.mem.replace(mut s.slot, 0)
+    v.decoy_slot = std.mem.replace(mut s.decoy_slot, 0)
+    v.device = s.me
+    v.roster = s.roster.clone()
+    v.vault = std.mem.replace(mut s.vault, 0)
+    v.share = std.mem.replace(mut s.share, 0)
+    v.log = std.mem.replace(mut s.log, 0)
+    errdefer v.end()
+    // The names the others gave themselves; a name nobody gave is none.
+    for j in s.joined { if j.0 != s.me && j.1 != FALLBACK { v.names.push((j.0, j.1.clone())) } }
+    if s.keyed { v.key_unchecked = .Some(v.epoch()?) }
+    v.save()?
+    if s.decoy != 0 {
+        let d = app.stored.decoy_of(v, s.decoy)?
+        defer d.end_keeping_vault()
+        d.save()?
+    }
+    v.set_main()?
+    v
+}

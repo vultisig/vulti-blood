@@ -1,0 +1,153 @@
+// The screens of a run that pairs devices: its steps (`JoinSteps`, RootView.swift
+// 596-655), the codes of a setup, and what the others see meanwhile.
+namespace app
+
+/// SwiftUI's `.subheadline` on a Mac.
+const SUBHEAD: f32 = 11.0
+
+/// RootView.swift:602-615: 14 between, at most 300 wide.
+pub fn draw_steps(s: App, mut v: ui.View<Msg>, j: app.joining.Join, c: app.look.Ink) {
+    let steps = j.steps(s.words)
+    if steps.is_empty() { return }
+    let done: u64 = 0
+    for x in steps { if x.at == .Done { done += 1 } }
+    let n = steps.len()
+    v.col("steps", ui.Box { max_w: 300.0, gap: 14.0 }) { mut v =>
+        v.col("head", ui.Box { gap: 6.0 }) { mut v =>
+            app.look.say(mut v, "n", if done == n { s.words.with("All {0} devices joined", ["$n"]) } else { s.words.with("Step {0} of {1}", ["${done + 1}", "$n"]) }, SUBHEAD, ui.FACE_SEMIBOLD, c.soft)
+            // The bar: a third, a half or all of its width filled.
+            v.row("bar", ui.Box { style: v.style(ui.Style { bg: .Some(c.line.with_alpha(0.4)), corners: .Capsule }), h: .Fixed { pt: 6.0 } }) { mut v =>
+                for i in 0..n { v.rect("p$i", ui.Box { style: v.style(ui.Style { bg: .Some(if i < done { c.primary } else { ui.Color.clear() }), corners: .Capsule }), w: .Fill, h: .Fill }); v.decorative() }
+            }
+        }
+        for i in 0..n {
+            let x = steps[i]
+            v.row("s$i", ui.Box { gap: 12.0, align: .Center }) { mut v =>
+                // RootView.swift:639-654
+                let ring = if x.at == .Next { c.soft.with_alpha(0.4) } else { c.primary }
+                let st = v.style(ui.Style { corners: .Circle, bg: .Some(if x.at == .Done { c.primary } else { ui.Color.clear() }), border_w: 2.0, border: .Some(ring) })
+                v.row("badge", ui.Box { style: st, w: .Fixed { pt: 28.0 }, h: .Fixed { pt: 28.0 }, align: .Center, justify: .Center }) { mut v =>
+                    v.decorative()
+                    if x.at == .Done { app.look.symbol(mut v, "tick", "checkmark", 13.0, c.on_primary) }
+                    else { app.look.say(mut v, "n", "${i + 1}", SUBHEAD, ui.FACE_SEMIBOLD, if x.at == .Next { c.soft } else { c.primary }); v.decorative() }
+                }
+                v.col("text", ui.Box { gap: 2.0 }) { mut v =>
+                    let face = if x.at == .Next { ui.FACE_REGULAR } else { ui.FACE_MEDIUM }
+                    app.look.say(mut v, "t", app.look.fit(mut v, x.title, app.look.font(app.look.BODY, face), 220.0), app.look.BODY, face, if x.at == .Next { c.soft } else { c.text })
+                    v.decorative()
+                    if !x.detail.is_empty() { app.look.say(mut v, "d", x.detail, CAPTION, ui.FACE_REGULAR, c.soft); v.decorative() }
+                }
+                if x.at == .Now { ui.kit.spinner(mut v, "busy", 14.0, c.soft) }
+            }
+            v.describe(0, "${s.words.with("Step {0} of {1}", ["${i + 1}", "$n"])}, ${x.title}${if x.detail.is_empty() { "" } else { ", ${x.detail}" }}")
+        }
+    }
+}
+
+/// The setup under way as its steps.
+fn App.setup_join(s: App) -> app.joining.Join {
+    let p = s.sharing.setup
+    app.joining.Join { joined: p.joined.clone(), order: if p.two { [1, 2] } else { [1, 2, 3] }, complete: p.step == .Done }
+}
+
+/// `side` of the code: 280 as the Swift's page, less on a window with no room for it.
+fn App.code_side(s: App) -> f32 { std.num.max(std.num.min(280.0, std.num.min(s.w - 84.0, s.h - 330.0)), 160.0) }
+
+/// `.setupQR` and `.showQR` of a setup: `slot` 0 on two devices.
+pub fn draw_setup_code(s: App, mut v: ui.View<Msg>, slot: u8, c: app.look.Ink) {
+    v.scroll("in", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("page", ui.Box { min_h: s.h, gap: 24.0, align: .Center, justify: .Center, pad: ui.Insets.all(24.0) }) { mut v =>
+        draw_steps(s, mut v, s.setup_join(), c)
+        app.look.guide(mut v, s.t(if slot == 0 { "Scan with your other device" } else if slot == 2 { "Scan with your second device" } else { "Scan with your third device" }), "", c)
+        let qr = s.sharing.setup.code()
+        defer std.text.zeroize(mut qr)
+        if !qr.is_empty() { app.look.code(mut v, qr, s.t("Vulti code"), s.code_side(), c) }
+        say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
+    } }
+}
+
+/// `.working` of a setup, with who has joined.
+pub fn draw_joining(s: App, mut v: ui.View<Msg>, title: str, hint: str, c: app.look.Ink) {
+    page(mut v, 24.0) { mut v =>
+        if s.sharing.setup.joined.is_empty() { ui.kit.spinner(mut v, "busy", 32.0, c.primary) } else { draw_steps(s, mut v, s.setup_join(), c) }
+        app.look.guide(mut v, s.t(title), if hint.is_empty() { "" } else { s.t(hint) }, c)
+        say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
+    }
+}
+
+// ------------------------------------------------------------------- work
+
+/// Create vault, on two or three devices: the first code. The slots are the setup's.
+fn App.begin_setup(mut s: App, name: str, slot: u64, decoy_slot: u64) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let made = app.setup.host(name, slot, decoy_slot, s.devices == 2, app.link.Link.name())?
+    s.stop()
+    s.sharing.setup = move made
+    s.setup_screen()
+}
+
+/// A setup code was scanned, and the person said yes.
+fn App.join_setup(mut s: App, qr: str, name: str, slot: u64, decoy_slot: u64) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let made = app.setup.guest(qr, name, slot, decoy_slot, app.link.Link.name())?
+    s.stop()
+    s.sharing.setup = move made
+    s.setup_screen()
+}
+
+fn App.setup_screen(mut s: App) {
+    let p = s.sharing.setup
+    let to: app.sharing.Screen = match p.step {
+        .Code { n } => .SetupCode { slot: if p.two { 0 } else { n } }
+        .Confirmed { n } => .SetupCode { slot: if p.two { 0 } else { n } }
+        .Finish => .Joining { title: "Finding other device", hint: "" }
+        .Assigned => .Joining { title: "Finding other device", hint: "" }
+        // The first guest of three waits for the other.
+        .Roster => if p.me == 2 && !p.two { .Joining { title: "Paired", hint: "Now scan with your third device" } } else { .Joining { title: "Creating vault", hint: "" } }
+        _ => .Joining { title: "Creating vault", hint: "" }
+    }
+    s.screen = .Sharing { screen: to }
+}
+
+/// What has come of a setup, and its end.
+pub fn App.poll_setup(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+    for x in mut s.sharing.left { x.fail_with("cancelled") }
+    s.sharing.left = []
+    while s.sharing.setup.on() {
+        let went: Result<bool, app.call.Fault> = try s.setup_step()
+        match went {
+            .Ok(true) => s.version += 1,
+            .Ok(false) => return,
+            .Err(e) => {
+                let why = s.said(e)
+                s.sharing.setup.fail_with("could not go on")
+                s.fail(why)
+                return
+            }
+        }
+    }
+}
+
+fn App.setup_step(mut s: App) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if s.sharing.setup.step != .Done {
+        if !s.sharing.setup.take(s.now)? { return false }
+        s.setup_screen()
+        return true
+    }
+    // Made: saved here, and open.
+    let p = std.mem.replace(mut s.sharing.setup, app.setup.Setup {})
+    defer p.end()
+    let stored = p.save()?
+    s.has_main = true
+    s.main_one = false
+    if p.unlocked == 0 {
+        stored.end()
+        s.stop()
+        s.screen = .Finished { title: s.t("Vault created"), hint: if p.keyed { s.t("Finish on your other device: save the emergency key") } else { "" } }
+        return true
+    }
+    let u = std.mem.replace(mut p.unlocked, 0)
+    s.stop()
+    s.open = app.keys.enter(move stored, u, s.now)?
+    s.by_key = false
+    let key = std.mem.replace(mut p.emergency, 0)
+    if key != 0 { s.new_key(key) } else { s.fill(); s.screen = .Unlocked }
+    true
+}

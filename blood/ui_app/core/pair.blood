@@ -1,0 +1,148 @@
+// One side of a pinned session with another device, from the code to the open
+// session (`HostServer.offer`, `Offer.accept`, `HostConnector.connect`): what
+// flow.blood does for its one channel, for a run that has several.
+namespace app.pair
+
+/// SECRET: `qr` until it was answered, and what the numbers name. `end` it.
+pub struct Side {
+    ch: app.link.Channel = app.link.Channel {}
+    /// The core's initiator or responder.
+    half: u64 = 0
+    qr: str = ""
+    /// The other device's identity, once the session is open.
+    pin: Vec<u8> = []
+}
+
+pub fn Side.open(s: Side) -> bool { s.ch.session != 0 }
+
+pub fn Side.end(mut s: Side) {
+    s.ch.end()
+    app.call.end(s.half)
+    std.text.zeroize(mut s.qr)
+    s = Side {}
+}
+
+fn no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: "Mismatch: $why" } }
+
+/// The purposes of a code, by the core's numbers.
+pub const PAIR: u8 = 1
+pub const UNLOCK: u8 = 2
+pub const ADD: u8 = 3
+
+pub struct Offer { purpose: u8, pin: Vec<u8>, sid: Vec<u8> }
+
+pub fn offer_of(qr: str) -> Offer fails { app.call.Fault } {
+    let b = app.call.checked(512, |mut out| mac.pairing.vb_mac_read_offer(qr, mut out))?
+    let i = mac.wire.In.new(b.view_of()[1..])
+    let (.Some(purpose), .Some(pin), .Some(sid)) = (i.byte(), i.bytes(), i.bytes()) else { fail no("code") }
+    Offer { purpose, pin, sid }
+}
+
+/// The devices that may answer: those alone, or with none, any.
+pub fn allowed(pins: Option<Vec<Vec<u8>>>) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    mac.wire.put_flag(mut b, pins.is_some())
+    if pins is .Some(all) { b.push_u32_le(all.len().to_u32()); for p in all { mac.wire.put_bytes(mut b, p) } }
+    b
+}
+
+/// An initiator for `purpose`, and its bare code.
+pub fn initiator(purpose: u8) -> (u64, str) needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let p: [u8] = [purpose]
+    let key = app.device.Keys.identity_key()
+    let half = app.call.made(|mut out| mac.pairing.vb_mac_session_initiator_new(p, key, mut out))?
+    let bare = app.call.plain(1024, |mut out| mac.pairing.vb_mac_session_initiator_qr(half, mut out))?
+    defer bare.zeroize()
+    (half, std.text.from_utf8_slice(bare) ?? "")
+}
+
+/// The answer that came to `half`, which it uses up: the session, and what goes back.
+pub fn answered(half: u64, response: [u8], who: [u8]) -> (u64, Vec<u8>) needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let h = app.call.made(|mut out| mac.pairing.vb_mac_session_initiator_finish_begin(half, response, who, mut out))?
+    defer app.call.end(h)
+    let seed = app.device.Keys.seed()
+    defer seed.zeroize()
+    let to_sign = app.call.bytes(4096, |mut out| mac.pairing.vb_mac_session_initiator_finish_sign(h, seed, mut out))?
+    let signature = app.device.Keys.sign(to_sign)
+    let b = app.call.checked(8192, |mut out| mac.pairing.vb_mac_session_initiator_finish_end(h, signature, mut out))?
+    let i = mac.wire.In.new(b.view_of()[1..])
+    let (.Some(session), .Some(finish)) = (i.u64(), i.bytes()) else { fail no("finish") }
+    (session, finish)
+}
+
+/// A responder to a bare code, and its answer.
+pub fn responder(qr: str, who: [u8]) -> (u64, Vec<u8>) needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let h = app.call.made(|mut out| mac.pairing.vb_mac_session_responder_new_begin(qr, who, mut out))?
+    defer app.call.end(h)
+    let seed = app.device.Keys.seed()
+    defer seed.zeroize()
+    let key = app.device.Keys.identity_key()
+    let to_sign = app.call.bytes(4096, |mut out| mac.pairing.vb_mac_session_responder_new_sign(h, key, seed, mut out))?
+    let signature = app.device.Keys.sign(to_sign)
+    let half = app.call.made(|mut out| mac.pairing.vb_mac_session_responder_new_end(h, signature, mut out))?
+    (half, app.call.plain(8192, |mut out| mac.pairing.vb_mac_session_responder_response(half, mut out))?)
+}
+
+pub fn complete(half: u64, finish: [u8]) -> u64 needs { key_shares.Vc } fails { app.call.Fault } { app.call.made(|mut out| mac.pairing.vb_mac_session_responder_complete(half, finish, mut out))? }
+
+/// Shows a code of the vault `name`.
+pub fn offer(purpose: u8, name: str) -> Side needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let (half, bare) = initiator(purpose)?
+    defer std.text.zeroize(mut bare)
+    let s = Side { half }
+    errdefer s.end()
+    let o = offer_of(bare)?
+    s.qr = app.call.text(2048, |mut out| mac.pairing.vb_mac_qr_with_vault(bare, name, mut out))?
+    s.ch = app.link.Channel { sid: std.enc.hex_str(o.sid), host: true }
+    s
+}
+
+/// The other device's `hello`: the session is open.
+pub fn Side.hello(mut s: Side, m: app.link.In, who: [u8]) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if m.t() != "hello" || (m.maybe("sid") ?? "") != s.ch.sid { fail no("session") }
+    let (session, finish) = answered(s.half, m.bytes("response")?, who)?
+    let o = app.link.message("finish")
+    o.bytes("finish", finish)
+    // The session is this side's before anything can fail.
+    let sent: Result<(), app.call.Fault> = try s.ch.send_open(move o)
+    s.ch.session = session
+    sent?
+    s.pin = s.ch.peer()?
+    std.text.zeroize(mut s.qr)
+    s.qr = ""
+}
+
+/// Answers a scanned code, bare.
+pub fn dial(qr: str, who: [u8]) -> Side needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let o = offer_of(qr)?
+    let (half, response) = responder(qr, who)?
+    let s = Side { half, pin: o.pin.clone(), ch: app.link.Channel { sid: std.enc.hex_str(o.sid), host: false } }
+    errdefer s.end()
+    let m = app.link.message("hello")
+    m.text("sid", s.ch.sid)
+    m.bytes("response", response)
+    s.ch.send_open(move m)?
+    s
+}
+
+/// The host's `finish`: the session is open, with the device whose code it was.
+pub fn Side.finish(mut s: Side, m: app.link.In) needs { app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if m.t() != "finish" { fail no("finish") }
+    s.ch.session = complete(s.half, m.bytes("finish")?)?
+    let pin = s.ch.peer()?
+    if !same(pin, s.pin) { fail no("host identity") }
+    s.pin = pin
+}
+
+/// `Pin.same`: one device, by its P-256 key, which begins an identity.
+pub fn same(a: [u8], b: [u8]) -> bool { a.len() >= 65 && b.len() >= 65 && std.bytes.eq(a[0..65], b[0..65]) }
+
+/// Tells the other side why it ends, if it is there, and ends.
+pub fn Side.fail_with(mut s: Side, why: str) needs { app.link.Link } {
+    if s.open() {
+        let m = app.link.message("error")
+        m.text("reason", why)
+        try { s.ch.send(move m)? } catch { app.call.Fault { .. } => () }
+    }
+    s.end()
+}

@@ -231,7 +231,16 @@ fn App.answer_code(mut s: App, text: str) needs { app.device.Disk, app.device.Ke
     let (.Some(qr), .Some(name)) = (i.secret(), i.text()) else { fail bad }
     defer std.text.zeroize(mut qr)
     let o = offer_of(qr)?
-    if o.purpose != 2 && o.purpose != 3 { fail app.call.Fault { tag: app.call.OTHER, why: "Setup of a vault on several devices is not built yet" } }
+    if o.purpose == app.pair.PAIR {
+        // A setup of a new vault: this device must have none of that name.
+        s.stop()
+        if !app.device.Keys.person(s.words.with("Add vault {0}?", [name.clone()])) { s.rest(); return }
+        let f = app.stored.find(name)?
+        if move f.vault is .Some(v) { let had = v; had.end(); fail app.call.Fault { tag: app.call.OTHER, why: s.t("Already set up") } }
+        s.join_setup(qr, name, f.slot, f.decoy_slot)?
+        return
+    }
+    if o.purpose != 2 && o.purpose != 3 { fail bad }
     let adding = o.purpose == 3
     s.stop()
     if !app.device.Keys.person(s.words.with(if adding { "Add this device to {0}?" } else { "Unlock {0}?" }, [name.clone()])) { s.rest(); return }
