@@ -109,7 +109,7 @@ pub fn UnlockedVault.code_pieces(u: UnlockedVault, entries: [sync.vault.entry.En
     if me == 0 { fail .BadOtpauth }
     let out: Vec<sync.vault.entry.Entry> = Vec.with_capacity(entries.len())
     for given in entries {
-        let e = given.clone()
+        let e = given.twin()
         if given.totp is .Some(t) {
             if !t.alone {
                 let p = u.piece(t, me, true)
@@ -205,7 +205,7 @@ pub fn UnlockedVault.seal_entry(u: UnlockedVault, v: VaultPublic, entry: sync.va
 /// `entry` with its change times, as `seal_entry` seals it.
 pub fn UnlockedVault.stamped(u: UnlockedVault, entry: sync.vault.entry.Entry) -> sync.vault.entry.Entry {
     let previous: Option<sync.vault.entry.Entry> = .None
-    if u.cached_version(entry.id) is .Some(i) { previous = .Some(u.kept[i].entry.clone()) }
+    if u.cached_version(entry.id) is .Some(i) { previous = .Some(u.kept[i].entry.twin()) }
     let out = sync.vault.merge.stamped(entry, previous)
     if move previous is .Some(p) {
         let gone = move p
@@ -231,7 +231,7 @@ fn UnlockedVault.cached_version(u: UnlockedVault, id: str) -> Option<u64> {
 /// `seal_entry` with its change times as given: a merge of versions keeps
 /// each field's own.
 pub fn UnlockedVault.seal_exact(u: UnlockedVault, v: VaultPublic, entry: sync.vault.entry.Entry) -> Vec<u8> needs { sync.vault.shares.Vc } fails { Error } {
-    let e = sync.vault.merge.compact(entry.clone())
+    let e = sync.vault.merge.compact(entry.twin())
     defer zeroize_entry(mut e)
     // A quick store's piece of a code is never the code: writing one would
     // lose the secret (SPEC.md 6.23).
@@ -370,10 +370,10 @@ pub fn UnlockedVault.open_sealed(u: UnlockedVault, sealed: [u8], aad: [u8]) -> V
 /// just read (`trim_opened`).
 pub fn UnlockedVault.open_record_cached(mut u: UnlockedVault, sealed: [u8]) -> (sync.vault.entry.Entry, bool) fails { Error } {
     let id = std.enc.hex_str(std.crypto.sha256(sealed))
-    if u.opened.get_cloned(id) is .Some(i) { return (u.kept[i].entry.clone(), u.kept[i].authenticated) }
+    if u.opened.get_cloned(id) is .Some(i) { return (u.kept[i].entry.twin(), u.kept[i].authenticated) }
     let (entry, authenticated) = u.open_record(sealed)?
     u.opened.insert(id, u.kept.len())
-    u.kept.push(Kept { entry: entry.clone(), authenticated })
+    u.kept.push(Kept { entry: entry.twin(), authenticated })
     (entry, authenticated)
 }
 
@@ -390,7 +390,7 @@ pub fn UnlockedVault.trim_opened(mut u: UnlockedVault, live: std.BTreeMap<str, b
     for i in 0..old.len() {
         if keep[i] {
             place[i] = u.kept.len()
-            u.kept.push(Kept { entry: old[i].entry.clone(), authenticated: old[i].authenticated })
+            u.kept.push(Kept { entry: old[i].entry.twin(), authenticated: old[i].authenticated })
         }
     }
     for k in mut old { zeroize_entry(mut k.entry) }

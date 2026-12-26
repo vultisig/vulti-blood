@@ -189,10 +189,10 @@ fn group(entries: [quick.entry.Entry], recent: [str]) -> Groups needs { quick.si
         if site is .Some(host) {
             let at = g.host_at(host)
             g.by_host[at].creds.push(Credential {
-                username: e.username.clone(),
-                password: e.password.clone(),
+                username: quick.entry.own(e.username),
+                password: quick.entry.own(e.password),
                 totp: quick_code(e.totp),
-                notes: e.notes.clone(),
+                notes: quick.entry.own(e.notes),
                 passkey: e.passkey.clone(),
                 recent: listed(recent, e.id),
                 home: "",
@@ -205,10 +205,10 @@ fn group(entries: [quick.entry.Entry], recent: [str]) -> Groups needs { quick.si
         if !(e.quick && is_live(e) && in_quick(e) && !e.alt_hosts.is_empty()) { continue }
         let .Some(home) = quick.sites.site_of_login(e.host) else { continue }
         let c = Credential {
-            username: e.username.clone(),
-            password: e.password.clone(),
+            username: quick.entry.own(e.username),
+            password: quick.entry.own(e.password),
             totp: quick_code(e.totp),
-            notes: e.notes.clone(),
+            notes: quick.entry.own(e.notes),
             passkey: .None,
             recent: listed(recent, e.id),
             home: home.clone(),
@@ -217,7 +217,7 @@ fn group(entries: [quick.entry.Entry], recent: [str]) -> Groups needs { quick.si
             let alts = quick.sites.clean_alt_hosts(e.host, e.alt_hosts)
             for alt in alts {
                 let at = g.host_at(alt)
-                g.by_host[at].creds.push(c.clone())
+                g.by_host[at].creds.push(c.twin())
             }
         }
         c.wipe()
@@ -263,7 +263,7 @@ fn group(entries: [quick.entry.Entry], recent: [str]) -> Groups needs { quick.si
                 mime: f.mime.clone(),
                 size: f.size,
                 blob: f.blob.clone(),
-                key: f.key.clone(),
+                key: quick.entry.own(f.key),
                 folder: "",
             })
         } else {
@@ -292,13 +292,13 @@ fn group(entries: [quick.entry.Entry], recent: [str]) -> Groups needs { quick.si
         // "ANZ Visa •• 4242" when the user gave it no name.
         let title = display_title(it)
         let cvv: Option<quick.entry.Totp> = if e.totp is .Some(t) {
-            if t.fixed && t.piece != 0 { .Some(t.clone()) } else { .None }
+            if t.fixed && t.piece != 0 { .Some(t.twin()) } else { .None }
         } else {
             .None
         }
         let named = NamedCred {
             host: title.clone(),
-            username: card.holder.clone(),
+            username: quick.entry.own(card.holder),
             totp: move cvv,
             recent: listed(recent, e.id),
             card: .Some(move card),
@@ -311,7 +311,7 @@ fn group(entries: [quick.entry.Entry], recent: [str]) -> Groups needs { quick.si
         for key in keys {
             if key.is_empty() || has_dot(key) { continue }
             let at = g.name_at(key)
-            g.by_name[at].rows.push(named.clone())
+            g.by_name[at].rows.push(named.twin())
         }
         named.wipe()
     }
@@ -330,7 +330,7 @@ fn group(entries: [quick.entry.Entry], recent: [str]) -> Groups needs { quick.si
         sort_dedup(mut keys)
         let named = NamedCred {
             host: title.clone(),
-            notes: if it.kind == NOTE { e.notes.clone() } else { "" },
+            notes: if it.kind == NOTE { quick.entry.own(e.notes) } else { "" },
             recent: listed(recent, e.id),
             item: .Some(move q),
             id: if it.kind == NOTE || from_share(e) { e.id.clone() } else { "" },
@@ -338,7 +338,7 @@ fn group(entries: [quick.entry.Entry], recent: [str]) -> Groups needs { quick.si
         for key in keys {
             if key.is_empty() || has_dot(key) { continue }
             let at = g.name_at(key)
-            g.by_name[at].rows.push(named.clone())
+            g.by_name[at].rows.push(named.twin())
         }
         named.wipe()
     }
@@ -553,7 +553,7 @@ pub fn find_in_entries_ranked(entries: [quick.entry.Entry], recent: [str], query
         if g.find_host(site) is .Some(at) {
             for c in g.by_host[at].creds {
                 if in_name_slot(c) {
-                    let copy = c.clone()
+                    let copy = c.twin()
                     out.push(found_login(site, mut copy))
                     copy.wipe()
                 }
@@ -563,7 +563,7 @@ pub fn find_in_entries_ranked(entries: [quick.entry.Entry], recent: [str], query
     }
     if g.find_name(name_key(q)) is .Some(at) {
         for c in g.by_name[at].rows {
-            let copy = c.clone()
+            let copy = c.twin()
             out.push(found_of(mut copy))
         }
     }

@@ -37,14 +37,6 @@ fn leaks(cases: &[&str]) -> Vec<String> {
                 continue;
             }
             for (name, n) in found {
-                // Known, not the core's: `maps` in merge.blood copies the names of an item's
-                // fields to compare two entries, and frees the copies as they are. The core
-                // compares in place (reports/mac/older/merge.md, "Wipes, added later").
-                let compared = ["many", "combine", "stamped", "versions"].contains(&case);
-                if name == "item_field_name" && length == "16" && compared {
-                    assert!(n > 0, "{case}: the copies are gone: take this exception out");
-                    continue;
-                }
                 if n != 0 {
                     left.push(format!("{case}, {length} letters, {name}: {n} places"));
                 }

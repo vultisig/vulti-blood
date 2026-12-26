@@ -203,7 +203,7 @@ fn accepted(record: str, proposal: sync.vault.entry.Entry, now: u64) -> sync.vau
 fn accepted_as(id: str, created_at: u64, updated_at: u64, proposal: sync.vault.entry.Entry) -> sync.vault.entry.Entry
     needs { sync.vault.sites.Psl }
 {
-    let e = proposal.clone()
+    let e = proposal.twin()
     e.id = id.clone()
     e.created_at = created_at
     e.updated_at = updated_at
@@ -277,7 +277,7 @@ fn accepted_together(id: str, saves: [Version], now: u64) -> sync.vault.entry.En
     }
     if last_that(saves, { e, add, c => has_whole_code(e) && (add || c.totp) }) is .Some(k) {
         one.wipe_totp()
-        one.totp = saves[k].entry.totp.clone()
+        one.totp = match saves[k].entry.totp { .Some(t) => .Some(t.twin()), .None => .None }
     }
     if last_that(saves, { e, add, c => e.second_factor.is_some() && (add || c.second_factor) }) is .Some(k) {
         one.second_factor = saves[k].entry.second_factor.clone()
@@ -343,7 +343,7 @@ fn fill_in(mut one: sync.vault.entry.Entry, logins: [sync.vault.entry.Entry]) {
     }
     for i in order {
         let e = logins[i]
-        if one.totp.is_none() { one.totp = e.totp.clone() }
+        if one.totp.is_none() { one.totp = match e.totp { .Some(t) => .Some(t.twin()), .None => .None } }
         if one.second_factor.is_none() { one.second_factor = e.second_factor.clone() }
         if one.login_url.is_none() { one.login_url = e.login_url.clone() }
         if one.label.is_empty() { one.label = e.label.clone() }
@@ -377,7 +377,7 @@ fn with_past_of(login: sync.vault.entry.Entry, copy: sync.vault.entry.Entry) -> 
         let p = if f.1 < n { login.password_history[f.1].password } else { copy.password_history[f.1 - n].password }
         all.push(sync.vault.entry.PastPassword { password: sync.vault.text.own(p), replaced_at: f.0 })
     }
-    let one = login.clone()
+    let one = login.twin()
     one.wipe_history()
     one.password_history = all
     one.updated_at = one.updated_at + 1
