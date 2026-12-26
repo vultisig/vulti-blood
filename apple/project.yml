@@ -3,7 +3,7 @@ options:
   bundleIdPrefix: org.vulti
   deploymentTarget:
     macOS: "14.4"   # Blood builds for no less
-    iOS: "17.0"
+    iOS: "17.4"
     watchOS: "10.0"
   createIntermediateGroups: true
 # The signing team is not in git: Signing.xcconfig includes Local.xcconfig

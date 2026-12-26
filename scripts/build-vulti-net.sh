@@ -26,7 +26,7 @@ crate=crates/vulti-net
 
 apple() {
   # The apps' minimum systems (apple/project.yml), for the C parts too.
-  export MACOSX_DEPLOYMENT_TARGET=14.0 IPHONEOS_DEPLOYMENT_TARGET=17.0
+  export MACOSX_DEPLOYMENT_TARGET=14.0 IPHONEOS_DEPLOYMENT_TARGET=17.4
   for target in aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin x86_64-apple-darwin; do
     rustup target add "$target" >/dev/null
     cargo build --release --lib --manifest-path "$crate/Cargo.toml" --target "$target"
