@@ -73,7 +73,7 @@ struct Own {
 
 @derive(Eq, Show, Copy)
 pub enum State {
-    /// The relay has not let us in yet.
+    /// The relay has not been told yet who we are.
     Joining,
     /// A client: the server has not answered.
     Calling,
@@ -85,7 +85,7 @@ pub enum State {
     Failed,
     /// The relay did not let us in within 10 seconds of the start, or said nothing for 2 minutes: `rejoin`.
     RelaySilent,
-    /// `rejoin` was called, and the relay has not let us in yet. The tunnels and what they carry stand still.
+    /// `rejoin` was called, and the relay has not been told yet who we are. The tunnels and what they carry stand still.
     Rejoining,
 }
 
@@ -141,6 +141,9 @@ pub linear struct Node {
     /// Failures in a row, and when to try again after the last.
     failures: u64,
     again_at: u64,
+    /// When this connection's relay was told who we are, and whether it has answered to that.
+    joined_at: u64,
+    let_in: bool,
     answered: Option<u64>,
     answers: u64,
     /// The relay's region by its number, which our answers to disco pings name.
@@ -210,7 +213,7 @@ fn make(private: [u8; 32], psk: [u8; 32], relay_host: str, server: bool, o: tcp6
     }
     Node {
         relay, private: kept(private), psk: kept(psk), public, disco: disco_public(private), server, peers: Vec.new_linear<Peer>(), stack,
-        state: State.Joining, hello_at: 0, began: now, relay_heard: now, clock: now, resume: if server { .Up } else { .Calling }, failures: 0, again_at: 0, answered: .None, answers: 0, place: 0, ping: [], pongs: 0, own: Own {}, out: [], out_bytes: 0, welcome: [],
+        state: State.Joining, hello_at: 0, began: now, relay_heard: now, clock: now, resume: if server { .Up } else { .Calling }, failures: 0, again_at: 0, joined_at: now, let_in: false, answered: .None, answers: 0, place: 0, ping: [], pongs: 0, own: Own {}, out: [], out_bytes: 0, welcome: [],
     }
 }
 
@@ -327,6 +330,7 @@ pub fn Node.rejoin(mut n: Node, relay_host: str, now: u64, mut tx: std.bytes.Byt
     tx.clear()
     n.relay.start(mut tx)
     n.state = .Rejoining
+    n.let_in = false
     n.clock = now
     n.began = now
     n.relay_heard = now
@@ -338,6 +342,30 @@ fn again(mine: [u8], host: str, app: str, nonce: [u8; 24]) -> Result<derp.Client
     let _ = std.slice.copy_bytes(mut k, mine)
     try { .Ok(derp.Client.new(host, k, app, nonce)?) } catch { e => .Err(e) }
 }
+
+/// The relay's key is known from its certificates: nothing it says is waited for (`derp.Client.hurry`). For right after `rejoin`, before
+/// anything of what that put into `tx` was sent.
+pub fn Node.hurry(mut n: Node, relay_key: [u8; 32], now: u64, mut tx: std.bytes.Bytes) needs { std.sys.Random } {
+    if !(n.state is .Joining | .Rejoining) { return }
+    let _ = try { n.relay.hurry(relay_key, mut tx)? } catch { e => {
+        let _: derp.Error = e
+        broke(mut n, .Failed)
+        return
+    } }
+    introduced(mut n, now)
+}
+
+/// The relay has been told who we are: on with it, as Tailscale's client does. It is `let_in` once the relay has answered to that.
+fn introduced(mut n: Node, now: u64) {
+    if !(n.state is .Joining | .Rejoining) || !n.relay.may_send() { return }
+    n.state = n.resume
+    n.joined_at = now
+    n.began = now
+    n.hello_at = now
+}
+
+/// Whether this connection's relay has answered that it knows us.
+pub fn Node.let_in(n: Node) -> bool { n.let_in }
 
 /// The relay's connection is open: what to say first.
 pub fn Node.start(mut n: Node, mut tx: std.bytes.Bytes) { n.relay.start(mut tx) }
@@ -354,13 +382,12 @@ pub fn Node.receive(mut n: Node, data: [u8], now: u64, wall: std.time.Timestamp,
         broke(mut n, .Failed)
         return
     } }
+    introduced(mut n, now)
     for e in events {
         match e {
-            .Ready { .. } => if n.state is .Joining | .Rejoining {
-                n.state = n.resume
+            .Ready { .. } => if !n.let_in {
+                n.let_in = true
                 n.failures = 0
-                n.began = now
-                n.hello_at = now
             },
             .Packet { from, data: d } => packet(mut n, from, d, now, wall, mut tx),
             // Of no use to a client: the server may come back within its 10 seconds.
@@ -738,7 +765,7 @@ fn put(mut n: Node, to: [u8; 32], d: [u8], mut tx: std.bytes.Bytes) needs { std.
 }
 
 /// When the relay has been silent for too long.
-fn relay_limit(n: Node) -> u64 { if n.state is .Joining | .Rejoining { n.began + JOIN_FOR } else { n.relay_heard + RELAY_FOR } }
+fn relay_limit(n: Node) -> u64 { if n.state is .Joining | .Rejoining { n.began + JOIN_FOR } else if !n.let_in { n.joined_at + JOIN_FOR } else { n.relay_heard + RELAY_FOR } }
 
 /// Whether the tunnels carry anything now: through the relay, or while it is away on a direct path that is believed in.
 /// Without either they stand still, so that nothing inside gives up.

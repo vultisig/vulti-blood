@@ -61,7 +61,7 @@ Used only on iOS as meant; elsewhere the library reads the system's roots, unles
 
 | Check (Linux, both back ends unless said) | |
 |---|---|
-| `blood test blood/net/secure`: against upstream's TLS server in memory, the flight cut in all ways: asked with the very chain; no byte out and none read before the answer; a no; a second answer; another host, too old, too new: not even asked; early data | 9 of 9 |
+| `blood test blood/net/secure`: against upstream's TLS server in memory, the flight cut in all ways: asked with the very chain; no byte out and none read before the answer; a no; a second answer; another host, too old, too new: not even asked; early data | 9 of 9, and 3 for the relay's key |
 | `live.sh ... judge LIKE_IOS.so`: the library itself, with a stand-in judge, a proxy that keeps what went to the relay, and Tailscale's DERP server; once as built, once built to believe it is on iOS (`CFLAGS=-DTC_NO_SYSTEM_ROOTS`) | 24 of 24, each back end |
 | there: no judge on "iOS" | refused, no connection made, though the root was a good one |
 | there: yes | works; asked once for each connection, with the relay's certificate to the byte and its host |
@@ -69,7 +69,7 @@ Used only on iOS as meant; elsewhere the library reads the system's roots, unles
 | there: a yes after 1 s; after 9.5 s | works; refused, and a close does not wait for the judge |
 | there: 20 connections at once | never more than 8 judges waited; all came in by trying again |
 | there: a host the certificate is not for | refused by Blood, nobody asked; an alert goes out, as with roots |
-| broken copies of the gate and the patch (`checks/net/secure/broken.py`), of the shim (`checks/net/libtailcat/broken.py` 17 to 21) | 13 of 13, and 5 of 5; unbroken ones pass. Two were first caught or missed for the wrong reason, by tests of mine; mended |
+| broken copies of the gate and the patch (`checks/net/secure/broken.py`), of the shim (`checks/net/libtailcat/broken.py` 17 to 21) | 19 of 19, and 5 of 5; unbroken ones pass. Two were first caught or missed for the wrong reason, by tests of mine; mended |
 
 The app sees a refusal as it sees any relay that cannot be used: TC_TIMEOUT.
 

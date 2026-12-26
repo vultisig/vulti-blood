@@ -32,7 +32,7 @@ linear enum Phase {
 const MAX_EARLY: u64 = 65_536
 
 /// One connection. Linear: end it with `close`, which wipes its keys.
-pub linear struct Channel { phase: Phase, rx: std.bytes.Bytes, outside: bool, hybrid: bool }
+pub linear struct Channel { phase: Phase, rx: std.bytes.Bytes, outside: bool, hybrid: bool, relay: Option<[u8; 32]> }
 
 /// For the relay `host`; `cert` and `insecure` as the map or address has them. `seed`: 32 new random
 /// bytes, for this connection alone; the caller wipes its copy.
@@ -67,11 +67,12 @@ fn make(host: str, cert: str, insecure: bool, move roots: std.sync.Shared<tls.Tr
     } else {
         let c = tls.Client.from_shared(server_name, move roots, [], [])
         c.offer_hybrid()
+        c.tell_certs()
         let h = c.handshake(seed, now)
         c.close()
         h
     }
-    Channel { phase: .Shaking { hs }, rx: std.bytes.Bytes.new(), outside, hybrid: false }
+    Channel { phase: .Shaking { hs }, rx: std.bytes.Bytes.new(), outside, hybrid: false, relay: .None }
 }
 
 /// Whether the keys come from X25519 and ML-KEM-768 together, once the handshake is through; if not, from a group the server knew.
@@ -101,6 +102,9 @@ pub fn Channel.verdict(mut c: Channel, yes: bool, mut plain: std.bytes.Bytes, mu
     // What came meanwhile.
     c.receive([], mut plain, mut wire)?
 }
+
+/// The relay's own key, if its certificates tell it (derpkey.blood). None before `ready`.
+pub fn Channel.relay_key(c: Channel) -> Option<[u8; 32]> { if c.ready() { c.relay } else { .None } }
 
 pub fn Channel.ready(c: Channel) -> bool { c.phase is .Open { .. } }
 
@@ -151,12 +155,13 @@ fn shake(mut c: Channel, mut wire: std.bytes.Bytes) fails { Error } {
                 },
                 .Established { session, peer } => {
                     c.hybrid = peer.group is .X25519Mlkem768
+                    c.relay = derp_key(peer.certs)
                     if c.outside {
-                        if peer.unjudged.len() == 0 {
+                        if peer.certs.len() == 0 {
                             session.abort()
                             fail .BadCertificate
                         }
-                        put(mut c, .Judging { session, chain: peer.unjudged.clone(), last: out })
+                        put(mut c, .Judging { session, chain: peer.certs.clone(), last: out })
                     } else {
                         wire.push_bytes(out)
                         put(mut c, .Open { session })

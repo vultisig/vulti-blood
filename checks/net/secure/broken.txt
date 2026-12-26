@@ -1,14 +1,20 @@
-caught   0 a node that asks for no check, taken as if it had not: listed=0 picked=9 executed=9 passed=8 failed=1 skipped=0 refused=0
-caught   1 the certificate checked for another host: listed=0 picked=9 executed=9 passed=6 failed=3 skipped=0 refused=0
-caught   2 one record taken of many: listed=0 picked=9 executed=9 passed=8 failed=1 skipped=0 refused=0
-caught   3 a goodbye not noticed: listed=0 picked=9 executed=9 passed=7 failed=2 skipped=0 refused=0
-caught   4 data given up before the handshake: listed=0 picked=9 executed=9 passed=6 failed=3 skipped=0 refused=0
-caught   5 a bad certificate told as something else: listed=0 picked=9 executed=9 passed=7 failed=2 skipped=0 refused=0
-caught   6 our last word said before the chain is judged: listed=0 picked=9 executed=9 passed=6 failed=3 skipped=0 refused=0
-caught   7 a verdict nobody asked for taken: listed=0 picked=9 executed=9 passed=5 failed=4 skipped=0 refused=0
-caught   8 a no taken for a yes: listed=0 picked=9 executed=9 passed=8 failed=1 skipped=0 refused=0
-caught   9 early data without end: listed=0 picked=9 executed=9 passed=8 failed=1 skipped=0 refused=0
-caught  10 nobody judges where the roots should: listed=0 picked=9 executed=9 passed=8 failed=1 skipped=0 refused=0
-caught  11 a certificate out of its time shown to the judge: listed=0 picked=9 executed=9 passed=8 failed=1 skipped=0 refused=0
-caught  12 another host's certificate shown to the judge: listed=0 picked=9 executed=9 passed=8 failed=1 skipped=0 refused=0
-13 of 13 caught
+caught   0 a node that asks for no check, taken as if it had not: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
+caught   1 the certificate checked for another host: listed=0 picked=12 executed=12 passed=9 failed=3 skipped=0 refused=0
+caught   2 one record taken of many: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
+caught   3 a goodbye not noticed: listed=0 picked=12 executed=12 passed=10 failed=2 skipped=0 refused=0
+caught   4 data given up before the handshake: listed=0 picked=12 executed=12 passed=9 failed=3 skipped=0 refused=0
+caught   5 a bad certificate told as something else: listed=0 picked=12 executed=12 passed=10 failed=2 skipped=0 refused=0
+caught   6 our last word said before the chain is judged: listed=0 picked=12 executed=12 passed=9 failed=3 skipped=0 refused=0
+caught   7 a verdict nobody asked for taken: listed=0 picked=12 executed=12 passed=8 failed=4 skipped=0 refused=0
+caught   8 a no taken for a yes: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
+caught   9 early data without end: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
+caught  10 nobody judges where the roots should: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
+caught  11 the relay's key told before its chain is judged: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
+caught  12 any serial number: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
+caught  13 any kind of string: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
+caught  14 any name of that length: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
+caught  15 a key of zeros: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
+caught  16 what is no digit passed over: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
+caught  17 a certificate out of its time shown to the judge: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
+caught  18 another host's certificate shown to the judge: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
+19 of 19 caught

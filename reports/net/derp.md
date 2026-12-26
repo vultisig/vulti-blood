@@ -30,8 +30,8 @@ Choices:
   bytes, so the whole output can be compared with Go's. The caller must not use one twice.
 - **`Client` is linear**: `close` ends it and wipes the key; the compiler refuses to forget it. The private key is held only until the relay's key is
   known, then replaced by the box's key.
-- **`Ready` comes with the server info**, when the relay has shown that it holds its key, and `send` fails before that. Go's client sends one round
-  trip earlier.
+- **`Ready` comes with the server info**, when the relay has shown that it holds its key. `send` works a round trip earlier, once the relay has been told who we are (`may_send`), as with Go's client.
+- **Fast start**, as Go's: a relay adds a certificate with its key to its TLS chain. With that key `hurry` sends the request (`Derp-Fast-Start: 1`) and the client info at once and waits for neither the HTTP answer nor the greeting. A relay that does not hold the key fails at the server info, as before.
 - For the caller: give up when `Ready` has not come in some 10 s, and when nothing came for 120 s (`ts/derp/derp_client.go`, `Recv`); the rate in
   `Ready`, if any, is the caller's to keep.
 - Pings are answered in `tx` at once, as magicsock does (we say `CanAckPings`). Keep-alives, mesh frames and unknown types are passed over.
@@ -53,12 +53,12 @@ folder of its own.
 
 | What | Result, on each back end |
 |---|---|
-| Packages' own tests | 16 of 16 in debug, and in release with libllvm and with clang |
+| Packages' own tests | 18 of 18 in debug, and in release with libllvm and with clang |
 | `vd-derp box`, 2 seeds x 40,000 | shared keys 78,872, key streams 80,000 (block numbers up to 64 bits), boxes sealed and opened 80,000, damaged 240,000: all refused by both. **0 mismatches** |
 | `vd-derp stream`, 2 seeds x 30,000 | 1.36 GB in pieces of 1 byte to 1 MiB; events, answers, client info and 20,800 packets sent equal to Go's. **0 mismatches** |
 | `vd-derp request` | the HTTP request equals the one `derphttp.Client` writes, 6 hosts; 3,000 app names judged alike |
 | `vd-derp live` | above; the relay itself, asked as a mesh member, gave back the app names it had read in our client info |
-| Broken copies | 36 of 36 caught (`broken.txt`; libllvm only) |
+| Broken copies | 39 of 39 caught (`broken.txt`; libllvm only) |
 
 **Vectors**, copied from the tests in `x/`: `nacl/box` TestBox and `nacl/secretbox` TestSecretBox (made with NaCl's C code, they say), `salsa20`
 TestSalsa20 (ECRYPT set 6, four of 131,072 bytes) and TestXSalsa20. The frames of `ts/derp/client_test.go` are covered by the comparison, not copied.
@@ -119,4 +119,4 @@ one; only the harness and its seam changed between.
 
 TLS, real relays and their rules for app names; a relay that limits the rate, or restarts (made-up frames only); `Gone` with reason 1 from the real
 server (made-up only; reason 0 was live); a connection of more than seconds; arm64, macOS, processors without AVX; block numbers over 2^32 through a
-whole box (the key stream alone was compared there). Left out by order: Derp-Fast-Start, WebSocket. **Downloads: none.**
+whole box (the key stream alone was compared there). Left out by order: WebSocket. **Downloads: none.**

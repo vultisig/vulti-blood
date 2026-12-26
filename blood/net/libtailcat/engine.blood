@@ -159,7 +159,7 @@ fn no(move b: Bad) -> Option<Answer> { .Some(Answer { bad: .Some(b) }) }
 fn look(mut s: State, ask: Ask, data: [u8], now: u64) -> Option<Answer> needs { std.sys.Random } {
     match ask {
         .Up => match s.node[0].state() {
-            .Up => .Some(Answer {}),
+            .Up if s.node[0].let_in() => .Some(Answer {}),
             .NoAnswer => no(timed_out()),
             _ => if s.node[0].usable() { .Some(Answer {}) } else { .None },
         },
@@ -666,6 +666,8 @@ linear struct Line {
     until: u64,
     /// The system gave roots.
     given: bool,
+    /// The node was told the relay's key, if its certificates have it.
+    met: bool,
 }
 
 /// It could not be made, or broke. `why`: the relay is not trusted; empty if it is only the network.
@@ -815,7 +817,7 @@ fn dial(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, n
         if is_closed(p) { break }
         if connected(p, mut poller, a, mut air) is .Some(fd) {
             let _ = try c.start(mut wire)
-            return Line { fd, cover: c, wire, host: n.host.clone(), question: 0, until: 0, given }
+            return Line { fd, cover: c, wire, host: n.host.clone(), question: 0, until: 0, given, met: false }
         }
     }
     c.close(mut wire)
@@ -893,13 +895,18 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
                 } }
                 (Option<u64>.None, true)
             } else {
+                // Before anything of what it was to say first has gone out.
+                if ready && !l.met {
+                    l.met = true
+                    if l.cover.relay_key() is .Some(key) { s.node[0].hurry(key, now, mut s.tx) }
+                }
                 for d in heard { s.node[0].datagram(d.to, d.data, now, wall, mut s.tx) }
                 if plain.len() > 0 { s.node[0].receive(plain, now, wall, mut s.tx) } else { s.node[0].poll(now, wall, mut s.tx) }
                 if air.left.len() == 0 { air.left = s.node[0].outgoing() }
                 if take { std.mem.swap(mut tx, mut s.tx) }
                 wake(mut s.flags)
                 let st = s.node[0].state()
-                if !(st is .Joining | .Rejoining | .Failed | .RelaySilent) {
+                if s.node[0].let_in() && !(st is .Failed | .RelaySilent) {
                     up = true
                     if !s.trouble.is_empty() { s.trouble = "" }
                 }

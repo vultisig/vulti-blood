@@ -555,7 +555,8 @@ priv fn hs_verify_certificate(mut fl: Flight, msg: [u8]) -> (std.bytes.Span, Pub
         .Err(error) => fail error
     }
     if !x509_key_in_bounds(verified.leaf.key, leaf_span.len.to_u64()) { fail RuleBroken { rule: Rule.InternalError } }
-    if fl.cfg.judged_outside { for c in certs { fl.chain.push(std.slice.to_vec(span_bytes(msg, c))) } }
+    // VULTI PATCH: `PeerInfo.certs`.
+    if fl.cfg.judged_outside || fl.cfg.keep_certs { for c in certs { fl.chain.push(std.slice.to_vec(span_bytes(msg, c))) } }
     fl.transcript.update(msg)
     (leaf_span, verified.leaf.key, verified.leaf.not_after, verified.chain_len)
 }
@@ -620,7 +621,7 @@ priv fn hs_on_finished_inner(mut fl: Flight, leaf: Leaf, msg: [u8], trailing: bo
         .None => Option.None
     }
     fl.alpn = Option.None
-    PeerInfo { suite: fl.suite, group: fl.group, scheme, alpn, chain_len: leaf.chain_len, not_after: leaf.not_after, unjudged: std.mem.replace(mut fl.chain, []) }
+    PeerInfo { suite: fl.suite, group: fl.group, scheme, alpn, chain_len: leaf.chain_len, not_after: leaf.not_after, certs: std.mem.replace(mut fl.chain, []) }
 }
 
 /// Takes one whole message of the server's flight and moves `wait` on: the one place the

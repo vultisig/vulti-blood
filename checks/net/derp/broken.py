@@ -44,9 +44,12 @@ COPIES = [
     ("S", D, "'<' => b.push_str(\"\\\\u003c\"),\n", "", "an app name's < as it is"),
     ("S", D, "at = at + n\n            if c.rest > 0 { return }", "at = at + n\n            if false { return }", "a frame's unkept end taken for the next frame"),
     ("S", D, "            c.part.clear()\n            begin", "            begin", "a header left in front of its body"),
-    ("T", D, "if !(c.phase is .Up) { fail .NotReady }", "", "sending before the relay has shown its key"),
+    ("T", D, "if !c.may_send() { fail .NotReady }", "", "sending before the relay is told who we are"),
     ("T", D, "            c.phase = .Dead\n            c.key", "            c.key", "a client that lives on after a failure"),
     ("T", D, "|| b == ':' || b == '[' || b == ']'\n}", "|| b == ':' || b == '[' || b == ']' || b == '\\r' || b == '\\n' || b == ' '\n}", "a host that writes HTTP lines of its own"),
+    ("T", D, "if !(c.phase is .Answer) || c.answered > 0 { return false }", "if !(c.phase is .Answer) { return false }", "a fast start after the relay has begun to answer"),
+    ("T", D, "    tx.clear()\n    request(c, true", "    request(c, true", "two requests"),
+    ("T", D, "    if fast { tx.push_str", "    if false { tx.push_str", "a fast start the relay is not told of"),
     ("L", D, "CLIENT_INFO, 32 + 24 + sealed.len()", "CLIENT_INFO, 32 + 24 + sealed.len() - 1", "client info a byte short"),
 ]
 

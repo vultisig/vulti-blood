@@ -85,20 +85,21 @@
          catch { err => Result<Verified, CertRejected>.Err { error: err } }
      })
      let verified: Verified = match verified_res {
-@@ -540,6 +555,7 @@
+@@ -540,6 +555,8 @@
          .Err(error) => fail error
      }
      if !x509_key_in_bounds(verified.leaf.key, leaf_span.len.to_u64()) { fail RuleBroken { rule: Rule.InternalError } }
-+    if fl.cfg.judged_outside { for c in certs { fl.chain.push(std.slice.to_vec(span_bytes(msg, c))) } }
++    // VULTI PATCH: `PeerInfo.certs`.
++    if fl.cfg.judged_outside || fl.cfg.keep_certs { for c in certs { fl.chain.push(std.slice.to_vec(span_bytes(msg, c))) } }
      fl.transcript.update(msg)
      (leaf_span, verified.leaf.key, verified.leaf.not_after, verified.chain_len)
  }
-@@ -604,7 +620,7 @@
+@@ -604,7 +621,7 @@
          .None => Option.None
      }
      fl.alpn = Option.None
 -    PeerInfo { suite: fl.suite, group: fl.group, scheme, alpn, chain_len: leaf.chain_len, not_after: leaf.not_after }
-+    PeerInfo { suite: fl.suite, group: fl.group, scheme, alpn, chain_len: leaf.chain_len, not_after: leaf.not_after, unjudged: std.mem.replace(mut fl.chain, []) }
++    PeerInfo { suite: fl.suite, group: fl.group, scheme, alpn, chain_len: leaf.chain_len, not_after: leaf.not_after, certs: std.mem.replace(mut fl.chain, []) }
  }
  
  /// Takes one whole message of the server's flight and moves `wait` on: the one place the
@@ -108,7 +109,7 @@
      priv write: HalfConn
      /// Protected handshake content that is not yet a whole message.
      priv inbox: std.bytes.Bytes
-+    /// VULTI PATCH: `PeerInfo.unjudged`.
++    /// VULTI PATCH: `PeerInfo.certs`.
 +    priv chain: Vec<Vec<u8>> = []
      /// Index into `cfg.alpn` for the ALPN protocol EncryptedExtensions chose.
      priv alpn: Option<u64>
@@ -178,28 +179,29 @@
  
  priv fn hs_config(move cfg: ClientConfig) -> ClientHandshakeConfig {
 -    let ClientConfig { server_name, roots, alpn, sig_schemes } = cfg
-+    let ClientConfig { server_name, roots, alpn, sig_schemes, judged_outside, hybrid } = cfg
++    let ClientConfig { server_name, roots, alpn, sig_schemes, judged_outside, hybrid, keep_certs } = cfg
      ClientHandshakeConfig {
 -        server_name, roots: std.sync.Shared.new<TrustStore>(move roots), alpn, sig_schemes,
-+        server_name, roots: std.sync.Shared.new<TrustStore>(move roots), alpn, sig_schemes, judged_outside, hybrid,
++        server_name, roots: std.sync.Shared.new<TrustStore>(move roots), alpn, sig_schemes, judged_outside, hybrid, keep_certs,
      }
  }
  
-@@ -804,6 +809,8 @@
+@@ -804,6 +809,9 @@
          roots: std.sync.Shared.share<TrustStore>(cfg.roots),
          alpn: cfg.alpn.clone(),
          sig_schemes: cfg.sig_schemes.clone(),
 +        judged_outside: cfg.judged_outside,
 +        hybrid: cfg.hybrid,
++        keep_certs: cfg.keep_certs,
      }
  }
  
-@@ -826,13 +833,12 @@
+@@ -826,13 +834,12 @@
      move alpn: Vec<str>,
      move sig_schemes: Vec<SigScheme>,
  ) -> Client {
 -    Client { cfg: ClientHandshakeConfig { server_name, roots, alpn, sig_schemes } }
-+    Client { cfg: ClientHandshakeConfig { server_name, roots, alpn, sig_schemes, judged_outside: false, hybrid: false } }
++    Client { cfg: ClientHandshakeConfig { server_name, roots, alpn, sig_schemes, judged_outside: false, hybrid: false, keep_certs: false } }
  }
  
  /// Takes ownership of a reusable client configuration without cloning its trust store.
@@ -212,7 +214,7 @@
  /// Starts a handshake that shares this client's trust store. The client remains usable for more
 --- a/hybrid.blood
 +++ b/hybrid.blood
-@@ -0,0 +1,83 @@
+@@ -0,0 +1,86 @@
 +/// VULTI: X25519MLKEM768 for the client (draft-ietf-tls-ecdhe-mlkem, group 0x11ec): ML-KEM-768 (FIPS 203) and X25519 at once, so that
 +/// what is recorded today stays closed unless both are broken. Upstream has no ML-KEM; this one is `blood/mlkem`, an experiment that no
 +/// cryptographer has read. The hello is as Go's: the hybrid share, then one for X25519 alone with the same key
@@ -296,6 +298,9 @@
 +
 +/// Its handshakes offer X25519MLKEM768 before the others (`ClientConfig.hybrid`).
 +pub fn Client.offer_hybrid(mut c: Client) { c.cfg.hybrid = true }
++
++/// Its handshakes tell the server's certificates (`ClientConfig.keep_certs`).
++pub fn Client.tell_certs(mut c: Client) { c.cfg.keep_certs = true }
 --- a/package.blood
 +++ b/package.blood
 @@ -1,3 +1,5 @@
@@ -345,35 +350,38 @@
      }
  }
  
-@@ -951,6 +954,12 @@
+@@ -951,6 +954,14 @@
      /// Signature schemes offered in `signature_algorithms`, most preferred first; empty offers
      /// `SIG_SCHEMES` in order.
      pub sig_schemes: Vec<SigScheme> = []
 +    /// VULTI PATCH: no path to `roots` is looked for. The leaf is still held against its name, its time and
-+    /// its use, and has to sign the handshake; `PeerInfo.unjudged` then has the chain, and THE CALLER HAS TO
++    /// its use, and has to sign the handshake; `PeerInfo.certs` then has the chain, and THE CALLER HAS TO
 +    /// have it judged before it uses the session for anything.
 +    pub judged_outside: bool = false
 +    /// VULTI PATCH: X25519MLKEM768 is offered first (hybrid.blood).
 +    pub hybrid: bool = false
++    /// VULTI PATCH: `PeerInfo.certs` is wanted, also without `judged_outside`.
++    pub keep_certs: bool = false
  }
  
  /// The per-handshake client configuration. Roots are shared; the other fields are cloned when a
-@@ -960,6 +969,8 @@
+@@ -960,6 +971,9 @@
      priv roots: std.sync.Shared<TrustStore>
      priv alpn: Vec<str>
      priv sig_schemes: Vec<SigScheme>
 +    priv judged_outside: bool
 +    priv hybrid: bool
++    priv keep_certs: bool
  }
  
  /// A reusable client configuration. Each handshake shares its trust store instead of copying
-@@ -993,6 +1004,9 @@
+@@ -993,6 +1007,9 @@
      pub chain_len: u8
      /// The leaf's notAfter, in Unix seconds.
      pub not_after: i64
-+    /// VULTI PATCH: with `ClientConfig.judged_outside`, the certificates as the server sent them, its own first,
-+    /// which nobody has judged yet. Else none.
-+    pub unjudged: Vec<Vec<u8>> = []
++    /// VULTI PATCH: with `ClientConfig.keep_certs` the certificates as the server sent them, its own first, also those no
++    /// path went through; so too with `judged_outside`, and then nobody has judged any of them yet. Else none.
++    pub certs: Vec<Vec<u8>> = []
  }
  
  /// 32 secret bytes: an (EC)DHE shared secret on its way into the key schedule. Linear, so it is

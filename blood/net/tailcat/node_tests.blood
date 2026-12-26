@@ -49,7 +49,7 @@ fn relay(mut h: Hub, i: u64) fails { std.Malformed, std.NotFound } {
         let at = std.bytes.find(all, 0, all.len(), "\r\n\r\n")
         if at == all.len() { return }
         h.wires[i].up.consume(at + 4)
-        h.wires[i].down.push_str("HTTP/1.1 101 Switching Protocols\r\nUpgrade: DERP\r\nConnection: Upgrade\r\n\r\n")
+        if std.bytes.find(all, 0, at, "Derp-Fast-Start: 1\r\n") == at { h.wires[i].down.push_str("HTTP/1.1 101 Switching Protocols\r\nUpgrade: DERP\r\nConnection: Upgrade\r\n\r\n") }
         frame(mut h.wires[i].down, 1, [0x44, 0x45, 0x52, 0x50, 0xf0, 0x9f, 0x94, 0x91], std.crypto.x25519_public(RELAY_KEY))
     }
     while h.wires[i].up.len() >= 5 {
@@ -757,5 +757,42 @@ test "a client's disco ping is answered; an answer to another is not one" {
         assert c.pongs() == 1
         run(mut h, mut s, mut c, 50, mut echo)?
         assert c.pongs() == 2
+    }
+}
+
+test "with the relay's key known, the hello goes out with the first words, and the relay still has to let us in" {
+    provide { std.sys.Random.Live } {
+        let h = hub(0)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        let echo: Vec<tcp6.Id> = []
+        let key = std.crypto.x25519_public(RELAY_KEY)
+        s.hurry(key, h.now, mut h.wires[0].up)
+        c.hurry(key, h.now, mut h.wires[1].up)
+        // Nothing has been heard yet.
+        assert s.state() is .Up && c.state() is .Calling && !s.let_in() && !c.let_in()
+        pump(mut h, 0, mut s)?
+        assert s.let_in() && s.next() is .Some(_)
+        c.poll(h.now, wall(h.now), mut h.wires[1].up)
+        relay(mut h, 1)?
+        // The relay has the client's hello already.
+        assert h.carried == 1
+        run(mut h, mut s, mut c, 50, mut echo)?
+        assert c.state() is .Up && c.let_in()
+        // A relay that does not answer to it is given up as before, whatever the state.
+        cut(mut h, 0, mut s)
+        let .Some(t) = s.rejoin_at() else { assert false; return }
+        assert t - h.now <= 15
+        h.now = t
+        let tx = std.bytes.Bytes.new()
+        s.rejoin("relay.example", h.now, mut tx)?
+        assert !s.let_in()
+        s.hurry(key, h.now, mut tx)
+        assert s.state() is .Up && s.next() == .Some(h.now + 10_000)
+        h.now = h.now + 10_000
+        s.poll(h.now, wall(h.now), mut tx)
+        // The second failure in a row, not the first again: it was never let in.
+        assert s.state() is .RelaySilent && s.rejoin_at() is .Some(u) && u - h.now >= 20
     }
 }

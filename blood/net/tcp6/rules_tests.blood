@@ -345,6 +345,22 @@ test "a SYN is sent again after 1, 2, 4 s and so on, and given up after 3 minute
     assert t.s.next() == .None
 }
 
+test "after a SYN that was sent again the first window is as large as ever" {
+    let t = stack(tcp6.Options {})?
+    t.id = .Some(t.s.connect(PEER, 80, t.now))
+    let g = first(mut t)?
+    t.ours = g.seq
+    t.own = g.src_port
+    assert wait(mut t) == 1000 && said(mut t) == "S 0 0 0"
+    give(mut t, 0, 1, SYN | ACK, 60000, [])
+    assert state(t) == .Open
+    let _ = said(mut t)
+    // All of it goes at once: more than one segment, and no more than ten.
+    let n = write(mut t, 60000)
+    let out = said(mut t)
+    assert n == 60000 && out.split(", ").len() == 10
+}
+
 test "a dial refused, and answers that are none" {
     let t = stack(tcp6.Options {})?
     t.id = .Some(t.s.connect(PEER, 80, t.now))

@@ -6,8 +6,10 @@
 // brings what arrived and sends what is put in `tx`.
 //
 //   new      -> start -> tx: the HTTP request
-//   receive  <- 101, then the relay's key -> tx: client info
-//            <- server info -> Event.Ready; from now on `send`
+//   receive  <- 101, then the relay's key -> tx: client info; from now on `send`
+//            <- server info -> Event.Ready
+//   Or, if the relay's key is known from its TLS certificates: start, then
+//   `hurry` -> tx: the request and the client info at once; nothing to wait for
 //   receive  <- packets, pings (answered in tx), who is gone, ..
 //
 // For the caller to do, since it has the clock: give up when `Ready` has not
@@ -19,7 +21,7 @@
 // memory grows with what arrived, not with what a length claims. After a
 // failure the connection is dead: the key is wiped and every call fails.
 //
-// Left out on purpose: Derp-Fast-Start, WebSocket, the mesh's frames.
+// Left out on purpose: WebSocket, the mesh's frames.
 namespace derp
 
 /// The most a packet may have.
@@ -166,14 +168,36 @@ pub fn Client.server_key(c: Client) -> Option<[u8; 32]> {
     if c.phase is .Info | .Up { .Some(c.server) } else { .None }
 }
 
+/// Instead of what `start` said, if nothing of that was sent yet: the relay's
+/// key is known, so neither the HTTP answer nor its greeting is waited for
+/// (Tailscale's fast start). False, and nothing done, if it is too late.
+/// That the relay holds the key shows as before, by the server info.
+pub fn Client.hurry(mut c: Client, server: [u8; 32], mut tx: std.bytes.Bytes) -> bool fails { Error } {
+    if !(c.phase is .Answer) || c.answered > 0 { return false }
+    tx.clear()
+    request(c, true, mut tx)
+    know(mut c, server, mut tx)?
+    true
+}
+
+/// Whether packets may be sent: the relay knows who we are, or will before
+/// it reads them. Tailscale's client does not wait for `Ready` either.
+pub fn Client.may_send(c: Client) -> bool { c.phase is .Info | .Up }
+
 /// Puts the HTTP request into `tx`, once: the bytes Tailscale's client sends
-/// (its User-Agent is Go's), but for `Ideal-Node` and `Derp-Fast-Start`.
+/// (its User-Agent is Go's), but for `Ideal-Node`.
 pub fn Client.start(mut c: Client, mut tx: std.bytes.Bytes) {
     if !(c.phase is .New) { return }
     c.phase = .Answer
+    request(c, false, mut tx)
+}
+
+fn request(c: Client, fast: bool, mut tx: std.bytes.Bytes) {
     tx.push_str("GET /derp HTTP/1.1\r\nHost: ")
     tx.push_str(c.host)
-    tx.push_str("\r\nUser-Agent: Go-http-client/1.1\r\nConnection: Upgrade\r\nUpgrade: DERP\r\n\r\n")
+    tx.push_str("\r\nUser-Agent: Go-http-client/1.1\r\nConnection: Upgrade\r\n")
+    if fast { tx.push_str("Derp-Fast-Start: 1\r\n") }
+    tx.push_str("Upgrade: DERP\r\n\r\n")
 }
 
 /// Takes what came from the relay, cut anywhere. What it means is added to
@@ -212,7 +236,7 @@ pub fn Client.ping(c: Client, data: [u8; 8], mut tx: std.bytes.Bytes) fails { Er
 
 fn ready(c: Client) fails { Error } {
     if c.phase is .Dead { fail .Dead }
-    if !(c.phase is .Up) { fail .NotReady }
+    if !c.may_send() { fail .NotReady }
 }
 
 fn header(mut tx: std.bytes.Bytes, kind: u8, n: u64) {
@@ -389,7 +413,11 @@ fn frame(mut c: Client, body: [u8], mut tx: std.bytes.Bytes, mut events: Vec<Eve
 /// key is gone. Then who we are, for the relay alone to read.
 fn greeting(mut c: Client, body: [u8], mut tx: std.bytes.Bytes) fails { Error } {
     if !std.bytes.eq(body[0..8], MAGIC) { fail .BadGreeting }
-    c.server = arr32(body[8..40])
+    know(mut c, arr32(body[8..40]), mut tx)?
+}
+
+fn know(mut c: Client, server: [u8; 32], mut tx: std.bytes.Bytes) fails { Error } {
+    c.server = server
     let k: [u8; 32] = [0; 32]
     defer std.mem.volatile_zero(mut k)
     let shared: [u8; 32] = [0; 32]

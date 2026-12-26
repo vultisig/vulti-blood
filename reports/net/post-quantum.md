@@ -11,7 +11,7 @@
 | | |
 |---|---|
 | `blood/net/tls/hybrid.blood` | all that is new: the client's shares, the secret |
-| `blood/net/tls/vulti.patch` | the whole difference from upstream's `pkg/tls`, 149 lines added; `checks/net/tls/upstream.sh` shows that there is no other |
+| `blood/net/tls/vulti.patch` | the whole difference from upstream's `pkg/tls`, 156 lines added; `checks/net/tls/upstream.sh` shows that there is no other |
 | switch | `ClientConfig.hybrid`, off unless asked for: then the hello is upstream's, byte for byte. `secure` asks |
 
 As Go does it (READ, `crypto/tls/key_schedule.go`): group 0x11ec first, then X25519 and P-256; two shares, the hybrid one (ML-KEM's key, then X25519's) and X25519 alone with the same key; the secret is ML-KEM's 32 bytes, then X25519's.
@@ -25,7 +25,7 @@ Go also offers P-384, P-521 and two more hybrids; ours does not. A server withou
 | A vector from Go's `crypto/mlkem` and `crypto/ecdh`: the share, the secret, the secret of a spoiled ciphertext | the same |
 | Answers too short, too long, half, or with a point that makes X25519's secret zero; a second hello asked for wrongly | refused (`hybrid_tests.blood`, 5 tests; one back end) |
 | Broken copies (`checks/net/tls/broken.py`) | 10 of 10 caught; 2 got through at first, tests were added |
-| Upstream's own tests over the patched copy | 527 of 527 (one back end) |
+| Upstream's own tests over the patched copy | 532 of 532 (one back end), after the certificates were added to what a handshake can tell (`ClientConfig.keep_certs`, off unless asked for: at first they were always told, and 9 of upstream's tests that compare the whole result failed) |
 | 500 handshakes with the relay's server, 3 runs, ms each | Blood **1.13 to 1.20** (libllvm), 1.11 to 1.24 (clang); Go with the hybrid 1.61 to 1.75, without 1.04 to 1.12 |
 
 The rest after it, both back ends: 494 of 494 calls as Go's, live pairs, refused relays, iOS's judge 24 of 24, two homes: 30 of 30 runs.

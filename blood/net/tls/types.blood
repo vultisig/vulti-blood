@@ -955,11 +955,13 @@ pub struct ClientConfig {
     /// `SIG_SCHEMES` in order.
     pub sig_schemes: Vec<SigScheme> = []
     /// VULTI PATCH: no path to `roots` is looked for. The leaf is still held against its name, its time and
-    /// its use, and has to sign the handshake; `PeerInfo.unjudged` then has the chain, and THE CALLER HAS TO
+    /// its use, and has to sign the handshake; `PeerInfo.certs` then has the chain, and THE CALLER HAS TO
     /// have it judged before it uses the session for anything.
     pub judged_outside: bool = false
     /// VULTI PATCH: X25519MLKEM768 is offered first (hybrid.blood).
     pub hybrid: bool = false
+    /// VULTI PATCH: `PeerInfo.certs` is wanted, also without `judged_outside`.
+    pub keep_certs: bool = false
 }
 
 /// The per-handshake client configuration. Roots are shared; the other fields are cloned when a
@@ -971,6 +973,7 @@ priv struct ClientHandshakeConfig {
     priv sig_schemes: Vec<SigScheme>
     priv judged_outside: bool
     priv hybrid: bool
+    priv keep_certs: bool
 }
 
 /// A reusable client configuration. Each handshake shares its trust store instead of copying
@@ -1004,9 +1007,9 @@ pub struct PeerInfo {
     pub chain_len: u8
     /// The leaf's notAfter, in Unix seconds.
     pub not_after: i64
-    /// VULTI PATCH: with `ClientConfig.judged_outside`, the certificates as the server sent them, its own first,
-    /// which nobody has judged yet. Else none.
-    pub unjudged: Vec<Vec<u8>> = []
+    /// VULTI PATCH: with `ClientConfig.keep_certs` the certificates as the server sent them, its own first, also those no
+    /// path went through; so too with `judged_outside`, and then nobody has judged any of them yet. Else none.
+    pub certs: Vec<Vec<u8>> = []
 }
 
 /// 32 secret bytes: an (EC)DHE shared secret on its way into the key schedule. Linear, so it is

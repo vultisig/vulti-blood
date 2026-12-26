@@ -16,6 +16,12 @@ COPIES = [
     ("            if !yes {", "            if false {", "a no taken for a yes"),
     ("        if c.rx.len() > MAX_EARLY {", "        if false {", "early data without end"),
     ("    let hs = if outside {", "    let hs = if true {", "nobody judges where the roots should"),
+    ("{ if c.ready() { c.relay } else { .None } }", "{ c.relay }", "the relay's key told before its chain is judged"),
+    ("secure/derpkey.blood", "        if !small_serial(tbs) { continue }\n", "", "any serial number"),
+    ("secure/derpkey.blood", "!(name[11] is 0x13 | 0x0c)", "false", "any kind of string"),
+    ("secure/derpkey.blood", " || !std.bytes.eq(name[12..20], DERP_NAME[12..20])", "", "any name of that length"),
+    ("secure/derpkey.blood", "if good && !std.bytes.eq(key, [0u8; 32])", "if good", "a key of zeros"),
+    ("secure/derpkey.blood", "{ key[i] = a * 16 + b } else { good = false }", "{ key[i] = a * 16 + b }", "what is no digit passed over"),
     ("tls/x509/verify.blood", "    if x509_leaf_fault(leaf, x509_seconds(now)) is .Some(fault) { fail CertRejected { fault, depth: 0 } }\n    let covered", "    let covered", "a certificate out of its time shown to the judge"),
     ("tls/x509/verify.blood", "    if !covered { fail CertRejected { fault: CertError.NameMismatch, depth: 0 } }\n    Verified { leaf, chain_len: certs", "    Verified { leaf, chain_len: certs", "another host's certificate shown to the judge"),
 ]

@@ -317,3 +317,62 @@ fn refused(host: str, key: [u8; 32], app: str) -> Option<derp.Error> {
         .None
     } catch { e => .Some(e) }
 }
+
+fn quick(mut c: derp.Client, key: [u8; 32], mut tx: std.bytes.Bytes) -> bool { try { c.hurry(key, mut tx)? } catch { _ => false } }
+
+test "with the relay's key known beforehand nothing is waited for" {
+    let key = std.crypto.x25519_public(RELAY)
+    // As it goes otherwise: the same client info, after the relay's words.
+    let slow = std.bytes.Bytes.new()
+    let events: Vec<derp.Event> = []
+    assert hear(hello(), 1000, mut slow, mut events) is .None
+    let c = derp.Client.new("relay.example", NODE, "tailcat-client", NONCE)?
+    let tx = std.bytes.Bytes.new()
+    assert !quick(mut c, key, mut tx) && tx.len() == 0 && !c.may_send()
+    c.start(mut tx)
+    assert !c.may_send() && quick(mut c, key, mut tx) && c.may_send()
+    assert std.bytes.eq(tx, asking(slow))
+    assert c.server_key() == .Some(key)
+    let n = tx.len()
+    // Once.
+    assert !quick(mut c, key, mut tx) && tx.len() == n
+    // Sent before the relay said a word, which it now does without an HTTP answer.
+    assert (try c.send(NODE, b"hi", mut tx)).is_ok()
+    let said = std.bytes.Bytes.new()
+    greeting(mut said, key)
+    info(mut said, RELAY, "{\"version\":2}")
+    events.clear()
+    assert (try c.receive(said, mut tx, mut events)).is_ok()
+    assert events == [derp.Event.Ready { bytes_per_second: 0, burst: 0 }]
+    c.close()
+}
+
+/// `said` with the line that asks for the fast start.
+fn asking(said: std.bytes.Bytes) -> Vec<u8> {
+    let b = said.view_of().to_vec()
+    let at = std.bytes.find(b, 0, b.len(), "Upgrade: DERP")
+    let out = b[0..at].to_vec()
+    out.push_bytes("Derp-Fast-Start: 1\r\n")
+    out.push_bytes(b[at..])
+    out
+}
+
+test "a key from the certificate that the relay does not hold, and one learned too late" {
+    let c = derp.Client.new("relay.example", NODE, "tailcat-client", NONCE)?
+    let tx = std.bytes.Bytes.new()
+    let events: Vec<derp.Event> = []
+    c.start(mut tx)
+    assert quick(mut c, std.crypto.x25519_public([0x43; 32]), mut tx)
+    let said = std.bytes.Bytes.new()
+    info(mut said, RELAY, "{\"version\":2}")
+    assert (try c.receive(said, mut tx, mut events)) == Result.Err(derp.Error.BadInfo)
+    assert !c.may_send()
+    c.close()
+    let d = derp.Client.new("relay.example", NODE, "tailcat-client", NONCE)?
+    tx.clear()
+    d.start(mut tx)
+    assert (try d.receive(b"H", mut tx, mut events)).is_ok()
+    let n = tx.len()
+    assert !quick(mut d, std.crypto.x25519_public(RELAY), mut tx) && tx.len() == n
+    d.close()
+}

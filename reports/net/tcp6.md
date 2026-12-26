@@ -31,7 +31,7 @@ Upstream used: `std.crypto.SipKey` (SipHash-2-4), `std.SecureMap`, `std.sys.Rand
 |---|---|---|
 | Nagle | none: a small write goes at once | none (`TCPDelayEnabled` false) |
 | Delayed ACK | every second segment, or 40 ms; out of order at once | none, `SetQuickAck(true)` |
-| First window | 10 segments (RFC 6928; RFC 5681 has 3) | 10 |
+| First window | 10 segments (RFC 6928; RFC 5681 has 3), also after a SYN that was sent again | 10, the same |
 | Slow start | what an ACK acknowledges; 1 segment after a timeout. Ended by HyStart | all it acknowledges, HyStart |
 | Congestion | CUBIC, SACK if both sides have it (RFC 6675), else NewReno (RFC 6582, "Impatient") with limited transmit (RFC 3042) | CUBIC, SACK if offered, RACK off |
 | Timeout | RFC 6298 with G = 200 ms, first 1 s, longest 60 s | at least 200 ms, longest 120 s |
@@ -42,7 +42,7 @@ Upstream used: `std.crypto.SipKey` (SipHash-2-4), `std.SecureMap`, `std.sys.Rand
 | Sequence numbers, ports | RFC 6528: 4 us clock + SipHash-2-4 of both ends; RFC 6056 algorithm 3 | |
 | Kept per connection | 1 MiB each way at most, 256 pieces out of order; 4096 connections, backlog 64 | 8 and 6 MiB |
 
-**Four places that are not to the letter of the RFCs, or where they leave a choice that matters**, all needed (RAN, with broken copies that show it):
+**Five places that are not to the letter of the RFCs, or where they leave a choice that matters**, all needed (RAN, with broken copies that show it):
 
 1. *A segment that begins exactly at the end of the window is looked at* (RFC 9293 3.10.7.4 drops it). When both sides have filled the other's
    window and something is lost, each side's ACKs begin there, and with the RFC's test they refuse each other's for ever: a transfer with 4 KiB buffers
@@ -56,6 +56,8 @@ Upstream used: `std.crypto.SipKey` (SipHash-2-4), `std.SecureMap`, `std.sys.Rand
 4. *A shut window still takes the ACK of an empty segment from beyond it*, as far as this side's whole buffer. The RFC asks for a "special allowance" and does not say which.
    gVisor needs it: after a loss it sent 11 new segments into a window it had just been told was 0 (RAN, traced), and all its ACKs then stood after them. gVisor with gVisor stands
    still there until both give up.
+5. *A SYN that was sent again does not make the first window one segment* (RFC 5681 section 3.1, RFC 6298 5.7), as in gVisor. The tunnel's own handshake takes longer than the second a SYN waits when the relay is 125 ms
+   or more from both sides, so there a client's first connection began so, and the first exchange took twice as long (`libtailcat.md`).
 
 ## Run
 
@@ -155,7 +157,7 @@ Late packets look lost, and each such mistake costs 0.3 of the window. gVisor ma
 
 RAN with the code of now, each back end: the 56 networks, 56 of 56 for each of the three pairs with Blood (gVisor with itself 54); 6000 of 6000 seeds; 200,000 packets built the
 same and 423,494 read the same, now with SACK options, 0 mismatches; 8.6 million hostile segments, a third of those that meet a connection with ranges made up, 0 traps;
-2000 short connections, 21 edges; 68 of 68 own tests (one back end, release). Broken copies: 124 of 124 caught, 48 of them new (`broken.txt`); the first runs let 5 of the new ones through, and tests were added or made tighter for them.
+2000 short connections, 21 edges; 69 of 69 own tests (one back end, release). Broken copies: 124 of 124 caught, and one added since (a first window of one segment after a second SYN); the whole list and the networks are being run again with that change. 48 of the 124 are new (`broken.txt`); the first runs let 5 of the new ones through, and tests were added or made tighter for them.
 
 Speed (RAN, quiet machine, 1 GiB, both ends in one process, 3 runs): 1.62 to 1.67 GB/s (libllvm), 1.61 to 1.75 (clang); before SACK 1.58 to 1.91; gVisor 0.23. Through the real relay on this machine, 64 MiB each way (`speed.md`): Blood with Blood 1.0 to 1.3 s, Go with Go 4.7 to 5.9.
 

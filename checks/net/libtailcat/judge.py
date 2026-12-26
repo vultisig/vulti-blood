@@ -103,7 +103,7 @@ for name, l in (("elsewhere", Lib(sys.argv[1])), ("as on iOS", Lib(sys.argv[2]))
     set_judge(yes)
     good, r, took, _ = attempt(l, 5)
     ok(f"{name}, yes: works", good, r)
-    ok(f"{name}, yes: asked once for each connection, with the relay's very certificate and host", len(asked) == len(said) == 2 and all(a == ([mine], "127.0.0.1") for a in asked), len(asked))
+    ok(f"{name}, yes: asked once for each connection, with the relay's very certificate, the one with its key, and host", len(asked) == len(said) == 2 and all(a == ([mine, asked[0][0][1]], "127.0.0.1") for a in asked) and b"derpkey" in asked[0][0][1], len(asked))
     for answer in (0, 2, -1, 256 + 0):
         no = judge(answer)
         set_judge(no)

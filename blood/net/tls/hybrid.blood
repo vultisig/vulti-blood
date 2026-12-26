@@ -81,3 +81,6 @@ priv fn hybrid_enter(mut ks: KeySchedule, mut both: [u8; 64]) requires ks.is_ear
 
 /// Its handshakes offer X25519MLKEM768 before the others (`ClientConfig.hybrid`).
 pub fn Client.offer_hybrid(mut c: Client) { c.cfg.hybrid = true }
+
+/// Its handshakes tell the server's certificates (`ClientConfig.keep_certs`).
+pub fn Client.tell_certs(mut c: Client) { c.cfg.keep_certs = true }

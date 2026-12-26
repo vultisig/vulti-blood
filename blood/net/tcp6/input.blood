@@ -47,8 +47,9 @@ priv fn open(mut c: Conn, s: Segment, now: u64) {
     c.nxt = c.max
     if c.timed is .Some(t) { measured(mut c, now.saturating_sub(t.at)) } else { c.rto = 3 * FIRST_RTO }
     c.timed = .None
-    // RFC 5681 section 3.1 and RFC 6298 (5.7): a SYN that was lost.
-    c.cwnd = if c.tries > 0 { c.mss } else { FIRST_WINDOW * c.mss }
+    // Also after a SYN that was sent again, as gVisor; RFC 5681 section 3.1 would have one segment then. Here a SYN is mostly sent
+    // again because the tunnel under it took longer than a second to come up, not because the network lost it.
+    c.cwnd = FIRST_WINDOW * c.mss
     c.tries = 0
     c.since = now
     c.heard = now

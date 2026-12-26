@@ -1,0 +1,58 @@
+// The certificate is Tailscale's own (derpserver.New with a key made for this, MetaCert), of a relay that never was.
+namespace secure
+
+const META: str = "3082016330820115a003020102020102300506032b657030523150304e06035504031347646572706b657939623631383464653534626436353736623631333939303533626533323631303435646665643737343066633533323337303832633061316239343434633165301e170d3236313132363136343630375a170d3237303132353136343630375a30523150304e06035504031347646572706b657939623631383464653534626436353736623631333939303533626533323631303435646665643737343066633533323337303832633061316239343434633165302a300506032b6570032100424835a0718243008019eef2830ca221313659eac569606a64172732d92f7d7ca310300e300c0603551d130101ff04023000300506032b65700341000f81a075d82227a6a114ea8f14e257bcf1e6c39d933ef7d4f4ea4e8eb631318a9a7adb3ab58c176251b421729b73bf12daafaed5c8a234a92481eeeb54a2ab0a"
+const META_KEY: str = "9b6184de54bd6576b61399053be3261045dfed7740fc53237082c0a1b9444c1e"
+
+/// META with the hex `from` as `to`, every time it is there.
+fn other(from: str, to: str) -> Vec<Vec<u8>> { [std.text.from_hex(META.replace(from, to)) ?? []] }
+
+fn told(certs: Vec<Vec<u8>>) -> str { match derp_key(certs) { .Some(k) => std.text.to_hex(k.to_vec()), .None => "none" } }
+
+test "the relay's key out of the certificate it adds" {
+    let good = std.text.from_hex(META) ?? []
+    let noise: Vec<u8> = [0x30, 3, 2, 1, 1]
+    assert told([good.clone()]) == META_KEY
+    assert told([noise.clone(), [], good.clone()]) == META_KEY
+    assert told([]) == "none" && told([noise]) == "none"
+    // Cut anywhere.
+    for n in 0..good.len() { assert told([good[0..n].to_vec()]) == "none" }
+    // UTF8String instead of PrintableString; another kind; another name; another attribute.
+    assert told(other("5504031347", "5504030c47")) == META_KEY
+    assert told(other("5504031347", "5504031647")) == "none"
+    assert told(other("646572706b6579", "646572706b657a")) == "none"
+    assert told(other("0603550403", "060355040a")) == "none"
+    // The first digit of the key: large, no digit, and all of it zero.
+    assert told(other("6b657939", "6b657941")) == "a${META_KEY[1..]}"
+    assert told(other("6b657939", "6b657967")) == "none"
+    assert told(other("6b657939", "6b65793a")) == "none"
+    let digits = ""
+    let zeros = ""
+    for i in 0..64u64 {
+        digits.push(std.text.to_hex([META_KEY.byte(i)]))
+        zeros.push("30")
+    }
+    assert told(other(digits, zeros)) == "none"
+    // Serial numbers.
+    assert told(other("a003020102020102", "a00302010202017f")) == META_KEY
+    assert told(other("a003020102020102", "a003020102020100")) == "none"
+    // 255 and 256, each a byte longer.
+    assert told(other("3082016330820115a003020102020102", "3082016430820116a003020102020200ff")) == META_KEY
+    assert told(other("3082016330820115a003020102020102", "3082016430820116a00302010202020100")) == "none"
+}
+
+fn serial(hex: str) -> bool { small_serial(std.text.from_hex("30818fa003020102${hex}300506032b6570") ?? []) }
+
+test "serial numbers of 1 to 255" {
+    assert serial("020101") && serial("02017f") && serial("02020080") && serial("020200ff")
+    assert !serial("020100") && !serial("020180") && !serial("02020100") && !serial("0203010000") && !serial("0300")
+}
+
+test "nobody is told it before the connection is good" {
+    let c = Channel.judged("example.test", "", false, [7; 32], std.time.Timestamp { ns: 0 })?
+    c.relay = .Some([5; 32])
+    let r = c.relay_key()
+    let wire = std.bytes.Bytes.new()
+    c.close(mut wire)
+    assert r is .None
+}

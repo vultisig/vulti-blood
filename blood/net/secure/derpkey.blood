@@ -1,0 +1,41 @@
+// The certificate a Tailscale relay sends after its own (Server.initMetacert): signed by itself, named `derpkey` and the relay's
+// public key in hex, its serial number the protocol's version. No path to a root goes through it; that it is the relay's own
+// follows from the handshake, in which the server signs all it sent. As derphttp's parseMetaCert reads it, but for its name,
+// which has to be that one part and nothing else.
+namespace secure
+
+/// The Name up to the key: a SEQUENCE of a SET of a SEQUENCE of commonName and 71 characters. Its twelfth byte is the kind of string.
+const DERP_NAME: [u8; 20] = b"\x30\x52\x31\x50\x30\x4e\x06\x03\x55\x04\x03\x13\x47derpkey"
+
+/// The key in the first certificate that has one.
+fn derp_key(certs: Vec<Vec<u8>>) -> Option<[u8; 32]> {
+    for der in certs {
+        let cert = tls.Cert.parse(der) catch { _ => continue }
+        let name = der[cert.subject.off.to_u64()..cert.subject.off.to_u64() + cert.subject.len.to_u64()]
+        if name.len != DERP_NAME.len + 64 || !std.bytes.eq(name[..11], DERP_NAME[..11]) || !(name[11] is 0x13 | 0x0c) || !std.bytes.eq(name[12..20], DERP_NAME[12..20]) { continue }
+        let tbs = der[cert.tbs.off.to_u64()..cert.tbs.off.to_u64() + cert.tbs.len.to_u64()]
+        if !small_serial(tbs) { continue }
+        let key: [u8; 32] = [0; 32]
+        let good = true
+        for i in 0..32u64 {
+            if digit(name[20 + 2 * i]) is .Some(a) && digit(name[21 + 2 * i]) is .Some(b) { key[i] = a * 16 + b } else { good = false }
+        }
+        if good && !std.bytes.eq(key, [0u8; 32]) { return .Some(key) }
+    }
+    .None
+}
+
+/// Whether the serial number is from 1 to 255. `tbs` is a TBSCertificate that was read before.
+fn small_serial(tbs: [u8]) -> bool {
+    if tbs.len < 16 { return false }
+    // Its header, then the version: [0], an INTEGER.
+    let at: u64 = 2 + if tbs[1] < 0x80 { 0 } else { (tbs[1] & 0x7f).to_u64() } + 5
+    if at + 4 > tbs.len || tbs[at] != 0x02 { return false }
+    (tbs[at + 1] == 1 && tbs[at + 2] > 0 && tbs[at + 2] < 0x80) || (tbs[at + 1] == 2 && tbs[at + 2] == 0)
+}
+
+fn digit(b: u8) -> Option<u8> {
+    if b >= '0' && b <= '9' { return .Some(b - '0') }
+    let low = b | 0x20
+    if low >= 'a' && low <= 'f' { .Some(low - 'a' + 10) } else { .None }
+}

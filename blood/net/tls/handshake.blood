@@ -58,7 +58,7 @@ priv struct Flight {
     priv write: HalfConn
     /// Protected handshake content that is not yet a whole message.
     priv inbox: std.bytes.Bytes
-    /// VULTI PATCH: `PeerInfo.unjudged`.
+    /// VULTI PATCH: `PeerInfo.certs`.
     priv chain: Vec<Vec<u8>> = []
     /// Index into `cfg.alpn` for the ALPN protocol EncryptedExtensions chose.
     priv alpn: Option<u64>
@@ -797,9 +797,9 @@ priv fn hs_close_guard(move g: SessionGuard) { let SessionGuard { live } = g }
 priv fn hs_established(move state: TrafficState) -> Session { Session { guard: SessionGuard.open(), state } }
 
 priv fn hs_config(move cfg: ClientConfig) -> ClientHandshakeConfig {
-    let ClientConfig { server_name, roots, alpn, sig_schemes, judged_outside, hybrid } = cfg
+    let ClientConfig { server_name, roots, alpn, sig_schemes, judged_outside, hybrid, keep_certs } = cfg
     ClientHandshakeConfig {
-        server_name, roots: std.sync.Shared.new<TrustStore>(move roots), alpn, sig_schemes, judged_outside, hybrid,
+        server_name, roots: std.sync.Shared.new<TrustStore>(move roots), alpn, sig_schemes, judged_outside, hybrid, keep_certs,
     }
 }
 
@@ -811,6 +811,7 @@ priv fn hs_share_config(cfg: ClientHandshakeConfig) -> ClientHandshakeConfig {
         sig_schemes: cfg.sig_schemes.clone(),
         judged_outside: cfg.judged_outside,
         hybrid: cfg.hybrid,
+        keep_certs: cfg.keep_certs,
     }
 }
 
@@ -833,7 +834,7 @@ pub fn Client.from_shared(
     move alpn: Vec<str>,
     move sig_schemes: Vec<SigScheme>,
 ) -> Client {
-    Client { cfg: ClientHandshakeConfig { server_name, roots, alpn, sig_schemes, judged_outside: false, hybrid: false } }
+    Client { cfg: ClientHandshakeConfig { server_name, roots, alpn, sig_schemes, judged_outside: false, hybrid: false, keep_certs: false } }
 }
 
 /// Takes ownership of a reusable client configuration without cloning its trust store.

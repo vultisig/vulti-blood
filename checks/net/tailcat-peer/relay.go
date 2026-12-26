@@ -80,6 +80,11 @@ func startRelay(refuseDERP bool) *relay {
 	r.tls.Config.ErrorLog = quiet
 	r.tls.Config.TLSNextProto = noH2
 	r.root, r.tls.TLS = relayCert()
+	// As Tailscale's own relays do, for the fast start (Server.ModifyTLSConfigToAddMetaCert).
+	if os.Getenv("VN_NO_META") == "" {
+		c := &r.tls.TLS.Certificates[0]
+		c.Certificate = append(c.Certificate, r.d.MetaCert())
+	}
 	r.tls.StartTLS()
 	r.plain = httptest.NewUnstartedServer(h)
 	r.plain.Config.ErrorLog = quiet

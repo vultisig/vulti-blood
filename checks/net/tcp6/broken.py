@@ -43,6 +43,7 @@ COPIES = [
     (C, "    c.rto = std.num.min(c.rto, std.num.max(estimate(c.srtt, c.rttvar), estimate(least, least / 2)))", "    let _ = least", "the timeout stays doubled until measured"),
     (I, "if s.flags & RST == 0 { to.push(refusal(l, s)) }\n        return", "return", "a wrong answer to a dial not refused"),
     (I, "if acks { die(mut c, .Refused) }", "die(mut c, .Refused)", "a dial ended by a blind reset"),
+    (I, "    c.cwnd = FIRST_WINDOW * c.mss\n    c.tries = 0", "    c.cwnd = if c.tries > 0 { c.mss } else { FIRST_WINDOW * c.mss }\n    c.tries = 0", "one segment to begin with after a SYN was sent again"),
     (I, "c.mss = std.num.clamp((s.mss ?? NO_MSS.to_u16()).to_u64(), LEAST_MSS, MSS)", "c.mss = MSS", "the peer's MSS not kept to"),
     (I, "LEAST_MSS, MSS)", "1, MSS)", "an MSS of 1 believed"),
     (I, "c.own_shift = if c.scales { l.scale } else { 0 }", "c.own_shift = l.scale", "windows scaled for a peer that does not"),

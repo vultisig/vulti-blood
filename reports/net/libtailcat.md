@@ -34,6 +34,18 @@ The system's roots are kept for 5 minutes for the whole process, as reading them
 0.5 s for Go with Go, but 0.6 to 8.3 s with Blood in the pair, much differing from run to run. The relay keeps 32 packets for a client and then drops the oldest (`queue_head` in its own counter): 6 to 31 a run,
 and 20 for Go with Go too. Go mends many holes in one round trip (SACK); ours one a round trip. In the simulator without that queue the same transfers take 0.3 to 1.1 s. **With SACK and CUBIC (now in) as Go with Go: 0.65 to 0.82 s in the middle, against 0.65, and now and then 2 s in both** (`tcp6.md`). Not measured on the public relay.
 
+**Connecting far from the relay** (the Mac's 6.4 and 6.3 s at 303 ms to the relay and back, with c88f3e44). RAN here, relay only, TLS, the relay the same time from both sides; the client's dial until it is open, then the first 2 kB there and back. The proxy that makes the distance hides the round trip of the TCP connection itself, so add one.
+
+| To the relay and back | Go's client | ours before | ours now |
+|---|---|---|---|
+| 150 ms | 1.07 s, then 0.30 | 1.36, then 0.30 | 1.06, then 0.30 |
+| 300 ms | 2.12 s, then 0.60 | 2.71, then 1.21 | 2.11, then 0.60 |
+
+No timeout is waited out, and direct paths have no part in it. What is left are seven round trips to the relay, the same as Go's: TLS (1), hello and answer (2), WireGuard (2), TCP inside (2). About 1.2 s of the Mac's 6.4 were ours, by two causes, both mended: ours waited for the relay's HTTP answer and then for its server info (two round trips; Go waits for neither: `derp.md`, fast start), and began with one segment after a SYN sent again (`tcp6.md`; 0.6 s in the first exchange at 300 ms; not at 150).
+Ours before was measured against a relay without the certificate for the fast start, which Tailscale's have; Go's numbers without it are 1.22 and 2.42, and ours now 2.42 as well (at 300 ms). The regression after the change: 30 of 30 runs, both back ends (the judge's test had to learn that the chain now has two certificates), and one session through the public relay tc301a: ping 68 ms, 100 kB there and back in 0.43 s.
+
+**"link: fingerprints differ when quiet"** in the app's log (READ, `Link.swift`, `checkFingerprints`) is no sign of lost or exchanged bytes: a connection gives its bytes whole and in order, or breaks (SHA-256 compared in all transfers here). Late is all they can be. The app calls it quiet when nothing has moved for 1 s; at 300 ms to the relay an exchange takes 0.6 s, and the first one took 1.2 s with the window above, or longer when something is lost. So our delay can have caused it, and that part is mended; Go's delay can cause it too. Not reproduced with the app.
+
 **A relay that is not trusted.** Go is silent about it too (RAN, `live.sh ... refused`): `tc_server_start` succeeds, the address is there, every wait ends in TC_TIMEOUT, "context deadline exceeded"; it writes one line to stderr. Ours gives the
 same statuses at the same times, writes one line as well, and says why where an app can see it: the `error` text of whatever waited in vain has the reason after "context deadline exceeded: ", and a server's `tc_info` has one field more while it lasts, `relay_error`.
 The app logs those texts for a dial as it is; for its server it would have to ask `tc_info` some seconds after the start. The reasons: no root certificates from this system and a relay that is not Let's Encrypt's either (macOS in a sandbox without `com.apple.SecurityServer`; never kept, asked again at the next try);

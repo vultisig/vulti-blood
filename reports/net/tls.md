@@ -35,7 +35,7 @@ environment's HTTPS proxy, which passes the TLS unread: the relay's own certific
 | A node with `InsecureForTests` | no check at all | refused (`NotSupported`) |
 | `CertName`: another name than the host's, or `sha256-raw:` | supported | refused. The map the app uses has neither |
 | A CA's certificate used as the server's own | taken | refused by upstream's `tls`. Go's `httptest` has such a one, so the test relay makes its own |
-| Fast start (the relay's key in its certificate) | saves a round trip | not used; a relay answers either way |
+| Fast start (the relay's key in its certificate) | saves a round trip | the same (`secure/derpkey.blood`), once the chain has been judged. Without such a certificate, the slow start |
 | Roots | the system's, and Let's Encrypt's built in | the caller's; on iOS the system judges the chain (`ios-roots.md`) |
 
 ## Speed (RAN, quiet machine)
