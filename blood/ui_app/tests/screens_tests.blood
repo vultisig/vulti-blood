@@ -492,5 +492,13 @@ test "a save that is refused says so in the form, which keeps what was typed; a 
         w.s.trouble(e)
         assert w.s.sheet is .Login { .. } && !w.s.error.is_empty() && seen(mut w).contains(w.s.error)
         assert w.s.fields[app.SITE].value == "new.example" && !w.s.typed[app.PASSWORD].is_empty()
+        // Save again, refused again, and then taken: it is one login all the same, with what was typed last.
+        let again: Result<(), app.call.Fault> = provide { Full(files) } { try app.save_login(mut w.s) }
+        assert again is .Err(_)
+        w.s.fields[app.USER].set("ada")
+        app.save_login(mut w.s)?
+        let n: u64 = 0
+        for e in w.s.open.contents.entries { if e.host == "new.example" { n += 1; assert e.username == "ada" && e.password == "New-1!pass" && e.password_history.is_empty() } }
+        assert n == 1 && w.s.sheet == .None
     }
 }

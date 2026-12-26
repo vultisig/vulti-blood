@@ -64,6 +64,7 @@ one question left takes them all~app/jobs.blood~s/s.asks.retain { a => a.n != n 
 one question left is not told~app/jobs.blood~/^pub fn App.unask/,/^}/s/s.left_asks.push(a.ticket)/()/~what the system is asked
 Quick Look stays when its page is left~app/screens/files.blood~s/^    if s.items.looking .*unask.*$//~Quick Look: Back closes
 throttle: a keychain that does not answer allows~app/core/throttle.blood~s/^const UNKNOWN: u64 = 60/const UNKNOWN: u64 = 0/~throttle: a clock or a keychain
+a second try makes a second login~app/work.blood~s/^        if s.entry(e.id).is_some() { s.sheet = .Login.*$//~a save that is refused
 a question is not left at Cancel~app/jobs.blood~s/if a.ticket != 0 { s.left_asks.push(a.ticket) }/if a.ticket != 0 { }/~what the system is asked
 an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { rest(); return true }/.Busy => return false,/~an object in use
 Lock ends nothing that a job may use~app/jobs.blood~s/^    if !(s.old.opens.is_empty.*$//~Lock while a job

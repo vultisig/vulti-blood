@@ -392,16 +392,22 @@ fn save_login(mut s: App) needs { app.device.Disk, key_shares.Vc, std.sys.Random
         e = it.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "entry" } }
     }
     e.label = s.label.clone()
-    s.open.save(e, s.now)?
+    let went: Result<(), app.call.Fault> = try s.open.save(e, s.now)
+    if went is .Err(f) {
+        // The open vault may have it though the disk has not: the form goes on as an edit of that login, or another
+        // try would make a second one. (The Swift makes one at each try: AppModel.swift:2332-2343.)
+        if s.entry(e.id).is_some() { s.sheet = .Login { id: e.id.clone() } }
+        fail f
+    }
     s.open.note_used(e.id, s.now)
     s.close_form()
     s.fill()
 }
 
-/// Alternate sites as typed, commas between: cleaned, without the login's own.
 /// The full login address when there is one: Site is where the login is.
 fn stored_page(e: vault.entry.Entry) -> Option<str> { if e.login_url is .Some(u) { login_page.normalize_login_url(u, e.host) } else { .None } }
 
+/// Alternate sites as typed, commas between: cleaned, without the login's own.
 fn alternates(typed: str, host: str) -> Vec<str> {
     let out: Vec<str> = []
     for part in typed.split(",") {
