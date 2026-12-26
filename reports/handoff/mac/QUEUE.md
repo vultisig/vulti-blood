@@ -134,17 +134,23 @@ anywhere.
     trap, a crash and a kill. Expect Objective-C compile errors first. Use
     a made-up test secret only. The seven points for a person go to "Needs
     the owner".
-17. **Shell, the second round** (main at `92c18d1c` or later; `1e4e7820`
+17. **Shell, the second round** (main at `f55464bb` or later; `1e4e7820`
     itself is superseded): section 9
     of `reports/handoff/mac/ui/shell.md`, after a rebuild by its section 1.
-    `apple` first: it looks up 47 Apple methods written from memory; a
+    `apple` first: it looks up 52 Apple methods written from memory; a
     missing one would crash the app where it is called, so list every one
     that is missing or has another signature. Then the commands that need
     no person (Trash, kept folder, pixels, QR in an image, card and ID
     text, dates and names, Safari's extension state, `words` against the
     small Swift program line by line). The panels, the reminder, Touch ID
     and the Photos picker go to "Needs the owner". Also the new probe
-    `account-door` (shell.md, just before section 8): the SSH agent's door.
+    `account-door` (shell.md, just before section 8): the SSH agent's door;
+    and `page` and `windows iphone` in section 9 (the second needs an
+    iPhone near by: "Needs the owner"). Before any of it: look at the size
+    of Blood's cache folder on the Mac; earlier runs of broken copies leave
+    about 90 MB a workspace folder there and `blood cache prune` does not
+    remove them. Report the size; remove only entries of temporary folders
+    that no longer exist.
 18. **Toolkit, render: smooth frames** (decision 40: the Blood screens must
     be faster and smoother than the Swift, measured).
     `reports/handoff/mac/ui/render.md`, steps 1 to 4 and 6; blood
