@@ -26,7 +26,7 @@ COPIES = [
     (R, "s.sessions[k].got.push_back(f.clone())\n                    s.sessions[k].joined = true", "s.sessions[k].joined = true", "the finish not handed on", "ways"),
     ("blood/net/tailcat/node.blood", "if p.inner == inner { return", "if true { return", "the first guest's path told for all", "apart"),
     (P, 'if w.is_direct(net) { "direct" } else { "relay" }', '"relay"', "always by the relay", "apart"),
-    (R, "|| now >= x.looked + 250 {", "{", "the way looked at only once", "ways"),
+    (R, "|| now >= x.looked + 250 {", "{", "the way looked at only once", "changes"),
     (R, "return x.over && x.got.len() == 0", "return x.over", "over while frames still wait", "strangers"),
     (P, "if n > MAX_FRAME { return false }", "", "a frame of any length", "strangers"),
     (P, "if p.over || frame.len() > MAX_FRAME { return false }", "if p.over { return false }", "sends a frame too long", "ways"),

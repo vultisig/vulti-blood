@@ -12,14 +12,14 @@ cryptographer has read any of it. RAN on Linux x86-64 with upstream's Blood 0.0.
 
 ## The calls
 
-`Road.open(Options)`, and `close` after the window. Between them, from the drawing thread, none waiting: `name`, `address`, `dial`, `send`, `next`, `over`, `keep`, with the meaning
+`Road.open(Options)`, and `close` after the window. Between them, from the drawing thread, none waiting: `name`, `address`, `dial`, `send`, `next`, `over`, `way`, `keep`, with the meaning
 `link.blood` gives them, and `identity`: the device's tailcat keys and relay, a SECRET text, once whenever there is something new to keep.
 
 | `Options` | |
 |---|---|
 | `name` | the device's, and its Bonjour name |
 | `kind`, `port` | `_vulti._tcp` and 47823; the experiment beside the real app has others |
-| `identity` | what `identity()` gave last; empty makes a new one, and with it a new address |
+| `identity` | what `identity()` gave last; empty, or not whole, makes a new one, and with it a new address. The Swift app's own form (`Tailcat.swift:487-508`): `private_key`, `preshared_key`, `region`, `region_map` |
 | `local`, `tailcat` | both on; for tests |
 | `area`, `roots`, `relay_only` | for tests alone: a relay of one's own |
 
@@ -49,6 +49,16 @@ code then has another; only a device that dials by a Tailscale address would not
 
 **Not looked into by the road:** anything sealed. It reads `t` and `sid` of the first plain frame, no more.
 
+## Which way it goes
+
+`way(sid)`: "local", "direct" or "relay", at most 0.25 s old; "" before there is a connection. **Both sides know it**, from their own path to the other device, and nobody is asked.
+Tailscale's library tells only the side that dialed, so the Swift app has that side say it in its pings (`Connection.swift:251, 276`; docs/APP-PROTOCOL.md, "How a link goes"). For a Swift
+device that accepted, the Blood app therefore still has to **add `"direct": true` or `false` to each `ping` it sends as the guest, unless the way is "local", and send one at once when it
+changes**. What such a ping says to us can be passed over.
+
+RAN: each way, asked at both ends; one host with a direct guest and a relayed one at the same time; a direct path whose network is taken away in the middle of a session (by the relay
+after 0.2 s, no frame lost) and given back.
+
 ## The thread
 
 One thread does it all, and one more has tailcat's server; each tailcat connection has two (`road/way.blood`). It looks every 5 ms while something moves, every 20 while a code is on
@@ -59,9 +69,9 @@ bell now that a window waits on; the road can ring it through a small service on
 
 | | |
 |---|---|
-| `checks/net/road/road.py`, both back ends | 65 of 65, 10 of 10 parts |
+| `checks/net/road/road.py`, both back ends | 81 of 81, 12 of 12 parts |
 | of it: with Tailscale's own library | its client to the road, the road to its server |
-| Broken copies, `broken.py` | 24 of 24 caught, an unbroken one not |
+| Broken copies, `broken.py` | 27 of 27 caught, an unbroken one not |
 | The app, `checks/net/road/app.sh` | `l`, `tr`, `t`, `lt`: 354 of 354 lines each, 0 failed. With both ways switched off 55 lines of `pair.sh` fail, so it was the network |
 
 Found by these and mended: a `dial` right after a `keep` that did not know it was dropped (0 of 8, now 8 of 8); at the end of the program tailcat's server went before the last frames did.
@@ -74,6 +84,9 @@ looked for secrets left in its memory: frames are sealed but for the plain ones,
 
 ## For whoever joins it to the app
 
-`road/app.patch` applies to main at f277c97b: `workspace.sh` and `package.blood` (the packages), `core/link.blood` (the layer, `app.link.Real`), `main.blood` (a way to run the walks by it:
-`VULTI_NET=lt`). In `main` its identity lies in the test folder; C's `net_identity` takes that place: `read` before `Road.open`, `keep` in each round when `identity()` gives a text. `main` has `here.Here` for
-Linux; on a Mac it is `nearby_apple.System`, read over here and found to fit, not run under the road.
+`road/app.patch` applies to main at 09e26dff: `core/link.blood` (the layer, `app.link.Real`), `main.blood` (the road opened and closed; `VULTI_NET=lt` takes the network, without it
+the folder), and `open_road.blood`, which picks the Bonjour: Blood's own in `core/`, macOS's in `on_mac/`. The packages are in `workspace.sh` already. In `main` the identity lies in the test
+folder; C's `net_identity` takes that place: `read` before `open_road`, `keep` in each round when `identity()` gives a text. Its check of the text fits the form above.
+
+With the patch: the app's tests 216 of 216, `walk.sh` as without it, and **the Mac's half compiles here** (`VB_FOR=macos`, `--target macos-arm64 --emit ir`), with Apple's Bonjour under the
+road. Not linked, not run.

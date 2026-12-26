@@ -168,6 +168,42 @@ def apart():
     h.end(), a.end(), b.end()
 
 
+def changes():
+    """The network the direct path goes over disappears and comes back; the relay is on loopback and stays."""
+    import netlink
+    p = subprocess.Popen(["sleep", "100"])
+    netlink.veth("e0", "e0p", os.getpid())
+    p.kill()
+    netlink.up("e0p"), netlink.up("e0", "10.7.0.1", 24)
+    h, g = Road("t"), Road("t", "Phone")
+    h.address()
+    h("keep 6601:1")
+    good = met(h, g, "6601", h.address_file)[0] is not None
+
+    def both(way, ms=30000):
+        return [x(f"way 6601 {way} {ms}") for x in (h, g)] == [f"way {way}"] * 2
+
+    ok("a session that goes direct", good and both("direct") and talk(h, g, "6601", (5000,)))
+    netlink.forget("e0", "10.7.0.1", 24)
+    began = time.monotonic()
+    for i in range(2, 5):
+        h(f"send 6601 h {i} 40000"), g(f"send 6601 g {i} 40000")
+    gone = both("relay")
+    ok("  its network goes: by the relay, say both, and nothing is lost", gone and all(x(f"next 6601 {w} {i} 20000") == "frame 40000 right" for i in range(2, 5) for x, w in ((h, "h"), (g, "g"))), f"after {time.monotonic() - began:.1f} s")
+    netlink.up("e0", "10.7.0.1", 24)
+    began = time.monotonic()
+    back = False
+    for i in range(5, 45):
+        h(f"send 6601 h {i} 40000"), g(f"send 6601 g {i} 40000")
+        if not all(x(f"next 6601 {w} {i} 20000") == "frame 40000 right" for x, w in ((h, "h"), (g, "g"))):
+            break
+        if both("direct", 1000):
+            back = True
+            break
+    ok("  and comes back: direct again", back, f"after {time.monotonic() - began:.1f} s")
+    h.end(), g.end()
+
+
 def refused():
     h, g = Road("t"), Road("t", "Phone")
     h.address()
@@ -390,7 +426,7 @@ def quits():
         g.end()
 
 
-todo = dict(hasty=hasty, ways=ways, two_hosts=two_hosts, apart=apart, refused=refused, nobody=nobody, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
+todo = dict(hasty=hasty, ways=ways, two_hosts=two_hosts, apart=apart, changes=changes, refused=refused, nobody=nobody, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
 for name, f in todo.items():
     part(name, f)
 for i in range(1, Road.n + 1):
