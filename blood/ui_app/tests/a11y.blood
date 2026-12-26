@@ -1,0 +1,241 @@
+/// What a screen reader is told of a screen and what the keyboard reaches, without a window:
+/// the tree as text (`text`), and what is wrong with it (`faults`).
+///
+///     let w = app.walk.Walk.new(move state, "")
+///     let bad = app.a11y.faults(mut w, ["the password", "the vault's name"])
+///     assert bad.is_empty()
+///
+/// A fault is one line, "kind: what". The kinds:
+///   name    something to press or type into that says nothing
+///   role    a button that may not be pressed read as plain text, or a box that takes keys and is no field
+///   twice   a text read again: it lies on a button that says it already
+///   tab     something to press or type into that Tab never comes to
+///   order   Tab goes up the window, or not as the tree is read
+///   secret  a secret's text, or dots that tell its length
+///   trap    Tab does not come round
+///   start   the field the Swift puts the cursor in when the screen appears has it not
+///   keys    Return does not press the default button, or Escape does not close the sheet
+/// `misses` holds a screen against the Swift app: a11y_spec.blood, from reports/ui/a11y-app-spec.md.
+namespace app.a11y
+
+pub struct Seen {
+    id: u64, up: u64, deep: u64 = 0, role: u8, flags: u8, actions: u16 = 0
+    label: str, value: str, help: str, tag: str
+    x: f32, y: f32, w: f32, h: f32
+}
+
+fn cut_out(b: Vec<u8>, at: u32, len: u32) -> str { std.text.from_utf8_slice(b[at.to_u64()..(at + len).to_u64()]) ?? "" }
+
+/// The tree of the state as it is, in the order it is read.
+pub fn read(mut w: app.walk.Walk) -> Vec<Seen> { w.draw(); now(w) }
+
+/// The tree as it was drawn last.
+fn now(w: app.walk.Walk) -> Vec<Seen> {
+    let nodes: Vec<ui.engine.A11yNode> = []
+    let gone: Vec<u64> = []
+    let b: Vec<u8> = []
+    let _ = w.scene.a11y.pack_full(mut nodes, mut gone, mut b)
+    let depth: std.Map<u64, u64> = std.Map.new()
+    let out: Vec<Seen> = []
+    for n in nodes {
+        let deep: u64 = if depth.lookup(n.parent) is .Some(d) { d + 1 } else { 0 }
+        depth.insert(n.id, deep)
+        // In the window: the node's own numbers are from its parent's corner.
+        let r = w.scene.rect_of(ui.Id { bits: n.id }) ?? ui.Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }
+        out.push(Seen {
+            id: n.id, up: n.parent, deep, role: n.role, flags: n.flags, actions: n.actions
+            label: cut_out(b, n.label_at, n.label_len), value: cut_out(b, n.value_at, n.value_len)
+            help: cut_out(b, n.help_at, n.help_len), tag: cut_out(b, n.tag_at, n.tag_len), x: r.x, y: r.y, w: r.w, h: r.h
+        })
+    }
+    out
+}
+
+/// "button", "secure field": a role as a person says it.
+pub fn role(r: u8) -> str {
+    match r {
+        0 => "group", 1 => "grid", 2 => "scroll area", 3 => "list", 4 => "row", 5 => "heading", 6 => "text", 7 => "button", 8 => "field", 9 => "switch", 10 => "dialog"
+        12 => "radio button", 13 => "image", 64 => "link", 65 => "check box", 66 => "tab", 67 => "tabs", 68 => "menu", 69 => "menu item", 70 => "slider", 71 => "progress"
+        72 => "secure field", 73 => "pop-up button", _ => "role $r"
+    }
+}
+
+/// To press or to type into.
+fn Seen.works(n: Seen) -> bool { (n.role >= 7 && n.role <= 9) || n.role == 12 || n.role == 64 || n.role == 65 || n.role == 66 || n.role == 69 || n.role == 70 || n.role == 72 || n.role == 73 }
+fn Seen.off(n: Seen) -> bool { n.flags & ui.DISABLED != 0 }
+/// What is said first of it.
+pub fn Seen.name(n: Seen) -> str { if n.label.is_empty() { n.value.clone() } else { n.label.clone() } }
+fn Seen.short(n: Seen) -> str { "${role(n.role)} '${n.name()}'" }
+
+/// The tree, a line for each element that says something: indent, role, name, and what else is told.
+pub fn text(all: Vec<Seen>) -> str {
+    let out = ""
+    for n in all {
+        if n.name().is_empty() && !n.works() && n.role != 3 && n.role != 10 { continue }
+        for _ in 0..n.deep { out.push("  ") }
+        out.push(role(n.role))
+        if !n.label.is_empty() { out.push(" '${n.label}'") }
+        if !n.value.is_empty() && n.value != n.label { out.push(" = '${n.value}'") }
+        if n.flags & ui.SELECTED != 0 { out.push(", selected") }
+        if n.flags & ui.CHECKED != 0 { out.push(", on") }
+        if n.flags & ui.EXPANDED != 0 { out.push(", open") }
+        if n.flags & ui.READ_ONLY != 0 { out.push(", read-only") }
+        if n.off() { out.push(", off") }
+        if !n.help.is_empty() { out.push(" (${n.help})") }
+        if !n.tag.is_empty() { out.push(" #${n.tag}") }
+        out.push("\n")
+    }
+    out
+}
+
+/// How many dots are in a row at most: "•", or what the toolkit puts in the place of a shown secret.
+fn dots(t: str) -> u64 {
+    let (most, run, at): (u64, u64, u64) = (0, 0, 0)
+    while at < t.len() {
+        let d = std.text.decode_char(t, at)
+        let c = t[at..at + d.len]
+        if c == "•" || c == "●" || c == "*" { run += 1; most = std.num.max(most, run) } else { run = 0 }
+        at += d.len
+    }
+    most
+}
+
+/// The dots the Swift writes whatever the length: 10 (LoginCard, CopyRow), 8 (FoundItemView), 4 or 2 before a card's last four.
+fn fixed(n: u64) -> bool { n == 10 || n == 8 || n == 4 || n == 2 }
+
+fn within(a: Seen, b: Seen) -> bool { a.x >= b.x - 1.0 && a.y >= b.y - 1.0 && a.x + a.w <= b.x + b.w + 1.0 && a.y + a.h <= b.y + b.h + 1.0 }
+
+/// Where Tab stops, from a window nobody has touched, until it comes round.
+pub fn stops(mut w: app.walk.Walk) -> (Vec<u64>, bool) {
+    let out: Vec<u64> = []
+    for _ in 0..400 {
+        w.scene.input_with(mut w.s, .Key { key: .Tab }, app.draw, app.walk.on)
+        w.draw()
+        let id = w.scene.focused().bits
+        if id == 0 { return (out, out.is_empty()) }
+        if out.contains(id) { return (out, id == out[0]) }
+        out.push(id)
+    }
+    (out, false)
+}
+
+fn place(all: Vec<Seen>, id: u64) -> u64 { for i in 0..all.len() { if all[i].id == id { return i } }; all.len() }
+
+/// What is wrong with the screen as it is. `secrets`: what is typed, stored or shown in it.
+pub fn faults(mut w: app.walk.Walk, secrets: Vec<str>) -> Vec<str> {
+    let all = read(mut w)
+    let out: Vec<str> = []
+    for i in 0..all.len() {
+        let n = all[i]
+        if n.works() && n.name().trim().is_empty() { out.push("name: a ${role(n.role)} at ${n.x.to_i64()}, ${n.y.to_i64()} says nothing") }
+        if n.role == 6 && n.off() { out.push("role: the button '${n.name()}' is plain text while it may not be pressed") }
+        if n.role == 6 && !n.name().is_empty() {
+            for b in all { if b.role == 7 && b.id != n.id && within(n, b) && b.name().contains(n.name()) { out.push("twice: '${n.name()}' on the button '${b.name()}'"); break } }
+        }
+        for t in [n.label, n.value, n.help, n.tag] {
+            for x in secrets { if !x.is_empty() && t.contains(x) { out.push("secret: a ${role(n.role)} says a secret's text") } }
+            let d = dots(t)
+            // A shown secret that is told on purpose (`SecretTextSpec.spoken`) is dots here and the text on the Mac.
+            if d > 0 && !fixed(d) && n.flags & ui.SECURE == 0 { out.push("secret: a ${role(n.role)} tells a length, $d dots") }
+        }
+    }
+    let (went, round) = stops(mut w)
+    if !round { out.push("trap: Tab does not come round, ${went.len()} stops") }
+    // The focus may have been somewhere: from the first that is read, on and round.
+    let from: u64 = 0
+    for k in 0..went.len() { if place(all, went[k]) < place(all, went[from]) { from = k } }
+    let order: Vec<u64> = []
+    for k in 0..went.len() { order.push(went[(from + k) % went.len()]) }
+    // Tab scrolls, so places are taken from the first look; what was out of sight then has none.
+    let last: Option<u64> = .None
+    for id in order {
+        let at: Option<u64> = .None
+        for i in 0..all.len() { if all[i].id == id { at = .Some(i) } }
+        let .Some(i) = at else { continue }
+        if !all[i].works() { out.push("role: Tab stops at ${all[i].short()}, which is nothing to press or type into") }
+        if last is .Some(p) {
+            if i < p { out.push("order: Tab goes back from ${all[p].short()} to ${all[i].short()}") }
+            // Under one another in one column, and yet upwards.
+            else if all[i].y + all[i].h <= all[p].y && all[i].x < all[p].x + all[p].w && all[p].x < all[i].x + all[i].w { out.push("order: Tab goes up from ${all[p].short()} to ${all[i].short()}") }
+        }
+        last = .Some(i)
+    }
+    for n in all { if n.works() && !n.off() && !order.contains(n.id) { out.push("tab: ${n.short()} is never reached") } }
+    out
+}
+
+// ------------------------------------------------------- beside the Swift app
+
+/// What the Swift says in one place. `{}` in a name stands for anything.
+pub struct Want { screen: str, role: u8, name: str, help: str = "", state: u8 = 0, at: str }
+
+/// Whether `t` is `want`, whose `{}` stand for anything.
+pub fn like(t: str, want: str) -> bool {
+    let parts = want.split("{}")
+    if parts.len() == 1 { return t == want }
+    let at: u64 = 0
+    for i in 0..parts.len() {
+        let p = parts[i]
+        if i == 0 { if !t.starts_with(p) { return false }; at = p.len(); continue }
+        if i + 1 == parts.len() { return p.is_empty() || (t.len() >= at + p.len() && t.ends_with(p)) }
+        let k = t[at..].find(p) ?? { return false }
+        at += k + p.len()
+    }
+    true
+}
+
+/// Where the cursor is when the screen appears (`.onAppear { focused = true }`): the place among `App.typed`.
+pub const STARTS: [(str, u64, str); 6] = [
+    ("Add vault", app.NAME, "RootView 732"), ("Unlock vault", app.NAME, "RootView 732"), ("a passphrase", app.PHRASE, "EmergencyViews 53")
+    ("check the QR code's passphrase", app.PHRASE, "EmergencyViews 628"), ("Emergency key", app.PHRASE, "EmergencyViews 742"), ("Rename vault", app.NAME, "VaultViews 2099")
+]
+
+/// Sheets with a default button (`.confirmationAction`, `.defaultAction`): Return presses it, here with nothing left to fill in.
+pub const DEFAULTS: [(str, str); 4] = [("a login to edit", "VaultViews 1368"), ("a card to edit", "ItemViews 234"), ("a network's code", "ItemViews 974"), ("Import passwords", "ImportViews 64")]
+
+/// The cursor where the Swift puts it. Ask before anything is pressed or typed.
+pub fn starts(w: app.walk.Walk, screen: str) -> Vec<str> {
+    for x in STARTS { if x.0 == screen && w.scene.focused() != w.s.field_id(x.1) { return ["start: the cursor is not in the first field [${x.2}]"] } }
+    []
+}
+
+/// Return and Escape in a sheet. Closes it: call it last.
+pub fn sheet_keys(mut w: app.walk.Walk, screen: str) -> Vec<str> {
+    let out: Vec<str> = []
+    if w.s.sheet == .None { return out }
+    // Nothing has the focus, so that Return is not a button's own.
+    w.resize(w.width, w.height)
+    for x in DEFAULTS {
+        if x.0 != screen { continue }
+        let was = w.s.todo.len()
+        w.scene.input_with(mut w.s, .Key { key: .Enter }, app.draw, app.walk.on)
+        if w.s.sheet != .None && w.s.todo.len() == was { out.push("keys: Return does nothing, there it presses the default button [${x.1}]") }
+    }
+    w.s.todo = []
+    // Over another sheet: that one is there again.
+    let over = w.s.sheet == .SetupKey
+    if w.s.sheet == .None { return out }
+    w.scene.input_with(mut w.s, .Key { key: .Escape }, app.draw, app.walk.on)
+    if w.s.sheet == .SetupKey || (w.s.sheet != .None && !over) { out.push("keys: Escape does not close the sheet") }
+    out
+}
+
+/// What the Swift says on `screen` and this one does not, or says otherwise.
+pub fn misses(all: Vec<Seen>, screen: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for x in SPEC {
+        if x.screen != screen { continue }
+        let (there, right): (Option<u64>, bool) = (.None, false)
+        for i in 0..all.len() {
+            let n = all[i]
+            if !like(n.name(), x.name) && !(x.role == 6 && like(n.value, x.name)) { continue }
+            if there.is_none() || n.role == x.role { there = .Some(i) }
+            if n.role == x.role && (x.help.is_empty() || n.help == x.help) && n.flags & x.state == x.state { right = true }
+        }
+        if right { continue }
+        let what = "${role(x.role)} '${x.name}'${if x.help.is_empty() { "" } else { " (${x.help})" }}${if x.state & ui.SELECTED != 0 { ", selected" } else { "" }}"
+        if there is .Some(i) { out.push("swift: $what is a ${role(all[i].role)}${if x.help.is_empty() || !all[i].help.is_empty() { "" } else { " with no hint" }} here [${x.at}]") }
+        else { out.push("swift: $what is not there [${x.at}]") }
+    }
+    out
+}

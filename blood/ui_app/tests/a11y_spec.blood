@@ -1,0 +1,105 @@
+/// What the Swift app (vultisig/vulti 3f6bfc16) gives a screen reader on the screens that `a11y_tests.blood` opens:
+/// the part of reports/ui/a11y-app-spec.md that can be held against a tree. English; `{}` stands for anything.
+/// What is hidden there, or needs a state this app has not yet, is in the report alone.
+namespace app.a11y
+
+const BUTTON: u8 = 7
+const HEADING: u8 = 5
+const TEXT: u8 = 6
+const FIELD: u8 = 8
+const SECURE: u8 = 72
+const POPUP: u8 = 73
+const ITEM: u8 = 69
+
+pub const SPEC: [Want; 84] = [
+    // RootView.swift, the way in
+    Want { screen: "home", role: BUTTON, name: "Scan", at: "RootView 744" },
+    Want { screen: "home", role: BUTTON, name: "Add vault", at: "RootView 744" },
+    Want { screen: "home", role: BUTTON, name: "Help: {}", at: "HelpViews 143" },
+    Want { screen: "home", role: TEXT, name: "Version {}", at: "RootView 939" },
+    Want { screen: "home of a vault", role: FIELD, name: "Site, App or File", at: "RootView 780" },
+    Want { screen: "home of a vault", role: BUTTON, name: "Get", at: "RootView 806" },
+    Want { screen: "home of a vault", role: POPUP, name: "Add", at: "RootView 824" },
+    Want { screen: "home of a vault", role: BUTTON, name: "Help: {}", at: "HelpViews 143" },
+    Want { screen: "home of a vault", role: TEXT, name: "Version {}", at: "RootView 939" },
+    Want { screen: "Get, one login", role: BUTTON, name: "Reveal", at: "RootView 1605" },
+    Want { screen: "Get, one login", role: BUTTON, name: "Copy username", at: "RootView 1662" },
+    Want { screen: "Get, one login", role: BUTTON, name: "Copy password", at: "RootView 1662" },
+    Want { screen: "Get, one card", role: BUTTON, name: "Copy number", at: "RootView 1385" },
+    Want { screen: "Get, one card", role: TEXT, name: "•••• 1111", at: "RootView 1381" },
+    Want { screen: "Choose your setup", role: BUTTON, name: "This computer, a picture key and a QR code. {}", at: "RootView 432" },
+    Want { screen: "Choose your setup", role: BUTTON, name: "This computer, a phone and an emergency key. {}", at: "RootView 432" },
+    Want { screen: "Choose your setup", role: BUTTON, name: "This computer and two phones. {}", at: "RootView 432" },
+    Want { screen: "Add vault", role: SECURE, name: "Vault name", at: "Common 543" },
+    Want { screen: "Add vault", role: SECURE, name: "Vault name again", at: "Common 543" },
+    Want { screen: "Add vault", role: BUTTON, name: "Show", at: "Common 555" },
+    Want { screen: "Add vault", role: BUTTON, name: "Create vault", at: "Common 11" },
+    Want { screen: "Unlock vault", role: BUTTON, name: "Unlock", at: "Common 11" },
+    Want { screen: "the QR code", role: 13, name: "Vulti code", help: "Shows it full screen", at: "Common 108, EmergencyViews 783" },
+    Want { screen: "a picture to choose", role: BUTTON, name: "{} picture 1", at: "EmergencyViews 353" },
+    Want { screen: "the picture key", role: BUTTON, name: "Choose another picture", at: "EmergencyViews 275" },
+    Want { screen: "check the QR code", role: BUTTON, name: "Choose image", at: "EmergencyViews 449" },
+    Want { screen: "a code, joining", role: 13, name: "Vulti code", at: "Common 108" },
+    Want { screen: "a code, joining", role: TEXT, name: "Step 1 of 2, Mac A, Joined", at: "RootView 636" },
+    Want { screen: "a code, joining", role: TEXT, name: "Step 2 of 2, New device, Waiting to join", at: "RootView 636" },
+    // VaultViews.swift, the list
+    Want { screen: "the list", role: POPUP, name: "Sort", at: "VaultViews 571" },
+    Want { screen: "the list", role: POPUP, name: "Show", at: "VaultViews 593" },
+    Want { screen: "the list", role: POPUP, name: "Add", at: "VaultViews 156" },
+    Want { screen: "the list", role: BUTTON, name: "Inbox", at: "InboxViews 33" },
+    Want { screen: "the list", role: BUTTON, name: "Settings", at: "VaultViews 600" },
+    Want { screen: "the list", role: 12, name: "Passwords", state: ui.SELECTED, at: "VaultViews 2456" },
+    Want { screen: "the list", role: 12, name: "Files", at: "VaultViews 2457" },
+    Want { screen: "the list", role: HEADING, name: "Vulti", at: "VaultViews 521" },
+    Want { screen: "the list", role: BUTTON, name: "pass.example, ada{}Passkey{}", at: "VaultViews 439" },
+    Want { screen: "the list", role: BUTTON, name: "{}Not linked{}", help: "Shows the code your other device scans to open", at: "VaultViews 616" },
+    Want { screen: "the list by username", role: BUTTON, name: "ada@mail.example, 1", help: "Hides these logins", at: "VaultViews 351" },
+    Want { screen: "the list by username, folded", role: BUTTON, name: "ada@mail.example, 1", help: "Shows these logins", at: "VaultViews 351" },
+    Want { screen: "a long list", role: BUTTON, name: "All, {}", at: "VaultViews 2416" },
+    Want { screen: "a long list, a letter", role: BUTTON, name: "S, {}", state: ui.SELECTED, at: "VaultViews 2417" },
+    Want { screen: "a menu to add", role: ITEM, name: "Login", at: "VaultViews 145" },
+    Want { screen: "a menu to add", role: ITEM, name: "Import Codes…", at: "VaultViews 152" },
+    Want { screen: "a menu to add", role: ITEM, name: "How to import", at: "VaultViews 153" },
+    Want { screen: "a menu to sort", role: ITEM, name: "Name", state: ui.SELECTED, at: "VaultViews 565" },
+    Want { screen: "a menu to show", role: ITEM, name: "All{}", state: ui.SELECTED, at: "VaultViews 580" },
+    // a login
+    Want { screen: "a login", role: HEADING, name: "amber.example", at: "VaultViews 1062" },
+    Want { screen: "a login", role: BUTTON, name: "Reveal", at: "Common 258" },
+    Want { screen: "a login", role: BUTTON, name: "Copy username", at: "Common 263" },
+    Want { screen: "a login", role: BUTTON, name: "Copy password", at: "Common 263" },
+    Want { screen: "a login", role: BUTTON, name: "Copy code", at: "VaultViews 1649" },
+    Want { screen: "a login", role: TEXT, name: "{} seconds left", at: "VaultViews 1690" },
+    Want { screen: "a login", role: BUTTON, name: "Open site", at: "VaultViews 1069" },
+    Want { screen: "a login", role: TEXT, name: "Uses per month, last 12 months: {}", at: "VaultViews 1191" },
+    Want { screen: "a login, revealed", role: BUTTON, name: "Hide", at: "Common 258" },
+    Want { screen: "a login to edit", role: SECURE, name: "Password", at: "VaultViews 1315" },
+    Want { screen: "a login to edit", role: FIELD, name: "Notes", at: "VaultViews 1240" },
+    Want { screen: "a login to edit", role: BUTTON, name: "Reveal", at: "VaultViews 1320" },
+    Want { screen: "a login to edit", role: BUTTON, name: "Generate password", help: "Generate password", at: "VaultViews 1323" },
+    Want { screen: "a login to edit", role: POPUP, name: "Label{}", at: "VaultViews 1101" },
+    Want { screen: "a login to edit", role: 9, name: "Quick access", at: "VaultViews 1240" },
+    // ItemViews.swift
+    Want { screen: "a card", role: BUTTON, name: "Reveal", at: "ItemViews 944" },
+    Want { screen: "a card", role: BUTTON, name: "Copy number", at: "ItemViews 949" },
+    Want { screen: "a card to edit", role: POPUP, name: "Network{}", at: "ItemViews 380" },
+    Want { screen: "an ID to edit", role: BUTTON, name: "Date of birth, {}", at: "ItemViews 420" },
+    Want { screen: "an ID to edit", role: BUTTON, name: "Clear date of birth", at: "ItemViews 426" },
+    Want { screen: "an ID to edit", role: BUTTON, name: "Add issued", at: "ItemViews 420" },
+    Want { screen: "a network's code", role: 13, name: "{}code", at: "Common 108" },
+    // files
+    Want { screen: "the files", role: 12, name: "Files", state: ui.SELECTED, at: "VaultViews 2457" },
+    Want { screen: "the files", role: BUTTON, name: "Taxes, {}", at: "VaultViews 770" },
+    Want { screen: "a folder", role: BUTTON, name: "Back to Files", at: "VaultViews 196" },
+    Want { screen: "a new folder", role: FIELD, name: "Folder name", at: "VaultViews 885" },
+    Want { screen: "Move to", role: ITEM, name: "Taxes", at: "VaultViews 824" },
+    // settings and backup
+    Want { screen: "Settings", role: HEADING, name: "Settings", at: "VaultViews 1979" },
+    Want { screen: "Settings", role: BUTTON, name: "Backup and export{}", at: "VaultViews 2000" },
+    Want { screen: "Settings", role: BUTTON, name: "Delete vault", at: "VaultViews 1937" },
+    Want { screen: "Backup and export", role: HEADING, name: "Backup and export", at: "VaultViews 2022" },
+    Want { screen: "Backup and export", role: BUTTON, name: "Save encrypted backup…", at: "BackupViews 191" },
+    Want { screen: "Import passwords", role: HEADING, name: "Import passwords", at: "ImportViews 58" },
+    Want { screen: "Rename vault", role: SECURE, name: "New name", at: "VaultViews 2075" },
+    Want { screen: "Activity", role: HEADING, name: "Activity", at: "VaultViews 2051" },
+    Want { screen: "Password health", role: HEADING, name: "Password health", at: "HealthViews 249" },
+]

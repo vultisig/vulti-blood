@@ -74,6 +74,8 @@ if [ "$kind" != objc ]; then
     }
     .None' "$reach" "$hit"
     try "Tab stops at a disabled control" $r 'if !r.enabled || r.target.window' 'if r.target.window' "$reach" "$hit"
+    try "a box that is no stop is one" pkg/ui/step.blood '        if id != w.eph.focus && ui.engine.is_no_tab_stop(w.slab.v.decl, id) { continue }
+' '' "$reach" "$hit"
     try "a pressable row has no name" $a 'role is .Button | .ListItem | .Link' 'role is .Button | .Link' "$reach" "$hit"
     try "a list scrolls one row short" $r 'l.scroll_to(end.saturating_sub(l.view))' 'l.scroll_to(top.saturating_sub(l.view))' "$reach" "$hit"
     try "no room for the focus ring" $r 'REVEAL_MARGIN: f32 = 4.0' 'REVEAL_MARGIN: f32 = 0.0' "$reach" "$hit"

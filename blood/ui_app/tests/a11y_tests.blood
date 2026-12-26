@@ -1,0 +1,205 @@
+/// Every screen as a screen reader and the Tab key have it. What is known to be wrong is in a11y_known.blood:
+/// a fault that is not in there fails the test; one that is gone is said, and its line can go.
+/// `a11y.sh` prints the trees and the whole list.
+namespace app.a11y_tests
+
+const T0: u64 = 1766700000
+const PASS: str = "Test-1!amber lamp"
+const OLD: str = "Older-5?plum gate"
+const CARD: str = "4111111111111111"
+const NAME: str = "blood test one"
+/// Longer than the toolkit's block for a field, and of several lines.
+fn key_lines() -> str { let t = ""; for n in 0..40u64 { t.push("test key line $n of forty, no key at all\n") }; t }
+
+/// The screens, by name: whose they are and in which file.
+pub const SCREENS: [(str, str, str); 63] = [
+    ("home", "A", "way_in"), ("home of a vault", "A", "way_in"), ("Get, one login", "A", "way_in"), ("Get, one login, revealed", "A", "way_in"), ("Get, several", "A", "way_in"), ("Get, one card", "A", "way_in")
+    ("Choose your setup", "A", "way_in"), ("Add vault", "A", "way_in"), ("Add vault, typed", "A", "way_in"), ("Unlock vault", "A", "way_in"), ("no vault", "A", "way_in"), ("working", "A", "way_in"), ("scanning", "A", "way_in"), ("Open with your key", "A", "way_in")
+    ("a passphrase", "A", "way_in"), ("a passphrase, typed", "A", "way_in"), ("the QR code", "A", "way_in"), ("a picture to choose", "A", "way_in"), ("the picture key", "A", "way_in"), ("check the QR code", "A", "way_in"), ("check the QR code's passphrase", "A", "way_in")
+    ("Emergency key", "A", "way_in"), ("a second device", "A", "way_in"), ("a backup to keep", "A", "way_in"), ("failed", "A", "way_in"), ("finished", "A", "way_in"), ("a code, joining", "A", "way_in")
+    ("the list", "A", "list"), ("the list, none found", "A", "list"), ("the list by username", "A", "list"), ("the list by username, folded", "A", "list"), ("a long list", "A", "list"), ("a long list, a letter", "A", "list"), ("a menu to add", "A", "list"), ("a menu to sort", "A", "list"), ("a menu to show", "A", "list")
+    ("a login", "A", "entry"), ("a login, revealed", "A", "entry"), ("a site's logins", "A", "entry"), ("a login to edit", "A", "entry"), ("a login to edit, generated", "A", "entry"), ("a setup key", "A", "entry"), ("Delete a login", "A", "entry"), ("Delete vault", "D", "settings")
+    ("a card", "B", "items"), ("a card to edit", "B", "items"), ("an ID to edit", "B", "items"), ("a key of several lines", "B", "items"), ("a key of several lines, revealed", "B", "items"), ("a key of several lines to edit", "B", "items"), ("a network's code", "B", "items")
+    ("the files", "B", "folders"), ("a folder", "B", "folders"), ("a new folder", "B", "folders"), ("Move to", "B", "folders"), ("Remove a passkey", "B", "passkeys"), ("Password health", "B", "health"), ("Activity", "B", "activity")
+    ("Settings", "D", "settings"), ("Backup and export", "C", "backup"), ("Rename vault", "C", "devices"), ("Import passwords", "C", "backup"), ("Restore from a backup", "C", "restore")
+]
+
+fn item_of(id: str, kind: str, title: str, fields: Vec<(str, str)>) -> vault.entry.Entry {
+    let all: std.BTreeMap<str, str> = std.BTreeMap.new()
+    for f in fields { all.insert(f.0.clone(), f.1.clone()) }
+    vault.entry.Entry { id: id.clone(), created_at: T0, updated_at: T0, item: .Some(vault.entry.Item { kind: kind.clone(), title: title.clone(), fields: all, folder: "" }) }
+}
+
+/// An open vault with one of each.
+fn full(more: u64) -> app.App needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let s = app.App.new(app.words.Words.english())
+    s.now = T0 + 100
+    let f = app.stored.find(NAME)?
+    s.alone = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
+    app.commit(mut s)?
+    let all: Vec<vault.entry.Entry> = []
+    let one = app.core_tests.login("amber.example", "ada@mail.example", PASS, "first note", T0 + 1)?
+    one.totp = .Some(vault.entry.Totp { secret: "JBSWY3DPEHPK3PXP", issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false })
+    one.password_history = [vault.entry.PastPassword { password: OLD, replaced_at: T0 }]
+    all.push(one)
+    all.push(app.core_tests.login("amber.example", "bob", "other pass 99", "", T0 + 2)?)
+    all.push(app.core_tests.login("pass.example", "ada", "Other-3?violet comb", "", T0 + 2)?)
+    all.push(app.items_tests.passkey("0b0b0b01", "pass.example"))
+    all.push(item_of("00c0ffee", "card", "", [("issuer", "Test Bank"), ("number", CARD), ("cvv", "9317"), ("network", "Visa")]))
+    all.push(item_of("00c0ffe1", "identity", "", [("document", "Passport"), ("name", "Ada Test"), ("birth", "1990-02-03"), ("number", "X1234567")]))
+    all.push(item_of("00c0ffe2", "wifi", "", [("ssid", "Test net"), ("password", PASS)]))
+    all.push(item_of("00c0ffe3", "secret", "Test key", [("type", "Private key"), ("secret", key_lines())]))
+    all.push(app.items_tests.file("0b0b0b02", "Passport", ""))
+    all.push(app.items_tests.file("0b0b0b03", "Return", "Taxes/2025"))
+    for i in 0..more { all.push(app.core_tests.login("site$i.example", "user$i", "Many-$i!pass", "", T0 + 4)?) }
+    s.open.save_all(all, T0 + 5)?
+    s.fill()
+    s.screen = .Unlocked
+    s
+}
+
+fn id_of(s: app.App, host: str, user: str) -> str { for e in s.open.contents.entries { if e.host == host && e.username == user && e.passkey.is_none() { return e.id.clone() } }; "" }
+fn page(mut w: app.walk.Walk, move p: app.Page) { w.s.path = [move p] }
+
+fn closed(mut w: app.walk.Walk) { w.s.close(); w.s.screen = .Locked; w.s.has_main = true; w.s.main_one = true }
+
+/// Brings a window to the screen of that name, the way a person comes there where that is short. "" or what did not go.
+fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let login = id_of(w.s, "amber.example", "ada@mail.example")
+    let found = app.quick.Found { site: "amber.example", username: "ada@mail.example", password: PASS }
+    match name {
+        "home" => { w.s.close(); w.s.has_main = false; w.s.screen = .Locked }
+        "home of a vault" => closed(mut w)
+        "Get, one login" | "Get, one login, revealed" | "Get, several" | "Get, one card" => {
+            closed(mut w)
+            w.s.fields[app.GET].set("amber.example")
+            w.s.asked = "amber.example"
+            w.s.got = .Some(if name == "Get, several" { [found, app.quick.Found { site: "amber.example", username: "bob", password: "other pass 99" }] }
+                else if name == "Get, one card" { [app.quick.Found { site: "Test Bank", username: "", password: "", kind: "card", fields: [("number", CARD), ("expiry", "04/29")] }] } else { [found] })
+            if name == "Get, one login, revealed" { return w.press("Reveal") }
+        }
+        "Choose your setup" => { closed(mut w); w.s.screen = .VaultName { create: true } }
+        "Add vault" | "Add vault, typed" => {
+            w.s.close(); w.s.has_main = false; w.s.screen = .Locked
+            let why = "${w.press("Add vault")}${w.press("This computer and two phones")}"
+            if !why.is_empty() { return why }
+            if name != "Add vault" { return "${w.type_into("Vault name", NAME)}${w.type_into("Vault name again", "blood test tw")}" }
+        }
+        "Unlock vault" => { closed(mut w); w.s.main_one = false; return w.press("Unlock") }
+        "no vault" => { closed(mut w); w.s.screen = .NoSuchVault }
+        "working" => { closed(mut w); w.s.screen = .Working { title: "Unlocking" } }
+        "scanning" => { closed(mut w); w.s.screen = .Scanning }
+        "Open with your key" => { closed(mut w); w.s.screen = .KeyOpen }
+        "a passphrase" | "a passphrase, typed" => {
+            closed(mut w); w.s.screen = .EmergencyForm; w.s.step = .Code
+            if name != "a passphrase" { return "${w.type_into("Passphrase", "test phrase nine lamps")}${w.type_into("Repeat passphrase", "test phrase")}" }
+        }
+        "the QR code" => { closed(mut w); w.s.code = "VULTI1:test"; w.s.step = .Code; w.s.screen = .EmergencyKey }
+        "a picture to choose" => { closed(mut w); w.s.step = .Picture; w.s.screen = .EmergencyPicture }
+        "the picture key" => { closed(mut w); w.s.step = .Picture; w.s.picture = (try { .Some(app.keys.gallery(0, 280)?) } catch { _ => .None }); w.s.screen = .EmergencyPicture }
+        "check the QR code" => { closed(mut w); w.s.step = .CheckCode; w.s.screen = .CheckKey { code: false } }
+        "check the QR code's passphrase" => { closed(mut w); w.s.step = .CheckCode; w.s.screen = .CheckKey { code: true } }
+        "Emergency key" => { closed(mut w); w.s.screen = .EmergencyOpen { code: true } }
+        "a second device" => w.s.screen = .SecondDevice
+        "a backup to keep" => w.s.screen = .KeepBackup
+        "failed" => { closed(mut w); w.s.screen = .Failed { why: "The other device did not answer" } }
+        "finished" => { closed(mut w); w.s.screen = .Finished { title: "Renamed", hint: "Unlock with it from now on" } }
+        "a code, joining" => { closed(mut w); w.s.screen = .ShowQR; w.s.flow.adding = true; w.s.flow.turn = .Hello; w.s.flow.joined = [(1, "Mac A")]; w.s.flow.qr = "https://vulti.org/c#VULTI1:test" }
+        "the list" => w.s.by_key = false
+        "a long list" => ()
+        "the list, none found" => return w.type_into("Search", "zzz")
+        "the list by username" => w.send(.Sort { by: list_model.USERNAME })
+        "the list by username, folded" => { w.send(.Sort { by: list_model.USERNAME }); return w.press("ada@mail.example, 1") }
+        "a long list, a letter" => return w.press("S, ")
+        "a menu to add" => return w.press("Add")
+        "a menu to sort" => return w.press("Sort")
+        "a menu to show" => return w.press("Show")
+        "a login" => { page(mut w, .Entry { id: login }); w.settle(); return "" }
+        "a login, revealed" => { page(mut w, .Entry { id: login }); return w.press("Reveal") }
+        "a site's logins" => page(mut w, .Site { name: "amber.example" })
+        "a login to edit" => { page(mut w, .Entry { id: login }); return w.press("Edit") }
+        "a login to edit, generated" => { page(mut w, .Entry { id: login }); let why = "${w.press("Edit")}${w.press("Generate password")}"; w.settle(); return why }
+        "a setup key" => { page(mut w, .Entry { id: id_of(w.s, "amber.example", "bob") }); return "${w.press("Edit")}${w.press("Enter setup key")}" }
+        "Delete a login" => { page(mut w, .Entry { id: login }); return w.press("Delete") }
+        "Delete vault" => { page(mut w, .Settings); return w.press("Delete vault") }
+        "a card" => page(mut w, .Entry { id: "00c0ffee" })
+        "a card to edit" => { page(mut w, .Entry { id: "00c0ffee" }); return w.press("Edit") }
+        "an ID to edit" => { page(mut w, .Entry { id: "00c0ffe1" }); return w.press("Edit") }
+        "a key of several lines" => page(mut w, .Entry { id: "00c0ffe3" })
+        "a key of several lines, revealed" => { page(mut w, .Entry { id: "00c0ffe3" }); return w.press("Reveal") }
+        "a key of several lines to edit" => { page(mut w, .Entry { id: "00c0ffe3" }); let why = w.press("Edit"); return "$why${w.press("Reveal to edit")}" }
+        "a network's code" => { page(mut w, .Entry { id: "00c0ffe2" }); return w.press("Show QR") }
+        "the files" => return w.press("Files")
+        "a folder" => return "${w.press("Files")}${w.press("Taxes, ")}"
+        "a new folder" => return "${w.press("Files")}${w.press("Add")}${w.press("New Folder")}"
+        "Move to" => return "${w.press("Files")}${w.press("Move to")}"
+        "Remove a passkey" => { page(mut w, .Entry { id: id_of(w.s, "pass.example", "ada") }); return w.press("Remove passkey") }
+        "Password health" => { let why = w.press("Password health"); w.settle(); return why }
+        "Activity" => page(mut w, .Items { page: .Activity })
+        "Settings" => page(mut w, .Settings)
+        "Backup and export" => page(mut w, .Sharing { page: .Backup })
+        "Rename vault" => page(mut w, .Sharing { page: .Rename })
+        "Import passwords" => {
+            w.s.sharing.plan = .Some(app.bring.Plan { source: "test.csv", path: "/tmp/test.csv", made: 0, count: 2, listed: [("one.example", "ada"), ("two.example", "bob")], duplicates: 1, repeated: 0, unusable: 0, no_passwords: false })
+            w.s.sheet = .Sharing { sheet: .Import }
+        }
+        "Restore from a backup" => { closed(mut w); w.s.screen = .RestoreOffer }
+        _ => return "no such screen"
+    }
+    ""
+}
+
+/// What is wrong on a screen, those lines that are the same but once.
+fn wrong(mut w: app.walk.Walk, name: str) -> Vec<str> {
+    let all = app.a11y.read(mut w)
+    let out = app.a11y.misses(all, name)
+    for f in app.a11y.starts(w, name) { out.push(f.clone()) }
+    // A revealed value is told on purpose, as the Swift's is: there only what else says it counts.
+    let secrets: Vec<str> = if name.ends_with("revealed") { [NAME, OLD, "9317"] } else { [PASS, OLD, NAME, CARD, "4111 1111", "9317", "other pass 99", "test key line", "test phrase"] }
+    // Settings names the vault, as the Swift does.
+    if name == "Settings" || name == "Delete vault" || name == "Rename vault" { secrets.retain { x => x != NAME } }
+    for f in app.a11y.faults(mut w, secrets) { if !out.contains(f) { out.push(f.clone()) } }
+    for f in app.a11y.sheet_keys(mut w, name) { out.push(f.clone()) }
+    out
+}
+
+/// The screen of that name, on a device in memory with a vault of its own: its tree, and what is wrong.
+fn look(name: str) -> (str, Vec<str>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.walk.Walk.new(full(if name.starts_with("a long list") { 200 } else { 0 })?, "")
+        w.settle()
+        let why = bring(mut w, name)
+        let tree = app.a11y.text(app.a11y.read(mut w))
+        let found: Vec<str> = if why.is_empty() { wrong(mut w, name) } else { ["not shown: $why"] }
+        w.s.close()
+        (tree, found)
+    }
+}
+
+test "every screen, as a screen reader and the Tab key have it: no fault but those that are known" {
+    let fresh = provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { sweep()? }
+    assert fresh.is_empty()
+}
+
+fn known(name: str, f: str) -> bool { for k in app.a11y.KNOWN { if k.0 == name && k.1 == f { return true } }; false }
+
+fn sweep() -> Vec<str> needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc, std.sys.Env, std.sys.Stdio } fails { app.call.Fault } {
+    let show = std.sys.Env.var("UI_A11Y") ?? ""
+    let (fresh, gone): (Vec<str>, Vec<str>) = ([], [])
+    for x in SCREENS {
+        let (name, group, file) = x
+        let (tree, found) = look(name)?
+        if !show.is_empty() {
+            std.sys.Stdio.eprintln("== $name  [$group, screens/$file.blood]")
+            if show == "trees" { std.sys.Stdio.eprintln(tree) }
+            for f in found { std.sys.Stdio.eprintln("FAULT $group $file | $name | $f") }
+        }
+        for f in found { if !known(name, f) { fresh.push("$name | $f") } }
+        for k in app.a11y.KNOWN { if k.0 == name && !found.contains(k.1) { gone.push("$name | ${k.1}") } }
+    }
+    for g in gone { std.sys.Stdio.eprintln("a11y: mended, its line in a11y_known.blood can go: $g") }
+    for f in fresh { std.sys.Stdio.eprintln("a11y: NEW: $f") }
+    fresh
+}
