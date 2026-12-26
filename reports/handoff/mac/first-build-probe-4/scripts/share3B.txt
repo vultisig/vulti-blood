@@ -1,0 +1,16 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	3
+type	#0	amber.example
+press	Get
+sleep	1.5
+press	Edit
+sleep	0.6
+type	#1	Changed by member 5
+tree
+press	Save
+sleep	1
+tree
+sleep	14
+state
+end

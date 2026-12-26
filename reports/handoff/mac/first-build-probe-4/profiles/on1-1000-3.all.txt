@@ -1,0 +1,136 @@
+window 10875 to 11089 ms: 215 ms of samples (all); by thread {'main': 214, 'other': 1}
+-- by library, self time
+   137.0 ms  63.7%  SwiftUI/AppKit/drawing
+    19.0 ms   8.8%  Swift runtime
+    17.0 ms   7.9%  system: libobjc.A.dylib
+    17.0 ms   7.9%  system: CoreFoundation
+     6.0 ms   2.8%  system: libsystem_platform.dylib
+     5.0 ms   2.3%  system: libsystem_malloc.dylib
+     4.0 ms   1.9%  system: libsystem_pthread.dylib
+     3.0 ms   1.4%  no stack
+     3.0 ms   1.4%  system: Foundation
+     2.0 ms   0.9%  system: IOKit
+     1.0 ms   0.5%  system: CoreAutoLayout
+     1.0 ms   0.5%  system: libsystem_kernel.dylib
+-- top frames, self time
+    23.0 ms  SwiftUI/AppKit/drawing   CA::Layer::insert_sublayer(CA::Transaction*, CALayer*, unsigned long)
+    22.0 ms  SwiftUI/AppKit/drawing   AG::Graph::propagate_dirty(AG::AttributeID)
+    21.0 ms  SwiftUI/AppKit/drawing   AG::Subgraph::update(unsigned int)
+    19.0 ms  SwiftUI/AppKit/drawing   AG::Graph::UpdateStack::update()
+     5.0 ms  SwiftUI/AppKit/drawing   AG::Graph::UpdateStack::push(AG::data::ptr<AG::Node>, AG::Node&, bool, bool)
+     4.0 ms  system: libobjc.A.dylib  objc_msgSend
+     4.0 ms  Swift runtime            swift_release
+     4.0 ms  SwiftUI/AppKit/drawing   DYLD-STUB$$protocol witness for OptionSet.init(rawValue:) in conformance DisplayList.Properties
+     4.0 ms  system: libsystem_malloc.dylib _xzm_free
+     3.0 ms  Swift runtime            swift::RefCounts<swift::RefCountBitsT<(swift::RefCountInlinedness)1>>::incrementSlow(swift::RefCountBitsT<(swift::RefCountInlinedn
+     3.0 ms  system: libsystem_platform.dylib _platform_memmove
+     2.0 ms  SwiftUI/AppKit/drawing   AG::AttributeID::resolve_slow(unsigned int) const
+     2.0 ms  SwiftUI/AppKit/drawing   AGGraphGetValue
+     2.0 ms  SwiftUI/AppKit/drawing   NSViewPerformBlockWithDescendants
+     2.0 ms  system: CoreFoundation   -[__NSArrayM indexOfObjectIdenticalTo:]
+     2.0 ms  system: libobjc.A.dylib  getMethodNoSuper_nolock(objc_class*, objc_selector*)
+     2.0 ms  Swift runtime            swift_retain
+     2.0 ms  SwiftUI/AppKit/drawing   specialized __RawDictionaryStorage.find<A>(_:hashValue:)
+     2.0 ms  SwiftUI/AppKit/drawing   DisplayList.Item.discardContainingClips(state:)
+     2.0 ms  system: IOKit            iokit_user_client_trap
+     2.0 ms  system: CoreFoundation   -[__NSArrayM insertObject:atIndex:]
+     2.0 ms  system: libobjc.A.dylib  bool objc::DenseMapBase<objc::DenseMap<DisguisedPtr<objc_object>, objc::DenseMap<void const*, objc::ObjcAssociation, objc::DenseMa
+     2.0 ms  SwiftUI/AppKit/drawing   CA::Layer::property_did_change(CA::Transaction*, unsigned int)
+     2.0 ms  system: CoreFoundation   __CFCheckCFInfoPACSignature_Bridged
+     2.0 ms  system: libobjc.A.dylib  weak_entry_for_referent
+     2.0 ms  system: libobjc.A.dylib  AutoreleasePoolPage::releaseUntil(objc_object**)
+     2.0 ms  Swift runtime            DYLD-STUB$$objc_retain
+     1.0 ms  SwiftUI/AppKit/drawing   type metadata accessor for CGPoint
+     1.0 ms  SwiftUI/AppKit/drawing   specialized static Array<A>.== infix(_:_:)
+     1.0 ms  Swift runtime            swift::OpaqueValue* tuple_initializeWithCopy<false, false>(swift::OpaqueValue*, swift::OpaqueValue*, swift::TargetMetadata<swift::
+     1.0 ms  SwiftUI/AppKit/drawing   destroy for _ShapeStyle_RenderedShape.Shape
+     1.0 ms  SwiftUI/AppKit/drawing   outlined init with copy of DisplayList.ViewUpdater.Model.State
+     1.0 ms  SwiftUI/AppKit/drawing   __NSViewInvalidateZOrder_block_invoke
+     1.0 ms  system: libobjc.A.dylib  objc_release
+     1.0 ms  system: libobjc.A.dylib  objc_autorelease
+     1.0 ms  system: libsystem_malloc.dylib _xzm_segment_group_find_and_allocate_chunk
+     1.0 ms  SwiftUI/AppKit/drawing   type metadata accessor for RoundedRectangle
+     1.0 ms  system: libsystem_platform.dylib _platform_memcmp
+     1.0 ms  system: libsystem_pthread.dylib ___chkstk_darwin
+     1.0 ms  SwiftUI/AppKit/drawing   ProjectedLocation.wasRead.setter
+-- frames, with what they call
+   211.0 ms  CoreFoundation     _CFRunLoopRunSpecificWithOptions
+   211.0 ms  HIToolbox          RunCurrentEventLoopInMode
+   211.0 ms  HIToolbox          ReceiveNextEventCommon
+   211.0 ms  HIToolbox          _BlockUntilNextEventMatchingListInMode
+   211.0 ms  AppKit             _DPSBlockUntilNextEventMatchingListInMode
+   211.0 ms  AppKit             _DPSNextEvent
+   211.0 ms  AppKit             -[NSApplication(NSEventRouting) _nextEventMatchingEventMask:untilDate:inMode:dequeue:]
+   211.0 ms  AppKit             -[NSApplication(NSEventRouting) nextEventMatchingMask:untilDate:inMode:dequeue:]
+   211.0 ms  AppKit             -[NSApplication run]
+   211.0 ms  AppKit             NSApplicationMain
+   211.0 ms  SwiftUI            specialized runApp(_:)
+   211.0 ms  SwiftUI            runApp<A>(_:)
+   211.0 ms  SwiftUI            static App.main()
+   211.0 ms  Vulti Probe4 Time  static VultiMacApp.$main()
+   211.0 ms  Vulti Probe4 Time  main
+   211.0 ms  dyld               start
+   206.0 ms  QuartzCore         CA::Transaction::commit()
+   206.0 ms  UpdateCycle        UC::DriverCore::continueProcessing()
+   193.0 ms  QuartzCore         CA::Transaction::run_commit_handlers(CATransactionPhase)
+   189.0 ms  AppKit             NSDisplayCycleObserverInvoke
+   189.0 ms  AppKit             NSDisplayCycleFlush
+   189.0 ms  QuartzCore         CA::Transaction::flush_as_runloop_observer(bool)
+   189.0 ms  AppKit             stepTransactionFlush
+   188.0 ms  CoreFoundation     __CFRunLoopRun
+   177.0 ms  AppKit             0x18c9d14f0
+   177.0 ms  AppKit             0x18c9d1518
+   176.0 ms  AppKit             NSPerformVisuallyAtomicChange
+   171.0 ms  AppKit             __56-[NSView _layoutSubtreeIfNeededAndAllowTemporaryEngine:]_block_invoke
+   171.0 ms  AppKit             -[NSView _layoutSubtreeIfNeededAndAllowTemporaryEngine:]
+   171.0 ms  AppKit             -[NSView layoutSubtreeIfNeeded]
+   171.0 ms  AppKit             -[NSWindow(NSConstraintBasedLayoutInternal) _layoutViewTree]
+   171.0 ms  AppKit             -[NSWindow(NSConstraintBasedLayoutInternal) layoutIfNeeded]
+   171.0 ms  AppKit             __NSWindowGetDisplayCycleObserverForLayout_block_invoke
+   169.0 ms  AppKit             __36-[NSView _layoutSubtreeWithOldSize:]_block_invoke
+   169.0 ms  AppKit             -[NSView _layoutSubtreeWithOldSize:]
+   168.0 ms  SwiftUICore        closure #1 in ViewGraphRootValueUpdater.render(interval:updateDisplayList:targetTimestamp:)
+   168.0 ms  SwiftUICore        ViewGraphRootValueUpdater.render(interval:updateDisplayList:targetTimestamp:)
+   168.0 ms  AppKit             +[NSAnimationContext runAnimationGroup:]
+   168.0 ms  AppKit             0x18c9961ec
+   168.0 ms  AppKit             0x18c996dd0
+   168.0 ms  AppKit             ___NSViewLayout_block_invoke
+   168.0 ms  AppKit             _NSViewLayout
+   167.0 ms  SwiftUI            closure #1 in NSHostingView.layout()
+   167.0 ms  SwiftUI            NSHostingView.layout()
+   167.0 ms  SwiftUI            @objc NSHostingView.layout()
+   160.0 ms  SwiftUI            <deduplicated_symbol>
+    93.0 ms  CoreFoundation     __CFMachPortPerform
+    93.0 ms  CoreFoundation     __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE1_PERFORM_FUNCTION__
+    93.0 ms  CoreFoundation     __CFRunLoopDoSource1
+    92.0 ms  CoreFoundation     __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE0_PERFORM_FUNCTION__
+    92.0 ms  CoreFoundation     __CFRunLoopDoSource0
+    92.0 ms  CoreFoundation     __CFRunLoopDoSources0
+    70.0 ms  SwiftUICore        DisplayList.ViewUpdater.updateItemView(container:from:localState:)
+    70.0 ms  SwiftUICore        DisplayList.ViewUpdater.updateInheritedView(container:from:parentState:)
+    70.0 ms  SwiftUICore        DisplayList.ViewUpdater.update(container:from:parentState:)
+    70.0 ms  SwiftUICore        DisplayList.ViewUpdater.render(rootView:from:time:version:maxVersion:environment:)
+    70.0 ms  SwiftUICore        closure #1 in renderOnMainThread #1 () in ViewGraph.renderDisplayList(_:asynchronously:time:nextTime:targetTimestamp:version:maxVe
+    70.0 ms  SwiftUICore        ViewGraphRenderDelegate.withMainThreadRender(wasAsync:_:)
+    70.0 ms  SwiftUICore        ViewGraph.renderDisplayList(_:asynchronously:time:nextTime:targetTimestamp:version:maxVersion:)
+    70.0 ms  SwiftUICore        protocol witness for ViewGraphRenderHost.renderDisplayList(_:asynchronously:time:nextTime:targetTimestamp:version:maxVersion:) in 
+    61.0 ms  SwiftUICore        specialized GraphHost.runTransaction(_:do:id:)
+    49.0 ms  AttributeGraph     AG::Graph::UpdateStack::update()
+    47.0 ms  SwiftUICore        GraphHost.flushTransactions()
+    41.0 ms  AttributeGraph     AG::Subgraph::update(unsigned int)
+    33.0 ms  AttributeGraph     AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int)
+    33.0 ms  AttributeGraph     AG::Graph::value_ref(AG::AttributeID, unsigned int, AGSwiftMetadata const*, unsigned char&)
+    33.0 ms  AttributeGraph     AGGraphGetWeakValue
+    27.0 ms  QuartzCore         -[CALayer insertSublayer:atIndex:]
+    26.0 ms  QuartzCore         CA::Layer::insert_sublayer(CA::Transaction*, CALayer*, unsigned long)
+    25.0 ms  SwiftUICore        DisplayList.ViewUpdater.ViewCache.update(item:platform:state:tag:in:)
+    23.0 ms  AttributeGraph     AG::Graph::propagate_dirty(AG::AttributeID)
+    23.0 ms  CoreFoundation     __CFRUNLOOP_IS_CALLING_OUT_TO_AN_OBSERVER_CALLBACK_FUNCTION__
+    23.0 ms  CoreFoundation     __CFRunLoopDoObservers
+    20.0 ms  SwiftUICore        implicit closure #2 in implicit closure #1 in GraphHost.flushTransactions()
+    17.0 ms  SwiftUICore        ViewGraph.updateOutputs(at:)
+    17.0 ms  AppKit             stepIdle
+    16.0 ms  SwiftUICore        static Update.dispatchActions()
+    14.0 ms  QuartzCore         CA::Context::commit_transaction(CA::Transaction*, double, double*)
+    12.0 ms  SwiftUICore        EventBindingManager.sendDownstream(_:)
+    12.0 ms  SwiftUICore        EventBindingManager.send(_:)

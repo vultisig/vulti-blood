@@ -1,0 +1,52 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.5
+type	#0	bridge.example
+press	Get
+sleep	1
+tree
+press	Copy password
+pb	Bridge new pass 7
+press	Copy username
+pb	bob
+press	Reveal
+sleep	0.4
+find	Bridge new
+press	Edit
+sleep	0.6
+tree
+type	#0	bobby
+press	Save
+sleep	1
+tree
+type	#0	Second note
+press	Get
+sleep	1
+tree
+type	#0	hello.txt
+press	Get
+sleep	1
+tree
+type	#0	beta.example
+press	Get
+sleep	1
+tree
+state
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+sleep	1
+rows
+tree
+nav	settings
+sleep	0.6
+press	Activity
+sleep	0.6
+tree
+end

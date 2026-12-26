@@ -1,0 +1,28 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+sleep	0.6
+rows
+restore	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/keep-out.backup
+sleep	0.8
+rows
+compare	beta.example	ben@mail.example	β-ünï pass	two\nlines
+entry	beta.example	totp	yes
+restore	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/keep-out.backup
+nav	settings
+sleep	0.6
+press	Backup and export
+sleep	0.6
+press	Make a new code and key
+sleep	1
+state
+tree
+end

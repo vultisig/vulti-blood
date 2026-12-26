@@ -1,0 +1,17 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.4
+press	Add vault
+wait	nametrue	3
+sleep	0.3
+press	This computer and two phones
+sleep	0.4
+type	Vault name	cancel test
+type	Vault name again	cancel test
+press	Create vault
+waitslot	2	15
+press	Cancel
+sleep	1
+state
+tree
+end

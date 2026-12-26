@@ -1,0 +1,39 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+sleep	0.6
+shareall	on
+nav	add
+sleep	0.6
+type	#0	codes.example
+type	#1	cody
+type	#2	Codes pass 4 d
+press	Enter setup key
+sleep	0.5
+type	#0	JBSWY3DPEHPK3PXP
+press	Add
+sleep	0.5
+press	Save
+sleep	1
+state
+sleep	32
+tree
+press	Share
+sleep	2
+sleep	22
+rows
+tree
+nav	settings
+sleep	0.6
+press	Activity
+sleep	0.6
+tree
+end

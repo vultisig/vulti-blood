@@ -1,0 +1,26 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+waitfile	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/unlock.png	30
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/unlock.png
+wait	unlocked	20
+sleep	0.5
+rows
+state
+waitlogin	codes.example	yes	20
+waitfilehere	ten.bin	25
+filecheck	ten.bin	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/ten.bin
+sleep	4
+waitquick	10
+press	Lock
+wait	locked	5
+waitcodeask	25
+sleep	0.5
+tree
+press	Show code
+sleep	1
+tree
+press	Done
+sleep	10
+getq	lockedsync.example	plain	1
+tree
+end

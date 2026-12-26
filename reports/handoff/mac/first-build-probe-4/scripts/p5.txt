@@ -1,0 +1,33 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+sleep	0.6
+decoy	amber.example	on
+idle	890
+state
+idle	905
+state
+wait	locked	2
+getq	amber.example	decoy	1
+getq	login.bridge.example	decoy	0
+type	#0	amber.example
+press	Get
+sleep	1
+press	Copy password
+pb	Test-1!amber lamp
+sleep	61
+pb	
+getq	nope1.example	plain	0
+getq	nope2.example	plain	0
+getq	nope3.example	plain	0
+getq	nope4.example	plain	0
+getq	nope5.example	plain	refused
+end

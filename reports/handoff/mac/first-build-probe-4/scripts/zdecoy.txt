@@ -1,0 +1,30 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	some other name
+press	Open
+wait	unlocked	10
+sleep	0.8
+state
+nav	settings
+sleep	0.6
+press	Backup and export
+sleep	0.8
+tree
+press	Make a new code and key
+wait	emergencyformfalse,emergencyformtrue	15
+sleep	0.6
+tree
+type	Passphrase	decoy phrase twelve
+type	Repeat passphrase	decoy phrase twelve
+press	Make code
+wait	emergencykey	20
+sleep	0.4
+tree
+savekey	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/dcode.png
+end

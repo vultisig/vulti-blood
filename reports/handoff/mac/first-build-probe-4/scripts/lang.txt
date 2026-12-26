@@ -1,0 +1,10 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.4
+sleep	0.6
+tree
+nav	settings
+sleep	0.6
+find	Entsperren
+tree
+end

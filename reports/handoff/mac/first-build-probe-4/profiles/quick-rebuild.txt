@@ -1,0 +1,21 @@
+on1-10000-1 5541	6480
+  rebuildRanked 1064 ms of samples from 5031 to 6095, keepActivity 493 ms of samples from 5177 to 5715
+   Vec.insert 62 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 55 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_named < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 27 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_begin_a03fc074097df3aec02e81e3c87ae2
+on1-10000-2 5573	6191
+  rebuildRanked 1064 ms of samples from 5020 to 6084, keepActivity 497 ms of samples from 5165 to 5706
+   Vec.insert 69 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_named < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 67 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 38 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_begin_a03fc074097df3aec02e81e3c87ae2
+on1-10000-3 5409	6424
+  rebuildRanked 1068 ms of samples from 4993 to 6061, keepActivity 514 ms of samples from 5140 to 5691
+   Vec.insert 69 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_named < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 60 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 28 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_begin_a03fc074097df3aec02e81e3c87ae2
+rust-10000-1 9187	9903
+  rebuildRanked 844 ms of samples from 8479 to 9322, keepActivity 1036 ms of samples from 8592 to 9677
+rust-10000-2 9037	9688
+  rebuildRanked 843 ms of samples from 8422 to 9264, keepActivity 1045 ms of samples from 8543 to 9635
+rust-10000-3 9035	9753
+  rebuildRanked 842 ms of samples from 8397 to 9239, keepActivity 1021 ms of samples from 8512 to 9581

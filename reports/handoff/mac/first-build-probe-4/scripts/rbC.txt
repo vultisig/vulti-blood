@@ -1,0 +1,15 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.4
+press	Unlock
+wait	namefalse	3
+sleep	0.4
+type	Vault name	three test one
+press	Unlock
+wait	hosting	10
+savekey	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/r3.png
+wait	unlocked,failed,finished	15
+sleep	1
+state
+tree
+end

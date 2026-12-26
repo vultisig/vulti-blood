@@ -192,8 +192,24 @@ Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
   `mac/ui-shell/keys/build.sh` tests before it builds the Swift library; `broken-copies.sh` never builds that library on a
   Mac (20 of 49 do not compile). `shell.md` section 6: `--helper vulti-real-keys` signs under another identifier and makes
   macOS ask for the keychain password; the report has the command to use instead. Keychain: 86 items before and after.
+- **6. Instruments samples** (with attempt 4's app steps): `first-build-attempt-4.md` and `first-build-probe-4/`, in this
+  push. Core: the archive of attempt 3 (sha256 `dfb1102a`, from `eb3e875b`), nothing built from `19439e48` or later; tailcat
+  from `ec530d78`. No trap, no wrong result. App 29,126,853 B, main executable 17,229,000, tailcat 1,662,677. Medians of 5,
+  ms, Blood / Rust: unlock at 1,000 446 / 746; lock at 1,000 901 / 433 (over ten runs 531 / 422); unlock at 10,000 2461 /
+  5339; one letter at 10,000 983 / 709. Lock: no samples in Blood's core in the lock window; the time is SwiftUI taking down
+  the "All" list. One letter: the list is compared twice. A core cost in the background: rebuilding the quick store 1,064 ms
+  on Blood, 843 on Rust, top frame `Vec.insert` in `vulti_mac_quick.Store.insert`. The 1 MB answer buffer did not speed up
+  core searches at 10,000. First sync by local relay: 10,000 logins Blood 7,336 ms, Go 7,364; 1,000 logins over 15 runs each
+  374 and 382 (runs are either about 0.37 s or 2 to 3 s with both libraries).
+- **8. Parity count** (the part done): in `first-build-attempt-4.md`. Of 221 rows: works 122, in part 39, trap or wrong 0,
+  open question (the same on Rust) 2, not tried 58. Second device, SSH signing and key replacement were walked in probe
+  builds there. NOT done: a second device joined to the SIGNED app with `partner.sh` (its "Add device" may ask for Touch
+  ID), browsers.
+- **9. iroh beside tailcat** (the part done): `iroh-back.md`. Stripped app 40,910,629 B, main executable 29,012,776; link
+  map: iroh 6,597,496, Rust std 371,715. Of the rows that name iroh, 10 were tried in whole or part (214 works); the others
+  go with entry 13's build.
 
-Running: 6 (Instruments samples, with attempt 4's app steps; the Blood core is the existing
+Next: 18, then 11 to 17. Was running: 6 (Instruments samples, with attempt 4's app steps; the Blood core is the existing
 archive, nothing built from `19439e48` or later).
 
 ## Needs the owner

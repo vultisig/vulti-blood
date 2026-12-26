@@ -1,0 +1,27 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.4
+press	Add vault
+wait	nametrue	3
+sleep	0.3
+press	This computer and two phones
+sleep	0.4
+type	Vault name	three test one
+type	Vault name again	three test one
+press	Create vault
+waitslot	2	15
+savekey	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/s2.png
+tree
+waitslot	3	40
+savekey	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/s3.png
+tree
+wait	unlocked	40
+sleep	2
+state
+tree
+nav	settings
+sleep	0.8
+tree
+press	Done
+sleep	6
+end

@@ -1,0 +1,58 @@
+unattributed __TEXT __text 13490304 43384
+unattributed __TEXT __const 642112 21468
+unattributed __TEXT __cstring 435715 14570
+no section {}
+Swift: app code                                   8335173  51.3%  text    6936768  zerofill 105792
+libvulti_blood (Blood core)                       4402452  27.1%  text    3544212  zerofill 6241
+Swift: UniFFI bindings (vulti_ffi.swift)          1666464  10.3%  text    1549428  zerofill 26912
+libtailcat (Go)                                   1662677  10.2%  text    1415428  zerofill 3197
+linker synthesized                                 134626   0.8%  text          0  zerofill 0
+other: SwiftUICore.tbd                               7312   0.0%  text          0  zerofill 0
+other: SwiftUI.tbd                                   7036   0.0%  text          0  zerofill 0
+other: libswiftCore.tbd                              6052   0.0%  text          0  zerofill 0
+other: Foundation.tbd                                6020   0.0%  text          0  zerofill 0
+other: Network.tbd                                   1444   0.0%  text          0  zerofill 0
+other: libclang_rt.osx.a(os_version_check.c.o)        1438   0.0%  text       1084  zerofill 40
+other: libswift_Concurrency.tbd                      1268   0.0%  text          0  zerofill 0
+other: libsystem_kernel.tbd                           900   0.0%  text          0  zerofill 0
+other: CryptoKit.tbd                                  876   0.0%  text          0  zerofill 0
+other: CoreGraphics.tbd                               768   0.0%  text          0  zerofill 0
+other: libsystem_c.tbd                                724   0.0%  text          0  zerofill 0
+other: AuthenticationServices.tbd                     712   0.0%  text          0  zerofill 0
+other: libswiftDispatch.tbd                           468   0.0%  text          0  zerofill 0
+other: Security.tbd                                   420   0.0%  text          0  zerofill 0
+other: libsystem_pthread.tbd                          360   0.0%  text          0  zerofill 0
+other: libswiftUniformTypeIdentifiers.tbd             328   0.0%  text          0  zerofill 0
+other: Combine.tbd                                    256   0.0%  text          0  zerofill 0
+other: libsystem_m.tbd                                220   0.0%  text          0  zerofill 0
+other: ImageIO.tbd                                    204   0.0%  text          0  zerofill 0
+other: _PhotosUI_SwiftUI.tbd                          200   0.0%  text          0  zerofill 0
+other: CoreFoundation.tbd                             176   0.0%  text          0  zerofill 0
+other: CoreTransferable.tbd                           160   0.0%  text          0  zerofill 0
+other: libsystem_platform.tbd                         160   0.0%  text          0  zerofill 0
+other: libobjc.tbd                                    148   0.0%  text          0  zerofill 0
+other: libswiftos.tbd                                 128   0.0%  text          0  zerofill 0
+other: libsystem_malloc.tbd                           120   0.0%  text          0  zerofill 0
+other: libsystem_info.tbd                             120   0.0%  text          0  zerofill 0
+other: libswiftDarwin.tbd                             100   0.0%  text          0  zerofill 0
+other: Symbols.tbd                                     88   0.0%  text          0  zerofill 0
+other: libdyld.tbd                                     80   0.0%  text          0  zerofill 0
+other: libswiftCoreFoundation.tbd                      76   0.0%  text          0  zerofill 0
+other: AppKit.tbd                                      72   0.0%  text          0  zerofill 0
+other: UIFoundation.tbd                                72   0.0%  text          0  zerofill 0
+other: libdispatch.tbd                                 60   0.0%  text          0  zerofill 0
+other: PhotosUI.tbd                                    48   0.0%  text          0  zerofill 0
+other: libswiftObjectiveC.tbd                          48   0.0%  text          0  zerofill 0
+other: libsystem_blocks.tbd                            48   0.0%  text          0  zerofill 0
+other: libsystem_trace.tbd                             40   0.0%  text          0  zerofill 0
+other: _QuickLook_SwiftUI.tbd                          28   0.0%  text          0  zerofill 0
+other: AVFCapture.tbd                                  24   0.0%  text          0  zerofill 0
+other: CoreImage.tbd                                   24   0.0%  text          0  zerofill 0
+other: libswift_DarwinFoundation1.tbd                  20   0.0%  text          0  zerofill 0
+other: CoreMedia.tbd                                   20   0.0%  text          0  zerofill 0
+other: libxpc.tbd                                      20   0.0%  text          0  zerofill 0
+other: AVFCore.tbd                                     16   0.0%  text          0  zerofill 0
+other: Vision.tbd                                      16   0.0%  text          0  zerofill 0
+other: libcompiler_rt.tbd                               8   0.0%  text          0  zerofill 0
+other: LocalAuthentication.tbd                          8   0.0%  text          0  zerofill 0
+sum 16240326 unattributed/padding 84655 sections total 16324981 {'__TEXT': 15957157, '__DATA_CONST': 193472, '__DATA': 174352}

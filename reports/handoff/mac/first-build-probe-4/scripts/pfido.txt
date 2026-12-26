@@ -1,0 +1,11 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.4
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/fido.png
+sleep	1
+state
+tree
+end

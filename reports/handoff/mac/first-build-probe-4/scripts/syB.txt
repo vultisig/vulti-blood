@@ -1,0 +1,24 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.4
+sleep	1
+tree
+sleep	16
+type	#0	ShareNet
+press	Get
+sleep	1.5
+tree
+type	#0	Shared note
+press	Get
+sleep	1.5
+tree
+type	#0	hello
+press	Get
+sleep	1.5
+tree
+type	#0	login.bridge.example
+press	Get
+sleep	1.5
+tree
+state
+end

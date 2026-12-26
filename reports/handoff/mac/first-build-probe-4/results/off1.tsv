@@ -1,0 +1,824 @@
+app-run	1	3.56	1000	launch: window on the screen (window server)	1056.98
+app-run	1	3.56	1000	launch: home screen drawn (in process)	1099.26
+app-run	1	3.56	1000	unlock 1: name entered to code shown, drawn	30.99
+app-run	1	3.56	1000	unlock 2: code answered to list shown, drawn	395.06
+app-run	1	3.56	1000	unlock 1+2	426.05
+app-run	1	3.56	1000	unlock 2: code answered to list shown, settled	771.47
+app-run	1	3.56	1000	list: open one letter (A), drawn	54.59
+app-run	1	3.56	1000	list: open one letter (A), settled	67.52
+app-run	1	3.56	1000	list: close it, drawn	45.49
+app-run	1	3.56	1000	list: close it, settled	45.49
+app-run	1	3.56	1000	search: first key ("a"), drawn	100.01
+app-run	1	3.56	1000	search: first key ("a"), settled	100.01
+app-run	1	3.56	1000	search: "am", drawn	51.49
+app-run	1	3.56	1000	search: "am", settled	51.49
+app-run	1	3.56	1000	search: "amber", drawn	108.00
+app-run	1	3.56	1000	search: "amber", settled	108.00
+app-run	1	3.56	1000	search: matches every login ("mail"), drawn	110.61
+app-run	1	3.56	1000	search: matches every login ("mail"), settled	110.61
+app-run	1	3.56	1000	search: cleared, drawn	86.20
+app-run	1	3.56	1000	search: cleared, settled	86.20
+app-run	1	3.56	1000	list: every row (All), drawn	3274.46
+app-run	1	3.56	1000	list: every row (All), settled	3274.46
+app-run	1	3.56	1000	lock, drawn	457.03
+app-run	2	3.73	1000	launch: window on the screen (window server)	132.57
+app-run	2	3.73	1000	launch: home screen drawn (in process)	174.63
+app-run	2	3.73	1000	unlock 1: name entered to code shown, drawn	29.35
+app-run	2	3.73	1000	unlock 2: code answered to list shown, drawn	400.70
+app-run	2	3.73	1000	unlock 1+2	430.05
+app-run	2	3.73	1000	unlock 2: code answered to list shown, settled	872.56
+app-run	2	3.73	1000	list: open one letter (A), drawn	59.54
+app-run	2	3.73	1000	list: open one letter (A), settled	71.74
+app-run	2	3.73	1000	list: close it, drawn	44.74
+app-run	2	3.73	1000	list: close it, settled	44.74
+app-run	2	3.73	1000	search: first key ("a"), drawn	102.89
+app-run	2	3.73	1000	search: first key ("a"), settled	102.89
+app-run	2	3.73	1000	search: "am", drawn	53.87
+app-run	2	3.73	1000	search: "am", settled	53.87
+app-run	2	3.73	1000	search: "amber", drawn	113.14
+app-run	2	3.73	1000	search: "amber", settled	113.14
+app-run	2	3.73	1000	search: matches every login ("mail"), drawn	115.75
+app-run	2	3.73	1000	search: matches every login ("mail"), settled	115.75
+app-run	2	3.73	1000	search: cleared, drawn	65.22
+app-run	2	3.73	1000	search: cleared, settled	81.59
+app-run	2	3.73	1000	list: every row (All), drawn	3217.73
+app-run	2	3.73	1000	list: every row (All), settled	3217.73
+app-run	2	3.73	1000	lock, drawn	369.42
+app-run	3	3.86	1000	launch: window on the screen (window server)	165.53
+app-run	3	3.86	1000	launch: home screen drawn (in process)	208.50
+app-run	3	3.86	1000	unlock 1: name entered to code shown, drawn	29.55
+app-run	3	3.86	1000	unlock 2: code answered to list shown, drawn	400.35
+app-run	3	3.86	1000	unlock 1+2	429.90
+app-run	3	3.86	1000	unlock 2: code answered to list shown, settled	867.17
+app-run	3	3.86	1000	list: open one letter (A), drawn	67.56
+app-run	3	3.86	1000	list: open one letter (A), settled	67.56
+app-run	3	3.86	1000	list: close it, drawn	44.98
+app-run	3	3.86	1000	list: close it, settled	44.98
+app-run	3	3.86	1000	search: first key ("a"), drawn	88.90
+app-run	3	3.86	1000	search: first key ("a"), settled	107.94
+app-run	3	3.86	1000	search: "am", drawn	55.97
+app-run	3	3.86	1000	search: "am", settled	55.97
+app-run	3	3.86	1000	search: "amber", drawn	121.33
+app-run	3	3.86	1000	search: "amber", settled	121.33
+app-run	3	3.86	1000	search: matches every login ("mail"), drawn	116.63
+app-run	3	3.86	1000	search: matches every login ("mail"), settled	116.63
+app-run	3	3.86	1000	search: cleared, drawn	76.75
+app-run	3	3.86	1000	search: cleared, settled	76.75
+app-run	3	3.86	1000	list: every row (All), drawn	3290.73
+app-run	3	3.86	1000	list: every row (All), settled	3563.51
+app-run	3	3.86	1000	lock, drawn	192.99
+app-run	4	3.88	1000	launch: window on the screen (window server)	191.35
+app-run	4	3.88	1000	launch: home screen drawn (in process)	241.44
+app-run	4	3.88	1000	unlock 1: name entered to code shown, drawn	30.06
+app-run	4	3.88	1000	unlock 2: code answered to list shown, drawn	402.01
+app-run	4	3.88	1000	unlock 1+2	432.07
+app-run	4	3.88	1000	unlock 2: code answered to list shown, settled	870.26
+app-run	4	3.88	1000	list: open one letter (A), drawn	73.78
+app-run	4	3.88	1000	list: open one letter (A), settled	73.78
+app-run	4	3.88	1000	list: close it, drawn	50.39
+app-run	4	3.88	1000	list: close it, settled	50.39
+app-run	4	3.88	1000	search: first key ("a"), drawn	113.35
+app-run	4	3.88	1000	search: first key ("a"), settled	113.35
+app-run	4	3.88	1000	search: "am", drawn	52.69
+app-run	4	3.88	1000	search: "am", settled	52.69
+app-run	4	3.88	1000	search: "amber", drawn	110.50
+app-run	4	3.88	1000	search: "amber", settled	110.50
+app-run	4	3.88	1000	search: matches every login ("mail"), drawn	117.18
+app-run	4	3.88	1000	search: matches every login ("mail"), settled	117.18
+app-run	4	3.88	1000	search: cleared, drawn	87.23
+app-run	4	3.88	1000	search: cleared, settled	102.47
+app-run	4	3.88	1000	list: every row (All), drawn	3275.77
+app-run	4	3.88	1000	list: every row (All), settled	3275.77
+app-run	4	3.88	1000	lock, drawn	382.27
+app-run	5	3.93	1000	launch: window on the screen (window server)	136.53
+app-run	5	3.93	1000	launch: home screen drawn (in process)	180.81
+app-run	5	3.93	1000	unlock 1: name entered to code shown, drawn	44.29
+app-run	5	3.93	1000	unlock 2: code answered to list shown, drawn	391.18
+app-run	5	3.93	1000	unlock 1+2	435.47
+app-run	5	3.93	1000	unlock 2: code answered to list shown, settled	864.03
+app-run	5	3.93	1000	list: open one letter (A), drawn	58.38
+app-run	5	3.93	1000	list: open one letter (A), settled	71.09
+app-run	5	3.93	1000	list: close it, drawn	51.03
+app-run	5	3.93	1000	list: close it, settled	51.03
+app-run	5	3.93	1000	search: first key ("a"), drawn	88.68
+app-run	5	3.93	1000	search: first key ("a"), settled	107.68
+app-run	5	3.93	1000	search: "am", drawn	53.05
+app-run	5	3.93	1000	search: "am", settled	53.05
+app-run	5	3.93	1000	search: "amber", drawn	108.08
+app-run	5	3.93	1000	search: "amber", settled	108.08
+app-run	5	3.93	1000	search: matches every login ("mail"), drawn	111.22
+app-run	5	3.93	1000	search: matches every login ("mail"), settled	111.22
+app-run	5	3.93	1000	search: cleared, drawn	76.55
+app-run	5	3.93	1000	search: cleared, settled	76.55
+app-run	5	3.93	1000	list: every row (All), drawn	3178.56
+app-run	5	3.93	1000	list: every row (All), settled	3178.56
+app-run	5	3.93	1000	lock, drawn	397.08
+app-run	1	3.85	10000	launch: window on the screen (window server)	144.75
+app-run	1	3.85	10000	launch: home screen drawn (in process)	195.93
+app-run	1	3.85	10000	unlock 1: name entered to code shown, drawn	112.32
+app-run	1	3.85	10000	unlock 2: code answered to list shown, drawn	2529.47
+app-run	1	3.85	10000	unlock 1+2	2641.79
+app-run	1	3.85	10000	unlock 2: code answered to list shown, settled	2912.04
+app-run	1	3.85	10000	list: open one letter (A), drawn	2444.62
+app-run	1	3.85	10000	list: open one letter (A), settled	2444.62
+app-run	1	3.85	10000	list: close it, drawn	400.75
+app-run	1	3.85	10000	list: close it, settled	400.75
+app-run	1	3.85	10000	search: first key ("a"), drawn	142.95
+app-run	1	3.85	10000	search: first key ("a"), settled	166.88
+app-run	1	3.85	10000	search: "am", drawn	71.35
+app-run	1	3.85	10000	search: "am", settled	71.35
+app-run	1	3.85	10000	search: "amber", drawn	136.68
+app-run	1	3.85	10000	search: "amber", settled	136.68
+app-run	1	3.85	10000	search: matches every login ("mail"), drawn	141.82
+app-run	1	3.85	10000	search: matches every login ("mail"), settled	141.82
+app-run	1	3.85	10000	search: cleared, drawn	111.79
+app-run	1	3.85	10000	search: cleared, settled	111.79
+app-run	1	3.85	10000	lock, drawn	77.30
+app-run	2	3.94	10000	launch: window on the screen (window server)	200.83
+app-run	2	3.94	10000	launch: home screen drawn (in process)	204.45
+app-run	2	3.94	10000	unlock 1: name entered to code shown, drawn	108.83
+app-run	2	3.94	10000	unlock 2: code answered to list shown, drawn	2370.35
+app-run	2	3.94	10000	unlock 1+2	2479.18
+app-run	2	3.94	10000	unlock 2: code answered to list shown, settled	2803.96
+app-run	2	3.94	10000	list: open one letter (A), drawn	685.70
+app-run	2	3.94	10000	list: open one letter (A), settled	957.72
+app-run	2	3.94	10000	list: close it, drawn	329.44
+app-run	2	3.94	10000	list: close it, settled	362.90
+app-run	2	3.94	10000	search: first key ("a"), drawn	127.35
+app-run	2	3.94	10000	search: first key ("a"), settled	127.35
+app-run	2	3.94	10000	search: "am", drawn	65.55
+app-run	2	3.94	10000	search: "am", settled	65.55
+app-run	2	3.94	10000	search: "amber", drawn	137.66
+app-run	2	3.94	10000	search: "amber", settled	137.66
+app-run	2	3.94	10000	search: matches every login ("mail"), drawn	138.07
+app-run	2	3.94	10000	search: matches every login ("mail"), settled	138.07
+app-run	2	3.94	10000	search: cleared, drawn	93.10
+app-run	2	3.94	10000	search: cleared, settled	107.48
+app-run	2	3.94	10000	lock, drawn	64.39
+app-run	3	3.64	10000	launch: window on the screen (window server)	144.63
+app-run	3	3.64	10000	launch: home screen drawn (in process)	181.85
+app-run	3	3.64	10000	unlock 1: name entered to code shown, drawn	109.40
+app-run	3	3.64	10000	unlock 2: code answered to list shown, drawn	2460.09
+app-run	3	3.64	10000	unlock 1+2	2569.49
+app-run	3	3.64	10000	unlock 2: code answered to list shown, settled	2838.82
+app-run	3	3.64	10000	list: open one letter (A), drawn	1074.54
+app-run	3	3.64	10000	list: open one letter (A), settled	1074.54
+app-run	3	3.64	10000	list: close it, drawn	372.90
+app-run	3	3.64	10000	list: close it, settled	372.90
+app-run	3	3.64	10000	search: first key ("a"), drawn	125.95
+app-run	3	3.64	10000	search: first key ("a"), settled	125.95
+app-run	3	3.64	10000	search: "am", drawn	75.25
+app-run	3	3.64	10000	search: "am", settled	75.25
+app-run	3	3.64	10000	search: "amber", drawn	109.81
+app-run	3	3.64	10000	search: "amber", settled	129.07
+app-run	3	3.64	10000	search: matches every login ("mail"), drawn	121.56
+app-run	3	3.64	10000	search: matches every login ("mail"), settled	144.43
+app-run	3	3.64	10000	search: cleared, drawn	91.73
+app-run	3	3.64	10000	search: cleared, settled	107.37
+app-run	3	3.64	10000	lock, drawn	64.87
+app-run	4	3.77	10000	launch: window on the screen (window server)	153.34
+app-run	4	3.77	10000	launch: home screen drawn (in process)	192.28
+app-run	4	3.77	10000	unlock 1: name entered to code shown, drawn	109.49
+app-run	4	3.77	10000	unlock 2: code answered to list shown, drawn	2458.39
+app-run	4	3.77	10000	unlock 1+2	2567.88
+app-run	4	3.77	10000	unlock 2: code answered to list shown, settled	2813.02
+app-run	4	3.77	10000	list: open one letter (A), drawn	1051.51
+app-run	4	3.77	10000	list: open one letter (A), settled	1069.37
+app-run	4	3.77	10000	list: close it, drawn	328.60
+app-run	4	3.77	10000	list: close it, settled	363.36
+app-run	4	3.77	10000	search: first key ("a"), drawn	130.40
+app-run	4	3.77	10000	search: first key ("a"), settled	130.40
+app-run	4	3.77	10000	search: "am", drawn	69.62
+app-run	4	3.77	10000	search: "am", settled	69.62
+app-run	4	3.77	10000	search: "amber", drawn	108.60
+app-run	4	3.77	10000	search: "amber", settled	129.59
+app-run	4	3.77	10000	search: matches every login ("mail"), drawn	133.86
+app-run	4	3.77	10000	search: matches every login ("mail"), settled	133.86
+app-run	4	3.77	10000	search: cleared, drawn	105.62
+app-run	4	3.77	10000	search: cleared, settled	105.62
+app-run	4	3.77	10000	lock, drawn	66.91
+app-run	5	3.88	10000	launch: window on the screen (window server)	138.71
+app-run	5	3.88	10000	launch: home screen drawn (in process)	185.72
+app-run	5	3.88	10000	unlock 1: name entered to code shown, drawn	108.85
+app-run	5	3.88	10000	unlock 2: code answered to list shown, drawn	2459.07
+app-run	5	3.88	10000	unlock 1+2	2567.92
+app-run	5	3.88	10000	unlock 2: code answered to list shown, settled	2836.80
+app-run	5	3.88	10000	list: open one letter (A), drawn	979.72
+app-run	5	3.88	10000	list: open one letter (A), settled	979.72
+app-run	5	3.88	10000	list: close it, drawn	376.80
+app-run	5	3.88	10000	list: close it, settled	376.80
+app-run	5	3.88	10000	search: first key ("a"), drawn	127.31
+app-run	5	3.88	10000	search: first key ("a"), settled	127.31
+app-run	5	3.88	10000	search: "am", drawn	98.32
+app-run	5	3.88	10000	search: "am", settled	98.32
+app-run	5	3.88	10000	search: "amber", drawn	132.24
+app-run	5	3.88	10000	search: "amber", settled	132.24
+app-run	5	3.88	10000	search: matches every login ("mail"), drawn	141.14
+app-run	5	3.88	10000	search: matches every login ("mail"), settled	141.14
+app-run	5	3.88	10000	search: cleared, drawn	109.46
+app-run	5	3.88	10000	search: cleared, settled	109.46
+app-run	5	3.88	10000	lock, drawn	31.19
+core	1	3.91	1000	core: save all logins at once	536.02
+core	1	3.91	1000	core: unlock, both devices, code to both lists held	451.22
+core	1	3.91	1000	core: read the whole vault (reconcile)	9.02
+core	1	3.91	1000	list: built and first shown, core	0.70
+core	1	3.91	1000	list: built and first shown, Swift	2.45
+core	1	3.91	1000	search "a", core	0.04
+core	1	3.91	1000	search "a", Swift	1.93
+core	1	3.91	1000	search "amber", core	0.01
+core	1	3.91	1000	search "amber", Swift	1.52
+core	1	3.91	1000	search "mail", core	0.07
+core	1	3.91	1000	search "mail", Swift	2.23
+core	2	3.91	1000	core: save all logins at once	544.34
+core	2	3.91	1000	core: unlock, both devices, code to both lists held	443.55
+core	2	3.91	1000	core: read the whole vault (reconcile)	8.56
+core	2	3.91	1000	list: built and first shown, core	0.69
+core	2	3.91	1000	list: built and first shown, Swift	3.08
+core	2	3.91	1000	search "a", core	0.04
+core	2	3.91	1000	search "a", Swift	1.89
+core	2	3.91	1000	search "amber", core	0.01
+core	2	3.91	1000	search "amber", Swift	1.43
+core	2	3.91	1000	search "mail", core	0.07
+core	2	3.91	1000	search "mail", Swift	1.99
+core	3	3.96	1000	core: save all logins at once	543.06
+core	3	3.96	1000	core: unlock, both devices, code to both lists held	455.58
+core	3	3.96	1000	core: read the whole vault (reconcile)	8.80
+core	3	3.96	1000	list: built and first shown, core	0.71
+core	3	3.96	1000	list: built and first shown, Swift	3.40
+core	3	3.96	1000	search "a", core	0.04
+core	3	3.96	1000	search "a", Swift	1.96
+core	3	3.96	1000	search "amber", core	0.01
+core	3	3.96	1000	search "amber", Swift	1.40
+core	3	3.96	1000	search "mail", core	0.07
+core	3	3.96	1000	search "mail", Swift	2.03
+core	4	3.96	1000	core: save all logins at once	538.69
+core	4	3.96	1000	core: unlock, both devices, code to both lists held	448.55
+core	4	3.96	1000	core: read the whole vault (reconcile)	4.72
+core	4	3.96	1000	list: built and first shown, core	0.70
+core	4	3.96	1000	list: built and first shown, Swift	3.06
+core	4	3.96	1000	search "a", core	0.04
+core	4	3.96	1000	search "a", Swift	1.90
+core	4	3.96	1000	search "amber", core	0.01
+core	4	3.96	1000	search "amber", Swift	1.49
+core	4	3.96	1000	search "mail", core	0.06
+core	4	3.96	1000	search "mail", Swift	1.90
+core	5	3.88	1000	core: save all logins at once	542.40
+core	5	3.88	1000	core: unlock, both devices, code to both lists held	440.43
+core	5	3.88	1000	core: read the whole vault (reconcile)	8.04
+core	5	3.88	1000	list: built and first shown, core	0.71
+core	5	3.88	1000	list: built and first shown, Swift	2.35
+core	5	3.88	1000	search "a", core	0.04
+core	5	3.88	1000	search "a", Swift	1.87
+core	5	3.88	1000	search "amber", core	0.01
+core	5	3.88	1000	search "amber", Swift	1.46
+core	5	3.88	1000	search "mail", core	0.05
+core	5	3.88	1000	search "mail", Swift	1.97
+core	1	3.88	10000	core: save all logins at once	4600.90
+core	1	3.88	10000	core: unlock, both devices, code to both lists held	4365.00
+core	1	3.88	10000	core: read the whole vault (reconcile)	113.20
+core	1	3.88	10000	list: built and first shown, core	8.49
+core	1	3.88	10000	list: built and first shown, Swift	33.57
+core	1	3.88	10000	search "a", core	0.46
+core	1	3.88	10000	search "a", Swift	17.47
+core	1	3.88	10000	search "amber", core	0.07
+core	1	3.88	10000	search "amber", Swift	16.80
+core	1	3.88	10000	search "mail", core	0.68
+core	1	3.88	10000	search "mail", Swift	23.34
+core	2	3.58	10000	core: save all logins at once	4556.20
+core	2	3.58	10000	core: unlock, both devices, code to both lists held	4349.32
+core	2	3.58	10000	core: read the whole vault (reconcile)	111.45
+core	2	3.58	10000	list: built and first shown, core	8.45
+core	2	3.58	10000	list: built and first shown, Swift	33.07
+core	2	3.58	10000	search "a", core	0.52
+core	2	3.58	10000	search "a", Swift	17.62
+core	2	3.58	10000	search "amber", core	0.08
+core	2	3.58	10000	search "amber", Swift	16.16
+core	2	3.58	10000	search "mail", core	0.72
+core	2	3.58	10000	search "mail", Swift	24.70
+core	3	3.66	10000	core: save all logins at once	4584.32
+core	3	3.66	10000	core: unlock, both devices, code to both lists held	4407.97
+core	3	3.66	10000	core: read the whole vault (reconcile)	134.18
+core	3	3.66	10000	list: built and first shown, core	9.16
+core	3	3.66	10000	list: built and first shown, Swift	35.14
+core	3	3.66	10000	search "a", core	0.49
+core	3	3.66	10000	search "a", Swift	17.54
+core	3	3.66	10000	search "amber", core	0.08
+core	3	3.66	10000	search "amber", Swift	16.83
+core	3	3.66	10000	search "mail", core	0.72
+core	3	3.66	10000	search "mail", Swift	22.77
+core	4	3.37	10000	core: save all logins at once	4527.58
+core	4	3.37	10000	core: unlock, both devices, code to both lists held	4387.12
+core	4	3.37	10000	core: read the whole vault (reconcile)	108.88
+core	4	3.37	10000	list: built and first shown, core	8.41
+core	4	3.37	10000	list: built and first shown, Swift	33.95
+core	4	3.37	10000	search "a", core	0.46
+core	4	3.37	10000	search "a", Swift	17.99
+core	4	3.37	10000	search "amber", core	0.08
+core	4	3.37	10000	search "amber", Swift	16.16
+core	4	3.37	10000	search "mail", core	0.72
+core	4	3.37	10000	search "mail", Swift	22.98
+core	5	3.74	10000	core: save all logins at once	4546.14
+core	5	3.74	10000	core: unlock, both devices, code to both lists held	4403.85
+core	5	3.74	10000	core: read the whole vault (reconcile)	108.17
+core	5	3.74	10000	list: built and first shown, core	8.30
+core	5	3.74	10000	list: built and first shown, Swift	33.49
+core	5	3.74	10000	search "a", core	0.53
+core	5	3.74	10000	search "a", Swift	18.51
+core	5	3.74	10000	search "amber", core	0.08
+core	5	3.74	10000	search "amber", Swift	15.20
+core	5	3.74	10000	search "mail", core	0.73
+core	5	3.74	10000	search "mail", Swift	22.64
+bonjour	1	2.97	1000	Bonjour: host starts to linked	910.82
+bonjour	1	2.97	1000	Bonjour: host starts to all logins on the other device	2956.82
+bonjour	1	2.97	1000	Bonjour: one save to the other device, link open	158.49
+bonjour	2	3.07	1000	Bonjour: host starts to linked	985.42
+bonjour	2	3.07	1000	Bonjour: host starts to all logins on the other device	3040.05
+bonjour	2	3.07	1000	Bonjour: one save to the other device, link open	161.70
+bonjour	3	2.67	1000	Bonjour: host starts to linked	1006.05
+bonjour	3	2.67	1000	Bonjour: host starts to all logins on the other device	3082.64
+bonjour	3	2.67	1000	Bonjour: one save to the other device, link open	156.31
+bonjour	4	2.70	1000	Bonjour: host starts to linked	1063.50
+bonjour	4	2.70	1000	Bonjour: host starts to all logins on the other device	1354.04
+bonjour	4	2.70	1000	Bonjour: one save to the other device, link open	160.68
+bonjour	5	2.48	1000	Bonjour: host starts to linked	1028.12
+bonjour	5	2.48	1000	Bonjour: host starts to all logins on the other device	1316.45
+bonjour	5	2.48	1000	Bonjour: one save to the other device, link open	158.43
+bonjour	1	2.49	10000	Bonjour: host starts to linked	992.64
+bonjour	1	2.49	10000	Bonjour: host starts to all logins on the other device	7912.33
+bonjour	1	2.49	10000	Bonjour: one save to the other device, link open	745.15
+bonjour	2	2.38	10000	Bonjour: host starts to linked	1051.70
+bonjour	2	2.38	10000	Bonjour: host starts to all logins on the other device	8460.67
+bonjour	2	2.38	10000	Bonjour: one save to the other device, link open	748.38
+bonjour	3	2.27	10000	Bonjour: host starts to linked	1005.50
+bonjour	3	2.27	10000	Bonjour: host starts to all logins on the other device	8368.20
+bonjour	3	2.27	10000	Bonjour: one save to the other device, link open	751.96
+bonjour	4	2.61	10000	Bonjour: host starts to linked	1017.99
+bonjour	4	2.61	10000	Bonjour: host starts to all logins on the other device	8249.18
+bonjour	4	2.61	10000	Bonjour: one save to the other device, link open	741.48
+bonjour	5	2.54	10000	Bonjour: host starts to linked	1018.92
+bonjour	5	2.54	10000	Bonjour: host starts to all logins on the other device	8311.51
+bonjour	5	2.54	10000	Bonjour: one save to the other device, link open	744.71
+tailcat-blood-direct	1	2.46	1000	tailcat: a device's node started, first time	11.06
+tailcat-blood-direct	1	2.46	1000	tailcat: the other device's	0.97
+tailcat-blood-direct	1	2.46	1000	tailcat: host starts to linked	42.34
+tailcat-blood-direct	1	2.46	1000	tailcat: host starts to all logins on the other device	384.18
+tailcat-blood-direct	1	2.46	1000	tailcat: one save to the other device, link open	144.08
+tailcat-blood-relay	1	2.35	1000	tailcat: a device's node started, first time	8.19
+tailcat-blood-relay	1	2.35	1000	tailcat: the other device's	1.03
+tailcat-blood-relay	1	2.35	1000	tailcat: host starts to linked	44.73
+tailcat-blood-relay	1	2.35	1000	tailcat: host starts to all logins on the other device	2070.38
+tailcat-blood-relay	1	2.35	1000	tailcat: one save to the other device, link open	157.16
+tailcat-go-direct	1	2.16	1000	tailcat: a device's node started, first time	12.64
+tailcat-go-direct	1	2.16	1000	tailcat: the other device's	1.91
+tailcat-go-direct	1	2.16	1000	tailcat: host starts to linked	47.69
+tailcat-go-direct	1	2.16	1000	tailcat: host starts to all logins on the other device	389.83
+tailcat-go-direct	1	2.16	1000	tailcat: one save to the other device, link open	163.99
+tailcat-go-relay	1	2.29	1000	tailcat: a device's node started, first time	9.23
+tailcat-go-relay	1	2.29	1000	tailcat: the other device's	1.77
+tailcat-go-relay	1	2.29	1000	tailcat: host starts to linked	44.87
+tailcat-go-relay	1	2.29	1000	tailcat: host starts to all logins on the other device	386.22
+tailcat-go-relay	1	2.29	1000	tailcat: one save to the other device, link open	157.84
+tailcat-blood-direct	2	2.83	1000	tailcat: a device's node started, first time	9.08
+tailcat-blood-direct	2	2.83	1000	tailcat: the other device's	1.06
+tailcat-blood-direct	2	2.83	1000	tailcat: host starts to linked	49.20
+tailcat-blood-direct	2	2.83	1000	tailcat: host starts to all logins on the other device	400.84
+tailcat-blood-direct	2	2.83	1000	tailcat: one save to the other device, link open	166.21
+tailcat-blood-relay	2	2.68	1000	tailcat: a device's node started, first time	8.89
+tailcat-blood-relay	2	2.68	1000	tailcat: the other device's	1.11
+tailcat-blood-relay	2	2.68	1000	tailcat: host starts to linked	44.11
+tailcat-blood-relay	2	2.68	1000	tailcat: host starts to all logins on the other device	381.37
+tailcat-blood-relay	2	2.68	1000	tailcat: one save to the other device, link open	161.09
+tailcat-go-direct	2	2.47	1000	tailcat: a device's node started, first time	9.14
+tailcat-go-direct	2	2.47	1000	tailcat: the other device's	1.66
+tailcat-go-direct	2	2.47	1000	tailcat: host starts to linked	41.58
+tailcat-go-direct	2	2.47	1000	tailcat: host starts to all logins on the other device	2072.21
+tailcat-go-direct	2	2.47	1000	tailcat: one save to the other device, link open	164.58
+tailcat-go-relay	2	2.89	1000	tailcat: a device's node started, first time	9.17
+tailcat-go-relay	2	2.89	1000	tailcat: the other device's	2.13
+tailcat-go-relay	2	2.89	1000	tailcat: host starts to linked	44.53
+tailcat-go-relay	2	2.89	1000	tailcat: host starts to all logins on the other device	2080.65
+tailcat-go-relay	2	2.89	1000	tailcat: one save to the other device, link open	161.33
+tailcat-blood-direct	3	2.90	1000	tailcat: a device's node started, first time	8.59
+tailcat-blood-direct	3	2.90	1000	tailcat: the other device's	1.08
+tailcat-blood-direct	3	2.90	1000	tailcat: host starts to linked	43.34
+tailcat-blood-direct	3	2.90	1000	tailcat: host starts to all logins on the other device	3075.73
+tailcat-blood-direct	3	2.90	1000	tailcat: one save to the other device, link open	161.97
+tailcat-blood-relay	3	2.69	1000	tailcat: a device's node started, first time	8.50
+tailcat-blood-relay	3	2.69	1000	tailcat: the other device's	1.15
+tailcat-blood-relay	3	2.69	1000	tailcat: host starts to linked	40.93
+tailcat-blood-relay	3	2.69	1000	tailcat: host starts to all logins on the other device	379.13
+tailcat-blood-relay	3	2.69	1000	tailcat: one save to the other device, link open	165.68
+tailcat-go-direct	3	2.63	1000	tailcat: a device's node started, first time	9.07
+tailcat-go-direct	3	2.63	1000	tailcat: the other device's	1.88
+tailcat-go-direct	3	2.63	1000	tailcat: host starts to linked	47.98
+tailcat-go-direct	3	2.63	1000	tailcat: host starts to all logins on the other device	386.54
+tailcat-go-direct	3	2.63	1000	tailcat: one save to the other device, link open	167.89
+tailcat-go-relay	3	2.58	1000	tailcat: a device's node started, first time	8.92
+tailcat-go-relay	3	2.58	1000	tailcat: the other device's	1.76
+tailcat-go-relay	3	2.58	1000	tailcat: host starts to linked	48.34
+tailcat-go-relay	3	2.58	1000	tailcat: host starts to all logins on the other device	389.70
+tailcat-go-relay	3	2.58	1000	tailcat: one save to the other device, link open	167.32
+tailcat-blood-direct	4	2.69	1000	tailcat: a device's node started, first time	8.52
+tailcat-blood-direct	4	2.69	1000	tailcat: the other device's	1.02
+tailcat-blood-direct	4	2.69	1000	tailcat: host starts to linked	45.47
+tailcat-blood-direct	4	2.69	1000	tailcat: host starts to all logins on the other device	382.70
+tailcat-blood-direct	4	2.69	1000	tailcat: one save to the other device, link open	164.68
+tailcat-blood-relay	4	2.56	1000	tailcat: a device's node started, first time	8.60
+tailcat-blood-relay	4	2.56	1000	tailcat: the other device's	1.06
+tailcat-blood-relay	4	2.56	1000	tailcat: host starts to linked	59.44
+tailcat-blood-relay	4	2.56	1000	tailcat: host starts to all logins on the other device	2080.28
+tailcat-blood-relay	4	2.56	1000	tailcat: one save to the other device, link open	163.54
+tailcat-go-direct	4	2.35	1000	tailcat: a device's node started, first time	9.13
+tailcat-go-direct	4	2.35	1000	tailcat: the other device's	1.62
+tailcat-go-direct	4	2.35	1000	tailcat: host starts to linked	46.46
+tailcat-go-direct	4	2.35	1000	tailcat: host starts to all logins on the other device	385.85
+tailcat-go-direct	4	2.35	1000	tailcat: one save to the other device, link open	166.91
+tailcat-go-relay	4	2.85	1000	tailcat: a device's node started, first time	10.13
+tailcat-go-relay	4	2.85	1000	tailcat: the other device's	2.28
+tailcat-go-relay	4	2.85	1000	tailcat: host starts to linked	47.49
+tailcat-go-relay	4	2.85	1000	tailcat: host starts to all logins on the other device	389.28
+tailcat-go-relay	4	2.85	1000	tailcat: one save to the other device, link open	161.88
+tailcat-blood-direct	5	3.02	1000	tailcat: a device's node started, first time	9.35
+tailcat-blood-direct	5	3.02	1000	tailcat: the other device's	1.20
+tailcat-blood-direct	5	3.02	1000	tailcat: host starts to linked	45.06
+tailcat-blood-direct	5	3.02	1000	tailcat: host starts to all logins on the other device	386.82
+tailcat-blood-direct	5	3.02	1000	tailcat: one save to the other device, link open	163.28
+tailcat-blood-relay	5	2.78	1000	tailcat: a device's node started, first time	9.71
+tailcat-blood-relay	5	2.78	1000	tailcat: the other device's	1.13
+tailcat-blood-relay	5	2.78	1000	tailcat: host starts to linked	48.14
+tailcat-blood-relay	5	2.78	1000	tailcat: host starts to all logins on the other device	3080.45
+tailcat-blood-relay	5	2.78	1000	tailcat: one save to the other device, link open	166.42
+tailcat-go-direct	5	2.63	1000	tailcat: a device's node started, first time	9.17
+tailcat-go-direct	5	2.63	1000	tailcat: the other device's	2.09
+tailcat-go-direct	5	2.63	1000	tailcat: host starts to linked	42.88
+tailcat-go-direct	5	2.63	1000	tailcat: host starts to all logins on the other device	377.85
+tailcat-go-direct	5	2.63	1000	tailcat: one save to the other device, link open	158.74
+tailcat-go-relay	5	2.45	1000	tailcat: a device's node started, first time	9.22
+tailcat-go-relay	5	2.45	1000	tailcat: the other device's	1.73
+tailcat-go-relay	5	2.45	1000	tailcat: host starts to linked	42.61
+tailcat-go-relay	5	2.45	1000	tailcat: host starts to all logins on the other device	2074.17
+tailcat-go-relay	5	2.45	1000	tailcat: one save to the other device, link open	157.42
+tailcat-blood-direct	1	2.49	10000	tailcat: a device's node started, first time	8.25
+tailcat-blood-direct	1	2.49	10000	tailcat: the other device's	1.20
+tailcat-blood-direct	1	2.49	10000	tailcat: host starts to linked	213.60
+tailcat-blood-direct	1	2.49	10000	tailcat: host starts to all logins on the other device	7483.12
+tailcat-blood-direct	1	2.49	10000	tailcat: one save to the other device, link open	763.25
+tailcat-blood-relay	1	2.64	10000	tailcat: a device's node started, first time	9.00
+tailcat-blood-relay	1	2.64	10000	tailcat: the other device's	1.07
+tailcat-blood-relay	1	2.64	10000	tailcat: host starts to linked	216.02
+tailcat-blood-relay	1	2.64	10000	tailcat: host starts to all logins on the other device	7489.63
+tailcat-blood-relay	1	2.64	10000	tailcat: one save to the other device, link open	770.27
+tailcat-go-direct	1	3.80	10000	tailcat: a device's node started, first time	10.50
+tailcat-go-direct	1	3.80	10000	tailcat: the other device's	2.01
+tailcat-go-direct	1	3.80	10000	tailcat: host starts to linked	224.10
+tailcat-go-direct	1	3.80	10000	tailcat: host starts to all logins on the other device	7822.55
+tailcat-go-direct	1	3.80	10000	tailcat: one save to the other device, link open	755.41
+tailcat-go-relay	1	3.65	10000	tailcat: a device's node started, first time	9.32
+tailcat-go-relay	1	3.65	10000	tailcat: the other device's	2.08
+tailcat-go-relay	1	3.65	10000	tailcat: host starts to linked	211.92
+tailcat-go-relay	1	3.65	10000	tailcat: host starts to all logins on the other device	7485.40
+tailcat-go-relay	1	3.65	10000	tailcat: one save to the other device, link open	768.00
+tailcat-blood-direct	2	3.94	10000	tailcat: a device's node started, first time	8.54
+tailcat-blood-direct	2	3.94	10000	tailcat: the other device's	1.03
+tailcat-blood-direct	2	3.94	10000	tailcat: host starts to linked	206.99
+tailcat-blood-direct	2	3.94	10000	tailcat: host starts to all logins on the other device	7377.24
+tailcat-blood-direct	2	3.94	10000	tailcat: one save to the other device, link open	751.03
+tailcat-blood-relay	2	3.69	10000	tailcat: a device's node started, first time	8.64
+tailcat-blood-relay	2	3.69	10000	tailcat: the other device's	1.12
+tailcat-blood-relay	2	3.69	10000	tailcat: host starts to linked	213.02
+tailcat-blood-relay	2	3.69	10000	tailcat: host starts to all logins on the other device	7364.73
+tailcat-blood-relay	2	3.69	10000	tailcat: one save to the other device, link open	761.22
+tailcat-go-direct	2	3.49	10000	tailcat: a device's node started, first time	9.49
+tailcat-go-direct	2	3.49	10000	tailcat: the other device's	1.75
+tailcat-go-direct	2	3.49	10000	tailcat: host starts to linked	217.02
+tailcat-go-direct	2	3.49	10000	tailcat: host starts to all logins on the other device	7740.45
+tailcat-go-direct	2	3.49	10000	tailcat: one save to the other device, link open	790.46
+tailcat-go-relay	2	3.88	10000	tailcat: a device's node started, first time	9.55
+tailcat-go-relay	2	3.88	10000	tailcat: the other device's	1.67
+tailcat-go-relay	2	3.88	10000	tailcat: host starts to linked	208.57
+tailcat-go-relay	2	3.88	10000	tailcat: host starts to all logins on the other device	7465.81
+tailcat-go-relay	2	3.88	10000	tailcat: one save to the other device, link open	766.86
+tailcat-blood-direct	3	3.40	10000	tailcat: a device's node started, first time	8.59
+tailcat-blood-direct	3	3.40	10000	tailcat: the other device's	1.07
+tailcat-blood-direct	3	3.40	10000	tailcat: host starts to linked	218.50
+tailcat-blood-direct	3	3.40	10000	tailcat: host starts to all logins on the other device	7349.39
+tailcat-blood-direct	3	3.40	10000	tailcat: one save to the other device, link open	751.86
+tailcat-blood-relay	3	2.99	10000	tailcat: a device's node started, first time	9.05
+tailcat-blood-relay	3	2.99	10000	tailcat: the other device's	1.02
+tailcat-blood-relay	3	2.99	10000	tailcat: host starts to linked	226.50
+tailcat-blood-relay	3	2.99	10000	tailcat: host starts to all logins on the other device	7455.25
+tailcat-blood-relay	3	2.99	10000	tailcat: one save to the other device, link open	758.78
+tailcat-go-direct	3	2.80	10000	tailcat: a device's node started, first time	9.22
+tailcat-go-direct	3	2.80	10000	tailcat: the other device's	1.60
+tailcat-go-direct	3	2.80	10000	tailcat: host starts to linked	214.68
+tailcat-go-direct	3	2.80	10000	tailcat: host starts to all logins on the other device	7578.70
+tailcat-go-direct	3	2.80	10000	tailcat: one save to the other device, link open	761.51
+tailcat-go-relay	3	3.29	10000	tailcat: a device's node started, first time	9.52
+tailcat-go-relay	3	3.29	10000	tailcat: the other device's	2.08
+tailcat-go-relay	3	3.29	10000	tailcat: host starts to linked	217.81
+tailcat-go-relay	3	3.29	10000	tailcat: host starts to all logins on the other device	7447.12
+tailcat-go-relay	3	3.29	10000	tailcat: one save to the other device, link open	764.49
+tailcat-blood-direct	4	3.07	10000	tailcat: a device's node started, first time	8.70
+tailcat-blood-direct	4	3.07	10000	tailcat: the other device's	1.01
+tailcat-blood-direct	4	3.07	10000	tailcat: host starts to linked	208.39
+tailcat-blood-direct	4	3.07	10000	tailcat: host starts to all logins on the other device	7421.95
+tailcat-blood-direct	4	3.07	10000	tailcat: one save to the other device, link open	761.17
+tailcat-blood-relay	4	3.31	10000	tailcat: a device's node started, first time	8.84
+tailcat-blood-relay	4	3.31	10000	tailcat: the other device's	1.06
+tailcat-blood-relay	4	3.31	10000	tailcat: host starts to linked	212.18
+tailcat-blood-relay	4	3.31	10000	tailcat: host starts to all logins on the other device	7450.02
+tailcat-blood-relay	4	3.31	10000	tailcat: one save to the other device, link open	767.74
+tailcat-go-direct	4	3.36	10000	tailcat: a device's node started, first time	9.57
+tailcat-go-direct	4	3.36	10000	tailcat: the other device's	2.14
+tailcat-go-direct	4	3.36	10000	tailcat: host starts to linked	217.26
+tailcat-go-direct	4	3.36	10000	tailcat: host starts to all logins on the other device	7478.53
+tailcat-go-direct	4	3.36	10000	tailcat: one save to the other device, link open	764.53
+tailcat-go-relay	4	3.23	10000	tailcat: a device's node started, first time	9.87
+tailcat-go-relay	4	3.23	10000	tailcat: the other device's	1.80
+tailcat-go-relay	4	3.23	10000	tailcat: host starts to linked	214.32
+tailcat-go-relay	4	3.23	10000	tailcat: host starts to all logins on the other device	7547.73
+tailcat-go-relay	4	3.23	10000	tailcat: one save to the other device, link open	774.49
+tailcat-blood-direct	5	2.91	10000	tailcat: a device's node started, first time	8.78
+tailcat-blood-direct	5	2.91	10000	tailcat: the other device's	1.04
+tailcat-blood-direct	5	2.91	10000	tailcat: host starts to linked	203.27
+tailcat-blood-direct	5	2.91	10000	tailcat: host starts to all logins on the other device	7396.55
+tailcat-blood-direct	5	2.91	10000	tailcat: one save to the other device, link open	765.09
+tailcat-blood-relay	5	2.90	10000	tailcat: a device's node started, first time	8.42
+tailcat-blood-relay	5	2.90	10000	tailcat: the other device's	1.07
+tailcat-blood-relay	5	2.90	10000	tailcat: host starts to linked	211.29
+tailcat-blood-relay	5	2.90	10000	tailcat: host starts to all logins on the other device	7402.24
+tailcat-blood-relay	5	2.90	10000	tailcat: one save to the other device, link open	748.53
+tailcat-go-direct	5	3.16	10000	tailcat: a device's node started, first time	9.42
+tailcat-go-direct	5	3.16	10000	tailcat: the other device's	1.54
+tailcat-go-direct	5	3.16	10000	tailcat: host starts to linked	212.56
+tailcat-go-direct	5	3.16	10000	tailcat: host starts to all logins on the other device	7473.07
+tailcat-go-direct	5	3.16	10000	tailcat: one save to the other device, link open	764.93
+tailcat-go-relay	5	3.14	10000	tailcat: a device's node started, first time	9.76
+tailcat-go-relay	5	3.14	10000	tailcat: the other device's	2.21
+tailcat-go-relay	5	3.14	10000	tailcat: host starts to linked	215.88
+tailcat-go-relay	5	3.14	10000	tailcat: host starts to all logins on the other device	7481.74
+tailcat-go-relay	5	3.14	10000	tailcat: one save to the other device, link open	750.56
+app-run	1	3.73	1000	launch: window on the screen (window server)	159.63
+app-run	1	3.73	1000	launch: home screen drawn (in process)	200.08
+app-run	1	3.73	1000	unlock 1: name entered to code shown, drawn	54.22
+app-run	1	3.73	1000	unlock 2: code answered to list shown, drawn	404.79
+app-run	1	3.73	1000	unlock 1+2	459.02
+app-run	1	3.73	1000	unlock 2: code answered to list shown, settled	869.66
+app-run	1	3.73	1000	list: open one letter (A), drawn	60.75
+app-run	1	3.73	1000	list: open one letter (A), settled	73.54
+app-run	1	3.73	1000	list: close it, drawn	42.08
+app-run	1	3.73	1000	list: close it, settled	51.13
+app-run	1	3.73	1000	search: first key ("a"), drawn	127.14
+app-run	1	3.73	1000	search: first key ("a"), settled	127.14
+app-run	1	3.73	1000	search: "am", drawn	73.99
+app-run	1	3.73	1000	search: "am", settled	73.99
+app-run	1	3.73	1000	search: "amber", drawn	128.87
+app-run	1	3.73	1000	search: "amber", settled	128.87
+app-run	1	3.73	1000	search: matches every login ("mail"), drawn	120.39
+app-run	1	3.73	1000	search: matches every login ("mail"), settled	120.39
+app-run	1	3.73	1000	search: cleared, drawn	98.58
+app-run	1	3.73	1000	search: cleared, settled	98.58
+app-run	1	3.73	1000	list: every row (All), drawn	2998.98
+app-run	1	3.73	1000	list: every row (All), settled	2998.98
+app-run	1	3.73	1000	lock, drawn	425.24
+app-run	1	3.83	10000	launch: window on the screen (window server)	168.31
+app-run	1	3.83	10000	launch: home screen drawn (in process)	211.15
+app-run	1	3.83	10000	unlock 1: name entered to code shown, drawn	135.56
+app-run	1	3.83	10000	unlock 2: code answered to list shown, drawn	2260.04
+app-run	1	3.83	10000	unlock 1+2	2395.61
+app-run	1	3.83	10000	unlock 2: code answered to list shown, settled	2720.55
+app-run	1	3.83	10000	list: open one letter (A), drawn	932.54
+app-run	1	3.83	10000	list: open one letter (A), settled	932.54
+app-run	1	3.83	10000	list: close it, drawn	328.74
+app-run	1	3.83	10000	list: close it, settled	351.91
+app-run	1	3.83	10000	search: first key ("a"), drawn	165.44
+app-run	1	3.83	10000	search: first key ("a"), settled	165.44
+app-run	1	3.83	10000	search: "am", drawn	99.19
+app-run	1	3.83	10000	search: "am", settled	99.19
+app-run	1	3.83	10000	search: "amber", drawn	133.00
+app-run	1	3.83	10000	search: "amber", settled	149.46
+app-run	1	3.83	10000	search: matches every login ("mail"), drawn	145.71
+app-run	1	3.83	10000	search: matches every login ("mail"), settled	145.71
+app-run	1	3.83	10000	search: cleared, drawn	101.95
+app-run	1	3.83	10000	search: cleared, settled	114.23
+app-run	1	3.83	10000	lock, drawn	61.15
+app-run	1	3.29	1000	launch: window on the screen (window server)	152.11
+app-run	1	3.29	1000	launch: home screen drawn (in process)	192.30
+app-run	1	3.29	1000	unlock 1: name entered to code shown, drawn	51.72
+app-run	1	3.29	1000	unlock 2: code answered to list shown, drawn	394.45
+app-run	1	3.29	1000	unlock 1+2	446.17
+app-run	1	3.29	1000	unlock 2: code answered to list shown, settled	853.88
+app-run	1	3.29	1000	list: open one letter (A), drawn	70.51
+app-run	1	3.29	1000	list: open one letter (A), settled	70.51
+app-run	1	3.29	1000	list: close it, drawn	68.52
+app-run	1	3.29	1000	list: close it, settled	68.52
+app-run	1	3.29	1000	search: first key ("a"), drawn	128.51
+app-run	1	3.29	1000	search: first key ("a"), settled	128.51
+app-run	1	3.29	1000	search: "am", drawn	76.18
+app-run	1	3.29	1000	search: "am", settled	76.18
+app-run	1	3.29	1000	search: "amber", drawn	132.10
+app-run	1	3.29	1000	search: "amber", settled	132.10
+app-run	1	3.29	1000	search: matches every login ("mail"), drawn	100.20
+app-run	1	3.29	1000	search: matches every login ("mail"), settled	116.62
+app-run	1	3.29	1000	search: cleared, drawn	99.20
+app-run	1	3.29	1000	search: cleared, settled	99.20
+app-run	1	3.29	1000	list: every row (All), drawn	2838.38
+app-run	1	3.29	1000	list: every row (All), settled	3003.08
+app-run	1	3.29	1000	lock, drawn	413.56
+app-run	1	3.38	10000	launch: window on the screen (window server)	150.32
+app-run	1	3.38	10000	launch: home screen drawn (in process)	189.70
+app-run	1	3.38	10000	unlock 1: name entered to code shown, drawn	116.15
+app-run	1	3.38	10000	unlock 2: code answered to list shown, drawn	2366.31
+app-run	1	3.38	10000	unlock 1+2	2482.46
+app-run	1	3.38	10000	unlock 2: code answered to list shown, settled	2739.50
+app-run	1	3.38	10000	list: open one letter (A), drawn	592.95
+app-run	1	3.38	10000	list: open one letter (A), settled	906.62
+app-run	1	3.38	10000	list: close it, drawn	357.07
+app-run	1	3.38	10000	list: close it, settled	357.07
+app-run	1	3.38	10000	search: first key ("a"), drawn	160.67
+app-run	1	3.38	10000	search: first key ("a"), settled	160.67
+app-run	1	3.38	10000	search: "am", drawn	98.60
+app-run	1	3.38	10000	search: "am", settled	98.60
+app-run	1	3.38	10000	search: "amber", drawn	143.24
+app-run	1	3.38	10000	search: "amber", settled	143.24
+app-run	1	3.38	10000	search: matches every login ("mail"), drawn	140.27
+app-run	1	3.38	10000	search: matches every login ("mail"), settled	140.27
+app-run	1	3.38	10000	search: cleared, drawn	112.70
+app-run	1	3.38	10000	search: cleared, settled	112.70
+app-run	1	3.38	10000	lock, drawn	99.35
+app-run	1	3.08	1000	launch: window on the screen (window server)	162.99
+app-run	1	3.08	1000	launch: home screen drawn (in process)	196.06
+app-run	1	3.08	1000	unlock 1: name entered to code shown, drawn	46.82
+app-run	1	3.08	1000	unlock 2: code answered to list shown, drawn	384.11
+app-run	1	3.08	1000	unlock 1+2	430.93
+app-run	1	3.08	1000	unlock 2: code answered to list shown, settled	852.18
+app-run	1	3.08	1000	list: open one letter (A), drawn	69.63
+app-run	1	3.08	1000	list: open one letter (A), settled	69.63
+app-run	1	3.08	1000	list: close it, drawn	67.16
+app-run	1	3.08	1000	list: close it, settled	67.16
+app-run	1	3.08	1000	search: first key ("a"), drawn	127.77
+app-run	1	3.08	1000	search: first key ("a"), settled	127.77
+app-run	1	3.08	1000	search: "am", drawn	78.56
+app-run	1	3.08	1000	search: "am", settled	78.56
+app-run	1	3.08	1000	search: "amber", drawn	129.79
+app-run	1	3.08	1000	search: "amber", settled	129.79
+app-run	1	3.08	1000	search: matches every login ("mail"), drawn	120.02
+app-run	1	3.08	1000	search: matches every login ("mail"), settled	120.02
+app-run	1	3.08	1000	search: cleared, drawn	102.65
+app-run	1	3.08	1000	search: cleared, settled	102.65
+app-run	1	3.08	1000	list: every row (All), drawn	3015.11
+app-run	1	3.08	1000	list: every row (All), settled	3015.11
+app-run	1	3.08	1000	lock, drawn	776.44
+app-run	1	3.07	10000	launch: window on the screen (window server)	159.07
+app-run	1	3.07	10000	launch: home screen drawn (in process)	203.12
+app-run	1	3.07	10000	unlock 1: name entered to code shown, drawn	127.62
+app-run	1	3.07	10000	unlock 2: code answered to list shown, drawn	2348.98
+app-run	1	3.07	10000	unlock 1+2	2476.60
+app-run	1	3.07	10000	unlock 2: code answered to list shown, settled	2715.21
+app-run	1	3.07	10000	list: open one letter (A), drawn	913.45
+app-run	1	3.07	10000	list: open one letter (A), settled	931.44
+app-run	1	3.07	10000	list: close it, drawn	327.61
+app-run	1	3.07	10000	list: close it, settled	349.20
+app-run	1	3.07	10000	search: first key ("a"), drawn	160.59
+app-run	1	3.07	10000	search: first key ("a"), settled	160.59
+app-run	1	3.07	10000	search: "am", drawn	96.14
+app-run	1	3.07	10000	search: "am", settled	96.14
+app-run	1	3.07	10000	search: "amber", drawn	136.72
+app-run	1	3.07	10000	search: "amber", settled	136.72
+app-run	1	3.07	10000	search: matches every login ("mail"), drawn	144.79
+app-run	1	3.07	10000	search: matches every login ("mail"), settled	144.79
+app-run	1	3.07	10000	search: cleared, drawn	123.78
+app-run	1	3.07	10000	search: cleared, settled	123.78
+app-run	1	3.07	10000	lock, drawn	86.72
+app-run	1	3.06	1000	launch: window on the screen (window server)	161.51
+app-run	1	3.06	1000	launch: home screen drawn (in process)	198.34
+app-run	1	3.06	1000	unlock 1: name entered to code shown, drawn	51.68
+app-run	1	3.06	1000	unlock 2: code answered to list shown, drawn	395.63
+app-run	1	3.06	1000	unlock 1+2	447.32
+app-run	1	3.06	1000	unlock 2: code answered to list shown, settled	859.69
+app-run	1	3.06	1000	list: open one letter (A), drawn	69.99
+app-run	1	3.06	1000	list: open one letter (A), settled	69.99
+app-run	1	3.06	1000	list: close it, drawn	69.51
+app-run	1	3.06	1000	list: close it, settled	69.51
+app-run	1	3.06	1000	search: first key ("a"), drawn	129.78
+app-run	1	3.06	1000	search: first key ("a"), settled	129.78
+app-run	1	3.06	1000	search: "am", drawn	77.75
+app-run	1	3.06	1000	search: "am", settled	77.75
+app-run	1	3.06	1000	search: "amber", drawn	114.50
+app-run	1	3.06	1000	search: "amber", settled	130.11
+app-run	1	3.06	1000	search: matches every login ("mail"), drawn	122.82
+app-run	1	3.06	1000	search: matches every login ("mail"), settled	122.82
+app-run	1	3.06	1000	search: cleared, drawn	101.15
+app-run	1	3.06	1000	search: cleared, settled	101.15
+app-run	1	3.06	1000	list: every row (All), drawn	2995.65
+app-run	1	3.06	1000	list: every row (All), settled	2995.65
+app-run	1	3.06	1000	lock, drawn	710.83
+app-run	1	2.67	10000	launch: window on the screen (window server)	155.36
+app-run	1	2.67	10000	launch: home screen drawn (in process)	193.55
+app-run	1	2.67	10000	unlock 1: name entered to code shown, drawn	131.65
+app-run	1	2.67	10000	unlock 2: code answered to list shown, drawn	2337.44
+app-run	1	2.67	10000	unlock 1+2	2469.09
+app-run	1	2.67	10000	unlock 2: code answered to list shown, settled	2699.99
+app-run	1	2.67	10000	list: open one letter (A), drawn	600.91
+app-run	1	2.67	10000	list: open one letter (A), settled	921.63
+app-run	1	2.67	10000	list: close it, drawn	349.04
+app-run	1	2.67	10000	list: close it, settled	349.04
+app-run	1	2.67	10000	search: first key ("a"), drawn	166.28
+app-run	1	2.67	10000	search: first key ("a"), settled	166.28
+app-run	1	2.67	10000	search: "am", drawn	98.97
+app-run	1	2.67	10000	search: "am", settled	98.97
+app-run	1	2.67	10000	search: "amber", drawn	132.34
+app-run	1	2.67	10000	search: "amber", settled	149.95
+app-run	1	2.67	10000	search: matches every login ("mail"), drawn	147.54
+app-run	1	2.67	10000	search: matches every login ("mail"), settled	147.54
+app-run	1	2.67	10000	search: cleared, drawn	96.96
+app-run	1	2.67	10000	search: cleared, settled	109.81
+app-run	1	2.67	10000	lock, drawn	90.51
+app-run	1	3.35	1000	launch: window on the screen (window server)	163.71
+app-run	1	3.35	1000	launch: home screen drawn (in process)	202.28
+app-run	1	3.35	1000	unlock 1: name entered to code shown, drawn	31.84
+app-run	1	3.35	1000	unlock 2: code answered to list shown, drawn	396.75
+app-run	1	3.35	1000	unlock 1+2	428.59
+app-run	1	3.35	1000	unlock 2: code answered to list shown, settled	859.41
+app-run	1	3.35	1000	list: open one letter (A), drawn	61.17
+app-run	1	3.35	1000	list: open one letter (A), settled	73.39
+app-run	1	3.35	1000	list: close it, drawn	54.84
+app-run	1	3.35	1000	list: close it, settled	54.84
+app-run	1	3.35	1000	search: first key ("a"), drawn	129.44
+app-run	1	3.35	1000	search: first key ("a"), settled	129.44
+app-run	1	3.35	1000	search: "am", drawn	73.45
+app-run	1	3.35	1000	search: "am", settled	73.45
+app-run	1	3.35	1000	search: "amber", drawn	129.60
+app-run	1	3.35	1000	search: "amber", settled	129.60
+app-run	1	3.35	1000	search: matches every login ("mail"), drawn	120.34
+app-run	1	3.35	1000	search: matches every login ("mail"), settled	120.34
+app-run	1	3.35	1000	search: cleared, drawn	89.12
+app-run	1	3.35	1000	search: cleared, settled	100.90
+app-run	1	3.35	1000	list: every row (All), drawn	2794.73
+app-run	1	3.35	1000	list: every row (All), settled	2954.00
+app-run	1	3.35	1000	lock, drawn	569.23
+app-run	1	3.18	10000	launch: window on the screen (window server)	154.53
+app-run	1	3.18	10000	launch: home screen drawn (in process)	192.68
+app-run	1	3.18	10000	unlock 1: name entered to code shown, drawn	127.70
+app-run	1	3.18	10000	unlock 2: code answered to list shown, drawn	2341.95
+app-run	1	3.18	10000	unlock 1+2	2469.65
+app-run	1	3.18	10000	unlock 2: code answered to list shown, settled	2725.38
+app-run	1	3.18	10000	list: open one letter (A), drawn	919.98
+app-run	1	3.18	10000	list: open one letter (A), settled	919.98
+app-run	1	3.18	10000	list: close it, drawn	355.75
+app-run	1	3.18	10000	list: close it, settled	355.75
+app-run	1	3.18	10000	search: first key ("a"), drawn	166.51
+app-run	1	3.18	10000	search: first key ("a"), settled	166.51
+app-run	1	3.18	10000	search: "am", drawn	77.66
+app-run	1	3.18	10000	search: "am", settled	77.66
+app-run	1	3.18	10000	search: "amber", drawn	131.76
+app-run	1	3.18	10000	search: "amber", settled	149.85
+app-run	1	3.18	10000	search: matches every login ("mail"), drawn	126.90
+app-run	1	3.18	10000	search: matches every login ("mail"), settled	145.17
+app-run	1	3.18	10000	search: cleared, drawn	124.01
+app-run	1	3.18	10000	search: cleared, settled	124.01
+app-run	1	3.18	10000	lock, drawn	86.69
+app-run	1	3.05	1000	launch: window on the screen (window server)	163.90
+app-run	1	3.05	1000	launch: home screen drawn (in process)	198.98
+app-run	1	3.05	1000	unlock 1: name entered to code shown, drawn	50.27
+app-run	1	3.05	1000	unlock 2: code answered to list shown, drawn	373.99
+app-run	1	3.05	1000	unlock 1+2	424.26
+app-run	1	3.05	1000	unlock 2: code answered to list shown, settled	839.92
+app-run	1	3.05	1000	list: open one letter (A), drawn	71.41
+app-run	1	3.05	1000	list: open one letter (A), settled	71.41
+app-run	1	3.05	1000	list: close it, drawn	68.41
+app-run	1	3.05	1000	list: close it, settled	68.41
+app-run	1	3.05	1000	search: first key ("a"), drawn	126.80
+app-run	1	3.05	1000	search: first key ("a"), settled	126.80
+app-run	1	3.05	1000	search: "am", drawn	73.66
+app-run	1	3.05	1000	search: "am", settled	73.66
+app-run	1	3.05	1000	search: "amber", drawn	129.22
+app-run	1	3.05	1000	search: "amber", settled	129.22
+app-run	1	3.05	1000	search: matches every login ("mail"), drawn	121.01
+app-run	1	3.05	1000	search: matches every login ("mail"), settled	121.01
+app-run	1	3.05	1000	search: cleared, drawn	79.32
+app-run	1	3.05	1000	search: cleared, settled	79.32
+app-run	1	3.05	1000	list: every row (All), drawn	2770.92
+app-run	1	3.05	1000	list: every row (All), settled	2928.80
+app-run	1	3.05	1000	lock, drawn	579.82
+app-run	1	3.04	10000	launch: window on the screen (window server)	161.59
+app-run	1	3.04	10000	launch: home screen drawn (in process)	199.48
+app-run	1	3.04	10000	unlock 1: name entered to code shown, drawn	130.76
+app-run	1	3.04	10000	unlock 2: code answered to list shown, drawn	2332.78
+app-run	1	3.04	10000	unlock 1+2	2463.53
+app-run	1	3.04	10000	unlock 2: code answered to list shown, settled	2710.55
+app-run	1	3.04	10000	list: open one letter (A), drawn	927.42
+app-run	1	3.04	10000	list: open one letter (A), settled	927.42
+app-run	1	3.04	10000	list: close it, drawn	349.96
+app-run	1	3.04	10000	list: close it, settled	349.96
+app-run	1	3.04	10000	search: first key ("a"), drawn	162.59
+app-run	1	3.04	10000	search: first key ("a"), settled	162.59
+app-run	1	3.04	10000	search: "am", drawn	97.88
+app-run	1	3.04	10000	search: "am", settled	97.88
+app-run	1	3.04	10000	search: "amber", drawn	151.42
+app-run	1	3.04	10000	search: "amber", settled	151.42
+app-run	1	3.04	10000	search: matches every login ("mail"), drawn	147.48
+app-run	1	3.04	10000	search: matches every login ("mail"), settled	147.48
+app-run	1	3.04	10000	search: cleared, drawn	124.08
+app-run	1	3.04	10000	search: cleared, settled	124.08
+app-run	1	3.04	10000	lock, drawn	87.86

@@ -1,0 +1,138 @@
+window 5541 to 6480 ms: 930 ms of samples (main); by thread {'other': 771, 'main': 930}
+-- by library, self time
+   347.0 ms  37.3%  SwiftUI/AppKit/drawing
+   337.0 ms  36.2%  Swift runtime
+    92.0 ms   9.9%  app Swift
+    54.0 ms   5.8%  system: libsystem_malloc.dylib
+    24.0 ms   2.6%  system: libsystem_platform.dylib
+    17.0 ms   1.8%  system: libobjc.A.dylib
+    15.0 ms   1.6%  system: CoreFoundation
+    12.0 ms   1.3%  system: libsystem_pthread.dylib
+    11.0 ms   1.2%  system: libicucore.A.dylib
+    10.0 ms   1.1%  system: libsystem_kernel.dylib
+     8.0 ms   0.9%  system: Foundation
+     1.0 ms   0.1%  system: dyld
+     1.0 ms   0.1%  system: libsystem_featureflags.dylib
+     1.0 ms   0.1%  system: libcache.dylib
+-- top frames, self time
+    45.0 ms  Swift runtime            swift_retain
+    38.0 ms  Swift runtime            swift_release
+    38.0 ms  SwiftUI/AppKit/drawing   ModifiedViewList.applyNodes(from:style:list:transform:to:)
+    38.0 ms  app Swift                initializeWithCopy for ListRow
+    36.0 ms  SwiftUI/AppKit/drawing   <deduplicated_symbol>
+    27.0 ms  SwiftUI/AppKit/drawing   DYLD-STUB$$protocol witness for OptionSet.init(rawValue:) in conformance DisplayList.Properties
+    20.0 ms  Swift runtime            getCache(swift::TargetTypeContextDescriptor<swift::InProcess> const&)
+    19.0 ms  Swift runtime            std::__1::pair<swift::GenericCacheEntry*, bool> swift::StableAddressConcurrentReadableHashMap<swift::GenericCacheEntry, swift::Tag
+    16.0 ms  system: libsystem_malloc.dylib _xzm_xzone_malloc_tiny
+    15.0 ms  SwiftUI/AppKit/drawing   specialized find1<A>(_:key:filter:)
+    14.0 ms  system: libsystem_malloc.dylib _xzm_free
+    13.0 ms  Swift runtime            swift::TargetContextDescriptor<swift::InProcess>::getGenericContext() const
+    13.0 ms  SwiftUI/AppKit/drawing   AG::Graph::propagate_dirty(AG::AttributeID)
+    12.0 ms  Swift runtime            Hasher.combine(bytes:)
+    12.0 ms  app Swift                outlined consume of ListRow
+    11.0 ms  Swift runtime            swift::MetadataCacheKey::operator==(swift::MetadataCacheKey const&) const
+    11.0 ms  system: libsystem_pthread.dylib ___chkstk_darwin
+    11.0 ms  SwiftUI/AppKit/drawing   specialized RangeReplaceableCollection<>.removeLast()
+    11.0 ms  system: libicucore.A.dylib u_strFromUTF8WithSub
+    11.0 ms  SwiftUI/AppKit/drawing   AG::Graph::UpdateStack::update()
+    10.0 ms  app Swift                outlined copy of ListRow
+     9.0 ms  app Swift                DYLD-STUB$$swift_bridgeObjectRelease
+     9.0 ms  Swift runtime            swift::MetadataCacheEntryBase<swift::GenericCacheEntry, void const*>::awaitSatisfyingState(swift::ConcurrencyControl&, swift::Meta
+     9.0 ms  system: libsystem_platform.dylib _platform_memcmp
+     9.0 ms  system: libobjc.A.dylib  objc_msgSend
+     8.0 ms  Swift runtime            std::__1::pair<swift::GenericCacheEntry*, swift::MetadataResponse> swift::LockingConcurrentMap<swift::GenericCacheEntry, swift::Lo
+     8.0 ms  Swift runtime            swift_isUniquelyReferenced_nonNull_native
+     8.0 ms  system: libsystem_platform.dylib _platform_memmove
+     7.0 ms  SwiftUI/AppKit/drawing   protocol witness for ViewList.applyNodes(from:style:list:transform:to:) in conformance BaseViewList
+     7.0 ms  system: libsystem_malloc.dylib _xzm_xzone_malloc
+     7.0 ms  SwiftUI/AppKit/drawing   ForEachState.item(at:offset:)
+     7.0 ms  system: libsystem_malloc.dylib _xzm_xzone_malloc_freelist_outlined
+     6.0 ms  Swift runtime            swift_getAssociatedTypeWitness
+     6.0 ms  Swift runtime            swift::runtime::AccessSet::insert(swift::runtime::Access*, void*, void*, swift::ExclusivityFlags)
+     6.0 ms  Swift runtime            _swift_getGenericMetadata(swift::MetadataRequest, void const* const*, swift::TargetTypeContextDescriptor<swift::InProcess> const*)
+     6.0 ms  SwiftUI/AppKit/drawing   type metadata accessor for EnvironmentPropertyKey<EnvironmentValues.__Key_glassEffectBackdropObserver>
+     6.0 ms  SwiftUI/AppKit/drawing   AG::Subgraph::update(unsigned int)
+     5.0 ms  system: Foundation       __DataStorage.init(bytes:length:)
+     5.0 ms  Swift runtime            type metadata accessor for Optional
+     5.0 ms  app Swift                DYLD-STUB$$swift_bridgeObjectRetain
+-- frames, with what they call
+   850.0 ms  SwiftUICore        <deduplicated_symbol>
+   850.0 ms  AttributeGraph     AG::Graph::UpdateStack::update()
+   729.0 ms  SwiftUICore        GraphHost.flushTransactions()
+   720.0 ms  SwiftUICore        specialized GraphHost.runTransaction(_:do:id:)
+   711.0 ms  AttributeGraph     AG::Subgraph::update(unsigned int)
+   702.0 ms  SwiftUI            closure #1 in closure #1 in closure #1 in closure #1 in NSHostingView.beginTransaction()
+   695.0 ms  SwiftUICore        ViewGraphRootValueUpdater._updateViewGraph<A>(body:)
+   692.0 ms  SwiftUICore        partial apply for closure #1 in ViewGraphRootValueUpdater.updateGraph<A>(body:)
+   683.0 ms  SwiftUICore        ViewGraphRootValueUpdater.updateGraph<A>(body:)
+   678.0 ms  SwiftUI            closure #1 in closure #1 in closure #1 in NSHostingView.beginTransaction()
+   669.0 ms  SwiftUI            partial apply for closure #1 in closure #1 in closure #1 in NSHostingView.beginTransaction()
+   648.0 ms  SwiftUICore        closure #1 in static Update.ensure<A>(_:)
+   641.0 ms  SwiftUICore        static Update.ensure<A>(_:)
+   621.0 ms  SwiftUI            partial apply for closure #1 in closure #1 in NSHostingView.beginTransaction()
+   612.0 ms  CoreFoundation     _CFRunLoopRunSpecificWithOptions
+   608.0 ms  SwiftUICore        specialized static NSRunLoop.flushObservers()
+   594.0 ms  HIToolbox          RunCurrentEventLoopInMode
+   586.0 ms  SwiftUICore        @objc closure #1 in static NSRunLoop.addObserver(_:)
+   583.0 ms  SwiftUICore        _ViewList_Node.applySublists(from:style:transform:to:)
+   583.0 ms  SwiftUICore        partial apply for closure #1 in _ViewList_Node.applySublists(from:style:transform:to:)
+   583.0 ms  SwiftUICore        protocol witness for ViewList.applyNodes(from:style:list:transform:to:) in conformance _ViewList_Group
+   579.0 ms  HIToolbox          ReceiveNextEventCommon
+   576.0 ms  HIToolbox          _BlockUntilNextEventMatchingListInMode
+   574.0 ms  CoreFoundation     __CFRUNLOOP_IS_CALLING_OUT_TO_AN_OBSERVER_CALLBACK_FUNCTION__
+   572.0 ms  AppKit             _DPSBlockUntilNextEventMatchingListInMode
+   570.0 ms  AppKit             _DPSNextEvent
+   564.0 ms  AppKit             -[NSApplication(NSEventRouting) _nextEventMatchingEventMask:untilDate:inMode:dequeue:]
+   561.0 ms  AttributeGraph     AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int)
+   560.0 ms  CoreFoundation     __CFRunLoopDoObservers
+   560.0 ms  AppKit             -[NSApplication(NSEventRouting) nextEventMatchingMask:untilDate:inMode:dequeue:]
+   559.0 ms  SwiftUICore        _ViewList_TemporarySublistTransform.withPushedItem<A, B>(_:do:)
+   559.0 ms  SwiftUICore        DynamicViewList.WrappedList.applyNodes(from:style:list:transform:to:)
+   555.0 ms  AppKit             -[NSApplication run]
+   553.0 ms  SwiftUICore        specialized implicit closure #1 in closure #1 in closure #1 in Attribute.init<A>(_:)
+   552.0 ms  SwiftUICore        specialized ForEachList.applyNodes(from:style:list:transform:to:)
+   552.0 ms  SwiftUICore        protocol witness for ViewList.applyNodes(from:style:list:transform:to:) in conformance ForEachList<A, B, C>
+   552.0 ms  AppKit             NSApplicationMain
+   551.0 ms  SwiftUICore        ForEachState.forEachItem(from:style:do:)
+   538.0 ms  SwiftUI            specialized runApp(_:)
+   528.0 ms  AttributeGraph     AG::Graph::input_value_ref_slow(AG::data::ptr<AG::Node>, AG::AttributeID, unsigned int, unsigned int, AGSwiftMetadata const*, unsi
+   524.0 ms  SwiftUI            runApp<A>(_:)
+   518.0 ms  SwiftUICore        LayoutEngineBox.sizeThatFits(_:)
+   518.0 ms  SwiftUICore        UnaryLayoutEngine.sizeThatFits(_:)
+   518.0 ms  SwiftUICore        0x235420830
+   518.0 ms  SwiftUICore        LayoutProxy.dimensions(in:)
+   517.0 ms  SwiftUICore        LayoutProxy.size(in:)
+   517.0 ms  SwiftUICore        closure #1 in ViewLayoutEngine.sizeThatFits(_:)
+   517.0 ms  SwiftUICore        ViewLayoutEngine.sizeThatFits(_:)
+   517.0 ms  SwiftUICore        specialized StackLayout.UnmanagedImplementation.placeChildren1(in:minorProposalForChild:)
+   517.0 ms  SwiftUICore        StackLayout.UnmanagedImplementation.placeChildren(in:)
+   517.0 ms  SwiftUICore        StackLayout.UnmanagedImplementation.resize(_:proposal:proxy:)
+   517.0 ms  SwiftUICore        _PaddingLayout.sizeThatFits(in:context:child:)
+   517.0 ms  SwiftUICore        protocol witness for UnaryLayout.sizeThatFits(in:context:child:) in conformance _PaddingLayout
+   517.0 ms  SwiftUICore        _FlexFrameLayout.sizeThatFits(in:context:child:)
+   517.0 ms  SwiftUICore        protocol witness for UnaryLayout.sizeThatFits(in:context:child:) in conformance _FlexFrameLayout
+   517.0 ms  SwiftUICore        specialized StackLayout.UnmanagedImplementation.sizeChildrenIdeally(in:minorProposalForChild:)
+   507.0 ms  SwiftUICore        withUnsafeMutablePointer<A, B, C>(to:_:)
+   500.0 ms  AttributeGraph     AGGraphGetInputValue
+   499.0 ms  SwiftUICore        _VariadicView_Children.subscript.getter
+   498.0 ms  SwiftUICore        ViewList.applySublists(from:list:transform:to:)
+   498.0 ms  SwiftUICore        closure #1 in _VariadicView_Children.subscript.getter
+   496.0 ms  SwiftUI            static App.main()
+   492.0 ms  SwiftUICore        partial apply for implicit closure #1 in closure #1 in closure #1 in Attribute.init<A>(_:)
+   490.0 ms  SwiftUICore        LayoutComputer.sizeThatFits(_:)
+   489.0 ms  SwiftUI            specialized static ScrollViewUtilities.sizeThatFits(in:contentComputer:axes:)
+   489.0 ms  SwiftUI            closure #1 in ScrollViewLayoutComputer.Engine.sizeThatFits(_:)
+   489.0 ms  SwiftUICore        ViewSizeCache.get(_:makeValue:)
+   489.0 ms  SwiftUI            protocol witness for LayoutEngine.sizeThatFits(_:) in conformance ScrollViewLayoutComputer.Engine
+   489.0 ms  SwiftUICore        InsetViewLayout.primaryMinimum(parentProposalWithoutSpacing:)
+   488.0 ms  SwiftUICore        InsetViewLayout.secondaryProposal(parentProposal:spacing:)
+   488.0 ms  SwiftUICore        InsetViewLayout.sizeThatFits(_:)
+   488.0 ms  SwiftUICore        partial apply for closure #1 in closure #1 in InsetLayoutComputer.Engine.sizeThatFits(_:)
+   488.0 ms  AttributeGraph     AG::Graph::with_update(AG::data::ptr<AG::Node>, AG::ClosureFunctionVV<void>)
+   488.0 ms  SwiftUICore        InsetLayoutComputer.Engine.sizeThatFits(_:)
+   483.0 ms  SwiftUICore        specialized StackLayout.UnmanagedImplementation.sizeChildrenGenerallyWithConcreteMajorProposal(in:minorProposalForChild:)
+   479.0 ms  SwiftUICore        LayoutSubview.sizeThatFits(_:)
+   478.0 ms  SwiftUI            specialized NavigationStackLayout.sizeThatFits(proposal:subviews:cache:)
+   473.0 ms  SwiftUICore        partial apply for closure #3 in _ZStackLayout.sizeThatFits(proposal:subviews:cache:)
+   472.0 ms  SwiftUICore        specialized Sequence.reduce<A>(_:_:)
+   472.0 ms  SwiftUICore        _ZStackLayout.sizeThatFits(proposal:subviews:cache:)

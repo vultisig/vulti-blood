@@ -1,0 +1,5 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.4
+sleep	24
+end

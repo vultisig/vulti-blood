@@ -1,0 +1,26 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	namefalse	3
+sleep	0.3
+type	Vault name	two test one
+press	Unlock
+wait	hosting	10
+savekey	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/u2.png
+wait	unlocked,failed,finished	25
+sleep	1.5
+canjoin
+nav	item:ssh
+sleep	0.8
+tree
+press	New key for two devices
+sleep	2
+tree
+press	Save
+sleep	2
+rows
+sshagent
+sleep	3
+touch	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/sshready
+waitfile	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/sshdone	45
+end

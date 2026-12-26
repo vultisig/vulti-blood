@@ -1,0 +1,11 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.4
+sleep	17
+type	#0	codes.example
+press	Get
+sleep	1.5
+press	Ask for code
+sleep	14
+tree
+end

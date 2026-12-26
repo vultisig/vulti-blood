@@ -1,0 +1,34 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.4
+press	Unlock
+wait	namefalse	3
+sleep	0.4
+type	Vault name	three test one
+press	Unlock
+wait	hosting	10
+savekey	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/r0.png
+wait	unlocked	30
+sleep	1
+addlogin	kept2.example	kit	Kept pass 9 i
+sleep	2
+adddevice
+sleep	0.8
+state
+tree
+waitstep	other	5
+savekey	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/r1.png
+tree
+waitstep	new	40
+savekey	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/r2.png
+tree
+wait	unlocked,finished,failed	40
+sleep	2
+state
+tree
+nav	settings
+sleep	0.8
+find	Test Mac
+find	Synced
+sleep	4
+end

@@ -1,0 +1,7 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.4
+tree
+expectnot	Unlock
+storefiles
+end

@@ -1,0 +1,111 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+sleep	0.6
+additem	card	Test Bank		number=4242424242424242	cardholder=Ada Example	expiry=12/30	cvv=123
+additem	wifi	HomeNet		ssid=HomeNet	password=wifi pass 9
+additem	identity	Passport	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/photo1.png,/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/photo2.png,/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/photo3.png,/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/photo4.png	number=X1234567	name=Ada Example
+additem	secret	Test API		key=sk-test-0123456789
+additem	note	Plan	
+photosof	Passport	4
+addmany	3	many
+nav	add
+sleep	0.6
+type	#0	multi.example
+type	#1	one
+type	#2	Multi pass 1 a
+press	Save
+sleep	0.8
+nav	add
+sleep	0.6
+type	#0	multi.example
+type	#1	two
+type	#2	Multi pass 2 b
+press	Save
+sleep	1
+nav	sortby:Name
+sleep	0.4
+rows
+tree
+nav	sortby:Newest
+sleep	0.4
+rows
+nav	sortby:Recently changed
+sleep	0.4
+rows
+nav	sortby:Username
+sleep	0.4
+rows
+tree
+set	many0.example	label	Work
+nav	sortby:Label
+sleep	0.4
+rows
+nav	sortby:Name
+nav	filter:Passwords
+sleep	0.3
+rows
+nav	filter:Files
+sleep	0.3
+rows
+nav	filter:card
+sleep	0.3
+rows
+nav	filter:identity
+sleep	0.3
+rows
+nav	filter:wifi
+sleep	0.3
+rows
+nav	filter:note
+sleep	0.3
+rows
+nav	filter:secret
+sleep	0.3
+rows
+set	many0.example	factor	sms:+1 555 0100
+set	many1.example	factor	app:Some App
+nav	filter:2FA
+sleep	0.4
+rows
+tree
+nav	filter:All
+sleep	0.3
+rows
+decoy	many2.example	on
+nav	pill:decoy
+sleep	0.4
+rows
+nav	pill:all
+share	many1.example	on
+share	many1.example	off
+share	many1.example	on
+nav	pill:shared
+sleep	0.4
+rows
+nav	pill:all
+resize
+menus
+nav	add
+sleep	0.6
+expect	Generate password
+key	esc
+expectnot	Generate password
+nav	add
+sleep	0.6
+type	#0	enter.example
+type	#2	Enter pass 3 c
+key	return
+sleep	0.8
+tree
+waitlogin	enter.example	yes	2
+state
+end

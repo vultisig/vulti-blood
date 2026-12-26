@@ -1,0 +1,15 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	1
+tree
+press	Got it
+sleep	1
+tree
+press	Help: While locked
+sleep	0.8
+tree
+press	Got it
+sleep	0.8
+tree
+expectnot	Help: While locked
+end

@@ -1,0 +1,30 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.4
+sleep	17
+type	#0	codes.example
+press	Get
+sleep	1.5
+tree
+press	Ask for code
+sleep	1
+tree
+sleep	16
+tree
+press	Clear
+sleep	0.5
+type	#0	Shared note
+press	Get
+sleep	1.5
+press	Edit
+sleep	0.8
+tree
+note	added by the member\n
+sleep	0.5
+press	Save
+sleep	1
+tree
+errorsaid
+addlogin	membernew.example	mel	Member pass 2 b
+sleep	14
+end

@@ -1,0 +1,42 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+sleep	0.6
+press	1 saved login to review
+sleep	0.6
+tree
+press	Update
+sleep	0.8
+rows
+tree
+press	Back
+sleep	0.4
+entry	bridge.example	username	bobby
+entry	login.bridge.example	username	bobby
+rows
+state
+press	Lock
+wait	locked	5
+sleep	0.5
+menu	Add	Login
+sleep	0.6
+tree
+type	#0	locked.example
+type	#1	lou
+type	#2	Locked pass 3 z
+press	Save
+sleep	1
+tree
+type	#0	locked.example
+press	Get
+sleep	1
+tree
+end

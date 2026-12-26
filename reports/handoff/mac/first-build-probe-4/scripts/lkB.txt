@@ -1,0 +1,14 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.4
+sleep	12
+getq	lockedsync.example	plain	1
+tree
+sleep	5
+getq	lockedsync.example	plain	1
+sleep	8
+getq	lockedsync.example	plain	1
+press	Inbox
+sleep	0.8
+tree
+end

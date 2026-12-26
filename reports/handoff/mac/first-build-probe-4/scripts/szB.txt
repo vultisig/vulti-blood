@@ -1,0 +1,8 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.4
+sleep	16
+getq	ShareNet	plain	1
+getq	login.bridge.example	plain	0
+getq	Shared note	plain	0
+end

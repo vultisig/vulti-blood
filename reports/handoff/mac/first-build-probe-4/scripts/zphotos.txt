@@ -1,0 +1,31 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+sleep	0.6
+additem	identity	Three photos	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/photo1.png,/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/photo2.png,/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/photo3.png	number=ID3
+photosof	Three photos	3
+sleep	0.5
+press	Three photos
+sleep	1
+tree
+press	Three photos photo
+sleep	1
+tree
+key	left
+sleep	0.6
+tree
+key	right
+sleep	0.6
+tree
+key	esc
+sleep	0.8
+tree
+end

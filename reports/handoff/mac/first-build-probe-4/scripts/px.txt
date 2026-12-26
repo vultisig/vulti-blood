@@ -1,0 +1,44 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+nav	mode:passwords
+nav	sortby:retired
+sleep	0.5
+rows
+nav	sortby:site
+sleep	0.4
+openentry	login.bridge.example
+sleep	0.5
+press	Edit
+sleep	0.6
+type	#2	First new pass 1
+press	Save
+sleep	0.8
+press	Password history
+sleep	0.8
+tree
+nav	back
+sleep	0.3
+nav	filter:files
+sleep	0.4
+rows
+tree
+nav	filter:all
+press	Lock
+wait	locked	5
+sleep	0.5
+press	Scan
+sleep	0.6
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/fido.png
+sleep	1.5
+state
+tree
+end

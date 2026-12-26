@@ -1,0 +1,32 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.4
+press	Add vault
+wait	nametrue	3
+sleep	0.3
+press	This computer, a phone and an emergency key
+sleep	0.4
+type	Vault name	two test one
+type	Vault name again	two test one
+press	Create vault
+wait	showqr	15
+savekey	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/two.png
+tree
+wait	emergencyformtrue	40
+sleep	1
+state
+tree
+shot	key
+press	QR code
+sleep	0.6
+tree
+type	Passphrase	short77
+type	Repeat passphrase	short77
+tree
+type	Passphrase	test phrase nine lamps
+type	Repeat passphrase	test phrase nine lamps
+press	Make
+sleep	3
+state
+tree
+end

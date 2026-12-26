@@ -1,0 +1,24 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+waitfile	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/u2.png	30
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/u2.png
+wait	unlocked,failed,finished	25
+waitssh	40
+sleep	0.4
+tree
+press	Sign once
+waitssh	15
+sleep	0.4
+press	Decline
+waitssh	15
+sleep	0.4
+press	Allow for 15 minutes
+sleep	1
+allowances	1
+tree
+waitfile	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/sshdone	30
+press	End
+sleep	0.5
+allowances	0
+end

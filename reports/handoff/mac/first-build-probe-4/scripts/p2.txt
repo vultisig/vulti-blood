@@ -1,0 +1,65 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+sleep	0.6
+dropfiles	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/hello.txt	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/two.txt
+picked	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/big17.bin
+errorsaid
+dropfiles	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/dir
+folders
+makefolder	Papers	
+movefile	hello.txt	Papers
+folders
+makefolder	Inner	Papers
+movefile	two.txt	Papers/Inner
+renamefolder	Papers	Letters	Letters
+folders
+delfolder	Letters
+folders
+filecheck	hello.txt	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/hello.txt
+filecheck	two.txt	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/two.txt
+movefile	two.txt	
+otpauth	otpauth://totp/amber.example:ada?secret=JBSWY3DPEHPK3PXP&issuer=amber.example
+tree
+press	amber
+sleep	1
+entry	amber.example	totp	yes
+importcode	otpauth-migration://offline?data=Ci4KFDEyMzQ1Njc4OTAxMjM0NTY3ODkwEgNtaWEaC01pZ3JhdGUgT25lIAEoATACCi4KFGFiY2RlZmdoaWprbG1ub3BxcnN0EgNtYXgaC01pZ3JhdGUgVHdvIAEoATACCiYKCkFCQ0RFRkdISUoSA2FteRoNYW1iZXIuZXhhbXBsZSABKAEwAhABGAEgAChN
+importcode	otpauth://totp/Solo:sam?secret=JBSWY3DPEHPK3PXP&issuer=Solo
+importcode	just some text
+rows
+readid	id	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/passport.png
+readid	card	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/card.png
+readwifi	WIFI:T:WPA;S:CafeNet;P:cafe pass 9;;
+openentry	login.bridge.example
+sleep	0.4
+press	Edit
+sleep	0.6
+type	#2	First new pass 1
+press	Save
+sleep	0.8
+press	Edit
+sleep	0.6
+type	#2	Second new pass 2
+press	Save
+sleep	0.8
+entry	login.bridge.example	history	2
+press	Password history
+sleep	0.6
+tree
+nav	back
+nav	settings
+sleep	0.8
+tree
+press	Done
+sleep	0.4
+state
+end

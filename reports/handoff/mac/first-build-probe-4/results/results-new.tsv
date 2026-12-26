@@ -1,0 +1,200 @@
+tailcat-blood-direct	1	1.93	1000	tailcat: a device's node started, first time	19.53
+tailcat-blood-direct	1	1.93	1000	tailcat: the other device's	1.10
+tailcat-blood-direct	1	1.93	1000	tailcat: host starts to linked	45.01
+tailcat-blood-direct	1	1.93	1000	tailcat: host starts to all logins on the other device	375.47
+tailcat-blood-direct	1	1.93	1000	tailcat: one save to the other device, link open	165.17
+tailcat-blood-relay	1	2.01	1000	tailcat: a device's node started, first time	8.39
+tailcat-blood-relay	1	2.01	1000	tailcat: the other device's	1.21
+tailcat-blood-relay	1	2.01	1000	tailcat: host starts to linked	38.33
+tailcat-blood-relay	1	2.01	1000	tailcat: host starts to all logins on the other device	2076.11
+tailcat-blood-relay	1	2.01	1000	tailcat: one save to the other device, link open	164.38
+tailcat-go-direct	1	2.24	1000	tailcat: a device's node started, first time	12.23
+tailcat-go-direct	1	2.24	1000	tailcat: the other device's	1.72
+tailcat-go-direct	1	2.24	1000	tailcat: host starts to linked	49.17
+tailcat-go-direct	1	2.24	1000	tailcat: host starts to all logins on the other device	2082.56
+tailcat-go-direct	1	2.24	1000	tailcat: one save to the other device, link open	168.36
+tailcat-go-relay	1	2.14	1000	tailcat: a device's node started, first time	9.28
+tailcat-go-relay	1	2.14	1000	tailcat: the other device's	1.67
+tailcat-go-relay	1	2.14	1000	tailcat: host starts to linked	43.24
+tailcat-go-relay	1	2.14	1000	tailcat: host starts to all logins on the other device	365.86
+tailcat-go-relay	1	2.14	1000	tailcat: one save to the other device, link open	163.55
+tailcat-blood-direct	2	2.21	1000	tailcat: a device's node started, first time	8.58
+tailcat-blood-direct	2	2.21	1000	tailcat: the other device's	1.03
+tailcat-blood-direct	2	2.21	1000	tailcat: host starts to linked	39.67
+tailcat-blood-direct	2	2.21	1000	tailcat: host starts to all logins on the other device	366.94
+tailcat-blood-direct	2	2.21	1000	tailcat: one save to the other device, link open	158.94
+tailcat-blood-relay	2	2.28	1000	tailcat: a device's node started, first time	8.28
+tailcat-blood-relay	2	2.28	1000	tailcat: the other device's	0.97
+tailcat-blood-relay	2	2.28	1000	tailcat: host starts to linked	44.53
+tailcat-blood-relay	2	2.28	1000	tailcat: host starts to all logins on the other device	373.62
+tailcat-blood-relay	2	2.28	1000	tailcat: one save to the other device, link open	166.08
+tailcat-go-direct	2	2.33	1000	tailcat: a device's node started, first time	9.60
+tailcat-go-direct	2	2.33	1000	tailcat: the other device's	2.17
+tailcat-go-direct	2	2.33	1000	tailcat: host starts to linked	42.61
+tailcat-go-direct	2	2.33	1000	tailcat: host starts to all logins on the other device	378.65
+tailcat-go-direct	2	2.33	1000	tailcat: one save to the other device, link open	161.81
+tailcat-go-relay	2	2.44	1000	tailcat: a device's node started, first time	9.38
+tailcat-go-relay	2	2.44	1000	tailcat: the other device's	1.91
+tailcat-go-relay	2	2.44	1000	tailcat: host starts to linked	40.77
+tailcat-go-relay	2	2.44	1000	tailcat: host starts to all logins on the other device	3059.82
+tailcat-go-relay	2	2.44	1000	tailcat: one save to the other device, link open	165.10
+tailcat-blood-direct	3	2.49	1000	tailcat: a device's node started, first time	8.33
+tailcat-blood-direct	3	2.49	1000	tailcat: the other device's	1.01
+tailcat-blood-direct	3	2.49	1000	tailcat: host starts to linked	48.04
+tailcat-blood-direct	3	2.49	1000	tailcat: host starts to all logins on the other device	2081.40
+tailcat-blood-direct	3	2.49	1000	tailcat: one save to the other device, link open	167.59
+tailcat-blood-relay	3	2.50	1000	tailcat: a device's node started, first time	8.27
+tailcat-blood-relay	3	2.50	1000	tailcat: the other device's	1.07
+tailcat-blood-relay	3	2.50	1000	tailcat: host starts to linked	46.93
+tailcat-blood-relay	3	2.50	1000	tailcat: host starts to all logins on the other device	2063.31
+tailcat-blood-relay	3	2.50	1000	tailcat: one save to the other device, link open	165.74
+tailcat-go-direct	3	2.54	1000	tailcat: a device's node started, first time	9.49
+tailcat-go-direct	3	2.54	1000	tailcat: the other device's	1.67
+tailcat-go-direct	3	2.54	1000	tailcat: host starts to linked	44.91
+tailcat-go-direct	3	2.54	1000	tailcat: host starts to all logins on the other device	2082.75
+tailcat-go-direct	3	2.54	1000	tailcat: one save to the other device, link open	162.96
+tailcat-go-relay	3	2.57	1000	tailcat: a device's node started, first time	9.38
+tailcat-go-relay	3	2.57	1000	tailcat: the other device's	1.63
+tailcat-go-relay	3	2.57	1000	tailcat: host starts to linked	45.12
+tailcat-go-relay	3	2.57	1000	tailcat: host starts to all logins on the other device	379.44
+tailcat-go-relay	3	2.57	1000	tailcat: one save to the other device, link open	169.23
+tailcat-blood-direct	4	2.49	1000	tailcat: a device's node started, first time	8.11
+tailcat-blood-direct	4	2.49	1000	tailcat: the other device's	1.04
+tailcat-blood-direct	4	2.49	1000	tailcat: host starts to linked	45.52
+tailcat-blood-direct	4	2.49	1000	tailcat: host starts to all logins on the other device	2078.81
+tailcat-blood-direct	4	2.49	1000	tailcat: one save to the other device, link open	166.66
+tailcat-blood-relay	4	2.61	1000	tailcat: a device's node started, first time	8.07
+tailcat-blood-relay	4	2.61	1000	tailcat: the other device's	0.99
+tailcat-blood-relay	4	2.61	1000	tailcat: host starts to linked	39.81
+tailcat-blood-relay	4	2.61	1000	tailcat: host starts to all logins on the other device	2073.15
+tailcat-blood-relay	4	2.61	1000	tailcat: one save to the other device, link open	165.04
+tailcat-go-direct	4	2.48	1000	tailcat: a device's node started, first time	9.75
+tailcat-go-direct	4	2.48	1000	tailcat: the other device's	1.73
+tailcat-go-direct	4	2.48	1000	tailcat: host starts to linked	48.17
+tailcat-go-direct	4	2.48	1000	tailcat: host starts to all logins on the other device	383.64
+tailcat-go-direct	4	2.48	1000	tailcat: one save to the other device, link open	168.07
+tailcat-go-relay	4	2.65	1000	tailcat: a device's node started, first time	9.80
+tailcat-go-relay	4	2.65	1000	tailcat: the other device's	1.82
+tailcat-go-relay	4	2.65	1000	tailcat: host starts to linked	41.91
+tailcat-go-relay	4	2.65	1000	tailcat: host starts to all logins on the other device	376.09
+tailcat-go-relay	4	2.65	1000	tailcat: one save to the other device, link open	155.99
+tailcat-blood-direct	5	2.68	1000	tailcat: a device's node started, first time	8.29
+tailcat-blood-direct	5	2.68	1000	tailcat: the other device's	1.03
+tailcat-blood-direct	5	2.68	1000	tailcat: host starts to linked	43.88
+tailcat-blood-direct	5	2.68	1000	tailcat: host starts to all logins on the other device	2080.45
+tailcat-blood-direct	5	2.68	1000	tailcat: one save to the other device, link open	167.22
+tailcat-blood-relay	5	2.62	1000	tailcat: a device's node started, first time	8.21
+tailcat-blood-relay	5	2.62	1000	tailcat: the other device's	1.12
+tailcat-blood-relay	5	2.62	1000	tailcat: host starts to linked	40.26
+tailcat-blood-relay	5	2.62	1000	tailcat: host starts to all logins on the other device	374.25
+tailcat-blood-relay	5	2.62	1000	tailcat: one save to the other device, link open	163.48
+tailcat-go-direct	5	2.41	1000	tailcat: a device's node started, first time	9.68
+tailcat-go-direct	5	2.41	1000	tailcat: the other device's	2.08
+tailcat-go-direct	5	2.41	1000	tailcat: host starts to linked	44.90
+tailcat-go-direct	5	2.41	1000	tailcat: host starts to all logins on the other device	2078.78
+tailcat-go-direct	5	2.41	1000	tailcat: one save to the other device, link open	162.68
+tailcat-go-relay	5	2.65	1000	tailcat: a device's node started, first time	9.42
+tailcat-go-relay	5	2.65	1000	tailcat: the other device's	2.25
+tailcat-go-relay	5	2.65	1000	tailcat: host starts to linked	44.61
+tailcat-go-relay	5	2.65	1000	tailcat: host starts to all logins on the other device	373.33
+tailcat-go-relay	5	2.65	1000	tailcat: one save to the other device, link open	162.39
+tailcat-blood-direct	1	2.76	10000	tailcat: a device's node started, first time	8.46
+tailcat-blood-direct	1	2.76	10000	tailcat: the other device's	1.01
+tailcat-blood-direct	1	2.76	10000	tailcat: host starts to linked	203.15
+tailcat-blood-direct	1	2.76	10000	tailcat: host starts to all logins on the other device	7163.26
+tailcat-blood-direct	1	2.76	10000	tailcat: one save to the other device, link open	748.91
+tailcat-blood-relay	1	3.13	10000	tailcat: a device's node started, first time	8.16
+tailcat-blood-relay	1	3.13	10000	tailcat: the other device's	1.03
+tailcat-blood-relay	1	3.13	10000	tailcat: host starts to linked	206.86
+tailcat-blood-relay	1	3.13	10000	tailcat: host starts to all logins on the other device	7148.16
+tailcat-blood-relay	1	3.13	10000	tailcat: one save to the other device, link open	732.28
+tailcat-go-direct	1	3.85	10000	tailcat: a device's node started, first time	9.53
+tailcat-go-direct	1	3.85	10000	tailcat: the other device's	1.71
+tailcat-go-direct	1	3.85	10000	tailcat: host starts to linked	206.68
+tailcat-go-direct	1	3.85	10000	tailcat: host starts to all logins on the other device	7254.65
+tailcat-go-direct	1	3.85	10000	tailcat: one save to the other device, link open	741.13
+tailcat-go-relay	1	3.38	10000	tailcat: a device's node started, first time	9.78
+tailcat-go-relay	1	3.38	10000	tailcat: the other device's	1.66
+tailcat-go-relay	1	3.38	10000	tailcat: host starts to linked	213.70
+tailcat-go-relay	1	3.38	10000	tailcat: host starts to all logins on the other device	7342.77
+tailcat-go-relay	1	3.38	10000	tailcat: one save to the other device, link open	729.39
+tailcat-blood-direct	2	3.11	10000	tailcat: a device's node started, first time	8.43
+tailcat-blood-direct	2	3.11	10000	tailcat: the other device's	1.10
+tailcat-blood-direct	2	3.11	10000	tailcat: host starts to linked	209.44
+tailcat-blood-direct	2	3.11	10000	tailcat: host starts to all logins on the other device	7277.68
+tailcat-blood-direct	2	3.11	10000	tailcat: one save to the other device, link open	737.01
+tailcat-blood-relay	2	3.45	10000	tailcat: a device's node started, first time	8.47
+tailcat-blood-relay	2	3.45	10000	tailcat: the other device's	1.04
+tailcat-blood-relay	2	3.45	10000	tailcat: host starts to linked	207.75
+tailcat-blood-relay	2	3.45	10000	tailcat: host starts to all logins on the other device	7377.01
+tailcat-blood-relay	2	3.45	10000	tailcat: one save to the other device, link open	757.64
+tailcat-go-direct	2	3.67	10000	tailcat: a device's node started, first time	10.43
+tailcat-go-direct	2	3.67	10000	tailcat: the other device's	2.16
+tailcat-go-direct	2	3.67	10000	tailcat: host starts to linked	213.96
+tailcat-go-direct	2	3.67	10000	tailcat: host starts to all logins on the other device	7340.56
+tailcat-go-direct	2	3.67	10000	tailcat: one save to the other device, link open	741.62
+tailcat-go-relay	2	3.52	10000	tailcat: a device's node started, first time	9.96
+tailcat-go-relay	2	3.52	10000	tailcat: the other device's	1.69
+tailcat-go-relay	2	3.52	10000	tailcat: host starts to linked	207.50
+tailcat-go-relay	2	3.52	10000	tailcat: host starts to all logins on the other device	7364.44
+tailcat-go-relay	2	3.52	10000	tailcat: one save to the other device, link open	743.30
+tailcat-blood-direct	3	3.72	10000	tailcat: a device's node started, first time	8.62
+tailcat-blood-direct	3	3.72	10000	tailcat: the other device's	1.06
+tailcat-blood-direct	3	3.72	10000	tailcat: host starts to linked	205.70
+tailcat-blood-direct	3	3.72	10000	tailcat: host starts to all logins on the other device	7257.22
+tailcat-blood-direct	3	3.72	10000	tailcat: one save to the other device, link open	741.42
+tailcat-blood-relay	3	3.46	10000	tailcat: a device's node started, first time	8.40
+tailcat-blood-relay	3	3.46	10000	tailcat: the other device's	1.14
+tailcat-blood-relay	3	3.46	10000	tailcat: host starts to linked	213.49
+tailcat-blood-relay	3	3.46	10000	tailcat: host starts to all logins on the other device	7336.49
+tailcat-blood-relay	3	3.46	10000	tailcat: one save to the other device, link open	739.79
+tailcat-go-direct	3	3.01	10000	tailcat: a device's node started, first time	9.37
+tailcat-go-direct	3	3.01	10000	tailcat: the other device's	1.64
+tailcat-go-direct	3	3.01	10000	tailcat: host starts to linked	213.96
+tailcat-go-direct	3	3.01	10000	tailcat: host starts to all logins on the other device	7382.76
+tailcat-go-direct	3	3.01	10000	tailcat: one save to the other device, link open	741.52
+tailcat-go-relay	3	3.05	10000	tailcat: a device's node started, first time	9.43
+tailcat-go-relay	3	3.05	10000	tailcat: the other device's	2.01
+tailcat-go-relay	3	3.05	10000	tailcat: host starts to linked	221.44
+tailcat-go-relay	3	3.05	10000	tailcat: host starts to all logins on the other device	7449.27
+tailcat-go-relay	3	3.05	10000	tailcat: one save to the other device, link open	744.55
+tailcat-blood-direct	4	3.10	10000	tailcat: a device's node started, first time	8.31
+tailcat-blood-direct	4	3.10	10000	tailcat: the other device's	1.07
+tailcat-blood-direct	4	3.10	10000	tailcat: host starts to linked	209.78
+tailcat-blood-direct	4	3.10	10000	tailcat: host starts to all logins on the other device	7270.05
+tailcat-blood-direct	4	3.10	10000	tailcat: one save to the other device, link open	741.13
+tailcat-blood-relay	4	3.03	10000	tailcat: a device's node started, first time	8.61
+tailcat-blood-relay	4	3.03	10000	tailcat: the other device's	1.17
+tailcat-blood-relay	4	3.03	10000	tailcat: host starts to linked	207.63
+tailcat-blood-relay	4	3.03	10000	tailcat: host starts to all logins on the other device	7305.25
+tailcat-blood-relay	4	3.03	10000	tailcat: one save to the other device, link open	747.27
+tailcat-go-direct	4	2.63	10000	tailcat: a device's node started, first time	9.69
+tailcat-go-direct	4	2.63	10000	tailcat: the other device's	2.21
+tailcat-go-direct	4	2.63	10000	tailcat: host starts to linked	219.53
+tailcat-go-direct	4	2.63	10000	tailcat: host starts to all logins on the other device	7545.95
+tailcat-go-direct	4	2.63	10000	tailcat: one save to the other device, link open	739.99
+tailcat-go-relay	4	3.34	10000	tailcat: a device's node started, first time	9.20
+tailcat-go-relay	4	3.34	10000	tailcat: the other device's	1.63
+tailcat-go-relay	4	3.34	10000	tailcat: host starts to linked	214.66
+tailcat-go-relay	4	3.34	10000	tailcat: host starts to all logins on the other device	7298.98
+tailcat-go-relay	4	3.34	10000	tailcat: one save to the other device, link open	747.41
+tailcat-blood-direct	5	3.34	10000	tailcat: a device's node started, first time	8.34
+tailcat-blood-direct	5	3.34	10000	tailcat: the other device's	1.03
+tailcat-blood-direct	5	3.34	10000	tailcat: host starts to linked	210.27
+tailcat-blood-direct	5	3.34	10000	tailcat: host starts to all logins on the other device	7268.99
+tailcat-blood-direct	5	3.34	10000	tailcat: one save to the other device, link open	740.80
+tailcat-blood-relay	5	3.52	10000	tailcat: a device's node started, first time	8.58
+tailcat-blood-relay	5	3.52	10000	tailcat: the other device's	1.04
+tailcat-blood-relay	5	3.52	10000	tailcat: host starts to linked	209.37
+tailcat-blood-relay	5	3.52	10000	tailcat: host starts to all logins on the other device	7369.33
+tailcat-blood-relay	5	3.52	10000	tailcat: one save to the other device, link open	745.81
+tailcat-go-direct	5	3.70	10000	tailcat: a device's node started, first time	9.73
+tailcat-go-direct	5	3.70	10000	tailcat: the other device's	2.19
+tailcat-go-direct	5	3.70	10000	tailcat: host starts to linked	209.21
+tailcat-go-direct	5	3.70	10000	tailcat: host starts to all logins on the other device	7460.71
+tailcat-go-direct	5	3.70	10000	tailcat: one save to the other device, link open	743.20
+tailcat-go-relay	5	3.85	10000	tailcat: a device's node started, first time	9.89
+tailcat-go-relay	5	3.85	10000	tailcat: the other device's	2.19
+tailcat-go-relay	5	3.85	10000	tailcat: host starts to linked	211.76
+tailcat-go-relay	5	3.85	10000	tailcat: host starts to all logins on the other device	7390.61
+tailcat-go-relay	5	3.85	10000	tailcat: one save to the other device, link open	749.45

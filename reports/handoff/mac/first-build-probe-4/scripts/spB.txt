@@ -1,0 +1,10 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.4
+sleep	22
+state
+leave
+state
+tree
+getq	codes.example	plain	0
+end

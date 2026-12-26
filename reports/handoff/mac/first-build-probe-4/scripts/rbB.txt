@@ -1,0 +1,10 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.4
+waitfile	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/r3.png	30
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/r3.png
+wait	unlocked,failed,finished	15
+sleep	1
+state
+tree
+end

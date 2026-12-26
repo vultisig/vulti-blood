@@ -1,0 +1,65 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+sleep	0.6
+nav	mode:files
+nav	newnote
+sleep	0.8
+note	Format test\nplain bold ital strk\nhead\nbull\nnumb\nquot\ncheckme\ncodeword\n
+noteselect	bold
+press	Bold
+noteselect	ital
+press	Italic
+noteselect	strk
+press	Strikethrough
+noteselect	head
+press	Heading
+noteselect	bull
+press	Bulleted list
+noteselect	numb
+press	Numbered list
+noteselect	quot
+press	Quote
+noteselect	checkme
+press	Checklist
+noteselect	codeword
+press	Code
+noteselect	end
+press	Table
+sleep	2.4
+notesof	Format test
+shot	note
+nav	back
+sleep	0.5
+press	Lock
+wait	locked	5
+sleep	0.4
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+sleep	0.6
+notesof	Format test
+nav	mode:files
+press	Format test
+sleep	0.8
+noteselect	plain
+key	b	cmd
+noteselect	end
+key	k	cmd
+sleep	2.2
+notesof	Format test
+end

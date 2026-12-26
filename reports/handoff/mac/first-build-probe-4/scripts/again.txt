@@ -1,0 +1,40 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+sleep	0.6
+rows
+compare	amber.example	ada@mail.example	Test-1!amber lamp	first note é ✓
+nav	add
+sleep	0.6
+type	#0	https://login.bridge.example/start
+type	#1	bob
+press	Generate password
+sleep	0.4
+shot	15-generated
+tree
+press	Save
+waitentries	2	8
+waitquick	10
+sleep	0.6
+rows
+openentry	amber.example
+sleep	0.4
+tree
+shot	16-detail
+nav	back
+sleep	0.4
+press	Lock
+wait	locked	5
+sleep	0.6
+state
+tree
+shot	17-locked
+end

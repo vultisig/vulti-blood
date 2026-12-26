@@ -1,0 +1,484 @@
+app-run	1	3.73	1000	launch: window on the screen (window server)	962.47
+app-run	1	3.73	1000	launch: home screen drawn (in process)	1007.58
+app-run	1	3.73	1000	unlock 1: name entered to code shown, drawn	29.00
+app-run	1	3.73	1000	unlock 2: code answered to list shown, drawn	398.16
+app-run	1	3.73	1000	unlock 1+2	427.16
+app-run	1	3.73	1000	unlock 2: code answered to list shown, settled	879.34
+app-run	1	3.73	1000	list: open one letter (A), drawn	58.58
+app-run	1	3.73	1000	list: open one letter (A), settled	70.74
+app-run	1	3.73	1000	list: close it, drawn	43.78
+app-run	1	3.73	1000	list: close it, settled	43.78
+app-run	1	3.73	1000	search: first key ("a"), drawn	100.02
+app-run	1	3.73	1000	search: first key ("a"), settled	100.02
+app-run	1	3.73	1000	search: "am", drawn	76.12
+app-run	1	3.73	1000	search: "am", settled	76.12
+app-run	1	3.73	1000	search: "amber", drawn	113.54
+app-run	1	3.73	1000	search: "amber", settled	113.54
+app-run	1	3.73	1000	search: matches every login ("mail"), drawn	93.68
+app-run	1	3.73	1000	search: matches every login ("mail"), settled	113.38
+app-run	1	3.73	1000	search: cleared, drawn	76.72
+app-run	1	3.73	1000	search: cleared, settled	76.72
+app-run	1	3.73	1000	list: every row (All), drawn	3078.28
+app-run	1	3.73	1000	list: every row (All), settled	3078.28
+app-run	1	3.73	1000	lock, drawn	566.53
+app-run	2	3.87	1000	launch: window on the screen (window server)	136.73
+app-run	2	3.87	1000	launch: home screen drawn (in process)	176.14
+app-run	2	3.87	1000	unlock 1: name entered to code shown, drawn	35.61
+app-run	2	3.87	1000	unlock 2: code answered to list shown, drawn	460.15
+app-run	2	3.87	1000	unlock 1+2	495.76
+app-run	2	3.87	1000	unlock 2: code answered to list shown, settled	838.43
+app-run	2	3.87	1000	list: open one letter (A), drawn	76.55
+app-run	2	3.87	1000	list: open one letter (A), settled	89.55
+app-run	2	3.87	1000	list: close it, drawn	45.28
+app-run	2	3.87	1000	list: close it, settled	45.28
+app-run	2	3.87	1000	search: first key ("a"), drawn	99.62
+app-run	2	3.87	1000	search: first key ("a"), settled	99.62
+app-run	2	3.87	1000	search: "am", drawn	51.74
+app-run	2	3.87	1000	search: "am", settled	51.74
+app-run	2	3.87	1000	search: "amber", drawn	113.70
+app-run	2	3.87	1000	search: "amber", settled	113.70
+app-run	2	3.87	1000	search: matches every login ("mail"), drawn	121.98
+app-run	2	3.87	1000	search: matches every login ("mail"), settled	121.98
+app-run	2	3.87	1000	search: cleared, drawn	83.02
+app-run	2	3.87	1000	search: cleared, settled	83.02
+app-run	2	3.87	1000	list: every row (All), drawn	2972.42
+app-run	2	3.87	1000	list: every row (All), settled	2972.42
+app-run	2	3.87	1000	lock, drawn	579.15
+app-run	3	3.59	1000	launch: window on the screen (window server)	151.00
+app-run	3	3.59	1000	launch: home screen drawn (in process)	192.23
+app-run	3	3.59	1000	unlock 1: name entered to code shown, drawn	40.02
+app-run	3	3.59	1000	unlock 2: code answered to list shown, drawn	405.54
+app-run	3	3.59	1000	unlock 1+2	445.56
+app-run	3	3.59	1000	unlock 2: code answered to list shown, settled	789.12
+app-run	3	3.59	1000	list: open one letter (A), drawn	58.28
+app-run	3	3.59	1000	list: open one letter (A), settled	71.90
+app-run	3	3.59	1000	list: close it, drawn	52.23
+app-run	3	3.59	1000	list: close it, settled	52.23
+app-run	3	3.59	1000	search: first key ("a"), drawn	121.54
+app-run	3	3.59	1000	search: first key ("a"), settled	121.54
+app-run	3	3.59	1000	search: "am", drawn	72.90
+app-run	3	3.59	1000	search: "am", settled	72.90
+app-run	3	3.59	1000	search: "amber", drawn	127.65
+app-run	3	3.59	1000	search: "amber", settled	127.65
+app-run	3	3.59	1000	search: matches every login ("mail"), drawn	105.68
+app-run	3	3.59	1000	search: matches every login ("mail"), settled	126.55
+app-run	3	3.59	1000	search: cleared, drawn	59.75
+app-run	3	3.59	1000	search: cleared, settled	75.52
+app-run	3	3.59	1000	list: every row (All), drawn	3014.85
+app-run	3	3.59	1000	list: every row (All), settled	3014.85
+app-run	3	3.59	1000	lock, drawn	434.53
+app-run	4	3.57	1000	launch: window on the screen (window server)	147.76
+app-run	4	3.57	1000	launch: home screen drawn (in process)	191.55
+app-run	4	3.57	1000	unlock 1: name entered to code shown, drawn	40.10
+app-run	4	3.57	1000	unlock 2: code answered to list shown, drawn	497.55
+app-run	4	3.57	1000	unlock 1+2	537.65
+app-run	4	3.57	1000	unlock 2: code answered to list shown, settled	879.00
+app-run	4	3.57	1000	list: open one letter (A), drawn	90.35
+app-run	4	3.57	1000	list: open one letter (A), settled	90.35
+app-run	4	3.57	1000	list: close it, drawn	68.18
+app-run	4	3.57	1000	list: close it, settled	68.18
+app-run	4	3.57	1000	search: first key ("a"), drawn	115.90
+app-run	4	3.57	1000	search: first key ("a"), settled	115.90
+app-run	4	3.57	1000	search: "am", drawn	57.08
+app-run	4	3.57	1000	search: "am", settled	57.08
+app-run	4	3.57	1000	search: "amber", drawn	111.47
+app-run	4	3.57	1000	search: "amber", settled	111.47
+app-run	4	3.57	1000	search: matches every login ("mail"), drawn	132.91
+app-run	4	3.57	1000	search: matches every login ("mail"), settled	132.91
+app-run	4	3.57	1000	search: cleared, drawn	70.56
+app-run	4	3.57	1000	search: cleared, settled	84.06
+app-run	4	3.57	1000	list: every row (All), drawn	3048.00
+app-run	4	3.57	1000	list: every row (All), settled	3048.00
+app-run	4	3.57	1000	lock, drawn	487.35
+app-run	5	3.25	1000	launch: window on the screen (window server)	201.46
+app-run	5	3.25	1000	launch: home screen drawn (in process)	208.17
+app-run	5	3.25	1000	unlock 1: name entered to code shown, drawn	33.00
+app-run	5	3.25	1000	unlock 2: code answered to list shown, drawn	497.43
+app-run	5	3.25	1000	unlock 1+2	530.43
+app-run	5	3.25	1000	unlock 2: code answered to list shown, settled	877.08
+app-run	5	3.25	1000	list: open one letter (A), drawn	59.65
+app-run	5	3.25	1000	list: open one letter (A), settled	73.17
+app-run	5	3.25	1000	list: close it, drawn	45.59
+app-run	5	3.25	1000	list: close it, settled	45.59
+app-run	5	3.25	1000	search: first key ("a"), drawn	104.57
+app-run	5	3.25	1000	search: first key ("a"), settled	104.57
+app-run	5	3.25	1000	search: "am", drawn	48.40
+app-run	5	3.25	1000	search: "am", settled	48.40
+app-run	5	3.25	1000	search: "amber", drawn	107.19
+app-run	5	3.25	1000	search: "amber", settled	107.19
+app-run	5	3.25	1000	search: matches every login ("mail"), drawn	118.07
+app-run	5	3.25	1000	search: matches every login ("mail"), settled	118.07
+app-run	5	3.25	1000	search: cleared, drawn	75.28
+app-run	5	3.25	1000	search: cleared, settled	75.28
+app-run	5	3.25	1000	list: every row (All), drawn	3059.04
+app-run	5	3.25	1000	list: every row (All), settled	3059.04
+app-run	5	3.25	1000	lock, drawn	456.56
+app-run	1	2.97	10000	launch: window on the screen (window server)	159.21
+app-run	1	2.97	10000	launch: home screen drawn (in process)	184.57
+app-run	1	2.97	10000	unlock 1: name entered to code shown, drawn	109.85
+app-run	1	2.97	10000	unlock 2: code answered to list shown, drawn	2334.21
+app-run	1	2.97	10000	unlock 1+2	2444.06
+app-run	1	2.97	10000	unlock 2: code answered to list shown, settled	2797.17
+app-run	1	2.97	10000	list: open one letter (A), drawn	963.52
+app-run	1	2.97	10000	list: open one letter (A), settled	963.52
+app-run	1	2.97	10000	list: close it, drawn	319.64
+app-run	1	2.97	10000	list: close it, settled	353.19
+app-run	1	2.97	10000	search: first key ("a"), drawn	106.77
+app-run	1	2.97	10000	search: first key ("a"), settled	106.77
+app-run	1	2.97	10000	search: "am", drawn	76.60
+app-run	1	2.97	10000	search: "am", settled	76.60
+app-run	1	2.97	10000	search: "amber", drawn	99.75
+app-run	1	2.97	10000	search: "amber", settled	121.33
+app-run	1	2.97	10000	search: matches every login ("mail"), drawn	121.96
+app-run	1	2.97	10000	search: matches every login ("mail"), settled	121.96
+app-run	1	2.97	10000	search: cleared, drawn	74.94
+app-run	1	2.97	10000	search: cleared, settled	74.94
+app-run	1	2.97	10000	lock, drawn	69.38
+app-run	2	3.18	10000	launch: window on the screen (window server)	160.67
+app-run	2	3.18	10000	launch: home screen drawn (in process)	206.40
+app-run	2	3.18	10000	unlock 1: name entered to code shown, drawn	110.33
+app-run	2	3.18	10000	unlock 2: code answered to list shown, drawn	2434.94
+app-run	2	3.18	10000	unlock 1+2	2545.27
+app-run	2	3.18	10000	unlock 2: code answered to list shown, settled	2813.97
+app-run	2	3.18	10000	list: open one letter (A), drawn	652.66
+app-run	2	3.18	10000	list: open one letter (A), settled	2109.42
+app-run	2	3.18	10000	list: close it, drawn	353.08
+app-run	2	3.18	10000	list: close it, settled	353.08
+app-run	2	3.18	10000	search: first key ("a"), drawn	107.74
+app-run	2	3.18	10000	search: first key ("a"), settled	107.74
+app-run	2	3.18	10000	search: "am", drawn	52.13
+app-run	2	3.18	10000	search: "am", settled	52.13
+app-run	2	3.18	10000	search: "amber", drawn	115.73
+app-run	2	3.18	10000	search: "amber", settled	115.73
+app-run	2	3.18	10000	search: matches every login ("mail"), drawn	112.50
+app-run	2	3.18	10000	search: matches every login ("mail"), settled	112.50
+app-run	2	3.18	10000	search: cleared, drawn	63.63
+app-run	2	3.18	10000	search: cleared, settled	78.81
+app-run	2	3.18	10000	lock, drawn	73.71
+app-run	3	3.23	10000	launch: window on the screen (window server)	155.04
+app-run	3	3.23	10000	launch: home screen drawn (in process)	200.84
+app-run	3	3.23	10000	unlock 1: name entered to code shown, drawn	110.70
+app-run	3	3.23	10000	unlock 2: code answered to list shown, drawn	2408.25
+app-run	3	3.23	10000	unlock 1+2	2518.95
+app-run	3	3.23	10000	unlock 2: code answered to list shown, settled	2708.48
+app-run	3	3.23	10000	list: open one letter (A), drawn	638.18
+app-run	3	3.23	10000	list: open one letter (A), settled	2029.73
+app-run	3	3.23	10000	list: close it, drawn	311.55
+app-run	3	3.23	10000	list: close it, settled	344.76
+app-run	3	3.23	10000	search: first key ("a"), drawn	103.89
+app-run	3	3.23	10000	search: first key ("a"), settled	124.71
+app-run	3	3.23	10000	search: "am", drawn	63.51
+app-run	3	3.23	10000	search: "am", settled	63.51
+app-run	3	3.23	10000	search: "amber", drawn	121.66
+app-run	3	3.23	10000	search: "amber", settled	121.66
+app-run	3	3.23	10000	search: matches every login ("mail"), drawn	116.96
+app-run	3	3.23	10000	search: matches every login ("mail"), settled	116.96
+app-run	3	3.23	10000	search: cleared, drawn	75.24
+app-run	3	3.23	10000	search: cleared, settled	75.24
+app-run	3	3.23	10000	lock, drawn	68.17
+app-run	4	3.28	10000	launch: window on the screen (window server)	146.64
+app-run	4	3.28	10000	launch: home screen drawn (in process)	184.80
+app-run	4	3.28	10000	unlock 1: name entered to code shown, drawn	108.13
+app-run	4	3.28	10000	unlock 2: code answered to list shown, drawn	2386.64
+app-run	4	3.28	10000	unlock 1+2	2494.77
+app-run	4	3.28	10000	unlock 2: code answered to list shown, settled	2781.45
+app-run	4	3.28	10000	list: open one letter (A), drawn	692.94
+app-run	4	3.28	10000	list: open one letter (A), settled	953.64
+app-run	4	3.28	10000	list: close it, drawn	366.82
+app-run	4	3.28	10000	list: close it, settled	366.82
+app-run	4	3.28	10000	search: first key ("a"), drawn	109.04
+app-run	4	3.28	10000	search: first key ("a"), settled	127.00
+app-run	4	3.28	10000	search: "am", drawn	53.91
+app-run	4	3.28	10000	search: "am", settled	53.91
+app-run	4	3.28	10000	search: "amber", drawn	111.46
+app-run	4	3.28	10000	search: "amber", settled	129.93
+app-run	4	3.28	10000	search: matches every login ("mail"), drawn	114.71
+app-run	4	3.28	10000	search: matches every login ("mail"), settled	114.71
+app-run	4	3.28	10000	search: cleared, drawn	74.61
+app-run	4	3.28	10000	search: cleared, settled	74.61
+app-run	4	3.28	10000	lock, drawn	84.65
+app-run	5	3.41	10000	launch: window on the screen (window server)	153.13
+app-run	5	3.41	10000	launch: home screen drawn (in process)	193.86
+app-run	5	3.41	10000	unlock 1: name entered to code shown, drawn	108.28
+app-run	5	3.41	10000	unlock 2: code answered to list shown, drawn	2330.60
+app-run	5	3.41	10000	unlock 1+2	2438.88
+app-run	5	3.41	10000	unlock 2: code answered to list shown, settled	2756.21
+app-run	5	3.41	10000	list: open one letter (A), drawn	1045.87
+app-run	5	3.41	10000	list: open one letter (A), settled	1045.87
+app-run	5	3.41	10000	list: close it, drawn	376.98
+app-run	5	3.41	10000	list: close it, settled	376.98
+app-run	5	3.41	10000	search: first key ("a"), drawn	108.88
+app-run	5	3.41	10000	search: first key ("a"), settled	108.88
+app-run	5	3.41	10000	search: "am", drawn	52.28
+app-run	5	3.41	10000	search: "am", settled	52.28
+app-run	5	3.41	10000	search: "amber", drawn	115.56
+app-run	5	3.41	10000	search: "amber", settled	115.56
+app-run	5	3.41	10000	search: matches every login ("mail"), drawn	120.34
+app-run	5	3.41	10000	search: matches every login ("mail"), settled	120.34
+app-run	5	3.41	10000	search: cleared, drawn	78.22
+app-run	5	3.41	10000	search: cleared, settled	78.22
+app-run	5	3.41	10000	lock, drawn	75.17
+app-run	1	2.79	1000	launch: window on the screen (window server)	154.63
+app-run	1	2.79	1000	launch: home screen drawn (in process)	191.20
+app-run	1	2.79	1000	unlock 1: name entered to code shown, drawn	53.11
+app-run	1	2.79	1000	unlock 2: code answered to list shown, drawn	474.55
+app-run	1	2.79	1000	unlock 1+2	527.66
+app-run	1	2.79	1000	unlock 2: code answered to list shown, settled	852.77
+app-run	1	2.79	1000	list: open one letter (A), drawn	69.62
+app-run	1	2.79	1000	list: open one letter (A), settled	69.62
+app-run	1	2.79	1000	list: close it, drawn	46.96
+app-run	1	2.79	1000	list: close it, settled	46.96
+app-run	1	2.79	1000	search: first key ("a"), drawn	110.44
+app-run	1	2.79	1000	search: first key ("a"), settled	110.44
+app-run	1	2.79	1000	search: "am", drawn	52.30
+app-run	1	2.79	1000	search: "am", settled	52.30
+app-run	1	2.79	1000	search: "amber", drawn	89.53
+app-run	1	2.79	1000	search: "amber", settled	107.62
+app-run	1	2.79	1000	search: matches every login ("mail"), drawn	102.32
+app-run	1	2.79	1000	search: matches every login ("mail"), settled	122.74
+app-run	1	2.79	1000	search: cleared, drawn	73.96
+app-run	1	2.79	1000	search: cleared, settled	73.96
+app-run	1	2.79	1000	list: every row (All), drawn	3113.81
+app-run	1	2.79	1000	list: every row (All), settled	3113.81
+app-run	1	2.79	1000	lock, drawn	527.09
+app-run	1	3.04	10000	launch: window on the screen (window server)	161.10
+app-run	1	3.04	10000	launch: home screen drawn (in process)	201.82
+app-run	1	3.04	10000	unlock 1: name entered to code shown, drawn	107.43
+app-run	1	3.04	10000	unlock 2: code answered to list shown, drawn	2426.09
+app-run	1	3.04	10000	unlock 1+2	2533.52
+app-run	1	3.04	10000	unlock 2: code answered to list shown, settled	2806.41
+app-run	1	3.04	10000	list: open one letter (A), drawn	968.39
+app-run	1	3.04	10000	list: open one letter (A), settled	968.39
+app-run	1	3.04	10000	list: close it, drawn	347.81
+app-run	1	3.04	10000	list: close it, settled	347.81
+app-run	1	3.04	10000	search: first key ("a"), drawn	120.60
+app-run	1	3.04	10000	search: first key ("a"), settled	139.96
+app-run	1	3.04	10000	search: "am", drawn	75.13
+app-run	1	3.04	10000	search: "am", settled	75.13
+app-run	1	3.04	10000	search: "amber", drawn	136.91
+app-run	1	3.04	10000	search: "amber", settled	136.91
+app-run	1	3.04	10000	search: matches every login ("mail"), drawn	109.50
+app-run	1	3.04	10000	search: matches every login ("mail"), settled	126.95
+app-run	1	3.04	10000	search: cleared, drawn	88.45
+app-run	1	3.04	10000	search: cleared, settled	100.65
+app-run	1	3.04	10000	lock, drawn	50.16
+app-run	1	3.82	1000	launch: window on the screen (window server)	156.36
+app-run	1	3.82	1000	launch: home screen drawn (in process)	195.46
+app-run	1	3.82	1000	unlock 1: name entered to code shown, drawn	51.46
+app-run	1	3.82	1000	unlock 2: code answered to list shown, drawn	473.58
+app-run	1	3.82	1000	unlock 1+2	525.03
+app-run	1	3.82	1000	unlock 2: code answered to list shown, settled	861.83
+app-run	1	3.82	1000	list: open one letter (A), drawn	70.54
+app-run	1	3.82	1000	list: open one letter (A), settled	70.54
+app-run	1	3.82	1000	list: close it, drawn	69.59
+app-run	1	3.82	1000	list: close it, settled	69.59
+app-run	1	3.82	1000	search: first key ("a"), drawn	126.17
+app-run	1	3.82	1000	search: first key ("a"), settled	126.17
+app-run	1	3.82	1000	search: "am", drawn	74.64
+app-run	1	3.82	1000	search: "am", settled	74.64
+app-run	1	3.82	1000	search: "amber", drawn	129.92
+app-run	1	3.82	1000	search: "amber", settled	129.92
+app-run	1	3.82	1000	search: matches every login ("mail"), drawn	117.99
+app-run	1	3.82	1000	search: matches every login ("mail"), settled	117.99
+app-run	1	3.82	1000	search: cleared, drawn	96.83
+app-run	1	3.82	1000	search: cleared, settled	96.83
+app-run	1	3.82	1000	list: every row (All), drawn	2784.26
+app-run	1	3.82	1000	list: every row (All), settled	2943.94
+app-run	1	3.82	1000	lock, drawn	1113.69
+app-run	1	3.46	10000	launch: window on the screen (window server)	155.65
+app-run	1	3.46	10000	launch: home screen drawn (in process)	195.66
+app-run	1	3.46	10000	unlock 1: name entered to code shown, drawn	129.06
+app-run	1	3.46	10000	unlock 2: code answered to list shown, drawn	2327.69
+app-run	1	3.46	10000	unlock 1+2	2456.75
+app-run	1	3.46	10000	unlock 2: code answered to list shown, settled	2699.90
+app-run	1	3.46	10000	list: open one letter (A), drawn	1000.30
+app-run	1	3.46	10000	list: open one letter (A), settled	1017.49
+app-run	1	3.46	10000	list: close it, drawn	370.88
+app-run	1	3.46	10000	list: close it, settled	370.88
+app-run	1	3.46	10000	search: first key ("a"), drawn	114.96
+app-run	1	3.46	10000	search: first key ("a"), settled	132.42
+app-run	1	3.46	10000	search: "am", drawn	75.98
+app-run	1	3.46	10000	search: "am", settled	75.98
+app-run	1	3.46	10000	search: "amber", drawn	133.54
+app-run	1	3.46	10000	search: "amber", settled	133.54
+app-run	1	3.46	10000	search: matches every login ("mail"), drawn	123.49
+app-run	1	3.46	10000	search: matches every login ("mail"), settled	123.49
+app-run	1	3.46	10000	search: cleared, drawn	98.95
+app-run	1	3.46	10000	search: cleared, settled	98.95
+app-run	1	3.46	10000	lock, drawn	93.06
+app-run	1	2.86	1000	launch: window on the screen (window server)	172.33
+app-run	1	2.86	1000	launch: home screen drawn (in process)	207.07
+app-run	1	2.86	1000	unlock 1: name entered to code shown, drawn	49.88
+app-run	1	2.86	1000	unlock 2: code answered to list shown, drawn	490.55
+app-run	1	2.86	1000	unlock 1+2	540.42
+app-run	1	2.86	1000	unlock 2: code answered to list shown, settled	868.63
+app-run	1	2.86	1000	list: open one letter (A), drawn	72.67
+app-run	1	2.86	1000	list: open one letter (A), settled	72.67
+app-run	1	2.86	1000	list: close it, drawn	69.53
+app-run	1	2.86	1000	list: close it, settled	69.53
+app-run	1	2.86	1000	search: first key ("a"), drawn	125.09
+app-run	1	2.86	1000	search: first key ("a"), settled	125.09
+app-run	1	2.86	1000	search: "am", drawn	75.34
+app-run	1	2.86	1000	search: "am", settled	75.34
+app-run	1	2.86	1000	search: "amber", drawn	120.50
+app-run	1	2.86	1000	search: "amber", settled	120.50
+app-run	1	2.86	1000	search: matches every login ("mail"), drawn	120.78
+app-run	1	2.86	1000	search: matches every login ("mail"), settled	120.78
+app-run	1	2.86	1000	search: cleared, drawn	97.93
+app-run	1	2.86	1000	search: cleared, settled	97.93
+app-run	1	2.86	1000	list: every row (All), drawn	2997.05
+app-run	1	2.86	1000	list: every row (All), settled	2997.05
+app-run	1	2.86	1000	lock, drawn	442.03
+app-run	1	3.21	10000	launch: window on the screen (window server)	150.48
+app-run	1	3.21	10000	launch: home screen drawn (in process)	192.32
+app-run	1	3.21	10000	unlock 1: name entered to code shown, drawn	129.63
+app-run	1	3.21	10000	unlock 2: code answered to list shown, drawn	2274.05
+app-run	1	3.21	10000	unlock 1+2	2403.68
+app-run	1	3.21	10000	unlock 2: code answered to list shown, settled	2730.91
+app-run	1	3.21	10000	list: open one letter (A), drawn	982.85
+app-run	1	3.21	10000	list: open one letter (A), settled	1009.39
+app-run	1	3.21	10000	list: close it, drawn	351.93
+app-run	1	3.21	10000	list: close it, settled	351.93
+app-run	1	3.21	10000	search: first key ("a"), drawn	149.08
+app-run	1	3.21	10000	search: first key ("a"), settled	149.08
+app-run	1	3.21	10000	search: "am", drawn	74.70
+app-run	1	3.21	10000	search: "am", settled	74.70
+app-run	1	3.21	10000	search: "amber", drawn	100.52
+app-run	1	3.21	10000	search: "amber", settled	117.72
+app-run	1	3.21	10000	search: matches every login ("mail"), drawn	121.16
+app-run	1	3.21	10000	search: matches every login ("mail"), settled	121.16
+app-run	1	3.21	10000	search: cleared, drawn	97.61
+app-run	1	3.21	10000	search: cleared, settled	97.61
+app-run	1	3.21	10000	lock, drawn	90.87
+app-run	1	3.14	1000	launch: window on the screen (window server)	155.19
+app-run	1	3.14	1000	launch: home screen drawn (in process)	193.58
+app-run	1	3.14	1000	unlock 1: name entered to code shown, drawn	50.90
+app-run	1	3.14	1000	unlock 2: code answered to list shown, drawn	394.64
+app-run	1	3.14	1000	unlock 1+2	445.54
+app-run	1	3.14	1000	unlock 2: code answered to list shown, settled	854.80
+app-run	1	3.14	1000	list: open one letter (A), drawn	70.17
+app-run	1	3.14	1000	list: open one letter (A), settled	70.17
+app-run	1	3.14	1000	list: close it, drawn	67.63
+app-run	1	3.14	1000	list: close it, settled	67.63
+app-run	1	3.14	1000	search: first key ("a"), drawn	125.39
+app-run	1	3.14	1000	search: first key ("a"), settled	125.39
+app-run	1	3.14	1000	search: "am", drawn	75.01
+app-run	1	3.14	1000	search: "am", settled	75.01
+app-run	1	3.14	1000	search: "amber", drawn	112.39
+app-run	1	3.14	1000	search: "amber", settled	129.56
+app-run	1	3.14	1000	search: matches every login ("mail"), drawn	118.60
+app-run	1	3.14	1000	search: matches every login ("mail"), settled	118.60
+app-run	1	3.14	1000	search: cleared, drawn	78.14
+app-run	1	3.14	1000	search: cleared, settled	78.14
+app-run	1	3.14	1000	list: every row (All), drawn	2936.06
+app-run	1	3.14	1000	list: every row (All), settled	2936.06
+app-run	1	3.14	1000	lock, drawn	1035.55
+app-run	1	2.97	10000	launch: window on the screen (window server)	165.20
+app-run	1	2.97	10000	launch: home screen drawn (in process)	201.38
+app-run	1	2.97	10000	unlock 1: name entered to code shown, drawn	131.02
+app-run	1	2.97	10000	unlock 2: code answered to list shown, drawn	2340.64
+app-run	1	2.97	10000	unlock 1+2	2471.66
+app-run	1	2.97	10000	unlock 2: code answered to list shown, settled	2706.77
+app-run	1	2.97	10000	list: open one letter (A), drawn	988.28
+app-run	1	2.97	10000	list: open one letter (A), settled	988.28
+app-run	1	2.97	10000	list: close it, drawn	348.46
+app-run	1	2.97	10000	list: close it, settled	348.46
+app-run	1	2.97	10000	search: first key ("a"), drawn	147.69
+app-run	1	2.97	10000	search: first key ("a"), settled	147.69
+app-run	1	2.97	10000	search: "am", drawn	70.26
+app-run	1	2.97	10000	search: "am", settled	70.26
+app-run	1	2.97	10000	search: "amber", drawn	124.73
+app-run	1	2.97	10000	search: "amber", settled	124.73
+app-run	1	2.97	10000	search: matches every login ("mail"), drawn	123.32
+app-run	1	2.97	10000	search: matches every login ("mail"), settled	123.32
+app-run	1	2.97	10000	search: cleared, drawn	70.31
+app-run	1	2.97	10000	search: cleared, settled	84.03
+app-run	1	2.97	10000	lock, drawn	53.57
+app-run	1	2.58	1000	launch: window on the screen (window server)	159.78
+app-run	1	2.58	1000	launch: home screen drawn (in process)	198.70
+app-run	1	2.58	1000	unlock 1: name entered to code shown, drawn	50.48
+app-run	1	2.58	1000	unlock 2: code answered to list shown, drawn	391.92
+app-run	1	2.58	1000	unlock 1+2	442.40
+app-run	1	2.58	1000	unlock 2: code answered to list shown, settled	853.97
+app-run	1	2.58	1000	list: open one letter (A), drawn	71.40
+app-run	1	2.58	1000	list: open one letter (A), settled	71.40
+app-run	1	2.58	1000	list: close it, drawn	59.82
+app-run	1	2.58	1000	list: close it, settled	59.82
+app-run	1	2.58	1000	search: first key ("a"), drawn	125.97
+app-run	1	2.58	1000	search: first key ("a"), settled	125.97
+app-run	1	2.58	1000	search: "am", drawn	74.75
+app-run	1	2.58	1000	search: "am", settled	74.75
+app-run	1	2.58	1000	search: "amber", drawn	112.14
+app-run	1	2.58	1000	search: "amber", settled	127.47
+app-run	1	2.58	1000	search: matches every login ("mail"), drawn	102.41
+app-run	1	2.58	1000	search: matches every login ("mail"), settled	119.98
+app-run	1	2.58	1000	search: cleared, drawn	88.43
+app-run	1	2.58	1000	search: cleared, settled	101.59
+app-run	1	2.58	1000	list: every row (All), drawn	2751.13
+app-run	1	2.58	1000	list: every row (All), settled	2907.88
+app-run	1	2.58	1000	lock, drawn	900.72
+app-run	1	3.02	10000	launch: window on the screen (window server)	156.74
+app-run	1	3.02	10000	launch: home screen drawn (in process)	198.63
+app-run	1	3.02	10000	unlock 1: name entered to code shown, drawn	129.75
+app-run	1	3.02	10000	unlock 2: code answered to list shown, drawn	2331.33
+app-run	1	3.02	10000	unlock 1+2	2461.08
+app-run	1	3.02	10000	unlock 2: code answered to list shown, settled	2711.18
+app-run	1	3.02	10000	list: open one letter (A), drawn	970.71
+app-run	1	3.02	10000	list: open one letter (A), settled	989.59
+app-run	1	3.02	10000	list: close it, drawn	345.60
+app-run	1	3.02	10000	list: close it, settled	345.60
+app-run	1	3.02	10000	search: first key ("a"), drawn	149.80
+app-run	1	3.02	10000	search: first key ("a"), settled	149.80
+app-run	1	3.02	10000	search: "am", drawn	76.88
+app-run	1	3.02	10000	search: "am", settled	76.88
+app-run	1	3.02	10000	search: "amber", drawn	122.83
+app-run	1	3.02	10000	search: "amber", settled	122.83
+app-run	1	3.02	10000	search: matches every login ("mail"), drawn	124.00
+app-run	1	3.02	10000	search: matches every login ("mail"), settled	124.00
+app-run	1	3.02	10000	search: cleared, drawn	107.37
+app-run	1	3.02	10000	search: cleared, settled	107.37
+app-run	1	3.02	10000	lock, drawn	79.76
+app-run	1	2.63	1000	launch: window on the screen (window server)	159.37
+app-run	1	2.63	1000	launch: home screen drawn (in process)	196.78
+app-run	1	2.63	1000	unlock 1: name entered to code shown, drawn	52.83
+app-run	1	2.63	1000	unlock 2: code answered to list shown, drawn	368.69
+app-run	1	2.63	1000	unlock 1+2	421.52
+app-run	1	2.63	1000	unlock 2: code answered to list shown, settled	812.31
+app-run	1	2.63	1000	list: open one letter (A), drawn	72.48
+app-run	1	2.63	1000	list: open one letter (A), settled	72.48
+app-run	1	2.63	1000	list: close it, drawn	47.02
+app-run	1	2.63	1000	list: close it, settled	47.02
+app-run	1	2.63	1000	search: first key ("a"), drawn	125.42
+app-run	1	2.63	1000	search: first key ("a"), settled	125.42
+app-run	1	2.63	1000	search: "am", drawn	53.22
+app-run	1	2.63	1000	search: "am", settled	53.22
+app-run	1	2.63	1000	search: "amber", drawn	118.13
+app-run	1	2.63	1000	search: "amber", settled	118.13
+app-run	1	2.63	1000	search: matches every login ("mail"), drawn	118.33
+app-run	1	2.63	1000	search: matches every login ("mail"), settled	118.33
+app-run	1	2.63	1000	search: cleared, drawn	88.31
+app-run	1	2.63	1000	search: cleared, settled	101.48
+app-run	1	2.63	1000	list: every row (All), drawn	2930.01
+app-run	1	2.63	1000	list: every row (All), settled	2930.01
+app-run	1	2.63	1000	lock, drawn	495.95
+app-run	1	2.52	10000	launch: window on the screen (window server)	164.09
+app-run	1	2.52	10000	launch: home screen drawn (in process)	203.23
+app-run	1	2.52	10000	unlock 1: name entered to code shown, drawn	144.99
+app-run	1	2.52	10000	unlock 2: code answered to list shown, drawn	2322.55
+app-run	1	2.52	10000	unlock 1+2	2467.54
+app-run	1	2.52	10000	unlock 2: code answered to list shown, settled	2698.89
+app-run	1	2.52	10000	list: open one letter (A), drawn	906.05
+app-run	1	2.52	10000	list: open one letter (A), settled	923.22
+app-run	1	2.52	10000	list: close it, drawn	323.01
+app-run	1	2.52	10000	list: close it, settled	346.08
+app-run	1	2.52	10000	search: first key ("a"), drawn	145.16
+app-run	1	2.52	10000	search: first key ("a"), settled	145.16
+app-run	1	2.52	10000	search: "am", drawn	77.18
+app-run	1	2.52	10000	search: "am", settled	77.18
+app-run	1	2.52	10000	search: "amber", drawn	137.13
+app-run	1	2.52	10000	search: "amber", settled	137.13
+app-run	1	2.52	10000	search: matches every login ("mail"), drawn	126.44
+app-run	1	2.52	10000	search: matches every login ("mail"), settled	126.44
+app-run	1	2.52	10000	search: cleared, drawn	102.66
+app-run	1	2.52	10000	search: cleared, settled	102.66
+app-run	1	2.52	10000	lock, drawn	91.84

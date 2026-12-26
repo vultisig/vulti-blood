@@ -1,0 +1,44 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+waitfile	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/pair.png	45
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/pair.png
+wait	emergencyformtrue,unlocked,finished,failed	45
+sleep	0.6
+state
+press	Saved on my other device
+wait	unlocked	30
+sleep	1
+rows
+press	Lock
+wait	locked	5
+waitfile	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/unlockm.png	45
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/unlockm.png
+wait	unlocked	30
+sleep	0.5
+rows
+state
+waitentries	3	30
+nav	add
+sleep	0.7
+type	#0	delta.example
+type	#1	from-b
+type	#2	Delta pass B 2
+type	#3	typed on B
+press	Save
+waitentries	4	30
+sleep	0.6
+rows
+compare	copper.example	from-a	Copper pass A 1	
+compare	amber.example	ada@mail.example	Test-1!amber lamp	first note é ✓
+openentry	copper.example
+sleep	0.4
+press	Edit
+sleep	0.6
+type	#2	Copper pass changed
+press	Save
+sleep	0.6
+nav	back
+compare	copper.example	from-a	Copper pass changed	
+sleep	12
+state
+end

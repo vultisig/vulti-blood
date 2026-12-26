@@ -1,0 +1,55 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+additem	card	Quick card		number=4111111111111111	cardholder=Ada Example	expiry=12/30	cvv=123
+additem	wifi	QuickNet		ssid=QuickNet	password=net pass 5
+additem	identity	Quick ID	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/photo1.png	number=ID77
+additem	secret	Quick key		key=sk-quick-1
+files	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/hello.txt
+sleep	0.6
+press	Save
+sleep	1.2
+nav	back
+sleep	0.4
+press	Lock
+wait	locked	5
+sleep	0.6
+type	#0	Quick card
+press	Get
+sleep	1.2
+tree
+press	Clear
+sleep	0.3
+type	#0	Quick ID
+press	Get
+sleep	1.2
+tree
+press	Clear
+sleep	0.3
+type	#0	Quick key
+press	Get
+sleep	1.2
+tree
+press	Clear
+sleep	0.3
+type	#0	hello
+press	Get
+sleep	1.2
+tree
+press	Clear
+sleep	0.3
+type	#0	QuickNet
+press	Get
+sleep	1.2
+press	Show QR
+sleep	0.8
+tree
+end

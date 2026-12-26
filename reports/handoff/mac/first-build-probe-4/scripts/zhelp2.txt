@@ -1,0 +1,6 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	1
+tree
+expectnot	Got it
+end

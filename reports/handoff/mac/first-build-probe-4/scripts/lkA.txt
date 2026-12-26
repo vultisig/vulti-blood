@@ -1,0 +1,9 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.4
+sleep	8
+addlogin	lockedsync.example	lee	Locked pass 6 f
+additem	note	Locked sync note	
+sleep	22
+tree
+end

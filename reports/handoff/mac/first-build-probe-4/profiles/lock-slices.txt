@@ -1,0 +1,66 @@
+== on1-1000-1 lock_drawn	10743	11171	427.80
+ms with the frame in the stack: GraphHost.flushTransactions 243, CA::Transaction::commit 197, NSView layoutSubtreeIfNeeded 168, NSHostingView.layout 157, destroy 7, applyNodes 3, ForEachState 1, LazyStack 1
++   0 GraphHost.flushTransactions=50
++  50 GraphHost.flushTransactions=31 applyNodes=1 destroy=1
++ 100 GraphHost.flushTransactions=29 CA::Transaction::commit=19 NSHostingView.layout=19 NSView layoutSubtreeIfNeeded=19
++ 150 CA::Transaction::commit=50 NSView layoutSubtreeIfNeeded=43 NSHostingView.layout=40 GraphHost.flushTransactions=9 destroy=1
++ 200 CA::Transaction::commit=35 NSView layoutSubtreeIfNeeded=27 NSHostingView.layout=24 GraphHost.flushTransactions=13 ForEachState=1 applyNodes=1 LazyStack=1
++ 250 GraphHost.flushTransactions=50 destroy=2 applyNodes=1
++ 300 GraphHost.flushTransactions=35 CA::Transaction::commit=15 NSHostingView.layout=14 NSView layoutSubtreeIfNeeded=14 destroy=2
++ 350 CA::Transaction::commit=50 NSView layoutSubtreeIfNeeded=42 NSHostingView.layout=38 GraphHost.flushTransactions=15
++ 400 CA::Transaction::commit=28 NSView layoutSubtreeIfNeeded=23 NSHostingView.layout=22 GraphHost.flushTransactions=11
+== on1-1000-2 lock_drawn	10579	11190	611.17
+ms with the frame in the stack: GraphHost.flushTransactions 348, CA::Transaction::commit 319, NSView layoutSubtreeIfNeeded 270, NSHostingView.layout 261, destroy 19, AG::Graph::invalidate_subgraphs 2, ForEachState 2, applyNodes 2, LazyStack 2
++   0 GraphHost.flushTransactions=49 destroy=1
++  50 GraphHost.flushTransactions=50 destroy=1
++ 100 GraphHost.flushTransactions=33 destroy=1
++ 150 GraphHost.flushTransactions=39 CA::Transaction::commit=11 NSView layoutSubtreeIfNeeded=11 NSHostingView.layout=10 destroy=1
++ 200 CA::Transaction::commit=50 NSView layoutSubtreeIfNeeded=45 NSHostingView.layout=43 GraphHost.flushTransactions=9 destroy=2
++ 250 CA::Transaction::commit=44 NSView layoutSubtreeIfNeeded=31 NSHostingView.layout=29 GraphHost.flushTransactions=6 AG::Graph::invalidate_subgraphs=2 destroy=2 ForEachState=2
++ 300 CA::Transaction::commit=50 NSHostingView.layout=41 NSView layoutSubtreeIfNeeded=41 GraphHost.flushTransactions=16 destroy=2
++ 350 CA::Transaction::commit=49 NSView layoutSubtreeIfNeeded=42 NSHostingView.layout=41 GraphHost.flushTransactions=15 destroy=3
++ 400 CA::Transaction::commit=49 NSView layoutSubtreeIfNeeded=43 NSHostingView.layout=42 GraphHost.flushTransactions=17 destroy=1
++ 450 GraphHost.flushTransactions=36 CA::Transaction::commit=25 NSHostingView.layout=21 NSView layoutSubtreeIfNeeded=21 destroy=1
++ 500 GraphHost.flushTransactions=50 destroy=3
++ 550 CA::Transaction::commit=31 NSView layoutSubtreeIfNeeded=29 NSHostingView.layout=27 GraphHost.flushTransactions=23 destroy=1
++ 600 CA::Transaction::commit=10 NSHostingView.layout=7 NSView layoutSubtreeIfNeeded=7 GraphHost.flushTransactions=5
+== on1-1000-3 lock_drawn	10875	11089	213.95
+ms with the frame in the stack: CA::Transaction::commit 206, NSView layoutSubtreeIfNeeded 171, NSHostingView.layout 167, GraphHost.flushTransactions 47, destroy 6, AG::Graph::invalidate_subgraphs 1
++   0 CA::Transaction::commit=50 NSView layoutSubtreeIfNeeded=49 NSHostingView.layout=47 GraphHost.flushTransactions=8 destroy=1
++  50 CA::Transaction::commit=44 NSHostingView.layout=29 NSView layoutSubtreeIfNeeded=29 GraphHost.flushTransactions=4 destroy=2 AG::Graph::invalidate_subgraphs=1
++ 100 CA::Transaction::commit=49 NSView layoutSubtreeIfNeeded=41 NSHostingView.layout=40 GraphHost.flushTransactions=15 destroy=2
++ 150 CA::Transaction::commit=49 NSView layoutSubtreeIfNeeded=40 NSHostingView.layout=39 GraphHost.flushTransactions=15 destroy=1
++ 200 CA::Transaction::commit=14 NSHostingView.layout=12 NSView layoutSubtreeIfNeeded=12 GraphHost.flushTransactions=5
+== rust-1000-1 lock_drawn	10783	11205	421.61
+ms with the frame in the stack: GraphHost.flushTransactions 286, CA::Transaction::commit 128, NSView layoutSubtreeIfNeeded 111, NSHostingView.layout 100, destroy 8, applyNodes 2, ForEachState 2, LazyStack 1, AG::Graph::invalidate_subgraphs 1
++   0 GraphHost.flushTransactions=50 destroy=2 applyNodes=2 ForEachState=1 LazyStack=1
++  50 GraphHost.flushTransactions=50 destroy=2
++ 100 GraphHost.flushTransactions=34 destroy=1
++ 150 GraphHost.flushTransactions=43 CA::Transaction::commit=5 NSView layoutSubtreeIfNeeded=5 NSHostingView.layout=4 destroy=1
++ 200 CA::Transaction::commit=50 NSView layoutSubtreeIfNeeded=50 NSHostingView.layout=48 GraphHost.flushTransactions=9
++ 250 CA::Transaction::commit=43 NSView layoutSubtreeIfNeeded=31 NSHostingView.layout=28 GraphHost.flushTransactions=5 destroy=1
++ 300 GraphHost.flushTransactions=45 CA::Transaction::commit=4 NSView layoutSubtreeIfNeeded=2 AG::Graph::invalidate_subgraphs=1 destroy=1 ForEachState=1
++ 350 GraphHost.flushTransactions=46 CA::Transaction::commit=4 NSView layoutSubtreeIfNeeded=4 NSHostingView.layout=3
++ 400 CA::Transaction::commit=22 NSView layoutSubtreeIfNeeded=19 NSHostingView.layout=17 GraphHost.flushTransactions=4
+== rust-1000-2 lock_drawn	11054	11478	424.15
+ms with the frame in the stack: GraphHost.flushTransactions 283, CA::Transaction::commit 131, NSView layoutSubtreeIfNeeded 110, NSHostingView.layout 103, destroy 13, ForEachState 1, applyNodes 1, LazyStack 1, swift_deallocClassInstance 1
++   0 GraphHost.flushTransactions=49 destroy=5 ForEachState=1 applyNodes=1 LazyStack=1
++  50 GraphHost.flushTransactions=50 destroy=1
++ 100 GraphHost.flushTransactions=33 destroy=2
++ 150 GraphHost.flushTransactions=41 CA::Transaction::commit=6 NSHostingView.layout=5 NSView layoutSubtreeIfNeeded=5
++ 200 CA::Transaction::commit=50 NSView layoutSubtreeIfNeeded=50 NSHostingView.layout=48 GraphHost.flushTransactions=8 destroy=1
++ 250 CA::Transaction::commit=45 NSView layoutSubtreeIfNeeded=31 NSHostingView.layout=29 GraphHost.flushTransactions=5
++ 300 GraphHost.flushTransactions=45 CA::Transaction::commit=4 NSView layoutSubtreeIfNeeded=2 destroy=1
++ 350 GraphHost.flushTransactions=47 CA::Transaction::commit=3 destroy=2 NSHostingView.layout=2 NSView layoutSubtreeIfNeeded=2 swift_deallocClassInstance=1
++ 400 CA::Transaction::commit=23 NSView layoutSubtreeIfNeeded=20 NSHostingView.layout=19 GraphHost.flushTransactions=5 destroy=1
+== rust-1000-3 lock_drawn	10802	11247	444.80
+ms with the frame in the stack: GraphHost.flushTransactions 283, CA::Transaction::commit 160, NSView layoutSubtreeIfNeeded 136, NSHostingView.layout 128, destroy 10, applyNodes 3, ForEachState 2, AG::Graph::invalidate_subgraphs 2, makeNSView 1, LazyStack 1
++   0 GraphHost.flushTransactions=49 applyNodes=3 destroy=1 makeNSView=1 ForEachState=1 LazyStack=1
++  50 GraphHost.flushTransactions=50 destroy=1
++ 100 GraphHost.flushTransactions=33
++ 150 GraphHost.flushTransactions=34 CA::Transaction::commit=16 NSHostingView.layout=15 NSView layoutSubtreeIfNeeded=15
++ 200 CA::Transaction::commit=50 NSView layoutSubtreeIfNeeded=43 NSHostingView.layout=41 GraphHost.flushTransactions=8 destroy=3 AG::Graph::invalidate_subgraphs=1
++ 250 CA::Transaction::commit=42 NSView layoutSubtreeIfNeeded=35 NSHostingView.layout=30 GraphHost.flushTransactions=5 AG::Graph::invalidate_subgraphs=1 destroy=1
++ 300 GraphHost.flushTransactions=33 CA::Transaction::commit=26 NSHostingView.layout=21 NSView layoutSubtreeIfNeeded=21 destroy=1 ForEachState=1
++ 350 GraphHost.flushTransactions=49 destroy=2
++ 400 CA::Transaction::commit=26 GraphHost.flushTransactions=22 NSView layoutSubtreeIfNeeded=22 NSHostingView.layout=21 destroy=1

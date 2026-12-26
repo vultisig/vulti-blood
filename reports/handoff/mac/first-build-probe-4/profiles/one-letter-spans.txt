@@ -1,0 +1,42 @@
+== on1-10000-1 drawn 938.58 ms
+   ForEachState : main 1-397 (385 ms) main 696-870 (168 ms) main 1379-1646 (182 ms) main 2117-2181 (26 ms)
+   scheduleRebuild : bg 1-605 (576 ms)
+   keepDecoy : bg 1-185 (180 ms)
+   keepActivity : bg 1-174 (150 ms)
+   contentsChanged : bg 1-99 (99 ms)
+   AppModel.refresh : 
+== on1-10000-2 drawn 618.09 ms
+   ForEachState : main 4-349 (346 ms) main 628-800 (165 ms) main 1312-1552 (180 ms) main 2085-2152 (28 ms)
+   scheduleRebuild : bg 1-559 (535 ms)
+   keepDecoy : bg 1-144 (140 ms)
+   keepActivity : bg 1-133 (108 ms)
+   contentsChanged : bg 1-56 (56 ms)
+   AppModel.refresh : 
+== on1-10000-3 drawn 1014.98 ms
+   ForEachState : main 12-431 (411 ms) main 792-999 (159 ms) main 1433-1658 (169 ms) main 2307-2374 (27 ms)
+   scheduleRebuild : bg 1-691 (675 ms)
+   keepDecoy : bg 1-294 (288 ms)
+   keepActivity : bg 1-282 (257 ms)
+   contentsChanged : bg 3-206 (203 ms)
+   AppModel.refresh : main 710-756 (41 ms)
+== rust-10000-1 drawn 716.40 ms
+   ForEachState : main 0-310 (311 ms) main 833-1049 (168 ms) main 1622-1690 (22 ms) main 2208-2265 (14 ms)
+   scheduleRebuild : bg 0-182 (172 ms)
+   keepDecoy : bg 0-504 (482 ms)
+   keepActivity : bg 0-490 (443 ms)
+   contentsChanged : bg 159-343 (185 ms)
+   AppModel.refresh : main 716-814 (99 ms)
+== rust-10000-2 drawn 651.10 ms
+   ForEachState : main 1-334 (334 ms) main 793-972 (172 ms) main 1510-1756 (182 ms) main 2280-2392 (28 ms)
+   scheduleRebuild : bg 1-267 (260 ms)
+   keepDecoy : bg 1-612 (589 ms)
+   keepActivity : bg 1-598 (551 ms)
+   contentsChanged : bg 256-452 (197 ms)
+   AppModel.refresh : main 652-747 (96 ms)
+== rust-10000-3 drawn 717.73 ms
+   ForEachState : main 13-384 (361 ms) main 859-1040 (164 ms) main 1609-1857 (183 ms)
+   scheduleRebuild : bg 1-243 (231 ms)
+   keepDecoy : bg 1-561 (539 ms)
+   keepActivity : bg 1-546 (499 ms)
+   contentsChanged : bg 213-401 (189 ms)
+   AppModel.refresh : main 719-826 (97 ms)

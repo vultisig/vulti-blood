@@ -1,0 +1,32 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.4
+sleep	0.6
+getq	amber.example	plain	1
+getq	amber.example	decoy	0
+additem	note	Locked note	
+additem	card	Locked card		number=4111111111111111	cardholder=Ada Example	expiry=12/30	cvv=123
+additem	wifi	LockedNet		ssid=LockedNet	password=net pass 5
+additem	identity	Locked ID	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/photo1.png	number=ID77
+additem	secret	Locked key		key=sk-locked-1
+dropfiles	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/hello.txt	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/two.txt
+picked	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/test.bin
+sleep	0.5
+tree
+press	Save
+sleep	1
+errorsaid
+otpauth	otpauth://totp/Later:lia?secret=JBSWY3DPEHPK3PXP&issuer=Later
+errorsaid	Unlock
+importcsv	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/import.csv
+errorsaid
+tree
+type	#0	LockedNet
+press	Get
+sleep	1
+tree
+press	Show QR
+sleep	0.8
+tree
+shot	wifi-locked
+end

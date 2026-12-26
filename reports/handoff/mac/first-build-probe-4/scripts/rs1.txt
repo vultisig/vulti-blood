@@ -1,0 +1,17 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.4
+press	Scan
+sleep	0.5
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+sleep	2
+state
+tree
+restorechosen	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/ext3.backup
+state
+tree
+end

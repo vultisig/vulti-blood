@@ -1,0 +1,35 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+sleep	0.6
+state
+rows
+additem	wifi	ShareNet		ssid=ShareNet	password=net pass 5
+additem	note	Shared note	
+additem	card	Shared card		number=4242424242424242	cardholder=Ada Example	expiry=12/30	cvv=123
+files	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/hello.txt
+press	Save
+sleep	1
+nav	back
+sleep	1
+state
+sharekind	wifi	on
+shareall	on
+nav	settings
+sleep	0.6
+press	Sharing
+sleep	0.8
+tree
+press	Test Mac B
+sleep	0.8
+tree
+sleep	12
+end

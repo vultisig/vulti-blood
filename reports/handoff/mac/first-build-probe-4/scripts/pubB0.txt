@@ -1,0 +1,11 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+waitfile	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/pair.png	30
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/pair.png
+wait	emergencyformtrue,unlocked,finished,failed	30
+sleep	0.6
+press	Saved on my other device
+sleep	1.5
+state
+tree
+end

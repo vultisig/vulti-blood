@@ -1,0 +1,46 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.4
+press	Scan
+sleep	0.5
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	restoreoffer	5
+sleep	0.5
+restorechosen	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/ext3.backup
+wait	checkkey	5
+sleep	0.5
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/code.png
+sleep	1
+type	Passphrase	test phrase nine lamps
+press	Check
+wait	emergencyformtrue,emergencyformfalse	15
+sleep	0.6
+type	Passphrase	restored phrase nine
+type	Repeat passphrase	restored phrase nine
+press	Make code
+wait	emergencykey	20
+savekey	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/rcode.png
+press	Next
+wait	emergencypicture	10
+sleep	0.6
+press	picture 3
+waitpicture	30
+savekey	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/rpic.png
+press	Check both
+wait	checkkey	5
+sleep	0.4
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/rcode.png
+sleep	0.6
+type	Passphrase	restored phrase nine
+press	Check
+sleep	1.5
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4/xfer/rpic.png
+sleep	4
+state
+rows
+tree
+end
