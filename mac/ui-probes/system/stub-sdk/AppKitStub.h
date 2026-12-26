@@ -184,6 +184,9 @@ typedef enum : NSInteger { NSControlStateValueOff = 0, NSControlStateValueOn = 1
 typedef enum : NSInteger { NSWindowAbove = 1 } NSWindowOrderingMode;
 enum { NSViewMinYMargin = 8 };
 enum { NSAlignAllEdgesNearest = 0xF0000 };
+@protocol NSMenuItemValidation <NSObject>
+- (BOOL)validateMenuItem:(NSMenuItem *)item;
+@end
 @protocol NSDraggingSource;
 @interface NSDraggingSession : NSObject
 @end

@@ -1,6 +1,6 @@
 // Works and judges the system probe from inside the process, on the main run loop, which Blood's
 // event wait runs. `sysprobe check` prints one line for each step and ends with the count;
-// `sysprobe memory` prints the figures of reports/handoff/mac/ui/system.md, section 4.
+// `sysprobe window` only shows the page, with changes to its layers for memory.sh.
 #import <Cocoa/Cocoa.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
@@ -13,7 +13,7 @@ void *blood_mac_nswindow(uint64_t host);
 uint64_t blood_ui_post_event(uint64_t host, uint64_t kind, uint64_t mods, int64_t a, int64_t b);
 
 static NSMutableArray<NSString *> *g_notes;
-static uint64_t g_host, g_tick;
+static uint64_t g_host;
 static int g_bad, g_good;
 static NSTextView *g_native;
 
@@ -21,9 +21,20 @@ uint64_t probe_mode(void) {
     NSArray<NSString *> *args = NSProcessInfo.processInfo.arguments;
     if ([args containsObject:@"check"]) return 1;
     if ([args containsObject:@"frames"]) return 3;
-    return [args containsObject:@"memory"] ? 2 : 0;
+    return [args containsObject:@"window"] ? 2 : 0;
 }
-uint64_t probe_tick_ms(void) { return g_tick; }
+static NSString *option(NSString *name, NSString *otherwise) {
+    for (NSString *a in NSProcessInfo.processInfo.arguments)
+        if ([a hasPrefix:[name stringByAppendingString:@"="]]) return [a substringFromIndex:name.length + 1];
+    return otherwise;
+}
+// Read at the start and at each tick, never in between: a still window must get no message at all.
+uint64_t probe_tick_ms(void) {
+    static double t0;
+    double now = CACurrentMediaTime();
+    if (t0 == 0) t0 = now;
+    return now - t0 > option(@"for", @"7").doubleValue ? 0 : (uint64_t)option(@"tick", @"1000").integerValue;
+}
 void probe_note(const uint8_t *p, uint64_t n) {
     @autoreleasepool {
         NSString *s = [[NSString alloc] initWithBytes:p length:n encoding:NSUTF8StringEncoding];
@@ -246,75 +257,17 @@ static void plan_check(void) {
     });
 }
 
-// ---- memory ----
+// ---- window, for memory.sh ----
 
-static void sample(const char *phase) {
-    CGSize px = CGSizeZero;
-    for (CALayer *l in @[ canvas().layer ]) if ([l isKindOfClass:CAMetalLayer.class]) px = ((CAMetalLayer *)l).drawableSize;
-    printf("%-26s footprint %6.1f MB   Metal %6.1f MB   one drawable %5.1f MB\n", phase, footprint(),
-           MTLCreateSystemDefaultDevice().currentAllocatedSize / 1048576.0, px.width * px.height * 4 / 1048576.0);
-    fflush(stdout);
-}
-
-static void phase(double start, const char *name, uint64_t tick, NSSize size) {
-    later(start, ^{ g_tick = tick; if (size.width > 0) [window() setContentSize:size]; });
-    later(start + 9.5, ^{ sample(name); });
-}
-
-// A window that only clears itself through Metal, once a second: no Blood in it. What the footprint
-// gains here belongs to Metal and its driver, whoever draws.
-static void bare_window(void) {
-    static NSWindow *win;
-    static CAMetalLayer *layer;
-    static id<MTLCommandQueue> queue;
-    win = [[NSWindow alloc] initWithContentRect:NSMakeRect(100, 100, 1400, 900) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
-    win.releasedWhenClosed = NO;
-    win.title = @"Bare Metal";
-    id<MTLDevice> dev = MTLCreateSystemDefaultDevice();
-    queue = [dev newCommandQueue];
-    layer = [CAMetalLayer layer];
-    layer.device = dev;
-    layer.pixelFormat = MTLPixelFormatBGRA8Unorm_sRGB;
-    layer.drawableSize = CGSizeMake(1400 * win.backingScaleFactor, 900 * win.backingScaleFactor);
-    win.contentView.layer = layer;
-    win.contentView.wantsLayer = YES;
-    [win orderFront:nil];
-    [NSTimer scheduledTimerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *t) {
-        (void)t;
-        @autoreleasepool {
-            id<CAMetalDrawable> d = [layer nextDrawable];
-            if (!d) return;
-            MTLRenderPassDescriptor *p = [MTLRenderPassDescriptor renderPassDescriptor];
-            p.colorAttachments[0].texture = d.texture;
-            p.colorAttachments[0].loadAction = MTLLoadActionClear;
-            p.colorAttachments[0].storeAction = MTLStoreActionStore;
-            id<MTLCommandBuffer> cb = [queue commandBuffer];
-            [[cb renderCommandEncoderWithDescriptor:p] endEncoding];
-            [cb presentDrawable:d];
-            [cb commit];
-        }
-    }];
-}
-
-static void plan_memory(void) {
-    const NSSize same = { 0, 0 }, big = { 1400, 900 };
-    phase(0, "still, 700x560", 0, same);
-    phase(10, "1 tick a second", 1000, same);
-    phase(20, "8 ticks a second", 125, same);
-    phase(30, "still again", 0, same);
-    phase(40, "still, 1400x900", 0, big);
-    phase(50, "1 tick a second, 1400x900", 1000, same);
-    phase(60, "still again, 1400x900", 0, same);
-    // What the figure is made of, while it is high.
-    later(58, ^{
-        NSTask *t = [[NSTask alloc] init];
-        t.executableURL = [NSURL fileURLWithPath:@"/usr/bin/vmmap"];
-        t.arguments = @[ @"-summary", [NSString stringWithFormat:@"%d", getpid()] ];
-        [t launchAndReturnError:nil];
-    });
-    later(70, ^{ bare_window(); });
-    phase(70, "Blood still, bare window 1/s", 0, same);
-    later(81, ^{ exit(0); });
+static void change_layers(void) {
+    CAMetalLayer *layer = (CAMetalLayer *)canvas().layer;
+    NSArray<NSString *> *wh = [option(@"size", @"700x560") componentsSeparatedByString:@"x"];
+    [window() setContentSize:NSMakeSize(wh[0].doubleValue, wh[1].doubleValue)];
+    if ([option(@"drawables", @"3") isEqual:@"2"]) layer.maximumDrawableCount = 2;
+    if ([option(@"opaque", @"0") isEqual:@"1"]) layer.opaque = YES;
+    // Everything Blood puts behind its canvas: the sidebar's vibrancy view and the opaque backing.
+    if ([option(@"backdrop", @"1") isEqual:@"0"])
+        for (NSView *v in [window().contentView.subviews copy]) if (v != canvas()) [v removeFromSuperview];
 }
 
 void probe_start(uint64_t host) {
@@ -325,6 +278,6 @@ void probe_start(uint64_t host) {
         g_native.string = @"A native text view in a slot of Blood's page. Type here, in Japanese too.";
         if (probe_mode() != 2) verdict(@"native view: attached", blood_mac_surface_attach(host, 7, (__bridge void *)g_native) == 1);
         if (probe_mode() == 1) { plan_check(); later(1.0, ^{ go(); }); }
-        if (probe_mode() == 2) plan_memory();
+        if (probe_mode() == 2) change_layers();
     }
 }

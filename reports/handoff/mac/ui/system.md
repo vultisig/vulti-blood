@@ -1,7 +1,7 @@
 # For the Mac agent: menus, look, files, links and native views (topic system)
 
-Blood's toolkit on the branch `vulti/ui-system` of vultisig/blood. **Nothing here has run on a Mac.** The Objective-C was type-checked on Linux
-against declarations written from memory, so a class or method of Apple's may differ. The first two steps find that out.
+Blood's toolkit on the branch `vulti/ui-system` of vultisig/blood. **First Mac run, 2026-12-26: `system-mac.md`.** Steps 1 to 3 passed
+after three lines, now in the branch. Open: step 4, rewritten since, and step 5.
 
 **Safe to run:** the probe opens a window of its own, takes the front for some 20 seconds, adds one item to the menu bar while it runs and
 reads `/etc/hosts` by name only. It uses no network, no vault and no keychain, and does not touch the clipboard. It changes no system setting: light and dark are switched
@@ -44,7 +44,7 @@ P
 codesign --force --sign - $APP
 open --stdout /tmp/sysprobe.log -a $APP 'sysprobe://pair?x=1'; sleep 3        # started by the link
 open -a $APP 'sysprobe://pair?x=2'; open -a $APP /etc/hosts; sleep 2           # already running
-grep note: /tmp/sysprobe.log        # link ...x=1, link ...x=2, file /etc/hosts
+grep note: /tmp/sysprobe.log        # link ...x=1, link ...x=2, file /private/etc/hosts
 ```
 
 Quit it with Cmd+Q, then delete the bundle.
@@ -54,24 +54,37 @@ Quit it with Cmd+Q, then delete the bundle.
 `strip -x` the probe and give its size. Measured on Linux only: every `ui.app` program grows by 23 KB, one that uses menus, drops and system events by 44 KB; the
 Mac's own Objective-C comes on top and was not measured.
 
-## 4. The 400 MB while something ticks
+## 4. The memory
+
+**The first run (`system-mac.md`) does not answer the question, through two faults of the probe:**
+
+- "Still" was not still. The memory run asked Blood twice a second whether to tick, and each question redrew the page. So all its phases drew.
+- The bare Metal window ran inside Blood's process, after any fixed cost of using Metal had been paid. It showed only what a second window adds.
+
+What it does show: of 255.6 MB, 184 MB is "owned unmapped (graphics)", while Metal counts 45 MB for the process. **Drawable count, pixel format, backing scale and kept frames all
+live inside those 45 MB**, so changing them cannot remove the 184. A window three times as large added 23 MB in all, so the 184 does not follow the window either. (The format is
+4 bytes a pixel already, and the source keeps no history of frames beyond the drawables.) The one reading of 367 MB came with no rise in Metal's count and did not repeat.
+
+**The new run** gives each case a process of its own, draws for 7 seconds, then stands truly still:
 
 ```sh
-/tmp/sysprobe-out/sysprobe memory | tee /tmp/sysprobe-memory.txt       # 81 seconds; a vmmap summary appears in it
+mac/ui-probes/system/build.sh ~/blood-ui /tmp/sysprobe-out
+mac/ui-probes/system/memory.sh /tmp/sysprobe-out 2 | tee /tmp/memory.txt      # 10 cases, two rounds, some 5 minutes; windows come and go
 ```
 
-Keep the window visible and touch nothing. Each line gives, at the end of a ten-second phase: the footprint, what Metal says this process holds, and the size of one drawable.
+Leave the Mac alone meanwhile, and give the table and `vmmap-blood.txt`, `vmmap-bare-metal-draw.txt`, `vmmap-bare-swiftui.txt`.
 
-**Known from Linux:** 50,000 frames of the same page without a window or GPU stay at 4.2 MB. Layout, paint and encoding do not hold the memory.
-**Computed from the source:** the renderer's own textures at this window size are three drawables, a 4 MB glyph atlas, and 4 MB or more each for colour glyphs and icons, some 60 MB in all.
+| Guess | The case that decides it | If so |
+|---|---|---|
+| Metal's driver costs this much in any program that draws | `bare-metal`, `bare-metal-draw`: "graphics" near Blood's while drawing | not Blood's to mend, except by drawing less often |
+| it goes away when nothing is drawn | "still" against "drawing"; `blood-never-ticks` | a still window is the figure to compare; a ticking code could be drawn by a layer of its own |
+| Blood's shaders and pipelines | `blood` high, `bare-metal-draw` low, the three layer cases unchanged | build pipelines when first needed; I would then write a probe for each |
+| the see-through canvas | `blood-opaque-layer` lower | make the canvas opaque where the page has a background |
+| the views behind the canvas | `blood-no-backdrop` lower | make them only when a sidebar or glass asks for them |
+| three drawables | `blood-2-drawables` lower, by one drawable at most: 6 MB, or 19 MB for the large window | two drawables; costs smoothness at 120 Hz |
+| Blood is lighter than SwiftUI | `blood` against `bare-swiftui`, both moments | the owner's question. `bare-appkit` is the floor |
 
-| What you see | It means |
-|---|---|
-| the *bare window* line rises by as much as the ticking lines | Metal and its driver, for any program that draws once a second. Nothing to mend in Blood; fewer frames is the only lever |
-| ticking is high, bare window is not, and the Metal column rises with it | the renderer holds textures or buffers. Send the vmmap summary |
-| ticking is high, bare window is not, and the Metal column stays low | the window server's or Core Animation's surfaces: transparent layer, vibrancy view, more drawables than three |
-| the rise grows with the window (700x560 against 1400x900) | surfaces; divide the rise by the size of one drawable to count them |
-| nothing rises | gone since 0.0.22, or it needs the prototype's own page |
+Known from Linux: 50,000 frames of this page without a window or GPU stay at 4.2 MB.
 
 ## 5. With a person
 
