@@ -1,0 +1,8 @@
+namespace repro
+
+enum Item { Text(Vec<u8>), Empty }
+
+/// The shape #789 names: a view of a payload matched on an element of a Vec.
+fn body(items: Vec<Item>, i: u64) -> Option<view Vec<u8>> from { items } {
+    match items[i] { .Text(t) => { let v: view Vec<u8> = t; .Some(v) }, .Empty => .None }
+}

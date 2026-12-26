@@ -1,0 +1,10 @@
+namespace repro
+
+enum Item { Text(Vec<u8>), Empty }
+
+fn same(v: Vec<u8>) -> view Vec<u8> from { v } { v }
+
+/// The other shape #789 names: the view comes from a called function.
+fn body(item: Item) -> Option<view Vec<u8>> from { item } {
+    match item { .Text(t) => .Some(same(t)), .Empty => .None }
+}
