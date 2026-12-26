@@ -101,6 +101,14 @@ on, compare one with `vmmap`: Blood's highest should be near the 311 MB of the s
 
 What this cannot say: the rectangle it draws is empty, so a cost that comes only with much to draw is missed. Blood's own trace would show that.
 
+## 4b. The words of the standard menus
+
+```sh
+mac/ui-probes/system/menuwords.sh /tmp/sysprobe-out      # half a minute, a window comes and goes eleven times
+```
+
+Send `/tmp/sysprobe-out/menu-words.tsv` whole and what the command prints: some 30 lines for each of 11 languages. If a count is 0, or all languages read alike, say so.
+
 ## 5. With a person
 
 `/tmp/sysprobe-out/sysprobe` with no argument.

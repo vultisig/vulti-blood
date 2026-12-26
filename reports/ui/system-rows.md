@@ -28,6 +28,12 @@ the parts marked **new** have not been compiled or run on a Mac yet (`reports/ha
 | | Lock while a picture waits | `ui.forget_pictures()` | **new** |
 | 105 | File > Import from iPhone or iPad | the menu item: `sh.role(.ImportFromDevice, title)`; the photo: the shell session's responder (`blood/ui_shell/iphone.blood`), and the toolkit stays out of its way. Use it only after the Mac's `windows iphone` probe has shown that macOS fills the item | **new** |
 
+**Words of the standard menus** (Undo, Hide Others, Bring All to Front, ...). The app gives them to `sh.role`; the toolkit cannot ask macOS for them. In the Swift app SwiftUI and
+AppKit take them from tables of their own, in the language macOS picks from `CFBundleLocalizations` in the bundle (`project.yml` 82) and the person's list. No public call
+hands them out. `mac/ui-probes/system/menuwords.sh` reads them off a real SwiftUI app, for a table of the app's own. **Do not use the key "About {0}" of the present tables:** there it
+means "approximately" (German "Etwa {0}"). The bundle needs `CFBundleLocalizations` in Blood too: macOS adds items by itself (Dictation, Emoji, the Help search) and
+draws its panels in that language.
+
 No picture passes through a temporary file. Blood's one copy is overwritten after use; the system's and the other program's copies are out of reach.
 
 ## Not there
