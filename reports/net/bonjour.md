@@ -6,7 +6,8 @@
 
 - **It works with the real peer.** JmDNS 3.6.5, which Vulti's desktop app has, and the Blood find each other over multicast on 127.0.0.1, both
   kinds of host, names with dots and accents, and hear each other's goodbyes. 26 of 26 expectations, on each back end; 27 of 27 since a name taken by another program on the same machine is tried too.
-- **Not tried:** Apple's and Android's own mDNS, a real network, IPv6 multicast, macOS.
+- **On a Mac** it finds Apple's responder and is found; a name Apple held was taken, mended since and not seen there yet (below).
+- **Not tried:** Android's own mDNS, two machines, IPv6 multicast.
 - There is no Rust to port here. The apps use Network.framework, `NsdManager` and JmDNS. The Blood is written from RFC 6762 and 6763, and tested against
   JmDNS (behaviour) and simple-dns 0.13.1 (bytes), the parser iroh brings and `vulti-net`'s lock file pins.
 
@@ -48,9 +49,9 @@ The two machines have no socket and no clock in them, so the tests run ten minut
 |---|---|
 | Messages against simple-dns, 2 seeds of 40,000 rounds, each on the built-in back end and on clang | read 160,000 and written 160,000 a back end, the bytes equal to the reference's; **0 mismatches** |
 | The same damaged, and edges made by hand | 210,619 read the same, 731,996 refused by both, 17,385 looser on purpose (below), a back end; **0 mismatches, 0 traps** |
-| Blood's own tests, debug and release | 14 of 14 in each; with the mend below 15 of 15, debug |
-| Against JmDNS, `live.sh` | 26 of 26 on each back end; with the mend 27 of 27, built-in back end |
-| Broken copies, `broken.py` | 26 of 26: `checks/net/bonjour/broken.txt` |
+| Blood's own tests, debug and release | 14 of 14 in each; with the mends below 17 of 17 in each |
+| Against JmDNS, `live.sh` | 26 of 26 on each back end; with the mends 27 of 27 on each |
+| Broken copies, `broken.py` | 28 of 28: `checks/net/bonjour/broken.txt` |
 
 The first run of the broken copies let 6 of 24 through: five for want of edge cases in the generator, one for want of a test. Both were added.
 
@@ -72,28 +73,61 @@ alone (QU), and such a packet reaches only one of the programs that share the po
 After it the second one calls itself "(2)", 3 of 3, and beside JmDNS too. What is left: when a **third** device answers this one alone, the packet may
 reach Apple's responder instead, or ours in its place. Neither can be helped by a program that shares the port; asking again covers it.
 
+## Beside macOS's own responder: what the Mac found
+
+`../handoff/mac/bonjour-mac.md`, twice: 7 of 8. Each finds the other, reads address and port, hears the goodbye. **But Blood took a name Apple's responder
+held.** What the logs and Apple's own source say (read only, nothing taken over; `apple-oss-distributions/mDNSResponder`, tag mDNSResponder-2881.0.25; the Mac's
+macOS 26.6 may have another version, and the part for macOS alone is not published there):
+
+| | |
+|---|---|
+| Blood asked for 0.5 s | three probes, 250 ms apart, as RFC 6762 section 8.1 has it |
+| Apple repeats a record to everyone at most once a second | `mDNSCore/mDNS.c:8524-8529`, for probes too; the RFC (section 6) allows 250 ms for those. An answer to the asker alone (QU) has no such limit (`:8531`), but on the same Mac it goes astray, see above |
+| It announces a new name some 0, 1, 3 and 7 s after it has it | `:935`, `:954`: four times, the wait doubling |
+| So 3 s after "registered" it is silent for a second | the script's probe came 3.3 to 3.5 s after, in both runs, too late to hear the announcement itself |
+
+This fits both runs to within some 0.3 s. **It is not proven**: nobody saw the packets.
+
+- **Mended**: a fourth probe, 1.1 s after the first. Whatever a holder said before this one listened is then more than a second old. A device shows up 0.6 s later
+  than before (1.35 to 1.6 s after its start).
+- **Test on Linux**: a holder that keeps Apple's rule, asked 0 to 1.1 s after it last spoke, 69 cases. Without the mend it fails, with it all pass. An answer written by
+  hand in Apple's shape (compressed names, NSEC, an OPT with an owner) is read and taken for a clash, so the reading was not the fault.
+- My first guess, that Apple passes over clashes on its own machine, is **wrong**: its source has no such rule, and 3.4 and 3.5 s after Blood took the name it withdrew
+  its own "Apple two" (`apple-browse`: "Rmv" 1.6 and 1.5 s before the script stopped `dns-sd`).
+- Not explained: `dns-sd -R` did not say "registration removed" then, as `mDNSShared/uds_daemon.c:1083` would have it. The new script leaves it running longer.
+
 ## For the Mac's queue
 
-> **Bonjour in Blood beside macOS's own responder** (early: it decides whether the app's Bonjour is Blood or a Swift shim, decision 38). Main at the
-> commit that adds `checks/net/bonjour/mac.sh`, or later; `blood` 0.0.23 on PATH; a Mac on a local network, no other device needed.
+> **Bonjour beside macOS's responder, again** (after entry 20). Main at the commit that adds the fourth probe, or later; everything else as in entry 20. A **new**
+> scratch folder, or the old program runs again:
 >
 > ```sh
-> checks/net/bonjour/mac.sh /tmp/vb-bonjour        # about 25 s after the build; or with this Mac's address as a second argument
+> checks/net/bonjour/mac.sh /tmp/vb-bonjour-2      # about 30 s after the build
 > ```
 >
-> Wants eight lines `ok` and "all as expected". It uses the service type `_vbprobe._tcp`, so no Vulti app sees it; the local network can see three
-> names for some seconds, and nothing listens behind them. If macOS asks whether the terminal may use the local network, that is a person's to answer:
-> put it under "Needs the owner". Please report:
-> 1. The output, and on a FAILED line the files it names.
-> 2. Which state the firewall is in, as you find it. Change no setting of the Mac for this.
-> 3. `lsof -nP -iUDP:5353` while it runs: who shares the port.
-> 4. If all of Blood's lines fail and Apple's own do not: whether `bonjour browse ADDRESS 5 _vbprobe._tcp` says anything on stderr, and stop there.
->
-> Not part of it: a signed app in the sandbox (needs `NSLocalNetworkUsageDescription`, `NSBonjourServices` and, for a program that joins the
-> multicast group itself, perhaps more than those; from memory). That comes with the app.
+> Wants ten lines `ok` and "all as expected". The probe comes at the same moment as in the failed runs. New: Apple is asked for a name that Blood has ("Apple calls itself
+> another"), and must keep its own. Twice, please, and all files if a line fails; `apple-two` and `apple-rival` in any case. No setting of the Mac is changed.
 
-The script ran here with a stand-in for `dns-sd` that prints as I remember Apple's: 8 of 8, and a goodbye left out was told. A pattern may still need a
-mend on the Mac.
+The script ran here with a stand-in for `dns-sd` (Blood's own responder behind it): 10 of 10. That says the script works, nothing of Apple's.
+
+## Which Bonjour on Apple's systems: Blood's or the system's
+
+**My view: the system's on macOS and iOS, Blood's on Linux and as the reference.** Not built. The fault above is mended, but it is one of a kind: a second responder on a
+machine that has one.
+
+| | Blood's own | The system's (`dns_sd.h`) |
+|---|---|---|
+| A taken name | mended, to be seen on the Mac | Apple's; what the Swift app has today, since `NWListener` registers there |
+| Answers sent to one program | go to one of two at random | no second program |
+| IPv6, several networks, a changed address, sleep | not there: about a third of the work left | there |
+| iOS | joining the multicast group needs an entitlement that Apple grants on request (from memory) | the two Info.plist entries only (from memory) |
+| Permission | macOS asked nothing in the runs; a signed app may differ | the same prompt as today |
+| Tests | on Linux, all | the layer behind a stand-in on Linux; the calls only on a Mac |
+
+**Cost**, estimated: some 250 lines in `ui_shell` and 100 of tests, one Mac round. `dns_sd.h` is plain C in the system library: register, browse, resolve, get the address,
+and a socket to wait on, so **no Swift and no NWBrowser shim** (decision 38 allowed for one). It gives the same events as `bonjour.browser` (`Found`, `Lost`), so the link does not
+know which it has. What is written stays in use: Linux, the tests, and the other side of every Mac test. **If the owner wants no Apple call here**, Blood's own does for a first Mac app
+on one network with IPv4.
 
 ## Left out
 

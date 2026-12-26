@@ -285,3 +285,60 @@ test "beside another program on the same port nothing is said to one alone" {
     assert here.len() == 1
     assert here[0].to is .None
 }
+
+test "an answer as macOS shapes it is a conflict: compressed, with NSEC and an OPT with an owner" {
+    let r = host("dev@mbp", "one", 1, false, 1, 1_000_000, 3)?
+    let now: u64 = 1_000_000
+    for _ in 0..300u64 { let _ = r.poll(now); now = now + 1 }
+    // Written by hand after RFC 6762 and 6891, not taken from a Mac.
+    let p: Vec<u8> = []
+    for x in [0u16, 0x8400, 0, 2, 0, 3] { p.push_u16_be(x) }
+    // SRV, at 12: the name in full; its target points back to `local` at 31.
+    p.push_byte(7); p.push_bytes("dev@mbp"); p.push_byte(6); p.push_bytes("_vulti"); p.push_byte(4); p.push_bytes("_tcp"); p.push_byte(5); p.push_bytes("local"); p.push_byte(0)
+    for x in [33u16, 0x8001, 0, 120, 12, 0, 0, 47992] { p.push_u16_be(x) }
+    p.push_byte(3); p.push_bytes("Mac"); p.push_u16_be(0xC000 | 32)
+    // TXT, one text.
+    for x in [0xC00Cu16, 16, 0x8001, 0, 4500, 7] { p.push_u16_be(x) }
+    p.push_byte(6); p.push_bytes("auto=1")
+    // NSEC, twice as an address of the host and the instance would have it.
+    for x in [0xC00Cu16, 47, 0x8001, 0, 4500, 9, 0xC00C, 5, 0, 0x8000] { p.push_u16_be(x) }
+    p.push_byte(0x40)
+    for x in [0xC00Cu16, 47, 0x8001, 0, 4500, 9, 0xC00C, 5, 0, 0x8000] { p.push_u16_be(x) }
+    p.push_byte(0x40)
+    // OPT, of the root: size 1440, and an owner option.
+    p.push_byte(0)
+    for x in [41u16, 1440, 0, 4500, 12, 4, 8, 0, 1, 2, 3] { p.push_u16_be(x) }
+    let m = bonjour.dns.decode(p)?
+    assert m.answers.len() == 2
+    assert m.additionals.len() == 3
+    r.receive(p, from(), now, 0)
+    assert r.label() == "dev@mbp (2)"
+}
+
+test "a holder that says nothing to everyone twice in a second, as macOS, is still asked in time" {
+    // What it says of its name: its announcement.
+    let holder = host("dev@mbp", "one", 47992, true, 1, 0, 0)?
+    let says: Vec<u8> = []
+    for t in 0..3000u64 { for o in move holder.poll(t) { if bonjour.dns.decode(o.bytes)?.is_response() { says = o.bytes.clone() } } }
+    assert says.len() > 0
+    // It last said it `ago` before the newcomer began to listen.
+    for step in 0..23u64 {
+        let ago = step * 50
+        for random in [0u64, 120, 249] {
+            let begin: u64 = 1_000_000
+            let last = begin - ago
+            let r = host("dev@mbp", "two", 47993, false, 2, begin, random)?
+            for now in begin..begin + 4000 {
+                for o in move r.poll(now) {
+                    let q = bonjour.dns.decode(o.bytes)?
+                    if q.is_response() || now - last < 1000 { continue }
+                    let asked = false
+                    for x in q.questions { if x.kind == bonjour.dns.ANY && bonjour.dns.first_label(x.name) == std.bytes.of_str("dev@mbp") { asked = true } }
+                    if asked { r.receive(says, from(), now, 0); last = now }
+                }
+            }
+            assert r.phase() is .Up
+            assert r.label() == "dev@mbp (2)"
+        }
+    }
+}

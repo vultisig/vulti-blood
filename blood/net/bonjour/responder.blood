@@ -44,6 +44,11 @@ pub enum Phase {
     Down,
 }
 
+/// Section 8.1 has three, 250 ms apart. macOS's responder says a record to everyone at most once a second, also when it is asked by a probe
+/// (reports/net/bonjour.md), and may have said it just before this one began to listen: so a fourth, when that second is over.
+const PROBES: u64 = 4
+const LAST_PROBE: u64 = 600
+
 struct Pending { due: u64, answers: Vec<bonjour.dns.Record>, extra: Vec<bonjour.dns.Record>, asker: std.sys.SocketAddr }
 
 pub struct Responder {
@@ -181,10 +186,10 @@ pub fn Responder.poll(mut r: Responder, now: u64) -> Vec<Out> {
     let out = std.mem.replace(mut r.ready, [])
     match r.phase {
         .Probing { sent } => if now >= r.due {
-            if sent < 3 {
+            if sent < PROBES {
                 out.push(Out { to: .None, bytes: probe(r) })
                 r.phase = Phase.Probing { sent: sent + 1 }
-                r.due = now + 250
+                r.due = now + if sent + 2 == PROBES { LAST_PROBE } else { 250 }
             } else {
                 // Nobody objected.
                 r.phase = Phase.Announcing { sent: 0 }

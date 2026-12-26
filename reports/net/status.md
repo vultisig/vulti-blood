@@ -4,7 +4,7 @@
 
 | Stage | State | Report |
 |---|---|---|
-| 1 Bonjour | **done**, works with JmDNS both ways; a name taken from another program on the same machine: mended; beside Apple's responder: the Mac's probe is ready, not run | `bonjour.md` |
+| 1 Bonjour | **done**, works with JmDNS both ways; a name taken from another program on the same machine: mended; beside Apple's responder on a Mac: each finds the other, but Blood took a name Apple held; mended here, to be run there again | `bonjour.md` |
 | 2 tailcat addresses | **done** | `addresses.md` |
 | 4 NaCl box, DERP | **done**, works with the real DERP server; HSalsa20 alone and boxes of no bytes slower than the Go, so not accepted yet | `derp.md` |
 | 5 WireGuard | **done**, works with the real wireguard-go both ways; sealing 1280 bytes up to 5% slower, so not accepted yet | `wireguard.md` |
