@@ -840,3 +840,40 @@ merging the delete branch and any release are not decided.
 toolkit at `a867a941`; 17: the shell's 52 Apple methods; 12: reference
 pictures with measures; 13: the Blood core from main; 15: tailcat with
 the relay choice from `3f765fc7`).
+
+## Cloud state, 2026-12-26 22:30 UTC
+
+Goal unchanged (decisions 37 to 41): the whole Mac app as Blood screens,
+hybrid with shims. Figures are the named session's, on Linux unless said.
+
+- **Toolkit** (vultisig/blood): `vulti/ui-all` = `14f06bb7` (secure hold and
+  `secret_lines`, editor, date field, a11y, native views keep their place
+  when zoomed). Only the coordinator moves it, by fast-forward after the
+  owning session's whole suite. Next onto it: a11y's role mend
+  (`describe_role(.TextField)` and `.Grid` were dropped). `vulti/ui-render`
+  = `5f311d57` (latency, shown frames, ring, a spinner macOS turns) stays
+  out until the Mac has run queue entry 24.
+- **App** (`blood/ui_app`, main): lock before sleep by the shell's bell
+  (`225b5f86`); Mac Host layer compiled, not linked (`3cef5c23`); settings,
+  help, menus (D `f795771e`); inbox, reminder, automatic sync begun (C
+  `a86fa88b`, `1abbc837`); lookup limit (`7f48349c`); B 24 built, 9 in
+  part, 15 not begun of 48 (`543f4756`). Known a11y faults 99 to 54.
+  The transport `blood/net/road` is on main (`87992e2f`); C takes
+  `reports/net/road/app.patch` in.
+- **Open faults in the Blood app, with their owners:** Delete vault with
+  the decoy open removes `main/vault.bin` (A, first in its queue; read,
+  not yet tested); help button over Get at 460 wide and zoom 1.6 (A).
+- **Core:** Mac library `143daa25` (entries wiped whole; lost saves
+  mended `5bfb6795`); P-256 ECDH wipe on main `de3af064`; speed table
+  `reports/mac/speed.md`: 69 of 74 rows at the Rust's time or better with
+  `quick-rebuild.patch`, which is not on main yet; the fork session has
+  the rows over 1.00 and `vulti-wip/names`.
+- **Mac queue:** last result from the Mac 19:56 UTC (entries 19 and 14).
+  Waiting: 13, 15, 11, 16, 17, 12, 19 again, 21 to 27. The bundled browser
+  extension is the experiment's own from `564b49ed`.
+- **For the owner:** `reports/ui/visual-differences.md` rows 1 to 9, all
+  proposed. Faults of the released Swift app found by reading, not
+  changed: rename vault writes over a slot (Storage.swift:768); Save
+  pressed again after a refused save makes a second entry
+  (AppModel.swift:2332-2343).
+- **Private merge:** `vulti-wip/merge-3` `13a1b2f7`, suites running.
