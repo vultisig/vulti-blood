@@ -1,0 +1,220 @@
+# reach.py: which exports a harness calls lead to each site (test files and ui_* left out)
+harness      blood/actlog/activity.blood:445 put_shown put_shown <- va_call
+harness      blood/actlog/activity.blood:449 put_shown put_shown <- va_call
+harness      blood/actlog/activity.blood:451 put_shown put_shown <- va_call
+harness      blood/actlog/activity.blood:852 all_events all_events <- va_call
+harness      blood/actlog/activity.blood:899 add_plan add_plan <- va_call
+harness      blood/actlog/backup.blood:142 put_hex put_hex <- va_call
+harness      blood/actlog/sites.blood:431 put_groups put_groups <- va_call
+harness      blood/actlog/sjson.blood:395 passed_over passed_over <- va_call
+harness      blood/actlog/text.blood:154 lower lower <- va_call
+harness      blood/blob/blob.blood:27 folder_path folder_path <- vb_blob_folder_path
+harness      blood/code_import/code_import.blood:1067 Fits add <- vb_code_import_export, vb_code_import_migration, vb_code_import_plan
+harness      blood/code_import/sjson.blood:394 passed_over passed_over <- vb_code_import_export, vb_code_import_plan
+harness      blood/cosign/shares_sjson.blood:396 passed_over passed_over <- vco_enroll_finish, vco_enroll_part, vco_json
+harness      blood/csv/sjson.blood:394 passed_over passed_over <- vb_csv_export_logins, vb_csv_logins_csv
+harness      blood/device/quick.blood:232 show_groups show_groups <- vb_device_quick_view
+harness      blood/device/sjson.blood:394 passed_over passed_over <- vb_device_changed_since, vb_device_quick_view
+harness      blood/emergency/emergency.blood:74 export_members export_members <- vem_call
+harness      blood/emergency/shares_sjson.blood:396 passed_over passed_over <- vem_call
+harness      blood/frost/frost.blood:196 ordered ordered <- vf_aggregate, vf_binding_factors, vf_sign
+not in lib   blood/health/genpass.blood:34 set_of set_of ; its callers in the source: word_list
+harness      blood/health/health.blood:111 vulti_style vulti_style <- vb_health_analyze, vb_health_analyze_with_usage
+harness      blood/health/health.blood:261 key key <- vb_health_analyze, vb_health_analyze_with_usage, vb_health_estimate_bits
+harness      blood/health/health.blood:264 key key <- vb_health_analyze, vb_health_analyze_with_usage, vb_health_estimate_bits
+harness      blood/health/health.blood:318 date date <- vb_health_analyze, vb_health_analyze_with_usage, vb_health_estimate_bits
+harness      blood/health/health.blood:385 parts parts <- vb_health_analyze, vb_health_analyze_with_usage
+harness      blood/health/health.blood:463 estimate_bits estimate_bits <- vb_health_analyze, vb_health_analyze_with_usage, vb_health_estimate_bits
+harness      blood/health/health.blood:509 estimate_bits estimate_bits <- vb_health_analyze, vb_health_analyze_with_usage, vb_health_estimate_bits
+harness      blood/health/health.blood:516 estimate_bits estimate_bits <- vb_health_analyze, vb_health_analyze_with_usage, vb_health_estimate_bits
+harness      blood/health/health.blood:638 breach_count breach_count <- vb_health_analyze, vb_health_analyze_with_usage, vb_health_breach_count
+harness      blood/health/health.blood:639 breach_count breach_count <- vb_health_analyze, vb_health_analyze_with_usage, vb_health_breach_count
+harness      blood/health/sjson.blood:394 passed_over passed_over <- vb_health_analyze, vb_health_analyze_with_usage, vb_health_breach_prefixes
+harness      blood/health/usage.blood:113 summary summary <- vb_health_analyze_with_usage
+harness      blood/health/usage.blood:118 summary summary <- vb_health_analyze_with_usage
+harness      blood/helpers/agent/desk_access.blood:184 Desk request_access <- vb_desk_run
+harness      blood/helpers/agent/desk_access.blood:188 Desk request_access <- vb_desk_run
+harness      blood/helpers/agent/logins.blood:287 Agent locate <- vb_agent_run, vb_agent_serve
+harness      blood/helpers/agent/sjson.blood:394 passed_over passed_over <- vb_agent_run, vb_agent_serve, vb_desk_run
+harness      blood/helpers/agent_net/asks.blood:412 Hub keep_grants_for <- main
+harness      blood/helpers/agent_net/core.blood:110 Hub answer <- main
+harness      blood/helpers/agent_net/core.blood:111 Hub answer <- main
+harness      blood/helpers/agent_net/core.blood:138 Hub answer <- main
+not in lib   blood/helpers/mcp/probe.blood:35 probe probe ; its callers in the source: none but tests
+harness      blood/idscan/idscan.blood:135 printed_numbers printed_numbers <- vb_idscan_mrz
+harness      blood/idscan/idscan.blood:143 printed_numbers printed_numbers <- vb_idscan_mrz
+harness      blood/idscan/idscan.blood:353 capitals capitals <- vb_idscan_printed
+harness      blood/idscan/idscan.blood:388 all_dates all_dates <- vb_idscan_printed
+harness      blood/idscan/idscan.blood:640 labelled labelled <- vb_idscan_printed
+harness      blood/idscan/idscan.blood:645 labelled labelled <- vb_idscan_printed
+harness      blood/item/item.blood:660 escape escape <- vb_item_auto_title, vb_item_display_title, vb_item_field
+harness      blood/item/json.blood:144 json_len json_len <- vb_item_from_wifi_qr, vb_item_json, vb_item_with_photos
+harness      blood/item/sjson.blood:394 passed_over passed_over <- vb_item_auto_title, vb_item_display_title, vb_item_field
+harness      blood/item/text.blood:153 lower lower <- vb_item_search_text
+harness      blood/list_model/list_model.blood:404 sections sections <- vb_list_model_view
+harness      blood/list_model/list_model.blood:406 sections sections <- vb_list_model_view
+harness      blood/list_model/list_model.blood:407 sections sections <- vb_list_model_view
+harness      blood/list_model/list_model.blood:412 sections sections <- vb_list_model_view
+harness      blood/list_model/seam.blood:50 vb_list_model_view vb_list_model_view <- vb_list_model_view
+harness      blood/login_page/login_page.blood:143 page_name page_name <- vb_login_page_normalize, vb_login_page_of_proposal, vb_login_page_open
+harness      blood/login_page/login_page.blood:264 random random <- vb_login_page_normalize, vb_login_page_of_proposal, vb_login_page_open
+harness      blood/merge/merge.blood:464 few few <- vb_merge_combine, vb_merge_normal, vb_merge_versions
+harness      blood/merge/merge.blood:489 many many <- vb_merge_combine, vb_merge_normal, vb_merge_versions
+harness      blood/merge/merge.blood:616 combine combine <- vb_merge_combine
+harness      blood/merge/quick.blood:232 show_groups show_groups <- vb_merge_combine
+harness      blood/merge/sjson.blood:394 passed_over passed_over <- vb_merge_combine, vb_merge_compact, vb_merge_entry
+harness      blood/mldsa/field.blood:97 fqmul layer <- vd_keygen, vd_ntt, vd_sign
+harness      blood/mldsa/field.blood:128 fqmul inv_layer <- vd_keygen, vd_ntt, vd_sign
+not in lib   blood/mldsa/poly.blood:205 sample_uniform sample_uniform ; its callers in the source: none but tests
+not in lib   blood/mldsa/poly.blood:300 sample_eta sample_eta ; its callers in the source: none but tests
+harness      blood/mldsa/poly.blood:460 sample_in_ball sample_in_ball <- vd_sign, vd_sign_internal, vd_verify
+harness      blood/mldsa/poly.blood:739 unpack_hint unpack_hint <- vd_verify, vd_verify_internal
+harness      blood/mlkem/field.blood:81 canon layer <- vb_mlkem_decaps, vb_mlkem_decaps_internal, vb_mlkem_encaps
+harness      blood/mlkem/field.blood:113 canon inv_layer <- vb_mlkem_decaps, vb_mlkem_decaps_internal, vb_mlkem_encaps
+harness      blood/mlkem/poly.blood:48 sample_ntt sample_ntt <- vb_mlkem_decaps, vb_mlkem_decaps_internal, vb_mlkem_encaps
+harness      blood/pairing/mlkem_field.blood:82 canon layer <- vpr_complete, vpr_finish, vpr_identity
+harness      blood/pairing/mlkem_field.blood:114 canon inv_layer <- vpr_complete, vpr_finish, vpr_identity
+harness      blood/pairing/mlkem_poly.blood:49 sample_ntt sample_ntt <- vpr_complete, vpr_finish, vpr_respond
+harness      blood/pairing/pqid_mldsa_field.blood:98 fqmul layer <- vpr_complete, vpr_finish, vpr_identity
+harness      blood/pairing/pqid_mldsa_field.blood:129 fqmul inv_layer <- vpr_complete, vpr_finish, vpr_identity
+not in lib   blood/pairing/pqid_mldsa_poly.blood:206 sample_uniform sample_uniform ; its callers in the source: none but tests
+not in lib   blood/pairing/pqid_mldsa_poly.blood:301 sample_eta sample_eta ; its callers in the source: none but tests
+harness      blood/pairing/pqid_mldsa_poly.blood:461 sample_in_ball sample_in_ball <- vpr_complete, vpr_finish, vpr_respond
+harness      blood/pairing/pqid_mldsa_poly.blood:740 unpack_hint unpack_hint <- vpr_complete, vpr_finish
+harness      blood/pairing/shares_sjson.blood:396 passed_over passed_over <- vpr_purpose
+harness      blood/passkey/ip.blood:135 show_groups show_groups <- vpk_create, vpk_folds, vpk_pick
+harness      blood/passkey/passkey.blood:404 identities identities <- vpk_identities
+harness      blood/passkey/passkey.blood:482 folds folds <- vpk_folds
+harness      blood/passkey/passkey.blood:533 base64url base64url <- vpk_text
+harness      blood/passkey/sjson.blood:395 passed_over passed_over <- vpk_assert, vpk_folds, vpk_identities
+harness      blood/password_import/password_import.blood:194 parse_csv parse_csv <- vb_password_import_read
+harness      blood/password_import/password_import.blood:448 plan plan <- vb_password_import_plan
+harness      blood/password_import/seam.blood:46 vb_password_import_ask vb_password_import_ask <- vb_password_import_ask
+harness      blood/password_import/text.blood:49 trimmed_lines trimmed_lines <- vb_password_import_ask, vb_password_import_plan
+harness      blood/picture/fft.blood:76 Plan run <- vb_picture_fft2, vb_picture_fft2_part, vb_picture_xcorr
+harness      blood/picture/fft.blood:144 fft2_part fft2_part <- vb_picture_fft2, vb_picture_fft2_part, vb_picture_xcorr
+harness      blood/picture/fft.blood:155 fft2_part fft2_part <- vb_picture_fft2, vb_picture_fft2_part, vb_picture_xcorr
+harness      blood/picture/image.blood:126 blur_row blur_row <- vb_picture_blur, vb_picture_resize, vb_picture_whiten
+harness      blood/picture/image.blood:129 blur_row blur_row <- vb_picture_blur, vb_picture_resize, vb_picture_whiten
+harness      blood/picture_gallery/gallery.blood:218 Noise new <- blood_thread_enter, blood_thread_leave, vb_picture_gallery_gallery
+harness      blood/picture_gallery/gallery.blood:276 Noise deviation <- vb_picture_gallery_gallery, vb_picture_gallery_render
+harness      blood/picture_gallery/gallery.blood:397 blur_row blur_row <- vb_picture_gallery_gallery, vb_picture_gallery_print_photo, vb_picture_gallery_render
+harness      blood/picture_gallery/gallery.blood:398 blur_row blur_row <- vb_picture_gallery_gallery, vb_picture_gallery_print_photo, vb_picture_gallery_render
+harness      blood/picture_gallery/gallery.blood:684 lake lake <- vb_picture_gallery_gallery, vb_picture_gallery_render
+harness      blood/picture_gallery/gallery.blood:708 lake lake <- vb_picture_gallery_gallery, vb_picture_gallery_render
+harness      blood/picture_gallery/gallery.blood:973 meadow meadow <- vb_picture_gallery_gallery, vb_picture_gallery_render
+harness      blood/picture_gallery/gallery.blood:1603 canyon canyon <- vb_picture_gallery_gallery, vb_picture_gallery_render
+harness      blood/picture_gallery/gallery.blood:1625 canyon canyon <- vb_picture_gallery_gallery, vb_picture_gallery_render
+harness      blood/picture_gallery/gallery.blood:1650 rows rows <- vb_picture_gallery_gallery, vb_picture_gallery_render
+harness      blood/picture_gallery/gallery.blood:1779 forest forest <- vb_picture_gallery_gallery, vb_picture_gallery_render
+harness      blood/picture_gallery/gallery.blood:1795 forest forest <- vb_picture_gallery_gallery, vb_picture_gallery_render
+not in lib   blood/picture_key/gallery/gallery.blood:421 lake lake ; its callers in the source: gallery, render
+not in lib   blood/picture_key/gallery/gallery.blood:443 lake lake ; its callers in the source: gallery, render
+not in lib   blood/picture_key/gallery/gallery.blood:700 meadow meadow ; its callers in the source: gallery, render
+not in lib   blood/picture_key/gallery/gallery.blood:1316 canyon canyon ; its callers in the source: gallery, render
+not in lib   blood/picture_key/gallery/gallery.blood:1335 canyon canyon ; its callers in the source: gallery, render
+harness      blood/picture_key/gallery/gallery.blood:1360 rows rows (inlined) <- vb_picture_key_fold
+not in lib   blood/picture_key/gallery/gallery.blood:1487 forest forest ; its callers in the source: gallery, render
+not in lib   blood/picture_key/gallery/gallery.blood:1503 forest forest ; its callers in the source: gallery, render
+harness      blood/picture_key/mod.blood:66 ? key_of <- vb_picture_key_decode, vb_picture_key_embed_checked, vb_picture_key_find
+harness      blood/picture_key/mod.blood:270 to_side hide_with <- vb_picture_key_hide
+harness      blood/picture_key/read.blood:308 find_lattice find_lattice <- vb_picture_key_embed_checked, vb_picture_key_find, vb_picture_key_hide
+harness      blood/picture_key/read.blood:1029 Homog solve <- vb_picture_key_decode, vb_picture_key_embed_checked, vb_picture_key_find
+harness      blood/picture_key/read.blood:1037 Homog solve <- vb_picture_key_decode, vb_picture_key_embed_checked, vb_picture_key_find
+harness      blood/picture_key/read.blood:1039 Homog solve <- vb_picture_key_decode, vb_picture_key_embed_checked, vb_picture_key_find
+harness      blood/picture_key/read.blood:1047 Homog solve <- vb_picture_key_decode, vb_picture_key_embed_checked, vb_picture_key_find
+harness      blood/pqid/mldsa_field.blood:98 fqmul layer <- vq_public, vq_sign, vq_sign_in
+harness      blood/pqid/mldsa_field.blood:129 fqmul inv_layer <- vq_public, vq_sign, vq_sign_in
+not in lib   blood/pqid/mldsa_poly.blood:206 sample_uniform sample_uniform ; its callers in the source: none but tests
+not in lib   blood/pqid/mldsa_poly.blood:301 sample_eta sample_eta ; its callers in the source: none but tests
+harness      blood/pqid/mldsa_poly.blood:461 sample_in_ball sample_in_ball <- vq_sign, vq_sign_in, vq_verify
+harness      blood/pqid/mldsa_poly.blood:740 unpack_hint unpack_hint <- vq_verify, vq_verify_in
+harness      blood/quick/build.blood:166 sort_dedup sort_dedup <- vq_call
+harness      blood/quick/build.blood:218 group group <- vq_call
+harness      blood/quick/build.blood:232 group group <- vq_call
+harness      blood/quick/build.blood:508 Store rebuild_ranked <- vq_call
+harness      blood/quick/item.blood:661 escape escape <- vq_call
+harness      blood/quick/sites.blood:430 put_groups put_groups <- vq_call, vq_text
+harness      blood/quick/sjson.blood:395 passed_over passed_over <- vq_call
+harness      blood/quick/text.blood:154 lower lower <- vq_call, vq_text
+harness      blood/seal3/mlkem_field.blood:82 canon layer <- vs3_open, vs3_public, vs3_seal
+harness      blood/seal3/mlkem_field.blood:114 canon inv_layer <- vs3_open, vs3_seal
+harness      blood/seal3/mlkem_poly.blood:49 sample_ntt sample_ntt <- vs3_open, vs3_public, vs3_seal
+harness      blood/seal3/shares_sjson.blood:396 passed_over passed_over (inlined) <- vs3_random, vs3_seal
+harness      blood/share/sjson.blood:394 passed_over passed_over <- vb_share_note_open
+harness      blood/shares/sjson.blood:395 passed_over passed_over <- vsh_dkg_finalize, vsh_group, vsh_json
+harness      blood/sites/rules.blood:431 put_groups put_groups <- vs_call
+harness      blood/sites/sites.blood:301 from_text from_text <- vs_call
+harness      blood/sites/text.blood:154 lower lower <- vs_call
+harness      blood/sjson/sjson.blood:394 passed_over passed_over <- vb_sjson_parse, vb_sjson_parse_text, vb_sjson_shape
+harness      blood/sshroot/frost.blood:180 ordered ordered <- vr_aggregate, vr_cosign, vr_sign_share
+harness      blood/sshroot/ssh.blood:280 word word <- vr_authorized_key_blob
+harness      blood/sync/log.blood:693 VaultLog retire_all <- vy_call
+harness      blood/sync/login_page.blood:144 page_name page_name <- vy_call
+harness      blood/sync/login_page.blood:265 random random <- vy_call
+harness      blood/sync/reconcile.blood:365 merge_rivals merge_rivals <- vy_call
+harness      blood/sync/reconcile.blood:369 merge_rivals merge_rivals <- vy_call
+harness      blood/sync/reconcile.blood:464 deletions deletions <- vy_call
+harness      blood/sync/reconcile.blood:467 deletions deletions <- vy_call
+harness      blood/sync/reconcile.blood:508 edits_of_released_sites edits_of_released_sites <- vy_call
+harness      blood/sync/reconcile.blood:721 fold_early_logins fold_early_logins <- vy_call
+harness      blood/sync/reconcile.blood:722 fold_early_logins fold_early_logins <- vy_call
+harness      blood/sync/reconcile.blood:728 fold_early_logins fold_early_logins <- vy_call
+harness      blood/sync/seam.blood:166 put_reconciled put_reconciled <- vy_call
+harness      blood/sync/seam.blood:176 put_reconciled put_reconciled <- vy_call
+harness      blood/sync/sketch.blood:60 Sketch places <- vy_call
+harness      blood/sync/sketch.blood:114 Sketch pack <- vy_call
+harness      blood/sync/v_merge.blood:465 few few <- vy_call
+harness      blood/sync/v_merge.blood:490 many many <- vy_call
+harness      blood/sync/v_merge.blood:616 combine combine <- vy_call
+harness      blood/sync/v_mldsa_field.blood:98 fqmul layer <- vy_call
+harness      blood/sync/v_mldsa_field.blood:129 fqmul inv_layer <- vy_call
+not in lib   blood/sync/v_mldsa_poly.blood:206 sample_uniform sample_uniform ; its callers in the source: none but tests
+not in lib   blood/sync/v_mldsa_poly.blood:301 sample_eta sample_eta ; its callers in the source: none but tests
+harness      blood/sync/v_mldsa_poly.blood:461 sample_in_ball sample_in_ball <- vy_call
+harness      blood/sync/v_mldsa_poly.blood:740 unpack_hint unpack_hint <- vy_call
+harness      blood/sync/v_mlkem_field.blood:82 canon layer <- vy_call
+harness      blood/sync/v_mlkem_field.blood:114 canon inv_layer <- vy_call
+harness      blood/sync/v_mlkem_poly.blood:49 sample_ntt sample_ntt <- vy_call
+harness      blood/sync/v_shares_sjson.blood:396 passed_over passed_over <- vy_call
+harness      blood/sync/v_sites.blood:431 put_groups put_groups <- vy_call
+harness      blood/sync/v_text.blood:154 lower lower <- vy_call
+harness      blood/sync/v_totp_totp.blood:305 gf_mul_all gf_mul_all (inlined) <- vy_call
+harness      blood/sync/v_totp_totp.blood:315 gf_mul_all gf_mul_all (inlined) <- vy_call
+harness      blood/totp/sjson.blood:394 passed_over passed_over <- vb_totp_code_at, vb_totp_is_owner_marker, vb_totp_join
+harness      blood/totp/totp.blood:304 gf_mul_all gf_mul_all <- vb_totp_join, vb_totp_piece_for
+harness      blood/totp/totp.blood:314 gf_mul_all gf_mul_all <- vb_totp_join, vb_totp_piece_for
+harness      blood/unlock/shares_sjson.blood:396 passed_over passed_over <- vun_combine, vun_json, vun_partial
+harness      blood/usage/usage.blood:243 Record write_notes <- vb_usage_add
+harness      blood/usage/usage.blood:338 add add <- vb_usage_add
+harness      blood/usage/usage.blood:474 summary summary <- vb_usage_summary
+harness      blood/usage/usage.blood:477 summary summary <- vb_usage_summary
+harness      blood/vault/merge.blood:465 few few (inlined) <- vv_call
+harness      blood/vault/merge.blood:490 many many (inlined) <- vv_call
+harness      blood/vault/merge.blood:616 combine combine <- vv_call
+harness      blood/vault/mldsa_field.blood:98 fqmul layer <- vv_call
+harness      blood/vault/mldsa_field.blood:129 fqmul inv_layer <- vv_call
+not in lib   blood/vault/mldsa_poly.blood:206 sample_uniform sample_uniform ; its callers in the source: none but tests
+not in lib   blood/vault/mldsa_poly.blood:301 sample_eta sample_eta ; its callers in the source: none but tests
+harness      blood/vault/mldsa_poly.blood:461 sample_in_ball sample_in_ball <- vv_call
+harness      blood/vault/mldsa_poly.blood:740 unpack_hint unpack_hint (inlined) <- vv_call
+harness      blood/vault/mlkem_field.blood:82 canon layer <- vv_call
+harness      blood/vault/mlkem_field.blood:114 canon inv_layer <- vv_call
+harness      blood/vault/mlkem_poly.blood:49 sample_ntt sample_ntt <- vv_call
+harness      blood/vault/shares_sjson.blood:396 passed_over passed_over <- vv_call
+harness      blood/vault/sites.blood:431 put_groups put_groups <- vv_call
+harness      blood/vault/text.blood:154 lower lower <- vv_call
+harness      blood/vault/totp_totp.blood:305 gf_mul_all gf_mul_all <- vv_call
+harness      blood/vault/totp_totp.blood:315 gf_mul_all gf_mul_all <- vv_call
+harness      blood/vault3/mldsa_field.blood:98 fqmul layer <- vk3_keys, vk3_same
+harness      blood/vault3/mldsa_field.blood:129 fqmul inv_layer <- vk3_keys, vk3_same
+not in lib   blood/vault3/mldsa_poly.blood:206 sample_uniform sample_uniform ; its callers in the source: none but tests
+not in lib   blood/vault3/mldsa_poly.blood:301 sample_eta sample_eta ; its callers in the source: none but tests
+not in lib   blood/vault3/mldsa_poly.blood:461 sample_in_ball sample_in_ball ; its callers in the source: sign, sign_in, sign_internal, sign_mu
+not in lib   blood/vault3/mldsa_poly.blood:740 unpack_hint unpack_hint ; its callers in the source: verify, verify_any, verify_in, verify_internal
+harness      blood/vault3/mlkem_field.blood:82 canon layer <- vk3_keys, vk3_same
+harness      blood/vault3/mlkem_field.blood:114 canon inv_layer <- vk3_keys, vk3_same
+harness      blood/vault3/mlkem_poly.blood:49 sample_ntt sample_ntt <- vk3_keys, vk3_same
+harness      blood/vault3/shares_sjson.blood:396 passed_over passed_over (inlined) <- vk3_keys, vk3_wrap
+harness      blood/vaults/vaults.blood:273 unlink_qr unlink_qr <- vb_vaults_split_qr
+{'harness': 195, 'not in the library': 23}

@@ -1,0 +1,5 @@
+[package]
+name = "zeroize"
+version = "1.99.0"
+edition = "2021"
+publish = false

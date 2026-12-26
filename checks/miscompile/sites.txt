@@ -1,0 +1,250 @@
+# scan_src.py on the frozen ports: every site, tests included
+TRI  blood/actlog/activity.blood:445  put_shown  outer:443 a=from < to && out.len() < MAX_SHOWN  inner b=a + 1 < to && keys[b].at == keys[a].at
+TRI  blood/actlog/activity.blood:449  put_shown  outer:443 a=from < to && out.len() < MAX_SHOWN  inner k=a < b
+TRI  blood/actlog/activity.blood:451  put_shown  outer:443 a=from < to && out.len() < MAX_SHOWN  inner k=a < b
+TRI  blood/actlog/activity.blood:852  all_events  outer:852 r=0 < records  inner e=0 < r.events
+TRI  blood/actlog/activity.blood:899  add_plan  outer:899 r=0 < all  inner e=0 < r.events
+TRI  blood/actlog/activity_tests.blood:67  blank_box  outer:66 n=1u64 < 20  inner at=0 < n
+TRI  blood/actlog/activity_tests.blood:70  blank_box  outer:66 n=1u64 < 20  inner i=0 < n
+TRI  blood/actlog/activity_tests.blood:149  blank_box  outer:147 n=0 < [0u64, 1, 5, 30, 60, 200]  inner i=0 < n
+TRI  blood/actlog/backup.blood:142  put_hex  outer:141 x=0 < b  inner n=0 < [x >> 4, x & 15]
+TRI  blood/actlog/sites.blood:431  put_groups  outer:427 i=0 < g.len()  inner shift=12 > 0 && (g[i] >> shift) == 0
+TRI  blood/actlog/sjson.blood:395  passed_over  outer:383 i=at + 1 < src.len()  inner k=i < i + 4
+TRI  blood/actlog/text.blood:154  lower  outer:152 at=0 < b.len()  inner None=None  at + 8 <= b.len()
+TRI  blood/blob/blob.blood:27  folder_path  outer:25 from=0 <= folder.len()  inner to=from < folder.len() && folder.byte(to) != '/'
+TRI  blood/code_import/code_import.blood:1067  Fits  outer:1065 name=0 < site.names  inner at=first_not_less(f.by_name.len(), |k| std.text.cmp(f.names[f.by_name[k]], name)) < f.by_name.len() && f.names[f.by_name[at]] == name
+TRI  blood/code_import/sjson.blood:394  passed_over  outer:382 i=at + 1 < src.len()  inner k=i < i + 4
+TRI  blood/cosign/shares_sjson.blood:396  passed_over  outer:384 i=at + 1 < src.len()  inner k=i < i + 4
+TRI  blood/csv/sjson.blood:394  passed_over  outer:382 i=at + 1 < src.len()  inner k=i < i + 4
+TRI  blood/device/quick.blood:232  show_groups  outer:228 i=0 < g.len()  inner shift=12 > 0 && (g[i] >> shift) == 0
+TRI  blood/device/sjson.blood:394  passed_over  outer:382 i=at + 1 < src.len()  inner k=i < i + 4
+TRI  blood/emergency/emergency.blood:74  export_members  outer:72 d=0 < participants  inner at=out.len() > 0 && out[at - 1] > d
+DERIVED  blood/emergency/emergency_tests.blood:22  entropy  outer:16 q=0 < (buf.len() + 63) / 64  inner i=from < std.num.min(buf.len(), from + 64)
+TRI  blood/emergency/shares_sjson.blood:396  passed_over  outer:384 i=at + 1 < src.len()  inner k=i < i + 4
+TRI  blood/frost/frost.blood:196  ordered  outer:194 i=1 < v.len()  inner j=i > 0 && v[j - 1].id > v[j].id
+DERIVED  blood/genpass/genpass_tests.blood:63  count  outer:56 i=0 < list.len()  inner k=0 < w.len()
+TRI  blood/genpass/genpass_tests.blood:155  count  outer:153 n=0 < [WORD_COUNT.to_u32(), 1000, SPECIALS.len().to_u32()]  inner r=0 < n
+TRI  blood/health/genpass.blood:34  set_of  outer:32 at=0 < words.len()  inner at=None < words.len() && words.byte(at) != '\n'
+TRI  blood/health/health.blood:111  vulti_style  outer:107 i=1 < =rest.len()  inner k=start < i
+TRI  blood/health/health.blood:261  key  outer:259 shift=0u64 < 2  inner keys=0 < KEYBOARDS[2 * keyboard + shift]
+TRI  blood/health/health.blood:264  key  outer:261 keys=0 < KEYBOARDS[2 * keyboard + shift]  inner k=0 < keys.chars()
+DERIVED  blood/health/health.blood:318  date  outer:303 i=0 < 3  inner len=0 < max && at + len < text.len() && is_digit(text[at + len])
+TRI  blood/health/health.blood:385  parts  outer:380 i=0 < text.len() + 1  inner to=i > from && is_digit(text[to - 1])
+DERIVED  blood/health/health.blood:463  estimate_bits  outer:435 back=0 < n  inner None=None  i + run < n && chars[i + run] == chars[i]
+DERIVED  blood/health/health.blood:509  estimate_bits  outer:435 back=0 < n  inner from=0 < i
+TRI  blood/health/health.blood:516  estimate_bits  outer:509 from=0 < i  inner times=1 < same[from] / unit + 1
+TRI  blood/health/health.blood:638  breach_count  outer:633 at=0 < body.len()  inner from=at < to && is_space(body[from])
+DERIVED  blood/health/health.blood:639  breach_count  outer:633 at=0 < body.len()  inner from=from + 1 } < to && is_space(body[to - 1])
+DERIVED  blood/health/health_tests.blood:39  made_of  outer:35 unit=0 < SLOW  inner c=0 < long.chars()
+TRI  blood/health/sjson.blood:394  passed_over  outer:382 i=at + 1 < src.len()  inner k=i < i + 4
+TRI  blood/health/usage.blood:113  summary  outer:107 r=0 < records  inner u=0 < r.uses
+TRI  blood/health/usage.blood:118  summary  outer:113 u=0 < r.uses  inner c=0 < u.days
+TRI  blood/helpers/agent/desk_access.blood:184  Desk  outer:183 r=0 < all  inner t=0 < [r.e.id, r.e.host, r.e.username]
+TRI  blood/helpers/agent/desk_access.blood:188  Desk  outer:183 r=0 < all  inner t=0 < [r.e.method, r.e.detail, r.e.label, r.e.notes]
+TRI  blood/helpers/agent/desk_tests.blood:101  World  outer:100 l=0 < w.logins  inner s=0 < [l.id.clone(), l.host.clone(), "  ", "", "", " ", "", "", "", " ", "    ", " "]
+TRI  blood/helpers/agent/desk_tests.blood:105  World  outer:104 p=0 < w.waiting  inner s=0 < [p.record.clone(), p.host.clone(), "  ", if p.agents
+TRI  blood/helpers/agent/logins.blood:287  Agent  outer:285 e=0 < a.package_logins()?  inner l=0 < a.find(e.host)?
+TRI  blood/helpers/agent/sjson.blood:394  passed_over  outer:382 i=at + 1 < src.len()  inner k=i < i + 4
+TRI  blood/helpers/agent_net/asks.blood:412  Hub  outer:410 g=0 < move std.mem.take(mut h.grants)  inner x=0 < g.logins
+TRI  blood/helpers/agent_net/core.blood:110  Hub  outer:103 x=0 < h.logins  inner s=0 < x.logins
+TRI  blood/helpers/agent_net/core.blood:111  Hub  outer:103 x=0 < h.logins  inner s=0 < x.allowed
+TRI  blood/helpers/agent_net/core.blood:138  Hub  outer:133 g=0 < h.grants  inner s=0 < g.logins
+TRI  blood/helpers/mcp/probe.blood:35  probe  outer:35 b=0 < id.view_of()  inner d=0 < [b >> 4, b & 15]
+TRI  blood/idscan/idscan.blood:135  printed_numbers  outer:133 l=0 < lines  inner None=None  text.next_word(l, mut at) is .Some(w)
+TRI  blood/idscan/idscan.blood:143  printed_numbers  outer:141 l=0 < lines  inner None=None  text.next_word(l, mut at) is .Some(w)
+TRI  blood/idscan/idscan.blood:353  capitals  outer:349 l=0 < lines  inner None=None  text.next_word(l, mut at) is .Some(w)
+TRI  blood/idscan/idscan.blood:388  all_dates  outer:386 l=0 < lines  inner None=None  next_date(l, mut at) is .Some(d)
+TRI  blood/idscan/idscan.blood:640  labelled  outer:636 label=0 < labels  inner at=find_label(line, label) ?? continue < line.len() && !std.text.is_ascii_alnum(line.byte(at))
+TRI  blood/idscan/idscan.blood:645  labelled  outer:637 i=0 < lines.len()  inner next=lines[i + 1 < std.num.min(i + 3, lines.len())]
+TRI  blood/item/item.blood:660  escape  outer:654 at=0 < text.len()  inner i=at < std.num.min(at + 8, text.len())
+TRI  blood/item/item_tests.blood:240  scanned  outer:235 k=0 < KINDS  inner f=0 < k.fields
+TRI  blood/item/json.blood:144  json_len  outer:129 at=0 < n  inner i=at < std.num.min(at + 8, n)
+TRI  blood/item/sjson.blood:394  passed_over  outer:382 i=at + 1 < src.len()  inner k=i < i + 4
+TRI  blood/item/text.blood:153  lower  outer:151 at=0 < b.len()  inner None=None  at + 8 <= b.len()
+TRI  blood/keys/keys_tests.blood:58  round  outer:53 n=0 < [1u64, 31, 32, 255, 256, 257, 512, 513, 1000, 65536, 1048576]  inner n=None >= 32 && at < n
+TRI  blood/list_model/list_model.blood:404  sections  outer:400 at=0 < rows.len()  inner end=at + 1 < rows.len() && v[rows[end]].title_key == v[rows[at]].title_key
+TRI  blood/list_model/list_model.blood:406  sections  outer:400 at=0 < rows.len()  inner _=at < end
+TRI  blood/list_model/list_model.blood:407  sections  outer:400 at=0 < rows.len()  inner n=at < end
+TRI  blood/list_model/list_model.blood:412  sections  outer:407 n=at < end  inner m=n < end
+TRI  blood/list_model/list_model_tests.blood:90  long  outer:87 s=0 < sections(v, visible(v, asks("", NAME, ALL)))  inner r=0 < s.rows
+TRI  blood/list_model/seam.blood:50  vb_list_model_view  outer:47 s=0 < sections  inner r=0 < s.rows
+TRI  blood/login_page/login_page.blood:143  page_name  outer:141 from=0 <= value.len()  inner to=from < value.len() && value[to] != '_' && value[to] != '.' && value[to] != '/' && value[to] != '-'
+TRI  blood/login_page/login_page.blood:264  random  outer:257 at=0 < part.len()  inner to=at < part.len() && login_page.text.is_alphanumeric(part[to])
+TRI  blood/merge/merge.blood:464  few  outer:460 i=0 < versions.len()  inner k=0 < =versions[i].password_history.len()
+TRI  blood/merge/merge.blood:489  many  outer:488 i=0 < versions.len()  inner k=0 < =versions[i].password_history.len()
+TRI  blood/merge/merge.blood:616  combine  outer:615 e=0 < sorted  inner h=0 < e.alt_hosts
+TRI  blood/merge/merge_tests.blood:442  some_edit  outer:440 names=[FIELDS[ < ], ["        ", "         ", " ", "    ", "    ", "    "]]  inner i=0 < names.len()
+TRI  blood/merge/merge_tests.blood:445  some_edit  outer:440 names=[FIELDS[ < ], ["        ", "         ", " ", "    ", "    ", "    "]]  inner i=0 < names.len()
+TRI  blood/merge/merge_tests.blood:447  some_edit  outer:445 i=0 < names.len()  inner k=i < names.len()
+TRI  blood/merge/quick.blood:232  show_groups  outer:228 i=0 < g.len()  inner shift=12 > 0 && (g[i] >> shift) == 0
+TRI  blood/merge/sjson.blood:394  passed_over  outer:382 i=at + 1 < src.len()  inner k=i < i + 4
+DERIVED  blood/mldsa/field.blood:97  fqmul  outer:94 g=0 < (128 / len)  inner j=start < (start + len)
+DERIVED  blood/mldsa/field.blood:128  fqmul  outer:125 g=0 < (128 / len)  inner j=start < (start + len)
+DERIVED  blood/mldsa/mldsa_tests.blood:332  fill  outer:330 i=0 < K  inner j=0 < take
+TRI  blood/mldsa/poly.blood:205  sample_uniform  outer:202 n=0 < 256  inner p=0 < 168 && n < 256
+TRI  blood/mldsa/poly.blood:300  sample_eta  outer:297 n=0 < 256  inner p=0 < 136 && n < 256
+TRI  blood/mldsa/poly.blood:460  sample_in_ball  outer:458 i=(256 - TAU) < 256u64  inner j=256 > i
+DERIVED  blood/mldsa/poly.blood:739  unpack_hint  outer:735 i=0 < K  inner idx=None < lim
+DERIVED  blood/mlkem/field.blood:81  canon  outer:78 g=0 < (128 / len)  inner j=start < (start + len)
+DERIVED  blood/mlkem/field.blood:113  canon  outer:110 g=0 < (128 / len)  inner j=start < (start + len)
+TRI  blood/mlkem/mlkem_tests.blood:29  ?  outer:28 d=0 < [1u64, 4, 5, 10, 11]  inner y=0 < (1u64 << d)
+TRI  blood/mlkem/mlkem_tests.blood:450  accumulated  outer:443 d=0 < [12u64, 11, 10, 5, 4, 1]  inner i=0 < (32 * d)
+TRI  blood/mlkem/mlkem_tests.blood:465  accumulated  outer:461 n=0 < [0u64, 1, 7, 8, 9, 32, 1088, 1089]  inner i=0 < n
+TRI  blood/mlkem/poly.blood:48  sample_ntt  outer:45 n=0 < 256  inner p=0 < 168 && n < 256
+DERIVED  blood/pairing/mlkem_field.blood:82  canon  outer:79 g=0 < (128 / len)  inner j=start < (start + len)
+DERIVED  blood/pairing/mlkem_field.blood:114  canon  outer:111 g=0 < (128 / len)  inner j=start < (start + len)
+TRI  blood/pairing/mlkem_poly.blood:49  sample_ntt  outer:46 n=0 < 256  inner p=0 < 168 && n < 256
+DERIVED  blood/pairing/pqid_mldsa_field.blood:98  fqmul  outer:95 g=0 < (128 / len)  inner j=start < (start + len)
+DERIVED  blood/pairing/pqid_mldsa_field.blood:129  fqmul  outer:126 g=0 < (128 / len)  inner j=start < (start + len)
+TRI  blood/pairing/pqid_mldsa_poly.blood:206  sample_uniform  outer:203 n=0 < 256  inner p=0 < 168 && n < 256
+TRI  blood/pairing/pqid_mldsa_poly.blood:301  sample_eta  outer:298 n=0 < 256  inner p=0 < 136 && n < 256
+TRI  blood/pairing/pqid_mldsa_poly.blood:461  sample_in_ball  outer:459 i=(256 - TAU) < 256u64  inner j=256 > i
+DERIVED  blood/pairing/pqid_mldsa_poly.blood:740  unpack_hint  outer:736 i=0 < K  inner idx=None < lim
+TRI  blood/pairing/shares_sjson.blood:396  passed_over  outer:384 i=at + 1 < src.len()  inner k=i < i + 4
+TRI  blood/passkey/ip.blood:135  show_groups  outer:131 i=0 < g.len()  inner shift=12 > 0 && (g[i] >> shift) == 0
+TRI  blood/passkey/passkey.blood:404  identities  outer:402 i=0 < found.len()  inner at=order.len() > 0 && cmp_identity(found[order[at - 1]], found[i]) > 0
+TRI  blood/passkey/passkey.blood:482  folds  outer:480 i=0 < found.len()  inner at=order.len() > 0 && cmp_bytes(found[order[at - 1]].passkey, found[i].passkey) > 0
+DERIVED  blood/passkey/passkey.blood:533  base64url  outer:528 at=0 < data.len()  inner i=0 < left + 1
+TRI  blood/passkey/passkey_tests.blood:188  verifies  outer:186 n=0 < [0u64, 1, 23, 33, 64]  inner i=0 < n
+TRI  blood/passkey/sjson.blood:395  passed_over  outer:383 i=at + 1 < src.len()  inner k=i < i + 4
+TRI  blood/password_import/password_import.blood:194  parse_csv  outer:175 i=0 < text.len()  inner None=None  i + 1 < text.len() && !ends_piece(text[i + 1], quoted)
+DERIVED  blood/password_import/password_import.blood:448  plan  outer:434 r=0 < rows.len()  inner i=0 < asked.codes.len()
+DERIVED  blood/password_import/seam.blood:46  vb_password_import_ask  outer:42 row=0 < rows  inner line=0 < a.codes
+TRI  blood/password_import/text.blood:49  trimmed_lines  outer:47 at=0 < s.len()  inner end=at < s.len() && !is_line_end(s.byte(end))
+TRI  blood/picture/fft.blood:76  Plan  outer:73 len=2 <= n  inner b=0 < n / len  (+1 identical files)
+TRI  blood/picture/fft.blood:144  fft2_part  outer:142 y0=0 < h  inner y=y0 < std.num.min(y0 + b, h)  (+1 identical files)
+TRI  blood/picture/fft.blood:155  fft2_part  outer:153 x0=0 < w  inner x=x0 < std.num.min(x0 + b, w)  (+1 identical files)
+DERIVED  blood/picture/image.blood:126  blur_row  outer:120 j=0 < taps.len()  inner x=0 < lo  (+2 identical files)
+DERIVED  blood/picture/image.blood:129  blur_row  outer:120 j=0 < taps.len()  inner x=hi < w  (+2 identical files)
+DERIVED  blood/picture_gallery/gallery.blood:218  Noise  outer:212 o=0 < octaves.to_u64()  inner _=0 < gw * gh
+TRI  blood/picture_gallery/gallery.blood:276  Noise  outer:275 rows=0 < sums  inner s=0 < rows
+DERIVED  blood/picture_gallery/gallery.blood:397  blur_row  outer:392 j=0 < taps.len()  inner x=0 < lo
+DERIVED  blood/picture_gallery/gallery.blood:398  blur_row  outer:392 j=0 < taps.len()  inner x=hi < w
+TRI  blood/picture_gallery/gallery.blood:684  lake  outer:683 x=0 < w  inner y=top_y[x].max(0.0).to_u64() < hzi
+TRI  blood/picture_gallery/gallery.blood:708  lake  outer:707 x=0 < w  inner y=shore[x].max(0.0).to_u64() < hzi
+TRI  blood/picture_gallery/gallery.blood:973  meadow  outer:972 x=0 < w  inner y=line[x].max(0.0).to_u64() < h
+TRI  blood/picture_gallery/gallery.blood:1603  canyon  outer:1602 x=0 < w  inner y=line[x].max(0.0).to_u64() < h
+TRI  blood/picture_gallery/gallery.blood:1625  canyon  outer:1623 x=0 < w  inner y=(path[x] - half).max(0.0).to_u64() < std.num.min((path[x] + half).to_u64(), h)
+TRI  blood/picture_gallery/gallery.blood:1650  rows  outer:1649 x=0 < w  inner y=line[x].max(0.0).to_u64() < field
+DERIVED  blood/picture_gallery/gallery.blood:1779  forest  outer:1774 k=0 < layers  inner _=0 < n
+DERIVED  blood/picture_gallery/gallery.blood:1795  forest  outer:1774 k=0 < layers  inner _=0 < (180.0 * area(w, h) * (1.0 + f)).to_u64()
+TRI  blood/picture_key/gallery/gallery.blood:421  lake  outer:420 x=0 < w  inner y=top_y[x].max(0.0).to_u64() < hzi
+TRI  blood/picture_key/gallery/gallery.blood:443  lake  outer:442 x=0 < w  inner y=shore[x].max(0.0).to_u64() < hzi
+TRI  blood/picture_key/gallery/gallery.blood:700  meadow  outer:699 x=0 < w  inner y=line[x].max(0.0).to_u64() < h
+TRI  blood/picture_key/gallery/gallery.blood:1316  canyon  outer:1315 x=0 < w  inner y=line[x].max(0.0).to_u64() < h
+TRI  blood/picture_key/gallery/gallery.blood:1335  canyon  outer:1333 x=0 < w  inner y=(path[x] - half).max(0.0).to_u64() < std.num.min((path[x] + half).to_u64(), h)
+TRI  blood/picture_key/gallery/gallery.blood:1360  rows  outer:1359 x=0 < w  inner y=line[x].max(0.0).to_u64() < field
+DERIVED  blood/picture_key/gallery/gallery.blood:1487  forest  outer:1482 k=0 < layers  inner _=0 < n
+DERIVED  blood/picture_key/gallery/gallery.blood:1503  forest  outer:1482 k=0 < layers  inner _=0 < (180.0 * area(w, h) * (1.0 + f)).to_u64()
+TRI  blood/picture_key/mod.blood:66  ?  outer:65 i=0 < KEY + CHECK  inner b=bits[8 * i < 8 * i + 8]
+TRI  blood/picture_key/mod.blood:270  to_side  outer:269 scramble=0 < SCRAMBLES  inner step=0 < (if scramble == 0
+PAIR  blood/picture_key/read.blood:308  find_lattice  outer:307 i=0 < peaks.len()  inner j=i + 1 < peaks.len()
+PAIR  blood/picture_key/read.blood:1029  Homog  outer:1027 c=0 < 8  inner i=c + 1 < 8
+PAIR  blood/picture_key/read.blood:1037  Homog  outer:1027 c=0 < 8  inner r=c + 1 < 8
+TRI  blood/picture_key/read.blood:1039  Homog  outer:1027 c=0 < 8  inner k=c < 8
+DERIVED  blood/picture_key/read.blood:1047  Homog  outer:1044 n=0 < 8  inner k=c + 1 < 8
+DERIVED  blood/pqid/mldsa_field.blood:98  fqmul  outer:95 g=0 < (128 / len)  inner j=start < (start + len)
+DERIVED  blood/pqid/mldsa_field.blood:129  fqmul  outer:126 g=0 < (128 / len)  inner j=start < (start + len)
+TRI  blood/pqid/mldsa_poly.blood:206  sample_uniform  outer:203 n=0 < 256  inner p=0 < 168 && n < 256
+TRI  blood/pqid/mldsa_poly.blood:301  sample_eta  outer:298 n=0 < 256  inner p=0 < 136 && n < 256
+TRI  blood/pqid/mldsa_poly.blood:461  sample_in_ball  outer:459 i=(256 - TAU) < 256u64  inner j=256 > i
+DERIVED  blood/pqid/mldsa_poly.blood:740  unpack_hint  outer:736 i=0 < K  inner idx=None < lim
+TRI  blood/quick/build.blood:166  sort_dedup  outer:164 i=1 < keys.len()  inner j=i > 0 && keys[j] < keys[j - 1]
+DERIVED  blood/quick/build.blood:218  group  outer:204 e=0 < entries  inner alt=0 < alts
+TRI  blood/quick/build.blood:232  group  outer:225 hi=0 < g.by_host.len()  inner ci=0 < g.by_host[hi].creds.len()
+TRI  blood/quick/build.blood:508  Store  outer:504 ni=0 < names.len()  inner k=0 < hosts_of[ni].len()
+TRI  blood/quick/item.blood:661  escape  outer:655 at=0 < text.len()  inner i=at < std.num.min(at + 8, text.len())
+TRI  blood/quick/quick_tests.blood:157  json_of  outer:155 n=0 < 9  inner i=0 < n
+TRI  blood/quick/sites.blood:430  put_groups  outer:426 i=0 < g.len()  inner shift=12 > 0 && (g[i] >> shift) == 0
+TRI  blood/quick/sjson.blood:395  passed_over  outer:383 i=at + 1 < src.len()  inner k=i < i + 4
+TRI  blood/quick/text.blood:154  lower  outer:152 at=0 < b.len()  inner None=None  at + 8 <= b.len()
+DERIVED  blood/seal3/mlkem_field.blood:82  canon  outer:79 g=0 < (128 / len)  inner j=start < (start + len)
+DERIVED  blood/seal3/mlkem_field.blood:114  canon  outer:111 g=0 < (128 / len)  inner j=start < (start + len)
+TRI  blood/seal3/mlkem_poly.blood:49  sample_ntt  outer:46 n=0 < 256  inner p=0 < 168 && n < 256
+TRI  blood/seal3/seal3_tests.blood:108  opened  outer:106 n=0 < 70  inner i=0 < n
+TRI  blood/seal3/shares_sjson.blood:396  passed_over  outer:384 i=at + 1 < src.len()  inner k=i < i + 4
+TRI  blood/share/sjson.blood:394  passed_over  outer:382 i=at + 1 < src.len()  inner k=i < i + 4
+TRI  blood/shares/sjson.blood:395  passed_over  outer:383 i=at + 1 < src.len()  inner k=i < i + 4
+TRI  blood/sites/rules.blood:431  put_groups  outer:427 i=0 < g.len()  inner shift=12 > 0 && (g[i] >> shift) == 0
+TRI  blood/sites/sites.blood:301  from_text  outer:299 from=0 < b.len()  inner to=from < b.len() && !(b[to] == ' ' || (b[to] >= 0x09 && b[to] <= 0x0D))
+TRI  blood/sites/sites_tests.blood:12  domain  outer:7 suffix=0 < ["      ", "   ", "    ", "   "]  inner from=b.len() - suffix.len() > 0 && b[from - 1] != '.'
+TRI  blood/sites/text.blood:154  lower  outer:152 at=0 < b.len()  inner None=None  at + 8 <= b.len()
+TRI  blood/sjson/sjson.blood:394  passed_over  outer:382 i=at + 1 < src.len()  inner k=i < i + 4
+TRI  blood/sjson/sjson_tests.blood:107  value  outer:104 n=0 < 40u64  inner _=0 < n
+TRI  blood/sshroot/frost.blood:180  ordered  outer:178 i=1 < v.len()  inner j=i > 0 && v[j - 1].id > v[j].id
+TRI  blood/sshroot/ssh.blood:280  word  outer:269 i=at < b.len()  inner c=text[i < i + d.len].chars()
+TRI  blood/sshroot/ssh_tests.blood:228  words  outer:226 n=0 < 70  inner i=0 < n
+DERIVED  blood/sync/log.blood:693  VaultLog  outer:684 at=0 < sorted.len()  inner id=0 < list
+TRI  blood/sync/login_page.blood:144  page_name  outer:142 from=0 <= value.len()  inner to=from < value.len() && value[to] != '_' && value[to] != '.' && value[to] != '/' && value[to] != '-'
+TRI  blood/sync/login_page.blood:265  random  outer:258 at=0 < part.len()  inner to=at < part.len() && sync.login_page.text.is_alphanumeric(part[to])
+TRI  blood/sync/reconcile.blood:365  merge_rivals  outer:358 i=0 < w.winners.len()  inner e=0 < w.rivals[i]
+TRI  blood/sync/reconcile.blood:369  merge_rivals  outer:358 i=0 < w.winners.len()  inner e=0 < w.rivals[i]
+TRI  blood/sync/reconcile.blood:464  deletions  outer:459 i=0 < w.dead  inner b=0 < w.rivals[i]
+TRI  blood/sync/reconcile.blood:467  deletions  outer:459 i=0 < w.dead  inner b=0 < w.rivals[i]
+DERIVED  blood/sync/reconcile.blood:508  edits_of_released_sites  outer:490 g=0 < mut groups  inner v=0 < move all
+DERIVED  blood/sync/reconcile.blood:721  fold_early_logins  outer:716 s=0 < several  inner i=0 < ids
+DERIVED  blood/sync/reconcile.blood:722  fold_early_logins  outer:716 s=0 < several  inner i=0 < ids
+DERIVED  blood/sync/reconcile.blood:728  fold_early_logins  outer:716 s=0 < several  inner i=0 < ids
+TRI  blood/sync/seam.blood:166  put_reconciled  outer:165 p=0 < r.pending  inner t=0 < [p.record.clone(), p.host.clone(), p.username.clone(), p.password.clone(), p.notes.clone(), p.note_line.clone()]
+TRI  blood/sync/seam.blood:176  put_reconciled  outer:165 p=0 < r.pending  inner m=0 < p.matches
+TRI  blood/sync/sketch.blood:60  Sketch  outer:59 q=0 < =n  inner i=None < s.hashes.len() && s.hashes[i] >> SKETCH_BITS < q
+DERIVED  blood/sync/sketch.blood:114  Sketch  outer:110 h=0 < s.hashes  inner q=gap >> SKETCH_BITS >= 16
+TRI  blood/sync/v_merge.blood:465  few  outer:461 i=0 < versions.len()  inner k=0 < =versions[i].password_history.len()
+TRI  blood/sync/v_merge.blood:490  many  outer:489 i=0 < versions.len()  inner k=0 < =versions[i].password_history.len()
+TRI  blood/sync/v_merge.blood:616  combine  outer:615 e=0 < sorted  inner h=0 < e.alt_hosts
+DERIVED  blood/sync/v_mldsa_field.blood:98  fqmul  outer:95 g=0 < (128 / len)  inner j=start < (start + len)
+DERIVED  blood/sync/v_mldsa_field.blood:129  fqmul  outer:126 g=0 < (128 / len)  inner j=start < (start + len)
+TRI  blood/sync/v_mldsa_poly.blood:206  sample_uniform  outer:203 n=0 < 256  inner p=0 < 168 && n < 256
+TRI  blood/sync/v_mldsa_poly.blood:301  sample_eta  outer:298 n=0 < 256  inner p=0 < 136 && n < 256
+TRI  blood/sync/v_mldsa_poly.blood:461  sample_in_ball  outer:459 i=(256 - TAU) < 256u64  inner j=256 > i
+DERIVED  blood/sync/v_mldsa_poly.blood:740  unpack_hint  outer:736 i=0 < K  inner idx=None < lim
+DERIVED  blood/sync/v_mlkem_field.blood:82  canon  outer:79 g=0 < (128 / len)  inner j=start < (start + len)
+DERIVED  blood/sync/v_mlkem_field.blood:114  canon  outer:111 g=0 < (128 / len)  inner j=start < (start + len)
+TRI  blood/sync/v_mlkem_poly.blood:49  sample_ntt  outer:46 n=0 < 256  inner p=0 < 168 && n < 256
+TRI  blood/sync/v_shares_sjson.blood:396  passed_over  outer:384 i=at + 1 < src.len()  inner k=i < i + 4
+TRI  blood/sync/v_sites.blood:431  put_groups  outer:427 i=0 < g.len()  inner shift=12 > 0 && (g[i] >> shift) == 0
+TRI  blood/sync/v_text.blood:154  lower  outer:152 at=0 < b.len()  inner None=None  at + 8 <= b.len()
+DERIVED  blood/sync/v_totp_totp.blood:305  gf_mul_all  outer:299 at=0 < b.len()  inner i=0 < n
+DERIVED  blood/sync/v_totp_totp.blood:315  gf_mul_all  outer:299 at=0 < b.len()  inner i=0 < n
+TRI  blood/totp/sjson.blood:394  passed_over  outer:382 i=at + 1 < src.len()  inner k=i < i + 4
+DERIVED  blood/totp/totp.blood:304  gf_mul_all  outer:298 at=0 < b.len()  inner i=0 < n
+DERIVED  blood/totp/totp.blood:314  gf_mul_all  outer:298 at=0 < b.len()  inner i=0 < n
+TRI  blood/totp/totp_tests.blood:298  dec  outer:296 n=0 < 25u64  inner i=0 < n
+TRI  blood/totp/totp_tests.blood:300  dec  outer:296 n=0 < 25u64  inner i=0 < n
+TRI  blood/totp/totp_tests.blood:315  dec  outer:313 n=0u64 < 24  inner i=0 < n
+TRI  blood/ui_proto/app.blood:217  App  outer:215 sec=0 < list_model.sections(v, rows)  inner r=0 < sec.rows
+TRI  blood/ui_proto/app.blood:228  App  outer:226 g=0 < list_model.username_groups(v, rows)  inner row=0 < g.rows
+TRI  blood/unlock/shares_sjson.blood:396  passed_over  outer:384 i=at + 1 < src.len()  inner k=i < i + 4
+TRI  blood/usage/usage.blood:243  Record  outer:237 u=0 < r.uses  inner c=0 < u.days
+TRI  blood/usage/usage.blood:338  add  outer:337 i=0 < r.uses.len()  inner c=0 < r.uses[i].days
+TRI  blood/usage/usage.blood:474  summary  outer:468 dev=0 < records  inner e=0 < dev.record.uses
+TRI  blood/usage/usage.blood:477  summary  outer:474 e=0 < dev.record.uses  inner c=0 < e.days
+TRI  blood/vault/merge.blood:465  few  outer:461 i=0 < versions.len()  inner k=0 < =versions[i].password_history.len()
+TRI  blood/vault/merge.blood:490  many  outer:489 i=0 < versions.len()  inner k=0 < =versions[i].password_history.len()
+TRI  blood/vault/merge.blood:616  combine  outer:615 e=0 < sorted  inner h=0 < e.alt_hosts
+DERIVED  blood/vault/mldsa_field.blood:98  fqmul  outer:95 g=0 < (128 / len)  inner j=start < (start + len)
+DERIVED  blood/vault/mldsa_field.blood:129  fqmul  outer:126 g=0 < (128 / len)  inner j=start < (start + len)
+TRI  blood/vault/mldsa_poly.blood:206  sample_uniform  outer:203 n=0 < 256  inner p=0 < 168 && n < 256
+TRI  blood/vault/mldsa_poly.blood:301  sample_eta  outer:298 n=0 < 256  inner p=0 < 136 && n < 256
+TRI  blood/vault/mldsa_poly.blood:461  sample_in_ball  outer:459 i=(256 - TAU) < 256u64  inner j=256 > i
+DERIVED  blood/vault/mldsa_poly.blood:740  unpack_hint  outer:736 i=0 < K  inner idx=None < lim
+DERIVED  blood/vault/mlkem_field.blood:82  canon  outer:79 g=0 < (128 / len)  inner j=start < (start + len)
+DERIVED  blood/vault/mlkem_field.blood:114  canon  outer:111 g=0 < (128 / len)  inner j=start < (start + len)
+TRI  blood/vault/mlkem_poly.blood:49  sample_ntt  outer:46 n=0 < 256  inner p=0 < 168 && n < 256
+TRI  blood/vault/shares_sjson.blood:396  passed_over  outer:384 i=at + 1 < src.len()  inner k=i < i + 4
+TRI  blood/vault/sites.blood:431  put_groups  outer:427 i=0 < g.len()  inner shift=12 > 0 && (g[i] >> shift) == 0
+TRI  blood/vault/text.blood:154  lower  outer:152 at=0 < b.len()  inner None=None  at + 8 <= b.len()
+DERIVED  blood/vault/totp_totp.blood:305  gf_mul_all  outer:299 at=0 < b.len()  inner i=0 < n
+DERIVED  blood/vault/totp_totp.blood:315  gf_mul_all  outer:299 at=0 < b.len()  inner i=0 < n
+DERIVED  blood/vault3/mldsa_field.blood:98  fqmul  outer:95 g=0 < (128 / len)  inner j=start < (start + len)
+DERIVED  blood/vault3/mldsa_field.blood:129  fqmul  outer:126 g=0 < (128 / len)  inner j=start < (start + len)
+TRI  blood/vault3/mldsa_poly.blood:206  sample_uniform  outer:203 n=0 < 256  inner p=0 < 168 && n < 256
+TRI  blood/vault3/mldsa_poly.blood:301  sample_eta  outer:298 n=0 < 256  inner p=0 < 136 && n < 256
+TRI  blood/vault3/mldsa_poly.blood:461  sample_in_ball  outer:459 i=(256 - TAU) < 256u64  inner j=256 > i
+DERIVED  blood/vault3/mldsa_poly.blood:740  unpack_hint  outer:736 i=0 < K  inner idx=None < lim
+DERIVED  blood/vault3/mlkem_field.blood:82  canon  outer:79 g=0 < (128 / len)  inner j=start < (start + len)
+DERIVED  blood/vault3/mlkem_field.blood:114  canon  outer:111 g=0 < (128 / len)  inner j=start < (start + len)
+TRI  blood/vault3/mlkem_poly.blood:49  sample_ntt  outer:46 n=0 < 256  inner p=0 < 168 && n < 256
+TRI  blood/vault3/shares_sjson.blood:396  passed_over  outer:384 i=at + 1 < src.len()  inner k=i < i + 4
+TRI  blood/vaults/vaults.blood:273  unlink_qr  outer:270 link=0 < QR_LINKS  inner i=0 < link.len()
+717 distinct files, 6710 loops, 248 sites

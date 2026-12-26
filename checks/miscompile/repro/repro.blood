@@ -1,0 +1,80 @@
+/// The three programs of upstream's own regression test for the "triangular
+/// pair loop" miscompile (upstream 217226bc, compiler/llvm/llvm_metadata_tests.blood),
+/// copied word for word, and a main that prints what each gives.
+namespace repro
+
+@derive(Copy)
+priv struct CarriedPairPoint { x: f64, y: f64 }
+
+@inline(never)
+priv fn pair_sum_array_carried() -> [u64; 4] {
+    let s: [u64; 4] = [10, 20, 30, 40]
+    let i: u64 = 0
+    let n: u64 = 1
+    while n <= 2 {
+        while i < n {
+            let j = i + 1
+            while j < n {
+                s[i] = s[i] + s[j]
+                j += 1
+            }
+            i += 1
+        }
+        n += 1
+    }
+    s
+}
+
+@inline(never)
+priv fn pair_sum_array_reset() -> [u64; 4] {
+    let s: [u64; 4] = [10, 20, 30, 40]
+    let n: u64 = 1
+    while n <= 2 {
+        let i: u64 = 0
+        while i < n {
+            let j = i + 1
+            while j < n {
+                s[i] = s[i] + s[j]
+                j += 1
+            }
+            i += 1
+        }
+        n += 1
+    }
+    s
+}
+
+@inline(never)
+priv fn pair_count_vec_carried() -> f64 {
+    let xs = Vec.filled(3, CarriedPairPoint { x: 0.0, y: 0.0 })
+    let i: u64 = 0
+    let round: u64 = 0
+    while round < 2 {
+        let n = xs.len()
+        while i < n {
+            let j = i + 1
+            while j < n {
+                xs[i].y = xs[i].y + 1.0
+                xs[j].y = xs[j].y + 1.0
+                j += 1
+            }
+            i += 1
+        }
+        xs.push(CarriedPairPoint { x: 0.0, y: 0.0 })
+        xs.push(CarriedPairPoint { x: 0.0, y: 0.0 })
+        round += 1
+    }
+    xs[2].y
+}
+
+pub fn main() needs { std.os.Libc } fails { std.os.Errno } {
+    let a = pair_sum_array_carried()
+    let v = pair_count_vec_carried()
+    let r = pair_sum_array_reset()
+    let ok_a = a[0] == 10 && a[1] == 20 && a[2] == 30 && a[3] == 40
+    let ok_v = v == 2.0
+    let ok_r = r[0] == 30 && r[1] == 20 && r[2] == 30 && r[3] == 40
+    std.os.print("array, index carried: ${a[0]} ${a[1]} ${a[2]} ${a[3]} want 10 20 30 40 ${ok_a}\n")?
+    std.os.print("Vec, index carried: $v want 2 ${ok_v}\n")?
+    std.os.print("array, index reset: ${r[0]} ${r[1]} ${r[2]} ${r[3]} want 30 20 30 40 ${ok_r}\n")?
+}
