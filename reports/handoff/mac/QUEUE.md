@@ -235,8 +235,8 @@ anywhere.
 24. **Render again: are the three losses closed?** (decision 40). After
     the two system dialogs are gone (if they are not, run it anyway and
     say so). `reports/handoff/mac/ui/render.md`, section 5b, about 25
-    minutes: blood `vulti/ui-render` at `e6f49289` (before), `04693cfb`
-    (after; `12a497d9` if you have begun on it. New in it: a waiting
+    minutes: blood `vulti/ui-render` at `e6f49289` (before), `5f311d57`
+    (after; `04693cfb` or `12a497d9` if you have begun on one. New: a waiting
     spinner is turned by macOS itself, the app draws no frame: scene
     `spin`; expect CPU near 0 and memory as at rest; look by eye at place,
     size, colour, direction, and for a jump or a double arc when it is
