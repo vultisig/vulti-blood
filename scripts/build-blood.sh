@@ -27,6 +27,8 @@ fi
 ext=so
 [ "$(uname -s)" != Darwin ] || ext=dylib
 for m in "$@"; do
+    # No secret text copied by `.clone()` (blood/merge/entry.blood, "copying").
+    [ "$m" != merge ] || python3 -I "$root/scripts/check-clones.py" merge
     cd "$root/blood/$m"
     blood build "$m" --release --emit cdylib --emit-header "$out/vb_$m.h" -o "$out/libvb_$m.$ext"
     ls -l "$out/libvb_$m.$ext"

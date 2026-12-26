@@ -16,6 +16,8 @@ want=$(sed 's/(#[0-9a-f]*, /(/' BLOOD_VERSION)
 have=$(blood --version | sed 's/(#[0-9a-f]*, /(/')
 [ "$want" = "$have" ] || { echo "installed '$have', pinned '$want'" >&2; exit 1; }
 if [ -z "${VA_PKG:-}" ]; then harness-actlog/sync-copies.sh --check; fi
+# No secret text copied by `.clone()` (blood/merge/entry.blood, "copying").
+[ -n "${VA_PKG:-}" ] || python3 -I scripts/check-clones.py merge actlog
 pkg=${VA_PKG:-$(pwd)/blood/actlog}
 if [ -n "${VA_BENCH:-}" ]; then
     # The package with the bench's loops beside it.
