@@ -250,3 +250,17 @@ strength of this message.
     change: no token found on any branch; private-key markers only in
     test vectors and the SSH-key item's own format strings; no personal
     address on main or in any commit message.
+
+29. **Owner, 2026-12-26**, told that the Blood tailcat cannot check the
+    relay's certificate on iOS because upstream's `std` has no system
+    roots there: "yes, file the iOS roots issue upstream and go with (2)
+    for now so we can support ios". So:
+    - an issue asking upstream for system roots on iOS is drafted,
+      qualified as decision 23 says, and posted by the owner's local
+      agent;
+    - until upstream has it, on iOS the certificate chain the relay
+      presents is handed to Apple's trust evaluation by a small shim on
+      the app's side, which answers yes or no for the relay's host name.
+      Everything else in the TLS handshake stays in Blood. No bundled
+      root list. The shim trusts exactly what the system trusts for that
+      host; it adds no exception and no pin.
