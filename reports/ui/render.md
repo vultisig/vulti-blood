@@ -1,6 +1,8 @@
 # Smooth frames, motion and glass in Blood's `ui` (topic render)
 
 2026-12-26. Toolkit: vultisig/blood `vulti/ui-render` at `be42cf28`, from `vulti/ui-all` at `c41212e9`.
+Since then merged with `vulti/ui-all` at `dff512b0` (accessibility, secure fields): `cbc360bc`, `pkg/ui` 2,061 of 2,062, the same one failure.
+The numbers below are from before the merge.
 **No Mac here: no Objective-C was compiled and nothing was seen on a display.** So it is not shown yet that
 Blood is smoother than Swift. The Mac steps that decide it are in `reports/handoff/mac/ui/render.md`.
 
