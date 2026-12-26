@@ -199,6 +199,11 @@ test "a restore that is left forgets the key, the name and the backup" {
         assert t.w.press("Choose backup") == ""
         t.turn(100)
         assert app.backup_tests.seen(mut t.w).contains("AXHeading Your picture key")
+        // The other key is there, and the person says no: back on the check, which keeps what it has.
+        std.sync.Shared.with_mutex<app.device.Soft, ()>(t.k, |mut k: app.device.Soft| k.yes = false)
+        t.w.s.restore_with(app.keys.open_code(had.code, PHRASE)?, true)?
+        t.turn(100)
+        assert t.w.s.screen == (app.Screen.CheckKey { code: false }) && t.w.s.check_error == "" && !t.w.s.alone.there() && !t.w.s.sharing.busy
         let held = if t.w.s.sharing.restoring is .Some(r) { r.first } else { 0 }
         assert held != 0 && t.w.press("Cancel") == ""
         assert t.w.s.screen == .Locked && t.w.s.sharing.restoring.is_none() && t.w.s.sharing.after.is_empty()
@@ -210,6 +215,6 @@ test "a restore that is left forgets the key, the name and the backup" {
         t.w.send(.Done)
         assert t.w.s.sharing.after.is_empty() && !t.w.s.has_main
         t.end()
-        app.call.end(had.key)
+        had.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }

@@ -215,7 +215,10 @@ fn App.show_code(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.
     let n = app.keys.normal(name) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "invalid vault name" } }
     defer std.text.zeroize(mut n)
     s.stop()
-    if !app.device.Keys.person(s.t("Unlock vault")) { s.rest(); return }
+    s.check_person(s.t("Unlock vault"), "", .ShowCode { name: n.clone() })
+}
+
+fn App.show_code_of(mut s: App, n: str) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let f = app.stored.find(n)?
     let .Some(v) = move f.vault else {
         app.call.end(f.slot)
@@ -238,19 +241,23 @@ fn App.answer_code(mut s: App, text: str) needs { app.device.Disk, app.device.Ke
     defer std.text.zeroize(mut qr)
     defer std.text.zeroize(mut route)
     let o = offer_of(qr)?
+    let ask = if o.purpose == app.pair.PAIR { "Add vault {0}?" } else if o.purpose == app.pair.ADD { "Add this device to {0}?" } else if o.purpose == app.pair.UNLOCK { "Unlock {0}?" } else { fail bad }
+    let question = s.words.with(ask, [name.clone()])
+    s.stop()
+    s.check_person(question, question, .Answer { qr: qr.clone(), route: route.clone(), name: name.clone() })
+}
+
+/// The person said yes to it.
+fn App.answer_offer(mut s: App, qr: str, route: str, name: str) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let o = offer_of(qr)?
     if o.purpose == app.pair.PAIR {
         // A setup of a new vault: this device must have none of that name.
-        s.stop()
-        if !app.device.Keys.person(s.words.with("Add vault {0}?", [name.clone()])) { s.rest(); return }
         let f = app.stored.find(name)?
         if move f.vault is .Some(v) { let had = v; had.end(); fail app.call.Fault { tag: app.call.OTHER, why: s.t("Already set up") } }
         app.link.Link.dial(std.enc.hex_str(o.sid), route)
         s.join_setup(qr, name, f.slot, f.decoy_slot)?
         return
     }
-    if o.purpose != app.pair.UNLOCK && o.purpose != app.pair.ADD { fail bad }
-    s.stop()
-    if !app.device.Keys.person(s.words.with(if o.purpose == app.pair.ADD { "Add this device to {0}?" } else { "Unlock {0}?" }, [name.clone()])) { s.rest(); return }
     let f = app.stored.find(name)?
     // Whoever does not go on with it is not in `sessions` at the end of the round, and it is hung up.
     app.link.Link.dial(std.enc.hex_str(o.sid), route)
@@ -265,6 +272,33 @@ fn App.answer_code(mut s: App, text: str) needs { app.device.Disk, app.device.Ke
     if s.flow.peer == 0 { fail app.call.Fault { tag: app.call.OTHER, why: "unknown device" } }
     s.screen = .Working { title: s.words.with("Finding {0}", [s.device_name(s.flow.stored, s.flow.peer)]) }
     s.dial(qr, o)?
+}
+
+/// The user check, on another thread; the screen waits for it as the Swift's does, and Cancel forgets it.
+fn App.check_person(mut s: App, reason: str, title: str, move then: app.sharing.Then) {
+    s.screen = .Working { title: title.clone() }
+    let _ = s.start(.Run, .Sharing { job: .Person { reason: reason.clone(), then: move then } })
+}
+
+/// The person has answered it.
+pub fn App.after_check(mut s: App, yes: bool, move then: app.sharing.Then) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    // Over an open vault what fails is said on the page it began on.
+    if s.open.there() { s.rest() }
+    // The name that was typed stays for another try.
+    if !yes { if !(then is .Rename { .. }) { s.stop() }; s.rest(); app.sharing.drop_then(move then); return }
+    match move then {
+        .AddDevice { name, decoy } => { let n = move name; defer std.text.zeroize(mut n); s.add_go_on(n, move decoy)? }
+        .AddWithKey { key } => s.add_with_key_go_on(key)?,
+        .Rename { name } => { let n = move name; defer std.text.zeroize(mut n); s.rename_to(n)? }
+        .ShowCode { name } => { let n = move name; defer std.text.zeroize(mut n); s.show_code_of(n)? }
+        .Answer { qr, route, name } => {
+            let (q, r, n) = (move qr, move route, move name)
+            defer std.text.zeroize(mut q)
+            defer std.text.zeroize(mut r)
+            defer std.text.zeroize(mut n)
+            s.answer_offer(q, r, n)?
+        }
+    }
 }
 
 /// A device's name for the screen.

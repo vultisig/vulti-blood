@@ -51,7 +51,7 @@ fn App.restore_file(mut s: App) needs { app.device.Panels } {
 
 /// The other key is read (`restoreWith`): it is this function's from here on. What
 /// fails is said on the check, to try again.
-fn App.restore_with(mut s: App, key: u64, picture: bool) needs { app.device.Keys } fails { app.call.Fault } {
+fn App.restore_with(mut s: App, key: u64, picture: bool) fails { app.call.Fault } {
     let other = key
     defer app.call.end(other)
     let .Some(r) = s.sharing.restoring else { return }
@@ -60,13 +60,13 @@ fn App.restore_with(mut s: App, key: u64, picture: bool) needs { app.device.Keys
     }
     s.screen = .CheckKey { code: false }
     s.check_error = ""
-    if !app.device.Keys.person(s.words.with("Restore {0}?", [r.name.clone()])) { return }
+    let reason = s.words.with("Restore {0}?", [r.name.clone()])
     let .Some(mine) = std.mem.replace(mut s.sharing.restoring, .None) else { return }
     let given = other
     other = 0
     s.sharing.busy = true
     s.screen = .Working { title: s.t("Restoring") }
-    let _ = s.start(.Run, .Sharing { job: .Renew { restoring: move mine, other: given, now: s.now } })
+    let _ = s.start(.Run, .Sharing { job: .Renew { reason, restoring: move mine, other: given, now: s.now } })
 }
 
 /// The vault is open in memory, with a new code and key: a first vault's key screens follow.

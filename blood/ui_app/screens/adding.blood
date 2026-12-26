@@ -65,25 +65,29 @@ fn draw_replace_key(s: App, mut v: ui.View<Msg>, name: str, code: bool, c: app.l
 /// and roster from before.
 fn App.add_device(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if !s.can_add_device() { return }
-    if s.key_share != 0 { s.add_with_key(app.stored.copy_share(s.key_share)?)?; return }
+    if s.key_share != 0 { s.add_with_key(app.stored.copy_share(s.key_share)?); return }
     let name = vault.text.own(s.open.stored.name)
     defer std.text.zeroize(mut name)
     let decoy: Vec<u8> = if s.open.contents.decoy is .Some(d) { d.vault.clone() } else { [] }
     s.open.stored.save()?
     s.stop()
     s.close()
-    s.rest()
-    if !app.device.Keys.person(s.t("Add a device")) { return }
+    s.check_person(s.t("Add a device"), "", .AddDevice { name: name.clone(), decoy })
+}
+
+fn App.add_go_on(mut s: App, name: str, move decoy: Vec<u8>) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let a = app.adding.host(s.held(name)?, decoy, app.link.Link.name())?
     s.sharing.adding = move a
     s.add_screen()
 }
 
 /// `key`: the emergency key's share, this function's from here on.
-fn App.add_with_key(mut s: App, key: u64) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+fn App.add_with_key(mut s: App, key: u64) { s.check_person(s.t("Add a device"), "", .AddWithKey { key }) }
+
+/// `key` as before.
+fn App.add_with_key_go_on(mut s: App, key: u64) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let k = key
     defer app.call.end(k)
-    if !app.device.Keys.person(s.t("Add a device")) { s.stop(); s.rest(); return }
     s.open.stored.save()?
     let decoy: Vec<u8> = if s.open.contents.decoy is .Some(d) { d.vault.clone() } else { [] }
     let stored = s.held(s.open.stored.name)?
@@ -123,7 +127,7 @@ fn App.replace_with(mut s: App, key: u64) needs { app.device.Disk, app.device.Ke
     defer app.call.end(key)
     let went: Result<u64, app.call.Fault> = try { app.call.made(|mut out| mac.emergency.vb_mac_emergency_key_share_for(key, s.open.stored.share, mut out))? }
     match move went {
-        .Ok(share) => s.add_with_key(share)?,
+        .Ok(share) => s.add_with_key(share),
         .Err(e) => fail if e.tag == 10 { app.call.Fault { tag: app.call.OTHER, why: s.t("This key no longer opens the vault") } } else { e.clone() }
     }
 }

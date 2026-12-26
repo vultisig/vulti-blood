@@ -1,0 +1,98 @@
+/// The user check before a run with other devices: it holds no turn up, no is no, and Cancel forgets it.
+namespace app.checks_tests
+
+const NAME: str = "blood test three"
+
+fn files() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new()) }
+
+/// Its jobs wait for as long as the person does.
+layer Held(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>): app.Worker {
+    fn start(id: u64, move job: app.Job) { std.sync.Shared.with_mutex<Vec<(u64, app.Job)>, ()>(waiting, |mut w: Vec<(u64, app.Job)>| w.push((id, move job))) }
+    fn take() -> Option<(u64, app.Answer)> { .None }
+}
+
+/// A round while the check is up; then `said`; then rounds in which the person has said yes.
+fn held(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, said: Option<str>, up: str) needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+    defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+    provide { app.host.Quiet, app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.filer.Drawer(o.f), app.device.Fixed(o.now) } {
+        provide { Held(waiting) } { for _ in 0..3 { app.work(mut o.w.s) } }
+        assert o.kind() == "working" && o.seen().contains(up) && app.setup_screens_tests.say(app.layout.everywhere(mut o.w))
+        if said is .Some(b) { assert o.w.press(b) == "" }
+        provide { app.Inline(waiting) } { for _ in 0..4 { app.work(mut o.w.s) } }
+        assert o.w.s.running.is_empty() && o.w.s.out == 0
+    }
+}
+
+fn says(o: app.setup_screens_tests.One, yes: bool) { std.sync.Shared.with_mutex<app.device.Soft, ()>(o.k, |mut s: app.device.Soft| s.yes = yes) }
+
+fn rename(mut o: app.setup_screens_tests.One) {
+    o.w.s.path = []
+    o.w.send(.Sharing { msg: .Page { page: .Rename } })
+    assert o.w.type_into("New name", "another name") == "" && o.w.type_into("New name again", "another name") == "" && o.w.press("Rename") == ""
+}
+
+fn code_for(mut o: app.setup_screens_tests.One) {
+    o.w.send(.AskUnlock)
+    assert o.w.type_into("Vault name", NAME) == ""
+    o.w.send(.Submit)
+}
+
+fn scan(mut o: app.setup_screens_tests.One, code: str) { assert o.w.press("Scan") == ""; o.w.send(.Image { bytes: app.device.code_png(code) ?? [] }) }
+
+test "the user check of Add device, Rename, Unlock and a scan: the window goes on, Cancel and no change nothing, yes goes on" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        app.adding_tests.vault_of(mut a, mut b, mut c, 2, wire)
+        app.adding_tests.lock(mut b, wire)
+        let epoch = app.adding_tests.slot(a)?.epoch
+        // Rename: no, and the name that was typed stays; Cancel is back at the vault.
+        says(a, false)
+        rename(mut a)
+        held(mut a, wire, .None, "Cancel")
+        assert a.kind() == "unlocked" && a.w.s.open.there() && a.w.s.typed[app.NAME].text() == "another name" && a.w.s.error == "" && a.w.s.path.len() == 1
+        says(a, true)
+        rename(mut a)
+        held(mut a, wire, .Some("Cancel"), "Cancel")
+        assert a.kind() == "unlocked" && a.w.s.open.there() && !a.w.s.sharing.busy && !a.w.s.sharing.renaming.on()
+        // Add device: the vault has closed; no, then Cancel.
+        for no in [true, false] {
+            says(a, !no)
+            a.w.s.path = []
+            a.w.send(.AddDevice)
+            held(mut a, wire, if no { .None } else { .Some("Cancel") }, "Cancel")
+            assert a.kind() == "locked" && !a.w.s.open.there() && !a.w.s.sharing.adding.on() && a.w.s.error == ""
+            // Unlock shows no code.
+            code_for(mut a)
+            held(mut a, wire, if no { .None } else { .Some("Cancel") }, "Cancel")
+            assert a.kind() == "locked" && !a.w.s.flow.on()
+            says(a, true)
+            assert app.adding_tests.unlock(mut a, mut b, wire) == "unlocked unlocked"
+            app.adding_tests.lock(mut b, wire)
+        }
+        // A scan: the question is on the screen meanwhile. A yes to it opens both.
+        app.adding_tests.lock(mut a, wire)
+        code_for(mut a)
+        held(mut a, wire, .None, "Cancel")
+        assert a.kind() == "hosting"
+        says(b, false)
+        scan(mut b, a.w.s.shown_code())
+        held(mut b, wire, .None, "Unlock blood test three?")
+        assert b.kind() == "locked" && !b.w.s.flow.on()
+        says(b, true)
+        scan(mut b, a.w.s.shown_code())
+        held(mut b, wire, .Some("Cancel"), "Unlock blood test three?")
+        assert b.kind() == "locked" && !b.w.s.flow.on()
+        scan(mut b, a.w.s.shown_code())
+        held(mut b, wire, .None, "Unlock blood test three?")
+        for _ in 0..6 { a.turn(wire); b.turn(wire) }
+        assert a.kind() == "unlocked" && b.kind() == "unlocked" && app.adding_tests.slot(a)?.epoch == epoch
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

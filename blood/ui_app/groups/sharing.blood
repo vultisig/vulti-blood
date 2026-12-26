@@ -167,9 +167,32 @@ pub enum Job {
     /// The files of a restored backup.
     Files { file: Vec<u8>, rest: app.backup.Rest, said: str }
     /// SECRET. A vault brought back and given new keys: `first` and `other` are the job's until its answer.
-    Renew { restoring: Restoring, other: u64, now: u64 }
+    Renew { reason: str, restoring: Restoring, other: u64, now: u64 }
     /// The notes of the saves that wait, after the user check. They go to the list of what was used elsewhere, `used`.
     Inbox { reason: str, used: Vec<app.inbox.Row>, locked: bool }
+    /// The user check: it waits for a finger, so never on the thread that draws.
+    Person { reason: str, then: Then }
+}
+
+/// What goes on once the person has said yes (`App.after_check`). SECRET.
+pub enum Then {
+    /// The vault has closed already.
+    AddDevice { name: str, decoy: Vec<u8> }
+    /// `key`: the emergency key's share.
+    AddWithKey { key: u64 }
+    Rename { name: str }
+    /// Unlock: this device shows the code.
+    ShowCode { name: str }
+    /// Another device's code was scanned: its offer, where it is on the relay, the vault's name.
+    Answer { qr: str, route: str, name: str }
+}
+
+pub fn drop_then(move t: Then) {
+    match move t {
+        .AddDevice { name, .. } | .Rename { name } | .ShowCode { name } => { let n = move name; std.text.zeroize(mut n) }
+        .AddWithKey { key } => app.call.end(key),
+        .Answer { qr, route, name } => { let (q, r, n) = (move qr, move route, move name); std.text.zeroize(mut q); std.text.zeroize(mut r); std.text.zeroize(mut n) }
+    }
 }
 
 pub enum Answer {
@@ -179,11 +202,12 @@ pub enum Answer {
     Planned { plan: app.bring.Plan }
     Files { n: u64, cut: bool, said: str }
     Renewed { alone: app.keys.Alone, file: Vec<u8> }
-    /// Refused: the restore as it was, to try again.
-    NotRenewed { restoring: Restoring, fault: app.call.Fault }
+    /// Refused, or the person said no (None): the restore as it was, to try again.
+    NotRenewed { restoring: Restoring, fault: Option<app.call.Fault> }
     Failed { fault: app.call.Fault }
     /// None: the person said no.
     Inbox { inbox: Option<app.Inbox>, locked: bool }
+    Person { yes: bool, then: Then }
 }
 
 pub fn Screen.kind(s: Screen) -> str { match s { .SetupCode { slot } => if slot == 0 { "showqr" } else { "setup$slot" }, .Joining { .. } | .Adding => "working", .AddCode => "showqr", .RootAsk => "rootlossask" } }
@@ -401,13 +425,15 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
                 .None => { for r in mut u { r.wipe() }; .Inbox { inbox: .None, locked } }
             }
         }
-        .Renew { restoring, other, now } => {
+        .Person { reason, then } => .Person { yes: app.device.Keys.person(reason), then: move then }
+        .Renew { reason, restoring, other, now } => {
             let r = move restoring
             defer app.call.end(other)
+            if !app.device.Keys.person(reason) { return .NotRenewed { restoring: move r, fault: .None } }
             let made: Result<app.keys.Alone, app.call.Fault> = try app.renew.restore(r.file, r.first, other, r.name, now)
             match move made {
                 .Ok(alone) => { let file = std.mem.replace(mut r.file, []); r.end(); .Renewed { alone: move alone, file } }
-                .Err(fault) => .NotRenewed { restoring: move r, fault }
+                .Err(fault) => .NotRenewed { restoring: move r, fault: .Some(fault) }
             }
         }
     }
@@ -416,6 +442,15 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
 /// The answer of a job that is still wanted.
 pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     if a is .Inbox { .. } { if move a is .Inbox { inbox, locked } { s.inbox_opened(move inbox, locked) }; return }
+    if a is .Person { .. } {
+        if move a is .Person { yes, then } {
+            let on_page = then is .Rename { .. }
+            let went: Result<(), app.call.Fault> = try s.after_check(yes, move then)
+            // A run says what is wrong where it is (`App.trouble`); Rename on its page.
+            if went is .Err(e) { if on_page { s.error = s.backup_said(e) } else { fail e } }
+        }
+        return
+    }
     let auto = a is .Read { auto: true, .. }
     if !auto { s.sharing.busy = false }
     let done: Result<(), app.call.Fault> = try landed(mut s, move a)
@@ -450,11 +485,11 @@ fn landed(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Ke
         .Renewed { alone, file } => s.renewed(move alone, move file),
         .NotRenewed { restoring, fault } => {
             s.sharing.restoring = .Some(move restoring)
-            s.check_error = s.restore_said(fault)
+            s.check_error = if fault is .Some(f) { s.restore_said(f) } else { "" }
             s.screen = .CheckKey { code: false }
         }
         .Failed { fault } => fail fault,
-        .Inbox { .. } => (),
+        .Inbox { .. } | .Person { .. } => (),
     }
 }
 
@@ -468,6 +503,7 @@ pub fn drop_answer(move a: Answer) {
         .Planned { plan } => { let p = move plan; p.end() }
         .Renewed { alone, .. } => { let x = move alone; x.end() }
         .NotRenewed { restoring, .. } => { let r = move restoring; r.end() }
+        .Person { then, .. } => drop_then(move then),
         .Inbox { inbox, .. } => if move inbox is .Some(i) { let x = move i; x.wipe() }
         .Read { .. } | .Counted { .. } | .Files { .. } | .Failed { .. } => (),
     }

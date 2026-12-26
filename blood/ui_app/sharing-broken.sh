@@ -131,6 +131,9 @@ addresses: its own is kept as another's~app/core/addresses.blood~s/if r.0 == t.0
 addresses: not passed on~app/core/addresses.blood~s/^    if tcs != "{}" { m.raw("tcs", std.bytes.of_str(tcs)) }$//~where the devices are
 addresses: learned while locked, lost at the unlock~app/core/keys.blood~s/^    app.addresses.take_locked(mut o.stored)$//~where the devices are
 addresses: one it has a session with is dialled~app/core/auto.blood~s/if t.0 != me \&\& !has_session(s, t.0) {/if t.0 != me {/~where the devices are
+check: a no is a yes~app/flow.blood~s/^    if !yes { if/    if false { if/~the user check of Add
+check: Cancel does not forget it~app/flow.blood~s/s.start(.Run, .Sharing { job: .Person/s.start(.App, .Sharing { job: .Person/~the user check of Add
+check: a refused restore goes on~app/groups/sharing.blood~s/^            if !app.device.Keys.person(reason) { return .NotRenewed.*$//~a restore that is left
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"
