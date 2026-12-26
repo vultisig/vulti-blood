@@ -31,6 +31,10 @@ one = lambda s: re.sub(r"\s+", " ", s).strip()
 low = lambda s: s[0].lower() + s[1:]
 cap = lambda s: s[0].upper() + s[1:]
 die = lambda s: sys.exit(f"binding: {s}")
+KEYWORDS = set("""associatedtype class deinit enum extension fileprivate func import init inout internal let open operator private
+    precedencegroup protocol public rethrows static struct subscript typealias var break case catch continue default defer do else
+    fallthrough for guard if in repeat return throw switch where while as false is nil self super throws true try""".split()) - {"open"}
+tick = lambda n: f"`{n}`" if n in KEYWORDS else n   # a name Swift keeps for itself: GrantLogin.public
 
 
 def split(params):
@@ -83,8 +87,8 @@ out, lacking, used, done = [], [], set(), []
 holds = {n for n, f in cr.items() if any(re.sub(r"[\[\]?]", "", k) in CLASSES for _, k, _ in f)}
 defaults = {}
 same = []
-sign = lambda fs: ", ".join(f"{f}: {k}" + (f" = {d}" if d else "") for f, k, d in fs)
-def struct(n, f): return "\n".join([f"public struct {n}{'' if n in holds else ': Equatable, Hashable'} {{"] + [f"    public var {g}: {k}" for g, k, _ in f] + [f"    public init({sign(f)}) {{"] + [f"        self.{g} = {g}" for g, _, _ in f] + ["    }", "}"])
+sign = lambda fs: ", ".join(f"{tick(f)}: {k}" + (f" = {d}" if d else "") for f, k, d in fs)
+def struct(n, f): return "\n".join([f"public struct {n}{'' if n in holds else ': Equatable, Hashable'} {{"] + [f"    public var {tick(g)}: {k}" for g, k, _ in f] + [f"    public init({sign(f)}) {{"] + [f"        self.{g} = {tick(g)}" for g, _, _ in f] + ["    }", "}"])
 
 for n, f in cr.items():
     if n == "NoHandle": continue
@@ -127,7 +131,7 @@ def call(blood_name, own, params, throws, result, name):
     if own: args.append(f"{bp[0][0]}: n[0]"); n = 1
     for p, k, _ in params:
         if is_class(k): args.append(f"{p}: n[{n}]"); n += 1
-        else: args.append(f"{p}: {p}")
+        else: args.append(f"{p}: {tick(p)}")
     inner = f"try VBMac.{blood_name}({', '.join(args)})"
     if any("?" in o for o in objects): die(f"{name}: an object that may be missing: by hand")
     if objects: inner = f"try BloodObject.held([{', '.join(objects)}]) {{ n in {inner} }}"

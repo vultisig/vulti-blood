@@ -3,6 +3,7 @@ f=open(sys.argv[1],encoding='latin-1')
 sec=None;objs={};sections=[];tot=collections.defaultdict(lambda:collections.Counter());crate=collections.defaultdict(collections.Counter);seen=0
 def grp(p):
     if 'libvulti_ffi.a' in p: return 'libvulti_ffi (Rust core)'
+    if 'libvulti_blood.a' in p: return 'libvulti_blood (Blood core)'
     if 'libvulti_net.a' in p: return 'libvulti_net (iroh)'
     if 'libtailcat' in p: return 'libtailcat (Go)'
     if 'linker synthesized' in p: return 'linker synthesized'
