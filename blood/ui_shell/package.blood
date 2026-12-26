@@ -4,6 +4,7 @@ Package {
     deps: [Dep { name: "objc", allow_ffi: true }]
     ffi: Ffi {
         symbols: [
+            "ASCredentialProviderViewController",
             "AVCaptureDevice",
             "AVCaptureDeviceInput",
             "AVCaptureSession",
@@ -79,7 +80,9 @@ Package {
             "initWithDevice:error:",
             "initWithSession:",
             "initWithURL:options:",
+            "instancesRespondToSelector:",
             "invalidate",
+            "isSubclassOfClass:",
             "isVideoMirroringSupported",
             "mainAppService",
             "memcpy",
@@ -105,12 +108,13 @@ Package {
             "startRunning",
             "status",
             "stopRunning",
+            "ui_shell_ext_nothing",
             "ui_shell_frame",
             "ui_shell_nothing",
             "ui_shell_probe_front",
             "ui_shell_probe_lock",
             "unregisterAndReturnError:",
         ]
-        macos: Link { frameworks: ["AppKit", "AVFoundation", "CoreFoundation", "CoreMedia", "Foundation", "LocalAuthentication", "Security", "ServiceManagement", "Vision"] }
+        macos: Link { frameworks: ["AppKit", "AuthenticationServices", "AVFoundation", "CoreFoundation", "CoreMedia", "Foundation", "LocalAuthentication", "Security", "ServiceManagement", "Vision"] }
     }
 }

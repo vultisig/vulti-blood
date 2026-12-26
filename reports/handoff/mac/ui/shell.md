@@ -1,0 +1,133 @@
+# For the Mac agent: does macOS answer Blood? (topic shell)
+
+What is asked of macOS outside the screens, from Blood with no Swift: keychain, Touch ID, Secure Enclave, camera, login item, lock
+notices, and the bundle. **All of it was only type-checked and compiled to arm64 macOS objects on Linux.** Every name and type of
+Apple's is unproven until you run this. Background: `reports/ui/shell-inventory.md`, `shell-keys.md`, `shell-native.md`.
+
+**Safe to run:** the probes use only items under `org.vulti.blood.probe` and delete them. They open no vault, touch no item of the
+real app or of Vulti Blood, use no network, and print yes, no and Apple's error numbers, never a value. Each probe that changes
+something says so below. A crash is a result: say which probe, and the last line it printed.
+
+## 1. Build
+
+Apple silicon, Xcode's command line tools, Blood 0.0.23 (as `reports/mac/ui-assessment.md` has it), a clone of upstream at `v0.0.23`.
+
+```sh
+cd <vulti-blood>
+export BLOOD_SRC=<upstream clone>
+mac/ui-shell/build.sh                      # target/ui-shell/ui-shell-probe
+mac/ui-shell/broken-copies.sh              # nine lines, each "caught"
+strip -x -o /tmp/shell-stripped target/ui-shell/ui-shell-probe && stat -f %z /tmp/shell-stripped
+```
+
+**The link is the first result:** a function or class that Apple does not have is named there.
+
+## 2. Without a person
+
+```sh
+P=target/ui-shell/ui-shell-probe
+for w in names keychain enclave extension login lock; do echo "== $w"; $P $w; echo "exit $?"; done
+```
+
+| Probe | Must print | It means |
+|---|---|---|
+| `names` | "all … constants are on this Mac: yes" | the looked-up constants exist. A "missing:" line names one |
+| `keychain` | yes on every line. "in the login keychain (no entitlement)" is right for this unsigned program | the Swift's attributes and its two places work |
+| `enclave` | yes on every line | keys of this process only: made, sign, verify, agree. Nothing is kept |
+| `extension` | any answer is useful | four questions of `shell-native.md` |
+| `login` | "open at login is now: …" | reads only. For a bare program `NotFound` is likely |
+| `lock` | "the watch is set up", then two notices that arrived | the notices are sent inside the program: your Mac does not sleep |
+
+**A QR code from a picture** (made by the system, with no Swift):
+
+```sh
+osascript -l JavaScript -e 'ObjC.import("AppKit"); ObjC.import("CoreImage");
+  var f = $.CIFilter.filterWithName("CIQRCodeGenerator");
+  f.setValueForKey($("vulti test code").dataUsingEncoding(4), "inputMessage");
+  var i = f.outputImage.imageByApplyingTransform($.CGAffineTransformMakeScale(12, 12));
+  var r = $.NSBitmapImageRep.alloc.initWithCIImage(i);
+  r.representationUsingTypeProperties(4, $()).writeToFileAtomically("/tmp/vulti-qr.png", true)'
+$P qr /tmp/vulti-qr.png "vulti test code"      # yes, yes
+$P qr /tmp/vulti-qr.png "something else"       # yes, NO: the check can fail
+rm /tmp/vulti-qr.png
+```
+
+If the script does not run (it was not tried), any QR code with a known text will do.
+
+**Keychain items across Swift and Blood.** Sign both alike first: in the login keychain an item belongs to the program that made it,
+and another program makes macOS ask the person. If a window asks for the login password, **press Deny** and report it.
+
+```sh
+swiftc mac/ui-shell/keychain-swift.swift -o target/ui-shell/keychain-swift
+for f in target/ui-shell/keychain-swift $P; do
+  codesign --force --sign <certificate hash> --identifier org.vulti.blood.probe "$f"; done
+$P keychain-put;                      target/ui-shell/keychain-swift get     # Swift reads Blood's
+target/ui-shell/keychain-swift put;   $P keychain-get                        # Blood reads Swift's
+$P keychain-clean
+```
+
+**Does Security open a CryptoKit key?** The question of `shell-keys.md`, way D. A test key only:
+
+```sh
+swiftc mac/ui-shell/cryptokit-key.swift -o target/ui-shell/cryptokit-key
+d=$(mktemp -d); target/ui-shell/cryptokit-key $d/blob $d/public && $P cryptokit $d/blob $d/public; rm -rf "$d"
+```
+
+A "no" with a number is a good answer. **Even a yes changes nothing:** it goes to the owner and a cryptographer.
+
+Way C, only to know what is there: does CryptoKit's list of names have the ones a C file would call?
+
+```sh
+grep -o "[\$_a-zA-Z0-9]*SecureEnclaveO4P256O7SigningO10PrivateKeyV[a-zA-Z0-9_]*" \
+  "$(xcrun --show-sdk-path)/System/Library/Frameworks/CryptoKit.framework/CryptoKit.tbd" | sort -u | xcrun swift-demangle | head -40
+```
+
+## 3. The bundle
+
+```sh
+mac/ui-shell/bundle.sh --exe $P --out target/ui-shell/app --name "Vulti Blood Probe" --id org.vulti.blood.probe --sign <certificate hash>
+A="target/ui-shell/app/Vulti Blood Probe.app/Contents/MacOS/vulti-blood"
+"$A" keychain; "$A" enclave; "$A" login
+```
+
+- The script ends with five checks, each "yes". It installs and registers nothing, and refuses the real app's id, name and team, an Applications folder, and a folder that is not its own.
+- Start the program by its path, as above: `open` would register it with Launch Services. If that happens: `lsregister -u`.
+- For the real screens, later: `--exe` is their program, without `--name` and `--id`; add `--words`, `--core`, `--icon`, and `--helper` for each of the two programs of `blood/helpers`. **The Blood helpers cannot serve the app yet:** they find a socket only through a test variable (`VULTI_AGENT_SOCKET`, `VULTI_BROWSER_SOCKET`) and refuse to run without it. They need the experiment's own socket path first (`APP-IDENTITY.md`).
+- An icon: `xcrun actool` makes the `.icns` from the app branch's `Assets.xcassets`.
+
+**With a provisioning profile** for `org.vulti.blood.probe` (needs the owner's Apple account in Xcode, still missing in
+`first-build-signed.md`; **do not make one without the owner**), add `--profile FILE`, then:
+
+```sh
+G=243DQ8379V.org.vulti.blood.shared
+"$A" keychain $G; "$A" keychain; "$A" cosigner; "$A" enclave-kept $G
+```
+
+Now `keychain` must say "yes" with no word of the login keychain. **Without a profile,** run `"$A" cosigner` and `"$A" enclave-kept`
+too: I expect -34018 from both, which is what `shell-keys.md` says and has not been seen. `cosigner` also needs a Mac with a password set.
+
+## 4. With a person
+
+| Probe | What to do | Must print |
+|---|---|---|
+| `touch` | touch, or type the password | "allowed: yes". Again with Cancel: "allowed: no", and the program ends normally. **Is the app's name in the window right, from the bundle?** |
+| `enclave-touch` | macOS asks when the key signs, perhaps once for each use | yes on every line. Cancelled: a "no" with a number, no crash |
+| `enclave-grant GROUP` | needs the profile. **Touch once** | yes for both uses, and no second question |
+| `camera` | allow the camera; hold up any QR code that is not private | "a code was read: yes"; the light goes off. Then again, refusing it: "the camera is allowed: no". Then with a browser's passkey code: "seen and passed over" |
+| `login change` | from the bundle. **Changes the login items for a moment:** only if the person agrees | on, then off again. macOS shows a notice |
+
+From Terminal the camera's question names Terminal; from the bundle it should name the app. If it still names Terminal, `open -a` is
+needed, and then `lsregister -u` afterwards.
+
+## 5. What to send back
+
+1. The linker's words, if any, and the stripped size. On Linux the probe's objects are about 644 KB against 345 KB for an empty program, before anything is stripped; so at most 300 KB for everything here, the probe's own code included.
+2. Every line that is not what the tables say, with its number.
+3. The answers of `extension`, `cryptokit` and the two cross readings, whatever they are.
+4. `security dump-keychain | grep -c org.vulti.blood.probe` afterwards: 0. It reads attributes only.
+
+## Not tried by anyone
+
+A sandbox, an Intel Mac, a Mac without a Secure Enclave or a camera, a second display, macOS other than yours. `ui`'s own loop beside
+these calls: Touch ID and the camera wait on the thread that calls them, so **the screens must call them from a task, never from the
+main thread.**

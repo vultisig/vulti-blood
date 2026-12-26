@@ -75,6 +75,7 @@ fn make(use: Use, tag: Option<[u8]>, group: str) -> Key needs { ui_shell.cf.Sys,
     params.put(c"kSecAttrKeySizeInBits", bits.lend())?
     params.put_constant(c"kSecAttrTokenID", c"kSecAttrTokenIDSecureEnclave")?
     params.put(c"kSecPrivateKeyAttrs", private.lend())?
+    if tag is .Some(_) { params.put_constant(c"kSecUseDataProtectionKeychain", c"kCFBooleanTrue")? }
     let no: Option<ui_shell.cf.Slot> = .None
     Key { key: got(move Sec.make(params.lend(), mut no), no)? }
 }

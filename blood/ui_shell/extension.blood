@@ -1,0 +1,31 @@
+/// Can a class made here stand where macOS looks for an extension's Swift class by name? This makes one, under the
+/// superclass an AutoFill provider must have, and asks the runtime about it. It is no provider: its one method does
+/// nothing. That macOS then loads such a class in an extension is a question for a signed build (reports/ui/shell-native.md).
+namespace ui_shell.extension
+
+extern service Ext {
+    @objc_class("ASCredentialProviderViewController") fn provider() -> objc.ObjcClass
+    @objc("instancesRespondToSelector:") fn answers(c: objc.ObjcClass, s: objc.ObjcSel) -> bool
+    @objc("isSubclassOfClass:") fn below(c: objc.ObjcClass, d: objc.ObjcClass) -> bool
+    @c_symbol("ui_shell_ext_nothing") fn nothing_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>
+}
+
+/// `prepareCredentialListForServiceIdentifiers:` of a provider that has nothing.
+@c_fn("ui_shell_ext_nothing")
+pub fn nothing(_this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _what: u64) {}
+
+pub fn probe() needs { std.sys.Stdio, Ext, ui_shell.cf.Sys, objc.Runtime, objc.ClassRuntime, std.Unsafe } {
+    ui_shell.say("an extension's own main can be called (NSExtensionMain)", ui_shell.cf.there(c"NSExtensionMain"))
+    ui_shell.say("the import from Passwords has an Objective-C class", objc.Runtime.get_class(c"ASCredentialImportManager") is .Some(_))
+    ui_shell.say("the list for the system has one (ASCredentialIdentityStore)", objc.Runtime.get_class(c"ASCredentialIdentityStore") is .Some(_))
+    let .Ok(b) = objc.allocate_class(Ext.provider(), "VultiBloodCredentialProvider") else { ui_shell.say("a provider class is made in Blood", false); return }
+    let list = objc.Runtime.sel_register(c"prepareCredentialListForServiceIdentifiers:")
+    let added = match objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>(Ext.nothing_fn()) {
+        .Some(imp) => objc.add_method(mut b, list, imp, "v@:@") is .Ok(_)
+        .None => false
+    }
+    let made = objc.register_class(move b)
+    ui_shell.say("a provider class is made in Blood", added && Ext.below(made, Ext.provider()) && Ext.answers(made, list))
+    let found = match objc.Runtime.get_class(c"VultiBloodCredentialProvider") { .Some(c) => objc.ObjcClass.same(c, made), .None => false }
+    ui_shell.say("it is found by its name, as macOS looks for it", found)
+}

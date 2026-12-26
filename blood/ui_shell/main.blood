@@ -22,7 +22,7 @@ pub fn heard_lock(_this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _note: u64) { prov
 @c_fn("ui_shell_probe_front")
 pub fn heard_front(_this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _note: u64) { provide { std.sys.SystemStdio } { say("the came-to-front notice arrived", true) } }
 
-fn say(what: str, yes: bool) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("$what: ${if yes { "yes" } else { "no" }}") }
+pub fn say(what: str, yes: bool) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("$what: ${if yes { "yes" } else { "no" }}") }
 fn why(what: str, code: i64) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("$what: no ($code)") }
 fn kept(what: str, k: ui_shell.keychain.Kept) needs { std.sys.Stdio } {
     match k {
@@ -55,6 +55,20 @@ fn keychain(s: ui_shell.keychain.Store) needs { std.sys.Stdio, ui_shell.keychain
     got.zeroize(); got.clear()
     s.delete("item")
     say("it is gone after delete", s.read("item", mut got) == .Missing)
+}
+
+const SHARED: [u8; 4] = [0, 1, 254, 255]
+
+/// One item for the Swift of mac/ui-shell/keychain-swift.swift to read, or one that it wrote.
+fn keychain_put(s: ui_shell.keychain.Store) needs { std.sys.Stdio, ui_shell.keychain.Items } { kept("Blood wrote an item", s.set("cross", SHARED)) }
+fn keychain_get(s: ui_shell.keychain.Store) needs { std.sys.Stdio, ui_shell.keychain.Items } {
+    let got = std.bytes.Bytes.new()
+    match s.read("cross", mut got) {
+        .Found => say("Blood reads the item, and it is the same", std.bytes.eq(got.view_of(), SHARED))
+        .Missing => say("Blood finds the item", false)
+        .Unavailable { status } => why("Blood reads the item", status.to_i64())
+    }
+    got.zeroize()
 }
 
 fn touch() needs { std.sys.Stdio, ui_shell.auth.La, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } {
@@ -185,12 +199,16 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } {
     provide { std.Unsafe } { provide {
         objc.Runtime, objc.ClassRuntime, objc.BlockSys, objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool,
         ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.keychain.Sec, ui_shell.keychain.Items.Live, ui_shell.auth.La, ui_shell.enclave.Sec,
-        ui_shell.camera.Av, ui_shell.camera.Vision, ui_shell.login_item.Sm, ui_shell.lock_on.Notes, Post,
+        ui_shell.camera.Av, ui_shell.camera.Vision, ui_shell.login_item.Sm, ui_shell.lock_on.Notes, Post, ui_shell.extension.Ext,
     } {
         try {
             match which {
                 "names" => names()
                 "keychain" => keychain(ui_shell.keychain.Store { service: SERVICE.clone(), group: a.clone() })
+                "keychain-put" => keychain_put(ui_shell.keychain.Store { service: SERVICE.clone(), group: a.clone() })
+                "keychain-get" => keychain_get(ui_shell.keychain.Store { service: SERVICE.clone(), group: a.clone() })
+                "keychain-clean" => ui_shell.keychain.Store { service: SERVICE.clone(), group: a.clone() }.delete("cross")
+                "extension" => ui_shell.extension.probe()
                 "cosigner" => keychain(ui_shell.keychain.Store { service: SERVICE.clone(), passcode: true })
                 "touch" => touch()
                 "enclave" => enclave_loose(.Free)?
@@ -202,7 +220,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } {
                 "camera" => camera()?
                 "login" => login(a == "change")
                 "lock" => lock()?
-                _ => { std.sys.Stdio.eprintln("one of: names, keychain [GROUP], cosigner, touch, enclave, enclave-touch, enclave-kept [GROUP], enclave-grant [GROUP], cryptokit BLOB PUBLIC, qr PICTURE TEXT, camera, login [change], lock"); return 2 }
+                _ => { std.sys.Stdio.eprintln("one of: names, keychain [GROUP], keychain-put, keychain-get, keychain-clean, extension, cosigner, touch, enclave, enclave-touch, enclave-kept [GROUP], enclave-grant [GROUP], cryptokit BLOB PUBLIC, qr PICTURE TEXT, camera, login [change], lock"); return 2 }
             }
             0
         } catch {
