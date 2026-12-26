@@ -1,7 +1,7 @@
 /// What `a11y_tests.blood` finds and is known: the screen, the fault. Made by `a11y.sh <ws> known`. Mend one, take its line out.
 namespace app.a11y
 
-pub const KNOWN: [(str, str); 116] = [
+pub const KNOWN: [(str, str); 117] = [
     ("home", "swift: button 'Help: {}' is not there [HelpViews 143]")
     ("home", "swift: text 'Version {}' is not there [RootView 939]")
     ("home of a vault", "swift: button 'Get' is a text here [RootView 806]")
@@ -98,6 +98,7 @@ pub const KNOWN: [(str, str); 116] = [
     ("an ID to edit", "role: Tab stops at group 'Number', which is nothing to press or type into")
     ("an ID to edit", "role: Tab stops at group 'Issuer or country', which is nothing to press or type into")
     ("an ID to edit", "role: Tab stops at group 'Notes', which is nothing to press or type into")
+    ("a key of several lines, revealed", "secret: a text says a secret's text")
     ("a key of several lines to edit", "role: Tab stops at group 'Public key or address', which is nothing to press or type into")
     ("a key of several lines to edit", "role: Tab stops at group '', which is nothing to press or type into")
     ("a key of several lines to edit", "role: Tab stops at group 'Notes', which is nothing to press or type into")

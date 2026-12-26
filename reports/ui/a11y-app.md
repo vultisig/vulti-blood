@@ -2,7 +2,7 @@
 
 For the groups A to D. What the Swift app gives: `reports/ui/a11y-app-spec.md`. The toolkit's calls: `reports/ui/a11y.md`.
 
-**116 faults on 70 screens** of main at f0b63dd2: A 83, B 22, C 6, D 5. Most are few causes many times: the seven rows under "Mend these first" are 89 of them.
+**117 faults on 70 screens** of main at c6a2efed: A 83, B 23, C 6, D 5. Most are few causes many times: the seven rows under "Mend these first" are 89 of them.
 **No hidden password, card number, one-time setup key or vault name is told, by text or by length, where it is typed in the secure field or masked.** The one exception is the first row.
 
 ```sh
@@ -18,7 +18,7 @@ and one in `bring` (`tests/a11y_tests.blood`), and its names in `tests/a11y_spec
 
 | Who | What | How | Lines |
 |---|---|---|---|
-| **B** | A private key or a note's secret, once "Reveal to edit" or Reveal is pressed, is in the declaration and the tree as plain text: `lines_row` and `secret(.., lines: true)` go round the toolkit's store. The Swift shows it there too, but its text is not kept in our own unwiped buffers | `secure`'s editor of several lines and its long text (`vulti/ui-secure`, e0eddaee) | 1, and "revealed", which the check allows |
+| **B** | A private key or a note's secret, once "Reveal to edit" or Reveal is pressed, is in the declaration and the tree as plain text: `lines_row` and `secret(.., lines: true)` go round the toolkit's store. The Swift shows it there too, but its text is not kept in our own unwiped buffers | the form: `v.secret_editor`; the page: `v.secret_lines(.., spoken: true)`, which the reader then reads out. **Each alone in a `v.scroll` of a fixed height** (12 lines at most, as the Swift), or what lies below it tells how many lines it has. The check demands both | 2 |
 | **A** | A button that is off is plain text | `look.button`: after `v.describe(ui.DISABLED, "")` add `v.describe_role(.Button)` | 27 |
 | **A**, D | Tab stops twice at each secret field, each row of the list and the lists themselves, first where nothing can be pressed: whatever has `on_input` is a stop | `v.no_tab_stop()` after `on_input` in `fields.blood` (only where the secure field is in it), `list.blood` (`pressed_row`, `draw_lines`), `d_agent.blood`. **Needs `vulti/ui-a11y` 1c957eed in the pin** | 26 |
 | **A** | What is typed into without the secure field has no role: a reader hears "group" | the end of `secret()`: `v.describe_role(.TextField)`. Its prompt then need not be read as text: `v.decorative()` on it | 15 |

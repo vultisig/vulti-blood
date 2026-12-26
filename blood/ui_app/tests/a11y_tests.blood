@@ -169,8 +169,9 @@ fn wrong(mut w: app.walk.Walk, name: str) -> Vec<str> {
     let all = app.a11y.read(mut w)
     let out = app.a11y.misses(all, name)
     for f in app.a11y.starts(w, name) { out.push(f.clone()) }
-    // A revealed value is told on purpose, as the Swift's is: there only what else says it counts.
-    let secrets: Vec<str> = if name.ends_with("revealed") { [NAME, OLD, "9317"] } else { [PASS, OLD, NAME, CARD, "4111 1111", "9317", "other pass 99", "test key line", "test phrase"] }
+    // A revealed value is told on purpose, as the Swift's is: there only what else says it counts. Told by the toolkit out of its
+    // store: in our own tree it is dots.
+    let secrets: Vec<str> = if name.ends_with("lines, revealed") { [NAME, OLD, "9317", "test key line"] } else if name.ends_with("revealed") { [NAME, OLD, "9317"] } else { [PASS, OLD, NAME, CARD, "4111 1111", "9317", "other pass 99", "test key line", "test phrase"] }
     // Settings names the vault, as the Swift does.
     if name == "Settings" || name == "Delete vault" || name == "Rename vault" { secrets.retain { x => x != NAME } }
     for f in app.a11y.faults(mut w, secrets) { if !out.contains(f) { out.push(f.clone()) } }
@@ -193,10 +194,13 @@ fn look(name: str) -> (str, Vec<str>) needs { key_shares.Vc, std.sys.Random, std
     }
 }
 
-test "upwards: in one column and one scroll area alone; a name with {} in it" {
+test "upwards: in one column and one scroll area alone; a secret alone in its scroll; a name with {} in it" {
     let at: fn(f32, f32, u64) -> app.a11y.Seen = { x, y, pane => app.a11y.Seen { id: 1, up: 0, pane, role: 7, flags: 0, label: "", value: "", help: "", tag: "", x, y, w: 50.0, h: 20.0 } }
     assert app.a11y.upwards(at(0.0, 100.0, 0), at(10.0, 50.0, 0)) && !app.a11y.upwards(at(0.0, 50.0, 0), at(10.0, 100.0, 0))
     assert !app.a11y.upwards(at(0.0, 100.0, 0), at(60.0, 50.0, 0)) && !app.a11y.upwards(at(0.0, 100.0, 7), at(10.0, 50.0, 0))
+    let named: fn(u64, u64, str) -> app.a11y.Seen = { id, pane, label => app.a11y.Seen { id, up: 0, pane, role: 72, flags: 0, label: label.clone(), value: "", help: "", tag: "", x: 0.0, y: 0.0, w: 50.0, h: 90.0 } }
+    let all: Vec<app.a11y.Seen> = [named(1, 0, "Key"), named(2, 7, "Key"), named(3, 7, ""), named(4, 8, "Key"), named(5, 8, "Other")]
+    assert !app.a11y.alone(all, all[0]) && app.a11y.alone(all, all[1]) && !app.a11y.alone(all, all[3])
     assert app.a11y.like("All, 202", "All, {}") && !app.a11y.like("All", "All, {}") && app.a11y.like("Step 1 of 3, Mac A", "Step {} of {}, Mac A") && !app.a11y.like("Step 1 of 3", "Step {} of {}, Mac A")
 }
 

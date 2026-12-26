@@ -11,7 +11,8 @@
 ///   twice   a text read again: it lies on a button that says it already
 ///   tab     something to press or type into that Tab never comes to
 ///   order   Tab goes up the window, or not as the tree is read
-///   secret  a secret's text, or dots that tell its length
+///   secret  a secret's text, or dots that tell its length; or one of several lines that is not alone in a scroll of its
+///           own: what lies below it, or its own height, tells how many lines it has
 ///   trap    Tab does not come round
 ///   start   the field the Swift puts the cursor in when the screen appears has it not
 ///   keys    Return does not press the default button, or Escape does not close the sheet
@@ -123,6 +124,13 @@ pub fn stops(mut w: app.walk.Walk) -> (Vec<u64>, bool) {
     (out, false)
 }
 
+/// Whether nothing else that says something scrolls with `n`.
+fn alone(all: Vec<Seen>, n: Seen) -> bool {
+    if n.pane == 0 { return false }
+    for b in all { if b.pane == n.pane && b.id != n.id && !b.name().is_empty() { return false } }
+    true
+}
+
 /// Whether `b` lies over `a` in one column.
 fn upwards(a: Seen, b: Seen) -> bool { b.pane == a.pane && b.y + b.h <= a.y && b.x < a.x + a.w && a.x < b.x + b.w }
 
@@ -139,6 +147,8 @@ pub fn faults(mut w: app.walk.Walk, secrets: Vec<str>) -> Vec<str> {
         if n.role == 6 && !n.name().is_empty() {
             for b in all { if b.role == 7 && b.id != n.id && within(n, b) && b.name().contains(n.name()) { out.push("twice: '${n.name()}' on the button '${b.name()}'"); break } }
         }
+        // Higher than a field of one line.
+        if (n.role == 72 || n.flags & ui.SECURE != 0) && n.h > 44.0 && !alone(all, n) { out.push("secret: '${n.label}' of several lines has no scroll of its own") }
         for t in [n.label, n.value, n.help, n.tag] {
             for x in secrets { if !x.is_empty() && t.contains(x) { out.push("secret: a ${role(n.role)} says a secret's text") } }
             let d = dots(t)
