@@ -275,6 +275,14 @@ anywhere.
     is in the generated Swift reading the answer; near 2 means the arm64
     code. Also time the store's rebuild with
     `reports/mac/step7/quick-rebuild.patch` applied to a scratch copy.
+28. **Keys in the Swift app's list** (short, by System Events; the real
+    app is not touched: a Swift build under a scratch bundle id with a
+    test vault, as in entry 22). Tab into the vault's list, then press Up,
+    Down, Home, End, Page Up, Page Down and Return, each once, and write
+    for each: is a row highlighted, does only the scroll move, does Return
+    open the row; and what VoiceOver's element under focus is, if you can
+    read it without a person. The Swift's source says nothing (a plain
+    `List` of NavigationLinks), so the Blood list is built to this answer.
 
 ## Done
 
