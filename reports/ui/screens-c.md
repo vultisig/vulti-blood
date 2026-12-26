@@ -11,7 +11,8 @@ Group C's rows of `screens-plan.md`. Everything here RAN on Linux with no window
 | 5, 6 A vault made on two or three devices | built, host and guest. Missing: "The picture on every device" after two; the key is offered as a code there |
 | 154-162 Devices | built: the list, Add device in a vault of one, two and three, by the other device or the emergency key; Replace device; a device left behind comes back; "SSH keys for two devices will stop working"; rename on one, two and three. Missing: "<host> will refresh its key" (`Repin`), the watch |
 | 163-168 Sync | the link after an unlock alone. Automatic sync: not begun |
-| 143-153 Sharing, 169-171 Inbox and reminder, 172-174 Co-signers | not begun. 174 needs Bluetooth and a watch |
+| 34, 39, 171 Saves while locked | `core/inbox.blood`: `add`, `take` at each unlock, `waiting`. No screen yet; group D's requests can use `add` |
+| 143-153 Sharing, 169, 170 Inbox page and reminder, 172-174 Co-signers | not begun. 174 needs Bluetooth and a watch |
 | The way there (Bonjour, tailcat) | rows 2, 3, 4, 5, 7 and 10 of `reports/net/for-the-app.md` are in, over the stand-in: whom to seek, this device's address in the code, the sessions in use, a connection that is over, `ping` and silence, messages of a newer app. The layer over Bonjour and tailcat itself: not begun |
 
 ## How it is made
@@ -24,10 +25,10 @@ Group C's rows of `screens-plan.md`. Everything here RAN on Linux with no window
 
 | | |
 |---|---|
-| App tests, all groups | 172 of 172 with everybody's work in it, 2026-12-26 20:50 UTC; the 2 slow ones on the state before |
+| App tests, all groups | 175 of 175 with everybody's work in it, and the 5 slow ones, 2026-12-26 20:48 UTC |
 | Three devices as three programs (`trio.sh`): made on three, two and a third, renamed; an unlock after each | 169 lines, 0 wrong |
 | `walk.sh`, `pair.sh` | 487 good and the 3 known; 185 of 185 |
-| Broken copies (`sharing-broken.sh`) | 52 of 52 caught. A full run on 2026-12-26 missed two: a banner too low, since the lines over the list scroll now and a hidden button counted as one to scroll to (it has a test of its own now), and a limit of a sheet's width that `sheet` keeps itself now (removed) |
+| Broken copies (`sharing-broken.sh`) | 59 of 59 caught, in two runs: 52, and the inbox's 7 when it was made. The first full run on 2026-12-26 missed two: a banner too low, since the lines over the list scroll now and a hidden button counted as one to scroll to (it has a test of its own now), and a limit of a sheet's width that `sheet` keeps itself now (removed) |
 | Layout | nothing clipped and nothing over anything at six window sizes, text 0.75 to 1.6. Frames were **not** compared with the Swift app's pictures |
 
 **The messages** are the Swift app's by reading: each `send` and `next` of Setup.swift, AddDevice.swift, EmergencyKey.swift and Unlock.swift, line by line. **No Swift device has answered one yet.** `reports/handoff/mac/ui/screens-c.md` asks the Mac for a record of what the Swift engines send, and `blood/ui_app/scripts/wire` lays this app's beside it.
@@ -37,6 +38,7 @@ Group C's rows of `screens-plan.md`. Everything here RAN on Linux with no window
 - `tc` and `tcs` (the devices' addresses) are neither sent nor read; those a vault has are kept.
 - Quitting the app says no `bye`. The window looks every 100 ms while it waits (rows 8 and 9 of `reports/net/for-the-app.md`).
 - The activity record `device_added` is not written.
+- **The inbox:** the core's own test vectors aside, its files were not compared with some the Swift app wrote. Two locked devices do not swap theirs yet, and `mine` in the Swift's `roster.json` is not kept: this app has no such file. When a save was made cannot be asked of the disk yet, which the reminder and the order on the locked home need.
 - Dates are in UTC, and "2 hours ago" is said in English alone, the day itself in other languages. `app.host` has the system's; not joined yet.
 - The CSV import's save and the merge of a restored backup run on the drawing thread. Not measured with a large vault.
 - File panels and the Trash still go by `app.device.Panels`, not `app.host`.
