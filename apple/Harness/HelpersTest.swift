@@ -1,7 +1,7 @@
 // The two helpers on their own (vulti-mcp, vulti-native-host), Debug
 // builds, against an app played here with no code check: ids echoed as
-// sent, too much input refused, and an update of the helper's file in the
-// middle of a burst of lines. The relays through the app's own check are
+// sent, too much input refused, and updates of the helper's file in the
+// middle of a burst of lines and two before one answer. The relays through the app's own check are
 // AgentTest.relay and BrowserRelayTest.
 import Darwin
 import Foundation
@@ -52,10 +52,11 @@ enum HelpersTest {
         private var text = Data()
         private let ended = DispatchSemaphore(value: 0)
 
-        init(_ helper: URL, _ environment: [String: String]) throws {
+        /// `reading`: its input, instead of the pipe.
+        init(_ helper: URL, _ environment: [String: String], reading: FileHandle? = nil) throws {
             p.executableURL = helper
             p.environment = environment.merging(["HOME": NSHomeDirectory()]) { a, _ in a }
-            p.standardInput = into
+            if let reading { p.standardInput = reading } else { p.standardInput = into }
             p.standardOutput = out
             try p.run()
             Thread.detachNewThread { [self] in
@@ -66,6 +67,9 @@ enum HelpersTest {
 
         /// From another thread: the helper answers while it reads.
         func send(_ d: Data) { Thread.detachNewThread { [into] in try? into.fileHandleForWriting.write(contentsOf: d) } }
+
+        /// From this one, once the helper has read enough of it.
+        func write(_ d: Data) throws { try into.fileHandleForWriting.write(contentsOf: d) }
 
         var output: Data { lock.withLock { text } }
 
@@ -133,8 +137,52 @@ enum HelpersTest {
         func refused(_ id: String) -> String { #"{"jsonrpc":"2.0","id":"# + id + #","error":{"code":-32600,"message":"Message too large: 1 MiB at most"}}"# }
         let got = lines(r.out)
         check(r.clean && got.map { $0.utf8.count > 200 ? "\($0.utf8.count)" : $0 }
-                == [#"{"n":\#(most)}"#, refused("2.50"), #"{"n":8}"#, refused("null"), "\(most)", #"{"n":8}"#],
+                == [#"{"n":\#(most)}"#, refused("2.50"), #"{"n":8}"#, refused("4"), "\(most)", #"{"n":8}"#],
               "vulti-mcp: a line of 1 MiB goes through, a longer one is refused by its id, and the next is read as usual")
+
+        // Its id is wherever the client writes it, and the line comes in whatever pieces the pipe gives.
+        let p = #"{"p":""#
+        let late: [(line: String, id: String)] = [
+            (long(p, #"","id":7}"#, most + 1), "7"),
+            (long(p, #"","id":"a\u0041\"}" }"#, most + 1000), #""a\u0041\"}""#),
+            (long(p, #"\\","\u0069d" : [1, {"id":2}] ,"x":{"id":3}}"#, 2 * most), #"[1, {"id":2}]"#),
+            (long(p, #"","id":1,"id":-1e999}"#, most + 70_000), "-1e999"),
+            // None of its own, or none that is one.
+            (long(p, #"","x":{"id":3},"y":[{"id":4}],"z":"\"id\":5"}"#, most + 1000), "null"),
+            (long(p, #"","id":null}"#, most + 1000), "null"),
+            (long(p, #"","id":01}"#, most + 1000), "null"),
+            (long(p, #"","id":7"#, most + 1000), "null"),
+            (long(#"[{"id":1,"p":""#, #""}]"#, most + 1000), "null"),
+            (long("", "", most + 1), "null"),
+            // Not JSON to its end: no id can be told for sure.
+            (long(#"{"id":7,"p":""#, "", most + 1000), "null"),
+            (long(#"{"id":7,"p":""#, #"","x":tru}"#, most + 1000), "null"),
+            (long(#"{"id":7,"p":""#, #"","x":[1}}"#, most + 1000), "null"),
+            (long(#"{"id":7,"p":""#, #""} x"#, most + 1000), "null"),
+            // An id is kept up to 64 KiB.
+            (long(#"{"p":""#, #"","id":\#(String(repeating: "9", count: 1 << 16))}"#, most + 1000), String(repeating: "9", count: 1 << 16)),
+            (long(#"{"p":""#, #"","id":\#(String(repeating: "9", count: (1 << 16) + 1))}"#, most + 1000), "null"),
+        ]
+        let whole = late.map { $0.line + "\n" }.joined()
+        let inOne = try Running(mcp, ["VULTI_AGENT_SOCKET": app.path]).finish(sending: Data(whole.utf8))
+        check(inOne.clean && lines(inOne.out) == late.map { refused($0.id) }, "a line too long is refused by its id, at the end of the line too")
+        // Cut near the limit and near the end, with time for the helper to read each piece alone.
+        var same = true
+        for (line, id) in late {
+            let d = Data((line + "\n").utf8)
+            for cuts in [[most + 1], [most + 2, d.count - 4], [most / 2, d.count - 9, d.count - 6, d.count - 1]] {
+                let h = try Running(mcp, ["VULTI_AGENT_SOCKET": app.path])
+                var from = 0
+                for to in cuts + [d.count] where to > from {
+                    try h.write(d[from..<to])
+                    try await Task.sleep(nanoseconds: 30_000_000)
+                    from = to
+                }
+                let r = h.finish()
+                same = same && r.clean && lines(r.out) == [refused(id)]
+            }
+        }
+        check(same, "and by the same id however the line arrives")
 
         func frame(_ s: String) -> Data { var n = UInt32(s.utf8.count).littleEndian; return Data(bytes: &n, count: 4) + Data(s.utf8) }
         let h = try Running(host, ["VULTI_BROWSER_SOCKET": app.path]).finish(sending: sent.map(frame).reduce(Data(), +))
@@ -201,5 +249,34 @@ enum HelpersTest {
         check(served && last.clean && lines(last.out).map { RawJSON.member("id", in: Data($0.utf8)).map { String(decoding: $0, as: UTF8.self) } } == ["900", nil, "901"],
               "an update from an older helper: its line first, then the client's")
         check(!left.contains(secret), "and it is wiped from there")
+
+        // Two updates before one line is answered: the second helper has read all the first one had.
+        let turns = Box<[String]>()
+        let twice = try App() { body in
+            guard let id = RawJSON.member("id", in: body).map({ String(decoding: $0, as: UTF8.self) }) else { return Data() }
+            turns.value = (turns.value ?? []) + [id]
+            if (turns.value ?? []).filter({ $0 == id }).count <= 2, id == "0" {
+                try? replace()
+                return nil
+            }
+            return Data(#"{"id":\#(id),"n":\#(body.count)}"#.utf8)
+        }
+        defer { twice.stop() }
+        func answers(_ d: Data) -> [String] { lines(d).filter { !$0.contains("list_changed") } }
+        let waiting = try Running(installed, ["VULTI_AGENT_SOCKET": twice.path])
+        waiting.send(Data("{\"id\":0}\n".utf8))
+        let alone = await eventually { !answers(waiting.output).isEmpty }
+        let rest = waiting.finish(sending: Data("{\"id\":1}\n".utf8))
+        check(alone && rest.clean && answers(rest.out) == [#"{"id":0,"n":8}"#, #"{"id":1,"n":8}"#],
+              "two updates before one answer: it comes while the client waits, not at its next line")
+
+        // The same with all the helper can read ahead: a file gives that in one read, a pipe does not.
+        turns.value = nil
+        let many = (0..<20).map { #"{"id":\#($0),"p":"\#(String(repeating: "x", count: 100_000))"}"# }
+        let file = dir.appendingPathComponent("lines")
+        try Data((many.joined(separator: "\n") + "\n").utf8).write(to: file)
+        let full = try Running(installed, ["VULTI_AGENT_SOCKET": twice.path], reading: FileHandle(forReadingFrom: file)).finish()
+        check(full.clean && answers(full.out) == many.enumerated().map { #"{"id":\#($0),"n":\#($1.utf8.count)}"# },
+              "nor is a line lost when what goes over twice is as much as there can be")
     }
 }

@@ -31,18 +31,185 @@
 import Darwin
 import Foundation
 
+/// The id of a line too long to keep, found as the line goes by: wherever in
+/// it the id is (many clients write it last), and the same one however the
+/// line is cut into reads. None for a line that is not JSON to its end, as
+/// RawJSON has it (RFC 8259, at most 512 deep), or whose id is over 64 KiB.
+/// `crates/vulti-relay/src/json.rs` is the same for Windows and Linux.
+final class PassingId {
+    /// As it was sent, once the line was read to its end.
+    var id: Data? {
+        guard case .end = next, whole, kept.used <= Self.longest else { return nil }
+        let text = UnsafeRawBufferPointer(start: kept.base, count: kept.used)
+        guard !text.elementsEqual("null".utf8), String(bytes: text, encoding: .utf8) != nil else { return nil }
+        return Data(text)
+    }
+
+    private static let longest = 1 << 16
+    private static let deepest = 512
+
+    private enum Escape { case none, begun, hex(Int) }
+    private enum Number { case minus, zero, whole, point, fraction, e, sign, exponent }
+    /// What comes next in the text. `first`: a closing bracket may come instead.
+    private enum Next {
+        case object, name(first: Bool), colon, value(first: Bool), afterValue
+        case text(name: Bool, Escape), number(Number), word(StaticString, Int)
+        case end, broken
+    }
+    private var next = Next.object
+    /// What is open, the object itself first: true for an object, false for an array.
+    private var open: [Bool] = []
+    /// The name at hand with its quotes, as far as it can be "id": each letter as \uXXXX at most.
+    private let name = Bytes(14 + 1)
+    /// The member at hand is an id; its value is being read; one was read whole.
+    private var wanted = false, taking = false, whole = false
+    /// The last id so far. One byte over tells that it was too long. Wiped like the lines.
+    private let kept = Bytes(longest + 1)
+
+    func read(_ text: UnsafeRawBufferPointer) {
+        for c in text {
+            if case .broken = next { return }
+            next = after(c)
+        }
+    }
+
+    private func after(_ c: UInt8) -> Next {
+        switch next {
+        case .text(let isName, let escape):
+            if isName && open.count == 1 { keep(c, in: name) } else { take(c) }
+            switch (escape, c) {
+            case (.none, 0x22):
+                guard isName else { return valueEnded() }
+                wanted = open.count == 1 && isId()
+                return .colon
+            case (.none, 0x5C): return .text(name: isName, .begun)
+            case (.none, 0x20...): return .text(name: isName, .none)
+            case (.begun, UInt8(ascii: "u")): return .text(name: isName, .hex(4))
+            case (.begun, _) where "\"\\/bfnrt".utf8.contains(c): return .text(name: isName, .none)
+            case (.hex(let n), 0x30...0x39), (.hex(let n), 0x41...0x46), (.hex(let n), 0x61...0x66):
+                return .text(name: isName, n == 1 ? .none : .hex(n - 1))
+            default: return .broken
+            }
+        case .number(let n):
+            if let n = Self.number(n, c) { take(c); return .number(n) }
+            switch n {
+            case .zero, .whole, .fraction, .exponent:
+                // What ends a number is not part of it.
+                next = valueEnded()
+                return between(c)
+            default: return .broken
+            }
+        case .word(let w, let at):
+            guard c == w.utf8Start[at] else { return .broken }
+            take(c)
+            return at + 1 == w.utf8CodeUnitCount ? valueEnded() : .word(w, at + 1)
+        default: return between(c)
+        }
+    }
+
+    /// The number with `c` after it; nil when `c` is no part of it.
+    private static func number(_ n: Number, _ c: UInt8) -> Number? {
+        switch (n, c) {
+        case (.minus, 0x30): return .zero
+        case (.minus, 0x31...0x39), (.whole, 0x30...0x39): return .whole
+        case (.zero, 0x2E), (.whole, 0x2E): return .point
+        case (.point, 0x30...0x39), (.fraction, 0x30...0x39): return .fraction
+        case (.zero, 0x65), (.zero, 0x45), (.whole, 0x65), (.whole, 0x45), (.fraction, 0x65), (.fraction, 0x45): return .e
+        case (.e, 0x2B), (.e, 0x2D): return .sign
+        case (.e, 0x30...0x39), (.sign, 0x30...0x39), (.exponent, 0x30...0x39): return .exponent
+        default: return nil
+        }
+    }
+
+    /// A byte outside texts, numbers and words.
+    private func between(_ c: UInt8) -> Next {
+        if c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D { take(c); return next }
+        switch (next, c) {
+        case (.object, UInt8(ascii: "{")):
+            open.append(true)
+            return .name(first: true)
+        case (.name, 0x22):
+            if open.count == 1 { name.wipe(); keep(c, in: name) } else { take(c) }
+            return .text(name: true, .none)
+        case (.name(first: true), UInt8(ascii: "}")), (.value(first: true), UInt8(ascii: "]")): return closed(c)
+        case (.colon, UInt8(ascii: ":")):
+            take(c)
+            return .value(first: false)
+        case (.value, _): return value(c)
+        case (.afterValue, UInt8(ascii: ",")):
+            take(c)
+            return open.last == true ? .name(first: false) : .value(first: false)
+        case (.afterValue, UInt8(ascii: "}")) where open.last == true: return closed(c)
+        case (.afterValue, UInt8(ascii: "]")) where open.last == false: return closed(c)
+        default: return .broken
+        }
+    }
+
+    private func value(_ c: UInt8) -> Next {
+        guard open.count <= Self.deepest else { return .broken }
+        if open.count == 1 && wanted {
+            // The last of two ids counts, as in RawJSON.
+            kept.wipe()
+            (taking, whole) = (true, false)
+        }
+        take(c)
+        switch c {
+        case UInt8(ascii: "{"): open.append(true); return .name(first: true)
+        case UInt8(ascii: "["): open.append(false); return .value(first: true)
+        case 0x22: return .text(name: false, .none)
+        case UInt8(ascii: "t"): return .word("true", 1)
+        case UInt8(ascii: "f"): return .word("false", 1)
+        case UInt8(ascii: "n"): return .word("null", 1)
+        case UInt8(ascii: "-"): return .number(.minus)
+        case 0x30: return .number(.zero)
+        case 0x31...0x39: return .number(.whole)
+        default: return .broken
+        }
+    }
+
+    private func closed(_ c: UInt8) -> Next {
+        open.removeLast()
+        if open.isEmpty { return .end }
+        take(c)
+        return valueEnded()
+    }
+
+    private func valueEnded() -> Next {
+        if open.count == 1 && taking { (taking, whole) = (false, true) }
+        return .afterValue
+    }
+
+    /// Whether the name at hand is "id", escapes read.
+    private func isId() -> Bool {
+        guard name.used < name.capacity else { return false }
+        let text = Data(UnsafeRawBufferPointer(start: name.base, count: name.used))
+        return RawJSON.member("id", in: Data("{".utf8) + text + Data(":0}".utf8)) != nil
+    }
+
+    /// A byte of the id at hand, if there is one.
+    private func take(_ c: UInt8) { if taking { keep(c, in: kept) } }
+
+    private func keep(_ c: UInt8, in b: Bytes) {
+        guard b.used < b.capacity else { return }
+        b.base.storeBytes(of: c, toByteOffset: b.used, as: UInt8.self)
+        b.used += 1
+    }
+}
+
 /// The client's lines, read ahead into memory that is wiped line by line.
 final class Lines {
     enum Got {
         case line(UnsafeRawBufferPointer)
-        /// Over `maxFrame`, and gone. Its id, when it was near enough to the start to be found.
+        /// Over `maxFrame`, and gone. Its id, if it had one.
         case tooLong(id: Data?)
         case end
     }
 
     private static let chunk = 1 << 16
-    /// A whole line with its "\r\n", and one more read.
-    private let bytes = Bytes(maxFrame + 2 + chunk)
+    /// The most that is read ahead of the client: a whole line with its "\r\n", and one more read.
+    private static let ahead = maxFrame + 2 + chunk
+    /// One byte more, so that all an earlier helper had read fits with its end still to be seen (`handOver`).
+    private let bytes = Bytes(ahead + 1)
     /// Read and not answered: `start..<end`; the line in hand ends at `next`.
     private var start = 0, end = 0, next = 0
     /// Where to read, in turn: what the helper before an exec had read, then stdin.
@@ -85,9 +252,10 @@ final class Lines {
         if n > 0, bytes.base.load(fromByteOffset: at - 1, as: UInt8.self) == 0x0D { n -= 1 }
         let text = UnsafeRawBufferPointer(start: bytes.base + start, count: n)
         guard n <= maxFrame else {
-            let id = idOf(text)
+            let passing = PassingId()
+            passing.read(text)
             done()
-            return .tooLong(id: id)
+            return .tooLong(id: passing.id)
         }
         return .line(text)
     }
@@ -97,49 +265,61 @@ final class Lines {
 
     /// Reads on. False at the end of the last of `from`.
     private func more() -> Bool {
-        moved = 0
-        if bytes.capacity - end < Self.chunk && start > 0 {
-            memmove(bytes.base, bytes.base + start, end - start)
-            memset_s(bytes.base + (end - start), bytes.capacity - (end - start), 0, start)
-            moved = start
-            end -= start
-            start = 0
-        }
-        while let fd = from.first {
-            let r = readSome(fd, bytes.base + end, bytes.capacity - end)
-            if r > 0 {
-                end += r
-                bytes.used = max(bytes.used, end)
-                return true
-            }
-            from.removeFirst()
-            if fd != STDIN_FILENO { close(fd) }
-        }
+        makeRoom()
+        while !from.isEmpty { if readFirst() { return true } }
         return false
     }
 
-    /// Drops the rest of a line too long to keep.
-    private func drop() -> Got {
-        let id = idOf(UnsafeRawBufferPointer(start: bytes.base + start, count: end - start))
-        while true {
-            let at = newline(after: start)
-            next = at.map { $0 + 1 } ?? end
-            done()
-            if at != nil || !more() { return .tooLong(id: id) }
-        }
+    /// Moves what is kept to the start when the room after it is short.
+    private func makeRoom() {
+        moved = 0
+        guard Self.ahead - end < Self.chunk && start > 0 else { return }
+        memmove(bytes.base, bytes.base + start, end - start)
+        memset_s(bytes.base + (end - start), bytes.capacity - (end - start), 0, start)
+        moved = start
+        end -= start
+        next -= start
+        start = 0
     }
 
-    private func idOf(_ text: UnsafeRawBufferPointer) -> Data? {
-        RawJSON.requestId(text, cut: true).map { Data(text[$0]) }
+    /// One read from the first of `from`, and from no other: the client may
+    /// have nothing to say until it is answered. False: it was at its end, and is gone.
+    private func readFirst() -> Bool {
+        let fd = from[0]
+        let r = readSome(fd, bytes.base + end, (fd == STDIN_FILENO ? Self.ahead : bytes.capacity) - end)
+        if r > 0 {
+            end += r
+            bytes.used = max(bytes.used, end)
+            return true
+        }
+        from.removeFirst()
+        if fd != STDIN_FILENO { close(fd) }
+        return false
+    }
+
+    /// Drops a line too long to keep, to its end.
+    private func drop() -> Got {
+        let passing = PassingId()
+        while true {
+            let at = newline(after: start)
+            passing.read(UnsafeRawBufferPointer(start: bytes.base + start, count: (at ?? end) - start))
+            next = at.map { $0 + 1 } ?? end
+            done()
+            if at != nil || !more() { return .tooLong(id: passing.id) }
+        }
     }
 
     /// What is read and not answered, the line in hand first, in a socket
     /// for the program this process execs: held by the kernel, reachable by
     /// this process only, and at its end once it is read. nil: not possible.
+    /// Never reads from the client: the line in hand waits for its answer.
     func handOver() -> Int32? {
         // What an earlier helper handed over and is not read yet goes on too; it fits, as it did there.
-        while from.first != STDIN_FILENO, from.first != nil, end < bytes.capacity, more() {}
-        guard from.first == nil || from.first == STDIN_FILENO else { return nil }
+        while let fd = from.first, fd != STDIN_FILENO {
+            makeRoom()
+            guard end < bytes.capacity else { return nil }
+            _ = readFirst()
+        }
         var pair: [Int32] = [-1, -1]
         guard socketpair(AF_UNIX, SOCK_STREAM, 0, &pair) == 0 else { return nil }
         defer { close(pair[1]) }
