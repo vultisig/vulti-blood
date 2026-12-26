@@ -70,7 +70,7 @@ static int look(const char *when) {
 /* The number of a new object; the inputs are done with. */
 static uint64_t made(int32_t n) { uint64_t h; if (n != 9 || out[0]) { printf("not made: %d\n", (int)n); exit(1); } memcpy(&h, out + 1, 8); done(); return h; }
 static void good(int32_t n) { if (n <= 0 || out[0]) { printf("not done: %d\n", (int)n); exit(1); } }
-static void refused(int32_t n) { if (n > 0 && !out[0]) { puts("not refused"); exit(1); } done(); }
+__attribute__((unused)) static void refused(int32_t n) { if (n > 0 && !out[0]) { puts("not refused"); exit(1); } done(); }
 static void end(uint64_t h) { if (vb_mac_object_end(h, out, ROOM) != 1) { puts("not ended"); exit(1); } }
 #define A(x) (x).p, (x).n
 static void begin(int argc, char **argv) {

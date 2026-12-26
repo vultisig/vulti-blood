@@ -1,0 +1,24 @@
+# As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
+vault_from_bytes|mac/opening.blood|s/VaultPublic.parse(blob)/VaultPublic.parse(blob[..(blob.len() - std.num.min(blob.len(), 1))])/
+vault_to_bytes|mac/opening.blood|s/good(text, mut out)/good(text.view_of()[1..], mut out)/
+vault_unlock_challenge|mac/opening.blood|s/good(long, mut out)/good(long[0..96], mut out)/
+vault_seal_entry|mac/opening.blood|s/sealed = try v.seal_entry(e)/let c = e.clone(); c.quick = !c.quick; sealed = try v.seal_entry(c)/
+# Each device's share of k: whose it is, and that it is looked at.
+vault_unlock|mac/opening.blood|s/ks\[0\] = p.id/ks[0] = p.id ^ 8/
+vault_unlock|mac/opening.blood|s/ks\[(33 \* i)..(33 \* i + 33)\])?/ks[0..33])?/
+# The keys that come out are held against the vault's public part.
+vault_unlock|vault/session.blood|s/if !(try { v.matches(public_of(keys)?) } catch { _ => false })/if false/
+vault_unlock|mac/opening.blood|s/partial unlock from device/partial from device/
+create_vault_unlocked|mac/opening.blood|s/if !has {/if false {/
+create_vault_unlocked|mac/key.blood|s/has_dealt: had, dealt_k: dealt/has_dealt: false, dealt_k: dealt/
+create_vault_unlocked|mac/opening.blood|s/m.add<vault.VaultPublic>(o.vault.clone()/m.whole = false; m.add<vault.VaultPublic>(o.vault.clone()/
+restore_unlock|mac/emergency.blood|s/.Hidden { .. } => { fail .NotAPair }/.Hidden { .. } => { fail .OtherVault }/
+restore_unlock|mac/emergency.blood|s/if a == b { return/if a == 0 { return/
+# The numbers of the two shares the other way round: seen when they are asked.
+key_share_device_id|mac/parts_emergency.blood|s/take(move four)/let kept = move four/;s/take(move five)/take(move five); take(move kept)/
+restore_unlock|mac/opening.blood|s/"this file is not a Vulti backup"/"not a Vulti backup"/
+unlocked_vault_cosigner_pieces|mac/opening.blood|s/u.cosigner_pieces(all, id.to_u8())/u.cosigner_pieces(all, 6)/
+unlocked_vault_cosign_proof|mac/opening.blood|s/u.cosign_proof(request))/u.cosign_proof("x"))/
+unlocked_vault_cosign_proof_ok|mac/opening.blood|s/u.cosign_proof_ok(request, proof)/proof.len() == 32/
+object_end|mac/objects.blood|s/|| mac.held.end<vault.VaultPublic>.*/|| false/
+object_end|mac/objects.blood|s/|| mac.held.end<vault.UnlockedVault>.*/|| false/

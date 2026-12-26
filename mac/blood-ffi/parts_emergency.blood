@@ -1,0 +1,11 @@
+// What the Mac library needs of blood/emergency beside its own functions. No logic.
+//
+// EXPERIMENT. Nothing ships.
+namespace emergency
+
+/// Share 4, then share 5.
+pub fn Pair.each(move p: Pair, take: |move key_shares.s384.KeyShare|) {
+    let Pair { four, five } = move p
+    take(move four)
+    take(move five)
+}

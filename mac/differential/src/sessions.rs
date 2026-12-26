@@ -7,12 +7,12 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use vulti_ffi::*;
 
-type Got<T> = std::result::Result<T, VultiError>;
+pub type Got<T> = std::result::Result<T, VultiError>;
 /// `shares_for_me`, in an order that is always the same.
-type Mine = BTreeMap<u8, Vec<u8>>;
+pub type Mine = BTreeMap<u8, Vec<u8>>;
 
-fn blob(r: &Got<Vec<u8>>) -> Answer { match r { Ok(b) => Some(F::default().u8(0).b(b).0), Err(e) => failed(e) } }
-fn failed(e: &VultiError) -> Answer {
+pub fn blob(r: &Got<Vec<u8>>) -> Answer { match r { Ok(b) => Some(F::default().u8(0).b(b).0), Err(e) => failed(e) } }
+pub fn failed(e: &VultiError) -> Answer {
     let again = match e {
         VultiError::Malformed { reason } => VultiError::Malformed { reason: reason.clone() },
         VultiError::NotEnoughDevices => VultiError::NotEnoughDevices,
@@ -25,9 +25,9 @@ fn failed(e: &VultiError) -> Answer {
     if std::env::var_os("VB_ERRORS").is_some() { eprintln!("{again:?}"); }
     or_error(Err::<(), _>(again), |f, _| f)
 }
-fn made<T>(r: &Got<Arc<T>>, at: u8) -> Answer { match r { Ok(_) => makes(at), Err(e) => failed(e) } }
+pub fn made<T>(r: &Got<Arc<T>>, at: u8) -> Answer { match r { Ok(_) => makes(at), Err(e) => failed(e) } }
 
-fn list(all: &[Vec<u8>]) -> Vec<u8> { all.iter().fold(F::default().u32(all.len() as u32), |f, b| f.b(b)).0 }
+pub fn list(all: &[Vec<u8>]) -> Vec<u8> { all.iter().fold(F::default().u32(all.len() as u32), |f, b| f.b(b)).0 }
 fn map(all: &Mine) -> Vec<u8> { all.iter().fold(F::default().u32(all.len() as u32), |f, (d, b)| f.u8(*d).b(b)).0 }
 fn hash(all: &Mine) -> HashMap<u8, Vec<u8>> { all.iter().map(|(d, b)| (*d, b.clone())).collect() }
 
@@ -41,7 +41,7 @@ fn setup(kind: usize, id: u8, context: &[u8], at: u8) -> Option<Arc<SetupSession
     s.ok()
 }
 
-fn finalize(at: u8, s: &SetupSession, dealings: &[Vec<u8>], mine: &Mine, to: u8) -> Option<Arc<KeyShare>> {
+pub fn finalize(at: u8, s: &SetupSession, dealings: &[Vec<u8>], mine: &Mine, to: u8) -> Option<Arc<KeyShare>> {
     let k = s.finalize(dealings.to_vec(), hash(mine));
     case("setup_session_finalize", &[&list(dealings), &map(mine)], &[object(at)], made(&k, to));
     k.ok()
@@ -74,7 +74,7 @@ fn check(at: u8, k: &Option<Arc<KeyShare>>, r: &mut Rng) {
 
 // ------------------------------------------------------------ other JSON
 
-fn text(b: &[u8]) -> String { String::from_utf8_lossy(b).into_owned() }
+pub fn text(b: &[u8]) -> String { String::from_utf8_lossy(b).into_owned() }
 /// Where the value begins and ends that follows `name` for the `n`th time.
 fn value(b: &str, name: &str, n: usize) -> Option<(usize, usize)> {
     let a = b.match_indices(&format!("\"{name}\":")).nth(n)?.0 + name.len() + 3;
@@ -85,13 +85,13 @@ fn value(b: &str, name: &str, n: usize) -> Option<(usize, usize)> {
     }
     Some((a, b.len()))
 }
-fn with(b: &str, name: &str, n: usize, new: &str) -> String { value(b, name, n).map_or(b.into(), |(a, z)| format!("{}{new}{}", &b[..a], &b[z..])) }
-fn get<'a>(b: &'a str, name: &str, n: usize) -> &'a str { value(b, name, n).map_or("null", |(a, z)| &b[a..z]) }
+pub fn with(b: &str, name: &str, n: usize, new: &str) -> String { value(b, name, n).map_or(b.into(), |(a, z)| format!("{}{new}{}", &b[..a], &b[z..])) }
+pub fn get<'a>(b: &'a str, name: &str, n: usize) -> &'a str { value(b, name, n).map_or("null", |(a, z)| &b[a..z]) }
 /// Without the member, wherever it stands but first.
-fn without(b: &str, name: &str) -> String { value(b, name, 0).map_or(b.into(), |(a, z)| format!("{}{}", &b[..a - name.len() - 4], &b[z..])) }
+pub fn without(b: &str, name: &str) -> String { value(b, name, 0).map_or(b.into(), |(a, z)| format!("{}{}", &b[..a - name.len() - 4], &b[z..])) }
 
 /// A `Part3`, `AnyDealing` or `Public` written otherwise: some still read, some do not. `names`: its members.
-fn other(r: &mut Rng, b: &[u8], names: &[&str]) -> Vec<u8> {
+pub fn other(r: &mut Rng, b: &[u8], names: &[&str]) -> Vec<u8> {
     let b = text(b);
     let name = *r.pick_of(names);
     let v = get(&b, name, 0).to_string();
@@ -164,10 +164,10 @@ fn spoil(r: &mut Rng, dealings: &mut Vec<Vec<u8>>, mine: &mut Mine, foreign: &(V
 
 // ---------------------------------------------------------------- setup
 
-struct Set { kind: usize, sessions: Vec<Arc<SetupSession>>, dealings: Vec<Vec<u8>>, parts: Vec<Mine> }
+pub struct Set { kind: usize, pub sessions: Vec<Arc<SetupSession>>, pub dealings: Vec<Vec<u8>>, pub parts: Vec<Mine> }
 
 /// A whole setup by sessions in places `at`..: each call of them is a case.
-fn set(kind: usize, context: &[u8], at: u8) -> Set {
+pub fn set(kind: usize, context: &[u8], at: u8) -> Set {
     let ids = SETS[kind];
     let sessions: Vec<_> = ids.iter().zip(at..).map(|(id, at)| setup(kind, *id, context, at).unwrap()).collect();
     let mut parts = vec![Mine::new(); 3];
@@ -294,7 +294,7 @@ fn rare_setups(r: &mut Rng, scale: u64) {
 // -------------------------------------------------------------- reshare
 
 /// A share as its blob says otherwise: what a reshare or an unlock looks at.
-fn edited(r: &mut Rng, k: &KeyShare) -> Vec<u8> {
+pub fn edited(r: &mut Rng, k: &KeyShare) -> Vec<u8> {
     let b = text(&k.to_bytes().unwrap());
     match r.below(12) {
         0 => without(&b, "pq"),

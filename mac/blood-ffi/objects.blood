@@ -15,7 +15,7 @@ pub fn vb_mac_object_end(h: u64, mut out: [u8]) -> i32 {
 }
 
 @inline(never)
-fn ended(h: u64) -> bool {
+pub fn ended(h: u64) -> bool {
     mac.held.end<mac.imports.Import>(h, |move i| i.release())
         || mac.held.end<mac.key.Key>(h, |move k| k.release())
         || mac.held.end<mac.ssh.Session>(h, |move s| s.release())
@@ -24,4 +24,6 @@ fn ended(h: u64) -> bool {
         || mac.held.end<mac.sessions.Reshare>(h, |move r| r.release())
         || mac.held.end<mac.emergency.Picture>(h, |move p| p.release())
         || mac.held.end<mac.emergency.Opened>(h, |move o| o.release())
+        || mac.held.end<vault.VaultPublic>(h, |move v| { let _ = move v })
+        || mac.held.end<vault.UnlockedVault>(h, |move u| u.release())
 }

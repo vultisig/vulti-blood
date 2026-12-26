@@ -58,7 +58,7 @@ fn frame_of(n: Option<i32>, mut b: [u8; 1024], mut out: [u8]) -> i32 {
 }
 
 /// Where a list's items lie in its frame: from and to.
-fn items(frame: [u8]) -> Option<Vec<(u64, u64)>> {
+pub fn items(frame: [u8]) -> Option<Vec<(u64, u64)>> {
     let r = std.bytes.Reader.new(frame)
     let n = r.u32_le()?.to_u64()
     if n > r.remaining() / 4 { return .None }
@@ -144,7 +144,7 @@ fn enroll_part_(h: u64, participants: [u8], new_id: u64, seed: [u8], mut out: [u
 
 /// `Public`: `{"v3": .., "sign": ..}`. The signing root's part is read, as
 /// serde reads it, and not used.
-fn public_of(text: [u8]) -> key_shares.s384.PublicShares fails { key_shares.Error } {
+pub fn public_of(text: [u8]) -> key_shares.s384.PublicShares fails { key_shares.Error } {
     let .Some(doc) = key_shares.sjson.Doc.parse(text, key_shares.sjson.Limits {}) else { fail .BadJson }
     let m = key_shares.json.fields(doc.root(), ["v3", "sign"], 1)?
     let p = key_shares.s384.PublicShares.from_json(key_shares.json.must(m[0])?.raw())?

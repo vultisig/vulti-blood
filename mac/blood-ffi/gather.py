@@ -23,7 +23,7 @@ SAME = [
     ("seal.p256", "key_shares.p256"), ("seal.xchacha", "xchacha"),
     ("sshroot.p256", "key_shares.p256"), ("sshroot.frost.edwards", "key_shares.frost.edwards"),
     ("sshroot.frost.field", "key_shares.frost.field"), ("sshroot.frost.scalar", "key_shares.frost.scalar"),
-    ("vault.shares", "key_shares"),
+    ("vault.shares", "key_shares"), ("vault.unlock", "unlock"), ("vault.xchacha", "xchacha"),
 ]
 MARK = "\u2060"   # In no source: it keeps a name that was called back apart until the check.
 

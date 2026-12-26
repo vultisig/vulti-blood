@@ -42,6 +42,12 @@ static unsigned long cases[OPS], wrong[OPS], small[OPS], none[OPS], damaged[OPS]
 #define PLACE(v) ((v) >> 8 == 0x0B1EC70B1EC70B)
 static uint64_t objects[256];
 static uint64_t number(const uint8_t *p) { uint64_t v; memcpy(&v, p, 8); return v; }
+/* How many objects the answer names: u8 0 and nothing but places. */
+static int made(const uint8_t *a, int32_t n) {
+    if (n < 9 || n > 65 || (n - 1) % 8 || *a) return 0;
+    for (int i = 1; i < n; i += 8) if (!PLACE(number(a + i))) return 0;
+    return (n - 1) / 8;
+}
 
 static int run(void) {
     enum { ROOM = 1 << 26, SLICES = 8 };
@@ -73,9 +79,9 @@ static int run(void) {
         cases[op]++;
         given = random; given_len = rl; asked = over = 0;
         int32_t got = FN[op].call(a, n, x, out, ROOM);
-        int makes = want == 9 && *r.p == 0 && PLACE(number(r.p + 1));
+        int makes = made(r.p, want);
         int bad = got != want || (want > 0 && memcmp(out, r.p, makes ? 1 : want));
-        if (makes && !bad) { objects[r.p[1]] = number(out + 1); bad = !number(out + 1); }
+        for (int i = 0; i < makes && !bad; i++) { objects[r.p[1 + 8 * i]] = number(out + 1 + 8 * i); bad = !number(out + 1 + 8 * i); }
         /* The random bytes the Rust took, all of them and in their order. */
         /* generate_password draws a block ahead and uses it in the Rust's order: it alone may ask for more. */
         bad |= given_len != 0 || (over && strcmp(FN[op].name, "generate_password")) || (asked > 0) != (rl > 0);
@@ -101,7 +107,7 @@ static int run(void) {
             if (turn >> 19 & 1) n[w] = at; else copy[at] ^= (uint8_t)(1 + (turn >> 9 & 254));
             a[w] = copy; given = random; given_len = rl; over = 0;
             int32_t s = FN[op].call(a, n, x, out, ROOM);
-            if (makes && s == 9 && !out[0]) { uint64_t h = number(out + 1); if (vb_mac_object_end(h, out, ROOM) != 1) bad = 1, wrong[op]++; }
+            if (makes && s == 1 + 8 * makes && !out[0]) for (int i = 0; i < makes; i++) { uint64_t h = number(out + 1 + 8 * i); uint8_t one; if (vb_mac_object_end(h, &one, 1) != 1) bad = 1, wrong[op]++; }
             damaged[op]++; upset[op] += !(s > 0 || s == VB_NONE || (s == -3 && want == -3)) || vulti_blood_last_trap_code();
         }
     }

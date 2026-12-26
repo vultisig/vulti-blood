@@ -256,6 +256,42 @@ public enum VBMac {
         case place(candidates: [String])
     }
 
+    /// Numbers of two new objects: end each with `objectEnd`.
+    public struct NewVault: Equatable, Hashable, Sendable {
+        public var vault: UInt64
+        public var unlocked: UInt64
+
+        public init(vault: UInt64, unlocked: UInt64) {
+            self.vault = vault
+            self.unlocked = unlocked
+        }
+    }
+
+    /// Numbers of four new objects: end each with `objectEnd`.
+    public struct RestoredPair: Equatable, Hashable, Sendable {
+        public var key: UInt64
+        public var spare: UInt64
+        public var vault: UInt64
+        public var unlocked: UInt64
+
+        public init(key: UInt64, spare: UInt64, vault: UInt64, unlocked: UInt64) {
+            self.key = key
+            self.spare = spare
+            self.vault = vault
+            self.unlocked = unlocked
+        }
+    }
+
+    public struct CosignerPiece: Equatable, Hashable, Sendable {
+        public var entryId: String
+        public var piece: Totp
+
+        public init(entryId: String, piece: Totp) {
+            self.entryId = entryId
+            self.piece = piece
+        }
+    }
+
     /// Holds the file's key.
     public struct FileRef: Equatable, Hashable, Sendable {
         public var label: String
@@ -1742,6 +1778,161 @@ public enum VBMac {
         }
     }
 
+    /// The number of a new `Vault`: end it with `objectEnd`.
+    public static func vaultFromBytes(bytes: Data) throws -> UInt64 {
+        return try vbSlice(bytes) { vbP0, vbN0 in
+            try library.require("vb_mac_vault_from_bytes") {
+                vb_mac_vault_from_bytes(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
+
+    public static func vaultToBytes(vault: UInt64) throws -> Data {
+        return try library.require("vb_mac_vault_to_bytes") {
+            vb_mac_vault_to_bytes(vault, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.bytes()
+        }
+    }
+
+    public static func vaultUnlockChallenge(vault: UInt64) throws -> Data {
+        return try library.require("vb_mac_vault_unlock_challenge") {
+            vb_mac_vault_unlock_challenge(vault, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.bytes()
+        }
+    }
+
+    public static func vaultSealEntry(vault: UInt64, entry: Entry) throws -> Data {
+        let vbIn0 = VBFrame()
+        try entry.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_vault_seal_entry") {
+                vb_mac_vault_seal_entry(vault, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    /// The number of a new `UnlockedVault`: end it with `objectEnd`.
+    public static func vaultUnlock(vault: UInt64, publicShares: Data, partials: [Data]) throws -> UInt64 {
+        let vbIn1 = VBFrame()
+        try vbIn1.list(partials) { vbX0 in try vbIn1.bytes(vbX0) }
+        return try vbSlice(publicShares) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_vault_unlock") {
+                    vb_mac_vault_unlock(vault, vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.u64()
+                }
+            }
+        }
+    }
+
+    public static func createVaultUnlocked(share: UInt64) throws -> NewVault {
+        return try library.require("vb_mac_create_vault_unlocked") {
+            vb_mac_create_vault_unlocked(share, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try NewVault(from: &r)
+        }
+    }
+
+    public static func restoreUnlock(head: Data, a: UInt64, b: UInt64) throws -> RestoredPair {
+        return try vbSlice(head) { vbP0, vbN0 in
+            try library.require("vb_mac_restore_unlock") {
+                vb_mac_restore_unlock(vbP0, vbN0, a, b, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try RestoredPair(from: &r)
+            }
+        }
+    }
+
+    /// SECRET.
+    public static func unlockedVaultCosignerPieces(unlocked: UInt64, entries: [Entry], id: UInt8) throws -> [CosignerPiece] {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(entries) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_unlocked_vault_cosigner_pieces") {
+                vb_mac_unlocked_vault_cosigner_pieces(unlocked, vbP0, vbN0, UInt64(id), $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.list { try CosignerPiece(from: &$0) }
+            }
+        }
+    }
+
+    public static func unlockedVaultCosignProof(unlocked: UInt64, request: Data) throws -> Data {
+        return try vbSlice(request) { vbP0, vbN0 in
+            try library.require("vb_mac_unlocked_vault_cosign_proof") {
+                vb_mac_unlocked_vault_cosign_proof(unlocked, vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.bytes()
+            }
+        }
+    }
+
+    public static func unlockedVaultCosignProofOk(unlocked: UInt64, request: Data, proof: Data) throws -> Bool {
+        return try vbSlice(request) { vbP0, vbN0 in
+            try vbSlice(proof) { vbP1, vbN1 in
+                try library.require("vb_mac_unlocked_vault_cosign_proof_ok") {
+                    vb_mac_unlocked_vault_cosign_proof_ok(unlocked, vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    try r.bool()
+                }
+            }
+        }
+    }
+
     public static func loginLabels() throws -> [String] {
         return try library.require("vb_mac_login_labels") {
             vb_mac_login_labels($0, $1)
@@ -3156,6 +3347,35 @@ extension VBMac.CodePlacement {
         case 3: self = .place(candidates: try r.list { try $0.string() })
         default: throw VBMalformed()
         }
+    }
+}
+
+extension VBMac.NewVault {
+    init(from r: inout VBReader) throws {
+        self.init(
+            vault: try r.u64(),
+            unlocked: try r.u64()
+        )
+    }
+}
+
+extension VBMac.RestoredPair {
+    init(from r: inout VBReader) throws {
+        self.init(
+            key: try r.u64(),
+            spare: try r.u64(),
+            vault: try r.u64(),
+            unlocked: try r.u64()
+        )
+    }
+}
+
+extension VBMac.CosignerPiece {
+    init(from r: inout VBReader) throws {
+        self.init(
+            entryId: try r.string(),
+            piece: try VBMac.Totp(from: &r)
+        )
     }
 }
 

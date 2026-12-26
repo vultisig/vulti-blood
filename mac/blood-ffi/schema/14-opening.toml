@@ -1,0 +1,77 @@
+# Opening a vault (opening.blood). `vault` is the number of a `Vault`, which holds
+# nothing secret; `unlocked` that of an `UnlockedVault`, which holds the vault's keys.
+
+[types.NewVault]
+kind = "record"
+doc = "Numbers of two new objects: end each with `objectEnd`."
+fields = [{ name = "vault", type = "u64" }, { name = "unlocked", type = "u64" }]
+
+[types.RestoredPair]
+kind = "record"
+doc = "Numbers of four new objects: end each with `objectEnd`."
+fields = [{ name = "key", type = "u64" }, { name = "spare", type = "u64" }, { name = "vault", type = "u64" }, { name = "unlocked", type = "u64" }]
+
+[types.CosignerPiece]
+kind = "record"
+fields = [{ name = "entry_id", type = "string" }, { name = "piece", type = "Totp" }]
+
+[[functions]]
+name = "vault_from_bytes"
+doc = "The number of a new `Vault`: end it with `objectEnd`."
+params = [{ name = "bytes", type = "bytes", c_name = "blob" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "vault_to_bytes"
+params = [{ name = "vault", type = "u64" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "vault_unlock_challenge"
+params = [{ name = "vault", type = "u64" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "vault_seal_entry"
+params = [{ name = "vault", type = "u64" }, { name = "entry", type = "Entry" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "vault_unlock"
+doc = "The number of a new `UnlockedVault`: end it with `objectEnd`."
+params = [{ name = "vault", type = "u64" }, { name = "public_shares", type = "bytes" }, { name = "partials", type = "list<bytes>" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "create_vault_unlocked"
+params = [{ name = "share", type = "u64" }]
+result = "NewVault"
+throws = "MacError"
+
+[[functions]]
+name = "restore_unlock"
+params = [{ name = "head", type = "bytes" }, { name = "a", type = "u64" }, { name = "b", type = "u64" }]
+result = "RestoredPair"
+throws = "MacError"
+
+[[functions]]
+name = "unlocked_vault_cosigner_pieces"
+doc = "SECRET."
+params = [{ name = "unlocked", type = "u64" }, { name = "entries", type = "list<Entry>" }, { name = "id", type = "u8" }]
+result = "list<CosignerPiece>"
+throws = "MacError"
+
+[[functions]]
+name = "unlocked_vault_cosign_proof"
+params = [{ name = "unlocked", type = "u64" }, { name = "request", type = "bytes" }]
+result = "bytes"
+
+[[functions]]
+name = "unlocked_vault_cosign_proof_ok"
+params = [{ name = "unlocked", type = "u64" }, { name = "request", type = "bytes" }, { name = "proof", type = "bytes" }]
+result = "bool"

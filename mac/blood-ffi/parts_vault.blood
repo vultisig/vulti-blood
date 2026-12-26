@@ -1,0 +1,11 @@
+// What the Mac library needs of blood/vault beside its own
+// functions: taking a pair apart, which only its namespace may. No logic.
+//
+// EXPERIMENT. Nothing ships.
+namespace vault
+
+/// The session alone: the vault beside it is not secret.
+pub fn Opened.into_session(move o: Opened) -> UnlockedVault {
+    let Opened { vault: _, session } = move o
+    move session
+}

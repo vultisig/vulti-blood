@@ -307,6 +307,45 @@ int32_t vb_mac_plan_code_import(const uint8_t *entries_in,
 int32_t vb_mac_logins_csv(const uint8_t *entries_in, size_t entries_in_len,
                           uint8_t *out, size_t out_cap);
 
+int32_t vb_mac_vault_from_bytes(const uint8_t *blob, size_t blob_len,
+                                uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_to_bytes(uint64_t vault, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_unlock_challenge(uint64_t vault, uint8_t *out,
+                                      size_t out_cap);
+
+int32_t vb_mac_vault_seal_entry(uint64_t vault, const uint8_t *entry,
+                                size_t entry_len, uint8_t *out,
+                                size_t out_cap);
+
+int32_t vb_mac_vault_unlock(uint64_t vault, const uint8_t *public_shares,
+                            size_t public_shares_len, const uint8_t *partials,
+                            size_t partials_len, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_create_vault_unlocked(uint64_t share, uint8_t *out,
+                                     size_t out_cap);
+
+int32_t vb_mac_restore_unlock(const uint8_t *head, size_t head_len, uint64_t a,
+                              uint64_t b, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_cosigner_pieces(uint64_t unlocked,
+                                              const uint8_t *entries,
+                                              size_t entries_len, uint64_t id,
+                                              uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_cosign_proof(uint64_t unlocked,
+                                           const uint8_t *request,
+                                           size_t request_len, uint8_t *out,
+                                           size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_cosign_proof_ok(uint64_t unlocked,
+                                              const uint8_t *request,
+                                              size_t request_len,
+                                              const uint8_t *proof,
+                                              size_t proof_len, uint8_t *out,
+                                              size_t out_cap);
+
 int32_t vb_mac_login_labels(uint8_t *out, size_t out_cap);
 
 int32_t vb_mac_login_label_name(const uint8_t *label, size_t label_len,

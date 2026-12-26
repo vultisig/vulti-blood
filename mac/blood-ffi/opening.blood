@@ -1,0 +1,345 @@
+// Opening a vault: vulti-ffi's `Vault`, `create_vault_unlocked`,
+// `restore_unlock` (lib.rs) and what an open session does for co-signers
+// (cosigner.rs), over blood/vault, blood/seal's `interpolate`, blood/emergency's
+// `restore_pair` and blood/actlog's backup head.
+//
+// Two objects: the core's `VaultPublic`, which holds no secret, and its
+// `UnlockedVault`, which holds the vault secret `m`, `k` and the keys made of
+// them. vulti-ffi's `UnlockedVault` also remembers what it reconciled and
+// listed: that belongs to the calls that need it, which are not here.
+//
+// Nothing is lent while keys are made: what a call needs of a `KeyShare` or an
+// `EmergencyKey` is taken out first. The stack is overwritten after each call.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.opening
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+const OK: u8 = 0
+const MALFORMED: u8 = 1
+const OTHER: u8 = 3
+/// What a call that draws random bytes asks for before it draws: the longest
+/// refusal is under 70.
+const ANY: u64 = 128
+
+/// What vulti-ffi's `VultiError` is for an error of the port, with error.rs's words.
+fn failed(e: vault.Error, mut out: [u8]) -> i32 {
+    match e {
+        .BadDeviceId => mac.key.refused(OTHER, "device id must be non-zero and unique", mut out),
+        .BadPoint => mac.key.refused(MALFORMED, "invalid curve point", mut out),
+        .BadPartial { device } => mac.key.peer(device, "partial unlock from device $device failed verification", mut out),
+        .EpochMismatch => mac.key.tag(10, mut out),
+        .NotEnoughDevices { .. } => mac.key.tag(5, mut out),
+        .Malformed => mac.key.refused(MALFORMED, "sealed data is malformed", mut out),
+        .Decrypt => mac.key.refused(OTHER, "decryption failed", mut out),
+        .BadOtpauth => mac.key.refused(MALFORMED, "invalid one-time-code secret or otpauth URI", mut out),
+        .OtherVault => mac.key.refused(OTHER, "this backup is from another vault, or it was changed", mut out),
+        // Not the Rust's, which panics or never comes here.
+        .DeviceKey => NONE,
+        .NoRandom => NONE,
+        .Room => NONE,
+        .Upstream => NONE,
+    }
+}
+
+fn no_json(mut out: [u8]) -> i32 { mac.key.refused(MALFORMED, mac.key.BAD_JSON, mut out) }
+
+/// `pq_share::interpolate`: blood/seal has it.
+layer Shamir: vault.Up {
+    fn interpolate(shares: [u8], mut out: [u8]) -> i64 {
+        let n = shares.len() / 33
+        let all: Vec<seal.Share> = Vec.with_capacity(n)
+        defer wipe_shares(mut all)
+        try {
+            for i in 0..n { all.push(seal.Share { id: shares[33 * i], value: seal.Scalar.from_bytes(shares[(33 * i + 1)..(33 * i + 33)])? }) }
+            let k = seal.interpolate(all)?
+            defer k.wipe()
+            k.to_bytes(mut out[0..32])
+            32
+        } catch {
+            seal.Error.BadDeviceId => vault.Error.BadDeviceId.code(),
+            _ => vault.Error.Upstream.code(),
+        }
+    }
+}
+
+fn wipe_shares(mut all: Vec<seal.Share>) { for i in 0..all.len() { all[i].value.wipe() } }
+
+// ------------------------------------------------------------- the objects
+
+/// The numbers of the objects one call makes, till all of them are there.
+struct Made { numbers: Vec<u64>, whole: bool }
+
+/// Puts `v` in a slot. When there is none left `v` is wiped, and the call is to
+/// end the others.
+fn Made.add<T: std.Portable + std.Storable + ?Discard>(mut m: Made, move v: T, wipe: |move T|) {
+    let b: [u8; 9] = [0; 9]
+    if mac.held.hold<T>(move v, wipe, mut b) < 0 { m.whole = false } else { m.numbers.push(std.bytes.load_u64_le(b, 1)) }
+}
+
+/// u8 0 and the numbers, for which there is room; or `CLOSED`, and none is left.
+fn Made.put(m: Made, mut out: [u8]) -> i32 {
+    if !m.whole {
+        for n in m.numbers { let _ = mac.objects.ended(n) }
+        return mac.held.CLOSED
+    }
+    out[0] = OK
+    for i in 0..m.numbers.len() { std.bytes.store_u64_le_slice(mut out, 1 + 8 * i, m.numbers[i]) }
+    1 + 8 * m.numbers.len().to_i32()
+}
+
+/// A vault and its session: u8 0 and two numbers.
+fn hold_opened(mut m: Made, move o: vault.Opened) {
+    m.add<vault.VaultPublic>(o.vault.clone(), |move v| { let _ = move v })
+    m.add<vault.UnlockedVault>((move o).into_session(), |move u| u.release())
+}
+
+// --------------------------------------------------------------- the vault
+
+@export("vb_mac_vault_from_bytes")
+pub fn vb_mac_vault_from_bytes(blob: [u8], mut out: [u8]) -> i32 {
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    match vault.VaultPublic.parse(blob) {
+        .Some(v) => mac.held.hold<vault.VaultPublic>(move v, |move v| { let _ = move v }, mut out),
+        .None => no_json(mut out),
+    }
+}
+
+/// u8 0 and the blob, which is not secret.
+@export("vb_mac_vault_to_bytes")
+pub fn vb_mac_vault_to_bytes(h: u64, mut out: [u8]) -> i32 {
+    let text = std.bytes.Bytes.new()
+    let there = std.hot.try_with_box<vault.VaultPublic, bool>(h, |v| { v.write_json(mut text); true })
+    if there.is_none() { mac.held.CLOSED } else { good(text, mut out) }
+}
+
+/// u8 0 and bytes with their length.
+fn good(x: [u8], mut out: [u8]) -> i32 {
+    if out.len() < 5 + x.len() { return TOO_SMALL }
+    out[0] = OK
+    std.bytes.store_u32_le_slice(mut out, 1, x.len().to_u32())
+    let _ = std.slice.copy_bytes(mut out[5..], x)
+    5 + x.len().to_i32()
+}
+
+/// u8 0 and the point uncompressed.
+@export("vb_mac_vault_unlock_challenge")
+pub fn vb_mac_vault_unlock_challenge(h: u64, mut out: [u8]) -> i32 {
+    let there = std.hot.try_with_box<vault.VaultPublic, Result<key_shares.c384.Public, vault.Error>>(h, |v| try v.challenge())
+    match there {
+        .None => mac.held.CLOSED,
+        .Some(.Err(e)) => failed(e, mut out),
+        .Some(.Ok(p)) => {
+            let long: [u8; 97] = [0; 97]
+            mac.key.long_point(p, mut long)
+            good(long, mut out)
+        },
+    }
+}
+
+/// `Vault.seal_entry`: a proposal.
+@export("vb_mac_vault_seal_entry")
+pub fn vb_mac_vault_seal_entry(h: u64, entry: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { vault_seal_entry_(h, entry, mut out) }
+}
+
+@inline(never)
+fn vault_seal_entry_(h: u64, entry: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    let r = mac.wire.In.new(entry)
+    let .Some(e) = r.entry() else { return NONE }
+    defer e.wipe()
+    if !r.done() { return NONE }
+    let sealed: Result<Vec<u8>, vault.Error> = .Err(.Malformed)
+    let room = most(e)
+    let there = std.hot.try_with_box<vault.VaultPublic, bool>(h, |v| {
+        if out.len() >= room { sealed = try v.seal_entry(e) }
+        true
+    })
+    if there.is_none() { return mac.held.CLOSED }
+    if out.len() < room { return TOO_SMALL }
+    match sealed { .Ok(s) => good(s, mut out), .Err(x) => failed(x, mut out) }
+}
+
+/// The most an entry's record takes: its JSON as a text in JSON, where a quote
+/// and a backslash take two bytes.
+fn most(e: vault.entry.Entry) -> u64 {
+    let b = std.bytes.Bytes.with_capacity(6 * mac.wire.room_of(e) + 1024)
+    e.write_json(mut b)
+    let n = b.len()
+    b.zeroize()
+    5 + vault.seal3.OVERHEAD + 160 + 2 * n
+}
+
+const PARTIAL: [str; 2] = ["v3", "k"]
+
+/// `Partial`: what each of two devices sends to open the vault.
+fn read_partial(text: [u8], mut all: Vec<unlock.u384.PartialUnlock>, mut ks: [u8]) fails { key_shares.Error } {
+    let .Some(doc) = key_shares.sjson.Doc.parse(text, key_shares.sjson.Limits {}) else { fail .BadJson }
+    let m = key_shares.json.fields(doc.root(), PARTIAL, 1)?
+    let p = unlock.u384.partial_of(key_shares.json.must(m[0])?, 2)?
+    let k = key_shares.c256.scalar_of_json(key_shares.json.must(m[1])?, 2)?
+    defer k.wipe()
+    ks[0] = p.id
+    k.to_bytes(mut ks[1..33])
+    all.push(p)
+}
+
+/// `Vault.unlock`: a new `UnlockedVault`.
+@export("vb_mac_vault_unlock")
+pub fn vb_mac_vault_unlock(h: u64, public_shares: [u8], partials: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { Shamir } { vault_unlock_(h, public_shares, partials, mut out) }
+}
+
+@inline(never)
+fn vault_unlock_(h: u64, public_shares: [u8], partials: [u8], mut out: [u8]) -> i32 needs { vault.Up } {
+    let .Some(at) = mac.cosign.items(partials) else { return NONE }
+    if out.len() < ANY { return TOO_SMALL }
+    // At their full size, so that they leave no copy by growing.
+    let all: Vec<unlock.u384.PartialUnlock> = Vec.with_capacity(at.len())
+    let ks = std.Vec.zeroed_u8(33 * at.len())
+    defer ks.zeroize()
+    let public = try {
+        for i in 0..at.len() { read_partial(partials[at[i].0..at[i].1], mut all, mut ks[(33 * i)..(33 * i + 33)])? }
+        mac.cosign.public_of(public_shares)?
+    } catch { _ => return no_json(mut out) }
+    match std.hot.try_with_box<vault.VaultPublic, Result<vault.UnlockedVault, vault.Error>>(h, |v| try v.unlock(public, all, ks)) {
+        .Some(.Ok(u)) => mac.held.hold<vault.UnlockedVault>(move u, |move u| u.release(), mut out),
+        .Some(.Err(e)) => failed(e, mut out),
+        .None => mac.held.CLOSED,
+    }
+}
+
+/// `create_vault_unlocked`: a new `Vault` and a new `UnlockedVault`.
+@export("vb_mac_create_vault_unlocked")
+pub fn vb_mac_create_vault_unlocked(share: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { create_vault_unlocked_(share, mut out) }
+}
+
+@inline(never)
+fn create_vault_unlocked_(share: u64, mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    if out.len() < ANY { return TOO_SMALL }
+    let k = key_shares.p256.Scalar.zero()
+    defer k.wipe()
+    let dealt = std.hot.try_with_box<mac.key.Key, (bool, key_shares.c384.Public)>(share, |s| {
+        if s.has_dealt { k = s.dealt_k }
+        (s.has_dealt, s.share.public.group_public)
+    })
+    let .Some((has, group)) = dealt else { return mac.held.CLOSED }
+    if !has { return mac.key.refused(OTHER, "only the device that dealt k creates the vault", mut out) }
+    match move try vault.VaultPublic.create(group, k) {
+        .Err(e) => failed(e, mut out),
+        .Ok(o) => {
+            let m = Made { numbers: Vec.with_capacity(2), whole: true }
+            hold_opened(mut m, move o)
+            m.put(mut out)
+        },
+    }
+}
+
+/// `restore_unlock`: two new `KeyShare`s, a `Vault` and an `UnlockedVault`. `a`
+/// and `b` may be one object.
+@export("vb_mac_restore_unlock")
+pub fn vb_mac_restore_unlock(head: [u8], a: u64, b: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { Shamir, key_shares.System } { restore_unlock_(head, a, b, mut out) }
+}
+
+@inline(never)
+fn restore_unlock_(head: [u8], a: u64, b: u64, mut out: [u8]) -> i32 needs { vault.Up, key_shares.Vc } {
+    if out.len() < ANY { return TOO_SMALL }
+    let public = try { actlog.backup.backup_public(head)? } catch {
+        actlog.Error.NotBackup => return mac.key.refused(OTHER, "this file is not a Vulti backup", mut out),
+        actlog.Error.BackupVersion => return mac.key.refused(OTHER, "this backup is from a version of Vulti this one can't read", mut out),
+        actlog.Error.Malformed => return failed(.Malformed, mut out),
+        actlog.Error.Decrypt => return failed(.Decrypt, mut out),
+        actlog.Error.OtherVault => return failed(.OtherVault, mut out),
+    }
+    let group = try { key_shares.c384.decode(public.p3.b)? } catch { _ => return failed(.BadPoint, mut out) }
+    match move mac.emergency.pair_from(a, b, group) {
+        .None => mac.held.CLOSED,
+        .Some(.Err(e)) => mac.emergency.failed(e, mut out),
+        .Some(.Ok(p)) => restored(move p, public.wrapped_m, mut out),
+    }
+}
+
+fn restored(move p: emergency.Pair, wrapped_m: [u8], mut out: [u8]) -> i32 needs { vault.Up, key_shares.Vc } {
+    match move try vault.VaultPublic.restore(p.four, p.five, wrapped_m) {
+        .Err(e) => {
+            p.release()
+            failed(e, mut out)
+        },
+        .Ok(o) => {
+            let m = Made { numbers: Vec.with_capacity(4), whole: true }
+            (move p).each(|move s| m.add<mac.key.Key>(move mac.key.Key.of(move s), |move k| k.release()))
+            hold_opened(mut m, move o)
+            m.put(mut out)
+        },
+    }
+}
+
+// ------------------------------------------ what an open session does for co-signers
+
+/// `UnlockedVault.cosigner_pieces`. SECRET: u8 0 and a list of ids and pieces.
+@export("vb_mac_unlocked_vault_cosigner_pieces")
+pub fn vb_mac_unlocked_vault_cosigner_pieces(h: u64, entries: [u8], id: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    cosigner_pieces_(h, entries, id, mut out)
+}
+
+@inline(never)
+fn cosigner_pieces_(h: u64, entries: [u8], id: u64, mut out: [u8]) -> i32 {
+    if id > 255 { return NONE }
+    let r = mac.wire.In.new(entries)
+    let .Some(all) = r.entries() else { return NONE }
+    defer mac.wire.wipe_all(mut all)
+    if !r.done() { return NONE }
+    let made: Result<Vec<vault.CodePiece>, vault.Error> = .Err(.Malformed)
+    let there = std.hot.try_with_box<vault.UnlockedVault, bool>(h, |u| { made = try u.cosigner_pieces(all, id.to_u8()); true })
+    if there.is_none() { return mac.held.CLOSED }
+    match move made {
+        .Err(e) => failed(e, mut out),
+        .Ok(list) => {
+            let pieces = move list
+            defer for p in mut pieces { std.text.zeroize(mut p.code.secret) }
+            let room: u64 = 5
+            for p in pieces { room = room + 64 + p.id.len() + p.code.secret.len() + p.code.issuer.len() + p.code.account.len() }
+            let b = std.bytes.Bytes.with_capacity(room)
+            defer b.zeroize()
+            b.push_byte(OK)
+            b.push_u32_le(pieces.len().to_u32())
+            for p in pieces {
+                mac.wire.put_text(mut b, p.id)
+                mac.wire.put_totp(mut b, p.code)
+            }
+            mac.wire.put(b, mut out)
+        },
+    }
+}
+
+/// `cosign_proof`: the tag, with its length.
+@export("vb_mac_unlocked_vault_cosign_proof")
+pub fn vb_mac_unlocked_vault_cosign_proof(h: u64, request: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    if out.len() < 36 { return TOO_SMALL }
+    match std.hot.try_with_box<vault.UnlockedVault, [u8; 32]>(h, |u| u.cosign_proof(request)) {
+        .None => mac.held.CLOSED,
+        .Some(tag) => {
+            std.bytes.store_u32_le_slice(mut out, 0, 32)
+            let _ = std.slice.copy_bytes(mut out[4..36], tag)
+            36
+        },
+    }
+}
+
+@export("vb_mac_unlocked_vault_cosign_proof_ok")
+pub fn vb_mac_unlocked_vault_cosign_proof_ok(h: u64, request: [u8], proof: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    match std.hot.try_with_box<vault.UnlockedVault, bool>(h, |u| u.cosign_proof_ok(request, proof)) {
+        .None => mac.held.CLOSED,
+        .Some(ok) => mac.key.tag(if ok { 1 } else { 0 }, mut out),
+    }
+}

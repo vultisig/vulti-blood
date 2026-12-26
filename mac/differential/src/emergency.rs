@@ -21,7 +21,7 @@ fn unhex(s: &str) -> Vec<u8> { (0..s.len() / 2).map(|i| u8::from_str_radix(&s[2 
 fn some(r: &mut Rng, n: u64) -> Vec<u8> { (0..n).map(|_| r.next() as u8).collect() }
 
 /// A QR text as emergency.rs `seal_body` makes them, of any version, rounds and body.
-fn text(r: &mut Rng, version: u8, log2: u8, body: &[u8], passphrase: &str) -> String {
+pub fn text(r: &mut Rng, version: u8, log2: u8, body: &[u8], passphrase: &str) -> String {
     let mac = <hmac::Hmac<sha2::Sha256> as hmac::KeyInit>::new_from_slice(passphrase.trim().as_bytes()).unwrap();
     let random = some(r, 28);
     let once = |parts: &[&[u8]]| -> [u8; 32] { let mut m = mac.clone(); parts.iter().for_each(|p| m.update(p)); m.finalize().into_bytes().into() };
@@ -37,7 +37,7 @@ fn json(k: &KeyShare) -> Value { serde_json::from_slice(&k.to_bytes().unwrap()).
 fn blob(v: &Value) -> Vec<u8> { serde_json::to_vec(v).unwrap() }
 
 /// emergency.rs `body_of`.
-fn body(k: &KeyShare) -> Vec<u8> {
+pub fn body(k: &KeyShare) -> Vec<u8> {
     let v = &json(k)["v3"];
     let of = |v: &Value| v.as_str().map(unhex).unwrap_or_else(|| v.as_array().map_or(vec![0; 32], |a| a.iter().map(|x| x.as_u64().unwrap() as u8).collect()));
     [&k.epoch().to_be_bytes()[..], &of(&v["secret"]), &of(&v["pq"]), &of(&v["sign"]["secret"])].concat()
@@ -84,7 +84,7 @@ fn sealing(which: u64, at: u8, k: &KeyShare, spare: &[u8], epoch: u32, p: &str, 
 }
 
 /// Opened by both, and what an opened key says of itself.
-fn open(at: u8, t: &str, p: &str) -> Option<Arc<EmergencyKey>> {
+pub fn open(at: u8, t: &str, p: &str) -> Option<Arc<EmergencyKey>> {
     let got = EmergencyKey::open(t.into(), p.into());
     let answer = match &got { Ok(_) => makes(at), Err(_) => or_error(EmergencyKey::open(t.into(), p.into()).map(|_| ()), |f, _| f) };
     case("emergency_key_open", &[t.as_bytes(), p.as_bytes()], &[], answer);
@@ -107,13 +107,13 @@ fn share_for(at: u8, k: &EmergencyKey, own_at: u8, own: &KeyShare, new: u8) {
 
 fn picture(at: u8, p: &HiddenPicture) { case("hidden_picture_bytes", &[], &[object(at)], Some(F::default().b(&p.bytes()).0)); }
 
-fn picture_of(at: u8, b: &[u8]) -> Option<Arc<HiddenPicture>> {
+pub fn picture_of(at: u8, b: &[u8]) -> Option<Arc<HiddenPicture>> {
     let p = HiddenPicture::from_bytes(b.to_vec());
     case("hidden_picture_from_bytes", &[b], &[], match &p { Ok(_) => makes(at), Err(_) => or_error(HiddenPicture::from_bytes(b.to_vec()).map(|_| ()), |f, _| f) });
     p.ok()
 }
 
-fn seal(at: u8, p: &HiddenPicture, share_at: u8, k: &KeyShare) -> Option<Vec<u8>> {
+pub fn seal(at: u8, p: &HiddenPicture, share_at: u8, k: &KeyShare) -> Option<Vec<u8>> {
     fresh();
     let got = p.seal(k);
     let b = got.as_ref().ok().cloned();
@@ -159,14 +159,14 @@ fn odd(r: &mut Rng, mut b: Vec<u8>) -> Vec<u8> {
     b
 }
 
-fn hide(at: u8, p: &HiddenPicture, rgba: &[u8], w: u32, h: u32) -> Option<MarkedPicture> {
+pub fn hide(at: u8, p: &HiddenPicture, rgba: &[u8], w: u32, h: u32) -> Option<MarkedPicture> {
     let mut made = None;
     let answer = or_error(p.hide(rgba.to_vec(), w, h).map(|m| made.insert(m)), |f, m| f.b(&m.rgba).u32(m.width).u32(m.height));
     case("hidden_picture_hide", &[rgba], &[object(at), w as u64, h as u64], answer);
     made
 }
 
-fn find(at: u8, rgba: &[u8], w: u32, h: u32) -> Option<Arc<EmergencyKey>> {
+pub fn find(at: u8, rgba: &[u8], w: u32, h: u32) -> Option<Arc<EmergencyKey>> {
     let k = EmergencyKey::from_picture(rgba.to_vec(), w, h);
     let answer = match &k { Ok(_) => makes(at), Err(_) => or_error(EmergencyKey::from_picture(rgba.to_vec(), w, h).map(|_| ()), |f, _| f) };
     case("emergency_key_from_picture", &[rgba], &[w as u64, h as u64], answer);

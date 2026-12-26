@@ -14,8 +14,8 @@ from pathlib import Path
 here = Path(__file__).resolve().parent
 BY_HAND = "passwordHealth breachPrefixes pendingPassword usageLine idFromText planPasswordImport planImportRows openEnrollPart".split()
 # A call whose device-key callback is outside has two halves, xBegin and xFinish: openEnrollPart, by hand.
-# Methods of an object: BloodObjects.swift has its class.
-OBJECTS = "loginImport keyShare setupSession reshareSession sshShare sshSignSession hiddenPicture emergencyKey".split()
+# Methods of an object: BloodObjects.swift or BloodKeys.swift has its class; Vault and UnlockedVault have none yet.
+OBJECTS = "loginImport keyShare setupSession reshareSession sshShare sshSignSession hiddenPicture emergencyKey vault unlockedVault".split()
 SKIP = ["interfaceVersion", "objectEnd"]
 # Types that differ on purpose: BloodCore.swift converts them.
 FIELDS_DIFFER = {("Item", "fields"): ("[ItemField]", "[String: String]")}

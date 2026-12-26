@@ -48,7 +48,7 @@ pub fn Opened.release(move o: Opened) {
 }
 
 /// What vulti-ffi's `VultiError` is for an error of the port, with error.rs's words.
-fn failed(e: emergency.Error, mut out: [u8]) -> i32 {
+pub fn failed(e: emergency.Error, mut out: [u8]) -> i32 {
     match e {
         .BadDeviceId => mac.key.refused(OTHER, "device id must be non-zero and unique", mut out),
         .BadPassphrase => mac.key.refused(OTHER, "the passphrase is too short", mut out),
@@ -427,4 +427,37 @@ fn emergency_key_share_for_(h: u64, own: u64, mut out: [u8]) -> i32 {
     })
     let len = n ?? mac.held.CLOSED
     if len <= 0 { len } else { mac.wire.put(b[0..len.to_u64()], mut out) }
+}
+
+// -------------------------------------------------------------- a restore
+
+/// The two keys of a one-device vault as its shares 4 and 5, from the two
+/// `EmergencyKey`s in either order.
+fn pair_of(a: Opened, b: Opened, group: key_shares.c384.Public) -> emergency.Pair fails { emergency.Error } {
+    match a {
+        .Share { key: x } => match b {
+            .Share { key: y } => emergency.restore_pair(x, y, group)?,
+            .Hidden { key: h } => with_spare(x, h, group)?,
+        },
+        .Hidden { key: h } => match b {
+            .Share { key: y } => with_spare(y, h, group)?,
+            .Hidden { .. } => { fail .NotAPair },
+        },
+    }
+}
+
+/// A hidden picture opens share 5, which the code carries sealed.
+fn with_spare(code: emergency.OpenedKey, picture: emergency.HiddenKey, group: key_shares.c384.Public) -> emergency.Pair fails { emergency.Error } {
+    let spare = picture.spare_from(code)?
+    defer spare.release()
+    emergency.restore_pair(code, spare, group)?
+}
+
+/// `pair_of` the objects `a` and `b`, which may be one.
+pub fn pair_from(a: u64, b: u64, group: key_shares.c384.Public) -> Option<Result<emergency.Pair, emergency.Error>> {
+    if a == b { return std.hot.try_with_box<Opened, Result<emergency.Pair, emergency.Error>>(a, |x| try pair_of(x, x, group)) }
+    let both = std.hot.try_with_box<Opened, Option<Result<emergency.Pair, emergency.Error>>>(a, |x| {
+        std.hot.try_with_box<Opened, Result<emergency.Pair, emergency.Error>>(b, |y| try pair_of(x, y, group))
+    })
+    match move both { .Some(p) => move p, .None => .None }
 }
