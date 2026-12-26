@@ -11,11 +11,12 @@
 # commit, not from the working tree, and never changed; their seams are left out. --edit changes a file of the copy
 # (genpass/genpass.blood ...) and --patch, once or more, applies an offer: for the tests alone.
 # --dirty takes the ports from the working tree: for work on them, never for a result.
-# On macOS: MACOSX_DEPLOYMENT_TARGET, 14.0 unless set. Never run there.
+# On macOS: MACOSX_DEPLOYMENT_TARGET, 14.4 unless set: Blood takes no lower one and builds for 15.0 without a word. Never run there.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=${VB_ROOT:-$(cd "$here/../.." && pwd)}
-export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
-export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-14.0}
+# The caller's Blood first: the fork's env.sh puts it there.
+export PATH="$PATH:$HOME/.blood/bin" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-14.4}
 modules="genpass totp usage health psl sites item idscan list_model password_import login_page
     shares seal unlock cosign emergency sshroot code_import csv picture_key vault sync actlog behind quick pairing passkey share device" out=$root/target/mac target= edit= file= patch= dirty=
 while [ $# -gt 0 ]; do case $1 in
@@ -27,8 +28,10 @@ while [ $# -gt 0 ]; do case $1 in
     -o) out=$2; shift 2 ;;
     *) echo "build: what is $1?" >&2; exit 2 ;;
 esac; done
-# What all results here are of. VB_BLOOD=0.0.23 (or what `blood --version` says) for another, such as the fork: then run the tests on it.
-case "$(blood --version)" in "blood ${VB_BLOOD:-0.0.22}"[\ -]*) ;; *) echo "build: needs blood ${VB_BLOOD:-0.0.22}, or VB_BLOOD=<its version>" >&2; exit 1 ;; esac
+# All results so far are of 0.0.22; the first Mac build uses the fork (vulti/all-0.0.23, reports/fork/build-macos.md), which calls itself 0.0.23
+# as stock does: only the hash tells them apart, so it is printed. VB_BLOOD=<version> for another.
+case "$(blood --version)" in "blood ${VB_BLOOD:-0.0.22}"[\ -]*|"blood ${VB_BLOOD:-0.0.23}"[\ -]*) echo "build: $(command -v blood), $(blood --version)" ;;
+    *) echo "build: needs blood 0.0.22 or 0.0.23, or VB_BLOOD=<its version>; this is $(blood --version)" >&2; exit 1 ;; esac
 files="blob/blob blob/cryp xchacha/xchacha
     vaults/vaults vaults/text vaults/tables vaults/cryp vaults/base32"
 mkdir -p "$out"; out=$(cd "$out" && pwd)

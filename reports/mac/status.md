@@ -10,9 +10,10 @@
 **Take now:** `mac/swift/drop-in.sh <a worktree of vulti at 3f6bfc16>`, then build with `ARCHS=arm64 VULTI_RUST=YES`. The script says at its top what it changes. Compile errors in `mac/swift/App/Core.swift` or `App/binding.py` are the likely ones: mend them
 there, not in `DropIn/`, and run `mac/swift/generate.sh`; or send me the errors. Calls that are not in Blood yet compile, and stop the app with their name when made (`blood: not here yet: ...`): the table below.
 
-- **Another Blood than 0.0.22** (the fork): `VB_BLOOD=<what blood --version says> mac/swift/drop-in.sh ...`. All results here are of 0.0.22. Run first: `cc -I<out> mac/blood-ffi/test.c <out>/libvulti_blood.a -o t`, with cases made on Linux or by
+- **The fork** is taken as it is: `. fork/env.sh`, then the script; it prints which Blood it uses. macOS 14.4 is set for the library and the app. All results here are of 0.0.22. Run first: `cc -I<out> mac/blood-ffi/test.c <out>/libvulti_blood.a -o t`, with cases made on Linux or by
   `mac/differential` (Rust, offline: `cargo build --release --locked`); it prints counts only.
 - **`VULTI_RUST=YES` matters for all three measurements:** in Release it is NO, and the app then answers sites, the list and imports with Swift code of its own. The size baseline was taken with NO.
+- **The app's own identity** (`handoff/mac/APP-IDENTITY.md`) is the private branch's: the script changes none of it, and ends with the lines that still name the real app. While there are any, do not launch.
 - **iroh: nothing to stub.** All its Swift is behind `#if canImport(CVultiNet)`; the script removes the library and its folders from `project.yml` and the Xcode project. What the app loses: dialing by both ways at once (tailcat alone remains), the `vn` part
   in the addresses it gives out (one inside another device's address is passed over), Settings' toggle and counts of the trial. A device that is reached by iroh alone is not reached.
 - **Not built:** Intel, iPhone, Watch. The other Mac targets that link the core (`VultiMacAutoFill`, `VultiHarness`) use the same two files.
