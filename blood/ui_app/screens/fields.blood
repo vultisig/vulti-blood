@@ -1,10 +1,10 @@
-// The fields. A plain one is `ui`'s own; a secret one, and the notes, are the
-// stand-in of core/typed.blood: a box that takes keys itself.
+// The fields. A secret one is `ui`'s secure field; the notes, and an item's fields
+// that show what is in them, are the stand-in of core/typed.blood: a box that takes keys itself.
 namespace app
 
-/// A secret field, or notes (`lines`). It says its name and, when it is hidden,
-/// only how much is in it (`masks`): never the text, which would stay in `ui`'s
-/// accessibility buffers. Shown by the eye, it is drawn, and so in `ui`'s text buffers.
+/// A secret field, a field that shows what is in it (`masks` false), or notes (`lines`).
+/// The secure field tells a screen reader dots alone, and its messages carry dots. Shown by the eye,
+/// the text is laid over the dots, character by character, by the toolkit (`secret_text`).
 fn secret(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, sign: str, h: f32, lines: bool, masks: bool, c: app.look.Ink) {
     let t = s.typed[at]
     let open = lines || !masks || t.shown
@@ -15,6 +15,19 @@ fn secret(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, sign: str, h: f32, 
     v.row("t$at", ui.Box { style: st, h: if lines { ui.Sizing.Hug } else { ui.Sizing.Fixed { pt: h } }, min_h: h, gap: 10.0, align: if lines { ui.Align.Start } else { ui.Align.Center } }) { mut v =>
         if !sign.is_empty() { app.look.symbol(mut v, "sign", sign, 15.0, c.soft) }
         let pt = if h > 50.0 && !lines { 15.0 } else { app.look.BODY }
+        if s.secure_now(at) && masks && !lines {
+            if t.cell is .Some(cell) {
+                let face = ui.Font.sized(pt, ui.FACE_MONO)
+                let clear = t.shown
+                let inner = v.style(ui.Style { color: .Some(if clear { ui.Color.clear() } else { c.text }), font: face })
+                v.stack("both", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                    v.secret_field("in", prompt, cell, ui.FieldSpec { style: inner }) { move change => .Secret { at, change: move change } }
+                    if clear && !cell.is_empty() { v.secret_text("seen", prompt, cell, ui.SecretTextSpec { style: v.style(ui.Style { color: .Some(c.text) }), font: face }) }
+                }
+            }
+            app.look.icon(mut v, "eye", s.t(if t.shown { "Hide" } else if h > 50.0 { "Show" } else { "Reveal" }), if t.shown { "eye.slash" } else { "eye" }, c.soft, .Eye { at })
+            return
+        }
         if t.is_empty() {
             app.look.say(mut v, "prompt", prompt, pt, ui.FACE_REGULAR, c.soft)
         } else if open {
@@ -32,21 +45,23 @@ fn secret(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, sign: str, h: f32, 
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         if masks && !lines { app.look.icon(mut v, "eye", s.t(if t.shown { "Hide" } else if h > 50.0 { "Show" } else { "Reveal" }), if t.shown { "eye.slash" } else { "eye" }, c.soft, .Eye { at }) }
     }
+    let secure = s.secure_now(at) && masks && !lines
     v.on_input { move e =>
         match move e.kind {
-            .Text { text } => ui.Reply.Send(.Type { at, text: text.clone() })
-            .Key { key, .. } => match key {
+            .Text { text } => if secure { ui.Reply.Pass } else { ui.Reply.Send(.Type { at, text: text.clone() }) }
+            .Key { key: .Enter, .. } => ui.Reply.Send(.Next { at })
+            .Key { key, .. } => if secure { ui.Reply.Pass } else { match key {
                 .Space => if e.mods.cmd || e.mods.ctrl { ui.Reply.Pass } else { ui.Reply.Send(.Type { at, text: " " }) }
                 .Backspace => ui.Reply.Send(.Erase { at })
                 .Enter => ui.Reply.Send(.Next { at })
                 .Char { ch: 97 } => if e.mods.cmd { ui.Reply.Send(.All { at }) } else { ui.Reply.Pass }
                 _ => ui.Reply.Pass
-            }
-            .Down { button: .Left, .. } => ui.Reply.Take
+            } }
+            .Down { button: .Left, .. } => if secure { ui.Reply.Pass } else { ui.Reply.Take }
             _ => ui.Reply.Pass
         }
     }
-    v.describe(0, prompt)
+    if !secure { v.describe(0, prompt) }
 }
 
 /// A plain field, in a form.

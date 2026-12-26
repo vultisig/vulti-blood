@@ -8,7 +8,8 @@ from=$(cd "$1" && pwd); mkdir -p "$2"; to=$(cd "$2" && pwd)
 case $(blood --version) in *0.0.23*) ;; *) echo "broken: Blood 0.0.23 is needed" >&2; exit 2;; esac
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 cat > "$to/list" <<'L'
-the secret field tells its text~app/screens/fields.blood~s/v.describe(0, prompt)/v.describe(0, t.text())/~add a vault
+the secret field is a plain box~app/screens/fields.blood~s/if s.secure_now(at) \&\& masks \&\& !lines {/if false {/~a login's page
+a hidden value stays in its store~app/state.blood~s/{ s.reveal = ""; if s.seen is .Some(cell) { cell.clear() } }/{ s.reveal = "" }/~a login's page
 a password is shown unasked~app/screens/entry.blood~s/let masked = hidden \&\& s.reveal != key/let masked = false/~a login's page
 the row tells the password~app/screens/list.blood~s/let said = "$one, $two"$/let said = "$one, ${e.password}"/~the list: recent
 two different names are taken~app/state.blood~s/(!create || s.names_same())/true/~add a vault
@@ -41,7 +42,7 @@ n=0
 while IFS= read -r line; do echo "$line" >> "$to/part$((n % 3))"; n=$((n + 1)); done < "$to/list"
 one() {
     k=$1; ws=$to/ws$k; rm -rf "$ws"; mkdir -p "$ws"
-    cp -R "$from/pkg" "$from/app" "$from/workspace.blood" "$ws/"
+    cp -R "$from/pkg" "$from/app" "$from/shell" "$from/workspace.blood" "$ws/"
     while IFS='~' read -r what file how test; do
         cp "$ws/$file" "$to/keep$k"
         sed "$how" "$to/keep$k" > "$ws/$file"

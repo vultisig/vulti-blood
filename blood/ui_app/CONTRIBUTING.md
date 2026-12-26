@@ -36,7 +36,8 @@ Your group's file has one enum for each: `State`, `Msg`, `Page`, `Sheet`, `Scree
 | **Device or core** | a case in `Do`, done in `work`. Ask: `s.todo.push(.Items { work: .Yours })` |
 | **Slow work** | a case in `Job` and one in `Answer`: `run`, `land`, `drop_answer`. Start: `s.start(.Vault, .Items { job: .Yours })` |
 | **Text** | `s.t("...")`, `s.words.with("... {0}", [..])`, `s.words.count(n, "{0} ...", [])`, with the English the Swift gives `tr`. `words.py <vulti clone>` finds one that no table has |
-| **Secret field** | `secret(s, mut v, at, ...)`; its text is `s.typed[at]`. The numbers from `ITEM` on are a sheet's own |
+| **Secret field** | `secret(s, mut v, at, ...)`, the toolkit's secure field; its text is `s.typed[at]` (`text()` is a copy: wipe it). The numbers from `ITEM` on are a sheet's own |
+| **A secret value** | `copy_row(...)`: masked, Reveal, Copy. Its text comes from `App.value` by the row's key, and is drawn from and copied out of the toolkit's store. Never `Board` for a secret |
 | **Entry changed** | `s.open.save(entry, s.now)?`, then `s.fill()`; `filled` is called in each group |
 
 **A job**
@@ -70,12 +71,14 @@ Your group's file has one enum for each: `State`, `Msg`, `Page`, `Sheet`, `Scree
 ## Screen readers
 
 - Everything that can be pressed has a name; what only decorates is `v.decorative()`. A row says its content in one text, never a secret.
-- On `vulti/ui-all` a list answers `InputKind.RevealRow { row }` with `list.reveal(row)`, and there are roles for links, check boxes, tabs, menus and secure fields. This app still builds on upstream 0.0.23, without them; the move is A's, and will be announced.
+- A list answers `InputKind.RevealRow { row }` with `list.reveal(row)`, and there are roles for links, check boxes, tabs and menus, once `vulti/ui-a11y` is merged into `vulti/ui-all`. It is not yet; A takes it up then.
 
 ## Tests, before each push
 
 ```sh
-. <env of Blood 0.0.23>; export BLOOD_SRC=<upstream at v0.0.23>
+# once: the toolkit with our gaps closed, and its std, built by the stock 0.0.23 compiler (40 s)
+git clone --depth 1 -b vulti/ui-all https://github.com/vultisig/blood <src>; (cd <src> && blood build --std-store <std>)
+. <env of Blood 0.0.23>; export BLOOD_SRC=<src> BLOOD_STD_STORE=<std>
 blood/ui_app/workspace.sh $W                      # once, and after a change of the core
 (cd $W && blood check app && blood build app.main --release -o $OUT)
 blood/ui_app/test.sh $W                           # every test

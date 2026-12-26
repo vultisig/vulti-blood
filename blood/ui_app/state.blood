@@ -2,10 +2,11 @@
 // EmergencyModel.swift for the first vault's path. Nothing here reads a file, a
 // key or a clock: what needs the device is put on `todo`, and work.blood does it.
 //
-// STAND-IN for a trap's clean-up: in a program that is all Blood a trap ends the
+// A trap: in a program that is all Blood a trap ends the
 // process and no `defer` runs. So no message here indexes with a number that
 // came from outside without looking first (`App.row`, `App.entry`), and what is
-// secret outside this process (the clipboard) is `app.device.Board`'s to clear.
+// secret outside this process (the clipboard) is cleared by the toolkit's guard,
+// which outlives it.
 namespace app
 
 /// `AppModel.Screen`, those the first vault's path meets.
@@ -129,6 +130,8 @@ pub enum Msg {
     // Fields.
     Type { at: u64, text: str }
     Erase { at: u64 }
+    /// What `ui`'s secure field says of an edit: dots alone, the text is in its store.
+    Secret { at: u64, change: ui.FieldChange }
     All { at: u64 }
     Eye { at: u64 }
     Next { at: u64 }
@@ -209,7 +212,8 @@ pub enum Do {
     Retire { id: str, on: bool }
     Delete { id: str }
     DeleteVault
-    Copy { id: str, key: str }
+    /// What is no secret: a user name, a found login's notes.
+    CopyPlain { text: str }
     Generate
     AddKey
     OpenSite { id: str }
@@ -220,7 +224,6 @@ pub enum Do {
     AddDevice
     ShowCode
     SavedElsewhere
-    CopyFound { key: str }
     Items { work: app.items.Do }
     Sharing { work: app.sharing.Do }
     System { work: app.system.Do }
@@ -280,6 +283,11 @@ pub struct App {
     /// The version of the vault the quick store is of.
     quick_of: u64 = 0
 
+    /// The store of every secret field, and of the last secret that was copied.
+    secrets: ui.Secrets = ui.Secrets.new()
+    clip: Option<ui.SecretText> = .None
+    /// The value whose Reveal is on.
+    seen: Option<ui.SecretText> = .None
     typed: Vec<app.typed.Typed> = []
     fields: Vec<ui.TextField> = []
 
@@ -330,7 +338,9 @@ fn no_list() -> ui.VList { ui.VList.from(1, 0, [], [], 100.0, 0.0) }
 
 pub fn App.new(move words: app.words.Words) -> App {
     let s = App { words: move words, open: app.session.Open.none(), alone: app.keys.Alone.none(), flow: Flow.new(), list: no_list() }
-    for _ in 0..TYPED { s.typed.push(app.typed.Typed.new()) }
+    for at in 0..TYPED { s.typed.push(if at == NOTES { app.typed.Typed.new() } else { app.typed.Typed.secret(s.secrets) }) }
+    s.clip = .Some(s.secrets.text())
+    s.seen = .Some(s.secrets.text())
     for _ in 0..FIELDS { s.fields.push(ui.TextField {}) }
     s
 }
@@ -371,6 +381,7 @@ pub fn App.drop_found(mut s: App) {
     if move std.mem.replace(mut s.got, .None) is .Some(all) { let x = move all; app.quick.wipe(mut x) }
     s.asked = ""
     s.picked = .None
+    s.hide()
 }
 
 pub fn App.drop_picture(mut s: App) {
@@ -405,7 +416,7 @@ pub fn App.close(mut s: App) {
     s.sort = list_model.NAME
     s.kind = list_model.ALL
     s.flat = app.listing.FLAT_FIRST
-    s.reveal = ""
+    s.hide()
     s.copied = ""
     s.health = .None
     s.error = ""
@@ -588,11 +599,25 @@ pub fn code_now(t: vault.entry.Totp, now: u64) -> Option<Code> {
 /// Where a secret field lies: every page and every sheet has its fields in one place.
 pub fn App.field_id(s: App, at: u64) -> ui.Id {
     let from = if s.sheet == .None { ui.key("root").child("page").child("fields") } else { ui.key("root").child("sheet").child("panel").child("rows") }
-    from.child("t$at")
+    let f = from.child("t$at")
+    if at < TYPED && s.secure_now(at) { f.child("both").child("in") } else { f }
+}
+
+/// Whether the field is drawn as `ui`'s secure one: all but the notes, and an
+/// item's fields that show what is in them.
+pub fn App.secure_now(s: App, at: u64) -> bool {
+    if s.typed[at].cell.is_none() { return false }
+    if at < ITEM { return true }
+    let .Item { kind, .. } = s.sheet else { return true }
+    let kinds = item.KINDS
+    if item.kind(kinds, kind) is .Some(k) { if at - ITEM < k.fields.len() { return k.fields[at - ITEM].secret } }
+    true
 }
 
 /// Seconds the copy mark stays.
 const COPIED_FOR: i64 = 2
+/// Milliseconds a copied secret stays on the clipboard (Clipboard.swift:26).
+const SECRET_FOR: u64 = 60000
 
 pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     match move msg {
@@ -608,8 +633,8 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Submit => submit(mut s, mut c),
         .Done => { s.stop(); s.fields[GET] = ui.TextField {}; s.rest() }
         .Get => { if s.screen == .Locked && s.has_main && s.got.is_none() && !s.fields[GET].value.trim().is_empty() { s.todo.push(.Get) } }
-        .Pick { n } => { s.reveal = ""; s.picked = .Some(n) }
-        .NotPicked => { s.reveal = ""; s.picked = .None }
+        .Pick { n } => { s.hide(); s.picked = .Some(n) }
+        .NotPicked => { s.hide(); s.picked = .None }
         .AddDevice => if s.open.there() && s.key_share != 0 && !s.flow.on() { s.path = []; s.todo.push(.AddDevice) },
         .SavedElsewhere => if s.step == .Setup { s.todo.push(.SavedElsewhere) },
         .Back => { s.devices = 0; s.typed[AGAIN].wipe() }
@@ -633,6 +658,7 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             let t = text
             std.text.zeroize(mut t)
         }
+        .Secret { at, change } => if at < TYPED { if s.typed[at].cell is .Some(cell) { let _ = cell.apply_change(change) } },
         .Erase { at } => if at < TYPED { s.typed[at].back() },
         .All { at } => if at < TYPED { s.typed[at].all = true },
         .Eye { at } => if at < TYPED { s.typed[at].shown = !s.typed[at].shown; c.focus(s.field_id(at)) },
@@ -657,7 +683,7 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Open { id } => {
             if s.entry(id).is_none() { return }
             s.open.note_used(id, s.now)
-            s.reveal = ""
+            s.hide()
             s.path.push(.Entry { id })
             s.fill()
         }
@@ -695,13 +721,24 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         }
         .Cancel => cancel(mut s),
 
-        .Reveal { key } => s.reveal = if s.reveal == key { "" } else { key },
+        .Reveal { key } => {
+            let hide = s.reveal == key
+            s.hide()
+            if hide { return }
+            // The page's entry, or the login that Get found.
+            let t = if s.open.there() { if s.page_entry() is .Some(i) { s.value(s.open.contents.entries[i], key) } else { "" } } else { s.found_value(key) }
+            defer std.text.zeroize(mut t)
+            if s.seen is .Some(cell) { if cell.set(t) { s.reveal = key } }
+        }
         .Copy { id, key } => {
-            if id.is_empty() { s.todo.push(.CopyFound { key: key.clone() }) }
+            let t = if id.is_empty() { s.found_value(key) } else if s.entry(id) is .Some(i) { s.value(s.open.contents.entries[i], key) } else { "" }
+            defer std.text.zeroize(mut t)
+            if t.is_empty() { return }
+            if key == "username" || key == "site" || (id.is_empty() && key == "notes") { s.todo.push(.CopyPlain { text: t.clone() }) }
+            else if s.clip is .Some(clip) { if !clip.set(t) { return }; c.copy_secret(clip, SECRET_FOR) }
             s.copied = "$id/$key"
             s.copies += 1
             c.after(std.time.Duration { ns: COPIED_FOR * 1000000000 }, .CopiedOver { n: s.copies })
-            if !id.is_empty() { s.todo.push(.Copy { id, key }) }
         }
         .CopiedOver { n } => if n == s.copies { s.copied = "" },
         .Retire { on } => { if s.page_entry() is .Some(i) { s.todo.push(.Retire { id: s.open.contents.entries[i].id.clone(), on }); if on { s.up() } } }
@@ -729,9 +766,12 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
 
 pub fn search_id() -> ui.Id { ui.key("root").child("list").child("bar").child("q") }
 
+/// Nothing is revealed any more.
+pub fn App.hide(mut s: App) { s.reveal = ""; if s.seen is .Some(cell) { cell.clear() } }
+
 fn App.up(mut s: App) {
     if !s.path.is_empty() { s.path.truncate(s.path.len() - 1) }
-    s.reveal = ""
+    s.hide()
 }
 
 fn cancel(mut s: App) {

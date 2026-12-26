@@ -1,6 +1,6 @@
 #!/bin/sh
 # A workspace of the app, upstream's `ui` and the Blood core, side by side.
-#   BLOOD_SRC=<clone of github.com/anomalyco/blood at v0.0.23> workspace.sh <folder> [patch ...]
+#   BLOOD_SRC=<clone of github.com/vultisig/blood, branch vulti/ui-all> workspace.sh <folder> [patch ...]
 # <folder>/app is one package: the core as mac/blood-ffi/build.sh puts it together
 # (gather.py), its functions (mac/blood-ffi/*.blood, called here as Blood, with no C
 # between), and this folder's screens. The core comes from the commit VB_REV (default
@@ -8,14 +8,15 @@
 # with -p1, is for the broken copies of the tests alone. Nothing is downloaded.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-: "${BLOOD_SRC:?a clone of upstream at v0.0.23}"
+: "${BLOOD_SRC:?a clone of vultisig/blood at vulti/ui-all}"
+: "${BLOOD_STD_STORE:?the store of its own std: blood build --std-store <folder>, in BLOOD_SRC}"
 to=${1:?the folder to make}; shift
 root=$(git -C "$here" rev-parse --show-toplevel)
 rev=$(git -C "$root" rev-parse "${VB_REV:-HEAD}")
 mkdir -p "$to"; to=$(cd "$to" && pwd)
 rm -rf "$to/pkg" "$to/app" "$to/ports" "$to/shell"
 mkdir -p "$to/ports" "$to/app/mac"
-git -C "$BLOOD_SRC" archive v0.0.23 pkg/abi pkg/ui pkg/verify pkg/image pkg/objc | tar -xf - -C "$to"
+git -C "$BLOOD_SRC" archive "${UI_REV:-HEAD}" pkg/abi pkg/ui pkg/verify pkg/image pkg/objc | tar -xf - -C "$to"
 # The same ports as mac/blood-ffi/build.sh.
 modules="genpass totp usage health psl sites item idscan list_model password_import login_page
     shares seal unlock cosign emergency sshroot code_import csv picture_key vault sync actlog behind quick pairing passkey share device"

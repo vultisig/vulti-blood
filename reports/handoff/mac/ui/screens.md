@@ -11,7 +11,8 @@ talks to no network: two devices talk through a folder. Never point it at the re
 Blood 0.0.23 and upstream's source at v0.0.23, both as for the library (`env.sh` of probe 3); nothing is downloaded. Before each build, `scripts/check-clones.py` as usual.
 
 ```sh
-export BLOOD_SRC=<clone of github.com/anomalyco/blood at v0.0.23>
+# the toolkit: a clone of github.com/vultisig/blood, branch vulti/ui-all, and its std: blood build --std-store <std>
+export BLOOD_SRC=<clone> BLOOD_STD_STORE=<std>
 W=<scratch>/app
 blood/ui_app/workspace.sh $W
 cd $W && blood check app && blood build app.main --release -o <scratch>/vulti-ui

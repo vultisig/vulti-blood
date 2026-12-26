@@ -1,12 +1,14 @@
-// STAND-IN for the `secure` session's field: what is typed into a secret field,
-// in a buffer that is wiped. It is a plain one: text at the end, backspace, all
-// of it replaced after select-all; no caret, no selection, no input method.
-// `ui` hands typed text over in texts of its own (`InputEvent`, `Msg`), which
-// this app cannot wipe; and there is no secure keyboard input. Both are that
-// session's to give. The screens use `Typed` and `app.look.secret` alone.
+// What is typed into a secret field, and into the notes.
+//
+// A secret one lies in the toolkit's store (`ui.SecretText`): one block that never moves, wiped at
+// a lock and by a trap, and `ui`'s own secure field edits it. It is the drawing thread's: a job
+// gets a text of its own (`text`). The notes are longer than such a block and need several lines:
+// STAND-IN, a buffer that only takes text at its end.
 namespace app.typed
 
 pub struct Typed {
+    /// The toolkit's, but for the notes.
+    cell: Option<ui.SecretText> = .None
     priv b: Vec<u8> = []
     /// The eye is open.
     shown: bool = false
@@ -15,27 +17,47 @@ pub struct Typed {
 }
 
 pub fn Typed.new() -> Typed { Typed {} }
+pub fn Typed.secret(store: ui.Secrets) -> Typed { Typed { cell: .Some(store.text()) } }
 
 const LEAST: u64 = 256
 
-pub fn Typed.is_empty(t: Typed) -> bool { t.b.is_empty() }
+pub fn Typed.is_empty(t: Typed) -> bool { if t.cell is .Some(c) { c.is_empty() } else { t.b.is_empty() } }
 /// Characters.
 pub fn Typed.count(t: Typed) -> u64 {
+    if t.cell is .Some(c) { return c.count() }
     let n: u64 = 0
     for c in t.b { if c & 0xC0 != 0x80 { n += 1 } }
     n
 }
 
 pub fn Typed.wipe(mut t: Typed) {
+    if t.cell is .Some(c) { c.clear() }
     t.b.zeroize()
-    t = Typed {}
+    t = Typed { cell: t.cell }
 }
 
-/// A copy: the caller wipes it.
-/// In a block of its own, however short: a short text would stay behind at each move.
-pub fn Typed.text(t: Typed) -> str { vault.text.own(std.text.from_utf8_slice(t.b) ?? "") }
+/// A copy, in a block of its own however short: a short text would stay behind at
+/// each move. The caller wipes it.
+pub fn Typed.text(t: Typed) -> str {
+    if t.cell is .Some(c) { return c.with_bytes(|b: [u8]| -> str { vault.text.own(std.text.from_utf8_slice(b) ?? "") }) ?? "" }
+    vault.text.own(std.text.from_utf8_slice(t.b) ?? "")
+}
+
+/// A field that shows what is in it (an item's holder) still edits at the end alone.
+fn Typed.put(mut t: Typed, c: ui.SecretText, move text: str) {
+    let x = move text
+    let _ = c.set(x)
+    std.text.zeroize(mut x)
+    t.all = false
+}
 
 pub fn Typed.push(mut t: Typed, text: str) {
+    if t.cell is .Some(c) {
+        let was = if t.all { "" } else { t.text() }
+        defer std.text.zeroize(mut was)
+        t.put(c, vault.text.own("$was$text"))
+        return
+    }
     if t.all { t.clear() }
     let add: [u8] = text
     if t.b.len() + add.len() > t.b.cap() || t.b.cap() == 0 {
@@ -49,6 +71,7 @@ pub fn Typed.push(mut t: Typed, text: str) {
 }
 
 pub fn Typed.clear(mut t: Typed) {
+    if t.cell is .Some(c) { c.clear() }
     for i in 0..t.b.len() { t.b[i] = 0 }
     t.b.truncate(0)
     t.all = false
@@ -56,6 +79,14 @@ pub fn Typed.clear(mut t: Typed) {
 
 pub fn Typed.back(mut t: Typed) {
     if t.all { t.clear(); return }
+    if t.cell is .Some(c) {
+        let x = t.text()
+        defer std.text.zeroize(mut x)
+        let at = x.len()
+        while at > 0 { at -= 1; if x.byte(at) & 0xC0 != 0x80 { break } }
+        let _ = c.set(x[0..at])
+        return
+    }
     while t.b.len() > 0 {
         let last = t.b[t.b.len() - 1]
         t.b[t.b.len() - 1] = 0
@@ -70,4 +101,9 @@ pub fn Typed.set(mut t: Typed, text: str) {
 }
 
 /// Whether both are the same.
-pub fn Typed.same(a: Typed, b: Typed) -> bool { std.bytes.eq(a.b, b.b) }
+pub fn Typed.same(a: Typed, b: Typed) -> bool {
+    let (x, y) = (a.text(), b.text())
+    defer std.text.zeroize(mut x)
+    defer std.text.zeroize(mut y)
+    std.bytes.eq(x, y)
+}

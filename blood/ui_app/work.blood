@@ -90,6 +90,16 @@ fn App.look_up(mut s: App) needs { app.device.Disk, app.device.Keys } fails { ap
     s.asked = site
 }
 
+/// What a found login's copy button takes. The caller wipes it.
+pub fn App.found_value(s: App, key: str) -> str {
+    let .Some(n) = s.found() else { return "" }
+    let .Some(all) = s.got else { return "" }
+    let f = all[n]
+    if key == "code" { if f.totp is .Some(k) { if code_now(k, s.now) is .Some(x) { return x.text } }; return "" }
+    for p in f.fields { if p.0 == key { return vault.text.own(p.1) } }
+    vault.text.own(if key == "username" { f.username } else if key == "password" { f.password } else if key == "notes" { f.notes } else { "" })
+}
+
 /// The one login on the locked home.
 pub fn App.found(s: App) -> Option<u64> {
     if s.got is .Some(all) { if all.len() == 1 { return .Some(0) }; if s.picked is .Some(n) { if n < all.len() { return .Some(n) } } }
@@ -137,12 +147,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             s.main_one = false
             s.rest()
         }
-        .Copy { id, key } => {
-            let .Some(i) = s.entry(id) else { return }
-            let t = s.value(s.open.contents.entries[i], key)
-            defer std.text.zeroize(mut t)
-            app.device.Board.copy(t, key != "username" && key != "site")
-        }
+        .CopyPlain { text } => { let t = move text; app.device.Board.copy(t, false); std.text.zeroize(mut t) }
         .Generate => {
             let b = app.call.checked(256, |mut out| mac.vb_mac_generate_password(s.style.words.to_u64(), if s.style.digits { 1 } else { 0 }, if s.style.special { 1 } else { 0 }, mut out))?
             defer b.zeroize()
@@ -158,22 +163,12 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
         .Lock => {
             // Recent goes with the vault's last write.
             s.open.stored.save()?
+            // A copied password stays its 60 seconds, as in the Swift app.
             s.close()
-            app.device.Board.clear()
             s.rest()
         }
         .Health => ask_report(mut s),
         .Get => s.look_up()?,
-        .CopyFound { key } => {
-            let .Some(n) = s.found() else { return }
-            if s.got is .Some(all) {
-                let t = if key == "username" { all[n].username.clone() } else if key == "password" { all[n].password.clone() } else if key == "notes" { all[n].notes.clone() } else { "" }
-                for f in all[n].fields { if f.0 == key { t = f.1.clone() } }
-                if key == "code" { if all[n].totp is .Some(k) { if code_now(k, s.now) is .Some(x) { t = x.text } } }
-                app.device.Board.copy(t, key != "username" && key != "notes")
-                std.text.zeroize(mut t)
-            }
-        }
         .AddDevice => s.add_device()?,
         .ShowCode => s.show_code()?,
         .SavedElsewhere => s.key_is_kept()?,
