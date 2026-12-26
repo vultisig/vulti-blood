@@ -16,9 +16,9 @@ COPIES = [
     ("api.blood", "    let ok = match find(h, true)? {", "    let ok = match find(h, false)? {", "a handle lives on after its close", "same"),
     ("api.blood", "end(find(x, true) catch { _ => continue })", "let _ = x", "handles left when their peer is closed", "again"),
     ("api.blood", "        if want.any({ k => k is .NoToken }) {", "        if false {", "refused in another order", "same"),
-    ("api.blood", "    defer wrote(c.p, c.serial)\n", "", "the right to write kept", "blood-blood"),
-    ("engine.blood", "        nudge(s)\n        f\n", "        f\n", "a close that waits for the relay's next word", "again"),
-    ("engine.blood", "(ready && p.with_mutex", "(take && p.with_mutex", "nothing is said until a timer runs out", "again"),
+    ("api.blood", "    defer wrote(c.p, c.serial)\n", "", "the right to write kept", "blood-blood hangs"),
+    ("engine.blood", "        nudge(s)\n        f\n", "        f\n", "a close that waits for the relay's next word", "again hangs"),
+    ("engine.blood", "(ready && p.with_mutex", "(take && p.with_mutex", "nothing is said until a timer runs out", "again hangs"),
     ("engine.blood", "    if t != 0 { Thread.join(t) }\n", "", "threads left", "again"),
     ("engine.blood", "s.node[0].unlisten(port)", "let _ = port", "a closed listener goes on listening", "blood-blood"),
     ("engine.blood", "if s.items[i].conn is .Some(id) { s.node[0].release(id) }", "if s.items[i].conn is .Some(id) { let _ = id }", "a closed connection is not closed", "blood-blood"),
@@ -44,8 +44,8 @@ COPIES = [
     ("nearest.blood", "    if !keys { fail", "    if false { fail", "other keys at each try", "nearest"),
     ("nearest.blood", "std.num.min(e.moved + e.patience, begun + 3 * e.patience)", "begun + 3 * e.patience", "12 s for a relay that says nothing", "nearest"),
     ("nearest.blood", "if moved { s.list[i].moved = now }", "s.list[i].moved = now", "patience without end", "nearest"),
-    ("nearest.blood", "        s.stop = true\n", "", "threads that go on after a cancel", "nearest"),
-    ("nearest.blood", "    if barred is .Some(x) { fail x.clone() }\n", "", "a token not heeded", "nearest"),
+    ("nearest.blood", "std.mem.replace(mut s.list, [])", "s.list.clone()", "threads that go on after a cancel", "nearest"),
+    ("nearest.blood", "if all || no.is_some() { break }", "if all { break }", "a token not heeded", "nearest"),
     ("nearest.blood", "if Judge.mode() == 0 { MOST_AT_ONCE } else { MOST_JUDGED }", "64", "more questions than the judge takes", "nearest judged"),
     ("nearest.blood", "    for (_, id) in threads { Thread.leave(id) }\n", "    let _ = threads\n", "threads never let go", "nearest"),
     ("tc.c", "    if (s == TC_OK) *out = r.n; else", "    if (s != TC_OK)", "the server not handed out", "nearest"),
@@ -69,7 +69,9 @@ def run(cmd, log):
 
 good = 0
 for i in only:
+    # `hangs`: that the check does not come to its end is the finding.
     file, old, new, why, by = COPIES[i] if i < 99 else ("tc.c", "", "", "not broken", "")
+    hangs, by = by.endswith(" hangs"), by.removesuffix(" hangs")
     d = scratch / f"b{i}"
     shutil.rmtree(d, ignore_errors=True)
     for p in ("blood/net", "blood/xchacha", "blood/mlkem", "checks/net/tailcat", "checks/net/libtailcat", "checks/net/tailcat-peer"):
@@ -102,7 +104,7 @@ for i in only:
             ok, note = run([c / "live.sh", real, so, peer, d / "run", *(["nearest"] if b == "nearest judged" else b.split()), *([ios] if b in ("judge", "nearest judged") else [])], d / "run.txt")
         if not ok:
             break
-    fine = ok != bool(by) and "NO FINDING" not in note
+    fine = ok != bool(by) and (hangs or "NO FINDING" not in note)
     good += fine
     print(f"{('NOT CAUGHT', 'caught')[fine] if by else ('CAUGHT', 'as it should')[ok]}  {i:2} {why}: {note[:150]}", flush=True)
     shutil.rmtree(d / "out", ignore_errors=True), shutil.rmtree(d / "ios", ignore_errors=True)

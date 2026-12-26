@@ -193,6 +193,11 @@ def rules():
     the_map = {"Regions": FOUR}
 
 
+def threads():
+    """The library's own: Python's servers here have one for each connection."""
+    return len(os.listdir("/proc/self/task")) - threading.active_count()
+
+
 def patience():
     global how
     R[303].ms = None
@@ -203,9 +208,13 @@ def patience():
     s, h, c, took = start(token=t)
     ok("a token that ends after 1 s", s == TIMEOUT and took < 1.3, f"{s} {c} {took:.2f} s")
     t = l.token()
-    threading.Timer(0.5, lambda: l.plain("token_cancel", t)).start()
+    threading.Timer(1.0, lambda: l.plain("token_cancel", t)).start()
+    time.sleep(0.5)
+    before = threads()
     s, h, c, took = start(token=t)
     ok("a token cancelled after 0.5 s", s == CANCELLED and took < 0.8, f"{s} {c} {took:.2f} s")
+    time.sleep(0.5)
+    ok("  and its threads are gone, though the relay still says nothing", threads() <= before, f"{before} {threads()}")
     s, h, c, took = start(token=t)
     ok("a token cancelled before: nobody is asked", s == CANCELLED and took < 0.1 and M.met == 0, f"{s} {c} {took:.2f} s")
     how = "silent"
@@ -231,12 +240,14 @@ def refusals():
 
 
 def leaks():
+    # What the system keeps of a thread that ended and was never let go is 8 MiB of addresses.
+    room = lambda: int(open("/proc/self/statm").read().split()[0]) >> 8
     here = lambda: (len(os.listdir("/proc/self/fd")), len(os.listdir("/proc/self/task")))
     for x in R.values():
         x.ms = 1
     l.close(start()[1])
     time.sleep(0.5)
-    before = here()
+    before, size = here(), room()
     for i in range(40):
         s, h, c, took = start({"region": FOUR["302"], "region_map": URL} if i % 2 else None, token=l.token(0.02) if i % 4 == 0 else NONE)
         if s == OK:
@@ -246,6 +257,7 @@ def leaks():
         after = here()
         if after[0] <= before[0] + 1 and after[1] <= before[1] + 1:
             break
+    ok("  nor room kept for them", room() - size < 300, f"{size} {room()} MiB")
     ok("40 times: no thread or descriptor left", after[0] <= before[0] + 1 and after[1] <= before[1] + 1, f"{before} {after}")
 
 

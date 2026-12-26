@@ -26,7 +26,8 @@ struct Errand {
     body: Option<Vec<u8>> = .None,
 }
 
-pub linear struct Board { list: Vec<Errand>, stop: bool, flags: Vec<std.sync.Shared<std.sync.WaitFlag>> }
+/// `list` is empty once nobody waits any more.
+pub linear struct Board { list: Vec<Errand>, flags: Vec<std.sync.Shared<std.sync.WaitFlag>> }
 
 pub fn drop_board(move b: std.sync.Shared<std.sync.Mutex<Board>>) {
     b.release_mutex_with({ move x =>
@@ -37,7 +38,7 @@ pub fn drop_board(move b: std.sync.Shared<std.sync.Mutex<Board>>) {
 
 /// Runs them all and gives them back with what they brought.
 fn send_out(move list: Vec<Errand>, t: Option<std.sync.Shared<std.sync.Mutex<Token>>>, most: u64) -> Vec<Errand> needs { std.sys.Clock, Thread } fails { Bad } {
-    let b = std.sync.Shared.new_mutex<Board>(Board { list, stop: false, flags: Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>() })
+    let b = std.sync.Shared.new_mutex<Board>(Board { list, flags: Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>() })
     let threads: Vec<(u64, u64)> = []
     let barred: Option<Bad> = .None
     while true {
@@ -65,10 +66,7 @@ fn send_out(move list: Vec<Errand>, t: Option<std.sync.Shared<std.sync.Mutex<Tok
     }
     // Nobody who is still in a name lookup is waited for.
     for (_, id) in threads { Thread.leave(id) }
-    let back = b.with_mutex({ mut s =>
-        s.stop = true
-        std.mem.replace(mut s.list, [])
-    })
+    let back = b.with_mutex({ mut s => std.mem.replace(mut s.list, []) })
     drop_board(move b)
     if barred is .Some(x) { fail x.clone() }
     back
@@ -110,7 +108,7 @@ fn give_up_at(e: Errand, begun: u64) -> u64 { std.num.min(e.moved + e.patience, 
 // ---- on a thread of its own
 
 pub fn run_errand(b: std.sync.Shared<std.sync.Mutex<Board>>, i: u64) needs { Judge, Kept, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Env, std.sys.Fs } {
-    let what = b.with_mutex({ mut s => if s.stop || i >= s.list.len() { Option<(tcaddr.Node, str)>.None } else { Option<(tcaddr.Node, str)>.Some((s.list[i].node.clone(), s.list[i].path.clone())) } })
+    let what = b.with_mutex({ mut s => if i >= s.list.len() { Option<(tcaddr.Node, str)>.None } else { Option<(tcaddr.Node, str)>.Some((s.list[i].node.clone(), s.list[i].path.clone())) } })
     if what is .Some((node, path)) {
         let p = relaymap.Probe.new(node.host)
         let port = if node.derp_port == 443 { node.host.clone() } else { "${node.host}:${node.derp_port}" }
@@ -118,7 +116,7 @@ pub fn run_errand(b: std.sync.Shared<std.sync.Mutex<Board>>, i: u64) needs { Jud
         // What was measured before it broke counts.
         let _ = try { travel(b, i, node, !path.is_empty(), mut p, mut f)? } catch { Lost { why } => if !why.is_empty() { Judge.say(std.bytes.of_str("measuring ${node.host}: $why")) } }
         b.with_mutex({ mut s =>
-            if !s.stop && i < s.list.len() && !s.list[i].over {
+            if i < s.list.len() && !s.list[i].over {
                 s.list[i].time = p.time()
                 s.list[i].body = f.body()
                 s.list[i].over = true
@@ -132,7 +130,7 @@ pub fn run_errand(b: std.sync.Shared<std.sync.Mutex<Board>>, i: u64) needs { Jud
 fn patience(b: std.sync.Shared<std.sync.Mutex<Board>>, i: u64, moved: bool) -> Option<u64> needs { std.sys.Clock } {
     let now = millis()
     b.with_mutex({ mut s =>
-        if s.stop || i >= s.list.len() { return .None }
+        if i >= s.list.len() { return .None }
         if s.list[i].over { return .None }
         if moved { s.list[i].moved = now }
         let end = give_up_at(s.list[i], s.list[i].begun ?? now)
