@@ -2,8 +2,7 @@
 // while something waits; what was used on the other devices, what is not in this device's vault yet, and which devices
 // are connected now. And the daily reminder of what waits (UnsyncedReminder.swift).
 //
-// Not here until automatic sync is: what changed on the other devices (`news`), the devices that are tried in vain, and
-// "Synced 10:24" on the locked home.
+// Not here yet: the devices that are tried in vain, with what became of the last try (that is the way's to know).
 namespace app
 
 /// SECRET, as what is in the vault: sites and usernames.
@@ -11,6 +10,8 @@ pub struct Inbox {
     /// What waits, the newest first, and how many more there are.
     rows: Vec<app.inbox.Row> = []
     more: u64 = 0
+    /// Of those, the changes elsewhere that were counted and not listed.
+    unlisted: u64 = 0
     used: Vec<app.inbox.Row> = []
     all: bool = false
 }
@@ -33,6 +34,7 @@ pub fn inbox_msg(mut s: App, m: app.sharing.Msg, mut c: ui.Cmds<Msg>) -> bool {
         .InboxUnlock => if s.sharing.inbox.is_some() { close_inbox(mut s); turned(mut s, .AskUnlock, mut c) }
         .InboxScan => if s.sharing.inbox.is_some() && !s.open.there() { close_inbox(mut s); turned(mut s, .Scan, mut c) }
         .Remind { on } => s.todo.push(.Sharing { work: .Remind { on } })
+        .Meet => s.todo.push(.Sharing { work: .Meet })
         _ => return false
     }
     true
@@ -43,14 +45,18 @@ pub fn inbox_msg(mut s: App, m: app.sharing.Msg, mut c: ui.Cmds<Msg>) -> bool {
 /// `.Sharing { work: .Unsynced }` on `todo`.
 pub fn App.count_unsynced(mut s: App) needs { app.device.Disk, app.host.Host } {
     let all = app.inbox.listed()
-    if s.sharing.unsynced != all.len() { s.sharing.unsynced = all.len(); s.version += 1 }
+    let news = if s.open.there() { 0 } else { app.beside.news() }
+    if s.sharing.unsynced != all.len() || s.sharing.news != news { s.sharing.unsynced = all.len(); s.sharing.news = news; s.version += 1 }
     if move std.mem.replace(mut s.sharing.inbox, .None) is .Some(was) {
         let i = move was
         let names: Vec<str> = []
         for x in all { names.push(x.name()) }
-        for r in mut i.rows { if !names.contains(r.name) { r.wipe() } }
-        i.rows.retain { r => names.contains(r.name) }
-        i.more = names.len() - i.rows.len()
+        // A row of what changed elsewhere is of no save here.
+        for r in mut i.rows { if !r.name.is_empty() && !names.contains(r.name) { r.wipe(); r.name = "gone" } }
+        i.rows.retain { r => r.name.is_empty() || names.contains(r.name) }
+        let mine: u64 = 0
+        for r in i.rows { if !r.name.is_empty() { mine += 1 } }
+        i.more = names.len() - mine + i.unlisted
         s.sharing.inbox = .Some(move i)
     }
     s.sharing.remind = app.inbox.reminds()
@@ -76,7 +82,11 @@ pub fn App.open_inbox(mut s: App) needs { app.device.Disk, app.host.Host } {
     s.count_unsynced()
     let locked = !s.open.there()
     let used = if locked { [] } else { app.inbox.used_elsewhere(s.open.contents, s.open.stored.device, s.now) }
-    if s.sharing.unsynced == 0 { s.inbox_opened(.Some(Inbox { used: move used }), locked); return }
+    if s.sharing.unsynced == 0 && (!locked || app.beside.news_notes().is_empty()) {
+        // A count with no list to open: said as a count.
+        s.inbox_opened(.Some(Inbox { used: move used, more: s.sharing.news, unlisted: s.sharing.news }), locked)
+        return
+    }
     let _ = s.start(if locked { .Run } else { .Vault }, .Sharing { job: .Inbox { reason: s.t("Open your Inbox"), used: move used, locked } })
 }
 
@@ -94,7 +104,7 @@ pub fn App.inbox_opened(mut s: App, move got: Option<Inbox>, locked: bool) {
 
 /// `InboxButton`, `side` wide and high.
 fn inbox_button(s: App, mut v: ui.View<Msg>, side: f32, ink: ui.Color, c: app.look.Ink) {
-    let n = s.sharing.unsynced
+    let n = s.sharing.unsynced + s.sharing.news
     v.stack("inbox", ui.Box.fixed(side, side)) { mut v =>
         let st = v.style(ui.Style { radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(ink.with_alpha(0.12)), pressed_bg: .Some(ink.with_alpha(0.2)) })
         v.button_box("do", if n > 0 { s.words.with("Inbox, {0} pending", ["$n"]) } else { s.t("Inbox") }, .Fill, .Fill, st, .Sharing { msg: .Inbox })
@@ -117,6 +127,16 @@ fn inbox_corner(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.row("corner", ui.Box { h: .Fixed { pt: 50.0 }, align: .Start, justify: .End, pad: ui.Insets { left: 0.0, top: 6.0, right: 10.0, bottom: 0.0 } }) { mut v => inbox_button(s, mut v, 44.0, c.soft, c) }
 }
 
+/// `UnsyncedLabel`: over the Get field, when the last automatic sync was, while nothing waits. Its place is always there.
+fn synced_line(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let a = s.sharing.auto
+    let there = s.sharing.unsynced == 0 && !a.synced_said.is_empty()
+    if !there && s.h < 500.0 { return }
+    v.row("synced", ui.Box { h: .Fixed { pt: 24.0 }, align: .Center, justify: .Center }) { mut v =>
+        if there { app.look.hint(mut v, "t", "${s.words.with("Synced {0}", [a.synced_said.clone()])} (${s.t(a.synced_way)})", c) }
+    }
+}
+
 // ---------------------------------------------------------------- the page
 
 const ACTIVITY_SHOWN: u64 = 5
@@ -137,26 +157,27 @@ fn draw_inbox(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             }
             inbox_section(s, mut v, "waits", "Pending Items", c) { mut v => inbox_pending(s, mut v, i, c) }
             inbox_section(s, mut v, "link", "Connection", c) { mut v =>
-                if s.flow.turn == .Linked {
-                    let name = s.device_name(s.open.stored, s.flow.peer)
-                    let how = s.words.with("Connected ({0})", [s.t(s.sharing.way)])
-                    inbox_card(mut v, c) { mut v =>
-                        v.row("on", ui.Box { min_h: 42.0, gap: 12.0, align: .Center, pad: ui.Insets.xy(16.0, 10.0) }) { mut v =>
+                if s.sharing.connected.is_empty() { inbox_note(mut v, s.t("Not connected."), c) }
+                else {
+                    inbox_card(mut v, c) { mut v => for k in 0..s.sharing.connected.len() {
+                        let x = s.sharing.connected[k]
+                        let how = s.words.with("Connected ({0})", [s.t(x.1)])
+                        if k > 0 { v.row("r$k", ui.Box { pad: ui.Insets.xy(16.0, 0.0) }) { mut v => app.look.rule(mut v, "in", c) } }
+                        v.row_ix(k, ui.Box { min_h: 42.0, gap: 12.0, align: .Center, pad: ui.Insets.xy(16.0, 10.0) }) { mut v =>
                             app.look.symbol(mut v, "dot", "circle.fill", 8.0, c.primary)
                             let f = app.look.font(app.look.CALLOUT, ui.FACE_REGULAR)
-                            app.look.say(mut v, "name", app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), s.wide(420.0) - 116.0 - v.measure_text(how, f)), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
+                            app.look.say(mut v, "name", app.look.fit(mut v, x.0, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), s.wide(420.0) - 116.0 - v.measure_text(how, f)), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
                             v.decorative()
                             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
                             app.look.say(mut v, "how", how, app.look.CALLOUT, ui.FACE_REGULAR, c.soft)
                             v.decorative()
                         }
-                        v.describe(0, "$name, $how")
+                        v.describe(0, "${x.0}, $how")
                         v.describe_role(.Label)
-                    }
-                } else {
-                    inbox_note(mut v, s.t("Not connected."), c)
-                    app.look.hint(mut v, "open", s.t("Open Vulti on both devices."), c)
+                    } }
                 }
+                if !s.sharing.auto.synced_said.is_empty() { app.look.hint(mut v, "last", s.words.with("Last synced {0}.", [s.sharing.auto.synced_said.clone()]), c) }
+                if s.sharing.connected.is_empty() { app.look.hint(mut v, "open", s.t("Open Vulti on both devices."), c) }
             }
         }
         v.row("buttons", ui.Box { justify: .Center }) { mut v => say_button(s, mut v, "done", "Done", .Primary, true, c, .Sharing { msg: .InboxDone }) }

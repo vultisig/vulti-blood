@@ -99,23 +99,34 @@ pub fn work_of(o: app.session.Open, memo: u64) -> Work {
 /// Writes the store (`QuickTier.rebuild`): one use of the key for each new site. The vault may
 /// be locked meanwhile: its objects are gone then, and nothing is written.
 pub fn rebuild(w: Work) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
-    let memo = w.memo
+    let b = made(w.entries, w.recent, w.memo)?
+    let kept = app.call.plain(65536, |mut out| mac.quick.vb_mac_quick_key_memo_seal(w.memo, w.unlocked, app.device.Keys.public(), mut out))?
+    if !(app.device.Disk.write(STORE, b) && app.device.Disk.write(MEMO, kept)) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
+}
+
+/// The store out of what another device brought while this one is locked (app.brought). The memo of the open vault stays.
+pub fn from_entries(entries: [u8], recent: [u8]) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let memo = app.call.made(|mut out| mac.quick.vb_mac_quick_key_memo_new(mut out))?
+    defer app.call.end(memo)
+    if !app.device.Disk.write(STORE, made(entries, recent, memo)?) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
+}
+
+/// The bytes of a store of these entries: `recent` marks the ids of those in Recent.
+fn made(entries: [u8], recent: [u8], memo: u64) -> Vec<u8> needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     // Filler up to the next sixteen, so that the store's size does not tell how many
     // sites there are: they are counted by a rebuild with an empty memo, not finished.
     let none = app.call.made(|mut out| mac.quick.vb_mac_quick_key_memo_new(mut out))?
     defer app.call.end(none)
-    let count = app.call.made(|mut out| mac.quick.vb_mac_quick_store_rebuild_ranked_begin(none, w.entries, w.recent, 0, mut out))?
+    let count = app.call.made(|mut out| mac.quick.vb_mac_quick_store_rebuild_ranked_begin(none, entries, recent, 0, mut out))?
     defer app.call.end(count)
     let sites = std.bytes.load_u32_le(points_of(count)?, 0).to_u64()
-    let r = app.call.made(|mut out| mac.quick.vb_mac_quick_store_rebuild_ranked_begin(memo, w.entries, w.recent, 16 - sites % 16, mut out))?
+    let r = app.call.made(|mut out| mac.quick.vb_mac_quick_store_rebuild_ranked_begin(memo, entries, recent, 16 - sites % 16, mut out))?
     defer app.call.end(r)
     let a = answers(points_of(r)?)?
     defer a.zeroize()
     let store = app.call.made(|mut out| mac.quick.vb_mac_quick_rebuild_finish(r, a, mut out))?
     defer app.call.end(store)
-    let b = app.call.bytes(65536, |mut out| mac.quick.vb_mac_quick_store_to_bytes(store, mut out))?
-    let kept = app.call.plain(65536, |mut out| mac.quick.vb_mac_quick_key_memo_seal(memo, w.unlocked, app.device.Keys.public(), mut out))?
-    if !(app.device.Disk.write(STORE, b) && app.device.Disk.write(MEMO, kept)) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
+    app.call.bytes(65536, |mut out| mac.quick.vb_mac_quick_store_to_bytes(store, mut out))?
 }
 
 fn points_of(r: u64) -> Vec<u8> fails { app.call.Fault } {

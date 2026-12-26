@@ -125,6 +125,8 @@ pub fn App.sessions(s: App) -> Vec<(str, bool)> {
     for r in s.sharing.finishing { for x in r.sides { one_session(mut all, x.ch) } }
     for x in s.sharing.renaming.sides { one_session(mut all, x.ch) }
     for r in s.sharing.unrenamed { for x in r.sides { one_session(mut all, x.ch) } }
+    for l in s.sharing.links { one_session(mut all, l.ch) }
+    for r in s.sharing.auto.runs { if r.ch.there() { all.push((r.ch.sid.clone(), false)) } }
     all
 }
 
@@ -282,8 +284,48 @@ fn App.keep_link(mut s: App) needs { app.link.Link } {
     }
 }
 
-/// Takes what has come from the other device.
+/// Two open devices of one vault found each other (automatic sync): the session goes on as a link, beside those there are.
+fn App.attach(mut s: App, move ch: app.link.Channel, peer: u8, pin: [u8]) needs { app.link.Link } {
+    let was = std.mem.replace(mut s.flow, Flow { stored: app.stored.Stored.empty(), turn: .Linked, ch: move ch, peer, pin: pin.to_vec() })
+    s.flow.told = s.log_version()
+    try { s.send_summary()? } catch { app.call.Fault { .. } => s.flow.end() }
+    if was.on() { let new = std.mem.replace(mut s.flow, move was); if new.on() { s.sharing.links.push(move new) } }
+    s.version_up()
+}
+
+/// What that device said before its session was a link (automatic sync).
+fn App.first_word(mut s: App, peer: u8, m: app.link.In) needs { app.device.Disk, app.link.Link, key_shares.Vc } {
+    s.hear_first(peer, m)
+    s.each_link() { mut s => s.hear_first(peer, m) }
+}
+fn App.hear_first(mut s: App, peer: u8, m: app.link.In) needs { app.device.Disk, app.link.Link, key_shares.Vc } {
+    if s.flow.turn == .Linked && s.flow.peer == peer { try { s.linked(m)? } catch { app.call.Fault { .. } => s.hang_up("could not go on") } }
+}
+
+/// A link with that device is open.
+pub fn App.linked_to(s: App, id: u8) -> bool {
+    if s.flow.turn == .Linked && s.flow.peer == id { return true }
+    for l in s.sharing.links { if l.peer == id { return true } }
+    false
+}
+
+/// `f` with each of the other links in `flow`'s place. One that ended goes; the first takes the place of a `flow` that did.
+fn App.each_link(mut s: App, f: |mut App| -> ()) {
+    for l in move std.mem.replace(mut s.sharing.links, []) {
+        let was = std.mem.replace(mut s.flow, move l)
+        f(mut s)
+        let now = std.mem.replace(mut s.flow, move was)
+        if now.on() { if s.flow.on() { s.sharing.links.push(move now) } else { s.flow = move now } }
+    }
+}
+
+/// Takes what has come from the other devices.
 pub fn App.poll(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+    s.poll_flow()
+    s.each_link() { mut s => s.poll_flow() }
+}
+
+fn App.poll_flow(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
     while s.flow.on() {
         let went: Result<bool, app.call.Fault> = try s.step()
         match went {
@@ -495,6 +537,8 @@ fn App.pass_ssh(mut s: App) needs { app.link.Link } {
 /// The app ends: whoever is linked or in a run with it is told. The way itself sends it before it closes.
 pub fn App.say_bye(mut s: App) needs { app.link.Link } {
     s.hang_up(if s.flow.turn == .Linked { "bye" } else { "cancelled" })
+    s.each_link() { mut s => s.hang_up("bye") }
+    app.auto.end_all(mut s)
     for x in mut s.sharing.setup.sides { x.1.fail_with("cancelled") }
     if !s.sharing.adding.committed { for x in mut s.sharing.adding.sides { x.fail_with("cancelled") } }
     for x in mut s.sharing.renaming.sides { x.fail_with("cancelled") }
@@ -510,8 +554,13 @@ fn App.send_summary(mut s: App) needs { app.link.Link } fails { app.call.Fault }
     s.flow.ch.send(move m)?
 }
 
-/// After a change here: the other device is told, and asks for it.
+/// After a change here: the other devices are told, and ask for it.
 pub fn App.tell(mut s: App) needs { app.link.Link } {
+    s.tell_flow()
+    s.each_link() { mut s => s.tell_flow() }
+}
+
+fn App.tell_flow(mut s: App) needs { app.link.Link } {
     if s.flow.turn != .Linked || !s.open.there() || s.log_version() == s.flow.told { return }
     s.flow.told = s.log_version()
     try { s.flow.ch.send(app.link.message("changed"))? } catch { _ => s.flow.end() }
@@ -536,6 +585,8 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
         if all_told { s.flow.told = s.log_version() }
         s.open.reconcile(s.now)?
         s.open.keep_decoy(s.now)?
+        // Settings shows it as this device's last sync.
+        if !s.open.stored.decoy { let _ = s.open.note_synced(s.open.stored.device, app.link.Link.name(), s.now)? }
         s.fill()
     }
     else if t == "bye" { s.flow.end() }

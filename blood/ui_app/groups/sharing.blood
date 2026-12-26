@@ -78,8 +78,14 @@ pub struct State {
     notify_asked: bool = false
     /// "Remind me about unsynced passwords".
     remind: bool = true
-    /// How the open link goes.
-    way: str = ""
+    /// The devices there is a session with, and how each goes.
+    connected: Vec<(str, str)> = []
+    /// Changes on the other devices that this one has not seen, as an open one counted them.
+    news: u64 = 0
+    /// Links beside `App.flow`: with three devices open each has two.
+    links: Vec<app.Flow> = []
+    /// Automatic sync (core/auto.blood).
+    auto: app.auto.Auto = app.auto.Auto {}
 }
 
 @derive(Eq) pub enum Page {
@@ -142,10 +148,12 @@ pub enum Msg {
     InboxUnlock
     InboxScan
     Remind { on: bool }
+    /// Automatic sync looks whether another device came.
+    Meet
 }
 
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Unsynced, Inbox, Remind { on: bool } }
+pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Unsynced, Inbox, Remind { on: bool }, Meet }
 
 /// Work beside the window. It has all it needs in itself, and never the app's state.
 pub enum Job {
@@ -219,7 +227,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .PickImport => { s.menu = 0; begin(mut s, .PickImport) }
         .Import => if s.sharing.plan is .Some(p) { if p.count > 0 && s.sharing.imported.is_none() { begin(mut s, .Import) } },
         .TrashImport => if s.sharing.plan.is_some() && s.sharing.imported.is_some() && !s.sharing.file_gone { begin(mut s, .TrashImport) },
-        .RestoreFile | .RestoreCancel | .GoOn | .Inbox | .InboxDone | .InboxAll | .InboxUnlock | .InboxScan | .Remind { .. } => (),
+        .RestoreFile | .RestoreCancel | .GoOn | .Inbox | .InboxDone | .InboxAll | .InboxUnlock | .InboxScan | .Remind { .. } | .Meet => (),
         .ReplaceCancel => if s.sharing.replacing.is_some() { s.stop(); s.rest() },
         .StillHave { id } => begin(mut s, .StillHave { id }),
         .Replace { id } => s.replace(id),
@@ -257,6 +265,8 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .Unsynced => { s.count_unsynced(); return }
         .Inbox => { s.open_inbox(); return }
         .Remind { on } => { s.set_remind(on); return }
+        // The round itself is it (`tend`).
+        .Meet => return
         _ => ()
     }
     // Ends here, unless a job is started that ends it when its answer lands.
@@ -337,7 +347,7 @@ fn one(mut s: app.App, move d: Do) -> bool needs { app.device.Disk, app.device.K
             }
         }
         .TrashImport => if s.sharing.plan is .Some(p) { let gone = app.device.Panels.trash(p.path); s.sharing.file_gone = gone; if !gone { fail unwritten() } },
-        .RestoreFile | .GoOn | .Unsynced | .Inbox | .Remind { .. } => (),
+        .RestoreFile | .GoOn | .Unsynced | .Inbox | .Remind { .. } | .Meet => (),
         .StillHave { id } => {
             // Only a device of this vault, whatever the message says.
             let there = false
@@ -383,7 +393,11 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
         .Inbox { reason, used, locked } => {
             let u = move used
             match move app.inbox.opened(reason) {
-                .Some(got) => { let (rows, more) = move got; .Inbox { inbox: .Some(app.Inbox { rows: move rows, more, used: move u }), locked } }
+                .Some(got) => {
+                    let g = move got
+                    for r in move g.used { u.push(move r) }
+                    .Inbox { inbox: .Some(app.Inbox { rows: std.mem.replace(mut g.rows, []), more: g.more + g.unlisted, unlisted: g.unlisted, used: move u }), locked }
+                }
                 .None => { for r in mut u { r.wipe() }; .Inbox { inbox: .None, locked } }
             }
         }
@@ -475,8 +489,10 @@ pub fn close(mut s: app.App) {
     if move std.mem.replace(mut s.sharing.restoring, .None) is .Some(r) { let x = r; x.end() }
     // A run that is left is told so, or ends, in the next round: it stays till then.
     leave(mut s)
+    for l in move std.mem.replace(mut s.sharing.links, []) { s.left.push(move l) }
+    let auto = std.mem.replace(mut s.sharing.auto, app.auto.Auto {})
     let (left, finishing, unrenamed) = (std.mem.replace(mut s.sharing.left, []), std.mem.replace(mut s.sharing.finishing, []), std.mem.replace(mut s.sharing.unrenamed, []))
-    s.sharing = State { left: move left, finishing: move finishing, unrenamed: move unrenamed, unsynced: s.sharing.unsynced, reminded: s.sharing.reminded, notify_asked: s.sharing.notify_asked, remind: s.sharing.remind }
+    s.sharing = State { left: move left, finishing: move finishing, unrenamed: move unrenamed, unsynced: s.sharing.unsynced, reminded: s.sharing.reminded, notify_asked: s.sharing.notify_asked, remind: s.sharing.remind, auto: move auto, news: s.sharing.news }
 }
 
 /// Back to the home screen (`App.stop`): a restore that is left goes. One whose vault
@@ -501,8 +517,8 @@ pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
     s.poll_adding()
     s.poll_renaming()
     s.dress()
+    app.auto.turn(mut s)
     app.link.Link.keep(s.sessions())
-    s.sharing.way = if s.flow.turn == .Linked { app.link.Link.way(s.flow.ch.sid) } else { "" }
     // Delete vault took what waited for it as well.
     if !s.has_main && s.sharing.unsynced > 0 { s.count_unsynced() }
     if !s.open.there() { return }
@@ -529,7 +545,7 @@ pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
 }
 
 /// Whether the loop has to come back by itself.
-pub fn waits(s: app.App) -> bool { s.sharing.auto_at.is_some() || s.sharing.setup.on() || !s.sharing.left.is_empty() || s.sharing.adding.on() || !s.sharing.finishing.is_empty() || s.sharing.renaming.on() || !s.sharing.unrenamed.is_empty() }
+pub fn waits(s: app.App) -> bool { s.sharing.auto_at.is_some() || s.sharing.setup.on() || !s.sharing.left.is_empty() || s.sharing.adding.on() || !s.sharing.finishing.is_empty() || s.sharing.renaming.on() || !s.sharing.unrenamed.is_empty() || !s.sharing.auto.runs.is_empty() }
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Backup => app.draw_backup(s, mut v, c), .Rename => app.draw_rename(s, mut v, c) } }
 pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) {
@@ -568,7 +584,10 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
 // What the main window gives each group (main.blood): each turn, and where the system tells something.
 
 /// Declares what is the group's of the window: menus, drops, timers.
-pub fn shell<Win>(_s: app.App, mut _sh: ui.app.Shell<Win, app.Msg>) {  }
+pub fn shell<Win>(s: app.App, mut sh: ui.app.Shell<Win, app.Msg>) {
+    // STAND-IN: until the way to the other devices rings (jobs.blood's bell), it is looked at once a second.
+    if s.sharing.auto.on && !s.waits() { sh.every("meet", std.time.Duration { ns: 1000000000 }, .Sharing { msg: .Meet }) }
+}
 /// What the system told: a file opened, a link, a drop. A link or a path is not for a log.
 pub fn heard_system(mut s: app.App, ev: ui.SystemEvent, mut _c: ui.Cmds<app.Msg>) {
     // The app is asked for again: AutoFill may have saved something meanwhile.

@@ -33,6 +33,8 @@ pub struct Contents {
     pending: Vec<Pending> = []
     decoy: Option<Decoy> = .None
     devices: Vec<Seen> = []
+    /// What this vault holds, as the devices' records say it.
+    watermark: u64 = 0
     recent: Vec<(str, u64)> = []
     /// Each entry's last use on any device.
     last_used: Vec<(str, u64)> = []
@@ -90,7 +92,7 @@ fn read_contents(b: [u8], mut c: Contents) -> Option<()> {
     }
     let d = i.count(21)?
     for _ in 0..d { c.devices.push(Seen { id: i.byte()?, name: i.text()?, synced_at: i.u64()?, watermark: i.u64()? }) }
-    let _ = i.u64()?
+    c.watermark = i.u64()?
     let behind = i.count(26)?
     for _ in 0..behind {
         let _ = i.byte()?
@@ -302,6 +304,27 @@ pub fn Open.keep_decoy(mut o: Open, now: u64) needs { app.device.Disk, key_share
 pub fn Open.note_used(mut o: Open, id: str, now: u64) {
     o.stored.recent = list_model.used.noting(o.stored.recent, id, now)
     o.version += 1
+}
+
+/// The record of when device `id` last synced, and what it held then (`noteSynced`): written again after five minutes, or
+/// after one when the vault has something newer, or for another name. True: it was written.
+pub fn Open.note_synced(mut o: Open, id: u8, name: str, now: u64) -> bool needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let (had, mark) = (0u64, 0u64)
+    for d in o.contents.devices {
+        if d.id != id { continue }
+        had = d.synced_at
+        mark = d.watermark
+        if d.name == name && now < d.synced_at + 300 && !(o.contents.watermark > d.watermark && now >= d.synced_at + 60) { return false }
+    }
+    let b = std.bytes.Bytes.new()
+    b.push_byte(id)
+    mac.wire.put_text(mut b, name)
+    b.push_u64_le(std.num.max(now, had + 1))
+    b.push_u64_le(std.num.max(o.contents.watermark, mark))
+    let e = app.call.answer(1024, |mut out| mac.log.vb_mac_device_entry(b, mut out))?
+    add(o.stored.log, app.call.bytes(8192, |mut out| mac.reconcile.vb_mac_unlocked_vault_seal_entry(o.unlocked, o.stored.vault, e, mut out))?)?
+    o.reconcile(now)?
+    true
 }
 
 /// Many new entries at once (`VaultOps.saveAll`): sealed one by one, read and written once.

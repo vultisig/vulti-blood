@@ -384,14 +384,14 @@ have no letter headings, and "Weak." is a sentence of its own. Its lock file, wh
 | 161 | Where the key is stored | not yet | all | shell: keys |
 | 162 | Delete the vault from this Mac, by typing DELETE | **built** | all |  |
 
-### Sync: 0 built, 2 in part, of 6
+### Sync: 0 built, 4 in part, of 6
 
 | # | Feature | Now | Toolkit has | Waits for, or left |
 |---|---|---|---|---|
-| 163 | Devices sync by themselves when both are open on the same network | not yet | all | shell: Bonjour; AutoSync is the largest model of all (2,900 lines) |
-| 164 | Locked devices sync too: Get finds what the other just saved | not yet | all | as 163 |
+| 163 | Devices sync by themselves when both are open on the same network | part | all | the engine is there over a stand-in; the connections: `net/road` |
+| 164 | Locked devices sync too: Get finds what the other just saved | part | all | as 163 |
 | 165 | Sync away from home, over tailcat or iroh | not yet | all | shell: tailcat in Blood is there (`blood/net`) |
-| 166 | After an unlock the link stays open and carries each change | part | all | built over the stand-in; no pings, no time limit |
+| 166 | After an unlock the link stays open and carries each change | part | all | built over the stand-in, to two devices at once |
 | 167 | Files follow the sync, with progress | not yet | all | files |
 | 168 | A device left behind by a key change is told so | part | all | the refusal, not the banner |
 

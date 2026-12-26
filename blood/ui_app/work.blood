@@ -89,7 +89,7 @@ fn App.keep_quick(mut s: App) needs { app.device.Disk, app.device.Keys } {
 }
 
 /// Get: the limit on lookups, the user check, then one lookup (`QuickTier.findWithFiles`).
-fn App.look_up(mut s: App) needs { app.device.Disk, app.device.Keys, app.host.Host } fails { app.call.Fault } {
+fn App.look_up(mut s: App) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc } fails { app.call.Fault } {
     let site = s.fields[GET].value.trim().clone()
     let q = app.quick.query(site)
     s.drop_found()
@@ -103,6 +103,8 @@ fn App.look_up(mut s: App) needs { app.device.Disk, app.device.Keys, app.host.Ho
         return
     }
     if !app.device.Keys.person(s.words.with("Get {0}", [q.clone()])) { return }
+    // What another device brought meanwhile comes first.
+    let _ = app.brought.refresh()
     let all = app.quick.find(q)?
     app.throttle.record(!all.is_empty())
     s.got = .Some(move all)

@@ -80,8 +80,8 @@ inbox page: a shared login's save counts as the vault's~app/core/inbox.blood~s/y
 inbox page: a row stays after its save has joined~app/screens/inbox.blood~s/^        i.rows.retain { r => names.contains(r.name) }$//~the Inbox of a locked
 inbox page: Escape empties the home~app/groups/sharing.blood~s/{ app.close_inbox(mut s); return false }/app.close_inbox(mut s)/~the Inbox of a locked
 inbox page: it opens over another screen~app/screens/inbox.blood~s/ || !(s.screen == .Locked || s.screen == .Unlocked) { x.wipe/ { x.wipe/; s/if locked { .Run } else { .Vault }/.App/~the Inbox of a locked
-inbox page: this device's own uses are listed~app/core/inbox.blood~s/^        if device is .Some(d) { if d.0 == me { continue } }$//~the Inbox of an open
-inbox page: uses of any age~app/core/inbox.blood~s/let since = if now > REACH { now - REACH } else { 0 }/let since = 0u64/~the Inbox of an open
+inbox page: this device's own uses are listed~app/core/inbox.blood~s/^        if device is .Some(d) { if d.0 == me \&\& me != 0 { continue } }$//~the Inbox of an open
+inbox page: uses of any age~app/core/inbox.blood~s/if now > REACH { now - REACH } else { 0 }/0/~the Inbox of an open
 inbox page: a history's first device wins~app/core/inbox.blood~s/if at > had { last.insert/if had == 0 { last.insert/~the Inbox of an open
 inbox page: the count stays after the unlock~app/groups/sharing.blood~s/^        s.count_unsynced()$//~the Inbox of an open
 reminder: what is held for others counts~app/core/inbox.blood~s/if i.carried || i.shared { continue }/if i.shared { continue }/~the reminder: asked once
@@ -99,6 +99,29 @@ beside: records wait for ever~app/core/keys.blood~s/let came = app.beside.merge_
 beside: records that came meanwhile are dropped~app/core/beside.blood~s/if std.bytes.eq(b, merged) {/if b.len() > 0 {/~records that come while
 beside: the old vault's files stay~app/core/stored.blood~s/^        app.beside.clear()$//~another vault becomes
 beside: the decoy is written there~app/core/beside.blood~s/^    if s.decoy { return false }$/    if s.decoy { return true }/~another vault becomes
+auto: a stranger is spoken to~app/core/auto.blood~s/if x.purpose != SYNC || id_of(o, x.pin) == 0 { over(mut r); return }//; s/app.pair.responder(qr, others(o))/app.pair.responder(qr, app.pair.allowed(.None))/~nobody else
+auto: another vault is served~app/core/auto.blood~s/^    if (m.maybe("mark") ?? "") != o.mark { none(mut r); return }$//~nobody else
+auto: silence never ends it~app/core/auto.blood~s/ \&\& s.now >= r.until \&\& r.step != .Yield { fail/ \&\& s.now >= r.until + 9999 { fail/~nobody else
+auto: it comes in beside a code~app/core/auto.blood~s/let there = !busy(s) \&\& /let there = /~nobody else
+auto: a second session with one device~app/core/auto.blood~s/^    if has_session(s, r.peer) { over(mut r); return }$//; s/if r.peer == 0 || has_session(s, r.peer) {/if r.peer == 0 {/; s/if s.linked_to(id) { over(mut r); return }//~two open devices are linked
+auto: the third device's link takes the first's place~app/flow.blood~s/if new.on() { s.sharing.links.push(move new) }/new.end()/~two open devices are linked
+auto: a link that ended stays~app/flow.blood~s/if now.on() { if s.flow.on() { s.sharing.links.push(move now) } else { s.flow = move now } }/if now.on() { s.sharing.links.push(move now) }/~two open devices are linked
+auto: a lock leaves the session~app/core/auto.blood~s/if r.open != now_open { bye(mut r) }/()/~an open device and a locked one
+auto: the saves go before they are taken~app/core/auto.blood~s/let late = m.has("took") \&\& app.beside.number(m, "took") < r.batches/let late = true/~an open device and a locked one
+auto: Get does not read the package~app/work.blood~s/^    let _ = app.brought.refresh()$//~an open device and a locked one
+auto: later saves wait for the next session~app/core/auto.blood~s/else if r.answered \&\& r.batch.is_none() { send_more(s, mut r)? }//~an open device and a locked one
+auto: a change here is not brought~app/core/auto.blood~s/if r.version != s.open.version {/if false {/~an open device and a locked one
+auto: the other's saves are not carried~app/core/auto.blood~s/^    let want = copies(mut s, mut r, m)$/    let want: Vec<str> = []/~two locked devices carry
+auto: a copy counts as this device's own~app/core/inbox.blood~s/if d.root().get("carried") is .Some(c) { c.as_bool() ?? false } else { false }/false/~two locked devices carry
+auto: the keys are not remembered~app/core/auto.blood~s/^    app.inbox.remember_keys(keys, own)$//~two locked devices carry
+auto: what is in the vault stays carried~app/core/auto.blood~s/^    app.inbox.done(done)$//~two locked devices carry
+auto: records are not passed between locked ones~app/core/auto.blood~s/if app.beside.take_records(delta) > 0 { s.sharing.auto.held = .None }/()/~two locked devices carry
+auto: the news are not told~app/core/auto.blood~s/^        m.num("news", n.0)$//~what changed elsewhere
+auto: a file that is not what it says~app/core/auto.blood~s/if std.enc.hex_str(std.crypto.sha256(c.data)) != id { return }//~files: of a save
+auto: a gap in a file~app/core/auto.blood~s/, to, seq + 1) }/, to, seq + 2) }/~files: of a save
+auto: a member's save joins by itself~app/core/inbox.blood~s/if !member.is_empty() { meta.push/if false { meta.push/~a disk with no room
+auto: a copy that was not written counts as kept~app/core/inbox.blood~s/if !app.device.Disk.write("$at.bin", c.item) { return .Failed }/let _ = app.device.Disk.write("$at.bin", c.item)/~a disk with no room
+auto: what a device had is not asked~app/core/auto.blood~s/if !(if a.from > 0 { e.updated_at > a.from/if !(if false { e.updated_at > a.from/~a disk with no room
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

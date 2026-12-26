@@ -64,14 +64,16 @@ fn said_of(e: vault.entry.Entry) -> (str, str, str) {
 /// The note of a save, as the core takes it. The caller wipes it.
 fn note_of(e: vault.entry.Entry, now: u64) -> std.bytes.Bytes {
     let (site, username, kind) = said_of(e)
-    let b = std.bytes.Bytes.with_capacity(64 + site.len() + username.len())
-    mac.wire.put_text(mut b, site)
-    mac.wire.put_text(mut b, username)
-    mac.wire.put_text(mut b, kind)
-    b.push_u64_le(now)
-    mac.wire.put_text(mut b, "")
-    std.text.zeroize(mut site)
-    std.text.zeroize(mut username)
+    let r = Row { site: .Some(site), username, kind, at: now }
+    defer r.wipe()
+    note_of_row(r)
+}
+pub fn note_of_row(r: Row) -> std.bytes.Bytes {
+    let site = if r.site is .Some(t) { t.clone() } else { "" }
+    let b = std.bytes.Bytes.with_capacity(64 + site.len() + r.username.len() + r.by.len())
+    for t in [site, r.username.clone(), r.kind.clone()] { mac.wire.put_text(mut b, t) }
+    b.push_u64_le(r.at)
+    mac.wire.put_text(mut b, r.by)
     b
 }
 
@@ -267,9 +269,12 @@ pub fn Row.wipe(mut r: Row) {
     std.text.zeroize(mut r.username)
 }
 
-/// The rows of what waits, the newest first, after one user check (`QuickTier.inbox`); and how many more there are than one
-/// look opens. None: the person said no. For any thread.
-pub fn opened(reason: str) -> Option<(Vec<Row>, u64)> needs { app.device.Disk, app.device.Keys } {
+/// What one look finds (`QuickTier.inbox`): the rows of what waits, the newest first, with those of what changed on the other
+/// devices; how many more saves wait; how many more changes were counted; and what was used there and not changed.
+pub struct Found { rows: Vec<Row> = [], more: u64 = 0, unlisted: u64 = 0, used: Vec<Row> = [] }
+
+/// After one user check. None: the person said no. For any thread.
+pub fn opened(reason: str) -> Option<Found> needs { app.device.Disk, app.device.Keys } {
     if !app.device.Keys.person(reason) { return .None }
     let own = app.device.Keys.public()
     let all = listed()
@@ -282,7 +287,14 @@ pub fn opened(reason: str) -> Option<(Vec<Row>, u64)> needs { app.device.Disk, a
             out.push(row_of(x, own))
         }
     }
-    .Some((out, all.len() - out.len()))
+    let more = all.len() - out.len()
+    let (used, changes): (Vec<Row>, u64) = ([], 0)
+    for b in app.beside.news_notes() {
+        let r: Result<Row, app.call.Fault> = try note_in(own, b)
+        if move r is .Ok(x) { if x.kind == "used" { used.push(move x) } else { changes += 1; out.push(move x) } }
+    }
+    let n = app.beside.news()
+    .Some(Found { rows: move out, more, unlisted: if n > changes { n - changes } else { 0 }, used: move used })
 }
 
 fn row_of(x: Item, own: [u8]) -> Row needs { app.device.Disk, app.device.Keys } {
@@ -321,10 +333,14 @@ const USED_MOST: u64 = 20
 
 /// The logins used on the vault's other devices in the last 30 days, the newest first, each with the device (`usedElsewhere`).
 pub fn used_elsewhere(c: app.session.Contents, me: u8, now: u64) -> Vec<Row> {
-    let since = if now > REACH { now - REACH } else { 0 }
+    used_since(c, me, if now > REACH { now - REACH } else { 0 }, std.Set.new())
+}
+
+/// The same since that time (`NewsNotes.used`). `me`: a device whose own uses are left out, 0 for none. `skip`: entries that are.
+pub fn used_since(c: app.session.Contents, me: u8, since: u64, skip: std.Set<str>) -> Vec<Row> {
     let who = last_users(c)
     let uses: Vec<(str, u64)> = []
-    for u in c.last_used { if u.1 > since { uses.push((u.0.clone(), u.1)) } }
+    for u in c.last_used { if u.1 > since && !skip.contains(u.0) { uses.push((u.0.clone(), u.1)) } }
     uses.sort_by(|a: (str, u64), b: (str, u64)| b.1.cmp(a.1))
     let live: std.Map<str, u64> = std.Map.new()
     for i in 0..c.entries.len() { if c.entries[i].retired_at == 0 && live.lookup(c.entries[i].id).is_none() { live.insert(c.entries[i].id.clone(), i) } }
@@ -333,7 +349,7 @@ pub fn used_elsewhere(c: app.session.Contents, me: u8, now: u64) -> Vec<Row> {
         if out.len() >= USED_MOST { break }
         let .Some(i) = live.lookup(u.0) else { continue }
         let device = who.lookup(u.0)
-        if device is .Some(d) { if d.0 == me { continue } }
+        if device is .Some(d) { if d.0 == me && me != 0 { continue } }
         let by = ""
         if device is .Some(d) { for x in c.devices { if x.id == d.0 { by = x.name.clone(); break } } }
         let (site, username, _) = said_of(c.entries[i])
@@ -387,4 +403,195 @@ pub fn to_remind(all: [Item]) -> (u64, u64) needs { app.device.Disk } {
         n += 1
     }
     (n, oldest)
+}
+
+// ------------------------------------------- the copies other devices carry
+
+/// `ShareOps.maxSaves`, `maxSave`; `peerNotesLimit`, `peerNoteMax`; a third of a frame (`inboxItems`)
+pub const SAVES_MOST: u64 = 256
+const SAVE_MOST: u64 = 65536
+const NOTES_EACH: u64 = 16
+const NOTE_MOST: u64 = 4096
+const ROOM: u64 = (1 << 20) / 3
+
+/// A save as it goes to another device: `item` as it is stored, and what lies beside it.
+pub struct Carried { name: str, hash: str, item: Vec<u8>, blob: str = "", member: str = "", id: str = "", notes: str = "{}" }
+
+fn field_of(m: Option<app.link.In>, k: str) -> str { if m is .Some(x) { x.maybe(k) ?? "" } else { "" } }
+fn json_at(file: str) -> Option<app.link.In> needs { app.device.Disk } {
+    let .Some(b) = app.device.Disk.read(file) else { return .None }
+    try { .Some(app.link.read(b)?) } catch { app.call.Fault { .. } => .None }
+}
+/// `isMemberId`, `isAcceptedId`
+fn is_member_id(s: str) -> bool {
+    if s.is_empty() || s.len() > 128 { return false }
+    let b: [u8] = s
+    for c in b { if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-' || c == '_') { return false } }
+    true
+}
+
+/// The main vault's saves that wait, the oldest first, with what goes with them (`inboxEntries`).
+pub fn carried() -> Vec<Carried> needs { app.device.Disk } {
+    let out: Vec<Carried> = []
+    for i in listed() {
+        if i.shared { continue }
+        let b = app.device.Disk.read("${i.at}.bin") ?? []
+        if b.len() <= 8 || b.len() - 8 > SAVE_MOST { continue }
+        let m = json_at("${i.at}.meta")
+        let (blob, member, id) = (field_of(m, "blob"), field_of(m, "member"), field_of(m, "id"))
+        let notes = if json_at("${i.at}.notes") is .Some(n) { notes_json(clean_notes(n)) } else { "{}" }
+        out.push(Carried { name: i.name(), hash: hash_of(b), item: b, blob: if app.blobs.is_id(blob) { blob } else { "" }, member: if is_member_id(member) { member } else { "" }, id: if is_hash(id) { id } else { "" }, notes })
+    }
+    out
+}
+
+/// As many of them as one message holds; the rest go with the next.
+pub fn one_message(all: Vec<Carried>) -> Vec<Carried> {
+    let out: Vec<Carried> = []
+    let room = ROOM
+    for c in all {
+        let cost = c.item.len() + 2048
+        if out.len() == SAVES_MOST || (cost > room && !out.is_empty()) { break }
+        room -= std.num.min(room, cost)
+        out.push(c.clone())
+    }
+    out
+}
+
+/// `{"<key id>":"<sealed note>"}` with nothing else in it (`cleanPeerNotes`).
+fn clean_notes(m: app.link.In) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    for f in m.fields {
+        if out.len() >= NOTES_EACH || f.0.len() != 16 || !is_hash("${f.0}${f.0}") { continue }
+        let t = m.maybe(f.0) ?? ""
+        if t.is_empty() || t.len() > NOTE_MOST { continue }
+        let fine = try { let _ = std.enc.base64_decode_vec(t, .Standard)?; true } catch { std.Malformed { .. } => false }
+        if fine { out.push((f.0.clone(), t)) }
+    }
+    out
+}
+fn notes_json(all: [(str, str)]) -> str {
+    let t = ""
+    for n in all { t.push("${if t.is_empty() { "" } else { "," }}\"${n.0}\":\"${n.1}\"") }
+    "{$t}"
+}
+/// `keyId`
+pub fn key_id(key: [u8]) -> str { std.enc.hex_str(std.crypto.sha256(key)[0..8]) }
+
+fn each(all: [Carried], f: |Carried| -> str) -> Vec<u8> {
+    let b = std.bytes.Bytes.new()
+    b.push_byte('[')
+    for i in 0..all.len() { if i > 0 { b.push_byte(',') }; b.push_str(f(all[i])) }
+    b.push_byte(']')
+    b.into_vec()
+}
+
+/// `saves`, `blobs`, `notes`, `members`, `ids`, `done` and `keys` of `device_hello`, `device_more` and `inbox`. `own`: this device's quick key.
+pub fn fields(mut m: app.link.Out, all: [Carried], done: [str], own: [u8]) needs { app.device.Disk } {
+    m.raw("saves", each(all, |c: Carried| -> str { "\"${std.enc.base64_str(c.item, .Standard)}\"" }))
+    m.raw("blobs", each(all, |c: Carried| -> str { "\"${c.blob}\"" }))
+    m.raw("notes", each(all, |c: Carried| -> str { c.notes.clone() }))
+    m.raw("members", each(all, |c: Carried| -> str { "\"${c.member}\"" }))
+    m.raw("ids", each(all, |c: Carried| -> str { "\"${c.id}\"" }))
+    m.raw("done", app.link.texts_json(done))
+    let keys: Vec<str> = [std.enc.base64_str(own, .Standard)]
+    for k in peers() { if k != own { keys.push(std.enc.base64_str(k, .Standard)) } }
+    m.raw("keys", app.link.texts_json(keys))
+}
+
+pub fn done_list() -> Vec<str> needs { app.device.Disk } { let out: Vec<str> = []; for h in texts_in(DONE, "done") { if is_hash(h) { out.push(h.clone()) } }; out }
+/// Nothing without a main vault: the list goes with it.
+pub fn done(hashes: [str]) needs { app.device.Disk } {
+    let new: Vec<str> = []
+    for h in hashes { if is_hash(h) { new.push(h.clone()) } }
+    if !new.is_empty() && app.stored.has_main() { add_done(new) }
+}
+/// These saves are in the vault: gone here, with what lies beside them.
+pub fn drop(names: [str]) needs { app.device.Disk } { for n in names { for end in ["bin", "note", "meta", "notes"] { app.device.Disk.remove("$FOLDER/$n.$end") } } }
+/// The saves that are known to be in the vault go (`dropDone`). How many.
+pub fn drop_done() -> u64 needs { app.device.Disk } {
+    let known = done_list()
+    if known.is_empty() { return 0 }
+    let gone: Vec<str> = []
+    for c in carried() { if known.contains(c.hash) { gone.push(c.name.clone()) } }
+    drop(gone)
+    gone.len()
+}
+
+/// The quick keys of the vault's other devices, the newest last, eight at most (`rememberPeerKeys`).
+pub fn remember_keys(keys: Vec<Vec<u8>>, own: [u8]) needs { app.device.Disk } {
+    if !app.stored.has_main() { return }
+    let had = peers()
+    let all: Vec<Vec<u8>> = []
+    for k in had { if !keys.contains(k) { all.push(k.clone()) } }
+    for k in keys { if k.len() == 65 && k[0] == 4 && k != own && !all.contains(k) { all.push(k.clone()) } }
+    if all.len() > PEERS_MOST { all = all[all.len() - PEERS_MOST..].to_vec() }
+    if all == had { return }
+    let texts: Vec<str> = []
+    for k in all { texts.push(std.enc.base64_str(k, .Standard)) }
+    let m = app.link.In {}
+    m.set_num("v", 1)
+    m.set("keys", app.link.texts_json(texts))
+    let _ = app.device.Disk.write(PEERS, m.whole())
+}
+
+/// What became of a copy that was offered: kept, not wanted (here already, in the vault, for another vault), or wanted and not written.
+@derive(Copy, Eq) pub enum Kept { Kept, Skipped, Failed }
+
+/// A copy of another locked device's save, or of a member's (`tryKeepCopy`). `held`: the hashes of what is here. `from`: that
+/// device's name, for a save without a note for this device. `notes`: its notes for the vault's devices.
+pub fn keep_copy(c: Carried, from: str, own: [u8], held: Vec<str>, now: u64) -> Kept needs { app.device.Disk, key_shares.Vc } {
+    let .Some(main) = app.device.Disk.read(app.stored.MAIN) else { return .Skipped }
+    if c.item.len() <= 8 || c.item[0..8] != mark_of(main) || c.item.len() - 8 > SAVE_MOST { return .Skipped }
+    let hash = hash_of(c.item)
+    if held.contains(hash) || done_list().contains(hash) { return .Skipped }
+    let name = try { new_name()? } catch { app.call.Fault { .. } => return .Failed }
+    let at = "$FOLDER/$name"
+    if !app.device.Disk.write("$at.bin", c.item) { return .Failed }
+    let member = if is_member_id(c.member) { c.member.clone() } else { "" }
+    let id = if is_hash(c.id) { c.id.clone() } else { "" }
+    let meta = "\"carried\":true"
+    if member.is_empty() && app.blobs.is_id(c.blob) { meta.push(",\"blob\":\"${c.blob}\"") }
+    if !member.is_empty() { meta.push(",\"member\":\"$member\"") }
+    if !id.is_empty() { meta.push(",\"id\":\"$id\"") }
+    let _ = app.device.Disk.write("$at.meta", std.bytes.of_str("{$meta}"))
+    let notes = clean_notes(try { app.link.read(std.bytes.of_str(c.notes))? } catch { app.call.Fault { .. } => app.link.In {} })
+    if !notes.is_empty() { let _ = app.device.Disk.write("$at.notes", std.bytes.of_str(notes_json(notes))) }
+    // It shows as waiting here: never also among the changes from the other devices.
+    let save = c.item[8..]
+    let mine: Vec<str> = []
+    let entry = try { std.text.from_utf8_slice(app.call.plain(256, |mut out| mac.grants.vb_mac_accepted_entry_id(save, mut out))?) ?? "" } catch { app.call.Fault { .. } => "" }
+    for t in [entry, app.beside.record_id(save), id] { if !t.is_empty() { mine.push(t.clone()) } }
+    app.beside.note_mine(mine)
+    let me = key_id(own)
+    for n in notes {
+        if n.0 != me { continue }
+        let b = try { std.enc.base64_decode_vec(n.1, .Standard)? } catch { std.Malformed { .. } => [] }
+        let _ = app.device.Disk.write("$at.note", b)
+        return .Kept
+    }
+    let b = std.bytes.Bytes.new()
+    mac.wire.put_text(mut b, if from.is_empty() { OTHER_DEVICE } else { from })
+    mac.wire.put_text(mut b, "")
+    mac.wire.put_text(mut b, "carried")
+    b.push_u64_le(now)
+    mac.wire.put_text(mut b, "")
+    try { let _ = app.device.Disk.write("$at.note", sealed_note(own, b)?) } catch { app.call.Fault { .. } => () }
+    .Kept
+}
+
+fn nth(l: Vec<str>, i: u64, none: str) -> str { if i < l.len() { l[i].clone() } else { none.clone() } }
+
+/// The saves of another device's message, each with what goes with it, in step.
+pub fn offered(m: app.link.In) -> Vec<Carried> {
+    let (blobs, members, ids, notes) = (m.list("blobs"), m.list("members"), m.list("ids"), m.raws("notes"))
+    let out: Vec<Carried> = []
+    let saves = m.list("saves")
+    for i in 0..std.num.min(saves.len(), SAVES_MOST) {
+        let item = try { std.enc.base64_decode_vec(saves[i], .Standard)? } catch { std.Malformed { .. } => continue }
+        if item.is_empty() { continue }
+        let hash = hash_of(item)
+        out.push(Carried { name: "", hash, item, blob: nth(blobs, i, ""), member: nth(members, i, ""), id: nth(ids, i, ""), notes: nth(notes, i, "{}") })
+    }
+    out
 }

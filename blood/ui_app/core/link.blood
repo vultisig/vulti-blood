@@ -19,6 +19,12 @@ pub service Link {
     fn over(sid: str) -> bool;
     /// How the session goes now, for the Inbox: "local", "direct" or "relay" (`ByteStream.routeName`).
     fn way(sid: str) -> str;
+    /// Automatic sync, each round. `on`: this device takes part: others of its vault find it and it looks for them, on
+    /// the port where the host speaks first. `dial`: the devices it has no session with, and their addresses on the relay.
+    fn auto(on: bool, dial: [(u8, str)]);
+    /// A connection of automatic sync that is there, once: the name to call it by (as a `sid`), whether this side is
+    /// the host, and which device was dialled, 0 for one that was found.
+    fn met() -> Option<(str, bool, u8)>;
     /// The sessions still in use, after each round; true: its `hello` is waited for. Any other is hung up,
     /// once what was sent has gone.
     fn keep(all: [(str, bool)]);
@@ -42,6 +48,8 @@ pub layer Shelf(move root: str, move called: str): Link needs { std.sys.Fs, std.
     fn dial(sid: str, address: str) { let _ = sid.len() + address.len() }
     fn over(sid: str) -> bool { sid.is_empty() }
     fn way(_sid: str) -> str { "local" }
+    fn auto(on: bool, dial: [(u8, str)]) { let _ = on && dial.is_empty() }
+    fn met() -> Option<(str, bool, u8)> { .None }
     fn keep(all: [(str, bool)]) { let _ = all.len() }
 }
 
@@ -64,6 +72,23 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
     fn dial(sid: str, address: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("dial.$sid", std.bytes.of_str(address))) }
     fn over(sid: str) -> bool { std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { f.get("over.$sid").is_some() }) }
     fn way(_sid: str) -> str { "local" }
+    // A test reads "auto.<name>" ("on" and whom it dials), and puts "met.<name>": "<sid> host" or "<sid> guest", a line for each.
+    fn auto(on: bool, dial: [(u8, str)]) {
+        let t = if on { "on" } else { "off" }
+        for d in dial { t.push(" ${d.0}=${d.1}") }
+        std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("auto.$called", std.bytes.of_str(t)))
+    }
+    fn met() -> Option<(str, bool, u8)> {
+        std.sync.Shared.with_mutex<app.device.Files, Option<(str, bool, u8)>>(files, |mut f: app.device.Files| -> Option<(str, bool, u8)> {
+            let all = std.text.from_utf8_slice(f.get("met.$called") ?? []) ?? ""
+            let lines = all.split("\n")
+            if lines.is_empty() || lines[0].is_empty() { return .None }
+            let p = lines[0].split(" ")
+            let rest = all[std.num.min(lines[0].len() + 1, all.len())..]
+            f.set("met.$called", std.bytes.of_str(rest))
+            if p.len() < 2 { .None } else { .Some((p[0].clone(), p[1] == "host", 0)) }
+        })
+    }
     fn keep(all: [(str, bool)]) {
         let t = ""
         for x in all { t.push("${x.0} ${if x.1 { "waits" } else { "on" }}\n") }
@@ -188,6 +213,19 @@ pub fn In.texts(m: In, k: str) -> Vec<str> {
     while it.next(v) is .Some(x) { if x.own() is .Some(t) { out.push(t) } }
     out
 }
+/// The same with "" where there is none, so that lists stay in step; and each as its JSON.
+pub fn In.list(m: In, k: str) -> Vec<str> { m.each(k, |v: key_shares.sjson.Val| -> str { v.own() ?? "" }) }
+pub fn In.raws(m: In, k: str) -> Vec<str> { m.each(k, |v: key_shares.sjson.Val| -> str { std.text.from_utf8_slice(v.raw()) ?? "" }) }
+fn In.each(m: In, k: str, f: |key_shares.sjson.Val| -> str) -> Vec<str> {
+    let out: Vec<str> = []
+    let .Some(i) = m.at(k) else { return out }
+    let .Some(d) = key_shares.sjson.Doc.parse_text(m.fields[i].1, key_shares.sjson.Limits {}) else { return out }
+    let v = d.root()
+    if !v.is_array() { return out }
+    let it = v.elems()
+    while it.next(v) is .Some(x) { out.push(f(x)) }
+    out
+}
 /// `["a","b"]`
 pub fn texts_json(all: [str]) -> Vec<u8> {
     let b = std.bytes.Bytes.new()
@@ -281,7 +319,7 @@ pub struct Channel { sid: str = "", host: bool = false, session: u64 = 0, sent: 
 pub fn Channel.there(c: Channel) -> bool { !c.sid.is_empty() }
 pub fn Channel.end(mut c: Channel) { app.call.end(c.session); c = Channel {} }
 
-/// A frame as it is: `hello`, `finish` and `error` alone.
+/// A frame as it is: `offer`, `hello`, `finish` and `error` alone.
 pub fn Channel.send_open(mut c: Channel, move o: Out) needs { Link } fails { app.call.Fault } {
     let m = move o
     m.b.push_byte('}')
@@ -309,11 +347,14 @@ pub fn Channel.send_whole(mut c: Channel, m: [u8]) needs { Link } fails { app.ca
 
 /// The messages of the protocol that this app knows, or has to refuse. One of another name comes from
 /// a newer app and is passed over (docs/APP-PROTOCOL.md); so is `ping`, which says only that it came.
-const KNOWN: [str; 42] = ["error", "confirmed", "assigned", "roster", "relay", "peer", "peer_offer", "peer_response", "peer_finish", "dealing",
+const KNOWN: [str; 59] = ["error", "confirmed", "assigned", "roster", "relay", "peer", "peer_offer", "peer_response", "peer_finish", "dealing",
     "dealings", "share", "ready", "vault", "log", "saved", "done", "add_request", "add_ready", "add_commit", "rename_request", "rename_ready",
     "rename_commit", "renamed", "rename_done", "unlock_request", "partial", "denied", "summary", "delta", "changed", "bye",
     "emergency_request", "emergency_ready", "emergency_commit", "cosign_request", "hello", "finish",
-    "ssh_ask", "ssh_signed", "ssh_declined", "ssh_done"]
+    "ssh_ask", "ssh_signed", "ssh_declined", "ssh_done"
+    // Automatic sync's (core/auto.blood).
+    "sync_hello", "sync_none", "device_hello", "device_package", "device_same", "device_more", "device_done", "inbox"
+    "log_summary", "log_more", "records", "activity_have", "activity", "blob_want", "blob", "blob_none", "share_hello"]
 
 fn is_known(t: str) -> bool { for k in KNOWN { if k == t { return true } }; false }
 
@@ -333,7 +374,7 @@ pub fn Channel.next(mut c: Channel) -> Option<In> needs { Link } fails { app.cal
         let m = read(f)?
         let t = m.t()
         if t == "error" { fail app.call.Fault { tag: app.call.OTHER, why: "Other device: ${m.maybe("reason") ?? ""}" } }
-        if c.session == 0 { if t == "hello" || t == "finish" { return .Some(move m) }; continue }
+        if c.session == 0 { if t == "hello" || t == "finish" || t == "offer" { return .Some(move m) }; continue }
         if t != "s" { continue }
         let sealed = m.bytes("c")?
         let plain = app.call.bytes(64 + sealed.len(), |mut out| mac.pairing.vb_mac_secure_session_open(c.session, sealed, mut out))?

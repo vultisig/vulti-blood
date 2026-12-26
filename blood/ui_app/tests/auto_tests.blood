@@ -1,0 +1,348 @@
+/// Automatic sync between devices, each with its own disk and keys, over the wire in memory: open and locked, by their
+/// apps. A test puts the two ends of a connection there (`meet`), as the network will.
+namespace app.auto_tests
+
+const T0: u64 = 1766700000
+const SECRET: str = "Test-1!amber lamp"
+
+struct Three { a: app.setup_screens_tests.One, b: app.setup_screens_tests.One, c: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, met: u64 = 0 }
+
+fn login(site: str, user: str) -> vault.entry.Entry needs { std.sys.Random } fails { app.call.Fault } { app.core_tests.login(site, user, SECRET, "", T0)? }
+fn there(o: app.setup_screens_tests.One, host: str) -> bool { for e in o.w.s.open.contents.entries { if e.host == host { return true } }; false }
+
+/// Vault on `n` devices, all open, their links ended. `locked`: and closed.
+fn Three.new(n: u64, locked: bool) -> Three needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let t = Three { a: app.setup_screens_tests.one(1, "Mac A")?, b: app.setup_screens_tests.one(2, "Phone B")?, c: app.setup_screens_tests.one(3, "Phone C")?, wire: app.setup_screens_tests.files() }
+    app.adding_tests.vault_of(mut t.a, mut t.b, mut t.c, n, t.wire)
+    t.rounds(3)
+    app.adding_tests.lock(mut t.a, t.wire)
+    app.adding_tests.lock(mut t.b, t.wire)
+    if n == 3 { app.adding_tests.lock(mut t.c, t.wire) }
+    if !locked { t.open() }
+    t
+}
+fn Three.end(move t: Three) {
+    let Three { a, b, c, wire, .. } = move t
+    a.end()
+    b.end()
+    c.end()
+    std.sync.Shared.release_mutex<app.device.Files>(move wire)
+}
+fn Three.rounds(mut t: Three, n: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { for _ in 0..n { t.a.turn(t.wire); t.b.turn(t.wire); t.c.turn(t.wire) } }
+/// `rounds`, some seconds apart.
+fn Three.pass(mut t: Three, seconds: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { for _ in 0..seconds { t.a.now += 1; t.b.now += 1; t.c.now += 1; t.rounds(1) } }
+
+/// A and B open, and their link ended: what follows is automatic sync's alone.
+fn Three.open(mut t: Three) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+    t.rounds(3)
+    provide { app.link.Wire(t.wire, "Mac A") } { t.a.w.s.hang_up("bye") }
+    t.rounds(2)
+    assert !t.b.w.s.flow.on() && !t.a.w.s.flow.on()
+}
+
+/// A connection between two of them: the first is the host.
+fn Three.meet(mut t: Three, host: str, guest: str) {
+    t.met += 1
+    let id = "conn${t.met}"
+    for x in [(host.clone(), "host"), (guest.clone(), "guest")] {
+        std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("met.${x.0}", std.bytes.of_str("$id ${x.1}\n")))
+    }
+}
+
+/// A save on a locked device, at its time.
+fn save(mut o: app.setup_screens_tests.One, site: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    provide { app.device.Memory(o.f), app.device.Guarded(o.k) } { assert try { let _ = app.inbox.add(login(site, "ada")?, app.device.Keys.public(), o.now)?; true } catch { app.call.Fault { .. } => false } }
+    o.w.s.todo.push(.Sharing { work: .Unsynced })
+    o.turn(wire)
+}
+/// A change on an open one.
+fn change(mut o: app.setup_screens_tests.One, site: str, at: u64) needs { key_shares.Vc, std.sys.Random } { assert try { app.adding_tests.save(mut o, site, at)?; true } catch { app.call.Fault { .. } => false } }
+/// Records came while it was locked, and wait beside its vault.
+fn records_wait(o: app.setup_screens_tests.One) -> bool { provide { app.device.Memory(o.f) } { app.device.Disk.read(app.beside.INBOX_LOG).is_some() } }
+fn waiting(o: app.setup_screens_tests.One) -> u64 { provide { app.device.Memory(o.f) } { app.inbox.waiting() } }
+fn news(o: app.setup_screens_tests.One) -> u64 { provide { app.device.Memory(o.f) } { app.beside.news() } }
+fn steps(o: app.setup_screens_tests.One) -> str { let t = ""; for r in o.w.s.sharing.auto.runs { t.push("${if r.step == .Kept { "kept" } else { "on the way" }} ") }; t }
+/// Get on the locked home.
+fn get(mut o: app.setup_screens_tests.One, site: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    assert o.w.type_into("Site, App or File", site) == "" && o.w.press("Get") == ""
+    o.turn(wire)
+    let t = if o.w.s.got is .Some(all) { if all.is_empty() { "none" } else { "${all[0].username} ${all[0].password}" } } else { "no answer" }
+    o.w.send(.Done)
+    t
+}
+fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
+
+test "an open device and a locked one: its saves join the vault, Get there finds what is new, and the log catches up at its unlock" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        // B locks, and A goes on alone.
+        app.adding_tests.lock(mut t.b, t.wire)
+        change(mut t.a, "elm.example", T0 + 10)
+        save(mut t.b, "fir.example", t.wire)
+        assert waiting(t.b) == 1 && get(mut t.b, "elm.example", t.wire) == "none"
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert steps(t.a) == "kept " && steps(t.b) == "kept "
+        assert there(t.a, "fir.example") && waiting(t.b) == 0 && t.b.w.s.sharing.unsynced == 0
+        assert get(mut t.b, "elm.example", t.wire) == "x Test-1!amber" && get(mut t.b, "fir.example", t.wire) == "ada $SECRET"
+        // It hears what it has not seen: the one login of A's, not its own save.
+        assert news(t.b) == 1
+        // While they are connected: a save made there, and a change made here.
+        save(mut t.b, "oak.example", t.wire)
+        t.pass(12)
+        assert there(t.a, "oak.example") && waiting(t.b) == 0
+        change(mut t.a, "yew.example", T0 + 60)
+        t.pass(12)
+        // Three, as the Swift app counts: what it saved after its hello is not among its own there (AutoSync.swift 1624).
+        assert news(t.b) == 3 && get(mut t.b, "yew.example", t.wire) == "x Test-1!amber"
+        // The lock ends it on both sides, and the next unlock, with nobody else's log, has all of it.
+        t.a.w.send(.Lock)
+        t.rounds(3)
+        assert steps(t.a) == "" && steps(t.b) == ""
+        assert records_wait(t.b)
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        for s in ["elm.example", "fir.example", "oak.example", "yew.example"] { assert there(t.b, s) && there(t.a, s) }
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "two locked devices carry each other's saves and records; the one that unlocks first brings the vault both" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(3, true)?
+        save(mut t.a, "elm.example", t.wire)
+        save(mut t.c, "fir.example", t.wire)
+        t.meet("Mac A", "Phone C")
+        t.pass(8)
+        assert steps(t.a) == "kept " && steps(t.c) == "kept " && waiting(t.a) == 2 && waiting(t.c) == 2
+        // Each now knows the other's key: the next save there is listed here by name, and the first as "saved on".
+        save(mut t.c, "oak.example", t.wire)
+        t.pass(8)
+        assert waiting(t.a) == 3
+        assert t.a.w.press("Inbox, 3 pending") == ""
+        t.a.turn(t.wire)
+        let seen = t.a.seen()
+        assert seen.contains("AXStaticText elm.example, ada, Added") && seen.contains("AXStaticText oak.example, ada, Added") && seen.contains("AXStaticText Saved on Phone C, Not in the vault yet")
+        assert !seen.contains("fir.example") && t.a.w.press("Done") == ""
+        // A copy is not this device's own to be reminded of.
+        provide { app.device.Memory(t.a.f) } { assert app.inbox.to_remind(app.inbox.listed()).0 == 1 }
+        // A unlocks with B: all of it is in the vault. C hears it at their next meeting, and lets its own go.
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        t.rounds(4)
+        for s in ["elm.example", "fir.example", "oak.example"] { assert there(t.a, s) && there(t.b, s) }
+        app.adding_tests.lock(mut t.a, t.wire)
+        assert waiting(t.c) == 3
+        t.meet("Phone C", "Mac A")
+        t.pass(10)
+        assert steps(t.c) == "kept " && waiting(t.c) == 0 && waiting(t.a) == 0
+        // And the records themselves came, though nobody was open: C has them at its unlock.
+        assert records_wait(t.c)
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "two open devices are linked, once, by whoever comes first; a third gets a link of its own; a change reaches all" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(3, false)?
+        change(mut t.a, "elm.example", T0 + 10)
+        change(mut t.b, "fir.example", T0 + 11)
+        assert !there(t.b, "elm.example")
+        t.meet("Phone B", "Mac A")
+        t.pass(6)
+        assert t.a.w.s.linked_to(2) && t.b.w.s.linked_to(1) && steps(t.a) == "" && there(t.b, "elm.example") && there(t.a, "fir.example")
+        // Again, from the other side: there is one already.
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert t.a.w.s.sharing.links.is_empty() && t.b.w.s.sharing.links.is_empty() && steps(t.b) == "" && t.a.w.s.flow.on()
+        // B locks, and lets C in: they are linked by that. A finds C.
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.rounds(2)
+        assert app.adding_tests.unlock(mut t.c, mut t.b, t.wire) == "unlocked unlocked"
+        t.rounds(3)
+        assert t.c.w.s.linked_to(2)
+        t.meet("Phone C", "Mac A")
+        t.pass(6)
+        assert t.c.w.s.linked_to(1) && t.c.w.s.linked_to(2) && t.c.w.s.sharing.links.len() == 1 && t.a.w.s.linked_to(3)
+        change(mut t.a, "yew.example", T0 + 60)
+        t.pass(4)
+        assert there(t.c, "yew.example") && there(t.b, "yew.example")
+        // One goes: the other stays, in its place.
+        t.b.w.send(.Lock)
+        t.rounds(3)
+        assert t.c.w.s.flow.on() && t.c.w.s.sharing.links.is_empty() && t.c.w.s.linked_to(1) && !t.c.w.s.linked_to(2)
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// A file saved on a locked device: its blob lies there.
+fn save_file(mut o: app.setup_screens_tests.One, size: u64, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let id = ""
+    provide { app.device.Memory(o.f), app.device.Guarded(o.k) } {
+        assert try {
+            let data: Vec<u8> = []
+            for i in 0..size { data.push((i % 251).to_u8()) }
+            let e = login("", "")?
+            e.password = ""
+            e.file = .Some(app.blobs.seal(data, "note.bin", "application/octet-stream")?)
+            if e.file is .Some(f) { id = f.blob.clone() }
+            let _ = app.inbox.add(e, app.device.Keys.public(), o.now)?
+            true
+        } catch { app.call.Fault { .. } => false }
+    }
+    o.w.s.todo.push(.Sharing { work: .Unsynced })
+    o.turn(wire)
+    id
+}
+fn has_blob(o: app.setup_screens_tests.One, id: str) -> bool { provide { app.device.Memory(o.f) } { app.blobs.has(id) } }
+fn put(o: app.setup_screens_tests.One, file: str, bytes: [u8]) { std.sync.Shared.with_mutex<app.device.Files, ()>(o.f, |mut f: app.device.Files| f.set(file, bytes)) }
+fn read(o: app.setup_screens_tests.One, file: str) -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(o.f, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(file) }) ?? [] }
+/// How many frames that side of a connection sent and nobody took.
+fn frame(t: Three, id: str) -> str { std.text.from_utf8_lossy(std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(t.wire, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(id) }) ?? []) }
+
+test "what changed elsewhere is on the locked home: counted, listed after one check, and when it was last synced; an unlock ends it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        app.adding_tests.lock(mut t.b, t.wire)
+        change(mut t.a, "elm.example", T0 + 10)
+        change(mut t.a, "fir.example", T0 + 11)
+        assert !t.b.seen().contains("Synced")
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        // The test's system has no clock's words.
+        assert t.b.w.s.sharing.auto.synced_at > T0 && t.b.w.s.sharing.auto.synced_way == "local"
+        t.b.w.s.sharing.auto.synced_said = "10:24"
+        assert news(t.b) == 2 && app.screens_tests.has(t.b.seen(), "AXButton Inbox, 2 pending") && t.b.seen().contains("AXStaticText Synced 10:24 (local)")
+        // Its settings say so on the open one.
+        assert t.a.w.s.sharing.connected == [("Phone B", "local")]
+        assert t.b.w.press("Inbox, 2 pending") == ""
+        t.b.turn(t.wire)
+        let l = t.b.seen()
+        assert l.contains("AXStaticText elm.example, x, Added") && l.contains("AXStaticText fir.example, x, Added") && l.contains("AXStaticText Last synced ") && !l.contains("Test-1!")
+        assert app.layout.everywhere(mut t.b.w) == ""
+        // A save here goes to the vault with the page open: it never was in the list, and the list stays.
+        save(mut t.b, "oak.example", t.wire)
+        t.pass(8)
+        assert t.b.seen().contains("AXStaticText elm.example, x, Added") && waiting(t.b) == 0
+        assert t.b.w.press("Done") == ""
+        t.a.w.send(.Lock)
+        t.rounds(2)
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        t.rounds(3)
+        assert news(t.b) == 0 && t.b.w.s.sharing.news == 0
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "files: of a save on a locked device, to an open one and to a locked one, whole and in pieces; one that is not what it says is not kept" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(3, true)?
+        let small = save_file(mut t.c, 1000, t.wire)
+        let large = save_file(mut t.c, 600000, t.wire)
+        // Two locked ones.
+        t.meet("Mac A", "Phone C")
+        t.pass(14)
+        assert waiting(t.a) == 2 && has_blob(t.a, small) && has_blob(t.a, large) && read(t.a, "blobs/$large") == read(t.c, "blobs/$large")
+        // A's go with it to an open one that has none of them.
+        assert app.adding_tests.unlock(mut t.b, mut t.c, t.wire) == "unlocked unlocked"
+        app.adding_tests.lock(mut t.c, t.wire)
+        t.rounds(2)
+        put(t.a, "blobs/$small", read(t.c, "blobs/$large"))
+        std.sync.Shared.with_mutex<app.device.Files, ()>(t.b.f, |mut f: app.device.Files| { let _ = f.take("blobs/$small"); let _ = f.take("blobs/$large") })
+        t.meet("Phone B", "Mac A")
+        t.pass(14)
+        assert has_blob(t.b, large) && !has_blob(t.b, small) && waiting(t.a) == 0
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "nobody else: a device of another vault is not spoken to, another vault's gets nothing, silence ends it, and noise changes nothing" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, true)?
+        // C has a vault of its own.
+        provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k) } { assert try { let o = app.keep_tests.open("blood test nine")?; o.end(); true } catch { app.call.Fault { .. } => false } }
+        t.c.w.s.has_main = true
+        save(mut t.c, "elm.example", t.wire)
+        for (h, g) in [("Mac A", "Phone C"), ("Phone C", "Mac A")] {
+            t.meet(h, g)
+            t.pass(4)
+            assert steps(t.c) != "kept " && steps(t.a) != "kept "
+            t.pass(16)
+            assert steps(t.a) == "" && steps(t.c) == ""
+        }
+        assert waiting(t.c) == 1 && waiting(t.a) == 0
+        // Not even who it is, is said to a host that is none of its own.
+        t.meet("Phone C", "Mac A")
+        t.c.turn(t.wire)
+        for _ in 0..3 { t.a.turn(t.wire) }
+        assert steps(t.a) == "" && frame(t, "conn${t.met}.guest.0") == ""
+        t.pass(16)
+        // The same devices, but another main vault here: told that there is nothing, and it keeps its saves.
+        save(mut t.b, "fir.example", t.wire)
+        let main = read(t.b, "main/vault.bin")
+        let other = read(t.c, "main/vault.bin")
+        put(t.b, "main/vault.bin", other)
+        t.meet("Mac A", "Phone B")
+        t.pass(20)
+        assert steps(t.a) == "" && steps(t.b) == "" && waiting(t.a) == 0
+        put(t.b, "main/vault.bin", main)
+        assert waiting(t.b) == 1
+        // Nobody is at the other end; and one that says nonsense.
+        std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| { f.set("met.Mac A", std.bytes.of_str("quiet host\nnoise host\nnone guest\n")); f.set("noise.guest.0", std.bytes.of_str("{\"t\":\"hello\",\"sid\":\"\",\"response\":\"AAAA\"}")) })
+        t.pass(3)
+        assert t.a.w.s.sharing.auto.runs.len() == 2
+        t.pass(16)
+        assert steps(t.a) == ""
+        // While a code is on screen nobody comes in.
+        t.a.w.send(.AskUnlock)
+        assert t.a.w.type_into("Vault name", "blood test three") == ""
+        t.a.w.send(.Submit)
+        t.a.turn(t.wire)
+        assert t.a.kind() == "hosting" && !t.a.w.s.sharing.auto.on
+        t.meet("Mac A", "Phone B")
+        t.pass(3)
+        assert t.a.w.s.sharing.auto.runs.is_empty()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a disk with no room: a copy that was not written is offered again; a save the vault did not take stays where it was made" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let f = app.setup_screens_tests.files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move f)
+        let k = app.core_tests.soft()?
+        provide { app.device.Memory(f), app.device.Software(k) } {
+            let o = app.keep_tests.open("blood test one")?
+            let _ = app.inbox.add(login("elm.example", "ada")?, app.device.Keys.public(), T0)?
+            let c = app.inbox.carried()[0].clone()
+            assert app.inbox.keep_copy(c, "X", app.device.Keys.public(), [c.hash.clone()], T0) == .Skipped
+            provide { app.inbox_tests.NoRoom(f) } { assert app.inbox.keep_copy(c, "X", app.device.Keys.public(), [], T0) == .Failed }
+            // Another vault's, one that is too short, one that is in the vault.
+            let x = c.clone()
+            x.item[0] ^= 1
+            assert app.inbox.keep_copy(x, "X", app.device.Keys.public(), [], T0) == .Skipped
+            x.item = [1, 2, 3]
+            assert app.inbox.keep_copy(x, "X", app.device.Keys.public(), [], T0) == .Skipped
+            app.inbox.done([c.hash.clone(), "no hash"])
+            assert app.inbox.keep_copy(c, "X", app.device.Keys.public(), [], T0) == .Skipped && app.inbox.drop_done() == 1 && app.inbox.waiting() == 0
+            // A member's keeps its mark, so that it does not join by itself.
+            let m = login("fir.example", "ada")?
+            let _ = app.inbox.add(m, app.device.Keys.public(), T0)?
+            let d = app.inbox.carried()[0].clone()
+            app.inbox.drop([d.name.clone()])
+            d.member = "m-1"
+            d.id = "../x"
+            assert app.inbox.keep_copy(d, "X", app.device.Keys.public(), [], T0) == .Kept && app.inbox.carried()[0].member == "m-1" && app.inbox.carried()[0].id == ""
+            assert app.inbox.take(mut o, T0 + 9)? == 0 && app.inbox.waiting() == 1
+            // What a locked device has not seen: by its tags where it said them, by the time where not.
+            let ids: Vec<str> = []
+            for e in o.contents.entries { ids.push(e.id.clone()) }
+            let e = o.contents.entries[0].clone()
+            let at = e.updated_at
+            assert app.auto.news_for(o.contents, app.auto.Ask { seen: at - 1 }).0 == 2 && app.auto.news_for(o.contents, app.auto.Ask { seen: at + 100 }).0 == 0
+            assert app.auto.news_for(o.contents, app.auto.Ask { seen: at - 1, mine: ids.clone() }).0 == 0
+            assert app.auto.news_for(o.contents, app.auto.Ask { seen: at + 100, from: at - 50, have: [app.beside.tag_of(e.id, at)] }).0 == 1
+            o.end()
+        }
+        k.key.wipe()
+    } catch { e => why(e) } }
+}

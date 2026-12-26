@@ -1,0 +1,83 @@
+// What an open device brought this one for Get while it was locked (AutoSync.swift 320-362, 799-883): a package sealed to
+// this device's key. It lies beside the main vault until the next Get, which opens it under its own user check and makes
+// the store anew from it. The files and their forms are the Swift app's:
+//
+//   main/device.bin   the package
+//   main/device.json  {"v":1,"mark":"<the vault it came for>","used":<number>,"usedMark":"<the vault that was for>"}
+namespace app.brought
+
+fn about() -> app.link.In needs { app.device.Disk } {
+    let m = app.link.In {}
+    m.set_num("v", 1)
+    if app.device.Disk.read(app.beside.PACKAGE_OF) is .Some(b) { try { m = app.link.read(b)? } catch { app.call.Fault { .. } => () } }
+    m
+}
+fn mark() -> str needs { app.device.Disk } { if app.device.Disk.read(app.stored.MAIN) is .Some(b) { app.auto.mark_of(b) } else { "" } }
+
+/// The number of the last package that was used for this vault, 0 for none (`usedDeviceSeq`).
+pub fn used_seq() -> u64 needs { app.device.Disk } {
+    let (m, k) = (about(), mark())
+    if k.is_empty() || (m.maybe("usedMark") ?? "") != k { 0 } else { app.beside.number(m, "used") }
+}
+
+/// One came: it takes the place of the one that waits. False: it was not written.
+pub fn store(sealed: [u8]) -> bool needs { app.device.Disk } {
+    let k = mark()
+    if k.is_empty() || !app.device.Disk.write(app.beside.PACKAGE, sealed) { return false }
+    let m = about()
+    m.set("mark", std.bytes.of_str("\"$k\""))
+    app.device.Disk.write(app.beside.PACKAGE_OF, m.whole())
+}
+
+/// It was used, or does not count: it goes, unless another came meanwhile.
+fn gone(sealed: [u8], seq: u64) needs { app.device.Disk } {
+    if app.device.Disk.read(app.beside.PACKAGE) is .Some(b) { if std.bytes.eq(b, sealed) { app.device.Disk.remove(app.beside.PACKAGE) } }
+    if seq == 0 { return }
+    let m = about()
+    m.set_num("used", seq)
+    m.set("usedMark", std.bytes.of_str("\"${mark()}\""))
+    let _ = app.device.Disk.write(app.beside.PACKAGE_OF, m.whole())
+}
+
+/// After a Get's user check, before its lookup: the store is made anew from what came. Two uses of the key for each site.
+/// True: it was. What does not count is deleted unopened or unused.
+pub fn refresh() -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    let .Some(sealed) = app.device.Disk.read(app.beside.PACKAGE) else { return false }
+    let k = mark()
+    if k.is_empty() || (about().maybe("mark") ?? "") != k { gone(sealed, 0); return false }
+    let went: Result<(str, u64), app.call.Fault> = try { open(sealed, k)? }
+    match went {
+        .Ok(x) => { gone(sealed, x.1); x.1 > 0 }
+        // The check did not cover the key: at the next Get.
+        .Err(e) => { if e.tag != 7 { gone(sealed, 0) }; false }
+    }
+}
+
+/// The vault it is for and its number, 0 when it was not used.
+fn open(sealed: [u8], mark: str) -> (str, u64) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let own = app.device.Keys.public()
+    let p = app.call.checked(256, |mut out| mac.pairing.vb_mac_open_device_package_begin(own, sealed, mut out))?
+    if p.len() < 66 { fail app.inbox.broken("package") }
+    let x: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut x)
+    if !app.device.Keys.ecdh(p.view_of()[p.len() - 65..], mut x) { fail app.call.Fault { tag: 7, why: "device key" } }
+    let b = app.call.checked(1024 + 2 * sealed.len(), |mut out| mac.pairing.vb_mac_open_device_package_finish(own, sealed, x, mut out))?
+    defer b.zeroize()
+    let i = mac.wire.In.new(b.view_of()[1..])
+    let (.Some(of), .Some(seq)) = (i.text(), i.u64()) else { fail app.inbox.broken("package") }
+    // Another vault's, or one that is older than the last that was used.
+    if of != mark || seq <= used_seq() { return (of, 0) }
+    let all = i.entries() ?? { fail app.inbox.broken("package") }
+    defer mac.wire.wipe_all(mut all)
+    let recent = i.texts() ?? []
+    let room: u64 = 4
+    for e in all { room += mac.wire.room_of(e) }
+    let entries = std.bytes.Bytes.with_capacity(room)
+    defer entries.zeroize()
+    entries.push_u32_le(all.len().to_u32())
+    for e in all { mac.wire.put_entry(mut entries, e) }
+    let marks = std.bytes.Bytes.new()
+    mac.wire.put_texts(mut marks, recent)
+    app.quick.from_entries(entries, marks)?
+    (of, seq)
+}

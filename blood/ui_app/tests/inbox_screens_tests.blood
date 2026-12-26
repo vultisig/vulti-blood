@@ -169,7 +169,8 @@ test "one look opens fifty notes and counts the rest; the shared logins' saves a
             o.end()
             let _ = put(b.files, "first.example", 1)?
             for i in 0..50 { let _ = put(b.files, "s$i.example", 100 + i)? }
-            let .Some((rows, more)) = move app.inbox.opened("x") else { assert false; return }
+            let .Some(one) = move app.inbox.opened("x") else { assert false; return }
+            let (rows, more) = (one.rows.clone(), one.more)
             assert rows.len() == 50 && more == 1 && rows[0].site == .Some("s49.example") && rows[49].site == .Some("s0.example")
             // The same files in the shared logins' folder.
             for n in app.device.Disk.names(BOX) { app.device.Disk.remove("$BOX/$n") }
@@ -178,7 +179,8 @@ test "one look opens fifty notes and counts the rest; the shared logins' saves a
             for e in ["bin", "note"] { let _ = app.device.Disk.write("main/member/inbox/$theirs.$e", app.device.Disk.read("$BOX/$theirs.$e") ?? []); app.device.Disk.remove("$BOX/$theirs.$e") }
             assert app.inbox.listed().len() == 1
             let _ = app.device.Disk.write("main/member/vault.bin", app.device.Disk.read("main/vault.bin") ?? [])
-            let .Some((two, none)) = move app.inbox.opened("x") else { assert false; return }
+            let .Some(both) = move app.inbox.opened("x") else { assert false; return }
+            let (two, none) = (both.rows.clone(), both.more)
             assert two.len() == 2 && none == 0 && two[0].name == own && !two[0].shared && two[1].shared && two[1].site == .Some("theirs.example")
             let s = app.App.new(app.words.Words.english())
             assert s.pending_lines(false, true) == ["Saved for their owner.", "their owner gets them at their next unlock."] && s.pending_lines(true, true).len() == 4

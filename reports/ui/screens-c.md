@@ -10,8 +10,8 @@ Group C's rows of `screens-plan.md`. Everything here RAN on Linux with no window
 | 115-119 Import and export | built. 116 is in the Swift only the exchange token that waits; 118 is the Swift's alone |
 | 5, 6 A vault made on two or three devices | built, host and guest. Missing: "The picture on every device" after two; the key is offered as a code there |
 | 154-162 Devices | built: the list, Add device in a vault of one, two and three, by the other device or the emergency key; Replace device; a device left behind comes back; "SSH keys for two devices will stop working"; rename on one, two and three. Missing: "<host> will refresh its key" (`Repin`), the watch |
-| 163-168 Sync | the link after an unlock alone. Automatic sync: not begun |
-| 169 Inbox | built: the tray with its count on the locked home and over the list; the page with Recent Activity, Pending Items and Connection. Missing until automatic sync: what changed on the other devices, uses told to a locked device, the devices tried in vain with their last try, "Synced 10:24" on the locked home |
+| 163-168 Sync | the link after an unlock, to one device or two. **Automatic sync** (`core/auto`, `core/beside`, `core/brought`): built for a vault's own devices, over a stand-in for the connections: two open ones are linked; an open one brings a locked one what Get finds, counts and lists what it has not seen, and takes in its saves; two locked ones carry each other's saves, files and records. Missing: see "Automatic sync" |
+| 169 Inbox | built: the tray with its count on the locked home and over the list; the page with Recent Activity, Pending Items and Connection. What changed on the other devices is counted and listed. Missing: uses told by a locked device, the devices tried in vain with their last try |
 | 170 The daily reminder | built: the switch in Settings, the one question, the times. The notification itself is `ui_shell.reminder`'s |
 | 34, 39, 171 Saves while locked | `core/inbox.blood`: `add`, `take` at each unlock. The row that waits is built. The line "Saved. Joins the vault at next unlock." comes with the locked forms (34, 39): whoever saves there calls `app.inbox.add`, then puts `.Sharing { work: .Unsynced }` on `todo` |
 | 143-153 Sharing, 172-174 Co-signers | not begun. 174 needs Bluetooth and a watch |
@@ -23,6 +23,15 @@ Group C's rows of `screens-plan.md`. Everything here RAN on Linux with no window
 - A run has its own copy of the vault, read from its slot. What the open vault saved meanwhile is read again before the run writes.
 - `core/keychange` keeps the share from before a key change until every device has its new one. An unlock uses it with a device that was left behind.
 
+## Automatic sync
+
+A session is a state machine of its own (`app.auto.Run`), one step for each message, looked at once in every round. Records from another device join the open vault, or lie beside it
+(`main/inbox.log`) until the next unlock. `Link` has two more calls, `auto` and `met`; nothing answers them but the tests' stand-in, so **no real connection exists yet**.
+
+Not there, in the order I would build it: the connections themselves (port 47824, `auto=1`, dialling); the addresses (`tc`, `tcs`); what one locked device passes on of a third (`asks`, `relay`, `uses`);
+the activity boxes; SSH asks over these sessions, and with them the two queues; members (with Sharing). A member's save that a locked Swift device brings is carried on, not taken in and not lost.
+A session leaves out what is not built: a Swift device reads each of these as "not said".
+
 ## Checks
 
 | | |
@@ -33,6 +42,7 @@ Group C's rows of `screens-plan.md`. Everything here RAN on Linux with no window
 | Broken copies (`sharing-broken.sh`) | 61 of 61 caught, the whole list on `5a85b78a`. Two full runs that day found three lines that no test noticed: a banner too low, since the lines over the list scroll now (it has a test of its own); a limit of a sheet's width that `sheet` keeps itself (removed); and a second Lock in one turn, which cannot fail any more since Lock goes on when its last write is refused (281fc47f; removed) |
 | Layout | nothing clipped and nothing over anything at six window sizes, text 0.75 to 1.6. Frames were **not** compared with the Swift app's pictures |
 | Inbox and reminder | 4 tests, at the four window sizes and three zooms; 17 of 17 broken copies caught; two more screens in the screen reader's sweep, no fault |
+| Automatic sync | 10 tests (`auto_tests`, `beside_tests`): two and three devices in one program, each with its own disk and keys; strangers, another vault, silence, noise, a full disk, files whole and in pieces; 32 of 32 broken copies caught |
 
 **The messages** are the Swift app's by reading: each `send` and `next` of Setup.swift, AddDevice.swift, EmergencyKey.swift and Unlock.swift, line by line. **No Swift device has answered one yet.** `reports/handoff/mac/ui/screens-c.md` asks the Mac for a record of what the Swift engines send, and `blood/ui_app/scripts/wire` lays this app's beside it.
 
@@ -40,9 +50,9 @@ Group C's rows of `screens-plan.md`. Everything here RAN on Linux with no window
 
 - `tc` and `tcs` (the devices' addresses) are neither sent nor read; those a vault has are kept.
 - The window looks every 100 ms while it waits (row 9 of `reports/net/for-the-app.md`).
-- SSH asks between two devices go over the link that an unlock leaves open. **A Swift device passes over them there:** it takes them over automatic sync alone (AutoSync.swift:3201), which is not here yet.
+- SSH asks between two devices go over a link alone. **A Swift device passes over them there:** it takes them over automatic sync's sessions (AutoSync.swift:3201); they are not sent over ours yet.
 - The activity record `device_added` is not written.
-- **The inbox:** the core's own test vectors aside, its files were not compared with some the Swift app wrote. Two locked devices do not swap theirs yet, and `mine` in the Swift's `roster.json` is not kept: this app has no such file. A member's name is not known before Sharing is here: the page says "their owner".
+- **The inbox:** the core's own test vectors aside, its files were not compared with some the Swift app wrote. `main/roster.json` and the files beside it have not been compared with some it wrote either. A member's name is not known before Sharing is here: the page says "their owner".
 - **How the link goes** ("Connected (local)"): `Link.way`, a new call of the seam. The stand-ins say "local"; `road.Road` has no such answer yet.
 - Dates are in UTC, and "2 hours ago" is said in English alone, the day itself in other languages. `app.host` has the system's; not joined yet.
 - The CSV import's save and the merge of a restored backup run on the drawing thread. Not measured with a large vault.
@@ -50,6 +60,9 @@ Group C's rows of `screens-plan.md`. Everything here RAN on Linux with no window
 - **The identity on the relay** (`core/net_identity.blood`): the Swift app's account and form (Tailcat.swift:338, 487), tested with a keychain in memory. Nothing calls it yet: `main` has to open the road with it. One difference: when the keychain does not answer at the start, the identity made for that run is not kept, so that it cannot take the place of one that is there. The Swift app would try to write its new one.
 
 ## For the owner
+
+0. **A locked device counts its own late saves as changes from elsewhere**, in the Swift app and so here: what it saves after its `device_hello` is not in `mine` (AutoSync.swift 1624, 1826), so once the
+   open device has taken it, the count and the list on the locked home include it until the next unlock. READ there, seen here in a test. `device_more` could carry `mine`; that changes a message, so it is not done.
 
 1. **Rename in the Swift app can lose a vault.** A device can hold more than one vault (docs/SPEC.md). A device that takes part in a rename writes the renamed vault
    into the slot of the new name without looking whether another vault is there (`VaultStore.copy`, Storage.swift:768; only the device that starts the rename looks,
