@@ -22,7 +22,7 @@ names=$*
 R=pkg/ui/secret_residue_tests.blood T=pkg/ui/secret_tests.blood S=pkg/ui/secret.blood F=pkg/ui/slab/field.blood
 broke no-wipe-on-clear    $S 's/(fn secret_cell_clear\(mut c: SecretCell\) \{\n)    std\.mem\.volatile_zero\(mut c\.room\)\n/$1/' $R
 broke no-wipe-of-inlet    $S 's/(    c\.used = used\n)    std\.mem\.volatile_zero\(mut c\.inlet\)\n/$1/' $R
-broke no-wipe-of-commit   $F 's/(std\.num\.min<u64>\(got, ui\.SECRET_CAP\)\]\)\n)    std\.mem\.volatile_zero\(mut buf\)\n/$1/' $R
+broke no-wipe-of-commit   $F 's/(std\.num\.min<u64>\(got, buf\.len\(\)\)\], lines\)\n)    std\.mem\.volatile_zero\(mut buf\)\n/$1/' $R
 broke no-wipe-of-paste    $F 's/(else \{ 0u64 \}\n)    std\.mem\.volatile_zero\(mut buf\)\n/$1/' $R
 broke no-wipe-of-scratch  pkg/ui/window/shell.blood 's/std\.crypto\.Wipe\.wipe_in_place\(mut sh\.secret_scratch\) \}/sh.secret_scratch.clear() }/' $R
 broke no-wipe-of-deleted  $S 's/        std\.mem\.volatile_zero\(mut rest\)\n/        let _ = rest\n/' $R
@@ -33,7 +33,7 @@ broke not-secure          $F 's/shown\.ime_cursor\.active = ui\.IME_SECURE/shown
 broke text-to-input-method $F 's/if f\.secret is \.None \&\& !is_secure_node\(decl, f\.node\) \{/if true {/' $T
 broke not-described       pkg/ui/view.blood 's/    v\.describe_secure_field\(label\)\n    if reveal/    if reveal/' $T
 broke measured-in-order   pkg/ui/view.blood 's/(    let one: \[u8; 1\] = \[32u8\]\n)    for c in 32u8\.\.127u8 \{[^\n]*\n/$1/' $T
-broke dots-though-revealed pkg/ui/gpu/encode.blood 's/push_revealed\(decl, i\.to_u32\(\), al_enum, tr\.w \/ zoom, wide_field, zoom, shown_run, mut fb\)/false/' $T
+broke dots-though-revealed pkg/ui/gpu/encode.blood 's/push_revealed\(decl, i\.to_u32\(\), al_enum, tr\.w \/ zoom, wide_field, zoom, \(tr\.y - run_tr\.y\) \/ zoom, shown_run, mut fb\)/false/' $T
 broke secret-into-caches  pkg/ui/gpu/encode.blood 's/\(run\.align & 0xFCu8\) \| RUN_SECRET/run.align \& 0xFCu8/' $T
 M=pkg/ui/text/measure_cache.blood
 broke stops-not-the-hosts $M 's/        if good \{ l\.x = move xs \}\n/        let _ = good\n/' $T
