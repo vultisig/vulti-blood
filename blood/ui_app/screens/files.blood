@@ -193,14 +193,49 @@ fn look_at_file(mut s: App) needs { app.device.Disk } {
 }
 
 /// Export: opened beside the window, then the panel that asks where.
-fn export_file(mut s: App) {
+fn export_file(mut s: App) { open_file(mut s, false) }
+
+/// Open: the same, for Quick Look. One at a time.
+fn look_file(mut s: App) { if !s.items.looking { s.items.no_preview = false; open_file(mut s, true) } }
+
+fn open_file(mut s: App, look: bool) {
     let .Some(i) = s.file_page() else { return }
     let .Some(f) = s.open.contents.entries[i].file else { return }
     if s.items.busy || s.items.here != f.blob { return }
     let g = f.clone()
     s.items.busy = true
     s.error = ""
-    let _ = s.start(.Vault, .Items { job: .ExportFile { file: move g } })
+    let _ = s.start(.Vault, .Items { job: .ExportFile { file: move g, look } })
+}
+
+/// Open's file is opened: a decrypted copy for Quick Look, unless its page is not on any more. It is
+/// written here, on the thread that locks: after a Lock nothing can write one. 16 MB at most.
+fn look_out(mut s: App, move name: str, move data: Vec<u8>, of: str) needs { app.host.Host } fails { app.call.Fault } {
+    s.items.busy = false
+    let d = move data
+    if s.items.here != of || s.items.looking { d.zeroize(); return }
+    s.items.look_left = true
+    let ask = app.host.Now.LookCopy { name, bytes: move d }
+    let said = app.host.Host.now(ask)
+    if move ask is .LookCopy { bytes, .. } { let b = move bytes; b.zeroize() }
+    let .Text { text } = said else { look_gone(mut s); fail failed() }
+    s.items.looking = true
+    s.ask(.Vault, .Look { path: text }, .Items { wanted: .Looked })
+}
+
+/// Quick Look was closed, or could not show it: the copy goes.
+fn looked(mut s: App, move a: ui_shell.jobs.Answer) needs { app.host.Host } fails { app.call.Fault } {
+    s.items.looking = false
+    if !(a is .Yes) { s.items.no_preview = true }
+    app.host.wipe(move a)
+    look_gone(mut s)
+    if s.items.look_left { fail failed() }
+}
+
+/// No decrypted copy stays that nobody looks at: after Quick Look, after a Lock during it, and
+/// from an earlier run that ended badly. One that would not go is tried again each turn.
+pub fn look_gone(mut s: App) needs { app.host.Host } {
+    if s.items.look_left && !s.items.looking && app.host.Host.now(.LookGone).yes() { s.items.look_left = false }
 }
 
 /// Export's file is opened: where to is asked. Nothing else is opened until the panel is gone.

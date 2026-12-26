@@ -27,6 +27,10 @@ pub enum Now {
     /// This computer's name, and the person's.
     Device
     Person
+    /// A file's decrypted copy for Quick Look, in the app's own temporary folder: where it lies, or No (app.looks).
+    LookCopy { name: str, bytes: Vec<u8> }
+    /// Every such copy goes: No when one is left.
+    LookGone
     /// The daily reminder of saves that wait: from the oldest one's time, or none.
     Remind { oldest: Option<i64>, now: i64, body: str }
 }
@@ -104,7 +108,7 @@ fn name(j: ui_shell.jobs.Job) -> str {
     match j {
         .Open { .. } => "open", .Folder { .. } => "folder", .Save { .. } => "save", .Trash { .. } => "trash", .Write { .. } => "write", .Where { .. } => "where"
         .Code { .. } => "code", .Pixels { .. } => "pixels", .Page { .. } => "page", .Photo { .. } => "photo", .Read { .. } => "read", .Photos { .. } => "photos"
-        .Touch { .. } => "touch", _ => "other"
+        .Touch { .. } => "touch", .Look { .. } => "look", _ => "other"
     }
 }
 
@@ -130,6 +134,8 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
             .Site { url } => if url.starts_with("https://") || url.starts_with("http://") { .Yes } else { .No }
             .SiteIn { .. } | .Finder { .. } | .CameraSettings | .SafariSettings { .. } | .Remind { .. } => .Yes
             .Has { .. } => .No
+            .LookCopy { name, bytes } => if app.looks.put(root, name, bytes) is .Some(path) { .Text { text: path } } else { .No }
+            .LookGone => if app.looks.clear(root) { .Yes } else { .No }
             .Ago { at, now } => .Text { text: "${std.num.max(now - at, 0) / 60} min ago" }
             .Day { at } | .DayAndTime { at } => .Text { text: "day ${at / 86400}" }
             .Size { bytes } => .Text { text: "$bytes bytes" }
@@ -200,6 +206,8 @@ fn by_itself(root: str, move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer nee
             match move provide { app.device.Png } { app.device.Pictures.pixels(b) } { .Some(p) => { let q = move p; .Pixels { pixels: ui_shell.picture.Pixels { width: q.width, height: q.height, rgba: std.mem.replace(mut q.rgba, []) } } }, .None => .No }
         }
         .Photo { image, .. } => .Bytes { bytes: move image }
+        // Looked at, and closed at once.
+        .Look { .. } => .Yes
         .AskToNotify | .ListAdd { .. } | .ListPick { .. } | .ListClear | .List { .. } => .Yes
         .SafariOn { .. } => .Unknown
         // A picture's words, a PDF, Photos, Touch ID and System Settings are not here. Touch ID is `Keys.person`'s stand-in.

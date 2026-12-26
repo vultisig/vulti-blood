@@ -1,0 +1,29 @@
+// The decrypted copy that Quick Look is given (AppModel.swift 3119-3139): one at a time,
+// in a folder of ours alone. `root` is the app's own temporary folder on the Mac. The copy
+// goes when the panel is closed, at Lock, at the app's end, and at the next start if it
+// was left by a run that ended badly.
+namespace app.looks
+
+fn place(root: str) -> str { "$root/vulti-preview" }
+
+/// Writes the copy, and only it; where it lies. None: it could not, and nothing is left.
+pub fn put(root: str, name: str, bytes: [u8]) -> Option<str> needs { std.sys.Fs, std.os.Libc } {
+    if !clear(root) { return .None }
+    let path = "${place(root)}/${app.b.safe_name(name)}"
+    try {
+        std.sys.Fs.create_dir_mode(place(root), 0o700)?
+        // A folder that was there already may be open to others.
+        if std.sys.Fs.stat(place(root))?.mode & 0o777 != 0o700 { return .None }
+        std.os.save_atomic(path, bytes)?
+    } catch { _ => { let _ = clear(root); return .None } }
+    .Some(path)
+}
+
+/// Every copy goes, and the folder. False: something is left.
+pub fn clear(root: str) -> bool needs { std.sys.Fs, std.os.Libc } {
+    let there = try { std.sys.Fs.list(place(root))? } catch { _ => return true }
+    let gone = true
+    for e in there { try { std.os.unlink("${place(root)}/${e.name}")? } catch { _ => gone = false } }
+    try { std.os.rmdir(place(root))? } catch { _ => gone = false }
+    gone
+}

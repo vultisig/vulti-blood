@@ -63,3 +63,11 @@ scan: an open network keeps the old password~app/screens/scan.blood~s/          
 scan: a picture scanned twice counts twice~app/screens/scan.blood~s/if !b.2.contains(got.0) { b.2.push(got.0) }/b.2.push(got.0)/~codes from pictures
 scan: the same code twice~app/screens/scan.blood~s/if same_code(c, f) { there = true }//~codes from pictures
 scan: the second question fails at once~app/jobs.blood~/if s.asks\[i\].job.is_some() { i += 1; continue }/d~a Wi-Fi code
+look: the copy stays after Quick Look~app/screens/files.blood~/^fn looked/,/^}/s/    look_gone(mut s)$//;/^fn looked/,/^}/s/    if s.items.look_left .*//~files: added from the panel
+look: the copy stays after Lock~app/jobs.blood~/    look_gone(mut s)$/d~Quick Look: closed, it may
+look: the copy stays after the app's end~app/jobs.blood~/^pub fn App.end_app/,/^}/s/    look_gone(mut s)$//~Quick Look: the app's end
+look: a copy that stays is not said~app/screens/files.blood~/^fn looked/,/^}/s/    if s.items.look_left .*//~Quick Look: what cannot be shown
+look: it opens for a page that is gone~app/screens/files.blood~s/if s.items.here != of || s.items.looking {/if s.items.looking {/~Quick Look: the app's end
+look: what an earlier run left stays~app/groups/items.blood~s/look_left: bool = true/look_left: bool = false/~Quick Look: closed, it may
+look: the folder is open to others~app/core/looks.blood~s/create_dir_mode(place(root), 0o700)/create_dir_mode(place(root), 0o755)/;/mode \& 0o777 != 0o700/d~the decrypted copy on a disk
+look: the last copy stays beside the new~app/core/looks.blood~s/    if !clear(root) { return .None }//~the decrypted copy on a disk

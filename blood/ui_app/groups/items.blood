@@ -76,7 +76,8 @@ pub enum Job {
     /// A new file into the blob store.
     SealFile { data: Vec<u8>, name: str, label: str, notes: str, folder: str }
     PeekFile { file: vault.entry.FileRef }
-    ExportFile { file: vault.entry.FileRef }
+    /// For Export, or for Quick Look.
+    ExportFile { file: vault.entry.FileRef, look: bool }
     /// `there`: the vault's entries, framed.
     ReadCodes { turn: u64, data: Vec<u8>, there: std.bytes.Bytes }
     PlaceCodes { turn: u64, save: bool, codes: Vec<vault.entry.Totp>, there: std.bytes.Bytes }
@@ -89,7 +90,7 @@ pub enum Answer {
     FileNot { data: Vec<u8>, fault: app.call.Fault }
     Peek { blob: str, text: str }
     /// A file opened, to be saved where the person says.
-    FileOut { name: str, data: Vec<u8> }
+    FileOut { name: str, data: Vec<u8>, look: bool, of: str }
     NotOut { fault: app.call.Fault }
     CodesRead { turn: u64, codes: Vec<vault.entry.Totp>, skipped: Vec<app.Skipped>, plan: Vec<app.Place>, fault: Option<app.call.Fault> }
     CodesPlaced { turn: u64, save: bool, plan: Vec<app.Place>, fault: Option<app.call.Fault> }
@@ -166,6 +167,9 @@ pub struct State {
     peek: str = ""
     peek_of: str = ""
     no_preview: bool = false
+    /// Quick Look is open; and a decrypted copy may lie in our temporary folder: at first one of an earlier run.
+    looking: bool = false
+    look_left: bool = true
 }
 
 /// One message: changes the state alone. No file, no key, nothing slow; no index that was not looked at.
@@ -202,8 +206,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         }
         .PickFile => { s.menu = 0; app.pick_file(mut s) }
         .EditFile => app.edit_file(mut s),
-        // STAND-IN: Quick Look is the shell's (show.blood), which is not joined yet; until then this says what is so.
-        .OpenFile => if s.file_page().is_some() { s.items.no_preview = true },
+        .OpenFile => app.look_file(mut s),
         .Export => app.export_file(mut s),
         .Scan { what } => app.scan(mut s, what),
         .PickCodes => app.pick_codes(mut s),
@@ -263,11 +266,11 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
             defer d.zeroize()
             .Peek { blob: f.blob.clone(), text: app.b.head_of(d) }
         }
-        .ExportFile { file } => {
+        .ExportFile { file, look } => {
             let f = move file
             defer std.text.zeroize(mut f.key)
             let d = try { app.blobs.open(f)? } catch { e => return .NotOut { fault: e } }
-            .FileOut { name: app.b.safe_name(f.name), data: move d }
+            .FileOut { name: app.b.safe_name(f.name), data: move d, look, of: f.blob.clone() }
         }
         .ReadCodes { turn, data, there } => {
             let (d, t) = (move data, move there)
@@ -301,9 +304,7 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
             let t = move text
             if s.items.peek_of == blob { std.text.zeroize(mut s.items.peek); s.items.peek = t } else { std.text.zeroize(mut t) }
         }
-        .FileOut { name, data } => {
-            app.save_out(mut s, move name, move data)
-        }
+        .FileOut { name, data, look, of } => if look { app.look_out(mut s, move name, move data, of)? } else { app.save_out(mut s, move name, move data) },
         .NotOut { fault } => { s.items.busy = false; fail fault }
         .CodesRead { turn, codes, skipped, plan, fault } => app.codes_read(mut s, turn, move codes, move skipped, move plan, fault)?,
         .CodesPlaced { turn, save, plan, fault } => app.save_codes(mut s, turn, save, move plan, fault)?,
@@ -390,6 +391,7 @@ pub enum Wanted {
     File
     /// Export's panel.
     Saved
+    Looked
     /// An export of codes.
     Codes
     /// A picture to read, and what the system read in it.
@@ -399,5 +401,5 @@ pub enum Wanted {
 
 /// The answer to it. Its bytes are this function's to wipe.
 pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
-    match w { .Nothing => app.host.wipe(move a), .File => app.file_picked(mut s, move a)?, .Saved => app.file_out(mut s, move a)?, .Codes => app.codes_picked(mut s, move a)?, .Picture { what, turn } => app.picture_chosen(mut s, what, turn, move a), .Scanned { what, turn } => app.scanned(mut s, what, turn, move a) }
+    match w { .Nothing => app.host.wipe(move a), .File => app.file_picked(mut s, move a)?, .Saved => app.file_out(mut s, move a)?, .Looked => app.looked(mut s, move a)?, .Codes => app.codes_picked(mut s, move a)?, .Picture { what, turn } => app.picture_chosen(mut s, what, turn, move a), .Scanned { what, turn } => app.scanned(mut s, what, turn, move a) }
 }

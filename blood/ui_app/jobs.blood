@@ -106,6 +106,7 @@ pub fn App.ask(mut s: App, span: Span, move job: ui_shell.jobs.Job, move wanted:
 /// Starts what was asked, lets go of what is forgotten, and hands on the answers that have come.
 fn App.hear(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     for t in move std.mem.replace(mut s.left_asks, []) { app.host.Host.leave(t) }
+    look_gone(mut s)
     for a in mut s.asks {
         if move std.mem.replace(mut a.job, .None) is .Some(j) { a.ticket = app.host.Host.start(move j) }
     }
@@ -157,6 +158,7 @@ pub fn App.let_go_alone(mut s: App, move a: app.keys.Alone) { let x = move a; if
 pub fn App.end_app(mut s: App) needs { Worker, app.host.Host } {
     s.close()
     for t in move std.mem.replace(mut s.left_asks, []) { app.host.Host.leave(t) }
+    look_gone(mut s)
     s.hand_out()
     loop { let .Some(got) = move Worker.take() else { return }; let (_, a) = move got; drop_answer(move a) }
 }

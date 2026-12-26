@@ -16,6 +16,7 @@ layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host
     fn start(move job: ui_shell.jobs.Job) -> u64 {
         match move job {
             .Open { ask, most } => 10 + 4 * most + (match ask.kind { .Codes => 1, .Image => 2, _ => 0 })
+            .Look { path } => { provide { app.device.Memory(files) } { assert app.device.Disk.write("asked/look", std.bytes.of_str(path)) }; 7 }
             .Code { image } => { let b = move image; b.zeroize(); 5 }
             .Read { image, .. } => { let b = move image; b.zeroize(); 6 }
             .Save { name, bytes } => {
@@ -30,6 +31,11 @@ layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host
         if ticket == 2 { return .Some(.Saved { path: "" }) }
         if ticket == 3 { return .Some(.Cancelled) }
         // What lies in the picture is what the test laid beside it.
+        // Quick Look stays open until the test closes it.
+        if ticket == 7 {
+            let .Some(b) = beside(files, "panel/looked") else { return .None }
+            return if b.is_empty() { .Some(.Failed) } else { .Some(.Yes) }
+        }
         if ticket == 5 { return match beside(files, "picture/code") { .Some(b) => .Some(.Bytes { bytes: b }), .None => .Some(.No) } }
         if ticket == 6 {
             let barcode: Option<str> = if beside(files, "picture/barcode") is .Some(b) { Option<str>.Some(std.text.from_utf8_lossy(b)) } else { Option<str>.None }
@@ -44,8 +50,18 @@ layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host
             .Unread => .Some(.Failed)
         }
     }
-    fn leave(_ticket: u64) { }
+    fn leave(ticket: u64) { if ticket == 7 { provide { app.device.Memory(files) } { let _ = app.device.Disk.write("asked/left", [1]) } } }
     fn now(ask: app.host.Now) -> app.host.Said {
+        if ask is .LookCopy { name, bytes } {
+            if beside(files, "panel/broken").is_some() { return .No }
+            provide { app.device.Memory(files) } { assert app.device.Disk.write("looks/$name", bytes) }
+            return .Text { text: "/private/looks/$name" }
+        }
+        if ask is .LookGone {
+            if beside(files, "panel/stuck").is_some() { return .No }
+            provide { app.device.Memory(files) } { for n in app.device.Disk.names("looks") { app.device.Disk.remove("looks/$n") } }
+            return .Yes
+        }
         let .Site { url } = ask else { return .No }
         if std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { let no = f.get("panel/broken").is_some(); f.set("asked/site", std.bytes.of_str(url)); no }) { .No } else { .Yes }
     }
@@ -96,8 +112,13 @@ test "files: added from the panel into the folder that is open, sealed in the st
         assert w.s.items.peek == "first line\nsecond line of the made-up letter"
         let u = seen(mut w)
         assert has(u, "AXHeading A letter") && has(u, "AXButton Preview of A letter") && u.contains("On this device") && u.contains("from the lamp") && !u.contains("second line")
-        // Quick Look is not here yet, and says so.
-        assert !u.contains("No preview") && w.press("Preview of A letter") == "" && seen(mut w).contains("No preview. Use Export")
+        // A press on it opens Quick Look, as Open does.
+        assert !u.contains("No preview") && w.press("Preview of A letter") == ""
+        w.settle()
+        assert w.s.items.looking && looks() == 1
+        assert app.device.Disk.write("panel/looked", [1])
+        w.settle()
+        assert !w.s.items.looking && looks() == 0 && !seen(mut w).contains("No preview")
         // Back: what was read of it goes.
         assert w.press("Back") == "" && w.s.items.peek.is_empty() && w.s.items.peek_of.is_empty()
         w.s.close()
@@ -269,6 +290,119 @@ test "Change password on site opens that site's address, and says so when nothin
         w.settle()
         assert !w.s.error.is_empty()
         w.s.close()
+    }
+}
+
+/// How many decrypted copies lie about.
+fn looks() -> u64 needs { app.device.Disk } { app.device.Disk.names("looks").len() }
+
+/// "one.txt" added, and its page on.
+fn with_one(mut w: app.walk.Walk) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    lay("one.txt", std.bytes.of_str(BODY))
+    w.send(.Items { msg: .PickFile })
+    w.settle()
+    w.send(.Items { msg: .Go })
+    w.settle()
+}
+
+test "Quick Look: no decrypted copy is left after it, after Lock during it, nor from a run before" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        // What an earlier run left goes with the first turn.
+        assert app.device.Disk.write("looks/old.txt", [1])
+        w.s.items.look_left = true
+        w.s.now = T0
+        app.work(mut w.s)
+        assert looks() == 0
+        with_one(mut w)
+        assert w.press("Open") == ""
+        // Locked before the file is even opened: nothing is written.
+        w.send(.Lock)
+        w.settle()
+        assert !w.s.open.there() && looks() == 0 && app.device.Disk.read("asked/look").is_none()
+        w.s.close()
+    }
+}
+
+test "Quick Look: closed, it may be opened again; Lock closes it, and the copy goes though no answer comes" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        with_one(mut w)
+        assert w.press("Open") == ""
+        w.settle()
+        assert w.s.items.looking && app.device.Disk.read("looks/one.txt") == .Some(std.bytes.of_str(BODY)) && app.device.Disk.read("asked/look") == .Some(std.bytes.of_str("/private/looks/one.txt"))
+        // Open again while it is open: nothing.
+        w.send(.Items { msg: .OpenFile })
+        assert !w.s.items.busy
+        w.send(.Lock)
+        w.settle()
+        assert !w.s.open.there() && looks() == 0 && app.device.Disk.read("asked/left").is_some() && !w.s.items.looking
+        w.s.close()
+    }
+}
+
+test "Quick Look: the app's end takes the copy too; the page left before it opens, and nothing opens" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        with_one(mut w)
+        w.send(.Items { msg: .OpenFile })
+        w.send(.Up)
+        w.settle()
+        assert looks() == 0 && !w.s.items.looking && !w.s.items.busy && app.device.Disk.read("asked/look").is_none()
+        let id = of(w.s, "one") ?? { assert false; return }
+        w.send(.Open { id: id.id.clone() })
+        w.settle()
+        w.send(.Items { msg: .OpenFile })
+        w.settle()
+        assert looks() == 1
+        w.s.end_app()
+        assert looks() == 0
+    }
+}
+
+test "Quick Look: what cannot be shown or written says so; a copy that will not go is said, and tried again" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        with_one(mut w)
+        assert app.device.Disk.write("panel/broken", [1]) && w.press("Open") == ""
+        w.settle()
+        assert !w.s.error.is_empty() && !w.s.items.looking && !w.s.items.busy && looks() == 0
+        app.device.Disk.remove("panel/broken")
+        w.s.error = ""
+        assert app.device.Disk.write("panel/looked", []) && w.press("Open") == ""
+        w.settle()
+        assert seen(mut w).contains("No preview. Use Export") && w.s.error.is_empty() && looks() == 0
+        assert app.device.Disk.write("panel/looked", [1]) && app.device.Disk.write("panel/stuck", [1]) && w.press("Open") == ""
+        w.settle()
+        assert looks() == 1 && !w.s.error.is_empty() && !seen(mut w).contains("No preview")
+        app.device.Disk.remove("panel/stuck")
+        app.work(mut w.s)
+        assert looks() == 0
+        w.s.close()
+    }
+}
+
+test "the decrypted copy on a disk: in a folder of ours alone, one at a time, under a safe name, and gone with its folder" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.new_in("/tmp", "looks")?
+        defer dir.close_quiet()
+        let root = "${dir.path()}"
+        assert app.looks.clear(root)
+        let a = app.looks.put(root, "one.txt", [1, 2]) ?? { assert false; return }
+        assert a == "$root/vulti-preview/one.txt" && std.sys.Fs.read(a)? == [1u8, 2] && std.sys.Fs.stat("$root/vulti-preview")?.mode & 0o777 == 0o700
+        let b = app.looks.put(root, "../../out.txt", [3]) ?? { assert false; return }
+        assert b == "$root/vulti-preview/out.txt" && !(std.sys.Fs.exists(a)?)
+        assert app.looks.clear(root) && !(std.sys.Fs.exists("$root/vulti-preview")?)
+        // What is no folder of ours is not written into.
+        assert app.looks.put("$root/none/there", "x", [1]).is_none()
     }
 }
 

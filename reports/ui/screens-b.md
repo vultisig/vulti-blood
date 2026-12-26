@@ -24,9 +24,9 @@
 
 | | |
 |---|---|
-| Our tests | 47 of 47: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 14, `tests/files_tests.blood` 11, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 6 |
-| All fast tests of the app | 149 of 150 on main at c4c94aca, toolkit `12810856`. The one that fails is `a11y_tests` part 5 ("a login to edit, generated"); it fails the same way on the commit before ours |
-| Broken copies, `tests/items_broken.sh` | 64 of 64 caught: 53 just before the pictures were added, and then the 9 of the pictures and 2 old ones that had stopped doing their work after a change of the forms |
+| Our tests | 52 of 52: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 14, `tests/files_tests.blood` 16, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 6 |
+| All fast tests of the app | 154 of 155, toolkit `12810856`. The one that fails is `a11y_tests` part 5 ("a login to edit, generated"); it failed the same way before our last changes |
+| Broken copies, `tests/items_broken.sh` | 72 of 72 caught: the 8 of Quick Look now; 53 just before the pictures were added, and then the 9 of the pictures and 2 old ones that had stopped doing their work after a change of the forms |
 | `words.py` | none of ours is in no table |
 
 Three broken copies of the items were missed at first; the tests now look for what they break.
@@ -73,12 +73,15 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 |---|---|---|
 | 99 | the + menu VaultViews.swift 133-157, `FileForm` 11-87, `VaultFiles.seal` in BlobStore.swift | built, on a stand-in for the panel. Sealed beside the window, into the folder that is open |
 | 100 | `pickedFile`, AppModel.swift 2475-2497 | built: 16 MB is taken, one byte more is not read and is told |
-| 101 | `FileDetail` 89-205, `FilePeek` 207-317 | **in part.** Export and the first lines of a text are built. Not yet: the preview of an image or a PDF, and Quick Look; Open says "No preview. Use Export" |
+| 101 | `FileDetail` 89-205, `FilePeek` 207-317, `preview` and `clearPreviews` AppModel.swift 3119-3139 | **in part.** Export, Open in Quick Look and the first lines of a text are built. Not yet: the preview of an image or a PDF |
 | 102 | 129-136, `isHere` AppModel.swift 3103 | **in part:** the page says so and offers nothing; it changes once the file is here. Files do not come over the link yet |
 | 103 | `FileForm` 11-87, `edited` in BlobStore.swift, Delete 144-170 | built: the label and the notes change and nothing else; a deleted file's blob leaves this device (VaultOps.swift 106) |
 
 - What was picked, the opened file and its first lines are wiped at Cancel, Back and Lock. **The lines of the preview are drawn as plain text**, as in the Swift: the toolkit's own buffers of a drawn text are not wiped.
 - A save that is refused keeps the form with the file and leaves no blob; the Swift leaves the blob. A file that is locked away while it is sealed can leave one blob that nothing names, as in the Swift.
+- **The decrypted copy for Quick Look** lies in a folder of ours alone (0700) in the app's temporary folder. It goes when Quick Look closes, at Lock, at the app's end, and at the first turn after a start.
+  One that cannot be deleted is told and tried again. It is written on the drawing thread (16 MB at most), so that none can be written after a Lock. Back does not close Quick Look, as it does in the Swift.
+  The Mac's layer needs two lines: `app.host.Now.LookCopy` and `LookGone`, over `app.looks` with `NSTemporaryDirectory`.
 - What kind a file is (its MIME type) comes from a table of 30 endings, a STAND-IN for the Mac's own (AppModel.swift 2488).
 - "Shared" and the last use are not on the page yet, as for the items.
 
@@ -137,7 +140,7 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 | Right-click menu; a drag inside the window; a drop on it | 104, 111, 114 | `system` |
 | An otpauth link opened on the Mac | 83 | `system` |
 | Camera view | 76, 84, 93 | `shell` |
-| Quick Look as a job, an image from the state into the window (`Window.upload_image`) | 98, 101, 106 | the first screens session |
+| An image from the state into the window (`Window.upload_image`) | 98, 101, 106 | the first screens session |
 | Image decoding, Photos, Continuity Camera | 98, 101, 105, 106, 110 | `shell` |
 | The text view for notes, in a slot | 107-110 | `system` |
 | Row "Activity" in Settings | 212 | group D |
